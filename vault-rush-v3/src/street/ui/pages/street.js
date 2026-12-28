@@ -1,4 +1,5 @@
 // 老街：八家店、十样摆设，一行一处。每行写清三件事：长期好处现在 → 以后、升这一级送什么、多少钱。
+// 从上往下：现在买得起的（店和摆设混着排，便宜的在前）、正在盖的、还要攒钱的、已经弄好的；后面几章才开放的收成一行，点一下才展开。
 // 点一行，镜头推到那一处；点街上的店，也会打开这一页停在它那行。摆设选中以后在行里挑位置，街上当场先摆出来给你看。
 import { fill, h, money } from '../../../core/util.js';
 import { L } from '../../../i18n.js';
@@ -27,23 +28,24 @@ export function streetPage(U, o = {}) {
     if (sel === id && move) return; const was = sel; sel = id; U.item = id; if (was && was !== id) S.town.unpreview(); for (const [k, r] of rows) r.classList.toggle('sel', k === id); rows.get(was)?.sync(); rows.get(id)?.sync(); if (!id) return;
     if (SHOPS[id]) { if (move) S.cam.to(SHOTS[id] ? id : 'over', .6); S.light.focus(S.town.chunks.get(id) || null); const p = S.town.spot(id); S.folk.focus(p.x, p.z, false); } else { S.light.focus(null); if (move) S.cam.to('over', .5); rows.get(id).look?.(); }
   };
-  const later = (id) => ['chapter', 'soon'].includes(canBuy(state.d, 'plaza:' + id).why), wait = plazas().filter(later); // 还买不了的摆设收成一句话，不占十行
-  const list = { shop: shops(), plaza: plazas().filter((id) => !later(id)) }, make = (kind, id) => { const r = kind === 'shop' ? shopRow(U, id, focusOn) : plazaRow(U, id, focusOn, () => sel === id); rows.set(id, r); return r; };
-  /* 现在买得起的排前面，差钱的其次，同样的先便宜的；开着页的时候不再换位置 */ const rank = (kind) => (id) => ({ ok: 0, cash: 1, here: 2, queue: 3 })[(({ ok, why }) => (ok ? 'ok' : why))(canBuy(state.d, `${kind}:${id}`))] ?? 4; for (const kind in list) list[kind] = list[kind].map((id) => [rank(kind)(id), next(state.d, `${kind}:${id}`).price || 0, id]).sort((a, b) => a[0] - b[0] || (a[0] < 2 ? a[1] - b[1] : 0)).map((q) => q[2]);
-  const A = h('div.rows', list.shop.map((id) => make('shop', id))), B = h('div.rows', list.plaza.map((id) => make('plaza', id)));
+  const K = (id) => (SHOPS[id] ? 'shop:' : 'plaza:') + id, state0 = (id) => { const { ok, why } = canBuy(state.d, K(id)); return ok ? 'can' : why === 'here' ? 'here' : why === 'cash' || why === 'queue' ? 'save' : why === 'chapter' || why === 'soon' ? 'later' : 'done'; };
+  /* 开着页的时候不再换位置：分组和次序只在打开那一刻排 */ const box = { can: [], here: [], save: [], done: [], later: [] }; for (const id of [...shops(), ...plazas()]) box[state0(id)].push([next(state.d, K(id)).price || 0, id]); for (const k of ['can', 'save']) box[k].sort((a, b) => a[0] - b[0]);
+  const make = ([, id]) => { const r = SHOPS[id] ? shopRow(U, id, focusOn) : plazaRow(U, id, focusOn, () => sel === id); rows.set(id, r); return r; }, part = (k, title, note) => (box[k].length ? group(title, note, h('div.rows', box[k].map(make))) : null);
+  const far = box.later.filter(([, id]) => SHOPS[id]), farBox = h('div.rows', { hidden: true }, far.map(make)), wait = h('button.later', { type: 'button', 'data-focus': 'later', 'aria-expanded': 'false', onclick: () => { U.audio.play('click'); unfold(farBox.hidden); } }, icon('lock'), h('div', h('b', L(`还有 ${box.later.length} 处，后面几章开放`, `${box.later.length} more open in later chapters`)), h('span', box.later.map(([, id]) => (SHOPS[id] || PLAZA[id]).name).join(L('、', ', ')))), far.length ? icon('arrow') : null);
+  const unfold = (on) => { if (!far.length) return; farBox.hidden = !on; wait.classList.toggle('open', on); wait.setAttribute('aria-expanded', String(on)); };
   const page = {
     title: L('老街', 'Street'), sub: L('修好一处，好处一直都在', 'Every repair pays off for good'), keep: !!o.id, cls: '.p-town',
-    body: [h('div.chbar', h('div', pn, pt), num, pb), group(L('店铺', 'Shops'), L('盖好了，下一单回来揭幕', 'Opens after your next job'), A), group(L('摆设', 'Decor'), L('每样让收入多一点', 'Each adds a little income'), B), wait.length ? h('div.later', icon('lock'), h('div', h('b', L(`还有 ${wait.length} 样，后面几章开放`, `${wait.length} more in later chapters`)), wait.map((id) => PLAZA[id].name).join(L('、', ', ')))) : null],
-    note: () => { const n = [...rows].filter(([id]) => canBuy(state.d, key(id)).ok).length; return n ? L(`${n} 样买得起`, `${n} you can afford`) : ''; },
+    body: [h('div.chbar', h('div', pn, pt), num, pb),
+      part('can', L('现在买得起', 'You can afford these'), L('动工以后，下一单回来就开张', 'Work starts now and it opens after your next job')), part('here', L('正在盖', 'Under way'), L('下一单回来开张', 'Opens after your next job')), part('save', L('攒够钱就能修', 'Save up for these'), L('票根上写着还差多少', 'The ticket says how much is missing')), part('done', L('弄好了的', 'Done'), L('好处一直都在', 'The bonus stays on')), box.later.length ? wait : null, farBox],
+    note: () => { const n = [...rows].filter(([id]) => canBuy(state.d, K(id)).ok).length; return n ? L(`${n} 样买得起`, `${n} you can afford`) : ''; },
     start: () => (sel && rows.get(sel)?.btn) || [...rows.values()].find((r) => r.btn?.classList.contains('can'))?.btn || rows.values().next().value.btn,
     /** 街上点了哪家：停到那一行 */
-    pick(id, flash = true) { if (!rows.has(id)) return; focusOn(id); U.reveal(id, flash); }, get pan() { return S.cam.over; }, get id() { return sel; },
-    sync() { const { d } = state, c = chapterOf(d), have = Math.max(0, c.need - c.streetLeft); pn.textContent = L(`第 ${c.n} 章 · ${c.name[0]}`, `Ch. ${c.n} · ${c.name[1]}`); pt.textContent = L(...c.say); num.textContent = c.need ? L(`修好 ${have} / ${c.need} 处`, `${have} / ${c.need} fixed`) : ''; pb.hidden = !c.need; pb.set(c.need ? have / c.need : 1); for (const r of rows.values()) r.sync(); },
+    pick(id, flash = true) { if (!rows.has(id)) return; if (farBox.contains(rows.get(id))) unfold(true); focusOn(id); U.reveal(id, flash); }, get pan() { return S.cam.over; }, get id() { return sel; },
+    sync() { const { d } = state, c = chapterOf(d), have = Math.max(0, c.need - c.streetLeft); pn.textContent = L(`第 ${c.n} 章 · ${c.name[0]}`, `Ch. ${c.n} · ${c.name[1]}`); pt.textContent = c.streetLeft ? L(`再修 ${c.streetLeft} 处，开大活`, `Fix ${c.streetLeft} more to unlock the big job`) : L(...c.say); /* 和“下一步”同一句话 */ num.textContent = c.need ? L(`修好 ${have} / ${c.need} 处`, `${have} / ${c.need} fixed`) : ''; pb.hidden = !c.need; pb.set(c.need ? have / c.need : 1); for (const r of rows.values()) r.sync(); },
     dispose() { S.town.unpreview(); S.light.focus(null); },
   };
   if (o.id && rows.has(o.id)) queueMicrotask(() => { if (S.pane === page) page.pick(o.id, o.flash !== false); }); return page;
 }
-const key = (id) => (SHOPS[id] ? 'shop:' : 'plaza:') + id;
 
 function shopRow(U, id, pick) {
   const { state } = U, k = 'shop:' + id, s = SHOPS[id], lvl = h('span.row-lv.num'), tag = h('span.tag.best', { hidden: true }, L('推荐', 'Best buy')), pip = pips(0, 3), eff = h('div.row-effs'), gift = h('div.row-gift'), btn = priceButton((b) => { pick(id); U.buy(k, b); }, { 'data-focus': 's-' + id }, U);
@@ -51,11 +53,11 @@ function shopRow(U, id, pick) {
   el.sync = () => {
     const { d } = state, n = next(d, k), r = canBuy(d, k), b = d.street.build.find((x) => x.k === 'shop' && x.id === id), full = n.full, relic = n.relic, sig = [n.lv, !!b].join();
     if (sig !== was) {
-      if (was != null) { kick(el, 'bump'); if (b) stampRow(el, L('动工', 'STARTED')); } was = sig; lvl.textContent = n.lv ? L(`${n.lv} 级`, `Lv. ${n.lv}`) : L('没开张', 'Closed'); setPips(pip, n.lv, !!b); el.classList.toggle('owned', n.lv > 0); el.classList.toggle('maxed', full); el.classList.toggle('building', !!b);
+      if (was != null) { kick(el, 'bump'); if (b) stampRow(el, L('动工', 'STARTED')); } was = sig; lvl.textContent = b ? L('正在盖', 'Under way') : n.lv ? L(`${n.lv} 级`, `Lv. ${n.lv}`) : L('没开张', 'Closed'); setPips(pip, n.lv, !!b); el.classList.toggle('owned', n.lv > 0); el.classList.toggle('maxed', full); el.classList.toggle('building', !!b);
       fill(eff, effSay([n.lv ? n.say[0] : '', n.say[1]], { lv: n.lv, max: full }));
       const g = full ? [] : n.gives || []; fill(gift, relic && !b ? h('span.gift.need', icon('rl_' + relic.id), h('span', L(`三级要等「${relic.name}」搬回家`, `Level 3 needs ${relic.name}`))) : g.map((x) => h('span.gift', icon(x.id), h('span', x.crew ? L(`来个伙计：${x.name}`, `Crew: ${x.name}`) : L(`送道具：${x.name}`, `Gadget: ${x.name}`))))); gift.hidden = !gift.firstChild;
     }
-    const soon = r.why === 'chapter' ? L('下一章开放', 'Next chapter') : r.why === 'soon' ? L('还在画图纸', 'Coming later') : ''; btn.sync({ cost: relic || soon ? 0 : r.cost || n.price, have: d.cash, max: full, owned: L('修满了', 'Complete'), name: s.name, label: n.lv ? L('升级', 'Upgrade') : L('开张', 'Open'), runs: r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0, wait: full ? '' : b ? L('正在盖，下一单揭幕', 'Under way') : relic ? L('找老物件', 'Find it') : soon || (r.why === 'cash' || r.ok ? '' : whyNot(r)) });
+    const soon = r.why === 'chapter' ? L('下一章开放', 'Next chapter') : r.why === 'soon' ? L('还在画图纸', 'Coming later') : ''; btn.sync({ cost: relic || soon || b ? 0 : r.cost || n.price, have: d.cash, max: full, owned: L('修满了', 'Complete'), name: s.name, label: n.lv ? L('升级', 'Upgrade') : L('开张', 'Open'), runs: r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0, wait: full ? '' : b ? L('正在盖，下一单回来开张', 'Opens after your next job') : relic ? L('找老物件', 'Find it') : soon || (r.why === 'cash' || r.ok ? '' : whyNot(r)) });
     btn.disabled = !!relic; tag.hidden = U.best !== k || full; el.classList.toggle('pick', !tag.hidden);
   }; el.btn = btn; return el;
 }
@@ -72,7 +74,7 @@ function plazaRow(U, id, pick, isSel) {
     const { d } = state, own = d.street.plaza[id], b = d.street.build.find((x) => x.k === 'plaza' && x.id === id), r = canBuy(d, k), n = next(d, k), sel = isSel(), sig = [!!own, !!b].join();
     if (sig !== was) { if (was != null) { kick(el, 'bump'); if (b) stampRow(el, L('动工', 'STARTED')); } was = sig; el.classList.toggle('owned', !!own); el.classList.toggle('building', !!b); } fill(eff, effSay([own || b ? n.say[0] : '', own || b ? n.say[0] : n.gain], { lv: own ? 1 : 0, max: !!own }));
     spots.hidden = !sel || !!b || (p.spots < 2); if (!spots.hidden) { const cur = moved ?? own?.at ?? at; fill(spots, h('span', own ? L('换个地方', 'Move it') : L('放哪儿', 'Where')), ABC.slice(0, p.spots).map((c, i) => h('button.spot' + (i === cur ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(i === cur), 'data-focus': `at-${id}-${i}`, 'aria-label': L(`位置 ${c}`, `Spot ${c}`), onclick: () => put(i) }, c)), own && moved != null && moved !== own.at ? h('button.btn.teal.small', { type: 'button', 'data-focus': 'mv-' + id, onclick: settle }, L('就放这儿', 'Put it here')) : null); }
-    const soon = r.why === 'chapter' ? L('下一章开放', 'Next chapter') : r.why === 'soon' ? L('还在画图纸', 'Coming later') : ''; btn.sync({ cost: soon ? 0 : r.cost || n.price, have: d.cash, max: !!own, owned: L('摆上了', 'Placed'), name: p.name, label: L('买下', 'Buy'), runs: r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0, wait: own ? '' : b ? L('正在摆，下一单揭幕', 'On its way') : soon || (r.why === 'cash' || r.ok ? '' : whyNot(r)) });
+    const soon = r.why === 'chapter' ? L('下一章开放', 'Next chapter') : r.why === 'soon' ? L('还在画图纸', 'Coming later') : ''; btn.sync({ cost: soon || (b && !own) ? 0 : r.cost || n.price, have: d.cash, max: !!own, owned: L('摆上了', 'Placed'), name: p.name, label: L('买下', 'Buy'), runs: r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0, wait: own ? '' : b ? L('正在盖，下一单回来就有', 'Ready after your next job') : soon || (r.why === 'cash' || r.ok ? '' : whyNot(r)) });
     tag.hidden = U.best !== k || !!own; el.classList.toggle('pick', !tag.hidden);
   }; el.btn = btn; void money; void RELICS; return el;
 }

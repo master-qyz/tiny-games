@@ -68,6 +68,7 @@ export function advice(save, kit, card = null) {
   const out = [], say = (zh, en) => out.push([zh, en]), has = (ids) => anyOf(kit, ids), job = card?.take ? card.bounty : null, list = card?.kind === 'bank' || !card?.kind ? card?.manifest : null, at = card ? placeOf(card.place) : null, see = at?.features || [];
   for (const id of kit.items) if (at?.idle?.includes(id)) say(`${TEXT[id].name}：${SAY.useless[0]}`, `${TEXT[id].name}: ${SAY.useless[1].toLowerCase()}`);
   if ((see.includes('camera') || see.includes('patrol')) && !has('uniform cape whistle dyna tramp')) say('这家有人巡逻，你没带对付的东西', 'Guards walk this one. You packed nothing for them.');
+  if (has('whistle') && !has('rabbit bear raccoon')) say('带了哨子，没带能下车的伙计', 'You packed a whistle, and nobody to hear it.');
   if (list === 'box' && !has('hammer steth raccoon')) say('今晚全是箱子，只能一个个撬', 'It\'s box night, and all you\'ve got is lockpicks.');
   if (list === 'big' && has('roadster')) say('大件多，小跑车一样也放不下', 'Big stuff tonight, and the Roadster fits none of it.');
   else if (list === 'big' && !has('jack trailer twin')) say('大件多，你没带搬大件的家伙', 'Big stuff tonight, and nothing to move it with.');

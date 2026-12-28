@@ -1,7 +1,7 @@
 // 手里的东西（初稿，等 GPT 定稿）：烘进这个人的几何里，不多一次绘制。每样写在“手心原点”里——按那个动作的基准姿势站好，手心是 (0,0,0)，
 // +X 他的左手边、+Y 上、+Z 前面，米（人是 1.68 米那么高时的米）。摆好以后自动换算、绑到手骨上，动起来跟着手走
 import * as THREE from 'three';
-import { box, soft, cyl, sphere, torus, tube, taper, deform, ring, extrude, starPts } from '../../art/kit.js';
+import { box, soft, cyl, sphere, torus, tube, taper, deform, ring, extrude, lathe, starPts } from '../../art/kit.js';
 import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
 import { FLOOR, NB, PALM, follow, solve } from './bones.js';
@@ -9,7 +9,7 @@ import { ownProp } from './sewn.js';
 
 const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', GOLD = '#ffc23d', WOOD = '#a8713e', S3 = Math.sin;
 const stick = (q, len, r, c, o, s = 'wood') => q.add(cyl(r, r, len, 7, 0), c, s, o);
-/** [绑哪：R 右手 / L 左手 / M 两手中间 / F 地上, 搭哪个动作的姿势（不写 = 第一个用它的动作）, (q) => 往里加零件, 另一只手里的] */
+/** [绑哪：R 右手 / L 左手 / M 两手中间 / F 地上, 搭哪个动作的姿势（不写 = 第一个用它的动作）, (q) => 往里加零件, 另一只手里的, 披在身上的（跟着胸口走，写在脚下为原点的坐标里）] */
 const HOLD = {
   broom: ['R', null, (q) => { q.at({ y: .3, rx: -.2, rz: .16 }, () => { stick(q, 1.25, .016, WOOD, { y: -.08 }); q.add(taper(.3, .24, .06, .1, .05, .01), '#d8a850', 'cloth', { y: -.8 }); q.add(box(.12, .05, .07, .01), RED, 'cloth', { y: -.67 }); }); }],
   plank: ['R', null, (q) => { q.add(box(.2, .06, 2.2, .01), '#c89058', 'wood', { x: -.1, y: .07, z: 0 }); q.add(box(.16, .05, 2, .01), '#b07a44', 'wood', { x: -.08, y: .125, z: .06 }); }],
@@ -55,6 +55,16 @@ const HOLD = {
   gong: ['L', 'gong', (q) => { q.add(cyl(.17, .17, .025, 18, .008), '#e8a83a', 'gold', { y: -.12, z: .04, rx: H }); q.add(ring(.185, .165, .04, 18, .005), '#b8782a', 'metal', { y: -.12, z: .04, rx: H }); }, (q) => { stick(q, .24, .01, WOOD, { y: .08 }); q.add(sphere(.04, 8, 6), RED, 'fabric', { y: .21 }); }],
   lollipop: ['R', 'eatstand', (q) => { stick(q, .2, .006, W, { y: .06 }, 'satin'); q.add(extrude(starPts(.06, .045, 8), .02, .005), '#ff7aa8', 'gloss', { y: .19 }); }],
 };
+/** 被抓那晚街坊借的毯子：从肩膀裹到座面，盖住背包，前面敞开露出两只手 */
+const OPEN = .6, drape = (v) => { // 圆筒 → 毯子：越往下褶越深，背后上半截鼓出去给背包让地方
+  const a = Math.atan2(v.x, v.z), back = Math.max(0, -Math.cos(a)), up = Math.min(1, Math.max(0, (v.y - .82) / .22)), f = 1 + S3(a * 8) * .045 * (1 - up); v.x *= f; v.z = v.z * f * .92 - .13 - back * up * .13; v.y += back * up * .17 - (1 - up) * (1 - back) * .03;
+};
+function wrap(q) {
+  const turn = (pts, c, s) => q.add(deform(lathe(pts, 34, .006, { closed: true, arc: PI * 2 - OPEN * 2 }).rotateY(OPEN), drape), c, s, {}), P = [[.44, .46], [.435, .64], [.43, .84], [.425, .97], [.37, 1.07], [.22, 1.13]];
+  turn([...P, [.205, 1.105], [.355, 1.045], [.4, .955], [.405, .83], [.41, .64], [.415, .47]], '#2f7f8c', 'fabric'); for (const [y, h, c] of [[.5, .045, W], [.58, .02, '#ffc23d'], [.7, .045, W]]) turn([[.425, y], [.444, y], [.443, y + h], [.424, y + h]], c, 'fabric');
+  for (const s of [-1, 1]) q.add(tube(P.map(([r, y]) => { const v = new THREE.Vector3(S3(OPEN) * r * s, y, Math.cos(OPEN) * r); drape(v); return v.toArray(); }), .019, 9, 6), W, 'fabric', {});
+}
+HOLD.quilt = ['L', 'blanket', HOLD.bowl[2], HOLD.bowl[3], wrap];
 function fanLeaf(q) { for (let i = 0; i < 7; i++) q.at({ rz: (i - 3) * .3 }, () => { q.add(taper(.028, .24, .006, .09, .006, 0), i & 1 ? '#ff5a8a' : '#ffc23d', 'satin', { y: .14, z: i * .003 }); }); }
 
 const T = new Float32Array(N), M = new Float32Array(NB * 16), G = { ph: 0, t: 0, sp: 0, blink: 1, talk: 0 }, AT = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, vL = new THREE.Vector3(), vR = new THREE.Vector3(), inv = new THREE.Matrix4(), tr = new THREE.Matrix4();
@@ -63,6 +73,6 @@ export function hold(k, name, spec, look = '') {
   const own = ownProp(look, name), h0 = HOLD[name], h = own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
   const one = { scale: 1, bulk: spec.bulk, head: 1, tail: spec.tail && h[0] !== 'F' }; solve(T, G, AT, one, M, 0); follow(M, 0, B.handL, ...PALM.L(spec.bulk), vL); follow(M, 0, B.handR, ...PALM.R(spec.bulk), vR);
   const on = (bone, v, fn) => { inv.fromArray(M, bone * 16).invert(); if (v) inv.multiply(tr.makeTranslation(v.x, v.y, v.z)); const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, s, { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
-  if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); }
+  if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); } if (h[4]) on(B.chest, null, h[4]);
 }
 export const HOLDS = Object.keys(HOLD);

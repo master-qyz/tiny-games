@@ -108,7 +108,7 @@ export function settle(save, run) {
   // —— 7. 摘要。小票、头版、街坊反应全读它，少一个字段不报错，只是少一条标题，所以 settle.test 逐个查
   const crew = Object.entries(run.crewN).sort((a, b) => b[1] - a[1]), K = run.kit, lines = Object.values(groups).sort((a, b) => b.value - a.value);
   const snap = st.snap = {
-    no, place: place.id, ch, tier, kind: kindOf(run), seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
+    no, place: place.id, ch, tier, kind: kindOf(run), lamp: plan.lamp || null, seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
     lines, bonus: extra, job, lost, net, gross, kept, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
     bill, xp, used, folk, full: limits(run), grabs: run.grabs, prev: last && !last.quit ? { pieces: last.pieces, total: last.total, lost: Math.round(last.lost || 0) } : null,
     pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,

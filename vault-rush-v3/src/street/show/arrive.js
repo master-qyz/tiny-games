@@ -19,7 +19,7 @@ import combine from './combine.js';
 export function rewind(save) {
   const d = clone(save), s = d.street; for (const it of [...save.street.show].reverse()) {
     if (it.k === 'shop') { s.shops[it.id] = it.from; if (it.id !== 'noodle' || it.from) if (it.from < 2) s.build.push({ k: 'shop', id: it.id, to: Math.min(2, it.to), on: 0 }); } else if (it.k === 'plaza') { if (PLAZA[it.id]?.price) s.build.push({ k: 'plaza', id: it.id, at: it.at, on: 0 }); delete s.plaza[it.id]; }
-    else if (it.k === 'relic') delete d.relics.home[it.id]; else if (it.k === 'box') d.stat.runs = 0; else if (it.k === 'part') { delete d.story.got[it.id]; d.story.staff = d.story.staff.filter((w) => w !== BIGJOBS[it.id].staff); }
+    else if (it.k === 'relic') delete d.relics.home[it.id]; else if (it.k === 'box') d.stat.runs = 0; else if (it.k === 'part') { delete d.story.got[it.id]; d.story.staff = d.story.staff.filter((w) => w !== BIGJOBS[it.id].staff); } else if (it.k === 'lamp') { d.lamps = { ...d.lamps }; delete d.lamps[it.id]; }
   }
   s.tier = Math.min(s.tier, d.story.ended ? 5 : PHASES.filter((p) => p.id < 5 && p.from <= sites(d)).at(-1).id); return d;
 }
@@ -98,7 +98,7 @@ export function tidy({ pri = 99, both = false } = {}) {
   let left = null;
   return {
     id: 'tidy', pri, secs: .7, items: [],
-    async run(x) { x.cam?.to('over', .6); left = x.folk.cast(x.save(), { live: true, both }); for (;;) { const q = left.next(); if (q.done) break; await x.wait(0); } left = null; await x.at(.6); },
+    async run(x) { x.cam?.to('over', .6); left = x.folk.cast(x.save(), { live: true, both }); for (;;) { const q = left.next(); if (q.done) break; await x.wait(0); } left = null; x.folk.salute(1.8); await x.at(.6); },
     settle(x) { Object.assign(x.live, clone(x.save())); if (left || x.skipped) { for (const _ of x.folk.cast(x.save(), { live: false, both })) void _; left = null; } const plan = planOf(x.save()); if (!fits(x.town, plan)) x.town.sync(plan); x.town.corner?.({ both }); if (x.light && x.light.tier !== plan.tier) x.light.enter(plan.tier); x.light?.focus?.(null); if (!x.cam?.over) x.cam?.to('over', 0); x.folk.focus(0, 0, true); x.ui?.done?.(); },
   };
 }
@@ -110,7 +110,7 @@ export function tidy({ pri = 99, both = false } = {}) {
 export function playlist(home, more = {}) {
   const U = home.unveils || [], out = [arrive(home)], relic = home.relic?.id, late = relic ? U.filter((u) => u.id === RELICS[relic].home || u.id === relic) : [], now = U.filter((u) => !late.includes(u)), solo = now.slice(0, STREET.unveilSolo), rest = now.slice(STREET.unveilSolo); // 靠这件老物件升三级的那家，要等它到家再揭
   solo.forEach((u, i) => out.push(home.first && u.id === 'noodle' ? lightUp(u) : unveil(u, { pri: 10 + i / 10 }))); if (rest.length === 1) out.push(unveil(rest[0], { pri: 11 })); else if (rest.length) out.push(unveilAll(rest, { pri: 12 }));
-  if (home.first) out.push(gift(home, { pri: 20 })); if (home.box) out.push(boxCat({ pri: 21 })); if (home.reacts?.length) out.push(at(more.reacts, home, 30)); if (home.news) out.push(at(more.news, home, 40)); if (relic) out.push(bringHome(relic, { pri: 50 })); late.forEach((u, i) => out.push(unveil(u, { pri: 51 + i / 10 })));
+  if (home.first) out.push(gift(home, { pri: 20 })); if (home.box) out.push(boxCat({ pri: 21 })); if (home.reacts?.length) out.push(at(more.reacts, home, 30)); out.push(at(more.hanglamp, home, 35)); if (home.news) out.push(at(more.news, home, 40)); if (relic) out.push(bringHome(relic, { pri: 50 })); late.forEach((u, i) => out.push(unveil(u, { pri: 51 + i / 10 })));
   if (home.part || home.fake) out.push(at(more.install, home, 60)); if (home.kit) out.push(combine(home.kit, { pri: 70, items: [{ k: 'set', id: home.kit }] })); if (home.tierUp) out.push(tierUp(home.tierUp)); out.push(tidy({ both: !!home.tierUp })); return out.filter(Boolean);
 }
 const at = (make, home, pri) => { const s = typeof make === 'function' ? make(home) : make; if (s) s.pri ??= pri; return s || null; };

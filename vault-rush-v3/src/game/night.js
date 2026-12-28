@@ -55,7 +55,8 @@ export function fillCard(save, c, { taken = null, hist = save.night.hist, plan =
   // 货单：能不重样就不重样；实在只有一种可出就还是它
   const other = base.filter((m) => m !== taken?.manifest), fresh = other.filter((m) => !worn(hist, m)), pool = fresh.length ? fresh : other.length ? other : base; c.manifest = pool.includes(first('list.')) ? first('list.') : weigh(r, pool, chance(hist));
   const evs = Object.keys(EVENTS).filter((e) => allow.events.includes(e) && eventOk(e, c.place, plan.on) && !(job && clash(job, c.manifest, e, c.place)));
-  if (evs.length) { c.hint = evs.includes(ev) ? ev : r.pick(evs); c.hits = r() < DEAL.chance || c.hint === ev; }
+  // 打听到的：一样一样轮着来，连着两单不说同一条；只有一样可说，就隔一单说一次
+  if (evs.length) { const roll = r.pick(evs), luck = r(), turn = (save.night.no | 0) + (taken ? 1 : 0); void roll; c.hint = evs.includes(ev) ? ev : evs.length > 1 ? evs[turn % evs.length] : turn & 1 ? null : evs[0]; c.hits = !!c.hint && (luck < DEAL.chance || c.hint === ev); }
   // 委托：撞上相克、另一张卡已经有、这副货做不到，就换一条；都不行就不出
   let hand = null; const items = () => (hand ||= previewHand(save, c).items), jobs = Object.keys(BOUNTIES).filter((b) => allow.jobs.includes(b) && !clash(b, c.manifest, c.hint, c.place)), order = [...(jobs.includes(job) && job !== taken?.bounty ? [job] : []), ...r.shuffle(jobs.filter((b) => b !== job && b !== taken?.bounty))];
   for (const b of order.slice(0, DEAL.tries)) { c.bounty = b; if (feasible(c, b === 'twelve' || b === 'twotrips' ? items() : null, ch)) break; c.bounty = null; }

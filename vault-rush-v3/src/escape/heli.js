@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createHeli } from '../art/vehicles.js';
 import { clamp, damp, dampAngle } from '../core/util.js';
 import { L } from '../i18n.js';
+import { ESCAPE } from '../data/tune.js';
 
 const R = 3.3; // 光圈半径
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion();
@@ -31,7 +32,7 @@ export class Heli {
   }
   start() {
     const g = this.g; if (this.on) return;
-    this.on = true; this.t = 0; this.lock = 0; this.leaving = false; this.s = g.van.s - 30; this.x = 14; this.y = 26; this.sx = g.van.x + 6; this.ss = g.van.s + 6;
+    this.on = true; this.t = 0; this.lock = 0; this.rest = 0; this.leaving = false; this.s = g.van.s - 30; this.x = 14; this.y = 26; this.sx = g.van.x + 6; this.ss = g.van.s + 6;
     this.root.visible = this.disc.visible = this.cone.visible = true;
     g.warn(L('直升机！躲开探照灯', 'Chopper! Dodge the light'), 'up', 2.4, 3.5);
   }
@@ -63,10 +64,10 @@ export class Heli {
     this.cone.position.copy(_a); this.cone.quaternion.setFromUnitVectors(Y, _d.divideScalar(len)); this.cone.scale.set(1, len, 1);
     void _q;
     this.seen = seen;
-    this.lock = clamp(this.lock + dt * (seen ? 0.42 + g.heat * 0.16 : -0.5), 0, 1);
+    this.rest -= dt; this.lock = clamp(this.lock + dt * (seen && this.rest <= 0 ? 0.42 + g.heat * 0.16 : -0.5), 0, 1);
     this.cone.material.opacity = seen ? 0.75 : 0.45; this.disc.material.color.set(seen ? '#ffb38a' : '#fff2cc');
     if (this.lock >= 1) {
-      this.lock = 0.25; g.extraCops = Math.min(2, g.extraCops + 1);
+      this.lock = 0; this.rest = ESCAPE.relock; g.extraCops = Math.min(2, g.extraCops + 1);
       g.audio.play('siren', { vol: 0.9 }); let dir = null; // 往哪边躲直接画在飘带上，不另外立牌子
       const s = van.s + Math.max(90, van.v * 3.2); if (!g.plan.blocked(s)) { const sd = g.rng.chance(0.5) ? 1 : -1; g.obs.spawn({ kind: 'spikes', s, x: sd * g.track.half(s) * 0.5 }); dir = sd > 0 ? 'left' : 'right'; }
       if (!g.fin.on) g.say.ribbon(L('被锁定！', 'Spotted!'), !dir ? L('增援上路了', 'Backup is coming') : dir === 'left' ? L('前面扔了钉刺带，走左边', 'Spikes ahead. Go left') : L('前面扔了钉刺带，走右边', 'Spikes ahead. Go right'), { dir, eta: 3.2 });

@@ -36,9 +36,9 @@ export class Cam {
     this.roll = damp(this.roll, van.vx * -0.0042 - van.drift * 0.03 + T.at(van.s).k * -2.2, 5, dt);
     this.fov = damp(this.fov, 59 + sp * 14 + boost * 9 + pk * 13 + w * 3, boost ? 7 : 4, dt);
   }
-  /** 撒钱那几秒镜头拉开几成：身后那堆人、那堆车都装得进来。隧道、窄巷、龙门架底下少拉，别钻进顶棚里 */
+  /** 撒钱那几秒镜头拉开几成：身后那堆人、那堆车都装得进来。隧道、窄巷、集装箱缝里少拉，别钻进顶棚和墙里；峡谷头顶是天，照常拉开 */
   _wow(dt, van) {
-    const g = this.g, z = g.zoneAt(van.s - 8), low = z === 'tunnel' || z === 'alley' || z === 'containers' || z === 'rock' || this.back > 0.1;
+    const g = this.g, z = g.zoneAt(van.s - 8), low = z === 'tunnel' || z === 'alley' || z === 'containers' || this.back > 0.1;
     this.room = damp(this.room, low ? 0.25 : 1, 3, dt); this.up = g.route.key === 'market' ? 1 : 2.5; return (g.storm?.wow || 0) * this.room;
   }
   /** 右摇杆左右扳：绕着车转过去看两边，松手自己回正；往回扳到底：镜头跑到车头前面往后看。触屏没有右摇杆，恒为 0 */

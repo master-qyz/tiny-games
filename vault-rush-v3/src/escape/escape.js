@@ -76,7 +76,7 @@ export class EscapeScene {
     this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
     // 从没成功撤离过的人有一层保护：受伤减半、只有一辆警车能贴身、教学播完才开始侧撞。第二单起一视同仁
     this.rookie = run.rank === 0 && !this.state.d.stat.wins; this.ease = this.rookie ? ESCAPE.ease : 1; this.idle = 0;
-    this.told = this.ramTold = false; this.say = new Say(this); { const at = (l) => (run.rank || P.act || P.mini ? 1 : l[Math.min(this.state.d.stat.wins || 0, l.length - 1)]), F = ESCAPE.fresh, road = at(F.road); this.soft = { car: road, cross: road, cop: at(F.cop) }; } // 头几单撞民车、挨警车没那么疼
+    this.told = this.ramTold = false; this.say = new Say(this); this.soft = { car: 1, cross: 1, cop: 1 }; if (!run.rank && !P.act && !P.mini) { const { wins = 0, runs = 0 } = this.state.d.stat, F = ESCAPE.fresh, [pk, top, per] = ESCAPE.pity, k = wins ? 1 - pk * clamp(runs - wins - Math.floor(wins / per), 0, top) : 1, at = (l) => l[Math.min(wins, l.length - 1)] * k; this.soft.car = this.soft.cross = at(F.road); this.soft.cop = at(F.cop); } // 头几单撞民车、挨警车没那么疼，失手过还再轻一点
     this.scrape = this.scrT = this.scufT = 0; this.sir = 0; this.kick = { s: 0, x: 0, y: 0, r: 0, vs: 0, vx: 0, vy: 0, vr: 0 }; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
     this.throwCd = 0; this.throwMax = 3; this.sprint = false; this.noSpawn = true; this.noWalls = false; this.guard = false; this.launchK = null; this.camFloor = 0;
     this.finished = false; this.inTunnel = false; this.tunnelK = 0;
@@ -266,14 +266,14 @@ export class EscapeScene {
     if (amt) { this.run.lost += amt; van.setRemain(this.remain); this.hud.lose(); }
     const n = this.police.cashStun(), folk = this.storm.burst(n); // 规则只有上面这几行和 cashStun；storm 里全是画面和声音
     if (amt >= 1) this._minus(amt, null, 0.95);
-    if (n) this.floatVan(folk > 2 ? L(`人群堵住 ${n} 辆警车`, `Crowd stopped ${plural(n, 'cop car')}`) : L(`钞票糊住 ${n} 辆警车`, `Cash blinded ${plural(n, 'cop car')}`), 'good', 1);
+    const said = (k) => (folk > 2 ? L(`人群堵住 ${k} 辆警车`, `Crowd stopped ${plural(k, 'cop car')}`) : L(`钞票糊住 ${k} 辆警车`, `Cash blinded ${plural(k, 'cop car')}`)); if (n) this.floatVan(said(n), 'good', 1, { key: 'cash', n, fmt: said });
     if (this.sprint) { van.speedMul = Math.min(1.3, van.speedMul + 0.045); van.v += 1.6; this.floatVan(L('车轻了，更快！', 'Lighter! Faster!'), 'good', 1); }
     if (this.police.bust > 0) this.police.bust = Math.max(0, this.police.bust - 0.4);
     this.mods.call('threw', van.s, van.x);
   }
   // ---------- 事件 ----------
   /** 屏幕上方预警。dir 往哪边打方向：left|right|up；eta 几秒后碰面。同一时间只亮一块，谁先撞上谁先说（say.js）；终局有自己的计时牌，别的先不说了 */
-  warn(text, dir = 'up', secs = 2, eta) { if (this.over || this.fin.on) return; const n = this.say.n; this.say.sign(text, dir, secs, eta); if (this.say.n > n) this.audio.play('tick', { vol: 0.7, rate: 1.2 }); }
+  warn(text, dir = 'up', secs = 2, eta) { if (!this.over && !this.fin.on) this.say.sign(text, dir, secs, eta); }
   ramWarn(side) { this.hud.ram(side); this.beats.mark('ram'); this.rams = (this.rams || 0) + 1; if (!this.ramTold && this.say.clear) { this.ramTold = true; this.warn(side > 0 ? L('警车要撞过来，往右顶', 'Cop on the right! Steer into it') : L('警车要撞过来，往左顶', 'Cop on the left! Steer into it'), side > 0 ? 'right' : 'left', 1.8, 1.6); } }
   /** 受伤与掉货倍率。保护只给在开车的人：几秒不碰操作就按原伤害算 */
   get hurtK() { return this.run.stats.hitMult * (this.idle > 4 ? 1 : this.ease); }

@@ -19,7 +19,7 @@ const OPEN = { traffic: 1, chase: 1, heli: 1, rush: 1, start: 1, market: 0, fina
 const _aim = { aim: 1, phase: 0 };
 
 export class Squad {
-  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; this.drill = g.rookie && !g.run.plan.act && !g.run.plan.mini ? 1 : 0; } // drill：1 等着来　2 正在演　0 演完了 / 不是教学那一单
+  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; this.spot = null; this.drill = g.rookie && !g.run.plan.act && !g.run.plan.mini ? 1 : 0; } // drill：1 等着来　2 正在演　0 演完了 / 不是教学那一单
   /** 眼下能派的：在身边、没打滑、没任务 */
   _free() { const g = this.g, v = g.van, out = (this._o ||= []); out.length = 0; for (const p of g.police.list) if (!p.duty && p.slip <= 0 && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'join' && p.mode !== 'halt' && p.mode !== 'ram' && p.mode !== 'wind' && Math.abs(p.s - v.s) < 20) out.push(p); return out; }
   get idle() { return !this.g.over && (this.drill === 2 || !this.easy) && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
@@ -42,11 +42,17 @@ export class Squad {
   _end(cool) { if (this.drill === 2) this.drill = this.go ? 0 : 1; // 小场面没摆成就再找机会
     for (const p of this.crew) if (p.duty) { p.duty = null; if (p.mode !== 'wreck' && !p.gone) this.g.police._set(p, 'tail'); } this.crew.length = 0; this.kind = null; this.go = 0; const h = clamp(this.g.heat, 0, 1); this.cool = (cool ?? K.gap[0] + (K.gap[1] - K.gap[0]) * h) * (this.rage ? 0.35 : this.g.rookie ? K.slow : 1); }
 
-  /** 教学那一单的小场面：等教学播完、前头路宽又空着，让身后那辆贴上来。找不到合适的地方就算了 */
+  /** 编排时给小场面留一段清净路（追逐段开头）：排好的路障、横穿车、补给以外的都撤掉，也不放民车。beats.js 的 fill 来叫 */
+  book(P) {
+    if (!this.drill) return; const v = this.g.vRef, x = P.sections.find((q) => q.type === 'chase' && !q.make && q.s1 - q.s0 > v * 6); if (!x) return void (this.drill = 0);
+    const a = x.s0 + v * 0.3, b = Math.min(x.s1 - v * 0.5, a + v * BEAT.drill[1]), inside = (s) => s > a - v * 0.5 && s < b; this.spot = [a, b]; P.pits.push(a, b); P.items = P.items.filter((it) => !inside(it.to ?? it.s) || it.kind === 'nitro' || it.kind === 'repair');
+  }
+  /** 快到或者正在小场面那段路上：别的临时事先不来，后头的警车赶紧跟上 */
+  get booked() { const s = this.g.van.s, v = this.g.vRef; return this.drill > 0 && !!this.spot && s > this.spot[0] - v * 2.5 && s < this.spot[1]; }
+  /** 到了那段路就让身后那辆贴上来；一直没车、说不上话，开过去也就算了 */
   _drill() {
-    const g = this.g, v = g.van, [t0, t1, far] = BEAT.drill, P = g.plan, s = v.s + v.v * far; if (g.t > t1 || g.fin.on) return void (this.drill = 0);
-    if (g.t < t0 || !g.ramOK || !g.say.clear || v.air || P.blocked(s) || !OPEN[P.at(s).type] || g.big && s > g.big.s0 - g.vRef * 3 && v.s < g.big.s1) return;
-    this.drill = 2; if (!this.start('squeeze')) this.drill = 1; else g.police.lead = this.crew[0];
+    const g = this.g, v = g.van, S = this.spot; if (!S || v.s > S[1] - v.v * (BEAT.drill[0] + 0.3) || g.fin.on) return void (this.drill = 0);
+    if (v.s < S[0] || g.say.cur?.kind === 'ribbon' || v.air) return; this.drill = 2; if (!this.start('squeeze')) this.drill = 1; else g.police.lead = this.crew[0];
   }
   update(dt) {
     const g = this.g, v = g.van; if (this.drill === 1) this._drill(); if (!this.kind) { this.cool -= dt; if (this.cool <= 0 && this.idle) { if (!this.start()) this.cool = 0.4; } return; }
@@ -66,7 +72,7 @@ export class Squad {
   }
   /** 小场面开打：钉刺带摆在被挤过去的那半边，飘带上一句话把两件事说完 */
   _both(sd) {
-    const g = this.g, s = g.van.s + g.van.v * BEAT.drill[2]; g.obs.spawn({ kind: 'spikes', s, x: -sd * g.track.half(s) * 0.5 });
+    const g = this.g, s = g.van.s + g.van.v * BEAT.drill[0]; g.obs.spawn({ kind: 'spikes', s, x: -sd * g.track.half(s) * 0.5 });
     g.say.ribbon(L('贴边挤你！', 'Squeeze!'), sd > 0 ? L('往右顶，左边有钉刺带', 'Push right. Spikes on the left') : L('往左顶，右边有钉刺带', 'Push left. Spikes on the right'), { dir: sd > 0 ? 'right' : 'left', secs: 2.6, eta: 3 });
   }
   _placed(p) { const v = this.g.van, d = p.s - v.s; return p.duty === 'side' ? Math.abs(d) < 3.2 && (p.x - v.x) * p.side > 1.4 && (p.x - v.x) * p.side < 4.6 : p.duty === 'front' ? d > 5 && d < 24 && Math.abs(p.x - v.x) < 4.4 : d < -4 && d > -17 && Math.abs(p.x - v.x) < 4; }

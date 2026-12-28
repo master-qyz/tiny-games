@@ -63,7 +63,7 @@ export const stethoscope = () => part('steth', (k) => {
 });
 /** 燕尾服前襟 0.4×0.42×0.1：硬白衬衫、黑翻领、两颗金扣，挂 chest */
 export const butlerFront = () => part('butler', (k) => {
-  if (gpt(k, 'butler')) return;
+  if (gpt(k, 'butler', { sx: 1.07, sz: 1.08 })) return; // 比图上宽一点：里头还穿着连帽衫
   k.add(taper(0.12, 0.34, 0.07, 0.2, 0.06, 0.02), '#fffaf0', 'satin', { y: -0.13, z: 0.01 }); k.both((q, s) => { q.add(taper(0.13, 0.36, 0.07, 0.07, 0.05, 0.014), '#241c22', 'velvet', { x: 0.115 * s, y: -0.14, rz: -0.16 * s }); q.add(cyl(0.017, 0.017, 0.014, 8), GOLD, 'gold', { x: 0.085 * s, y: -0.25, z: 0.05, rx: PI / 2 }); });
   k.add(box(0.05, 0.035, 0.012, 0.002), '#ffffff', 'cloth', { x: 0.12, y: -0.05, z: 0.04, rz: 0.12 });
 });
@@ -81,4 +81,4 @@ export const redHood = () => part('redhood', (k) => {
   k.both((q, s) => q.add(cyl(0.012, 0.012, s > 0 ? 0.2 : 0.14, 6), CREAM, 'fabric', { x: 0.09 * s, y: y - 0.36, z: 0.24 }));
 });
 /** 红帽衫的身子：前襟大口袋，挂 chest */
-export const redHoodie = () => part('redhoodie', (k) => { if (gpt(k, 'hoodie', { y: -0.38 })) return; k.add(soft(0.46, 0.34, 0.38, 0.13), RED, 'cloth', { y: -0.13 }); k.add(soft(0.24, 0.13, 0.06, 0.03), '#a82612', 'cloth', { y: -0.21, z: 0.18 }); k.add(torus(0.17, 0.045, 6, 16), '#a82612', 'cloth', { y: 0.05, rx: PI / 2 }); });
+export const redHoodie = () => part('redhoodie', (k) => { if (gpt(k, 'hoodie', { y: -0.38, sx: 1.04, sz: 1.08 })) return; k.add(soft(0.46, 0.34, 0.38, 0.13), RED, 'cloth', { y: -0.13 }); k.add(soft(0.24, 0.13, 0.06, 0.03), '#a82612', 'cloth', { y: -0.21, z: 0.18 }); k.add(torus(0.17, 0.045, 6, 16), '#a82612', 'cloth', { y: 0.05, rx: PI / 2 }); });

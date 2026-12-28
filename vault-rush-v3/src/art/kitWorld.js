@@ -117,7 +117,7 @@ export function powerJack() {
   const handle = part('ejackbar', (k) => { if (gpt(k, 'jackbar')) return; k.add(box(0.07, 0.86, 0.07, 0.02), DARK, 'metal', { y: 0.42 }); k.add(torus(0.23, 0.032, 6, 14, PI), DARK, 'metal', { y: 0.86, rz: PI }); k.both((q, s) => q.add(cyl(0.042, 0.042, 0.16, 8), RED, 'fabric', { x: 0.23 * s, y: 0.9 })); });
   const wheels = part('ejackwheels', (k) => { if (gpt(k, 'jackwheels')) return; k.add(cyl(0.03, 0.03, 0.66, 8), STEEL, 'metal', { rz: PI / 2 }); k.both((q, s) => wheel(q, 0.13, 0.11, { x: 0.36 * s })); });
   const lamp = part('ejacklamp', (k) => k.both((q, s) => q.add(box(0.08, 0.06, 0.02, 0.004), '#7dff8a', 'glow', { x: 0.1 * s }))); lamp.castShadow = false;
-  handle.position.set(0, 0.3, -0.6); handle.rotation.x = -0.2; wheels.position.set(...(fine ? [0, 0.22, -0.495] : [0, 0.13, -0.6])); lamp.position.set(...(fine ? [0, 0.5, -0.757] : [0, 0.56, -0.69])); for (const o of [fork, handle, wheels]) o.castShadow = false; const g = group(base, fork, handle, wheels, lamp); g.userData = { fork, handle, wheels, lamp, load: [0, 0.2, 0.35], grip: [0, 1.15, -0.8] }; return g;
+  handle.position.set(0, 0.3, -0.6); handle.rotation.x = -0.2; wheels.position.set(...(fine ? [0, 0.22, -0.495] : [0, 0.13, -0.6])); lamp.position.set(...(fine ? [0, 0.5, -0.757] : [0, 0.56, -0.69])); for (const o of [fork, handle, wheels]) o.castShadow = false; const g = group(base, fork, handle, wheels, lamp); g.userData = { fork, handle, wheels, lamp, wheelR: fine ? 0.21 : 0.13, load: [0, 0.2, 0.35], grip: [0, 1.15, -0.8] }; return g;
 }
 /** 拖斗：厢 1.9×2.6，拖杆往 +Z 伸到 2.15，厢板中心在原点。userData：gate 后挡板（放下来 = rotation.x 0→−2.1）、wheels 两只轮子、cargo 斗里地板正中、size 可用空间、hitch 挂钩 */
 export function trailerProp() {
@@ -159,9 +159,9 @@ export function capeCloth(nx = 5, ny = 4) {
  */
 export function vacuumProp() {
   const nozzle = part('vacnozzle', (k) => { if (gpt(k, 'vacnozzle')) return; k.add(cyl(0.032, 0.036, 0.2, 10), INK, 'rubber', { rx: PI / 2, z: -0.04 }); k.add(taper(0.075, 0.14, 0.06, 0.26, 0.04, 0.01), '#dfe6e8', 'chrome', { z: 0.12, rx: PI / 2 }); k.add(box(0.27, 0.035, 0.03, 0.008), INK, 'rubber', { z: 0.2 }); });
-  const m = model('tool_vacuum'); if (m?.nodes.can && drawn('vacnozzle')) { const S = (n) => m.sockets[n]?.position.toArray() || AT_VAC[n]; m.nodes.nozzle.removeFromParent(); polish(m); const raw = m.nodes.can.geometry;
-    m.nodes.can.geometry = cachedGeo('vaceyes', (k) => { into(k, null, { geo: raw }); k.both((q, s) => q.add(cyl(0.023, 0.023, 0.014, 10, 0), INK, 'gloss', { x: 0.094 * s, y: 0.158, z: 0.447, rx: PI / 2 - 0.22, rz: -0.245 * s, ao: 0 })); }); // 两只旋钮点上黑眼珠，和初稿一样会盯人
-     shade(m.root, m.nodes.can, nozzle); return { root: m.root, can: m.nodes.can, nozzle, at: { hose: S('hose'), rope: S('rope'), brick: S('brick'), nozzle: AT_VAC.nozzle } }; }
+  const m = model('tool_vacuum'); if (m?.nodes.can && drawn('vacnozzle')) { const S = (n) => m.sockets[n]?.position.toArray() || AT_VAC[n]; m.nodes.nozzle.removeFromParent(); polish(m); const { can, body } = m.nodes, raw = can.geometry, [, Y, Z] = can.position.toArray(), base = body?.geometry;
+    can.geometry = cachedGeo('vaceyes', (k) => { into(k, null, { geo: raw, y: Y, z: Z }); if (base) into(k, null, { geo: base }); k.both((q, s) => q.add(cyl(0.023, 0.023, 0.014, 10, 0), INK, 'gloss', { x: 0.094 * s, y: Y + 0.158, z: Z + 0.447, rx: PI / 2 - 0.22, rz: -0.245 * s, ao: 0 })); }); // 两只旋钮点上黑眼珠，和初稿一样会盯人；底架并进筒身少画一次，原点挪到脚底，鼓起来时轮子不陷进地里
+    can.position.set(0, 0, 0); body?.removeFromParent(); shade(m.root, can, nozzle); return { root: m.root, can, nozzle, at: { hose: S('hose'), rope: S('rope'), brick: S('brick'), nozzle: AT_VAC.nozzle } }; }
   const body = part('vacbody', (k) => { // 底架、三只轮子、屁股后面那只布尘袋
     k.add(box(0.34, 0.05, 0.5, 0.02), INK, 'satin', { y: 0.12, z: -0.02 }); k.add(cyl(0.075, 0.075, 0.06, 14), INK, 'rubber', { y: 0.075, z: 0.26, rz: PI / 2 }); k.add(cyl(0.03, 0.03, 0.07, 8), CREAM, 'paint', { y: 0.075, z: 0.26, rz: PI / 2 });
     k.both((q, s) => { q.add(cyl(0.13, 0.13, 0.06, 16), INK, 'rubber', { x: 0.27 * s, y: 0.13, z: -0.16, rz: PI / 2 }); q.add(cyl(0.06, 0.06, 0.07, 10), CREAM, 'paint', { x: 0.275 * s, y: 0.13, z: -0.16, rz: PI / 2 }); });

@@ -88,11 +88,12 @@
   .eh-lock { right: calc(50% + 138px + var(--pop, 0px)); min-width: 62px; padding: 4px 8px 7px; } .eh-lock span i { display: none; } .eh-fin .bd { padding: 6px 13px 6px; } .eh-fin.k-train { width: 318px; } .eh-fin.k-bridge { width: 320px; } .k-train .bd { gap: 4px; } .eh-fin strong { font-size: 22px; padding: 3px 12px 5px; } .eh-fin .now { font-size: 36px; }
   /* 连击字放到后视镜右边 */ .eh .eh-stack ~ .eh-combo { top: calc(72px + var(--st)); left: calc(50% + 142px); max-width: calc(50% - 150px - var(--sr)); flex-wrap: wrap; row-gap: 2px; transform: none; font-size: calc(23px * var(--k, 1)); gap: 8px; -webkit-text-stroke-width: 5px; }
   /* 预警居中，大字条和提示靠左，全部排在同一行，把路面让出来 */
+  .eh-stack:has(> .eh-call:not([hidden])) > .eh-lock { display: none; } /* 飘带占着左边，探照灯那条先让开 */
   .eh-warn, .eh-call, .eh-tip, .eh-note { grid-area: 1 / 1; } .eh-call, .eh-tip { justify-self: start; margin-left: calc(16px + var(--sl)); } .eh-fin { grid-area: 1 / 1; } .eh.fin-on .eh-call, .eh.fin-on .eh-warn, .eh.fin-on .eh-tip { grid-row: 2; } }
 /* 手机：大字条、预警、提示都压成一行高 */
 @media (max-height: 460px), (max-width: 640px) and (orientation: portrait) {
   .eh-warn { font-size: 22px; } .eh-warn > b { padding: 3px 14px 5px 26px; margin-left: -18px; } .eh-warn .sg { width: 40px; height: 40px; } .eh-warn .sg::before { inset: 5px; border-radius: 6px; } .eh-warn .ic { width: 20px; height: 20px; }
-  .eh-note { font-size: 14px; padding: 4px 11px 5px 8px; } .eh-call > .ic, .eh-call.rt > .ic { position: relative; left: auto; right: auto; top: auto; margin: 0; width: 22px; height: 22px; } .eh-call.rt > .ic { order: 2; } .eh-call > div { display: flex; align-items: center; gap: 9px; } .eh-call:has(> .ic:not([hidden])) { padding-inline: 22px; }
+  .eh-fl { font-size: calc(22px * var(--s, 1)); -webkit-text-stroke-width: 3.5px; } .eh-note { font-size: 14px; padding: 4px 11px 5px 8px; } .eh-call > .ic, .eh-call.rt > .ic { position: relative; left: auto; right: auto; top: auto; margin: 0; width: 22px; height: 22px; } .eh-call.rt > .ic { order: 2; } .eh-call > div { display: flex; align-items: center; gap: 9px; } .eh-call:has(> .ic:not([hidden])) { padding-inline: 22px; }
   .eh-call { display: flex; align-items: center; gap: 9px; padding: 5px 26px 7px; transform: none; white-space: nowrap; } .eh-call::before { clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%, 11px 50%); background: linear-gradient(#f4583a, #cf3417); } .eh-call b { font-size: 22px; letter-spacing: 0; } .eh-call span { font-size: var(--fs-1); }
   .eh-tip { padding: 6px 13px 7px; border-radius: 8px; font-size: 15px; }
 }

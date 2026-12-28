@@ -62,7 +62,7 @@ export const scripts = {
     return { kind: o.kind, n: tg.meal.n, max, left: P.bag.length, v, mv: Math.round(tg.meal.v || 0), ok: [['四块砖正好一口', max === 1 && P.bag.length === 0], ['按八捆的钱算', !tg.meal.v || Math.abs(tg.meal.v - v) < 8]] };
   } },
   'vac-lesson': { opt: { place: 'savings', kit: 'vacuum' }, go(T, S) {
-    const D = S.state.d.seen, m = aside(T); T.sec(2); const G = S.tut.goal, el = S.hud.e.tut, shown = m.lesson && S.tut.mk.visible && G?.ic === 'vacuum', line = el.hidden ? '' : el.textContent; T.sec(4); const stay = !el.hidden && S.tut.mk.visible; all(S); T.sec(1.5); const sh = racks(S)[0]; T.at(sh.x + Math.sin(sh.yaw) * 0.5, sh.z + Math.cos(sh.yaw) * 0.5, sh.yaw + Math.PI); T.sec(0.7); const stamp = el.classList.contains('done'); T.sec(1.2); const off = !m.lesson && el.hidden && !S.tut.on && !S.tut.goal;
+    const D = S.state.d.seen, m = aside(T); T.sec(2); const G = S.tut.goal, el = S.hud.e.tut, shown = m.teach.on && S.tut.mk.visible && G?.ic === 'vacuum', line = el.hidden ? '' : el.textContent; T.sec(4); const stay = !el.hidden && S.tut.mk.visible; all(S); T.sec(1.5); const sh = racks(S)[0]; T.at(sh.x + Math.sin(sh.yaw) * 0.5, sh.z + Math.cos(sh.yaw) * 0.5, sh.yaw + Math.PI); T.sec(0.7); const stamp = el.classList.contains('done'); T.sec(1.2); const off = !m.teach.on && el.hidden && !S.tut.on && !S.tut.goal;
     return { line, seen: D['kit.vac'], ok: [['头一回：箭头指着钞票架', shown], ['有一句话', /吸尘器|Vacuum/.test(line)], ['一直指着，没被别的话顶掉', stay], ['压出第一块砖就盖对勾、收走', stamp && off && !!D['kit.vac']], ['第一单的教程没被它算成学过', !D.heist || D.heist !== S.run.no]] };
   } },
 };

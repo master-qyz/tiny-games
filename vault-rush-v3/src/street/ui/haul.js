@@ -14,7 +14,7 @@ const PILE = [-5.75, 9.75], BARS = [-4.05, 10.05], ME = [-7.05, 10.75], TEAM = [
 /** 到手多少 → 堆多高（0–1）。钱翻十倍高一大截，前几单也看得出差别 */
 export const tall = (total) => clamp(.26 + (Math.log10(Math.max(1, total)) - 4.15) * .42, .08, 1);
 /** 堆到 k 那么高的一堆：又高又宽一起长，不是只堆尖 */
-export const mound = (k, low = false) => heap(Math.round(4 + 6 * k), Math.round(6 + 8 * k), Math.round((low ? 2 : 3) + (low ? 8 : 11) * k), .37, .122, .21, .014, 3);
+export const mound = (k, low = false) => heap(Math.round(4 + 6 * k), Math.round(6 + 8 * k), Math.round((low ? 2 : 3) + (low ? 8 : 11) * k), .37, .122, .21, .014, 3).slice(0, 620);
 /** 高兴的样子轮着来 */
 const GLAD = [['cheer', 1.8], ['proud', 2.2], ['jump', 1.4], ['proud', 2.4]], SAD = [['think', 4]];
 

@@ -176,7 +176,7 @@ export class Police {
       p.v = damp(p.v, p.cash ? 5 : 9, 2.2, dt); p.vx = damp(p.vx, Math.sin(p.t * 9 + p.phase) * 3, 3, dt); p.yaw += (p.cash ? 0 : 7) * dt * (p.phase > 3 ? 1 : -1) * Math.min(1, p.slip);
     } else {
       // 纵向：朝目标位置追，封顶不超过空载车速太多；玩家开氮气时就追不上
-      const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08) + (!this.mild && !van.boosting && van.s - p.s > 13 ? C.catch : 0); // 落在镜头后面的追得快些，看得见的地方不耍赖
+      const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08) + ((!this.mild || this.squad.booked) && !van.boosting && van.s - p.s > 13 ? C.catch : 0); // 落在镜头后面的追得快些，看得见的地方不耍赖
       let want = clamp(van.v + clamp(err * 1.7, -15, 17), 5, cap); const brake = p.stop != null && (p.stop - p.s) * 1.9 < want;
       if (brake) { want = Math.max(0, (p.stop - p.s) * 1.9); if (p.v > 6 && Math.random() < dt * 30) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
       const join = p.mode === 'join', fast = p.mode === 'ram' ? 11.5 : join ? p.fast : 6.2 + g.heat * 1.4, turn = (p.mode === 'ram' ? 46 : join ? 60 : 26) * dt; if (join) want = Math.max(want, van.v * 0.75);
@@ -340,11 +340,12 @@ export class Police {
 
   _draw(p, dt) {
     const g = this.g, r = p.mesh.root, T = g.track, q = p.show?.on ? p.show : null, s = q ? Math.max(p.s, q.s) : p.s, x = q ? p.x + q.ox : p.x, yaw = q ? p.yaw + q.yaw : p.yaw; p.mesh.far(!isNear(g, s - g.van.s)); // q：被钞票糊住时画出来的位置另算，真正的位置不动
-    if (p.mode === 'wreck') {
-      T.placeQ(r, p.s, p.x, p.y, p.q); r.scale.set(1, 0.93, 0.95);
+    const w = p.mode === 'wreck' ? g.storm.slid(p, dt) : null; // 被钞票糊着的时候撞毁：先画在演戏的地方，再收回真正的位置
+    if (w) {
+      T.placeQ(r, p.s + w.s, p.x + w.x, p.y, p.q); r.scale.set(1, 0.93, 0.95);
     } else T.place(r, s, x, p.y + (q ? q.y : 0), yaw, p.y > 0.2 && !q ? g.groundPitch(p.s, p.x) * Math.cos(p.yaw) : 0, p.roll + (q ? q.roll : 0));
     p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : q ? q.v : p.v, steer: clamp(-p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
-    if (p.mode === 'wreck') { const h = p.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); return; }
+    if (p.mode === 'wreck') { const h = p.hull; g.fx.blob(h.s + w.s, h.x + w.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); return; }
     g.fx.blob(s, x, p.y, yaw, p.hw * 2, p.hl * 2); if (q) g.storm.dress(p, r, p.mesh.body);
   }
 }

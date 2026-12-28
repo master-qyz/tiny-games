@@ -127,7 +127,7 @@ export const waterBarrier = (v = 0) => build((k) => { k.add(taper(1.9, 0.95, 0.5
 export const arrowBoard = (dir = 1) => build((k) => {
   k.add(box(2.3, 1.3, 0.14, 0.05), '#2a1d1a', 'satin', { y: 1.75 });
   k.add(box(1.2, 0.16, 0.05, 0.01), '#ffb52e', 'hot', { x: dir * 0.1, y: 1.75, z: -0.1 });
-  for (const u of [1, -1]) k.add(box(0.7, 0.16, 0.05, 0.01), '#ffb52e', 'hot', { x: -dir * 0.55, y: 1.75 + u * 0.22, z: -0.1, rz: dir * u * -0.72 });
+  for (const u of [1, -1]) k.add(box(0.7, 0.16, 0.05, 0.01), '#ffb52e', 'hot', { x: -dir * 0.55, y: 1.75 + u * 0.22, z: -0.1, rz: dir * u * 0.72 });
   k.both((q, s) => q.add(box(0.1, 1.15, 0.1, 0.02), '#8a8a82', 'satin', { x: s * 0.8, y: 0.56 }));
 });
 /** 氮气瓶（可拾取） */

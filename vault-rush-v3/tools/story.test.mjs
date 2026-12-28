@@ -104,8 +104,8 @@ test('小新鲜：卡上没写的不算见过；坏牌那晚一定发得到；�
 test('今晚有新道具第一次能用，小新鲜又放够了，就让道具先出场', () => { const d = at(2); for (const x of TREATS.slice(0, QUOTA[1])) d.story.seen[x.id] = 1; d.street.shops.noodle = 1; assert.equal(plan(d, 'corner', bank()).treat, null); d.story.seen['new.mitts'] = d.story.seen['new.score'] = 1; const e = at(3); for (const x of TREATS.slice(0, QUOTA[1])) e.story.seen[x.id] = 1; e.street.shops.noodle = 1; assert.ok(plan(e, 'savings', bank()).treat, '没放够照放'); });
 
 // ---------- 卡 ----------
-test('几张卡：第一章货单出来以前一张；以后两张信用社；第二章起一新一老；特殊地点多一张', () => {
-  const d = save(); for (let i = 0; i < 4; i++) { assert.equal(offer(d).length, 1, `第 ${i + 1} 单`); playCard(d, ensure(d)[0], { relic: false }); } d.story.seen['list.payday'] = 4; assert.deepEqual(offer(d).map((o) => o.place), ['corner', 'corner']);
+test('几张卡：头两单一张；第三单起两张信用社，货不一样；第二章起一新一老；特殊地点多一张', () => {
+  const d = save(); for (let i = 0; i < 4; i++) { const c = ensure(d); assert.equal(offer(d).length, i < 2 ? 1 : 2, `第 ${i + 1} 单`); if (i > 1) assert.notEqual(c[0].manifest, c[1].manifest, `第 ${i + 1} 单两张一样`); playCard(d, c[0], { relic: false }); } d.story.seen['list.payday'] = 4; assert.deepEqual(offer(d).map((o) => o.place), ['corner', 'corner']);
   for (let ch = 2; ch <= 6; ch++) { const e = at(ch); for (let k = 0; k < 60; k++) { e.night.no = k; const o = offer(e); assert.equal(o.length, 2); assert.equal(o[0].place, CHAPTERS[ch - 1].place); assert.equal(o[0].kind, 'new'); assert.notEqual(o[1].place, o[0].place); assert.equal(o[1].kind, 'old'); } e.special.card = 'casino'; e.special.seed = 44; const o = offer(e); assert.equal(o.length, 3); assert.deepEqual([o[2].place, o[2].kind, o[2].seed], ['casino', 'special', 44]); assert.equal(ensure(e)[2].seed, 44); }
   const f = at(5); f.street.snap = { place: 'central' }; const seen = new Set(); for (let k = 0; k < 200; k++) { f.night.no = k; const o = offer(f)[1]; assert.notEqual(o.place, 'central'); seen.add(o.place); } assert.deepEqual([...seen].sort(), ['corner', 'jewel', 'savings']);
 });

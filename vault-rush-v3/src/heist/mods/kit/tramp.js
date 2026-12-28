@@ -13,7 +13,7 @@ const K = KIT.tramp, TOP = 0.36, _v = new THREE.Vector3(), IN = 0.8;
 export default class Tramp {
   static order = 430;
   constructor(S) { this.S = S; this.st = 'pack'; this.x = this.z = 0; this.t = 0; this.pops = 0; this.sq = 0; this.on = new Set(); this.hopT = 0; this.gasT = 0; this.n = { in: 0, on: 0, guards: 0 }; }
-  build() { const S = this.S; this.o = trampoline(); this.o.visible = false; S.scene.add(this.o); S.warm.push(this.o); this.pack = wear(S.player.ch, 'bag', trampPack(), { y: 0.02, z: -0.3 }); }
+  build() { const S = this.S; this.o = trampoline(); this.o.visible = false; S.scene.add(this.o); S.warm.push(this.o); this.pack = wear(S.player.ch, 'bag', trampPack(), { y: 0.02, z: S.run.kit.has.tray ? -0.56 : -0.3 }); }
 
   // ---------------------------------------------------------------- 铺和收
   get near() { const p = this.S.player.pos; return Math.hypot(p.x - this.x, p.z - this.z) < K.pick; }

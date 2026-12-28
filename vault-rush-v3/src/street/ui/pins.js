@@ -15,8 +15,8 @@ export function mountPins(S) {
   const el = h('div.signs', { hidden: true }), all = new Map(), K = { l: 0, t: 0, r: 0, b: 0 }; let list = [], sig = '', edge = 0, look = 0; // edge：右边让出刘海；K：收面板的把手占着哪块，它会滑动，隔几帧重看一次
   function make(o) {
     const name = (SHOPS[o.id] || PLAZA[o.id]).name, { d } = S.state, up = (d.street.shops[o.id] || 0) > 0, lack = o.cost - d.cash;
-    const top = h('b', name), low = o.state === 'here' ? h('span', L('正在盖', 'Under construction')) : h('span', up ? L(`升到 ${o.to} 级`, `To Lv. ${o.to}`) : L('开张', 'Open'), h('b.num', money(o.cost))), need = o.state === 'poor' ? h('small', L(`还差 ${money(lack)}`, `${money(lack)} short`)) : null;
-    const b = h('button.sign.' + o.state, { type: 'button', tabindex: -1, 'data-pin': o.id, 'aria-label': `${name}, ${o.state === 'here' ? L('正在盖', 'Under construction') : money(o.cost)}`, onclick: () => S.go(o.id) }, h('span.sign-in', top, low, need), h('i.sign-dot', o.state === 'can' ? icon('up') : null)); return { o, b, w: 0, h: 0, dot: null, nudge: 0 };
+    const top = h('b', name), low = o.state === 'here' ? h('span', L('正在盖', 'Under way')) : h('span', up ? L(`升到 ${o.to} 级`, `To Lv. ${o.to}`) : L('开张', 'Open'), h('b.num', money(o.cost))), need = o.state === 'poor' ? h('small', L(`还差 ${money(lack)}`, `${money(lack)} short`)) : null;
+    const b = h('button.sign.' + o.state, { type: 'button', tabindex: -1, 'data-pin': o.id, 'aria-label': `${name}, ${o.state === 'here' ? L('正在盖，下一单回来开张', 'Opens after your next job') : money(o.cost)}`, onclick: () => S.go(o.id) }, h('span.sign-in', top, low, need), h('i.sign-dot', o.state === 'can' ? icon('up') : null)); return { o, b, w: 0, h: 0, dot: null, nudge: 0 };
   }
   /** 量每块牌子多大。先全露出来再量：藏着的量出来是 0，会压到别的牌子上 */
   function size() { edge = S.hud?.edge?.() || 0; for (const s of all.values()) { s.b.hidden = false; s.b.classList.remove('dot'); s.w = s.b.offsetWidth; s.h = s.b.offsetHeight; s.b.classList.toggle('dot', !!s.dot); } }

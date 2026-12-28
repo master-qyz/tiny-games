@@ -9,8 +9,8 @@ import { State } from './game/state.js';
 import { createRun } from './game/run.js';
 import { isEmpty } from './game/settle.js';
 import { actDone } from './game/story.js';
-import { GATES } from './data/finale.js';
 import { blank } from './game/night.js';
+import { canStart } from './game/chain.js';
 import { LOOT } from './data/loot.js';
 import { ITEMS, CREW } from './data/kit.js';
 import { EVENTS } from './data/deals.js';
@@ -96,7 +96,8 @@ class Game {
 
   // ---------- 一单的分流 ----------
   /** 出发。card 为空 = 新存档第一单；opt 见 game/run.js。先写“出门了”并落盘，再转场 */
-  startRun(card, opt) {
+  async startRun(card, opt) {
+    if (card?.kind === 'zero' && !opt?.force && !opt?.packed && !(await this.zeroKit())) return this.go('street', { mode: 'home' }); // 零号金库出门前先配道具，说不去就留在街上
     const run = createRun(this.state.d, card, opt); this.state.depart(run); holdOut();
     return this.go(run.plan.act === 3 || run.plan.mini === 'mini1' ? 'escape' : 'heist', { run });
   }
@@ -114,14 +115,20 @@ class Game {
     if (!run.escaped && !run.quit && run.keep && await this.ask({ title: L('还差最后一段路', 'So close'), text: L('那一件还在车上，从刚上路的地方再开一次？只有这一次。', "The big one's still in the van. Drive that road again? You only get one more try."), yes: L('从路上再来一次', 'Try the drive again'), no: L('算了，回老街', 'Head home') })) { const again = run.keep; run.keep = null; return this.go('escape', { run: again }); }
     return this.home(run);
   }
-  /** 回街：先落账、落盘，再转场，转场时关掉网页也不丢这一单。连环劫问不问“不回家”由老街看 chain.canStart */
-  home(run) { const sum = this.state.settle(run); dropOut(); return this.go('street', { mode: 'home', sum, run }); }
-  /** 零号金库三幕共用，不结算：记下这一幕、清掉“出门了”，再问要不要接着来 */
+  /** 回街：先落账、落盘，再转场，转场时关掉网页也不丢这一单。够条件再来一家、或者连环劫刚打完一站，先开“不回家”那一页 */
+  async home(run) { const sum = this.state.settle(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
+  /** “不回家”那一页（ui/kit/chain.js）：挑好下一家就直接出发，返回 true。run 不给 = 停在两站之间关了网页，回来接着问 */
+  async again(run = null) {
+    const { d } = this.state; if (run ? !run.chainN && !canStart(d, run) : !d.chain) return false; const { openChain } = await import('./ui/kit/chain.js'), card = await openChain(this.ctx, { run }); if (!card) return false;
+    this.startRun(card, { chain: true, take: card.take }); return true;
+  }
+  /** 零号金库每一幕前那一页配道具：true 走 | false 先回老街。o：{ ok 刚才那幕成没成, help 新来帮忙的守哪一关 } */
+  zeroKit(o) { return import('./ui/kit/zero.js').then((m) => m.openZeroKit(this.ctx, { act: Math.min(3, this.state.d.story.finale.act || 1), ...o })); }
+  /** 零号金库三幕共用，不结算：记下这一幕、清掉“出门了”，再配一次道具接着来。自己退出的不算失手 */
   async finale(run, ok) {
-    const { act } = run.plan; this.state.pull(); const help = GATES[actDone(this.state.d, act, ok, run.stuck)]; this.state.close(run); dropOut(); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
+    const { act } = run.plan; this.state.pull(); const help = run.quit ? null : actDone(this.state.d, act, ok, run.stuck); this.state.close(run); dropOut(); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
     if (ok && act === 3) return this.go('street', { show: 'homecoming' });
-    const go = !run.quit && await this.ask({ title: ok ? L('过了一关', 'One down') : L('这一幕没成', 'Not this time'), text: ok ? L('歇口气再走，还是一口气接着来？过了的不用重来。', "Catch your breath, or keep going? You won't have to redo this part.") : help ? L(`下回有人帮忙：${help.tip.friend[0]}。这一幕从头来？`, `You'll have help next time: ${help.tip.friend[1]}. Start this part over?`) : L('街坊们都还在。这一幕从头来？', "Everyone's still here. Start this part over?"), yes: ok ? L('接着来', 'Keep going') : L('再来', 'Again'), no: L('先回去', 'Head back') });
-    return go ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 })) : this.go('street', { mode: 'home' });
+    return !run.quit && await this.zeroKit({ ok, help }) ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 }), { packed: true }) : this.go('street', { mode: 'home' });
   }
   /** 战书打完：不结算、不算单数，只清掉“出门了” */
   warDone(run) { this.state.close(run); dropOut(); return this.go('street', { mode: 'home', run }); }

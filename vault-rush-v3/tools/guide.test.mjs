@@ -9,6 +9,7 @@ const { SOON } = await import('../src/data/ready.js'), { fresh } = await import(
 const { lesson, begin } = await import('../src/street/ui/guide.js'), { heavy, FEEL, press } = await import('../src/street/ui/fx.js'), { words } = await import('../src/street/ui/said.js'), { bring, gifts } = await import('../src/street/ui/unlock.js'), { better } = await import('../src/street/ui/result.js'), { points } = await import('../src/game/level.js');
 const { best, canBuy, done, goal, income, jobsTo, tips, todo } = await import('../src/street/ui/model.js');
 const { fix, owned } = await import('../src/game/kit.js'), { prefs } = await import('../src/core/prefs.js');
+const { next } = await import('../src/street/ui/model.js'), { guess } = await import('../src/game/guess.js'), { SHOPS, SHOP_IDS } = await import('../src/data/street.js'), { ShellCam } = await import('../src/street/ui/view.js'), { StreetCam } = await import('../src/street/cam.js'), { SHOTS } = await import('../src/data/town.js'), { PerspectiveCamera } = await import('three');
 SOON.clear();
 
 /** 第 runs 单回来、兜里 cash、经验 xp 的存档 */
@@ -74,4 +75,30 @@ test('店开张送的道具：只列真到手的；带上它一定装得进去�
   const d = back(3, 0); d.street.shops.tea = 1; d.street.shops.grocer = 1; const g = gifts(d, [{ k: 'shop', id: 'grocer', from: 0, to: 1 }, { k: 'shop', id: 'tea', from: 0, to: 1 }, { k: 'box' }]), mine = [...owned(d).items, ...owned(d).crew]; assert.ok(g.length >= 1, '两家店开张一样东西都没送');
   for (const x of g) for (const id of x.ids) { assert.ok(mine.includes(id)); const k = fix(d, d.kit.sets[d.kit.cur]), r = bring(d, k, id); assert.ok(r, `${id} 带不上`); const all = [...r.kit.items, ...r.kit.crew]; assert.ok(all.includes(id) || r.kit.seat === id, id); for (const y of r.drop) assert.ok(!all.includes(y)); }
   const k = { ...fix(d, d.kit.sets[0]), items: ['mitts', 'score'], crew: [] }; assert.deepEqual(bring(d, k, 'tray').drop, ['mitts'], '两格的换两格的就够了，不多拿一样'); assert.deepEqual(bring(d, k, 'strap').drop, ['score']);
+});
+test('店开张的大卡、点灯的按钮、街上飘的那句都说长期好处；没送东西的店也有一张', () => {
+  const d = back(3, 0); for (const id of ['tea', 'grocer', 'garage']) if (SHOPS[id]) d.street.shops[id] = 1; const g = gifts(d, [{ k: 'shop', id: 'tea', from: 0, to: 1 }, { k: 'shop', id: 'grocer', from: 0, to: 1 }, { k: 'plaza', id: 'lamp' }]); assert.deepEqual(g.map((x) => x.shop).sort(), ['grocer', 'tea']);
+  for (const id of ['tea', 'grocer', 'noodle']) { const n = next(d, 'shop:' + id), zero = next({ ...d, street: { ...d.street, shops: { ...d.street.shops, [id]: 0 } } }, 'shop:' + id); assert.match(n.say[0], /\d/, id); assert.match(zero.gain, /\d/, id); }
+});
+test('预计收益：买了装备当场就涨，涨多少说得出；装备那一份单算', () => {
+  const d = back(3, 1e6, 900), c = { place: 'corner', kind: 'bank', tier: 1 }, a = guess(d, c, fix(d, d.kit.sets[0])); assert.equal(Math.round(a.was), Math.round(a.mid), '没买就没涨'); for (const k of ['gear:backpack', 'gear:gloves', 'gear:exo']) assert.ok(buy(d, k), k); const b = guess(d, c, fix(d, d.kit.sets[0]));
+  assert.ok(b.mid > a.mid * 1.03, `${a.mid} → ${b.mid}`); assert.ok(Math.abs(b.was - a.mid) < a.mid * .02); assert.ok(b.gear > 0 && b.gear < b.mid && b.lo < b.mid && b.hi > b.mid);
+});
+test('竖着拿手机：单店近景、街坊演你那段都离得近，不退进雾里、不退到牌坊外头；横着拿还是原来的', () => {
+  const c = new ShellCam(new PerspectiveCamera(), {}), room = ([x, z]) => ({ yaw: .75, pitch: .26, fov: 32, look: [x, 1, z], w: 6.8, h: 4.4, tall: { fov: 42, w: 5.44, h: 5.4 } });
+  for (const [W, H] of [[390, 844], [360, 740], [430, 932]]) for (const rect of [null, { x: 0, y: 118, w: W, h: 215 }]) {
+    c.frame(W, H, rect, true); for (const id of [...SHOP_IDS, 'plinth', 'van']) { const p = c._pose(id); assert.ok(p.d <= 20.01 && p.fov <= 68.01, `${W}×${H} ${id} 离 ${p.d.toFixed(1)} 米、张 ${p.fov.toFixed(0)} 度`); const wide = (2 * Math.tan((p.fov * Math.PI) / 360) * p.d * W) / H; assert.ok(wide > SHOTS[id].w * .6, `${id} 只看得见 ${wide.toFixed(1)} 米宽`); }
+    if (!rect) for (const at of [[-3.1, 1.2], [-3.1, 3.2], [-1.6, 2.6], [8.6, 2.2]]) { const p = c._pose(room(at)), z = p.z + Math.cos(p.yaw) * Math.cos(p.pitch) * p.d; assert.ok(z < 10.3, `站在 ${at} 演，镜头退到 z ${z.toFixed(1)}，在牌坊外头`); }
+  }
+  const flat = new StreetCam(new PerspectiveCamera(), {}); for (const k of [c, flat]) k.frame(1280, 800, { x: 660, y: 70, w: 620, h: 730 }, true); for (const id of [...SHOP_IDS, 'plinth', 'van']) assert.deepEqual(c._pose(id), flat._pose(id), id);
+});
+test('照着“推荐”买：第一家店四五单就修得起，七单左右凑齐开大活；技能点先花后花都一样，不会劝人把修店的钱花光', async () => {
+  const { createRun } = await import('../src/game/run.js'), { settle } = await import('../src/game/settle.js'), { ensure } = await import('../src/game/night.js'), { bigReady } = await import('../src/game/story.js'), { advise } = await import('../src/game/advise.js'), { buy } = await import('../src/game/eco.js');
+  for (const late of [false, true]) {
+    const d = fresh(5); let shop = 0, big = 0; for (let n = 1; n <= 10 && !big; n++) {
+      const c = ensure(d)[0], r = createRun(d, c), v = guess(d, c).mid; for (let i = 0; i < 6; i++) r.cargo.push({ type: 'gold', value: v / 6, n: 1, slots: .5 }); Object.assign(r, { how: 'door', escaped: true, used: 80, roadSecs: 60, alarmAt: 70 }); settle(d, r); d.street.show = []; if (bigReady(d)) { big = n; break; }
+      const learn = () => { for (let i = 0; i < 20 && points(d); i++) { const a = advise(d, 'tal')[0]; if (!a?.ok || !buy(d, a.key).ok) break; } }, spend = () => { for (let i = 0; i < 12; i++) { const k = best(d); if (!k) break; assert.ok(buy(d, k).ok, k); if (k.startsWith('shop')) shop ||= n; } }; if (late) { spend(); learn(); } else { learn(); spend(); }
+    }
+    assert.ok(shop && shop <= 5, `第 ${shop} 单才修第一家店`); assert.ok(big && big <= 9, `${big || 10} 单还没有大活`);
+  }
 });

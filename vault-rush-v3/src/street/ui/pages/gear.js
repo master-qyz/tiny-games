@@ -3,6 +3,7 @@ import { clamp, h, pct } from '../../../core/util.js';
 import { L } from '../../../i18n.js';
 import { GEAR, GEAR_GROUPS } from '../../../data/gear.js';
 import { GEAR_RANKS, VAN_RANKS, gearLevels, gearRank, vanLevels, vanRank } from '../../../data/stages.js';
+import { hoodRow } from '../hood.js';
 import { BRANCHES, TALENTS } from '../../../data/talents.js';
 import { SKILLS, SKILL_IDS } from '../../../data/skills.js';
 import { left } from '../../../game/skills.js';
@@ -30,7 +31,7 @@ const VAN_COL = [['#fbecc9', '#e8401f'], ['#fff3d6', '#12847a'], ['#e2291a', '#2
 
 export function gearPage(U) {
   const rows = CAT.map((id) => gearRow(U, id, { first: L('购买', 'Buy'), verb: L('升级', 'Upgrade') })), rank = rankLine(L('行头', 'Outfit'), GEAR_RANKS, GEAR_COL, gearRank, gearLevels), groups = GEAR_GROUPS.filter((g) => CAT.some((id) => GEAR[id].group === g.id));
-  return { title: L('装备', 'Gear'), sub: L('穿上就一直有用，不占格子', 'Always on. Takes no gadget slots'), body: [rank, ...groups.map((g) => group(g.name, NOTE[g.id], h('div.rows', rows.filter((_, i) => GEAR[CAT[i]].group === g.id))))], note: afford(U, CAT), start: () => pick(rows), sync() { rank.sync(U.state); for (const r of rows) r.sync(); } };
+  return { title: L('装备', 'Gear'), sub: L('穿上就一直有用，不占格子', 'Always on. Takes no gadget slots'), body: [rank, hoodRow(U.S)?.el, ...groups.map((g) => group(g.name, NOTE[g.id], h('div.rows', rows.filter((_, i) => GEAR[CAT[i]].group === g.id))))], note: afford(U, CAT), start: () => pick(rows), sync() { rank.sync(U.state); for (const r of rows) r.sync(); } };
 }
 /** 仪表：车的五项，数从属性表来 */
 const SPEC = [[L('车位', 'Space'), 'vanSlots', (v) => String(Math.round(v)), (v) => (v - 6) / 47], [L('极速', 'Speed'), 'topSpeed', (v) => pct(v), (v) => (v - .7) / .7], [L('耐久', 'Armor'), 'armorHP', (v) => String(Math.round(v)), (v) => v / 320], [L('操控', 'Handling'), 'handling', (v) => pct(v), (v) => (v - .6) / 1.1], [L('氮气', 'Nitro'), 'nitroCap', (v) => pct(v), (v) => (v - .3) / 2.3]];

@@ -49,7 +49,7 @@ both('stun', [-.1, .5, .25, 0], { lean: .05 }, (T, t) => { T[I.sway] = S(t * 5) 
 
 // ---------------------------------------------------------------- 坐着
 both('sit', [.95, .02, .5, 0], { sit: 1 });
-act('blanket', [1.05, -.1, 1.35, 0], [1.05, 0, 1.3, 0], { sit: 1, lean: .16, headX: .2, gaze: 0 }, (T, t) => { const k = hump(fr(t / 2.6), .1, .5, .12); T[4] += k * .3; T[6] += k * .5; T[I.headX] += k * .12; }, { hold: 'bowl' });
+act('blanket', [1.05, -.1, 1.35, 0], [1.05, 0, 1.3, 0], { sit: 1, lean: .16, headX: .2, gaze: 0 }, (T, t) => { const k = hump(fr(t / 2.6), .1, .5, .12); T[4] += k * .3; T[6] += k * .5; T[I.headX] += k * .12; }, { hold: 'quilt' });
 act('eat', [1.05, -.1, 1.25, 0], [1.05, 0, 1.2, 0], { sit: 1, lean: .1, headX: .16, gaze: .2 }, (T, t) => { const k = hump(fr(t / 1.9), .1, .5, .12); T[4] += k * .3; T[6] += k * .6; T[I.lean] += k * .14; }, { hold: 'bowl' });
 act('readpaper', [1.05, .14, 1.0, 0], [1.05, .14, 1.0, 0], { sit: 1, headX: .14, gaze: .1 }, (T, t) => { const k = hump(fr(t / 9), .62, .8, .05); T[I.headY] = -k * .8; T[I.headX] = .14 - k * .14; T[0] -= k * .2; T[4] -= k * .2; }, { hold: 'newspaper' }); // 隔一会儿往右边看一眼
 act('teacup', [.85, -.12, 1.15, 0], [1.0, -.05, 1.3, 0], { sit: 1, lean: -.03 }, (T, t) => { const k = hump(fr(t / 5.2), .3, .55, .1); T[4] += k * .45; T[6] += k * .62; T[I.headX] = -k * .14; }, { hold: 'cup' });

@@ -1,5 +1,6 @@
 // 主角按装备等级拼装：每件装备各自建模、各自缓存，换一件只重建那一件，再把顶点拷成一张蒙皮网格（仍是一次绘制）。
 // 零件见 characterOutfit.js（行头）与 characterTools.js（装备），哪一级换哪种样子见 data/stages.js。
+// 帽兜能单独换颜色（等级表里的 hood：'gold' 灯会全亮送的，'old' 玩过前两版送的，别的都是红的），换的只是帽兜、领子、尾巴的颜色，别的照旧。
 import * as THREE from 'three';
 import { Kit, detail } from './kit.js';
 import { toyTier } from './toyShader.js';
@@ -25,17 +26,23 @@ const FINE = new Set(['head', 'flash', 'cutter']);
 const chunks = new Map(), KEEP = 140, F = Float32Array;
 /** 一件零件的顶点数据。q 为 DET 里的细分档 */
 function chunk(id, fn, arg, q) {
-  const key = [q, id, ...Object.values(arg).map((v) => (typeof v === 'object' ? v.crest + v.pants : v))].join('|'); let c = chunks.get(key); if (c) { chunks.delete(key); chunks.set(key, c); return c; }
+  const key = [q, id, ...Object.values(arg).map((v) => (typeof v === 'object' ? v.crest + v.pants + v.hood : v))].join('|'); let c = chunks.get(key); if (c) { chunks.delete(key); chunks.set(key, c); return c; }
   const k = new PartKit(DET[q][1]); Object.assign(detail, DET[q][0]); try { fn(k, arg); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); }
   c = { n: k.pos.length / 3, pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint16Array(k.idx), runs: k.runs.map(([a, b]) => { let x = 0, y = 0, z = 0; for (let i = a * 3; i < b * 3; i += 3) { x += k.pos[i]; y += k.pos[i + 1]; z += k.pos[i + 2]; } const n = b - a; return [a, b, x / n, y / n, z / n]; }) }; chunks.set(key, c); if (chunks.size > KEEP) chunks.delete(chunks.keys().next().value); return c;
 }
 
+/** 换了颜色的帽兜（初稿，外观等定稿）：盖在当时那一档配色上面。金的配红条纹，旧的洗褪了色 */
+export const HOODS = {
+  gold: { hood: '#f6b41c', dk: '#a8620e', stripe: '#d8301c', edge: '#ffe9b0', tip: '#d8301c', inner: '#fff0c8', tail: ['#f6b41c', '#d8301c', '#ffe9b0'] },
+  old: { hood: '#c07a5e', dk: '#7d4a39', stripe: '#e6d6b8', edge: null, tip: '#6b4a3e', inner: '#e8cdb0', tail: ['#c07a5e', '#7d4a39', '#e6d6b8'] },
+};
 /** 等级表 → 要拼哪些零件，以及动画要用的参数 */
 export function gearPlan(levels) {
   const L = {}, st = {}; for (const id of GEAR_IDS) { L[id] = levels?.[id] | 0; st[id] = stageOf(id, L[id]); }
-  const R = gearRank(L).rank, P = PALS[R], v = st.vest, pk = st.backpack, boot = st.shoes > 1, side = pk > 0 || L.foam > 0, M = PACK[pk], list = [];
+  const hue = HOODS[levels?.hood], dye = (p) => (hue ? { ...p, ...hue } : p); if (hue) L.hood = levels.hood; // 记进 L：换装就看它变没变
+  const R = gearRank(L).rank, P = dye(PALS[R]), v = st.vest, pk = st.backpack, boot = st.shoes > 1, side = pk > 0 || L.foam > 0, M = PACK[pk], list = [];
   const put = (id, fn, arg, key = id) => list.push([id, fn, arg, key]);
-  put('head', head, { P }); put('tail', tailPart, { P, side }); put('pants', pants, { P, boot }); put('vest', coat, { v, P: v ? PALS[0] : P, pads: v === 3 && st.exo < 2 });
+  put('head', head, { P }); put('tail', tailPart, { P, side }); put('pants', pants, { P, boot }); put('vest', coat, { v, P: v ? dye(PALS[0]) : P, pads: v === 3 && st.exo < 2 });
   put('shoes', shoes, { lv: L.shoes }); put('gloves', gloves, { lv: L.gloves }); put('backpack', backpack, { lv: L.backpack, st: pk });
   if (L.harness) put('harness', harness, { lv: L.harness, v, flash: L.flash > 2 ? 3 : 0 }); else put('straps', straps, { v, st: pk });
   if (L.harness > 7) put('harness', gyro, {}, 'gyro');

@@ -3,6 +3,7 @@
 // 光从右上的太阳来，建筑左侧背光。锁着的银行是夜里拍的：月光勾边、窗里只漏一点灯。
 import { banks, placeOf } from '../data/places.js';
 import { makeRng } from '../core/util.js';
+import { L } from '../i18n.js';
 
 const INK = '#2a1d1a', GOLD = '#ffc23d', LIT = '#ffe6a6', LIT2 = '#f6b357', PAPER = '#fff8e6';
 //       天顶       天边       光芒       太阳       远景远     远景近     地面
@@ -74,7 +75,7 @@ const DRAW = [
   // 街角信用社：矮胖两层小楼、条纹雨棚
   (g, p) => {
     wall(g, p.wall, -76, -88, 152, 88); for (const x of [-76, 70]) for (let i = 0; i < 9; i++) box(g, i % 2 ? lightOf(0.32) : lightOf(0.16), x, -84 + i * 9, i % 2 ? 9 : 6, 8);
-    ledge(g, p.wall2, -82, -97, 164, 11, 5); box(g, INK, -61, -126, 122, 30); box(g, '#c5301a', -58, -123, 116, 24); box(g, vg(g, -123, -99, lightOf(0.2), shadeOf(0.12)), -58, -123, 116, 24); for (let i = 0; i < 13; i++) disc(g, i % 2 ? '#fff3c8' : GOLD, -56 + i * 9.35, -124.5, 1.5); text(g, '街角信用社', 0, -110.5, 15.5, PAPER);
+    ledge(g, p.wall2, -82, -97, 164, 11, 5); box(g, INK, -61, -126, 122, 30); box(g, '#c5301a', -58, -123, 116, 24); box(g, vg(g, -123, -99, lightOf(0.2), shadeOf(0.12)), -58, -123, 116, 24); for (let i = 0; i < 13; i++) disc(g, i % 2 ? '#fff3c8' : GOLD, -56 + i * 9.35, -124.5, 1.5); text(g, L('街角信用社', 'CREDIT UNION'), 0, -110.5, L(15.5, 14), PAPER);
     for (const x of [-59, -18, 23]) { win(g, x, -80, 20, 17, { sill: p.wall2 }); for (let i = 0; i < 5; i++) disc(g, i % 2 ? '#ef6a4a' : '#5fa866', x + 1 + i * 4.4, -61, 2.4); }
     for (const x of [-65, 27]) { win(g, x, -37, 38, 25, { bars: 2, rows: 0, sill: p.wall2 }); disc(g, 'rgba(31,111,107,.55)', x + 19, -21, 6); text(g, '$', x + 19, -20.5, 9, PAPER); }
     win(g, -17, -38, 34, 38, { bars: 1, rows: 0 }); box(g, GOLD, -3.5, -20, 1.8, 7); box(g, GOLD, 1.8, -20, 1.8, 7);
@@ -107,7 +108,7 @@ const DRAW = [
   // 中央商业银行：横向巨柱
   (g, p) => {
     wall(g, p.wall, -114, -98, 228, 90, { brick: 0 }); for (let i = 0; i < 6; i++) { const x = -84 + i * 32; if (i === 2 || i === 3) continue; win(g, x - 4, -80, 14, 50, { bars: 1, rows: 4 }); }
-    ledge(g, p.wall2, -122, -114, 244, 18, 6); text(g, '中央商业银行', 0, -104.5, 11, '#8a5a1c'); poly(g, p.wall2, -78, -114, 0, -152, 78, -114); poly(g, lightOf(0.45), -78, -114, 0, -152, 0, -148.5, -71, -114); poly(g, p.trim, -56, -117, 0, -145, 56, -117); poly(g, shadeOf(0.24), -56, -117, 0, -145, 0, -117); vault(g, 0, -126, 9);
+    ledge(g, p.wall2, -122, -114, 244, 18, 6); text(g, L('中央商业银行', 'CENTRAL BANK'), 0, -104.5, 11, '#8a5a1c'); poly(g, p.wall2, -78, -114, 0, -152, 78, -114); poly(g, lightOf(0.45), -78, -114, 0, -152, 0, -148.5, -71, -114); poly(g, p.trim, -56, -117, 0, -145, 56, -117); poly(g, shadeOf(0.24), -56, -117, 0, -145, 0, -117); vault(g, 0, -126, 9);
     for (let i = 0; i < 7; i++) column(g, p.wall2, -104 + i * 32, -94, 16, 80);
     win(g, -11, -62, 22, 48, { bars: 1, rows: 0, arch: true }); ledge(g, p.wall2, -120, -15, 240, 6, 0); ledge(g, '#e3dac0', -127, -9, 254, 5, 0); ledge(g, '#d4c9ab', -134, -4, 268, 5, 0);
     flag(g, -98, -164, p.trim, -1); flag(g, 98, -164, p.trim, 1); for (const x of [-112, 112]) { disc(g, '#d4c9ab', x, -15, 7); disc(g, '#e9dfc4', x, -20, 5); }

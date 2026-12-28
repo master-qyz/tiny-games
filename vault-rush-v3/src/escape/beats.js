@@ -26,9 +26,9 @@ export class Beats {
   // ---------------------------------------------------------------- 编排
   /** P 是排完段落的 Plan：把空得太久的地方补上 */
   fill(P) {
-    if (!this.on) return; const g = this.g, v = g.vRef, G = v * (this.soft ? BEAT.rookie[0] : lerp(...BEAT.plan, clamp(g.heat, 0, 1))), end = P.total - (g.route.finale === 'none' ? 262 : g.route.finale === 'train' ? 560 : 630), big = g.big;
+    if (!this.on) return; const g = this.g, v = g.vRef, spot = (g.police.squad.book(P), g.police.squad.spot), G = v * (this.soft ? BEAT.rookie[0] : lerp(...BEAT.plan, clamp(g.heat, 0, 1))), end = P.total - (g.route.finale === 'none' ? 262 : g.route.finale === 'train' ? 560 : 630), big = g.big;
     const pts = P.items.filter((it) => HARD.has(it.kind)).map((it) => [it.s, SAME[it.kind] || it.kind]); for (const x of P.sections) if (x.make) for (let s = x.s0; s < x.s1; s += v) pts.push([s, 'own']); // 插件换进来的段落自己管自己
-    if (big) for (let s = big.s0; s <= big.s1; s += v) pts.push([s, 'big']); pts.push([end + v * 1.6, 'end']); pts.sort((a, b) => a[0] - b[0]); let cur = v * (this.soft ? BEAT.rookie[1] : BEAT.from);
+    if (spot) for (let s = spot[0]; s <= spot[1]; s += v) pts.push([s, 'own']); if (big) for (let s = big.s0; s <= big.s1; s += v) pts.push([s, 'big']); pts.push([end + v * 1.6, 'end']); pts.sort((a, b) => a[0] - b[0]); let cur = v * (this.soft ? BEAT.rookie[1] : BEAT.from);
     for (const [s, kind] of pts) {
       while (Math.min(s, end) - cur > G * 1.08) { const at = Math.min(cur + G * g.rng.range(0.85, 1), s - v * 1.7), id = at > cur + v ? this._place(P, at, G) : null; cur = id ? Math.max(at, this.end) : cur + v * 1.2; }
       if (s > end) break; if (s > cur) { cur = s; if (kind !== 'own' && kind !== 'end') this.prev = kind; }
@@ -80,7 +80,7 @@ export class Beats {
   update(dt) {
     const g = this.g; if (!this.on || g.over || g.noSpawn) return; this._acts(dt);
     if (this.heli > 0 && (this.heli -= dt) <= 0 && g.heli.on) g.heli.stop();
-    if (g.fin.on || g.t < (this.soft ? BEAT.rookie[1] : BEAT.from) || (this.tick -= dt) > 0) return; this.tick = 0.12; const quiet = g.t - this.last, eta = this._eta(); if (quiet + eta < (this.soft ? BEAT.rookie[0] : BEAT.live) || eta < BEAT.lead || !g.say.clear) return; this._live(); // 说不上话就晚一点来：来了不报，等于偷袭
+    if (g.fin.on || g.police.squad.booked || g.t < (this.soft ? BEAT.rookie[1] : BEAT.from) || (this.tick -= dt) > 0) return; this.tick = 0.12; const quiet = g.t - this.last, eta = this._eta(); if (quiet + eta < (this.soft ? BEAT.rookie[0] : BEAT.live) || eta < BEAT.lead || !g.say.clear) return; this._live(); // 说不上话就晚一点来：来了不报，等于偷袭
   }
   /** 临时来一件：挑得出来的都试一遍，来不了的换下一样。g.lead 是负的（警察晚到几秒）就先别叫警车 */
   _live() {

@@ -16,7 +16,7 @@ export class Grabbers {
     this.g = g; this.street = g.R.edge === 'street'; this.rng = makeRng((g.run.seed ^ 0x96ab) >>> 0); const t = (this.tier = g.engine.tier), n = N[t] ?? 22, o = { colors: true, cast: t > 0 };
     this.pools = this.street || t > 0 ? [reacher(0), reacher(1), hatman(), cook()].map((m, i) => g.dyn.def('grab' + i, () => m, n, o)) : [];
     this.balc = this.street ? g.dyn.def('grabB', balcony, 8, { colors: true, cast: false }) : null; this.arm = g.dyn.def('grabArm', reachArm, 40, { colors: true, cast: false });
-    this.list = Array.from({ length: this.pools.length ? n : 0 }, () => ({ on: false, k: 0, s: 0, x: 0, y: 0, s0: 0, x0: 0, y0: 0, s1: 0, x1: 0, mode: '', t: 0, dur: 1, side: 1, trig: 0, sp: 1, yaw: 0, hop: 1, ph: 0, col: COL[0] }));
+    this.list = Array.from({ length: this.pools.length ? n : 0 }, () => ({ on: false, k: 0, s: 0, x: 0, y: 0, s0: 0, x0: 0, y0: 0, s1: 0, x1: 0, mode: '', t: 0, dur: 1, side: 1, trig: 0, sp: 1, yaw: 0, off: 0, hop: 1, ph: 0, col: COL[0] }));
     this.balcs = Array.from({ length: this.balc ? [2, 4, 7, 8][t] : 0 }, () => ({ on: false, s: 0, side: 1, y: 0, t: 0, fed: false, col: COL[0] }));
     this.hot = 0; this.t = 0; this.level = 1; this.next = { '-1': 0, 1: 0 }; this.nextB = { '-1': 0, 1: 0 }; this.n = 0; this.wave = 0; this.serial = 0;
   }
@@ -32,7 +32,7 @@ export class Grabbers {
   _slot() { for (const p of this.list) if (!p.on) return p; return null; }
   _add(s, side, off, col) {
     const p = this._slot(); if (!p) return null; const g = this.g, r = this.rng, w = g.track.half(s), eta = Math.max(0.12, (s - g.van.s) / Math.max(12, g.van.v)), to = w + 0.55 + r() * 0.8;
-    p.on = true; p.k = KINDS[(r() * KINDS.length) | 0]; p.s = s; p.side = side; p.x = side * (w + off); p.x1 = side * to; p.y = 0.18; p.mode = 'run'; p.t = 0; p.sp = clamp((off + w - to) / eta, 4.5, 15); p.trig = -0.6 - r() * 4; p.hop = 0.7 + r() * 0.7; p.ph = r() * 6.28; p.yaw = -side * 1.57; p.col = col || COL[(r() * COL.length) | 0]; this.n++; return p;
+    p.on = true; p.off = 0; p.k = KINDS[(r() * KINDS.length) | 0]; p.s = s; p.side = side; p.x = side * (w + off); p.x1 = side * to; p.y = 0.18; p.mode = 'run'; p.t = 0; p.sp = clamp((off + w - to) / eta, 4.5, 15); p.trig = -0.6 - r() * 4; p.hop = 0.7 + r() * 0.7; p.ph = r() * 6.28; p.yaw = -side * 1.57; p.col = col || COL[(r() * COL.length) | 0]; this.n++; return p;
   }
   /** 店门里接着往外涌：车开到哪儿涌到哪儿 */
   _fill() {
@@ -53,6 +53,11 @@ export class Grabbers {
     for (const c of g.traffic.list) if (Math.abs(c.x - x1) < c.t.hw + 1.2 && c.s > s1 - (c.dir > 0 ? 26 : 6) && c.s < s1 + (c.dir > 0 ? 6 : 26)) return false;
     p.mode = 'leap'; p.t = 0; p.dur = 0.44 + r() * 0.22; p.s0 = p.s; p.x0 = p.x; p.y0 = p.y; p.s1 = s1; p.x1 = x1; if (p.k > 1) this.g.storm.toss(s1, x1, 1.3, p.dur, 2); return true;
   }
+  /** 面包车还在旁边的时候扑过来的：贴着车身滑过去，不许从车里穿 */
+  _bump(p, ds, dt) {
+    const v = this.g.van, h = v.hull, sd = Math.sign(p.x0 - h.x) || p.side, d = Math.abs(ds) < h.es + v.tail + 0.7 && p.y < v.h + 2.4 ? h.ex + 0.45 - (p.x + p.off - h.x) * sd : 0;
+    if (d > 0) p.off += sd * d; else if (p.off) { p.off = damp(p.off, 0, 5, dt); if (Math.abs(p.off) < 0.01) p.off = 0; }
+  }
   update(dt) {
     this.t += dt; const g = this.g, van = g.van, r = this.rng, busy = this.hot > 0; this.wave = damp(this.wave, busy ? 1 : 0, busy ? 14 : 2.5, dt);
     if (busy) { this.hot -= dt; if (!g.over) this._fill(); }
@@ -72,7 +77,8 @@ export class Grabbers {
       } else if (p.mode === 'grab') { // 趴着划拉两下，爬起来接着捞
         const lie = p.k < 2 ? 1 - smooth(clamp((p.t - 0.35 - p.hop * 0.2) * 3, 0, 1)) : 0; pitch = -1.42 * lie - (1 - lie) * (0.35 + 0.35 * Math.sin(p.t * 11 + p.ph)); bob = 0.22 * lie + (1 - lie) * Math.abs(Math.sin(p.t * 9 + p.ph)) * 0.38; yaw = p.yaw + (1 - lie) * Math.sin(p.t * 2.6 + p.ph) * 1.9; roll = lie * Math.sin(p.t * 22) * 0.16;
       }
-      const q = this.pools[p.k]; p.col.toArray(q.cull.tint, q.n * 3); q.push(g.track.matrix(_m, p.s, p.x, p.y + bob, yaw, pitch, roll));
+      if (p.mode === 'leap' || p.mode === 'grab') this._bump(p, ds, dt);
+      const q = this.pools[p.k]; p.col.toArray(q.cull.tint, q.n * 3); q.push(g.track.matrix(_m, p.s, p.x + p.off, p.y + bob, yaw, pitch, roll));
     }
     for (const b of this.balcs) if (b.on) { // 小阳台像布谷鸟钟一样从墙里弹出来
       b.t += dt; const ds = b.s - van.s; if (ds < -56) { b.on = false; continue; } if (b.t <= 0) continue; const w = g.track.half(b.s) + 4.62, u = b.t / 0.42, k = u < 1 ? 1 - Math.pow(1 - u, 3) * Math.cos(u * 7) : 1;
@@ -81,7 +87,7 @@ export class Grabbers {
     }
     if (this.wave > 0.02) for (const c of g.traffic.list) { // 路上的司机和乘客也伸手
       const ds = c.s - van.s; if (c.mode === 'wreck' || c.cross || ds < -30 || ds > 48) continue; const bus = c.t.kind === 'bus', sd = Math.sign(van.x - c.x) || 1, near = clamp((48 - ds) / 12, 0, 1) * this.wave;
-      if (bus && busy && c.grab !== this.serial && ds < 5 && ds > -5) { c.grab = this.serial; this._bus(c); }
+      if (bus && busy && c.grab !== this.serial && ds < 1 && ds > -8) { c.grab = this.serial; this._bus(c); }
       for (let i = bus ? -1 : 0; i <= (bus ? 1 : 0); i++) this.hand(c.s + Math.cos(c.yaw) * (bus ? i * 2.1 : 0.25), c.x + sd * c.t.hw * (bus ? 0.9 : 0.78), c.y + (bus ? 1.75 : c.t.h * 0.7), sd, near, COL[((c.tone ??= (r() * 64) | 0) + i + 8) % COL.length], i);
     }
   }

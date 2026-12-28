@@ -17,7 +17,7 @@ export default class Trailer {
     G.solidBox(this.x - 0.98, v.rear - 2 * HALF, this.x + 0.98, v.rear - 0.02, { tag: 'van', h: 1.2 }); S.refreshPaths(); this.T = S.van.split('trailer', 1 / K.slots, { x: this.x, rear: v.rear, y: 1.15, r: 0.86 }, U.cargo, U.size);
     S.bus.on('loaded', (c) => { c.box ? this.n.back++ : this.n.van++; if (c.box && !this.told) { this.told = true; S.ui.floatAt({ x: this.x, y: 2.2, z: v.rear }, S.camera, L('装进拖斗', 'In the trailer'), 'good', 0.9); } if (!c.preview) this.bounce = 1; });
   }
-  start() { this.S.audio.play('hook', { delay: 0.3, rate: 0.8 }); }
+  start() { this.S.audio.play('hitch', { delay: 0.3, rate: 0.8 }); }
   /** 装哪一箱。只写 c.box；点名要拖斗的照办（镇店货除外） */
   loaded(c, opt) {
     const V = this.S.van, T = this.T; if (!T || c.free) return; if (c.trophy) { c.box = null; return; } if (opt.box === 'trailer') { c.box = 'trailer'; return; }
@@ -26,7 +26,7 @@ export default class Trailer {
   }
   update(dt) {
     const S = this.S, o = this.o, v = S.grid.van; this.bounce = Math.max(0, (this.bounce || 0) - dt * 5); if (S.phase !== 'leaving') { o.position.y = -Math.sin(this.bounce * Math.PI) * 0.035; return; }
-    const t = S.leaveT, k = easeInOut(clamp(t / 0.4, 0, 1)); if (!this.gone) { this.gone = true; this.z0 = S.van.root.position.z; S.audio.play('hook'); } // 收起尾板，甩到车屁股后面，跟着走
+    const t = S.leaveT, k = easeInOut(clamp(t / 0.4, 0, 1)); if (!this.gone) { this.gone = true; this.z0 = S.van.root.position.z; S.audio.play('hitch'); } // 收起尾板，甩到车屁股后面，跟着走
     o.userData.gate.rotation.x = OPEN * (1 - k); o.position.set(v.x + DX * (1 - k), Math.sin(k * Math.PI) * 0.25, v.rear - HALF + (HALF + 2.2) * k + (S.van.root.position.z - this.z0)); o.userData.wheels.rotation.x -= (S.van.speed * dt) / 0.36;
   }
 }

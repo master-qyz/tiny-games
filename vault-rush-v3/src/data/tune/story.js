@@ -5,6 +5,7 @@ export const STORY = {
   oldTier3: 0.5,                             // 老银行那晚是三档的机会
   oldRelic: 0.75,                            // 老银行那张卡：有几成机会专挑还有老物件没搬完的那家
   first: { quiet: 110, guards: 1 },          // 第一单：安静几秒、铃响后来几个
+  pickFrom: 2,                               // 打完几单以后，只有一家银行也给两张货不一样的卡挑
   roadRetry: 1,                              // 大活装上车后撤离失手，当场重开几次
 };
 export const BIG = {
@@ -18,7 +19,12 @@ export const BIG = {
 };
 export const FINALE = {
   miniPay: 0.4,                              // 小活收入是平时几成
-  act1: { quiet:150, guards:2, wave:12 },    // 第一幕：安静几秒、第一波几个、之后几秒一波
+  act1: { quiet:150, guards:2, wave:12, max:4 }, // 第一幕：安静几秒、第一波几个、之后几秒一波、最多几个
+  show: 1.8, jaw: 1.2,                       // 猫头大门：六样真货亮完按几秒、张嘴几秒
+  plate: { r:1, far:9.5, near:5, paddle:2, puff:.35, bridge:.9, wet:.42 },   // 踏板：砖落多近算压上、戴手套扔多远、空手扔多远、划一下快几倍、快几秒、桥搭几秒、保安在泡沫里剩几成速度
+  keys: { stack:1.2, put:.25, one:.5 },      // 六把锁：全摞上托盘按几秒、一把一把插隔几秒、单把插几秒
+  queue: { boom:3.6 },                       // 排队：炸药多近能震碎挡板（铁锤一锤一块）
+  nap: { paws:3.9, chase:6, back:4 }, // 值班室：穿猫爪鞋最快几米每秒、醒了追几秒、多久又睡着
   act2: { every:16, max:4, v:2.0, friend:.15, jack:.3, cling:.25, wave:8, haul:3 }, // 第二幕：几秒来一个、最多几个、一人拖多快、每位街坊加多少、扒车每个慢几成、猫几秒招一下、绞上车几秒
   slow: { pool:.36, nap:{go:1.6,stop:1.2,v:1.9,slips:3}, knock:5, block:.44, chair:11, twin:1.2, lap:18 }, // 笨办法：趟水米/秒、呼噜走停、敲一只猫几秒、空手推配重、搬椅子、双开关间隔、巡逻一圈
   friend: 4,                                 // 店主帮忙从头到尾几秒

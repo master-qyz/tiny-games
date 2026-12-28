@@ -117,7 +117,7 @@ export default [
   },
   {
     id: 'ev-play-truck', bots: ['bank', 'night5'], async run(c) { // 司机真打：趁他们扭头去扫，不卡、不报错
-      let took = 0, cash = 0; for (const seed of c.seeds.slice(0, 2)) { const q = await play(c, { place: 'savings', ch: 4, seed: seed * 53, night: 'armored' }, ['bank', 'truck'], (S) => ({ cargo: S.run.cargo.length, ...S.mods.list.find((m) => m.id === 'night/armored').n, busted: S.run.busted })); took += q.took; cash += q.cash; c.say('运钞车：' + JSON.stringify(q)); } c.ok(took > cash * 0.3, `车上 ${cash} 捆，一般人拿走 ${took} 捆`);
+      let took = 0, cash = 0; for (const seed of c.seeds.slice(0, 2)) { const q = await play(c, { place: 'savings', ch: 4, seed: seed * 53, night: 'armored' }, ['bank', 'truck'], (S) => ({ cargo: S.run.cargo.length, ...S.mods.list.find((m) => m.id === 'night/armored').n, busted: S.run.busted })); took += q.took; cash += q.cash; c.say('运钞车：' + JSON.stringify(q)); } c.ok(took > cash * 0.3, `车上 ${cash} 捆，司机拿走 ${took} 捆（它看得准押运员哪一刻扭头，真人会少些）`);
     },
   },
   {

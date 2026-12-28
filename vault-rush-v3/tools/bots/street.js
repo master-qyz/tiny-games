@@ -4,7 +4,7 @@
 //   see()                 现在在哪、开着哪块、演到哪段、钱、焦点停在哪
 //   press(选择器, 按多久, 到什么时候)  走到那个按钮上按下去，按够秒数（或者第三个函数说可以了）再松；→ true / 说不行的原因
 //   title() home({ skip }) 从标题到第一单门口；把回街的演出看完（点灯、抛袋子、新解锁的大卡都自己来），skip 'one' 每段跳、'all' 全跳
-//   shop({ policy, keep }) 该买的买，→ 买了哪些。policy plain 先街后装备 | saver 先装备 | street 只修街 | best 照“推荐”买 | random；keep 兜里至少留多少
+//   shop({ policy, keep }) 该买的买，→ 买了哪些。policy plain 先街后装备 | saver 先装备 | street 只修街 | best 照界面上的“推荐”买 | random；keep 兜里至少留多少
 //   points() pockets() depart(i)  点技能；开道具页把装得下的都带上；开行动页挑第 i 张出发
 const V = () => globalThis.__vr, NAP = () => new Promise((r) => setTimeout(r, 0)), ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }, PADKEY = { up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT' };
 const key = (t, code) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(t, { code, key: code === 'KeyE' ? 'e' : code, bubbles: true, cancelable: true }));
@@ -78,7 +78,7 @@ class Street {
   async points() { const m = await import('/src/game/eco.js'), { TALENT_IDS } = await import('/src/data/talents.js'), got = []; for (let i = 0; i < 40; i++) { const id = TALENT_IDS.filter((x) => m.canBuy(V().state.d, 'tal:' + x).ok).sort((a, b) => V().state.d.tal[a] - V().state.d.tal[b])[0]; if (!id) break; const r = await this.buy({ kind: 'tal', id, key: 'tal:' + id }); if (r !== true) { (this.bad ||= []).push(r); break; } got.push('tal:' + id); } return got; }
   async shop({ policy = 'plain', keep = 0, max = 12 } = {}) {
     const got = [], no = new Set(); this.bad = []; while (got.length < max) {
-      let l = S().api.list().filter((x) => x.ok && !no.has(x.key) && V().state.d.cash - x.cost >= keep); if (policy === 'street') l = l.filter((x) => x.kind !== 'gear'); if (policy === 'best') { const k = (await import('/src/game/advise.js')).advise(V().state.d).filter((x) => x.ok && !x.key.startsWith('tal') && !no.has(x.key))[0]?.key; l = l.filter((x) => x.key === k); } if (!l.length) break;
+      let l = S().api.list().filter((x) => x.ok && !no.has(x.key) && V().state.d.cash - x.cost >= keep); if (policy === 'street') l = l.filter((x) => x.kind !== 'gear'); if (policy === 'best') { const k = (await import('/src/street/ui/model.js')).best(V().state.d); l = l.filter((x) => x.key === k); /* 界面上挂“推荐”的那一样；它会留着修店的钱，没推荐就不买 */ } if (!l.length) break;
       const w = (x) => (policy === 'random' ? this.rnd() : (x.kind === 'gear' ? (policy === 'saver' ? 0 : 1e9) : policy === 'saver' ? 1e9 : 0) + x.cost); const it = l.map((x) => [w(x), x]).sort((a, b) => a[0] - b[0])[0][1], r = await this.buy(it); if (r === true) got.push(it.key); else { no.add(it.key); this.bad.push(r); }
     } return got;
   }

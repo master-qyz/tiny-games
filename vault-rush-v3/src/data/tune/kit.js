@@ -39,16 +39,16 @@ export const MATE = {
   driver:{ hurt:[.8,.8,.75], near:[1.1,1.1,1.15] }, lvSpeed:.05,
   scareR:1.7, scareT:3.5, calm:9, stuck:1.2, wait:1.5, united:1.2,
   small:5, late:8, fall:.8, crouch:2, dash:[12,1,2],           // 棕熊一趟捡几件零碎；留给玩家的真品排后多少米；被掀翻趴几秒；抱完腿蹲几秒；抱腿冲过去：几米以内、几秒、更远几秒
-  focus:{ gold:2, cash:5, sack:1, speed:1.2, r:4 } };           // 哨子叫来搬一片时：别人搬几根金条、棕熊抱几捆钞票、浣熊扛几袋、快多少、多大一片
+  focus:{ gold:3, cash:6, sack:1, speed:1.4, r:4 } };           // 哨子叫来搬一片时：别人搬几根金条、棕熊抱几捆钞票、浣熊扛几袋、快多少、多大一片
 /** 七块招牌（一条心在 MATE）：空心球的货占几成车位；一口气至少几件、几件放彩纸；趁乱快多少、几秒；喝彩几秒；少而精卷画几秒（占背包几格是 LOOT.painting.roll）；让一让多快就能撞翻保安、躺几秒 */
 export const SIGN = { net:{ slots:.6 }, breath:{ need:8, party:20 }, chaos:{ k:1.3, sec:8 }, ole:{ sec:10 }, few:{ roll:.6 }, through:{ v:1, stun:4.5 } };
 export const SKILL = { slide:{ need:400, n:10, r:2.6, v:4, t:.45, up:.5 }, brick:{ need:120, v:14, stun:3 },
-  bank:{ need:40 }, spree:{ need:40, run:2 }, ride:{ need:12, v:3.2, keep:.4, push:4.6, drag:.35, steer:25, stun:4 } };
+  bank:{ need:40 }, spree:{ need:40, run:2 }, ride:{ need:12, v:3.2, keep:.4, push:4.6, drag:.35, steer:25, stun:4, lose:.05, sec:3 } };
 export const ROAD = {
   net:{ cloud:5, slip:6 }, breath:{ lat:17, hold:.5, cd:6, lose:.004, dmg:2, back:[4,25] }, chaos:{ back:20, dx:3, dmg:1, every:.5 },
   ole:{ near:2, gap:1.8 }, ghost:{ delay:8 }, few:{ hw:.12, hl:.2, cans:1 }, through:{ dmg:2, self:.5, mass:3.4, slow:.12, gap:2.5 },
-  united:{ every:6, slip:2.5, range:[6,24] }, horn:{ lead:10 },
-  rain:{ grip:.86, slipP:.25 }, market:{ share:.14 }, roadwork:{ share:.14 } };
+  united:{ every:6, per:.8, min:3, slip:2.5, range:[6,24] }, horn:{ lead:10 },          // 一个伙计几秒扔一样、每多一个快几秒、最快几秒；打滑几秒；砸身后几米到几米的
+  rain:{ grip:.86, slipP:.25 }, market:{ share:.14 }, roadwork:{ share:.14, lose:.03, dmg:6 } };
 export const DEAL = {
   chance:.5, again:.4, recent:.7, maxRow:2, tries:8, warn:3,      // 突发真发生的机会；同上一单、近两单的减权；最多连几单同货单；委托撞上相克的重抽几次；预告几秒
   pay:{ twotrips:.5, twelve:.6, forty:.5, silent:.3, encore:.4 }, // 奖金 = 几成正常收入
@@ -56,7 +56,7 @@ export const DEAL = {
   safe:1.3,                                                      // 出“十二件”之前先量：全场最贵那几件要有门槛的几倍
   trips:2, tripR:6, tripGap:4, pieces:12, rush:40,               // 几趟；离车几米算走开；连扔几秒内算同一趟；几件；几秒
   blackout:{ at:[.35,.60], sec:10, dim:.15, see:1.5 },           // 在安静时间的几成处；几秒；亮度；巡逻看几米
-  sprinkler:{ at:.55, sec:20, glide:3, vmax:1.25, brake:.4, sway:1.25, slip:.35, fall:1.6 },
+  sprinkler:{ at:.55, sec:20, glide:3, vmax:1.25, brake:.4, sway:1.25, slip:.35, fall:1.6, fog:.5 },
   armored:{ at:.40, cash:.18, max:60, r:5, chase:8, noise:3 },   // 现金占正常收入几成、最多几捆；押运员看几米、追几秒
 };
-export const CHAIN = { max:4, open:'big4', repair:.5, bonus:[0,.1,.2,.3], cards:3 };   // 不回家连环劫：最多几站；第几次大活以后开（BIGJOBS 的次序）；两站之间修几成；第几站多给几成；三选一
+export const CHAIN = { max:4, open:'big4', repair:.7, bonus:[0,.1,.2,.3], cards:3 };   // 不回家连环劫：最多几站；第几次大活以后开（BIGJOBS 的次序）；两站之间修几成；第几站多给几成；三选一

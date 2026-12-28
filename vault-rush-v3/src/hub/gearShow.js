@@ -89,11 +89,8 @@ export class GearShow {
     g.audio.play('whoosh', { vol: 0.5 });
     if (up) { rankBanner(g, this.rk.name, T('全身换新', 'New outfit, new title'), 2300, true); g.audio.play('levelup'); }
   }
-  /** 学会一样技能：没有零件可装，转到正面比划一下。连着学就换着比划 */
-  learn(name, note) {
-    const p = this.walker.root.position; this.calm(); this.want = .15; this.hold = 2.2; this.zoom = [1.12, FULL_H * .86]; this.aim(false, 5); this.walker.act = 'none'; this.walker.actT = 0; this.pose = ((this.pose ?? -1) + 1) % 3; this.try = { act: ['flex', 'proud', 'fists'][this.pose], secs: 1.4, at: .16 };
-    this.news(name, note, false, 2.1); this.g.fx.emit('star', _v.set(p.x, 1.9, p.z), 14, { speed: 2.4, up: 2.4, size: .13 });
-  }
+  /** 别的角落借铭牌用一下（学会一样技能）：念完自己收起来 */
+  say(b, s, secs) { const g = this.g, r = g.rig.rect; if (g.host && this.el.parentNode !== g.host) g.host.append(this.el); if (r) { this.el.classList.toggle('tight', r.h < 330 || r.w < 330); this.el.style.translate = `calc(${r.x + r.w / 2}px - 50%) calc(${r.y + r.h - (r.h < 330 ? 9 : 18)}px - 100%)`; } this.el.classList.add('on'); this.news(b, s, false, secs); this.lent = secs; }
   /** 装稳的那一下 */
   land(p) {
     const g = this.g, r = this.walker.root, main = p === this.main; if (!main && !this.up) return;
@@ -110,7 +107,7 @@ export class GearShow {
   // ---------- 镜头 ----------
   focus(tab) {
     const now = this.g.rig.rate > 50, on = tab === 'gear'; this.tab = tab; this.el.classList.toggle('on', on);
-    if (!on) { this.calm(); this.jump = false; return; }
+    this.lent = 0; if (!on) { this.calm(); this.jump = false; return; }
     this.zoom = null; this.turn = this.want = -0.6; this.hold = 1.2; this.title(); this.aim(now); this.jump ||= now; // 进基地时会连着叫两次，头一次才是直接到位
   }
   calm() { for (const p of this.pops) p.stop(); this.pops.length = 0; this.buys.length = 0; this.try = null; this.hold = this.spin = 0; }
@@ -122,7 +119,7 @@ export class GearShow {
   }
 
   update(dt) {
-    this.t += dt; const W = this.walker, on = this.tab === 'gear', r = this.g.rig.rect;
+    this.t += dt; const W = this.walker, on = this.tab === 'gear', r = this.g.rig.rect; if (this.lent > 0 && (this.lent -= dt) <= 0 && !on) this.el.classList.remove('on', 'news');
     if (this.pops.length) { let k = 0; for (const p of this.pops) { if (p.step(dt)) this.pops[k++] = p; else p.stop(); if (p.hit) this.land(p); } this.pops.length = k; }
     const d = Math.hypot(W.root.position.x - AT[0], W.root.position.z - AT[1]); W.c.body.position.y = damp(W.c.body.position.y, d < 0.95 ? LIFT : 0, 18, dt); if (!on) return;
     const host = this.g.host; if (host && this.el.parentNode !== host) host.append(this.el);

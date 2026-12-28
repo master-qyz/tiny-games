@@ -15,7 +15,7 @@ export const SEATS = {
   tree:     { r: 1.02, a: [.5, -.55, 1.55] },           // 圆凳，脸朝外坐
 };
 /** 坐面离地多高 */
-export const SEAT_H = { stool: .44, bench: .46, step: 1.08, tree: .46, tiger: 1.18, bed: .62, canopy: 3.62 };
+export const SEAT_H = { stool: .44, bench: .46, step: 1.08, tree: .46, tiger: 1.18, bed: .62, canopy: 3.62, scaffold: 4.09 };
 /** 第 k 张凳子 → [x, z, 朝桌心的朝向] */
 export function seatAt(kind, x, z, k) { const s = SEATS[kind], a = s.a[k % s.a.length], out = kind === 'tree'; return [x + Math.sin(a) * s.r, z + Math.cos(a) * s.r, out ? a : a + PI]; }
 /** 物件的局部坐标 → 世界 */
@@ -87,7 +87,7 @@ export function cast(save, last = save.street.snap, max = null, { both = false }
   if (lv('noodle')) must('wang', { act: 'cook', ...at(SHOP_AT.noodle.door, .1) });
   if (late) { if (!on.mei) must('mei', { act: 'paint', ...at(SHOP_AT.gallery.door, .5) }); else must('mei', { act: 'teacup', x: B[0] + gap, z: B[1], yaw: shy ? .35 : -.22, seat: SEAT_H.bench, with: 'chen' }); }
   if (lv('tea')) must('bard', { act: 'tell', ...at(SHOP_AT.tea.door, .3) }); if (lv('barber')) must('qiang', { act: 'flap', ...at(SHOP_AT.barber.door, .35) });
-  if (lv('club')) must('long', { act: 'drum', ...at(SHOP_AT.club.door, .3) }); else if (s.ch >= 4) { if (st.build.some((b) => b.id === 'club')) { const [x, z] = shopPoint('club', -1.4, 2.5); must('long', { act: 'look', x, z, yaw: PI - .3 }); } else { const [x, z] = shopPoint('club', -1.1, 1.62); must('long', { act: 'sitswing', x, z, y: SEAT_H.canopy - .44, yaw: .2, seat: .44 }); } } // 夜总会没开张：坐在雨棚前沿晃腿；架子搭起来了棚子被布遮着，就站在外头仰头看
+  if (lv('club')) must('long', { act: 'drum', ...at(SHOP_AT.club.door, .3) }); else if (s.ch >= 4) { if (st.build.some((b) => b.id === 'club')) { const [x, z] = shopPoint('club', -.44, 1.98); must('long', { act: 'sitswing', x, z, y: SEAT_H.scaffold - .44, yaw: .2, seat: .44 }); } else { const [x, z] = shopPoint('club', -1.1, 1.62); must('long', { act: 'sitswing', x, z, y: SEAT_H.canopy - .44, yaw: .2, seat: .44 }); } } // 夜总会没开张：坐在雨棚前沿晃腿；架子搭起来了就坐到第二层竹架子上晃
 
   // —— 来投奔的六个
   if (has('teller') && lv('noodle')) must('teller', { act: 'serve', x: .3, z: -7.05, walk: 1.5, stops: [[.3, -7.05, PI, 'idle', 2.2], [-1.52, -5.08, -1.9, 'serveput', 1.5], [.3, -7.05, PI, 'idle', 2], [.24, -5.08, 1.5, 'serveput', 1.5]] });
@@ -122,6 +122,7 @@ export function cast(save, last = save.street.snap, max = null, { both = false }
   crowd('dragon', own('dragon'), 2, ['lionA', () => near('dragon', 16.7, -3.9, .24, pub('student', 46, 'lion'), 'dragonstep', { yaw: .3 })], ['lionB', () => near('dragon', 17.7, -3.7, .24, pub('student', 47, 'lion'), 'dragonstep', { yaw: .3 })]);
   crowd('queue', lv('noodle') >= 2 && late2, 2, ...POSTS.queue.map((p, i) => ['queue' + (i + 1), () => any(pub(['office', 'uncle', 'student', 'mum'][i], 81 + i), { act: 'queue', ...at(p, i ? PI : -H - .5), group: 'queue' })]));
   crowd('upstairs', lv('tea') >= 2 && late2, 2, ...[-1.9, -1, 1, 1.9].map((x, i) => ['upstairs' + (i + 1), () => { const p = shopPoint('tea', x, .3); return any(pub(['uncle', 'auntie', 'office', 'auntie'][i], 86 + i), { act: i & 1 ? 'cheer' : 'cupstand', x: p[0], z: p[1], y: 3.3, yaw: .35 - i * .1 }); }]));
+  crowd('club', lv('club') === 3, 2, ...[['clubber1', 'auntie', 48, 'fandance', 13.62, -5.95, .1, 'dance'], ['clubber2', 'office', 90, 'cheer', 14.45, -5.55, -.5], ['clubber3', 'student', 91, 'cheer', 15.2, -5.9, -.8]].map(([id, kind, seed, act, x, z, yaw, dress]) => [id, () => { const p = spot(x, z, .05); return p && any(pub(kind, seed, dress), { act, x: p[0], z: p[1], yaw }); }])); // 大星星亮了：红毯上有人跳起来
   const guide = list.find((e) => e.id === 'guide'); crowd('tour', guide, 2, ...[0, 1].map((i) => ['tour' + (i + 1), () => { const p = spot(guide.x + (guide.show[0] > guide.x ? -.2 : .4) + i * .7, guide.z + 1.05); return p && any(pub(i ? 'student' : 'auntie', 76 + i), { act: i ? 'photo' : 'look', x: p[0], z: p[1], yaw: toward(...p, ...guide.show) }); }]));
   const fresh = save.stat.runs, keep = tier === 1 ? 0 : cap > 30 ? 6 : Math.min(4, 1 + tier); // 走路的留几个
   const order = G.map((g, i) => ({ g, k: g.on && g.on === fresh ? -1 : (i * 7 + v * 5) % G.length + i / 100 })).sort((a, b) => a.k - b.k);

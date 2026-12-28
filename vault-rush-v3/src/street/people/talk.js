@@ -20,7 +20,7 @@ export class Talk {
   /** 点了谁：说一句合时宜的，同一句不连着说。没话说的（主角）只招招手 */
   tap(id) {
     const p = this.folk.find(id); if (!p || p.gone) return null; const w = p.e.who; if (w === 'player') { p.act('wave', 1.6); return null; }
-    const x = pickLine(w, talkCtx(this.save()), this.prev[id]); if (!x) return null; this.prev[id] = x[0]; if (NOISE[w]) this.audio?.play(NOISE[w]); this.say(id, x[0], x[1]); return x;
+    const x = pickLine(w, talkCtx(this.save()), this.prev[id]); if (!x) return null; this.prev[id] = x[0]; if (NOISE[w]) this.audio?.play(NOISE[w]); this.say(id, x[0], x[1]); if (w === 'guard') this.folk.salute(); return x;
   }
   /** 说一句，secs 秒以后收掉才兑现。前一句没说完就换掉 */
   say(id, zh, en, secs = STREET.talkSec) {

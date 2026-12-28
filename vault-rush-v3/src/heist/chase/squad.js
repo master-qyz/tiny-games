@@ -10,7 +10,7 @@ const turn = (g, yaw, k) => { g.yaw += Math.atan2(Math.sin(yaw - g.yaw), Math.co
 const able = (g) => g.inCap && !g.extra && !g.leash && !OUT.has(g.state) && (g.kind === 'guard' || g.kind === 'swat');
 
 export class Squad {
-  constructor(C) { this.C = C; this.S = C.S; this.T = C.T; this.pose = { action: 'none', lean: 0 }; this.out = { x: 0, z: 0 }; this.v = new THREE.Vector3(); this.late = null; this.nd = this.down = 99; this.exit = null; const P = this.T.place[C.S.run?.place.id]; this.upto = P?.upto ?? this.T.chaser.upto; this.prowl = P?.prowl || null; }
+  constructor(C) { this.C = C; this.S = C.S; this.T = C.T; this.pose = { action: 'none', lean: 0 }; this.out = { x: 0, z: 0 }; this.v = new THREE.Vector3(); this.late = null; this.nd = this.down = 99; this.exit = null; const P = this.T.place[C.S.run?.place.id]; this.upto = P?.upto ?? this.T.chaser.upto; this.prowl = P?.prowl || null; this.wind = P?.wind ?? this.T.post.wind; this.wake = { ...this.T.post.wake.inner, ...P?.wake }; }
   /** 守哪种口就用哪套数：守侧窗的一套（exit），守正门的一套（inner） */
   _of(q, id) { return this.C.ways.exits[id].win ? q.exit : q.inner; }
 
@@ -97,10 +97,10 @@ export class Squad {
   }
   /**
    * 在卷闸外面一下一下地撞：退两步，冲上来，咚。贴着门站是看不见人的（镜头从金库这边往下看，两米高的闸把他挡得只剩一个帽顶），退开那两步才露得出来。
-   * 人从别处冒出来、看得见了，就直接追。可要是脚印正好从他背后经过（博物馆东宝库断圆门），他砸得入神，等人溜过去了才回头：不然每回都在走廊里迎面堵死
+   * 人从别处冒出来、看得见了，就直接追。可要是脚印正好从他背后经过（博物馆东宝库断圆门），他砸得入神，等人溜过去了才回头：不然每回都在走廊里迎面堵死。正往闸门跑的时候也一样，一心看着门
    */
   _bang(g, dt, d) {
-    const S = this.S, P = S.player.pos, b = g.knock, T = this.T.knock; if (g.state === 'enter' || S.phase !== 'play') return null; if (g.lure) { this._round(g); return null; } if (g.blind <= 0 && d < 9 && (!g.behind || d < T.bump) && S.grid.los(g.x, g.z, P.x, P.z, 0.05)) { this._round(g, g.beat >= 0 && d < 6); return null; }
+    const S = this.S, P = S.player.pos, b = g.knock, T = this.T.knock; if (g.state === 'enter' || S.phase !== 'play') return null; if (g.lure) { this._round(g); return null; } if (g.blind <= 0 && d < (g.behind || g.beat < 0 ? T.bump : 9) && S.grid.los(g.x, g.z, P.x, P.z, 0.05)) { this._round(g, d < 6); return null; }
     this.pose.action = 'none'; this.pose.lean = 0; if (g.state !== 'knock') { g.state = 'knock'; g.think = 0; g.beat = -1; }
     if (g.beat < 0) { if (Math.hypot(b.x - g.x, b.z - g.z) > 0.35) { this._walk(g, b, dt); return this.pose; } g.beat = T.every; } // 先跑到门口，到了就撞头一下
     if ((g.beat += dt) >= T.every) {
@@ -127,7 +127,7 @@ export class Squad {
     if (g.state === 'chase' || g.state === 'alert') { g.state = 'post'; g.think = 0; g.cool = Math.max(g.cool, T.again); } // 扑空、被闪晕、被撞开以后，回去接着守
     if (g.state !== 'post') return null;
     const near = d < T.look && g.blind <= 0 && S.grid.los(g.x, g.z, P.pos.x, P.pos.z, 0.05), home = E.in, off = Math.hypot(home.x - g.x, home.z - g.z);
-    if (near && d < T.see && g.cool <= 0 && P.inv <= 0 && !P.grab) { g.state = 'windup'; g.t = 0; g.wt = T.wind; S.ui.floatAt(this.v.set(g.x, 2.3, g.z), S.camera, L('！', '!'), 'bad', 1.6); return null; }
+    if (near && d < (g.way && !g.stood ? T.pass : T.see) && g.cool <= 0 && P.inv <= 0 && !P.grab) { /* 巡逻的正赶去守门，路上一心看着门，碰到脸上了才扑 */ g.state = 'windup'; g.t = 0; g.wt = this.wind; S.ui.floatAt(this.v.set(g.x, 2.3, g.z), S.camera, L('！', '!'), 'bad', 1.6); return null; }
     if (off > 0.3) this._walk(g, home, dt); else { g.vx *= 0.8; g.vz *= 0.8; g.moved = 0; turn(g, near ? Math.atan2(P.pos.x - g.x, P.pos.z - g.z) : Math.atan2(-E.nx, -E.nz) + Math.sin(g.t * 1.3) * 0.5, Math.min(1, dt * 9)); if (!g.stood) { g.stood = true; S.bus.emit('exit:guard', { g, where: g.post }); } }
     // 人一直躲着不来：站够了就进去找，不能傻站到底
     if (near) g.bore = 0; else if (off < 1 && (g.bore += dt) > this._of(T.bored, g.post)) { this.release(g); return null; }
@@ -140,7 +140,7 @@ export class Squad {
   }
   /** 人从别处出去了，守门的愣多久才追。照人此刻的脚程算：走得慢的多给一会儿，不然院子里那几步每次都正好撞上 */
   _wake(id) {
-    const k = this._of(this.T.post.wake, id); if (!k) return 0; const P = this.S.player, len = pathLen(this.C.ways.path(P.pos.x, P.pos.z)); return len < 99 ? Math.max(k.min, Math.min(k.max, len / Math.max(1, P.speed) - k.lead)) : k.min;
+    if (!this._of(this.T.post.wake, id)) return 0; const k = this.wake, P = this.S.player, len = pathLen(this.C.ways.path(P.pos.x, P.pos.z)); return len < 99 ? Math.max(k.min, Math.min(k.max, len / Math.max(1, P.speed) - k.lead)) : k.min;
   }
   /** 钟先走完、人被追着的时候才去抱货：在场的保安一齐愣住，给他掉头的工夫，不然在展台边当场就挨一下 */
   startle() { const D = this.S.guards, t = this.T.startle; for (const g of D.list) if (!(g.stun > 0) && !(g.pin > 0) && g.state !== 'enter' && !OUT.has(g.state)) { g.state = 'alert'; g.t = 0.55 - t; g.vx = g.vz = 0; this.S.ui.floatAt(this.v.set(g.x, 2.3, g.z), this.S.camera, L('？', '?'), 'bad', 1.6); } }

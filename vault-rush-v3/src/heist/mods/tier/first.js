@@ -12,7 +12,7 @@ export const far = (S, o) => Math.hypot(o.x - S.player.pos.x, o.z - S.player.pos
 /** 一堆东西里指哪一个：先指看得见的、最近的那个；全在没翻开的屋里就先指那扇门（via：到了门口还不算看清）。y(o) 箭头多高 */
 export function point(S, list, y) {
   let b = null, r = null, bd = 1e9; for (const o of list) { const u = S.areas.under(o.x, o.z), d = far(S, o) + (u ? 1e4 : 0); if (d < bd) { bd = d; b = o; r = u; } } if (!r) return b && { x: b.x, z: b.z, y: y(b) };
-  const d = r.doors.find((q) => q.kind !== 'arch' && q.state !== 'locked') || r.doors[0]; return d ? { x: d.x - d.nx * 1.2, z: d.z - d.nz * 1.2, y: 2.6, via: true } : null;
+  const d = r.doors.find((q) => q.kind !== 'arch' && q.state !== 'locked') || r.doors[0]; return d ? { x: d.x - d.nx * 0.95, z: d.z - d.nz * 0.95, y: 2.6, via: true } : null;
 }
 
 export class First {

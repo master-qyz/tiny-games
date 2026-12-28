@@ -8,7 +8,7 @@ import { BTN } from '../../../data/kit.js';
 import { hammerProp } from '../../../art/kitWorld.js';
 import { wear } from '../../../art/kitHero.js';
 
-const K = KIT.hammer, _a = new THREE.Vector3(), HARD = new Set(['catdoor', 'truckdoor', 'plate']), BACK = { x: 0.2, y: -0.18, z: -0.3, rz: 0.62, rx: 0.1 };
+const K = KIT.hammer, _a = new THREE.Vector3(), HARD = new Set(['catdoor', 'truckdoor', 'plate']), BACK = { x: 0.24, y: -0.2, z: -0.36, rz: 0.95, rx: 0 };
 const DOWN = 0.12, FIRST = L('先放下货', 'Put it down first'), NOPE = L('这个不行', 'Nope');
 
 export default class Hammer {
@@ -25,14 +25,14 @@ export default class Hammer {
       case 'box': return ['box', t.b.safe ? L('砸开小保险柜', 'Smash the safe') : L(`一锤开 ${K.doors} 格`, `Smash ${K.doors} boxes`)];
       case 'case': return ['case', L('一锤全碎', 'Smash the lot')];
       case 'gate': return ['gate', L('砸开闸门', 'Smash the gate')];
-      case 'bar': return ['break', L('砸开卷闸', 'Smash the shutter')];
+      case 'bar': return ['break', t.verb0 || L('砸开卷闸', 'Smash the shutter')];
       case 'door': { const d = t.door ?? t.d; return d?.state === 'locked' && this.S.api.rooms?.unlock ? ['door', L('砸开这扇门', 'Smash the door')] : null; }
       default: return t.break ? ['break', L('砸一锤', 'Give it a whack')] : null;
     }
   }
   /** 卷闸、锁门平时不吭声，带着锤子才亮出来；手里有货先提醒放下 */
   prompt(t) {
-    if (t.kind !== 'bar') return; const full = !!this.S.player.held; t.rd = full ? 2 : 1; t.mode = 'hold'; t.verb = full ? FIRST : L('砸开卷闸', 'Smash the shutter'); t.sub = full ? '' : this._cost(); t.denied = () => this.S.floatP(FIRST, 'info', 0.9);
+    if (t.kind !== 'bar') return; t.verb0 ??= t.verb; /* 轮流开关的那两道写的是“闸门”，用它自己的字 */ const full = !!this.S.player.held; t.rd = full ? 2 : 1; t.mode = 'hold'; t.verb = full ? FIRST : t.verb0; t.sub = full ? '' : this._cost(); t.denied = () => this.S.floatP(FIRST, 'info', 0.9);
   }
   _cost() { const S = this.S; return S.run.kit.has.horn ? '' : S.alarm ? L('很吵', 'Very loud') : L(`会早到 ${K.sec} 秒`, `Costs ${K.sec}s`); }
   hold(t) {

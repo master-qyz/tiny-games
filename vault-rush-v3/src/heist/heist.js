@@ -130,7 +130,7 @@ export class HeistScene {
   cancelBusy() { this.player.busy?.cancel?.(); this.player.busy = null; this.interact.reset(); }
   itemBounce(L, v) { if (v < 2.2) return; if (v > 5) this.people.flinch(L.x, L.z, 4.5); const vol = clamp(v / 9, 0.12, 0.7); if (L.type === 'coin') { this.audio.play('land', { vol }); this.puff(L, 3); if (v > 5) this.fx.emit('coin', _v.set(L.x, 0.2, L.z), 4, { speed: 2, up: 2 }); } else if (L.type === 'gold') this.audio.play('gold', { vol: vol * 0.7, rate: 0.8 + this.rng() * 0.3 }); }
   /** 搬空比例：按每件的基准价值算，不含任何加价 */
-  clearRatio() { return clamp(this.van.base / this.level.total, 0, 1); }
+  clearRatio() { return clamp(this.van.base / (this.level.total || 1), 0, 1); }
 
   // ---------------------------------------------------------------- 驾驶座
   _door() {

@@ -57,4 +57,4 @@ function full(d) {
   const lv = GEAR_IDS.reduce((a, id) => a + d.gear[id], 0), max = GEAR_IDS.reduce((a, id) => a + GEAR[id].max, 0), b = advise(d, 'gear')[0]; if (b) return { id: 'max', text: L('把装备和货车升满', 'Max out your gear and van'), have: lv, need: max, go: go(b.key), reward: b.gain };
   return { id: 'free', text: L('再干一票', 'One more job'), have: 0, need: 1, go: job(), reward: L('刷新最好成绩', 'Beat your best haul') };
 }
-function after(d) { const n = lampsLeft(d).length; return n ? { id: 'lamps', text: L(`灯会还有 ${n} 盏灯没亮`, `${n} festival lamp${n > 1 ? 's' : ''} still dark`), have: 0, need: n, go: job(), reward: L('点亮整条街', 'Light the whole street') } : full(d); }
+function after(d) { const n = lampsLeft(d).length; return n ? { id: 'lamps', text: L(`灯会还有 ${n} 盏灯没亮`, `${n} festival lamp${n > 1 ? 's' : ''} still dark`), have: 0, need: n, go: { page: 'lamps', key: null }, reward: L('点亮整条街', 'Light the whole street') } : full(d); }

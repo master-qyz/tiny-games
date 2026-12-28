@@ -5,7 +5,7 @@ import { placeOf, banks, BORROW } from '../data/places.js';
 import { SCHOOLS } from '../data/kit.js';
 import { EVENTS } from '../data/deals.js';
 import { TIER_RULES } from '../data/chapters.js';
-import { CHAIN, STORY } from '../data/tune.js';
+import { STORY } from '../data/tune.js';
 import { fair, fairGear, mult, par } from './eco.js';
 import { fix, crewList, signs, toolOf, kitName, shellOf, modList } from './kit.js';
 import { stats } from './stats.js';
@@ -13,7 +13,7 @@ import { build } from './deal.js';
 import { tonight } from './relics.js';
 import { planNight, firstCard } from './story.js';
 import { nightOf } from './special.js';
-import { tempKit } from './chain.js';
+import { mend, tempKit } from './chain.js';
 import { lesson } from './skills.js';
 
 const CARD = { id: '', place: 'corner', kind: 'bank', tier: 1, manifest: 'plain', seed: 1, hint: null, hits: false, bounty: null, pay: 0, shadow: null, badge: null, script: null, head: null };
@@ -58,7 +58,7 @@ export function createRun(save, card0, opt = {}) {
     stackFell: 0, swish: 0, dodges: 0, downs: 0, heavyN: 0, crewN: {}, quietMax: 0, vanFull: false, swapped: 0, decoy: 0, rolled: 0,
     whole: null, stuck: null, busted: false, quit: false, empty: false, how: null,
     // —— 路上记
-    chainN, armor0: chainN > 1 ? Math.min(1, dent + (1 - dent) * CHAIN.repair) : 1, warOf: opt.force?.war ?? card.script?.war ?? null, bigHome: false, keep: null, settled: false, ok: null, sum: null,
+    chainN, armor0: chainN > 1 ? mend(dent) : 1, warOf: opt.force?.war ?? card.script?.war ?? null, bigHome: false, keep: null, settled: false, ok: null, sum: null,
     lost: 0, nearMiss: 0, nearCash: 0, wrecks: 0, armorLeft: 1, jumped: false, beatTrain: false, escaped: false, roadSecs: 0,
   };
   run.mods = modIds(run, modList(bag)); return run;

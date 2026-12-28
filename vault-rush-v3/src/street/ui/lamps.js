@@ -1,0 +1,52 @@
+// 灯会那一页，从布告栏翻开：十盏灯摆成三排，亮了的有颜色，没亮的只有轮廓。点一盏，旁边写着去哪家、要做到什么、为什么难。
+// 要亮着那一派的招牌才能出发，差几格当场说；没成过的那盏条件放宽，也写明从几降到几。没有期限，哪盏先哪盏后都行，同一盏能反复去。
+import { fill, h } from '../../core/util.js';
+import { L, plural } from '../../i18n.js';
+import { focus } from '../../core/focus.js';
+import { SCHOOLS } from '../../data/kit.js';
+import { LAMPS, LAMP_TEN } from '../../data/lamps.js';
+import { bankImage } from '../../ui/bankart.js';
+import { icon } from '../../ui/icons.js';
+import { pic } from '../../ui/kit/panel.js';
+import { kick } from '../../ui/widgets.js';
+import { hoods, lampCard, litCount, shownLamps } from '../lampbook.js';
+import { lampSvg } from '../lampart.js';
+import { hoodRow } from './hood.js';
+import './lamps.css';
+
+/** 默认停在哪一盏：能出发的 > 差几格最少的 > 没去成过的 > 亮着的 */
+const RANK = { go: 0, sign: 1, shut: 8, lit: 9 };
+const first = (cards) => cards.slice().sort((a, b) => RANK[a.state] - RANK[b.state] || a.lack - b.lack)[0];
+
+/**
+ * 翻开灯会。S 老街场景（state ui audio open depart folk）；at 停在哪一盏；papers 有往期头版时给一个打开它的函数。返回关掉这一页的函数
+ */
+export function openLamps(S, { at = null, papers = null } = {}) {
+  const { state, ui, audio } = S, { d } = state, ids = shownLamps(d), n = litCount(d), all = n === LAMP_TEN.length, cards = ids.map((id) => lampCard(d, id)); let sel = ids.includes(at) ? at : first(cards).id, shut = null;
+  const lamp = (c) => h('button.lp-lamp.' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
+  const btns = ids.map((id, i) => lamp(cards[i])), wall = h('div.lp-wall', { style: { '--n': ids.length } }, btns), card = h('div.lp-card');
+  /** 看这一盏：点它、方向键走到它都算 */
+  function pick(id) { if (id === sel) return; sel = id; draw(); kick(card, 'in'); }
+  function draw() {
+    const c = cards[ids.indexOf(sel)], s = c.school && SCHOOLS[c.school]; btns.forEach((b, i) => { b.classList.toggle('sel', ids[i] === sel); b.setAttribute('aria-pressed', String(ids[i] === sel)); }); card.dataset.state = c.state; card.style.setProperty('--hue', s?.hue || '#c8452a');
+    const go = c.state === 'go' && h('button.btn.gold.lp-go', { type: 'button', 'data-focus': 'lamp-go', onclick: () => { shut(); S.depart(c.card); } }, h('span', L('去点灯', 'Go Light It')), icon('arrow'));
+    const kit = c.state === 'sign' && h('button.btn.gold.lp-go', { type: 'button', 'data-focus': 'lamp-kit', onclick: () => { shut(); S.open('kit'); } }, h('span', L('去带道具', 'Pack Gadgets')), icon('arrow'));
+    fill(card,
+      h('div.lp-photo', { style: { backgroundImage: `url(${bankImage(c.place.id, c.state === 'shut', 440, 168)})` } }, art(c.id, c.state === 'lit'), h('h3', c.name), h('span', c.place.name)),
+      c.state === 'lit' ? h('p.lp-done', icon('check'), L(`第 ${c.at} 单点亮的，挂在街上了`, `Lit on job ${c.at}. It hangs over the street now`))
+        : [h('div.lp-want', h('small', L('要做到', 'What it takes')), h('b', c.want), c.eased && h('em', c.eased)),
+          h('p.lp-why', icon('siren'), h('span', c.why)),
+          s && h('p.lp-sign' + (c.lack ? '.no' : '.ok'), h('i', { style: { '--hue': s.hue } }, pic('sch_' + c.school)), h('span', h('b', c.lack ? c.say : L(`${s.name}的道具带够了`, `Enough ${s.name} gadgets packed`)), h('small', L(`同一派带满 ${c.need} 格才出发`, `Needs ${plural(c.need, 'slot')} of one school`)))),
+          c.state === 'shut' && h('p.lp-sign.no', h('i.lock', icon('lock')), h('span', h('b', c.say)))],
+      go || kit || null, !go && !kit ? null : h('p.lp-safe', L('没做到也不亏：钱照拿，下次条件放宽', 'Miss it and you still keep the cash. Next time the rules get easier')));
+  }
+  const hood = hoods(d).includes('gold') ? hoodRow(S) : null; draw();
+  const body = h('div.lp', h('p.lp-top', all ? L('十盏都亮了，整条街都看得见。', 'All ten are lit. You can see them from anywhere on the street.') : n ? L(`亮了 ${n} 盏，还有 ${LAMP_TEN.length - n} 盏。不着急，哪盏先点都行。`, `${n} lit, ${LAMP_TEN.length - n} to go. No rush. Pick any you like.`) : L('街坊扎了十盏灯，等你去点亮。不着急，哪盏先点都行。', 'The neighbors made ten lamps for you to light. No rush. Pick any you like.')), hood?.el, h('div.lp-two', wall, card));
+  audio.play('paperflip');
+  shut = ui.modal({ title: L('灯会', 'Lantern Festival'), cls: 'lamps', body, start: () => btns[ids.indexOf(sel)], buttons: [...(all && d.seen['lamp:all'] && S.replay ? [{ text: L('再看一遍灯会', 'Watch It Again'), kind: 'ghost', act: () => S.replay('lanterns') }] : []), ...(papers ? [{ text: L('看往期头版', 'Back Issues'), kind: 'ghost', act: papers }] : []), { text: L('回街上', 'Back to the Street'), kind: 'ghost' }] });
+  return shut;
+}
+/** 一盏灯的小图 */
+const art = (id, on) => { const i = h('i.lp-art' + (on ? '.on' : ''), { 'aria-hidden': 'true', style: { '--hue': LAMPS[id].school ? SCHOOLS[LAMPS[id].school].hue : '#e8603f' } }); i.innerHTML = lampSvg(id, on); return i; };
+/** 直接停到某一盏上（页面测试、提示气泡用） */
+export const lampButton = (id) => { const b = document.querySelector(`.modal.lamps [data-focus="lamp-${id}"]`); if (b) focus.set(b); return b; };

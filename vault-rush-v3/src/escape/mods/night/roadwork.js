@@ -52,7 +52,7 @@ export default class Roadwork {
     const { track, rng, vRef } = this.E, step = vRef * 3.3; let sd = rng.chance(0.5) ? 1 : -1;
     for (let s = x.s0 + Math.max(30, vRef * 1.4), i = 0; s < x.s1 - 26 && i < 4; s += step, i++, sd = -sd) {
       const w = track.half(s), at = sd * (w - EDGE), a = s + RAMP.l / 2 + 0.3, p = { ramp: s, x: at, sd, s0: a, s1: a + HOLE.l, used: false, cops: new Set() }; this.pits.push(p); plan.add('ramp', s, at, { tag: 'pit' });
-      for (let k = 0; k < 4; k++) plan.add('cone', s - 15 + k * 4, at - sd * 2.7); plan.add(sd > 0 ? 'arrowL' : 'arrowR', s - 17, sd * (w + 0.9)); /* 牌子立在路外头，对正土坡的车不能蹭着它 */ plan.pick('nitro', s + vRef * 2.2, at); // 飞一趟一秒半上下，落地以后才够得着
+      for (let k = 0; k < 4; k++) plan.add('cone', s - 15 + k * 4, at - sd * 2.7); plan.add(sd > 0 ? 'arrowR' : 'arrowL', s - 17, sd * (w + 0.9)); /* 和提示条同一个方向：指着土坡。立在路外头，对正土坡的车不能蹭着它 */ plan.pick('nitro', s + vRef * 2.2, at); // 飞一趟一秒半上下，落地以后才够得着
       plan.warn(s, i ? L('土坡，飞过大坑！', 'Dirt ramp! Jump the pit!') : L(...EVENTS.roadwork.go), sd > 0 ? 'right' : 'left', vRef * DEAL.warn);
     }
     plan.pick('repair', x.s1 - 8, 0);
@@ -69,7 +69,7 @@ export default class Roadwork {
   }
   _draw() {
     const E = this.E, Z = this.zone, D = E.dyn, v = E.van; if (v.s > Z.s1 + 40 || Z.s0 - v.s > SEE) return; if (Z.s0 > v.s - 20) D.put(this.gate, Z.s0 + 2, 0, 0);
-    for (const p of this.pits) { const s = (p.s0 + p.s1) / 2; if (s < v.s - 26 || s > v.s + SEE) continue; D.put(this.hole, s, p.x, 0); D.put(this.lid, s, p.x, 0.035); D.put(this.rim, s, p.x, 0, p.sd > 0 ? Math.PI : 0); }
+    for (const p of this.pits) { const s = (p.s0 + p.s1) / 2; if (s < v.s - 26 || s > v.s + SEE) continue; D.put(this.hole, s, p.x, 0); D.put(this.lid, s, p.x, 0.035); D.put(this.rim, s, p.x, 0, p.sd > 0 ? 0 : Math.PI); /* 模型的 +x 在屏幕左边：坑在右就不用转，红白板朝着路中间 */ }
     for (const f of this.folk) { const ds = f.s - v.s; if (ds < -16 || ds > 130) continue; const near = ds < 26, w = E.track.half(f.s); D.put(this.man[f.k], f.s, f.sd * (w + 1.5 + (near ? 0.5 : 0)), 0.14 + Math.abs(Math.sin(E.t * (near ? 13 : 3) + f.ph)) * (near ? 0.16 : 0.03), -f.sd * Math.PI / 2); } // 工人站在路边看，车冲近了蹦起来
   }
 

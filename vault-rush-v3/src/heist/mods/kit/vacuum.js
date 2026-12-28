@@ -12,8 +12,8 @@ import { InstPool } from '../../pool.js';
 import { FRONT } from '../../items.js';
 import { B } from '../../../art/characterKit.js';
 import { onBody } from '../../../art/kitHero.js';
-import { icon } from '../../../ui/icons.js';
 import { vacuumProp, vacBrick, vacuumLines } from '../../../art/kitWorld.js';
+import { Once } from './teach.js';
 
 const K = KIT.vacuum, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = { x: 0, y: 0, z: 0 };
 const ROPE = 0.8, NEAR = 0.52, LOST = 2.4, FLY = 0.2, SAY = 5, LOW = 1.25, ODD = 1.05, WAIT = 3; // 绳子多长；离脚后跟最近几米；拽丢了几米就蹦过来；一捆飞几秒；每几块报一次数；多高的家具挡不住；落单的一捆多近才收、几米内还有别的就先等等
@@ -22,7 +22,7 @@ const flat = (l) => l.type === 'cash' && !l.gone && l.y <= 0.8 && !l.hop;
 export default class Vacuum {
   static order = 430;
   constructor(S) {
-    this.S = S; this.acc = 0; this.on = 0; this.heard = 0; this.puff = 0; this.lump = -1; this.full = false; this.quiet = 1; this.gain = 0; this.run = 0; this.pops = []; this.done = new Set(); this.x = this.z = 0; this.yaw = Math.PI; this.v = 0; this.hop = 0; this.dressT = 0; this.hand = 1; this.lesson = false;
+    this.S = S; this.acc = 0; this.on = 0; this.heard = 0; this.puff = 0; this.lump = -1; this.full = false; this.quiet = 1; this.gain = 0; this.run = 0; this.pops = []; this.done = new Set(); this.x = this.z = 0; this.yaw = Math.PI; this.v = 0; this.hop = 0; this.dressT = 0; this.hand = 1;
     /** 给剧本对数用：砖、散的、几处、扣了几秒 */
     this.n = { bricks: 0, odd: 0, places: 0, sec: 0 }; S.bus.on('loaded', (c) => this._aboard(c));
   }
@@ -30,7 +30,7 @@ export default class Vacuum {
     const S = this.S, P = S.player.pos, o = (this.o = vacuumProp()); this.at = o.at; S.scene.add(o.root, onBody(S.player.ch, o.nozzle)); this.lines = vacuumLines(); S.scene.add(this.lines);
     S.items.pools.vac = new InstPool(vacBrick(), 130, S.items.root, { order: FRONT, cull: true, cast: false }); // 地上、半空里的砖，薄薄一片不投影子；登记进 pools，跟别的小件一起剔除
     this.x = P.x; this.z = P.z - ROPE; this.yaw = S.player.yaw; this.src = S.level.shelves.filter((s) => s.type === 'cash').map((sh) => { const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), m = sh.kind === 'till' ? 0.35 : 0; return { sh, cx, sx, half: sh.half ?? 0.8, x: sh.x - sx * m, z: sh.z - cx * m }; });
-    this.lesson = !S.state.d.seen['kit.vac']; this.bye = 0; // 头一回带：教一次
+    this.teach = new Once(S, { key: 'vac', ic: 'vacuum', title: TEXT.vacuum.name, text: L('空着手从钞票架旁边跑过去，它自己吸', 'Run past a cash rack with empty paws. It does the rest'), at: () => this._goal(), ok: () => this.n.bricks > 0, say: L('两捆压成一块砖，背包和车厢都只占一半', 'Two bundles, one brick. Half the space in your bag and your van.') });
     this._stand(0);
   }
 
@@ -67,7 +67,7 @@ export default class Vacuum {
     } else this.acc = 0;
     if (act) { this.on = 0.32; this.quiet = 0; } else { this.on = Math.max(0, this.on - dt); if ((this.quiet += dt) > 0.6) this._flush(); }
     for (let i = this.pops.length - 1; i >= 0; i--) if ((this.pops[i].t -= dt) <= 0) this._pop(this.pops.splice(i, 1)[0].n);
-    this._stand(dt); this._teach(dt); this._sound(dt); if ((this.dressT -= dt) <= 0) { this.dressT = 0.3; this._dressVan(); } this._dress();
+    this._stand(dt); this.teach.update(dt); this._sound(dt); if ((this.dressT -= dt) <= 0) { this.dressT = 0.3; this._dressVan(); } this._dress();
   }
   /** 这一处头一回开吸：安保早到一秒 */
   _open(sh) { if (this.done.has(sh)) return; this.done.add(sh); this.n.places++; this.n.sec += this.S.noise(K.sec, L('吸尘器', 'Vacuum'), { x: sh.x, y: 0.2, z: sh.z }, 'vacuum').sec; }
@@ -141,22 +141,11 @@ export default class Vacuum {
     const S = this.S, near = this.free && S.player.room('cash') && !!this._shelf(3.4), want = S.phase !== 'play' ? 0 : this.on > 0 ? 0.62 : this.full && this.free && this._shelf(K.r) ? 0.3 : near ? 0.24 : 0; this.heard = damp(this.heard, want, want > this.heard ? 14 : 5, dt); S.audio.loop('vacuum', this.heard < 0.02 ? 0 : this.heard, { rate: this.on > 0 ? 1.15 : this.full ? 0.82 : 1 });
   }
 
-  // ---------------------------------------------------------------- 头一回带
-  /** 一张票签加一支箭头，指着最近那架钞票；压出头一块砖就算会了。票签、箭头、地上的圈都用 heist/tutorial.js 现成的（同 tier/first.js），别处正用着就等它用完 */
-  _teach(dt) {
-    if (this.bye > 0) { if ((this.bye -= dt) <= 0) this._shut(); return; } const S = this.S, T = S.tut; if (!this.lesson || S.phase !== 'play' || S.alarm) return;
-    if (this.n.bricks > 0) { this.lesson = false; S.state.d.seen['kit.vac'] = S.run.no || 1; S.audio.play('stepdone'); S.ui.toast(L('两捆压成一块砖，背包和车厢都只占一半', 'Two bundles, one brick. Half the space in your bag and your van.'), 'good', 3200); if (this.told) { this.bye = 0.9; S.hud.tut({}, true); } return; }
-    if (this.told || T.on) return; this.told = true; T.on = true; T.hot = false; T.i = -1;
-    T.steps = [{ title: TEXT.vacuum.name, text: L('空着手从钞票架旁边跑过去，它自己吸', 'Run past a cash rack with empty paws. It does the rest'), at: () => this._goal(), ok: () => false }]; T._next();
-    const el = S.hud.e.tut, pic = icon('vacuum'); pic.style.cssText = 'display:block;width:30px;height:30px'; el.querySelector('.no')?.replaceChildren(pic); el.querySelector('.dots')?.remove(); S.audio.play('open', { vol: 0.6 }); // 就这一步，不写“第几步”
-  }
-  /** 指哪儿：看得见的、最近的那架 */
+  /** 头一回带要教一次（teach.js）：箭头指着看得见的、最近的那架 */
   _goal() {
-    const S = this.S, p = S.player.pos; if (!this.lesson || S.player.held) return null; let b = null, bd = 1e9; for (const s of this.src) if (s.sh.n > 1 && !S.areas?.under(s.sh.x, s.sh.z)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; b = s; } } return b && { x: b.x, z: b.z, y: 2.6, ic: 'vacuum' };
+    const S = this.S, p = S.player.pos; if (S.player.held) return null; let b = null, bd = 1e9; for (const s of this.src) if (s.sh.n > 1 && !S.areas?.under(s.sh.x, s.sh.z)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; b = s; } } return b && { x: b.x, z: b.z, y: 2.6, ic: 'vacuum' };
   }
-  /** 收走票签。铃响、离场前一定要收：不然教程会把这一步当成它自己的 */
-  _shut() { this.bye = 0; if (!this.told) return; this.told = false; const T = this.S.tut; T.on = false; T.steps = []; this.S.hud.tut(null); }
-  alarm() { this._shut(); }
-  leave() { this._shut(); this._flush(); this.S.audio.loop('vacuum', 0); }
+  alarm() { this.teach.shut(); }
+  leave() { this.teach.shut(); this._flush(); this.S.audio.loop('vacuum', 0); }
   dispose() { this.S.audio.loop('vacuum', 0); }
 }

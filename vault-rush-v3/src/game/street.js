@@ -27,8 +27,10 @@ export const wants = (d, id) => (shopLv(d, id) === 2 ? SHOPS[id].relic : null);
 
 /** 队列里哪几种不单独演：头版、路牌、横幅上提一句就划掉 */
 export const TALK = ['gift', 'chapter', 'tier', 'special', 'lamp'];
-/** 街坊学上一单的样子，一次最多两件，从上往下挑。snap 是 settle 写的摘要 */
+/** 街坊学上一单的样子，从上往下挑。snap 是 settle 写的摘要。没演过的先演；演过的要歇够 STREET.reactRest 次回街；都没得演就不演 */
 const REACTS = [['fell', (s) => s.fell >= 8], ['dive', (s) => s.dive], ['swish', (s) => s.swish >= 5], ['downs', (s) => s.downs >= 2], ['quiet', (s) => s.ok && !s.loud], ['smashed', (s) => s.smashed >= 3], ['heavy', (s) => s.heavy >= 3], ['rich', (s) => s.ok && s.rich >= STREET.richBig], ['empty', (s) => s.empty]];
+
+const reacts = (d, s) => { const at = (k) => d.seen['react.' + k] || 0, can = REACTS.filter(([k, f]) => f(s) && (!at(k) || d.street.visit + 1 - at(k) >= STREET.reactRest)).map(([k]) => k); return [...can.filter((k) => !at(k)), ...can.filter(at)].slice(0, STREET.reactOnce); };
 
 /**
  * 把演出队列整理成一次回街要演的（只读）：
@@ -37,10 +39,10 @@ const REACTS = [['fell', (s) => s.fell >= 8], ['dive', (s) => s.dive], ['swish',
 export function homecoming(d, snap) {
   const q = d.street.show, of = (k) => q.find((x) => x.k === k) || null, unveils = q.filter((x) => (x.k === 'shop' && SHOPS[x.id]) || (x.k === 'plaza' && PLAZA[x.id])), box = !!of('box');
   const more = unveils.reduce((a, x) => a + (x.k === 'shop' ? x.to - x.from : PLAZA[x.id].later ? 0 : 1), 0), was = d.story.ended ? 5 : Math.min(d.street.tier, phase(sites(d) - more)), now = tier(d), s = snap || {};
-  return { snap: s, first: box, unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: snap ? pickHeadline(d, snap) : null, reacts: snap && !snap.busted && !snap.quit && !box ? REACTS.filter(([, f]) => f(s)).slice(0, 2).map(([k]) => k) : [], notes: q.filter((x) => TALK.includes(x.k)) };
+  return { snap: s, first: box, unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: snap ? pickHeadline(d, snap) : null, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
 }
-/** 进街记账：第几次回街、第几档。先记下再演——演出靠倒回去的副本，演到一半关网页也不差结果。back = 是打完一单回来的 */
-export function visit(state, back = true) { const d = state.d ?? state; if (back) d.street.visit++; d.street.tier = tier(d); return d.street.tier; }
+/** 进街记账：第几次回街、第几档、街坊这回学了哪件。先记下再演——演出靠倒回去的副本，演到一半关网页也不差结果。back = 是打完一单回来的；home = homecoming 的结果 */
+export function visit(state, back = true, home = null) { const d = state.d ?? state; if (back) d.street.visit++; for (const k of home?.reacts || []) d.seen['react.' + k] = d.street.visit; d.street.tier = tier(d); return d.street.tier; }
 /** 演完一条：从队列里删掉。item 可以是队列里的那个对象，也可以是长得一样的一份。返回删了没有 */
 export function shown(state, item) {
   const s = (state.d ?? state).street, i = s.show.includes(item) ? s.show.indexOf(item) : s.show.findIndex((x) => x.k === item.k && x.id === item.id && (item.to === undefined || x.to === item.to)); if (i >= 0) s.show.splice(i, 1); return i >= 0;

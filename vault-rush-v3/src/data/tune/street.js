@@ -2,6 +2,7 @@
 export const STREET = {
   siteMax: 2,        // 一晚最多几处工地（A 的节奏推演就是按 2 处算的）
   siteMaxAfter: 4,   // 结局以后，方便补完
+  setsFrom: 3,       // 打过几单，道具页才露出“三套搭配”
   talkSec: 2.6,      // 气泡停留秒
   near: 8,           // 近处完整模型最多几个
   nearLow: 4,        // 低画质
@@ -11,6 +12,8 @@ export const STREET = {
   combineSec: 10,    // 拼装
   boardSec: 1.6,     // 伙计爬车
   newsKeep: 8,       // 留几期报纸
+  reactOnce: 1,      // 街坊学你上一单：一次回街最多演几件
+  reactRest: 8,      // 演过的那件，隔几次回街才许再演
   richGood: 1.4, richBig: 2,   // 收入是尺子的几倍算“大丰收”
   salute: 6,         // 门卫几米内敬礼
   payHold: .4,       // 花钱要按住几秒：不能退款，这一按就是确认

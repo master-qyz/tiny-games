@@ -12,11 +12,11 @@ import { text } from '../atlas.js';
 export const PW = 600, PH = 750, SHOT = [540, 334]; // 版面多大；照片多大。和布告栏上那格一样的宽高比
 const INK = '#2b2026', RED = '#b3261a', PAPER = '#f4ead2', FADE = 'rgba(43,32,38,.62)', M = 30;
 
-/** 这些词不从中间劈开 */
-const WORDS = '银行|纪录|公司|面馆|茶馆|画廊|保安|警察|警方|老虎|尾巴|乐宫|金库|老街|第\\d+次';
+/** 中文一块一块地折：这些词、英文和数字不从中间劈开，别的一字一块 */
+const BITS = /银行|纪录|公司|面馆|茶馆|画廊|保安|警察|警方|老虎|尾巴|乐宫|金库|老街|第\d+次|[A-Za-z0-9$.,:]+|./gu;
 /** 折行。中文按字折，标点不放行首；英文按词折 */
 export function wrap(g, s, max) {
-  const out = []; let line = ''; const bits = EN ? s.split(/(?<= )/) : [...s.matchAll(new RegExp(`${WORDS}|[A-Za-z0-9$.,:]+|.`, 'gu'))].map((m) => m[0]);
+  const out = []; let line = ''; const bits = EN ? s.split(/(?<= )/) : s.match(BITS) || [];
   for (const b of bits) { if (line && g.measureText((line + b).trimEnd()).width > max && !/^[，。、：；？！”》）]/.test(b)) { out.push(line.trim()); line = ''; } line += b; } if (line.trim()) out.push(line.trim()); return out;
 }
 /** 折好以后两行差不多长：行数不变的前提下，把宽度收到最窄。中文折两行的先在标点后面断，不把一个词劈开 */
@@ -46,7 +46,8 @@ export function drawPaper(ed, photo = null, k = 1.5, big = false) {
   // 报头
   const name = EN ? L(...MAST.name).toUpperCase() : L(...MAST.name); g.font = HEAD(60); const size = Math.min(64, 60 * (PW - M * 2) / g.measureText(name).width); put(name, PW / 2, 68, HEAD(EN ? size : 64), RED); rule(80, 3); put(t.no, M, 102, BODY(20, 700), INK, 'left'); put(L(...MAST.tag), PW - M - 26, 102, BODY(20, 700), INK, 'right'); g.fillStyle = INK; paw(g, PW - M - 10, 96, 9); rule(110, 1);
   // 标题、标题下那一句。big：B 小字放大几倍
-  const B = big ? 1.36 : 1, room = big ? 236 : 188, T = fit(g, t.title, PW - 44, 126, range(EN ? 58 : 60, 36), HEAD, 1.06), U = fit(g, t.sub, PW - (big ? 44 : 60), 62 * B, range(26 * B, 22 * B, 1), (n) => BODY(n, 700), 1.18), hh = T.lines.length * T.size * 1.06, uh = U.lines.length * U.size * 1.18, y0 = 112 + Math.max(4, (room - hh - uh - 8) / 2);
+  const B = big ? 1.36 : 1, room = big ? 236 : 188, two = (top) => { const T = fit(g, t.title, PW - 44, top, range(EN ? 58 : 60, 30), HEAD, 1.06), hh = T.lines.length * T.size * 1.06, U = fit(g, t.sub, PW - (big ? 44 : 60), Math.min(62 * B, room - hh - 18), range(26 * B, 19 * B, 1), (n) => BODY(n, 700), 1.18); return [T, hh, U, U.lines.length * U.size * 1.18]; }; let top = big ? 126 : 108, [T, hh, U, uh] = two(top);
+  while (hh + uh + 14 > room && top > 60) [T, hh, U, uh] = two((top -= 8)); /* 两样加起来还是超了：再把标题收小，绝不压到照片上 */ const y0 = 112 + Math.max(4, (room - hh - uh - 8) / 2);
   T.lines.forEach((l, i) => put(l, PW / 2, y0 + T.size * (.86 + i * 1.06), HEAD(T.size))); U.lines.forEach((l, i) => put(l, PW / 2, y0 + hh + 8 + U.size * (.84 + i * 1.18), BODY(U.size, 700), '#6a4a3c'));
   // 照片
   const [w, sh] = SHOT, y = 114 + room, hp = big ? 278 : sh, x = (PW - w) / 2; if (photo) g.drawImage(photo, 0, (sh - hp) * .55 * photo.height / sh, photo.width, photo.height * hp / sh, x, y, w, hp); else blank(g, x, y, w, hp); if (photo) { g.save(); g.globalCompositeOperation = 'color'; g.fillStyle = 'rgba(200,160,110,.16)'; g.fillRect(x, y, w, hp); g.globalCompositeOperation = 'multiply'; g.fillStyle = net(g); g.fillRect(x, y, w, hp); g.restore(); } g.strokeStyle = INK; g.lineWidth = 2.5; g.strokeRect(x, y, w, hp);
@@ -77,7 +78,7 @@ export function openPapers(S, { shoot = null, at = null } = {}) {
   const { ui, audio } = S, list = S.state.d.street.news.filter(words); let i = clamp(at ?? list.length - 1, 0, Math.max(0, list.length - 1)), n = 0; const page = h('div.np-page'), count = h('span.np-n'), old = h('button.btn.ghost', { type: 'button', 'data-focus': 'np-old', 'aria-label': L('上一期', 'Older'), onclick: () => turn(-1) }, icon('arrow'), L('上一期', 'Older')), next = h('button.btn.ghost', { type: 'button', 'data-focus': 'np-new', 'aria-label': L('下一期', 'Newer'), onclick: () => turn(1) }, L('下一期', 'Newer'), icon('arrow'));
   const show = (dir) => {
     const ed = list[i], id = ++n; if (!ed) { fill(page, h('p.np-none', L('还没有报纸。去搬一趟，明天就有了', 'No papers yet. Do a job and you will be in tomorrow’s.'))); count.textContent = ''; old.disabled = next.disabled = true; return; }
-    const draw = (photo) => { const c = drawPaper(ed, photo, Math.min(2, (globalThis.devicePixelRatio || 1) * 1.1), small(Math.min(innerWidth - 60, (innerHeight - 250) * .8))); c.setAttribute('role', 'img'); c.setAttribute('aria-label', readOut(ed)); fill(page, c); return c; }, c = draw(kept(ed)); c.classList.add(dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : 'pop');
+    const draw = (photo) => { const c = drawPaper(ed, photo, Math.min(2, (globalThis.devicePixelRatio || 1) * 1.1), small(Math.min(innerWidth - 60, (innerHeight - 272) * .8))); c.setAttribute('role', 'img'); c.setAttribute('aria-label', readOut(ed)); fill(page, c); return c; }, c = draw(kept(ed)); c.classList.add(dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : 'pop');
     count.textContent = `${i + 1} / ${list.length}`; old.disabled = i <= 0; next.disabled = i >= list.length - 1; if (!kept(ed) && shoot) Promise.resolve(shoot(ed)).then((p) => { if (p) keep(ed, p); if (p && id === n && page.isConnected) draw(p); });
   }, turn = (d) => { if (!list[i + d]) return; i += d; audio?.play('paperflip'); show(d); };
   show(0); audio?.play('paperflip'); return ui.modal({ title: L('往期头版', 'Back Issues'), cls: 'news', body: h('div', page, h('div.np-bar', old, count, next)), buttons: [{ text: L('看完了', 'Done'), focus: true }], start: () => (old.disabled ? null : old), keys: { X: () => turn(-1), Y: () => turn(1) } });

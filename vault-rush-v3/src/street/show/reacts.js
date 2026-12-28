@@ -2,14 +2,23 @@
 // 哪一单演哪件由 game/street.js 的 REACTS 定（home.reacts = 'fell' 'dive' …）。人都是街上现成的：离得近的几个跑过来，演完自己走回去；道具演完就收。
 import * as THREE from 'three';
 import { clamp, easeOutCubic, lerp } from '../../core/util.js';
-import { box, cachedMesh, cyl, lathe, sphere, torus } from '../../art/kit.js';
+import { box, cachedMesh, cyl, deform, lathe, soft, sphere, torus } from '../../art/kit.js';
+import { FONT } from '../../core/fonts.js';
+import { L } from '../../i18n.js';
 import { crate } from '../../art/props.js';
 import { onGround } from '../../data/cast.js';
 import { FIXED } from '../../data/town.js';
 
 const PI = Math.PI, H = PI / 2, { sin, cos, hypot, abs } = Math, BUSY = new Set(['player', 'parrot', 'goose', 'raccoon', 'wang']);
 // ---------------------------------------------------------------- 道具（初稿）
-const sacks = () => cachedMesh('rx_sacks', (k) => { for (const [x, z, y, r] of [[-.62, -.1, 0, .2], [.6, -.16, 0, -.3], [0, .3, 0, .1], [-.1, -.45, 0, 1.4], [.02, 0, .36, .6]]) k.at({ x, y, z, ry: r }, () => { const g = sphere(.5, 14, 9); g.scale(1.15, .5, .8); k.add(g, '#efe4cc', 'cloth', { y: .22 }); k.add(cyl(.07, .11, .14, 8, .02), '#e2d3b2', 'cloth', { x: .56, y: .25, rz: -H }); k.add(torus(.08, .022, 5, 12), '#c0563a', 'cloth', { x: .52, y: .25, ry: H }); k.add(box(.34, .02, .22, 0), '#d8643f', 'cloth', { y: .465, ao: 0 }); }); });
+/** 袋子正面印的字：红框里“面粉” */
+let tagMat = null, tagGeo = null; const flourTag = () => { tagMat ||= (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#efe4cc'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#c8452a'; g.lineWidth = 7; g.strokeRect(7, 7, 114, 82); g.fillStyle = '#c8452a'; g.font = `400 ${L(48, 36)}px ${FONT.display}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L('面粉', 'FLOUR'), 64, 51); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .95 }); })(); return new THREE.Mesh((tagGeo ||= new THREE.PlaneGeometry(.29, .22)), tagMat); };
+/** 面粉袋：立着的布袋，上面扎口、中间有褶、正面印字。底下四只、上面一只，比人矮一截 */
+const sackOne = (k) => {
+  k.add(deform(soft(.5, .62, .36, .15, 3), (v) => { const y = v.y + .31, a = Math.atan2(v.z, v.x), pinch = 1 - .62 * clamp((y - .44) / .18, 0, 1), belly = 1 + .1 * sin(clamp(y / .5, 0, 1) * PI), fold = 1 + .05 * sin(a * 9) * clamp((y - .2) / .35, 0, 1); v.x *= pinch * belly * fold; v.z *= pinch * belly * fold; }), '#efe4cc', 'cloth', { y: .31 });
+  k.add(cyl(.085, .055, .13, 9, .02), '#efe4cc', 'cloth', { y: .66 }); k.add(torus(.062, .02, 5, 12), '#c0563a', 'cloth', { y: .6, rx: H });
+};
+const sacks = () => { const g = new THREE.Group(); g.add(cachedMesh('rx_sacks2', (k) => { for (const [x, z, y, r] of [[-.36, .04, 0, .16], [.3, .1, 0, -.2], [-.05, -.34, 0, .5], [.56, -.3, 0, -.5]]) k.at({ x, y, z, ry: r }, () => sackOne(k)); k.at({ x: .06, y: .6, z: -.06, rz: H * .96, ry: .3 }, () => sackOne(k)); })); for (const [x, z, r] of [[-.36, .04, .16], [.3, .1, -.2]]) { const m = flourTag(); m.position.set(x + sin(r) * .212, .27, z + cos(r) * .212); m.rotation.y = r; g.add(m); } return g; };
 const basket = () => cachedMesh('rx_basket', (k) => { k.add(lathe([[.3, 0], [.46, .5], [.42, .5], [.27, .04], [0, .04]], 18, .01), '#c8904a', 'knit'); k.add(torus(.45, .035, 6, 22), '#a8713e', 'wood', { y: .5, rx: H }); for (const y of [.16, .32]) k.add(torus(.33 + y * .3, .018, 5, 20), '#a8713e', 'wood', { y, rx: H }); });
 const bowl = () => cachedMesh('rx_bowl', (k) => { k.add(lathe([[.06, 0], [.17, .11], [.155, .11], [.05, .015], [0, .015]], 16, .004), '#f4f0e4', 'gloss'); k.add(torus(.166, .009, 5, 20), '#d8361f', 'gloss', { y: .104, rx: H, ao: 0 }); });
 const noodles = () => cachedMesh('rx_noodles', (k) => { k.add(lathe([[.1, 0], [.3, .2], [.27, .2], [.08, .03], [0, .03]], 20, .006), '#f4f0e4', 'gloss'); k.add(torus(.29, .014, 5, 24), '#d8361f', 'gloss', { y: .19, rx: H, ao: 0 }); k.add(cyl(.26, .26, .02, 20, 0), '#c8702a', 'gloss', { y: .165, ao: 0 }); for (let i = 0; i < 9; i++) k.add(torus(.08 + (i % 3) * .03, .014, 5, 14), i & 1 ? '#ffe2a0' : '#ffd27a', 'satin', { x: sin(i * 2.4) * .09, y: .18 + (i % 3) * .01, z: cos(i * 2.4) * .09, rx: H + sin(i) * .3, ao: 0 }); const e = sphere(.07, 10, 6); e.scale(1, .5, 1); k.add(e, '#fff8e8', 'gloss', { x: .09, y: .2, z: .06 }); k.add(sphere(.03, 8, 5), '#ffb02e', 'gloss', { x: .09, y: .225, z: .06 }); for (const s of [0, .05]) k.add(cyl(.009, .012, .6, 6, 0), '#a8523a', 'wood', { x: .1 + s, y: .24, z: -.05, rz: 1.25, ry: .3 }); });
@@ -35,7 +44,7 @@ function hands(x, n, [cx, cz], want = []) {
 /** 从两边跑进来站好：at = [[u, v, 朝向]] */
 function enter(x, list, c, at, speed = 3.4) { x.folk.near(list.map((p) => p.id)); return Promise.all(list.map((p, i) => { const [u, v, yaw] = at[i], s = u < 0 || (!u && i & 1) ? -1 : 1; x.folk.place(p, ...W(c, s * 4.3, v * .6), YAW - s * H); return p.walk(W(c, u, v), { speed, yaw: YAW + yaw }); })); }
 /** 你站到后排看着：挑不踩到东西的那个位置 */
-function watch(x, S, c) { const me = x.folk.find('player'); if (!me) return null; const all = onGround(x.save()).map((o) => o.c), [px, pz] = [[-1.6, -1.8], [1.9, -1.8], [-2.7, .9], [.1, -2.4]].map(([u, v]) => W(c, u, v)).sort((a, b) => over(all, ...a, .35) - over(all, ...b, .35))[0]; S.use([me]); x.folk.place(me, px, pz, Math.atan2(c[0] - px, c[1] - pz)); return me; }
+function watch(x, S, c) { const me = x.folk.find('player'); if (!me) return null; const all = onGround(x.save()).map((o) => o.c), [px, pz] = [[-1.6, -1.8], [1.9, -1.8], [-2.7, -.5], [.1, -2.4]].map(([u, v]) => W(c, u, v)).sort((a, b) => over(all, ...a, .35) - over(all, ...b, .35))[0]; S.use([me]); x.folk.place(me, px, pz, Math.atan2(c[0] - px, c[1] - pz)); return me; }
 /** 挡在镜头和戏中间的、正要从中间走过去的人先躲一下，演完就回来 */
 function clear(x, S, [cx, cz], yaw = YAW, side = 3) { const a = cos(yaw), b = sin(yaw); for (const p of x.folk.people) { if (S.has(p.id) || p.gone || p.spec.ghost) continue; const dx = p.x - cx, dz = p.z - cz, u = dx * a - dz * b, v = dx * b + dz * a; if ((v > .7 && v < 10 && abs(u) < side) || (p.loop && v > -1.3 && v < 9 && abs(u) < 7)) { S.use([p]); x.folk.duck(p.id, 7); } } }
 const puff = (x, p, n = 12, o = {}) => x.fx?.emit('dust', p, n, { speed: 2.2, up: 1, size: .55, ...o });
@@ -53,9 +62,9 @@ const ACT = {
   },
   /** 你飞扑上车：三个人一个接一个扑到面粉袋上 */
   async dive(x, S) {
-    const c = ground(x.save(), 2), who = S.use(hands(x, 3, c, ['bean', 'qiang'])), me = watch(x, S, c), pile = S.add(sacks(), c); pile.position.x = 1.3; pile.scale.setScalar(1.25); clear(x, S, c); x.cam?.to(room(c, 6.8, .9), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.9 - i * .9, (i - 1) * .25), YAW + H));
-    for (const [i, p] of who.entries()) { await x.on(p.walk(W(c, -.8, (i - 1) * .18), { speed: 5, yaw: YAW + H }), .9); p.act('dive', 1.4); x.audio?.play('jump', { vol: .5, rate: 1 + i * .12 }); const a = [p.x, p.z], b = W(c, .95 + i * .16, (i - 1) * .1); await x.tween(.4, (k) => { p.x = lerp(a[0], b[0], k); p.z = lerp(a[1], b[1], k); p.y = sin(k * PI) * .35 + k * (.42 + i * .16); }, null);
-      x.audio?.play('sack', { vol: .8 }); puff(x, P(c, 1.4, .6, 0), 16, { speed: 2.8, up: 1.8, color: '#fff6e4' }); x.tween(.3, (k) => { const q = sin(k * PI) * .14; pile.scale.set(1.25 * (1 + q), 1.25 * (1 - q), 1.25 * (1 + q)); }).catch(() => {}); await x.wait(.12); }
+    const c = ground(x.save(), 2), who = S.use(hands(x, 3, c, ['bean', 'qiang'])), me = watch(x, S, c), pile = S.add(sacks(), c); pile.position.x = 1.3; clear(x, S, c); x.cam?.to(room(c, 6.8, .9), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.9 - i * .9, (i - 1) * .25), YAW + H));
+    for (const [i, p] of who.entries()) { await x.on(p.walk(W(c, -.8, (i - 1) * .18), { speed: 5, yaw: YAW + H }), .9); p.act('dive', 1.4); x.audio?.play('jump', { vol: .5, rate: 1 + i * .12 }); const a = [p.x, p.z], b = W(c, .95 + i * .16, (i - 1) * .1); await x.tween(.4, (k) => { p.x = lerp(a[0], b[0], k); p.z = lerp(a[1], b[1], k); p.y = sin(k * PI) * .35 + k * (.66 + i * .1); /* 落在袋子上面，不陷进去 */ }, null);
+      x.audio?.play('sack', { vol: .8 }); puff(x, P(c, 1.4, .6, 0), 16, { speed: 2.8, up: 1.8, color: '#fff6e4' }); x.tween(.3, (k) => { const q = sin(k * PI) * .14; pile.scale.set(1 + q, 1 - q, 1 + q); }).catch(() => {}); await x.wait(.12); }
     for (const [i, p] of who.entries()) { [p.x, p.z] = W(c, -.55 + i * .85, 1.25); p.y = 0; p.yaw = YAW; p.act(i & 1 ? 'cheer' : 'laugh', 1.4); } me?.act('clap', 1.3); x.audio?.play('clap', { vol: .5 }); await x.wait(1.2);
   },
   /** 钱袋连着投进：吃面的把空碗一个个丢进筐里 */

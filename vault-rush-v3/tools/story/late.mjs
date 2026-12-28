@@ -75,7 +75,7 @@ export default [
   {
     id: 'late-job', async run(c) { // 整单：搬货、躲巡逻、抱镇店货、扑上车
       for (const place of LATE) for (const [skill, most] of [['novice', 0.2], ['good', 0.05]]) {
-        const all = []; for (const s of c.seeds) all.push(await playHeist(c.page, place, { skill, seed: 60 + s * 17, take: 18, plan: { cuts: true } })); const bad = all.filter((r) => r.busted).length; c.ok(bad / all.length <= most + 1e-9 || (bad === 1 && all.length < 20), `${place} ${skill} 失手 ${bad}/${all.length}（到 ${most * 100}% 为止）`); c.ok(all.every((r) => r.ended), `${place} ${skill} 每单都收得了工`); c.say(`${place} ${skill} 车上中位 $${mid(all.map((r) => r.haul))}，镇店货带走 ${all.filter((r) => r.trophy).length}/${all.length}`);
+        const all = []; for (const s of c.seeds) all.push(await playHeist(c.page, place, { skill, seed: 60 + s * 17, take: 18, plan: { cuts: true } })); const bad = all.filter((r) => r.busted).length; c.ok(bad / all.length <= most + 1e-9 || (bad === 1 && all.length < 20), `${place} ${skill} 失手 ${bad}/${all.length}（到 ${most * 100}% 为止）`); c.ok(all.every((r) => r.ended), `${place} ${skill} 每单都收得了工`); c.say(`${place} ${skill} 搬到车边的货中位是车位的 ${mid(all.map((r) => r.haul))} 倍，镇店货带走 ${all.filter((r) => r.trophy).length}/${all.length}`);
       }
     },
   },

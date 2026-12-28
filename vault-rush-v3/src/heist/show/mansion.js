@@ -23,7 +23,7 @@ export default class MansionShow {
   constructor(S, mode) {
     this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.done = {}; this.bell = 0; this.over = false; this.tail = 0; const f = (this.f = S.grid.front), v = S.grid.van; this.M = S.mods.list.find((m) => m.id === 'place/mansion') || null;
     this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const D = (this.deep = this.M?.door || { x: f.x, z: f.z + 12, w: 4 }), G = S.grid, map = S.level.map, dine = (map.props || []).find((q) => q[0] === 'dining');
-    this.table = dine ? { x: G.X(dine[1] - 0.9), z: G.Z(dine[2] + 1.0) } : { x: f.x + 8, z: f.z + 6 }; this.rich = RIGS.rich ? makeRig('rich') : null; if (this.rich) { S.scene.add(this.rich.root); S.areas?.own(this.rich.root, this.table.x, this.table.z); }
+    this.table = dine ? { x: G.X(dine[1] - 0.9), z: G.Z(dine[2] + 1.0) } : { x: f.x + 8, z: f.z + 6 }; this.rich = RIGS.rich ? makeRig('rich') : null; if (this.rich) { this.rich.onBubble = () => S.audio?.play('rl_bubble'); S.scene.add(this.rich.root); S.areas?.own(this.rich.root, this.table.x, this.table.z); }
     if (!mode) { this.finish(true); return; }
     const d = v.door, L0 = this.land, gate = [f.x + 1.05, f.z + 1.15]; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], gate]; this.inn = [gate, [f.x + 0.4, f.z + 1.3], [L0.x, L0.z]]; const hall = Math.min(D.z - 5, f.z + 6.2);
     // 管家的几段路：门里 → 门口 → 让开 → 领进去（往餐厅那边拐）；短版从前厅往走廊里走

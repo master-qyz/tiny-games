@@ -79,6 +79,6 @@ export class Bills {
   }
   /** 镜头摆好以后：前方 26 米的路面、自己的车投在屏幕哪儿。since 撒完几秒了 */
   aim(cam, p, since) {
-    const S = this.u.uSelf.value, v = this.g.van; this.show = 0.8 * smooth(clamp((since - 0.45) / 0.5, 0, 1)); this.g.track.pos(v.s - 1.5, v.x, v.h + 3.2, p).project(cam); const top = p.y; this.g.track.pos(v.s - 1.5, v.x, v.h, p).project(cam); S.set(p.x, (p.y + top) / 2, S.z, clamp((top - p.y) * 0.62, 0.05, 0.5));
+    const S = this.u.uSelf.value, v = this.g.van; this.show = 0.8 * smooth(clamp((since - 0.3) / 0.4, 0, 1)); this.g.track.pos(v.s - 1.5, v.x, v.h + 3.2, p).project(cam); const top = p.y; this.g.track.pos(v.s - 1.5, v.x, v.h, p).project(cam); S.set(p.x, (p.y + top) / 2, S.z, clamp((top - p.y) * 0.62, 0.05, 0.5));
     const H = this.u.uHole.value; this.g.track.pos(this.g.van.s + 26, this.g.van.x * 0.6, 1.2, p).project(cam); H.x = p.x; H.y = p.y; H.w = Math.min(1.6, cam.aspect * 0.9); }
 }

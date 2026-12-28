@@ -36,7 +36,7 @@ export const LOOK4 = {
 export const NIGHT_COLOR = { gen: '#ffc84a', nor: '#ff5a4a', tight: '#6a7dff' };   // 上面写 'NIGHT' 的地方换成它
 /** 地砖：接在 heist/looks.js 的 floorLook 后面（lob 大厅、yard 院子） */
 export const FLOOR4 = {
-  casino:  { lob: { tile: ['terrazzo', ['#6a2a30', '#5a2028', '#e8b860', '#2f6a50', '#c48e3c']], strength: 0.3, band: '#8e2430' }, yard: ['#4a4a5c', '#404052', '#7a7488'], wet: 0 },
+  casino:  { lob: { tile: ['cabochon', ['#f0d6a8', '#a06a50', '#fbeccb', '#0f5a4a', '#d09a3c']], strength: 0.24, band: '#8e2430' }, yard: ['#4a4a5c', '#404052', '#7a7488'], wet: 0 },
   mansion: { lob: { tile: ['parquet', ['#7a4a2c', '#643a22', '#a8703c', '#4e2c18', '#38200f']], strength: 0.16, band: '#2e1c14' }, yard: ['#4e5a70', '#445066', '#8290a8'], wet: 0 },
   mint:    { lob: { tile: ['slab', ['#aab8a8', '#94a494', '#c8d4c0', '#2f6a58', '#d8c070']], strength: 0.22, band: '#2f6a58' }, yard: ['#66706e', '#5a6462', '#94a09a'], wet: 0 },
   port:    { lob: { tile: ['slab', ['#6e787c', '#626c70', '#8a9498', '#4a5458', '#c8a040']], strength: 0.4, band: '#4a5458' }, yard: ['#5a666c', '#505c62', '#86949a'], wet: 1 },

@@ -1,0 +1,36 @@
+// 点灯那晚的账：十盏逐盏演一遍，刚好够算亮，差一点不算；小章上的字中途一直对得上：node --test tools/tally.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Bus } from '../src/core/util.js';
+import { LAMPS, LAMP_IDS, lampGoal, lampOk } from '../src/data/lamps.js';
+import Tally, { SAYS } from '../src/heist/finale/tally.js';
+
+/** 假的银行场景：只有这本账要看的那几样 */
+function scene(id, { dim = 0, api = {} } = {}) {
+  const said = [], kicks = [], el = { classList: { v: new Set(), toggle(k, on) { on ? this.v.add(k) : this.v.delete(k); } }, firstElementChild: {} };
+  const S = { bus: new Bus(), phase: 'play', alarm: false, api, said, kicks, el, state: { d: { story: { lampDim: dim ? { [id]: dim } : {} } } }, player: { held: null }, heavy: { list: [] }, van: { maxPieces: null }, run: { plan: { lamp: id }, cargo: [], hoops: 0, dodges: 0, crewN: {}, par: 10000 }, hud: { chip: () => ({ el, set: (v) => (S.chip = v), kick: (n) => kicks.push(n) }) }, ui: { toast: (t) => said.push(t) }, audio: { play() {} }, floatP: (t) => said.push(t) };
+  const T = (S.T = new Tally(S)); T.id = 'finale/tally'; /* 插件一装上，名字就归登记处写，不能拿它当灯的 id */ T.build(); T.hud(); T.start(); S.go = (sec = .25) => { for (let t = 0; t < sec - 1e-9; t += .05) T.update(.05); }; S.go(); S.end = () => { T.leave(true); return lampOk(id, S.run.tally, dim); };
+  S.load = (type, o = {}) => { const c = { type, n: 1, value: 0, by: 'me', item: {}, ...o }; S.run.cargo.push(c); if (c.by !== 'me') S.run.crewN[c.by] = (S.run.crewN[c.by] || 0) + 1; S.bus.emit('loaded', c); return c; };
+  S.bang = (kind = 'hammer', lv = 3) => S.bus.emit('noise', { kind, lv, sec: 1 }); S.ring = () => { S.alarm = true; S.bang('bell'); }; return S;
+}
+/** 抱着 n 根走到车尾，卸 k 根 */
+function tower(S, n, k = n) { const h = (S.player.held = { kind: 'stack', bars: [] }); for (let i = 0; i < n; i++) { h.bars.push({ it: { i } }); if (!i) S.bus.emit('tower:start'); S.go(.05); } const all = h.bars.slice(); for (let i = 0; i < k; i++) S.load('gold', { item: h.bars.pop().it }); S.go(.05); return all; }
+
+test('灌篮灯：投进几袋数几袋', () => { const S = scene('fly'); S.run.hoops = 9; S.go(); assert.match(S.chip, /9\/10/); assert.equal(S.T.state().ok, null); S.run.hoops = 10; S.go(); assert.equal(S.T.state().ok, true); assert.ok(S.kicks.includes('stamp')); assert.equal(S.end(), true); });
+test('金塔灯：一座塔从头到尾没塌、整塔装上车才算；几座凑起来的不算', () => {
+  let S = scene('high'); tower(S, 18); S.player.held = null; S.go(); assert.equal(S.end(), true); assert.equal(S.run.tally.stack, 18);
+  S = scene('high'); tower(S, 17); tower(S, 17); assert.equal(S.end(), false); assert.equal(S.run.tally.stack, 17); S = scene('high'); tower(S, 20, 17); assert.equal(S.end(), false, '二十根只卸了十七根');
+  S = scene('high'); tower(S, 18, 0); S.bus.emit('tower:drop', { n: 1 }); for (const b of S.player.held.bars) S.load('gold', { item: b.it }); assert.equal(S.run.cargo.length, 18); assert.equal(S.end(), false, '路上塌过'); const h = S.player.held; void h; tower(S, 18); assert.equal(S.end(), true, '塌了重新叠一座就行');
+});
+test('礼花灯：铃响以前五声，铃响以后的不算，铃自己不算', () => { let S = scene('loud'); for (let i = 0; i < 4; i++) S.bang(); S.bang('slip', 1); S.ring(); S.bang(); S.load('trophy'); S.go(); assert.equal(S.T.state().ok, false); assert.equal(S.end(), false); assert.deepEqual([S.run.tally.pre3, S.run.tally.big3], [4, 5]); S = scene('loud'); for (let i = 0; i < 5; i++) S.bang(); assert.equal(S.T.state().ok, null); S.load('trophy'); S.ring(); S.go(); assert.equal(S.T.state().ok, true); assert.equal(S.end(), true); });
+test('红布灯：四十秒以内、扑空三次；超了四十秒小章变灰', () => { let S = scene('risk'); S.run.dodges = 3; S.go(39.4); assert.equal(S.end(), true); S.go(1); assert.equal(S.T.state().ok, false); assert.equal(S.end(), false); assert.equal(S.said.filter((s) => /今晚点不亮了/.test(s)).length, 1); S = scene('risk'); S.run.dodges = 2; S.go(20); assert.equal(S.end(), false); });
+test('悄悄灯：沙袋换走、装上车、没有巨响、没被看见；降一档可以被看见一次', () => { let S = scene('hush'); assert.match(S.chip, /沙袋/); S.run.decoy = 1; S.go(); assert.match(S.chip, /装上车/); S.load('trophy'); assert.equal(S.end(), true); S.bus.emit('noise', { kind: 'spotted', lv: 2 }); assert.equal(S.end(), false); S = scene('hush', { dim: 1 }); S.run.decoy = 1; S.load('trophy'); S.bus.emit('noise', { kind: 'spotted', lv: 2 }); assert.equal(S.end(), true); S.bang(); assert.equal(S.end(), false, '出了巨响'); S = scene('hush'); S.load('trophy'); assert.equal(S.end(), false, '没用沙袋换'); });
+test('鉴宝灯：十二件、值够平常一单；车厢只收十二件', () => { const S = scene('fine'); assert.equal(S.van.maxPieces, 12); for (let i = 0; i < 12; i++) S.load('jewel', { value: 830 }); assert.equal(S.end(), false); S.run.cargo[0].value = 870; assert.equal(S.end(), true); S.load('cash', { value: 9000 }); assert.equal(S.end(), false, '十三件'); });
+test('大块头灯：大件三件；前两档从侧窗推出去的不算，最后一档算', () => {
+  const X = { win: { win: true, open: true, x: 5, z: 0, nx: 1, nz: 0, tx: 0, tz: 1, w: 2 } }, go = (dim, side) => { const S = scene('heavy', { dim, api: { chase: { exits: X } } }); for (let i = 0; i < lampGoal('heavy', dim); i++) { const it = {}, p = { x: i < side ? 5.1 : -9, z: .2, it }; S.heavy.list = [p]; S.go(.05); S.load('piano', { item: it }); } return S.end(); };
+  assert.equal(go(0, 0), true); assert.equal(go(0, 1), false); assert.equal(go(1, 1), false); assert.equal(go(2, 2), true); const S = scene('heavy'); S.load('piano'); S.load('piano'); S.load('cash'); assert.equal(S.end(), false);
+});
+test('一条心灯：只数伙计搬上来的', () => { const S = scene('crew'); for (let i = 0; i < 19; i++) S.load('cash', { by: i & 1 ? 'crew:bear' : 'crew:rabbit' }); S.load('cash'); assert.equal(S.end(), false); S.load('cash', { by: 'crew:bear' }); assert.equal(S.end(), true); });
+test('老虎灯、起床灯：读那两处自己的账', () => { let fed = 7, sleep = true; let S = scene('casino', { api: { tiger: { fed: () => fed } } }); S.load('token'); assert.equal(S.end(), false); fed = 8; assert.equal(S.end(), true); S.run.cargo.length = 0; S.go(); assert.match(S.chip, /金虎币/); assert.equal(S.end(), false); S = scene('mansion', { api: { host: { asleep: () => sleep } } }); assert.equal(S.end(), false); S.load('nest5'); assert.equal(S.end(), true); S.bus.emit('butler:saw', { n: 1 }); assert.equal(S.end(), false); S = scene('mansion', { dim: 1, api: { host: { asleep: () => sleep } } }); S.load('nest5'); S.bus.emit('butler:saw', { n: 1 }); assert.equal(S.end(), true); sleep = false; assert.equal(S.end(), false); });
+test('停机灯、吊车灯：自己按停的卷数、吊上车的箱子', () => { let S = scene('mint'); for (const r of [0, 1, 2]) S.bus.emit('mint:stopped', { roll: r, t: 3 }); S.bus.emit('press:jam', { roll: 1 }); assert.equal(S.end(), false); S.bus.emit('mint:stopped', { roll: 3 }); assert.equal(S.end(), true); S = scene('port'); S.bus.emit('port:lifted', { no: 1 }); S.bus.emit('port:lifted', { no: 1 }); assert.equal(S.end(), false); S.bus.emit('port:lifted', { no: 2 }); assert.equal(S.end(), true); });
+test('每盏的小章都有话说，进门先把今晚要什么说一遍', () => { for (const id of LAMP_IDS) for (const dim of [0, 1, 2]) { const S = scene(id, { dim, api: id === 'casino' ? { tiger: { fed: () => 0 } } : id === 'mansion' ? { host: { asleep: () => true } } : {} }); assert.ok(S.chip && !/undefined|NaN|\{/.test(S.chip), `${id} ${S.chip}`); assert.ok(S.said[0].startsWith(LAMPS[id].name), S.said[0]); assert.ok(SAYS[id]); assert.equal(S.T.state().ok, null, id); } });

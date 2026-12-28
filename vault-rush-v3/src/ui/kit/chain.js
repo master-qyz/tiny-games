@@ -43,9 +43,9 @@ export function openChain(ctx, { run = null } = {}) {
     const bag = () => { const t = tempKit(d); return t.length ? h('div.cj-bag', h('span', L('借来的', 'On loan')), t.map((id) => h('i.cj-it', { style: { '--hue': hueOf(id) } }, pic(id), TEXT[id].name))) : null; };
     function ask() {
       const n = d.chain?.n || 2, got = tills(d, n - 1), dent = d.street.snap?.dent ?? 1, now = mend(dent), b = bar('.fat.cj-hp'), old = bar('.cj-was'), [sum, roll] = purse(got, L('今晚赚的，都在钱包里了', "Tonight's take, safe in your wallet"));
-      const go = h('button.btn.cj-go', { type: 'button', 'data-focus': 'more', 'data-coach': 'more', onclick: () => { audio.play('board'); start(d); state.touch(); choose(); } }, h('span', L('再来一家', 'One more job')), h('small', L(`第 ${n} 家，多给 ${pct(CHAIN.bonus[n - 1])}`, `Stop ${n}, +${pct(CHAIN.bonus[n - 1])} pay`)), icon('arrow'));
+      const go = h('button.btn.cj-go', { type: 'button', 'data-focus': 'more', 'data-coach': 'more', onclick: () => { audio.play('board'); start(d); state.touch(); choose(); } }, h('span', L('再来一家', 'One more job')), h('small', L(`第 ${n} 家，多给 ${pct(CHAIN.bonus[n - 1])}`, `Stop ${n}, +${pct(CHAIN.bonus[n - 1])}`)), icon('arrow'));
       show('ask', L('不回家，再来一家？', 'Skip home, hit another?'), [road(got, n), sum, h('p.cj-say', L('每一家的钱当场进钱包。后面就算失手，前面的一分也不少。', "Every job pays into your wallet right away. Get caught later and you still keep it all.")),
-        h('div.cj-two', h('div.cj-memo', icon('backpack'), h('div', h('b', L('先白拿一样道具', 'Take a free item first')), h('span', L('三样里挑，今晚借着用，不占格子', 'Pick one of three. Yours for tonight, takes no slot')))),
+        h('div.cj-two', h('div.cj-memo', icon('backpack'), h('div', h('b', L('先白拿一样道具', 'Take a free item first')), h('span', L('三样里挑，今晚借着用，不占格子', 'Pick 1 of 3 for tonight. Takes no slot.')))),
           h('div.cj-memo', icon('tab_van'), h('div', h('b', dent > .97 ? L('车好好的', 'The van is fine') : L(`车修了修，${pct(dent)} → ${pct(now)}`, `Van patched up, ${pct(dent)} → ${pct(now)}`)), h('div.cj-bars', b, old))))
         , bag(), h('div.cj-btns', go, back())], () => go);
       old.set(dent); b.set(dent); setTimeout(() => b.set(now), ui.instant ? 0 : 650); roll(); audio.music('result', .5);
@@ -66,7 +66,7 @@ export function openChain(ctx, { run = null } = {}) {
         const b = job && h('button.cj-job', { type: 'button', role: 'checkbox', 'aria-checked': 'false', 'data-focus': 'job' + i, onclick: () => { const on = !takes.has(c.id); takes[on ? 'add' : 'delete'](c.id); b.setAttribute('aria-checked', String(on)); fill(tick, on ? icon('check') : null); audio.play(on ? 'stepdone' : 'click'); } }, tick, h('span', h('b', L(...job.name)), L(...job.rule)), h('strong.num', '+' + money(c.pay)));
         return h('article.cj-card', { 'data-place': c.place, style: { '--i': i } }, h('div.cj-photo', { style: { backgroundImage: `url(${bankImage(c.place, false, 640, 260)})` } }, h('h3', p.name)),
           h('div.cj-tix', h('div', h('span', L('大约能赚', 'About')), h('b.num', money(guess(r)))), h('div', h('span', L('安保到达', 'Guards in')), h('b.num', L(`${Math.round(r.time)} 秒`, `${Math.round(r.time)}s`))), h('div', h('span', L('通缉', 'Wanted')), stars(r.stars0))),
-          h('p.cj-line', icon(m.ic), h('span', h('b', L(m.zh[0], m.en[0])), L(m.zh[1], m.en[1]))), ev ? h('p.cj-line.warn', icon(ev.ic), h('span', L(...ev.may))) : null, b,
+          h('p.cj-line' + (m === MANIFESTS.plain ? '.plain' : ''), icon(m.ic), h('span', h('b', L(m.zh[0], m.en[0])), L(m.zh[1], m.en[1]))), ev ? h('p.cj-line.warn', icon(ev.ic), h('span', L(...ev.may))) : null, b,
           h('button.btn.cj-this', { type: 'button', 'data-focus': 'go' + i, 'data-card': i, 'data-coach': i ? null : 'go', onclick: () => { if (gone) return; audio.play('board'); ctx.game?.prefetch?.('heist', c.place); leave({ ...c, take: takes.has(c.id) }); } }, L('去这家', 'Hit this one'), icon('arrow')));
       };
       const el = list.map(card); show('cards', L(`第 ${n} 家去哪？`, `Where's stop ${n}?`), [h('div.cj-cards', el), h('div.cj-low', bag(), back(L('算了，回老街', 'Head home')))], () => el[0]?.querySelector('.cj-this') || box.querySelector('[data-focus=home]')); audio.play('open');

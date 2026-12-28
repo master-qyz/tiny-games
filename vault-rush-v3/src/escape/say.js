@@ -5,7 +5,7 @@
 import { CUE as K } from '../data/tune.js';
 
 export class Say {
-  constructor(g) { this.g = g; this.q = []; this.cur = null; this.at = -9; this.big = false; this.n = 0; this.log = []; }
+  constructor(g) { this.g = g; this.q = []; this.cur = null; this.at = -9; this.big = false; this.log = []; }
   /** 现在来一句，能不能马上亮 */
   get clear() { return !this.q.length && this.g.t - this.at >= (this.big ? K.ribbon : K.gap); }
   /** 有东西亮着或者排着：教学提示先让位 */
@@ -18,7 +18,7 @@ export class Say {
   /** 一行小字：不急的事（风声几级） */
   note(text, secs = 2.4) { this._put({ kind: 'note', text, sub: '', dir: null, secs, due: this.g.t + 60 }); }
   /** 全收掉：终局开始、结局已定 */
-  end() { this.q.length = 0; this.at = -9; if (this.cur) { this.cur = null; this.g.hud.hush(); } }
+  end() { this.q.length = 0; if (this.cur) { this.cur = null; this.g.hud.hush(); } }
 
   _put(n) {
     const c = this.cur, t = this.g.t, same = (x) => x.text === n.text && x.dir === n.dir;
@@ -34,8 +34,8 @@ export class Say {
     this.q = this.q.filter((x) => x.due - t > (x.kind === 'sign' ? K.late : 0)); if (!this.q.length || t - this.at < (this.big ? K.ribbon : K.gap)) return;
     let b = null; for (const x of this.q) if (!b || (x.kind === 'ribbon') > (b.kind === 'ribbon') || (x.kind === 'ribbon') === (b.kind === 'ribbon') && x.due < b.due) b = x;
     if (c && c.due > t && b.kind !== 'ribbon' && b.due - t > K.soon) return; // 眼前这件还没过去，下一件也不急：等这块自己收
-    this.q.splice(this.q.indexOf(b), 1); this.cur = b; b.at = this.at = t; this.big = b.kind === 'ribbon'; this.n++; this.log.push([+t.toFixed(2), b.kind, b.text, b.dir, +(b.due - t).toFixed(2)]);
-    if (b.kind === 'sign') b.secs = Math.max(K.gap + 0.1, Math.min(b.secs, b.due - t + 0.4)); // 过去了的牌子不留着
+    this.q.splice(this.q.indexOf(b), 1); this.cur = b; b.at = this.at = t; this.big = b.kind === 'ribbon'; this.log.push([+t.toFixed(2), b.kind, b.text, b.dir, +(b.due - t).toFixed(2)]);
+    if (b.kind === 'sign') { this.g.audio?.play('tick', { vol: 0.7, rate: 1.2 }); b.secs = Math.max(K.gap + 0.1, Math.min(b.secs, b.due - t + 0.4)); } // 过去了的牌子不留着
     H.sign(b);
   }
 }

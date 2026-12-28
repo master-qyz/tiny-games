@@ -32,7 +32,8 @@ export default class Mitts {
   _cheap() { const S = this.S; let b = null, bd = 1e30; for (const it of S.player.bag) { const v = S.take.worth(it) / (LOOT[it.type].bag || 1); if (v < bd) { bd = v; b = it; } } return b; }
   _fromBag() {
     const S = this.S, P = S.player, a = this._cheap(); if (!a) return null; const max = a.type === 'cash' ? K.cash : a.type === 'brick' ? K.cash / 2 : a.type === 'token' ? K.cash : K.jewels, list = [a];
-    for (const it of P.bag) if (list.length < max && it !== a && (it.type === a.type || (max === K.jewels && LOOT[it.type].method !== 'bag'))) list.push(it);
+    const num = (it) => (a.type === 'cash' ? it.n || 1 : 1); let n = num(a); // 真空砖一块算两捆
+    for (const it of P.bag) if (it !== a && n + num(it) <= max && (it.type === a.type || (max === K.jewels && LOOT[it.type].method !== 'bag'))) { list.push(it); n += num(it); }
     for (const it of list) P.unstow(P.bag.indexOf(it)); return list.map((it) => ({ it, h: S.items.make(it.type, it) }));
   }
   _fromTower(h) { const S = this.S, out = []; while (out.length < K.bars && h.bars.length) { const b = h.bars.pop(); S.items.tint(b.h, null); out.push({ it: b.it, h: b.h }); } if (!h.bars.length && !h.pend) S.player.held = null; h.vx *= 0.5; h.vz *= 0.5; return out; }

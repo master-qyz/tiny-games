@@ -11,7 +11,7 @@ import { canBuy, done, todo } from './model.js';
 const DONE = 1.05, OUT = .3;
 /** 面板右边剩的地方比这还窄（小屏手机横着、又让开刘海）：图标收起来，按钮只留箭头，字才放得下 */
 const TINY = 270;
-const iconOf = (g) => (g.id === 'big' || g.id === 'cat' ? 'tab_trophy' : 'tab_' + g.go.page), tail = (key) => String(key || '').split(':').at(-1);
+const iconOf = (g) => (g.id === 'big' || g.id === 'cat' ? 'tab_trophy' : g.id === 'lamps' ? 'lantern' : 'tab_' + g.go.page), tail = (key) => String(key || '').split(':').at(-1);
 let last = null; // 上一回看见的那条 { seed 哪个存档, id, g }：干完一单回来，才知道哪一条做完了
 
 /** U 是外壳。el 塞进顶栏底下；busy = 正在打勾、换条 */

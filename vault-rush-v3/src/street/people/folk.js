@@ -8,6 +8,7 @@ import { cast, onGround } from '../../data/cast.js';
 import { FOLK } from '../../data/folk.js';
 import { clamp, wrapAngle } from '../../core/util.js';
 import { B } from '../../art/characterKit.js';
+import { outfit } from '../lampbook.js';
 import { ACTS, N, pose } from './acts.js';
 import { CROWN, PALM, follow, solve } from './bones.js';
 import { Crowd, Solo } from './doll.js';
@@ -25,7 +26,7 @@ const DOORS = new Set(['w5', 'w3', 'w1', 'n2', 'n3', 'n5', 'n8']);
 export class Folk {
   /** low 低画质：近身名额少几个。audio 可省（扔报纸、面馆喊号这些小声） */
   constructor({ low = false, audio = null } = {}) {
-    this.near0 = low ? STREET.nearLow : STREET.near; this.low = low; this.audio = audio; this.doll = new Crowd({ near: STREET.near }); this.group = this.doll.group; this.paths = new Paths(); this.people = []; this.by = new Map(); this.t = 0; this.odd = 0; this.want = null; this.at = { x: 4.2, z: 0 }; this.over = true; this.vip = null; this.rota = []; this.wait = []; this.men = []; this.save = null; this.frozen = false;
+    this.near0 = low ? STREET.nearLow : STREET.near; this.low = low; this.audio = audio; this.doll = new Crowd({ near: STREET.near }); this.group = this.doll.group; this.paths = new Paths(); this.people = []; this.by = new Map(); this.t = 0; this.odd = 0; this.want = null; this.at = { x: 4.2, z: 0 }; this.over = true; this.rota = []; this.wait = []; this.men = []; this.save = null; this.frozen = false;
   }
 
   // ---------------------------------------------------------------- 排班
@@ -34,7 +35,7 @@ export class Folk {
    * list 可以直接给名单（老照片、庙会）；both 街刚亮了一档，长椅上两个人都得在
    */
   *cast(save, { last = save.street.snap, max = null, live = false, list = null, both = false } = {}) {
-    this.save = save; dressPlayer(save.gear); const tier = clamp(save.street.tier || 1, 1, 5), cap = max ?? (this.low ? PHASES[tier - 1].low : null), E = list || cast(save, last, cap, { both }), ground = onGround(save); this.paths.set(ground); this.men = E.filter((x) => !x.loop && !(x.y > 1) && Number.isFinite(x.x)).map((x) => [x.x, x.z]);
+    this.save = save; dressPlayer(outfit(save)); const tier = clamp(save.street.tier || 1, 1, 5), cap = max ?? (this.low ? PHASES[tier - 1].low : null), E = list || cast(save, last, cap, { both }), ground = onGround(save); this.paths.set(ground); this.men = E.filter((x) => !x.loop && !(x.y > 1) && Number.isFinite(x.x)).map((x) => [x.x, x.z]);
     const keep = new Map(this.people.filter((p) => !p.gone).map((p) => [p.id, p])), next = [], late = []; for (const e of E) {
       const key = this.keyOf(e, save), old = keep.get(e.id); if (old) { keep.delete(e.id); const same = old.e.act === e.act && hyp((old.e.x ?? 0) - (e.x ?? 0), (old.e.z ?? 0) - (e.z ?? 0)) < .05; old.key = key; old.spec = specOf(key); old.assign(e); this.route(old); next.push(old); if (!live) old.put(); else if (!same) late.push([old, false]); continue; }
       const p = new Person(this, e, key, specOf(key)); this.route(p); p.put(); next.push(p); if (live) late.push([p, true]);
@@ -96,6 +97,8 @@ export class Folk {
   speak(id, secs, eye = null) { const p = this.by.get(id); if (!p) return null; p.speak(secs); if (eye) { p.look(eye); p.eyeLeft = secs; } const w = p.e.with && this.by.get(p.e.with); if (w) { w.look({ x: p.x, z: p.z }); w.eyeLeft = secs * .8; if (this.close(p, w)) { p.look({ x: w.x, z: w.z }); p.eyeLeft = secs; for (const [a, b] of [[p, w], [w, p]]) a.shy = { x: a.x + (a.x - b.x) * 9, z: a.z + 2.5 }; } } return p; }
   /** 陈伯和梅姨坐近了以后（第三档起）：说完话两个人都把头转开 */
   close(p, w) { return (this.save?.street.tier || 1) >= 3 && [p.id, w.id].sort().join() === 'chen,mei' && Math.abs(p.x - w.x) < 1.4; }
+  /** 老秦当了门卫以后见你就敬礼：走近一次敬一次，点他、回到街上也敬。还在面馆瞪你的时候不敬 */
+  salute(secs = 1.5) { const p = this.by.get('guard'); if (!p || p.gone || p.e.act !== 'guard') return false; const v = this.by.get('player'); if (v) { p.look({ x: v.x, z: v.z }); p.eyeLeft = secs; } p.act('salute', secs); return true; }
   /** 叫一片人一起做个动作：act 动作名，where [x, z] 附近 radius 米（不写 = 全街），secs 几秒 */
   crowd(act, { where = null, radius = 7, secs = 2, but = [], face = true } = {}) { let n = 0; for (const p of this.people) { if (p.gone || p.spec.ghost || but.includes(p.id) || p.go || p.e.y > 5 || (where && hyp(p.x - where[0], p.z - where[1]) > radius)) continue; n++; const wait = (p.seed * 13 % 10) * .03; if (p.e.seat && act !== 'ears') { p.look(where ? { x: where[0], z: where[1] } : null); p.eyeLeft = secs; if (!['clap', 'cheer', 'ears'].includes(act)) continue; } p.act(act, secs + wait); p.at = -wait; if (where && face && !p.e.seat) { p.look({ x: where[0], z: where[1] }); p.eyeLeft = secs; } } return n; }
   /** 叫这几个人走到 to（节点名或 [x, z]），人多就围着站开；还没在街上的从东头街口走进来 → 到齐了才算完 */
@@ -128,11 +131,11 @@ export class Folk {
 
   // ---------------------------------------------------------------- 每帧
   update(dt) {
-    dt = Math.min(dt, .1); this.t += dt; if (this.wait?.length) this.promote(this.wait.shift()); if (this.frozen) return; const hero = this.vip || this.by.get('player');
+    dt = Math.min(dt, .1); this.t += dt; if (this.wait?.length) this.promote(this.wait.shift()); if (this.frozen) return; const hero = this.by.get('player');
     for (const r of this.rota) { r.left -= dt; if (r.left <= 0) { r.left = r.every; this.turnRota(r); } }
     for (const p of this.people) {
       if (p.gone) continue; if (p.hush > 0) { p.hush -= dt; p.s = Math.max(.01, p.s - dt * 5); if (p.hush <= 0) { p.hush = 0; p.home(1.2); } } else if (p.s < 1) p.s = Math.min(1, p.s + dt * 5);
-      if (p.eyeLeft > 0 && (p.eyeLeft -= dt) <= 0) { p.look(p.shy); p.eyeLeft = p.shy ? 2.2 : 0; p.shy = null; } if (hero && p.id === 'guard' && !p.eyeLeft) { if (p.e.act === 'glare') p.eyeT = hero; else if (p.e.act === 'guard' && this.vip) { const d = hyp(hero.x - p.x, hero.z - p.z); p.eyeT = d < 12 ? hero : null; if (d < STREET.salute) { if (p.temp?.name !== 'salute') p.act('salute', 1.2); else p.temp.left = 1.2; } } }
+      if (p.eyeLeft > 0 && (p.eyeLeft -= dt) <= 0) { p.look(p.shy); p.eyeLeft = p.shy ? 2.2 : 0; p.shy = null; } if (hero && p.id === 'guard' && !p.eyeLeft) { if (p.e.act === 'glare') p.eyeT = hero; else if (p.e.act === 'guard') { const d = hyp(hero.x - p.x, hero.z - p.z); p.eyeT = d < 12 ? hero : null; if (d < STREET.salute && !p.hi) this.salute(); p.hi = d < STREET.salute + (p.hi ? 1.5 : 0); } }
       p.step(dt);
     }
     this.pose(dt);

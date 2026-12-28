@@ -73,7 +73,7 @@ export default class Jack {
     if (this.seatT > 0) { if (P.grab) { this.seatT = 0; P.busy = null; } else if ((this.seatT -= dt) <= 0) this._seat(); }
     if (h?.kind === 'art' && h.item.type === 'trophy') { if (this.was !== h) { this.was = h; this.tipT = S.t; } } if (this.wide && !this.cart) { this.wide = false; S.api.route?.wide?.(false); }
     this.park.visible = !on; const v = on ? Math.abs(h.v) : 0; S.audio.loop('jackmotor', on ? 0.25 + Math.min(0.45, v * 0.1) : 0, { rate: 0.75 + v * 0.12 }); if (!on) return;
-    U.fork.position.y = h.p.liftT * 0.1; U.handle.rotation.x = -0.2 - h.p.liftT * 0.32; U.wheels.rotation.x += (h.v * dt) / 0.13; U.lamp.visible = v < 0.4 || Math.sin(S.t * 22) > -0.3; // 跑起来电池灯闪
+    U.fork.position.y = h.p.liftT * 0.1; U.handle.rotation.x = -0.2 - h.p.liftT * 0.32; U.wheels.rotation.x += (h.v * dt) / (U.wheelR || 0.13); U.lamp.visible = v < 0.4 || Math.sin(S.t * 22) > -0.3; // 跑起来电池灯闪
     this.tight -= dt; const m = Math.hypot(S.input.move.x, S.input.move.y); if (m > 0.4 && v < 0.6 && h.p.liftT > 0.9 && this.tight <= 0 && this._narrow(h.p)) { this.tight = 3; S.audio.play('deny'); S.ui.floatAt(_v.set(h.p.x, 2.4, h.p.z), S.camera, L('太窄了', 'Too narrow'), 'bad', 1); }
   }
   leave() { this.S.audio.loop('jackmotor', 0); }

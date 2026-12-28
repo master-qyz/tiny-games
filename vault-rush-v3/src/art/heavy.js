@@ -4,6 +4,7 @@ import { box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tu
 import { Sheet, Loaf, curve, panel, bead, mount, studs, soil, headlamp, round2, rect2, circle2, flip2, lodKey, trimmed } from './carkit.js';
 import { texMat, textTex, fitText } from './materials.js';
 import { LightKit, CH } from './carlights.js';
+import { L } from '../i18n.js';
 
 const PI = Math.PI, HPI = PI / 2, INK = '#241a1a', CREAM = '#fbecc9', CHR = '#eef2f2', GOLD = '#ffc23a', RED = '#e8401f', NAVY = '#24508f', STEEL = '#a9b7ba', NOE = { ao: 0 }, SIDE = { ry: -HPI }, sides = [1, -1];
 const dual = (o, animate = () => {}, extra = {}) => { o.root = o; o.animate = animate; return Object.assign(o, extra); };
@@ -108,10 +109,10 @@ const buildCar = (type, ci) => (k) => {
 };
 /** 火车沿 Z 排列、整体居中，车头在 +Z 端；length 为总长（车头 9.4m + 每节 9m） */
 export function createTrain(cars = 5) {
-  const g = new THREE.Group(), L = 9.4 + cars * 9; let z = L / 2 - 4.7; const loco = cachedMesh('train_loco' + lodKey(), (k) => trimmed(() => { buildLoco(k); })); loco.position.z = z; g.add(loco);
-  const m = texMat('train_name', () => textTex(512, 80, (c, w, h) => fitText(c, '金库铁路 · 特快', w / 2, h / 2 + 3, w * 0.94, 62, { color: '#8e2412', stroke: '#8e2412', sw: 2, spacing: 8 })), { rough: 0.4, transparent: true, polygonOffset: true });
+  const g = new THREE.Group(), len = 9.4 + cars * 9; let z = len / 2 - 4.7; const loco = cachedMesh('train_loco' + lodKey(), (k) => trimmed(() => { buildLoco(k); })); loco.position.z = z; g.add(loco);
+  const m = texMat('train_name', () => textTex(512, 80, (c, w, h) => fitText(c, L('金库铁路 · 特快', 'VAULT LINE EXPRESS'), w / 2, h / 2 + 3, w * 0.94, 62, { color: '#8e2412', stroke: '#8e2412', sw: 2, spacing: 8 })), { rough: 0.4, transparent: true, polygonOffset: true });
   const name = new THREE.Mesh(cachedGeo('train_nameq', () => { const p = [], n = [], t = [], idx = []; for (const s of sides) { const b = p.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push(1.432 * s, 1.68 + v * 0.38, -1.75 - s * (u - 0.5) * 2.5); n.push(s, 0, 0); t.push(u, v); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); q.setIndex(idx); return q; }), m); loco.add(name);
   const K = new LightKit(), hz = 4.4; K.halo(0, 2.55, hz, 2.6, '#ffe6b0', 1.5, 'head', [0, 0, 1], 0.4).beam(0, 2.5, hz, [0, -0.05, 1], 22, 0.24, 3.6, '#ffe0a8', 0.3); for (const s of sides) K.halo(0.86 * s, 1.86, 4.6, 1.1, '#ffe0a0', 0.7, 'head', [0.2 * s, 0, 1], 0.25); const li = K.build(); loco.add(li); z -= 4.7;
   for (let i = 0; i < cars; i++) { const m2 = cachedMesh(`train_${i % 3}_${i % 4}_${lodKey()}`, (k) => trimmed(() => { buildCar(i % 3, i % 4)(k); })); m2.position.z = z - 4.5; z -= 9; g.add(m2); }
-  return dual(g, () => {}, { length: L });
+  return dual(g, () => {}, { length: len });
 }

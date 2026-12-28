@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { PLAZA, PLAZA_BUY, RELIC_IDS, SHOPS, SHOP_IDS, SITES } from '../src/data/street.js';
 import { PHASES } from '../src/data/town.js';
 import { SOON } from '../src/data/ready.js';
+import { STREET } from '../src/data/tune/street.js';
 import { fresh } from '../src/game/fresh.js';
 import { buy, canBuy, price } from '../src/game/eco.js';
 import { landed, shopLv, sites } from '../src/game/progress.js';
@@ -47,8 +48,10 @@ test('升档：这一次揭幕把街推过线才演，先记账也不丢；演�
   const d = save(); d.street.tier = 1; d.street.shops = { ...d.street.shops, garage: 1, noodle: 1, tea: 1 }; d.street.plaza.lamp = { at: 0, on: 1 }; assert.equal(sites(d), 4); buy(d, 'shop:grocer'); go(d, 'win'); assert.equal(sites(d), 5);
   assert.equal(homecoming(d, d.street.snap).tierUp, 2); assert.equal(visit(d), 2); assert.equal(d.street.visit, 1); assert.equal(homecoming(d, d.street.snap).tierUp, 2, '记了账、还没演：照样要演'); play(d, homecoming(d, d.street.snap)); assert.equal(homecoming(d, d.street.snap).tierUp, null); assert.equal(visit(d, false), 2); assert.equal(d.street.visit, 1);
 });
-test('街坊学上一单：最多两样，被抓、退出、第一单都不学', () => {
-  const d = save(), s = { ok: true, fell: 9, dive: true, swish: 6, downs: 3 }; assert.deepEqual(homecoming(d, s).reacts, ['fell', 'dive']); assert.deepEqual(homecoming(d, { ...s, busted: true }).reacts, []); assert.deepEqual(homecoming(d, { ...s, quit: true }).reacts, []); assert.deepEqual(homecoming(d, null).reacts, []);
+test('街坊学上一单：一次一件，没演过的先演，连着两单不重样，都演过了就不演；被抓、退出、第一单都不学', () => {
+  const d = save(), s = { ok: true, fell: 9, dive: true, swish: 6, downs: 0, loud: true }, back = () => { const h = homecoming(d, s); visit(d, true, h); return h.reacts; };
+  assert.deepEqual([back(), back(), back(), back(), back()], [['fell'], ['dive'], ['swish'], [], []]); for (let i = 5; i < STREET.reactRest; i++) assert.deepEqual(back(), []); assert.deepEqual(back(), ['fell'], '歇够了才许再演');
+  const e = save(); assert.deepEqual(homecoming(e, { ...s, busted: true }).reacts, []); assert.deepEqual(homecoming(e, { ...s, quit: true }).reacts, []); assert.deepEqual(homecoming(e, null).reacts, []);
 });
 test('划掉一条：同一个对象、一样的一份都认；同一家店连升两次分得清；没有的返回 false', () => {
   const d = save(); d.street.show = [{ k: 'shop', id: 'tea', from: 1, to: 2 }, { k: 'shop', id: 'tea', from: 2, to: 3 }, { k: 'box' }]; assert.ok(shown(d, { k: 'shop', id: 'tea', from: 2, to: 3 })); assert.deepEqual(d.street.show.map((x) => x.to), [2, undefined]); assert.ok(shown({ d }, d.street.show[0])); assert.ok(!shown(d, { k: 'part', id: 'coin' })); assert.ok(shown(d, { k: 'box' })); assert.equal(d.street.show.length, 0);

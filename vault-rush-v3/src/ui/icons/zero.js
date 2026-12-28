@@ -1,0 +1,13 @@
+// 零号金库的八处关口：踏板、六把锁、排队栏杆、值班室、三只金猫、配重、双开关、最后一队巡逻。画法规矩见 ui/icons.js 开头
+const man = (x, y = 0) => `<path class="b" d="M${x - 1.6} ${32}c0-9 2-11 3.4-12-1.300-1.200-2.300-3-2.300-5.200V${y + 6}h11v8.800c0 2.200-1 4-2.300 5.200 1.400 1 3.400 3 3.400 12z"/><path d="M${x} ${y + 8}c0-3.600 2-5.500 5-5.500s5 1.900 5 5.500l-.8 1.800H${x + .8}z"/><circle cx="${x + 5}" cy="${y + 14}" r="3.800"/><path d="M${x} 32c0-7 2-10.500 5-10.500S${x + 10} 25 ${x + 10} 32z"/>`;
+const cat = (x, y, k) => { const p = (a, b) => `${(x + a * k).toFixed(2)} ${(y + b * k).toFixed(2)}`; return `M${p(-8, -8)}L${p(-4, -4.6)}L${p(4, -4.6)}L${p(8, -8)}V${(y + k).toFixed(2)}c0 ${(5.5 * k).toFixed(2)}-${(3.5 * k).toFixed(2)} ${(8 * k).toFixed(2)}-${(8 * k).toFixed(2)} ${(8 * k).toFixed(2)}s-${(8 * k).toFixed(2)}-${(2.5 * k).toFixed(2)}-${(8 * k).toFixed(2)}-${(8 * k).toFixed(2)}z`; };
+export const ICONS = {
+  gate_plate: '<path d="M13 1h6v9h5l-8 8-8-8h5z"/><path class="b" d="M8 19.500h16v4H8z"/><path d="M2 23h28v6.500H2z"/>',
+  gate_keys: '<circle cx="10" cy="9" r="8"/><circle class="b" cx="10" cy="9" r="3.400"/><path d="M7.800 16h4.400v15H7.800zM12 21.500h5.500v3.200H12zM12 27h4.200v3.200H12z"/><circle cx="24" cy="7.500" r="6"/><circle class="b" cx="24" cy="7.500" r="2.500"/><path d="M22.300 12.500h3.400V26h-3.400zM25.500 18h4.300v2.800h-4.300zM25.500 22.500h3.300v2.800h-3.300z"/>',
+  gate_queue: '<path d="M4.500 8h5v18h-5zM22.500 8h5v18h-5zM1.500 25.500h11v4h-11zM19.500 25.500h11v4h-11z"/><circle cx="7" cy="6" r="4"/><circle cx="25" cy="6" r="4"/><path class="s" d="M9.500 11.500c1.500 9 11.500 9 13 0" stroke-width="3.800"/>',
+  gate_nap: '<path d="M1 21c0-6.500 4.500-10.500 11-10.500S23 14.500 23 21l2.500 4H-.5z"/><path class="b" d="M4 19.500h16V22H4zM12 13l1.500 2.500h-3z"/><path d="M1 26.500h25V30H1z"/><path d="M19.500 1.500h11v3L24.800 10.500h5.700V14H18.800v-3l5.700-6h-5z"/>',
+  gate_three: `<path d="${cat(8, 10, 0.86)}"/><path d="${cat(24, 10, 0.86)}"/><path class="b" d="${cat(16, 20.5, 1.32)}"/><path d="${cat(16, 20.5, 1.08)}"/><path class="b" d="M10.500 18.500h3.600v2.200h-3.600zM17.900 18.500h3.600v2.200h-3.600zM14.700 22.500h2.600L16 24.200z"/>`,
+  gate_block: '<path class="s" d="M11.500 13V9.500a4.500 4.500 0 0 1 9 0V13" stroke-width="3.800"/><path d="M5.500 12.500h21L30 30H2z"/><path class="b" d="M10 16.500h12v3.400h-4.200V27h-3.600v-7.100H10z"/>',
+  gate_twin: '<path class="s" d="M8 20L5 8M24 20l3-12" stroke-width="3.800"/><circle cx="4.800" cy="6" r="4.300"/><circle cx="27.200" cy="6" r="4.300"/><path d="M1.500 19h12v11h-12zM18.500 19h12v11h-12z"/><path class="b" d="M4.500 22.500h6V26h-6zM21.500 22.500h6V26h-6z"/>',
+  gate_march: man(19.5) + man(11) + man(2.5),
+};

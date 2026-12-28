@@ -1,6 +1,6 @@
 // 老街的外壳：顶栏（现金、等级、全屏、设置）、左边一排页签、奶油纸面板、店门上的价牌，加上演出时要的三样（跳过、抛键、点灯）。
 // 版式和手感整套来自第二版 hub/base.js；七个页面各在 pages/*.js，返回 { title, sub, body, foot, note(), sync(), … }，由这里装进面板。
-// 开哪一页归 scene.js（S.page）说了算，这里只管画。右边露出来的那块 3D：行动、道具、老街、收藏看街，装备、货车、技能看车库。
+// 开哪一页归 scene.js（S.page）说了算，这里只管画。右边露出来的那块 3D：老街看街，别的六页看车库里各自的角落。
 import { boxOf } from '../../core/screen.js';
 import { clamp, fill, fmt, h, money } from '../../core/util.js';
 import { watchFit } from '../../core/ui.js';
@@ -26,8 +26,8 @@ import './guide.css';
 export const TABS = [['job', L('行动', 'Jobs')], ['gear', L('装备', 'Gear')], ['van', L('货车', 'Van')], ['skill', L('技能', 'Skills')], ['kit', L('道具', 'Gadgets')], ['street', L('老街', 'Street')], ['trophy', L('收藏', 'Finds')]];
 const MAKE = { job: jobPage, gear: gearPage, van: vanPage, skill: skillPage, kit: kitPage, street: streetPage, trophy: trophyPage };
 export const PAGES = Object.keys(MAKE);
-/** 这几页右边看的是车库里的猫和车 */
-export const INDOOR = ['gear', 'van', 'skill'];
+/** 这几页右边看的是车库，每页一个角落（hub/garage.js 的 SHOTS）；只有老街看街 */
+export const INDOOR = ['job', 'gear', 'van', 'skill', 'kit', 'trophy'];
 
 export function mountShell(S) {
   const { state, audio, ui } = S, btn = (cls, o, ...kids) => h('button' + cls, { type: 'button', ...o }, kids), scrolls = {};
@@ -41,7 +41,7 @@ export function mountShell(S) {
   // ---------- 演出时 ----------
   const skip = h('div.sh-skip', { 'aria-hidden': 'true' }, h('span.only-touch', L('点一下跳过', 'Tap to skip')), h('span.only-kbm', L('点一下跳过，按住全跳', 'Click to skip. Hold to skip all')), h('span.only-pad', key('a'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
   const pow = h('i.sh-pow'), throwB = btn('.sh-throw', { 'data-focus': 'throw', 'data-focus-pass': '', hidden: true }, pow, h('span.sh-ti', icon('toss')), h('b')), lamp = h('div.sh-lamp', { hidden: true });
-  const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let page = null, dirty = true, kept = null, guide = null, next1 = null;
+  const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let toss = { k: 0, gold: false }, page = null, dirty = true, kept = null, guide = null, next1 = null;
 
   const press = (on) => { if (throwB.hidden) return; throwB.classList.toggle('on', on); on ? S.runner.press() : S.runner.release(); };
   throwB.addEventListener('pointerdown', (e) => { e.preventDefault(); try { throwB.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } press(true); }); for (const n of ['pointerup', 'pointercancel']) throwB.addEventListener(n, () => press(false));
@@ -59,7 +59,7 @@ export function mountShell(S) {
     /** 滚到某一行，亮一下。不用 scrollIntoView，它会连带滚动外层页面 */
     reveal(id, flash = true) { const r = body.querySelector(`[data-item="${id}"]`); if (!r) return null; const a = boxOf(r), b = boxOf(body); body.scrollTop += a.top + a.height / 2 - (b.top + b.height / 2); if (flash) kick(r, 'flash'); return r; },
     /** 手停在哪一件：车库里转过去看 */
-    look(id) { if (U.item === id) return; U.item = id; if (S.indoor) S.indoor.look(id, ON_VAN.includes(id)); },
+    look(id) { if (U.item === id) return; U.item = id; if (S.indoor) S.indoor.look(S._nook(), id); },
     // ---------- 花钱 ----------
     /** 大约再干几单能凑够这些钱 */
     runsFor: (need) => jobsTo(state.d, need),
@@ -86,10 +86,11 @@ export function mountShell(S) {
     // ---------- 演出要的 ----------
     ready() {}, showKit() { dirty = true; kick(tabs.kit, 'pop'); }, kick(n) { if (tabs[n]) kick(tabs[n], 'pop'); },
     /** 抛键露出来：字写在按钮底下 */
-    throwKey(on, text = '') { throwB.hidden = !on; throwB.lastChild.textContent = text; throwB.classList.remove('on', 'lock'); pow.style.setProperty('--p', 0); el.classList.toggle('throwing', on); if (on) S.focusTo(throwB); },
-    power(k, lock) { pow.style.setProperty('--p', clamp(k, 0, 1).toFixed(3)); throwB.classList.toggle('lock', !!lock); },
+    /* 第一次扔钱袋：按钮摆在人的左手边，不挡着给手套的王婶；掉在地上就说是按久了还是按短了 */
+    throwKey(on) { throwB.hidden = !on; toss = { k: 0, gold: false }; throwB.lastChild.textContent = L('圈变金色就松手', 'Let go when the ring turns gold'); const p = on && S.spot('player'); if (p) { const w = innerWidth < 600 || innerHeight < 480 ? 104 : 128; Object.assign(throwB.style, { right: 'auto', bottom: 'auto', left: clamp(p.x - w * 1.9, 14, innerWidth - w - 14) + 'px', top: clamp(p.y - w * .5, 70, innerHeight - w - 18) + 'px' }); } throwB.classList.remove('on', 'lock'); pow.style.setProperty('--p', 0); el.classList.toggle('throwing', on); if (on) S.focusTo(throwB); },
+    power(k, lock) { if (k > 0) toss = { k, gold: toss.gold || lock, lock }; else if (toss.k) { if (!toss.lock) throwB.lastChild.textContent = toss.gold ? L('按太久了，变金就松手', 'Held too long. Let go on gold') : L('按太短了，等它变金', 'Too short. Wait for gold'); toss = { k: 0, gold: false }; } pow.style.setProperty('--p', clamp(k, 0, 1).toFixed(3)); throwB.classList.toggle('lock', !!lock); },
     /** 第一晚：把灯点上。点了才兑现 */
-    lamp(owe, cost) { return new Promise((ok) => { const b = btn('.btn.gold', { 'data-focus': 'lamp', 'data-focus-pass': '', 'data-lamp': '', onclick: () => { lamp.hidden = true; lamp.replaceChildren(); audio.play('buy'); ok(true); } }, owe > 0 ? L('先点上，算我的', "Light it up. It's on me") : h('span', L('把灯点上', 'Light it up'), ' · ', h('span.num', money(cost)))); fill(lamp, owe > 0 ? h('p', L('王婶：钱不够？下一单再说。', 'Auntie Wang: Short on cash? Pay me after the next job.')) : null, b); lamp.hidden = false; S.focusTo(b); }); },
+    lamp(owe, cost) { return new Promise((ok) => { const b = btn('.btn.gold', { 'data-focus': 'lamp', 'data-focus-pass': '', 'data-lamp': '', onclick: () => { lamp.hidden = true; lamp.replaceChildren(); audio.play('buy'); ok(true); } }, owe > 0 ? L('先点上，算我的', "Light it up. It's on me") : h('span', L('把灯点上', 'Light it up'), ' · ', h('span.num', money(cost)))), boon = next({ ...state.d, street: { ...state.d.street, shops: { ...state.d.street.shops, noodle: 0 } } }, 'shop:noodle').gain; b.append(h('small.lamp-b', L(`以后${boon}`, `From now on: ${boon}`))); fill(lamp, owe > 0 ? h('p', L('王婶：钱不够？下一单再说。', 'Auntie Wang: Short on cash? Pay me after the next job.')) : null, b); lamp.hidden = false; S.focusTo(b); }); },
     lampOff() { lamp.hidden = true; lamp.replaceChildren(); },
     dispose() { page?.dispose?.(); page = null; pins.dispose(); guide.dispose(); fx.dispose(); el.remove(); },
   };

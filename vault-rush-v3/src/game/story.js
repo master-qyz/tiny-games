@@ -64,12 +64,13 @@ export function planNight(save, place, seed, { card = null, tier } = {}) {
     place: p.id, tier: t, beat, treat: null, on, fixed: first ? 'first' : null, locks: on.includes('locks') ? 2 : 0, cuts: p.kind === 'special' || on.includes('cut'), cutAt: kind === 'special' && !save.special.done[p.id] ? 'front' : LAMPS[sc.lamp]?.cutAt || null,
     badOk: '', must: null, jackOff: first || !!big, jackAt: beat === 'alarm' ? 'B' : null, big: haul, ease: haul ? Math.min(s.ease[haul] || 0, STORY.easeMax) : 0,
     act: kind === 'zero' ? tierOk(sc.act) ?? Math.min(s.finale.act || 1, 3) : 0, mini, lamp: kind === 'lamp' ? sc.lamp || null : null, allow: { lists: ['plain'], events: [], jobs: [] },
-    say: big ? (s.ease[big] ? AGAIN : BIGJOBS[big].say) : kind === 'mini' ? MINIS[mini].say : BEATS[beat] || null, fat: [], thin: [], time: first ? STORY.first.quiet : null, guards: first ? STORY.first.guards : null, forbid: kind === 'zero' ? ['roadster', 'trailer'] : [],
+    say: big ? (s.ease[big] ? AGAIN : BIGJOBS[big].say) : kind === 'mini' ? MINIS[mini].say : BEATS[beat] || null, fat: [], thin: [], time: first ? STORY.first.quiet : null, guards: first ? STORY.first.guards : null, forbid: kind === 'zero' || mini === 'mini1' ? ['roadster', 'trailer'] : [],
   };
   if (!bank || big) return plan; // 特殊地点、小活、零号金库没有牌；大活那晚没有坏牌、突发、委托
   // 坏牌、货单、突发、委托：出过的，加上今晚第一次的这一样
   const had = (pre) => TREATS.filter((x) => x.id.startsWith(pre) && ready('treat', x.id) && fits(x, p.id) && (all || s.seen[x.id])).map((x) => x.id.slice(pre.length)), canEv = (e) => !NOT_AT[e]?.includes(p.id) && !NOT_WITH[e]?.some((r) => on.includes(r));
-  plan.badOk = had('bad.').join(''); plan.allow = { lists: all ? nightsOf(p.id) : ['plain', ...had('list.').filter((x) => okList(p.id, x))], events: had('ev.').filter(canEv), jobs: had('job.') };
+  const early = corner && s.ch === 1 && save.stat.runs >= STORY.pickFrom ? ['payday', 'coin'] : []; // 第一章只有一家：第三单起给两张货不一样的挑，正式教发薪夜那次照旧
+  plan.badOk = had('bad.').join(''); plan.allow = { lists: all ? nightsOf(p.id) : [...new Set(['plain', ...had('list.'), ...early])].filter((x) => x === 'plain' || okList(p.id, x)), events: had('ev.').filter(canEv), jobs: had('job.') };
   if (kind !== 'bank' || all || first || (beat && beat !== 'free') || (shown(save) >= QUOTA[Math.min(s.ch, 6) - 1] && fresh(save).length)) return plan;
   /** 这样今晚放不放得进来。坏牌要真的发得到才算，发不到就先放后面的 */
   const can = (x) => {
@@ -139,7 +140,7 @@ export function offer(save) {
     if (out.length) { if (extra && out.length < 3) out.push(extra); if (out.length < 3) out.push(card(oldBank(save, open), 'old')); return out; }
   }
   const big = bigReady(save); if (big) out.push({ place: BIGJOBS[big].place, kind: 'big', tier: tierCap(BIGJOBS[big].place), big }); else out.push(card(now.id, 'new'));
-  if (open.length > 1) out.push(card(oldBank(save, open.slice(0, -1)), 'old')); else if (big || (s.ch > 1 ? nightsOf('corner').length > 1 : s.seen['list.payday'] || planNight(save, 'corner', 1, { card: { kind: 'bank' } }).treat === 'list.payday')) out.push(card('corner', 'old')); // 只有一家银行：货单出过以后才摆两张
+  if (open.length > 1) out.push(card(oldBank(save, open.slice(0, -1)), 'old')); else if (big || save.stat.runs >= STORY.pickFrom || (s.ch > 1 ? nightsOf('corner').length > 1 : s.seen['list.payday'] || planNight(save, 'corner', 1, { card: { kind: 'bank' } }).treat === 'list.payday')) out.push(card('corner', 'old')); // 只有一家银行：货单出过以后才摆两张
   return extra ? [...out, extra] : out;
 }
 /** 新档第一单那张固定的卡 */

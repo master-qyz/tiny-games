@@ -39,7 +39,7 @@ export function fakeGeo(c) {
   }
   const G = '#e0b04a', D = '#a8702a'; c.add(deform(sphere(.5, 18, 12), (v) => { v.y = v.y * 1.05 + .5; if (v.y < .04) v.y = .04; }), G, 'gold'); c.add(deform(sphere(.46, 18, 12), (v) => { v.y = v.y * .82 + 1.16; }), G, 'gold'); for (const s of [1, -1]) c.add(cyl(.15, .01, .26, 4, 0), G, 'gold', { x: s * .25, y: 1.5, rz: -s * .24 }); c.add(torus(.4, .045, 6, 20), '#c8402a', 'gloss', { y: .84, rx: H });
   c.add(taper(.03, 1.3, 1.02, .03, .8, 0), D, 'metal', { y: .72, z: -.02, ao: 0, cast: false }); c.add(cyl(.13, .13, .5, 10, .05), G, 'gold', { x: -.46, y: 1.12, z: .2, rz: .18 }); c.add(sphere(.17, 10, 8), G, 'gold', { x: -.5, y: 1.4, z: .22 }); for (const s of [1, -1]) { c.add(torus(.075, .015, 4, 10, PI), '#4a2414', 'satin', { x: s * .17, y: 1.18, z: .435, rx: -.05, ao: 0, cast: false }); c.add(soft(.26, .16, .34, .07, 2), G, 'gold', { x: s * .24, y: .08, z: .42 }); }
-  c.face('fake', .34, .2, (g, w, h) => { g.fillStyle = '#fff3d8'; g.fillRect(0, 0, w, h); text(g, L('试用品', 'SAMPLE'), w / 2, h / 2, w - .04, h * .6, '#b0281c'); }, { x: .1, y: .6, z: .5, rx: -.06, rz: .08 }, 0, 2); // 肚子上还贴着标签
+  c.face('fake', .34, .2, (g, w, h) => { g.fillStyle = '#fff3d8'; g.fillRect(0, 0, w, h); text(g, L('纪念品', 'SOUVENIR'), w / 2, h / 2, w - .04, h * .6, '#b0281c'); }, { x: .1, y: .6, z: .5, rx: -.06, rz: .08 }, 0, 2); // 肚子上还贴着标签
 }
 
 export class Plinth {

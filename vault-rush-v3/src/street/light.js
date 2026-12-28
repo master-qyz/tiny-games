@@ -15,12 +15,12 @@ import { streetLook } from './chunk.js';
  */
 export const LOOKS = {
   1: { // 荒街：灰天
-    sky: ['#9aa2a2', '#b4b8b4', '#a8a69e'], cloud: ['#c9cac4', '#8b908e', .9], disc: null, star: 0, sun: ['#e8dfd0', 2.1, [13, 17, 9]], hemi: ['#b9c4c8', '#7a6e64', 1.35], env: .34, fog: ['#a8a69e', 46, 104],
-    tone: { exposure: .92, contrast: 1.04, saturation: .74, warmth: -.06, shadow: '#26343a', shadowAmt: .16, light: '#e8e0cc', lightAmt: .05, vignette: .3, vignetteColor: '#1c1a1a' }, bloom: .1, lamps: 0, shop: .9,
+    sky: ['#9aa2a2', '#b4b8b4', '#a8a69e'], cloud: ['#c9cac4', '#8b908e', .9], disc: null, star: 0, sun: ['#f2e2c2', 2.45, [13, 17, 9]], hemi: ['#bfc8c6', '#86746a', 1.42], env: .34, fog: ['#a8a69e', 46, 104],
+    tone: { exposure: .97, contrast: 1.05, saturation: .86, warmth: .015, shadow: '#26343a', shadowAmt: .16, light: '#e8e0cc', lightAmt: .05, vignette: .3, vignetteColor: '#1c1a1a' }, bloom: .1, lamps: 0, shop: .9,
     reflect: { top: '#b8bcb8', mid: '#a8a298', bottom: '#8a8478', ground: '#5a5650', k: .8, light: '#f0ece0' } },
   2: { // 有人气：清早，太阳刚从云里出来
     sky: ['#7fb0c8', '#c4d4d0', '#cfc4b0'], cloud: ['#fff2dc', '#b8b4b0', .5], disc: ['#fff0d0', .05, 5], star: 0, sun: ['#f2e2c4', 2.9, [14, 15, 8]], hemi: ['#b4ccd8', '#82746a', 1.28], env: .34, fog: ['#cfc4b0', 52, 116],
-    tone: { exposure: .95, contrast: 1.06, saturation: .92, warmth: 0, shadow: '#28404a', shadowAmt: .12, light: '#fbe6c0', lightAmt: .06, vignette: .22, vignetteColor: '#1a1614' }, bloom: .12, lamps: .25, shop: .7,
+    tone: { exposure: .98, contrast: 1.06, saturation: .97, warmth: .025, shadow: '#28404a', shadowAmt: .12, light: '#fbe6c0', lightAmt: .06, vignette: .22, vignetteColor: '#1a1614' }, bloom: .12, lamps: .25, shop: .7,
     reflect: { top: '#a4bcc4', mid: '#dccfb4', bottom: '#a48c74', ground: '#5a4c40', k: .85, sun: { dir: [14, 15, 8], color: '#ffe0b0', size: .16, k: 9 }, light: '#fff0d8' } },
   3: { // 开张：下午斜阳
     sky: ['#4f9cc4', '#ffd8a8', '#eccdaa'], cloud: ['#ffeccc', '#dca890', .36], disc: ['#ffe2a0', .06, 7], star: 0, sun: ['#ffd8aa', 3.9, [15, 12, 5]], hemi: ['#a8d0f6', '#8f7a70', 1.15], env: .32, fog: ['#eccdaa', 58, 135],

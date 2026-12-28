@@ -36,6 +36,14 @@ export function pick(C, w) {
   }
   if (b) w.full = false; return b;
 }
+/** 圈里有没有他们搬得动的货（哨子先问一声，免得把人叫来干站着）。车满没满不管 */
+export function around(C, x, z, r, crew) {
+  const V = C.S.level, bear = crew.some((w) => w.id !== 'rabbit'), pick = crew.some((w) => w.id === 'raccoon'), near = (o) => Math.abs(o.x - x) < r && Math.hypot(o.x - x, o.z - z) < r && C.open(o.x, o.z);
+  for (const s of V.shelves) if ((s.type === 'cash' || s.type === 'gold') && s.n > 0 && near(s)) return true;
+  if (pick) for (const b of V.boxes) if (!b.done && !b.claim && near(b)) return true;
+  for (const l of C.S.items.loose) { if (!l.rest || l.gone || !near(l)) continue; const c = LOOT[l.type]?.carry; if (c === 'stack' || (c === 'sack' && bear) || (c === 'bag' && (bear || l.type === 'cash' || l.type === 'brick'))) return true; }
+  return false;
+}
 /** 接下这处活：占住货架上的几件、地上那件、那一格箱子，返回该站在哪 */
 export function claim(C, w, j) {
   const R = C.S.rng; w.job = j;

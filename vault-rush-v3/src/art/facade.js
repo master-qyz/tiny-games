@@ -5,11 +5,14 @@ import { ToyMaterial, textTex, fitText } from './materials.js';
 import { toyTier } from './toyShader.js';
 import { DETAIL_GLSL, TILE, detailTex } from './detail.js';
 import { makeRng } from '../core/util.js';
+import { EN, L } from '../i18n.js';
 
 export const AW = 2048, AH = 1024, HW = 336, HH = 84, VW = 84, VH = 360, HY = 24, VY = 640;
 const INKS = [['#dd3f20', '#ffe9b8'], ['#ffc23d', '#8a2413'], ['#1f7a74', '#fff0cc'], ['#fbeed0', '#d5391c'], ['#8a2f3c', '#ffd3a8'], ['#33303c', '#ffa24a'], ['#f08a2c', '#fff4d6'], ['#2f5a7a', '#ffe08a']];
-export const HS = ['老王面馆', '聚宝典当', '福记金店', '便民超市', '好运彩票', '老李修车', '街角咖啡', '通宵录像厅', '夜宵大排档', '海鲜酒家', '金鱼茶餐厅', '旧书店', '远洋仓储', '第三码头', '老张农机', '星光旅馆', '洗衣店', '钟表眼镜', '丰收粮仓', '开心游戏厅', '平安五金'];
-export const VS = ['酒楼', '旅馆', '当铺', '桑拿', '烧烤', '药房', '麻将', '金行', '舞厅', '火锅', '照相', '茶馆'];
+/** 店招按语言换：英文横招牌缩字，竖招牌整串转九十度 */
+export const HS = L(['老王面馆', '聚宝典当', '福记金店', '便民超市', '好运彩票', '老李修车', '街角咖啡', '通宵录像厅', '夜宵大排档', '海鲜酒家', '金鱼茶餐厅', '旧书店', '远洋仓储', '第三码头', '老张农机', '星光旅馆', '洗衣店', '钟表眼镜', '丰收粮仓', '开心游戏厅', '平安五金'],
+  ['WANG NOODLES', 'PAWN SHOP', 'LUCKY GOLD', 'MINI MART', 'LOTTERY', 'LEE AUTO', 'CORNER CAFE', 'VIDEO CLUB', 'NIGHT GRILL', 'SEAFOOD', 'GOLDFISH DINER', 'OLD BOOKS', 'OCEAN STORAGE', 'PIER 3', 'FARM TOOLS', 'STAR MOTEL', 'LAUNDRY', 'CLOCKS & SPECS', 'GRAIN DEPOT', 'ARCADE', 'HARDWARE']);
+export const VS = L(['酒楼', '旅馆', '当铺', '桑拿', '烧烤', '药房', '麻将', '金行', '舞厅', '火锅', '照相', '茶馆'], ['BAR', 'HOTEL', 'PAWN', 'SAUNA', 'BBQ', 'PHARMACY', 'MAHJONG', 'GOLD', 'DANCE', 'HOT POT', 'PHOTO', 'TEA']);
 /** 图集格子 [x, y, w, h]：WIN 亮窗 / 暗窗各 8 种，SHOP 橱窗 8 种，SHUT 卷帘门 2 种，POST 海报 8 种 */
 export const CELL = {
   lit: (i) => [1024 + (i & 7) * 128, 0, 128, 160], dark: (i) => [1024 + (i & 7) * 128, 160, 128, 160],
@@ -58,10 +61,10 @@ function drawAtlas(g) {
   const r = makeRng(5); g.fillStyle = '#fff'; g.fillRect(0, 0, AW, AH);
   const cell = (x, y, cw, ch, i, fn) => { const [a, b] = INKS[(i * 5 + (i >> 2)) % INKS.length]; g.fillStyle = a; g.fillRect(x, y, cw, ch); g.strokeStyle = b; g.lineWidth = 4; g.strokeRect(x + 7, y + 7, cw - 14, ch - 14); fn(b); };
   HS.forEach((t, i) => { const x = (i % 3) * HW, y = HY + Math.floor(i / 3) * HH; cell(x + 2, y + 2, HW - 4, HH - 4, i, (c) => fitText(g, t, x + HW / 2, y + HH / 2 + 3, HW - 44, 58, { color: c, stroke: c, sw: 1.5, spacing: 4 })); });
-  VS.forEach((t, i) => { const x = i * VW, y = VY; cell(x + 2, y + 2, VW - 4, VH - 4, i + 3, (c) => { [...t].forEach((ch, j) => fitText(g, ch, x + VW / 2, y + VH * (j ? 0.72 : 0.28) + 3, VW - 20, 66, { color: c, stroke: c, sw: 2 })); }); });
+  VS.forEach((t, i) => { const x = i * VW, y = VY; cell(x + 2, y + 2, VW - 4, VH - 4, i + 3, (c) => { if (EN) { g.save(); g.translate(x + VW / 2, y + VH / 2); g.rotate(Math.PI / 2); fitText(g, t, 0, 3, VH - 40, 62, { color: c, stroke: c, sw: 1, spacing: 3 }); g.restore(); } else [...t].forEach((ch, j) => fitText(g, ch, x + VW / 2, y + VH * (j ? 0.72 : 0.28) + 3, VW - 20, 66, { color: c, stroke: c, sw: 2 })); }); });
   for (let i = 0; i < 8; i++) { windowCell(g, ...CELL.lit(i), i, true, r); windowCell(g, ...CELL.dark(i), i, false, r); shopCell(g, ...CELL.shop(i), i, r); }
-  for (let i = 0; i < 2; i++) { const [x, y, w, h] = CELL.shut(i); g.fillStyle = i ? '#a9b0a4' : '#c98a54'; g.fillRect(x, y, w, h); for (let k = 0; k < h; k += 10) { g.fillStyle = 'rgba(30,20,20,.35)'; g.fillRect(x, y + k, w, 2); g.fillStyle = 'rgba(255,250,230,.22)'; g.fillRect(x, y + k + 3, w, 3); } g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); fitText(g, i ? '出租' : '今日休息', x + w / 2, y + h * 0.5, w * 0.7, 60, { color: i ? '#c8412a' : '#5a2a1c', stroke: i ? '#f6e6c4' : null, sw: 5 }); g.restore(); }
-  for (let i = 0; i < 8; i++) { const [x, y, w, h] = CELL.post(i), [a, b] = INKS[(i * 3 + 1) % 8]; g.fillStyle = a; g.fillRect(x + 1, y + 1, w - 2, h - 2); g.fillStyle = b; if (i % 3 === 0) { g.beginPath(); g.arc(x + w / 2, y + 38, 18, 0, 7); g.fill(); } else if (i % 3 === 1) for (let k = 0; k < 4; k++) g.fillRect(x + 8, y + 10 + k * 13, w - 16, 7); else { g.beginPath(); g.moveTo(x + 8, y + 58); g.lineTo(x + w / 2, y + 12); g.lineTo(x + w - 8, y + 58); g.fill(); } fitText(g, ['通缉', '招租', '寻猫', '演出', '大减价', '招工', '拳赛', '马戏团'][i], x + w / 2, y + 80, w - 10, 24, { color: b }); }
+  for (let i = 0; i < 2; i++) { const [x, y, w, h] = CELL.shut(i); g.fillStyle = i ? '#a9b0a4' : '#c98a54'; g.fillRect(x, y, w, h); for (let k = 0; k < h; k += 10) { g.fillStyle = 'rgba(30,20,20,.35)'; g.fillRect(x, y + k, w, 2); g.fillStyle = 'rgba(255,250,230,.22)'; g.fillRect(x, y + k + 3, w, 3); } g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); fitText(g, i ? L('出租', 'FOR RENT') : L('今日休息', 'CLOSED'), x + w / 2, y + h * 0.5, w * 0.7, 60, { color: i ? '#c8412a' : '#5a2a1c', stroke: i ? '#f6e6c4' : null, sw: 5 }); g.restore(); }
+  for (let i = 0; i < 8; i++) { const [x, y, w, h] = CELL.post(i), [a, b] = INKS[(i * 3 + 1) % 8]; g.fillStyle = a; g.fillRect(x + 1, y + 1, w - 2, h - 2); g.fillStyle = b; if (i % 3 === 0) { g.beginPath(); g.arc(x + w / 2, y + 38, 18, 0, 7); g.fill(); } else if (i % 3 === 1) for (let k = 0; k < 4; k++) g.fillRect(x + 8, y + 10 + k * 13, w - 16, 7); else { g.beginPath(); g.moveTo(x + 8, y + 58); g.lineTo(x + w / 2, y + 12); g.lineTo(x + w - 8, y + 58); g.fill(); } fitText(g, L(['通缉', '招租', '寻猫', '演出', '大减价', '招工', '拳赛', '马戏团'], ['WANTED', 'TO LET', 'LOST CAT', 'LIVE', 'SALE', 'HIRING', 'BOXING', 'CIRCUS'])[i], x + w / 2, y + 80, w - 10, 24, { color: b }); }
 }
 
 /** 街景全局参数：uWash 夜里街面灯光往墙上洗的颜色，uCity = (湿润 0~1, 洗墙高度, 0, 0) */

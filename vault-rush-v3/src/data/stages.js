@@ -36,7 +36,7 @@ export const vanNote = note, gearNote = note;
 const own = (d, ids) => Object.fromEntries(ids.filter((id) => GEAR[id]).map((id) => [id, d.gear[id] || 0]));
 /** 从存档取整车 / 全身的等级表，直接喂给 createVan().setLevel(0, …) 与 createCharacter({ gear })。kit = 归一化过的口袋，不给就看正在用的那套 */
 export const vanLevels = ({ d }) => own(d, VAN_IDS);
-export const gearLevels = ({ d }, kit = d.kit.sets[d.kit.cur]) => ({ ...own(d, GEAR_IDS), jack: kit?.items.includes('jack') ? 1 : 0, drill: d.story.ch > 1 ? 1 : 0 });
+export const gearLevels = ({ d }, kit = d.kit.sets[d.kit.cur]) => ({ ...own(d, GEAR_IDS), jack: kit?.items.includes('jack') ? 1 : 0, drill: d.story.ch > 1 ? 1 : 0, ...(d.look?.hood && d.look.hood !== 'red' && { hood: d.look.hood }) }); // 换过帽兜颜色才带这一格
 
 // —— 整体称号：由所有外形节点的总数决定，整车涂装 / 全身配色也跟着换
 export const VAN_RANKS = [[0, L('送奶车', 'Milk Van')], [3, L('街头快手', 'Street Runner')], [8, L('改装猛兽', 'Custom Beast')], [13, L('装甲战车', 'Battle Wagon')], [18, L('黑金传说', 'Black and Gold')]];

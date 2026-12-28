@@ -18,6 +18,7 @@ import { SHOP_AT, SHOTS } from '../data/town.js';
 import { banks } from '../data/places.js';
 import { ensure } from '../game/night.js';
 import { canAdd, crewList, fix, put, saveKit } from '../game/kit.js';
+import { bar as xpBar, points } from '../game/level.js';
 import { homecoming, shown, visit } from '../game/street.js';
 import { Garage } from '../hub/garage.js';
 import { DECOR_ART, Town, planOf } from './town.js';
@@ -35,12 +36,14 @@ import { api } from './show/stage.js';
 import { shootNow } from './press.js';
 import { INDOOR, PAGES, mountShell } from './ui/shell.js';
 import { openPapers } from './ui/paper.js';
+import { openLamps } from './ui/lamps.js';
+import { festDue } from './lampbook.js';
 import { mountResult } from './ui/result.js';
-import { bankCard, giftCard, gifts } from './ui/unlock.js';
+import { bankCard, giftCard, gifts, upCard } from './ui/unlock.js';
 import { tell, words } from './ui/said.js';
 import { ShellCam } from './ui/view.js';
 import { mountTitle } from './ui/title.js';
-import { advise, pageOf } from './ui/model.js';
+import { advise, next, nextSite, pageOf } from './ui/model.js';
 import './ui/street.css';
 
 /** 屏幕怎么摆：wide 横着的平板、电脑 | flat 手机横着 | tall 竖着 */
@@ -66,11 +69,11 @@ export class StreetScene {
     if (gone) this.note.push([L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
     const { d } = state, calm = mode === 'free' || mode === 'garage'; if (calm) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;
-    this.snap = this.sum?.snap || d.street.snap; visit(state, !!sum); if (d.stat.runs) ensure(d); state.touch(); this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = 0;
+    this.snap = this.sum?.snap || d.street.snap; visit(state, !!sum, this.home); if (d.stat.runs) ensure(d); state.touch(); this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = 0;
     this.el = h('div.st', { 'data-mode': 'enter' }); ui.screen.append(this.el); await this._build(); this.shape();
     this.talk = new Talk({ folk: this.folk, host: ui.hud, camera: this.lens, save: () => state.d, audio }); this.runner = this._runner(); this.hud = mountShell(this);
     this.offs = [state.bus.on('change', () => this._changed()), bind(this)]; const size = () => this._size(), qual = () => this.town?.quality(); engine.onResize.add(size); engine.onQuality.add(qual); this.offs.push(() => { engine.onResize.delete(size); engine.onQuality.delete(qual); });
-    this.cam.shot = 'over'; this._size(true); this._hum(); game.prefetch('heist'); audio.music(mode === 'title' ? 'title' : sum ? 'result' : 'hub', sum && !sum.ok ? .35 : .6);
+    this.cam.shot = 'over'; this._size(true); this._hum(); game.prefetch('heist'); audio.music(mode === 'title' ? 'title' : sum ? 'result' : 'hub', sum && !sum.ok ? .35 : .6); this._band();
     if (mode === 'title') this._title(); else if (show && this._big(show)) { /* 大演出自己接着走 */ } else if (this.home) this._homecoming(); else this._free(mode === 'garage' ? { page: 'gear' } : {});
   }
   /** 第一次整条搭起来，一帧一块；以后只换变了的 */
@@ -87,7 +90,7 @@ export class StreetScene {
       shown: (item) => { if (state.d === this.mine && shown(state, item)) state.touch(); }, // 半路换了存档：旧队列里的不许去划新存档的
       ui: {
         ready: () => {}, ticket: (snap) => this._ticket(snap), lamp: ({ owe }) => { this._unlock(); this._cashIn(); return hud().lamp(owe, SHOPS.noodle.price[0]).then((v) => { this._lock(); this.earned = true; hud().roll.set(state.d.cash); return v; }); }, lampDone: () => hud().lampOff(),
-        fly: (what, at) => this._fly(at), throwKey: (on, text) => { if (on) this._unlock(); hud().throwKey(on, text); if (!on && this.mode === 'home') this._lock(); }, power: (k, lock) => hud().power(k, lock), score: () => {},
+        fly: (what, at) => { this._fly(at); if (what?.shop) this._boon(what.shop, at); }, throwKey: (on) => { if (on) this._unlock(); hud().throwKey(on); if (!on && this.mode === 'home') this._lock(); }, power: (k, lock) => hud().power(k, lock), score: () => {},
         gift: () => this._gift(), done: () => {}, caption: (t) => this._caption(t),
       },
     }, { still: STILL(), onIdle: () => this._idle() });
@@ -101,24 +104,29 @@ export class StreetScene {
   _title() { this._mode('title'); this.light.focus(null); this.pane = mountTitle(this, { go: () => this._start() }); this.page = null; if (!this.state.d.stat.runs) warmPast(this); }
   /** 标题上按了开始：新存档放开场，接着就是第一单；打过的先把没演完的演完 */
   _start() {
-    if (this.mode !== 'title' || this.game.switching) return; this.audio.play('board'); this.pane?.dispose(); this.pane = null; if (this.state.d.stat.runs) { this.audio.music('hub', .6); this.cam.home(.8); if (this.home) this._homecoming(); else this._free(); return; }
+    if (this.mode !== 'title' || this.game.switching) return; if (this.state.d.chain) { this.game.again().then((on) => on || this._start()); return; } /* 停在连环劫的两站之间：先问完那一页 */ this.audio.play('board'); this.pane?.dispose(); this.pane = null; if (this.state.d.stat.runs) { this.audio.music('hub', .6); this._band(); this.cam.home(.8); if (this.home) this._homecoming(); else this._free(); return; }
     this._mode('opening'); this._lock(); this.runner.push(opening(this)).then(() => { if (this.mode === 'opening') this._run(null); });
   }
   /** 回街：先演停车，停稳了打小票；看完小票选去哪，再接着演揭幕、投篮、头版那几段 */
   _homecoming() {
-    this._mode('home'); this._lock(); const list = playlist(this.home, SHOWS).filter((s) => s.id !== 'gift' || ready('kit', 'mitts')), sum = this.sum; if (sum) this.hud.roll.set(sum.cash?.before ?? this.state.d.cash, true); this.earned = false; this.lit = list.some((s) => s.id === 'lightup');
+    this._mode('home'); this._lock(); const list = playlist(this.home, SHOWS).filter((s) => s.id !== 'gift' || ready('kit', 'mitts')), sum = this.sum; if (sum) { const q = this.snap?.xp; this.hud.roll.set(sum.cash?.before ?? this.state.d.cash, true); if (q?.n) this.hud.holdLevel({ ...xpBar(q.from), points: Math.max(0, points(this.state.d) - q.ups * 2) }); /* 小票上的经验条还没涨，顶栏先不剧透 */ } this.earned = false; this.lit = list.some((s) => s.id === 'lightup');
     this.rest = list.filter((s) => s.id !== 'arrive'); this.paid = !sum; this.to = {}; if (sum) this.runner.push(list.filter((s) => s.id === 'arrive')); else this._rest();
   }
   _rest() { const q = this.rest; this.rest = null; if (q?.length) { this._lock(); this.runner.push(q); } else if (this.mode === 'home') this._free(this.to); }
   /** 零号金库回家、灯会那种整段的（6D、6E 写在 street/show/ 里）；还没有这一段就照常逛 */
-  _big(id) { const make = SHOWS[id]; if (typeof make !== 'function') return false; const s = make(this); if (!s) return false; this._mode('home'); this._lock(); this.runner.push(s); return true; }
+  _big(id) { const make = SHOWS[id]; if (typeof make !== 'function') return false; const s = make(this); if (!s) return false; this._mode('home'); this._lock(); this.paid ??= true; this.to ||= {}; this.runner.push(s); return true; }
+  /** 灯会页上点“再看一遍”：先收起面板，演完回来接着逛 */
+  replay(id) { if (this.mode !== 'free' || this.game.switching) return; this.close(true); this.home = null; this.to = {}; if (!this._big(id)) this._free(); }
   _idle() { if (this.mode !== 'home' || this.ticket) return; if (!this.paid) this._ticket(this.snap); else this._rest(); }
   /** 开始逛。to = { page, item } 停在哪一页哪一行；不给就停在最该买的那样，都买不起就停在“行动” */
   _free(to = {}) {
     if (this.rest?.length) { this.to = to; this.paid = true; this._closeTicket(); this._rest(); this.runner.skipAll(); if (this.mode !== 'home') return; } // 还有几段没演：直接摆到演完的样子
-    focus.lock(false); this._mode('free'); this.earned = this.paid = true; this._closeTicket(); Object.assign(this.live, copy(this.state.d)); this.hud.lampOff(); this.hud.throwKey(false); if (!this.cam.over) this.cam.home(); this.talk.hush(); this.hud.roll.set(this.state.d.cash); this.audio.music('hub', .6); this.cards = this.home && !this.home.first ? gifts(this.state.d, this.home.unveils).map((g) => (done) => giftCard(this, g, done)) : []; this._news(); this.hud.begin();
+    if (festDue(this.state.d) && !this.feted) { this.to = to; this.paid = true; this._closeTicket(); this._mode('home'); this._lock(); this.feted = 1; return; } // 十盏都亮了、灯会那晚还没放过：下一帧起放，放完再逛（不在这儿直接放：跳过全部的时候会把它一起跳掉）
+    focus.lock(false); this._mode('free'); this.earned = this.paid = true; this._closeTicket(); Object.assign(this.live, copy(this.state.d)); this.hud.lampOff(); this.hud.throwKey(false); if (!this.cam.over) this.cam.home(); this.talk.hush(); this.hud.roll.set(this.state.d.cash); this.audio.music('hub', .6); this._band(); this.wish = null; this.cards = this.home && !this.home.first ? gifts(this.state.d, this.home.unveils).map((g) => (done) => giftCard(this, g, done)) : []; this._news(); this._moved(); this.hud.begin();
     const { d } = this.state, best = !to.page && this.home && d.stat.runs ? advise(d)[0] : null, at = best?.ok ? pageOf(best.key) : null; this.page = null; this.open(to.page || at?.page || 'job', { id: to.item || at?.item || null, quiet: true });
   }
+  /** 从上一版存档过来的：先弹一张小卡，说清装备怎么改的、退了多少钱、补了几点技能点。只弹一次 */
+  _moved() { const { d } = this.state; if (!d.seen['up:new']) return; const back = d.seen['up:back'] | 0; delete d.seen['up:new']; delete d.seen['up:back']; this.state.touch(); this.cards.unshift((done) => upCard(this, { back, pts: points(d) }, done)); }
   /** 不单独演的那几条（新的一章、特殊地点有消息、帽兜），提一句就划掉 */
   _news() {
     const { state, ui } = this, q = state.d.street.show.slice(); if (!q.length) return; for (const x of q) {
@@ -129,7 +137,7 @@ export class StreetScene {
   night() { if (this.game.switching || this.mode === 'depart') return; if (this.mode === 'home') { this.runner.skipAll(); if (this.mode === 'home') this._free(); return; } if (this.mode === 'free') this.open('job'); }
   /** 出发：伙计爬车、开走，演完转场。card 空 = 新存档第一单 */
   async depart(card, opt = {}) {
-    if (this.mode === 'depart' || this.game.switching) return; const { d } = this.state, k = fix(d, d.kit.sets[d.kit.cur]); this.hud.leave(); this.close(true); this._mode('depart'); this._lock(); this.audio.play('board');
+    if (this.mode === 'depart' || this.game.switching) return; const { d } = this.state, k = fix(d, d.kit.sets[d.kit.cur]); this.hud.leave(); this._mode('depart'); this._lock(); this.audio.play('board'); const inside = !!this.indoor; if (inside) await this._dark(); this.close(true); if (inside) { this.cam.shot = 'van'; this._size(true); }
     this.runner.skipAll(); const set = card?.kind === 'special' && Object.values(SETS).find((s) => s.opens === card.place); if (set) await combine(this.runner, set.id, { short: true }); // 去特殊地点那晚：先看一眼那一套怎么拼
     await this.runner.push(depart({ crew: crewList(k, d).map((c) => c.id), seat: k.seat })); return this._run(card, opt);
   }
@@ -138,14 +146,16 @@ export class StreetScene {
   // ---------------------------------------------------------------- 面板
   /** 开一页（ui/shell.js 的七页，旧页名也认）。o.id 停在哪一行；已经在这页就只换那一行 */
   open(name, o = {}) {
-    const k = ALIAS[name] || name; if (this.mode !== 'free' || !PAGES.includes(k) || (this.game.switching && !o.quiet)) return null; /* quiet：街自己开的第一页，那会儿转场还没收尾 */ if (this.page === k && o.id && this.pane?.pick) { this.pane.pick(o.id); return this.pane; } if (this.page === k && !o.id) return this.pane;
+    if (name === 'lamps') { if (this.mode === 'free' && !this.page) this.open('job', { quiet: true }); return this.mode === 'free' ? this.papers() : null; } const k = ALIAS[name] || name; if (this.mode !== 'free' || !PAGES.includes(k) || (this.game.switching && !o.quiet)) return null; /* quiet：街自己开的第一页，那会儿转场还没收尾 */ if (this.page === k && o.id && this.pane?.pick) { this.pane.pick(o.id); return this.pane; } if (this.page === k && !o.id) return this.pane;
     const was = this.page, room = INDOOR.includes(k), had = INDOOR.includes(was); this.talk.hush(); this.page = k; this.el.dataset.page = k; if (!o.quiet && !was) this.audio.play('open'); this.town.unpreview(); this.light.focus(null); this.folk.focus(0, 0, true);
-    this.pane = this.hud.show(k, o); const van = () => ON_VAN.includes(this.hud.item) || (k === 'van' && !this.hud.item); if (room) { const at = () => this.hud.item || (k === 'van' ? 'cargo' : 'backpack'); if (this.indoor) this.indoor.look(at(), van()); else this.enterGarage(at); } else if (had) this._cut(() => this.leaveGarage());
-    if (!room && !o.id) { if (k === 'kit') this.cam.to('van', .6); else if (k !== 'trophy' && !this.cam.over) this.cam.home(); } this._size(); this.focusTo(this.hud.night); return this.pane;
+    this.pane = this.hud.show(k, o); if (room) { if (this.indoor) this.indoor.look(this._nook(), this._part()); else this.enterGarage(); } else if (had) this._cut(() => this.leaveGarage());
+    if (!o.id) this._face(k); this._size(); this.focusTo(this.hud.night); return this.pane;
   }
+  /** 街上的镜头给这一页摆在哪：老街对着下一家该修的店；别的几页平时看车库，最低画质不搭车库，就看街上对得上的那一处 */
+  _face(k) { const own = { street: nextSite(this.state.d), trophy: 'plinth', job: null }, at = k in own ? own[k] : 'van'; if (at && SHOTS[at]) this.cam.to(at, .6); else if (!this.cam.over) this.cam.home(); }
   /** 收起面板看整条街，导航还在 */
   close(quiet = false) {
-    if (!this.page) return; this.page = null; delete this.el.dataset.page; this.hud.hide(); this.pane = null; this.light.dim(0); this.light.focus(null); this.town.unpreview(); if (this.indoor || this.going) { if (quiet) this.leaveGarage(); else this._cut(() => this.leaveGarage()); } if (quiet) return;
+    if (!this.page) return; this.page = null; delete this.el.dataset.page; this.hud.hide(); this.pane = null; this.light.dim(0); this.light.focus(null); this.town.unpreview(); if (this.indoor || this.going) { if (quiet) this.leaveGarage(); else { this.going = false; this._shutter(false); this._cut(() => this.leaveGarage()); } } if (quiet) return;
     this.audio.play('close'); this.cam.home(); this._size(); this.folk.focus(0, 0, true); this.hud.refresh(); this.focusTo(this.hud.tabs[this.hud.last] || this.hud.night);
   }
   /** 点了街上一样东西该去哪 */
@@ -155,9 +165,12 @@ export class StreetScene {
     if (SHOPS[id] || PLAZA[id]) return this.open('street', { id });
     if (id === 'cat') { this.town.plinth.bump(); this.audio.play('catbell', { vol: .5 }); this.talk.tap('bean'); } else if (id === 'pile') this.talk.tap('bean');
   }
-  /** 布告栏：登过报就翻开看，没拍过的那期当场补拍（排在画主画面之前，借用画布不会闪）；一期都没有就开老街页 */
+  /** 布告栏：结局以后先是灯会那张（往期头版在里头翻）。没到结局：登过报就翻开看，没拍过的那期当场补拍（排在画主画面之前，借用画布不会闪）；一期都没有就开老街页 */
   papers() {
-    if (!this.state.d.street.news.length) return this.open('street'); const { engine, street, town, light, folk } = this;
+    const { news } = this.state.d.street, { engine, street, town, light, folk } = this; if (this.state.d.story.ended) return openLamps(this, { papers: news.length ? () => this._papers() : null }); if (!news.length) return this.open('street'); return this._papers();
+  }
+  _papers() {
+    const { engine, street, town, light, folk } = this;
     return openPapers(this, { shoot: (ed) => new Promise((ok) => { const f = () => { this.holds.delete(f); ok(this.indoor ? null : shootNow({ engine, scene: street, town, light, folk }, ed)); }; this.holds.add(f); }) });
   }
   shape() { this.el.dataset.shape = shapeOf(this.engine.w, this.engine.h); }
@@ -179,6 +192,11 @@ export class StreetScene {
   /** 钱从左上角飞到店门口 */
   _fly(at) { this.engine.project(at, this.lens, _p); if (_p.z > 1) return; for (let i = 0; i < 5; i++) { const c = h('i.sh-coin', { style: { '--x0': '96px', '--y0': '34px', '--x1': `${_p.x.toFixed(0)}px`, '--y1': `${_p.y.toFixed(0)}px`, animationDelay: i * 70 + 'ms' } }); this.el.append(c); setTimeout(() => c.remove(), 1000 + i * 70); } this.audio.play('cash', { vol: .5 }); }
 
+  /** 街上某个人现在在屏幕的哪儿（像素）；不在就 null */
+  spot(id) { const p = this.folk.find(id); if (!p) return null; this.engine.project({ x: p.x, y: (p.y || 0) + .8, z: p.z }, this.lens, _p); return _p.z > 1 ? null : { x: _p.x, y: _p.y }; }
+  /** 揭幕、点灯那一刻，店门口亮一条：从今以后一直有的好处。和大卡、老街页是同一句（eco.next） */
+  _boon(id, at) { const t = next(this.live, 'shop:' + id).say?.[0]; if (!t) return; this.engine.project(at, this.lens, _p); const b = h('div.st-boon', { style: { left: Math.min(this.engine.w - 90, Math.max(90, _p.x)) + 'px', top: Math.max(120, _p.y - 40) + 'px' } }, h('small', L('从今以后', 'From now on')), t); this.el.append(b); setTimeout(() => b.remove(), 3000); }
+
   // ---------------------------------------------------------------- 小票、开场字幕
   /** 王婶给的那两样：直接放进口袋，第二单就能用 */
   _gift() { const { d } = this.state; if (this.state.d !== this.mine) return; let k = fix(d, d.kit.sets[d.kit.cur]); for (const id of ['mitts', 'score']) if (canAdd(d, k, id).ok && !k.items.includes(id)) k = put(k, id, d); saveKit(d, k); this.state.touch(); this.hud.showKit(); }
@@ -189,9 +207,9 @@ export class StreetScene {
     if (!this.sum || this.ticket || this.paid || this.mode !== 'home') return; focus.lock(false); this.el.dataset.live = '1';
     this.ticket = mountResult(this, { snap, live: true, paid: () => this._cashIn(), done: (to) => this._settled(to) }); this._size(); this.audio.play('open', { vol: .7 }); const r = RELICS[snap?.heard]; if (r) this.ui.toast(L(`${r.name}还在里面，明晚再来`, `${r.name} is still in there. Try again tomorrow.`), 'gold', 4200);
   }
-  /** 小票上选好了：剩下的几段接着演，演完停在选的那一页。再来一单就不演了，直接开行动页那张卡 */
-  _settled(to) { if (this.mode !== 'home') return; this.paid = true; this.to = to.again ? { page: 'job' } : to; this._closeTicket(); if (to.again) { this._free(this.to); const c = this.state.d.night.cards?.[0]; if (c) this.depart(c); return; } if (!this.runner.busy) this._rest(); }
-  _closeTicket() { if (!this.ticket) return; this.ticket.dispose(); this.ticket = null; if (this.mode !== 'gone') { this._cashIn(); this._size(); } }
+  /** 小票上选好了：剩下的几段接着演，演完停在那一页。点的是金色建议、“下一步”：直接去那一行，剩下的摆到演完的样子（头版自己钉到布告栏上，随时能看）；再来一单也不演，直接开行动页那张卡 */
+  _settled(to) { if (this.mode !== 'home') return; this.paid = true; if (to.page) { this._free(to); if (this.mode === 'free') { this.wish = to.page; this.hud.refresh(); } return; } this.to = to.again ? { page: 'job' } : to; this._closeTicket(); if (to.again) { this._free(this.to); if (this.mode !== 'free') return; const c = this.state.d.night.cards?.[0]; if (c) this.depart(c); return; } if (!this.runner.busy) this._rest(); }
+  _closeTicket() { this.hud.holdLevel(null); if (!this.ticket) return; this.ticket.dispose(); this.ticket = null; if (this.mode !== 'gone') { this._cashIn(); this._size(); } }
   _caption(text) { this.cap?.remove(); this.cap = text ? h('div.st-cap', h('span', text)) : null; if (this.cap) this.el.append(this.cap); }
 
   // ---------------------------------------------------------------- 每帧
@@ -201,35 +219,56 @@ export class StreetScene {
     if (this.mode === 'free') this.hud?.refresh();
   }
   _again() { this.stale = false; this.ui.stack.slice().forEach((m) => m.closable && m.close()); this.game.go('street', { mode: this.state.d.stat.runs ? 'home' : 'title' }); }
+  /** 夜总会开到二级，街上的曲子加鼓；三级再加铜管 */
+  _band() { const n = this.live.street.shops.club || 0; if (this.audio._wantMusic?.[0] === 'hub') this.audio.layers('hub', [n > 1 ? 1 : 0, n > 2 ? 1 : 0]); }
   _hum() { const { live, audio } = this, t = live.street.tier; for (const [n, from, k, shop] of HUM) if (LOOP_NAMES.includes(n)) audio.loop(n, t >= from && (!shop || live.street.shops[shop]) ? k : 0); }
-  // ---------------------------------------------------------------- 车库内景（装备、货车、技能三页右边看的）
-  /** 搭一小会儿，ms 毫秒为限。返回搭好没有。最低画质不搭，就在街上看那辆车 */
+  // ---------------------------------------------------------------- 车库内景（除“老街”以外六页右边看的）
+  /** 搭一小会儿，ms 毫秒为限。返回搭好没有。最低画质不搭，就在街上看 */
   _garage(ms) {
     if (this.garage) return true; if (!this.engine.tier) return false; this.job ||= Garage.build(this.ctx); const t = performance.now();
     do { const r = this.job.next(); if (r.done) { this.job = null; this.garage = r.value; return true; } } while (performance.now() - t < ms); return false;
   }
-  /** 开这几页时叫：搭好了就切进去，没搭好先看街上，一边搭一边等。at() 现在看着哪一样 */
-  enterGarage(at) { this.going = this.engine.tier ? at : null; }
-  async _goin() {
-    const G = this.garage, at = this.going; this.going = null; await this.engine.warm(G.scene, G.camera); if (!INDOOR.includes(this.page)) return; this._cut(() => { if (!INDOOR.includes(this.page)) return; const id = at(); this.indoor = G; this.scene = G.scene; this.camera = G.camera; G.enter(this.state.d, this.el, id, ON_VAN.includes(id)); this._size(true); });
+  /** 趁玩家在看标题、看小票、逛街的时候先把车库搭好，头一回点开就能直接进去 */
+  _ahead() {
+    if (this.going || this.game.switching || !this.engine.tier || !(this.ticket || this.mode === 'free' || (this.mode === 'title' && this.state.d.stat.runs))) return;
+    if (!this.garage) this._garage(this.ticket ? 6 : 4); else if (!this.garage.hot) this.garage.hot = this.engine.warm(this.garage.scene, this.garage.camera);
   }
-  leaveGarage() { this.going = null; if (!this.indoor) return; this.indoor.leave(); this.indoor = null; this.scene = this.street; this.camera = this.lens; this.light.enter(this.light.tier); }
+  /** 这一页看车库的哪个角落、哪一件：装备页里装在车上的几样看车 */
+  _nook() { const k = this.page; return k === 'gear' && ON_VAN.includes(this.hud.item) ? 'van' : k; }
+  _part() { return this.hud.item || { van: 'cargo', gear: 'backpack' }[this.page] || null; }
+  /** 开这几页时叫：搭好了黑一下就切进去；没搭好先落下卷帘门，搭好了再拉上去 */
+  enterGarage() { this.going = !!this.engine.tier; if (this.going && !this.garage) this._shutter(true); }
+  /** 卷帘门：盖住右边的画面，不盖面板 */
+  _shutter(on) {
+    if (on) { if (this.door) return; const v = (this.door = h('div.st-door', { 'aria-hidden': 'true' }, h('i'), h('b', L('正在开车库', 'Opening the garage')))); this.el.prepend(v); return; }
+    const v = this.door; if (!v) return; this.door = null; v.classList.add('up'); setTimeout(() => v.remove(), STILL() ? 0 : 520);
+  }
+  async _goin() {
+    const G = this.garage; this.going = false; await (G.hot ||= this.engine.warm(G.scene, G.camera)); if (!INDOOR.includes(this.page) || this.indoor) return;
+    const go = () => { if (!INDOOR.includes(this.page) || this.indoor || this.mode !== 'free') return; this.indoor = G; this.scene = G.scene; this.camera = G.camera; G.enter(this.state.d, this.el, this._nook(), this._part()); this._size(true); G.update(1 / 60); }; // 镜头先摆到位再露脸，不然头一帧是贴在车轮上拍的
+    if (this.door) { go(); this._shutter(false); } else this._cut(go);
+  }
+  leaveGarage() { this.going = false; this._shutter(false); if (!this.indoor) return; this.indoor.leave(); this.indoor = null; this.scene = this.street; this.camera = this.lens; this.light.enter(this.light.tier); }
+  /** 收藏页点了一件搬回家的老物件：出去看它摆在哪；null 回车库看柜子 */
+  sight(id) { if (this.page !== 'trophy') return; if (!id) { if (!this.indoor && !this.going) this.enterGarage(); return; } const go = () => { this.leaveGarage(); this.cam.to(id, .6); this._size(); }; if (this.indoor) this._cut(go); else go(); }
   /** 黑一下再换画面 */
   _cut(f) { this.veil?.remove(); const v = (this.veil = h('div.st-cut')); this.el.prepend(v); setTimeout(() => { if (this.mode === 'free') f(); }, STILL() ? 0 : 130); setTimeout(() => v.remove(), 420); }
+  /** 黑到底的那一刻兑现：出发时从车库切回街上 */
+  _dark() { this.veil?.remove(); const v = (this.veil = h('div.st-cut')); this.el.prepend(v); setTimeout(() => v.remove(), 420); return new Promise((ok) => setTimeout(ok, STILL() ? 0 : 130)); }
   update(dt, real = dt) {
     if (this.stale && !this.game.switching && this.mode !== 'gone') { this._again(); return; } if (!this.town || this.mode === 'enter') return; const q = real > .5 ? .05 : real; this.t += q; for (const f of [...this.holds]) f(q);
     if (this.note.length && !this.game.switching && this.mode !== 'opening') { for (const [t, k] of this.note.splice(0)) this.ui.toast(t, k || 'info', 4200); }
-    if (this.cards?.length && this.mode === 'free' && !this.game.switching && !this.ui.stack.length) this.cards.shift()(() => { this.pane?.refresh?.(); this.hud?.refresh(); }); this.runner.update(real); this.poll?.(q); if (this.going && this._garage(9)) this._goin(); if (this.indoor) { this.indoor.update(q); this.hud.update(q); return; } this.town.update(q); this.light.update(q); this.folk.update(q); this.fx.update(q); if (this.mode === 'title') this._sway(); this.cam.update(q); this.talk.update(q); this.ticket?.update(q); if (this.mode === 'title') this.pane?.update?.(q); this.hud.update(q);
+    if (this.cards?.length && this.mode === 'free' && !this.game.switching && !this.ui.stack.length) this.cards.shift()(() => { this.pane?.refresh?.(); this.hud?.refresh(); }); this.runner.update(real); if (this.feted === 1) { this.feted = 2; if (!this._big('lanterns')) this._free(this.to); } this.poll?.(q); if (this.going) { if (this._garage(9)) this._goin(); } else this._ahead(); if (this.indoor) { this.indoor.update(q); this.hud.update(q); return; } this.town.update(q); this.light.update(q); this.folk.update(q); this.fx.update(q); if (this.mode === 'title') this._sway(); this.cam.update(q); this.talk.update(q); this.ticket?.update(q); if (this.mode === 'title') this.pane?.update?.(q); this.hud.update(q);
   }
   /** 标题页：镜头左右慢慢摇 */
   _sway() { const c = this.cam.cur; if (c && !this.cam.still && !this.cam.tw) c.yaw = SHOTS.over.yaw + Math.sin((this.t / STREET.swaySec) * Math.PI * 2) * STREET.sway * Math.PI / 180; }
 
   // ---------------------------------------------------------------- 离开
   exit() {
-    this.mode = 'gone'; focus.lock(false); this.close(true); this._closeTicket(); this.runner?.dispose(); this.pane?.dispose(); this.pane = null; for (const f of this.offs.splice(0)) f?.(); this.leaveGarage(); this.job = null; this.talk?.dispose(); this.hud?.dispose(); this.holds.clear(); if (this.fx) this.fx.n = 0; this._caption(null);
+    this.mode = 'gone'; focus.lock(false); this.close(true); this._closeTicket(); this.runner?.dispose(); this.pane?.dispose(); this.pane = null; for (const f of this.offs.splice(0)) f?.(); this.leaveGarage(); this.door?.remove(); this.door = null; this.talk?.dispose(); this.hud?.dispose(); this.holds.clear(); if (this.fx) this.fx.n = 0; this._caption(null);
     for (const [n] of HUM) if (LOOP_NAMES.includes(n)) this.audio.loop(n, 0); this.town?.unpreview(); this.scene = this.street; this.camera = this.lens; this.el?.remove(); this.state.touch();
   }
-  dispose() { this.garage?.dispose(); this.garage = null; this.folk?.dispose(); this.town?.dispose(); this.light?.dispose(); if (this.fx) disposeTree(this.fx.object); this.town = this.folk = this.light = this.cam = null; }
+  dispose() { this.job = null; this.garage?.dispose(); this.garage = null; this.folk?.dispose(); this.town?.dispose(); this.light?.dispose(); if (this.fx) disposeTree(this.fx.object); this.town = this.folk = this.light = this.cam = null; }
   /** 手柄 LB / RB、两边的小箭头：换一家店看 */
   slide(by) { const list = SHOP_IDS.map((id) => [SHOP_AT[id].at[0], id]).sort((a, b) => a[0] - b[0]), x = this.cam.pan.x, n = by > 0 ? list.find((s) => s[0] > x + 2) || list.at(-1) : list.filter((s) => s[0] < x - 2).at(-1) || list[0]; this.cam.peek(n[0], -2); return n[1]; }
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Kit, box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, hexa, quad, cachedGeo, cachedMesh } from './kit.js';
 import { toyMat, texMat, textTex, fitText } from './materials.js';
+import { L } from '../i18n.js';
 import { clamp, makeRng } from '../core/util.js';
 import { Sheet, panel, rect2, bead, Loaf, curve, studs, mount, headlamp, lampDot, flip2, round2, caster, lodKey, trimmed } from './carkit.js';
 import { axlePair, policeCar, policeTruck, trafficCar, POLICE, over } from './carBody.js';
@@ -35,9 +36,9 @@ const POL = {
 };
 const ATL = { navy: [0, 0, 256, 96], cream: [256, 0, 512, 96], star: [0, 96, 160, 256], num: [160, 96, 352, 176], tel: [160, 176, 352, 256] }, cell = ([a, b, c, d]) => [a / 512, 1 - d / 256, c / 512, 1 - b / 256];
 const polDecals = () => texMat('pol_atlas', () => textTex(512, 256, (g) => {
-  for (const [x, c] of [[128, NAVY], [384, CREAM]]) fitText(g, '警察', x, 52, 236, 88, { color: c, stroke: c, sw: 5, spacing: 10 });
+  for (const [x, c] of [[128, NAVY], [384, CREAM]]) fitText(g, L('警察', 'POLICE'), x, 52, 236, 88, { color: c, stroke: c, sw: L(5, 2), spacing: L(10, 3) });
   g.fillStyle = NAVY; g.beginPath(); g.arc(80, 176, 76, 0, 7); g.fill(); g.strokeStyle = GOLD; g.lineWidth = 7; g.beginPath(); g.arc(80, 176, 65, 0, 7); g.stroke(); g.fillStyle = GOLD; g.beginPath(); starPts(48, 21).forEach(([x, y], i) => (i ? g.lineTo(80 + x, 178 - y) : g.moveTo(80 + x, 178 - y))); g.closePath(); g.fill();
-  fitText(g, '巡-07', 256, 138, 180, 66, { color: NAVY, weight: 700, font: '"Barlow Condensed","Noto Sans SC","WenQuanYi Zen Hei",sans-serif' }); fitText(g, '110', 256, 218, 180, 74, { color: RED, weight: 700, font: '"Barlow Condensed",sans-serif' });
+  fitText(g, L('巡-07', 'P-07'), 256, 138, 180, 66, { color: NAVY, weight: 700, font: '"Barlow Condensed","Noto Sans SC","WenQuanYi Zen Hei",sans-serif' }); fitText(g, L('110', '911'), 256, 218, 180, 74, { color: RED, weight: 700, font: '"Barlow Condensed",sans-serif' });
 }), { rough: 0.38, transparent: true, polygonOffset: true });
 const PCACHE = new Map();
 /** 轿车类的投影替身：下半截车身 + 上半截座舱，尺寸取自外形表 */

@@ -1,5 +1,5 @@
 // 自助洗衣店：圆窗像滚筒。一级三台圆窗洗衣机转起来；二级屋顶两排晾衣绳；三级临街那扇大圆窗换成金鱼缸，三条鱼慢慢游，屋顶牵着一只两米长的金鱼气球灯，远远就看得见。
-import { LY, box, cyl, ring, sphere, torus, quad, deform, extrude, H, INK, CREAM, STEEL, DWOOD, WOOD2, lights, awning, shutter, nameBoard, pipe, antenna, cornice, flat, shell, hang, derelict, worksite, stool, goose, aged, castBox, shifted, text, L } from '../kit.js';
+import { CELL, LY, box, cyl, ring, sphere, torus, quad, deform, extrude, H, INK, CREAM, STEEL, DWOOD, WOOD2, lights, awning, shutter, nameBoard, pipe, antenna, cornice, flat, shell, hang, derelict, worksite, stool, goose, aged, castBox, shifted, text, L } from '../kit.js';
 import { geoOf, into } from '../../art/gpt/index.js';
 import { FIXED, SHOP_AT } from '../../data/town.js';
 
@@ -27,13 +27,14 @@ function gpt(c, lv, wreck) {
   const on = lv > 0, body = () => shifted(c, ID, 'body', () => true, lower); on ? body() : aged(c, body);
   if (on) into(c, ID, { node: 'lv1', cast: false }); if (lv > 1) shifted(c, ID, 'lv2', () => true, (v) => { if (v.y > 5.7) lower(v); else v.set(1.785 + (v.x - 1.785) * 0.74, 0.44 + (v.y - 0.44) * 0.74, 0.4 + (v.z - 0.555) * 0.74); }); // 泡泡机收小一点，整个站上台阶
   castBox(c, -2.4, 2.4, 3.05, 5.9, -5.5, 0.3); castBox(c, -2.4, -0.45, 0, 3.05, -5.5, 0.3); castBox(c, -0.45, 2.4, 0, 3.05, -5.5, -0.78); castBox(c, -2.4, 2.4, 0, 0.44, -0.78, 0.52); castBox(c, 2.08, 2.4, 0.44, 3.05, -0.78, 0.36);
+  // 模型自己的玻璃在 .366（楼上）和 .347（大圆窗），灯和水要放在它前面
   for (const [i, x] of GW.entries()) { const lit = lv > 2 || (lv > 1 && i !== 1) || (lv > 0 && !i); // 几级亮几扇
-    c.add(cyl(0.5, 0.5, 0.04, 20, 0), lit ? '#f0943a' : on ? '#7fb8c0' : '#55686a', lit ? [0.4, 0, 0.5] : 'glassy', { x, y: 4.67, z: 0.32, rx: H, ...NO }); for (const q of [0, H]) c.add(box(0.05, 1, 0.03, 0), on ? '#2f6f68' : '#a59d8e', 'satin', { x, y: 4.67, z: 0.36, rz: q, ...NO }); }
+    c.add(cyl(0.5, 0.5, 0.04, 20, 0), lit ? '#c8641e' : on ? '#5f9aa4' : '#55686a', lit ? [0.4, 0, 0.15] : 'glassy', { x, y: 4.67, z: 0.36, rx: H, ...NO }); if (lit) c.cell(CELL.lit([1, 4, 6][i]), 0.88, 0.88, '#ffc878', [0.5, 0, 0.62], { x, y: 4.67, z: 0.384 }); for (const q of [0, H]) c.add(box(0.05, 1, 0.03, 0), on ? '#2f6f68' : '#a59d8e', 'satin', { x, y: 4.67, z: 0.405, rz: q, ...NO }); }
   if (on) {
-    if (lv < 3) soap(c, GX, GY, 0.33, 0.74); else c.add(cyl(0.74, 0.74, 0.04, 28, 0), '#c8eef0', [0.25, 0, 0.3], { x: GX, y: GY, z: 0.31, rx: H, ...NO });
+    if (lv < 3) soap(c, GX, GY, 0.35, 0.74); else c.add(cyl(0.74, 0.74, 0.04, 28, 0), '#5fa9b8', [0.25, 0, 0.08], { x: GX, y: GY, z: 0.35, rx: H, ...NO });
     c.add(quad(2.36, 2.36), '#ffdca0', [0.8, 0, lv > 1 ? 0.42 : 0.3], { x: 0.85, y: 1.66, z: -0.765, ao: 0 }); c.add(quad(2.36, 0.7), '#fff0cf', [0.8, 0, 0.5], { x: 0.85, y: 2.84, z: -0.4, rx: H, ao: 0 });
     c.at({ x: 0.85, z: 0.38 }, () => awning(c, 0, 3.1, 0, 2.8, 0.95, '#2f8f88', '#fffaf0', { drop: 0.4 })); goose(c, GX, 3.0, 0.3); const [sx, sz] = FIXED.stool.at; stool(c, -(sz - AT.at[1]), sx - AT.at[0], '#2f8f88', 0.42); c.face('coin', 0.62, 0.4, COIN, { x: 0.2, y: 0.225, z: 0.545 }, c.se, 1.5);
-  } else { shutter(c, 0.85, 2.42, 2.45, 0.3, { y: 0.44, col: '#93a09e', mark: true, note: AT.note, open: 0.12 }); c.add(cyl(0.74, 0.74, 0.04, 24, 0), '#55686a', 'glassy', { x: GX, y: GY, z: 0.33, rx: H, ...NO }); for (const [y, a] of [[0.3, 0.16], [-0.18, -0.12]]) c.add(box(1.9, 0.2, 0.05, 0), '#8f7355', 'satin', { x: GX, y: GY + y, z: 0.58, rz: a, d: LY.wood, cast: false }); c.at({ z: 0.5 }, () => derelict(c, W, 6)); antenna(c, -1.2, ROOF, -2.2); }
+  } else { shutter(c, 0.85, 2.42, 2.45, 0.3, { y: 0.44, col: '#93a09e', mark: true, note: AT.note, open: 0.12 }); c.add(cyl(0.74, 0.74, 0.04, 24, 0), '#55686a', 'glassy', { x: GX, y: GY, z: 0.35, rx: H, ...NO }); for (const [y, a] of [[0.3, 0.16], [-0.18, -0.12]]) c.add(box(1.9, 0.2, 0.05, 0), '#8f7355', 'satin', { x: GX, y: GY + y, z: 0.58, rz: a, d: LY.wood, cast: false }); c.at({ z: 0.5 }, () => derelict(c, W, 6)); antenna(c, -1.2, ROOF, -2.2); }
   nameBoard(c, 'laundry', 3.5, 0.62, '#fffaf0', '#1f7a74', { y: 3.62, z: 0.36, rz: -0.025 }, { frame: '#1f7a74', size: 0.74, sp: 0.16 });
   if (lv > 1) { for (const [z, n, seed, hood] of [[-0.44, 6, 11, 3], [-4.78, 6, 23, -1]]) hang(c, [-POST[0], POST[1], z], [POST[0], POST[1], z], n, seed, { hood }); for (const [x, y, z, r] of SUDS) c.add(sphere(r, 10, 7), '#d8f6ff', [0.08, 0, 0.35], { x: 1.79 + x, y: 1.25 + y, z: 0.4 + z, ...NO }); }
   if (wreck) c.at({ z: 0.3 }, () => worksite(c, W, HT, { half: on }));

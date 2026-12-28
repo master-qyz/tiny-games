@@ -12,7 +12,7 @@ import { CHUNK } from './routes.js';
 import { wiper } from './people.js';
 
 /** 按画质 [低 中 高 极高]：票子池子多大、一撒喷几张（二撒、三撒再乘 MORE） */
-const CAP = [420, 1200, 2000, 2400], COUNT = [160, 420, 680, 820], MORE = [1, 1.5, 1.8], BRICK = [4, 6, 9];
+const CAP = [900, 1200, 2000, 2400], COUNT = [300, 420, 680, 820], MORE = [1, 1.5, 1.8], BRICK = [4, 6, 9];
 const AMP = [1, 1.18, 1.3], HOLD = [2.1, 2.7, 3.1], POUR = [2.3, 2.7, 3]; // 镜头拉多远、拉几秒；往外倒几秒
 /** 警车前挡风玻璃在车身坐标里的位置：下沿、上沿、半宽；机盖、车顶、后窗各贴哪儿 */
 const GLASS = {
@@ -34,7 +34,7 @@ export class Storm {
     this.bills.mesh.onAfterRender = () => { if (this.warm > 0) this.warm--; };
     this.stuck = g.dyn.def('stuckbill', () => new THREE.Mesh(billGeo(3, 0.07), billMat), [40, 75, 120, 140][t], { cast: false }); this.wip = g.dyn.def('wiper', wiper, 14, { cast: false });
     this.lv = 0; this.at = -99; this.t = 99; this.wow = 0; this.door = 0; this.left = 0; this.pop = 0; this.lampS = -1e9; this.n = 0;
-    this.warm = 4; this.cue = 99; this.folk = 0; this.shows = []; // 正在演的警车。规则上已经甩掉、收走的（p.gone）还留着车模把戏演完，见 hold
+    this.warm = 4; this.cue = 99; this.folk = 0; this.shows = []; this.wrecks = []; // shows 正在演的警车，规则上已经甩掉、收走的（p.gone）还留着车模把戏演完，见 hold；wrecks 演到一半被撞毁、规则已经收走的残骸
     this.gap = LAMP_GAP[g.route.key] || 34; this.off = { street: 0.95, rail: 2.3, quay: 2.4, cliff: 1.15 }[g.R.edge] ?? 1;
     /** 捆着的钱砖第一次砸到地上就炸开 */
     this.crack = (b) => { if (b.y > b.lift + 0.02 || b.t < 0.08) return; b.onstep = null; b.life = b.t + 0.03; for (let i = 0; i < 9; i++) this._bill(b.s, b.x, 0.4, -4 + this.rng() * 5, (this.rng() - 0.5) * 9, 3 + this.rng() * 5, b.vs * 0.6, 1.4, 1); g.fx.emit('dust', b.s, b.x, 0.2, 2, { drag: 0.2, size: 0.4 }); };
@@ -47,15 +47,16 @@ export class Storm {
     g.fx.emit('dust', van.s - van.hl - 0.3, van.x, 1.3 + van.h, 9, { drag: 0.7, speed: 7, up: 2, size: 0.7, color: '#fff3d8', life: 0.5 }); g.fx.emit('coin', van.s - van.hl, van.x, 1.4 + van.h, 8 + i * 8, { drag: 0.72, speed: 7, up: 7 }); g.fx.emit('star', van.s - van.hl, van.x, 1.5 + van.h, 7, { drag: 0.95, speed: 7, up: 3, size: 0.4 }); if (i) g.fx.emit('confetti', van.s - van.hl, van.x, 1.6 + van.h, 24 * i, { drag: 0.8, speed: 9, up: 9, life: 2.4 });
     van.susV += 2.4; van.jvp += 0.95 + i * 0.25; g.engine.shake(0.24 + i * 0.1); g.cam.punch(5 + i * 2); g.engine.pulse?.('flash', 0.1 + i * 0.05);
     const folk = this.people.start(this.lv, g.crowd); if (stunned) this._cops(); this.cue = 0; this.folk = folk;
-    const E = g.engine, o = E.project(g.track.pos(van.s - 3, van.x, 0.6 + van.h, _p), g.camera, (this._o ||= {})); // 拟声字就蹦在喷钱的地方，不和车顶那几行挤
-    g.ui.float(clamp(o.x, E.w * 0.3, E.w * 0.7), clamp(o.y, E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.64)), [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'THE WHOLE STREET LOST IT!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], 'gold', (E.w > 700 ? 1.4 : 1.2) + i * 0.2); return folk;
+    const E = g.engine, o = E.project(g.track.pos(van.s - 3, van.x, 0.6 + van.h, _p), g.camera, (this._o ||= {})), size = (E.w > 700 ? 1.4 : 1.2) + i * 0.2, row = g.vanAt().y + (E.h < 480 ? 6 : 30); // 拟声字就蹦在喷钱的地方。row：车顶那几行飘字的底边（floats.js 的 _place），它往上飘一个多字高也不许压着
+    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'THE WHOLE STREET LOST IT!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], half = Math.min(E.w / 2, [...say].reduce((m, c) => m + (c > '\u2e7f' ? 1 : 0.6), 0) * 28 * size * 0.65 + 6); // half：蹦到最大（play.css 的 rise 放到 1.3 倍）时半边多宽，竖屏上别冲出去
+    g.ui.float(clamp(o.x, Math.max(half, E.w * 0.3), Math.min(E.w - half, E.w * 0.7)), clamp(Math.max(o.y, row + 27 * size * 1.75), E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.7)), say, 'gold', size); return folk;
   }
   // ---------- 钞票 ----------
   _bill(s, x, y, vs, vx, vy, ride, dec, rest) { this.bills.fly(s, x, y, vs, vx, vy, ride, dec, (0.4 + this.rng() * 0.26) * (this.g.engine.portrait > 1.2 ? 1.18 + 0.35 * clamp((this.g.van.v - 48) / 18, 0, 1) : 1), rest); }
   /** 从敞开的后门喷出去一股：左右两股最猛，中间矮，好让人从中间看见前路 */
   _spray(n, k) {
-    const g = this.g, van = g.van, r = this.rng, s = van.s - van.hl - 0.15, v = Math.max(8, van.v), fast = clamp((v - 48) / 18, 0, 1), lag = 1 - 0.35 * fast; // 高速上一眨眼就开出几十米、镜头也远：风裹得紧一点，多喷、票子大一点，不然天上转眼就空了
-    for (n = Math.round(n * (1 + (g.engine.portrait > 1.2 ? 0.5 : 0.1) * fast)); n > 0; n--) {
+    const g = this.g, van = g.van, r = this.rng, s = van.s - van.hl - 0.15, v = Math.max(8, van.v), fast = Math.max(clamp((v - 48) / 18, 0, 1), 1 - (g.cam.room || 1)), lag = 1 - 0.35 * fast; // 高速上一眨眼就开出几十米，窄巷、隧道里镜头又拉不开：风裹得紧一点，多喷、票子大一点，不然天上转眼就空了
+    for (n = Math.round(n * (1 + (g.engine.portrait > 1.2 ? 0.5 : 0.35) * fast)); n > 0; n--) {
       const a = r(), side = a < 0.42 ? -1 : a < 0.84 ? 1 : 0, swirl = r() < 0.66 + 0.2 * fast, tall = side && r() < 0.38; // swirl：被车尾的风卷着跟一段，tall：直冲楼上去的
       this._bill(s - r() * 0.8, van.x + (r() - 0.5) * 1.3, van.h + 1 + r() * 1, -(0.5 + r() * 6) * k, side ? side * (2 + r() * 8.5) * k : (r() - 0.5) * 3, (tall ? 9 + r() * 4 : side ? 3.2 + r() * 6 : 1.5 + r() * 3.2) * k, v * (swirl ? 1 - (0.1 - r() * 0.12) * lag : 0.3 + r() * 0.6), swirl ? (0.06 + r() * 0.16) * lag : 0.8 + r() * 0.5, 1.6 + r() * 2);
     }
@@ -75,7 +76,7 @@ export class Storm {
     const g = this.g, r = this.rng; let i = 0, q0 = 1;
     for (const p of g.police.list) {
       if (!(p.cash && p.slip > 3.99 && p.t === 0)) continue; const q = (p.show ||= { L: Array.from({ length: STICK }, () => new Float32Array(16)), on: false, s: 0 });
-      if (!q.on) { q.s = p.s; q.ox = q.yaw = q.roll = q.y = 0; } q.on = true; q.t = 0; q.v = p.v; q.vy = 0; q.w = 0; q.bonk = 0; q.sc = false; q.gap = 2.4 + i * 2.6 + r() * 0.6; q.side = !i ? (q0 = p.x > g.van.x ? 1 : -1) : i & 1 ? -q0 : q0; q.hold = 0.46 + i * 0.06 + clamp((g.van.s - p.s - q.gap) * 0.01, 0, 0.25); q.dir = r() < 0.5 ? -1 : 1; q.turn = i++ ? 0.7 + r() * 0.8 : 2.3 + r() * 0.5; q.ph = r() * 6; // 头一辆转得最多，正好把挡风玻璃和雨刷亮给我们看
+      if (!q.on) { q.s = p.s; q.ox = q.yaw = q.roll = q.y = 0; } q.on = true; q.t = 0; q.wk = 0; q.v = p.v; q.vy = 0; q.w = 0; q.bonk = 0; q.sc = false; q.gap = 2.4 + i * 2.6 + r() * 0.6; q.side = !i ? (q0 = p.x > g.van.x ? 1 : -1) : i & 1 ? -q0 : q0; q.hold = 0.46 + i * 0.06 + clamp((g.van.s - p.s - q.gap) * 0.01, 0, 0.25); q.dir = r() < 0.5 ? -1 : 1; q.turn = i++ ? 0.7 + r() * 0.8 : 2.3 + r() * 0.5; q.ph = r() * 6; // 头一辆转得最多，正好把挡风玻璃和雨刷亮给我们看
       this._plaster(p.kind, q); if (!this.shows.includes(p)) this.shows.push(p);
     }
   }
@@ -89,7 +90,7 @@ export class Storm {
   }
   _sim(dt) {
     const g = this.g, van = g.van, P = this.shows, cap = van.s - van.hl - van.tail; let n = 0;
-    for (const p of P) { const q = p.show; if (q.on && (p.mode === 'wreck' || (p.gone && (!p.ghost || van.s - q.s > 48 || q.t > 5)))) q.on = false; if (q.on) P[n++] = p; else this.drop(p); } P.length = n;
+    for (const p of P) { const q = p.show; if (q.on && p.mode === 'wreck') { q.on = false; q.wk = 1; q.ws = q.s - p.s; q.wx = q.ox; } /* 演到一半被撞毁：残骸从画着的地方接着翻，见 slid */ if (q.on && ((p.gone && (!p.ghost || van.s - q.s > 48 || (q.t > 5 && van.s - q.s > 24))))) q.on = false; if (q.on) P[n++] = p; else this.drop(p); } P.length = n;
     for (const p of P) {
       const q = p.show; q.t += dt;
       if (p.slip <= 0) { q.yaw = damp(q.yaw, 0, 7, dt); q.ox = damp(q.ox, 0, 6, dt); q.roll = damp(q.roll, 0, 7, dt); q.s = damp(q.s, p.s, 7, dt); q.y = 0; q.v = p.v; if (Math.abs(q.yaw) + Math.abs(q.ox) + Math.abs(q.s - p.s) < 0.05) q.on = false; continue; }
@@ -102,7 +103,7 @@ export class Storm {
       }
       q.s = Math.max(p.s, q.s + q.v * dt); q.vy -= 20 * dt; q.y = Math.max(0, q.y + q.vy * dt); if (!q.y && q.vy < 0) q.vy = 0;
       if (q.s > cap - p.hl - 1.1) { q.s = Math.max(p.s, cap - p.hl - 1.1); q.v = Math.min(q.v, van.v); }
-      for (const c of g.traffic.list) if (c.s > p.s && c.s - c.t.hl - p.hl - 0.3 < q.s && c.s > q.s - 4 && Math.abs(c.x - p.x - q.ox) < c.t.hw + p.hw) { q.s = Math.max(p.s, c.s - c.t.hl - p.hl - 0.3); q.v = Math.min(q.v, Math.max(2, c.VS || 0)); } // 别画进前头的民用车里
+      this._room(p, q, dt);
     }
     for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { // 一左一右往中间甩，正好撞到一起；后面的收不住再怼上来
       const p = P[a], o = P[b], q = p.show, f = o.show; if (p.slip <= 0 || o.slip <= 0) continue; const d = f.s - q.s, dx = o.x + f.ox - p.x - q.ox; if (Math.abs(d) > 3.8 || Math.abs(dx) > 1.95) continue;
@@ -111,7 +112,25 @@ export class Storm {
       g.fx.emit('spark', m, x, 0.8, 18, { drag: 0.5, speed: 7, up: 5 }); g.fx.emit('star', m, x, 1.4, 6, { drag: 0.6, speed: 5, up: 4, size: 0.42 }); g.fx.emit('smoke', m, x, 0.8, 5, { drag: 0.4, size: 1, up: 1.6 }); g.debris(m, x, 0.9, 3, v); g.audio.play('crash', { vol: clamp(0.75 - (van.s - m) * 0.012, 0.2, 0.7), rate: 1.2 }); g.audio.play('clank', { vol: 0.5, delay: 0.1 });
       for (let k = 0; k < (this.tier ? 16 : 5); k++) this._bill(m, x, 1.3, (this.rng() - 0.5) * 6, (this.rng() - 0.5) * 10, 4 + this.rng() * 5, v, 1, 1.5);
     }
+    for (const p of P) if (p.slip > 0) this._aside(p, p.show);
   }
+  /** 画出来的警车转过角度以后占的半长、半宽 */
+  _ext(p, q) { const o = (this._lw ||= { L: 0, W: 0 }), y = p.yaw + q.yaw, n = Math.abs(Math.sin(y)), c = Math.abs(Math.cos(y)); o.L = p.hl * c + p.hw * n; o.W = p.hl * n + p.hw * c; return o; }
+  /** 画出来的警车别插进民用车里，打横了也别捅穿护栏 */
+  _room(p, q, dt) {
+    const g = this.g, van = g.van, { L, W } = this._ext(p, q);
+    const over = Math.abs(p.x + q.ox) + W - g.track.half(q.s) - (g.R.edge === 'street' ? 1.4 : 0.1); if (over > 0) q.ox -= Math.sign(p.x + q.ox) * over * Math.min(1, dt * 14);
+    for (const o of g.traffic.list) {
+      const h = o.hull, ds = h.s - q.s, dx = h.x - p.x - q.ox, ps = h.es + L + 0.2 - Math.abs(ds), px = h.ex + W + 0.1 - Math.abs(dx); if (ps <= 0 || px <= 0) continue;
+      if (px < ps * 0.7) q.ox -= Math.sign(dx) * Math.min(px, 14 * dt); // 只蹭到边：往旁边让
+      else if (ds > 0) { // 顶在前车屁股上。真身已经挤到旁边、退不回去的，就往真身那一侧让
+        const back = Math.min(q.s - p.s, ps < 2.6 ? ps : 45 * dt); q.s -= back; q.v = Math.min(q.v, Math.max(2, o.VS)); if (ps - back > 0.3) q.ox += (Math.sign(p.x - h.x) || 1) * Math.min(px, 14 * dt);
+      }
+      else { q.s += ps < 2.6 ? ps : 45 * dt; q.v = Math.max(q.v, Math.min(o.VS, van.v)); } // 被后面的车推着走
+    }
+  }
+  /** 真身还和面包车并排的那辆：画出来的也得待在它那一侧，不许从面包车身上横穿过去 */
+  _aside(p, q) { const v = this.g.van, h = v.hull, { L, W } = this._ext(p, q); if (Math.abs(q.s - h.s) >= L + h.es + v.tail) return; const sd = Math.sign(p.x - h.x) || 1, d = h.ex + W + 0.15 - (p.x + q.ox - h.x) * sd; if (d > 0) q.ox += sd * d; }
   /** 警车模型摆好以后叫：把糊在车上的票子、狂刮的雨刷、伸出窗外抢钱的手画上去 */
   dress(p, root, body) {
     const q = p.show; body.updateMatrix(); _c.compose(root.position, root.quaternion, root.scale).multiply(body.matrix); const n = Math.min(STICK, Math.floor(q.t * 34)) - Math.max(0, Math.floor((q.t - 2.4) * 4)), k = p.slip > 0 ? 1 : 0; if (n <= 0 || !k) return;
@@ -119,16 +138,25 @@ export class Storm {
     const b = Math.atan2(G.z1 - G.z0, G.y1 - G.y0), len = Math.hypot(G.y1 - G.y0, G.z1 - G.z0) / 0.62; for (const s of [-1, 1]) { _q.setFromAxisAngle(RIGHT, b).multiply(_a.setFromAxisAngle(OUT, Math.sin(q.t * 24 + (s > 0 ? 0.5 : 0)) * 1.05)); _p.set(s * G.w * 0.52, G.y0 + 0.06, G.z0 + 0.1); this.wip.push(_m.compose(_p, _q, _s.set(1.5, len, 1.5)).premultiply(_c)); }
     if (Math.abs(q.yaw) < 1 && !q.bonk) { const g = this.g; g.storm.people.hand(q.s + 0.1, p.x + q.ox + 0.8, p.y + q.y + (G.y0 + G.y1) / 2, 1, clamp(q.t * 5 - 0.6, 0, 1), null, q.ph); g.storm.people.hand(q.s + 0.1, p.x + q.ox - 0.8, p.y + q.y + (G.y0 + G.y1) / 2, -1, clamp(q.t * 5 - 1.1, 0, 1), null, q.ph + 2); }
   }
-  /** 警车被甩掉、要收走了：戏还没演完就先留着车模。备用的车模不够时不留 */
-  hold(p) { if (!p.show?.on || p.mode === 'wreck' || this.g.over || !this.g.police.pool[p.kind].length) return false; return (p.ghost = true); }
+  /** 残骸画在哪儿：从演戏的位置往真正的位置收，看着像一路磨过去，不会一下子跳到后面 */
+  slid(p, dt) { const q = p.show, o = (this._w ||= { s: 0, x: 0 }), k = q?.wk > 0.01 ? (q.wk *= Math.exp(-2.6 * dt)) : 0; o.s = k ? q.ws * k : 0; o.x = k ? q.wx * k : 0; return o; }
+  /** 警车被甩掉、要收走了：戏还没演完就先留着车模，等新来的警车要用了再还（reclaim） */
+  hold(p) {
+    const q = p.show; if (this.g.over) return false;
+    if (p.mode === 'wreck') { if (!(q?.wk > 0.05) || this.g.van.s - p.s - q.ws * q.wk > 26) return false; if (!p.ghost) this.wrecks.push(p); return (p.ghost = true); }
+    return q?.on ? (p.ghost = true) : false;
+  }
   /** 演完了，车模还回去 */
   drop(p) { p.show.on = false; if (p.ghost) { p.ghost = false; this.g.police.back(p); } }
-  /** 新来的警车没有备用车模了：从演戏的那几辆里要回来，不在半路上现造 */
-  reclaim(kind) { const p = this.shows.find((q) => q.ghost && q.kind === kind); if (!p) return null; this.drop(p); return this.g.police.pool[kind].pop(); }
+  /** 新来的警车没有备用车模了：先从演戏的里面要回落得最远的那辆。后视镜里还看得清的（24 米内）不给，宁可现造一辆（不到半毫秒），也别让它在人眼前没了 */
+  reclaim(kind) { let b = null, far = this.g.van.s - 24; for (const L of [this.wrecks, this.shows]) for (const p of L) if (p.ghost && p.kind === kind && this.at_(p) < far) { b = p; far = this.at_(p); } if (!b) return null; this.drop(b); return this.g.police.pool[kind].pop(); }
   /** 规则上已经没有、只剩戏的那几辆 */
-  ghosts(dt) { for (const p of this.shows) if (p.ghost && p.show.on) this.g.police._draw(p, dt); }
+  ghosts(dt) {
+    const P = this.g.police, W = this.wrecks; let n = 0; for (const p of this.shows) if (p.ghost && p.show.on) P._draw(p, dt);
+    for (const p of W) { if (!p.ghost) continue; p.tumble(dt); if (this.g.van.s - this.at_(p) > 26) this.drop(p); else { P._draw(p, dt); W[n++] = p; } } W.length = n;
+  }
   /** 画出来的位置离面包车多远（镜头、后视镜、精细度都按它） */
-  at_(p) { return p.show?.on ? Math.max(p.s, p.show.s) : p.s; }
+  at_(p) { const q = p.show; return q?.on ? Math.max(p.s, q.s) : p.mode === 'wreck' && q?.wk > 0.01 ? p.s + q.ws * q.wk : p.s; }
 
   update(dt) {
     if (this.warm > 0) { const g = this.g; g.track.matrix(_m, g.van.s, 0, -4); for (const k of ['grab0', 'grab1', 'grab2', 'grab3', 'grabB', 'grabArm', 'stuckbill', 'wiper', 'cash']) g.dyn.map.get(k)?.push(_m); } // 进场头几帧在路面底下各摆一个：模型和影子的着色器趁黑幕编好，头一次撒才不卡。按“真画了几次”数，不按逻辑步数：慢机器一帧要走好几步

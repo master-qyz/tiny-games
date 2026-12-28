@@ -59,6 +59,7 @@ export class Mirror {
   _pop(k) {
     if (Math.abs(k - this.pk) < 0.004) return; this.pk = k; const B = this.base, R = this.rect, E = this.g.engine, z = 1 + k * clamp(Math.min((E.w - 14) / (B.w + 6) - 1, (E.h - 430) / 1000), 0, 0.36), next = this.frame.nextElementSibling; // 屏幕矮就少鼓，字条不能让到车身上去
     this.frame.style.scale = z > 1.001 ? z.toFixed(4) : ''; if (next) { next.style.translate = z > 1.001 ? `0 ${((B.h + 6) * (z - 1)).toFixed(1)}px` : ''; next.style.setProperty('--pop', `${(((B.w + 6) * (z - 1)) / 2).toFixed(1)}px`); }
+    if ((this.combo ??= this.frame.parentElement?.querySelector('.eh-combo') || 0)) this.combo.style.translate = z > 1.001 ? `0 ${((B.h + 6) * (z - 1)).toFixed(1)}px` : ''; // “擦车 +$”挂在字条底下，跟着一起让，不然叠上去
     R.w = B.w * z; R.h = B.h * z; R.x = B.x - (R.w - B.w) / 2; R.y = B.y + 3 * (z - 1);
   }
   /** 像素矩形 → 镜头前 0.4 米处的矩形 */

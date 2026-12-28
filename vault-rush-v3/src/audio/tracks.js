@@ -78,11 +78,11 @@ export const TRACKS = {
 
   // ==================== 基地：松弛的 lo-fi 放克 ====================
   hub: {
-    bpm: 82, swing: [16, 0.6], lag: 0.012, tone: 7600, opt: ['gtr'],
+    bpm: 82, swing: [16, 0.6], lag: 0.012, tone: 7600, opt: ['gtr'], layers: [['perc'], ['brass']], // 夜总会二级多一层鼓、三级再多一层铜管（street/scene.js 按店的级别开）
     mix: {
       bass: { v: 0.8 }, drums: { v: 0.6 }, hats: { v: 1.1, p: 0.2 }, perc: { v: 0.65, p: -0.42, s: 0.25 }, noise: { v: 1 },
       rhodes: { v: 0.95, p: -0.12, s: 0.28, trem: 'pan', lo: 52 }, gtr: { v: 0.65, p: 0.36, s: 0.18, wah: [650, 1500], lo: 64 },
-      vibes: { v: 0.95, p: 0.2, s: 0.42, d: 0.2, trem: 'amp', lo: 60 }, flute: { v: 0.8, p: -0.2, s: 0.45, d: 0.18 }, whistle: { v: 0.42, p: 0.05, s: 0.55, d: 0.3 },
+      vibes: { v: 0.95, p: 0.2, s: 0.42, d: 0.2, trem: 'amp', lo: 60 }, flute: { v: 0.8, p: -0.2, s: 0.45, d: 0.18 }, whistle: { v: 0.42, p: 0.05, s: 0.55, d: 0.3 }, brass: { v: 0.5, p: 0.14, s: 0.3, lo: 55 },
     },
     chain: [['A', {}], ['A', { lead: 'vibes:0:1.45' }], ['B', { lead: 'flute:0:1.3' }], ['C', { lead: 'whistle:12', gtr: 1 }], ['A', { lead: 'flute:0:1.3', gtr: 1 }], ['B', { lead: 'vibes:0:1.45', gtr: 1 }], ['C', { gtr: 1 }], ['A', { lead: 'vibes:0:1.45', gtr: 1 }]],
     loop: 1,
@@ -93,6 +93,7 @@ export const TRACKS = {
           D5:3 F5:3 A5:6 C6:2 A5:2 | G5:4 E5:4 F#5:3 Eb5:3 C5:2 | Bb4:2 D5:2 F5:4 A5:4 G5:4 | E5:8 r:8`,
         bass: `F2:5 r:1 C2:2 F2:3 r:1 A2:2 F2:2 | E2:4 r:2 Bb2:2 A2:4 r:2 C#3:2 | D3:4 r:2 A2:2 D2:3 r:1 F2:2 D2:2 | C2:4 r:2 G2:2 F2:4 r:2 A2:2 |
           Bb2:5 r:1 F2:2 Bb1:3 r:1 D2:2 F2:2 | A2:4 r:2 E2:2 D2:4 r:2 F#2:2 | G2:5 r:1 D2:2 G1:3 r:1 Bb1:2 D2:2 | C2:5 r:1 G2:2 C2:2 r:2 D2:2 E2:2`,
+        brass: `r:16 | r:14 *'?:2 | r:16 | r:6 *'?:2 r:8 | r:16 | r:14 *'?:2 | r:16 | r:8 *~?:8`,
         rhodes: `*?:7 r:1 r:2 *?:5 r:1 | *?:7 r:1 *?:7 r:1 | *?:6 r:4 *':2 r:4 | *?:7 r:1 *?:7 r:1 | *?:7 r:3 *?:5 r:1 | *?:7 r:1 *?:7 r:1 | *?:6 r:4 *':2 r:4 | r:2 *?:12 r:2`,
         gtr: `....c......-c... | ....c..-....c.-.`,
         kit: { crackle: 'x...............', kick: 'x......o..x..... | x......o..x..o..', rim: '....x.......x...', hat: 'x.o.x.o.x.o.x.oo', shaker: 'o-x-o-x-o-x-o-x-', ghost: '.......-.-.....- | .........-....--' },
@@ -103,6 +104,7 @@ export const TRACKS = {
           Bb4:3 D5:3 F5:6 G5:2 A5:2 | Bb5:4 A5:4 G5:4 E5:4 | A5:10 r:6 | r:8 G4:2 A4:2 C5:2 E5:2`,
         bass: `Bb1:5 r:1 F2:2 Bb2:3 r:1 A2:2 F2:2 | Eb2:5 r:1 Bb2:2 Eb2:3 r:1 G2:2 Bb2:2 | A2:5 r:1 E2:2 A2:3 r:1 G2:2 E2:2 | D2:5 r:1 A2:2 D2:3 r:1 F#2:2 A2:2 |
           G2:5 r:1 D2:2 G2:3 r:1 F2:2 D2:2 | C2:5 r:1 G2:2 C3:3 r:1 Bb2:2 G2:2 | F2:5 r:1 C3:2 F2:3 r:1 A2:2 C3:2 | C3:4 r:2 G2:2 E2:2 r:2 C2:2 E2:2`,
+        brass: `r:16 | r:6 *'?:2 r:8 | r:16 | r:8 *~?:8 | r:16 | r:6 *'?:2 r:8 | *~?:12 r:4 | r:10 *'?:2 r:4`,
         rhodes: `*?:6 r:2 *':2 r:2 *?:3 r:1 | r:2 *?:8 r:6`,
         gtr: `....c......-c... | ....c..-....c.-.`,
         kit: { crackle: 'x...............', kick: 'x......o..x..... | x..o......x..o..', rim: '....x.......x...', hat: 'x.o.x.o.x.o.x.oo', shaker: 'o-x-o-x-o-x-o-x-', conga: '......o.......oo', tumba: '..........o.....' },
@@ -113,6 +115,7 @@ export const TRACKS = {
           D5:3 F5:3 A5:6 G5:2 F5:2 | E5:3 G5:3 C6:6 A5:4 | Bb5:4 A5:2 G5:2 F5:4 D5:4 | E5:10 r:6`,
         bass: `D2:3 r:1 D2:1 r:3 F2:2 G2:2 A2:2 C3:2 | G2:3 r:1 G2:1 r:3 F2:2 D2:2 B1:2 C2:2 | D2:3 r:1 D2:1 r:3 F2:2 G2:2 A2:2 C3:2 | G2:3 r:1 G2:1 r:3 B2:2 A2:2 G2:2 F2:2 |
           Bb1:5 r:1 F2:2 Bb2:3 r:1 A2:2 F2:2 | A2:5 r:1 E2:2 A2:3 r:1 C3:2 A2:2 | G2:5 r:1 D2:2 G2:3 r:1 Bb2:2 D3:2 | C3:4 r:2 G2:2 E2:2 r:2 C2:2 E2:2`,
+        brass: `r:10 *'?:2 r:4 | r:16`,
         rhodes: `*?:3 r:3 *':2 r:2 *?:4 r:2 | r:2 *?:4 r:4 *':2 r:4`,
         gtr: `....c..x....c.-. | ....c..x..c...-.`,
         kit: { crackle: 'x...............', kick: 'X..o..x...x..... | X..o..x....x..o.', snare: '....o.......o...', rim: '....x.......x...', hat: 'x.o.x.o.x.o.x.oo', shaker: 'o-x-o-x-o-x-o-x-', conga: '..o...x...o...x.', tumba: '.........x......' },

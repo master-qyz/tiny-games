@@ -1,5 +1,5 @@
 // 老街的自动试玩：照人那样点，一段一段对数。司机在 tools/bots/street.js。
-//   node tools/bot-street.mjs [line,pay,cap,resume,skip,gear,talk|all] [--how=tap|keys|pad] [--lang=en] [--view=deck|ipadl|ip13] [--shots=目录] [--soon] [--v]
+//   node tools/bot-street.mjs [line,pay,cap,resume,skip,gear,guide,talk|all] [--how=tap|keys|pad] [--lang=en] [--view=deck|ipadl|ip13] [--shots=目录] [--soon] [--v]
 //   line    新存档整条线：标题 → 开场（点掉）→ 第一单 → 撤离 → 小票 → 点灯 → 投一袋 → 行动页 → 第二单进门
 //   watch   同上但开场看完，量它几秒
 //   pay     老街页按票根付一次；付完当场见架子，打一单回来揭幕；被抓也揭
@@ -8,6 +8,7 @@
 //   skip    回街一口气跳完，终点和看完一样
 //   gear    装备、货车一级一级买到顶，技能点花光；车库里每级都有那个部件
 //   pages   七页都打得开，收起来再打开，点门牌停在那一行
+//   guide   新存档头两次回街照着手指按：按下去买到的一定是气泡里说的那一样；演着、小票开着的时候不亮
 //   talk    街上每个人都点得出话，没有一句数落玩家的
 // --soon：不放开“没做好”的名单，照玩家现在下载到的样子跑（line 用）。退出码 0 = 全过
 import { join, resolve } from 'node:path';
@@ -74,6 +75,22 @@ const P = {
   async pages(c) {
     await c.dress(RICH); const r = await c.st(async () => { const u = __street, S = __vr.cur, out = []; for (const k of ['job', 'gear', 'van', 'skill', 'kit', 'street', 'trophy']) { const q = await u.tab(k); out.push([k, q === true && S.page === k && !!document.querySelector('.p-head h1')?.textContent]); } await u.shut(); const shut = !S.page && document.querySelector('.hub').classList.contains('shut'); await u.reach('barber'); await u.run(.6); return { out, shut, page: S.page, id: S.pane?.id }; });
     c.ok(r.out.every((x) => x[1]), '七页都打得开', r.out); c.ok(r.shut, '面板收得起来', r); c.ok(r.page === 'street' && r.id === 'barber', '点理发店 → 停在那一行', r);
+  },
+  async guide(c) {
+    await c.fresh(); await c.st(() => __street.title({ watch: false })); const said = new Set();
+    for (let n = 1; n <= 2; n++) {
+      const j = await c.job(); c.ok(j.at === 'street' && !j.err.length, `第 ${n} 单打完`, j); const early = await c.st(() => __vr.cur.hud.guide.on); c.ok(!early, '小票开着的时候不亮'); const h = await c.st(() => __street.home()); c.ok(h.mode === 'free' && !h.bad.length, '回街演完', h);
+      const r = await c.st(async () => {
+        const u = __street, out = [], V = __vr, st = () => { const d = V.state.d; return { ...Object.fromEntries(Object.entries(d.gear).map(([k, v]) => ['gear:' + k, v])), ...Object.fromEntries(Object.entries(d.tal).map(([k, v]) => ['tal:' + k, v])), ...Object.fromEntries(d.street.build.map((b) => [`${b.k}:${b.id}`, 1])) }; };
+        for (let i = 0; i < 16 && V.name === 'street' && !V.switching; i++) {
+          const S = V.cur; for (let k = 0; k < 90 && !S.hud.guide.on; k++) await u.run(.1); const G = S.hud.guide; if (!G.on) break; await u.run(.4); await new Promise((r) => setTimeout(r, 120)); for (const x of document.getAnimations()) if (x.effect?.getTiming().iterations !== Infinity) try { x.finish(); } catch { /* 停着的不管 */ } /* 亮框是滑过去的，等它停稳再按 */ await u.run(.05); const now = { ...G.now }, page = S.page, t = document.querySelector('.gd-tip b').textContent, q = document.querySelector('.gd-dim').getBoundingClientRect(), c = Math.min(innerHeight - 4, q.top + q.height * .5); // 票据那种长条：手指在右边的票根上
+          let b = document.elementFromPoint(q.right - Math.min(50, q.width / 2), c)?.closest('button'); if (!b) { out.push([now.id, '手指底下没有按钮', t]); if (now.id === 'kit' && page === 'kit') { await u.tab('job'); out.pop(); out.push([now.id, 'ok', t]); continue; } break; }
+          const a = st(), go = now.id === 'go' && page === 'job', r0 = go ? await u.depart(0) : await u.press(b, .6), z = go ? a : st(), got = Object.keys(z).filter((k) => (z[k] || 0) > (a[k] || 0)); out.push([now.id, got.length ? (got.length === 1 && got[0] === now.key ? 'ok' : `说的是 ${now.key}，买到 ${got}`) : r0 === true || go ? 'ok' : r0, t, got[0] || b.dataset.focus || b.dataset.tab]); if (go) break; await u.run(.3);
+        } return { out, at: V.name };
+      });
+      for (const x of r.out) said.add(x[0]); c.say(r.out.map((x) => `${x[0]}「${x[2]}」→ ${x[3] || ''}`).join('　')); c.ok(r.out.length && r.out.every((x) => x[1] === 'ok'), `第 ${n} 次回街照着按了 ${r.out.length} 下，说什么买到什么`, r.out); if (r.at !== 'heist') { const g = await c.st(() => __street.depart(0)); c.ok(g === 'heist', '出发', g); }
+    }
+    c.ok(['buy', 'kit', 'go'].every((k) => said.has(k)), `头两次回街教到了：${[...said].join('、')}`); await c.shot('guide');
   },
   async talk(c) {
     await c.dress(RICH); const r = await c.st(async () => { const S = __vr.cur, u = __street, said = []; if (S.page) { S.close(); await u.run(1.5); } /* 面板开着的时候街上的人不接方向键，先收起来 */ for (const n of S.nodes().filter((x) => x.folk)) { S.talk.tap(n.id); await u.run(.2); said.push(document.querySelector('.say span')?.textContent || ''); await u.run(.5); } return { n: S.nodes().filter((x) => x.folk).length, said }; }); c.ok(r.n > 3 && r.said.every(Boolean), `点了 ${r.n} 个人，都有话说`, r);
