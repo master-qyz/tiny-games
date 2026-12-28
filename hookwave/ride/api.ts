@@ -67,7 +67,7 @@ export interface CastState { /** 蓄了几成 0..1 */ k: number; /** 落点 */ x
 export interface Wake { off: number; r: number; on: boolean }
 
 /** 此刻该做什么。机器人照它玩，界面照它画箭头；null 为随便 */
-export interface Want { steer: -1 | 0 | 1 | null; hold: boolean | null; /** 现在松手就是甩 */ whip: boolean; /** 两次闹之间往哪边压最划算（它累得快）。0 是不提示：沙丁不提，下一招前半秒也收掉，免得刚照着压过去又叫人反过来 */ nudge: -1 | 0 | 1 }
+export interface Want { /** 只有要推的时候才是 ±1，一件事里从头到尾不变；0 与 null 都是不用推 */ steer: -1 | 0 | 1 | null; /** 拉扯时永远是真：松手只有一个意思，就是甩 */ hold: boolean | null; /** 现在松手（没按着的话点一下）就是甩 */ whip: boolean; }
 
 export interface RideState {
   t: number; phase: Phase; /** 本阶段已过 */ pt: number;
@@ -76,7 +76,7 @@ export interface RideState {
   /** 蓄力 0..1（dizzy） */ charge: number;
   /** 连环：这条鱼是第几环，从 1 起 */ chain: number;
   /** 只在狂奔（act run 的 go）时有 */ wake: Wake | null;
-  want: Want;
+  /** 正抡着鱼：松手甩中之后那半秒多 */ swing: boolean; want: Want; /** 每一招做对过几回：没做对过的，前兆放得更长，界面教得更细 */ skill: Record<ActId, number>;
   /** 世界快慢，主循环拿它乘 dt */ slow: number;
   /** 手里的 */ caught: { id: FishId; len: number; n: number; grade: Grade; score: number; h: number; chain: number; /** 虎口夺食：大鱼已经在底下等着，抢在它前头接到了 */ snatch: boolean; /** 破了自己的纪录：这种鱼最大的一条，或甩得最高 */ record: 'len' | 'high' | null } | null;
   tally: { fish: number; score: number; high: number; chain: number; best: Record<FishId, number>; /** 连着几条没落水就接住，跑鱼或弹过就清零，分数跟着涨 */ streak: number; /** 满甩几回 */ full: number; /** 虎口夺食几回 */ snatch: number };

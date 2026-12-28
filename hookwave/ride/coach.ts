@@ -1,32 +1,28 @@
-// 第一条鱼手把手教：到了该动手的那一刻，世界几乎停住，屏幕指着该按的地方，照做了才接着走。
-// 每样只教一回；人已经在做对的事就不打断。规则不知道有它，它只决定世界走多快、界面指着哪儿。
+// 头几回手把手教：到了该动手的那一刻，世界几乎停住，等他照着做。做对过一回，下回只放慢一点；做对两回，再不插手。
+// 人已经在做对的事就不打断。规则不知道有它，它只决定世界走多快；教什么、该怎么做，全听 cue 的。
 import { clamp, damp } from '../src/core/math';
-import type { RideInput, RideState } from './api';
+import type { RideState } from './api';
+import type { Cue, CueId } from './cue';
 
-export type Step = 'cast' | 'pull' | 'steer' | 'whip' | 'charge' | 'toss' | 'ring';
-/** 等人动手时世界走多快 */
-const WAIT = 0.07;
-/** 每一样前后加起来最多停这么久，用完就只留字、不再停：人已经在按、只是没看懂的，停久了会以为卡死 */
-const PATIENCE: Record<Step, number> = { cast: 12, pull: 4, steer: 4, whip: 2.5, charge: 2.5, toss: 2.5, ring: 3 };
+/** 等人动手时世界走多快：没做对过的、做对过一回的 */
+const SLOW = [0.07, 0.38] as const, MAX = [3.6, 1.1] as const;
+/** 会停下来教的几样。每一样前后加起来最多停这么久：人已经在按、只是没看懂的，停久了会以为卡死 */
+const TOTAL: Partial<Record<CueId, number>> = { cast: 14, bite: 3, pull: 5, cut: 8, run: 8, ram: 8, dive: 5, whip: 7, charge: 4, toss: 5, catch: 7 };
 
 export class Coach {
-  on = true; /** 正在教哪一样 */ step: Step | null = null; /** 往哪边压，-1 左 1 右 */ dir = 0; /** 照做了，正接着走 */ doing = false; /** 世界正停着等他 */ waiting = false;
-  private done = new Set<Step>(); private k = 1; private t: Partial<Record<Step, number>> = {}; private held = 0;
-  reset() { this.done.clear(); this.step = null; this.k = 1; this.t = {}; this.held = 0; this.doing = this.waiting = false; }
+  on = true; /** 世界正等着他动手 */ waiting = false; /** 正教着的，没有为空 */ id: CueId | null = null;
+  private n: Partial<Record<CueId, number>> = {}; private t: Partial<Record<CueId, number>> = {}; private now = 0; private was: CueId | '' = ''; private ok = 0; private k = 1;
+  reset() { this.n = {}; this.t = {}; this.now = this.ok = 0; this.was = ''; this.k = 1; this.id = null; this.waiting = false; }
+  /** 这一样做对过几回 */
+  times(id: CueId) { return this.n[id] ?? 0; }
   /** 返回世界走多快 */
-  tick(s: RideState, inp: RideInput, rdt: number): number {
+  tick(s: RideState, c: Cue, rdt: number): number {
     if (!this.on) return 1;
-    const f = s.fish, w = s.want, fight = s.phase === 'fight' && !!f, hold = inp.hold, d = this.done; let step: Step | null = null, ok = false, dir = 0;
-    this.held = fight && hold ? this.held + rdt : 0; if (this.held > 0.8) d.add('pull');
-    if (s.phase === 'cruise' && !d.has('cast') && s.cast.lock >= 0 && s.pt > 0.25) step = 'cast';
-    else if (fight && f.act === 'cut' && !d.has('steer') && (f.phase === 'go' || (f.phase === 'tell' && f.t > 0.12))) { step = 'steer'; dir = -f.side; ok = inp.steer * dir > 0.3; }
-    else if (fight && !d.has('whip') && w.whip && f.flash > 0.5 && (hold || this.step === 'whip')) { step = 'whip'; ok = !hold; }
-    else if (fight && !d.has('pull') && f.act === 'swim' && f.t > 0.15) { step = 'pull'; ok = hold; }
-    else if (s.phase === 'dizzy' && !d.has('toss')) { step = w.whip || (this.step === 'toss' && !hold) ? 'toss' : 'charge'; ok = step === 'toss' ? !hold : hold; }
-    else if (s.phase === 'air' && s.air && !s.air.over && !d.has('ring') && s.tally.fish > 0 && w.steer && s.air.t > 0.3 * s.air.dur) { step = 'ring'; dir = w.steer; ok = inp.steer * dir > 0.3; }
-    // 上一样做完了（或者时机过去了）就不再教
-    if (this.step && step !== this.step && !(this.step === 'pull' && !d.has('pull')) && (this.step !== 'charge' || s.phase !== 'dizzy')) { if (this.step === 'steer' || this.step === 'ring' ? this.doing : true) d.add(this.step); }
-    if (step !== this.step) this.doing = false; this.step = step; this.dir = dir || (step ? this.dir : 0); if (ok) this.doing = true;
-    let wait = false; if (step && !ok) { const t = (this.t[step] ?? 0) + rdt; this.t[step] = t; wait = t < PATIENCE[step]; } this.waiting = wait; this.k = wait ? damp(this.k, WAIT, 16, rdt) : damp(this.k, 1, 10, rdt); return clamp(this.k, WAIT, 1);
+    if (c.id !== this.was) { // 上一样收场了：正照做着、或者那一下按对松对了，算会了一回
+      const w = this.was; if (w && ((this.ok > 0.25 && w !== 'whip' && w !== 'toss') || (w === 'cast' && s.phase === 'cast') || (w === 'whip' && s.swing) || (w === 'toss' && s.phase === 'air'))) this.n[w] = (this.n[w] ?? 0) + 1; this.was = c.id; this.now = this.ok = 0; }
+    if (c.ok) this.ok += rdt; if (c.id === 'pull' && this.ok > 1.2 && !this.n.pull) this.n.pull = 1; // 一直按着拉，不用等它收场
+    const cap = TOTAL[c.id], n = this.times(c.id), ripe = c.id === 'cast' ? s.pt > 0.25 : c.id === 'whip' ? c.k > 0.5 : c.id === 'catch' ? c.k > 0.28 && s.tally.fish > 0 : c.id === 'cut' || c.id === 'run' || c.id === 'ram' || c.id === 'dive' ? s.fish!.phase === 'go' || s.fish!.t > 0.14 : true;
+    this.waiting = !!cap && n < 2 && ripe && !c.ok && this.now < (c.id === 'cast' ? 14 : MAX[n]!) && (this.t[c.id] ?? 0) < cap; this.id = this.waiting ? c.id : null; if (this.waiting) { this.now += rdt; this.t[c.id] = (this.t[c.id] ?? 0) + rdt; }
+    const to = this.waiting ? SLOW[n]! : 1; this.k = damp(this.k, to, this.waiting ? 16 : 10, rdt); return clamp(this.k, SLOW[0], 1);
   }
 }

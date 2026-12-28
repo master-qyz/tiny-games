@@ -11,7 +11,7 @@ const pads = (): readonly (Gamepad | null)[] => { try { return navigator.getGame
 export class Input {
   readonly out: RideInput = { steer: 0, hold: false, cancel: false }; /** 最近用的是哪一种 */ kind: 'key' | 'touch' | 'pad' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'key'; /** 大键最近是用鼠标按的 */ mouse = false; /** 方向用的是箭头键 */ arrows = false;
   /** 触屏摇杆画在哪；null 为没按 */ stick: { x: number; y: number; dx: number } | null = null; onAny: (() => void) | null = null; onKind: (() => void) | null = null;
-  private keys = new Set<string>(); /** 鼠标、左手、右手各是哪个指针，没按着是 null。编号不能拿来比大小：iPad、iPhone 给的常常是负数 */ private click: number | null = null; private left: number | null = null; private right: number | null = null; private drag = { x: 0, dx: 0 }; private steered = -1e9; private padWas = false; private wait = false;
+  private keys = new Set<string>(); /** 鼠标、左手、右手各是哪个指针，没按着是 null。编号不能拿来比大小：iPad、iPhone 给的常常是负数 */ private click: number | null = null; private left: number | null = null; private right: number | null = null; private drag = { x: 0, dx: 0 }; private steered = -1e9; private padWas = false; private wait = false; /** 右手那根指头是不是落在画出来的大键上 */ private onKey = false;
   /** 大键此刻按没按、还没报给规则的那几次变化、刚才是不是被迫松的手 */ private down = false; private edges: boolean[] = []; private cancel = false; /** 鼠标是在按钮上按下去的，拖到海面上也不算 */ private onUi = false;
   /** 左手刚按下的那一刻：没拖动就抬起来，是冲着鱼点的，也算按了一下大键 */ private poke = { t: 0, x: 0, y: 0 }; /** 右边那个大键他自己按过没有。没按过的人，一根指头按住左边（按住那条鱼）不动，也当他在拉；按过了就各管各的 */ private handy = false; private press = false;
   /** 每个手柄的摇杆平时停在哪儿：旧手柄会漂，只有明显离开了那儿才算有人在推 */ private rest = new Map<number, number>();
@@ -26,11 +26,16 @@ export class Input {
     const drop = () => this.drop(); on('blur', drop); on('pagehide', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); }); document.addEventListener('freeze', drop);
     // 不设它，浏览器会把拖动当成滚屏抢走
     el.style.touchAction = 'none';
+    // 苹果的「点一下再按住」会冒出选字用的放大镜，只有在 touchstart 上拦才拦得住；按钮要放行，不然点不动
+    el.addEventListener('touchstart', (e) => { if (!ui(e)) e.preventDefault(); }, { passive: false });
     // 苹果电脑上 Ctrl 加点击也是右键，之后左键抬起来不一定报，只好当它松了；别的时候左键还按着就不许动它
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!(e.buttons & 1) || e.ctrlKey) { this.click = null; this.mark(); } }); for (const k of ['gesturestart', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(k, (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
       if ((this.onUi = !!ui(e))) return; e.preventDefault(); focus(); const m = e.pointerType === 'mouse'; if (m && e.button !== 0) return; this.use(m ? 'key' : 'touch', m); try { el.setPointerCapture(e.pointerId); } catch { /* 指头已经抬起 */ }
-      if (m) { this.click = e.pointerId; this.drag.x = e.clientX; this.drag.dx = 0; } else if (e.clientX < innerWidth * 0.5 && this.left === null) { this.left = e.pointerId; this.stick = { x: e.clientX, y: e.clientY, dx: 0 }; this.poke = { t: performance.now(), x: e.clientX, y: e.clientY }; } else if (this.right === null) { this.right = e.pointerId; this.handy = true; } this.mark();
+      if (m) { this.click = e.pointerId; this.drag.x = e.clientX; this.drag.dx = 0; } 
+      // 手掌、扶着平板的手指常常先搁在屏幕上：后来的指头接管，不能因为已经有一根按着就不理。右边以落在大键上的那根为准，左边正推着方向的不让
+      else if (e.clientX < innerWidth * 0.5) { if (this.left === null || Math.abs(this.stick?.dx ?? 0) < 0.12) { this.left = e.pointerId; this.stick = { x: e.clientX, y: e.clientY, dx: 0 }; this.poke = { t: this.wait ? -1e9 : performance.now(), x: e.clientX, y: e.clientY }; } }
+      else { const on = innerWidth - e.clientX < 220 && innerHeight - e.clientY < 230; if (this.right === null || on || !this.onKey) { this.right = e.pointerId; this.onKey = on; if (!this.wait) this.handy = true; } } this.mark();
     });
     el.addEventListener('pointermove', (e) => {
       // 一个鼠标键按着时，再按、再抬别的键都只报「移动」：左键到底按没按，以 buttons 为准
@@ -41,7 +46,7 @@ export class Input {
     });
     // 页面嵌在别人的框里时，上面拦掉了默认动作，浏览器就不把键盘焦点交进来：按键全没反应，按空格滚的是外面那页。所以按下、抬起都自己要一次（触屏要到抬手才给）
     // 触屏默认由起点元素收着，改到这里收时起点会先报一次「丢了」，那次不算
-    const up = (e: PointerEvent) => { focus(); this.onUi = false; if (e.pointerId === this.click) this.click = null; if (e.pointerId === this.left) { this.left = null; this.stick = null; const q = this.poke; if (e.type === 'pointerup' && !this.down && performance.now() - q.t < 280 && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) this.edges.push(true, false); } if (e.pointerId === this.right) this.right = null; this.mark(); }; on('pointerup', up); on('pointercancel', up); el.addEventListener('lostpointercapture', (e) => { if (e.target !== el || el.hasPointerCapture(e.pointerId)) return; if (e.pointerType === 'mouse' && e.buttons & 1) { try { el.setPointerCapture(e.pointerId); } catch { /* 已经不在了 */ } } else up(e); }); // 左键没松、只是右键抬了一下，浏览器也会报「丢了」
+    const up = (e: PointerEvent) => { focus(); this.onUi = false; if (e.type === 'pointercancel' && this.down && (e.pointerId === this.right || (this.press && e.pointerId === this.left))) { this.cancel = true; this.edges.length = 0; this.down = this.press = false; } /* 系统手势抢走的指头，不是他自己松的 */ if (e.pointerId === this.click) this.click = null; if (e.pointerId === this.left) { this.left = null; this.stick = null; const q = this.poke; if (e.type === 'pointerup' && !this.down && performance.now() - q.t < 280 && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) this.edges.push(true, false); } if (e.pointerId === this.right) this.right = null; this.mark(); }; on('pointerup', up); on('pointercancel', up); el.addEventListener('lostpointercapture', (e) => { if (e.target !== el || el.hasPointerCapture(e.pointerId)) return; if (e.pointerType === 'mouse' && e.buttons & 1) { try { el.setPointerCapture(e.pointerId); } catch { /* 已经不在了 */ } } else up(e); }); // 左键没松、只是右键抬了一下，浏览器也会报「丢了」
     // 有的手机会漏掉抬手的指针事件：屏幕上一根手指都没有了，就是全松开
     const none = (e: TouchEvent) => { if (!e.touches.length) { this.left = this.right = null; this.stick = null; this.mark(); } }; for (const k of ['touchend', 'touchcancel'] as const) window.addEventListener(k, none, { passive: true });
   }

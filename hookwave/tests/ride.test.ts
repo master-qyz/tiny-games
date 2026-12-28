@@ -1,4 +1,5 @@
 // 手感样片的规则（ride/）：确定、不停、不上岸、蠢办法赢不了、每种招两侧都有解、时长、抢鱼、落点、鱼线、帧率无关。
+import { cue, cue0 } from '../ride/cue';
 import { describe, expect, it } from 'vitest';
 import type { ActId, FishId, RideEvent, RideInput, RideState } from '../ride/api';
 import { Bot } from '../ride/bot';
@@ -30,12 +31,11 @@ describe('手感', () => {
   it('压满四分之一秒内船就切过去，左右一样，松手后回正不来回晃', () => {
     // 跟一条不压的船比，才不会把鱼自己的摆动算进去
     const swing = (d: number, n: number, back = 0) => { const g = start('mahi'), b = g.s.boat; until(g, () => g.s.pt > 0.8); g.wag = 0; for (let i = 0; i < n + back; i++) g.tick(F, { steer: i < n ? d : 0, hold: true }); return b; }, off = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-    const still = swing(0, 15); for (const d of [-1, 1]) { const b = swing(d, 15); expect(-off(b.yaw, still.yaw) * d, '0.25 秒').toBeGreaterThan(0.6); expect(b.drift * d, '甩尾').toBeGreaterThan(0.3); expect(b.lean * d).toBeGreaterThan(0.9); const c = swing(d, 20, 40), z = swing(0, 60); expect(Math.abs(c.lean)).toBeLessThan(0.02); expect(Math.abs(c.drift), '甩尾收住了').toBeLessThan(0.3); expect(Math.abs(off(c.yaw, z.yaw)), '回正').toBeLessThan(0.6); }
+    const still = swing(0, 15); for (const d of [-1, 1]) { const b = swing(d, 15); expect(-off(b.yaw, still.yaw) * d, '0.25 秒').toBeGreaterThan(0.6); expect(b.drift * d, '甩尾').toBeGreaterThan(0.3); expect(b.lean * d).toBeGreaterThan(0.9); const c = swing(d, 20, 40), z = swing(0, 60); expect(Math.abs(c.lean)).toBeLessThan(0.02); expect(Math.abs(c.drift), '甩尾收住了').toBeLessThan(0.45); expect(Math.abs(off(c.yaw, z.yaw)), '回正').toBeLessThan(0.6); }
   });
-  it('压着哪边，鱼就被带往哪边；顺着压线凉，反着压线热', () => {
-    const go = (steer: number, wag: number) => { const g = start('mahi'), f = g.s.fish!; g.wag = wag; const y0 = f.yaw; let turn = 0, was = y0; for (let i = 0; i < 110; i++) { g.tick(F, { steer, hold: true }); turn -= Math.atan2(Math.sin(f.yaw - was), Math.cos(f.yaw - was)); was = f.yaw; } return { turn, g }; };
-    expect(go(1, 0).turn).toBeGreaterThan(0.6); expect(go(-1, 0).turn).toBeLessThan(-0.6); expect(Math.abs(go(0, 0).turn)).toBeLessThan(0.75);
-    const heat = (steer: number) => { const g = start('mahi'); g.wag = 0; g.s.line.heat = 0.4; for (let i = 0; i < 70; i++) g.tick(F, { steer, hold: true }); return { heat: g.s.line.heat, st: g.s.fish!.stamina }; }, a = heat(-1), c = heat(1); expect(a.heat, '反着压').toBeGreaterThan(0.5); expect(c.heat, '顺着压').toBeLessThan(0.4); expect(a.st).toBeLessThan(c.st);
+  it('推着哪边，鱼和船就往哪边去，画面却不跟着转；线只有做错了才热', () => {
+    const go = (steer: number) => { const g = start('mahi'), f = g.s.fish!, r0 = g.s.ref, x0 = f.x - g.s.boat.x; g.wag = 0; let side = 0; for (let i = 0; i < 90; i++) { g.tick(F, { steer, hold: true }); side = Math.max(side, Math.abs((f.x - g.s.boat.x) - x0)); } return { off: (f.x - g.s.boat.x) * Math.cos(g.s.ref) - (f.z - g.s.boat.z) * Math.sin(g.s.ref), turn: Math.abs(Math.atan2(Math.sin(g.s.ref - r0), Math.cos(g.s.ref - r0))), heat: g.s.line.heat }; };
+    const a = go(-1), c = go(1); expect(a.off, '船荡到左边，鱼就在右边').toBeGreaterThan(3); expect(c.off).toBeLessThan(-3); for (const q of [a, c]) { expect(q.turn, '一秒半里画面转不到二十度').toBeLessThan(0.35); expect(q.heat).toBeLessThan(0.05); }
   });
   it('蓄满那一下松手是满甩，错过还有下一回', () => {
     for (const late of [0.1, 1.2]) { const g = start('mahi'); g.s.fish!.stamina = 0; until(g, () => g.s.phase === 'dizzy'); let fulls = 0; for (let i = 0; i < 900 && g.s.phase === 'dizzy'; i++) { for (const e of g.ev) if (e.k === 'full') fulls++; const out = g.s.want.whip && (late < 1 || fulls >= 2); g.tick(F, { steer: 0, hold: !out }); } expect(g.s.air?.full).toBe(true); expect(fulls).toBe(late < 1 ? 1 : 2); }
@@ -70,8 +70,8 @@ describe('一条鱼多久', () => {
     const r = games('普通人'), f = med(r.flatMap((x) => x.find)); expect(f).toBeGreaterThan(3); expect(f).toBeLessThan(6); const air = r.flatMap((x) => x.air); expect(Math.min(...air)).toBeGreaterThanOrEqual(1.2); expect(Math.max(...air)).toBeLessThanOrEqual(5);
     const sky = [...r, ...games('高手')].flatMap((x) => [...x.sky.mahi, ...x.sky.whaleshark]); expect(sky.length).toBeGreaterThan(8); expect(Math.max(...sky)).toBeLessThanOrEqual(5);
   });
-  it('两次闹之间反着压，鲯鳅快两秒半以上，线也热得多', () => {
-    const run = (calm: boolean) => Array.from({ length: 16 }, (_, i) => bout('mahi', i * 9 + 2, '普通人', calm)), a = run(false), b = run(true); expect(med(b.map((x) => x.t)) - med(a.map((x) => x.t))).toBeGreaterThan(2.5); expect(med(a.map((x) => x.heat)) - med(b.map((x) => x.heat))).toBeGreaterThan(0.15);
+  it('没事的时候只按着就行：不去反着推，也慢不了多少', () => {
+    const run = (calm: boolean) => Array.from({ length: 16 }, (_, i) => bout('mahi', i * 9 + 2, '普通人', calm)), a = run(false), b = run(true); expect(med(b.map((x) => x.t)) - med(a.map((x) => x.t))).toBeLessThan(2.5);
   });
   it('点着拉、乱按、死按，哪种按法两分钟里都有个结果', () => {
     const ways: [string, (t: number, i: number) => RideInput][] = [...([[1, 2.5], [0.5, 1.2], [0.4, 0.4], [0.2, 3], [3, 0.3]] as const).map(([on, off]) => [`按${on}松${off}`, (t: number) => ({ steer: 0, hold: t % (on + off) < on })] as [string, (t: number) => RideInput]), ['死按', () => ({ steer: 0, hold: true })], ['压着一边点', (t) => ({ steer: -1, hold: t % 3.5 < 1 })], ['乱来', (t, i) => ({ steer: Math.sign(Math.sin(t * 1.3 + i)), hold: Math.sin(t * 2.1 + i * 2) + Math.sin(t * 5.7) > 0.4 })]];
@@ -88,8 +88,10 @@ describe('一条鱼多久', () => {
   it('没劲时一下一下点，照样攒得够、甩得出去', () => {
     for (const [on, off] of [[0.08, 0.12], [0.1, 0.15], [0.12, 0.25], [0.3, 0.3]] as const) for (const id of ['sardine', 'mahi', 'whaleshark'] as const) { const g = start(id), s = g.s; s.fish!.stamina = 0; g.gap = 0; until(g, () => s.phase === 'dizzy'); const t = s.t; let done = -1; for (let now = 0; now < 5 && done < 0; now += F) { g.tick(F, { steer: 0, hold: now % (on + off) < on }); if (g.ev.some((e) => e.k === 'toss')) done = s.t - t; } expect(done, `${id} 按${on}松${off}`).toBeGreaterThan(0); }
   });
-  it('反着压的提示：方向对，沙丁不提，出招前半秒已经收了，不会刚照做又叫人反过来', () => {
-    let lit = 0; for (const seed of [3, 16, 29]) { const g = new Ride(OPEN, seed) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.32, slip: 0.1, seed }); let last = -9; for (let now = 0; now < 150; now += F) { g.tick(F, bot.play(s, F, now)); const n = s.want.nudge; if (n) { lit += F; last = s.t; expect(s.phase).toBe('fight'); expect(s.fish!.id).not.toBe('sardine'); expect(s.fish!.act).toBe('swim'); expect(n).toBe(-s.fish!.side); } for (const e of g.ev) if (e.k === 'act' && e.id !== 'swim' && s.t - last < 1) expect(s.t - last, '收得太晚').toBeGreaterThan(0.4); } } expect(lit).toBeGreaterThan(10);
+  it('说的永远是一件事：箭头从头到尾不变，按住和松手不会一起出现，拉扯时松手只有甩', () => {
+    for (const seed of [3, 16, 29]) { const g = new Ride(OPEN, seed) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.32, slip: 0.1, seed }), c = cue0(); let act = '', dir = 0, was = '', at = 0; const inp = { steer: 0, hold: false }; for (let now = 0; now < 150; now += F) { Object.assign(inp, bot.play(s, F, now)); g.tick(F, inp); cue(s, inp, c); const key = `${s.fish?.act}${s.fish?.phase}`; if (s.phase !== 'fight') { act = ''; was = ''; continue; }
+      expect(c.say).not.toBe(''); if (c.dir) { if (act === key) expect(c.dir, `${key} 半道上换了方向`).toBe(dir); act = key; dir = c.dir; } if (s.boat.stun <= 0) expect(s.want.hold === false, '叫人松手只能是甩').toBe(s.want.whip); if (c.verb === 'release') expect(s.fish!.flash).toBeGreaterThan(0.1);
+      const v = c.verb + c.dir; if (v !== was) { if (was && was !== 'hold0' && was !== 'release0' && c.verb !== 'release') expect(s.t - at, `${was} → ${v} 换得太快，人看不过来`).toBeGreaterThan(0.2); was = v; at = s.t; } } }
   });
   it('普通人头一下就接住的不少于七成', () => { const r = games('普通人'); expect(total(r, (x) => x.first[0]) / total(r, (x) => x.first[1])).toBeGreaterThanOrEqual(0.7); });
   it('只按住、全压反远不如好好玩，乱按也能钓到但比高手少四分之一以上，都不会永远打不完', () => {

@@ -11,6 +11,7 @@ import type { RideInput, World } from './api';
 import type { LandView } from '../src/render/land/index';
 import { Bot } from './bot';
 import { Coach } from './coach';
+import { cue, cue0 } from './cue';
 import { RideCam, type CamWorld, type Subject } from './cam';
 import { Hud } from './hud';
 import { Input } from './input';
@@ -51,7 +52,7 @@ const KEEP: Record<string, number> = { kite: 78, party: 60, sail: 50, dolphin: 2
 
 class Play {
   st!: Stage; ride!: Ride; view!: RideView; cam = new RideCam(); hud!: Hud; paint!: Paint; input!: Input; sound = new Sound(); perf!: Perf; bot: Bot | null = null; live = false; /** 由脚本推帧 */ manual = Q.has('manual'); now = 0; rdt = 0; world!: World;
-  private last = 0; private lost = false; private asp = 0; private sub: Subject = { boat: v3(), head: v3(), tip: v3(), bow: v3(), stern: v3(), port: v3(), star: v3(), fish: false, body: v3(), nose: v3(), tail: v3(), tight: false, aux: v3(), auxR: 0, auxK: 0, ring: 0, extra: [], extraN: 0 }; private inp: RideInput = { steer: 0, hold: false }; private eye!: CamWorld;
+  private job = cue0(); private last = 0; private lost = false; private asp = 0; private sub: Subject = { boat: v3(), head: v3(), tip: v3(), bow: v3(), stern: v3(), port: v3(), star: v3(), fish: false, body: v3(), nose: v3(), tail: v3(), tight: false, aux: v3(), auxR: 0, auxK: 0, ring: 0, extra: [], extraN: 0 }; private inp: RideInput = { steer: 0, hold: false }; private eye!: CamWorld;
   /** 返回假：载入途中显卡就断了，已经在重开，别再往下走 */
   async start(set: (k: number) => void): Promise<boolean> {
     const canvas = $<HTMLCanvasElement>('gl'); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.drop(); }); // 载入时最吃内存，手机多半就断在这会儿，所以一拿到画布就盯着
@@ -66,11 +67,15 @@ class Play {
     this.eye = { sea: st.seaAt, ground: (x, z) => Math.max(st.land.heightAt(x, z), 5 - Math.max(0, dock(x, z))), rock: (x, z, r) => (dock(x, z) < r ? { x: 0, z: 0 } : st.land.collide(x, z, r)) }; this.reset(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1)); this.view = new RideView(st); this.view.warm(); st.warm(); set(0.95); await tick(); if (this.lost) return false;
     const pref = Prefs.read(); this.cam.steady = pref.steady; this.sound.mute(pref.mute); this.knobs(pref); /* 先摆好开关再接线，跟着系统来的那一下就不会被当成玩家自己选的记下来 */ this.hud.onSteady = (v) => { this.cam.steady = v; Prefs.write({ steady: v }); }; this.hud.onMute = (v) => { this.sound.mute(v); Prefs.write({ mute: v }); }; this.input.onAny = () => { this.sound.unlock(); if (this.ready) this.hud.begin(); }; this.hud.onStart = () => { this.live = true; };
     st.engine.addPre(-1000, (f) => this.frame(f)); st.sky.settle(); for (let i = 0; i < 3; i++) { this.step(1 / 30); await tick(); if (this.lost) return false; } this.ready = true; if (past.tally && Date.now() - past.at < 3e5) { Object.assign(this.ride.s.tally, past.tally); Lost.write({ n: past.n, at: past.at }); }
-    const back = () => { this.last = performance.now(); this.perf.rest(2); }; document.addEventListener('visibilitychange', () => { if (!document.hidden) back(); }); addEventListener('pageshow', back); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); return true;
+    const back = () => { this.last = performance.now(); this.perf.rest(2); void this.fresh(); }; void this.fresh(); document.addEventListener('visibilitychange', () => { if (!document.hidden) back(); }); addEventListener('pageshow', back); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); return true;
   }
   ready = false; /** 港口那几块，量具也看 */ ports: Port[] = [];
   /** 换画质要重编着色器，会卡一下：没开始，或者巡航着、手没按着、眼前没有鱼，才换 */
   private idle() { const s = this.ride?.s, b = s?.boat; return !this.live || !s || (s.phase === 'cruise' && s.pt > 0.6 && !this.inp.hold && s.cast.lock < 0 && !s.shades.some((q) => Math.hypot(q.x - b!.x, q.z - b!.z) < 34)); }
+  /** 平板切回标签页时常常原样恢复旧页面，新版上线了他也看不见。回到前台就问一声网页有没有更新，有就趁没在钓鱼时重开；分数带过去。每一版只重开一次，免得缓存没过期时来回刷 */
+  private async fresh() {
+    try { const r = await fetch(location.href, { method: 'HEAD', cache: 'no-store' }), at = r.headers.get('last-modified'); if (!r.ok || !at || Date.parse(at) < Date.parse(document.lastModified) + 3000 || sessionStorage.getItem('ride.v') === at || !this.idle() || this.manual) return; sessionStorage.setItem('ride.v', at); Lost.write({ n: 0, at: Date.now(), tally: this.ride.s.tally }); location.reload(); } catch { /* 问不到就算了 */ }
+  }
   /** 菜单里两个开关的样子跟上记下来的设置。开关只有点得动这一个口子，就替人点一下 */
   private knobs(v: { steady: boolean; mute: boolean }) { for (const e of this.hud.root.querySelectorAll<HTMLElement>('[role=switch]')) { const on = /稳镜头/.test(e.textContent ?? '') ? v.steady : /静音/.test(e.textContent ?? '') ? v.mute : null; if (on !== null && (e.getAttribute('aria-checked') === 'true') !== on) e.click(); } }
   get down() { return this.lost; }
@@ -83,8 +88,8 @@ class Play {
   private loop = (ms: number) => { requestAnimationFrame(this.loop); const d = ms - this.last; this.last = ms; if (this.manual || this.lost || document.hidden) return; this.step(clamp(d / 1000, 0.001, 0.1)); this.perf.frame(d); }; // 一帧顶多走十分之一秒：再慢的机器也只是变慢，不会瞬移
   /** 推进一帧，脚本也用它。inp 省略时读键鼠或机器人 */
   step(rdt: number, inp?: RideInput) {
-    this.rdt = rdt; this.now += rdt; const real = this.input.poll(); { const o = inp ?? (!this.live ? null : this.bot ? this.bot.play(this.ride.s, rdt, this.now) : real); this.inp.steer = o ? o.steer * this.cam.steer() : 0; this.inp.hold = !!o?.hold; this.inp.cancel = !!o?.cancel; if (o && o !== real) { real.steer = o.steer; real.hold = o.hold; } /* 机器人与脚本按的键也写回输入：键帽、「按住」那几样照着亮，截图才和真人看到的一样 */ if (o && (o.hold || Math.abs(o.steer) > 0.5) && !this.bot) this.cam.hurry(); } // 镜头还绕在船前时左右是反的，先不听方向
-    const dt = this.ride.tick(rdt * (this.live && this.hud.coach ? this.hud.coach.tick(this.ride.s, this.inp, rdt) : 1), this.inp), s = this.ride.s; for (const e of this.ride.ev) { this.view?.event(e, s); this.hud.event(e, s); this.sound.event(e, s); this.cam.event(e, s); this.shake(e.k, s.fish?.draw ?? 1); }
+    this.rdt = rdt; this.now += rdt; const real = this.input.poll(); { const o = inp ?? (!this.live ? null : this.bot ? this.bot.play(this.ride.s, rdt, this.now) : real); this.inp.steer = o ? o.steer : 0; this.inp.hold = !!o?.hold; this.inp.cancel = !!o?.cancel; if (o && o !== real) { real.steer = o.steer; real.hold = o.hold; } /* 机器人与脚本按的键也写回输入：键帽、「按住」那几样照着亮，截图才和真人看到的一样 */ if (o && (o.hold || Math.abs(o.steer) > 0.5) && !this.bot) this.cam.hurry(); }
+    const dt = this.ride.tick(rdt * (this.live && this.hud.coach ? this.hud.coach.tick(this.ride.s, cue(this.ride.s, this.inp, this.job), rdt) : 1), this.inp), s = this.ride.s; for (const e of this.ride.ev) { this.view?.event(e, s); this.hud.event(e, s); this.sound.event(e, s); this.cam.event(e, s); this.shake(e.k, s.fish?.draw ?? 1); }
     this.st.engine.render(dt); this.paint.frame({ s, cam: this.st.engine.camera, sea: this.st.seaAt, tip: this.st.tip, mouth: this.view.mouth, body: this.view.body, draw: s.fish?.draw ?? 1, rdt, steady: this.cam.steady, head: this.sub.head, pose: this.st.pose }); this.hud.frame(s, rdt); this.sound.frame(s, this.st.env.s);
   }
   private shake(k: string, size: number) { const v = ({ ram: 0.9, over: 0.7, slam: 0.45 + size * 0.03, wave: 1, catch: 0.45, toss: 0.5, bump: 0.4, steal: 0.7, land: 0.2, boost: 0.3, whip: 0.25, win: 0.2 } as Record<string, number>)[k]; if (v) this.cam.kick(v); }

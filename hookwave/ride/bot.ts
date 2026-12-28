@@ -18,8 +18,8 @@ export class Bot {
     // 换一招就重新拿一次主意：可能走神，也可能压反
     const key = `${s.phase}/${f?.act}/${f?.phase}/${f?.act === 'swim' ? 0 : f?.side}`; if (key !== this.key) { this.key = key; this.bad = this.rng.chance(this.o.slip) ? 0.5 + this.rng.next() * 0.7 : 0; this.astray = this.bad && this.rng.chance(0.3) ? -1 : 0; this.late = -1; }
     this.bad -= dt; let steer: number = w.steer ?? 0, hold = w.hold ?? this.out.hold; const up = (f?.flash ?? 0) > this.flash; this.flash = f?.flash ?? 0;
-    // 两次闹之间：手熟的会反着压去磨它，线热了再顺着让一让；新手只顾着拉
-    if (s.phase === 'fight' && f?.act === 'swim' && w.steer === null && r < 0.45) steer = s.line.heat < 0.5 ? -f.side : s.line.heat > 0.68 ? f.side : 0;
+    // 两次闹之间：手熟的会反着压去磨它，别人只顾着拉
+    if (s.phase === 'fight' && f?.act === 'swim' && w.steer === null && r < 0.25) steer = -f.side;
     // 蓄满看得见是怎么涨上来的，手会提前准备，只差一点点；手慢的就松在它落下去的时候
     if (s.phase === 'dizzy') { if (w.whip && this.late < 0) this.late = now + r * 0.45 + this.rng.next() * r * 1.3; hold = this.late < 0 || now < this.late; this.q.length = 0; this.out = { steer, hold }; return this.out; }
     if (w.whip && !(r < 0.25 && up && this.flash < 0.7)) { hold = false; this.letGo = now + 0.12; } else if (w.whip) hold = true; else if (now < this.letGo) hold = false;
