@@ -16,7 +16,7 @@ export default class Score {
     S.bus.on('loaded', (c) => this._count(c)); S.bus.on('miss', () => this._miss());
   }
   build() {
-    const S = this.S, o = (this.o = scoreboard()); onRoof(S, o, 0.2, 0.5); wear(S.player.ch, 'chest', scorePin(), { x: 0.09, y: 0.12, z: 0.2, rx: -0.12 });
+    const S = this.S, o = (this.o = scoreboard()); onRoof(S, o, 0.2, 0.5); wear(S.player.ch, 'chest', scorePin(), { x: 0.09, y: 0.12, z: S.run.kit.has.uniform ? 0.235 : 0.2, rx: -0.12 });
     S.warm.push(o); for (let i = 0; i < 10; i++) scoreDigit(i); // 十张数字牌先造好，翻牌时只换几何体
   }
   hud() { this.chip = this.S.hud.chip({ icon: 'score', text: '0', at: 'tl' }); this.chip.on(false); }

@@ -78,6 +78,8 @@ export function mountShell(S) {
     begin() { begin(state.d); lay(); U.refresh(); }, leave() { guide.gone(); next1.el.hidden = true; },
     /** 露出 3D 的屏幕区域（像素），镜头据此构图。量的是摆好以后的位置：面板正滑着的时候量屏幕坐标会量到半路上 */
     freeRect(w, hh) { if (S.mode !== 'free') return null; const t = Math.max(bar.offsetHeight, next1.h), x0 = desk.offsetLeft, y0 = desk.offsetTop; if (w > hh) { const x = x0 + (S.page ? desk.offsetWidth : nav.offsetLeft + nav.offsetWidth); return { x, y: t, w: Math.max(80, w - x), h: hh - t }; } return { x: 0, y: t, w, h: Math.max(80, y0 + (S.page ? 0 : nav.offsetTop) - t) }; },
+    /** 收起面板的把手占着哪块（店门上的牌子要让开它），填进 o */
+    grip(o) { o.l = desk.offsetLeft + fold.offsetLeft; o.t = desk.offsetTop + fold.offsetTop; o.r = o.l + fold.offsetWidth; o.b = o.t + fold.offsetHeight; return o; },
     size(w, hh) { lay(); page?.size?.(w, hh); pins.size(); }, /** 右边留多宽，含刘海 */ edge: () => parseFloat(getComputedStyle(bar).paddingRight) - 6 || 0,
     // ---------- 演出要的 ----------
     ready() {}, showKit() { dirty = true; kick(tabs.kit, 'pop'); }, kick(n) { if (tabs[n]) kick(tabs[n], 'pop'); },

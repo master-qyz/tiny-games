@@ -14,7 +14,7 @@ const lean = (fn) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.
 export const thick = () => toyTier.hi;
 
 /** 离面包车 gap 米（正 = 在前面）的车，这一帧用不用细模。追车镜头在车后八九米，更靠后的只有后视镜看得见 */
-export const isNear = (g, gap) => gap < 46 && gap > (g.cam?.mode === 'chase' ? -11 : -46);
+export const isNear = (g, gap) => gap < 46 && gap > (g.cam?.mode === 'chase' ? -11 - (g.storm?.wow || 0) * 9 : -46);
 
 /** 警车影子替身：下半截车身 + 上半截座舱，尺寸照 art/carBody.js 的外形收进几厘米 */
 const COP = {

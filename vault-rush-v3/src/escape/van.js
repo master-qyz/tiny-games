@@ -162,7 +162,7 @@ export class Van extends Body {
     } else T.place(this.root, this.s, this.x, this.h + this.sus * 0.5 + 0.02, this.yaw + this.jy, this.pitch + this.jp, lean);
     this.model.animate(dt, { speed: this.v, steer: -this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) }); if (this.thin !== thick()) { this.thin = thick(); thinVan(this); }
     this.doorT = (this.doorT || 0) + dt * (4 + this.v * 0.2);
-    this.model.doors?.open?.(clamp(0.8 + Math.sin(this.doorT) * 0.07 + Math.abs(this.sus) * 0.8 + clamp(-this.acc, 0, 20) * 0.006, 0.4, 1));
+    this.model.doors?.open?.(clamp(0.8 + Math.sin(this.doorT) * 0.07 + Math.abs(this.sus) * 0.8 + clamp(-this.acc, 0, 20) * 0.006, 0.4, 1) + (g.storm?.door || 0));
     // 车灯与影子
     g.fx.blob(this.s, this.x, this.h, this.yaw, 2.1, 5);
     this._look(dt, brake);

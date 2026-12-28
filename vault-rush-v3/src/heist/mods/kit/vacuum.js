@@ -28,7 +28,7 @@ export default class Vacuum {
   }
   build() {
     const S = this.S, P = S.player.pos, o = (this.o = vacuumProp()); this.at = o.at; S.scene.add(o.root, onBody(S.player.ch, o.nozzle)); this.lines = vacuumLines(); S.scene.add(this.lines);
-    S.items.pools.vac = new InstPool(vacBrick(), 130, S.items.root, { order: FRONT, cull: true }); // 地上、半空里的砖；登记进 pools，跟别的小件一起剔除
+    S.items.pools.vac = new InstPool(vacBrick(), 130, S.items.root, { order: FRONT, cull: true, cast: false }); // 地上、半空里的砖，薄薄一片不投影子；登记进 pools，跟别的小件一起剔除
     this.x = P.x; this.z = P.z - ROPE; this.yaw = S.player.yaw; this.src = S.level.shelves.filter((s) => s.type === 'cash').map((sh) => { const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), m = sh.kind === 'till' ? 0.35 : 0; return { sh, cx, sx, half: sh.half ?? 0.8, x: sh.x - sx * m, z: sh.z - cx * m }; });
     this.lesson = !S.state.d.seen['kit.vac']; this.bye = 0; // 头一回带：教一次
     this._stand(0);

@@ -26,7 +26,7 @@ export class Kick {
     const S = this.S, P = S.player.pos; for (const D of this.doors.list) { if (D.kind === 'arch' || D.kicked) continue; const [u, v] = this._uv(D, P.x, P.z); if (Math.abs(u) > 1.6 || v > D.w / 2 + 0.3) { D.side = 0; continue; } const s = u >= 0 ? 1 : -1; if (D.side && s !== D.side) D.pass = S.t; D.side = s; }
   }
   _pick() {
-    const S = this.S, P = S.player; if (!S.alarm || S.phase !== 'play' || P.grab || P.held?.drive || P.busy?.lock) return null; let best = null, bd = 9;
+    const S = this.S, P = S.player; if (!S.alarm || S.phase !== 'play' || P.grab || (P.held?.drive && P.held.pose !== 'two') || P.busy?.lock) return null; /* 推着东西腾不出脚；抱着的大活（铃铛、左眼）和镇店货一样踢得了 */ let best = null, bd = 9;
     for (const D of this.doors.list) {
       if (D.kind === 'arch' || D.kicked || (D.d.state !== 'open' && D.d.state !== 'closed') || this.doors.locked(D)) continue; const d = this.doors.gap(D, P.pos.x, P.pos.z); if (d > 4 || d >= bd) continue; const [u] = this._uv(D, P.pos.x, P.pos.z), just = S.t - D.pass < K.just;
       if (Math.abs(u) < THICK + P.r + 0.04 || !(just || (u > 0 && d < K.inside)) || this._blocked(D) || !this._chased(D, Math.sign(u))) continue; bd = d; best = D;

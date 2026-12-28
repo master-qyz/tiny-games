@@ -9,8 +9,10 @@ import { offers } from '../../game/street.js';
 
 const MAX = 4, GAP = 8, NUDGE = [[0, 0], [0, -30], [0, 30], [-34, 0], [34, 0]], V = new THREE.Vector3(), P = {}; // 小点压着别的牌子时往旁边挪一挪，挪不开就不露
 const hits = (a, list) => list.some((q) => a.l < q.r + GAP && a.r > q.l - GAP && a.t < q.b + GAP && a.b > q.t - GAP), dotBox = (x, y) => ({ l: x - 22, r: x + 22, t: y - 34, b: y + 10 });
+/** 压着收面板的把手了：往里让一让，让到出界就算了（那就收成小点） */
+function aside(a, k, R) { if (!hits(a, [k])) return; const w = a.r - a.l, l = k.l + k.r < R.x * 2 + R.w ? k.r + GAP + .5 : k.l - GAP - .5 - w; if (l < R.x + 4 || l + w > R.x + R.w - 4) return; a.l = l; a.r = l + w; }
 export function mountPins(S) {
-  const el = h('div.signs', { hidden: true }), all = new Map(); let list = [], sig = '', edge = 0; // edge：右边让出刘海
+  const el = h('div.signs', { hidden: true }), all = new Map(), K = { l: 0, t: 0, r: 0, b: 0 }; let list = [], sig = '', edge = 0, look = 0; // edge：右边让出刘海；K：收面板的把手占着哪块，它会滑动，隔几帧重看一次
   function make(o) {
     const name = (SHOPS[o.id] || PLAZA[o.id]).name, { d } = S.state, up = (d.street.shops[o.id] || 0) > 0, lack = o.cost - d.cash;
     const top = h('b', name), low = o.state === 'here' ? h('span', L('正在盖', 'Under construction')) : h('span', up ? L(`升到 ${o.to} 级`, `To Lv. ${o.to}`) : L('开张', 'Open'), h('b.num', money(o.cost))), need = o.state === 'poor' ? h('small', L(`还差 ${money(lack)}`, `${money(lack)} short`)) : null;
@@ -28,11 +30,11 @@ export function mountPins(S) {
     },
     /** 每帧：牌子跟着店门走 */
     update() {
-      const page = S.page, show = S.mode === 'free' && !S.indoor && (!page || page === 'street'); if (el.hidden === show) el.hidden = !show; if (!show || !list.length) return; if (el.dataset.new) { delete el.dataset.new; size(); }
-      const W = S.engine.w, H = S.engine.h, F = S.free || { x: 0, y: 0, w: W, h: H }, R = { ...F, w: F.w - edge }, put = [], near = !S.cam.over && page === 'street' ? S.hud.item : null; let n = 0;
+      const page = S.page, show = S.mode === 'free' && !S.indoor && (!page || page === 'street'); if (el.hidden === show) el.hidden = !show; if (!show || !list.length) return; if (el.dataset.new) { delete el.dataset.new; size(); } if (--look <= 0) { look = 12; S.hud.grip(K); }
+      const W = S.engine.w, H = S.engine.h, F = S.free || { x: 0, y: 0, w: W, h: H }, R = { ...F, w: F.w - edge }, put = [K], near = !S.cam.over && page === 'street' ? S.hud.item : null; let n = 0;
       for (const o of list) {
         const s = all.get(o.id); S.town.anchor(o.id, V); const p = S.engine.project(V, S.camera, P), x = p.x, y = p.y, out = p.z > 1 || x < R.x + 8 || x > R.x + R.w - 8 || y < R.y + 6 || y > R.y + R.h - 6 || (near && near !== o.id); if (out) { s.b.hidden = true; continue; }
-        const cx = Math.max(R.x + s.w / 2 + 6, Math.min(R.x + R.w - s.w / 2 - 6, x)), top = Math.max(R.y + 6, y - s.h - 10), a = { l: cx - s.w / 2, r: cx + s.w / 2, t: top, b: top + s.h }, dot = n >= MAX || s.w > R.w - 8 || hits(a, put); let D = null;
+        const cx = Math.max(R.x + s.w / 2 + 6, Math.min(R.x + R.w - s.w / 2 - 6, x)), top = Math.max(R.y + 8, y - s.h - 10), a = { l: cx - s.w / 2, r: cx + s.w / 2, t: top, b: top + s.h }; aside(a, K, R); const dot = n >= MAX || s.w > R.w - 8 || hits(a, put); let D = null;
         if (!dot) { put.push(a); n++; } else { const fits = (i) => { const q = dotBox(x + NUDGE[i][0], y + NUDGE[i][1]); return q.l >= R.x + 4 && q.r <= R.x + R.w - 4 && q.t >= R.y + 4 && q.b <= R.y + R.h - 4 && !hits(q, put) ? q : null; }; D = fits(s.nudge); for (let i = 0; !D && i < NUDGE.length; i++) if ((D = fits(i))) s.nudge = i; if (D) put.push(D); }
         const gone = dot && !D; if (s.b.hidden !== gone) s.b.hidden = gone; if (gone) continue; if (dot !== s.dot) { s.dot = dot; s.b.classList.toggle('dot', dot); } s.b.style.transform = dot ? `translate(${D.l.toFixed(1)}px,${D.t.toFixed(1)}px)` : `translate(${a.l.toFixed(1)}px,${a.t.toFixed(1)}px)`; if (!dot) s.b.style.setProperty('--ax', (x - a.l).toFixed(1) + 'px');
       }

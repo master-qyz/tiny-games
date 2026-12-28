@@ -61,7 +61,7 @@ export class Mirror {
   }
   _aim(dt) {
     const g = this.g, van = g.van, T = g.track; let gap = 99, dx = 0;
-    for (const p of g.police.list) { const d = van.s - p.s; if (p.mode === 'wreck' || p.mode === 'parked' || d < 0.5 || d >= gap) continue; gap = d; dx = p.x - van.x; }
+    for (const p of g.police.list) { const d = van.s - g.storm.at_(p); if (p.mode === 'wreck' || p.mode === 'parked' || d < 0.5 || d >= gap) continue; gap = d; dx = p.x - van.x; }
     this.k = damp(this.k, 1 - smooth(clamp((gap - 6) / 11, 0, 1)), 4, dt); const k = this.k;
     this.pan = damp(this.pan, clamp(dx, -4, 4) * k, 5, dt); // 朝最近的那辆略微偏一点，斜后方夹击也看得见
     T.pos(van.s + lerp(-1.2, 0.6, k), van.x, lerp(2.2, 1.75, k) + van.h, _p);

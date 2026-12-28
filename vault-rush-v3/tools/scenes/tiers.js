@@ -6,9 +6,10 @@ const peak = async ({ place, id, off }) => {
   const put = (x, z, yaw = Math.PI) => { P.pos.set(x, 0, z); P.yaw = yaw; P.vx = P.vz = 0; for (let i = 0; i < 40; i++) S.cam.update(1 / 30); }, open = () => { for (const r of S.areas.rooms) S.api.rooms?.reveal(r.id, 'walk'); };
   if (id === 'clerk') { const [a, b] = spot.clerk.ways[0]; put(G.X((a[0] + b[0]) / 2), G.Z(a[1]) - 2.6, 0); if (m) { m.g.x = P.pos.x; m.g.z = G.Z(a[1]); m.g.see = 0; m.g.blind = 9; } V.fast(0.1, safe); return; }
   if (id === 'shutter') { const k = S.level.shelves.find((s) => s.kind === 'till'); put(k.x, G.Z(6.5) - 1.8, 0); if (m) { S.time = S.run.quiet0 - TIER.shutter.at + 0.06; V.fast(0.38); } return; }
-  if (id === 'dummy') { open(); V.fast(3, safe); const b = S.level.boxes.find((q) => (m ? q.fake : !q.safe)) || S.level.boxes[0]; put(b.x + Math.sin(b.yaw) * 1.4, b.z + Math.cos(b.yaw) * 1.4, b.yaw + Math.PI); if (m) S.crack.force(b, {}); V.fast(0.3, safe); return; }
+  const face = (o, k) => { const w = m ? (globalThis.__tierSpot = { x: o.x, z: o.z, yaw: o.yaw }) : globalThis.__tierSpot || o; put(w.x + Math.sin(w.yaw) * k, w.z + Math.cos(w.yaw) * k, w.yaw + Math.PI); }; // 没有规矩的那张站到上一张站过的地方：两张挨着跑，才减得出数
+  if (id === 'dummy') { open(); V.fast(3, safe); const b = S.level.boxes.find((q) => (m ? q.fake : !q.safe)) || S.level.boxes[0]; face(b, 1.4); if (m) S.crack.force(b, {}); V.fast(0.3, safe); return; }
   if (id === 'dog') { const [x, z] = spot.dog.at[0]; put(G.X(x) + 1.2, G.Z(z), -Math.PI / 2); if (m) { m._wake(); m._bite(m.g); V.fast(0.4); } return; }
-  if (id === 'fakeart') { open(); V.fast(3, safe); const a = S.level.arts.find((q) => q.fake) || S.level.arts[0]; put(a.x + Math.sin(a.yaw) * 1.6, a.z + Math.cos(a.yaw) * 1.6, a.yaw + Math.PI); V.fast(0.2, safe); return; }
+  if (id === 'fakeart') { open(); V.fast(3, safe); const a = S.level.arts.find((q) => q.fake) || S.level.arts[0]; face(a, 1.6); V.fast(0.2, safe); return; }
   const r = m?.list[0], q = spot.tiles.rects[0], x = r?.x ?? G.X((q[0] + q[2]) / 2) - 1, z = r?.z ?? G.Z((q[1] + q[3]) / 2) - 1; put(x, z); V.fast(0.2, safe);
 };
 const AT = { clerk: 'corner', shutter: 'corner', dummy: 'savings', dog: 'savings', fakeart: 'jewel', tiles: 'jewel' };

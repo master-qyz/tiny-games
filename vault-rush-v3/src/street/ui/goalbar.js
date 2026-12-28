@@ -13,11 +13,11 @@ let last = null; // 上一回看见的那条 { seed 哪个存档, id, g }：干�
 
 /** U 是外壳。el 塞进顶栏底下；busy = 正在打勾、换条 */
 export function mountGoal(S, U) {
-  const ic = h('span.goal-ic'), text = h('b.goal-t'), b = bar('.fat'), num = h('i.num'), gain = h('small'), sub = h('span.goal-s', b, num, gain), go = h('span.goal-go'), el = h('button.goal', { type: 'button', 'data-focus': 'goal', hidden: true, onclick: () => act() }, h('span.goal-k', L('下一步', 'Next')), ic, h('span.goal-m', text, sub), go, h('span.goal-ok', icon('check'))); let g = null, phase = '', t = 0, want = null, shown = '', look = 0;
+  const ic = h('span.goal-ic'), text = h('b.goal-t'), b = bar('.fat'), num = h('i.num'), gain = h('small'), sub = h('span.goal-s', b, num, gain), go = h('span.goal-go'), el = h('button.goal', { type: 'button', 'data-focus': 'goal', hidden: true, onclick: () => act() }, h('span.goal-k', { 'data-k': L('下一步', 'Next') }), ic, h('span.goal-m', text, sub), go, h('span.goal-ok', icon('check'))); let g = null, phase = '', t = 0, want = null, shown = '', look = 0;
 
   function paint(x) {
     if (g?.id !== x.id || !ic.firstChild) ic.replaceChildren(icon(iconOf(x))); g = x; el.dataset.goal = x.id; text.textContent = x.text; const n = x.unit === 'cash' || x.need > 1; b.hidden = num.hidden = !n;
-    const s = !n ? '' : x.unit === 'cash' ? `${money(x.have)} / ${money(x.need)}` : `${x.have} / ${x.need}`; if (n) b.set(x.need ? x.have / x.need : 0); if (s && num.textContent && s !== num.textContent && !phase) kick(num, 'tick'); num.textContent = s; gain.textContent = lack(x) || x.reward || ''; label(); snug();
+    const s = !n ? '' : x.unit === 'cash' ? `${money(x.have)} / ${money(x.need)}` : `${x.have} / ${x.need}`; if (n) b.set(x.need ? x.have / x.need : 0); if (s && num.textContent && s !== num.textContent && !phase) kick(num, 'tick'); num.textContent = s; const less = lack(x); el.classList.toggle('lack', !!less); gain.textContent = less || x.reward || ''; label(); snug();
   }
   /** 按下去去哪。买不起、工匠忙着：先带去看一眼，已经在那一页了就叫人去干活；该干的都站在跟前了，就把那个键晃一下，不来回绕 */
   function to() {
@@ -31,7 +31,7 @@ export function mountGoal(S, U) {
   const lack = (x) => { const k = x.unit !== 'cash' && x.go.page !== 'job' && x.go.key, r = k && canBuy(S.state.d, k); return r && r.why === 'cash' ? L(`这一处还差 ${money(r.cost - S.state.d.cash)}`, `${money(r.cost - S.state.d.cash)} short for the next one`) : ''; };
   function label() { const s = to().text; if (s === shown) return; shown = s; go.textContent = s; go.hidden = !s; }
   /** 放不下就整样收起来，不留半截：平时收好处那句；写着“还差多少”的时候收进度条，数字和差多少留下 */
-  function snug() { if (el.hidden) return; const c = el.classList, over = () => gain.scrollWidth > gain.clientWidth + 1; c.remove('snug', 'slim'); if (!over()) return; if (g && lack(g)) { c.add('slim'); if (!over()) return; c.remove('slim'); } c.add('snug'); }
+  function snug() { if (el.hidden) return; const c = el.classList, over = () => gain.scrollWidth > gain.clientWidth + 1; c.remove('snug', 'slim'); if (!over()) return; if (c.contains('lack')) { c.add('slim'); if (!over()) return; c.remove('slim'); } c.add('snug'); }
   function act() { if (!g || phase) return; S.audio.play('click'); to().run(); label(); }
   /** 露出来：第一次出现时，如果上一条已经做完了，先给旧的那条打勾 */
   function sync() {

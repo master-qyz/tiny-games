@@ -8,7 +8,7 @@ import { textTex, fitText, ToyMaterial } from '../art/materials.js';
 let lean = false; const LEAN = { e: 0.022, lite: 1 };
 /** low / mid 档：小倒角不做、圆柱少分段，跑起来看不出差别。进场时先定 */
 export const setLean = (tier) => { lean = tier < 2; };
-const build = (fn, opt) => { const k = new Kit(); if (lean) withDetail(LEAN, () => fn(k)); else fn(k); return k.mesh(opt); };
+export const build = (fn, opt) => { const k = new Kit(); if (lean) withDetail(LEAN, () => fn(k)); else fn(k); return k.mesh(opt); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /** 货摊：条纹雨棚 + 台面 + 一堆水果箱。正面朝 +Z */
@@ -137,7 +137,7 @@ class PegMaterial extends ToyMaterial {
   #endif`); }
   customProgramCacheKey() { return super.customProgramCacheKey() + '-peg'; }
 }
-const pegMat = new PegMaterial(); pegMat.userData.shared = true;
+export const pegMat = new PegMaterial(); pegMat.userData.shared = true;
 /** 行人（木偶人，面朝 +Z，约 1.75 米）。look：0 戴礼帽穿外套的先生 1 盘发穿裙子的女士 2 戴鸭舌帽穿背带裤的工人；scared：抬手护脸、重心后仰、一脚后撤 */
 export const pegPerson = (look = 0, scared = false) => build((k) => {
   const W = '#ffffff', SKIN = ['#eebb92', '#f6cda6', '#b87a52'][look], HAIR = ['#4a3026', '#8a4326', '#2c211e'][look], LEG = ['#54606c', '#f0cfae', '#2f6c78'][look], SHOE = ['#4a2c22', '#b8392a', '#5a3a26'][look], S = 'satin';

@@ -148,7 +148,7 @@ export function capeCloth(nx = 5, ny = 4) {
  */
 export function vacuumProp() {
   const m = model('tool_vacuum');
-  if (m?.nodes.can && m.nodes.nozzle) { const S = (n, d) => { const o = m.sockets[n]; return o ? o.position.toArray() : d; }, z = m.nodes.nozzle, home = z.position.toArray(); z.removeFromParent(); return { root: m.root, can: m.nodes.can, nozzle: z, at: { hose: S('hose', AT_VAC.hose), rope: S('rope', AT_VAC.rope), brick: S('brick', AT_VAC.brick), nozzle: home } }; }
+  if (m?.nodes.can && m.nodes.nozzle) { const S = (n, d) => { const o = m.sockets[n]; return o ? o.position.toArray() : d; }, z = m.nodes.nozzle, home = z.position.toArray(); z.removeFromParent(); shade(m.root, m.nodes.can, z); return { root: m.root, can: m.nodes.can, nozzle: z, at: { hose: S('hose', AT_VAC.hose), rope: S('rope', AT_VAC.rope), brick: S('brick', AT_VAC.brick), nozzle: home } }; }
   const body = part('vacbody', (k) => { // 底架、三只轮子、屁股后面那只布尘袋
     k.add(box(0.34, 0.05, 0.5, 0.02), INK, 'satin', { y: 0.12, z: -0.02 }); k.add(cyl(0.075, 0.075, 0.06, 14), INK, 'rubber', { y: 0.075, z: 0.26, rz: PI / 2 }); k.add(cyl(0.03, 0.03, 0.07, 8), CREAM, 'paint', { y: 0.075, z: 0.26, rz: PI / 2 });
     k.both((q, s) => { q.add(cyl(0.13, 0.13, 0.06, 16), INK, 'rubber', { x: 0.27 * s, y: 0.13, z: -0.16, rz: PI / 2 }); q.add(cyl(0.06, 0.06, 0.07, 10), CREAM, 'paint', { x: 0.275 * s, y: 0.13, z: -0.16, rz: PI / 2 }); });
@@ -161,14 +161,16 @@ export function vacuumProp() {
   });
   can.position.set(0, 0.3, -0.1);
   const nozzle = part('vacnozzle', (k) => { k.add(cyl(0.032, 0.036, 0.2, 10), INK, 'rubber', { rx: PI / 2, z: -0.04 }); k.add(taper(0.075, 0.14, 0.06, 0.26, 0.04, 0.01), '#dfe6e8', 'chrome', { z: 0.12, rx: PI / 2 }); k.add(box(0.27, 0.035, 0.03, 0.008), INK, 'rubber', { z: 0.2 }); });
-  return { root: group(body, can), can, nozzle, at: AT_VAC };
+  const root = group(body, can); shade(root, can, nozzle); return { root, can, nozzle, at: AT_VAC };
 }
+/** 只有筒身投影子：底架、吸嘴那点影子看不出来，省两次绘制 */
+const shade = (root, can, nozzle) => { for (const [o, on] of [[root, false], [nozzle, false], [can, true]]) o.traverse((q) => { if (q.isMesh) q.castShadow = on; }); };
 const AT_VAC = { hose: [0, 0.4, 0.3], rope: [0, 0.15, 0.45], brick: [0, 0.27, -0.5], nozzle: [0, 0.6, 0.42] };
 
 /** 真空砖：两捆压成一捆厚，外面一层塑料封边。0.34×0.1×0.18，底在 y = 0；给实例池用，一张网格 */
 export const vacBrick = () => part('vacbrick', (k) => {
-  k.add(box(0.34, 0.088, 0.18, 0.018), '#6cb878', 'gloss', { y: 0.048 }); for (const x of [-0.075, 0.075]) k.add(box(0.05, 0.094, 0.186, 0.006), '#fff1cf', 'gloss', { x, y: 0.048, ao: 0 });
-  k.add(box(0.43, 0.01, 0.255, 0.002), '#dff4f0', 'glassy', { y: 0.05, ao: 0 }); for (const [x, z, r] of [[-0.13, 0.03, 0.5], [0, -0.02, -0.4], [0.13, 0.035, 0.7]]) k.add(box(0.075, 0.004, 0.012, 0), '#f6fffc', 'glassy', { x, z, y: 0.094, ry: r, ao: 0 });
+  k.add(box(0.34, 0.088, 0.18, 0.018), '#6cb878', 'gloss', { y: 0.048 }); for (const x of [-0.075, 0.075]) k.add(box(0.05, 0.094, 0.186, 0), '#fff1cf', 'gloss', { x, y: 0.048, ao: 0 });
+  k.add(box(0.43, 0.01, 0.255, 0), '#dff4f0', 'glassy', { y: 0.05, ao: 0 }); for (const [x, z, r] of [[-0.13, 0.03, 0.5], [0, -0.02, -0.4], [0.13, 0.035, 0.7]]) k.add(box(0.075, 0.004, 0.012, 0), '#f6fffc', 'glassy', { x, z, y: 0.094, ry: r, ao: 0 });
 });
 
 /** 软管和绳子：每帧照两头重算的一张网格，不进合批。hose(a, d, 筒的朝向, 手的朝向, 鼓包走到哪 0~1、没有给 -1)，rope(a, b, 垂多少) */

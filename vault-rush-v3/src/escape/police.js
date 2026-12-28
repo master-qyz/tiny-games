@@ -35,11 +35,12 @@ export class Police {
   /** 先把 n 辆警车的模型备好（编排里有封锁线的，escape.js 排完路再叫一次） */
   warm(n) { while (this.pool.car.length < n) this._mesh('car', true); }
   _mesh(kind, warm) {
-    let m = warm ? null : this.pool[kind].pop();
+    let m = warm ? null : this.pool[kind].pop() || this.g.storm?.reclaim(kind);
     if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); Mirror.show(m.root); mirrored(m.root); m.far = thinCop(m); if (warm) this.pool[kind].push(m); }
     return m;
   }
-  _free(p) { p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); p.gone = true; }
+  _free(p) { p.gone = true; if (!this.g.storm?.hold(p)) this.back(p); }
+  back(p) { p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); }
 
   add(kind, o) {
     const K = KIND[kind];
@@ -336,12 +337,12 @@ export class Police {
   _rank(p) { const s = this.g.van.s, d = Math.abs(p.s - s); let n = 0; for (const o of this.list) if (o !== p && o.mode !== 'wreck' && Math.abs(o.s - s) < d) n++; return n; }
 
   _draw(p, dt) {
-    const g = this.g, r = p.mesh.root, T = g.track; p.mesh.far(!isNear(g, p.s - g.van.s));
+    const g = this.g, r = p.mesh.root, T = g.track, q = p.show?.on ? p.show : null, s = q ? Math.max(p.s, q.s) : p.s, x = q ? p.x + q.ox : p.x, yaw = q ? p.yaw + q.yaw : p.yaw; p.mesh.far(!isNear(g, s - g.van.s)); // q：被钞票糊住时画出来的位置另算，真正的位置不动
     if (p.mode === 'wreck') {
       T.placeQ(r, p.s, p.x, p.y, p.q); r.scale.set(1, 0.93, 0.95);
-    } else T.place(r, p.s, p.x, p.y, p.yaw, p.y > 0.2 ? g.groundPitch(p.s, p.x) * Math.cos(p.yaw) : 0, p.roll);
-    p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(-p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
+    } else T.place(r, s, x, p.y + (q ? q.y : 0), yaw, p.y > 0.2 && !q ? g.groundPitch(p.s, p.x) * Math.cos(p.yaw) : 0, p.roll + (q ? q.roll : 0));
+    p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : q ? q.v : p.v, steer: clamp(-p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
     if (p.mode === 'wreck') { const h = p.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); return; }
-    g.fx.blob(p.s, p.x, p.y, p.yaw, p.hw * 2, p.hl * 2);
+    g.fx.blob(s, x, p.y, yaw, p.hw * 2, p.hl * 2); if (q) g.storm.dress(p, r, p.mesh.body);
   }
 }

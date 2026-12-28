@@ -38,7 +38,7 @@ export const trampPack = () => part('tramppack', (k) => { k.add(ring(0.3, 0.262,
 
 // ---------------------------------------------------------------- 后四派。都是初稿：尺寸、挂点照任务表（gpt/jobs.json 的 tool_wear tool_limbs tool_clothes），样子等 GPT 的
 /** 塞在腰后、露出一角的红布 0.3×0.34，挂 hips 右后 */
-export const capeCorner = () => part('cape', (k) => { k.add(taper(0.16, 0.05, 0.3, 0.03, 0.2, 0.012), RED, 'cloth', { y: -0.1, rz: 0.1 }); k.add(taper(0.05, 0.03, 0.17, 0.028, 0.12, 0.01), '#ffb52e', 'cloth', { x: 0.07, y: -0.24, z: -0.012, rz: 0.4 }); k.add(torus(0.05, 0.022, 5, 10), '#a82612', 'cloth', { y: 0.01, rx: PI / 2 }); });
+export const capeCorner = () => part('cape', (k) => { k.add(taper(0.05, 0.3, 0.02, 0.16, 0.03, 0.012), RED, 'cloth', { y: -0.1, rz: 0.1 }); k.add(taper(0.03, 0.17, 0.012, 0.05, 0.028, 0.01), '#ffb52e', 'cloth', { x: 0.07, y: -0.24, z: -0.012, rz: 0.4 }); k.add(torus(0.05, 0.022, 5, 10), '#a82612', 'cloth', { y: 0.01, rx: PI / 2 }); });
 /** 胸前的金怀表 0.28×0.42×0.08，挂 chest，原点在贴身那一面。盖子掀着，没有数字 */
 export const tickerWatch = () => part('ticker', (k) => {
   k.add(cyl(0.1, 0.1, 0.045, 18, 0.01), GOLD, 'gold', { y: -0.04, z: 0.025, rx: PI / 2 }); k.add(cyl(0.082, 0.082, 0.012, 18), CREAM, 'satin', { y: -0.04, z: 0.05, rx: PI / 2 }); k.add(box(0.012, 0.06, 0.008, 0), INK, 'satin', { y: -0.015, z: 0.058, ao: 0 }); k.add(box(0.045, 0.012, 0.008, 0), RED, 'satin', { x: 0.018, y: -0.04, z: 0.058, ao: 0 });
@@ -56,13 +56,13 @@ export const stethoscope = () => part('steth', (k) => {
 });
 /** 燕尾服前襟 0.4×0.42×0.1：硬白衬衫、黑翻领、两颗金扣，挂 chest */
 export const butlerFront = () => part('butler', (k) => {
-  k.add(taper(0.2, 0.12, 0.34, 0.06, 0.07, 0.02), '#fffaf0', 'satin', { y: -0.13, z: 0.01 }); k.both((q, s) => { q.add(taper(0.07, 0.13, 0.36, 0.05, 0.07, 0.014), '#241c22', 'velvet', { x: 0.115 * s, y: -0.14, rz: -0.16 * s }); q.add(cyl(0.017, 0.017, 0.014, 8), GOLD, 'gold', { x: 0.085 * s, y: -0.25, z: 0.05, rx: PI / 2 }); });
+  k.add(taper(0.12, 0.34, 0.07, 0.2, 0.06, 0.02), '#fffaf0', 'satin', { y: -0.13, z: 0.01 }); k.both((q, s) => { q.add(taper(0.13, 0.36, 0.07, 0.07, 0.05, 0.014), '#241c22', 'velvet', { x: 0.115 * s, y: -0.14, rz: -0.16 * s }); q.add(cyl(0.017, 0.017, 0.014, 8), GOLD, 'gold', { x: 0.085 * s, y: -0.25, z: 0.05, rx: PI / 2 }); });
   k.add(box(0.05, 0.035, 0.012, 0.002), '#ffffff', 'cloth', { x: 0.12, y: -0.05, z: 0.04, rz: 0.12 });
 });
 /** 领结 0.18×0.1，挂 chest；穿帮的时候崩飞，所以单独一块 */
-export const bowTie = () => part('bowtie', (k) => { k.both((q, s) => q.add(taper(0.035, 0.09, 0.085, 0.035, 0.045, 0.01), '#241c22', 'satin', { x: 0.045 * s, rz: (PI / 2) * -s })); k.add(box(0.04, 0.045, 0.045, 0.01), '#3a2c36', 'satin'); });
+export const bowTie = () => part('bowtie', (k) => { k.both((q, s) => q.add(taper(0.035, 0.085, 0.035, 0.09, 0.045, 0.01), '#241c22', 'satin', { x: 0.045 * s, rz: (PI / 2) * -s })); k.add(box(0.04, 0.045, 0.045, 0.01), '#3a2c36', 'satin'); });
 /** 后面两片燕尾 0.36×0.4，挂 coat（跟着后摆晃） */
-export const coatTails = () => part('tails', (k) => k.both((q, s) => q.add(taper(0.06, 0.17, 0.42, 0.02, 0.035, 0.012), '#241c22', 'velvet', { x: 0.095 * s, y: -0.14, z: -0.04, rx: 0.16, rz: 0.05 * s })));
+export const coatTails = () => part('tails', (k) => k.both((q, s) => q.add(taper(0.07, 0.42, 0.02, 0.17, 0.035, 0.012), '#241c22', 'velvet', { x: 0.095 * s, y: -0.14, z: -0.04, rx: 0.16, rz: 0.05 * s })));
 /** 左眼上的单片放大镜 0.26×0.3×0.06，挂 head */
 export const monocle = () => part('loupe', (k) => { k.add(torus(0.088, 0.017, 6, 20), GOLD, 'gold'); k.add(cyl(0.082, 0.082, 0.008, 18), '#cfeaf2', 'glassy', { rx: PI / 2 }); k.add(tube([[0.085, -0.02, 0], [0.13, -0.1, -0.03], [0.12, -0.2, -0.08]], 0.008, 7, 5), GOLD, 'gold'); });
 /** 伙计引开保安时穿的红帽兜：罩在头上，两只猫耳朵。挂 head */

@@ -102,6 +102,8 @@ export class BigJob extends CatGate {
   press(t) { if (this.phase !== 'move' || t?.kind === 'catdoor' || (!this.constructor.push && t && !t.dim && PASS.has(t.kind))) return false; this.act(); return true; }
   label(n) { if (this.phase !== 'move' || n === 'tool') return null; const t = this.S.interact.cur, k = n === 'action' && !this.constructor.push && t && !t.dim && PASS.has(t.kind) ? null : this.keys()[n]; return k ? { text: k[0], ic: k[1], busy: k[2] } : null; }
   prompt(t) { if (t.kind !== 'leave' || this.phase === 'home' || !this.spot) return; if (this.phase === 'move') { t.rd = 2; t.sub = L('先把它送上车', 'Load it first'); t.val = 0; } else if (t.rd === 1) t.sub = L('那一件还没上车', "You don't have it yet"); }
+  /** 那一件还掉在地上，人在车尾被追：照样扑得走，但先说清楚它没上车 */
+  prefer(best) { if (best?.kind === 'leap' && this.phase !== 'home' && this.phase !== 'move') best.sub = L('那一件还没上车', "You don't have it yet"); return best; }
   /** 现在该去哪：没开门指门，掉在地上指它，搬着指车尾 */
   goal() { const v = this.S.van.at, q = this.spot, m = this.phase; return !q || m === 'home' || m === 'open' ? null : m === 'wait' ? { x: q.fx, z: q.fz, y: 2.6, ic: 'lock' } : m === 'move' ? { x: v.x, z: v.rear + 1.2, y: 1.6, ic: 'tab_van' } : { x: this.pos.x, z: this.pos.z, y: 1.6, ic: this.constructor.icon }; }
 
