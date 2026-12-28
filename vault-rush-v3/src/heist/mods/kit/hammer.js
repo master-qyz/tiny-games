@@ -36,7 +36,7 @@ export default class Hammer {
   }
   _cost() { const S = this.S; return S.run.kit.has.horn ? '' : S.alarm ? L('很吵', 'Very loud') : L(`会早到 ${K.sec} 秒`, `Costs ${K.sec}s`); }
   hold(t) {
-    const S = this.S, P = S.player; if (P.held || P.grab || this.fall || S.api.chase?.carrying) return null; const p = this._plan(t); if (!p) return null;
+    const S = this.S, P = S.player; if (P.held || P.grab || this.fall || S.api.chase?.carrying) return null; const p = this._plan(t); if (!p || (p[0] === 'hard' && t.mode === 'hold' && !t.dim)) return null; // 砸不动的东西本来就有自己的“按住”（猫头门插钥匙）：别抢
     return { sec: K.wind, verb: p[1], sub: this._cost(), ic: 'hammer', touch: BTN.hammer, tick: (dt) => this._raise(dt), done: () => { this.fall = { t: DOWN, how: p[0], tg: t, x: t.x, z: t.z }; P.act('smash', 0.34); } };
   }
   _raise(dt) { if (!this.up) this.S.audio.play('hammerup'); this.up = Math.min(1, this.up + (dt / K.wind) * this.S.mult.get('act')); this.back = 0.1; this._grip(-0.5 + this.up * 1.5); }

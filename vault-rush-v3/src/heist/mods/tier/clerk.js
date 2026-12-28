@@ -14,7 +14,7 @@ const T = TIER.clerk, R = RULE.clerk, _v = new THREE.Vector3(), POSE = { action:
 export const cashBox = () => cachedMesh('tier_cashbox', (k) => {
   k.add(box(0.52, 0.32, 0.34, 0.03), '#2f7d5b', 'paint', { y: 0.16 }); k.add(box(0.55, 0.05, 0.37, 0.015), '#e0a63a', 'brass', { y: 0.235 }); for (const s of [-1, 1]) for (const z of [-1, 1]) k.add(box(0.07, 0.09, 0.07, 0.01), '#e0a63a', 'brass', { x: s * 0.24, y: 0.05, z: z * 0.15 });
   k.add(cyl(0.085, 0.085, 0.03, 18, 0.008), '#ffc23a', 'gold', { y: 0.13, z: 0.175, rx: Math.PI / 2 }); k.add(torus(0.07, 0.018, 6, 14, Math.PI), '#e0a63a', 'brass', { y: 0.32 });
-});
+}, { cast: false }); // 影子被他自己的盖住，不另画一遍
 
 export default class Clerk {
   static order = 300;
@@ -36,7 +36,7 @@ export default class Clerk {
     g.wait -= dt; g.vx = g.vz = 0; g.see = Math.max(0, g.see - dt); g.yaw = dampAngle(g.yaw, this.back, 8, dt); g.fan.mesh.visible = false; POSE.lean = 0.06 + Math.sin(g.t * 3) * 0.03; return POSE;
   }
   /** 被巡逻看见是引擎里统一喊的，这里换成他的话、他的秒数 */
-  noise(n) { if (!this.seen || n.kind !== 'spotted') return; this.seen = false; n.raw = R.sec; n.sec = R.sec * this.S.run.stats.noise; n.text = L('押钞员看见了！', 'The clerk saw you!'); }
+  noise(n) { if (!this.seen || n.kind !== 'spotted') return; this.seen = false; n.raw = R.sec; n.sec = R.sec * this.S.run.stats.noise; n.text = L('押钞员看见了！', 'The cash guard saw you!'); }
   guard(g, what) {
     if (g !== this.g) return; const S = this.S; if (what === 'seen') { this.seen = true; this.ran = 0; this.n.seen++; hit(S, this.first, 'clerk', { sec: R.sec }); return; }
     if (what !== 'down' || !this.box.visible) return; this.box.visible = false; this.n.burst++; S.audio.play('smash', { vol: 0.5 }); S.audio.play('cash', { rate: 0.8 }); S.audio.play('sack'); S.fx.emit('coin', _v.set(g.x, 1.1, g.z), 26, { speed: 3.4, up: 4 });

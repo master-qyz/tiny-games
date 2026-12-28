@@ -10,7 +10,7 @@ import { trailerProp } from '../../../art/kitWorld.js';
 const K = KIT.trailer, DX = 3.3, HALF = 1.32, OPEN = -2.1, EPS = 1e-6;
 
 export default class Trailer {
-  static order = 430;
+  static order = 505; // 排在招牌后面：空心球改过车位、一口气记过价，才好挑装哪一箱
   constructor(S) { this.S = S; this.n = { van: 0, back: 0 }; }
   build() {
     const S = this.S, G = S.grid, v = G.van, o = (this.o = trailerProp()), U = o.userData; this.x = v.x + DX; o.position.set(this.x, 0, v.rear - HALF); o.rotation.y = Math.PI; U.gate.rotation.x = OPEN; S.scene.add(o); o.updateMatrixWorld(true);

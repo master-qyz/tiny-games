@@ -1,6 +1,5 @@
 [
-  {"zh":"押钞员看见了！","en":"The clerk saw you!"},
-  {"zh":"砸开卷帘","en":"Smash the shutter"},
+  {"zh":"押钞员看见了！","en":"The cash guard saw you!"},
   {"zh":"柜台开了！","en":"Counter open!"},
   {"zh":"赶在卷帘前头！","en":"Beat the shutter!"},
   {"zh":"绕到柜台里面拿","en":"Go round and grab it from inside"},
@@ -15,6 +14,8 @@
   {"zh":"好狗！","en":"Good dog!"},
   {"zh":"背面写着：昨天刚画的","en":"On the back: \"Painted yesterday\""},
   {"zh":"真迹！","en":"The real deal!"},
+  {"zh":"没包角，颜料还没干","en":"No corners, wet paint"},
+  {"zh":"四只铜包角","en":"Copper corners"},
   {"zh":"赝品","en":"FAKE"},
   {"zh":"红地板！","en":"Red floor!"}
 ]

@@ -13,7 +13,7 @@ const T = TIER.tiles, CELL = 0.44, GAP = 0.05, EDGE = 0.09, SINK = 0.05, MAX = 8
 const VERT = `attribute vec3 aT; uniform float uHit[${MAX}]; uniform float uT; varying vec2 v; varying float vH, vW; void main(){ v = uv; vH = uHit[int(aT.x + .5)]; vW = sin(uT * 2.3 - (aT.y + aT.z) * 1.15) * .5 + .5;
   vec4 p = instanceMatrix * vec4(position, 1.); p.y -= ${SINK.toFixed(2)} * vH; gl_Position = projectionMatrix * modelViewMatrix * p; }`;
 const FRAG = `uniform float uOn; varying vec2 v; varying float vH, vW; void main(){ vec2 d = abs(v - .5) * 2.; float e = max(d.x, d.y), rim = smoothstep(.62, .96, e), core = 1. - e * .55;
-  vec3 off = vec3(.075, .016, .014) + vec3(.05, .01, .008) * rim, on = vec3(.95, .045, .02) * (.34 + .5 * vW * core) + vec3(1.5, .16, .07) * rim * (.3 + .55 * vW);
+  vec3 off = vec3(.075, .016, .014) + vec3(.05, .01, .008) * rim, on = vec3(.95, .035, .015) * (.26 + .5 * vW * core) + vec3(1.5, .15, .06) * rim * (.22 + .6 * vW);
   gl_FragColor = vec4(mix(off, on, uOn) + vec3(2.6, 1.1, .45) * vH * core, 1.); }`; // 一格一格亮起来的波从西北往东南走：远远就看得出那块地“通着电”
 
 /** 一圈黑铁框，跟全场合批 */

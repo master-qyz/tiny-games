@@ -33,7 +33,7 @@ const watch = (Q, on) => { const L = new Proxy(Q.L, { get: (l, id) => { on['L.' 
 /** 同一款的轮子、门板只建一次 */
 const cached = (key, fn) => cachedGeo(key, () => { const k = new VKit(); trim(() => fn(k)); return k.geometry(); });
 const wheelGeo = (ts, T, s, rank) => cached(['van_wheel', ts, T, s, rank, lodKey()].join('_'), (k) => { usePaint(rank); vanWheel(k, ts, T, s, rank); }); // 左右各一款，只做朝外的一面
-const NIL = new THREE.BufferGeometry(); NIL.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); NIL.setIndex([]); NIL.userData.shared = true; // 空壳：还没装上的轮子、门板先拿它占位
+const NIL = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'pbr']) NIL.setAttribute(n, new THREE.Float32BufferAttribute([], 3)); NIL.setIndex([]); NIL.userData.shared = true; // 空壳：还没装上的轮子、门板先拿它占位。四个属性要齐：缺了法线，预编译时会把整个玩具材质当成平面着色，街上的东西全是一块一块的
 const TAIL = { m: null }; // 尾灯：行车 / 刹车两套共享材质（懒创建）
 const tailMats = () => (TAIL.m ||= [0.9, 2.1].map((g) => { const m = toyMat.clone(); m.glow.value = g; m.userData.shared = true; return m; }));
 

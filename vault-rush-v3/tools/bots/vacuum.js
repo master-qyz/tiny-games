@@ -18,9 +18,15 @@ function dash(T, L) {
 }
 /** 跑过 n 处架子，每处之间把背包倒干净（只对数，不装车） */
 function rush(T, want = 3) {
-  const S = T.S, P = S.player; all(S); T.sec(1.5); const list = racks(S).map((sh) => [sh, lane(S, sh)]).filter(([, l]) => l).slice(0, want), t0 = S.time, clock0 = S.t, left = () => sum(S.level.shelves.filter((s) => s.type === 'cash'), (s) => s.n); let slow = 99, taken = 0, got = 0, brick = 0, odd = 0;
+  const S = T.S, P = S.player; all(S); T.sec(1.5); P.bag.length = 0; P._weigh(); /* 站着等开门那会儿也吸了几捆，不算 */ const list = racks(S).map((sh) => [sh, lane(S, sh)]).filter(([, l]) => l).slice(0, want), t0 = S.time, clock0 = S.t, left = () => sum(S.level.shelves.filter((s) => s.type === 'cash'), (s) => s.n); let slow = 99, taken = 0, got = 0, brick = 0, odd = 0;
   for (const [sh, l] of list) { const n0 = left(); slow = Math.min(slow, dash(T, l)); T.sec(0.05); taken += n0 - left(); void sh; /* 跑道旁边别的架子也会顺手吸几捆，一起算 */ got += bundles(S); brick += bricks(S).length; odd += P.bag.filter((i) => i.n === 1).length; P.bag.length = 0; P._weigh(); }
   T.at(S.van.at.x, S.van.at.rear + 9, 0); return { places: list.length, slow: r2(slow), taken, got, brick, odd, lost: r2(t0 - S.time - (S.t - clock0)) };
+}
+
+/** 开场，然后站到四周都吸不着的地方（看头一回的提示用，不然一站下就压出砖了） */
+function aside(T) {
+  const S = T.S, P = S.player.pos, a = S.van.at, keep = S.level.shelves.map((q) => q.n); for (const q of S.level.shelves) q.n = 0; T.begin(); const m = vac(T); S.level.shelves.forEach((q, i) => { q.n = keep[i]; });
+  for (let i = 0; i < 90 && (m._shelf(2.8) || S.grid.resolve({ x: P.x, z: P.z }, 0.5) > 0); i++) P.set(a.x + ((i % 9) - 4) * 0.7, 0, a.rear + 2 + Math.floor(i / 9) * 0.8); return m;
 }
 
 export const scripts = {
@@ -41,13 +47,14 @@ export const scripts = {
     S.carry.release(); T.sec(0.3); const again = n1 - sh.n; const seen = S.run.moves.scoop; T.sec(0.5, { action: true }); const plain = P.bag.filter((i) => i.type === 'cash' && i.n === 1).length, hand = S.run.moves.scoop - seen; T.at(0, 0, 0); return { t0, held, again, tip, plain, hand, ok: [['空手吸了', t0 > 0], ['扛着钱袋不吸', held === 0], ['写着手要空出来', /手空着|Free your/.test(tip)], ['放下就接着吸', again > 0], ['按住照样能手扫', plain > 0], ['连扫只数手扫的', hand > 0 && hand <= plain + 1]] };
   } },
   'vac-floor': { opt: { place: 'savings', kit: 'vacuum' }, go(T, S) {
-    T.begin(); for (const s of S.level.shelves) if (s.type === 'cash') s.n = 0; /* 只看地上的，架子先当空的 */ const P = S.player, a = S.van.at, m = vac(T), x = a.x, z = a.rear + 9, t0 = S.time, c0 = S.t; T.at(x, z + 8, 0); let v = 0; for (let i = 0; i < 9; i++) { const { it, h } = T.make('cash'); it.k = i % 3 ? 1 : 1.4; v += S.take.worth(it); S.items.drop(it, x + (i % 3) * 0.3 - 0.3, 0.1, z + Math.floor(i / 3) * 0.3, 0, 0, 0, { h, hold: 0, spin: 0 }); }
-    T.sec(0.6); T.at(x, z + 2.4, Math.PI); T.sec(3, { move: { x: 0, y: 0.6 } }, () => !T.loose('cash').length || P.pos.z < z - 1); T.sec(0.4); const n = bricks(S).length, b = bundles(S), v1 = P.bagValue(), lost = r2(t0 - S.time - (S.t - c0)), places = m.n.places; S.carry._dump(); T.sec(0.4); const l = T.loose('cash'), look = l.filter((q) => q.h.vac).length; T.sec(4.5); const back = bricks(S).length;
+    T.begin(); for (const s of S.level.shelves) if (s.type === 'cash') s.n = 0; /* 只看地上的，架子先当空的 */ const P = S.player, a = S.van.at, m = vac(T), p0 = m.n.places, x = a.x, z = a.rear + 9, t0 = S.time, c0 = S.t; T.at(x, z + 8, 0); let v = 0; for (let i = 0; i < 9; i++) { const { it, h } = T.make('cash'); it.k = i % 3 ? 1 : 1.4; v += S.take.worth(it); S.items.drop(it, x + (i % 3) * 0.3 - 0.3, 0.1, z + Math.floor(i / 3) * 0.3, 0, 0, 0, { h, hold: 0, spin: 0 }); }
+    T.sec(0.6); T.at(x, z + 2.4, Math.PI); T.sec(3, { move: { x: 0, y: 0.6 } }, () => !T.loose('cash').length || P.pos.z < z - 1); T.sec(0.4); const n = bricks(S).length, b = bundles(S), v1 = P.bagValue(), lost = r2(t0 - S.time - (S.t - c0)), places = m.n.places - p0; S.carry._dump(); T.sec(0.4); const l = T.loose('cash'), look = l.filter((q) => q.h.vac).length; T.sec(4.5); const back = bricks(S).length;
     return { n, b, v: Math.round(v), v1, lost, look, back, ok: [['九捆压成四块、剩一捆', n === 4 && b === 9], ['一分钱不少', Math.abs(v - v1) <= 4], ['地上的不扣秒', Math.abs(lost) < 0.1 && places === 0], ['倒在地上也是砖的样子', look === 4], ['砖捡回来还是砖', back === 4]] };
   } },
-  'vac-wall': { opt: { place: 'central', kit: 'vacuum' }, go(T, S) {
-    T.begin(); const P = S.player, G = S.grid; let tried = 0, leak = 0; for (const sh of S.level.shelves.filter((s) => s.type === 'cash')) { const hid = !!S.areas?.under(sh.x, sh.z); for (let a = 0; a < 36; a++) for (const r of [0.8, 1, 1.2, 1.5, 2]) { const x = sh.x + Math.cos((a / 36) * 6.283) * r, z = sh.z + Math.sin((a / 36) * 6.283) * r, p = { x, z }; if (G.resolve(p, 0.4) > 0 || S.areas?.under(x, z) || (!hid && G.los(x, z, sh.x, sh.z, 0.05, { h: 1.25 }))) continue; tried++; const n = sh.n; P.pos.set(x, 0, z); if (vac(T)._shelf(1.6) === sh) leak++; void n; } } T.at(S.van.at.x, S.van.at.rear + 9, 0);
-    return { tried, leak, ok: [['试过站在隔壁', tried > 20], ['隔着墙、盖着的房吸不到', leak === 0]] };
+  'vac-wall': { opt: { place: 'central', kit: 'vacuum' }, go(T, S) { // 锁着的房里那几架：站在墙外、门外任何一处都吸不到；门开了就吸得到
+    T.begin(); const P = S.player, G = S.grid, A = S.areas, m = vac(T), hid = S.level.shelves.filter((s) => s.type === 'cash' && s.n > 0 && A?.under(s.x, s.z)), bad = []; let tried = 0; const each = (f) => { for (const sh of hid) for (let a = 0; a < 48; a++) for (const r of [0.6, 0.8, 1, 1.3, 1.6, 2, 2.4]) { const x = sh.x + Math.cos((a / 48) * 6.283) * r, z = sh.z + Math.sin((a / 48) * 6.283) * r; if (G.resolve({ x, z }, 0.4) > 0 || A.under(x, z)) continue; f(sh, x, z); } };
+    each((sh, x, z) => { tried++; P.pos.set(x, 0, z); const got = m._shelf(1.6); if (got && A.under(got.x, got.z)) bad.push([r2(x), r2(z)]); }); all(S); T.sec(1.5); let reach = 0; for (const sh of hid) { P.pos.set(sh.x + Math.sin(sh.yaw) * 0.6, 0, sh.z + Math.cos(sh.yaw) * 0.6); if (m._shelf(1.6)) reach++; } T.at(S.van.at.x, S.van.at.rear + 9, 0);
+    return { hid: hid.length, tried, leak: bad.slice(0, 5), reach, ok: [['有锁在房里的架子', hid.length > 0], ['试过站在墙外', tried > 10], ['隔着墙、盖着的房吸不到', !bad.length], ['门开了就吸得到', reach === hid.length]] };
   } },
   'vac-tiger': { opt: { place: 'casino', night: 'nor', kit: 'vacuum' }, go(T, S) {
     T.begin(); const P = S.player, C = S.api.tiger, m = T.S.mods.list.find((q) => q.id === 'place/casino'); if (!C || !m) return { skip: '赌场的插件没装上' }; const tg = m.list.find((q) => q.open) || m.list[0]; for (let i = 0; i < 4; i++) { const it = S.take.lay('cash', { kind: 'vacuum', how: 'vacuum', x: 0, z: 0, n: 2 }); it.m.vac = true; S.take.lock(it, 'me'); P.stow(it); }
@@ -55,7 +62,8 @@ export const scripts = {
     return { kind: o.kind, n: tg.meal.n, max, left: P.bag.length, v, mv: Math.round(tg.meal.v || 0), ok: [['四块砖正好一口', max === 1 && P.bag.length === 0], ['按八捆的钱算', !tg.meal.v || Math.abs(tg.meal.v - v) < 8]] };
   } },
   'vac-lesson': { opt: { place: 'savings', kit: 'vacuum' }, go(T, S) {
-    const D = S.state.d.seen; T.begin(); const m = vac(T); T.sec(2); const shown = m.lesson && !!m.mark?.visible, line = S.hud.e.radioT?.textContent || ''; all(S); T.sec(1.5); const sh = racks(S)[0]; T.at(sh.x + Math.sin(sh.yaw) * 0.5, sh.z + Math.cos(sh.yaw) * 0.5, sh.yaw + Math.PI); T.sec(1); const off = !m.lesson && !m.mark.visible; return { line, seen: D['kit.vac'], ok: [['头一回：有箭头', shown], ['有一句话', /吸尘器|Vacuum/.test(line)], ['压出第一块砖就收', off && !!D['kit.vac']]] };
+    const D = S.state.d.seen, m = aside(T); T.sec(2); const G = S.tut.goal, el = S.hud.e.tut, shown = m.lesson && S.tut.mk.visible && G?.ic === 'vacuum', line = el.hidden ? '' : el.textContent; T.sec(4); const stay = !el.hidden && S.tut.mk.visible; all(S); T.sec(1.5); const sh = racks(S)[0]; T.at(sh.x + Math.sin(sh.yaw) * 0.5, sh.z + Math.cos(sh.yaw) * 0.5, sh.yaw + Math.PI); T.sec(0.7); const stamp = el.classList.contains('done'); T.sec(1.2); const off = !m.lesson && el.hidden && !S.tut.on && !S.tut.goal;
+    return { line, seen: D['kit.vac'], ok: [['头一回：箭头指着钞票架', shown], ['有一句话', /吸尘器|Vacuum/.test(line)], ['一直指着，没被别的话顶掉', stay], ['压出第一块砖就盖对勾、收走', stamp && off && !!D['kit.vac']], ['第一单的教程没被它算成学过', !D.heist || D.heist !== S.run.no]] };
   } },
 };
 
@@ -64,4 +72,12 @@ export async function play(id, over = {}) {
   const s = scripts[id]; if (id === 'vac-lesson') delete V().state.d.seen['kit.vac']; else V().state.d.seen['kit.vac'] ||= 1; await V().debug.start({ ch: 6, seed: 7, plan: { cells: 5 }, ...s.opt, ...over });
   const T = new Hand(); let r; try { r = s.go(T, T.S); } catch (e) { r = { ok: [['没抛错', false]], err: String(e.stack).split('\n').slice(0, 5).join(' | ') }; } T.undo(); V().input.bot = null; const bad = (r.ok || []).filter(([, v]) => !v).map(([n]) => n); return { id, pass: !!r.skip || !bad.length, bad, ...r, ok: r.ok?.length };
 }
-globalThis.__vacBot = { scripts, play };
+/** 给截图用（tools/story/card.mjs 的 card-look）：沿一架钞票跑，跑到正吸着、或者跑完就停；把背上的倒在脚边 */
+function look(T, till) {
+  const S = T.S, P = S.player, m = vac(T); all(S); if (!T.run) { T.sec(1.5); const q = racks(S).map((sh) => lane(S, sh)).find(Boolean); T.run = q; T.at(q.a.x, q.a.z, Math.atan2(q.ux, q.uz)); T.sec(0.4); }
+  const q = T.run, done = () => (P.pos.x - q.a.x) * q.ux + (P.pos.z - q.a.z) * q.uz > q.l - 0.2; T.sec(4, { move: { x: q.ux, y: -q.uz }, run: true }, () => (till === 'suck' ? bricks(S).length >= 2 && m.on > 0 : done())); return { on: r2(m.on), bricks: bricks(S).length };
+}
+const spill = (T) => { T.S.carry._dump(); T.sec(0.5); return T.loose('cash').filter((l) => l.h.vac).length; };
+/** 凑近了拍：镜头搬到人旁边，只管接下来这一张 */
+const close = (T, dx = 2.2, y = 3, dz = 3.4) => { const S = T.S, p = S.player.pos, c = S.camera; c.position.set(p.x + dx, y, p.z + dz); c.lookAt(p.x + dx * 0.12, 0.7, p.z - 0.2); c.updateMatrixWorld(true); };
+globalThis.__vacBot = { scripts, play, look, spill, aside, close, hand: () => new Hand() };

@@ -60,7 +60,7 @@ export default class Dyna {
   }
   /** 离得太近：人仰马翻，塔也倒了 */
   _fall(x, z) {
-    const S = this.S, P = S.player, h = P.held, dx = P.pos.x - x, dz = P.pos.z - z, d = Math.hypot(dx, dz) || 1; this.fallT = K.fall; S.cancelBusy(); P.busy = { lock: true, stay: true }; P.vx = (dx / d) * 5; P.vz = (dz / d) * 5;
+    const S = this.S, P = S.player, h = P.held, dx = P.pos.x - x, dz = P.pos.z - z, d = Math.hypot(dx, dz) || 1; this.fallT = K.fall; if (h?.drive) S.carry.release('bump'); /* 推着的先脱手，不然人躺着还推得动 */ S.cancelBusy(); P.busy = { lock: true, stay: true }; P.vx = (dx / d) * 5; P.vz = (dz / d) * 5;
     if (h?.kind === 'stack' && h.bars.length) { h.tx = dx / d; h.tz = dz / d; S.carry._topple(h, 1); } S.hud.flash(); S.floatP(L('离太近了！', 'Too close!'), 'bad', 1.1);
   }
 

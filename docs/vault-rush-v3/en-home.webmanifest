@@ -1,0 +1,16 @@
+{
+  "name": "Flat Broke Bandits",
+  "short_name": "Flat Broke",
+  "description": "Empty the vault before security shows up, lose the cops, and spend it all fixing up the old street.",
+  "lang": "en",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#14504f",
+  "theme_color": "#14504f",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

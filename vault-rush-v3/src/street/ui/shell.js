@@ -9,9 +9,8 @@ import { L } from '../../i18n.js';
 import { icon } from '../../ui/icons.js';
 import { fullButton } from '../../ui/fullscreen.js';
 import { Roll, kick, stripes } from '../../ui/widgets.js';
-import { newest, par } from '../../game/eco.js';
 import { ON_VAN } from '../../data/gear.js';
-import { advise, dots, level, next, whyNot } from './model.js';
+import { advise, dots, level, next, whyNot, income as earn } from './model.js';
 import { mountPins } from './pins.js';
 import { mountFx } from './fx.js';
 import { mountGoal } from './goalbar.js';
@@ -48,7 +47,7 @@ export function mountShell(S) {
   throwB.addEventListener('pointerdown', (e) => { e.preventDefault(); try { throwB.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } press(true); }); for (const n of ['pointerup', 'pointercancel']) throwB.addEventListener(n, () => press(false));
 
   const U = {
-    S, el, body, foot, head, tabs, state, audio, ui, roll, press, cash, last: 'job', best: null, item: null, get page() { return page; }, get night() { return start(); },
+    S, el, body, foot, head, tabs, state, audio, ui, roll, press, cash, last: 'job', best: null, bestTal: null, item: null, get page() { return page; }, get night() { return start(); },
     // ---------- 换页 ----------
     /** 把某一页装进面板。o.id 停在哪一行，o.flash 让它亮一下 */
     show(k, o = {}) {
@@ -73,7 +72,7 @@ export function mountShell(S) {
     },
     // ---------- 刷新 ----------
     get fx() { return fx; }, get goal() { return next1; }, get guide() { return guide; }, refresh() { dirty = true; }, top() { const { d } = state, q = level(d); lvN.textContent = q.lv; badge.style.setProperty('--p', q.k.toFixed(3)); xpT.textContent = `${fmt(Math.floor(q.xp))} / ${fmt(q.need)}`; ptsN.textContent = q.points; pts.setAttribute('aria-label', L(`${q.points} 点技能`, `${q.points} skill points`)); pts.classList.toggle('hot', q.points > 0); pts.hidden = !q.points; },
-    sync() { dirty = false; const { d } = state; U.top(); if (S.mode === 'free') roll.set(d.cash); const n = dots(d); for (const k in tabs) { const i = tabs[k].lastChild, v = n[k] || 0; i.hidden = !v; i.textContent = v > 9 ? '9+' : v || ''; tabs[k].setAttribute('aria-label', TABS.find((t) => t[0] === k)[1] + (v ? L(`，${v} 样能买`, `, ${v} to buy`) : '')); } rate.textContent = L('手头现金', 'Cash on hand'); if (page) { page.sync?.(); const t = page.note?.() || ''; note.textContent = t; note.hidden = !t; } pins.sync(); next1.sync(); guide.sync(); },
+    sync() { dirty = false; const { d } = state; U.top(); if (S.mode === 'free') roll.set(d.cash); const n = dots(d); for (const k in tabs) { const i = tabs[k].lastChild, v = n[k] || 0; i.hidden = !v; i.textContent = v > 9 ? '9+' : v || ''; tabs[k].setAttribute('aria-label', TABS.find((t) => t[0] === k)[1] + (v ? L(`，${v} 样能买`, `, ${v} to buy`) : '')); } rate.textContent = L('手头现金', 'Cash on hand'); if (page) { page.sync?.(); const t = page.note?.() || ''; note.textContent = t; note.hidden = !t; } pins.sync(); guide.sync(); next1.sync(); },
     update(dt) { roll.update(dt); fx.update(dt, S.okDown()); if (dirty && S.mode === 'free') { think(); U.sync(); } pins.update(dt); page?.update?.(dt); next1.update(dt); guide.update(dt); },
     /** 开始逛了：第一次回来的挂上手把手的记号；出发了：收手 */
     begin() { begin(state.d); lay(); U.refresh(); }, leave() { guide.gone(); next1.el.hidden = true; },
@@ -91,7 +90,7 @@ export function mountShell(S) {
     dispose() { page?.dispose?.(); page = null; pins.dispose(); guide.dispose(); fx.dispose(); el.remove(); },
   };
   /** 现在最该买什么、一单大约赚多少。建议里第一样买得起的打上“推荐” */
-  function think() { const { d } = state, A = advise(d); U.advice = A; U.best = A[0]?.ok ? A[0].key : null; U.why = Object.fromEntries(A.slice(0, 3).map((a) => [a.key, a.why])); const last = (d.stat.pay || []).slice(-3).map((p) => p[3]).filter((v) => v > 0); income = last.length ? last.reduce((a, b) => a + b, 0) / last.length : par(newest(d), 1, d.story.ch); }
+  function think() { const { d } = state, A = advise(d); U.advice = A; U.best = A[0]?.ok ? A[0].key : null; U.bestTal = A.find((a) => a.ok && a.key.startsWith('tal:'))?.key || null; U.why = Object.fromEntries(A.slice(0, 3).map((a) => [a.key, a.why])); income = earn(d); }
   function paintTabs(k) { for (const n in tabs) { const on = n === k; tabs[n].classList.toggle('on', on); tabs[n].setAttribute('aria-selected', String(on)); } }
   /** 方向键、手柄进来先停在哪：页面自己说了算，收起来时停在“行动” */
   function start() { return page?.start?.() || (page ? foot.querySelector('.btn') || body.querySelector('.pb.can,.pt.can') || body.querySelector('button') : null) || tabs.job; }

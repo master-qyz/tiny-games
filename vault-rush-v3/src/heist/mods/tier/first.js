@@ -5,7 +5,7 @@ import { L } from '../../../i18n.js';
 import { icon } from '../../../ui/icons.js';
 import { TIER_RULES } from '../../../data/chapters.js';
 
-const LONG = 45, STAMP = 0.9; // 一直没走近，最多指多久；对勾亮几秒
+const LONG = 45, READ = 4.5, STAMP = 0.9; // 一直没走近，最多指几秒；一开场就站在它跟前的，也得留几秒读完；对勾亮几秒
 
 /** 两样东西离玩家多远 */
 export const far = (S, o) => Math.hypot(o.x - S.player.pos.x, o.z - S.player.pos.z);
@@ -21,13 +21,14 @@ export class First {
   start() {
     const S = this.S, T = S.tut; if (!this.mine) return; const text = L(...S.run.plan.say); if (T.on) { S.ui.toast(text, 'info', 4000); return; } this.on = true; // 第一单的教程还没学完：箭头让给它，这句只飘一下
     T.on = true; T.hot = false; T.steps = [{ title: text, text: '', at: () => { const o = this.at(); return o && { x: o.x, z: o.z, y: o.y ?? 2.4, ic: this.ic }; }, ok: () => false }]; T.i = -1; T._next();
-    const el = S.hud.e.tut; el.querySelector('.no')?.replaceChildren(icon(this.ic)); el.querySelector('.dots')?.remove(); S.audio.play('open', { vol: 0.6 }); // 就这一步，不写“第几步”
+    const el = S.hud.e.tut, pic = icon(this.ic); pic.style.cssText = 'display:block;width:30px;height:30px'; el.querySelector('.no')?.replaceChildren(pic); el.querySelector('.dots')?.remove(); S.audio.play('open', { vol: 0.6 }); // 就这一步，不写“第几步”
   }
   /** 看清了、吃过亏了：盖对勾，一会儿收走 */
   done() { if (!this.on || this.bye > 0) return; this.bye = STAMP; this.S.hud.tut({}, true); this.S.audio.play('stepdone', { vol: 0.8 }); }
   update(dt) {
-    if (!this.on) return; if (this.bye > 0) { if ((this.bye -= dt) <= 0) this.end(); return; }
-    this.t += dt; const o = this.at(); if (o && !o.via && far(this.S, o) < this.near) this.got += dt; if (this.got > this.sec || this.t > LONG) this.done();
+    if (!this.on) return; const T = this.S.tut; T.cool = Math.max(T.cool || 0, this.S.t + 0.8); // 这句话还挂着，新手法的讲解卡先等等：一次只说一件事
+    if (this.bye > 0) { if ((this.bye -= dt) <= 0) this.end(); return; }
+    this.t += dt; const o = this.at(); if (o && !o.via && far(this.S, o) < this.near) this.got += dt; if ((this.got > this.sec && this.t > READ) || this.t > LONG) this.done();
   }
   /** 收走。离场前一定要收：不然教程会把这一步当成它自己的，记进存档 */
   end() { if (!this.on) return; this.on = false; const T = this.S.tut; T.on = false; T.steps = []; this.S.hud.tut(null); }

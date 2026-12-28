@@ -26,10 +26,11 @@ export function pickFakes(boxes, rng, { part = T.part, min = T.min, half = RULE.
 export const scratches = () => cachedMesh('tier_scratch', (k) => {
   for (const [x, y, l, r] of [[0.235, 0.02, 0.3, 1.02], [0.29, -0.04, 0.34, 0.9], [-0.27, -0.07, 0.28, -0.86], [0.03, -0.2, 0.26, 0.2]]) { k.add(box(l, 0.03, 0.006, 0), '#3a2c26', 'matte', { x, y, z: 0.036, rz: r, ao: 0 }); k.add(box(l * 0.8, 0.011, 0.008, 0), '#f4f8f6', 'satin', { x: x + 0.012, y: y - 0.012, z: 0.037, rz: r, ao: 0 }); }
 }, { cast: false });
-/** 假箱子的崭新面板：整块刷白的亮钢，镶一圈金线，斜着两道反光 */
+/** 假箱子的崭新面板：整块雪亮的钢板，镶一圈金线，斜着三道反光 */
 export const shinyPlate = () => cachedMesh('tier_shiny', (k) => {
-  for (const s of [-1, 1]) { k.add(box(0.7, 0.022, 0.012, 0), '#ffd66a', 'brass', { y: s * 0.225, z: 0.036, ao: 0 }); k.add(box(0.022, 0.45, 0.012, 0), '#ffd66a', 'brass', { x: s * 0.34, z: 0.036, ao: 0 }); }
-  for (const [x, w] of [[-0.24, 0.075], [-0.135, 0.032], [0.245, 0.05]]) k.add(box(w, 0.43, 0.004, 0), '#ffffff', [0.12, 0, 0.55], { x, z: 0.036, rz: -0.36, sy: 0.92, ao: 0 });
+  k.add(box(0.7, 0.46, 0.008, 0), '#eaf6f8', [0.28, 0.15, 0.16], { z: 0.034, ao: 0 });
+  for (const s of [-1, 1]) { k.add(box(0.7, 0.022, 0.012, 0), '#ffd66a', 'brass', { y: s * 0.225, z: 0.038, ao: 0 }); k.add(box(0.022, 0.45, 0.012, 0), '#ffd66a', 'brass', { x: s * 0.34, z: 0.038, ao: 0 }); }
+  for (const [x, w] of [[-0.24, 0.075], [-0.135, 0.032], [0.245, 0.05]]) k.add(box(w, 0.43, 0.004, 0), '#ffffff', [0.12, 0, 0.7], { x, z: 0.0395, rz: -0.36, sy: 0.92, ao: 0 });
 }, { cast: false });
 /** 弹簧拳头的初稿：原点在箱口，拳头朝 +Z，弹簧单独一件（拉长缩短） */
 export const springFist = () => {

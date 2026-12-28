@@ -12,8 +12,8 @@ import { shopLv } from '../../game/progress.js';
 import { advise, canBuy, goal, next, pageOf } from './model.js';
 import { prefs } from '../../core/prefs.js';
 
-/** trip 第一趟回来最多教几样、以后每趟几样；rest 买完让人看够，隔几秒再指下一样；turn 翻页的动画走完再指；look 多久重新量一次位置；off 点了别的几下就算过；kit 道具页那句停几秒 */
-const G = { trip: [2, 1], rest: 1.3, turn: .4, look: .1, off: 2, kit: 7 };
+/** trip 第一趟回来最多教几样、以后每趟几样；rest 买完让人看够，隔几秒再指下一样；turn 翻页的动画走完再指；look 多久重新量一次位置；off 点了别的几下就算过；seat 刚指过去这几秒里，露一半的会滚到中间，之后随玩家自己滚；kit 道具页那句停几秒 */
+const G = { trip: [2, 1], rest: 1.3, turn: .4, look: .1, off: 2, seat: .4, kit: 7 };
 const K = (id) => 'guide:' + id, STEPS = ['buy', 'shop', 'skill', 'kit', 'go'];
 
 /** 第一家店：开了、正在盖的都算 */
@@ -42,7 +42,7 @@ const HAND = '<svg viewBox="0 0 48 60"><path d="M14.500 8.500a5.500 5.500 0 0 1 
 
 export function mountGuide(S, U, bar) {
   const { state } = S, dim = h('i.gd-dim'), hand = h('span.gd-hand', { html: '<i></i>' + HAND }), title = h('b'), why = h('span'), tip = h('div.gd-tip', { role: 'status' }, title, why), el = h('div.guide', { hidden: true, 'aria-live': 'polite' }, dim, hand, tip); U.el.append(el);
-  let now = null, soft = 0, wait = .5, tick = 0, spot = null, sig = '', kitT = 0, kitOn = '', late = 0, page = S.page; // late：车库还在搭，等它搭好再指，第一次买下去才看得见猫当场换上；kitOn：刚教他放下的那一样，再指一次让他带回来
+  let now = null, soft = 0, wait = .5, tick = 0, spot = null, sig = '', kitT = 0, kitOn = '', late = 0, still = 0, page = S.page; // late：车库还在搭，等它搭好再指，第一次买下去才看得见猫当场换上；kitOn：刚教他放下的那一样，再指一次让他带回来
   const on = (node, sel) => node?.querySelector(sel) || null, tabOf = (k) => U.tabs[k];
   const say = (n, t, s, area = null) => ({ n, t, s, area });
   /** 这一步现在该指哪个按钮：不在那一页就指页签，在了就指那一行右边的票根 */
@@ -55,16 +55,16 @@ export function mountGuide(S, U, bar) {
     skill(l) { const id = l.key.slice(4), n = next(state.d, l.key), b = S.page === 'skill' && on(U.body, `[data-focus="t-${id}"]`), p = points(state.d); return b ? say(b, spent(state.d) ? L(`还有 ${p} 点，再学一样`, `${p} left. Learn one more`) : L(`点一下，学会${n.name}`, `Tap to learn ${n.name}`), spent(state.d) ? n.name + L('：', ': ') + l.why : l.why, b.closest('.row')) : say(tabOf('skill'), L(`升级了！有 ${p} 点技能点`, `Level up! ${p} skill points to spend`), L('不花钱，去学一样', 'They cost no money. Go learn something')); },
     kit() {
       if (S.page !== 'kit') { const k = fix(state.d, state.d.kit.sets[state.d.kit.cur]).items.length; return say(tabOf('kit'), k ? L('王婶送的道具已经带上了', "Auntie Wang's gadgets are packed") : L('你有新道具了', 'You have new gadgets'), L('来看看都带了什么', "See what you're carrying")); }
-const one = kitOn && on(U.body, `.kp-tile[data-focus="${kitOn}"]`), off = on(U.body, '.kp-tile[aria-pressed="false"]'), b = one || off || on(U.body, '.kp-tile'); if (one) return say(b, L('再按一下，又带上了', 'Tap again to pack it back'), L('随时能换，不花钱', 'Swap any time, for free'));
+      const one = kitOn && on(U.body, `.kp-tile[data-focus="${kitOn}"]`), off = on(U.body, '.kp-tile[aria-pressed="false"]'), b = one || off || on(U.body, '.kp-tile'); if (one) return say(b, L('再按一下，又带上了', 'Tap again to pack it back'), L('随时能换，不花钱', 'Swap any time, for free'));
       return off ? say(b, L('按一下，带上它', 'Tap to pack it'), L('道具格有限，随时能换，不花钱', 'Slots are limited. Swap any time, for free')) : say(b, L('亮着的就是带上了，按一下放下', 'Lit means packed. Tap to put it back'), L('格子有限，好给别的腾地方', 'Slots are limited, so make room when you need it'));
     },
-    go() { const g = goal(state.d), key = g.go.key, short = g.unit === 'cash' && g.have < g.need, b = S.page === 'job' && on(U.foot, '.go-btn'), s = short ? L(`再攒 ${money(g.need - g.have)}，就能修${next(state.d, key)?.name || '店'}`, `${money(g.need - g.have)} more and you can fix ${next(state.d, key)?.name || 'a shop'}`) : L('钱多了，能买的就更多', 'More money, more to buy'); return b ? say(b, L('准备好了，出发！', 'All set. Head out!'), s) : say(tabOf('job'), L('再去干一单', 'Go do another job'), s); },
+    go() { const g = goal(state.d), key = g.go.key, short = g.unit === 'cash' && g.have < g.need, b = S.page === 'job' && on(U.foot, '.go-btn'), up = state.d.street.build[0], open = up && next(state.d, `${up.k}:${up.id}`)?.name, s = open ? (up.k === 'shop' && up.to === 1 ? L(`回来的时候，${open}就开张了`, `${open} opens when you get back`) : L(`回来的时候，${open}就修好了`, `${open} will be done when you get back`)) : short ? L(`再攒 ${money(g.need - g.have)}，就能修${next(state.d, key)?.name || '店'}`, `${money(g.need - g.have)} more and you can fix ${next(state.d, key)?.name || 'a shop'}`) : L('钱多了，能买的就更多', 'More money, more to buy'); return b ? say(b, L('准备好了，出发！', 'All set. Head out!'), s) : say(tabOf('job'), L('再去干一单', 'Go do another job'), s); },
   };
   const press = (b, s) => (b.heavy && !prefs.tapHold ? L('按住不放，买下它', 'Hold it down to buy') + (s ? L('。', '. ') + s : '') : s);
 
   /** 换步、换页以后重新认一次该教什么 */
   function sync() {
-    const { d } = state; if (S.mode !== 'free') { now = null; el.hidden = true; return; } if (S.page !== page) { page = S.page; wait = Math.max(wait, G.turn); } for (const id of STEPS) if (now?.id === id && known[id](d)) mark(d, id); // 自己会了
+    const { d } = state; if (S.mode !== 'free') { now = null; el.hidden = true; return; } if (S.page !== page) { if (now?.id === 'kit' && page === 'kit') mark(d, 'kit'); page = S.page; wait = Math.max(wait, G.turn); } for (const id of STEPS) if (now?.id === id && known[id](d)) mark(d, id); // 自己会了
     const l = lesson(d); if (l?.id !== now?.id || (l?.id === 'skill' && l.key !== now.key)) { if (now) wait = G.rest; soft = 0; sig = ''; kitOn = ''; kitT = 0; } now = l; if (!now) { el.hidden = true; spot = null; } tick = 0;
   }
   /** 点到哪儿都看一眼：点的不是正指着的那个，就先把暗的撤掉；第二下算这一步过了 */
@@ -74,6 +74,12 @@ const one = kitOn && on(U.body, `.kp-tile[data-focus="${kitOn}"]`), off = on(U.b
   }
   function pass() { if (!now) return; mark(state.d, now.id); state.touch(); sync(); }
   U.el.addEventListener('click', onclick, true);
+
+  /** 要按的那样只露一半（手机上道具格常在最底下，按过一下上面还会多出一行把它顶下去）：把它滚到中间来 */
+  function seat(n) {
+    if (!U.body.contains(n)) return; let p = n.parentElement; while (p !== U.body && !(p.scrollHeight > p.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+    const q = boxOf(n), b = boxOf(p), o = boxOf(U.body), top = Math.max(b.top, o.top), low = Math.min(b.bottom, o.bottom); if (q.top < top + 6 || q.bottom > low - 10) p.scrollTop += q.top + q.height / 2 - (top + low) / 2;
+  }
 
   /** 量位置：手从哪边伸过来、气泡摆哪儿。字压不到指着的那样东西 */
   function place(a) {
@@ -88,7 +94,7 @@ const one = kitOn && on(U.body, `.kp-tile[data-focus="${kitOn}"]`), off = on(U.b
     if (!now) return; if (wait > 0) { wait -= dt; el.hidden = true; return; } if (S.going && (late += dt) < 4) { el.hidden = true; return; } if (bar.busy || S.ui.stack.length || S.game.switching || S.hudBusy) { el.hidden = true; return; } if (soft >= G.off && now.id === 'go') return;
     if (now.id === 'kit' && S.page === 'kit' && (kitT += dt) > G.kit) { pass(); return; } if ((tick -= dt) > 0) return; tick = G.look; const a = AIM[now.id](now); if (!a?.n || !a.n.isConnected) { el.hidden = true; return; }
     const s = [now.id, S.page, a.n.dataset.focus, a.t, a.s].join('|'), first = s !== sig; if (first) { sig = s; title.textContent = a.t; why.textContent = a.s || ''; why.hidden = !a.s; } el.classList.toggle('soft', soft > 0);
-    if (first && a.area && spot?.n !== a.n) { U.reveal(a.area.dataset.item, false); S.focusTo(a.n); } else if (first && spot?.n !== a.n) S.focusTo(a.n); spot = a; const was = el.hidden; if (was) el.classList.add('snap'); el.hidden = false; if (!place(a)) { el.hidden = true; return; } if (was) { el.classList.remove('in'); void el.offsetWidth; el.classList.remove('snap'); el.classList.add('in'); } // 刚露面直接出现在那儿，不从上一处飞过来
+    if (first && a.area && spot?.n !== a.n) { U.reveal(a.area.dataset.item, false); S.focusTo(a.n); } else if (first && spot?.n !== a.n) S.focusTo(a.n); if (first) still = G.seat; if (!a.area && (still -= G.look) > -G.look) seat(a.n); spot = a; const was = el.hidden; if (was) el.classList.add('snap'); el.hidden = false; if (!place(a)) { el.hidden = true; return; } if (was) { el.classList.remove('in'); void el.offsetWidth; el.classList.remove('snap'); el.classList.add('in'); } // 刚露面直接出现在那儿，不从上一处飞过来
   }
   return { sync, update, get now() { return now; }, get on() { return !!now && !el.hidden; }, /** 出发了 */ gone() { if (now?.id === 'go') mark(state.d, 'go'); now = null; el.hidden = true; }, dispose() { U.el.removeEventListener('click', onclick, true); el.remove(); } };
 }

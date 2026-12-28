@@ -23,7 +23,7 @@ export default class Dog {
   build() {
     const S = this.S, G = S.grid, [cx, cz] = TIERS[S.run.map].dog.at[0], x = G.X(cx), z = G.Z(cz), dog = (this.dog = createDog()); this.home = { x, z }; dog.bed.position.set(x, 0, z); S.scene.add(dog.bed);
     this.g = S.guards.spawn('dog', x, z, { state: 'sleep', ch: dog, yaw: Math.PI / 2 - 0.5 }); this.g.speed = 1; dog.want.sleep = dog.want.bed = 1; dog.snap(); dog.animate(0);
-    this.off = S.interact.add({ x, z, y: 2.1, r: 9, pri: 9, kind: 'dog', mode: 'tap', ic: 'shoes', touch: L('甩腿', 'Kick'), verb: L('甩开狗', 'Shake it off'), val: 0, near: () => 0, ready: (t) => { if (this.g.state !== 'bite') return 0; t.x = S.player.pos.x; t.z = S.player.pos.z; t.sub = `${this.shakes}/${T.shake}`; return 1; }, down: () => this._shake() });
+    this.off = S.interact.add({ x, z, y: 3.1, r: 9, pri: 9, kind: 'dog', mode: 'tap', ic: 'shoes', touch: L('甩腿', 'Kick'), verb: L('甩开狗', 'Shake it off'), val: 0, near: () => 0, ready: (t) => { if (this.g.state !== 'bite') return 0; t.x = S.player.pos.x; t.z = S.player.pos.z; t.sub = `${this.shakes}/${T.shake}`; return 1; }, down: () => this._shake() });
   }
   start() { this.first.start(); }
 
@@ -35,7 +35,7 @@ export default class Dog {
     if (n.lv > 0 && d < T.ear) this.twitch = 0.5; // 小响：耳朵动一下，不醒
   }
   _wake() {
-    const S = this.S, g = this.g; if (!this.asleep) return; this._to('yawn'); this.ear = 1; this.n.woke++; S.audio.play('gasp', { rate: 0.55 }); S.ui.floatAt(_v.set(g.x, 1.7, g.z), S.camera, L('啊——呜？', 'Yaaawn?'), 'bad', 1.3); hit(S, this.first, 'dog');
+    const S = this.S, g = this.g; if (!this.asleep) return; this._to('yawn'); this.ear = 1; this.ran = 0; this.n.woke++; S.audio.play('gasp', { rate: 0.55 }); S.ui.floatAt(_v.set(g.x, 1.7, g.z), S.camera, L('啊——呜？', 'Yaaawn?'), 'bad', 1.3); hit(S, this.first, 'dog');
   }
   _to(s) { const g = this.g; g.state = s; g.t = 0; g.think = 0; g.vx = g.vz = 0; }
   _say(text, kind = 'info', k = 1) { const g = this.g, S = this.S; S.ui.floatAt(_v.set(g.x, 1.6, g.z), S.camera, text, kind, k); }

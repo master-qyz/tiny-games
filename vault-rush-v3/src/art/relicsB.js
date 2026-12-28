@@ -13,7 +13,7 @@ const AU = [.25, 1, 0], CR = [.14, 1, 0], WET = [.08, 0, 0];
 export const SHAPE_B = {
   chair: { size: [.8, 1.3, 1],    roof: [0, 0, 0, 0, 0],            grip: null },
   fish:  { size: [.8, .75, .8],   roof: [0, 0, 0, 0, 0],            grip: [.36, .34] },
-  wax:   { size: [.6, 1.75, .5],  roof: [0, .27, 1.55, -H, 0],      grip: [.26, .85] },  // 平躺着绑，脸朝天，头朝车头
+  wax:   { size: [.6, 1.75, .5],  roof: [0, .27, -.2, H, PI],       grip: [.26, .85] },  // 平躺着绑，脸朝天，头朝车头
 };
 /** 会动的块摆在哪。和任务表里的 pivot 一一对上 */
 export const PART_AT = {
@@ -34,7 +34,7 @@ function chairSeat(k) {
   k.at({ y: .22, z: -.24, rx: -.16 }, () => {
     k.add(soft(.6, .6, .06, .03), CHINA, 'gloss', { y: .28, z: -.06 }); k.add(soft(.54, .56, .15, .065, 2), LEATHER, 'leather', { y: .3, z: .02 });
     for (const [x, y] of [[-.14, .2], [.14, .2], [-.14, .42], [.14, .42], [0, .31]]) k.add(sphere(.02, 7, 5), '#7c150f', 'gloss', { x, y, z: .098, sz: .5, ao: 0 }); // 扣子
-    k.both((q, s) => q.add(cyl(.012, .012, .16, 6, 0), CHROME, CR, { x: s * .08, y: .62, z: -.02, ao: 0 })); k.add(cyl(.075, .075, .34, 14, .025), LEATHER, 'leather', { y: .7, z: .01, rz: H, ao: 0 }); k.both((q, s) => q.add(cyl(.055, .055, .02, 12, 0), GOLD, AU, { x: s * .175, y: .7, z: .01, rz: H, ao: 0 })); // 圆枕
+    k.both((q, s) => q.add(cyl(.012, .012, .16, 6, 0), CHROME, CR, { x: s * .08, y: .56, z: -.02, ao: 0 })); k.add(cyl(.075, .075, .34, 14, .025), LEATHER, 'leather', { y: .625, z: .01, rz: H, ao: 0 }); k.both((q, s) => q.add(cyl(.055, .055, .02, 12, 0), GOLD, AU, { x: s * .175, y: .625, z: .01, rz: H, ao: 0 })); // 圆枕
   });
   k.both((q, s) => {
     q.add(soft(.1, .07, .46, .032, 2), CHINA, 'gloss', { x: s * .345, y: .38, z: .03, ao: 0 }); q.add(soft(.075, .035, .36, .016), LEATHER, 'leather', { x: s * .345, y: .425, z: .03, ao: 0 });
@@ -88,7 +88,7 @@ function waxHat(k) { k.add(lathe([[0, -.012], [.285, .012], [.285, .03], [.19, .
 
 const DRAW = {
   chair: { body: chairBase, seat: chairSeat },
-  fish:  { body: bowlBody, water: bowlWater, fish1: (k) => goldfish(k, .345, 1), fish2: (k) => k.at({ ry: 2.3 }, () => goldfish(k, .33, .9)), fish3: (k) => k.at({ ry: 4.3 }, () => goldfish(k, .32, .85)) },
+  fish:  { body: bowlBody, water: bowlWater, fish1: (k) => goldfish(k, .32, 1), fish2: (k) => k.at({ ry: 2.3 }, () => goldfish(k, .315, .9)), fish3: (k) => k.at({ ry: 4.3 }, () => goldfish(k, .3, .85)) },
   wax:   { body: waxBody, head: waxHead, hat: waxHat },
 };
 /** 一块的几何：有定稿用定稿，没有用初稿 */

@@ -6,17 +6,18 @@ import { damp, clamp } from '../../../core/util.js';
 import { relicPart, PART_AT, SHAPE_B } from '../../../art/relicsB.js';
 import { puddlesOf } from '../../puddles.js';
 import { Relic } from './base.js';
+import { packed } from './pack.js';
 
 const _p = new THREE.Vector3(), PI2 = Math.PI * 2, LOW = -0.13, WET = 0.08, HOP = 0.62, HOLD_Y = -0.2; // 水位最多掉多少；脚底湿的时候抓地力剩几成；鱼蹦一下几秒；抱着时往下挪多少，别挡住脸
 const DRY = new Set(['gone', 'sleep', 'nap', 'enter', 'stun', 'pin']); // 这几种不会滑
 
 export default class Fish extends Relic {
-  constructor(S) { super(S); this.shape = SHAPE_B.fish; this.sound = ['rl_bubble', 2.4]; this.run = 0; this.level = 1; this.pools = []; this.safe = new WeakMap(); this.n = 0; this.loose = 0; this.wet = null; this.tx = this.tz = 0; }
+  constructor(S) { super(S); this.shape = SHAPE_B.fish; this.sound = ['rl_bubble', 2.4]; this.run = 0; this.level = 1; this.spilt = 0; this.pools = []; this.safe = new WeakMap(); this.n = 0; this.loose = 0; this.wet = null; this.tx = this.tz = 0; }
   dress() {
     this.mesh.geometry = relicPart('fish', 'body'); const at = PART_AT.fish; this.water = this.part(relicPart('fish', 'water')); this.water.position.set(...at.water); this.water.castShadow = false; this.puddles = puddlesOf(this.S);
-    this.fish = ['fish1', 'fish2', 'fish3'].map((k, i) => { const m = this.part(relicPart('fish', k)); m.position.set(...at[k]); m.castShadow = false; return { m, y: at[k][1], a: i * 2, v: [0.8, -0.55, 1.1][i] * (i === 1 ? -1 : 1), hop: 0 }; }); this.next = 0;
+    this.fish = ['fish1', 'fish2', 'fish3'].map((k, i) => { const m = this.part(relicPart('fish', k)); m.position.set(...at[k]); m.castShadow = false; return { m, y: at[k][1], a: i * 2, v: [0.8, -0.55, 1.1][i] * (i === 1 ? -1 : 1), hop: 0 }; }); this.next = 0; this.pack = packed(this.S, this.body);
   }
-  worn(on) { this.body.position.y = on ? HOLD_Y : 0; if (!on || this.told1) return; this.told1 = true; const S = this.S; if (!S.state.d.seen['rl.fish']) { S.state.d.seen['rl.fish'] = S.run.no || 1; S.floatP(L('水会洒出来，引保安来踩！', 'It spills. Make the guards slip!'), 'info', 1.25); } }
+  worn(on) { this.body.position.y = on ? HOLD_Y : 0; }
   /** 上了车顶以后地上的水还在，保安照样会踩 */
   update(dt) { super.update(dt); if (!this.on) return; this.puddles.update(dt); this._swim(dt); if (this.S.phase === 'play') this._slips(dt); }
   tick(dt, held, sp) {
@@ -28,6 +29,7 @@ export default class Fish extends Relic {
     const S = this.S, P = S.player, D = this.D, p = P.pos, b = 0.6; let x = p.x - Math.sin(P.yaw) * b, z = p.z - Math.cos(P.yaw) * b; if (!S.grid.los(p.x, p.z, x, z, 0.1)) { x = p.x; z = p.z; }
     this.pools.push(this.puddles.add(x, z, D.pr, 'water', D.life)); this.wet = this.pools[this.pools.length - 1]; /* 刚洒的这滩在自己脚边，不算踩 */ this.level = Math.max(0, this.level - 0.12); this.squash = Math.max(this.squash, 0.6);
     const f = this.fish[this.next++ % 3]; f.hop = HOP; S.audio.play('rl_splash', { vol: P.running ? 0.9 : 0.6 }); S.fx.emit('water', _p.set(x, 1, z), 9, { speed: 1.3, up: 2 });
+    if (++this.spilt === 2 && !S.state.d.seen['rl.fish']) { S.state.d.seen['rl.fish'] = S.run.no || 1; S.ui.floatAt(_p.set(x, 0.6, z), S.camera, L('引保安来踩！', 'Make the guards slip!'), 'gold', 1.35); } // 头一回：洒到第二滩，字就冒在那滩水上
   }
   /** 踩在哪一滩上 */
   _on(x, z) { for (let i = this.pools.length - 1; i >= 0; i--) { const q = this.pools[i]; if (q.t > 0.25 && q.t < q.life - 0.8 && (q.x - x) ** 2 + (q.z - z) ** 2 < (q.r * 0.9) ** 2) return q; } return null; }
@@ -53,5 +55,5 @@ export default class Fish extends Relic {
     for (const f of this.fish) { f.a = (f.a + f.v * dt * (f.hop > 0 ? 2.4 : 1 + this.tx * 4)) % PI2; if (f.hop > 0) f.hop -= dt; const u = clamp(1 - f.hop / HOP, 0, 1), up = f.hop > 0 ? Math.sin(u * Math.PI) : 0; f.m.position.y = f.y + up * 0.62 + Math.sin(t * 1.7 + f.a) * 0.02; f.m.rotation.set(0, f.a, 0); f.m.scale.setScalar(1 + up * 0.25); }
   }
   settle() { this.level = Math.max(this.level, 0.6); }
-  dispose() { this.S.mult.clear('grip', 'fish'); super.dispose(); }
+  dispose() { this.S.mult.clear('grip', 'fish'); this.pack?.dispose(); super.dispose(); }
 }

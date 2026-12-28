@@ -184,5 +184,3 @@ export function vacuumLines() {
   m.userData.rope = (a, b, sag) => { for (let i = 0; i <= M; i++) { const k = i / M; P[i].lerpVectors(a, b, k); P[i].y -= Math.sin(k * PI) * sag; } wrap((N + 1) * R, M, Q, () => 0.014); };
   return m;
 }
-/** 头一次用：悬在钞票架上的那只箭头。尖朝下，原点在尖上 */
-export const vacMark = () => part('vacmark', (k) => { k.add(cyl(0.02, 0.26, 0.42, 12, 0.02), GOLD, 'glow', { y: 0.21, ao: 0 }); k.add(cyl(0.1, 0.1, 0.24, 10, 0.02), GOLD, 'glow', { y: 0.53, ao: 0 }); }, { cast: false });

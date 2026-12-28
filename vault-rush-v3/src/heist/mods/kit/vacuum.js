@@ -5,13 +5,15 @@
 // 机器自己：一根绳子牵在身后，走远了才拽得动；软管接到右手，手里一占住吸嘴就挂回机头。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
+import { TEXT } from '../../../data/kit.js';
 import { KIT } from '../../../data/tune.js';
 import { clamp, damp, dampAngle, money } from '../../../core/util.js';
 import { InstPool } from '../../pool.js';
 import { FRONT } from '../../items.js';
 import { B } from '../../../art/characterKit.js';
 import { onBody } from '../../../art/kitHero.js';
-import { vacuumProp, vacBrick, vacuumLines, vacMark } from '../../../art/kitWorld.js';
+import { icon } from '../../../ui/icons.js';
+import { vacuumProp, vacBrick, vacuumLines } from '../../../art/kitWorld.js';
 
 const K = KIT.vacuum, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = { x: 0, y: 0, z: 0 };
 const ROPE = 0.8, NEAR = 0.52, LOST = 2.4, FLY = 0.2, SAY = 5, LOW = 1.25, ODD = 1.05, WAIT = 3; // 绳子多长；离脚后跟最近几米；拽丢了几米就蹦过来；一捆飞几秒；每几块报一次数；多高的家具挡不住；落单的一捆多近才收、几米内还有别的就先等等
@@ -28,10 +30,9 @@ export default class Vacuum {
     const S = this.S, P = S.player.pos, o = (this.o = vacuumProp()); this.at = o.at; S.scene.add(o.root, onBody(S.player.ch, o.nozzle)); this.lines = vacuumLines(); S.scene.add(this.lines);
     S.items.pools.vac = new InstPool(vacBrick(), 130, S.items.root, { order: FRONT, cull: true }); // 地上、半空里的砖；登记进 pools，跟别的小件一起剔除
     this.x = P.x; this.z = P.z - ROPE; this.yaw = S.player.yaw; this.src = S.level.shelves.filter((s) => s.type === 'cash').map((sh) => { const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), m = sh.kind === 'till' ? 0.35 : 0; return { sh, cx, sx, half: sh.half ?? 0.8, x: sh.x - sx * m, z: sh.z - cx * m }; });
-    if (!S.state.d.seen['kit.vac']) { this.lesson = true; this.mark = vacMark(); this.mark.visible = false; S.scene.add(this.mark); }
+    this.lesson = !S.state.d.seen['kit.vac']; this.bye = 0; // 头一回带：教一次
     this._stand(0);
   }
-  start() { if (this.lesson) this.tellT = 1.6; }
 
   // ---------------------------------------------------------------- 吸哪里
   /** 两只手都空着才吸得动 */
@@ -141,13 +142,21 @@ export default class Vacuum {
   }
 
   // ---------------------------------------------------------------- 头一回带
-  /** 一句话加一只箭头，指着最近那架钞票；压出头一块砖就算会了 */
+  /** 一张票签加一支箭头，指着最近那架钞票；压出头一块砖就算会了。票签、箭头、地上的圈都用 heist/tutorial.js 现成的（同 tier/first.js），别处正用着就等它用完 */
   _teach(dt) {
-    if (!this.lesson) return; const S = this.S, M = this.mark; if (S.phase !== 'play') { M.visible = false; return; }
-    if (this.tellT > 0 && (this.tellT -= dt) <= 0) S.hud.radio(L('吸尘器：空着手从钞票旁边跑过去，它自己吸，不用按', 'Vacuum: run past the cash with empty paws. It does the rest.'), 6);
-    if (this.n.bricks > 0) { this.lesson = false; M.visible = false; S.state.d.seen['kit.vac'] = S.run.no || 1; S.audio.play('stepdone'); S.ui.toast(L('两捆压成一块砖，背包和车厢都只占一半', 'Two bundles, one brick. Half the space in your bag and your van.'), 'good', 3200); return; }
-    let b = null, bd = 1e9; const p = S.player.pos; for (const s of this.src) if (s.sh.n > 1 && !S.areas?.under(s.sh.x, s.sh.z)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; b = s; } } M.visible = !!b && !S.player.held && !S.alarm; if (b) { M.position.set(b.x, 2.3 + Math.abs(Math.sin(S.t * 4)) * 0.3, b.z); M.rotation.y = S.t * 2; }
+    if (this.bye > 0) { if ((this.bye -= dt) <= 0) this._shut(); return; } const S = this.S, T = S.tut; if (!this.lesson || S.phase !== 'play' || S.alarm) return;
+    if (this.n.bricks > 0) { this.lesson = false; S.state.d.seen['kit.vac'] = S.run.no || 1; S.audio.play('stepdone'); S.ui.toast(L('两捆压成一块砖，背包和车厢都只占一半', 'Two bundles, one brick. Half the space in your bag and your van.'), 'good', 3200); if (this.told) { this.bye = 0.9; S.hud.tut({}, true); } return; }
+    if (this.told || T.on) return; this.told = true; T.on = true; T.hot = false; T.i = -1;
+    T.steps = [{ title: TEXT.vacuum.name, text: L('空着手从钞票架旁边跑过去，它自己吸', 'Run past a cash rack with empty paws. It does the rest'), at: () => this._goal(), ok: () => false }]; T._next();
+    const el = S.hud.e.tut, pic = icon('vacuum'); pic.style.cssText = 'display:block;width:30px;height:30px'; el.querySelector('.no')?.replaceChildren(pic); el.querySelector('.dots')?.remove(); S.audio.play('open', { vol: 0.6 }); // 就这一步，不写“第几步”
   }
-  leave() { this._flush(); this.S.audio.loop('vacuum', 0); }
+  /** 指哪儿：看得见的、最近的那架 */
+  _goal() {
+    const S = this.S, p = S.player.pos; if (!this.lesson || S.player.held) return null; let b = null, bd = 1e9; for (const s of this.src) if (s.sh.n > 1 && !S.areas?.under(s.sh.x, s.sh.z)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; b = s; } } return b && { x: b.x, z: b.z, y: 2.6, ic: 'vacuum' };
+  }
+  /** 收走票签。铃响、离场前一定要收：不然教程会把这一步当成它自己的 */
+  _shut() { this.bye = 0; if (!this.told) return; this.told = false; const T = this.S.tut; T.on = false; T.steps = []; this.S.hud.tut(null); }
+  alarm() { this._shut(); }
+  leave() { this._shut(); this._flush(); this.S.audio.loop('vacuum', 0); }
   dispose() { this.S.audio.loop('vacuum', 0); }
 }

@@ -1,10 +1,10 @@
-// “下一步”：顶栏下面常驻的一条票据。图标 + 一句话 + 进度 + “去看看”，读 model.js 的 todo（game/goal.js 的主目标，加上“有技能点先用掉”），永远只有一条。
+// “下一步”：顶栏下面常驻的一条票据。图标 + 一句话 + 进度 + “去看看”，读 model.js 的 todo（game/goal.js 的主目标，前面会插“有技能点先用掉”“不耽误的先升一级”），永远只有一条。
 // 做完打勾、盖一下、飞走，再滑下来一条新的。正打勾的时候先不换，换的时候按那一刻的存档再取一次。
 import { h, money } from '../../core/util.js';
 import { L } from '../../i18n.js';
 import { icon } from '../../ui/icons.js';
 import { bar, kick } from '../../ui/widgets.js';
-import { canBuy, todo } from './model.js';
+import { canBuy, done, goal, todo } from './model.js';
 
 /** 打勾停几秒、飞出去几秒 */
 const DONE = 1.05, OUT = .3;
@@ -30,14 +30,14 @@ export function mountGoal(S, U) {
   /** 数个数的目标（再修几处），眼下这一处钱还不够：把还差多少说出来 */
   const lack = (x) => { const k = x.unit !== 'cash' && x.go.page !== 'job' && x.go.key, r = k && canBuy(S.state.d, k); return r && r.why === 'cash' ? L(`这一处还差 ${money(r.cost - S.state.d.cash)}`, `${money(r.cost - S.state.d.cash)} short for the next one`) : ''; };
   function label() { const s = to().text; if (s === shown) return; shown = s; go.textContent = s; go.hidden = !s; }
-  /** 好处那句放不下就整句收起来，不留半截 */
-  function snug() { if (el.hidden) return; el.classList.remove('snug'); if (gain.scrollWidth > gain.clientWidth + 1) el.classList.add('snug'); }
+  /** 放不下就整样收起来，不留半截：平时收好处那句；写着“还差多少”的时候收进度条，数字和差多少留下 */
+  function snug() { if (el.hidden) return; const c = el.classList, over = () => gain.scrollWidth > gain.clientWidth + 1; c.remove('snug', 'slim'); if (!over()) return; if (g && lack(g)) { c.add('slim'); if (!over()) return; c.remove('slim'); } c.add('snug'); }
   function act() { if (!g || phase) return; S.audio.play('click'); to().run(); label(); }
   /** 露出来：第一次出现时，如果上一条已经做完了，先给旧的那条打勾 */
   function sync() {
-    const on = S.mode === 'free'; if (el.hidden === on) { el.hidden = !on; if (on) kick(el, 'in'); snug(); } if (!on) return; const { d } = S.state, x = todo(d);
-    if (!g) { const old = last?.seed === d.seed ? last.g : d.stat.runs === 1 ? { ...todo({ ...d, stat: { ...d.stat, runs: 0 } }), have: 1 } : null; paint(old && old.id !== x.id && !x.extra ? { ...old, have: old.need } : x); }
-    want = x; if (phase) return; if (x.id !== g.id) { phase = 'done'; t = 0; b.set(1); go.hidden = true; el.classList.add('done'); S.audio.play('stepdone', { delay: .25 }); } else paint(x); last = { seed: d.seed, g: x };
+    const on = S.mode === 'free'; if (el.hidden === on) { el.hidden = !on; if (on) kick(el, 'in'); snug(); } if (!on) return; const { d } = S.state, main = goal(d), at = U.guide?.now?.id, some = todo(d), x = (at && at !== 'skill') || (S.page === 'job' && some.id !== 'skill') ? main : some; // 手指正指着别的、已经在挑今晚去哪了，这一条就跟着主目标，不同时说两件事
+    if (!g) { const old = last?.seed === d.seed ? last.g : d.stat.runs === 1 ? { ...todo({ ...d, stat: { ...d.stat, runs: 0 } }), have: 1 } : null; paint(old && old.id !== x.id && !x.extra && done(d, old) ? { ...old, have: old.need } : x); }
+    want = x; if (phase) return; if (done(d, g)) { phase = 'done'; t = 0; b.set(1); go.hidden = true; el.classList.add('done'); S.audio.play('stepdone', { delay: .25 }); } else { if (x.id !== g.id) { shown = null; kick(el, 'in'); } paint(x); } last = { seed: d.seed, g: x };
   }
   function update(dt) {
     if (el.hidden) return; if (!phase) { if ((look -= dt) <= 0) { look = .15; label(); } return; } t += dt;

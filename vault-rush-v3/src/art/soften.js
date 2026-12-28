@@ -4,7 +4,7 @@
 // 同一条边只算一次中点，两边的面用同一个点，不会裂缝。硬边不鼓，只取直线中点。进出都是 position / normal / color / pbr 四个属性的几何
 import * as THREE from 'three';
 
-const memo = new WeakMap(), key = (a, b) => (a < b ? a * 1048576 + b : b * 1048576 + a);
+const memo = new WeakMap(), long = (x, y, z) => Math.sqrt(x * x + y * y + z * z), key = (a, b) => (a < b ? a * 1048576 + b : b * 1048576 + a);
 /**
  * crease 超过多少度算硬边；tol 鼓出去不到这么多（米）就不切，越大越省面，Infinity = 只重算法线；keep 只对这些三角形动手（(x,y,z)=>布尔），省得切看不见的
  * 返回新的几何（共用，标了 shared），原来那份不动
@@ -17,18 +17,18 @@ export function soften(g, { crease = 62, tol = .0025 } = {}) {
   const F = new Float32Array(T * 3), A = new Float32Array(T * 3), ring = Array.from({ length: P.length / 3 }, () => []), dead = new Uint8Array(T);
   for (let t = 0; t < T; t++) {
     const v = [at[I[t * 3]], at[I[t * 3 + 1]], at[I[t * 3 + 2]]]; if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) { dead[t] = 1; continue; }
-    const e = [0, 1, 2].map((k) => { const a = v[k] * 3, b = v[(k + 1) % 3] * 3, d = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], l = Math.hypot(...d) || 1; return d.map((q) => q / l); }), n = [e[0][1] * e[1][2] - e[0][2] * e[1][1], e[0][2] * e[1][0] - e[0][0] * e[1][2], e[0][0] * e[1][1] - e[0][1] * e[1][0]], l = Math.hypot(...n); if (l < 1e-6) { dead[t] = 1; continue; }
+    const e = [0, 1, 2].map((k) => { const a = v[k] * 3, b = v[(k + 1) % 3] * 3, d = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], l = long(...d) || 1; return d.map((q) => q / l); }), n = [e[0][1] * e[1][2] - e[0][2] * e[1][1], e[0][2] * e[1][0] - e[0][0] * e[1][2], e[0][0] * e[1][1] - e[0][1] * e[1][0]], l = long(...n); if (l < 1e-6) { dead[t] = 1; continue; }
     for (let k = 0; k < 3; k++) { F[t * 3 + k] = n[k] / l; const h = e[(k + 2) % 3], q = e[k]; A[t * 3 + k] = Math.acos(Math.max(-1, Math.min(1, -(q[0] * h[0] + q[1] * h[1] + q[2] * h[2])))); ring[v[k]].push(t * 3 + k); }
   }
   const cos = Math.cos((crease * Math.PI) / 180), N = new Float32Array(T * 9), dot = (a, b) => F[a * 3] * F[b * 3] + F[a * 3 + 1] * F[b * 3 + 1] + F[a * 3 + 2] * F[b * 3 + 2];
-  for (const R of ring) for (const c of R) { const t = (c / 3) | 0; let x = 0, y = 0, z = 0; for (const d of R) { const s = (d / 3) | 0; if (s !== t && dot(s, t) < cos) continue; x += F[s * 3] * A[d]; y += F[s * 3 + 1] * A[d]; z += F[s * 3 + 2] * A[d]; } const l = Math.hypot(x, y, z) || 1; N[c * 3] = x / l; N[c * 3 + 1] = y / l; N[c * 3 + 2] = z / l; }
+  for (const R of ring) for (const c of R) { const t = (c / 3) | 0; let x = 0, y = 0, z = 0; for (const d of R) { const s = (d / 3) | 0; if (s !== t && dot(s, t) < cos) continue; x += F[s * 3] * A[d]; y += F[s * 3 + 1] * A[d]; z += F[s * 3 + 2] * A[d]; } const l = long(x, y, z) || 1; N[c * 3] = x / l; N[c * 3 + 1] = y / l; N[c * 3 + 2] = z / l; }
   // 每条边：要不要切、中点在哪
   const E = new Map(), mid = new Map(); if (tol < 1) {
     for (let t = 0; t < T; t++) if (!dead[t]) for (let k = 0; k < 3; k++) { const a = at[I[t * 3 + k]], b = at[I[t * 3 + (k + 1) % 3]], q = key(a, b); (E.get(q) || E.set(q, []).get(q)).push(t * 3 + k); }
     for (const [q, L] of E) {
-      const c = L[0], t = (c / 3) | 0, k = c % 3, a = at[I[c]], b = at[I[t * 3 + (k + 1) % 3]], d = [P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]], len = Math.hypot(...d); if (L.length !== 2 || dot((L[1] / 3) | 0, t) < cos) continue; // 硬边、敞口：不动
-      const n = (v) => { let x = 0, y = 0, z = 0; for (const e of L) { const s = (e / 3) | 0; for (let j = 0; j < 3; j++) if (at[I[s * 3 + j]] === v) { const w = (s * 3 + j) * 3; x += N[w]; y += N[w + 1]; z += N[w + 2]; } } const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }, na = n(a), nb = n(b);
-      const wa = d[0] * na[0] + d[1] * na[1] + d[2] * na[2], wb = -(d[0] * nb[0] + d[1] * nb[1] + d[2] * nb[2]), o = [0, 1, 2].map((j) => -(wa * na[j] + wb * nb[j]) / 8), m = Math.hypot(...o); if (m < tol) continue; const s = Math.min(1, (len * .16) / m); // 鼓得太过就收一收
+      const c = L[0], t = (c / 3) | 0, k = c % 3, a = at[I[c]], b = at[I[t * 3 + (k + 1) % 3]], d = [P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]], len = long(...d); if (L.length !== 2 || dot((L[1] / 3) | 0, t) < cos) continue; // 硬边、敞口：不动
+      const n = (v) => { let x = 0, y = 0, z = 0; for (const e of L) { const s = (e / 3) | 0; for (let j = 0; j < 3; j++) if (at[I[s * 3 + j]] === v) { const w = (s * 3 + j) * 3; x += N[w]; y += N[w + 1]; z += N[w + 2]; } } const l = long(x, y, z) || 1; return [x / l, y / l, z / l]; }, na = n(a), nb = n(b);
+      const wa = d[0] * na[0] + d[1] * na[1] + d[2] * na[2], wb = -(d[0] * nb[0] + d[1] * nb[1] + d[2] * nb[2]), o = [0, 1, 2].map((j) => -(wa * na[j] + wb * nb[j]) / 8), m = long(...o); if (m < tol) continue; const s = Math.min(1, (len * .16) / m); // 鼓得太过就收一收
       mid.set(q, P.length / 3); P.push(...[0, 1, 2].map((j) => (P[a * 3 + j] + P[b * 3 + j]) / 2 + o[j] * s));
     }
   }
@@ -39,7 +39,7 @@ export function soften(g, { crease = 62, tol = .0025 } = {}) {
   };
   for (let t = 0; t < T; t++) {
     if (dead[t]) continue; const c = [0, 1, 2].map((k) => { const i = I[t * 3 + k], w = (t * 3 + k) * 3; return [at[i], [N[w], N[w + 1], N[w + 2]], [C0[i * 3], C0[i * 3 + 1], C0[i * 3 + 2]], [B0[i * 3], B0[i * 3 + 1], B0[i * 3 + 2]]]; });
-    const m = [0, 1, 2].map((k) => { const a = c[k], b = c[(k + 1) % 3], v = mid.get(key(a[0], b[0])); if (v === undefined) return -1; const n = a[1].map((x, j) => x + b[1][j]), l = Math.hypot(...n) || 1; return vert(v, n.map((x) => x / l), a[2].map((x, j) => (x + b[2][j]) / 2), a[3]); }), v = c.map((q) => vert(...q)), cut = m.filter((x) => x >= 0).length;
+    const m = [0, 1, 2].map((k) => { const a = c[k], b = c[(k + 1) % 3], v = mid.get(key(a[0], b[0])); if (v === undefined) return -1; const n = a[1].map((x, j) => x + b[1][j]), l = long(...n) || 1; return vert(v, n.map((x) => x / l), a[2].map((x, j) => (x + b[2][j]) / 2), a[3]); }), v = c.map((q) => vert(...q)), cut = m.filter((x) => x >= 0).length;
     if (!cut) idx.push(...v); else if (cut === 3) idx.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]);
     else if (cut === 1) { const k = m.findIndex((x) => x >= 0), a = v[k], b = v[(k + 1) % 3], d = v[(k + 2) % 3]; idx.push(a, m[k], d, m[k], b, d); }
     else { const k = m.findIndex((x) => x < 0), a = v[k], b = v[(k + 1) % 3], d = v[(k + 2) % 3], p = m[(k + 1) % 3], q = m[(k + 2) % 3]; idx.push(p, d, q, a, b, p, a, p, q); }

@@ -5,22 +5,24 @@ import { L } from '../../../i18n.js';
 import { clamp, dampAngle, wrapAngle, damp } from '../../../core/util.js';
 import { relicPart, PART_AT, SHAPE_B } from '../../../art/relicsB.js';
 import { Relic } from './base.js';
+import { packed } from './pack.js';
 
-const _p = new THREE.Vector3(), HUG = { action: 'grab', lean: 0.42 }, CLOSE = 1.15, LURE = 5, SIGHT = 7, HOLD_Y = -0.62; // 多近就抱上；引过来最多走几秒；巡逻多远看得见它；抱着时脚离地一点点
+const _p = new THREE.Vector3(), HUG = { action: 'grab', lean: 0.42 }, CLOSE = 1.15, LURE = 5, SIGHT = 7, HOLD_Y = -0.62, TIP = 1.2; // 抱起来几秒以后教那一句； 多近就抱上；引过来最多走几秒；巡逻多远看得见它；抱着时脚离地一点点
 const DEAF = new Set(['gone', 'sleep', 'nap', 'enter', 'stun', 'pin']);
 
 export default class Wax extends Relic {
   constructor(S) { super(S); this.shape = SHAPE_B.wax; this.sound = ['rl_ahem', 3.6]; this.hugs = []; this.fooled = new WeakSet(); this.seenBy = new WeakSet(); this.look = []; this.n = 0; this.hatV = 0; this.hatY = 0; this.shakeT = 0; }
-  dress() { this.mesh.geometry = relicPart('wax', 'body'); const at = PART_AT.wax; this.head = this.part(relicPart('wax', 'head')); this.head.position.set(...at.head); this.hat = this.part(relicPart('wax', 'hat')); this.hat.position.set(...at.hat); }
+  dress() { this.mesh.geometry = relicPart('wax', 'body'); const at = PART_AT.wax; this.head = this.part(relicPart('wax', 'head')); this.head.position.set(...at.head); this.hat = this.part(relicPart('wax', 'hat')); this.hat.position.set(...at.hat); this.pack = packed(this.S, this.body); }
   worn(on) {
     this.body.position.y = on ? HOLD_Y : 0; const S = this.S; if (!on) { this.seenBy = new WeakSet(); return; } for (const g of S.guards.list) if (g.lure?.who === this) g.lure = null; // 换了地方立着，巡逻的又会再瞪一次
-    if (!S.state.d.seen['rl.wax']) { S.state.d.seen['rl.wax'] = S.run.no || 1; S.floatP(L('谁来扑你，都先抱住它', 'Guards grab it instead of you'), 'info', 1.25); }
+    if (!S.state.d.seen['rl.wax']) this.tipT = TIP;
   }
   /** 举着这么高一个人，巡逻看得更远；摄像头不管 */
   vision(r, who) { return this.held && !this.calm && who?.way && r > 0 ? r + this.D.tall : undefined; }
   /** 站在地上、而且是你搬来的：原来摆着的那会儿它就是个摆设 */
   get up() { const l = this.L; return this.state === 'down' && !!l?.rest && !l.gone; }
   tick(dt, held) {
+    const S = this.S; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.wax'] = S.run.no || 1; S.floatP(L('谁来扑你，都先抱住它', 'Guards grab it instead of you'), 'info', 1.3); }
     this.chip?.set(this.n ? L(`上当 ${this.n}`, `Fooled ${this.n}`) : ''); this._stare(dt); this._hold(dt); this._nod(dt, held); if (this.up) this._bait();
   }
   /** 追兵路过八米内都要来抱一次；巡逻的看见了站住瞪它 */
@@ -50,9 +52,11 @@ export default class Wax extends Relic {
   }
   /** 扑你的那个抱走了它：蜡像立在他脚边，你空着手，得回来捡 */
   hit(g) {
-    const S = this.S, P = S.player, p = P.pos, dx = p.x - g.x, dz = p.z - g.z, l = Math.hypot(dx, dz) || 1; let k = 0.5; while (k > 0 && !S.grid.los(g.x, g.z, g.x + (dx / l) * k, g.z + (dz / l) * k, 0.2)) k -= 0.25;
-    const x = g.x + (dx / l) * Math.max(0, k), z = g.z + (dz / l) * Math.max(0, k); P.held = null; this.x = x; this.z = z; S.carry._drop(this.item, 'grab', x, 0, z, 0, 0, 0, { h: { type: 'relic', mesh: this.box }, rest: true, hold: 0.4, spin: 0, yaw: Math.atan2(-dx, -dz) }); this._dropped(); P.inv = Math.max(P.inv, 1.1); return this._hug(g, true) || true;
+    const S = this.S, P = S.player, p = P.pos, dx = p.x - g.x, dz = Math.max(p.z - g.z, 0.15), w = Math.abs(dx) < 0.45 ? (dx < 0 ? -0.45 : 0.45) : dx, l = Math.hypot(w, dz); // 镜头在南边：立在他北边就被他自己挡住了，一律摆到侧面或者南面，抱着的样子才看得见
+    let k = 0.55, s = 1; const free = (q) => S.grid.los(g.x, g.z, g.x + (w / l) * k * q, g.z + (dz / l) * k, 0.2); while (k > 0 && !free((s = 1)) && !free((s = -1))) k -= 0.275;
+    const x = g.x + (w / l) * k * s, z = g.z + (dz / l) * k; P.held = null; this.x = x; this.z = z; S.carry._drop(this.item, 'grab', x, 0, z, 0, 0, 0, { h: { type: 'relic', mesh: this.box }, rest: true, hold: 0.4, spin: 0, yaw: Math.atan2(g.x - x, g.z - z) }); this._dropped(); P.inv = Math.max(P.inv, 1.1); return this._hug(g, true) || true;
   }
   /** 上了车顶：帽子戴正，别再东张西望 */
   settle() { this.head.rotation.set(0, 0, 0); this.hat.position.set(...PART_AT.wax.hat); this.hat.rotation.set(0, 0, 0); this.hugs.length = 0; for (const g of this.S.guards.list) if (g.lure?.who === this) g.lure = null; }
+  dispose() { this.pack?.dispose(); super.dispose(); }
 }

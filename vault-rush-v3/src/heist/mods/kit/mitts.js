@@ -88,7 +88,7 @@ export default class Mitts {
     const S = this.S, T = S.carry.toss, A = this.air; this.cd = Math.max(0, this.cd - dt);
     T.ring.visible = !this.plan || !T.on; if (!T.on) this.plan = false; else if (this.plan) this._ring(T.v.van ? null : this._spot(S.player.pos.x, S.player.pos.z, S.player.yaw)); if (!T.on && !A) this._ring(null); // 往前抛的落点画成地上的圈，半径就是接得住的半径
     if (A) { A.t += dt; this.ring.scale.setScalar(1 + Math.sin(A.t * 14) * 0.05); const l = S.items.loose.find((q) => q.it === A.it); if (l && !A.van) { const t = (l.vy + Math.sqrt(Math.max(0, l.vy * l.vy + 32 * (l.y - 0.1)))) / 16; this._ring({ x: l.x + l.vx * t, z: l.z + l.vz * t }); } /* 半路被墙挡、被蹦床弹了，圈跟着挪 */ if (!l) { S.api.chase?.holdItem(false); this._done(); } }
-    if (this.packs.size) for (const [it, rest] of this.packs) { const l = S.items.loose.find((q) => q.it === it); if (!l) { const P = S.player.pos; for (const e of rest) S.items.drop(e.it, P.x, 0.5, P.z, 0, 1, 0, { h: e.h }); this.packs.delete(it); } } // 领头那件被别的东西吃掉了：其余的不能凭空没了
+    if (this.packs.size) for (const [it, rest] of this.packs) { const l = S.items.loose.find((q) => q.it === it); if (!l) { const P = S.player.pos, T = S.api.tiger, i = T?.ate(it) ?? -1; for (const e of rest) if (i >= 0 && T.feed(e.it, i)) S.items.kill(e.h); else S.items.drop(e.it, P.x, 0.5, P.z, 0, 1, 0, { h: e.h }); this.packs.delete(it); } } // 领头那件被老虎吃了，其余的跟着进同一张嘴（八捆正好一口）；它吃不下的、被别的东西拿走的，掉在脚边，不能凭空没了
   }
   label(k) { if (k !== 'throw') return null; const S = this.S, P = S.player, h = P.held; if (h ? h.kind === 'stack' || (h.kind === 'art' && h.item.type === 'trophy') : P.bag.length) return { text: BTN.mitts, ic: 'mitts', busy: this.cd > 0 }; return null; }
 }

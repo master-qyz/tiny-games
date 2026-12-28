@@ -7,7 +7,7 @@ registerHooks({ load: (url, ctx, next) => (/\.css(\?|$)/.test(url) ? { format: '
 const { SOON } = await import('../src/data/ready.js'), { fresh } = await import('../src/game/fresh.js'), { buy } = await import('../src/game/eco.js'), { parse } = await import('../src/game/save.js');
 /* 页面文件一装进来就会往根上写几张纸纹：给一个什么都接得住的假页面。要等 i18n 先装好，它靠有没有页面判断在哪儿跑 */ const any = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : any()), set: () => true, apply: () => any(), construct: () => any() }); for (const k of ['document', 'window', 'matchMedia', 'Image', 'ResizeObserver', 'localStorage', 'addEventListener', 'location', 'requestAnimationFrame']) globalThis[k] ??= any(); globalThis.Node ??= class {};
 const { lesson, begin } = await import('../src/street/ui/guide.js'), { heavy, FEEL, press } = await import('../src/street/ui/fx.js'), { words } = await import('../src/street/ui/said.js'), { bring, gifts } = await import('../src/street/ui/unlock.js'), { better } = await import('../src/street/ui/result.js'), { points } = await import('../src/game/level.js');
-const { canBuy, goal, todo } = await import('../src/street/ui/model.js');
+const { canBuy, done, goal, income, todo } = await import('../src/street/ui/model.js');
 const { fix, owned } = await import('../src/game/kit.js'), { prefs } = await import('../src/core/prefs.js');
 SOON.clear();
 
@@ -32,8 +32,14 @@ test('老存档：早就打过几单，没有记号，一步都不教', () => { 
 test('教过没有存得住：存档检查不会把记号清掉', () => { const d = back(1, 8006); begin(d); d.seen['guide:buy'] = 1; const e = parse(JSON.parse(JSON.stringify(d))); assert.equal(e.seen['guide:buy'], 1); assert.equal(e.seen['guide:on'], 1); });
 
 test('下一步：有技能点先提醒去用掉，用完回到主目标；没有就一直是主目标', () => {
-  const d = back(3, 20000, 0); buy(d, 'gear:gloves'); const main = goal(d); assert.equal(todo(d).id, main.id); d.xp = 300; const t = todo(d); assert.equal(t.id, 'skill'); assert.ok(canBuy(d, t.go.key).ok); while (points(d)) assert.ok(buy(d, todo(d).go.key)); assert.equal(todo(d).id, main.id);
+  const d = back(3, 7000, 0); buy(d, 'gear:gloves'); const main = goal(d); assert.equal(todo(d).id, main.id); d.xp = 300; const t = todo(d); assert.equal(t.id, 'skill'); assert.ok(canBuy(d, t.go.key).ok); while (points(d)) assert.ok(buy(d, todo(d).go.key)); assert.equal(todo(d).id, main.id);
 });
+test('攒钱修店的时候，下一单照样够的那部分钱先升级：连着买，买到再花就耽误了为止，每样都算做完打勾', () => {
+  const d = back(2, 20600, 0); buy(d, 'gear:gloves'); d.stat.pay = [[1, 1, 1, 14000], [1, 2, 1, 15000]]; const main = goal(d); assert.equal(main.id, 'shop'); let n = 0;
+  for (let t = todo(d); t.extra; t = todo(d)) { assert.match(t.id, /^up:/); assert.ok(!done(d, t)); assert.ok(buy(d, t.go.key)); assert.ok(done(d, t)); assert.ok(d.cash + income(d) >= main.need, '花过头了，下一单修不成店'); assert.ok(++n < 12); }
+  assert.ok(n >= 2, `才买了 ${n} 样`); assert.equal(todo(d).id, 'shop'); d.cash = main.need; assert.equal(todo(d).id, 'shop', '修得起了就先修店');
+});
+test('兜里没几个钱：不劝人花，直接写主目标', () => { const d = back(2, 3000, 0); buy(d, 'gear:gloves'); d.cash = 3000; d.stat.pay = [[1, 1, 1, 9000]]; assert.equal(todo(d).id, 'shop'); });
 test('一下花掉九成以上才要按住；买不起的不算', () => {
   assert.equal(heavy(89, 100), false); assert.equal(heavy(90, 100), false); assert.equal(heavy(91, 100), true); assert.equal(heavy(100, 100), true); assert.equal(heavy(101, 100), false); assert.equal(heavy(0, 100), false); assert.ok(FEEL.hold <= .5 && FEEL.hold >= .25);
 });

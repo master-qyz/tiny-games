@@ -6,7 +6,7 @@ import { clamp, damp } from '../../../core/util.js';
 import { relicPart, PART_AT, SHAPE_B } from '../../../art/relicsB.js';
 import { Relic } from './base.js';
 
-const _p = new THREE.Vector3(), PI2 = Math.PI * 2, FLING = 7.5, LIFT = 4; // 把人甩多快、多高
+const _p = new THREE.Vector3(), PI2 = Math.PI * 2, FLING = 7.5, LIFT = 4, TIP = 1.2; // 把人甩多快、多高；推起来几秒以后教那一句（先让“绑在车顶带回家”那条说完）
 const SPIN = { idle: 0.5, push: 1.5, poof: 9, whirl: 34 }; // 椅面每秒转几弧度：闲着；推着走每快一米加这么多；蹭墙那一下；甩人那一下
 
 export default class Chair extends Relic {
@@ -23,11 +23,12 @@ export default class Chair extends Relic {
       const mag = Math.hypot(mx, mz), v = Math.hypot(this.p.vx, this.p.vz), D = this.D; this.amp = damp(this.amp, mag > 0.15 && !this.calm ? (((run ? D.swayRun : D.sway) * Math.PI) / 180) * clamp(v / 1.6, 0, 1) : 0, 3, dt); this.swayT += dt;
       const a = this.amp * Math.sin((this.swayT / D.period) * PI2), c = Math.cos(a), s = Math.sin(a); return go(dt, mx * c + mz * s, mz * c - mx * s, run);
     };
-    const S = this.S; if (!S.state.d.seen['rl.chair']) { S.state.d.seen['rl.chair'] = S.run.no || 1; S.floatP(L('它自己会转，慢点推更稳', 'It spins on its own. Go slow!'), 'info', 1.25); }
+    if (!this.S.state.d.seen['rl.chair']) this.tipT = TIP;
   }
   /** 蹭墙：噗的一下弹开，反着转。真 = 归我，不按撞车罚 */
   bump(v) { const S = this.S, p = this.p; this.dir = -this.dir; this.w = this.dir * Math.max(SPIN.poof, v * 3); p.tilt = 0.07 * this.dir; this.squash = 1; S.audio.play('rl_poof', { vol: clamp(v / 3.5, 0.5, 1) }); S.fx.emit('dust', _p.set(p.x, 0.3, p.z), 5, { speed: 1.6 }); return true; }
   tick(dt, held, sp) {
+    const S = this.S; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.chair'] = S.run.no || 1; S.floatP(L('它自己会转，慢点推更稳', 'It spins on its own. Go slow!'), 'info', 1.3); }
     this.w = damp(this.w, this.dir * (SPIN.idle + (held ? sp * SPIN.push : 0)), 1.6, dt); this.seat.rotation.y = (this.seat.rotation.y + this.w * dt) % PI2;
     const was = this.cd; if (was > 0) { this.cd -= dt; if (this.cd <= 0) this.chip?.kick('pop'); }
     this.chip?.set(!this.moved ? '' : this.cd > 0 ? L(`缓 ${Math.ceil(this.cd)}`, `Wait ${Math.ceil(this.cd)}`) : L('能甩人', 'Ready'));

@@ -58,7 +58,7 @@ export default class CounterShutter {
   }
   /** 铁锤砸得开：平时不出声，带着锤子才亮出来（和断路的卷闸一个规矩） */
   _target() {
-    const q = this.q, z = this.z; this.bar = this.S.interact.add({ x: this.x, z, y: 2.2, r: 1.5, kind: 'bar', where: 'counter', ic: 'lock', touch: L('砸闸', 'Smash'), verb: L('砸开卷帘', 'Smash the shutter'), val: 0, ready: () => 0, break: () => this.smash(), near(x, pz) { this.x = clamp(x, q.x0, q.x1); return Math.hypot(this.x - x, z - pz); } });
+    const q = this.q, z = this.z; this.bar = this.S.interact.add({ x: this.x, z, y: 2.2, r: 1.5, kind: 'bar', where: 'counter', ic: 'lock', touch: L('砸闸', 'Smash'), verb: L('砸开卷闸', 'Smash the shutter'), val: 0, ready: () => 0, break: () => this.smash(), near(x, pz) { this.x = clamp(x, q.x0, q.x1); return Math.hypot(this.x - x, z - pz); } });
   }
   smash() {
     if (!this.down || this.broke) return false; const S = this.S, P = S.player.pos, x = clamp(P.x, this.q.x0 + HOLE / 2, this.q.x1 - HOLE / 2); this.broke = true; this.solid.on = false; S.refreshPaths(); if (this.bar) { S.interact.remove(this.bar); this.bar = null; }

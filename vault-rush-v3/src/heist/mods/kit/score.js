@@ -31,6 +31,8 @@ export default class Score {
     this.shown = n;
   }
   _miss() { const S = this.S; if (!this.n) return; this.n = this.shown = 0; this.pack = null; this.flip = 1; this.chip.set('0'); this.chip.on(false); this.chip.kick('no'); S.floatP(L('差一点点……', 'So close…'), 'info', 0.95); S.audio.play('flip', { rate: 0.7 }); }
+  /** 投出去砸中了保安（l.left 用光了）：没进车也不算投偏 */
+  landed(l) { if (l.aimed && l.left <= 0) l.aimed = false; }
   update(dt) {
     if (this.flip <= 0) return; const was = this.flip; this.flip = Math.max(0, this.flip - dt * 5); if (was > 0.5 && this.flip <= 0.5) this.o.userData.set(this.n); // 翻到侧面看不见的那一刻换数字
     for (const c of this.o.userData.cards) c.rotation.x = Math.sin(this.flip * Math.PI) * 1.5;
