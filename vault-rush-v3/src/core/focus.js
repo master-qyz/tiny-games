@@ -22,7 +22,7 @@ let nav = false;            // 最近一次是用方向键、手柄走的（画�
 let held = null;            // 正按住的方向 { dir, t, from:'k'|'p' }
 let armed = true, okT = -1, okFrom = '', ran = false, slid = null, ring = null, seen = null, tick = 0;
 
-const vis = (e) => e.checkVisibility?.({ checkVisibilityCSS: true }) !== false && !e.closest('[inert],[hidden]');
+const vis = (e) => !(host.input?.device === 'pad' && text(e)) && e.checkVisibility?.({ checkVisibilityCSS: true }) !== false && !e.closest('[inert],[hidden]');
 const live = (s) => s.el.isConnected && !s.el.closest('[inert],[hidden]');
 /** 眼下生效的那一页：弹窗总在页面之上；离开了画面的、藏起来的不算 */
 export function top() { let s = null; for (let i = stack.length - 1; i >= 0; i--) if (live(stack[i])) { if (stack[i].modal) return stack[i]; s ||= stack[i]; } return s; }
@@ -35,7 +35,7 @@ const name = (n) => (n.rect ? 'v:' + n.id : n.dataset?.focus || n.id || (n.close
 /** 现在停在谁身上；没有就是 null */
 export function cur() {
   const s = top(); if (!s) return null; if (node) return node;
-  const a = document.activeElement; return a && a !== document.body && s.el.contains(a) && a.matches(locked ? PASS : SEL) ? a : null;
+  const a = document.activeElement; return a && a !== document.body && s.el.contains(a) && a.matches(locked ? PASS : SEL) && vis(a) ? a : null;
 }
 /**
  * 往一个方向挑下一个：中心要越过当前边缘的一半；主轴距离 + 横向错开的代价，投影有重叠的明显优先；
@@ -64,14 +64,14 @@ function reveal(n) {
   }
 }
 const markNav = (on) => { if (nav === on) return; nav = on; if (root) on ? (root.dataset.nav = '1') : delete root.dataset.nav; };
-export function set(n) {
+export function set(n, scroll = true) {
   slide(); const old = node; if (old && !same(old, n)) old.onblur?.();
   if (!n) { node = null; paint(); return; }
   if (n.rect) { document.activeElement?.blur?.(); node = n; if (!same(old, n)) n.onfocus?.(); } else {
     node = null; if (n !== document.activeElement && !n.style.getPropertyValue('--fsh')) { const b = getComputedStyle(n).boxShadow; if (b && b !== 'none') n.style.setProperty('--fsh', b); } // 焦点环要叠在按钮自己的影子外面，先把影子记下
-    n.focus?.({ preventScroll: true }); reveal(n);
+    n.focus?.({ preventScroll: true }); if (scroll) reveal(n);
   }
-  const s = top(); if (s) { s.at = rectOf(n); s.sig = name(n); s.lost = false; } paint();
+  const s = top(); if (s) { s.at = rectOf(n); s.sig = name(n); s.fresh = false; } paint();
 }
 /** 还没有焦点时先落一个：第一次落在页面指定的那个；页面重画把按钮换没了，就找回同名的，再不行找最近的 */
 function land() {
@@ -105,7 +105,7 @@ function turn(by) { // 换页签
 /** Tab：有页签的页面换页签；没有的按页面顺序走，走到头绕回来，永远不会跑到页面外面去 */
 export function tab(by) { markNav(true); if (turn(by)) return; const L = list(); if (!L.length) return; const c = cur(), i = L.findIndex((n) => same(n, c)); set(L[i < 0 ? (by > 0 ? 0 : L.length - 1) : (i + by + L.length) % L.length]); }
 const extra = (k) => { const f = top()?.keys?.[k]; if (!f || locked) return false; f(); return true; };
-/** 这一页自己接管了某个键没有（字母格拿 Menu 当“完成”，暂停就不该再听它） */
+/** 这一页自己接管了某个键没有（小票自己管暂停，老街就不该再接一回） */
 export const takes = (k) => !host.input?.live && !!top()?.keys?.[k];
 
 /** 登记一页 → 注销函数。start 默认焦点（节点或函数）；back() 按 B / Esc；tabs 页签按钮；nodes() 虚拟节点；wrap 走到头绕回来；keys:{ X, Y, VIEW, MENU, ESC } 附加键；modal 由 ui.js 填 */
@@ -119,7 +119,7 @@ export function scope(el, o = {}) {
   };
 }
 /** 演出时锁住：方向键只在带 data-focus-pass 的按钮之间走，确定键没停在它们上面时当“跳过”。skip(all)：点一下 false，按住 0.4 秒 true */
-export function lock(on, skip) { locked = on ? { skip } : null; okT = -1; if (on && node) { node.onblur?.(); node = null; paint(); } }
+export function lock(on, skip) { const before = locked; locked = on ? { skip } : null; okT = -1; if (on && node) { node.onblur?.(); node = null; paint(); } return before?.skip; }
 
 function okDown(from) { if (locked && !cur()) { okT = 0; okFrom = from; return; } press(); }
 function okUp(from) { if (okT < 0 || okFrom !== from) return; okT = -1; locked?.skip?.(false); }
@@ -149,6 +149,20 @@ if (root) {
   addEventListener('pointerdown', () => { markNav(false); if (node) { node.onblur?.(); node = null; paint(); } }, true);
 }
 
+// 右摇杆连滚时，焦点快出画面就顺到同列看得见的按钮。底下吸住的“好了”不随内容滚。
+function roll(by) {
+  const c = cur(), p = scroller(c?.nodeType ? c : list().find((n) => n.nodeType)); if (!p) return;
+  const was = p.scrollTop; p.scrollTop += by; if (was === p.scrollTop || !c?.nodeType) return;
+  const f = p.querySelector(':scope > .modal-btns'), stick = f && getComputedStyle(f).position === 'sticky'; if (stick && f.contains(c)) return;
+  const a = rectOf(c), b = rectOf(p), low = stick ? rectOf(f).t : b.b; if (a.t >= b.t && a.b <= low) return;
+  let next, best = Infinity;
+  for (const n of list()) if (n.nodeType && p.contains(n)) {
+    const r = rectOf(n); if (r.t < b.t || r.b > low || !r.h) continue;
+    const d = Math.hypot(r.x - a.x, r.y - a.y); if (d < best) { best = d; next = n; }
+  }
+  if (next) set(next, false); else if (stick) set(f.querySelector('button:not([disabled])'), false); else p.scrollTop = was;
+}
+
 /** 手柄：十字键和左摇杆走格子，A 确定 B 返回 LB/RB 换页签 右摇杆滚动 */
 function pads(P, dt) {
   let dir = P.now[STD.UP] ? 'up' : P.now[STD.DOWN] ? 'down' : P.now[STD.LEFT] ? 'left' : P.now[STD.RIGHT] ? 'right' : null; const ax = Math.abs(P.x), ay = Math.abs(P.y), m = Math.max(ax, ay);
@@ -156,7 +170,7 @@ function pads(P, dt) {
   if (dir) { markNav(true); if (held?.from !== 'p' || held.dir !== dir) { held = { dir, t: 0, from: 'p' }; move(dir); } } else if (held?.from === 'p') { held = null; slide(); }
   if (P.hit(STD.A)) { markNav(true); okDown('p'); } else if (P.up(STD.A)) okUp('p');
   if (P.hit(STD.B)) back(); else if (P.hit(STD.LB)) turn(-1); else if (P.hit(STD.RB)) turn(1); else if (P.hit(STD.X)) extra('X'); else if (P.hit(STD.Y)) extra('Y'); else if (P.hit(STD.VIEW)) extra('VIEW'); else if (P.hit(STD.MENU)) extra('MENU');
-  if (P.ly) { const c = cur(), p = scroller(c?.nodeType ? c : list().find((n) => n.nodeType)); if (p) p.scrollTop -= P.ly * 900 * dt; }
+  if (P.ly) roll(-P.ly * NAV.scroll * dt);
 }
 /** 由 input.update 叫；main 随后再叫的那一次不重复算 */
 export function step(dt) { ran = true; run(dt); }
@@ -165,7 +179,7 @@ function run(dt) {
   if (!mine()) { held = null; okT = -1; seen = null; if (ring && !ring.hidden) ring.hidden = true; return; }
   const I = host.input, P = I?.pad, s = top();
   if (s !== seen) { seen = s; held = null; if (node && !list(s).some((n) => same(n, node))) { node.onblur?.(); node = null; } }
-  if (P?.on && I.device === 'pad') pads(P, dt);
+  if (P?.on && I.device === 'pad') { markNav(true); if (!locked && !cur()) land(); pads(P, dt); } else if (held?.from === 'p') { held = null; slide(); }
   if (held) { held.t += dt; if (held.t > NAV.wait) { held.t -= NAV.every; move(held.dir); } }
   if (okT >= 0 && (okT += dt) > NAV.skip) { okT = -1; locked?.skip?.(true); }
   if (node && ++tick % 12 === 0) { const n = (s.nodes?.() || []).find((x) => same(x, node)); if (!n) { node.onblur?.(); node = null; } }

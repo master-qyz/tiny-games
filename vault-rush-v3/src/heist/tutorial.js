@@ -47,6 +47,7 @@ export class Tutorial {
   tossText() {
     const S = this.S; if (S.player.held?.kind !== 'sack') return L('走到钱袋旁，按 {action} 扛起来', 'Stand by a sack and press {action} to pick it up');
     if (S.input.touch) return L('走近车尾，等车厢亮金圈再点 {throw:arm}。拖动瞄准', 'Move closer. Tap {throw:arm} when the gold ring is on the van. Drag to aim');
+    if (S.input.device === 'pad') return L('按住 {toss}，右摇杆瞄准车尾，金圈亮时松开', 'Hold {toss}. Aim at the van with the right stick. Release on gold');
     return S.input.aimBy === 'mouse' ? L('光标指向车厢，等车厢亮金圈再点右键', 'Aim at the van. Right-click when the gold ring appears on it') : L('朝车尾走，等车厢亮金圈再按 {throw}。按住能扔更远', 'Walk toward the van. Press {throw} when the gold ring is on it. Hold for range');
   }
   start() { if (!this.on) return; const k = Math.min(this.steps.length - 1, this.seen.tut || 0); this.i = (k === 1 || k === 3 ? k - 1 : k) - 1; this._next(); }

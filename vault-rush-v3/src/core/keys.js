@@ -8,19 +8,19 @@ const K = { dev: 'kbm', kind: 'xbox', ic: { action: 'gloves', throw: 'arm', tool
 // 名字 → [图标们, 念出来的字]。图标写成 'cap:字' 的是键帽
 const KBM = {
   action: ['cap:E', 'E'], throw: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], tool: ['cap:Q', 'Q'], run: ['cap:Shift', 'Shift'], pause: ['cap:Esc', 'Esc'], look: ['mouse', L('鼠标', 'the mouse')], move: ['cap:WASD', 'WASD'],
-  ok: ['cap:' + L('回车', 'Enter'), L('回车', 'Enter')], back: ['cap:Esc', 'Esc'], tabs: ['cap:Tab', 'Tab'], nitro: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], brake: ['cap:S', 'S'], x: ['cap:K', 'K'], y: ['cap:Q', 'Q'], view: ['cap:V', 'V'],
+  ok: ['cap:' + L('回车', 'Enter'), L('回车', 'Enter')], back: ['cap:Esc', 'Esc'], tabs: ['cap:Tab', 'Tab'], toss: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], nitro: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], brake: ['cap:S', 'S'], x: ['cap:K', 'K'], y: ['cap:Q', 'Q'], view: ['cap:V', 'V'],
 };
 const XBOX = {
   action: ['A', 'A'], throw: ['X', 'X'], tool: ['Y', 'Y'], run: ['LT', 'LT'], pause: ['menu', L('菜单键', 'Menu')], look: ['R', L('右摇杆', 'the right stick')], move: ['L', L('左摇杆', 'the left stick')],
-  ok: ['A', 'A'], back: ['B', 'B'], tabs: ['LB RB', 'LB / RB'], nitro: ['RT', 'RT'], brake: ['LT', 'LT'], x: ['X', 'X'], y: ['Y', 'Y'], view: ['view', L('视图键', 'View')],
+  ok: ['A', 'A'], back: ['B', 'B'], tabs: ['LB RB', 'LB / RB'], toss: ['RT', 'RT'], nitro: ['RT', 'RT'], brake: ['LT', 'LT'], x: ['X', 'X'], y: ['Y', 'Y'], view: ['view', L('视图键', 'View')],
 };
-const DECK = { ...XBOX, run: ['L2', 'L2'], tabs: ['L1 R1', 'L1 / R1'], nitro: ['R2', 'R2'], brake: ['L2', 'L2'] };
+const DECK = { ...XBOX, run: ['L2', 'L2'], tabs: ['L1 R1', 'L1 / R1'], toss: ['R2', 'R2'], nitro: ['R2', 'R2'], brake: ['L2', 'L2'] };
 const PS = {
   ...DECK, action: ['cross', '✕'], throw: ['square', '□'], tool: ['tri', '△'], pause: ['options', 'OPTIONS'], ok: ['cross', '✕'], back: ['circle', '○'], x: ['square', '□'], y: ['tri', '△'], view: ['share', 'CREATE'],
 };
 const TOUCH = {
   action: L('大按钮', 'the big button'), throw: L('中按钮', 'the middle button'), tool: L('小按钮', 'the small button'), run: L('拖出虚线圈', 'push past the ring'), pause: L('暂停按钮', 'the pause button'), look: '', move: L('左边的摇杆', 'the stick on the left'),
-  ok: L('点一下', 'tap'), back: L('返回按钮', 'the back button'), tabs: L('页签', 'the tabs'), nitro: L('氮气按钮', 'the nitro button'), brake: L('往下拉摇杆', 'pull the stick down'), x: '', y: '', view: '',
+  ok: L('点一下', 'tap'), back: L('返回按钮', 'the back button'), tabs: L('页签', 'the tabs'), toss: L('中按钮', 'the middle button'), nitro: L('氮气按钮', 'the nitro button'), brake: L('往下拉摇杆', 'pull the stick down'), x: '', y: '', view: '',
 };
 const table = () => (K.dev !== 'pad' ? KBM : K.kind === 'ps' ? PS : K.kind === 'deck' ? DECK : XBOX);
 /** 给 aria-label、提示条这种只能放字的地方 */

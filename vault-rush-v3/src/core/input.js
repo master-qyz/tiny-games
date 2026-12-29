@@ -48,7 +48,12 @@ export class Input {
     this.device = globalThis.desktop?.deck ? 'pad' : matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'kbm';
     this.gone = false;           // 正用着的手柄刚拔掉：暂停页顶上要写一句
     this.pad = new Pad({
-      ongone: () => { if (this.device === 'pad' && this.live) { this.gone = true; this.b.pause._p = true; } },
+      ongone: () => {
+        if (this.device !== 'pad') return;
+        this.use('kbm'); this._ls = false;
+        if (this.blocked()) focus.host.ui?.toast(L('手柄断开了', 'Controller disconnected'), 'bad');
+        else { this.gone = true; this.b.pause._p = true; }
+      },
       onodd: () => focus.host.ui?.toast(L('这只手柄认不出来，用 Steam 的手柄设置打开就行', "This pad isn't recognised. Turn on Steam Input for it."), 'bad', 5200),
     });
     this._ms = { x: 0, y: 0, idle: 99, px: 0, py: 0, at: 0 }; this._hn = 0; this._eat = null; this._padLive = false;
@@ -61,8 +66,9 @@ export class Input {
     this.keys = new Map();      // 物理上正按着的键 code → 动作名，任何时候都记录
     this._live = false;
     const game = (this.game = root.closest?.('#game') || root);
+    addEventListener('keydown', (e) => { if (e.code && !e.target.closest?.(TEXT)) this.use('kbm'); }, true);
     addEventListener('keydown', (e) => {
-      const n = KEYS[e.code]; if (e.code && !e.target.closest?.(TEXT)) this.use('kbm');
+      const n = KEYS[e.code];
       if (!n || e.ctrlKey || e.metaKey || (e.code !== 'Escape' && e.target.closest?.(TEXT))) return;
       if (HOLD.has(n) || !e.repeat) this.keys.set(e.code, n);
       if (e.defaultPrevented || (n !== 'pause' && !this.live)) return; // 留给界面：回车 / 空格点按钮、方向键走焦点。刚被焦点吃掉的那一下（比如用 E 点了“继续”）不能再漏进游戏
@@ -75,13 +81,13 @@ export class Input {
     });
     addEventListener('blur', () => { this.keys.clear(); this.releaseAll(); });
     this._mouse(game); this._buildTouch(root);
-    document.documentElement.dataset.dev = this.device; setDevice(this.device); focus.bind({ input: this }); haptics.bind({ input: this });
+    document.documentElement.dataset.dev = this.device; setDevice(this.device, globalThis.desktop?.deck ? 'deck' : this.pad.kind); focus.bind({ input: this }); haptics.bind({ input: this });
   }
   get touch() { return this.device === 'touch'; }
   /** 换设备：重画按键、露出或藏起触屏按钮（藏鼠标归样式表） */
   use(dev) {
     if (dev === this.device && (dev !== 'pad' || this._kind === this.pad.kind)) return; this.device = dev; this._kind = this.pad.kind; document.documentElement.dataset.dev = dev;
-    if (dev !== 'touch') this._drop(); this.el.hidden = !(this.layout && this.touch); setDevice(dev, this.pad.kind); for (const f of this.watch) f(dev);
+    if (dev !== 'pad') haptics.stop(); if (dev !== 'touch') this._drop(); this.el.hidden = !(this.layout && this.touch); setDevice(dev, this.pad.kind); for (const f of this.watch) f(dev);
   }
   /** 此刻操作是否归游戏所有 */
   get live() { return !!this.layout && !this.blocked(); }
@@ -145,7 +151,7 @@ export class Input {
 
   /** 每帧开头由 main 调用一次 */
   update(dt) {
-    const P = this.pad.poll(); if (P.active) this.use('pad'); this._pad(P);
+    const was = this.pad.on, P = this.pad.poll(); if (P.active || (!was && P.on)) this.use('pad'); this._pad(P);
     const live = this.live;
     if (live && !this._live) this._resume();
     this._live = live;

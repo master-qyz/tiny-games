@@ -3,5 +3,5 @@ export const LOOK = { x: 5, z: 6, mouse: .75, dead: .35, idle: 5, damp: 7,     /
   tall: .5, touchIn: 1.5,                                                      // 竖屏左右打几折；触屏没有右摇杆，空手时镜头自己往里多偏几米
   yaw: 35, back: .8 };                                                         // 开车：左右转看最多几度；往回扳过多少算“看车后”
 export const PAD  = { in: .18, out: .95, trig: .35, full: .98 };               // 手柄摇杆死区内圈、外圈；扳机按多深算按下；“推满就跑”推到多少算满
-export const NAV  = { wait: .32, every: .09, push: .55, rearm: .35, skip: .4 }; // 菜单方向键：按住多久开始连走、每隔几秒走一格；摇杆推过多少算一格、回到多少以下才算下一格；演出时按住几秒整段跳过
+export const NAV  = { wait: .32, every: .09, push: .55, rearm: .35, skip: .4, scroll: 900 }; // 菜单方向键：按住多久开始连走、每隔几秒走一格；摇杆推过多少算一格、回到多少以下才算下一格；演出时按住几秒整段跳过；右摇杆每秒滚多少像素
 export const RUMBLE = { weak: .5, gap: 60, big: .7 };                          // 震动“弱”打几折；同一种 60 毫秒内不重复；手机只震重马达超过多少的那些

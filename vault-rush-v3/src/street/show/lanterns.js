@@ -60,7 +60,7 @@ class Ring {
 const calm = (R) => { R.k = LIT; R.pose(T.end); };
 
 export default function lanterns(S) {
-  const D = () => S.state.d, first = festDue(D()); let R = null, hood = null, end = null; const real = (x) => Object.keys(x.save?.().lamps || {});
+  const D = () => S.state.d, first = festDue(D()); let R = null, hood = null, end = null, off = null; const real = (x) => Object.keys(x.save?.().lamps || {});
   /** 街上挂着的先摘下来，换成会动的那十只 */
   const open = (x) => { if (R) return; x.town.corner({ lamps: true, lit: real(x).filter((id) => LAMPS[id].extra) }); R = new Ring(x); x.light?.dim?.(.22); };
   /** 帽兜戴上：先换样子，看完最后一屏再记进存档 */
@@ -92,12 +92,12 @@ export default function lanterns(S) {
     id: 'outro', pri: 91, secs: 60, live: true, stay: true,
     async run(x) {
       let ok = false; const go = () => { if (x.t < .7 || ok) return; ok = true; x.audio?.play('click'); }, btn = h('button.btn.gold', { type: 'button', 'data-focus': 'outro' }, L('回到街上', 'Back to the Street')), text = L(...OUTRO), lines = text.split(/(?<=[\u3002.])\s*/).filter(Boolean);
-      end = h('div.lp-end', { role: 'dialog', 'aria-label': text, onclick: go }, h('p', lines.map((s) => h('span', s))), btn); S.el?.append(end); S._unlock?.(); focus.set(btn); x.audio?.play('popup', { vol: .5 }); this.go = go; while (!ok) await x.wait(.1);
+      end = h('div.lp-end', { role: 'dialog', 'aria-label': text, onclick: go }, h('p', lines.map((s) => h('span', s))), btn); S.el?.append(end); S._unlock?.(); off = focus.scope(end, { start: btn, back: go }); btn.focus({ preventScroll: true }); x.audio?.play('popup', { vol: .5 }); this.go = go; while (!ok) await x.wait(.1);
     },
     input(down) { if (!down) this.go?.(); },
     frame(dt, x) { R?.pose(T.end + x.t); },
     settle(x) {
-      end?.remove(); end = null; const d = D(); if (festDue(d) && (!S.mine || S.mine === d)) { d.seen['lamp:all'] = 1; d.look.hood = 'gold'; S.state.touch(); } if (x.live) { x.live.look = { ...d.look }; x.live.lamps = { ...d.lamps }; }
+      off?.(); off = null; end?.remove(); end = null; const d = D(); if (festDue(d) && (!S.mine || S.mine === d)) { d.seen['lamp:all'] = 1; d.look.hood = 'gold'; S.state.touch(); } if (x.live) { x.live.look = { ...d.look }; x.live.lamps = { ...d.lamps }; }
       x.town.corner({ lamps: true, lit: real(x) }); if (R) { const F = R.chunk; R.dispose(); R = null; if (x.light?.chunks?.includes(F)) x.light.setChunks(x.light.chunks.filter((c) => c !== F)); } x.light?.dim?.(0); regown(x.folk, d); x.town.plinth?.paw(null);
     },
   };

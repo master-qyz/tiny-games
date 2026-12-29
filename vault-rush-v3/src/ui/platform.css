@@ -60,3 +60,15 @@ html[data-deck] { --fs-1: 15px; --fs-2: 16px; --fs-3: 18px; }
 .code-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; } .code-grid button { min-height: 44px; border-radius: 9px; background: linear-gradient(#fffef9, #f8ebcb); box-shadow: 0 0 0 1px rgba(74, 42, 20, .14), 0 1px 2px rgba(74, 42, 20, .24); font: 700 20px/1 var(--num); } .code-help { font-size: var(--fs-2); color: var(--ink-2); }
 html[data-dev=touch] .code-grid, html[data-dev=kbm]:not([data-nav]) .code-grid { display: none; } /* 键鼠、触屏直接打字；手柄和方向键才要字母格 */
 @media (max-height: 480px) { .modal.pause .modal-btns { flex-direction: row; } .modal.pause .modal-btns .btn { flex: 1 1 120px; min-height: 46px; } }
+
+/* 掌机上把操作表和搬法并排放，底下四个按钮各占一格。 */
+@media (min-width: 1120px) and (min-height: 720px) {
+  html[data-dev=pad] .modal.pause:has(.how) { width: min(1160px, 100%); }
+  html[data-dev=pad] .pause:has(.how) .modal-body > div { display: grid; grid-template-columns: 1fr 2fr; column-gap: 24px; }
+  html[data-dev=pad] .pause .p-warn { grid-column: 1 / -1; }
+  html[data-dev=pad] .pause:has(.how) .keys { grid-row: span 2; align-content: center; font-size: 16px; }
+  html[data-dev=pad] .modal.pause:has(.how) .modal-btns { flex-direction: row; gap: 16px; }
+  html[data-dev=pad] .modal.pause:has(.how) .modal-btns .btn { flex: 1; }
+  html[data-dev=pad] .hh-lock { z-index: 2; } /* 开锁时别让货车的距离牌挡住指针 */
+  html[data-dev=pad] .hh .hh-keys { padding: 5px 9px; background: rgba(29,17,15,.82); border-radius: 12px; opacity: 1; }
+}

@@ -10,7 +10,7 @@ import { Particles } from '../art/fx.js';
 import { trimGeos } from '../art/kit.js';
 import { disposeTree } from '../core/engine.js';
 import { LOOP_NAMES } from '../audio/audio.js';
-import { openSettings } from '../ui/settings.js';
+import { openSettings, openStreetPause } from '../ui/settings.js';
 import { ON_VAN } from '../data/gear.js';
 import { PLAZA, RELICS, SETS, SHOPS, SHOP_IDS } from '../data/street.js';
 import { STREET } from '../data/tune/street.js';
@@ -269,6 +269,12 @@ export class StreetScene {
   /** 黑到底的那一刻兑现：出发时从车库切回街上 */
   _dark() { this.veil?.remove(); const v = (this.veil = h('div.st-cut')); this.el.prepend(v); setTimeout(() => v.remove(), 420); return new Promise((ok) => setTimeout(ok, STILL() ? 0 : 130)); }
   update(dt, real = dt) {
+    // 小票和送猫回家有自己的暂停。其余演出先把跳过键交给弹窗，继续时还给原来那一段。
+    if (this.input.btn('pause').pressed && (this.input.device === 'pad' || this.input.gone) && !this.game.switching && !this.runner.id?.startsWith('home:')) {
+      const skip = focus.lock(false); this.update = () => {}; this.audio.duck(true);
+      // B 关暂停的这一帧不交给庙会，否则恢复的同时就散了场。
+      openStreetPause(this, () => { this.update = () => { delete this.update; }; this.audio.duck(false); if (skip) focus.lock(true, skip); }); return;
+    }
     if (this.stale && !this.game.switching && this.mode !== 'gone') { this._again(); return; } if (!this.town || this.mode === 'enter') return; const q = real > .5 ? .05 : real; this.t += q; if (this.holds.size) for (const f of [...this.holds]) f(q);
     if (this.note.length && !this.game.switching && this.mode !== 'opening') { for (const [t, k] of this.note.splice(0)) this.ui.toast(t, k || 'info', 4200); }
     if (this.after && (this.after.t -= q) <= 0) { const { go } = this.after; this.after = null; go(); }

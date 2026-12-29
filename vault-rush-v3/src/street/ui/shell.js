@@ -39,7 +39,7 @@ export function mountShell(S) {
   const note = h('span.p-note', { hidden: true }), head = h('div.p-head'), body = h('div.p-body'), foot = h('div.p-foot'), panel = h('section.panel', { role: 'tabpanel' }, head, body, foot);
   const fold = btn('.fold', { 'data-focus': 'fold', onclick: () => (S.page ? S.close() : S.open(U.last)) }, icon('fold')), desk = h('div.desk', nav, panel, fold), pins = mountPins(S);
   // ---------- 演出时 ----------
-  const skip = btn('.sh-skip', { hidden: true, onclick: () => { if (!S.runner.live) S.runner.skip(); } }, h('span.only-touch', L('跳过', 'Skip')), h('span.only-kbm', L('跳过', 'Skip')), h('span.only-pad', key('a'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
+  const skip = btn('.sh-skip', { hidden: true, onclick: () => { if (!S.runner.live) S.runner.skip(); } }, h('span.only-touch', L('跳过', 'Skip')), h('span.only-kbm', L('跳过', 'Skip')), h('span.only-pad', key('ok'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
   const pow = h('i.sh-pow'), throwB = btn('.sh-throw', { 'data-focus': 'throw', 'data-focus-pass': '', hidden: true }, pow, h('span.sh-ti', icon('toss')), h('b')), lamp = h('div.sh-lamp', { hidden: true });
   const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let toss = { k: 0, gold: false }, page = null, dirty = true, kept = null, guide = null, next1 = null;
 

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
 import { easeInOut, easeOutBack, easeOutCubic as easeOut, h, lerp } from '../../core/util.js';
+import { key } from '../../core/keys.js';
 import { SFX_NAMES } from '../../audio/sfx.js';
 import { B, HY } from '../../art/characterKit.js';
 import { OPEN, STREET } from '../../data/tune/street.js';
@@ -81,8 +82,8 @@ export default function opening(S) {
   return {
     id: 'opening', pri: -5, secs: OPEN.secs, items: [],
     async run(x) {
-      const { cam } = x; ui = h('div.op', h('div.op-desk'), h('div.op-photo', h('i.op-old')), h('div.op-flash'), h('div.op-bar.t'), h('div.op-bar.b'), h('div.op-skip', h('span.only-touch', L('点一下跳过', 'Tap to skip')), h('span.only-kbm', L('按任意键跳过', 'Press any key to skip')), h('span.only-pad', L('按 A 跳过', 'Press A to skip')))); S.el.append(ui); real = planOf(S.live); audio.music(null);
-      tap = (e) => { if (!S.game.paused && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS|Shift)(Left|Right)?)$/.test(e.code || '')) S.runner.skip(); }; addEventListener('keydown', tap);
+      const { cam } = x; ui = h('div.op', h('div.op-desk'), h('div.op-photo', h('i.op-old')), h('div.op-flash'), h('div.op-bar.t'), h('div.op-bar.b'), h('div.op-skip', h('span.only-touch', L('点一下跳过', 'Tap to skip')), h('span.only-kbm', L('按任意键跳过', 'Press any key to skip')), h('span.only-pad', key('ok'), L('跳过', 'Skip')))); S.el.append(ui); real = planOf(S.live); audio.music(null);
+      tap = (e) => { if (!S.game.paused && !S.ui.stack.length && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS|Shift)(Left|Right)?)$/.test(e.code || '')) S.runner.skip(); }; addEventListener('keydown', tap);
       // ---------- 老照片
       const W = S.past || warmPast(S); if (W && !W.ready) await x.on(W.done, STREET.past); const full = !!W?.ready; cam.to(oldShot(engine.w, engine.h), 0); if (full) { back = flip(S); town.plan = { ...real, shops: { ...real.shops, ...PAST.shops } }; }
       T.past(true); if (full) { await x.on(people([...PAST_CAST, KITTEN]), 2); const k = folk.find('kitten'); if (k) k.s = KITTEN.size; } folk.focus(2.6, 4, false); S.light.dim(0); engine.setLook({ contrast: 1.02, saturation: .35, warmth: .12, vignette: .34, vignetteColor: '#3a2410' }); moved = x.t;

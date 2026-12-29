@@ -29,7 +29,7 @@ export function openChain(ctx, { run = null } = {}) {
   const { state, ui, audio } = ctx, d = state.d, first = stepOf(d, run); if (!first) return Promise.resolve(null);
   return new Promise((res) => {
     const box = h('div.cj'), live = first === 'ask' || first === 'cards'; let part = null, raf = 0, gone = false;
-    const shut = ui.modal({ title: ' ', body: box, cls: 'cj-page', onclose: null, start: () => box }), page = box.closest('.modal'), head = page.querySelector('h2');
+    const shut = ui.modal({ title: ' ', body: box, cls: 'cj-page', onclose: null, back: () => home(), start: () => box }), page = box.closest('.modal'), head = page.querySelector('h2');
     /** 换一步：上一步先收掉。start 是这一步默认停在哪个钮 */
     const show = (name, title, kids, to) => { cancelAnimationFrame(raf); part?.dispose?.(); part = null; head.textContent = title; page.dataset.step = name; page.parentNode.setAttribute('aria-label', title); fill(box, kids); page.scrollTop = 0; kick(box, 'in'); const t = to?.(); if (t) focus.set(t); };
     /** 离开：页面多留一会儿，等黑幕盖上来再撤，不露出底下那一帧 */

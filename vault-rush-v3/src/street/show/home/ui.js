@@ -47,8 +47,8 @@ export class HomeUi {
   /** 签收单。line(i) 打出第 i 行，seal() 盖爪印、露出按钮；done 按了按钮 */
   receipt(rows, done) {
     const list = rows.map((r) => h('li', h('span', r.k), h('b', r.v))), btn = h('button.btn.gold', { type: 'button', 'data-focus': 'homedone', disabled: true, onclick: done }, L('回到街上', 'Back to the Street')), box = h('div.hm-slip.paper', { role: 'dialog', 'aria-label': L(...RECEIPT.head) }, h('h2', L(...RECEIPT.head)), h('ul', list), paw());
-    // 签收单独占焦点，不接老街的返回键，Esc 和手柄开始键交给演出的暂停处理。
-    this.off = focus.scope(this.el, { start: btn }); this.slip = h('div.hm-slips', box, btn); this.desk.replaceChildren(this.slip); return { n: list.length, line: (i) => list[i]?.classList.add('in'), seal: () => { box.classList.add('sealed'); btn.disabled = false; btn.classList.add('in'); }, ready: () => { this.S._unlock?.(); focus.set(btn); } };
+    // 签收单独占焦点。B 签收回街，Esc 和开始键仍然暂停。
+    this.off = focus.scope(this.el, { start: btn, back: () => { if (!btn.disabled) done(); }, keys: { ESC: () => this.stop.click() } }); this.slip = h('div.hm-slips', box, btn); this.desk.replaceChildren(this.slip); return { n: list.length, line: (i) => list[i]?.classList.add('in'), seal: () => { box.classList.add('sealed'); btn.disabled = false; btn.classList.add('in'); }, ready: () => { this.S._unlock?.(); focus.set(btn); } };
   }
   clear() { this.desk.replaceChildren(); this.shots = this.slip = null; }
   done() { this.off?.(); this.el.remove(); delete this.S.el.dataset.home; }

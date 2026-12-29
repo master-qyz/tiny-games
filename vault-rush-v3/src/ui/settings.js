@@ -50,7 +50,7 @@ function rows(ctx) {
     segment(L('画质', 'Graphics'), [['auto', L('自动', 'Auto')], ['low', L('低', 'Low')], ['mid', L('中', 'Mid')], ['high', L('高', 'High')], ['ultra', L('极致', 'Ultra')]], prefs.quality, (v) => { setPref('quality', v); engine.setQuality(v, true); click(); }, 'apprais'),
     engine.fps > 0 && h('p.set-now', L(`现在：${QN[engine.tier]}画质，每秒 ${engine.fps} 帧`, `Now: ${QN[engine.tier]}, ${engine.fps} fps`)),
     segment(L('镜头晃动', 'Camera Shake'), [[1, L('开', 'On')], [.5, L('弱', 'Low')], [0, L('关', 'Off')]], prefs.shake > .75 ? 1 : prefs.shake > 0 ? .5 : 0, (v) => { setPref('shake', v); engine.shakeScale = v; engine.shake(.6); click(); }, 'siren'),
-    haptics.canRumble() && segment(L('震动', 'Rumble'), [['full', L('强', 'Full')], ['weak', L('弱', 'Low')], ['off', L('关', 'Off')]], haptics.level(), (v) => { setPref('rumble', { full: 2, weak: .5, off: 0 }[v]); haptics.feel('pop'); click(); }, 'power'),
+    haptics.canRumble() && segment(L('震动', 'Rumble'), [['full', L('强', 'Full')], ['weak', L('弱', 'Low')], ['off', L('关', 'Off')]], haptics.level(), (v) => { setPref('rumble', { full: 2, weak: .5, off: 0 }[v]); if (v === 'off') haptics.stop(); else haptics.feel('pop'); click(); }, 'power'),
     !input.touch && slider(L('推镜头', 'Look Ahead'), prefs.look, (v, done) => { prefs.look = v; if (done) setPref('look', v); }, { ic: 'target' }),
     toggle(L('按住改成按一下', 'Tap Instead of Hold'), L('要按住的动作，按一下开始，再按一下停', 'Tap once to start, tap again to stop'), prefs.tapHold, (v) => { setPref('tapHold', v); click(); }, 'gloves'),
     input.pad.on && toggle(L('推满就跑', 'Full Tilt to Run'), L('左摇杆推到底就是跑，不用按扳机', 'Push the left stick all the way, no trigger needed'), prefs.fullRun, (v) => { setPref('fullRun', v); click(); }, 'shoes'),
@@ -63,9 +63,9 @@ function rows(ctx) {
 
 // ---------- 存档 ----------
 /** 复制文本：沙箱里剪贴板可能被禁，退回选中 + execCommand */
-async function copyText(area) {
-  area.focus(); area.select();
+async function copyText(area, pad) {
   try { await navigator.clipboard.writeText(area.value); return true; } catch { /* 权限不足 */ }
+  if (pad) return false; area.focus(); area.select();
   try { return document.execCommand('copy'); } catch { return false; }
 }
 const BAD = {
@@ -73,7 +73,7 @@ const BAD = {
   bad: L('这串码少了一截，请整串复制。', 'That code is incomplete. Copy the whole thing.'), disk: L('这台设备存不进去，先腾点地方。', "This device can't store it. Free up some space first."),
 };
 function openSave(ctx) {
-  const { ui, state, audio, game } = ctx, area = h('textarea.save-box', { value: state.exportCode(), spellcheck: false, 'aria-label': L('存档码', 'Save Code') });
+  const { ui, state, audio, game, input } = ctx, area = h('textarea.save-box', { value: state.exportCode(), spellcheck: false, 'aria-label': L('存档码', 'Save Code') });
   const msg = h('p.note', { 'aria-live': 'polite' }, L('复制这串码存好。在别的设备上贴进来，点“导入”就能接着玩。', 'Copy this code and keep it safe. Paste it on another device and tap Import to carry on.')), say = (t, ok) => { msg.textContent = t; audio.play(ok ? 'stepdone' : 'deny'); };
   const done = (r) => { if (!r.ok) { say(BAD[r.why] || BAD.bad, false); return; } audio.play('unlock'); ui.closeAll(); game.go('street', { mode: 'free' }).then(() => ui.toast(L('存档已导入', 'Save imported'), 'good')); };
   const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true, tabIndex: -1, onchange: async () => { const f = pick.files[0]; pick.value = ''; if (f) done(state.importFile(await f.text())); } });
@@ -81,8 +81,12 @@ function openSave(ctx) {
     title: L('存档码', 'Save Code'), cls: 'settings',
     body: h('div', msg, area,
       h('div.row-btns',
-        h('button.btn', { type: 'button', onclick: async () => { const ok = await copyText(area); say(ok ? L('已复制存档码。', 'Code copied.') : L('浏览器不让自动复制，码已经选中了，请手动复制。', "The browser wouldn't copy it. The code is selected, so copy it by hand."), ok); } }, L('复制', 'Copy')),
-        h('button.btn.ghost', { type: 'button', onclick: () => { area.value = ''; area.placeholder = L('把存档码贴到这里', 'Paste your code here'); area.focus(); audio.play('click'); } }, L('清空', 'Clear')),
+        h('button.btn.only-pad', { type: 'button', onclick: async () => {
+          let t; try { t = await navigator.clipboard.readText(); } catch { /* 网页可能不让读 */ }
+          if (t?.trim()) { area.value = t.trim(); say(L('已粘贴，按“导入”读档', 'Pasted. Choose Import to load.'), true); } else say(L('没读到存档码', 'No save code on the clipboard'), false);
+        } }, L('粘贴', 'Paste')),
+        h('button.btn', { type: 'button', onclick: async () => { const ok = await copyText(area, input.device === 'pad'); say(ok ? L('已复制存档码。', 'Code copied.') : input.device === 'pad' ? L('没能复制存档码。', 'Could not copy the save code.') : L('浏览器不让自动复制，码已经选中了，请手动复制。', "The browser wouldn't copy it. The code is selected, so copy it by hand."), ok); } }, L('复制', 'Copy')),
+        h('button.btn.ghost', { type: 'button', onclick: () => { area.value = ''; area.placeholder = L('把存档码贴到这里', 'Paste your code here'); if (input.device !== 'pad') area.focus(); audio.play('click'); } }, L('清空', 'Clear')),
         h('button.btn.gold', { type: 'button', onclick: () => { if (!area.value.trim()) { say(L('先把存档码贴到框里。', 'Paste a code first.'), false); return; } done(state.importCode(area.value)); } }, L('导入', 'Import'))),
       h('div.row-btns',
         h('button.btn.ghost', { type: 'button', onclick: async () => { const ok = await shareFile(state.exportFile()).catch(() => false); if (ok) say(L('存档文件已导出。', 'Save file exported.'), true); } }, L('导出文件', 'Export File')),
@@ -114,8 +118,10 @@ export function openSettings(ctx) {
   const { ui, audio, input, game } = ctx, box = h('div'), run = !!game.paused; audio.play('open');
   const draw = () => fill(box, h('div.sets', rows(ctx).filter(Boolean)), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
     run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')));
-  draw(); ctx.settingsDraw = draw; input.watch.add(draw);
-  return ui.modal({ title: L('设置', 'Settings'), cls: 'settings', body: box, start: () => box.querySelector('.seg.on'), buttons: [{ text: L('好了', 'Done') }], onclose: () => { input.watch.delete(draw); ctx.settingsDraw = null; audio.play('close'); } });
+  // 手柄切到鼠标时选项没变，别在按下和抬起之间把鼠标底下的按钮换掉。
+  let touch = input.touch, pad = input.pad.on; const change = () => { if (touch !== input.touch || pad !== input.pad.on) { touch = input.touch; pad = input.pad.on; draw(); } };
+  draw(); ctx.settingsDraw = draw; input.watch.add(change);
+  return ui.modal({ title: L('设置', 'Settings'), cls: 'settings', body: box, start: () => box.querySelector('.seg.on'), buttons: [{ text: L('好了', 'Done') }], onclose: () => { input.watch.delete(change); ctx.settingsDraw = null; audio.play('close'); } });
 }
 
 // ---------- 暂停 ----------
@@ -126,7 +132,8 @@ const KEYS = {
 };
 const table = (ctx, scene) => {
   const own = (scene === 'escape' && ctx.game.cur?.mods?.first('buttons')) || {}, say = (k, t) => { const v = own[k], s = Array.isArray(v) ? v[0] : v; return s ? s.replace('\n', ' ') : t; }; // 路上的动作键、道具键换了用处（拉着金猫时是铃铛和礼花）：照按钮上的字写
-  return h('dl.keys', KEYS[scene].filter(([k]) => keyText(k) && (k !== 'tool' || scene === 'heist' || ctx.game.cur?.mods?.has('tool'))).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', say(k, t))]));
+  const rows = KEYS[scene].slice(); if (ctx.input.device === 'pad') rows.push(...(scene === 'escape' ? [['brake', L('刹车', 'Brake')]] : [['toss', L('按住蓄力，右摇杆瞄准，松开扔', 'Hold, aim with the right stick and release to throw')]]));
+  return h('dl.keys', rows.filter(([k]) => keyText(k) && (k !== 'tool' || scene === 'heist' || ctx.game.cur?.mods?.has('tool'))).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', say(k, t))]));
 };
 /** 银行里忘了哪样怎么搬，停下来翻一眼 */
 const howto = () => [h('h3', L('八种搬法', 'Eight ways to haul')), h('ul.how', METHOD_ORDER.map((m) => h('li', icon(m), h('span', h('b', METHODS[m].name), METHODS[m].desc))))];
@@ -140,10 +147,12 @@ function cost(ctx) {
 }
 /** 回街时暂停：演出和签收单可以跳到结尾，普通小票只能继续和进设置 */
 export function openStreetPause(S, resume, end) {
-  let all = false;
-  const buttons = [{ text: end ? L('接着演', 'Keep Going') : L('继续', 'Resume'), focus: true }, { text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } }];
+  haptics.stop(); let all = false; const gone = S.input.gone; S.input.gone = false;
+  const buttons = [{ text: end ? L('接着演', 'Keep Going') : L('继续', 'Resume'), focus: true }];
+  // 战书、设置等弹窗上再按暂停，只留继续，免得套进去第二份设置。
+  if (!S.ui.stack?.length) buttons.push({ text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } });
   if (end) buttons.push({ text: L('跳到最后', 'Skip to the End'), kind: 'ghost', act: () => { all = true; } });
-  const close = S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'pause', body: h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons, keys: { MENU: () => close() }, onclose: () => { resume(); if (all) end(); } }); return close;
+  const close = S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'pause', body: gone ? h('p.p-warn', icon('siren'), L('手柄断开了', 'Controller disconnected')) : h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons, keys: { MENU: () => close() }, onclose: () => { resume(); if (all) end(); } }); return close;
 }
 
 /** 暂停页。返回关闭函数；Esc、Menu 由主循环处理，这里不重复监听。B = 继续。不出现任何倒计时 */

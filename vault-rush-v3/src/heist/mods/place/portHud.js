@@ -3,6 +3,7 @@
 import { L } from '../../../i18n.js';
 import { CARGO, clueText } from '../../../data/special.js';
 import { CRANE } from '../../../data/tune.js';
+import { STD } from '../../../core/pad.js';
 import { key } from '../../../core/keys.js';
 import { h } from '../../../core/util.js';
 import { icon } from '../../../ui/icons.js';
@@ -20,12 +21,12 @@ export class Sheet {
     this.cells = Array.from({ length: CRANE.lifts }, () => h('i')); this.boxes = M.list.map((c) => { const w = h('span.pt-bw'), el = h('button.pt-b', { type: 'button', tabindex: -1, 'aria-label': L(`${c.no} 号箱`, `Box ${c.no}`), onclick: (e) => { if (!M.crane.on) return; e.stopPropagation(); M.crane.pick(c.i); } }, h('b.num', String(c.no)), w); return { el, w, c }; });
     const B = this.boxes.map((q) => q.el), tag = (t) => h('small', t); this.goods = M.goods.map((id) => ({ id, el: h('li' + (rich(id) ? '.rich' : ''), bars(weight(id)), h('span', L(...CARGO[id].name)), rich(id) ? h('b.num', '$') : null) }));
     this.el = h('div.pt-sheet', { onclick: () => { this.pin = !this.open; } },
-      h('div.pt-hd', h('b', TITLE), h('span.pt-pw', { role: 'img' }, icon('winch'), h('small', L('还能吊', 'Lifts')), ...this.cells)),
+      h('div.pt-hd', h('b', TITLE), h('span.only-pad', key('view')), h('span.pt-pw', { role: 'img' }, icon('winch'), h('small', L('还能吊', 'Lifts')), ...this.cells)),
       h('div.pt-map', tag(L('靠街', 'Street')), ...B.slice(0, 3), tag(L('靠海', 'Sea')), ...B.slice(3), h('small'), tag(L('左', 'Left')), tag(L('中', 'Mid')), tag(L('右', 'Right'))),
       h('ul.pt-goods', ...this.goods.map((q) => q.el)), h('p.pt-k', bars(3), L('沉', 'Heavy'), bars(2), L('中等', 'Medium'), bars(1), L('轻', 'Light')), h('ul.pt-clues', ...M.clues.map((c) => h('li' + (c.tip ? '.tip' : ''), pic(c), h('span', clueText(c)), c.tip ? icon('hacker') : null))),
       M.first ? h('p.pt-tip', L('带 $ 的才值钱，看线索猜在几号箱', 'Go for the $ ones. Clues say where')) : null);
     S.hud.slot('tr').append(this.el); // 选箱时屏幕下面那一行：怎么换、怎么吊、怎么退
-    this.bar = h('div.pt-bar', { hidden: true }, h('span.mv', key('move'), L('选箱', 'Choose')), h('span.tc', L('推摇杆选箱', 'Push the stick to choose')), h('span.go', key('action'), L('吊这只', 'Lift it')), h('span', key('throw'), L('退出', 'Back')), (this.left = h('em'))); S.hud.slot('mid').append(this.bar);
+    this.bar = h('div.pt-bar', { hidden: true }, h('span.mv', key('move'), L('选箱', 'Choose')), h('span.tc', L('推摇杆选箱', 'Push the stick to choose')), h('span.go', key('action'), L('吊这只', 'Lift it')), h('span', h('i.only-pad', key('back')), h('i.only-kbm', key('throw')), h('i.only-touch', key('throw')), L('退出', 'Back')), (this.left = h('em'))); S.hud.slot('mid').append(this.bar);
   }
   /** 手机屏幕小，展开就挡住半边天：牌子旁边就是落箱区，吊过一次以后走近牌子不再自己展开（点一下照样看），开箱和捡钱看得见 */
   get small() { const { w, h: t } = this.S.engine; return t < 481 || (w < 561 && t > w); }
@@ -36,6 +37,7 @@ export class Sheet {
   update(dt) {
     const M = this.M, S = this.S, P = S.player.pos, K = M.crane, f = M.focus, live = S.phase === 'play'; this.hintT = Math.max(0, this.hintT - dt); this.hold = Math.max(0, this.hold - dt);
     const near = Math.hypot(P.x - M.board.x, P.z - M.board.z) < 4.2 && !(this.small && (K.busy || K.done.length)), want = K.on || near || (f && !S.player.held && K.left > 0 && !(this.small && (f.known || M.gap(f, P.x, P.z) > 1.5))); if (want) this.hold = Math.max(this.hold, 0.7); if (want !== this.want) { this.want = want; if (!want || K.on) this.pin = null; } // 手动收放只管到下一次走近、走开
+    if (live && S.input.device === 'pad' && S.input.pad.hit(STD.VIEW)) this.pin = !this.open;
     const open = this.pin ?? this.hold > 0, all = open && (K.on || near || this.pin === true), w = f?.known || (this.hintT > 0 ? this.w : 0), k = [open, all, live, K.on, K.sel, K.left, K.busy, f?.i, w, ...M.list.map((c) => c.st + c.known + (c.q > 0))].join(); if (k === this.k) return; this.k = k; this.open = open;
     const C = this.el.classList; C.toggle('full', open); C.toggle('clue', all); C.toggle('sel', K.on); C.toggle('lit', w > 0); this.cells.forEach((e, i) => e.classList.toggle('on', i < K.left)); this.cells[0].parentNode.setAttribute('aria-label', L(`吊车还能吊 ${K.left} 次`, `Lifts left: ${K.left}`));
     for (const { el, w: b, c } of this.boxes) {

@@ -2,6 +2,7 @@
 // 布告栏上现在有三样东西能看，openBoard 先问看哪张。短码怎么排、怎么认都在 game/war.js，这里只管给人看。复制不了就把码写大，照着抄也行。
 import { fill, h, mmss, money } from '../../core/util.js';
 import { L, plural } from '../../i18n.js';
+import { key } from '../../core/keys.js';
 import { focus } from '../../core/focus.js';
 import { BOUNTIES, EVENTS, MANIFESTS } from '../../data/deals.js';
 import { CREW, TEXT } from '../../data/kit.js';
@@ -73,14 +74,14 @@ function takeSide(S, o, go) {
   box.addEventListener('input', (e) => { if (e.target !== inp) return; e.stopPropagation(); if (e.isComposing) return; /* 拼音还没选好，不插手 */ const end = inp.selectionStart === inp.value.length, at = readWar(inp.value.slice(0, inp.selectionStart)).got.length; feed(inp.value); if (!end) inp.setSelectionRange(at, at); }, true);
   box.addEventListener('compositionend', () => feed(inp.value));
   const paste = h('button.btn.ghost.wr-paste', { type: 'button', 'data-focus': 'war-paste', onclick: async () => {
-    let t = ''; try { t = await navigator.clipboard.readText(); } catch { /* 没给权限 */ } if (!t.trim()) { audio.play('click'); inp.focus(); tell(L('点一下上面那格，自己贴进去就行', 'Tap the box above and paste it there'), 'mid'); return; } audio.play(feed(t).ok ? 'stepdone' : 'deny');
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch { /* 没给权限 */ } if (!t.trim()) { audio.play('click'); if (S.input.device === 'pad') { focus.set(box.querySelector('.code-grid button')); tell(L('没读到剪贴板，用字母格输入吧', 'Clipboard empty. Use the letter grid'), 'mid'); return; } inp.focus(); tell(L('点一下上面那格，自己贴进去就行', 'Tap the box above and paste it there'), 'mid'); return; } audio.play(feed(t).ok ? 'stepdone' : 'deny');
   } }, icon('ledger'), h('span', L('粘贴', 'Paste')));
   const tell = (t, cls) => { say.className = 'wr-said ' + cls; say.textContent = t; };
   /** 每动一个字都重看一遍 */
   function show(v) {
     const r = hold || readWar(v); hold = null; fill(cells, Array.from({ length: 5 }, (_, i) => { const t = v.slice(i * 5, i * 5 + 5); return h('b' + (t.length === 5 ? '.on' : ''), t.padEnd(5, '·')); }));
     if (!v && r.err !== 'char') tell(L('整句话贴进来也行，会自己挑出那 25 个字', "Paste the whole message if you like. We'll find the code"), ''); else if (r.ok) tell(r.old ? L('这封是旧版写的，牌可能不一样', 'Written in an older version. The deal may differ') : L('认出来了，往下选口袋应战', 'Got it. Pick a loadout below to take it on.'), r.old ? 'mid' : 'ok'); else tell(WRONG[r.err](r), r.err === 'len' && r.n < CODE.len ? 'mid' : 'no');
-    if ((r.war?.code || '') === (got?.code || '') && paper.firstChild) return; got = r.war; draw(); if (got) { audio.play('paperflip'); S.game.prefetch?.('heist', got.place); }
+    if ((r.war?.code || '') === (got?.code || '') && paper.firstChild) return; got = r.war; draw(); if (got) { if (S.input.device === 'pad' && root.isConnected) toGo(); audio.play('paperflip'); S.game.prefetch?.('heist', got.place); }
   }
   function draw() {
     root.classList.toggle('ok', !!got); if (!got) { fill(act); fill(paper, blank(L('贴上朋友的 25 个字，或点“写战书”挑一单发给朋友。', "Paste a friend's 25 characters or pick Write a Dare to send a job."), L('同一副牌，比装车货值，差不多就比谁快。不跑撤离，不算单，也不发钱。', 'Same deal. Most loot in the van wins. Close scores go to the faster crew. No chase, pay or job credit.'))); return; }
@@ -88,8 +89,8 @@ function takeSide(S, o, go) {
     fill(paper, sheet(got, L('对方的成绩', 'Their score')), h('p.wr-fine.wr-foot', SAME)); fill(act, kits, h('button.btn.wr-go', { type: 'button', 'data-focus': 'war-go', onclick: () => go(got, own) }, h('span', L('应战', 'Take It On')), icon('arrow')), h('p.wr-fine', L(`背包、货车按第 ${got.ch} 章的平均水平配，升没升级都一样。不赚钱，也不算单数。`, `Your gear is set to the chapter ${got.ch} average, whatever you own. No pay, and it doesn't count as a job.`)), reply, back); kick(paper, 'in');
   }
   const olds = d.wars.slice().reverse().map((W) => ({ W, w: readWar(W.code).war, m: mineOf(W) })).filter((x) => x.w), list = olds.length ? h('div.wr-list', h('h4', L('接过的', 'Dares so far')), olds.map(({ W, w, m }) => { const [cls, t] = state(m, w); return strip(w, [L(`对方 ${money(cashOf(w))}`, `Theirs ${money(cashOf(w))}`), m && L(` · 我 ${money(cashOf(w, m))}`, ` · Mine ${money(cashOf(w, m))}`)], h('em.wr-tag' + cls, t), { 'data-focus': 'war-old-' + W.code, onclick: () => { audio.play('tab'); hold = null; box.value = W.code; toGo(); } }); })) : null;
-  const root = h('div.wr-two.take', h('div.wr-in', h('h4', L('朋友发来的 25 个字', "Your friend's code")), box, cells, h('div.wr-under', say, paste)), paper, act, list); if (o.code) box.value = readWar(o.code).got; else show('');
-  const typing = () => box.contains(document.activeElement); return { el: root, text: () => inp.value, start: () => act.querySelector('.wr-go') || (olds.length || !document.documentElement.dataset.nav ? paste : box.querySelector('.code-grid button')), back: () => { if (got || !inp.value || !typing()) return false; box.pop(); return true; }, keys: { MENU: toGo, X: () => typing() && box.pop() } };
+  const root = h('div.wr-two.take', h('div.wr-in', h('h4', L('朋友发来的 25 个字', "Your friend's code")), box, cells, h('div.wr-under', say, h('span.only-pad', key('x'), L('删一格', 'Delete')), paste)), paper, act, list); if (o.code) box.value = readWar(o.code).got; else show('');
+  const typing = () => box.contains(document.activeElement); return { el: root, text: () => inp.value, start: () => act.querySelector('.wr-go') || (S.input.device !== 'pad' && (olds.length || !document.documentElement.dataset.nav) ? paste : box.querySelector('.code-grid button')), back: () => { if (S.input.device === 'pad' || got || !inp.value || !typing()) return false; box.pop(); return true; }, keys: { X: () => { if (typing() || S.input.device === 'pad' && inp.value) { box.pop(); if (S.input.device === 'pad' && !typing()) focus.set(box.querySelector('.code-grid button')); } } } };
 }
 /** 还没有红纸看的时候：一张空白的，旁边一句说明 */
 const blank = (...say) => h('div.wr-blank', h('div.wr-ghost', { 'aria-hidden': 'true' }, h('b', L('战书', 'DARE'))), h('div', say.map((t, i) => h('p' + (i ? '.wr-fine' : ''), t))));
@@ -110,7 +111,7 @@ export function openWar(S, { side = 'take', code = '' } = {}) {
   const TABS = [['take', L('接战书', 'Take a Dare')], ['write', L('写战书', 'Write a Dare')]], tabs = TABS.map(([id, t]) => h('button.seg', { type: 'button', role: 'tab', 'data-focus': 'war-tab-' + id, onclick: () => { if (side === id) return; audio.play('tab'); if (cur.text) code = cur.text(); /* 输了一半去看看另一页，回来还在 */ side = id; paint(); focus.set(cur.start() || tabs.find((b) => b.getAttribute('aria-selected') === 'true')); } }, t));
   const paint = () => { tabs.forEach((b, i) => { const on = TABS[i][0] === side; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); cur = side === 'take' ? takeSide(S, { code }, go) : writeSide(S); fill(host, cur.el); };
   paint(); audio.play('paperflip');
-  return (shut = ui.modal({ title: L('战书', 'Dare'), cls: 'war', body: h('div.wr', h('div.segs.wr-tabs', { role: 'tablist' }, tabs), host), start: () => cur.start() || tabs[0], tabs: () => tabs, back: () => cur.back() || shut(), keys: { MENU: () => cur.keys.MENU?.(), X: () => cur.keys.X?.() }, buttons: [{ text: L('回街上', 'Back to the Street'), kind: 'ghost' }] }));
+  return (shut = ui.modal({ title: L('战书', 'Dare'), cls: 'war', body: h('div.wr', h('div.segs.wr-tabs', { role: 'tablist' }, tabs), host), start: () => cur.start() || tabs[0], tabs: () => tabs, back: () => cur.back() || shut(), keys: { X: () => cur.keys.X?.() }, buttons: [{ text: L('回街上', 'Back to the Street'), kind: 'ghost' }] }));
 }
 
 // ---------- 打完：两张红纸 ----------

@@ -74,6 +74,8 @@ class Game {
     } catch (e) { console.warn('audio 不可用', e); this.audio = new Proxy({}, { get: () => () => {} }); }
     const unlock = () => this.audio.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
+    // 桌面版允许直接播放。纯手柄不会触发网页的鼠标或键盘手势。
+    this.input.watch.add((dev) => { if (dev === 'pad') unlock(); });
     this.screen = createScreen({ stage: root, onchange: (s) => syncFull(s.on), onleave: () => this.pause(true) }); // 按 Esc 或被系统退出全屏：顺便暂停
     addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('textarea,input:not([type=range])')) { e.preventDefault(); toggleFull(this.ctx); } });
     this.ctx = { game: this, screen: this.screen, engine: this.engine, input: this.input, ui: this.ui, audio: this.audio, state: this.state, debug };
@@ -218,7 +220,7 @@ class Game {
     if (on && this.cur?.canPause === false) return; // 结局已定，庆祝 / 被捕镜头不许打断
     this.paused = on;
     this.audio.duck?.(on); this._busy();
-    this.input.releaseAll(); if (on) this.cur?.onPause?.();
+    this.input.releaseAll(); if (on) { haptics.stop(); this.cur?.onPause?.(); }
     if (!on) { this._closePause?.(); this._closePause = null; return; }
     const { openPause } = await import('./ui/settings.js');
     if (!this.paused || this._closePause) return; // 加载期间已经恢复

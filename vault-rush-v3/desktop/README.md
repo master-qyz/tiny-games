@@ -62,5 +62,7 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 
 - Linux / Deck 的启动项填 `linux-launch.sh`，Windows 填 `FlatBrokeBandits.exe`。传的是 `out/` 里的整个文件夹，不用压缩。
 - Deck 上默认全屏、大字号、手柄图标（靠 Steam 设的 `SteamDeck=1` 认出来）。
+- Steam Input 的默认模板选标准手柄，保留两根摇杆和两只模拟扳机。用键鼠映射会让提示切回键盘。Deck 上 A 确定、B 返回、L1 和 R1 翻页、菜单键暂停。搬钱时 L2 跑，A 动作，按住 R2 用右摇杆瞄准，松开抛出，Y 用道具。开车时 L2 刹车、R2 氮气。外接手柄图标跟着系统报告的设备走。
+- 验收在工程根目录跑 `node tools/bot-pad.mjs --only=line,street,switch --pad=deck`。去掉 `--only` 可分段走到结局，加 `--lang=en` 查英文。上机还要核对 Steam Input 报给游戏的设备名、马达和桌面存档文件框。
 - 接成就：只改 `preload.cjs` 里的 `steam: null`，给一个带 `achieve(id)` 的对象。游戏那头已经接好：打完一单、换一章、开机时各报一次（开机把以前记下的全部再报一遍，所以晚接上、换机器都补得齐），`id` 就是 `src/game/feats.js` 里的那个。
 - 上架前把 `pack.mjs` 里的 `MAKER` 换成发行人的真名，它写在 exe 的属性和版权里。

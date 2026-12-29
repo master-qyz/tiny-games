@@ -21,7 +21,7 @@ export function finish(m, kind, time = { value: 0 }) {
       }`,
     fragmentShader: /* glsl */`uniform vec3 tint; uniform float time, period, height; varying vec3 n, c, eye, local;
       void main(){
-        vec3 N = normalize(n), V = normalize(eye); float edge = pow(1. - clamp(dot(N, V), 0., 1.), 2.);
+        vec3 N = normalize(n), V = normalize(eye); float edge = pow(max(1. - dot(N, V), 0.), 2.);
         float y = (local.y - .34 * local.x) / height, band = abs(y - (fract(time / period) * 3.8 - 1.));
         float shine = 1. - smoothstep(.01, .13, band), light = .87 + .48 * dot(N, normalize(vec3(-.6, .9, .6)));
         vec3 rgb = c * light + tint * (.14 + 1.35 * edge) + vec3(.66, .85, .93) * (shine * .85 + .22 * edge);

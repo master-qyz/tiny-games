@@ -40,3 +40,9 @@ html[data-dev=touch] .st[data-shape=flat] .hm-shots.split { --half: min(40.5vw, 
 /* 庙会：散场按钮 */
 .ff-end { position: absolute; z-index: 7; left: 50%; bottom: calc(24px + var(--sb)); translate: -50% 0; min-width: 190px; } .st[data-home] .ff-end { visibility: visible; opacity: 1; }
 html[data-dev=touch] .ff-end { bottom: auto; top: calc(16px + var(--st)); } html[data-dev=touch] .ff-end .kc { display: none; } /* 触屏下半边是摇杆的地方，按钮挪到上面 */
+
+/* 英文的帮手名单会写到纸边，给右下角的爪印留出一列。 */
+@media (min-width: 1120px) and (min-height: 720px) {
+  html[data-dev=pad]:lang(en) .hm-slip { width: 630px; }
+  html[data-dev=pad]:lang(en) .hm-slip li:nth-last-child(-n+3) { padding-right: 100px; }
+}
