@@ -25,7 +25,7 @@ export class Body {
   ox = 0; oy = 0; oz = 0;
   gravity = PLAYER.gravity;
   /** 本帧刚落地的下落速度（供镜头/音效） */ landed = 0; jumped = false;
-  private acc = 0; private coyote = 0; private buffer = 0; private hops = 0; private peak = 0; private base = 0; private jumpT = 0; private waterT = 0; private featherT = 0;
+  private acc = 0; private coyote = 0; private buffer = 0; private hops = 0; private peak = 0; private base = 0; private jumpT = 0; private waterT = 0; private featherT = 0; private soar = 0;
   /** 自己跳起来或滑翔着：可以越过岛缘 */ private free = false; private lean = 0; private pass = 0; /** 顶够时朝着哪边：松手或转向就收回放行 */ private px = 0; private pz = 0; /** 正被岛缘拦着 */ curbed = false;
   private dash: { vx: number; vz: number; t: number; /** 对岸接得住，飞越缺口 */ over?: boolean } | null = null; private knock: { vx: number; vz: number; t: number } | null = null; private ballistic = false; private rx = 0; private rz = 0; private stuck = false; private out = 0;
   constructor(public t: Terrain, public cols: ColliderSet) {}
@@ -37,7 +37,8 @@ export class Body {
   /** 收住：没走完的冲刺、击退与地上的余速一并停下(变身那一刻站定)；空中照旧按惯性落 */
   halt() { this.dash = this.knock = null; if (this.grounded || this.swimming) this.vx = this.vz = 0; }
   pressJump() { this.buffer = BUFFER; }
-  impulse(kind: 'dash' | 'launch' | 'knock' | 'blink', x: number, y: number, z: number, time: number, glide = 0, hop = false) {
+  impulse(kind: 'boost' | 'dash' | 'launch' | 'knock' | 'blink', x: number, y: number, z: number, time: number, glide = 0, hop = false) {
+    if (kind === 'boost') { if (this.grounded || this.swimming) return; this.vy = Math.max(this.vy, y); this.jumpT = 0.65; this.peak = 99; this.soar = glide; this.featherT = Math.max(this.featherT, glide); return; }
     // 服务器按它所知的位置裁过一遍；本地走得更靠前，再按脚下位置裁一遍，落点不出岛缘
     const air = kind === 'launch' ? 2 * y / this.gravity : 1, { k } = glide > 0 ? { k: 1 } : ashore(this.t, this.cols, this.x, this.z, this.y, x * air, z * air, hop || kind === 'blink'); x *= k; z *= k;
     if (kind === 'blink') { this.set(this.x + x, this.y + y, this.z + z); this.grounded = false; return; }
@@ -63,6 +64,7 @@ export class Body {
 
   private step(dt: number, i: Intent) {
     const wt = this.t.water, live = !i.dead && i.mul > 0.01, r = this.ride = i.dead ? undefined : i.ride, hov = this.hov = r?.hover ?? 0, off = !!r && !this.grounded && this.sheer(this.x, this.z), light = i.feather || this.featherT > 0, feather = light || (!!r?.glide && !off);   // 坐骑的滑翔离了岸就不管用：暂时飞不到别的岛
+    if (this.grounded || this.swimming || i.dead) this.soar = 0; else this.soar -= dt;
     this.featherT -= dt; this.buffer -= dt; this.jumpT -= dt; this.waterT -= dt; this.pass -= dt; if (this.grounded || this.swimming) this.free = false;
     // ── 水平期望 ──
     const il = Math.min(1, Math.hypot(i.mx, i.mz)); if (this.pass > 0 && (il <= 0.5 || i.mx * this.px + i.mz * this.pz < il * 0.7)) this.pass = 0;
@@ -89,7 +91,7 @@ export class Body {
     if (this.swimming) { this.vy += ((wt! - SINK - this.y) * 26 - this.vy * 7) * dt; }
     else if (!this.grounded) {
       this.vy -= this.gravity * (this.vy > 0 && !i.jumpHeld && this.jumpT < 0 && !this.ballistic ? 1.5 : 1) * dt; this.airT += dt;
-      if (feather && !i.dead) { if (i.jumpHeld && (i.breath || r) && this.vy < 1 && this.airT > 0.18) { this.gliding = this.free = true; this.vy = Math.max(this.vy, this.vy + ((r && !light ? this.gravity / 9 - RIDE.sink : -PLAYER.glideFall) - this.vy) * Math.min(1, dt * 9)); } else if (light) this.vy = Math.max(this.vy, -7.5); }
+      if (feather && !i.dead) { if ((i.jumpHeld || this.soar > 0) && (i.breath || r) && this.vy < 1 && this.airT > 0.18) { this.gliding = this.free = true; this.vy = Math.max(this.vy, this.vy + ((r && !light ? this.gravity / 9 - RIDE.sink : -PLAYER.glideFall) - this.vy) * Math.min(1, dt * 9)); } else if (light) this.vy = Math.max(this.vy, -7.5); }
       this.vy = Math.max(this.vy, -32);
     } else this.vy = 0;
     // ── 水平推进 ──

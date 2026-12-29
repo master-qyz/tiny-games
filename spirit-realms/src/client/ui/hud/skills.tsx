@@ -99,12 +99,25 @@ function Combo({ app, tk }: { app: App; tk?: boolean }) {
     <i>{pair.slice(0, 2).map(sp => <BeastPic key={sp} sp={sp} size={tk ? 39 : 58} />)}<Ico id="bolt" size={tk ? 30 : 46} /></i>{!tk && <Keycap k="Z" />}
   </div>;
 }
+const FOLLOW = {
+  wing: ['追击', '高跃', '再冲'], armor: ['反震', '震落', '崩甲'],
+  weapon: ['重斩', '跳劈', '退斩'], relic: ['令击', '天降', '诱爆'],
+};
+function Follow({ app, tk }: { app: App; tk?: boolean }) {
+  const f = app.store.vit.value?.follow; if (!f) return null;
+  return <span class="follow" key={f.slot}>
+    {tk && !f.used && <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="var(--sun)" stroke-width="4" stroke-linecap="round" stroke-dasharray={f.left * 112 + ' 300'} transform="rotate(45 50 50)" /></svg>}
+    {(['attack', 'jump', 'dodge'] as const).map((a, i) => <span class={cx('hint-' + a, a === f.used && 'lit')} key={a}>
+      {!tk && <span>{['左键', '空格', 'Shift'][i]} </span>}{FOLLOW[f.slot][i]}
+    </span>)}
+  </span>;
+}
 const ORDER = { follow: '跟随', attack: '迎敌', gather: '采集', stay: '驻守' } as const;
 export function Formation({ app }: { app: App }) {
   const s = app.store, who = lineup(app), p = s.profile.value;
   usePopped(); if (!s.loadout.value || !p) return null;
   return <><div class="ring">
-    <Ride app={app} />{ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Morph app={app} /><Combo app={app} /><Main app={app} />
+    <Ride app={app} />{ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Morph app={app} /><Combo app={app} /><Main app={app} /><Follow app={app} />
     <div class="preset outline">{RUNE_SLOTS.map(k => who[k] && <BeastPic key={k} {...who[k]!} size={28} />)}
       {(who.f1 || who.f2) && <span key={app.ctl.hud.cmd.value}><Key k="G" sm />随行：{ORDER[app.ctl.hud.cmd.value]}</span>}
       <span key={p.preset}><Key k="X" sm />阵谱{'一二三四五'[p.preset] ?? p.preset + 1}</span>
@@ -136,7 +149,7 @@ function AttackKey({ app }: { app: App }) {
   }), []);
   useEffect(() => () => sw.up(false), [slide]); const props = useMemo(() => slide ? swipeProps(sw) : hold(app, 'attack'), [slide]);
   return <div ref={el} role="button" class="tb atk on" {...props} aria-label="攻击" aria-description={[app.ctl.hud.act.value.label, slide && '往上滑跳跃，往左滑闪避'].filter(Boolean).join('；')}>
-    <ActMark app={app} size={37} />
+    <ActMark app={app} size={37} /><Follow app={app} tk />
     {slide && <><i class="fl u"><svg viewBox="0 0 16 8"><path d="M2 6.500 8 1.500l6 5" /></svg>跃</i><i class="fl l"><svg viewBox="0 0 8 16"><path d="M6.500 2 1.500 8l5 6" /></svg>闪</i>{!app.trial && <Demo app={app} />}</>}
   </div>;
 }

@@ -17,6 +17,7 @@ import { addBuff, applyStatus, disabled, getStatus, hasStatus, locked, recompile
 import { fireProcs, makeCtx } from './damage';
 import { castOps } from './ops';
 import { dash } from './motion';
+import { enabled, followAttack, followDodge, ready, tickFollow } from './follow';
 import { endBurrow } from './special';
 
 export { DODGE_COST };
@@ -60,7 +61,7 @@ export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): bool
   if (s.busy > w.time && s.busyKey !== 'basic') return queue(w, p, key);
   if (p.sp < sk.cost) { say(w, p, shortOf(key, p.sp, sk.cost)); return false; }
   const hpCost = Math.min(p.hp - 1, (sk.hpCost ?? 0) * p.stats.maxHp); p.sp -= sk.cost; if (hpCost > 0) { p.hp -= hpCost; w.touch(p); }
-  const cd = sk.cd * (1 - clamp(p.stats.mods.cdr ?? 0, -1, CDR_CAP)); p.cds[key] = cd; const front = clamp(sk.cast, 0, 3), id = ++s.castId;
+  const cd = sk.cd * (1 - clamp(p.stats.mods.cdr ?? 0, -1, CDR_CAP)); p.cds[key] = cd; const front = key !== 'combo' && enabled(w) ? 0 : clamp(sk.cast, 0, 3), id = ++s.castId;
   s.busy = w.time + front + 0.12; s.busyKey = key; s.queue = undefined; holster(w, p); p.rot = facing(p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, front + 0.25);
   w.fx({ f: 'cast', src: p.id, key, anim: sk.anim, dur: front, name: sk.name }, p.x, p.z);
   const go = () => {
@@ -76,19 +77,22 @@ function release(w: World, p: PlayerEnt, key: ActiveSlot | 'combo', sk: Compiled
   const prism = sk.prism ? ELEMENTS[p.prism++ % ELEMENTS.length] : undefined;
   const ctx = aimed(p, { key, element: sk.element, atk: sk.atk * pct(p, 'atk'), spi: sk.spi * pct(p, 'spi'), procs: sk.procs, mul, prism, skillId: `${sk.species ?? 'bond'}.${key}`, species: sk.species });
   castOps(w, p, sk.ops, ctx); w.game.bus.emit('cast', { w, p, key, sp: sk.species }); fireProcs(w, p, 'cast', p, ctx);
+  if (key !== 'combo') ready(w, p, key, prism ?? sk.element);
   if (sk.refund && w.rng.chance(sk.refund)) { p.cds[key] = Math.min(p.cds[key] ?? 0, 0.3); p.sp = Math.min(maxSp(p), p.sp + sk.cost); w.fx({ f: 'text', x: p.x, y: p.y + 2.1, z: p.z, text: '返还', color: '#9ff0ff' }); }
 }
 
 // ───────── 普攻 ─────────
 export function basicAttack(w: World, p: PlayerEnt, aim: Aim): boolean {
-  if (!setAim(w, p, aim) || !able(p)) return false; const s = uc(p), left = p.cds.basic ?? 0; if (left > 0) return left < 0.2 ? queue(w, p, 'basic') : false; if (s.busy > w.time) return queue(w, p, 'basic');
+  if (!setAim(w, p, aim) || !able(p)) return false; const s = uc(p), left = p.cds.basic ?? 0; if (left > 0) return left < 0.2 ? queue(w, p, 'basic') : false; const instant = s.follow && !s.follow.used && s.busyKey === s.follow.slot;
+  if (s.busy > w.time && !instant || s.follow && !s.follow.until) return queue(w, p, 'basic');
   const b = p.compiled.basic, bare = !p.compiled.skills.weapon, fast = 1 + (getStatus(p, 'overclock')?.power ?? 0) * 0.4, combo = b.combo.length ? b.combo : WEAPONS.fist.combo;
   const step = w.time - p.comboAt <= COMBO_KEEP && p.comboAt <= w.time + 9 ? p.comboStep % combo.length : 0, { ops, anim } = combo[step], dur = Math.max(0.1, combo[step].dur / fast); p.comboStep = (step + 1) % combo.length;
   p.cds.basic = dur; p.comboAt = w.time + dur; s.busy = 0; s.busyKey = 'basic'; if (s.queue?.key === 'basic') s.queue = undefined;
   if (s.burrow) endBurrow(w, p); const k = pct(p, 'atk'), sp = p.compiled.skills.weapon?.species;
   const ctx = aimed(p, { key: 'basic', element: b.element, atk: (b.atk || heroBase(p.save.lv).atk) * k, spi: (p.compiled.skills.weapon?.spi ?? bodyOf(p.save.lv, p.save.wear).spi) * pct(p, 'spi'), procs: b.procs, skillId: bare ? 'hand' : `${sp}.basic`, species: sp, idle: true });
-  holster(w, p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, Math.min(0.5, dur)); w.fx({ f: 'cast', src: p.id, key: 'attack', anim, dur, i: step }, p.x, p.z);
-  castOps(w, p, ops, ctx); w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx, w.unit(ctx.target)); return true;
+  const follow = followAttack(w, p, ctx, ops[0]?.delay ?? 0);
+  holster(w, p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, Math.min(0.5, dur)); w.fx({ f: 'cast', src: p.id, key: 'attack', anim: follow?.anim ?? anim, dur, i: step }, p.x, p.z);
+  castOps(w, p, ops, ctx); follow?.run(); w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx, w.unit(ctx.target)); return true;
 }
 
 // ───────── 变身 ─────────
@@ -98,7 +102,7 @@ function ascend(w: World, p: PlayerEnt): boolean {
   if (hasStatus(p, 'silence')) { say(w, p, '灵力被封，无法变身'); return false; } if (p.ult < ULT_MAX) { say(w, p, shortOf('ult', p.ult, ULT_MAX)); return false; }
   // 事件要到本 tick 末尾才发出，各时刻都从那时算起，多留一个 tick
   const s = uc(p), at = p.airborne > 0.1 && p.moveAnim !== 'swim' ? RISE.leap : 0, left = clamp(u.dur + (p.stats.mods.ultDur ?? 0), 3, MORPH.extend.max), rise = RISE.land - at + DT; p.ult = 0; p.ultOn = { left, sp: u.lead, rise, base: left, added: 0, recent: [] }; s.ulting = u.lead; s.castId++; for (const k of [...ACTIVE_SLOTS, 'combo', 'basic']) delete p.cds[k];
-  s.queue = undefined; s.busy = w.time + RISE.free - at + DT; s.busyKey = 'ult'; const d = s.dash; if (d) { s.dash = undefined; d.end(); } if (s.burrow) endBurrow(w, p); if (p.way) p.way.at = -1;
+  s.follow = s.landing = undefined; s.queue = undefined; s.busy = w.time + RISE.free - at + DT; s.busyKey = 'ult'; const d = s.dash; if (d) { s.dash = undefined; d.end(); } if (s.burrow) endBurrow(w, p); if (p.way) p.way.at = -1;
   recompile(p); addBuff(w, p, { id: 'ult', name: '变身', dur: left + rise, stats: p.compiled.ult!.stats }); applyStatus(w, p, { id: 'invuln', dur: RISE.end - at + DT }, p); w.touch(p); holster(w, p); p.rot = facing(p); if (p.animLock > 0) { p.animLock = 0; p.anim = 'idle'; }
   w.fx({ f: 'ult', src: p.id, sp: u.lead, at: at || undefined }, p.x, p.z); w.fx({ f: 'cast', src: p.id, key: 'ult', anim: 'raise', dur: 0.2, name: u.name }, p.x, p.z); return true;
 }
@@ -109,7 +113,7 @@ function strike(w: World, p: PlayerEnt) {
   const ctx = aimed(p, { key: 'ult', element: mustSpecies(u.lead).element, atk: u.atk * pct(p, 'atk'), spi: u.spi * pct(p, 'spi'), skillId: `${u.lead}.ult`, species: u.lead });
   castOps(w, p, u.start, ctx); w.game.bus.emit('cast', { w, p, key: 'ult', sp: u.lead }); fireProcs(w, p, 'cast', p, ctx);
 }
-export function endUlt(w: World, p: PlayerEnt) { const s = uc(p); p.ultOn = undefined; s.ulting = undefined; if (s.busyKey === 'ult') s.busy = 0; /* 动作做到一半收回的，人当场能动，与客户端一致 */ removeBuff(p, 'ult'); recompile(p); w.touch(p); w.fx({ f: 'ult', src: p.id, sp: null }, p.x, p.z); }
+export function endUlt(w: World, p: PlayerEnt) { const s = uc(p); s.follow = s.landing = undefined; p.ultOn = undefined; s.ulting = undefined; if (s.busyKey === 'ult') s.busy = 0; /* 动作做到一半收回的，人当场能动，与客户端一致 */ removeBuff(p, 'ult'); recompile(p); w.touch(p); w.fx({ f: 'ult', src: p.id, sp: null }, p.x, p.z); }
 /** 变身中换了阵：主位还有两只就接着变，领头的与加成跟着新阵走；不足两只当场散去 */
 function tickUlt(w: World, p: PlayerEnt, dt: number) {
   const o = p.ultOn!, u = p.compiled.ult; if (o.rise === undefined) o.left -= dt; if (o.left <= 1e-6 || p.hp <= 0 || !u) return endUlt(w, p);
@@ -121,13 +125,14 @@ function tickUlt(w: World, p: PlayerEnt, dt: number) {
 export function dodge(w: World, p: PlayerEnt, rot: number): boolean {
   if (!Number.isFinite(rot) || !able(p) || locked(p) || pinned(w, p) || (p.cds.dodge ?? 0) > 0 || uc(p).dash) return false; if (p.stamina < DODGE_COST) { say(w, p, shortOf('dodge', p.stamina, DODGE_COST)); return false; }
   const s = uc(p); p.stamina -= DODGE_COST; s.stUsed = w.time; p.cds.dodge = DODGE_CD; if (s.busy > w.time && s.busyKey !== 'basic') s.castId++; s.busy = 0;                                     // 闪避取消前摇（退还灵力）
-  applyStatus(w, p, { id: 'invuln', dur: DODGE_IFRAME }, p); dash(w, p, rot, PLAYER.dodgeDist * (hasStatus(p, 'haste') ? 1.2 : 1), PLAYER.dodgeTime); fireProcs(w, p, 'dash', p, undefined); return true;
+  applyStatus(w, p, { id: 'invuln', dur: DODGE_IFRAME }, p); dash(w, p, rot, PLAYER.dodgeDist * (hasStatus(p, 'haste') ? 1.2 : 1), PLAYER.dodgeTime); followDodge(w, p, rot); fireProcs(w, p, 'dash', p, undefined); return true;
 }
 
 // ───────── 每 tick ─────────
 export function tickPlayer(w: World, p: PlayerEnt, dt: number) {
   const s = uc(p), m = p.stats.mods;
   if (p.animLock > 0 && (p.animLock -= dt) <= 0) { p.animLock = 0; if (p.hp > 0 && p.downed === undefined && (p.anim === 'attack' || p.anim === 'hurt' || p.anim === 'dodge' || p.anim === 'work')) p.anim = 'idle'; }
+  if (s.follow || s.landing) tickFollow(w, p);
   if (p.ultOn) tickUlt(w, p, dt); else if (s.ulting) endUlt(w, p);
   if (p.hp <= 0) { s.queue = undefined; return; } const calm = w.time - Math.max(p.lastCombat, p.lastHurt) > 5;
   p.sp = clamp(p.sp + (3 + maxSp(p) * 0.02) * Math.max(0, 1 + (m.spRegen ?? 0)) * (calm ? 2.2 : 1) * dt, 0, maxSp(p));

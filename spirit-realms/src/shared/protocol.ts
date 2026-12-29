@@ -8,7 +8,7 @@ export type Cmd =
   | { c: 'join'; name: string; pid: string; look: PlayerSave['look']; av?: PlayerSave['look']['av']; room?: string; password?: string }
   | { c: 'ping'; t: number }
   // 移动：客户端预测并上报；服务器校验
-  | { c: 'move'; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number }
+  | { c: 'move'; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }
   | { c: 'attack'; aim: Aim }                               // 按住左键每次出招都发
   | { c: 'cast'; key: SkillKey; aim: Aim }
   | { c: 'dodge'; rot: number }
@@ -79,7 +79,10 @@ export const ANIM_CODES = ['idle', 'walk', 'run', 'jump', 'fall', 'glide', 'swim
 export type AnimName = (typeof ANIM_CODES)[number];
 
 /** 视觉事件：技能 op 的每次执行都会广播 */
+export type FollowAction = 'attack' | 'jump' | 'dodge';
+export type FollowHand = 'sword' | 'hammer' | 'bow';
 export type FxEvent =
+  | { f: 'follow'; src: number; slot: ActiveSlot; action: FollowAction; hand: FollowHand; el: Element; stage: 'start' | 'strike' | 'impact'; x: number; y: number; z: number; rot: number; reach: number; dy: number; dur: number }
   | { f: 'op'; op: SkillOpKind; id?: number; src: number; x: number; y: number; z: number; rot: number; el: Element; shape?: FxShape; p: Record<string, number | string | boolean | undefined> }
   | { f: 'projEnd'; id: number; x: number; y: number; z: number; hit: boolean }
   | { f: 'end'; id: number }                                                // 提前结束的区域/环绕/光束
@@ -101,6 +104,7 @@ export type FxEvent =
 
 /** 每 tick 自身状态 */
 export interface Vitals {
+  follow?: { slot: ActiveSlot; left: number; used?: FollowAction };
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
   cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
@@ -143,7 +147,7 @@ export type SMsg =
   | { m: 'fx'; e: FxEvent[] }
   | { m: 'self'; s: Partial<SelfSections> }
   | { m: 'move'; x: number; y: number; z: number; why: 'correct' | 'tp' }                            // 强制位移
-  | { m: 'impulse'; kind: 'dash' | 'launch' | 'knock' | 'blink'; x: number; y: number; z: number; time: number; glide?: number; /** 位移技越过缺口落到对岸；没有则遇岛缘即停 */ hop?: boolean } // x,y,z = 位移向量(dash/blink/knock) 或 速度(launch)
+  | { m: 'impulse'; kind: 'boost' | 'dash' | 'launch' | 'knock' | 'blink'; x: number; y: number; z: number; time: number; glide?: number; /** 位移技越过缺口落到对岸；没有则遇岛缘即停 */ hop?: boolean } // x,y,z = 位移向量(dash/blink/knock) 或 速度(launch)
   | { m: 'env'; time: number; day: number; weather: WeatherId }
   | { m: 'toast'; text: string; kind?: 'info' | 'good' | 'bad' | 'epic'; icon?: string }
   | { m: 'loot'; items: ItemStack[] }                                                                 // 右侧拾取提示

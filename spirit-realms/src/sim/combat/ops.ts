@@ -23,6 +23,7 @@ export function castOps(w: World, caster: Unit | null, ops: SkillOp[] | undefine
 }
 function exec(w: World, caster: Unit | null, op: SkillOp, ctx: CastCtx, late: boolean) {
   if (++cs(w).ops > MAX_OPS) return; if (late && !ctx.nested && caster && (!here(w, caster) || caster.hp <= 0)) return;
+  if (ctx.follow && (op.op === 'platform' || op.op === 'buff' || op.op === 'special' && op.id !== 'magnet')) return;
   if (op.yaw) ctx = turned(w, caster, op.yaw, ctx);
   switch (op.op) {
     case 'melee': return melee(w, caster, op, ctx);
@@ -72,7 +73,7 @@ export const muzzle = (u: Unit, rot = u.rot, cap = 3.2): Pt => ({ x: u.x + Math.
 
 /** 结算一个单位 + onHit；返回是否对敌命中 */
 export function strike(w: World, c: Unit | null, u: Unit, pl: Payload, ctx: CastCtx, onHit?: SkillOp[]): boolean {
-  if (!isFoe(c, ctx, u)) { if (helps(pl) && isAlly(c, ctx, u)) help(w, c, u, pl, ctx); return false; }
+  if (!isFoe(c, ctx, u)) { if (!ctx.follow && helps(pl) && isAlly(c, ctx, u)) help(w, c, u, pl, ctx); return false; }
   hit(w, c, u, pl, ctx); if (onHit) castOps(w, c, onHit, nest(ctx, { x: u.x, y: u.y, z: u.z }, hyp(u.x - ctx.ox, u.z - ctx.oz) > 0.3 ? Math.atan2(u.x - ctx.ox, u.z - ctx.oz) : ctx.rot, u.id)); return true;
 }
 /** 圆形范围瞬时结算（单位 + 生活 + 引爆异元素区域）。ex=排除的单位 */
@@ -80,7 +81,7 @@ export function area(w: World, c: Unit | null, at: Pt, r: number, pl: Payload, c
   const hc: CastCtx = { ...ctx, ox: at.x, oy: at.y, oz: at.z }, el = elOf(pl, ctx, opEl), h = helps(pl), f = harms(pl) || (pl.gauge ?? 1) > 0; hc.element = opEl ?? ctx.element;
   for (const u of around(w, at.x, at.y, at.z, r, u => u.id !== ex && ((f && isFoe(c, ctx, u)) || (h && isAlly(c, ctx, u))))) strike(w, c, u, pl, hc, onHit);
   const l = lifeArea(w, c, at.x, at.y, at.z, r, lifeFx(c, pl, ctx, el), hc, el, ground); lifeOnHit(w, c, l, hc, onHit);
-  if ((pl.gauge ?? 1) > 0) sweepZones(w, c, at.x, at.y, at.z, r, el, ctx); if (pl.power > 0) batterWalls(w, c, at.x, at.z, r, pl.power * ctx.atk * ctx.mul);
+  if ((pl.gauge ?? 1) > 0) sweepZones(w, c, at.x, at.y, at.z, r, el, ctx); if (!ctx.follow && pl.power > 0) batterWalls(w, c, at.x, at.z, r, pl.power * ctx.atk * ctx.mul);
 }
 /** 命中生活目标同样触发 onHit（每次最多 3 个，避免成片作物引发风暴） */
 export function lifeOnHit(w: World, c: Unit | null, l: Ent[], ctx: CastCtx, onHit?: SkillOp[]) { if (onHit) for (const e of l.filter(e => e.kind !== 'drop').slice(0, 3)) castOps(w, c, onHit, nest(ctx, { x: e.x, y: e.y, z: e.z }, Math.atan2(e.x - ctx.ox, e.z - ctx.oz), e.id)); }
@@ -96,7 +97,7 @@ function melee(w: World, c: Unit | null, op: MeleeOp, ctx: CastCtx) {
       const eye = { x: p.x, y: p.y + 1, z: p.z }, h = helps(op.payload);
       for (const u of around(w, p.x, p.y, p.z, reach, u => (isFoe(c, ctx, u) || (h && isAlly(c, ctx, u))) && inCone(u), up)) if (hyp(u.x - p.x, u.z - p.z) < 1.6 || los(w, eye, { x: u.x, y: mid(u), z: u.z }, c?.team)) strike(w, c, u, op.payload, hc, op.onHit);
       const l = lifeArea(w, c, p.x, p.y, p.z, reach, fx, hc, el, false, inCone); lifeOnHit(w, c, l, hc, op.onHit);
-      if (op.payload.power > 0) batterWalls(w, c, p.x, p.z, reach, op.payload.power * ctx.atk * ctx.mul);
+      if (!ctx.follow && op.payload.power > 0) batterWalls(w, c, p.x, p.z, reach, op.payload.power * ctx.atk * ctx.mul);
       if (fx) groundFx(w, c, p.x + Math.sin(rot) * reach * 0.55, p.z + Math.cos(rot) * reach * 0.55, Math.max(0.8, reach * 0.5), fx, hc, el);
     };
     if (i === 0) run(); else later(w, i * (op.interval ?? 0.14), () => { if (!c || ctx.nested || (here(w, c) && c.hp > 0)) run(); }, ctx.nested ? null : c);

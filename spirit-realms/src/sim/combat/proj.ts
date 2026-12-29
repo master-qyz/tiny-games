@@ -97,7 +97,7 @@ function step(w: World, p: Proj, dt: number): boolean {
   const r = p.r * scale(p), v = hyp(p.vx, p.vy, p.vz) || 1, hv = hyp(p.vx, p.vz); let len = v * dt; if (!p.back && !p.rain && !p.g) len = Math.min(len, p.left); const k = len / v, ax = p.x, ay = p.y, az = p.z; let bx = ax + p.vx * k, by = ay + p.vy * k, bz = az + p.vz * k, end = false, bounced = false, t1 = 1, nx = 0, nz = 0;
   // 墙体与建筑/巨石（己方召唤墙放行；生活实体由下方命中流程处理）
   const fx = p.op.grow ? lifeFx(c, p.op.payload, pctx(p), p.el) : p.fx === undefined ? (p.fx = lifeFx(c, p.op.payload, p.ctx, p.el)) : p.fx;
-  if (!p.rain) { const h = rayCol(w, ax, ay, az, bx, by, bz, c?.team ?? (p.ctx.fac ? 'P' : undefined), Math.min(r * 0.5, 0.3)); if (h) { const e = h.id > 0 ? w.ents.get(h.id) : undefined; if (e?.kind === 'wall' && c) hitWall(w, e, p.op.payload.power * p.ctx.atk * p.ctx.mul); if (!(e && fx && isLife(e) && (p.pierce > 0 || p.hits.has(e.id)))) { t1 = h.t; nx = h.nx; nz = h.nz; end = true; } } }
+  if (!p.rain) { const h = rayCol(w, ax, ay, az, bx, by, bz, c?.team ?? (p.ctx.fac ? 'P' : undefined), Math.min(r * 0.5, 0.3)); if (h) { const e = h.id > 0 ? w.ents.get(h.id) : undefined; if (e?.kind === 'wall' && c && !p.ctx.follow) hitWall(w, e, p.op.payload.power * p.ctx.atk * p.ctx.mul); if (!(e && fx && isLife(e) && (p.pierce > 0 || p.hits.has(e.id)))) { t1 = h.t; nx = h.nx; nz = h.nz; end = true; } } }
   if (t1 < 1) { bx = ax + (bx - ax) * t1; by = ay + (by - ay) * t1; bz = az + (bz - az) * t1; }
   // 地面：抛物弹与带终结效果的弹体触地即止，平射弹贴地滑行，陡坡阻挡
   const g = p.rain ? Math.max(landAt(w, bx, bz), w.ground(bx, bz, ay)) : landAt(w, bx, bz);

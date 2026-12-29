@@ -28,7 +28,7 @@ function decay(w: World, src: Unit | null, id: string): number {
 export function trigger(w: World, r: ReactionDef, at: Pt, src0: Unit | null, ctx: CastCtx, tgt?: Unit) {
   if (ctx.depth >= MAX_DEPTH) return; const src = src0 ? master(w, src0) : null, k = ctx.spi * Math.max(0.2, 1 + (src?.stats.mods.reaction ?? 0));
   w.fx({ f: 'reaction', r: r.id, x: at.x, y: at.y, z: at.z, radius: r.worldRadius ?? 3 });
-  const c: CastCtx = { key: 'reaction', skillId: r.id, species: ctx.species, atk: k, spi: k, element: r.pair[0], ax: at.x, ay: at.y, az: at.z, rot: ctx.rot, target: tgt?.id, ox: at.x, oy: at.y, oz: at.z, procs: [], depth: ctx.depth + 1, chain: ctx.chain, mul: Math.max(0.4, Math.min(1.5, ctx.mul)) * decay(w, src, r.id), world: ctx.world, nested: true, fac: ctx.fac };
+  const c: CastCtx = { key: 'reaction', follow: ctx.follow, skillId: r.id, species: ctx.species, atk: k, spi: k, element: r.pair[0], ax: at.x, ay: at.y, az: at.z, rot: ctx.rot, target: tgt?.id, ox: at.x, oy: at.y, oz: at.z, procs: [], depth: ctx.depth + 1, chain: ctx.chain, mul: Math.max(0.4, Math.min(1.5, ctx.mul)) * decay(w, src, r.id), world: ctx.world, nested: true, fac: ctx.fac };
   w.game.bus.emit('reaction', { w, id: r.id, src, x: at.x, z: at.z, ctx: c });
   castOps(w, src, r.ops, c);
   if (r.world && playerSide(src, c)) lifeArea(w, src, at.x, at.y, at.z, r.worldRadius ?? 4, r.world, c, r.pair[0]);

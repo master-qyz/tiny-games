@@ -37,7 +37,7 @@ export class App implements Ctx {
     this.engine = createEngine(this, canvas); this.world = createWorldView(this); this.fx = createFx(this); this.audio = createAudio(this); this.ents = createEntityView(this); this.ctl = createController(this, canvas); this.ui = createUi(this, uiRoot);
     const s = this.store;
     s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.engine.scene.add(understudies(settings.quality.peek() !== 'low')); this.ctl.teleported(); this.foresee(w.def); });
-    s.on('fx', e => { this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
+    s.on('fx', e => { if (e.f === 'follow' && e.stage === 'impact' && e.src === s.you) this.impact = 0.075; this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
     settings.quality.subscribe(q => { bustInk.on = soulFx.rich = q !== 'low'; this.engine.setQuality(q); if (s.world.peek()) understudies(q !== 'low'); }); addEventListener('resize', () => this.engine.resize());
     document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
     addEventListener('pagehide', () => this.send({ c: 'save' })); setInterval(() => { if (this.playing) this.send({ c: 'ping', t: performance.now() }); }, 3000);
@@ -65,12 +65,15 @@ export class App implements Ctx {
     const s = await openRemote(url, this.recv, why => this.leave(why), sec => { this.store.quiet.value = sec; }); this.store.quiet.value = 0; this.begin(s, room, password);
   }
   leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; this.trial = false; this.store.drop(); if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
+  private impact = 0;
   private loop(t: number) {
     this.raf = requestAnimationFrame(this.loop); const dt = Math.min(0.1, (t - this.last) / 1000 || 0.016); this.last = t; this.fps += (1 / Math.max(dt, 1e-3) - this.fps) * 0.05; this.engine.time.value += dt;
     try {
       this.store.pump(this.engine.veiled ? 32 : Math.max(8, dt * 300)); if (this.playing && this.store.info && !this.store.loading.peek()) { this.ctl.update(dt); this.store.interpolate(dt); }
       const f = this.playing && this.store.info ? tmp.set(this.store.me.x, this.store.me.y, this.store.me.z) : this.engine.camera.position;
-      this.world.update(dt, f); this.ents.update(dt); this.fx.update(dt); this.audio.update(dt, this.engine.camera.position, this.ctl.yaw); this.engine.render(dt);
+      // 顿帧只压慢模型与特效，移动、输入、服务器时钟照走。
+      const visual = dt - Math.min(this.impact, dt) * 0.94; this.impact = Math.max(0, this.impact - dt);
+      this.world.update(dt, f); this.ents.update(visual); this.fx.update(visual); this.audio.update(dt, this.engine.camera.position, this.ctl.yaw); this.engine.render(dt);
     } catch (e) { if (!(this as any)._err || t - (this as any)._err > 2000) { (this as any)._err = t; console.error('[frame]', e); } }
   }
 }

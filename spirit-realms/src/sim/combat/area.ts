@@ -14,7 +14,7 @@ import { useOf } from './summon';
 export function spawnZone(w: World, c: Unit | null, op: ZoneOp, ctx: CastCtx, at: Pt): Zone {
   const st = cs(w), rot = hyp(ctx.ax - at.x, ctx.az - at.z) > 1 && !ctx.nested ? Math.atan2(ctx.ax - at.x, ctx.az - at.z) : ctx.rot, el = elOf(op.payload, ctx, op.element), tick = Math.max(0.1, op.tick || 0.5), dur = clamp(op.dur, 0.1, 120);
   // 同一反应的领域彼此重叠时只刷新时长，不层层叠加
-  if (ctx.key === 'reaction') { const o = st.zones.find(z => z.src === op && !z.dead && z.caster?.team === c?.team && hyp(z.x - at.x, z.z - at.z) < op.radius * 0.7); if (o) { o.until = Math.max(o.until, w.time + dur); return o; } }
+  if (ctx.key === 'reaction') { const o = st.zones.find(z => z.src === op && z.ctx.follow === ctx.follow && !z.dead && z.caster?.team === c?.team && hyp(z.x - at.x, z.z - at.z) < op.radius * 0.7); if (o) { o.until = Math.max(o.until, w.time + dur); return o; } }
   const z: Zone = { id: w.game.nextId(), caster: c, ctx: { ...ctx, periodic: true, rot, element: op.element ?? ctx.element }, op: { ...op, tick }, el, x: at.x, y: op.follow ? at.y : baseY(w, at.x, at.z, at.y), z: at.z, r: op.radius, until: w.time + dur, next: w.time + Math.min(0.1, tick), dx: Math.sin(rot) * (op.drift ?? 0), dz: Math.cos(rot) * (op.drift ?? 0), reactAt: 0, groundAt: w.time + 0.3, inert: ctx.key === 'reaction' || ctx.depth > 1 || (op.payload.gauge ?? 1) <= 0, src: op };
   st.zones.push(z); if (st.zones.length > MAX_ZONE) endZone(w, st.zones.shift()!, false);
   emit(w, c, op, el, z, rot, { radius: r2(op.radius), dur: r2(dur), tick: r2(tick), follow: op.follow, drift: op.drift, pull: op.pull, heal: helps(op.payload) || undefined }, z.id); return z;

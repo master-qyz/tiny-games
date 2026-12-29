@@ -21,6 +21,11 @@ const plain = (c: string) => /^#(17153b|ffffff)[0-9a-f]{0,2}$|^#(fff|000)[0-9a-f
 const OLD = new Set(`#00784f #008769 #087250 #0c231b #0d2022 #0f2527 #126abd #1287dd #146cbb #17302c #2b2850 #2c5148 #2d5148 #2f9bff #332c72 #35584f #36317acc #38346a #3b3870 #4b45a0 #4b4775 #504978 #514d76 #514d79 #5fe3b0 #655e91 #6a6594 #6fae9c #72698d #776e9d #7ccf4b #7d75b3 #7fe3ff #827ca0 #857bb3 #8a4bd1 #8a84ad #8a86a8 #8d86a8 #8fce7c #9c96bd #a99fd2 #ac89ff #ada3d4 #b62419 #b692ff #b98bff #bcf5ff #bdb8d6 #c22f22 #c7c1d5 #c9eeff #d6d2e6 #d8d3f0 #d8f3ff #d9d0bf #db2919 #dcd6f6 #ded6ee #ded7ef #e0a63c #e1dbea #e3dfed #e4dbff #e4dff0 #e6deff #e6dfd2 #e7deef #e8dfd2 #e8e1fb #e9e3f2 #eae4f3 #eae5f6 #ece4d6 #ece6f3 #ece6fa #ece7f5 #ede6da #eee7ff #eeeaf7 #ef9900 #efe9ff #efeaf7 #f0eaff #f1edf9 #f3eff9 #f3efff #f6f2ea #ff5a4d00 #ff5a4dcc #ff6b35 #ff7566 #ffb3aa #ffd2c9 #ffdc20d9 #ffe27a #ffe9a800 #ffeeb0 #ffefa6 #fff3e2`.split(' '));
 
 describe('界面规范', () => {
+  it('接招提示不拦点击，也不能让灵阵的随行位点不动', () => {
+    const hud = rules.filter(r => r.at.startsWith('hud/') && /pointer-events:\s*none/.test(r.b));
+    expect(hud.filter(r => /(?:  |,\s*)\.follow(?:,|$)/.test(r.at))).toEqual([]);
+    expect(hud.some(r => r.at.endsWith('.hud .follow'))).toBe(true);
+  });
   it('颜色只从主题里取，不另写色号', () => {
     const bad = rules.flatMap(r => [...r.b.matchAll(/#[0-9a-f]{3,8}\b/gi)].map(m => m[0].toLowerCase()).filter(c => !named.has(c) && !plain(c) && !OLD.has(c)).map(c => `${r.at}  ${c}`));
     expect(bad, '用 theme.css 里的颜色变量').toEqual([]);

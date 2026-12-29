@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { FRAG, LAYER, ORDER, OUT, U, VERT, VIEW, fxMat, type Col } from './gl';
-import { G, type Cx } from './clarity';
+import { G, opacity, type Cx } from './clarity';
 export const DT = {
   shock: 0, circle: 1, cone: 2, line: 3, fire: 4, ice: 5, water: 6, rune: 7, vortex: 8, ink: 9, stars: 10, clock: 11, crack: 12, carpet: 13, scan: 14, scorch: 15, magnet: 16, web: 17, sun: 18, grey: 19, sound: 20, sand: 21, glow: 22, volt: 23, lava: 24, mire: 25, gears: 26, tide: 27, spore: 28, wind: 29,
 } as const;
@@ -55,7 +55,7 @@ void main(){int d=int(auv.z+.5);vA=texelFetch(uData,ivec2(0,d),0);if(vA.z<.004){
     this.pos.addUpdateRange(o0, this.vpd * 3); this.pos.needsUpdate = true; d.dirty = false;
   }
   flush() {
-    const n = this.live.length, D = this.data; for (let i = 0; i < n; i++) { const d = this.live[i]; if (d.dirty) this.project(d); const o = i * TEX * 4; D[o] = d.type; D[o + 1] = d.k; D[o + 2] = d.a * d.cx.a * d.vis; D[o + 3] = d.seed; D[o + 4] = d.c.i; D[o + 5] = d.foe; D[o + 6] = d.hx; D[o + 7] = d.hz; D[o + 8] = d.p1; D[o + 9] = d.p2; D[o + 10] = d.lift + Math.min(0.2, Math.max(d.hx, d.hz) * 0.02); }
+    const n = this.live.length, D = this.data; for (let i = 0; i < n; i++) { const d = this.live[i]; if (d.dirty) this.project(d); const o = i * TEX * 4; D[o] = d.type; D[o + 1] = d.k; D[o + 2] = d.a * (d.foe || isWarn(d.type) ? d.cx.a : opacity(d.cx)) * d.vis; D[o + 3] = d.seed; D[o + 4] = d.c.i; D[o + 5] = d.foe; D[o + 6] = d.hx; D[o + 7] = d.hz; D[o + 8] = d.p1; D[o + 9] = d.p2; D[o + 10] = d.lift + Math.min(0.2, Math.max(d.hx, d.hz) * 0.02); }
     if (this.pos.updateRanges.length > 60) { this.pos.clearUpdateRanges(); this.pos.addUpdateRange(0, this.pos.array.length); } if (n || this.hi) this.tex.needsUpdate = true; this.hi = n; this.geo.setDrawRange(0, n * this.ipd); this.mesh.visible = n > 0;
   }
   clear() { this.live.length = 0; this.geo.setDrawRange(0, 0); }
@@ -184,7 +184,7 @@ void main(){float r=length(vP);if(r>1.)discard;float k=vA.x,R=vR.x,w=vR.y,lw=max
   }
   free(d: Decal): void { const i = this.live.indexOf(d); if (i < 0) return; this.live.splice(i, 1); this.slots.push(d.idx); d.idx = -1; }
   flush() {
-    const n = this.live.length, D = this.d, px = 1.2 / Math.max(200, U.uRes.value.y); for (let i = 0; i < n; i++) { const d = this.live[i], o = i * RF; D[o] = d.x; D[o + 1] = d.y; D[o + 2] = d.z; D[o + 3] = d.hx; D[o + 4] = d.c.i; D[o + 5] = d.k; D[o + 6] = d.a * d.cx.a * d.vis; D[o + 7] = d.seed; D[o + 8] = d.foe; D[o + 9] = d.idx; D[o + 10] = d.lift + Math.min(0.2, d.hx * 0.02); D[o + 11] = px * Math.hypot(d.x - VIEW.x, d.y - VIEW.y, d.z - VIEW.z) / (VIEW.f * d.hx * 0.35); }
+    const n = this.live.length, D = this.d, px = 1.2 / Math.max(200, U.uRes.value.y); for (let i = 0; i < n; i++) { const d = this.live[i], o = i * RF; D[o] = d.x; D[o + 1] = d.y; D[o + 2] = d.z; D[o + 3] = d.hx; D[o + 4] = d.c.i; D[o + 5] = d.k; D[o + 6] = d.a * (d.foe || isWarn(d.type) ? d.cx.a : opacity(d.cx)) * d.vis; D[o + 7] = d.seed; D[o + 8] = d.foe; D[o + 9] = d.idx; D[o + 10] = d.lift + Math.min(0.2, d.hx * 0.02); D[o + 11] = px * Math.hypot(d.x - VIEW.x, d.y - VIEW.y, d.z - VIEW.z) / (VIEW.f * d.hx * 0.35); }
     if (n) { this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, n * RF); this.buf.needsUpdate = true; } if (this.up) { this.tex.needsUpdate = true; this.up = false; } this.geo.instanceCount = n; this.mesh.visible = n > 0;
   }
   clear() { while (this.live.length) this.free(this.live[0]); this.geo.instanceCount = 0; }

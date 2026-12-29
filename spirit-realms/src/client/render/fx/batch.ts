@@ -1,7 +1,7 @@
 /** 立即模式实例批次：每帧由各效果重新写入，无需管理实例生命周期。Shapes=实体造型 Shells=半透明体积 Slashes=刀光弧。 */
 import * as THREE from 'three';
 import { FRAG, FRAGF, LAYER, ORDER, OUT, OUTF, OUTS, VERT, VIEW, fxMat, PAL_N, type Col } from './gl';
-import { G } from './clarity';
+import { G, opacity } from './clarity';
 import { shapeGeo, type XShape } from './shapes';
 
 /** 当前朝向基（右/上/前），由 aim* 设置后供后续 draw 使用 */
@@ -51,7 +51,7 @@ void main(){vec3 n=normalize(vN),v=normalize(vV);if(dot(n,v)<0.)n=-n;float l=.6+
   constructor(private root: THREE.Object3D) { this.get('orb'); }
   private get(s: XShape) { let b = this.map.get(s); if (!b) { b = new Batch(shapeGeo(s), this.mat, 16, this.order, 400); b.mesh.name = this.pre + s; this.map.set(s, b); this.root.add(b.mesh); } return b; }
   /** 用当前基绘制。glow 自发光 ghost>0 为半透明灵体(加色) foe 敌方红边 white 泛白 */
-  draw(s: XShape, x: number, y: number, z: number, k: number, c: Col, a = 1, glow = 0.4, foe = 0, ghost = 0, white = 0, seed = 0, sy = k, sz = k) { a *= G.cx.a; if (a <= 0.01 || k <= 0) return; this.get(s).push(x, y, z, k, sy, sz, c.i, a, glow, seed, foe, ghost, white, 0); }
+  draw(s: XShape, x: number, y: number, z: number, k: number, c: Col, a = 1, glow = 0.4, foe = 0, ghost = 0, white = 0, seed = 0, sy = k, sz = k) { a *= opacity(G.cx); if (a <= 0.01 || k <= 0) return; this.get(s).push(x, y, z, k, sy, sz, c.i, a, glow, seed, foe, ghost, white, 0); }
   flush() { for (const b of this.map.values()) b.flush(); }
   clear() { for (const b of this.map.values()) { b.n = 0; b.flush(); } }
   dispose() { for (const b of this.map.values()) { b.dispose(); this.root.remove(b.mesh); } this.map.clear(); this.mat.dispose(); }
@@ -102,7 +102,7 @@ void main(){vec3 n=normalize(vN),v=normalize(vV);float nv=abs(dot(n,v)),fr=1.-nv
   }
   /** 本帧铺了多少屏(屏高²)，超出预算的效果由 Kit 逐渐收掉 */
   draw(g: SG, style: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Col, a: number, k = 0, seed = 0, foe = 0, p1 = 0) {
-    a *= G.cx.a; if (a <= 0.01) return; const e = G.ef, dx = x - VIEW.x, dy = y - VIEW.y, dz = z - VIEW.z, R = Math.max(sx, sz), H = Math.abs(sy), D2 = dx * dx + dy * dy + dz * dz;
+    a *= opacity(G.cx); if (a <= 0.01) return; const e = G.ef, dx = x - VIEW.x, dy = y - VIEW.y, dz = z - VIEW.z, R = Math.max(sx, sz), H = Math.abs(sy), D2 = dx * dx + dy * dy + dz * dz;
     if (e) { const f = VIEW.f * VIEW.f / Math.max(1, D2); e.sa += Math.min(1.4, (g === 'cyl' ? 2 * R * H : g === 'quad' ? 4 * R * H : 3 * R * Math.max(R * 0.5, H)) * f); if (e.sv <= 0.01) return; a *= e.sv; }
     let b: SB = g, two = 0; if (g !== 'quad') { const l = B, cx = -(dx * l.rx + dy * l.ry + dz * l.rz) / sx, cy = -(dx * l.ux + dy * l.uy + dz * l.uz) / sy, cz = -(dx * l.fx + dy * l.fy + dz * l.fz) / sz, rl = style === SH.funnel ? p1 + (1 - p1) * Math.max(0, cy) ** 1.25 : style === SH.cone ? Math.max(0, cy) : 1, q = cx * cx + cz * cz, near = rl + 0.25 / R; if (sy < 0) sx = -sx; if (g === 'cyl' && H < R * 1.3) b = 'wide'; else if (g === 'cyl' ? q < near * near && cy > -0.1 && cy < 1.1 : q + cy * cy < near * near && (g === 'sph' || cy > -0.1)) sx = -sx; else two = g === 'sph' ? 1 : g === 'dome' ? 2 : 3; }
     this.map[b].push(x, y, z, sx, sy, sz, c.i, a, style, k, seed, foe, p1, two);
@@ -143,7 +143,7 @@ void main(){float k=vI.w,u=vU.x,v=vU.y,foe=vJ.y,sd=vJ.w,T=uTime;int st=int(vJ.x+
     this.b = new Batch(g, this.mat, 16, ORDER(28), 160); this.b.mesh.name = LAYER.foe ? 'fx-foe-slash' : 'fx-slash'; root.add(this.b.mesh);
   }
   /** 用当前基绘制：弧心在原点、弧面为(右,前)平面。R 半径 inner 内径比 ang 弧角 k 进度；dir=-1 反向挥 */
-  draw(x: number, y: number, z: number, R: number, inner: number, ang: number, c: Col, style: number, a: number, k: number, seed: number, foe = 0, dir = 1) { this.b.push(x, y, z, R * dir, R, R, c.i, a * G.cx.a, ang, k, style, foe, inner, seed); }
+  draw(x: number, y: number, z: number, R: number, inner: number, ang: number, c: Col, style: number, a: number, k: number, seed: number, foe = 0, dir = 1) { this.b.push(x, y, z, R * dir, R, R, c.i, a * opacity(G.cx), ang, k, style, foe, inner, seed); }
   flush() { this.b.flush(); } clear() { this.b.n = 0; this.b.flush(); }
   dispose() { this.b.mesh.removeFromParent(); this.b.dispose(); this.base.dispose(); this.mat.dispose(); }
 }

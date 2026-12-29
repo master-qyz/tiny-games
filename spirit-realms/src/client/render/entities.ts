@@ -94,6 +94,20 @@ export function createEntityView(c: Ctx): EntityView {
   store.on('fx', e => {
     switch (e.f) {
       case 'ult': { const r = recs.get(e.src), at = e.at ?? 0; if (r?.human && e.sp) { r.rise = { ts: at, at, ahead: r.rise?.wait && r.s.rise ? Math.max(0, r.s.rise.t - at) : 0 }; r.s.cast = undefined; if (!r.s.rise) r.s.rise = { t: at, at }; } break; }
+      case 'follow': {
+        const r = recs.get(e.src); if (!r?.human || e.stage === 'impact') break;
+        r.human.reveal(e.slot, 0.5);
+        if (r.s.cast?.tool || e.slot === 'relic' && e.action === 'dodge' && e.stage === 'strike') break;
+        const jump = e.action === 'jump', start = e.stage === 'start', bow = e.hand === 'bow';
+        const follow = jump && start && e.slot === 'weapon' ? 'lift'
+          : e.action === 'dodge' ? e.slot === 'wing' ? 'dash' : 'retreat'
+          : !bow && e.slot === 'weapon' ? 'chop' : !jump && e.slot === 'armor' ? 'sweep' : 'strike';
+        const anim = jump ? start ? 'leap' : e.slot === 'relic' ? 'cast' : 'smash'
+          : bow ? 'shoot' : e.slot === 'armor' ? 'spin' : e.hand === 'hammer' ? 'smash'
+          : e.slot === 'wing' ? 'throw' : e.slot === 'weapon' ? 'slash' : 'thrust';
+        r.s.cast = { anim, t: 0, dur: follow === 'lift' ? .65 : .48, follow };
+        break;
+      }
       case 'cast': { const r = recs.get(e.src); if (!r?.m || e.key === 'ult' && r.human) return; r.rise = undefined;   // 变身有自己的一套动作；收势时出招就让给新招
         const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; const tool = e.name && getItem(e.name)?.tool ? e.name : undefined; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i, tool }; if (r.human) show(r, e.key, e.dur, !!tool); if (tool && r.human && r.hold !== tool) r.human.setHold(r.hold = tool); break; }
       case 'op': { if (e.op !== 'buff' && e.op !== 'orbit') break; const r = recs.get(e.src), d = Number(e.p.dur) || 0; if (r?.human && r.last && r.last !== 'weapon' && d > 0.5 && store.now() - (r.lastAt ?? -9) < 2.5) r.human.reveal(r.last, d); break; }   // 增益、环绕：撑着它的那一位一直在

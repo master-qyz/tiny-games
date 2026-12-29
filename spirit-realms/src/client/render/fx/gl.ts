@@ -41,7 +41,7 @@ function syncPal() { COLS.forEach((c, i) => { pal[i * 3].set(c.m.r, c.m.g, c.m.b
 syncPal();
 
 export const U = {
-  uTime: { value: 0 }, uNoise: { value: null as THREE.Texture | null }, uPal: { value: pal }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uDay: { value: 1 },
+  uFollow: { value: 1 }, uTime: { value: 0 }, uNoise: { value: null as THREE.Texture | null }, uPal: { value: pal }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uDay: { value: 1 },
   uFog: { value: new THREE.Color() }, uFogR: { value: new THREE.Vector3(1e5, 1e6, 0) }, uAspect: { value: 1.6 },
   /** 遮挡淡出：单位屏幕椭圆(中心, 1/半径)、(视深, 强度)；uNear=主角到镜头的距离，0 关闭 */
   uSpot: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uSpotE: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, uNear: { value: 0 }, uRes: { value: new THREE.Vector2(960, 540) },

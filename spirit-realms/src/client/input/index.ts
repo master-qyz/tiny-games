@@ -311,8 +311,10 @@ class Ctl implements Controller {
     if (!a.plot || a.x === undefined) return this.cell.hide(); const e = a.id ? s.ents.get(a.id) : undefined; if (e) return this.cell.show(e.x, e.y, e.z, !a.stuck); const x = tillCell(a.x), z = tillCell(a.z!); this.cell.show(x, s.info!.terrain.height(x, z), z, !a.stuck);
   }
   private report(dt: number, b: Body) {
-    this.sendT += dt; this.beat += dt; if (this.sendT < 0.05) return; this.sendT = Math.min(0.05, this.sendT - 0.05); const l = this.last, mv = Math.abs(l.x - b.x) + Math.abs(l.y - b.y) + Math.abs(l.z - b.z) > 0.004 || Math.abs(angDiff(l.rot, b.rot)) > 0.02 || l.a !== b.anim; if (!mv && this.beat < 1) return; if (this.down_ && !mv) return;
-    this.beat = 0; l.x = b.x; l.y = b.y; l.z = b.z; l.rot = b.rot; l.a = b.anim; this.c.send({ c: 'move', x: r3(b.x), y: r3(b.y), z: r3(b.z), rot: r3(b.rot), a: b.anim, seq: ++this.seq });
+    const jump = this.c.trial && b.jumped;
+    this.sendT += dt; this.beat += dt; if (this.sendT < 0.05 && !jump) return; this.sendT = clamp(this.sendT - 0.05, 0, 0.05); const l = this.last, mv = Math.abs(l.x - b.x) + Math.abs(l.y - b.y) + Math.abs(l.z - b.z) > 0.004 || Math.abs(angDiff(l.rot, b.rot)) > 0.02 || l.a !== b.anim; if (!mv && this.beat < 1) return; if (this.down_ && !mv) return;
+    this.beat = 0; l.x = b.x; l.y = b.y; l.z = b.z; l.rot = b.rot; l.a = b.anim; const cmd: Cmd = { c: 'move', x: r3(b.x), y: r3(b.y), z: r3(b.z), rot: r3(b.rot), a: b.anim, seq: ++this.seq };
+    if (jump) cmd.jump = this.aim(); this.c.send(cmd);
   }
 }
 /** 没有契符时告诉玩家怎么得到（与徒手配方一致） */

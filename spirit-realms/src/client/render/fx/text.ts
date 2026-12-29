@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, fxMat } from './gl';
 import { drawSprite, type Spr } from './atlas';
 const CAP = 640, F = 16, CELL = 64, N = 16;
-export interface TextOpt { burst?: boolean; size?: number; color?: THREE.Color | string; life?: number; rise?: number; pop?: number; dx?: number; a?: number; icon?: Spr; hold?: boolean; /** 避让：与在屏文字、主角身位错开 */ clear?: boolean }
+export interface TextOpt { damage?: boolean; burst?: boolean; size?: number; color?: THREE.Color | string; life?: number; rise?: number; pop?: number; dx?: number; a?: number; icon?: Spr; hold?: boolean; /** 避让：与在屏文字、主角身位错开 */ clear?: boolean }
 interface Rect { x: number; y: number; w: number; h: number; t: number; life: number; rise: number }
 const tmp = new THREE.Color(), V = new THREE.Vector3(), ZERO = [0, 0] as const;
 export class Texts {
@@ -17,10 +17,11 @@ export class Texts {
     this.cv.width = this.cv.height = CELL; this.c2 = this.cv.getContext('2d', { willReadFrequently: true })!; this.tex = new THREE.DataTexture(this.px, CELL * N, CELL * N, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter; this.tex.needsUpdate = true;
     const g = this.geo; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 4; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
     // a0=锚点xyz,出生 a1=字内偏移x,半行宽?,字号,寿命 a2=rgb,alpha a3=格号,上升,弹出,横漂
-    this.mesh = new THREE.Mesh(g, fxMat(`uniform float uTime,uAspect;attribute vec4 a0,a1,a2,a3;varying vec2 vU;varying vec4 vC;varying float vBurst;
+    this.mesh = new THREE.Mesh(g, fxMat(`uniform float uTime,uAspect,uFollow;attribute vec4 a0,a1,a2,a3;varying vec2 vU;varying vec4 vC;varying float vBurst;
 void main(){float t=uTime-a0.w,k=t/a1.w;if(k<0.||k>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec4 mv=viewMatrix*vec4(a0.xyz,1.);float z=-mv.z;if(z<.3){gl_Position=vec4(2.,2.,2.,1.);return;}vec4 cp=projectionMatrix*mv;float at=clamp(13./z,.42,1.05);
- float pk=sat1(t/.13),pop=mix(a3.z,1.,1.-(1.-pk)*(1.-pk))*(1.+.12*(a3.z-1.)*sin(pk*3.14));float s=a1.z*at*pop;
+ float pk=sat1(t/.13),pop=mix(a3.z,1.,1.-(1.-pk)*(1.-pk))*(1.+.12*(a3.z-1.)*sin(pk*3.14));float dim=a1.z<0.?1.-uFollow:0.;float s=abs(a1.z)*at*pop*(1.-.48*dim);
+ cp.y+=min(.38,max(0.,.59-cp.y/cp.w))*dim*cp.w;cp.x+=sign(a3.w)*.21*dim*cp.w;
  float e=1.-exp(-3.2*t);vBurst=step(a3.x,-.5);
  vec2 o=vec2(a1.x+.5,0.)+(position.xy-.5)*mix(vec2(1.),vec2(2.22,1.68),vBurst);
  o=mat2(.996,.087,-.087,.996)*o*s;o.y+=a1.y+a3.y*e*at;o.x+=a3.w*e*at;o.x/=uAspect;cp.xy+=o*cp.w;cp.z=-cp.w*.999;gl_Position=cp;
@@ -55,7 +56,7 @@ gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`, { depthTest: false }, { uTex: { valu
   /** 飘字。size=行高占屏幕半高的比例；返回写入的首字下标与数量，可供 rewrite */
   show(text: string, x: number, y: number, z: number, o: TextOpt = {}) {
     const t = U.uTime.value, size = o.size ?? 0.07, life = o.life ?? 1, col = typeof o.color === 'string' ? tmp.set(o.color) : o.color ?? tmp.set('#ffffff'), cs = [...text]; let W = 0; const gs = cs.map(c => { const g = this.glyph(c); W += g.w; return g; }); let ic: ReturnType<Texts['glyph']> | undefined; if (o.icon !== undefined) { ic = this.glyph('', o.icon); W += 1; }
-    const [ox, oy] = o.clear ? this.place(x, y, z, W, size, o.rise ?? 0.12, life) : ZERO; let cx = -W / 2 + ox; const put = (g: { i: number; w: number }) => { const k = this.head * F, d = this.d; d[k] = x; d[k + 1] = y; d[k + 2] = z; d[k + 3] = t; d[k + 4] = cx - (1 - g.w) / 2; d[k + 5] = oy + (o.burst ? size * .54 : 0); d[k + 6] = size; d[k + 7] = life; d[k + 8] = col.r; d[k + 9] = col.g; d[k + 10] = col.b; d[k + 11] = o.a ?? 1; d[k + 12] = g.i; d[k + 13] = o.rise ?? 0.12; d[k + 14] = o.pop ?? 1.6; d[k + 15] = o.dx ?? 0; cx += g.w; if (!this.n) this.lo = this.head; this.n++; this.head = (this.head + 1) % CAP; this.used = Math.max(this.used, this.head || CAP); };
+    const [ox, oy] = o.clear ? this.place(x, y, z, W, size, o.rise ?? 0.12, life) : ZERO; let cx = -W / 2 + ox; const put = (g: { i: number; w: number }) => { const k = this.head * F, d = this.d; d[k] = x; d[k + 1] = y; d[k + 2] = z; d[k + 3] = t; d[k + 4] = cx - (1 - g.w) / 2; d[k + 5] = oy + (o.burst ? size * .54 : 0); d[k + 6] = o.damage ? -size : size; d[k + 7] = life; d[k + 8] = col.r; d[k + 9] = col.g; d[k + 10] = col.b; d[k + 11] = o.a ?? 1; d[k + 12] = g.i; d[k + 13] = o.rise ?? 0.12; d[k + 14] = o.pop ?? 1.6; d[k + 15] = o.dx ?? 0; cx += g.w; if (!this.n) this.lo = this.head; this.n++; this.head = (this.head + 1) % CAP; this.used = Math.max(this.used, this.head || CAP); };
     if (o.burst) {
       const g = this.glyph('\x01'), start = cx;
       cx = ox; put({ i: -g.i - 1, w: 0 }); cx = start;

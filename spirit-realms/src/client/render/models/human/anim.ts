@@ -9,7 +9,7 @@ import type { AnimState, RidePose } from '../../../contract';
 import type { WingMeta } from '../gear/wing';
 import type { V3 } from '../gear/mesh';
 import { OLD, SKIRT, boneAt, type Dims, type Skel } from './rig';
-import { HOLD, gripPoint, clipOf, hitTime, mirror, type AP, type Clip, type Hold, type HoldPose, type ToolKind } from './pose';
+import { HOLD, gripPoint, overhead, clipOf, hitTime, mirror, type AP, type Clip, type Hold, type HoldPose, type ToolKind } from './pose';
 import type { Face } from './face';
 import { Gait, soleY, soleZ } from './gait';
 import { RISE } from '../../../../shared/constants';
@@ -53,7 +53,7 @@ export class Animator {
   /** 世界速度 / 局部速度 */ vel = new V(); loc = new V(); combat = 0; /** 转身角速度 */ get turn() { return this.yawRate; }
   private T = new Float32Array(N); readonly C = new Float32Array(N); private F = new Float32Array(N); private xf = 0; private xr = 6; private st = ''; private stT = 0; private ph = Math.random(); private first = true;
   private last = new V(); private lastYaw = 0; private yawRate = 0; private lean = 0; private rd = 0; private mv = 0; private land = 0; private landV = 0; private airV = 0; private t = Math.random() * 20; private blink = 2; private blinkT = -1; private spd = 0; private psi = 0; private lk = 0; private gest = 0;
-  private hs = [new Arm(), new Arm()]; /** 换持握姿势：起点、进度、目标 */ private a0 = [new Arm(), new Arm()]; private hp = [1, 1]; private tg: (AP | null)[] = [null, null]; /** 前臂扭转 */ private fw = [0, 0]; private sk = 0; private gw = 1; private fr = [1, 1]; private act: { c: Clip & { flip?: boolean }; t: number; dur: number; T0: number; hand: 0 | 1; k0: object; w: number; left: boolean; tool: boolean } | null = null; private ax = 0; private axr = 16; private fz = [new Arm(), new Arm()]; private fin = [new Arm(), new Arm()]; private ov = new Float32Array(9); private ovF = new Float32Array(9);
+  private hs = [new Arm(), new Arm()]; /** 换持握姿势：起点、进度、目标 */ private a0 = [new Arm(), new Arm()]; private hp = [1, 1]; private tg: (AP | null)[] = [null, null]; /** 前臂扭转 */ private fw = [0, 0]; private sk = 0; private gw = 1; private fr = [1, 1]; private act: { c: Clip & { flip?: boolean }; t: number; dur: number; T0: number; hand: 0 | 1; k0: NonNullable<AnimState['cast']>; w: number; left: boolean; tool: boolean } | null = null; private ax = 0; private axr = 16; private fz = [new Arm(), new Arm()]; private fin = [new Arm(), new Arm()]; private ov = new Float32Array(9); private ovF = new Float32Array(9);
   W = { root: new Q(), hips: new Q(), chest: new Q(), head: new Q(), foreL: new Q(), foreR: new Q() }; P = { root: new V(), hips: new V(), chest: new V(), head: new V() }; private th = [new V(), new V()]; private shn = [new V(), new V()]; private springs: Sp[] = []; /** 当前裙片下节关节的外伸与高度 */ private skJ = [0, 0]; private bn: Record<string, THREE.Bone> = {};
   /** 兵器在模型空间的姿态(主手) */ private wq = new Q(); private K: WeaponType | null = null; private hk: HoldKey = 'none'; private two: V3 | null = null;
   private readonly d: Dims;
@@ -87,7 +87,7 @@ export class Animator {
     dt = Math.min(dt, 0.25); this.dt = dt; const o = this.out; this.t += dt; this.motion(dt, s, root); const mode = this.mode(s, I); this.stT += dt;
     let cut = false; if (mode !== this.st) { if (!this.first) { cut = true; this.xf = 1; this.xr = mode === 'dodge' ? 14 : mode === 'dead' || mode === 'sleep' || mode === 'downed' ? 4 : mode === 'jump' ? 9 : this.st === 'dodge' ? 7 : 5.5; } if ((this.st === 'fall' || this.st === 'jump' || this.st === 'glide') && (mode === 'ground')) { this.ph = STEP; this.landV = -Math.min(2.6, 0.7 + Math.abs(this.airV) * 0.13); } this.st = mode; this.stT = 0; }
     if (this.riseOn && !s.rise) { this.riseOn = false; if (this.rw1 > 0.02) { cut = true; this.xf = 1; this.xr = s.speed > 0.5 || s.cast ? 10 : 4.5; this.step = s.speed > 0.5 || s.cast ? 0 : 1; this.B.set(this.rC); for (const h of [0, 1]) this.fz[h].copy(this.fin[h]); this.ax = 1; this.axr = 8; } this.rw1 = 0; }
-    this.action(dt, s, I); const TL = !!I.hold && !(this.act && !this.act.tool); o.toolOn = TL; this.K = TL ? null : I.kind; this.hk = TL ? I.hold! : I.kind ?? 'none'; this.two = TL ? I.twoT : I.two; const T = this.T; T.fill(0); T.set(STAND, FL); const ready = this.combat > 0 && !I.npc ? 1 : 0; this.combat = Math.max(0, this.combat - dt); this.rd = this.first ? ready : lerp(this.rd, ready, Math.min(1, dt * 6));
+    this.action(dt, s, I); const TL = !!I.hold && !(this.act && !this.act.tool); o.toolOn = TL; this.K = TL ? null : I.kind; this.hk = TL ? I.hold! : I.kind ?? 'none'; this.two = TL ? I.twoT : I.two ?? (s.cast?.follow === 'lift' || s.cast?.follow === 'chop' ? [0, -.086, 0] : null); const T = this.T; T.fill(0); T.set(STAND, FL); const ready = this.combat > 0 && !I.npc ? 1 : 0; this.combat = Math.max(0, this.combat - dt); this.rd = this.first ? ready : lerp(this.rd, ready, Math.min(1, dt * 6));
     let fa: AP | null = null, fb: AP | null = null, force = false; const sp = this.spd; o.spread = 0; o.flap = 0.1; let brd = 0;
     // ── 基底姿态 ──
     const H = HOLD[this.hk], armed = this.hk !== 'none', air = mode === 'jump' || mode === 'fall' || mode === 'glide', bStyle = I.wing?.style === 'board' && (air || (mode === 'ground' && sp > 5.9));
@@ -203,7 +203,10 @@ export class Animator {
     this.lean = lerp(this.lean, clamp(this.yawRate * this.spd * 0.012, -0.32, 0.32), Math.min(1, dt * 7)); if (this.loc.y < -1 || this.loc.y > 1) this.airV = this.loc.y; this.mw = this.first ? +(this.spd > 0.3) : damp(this.mw, s.speed > 0.3 ? 1.02 : -0.02, s.speed > 0.3 ? 13 : 9, dt); this.mv = sm(this.mw); { const d = this.first ? 0 : 1; this.slow = d ? damp(this.slow, this.spd, 5, dt) : this.spd; this.acc = damp(this.acc, clamp((this.spd - this.slow) / 4, -1, 1), 14, dt); }
     { const f = Math.abs(this.psi); this.back = this.back ? f > 1.45 : f > 1.95; this.bk = this.first ? +this.back : clamp(this.bk + (this.back ? dt : -dt) * 7); }
   }
-  private mode(s: AnimState, I: AnimIn): string { const a: AnimName = s.anim; void I; if (s.ride && a !== 'dead' && !s.downed) return 'ride'; if (s.sitting) return 'sit'; if (s.downed) return 'downed'; switch (a) { case 'jump': case 'fall': case 'glide': case 'swim': case 'dodge': case 'dead': case 'sleep': return a; case 'fly': return 'glide'; case 'eat': return 'eat'; case 'work': return s.speed > 0.6 ? 'ground' : 'work'; default: return s.airborne ? 'fall' : 'ground'; } }
+  private mode(s: AnimState, I: AnimIn): string { const a: AnimName = s.anim; void I;
+    // 再冲、脱身时保留位移和无敌，只把翻滚换成低身滑步。
+    if (a === 'dodge' && !s.downed && !s.ride && (s.cast?.follow === 'dash' || s.cast?.follow === 'retreat')) return 'ground';
+    if (s.ride && a !== 'dead' && !s.downed) return 'ride'; if (s.sitting) return 'sit'; if (s.downed) return 'downed'; switch (a) { case 'jump': case 'fall': case 'glide': case 'swim': case 'dodge': case 'dead': case 'sleep': return a; case 'fly': return 'glide'; case 'eat': return 'eat'; case 'work': return s.speed > 0.6 ? 'ground' : 'work'; default: return s.airborne ? 'fall' : 'ground'; } }
   private feet(T: Float32Array, lx: number, ly: number, lz: number, lp: number, rx: number, ry: number, rz: number, rp: number) { T[FL] = lx; T[FL + 1] = ly; T[FL + 2] = lz; T[FL + 3] = lp; T[FL + 4] = 0.12; T[FR] = rx; T[FR + 1] = ry; T[FR + 2] = rz; T[FR + 3] = rp; T[FR + 4] = -0.12; }
   private ground(T: Float32Array, dt: number, tall: number) {
     const v = this.spd / tall, m = this.mv, r = this.rd * (1 - m), t = this.t, G = this.gait;
@@ -272,11 +275,14 @@ export class Animator {
     X.p.set(q * (SHOULDER[0] + 0.082 - 0.085 * run * g * u * u), SHOULDER[1] - UPPER * Math.cos(f) - reach * Math.cos(b), SHOULDER[2] + UPPER * Math.sin(f) + reach * Math.sin(b)); X.q.setFromEuler(eu.set(-b, 0, q * 0.13)); X.o.set(q * 0.45, -0.2, -1);
   }
   // ───────── 出招 ─────────
-  private uOf(A: NonNullable<Animator['act']>) { const h = A.c.hit; if (A.c.loop) return clamp(A.t / A.dur); return A.t < A.T0 ? (A.t / A.T0) * h : h + clamp((A.t - A.T0) / Math.max(0.12, A.dur - A.T0)) * (1 - h); }
+  private uOf(A: NonNullable<Animator['act']>) { const h = A.c.hit; if (A.c.loop) return clamp(A.t / A.dur); const pause = A.k0.follow ? .075 : 0;
+    return A.t < A.T0 ? (A.t / A.T0) * h : h + clamp((A.t - A.T0 - pause) / Math.max(0.12, A.dur - A.T0 - pause)) * (1 - h); }
   private action(dt: number, s: AnimState, I: AnimIn) {
     const c = s.cast, o = this.out; let A = this.act; if (A) A.t += dt;
     if (c && (!A || A.k0 !== c)) {
-      const tool = !!I.tool && c.combo === undefined && c.anim === TOOL_ANIM[I.tool] && Math.abs(c.dur - Math.max(0.28, I.swing)) < 0.03, basic = c.combo !== undefined || tool, clip = clipOf(c.anim, I.kind, tool ? this.chop++ : c.combo ?? 0, basic, I.tip, tool ? I.tool : null), left = (HOLD[tool ? I.hold! : I.kind ?? 'none'].left ? 1 : 0) !== (clip.free ? 1 : 0) !== !!clip.flip; for (const h of [0, 1]) this.fz[h].copy(this.fin[h]); this.ovF.set(this.ov); this.ovF[7] = wrap(this.ovF[7]); this.ovRF = this.ovR; this.ax = this.first ? 0 : 1; const T0 = hitTime(I.kind, basic, c.dur, tool); this.axr = 1 / clamp(T0 * 0.7, 0.05, 0.12);
+      const tool = !!I.tool && c.combo === undefined && c.anim === TOOL_ANIM[I.tool] && Math.abs(c.dur - Math.max(0.28, I.swing)) < 0.03, basic = c.combo !== undefined || tool, clip: Clip & { flip?: boolean } = c.follow === 'lift' || c.follow === 'chop' ? overhead(I.tip, c.follow === 'lift')
+        : c.follow === 'dash' ? clipOf('dash', I.kind, 0, false, I.tip, null)
+        : clipOf(c.anim, I.kind, tool ? this.chop++ : c.combo ?? 0, basic, I.tip, tool ? I.tool : null), left = (HOLD[tool ? I.hold! : I.kind ?? 'none'].left ? 1 : 0) !== (clip.free ? 1 : 0) !== !!clip.flip; for (const h of [0, 1]) this.fz[h].copy(this.fin[h]); this.ovF.set(this.ov); this.ovF[7] = wrap(this.ovF[7]); this.ovRF = this.ovR; this.ax = this.first ? 0 : 1; const T0 = c.follow === 'chop' ? .21 : c.follow === 'sweep' ? .105 : hitTime(I.kind, basic, c.dur, tool); this.axr = 1 / clamp(T0 * 0.7, 0.05, 0.12);
       A = this.act = { c: clip, t: c.t, dur: c.dur, T0, hand: left ? 1 : 0, k0: c, w: 1, left, tool }; if (!I.npc && !tool) this.combat = 5; this.pulsed = false;
     }
     const tail = 0.16; if (A) { const dead = A.t > A.dur + tail; if (dead || (!c && A.t < A.dur * 0.6 && A.t > 0.1)) { if (!dead) { for (const h of [0, 1]) this.fz[h].copy(this.fin[h]); this.ovF.set(this.ov); this.ovRF = this.ovR; this.ax = 1; this.axr = 7; } this.act = A = null; } }

@@ -129,3 +129,10 @@
 #ui.touch .hud:not(.tall):has(.track)~.toasts:not(.a,.b,.r){left:calc(50vw + 122px*var(--tk,1));width:min(300px*var(--tk,1),100vw - 244px*var(--tk,1) - 20px)}#ui.touch:has(.track.open):not(:has(.h-tc :is(.foe,.boss))) .hud:not(.tall)~.toasts.s{--tf:0px}
 }
 /* 最矮的横屏（667×375 一类）：通知贴着顶边走，不压在骑乘、合体两枚键上 */@media(max-height:380px){#ui.touch:not(:has(.h-tc :is(.foe,.boss))) .hud:not(.tall,.inrealm)~.toasts:not(.a,.b,.r){--ty:6px;--tf:0px}}
+.pad .atk:has(.follow) :is(.fl,.act){visibility:hidden}
+.atk .follow{inset:0;font-size:13px;display:grid;place-items:center}
+.atk .follow svg{position:absolute;width:118%;height:118%;overflow:visible}
+.atk .follow>span{position:absolute;background:var(--glass);padding:1px 4px;border-radius:var(--rad-s)}
+.atk .follow .hint-jump{bottom:92%}.atk .follow .hint-dodge{right:90%}
+.atk .follow .hint-attack{font-size:16px;color:var(--ink);background:none}
+.atk .follow .hint-attack.lit{background:var(--sun)}

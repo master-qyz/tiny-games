@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { dist, launch, sleep } from './lib.mjs';
-import { answer, bot, flakyLink, gameServer, host, joinRoom, lobby, newPage, ok, rooms, takeFx } from './net-lib.mjs';
+import { answer, bot, ease, flakyLink, gameServer, host, joinRoom, lobby, newPage, ok, rooms, takeFx } from './net-lib.mjs';
 
 const only = process.argv.slice(2), chapters = []; const chapter = (name, fn, must = false) => chapters.push({ name, fn, must });
 const web = dist(), srv = await gameServer({ web }), link = await flakyLink(srv.port), b = await launch(); let a, c, code;
@@ -87,8 +87,13 @@ chapter('满员与第十一人', async () => {
   const bs = []; for (let i = 0; i < 8; i++) bs.push(await bot(srv.url, code, '客' + (i + 1), { password: 'moon' })); await Promise.all(bs.map(x => x.until(x => x.vit))); ok((await rooms(srv.url, code))[0].players === 10, '没有坐满'); const g = await newPage(b, srv.url, '迟到'); await lobby(g); await joinRoom(g, code, 'moon'); await until(async () => /已满/.test(await g.text('.notice')), '满员提示'); await sleep(300); await g.shot('联机-满员'); const t = await g.text('.notice'); bs.forEach(x => x.close()); await g.ctx.close(); return t;
 });
 chapter('以单机存档开房', async () => {
-  const g = await newPage(b, srv.url, '独行'); await g.begin('独行'); await g.cheat('lv 12', 'give crystal 33', 'beast leafox 12'); await sleep(600); await g.key('Escape'); await g.until(() => window.__app.ui.current === 'menu', null, 8000, '菜单'); await g.click('保存并回到标题', '#ui', { ms: 20000 }); await g.p.locator('.card .row').getByRole('button', { name: '离开' }).click({ timeout: 20000 }); await g.until(() => !window.__app.store.info, null, 8000, '回到标题'); await sleep(800);
-  const k = await host(g, { name: '旧家', save: '独行' }); const m = await g.me(); ok(m.lv === 12 && m.bag.crystal === 33 && m.beasts.some(x => x.sp === 'leafox'), `进度没带过来：${JSON.stringify([m.lv, m.bag, m.beasts.length])}`); const h = await bot(srv.url, k, '访客'); await h.until(x => x.vit); ok((h.self.profile?.lv ?? 1) === 1, '访客顶替了房主的角色'); h.close(); await g.ctx.close(); ok(readdirSync(srv.saves).includes(k + '.json') && JSON.parse(readFileSync(path(srv.saves, k + '.json'), 'utf8')).save.players, '服务器没存盘');
+  // 甲乙留在旧房继续同步，少画两页，给第三页加载世界留出时间。
+  await Promise.all([ease(a, 10000), ease(c, 10000)]);
+  const g = await newPage(b, srv.url, '独行');
+  // step 默认截甲的图。独行两次进世界，出错时记清是哪一次，揭幕卡住也能截。
+  const failed = stage => async e => { await g.rawShot('失败-' + stage).catch(() => {}); throw new Error(stage + '：' + e.message); };
+  await g.begin('独行').catch(failed('踏入灵境')); await g.cheat('lv 12', 'give crystal 33', 'beast leafox 12'); await sleep(600); await g.key('Escape'); await g.until(() => window.__app.ui.current === 'menu', null, 8000, '菜单'); await g.click('保存并回到标题', '#ui', { ms: 20000 }); await g.p.locator('.card .row').getByRole('button', { name: '离开' }).click({ timeout: 20000 }); await g.until(() => !window.__app.store.info, null, 8000, '回到标题'); await sleep(800);
+  const k = await host(g, { name: '旧家', save: '独行' }).catch(failed('开设并进入')); const m = await g.me(); ok(m.lv === 12 && m.bag.crystal === 33 && m.beasts.some(x => x.sp === 'leafox'), `进度没带过来：${JSON.stringify([m.lv, m.bag, m.beasts.length])}`); const h = await bot(srv.url, k, '访客'); await h.until(x => x.vit); ok((h.self.profile?.lv ?? 1) === 1, '访客顶替了房主的角色'); h.close(); await g.ctx.close(); ok(readdirSync(srv.saves).includes(k + '.json') && JSON.parse(readFileSync(path(srv.saves, k + '.json'), 'utf8')).save.players, '服务器没存盘');
 });
 
 const run = chapters.filter(x => x.must || !only.length || only.some(o => x.name.includes(o)));

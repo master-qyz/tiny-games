@@ -10,8 +10,11 @@ import { U } from './gl';
 import type { Eff, Kit } from './kit';
 
 /** 绘制上下文。a 不透明度系数 q 粒子数量系数 foe 敌方(走上层) rim 环境粒子偏向边缘；r>0 时参与重叠计算 */
-export interface Cx { foe: number; a: number; q: number; rim: boolean; x: number; y: number; z: number; r: number; key: string; own: number; t: number; end: number; ta: number; tq: number; live: number }
+export interface Cx { local?: boolean; foe: number; a: number; q: number; rim: boolean; x: number; y: number; z: number; r: number; key: string; own: number; t: number; end: number; ta: number; tq: number; live: number }
 export const mkCx = (foe = 0, own = 0): Cx => ({ foe, a: 1, q: 1, rim: false, x: 0, y: 0, z: 0, r: 0, key: '', own, t: 0, end: 0, ta: 1, tq: 1, live: 0 });
+// 只在写绘制数据时乘，不能改变领域的合并、寿命或占屏排名。
+export const opacity = (c: Cx) => c.local && !c.foe ? c.a * U.uFollow.value : c.a;
+export const followFade = (left: number) => 1 - .7 * Math.min(1, Math.max(0, left / .12));
 export const BASE: Cx = mkCx();
 /** 当前上下文(用 within() 切换)与正在更新的效果 */
 export const G: { cx: Cx; ef: Eff | null } = { cx: BASE, ef: null };

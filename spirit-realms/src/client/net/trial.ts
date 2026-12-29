@@ -1,10 +1,19 @@
 /** 只由单机宿主创建。试玩的规则不进存档、命令或共享系统表。 */
+import type { FollowRules } from '../../sim/combat/follow';
 import { ULT_MAX } from '../../shared/constants';
 import { playerBase } from '../../shared/formulas';
 import { armId, garbOf, tierAt } from '../../shared/wear';
 import { Game, newSave } from '../../sim/game';
 import { svc } from '../../sim/services';
 import { put } from '../../sim/systems/progress/bag';
+
+// 额外直伤倍率，甲遁普攻打过的目标只受震退和附着。
+export const TRIAL_FOLLOW: FollowRules = {
+  wing:   { attack: 0.8, jump: 0, dodge: 0 },
+  armor:  { attack: 0.9, jump: 1.1, dodge: 0.8 },
+  weapon: { attack: 2.75, jump: 2.65, dodge: 2.15 },
+  relic:  { attack: 2.65, jump: 2.5, dodge: 2.35 },
+};
 
 export function trialGame() {
   const save = newSave('trial', '试玩变身', 42);
@@ -18,13 +27,17 @@ export function trialGame() {
       const b = svc.newInst(sp, lv, { shiny: false, traits: [] });
       s.beasts.push(b); s.codex[sp] = { seen: true, caught: 1, forms: [] }; return b.uid;
     };
-    s.presets[0] = { armor: add('leafox'), weapon: add('cindercub'), wing: add('galehawk'), relic: add('frostowl'), core: add('skyqilin') };
-    for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'auroray', 'coralturtle', 'voltel', 'cloudsheep', 'starbeetle', 'soulcat']) add(sp);
+    s.presets[0] = { armor: add('leafox'), weapon: add('cindercub'), wing: add('starbeetle'), relic: add('frostowl'), core: add('skyqilin') };
+    for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'auroray', 'coralturtle', 'voltel', 'cloudsheep', 'galehawk', 'soulcat']) add(sp);
     svc.recompile(p); p.hp = p.stats.maxHp; p.sp = playerBase(lv).sp * (1 + (p.stats.mods.sp ?? 0)); p.ult = ULT_MAX;
 
-    const field = game.worldOf(p), targets = ['pebblehog', 'cindercub', 'pebblehog'].map((sp, i) => {
-      const x = p.x + (i - 1) * 8, z = p.z + 23;
-      const spawn = () => svc.spawnBeast(field, sp, 16, x, z, { home: { x, z, r: 5 } });
+    const field = game.worldOf(p); field.follow = TRIAL_FOLLOW;
+    const targets = ['pebblehog', 'cindercub', 'pebblehog', 'cindercub', 'pebblehog', 'cindercub'].map((sp, i) => {
+      const x = p.x + (i % 3 - 1) * 2.8 + (i < 3 ? 0 : 6), z = p.z + (i < 3 ? 14 : 24) - (i % 3 === 1 ? 2 : 0);
+      const spawn = () => {
+        const b = svc.spawnBeast(field, sp, i < 3 ? 16 : 17, x, z, { home: { x, z, r: 2 } });
+        b.hp = b.stats.maxHp = b.base.maxHp *= 4; return b;
+      };
       return { spawn, beast: spawn(), wait: 5 };
     });
     let refill = 0;

@@ -60,7 +60,7 @@ const works = (p: Proc) => { let k = WORKS.get(p); if (k === undefined) WORKS.se
  * tool=挥工具打中了资源：只引出幻技挂在身上的、会干活的「每次普攻」追加（剑阵、红刃、金钱镖一类），这些生活作用不因换了工具而落空
  */
 export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit, stroke = false, tool = false) {
-  if (!u0 || (ctx && ctx.depth >= MAX_DEPTH)) return; const u = master(w, u0); if (u.hp <= 0 || u.dead) return;
+  if (!u0 || ctx?.follow || (ctx && ctx.depth >= MAX_DEPTH)) return; const u = master(w, u0); if (u.hp <= 0 || u.dead) return;
   const run = (list: CastCtx['procs'] | undefined, passive: boolean) => {
     if (list) for (const p of list) {
       if (p.on !== ev || (stroke && !p.stroke) || (tool && !works(p)) || ctx?.chain?.includes(p)) continue;
@@ -94,10 +94,14 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     if (g.length) { const part = n * 0.5 / g.length; for (const x of g) deal(w, x, Math.min(part, Math.max(0, x.hp - 1)), { el: o.el, src, echo: true }); n *= 0.5; }
   }
   const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
+  if (st.follow?.slot === 'armor' && n < full) st.follow.blocked = true;
   if (tgt.kind === 'beast' && tgt.ai.mercy > w.time) n = Math.min(n, Math.max(0, tgt.hp - 1));   // 契符正飞向它、或刚挣脱：留一口气，免得误杀
   if (n > 0 && src?.kind === 'player' && src.ultOn && o.ctx && !o.dot && !o.echo && isFoe(src, o.ctx, tgt) && !(tgt.kind === 'beast' && tgt.sp === 'dummy')) {
     const c = o.ctx;
-    if (c.key === 'basic' && !c.periodic && !c.skillId?.startsWith('tool:')) extendUlt(w, src, tgt, MORPH.extend.basic);
+    if (c.key === 'basic' && !c.periodic && !c.skillId?.startsWith('tool:')) {
+      if (!c.extend?.used) extendUlt(w, src, tgt, MORPH.extend.basic);
+      if (c.extend) c.extend.used = true;
+    }
     else if (c.extend && !c.extend.used && c.key !== 'proc') { c.extend.used = true; extendUlt(w, src, tgt, MORPH.extend.skill); }
   }
   tgt.hp -= n; tgt.lastHurt = w.time;
@@ -125,6 +129,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   return full;
 }
 function die(w: World, tgt: Unit, src: Unit | null, ctx?: CastCtx) {
+  if (tgt.kind === 'player') { uc(tgt).follow = undefined; uc(tgt).landing = undefined; }
   tgt.hp = 0; const l = cs(w).deaths; if (tgt.kind !== 'summon') { l.push({ x: tgt.x, z: tgt.z, t: w.time, by: new Set() }); if (l.length > 60) l.shift(); }
   if (tgt.kind === 'summon') { summonDied(w, tgt as SummonEnt); return; }
   if (src && src !== tgt) {
@@ -152,7 +157,7 @@ export function help(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: Ca
 
 /** 命中：对敌伤害 / 对友增益。返回实际伤害。击退方向 = 由 ctx 原点指向目标 */
 export function hit(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: CastCtx): number {
-  if (!isFoe(src, ctx, tgt)) { if (isAlly(src, ctx, tgt)) help(w, src, tgt, pl, ctx); return 0; }
+  if (!isFoe(src, ctx, tgt)) { if (!ctx.follow && isAlly(src, ctx, tgt)) help(w, src, tgt, pl, ctx); return 0; }
   const el = elOf(pl, ctx), st = uc(tgt), at = { x: tgt.x, y: tgt.y + Math.min(tgt.height * 0.5, 3), z: tgt.z };
   if (st.parry && st.parry.until > w.time && src && src !== tgt && pl.power > 0) {
     const p = st.parry; if (--p.n <= 0) { st.parry = undefined; tgt.buffs = tgt.buffs.filter(b => b.id !== 'parry'); }
@@ -172,6 +177,7 @@ export function hit(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: Cas
     if (src?.kind === 'player' && tgt.kind === 'player') n *= 0.45;
     if (pl.execute && tgt.hp / tgt.stats.maxHp < pl.execute) { if (boss || tgt.kind === 'player') n *= 2; else { n = Math.max(n, tgt.hp + tgt.shield + 1); w.fx({ f: 'text', x: at.x, y: tgt.y + tgt.height + 0.5, z: at.z, text: '斩', color: '#ff5a5a' }); } }
     dealt = deal(w, tgt, n, { src, el, crit, ctx });
+    if (dealt > 0 && ctx.key === 'basic') ctx.originalHits?.add(tgt.id);
     const lee = (pl.leech ?? 0) + (sm.leech ?? 0); if (src && lee > 0 && dealt > 0) heal(w, src, master(w, src), Math.min(dealt, tgt.stats.maxHp) * lee);
     if (src && dealt > 0) { gainUlt(w, src, ctx.key === 'basic' ? QI.basic : ctx.depth ? QI.nested : QI.skill); fireProcs(w, src, 'hit', at, ctx, tgt); if (crit) fireProcs(w, src, 'crit', at, ctx, tgt); }
   }

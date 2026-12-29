@@ -1,0 +1,135 @@
+import * as THREE from 'three';
+import { FRAGF, fxMat, VERT } from './gl';
+import type { HumanExt } from '../models/human';
+
+export type Pt = [number, number, number];
+const N = 6144, F = 10;
+const v = new THREE.Vector3(), w = new THREE.Vector3(), size = new THREE.Vector3();
+const film = `varying vec4 ink;varying vec3 uvw;`;
+
+/** 光膜、刃和辉光在同一条带上取样。用屏幕导数保住远处的白边，低档不依赖泛光。 */
+export class FollowBatch {
+  private data = new Float32Array(N * F);
+  private buf = new THREE.InterleavedBuffer(this.data, F).setUsage(THREE.DynamicDrawUsage);
+  private geo = new THREE.BufferGeometry();
+  private mat = fxMat(`${VERT}${film}attribute vec4 tide;attribute vec3 band;
+  void main(){vec4 p=viewMatrix*vec4(position,1.);haze(-p.z,-p.z);gl_Position=projectionMatrix*p;ink=tide;uvw=band;}`,
+  `${FRAGF}${film}
+  void main(){
+    float x=abs(uvw.y),ray=step(.5,uvw.z),d=mix(abs(x-.69),x,ray);
+    float aa=min(.22,fwidth(uvw.y)*.58),edge=1.-smoothstep(.018,.05+aa,d);
+    float glow=exp2(-d*mix(10.,4.,ray)),inside=(1.-smoothstep(.65,.73,x))*(1.-ray);
+    float silk=nz(vec2(uvw.x*.53-uTime*.92,uvw.y*1.6)).g;
+    float a=ink.a*min(1.,inside*(.44+.28*silk)+glow*1.32+.43*edge);
+    vec3 c=mix(ink.rgb*(.55+silk*.65),ink.rgb*1.35,glow);
+    c=mix(c,vec3(1.),edge*.97);
+    a*=smoothstep(.65,2.5,1./gl_FragCoord.w)*(1.-vFog.x);
+    a*=mix(1.,veil(gl_FragCoord.xy/uRes*2.-1.,1./gl_FragCoord.w),.68);
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+    gl_FragColor=vec4(gl_FragColor.rgb*a*(1.+.34*glow),a*(.94-.3*glow));
+  }`);
+  private mesh = new THREE.Mesh(this.geo, this.mat);
+  private n = 0;
+  private count = 0;
+  private indices = new THREE.BufferAttribute(new Uint16Array(N * 3), 1).setUsage(THREE.DynamicDrawUsage);
+  private images: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
+  private used = 0;
+  color = new THREE.Color(); alpha = 1;
+  constructor(private root: THREE.Group, private cam: THREE.Vector3) {
+    this.geo.setIndex(this.indices);
+    for (const [key, n, offset] of [['position', 3, 0], ['tide', 4, 3], ['band', 3, 7]] as const)
+      this.geo.setAttribute(key, new THREE.InterleavedBufferAttribute(this.buf, n, offset));
+    this.mesh.name = 'fx-follow'; this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.renderOrder = 38; root.add(this.mesh);
+  }
+  strip(steps: number, pair: (u: number) => [Pt, Pt], a = 1, gold = false, ray = false) {
+    if (this.n + 2 * (steps + 1) > N || a * this.alpha < .005) return;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps, [l, r] = pair(u), j = this.n;
+      if (i) {
+        const b = this.indices.array;
+        b[this.count++] = j - 2; b[this.count++] = j - 1; b[this.count++] = j;
+        b[this.count++] = j; b[this.count++] = j - 1; b[this.count++] = j + 1;
+      }
+      for (let h = -1; h <= 1; h += 2) {
+        const p = this.n++ * F, d = this.data, f = .5 + h * .72;
+        for (let t = 0; t < 3; t++) d[p + t] = l[t] + f * (r[t] - l[t]);
+        d[p + 3] = gold ? 1 : this.color.r; d[p + 4] = gold ? .49 : this.color.g; d[p + 5] = gold ? .026 : this.color.b;
+        d[p + 6] = this.alpha * a; d[p + 7] = u; d[p + 8] = h; d[p + 9] = +ray;
+      }
+    }
+  }
+  line(l: Pt, r: Pt, width: number, end = width, a = 1, gold = false) {
+    v.set(r[0] - l[0], r[1] - l[1], r[2] - l[2]).cross(w.fromArray(l).sub(this.cam)).normalize();
+    this.strip(1, u => {
+      const p = u ? r : l, k = u ? end : width, x = v.x * k, y = v.y * k, z = v.z * k;
+      return [[p[0] - x, p[1] - y, p[2] - z], [p[0] + x, p[1] + y, p[2] + z]];
+    }, a, gold, true);
+  }
+  /** 器用随身模型的合并几何，残影共用人物的省面网格与骨架。两种都只借用，不释放原件。 */
+  image(m: HumanExt, p: Pt, yaw: number, span: number, a: number, echo = false, tilt = 0) {
+    const body = echo ? m.avatar : null, g = body ? body.lite : echo ? null : m.gear('relic')?.pieces[0]?.inst.bp.ghost;
+    if (!g || this.used >= 4 || a * this.alpha < .005) return;
+    let o = this.images[this.used];
+    if (!o || (o instanceof THREE.SkinnedMesh) !== echo) {
+      if (o) { o.removeFromParent(); o.material.dispose(); }
+      const mat = fxMat(`varying float rim;varying vec2 pos;uniform vec3 shift;
+        #include <skinning_pars_vertex>
+        void main(){
+          #include <beginnormal_vertex>
+          #include <skinbase_vertex>
+          #include <skinnormal_vertex>
+          #include <begin_vertex>
+          #include <skinning_vertex>
+          pos=position.xy;rim=abs(normalize(normalMatrix*objectNormal).z);
+          gl_Position=projectionMatrix*viewMatrix*(modelMatrix*vec4(transformed,1.)+vec4(shift,0.));
+        }`, `varying float rim;varying vec2 pos;uniform vec4 hue;uniform bool owl,echo;
+        void main(){float k=1.-smoothstep(.04,.52,rim);float a=hue.w*(.68+.32*k)*smoothstep(.75,2.5,1./gl_FragCoord.w);
+          vec3 c=mix(hue.rgb*(.28+.58*rim),vec3(1.),k);
+          if(echo){
+            c=mix(vec3(.06,.022,.02)+hue.rgb*.08,hue.rgb,smoothstep(.07,.35,k));
+            c=mix(c,vec3(1.),smoothstep(.39,.78,k));a=min(.95,hue.w*1.28);
+          }
+          if(owl){
+            float d=length(pos)*12.;
+            c=mix(c,vec3(1.),1.-smoothstep(.04,.1,abs(d-1.)));
+            if(d<.94){
+              c=hue.rgb*(.18+.58*d);
+              if(length(pos*vec2(30.,20.))<1.)c=vec3(.005,.035,.12);
+              if(length(pos-vec2(.026,.028))<.014)c=vec3(1.);
+              a=hue.w;
+            }
+          }
+          gl_FragColor=vec4(c,1.);
+          #include <colorspace_fragment>
+          gl_FragColor=vec4(gl_FragColor.rgb*a,a*.97);
+        }`, { side: THREE.FrontSide }, { echo: { value: echo }, owl: { value: false }, hue: { value: new THREE.Vector4() }, shift: { value: new THREE.Vector3() } });
+      o = this.images[this.used] = echo ? new THREE.SkinnedMesh(g, mat) : new THREE.Mesh(g, mat);
+      o.name = 'fx-follow-image'; o.renderOrder = 39; o.frustumCulled = false; this.root.add(o);
+    }
+    this.used++; o.geometry = g; o.visible = true;
+    const c = this.color, u = o.material.uniforms;
+    u.owl.value = !echo && m.gear('relic')?.sp === 'frostowl';
+    u.hue.value.set(c.r, c.g, c.b, this.alpha * a);
+    if (body && o instanceof THREE.SkinnedMesh) {
+      o.bind(body.main.skeleton, body.main.bindMatrix);
+      u.shift.value.fromArray(p).sub(m.root.position);
+    } else {
+      if (!g.boundingBox) g.computeBoundingBox();
+      const box = g.boundingBox!; box.getSize(size);
+      o.rotation.set(tilt, yaw, 0, 'YXZ'); o.scale.setScalar(span / Math.max(.01, size.x, size.y));
+      o.position.fromArray(p).sub(box.getCenter(v).multiply(o.scale).applyQuaternion(o.quaternion));
+    }
+  }
+  flush() {
+    this.mesh.visible = !!this.count; this.geo.setDrawRange(0, this.count);
+    if (this.count) for (const [b, n] of [[this.buf, this.n * F], [this.indices, this.count]] as const) {
+      b.clearUpdateRanges(); b.addUpdateRange(0, n); b.needsUpdate = true;
+    }
+    for (let i = this.used; i < this.images.length; i++) this.images[i].visible = false;
+    this.used = this.n = this.count = 0;
+  }
+  clear() { this.used = this.n = this.count = 0; this.flush(); for (const o of this.images) { o.removeFromParent(); o.material.dispose(); } this.images.length = 0; }
+  dispose() { this.clear(); this.geo.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }
+}

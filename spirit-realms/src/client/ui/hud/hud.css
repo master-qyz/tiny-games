@@ -188,3 +188,9 @@
 .hud :is(.found,.debut) h2 span{display:inline-block;animation:appear .24s var(--pop) backwards}
 .hud .slumber{position:absolute;inset:0;background:var(--ink);color:var(--sun);display:grid;place-items:center;font:400 1.5em var(--title);opacity:0;transition:opacity .65s;pointer-events:none!important}.hud .slumber.on{opacity:1}.hud .slumber.wait{background:#17153b99}
 .menu .say{display:flex;align-items:center;gap:5px;float:right;min-width:44px;min-height:44px;padding:0 9px;border-radius:var(--rad);background:var(--sun)}
+/* 灵阵的随行位也叫 follow，穿透点击只给提示。 */
+.hud .follow{position:absolute;pointer-events:none;white-space:nowrap;color:white;font:400 15px/1.3 var(--label)}
+.ring .follow{font-size:20px;bottom:calc(100% + 14px);left:70px;display:flex;gap:16px;background:var(--glass);padding:4px 10px;border-radius:var(--rad-s)}
+.ring .follow span span{color:var(--mint)}
+.hud .follow .lit{color:var(--sun);animation:follow-hit .32s var(--pop)}
+@keyframes follow-hit{35%{scale:1.25}}

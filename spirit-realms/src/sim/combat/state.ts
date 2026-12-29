@@ -37,6 +37,8 @@ export const cs = (w: World): CombatState => (w.state.combat ??= { projs: [], zo
 export interface DashState { x0: number; z0: number; dx: number; dz: number; dist: number; time: number; t: number; hits: Set<number>; step: (x: number, z: number) => void; end: () => void }
 /** 单位私有战斗状态 */
 export interface UnitState {
+  follow?: import('./follow').Follow;
+  landing?: { until: number; run: () => void };
   icd: Map<Proc | string, number>;
   shields: { n: number; until: number }[];
   parry?: { until: number; n: number; ops: SkillOp[]; ctx: CastCtx };
@@ -65,4 +67,4 @@ export function later(w: World, sec: number, run: () => void, owner?: Unit | nul
 /** 单位是否仍在该世界且有效 */
 export const here = (w: World, u: Unit | null | undefined): u is Unit => !!u && !u.dead && w.units.get(u.id) === u;
 /** 施法者是否属于玩家方（只有玩家方产生生活作用） */
-export const playerSide = (u: Unit | null, ctx: CastCtx) => !!ctx.fac || ctx.key === 'facility' || u?.faction === 'player';
+export const playerSide = (u: Unit | null, ctx: CastCtx) => !ctx.follow && (!!ctx.fac || ctx.key === 'facility' || u?.faction === 'player');

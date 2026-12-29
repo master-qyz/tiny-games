@@ -16,6 +16,7 @@ import { BASE, mkCx, within } from './clarity';
 import { Numbers } from './numbers';
 import { capture, cast, die, emote, hitNode, level, magic, mark, morph, reaction, resetMagic, tele, text } from './magic';
 import { beam, blink, buff, chain, dash, launch, melee, orbit, platform, proj, summon, trap, wall } from './ops';
+import { follow } from './follow';
 import { special } from './special';
 import { drawStatus } from './status';
 import { drawRide, drawSurge, resetSurge, ult } from './surge';
@@ -25,6 +26,7 @@ let cur: Kit | null = null;
 const AREA: Partial<Record<SkillOpKind, number>> = { zone: 1, orbit: 1, wall: 1, platform: 1 };
 function op(k: Kit, e: OpEv) {
   const f = OPS[e.op]; if (!f) return; const { foe, me } = k.side(e.src), cx = mkCx(foe, foe ? 0 : me ? 2 : 1);
+  cx.local = e.src === k.ctx.store.you;
   within(cx, () => {
     const o = k.wrap(e); if (!foe) { const r = o.n('radius', e.op === 'orbit' ? 2 : 3), key = e.op + ':' + e.el + ':' + (e.shape ?? '') + (me ? '' : '~'); if (AREA[e.op]) { cx.rim = r > 2.2; if (!o.b('redir')) k.clarity.area(cx, key, e.x, e.y, e.z, r, o.n('dur', 4)); } else if (e.op === 'nova') { const w = k.clarity.nova(key, e.x, e.z, r); cx.a = 0.45 + 0.55 * w; o.q *= w; } } else if (e.op === 'zone' && !o.b('redir')) k.clarity.foeArea(cx, e.el + ':' + (e.shape ?? ''), e.x, e.y, e.z, o.n('radius', 3), o.n('dur', 4)); else if (e.op === 'nova') { const w = k.clarity.nova(e.el + ':' + (e.shape ?? ''), e.x, e.z, o.n('radius', 3), 1); cx.a = 0.6 + 0.4 * w; o.q *= 0.4 + 0.6 * w; } /* 敌方的震波已经打完，只是余波 */
     f(k, o);
@@ -35,10 +37,11 @@ export function createFx(c: Ctx): FxSystem {
   const k = new Kit(c), num = new Numbers(k); cur = k; let dtS = 1 / 60; const v = new THREE.Vector3();
   const one = (e: FxEvent) => {
     switch (e.f) {
+      case 'follow': within(mkCx(0, 2), () => follow(k, e)); break;
       case 'op': { const D = k.dist(e.x, e.y, e.z); if (D > 130 && !e.p.redir) return; op(k, e as OpEv); break; }
       case 'projEnd': { const q = k.ids.get(e.id) as { pr?: { x: number; y: number; z: number } } | undefined; if (q?.pr) { q.pr.x = e.x; q.pr.y = e.y; q.pr.z = e.z; } k.kill(e.id, e.hit); break; }
       case 'end': k.kill(e.id, false); break;
-      case 'cast': within(k.side(e.src).foe ? mkCx(1) : BASE, () => cast(k, e)); break; case 'tele': within(!e.src || k.side(e.src).foe ? mkCx(1) : BASE, () => tele(k, e)); break; case 'dmg': num.hit(e); break; case 'reaction': reaction(k, num, e); break; case 'hitNode': hitNode(k, e); break; case 'capture': capture(k, e); break;
+      case 'cast': within(e.src === c.store.you ? { ...mkCx(0, 2), local: true } : k.side(e.src).foe ? mkCx(1) : BASE, () => cast(k, e)); break; case 'tele': within(!e.src || k.side(e.src).foe ? mkCx(1) : BASE, () => tele(k, e)); break; case 'dmg': num.hit(e); break; case 'reaction': reaction(k, num, e); break; case 'hitNode': hitNode(k, e); break; case 'capture': capture(k, e); break;
       case 'morph': morph(k, e); break; case 'ult': within(k.side(e.src).foe ? mkCx(1) : k.side(e.src).me ? mkCx(0, 2) : BASE, () => ult(k, e)); break; case 'die': die(k, e); break; case 'level': level(k, e); break; case 'text': text(k, num, e); break; case 'emote': emote(k, e); break; case 'mark': mark(k, e); break; case 'magic': magic(k, e); break;
       case 'sfx': break;
     }

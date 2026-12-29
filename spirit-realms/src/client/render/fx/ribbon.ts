@@ -1,7 +1,7 @@
 /** 面向镜头的条带批次：弹道拖尾、光束、闪电、鞭影。每帧重建，单个 draw call。 */
 import * as THREE from 'three';
 import { FRAGF, LAYER, ORDER, OUTF, VERT, fxMat, type Col } from './gl';
-import { G } from './clarity';
+import { G, opacity } from './clarity';
 import { hash2 } from '../../../shared/math';
 /** 条带纹理：soft 柔光 core 亮芯 streak 流纹 beam 能量束 crisp 锐边 dark 暗墨 vine 藤 */
 export const RB = { soft: 0, core: 1, streak: 2, beam: 3, crisp: 4, dark: 5, vine: 6, rainbow: 7, water: 8 } as const;
@@ -26,7 +26,7 @@ void main(){int st=int(vS.x+.5);float add=vS.y,x=vU.x,y=vU.y,d=abs(y),T=uTime;ve
  a=sat(a);if(a<.004)discard;${OUTF}}`)); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(30); this.mesh.name = LAYER.foe ? 'fx-foe-ribbons' : 'fx-ribbons';
   }
   begin(style: number, add: number, uv0 = 0) { this.n = 0; this.st = style; this.add = add; this.uv0 = uv0; }
-  pt(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number) { if (this.n >= 256) return; const o = this.n++ * 8, P = this.P; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = w; P[o + 4] = r; P[o + 5] = g; P[o + 6] = b; P[o + 7] = a * G.cx.a; }
+  pt(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number) { if (this.n >= 256) return; const o = this.n++ * 8, P = this.P; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = w; P[o + 4] = r; P[o + 5] = g; P[o + 6] = b; P[o + 7] = a * opacity(G.cx); }
   /** 结束一条：nx.. 指定固定法线侧向（如贴墙/鞭），缺省朝镜头 */
   end(seed = 0) {
     const n = this.n, P = this.P, c = this.cam; if (n < 2 || this.nv + n * 2 > this.max) return; let L = this.uv0; const base = this.nv; let sx = 0, sy = 0, sz = 0;

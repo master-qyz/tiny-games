@@ -1,7 +1,7 @@
 /** GPU 粒子：环形缓冲，一个 draw call；运动在顶点着色器内解析求解（速度/重力/阻尼/旋涡/汇聚/拉伸）。 */
 import * as THREE from 'three';
 import { FRAG, LAYER, ORDER, OUT, U, VERT, VIEW, fxMat, type Col } from './gl';
-import { G } from './clarity';
+import { G, opacity } from './clarity';
 import { atlasTex, trimTex, type Spr } from './atlas';
 
 export type Pick = 'm' | 's' | 'd' | 'w' | 'x';               // 主/亮/暗/白/主亮随机
@@ -30,9 +30,9 @@ export class Particles {
     board(g); for (let i = 0; i < 6; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
     this.atlas = typeof atlas === 'number' ? atlasTex(atlas) : atlas; this.shared = typeof atlas !== 'number'; const foe = LAYER.foe;
     this.mesh = new THREE.Mesh(g, fxMat(`${VERT}
-${CORNER}attribute vec4 a0,a1,a2,a3,a4,a5;varying vec2 vUv;varying vec4 vC;varying float vAdd;
+${CORNER}uniform float uFollow;attribute vec4 a0,a1,a2,a3,a4,a5;varying vec2 vUv;varying vec4 vC;varying float vAdd;
 void main(){
- float t=uTime-a0.w,k=t/a1.w;if(k<0.||k>=1.||a1.w<=0.||a4.w<.004){gl_Position=vec4(2.,2.,2.,1.);return;}
+ float t=uTime-a0.w,k=t/a1.w;if(k<0.||k>=1.||a1.w<=0.||abs(a4.w)<.004){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec3 p,v;
  if(a5.y!=0.||a5.z!=0.){float an=a5.y*t,s=max(0.,1.+a5.z*t),c=cos(an),n=sin(an);vec2 o=vec2(c*a1.x+n*a1.z,c*a1.z-n*a1.x)*s;p=a0.xyz+vec3(o.x,a1.y*t-.5*a2.x*t*t,o.y);v=vec3(o.y*a5.y,a1.y-a2.x*t,-o.x*a5.y)+vec3(o.x,0.,o.y)*a5.z/max(s,.05);}
  else{float dg=a2.y,e=dg>.001?(1.-exp(-dg*t))/dg:t;p=a0.xyz+a1.xyz*e;p.y-=.5*a2.x*t*t;v=a1.xyz*exp(-dg*t);v.y-=a2.x*t;}
@@ -41,7 +41,7 @@ void main(){
  ${SOFT(0.07, 7)}
  if(a3.w>0.){vec3 w=(viewMatrix*vec4(v,0.)).xyz;float l=length(w.xy);vec2 d=l>.001?w.xy/l:vec2(0.,1.);float st=1.+a3.w*l;mv.xy+=(vec2(d.y,-d.x)*c2.x+d*c2.y*st)*sz;}
  else{float r=a2.z+a2.w*t,c=cos(r),n=sin(r);mv.xy+=vec2(c*c2.x-n*c2.y,n*c2.x+c*c2.y)*sz;}
- float fi=a5.w,al=a4.w*smoothstep(0.,max(fi,.001),k)*(1.-smoothstep(.55,1.,k))*smoothstep(.7,2.4,-mv.z);
+ float fi=a5.w,al=(a4.w<0.?-a4.w*uFollow:a4.w)*smoothstep(0.,max(fi,.001),k)*(1.-smoothstep(.55,1.,k))*smoothstep(.7,2.4,-mv.z);
  vC=vec4(a4.rgb,al);vAdd=a5.x;gl_Position=al*vFog.y<.004?vec4(2.,2.,2.,1.):projectionMatrix*mv;}`,
       `${FRAG}
 uniform sampler2D uAtlas;varying vec2 vUv;varying vec4 vC;varying float vAdd;
@@ -57,7 +57,8 @@ void main(){vec4 t=texture2D(uAtlas,vUv);float a=t.a*vC.a;if(a<.004)discard;floa
   private book(v: number, life: number) { this.turn(); const n = Math.min(30, Math.ceil(life * 10)); for (let i = 0; i < n; i++) this.cov[(this.covT + i) % 32] += v; }
   /** 写入一枚粒子（底层） */
   put(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, spr: number, r: number, g: number, b: number, a: number, add: number, grav = 0, drag = 0, rot = 0, spin = 0, str = 0, om = 0, rad = 0, fin = 0.08, delay = 0) {
-    a *= G.cx.a; const i = this.head * F, d = this.d, t = U.uTime.value; d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = t + delay; d[i + 4] = vx; d[i + 5] = vy; d[i + 6] = vz; d[i + 7] = life; d[i + 8] = grav; d[i + 9] = drag; d[i + 10] = rot; d[i + 11] = spin; d[i + 12] = s0; d[i + 13] = s1; d[i + 14] = spr; d[i + 15] = str; d[i + 16] = r; d[i + 17] = g; d[i + 18] = b; d[i + 19] = a; d[i + 20] = add; d[i + 21] = om; d[i + 22] = rad; d[i + 23] = fin;
+    a *= G.cx.a; const i = this.head * F, d = this.d, t = U.uTime.value; d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = t + delay; d[i + 4] = vx; d[i + 5] = vy; d[i + 6] = vz; d[i + 7] = life; d[i + 8] = grav; d[i + 9] = drag; d[i + 10] = rot; d[i + 11] = spin; d[i + 12] = s0; d[i + 13] = s1; d[i + 14] = spr; d[i + 15] = str; d[i + 16] = r; d[i + 17] = g; d[i + 18] = b; d[i + 19] = G.cx.local && !G.cx.foe ? -a : a; // 符号存归属，已经发出的火星也能同步退亮
+    d[i + 20] = add; d[i + 21] = om; d[i + 22] = rad; d[i + 23] = fin;
     if (!this.n) this.lo = this.head; this.n++; this.head = (this.head + 1) % this.cap; this.used = Math.max(this.used, this.head || this.cap); if (t + delay + life > this.until) this.until = t + delay + life;
   }
   /** 按配方喷发。k 尺度(半径/速度/大小)，q 数量系数，al 透明度系数；dx,dy,dz 为 fwd 方向 */
@@ -93,7 +94,7 @@ export class Sprites {
 void main(){vec4 mv=viewMatrix*vec4(a0.xyz,1.),cp=projectionMatrix*mv;haze(-mv.z,-mv.z);vFog.y*=veil(cp.xy/cp.w,-mv.z);float id=floor(a2.x+.5),c=cos(a2.z),n=sin(a2.z),sz=a0.w;${SOFT(0.16, 4)}vec2 q=corner(id);vUv=cell(q,id);q.x*=a2.w;mv.xy+=vec2(c*q.x-n*q.y,n*q.x+c*q.y)*sz;float l=length(mv.xyz);mv.xyz*=1.-min(.2,.3/l);vC=vec4(a1.rgb,a1.a*smoothstep(.5,1.8,-mv.z));vAdd=a2.y;gl_Position=vC.a*vFog.y<.004?vec4(2.,2.,2.,1.):projectionMatrix*mv;}`,
       `${FRAG}uniform sampler2D uAtlas;varying vec2 vUv;varying vec4 vC;varying float vAdd;void main(){vec4 t=texture2D(uAtlas,vUv);float a=t.a*vC.a;if(a<.004)discard;float l=t.r;vec3 c=l<.5?vC.rgb*l*2.:mix(vC.rgb,mix(sqrt(vC.rgb),mix(vec3(1.),vec3(1.,.72,.26),sat((vC.r-vC.b*2.)*1.1)*.9),.5),(l-.5)*2.);float add=vAdd;${OUT}}`, {}, { uAtlas: { value: atlas }, uTrim: { value: trimTex() } })); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(36); this.mesh.name = LAYER.foe ? 'fx-foe-sprites' : 'fx-sprites';
   }
-  draw(s: Spr, x: number, y: number, z: number, size: number, c: THREE.Color, a = 1, add = 1, rot = 0, aspect = 1) { a *= G.cx.a; if (this.n >= SMAX || a <= 0.005) return; const o = this.n++ * SF, d = this.d; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size; d[o + 4] = c.r; d[o + 5] = c.g; d[o + 6] = c.b; d[o + 7] = a; d[o + 8] = s; d[o + 9] = add; d[o + 10] = rot; d[o + 11] = aspect; }
+  draw(s: Spr, x: number, y: number, z: number, size: number, c: THREE.Color, a = 1, add = 1, rot = 0, aspect = 1) { a *= opacity(G.cx); if (this.n >= SMAX || a <= 0.005) return; const o = this.n++ * SF, d = this.d; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size; d[o + 4] = c.r; d[o + 5] = c.g; d[o + 6] = c.b; d[o + 7] = a; d[o + 8] = s; d[o + 9] = add; d[o + 10] = rot; d[o + 11] = aspect; }
   flush() { if (this.n) { this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, this.n * SF); this.buf.needsUpdate = true; } this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; this.n = 0; }
   clear() { this.n = 0; this.geo.instanceCount = 0; }
   dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }

@@ -129,6 +129,12 @@ const pour: Clip = { hit: 0.3, off: [[-0.05, 1.0, 0.35], [0.7, 0.2, 0.5], DN], k
 
 export type ToolKind = 'axe' | 'pick' | 'hoe' | 'can' | 'sickle';
 /** 选取动作：basic=普攻连段(有 combo 序号) */
+export function overhead(tip: number, lift: boolean): Clip {
+  const c = smash(2, tip, true);
+  const up: Key = { u: 0, r: [[-.065, 1.82, .12], [.1, .93, -.36], [0, .36, .93]], b: [.045, -.06, -.38, -.25, -.08], f: [.21, -.21, .09] };
+  c.keys = lift ? [up, { ...up, u: 1 }] : [up, { ...up, u: .24 }, ...c.keys.slice(2)];
+  return c;
+}
 export function clipOf(anim: CastAnim, kind: WeaponType | null, combo: number, basic: boolean, tip: number, tool: ToolKind | null): Clip & { flip?: boolean } {
   if (tool) return tool === 'axe' ? { ...slash(combo % 2, tip), off: 'two' } : tool === 'sickle' ? reap : tool === 'can' ? pour : smash(2, tip, true);
   const two = kind === 'greatsword' || kind === 'hammer' || kind === 'scythe' || kind === 'spear' || kind === 'staff', dual = kind === 'dagger' || kind === 'ring' || kind === 'fist', alt = dual && combo % 2 === 1, bare = !kind || kind === 'fist', L = kind === 'bow' || kind === 'lute';

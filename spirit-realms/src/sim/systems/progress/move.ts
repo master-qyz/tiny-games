@@ -6,7 +6,8 @@
  */
 import type { PlayerEnt } from '../../ents';
 import type { World } from '../../world';
-import type { MoveAnim } from '../../../shared/protocol';
+import { followJump } from '../../combat/follow';
+import type { Aim, MoveAnim } from '../../../shared/protocol';
 import { ANIM_CODES } from '../../../shared/protocol';
 import { PLAYER } from '../../../shared/constants';
 import { type RideDef, rideMul, rideOf } from '../../../shared/ride';
@@ -40,8 +41,9 @@ export function place(w: World, p: PlayerEnt, x: number, z: number, y?: number) 
   p.x = x; p.z = z; p.y = y ?? w.ground(x, z); p.vx = p.vy = p.vz = 0; p.impulseUntil = w.time + 0.5; w.reindex(p); resetMove(p); if (!w.isVoid(x, z)) p.safePos = [p.x, p.y, p.z];
   gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'tp' });
 }
-export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number }) {
+export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }) {
   if (p.hp <= 0 || p.downed !== undefined) return; if (![c.x, c.y, c.z, c.rot].every(Number.isFinite)) return;
+  const jumped = c.jump && c.seq > p.lastSeq && c.y > p.y && (p.airborne < 0.15 || p.statuses.some(s => s.id === 'feather'));
   if (c.seq > p.lastSeq) p.lastSeq = c.seq; p.rot = Math.atan2(Math.sin(c.rot), Math.cos(c.rot));
   const v = priv(p), free = impulse(w, p), r = riding(p), up = 0.35 + (r?.hover ?? 0), d = Math.hypot(c.x - p.x, c.z - p.z), lim = w.terrain.half + EDGE;
   if (d > v.budget + SLACK || Math.abs(c.x) > lim * 1.2 || Math.abs(c.z) > lim * 1.2) return correct(w, p);
@@ -52,6 +54,11 @@ export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: num
   if (air && !free && y > v.groundY + jumpCap(r)) return correct(w, p);
   v.budget -= d; v.dist += d; if (v.sleeping && Math.hypot(c.x - v.sleeping.x, c.z - v.sleeping.z) > 0.4) v.sleeping = undefined;   // 走上床时按下就寝，收步的那点滑动不算起身
   p.x = c.x; p.y = y; p.z = c.z; p.moveAnim = ANIMS.has(c.a) ? c.a : 'idle'; if (!air) p.airborne = 0; else if (!p.airborne) p.airborne = 1e-3;
+  if (w.follow) {
+    const s = uc(p);
+    if (jumped && c.jump && c.a === 'jump' && !s.dash && !pinned(w, p)) followJump(w, p, c.jump);
+    if (s.landing && !air && (c.a === 'idle' || c.a === 'walk' || c.a === 'run' || c.a === 'swim')) { const land = s.landing; s.landing = undefined; land.run(); }
+  }
   if (p.animLock <= 0) p.anim = v.sleeping ? 'sleep' : ANIM_CODES[Math.max(0, ANIM_CODES.indexOf(p.moveAnim as MoveAnim))];
 }
 /** 正往下掉时，八米内低处还有没有接得住人的地面（往矮岛上跳的，等它落完） */

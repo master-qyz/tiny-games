@@ -91,6 +91,8 @@ export interface CastCtx {
   procs: Proc[]; depth: number;      // depth 限制连锁层数（>=4 不再触发 proc）
   mul: number;                       // 全局倍率
   hitSet?: Set<number>;
+  originalHits?: Set<number>;          // 同一记普攻各段共用，甲遁只补漏
+  follow?: boolean;                    // 接招与其反应只打敌人，不引出追加
   /** 同一次施放衍生的投射物、区域和后续各段浅拷贝上下文，共用这一次续时机会 */
   extend?: { used: boolean }; periodic?: boolean;
   skillId?: string; species?: string; world?: number;   // world=生活作用倍率

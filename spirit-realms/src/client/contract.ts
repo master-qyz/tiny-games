@@ -8,6 +8,7 @@ import type { CEnt, Store, WorldInfo } from './state';
 import type { Settings } from './settings';
 
 export interface Ctx {
+  readonly trial: boolean;
   store: Store; engine: Engine; world: WorldView; ents: EntityView; fx: FxView; audio: AudioSys; ctl: Controller; ui: UiApi; settings: Settings;
   send(c: Cmd): void;
   /** 每秒帧时间(平滑) */
@@ -38,7 +39,7 @@ export interface WorldView {
 }
 /** 模型动画输入 */
 export interface OrbitView { mode: Settings['orbit']['value']; camera?: THREE.PerspectiveCamera; cursor?: [number, number]; quiet?: boolean; cd?: import('../shared/protocol').Vitals['cd'] }
-export interface AnimState { orbit?: OrbitView; anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean; /** 骑乘：骑姿与坐骑的步态。人物根节点由 entities.ts 摆在鞍上，这里只管姿势 */ ride?: RidePose; /** 正做着变身那套动作：t 是时间轴上的秒数，at 是从哪一秒接起的(见 constants 的 RISE)；撤掉就地让给别的动作 */ rise?: { t: number; at: number } }
+export interface AnimState { orbit?: OrbitView; anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; follow?: 'lift' | 'chop' | 'sweep' | 'dash' | 'retreat' | 'strike'; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean; /** 骑乘：骑姿与坐骑的步态。人物根节点由 entities.ts 摆在鞍上，这里只管姿势 */ ride?: RidePose; /** 正做着变身那套动作：t 是时间轴上的秒数，at 是从哪一秒接起的(见 constants 的 RISE)；撤掉就地让给别的动作 */ rise?: { t: number; at: number } }
 /** seat：跨坐/侧坐/垂腿坐在肩上/盘坐/站着踩；w=鞍处身子的半宽(米)，两腿按它分开；bob=鞍往上顶时身子的滞后(米，正为压低)；lean=转向时往里侧倾(弧度)；go=跑多快 0..1，越快越伏低 */
 export interface RidePose { seat: 'astride' | 'side' | 'perch' | 'lotus' | 'stand'; w: number; bob: number; lean: number; go: number }
 export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }

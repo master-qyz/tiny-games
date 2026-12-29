@@ -37,6 +37,11 @@ export class Events {
   fx(e: FxEvent) {
     const st = this.c.store, me = st.you;
     switch (e.f) {
+      case 'follow':
+        if (e.stage === 'impact') { this.at('crit', e.x, e.y, e.z, 1.25, { prio: 3 }); this.at('land', e.x, e.y, e.z, 1.2, { prio: 2 }); }
+        else if (e.stage === 'start' && e.slot === 'wing' && e.action === 'jump') this.at('dodge', e.x, e.y, e.z, 1.2);
+        else this.at('swing:blade', e.x, e.y, e.z, 0.85);
+        return;
       case 'op': return this.op(e);
       case 'projEnd': { const p = this.proj.get(e.id); this.proj.delete(e.id); if (e.hit) this.at(`op:projhit:${p?.el ?? 'rock'}:${p?.z ?? 0}`, e.x, e.y, e.z, p ? 0.85 : 0.4); return; }
       case 'end': return this.s.stopTag(e.id);
