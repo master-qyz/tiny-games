@@ -28,7 +28,7 @@ export class Toss {
   // ---------------------------------------------------------------- 没按键
   /** 扛着钱袋的每一帧：先挑好、先画淡淡的一条，按下去之前就知道会扔给谁 */
   ready(dt, spec) {
-    const S = this.S, P = S.player, A = this.aim; if (Math.hypot(P.vx, P.vz) >= TOSS.run) this.ranAt = S.t; P.ch.anchors.shoulder.getWorldPosition(this.o); let q = A.has ? A.goal : null;
+    this.seen = spec; const S = this.S, P = S.player, A = this.aim; if (Math.hypot(P.vx, P.vz) >= TOSS.run) this.ranAt = S.t; P.ch.anchors.shoulder.getWorldPosition(this.o); let q = A.has ? A.goal : null;
     if (S.van.inZone(P.pos.x, P.pos.z)) { this._unface(); this.view.hide(); S.input.setAim(''); A.has = false; return; } // 踩在装车区里：自动卸，不用扔
     if ((this.wait -= dt) <= 0 || !q) { if (this.wait <= 0) { this.wait = TOSS.think; q = A.pick(spec, this.o, 0, TOSS.think, false); } } else if (q.g) { q.x = q.g.x; q.z = q.g.z; }
     if (A.way.by === 'mouse') { P.faceYaw = A.way.yaw; this.turned = true; } else this._unface(); // 站着的时候身子跟着光标转
@@ -43,7 +43,7 @@ export class Toss {
   }
 
   // ---------------------------------------------------------------- 按着
-  begin(spec) { const S = this.S, P = S.player; this._unface(); this.shot = spec; this.t = 0; this.auto = false; this.off = 0; P.charge = 0.02; P.aimYaw = P.yaw; S.audio.play('whoosh', { vol: 0.25, rate: 0.7 }); }
+  begin(spec) { const S = this.S, P = S.player; this._unface(); if (spec === this.seen) this.aim.swear(); this.shot = spec; this.t = 0; this.auto = false; this.off = 0; P.charge = 0.02; P.aimYaw = P.yaw; S.audio.play('whoosh', { vol: 0.25, rate: 0.7 }); }
   cancel() { if (!this.shot && !this.view.shown && !this.turned) return; this.shot = null; this.S.player.charge = 0; this._unface(); this.view.hide(); this.S.input.setAim(''); this.juice.ease(); this.aim.drop(); this.wait = 0; }
   /** 蓄着力的每一帧。松手：够得着就扔；差一口气的（点一下、目标又远）自己接着蓄到够为止 */
   update(dt, btn) {
@@ -62,7 +62,7 @@ export class Toss {
       D.x = P.pos.x + Math.sin(yaw) * R; D.z = P.pos.z + Math.cos(yaw) * R; D.y = flat < 1 ? 0.8 : 0.1; speed(o, D.x, D.y, D.z, flight(o, D.x, D.z) * flat, v); return;
     }
     if (v.van) { D.x = q.x; D.y = q.y - 0.1; D.z = q.z + q.dz; v.ghost = q.T + 0.3; speed(o, D.x, D.y, D.z, q.T, v, q.az); return; }
-    if (q.g) { const g = q.g, k = q.T * 0.75; D.x = g.x + (g.vx || 0) * k; D.y = 1; D.z = g.z + (g.vz || 0) * k; v.ghost = 0.06; speed(o, D.x, D.y, D.z, q.T, v); return; } // 往他跑的前头扔一点
+    if (q.g) { const g = q.g, k = q.T * 0.75; D.x = g.x + (g.vx || 0) * k; D.y = 1; D.z = g.z + (g.vz || 0) * k; v.ghost = Math.max(0.06, q.T * Math.min(0.5, 0.7 / q.d)); speed(o, D.x, D.y, D.z, q.T, v); return; } // 往他跑的前头扔一点；刚出手的大半米算弧线时没查（贴着墙站也能扔），那一段就真的不蹭墙，不然袋子卡在墙头
     D.x = q.x; D.y = q.y; D.z = q.z; speed(o, D.x, D.y, D.z, flight(o, D.x, D.z) * flat, v);
   }
   _show(dt, q, live) { const F = this.shows; F.q = q; F.live = live; F.power = live ? this.S.player.charge : 0; F.hot = live && this.gold && this.v.lock; F.by = this.aim.way.by; this.view.draw(dt, F); }
@@ -88,7 +88,7 @@ export class Toss {
       }
       l.vz = Math.abs(l.vz) * 0.5; l.aimed = false; l.goal = null; l.ghost = 0; S.refuse(); return false;
     }
-    if (l.left > 0 && Math.hypot(l.vx, l.vz) > 2.2) {
+    if (l.left > 0 && (l.goal?.g || Math.hypot(l.vx, l.vz) > 2.2)) { // 套住了人的再慢也算：他都贴到鼻子跟前了，袋子几乎是竖着掉下去的
       const g = S.guards.hitBy(l, l.reach, l.stun); if (g) { const on = l.goal?.kind === 'van'; l.left--; this.juice.bonk(g, l, l.power || 0, on); if (!on) { l.goal = null; if (l.left <= 0 && !l.lap) { l.vx *= -0.25; l.vz *= -0.25; l.vy = 2; } } } // 往车里投的路上顺带砸到人：人倒下，袋子照样进车
     }
     return false;

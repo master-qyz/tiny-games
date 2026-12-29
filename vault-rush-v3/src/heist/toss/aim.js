@@ -17,11 +17,17 @@ export class Aim {
     this.S = S; this.all = Array.from({ length: 24 }, blank); this.n = 0; this.goal = blank(); this.has = false; this.men = []; this.full = false; this._it = null;
     /** 往哪指：by 'mouse' | 'wheel' | 'move' | 'face'；x z 是光标落在地上的点，far 离自己几米 */
     this.way = { by: 'face', yaw: 0, x: 0, z: 0, far: 0, cone: TOSS.cone }; this.pt = { on: false, x: 0, z: 0 }; this.fix = false; // fix：已经松手了，正等着蓄够、转过身：别再换人
+    /** 金圈就是承诺：按下去那一刻套着谁（swear 记下来），点一下就一定是他，手指还没抬起来方向键、光标挪了一点都不算数。t 按下去几秒了 */
+    this.vow = blank(); this.vowT = 0; this.sworn = false;
   }
   /** 够得着几米：没蓄 / 眼下 / 蓄满。车厢和人都有点宽，比射程多放一点 */
   reach(spec, power) { return spec.range * (1 + this.more(spec) * power) + (spec.flat ? 0 : TOSS.pad); }
   /** 蓄力能多扔几成：用主角自己臂力的（钱袋、大手套那几包）才有；插件写死了距离的（踏板那块砖、往前抛的镇店货）照它写的来 */
   more(spec) { return spec.range === this.S.run.stats.throwRange ? TOSS.more : 0; }
+
+  /** 抛键刚按下：眼下亮着金圈的那个记下来 */
+  swear() { const g = this.goal, P = this.S.player.pos; this.vow.kind = ''; this.vowT = 0; if (this.has && (g.ok || g.need > 0) && Math.abs(Math.hypot(g.x - P.x, g.z - P.z) - g.d) < 1) Object.assign(this.vow, g); /* 人一下子被挪走了（被扑、被拖）的旧账不算 */ }
+  _same(q, v) { return !!v.kind && v.kind === q.kind && v.g === q.g && (q.kind !== 'plug' || Math.hypot(v.x - q.x, v.z - q.z) < 1.2); }
 
   // ---------------------------------------------------------------- 往哪指
   /** 屏幕上 (-1~1, -1~1) 那一点落在地上哪儿：从镜头射一条线下去。指着天上返回 false */
@@ -33,7 +39,8 @@ export class Aim {
   }
   /** live：抛键正按着 */
   steer(dt, live) {
-    const S = this.S, I = S.input, P = S.player, w = this.way, a = I.point, mx = I.move.x, mz = -I.move.y; if (this.fix && this.has) { w.by = 'move'; w.yaw = this.goal.yaw; w.cone = 25; return w; } w.cone = TOSS.cone;
+    const S = this.S, I = S.input, P = S.player, w = this.way, a = I.point, mx = I.move.x, mz = -I.move.y; if (this.fix && this.has) { w.by = 'move'; w.yaw = this.goal.yaw; w.cone = 25; return w; } w.cone = TOSS.cone; const V = this.vow; this.sworn = live && !!V.kind && !a.on && (this.vowT += dt) < TOSS.vow;
+    if (this.sworn) { if (V.g) { V.x = V.g.x; V.z = V.g.z; } w.by = 'move'; w.yaw = Math.atan2(V.x - P.pos.x, V.z - P.pos.z); w.cone = 25; return w; }
     if (a.on && (live || I.device === 'pad')) { w.by = 'wheel'; w.yaw = Math.atan2(a.x, -a.y); w.cone = TOSS.wheel.cone; this.pt.on = false; return w; }
     if (I.aimBy === 'mouse' && this._cursor(dt)) { const dx = this.pt.x - P.pos.x, dz = this.pt.z - P.pos.z; w.x = this.pt.x; w.z = this.pt.z; w.far = Math.hypot(dx, dz); if (w.far > TOSS.mouse.self) { w.by = 'mouse'; w.yaw = Math.atan2(dx, dz); w.cone = TOSS.mouse.cone; return w; } } else this.pt.on = false;
     if (Math.hypot(mx, mz) > 0.25) { w.by = 'move'; w.yaw = Math.atan2(mx, mz); } else { w.by = 'face'; w.yaw = live ? P.aimYaw : P.yaw; } return w;
@@ -44,11 +51,11 @@ export class Aim {
   /** 车满了又换不进：扔过去只会弹回来。每件只算一次 */
   _full() { const S = this.S, V = S.van, h = S.player.held, it = h?.kind === 'sack' ? h.h.at(-1)?.it : null, k = V.full; if (!it || k < V.total - 1) return false; if (this._it !== it || this._k !== k) { this._it = it; this._k = k; this.full = !V.accepts(it); } return this.full; }
   /** 方向得几分：正对着 1，偏 half 度减半；出了这一圈不算 */
-  _turn(q, w) {
+  _turn(q, w) { // 光标、方向键抖一下不掉锁：已经套着的放宽一点
     const a = Math.abs(wrapAngle(q.yaw - w.yaw)) / D;
     if (w.by === 'mouse') { // 光标：贴着目标的先算，再算“指着那边”
       const cam = this.S.camera.position; _r.set(w.x - cam.x, -cam.y, w.z - cam.z).normalize(); _q.set(q.x - cam.x, q.y - cam.y, q.z - cam.z); const m = _q.cross(_r).length(); // 目标离“镜头到光标”那条线多远：车厢口离地一米多，只看地上的点会差一截
-      const near = Math.min(m, Math.hypot(w.x - q.x, w.z - q.z)); if (near < TOSS.mouse.snap) return 3 - near; return a < w.cone && w.far > 1.6 ? 1 - a / 90 : 0;
+      const near = Math.min(m, Math.hypot(w.x - q.x, w.z - q.z)), k = this.has && this._same(q, this.goal) ? TOSS.mouse.keep : 1; if (near < TOSS.mouse.snap * k) return 5 - near; return a < w.cone * k ? 1 - a / 90 : 0;
     }
     if (a > w.cone && !(w.by === 'face' && q.kind === 'van')) return 0; /* 站着没按方向：车在背后也算，转个身的事 */ return 1 / (1 + (a / TOSS.half) ** 2);
   }
@@ -59,10 +66,10 @@ export class Aim {
     { const c = S.van.hoop(_c, P.x, P.z), q = this._put('van', c.x, c.y, c.z, null, null); if (q) { q.s = W.van * (flat < 1 ? 0.5 : 1); if (P.z <= c.z + 0.6 && (P.z < c.z - TOSS.curl.back || Math.abs(P.x - c.x) < 1.7)) { q.ok = false; q.why = 'side'; } } } // 平着飞的是拿来砸人的
     this._ask(w, spec.range * (1 + this.more(spec) * power), here); let b = null, bs = 0;
     for (let i = 0; i < this.n; i++) {
-      const q = this.all[i]; if (q.d > far + TOSS.show) continue; if (q.ok && q.d > now) { q.ok = false; q.gap = q.d - far; if (q.d <= far) { q.why = 'hold'; q.need = Math.min(1, ((q.d - TOSS.pad) / spec.range - 1) / (this.more(spec) || 1) + 0.02); } else q.why = 'far'; }
+      const q = this.all[i]; if (q.d > far + TOSS.show) continue; const mine = live && this._same(q, this.vow), lax = mine && (this.sworn || this.fix) ? TOSS.slack : 0; if (q.ok && q.d > now + lax) { q.ok = false; q.gap = q.d - far; if (q.d <= far + lax) { q.why = 'hold'; q.need = Math.min(1, ((q.d - TOSS.pad) / spec.range - 1) / (this.more(spec) || 1) + 0.02); } else q.why = 'far'; }
       if (q.kind === 'van' && (q.ok || q.need) && this._full()) { q.ok = false; q.need = 0; q.why = 'full'; }
-      let s = this._turn(q, w); if (!s) continue; if (w.by !== 'mouse') s *= q.s * (1 - TOSS.dist * Math.min(1, q.d / now)); else if (s <= 1) s *= q.s; const can = q.ok || q.need > 0;
-      if (!here && this.has && last.kind === q.kind && last.g === q.g && Math.hypot(last.x - q.x, last.z - q.z) < 1.2) s *= TOSS.stick; if (!can) s *= 0.3; // 够不着的只在没有够得着的时候才说
+      let s = this._turn(q, w); if (!s && mine && (w.by === 'move' || w.by === 'face')) s = 0.03; /* 按着的时候绕着柜台走、一时背过身去：宁可还是他，也别变成谁都不套 */ if (!s) continue; if (w.by !== 'mouse') s *= q.s * (1 - TOSS.dist * Math.min(1, q.d / now)); else if (s <= 1) s *= q.s; const can = q.ok || q.need > 0;
+      if (!here && this.has && last.kind === q.kind && last.g === q.g && Math.hypot(last.x - q.x, last.z - q.z) < 1.2) s *= TOSS.stick; if (!can) s *= 0.3; if (mine && this.sworn) s *= 50; // 够不着的只在没有够得着的时候才说
       if (s <= bs) continue;
       if (can && q.kind !== 'plug') { // 真飞得到才算数：飞不到的留着说“隔着墙”，但排在后头
         const k = Math.max(power, q.need), arc = q.kind === 'van' ? vanArc(G, o, q, S.van.van.hoop.r, k, this.men, _s, flat) : copArc(G, o, q.x, q.y, q.z, k, _s); if (arc) { q.T = arc.T; q.dz = arc.dz; q.az = arc.az; } else { if (q.kind === 'cop') continue; q.ok = false; q.need = 0; q.why = q.kind === 'van' && P.z < q.z + 0.6 ? 'side' : 'wall'; if ((s *= 0.3) <= bs) continue; }
@@ -86,5 +93,5 @@ export class Aim {
   seal(now) {
     const q = this.goal, S = this.S, I = S.input; if (!this.has || q.kind !== 'plug') return; const mx = I.move.x, my = I.move.y; I.move.x = I.move.y = 0; try { S.mods.first('lock', S.player.pos.x, S.player.pos.z, q.yaw, now); } finally { I.move.x = mx; I.move.y = my; }
   }
-  drop() { this.has = this.fix = false; this.pt.on = false; this.goal.kind = ''; this.goal.g = null; this.goal.hit = null; }
+  drop() { this.has = this.fix = this.sworn = false; this.vow.kind = ''; this.vow.g = this.vow.hit = null; this.pt.on = false; this.goal.kind = ''; this.goal.g = null; this.goal.hit = null; }
 }

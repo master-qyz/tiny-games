@@ -1,6 +1,6 @@
 // 豪宅的进场演出：假装是来赴宴的客人。不撞门、不出大动静，因为主人就睡在里头。
 //   全套（第一次，7.5 秒）：车熄着火滑进月光花园 → 老管家开门，举烛台打量你，你一动不动 → 蜡像慢慢往前栽，差半尺碰到他鼻子，又被你从后面一把拽直 → 管家吓一跳，当什么都没看见，鞠躬“这边请” → 镜头穿过走廊停在主卧门口，暖光一起一伏，第一声呼噜 → 退回前厅，小窗亮起，人能动
-//   短的（以后，2.0 秒）：从主卧门缝直接拉回前厅；管家不迎客了，端着烛台背对你往走廊里走——他今晚在巡夜。mode 为 null（调试）直接是演完的样子
+//   短的（以后，2 秒）：主卧门缝里“呼噜……”，镜头往回拉，掠过管家时他“嘘——”；管家不迎客了，端着烛台背对你往走廊里走——他今晚在巡夜。mode 为 null（调试）直接是演完的样子
 // 赴宴的蜡像车 makeRig('rich') 做好以后自动换它上场（坐着椅子滑进来，最后停在餐厅），没有就是你自己走进去。
 // 所有东西进场时就建好，位置和机位都由时间直接算；跳过和演完走同一个 _rest()，落在同一处。管家那个人是 mansion.js 的，这里借来演，演完还回去。
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { RIGS, makeRig } from '../../art/rigs.js';
 import { SAY } from '../../data/special.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
-import { peek } from '../breakin/props.js';
+import { peek, still } from '../breakin/props.js';
 import { say, sound } from '../mods/place/kit.js';
 
 /** 时间表在 data/tune/heist.js 的 SHOW.mansion */
@@ -23,6 +23,7 @@ const long = (W) => W.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - W[i - 1][0]
 export default class MansionShow {
   /** mode: 'full' | 'short' | null（调试：直接是演完的样子） */
   constructor(S, mode) {
+    if (mode === 'full' && still()) mode = 'short'; // 怕晃的人头一回也只看短的
     this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.done = {}; this.bell = 0; this.over = false; this.tail = 0; const f = (this.f = S.grid.front), v = S.grid.van; this.M = S.mods.list.find((m) => m.id === 'place/mansion') || null;
     this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const D = (this.deep = this.M?.door || { x: f.x, z: f.z + 12, w: 4 }), G = S.grid, map = S.level.map, dine = (map.props || []).find((q) => q[0] === 'dining');
     this.table = dine ? { x: G.X(dine[1] - 0.9), z: G.Z(dine[2] + 1.0) } : { x: f.x + 8, z: f.z + 6 }; this.rich = RIGS.rich ? makeRig('rich') : null; if (this.rich) { this.rich.root.rotation.order = 'YXZ'; /* 往前栽要顺着它自己的脸 */ this.rich.onBubble = () => S.audio?.play('rl_bubble'); S.scene.add(this.rich.root); }
@@ -90,6 +91,9 @@ export default class MansionShow {
       if (this._once('slip', t >= T.slip)) A.play('rl_creak', { vol: 0.6, rate: 0.8 }); if (this._once('fix', t >= T.fix)) { A.play('rl_slap', { vol: 0.7 }); A.play('rl_wobble', { vol: 0.4, delay: 0.05 }); if (this.M) this.M.but && S.fx.emit('spark', _a.set(this.M.but.x + 0.4, 1.7, this.M.but.z + 0.2), 5, { speed: 1, up: 1.4, size: 0.08 }); }
       if (this._once('bow', t >= T.bow + 0.12)) { this.e.say.hidden = false; A.play('click', { vol: 0.4 }); } if (this._once('hush', t >= T.in + 0.5)) this.e.say.hidden = true;
     }
+    else { // 短的也得有一句：门里打着呼噜，镜头掠过管家，他先冲你嘘一声
+      if (this._once('snore', t >= T.breath + 0.1)) this._line(L('呼噜……', 'Zzz…'), this.deep); if (this._once('psst', t >= T.back + 0.3)) { this._line(L('嘘——', 'Shh.'), null); S.audio.play('rl_huh', { vol: 0.4, rate: 0.8 }); } if (this._once('gone', t >= T.end - 0.08)) this.e.say.hidden = true;
+    }
     if (this._once('breath', t >= T.breath) && M) { M.breath.phase = 'out'; M.breath.t = 0; sound(S, 'ms_out', { vol: 0.95 }); } if (t > T.breath + 0.1 && M && !this.done.loud && t >= T.breath + M.breath.len) { this.done.loud = true; M.quiet = false; sound(S, 'ms_in', { vol: 0.6 }); }
     if (this._once('bell', t >= (full ? T.back + 0.1 : T.end - 0.5))) A.play('catbell', { vol: 0.5 }); S.audio.loop('engine', full && !this.rich && t < 0.5 ? 0.22 * (1 - t / 0.5) : 0, { rate: 0.7 });
   }
@@ -101,9 +105,11 @@ export default class MansionShow {
     if (this.raw > 0.35 && (this.tap || inp.btn('action').pressed || inp.btn('throw').pressed || inp.btn('tool').pressed || Math.hypot(inp.move.x, inp.move.y) > 0.4)) { this.finish(true); return; } this.tap = false;
     this._van(t, dt); this._hero(t, dt); this._crew(t, dt); this._cues(t); this._shot(t); this._say(rawDt); if (this.t >= T.end) this.finish(false);
   }
-  /** 管家嘴边的那句“这边请” */
+  /** 换一句，冒在哪：at 是门口，空着就是管家嘴边 */
+  _line(s, at) { const b = this.e.say; b.firstChild.textContent = s; b.hidden = false; this.sayAt = at; this.su = this.sw = this.sh = 0; }
+  /** 管家嘴边（或主卧门口）的那句 */
   _say(dt) {
-    const S = this.S, b = this.e?.say, W = S.engine.w, H = S.engine.h, g = this.M?.but; if (!b || b.hidden || !g) return; const w = (this.sw ||= b.offsetWidth), hh = (this.sh ||= b.offsetHeight); this.su = (this.su || 0) + dt; _a.set(g.x, 2.35 - (g.ch.bow || 0) * 0.6, g.z); S.engine.project(_a, S.camera, _p);
+    const S = this.S, b = this.e?.say, W = S.engine.w, H = S.engine.h, g = this.M?.but; if (!b || b.hidden || !g) return; const w = (this.sw ||= b.offsetWidth), hh = (this.sh ||= b.offsetHeight); this.su = (this.su || 0) + dt; const D = this.sayAt; if (D) _a.set(D.x, 2.3, D.z - 0.6); else _a.set(g.x, 2.35 - (g.ch.bow || 0) * 0.6, g.z); S.engine.project(_a, S.camera, _p); if (D) this.su = Math.min(this.su, 0.2) + 0.02 * Math.sin(this.raw * 5); // 门口那句跟着呼噜一胀一缩
     const x = clamp(_p.x + w * 0.24, w / 2 + 10, W - w / 2 - 10), y = Math.max(hh + H * 0.08, _p.y - 8); b.style.setProperty('--tx', clamp(_p.x - x + w / 2, 26, w - 26).toFixed(0) + 'px'); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${easeOutBack(clamp(this.su / 0.2, 0, 1)).toFixed(3)})`;
   }
 

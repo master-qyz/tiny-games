@@ -12,7 +12,7 @@ import { makeRig } from '../../art/rigs.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { LEVEL, seaOf } from '../mods/place/portSea.js';
-import { peek } from '../breakin/props.js';
+import { peek, still } from '../breakin/props.js';
 import { sound } from '../mods/place/kit.js';
 
 /** 时间表在 data/tune/heist.js 的 SHOW.port */
@@ -25,6 +25,7 @@ const long = (W) => W.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - W[i - 1][0]
 export default class PortShow {
   /** mode: 'full' | 'short' | null（调试：直接是演完的样子） */
   constructor(S, mode) {
+    if (mode === 'full' && still()) mode = 'short'; // 怕晃的人头一回也只看短的
     this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.rt = 0; this.done = {}; this.bell = 0; this.over = false; this.tail = 0; const f = (this.f = S.grid.front), v = S.grid.van, Q = (this.q = seaOf(S.grid)); this.M = S.mods.list.find((m) => m.id === 'place/port') || null;
     this.road = (Q.north + Q.za) / 2; this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const rig = (this.rig = makeRig('boat')); S.scene.add(rig.root); S.rf.hide.push(rig.root); rig.cover?.(0); this.men = []; this.sail = 99; // sail：下水以后漂了几秒
     if (!mode) { this.finish(true); return; }

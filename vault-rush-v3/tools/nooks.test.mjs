@@ -4,17 +4,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { engine } from './sim/haul.mjs';
 
-const { MAPS, Grid, build, compose, planLevel, FURN, dealt } = await engine(), { NOOKS, HOST } = await import('../src/data/nooks.js'), { NOOK } = await import('../src/data/tune/rooms.js'), { LOOT } = await import('../src/data/loot.js');
+const { MAPS, Grid, build, compose, planLevel, FURN, dealt } = await engine(), { NOOKS, HOST, ALIAS, kindOf } = await import('../src/data/nooks.js'), { NOOK } = await import('../src/data/tune/rooms.js'), { LOOT } = await import('../src/data/loot.js');
 const BANKS = Object.keys(NOOK.deal), N = 24, night = (id, seed, o = {}) => { const hand = build(id, { seed, ...o }), G = new Grid(compose(MAPS[id], hand)), P = planLevel(G, FURN); return { hand, G, P, pts: [...P.loot.filter((l) => l.kind !== 'relic').map((l) => ({ k: l.kind, x: l.x, z: l.z })), ...P.nooks.map((l) => ({ k: '零碎 ' + l.kind, x: l.x, z: l.z, u: l }))] }; };
 const ALL = Object.fromEntries(BANKS.map((id) => [id, Array.from({ length: N }, (_, i) => night(id, i * 7919 + 1, { tier: 1 + (i % 3) }))])), each = (f) => { for (const id of BANKS) ALL[id].forEach((w, i) => f(id, w, i)); };
 
 test('底表：每一级都装着认得的货，进背包的真进得了，字两种语言都有', () => {
-  for (const [k, K] of Object.entries(NOOKS)) { for (let lv = K.lv[0]; lv <= K.lv[1]; lv++) { assert.ok(K.give[lv], `${k} 缺 ${lv} 级`); for (const t of K.give[lv].split(' ')) for (const q of t.split('+')) { const type = q.match(/^[a-z]+/)[0]; assert.ok(LOOT[type], `${k}: ${q}`); assert.equal(!LOOT[type].bag, !!K.hand, `${k}: ${q}`); } } assert.ok(['tap', 'hold'].includes(K.act)); if (K.loud) assert.ok(NOOK.loud[k] > 0, k); }
-  for (const h in HOST) { assert.ok(FURN[h] || h === 'plant', h); for (const k of HOST[h].k) assert.ok(NOOKS[k] && !(NOOKS[k].free && k !== 'brief'), `${h}: ${k}`); }
+  const all = [...Object.entries(NOOKS), ...Object.keys(ALIAS).flatMap((p) => Object.keys(ALIAS[p]).map((k) => [`${p}/${k}`, kindOf(k, p)]))];
+  for (const [k, K] of all) { for (let lv = K.lv[0]; lv <= K.lv[1]; lv++) { assert.ok(K.give[lv], `${k} 缺 ${lv} 级`); for (const t of K.give[lv].split(' ')) for (const q of t.split('+')) { const type = q.match(/^[a-z]+/)[0]; assert.ok(LOOT[type], `${k}: ${q}`); assert.equal(!LOOT[type].bag, !!K.hand, `${k}: ${q}`); } } assert.ok(['tap', 'hold'].includes(K.act)); if (K.loud) assert.ok(NOOK.loud[k] > 0, k); }
+  for (const h in HOST) { assert.ok(FURN[h] || h === 'plant', h); for (const k of HOST[h].k) assert.ok(NOOKS[k] && !(NOOKS[k].free && !['brief', 'crab', 'bag'].includes(k)), `${h}: ${k}`); }
   const src = readFileSync(new URL('../src/data/nooks.js', import.meta.url), 'utf8'); for (const m of src.matchAll(/L\('([^']*)', '([^']*)'\)/g)) { assert.match(m[1], /[\u4e00-\u9fff]/); assert.match(m[2], /^[\x20-\x7e]+$/); }
 });
 test('每晚几处：一家比一家多，信用社翻了一倍，至少十种花样', () => {
-  const least = { corner: 23, savings: 32, jewel: 35, central: 39, museum: 36, reserve: 46 };
+  const least = { corner: 23, savings: 32, jewel: 35, central: 39, museum: 36, reserve: 46, mansion: 26, mint: 28, port: 26 };
   each((id, w) => { const n = w.P.nooks.length, [a, b] = NOOK.deal[id].n; assert.ok(n >= a - 1 && n <= b, `${id} 只有 ${n} 处零碎`); assert.ok(w.pts.length >= least[id], `${id} 只有 ${w.pts.length} 处`); assert.ok(new Set(w.P.nooks.map((u) => u.kind)).size >= Math.min(8, n * .6), id); });
 });
 test('铺得开：任意两处至少 1.6 米，同一种隔得更远；地图四角都有', () => {
@@ -32,7 +33,7 @@ test('每一处都够得着：照游戏里的规矩（1.2 米内、靠墙的只�
 test('不挡道：挡路的几种不压门洞、机关、人站的地方；单放的离巡逻线、警铃按钮都有空', () => {
   const seg = (x, z, a, b) => { const l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (l || 1))); return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1])); };
   each((id, { hand }, i) => { const M = MAPS[id]; for (const n of hand.nooks) if (n.on == null) {
-    const at = `${id} #${i} ${n.kind} ${n.cx},${n.cz}`, foot = !!NOOKS[n.kind].foot; assert.ok(Math.hypot(n.cx - M.alarm[0], n.cz - M.alarm[1]) >= NOOK.alarm, at + ' 贴着警铃');
+    const at = `${id} #${i} ${n.kind} ${n.cx},${n.cz}`, foot = !!NOOKS[n.kind].foot; if (M.alarm) assert.ok(Math.hypot(n.cx - M.alarm[0], n.cz - M.alarm[1]) >= NOOK.alarm, at + ' 贴着警铃'); // 印钞厂没有警铃
     for (const l of M.patrol || []) for (let k = 0; k < l.length; k++) assert.ok(seg(n.cx, n.cz, l[k], l[(k + 1) % l.length]) > (foot ? .42 : .12), at + ' 在巡逻线上');
     for (const r of M.rooms) for (const d of r.doors) { const ns = d.side === 'N' || d.side === 'S', x = d.at[0] + (ns ? (d.n - 1) / 2 : 0), z = d.at[1] + (ns ? 0 : (d.n - 1) / 2); assert.ok(Math.hypot(n.cx - x, n.cz - z) > .55 + (foot ? .3 : 0), at + ' 堵着门'); }
     if (foot) for (const p of M.people) for (const q of [p.at, p.hide]) if (q) assert.ok(Math.hypot(q[0] - n.cx, q[1] - n.cz) > .35, at + ' 压着人站的地方');
@@ -42,9 +43,17 @@ test('撒在地上的钱：进门那一刻脚边没有，得自己跑过去；�
   const { nookModel } = await import('../src/art/nooks.js'), S = nookModel('spill', {}).slots; let n = 0, all = 0;
   each((id, { G, P }, i) => { if (!MAPS[id].nooks.some((q) => q[0] === 'spill')) return; all++; let hall = 0; for (const u of P.nooks) if (u.kind === 'spill') { hall += !u.room; const s = Math.sin(u.yaw), c = Math.cos(u.yaw); for (const q of S) { const x = u.x + q.x * c + q.z * s, z = u.z - q.x * s + q.z * c, d = Math.hypot(x - G.front.x, z - Math.max(G.front.z, Math.min(G.front.z + 2.6, z))); assert.ok(d > 1.25, `${id} #${i} 进门就踩着钱：${d.toFixed(2)}m`); assert.ok(!G.solids.some((b) => b.on !== false && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1), `${id} #${i} 有一捆压在家具里`); } } if (hall) n++; }); assert.ok(n >= all * .9, `${n}/${all} 晚大厅里有`);
 });
+test('不挡三处特殊地点自己的玩法：套娃柜一圈、床两边、传送带、红钮、道杆、落箱区、操作台、舱单牌、六只箱子跟前', () => {
+  const box = (n, x0, z0, x1, z1) => Math.hypot(Math.max(x0 - n.cx, 0, n.cx - x1), Math.max(z0 - n.cz, 0, n.cz - z1)) * 2, far = (n, p, m, at, what) => assert.ok(Math.hypot(n.cx - p[0], n.cz - p[1]) * 2 >= m, `${at} 离${what}只有 ${(Math.hypot(n.cx - p[0], n.cz - p[1]) * 2).toFixed(2)} 米`), low = new Set(['spill', 'coin']);
+  each((id, { hand }, i) => { const M = MAPS[id]; for (const n of hand.nooks) { const at = `${id} #${i} ${n.kind} ${n.cx},${n.cz}`;
+    if (M.doll) far(n, M.doll.at, 2.2, at, '套娃柜'); if (M.bed && n.on == null) assert.ok(box(n, M.bed[0] - .65, M.bed[1] - .75, M.bed[0] + .65, M.bed[1] + .75) >= .9, at + ' 挤在床边，主人下不来');
+    if (M.belt) { const [a, b] = M.belt.path; if (!low.has(n.kind)) assert.ok(box(n, a[0], b[1], a[0], a[1]) >= M.belt.w / 2 + .55, at + ' 挡着传送带'); far(n, M.belt.end, 1.9, at, '出钱口'); far(n, M.belt.lever, low.has(n.kind) ? 1.6 : 2, at, '道杆'); far(n, M.press.stop, 1.8, at, '红钮'); for (const r of M.rolls) far(n, r, 1.1, at, '纸卷'); }
+    if (M.crane) { const [x, z] = M.crane.drop; assert.ok(box(n, x - 1.6, z - .6, x + 1, z + .6) >= .5, at + ' 在落箱区里'); far(n, M.crane.cab, 1.7, at, '操作台'); far(n, M.board, 1.5, at, '舱单牌'); for (const b of M.boxes) if (n.on == null) assert.ok(box(n, b.at[0] - 1.225, b.at[1] - .575, b.at[0] + 1.225, b.at[1] + .575) >= .3, `${at} 压在 ${b.no} 号箱子底下`); }
+  } });
+});
 test('同一个种子同一批，换个种子就换一批；不动别的牌', () => {
   for (const id of BANKS) { const a = build(id, { seed: 5 }), b = build(id, { seed: 5 }), c = build(id, { seed: 6 }); assert.deepEqual(a.nooks, b.nooks); assert.notDeepEqual(a.nooks, c.nooks); assert.ok(a.items.every((i) => !NOOKS[i.type])); assert.ok(a.total > 0); }
-  for (const id of ['casino', 'mansion', 'mint', 'port']) if (MAPS[id]) assert.deepEqual(build(id, { seed: 3 }).nooks, [], id);
+  assert.deepEqual(build('casino', { seed: 3 }).nooks, []); // 赌场 26 处够了，没有零碎
 });
 test('第一单：每次都是同一批，没有一拿就响的、没有要按住的、没有抢教学箭头的散金条', () => {
   const a = build('corner', { seed: 1, plan: { fixed: 'first' } }), b = build('corner', { seed: 99, plan: { fixed: 'first' } }); assert.deepEqual(a.nooks, b.nooks); assert.ok(a.nooks.length >= 10, `只有 ${a.nooks.length}`); for (const n of a.nooks) assert.ok(!NOOKS[n.kind].loud && !NOOKS[n.kind].hand && NOOKS[n.kind].act === 'tap', n.kind);
@@ -57,6 +66,6 @@ test('模型：每种都有，两副样子不一样，露着的货有地方摆�
   const { nookModel } = await import('../src/art/nooks.js'), { toyTier } = await import('../src/art/toyShader.js'), was = { ...toyTier };
   try { for (const [hi, lod] of [[true, 1], [false, .75], [false, .5]]) { toyTier.hi = hi; toyTier.lod = lod; for (const k in NOOKS) {
     const m = nookModel(k, { skin: 1 }), snap = () => { const o = []; m.o.updateMatrixWorld(true); m.o.traverse((q) => { if (q.isMesh) o.push(q.visible, ...q.matrixWorld.elements.map((e) => +e.toFixed(3))); }); return o.join(); }, tri = () => { let t = 0; m.o.traverseVisible((q) => { if (q.isMesh) t += q.geometry.index.count / 3; }); return t; }; assert.ok(m.slots.length, k); if (NOOKS[k].lie) continue;
-    m.pose(0, 0); const a = snap(), ta = tri(); m.pose(1, 0); const b = snap(), tb = tri(); if (!['heap', 'vend'].includes(k)) assert.notEqual(a, b, k + ' 拿空了看不出来'); assert.ok(Math.max(ta, tb) <= 500, `${k} ${ta}/${tb} 面`);
+    m.pose(0, 0); const a = snap(), ta = tri(); m.pose(1, 0); const b = snap(), tb = tri(); if (!['heap', 'vend'].includes(k)) assert.notEqual(a, b, k + ' 拿空了看不出来'); assert.ok(Math.max(ta, tb) <= (['jbox', 'wage', 'sheet', 'ring', 'crab'].includes(k) ? 300 : 500), `${k} ${ta}/${tb} 面`);
   } } } finally { Object.assign(toyTier, was); }
 });

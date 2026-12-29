@@ -33,11 +33,11 @@ const worthOf = (items) => items.reduce((a, [t, n]) => a + LOOT[t].value * n, 0)
 export const nookSides = (q) => [[q.x + Math.sin(q.yaw) * q.reach, q.z + Math.cos(q.yaw) * q.reach], ...(q.round ? [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, c]) => [q.x + a * q.reach, q.z + c * q.reach]) : [])];
 /** 哪间房。和 rooms/areas.js 一样按格子框算 */
 const roomsOf = (G, map) => { const R = map.rooms.filter((q) => q.r).map((q) => ({ id: q.id, x0: G.X(q.r[0]) - 1, z0: G.Z(q.r[1]) - 1, x1: G.X(q.r[2]) + 1, z1: G.Z(q.r[3]) + 1 })); return { at: (x, z) => R.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)?.id ?? null }; };
-/** 一家的货：[[{ type, n, v, d 离车尾几米, x, z, room, name, stand 站在哪几个地方拿 }…] …]，一副牌一份；没有发牌的图只有一份。ready = { G, P } 已经摆好的一副 */
+/** 一家的货：[[{ type, n, v, d 离车尾几米, x, z, room, name, stand 站在哪几个地方拿 }…] …]，一副牌一份；没有零碎的赌场只有一份。ready = { G, P } 已经摆好的一副 */
 export async function units(place, hands = 24, ready = null) {
-  const { Grid, planLevel, FURN, MAPS, build, compose } = await engine(), map = MAPS[place], dealt = map.rooms.some((r) => r.spots), out = [];
-  for (let k = 0; k < (dealt ? hands : 1); k++) {
-    const G = ready?.G || new Grid(dealt ? compose(map, build(place, { seed: k * 7919 + 1 })) : map), { loot, nooks } = ready?.P || planLevel(G, FURN), S = roomsOf(G, map), van = { x: G.van.x, z: G.van.rear + 1.4 };
+  const { Grid, planLevel, FURN, MAPS, build, compose } = await engine(), map = MAPS[place], dealt = map.rooms.some((r) => r.spots), odd = !dealt && !!map.nooks, out = []; // odd：特殊地点，货照地图写的件数，每晚只有零碎在变
+  for (let k = 0; k < (dealt || odd ? hands : 1); k++) {
+    const G = ready?.G || new Grid(dealt || odd ? compose(map, { ...build(place, { seed: k * 7919 + 1 }), ...(odd && { items: [] }) }) : map), { loot, nooks } = ready?.P || planLevel(G, FURN), S = roomsOf(G, map), van = { x: G.van.x, z: G.van.rear + 1.4 };
     for (const s of G.solids) if (s.tag === 'gate') s.on = false;                    // 闸门总归要钻开
     const at = (f, x, z, near) => { const n = G.node(f.nav, x, z); return n < 0 || f[n] >= 1e9 || Math.hypot(G.nodeX(f.nav, n) - x, G.nodeZ(f.nav, n) - z) > near ? Infinity : f[n] / 10; };
     const F = {}, dist = (l) => { const r = BIG[l.kind] || (l.kind === 'art' ? .6 : .42), f = (F[r] ||= G.distField(van.x, van.z, r)); if (BIG[l.kind]) return at(f, l.x, l.z, .8); const dep = reachOf(l); return Math.min(...sides(l).map(([a, c]) => at(f, l.x + a * dep, l.z + c * dep, .6))); };
@@ -92,6 +92,9 @@ export function haul(place, list, g) {
   let room = cap - jack.slots * T, value = jack.value * p.trophyMul * T; got.sort((a, b) => b[0] / b[1] - a[0] / a[1]); for (const [w, s] of got) if (s <= room + 1e-9) { room -= s; value += w; }
   return { value, slots: all, cap, ratio: all / cap, spots: seen.size, pieces };
 }
+
+/** 特殊地点的地形不像银行绕，实战系数取 1；豪宅看天色，平均走快三成，又没有镇店货，那三格按钞票算。f 跑的时候换上这套数，跑完还回去；银行原样跑 */
+export async function asSim(place, f) { const p = placeOf(place), was = { ...p }; if (p.kind === 'special') { p.rank = 0; if (place === 'mansion') { p.time = Math.round(p.time / 1.3); p.trophyMul = .37; } } try { return await f(); } finally { Object.assign(p, was); } }
 
 // —— 3. 换成 ECO.base
 const GAIN = 1.12, ROAD = .93;                                                      // 铃响后加价带来的平均抬升；路上掉的

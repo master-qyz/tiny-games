@@ -119,7 +119,7 @@ const dealt = (map) => !!map?.rooms?.some((r) => r.spots), sumOf = (items) => it
  */
 export function build(place, { plan = {}, seed = 1, night = 'plain', last = null, lastCut = null, relic = null, tier = 1, slots = 0, map = MAPS[place] } = {}) {
   if (!map) return { seed, night: 'plain', rooms: [], items: [], trophyRoom: null, locks: [], relicRoom: null, cutOrder: [], nooks: [], total: 0 };
-  if (!dealt(map)) return still(map, { plan, seed, lastCut, slots });
+  if (!dealt(map)) return still(place, map, { plan, seed, lastCut, slots });
   if (!nightsOf(place).includes(night)) night = 'plain';
   const d = dealRooms({ id: place, map, seed, night, lastJack: last, badOk: plan.badOk ?? (tier > 1 ? 'EWM' : ''), locks: plan.locks ?? 0, fakes: !!plan.on?.includes('fakeart'), jackOff: !!plan.jackOff, jackAt: plan.jackAt || null, must: plan.must || null, relic, fixed: plan.fixed === 'first' ? FIRST : null });
   const items = [...map.loot.map((l) => item(l, null, map)), ...d.rooms.flatMap((r) => r.loot.map((l) => item(l, r.id, map)))];
@@ -128,21 +128,22 @@ export function build(place, { plan = {}, seed = 1, night = 'plain', last = null
 }
 const ids = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 /** 不发牌的图：货照地图摆。件数先按车位涨（data/special.js 的 stock），再乘今晚肥瘦（plan.fat / thin 是房间 id）；plan.spot = [cx, cz] 是今晚镇店货摆哪 */
-function still(map, { plan, seed, lastCut, slots }) {
+function still(place, map, { plan, seed, lastCut, slots }) {
   const rooms = map.rooms || [], fat = ids(plan.fat), thin = ids(plan.thin), inside = (cx, cz) => rooms.find(({ r }) => cx > r[0] - 1 && cx < r[2] + 1 && cz > r[1] - 1 && cz < r[3] + 1)?.id ?? null;
   const items = map.loot.map((l) => {
     const m = l[0] === 'trophy' && plan.spot ? [l[0], plan.spot[0], plan.spot[1], ...l.slice(3)] : l, i = item(m, inside(m[1], m[2]), map), most = MAXN[i.type]; if (!most) return i;
     const k = fat.includes(i.room) ? SPECIAL.fat : thin.includes(i.room) ? SPECIAL.thin : 1, one = i.value / i.n, n = Math.max(1, Math.min(Math.max(i.n, most), Math.round(stock(i.type, i.n, slots) * k))); return { ...i, n, value: Math.round(one * n) };
   });
-  return {
+  const hand = {
     seed, night: 'plain', items, trophyRoom: null, locks: [], relicRoom: null, cutOrder: cutOrder(map, plan, lastCut), nooks: [], total: sumOf(items),
     rooms: rooms.map((r) => { const own = items.filter((i) => i.room === r.id), q = { id: r.id, card: null, theme: null, loot: own.map((i) => [i.type, i.cx, i.cz, i.yaw, { n: i.n }]), props: [], hints: [], trap: false, key: false, nap: false, budget: 0, sum: sumOf(own) }; q.hints = r.hints || hintsOf(q, false); return q; }),
   };
+  hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(seed ^ 0x3c6ef372)); return hand; // 零碎每晚都换；赌场在 tune 里没有那一行，永远是空的
 }
 /** 地图 + 今晚的牌 = 一张老格式的地图，Level / planLevel / 布局检查脚本都直接吃它。没用上牌的字段原样留着 */
 export function compose(map, hand) {
   if (!map || !hand) return map;
-  if (!dealt(map)) return { ...map, loot: map.loot.map((l, k) => { const i = hand.items[k]; return !i ? l : [l[0], i.cx, i.cz, l[3], COUNT[l[0]] ? { ...l[4], n: i.n } : l[4]]; }) };
+  if (!dealt(map)) return { ...map, loot: map.loot.map((l, k) => { const i = hand.items[k]; return !i ? l : [l[0], i.cx, i.cz, l[3], COUNT[l[0]] ? { ...l[4], n: i.n } : l[4]]; }), nooks: hand.nooks || [] };
   return { ...map, loot: [...map.loot, ...hand.rooms.flatMap((r) => r.loot)], props: [...map.props, ...map.rooms.flatMap((r, i) => [...(r.rest || []), ...hand.rooms[i].props])], nooks: hand.nooks || [] };
 }
 

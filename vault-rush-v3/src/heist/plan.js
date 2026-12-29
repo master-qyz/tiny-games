@@ -1,7 +1,7 @@
 // 摆放方案：把地图里的货物、家具算成确切的坐标、朝向和碰撞盒。纯逻辑，不碰模型。
 // level.js 照着它建模，tools/map/audit.mjs 照着它体检（两边走的是同一段代码，体检过的就是玩家走的）。
 
-import { NOOKS, HOST, DEEP } from '../data/nooks.js';
+import { HOST, DEEP, kindOf } from '../data/nooks.js';
 import { TRUCK, NOOK } from '../data/tune/rooms.js';
 
 /** 货物容器：[左右宽, 进深, 高, 靠墙时要不要自动贴墙] */
@@ -84,7 +84,7 @@ export function planLevel(G, FURN, { taken = false } = {}) {
 /** 零碎落位：家具带的跟着家具走（家具会自动贴墙），单独摆的照地图写的；挡路的几种加碰撞盒 */
 function nookPlan(G, list, host, mark) {
   return (list || []).filter((q) => q.items).map((q) => {
-    const K = NOOKS[q.kind], p = q.on == null ? null : host[q.on], h = p && HOST[p.id], yaw = p ? p.yaw : (q.r * Math.PI) / 2, s = Math.sin(yaw), c = Math.cos(yaw), it = { ...q, on: p?.id ?? null, yaw, name: K.name, back: !!K.back, round: !!K.round, hand: !!K.hand, solid: null, sec: (K.act === 'hold' ? NOOK.sec[q.kind] ?? NOOK.sec.hold : NOOK.sec.tap) + q.items.reduce((a, [t, n]) => a + n * (t === 'cash' ? NOOK.each : NOOK.dear), 0) };
+    const K = kindOf(q.kind, q.as), p = q.on == null ? null : host[q.on], h = p && HOST[p.id], yaw = p ? p.yaw : (q.r * Math.PI) / 2, s = Math.sin(yaw), c = Math.cos(yaw), it = { ...q, on: p?.id ?? null, yaw, name: K.name, back: !!K.back, round: !!K.round, hand: !!K.hand, solid: null, sec: (K.act === 'hold' ? NOOK.sec[q.kind] ?? NOOK.sec.hold : NOOK.sec.tap) + q.items.reduce((a, [t, n]) => a + n * (t === 'cash' ? NOOK.each : NOOK.dear), 0) };
     it.x = p ? p.x + h.x * c + h.z * s : G.X(q.cx); it.z = p ? p.z - h.x * s + h.z * c : G.Z(q.cz); it.y = h ? h.y : 0; it.reach = p ? Math.max(NOOK.reach.free, p.d / 2 - (K.back ? h.z : 0) + .45) : NOOK.reach.free + (K.foot ? .2 : 0);
     const b = !p && DEEP[q.kind] && behind(G, it.x, it.z, yaw, DEEP[q.kind] * 2); if (b) { it.x += b.bx * (b.gap - .01); it.z += b.bz * (b.gap - .01); }
     if (!p && K.foot) { it.solid = solid(G, it.x, it.z, yaw, ...K.foot, { id: 'nook' }); mark(it.x, it.z, [.3, .3]); } else if (!p && q.kind === 'frame') mark(it.x, it.z, [.4, .3]); return it;

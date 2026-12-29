@@ -2,12 +2,14 @@
 // 用法：node tools/sim/spots.mjs                 点位表（三档各 40 副牌）+ 三种人的收入表（各 24 副）
 //       node tools/sim/spots.mjs --hands=8 --only=corner,savings   少跑几副、只看几家
 //       node tools/sim/spots.mjs --list=corner:7   把一副牌的每一处列出来
+//       node tools/sim/spots.mjs --only=mansion,mint,port   三处特殊地点（赌场另有 casino.mjs）。它们没有档位，按能去的头一章和最后一章各算一遍；豪宅的钞票垛是替套娃柜占位置的，码头的六只集装箱不算在内
 import { LOOT } from '../../src/data/loot.js';
 import { GEAR } from '../../src/data/gear.js';
 import { TIER_RULES } from '../../src/data/chapters.js';
 import { banks, placeOf } from '../../src/data/places.js';
 import { fairGear, mult } from '../../src/game/eco.js';
-import { engine, units, haul } from './haul.mjs';
+import { nightOf } from '../../src/game/special.js';
+import { engine, units, haul, asSim } from './haul.mjs';
 import { pathToFileURL } from 'node:url';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -15,9 +17,12 @@ const V = 4.8, FAR = 1e9, IN_BAG = new Set(['cash', 'small', 'jewel', 'nook']), 
 /** 哪一档的牌：第一档没有锁、没有坏牌；二档起有锁和坏牌，珠宝行还有假画 */
 const planOf = (place, tier) => (tier < 2 ? { locks: 0, badOk: '' } : { locks: 2, badOk: 'EWM', on: TIER_RULES[place].slice(0, tier - 1) });
 
+const odd = (place) => placeOf(place).kind === 'special', six = (place) => Math.min(6, placeOf(place).chapter), CH = { mansion: [3, 6], mint: [6], port: [6] }; // 特殊地点：第几章去得了
+/** 特殊地点没有档位和牌：今晚肥瘦、镇店货摆哪由种子定，架子上的件数跟着车位走 */
+const tonight = (place, seed, ch) => ({ seed, plan: nightOf(place, { special: { done: { [place]: 1 } } }, seed), slots: GEAR.cargo.eff.vanSlots[fairGear(ch).cargo] });
 /** 一副牌铺开：每处 { kind, type, n, v 一件多少钱, x, z, room, d 离车尾几米, acc 站在哪拿 } */
-export async function board(place, seed, tier = 1, plan = {}) {
-  const { Grid, planLevel, FURN, MAPS, build, compose } = await engine(), map = MAPS[place], hand = build(place, { seed, tier, plan: { ...planOf(place, tier), ...plan } }), G = new Grid(compose(map, hand)), P = planLevel(G, FURN);
+export async function board(place, seed, tier = 1, plan = {}, ch = six(place)) {
+  const { Grid, planLevel, FURN, MAPS, build, compose } = await engine(), map = MAPS[place], hand = build(place, odd(place) ? tonight(place, seed, ch) : { seed, tier, plan: { ...planOf(place, tier), ...plan } }), G = new Grid(compose(map, hand)), P = planLevel(G, FURN);
   for (const s of G.solids) if (s.tag === 'gate') s.on = false;
   const van = { x: G.van.x, z: G.van.rear + 1.4 }, U = (await units(place, 1, { G, map, P }))[0], from = G.distField(van.x, van.z, .42);
   const at = (f, x, z) => { const n = G.node(f.nav, x, z); return n < 0 || f[n] >= FAR || Math.hypot(G.nodeX(f.nav, n) - x, G.nodeZ(f.nav, n) - z) > .8 ? Infinity : f[n] / 10; };
@@ -68,21 +73,22 @@ function walk(place, B, g, lam) {
 }
 const avg = (l, f) => l.reduce((a, x) => a + f(x), 0) / l.length;
 /** 三种人在一家各搬 hands 副，返回平均底价和处数、件数 */
-export async function crowd(place, hands, ch = placeOf(place).chapter) {
-  const g = fairGear(ch), Bs = []; for (let k = 0; k < hands; k++) Bs.push(await board(place, k * 7919 + 1, 1)); const T = LOOT.trophy.value * placeOf(place).trophyMul * .75, sum = (R) => ({ v: avg(R, (r) => r.value) + T, spots: avg(R, (r) => r.spots), pieces: avg(R, (r) => r.pieces) });
+export const crowd = (place, hands, ch = six(place)) => asSim(place, () => three(place, hands, ch));
+async function three(place, hands, ch) {
+  const g = fairGear(ch), Bs = []; for (let k = 0; k < hands; k++) Bs.push(await board(place, k * 7919 + 1, 1, {}, ch)); const T = LOOT.trophy.value * placeOf(place).trophyMul * .75, sum = (R) => ({ v: avg(R, (r) => r.value) + T, spots: avg(R, (r) => r.spots), pieces: avg(R, (r) => r.pieces) });
   const wild = sum(Bs.map((B) => walk(place, B, g, null))), H = Bs.map((B) => haul(place, B.spots, g)), mid = avg(H, (h) => h.value); let wise = null;
   for (const lam of [0, 500, 1000, 1500, 2200]) { const r = sum(Bs.map((B) => walk(place, B, g, lam))); if (!wise || r.v > wise.v) wise = { ...r, lam }; }
   return { wild, mid: { v: mid, spots: avg(H, (h) => h.spots), pieces: avg(H, (h) => h.pieces) }, wise, k: mult(place, 1, ch) };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  const only = arg('only', '').split(',').filter(Boolean), list = banks().filter((p) => !only.length || only.includes(p.id)), hands = +arg('hands', 40), H2 = +arg('crowd', Math.min(24, hands)), f1 = (n) => n.toFixed(1), one = arg('list');
+  const only = arg('only', '').split(',').filter(Boolean), list = (only.length ? only.map(placeOf) : banks()).filter((p) => p.kind !== 'special' || CH[p.id]), hands = +arg('hands', 40), H2 = +arg('crowd', Math.min(24, hands)), f1 = (n) => n.toFixed(1), one = arg('list');
   if (one) { const [id, seed] = one.split(':'), B = await board(id, +seed || 1); for (const s of B.spots.sort((a, b) => a.d - b.d)) console.log(`${String(s.name).padEnd(6)} ${s.room || '大厅'}  离车 ${f1(s.d ?? -1)} 米  ${s.type === 'nook' ? s.items.map((i) => i.join('×')).join(' ') : s.type + '×' + s.n}  底价 ${Math.round(s.v * s.n)}  @${f1(B.G.CX(s.x))},${f1(B.G.CZ(s.z))}`); process.exit(0); }
   console.log(`| 银行 | 档 | 点位 | 小/中/大 | 其中零碎 | 种类 | 总件数 | 全场底价 | 离车近–远 | 最近两处 | 平均间距 | 占几块 | 四角 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|`);
-  for (const p of list) for (const tier of [1, 2, 3]) {
-    const M = []; for (let k = 0; k < hands; k++) M.push(measure(await board(p.id, k * 7919 + 1, tier))); const r = (f) => `${Math.min(...M.map(f))}–${Math.max(...M.map(f))}`;
-    console.log(`| ${p.name} | ${tier} | ${f1(avg(M, (m) => m.n))}（${r((m) => m.n)}） | ${f1(avg(M, (m) => m.small))}/${f1(avg(M, (m) => m.mid))}/${f1(avg(M, (m) => m.big))} | ${f1(avg(M, (m) => m.nooks))} | ${f1(avg(M, (m) => m.kinds))} | ${Math.round(avg(M, (m) => m.pieces))} | ${Math.round(avg(M, (m) => m.total))} | ${f1(avg(M, (m) => m.dMin))}–${f1(avg(M, (m) => m.dMax))} | ${f1(Math.min(...M.map((m) => m.gap)))} | ${f1(avg(M, (m) => m.gapAvg))} | ${f1(avg(M, (m) => m.areas))} | ${f1(avg(M, (m) => m.corners))} |`);
+  for (const p of list) for (const tier of CH[p.id] || [1, 2, 3]) {
+    const M = []; for (let k = 0; k < hands; k++) M.push(measure(await board(p.id, k * 7919 + 1, tier, {}, CH[p.id] ? tier : undefined))); const r = (f) => `${Math.min(...M.map(f))}–${Math.max(...M.map(f))}`;
+    console.log(`| ${p.name} | ${CH[p.id] ? `第 ${tier} 章` : tier} | ${f1(avg(M, (m) => m.n))}（${r((m) => m.n)}） | ${f1(avg(M, (m) => m.small))}/${f1(avg(M, (m) => m.mid))}/${f1(avg(M, (m) => m.big))} | ${f1(avg(M, (m) => m.nooks))} | ${f1(avg(M, (m) => m.kinds))} | ${Math.round(avg(M, (m) => m.pieces))} | ${Math.round(avg(M, (m) => m.total))} | ${f1(avg(M, (m) => m.dMin))}–${f1(avg(M, (m) => m.dMax))} | ${f1(Math.min(...M.map((m) => m.gap)))} | ${f1(avg(M, (m) => m.gapAvg))} | ${f1(avg(M, (m) => m.areas))} | ${f1(avg(M, (m) => m.corners))} |`);
   }
   if (H2) { console.log(`\n| 银行（${H2} 副） | 见啥拿啥 | 普通人 | 会挑的 | 会挑比乱拿 | 一单几处（乱/普/挑） | 搬几件（乱/普/挑） |\n|---|---|---|---|---|---|---|`);
-    for (const p of list) { const c = await crowd(p.id, H2), $ = (r) => `${Math.round(r.v * c.k)}（底价 ${Math.round(r.v)}）`; console.log(`| ${p.name} | ${$(c.wild)} | ${$(c.mid)} | ${$(c.wise)} | +${Math.round((c.wise.v / c.wild.v - 1) * 100)}% | ${[c.wild, c.mid, c.wise].map((r) => f1(r.spots)).join(' / ')} | ${[c.wild, c.mid, c.wise].map((r) => Math.round(r.pieces)).join(' / ')} |`); } }
+    for (const p of list) for (const ch of CH[p.id] || [undefined]) { const c = await crowd(p.id, H2, ch), $ = (r) => `${Math.round(r.v * c.k)}（底价 ${Math.round(r.v)}）`; console.log(`| ${p.name}${ch ? ` 第 ${ch} 章` : ''} | ${$(c.wild)} | ${$(c.mid)} | ${$(c.wise)} | +${Math.round((c.wise.v / c.wild.v - 1) * 100)}% | ${[c.wild, c.mid, c.wise].map((r) => f1(r.spots)).join(' / ')} | ${[c.wild, c.mid, c.wise].map((r) => Math.round(r.pieces)).join(' / ')} |`); } }
 }

@@ -24,10 +24,10 @@ export const BUMP = {
   graze: .55,                           // 正着的分量不到总速度的几成 = 蹭着边走，只扬点灰、歪一下
   tired: [1, .75, .55, .4], rest: 1.4,  // 同一样东西连着撞，第几次打几折；歇几秒回一档
   soft: ['cash', 'gold', 'box', 'cart', 'case'], // 本来就是冲着它们跑过去拿东西的：跑着撞也只按走着撞算（空着手），不把人弹开；货车更轻
-  hold: .2, word: .9,                   // 顶着不动几秒换成撑墙的样子；两个大字之间至少隔几秒
+  hold: .2, word: .9, fresh: .85,                   // 顶着不动几秒换成撑墙的样子；两个大字之间至少隔几秒；走着撞的小字要分量到几成才冒（连着蹭同一样就不再冒）
   // 三档：走着撞、跑着撞、抱着扛着撞。flat 压扁几成；back 往后弹几米；lean 后仰几弧度；hop 蹦多高；t 反应几秒；eye 闭眼几秒；shake 镜头；stop 压扁了贴在上面几秒才弹开（只是样子，钟和脚步都不停）；obj 东西晃的倍数；ring 冲击环几米；star 几颗星；dust 几团灰；size 大字多大
   lv: [
-    { flat: .22, back: .13, lean: .2, hop: 0, t: .36, eye: .2, shake: .05, stop: .02, obj: .75, ring: .9, star: 0, dust: 3, size: 0 },
+    { flat: .29, back: .19, lean: .27, hop: .04, t: .42, eye: .24, shake: .08, stop: .04, obj: 1, ring: 1.3, star: 3, dust: 6, size: .62 }, // 走着撞是玩家最常碰上的一档，得一眼看出来；字小一号，同一样东西只有头一下冒
     { flat: .42, back: .36, lean: .5, hop: .13, t: .58, eye: .32, shake: .17, stop: .07, obj: 1.3, ring: 1.7, star: 5, dust: 7, size: 1 },
     { flat: .3, back: .22, lean: .34, hop: .05, t: .72, eye: .4, shake: .22, stop: .06, obj: 1.5, ring: 1.9, star: 3, dust: 9, size: 1 },
   ],
@@ -51,10 +51,10 @@ export const BUMPED = {
   dining: ['wood', .07, 'pens'], fireplace: ['stone', 0], winerack: ['glass', .08, 'glint'], barrel: ['wood', .12, 'water'], stopbtn: ['iron', .1], roll: ['cloth', .06, 'paper'], inkvat: ['iron', .08], drying: ['cloth', .15, 'paper'], lever: ['iron', .12], cab: ['iron', .06], board: ['wood', .18], drum: ['iron', .14], bollard: ['iron', .03], netpile: ['cloth', .13],
   tiger: ['iron', .08, 'glint'], cbox: ['iron', .02], press: ['iron', .03, 'paper'], bed: ['cloth', .06, 'puff'], glass0: ['glass', .05, 'glint'], glass1: ['glass', .05, 'glint'], glass2: ['glass', .05, 'glint'], catdoor: ['iron', .05, 'spark'], armored: ['iron', .03, 'spark'], bricks: ['stone', .03],
   stagetruck: ['iron', .04, 'spark'], floatcar: ['wood', .06, 'glint'],
-  plant: ['plant', .24, 'leaf'], lamp: ['iron', .3], barrier: ['iron', .17], rope: ['cloth', 0], cash: ['iron', .1, 'paper'], gold: ['iron', .06, 'glint'], box: ['iron', .05], safe: ['iron', .06], cart: ['iron', .13, 'paper'], case: ['glass', .08, 'glint'], trophy: ['stone', .05], tower: ['stone', .05], art: ['wood', .18], leaf: ['iron', 0], waitsign: ['wood', .2],
+  plant: ['plant', .24, 'leaf'], lamp: ['iron', .3], barrier: ['iron', .17], rope: ['cloth', 0], cash: ['iron', .1, 'paper'], gold: ['iron', .06, 'glint'], box: ['iron', .05], safe: ['iron', .06], cart: ['iron', .13, 'paper'], case: ['glass', .08, 'glint'], trophy: ['stone', .05], tower: ['stone', .05], art: ['wood', .18], leaf: ['iron', 0], waitsign: ['wood', .2], nook: ['wood', .1],
   '#wall': ['stone', 0], '#van': ['iron', .05], '#gate': ['iron', .06, 'spark'], '#shutter': ['iron', .08, 'spark'], '#lock': ['iron', .04, 'spark'], '#door': ['iron', .04], '#heavy': ['iron', .05], '#statue': ['iron', .03, 'spark'], '#low': ['iron', .12], '#doll': ['cloth', .1, 'puff'], '#prop': ['wood', .09],
 };
 /** 圆的东西不留看不见的方角：四角圆掉几米（heist/grid.js 的 c）。只会比原来好走 */
-export const BUMPCUT = { stand: .3, planter: .16, pillar: .1, security: .14, meeting: .42, rsofa: 1.25, table: .5, dining: .55, barrel: .38, stopbtn: .32, roll: .14, inkvat: .5, drum: .33, bollard: .24, netpile: .5, lamp: .16, plant: .25, wardrobe: .1, crates: .12, armchair: .06, nap: .06, sofa: .06, sculpture: .2, armor: .15, plinth: .1, tower: .12, trophy: .12, cooler: .06, crate: .06, barrier: .12, rope: .1, cage: .05, screen: .06, panel: .08, trolley: .08, cart: .08 };
+export const BUMPCUT = { stand: .3, planter: .16, pillar: .1, security: .14, meeting: .42, rsofa: 1.25, table: .5, dining: .55, barrel: .38, stopbtn: .32, roll: .14, inkvat: .5, drum: .33, bollard: .24, netpile: .5, lamp: .16, plant: .25, wardrobe: .1, crates: .12, armchair: .06, nap: .06, sofa: .06, sculpture: .2, armor: .15, plinth: .1, tower: .12, trophy: .12, cooler: .06, crate: .06, barrier: .12, rope: .1, cage: .05, screen: .06, panel: .08, trolley: .08, cart: .08, nook: .16 };
 /** 画出来比碰撞盒小的那一面收进来几米：[左, 右, 后, 前]，按家具自己的朝向 */
 export const BUMPTRIM = { crates: [0, 0, 0, .1], board: [0, 0, 0, .1] };

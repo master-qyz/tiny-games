@@ -34,7 +34,7 @@ export function gearPage(U) {
   return { title: L('装备', 'Gear'), sub: L('穿上就一直有用，不占格子', 'Always on. Takes no gadget slots'), body: [rank, hoodRow(U.S)?.el, ...groups.map((g) => group(g.name, NOTE[g.id], h('div.rows', rows.filter((_, i) => GEAR[CAT[i]].group === g.id))))], note: afford(U, CAT), start: () => pick(rows), sync() { rank.sync(U.state); for (const r of rows) r.sync(); } };
 }
 /** 仪表：车的五项，数从属性表来 */
-const SPEC = [[L('车位', 'Space'), 'vanSlots', (v) => String(Math.round(v)), (v) => (v - 6) / 47], [L('极速', 'Speed'), 'topSpeed', (v) => pct(v), (v) => (v - .7) / .7], [L('耐久', 'Armor'), 'armorHP', (v) => String(Math.round(v)), (v) => v / 320], [L('操控', 'Handling'), 'handling', (v) => pct(v), (v) => (v - .6) / 1.1], [L('氮气', 'Nitro'), 'nitroCap', (v) => pct(v), (v) => (v - .3) / 2.3]];
+const SPEC = [[L('车位', 'Van space'), 'vanSlots', (v) => String(Math.round(v)), (v) => (v - 6) / 47], [L('极速', 'Speed'), 'topSpeed', (v) => pct(v), (v) => (v - .7) / .7], [L('耐久', 'Armor'), 'armorHP', (v) => String(Math.round(v)), (v) => v / 320], [L('操控', 'Handling'), 'handling', (v) => pct(v), (v) => (v - .6) / 1.1], [L('氮气', 'Nitro'), 'nitroCap', (v) => pct(v), (v) => (v - .3) / 2.3]];
 export function vanPage(U) {
   const rows = VAN.map((id) => gearRow(U, id, { first: L('加装', 'Install'), verb: L('改装', 'Upgrade') })), rank = rankLine(L('车况', 'Van'), VAN_RANKS, VAN_COL, vanRank, vanLevels);
   const spec = SPEC.map(([n, k, f, u]) => { const b = bar(''), v = h('b.num'), el = h('div.spec', h('span', n), v, b); el.sync = (s) => { v.textContent = f(s[k]); b.set(clamp(u(s[k]), .04, 1)); }; return el; });

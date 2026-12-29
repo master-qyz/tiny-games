@@ -55,6 +55,14 @@ test('鼠标：离车厢口 1 米以内都套住；指着保安就是保安；�
   const men = [{ x: 4, z: -3 }]; for (let a = 0; a < 6.28; a += 0.5) assert.equal(pick(stage({ by: 'mouse', men, cursor: [Math.sin(a), HOOP.z + Math.cos(a)] }))?.kind, 'van', a.toFixed(1)); assert.equal(pick(stage({ by: 'mouse', men, cursor: [0, HOOP.z, HOOP.y] })).kind, 'van', '指着车厢口本身');
   assert.equal(pick(stage({ by: 'mouse', men, cursor: [4.4, -3.4] })).kind, 'cop'); assert.equal(pick(stage({ by: 'mouse', men, cursor: [-4, 2] })), null);
 });
+test('按下去那一刻亮着谁的金圈，点一下就是谁：手指还按着的时候方向乱推、光标滑开、跑远一点都不换', () => {
+  const men = [{ x: -4, z: 0, state: 'chase' }], S = stage({ men, move: [0, 1] }), A = new Aim(S), go = (dt = 1 / 60) => A.pick(spec(), O(S), 0.1, dt, true); assert.equal(A.pick(spec(), O(S), 0, 1, false).kind, 'van'); A.swear();
+  S.input.move.x = -1; S.input.move.y = 0; assert.equal(go().kind, 'van', '往左抖了一下，还是车厢'); S.player.pos.z = TOSS.more * 7 + 7 + TOSS.pad - 8 + TOSS.slack - 0.2; assert.ok(go().ok || A.goal.need > 0, '答应了的，多跑出一米多也够得着'); S.player.pos.z = 0;
+  assert.equal(go(TOSS.vow).kind, 'cop', '按得久了：听方向的'); A.drop(); assert.equal(go().kind, 'cop', '收手以后不记仇');
+  const M = stage({ by: 'mouse', men, cursor: [0, HOOP.z] }), B = new Aim(M); B.pick(spec(), O(M), 0, 1, false); B.swear(); M.input.mouse.x += 0.4; assert.equal(B.pick(spec(), O(M), 0.1, 1 / 60, true).kind, 'van', '光标滑开了');
+  const W = stage({ by: 'touch', men, move: [0, 1] }), C = new Aim(W); C.pick(spec(), O(W), 0, 1, false); C.swear(); Object.assign(W.input.point, { on: true, x: -1, y: 0 }); assert.equal(C.pick(spec(), O(W), 0.1, 1 / 60, true).kind, 'cop', '轮盘是特意拖的，马上听');
+});
+test('鼠标：光标落在脚边、朝着车那头，也套得上，没有哪一圈是指了白指的', () => { for (const d of [0.95, 1.2, 1.5, 1.8, 2.5, 4]) assert.equal(pick(stage({ by: 'mouse', cursor: [0.1, -d] }))?.kind, 'van', d + ' 米'); });
 test('插件给的靶子：左右各问几遍，套得上旁边那个；往前抛的只看面前；写死距离的蓄满也不加远', () => {
   const at = { x: 5, z: 0 }, lock = (x, z, yaw, r) => { const a = Math.atan2(at.x - x, at.z - z); return Math.hypot(at.x - x, at.z - z) < r && Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw))) < 0.25 ? { x: at.x, y: 1, z: at.z } : null; };
   const q = pick(stage({ yaw: 60 * D, lock })); assert.equal(q.kind, 'plug'); assert.equal(q.x, 5); assert.equal(pick(stage({ yaw: 60 * D, lock }), spec({ range: 4.5, n: 0 }))?.kind === 'plug', false); const S = stage({ lock }); pick(S); assert.deepEqual([S.input.move.x, S.input.move.y], [0, 0]);

@@ -124,8 +124,8 @@ export const RULES = [
   ['六件都拿回来了，一件一次', (R) => { const g = R.at(-1).got; return g.length === 6 || '拿到 ' + g.join(' '); }],
   ['结局时街上修好 25 处以上', (R) => { const r = R.find((x) => x.ended) || R.at(-1); return r.sites >= 25 || `${r.sites} 处`; }],
   ['成就记上了，只多不少', (R) => { const l = R.at(-1).feats; return ['first', 'coin', 'gulp', 'home'].every((x) => l.includes(x)) || l.join(' '); }],
-  // 平时不画画面，上显卡的只有每单头版那张照片：二十种照片全拍过一遍大约 130 块，以后不该再涨。每单漏三块，打到结局就过线了。要一口气打（--secs 给大）才看得准，分段会从头数
-  ['几何、贴图没越攒越多', (R) => { const g = Math.max(...R.map((r) => r.geo || 0)), t = Math.max(...R.map((r) => r.tex || 0)); return g <= 200 && t <= 24 || `最多到过 几何 ${g} 贴图 ${t}`; }],
+  // 平时不画画面，上显卡的只有每单头版那张照片和几处演出：每种头一回见要占一块，全见过一遍大约两百多块，以后不该再涨。所以比的是后半程有没有还在往上走（每单漏一块，四十单就多四十块）。要一口气打（--secs 给大）才看得准，分段会从头数
+  ['几何、贴图没越攒越多', (R) => { const top = (l, k) => Math.max(0, ...l.map((r) => r[k] || 0)), h = R.length >> 1, a = R.slice(0, h), b = R.slice(h), g = top(R, 'geo'), t = top(R, 'tex'), up = R.length >= 40 ? top(b, 'geo') - top(a, 'geo') : 0; return g <= 320 && t <= 90 && up <= 40 || `最多到过 几何 ${g} 贴图 ${t}，后半程比前半程多 ${up}`; }],
 ];
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const line = (r) => `第 ${r.n} 单  第 ${r.ch} 章  ${r.legs.map((l) => [l.place, l.big && '大活 ' + l.big + (l.big1 ? ' 带回来了' : ''), l.beat, l.mini, l.act && `第 ${l.act} 幕`, l.cargo && `搬 ${l.cargo} 样 ${l.secs} 秒`, l.road !== undefined && `路 ${l.road} 秒${l.esc ? '' : ' 没逃掉'}`, l.bust && '故意被抓', l.caught && '被抓了', l.quit && '故意退出', l.shut && `在${{ heist: '银行里', escape: '路上', street: '街上' }[l.shut] || l.shut}关了网页`, l.wreck && '故意撞毁', l.pack && `配道具（${l.pack}）`, l.chain, l.asks && '弹窗 ' + l.asks.join('、'), l.homecoming && `回家 ${l.homecoming} 秒`, l.show && '演 ' + l.show].filter(Boolean).join('，')).join(' ／ ')}  收 ${r.income}  花 ${r.spent}（${r.buy.join(' ') || '没买'}）  剩 ${r.cash}  街 ${r.sites} 处  ${mmss(r.clock)}${r.geo ? `  几何 ${r.geo} 贴图 ${r.tex}` : ''}`;

@@ -11,7 +11,7 @@ const P = {
   knock: { L: [.1, .12, .3, 0], R: [1.6, .1, 1.2, 0], lean: .06 }, eyes: { L: [.1, .12, .3, 0], R: [2.35, .5, 1.75, 0], lean: .24, headX: -.05 }, shrug: { L: [.55, .95, 1.9, 0], R: [.55, .95, 1.9, 0], headZ: .24 }, bell: { L: [.1, .12, .3, 0], R: [1.45, .5, .15, 0], lean: .12 },
   please: { L: [-.2, .2, 1.2, 0], R: [1.2, 1.25, .1, 0], lean: .2, headX: .1 }, pull: { L: [1.35, .05, .5, 0], R: [1.35, .05, .5, 0], lean: -.3 }, stare: { L: [1.15, -.05, 1.15, 0], R: [1.15, -.05, 1.15, 0], headX: .36 }, push: { L: [1.4, .1, .35, 0], R: [1.4, .1, .35, 0], lean: .18 },
   flail: { L: [2.2, .9, .4, 0], R: [1.7, 1.2, .5, 0], lean: -.24 }, dive: { L: [3.0, .35, .1, 0], R: [3.0, .35, .1, 0], lean: 0, headX: -.5 }, tidy: { L: [1.0, .2, 1.9, 0], R: [1.0, .2, 1.9, 0], headX: -.05 }, knob: { L: [.1, .15, .3, 0], R: [1.25, .15, .5, 0], lean: .1 }, startle: { L: [1.5, 1.15, .7, 0], R: [1.5, 1.15, .7, 0], lean: -.26, headX: -.12 },
-  doze: { L: [.05, .16, .15, 0], R: [.05, .16, .15, 0], lean: .12, headX: .55 }, splat: { L: [2.5, 1.25, .1, 0], R: [2.5, 1.25, .1, 0], lean: 0, headX: -.1 }, up: { L: [2.9, .5, .2, 0], R: [2.9, .5, .2, 0], lean: -.1 },
+  doze: { L: [.05, .16, .15, 0], R: [.05, .16, .15, 0], lean: .12, headX: .55 }, woke: { L: [.3, .5, .4, 0], R: [.3, .5, .4, 0], lean: -.12, headX: -.12 }, splat: { L: [2.5, 1.25, .1, 0], R: [2.5, 1.25, .1, 0], lean: 0, headX: -.1 }, up: { L: [2.9, .5, .2, 0], R: [2.9, .5, .2, 0], lean: -.1 },
 };
 export const KICK = { L: [2.3, .95, .5, 0], R: [2.3, .95, .5, 0], lean: -.3, headX: .1 }, SHOUT = { L: [.35, .95, 1.7, 0], R: [2.75, .4, .15, 0], lean: -.1, headX: -.1 };
 
@@ -28,14 +28,14 @@ export const ACTS = {
     warm(D) { D.S.door.board.visible = false; const g = (D.st.tag = D.P.make('tag', D.S.door.whole)); g.visible = true; g.position.set(D.lx + .42, 1.2, D.f.z + .1); g.scale.setScalar(.82); D.P.text('pull', .68, .68, g).position.z = .018; D.st.bar = D.P.make('bar'); },
     act(D, t, q, dt) {
       const { hit1, hit2, out, read, pull, bang } = D.T, last = hit2 || hit1, f = D.f, H = D.hit, { bar } = D.st; let o; if (t < hit1) o = lerp(-20, H, lin(t, hit1 - 1.15, hit1) ** 1.3); else if (t < last) o = H - 2.3 * bump(t, hit1, hit2); else o = lerp(H, 0, easeOutBack(lin(t, last + .04, last + .6))); D.van(o, dt, t > last + .5 ? easeOutBack(lin(t, last + .5, last + .75)) : 0);
-      if (D.once('h1', t >= hit1)) D.thud(1); if (hit2 && D.once('h2', t >= hit2)) D.thud(1.3); if (t > out && t < bang - .3) D.S.door.rattle(0, t); if (t < out) return;
+      if (D.once('h1', t >= hit1)) { D.thud(1); D.pop(L('咣！', 'CLANG!'), { x: f.x - 1.1, y: 2.0, z: f.z }, .5, 'sm'); } if (hit2 && D.once('h2', t >= hit2)) { D.thud(1.3); D.pop(L('咣咣！', 'CLANG CLANG!'), { x: f.x - 1.1, y: 2.0, z: f.z }, .46, 'sm'); } if (t > out && t < bang - .3) D.S.door.rattle(0, t); if (t < out) return;
       // 走到门前，凑近一看，客客气气一拉：整排门倒进来，手里只剩一根把手
       if (t < pull) { const u = easeInOut(lin(t, out, read)); D.hero(lerp(f.x + 1.6, D.lx, u), 0, lerp(f.z - 2.2, f.z - .68, u), u < 1 ? -.5 * (1 - u) : 0, u < 1 ? null : P.eyes, u < 1 ? 4 : 0); if (D.once('huh', t > read + .12)) D.snd('rl_huh', .7); return; }
       if (q < 0) { D.hero(D.lx, 0, f.z - .68 - .12 * lin(t, pull, pull + .15), 0, P.pull, 0, 30); D.S.door.tilt((PI / 2 - .05) * lin(t, pull + .14, bang) ** 2.4); if (D.once('creak', t > pull + .1)) D.snd('rl_creak', .9); }
       else { const w = D.w; D.S.door.tilt(PI / 2 - .05 - .07 * Math.abs(Math.sin(q * 17)) * Math.exp(-q * 6)); if (w < .26) D.hero(D.lx, .02, f.z - .8, 0, P.stare, 0, 16); else if (w < .52) { const u = easeInOut(lin(w, .26, .52)); D.hero(lerp(D.lx, D.L.x, u), .1, lerp(f.z - .8, D.L.z, u), u < 1 ? -.2 : 0, null, 4.5); } else shout(D, D.L.x, D.L.z, .1); }
       const w = D.w; bar.visible = t > pull + .2 && w < .62; if (w < .3) bar.position.set(D.lx, .98, f.z - (q < 0 ? .28 : .4)); else { const u = lin(w, .3, .62); bar.position.set(lerp(D.lx, D.lx + 1.7, u), .98 + 4 * 1.0 * u * (1 - u) - .9 * u, lerp(f.z - .4, f.z - 2, u)); bar.rotation.set(u * 9, 0, u * 7); if (D.once('clink', w > .6)) D.snd('clank', .5, { rate: 1.4 }); }
     },
-    boom: { blast: false }, keys: (D) => [[0, null], [D.T.out, [D.lx, 1.2, D.f.z], 4.4, 3, .3], [D.T.read + .1, [D.lx, 1.4, D.f.z], 1.9, 1.35, .16], [D.T.pull, [D.f.x + .3, 1.35, D.f.z], 6, 3.9, .2], [D.T.bang + .62 * (D.T.cut - D.T.bang) / 2.05, ...face(D), .3]],
+    boom: { blast: false }, keys: (D) => [[0, [D.f.x, 1.35, D.f.z], 6.6, 3.7, 0], [D.T.out, [D.lx, 1.2, D.f.z], 4.4, 3, .3], [D.T.read + .1, [D.lx + .16, 1.34, D.f.z], 2.3, 1.62, .16], [D.T.pull, [D.f.x + .3, 1.35, D.f.z], 6, 3.9, .2], [D.T.bang + .62 * (D.T.cut - D.T.bang) / 2.05, ...face(D), .3]],
   },
 
   knock: {
@@ -58,10 +58,13 @@ export const ACTS = {
 
   nap: {
     say: L('叫醒服务，不收钱！', 'Free wake-up call!'), at: .62,
-    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); },
+    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(.05, -.42, .4); },
     act(D, t, q, dt) {
       const { drive, bang } = D.T, { m, s, at } = D.st, r = m.root; D.ram(t, drive, bang, dt); if (q > 0) D.flykick(q * (D.full ? .8 : 1.1) - (D.full ? .28 : .12), dt);
-      if (q < 0) { if (D.once('snore', t > .1)) D.snd('snore', .9); if (D.once('snore2', t > 1.35)) D.snd('snore', .9, { rate: .9 }); const b = Math.sin(t * 3.1); P.doze.headX = .5 + b * .12; r.position.set(at.x, 0, at.z); r.rotation.set(-.07, 0, b * .05); m.animate(dt, s); if (D.once('zzz', t > .15)) D.bubble(L('呼噜……', 'Zzz…'), at, 1.75); if (t > bang - .12) D.hush(); return; }
+      if (q < 0) { if (D.once('snore', t > .1)) D.snd('snore', .9); if (D.once('snore2', t > 1.35)) D.snd('snore', .9, { rate: .9 }); const b = Math.sin(t * 3.1); P.doze.headX = .5 + b * .12; r.position.set(at.x, 0, at.z); r.rotation.set(-.07, 0, b * .05); m.animate(dt, s); if (D.once('zzz', t > .15)) D.bubble(L('呼噜……', 'Zzz…'), at, 1.75);
+        // 鼻涕泡一呼一吸，一口比一口大；车快到了，“啵”地破掉，他睁开眼——晚了
+        const wake = bang - (D.full ? .52 : .24), z = D.st.z, up = t >= wake; z.visible = !up; z.scale.setScalar(.35 + lin(t, 0, wake) * 1.1 + (.5 - .5 * Math.cos(t * 3.1)) * .75); if (!up) return; s.pose = P.woke; s.rate = 30; m.animate(0, s); if (D.once('pop', true)) { D.snd('popup', .9, { rate: 1.6 }); D.hush(); D.bubble(L('……嗯？', '...Huh?'), at, 1.75); D.S.fx.emit('water', { x: at.x, y: 1.35, z: at.z + .4 }, 7, { speed: 1.2, up: 1.2, size: .09 }); } if (t > bang - .06) D.hush(); return; }
+      D.st.z.visible = false;
       s.pose = P.splat; s.rate = 40; m.animate(dt, s); // 位置在 late 里贴着镜头算
     },
     /** 镜头摆好以后再贴：门板一拍，整个人糊在屏幕上，停一拍，吱——滑下去 */

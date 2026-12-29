@@ -34,13 +34,15 @@ export function lifts({ use, knock }, first, rng) {
 }
 
 // —— 四处的 ECO.base：不碰机器搬得走多少 × 一般人的机器收益，搬运模型就是 haul.mjs 那一个
-const GAIN = 1.12 * .93, MACH = { casino: 1.05, mansion: 1, mint: 1.15, port: 1.3 }; // 铃响后加价和路上掉的，同 haul.mjs；碰机器平均多赚几成
+const GAIN = 1.12 * .93, HANDS = 48, MACH = { casino: 1.05, mansion: 1, mint: 1.15, port: 1.3 }; // 铃响后加价和路上掉的，同 haul.mjs；碰机器平均多赚几成
+// 第 2、3 章的装备后来又改过（grow 那次），这四行表没跟着重写，玩家到手的钱早就是按旧表算的。照当时“表 ÷ 模型”差着的比例留着，加点位、改地图时到手的钱才不会平白少两成；哪天要校正，把数改成 1 再 --write
+const KEEP = { casino: [1, .917, .941, 1, 1, 1], mansion: [1, .949, .805, 1, 1, 1], mint: [1, .966, .973, 1, 1, 1], port: [1, .927, .931, 1, 1, 1] };
 async function bases() {
-  const { units, haul } = await import('./haul.mjs'), { fairGear } = await import('../../src/game/eco.js'), { GEAR } = await import('../../src/data/gear.js'), { stock, SPECIALS } = await import('../../src/data/special.js'), { MAPS, fillMap } = await import('../../src/data/maps/index.js'), NEW = await import('../../src/data/maps/special.js'), out = {};
+  const { units, haul, asSim } = await import('./haul.mjs'), { fairGear } = await import('../../src/game/eco.js'), { GEAR } = await import('../../src/data/gear.js'), { stock } = await import('../../src/data/special.js'), { MAPS, fillMap } = await import('../../src/data/maps/index.js'), NEW = await import('../../src/data/maps/special.js'), out = {};
   await units('corner', 1); const { FURN } = await import('../../src/heist/furn.js'); for (const k in NEW.NEW_FURN) FURN[k] ??= NEW.NEW_FURN[k]; for (const id of ORDER) MAPS[id] ??= fillMap(id, NEW.MAPS[id]); // 总表、家具表还没并进这四处时，只在这个进程里补上
   for (const id of ORDER) {
-    const U = await units(id, 1), p = SPECIALS[id], was = { ...p }; p.rank = 0; if (id === 'mansion') { p.time = Math.round(p.time / 1.3); p.trophyMul = .37; } // 地形不像银行绕，实战系数取 1；豪宅天色平均走快三成，而且没有镇店货，那三格按钞票算
-    out[id] = [1, 2, 3, 4, 5, 6].map((ch) => { const g = fairGear(ch), slots = GEAR.cargo.eff.vanSlots[g.cargo], list = U[0].map((u) => ({ ...u, n: stock({ coin: 'coins' }[u.type] || u.type, u.n, slots) })); return Math.round(haul(id, list, g).value * GAIN * MACH[id] / 100) * 100; }); Object.assign(p, was);
+    const U = await units(id, HANDS); // 零碎每晚不一样，取几晚的平均
+    out[id] = await asSim(id, () => [1, 2, 3, 4, 5, 6].map((ch, i) => { const g = fairGear(ch), slots = GEAR.cargo.eff.vanSlots[g.cargo], one = (l) => haul(id, l.map((u) => (u.nook ? u : { ...u, n: stock({ coin: 'coins' }[u.type] || u.type, u.n, slots) })), g).value; return Math.round((avg(U.map(one)) * GAIN * MACH[id] * KEEP[id][i]) / 100) * 100; }));
   } return out;
 }
 

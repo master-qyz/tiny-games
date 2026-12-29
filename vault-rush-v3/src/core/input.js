@@ -131,7 +131,7 @@ export class Input {
   _mouse(game) {
     let was = 0; // 第二个鼠标键按下时浏览器只发 pointermove，所以统一看 buttons 位
     const sync = (e) => {
-      if (e.pointerType !== 'mouse') return; const m = this._ms, t = e.timeStamp, g = boxOf(this.game), p = pointOf(e); if (g.width) { this.mouse.x = ((p.x - g.left) / g.width) * 2 - 1; this.mouse.y = 1 - ((p.y - g.top) / g.height) * 2; }
+      if (e.pointerType !== 'mouse') return; const m = this._ms, t = e.timeStamp, g = this.game && boxOf(this.game), p = pointOf(e); if (g?.width) /* 页面还没搭好时鼠标就动了：先不管 */ { this.mouse.x = ((p.x - g.left) / g.width) * 2 - 1; this.mouse.y = 1 - ((p.y - g.top) / g.height) * 2; }
       if (t - m.at > 200) { m.at = t; m.px = e.clientX; m.py = e.clientY; } // 200 毫秒里挪了 8 像素以上才算“在用鼠标”，桌子震一下不算
       if (e.type === 'pointerdown' || Math.abs(e.clientX - m.px) + Math.abs(e.clientY - m.py) >= 8) { this.use('kbm'); this.aimBy = 'mouse'; m.x = (e.clientX / innerWidth) * 2 - 1; m.y = 1 - (e.clientY / innerHeight) * 2; m.idle = 0; }
       const now = e.type === 'pointercancel' ? 0 : e.buttons, free = this.live && !e.target.closest?.('button,input,textarea,.modal-wrap,.no-game') && game.contains(e.target);

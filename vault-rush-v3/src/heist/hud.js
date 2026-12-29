@@ -60,7 +60,7 @@ export class Hud {
       (E.pause = h('button.hh-pause', { 'aria-label': L('暂停', 'Pause'), onclick: () => S.game.pause(true) }, icon('pause'))),
       (E.tut = h('div.hh-tut', { hidden: true })), (E.card = h('div.hh-card', { hidden: true })),
       (E.stat = h('div.hh-stat', (E.hold = h('div.hh-hold')),
-        (E.load = h('div.hh-load', { title: L('车位', 'Space') }, icon('tab_van'), (E.ldL = h('span')), (E.ldA = h('div.trk.cl', (E.ldG = h('i.g')), (E.ldF = h('i.f')), (E.ldR = h('i.r')), (E.ldT = h('i.t')))), (E.ldB = h('div.trk.cl.tw', { hidden: true }, (E.ldH = h('i.g')), (E.ldE = h('i.f')))), (E.ldN = h('b.num')))))),
+        (E.load = h('div.hh-load', { title: L('车位', 'Van space') }, icon('tab_van'), (E.ldL = h('span')), (E.ldA = h('div.trk.cl', (E.ldG = h('i.g')), (E.ldF = h('i.f')), (E.ldR = h('i.r')), (E.ldT = h('i.t')))), (E.ldB = h('div.trk.cl.tw', { hidden: true }, (E.ldH = h('i.g')), (E.ldE = h('i.f')))), (E.ldN = h('b.num')))))),
       (E.sta = h('div.hh-sta', { title: L('体力（奔跑消耗）', 'Stamina (running uses it)'), html: '<svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="15"/><circle class="v" cx="20" cy="20" r="15" pathLength="100"/></svg>' }, icon('shoes'))),
       (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
       (E.goal = h('div.hh-edge.aim', { hidden: true } /* 不叫 goal：老街“下一步”那条票就叫 .goal，重名的话它的样式会漏进银行，把提示条撑成半屏大黑框 */, h('i.hpt'), (E.goalI = h('span.gi')), (E.goalT = h('b.num')))),
@@ -133,7 +133,7 @@ export class Hud {
     E.ldA.style.setProperty('--n', V.cap / unit); E.ldA.style.flexGrow = V.cap; this.bar('lf', E.ldF, V.used / V.cap); this.clip('lg', E.ldG, (V.used + fit) / V.cap);
     const o = Math.min(over, V.used); E.ldR.hidden = !(o > 0); if (o > 0) { E.ldR.style.left = `${((V.used - o) / V.cap) * 100}%`; E.ldR.style.width = `${(o / V.cap) * 100}%`; } E.ldT.hidden = !gem; if (gem) E.ldT.style.width = `${(gem / V.cap) * 100}%`;
     if (E.ldB.hidden === !!W) E.ldB.hidden = !W; if (W) { E.ldB.style.setProperty('--n', W.cap / unit); E.ldB.style.flexGrow = W.cap; this.bar('le', E.ldE, W.used / W.cap); this.clip('lh', E.ldH, (W.used + Math.min(mine - fit, W.cap - W.used)) / W.cap); }
-    this.cls('lu', E.load, 'full', full); if (this.set('ll', E.ldL, full ? L('车满了，换贵的', 'Full. Trade up') : L('车位', 'Space')) && full) this.kick(E.load, 'shake'); this.set('ln', E.ldN, V.label());
+    this.cls('lu', E.load, 'full', full); if (this.set('ll', E.ldL, full ? L('车满了，换贵的', 'Full. Trade up') : L('车位', 'Van space')) && full) this.kick(E.load, 'shake'); this.set('ln', E.ldN, V.label());
   }
   /** 体力环：跟在角色旁边，满了就淡出 */
   _stamina(P) {

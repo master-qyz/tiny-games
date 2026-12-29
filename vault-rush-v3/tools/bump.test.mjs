@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FURN, MAPS, BANKS, Grid, world } from './map/audit.mjs';
+import { NOOKS } from '../src/data/nooks.js';
 import { BUMP, BUMPMAT, BUMPED, BUMPCUT, BUMPTRIM } from '../src/data/tune.js';
 import { DECO, SPOT } from '../src/heist/plan.js';
 
@@ -24,7 +25,7 @@ test('让路：顶住离拐角不远，说得出往哪边让；离得远、那�
 test('每样挡路的东西都写了什么材质、晃多少', () => {
   const miss = [...Object.keys(FURN), ...Object.keys(DECO), ...Object.keys(SPOT).filter((k) => SPOT[k][2])].filter((id) => !BUMPED[id]); // 特殊地点自己搭的大件（门、台子）没列，按“普通家具”走
   assert.deepEqual(miss.filter((id) => !FURN[id]?.mod), []); for (const [id, [m, a]] of Object.entries(BUMPED)) { assert.ok(BUMPMAT[m], id + ' 的材质 ' + m); assert.ok(a >= 0 && a <= 0.35, id + ' 晃得太大'); }
-  for (const id in { ...BUMPCUT, ...BUMPTRIM }) { const f = FURN[id] || DECO[id] && { w: DECO[id][0], d: DECO[id][1] } || SPOT[id] && { w: SPOT[id][0], d: SPOT[id][1] }; assert.ok(f, id + ' 没这样东西'); if (BUMPCUT[id]) assert.ok(BUMPCUT[id] <= Math.min(f.w, f.d) / 2 + 0.01, id + ' 圆过头了'); }
+  for (const id in { ...BUMPCUT, ...BUMPTRIM }) { const f = FURN[id] || DECO[id] && { w: DECO[id][0], d: DECO[id][1] } || SPOT[id] && { w: SPOT[id][0], d: SPOT[id][1] } || id === 'nook' && Object.values(NOOKS).filter((k) => k.foot).map((k) => ({ w: k.foot[0], d: k.foot[1] })).sort((p, q) => Math.min(p.w, p.d) - Math.min(q.w, q.d))[0] /* 零碎点位：按最小的那种算 */; assert.ok(f, id + ' 没这样东西'); if (BUMPCUT[id]) assert.ok(BUMPCUT[id] <= Math.min(f.w, f.d) / 2 + 0.01, id + ' 圆过头了'); }
 });
 test('三档一档比一档重，连着撞越来越轻', () => {
   const [a, b, c] = BUMP.lv; assert.ok(b.flat > a.flat * 1.4 && b.back > a.back * 1.8 && b.lean > a.lean * 1.8 && c.obj > b.obj && b.obj > a.obj); assert.ok(BUMP.tired.every((v, i, l) => !i || v < l[i - 1]) && BUMP.tired.at(-1) > 0.2);

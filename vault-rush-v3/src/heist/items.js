@@ -100,7 +100,7 @@ export class Items {
         if (L.thrown && S.carry.projectile(L, h)) break;
         _v.set(L.x, 0, L.z);
         if (L.ghost > 0) L.ghost -= h; else if (g.resolve(_v, L.goal ? SLIM : L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
-          const vn = L.vx * g.nx + L.vz * g.nz; if (vn < 0) L.wall = true;
+          const vn = L.vx * g.nx + L.vz * g.nz; if (vn < 0) { L.wall = true; if (L.goal?.g) L.goal = null; } // 半路撞了墙就别再往人身上拐：一直拐会从墙里挤过去
           if (vn < 0) { L.vx -= vn * g.nx * 1.45; L.vz -= vn * g.nz * 1.45; if (vn < -2.5) S.itemBounce?.(L, -vn); }
         }
         L.x = _v.x; L.z = _v.z; if (L.goal?.kind !== 'van') this._fence(L);

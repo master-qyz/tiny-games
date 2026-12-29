@@ -9,7 +9,7 @@ import { PRESS_AT } from '../../art/special/mint.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
-import { peek } from '../breakin/props.js';
+import { peek, still } from '../breakin/props.js';
 import { sound } from '../mods/place/kit.js';
 
 addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
@@ -22,6 +22,7 @@ const POSE = { action: 'none', lean: 0 }, _a = new THREE.Vector3(), _d = new THR
 export default class MintShow {
   /** mode: 'full' | 'short' | null（调试：直接是演完的样子） */
   constructor(S, mode) {
+    if (mode === 'full' && still()) mode = 'short'; // 怕晃的人头一回也只看短的
     this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.done = {}; this.bell = 0; this.over = false; this.rt = 0; this.tail = 0; const f = (this.f = S.grid.front), v = S.grid.van, G = S.grid; this.M = S.mods.list.find((m) => m.id === 'place/mint') || null;
     const q = S.level.slots.floatcar?.[0] || { x: G.X(8.3), z: G.Z(6.6) }; this.at = { x: q.x, z: q.z }; const rig = (this.rig = makeRig('float')); S.scene.add(rig.root); if (!S.run.place.wet) S.rf.hide.push(rig.root); this.land = { x: q.x + 2.15, z: q.z + 0.9 }; G.resolve(this.land, S.player.r);
     // 花车走的线：街上拐进院子 → 对着正门 → 进厅里往左靠。车头 +X，停下来时车头朝里

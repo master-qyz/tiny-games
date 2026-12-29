@@ -4,18 +4,22 @@
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { LOOT } from '../data/loot.js';
-import { NOOKS } from '../data/nooks.js';
+import { kindOf } from '../data/nooks.js';
 import { NOOK } from '../data/tune.js';
 import { money, easeOutBack } from '../core/util.js';
 import { nookModel } from '../art/nooks.js';
+import { toyTier } from '../art/toyShader.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 /** 打开那一下：[音效, 音量, 音高, 粒子, 几颗, 颜色] */
 const POP = {
   drawer: ['open', .6, 1.3], tin: ['clank', .5, 1.5, 'dust', 3], tip: ['clank', .45, 1.8, 'coin', 4], heap: ['paperflip', .8, 1, 'cash', 3], pig: ['glass', .8, .85, 'glass', 12, '#f59aa8'], sofa: ['boing', .5, 1.1, 'dust', 5], vend: ['kick', .9, 1, 'coin', 6],
   jam: ['brick', .5, 1.4, 'confetti', 6, '#fffaf0'], copy: ['click', .7, .7, 'star', 4], cool: ['zsplash', .5, 1.3, 'water', 14], pot: ['slap', .5, .7, 'dust', 9, '#7a5a3a'], file: ['paperflip', .8, .9, 'confetti', 8, '#fffaf0'],
+  jbox: ['stepdone', .6, 1.5, 'star', 6], wage: ['paperflip', .8, 1.1, 'confetti', 6, '#c99a5e'], sheet: ['paperflip', .8, .8, 'confetti', 8, '#d9f2c8'], ring: ['boing', .5, 1.3, 'dust', 4], crab: ['slap', .7, 1.3, 'star', 5, '#ff7a5a'],
   bin: ['kick', .5, 1.5, 'confetti', 9, '#fffaf0'], mouse: ['slap', .5, 1.6, 'dust', 6], lost: ['boxhum', .5, 1.4, 'dust', 6], bag: ['paperflip', .7, .7, 'dust', 4], donate: ['lockopen', .8, 1.1, 'coin', 5], brief: ['lockopen', .8, 1.3, 'star', 4], frame: ['open', .8, .8, 'dust', 6], fish: ['zsplash', .8, 1, 'water', 22],
 };
+
+const LIVE = new Set(['mouse', 'jbox', 'crab']);
 
 export class Nooks {
   constructor(level) {
@@ -32,11 +36,17 @@ export class Nooks {
     m.o.position.set(n.x, n.y, n.z); m.o.rotation.y = n.yaw; V.root.add(m.o); S.areas?.own(m.o, n.x, n.z);
     const at = m.slots.map((q) => ({ x: n.x + q.x * c + q.z * s, y: n.y + q.y, z: n.z - q.x * s + q.z * c, yaw: n.yaw + q.yaw, pitch: q.pitch, s: q.s }));
     for (const [type, k] of n.items) V._add(type, k);
-    const u = { ...n, K: NOOKS[n.kind], m, src, at, items: [], k: 0, open: false, run: false, acc: 0, got: 0, ph: (this.list.length * .618) % 1, tick: -1, top: n.y + at.reduce((a, q) => Math.max(a, q.y - n.y), .2) };
+    const u = { ...n, K: kindOf(n.kind, n.as), m, src, at, items: [], k: 0, open: false, run: false, acc: 0, got: 0, ph: (this.list.length * .618) % 1, tick: -1, top: n.y + at.reduce((a, q) => Math.max(a, q.y - n.y), .2) };
     if (u.K.lie) { let i = 0; u.laid = []; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i++ % at.length]; u.laid.push(S.items.drop(S.take.lay(type, src), q.x, q.y, q.z, 0, 0, 0, { rest: true, hold: 0, yaw: q.yaw })); } u.lie = true; this.list.push(u); return; } // 本来就躺在地上的货：照平常的扛法拿
     // 看得见的先摆上；装不下的那几件等飞的时候再现身。贵的一处只露一件（一件一千多面，全摆出来一家要多四万面）
-    let i = 0, rich = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q && (type === 'cash' || !rich++) ? S.items.make(type) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
+    let i = 0, rich = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q && (type === 'cash' || !rich++) ? (type === 'cash' ? S.items.make(type) : this._lite(type)) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
     this.list.push(u);
+  }
+  /** 露在盒子、抽屉里的那一件值钱货：另开一池，用中档的面数、不投影子。一件一千多面还要在影子里再画一遍，一屏五六件就是三万面，缩在盒子里又看不出差别 */
+  _lite(type) {
+    const I = this.S.items, key = 'nk_' + type; let p = I.pools[key];
+    if (!p) { const was = I.pools[type], hi = toyTier.hi, lod = toyTier.lod; delete I.pools[type]; if (hi) Object.assign(toyTier, { hi: false, lod: .75 }); try { p = I.pools[key] = I.pool(type); } finally { Object.assign(toyTier, { hi, lod }); delete I.pools[type]; if (was) I.pools[type] = was; } for (const q of p.parts) q.im.castShadow = false; }
+    return { type, pool: p, i: p.alloc() };
   }
   /** 场上零碎里还剩几件（地上躺着的那几种归散货算） */
   left() { let n = 0; for (const u of this.list) n += u.items.length; return n; }
@@ -71,7 +81,7 @@ export class Nooks {
     const S = this.S, P = S.player; this.t += dt; if (!P) return;
     for (const u of this.list) {
       if (u.open && u.k < 1) { u.k = Math.min(1, u.k + dt * 3.6); u.m.pose(u.kind === 'pig' || u.kind === 'vend' ? u.k : Math.max(0, easeOutBack(u.k)), this.t); }
-      else if (u.kind === 'fish' || (u.kind === 'mouse' && u.open)) u.m.pose(u.k, this.t); // 鱼一直在游；老鼠出来看着你
+      else if (u.kind === 'fish' || (u.open && LIVE.has(u.kind))) u.m.pose(u.k, this.t); // 鱼一直在游；老鼠出来看着你，八音盒里的猫转个不停，螃蟹举着钳子
       if (u.run) this._flow(u, dt, P); if (u.items.length && !u.lie) this._twinkle(u, P, NOOK.glint.beat);
     }
     for (const u of this.big) if (u.left()) this._twinkle(u, P, NOOK.glint.slow);
@@ -93,7 +103,7 @@ export class Nooks {
   _sum(u) { if (u.got) { this.S.floatP(`+${money(u.got)}`, 'good', .95); u.got = 0; } }
   /** 没拿的隔一会儿闪一颗星，老远就看得见；盖着的房间不闪，不替玩家探图 */
   _twinkle(u, P, beat) {
-    const S = this.S, n = Math.floor(this.t / beat + u.ph); if (n === u.tick) return; u.tick = n; if (S.areas?.under(u.x, u.z) || Math.hypot(P.pos.x - u.x, P.pos.z - u.z) > NOOK.glint.far) return;
+    const S = this.S, n = Math.floor(this.t / beat + u.ph); if (n === u.tick) return; u.tick = n; if (S.phase === 'intro' && S.camera.position.y < 6) return; /* 进场演出的低机位：星星贴着镜头飘会糊住半个画面 */ if (S.areas?.under(u.x, u.z) || Math.hypot(P.pos.x - u.x, P.pos.z - u.z) > NOOK.glint.far) return;
     _a.set(u.x + (S.rng() - .5) * .24, u.top + NOOK.glint.up * .4, u.z); S.fx.emit('star', _a, 1, { speed: 0, up: .35, gravity: 0, size: NOOK.glint.size, life: 1.05 });
   }
 }
