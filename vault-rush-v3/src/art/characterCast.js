@@ -2,6 +2,7 @@
 import { Mesh, MeshBasicMaterial } from 'three';
 import { ToyMaterial } from './materials.js';
 import { into, decode } from './gpt/index.js';
+import { characterSurface } from './characterSurface.js';
 import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
 import cat2 from './gpt/catCast2.js';
@@ -101,7 +102,7 @@ function read(d, dyes, body = 'face') {
   const key = d.id + JSON.stringify(dyes); let parts = opened.get(key);
   if (!parts) {
     const mats = d.mats.map((m) => { const [s, c] = m.split(' '); return dyes[c] ? s + ' ' + dyes[c].slice(1) : m; });
-    parts = decode({ ...d, mats }).map((g, i) => [d.parts[i].n || body, g]); opened.set(key, parts);
+    parts = decode({ ...d, mats }, characterSurface(d, body)).map((g, i) => [d.parts[i].n || body, g]); opened.set(key, parts);
     if (opened.size > 24) opened.delete(opened.keys().next().value);
   }
   return parts;
@@ -152,7 +153,7 @@ export function catPart(k, { part, P, side, street, lv, pk, boot, near }, lod) {
     if (part !== 'shade' && (partOf[name] || 'head') !== part) continue;
     // 换特写头时仍从身体取脖子。兜帽染色只落在兜、耳、领，运动服保留原色
     if (part === 'vest' && name !== 'collar' && name !== 'neck') continue;
-    if (near && name === 'collar') { into(k, null, { geo: read(catCollar, dyes)[0][1], bone: B.chest, y: REST[B.head][1] }); continue; }
+    if (near && name === 'collar') { into(k, null, { geo: read(catCollar, dyes, 'collar')[0][1], bone: B.chest, y: REST[B.head][1] }); continue; }
     add(k, name, geo, true, side, street);
   }
   if (part === 'vest') for (const [name, geo] of read(cats[lod], cloth ? { eb3c22: cloth[0], ce311a: cloth[1], '9e2218': cloth[1], ffedc2: cloth[2] } : {})) if (name === 'shirt' || name === 'arms') add(k, name, geo, true);

@@ -2,6 +2,7 @@
 import { Kit } from './kit.js';
 import { Color } from 'three';
 import { has, geoOf, into } from './gpt/index.js';
+import { characterSurface } from './characterSurface.js';
 import { cast } from './characterCast.js';
 import { B, REST, wArm, wLeg, wTorso } from './characterKit.js';
 import { clamp, smooth } from '../core/util.js';
@@ -49,7 +50,7 @@ export function wearNeighbour(k, name, lod, row, held, bank) {
     const startPart = k.col.length;
     if (part === 'talk' && !row || part === 'upgrade' && !row?.lv3 || (part === 'left' || part === 'right') && held) continue;
     const useFace = bone === B.head || part === 'eyes' || part === 'medal' || name === 'guard2' && (part === 'arms' || part === 'collar');
-    const geo = geoOf(useFace ? face : id, prefix + part); if (geo) into(k, null, { geo, bone: part === 'eyes' ? eyelids(geo.boundingBox) : bone });
+    const geo = geoOf(useFace ? face : id, prefix + part, characterSurface); if (geo) into(k, null, { geo, bone: part === 'eyes' ? eyelids(geo.boundingBox) : bone });
     // 只在装配时把袖子和手掌接到原握点，走路、举手仍由现成骨骼带动。
     if (held && HAND_FIT[name] && (part === 'arms' || part === 'hands')) {
       const [dx, dy, shoulder, wrist] = HAND_FIT[name];

@@ -123,28 +123,32 @@ export function tints(io, G, only, S = null) {
 const _c = new THREE.Color(), LIN = Float32Array.from({ length: CQ + 1 }, (_, i) => _c.setRGB(i / CQ, 0, 0, THREE.SRGBColorSpace).r), WOOD = [-KIND.woodX, -KIND.woodY, -KIND.woodZ];
 /** 材质写成 '表面 十六进制颜色 [*]'，带 * 的有顶点色 */
 export const surfOf = (s) => { const [k, c, v] = s.split(' '); if (!SURF[k]) throw new Error('未知表面 ' + k); return { name: k, pbr: SURF[k], rgb: _c.set('#' + c).toArray(), vc: v === '*' }; };
-function bake(G, N, K, mats, step, ao) {
+// 换装动画按原表面的分组和顺序飞入。替换料留在解码缓存里，等 into 按老顺序装好再写入 Kit。
+const finishes = new WeakMap();
+function bake(G, N, K, mats, step, ao, finish, node) {
+  const coat = finish && [];
   // 每个零件：木纹顺着最长边（和 Kit 一样按材质分开看），底下和朝下的面略暗一点
   const { T, tv, tw, tm, tc, X } = G, nm = mats.length, box = new Map(); for (let t = 0; t < T; t++) { const key = tc[t] * nm + tm[t]; let b = box.get(key); if (!b) box.set(key, (b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9])); for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) { const x = X[tv[t * 3 + k] * 3 + q]; if (x < b[q]) b[q] = x; if (x > b[q + 3]) b[q + 3] = x; } }
-  for (const b of box.values()) { const [x, y, z] = [b[3] - b[0], b[4] - b[1], b[5] - b[2]]; b.grain = WOOD[y > x && y > z ? 1 : z > x ? 2 : 0]; }
+  for (const [key, b] of box) { const [x, y, z] = [b[3] - b[0], b[4] - b[1], b[5] - b[2]]; const axis = y > x && y > z ? 1 : z > x ? 2 : 0; b.grain = WOOD[axis]; if (finish) b.surface = finish(node, key % nm, axis, b[4] * step); }
   const nw = G.wv.length, head = new Int32Array(nw).fill(-1), next = [], sig = [], P = new Float32Array(T * 9), Q = P.slice(), H = P.slice(), B = P.slice(), I = new Uint32Array(T * 3); let n = 0;
   for (let t = 0; t < T; t++) {
     const m = mats[tm[t]], part = tc[t] * nm + tm[t], b = box.get(part), wood = m.pbr[2] === WOOD[0], shade = ao > 0 && m.pbr[2] <= 0, key = wood || shade ? part : -1 - tm[t], y0 = b[1], hh = Math.max(1, b[4] - b[1]);
     for (let k = 0; k < 3; k++) {
       const w = tw[t * 3 + k]; let i = head[w]; while (i >= 0 && sig[i] !== key) i = next[i];
       if (i < 0) { i = n++; next[i] = head[w]; head[w] = i; sig[i] = key; const v = tv[t * 3 + k] * 3, d = shade ? 1 - ao * (0.55 * (1 - (X[v + 1] - y0) / hh) + 0.45 * Math.max(0, -N[w * 3 + 1])) : 1; // 和 Kit 的假遮蔽同一条公式
-        for (let q = 0; q < 3; q++) { const j = i * 3 + q; P[j] = X[v + q] * step; Q[j] = N[w * 3 + q]; H[j] = m.rgb[q] * d * (m.vc ? LIN[K[w * 3 + q]] : 1); } B[i * 3] = m.pbr[0]; B[i * 3 + 1] = m.pbr[1]; B[i * 3 + 2] = wood ? b.grain : m.pbr[2]; }
+        for (let q = 0; q < 3; q++) { const j = i * 3 + q; P[j] = X[v + q] * step; Q[j] = N[w * 3 + q]; H[j] = m.rgb[q] * d * (m.vc ? LIN[K[w * 3 + q]] : 1); } B[i * 3] = m.pbr[0]; B[i * 3 + 1] = m.pbr[1]; B[i * 3 + 2] = wood ? b.grain : m.pbr[2]; if (coat) coat[i] = b.surface; }
       I[t * 3 + k] = i;
     }
   }
   const g = new THREE.BufferGeometry(); for (const [a, l] of [['position', P], ['normal', Q], ['color', H], ['pbr', B]]) g.setAttribute(a, new THREE.BufferAttribute(l.slice(0, n * 3), 3)); // 次序和 Kit 一样，合批靠它
+  if (coat) finishes.set(g, coat);
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); g.userData.shared = true; return g;
 }
 /** 解开一份数据 → 每块一个几何，次序同 d.parts */
-export function decode(d) {
+export function decode(d, finish) {
   if (d.v !== 1) throw new Error(`模型 ${d.id} 的格式是第 ${d.v} 版，这里只认第 1 版，重新打包一次`);
   const io = new Reader(d.d), mats = d.mats.map(surfOf), only = mats.map((m) => m.vc);
-  return d.parts.map((p) => { const G = walk(io, p.tris, mats.length), N = normals(io, G), K = tints(io, G, only), g = bake(G, N, K, mats, d.step, d.ao); g.name = d.id + (p.n ? '.' + p.n : ''); return g; });
+  return d.parts.map((p) => { const G = walk(io, p.tris, mats.length), N = normals(io, G), K = tints(io, G, only), g = bake(G, N, K, mats, d.step, d.ao, finish, p.n); g.name = d.id + (p.n ? '.' + p.n : ''); return g; });
 }
 
 // ---------------------------------------------------------------- 贴花：一个模型最多一张小图（任务表写了 decal 的才有），单独一个网格
@@ -162,14 +166,15 @@ const DATA = new Map(Object.values(FILES).map((d) => [d.id, d])), OPEN = new Map
 export const register = (d) => { DATA.set(d.id, d); OPEN.delete(d.id); };
 export const has = (id) => DATA.has(id);
 export const list = () => [...DATA.keys()];
-function open(id) {
-  let o = OPEN.get(id); if (o !== undefined) return o; const d = DATA.get(id); if (!d) return null; // 没有的不记账：样品可能晚一点才塞进来
-  try { const g = decode(d); o = { d, geo: new Map(d.parts.map((p, i) => [p.n || 'body', g[i]])), decal: d.decal ? decalOf(d) : null }; } catch (e) { console.error(`模型 ${id} 解不开，先用初稿`, e); o = null; }
+// 街坊可能先被预热或单独取过手里的东西。第一次指定选料函数时才把原版换成人物版。
+function open(id, surface) {
+  let o = OPEN.get(id); if (o !== undefined && (!surface || !o || o.surface === surface)) return o; const d = DATA.get(id); if (!d) return null; // 没有的不记账：样品可能晚一点才塞进来
+  try { const g = decode(d, surface?.(d)); o = { d, surface, geo: new Map(d.parts.map((p, i) => [p.n || 'body', g[i]])), decal: d.decal ? decalOf(d) : null }; } catch (e) { console.error(`模型 ${id} 解不开，先用初稿`, e); o = null; }
   OPEN.set(id, o); return o;
 }
 export const warm = (ids = list()) => { for (const id of ids) open(id); };
 /** 一块的几何。没有这个模型、没有这一块都返回 null */
-export const geoOf = (id, node = 'body') => open(id)?.geo.get(node) || null;
+export const geoOf = (id, node = 'body', surface) => open(id, surface)?.geo.get(node) || null;
 /** 整件并成一个几何：会动的零件停在静止的位置。只有 body 的就是 body 本身 */
 export function whole(id) {
   const o = open(id); if (!o) return null; if (o.whole) return o.whole; if (o.geo.size === 1 && o.geo.has('body')) return (o.whole = o.geo.get('body'));
@@ -197,12 +202,17 @@ const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler()
 export function into(k, id, { node = 'body', geo = null, ...o } = {}) {
   const g = geo || (node === '*' ? whole(id) : geoOf(id, node)); if (!g) return false; const { position: P, normal: N, color: H, pbr: B } = g.attributes, I = g.index.array, by = new Map();
   for (let t = 0; t < I.length; t += 3) { const v = I[t], key = B.getX(v) + ',' + B.getY(v) + ',' + B.getZ(v); (by.get(key) || by.set(key, []).get(key)).push(I[t], I[t + 1], I[t + 2]); }
+  const coat = finishes.get(g);
   for (const l of by.values()) {
     const at = new Map(), idx = l.map((v) => at.get(v) ?? (at.set(v, at.size), at.size - 1)), src = [...at.keys()], q = new THREE.BufferGeometry(), v0 = src[0], pick = (A) => new THREE.Float32BufferAttribute(src.flatMap((v) => [A.getX(v), A.getY(v), A.getZ(v)]), 3); q.setAttribute('position', pick(P)); q.setAttribute('normal', pick(N)); q.setIndex(idx);
     let i = 0, z = B.getZ(v0); if (WOOD.includes(z)) { // 木纹朝向跟着摆放一起转；多一点零头是不让 Kit 再按整块重挑一次
       _v.set(+(z === WOOD[0]), +(z === WOOD[1]), +(z === WOOD[2])).transformDirection(_m.makeRotationFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'XYZ')).premultiply(k.M || k.k.M)); const a = Math.abs(_v.x), b = Math.abs(_v.y), c = Math.abs(_v.z); z = WOOD[b > a && b > c ? 1 : c > a ? 2 : 0] - 0.001;
     }
+    const start = coat && k.pbr.length;
     k.add(q, () => _c.fromBufferAttribute(H, src[i++]), [B.getX(v0), B.getY(v0), z], { ...o, ao: 0 });
+    if (coat) for (let j = 0, a = start; j < i; j++, a += 3) {
+      const s = coat[src[j]]; if (s) { k.pbr[a] = s[0]; k.pbr[a + 1] = s[1]; k.pbr[a + 2] = s[2]; }
+    }
   }
   return true;
 }

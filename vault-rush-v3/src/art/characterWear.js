@@ -1,5 +1,6 @@
 // 换装时取 Blender 零件。手脚只存一边，左右镜像后分别绑骨。各个小级仍按铭牌加东西。
 import { decode, into } from './gpt/index.js';
+import { characterSurface } from './characterSurface.js';
 import wear0 from './gpt/catWear0.js';
 import wear1 from './gpt/catWear1.js';
 import wear2 from './gpt/catWear2.js';
@@ -14,7 +15,7 @@ const bags = [bags0, bags1, bags2], clothes = [wear0, wear1, wear2], ready = [];
 function pieces(q) {
   if (ready[q]) return ready[q];
   const parts = {};
-  for (const [d, name] of [[clothes[q], 'mitt'], [bags[q], 'canvas']]) decode(d).forEach((g, i) => { parts[d.parts[i].n || name] = g; });
+  for (const [d, name] of [[clothes[q], 'mitt'], [bags[q], 'canvas']]) decode(d, characterSurface(d, name)).forEach((g, i) => { parts[d.parts[i].n || name] = g; });
   return ready[q] = parts;
 }
 const at = ([x, y, z]) => ({ x, y, z });
