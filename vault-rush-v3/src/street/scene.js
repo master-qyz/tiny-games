@@ -71,7 +71,8 @@ export class StreetScene {
   // ---------------------------------------------------------------- 进街
   /** mode：title 标题页 | home 打完一单回来（sum 是结算） | free 直接逛（跳过没演的） | garage 逛，先开底子页。show：指定放哪一段大演出 */
   async enter({ mode = 'free', sum = null, show = null } = {}) {
-    const { state, game, ui, engine, audio } = this, gone = game.back; game.back = null; this.after = null; this.mode = 'enter'; this.show = show; this.sum = sum || gone?.sum || null; this.note = [];
+    // 在小票前离开过，旧演出队列不能带进新一趟。没演完的从存档重排。
+    const { state, game, ui, engine, audio } = this, gone = game.back; game.back = null; this.after = this.rest = null; this.mode = 'enter'; this.show = show; this.sum = sum || gone?.sum || null; this.note = [];
     if (gone) this.note.push([gone.kind === 'war' ? L('那封战书没打完，还在布告栏上', "You left a dare halfway. It's still on the board.") : L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
     const { d } = state, calm = (this.calm = mode === 'free' || mode === 'garage'); if (calm) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;

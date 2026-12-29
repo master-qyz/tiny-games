@@ -6,6 +6,7 @@ import { canBuy } from '../../game/eco.js';
 import { L, plural } from '../../i18n.js';
 import { focus } from '../../core/focus.js';
 import { SCHOOLS } from '../../data/kit.js';
+import { LAMP } from '../../data/tune.js';
 import { LAMPS, LAMP_TEN } from '../../data/lamps.js';
 import { bankImage } from '../../ui/bankart.js';
 import { icon } from '../../ui/icons.js';
@@ -46,10 +47,12 @@ export function openLamps(S, { at = null, papers = null } = {}) {
           h('p.lp-why', icon('siren'), h('span', c.why)),
           s && h('p.lp-sign' + (c.lack ? '.no' : '.ok'), h('i', { style: { '--hue': s.hue } }, pic('sch_' + c.school)), h('span', h('b', c.lack ? c.say : L(`${s.name}的道具带够了`, `Enough ${s.name} gadgets packed`)), h('small', L(`同一派带满 ${c.need} 格才出发`, `Needs ${plural(c.need, 'slot')} of one school`)))),
           c.state === 'shut' && h('p.lp-sign.no', h('i.lock', icon('lock')), h('span', h('b', c.say)))],
-      go || kit || null, !go && !kit ? null : h('p.lp-safe', L('没做到也不亏：钱照拿，下次条件放宽', 'Miss it and you still keep the cash. Next time the rules get easier')));
+      go || kit || null, !go && !kit ? null : h('p.lp-safe', c.dim >= LAMP.dims ? L('还得带货逃回老街。条件已放到最宽。', 'Escape with loot. This is the easiest level.') : L('还得带货逃回老街。没点亮照常结账，下次放宽。', 'Escape with loot. Miss the goal? Normal pay, easier next try.')));
   }
   const hood = hoods(d).includes('gold') ? hoodRow(S) : null; draw();
-  const body = h('div.lp', h('p.lp-top', all ? L('十盏都亮了，整条街都看得见。', 'All ten are lit. You can see them from anywhere on the street.') : n ? L(`亮了 ${n} 盏，还有 ${LAMP_TEN.length - n} 盏。不着急，哪盏先点都行。`, `${n} lit, ${LAMP_TEN.length - n} to go. No rush. Pick any you like.`) : L('街坊扎了十盏灯，等你去点亮。不着急，哪盏先点都行。', 'The neighbors made ten lamps for you to light. No rush. Pick any you like.')), hood?.el, h('div.lp-two', wall, card));
+  const extra = ids.length - LAMP_TEN.length, more = extra ? L(`最后 ${extra} 盏另算。`, ` The last ${extra} ${extra === 1 ? 'is' : 'are'} extra.`) : '';
+  const goal = all ? L('十盏都亮了，整条街都看得见。', 'All ten are lit. You can see them from anywhere on the street.') : L(`点齐十盏拿金色帽兜（${n}/${LAMP_TEN.length}）。金点表示能出发。`, `Golden Hood · ${n}/${LAMP_TEN.length} lit. Gold dots mean ready to go.`);
+  const body = h('div.lp', h('p.lp-top', goal + more), hood?.el, h('div.lp-two', wall, card));
   audio.play('paperflip');
   shut = ui.modal({ title: L('灯会', 'Lantern Festival'), cls: 'lamps', body, start: () => btns[ids.indexOf(sel)], buttons: [...(S.replay ? [fair(S)] : []), ...(all && d.seen['lamp:all'] && S.replay ? [{ text: L('再看一遍灯会', 'Watch It Again'), kind: 'ghost', act: () => S.replay('lanterns') }] : []), ...(papers ? [{ text: L('看往期头版', 'Back Issues'), kind: 'ghost', act: papers }] : []), { text: L('回街上', 'Back to the Street'), kind: 'ghost' }] });
   return shut;

@@ -48,4 +48,9 @@
   .lp { gap: 9px; } .lp-top { font-size: 14px; } .lp-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } .lp-wall { gap: 2px 0; padding: 7px 4px; } .lp-lamp { width: 20%; padding: 3px 0 4px; font-size: 12px; } .lp-lamp .lp-art { width: 40px; height: 50px; }
   .lp-card { gap: 7px; padding-bottom: 9px; } .lp-photo { height: 60px; } .lp-photo .lp-art { top: 3px; left: 8px; width: 44px; height: 54px; } .modal .lp-photo h3 { left: 60px; top: 7px; font-size: min(22px, 3.3vw); white-space: nowrap; } .lp-photo > span { left: 61px; top: 34px; font-size: 13px; } .lp-want { padding: 6px 11px 7px; } .lp-want b { font-size: 16px; } .modal .lp-why, .modal .lp-sign { font-size: 14px; } .lp-card .lp-go { min-height: 46px; font-size: 21px; scroll-margin-bottom: 84px; /* 底下那排按钮是钉住的，别钻到它后面 */ } .lp-end p { font-size: 25px; } .lp-end { gap: 16px; }
 }
+/* 英文灯名有时占两行，让地名跟着往下走。 */
+:lang(en) .lp-photo { display: flex; flex-direction: column; justify-content: center; }
+:lang(en) .lp-photo > :is(h3, span) { position: relative; top: auto; right: auto; width: calc(100% - 114px); line-height: 1.1; }
+@media (max-width: 720px) { :lang(en) .lp-photo > :is(h3, span) { width: calc(100% - 88px); } .modal:lang(en) .lp-photo h3 { font-size: 20px; } }
+@media (max-height: 480px), (max-width: 720px) and (max-height: 720px) { .modal:lang(en) .lp-photo h3 { font-size: 17px; white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { .lp *, .lp-end, .lp-end * { animation: none !important; transition: none !important; } }
