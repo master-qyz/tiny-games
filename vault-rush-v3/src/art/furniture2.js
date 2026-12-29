@@ -1,5 +1,6 @@
 // 办公区与金库后勤的家具。约定同 furniture.js：原点底部中心，正面朝 +Z，(o) => Group。
 import * as K from './kit.js';
+import { NOOK_POSE } from '../data/tune/models.js';
 import { PI, INK, CREAM, PAPER, RED, GOLD, STEEL, STEEL2, BRASS, KRAFT, lod, piece, styleOf, pick, box, taper, pad, cyl, ring, sphere, extrude, torus, tube, capsule, quad, lathe, hexa, rrect, monitor, keyboard, cup, bun, paper, bankLamp, phone, stamps, penSet, abacus, adder, luckyCat, bookPile, cactus, photo, nameplate, tuft, bills } from './furnKit.js';
 import { geoOf, into } from './gpt/index.js';
 import { moved, tint, unlit } from './retint.js';
@@ -12,21 +13,22 @@ const chair = (k, S, L, o, { high = 0, swivel = true } = {}) => k.at(o, () => {
 });
 
 /** 办公桌 1.7×0.8：桌面靠 +Z，椅子推在 −Z 一侧，屏幕朝着椅子 */
-export const workdesk = (o = {}) => { const S = styleOf(o), v = pick(o, 4); return piece(`workdesk${S.key}_${v}`, (k, L) => {
+export const workdesk = (o = {}) => { const S = styleOf(o), v = pick(o, 4); return piece(`workdesk${S.key}_${v}${o.nook ? 'clear' : ''}`, (k, L) => {
   const steel = S.key === 5 || S.key === 3, W = steel ? S.body : S.wood, z0 = 0.07; k.add(box(1.7, 0.05, 0.64, 0.016), ...(S.key === 1 ? S.wood : S.top), { y: 0.745, z: z0 }); k.add(box(1.7, 0.02, 0.655, 0), ...S.line, { y: 0.715, z: z0 }); k.add(box(1.5, 0.42, 0.03, 0.008), ...S.panel, { y: 0.48, z: 0.34 });
   k.both((q, s) => { q.add(box(0.4, 0.64, 0.56, 0.012), ...W, { x: 0.63 * s, y: 0.38, z: z0 }); q.add(box(0.36, 0.06, 0.5, 0), ...S.kick, { x: 0.63 * s, y: 0.03, z: z0 }); for (const y of [0.2, 0.4, 0.6]) { q.add(box(0.35, 0.17, 0.02, 0.006), ...W, { x: 0.63 * s, y, z: z0 - 0.285, k: 1.1 }); if (L) q.add(box(0.11, 0.022, 0.025, 0.004), ...S.line, { x: 0.63 * s, y: y + 0.03, z: z0 - 0.3 }); } });
   chair(k, S, L, { x: v % 2 ? 0.05 : -0.04, z: -0.14, ry: v % 2 ? 0.22 : -0.15 });
-  const y = 0.77, m = v % 2 ? 0.42 : -0.42; monitor(k, L, { x: m, y, z: 0.2, ry: PI + (m > 0 ? 0.25 : -0.25) }, ['ledger', 'rates', 'cctv', 'ledger'][v], ['#f2e4c6', '#e8e2d2'][v % 2]); keyboard(k, L, { x: m * 0.95, y, z: -0.09, ry: PI + (m > 0 ? 0.2 : -0.2) }); paper(k, L, { x: -m * 0.3, y, z: 0.02, ry: 0.2 }, 'note', 0.18, 2); cup(k, L, { x: -m * 1.65, y, z: -0.1, ry: 2 }, S.fab2[0]);
+  const y = 0.77, m = !o.nook && v % 2 ? 0.42 : -0.42; monitor(k, L, { x: m, y, z: 0.2, ry: PI + (m > 0 ? 0.25 : -0.25) }, ['ledger', 'rates', 'cctv', 'ledger'][v], ['#f2e4c6', '#e8e2d2'][v % 2]); keyboard(k, L, { x: m * 0.95, y, z: -0.09, ry: PI + (m > 0 ? 0.2 : -0.2) }); if (o.nook) return; // 零碎放右手边，显示器和键盘留在左边
+  paper(k, L, { x: -m * 0.3, y, z: 0.02, ry: 0.2 }, 'note', 0.18, 2); cup(k, L, { x: -m * 1.65, y, z: -0.1, ry: 2 }, S.fab2[0]);
   if (v === 0) { bookPile(k, L, { x: 0.58, y, z: 0.18 }); cactus(k, L, { x: 0.2, y, z: 0.28 }); } else if (v === 1) { bun(k, L, { x: -0.5, y, z: 0.08, ry: PI }); photo(k, L, { x: -0.14, y, z: 0.27, ry: PI - 0.2 }); } else if (v === 2) { phone(k, L, { x: 0.55, y, z: 0.18, ry: PI + 0.2 }, S.fab[0]); paper(k, L, { x: 0.3, y, z: 0.24, ry: -0.4 }, 'pawcopy', 0.15); } else { bankLamp(k, L, { x: -0.55, y, z: 0.22 }); stamps(k, L, { x: -0.2, y, z: 0.24, ry: PI }); }
 }, o); };
 
 /** 行长大班台 2.2×1：皮面、台灯、地球仪、雪茄盒、名牌，后面一把高背椅 */
-export const boss = (o = {}) => { const S = styleOf(o); return piece('boss' + S.key, (k, L) => {
+export const boss = (o = {}) => { const S = styleOf(o); return piece('boss' + S.key + (o.nook ? 'clear' : ''), (k, L) => {
   const W = S.key === 5 ? ['#6a2a1c', 'polished'] : S.wood2, W2 = S.key === 5 ? ['#8a3a26', 'polished'] : S.wood, z0 = 0.12; k.add(box(2.2, 0.07, 0.76, 0.024), ...W2, { y: 0.755, z: z0 }); k.add(box(2.12, 0.035, 0.7, 0), ...S.line, { y: 0.705, z: z0 }); k.add(box(1.5, 0.008, 0.5, 0), S.fab[1] === 'leather' ? S.fab[0] : '#235a4c', 'leather', { y: 0.794, z: z0 - 0.04, ao: 0 }); if (L) { for (const z of [-0.25, 0.25]) k.add(quad(1.5, 0.014), ...S.line, { y: 0.7995, z: z0 - 0.04 + z, rx: -PI / 2, ao: 0 }); k.both((q, s) => q.add(quad(0.014, 0.5), ...S.line, { x: 0.75 * s, y: 0.7995, z: z0 - 0.04, rx: -PI / 2, ao: 0 })); }
   k.both((q, s) => { q.add(box(0.56, 0.6, 0.66, 0.016), ...W, { x: 0.76 * s, y: 0.38, z: z0 }); q.add(box(0.62, 0.09, 0.72, 0.016), ...W, { x: 0.76 * s, y: 0.05, z: z0 }); q.add(box(0.4, 0.4, 0.03, 0.014), ...W2, { x: 0.76 * s, y: 0.39, z: z0 + 0.335 }); for (const y of [0.22, 0.41, 0.6]) { q.add(box(0.48, 0.16, 0.025, 0.008), ...W2, { x: 0.76 * s, y, z: z0 - 0.335 }); q.add(torus(0.026, 0.008, 5, 10), ...S.line, { x: 0.76 * s, y: y - 0.01, z: z0 - 0.355 }); } });
   k.add(box(1.0, 0.5, 0.04, 0.01), ...W, { y: 0.44, z: z0 + 0.31 }); k.add(extrude([[0, 0.11], [0.11, 0], [0, -0.11], [-0.11, 0]], 0.03, 0.008), ...S.line, { y: 0.44, z: z0 + 0.335 });
   chair(k, S, L, { z: -0.2 }, { high: 1 });
-  const y = 0.795; nameplate(k, L, { x: 0.0, y, z: 0.4 }, 'boss', 0.34, 0.14); bankLamp(k, L, { x: -0.86, y, z: 0.2, s: 1.15 }); phone(k, L, { x: 0.5, y, z: 0.2, ry: PI + 0.3 }, S.key === 5 ? '#ffc23d' : '#c93a1e'); paper(k, L, { x: 0.05, y: y + 0.004, z: -0.02 }, 'note', 0.2, 2); paper(k, L, { x: -0.3, y: y + 0.004, z: 0.05, ry: 0.4 }, 'plan', 0.3); penSet(k, L, { x: 0.3, y, z: 0.33 });
+  const y = 0.795; nameplate(k, L, { x: 0.0, y, z: 0.4 }, 'boss', 0.34, 0.14); bankLamp(k, L, { x: -0.86, y, z: 0.2, s: 1.15 }); if (!o.nook) phone(k, L, { x: 0.5, y, z: 0.2, ry: PI + 0.3 }, S.key === 5 ? '#ffc23d' : '#c93a1e'); paper(k, L, { x: 0.05, y: y + 0.004, z: -0.02 }, 'note', 0.2, 2); paper(k, L, { x: -0.3, y: y + 0.004, z: 0.05, ry: 0.4 }, 'plan', 0.3); if (o.nook) return; penSet(k, L, { x: 0.3, y, z: 0.33 });
   // 地球仪 + 雪茄盒
   k.add(cyl(0.075, 0.06, 0.025, 12, 0.004), ...S.line, { x: 0.88, y: y + 0.012, z: 0.2 }); k.add(sphere(0.115, 14, 10), '#3f8fa6', 'gloss', { x: 0.88, y: y + 0.17, z: 0.2 }); for (const [a, b, r] of [[0.4, 0.3, 0.07], [2.2, 0.1, 0.06], [3.9, -0.2, 0.075], [5.1, 0.5, 0.05]]) k.add(sphere(r, 7, 5), '#7fae5a', 'matte', { x: 0.88 + Math.sin(a) * 0.075 * Math.cos(b), y: y + 0.17 + Math.sin(b) * 0.1, z: 0.2 + Math.cos(a) * 0.075 * Math.cos(b), s: 0.86 }); k.add(torus(0.132, 0.009, 5, 18, PI * 1.2), ...S.line, { x: 0.88, y: y + 0.165, z: 0.2, rz: -PI * 0.6 });
   k.add(box(0.24, 0.05, 0.15, 0.006), '#7a3a20', 'polished', { x: -0.55, y: y + 0.025, z: 0.32, ry: 0.15 }); k.add(box(0.245, 0.012, 0.155, 0), BRASS, 'brass', { x: -0.55, y: y + 0.052, z: 0.32, ry: 0.15 }); cup(k, L, { x: 0.62, y, z: -0.08 }, CREAM, '#b4642c');
@@ -92,13 +94,13 @@ export const cage = (o = {}) => { const S = styleOf(o), v = pick(o, 3); return p
 }, o); };
 
 /** 点钞台 1.9×0.9×0.86：点钞机正吐着票子，旁边是硬币分拣器、散钞、放大镜灯 */
-export const counting = (o = {}) => { const S = styleOf(o), v = pick(o, 2); return piece(`counting${S.key}_${v}`, (k, L) => {
+export const counting = (o = {}) => { const S = styleOf(o), v = pick(o, 2); return piece(`counting${S.key}_${v}${o.nook ? 'clear' : ''}`, (k, L) => {
   k.add(box(1.9, 0.05, 0.9, 0.014), '#b4c0c2', 'brushed', { y: 0.835 }); k.add(box(1.84, 0.07, 0.84, 0), ...S.panel, { y: 0.78 }); k.add(box(1.5, 0.006, 0.6, 0), '#1f6b52', 'rubber', { y: 0.862, ao: 0 }); k.both((q, s) => { for (const z of [-0.38, 0.38]) q.add(box(0.07, 0.78, 0.07, 0), '#6d7a80', 'metal', { x: 0.88 * s, y: 0.39, z }); }); k.add(box(1.74, 0.03, 0.74, 0), '#8d9aa0', 'brushed', { y: 0.24 }); k.add(box(0.44, 0.34, 0.5, 0.014), KRAFT, 'matte', { x: -0.55, y: 0.425 }); k.pic('label', 0.2, null, { x: -0.55, y: 0.44, z: 0.2525 }); k.add(cyl(0.16, 0.14, 0.34, 12, 0.012), S.fab[0], 'satin', { x: 0.5, y: 0.425 }); if (L) k.pic('bill', 0.22, 0.11, { x: 0.5, y: 0.6, z: 0.02, rx: -1.2, ry: 0.3 });
-  const y = 0.865, x = v ? 0.45 : -0.45; // 点钞机：进钞斗里竖着一沓，出口扇开几张
+  const y = 0.865, x = (v ? 1 : -1) * (o.nook ? NOOK_POSE.counter.gap : 0.45); // 点钞机：进钞斗里竖着一沓，出口扇开几张
   k.add(box(0.4, 0.2, 0.32, 0.024), CREAM, 'vinyl', { x, y: y + 0.1, z: -0.06 }); k.add(taper(0.36, 0.12, 0.2, 0.32, 0.12, 0.014), '#e2d2ae', 'vinyl', { x, y: y + 0.25, z: -0.1 }); k.add(box(0.27, 0.13, 0.05, 0), '#8fcf90', 'matte', { x, y: y + 0.34, z: -0.08, rx: -0.35 }); k.pic('bill', 0.27, 0.13, { x, y: y + 0.348, z: -0.052, rx: -0.35 }); k.pic('ledger', 0.14, 0.06, { x: x - 0.08, y: y + 0.155, z: 0.102, glow: 1.0 }); k.add(cyl(0.022, 0.022, 0.014, 9, 0), RED, 'gloss', { x: x + 0.11, y: y + 0.155, z: 0.104, rx: PI / 2 }); k.add(box(0.32, 0.02, 0.14, 0.004), INK, 'satin', { x, y: y + 0.03, z: 0.15 });
-  for (let i = 0; i < 4; i++) k.pic('bill', 0.24, 0.12, { x: x + (i - 1.5) * 0.012, y: y + 0.044 + i * 0.006, z: 0.17 + i * 0.012, ry: (i - 1.5) * 0.07, up: 1 }); bills(k, L, { x: -x * 0.4, y, z: 0.22 }, [[0, 0, 0.5], [0.2, 0.08, -0.3], [-0.16, 0.07, 1.3], [0.06, -0.12, 2.2]]);
+  for (let i = 0; i < 4; i++) k.pic('bill', 0.24, 0.12, { x: x + (i - 1.5) * 0.012, y: y + 0.044 + i * 0.006, z: 0.17 + i * 0.012, ry: (i - 1.5) * 0.07, up: 1 }); if (!o.nook) bills(k, L, { x: -x * 0.4, y, z: 0.22 }, [[0, 0, 0.5], [0.2, 0.08, -0.3], [-0.16, 0.07, 1.3], [0.06, -0.12, 2.2]]);
   // 硬币分拣器 + 成卷的硬币
-  k.add(cyl(0.1, 0.06, 0.12, 14, 0.008), '#c93a1e', 'gloss', { x: -x, y: y + 0.24, z: -0.2 }); k.add(box(0.3, 0.18, 0.2, 0.014), '#c93a1e', 'gloss', { x: -x, y: y + 0.09, z: -0.2 }); for (let i = 0; i < 4; i++) k.add(cyl(0.025, 0.025, 0.05 + i * 0.022, 8, 0), i % 2 ? GOLD : STEEL2, i % 2 ? 'gold' : 'metal', { x: -x - 0.11 + i * 0.073, y: y + 0.03 + i * 0.011, z: -0.05 }); cup(k, L, { x: -x * 1.75, y, z: 0.12 }, S.fab2[0]); if (L) adder(k, L, { x: x * 1.72, y, z: 0.2, ry: 0.2 });
+  k.add(cyl(0.1, 0.06, 0.12, 14, 0.008), '#c93a1e', 'gloss', { x: -x, y: y + 0.24, z: -0.2 }); k.add(box(0.3, 0.18, 0.2, 0.014), '#c93a1e', 'gloss', { x: -x, y: y + 0.09, z: -0.2 }); for (let i = 0; i < 4; i++) k.add(cyl(0.025, 0.025, 0.05 + i * 0.022, 8, 0), i % 2 ? GOLD : STEEL2, i % 2 ? 'gold' : 'metal', { x: -x - 0.11 + i * 0.073, y: y + 0.03 + i * 0.011, z: -0.05 }); cup(k, L, { x: -x * (o.nook ? NOOK_POSE.counter.cup : 1.75), y, z: 0.12 }, S.fab2[0]); if (L && !o.nook) adder(k, L, { x: x * 1.72, y, z: 0.2, ry: 0.2 });
 }, o); };
 
 /** 档案架 1.8×0.5×1.6 */

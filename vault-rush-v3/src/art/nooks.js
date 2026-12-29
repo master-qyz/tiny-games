@@ -2,7 +2,9 @@
 // 全部只用玩具材质，进场后跟别的陈设一起合批，不另花绘制次数；会动的部分单独一个网格。真钱不在这里，由 heist/nook.js 照 slots 摆进去。
 // 坐标：原点在小件正中的地面（或台面）上，+z 是人站的那一面。靠墙的背面在 z = −DEEP。
 import * as THREE from 'three';
-import { piece, styleOf, box as Box, taper as Taper, cyl as Cyl, sphere as Sphere, torus as Torus, pad, lathe, ico, INK, CREAM, PAPER, RED, GOLD, BRASS, STEEL, KRAFT, PI } from './furnKit.js';
+import { NOOK_POSE as P } from '../data/tune/models.js';
+import { nookLook } from './nookLook.js';
+import { piece, quad, styleOf, box as Box, taper as Taper, cyl as Cyl, sphere as Sphere, torus as Torus, pad, lathe, ico, INK, CREAM, PAPER, RED, GOLD, BRASS, STEEL, KRAFT, PI } from './furnKit.js';
 
 const PINK = '#f59aa8', PINK2 = '#e06a7e', WOOD = '#8f5630', DIRT = '#5a3a26', AQUA = '#7fd6e0', OLIVE = '#7a8246';
 // 小东西一次摆二十来件，每件不过 500 面：圆的少分几段，细窄的条不倒角
@@ -78,7 +80,7 @@ const M = {
   },
   // 打卡机和工资袋架：发完工资，机器还吐着一条舌头
   wage: (o) => {
-    const a = piece('nk_wage', (k) => { k.add(box(.8, .42, .03, 0), WOOD, 'wood', { y: .76, z: -.1 }); for (const y of [.6, .8]) { k.add(box(.76, .15, .02, 0), '#22160f', 'matte', { y: y + .07, z: -.08 }); k.add(box(.8, .055, .12, 0), WOOD, 'polished', { y: y - .02, z: -.04 }); } k.add(box(.5, .36, .21, .03), CREAM, 'paint', { y: 1.16, z: -.01 }); k.add(cyl(.135, .135, .02, 12, 0), INK, 'gloss', { y: 1.2, z: .1, rx: PI / 2 }); k.add(cyl(.115, .115, .02, 12, 0), PAPER, 'matte', { y: 1.2, z: .107, rx: PI / 2 }); k.add(box(.016, .085, .01, 0), INK, 'matte', { y: 1.235, z: .122 }); k.add(box(.07, .016, .01, 0), RED, 'gloss', { x: .03, y: 1.2, z: .122 }); k.add(box(.26, .035, .02, 0), INK, 'matte', { y: 1.03, z: .1 }); }, o);
+    const a = piece('nk_wage' + (o.variant || 0), (k) => { k.add(box(.8, .42, .03, 0), WOOD, 'wood', { y: .76, z: -.1 }); for (const y of [.6, .8]) { k.add(box(.76, .15, .02, 0), '#22160f', 'matte', { y: y + .07, z: -.08 }); k.add(box(.8, .055, .12, 0), WOOD, 'polished', { y: y - .02, z: -.04 }); } k.add(box(.5, .36, .21, .03), P.clock[o.variant] || CREAM, 'paint', { y: 1.16, z: -.01 }); k.add(cyl(.135, .135, .02, 12, 0), INK, 'gloss', { y: 1.2, z: .1, rx: PI / 2 }); k.add(cyl(.115, .115, .02, 12, 0), PAPER, 'matte', { y: 1.2, z: .107, rx: PI / 2 }); k.add(box(.016, .085, .01, 0), INK, 'matte', { y: 1.235, z: .122 }); k.add(box(.07, .016, .01, 0), RED, 'gloss', { x: .03, y: 1.2, z: .122 }); k.add(box(.26, .035, .02, 0), INK, 'matte', { y: 1.03, z: .1 }); }, o);
     const b = piece('nk_wagebags', (k) => { for (const [i, y] of [[0, .6], [1, .6], [3, .6], [4, .6], [0, .8], [2, .8], [3, .8]]) k.add(taper(.115, .16, .055, .13, .03, 0), i % 2 ? KRAFT : '#d9ad6c', 'matte', { x: -.3 + i * .15, y: y + .09, z: -.035, rz: (i - 2) * .05, rx: -.1 }); }, o);
     const c = piece('nk_wagecard', (k) => { k.add(box(.17, .3, .012, 0), '#ffe9a8', 'matte', { y: -.15 }); k.add(box(.12, .03, .014, 0), RED, 'matte', { y: -.24, z: .002 }); }, o), d = piece('nk_wagerip', (k) => { for (const [x, z, r] of [[-.2, .2, .4], [.16, .3, -.7]]) k.add(box(.2, .014, .13, 0), KRAFT, 'matte', { x, y: .012, z, ry: r }); }, o);
     return { parts: [a, b, c, d], pose: (k) => { b.visible = k < .3; d.visible = !b.visible; c.visible = d.visible; at(c, 0, 1.03, .115, Math.sin(k * 9) * .5 * (1 - k) - .12); c.scale.y = Math.max(.05, k); }, slots: S([0, .62, .0, 0, -1.35, .8], [.3, .82, .0, 0, -1.35, .8], [-.15, .82, .0, 0, -1.35, .8]) };
@@ -111,12 +113,13 @@ function carton(o, key, c, inner) {
 }
 /** 造一件。返回 { o 外框, pose(k 打开了几成, t 秒), slots 货摆哪 } */
 export function nookModel(kind, opt = {}) {
-  const m = (M[kind] || M.tin)(opt), o = new THREE.Group(); o.name = 'nook:' + kind; for (const p of m.parts) o.add(p);
+  const m = nookLook(kind, opt) || (M[kind] || M.tin)(opt), o = new THREE.Group(); o.name = 'nook:' + kind; for (const p of m.parts) o.add(p);
   // 壁炉上的猪得挤在烛台和边沿之间，连露在外头的钱一起缩小
-  if (opt.host === 'fireplace') { const f = .6; o.scale.setScalar(f); for (const q of m.slots) { q.x *= f; q.y *= f; q.z *= f; q.s *= f; } }
+  if (opt.host === 'fireplace' && !m.hand) { const f = .6; o.scale.setScalar(f); for (const q of m.slots) { q.x *= f; q.y *= f; q.z *= f; q.s *= f; } }
   // 梳妆台铺绒垫，餐桌用高脚盘，酒桶上架个托盘，给盘子和酒具留下空当
-  if (opt.host === 'mirror') o.add(piece('nk_mat', (k) => { k.add(box(.5, .02, .35, 0), '#8c1c38', 'velvet', { y: -.01 }); k.both((q, s) => q.add(box(.44, .055, .025, 0), WOOD, 'wood', { y: -.0475, z: .14 * s })); }, opt));
+  if (opt.host === 'mirror') o.add(piece(m.hand ? 'nk_matLight' : 'nk_mat', (k) => { k.add(box(.5, .02, .35, 0), '#8c1c38', 'velvet', { y: -.01 }); const a = P.mat; k.both((q, s) => q.add(m.hand ? quad(a.w, a.h) : box(a.w, a.h, .025, 0), WOOD, 'wood', { y: a.y, z: a.z * s, ry: s > 0 ? 0 : PI })); }, opt));
   if (opt.host === 'dining') o.add(piece('nk_plate', (k) => { k.add(cyl(.215, .2, .024, 14, 0), GOLD, 'gold', { y: -.012 }); k.add(cyl(.032, .048, .2, 8, 0), BRASS, 'brass', { y: -.124 }); }, opt));
   if (opt.host === 'barrel') o.add(piece('nk_tray', (k) => { k.add(box(.7, .04, .5, .01), WOOD, 'wood', { y: -.02 }); k.both((q, s) => q.add(box(.03, .235, .11, 0), WOOD, 'wood', { x: .28 * s, y: -.1575, z: .06 })); }, opt));
-  m.pose(0, 0); return { o, pose: m.pose, slots: m.slots, parts: m.parts };
+  if (opt.host === 'security' && m.hand) o.add(piece('nk_ledge', (k) => { const [w, h, d, y] = P.ledge; k.add(box(w, h, d, 0), STEEL, 'metal', { y }); }, opt));
+  m.pose(0, 0); return { o, ...m };
 }

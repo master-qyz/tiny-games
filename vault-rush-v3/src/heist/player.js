@@ -3,6 +3,7 @@
 //   放下、散落先问它自己的 release(how)、scatter(g)；heft 是手感重量；pose 是角色动作（two shoulder push pull stack）
 import * as THREE from 'three';
 import { L } from '../i18n.js';
+import { NOOK_POSE } from '../data/tune/models.js';
 import { LOOT } from '../data/loot.js';
 import { EPS } from '../game/slots.js';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/util.js';
@@ -99,7 +100,7 @@ export class Player {
   lockRun(src) { this.no.add(src); }
   freeRun(src) { this.no.delete(src); }
 
-  act(name, t = 0.25) { this.action = name; this.actionT = t; }
+  act(name, t = 0.25, grip) { this.action = name; this.actionT = t; this.grip = grip; }
 
   update(dt) {
     const S = this.S, inp = S.input, st = this.st; if (dt <= 0) return;
@@ -152,9 +153,11 @@ export class Player {
   }
   _anim(dt) {
     const h = this.held, carry = !h ? 'none' : h.pose || POSE[h.kind] || 'two';
-    this.ch.root.rotation.y = this.yaw;
+    // 伸手或起脚只转模型。移动、投掷和下一次选目标仍用玩家自己的朝向。
+    const g = this.actionT > 0 && !this.busy && !this.grab && this.grip, r = this.ch.root.rotation;
+    r.y = g ? dampAngle(r.y, Math.atan2(g.x - this.pos.x, g.z - this.pos.z), NOOK_POSE.grip.turn, dt) : this.yaw;
     const X = this.bump.look(dt, carry), lean = clamp((this.ax * Math.sin(this.yaw) + this.az * Math.cos(this.yaw)) * 0.006, -0.16, 0.2);
-    this.ch.animate(dt, { speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt);
+    this.ch.animate(dt, { reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt);
     const blink = this.inv > 0 && !this.grab && Math.sin(this.S.t * 34) > 0.2; this.ch.root.visible = !this.hidden && !blink;
   }
 

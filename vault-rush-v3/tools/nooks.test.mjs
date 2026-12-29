@@ -103,3 +103,34 @@ test('盒里的贵货单独用中档，散货照旧，两池都能收回再用',
     }
   } finally { Object.assign(toyTier, was); }
 });
+
+test('定稿：连同托盘和会动的零件不超过 500 面，开合不换几何，能一起合批', async () => {
+  // Node 没有 Vite 的自动登记。上面的初稿照查，这里再把实际装进游戏的每一件放回它的家具上。
+  const { readdirSync } = await import('node:fs'), dir = new URL('../src/art/gpt/', import.meta.url), { register } = await import('../src/art/gpt/index.js'), { nookModel } = await import('../src/art/nooks.js');
+  const { ToyBatch } = await import('../src/heist/batch.js'), { Scene, Group, PerspectiveCamera } = await import('three'), scene = new Scene(), root = new Group(), batch = new ToyBatch({ scene }), list = [], meshes = new Map(); scene.add(root);
+  for (const f of readdirSync(dir).filter((f) => /^nk_.*\.js$/.test(f))) {
+    const kind = f.slice(3, -3); register((await import(new URL(f, dir))).default); assert.ok(NOOKS[kind], f);
+    const hosts = Object.keys(HOST).filter((h) => HOST[h].k.includes(kind)); if (NOOKS[kind].free) hosts.push(null); assert.ok(hosts.length, kind);
+    for (const host of hosts) for (const variant of [0, 1, 2]) {
+      const m = nookModel(kind, { host, skin: 4, variant, dark: variant === 2 }); assert.ok(m.hand && m.hand.toArray().every(Number.isFinite), kind); assert.ok(m.slots.length && m.slots.every((q) => q.s > 0 && Object.values(q).every(Number.isFinite)), kind);
+      root.add(m.o); list.push(m); m.o.traverse((q) => { if (q.isMesh) meshes.set(q, q.geometry); });
+    }
+  }
+  const { NOOK_FIT } = await import('../src/data/tune/models.js');
+  assert.deepEqual(new Set(list.map((m) => m.parts[0].name)), new Set(Object.keys(NOOK_FIT).map((kind) => 'nk_' + kind)));
+  for (const [kind, part, k] of [['mouse', 'mouse', 1], ['fish', 'fish', 0], ['frame', 'portrait', 0], ['jbox', 'cat', 1], ['crab', 'left', 1], ['crab', 'right', 1]]) {
+    const m = nookModel(kind), q = m.o.getObjectByName(part);
+    const pose = (k, t) => { m.pose(k, t); m.o.updateMatrixWorld(true); assert.ok(q.visible); return q.matrix.clone(); };
+    assert.ok(!pose(k, 0).equals(pose(kind === 'frame' ? 1 : k, .5)), kind + ' 的零件没动');
+  }
+  batch.build(root); assert.equal(batch.n, meshes.size); const camera = new PerspectiveCamera();
+  for (const k of [0, .35, 1, 1.08, 0]) {
+    for (const m of list) m.pose(k, .7); root.updateMatrixWorld(true); batch.sync(camera);
+    for (const m of list) {
+      let n = 0; m.o.traverseVisible((q) => { if (!q.isMesh) return; assert.equal(q.geometry, meshes.get(q)); assert.ok(q.matrixWorld.elements.every(Number.isFinite)); n += q.geometry.index.count / 3; });
+      assert.ok(n > 0 && n <= 500, `${m.o.name} 开到 ${k} 有 ${n} 面`);
+    }
+    assert.equal(batch.recs.length, meshes.size);
+  }
+  batch.dispose();
+});

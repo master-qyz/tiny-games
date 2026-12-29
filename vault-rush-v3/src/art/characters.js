@@ -1,5 +1,6 @@
 // 角色：一个角色 = 一个蒙皮网格（一次 draw call），骨骼动画全部程序化。模型见 characterParts.js
 import * as THREE from 'three';
+import { NOOK_POSE } from '../data/tune/models.js';
 import { extrude, starPts, cachedGeo } from './kit.js';
 import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
@@ -124,6 +125,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
       if (act === 'grab') { // 双手轮流往包里搂
         const s = Math.sin(t * 15), c = Math.sin(t * 15 + 0.7); rate = 30;
         T[0] = 1.25 + s * 0.55; T[2] = 0.55 - c * 0.4; T[4] = 1.25 - s * 0.55; T[6] = 0.55 + c * 0.4; T[1] = T[5] = -0.02; T[3] = T[7] = 0; T[8] += 0.24; chestY = s * 0.3; hopAdd = Math.abs(s) * 0.02;
+        if (st.reachY != null) { const p = NOOK_POSE.grip, d = clamp(p.height - st.reachY, -1, 1); T[0] -= d * p.arm; T[4] -= d * p.arm; T[8] += d * p.lean; T[11] += Math.max(0, d) * p.squat; }
       } else if (act === 'pick') { // 贴着锁眼拧
         T[0] = 1.12; T[1] = -0.18; T[2] = 0.85 + Math.sin(t * 9) * 0.07; T[4] = 1.2; T[5] = -0.14; T[6] = 0.75 + Math.sin(t * 13) * 0.12; T[3] = T[7] = 0; T[8] = 0.28; T[10] = 0.32 + Math.sin(t * 1.7) * 0.06; T[11] = 0.05;
       } else if (act === 'cut') { // 右手画圆切玻璃

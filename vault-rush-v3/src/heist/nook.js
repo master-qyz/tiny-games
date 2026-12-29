@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { LOOT } from '../data/loot.js';
 import { kindOf } from '../data/nooks.js';
-import { NOOK } from '../data/tune.js';
+import { NOOK, NOOK_POSE } from '../data/tune.js';
 import { money, easeOutBack } from '../core/util.js';
 import { nookModel } from '../art/nooks.js';
 
@@ -23,19 +23,20 @@ const LIVE = new Set(['mouse', 'jbox', 'crab']);
 export class Nooks {
   constructor(level) {
     this.V = level; const S = (this.S = level.S); this.list = []; this.t = 0; this.said = new Set();
-    for (const n of level.plan.nooks || []) this._put(S, level, n);
+    const seen = {}; for (const n of level.plan.nooks || []) { const i = seen[n.kind] || 0; this._put(S, level, n, i); seen[n.kind] = i + 1; }
     // 架子、展柜、墙上的画也跟着闪，慢一拍：从哪儿进门都是一地亮晶晶。拿空就不闪
     const big = (o, top, left) => ({ x: o.x, z: o.z, top, left, ph: (this.big.length * .618) % 1, tick: -1 }); this.big = []; if (!this.list.length) return; // 没有零碎的地方照旧
     for (const o of level.shelves) this.big.push(big(o, { till: 1.35, cart: 1.1 }[o.kind] || 1.5, () => o.n > 0)); for (const o of level.cases) this.big.push(big(o, 1.35, () => !o.done)); for (const o of level.arts) this.big.push(big(o, 1.7, () => !o.taken));
     for (const u of this.list) if (u.lie) this.big.push(big(u, .25, () => u.laid.some((l) => !l.gone && l.rest)));
   }
-  _put(S, V, n) {
+  _put(S, V, n, variant) {
     if (n.on && V.mine.has(n.on)) return; // 带着能推走它的道具：那件家具整件归插件
-    const m = nookModel(n.kind, { host: n.on, skin: S.run.skin, dark: S.light.L.dark }), src = V._src('nook', n.x, n.z, { nook: n.kind }), c = Math.cos(n.yaw), s = Math.sin(n.yaw); src.room = n.room ?? src.room;
+    const m = nookModel(n.kind, { variant, yaw: n.yaw, host: n.on, skin: S.run.skin, dark: S.light.L.dark }), src = V._src('nook', n.x, n.z, { nook: n.kind }), c = Math.cos(n.yaw), s = Math.sin(n.yaw); src.room = n.room ?? src.room;
     m.o.position.set(n.x, n.y, n.z); m.o.rotation.y = n.yaw; V.root.add(m.o); S.areas?.own(m.o, n.x, n.z);
-    const at = m.slots.map((q) => ({ x: n.x + q.x * c + q.z * s, y: n.y + q.y, z: n.z - q.x * s + q.z * c, yaw: n.yaw + q.yaw, pitch: q.pitch, s: q.s }));
+    const world = (q) => ({ x: n.x + q.x * c + q.z * s, y: n.y + q.y, z: n.z - q.x * s + q.z * c }), grip = m.hand && world(m.hand);
+    const at = m.slots.map((q) => ({ ...world(q), yaw: n.yaw + q.yaw, pitch: q.pitch, s: q.s }));
     for (const [type, k] of n.items) V._add(type, k);
-    const u = { ...n, K: kindOf(n.kind, n.as), m, src, at, items: [], k: 0, open: false, run: false, acc: 0, got: 0, ph: (this.list.length * .618) % 1, tick: -1, top: n.y + at.reduce((a, q) => Math.max(a, q.y - n.y), .2) };
+    const u = { ...n, K: kindOf(n.kind, n.as), m, src, at, grip, items: [], k: 0, open: false, run: false, acc: 0, got: 0, ph: (this.list.length * .618) % 1, tick: -1, top: grip?.y ?? n.y + at.reduce((a, q) => Math.max(a, q.y - n.y), .2) };
     if (u.K.lie) { let i = 0; u.laid = []; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i++ % at.length]; u.laid.push(S.items.drop(S.take.lay(type, src), q.x, q.y, q.z, 0, 0, 0, { rest: true, hold: 0, yaw: q.yaw })); } u.lie = true; this.list.push(u); return; } // 本来就躺在地上的货：照平常的扛法拿
     // 看得见的先摆上；装不下的那几件等飞的时候再现身。贵的一处只露一件（一件一千多面，全摆出来一家要多四万面）
     let i = 0, rich = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q && (type === 'cash' || !rich++) ? S.items.make(type, { lite: type !== 'cash' }) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
@@ -47,7 +48,7 @@ export class Nooks {
   targets(I, busy) {
     for (const u of this.list) if (!u.lie) {
       const K = u.K, more = u.reach - NOOK.reach.free, s = Math.sin(u.yaw), c = Math.cos(u.yaw), tap = K.act === 'tap';
-      const hold = tap ? {} : { up: (t) => { t.prog = 0; }, hold: (t, dt) => { if (u.run) return; t.prog = u.open ? 0 : (t.prog || 0) + (dt * this.S.player.st.holdRate * this.S.mult.get('act')) / u.sec; this.S.player.act('grab', .1); if (u.open || t.prog >= 1) { t.prog = 0; this.open(u); } } };
+      const hold = tap ? {} : { up: (t) => { t.prog = 0; }, hold: (t, dt) => { if (u.run) return; t.prog = u.open ? 0 : (t.prog || 0) + (dt * this.S.player.st.holdRate * this.S.mult.get('act')) / u.sec; this.S.player.act('grab', .1, u.grip); if (u.open || t.prog >= 1) { t.prog = 0; this.open(u); } } };
       I.add({
         x: u.x, z: u.z, y: u.on ? NOOK.y.host : NOOK.y.free + (u.kind === 'frame' || u.kind === 'fish' ? .5 : 0), r: NOOK.r, kind: 'nook', nook: u, ic: 'bag', touch: K.touch, mode: tap ? 'tap' : 'hold', auto: true, ...hold,
         near: (px, pz) => { const dx = px - u.x, dz = pz - u.z; if (K.back && dx * s + dz * c < -.15) return 99; if ((this.S.areas?.at(px, pz)?.id ?? null) !== (u.room ?? null) && Math.hypot(dx, dz) > .75) return 99; return Math.max(0, Math.hypot(dx, dz) - more); },
@@ -65,8 +66,8 @@ export class Nooks {
   _what(u) { const n = new Map(); for (const q of u.items) n.set(q.type, (n.get(q.type) || 0) + 1); const w = [...n].map(([k, c]) => LOOT[k].name + (c > 1 ? ` ×${c}` : '')); if (u.K.loud && !u.open) w.unshift(L('会响', 'Loud')); return w.join(' · '); }
   /** 打开（或者回来接着拿） */
   open(u) {
-    const S = this.S; if (u.run || !u.items.length) return; u.run = true; u.acc = 0; S.interact.got = true; S.player.act(u.kind === 'vend' || u.kind === 'bin' ? 'kick' : 'grab', .3); if (u.open) return;
-    u.open = true; u.wait = u.K.act === 'tap' ? NOOK.sec.tap / Math.max(.2, S.mult.get('act')) : .1; const [snd, vol, rate, fx, n, color] = POP[u.kind] || POP.tin; _a.set(u.x, u.top + .1, u.z);
+    const S = this.S; if (u.run || !u.items.length) return; u.run = true; u.acc = 0; S.interact.got = true; S.player.act(u.kind === 'vend' || u.kind === 'bin' ? 'kick' : 'grab', .3, u.grip); if (u.open) return;
+    u.open = true; u.wait = u.K.act === 'tap' ? NOOK.sec.tap / Math.max(.2, S.mult.get('act')) : .1; const [snd, vol, rate, fx, n, color] = POP[u.kind] || POP.tin; _a.set(u.grip?.x ?? u.x, u.top + .1, u.grip?.z ?? u.z);
     S.audio.play(snd, { vol, rate: rate * (.95 + S.rng() * .1) }); if (fx) S.fx.emit(fx, _a, n, { speed: 1.6, up: 2.4, ...(color ? { color } : {}) });
     if (u.K.loud) S.noise(NOOK.loud[u.kind], u.K.loud, { x: u.x, y: u.y, z: u.z }, 'nook'); S.bus.emit('nook', u);
   }
@@ -97,6 +98,6 @@ export class Nooks {
   /** 没拿的隔一会儿闪一颗星，老远就看得见；盖着的房间不闪，不替玩家探图 */
   _twinkle(u, P, beat) {
     const S = this.S, n = Math.floor(this.t / beat + u.ph); if (n === u.tick) return; u.tick = n; if (S.phase === 'intro' && S.camera.position.y < 6) return; /* 进场演出的低机位：星星贴着镜头飘会糊住半个画面 */ if (S.areas?.under(u.x, u.z) || Math.hypot(P.pos.x - u.x, P.pos.z - u.z) > NOOK.glint.far) return;
-    _a.set(u.x + (S.rng() - .5) * .24, u.top + NOOK.glint.up * .4, u.z); S.fx.emit('star', _a, 1, { speed: 0, up: .35, gravity: 0, size: NOOK.glint.size, life: 1.05 });
+    _a.set((u.grip?.x ?? u.x) + (S.rng() - .5) * .24, u.top + NOOK.glint.up * (u.grip ? NOOK_POSE.glint.up : .4), u.grip?.z ?? u.z); S.fx.emit('star', _a, 1, { speed: 0, up: .35, gravity: 0, size: NOOK.glint.size * (u.grip ? NOOK_POSE.glint.size : 1), life: 1.05 });
   }
 }
