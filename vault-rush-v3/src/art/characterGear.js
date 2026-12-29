@@ -61,11 +61,11 @@ export const pivots = (p) => [[B.bagTop, p.cash], [B.dish, p.dish || REST[B.dish
 
 const tier = () => (toyTier.lod === 1 ? 2 : toyTier.lod > 0.6 ? 1 : 0);
 /** 拼成一张蒙皮几何体。userData.parts：id → [[起, 止, 中心 x, y, z]…]（每个零件的顶点范围），末尾带投影替身 */
-export function buildHero(plan) {
+export function buildHero(plan, near = false) {
   const lod = tier(), q = lod * 2 + (plan.heavy && !plan.fine ? 1 : 0), { P, side } = plan;
   const main = plan.list.map(([id, fn, arg, key]) => {
     const fresh = id === 'head' || id === 'tail' || id === 'pants' && !plan.rank && !arg.boot || id === 'vest' && !arg.v || id === 'straps' && !arg.v && !arg.st || (id === 'backpack' || id === 'gloves' || id === 'shoes') && !arg.lv;
-    if (cast.on && fresh) return chunk('cast_' + key, catPart, { part: id, P, side, street: !!plan.street }, plan.heavy && !plan.fine && lod < 2 && id === 'head' ? 0 : lod * 2);
+    if (cast.on && fresh) return chunk('cast_' + key, catPart, { part: id, P, side, street: !!plan.street, near: near && id === 'head' }, plan.heavy && !plan.fine && lod < 2 && id === 'head' ? 0 : lod * 2);
     return chunk(key, fn, arg, plan.heavy && !plan.fine && lod < 2 && FINE.has(id) ? 0 : q);
   });
   const shade = !lod ? [] : cast.on ? [chunk('cast_shade', catPart, { part: 'shade', side, street: !!plan.street }, DET.length - 1)] : plan.list.filter((p) => BULKY.has(p[0])).map(([, fn, arg, key]) => chunk(key, fn, arg, DET.length - 1)), all = [...main, ...shade];

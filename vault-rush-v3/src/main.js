@@ -2,6 +2,7 @@
 import { FrameLog, nextFrame } from './core/performance.js';
 import { PACE } from './data/tune/quality.js';
 import { Engine, breathe } from './core/engine.js';
+import { primeFaces } from './art/characters.js';
 import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
@@ -187,7 +188,7 @@ class Game {
         await this.cur.enter(params);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;
-        const E = this.engine, { scene, camera } = this.cur; await breathe(); await E.warm(scene, camera, this.cur.views?.()); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (await E.probe(scene, camera)) { await E.warm(scene, camera); if (!E.level) await E.probe(scene, camera); } } this.warming = false;
+        const E = this.engine, { scene, camera } = this.cur; await breathe(); await primeFaces(scene, breathe); await E.warm(scene, camera, this.cur.views?.()); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (await E.probe(scene, camera)) { await E.warm(scene, camera); if (!E.level) await E.probe(scene, camera); } } this.warming = false;
         this.engine.render(this.cur.scene, this.cur.camera, 0.016);
       }, params.wipe);
     } finally { this.switching = this.warming = false; this.skipPace = true; this._busy(); }

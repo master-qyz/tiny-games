@@ -40,7 +40,7 @@ export function expression(b, hero) {
       lip.position.set(s * (F.corner + a[7]), BONES[B.lipL][3] + a[s > 0 ? 5 : 6] + push * F.stretch, BONES[B.lipL][4] + bite * F.tooth);
       lip.scale.z = 1 - bite * F.squash;
     }
-    jaw.position.y = BONES[B.jaw][3] + p.close - a[4] - breath * F.puff;
+    jaw.position.y = BONES[B.jaw][3] + p.close - a[4] * (a[4] > 0 ? p.gape : 1) - breath * F.puff;
     jaw.position.z = BONES[B.jaw][4] + push * F.tongue - (hero ? 0 : Math.max(0, p.close - a[4]));
     jaw.scale.z = 1 - push * F.pout;
     low.scale.y = open; up.scale.y = Math.max(open, F.shut);
@@ -53,6 +53,6 @@ export function expression(b, hero) {
     eye.position.y = p.eye + (BONES[B.eyes][3] - p.eye) * open + (dazed ? Math.sin(phase) * F.wobble : lift * F.down * open);
     // 只翻转深度，屏幕上三角形绕序不变。眼白留在原处。
     eye.scale.set(1, open, dazed ? -1 : 1);
-    eye.position.z = dazed ? 2 * p.pupil - BONES[B.eyes][4] - F.spiral : BONES[B.eyes][4];
+    eye.position.z = dazed ? p.turn - BONES[B.eyes][4] : BONES[B.eyes][4];
   };
 }

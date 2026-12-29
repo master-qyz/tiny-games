@@ -1,5 +1,5 @@
 // 顺序是左眉高、右眉高、眉梢角、睁眼、下颌下移、左右嘴角高、嘴宽、鼓腮、露牙。
-// 位移用米。下颌有两套零位，猫平时露一颗牙，保安平时把嘴闭在胡子下面。
+// 位移用米。猫平时露一颗牙，保安平时把嘴闭在胡子下面。
 export const EXPRESSIONS = {
   idle:    [0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
   grin:    [.018, -.008, .08, .83, .009, .03, .003, .016, 0, 0],
@@ -15,10 +15,14 @@ export const EXPRESSIONS = {
 };
 export const FACE = {
   run: 3.45, impact: .19, shout: 1.35, breathe: 9, puff: .016, follow: 18, gaze: .018, down: .012, daze: 11, wobble: .004,
-  cat: { eye: .354, pupil: .29, lip: 1.286, hinge: 1.223, close: 0, width: .11, brow: .43, raise: .026, arch: 1 },
-  guard: { eye: .312, pupil: .239, lip: 1.235, hinge: 1.164, close: .059, width: .073, brow: .358, raise: .003, arch: .76 },
-  chin: .13, nose: .205, fade: .063, corner: .104, cheek: .111, stretch: .025, shut: .22, hide: .075,
-  lid: .015, tooth: .059, tongue: .067, squash: .82, pout: .44, alert: .28, spiral: .06,
+  cat: { eye: .354, turn: .43, lip: 1.286, hinge: 1.223, close: 0, gape: 1.5, seam: [1.262, -.04, .088, 2, .095, .05], back: .142, width: .11, brow: .43, raise: .026, arch: 1 },
+  guard: { eye: .312, turn: .32, lip: 1.255, hinge: 1.164, close: 0, gape: .8, seam: [1.263, .012, .088, 4, .1, .05], back: -.02, width: .073, brow: .358, raise: .003, arch: .76 },
+  // 猫平时就咧着嘴，按高低分上下唇；保安平时抿着，seam 是唇缝：正中多高、两头垂多少（负数往上翘）、嘴有多宽、弯得多急、从哪起往外多宽收掉；back 是下颌往后动到多深
+  // turn 晕眼转圈藏在头里的深度，gape 张嘴幅度的倍数
+  // 头在画面上有多高（占画面高的几成）就换细模，退到多小换回来。头约六十厘米
+  near: .2, away: .15, tall: .6,
+  chin: .13, nose: .205, fade: .063, corner: .104, cheek: .111, stretch: .025, shut: .36, hide: .075,
+  lid: .015, tooth: .059, tongue: .067, squash: .82, lick: .5, pout: .44, alert: .28,
   ear: .4, tail: 1.21, raise: .075, hold: .418, sack: .26, salute: 1.65, lift: 1.08, spread: .36,
   stud: [.027, .021, .03], fin: [.087, .101, .034, .038],
 };

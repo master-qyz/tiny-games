@@ -3,10 +3,12 @@ import { into, decode } from './gpt/index.js';
 import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
 import cat2 from './gpt/catCast2.js';
+import cat3 from './gpt/catCast3.js';
 import catS from './gpt/catCastShadow.js';
 import guard0 from './gpt/guardCast0.js';
 import guard1 from './gpt/guardCast1.js';
 import guard2 from './gpt/guardCast2.js';
+import guard3 from './gpt/guardCast3.js';
 import guardS from './gpt/guardCastShadow.js';
 import { B, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
 import { cyl, taper } from './kit.js';
@@ -16,8 +18,10 @@ import { FACE as F, CREST } from '../data/tune/face.js';
 // 加 ?oldCast 重进就是旧版。比较台也能在造人之前临时切换。
 export const cast = { on: !new URLSearchParams(globalThis.location?.search).has('oldCast') };
 const cats = [cat0, cat1, cat2, catS], guards = [guard0, guard1, guard2, guardS], opened = new Map();
+// 镜头凑到脸前用的头，只有头，身子还是平时那份。最低档的凑近也只升一级
+const bust = (set, top, lod) => (lod ? top : set[1]), HEAD = new Set(guard3.parts.map((p) => p.n || 'face'));
 const partOf = { shirt: 'vest', arms: 'vest', collar: 'vest', neck: 'head', legs: 'pants', hips: 'pants', hands: 'gloves', shoes: 'shoes', tail: 'tail', straps: 'straps', bag: 'backpack', money: 'backpack' };
-const rigid = { collar: B.chest, hips: B.hips, money: B.bagTop, bag: B.bag, tail: B.tail, ears: B.ear, hat: B.ear, band: B.ear, visor: B.ear, star: B.ear, light: B.handR, upper: B.upper, lower: B.lower, eye: B.lower, eyes: B.eyes, spiral: B.eyes, tongue: B.jaw, tuft: B.head, shirt: wTorso, straps: wTorso };
+const rigid = { collar: B.chest, hips: B.hips, money: B.bagTop, bag: B.bag, tail: B.tail, ears: B.ear, hat: B.ear, band: B.ear, visor: B.ear, star: B.ear, light: B.handR, upper: B.upper, lower: B.lower, eye: B.lower, eyes: B.eyes, spiral: B.eyes, tongue: () => blend(B.head, B.jaw, F.lick), tuft: B.head, shirt: wTorso, straps: wTorso };
 const side = (a, b) => (x) => [[x > 0 ? a : b, 1]], blend = (a, b, k) => [[a, 1 - k], [b, k]], unit = (a) => smooth(clamp(a, 0, 1));
 const limb = (fn) => { const l = fn(1), r = fn(-1); return (x, y) => (x > 0 ? l : r)(x, y); };
 const lips = side(B.lipL, B.lipR);
@@ -28,7 +32,9 @@ function cheek(p) {
   return (x, y, z) => {
     const a = Math.abs(x), front = unit((z - F.nose + F.fade) / F.fade), low = unit((p.lip + F.fade - y) / F.fade) * front;
     const corner = low * unit(a / F.corner) * unit((F.cheek + F.fade - a) / F.fade) * unit((y - p.hinge + F.chin) / F.chin);
-    const jaw = unit((p.lip - y) / (p.lip - p.hinge)) * (1 - corner) * front;
+    let drop = unit((p.lip - y) / (p.lip - p.hinge));
+    if (p.seam) { const [mid, sag, wide, bend, from, over] = p.seam; if (y < mid - sag * (a / wide) ** bend) drop = Math.max(drop, unit((from - a) / over)); } // 唇缝以下整片跟着下颌走
+    const jaw = drop * (1 - corner) * unit((z - p.back) / (F.nose - p.back));
     return [[B.head, 1 - corner - jaw], [B.jaw, jaw], [x > 0 ? B.lipL : B.lipR, corner]];
   };
 }
@@ -38,7 +44,7 @@ function read(d, dyes) {
   if (!parts) {
     const mats = d.mats.map((m) => { const [s, c] = m.split(' '); return dyes[c] ? s + ' ' + dyes[c].slice(1) : m; });
     parts = decode({ ...d, mats }).map((g, i) => [d.parts[i].n || 'face', g]); opened.set(key, parts);
-    if (opened.size > 16) opened.delete(opened.keys().next().value);
+    if (opened.size > 24) opened.delete(opened.keys().next().value);
   }
   return parts;
 }
@@ -55,9 +61,11 @@ function add(k, name, geo, cat, sidePack, street) {
   if (name === 'teeth') o.z = -F.hide;
   into(k, null, o);
 }
-export function buildGuard(k, lod, C, rng) {
+export function buildGuard(k, lod, C, rng, near) {
   const skin = rng.pick(['#f0bd94', '#dc9c6c', '#a96c48']), hair = rng.pick(['#4a2c1e', '#7a4a2a', '#8a807a']);
-  for (const [name, geo] of read(guards[lod], lod === 3 ? {} : { f59c62: skin, '877268': hair, '685047': hair, '4460a0': C })) add(k, name, geo, false);
+  const dyes = lod === 3 ? {} : { f59c62: skin, '877268': hair, '685047': hair, '4460a0': C };
+  for (const [name, geo] of read(guards[lod], dyes)) if (!near || !HEAD.has(name)) add(k, name, geo, false);
+  if (near) for (const [name, geo] of read(bust(guards, guard3, lod), dyes)) if (HEAD.has(name)) add(k, name, geo, false);
 }
 function badge(k, P) {
   if (!P.crest) return;
@@ -67,9 +75,9 @@ function badge(k, P) {
     k.add(m, gold || P.crest === 1 ? GOLD : P.tip, gold ? 'gold' : 'brushed', { bone: B.head, y, z, rx });
   });
 }
-export function catPart(k, { part, P, side, street }, lod) {
+export function catPart(k, { part, P, side, street, near }, lod) {
   const dyes = part === 'tail' ? { eb3c22: P.tail[0], '9e2218': P.tail[1], ffedc2: P.tail[2] } : part === 'head' || part === 'vest' ? { eb3c22: P.hood, d7301d: P.edge || P.dk, ffedc2: P.stripe, '57291b': P.tip, ffab64: P.inner } : {};
-  for (const [name, geo] of read(cats[lod], dyes)) {
+  for (const [name, geo] of read(near && part === 'head' ? bust(cats, cat3, lod) : cats[lod], dyes)) {
     if (part !== 'shade' && (partOf[name] || 'head') !== part) continue;
     // 兜帽染色只落在兜、耳、领，运动服保留原色
     if (part === 'vest' && name !== 'collar') continue;

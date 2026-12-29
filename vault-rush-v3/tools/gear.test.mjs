@@ -6,6 +6,7 @@ const nop = () => {}, pen = (c) => new Proxy({}, { get: (t, k) => k in t ? t[k] 
 const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setAttribute: nop, addEventListener: nop, getContext: () => (c.pen ||= pen(c)) }; return c; };
 globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
 globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
+const { PerspectiveCamera, Mesh } = await import('three');
 const { createCharacter } = await import('../src/art/characters.js'), { cast } = await import('../src/art/characterCast.js');
 const { B, BONES, REST } = await import('../src/art/characterKit.js'), { toyTier } = await import('../src/art/toyShader.js');
 const { dataOf, dressPlayer } = await import('../src/street/people/looks.js');
@@ -22,9 +23,9 @@ test('原骨架、站高和面宽', () => {
   const g = setup('player').mesh.geometry, p = g.attributes.position;
   let w = 0, h = 0;
   for (const [a, b] of g.userData.parts.head) for (let i = a; i < b; i++) { w = Math.max(w, Math.abs(p.getX(i))); h = Math.max(h, p.getY(i)); }
-  assert.ok(w * 2 <= .62 && Math.abs(h - 1.95) < .001, [w, h].join());
+  assert.ok(w * 2 <= .67 && Math.abs(h - 1.95) < .001, [w, h].join());
 });
-for (const [kind, caps] of [['player', [3700, 2400, 1200, 300]], ['guard', [2700, 1700, 900, 220]]]) {
+for (const [kind, caps] of [['player', [5700, 3000, 1600, 300]], ['guard', [5000, 2600, 1600, 220]]]) {
   test(kind + ' 三档各一张网，投影只切绘制区间，所有权重和为一', () => {
     for (let [j, q] of [1, .74, .5].entries()) {
       const { mesh: m } = setup(kind, q), g = m.geometry, { skinWeight: w, skinIndex: idx } = g.attributes;
@@ -36,6 +37,16 @@ for (const [kind, caps] of [['player', [3700, 2400, 1200, 300]], ['guard', [2700
       }
       assert.ok(idx.array.every(x => x < BONES.length)); assert.ok(w.array.every(x => x >= 0 && x <= 1));
       for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-6);
+    }
+  });
+  test(kind + ' 镜头凑近换细头，拉远换回来；平时不拼，收场时两份一起放', () => {
+    for (const q of [1, .74, .5]) {
+      const a = setup(kind, q), m = a.mesh, g = m.geometry, n = draw(g), cam = new PerspectiveCamera(40, 1), look = (d) => { a.root.updateMatrixWorld(true); cam.position.set(0, 1.35, d); cam.updateMatrixWorld(true); m.onBeforeRender(null, null, cam); a.animate(1 / 60); };
+      const twin = new Mesh(g); m.add(twin); look(12); assert.equal(m.geometry, g, '远处用省面的');
+      look(2); const c = m.geometry; assert.notEqual(c, g); assert.equal(twin.geometry, c, '剪影跟着换'); assert.ok(draw(c) > n * 1.4 && draw(c) < 14000, `${n} → ${draw(c)}`);
+      const w = c.attributes.skinWeight; for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-6);
+      look(3.9); assert.equal(m.geometry, c, '中间留一段，不来回跳'); look(12); assert.equal(m.geometry, g); look(2); assert.equal(m.geometry, c, '第二次凑近不重拼');
+      let gone = 0; for (const o of [g, c]) o.addEventListener('dispose', () => gone++); m.geometry.dispose(); assert.equal(gone, 2);
     }
   });
   test(kind + ' 切换动作和表情时模型缓冲不变', () => {

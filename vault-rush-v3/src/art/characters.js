@@ -26,6 +26,7 @@ const POSE = {
   sit:      { L: [0.95, 0.02, 0.5, 0], R: [0.95, 0.02, 0.5, 0], lean: 0.02, sit: 1 },
   cheer:    { L: [2.9, 0.25, 0.25, 0], R: [2.9, 0.25, 0.25, 0], lean: -0.08 },
 };
+const _at = new THREE.Vector3();
 const N = 13; // L0..3 R4..7 lean8 headX9 headZ10 crouch11 sit12
 const T = new Float32Array(N);
 const load = (p) => { for (let i = 0; i < 4; i++) { T[i] = p.L[i]; T[4 + i] = p.R[i]; } T[8] = p.lean || 0; T[9] = p.headX || 0; T[10] = p.headZ || 0; T[11] = p.crouch || 0; T[12] = p.sit || 0; };
@@ -72,7 +73,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   // 不同体格：移动肩、胯关节
   bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk;
   const face = cast.on && (hero || kind === 'guard') ? expression(bones, hero) : null;
-  const mesh = new THREE.SkinnedMesh(geo, toySkin);
+  const mesh = new THREE.SkinnedMesh(geo, toySkin); let far = geo, near = null, size = 0; // near：镜头凑到脸前用的那份，头细得多，第一次凑近才拼
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
   const skel = new THREE.Skeleton(bones);
@@ -80,7 +81,11 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.onBeforeShadow = shadeOn; mesh.onAfterShadow = shadeOff;
-  const free = () => skel.dispose(); geo.addEventListener('dispose', free);
+  const free = () => { skel.dispose(); for (const g of [far, near]) if (g && g !== mesh.geometry) { g.removeEventListener('dispose', free); g.dispose(); } }; geo.addEventListener('dispose', free);
+  const wear = (g) => { const old = mesh.geometry; if (g === old) return; mesh.geometry = g; mesh.traverse((o) => { if (o !== mesh && o.geometry === old) o.geometry = g; }); }; // 剪影等子网格共用同一份几何体，一起换
+  const prime = () => { if (!near) { near = hero ? buildHero(plan, true) : buildCharacter(kind, color, seed, true); near.addEventListener('dispose', free); } return near; }, closeUp = () => wear(prime());
+  if (face) mesh.userData.prime = [hero, prime]; // 黑幕里先拼好，免得镜头推过去时顿一下
+  if (face) mesh.onBeforeRender = (r, s, cam) => { if (cam.isPerspectiveCamera) size = Math.max(size, FACE.tall * cam.projectionMatrix.elements[5] / (2 * Math.max(.1, _at.setFromMatrixPosition(bones[B.head].matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * -1))); };
   const root = new THREE.Group(), body = new THREE.Group();
   body.scale.setScalar(K.scale); body.add(mesh); root.add(body);
   const anchor = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
@@ -100,14 +105,15 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   /** 换装：只重建变了的零件；fine：基地特写用，重装也不省面。返回 true 表示外形真的换了 */
   function setGear(levels, fine = false) {
     if (!hero) return false; const next = gearPlan(levels); next.fine = fine; const key = JSON.stringify(next.L); if (key === planKey) return false; plan = next; planKey = key;
-    const old = mesh.geometry, g = buildHero(plan); mesh.geometry = g; mesh.traverse((o) => { if (o !== mesh && o.geometry === old) o.geometry = g; });
-    old.removeEventListener('dispose', free); old.dispose(); g.addEventListener('dispose', free); repivot(); return true;
+    const old = [far, near]; far = buildHero(plan); far.addEventListener('dispose', free); near = null; if (face && fine) closeUp(); else wear(far);
+    for (const g of old) if (g) { g.removeEventListener('dispose', free); g.dispose(); } repivot(); return true;
   }
   if (hero) repivot();
   bones[B.bagTop].scale.setScalar(0.001);
 
   function animate(dt, st = {}) {
     dt = Math.min(dt, 0.1);
+    if (size) { if (size > FACE.near) closeUp(); else if (size < FACE.away && !plan?.fine) wear(far); size = 0; }
     const spd = st.speed || 0;
     v.t += dt; v.sp = damp(v.sp, Math.abs(spd), 12, dt);
     const w = clamp(v.sp / 2.2, 0, 1), run = smooth(clamp((v.sp - 3.4) / 2.6, 0, 1));
@@ -224,5 +230,10 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     anchors.hands.position.set(hips.position.x, v.handY + bob * 0.8 - cr + hopAdd, v.handZ);
   }
   animate(0.001, {});
-  return { root, body, mesh, anchors, animate, setBag(f) { v.bagT = clamp(f, 0, 1); }, setGear, get plan() { return plan; }, kind, height: K.scale * 1.7 };
+  return { root, body, mesh, anchors, animate, closeUp, setBag(f) { v.bagT = clamp(f, 0, 1); }, setGear, get plan() { return plan; }, kind, height: K.scale * 1.7 };
+}
+/** 黑幕里先拼好主角和头一位保安的细头，一份一歇；其余的真凑近了再拼 */
+export async function primeFaces(scene, rest) {
+  const all = []; scene.traverse((o) => { const p = o.userData.prime; if (typeof p?.[1] === 'function') all.push(p); });
+  for (const p of [all.find((q) => q[0]), all.find((q) => !q[0])]) if (p) { await rest(); p[1](); }
 }

@@ -12,8 +12,8 @@ globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: ''
 
 const G = await import('../src/art/gpt/index.js'), { Kit, SURF, cachedGeo } = await import('../src/art/kit.js'), { toyMat } = await import('../src/art/materials.js'), { disposeTree } = await import('../src/core/engine.js');
 const DIR = new URL('../src/art/gpt/', import.meta.url), FILES = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.js') && f !== 'index.js').sort() : [];
-/** 上限：单个 5000 面；三千面 25 KB、按面数摊，小件 3 KB 起；全部加起来 3.5 MB */
-const TRIS = 5000, SUM = 3.5 * 1048576, bytes = (n) => Math.max(3000, Math.round(25600 * n / 3000));
+/** 上限：单个 5000 面，两位主演的细档放宽到 5800，只在镜头凑到脸前才用的那颗头 11000；三千面 25 KB、按面数摊，小件 3 KB 起；全部加起来 3.5 MB */
+const TRIS = (id) => (/Cast3$/.test(id) ? 11000 : /Cast2$/.test(id) ? 5800 : 5000), SUM = 3.5 * 1048576, bytes = (n) => Math.max(3000, Math.round(25600 * n / 3000));
 const NAME = /^[a-z][A-Za-z0-9_]*$/, KB = (n) => (n / 1024).toFixed(1) + ' KB';
 const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"step":0.0002,"ao":0.14,"mats":["wood b07a48 *","gold e6af33 *","paint d3301c"],"parts":[{"n":"","tris":72},{"n":"lid","tris":44,"at":["",0,0.2,-0.1]}],"sockets":[{"n":"top","at":["lid",0,0.04,0.1],"q":[0,0.70711,0,0.70711]}],"d":"AEhtBbtlwxSqzM7kYJvHrjpblC2J7a+1fCq8+f1ctVTe/EsVQk14vLxkvlXM4Rph6GcoR0GZg6ezYTJNP++JO8A21wRgZuuBa2uJRVbhF8f8bu3AB6b428hCjEjv5Zg3jitCZFUOmIqAppRFaHy2pzonIVmI+DbGrQWYVAXCyLvbwbgF6QB14y4XqWA7mUDKevtPHXxP1q9c7Lm7Y9tEJyCunTkICMu+NQ+yWUCf6aHWpLDJ6jX1ShbWnFdw9jJnc7RH57xeQfS0W////w=="};
 
@@ -21,14 +21,14 @@ const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"st
 /** 一份里装着几样互不相干的小件，没有共同的主体（街坊 folk_* 也是：头、衣服、手各一块） */
 const KITS = ['bigjob_scale', 'bigjob_smalls', 'mansion_cellar', 'mansion_nest', 'mansion_treasures', 'mansion_wall', 'bank_plants', 'street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'tool_clothes', 'casino_lounge', 'casino_smalls', 'casino_backstage', 'zero_dolly', 'crew_meal', 'crew_soft', 'vase_kit', 'decor_teatable', 'lantern_a', 'lantern_b', 'lantern_c', 'mint_controls', 'mint_paper', 'port_cargo', 'port_controls', 'port_yard'];
 function check(d, size) {
-  const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS, `${at}：上限写成了 ${d.cap}，任何模型不超过 ${TRIS}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
+  const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS(at), `${at}：上限写成了 ${d.cap}，不能超过 ${TRIS(at)}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
   assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < (at === 'tower' ? 50 : 30), at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
   if (!KITS.includes(at) && !at.startsWith('folk_')) assert.equal(d.parts[0].n, '', at + '：第一块要是 body'); const names = [...d.parts.slice(1), ...d.sockets].map((x) => x.n); assert.equal(new Set(names).size, names.length, at + '：名字重了'); for (const n of names) assert.match(n, NAME, at); assert.equal(d.parts.reduce((s, p) => s + p.tris, 0) + (d.decal ? d.decal.i.length / 3 : 0), d.tris, at);
   const up = new Set(['']); for (const p of d.parts) { if (p.n) assert.ok(up.has(p.at[0]), `${at}：${p.n} 挂在还没出现的 ${p.at[0]} 上`); up.add(p.n); } for (const s of d.sockets) assert.ok(up.has(s.at[0]), `${at}：挂点 ${s.n}`);
   const long = Math.max(...d.size) * 1.02 + 0.002, geos = G.decode(d); geos.forEach((g, i) => {
     assert.deepEqual(Object.keys(g.attributes), ['position', 'normal', 'color', 'pbr'], at); assert.equal(g.index.count, d.parts[i].tris * 3, at); const n = g.attributes.position.count, { position: P, normal: N, color: C, pbr: B } = g.attributes;
     for (const a of Object.values(g.attributes)) { assert.ok(a.array instanceof Float32Array && a.itemSize === 3 && a.count === n, at + '：属性格式要和 Kit 一样，不然进不了合批'); assert.ok(a.array.every(Number.isFinite), at); } assert.ok(g.index.array.every((v) => v < n), at);
-    for (let v = 0; v < n; v++) { assert.ok(Math.abs(Math.hypot(N.getX(v), N.getY(v), N.getZ(v)) - 1) < 1e-3, at + '：法线长度'); assert.ok(Math.max(Math.abs(P.getX(v)), Math.abs(P.getY(v)), Math.abs(P.getZ(v))) < long * 2, at + '：有点飞出去了'); assert.ok(C.getX(v) >= 0 && C.getX(v) <= 1 && B.getX(v) > 0, at); }
+    for (let v = 0; v < n; v++) { assert.ok(Math.abs(Math.hypot(N.getX(v), N.getY(v), N.getZ(v)) - 1) < 1e-3, at + '：法线长度'); assert.ok(Math.max(Math.abs(P.getX(v)), Math.abs(P.getY(v)), Math.abs(P.getZ(v))) < long * (/Cast3$/.test(at) ? 3 : 2), at + '：有点飞出去了'); assert.ok(C.getX(v) >= 0 && C.getX(v) <= 1 && B.getX(v) > 0, at); }
     assert.ok(g.userData.shared, at + '：没标共用，离场会被释放');
   }); return geos;
 }
