@@ -76,7 +76,16 @@ float ripple(vec2 p, float px, out vec2 nd) {
   nd = -(da * dh.x * (1.0 - w) + db * dh.y * w) * 0.62 * amp; return mix(0.55, mix(h.x, h.y, w), amp); }
 // 远影：每格存「高于此处才照得到太阳」的高度，岩壁与植被、山影投海都共用
 float farSun(vec3 p, vec3 N) { vec2 uv = (p.xz + N.xz * 7.5 - uSunB.xy) * uSunB.z; float S = texture2D(uSunH, uv).r; return 1.0 - uSunB.w * smoothstep(1.2, 6.5, S - p.y); }
-struct Srf { vec3 c; float r; vec3 n; vec3 e; float ao; };
+struct Srf { vec3 c; float r; vec3 n; vec3 e; float ao; /** 0..1 按「隔着深水看」省着画 */ float f; };
+#if LAND_MONO == 0
+// 九米以下的沙底，人在水面上隔着水看它只剩一片颜色：贴图各取平均数，只留大块的珊瑚坪与海草。系数对着全套的平均色调过
+vec3 deepBed(float y, float slope, float m1, float m2, float m3, int b) {
+  vec4 s = textureLod(uMat, vec3(0.5, 0.5, ${TEX.sand}.0), 20.0), t = textureLod(uMat, vec3(0.5, 0.5, ${TEX.coral}.0), 20.0);
+  vec3 c = mix(uPal[b + 5] * vec3(1.02, 1.0, 0.95), uBedC, smoothstep(-3.0, -16.0, y) * 0.8) * (0.86 + 0.2 * s.z + 0.1 * (m3 - 0.5)) * mix(vec3(0.74, 0.74, 0.80), vec3(1.16, 1.13, 1.05), 0.5);
+  float reef = smoothstep(0.60, 0.76, m3 * 0.55 + m2 * 0.45 + slope * 0.8 + t.w * 0.18 - 0.06) * uBedW.x, sg = smoothstep(0.6, 0.74, m1 * 0.6 + (1.0 - m3) * 0.5) * (1.0 - reef) * uBedW.x;
+  vec3 rc = mix(vec3(0.5, 0.36, 0.2), vec3(0.52, 0.22, 0.3), smoothstep(0.45, 0.8, t.z)); rc = mix(rc, vec3(0.13, 0.3, 0.24), smoothstep(0.55, 0.85, m1 + t.z * 0.3 - 0.1)); rc = mix(rc, vec3(0.72, 0.5, 0.22), smoothstep(0.66, 0.9, t.z)); rc *= 0.45 + 1.25 * t.w;
+  return mix(mix(c, vec3(0.055, 0.16, 0.045) * (0.5 + t.z), sg * 0.8), rc, reef) * 0.72; }
+#endif
 // aux: 遮蔽、植被/雪、特殊、类别
 Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   Srf o; o.e = vec3(0.0); o.ao = aux.x; int b = pi * 8, q = pi * 3; vec4 A = uPar[q], B = uPar[q + 1], C = uPar[q + 2];
@@ -86,6 +95,10 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   float isIce = cls == 1 ? 1.0 : 0.0; float rockW = smoothstep(B.z, B.w, slope + (m2 - 0.5) * 0.24 + (m3 - 0.5) * 0.1);
   if (cls != 0 || LAND_MONO == 1) rockW = max(rockW, 1.0 - aux.y * (1.0 - smoothstep(0.3, 0.62, slope)));
   float beach = (1.0 - smoothstep(B.y - 1.1, B.y + 1.0, y + (m3 - 0.5) * 2.6)) * (1.0 - rockW), wetL = 1.0 - smoothstep(0.08, 0.72, y + (m3 - 0.5) * 0.36 + (m1 - 0.5) * 0.34);
+  o.f = 0.0;
+#if LAND_MONO == 0
+  vec3 dc = vec3(0.0); if (y < -7.0 && rockW <= 0.015 && uCam.y > 0.5 && uRimH.b <= 0.0 && uBedW.y + uBedW.z + uBedW.w <= 0.0) { o.f = smoothstep(-7.0, -9.0, y) * smoothstep(0.5, 1.5, uCam.y); dc = deepBed(y, slope, m1, m2, m3, b); if (o.f > 0.999) { o.f = 1.0; o.c = dc; o.r = 0.92; o.n = N; o.ao = aux.x * 0.965; return o; } } // 贴着水面、潜到水下照旧全套
+#endif
   vec3 col = vec3(0.0), dn = vec3(0.0); float rough = 0.9, tone = 0.5, hh = 0.5;
   if (rockW < 0.985) { // 平缓处：滩、草、土
     vec3 gc = vec3(0.0); vec3 gn = vec3(0.0); float gr = 0.92; float veg = (1.0 - beach) * (1.0 - under); float dry = clamp(m1 * 0.75 + (m3 - 0.5) * 0.8 + slope * 0.35 - mask * 0.7 + 0.12, 0.0, 1.0);
@@ -159,7 +172,11 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
     vec2 k2 = abs(N.x) > abs(N.z) ? p.zy : p.xy, ks = vec2(0.062, 0.031); vec2 dX = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, dY = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; vec4 vt = tg(k2 * ks, ${TEX.rock}.0, dX * ks, dY * ks); float cr = 1.0 - smoothstep(0.0, 0.055, abs(vt.w - 0.5)), run = 0.5 + 0.5 * sin(uTime * 1.1 - y * 0.11 + m1 * 19.0);
     o.e += mix(vec3(0.06, 0.32, 1.0), vec3(0.42, 0.12, 1.0), smoothstep(0.4, 0.6, m2)) * cr * smoothstep(0.42, 0.66, m3) * run * run * run * rockW * 0.55; }
   if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海冷紫、风暴海电蓝的轮廓光，与植被同一个数
-  o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7); return o; }
+  o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7);
+#if LAND_MONO == 0
+  if (o.f > 0.0) { o.c = mix(o.c, dc, o.f); o.n = normalize(mix(o.n, N, o.f)); }
+#endif
+  return o; }
 `;
 const NORMAL = 'normal = normalize((viewMatrix * vec4(land.n, 0.0)).xyz);', EMIT = 'totalEmissiveRadiance += land.e;';
 /** 顶点：细分距离渐变，细格取片、粗格取全域；粗细两级在交界处完全重合，故无裂缝 */
@@ -189,7 +206,7 @@ export function groundMaterial(u: LandUniforms, detail: 0 | 1, coarse: boolean, 
       vec2 te = min(tuv, 512.0 - tuv); float tk = vTl.z < 0.0 ? 0.0 : smoothstep(0.0, 28.0, min(te.x, te.y)); vec4 mq = vec4(0.0); // 细片到边上渐渐换成全域图：两边坡度精细不一，硬切会在海床上切出一条直线
       if (tk > 0.0) mq = textureGrad(uTile, vec3((tuv + 0.5) / 513.0, vTl.z), gX.xz / ${(cell * 513).toFixed(3)}, gY.xz / ${(cell * 513).toFixed(3)}); mp = mq; if (tk < 1.0) mp = mix(textureGrad(uGlob, ((vWp.xz - ${org.toFixed(2)}) / ${(cell * 4).toFixed(4)} + 0.5) / ${gn.toFixed(1)}, gX.xz / ${(cell * 4 * gn).toFixed(2)}, gY.xz / ${(cell * 4 * gn).toFixed(2)}), mq, tk);
       vec3 mN = vec3(mp.x * 2.0 - 1.0, 0.0, mp.y * 2.0 - 1.0); mN.y = sqrt(max(0.02, 1.0 - dot(mN.xz, mN.xz)));
-      Srf land = surface(vWp, normalize(mN), vec4(mp.z, 0.0, 0.0, 0.0), 0, int(vPi + 0.5), mp.w); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN) * causticNet(vWp);`,
+      Srf land = surface(vWp, normalize(mN), vec4(mp.z, 0.0, 0.0, 0.0), 0, int(vPi + 0.5), mp.w); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN); if (land.f < 1.0) landSun *= mix(causticNet(vWp), 1.0, land.f);`,
     fragNormal: NORMAL, fragEmissive: EMIT };
   void tn; const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 }), o); sunHook(mat);
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });

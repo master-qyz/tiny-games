@@ -20,7 +20,7 @@ const CAP = 208, FLY = 48, LEN = 1.25;
 const LOOK: Partial<FishLook> = { col: { back: [0.0, 0.3, 0.66], side: [0.72, 0.95, 1], belly: [1, 1, 1], fin: [1, 0.5, 0.12] }, pat: { kind: 'spots', scale: 12, amt: 0.35, col: [1, 0.25, 0.6] }, shine: 0.3, irid: 0.6 };
 /** 每条鱼画面自己记着的：朝向、侧翻、摆尾相位、所在处海面多高、离水那一下多快、现身几成 */
 const N = 8, YAW = 0, ROLL = 1, PH = 2, SEA = 3, UP = 4, SHOW = 5, PIT = 6, SIZE = 7;
-interface Flock { of: School | null; d: Float32Array; on: Uint8Array; lit: number }
+interface Flock { of: School | null; d: Float32Array; on: Uint8Array; lit: number; /** 上下浮动的相位：快慢会变，得自己累加，不能拿总时间去乘 */ ph: number }
 interface Fly { t: number; T: number; x: number; y: number; z: number; lx: number; lz: number; yaw: number; hit: boolean }
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), PO = new THREE.Vector3(), SC = new THREE.Vector3(), MT = new THREE.Matrix4();
 
@@ -41,11 +41,11 @@ export class Shoal {
   place(s: SeaState, f: FrameInfo) {
     const st = this.st, dt = f.dt, b = s.boat, t = s.t; this.n = 0; this.tick++; let sea = 0, seaN = 0, spill = 3; this.mo.update(dt, { speed: 3, turn: 0 }); this.boil += dt; this.glint += dt; const boil = this.boil > 0.05, glint = this.glint > 0.16; if (boil) this.boil = 0; if (glint) this.glint = 0;
     for (let k = 0; k < s.schools.length; k++) {
-      const c = s.schools[k]!; let g = this.fl[k]; if (!g) this.fl.push((g = { of: null, d: new Float32Array(0), on: new Uint8Array(0), lit: 0 }));
+      const c = s.schools[k]!; let g = this.fl[k]; if (!g) this.fl.push((g = { of: null, d: new Float32Array(0), on: new Uint8Array(0), lit: 0, ph: 0 }));
       if (g.of !== c) { // 换了一群（从远处回来的）：从深处慢慢浮上来
         g.of = c; if (g.on.length !== c.n) { g.d = new Float32Array(c.n * N); g.on = new Uint8Array(c.n); } g.d.fill(0); g.on.set(c.on); for (let i = 0; i < c.n; i++) { const o = i * N; g.d[o + YAW] = Math.atan2(-c.vx[i]!, -c.vz[i]!); g.d[o + PH] = rnd() * 40; g.d[o + SEA] = st.seaAt(c.x[i]!, c.z[i]!); g.d[o + SIZE] = LEN * rr(0.86, 1.14); g.d[o + SHOW] = -0.4 * rnd(); }
       }
-      const d = g.d, dist = Math.hypot(c.cx - b.x, c.cz - b.z), idle = smooth(70, 94, dist), stir = clamp(Math.max(c.fear, c.ball * 0.7 * smooth(26, 14, dist))); g.lit = damp(g.lit, 0.25 + 0.55 * stir, 3, dt); let alive = 0;
+      const d = g.d, dist = Math.hypot(c.cx - b.x, c.cz - b.z), idle = smooth(70, 94, dist), stir = clamp(Math.max(c.fear, c.ball * 0.7 * smooth(26, 14, dist))); g.lit = damp(g.lit, 0.25 + 0.55 * stir, 3, dt); g.ph = (g.ph + dt * (2.2 + 4 * stir)) % TAU; let alive = 0;
       for (let i = 0; i < c.n; i++) {
         const o = i * N; let x = c.x[i]!, z = c.z[i]!; const y = c.y[i]!, vx = c.vx[i]!, vy = c.vy[i]!, vz = c.vz[i]!; if (!c.on[i]) { if (g.on[i]) { g.on[i] = 0; this.toss(x, d[o + SEA]! + y, z, d[o + YAW]!); } continue; } g.on[i] = 1; alive++;
         if ((i + this.tick) % 3 === 0) { const h = st.seaAt(x, z); d[o + SEA] = Math.abs(h - d[o + SEA]!) > 1.5 ? h : lerp(d[o + SEA]!, h, 0.75); if (dist < 60) { sea += h; seaN++; } }
@@ -57,7 +57,7 @@ export class Shoal {
           const v0 = d[o + UP]!, u = clamp((v0 - vy) / (2 * v0)), e = Math.sin(Math.PI * u); roll = TAU * smooth(0.05, 0.95, u) * (i & 1 ? 1 : -1); pitch = Math.atan2(vy, 2.6) * 0.9; lit += 2.6 * e * e; h += y + 0.12; if (y > 0.3) this.marks.add(M.shadow, x, z, size * 0.55, size * 0.55, d[o + YAW]!, 0.75, clamp(y / 3)); d[o + ROLL] = roll;
           if (e > 0.96 && rnd() < 0.1) this.fx.pops.add({ x, y: h, z, kind: P.spark, r0: 0.7, r1: 0.12, life: 0.24, a: WHITE, b: i & 1 ? CREAM : AQUA, up: 0.4 });
         } else { if (was) { d[o + UP] = 0; d[o + ROLL] = 0; if (spill > 0) { spill--; this.fx.spray.drip(x, h + 0.1, z, 0.8, 0, 2.6, 0, 3); st.ocean.foam(x, z, 0.9, 0.55); } } d[o + ROLL] = damp(d[o + ROLL]!, roll, 8, dt); roll = d[o + ROLL]!;
-          const w = Math.pow(Math.max(0, Math.sin(t * 1.5 - (x * 0.23 + z * 0.31) + k * 2)), 10); roll += w * 1.15 * (i & 1 ? 1 : -1); lit += w * (1.1 + 1.2 * stir); h += y + 0.16 + 0.16 * stir + 0.07 * Math.sin(t * (2.2 + 4 * stir) + i * 2.4); } // 一道侧翻从群的一头传到另一头
+          const w = Math.pow(Math.max(0, Math.sin(t * 1.5 - (x * 0.23 + z * 0.31) + k * 2)), 10); roll += w * 1.15 * (i & 1 ? 1 : -1); lit += w * (1.1 + 1.2 * stir); h += y + 0.16 + 0.16 * stir + 0.07 * Math.sin(g.ph + i * 2.4); } // 一道侧翻从群的一头传到另一头
         d[o + PIT] = damp(d[o + PIT]!, pitch, up ? 16 : 9, dt); d[o + PH] = (d[o + PH]! + dt * TAU * (1.1 + 0.42 * Math.min(9, sp) + (up ? 2.5 : 0))) % 5654.8668; size *= 0.35 + 0.65 * show; this.put(x, h - (1 - show) * 2.4, z, d[o + YAW]!, d[o + PIT]!, roll, size, d[o + PH]!, 0.75 + 0.09 * Math.min(8, sp), clamp(-roll * 0.3, -0.5, 0.5), lit);
         if (boil && stir > 0.3 && !up && dist < 45 && rnd() < 0.045 * stir * (24 / c.n)) { const v = 1.6 + 2 * stir; this.fx.spray.drip(x, h + 0.2, z, 0.7, vx * 0.5, v, vz * 0.5, 2); st.ocean.foam(x + rr(-0.5, 0.5), z + rr(-0.5, 0.5), 0.8 + 0.5 * stir, 0.4); if (rnd() < 0.4) st.ocean.disturb(x, z, 0.5, 0.16); }
       }

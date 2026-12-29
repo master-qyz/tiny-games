@@ -45,14 +45,19 @@ export interface BaitState { x: number; y: number; z: number; vx: number; vy: nu
  * gone 游远了，画面淡出，过一会儿从别处回来
  */
 export type Mood = 'roam' | 'keen' | 'strike' | 'miss' | 'hooked' | 'leap' | 'flip' | 'belly' | 'gone';
-/** hooked 时在干什么：flee 往外逃（拖着船跑）；turn 掉头瞪着你；charge 冲过来撞船；dart 乱窜 */
-export type Deed = 'flee' | 'turn' | 'charge' | 'dart';
+/** hooked 时在干什么：flee 往外逃（拖着船跑）；burst 贴着船时猛地一窜，绳子哗哗往外跑；turn 掉头瞪着你；charge 冲过来撞船；veer 冲到一半一拐，绕着船兜；
+ * sink 往下潜；lurk 躲在船底下跟着，只看得见影子；rise 认准一处往上顶（landX/landZ 是它要顶出来的地方，landT 还有几秒）；dart 乱窜（鲯鳅） */
+export type Deed = 'flee' | 'burst' | 'turn' | 'charge' | 'veer' | 'sink' | 'lurk' | 'rise' | 'dart';
+/** 每条鱼生来的脾气，不会变，老远就该认得出来（颜色花纹各不同）。
+ * 鲨鱼：plain 愣头青，直直冲一回；double 回马枪，擦过去马上回头再来两下，头两下站得稳拽不翻；feint 滑头，冲到一半是假的，绕到旁边才真冲；dive 潜水艇，沉到船底下往上顶，顶空了自己翻肚皮。
+ * 鲯鳅：high 蹦得高、一下一下跳；skip 打水漂，贴着水面连蹦三下 */
+export type Temper = 'plain' | 'double' | 'feint' | 'dive' | 'high' | 'skip';
 export interface FishState {
-  id: number; kind: Kind; /** 真实体长 */ len: number; /** 画多长（夸张过） */ draw: number; /** 内湾里那条特别大的 */ big: boolean;
+  id: number; kind: Kind; /** 真实体长 */ len: number; /** 画多长（夸张过） */ draw: number; /** 内湾里那条特别大的 */ big: boolean; temper: Temper;
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; /** 可以累加好几圈 */ roll: number;
   mood: Mood; deed: Deed; /** 本状态已过、总长（没有定数的为 0） */ t: number; dur: number;
   /** 0..1 被横着拽得有多歪，到 1 就翻。画面让它侧过身来：玩家看得见「这么拽有用」 */ tilt: number;
-  /** 0..1 累 */ tired: number;
+  /** 0..1 累 */ tired: number; /** 0..1 鲯鳅嘴里的钩子松了几成：每落回水里一次就松一点，到 1 甩钩跑掉 */ loose: number; /** 连着蹦的还剩几下（skip） */ hops: number;
   /** 离饵多近算进嘴、跟着饵时的兴头 0..1，画面用来张嘴、立鳍 */ appetite: number;
   /** 在天上：预计落点与还要多久 */ landX: number; landZ: number; landT: number;
   /** 0..1 现身程度（淡入淡出） */ show: number;
@@ -61,8 +66,8 @@ export interface FishState {
 /** 一群沙丁：每条各游各的。y > 0 是蹦在空中 */
 export interface School { id: number; n: number; x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; /** 0 不在了 1 在 */ on: Uint8Array; /** 群心、散得多开、慌不慌、抱团抱得多紧 0..1 */ cx: number; cz: number; spread: number; fear: number; ball: number; /** 被圈在内湾里的那群 */ bay: boolean }
 
-/** 推过来的长浪：一道浪脊，(x, z) 是脊的中点，yaw 为推进方向，half 半宽，w 浪脊前后多厚，h 多高（已乘淡入淡出） */
-export interface Swell { id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
+/** 推过来的长浪：一道浪脊，(x, z) 是脊的中点，yaw 为推进方向，half 半宽，w 浪脊前后多厚，h 多高（已乘淡入淡出）。big 是隔一两分钟扫过整片海的那道大浪；v0→v1 从画面哪儿推到哪儿，top 最高多高 */
+export interface Swell { big: boolean; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
 
 export interface SkiffState {
   x: number; z: number; yaw: number; vx: number; vz: number;
@@ -70,9 +75,9 @@ export interface SkiffState {
   /** 0..1 已经松动了几成 */ loose: number; /** 0..1 正被浪托着，这会儿最省力 */ lift: number; /** 这一下拽得晃 0..1 */ jolt: number; t: number;
 }
 
-export interface Tally { sardine: number; mahi: number; mako: number; /** 最大的那条鲨鱼、鲯鳅（米） */ bestMako: number; bestMahi: number; /** 一把捞起最多几条沙丁 */ haul: number; freed: boolean; /** 用过的本事，每样头一次才记 */ tricks: Partial<Record<Trick, number>> }
-/** 同一套受力判出来的，不是另写的规则：翻的时候绳子绕着柱子 / 船在天上 / 擦身急转 / 它自己撞上礁石 / 空中接住 / 大鱼抢走了钩上的小鱼 / 飞过浅礁 */
-export type Trick = 'turn' | 'pillar' | 'wave' | 'crash' | 'aircatch' | 'steal' | 'hop';
+export interface Tally { sardine: number; mahi: number; mako: number; /** 最大的那条鲨鱼、鲯鳅（米） */ bestMako: number; bestMahi: number; /** 一把捞起最多几条沙丁 */ haul: number; freed: boolean; /** 用过的本事，每样头一次才记 */ tricks: Partial<Record<Trick, number>>; /** 每种脾气各钓过几条 */ tempers: Partial<Record<Temper, number>> }
+/** 同一套受力判出来的，不是另写的规则：它冲过来时横着拽翻 / 它逃的时候横着拽翻 / 翻的时候绳子绕着柱子 / 船在天上 / 冲过头自己撞上礁石 / 从船底顶上来扑了空 / 空中接住 / 大鱼抢走了钩上的小鱼 / 飞过浅礁 */
+export type Trick = 'turn' | 'yank' | 'breach' | 'pillar' | 'wave' | 'crash' | 'aircatch' | 'steal' | 'hop';
 
 export type SeaEvent =
   | { k: 'hopbait'; x: number; z: number } /** 饵跳出水面 */ | { k: 'plop'; x: number; z: number; v: number } /** 东西落水，v 大小 0..1 */
@@ -80,11 +85,13 @@ export type SeaEvent =
   | { k: 'keen'; id: number; kind: Kind } /** 盯上饵了 */ | { k: 'strike'; id: number; kind: Kind } | { k: 'whiff'; id: number; kind: Kind; x: number; z: number } /** 扑空 */
   | { k: 'bite'; id: number; kind: Kind; x: number; z: number } | { k: 'steal'; id: number; kind: Kind; from: Kind; x: number; z: number } /** 大鱼一口吞了钩上的小鱼 */
   | { k: 'turn'; id: number } /** 鲨鱼掉头瞪着你 */ | { k: 'charge'; id: number } | { k: 'pass'; id: number; near: number } /** 从船边擦过去，差多少米 */ | { k: 'ram'; x: number; z: number; v: number } /** 撞上船了 */
+  | { k: 'feint'; id: number } /** 冲到一半一拐，刚才是假的 */ | { k: 'sink'; id: number } /** 往船底下潜 */ | { k: 'rise'; id: number; x: number; z: number } /** 认准这儿往上顶，约 0.8 秒后破水 */ | { k: 'burst'; id: number } /** 贴着船时猛地往外窜，收着线也拉不住 */
+  | { k: 'loosen'; id: number; v: number } /** 鲯鳅落回水里，钩子又松了些，v 为松了几成 */ | { k: 'frenzy'; x: number; z: number } /** 一把捞得太多，血腥味把附近的大鱼全招来了 */ | { k: 'bigwave' } /** 大浪从画面下边推过来了 */
   | { k: 'leap'; id: number; kind: Kind; x: number; z: number; size: number } | { k: 'flip'; id: number; kind: Kind; x: number; z: number; how: Trick; size: number } /** 被拽翻了 */ | { k: 'belly'; id: number; kind: Kind; x: number; z: number; size: number } /** 翻着肚皮砸在水面上 */ | { k: 'recover'; id: number; kind: Kind }
-  | { k: 'catch'; id: number; kind: Kind; len: number; air: boolean; best: boolean; x: number; z: number } | { k: 'scoop'; n: number; total: number; x: number; z: number } /** 蹦进船里的沙丁，total 是这一把一共 */ | { k: 'haul'; n: number } /** 这一把捞完了 */
+  | { k: 'catch'; id: number; kind: Kind; temper: Temper; big: boolean; len: number; air: boolean; best: boolean; x: number; z: number } | { k: 'scoop'; n: number; total: number; x: number; z: number } /** 蹦进船里的沙丁，total 是这一把一共 */ | { k: 'haul'; n: number } /** 这一把捞完了 */
   | { k: 'snap' } /** 绳断了 */ | { k: 'spit'; kind: Kind } /** 鱼吐钩跑了 */ | { k: 'wrap'; x: number; z: number } | { k: 'unwrap' } | { k: 'taut'; v: number } /** 绳子猛地绷直，v 0..1 */
   | { k: 'jump'; v: number } /** 船飞起来 */ | { k: 'land'; v: number } | { k: 'bump'; x: number; z: number; v: number } | { k: 'ground'; x: number; z: number } /** 蹭上浅礁 */ | { k: 'overreef' } /** 飞过浅礁 */
-  | { k: 'grab' } /** 小船上的人抓住了绳子 */ | { k: 'jolt'; v: number; loose: number } | { k: 'freed' } | { k: 'thanks' } /** 他自己开走了，谢你一篓饵 */ | { k: 'moor' }
+  | { k: 'grab' } /** 小船上的人抓住了绳子 */ | { k: 'jolt'; v: number; loose: number } | { k: 'freed' } | { k: 'letgo' } /** 拽错了方向好一阵，他自己松了手 */ | { k: 'thanks' } /** 他自己开走了，谢你一篓饵 */ | { k: 'moor' }
   | { k: 'trick'; id: Trick } /** 头一次用出这招 */;
 
 export interface SeaState {
@@ -92,6 +99,7 @@ export interface SeaState {
   boat: BoatState; rope: RopeState; bait: BaitState; /** 船上还有几条活饵 */ baits: number;
   fish: FishState[]; /** 钩上那条，没有为 null（它也在 fish 里） */ hooked: FishState | null;
   schools: School[]; swells: Swell[]; skiff: SkiffState; rocks: Rock[]; reefs: Reef[];
-  /** 刚到手的那条，人举着它，t 秒后收进舱 */ held: { kind: Kind; len: number; draw: number; big: boolean; t: number } | null;
+  /** 大鱼正往这儿聚：还剩 t 秒 */ frenzy: { x: number; z: number; t: number } | null;
+  /** 刚到手的那条，人举着它，t 秒后收进舱 */ held: { kind: Kind; temper: Temper; len: number; draw: number; big: boolean; t: number } | null;
   tally: Tally;
 }

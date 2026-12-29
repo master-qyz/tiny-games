@@ -24,8 +24,8 @@ const TOSS = { up: [[0, 0.34], [0.12, 0.8], [0.4, 0.8]], back: [[0, 0.5], [0.14,
 /** 甩饵：[饵飞了几成, 值] */
 const CAST = { back: [[0, 0.2], [0.3, -0.22], [1, -0.1]], pb: [[0, 0.14], [0.3, -0.25], [1, -0.12]], cb: [[0, 0.2], [0.3, -0.3], [1, -0.1]], sy: [[0, -0.4], [0.3, 0.35], [1, 0.1]], gy: [[0, 0.16], [0.22, 0.22], [0.42, -0.2]], gz: [[0, 0.1], [0.4, -0.46]], rp: [[0, 2.5], [0.18, 1.7], [0.42, 0.16], [1, 0.45]], whip: [[0, 0.6], [0.16, 1.5], [0.4, 0.5], [0.55, -0.7], [0.75, 0.2], [1, 0]] } satisfies Keys;
 
-/** 右舷船帮上最容易进水的几处 */
-const RAIL = [[0.68, 0.56, -1.3], [0.74, 0.53, -0.2], [0.74, 0.53, 0.9], [0.66, 0.46, 2.36], [-0.66, 0.46, 2.36]] as const;
+/** 船头尖与右舷船帮上最容易进水的几处 */
+const RAIL = [[0, 0.6, -2.1], [0.68, 0.56, -1.3], [0.74, 0.53, -0.2], [0.74, 0.53, 0.9], [0.66, 0.46, 2.36], [-0.66, 0.46, 2.36]] as const;
 
 /** 船尾的杆、旗与灯串正好横在镜头与人、鱼之间：拉扯和天上那几段收进船帮里，巡航与举着鱼时再立起来。它们烘在船身网格里，换画质会重造一条船，那时重新认一遍 */
 class Mast {
@@ -46,9 +46,10 @@ class Mast {
 export class Crew {
   /** 这一帧人头与两脚正中（世界坐标），水花要避开这一条 */ readonly head = V(); readonly feet = V();
   /** 举着鱼的两手正中（世界坐标）：鱼摆在这里就跟手不脱节；holdK 为举起来的程度 */ readonly hold = V(); holdK = 0;
+  /** 整条船在天上打滚：外加的侧翻、俯仰（弧度），hold 0..1 人死死扒着船 */ readonly tumble = { roll: 0, pitch: 0, hold: 0 };
   private c: Ch = { ...C0 }; private t: Ch = { ...C0 }; private water: Water;
   /** 压向哪边（右为正） */ private hang: Sp = { x: 0, v: 0 }; /** 身子对拉力的反应：慢半拍，还会过头 */ private sit: Sp = { x: 0, v: 0 }; private bob: Sp = { x: 0, v: 0 }; private sink: Sp = { x: 0, v: 0 }; private nose: Sp = { x: 0, v: 0 };
-  private yank = 0; private lift = 0; private wasHop = 0; private wasVy = 0; private phase = ''; private spin = 0; private side = -1; private wasSpin = 0; private mast = new Mast(); private m4 = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1); private whirl = 0; private bend = 0; private face = 0; private over = 0;
+  private yank = 0; private lift = 0; private wasHop = 0; private wasVy = 0; private phase = ''; private spin = 0; private side = -1; private wasSpin = 0; private mast = new Mast(); private m4 = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1); private whirl = 0; private bend = 0; private face = 0; private faced = false; private over = 0;
   private fl = new THREE.Vector3(-0.3, 0.35, -1.1); private fr = new THREE.Vector3(0.3, 0.35, -0.6); private q0 = new THREE.Quaternion(); private qi = new THREE.Quaternion(); private pivot = V(); private was = V();
   private rig: AnglerRig = { tilt: 0, hip: V(), footL: V(), footR: V(), handL: V(), handR: V(), grabL: 0, grabR: 0, look: V(), lookK: 0.85, sole: 0.4, whip: 0, p: { hp: 0, hyaw: 0, hr: 0, sp: 0, sy: 0, sr: 0, kp: 0, ky: 0, kr: 0, fLa: 0.3, fRa: -0.4, tp: 0, gx: 0, gy: 0, gz: 0, rp: 0.9, ry: 0, ro: 0, rs: 0.37, ls: 0.74, sm: 0, lw: 0, rw: 0, lx: 0, ly: 0, lz: 0, rx: 0, rY: 0, rz: 0, cr: 0, kn: 0, ku: 0.2, st: 0 } };
   constructor(private st: Stage) { this.water = new Water(st); }
@@ -58,14 +59,14 @@ export class Crew {
     const st = this.st, b = s.boat, dt = f.dt, ph = s.phase, pull = ph === 'fight' || ph === 'hook' || ph === 'dizzy', ten = pull ? 1.08 * Math.pow(Math.max(0, s.line.tension), 0.72) : 0; // 小力也要看得出来，大力留着顶
     if (ph !== this.phase) { if (ph === 'caught') { this.sink.v -= s.air?.over ? 0.6 : 3.6; this.bob.v -= s.air?.over ? 1 : 6; } if (ph === 'air') { this.bob.v += 3; this.sink.v -= 1.2; } this.phase = ph; }
     // 换边：弹簧跟得紧又会过冲，过中的那一下是甩过去的
-    const amp = ph === 'cruise' || ph === 'cast' ? 0.62 : ph === 'dizzy' ? 0.7 : ph === 'air' ? 0.8 : ph === 'caught' ? 0.35 : 1; spring(this.hang, b.lean * amp, 15, 0.52, dt); this.spin = damp(this.spin, b.spin ? clamp(Math.abs(b.spin) * 0.9) : 0, 12, dt); this.whirl = dt > 0 && b.spin && this.wasSpin ? (b.spin - this.wasSpin) / dt : 0; this.wasSpin = b.spin;
-    spring(this.sit, ten, 7.5, 0.42, dt); this.yank = clamp((ten - this.sit.x) * 1.5, -0.7, 0.8);
+    const amp = ph === 'cruise' || ph === 'cast' ? 0.62 : ph === 'dizzy' ? 0.7 : ph === 'air' ? 0.8 : ph === 'caught' ? 0.35 : 1; spring(this.hang, b.lean * amp, 15, 0.52, dt); this.spin = damp(this.spin, Math.max(this.tumble.hold, b.spin ? clamp(Math.abs(b.spin) * 0.9) : 0), 12, dt); this.whirl = dt > 0 && b.spin && this.wasSpin ? (b.spin - this.wasSpin) / dt : 0; this.wasSpin = b.spin;
+    spring(this.sit, ten, 7.5, 0.42, dt); this.yank = damp(this.yank, clamp((ten - this.sit.x) * 1.5, -0.7, 0.8), 18, dt); // 拉力会一帧变零（鱼翻上天、收上船），不缓一缓人就闪到另一个姿势
     // 离水与落水：起跳先被压一下，空中蜷起来，落水再压下去弹回来
     if (this.wasHop < 0.05 && b.vy > 1) { this.bob.v -= b.vy * 0.55; this.nose.v += b.vy * 0.34; } if (this.wasHop > 0.05 && b.hop <= 0.02) { const v = clamp(-this.wasVy / 9, 0.15, 1); this.bob.v -= 8.5 * v; this.sink.v -= 3.4 * v; this.nose.v -= 1.6 * v; } this.wasHop = b.hop; this.wasVy = b.vy;
     spring(this.bob, b.hop > 0.2 ? -0.3 : 0, 13, 0.42, dt); spring(this.sink, 0, 12, 0.4, dt); const hx = this.hang.x, up = b.hop > 0.05;
     spring(this.nose, 0.05 * smooth(9, 18, b.speed) + b.surge * 0.13 + s.charge * 0.1 - Math.max(0, this.yank) * 0.46 - Math.min(0, this.yank) * 0.15 + (up ? clamp(b.vy * 0.05, -0.2, 0.3) : 0), 11, 0.42, dt);
     const heel = -hx * 0.585; st.float({ x: b.x, z: b.z, yaw: b.yaw + b.spin, speed: b.speed, roll: 0, steer: clamp(hx, -1, 1) }, dt, { throttle: 0.6 + 0.4 * b.surge, sail: 0, heel }); st.ride.wet = 0; /* 船头扎进浪里就溅一镜头水珠，是给慢船写的：这儿每压一道长浪就糊一脸，水珠只留给鲸鲨砸水那一下 */
-    const p = st.pose, k = clamp(Math.abs(hx)); p.roll = (p.roll - heel) * (up ? 0.3 : 1 - 0.6 * k) + heel - Math.sign(b.spin) * this.spin * 0.3; p.pitch = p.pitch * (1 - 0.4 * k) + this.nose.x; p.y += b.hop + this.sink.x - 0.06 * s.charge; p.y += this.dry(dt, p.y);
+    const p = st.pose, k = clamp(Math.abs(hx)); p.roll = (p.roll - heel) * (up ? 0.3 : 1 - 0.6 * k) + heel - Math.sign(b.spin) * this.spin * 0.3 + this.tumble.roll; p.pitch = p.pitch * (1 - 0.4 * k) + this.nose.x + this.tumble.pitch; p.y += b.hop + this.sink.x - 0.06 * s.charge; p.y += this.dry(dt, p.y);
     guardHull(this.m4.compose(_a.set(p.x, p.y, p.z), this.q0.setFromEuler(E.set(p.pitch, p.yaw, p.roll)), this.one)); this.water.frame(s, f, hx, this.spin); this.mast.update(st.boat.object, pull || ph === 'air' || ph === 'lost' || (ph === 'caught' && !!s.air?.over), dt);
   }
 
@@ -105,10 +106,11 @@ export class Crew {
       if (cast) { Object.assign(G, { back: track(CAST.back, u), pb: track(CAST.pb, u), cb: track(CAST.cb, u), hyaw: -0.45, sy: track(CAST.sy, u), gy: track(CAST.gy, u), gz: track(CAST.gz, u), gx: 0.16, rp: track(CAST.rp, u), ry: 0, lx: -0.5, ly: 0.05, lz: 0.2, whip: track(CAST.whip, u) }); rate = 40; }
       if (s.line.mode === 'reel') G.look = 0.4;
     }
-    if (b.spin) { face = p.yaw - PI / 2 + this.whirl / 13; look.set(p.x - Math.cos(p.yaw) * -6, p.y + 1.6, p.z - Math.sin(p.yaw) * 6); } // 打转时人是挂在船上的：背朝舷外，跟着船一起转（后一项补上人转身的滞后）
-    for (const k of CK) c[k] = damp(c[k], G[k], rate, dt);
-    if (held || ph === 'caught' || ph === 'air') { const k = 1 - Math.exp(-9 * dt); c.st += (G.st - c.st) * k; } this.face = face;
-    this.put(s, f, face, cheer, held);
+    if (b.spin || this.tumble.hold) { face = p.yaw - PI / 2 + this.whirl / 13; look.set(p.x - Math.cos(p.yaw) * -6, p.y + 1.6, p.z - Math.sin(p.yaw) * 6); } // 打转时人是挂在船上的：背朝舷外，跟着船一起转（后一项补上人转身的滞后）
+    for (const k of CK) if (k !== 'st') c[k] = damp(c[k], G[k], rate, dt);
+    c.st += clamp(G.st - c.st, -5 * dt, 5 * dt); // 竿从手里插回架上要甩过大半圈：匀着走 0.2 秒，跟着手的快慢就一帧到位了
+    { const m = (b.spin || this.tumble.hold ? 40 : 14) * dt; this.face = this.faced ? wrapPi(this.face + clamp(wrapPi(face - this.face), -m, m)) : face; this.faced = true; } // 转身也要时间：转半圈约 0.2 秒
+    this.put(s, f, this.face, cheer, held);
 
     a.mode = 'fight'; a.k = 0; a.face = this.face; a.reel = c.cr > 0.5 && s.line.mode === 'tight' ? 1 : 0; a.give = false; a.lean = [0, 0]; a.rig = this.rig; a.strain = pull ? clamp(s.line.heat * 0.8 + ten * 0.25 + charge * 0.7) : 0; this.bend = damp(this.bend, pull ? clamp(0.16 + 1.02 * Math.pow(Math.max(0, ten), 0.72) + charge * 0.35, 0, 1.3) : 0.03, ten < this.bend ? 22 : 11, dt); a.bend = this.bend;
     l.on = tight; if (l.on) { l.end.copy(hook); l.tension = clamp(0.2 + ten * 0.42, 0, 0.76) + smooth(0.45, 1, s.line.heat) * 0.42; l.vib = clamp(ten - 0.3) * 0.7 + s.line.heat * 0.4; l.charge = charge * 0.8; l.heat = smooth(0.7, 1, s.line.heat); }

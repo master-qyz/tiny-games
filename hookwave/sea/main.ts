@@ -40,7 +40,7 @@ class Play {
   /** 返回假：载入途中显卡就断了，已经在重开，别再往下走 */
   async start(set: (k: number) => void): Promise<boolean> {
     const canvas = $<HTMLCanvasElement>('gl'); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.drop(); });
-    const touch = matchMedia('(pointer: coarse)').matches, past = Lost.read(), q = (Q.get('q') ?? (past.n > 1 && Date.now() - past.at < 3e5 ? 'low' : null)) as QualityLevel | null; await tick(); const st = (this.st = new Stage(canvas, q && ['low', 'mid', 'high', 'ultra'].includes(q) ? q : guess(touch))); this.perf = new Perf(st.engine); this.perf.auto = !q; this.perf.aim(touch); this.perf.onLevel = () => st.warm(); this.perf.quiet = () => (this.idle() ? 2 : 0); set(0.1); await tick(); if (this.lost) return false;
+    const touch = matchMedia('(pointer: coarse)').matches, past = Lost.read(), q = (Q.get('q') ?? (past.n > 1 && Date.now() - past.at < 3e5 ? 'low' : null)) as QualityLevel | null; await tick(); const st = (this.st = new Stage(canvas, q && ['low', 'mid', 'high', 'ultra'].includes(q) ? q : guess(touch))); this.perf = new Perf(st.engine); this.perf.auto = !q; this.perf.aim(touch); this.perf.onLevel = () => st.warm(); this.perf.quiet = () => (this.idle() ? 2 : this.calm() ? 1 : 0); set(0.1); await tick(); if (this.lost) return false;
     this.input = new Input($('game')); this.hud = new Hud($('game'), this.input); const mine = Save.read();
     let sw = 0, sh = 0, sr = 0; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = devicePixelRatio || 1; if (w < 2 || h < 2 || (w === sw && h === sh && r === sr)) return; sw = w; sh = h; sr = r; st.engine.resize(w, h); if (this.asp && Math.abs(Math.log(w / h / this.asp)) > 0.3) { this.cam.snap(); st.engine.cut(); } this.asp = w / h; };
     size(); addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250)); new ResizeObserver(size).observe(canvas);
@@ -53,6 +53,8 @@ class Play {
   }
   /** 换画质会卡一下：没开始，或者手没按着、绳上没东西的时候才换 */
   private idle() { const s = this.sea?.s; return !this.live || !s || (!s.hooked && !this.inp.reel && s.rope.tail !== 'skiff' && !s.held && !s.fish.some((f) => f.mood === 'keen' || f.mood === 'strike')); }
+  /** 只许降画质的时候：有鱼跟在饵后头不算忙，不然跑不动时要卡上一两分钟才降得下来 */
+  private calm() { const s = this.sea?.s; return !!s && !s.hooked && !this.inp.reel && s.rope.tail !== 'skiff' && !s.held && !s.fish.some((f) => f.mood === 'strike'); }
   /** 平板切回标签页时常常原样恢复旧页面，新版上线了他也看不见。停在开始页、或离开了一分钟以上刚回来时问一声版本号，变了就重开 */
   private async fresh() {
     const at = performance.now(), long = Date.now() - this.away > 6e4; if (this.manual) return;
@@ -64,7 +66,7 @@ class Play {
   private drop() {
     if (this.lost) return; this.lost = true; this.keep(); const o = Lost.read(), n = Date.now() - o.at < 3e5 ? o.n + 1 : 1, over = n > 3; Lost.write({ n, at: Date.now() }); const say = over ? '画面老是断，关掉别的页面，再点一下重来' : '画面断了一下，马上回来'; let d = document.getElementById('boot'); if (d && !this.ready) { d.classList.add('bad'); d.querySelector('span')!.textContent = say; } else { d?.remove(); d = document.createElement('div'); d.id = 'boot'; d.innerHTML = `<span>${say}</span>`; $('game').append(d); } if (over) d.addEventListener('pointerdown', () => location.reload()); else setTimeout(() => location.reload(), 700);
   }
-  private fresh0(seed: number, m: Saved) { this.sea = new Sea(this.world, seed, { freed: !!m.tally?.freed }); if (m.tally) { const t = this.sea.s.tally; Object.assign(t, { ...t, ...m.tally, tricks: { ...m.tally.tricks } }); this.sea.s.baits = clamp(Math.floor(m.baits ?? 4), 3, 99); } }
+  private fresh0(seed: number, m: Saved) { this.sea = new Sea(this.world, seed, m.tally ? { tally: m.tally } : {}); if (m.tally) this.sea.s.baits = clamp(Math.floor(m.baits ?? 4), 3, 20); }
   /** 从头来过：收获清掉，小船又卡在水道里 */
   reset(seed = (Date.now() % 1e6) + 1) { if (!this.manual) Save.write({ tally: undefined, baits: undefined }); this.fresh0(seed, {}); this.cam.snap(); if (this.ready) this.st.engine.cut(); this.view.reset(); this.set.reset(); this.hud.reset(); this.sound.reset(); }
   private loop = (ms: number) => { requestAnimationFrame(this.loop); const d = ms - this.last; this.last = ms; if (this.manual || this.lost || document.hidden) return; this.step(clamp(d / 1000, 0.001, 0.1)); this.perf.frame(d); };

@@ -14,8 +14,10 @@ export class SeaCam {
   kick(v: number) { if (!this.steady) this.shake = Math.min(1, this.shake + v); }
   apply(c: THREE.PerspectiveCamera, s: SeaState, rdt: number) {
     const b = uv(s.boat.x, s.boat.z), o = SeaCam.shape(c.aspect), r = s.rope, f = s.hooked, q = f ? uv(f.x, f.z) : r.tail === 'skiff' ? uv(s.skiff.x, s.skiff.z) : r.tail === 'bait' ? uv(s.bait.x, s.bait.z) : b;
-    // 往前多看一点：船往哪开，那边就多露一些。动得很慢，不会来回晃
-    const k = f ? 0.42 : 0.2, lu = clamp((q.u - b.u) * k, -9, 9), lv = clamp((q.v - b.v) * k, -8, 8), wu = lu + clamp(uvd(s).u * 0.42, -6, 6), wv = lv + clamp(uvd(s).v * 0.34, -5, 5), e = 1 - Math.exp(-1.7 * rdt); if (this.first) { this.wu = wu; this.wv = wv; } this.wu += (wu - this.wu) * e; this.wv += (wv - this.wv) * e;
+    // 往前多看一点：船往哪开，那边就多露一些；钩着鱼时几乎不看前头，先把鱼留在画里。画面下边看得最近，鱼在下边时多让一些。
+    // 鱼在天上时看它的落点。动得很慢，不会来回晃；最后再收一下，船不许挪到屏幕边上、拇指底下去
+    const air = !!f && (f.mood === 'leap' || f.mood === 'flip'), z = air ? uv(f.landX, f.landZ) : q, k = f ? 0.42 : 0.2, a = f ? 0.25 : 1, d = uvd(s), side = Math.min(10.5, 0.44 * o.dist * Math.tan((o.fov * DEG) / 2) * c.aspect);
+    const wu = clamp(clamp((z.u - b.u) * k, -9, 9) + clamp(d.u * 0.42, -6, 6) * a, -side, side), wv = clamp((z.v - b.v) * (f && z.v < b.v ? 0.5 : k), f ? -13 : -8, 8) + clamp(d.v * 0.34, -5, 5) * a, e = 1 - Math.exp(-(air ? 3 : 1.7) * rdt); if (this.first) { this.wu = wu; this.wv = wv; } this.wu += (wu - this.wu) * e; this.wv += (wv - this.wv) * e;
     const g = 1 - Math.exp(-9 * rdt); if (this.first) { this.u = b.u + this.wu; this.v = b.v + this.wv; this.first = false; } this.u += (b.u + this.wu - this.u) * g; this.v += (b.v + this.wv - this.v) * g;
     this.t += rdt; this.shake = Math.max(0, this.shake - rdt * 2.6); const h = this.shake * this.shake * 0.55, jx = h * Math.sin(this.t * 41), jy = h * Math.sin(this.t * 53 + 1);
     const p = o.pitch * DEG, cp = Math.cos(p), sp = Math.sin(p), S = Math.sin(K), C = Math.cos(K), back = o.dist * cp - 2.2; // 立足点略低于画面正中，上面多留给远处与跳起来的鱼

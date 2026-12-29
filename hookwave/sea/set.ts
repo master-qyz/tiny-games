@@ -12,7 +12,7 @@ import { Skiff } from './set-skiff';
 
 export class SeaSet {
   readonly rocks: Rocks; readonly surf: Surf; readonly skiff: Skiff;
-  constructor(st: Stage, fx: Fx) { this.rocks = new Rocks(st.engine.scene, ROCKS, REEFS, st.depthAt); this.surf = new Surf(st, fx); this.skiff = new Skiff(st, fx); }
+  constructor(st: Stage, fx: Fx) { this.rocks = new Rocks(st, ROCKS, REEFS); this.surf = new Surf(st, fx); this.skiff = new Skiff(st, fx); }
   reset() { this.skiff.reset(); }
   /** 先报浪（别人要按新的海面摆东西），再摆小船 */
   place(s: SeaState, f: FrameInfo) { this.surf.place(s, f.dt); this.skiff.place(s, f.dt); this.see(s, f.dt); }

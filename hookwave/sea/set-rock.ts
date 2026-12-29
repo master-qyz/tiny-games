@@ -1,8 +1,9 @@
-// 礁石、礁柱、内湾的浅底与珊瑚礁。整片合成两张网格（内湾一张、外头的柱子一张），看不见的那张不画。
+// 礁石、礁柱、内湾的浅底与珊瑚礁。整片合成三张网格（内湾一圈礁石、湾底与珊瑚、外头的柱子），看不见的那张不画。最低画质另有一套减过面的：形状、颜色、位置都一样。
 // 碰撞是圆柱：水线处的粗细与规则里的 r 对得上，离水 0.3~2 米那一截收得像线轴，绳子贴着它绕。
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth } from '../src/core/math';
 import { Rng } from '../src/core/rng';
+import type { Stage } from '../src/game/stage';
 import type { Reef, Rock } from './api';
 import { BAY, at, uv } from './map';
 import { seg } from './sim';
@@ -13,25 +14,32 @@ const SANDS: C3[][] = [['#D9604A', '#F0845A', '#FFA968', '#FFC988', '#FFDDA0', '
 const GRASS = ['#9BE03C', '#5CCB4A', '#34B56A', '#C8EB4A'].map(hex), LEAF = ['#2FB457', '#4CC94A', '#19A06E', '#8ED63A'].map(hex), BLOOM = ['#FF4F93', '#FFD23F', '#FF7A3D', '#FFFFFF', '#B96BFF'].map(hex), CORAL = ['#FF5C8A', '#FF8A3D', '#FFC93C', '#A866FF', '#2FD0C0', '#FFE3B8', '#FF4B4B', '#9BE04A'].map(hex);
 const DEEP: C3 = hex('#1C5A6E'), ALGAE: C3 = hex('#2E7F5E');
 
+/** 最低画质：圆周少几段、花草少一半。随机数照样抽，所以每根柱子还是那根柱子 */
+let LITE = false; const N = (n: number, least = 4) => (LITE ? Math.max(least, Math.round(n * 0.62)) : n);
+/** 画了又不要：退回到第 n 个点、第 k 个下标 */
+const undo = (p: Pen, n: number, k: number) => { p.pos.length = p.nor.length = p.col.length = n * 3; p.uv.length = n * 2; p.mm.length = n * 4; p.idx.length = k; };
+/** 减面时隔一个画一个 */
+const every = (p: Pen, count: number, f: () => void) => { for (let q = 0; q < count; q++) { const n = p.n, k = p.idx.length; f(); if (LITE && q % 2) undo(p, n, k); } };
 /** 半个球一样的小包：灌木、珊瑚头、石头都用它 */
 function lump(p: Pen, x: number, y: number, z: number, rx: number, ry: number, rz: number, R: Rng, o: { rough?: number; seg?: number; rings?: number; full?: boolean } = {}) {
-  const s = R.range(0, 90), n = o.rings ?? 5, q = o.rough ?? 0.22, a0 = R.range(0, TAU); p.shell(x, z, n, o.seg ?? 9, (j, a) => { const t = o.full ? lerp(-1.25, Math.PI / 2, j / (n - 1)) : lerp(-0.25, Math.PI / 2, j / (n - 1)), c = Math.cos(t), k = 1 + (noise3(Math.cos(a) * 1.6 + s, Math.sin(t) * 1.8, Math.sin(a) * 1.6) - 0.5) * 2 * q; return [Math.max(0.001, c * k) * Math.hypot(rx * Math.cos(a - a0), rz * Math.sin(a - a0)), y + Math.sin(t) * ry * k]; }, (j) => lerp(0.62, 1.08, j / (n - 1)));
+  const s = R.range(0, 90), n = N(o.rings ?? 5, 3), q = o.rough ?? 0.22, a0 = R.range(0, TAU); p.shell(x, z, n, N(o.seg ?? 9, 5), (j, a) => { const t = o.full ? lerp(-1.25, Math.PI / 2, j / (n - 1)) : lerp(-0.25, Math.PI / 2, j / (n - 1)), c = Math.cos(t), k = 1 + (noise3(Math.cos(a) * 1.6 + s, Math.sin(t) * 1.8, Math.sin(a) * 1.6) - 0.5) * 2 * q; return [Math.max(0.001, c * k) * Math.hypot(rx * Math.cos(a - a0), rz * Math.sin(a - a0)), y + Math.sin(t) * ry * k]; }, (j) => lerp(0.62, 1.08, j / (n - 1)));
 }
 function tuft(p: Pen, x: number, y: number, z: number, h: number, c: C3, R: Rng) { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + R.next(), l = h * R.range(0.65, 1.1), w = 0.1, ox = Math.cos(a), oz = Math.sin(a), k = 0.42 * l; p.ink(c, PART.leaf, 0.15); p.m[2] = R.range(0, 255); p.poly([[x - oz * w, y, z + ox * w], [x + oz * w, y, z - ox * w], [x + ox * k, y + l, z + oz * k]], { two: true }); } }
 function palm(p: Pen, x: number, y: number, z: number, H: number, R: Rng) {
   const a = R.range(0, TAU), b = R.range(0.5, 1.3), T = (t: number): V3 => [x + Math.cos(a) * b * t * t, y - 0.3 + (H + 0.3) * t, z + Math.sin(a) * b * t * t], N = 7, bark = [hex('#C98A5A'), hex('#8F5A3C')], ph = R.range(0, 255), top = T(1);
   p.ink(bark[0]!, PART.leaf); p.m[2] = ph; p.tube(Array.from({ length: N + 1 }, (_, i) => T(i / N)), Array.from({ length: N + 1 }, (_, i) => lerp(0.24, 0.13, i / N) * (i % 2 ? 1.12 : 0.9)), 6, { m: (i) => { p.c = bark[i % 2]!; p.m[1] = 60 * (i / N) ** 2; } });
   const n = 8; for (let i = 0; i < n; i++) { const q = (i / n) * TAU + R.range(-0.25, 0.25), L = R.range(1.7, 2.4), up = R.range(0.35, 0.95), dr = R.range(1.5, 2.2), c = R.pick(LEAF), tip = mixc(c, hex('#D9F25A'), 0.55), ox = Math.cos(q), oz = Math.sin(q); p.m[2] = ph + i * 9;
-    p.ink(c, PART.leaf); p.m[2] = ph + i * 9; p.grid(2, 7, (u, v) => { const w = 0.4 * Math.sin(Math.PI * Math.min(1, 0.12 + v * 0.88)) ** 0.7 * (Math.round(v * 7) % 2 ? 1.2 : 0.78) * (u - 0.5) * 2, r = L * v, h = up * v - dr * v * v * 0.62 - Math.abs(w) * 0.55; p.m[1] = 60 + 195 * v * v; p.c = mixc(c, tip, v); return [top[0] + ox * r - oz * w, top[1] + h, top[2] + oz * r + ox * w]; }, { two: true, m: (u, v) => { p.m[1] = 60 + 195 * v * v; p.c = mixc(c, tip, v * (u === 0.5 ? 1 : 0.7)); } }); }
+    p.ink(c, PART.leaf); p.m[2] = ph + i * 9; p.grid(2, LITE ? 4 : 7, (u, v) => { const w = 0.4 * Math.sin(Math.PI * Math.min(1, 0.12 + v * 0.88)) ** 0.7 * (Math.round(v * 7) % 2 ? 1.2 : 0.78) * (u - 0.5) * 2, r = L * v, h = up * v - dr * v * v * 0.62 - Math.abs(w) * 0.55; p.m[1] = 60 + 195 * v * v; p.c = mixc(c, tip, v); return [top[0] + ox * r - oz * w, top[1] + h, top[2] + oz * r + ox * w]; }, { two: true, m: (u, v) => { p.m[1] = 60 + 195 * v * v; p.c = mixc(c, tip, v * (u === 0.5 ? 1 : 0.7)); } }); }
   for (let i = 0; i < 3; i++) { const q = R.range(0, TAU); p.ink(R.pick([hex('#FFB03A'), hex('#8A5A34')]), PART.leaf); p.m[1] = 60; p.m[2] = ph; lump(p, top[0] + Math.cos(q) * 0.2, top[1] - 0.12, top[2] + Math.sin(q) * 0.2, 0.17, 0.19, 0.17, R, { seg: 6, rings: 4, rough: 0, full: true }); }
 }
 /** 一层砂岩。y0 y1 是 a 角上的下沿与上沿（岩层歪着、弯着），f 为半径；软层凹进去，硬层挑出来成一道檐 */
 function layer(p: Pen, x: number, z: number, n: number, y0: (a: number) => number, y1: (a: number) => number, f: (a: number, y: number) => number, ox: (y: number) => number, oz: (y: number) => number, ao: (y: number) => number, hard: number, seam: (a: number) => number) {
+  if (LITE) { p.shell(x, z, 3, n, (j, a) => { const b = y0(a), y = b + (y1(a) - b) * [0, 0.45, 1][j]!; return [f(a, y) * (1 + (j === 1 ? hard : 0) * seam(a)), y, ox(y), oz(y)]; }, (j) => ao(lerp(y0(0), y1(0), j / 2)) * (hard > 0 ? [0.6, 1, 1.15] : [0.84, 0.97, 0.9])[j]!); return; }
   const T = hard > 0 ? [0, 0.16, 0.8, 1] : [0, 0.3, 0.72, 1], K = hard > 0 ? [1, 1 + hard, 1 + hard * 0.92, 1] : [1, 1 + hard, 1 + hard * 0.8, 1], S = hard > 0 ? [0.5, 0.95, 1.05, 1.18] : [0.8, 0.95, 0.98, 0.86]; let y = 0; p.shell(x, z, 4, n, (j, a) => { const b = y0(a); y = b + (y1(a) - b) * T[j]!; return [f(a, y) * (1 + (K[j]! - 1) * seam(a)), y, ox(y), oz(y)]; }, (j) => ao(lerp(y0(0), y1(0), T[j]!)) * S[j]!);
 }
 
 function stack(p: Pen, c: Rock, R: Rng, post: boolean) {
-  const { x, z, r, h } = c, seg = post ? 26 : 30, pal = R.pick(SANDS), P = [R.range(0, TAU), R.range(0, TAU), R.range(0, TAU), R.range(0, 60)], la = R.range(0, TAU), ln = post ? R.range(0.06, 0.13) : 0.035, off = (y: number) => ln * Math.max(0, y - 2.8) ** 1.25, ox = (y: number) => Math.cos(la) * off(y), oz = (y: number) => Math.sin(la) * off(y);
+  const { x, z, r, h } = c, seg = LITE ? 16 : post ? 26 : 30, pal = R.pick(SANDS), P = [R.range(0, TAU), R.range(0, TAU), R.range(0, TAU), R.range(0, 60)], la = R.range(0, TAU), ln = post ? R.range(0.06, 0.13) : 0.035, off = (y: number) => ln * Math.max(0, y - 2.8) ** 1.25, ox = (y: number) => Math.cos(la) * off(y), oz = (y: number) => Math.sin(la) * off(y);
   const lobe = (a: number, y: number, k: number) => 1 + k * (0.55 * Math.sin(2 * a + P[0]! + y * 0.12) + 0.4 * Math.sin(3 * a + P[1]! - y * 0.18) + 0.3 * Math.sin(5 * a + P[2]! + y * 0.3));
   // 水下的裙脚：贴着水面有一圈浅台，浪打上来就是一圈白沫；再往下融进深水
   const S = [[-12, 1.7], [-7, 1.5], [-4.2, 1.25], [-2.3, 0.95], [-1.1, 0.68], [-0.5, 0.46], [-0.22, 0.2], [0.1, 0]] as const; p.ink(DEEP, PART.rock); p.m[3] = 255; p.shell(x, z, S.length, seg, (j, a) => [(r + S[j]![1]!) * lobe(a, S[j]![0]!, lerp(0.012, 0.08, clamp(-S[j]![0]! / 5))), S[j]![0]!], (j) => lerp(0.6, 1, j / 7)); { const i0 = p.n - S.length * seg; for (let i = i0; i < p.n; i++) { const c2 = mixc(DEEP, mixc(pal[2]!, ALGAE, 0.35), smooth(-6, -0.6, p.pos[i * 3 + 1]!)), k = p.col[i * 3]! / DEEP[0]; for (let q = 0; q < 3; q++) p.col[i * 3 + q] = c2[q]! * k; } }
@@ -49,16 +57,16 @@ function stack(p: Pen, c: Rock, R: Rng, post: boolean) {
   const g = R.pick(GRASS), g2 = mixc(g, hex('#0E8F6A'), 0.45), rt = r * prof(h), X = x + ox(h), Z = z + oz(h), ds = [[1.0, -0.3], [1.06, -0.08], [0.98, 0.16], [0.7, 0.4], [0.36, 0.52], [0.001, 0.56]] as const, wob = (a: number) => f(a, h) / rt; p.ink(g, PART.leaf);
   p.shell(X, Z, ds.length, seg, (j, a) => [rt * ds[j]![0] * wob(a), h + ds[j]![1] - (j === 0 ? 0.55 * noise3(Math.cos(a) * 5 + P[1]!, 3, Math.sin(a) * 5) : 0) + (j > 1 ? (noise3(Math.cos(a) * 1.5 * j + P[2]!, 1, Math.sin(a) * 1.5) - 0.5) * 0.25 : 0)], (j) => [0.6, 0.95, 1.05, 1.1, 1.15, 1.15][j]!); { const i0 = p.n - ds.length * seg; for (let q = i0; q < p.n; q++) { const k = noise3(p.pos[q * 3]! * 0.7, 2, p.pos[q * 3 + 2]! * 0.7), c2 = mixc(g, g2, smooth(0.35, 0.7, k)); for (let w = 0; w < 3; w++) p.col[q * 3 + w]! *= c2[w]! / g[w]!; } }
   const spot = (m: number): [number, number] => { const a = R.range(0, TAU), q = Math.sqrt(R.next()) * rt * m; return [X + Math.cos(a) * q, Z + Math.sin(a) * q]; }, gy = h + 0.36;
-  for (let q = 0; q < (post ? 5 : 8); q++) { const [a, b] = spot(0.86); tuft(p, a, gy - 0.15, b, R.range(0.5, 0.95), R.pick(GRASS), R); }
+  every(p, post ? 5 : 8, () => { const [a, b] = spot(0.86); tuft(p, a, gy - 0.15, b, R.range(0.5, 0.95), R.pick(GRASS), R); });
   for (let q = 0; q < (post ? 2 : 4); q++) { const [a, b] = spot(0.75), s = R.range(0.5, post ? 0.75 : 1.15) * (h < 4 ? 0.55 : 1); p.ink(R.chance(0.3) ? R.pick(BLOOM) : R.pick(LEAF), PART.leaf, 0.1); lump(p, a, gy, b, s, s * 0.8, s, R, { rough: 0.35, seg: 8, rings: 4 }); }
-  for (let q = 0; q < (post ? 4 : 6); q++) { const [a, b] = spot(0.9); p.ink(R.pick(BLOOM), PART.leaf); lump(p, a, gy + 0.12, b, 0.17, 0.16, 0.17, R, { rough: 0, seg: 5, rings: 3 }); }
+  every(p, post ? 4 : 6, () => { const [a, b] = spot(0.9); p.ink(R.pick(BLOOM), PART.leaf); lump(p, a, gy + 0.12, b, 0.17, 0.16, 0.17, R, { rough: 0, seg: 5, rings: 3 }); });
   const np = h < 4 ? 0 : post ? (r > 2.55 ? 2 : 1) : R.int(1, 2); for (let q = 0; q < np; q++) { const [a, b] = spot(0.45); palm(p, a, gy, b, R.range(2.6, post ? 3.8 : 4.6) * (q ? 0.75 : 1), R); }
   if (post) moor(p, x, z, r * 0.97, 2.35, R);
 }
 /** 腰上缠着一圈圈旧缆绳，挂一只彩色浮球：一看就知道绳子能绕上去 */
 function moor(p: Pen, x: number, z: number, r: number, y: number, R: Rng) {
-  const n = 22, turns = 3, a = hex('#FFF4DC'), b = R.pick([hex('#FF6B4A'), hex('#1FB8C9'), hex('#FF4F93')]), pts: V3[] = [], w = 0.125; for (let i = 0; i <= n * turns; i++) { const t = (i / n) * TAU, k = r + w * 0.75; pts.push([x + Math.cos(t) * k, y - 0.3 + (i / n) * 0.235, z + Math.sin(t) * k]); }
-  p.ink(a, PART.still); p.tube(pts, pts.map(() => w), 6, { m: (i) => { p.c = Math.floor(i / 2) % 2 ? a : b; } });
+  const n = LITE ? 14 : 22, turns = 3, a = hex('#FFF4DC'), b = R.pick([hex('#FF6B4A'), hex('#1FB8C9'), hex('#FF4F93')]), pts: V3[] = [], w = 0.125; for (let i = 0; i <= n * turns; i++) { const t = (i / n) * TAU, k = r + w * 0.75; pts.push([x + Math.cos(t) * k, y - 0.3 + (i / n) * 0.235, z + Math.sin(t) * k]); }
+  p.ink(a, PART.still); p.tube(pts, pts.map(() => w), LITE ? 4 : 6, { m: (i) => { p.c = Math.floor(i / 2) % 2 ? a : b; } });
   // 浮球挂在朝镜头那一侧
   const q = -Math.PI / 2 + R.range(-0.5, 0.5), B = R.pick([['#FF3D7F', '#FFFFFF'], ['#FFC21F', '#FF6B2C'], ['#19C7D8', '#FFF2B0']]).map(hex), bx = x + Math.cos(q) * (r + 0.42), bz = z + Math.sin(q) * (r + 0.42), by = y + 0.02, S = 0.46; p.ink(B[0]!, PART.still); p.shell(bx, bz, 9, 12, (j) => { const t = lerp(-Math.PI / 2, Math.PI / 2, j / 8); return [Math.max(0.001, Math.cos(t) * S), by + Math.sin(t) * S]; }, () => 1); { const i0 = p.n - 9 * 12; for (let i = i0; i < p.n; i++) if (Math.abs(p.pos[i * 3 + 1]! - by) < S * 0.42) for (let k = 0; k < 3; k++) p.col[i * 3 + k] = B[1]![k]!; }
   p.ink('#5B3A2A'); p.tube([[bx, by + S * 0.9, bz], [lerp(bx, x, 0.12), by + S + 0.2, lerp(bz, z, 0.12)], [lerp(bx, x, 0.22), by + S * 0.5, lerp(bz, z, 0.22)]], [0.07, 0.06, 0.06], 5);
@@ -107,12 +115,17 @@ const FACET = /* glsl */ `if (int(vPt.x + 0.5) == ${PART.rock}) { vec3 f_ = norm
 /** 水道口下沿的两块正挡在镜头与小船之间：只画两米多高，绳子照样绕得上 */
 const LOW = new Set([11, 12]);
 export class Rocks {
-  readonly see = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)]; private g = new THREE.Group();
-  constructor(scene: THREE.Object3D, rocks: readonly Rock[], reefs: readonly Reef[], depth: (x: number, z: number) => number) {
-    const R = new Rng(77), bay = new Pen(R.fork('a')), far = new Pen(R.fork('b')), ring: Rock[] = []; for (const c of rocks) { const post = c.r < 3.4 && c.tall, home = uv(c.x, c.z).u < -10; if (!post) ring.push(c); stack(home ? bay : far, LOW.has(rocks.indexOf(c)) ? { ...c, h: Math.min(c.h, 2.3) } : c, R.fork(Math.round(c.x * 7 + c.z)), post); }
+  readonly see = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)]; private g = new THREE.Group(); private part: THREE.Mesh[] = []; private lite: boolean | null = null;
+  constructor(st: Stage, private rocks: readonly Rock[], private reefs: readonly Reef[]) {
+    const mat = paint({ caustics: true, react: 0, vert: SWAY, fragPars: FP, frag: F, normal: FACET, uniforms: { uSee: { value: this.see } } });
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.castShadow = i !== 1; /* 湾底全在水下，影子投不到哪儿去 */ m.receiveShadow = true; m.userData.cast = 'far'; m.matrixAutoUpdate = false; this.part.push(m); this.g.add(m); }
+    const fit = () => { const l = st.engine.q.level === 'low'; if (l === this.lite) return; this.lite = l; this.build(l, st.depthAt).forEach((p, i) => { const m = this.part[i]!; m.geometry.dispose(); m.geometry = p.pack(); }); }; fit(); st.engine.onQuality(fit); st.engine.scene.add(this.g);
+  }
+  /** 内湾一圈礁石、湾底、外头的柱子 */
+  private build(lite: boolean, depth: (x: number, z: number) => number): Pen[] {
+    LITE = lite; const R = new Rng(77), bay = new Pen(R.fork('a')), far = new Pen(R.fork('b')), bed = new Pen(1), ring: Rock[] = [], { rocks, reefs } = this; for (const c of rocks) { const post = c.r < 3.4 && c.tall, home = uv(c.x, c.z).u < -10; if (!post) ring.push(c); stack(home ? bay : far, LOW.has(rocks.indexOf(c)) ? { ...c, h: Math.min(c.h, 2.3) } : c, R.fork(Math.round(c.x * 7 + c.z)), post); }
     const cap = (x: number, z: number, r: number) => ({ x, z, r }); for (let i = 1; i < ring.length; i++) { const a = ring[i - 1]!, b = ring[i]!; if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r + 2.6) rubble(bay, a, b, R); }
     for (const r of reefs) for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z1]] as const) { let best: Rock | null = null, bd = 9e9; for (const c of ring) { const d = Math.hypot(c.x - x, c.z - z) - c.r - r.r; if (d < bd) { bd = d; best = c; } } if (best && bd < 3) rubble(bay, best, cap(x, z, r.r * 0.6), R, 0.8); }
-    lagoon(bay, reefs, depth, R); const mat = paint({ caustics: true, react: 0, vert: SWAY, fragPars: FP, frag: F, normal: FACET, uniforms: { uSee: { value: this.see } } });
-    for (const p of [bay, far]) { if (!p.n) continue; const m = new THREE.Mesh(p.pack(), mat); m.castShadow = m.receiveShadow = true; m.userData.cast = 'far'; m.matrixAutoUpdate = false; this.g.add(m); } scene.add(this.g);
+    lagoon(bed, reefs, depth, R); LITE = false; return [bay, bed, far];
   }
 }

@@ -80,10 +80,12 @@ vec3 surfDisp(vec2 p, float sp, out vec2 macro, out float A, out vec2 sh) {
 export const surfGlsl = (casc: number) => GLSL_SURF.replace('${CASC}', String(casc));
 
 const half = (h: number) => { const e = (h >> 10) & 31, f = h & 1023, s = h & 0x8000 ? -1 : 1; return e === 0 ? s * f * 5.9604644775390625e-8 : e === 31 ? s * 65504 : s * Math.pow(2, e - 15) * (1 + f / 1024); };
+/** 半精度一共就六万多个数，先全算好，用时查表。岸边高度图会就地改写，所以不另存一份解好的 */
+let HALF: Float32Array | null = null; const halves = () => { if (!HALF) { HALF = new Float32Array(65536); for (let i = 0; i < 65536; i++) HALF[i] = half(i); } return HALF; };
 /** CPU 侧海面。与上面的 GLSL 逐条对应 */
 export class CpuSurface {
   waves = new CpuWaves(); features: SurfaceFeature[] = []; private u = SURF_UNIFORMS; private fd = { x: 0, y: 0, z: 0 }; private sh = { d: 0, s: 0 };
-  private tex: { data: ArrayLike<number>; w: number; h: number; ch: number; half: boolean } | null = null; private hf: ((x: number, z: number) => number) | null = null;
+  private tex: { data: ArrayLike<number>; w: number; h: number; ch: number; /** 半精度的查表 */ lut: Float32Array | null } | null = null; private hf: ((x: number, z: number) => number) | null = null;
   /** 冰封处浪幅被压平，由 index 提供 */
   iceAt: (x: number, z: number) => number = () => 0;
   setShore(tex: THREE.Texture | null, b: { x: number; z: number; size: number } | null, hf?: (x: number, z: number) => number) {
@@ -91,14 +93,16 @@ export class CpuSurface {
     if (!tex || !b) { u.uShoreB.value.set(0, 0, 0, 0); u.uShore.value = null; return; }
     u.uShore.value = tex; u.uShoreB.value.set(b.x, b.z, 1 / b.size, 1); u.uShoreK.value.w = tex.format === THREE.RedFormat ? 0 : 1;
     const im = tex.image as { data?: ArrayLike<number>; width: number; height: number } | undefined;
-    if (im?.data && (tex.type === THREE.HalfFloatType || tex.type === THREE.FloatType)) this.tex = { data: im.data, w: im.width, h: im.height, ch: Math.round(im.data.length / (im.width * im.height)), half: tex.type === THREE.HalfFloatType };
+    if (im?.data && (tex.type === THREE.HalfFloatType || tex.type === THREE.FloatType)) this.tex = { data: im.data, w: im.width, h: im.height, ch: Math.round(im.data.length / (im.width * im.height)), lut: tex.type === THREE.HalfFloatType ? halves() : null };
   }
   private shore(x: number, z: number) {
     const u = this.u, b = u.uShoreB.value, k = u.uShoreK.value, o = this.sh; o.d = k.z; o.s = 1e4; if (b.w < 0.5) return o;
     const U = (x - b.x) * b.z, V = (z - b.y) * b.z, f = smooth(0.47, 0.499, Math.max(Math.abs(U - 0.5), Math.abs(V - 0.5))); if (f >= 1) return o;
     let h: number, s = 0; const t = this.tex;
-    if (t) { const px = clamp(clamp(U) * t.w - 0.5, 0, t.w - 1.001), py = clamp(clamp(V) * t.h - 0.5, 0, t.h - 1.001), i = Math.floor(px), j = Math.floor(py), a = px - i, c = py - j, g = (ii: number, jj: number, ch: number) => { const v = t.data[(jj * t.w + ii) * t.ch + ch]!; return t.half ? half(v) : v; };
-      const bl = (ch: number) => (g(i, j, ch) * (1 - a) + g(i + 1, j, ch) * a) * (1 - c) + (g(i, j + 1, ch) * (1 - a) + g(i + 1, j + 1, ch) * a) * c; h = bl(0); if (t.ch > 1) s = bl(1);
+    if (t) { // 一帧要问上千次：不建闭包，直接按下标取四角
+      const D = t.data, L = t.lut, n = t.ch, px = clamp(clamp(U) * t.w - 0.5, 0, t.w - 1.001), py = clamp(clamp(V) * t.h - 0.5, 0, t.h - 1.001), i = Math.floor(px), j = Math.floor(py), a = px - i, c = py - j, A = 1 - a, C = 1 - c, o0 = (j * t.w + i) * n, o1 = o0 + t.w * n;
+      if (L) { h = (L[D[o0]!]! * A + L[D[o0 + n]!]! * a) * C + (L[D[o1]!]! * A + L[D[o1 + n]!]! * a) * c; if (n > 1) s = (L[D[o0 + 1]!]! * A + L[D[o0 + n + 1]!]! * a) * C + (L[D[o1 + 1]!]! * A + L[D[o1 + n + 1]!]! * a) * c; }
+      else { h = (D[o0]! * A + D[o0 + n]! * a) * C + (D[o1]! * A + D[o1 + n]! * a) * c; if (n > 1) s = (D[o0 + 1]! * A + D[o0 + n + 1]! * a) * C + (D[o1 + 1]! * A + D[o1 + n + 1]! * a) * c; }
     } else if (this.hf) h = this.hf(x, z); else return o;
     const d = -h; if (k.w < 0.5 || !t || t.ch < 2) s = d * 9; o.d += (d - o.d) * (1 - f); o.s += (s - o.s) * (1 - f); return o;
   }
@@ -108,7 +112,7 @@ export class CpuSurface {
     const u = this.u, sh = this.shore(x, z), f = this.fd; this.waves.sample(x, z, f); let X = f.x, Y = f.y, Z = f.z;
     for (let i = 0; i < 4; i++) { const A = u.uSwA.value[i]!, B = u.uSwB.value[i]!, ph = A.z * (A.x * x + A.y * z) - B.x, s = Math.sin(ph); X -= A.x * B.y * s; Y += A.w * Math.cos(ph); Z -= A.y * B.y * s; }
     let a = clamp(sh.d * u.uSwB.value[1]!.w, 0.08, 1) * (1 - u.uSwB.value[0]!.w * (1 - smooth(14, 110, sh.s))) * (1 - 0.88 * this.iceAt(x, z)), y = 0;
-    for (let i = 0, n = Math.min(MAX_FEAT, this.features.length); i < n; i++) {
+    for (let i = 0, n = this.features.length ? u.uFeatN.value : 0; i < n; i++) { // 只认已经报给显卡的那几项：这一帧才添的，格子里还是上一次的旧浪
       const A = u.uFeatA.value[i]!, B = u.uFeatB.value[i]!, dx = x - A.x, dz = z - A.y, l = Math.hypot(dx, dz), r = A.z, h = A.w;
       if (B.x === 5 || B.x === 2) { const g = Math.max(0, 1 - (l * l) / (r * r)); a *= 1 - (B.x === 5 ? h : 0.75) * g * g; }
       if (B.x === 1) { const q = l / r, g = Math.max(0, 1 - (q * q * q) / 2.6), m = (q - 1.55) / 0.3; y += h * (g * g - 0.07 * Math.exp(-m * m)); }

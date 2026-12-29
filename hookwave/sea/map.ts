@@ -47,4 +47,6 @@ export const REEFS: Reef[] = [reef(-97, 20, -74, 14, 3.2), reef(-74, 14, -51, 17
 /** 两群沙丁、几条鲯鳅、几条鲨鱼起初在哪儿 */
 export const SCHOOLS = [{ u: 2, v: -34, n: 44, bay: false }, { u: -84, v: 42, n: 60, bay: true }, { u: 92, v: -26, n: 40, bay: false }];
 export const MAHI = [{ u: 34, v: -8 }, { u: 52, v: -46 }, { u: -14, v: 14 }], BIG_MAHI = { u: -78, v: 60 };
-export const MAKO = [{ u: 62, v: 30 }, { u: 20, v: 58 }];
+export const MAKO = [{ u: 62, v: 30 }, { u: 20, v: 58 }, { u: -30, v: -22 }];
+/** 隔一两分钟扫过整片海的大浪：从画面下边一直推到上头，让开左边内湾那一片 */
+export const BIGWAVE = { u: 34, v0: -118, v1: 62, half: 74 };
