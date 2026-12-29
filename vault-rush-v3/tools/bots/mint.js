@@ -34,7 +34,7 @@ const SEE = { shake: 1, smoke: 2, shrill: 3 }, when = (o, P) => (Array.isArray(o
 
 /** 边印边搬：开了机就去干别的（都是 bank 在搬），看见抖了、冒烟了往回走。手里抱着东西也按得到红钮；推着大件按不了，所以机器转着的时候不去碰大件。快响铃了就不再开新的一卷 */
 function mix(S, mem, body, o, M) {
-  const P = M.press, B = M.belt, H = S.player, q = B.piles.door, out = [], more = P.roll < o.rolls && !(o.once && P.junk), stop = when(o, P), see = SEE[stop], num = typeof stop === 'number', bank = globalThis.__bot;
+  const P = M.press, B = M.belt, H = S.player, q = B.piles.door, out = [], more = P.roll < o.rolls && !(o.once && P.junk), stop = when(o, P), see = SEE[stop], num = typeof stop === 'number', bank = body.bank;
   if (bank) bank.o.skip = P.st === 'run' && see ? ['pallet', 'statue'] : null; if (H.grab || H.held?.kind === 'push') return out;
   const full = !!H.held, near = Math.hypot(H.pos.x - M.btn.x, H.pos.z - M.btn.z), stow = () => H.canStow?.({ type: 'brick' }) ?? true;
   const back = near > 11 || full ? 1 : Math.max(1, see - 1); // 离得远、抱着东西，一抖就得往回走；就在旁边的，早一步过去就行

@@ -245,7 +245,12 @@ export class Input {
     this.el.hidden = !(layout && this.touch);
     this.el.dataset.layout = layout || '';
     for (const n in this.tb) { const l = labels[n]; Array.isArray(l) ? this.setLabel(n, ...l) : this.setLabel(n, l); this.setRing(n, null); this.setMood(n, ''); }
-    if (!layout) { this.releaseAll(); this.setAim(''); this.setWheel(false); }
+    if (!layout) {
+      // 新场景会先更新一帧才轮到输入采样。清掉上一帧的结果，仍按着的方向键和摇杆留给 _resume。
+      this.releaseAll(); this.move.x = this.move.y = 0; this.run = this._live = this._padLive = this._ls = false;
+      for (const n of NAMES) { const b = this.b[n]; b.pressed = b.released = b._r = false; b.held = 0; }
+      this.holding = this._ht = null; this._hn = 0; this._latch(false); this.setAim(''); this.setWheel(false); this._wheel(0, 0);
+    }
   }
   /** 触屏按钮上的字和图标 id。"闪光\n3" 里换行后的部分显示成角标；英文最长 6 个字母，再长自动小一号 */
   setLabel(n, text, ic) {

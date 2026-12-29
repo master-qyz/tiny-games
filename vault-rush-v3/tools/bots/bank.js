@@ -161,22 +161,24 @@ export class Bot {
 }
 /** 完整跑一局。返回 run 摘要 */
 globalThis.__botRun = (opt = {}) => {
-  const S = V.cur, run = S.run, bot = (globalThis.__bot = new Bot(S, opt)); const g0 = V.finishHeist; let ended = false; V.finishHeist = () => { ended = true; };
-  let haul = 0; const seen = new Set(); S.bus.on('loaded', (c) => { const k = c.item || c; if (!seen.has(k)) { seen.add(k); haul += c.slots || 0; } }); // 搬到车边的一共几格，踢下来又搬回去的不重算
-  const ev = { evict: 0, noise: 0, maxGuards: 0, alarmAt: null, grabs: [] }; const n0 = S.noise.bind(S); S.noise = (s, t, a, k) => { ev.noise += s; (ev.why ||= {})[t] = (ev.why[t] || 0) + 1; return n0(s, t, a, k); };
+  const S = V.cur, run = S.run, bot = new Bot(S, opt), keep = [V.finishHeist, V.input.bot, globalThis.__bot]; let ended = false;
+  let haul = 0; const seen = new Set(), off = S.bus.on('loaded', (c) => { const k = c.item || c; if (!seen.has(k)) { seen.add(k); haul += c.slots || 0; } }); // 搬到车边的一共几格，踢下来又搬回去的不重算
+  const ev = { evict: 0, noise: 0, maxGuards: 0, alarmAt: null, grabs: [] }, n0 = S.noise, own = Object.hasOwn(S, 'noise'); S.noise = (s, t, a, k) => { ev.noise += s; (ev.why ||= {})[t] = (ev.why[t] || 0) + 1; return n0.call(S, s, t, a, k); };
   const hz = opt.hz || 30; let i = 0; const t0 = performance.now();
-  for (; i < 260 * hz && !ended; i++) {
+  globalThis.__bot = bot; V.finishHeist = () => { ended = true; };
+  try { for (; i < 260 * hz && !ended; i++) {
     V.input.bot = bot.step(1 / hz); V.step(1 / hz); if (S.phase === 'done') break; ev.maxGuards = Math.max(ev.maxGuards, S.guards?.list.length || 0);
-    const P = S.player; if (P && (!isFinite(P.pos.x) || !isFinite(P.pos.z))) throw new Error('玩家坐标 NaN'); if (opt.until && opt.until(S)) break;
-  }
-  V.input.bot = null; V.finishHeist = g0; const val = run.cargo.reduce((a, c) => a + c.value, 0);
+    const P = S.player; if (P && (!isFinite(P.pos.x) || !isFinite(P.pos.z))) throw new Error('玩家坐标 NaN'); if (opt.until?.(S, bot)) break;
+  } } finally { [V.finishHeist, V.input.bot, globalThis.__bot] = keep; if (own) S.noise = n0; else delete S.noise; off(); }
+  const val = run.cargo.reduce((a, c) => a + c.value, 0);
   return { bank: run.place.id, secs: +(i / hz).toFixed(1), ended, busted: run.busted, value: val, clear: +(run.clear * 100).toFixed(1), load: +(S.van ? S.van.ratio * 100 : 0).toFixed(0), ratio: +(val / run.par).toFixed(2), haul: +(haul / S.van.cap).toFixed(2), trophy: !!run.chase?.home, left: run.left, swapped: run.swapped, how: run.how, n: run.cargo.length, count: { ...run.count }, boxes: run.boxes, rooms: { n: run.rooms.opened, locks: run.rooms.locks, drilled: run.rooms.drilled, key: run.rooms.keyUsed }, hoops: run.hoops, bestStack: run.bestStack, perfectArt: run.perfectArt, stars: run.stars, overT: +run.overT.toFixed(1), quietMax: +run.quietMax.toFixed(0), loud: run.loud, grabs: run.grabs, noise: +ev.noise.toFixed(1), why: ev.why, guards: ev.maxGuards, fail: bot.fail, stuck: +bot.maxStuck.toFixed(1), idle: +(bot.idleMax || 0).toFixed(1), ms: Math.round(performance.now() - t0) };
 };
 
 register('bank', {
   order: -50, home: true, when: (S) => !!S.level?.shelves,
   tasks(S, mem, body) {
-    const o = body.o, bot = (mem.bot ||= new Bot(S, { skill: o.skill === 'slow' ? 'novice' : 'good', leave: o.leave === 'never' ? -1e9 : +o.leave || 6, ...o.bank })); globalThis.__bot = bot;
+    // 场景会复用。搭档只认这趟共用的身体，不能凭场景认人。
+    const o = body.o, bot = (body.bank ||= new Bot(S, { skill: o.skill === 'slow' ? 'novice' : 'good', leave: o.leave === 'never' ? -1e9 : +o.leave || 6, ...o.bank }));
     return [{ id: 'haul', score: 1, play: (_, dt) => bot.step(dt) }];
   },
 });

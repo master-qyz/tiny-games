@@ -67,11 +67,14 @@ export function install() {
   };
   /** 开跑。返回 { tick(秒) 走这么久、打完了返回 false, end() 收尾出账 } */
   globalThis.__chaseStart = (o) => {
-    const S = V.cur, C = S.mods.list.find((m) => m.id === 'chase'), run = S.run, P = S.player; globalThis.__botRun({ until: () => true }); // 借它造一个搬货机器人出来
-    const bot = globalThis.__bot, K = { ...SKILL[o.skill === 'human' ? 'novice' : o.skill], ...o.tweak }, g0 = V.finishHeist; let ended = false; V.finishHeist = () => { ended = true; }; V.input.touch = o.input === 'touch';
+    const S = V.cur, C = S.mods.list.find((m) => m.id === 'chase'), run = S.run, P = S.player, I = V.input, keep = [V.finishHeist, I.bot, I.device, I.aimBy, I.stick.active];
+    const K = { ...SKILL[o.skill === 'human' ? 'novice' : o.skill], ...o.tweak }; let ended = false, bot;
+    globalThis.__botRun({ until: (_, b) => { bot = b; return true; } }); // 跟原来一样，先走一步再接手
     Object.assign(bot.o, { skill: o.skill === 'good' ? 'good' : 'novice', skip: ['trophy', 'box'], leave: o.none ? 6 : -1e4, over: o.none ? 0 : 1e4 }); bot.nov = o.skill !== 'good'; bot.plan = undefined; bot.job = null;
     let seed = (run.seed * 48271 + (o.cut === 'front' ? 7919 : 0) + (o.spot > '@' ? 104729 * o.spot.charCodeAt(0) : 0)) | 0; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // 种子只差一点，本事也要完全不同
-    const mix = (a, b) => { for (const k in b) if (b[k] && typeof b[k] === 'object') mix(a[k], b[k]); else a[k] = b[k]; }; mix(C.T, o.tune || {});
+    // C.T 是所有局共用的表。只记改过的字段，收尾时原地还回去，别把别的插件拿着的引用换掉。
+    const undo = [], mix = (a, b) => { for (const k in b) if (b[k] && typeof b[k] === 'object') mix(a[k], b[k]); else { const v = a[k]; undo.push(Object.hasOwn(a, k) ? () => { a[k] = v; } : () => { delete a[k]; }); a[k] = b[k]; } };
+    const close = () => { for (const back of undo) back(); V.finishHeist = keep[0]; I.bot = keep[1]; I.use(keep[2]); I.aimBy = keep[3]; I.stick.active = keep[4]; };
     const hz = o.hz || 30, dt = 1 / hz, tr = [], hits = [], ev = { close: 0, winds: 0, hits: 0, min: 99, far: 0, dodge: 0, wait: 0, sn: 0, sv: 0, dead: 0, asked: 0 }, Q = {}, st = new Map(); let rT = 0, seenPhase = 'quiet', wob = 0, zone = 0, jam = 0, lx = 0, lz = 0, side = 1, baitT = 0, lostT = 0, slow = 0;
     const steer = (b, x, z, mag = 1) => { const dx = x - P.pos.x, dz = z - P.pos.z, l = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz) + wob; b.move.x = Math.sin(a) * mag; b.move.y = -Math.cos(a) * mag; return l; };
     const free = (x, z) => S.grid.los(P.pos.x, P.pos.z, P.pos.x + x, P.pos.z + z, 0.6); // 抱着货的人有 0.6 米粗
@@ -138,25 +141,30 @@ export function install() {
       }
     };
     const tick = (secs) => { for (let k = Math.max(1, Math.round(secs * hz)); k > 0; k--) { if (ended || i >= n || S.phase === 'done') return false; one(); } return true; };
-    const end = () => { V.input.bot = null; V.finishHeist = g0; V.input.touch = false; const r = run.chase; return { bank: run.place.id, plan: `${run.place.id}-${run.hand.trophyRoom}-${r.cut || '不断'}`, order: C.order, cuts: run.hand.cutOrder?.length || 0, dead: ev.dead, asked: ev.asked, seed: run.seed, ended, secsAll: +(i / hz).toFixed(1), ...r, close3: +ev.close.toFixed(1), minAny: +ev.min.toFixed(1), leapNear: ev.leap, mult: ev.mult, winds: ev.winds, post: ev.post, seen: ev.sn ? +(ev.sv / ev.sn).toFixed(2) : null, hits, trait: ev.trait && Object.fromEntries(Object.entries(ev.trait).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v])), jam: +ev.far.toFixed(1), slow: +slow.toFixed(2), scale: V.timeScale, wave: S.guards?.wave, over: +run.overT.toFixed(1), trophyRoom: r.spot, n: run.cargo.length, trace: o.trace ? tr : undefined }; };
-    return { tick, end, think };
+    const end = () => { close(); const r = run.chase; return { bank: run.place.id, plan: `${run.place.id}-${run.hand.trophyRoom}-${r.cut || '不断'}`, order: C.order, cuts: run.hand.cutOrder?.length || 0, dead: ev.dead, asked: ev.asked, seed: run.seed, ended, secsAll: +(i / hz).toFixed(1), ...r, close3: +ev.close.toFixed(1), minAny: +ev.min.toFixed(1), leapNear: ev.leap, mult: ev.mult, winds: ev.winds, post: ev.post, seen: ev.sn ? +(ev.sv / ev.sn).toFixed(2) : null, hits, trait: ev.trait && Object.fromEntries(Object.entries(ev.trait).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v])), jam: +ev.far.toFixed(1), slow: +slow.toFixed(2), scale: V.timeScale, wave: S.guards?.wave, over: +run.overT.toFixed(1), trophyRoom: r.spot, n: run.cargo.length, trace: o.trace ? tr : undefined }; };
+    try { mix(C.T, o.tune || {}); V.finishHeist = () => { ended = true; }; I.use(o.input === 'touch' ? 'touch' : 'kbm'); }
+    catch (e) { close(); throw e; }
+    return { tick, end, think, close };
   };
-  globalThis.__chaseRun = (o) => { const c = globalThis.__chaseStart(o); while (c.tick(10)); return c.end(); };
+  globalThis.__chaseRun = (o) => { const c = globalThis.__chaseStart(o); try { while (c.tick(10)); } catch (e) { c.close(); throw e; } return c.end(); };
 }
 
 /** 在打开着的页面里跑一局 */
 export async function playChase(page, o, shot = null) {
   if (!(await page.evaluate(() => !!globalThis.__botRun))) await page.evaluate(`(${installHeist})()`); if (!(await page.evaluate(() => !!globalThis.__chaseRun))) await page.evaluate(`(${install})()`);
   return page.evaluate(async (o) => {
-    const V = __vr, bank = o.bank || 'savings'; V.state.d.hand.cut[bank] = o.last || null; // last：上次断在哪儿，牌会从它后面那一处试起
-    await V.debug.start({ place: bank, seed: o.seed, ...(o.tier && { tier: o.tier, ch: 6 }), plan: { ...(o.on && { on: o.on }), ...(o.cut !== 'auto' && { cuts: true }), ...(!['auto', 'mix', 'first'].includes(o.cut) && { cutAt: o.cut }), ...(/^[A-Z]/.test(o.spot || '') && { jackAt: o.spot }) } });
+    const V = __vr, bank = o.bank || 'savings', hand = V.state.d.hand, cut = hand.cut; hand.cut = { ...cut, [bank]: o.last || null }; // 只在发牌和进场时假定上次断在这儿
+    try { await V.debug.start({ place: bank, seed: o.seed, ...(o.tier && { tier: o.tier, ch: 6 }), plan: { ...(o.on && { on: o.on }), ...(o.cut !== 'auto' && { cuts: true }), ...(!['auto', 'mix', 'first'].includes(o.cut) && { cutAt: o.cut }), ...(/^[A-Z]/.test(o.spot || '') && { jackAt: o.spot }) } });
+    } finally { hand.cut = cut; V.state.save(); }
     if (!o.shots) return __chaseRun(o); globalThis.__cr = __chaseStart(o);
   }, { cut: 'mix', ...o }).then(async (r) => {
     if (!o.shots) return r;
     // 边跑边拍：抱起前一刻、静半秒、砸闸、看清脚印、守门的起手、扑上车、开走
     const at = (code) => page.evaluate((c) => { const f = new Function('S', 'C', 'P', 'return ' + c); for (let i = 0; i < 7200; i++) { const S = __vr.cur; if (f(S, S.mods?.list.find((m) => m.id === 'chase'), S.player)) return true; if (!__cr.tick(1 / 30)) return false; const E = __vr.engine, d = Math.exp(-5.5 / 30); /* 平时由渲染每帧退掉的闪白、色散、镜头震，这里不渲染，替它退 */ for (const k in E.kick) E.kick[k] *= d; E.trauma = Math.max(0, E.trauma - 1.7 / 30); } return false; }, code);
-    for (const [name, code] of [['1拿', 'S.interact.active?.kind === "trophy"'], ['2静', 'C.phase === "hush" && C.t > 0.3'], ['3砸', 'C.cutT > 0.3 && C.step > 0'], ['4脚印', 'C.since > 1.4'], ['5半路', 'C.since > 4'], ['6守门', 'S.guards.list.some((g) => g.state === "windup" && g.post) || S.grid.isYard(P.pos.x, P.pos.z)'], ['7院子', 'S.grid.isYard(P.pos.x, P.pos.z) && C.since > 1'], ['8扑', 'C.phase === "leap" && C.flyT > 0.12'], ['9开走', 'S.phase === "leaving" && S.leaveT > 0.5']]) if (await at(code)) await shot(`${o.shots}/${o.tag || `${o.bank}-${o.cut}${o.spot || ''}`}-${name}.png`);
-    return page.evaluate(() => { while (__cr.tick(10)); return __cr.end(); });
+    try { for (const [name, code] of [['1拿', 'S.interact.active?.kind === "trophy"'], ['2静', 'C.phase === "hush" && C.t > 0.3'], ['3砸', 'C.cutT > 0.3 && C.step > 0'], ['4脚印', 'C.since > 1.4'], ['5半路', 'C.since > 4'], ['6守门', 'S.guards.list.some((g) => g.state === "windup" && g.post) || S.grid.isYard(P.pos.x, P.pos.z)'], ['7院子', 'S.grid.isYard(P.pos.x, P.pos.z) && C.since > 1'], ['8扑', 'C.phase === "leap" && C.flyT > 0.12'], ['9开走', 'S.phase === "leaving" && S.leaveT > 0.5']]) if (await at(code)) await shot(`${o.shots}/${o.tag || `${o.bank}-${o.cut}${o.spot || ''}`}-${name}.png`);
+      return await page.evaluate(() => { while (__cr.tick(10)); return __cr.end(); });
+    } catch (e) { await page.evaluate(() => __cr.close()); throw e; }
+    finally { await page.evaluate(() => { delete globalThis.__cr; }); }
   });
 }
 

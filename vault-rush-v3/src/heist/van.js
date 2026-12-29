@@ -23,7 +23,7 @@ export class VanDock {
     S.scene.add(this.root); this.root.updateMatrixWorld(true); this.van.doors.open(1); this.door = 1;
     this.stack = new Stack(S, this.van.cargo, this.van.cargoSize);
     /** used / cap 几格；value 车上多少钱；base 不含加成的底价（算搬空几成）；maxPieces 最多几件（委托用） */
-    this.used = 0; this.cap = st.vanSlots; this.value = 0; this.base = 0; this.maxPieces = Infinity; this.trailer = null;
+    this.used = 0; this.cap = st.vanSlots; this.value = 0; this.base = 0; this.maxPieces = Infinity; this.trailer = null; this.packNo = 0; // 连中记分用的整包编号，只在这趟车里认
     this.dip = 0; this.dipV = 0; this.speed = 0; this.pitch = 0; this.away = true; this.lastMe = -99;
     this.mouth = { box: null, x: v.x, rear: v.rear, y: this.van.hoop.y, r: this.van.hoop.r, stack: this.stack }; this.mouths = [this.mouth];
   }

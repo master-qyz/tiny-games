@@ -26,7 +26,7 @@ globalThis.__bots.register('port', {
   /** 刚按下就看见闪电：松手等雷过去 */
   react(S, mem, dt, body) { const o = cfg(body), M = plug(S); if (o.rush || S.run.kit.has.steth || !S.api.port.thunder || S.interact.active?.kind !== 'cbox') return null; mem.ducked = (mem.ducked || 0) + 1; return M ? { move: { x: 0, y: 0 } } : null; },
   tasks(S, mem, body) {
-    const o = cfg(body), A = S.api.port, M = plug(S), K = M.crane, P = S.player, out = [], loot = !K.on && globalThis.__bot?.S === S && spoils(S, body); if (loot) out.push({ id: 'spoils', score: 1.5e5, play: wary(grab) }); if (P.held) return out; const used = CRANE.lifts - K.left; mem.log ??= [];
+    const o = cfg(body), A = S.api.port, M = plug(S), K = M.crane, P = S.player, out = [], loot = !K.on && body.bank && spoils(S, body); if (loot) out.push({ id: 'spoils', score: 1.5e5, play: wary(grab) }); if (P.held) return out; const used = CRANE.lifts - K.left; mem.log ??= [];
     const desk = (no, score) => out.push({ id: 'lift' + no, score, play: wary((s, dt, b2) => lift(s, dt, b2, mem, no)) }); if (K.on) { const no = mem.no || A.boxes.find((b) => b.st === 'yard')?.no; if (no) desk(no, 1e7); return out; }
     if (o.pick) { const no = o.pick[used]; if (no && used < o.lifts && !K.busy) desk(no, 1e5); return out; }
     const T = think(S, o), can = used < o.lifts && !K.busy, sure = T.boxes.filter((b) => b.sure > 0.999).sort((a, b) => b.v - a.v)[0], more = M.knocks < o.knocks, soft = T.boxes.filter((b) => !b.known && b.kinds > 1).sort((a, b) => after(T.all, a.no) - after(T.all, b.no) || body.dist(a.x, a.z + 1.8) - body.dist(b.x, b.z + 1.8))[0]; mem.T = T;
@@ -39,7 +39,7 @@ function grab(S, dt, body) {
   const d = Math.hypot(l.x - P.x, l.z - P.z); if (k !== 'bag' && d < 1.1) { body.face(b, l.x, l.z); return b; } /* 到跟前了：转过去看着它，别绕圈 */ body.go(b, l.x, l.z, { near: k === 'bag' ? 0.15 : 0.4, run: d > 2 }); return b;
 }
 /** 躲手电光、躲扑抓和搬货时一个样（bank 的那套）；手在操作台上、没有 bank 一起上场时不管 */
-const wary = (play) => (S, dt, body, ...a) => { const b = play(S, dt, body, ...a), B = globalThis.__bot, H = S.player.held; if (B?.S !== S || S.api.port.crane.sel || H?.kind === 'push') return b; B.hazard(b); B.evade(b); return b; };
+const wary = (play) => (S, dt, body, ...a) => { const b = play(S, dt, body, ...a), B = body.bank, H = S.player.held; if (!B || S.api.port.crane.sel || H?.kind === 'push') return b; B.hazard(b); B.evade(b); return b; };
 const idle = () => ({ move: { x: 0, y: 0 }, run: false, action: false, throw: false });
 
 /** 走到箱子边上按住，听出来为止；天上一闪就松手 */

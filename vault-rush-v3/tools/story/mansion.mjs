@@ -89,8 +89,10 @@ export default [
   {
     id: 'mansion-muted',
     async run(c) {
-      await load(c); await c.page.evaluate(() => { const A = __vr.audio; globalThis.__mute = A.play; A.play = () => null; }); const r = await enter(c, {}, { skill: 'normal', leave: 'never', max: 200, only: ['mansion'], mansion: { layers: 3, home: false }, until: '(S) => __man.M.doll.layer === 3' });
-      const s = await c.look(() => ({ layer: __man.M.doll.layer, errs: __man.M.errs, asleep: __man.M.asleep })); c.ok(!r.errors.length, '没有报错 ' + (r.errors[0] || '')); c.ok(s.layer >= 3 && s.asleep, `关掉声音，只看圈：开了 ${s.layer} 层，错 ${s.errs} 次`); await c.page.evaluate(() => { __vr.audio.play = __mute; });
+      await load(c); await c.page.evaluate(() => { const A = __vr.audio; globalThis.__mute = A.play; A.play = () => null; }); let r;
+      try { r = await enter(c, {}, { skill: 'normal', leave: 'never', max: 200, only: ['mansion'], mansion: { layers: 3, home: false }, until: '(S) => __man.M.doll.layer === 3' }); }
+      finally { await c.page.evaluate(() => { __vr.audio.play = __mute; delete globalThis.__mute; }); }
+      const s = await c.look(() => ({ layer: __man.M.doll.layer, errs: __man.M.errs, asleep: __man.M.asleep })); c.ok(!r.errors.length, '没有报错 ' + (r.errors[0] || '')); c.ok(s.layer >= 3 && s.asleep, `关掉声音，只看圈：开了 ${s.layer} 层，错 ${s.errs} 次`);
       // 看得见的三样和呼吸对得上：圈的颜色、被子、鼻泡
       await enter(c); await room(c); const v = await c.look((S) => { const M = __man.M, W = M.view, out = { arrow: 0, palm: 0, bad: 0, q: [9, 0], b: [9, 0] }; for (let k = 0; k < 600; k++) { __vr.input.bot = { move: { x: 0, y: 0 } }; __vr.step(1 / 60); const g = W.arrow.visible, p = W.palm.visible; if (g) out.arrow++; if (p) out.palm++; if (g !== M.can() || p === M.can()) out.bad++; out.q = [Math.min(out.q[0], W.quilt.scale.y), Math.max(out.q[1], W.quilt.scale.y)]; out.b = [Math.min(out.b[0], W.bubK), Math.max(out.b[1], W.bubK)]; } return out; });
       c.ok(v.bad <= 8, `圈和“现在能不能拧”对得上（600 帧里错 ${v.bad} 帧）`); c.ok(v.arrow > 200 && v.palm > 100, `绿箭头 ${v.arrow} 帧、红手掌 ${v.palm} 帧`); c.ok(v.q[1] - v.q[0] > 0.3, `被子起伏 ${v.q.map((x) => x.toFixed(2)).join(' → ')}`); c.ok(v.b[1] - v.b[0] > 0.6, `鼻泡大小 ${v.b.map((x) => x.toFixed(2)).join(' → ')}`);

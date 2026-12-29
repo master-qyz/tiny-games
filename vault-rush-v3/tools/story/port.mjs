@@ -6,8 +6,7 @@ const load = (c) => c.page.evaluate(async () => { await import('/tools/bots/port
 const enter = async (c, start = {}, run = null) => {
   await load(c); await c.start({ place: 'port', ch: 8, gear: 'fair', tier: 1, seed: 5, first: true, ...start });
   await c.look((S) => {
-    const M = S.mods.list.find((m) => m.id === 'place/port'); globalThis.__port = { M, log: [], heard: [] }; S.input.bot = null; for (const n of ['port:knock', 'port:thunder', 'port:lifted', 'port:open', 'port:slip', 'port:desk']) S.bus.on(n, (e) => __port.log.push({ at: +S.t.toFixed(2), ...e, ev: n }));
-    const play = S.audio.play; S.audio.play = (n, o = {}) => { __port.heard.push({ n, vol: o.vol ?? 1, at: S.t }); return play.call(S.audio, n, o); }; __port.undo = () => { S.audio.play = play; };
+    const M = S.mods.list.find((m) => m.id === 'place/port'); globalThis.__port = { M, log: [] }; S.input.bot = null; for (const n of ['port:knock', 'port:thunder', 'port:lifted', 'port:open', 'port:slip', 'port:desk']) S.bus.on(n, (e) => __port.log.push({ at: +S.t.toFixed(2), ...e, ev: n }));
     __port.put = (x, z, yaw = 0) => { S.player.pos.x = x; S.player.pos.z = z; S.player.yaw = yaw; S.player.vx = S.player.vz = 0; }; __port.wait = (sec, bot = {}) => { for (let k = 0; k < sec * 60; k++) { __vr.input.bot = { move: { x: 0, y: 0 }, ...bot }; __vr.step(1 / 60); } __vr.input.bot = null; };
     __port.at = (no) => { const q = M.list[no - 1]; __port.put(q.x + 0.4, q.z + 1.75, Math.PI); __port.wait(0.15); }; __port.desk = () => { __port.put(M.desk.x, M.desk.z + 1.35, Math.PI); __port.wait(0.2); }; __port.of = (n) => __port.log.filter((e) => e.ev === n); __port.calm = () => { for (const g of S.guards.list) { g.ch.root.visible = false; if (g.fan) g.fan.mesh.visible = false; } S.guards.list.length = 0; };
   });
@@ -37,8 +36,10 @@ export default [
     id: 'port-thunder',
     async run(c) {
       await enter(c); const a = await c.look((S) => {
-        const M = __port.M; __port.calm(); __port.at(1); const hemi0 = S.light.L.hemi[2]; M.storm.t = M.storm.at - 0.75; __port.heard.length = 0; __port.wait(0.2, { action: true }); const lit = { on: S.api.port.thunder, hemi: S.light.L.hemi[2] / hemi0, sub: S.interact.active?.sub || S.interact.target?.sub || '' }; __port.wait(0.65, { action: true }); const q = M.list[0];
-        const out = { lit, known: q.known, k: q.k, deaf: M.deaf, boom: __port.heard.some((e) => e.n === 'pt_thunder' && e.vol >= 0.9), knock: __port.heard.filter((e) => /^pt_(light|mid|heavy)$/.test(e.n) && e.vol > 0.5).length, hush: __port.heard.some((e) => /^pt_(light|mid|heavy)$/.test(e.n) && e.vol < 0.01), ev: __port.of('port:thunder').length, text: [...document.querySelectorAll('.float, .fl, [class*=float]')].map((e) => e.textContent).join(' ') }; return out;
+        const heard = [], play = S.audio.play; S.audio.play = (n, o = {}) => { heard.push({ n, vol: o.vol ?? 1 }); return play.call(S.audio, n, o); };
+        try { const M = __port.M; __port.calm(); __port.at(1); const hemi0 = S.light.L.hemi[2]; M.storm.t = M.storm.at - 0.75; heard.length = 0; __port.wait(0.2, { action: true }); const lit = { on: S.api.port.thunder, hemi: S.light.L.hemi[2] / hemi0, sub: S.interact.active?.sub || S.interact.target?.sub || '' }; __port.wait(0.65, { action: true }); const q = M.list[0];
+        const out = { lit, known: q.known, k: q.k, deaf: M.deaf, boom: heard.some((e) => e.n === 'pt_thunder' && e.vol >= 0.9), knock: heard.filter((e) => /^pt_(light|mid|heavy)$/.test(e.n) && e.vol > 0.5).length, hush: heard.some((e) => /^pt_(light|mid|heavy)$/.test(e.n) && e.vol < 0.01), ev: __port.of('port:thunder').length, text: [...document.querySelectorAll('.float, .fl, [class*=float]')].map((e) => e.textContent).join(' ') }; return out;
+        } finally { S.audio.play = play; }
       }); await c.shot('thunder');
       c.ok(a.lit.on, '打雷前 0.6 秒天先亮'); c.ok(a.lit.hemi > 1.3, `整个院子亮了 ${a.lit.hemi.toFixed(1)} 倍`); c.ok(a.boom, '雷声放出来了'); c.ok(a.knock >= 1 && a.hush, '敲箱声被掐断，不会漏答案'); c.ok(a.known === 0 && a.deaf > 0, '这一下没听清，得重敲'); c.ok(a.ev === 1, '记了一次被雷盖住'); c.ok(/轰隆|BOOM/.test(a.text), `箱子上头写着：${a.text.slice(0, 40)}`);
       const b = await c.look((S) => { const M = __port.M; M.storm.t = 0; __port.wait(1.1); __port.wait(1.9, { action: true }); return { known: M.list[0].known, w: M.list[0].w }; }); c.ok(b.known === b.w && b.known > 0, `雷过去重敲，听出来了（${b.known} 道杠）`);

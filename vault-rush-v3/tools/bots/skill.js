@@ -20,7 +20,7 @@ register('skill', {
   tasks(S, mem, body) { // 手空、包里够装一整把、离得够远冲得起来、时间宽裕、没人追，才滑；冲空了的架子隔二十秒再说
     const P = S.player, sl = mod(S, 'slide'), L = S.level.shelves; if (!sl || sl.on || S.alarm || P.held || P.busy || P.grab || P.bagCap - P.bagSlots < 1.25 || body.left() < 20 || chaser(S, 6)) return [];
     const job = (i) => [{ id: 'slide#' + i, score: 2, play: dash(sl, L[i], 'slide#' + i) }], [k, i] = (body.job?.id || '').split('#'); if (k === 'slide' && L[i]?.n >= 1 && body.t - body.job.t0 < 12) return job(i); // 已经在路上：冲到底，别半道变卦
-    const want = globalThis.__bot?.job, at = want?.kind === 'cash' ? L.indexOf(want.o) : -1; if (at < 0 || P.stamina < 35 || L[at].n < 10 || body.dist(...front(L[at])) < 3) return []; return job(at); // 搬什么听 bank 的：它本来就要去搂这个架子才滑，不为了滑丢下更值钱的
+    const want = body.bank?.job, at = want?.kind === 'cash' ? L.indexOf(want.o) : -1; if (at < 0 || P.stamina < 35 || L[at].n < 10 || body.dist(...front(L[at])) < 3) return []; return job(at); // 搬什么听 bank 的：它本来就要去搂这个架子才滑，不为了滑丢下更值钱的
   },
   react(S, mem, dt, body) {
     const P = S.player, sl = mod(S, 'slide'), br = mod(S, 'brick'); mem.cool = Math.max(0, (mem.cool || 0) - dt);

@@ -4,7 +4,6 @@ import { L } from '../../../i18n.js';
 import { money } from '../../../core/util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
-let no = 0;
 /** 一包货在空中、在车里怎么摆：第 i 件离中心多少 [右, 上, 前]（米） */
 export const spotOf = (type, i) => (type === 'gold' ? [((i & 1) - 0.5) * 0.24, (i >> 1) * 0.13, 0] : type === 'cash' || type === 'brick' ? [((i % 2) - 0.5) * 0.34, (i >> 2) * 0.12, (((i >> 1) & 1) - 0.5) * 0.22] : [(i % 2 ? 0.16 : -0.16) * (i ? 1 : 0), (i >> 1) * 0.14, 0]);
 /** 把一包里的其余几件摆在 L 旁边 */
@@ -15,7 +14,7 @@ export function follow(S, L, rest) { const c = Math.cos(L.yaw), s = Math.sin(L.y
  * 返回真 = 至少装上了一件（装不下的几件掉在车尾）；一件都装不下 = 弹回去，由叫的人接着处理
  */
 export function sink(S, L_, list, q, { bounce = false } = {}) {
-  const far = L_.from > 7.5, board = L_.wall && !bounce, pack = ++no; let net = 0, n = 0, first = null; const left = [];
+  const far = L_.from > 7.5, board = L_.wall && !bounce, pack = ++S.van.packNo; let net = 0, n = 0, first = null; const left = [];
   for (const e of list) {
     const it = S.take.lock(e.it), r = S.van.load(it, { hoop: it.type !== 'trophy', board, far, bounce, pack, by: L_.by || 'me', box: q.box, from: _a.set(L_.x, L_.y, L_.z), h: e.h, dur: 0.16 + n * 0.03, arc: 0.1, rest: list.slice(n + 1).map((o) => o.it) });
     if (!r) { if (!first) break; left.push(e); continue; } first ||= r.c; net += r.net; n++;
