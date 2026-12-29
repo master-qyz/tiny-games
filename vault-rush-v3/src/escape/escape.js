@@ -381,11 +381,6 @@ export class EscapeScene {
     this.mods.call('land', airT);
   }
   onTumble() { this.audio.play('crash', { vol: 0.7 }); this.engine.shake(0.5); this.fx.emit('spark', this.van.s, this.van.x, 0.3, 14, { drag: 0.7, speed: 7 }); }
-  pickup(kind) {
-    const v = this.van; this.audio.play('pickup');
-    if (kind === 'nitro') { v.nitro = Math.min(v.nitroMax, v.nitro + 0.55); this.floatVan(L('氮气 +', 'Nitro +'), 'good', 1); this.fx.emit('star', v.s + 1, v.x, 1, 10, { drag: 0.95, speed: 5, color: '#7ff0e0' }); }
-    else { v.hp = Math.min(v.maxHp, v.hp + v.maxHp * ESCAPE.repair); v.flat = 0; this.floatVan(L('修车 +', 'Repair +'), 'good', 1); this.fx.emit('star', v.s + 1, v.x, 1, 10, { drag: 0.95, speed: 5, color: '#ffd36b' }); }
-  }
 
   // ---------- 结局 ----------
   win(title, sub, orbit = { r: 9.5, a0: 0.8, w: -0.16, y: 2.4, ty: 2.4 }) {

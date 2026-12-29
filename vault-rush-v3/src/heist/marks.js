@@ -114,9 +114,9 @@ export function stencils(words, tier, an) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an; const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.y = 0.008; m.receiveShadow = true; m.name = 'stencil'; m.renderOrder = -1; return m;
 }
 
-/** 磨损：柜员来回走的地方、圆门口搬货拖出来的印子，画进痕迹贴图。X / Z：世界 → 像素 */
+/** 磨损：柜员来回走的地方，画进痕迹贴图。X / Z：世界 → 像素 */
 export function wear(g, ppm, G, plan, X, Z) {
   const spot = (x, z, rx, rz, c, a) => { g.save(); g.translate(X(x), Z(z)); g.scale(rx * ppm, rz * ppm); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.55, `rgba(${c},${a * 0.6})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
   for (const p of plan.props) if (p.id === 'counter' || p.id === 'glass') { const [x, z] = at(p, 0, -1.3), s = Math.abs(Math.sin(p.yaw)) > 0.5; spot(x, z, s ? 0.8 : 1.5, s ? 1.5 : 0.8, '96,58,40', 0.16); } else if (p.id === 'stand' || p.id === 'atm' || p.id === 'vending') { const [x, z] = at(p, 0, 0.8); spot(x, z, 0.9, 0.7, '96,58,40', 0.14); }
-  g.save(); g.lineCap = 'round'; for (const m of G.marks.O || []) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(24,20,22,${0.1 + i * 0.03})`; g.lineWidth = 0.09 * ppm; g.beginPath(); g.moveTo(X(m.x + s * 0.4 + i * 0.13), Z(m.z - 2.2)); g.quadraticCurveTo(X(m.x + s * 0.35), Z(m.z + 1), X(m.x + s * (0.7 + i * 0.5)), Z(m.z + 3.4 + i * 0.4)); g.stroke(); } g.restore();
+  // 金库门前后不画推车的拖痕：十几条黑弧线从大厅一直拖进库里，固定不动，玩家看着像画面坏了的几条黑线
 }

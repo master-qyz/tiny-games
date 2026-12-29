@@ -75,13 +75,14 @@ const KIND = {
     void surf(vec2 p, out vec3 c, out float h, out float r){ vec2 id = floor(p), f = p - id; id = mod(id, M); float k = h1(id + 4.), ck = mod(id.x + id.y, 2.), j = edge(f, vec2(1.)); vec2 o = h2(id) * 60.;
       c = ck > .5 ? marble(f + o, c1 * (.86 + .24 * k), c3, 1.25, .75) : marble(f + o, c0 * (.94 + .09 * k), c2, 1., .7); r = .13 + .06 * k + .05 * vn(p * 7., M * 7.); vec2 t = h2(id + 7.) - .5; h = dot(f - .5, t) * .013 + smoothstep(0., .01, j) * .001;
       float s = 1. - smoothstep(.004, .008, j); c = mix(c, c4, s); r = mix(r, .4, s); }`],
-  // 金库地面：2m 钢板 + 柳叶防滑纹 + 铆钉 + 磨亮的走痕
+  // 金库地面：2m 钢板 + 柳叶防滑纹 + 磨亮的走痕。板缝不画成黑线（横贯整间金库，远看像画面上多出来的几道黑杠）：接缝上压一条磨光钢压条，铆钉钉在压条上，边缘靠倒角的明暗分出来
   plate: [4, /* glsl */`
     void surf(vec2 p, out vec3 c, out float h, out float r){ vec2 id = floor(p / 2.), f = p - id * 2.; id = mod(id, M / 2.); float k = h1(id + 4.), j = edge(f, vec2(2.)); const float G = .125; vec2 g = f / G, i = floor(g), q = g - i - .5; float s = mod(i.x + i.y, 2.) * 2. - 1.;
-      vec2 d = vec2(q.x + s * q.y, q.y - s * q.x) * .7071; float l = length(d * vec2(1.7, 5.)), tr = 1. - smoothstep(.62, .92, l), in_ = smoothstep(.12, .15, j); tr *= in_;
-      float br = vn(p * vec2(3., 60.), 240.), w = fbm(p * 1.1 + 4., M * 1.1 * 1.), wear = smoothstep(.42, .7, fbm(p * 1.5 + k * 9., 6.)); c = mix(c0, c1, k * .6 + .25 * w) * (.9 + .16 * br); c = mix(c, c2, tr * (.35 + .4 * wear)); c *= 1. - .25 * (1. - in_);
-      r = mix(.46, .3, wear) + .1 * br - .1 * tr; h = tr * .006 + smoothstep(0., .014, j) * .004 + in_ * -.0015; float sm = 1. - smoothstep(.006, .014, j); c = mix(c, c4, sm); r = mix(r, .8, sm);
-      vec2 rv = abs(mod(f, 1.) - .5); vec2 bp = min(f, 2. - f); vec2 near = vec2(min(bp.x, abs(f.x - 1.)), min(bp.y, abs(f.y - 1.))); float rd = 9.; if (j < .14) { vec2 o = vec2(bp.x < .14 ? bp.x - .07 : mod(f.x, .5) - .25, bp.y < .14 ? bp.y - .07 : mod(f.y, .5) - .25); rd = length(o); }
+      vec2 d = vec2(q.x + s * q.y, q.y - s * q.x) * .7071; float l = length(d * vec2(1.7, 5.)), tr = (1. - smoothstep(.62, .92, l)) * smoothstep(.135, .15, j);
+      float br = vn(p * vec2(3., 60.), 240.), w = fbm(p * 1.1 + 4., M * 1.1 * 1.), wear = smoothstep(.42, .7, fbm(p * 1.5 + k * 9., 6.)); c = mix(c0, c1, k * .6 + .25 * w) * (.9 + .16 * br); c = mix(c, c2, tr * (.35 + .4 * wear)); r = mix(.46, .3, wear) + .1 * br - .1 * tr;
+      vec2 bp = min(f, 2. - f); float on = 1. - smoothstep(.106, .118, j), rim = on * smoothstep(.09, .106, j), b2 = bp.x < bp.y ? vn(p * vec2(60., 3.), 240.) : br; c *= 1. - .2 * smoothstep(.2, .118, j);
+      c = mix(c, mix(c0, c1, .3 + .2 * w) * (.94 + .16 * b2), on); c = mix(c, c2, .3 * rim); r = mix(r, .36 + .12 * b2, on); h = tr * .006 + on * .005;
+      float rd = 9.; if (j < .14) { vec2 o = vec2(bp.x < .14 ? bp.x - .058 : mod(f.x, .5) - .25, bp.y < .14 ? bp.y - .058 : mod(f.y, .5) - .25); rd = length(o); }
       float rr = 1. - smoothstep(.022, .028, rd); c = mix(c, c3, rr); r = mix(r, .25, rr); h += rr * .004 * (1. - rd * rd * 900.); }`],
   // 地毯：1m 团花
   carpet: [2, /* glsl */`

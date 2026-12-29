@@ -28,17 +28,23 @@ export function crateGeo(k, { w, d, h }) {
 /** 没有正式模型的家具：按占地给一只木条箱 */
 export const crate = (id, f) => () => piece('draft_' + id, (k) => crateGeo(k, f));
 
-/** 一道裂缝。len 沿墙多长、t 墙厚、h 墙高：两面各一道折线，在墙头接上，越往上越宽。面朝镜头的那面旁边掉了几块墙皮 */
+/**
+ * 一道裂缝。len 沿墙多长、t 墙厚、h 墙高：两面各一道折线，在墙头接上，越往上越宽。
+ * 裂缝两边的墙皮掉了，露出里面的砖（钢墙里是水泥），裂缝开在露出来的那片上：只画一道深色折线，远看像画面上多了条黑线。
+ */
 export function crackGeo(k, { len = 2, t = 0.7, h = 1.25, seed = 1 }) {
-  const r = makeRng(seed * 97 + 5), n = 7, pts = Array.from({ length: n + 1 }, (_, i) => [(r() - 0.5) * 0.34 + (i % 2 ? 0.13 : -0.13), (i / n) * h]), dark = '#241612', side = t / 2 + 0.056;
-  const strip = (x0, y0, x1, y1, w0, w1, z, s) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([x0 - w0, y0, z, x0 + w0, y0, z, x1 + w1, y1, z, x1 - w1, y1, z], 3)); g.setIndex(s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); g.computeVertexNormals(); k.add(g, dark, 'matte', { ao: 0 }); };
-  const W = (i) => 0.02 + (i / n) * 0.055;
+  const r = makeRng(seed * 97 + 5), n = 7, pts = Array.from({ length: n + 1 }, (_, i) => [(r() - 0.5) * 0.34 + (i % 2 ? 0.13 : -0.13), (i / n) * h]), gap = '#5a3324', core = t > 0.9 ? ['#b3a48e', '#a89a85'] : ['#c27a50', '#b56d46'], side = t / 2 + 0.056;
+  const quad = (p, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); k.add(g, c, 'matte', { ao: 0 }); };
+  const strip = (x0, y0, x1, y1, w0, w1, z, s, c = gap, v0 = w0, v1 = w1) => { const a = [x0 - w0, y0, z], b = [x0 + v0, y0, z], d = [x1 + v1, y1, z], e = [x1 - w1, y1, z]; quad(s > 0 ? [a, b, d, e] : [b, a, e, d], c); };
+  const W = (i) => 0.012 + (i / n) * 0.03, bare = pts.map(([x], i) => [Math.max(0.2 + (i / n) * 0.08 + r() * 0.13 + x, 0.07), Math.max(0.2 + (i / n) * 0.08 + r() * 0.13 - x, 0.07)]); // bare 露出来的那片往左、往右到哪儿：绕着中线，不跟着折线拐
   for (const s of [1, -1]) {
-    for (let i = 0; i < n; i++) strip(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], W(i), W(i + 1), side * s, s);
-    for (const i of [2, 4, 5]) { const a = (i % 2 ? 1 : -1) * (0.28 + r() * 0.2), y = pts[i][1] + 0.06 + r() * 0.12; strip(pts[i][0], pts[i][1], pts[i][0] + a, y, 0.022, 0.006, side * s, s); strip(pts[i][0] + a * 0.6, pts[i][1] + (y - pts[i][1]) * 0.6, pts[i][0] + a, y - 0.16, 0.014, 0.004, side * s, s); }
+    for (let i = 1; i < n - 1; i++) strip(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], bare[i][0], bare[i + 1][0], side * s, s, core[i % 2], bare[i][1], bare[i + 1][1]);
+    for (let i = 0; i < n; i++) strip(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], W(i), W(i + 1), (side + 0.006) * s, s);
+    for (const i of [2, 4, 5]) { const f = i % 2 ? 1 : -1, a = f * (bare[i][f > 0 ? 1 : 0] - 0.02), y = pts[i][1] + 0.05 + r() * 0.05; strip(pts[i][0], pts[i][1], pts[i][0] + a, y, 0.02, 0.005, (side + 0.006) * s, s); }
   }
-  // 墙头：一道横着穿过去的缺口，两边翘起几块碎边
-  const X = pts[n][0]; for (let i = 0; i < 4; i++) { const z = -t / 2 + ((i + 0.5) * t) / 4; k.add(box(0.15 + r() * 0.07, 0.02, t / 4 + 0.03, 0), dark, 'matte', { x: X + (r() - 0.5) * 0.12, y: h + 0.03, z, ry: (r() - 0.5) * 0.5, ao: 0 }); }
+  // 墙头：压顶也崩开一段，露出芯子，中间一道缝，两边翘起几块碎边
+  const X = pts[n][0], zs = [0, 1, 2, 3, 4].map((i) => ({ z: t / 2 + 0.05 - (i * (t + 0.1)) / 4, x: X + (r() - 0.5) * 0.1, a: 0.14 + r() * 0.08, b: 0.14 + r() * 0.08 })), top = (A, B, a0, b0, a1, b1, y, c) => quad([[A.x - a0, y, A.z], [A.x + b0, y, A.z], [B.x + b1, y, B.z], [B.x - a1, y, B.z]], c);
+  for (let i = 0; i < 4; i++) { const A = zs[i], B = zs[i + 1]; top(A, B, A.a, A.b, B.a, B.b, h + 0.034, core[i % 2]); top(A, B, 0.04, 0.04, 0.04, 0.04, h + 0.042, gap); }
   for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; k.add(box(0.14 + r() * 0.12, 0.05, 0.1 + r() * 0.08, 0.012), '#d8c4a0', 'matte', { x: X + s * (0.17 + r() * 0.12), y: h + 0.035, z: (r() - 0.5) * t * 0.9, ry: r() * 3, rz: s * 0.25 }); }
   // 地上的碎墙皮
   for (let i = 0; i < 6; i++) { const f = i < 4 ? 1 : -1; k.add(box(0.08 + r() * 0.12, 0.04 + r() * 0.04, 0.07 + r() * 0.08, 0.012), i % 2 ? '#d8c4a0' : '#b99a78', 'matte', { x: (r() - 0.5) * Math.min(1.1, len), y: 0.03, z: f * (t / 2 + 0.14 + r() * 0.22), ry: r() * PI }); }

@@ -37,7 +37,7 @@ test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给
   for (const id in OLD) for (const k in OLD[id]) assert.deepEqual(GEAR[id].at.map((lv) => +effAt(id, lv)[k].toFixed(3)), OLD[id][k], `${id}.${k}`);
 });
 test('倍率表：六家照新图的收获重算，老银行跟着涨、永远值新银行的八成', () => {
-  const T = { corner: [0.56, 0.57, 0.7, 0.89, 1.21, 1.69], savings: [0, 0.45, 0.43, 0.51, 0.69, 0.96], jewel: [0, 0, 0.51, 0.51, 0.68, 0.93], central: [0, 0, 0, 0.56, 0.58, 0.77], museum: [0, 0, 0, 0, 0.42, 0.48], reserve: [0, 0, 0, 0, 0, 0.57] };
+  const T = { corner: [0.54, 0.55, 0.67, 0.84, 1.15, 1.62], savings: [0, 0.45, 0.43, 0.51, 0.68, 0.95], jewel: [0, 0, 0.5, 0.5, 0.67, 0.93], central: [0, 0, 0, 0.56, 0.57, 0.76], museum: [0, 0, 0, 0, 0.42, 0.48], reserve: [0, 0, 0, 0, 0, 0.56] };
   for (const id in T) T[id].forEach((v, i) => v && near(mult(id, 1, i + 1), v));
   near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), Math.round(18000 / ECO.grow[0])); assert.equal(par('corner', 1, 8), Math.round(180000 * .8 / ECO.grow[5])); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
   for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m > .3 && m < 4, `${p.id} 第 ${ch} 章倍率 ${m}`); near(mult(p, 3, ch) / m, scale(3), .01); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }

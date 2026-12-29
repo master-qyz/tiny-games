@@ -37,7 +37,7 @@ const S4 = { yaw: FACE - .85, pitch: .08, fov: 30, look: [CATSEAT[0] + .35, 1.12
 const TOWN = { yaw: .56, pitch: .25, fov: 19.9, look: [-1.4, 2.5, -8.2], w: 24, h: 16.8, tall: { fov: 40, w: 14, h: 34.9 } }; // 站得和总览一样高：再低一点，大厦那六个字就被屋顶挡住了。fov 不到 20 的机位不会自己往两边让，字才留在画面正中
 const P1 = { yaw: .14, pitch: .2, fov: 30, look: [MEET[0], 1.15, MEET[1]], w: 5, h: 3, tall: { yaw: .4, fov: 58, w: 3.8, h: 4.4 } }, P2 = { yaw: 0, pitch: 1.2, fov: 18, look: [MEET[0], .78, MEET[1] + .08], w: 1.7, h: 1.02, tall: { w: 1.46, h: 1.7 } }, P3 = { ...P1, pitch: .12, w: 4.4, h: 2.7 }; // 竖屏要站得远，路牌正好杵在那条线上：换广角，站到路牌里面来
 const C1 = { yaw: CY + .03, pitch: .02, fov: 24, look: [COOL[0], 1.25, COOL[1]], w: 6, h: 3.5, tall: { w: 4.1, h: 4.6 } }, C2 = { ...C1, w: 4.7, h: 2.75, tall: { w: 3.8, h: 4 } }, C3 = { ...C2, yaw: CY - .1, look: [COOL[0] + .15, 1.05, COOL[1] - .15] };
-const V1 = { yaw: -.3, pitch: .12, fov: 30, look: [PARK[0] - .5, 1.25, PARK[1] - .2], w: 8.4, h: 4.6, tall: { w: 6.9, h: 6 } }, V3 = { yaw: .3, pitch: .08, fov: 30, look: [-6.7, 1.05, 6.4], w: 4.6, h: 2.8, tall: { w: 3, h: 3.8 } }, V2 = { yaw: -.12, pitch: .1, fov: 30, look: [PARK[0] - .8, 1.05, PARK[1] + .1], w: 6.4, h: 3.6, tall: { w: 4.6, h: 5.4 } };
+const V1 = { yaw: -.3, pitch: .12, fov: 30, look: [PARK[0] - .5, 1.25, PARK[1] - .2], w: 8.4, h: 4.6, tall: { w: 6.9, h: 6 } }, V3 = { yaw: .3, pitch: .08, fov: 30, look: [-6.7, 1.05, 6.4], w: 4.6, h: 2.8, tall: { w: 3, h: 3.8 } }, V2 = { yaw: -.12, pitch: .1, fov: 30, look: [PARK[0] - .8, 1.05, PARK[1] + .1], w: 6.4, h: 3.6, tall: { w: 7.2, h: 5.4 } };
 /** 车自己开走的那条线：车位 → 马路 → 往东 */
 const OUT = [[PARK[0], PARK[1]], [2, 11.6], [20, 12.8]], road = (k) => [0, 1].map((i) => (1 - k) ** 2 * OUT[0][i] + 2 * k * (1 - k) * OUT[1][i] + k * k * OUT[2][i]);
 

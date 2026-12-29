@@ -118,7 +118,7 @@ const PANE = `uniform float k; void main(){ vec2 q = v; float s = q.x * 1.25 + q
 const SUNLEN = 6.4;
 const FLOOR = `uniform float k; void main(){ float z = (1. - v.y) * 6.4, x = (v.x - .5) * 6.4 - z * .20; float hw = .92 + z * .13; float e = 1. - smoothstep(hw - .10 - z * .02, hw + .02 + z * .03, abs(x));
   float q = x / hw, bar = smoothstep(.02, .055, abs(q)); bar *= smoothstep(.03, .10, abs(z - 2.15)) * smoothstep(.03, .12, abs(z - 3.9)); float reach = 1. + k * 5.1, f = (1. - smoothstep(reach * .43, reach, z)); float A = e * f * mix(.62, 1., bar) * .9 * min(1., k * 1.6); vec3 c = mix(vec3(1.0, .30, .03), vec3(1.25, .62, .16), f); gl_FragColor = vec4(c * A, A * .86); }`;
-const SHAFT = 'uniform float k; void main(){ float e = smoothstep(0., .4, v.x) * dn(.6, 1., v.x), a = e * pow(v.y, 1.2) * .30 * k; gl_FragColor = vec4(vec3(1.3, .72, .28) * a, a * .15); }';
+const SHAFT = 'uniform float k; void main(){ float e = smoothstep(0., .4, v.x) * dn(.6, 1., v.x), a = e * pow(max(v.y, 0.), 1.2) * .30 * k; gl_FragColor = vec4(vec3(1.3, .72, .28) * a, a * .15); }';
 
 export class SideWindow {
   /** @param x z 墙中线上的一格 @param nx nz 朝外的方向 @param wall 这家银行墙裙的颜色 @param sign 门楣上要不要挂“撤”（两格宽的只挂一块） */

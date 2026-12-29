@@ -28,6 +28,7 @@ export class Lids {
         void main(){ vUv = uv; vec3 p = position, n = normal, A = uA[int(aK.y + .5)]; vec2 d = aC.xz - A.xy; float l = length(d), k = A.z < 0. ? 0. : clamp((A.z - l / ${T.speed.toFixed(1)}) / ${T.flip.toFixed(2)}, 0., 1.);
           if (aK.x > 1.5) { p *= 1. - smoothstep(0., .5, k); p.y += k * .4; vS = 1.; vG = 0.; } // 贴纸
           else if (aK.x > .5) { p.y *= 1. - k; vS = 1.; vG = 0.; } // 帘子
+          else if (aK.x > .1 && A.z < 0.) { p = vec3(0.); vS = 1.; vG = 0.; } // 两块翻板挨着的侧面：没开始翻就不画
           else { d = l > .01 ? d / l : vec2(0., 1.); float a = k * k * (3. - 2. * k) * 2.7, c = cos(a), s = sin(a); vec3 ax = vec3(d.y, 0., -d.x); // 绕着和波前平行的轴翻
             p = p * c + cross(ax, p) * s + ax * dot(ax, p) * (1. - c); n = n * c + cross(ax, n) * s + ax * dot(ax, n) * (1. - c); p *= 1. - smoothstep(.62, 1., k); p.y += sin(k * 3.1416) * .55; p.xz += d * k * .35;
             vS = mix(1., .74 + .26 * n.y + .1 * n.z, smoothstep(0., .04, k)); vG = normal.y > .5 ? 0. : normal.y < -.5 ? smoothstep(0., .04, k) : -1.; } // 侧面用底色，反面用背面的颜色
@@ -39,17 +40,19 @@ export class Lids {
   /** 图集里一格的四个角 [左上 左下 右下 右上]，null = 空贴纸 */
   _uv(name) { const n = this.sheet.n, c = name ? this.sheet.at(name) : null; if (!c) return Array(4).fill([1, 1]); const [x, y, w, h] = c; return [[x, y], [x, y + h], [x + w, y + h], [x + w, y]].map(([a, b]) => [clamp(a, 0, n), b]); }
   _geo() {
-    const P = [], N = [], U = [], C = [], K = [], I = [], th = T.thick, top = T.top, n = this.sheet.n, z4 = Array(4).fill([1, 1]);
+    const P = [], N = [], U = [], C = [], K = [], I = [], top = T.top, n = this.sheet.n, z4 = Array(4).fill([1, 1]);
     const quad = (i, c, vs, nn, uvs, k) => { const b = P.length / 3; vs.forEach((v, j) => { P.push(...v); N.push(...nn); U.push(uvs[j][0] / n, 1 - uvs[j][1] / n); C.push(...c); K.push(k, i); }); I.push(b, b + 1, b + 2, b, b + 2, b + 3); return b; };
     /** 躺着的贴纸：w×d 米，a 转多少（0 = 上边朝北） */
     const lay = (i, x, z, w, d, name, a = 0) => { const c = Math.cos(a), s = Math.sin(a), q = (u, v) => [u * c + v * s, 0, -u * s + v * c]; return quad(i, [x, top + UP, z], [q(-w / 2, -d / 2), q(-w / 2, d / 2), q(w / 2, d / 2), q(w / 2, -d / 2)], [0, 1, 0], this._uv(name), 2); };
+    /** 两块翻板挨着的侧面几乎正对镜头，又和板面共一条边，盖着的时候会顺着接缝透出一截截深色细线：标上记号，开始翻了才画 */
+    const HID = 0.25, fit = (v) => Math.round(v * 1024) / 1024; // fit：板的位置落在 1/1024 米上，中心加半宽没有舍入误差，相邻两块的边严丝合缝，不漏针眼
     this.rooms.forEach((r, ri) => {
-      const W = r.x1 - r.x0, D = r.z1 - r.z0, nx = Math.max(1, Math.round(W / T.tile)), nz = Math.max(1, Math.round(D / T.tile)), a = W / nx / 2, b = D / nz / 2, [ux, uy, uw, uh] = this.sheet.at(r), at = this.slot.get(r);
+      const W = r.x1 - r.x0, D = r.z1 - r.z0, nx = Math.max(1, Math.round(W / T.tile)), nz = Math.max(1, Math.round(D / T.tile)), a = fit(W / nx / 2), b = fit(D / nz / 2), x0 = fit(r.x0), z0 = fit(r.z0), th = fit(T.thick), [ux, uy, uw, uh] = this.sheet.at(r), at = this.slot.get(r);
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-        const c = [r.x0 + (2 * i + 1) * a, top - th, r.z0 + (2 * j + 1) * b], u0 = ux + (i / nx) * uw, u1 = ux + ((i + 1) / nx) * uw, v0 = uy + (j / nz) * uh, v1 = uy + ((j + 1) / nz) * uh;
+        const c = [x0 + (2 * i + 1) * a, top - th, z0 + (2 * j + 1) * b], hid = (e) => (e ? 0 : HID), u0 = ux + (i / nx) * uw, u1 = ux + ((i + 1) / nx) * uw, v0 = uy + (j / nz) * uh, v1 = uy + ((j + 1) / nz) * uh;
         quad(ri, c, [[-a, th, -b], [-a, th, b], [a, th, b], [a, th, -b]], [0, 1, 0], [[u0, v0], [u0, v1], [u1, v1], [u1, v0]], 0); quad(ri, c, [[-a, -th, b], [-a, -th, -b], [a, -th, -b], [a, -th, b]], [0, -1, 0], z4, 0);
-        quad(ri, c, [[-a, -th, b], [a, -th, b], [a, th, b], [-a, th, b]], [0, 0, 1], z4, 0); quad(ri, c, [[a, -th, -b], [-a, -th, -b], [-a, th, -b], [a, th, -b]], [0, 0, -1], z4, 0);
-        quad(ri, c, [[a, -th, b], [a, -th, -b], [a, th, -b], [a, th, b]], [1, 0, 0], z4, 0); quad(ri, c, [[-a, -th, -b], [-a, -th, b], [-a, th, b], [-a, th, -b]], [-1, 0, 0], z4, 0);
+        quad(ri, c, [[-a, -th, b], [a, -th, b], [a, th, b], [-a, th, b]], [0, 0, 1], z4, hid(j === nz - 1)); quad(ri, c, [[a, -th, -b], [-a, -th, -b], [-a, th, -b], [a, th, -b]], [0, 0, -1], z4, hid(j === 0));
+        quad(ri, c, [[a, -th, b], [a, -th, -b], [a, th, -b], [a, th, b]], [1, 0, 0], z4, hid(i === nx - 1)); quad(ri, c, [[-a, -th, -b], [-a, -th, b], [-a, th, b], [-a, th, -b]], [-1, 0, 0], z4, hid(i === 0));
       }
       // 图签写在门边，不写在正中：人在走廊里只看得见房间靠门的三四米
       const G = this.S.grid, m = r.map.at || [(r.map.r[0] + r.map.r[2]) / 2, (r.map.r[1] + r.map.r[3]) / 2], lw = Math.min(LABEL.m, W - 0.3), lh = (lw * LABEL.h) / LABEL.w, lx = clamp(G.X(m[0]), r.x0 + lw / 2 + 0.15, r.x1 - lw / 2 - 0.15), lz = clamp(G.Z(m[1]), r.z0 + lh / 2 + 0.2, r.z1 - lh / 2 - 0.2);

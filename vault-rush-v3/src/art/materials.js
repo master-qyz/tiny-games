@@ -70,7 +70,8 @@ const glass = (o) => {
   const m = share(new THREE.MeshStandardMaterial({ roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, ...o })); enlist(m); m.envMapIntensity = 1;
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
-      { float gf = pow(1. - abs(dot(normal, geometryViewDir)), 3.); vec3 gs = totalSpecular * (1. + gf);
+      { float gf = pow(max(1. - abs(dot(normal, geometryViewDir)), 0.), 3.); // 正对镜头时点积会略大于 1，负数取幂在真显卡上是 NaN（黑点）
+        vec3 gs = totalSpecular * (1. + gf);
         float ga = clamp(diffuseColor.a * (1. + gf * 1.6) + max(gs.r, max(gs.g, gs.b)) * .7, 0., .95);
         outgoingLight = (totalDiffuse * diffuseColor.a + gs) / max(ga, .001); diffuseColor.a = ga; }
       #include <opaque_fragment>`);
