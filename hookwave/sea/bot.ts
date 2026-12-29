@@ -11,7 +11,7 @@ const dir = (x: number, z: number, k = 1): { x: number; y: number } => { const l
 const fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a);
 
 export class SeaBot {
-  /** 反应慢多少秒 */ react = 0.22; /** 斗牛：还差几秒撞上时急转 */ late = 1.3; private q: { t: number; i: SeaInput }[] = []; private side = 1; private run = 0; private out: SeaInput = { x: 0, y: 0, reel: false };
+  /** 反应慢多少秒 */ react = 0.22; /** 斗牛：还差几秒撞上时急转 */ late = 1.3; private q: { t: number; i: SeaInput }[] = []; private side = 1; private run = 0; /** 几时钩上的 */ private met = 0; private who = 0; private out: SeaInput = { x: 0, y: 0, reel: false };
   constructor(public o: { fight?: Fight; lure?: Lure; react?: number } = {}) { if (o.react !== undefined) this.react = o.react; }
   play(s: SeaState): SeaInput {
     const i = this.think(s); this.q.push({ t: s.t, i }); while (this.q.length > 1 && this.q[1]!.t <= s.t - this.react) this.q.shift(); this.out = this.q[0]!.t <= s.t - this.react ? this.q[0]!.i : this.out; return this.out;
@@ -29,16 +29,16 @@ export class SeaBot {
     if (f.mood === 'belly') return { ...dir(f.x - b.x, f.z - b.z, 0.8), reel: true }; const tx = f.x + f.vx * 0.8, tz = f.z + f.vz * 0.8; return { ...dir(tx - b.x, tz - b.z), reel: false };
   }
   shark(s: SeaState, f: FishState): SeaInput {
-    const b = s.boat, F = this.o.fight ?? 'matador', dx = f.x - b.x, dz = f.z - b.z, d = Math.hypot(dx, dz), hv = Math.atan2(-f.vx, -f.vz); if (f.mood === 'belly' || f.mood === 'flip') return { ...dir(dx, dz, d > 4 ? 0.7 : 0), reel: true }; if (F === 'idle') return { x: 0, y: 0, reel: false };
-    if (f.deed === 'sink' || f.deed === 'lurk' || f.deed === 'rise') { const v = b.speed > 2 ? { x: b.vx, z: b.vz } : { x: -dx, z: -dz }; return { ...this.clear(s, dir(v.x, v.z)), reel: false }; } // 它在船底下：一直往前开，别停
+    if (this.who !== f.id) { this.who = f.id; this.met = s.t; } const b = s.boat, F = this.o.fight ?? 'matador', dx = f.x - b.x, dz = f.z - b.z, d = Math.hypot(dx, dz), hv = Math.atan2(-f.vx, -f.vz); if (f.mood === 'belly' || f.mood === 'flip') return { ...dir(dx, dz, d > 4 ? 0.7 : 0), reel: true }; if (F === 'idle') return { x: 0, y: 0, reel: false };
+    if (f.deed === 'sink' || f.deed === 'lurk' || f.deed === 'rise') { const v = b.speed > 2 ? { x: b.vx, z: b.vz } : { x: -dx, z: -dz }, up = f.deed === 'rise'; if (!up) this.run = Math.atan2(-v.x, -v.z) + 1.6 * this.side; return { ...this.clear(s, up ? dir(fx(this.run), fz(this.run)) : dir(v.x, v.z)), reel: false }; } // 它在船底下：先往前开，见了圈就往旁边拐
     if (F === 'pull') return { ...this.clear(s, dir(-dx, -dz)), reel: true }; if (F === 'follow') return { ...dir(dx, dz), reel: true };
     if (F === 'wave') { const q = s.swells.reduce<{ x: number; z: number; d: number; yaw: number } | null>((a, w) => { const e = (b.x - w.x) * fx(w.yaw) + (b.z - w.z) * fz(w.yaw); return w.h > 1 && e < 2 && (!a || e > a.d) ? { x: w.x, z: w.z, d: e, yaw: w.yaw } : a; }, null), u = uv(b.x, b.z); const p = u.u > -46 || u.u < -98 || u.v < -60 ? at(-72, -40) : q ? { x: b.x + fx(q.yaw) * 20, z: b.z + fz(q.yaw) * 20 } : at(-72, -10); return { ...SeaBot.go(s, p.x, p.z), reel: true }; }
     if (F === 'pillar') { let c = s.rocks[0]!, e = 1e9; for (const r of s.rocks) { const u = uv(r.x, r.z).u; if (!r.tall || u < 15) continue; const g = Math.hypot(r.x - (b.x + f.x) / 2, r.z - (b.z + f.z) / 2); if (g < e) { e = g; c = r; } } const a = Math.atan2(f.x - c.x, f.z - c.z), t = a + Math.PI + 0.5 * this.side, px = c.x + Math.sin(t) * (c.r + 7), pz = c.z + Math.cos(t) * (c.r + 7); return { ...this.clear(s, SeaBot.go(s, px, pz)), reel: s.rope.wraps.length > 0 || d > 14 }; }
     // 斗牛：它掉头时横着开起来，等它冲到跟前再往旁边急转，一过去就背着它使劲
-    if (f.deed === 'charge') { const tc = d / Math.max(4, ((f.vx - b.vx) * -dx + (f.vz - b.vz) * -dz) / d), a = tc < this.late ? hv + this.side * 1.55 : Math.atan2(dx, dz); return { ...dir(fx(a), fz(a)), reel: true }; }
+    if (f.deed === 'charge') { const tc = d / Math.max(4, ((f.vx - b.vx) * -dx + (f.vz - b.vz) * -dz) / d), a = tc < this.late ? hv + this.side * 1.55 : Math.atan2(dx, dz); return { ...dir(fx(a), fz(a)), reel: f.temper !== 'double' || !f.hops }; }
     if (f.deed === 'veer') return { ...dir(-dx, -dz), reel: false }; // 假动作：先别急，背着它开，等它真冲
     if (f.deed === 'turn' || f.deed === 'burst') { this.side = (fx(b.yaw) * -dz + fz(b.yaw) * dx) > 0 ? 1 : -1; const a = Math.atan2(dx, dz); this.run = a; return { ...dir(fx(a), fz(a)), reel: false }; }
-    if (f.t < 1.6 && b.speed > 3) { const a = hv + this.side * 1.55; return { ...dir(fx(a), fz(a)), reel: true }; } return { ...dir(dx, dz, 0.5), reel: false };
+    if (f.deed === 'flee' && (f.t < (f.tilt > 0.2 ? 3 : 1.8)) && s.t - this.met > 3) { const a = hv + this.side * 1.55; return { ...dir(fx(a), fz(a)), reel: true }; } return { ...dir(dx, dz, 0.5), reel: false };
   }
   /** 拖小船：挂上以后往水道外使劲，松一下、冲一下 */
   tug(s: SeaState): SeaInput { const k = s.skiff, o = { x: fx(GATE.out), z: fz(GATE.out) }; if (s.rope.tail === 'skiff') { const w = s.t % 2.8, out = w > 0.95; return { ...dir(o.x * (out ? 1 : -1), o.z * (out ? 1 : -1), out ? 1 : 0.5), reel: false }; } const p = { x: k.x + o.x * 6, z: k.z + o.z * 6 }; return { ...this.clear(s, SeaBot.go(s, p.x, p.z)), reel: false }; }

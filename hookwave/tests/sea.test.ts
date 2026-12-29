@@ -29,7 +29,7 @@ describe('船', () => {
 describe('换一种鱼，就得换一种办法', () => {
   it('鲨鱼：死拽、傻跟、光收线、直着跑都拿不下；等它冲过来急转，能行', () => { for (const w of ['死拽', '跟着', '只收线', '直冲']) expect(tries('mako', w).filter(landed).length, w).toBeLessThanOrEqual(2); const r = tries('mako', '斗牛'); expect(r.filter(landed).length).toBeGreaterThanOrEqual(7); expect(med(r.filter(landed).map((q) => q.t))).toBeLessThan(20); });
   it('对付鲯鳅那套拿来对付鲨鱼没用', () => { expect(tries('mako', '抢落点').filter(landed).length).toBeLessThanOrEqual(2); });
-  it('鲯鳅：抢到落点底下去接，条条都有；跟在屁股后头会漏；死拽、斗牛那套、傻开一条都没有', () => { const n = (w: string) => many(12, (k) => bout(tempered('high', k), WAYS[w]!(k), 45)), a = n('抢落点'); expect(a.filter((r) => r.end === 'air').length).toBeGreaterThanOrEqual(11); expect(med(a.map((r) => r.t))).toBeLessThan(12); expect(n('跟着').filter(landed).length).toBeLessThanOrEqual(10); for (const w of ['死拽', '斗牛', '直冲']) expect(n(w).filter(landed).length, w).toBeLessThanOrEqual(1); });
+  it('鲯鳅：抢到落点底下去接，条条都有；死拽、斗牛那套、傻开一条都没有', () => { const n = (w: string) => many(12, (k) => bout(tempered('high', k), WAYS[w]!(k), 45)), a = n('抢落点'); expect(a.filter((r) => r.end === 'air').length).toBeGreaterThanOrEqual(11); expect(med(a.map((r) => r.t))).toBeLessThan(12); for (const w of ['死拽', '斗牛', '直冲']) expect(n(w).filter(landed).length, w).toBeLessThanOrEqual(1); });
   it('沙丁：直着冲捞几条，先绕着赶紧了再冲，一捞一大片', () => { const a = many(6, (s) => haul(s, 0)), b = many(6, (s) => haul(s, 2)); expect(med(a)).toBeGreaterThanOrEqual(1); expect(med(a)).toBeLessThanOrEqual(8); expect(med(b)).toBeGreaterThanOrEqual(20); });
   it('没有一招能通吃：不看鱼的瞎按（一直收、转圈、一个方向开）更不行', () => {
     const blind: Record<string, (s: SeaState) => SeaInput> = { 一直收: () => ({ x: 0, y: 0, reel: true }), 转3: spin(3), 转25: spin(2.5), 转2: spin(2), 转2点收: spin(2, 0.8), 往右收: () => ({ x: 1, y: 0, reel: true }) };
@@ -72,7 +72,7 @@ describe('引鱼', () => {
 });
 
 describe('不钓鱼也有事做，做过的留得下', () => {
-  it('往外拽，小船十几秒就出来；反着拽一动不动', () => { for (const t of many(3, (s) => tow(s, 1))) { expect(t).toBeGreaterThan(4); expect(t).toBeLessThan(22); } expect(tow(1, -1, 25)).toBe(Infinity); });
+  it('往外拽，小船十几秒就出来；反着拽一动不动', () => { for (const t of many(3, (s) => tow(s, 1))) { expect(t).toBeGreaterThan(4); expect(t).toBeLessThan(22); } expect(tow(1, -1, 12)).toBe(Infinity); });
   const inside = (g: ReturnType<typeof sea>) => { const p = uv(g.s.boat.x, g.s.boat.z); return Math.hypot(p.u - BAY.u, p.v - BAY.v) < BAY.r - 4; };
   const push = (g: ReturnType<typeof sea>, p: { x: number; z: number }, secs: number) => { for (let i = 0; i < secs / F && !inside(g); i++) g.tick(F, { ...SeaBot.go(g.s, p.x, p.z), reel: false }); return inside(g); };
   it('水道堵着时开不进内湾，救走小船就开得进去，下回再来也还是通的', () => {

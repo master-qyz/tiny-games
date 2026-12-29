@@ -4,6 +4,7 @@ import { clamp, damp, dampAngle } from '../src/core/math';
 import type { FishState, Kind, SeaEvent, SeaInput, SeaState, Tally, Temper, Trick } from './api';
 import { Guide } from './guide';
 import type { Input } from './input';
+import { uv } from './map';
 import { NAME, NICK } from './spec';
 
 const el = <T extends HTMLElement>(root: HTMLElement, tag: string, id: string, html = ''): T => { const e = document.createElement(tag) as T; if (id) e.id = id; e.innerHTML = html; root.append(e); return e; };
@@ -93,7 +94,7 @@ export class Hud {
   }
   private size() { const r = this.r, c = getComputedStyle(r), n = (k: string) => parseFloat(c.getPropertyValue(k)) || 0; this.W = r.clientWidth || innerWidth; this.H = r.clientHeight || innerHeight; this.safe = { t: n('padding-top'), r: n('padding-right'), b: n('padding-bottom'), l: n('padding-left') }; this.zones = [this.box, this.menu.previousElementSibling as HTMLElement, this.input.kind === 'key' ? this.keys : this.base, this.key].map((e) => { const q = e.getBoundingClientRect(); return { x0: q.left, y0: q.top, x1: q.right, y1: q.bottom }; }); this.rest = this.zones[2]!; let w = 0; for (const e of this.box.querySelectorAll('small')) w += Math.max(0, e.scrollWidth - e.offsetWidth); this.zones[0]!.x1 += w; /* 鱼箱带上名字时更宽，按宽的让 */ }
   begin() { if (this.on) return; this.on = true; this.start.classList.add('gone'); this.r.classList.remove('idle'); this.time = 0; setTimeout(() => { this.start.remove(); this.size(); }, 500); this.onStart?.(); }
-  reset() { this.guide.reset(); this.cardT = this.tagT = this.bandT = 0; this.glow = false; this.popT = 9; this.set(this.pop, ''); this.css(this.pop, 'opacity', '0'); this.set(this.band, ''); this.sayFor = null; this.set(this.say, ''); this.queue.length = 0; this.rank.clear(); this.known = -1; this.shown = { sardine: -1, mahi: -1, mako: -1 }; this.time = this.steerT = 0; this.pick = 9; for (const k in this.marks) { const m = this.marks[k as Mark]; m.id = m.next = -1; m.op = m.seen = m.hov = 0; m.hop = false; } }
+  reset() { this.waved = -1; this.guide.reset(); this.cardT = this.tagT = this.bandT = 0; this.glow = false; this.popT = 9; this.set(this.pop, ''); this.css(this.pop, 'opacity', '0'); this.set(this.band, ''); this.sayFor = null; this.set(this.say, ''); this.queue.length = 0; this.rank.clear(); this.known = -1; this.shown = { sardine: -1, mahi: -1, mako: -1 }; this.time = this.steerT = 0; this.pick = 9; for (const k in this.marks) { const m = this.marks[k as Mark]; m.id = m.next = -1; m.op = m.seen = m.hov = 0; m.hop = false; } }
 
   // ───── 出了事 ─────
   event(e: SeaEvent, s: SeaState) {
@@ -108,7 +109,6 @@ export class Hud {
       case 'trick': this.queue.push({ small: '新招', b: TRICK[e.id][0], i: TRICK[e.id][1], c: '' }); break;
       case 'freed': this.queue.push({ small: '救人', b: '拖出来了！', i: '水道跟着就通了', c: 'help' }); break;
       case 'nobait': this.boxT = 4; break;
-      case 'bigwave': this.sweep('wave'); break;
       case 'frenzy': this.sweep('food'); break;
     }
   }
@@ -131,7 +131,11 @@ export class Hud {
   // ───── 每帧 ─────
   /** 世界里的一点落在屏幕哪儿；在镜头背后返回假 */
   private to(x: number, y: number, z: number) { V.set(x, y, z).applyMatrix4(this.cam.matrixWorldInverse); if (V.z > -0.5) return false; V.applyMatrix4(this.cam.projectionMatrix); this.px = (V.x * 0.5 + 0.5) * this.W; this.py = (0.5 - V.y * 0.5) * this.H; return true; }
+  /** 大浪还有五六秒推到船这儿、到了还够高，才喊一声；够不着船的不喊 */
+  private rolling(s: SeaState) { for (const q of s.swells) { if (!q.big || q.id <= this.waved) continue; const b = uv(s.boat.x, s.boat.z), w = uv(q.x, q.z), d = b.v - w.v; if (d > 4 && d < q.speed * 6 && b.v < q.v1 - 16 && Math.abs(b.u - w.u) < q.half - 8) { this.waved = q.id; this.sweep('wave'); } } }
+  private waved = -1;
   frame(s: SeaState, rdt: number, i: SeaInput, cam: PerspectiveCamera, sea: (x: number, z: number) => number) {
+    this.rolling(s);
     this.cam = cam; this.sea = sea; this.time += rdt; const b = s.boat, on = this.on; this.to(b.x, Math.max(b.y, sea(b.x, b.z)) + 0.8, b.z); this.bx = this.px; this.by = this.py; this.guide.frame(s, rdt, on); if (!on) return;
     this.controls(s, rdt, i); this.boxes(s, rdt); this.marking(s, rdt, sea); this.bubble(s, rdt, sea);
     if (this.popT < 9) { this.popT += rdt; const k = clamp((this.popT - this.popS) / 0.25), x = clamp(this.bx + 74, 20, this.W - (this.popN >= 8 ? 250 : 150)), y = clamp(this.by - 66, 70 + this.safe.t, this.H - 60); this.css(this.pop, 'transform', `translate(${x.toFixed(0)}px,${(y - k * 26).toFixed(0)}px)`); this.css(this.pop, 'opacity', (1 - k).toFixed(2)); if (k >= 1) { this.popT = 9; this.set(this.pop, ''); } }
@@ -145,7 +149,7 @@ export class Hud {
     // 收线键：盘子跟着绳子的长短转，绳子收不动它就不转
     const d = r.len - this.len; this.len = r.len; if (Math.abs(d) < 1.2) this.turnTo -= d * 0.62; this.spin = damp(this.spin, this.turnTo, 22, rdt); this.css(this.wheel, 'rotate', `${((this.spin * 180) / Math.PI).toFixed(0)}deg`);
     const load = r.tail === 'fish' || r.tail === 'skiff' ? Math.round(clamp(r.tension) * 50) * 2 : 0; if (load !== this.taut) { this.taut = load; this.pull.style.strokeDasharray = `${load} 100`; } const w = Math.round(clamp(1 - r.len / 26) * 12); if (w !== this.roll) { this.roll = w; this.line.style.strokeWidth = String(5 + w); }
-    const won = s.hooked?.mood === 'flip' || s.hooked?.mood === 'belly', f = r.fray > 0.04 && !won ? Math.max(0.05, Math.round(r.fray * 20) / 20) : 0; if (f !== this.fray) { this.fray = f; this.key.style.setProperty('--f', String(f)); } const q = f * 7; this.css(this.key, 'translate', f ? `${(q * Math.sin(this.time * 61)).toFixed(1)}px ${(q * 0.7 * Math.sin(this.time * 47 + 1)).toFixed(1)}px` : '0px 0px'); this.set(this.key, `${i.reel ? 'down' : ''} ${r.tension > 0.95 ? 'hot' : r.tension > 0.55 ? 'warm' : ''}${f ? (f > 0.25 ? ' fray snap' : ' fray') : ''}${hint === 'mahi2' || hint === 'reel' ? ' nudge' : ''}`); // 金色是正使上劲；红色只留给「再拽要断」，已经把它拽翻了就不红
+    const won = s.hooked?.mood === 'flip' || s.hooked?.mood === 'belly', f = r.fray > (i.reel ? 0.12 : 0.35) && !won ? Math.max(0.05, Math.round(r.fray * 20) / 20) : 0; if (f !== this.fray) { this.fray = f; this.key.style.setProperty('--f', String(f)); } const q = f * 7; this.css(this.key, 'translate', f ? `${(q * Math.sin(this.time * 61)).toFixed(1)}px ${(q * 0.7 * Math.sin(this.time * 47 + 1)).toFixed(1)}px` : '0px 0px'); this.set(this.key, `${i.reel ? 'down' : ''} ${r.tension > 0.95 ? 'hot' : r.tension > 0.55 ? 'warm' : ''}${f ? (f > 0.25 ? ' fray snap' : ' fray') : ''}${hint === 'mahi2' || hint === 'reel' ? ' nudge' : ''}`); // 金色是正使上劲；红色只留给「再拽要断」，已经把它拽翻了就不红
   }
   /** 鱼箱：数字一个一个跳上去；刚开始、刚变过时带着名字 */
   private boxes(s: SeaState, rdt: number) {

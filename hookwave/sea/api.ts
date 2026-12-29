@@ -57,14 +57,14 @@ export interface FishState {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; /** 可以累加好几圈 */ roll: number;
   mood: Mood; deed: Deed; /** 本状态已过、总长（没有定数的为 0） */ t: number; dur: number;
   /** 0..1 被横着拽得有多歪，到 1 就翻。画面让它侧过身来：玩家看得见「这么拽有用」 */ tilt: number;
-  /** 0..1 累 */ tired: number; /** 0..1 鲯鳅嘴里的钩子松了几成：每落回水里一次就松一点，到 1 甩钩跑掉 */ loose: number; /** 连着蹦的还剩几下（skip） */ hops: number;
+  /** 0..1 累 */ tired: number; /** 0..1 鲯鳅嘴里的钩子松了几成：每落回水里一次就松一点，到 1 甩钩跑掉 */ loose: number; /** 连着来的还剩几下：打水漂的蹦（skip）、回马枪回头再冲（double） */ hops: number;
   /** 离饵多近算进嘴、跟着饵时的兴头 0..1，画面用来张嘴、立鳍 */ appetite: number;
   /** 在天上：预计落点与还要多久 */ landX: number; landZ: number; landT: number;
   /** 0..1 现身程度（淡入淡出） */ show: number;
 }
 
 /** 一群沙丁：每条各游各的。y > 0 是蹦在空中 */
-export interface School { id: number; n: number; x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; /** 0 不在了 1 在 */ on: Uint8Array; /** 群心、散得多开、慌不慌、抱团抱得多紧 0..1 */ cx: number; cz: number; spread: number; fear: number; ball: number; /** 被圈在内湾里的那群 */ bay: boolean }
+export interface School { id: number; n: number; x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; /** 0 不在了 1 在 */ on: Uint8Array; /** 群心、散得多开、慌不慌、抱团抱得多紧 0..1 */ cx: number; cz: number; spread: number; fear: number; ball: number; /** 被圈在内湾里的那群 */ bay: boolean; /** >0 剩得不多，正往下沉，沉没了就换一群新的来 */ sink: number }
 
 /** 推过来的长浪：一道浪脊，(x, z) 是脊的中点，yaw 为推进方向，half 半宽，w 浪脊前后多厚，h 多高（已乘淡入淡出）。big 是隔一两分钟扫过整片海的那道大浪；v0→v1 从画面哪儿推到哪儿，top 最高多高 */
 export interface Swell { big: boolean; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
