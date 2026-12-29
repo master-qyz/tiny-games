@@ -32,6 +32,8 @@ export function tower() {
     get left() { return left; },
     /** 第 i 个字抖一下 */
     flicker(i = left - 1, secs = 0.9) { if (i >= 0 && i < n) jit[i] = Math.max(jit[i], secs); },
+    /** 六个字都灭了以后整块牌子往下歪：k 歪到几成 */
+    droop(k = 1) { const a = -.09 * k, px = -WIDE / 2, py = TOWER.y + HT / 2; signs.rotation.z = a; signs.position.set(px - Math.cos(a) * px + Math.sin(a) * py, py - Math.sin(a) * px - Math.cos(a) * py, 0); }, // 左上角那颗钉子还挂着，绕它往下掉
     /** 全灭或全亮（开场亮起来那一下） */
     power(k) { for (let i = 0; i < n; i++) want[i] = i < left ? k : 0; },
     update(t, dt) { if (left === 1 && Math.floor(t / 7) !== last) { last = Math.floor(t / 7); jit[0] = 0.7; } let d = false; for (let i = 0; i < n; i++) { let v = want[i]; if (jit[i] > 0) { jit[i] -= dt; const q = Math.sin(t * 61 + i * 7) + Math.sin(t * 23.7 + i); v = q > 0.1 ? 1 : 0.12; if (jit[i] <= 0) v = want[i]; } if (Math.abs(cur[i] - v) > 0.001) { cur[i] += (v - cur[i]) * Math.min(1, dt * 26); d = true; } } if (d) { on.array.set(cur); on.needsUpdate = true; } },

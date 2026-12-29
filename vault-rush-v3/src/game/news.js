@@ -22,7 +22,7 @@ export function facts(save, snap) {
   };
 }
 /** 标题里的空填什么 */
-const stuff = (e, f) => ({ b: f.kitName || '', p: f.place || 'corner', n: e.n ? Math.round(f[e.n] || 0) : 0, m: Math.round(f.gross || 0), c: (e.c && f[e.c]) || f.top || 'rabbit', s: e.on === HEAD.plaza.on ? f.put : f.shop, out: f.ok ? f.pieces || 0 : 0, left: f.left || 0 });
+const stuff = (e, f) => ({ b: f.kitName || '', p: f.place || 'corner', n: e.n ? Math.round(f[e.n] || 0) : 0, m: Math.round(f.gross || 0), c: (e.c && f[e.c]) || f.top || 'rabbit', s: e.on === HEAD.plaza.on ? f.put : f.shop, out: f.ok ? f.pieces || 0 : 0, left: f.left || 0, ...(f.total > 0 && { some: 1 }) }); // some：没数件数，可也不是两手空空（失手留了六成、小活）
 const fill = (pair, v) => L(...pair).replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
 /** 编号换成名字。店和地点改过名、删掉了也不出错 */
 function names(v = {}) {
@@ -33,7 +33,7 @@ const wide = (s) => [...s].reduce((a, c) => a + (c > '\u2e80' ? 1 : .5), 0);
 /** 一期报纸 → 要印的字：{ title, sub, cap, ad, also, no, shot }。认不出是哪条的（以后删了标题）返回 null */
 export function words(ed) {
   const e = HEAD[ed?.id]; if (!e) return null; const v = ed.v || {}, n = names(v), k = HEAD[ed.also], out = v.out || 0;
-  return { title: fill(e.t, n), sub: fill(e.sub, n), also: k ? fill(k.t, n) : '', no: L(...MAST.no).replace('{n}', Math.max(1, ed.no || 1)), shot: e.shot, ad: L(...(ADS[ed.ad] || ADS[0]).t), cap: fill(out ? MAST.cap : e.shot === 'street' ? MAST.plain : MAST.none, { ...n, n: out, k: v.left || 0 }) };
+  return { title: fill(e.t, n), sub: fill(e.sub, n), also: k ? fill(k.t, n) : '', no: L(...MAST.no).replace('{n}', Math.max(1, ed.no || 1)), shot: e.shot, ad: L(...(ADS[ed.ad] || ADS[0]).t), cap: fill(out ? MAST.cap : e.shot === 'street' || v.some ? MAST.plain : MAST.none, { ...n, n: out, k: v.left || 0 }) };
 }
 
 /**

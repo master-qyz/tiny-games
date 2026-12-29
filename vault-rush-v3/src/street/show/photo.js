@@ -24,6 +24,18 @@ export const NEW_CAST = [
 const OLD = { ...SHOTS.photo, at: [2.6, 1.95, .2], fov: 41 }, HALF = Math.tan(OLD.fov * Math.PI / 360) * .74;
 /** 相框在横屏占屏高的 74%，竖屏只有屏宽的 69% 那么高（street.css 的 .op-photo）：镜头跟着放宽，框里装下的一样多 */
 export const oldShot = (W, H) => ({ ...OLD, fov: Math.atan(HALF / Math.min(.74, .69 * W / H)) * 360 / Math.PI });
+/** 直接拍成一张用的机位：frame() 从画面正中截一块，框里装下的和开场那张一样多，新旧两张才对得上 */
+export const cardShot = (W, H) => ({ ...OLD, fov: Math.atan(HALF / Math.min(1, W / H / FACE)) * 360 / Math.PI });
+/** 相纸里头那块画面的宽高比 */
+const FACE = (1 - .07) / (.75 - .112);
+/**
+ * 照 list 给街上现在的人派位置：有名字的站自己那格，多出来的格子由路人挨个补上。front 里的几位往前站半步
+ * → [[人, 那一格], …]，走过去、摆姿势由叫的人管
+ */
+export function seats(folk, list = NEW_CAST, front = []) {
+  const free = new Map(folk.people.filter((p) => !p.gone && !p.spec.ghost && !(p.e.y > 1.7)).map((p) => [p.id, p])), out = [], rest = []; for (const e of list) { const p = free.get(e.id) || [...free.values()].find((q) => q.key.split('#')[0].replace('+3', '') === e.look); if (p) { free.delete(p.id); out.push([p, front.includes(e.id) ? { ...e, z: e.z + .45, act: 'proud' } : e]); } else rest.push(e); }
+  const kid = (p) => p.e.look.includes(':kid'), spare = [...free.values()].filter((p) => !p.named && !p.e.seat); for (const e of rest) { const want = e.look.includes(':kid'), i = spare.findIndex((p) => kid(p) === want), p = spare.splice(i < 0 ? 0 : i, 1)[0]; if (!p) break; if (!kid(p) && e.z > 5) continue; out.push([p, e]); } return out;
+}
 
 /** 弄旧：发黄、四角发暗、几点白斑、边上一道折痕 */
 export function yellow(g, w, hh) {

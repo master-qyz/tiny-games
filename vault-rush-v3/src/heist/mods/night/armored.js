@@ -21,7 +21,7 @@ export default class Armored {
   static order = 700;
   static words = WORDS;
   constructor(S) {
-    this.S = S; this.D = EVENTS.armored; this.st = 'wait'; this.t = 0; this.hold = 0; this.beep = 0; this.tick = -1; this.hot = 0; this.men = []; this.n = { cash: 0, took: 0, seen: 0, lost: 0 };
+    this.S = S; this.D = EVENTS.armored; this.st = 'wait'; this.t = 0; this.hold = 0; this.beep = 0; this.tick = -1; this.hot = 0; this.men = []; this.n = { cash: 0, took: 0, seen: 0, lost: 0 }; S.run.evOn = false; // 真搬到了钱才算有过这回事，头版才登（settle 读它）
     const b = S.level.map.truck && bayOf(S.grid, S.level.map); this.bay = b || null; if (!b) return; this.tail = b.z + HL;
     /** 车厢里的钱：车来之前 n 是 0，谁也看不见它 */
     this.sh = { type: 'cash', kind: 'truck', x: b.x, z: this.tail + 0.05, yaw: 0, slots: cargoSlots().map((v) => new THREE.Vector3(b.x - v.x, v.y, b.z - v.z)), h: [], n: 0, half: 0.85, src: { kind: 'truck', room: null, x: b.x, z: this.tail } };
@@ -85,7 +85,7 @@ export default class Armored {
     ch.root.visible = true; const g = S.guards.spawn('escort', q[0], q[1], { ch, state: 'watch', way: [{ x: px, z: pz }], range: K.r, half: HALF, inCap: S.alarm, yaw: 0 }); g.fan.mesh.visible = false; Object.assign(g, { truck: this, hand: s, post0: { x: px, z: pz, f: null, ver: -1 }, eye: false }); g.speed = 0.97; this.men.push(g); if (S.alarm) S.guards._alert(g);
   }
   _count(dt) {
-    const S = this.S, sh = this.sh; if (sh.n < this.last) { const P = S.player.pos, mine = S.interact.active?.sh === sh || (S.run.kit.has.vacuum && Math.hypot(P.x - sh.x, P.z - sh.z) < 3.5); this.n.took += this.last - sh.n; this.last = sh.n; this.chip.set(sh.n); if (mine) this.hot = HOT; if (!sh.n) this._empty(); }
+    const S = this.S, sh = this.sh; if (sh.n < this.last) { const P = S.player.pos, mine = S.interact.active?.sh === sh || (S.run.kit.has.vacuum && Math.hypot(P.x - sh.x, P.z - sh.z) < 3.5); this.n.took += this.last - sh.n; this.last = sh.n; S.run.evOn = true; this.chip.set(sh.n); if (mine) this.hot = HOT; if (!sh.n) this._empty(); }
     this.hot = Math.max(0, this.hot - dt);
   }
   _empty() { const S = this.S; this.chip.kick('stamp'); this.chip.on(false); S.audio.play('total'); S.fx.emit('confetti', _v.set(this.bay.x, 1.8, this.tail), 24, { speed: 4, up: 4 }); S.floatP(L('运钞车搬空了！', 'Truck cleaned out!'), 'gold', 1.4); S.bus.emit('night:event', { id: 'armored', on: false }); }

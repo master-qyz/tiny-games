@@ -207,7 +207,7 @@ export const MINT = { // 吞金印钞厂：一条传送带从最里面的印钞�
   people: [
     { role: 'clerk', at: [12.4, 6.6], face: 'W', hide: [13.1, 8.4] }, { role: 'teller', at: [2.0, 7.2], face: 'N', hide: [0.9, 7.2] },
     { role: 'clerk', at: [6.4, 14.9], face: 'E', hide: [5.4, 15.9] }, { role: 'clerk', at: [15.0, 6.6], face: 'E', hide: [16.2, 6.0] },
-  ], alarm: [12.6, 8.8, 0],
+  ], // 不写 alarm：没人按报警钮，花车自己开进来。原来那个点正压在传送带的道杆上
   sign: L('吞金印钞厂', 'GULP MINT'), emblem: [10.5, 7.5, 0.01],
   claims: { routes: { 印刷间: [9.0, 13.4, 2], 钞版室: [18, 14.2, 2], 纸库: [1.6, 14.0, 2] }, empty: 5, pairs: ['cash'], jackpot: 0.35 },
 };

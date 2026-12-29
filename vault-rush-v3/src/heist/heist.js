@@ -178,7 +178,7 @@ export class HeistScene {
   }
   busted(g) {
     if (this.phase !== 'play') return; this._finalize(false, 'busted'); this.run.busted = true; this.phase = 'busted'; this.bustT = 0; this.cancelBusy(); this.audio.play('bust'); this.engine.shake(0.9); this.game.timeScale = 0.25;
-    this.ui.banner(L('被捕了！', 'Busted!'), this.run.cargo.length ? L('车里的货还能保住一部分', 'You keep some of what was in the van') : L('两手空空……', 'Nothing to show for it…'), 'bad', 2600); this.player.grab = { t: -99, dur: 99, guard: g }; this.input.setLayout(null);
+    this.ui.banner(L('被捕了！', 'Busted!'), this.run.warOf ? L('这封战书这次算零分', 'This try scores zero') : this.run.cargo.length ? L('车里的货还能保住一部分', 'You keep some of what was in the van') : L('两手空空……', 'Nothing to show for it…'), 'bad', 2600); this.player.grab = { t: -99, dur: 99, guard: g }; this.input.setLayout(null);
   }
   /** 暂停页“退出这一单”：当场收尾、记账。已经被抓的照被抓算 */
   quit() { const r = this.run; if (!r || this.phase === 'done') return; if (this.phase !== 'busted') { if (this.phase !== 'leaving') this._finalize(false, 'quit'); r.quit = true; r.how = 'quit'; } this._end(); }

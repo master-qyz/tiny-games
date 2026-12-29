@@ -1,10 +1,11 @@
-// 董事长的豪宅：家具（MAKE）、大床、套娃柜、套娃里的五件。全是初稿：尺寸、挂点、会动的节点照任务表，细节等 GPT 定稿。
-//   换模型只动这里：家具换 MAKE 里那一个，床换 bedGeo / quiltGeo，柜子换 shellGeo / dialGeo，五件换 nestLoot。摆到场景里、怎么动在 heist/mods/place/mansionView.js。
+// 董事长的豪宅：家具（MAKE）、大床、套娃柜、套娃里的五件。有 GPT 定稿的（art/gpt/mansion_*）由 mansionGpt.js 摆上，没有的用这里的初稿：尺寸、挂点、会动的节点两版一样。
+//   摆到场景里、怎么动在 heist/mods/place/mansionView.js。
 //   坐标：米，原点脚底正中，正面 +Z。任务表是 Blender 坐标 (x, y, z)，换到这里是 (x, z, −y)。
 import * as THREE from 'three';
 import { box, capsule, cachedGeo, cyl, deform, extrude, horn, lathe, soft, sphere, starPts, torus, tube } from '../kit.js';
 import { piece } from '../furnKit.js';
 import { toyMat } from '../materials.js';
+import * as FIN from './mansionGpt.js';
 
 const PI = Math.PI, H = PI / 2, WOOD = '#6b2a1c', DWOOD = '#451a12', OAK = '#8a5230', AU = '#ffc23a', AU2 = '#ffd977', GREEN = '#17503a', CREAM = '#fff3dc', INK = '#241814', RED = '#a3202c';
 
@@ -37,16 +38,18 @@ const barrel = (k) => {
   k.add(cyl(0.05, 0.04, 0.08, 8, 0), '#c98a52', 'wood', { y: 0.5, z: 0.46, rx: H }); k.add(cyl(0.02, 0.02, 0.14, 6, 0), AU, 'brass', { y: 0.2, z: 0.46, rx: H });
 };
 const F = { wardrobe, dining, fireplace, winerack, barrel };
-export const MAKE = Object.fromEntries(Object.entries(F).map(([id, fn]) => [id, () => piece('ms_' + id, fn)]));
+export const MAKE = Object.fromEntries(Object.entries(F).map(([id, fn]) => [id, () => piece('ms_' + id, (k) => FIN.furn(k, id) || fn(k))]));
 
 // ---------------------------------------------------------------- 大床
-/** 挂点（床自己的坐标，床头朝 −Z）：quilt 被子的转轴（竖着放大缩小），sleep 睡着时头枕在这，top 蹦床的床面，notice 床头那块空牌子 */
-export const BED = { size: [2.6, 2.1, 3], quilt: [0, 0.7, 0.3], sleep: [0, 0.85, -0.75], top: [0, 1, 0.3], notice: [0, 1.32, -1.28], sign: [0.5, 0.3] };
+/** 挂点（床自己的坐标，床头朝 −Z）：quilt 被子的转轴（竖着放大缩小），sleep 睡着时头枕在这，top 蹦床的床面，notice 床头那块空牌子的正中 */
+export const BED = { size: [2.6, 2.1, 3], quilt: [0, 0.7, 0.3], sleep: [0, 0.85, -0.75], top: [0, 1, 0.3], get notice() { return FIN.hasBed() ? FIN.BOARD : [0, 1.16, -1.33]; } };
 /**
  * 四柱大床（初稿）：宽 2.6 深 3，柱子到 2.1，没有顶棚；床头板顶在 1.5 以内——豪宅里床头朝着镜头，再高就挡住他的脸。
- * k 可以是 Kit 也可以是街上的那种，只用 add 和 at。不带被子
+ * k 可以是 Kit 也可以是街上的那种，只用 add 和 at。不带被子。low：豪宅里那张（定稿的床头板高，压低了才看得见脸）
  */
-export function bedGeo(k) {
+export const bedLow = (k) => bedGeo(k, true);
+export function bedGeo(k, low = false) {
+  if (FIN.bed(k, low)) return;
   k.add(box(2.5, 0.34, 2.9, 0.05), WOOD, 'polished', { y: 0.34 }); k.add(soft(2.3, 0.3, 2.74, 0.12, 2), CREAM, 'fabric', { y: 0.6 });
   for (const x of [1, -1]) for (const z of [1, -1]) { k.add(cyl(0.09, 0.075, 1.84, 10, 0.01), DWOOD, 'polished', { x: x * 1.2, y: 0.92, z: z * 1.4 }); k.add(sphere(0.13, 11, 8), AU, 'gold', { x: x * 1.2, y: 1.96, z: z * 1.4 }); k.add(torus(0.095, 0.02, 4, 12), AU, 'gold', { x: x * 1.2, y: 0.9, z: z * 1.4, rx: H, ao: 0 }); }
   const top = []; for (let i = 0; i <= 14; i++) { const t = 1 - i / 7, a = Math.abs(t); top.push([t * 1.14, 1.12 + 0.34 * a ** 2.4 + 0.2 * Math.max(0, 1 - (t / 0.42) ** 2) ** 0.5]); } // 元宝形的床头板
@@ -56,6 +59,7 @@ export function bedGeo(k) {
 }
 /** 被子（初稿）：原点在 BED.quilt，竖着放大缩小就是呼吸。六只绣金元宝，床尾搭一条金穗毯 */
 export function quiltGeo(k) {
+  if (FIN.quilt(k)) return;
   k.add(deform(new THREE.BoxGeometry(2.42, 0.34, 1.86, 16, 3, 10), (p) => { const u = p.x / 1.21, v = p.z / 0.93, e = Math.max(Math.abs(u) ** 8, Math.abs(v) ** 8); p.y *= 1 - 0.55 * e; if (p.y > 0) p.y += 0.24 * Math.max(0, 1 - u * u * 1.2) * Math.max(0, 1 - ((v + 0.1) / 1.1) ** 2) + Math.sin(p.x * 7) * 0.012; else p.y -= 0.08 * Math.abs(u) ** 3; }), GREEN, 'velvet', { y: 0.06, z: 0.2 });
   for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 0.74, z = -0.42 + Math.floor(i / 3) * 0.62, u = x / 1.21, v = z / 0.93; ingot(k, 0.34, { x, y: 0.19 + 0.24 * Math.max(0, 1 - u * u * 1.2) * Math.max(0, 1 - ((v + 0.1) / 1.1) ** 2), z: z + 0.2, rx: 0.35 * v + 0.35, sy: 0.45 }, AU, 'satin'); }
   k.add(box(2.46, 0.05, 0.5, 0.02), '#c9962e', 'cloth', { y: 0.2, z: 0.86, rx: 0.2 }); for (let i = 0; i < 12; i++) k.add(box(0.06, 0.12, 0.02, 0), AU2, 'cloth', { x: -1.1 + i * 0.2, y: 0.09, z: 1.13, ao: 0 });
@@ -63,7 +67,7 @@ export function quiltGeo(k) {
 
 // ---------------------------------------------------------------- 套娃柜
 /** 一层外壳：宽 1.4 高 1.75，下一层照 SCALE 缩小。hinge 左右半壳的转轴（竖着转），dial 锁盘中心，inner 里面那只站哪；漆色一层一种 */
-export const NESTBOX = { size: [1.4, 1.75, 1.4], scale: [1, 0.78, 0.6, 0.45, 0.32], hinge: [0.45, 0, -0.3], dial: [0, 0.62, 0.7], tilt: -0.12, inner: [0, 0.06, 0], swing: 2.6, paint: ['#1c5f45', '#8c1c38', '#25408a', '#f4e6c6', '#ffb92e'] };
+export const NESTBOX = { size: [1.4, 1.75, 1.4], scale: [1, 0.78, 0.6, 0.45, 0.32], hinge: [0.45, 0, -0.3], get dial() { return FIN.hasNest() ? FIN.DIAL.at : [0, 0.62, 0.7]; }, get tilt() { return FIN.hasNest() ? 0 : -0.12; }, inner: [0, 0.06, 0], swing: 2.6, paint: ['#1c5f45', '#8c1c38', '#25408a', '#f4e6c6', '#ffb92e'] };
 const OUT = [[0.5, 0], [0.62, 0.05], [0.695, 0.3], [0.7, 0.56], [0.6, 0.86], [0.47, 1.02], [0.45, 1.08], [0.5, 1.26], [0.45, 1.5], [0.29, 1.68], [0.02, 1.75]], IN = OUT.map(([r, y]) => [Math.max(0.012, r * 0.86), 0.05 + y * 0.95]).reverse();
 /** 右半壳（左半壳转半圈就是），原点在柜子脚底正中 */
 function half(k, col, trim) {
@@ -73,12 +77,14 @@ function half(k, col, trim) {
   k.add(cyl(0.04, 0.04, 0.16, 7, 0), '#c3c9cc', 'chrome', { x: 0.56, y: 0.4, z: -0.4 }); k.add(cyl(0.035, 0.035, 0.12, 7, 0), '#c3c9cc', 'chrome', { x: 0.42, y: 1.3, z: -0.3 });
 }
 /** 第 i 层（0 起）的半壳。side：1 右 | −1 左。几何的原点挪到了转轴上 */
-export const shellGeo = (i, side) => cachedGeo(`ms_shell${i}${side}`, (k) => { const [hx, , hz] = NESTBOX.hinge, c = NESTBOX.paint[i], t = i === 4 ? '#fff0c4' : AU; k.at({ x: -side * hx, z: -hz }, () => { if (side > 0) half(k, c, t); else k.at({ ry: PI }, () => half(k, c, t)); }); });
+export const shellGeo = (i, side) => cachedGeo(`ms_shell${i}${side}`, (k) => { if (FIN.shell(k, side, NESTBOX.paint[i], i === 4)) return; const [hx, , hz] = NESTBOX.hinge, c = NESTBOX.paint[i], t = i === 4 ? '#fff0c4' : AU; k.at({ x: -side * hx, z: -hz }, () => { if (side > 0) half(k, c, t); else k.at({ ry: PI }, () => half(k, c, t)); }); });
 /** 锁盘：大铬盘四只握把，上头两颗铆钉、下头一道弧，像张憋着气的脸。原点在盘心，正面 +Z */
 export const dialGeo = () => cachedGeo('ms_dial', (k) => {
+  if (FIN.dial(k)) return;
   k.add(cyl(0.25, 0.25, 0.05, 24, 0.012), '#8d959a', 'metal', { rx: H }); k.add(torus(0.23, 0.028, 6, 24), '#f2f6f7', 'chrome', { z: 0.03 }); k.add(cyl(0.1, 0.13, 0.09, 16, 0.012), '#f2f6f7', 'chrome', { rx: H, z: 0.06 }); for (let i = 0; i < 4; i++) { const a = i * H; k.add(cyl(0.024, 0.024, 0.22, 7, 0), '#f2f6f7', 'chrome', { x: Math.cos(a) * 0.13, y: Math.sin(a) * 0.13, z: 0.07, rz: a - H }); k.add(sphere(0.045, 8, 6), i ? '#f2f6f7' : RED, i ? 'chrome' : 'gloss', { x: Math.cos(a) * 0.25, y: Math.sin(a) * 0.25, z: 0.07 }); }
 });
-export const faceGeo = () => cachedGeo('ms_face', (k) => { for (const s of [1, -1]) k.add(sphere(0.05, 9, 6), '#f2f6f7', 'chrome', { x: s * 0.17, y: 0.34, z: -0.09, sz: 0.6 }); k.add(torus(0.16, 0.022, 5, 12, PI), '#f2f6f7', 'chrome', { y: -0.27, z: -0.02, rz: PI }); });
+/** 锁盘四周的铆钉和弧，像一张脸。定稿画在外壳上了，这里就是 null */
+export const faceGeo = () => FIN.hasNest() ? null : cachedGeo('ms_face', (k) => { for (const s of [1, -1]) k.add(sphere(0.05, 9, 6), '#f2f6f7', 'chrome', { x: s * 0.17, y: 0.34, z: -0.09, sz: 0.6 }); k.add(torus(0.16, 0.022, 5, 12, PI), '#f2f6f7', 'chrome', { y: -0.27, z: -0.02, rz: PI }); });
 
 // ---------------------------------------------------------------- 套娃里的五件（n = 1–5），各自原点在底部正中
 const LOOT = {
@@ -88,8 +94,8 @@ const LOOT = {
   4: (k) => { for (const s of [1, -1]) k.at({ y: s > 0 ? 0.12 : 0.05, rx: s > 0 ? -0.28 : 0, z: s > 0 ? -0.02 : 0 }, () => { k.add(torus(0.105, 0.036, 7, 14, PI), AU, 'gold', { rx: H, sz: 1, y: s * 0.022, z: -0.02, ry: 0, rz: 0, order: 'XYZ' }); for (let i = 0; i < 6; i++) { const a = 0.35 + (i * (PI - 0.7)) / 5; k.add(box(0.046, 0.05, 0.034, 0.008), '#e0183c', 'gem', { x: Math.cos(a) * 0.108, y: -s * 0.018, z: Math.sin(a) * 0.108 - 0.02, ry: H - a, ao: 0 }); } }); }, // 红宝石假牙，咧着嘴
   5: (k) => { k.add(soft(0.32, 0.1, 0.32, 0.05, 2), '#c3203a', 'velvet', { y: 0.05 }); for (const x of [1, -1]) for (const z of [1, -1]) k.add(horn([[x * 0.14, 0.04, z * 0.14], [x * 0.18, 0.03, z * 0.18], [x * 0.19, 0.0, z * 0.19]], 0.016, 0.026, 3, 5), AU, 'cloth'); k.add(cyl(0.1, 0.12, 0.03, 12, 0), AU, 'gold', { y: 0.105 }); const g = lathe([[0, 0], [0.075, 0.045], [0.105, 0.12], [0.085, 0.2], [0.035, 0.245], [0, 0.25]], 9, 0).toNonIndexed(); g.computeVertexNormals(); k.add(g, '#dff6ff', 'gem', { y: 0.11, ao: 0 }); }, // 鸽子蛋：像颗蛋一样托在小垫子上
 };
-/** 套娃第 n 层里那件（初稿）→ 网格。art/loot.js 的 nest1–nest5 也用它 */
-export const nestBuild = (k, n) => (LOOT[n] || LOOT[1])(k);
+/** 套娃第 n 层里那件 → 网格。art/loot.js 的 nest1–nest5 也用它 */
+export const nestBuild = (k, n) => FIN.nest(k, n) || (LOOT[n] || LOOT[1])(k);
 export function nestGeo(n) { return cachedGeo('ms_nest' + n, (k) => nestBuild(k, n)); }
 export function nestLoot(n) { const m = new THREE.Mesh(nestGeo(n), toyMat); m.castShadow = true; m.name = 'nest' + n; return m; }
 

@@ -37,7 +37,7 @@ const mesh = (f, opt) => { const k = new Kit(); f(k); return k.mesh(opt); };
 export default class Roadwork {
   static order = 700;
   static words = [L('前方修路', 'ROAD WORKS')];
-  constructor(E) { this.E = E; this.zone = null; this.pits = []; this.told = false; this.fly = null; this.folk = []; this.n = { fly: 0, fall: 0, cops: 0 }; }
+  constructor(E) { this.E = E; this.zone = null; this.pits = []; this.told = false; this.fly = null; this.folk = []; this.n = { fly: 0, fall: 0, cops: 0 }; E.run.evOn = false; } // 真飞过去一回才登那条头版（settle 读它）
 
   // ---------------------------------------------------------------- 编排
   /** 挑一段车流，切下来换成施工；挑不着就不放 */
@@ -92,7 +92,7 @@ export default class Roadwork {
   jump() { const v = this.E.van; this.fly = this.pits.find((p) => !p.used && Math.abs(v.s - p.ramp) < RAMP.l && Math.abs(v.x - p.x) < RAMP.w / 2 + 1) || null; }
   /** 落地：整条坑都飞过去了才算 */
   land() {
-    const p = this.fly, E = this.E, van = E.van; this.fly = null; if (!p || E.over || van.s < p.s1 - 0.5) return; p.used = true; this.n.fly++; E.stunt(L('飞过大坑 ×2', 'Cleared the pit ×2'), 4, van.x); E.audio.play('total', { vol: 0.7 }); E.fx.emit('confetti', van.s, van.x, 1.4, 22, { drag: 0.7, speed: 7, up: 7, size: 0.22 });
+    const p = this.fly, E = this.E, van = E.van; this.fly = null; if (!p || E.over || van.s < p.s1 - 0.5) return; p.used = true; this.n.fly++; E.run.evOn = true; E.stunt(L('飞过大坑 ×2', 'Cleared the pit ×2'), 4, van.x); E.audio.play('total', { vol: 0.7 }); E.fx.emit('confetti', van.s, van.x, 1.4, 22, { drag: 0.7, speed: 7, up: 7, size: 0.22 });
   }
   /** 警车不会飞：后头的开进坑里就趴下打滑 */
   police(p) {

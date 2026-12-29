@@ -13,7 +13,7 @@ import { counterweight, weighPlate, ZERO } from '../../art/zeroSet.js';
 import { Gate, gate } from './base.js';
 import { hands, haulOf } from './friends.js';
 
-const R = ZERO.block, SLOW = FINALE.slow.block, FAST = 1.84, HEAVE = 1.5, _v = new THREE.Vector3(), HO = [L('嘿——', 'Hnnng—'), L('哟——', '—ngh!'), L('两吨呢……', 'Two tons…'), L('就差一点', 'Almost…')]; // 地牛推多快（米/秒）；空手一口气顶几秒
+const R = ZERO.block, SLOW = FINALE.slow.block, FAST = 1.84, HEAVE = 1.5, _v = new THREE.Vector3(), HO = [L('嘿——', 'Hnnng—'), L('哟——', '—ngh!'), L('两吨呢……', 'Two tons…'), L('还差一点点……', 'Almost…')]; // 地牛推多快（米/秒）；空手一口气顶几秒
 
 export class Block extends Gate {
   build() {
@@ -23,6 +23,7 @@ export class Block extends Gate {
     this.tgt = S.interact.add({ x: a.x, z: a.z, y: 1.7, r: 1.7, kind: 'zblock', ic: 'push', mode: 'hold', near: (x, z) => Math.max(0, Math.hypot(x - this.x, z - this.z) - R - 0.2), ready: (t) => { if (!this.on || this.want) return 0; const j = this.way === 'kit'; t.x = this.x; t.verb = L('推铁块', 'Push the weight'); t.touch = L('推', 'Push'); t.sub = j ? L('地牛叉着，一推就走', 'The jack does the lifting') : L('按住一直推', 'Keep holding'); t.val = 0; t.prog = this.prog; t.ic = j ? 'jack' : 'push'; return this.mine || hands(S) ? 1 : 2; }, down: () => this._begin(), hold: () => {}, up: () => this._end() });
   }
   get prog() { return clamp((this.x0 - this.x) / (this.x0 - this.to.x), 0, 1); }
+  hint() { return this.way === 'friend' ? null : L('把铁块推到红踏板上，门就升', 'Push the weight onto the red plate'); }
   /** 先指铁块；推着的时候指踏板 */
   goal() { const j = haulOf(this.A).lead(1); if (j) return j; if (this.way === 'friend') { const p = this.pt(this.cfg.friend); return { x: p.x, z: p.z, y: 2.6 }; } return this.mine ? { x: this.to.x, z: this.to.z, y: 1.6, ic: 'down' } : { x: this.x + 1.2, z: this.z, y: 1.9, ic: this.way === 'kit' ? 'jack' : 'push' }; }
 

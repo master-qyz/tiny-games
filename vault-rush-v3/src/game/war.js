@@ -76,20 +76,20 @@ export const canWrite = (run) => !!run.ok && !run.warOf && run.night.kind === 'b
 
 /**
  * 认短码。整句话贴进来也行；空格、横线、大小写、全角都不管，O 认成 0，I、L 认成 1。
- * → { ok, err: 'len' 字数不对 | 'char' 有个字不该有（bad 是哪个）| 'sum' 抄错了 | 'new' 新版写的 | 'soon' 那家还没开, old 旧版写的, n 认出几个字, bad, war }
+ * → { ok, err: 'len' 字数不对 | 'char' 有个字不该有（bad 是哪个）| 'sum' 抄错了 | 'new' 新版写的 | 'soon' 那家还没开, old 旧版写的, got 认出来的那些字, n 几个, bad, war }
  * war = { code, place, ch, tier, seed, manifest, ev, job, bad, must, locks, cut, last, kit:{ items, crew, seat }, std 用的是标准装备, score:{ pts, secs, grabs, job } }
  */
 export function readWar(text) {
-  const all = String(text ?? '').normalize('NFKC').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1'), bits = all.split(/[^0-9A-Z]+/).filter(Boolean), no = (err, o) => ({ ok: false, err, old: false, n: CODE.len, bad: '', war: null, ...o }); let seen = '';
-  for (let i = 0; i < bits.length; i++) { let s = ''; for (let j = i; j < bits.length && s.length < CODE.len; j++) s += bits[j]; if (s.length !== CODE.len) continue; seen = s; const o = /^[^U]+$/.test(s) ? unpack(s) : null; if (o) return open(o, five(s).join('-'), no); }
+  const all = String(text ?? '').normalize('NFKC').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1'), bits = all.split(/[^0-9A-Z]+/).filter(Boolean), no = (err, o) => ({ ok: false, err, old: false, n: CODE.len, bad: '', got: '', war: null, ...o }); let seen = '';
+  for (let i = 0; i < bits.length; i++) { let s = ''; for (let j = i; j < bits.length && s.length < CODE.len; j++) s += bits[j]; if (s.length !== CODE.len) continue; seen ||= s; const o = s.includes('U') ? null : unpack(s); if (o) return open(o, s, no); }
   const run = seen || (all.match(/[0-9A-Z][0-9A-Z\s\-\u2010-\u2015]*/g) || ['']).map((s) => s.replace(/[^0-9A-Z]/g, '')).sort((a, b) => b.length - a.length)[0], bad = [...run].find((c) => !ABC.includes(c));
-  return bad ? no('char', { bad, n: run.length }) : run.length !== CODE.len ? no('len', { n: run.length }) : no('sum');
+  return bad ? no('char', { bad, n: run.length, got: run }) : run.length !== CODE.len ? no('len', { n: run.length, got: run }) : no('sum', { got: run });
 }
 /** 校验过了的 → 一封战书 */
-function open(o, code, no) {
-  if (o.ver > WAR.ver) return no('new'); const [place, ch, tier] = SPOTS[o.spot] || [], [bad, must] = BADS[o.bad] || [], list = Math.floor(o.card / 24), ev = Math.floor((o.card % 24) / 6), job = o.card % 6, J = place ? jacks(MAPS[place]) : [];
+function open(o, got, no0) {
+  const no = (err) => no0(err, { got }), code = five(got).join('-'); if (o.ver > WAR.ver) return no('new'); const [place, ch, tier] = SPOTS[o.spot] || [], [bad, must] = BADS[o.bad] || [], list = Math.floor(o.card / 24), ev = Math.floor((o.card % 24) / 6), job = o.card % 6, J = place ? jacks(MAPS[place]) : [];
   if (!place || bad === undefined || !LISTS[list] || !MATES[o.seat] || !o.seed || o.last > J.length || o.cut > cutsOf(place).length) return no('sum'); /* 不是我们写的 */ if (!ready('place', place)) return no('soon');
-  const seat = MATES[o.seat]; return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items: unmask(o.items, BAG), crew: unmask(o.crew, MATES).filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
+  const seat = MATES[o.seat]; return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', got, war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items: unmask(o.items, BAG), crew: unmask(o.crew, MATES).filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
 }
 
 // ---------- 接战书那一晚 ----------
@@ -112,14 +112,16 @@ export function warBase(war) {
 /** 比成绩：总价高的赢，差不到 WAR.close 看谁快。rows 三行，better 1 = 我好、-1 = 他好、0 = 一样 */
 export function judge(mine, his) {
   const by = (k, up) => Math.sign(up ? mine[k] - his[k] : his[k] - mine[k]) || 0, near = Math.abs(mine.pts - his.pts) <= Math.max(mine.pts, his.pts) * WAR.close;
-  return { win: near && mine.pts > 0 ? by('secs') : by('pts', 1), rows: [['cash', 'pts', 1], ['secs', 'secs'], ['grabs', 'grabs']].map(([id, k, up]) => ({ id, mine: mine[k], his: his[k], better: by(k, up) })) };
+  return { win: near && mine.pts > 0 ? by('secs') : by('pts', 1), rows: [['cash', 'pts', 1], ['secs', 'secs'], ['grabs', 'grabs']].map(([id, k, up]) => ({ id, mine: mine[k], his: his[k], better: id === 'secs' && !mine.pts !== !his.pts ? (mine.pts ? 1 : -1) /* 什么都没带出来的，跑得快不算好 */ : by(k, up) })) };
 }
 
 // ---------- 存档：save.wars = [{ code, mine:{ pts, secs, grabs, job, own 用自己口袋打的, code 回信 } | null, at }]，新的在最后 ----------
+/** 这一封我最好的成绩。存档可能是导进来的，数不全就当没打过 */
+export const mineOf = (W) => (['pts', 'secs', 'grabs'].every((k) => Number.isFinite(W?.mine?.[k])) ? W.mine : null);
 /** 街上那张红纸贴出来没有：做成过一次大活 */
 export const warOpen = (save) => ready('page', 'war') && Object.keys(save.story.got).length > 0;
 /** 接下一封，记在最后面；再接同一封只挪位置，成绩留着 */
-export function takeWar(save, war, now = Date.now()) { const old = save.wars.find((w) => w.code === war.code), W = { code: war.code, mine: old?.mine || null, at: now }; save.wars = [...save.wars.filter((w) => w !== old), W].slice(-WAR.keep); return W; }
+export function takeWar(save, war, now = Date.now()) { const old = save.wars.find((w) => w.code === war.code), W = { code: war.code, mine: mineOf(old), at: now }; save.wars = [...save.wars.filter((w) => w !== old), W].slice(-WAR.keep); return W; }
 /** 头一回才说的那些：破门、搬法、道具、老物件。战书里看过的不算，留到自己真碰上那天再说一遍 */
 const TOLD = /^(bk\.|kit\.|rl\.|m_)/;
 /** 打完了（main.warDone 叫）：留最好的一次。中途退出什么都不记，返回 null → { war, mine 这一次, best 是不是最好的一次, win, rows } */

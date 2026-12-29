@@ -148,7 +148,7 @@ export class EscapeScene {
     this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n) && p.meshes[0].layers.test(this.rf.cam.layers)).map(([, p]) => p));
     this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
-    this.ui.banner(this.route.name, '★'.repeat(run.stars) + ' ' + L('通缉中 · 甩掉警察，回安全屋', 'Wanted · Shake the cops, reach the safehouse'), 'gold', 1700);
+    this.ui.banner(this.route.name, '★'.repeat(run.stars) + ' ' + (run.plan.act === 3 ? L('送金猫回老街', 'Bring the golden cat home') : L('通缉中 · 甩掉警察，回安全屋', 'Wanted · Shake the cops, reach the safehouse')), 'gold', 1700);
     this._tips();
   }
 

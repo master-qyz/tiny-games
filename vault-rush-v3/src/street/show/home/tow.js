@@ -27,8 +27,8 @@ export const slingGeo = () => {
 export class Tow {
   constructor(S) {
     this.S = S; this.van = S.town.van; this.root = new THREE.Group(); this.root.name = 'hometow'; S.street.add(this.root); const B = (this.bed = flatbed()), K = (this.crane = bambooCrane()); this.root.add(B.root, K.root);
-    K.root.scale.setScalar(ARM); K.root.position.set(AXIS[0] + ARM, 0, AXIS[1]); const m = (geo) => { const o = new THREE.Mesh(geo, toyMat); o.castShadow = true; o.receiveShadow = true; this.root.add(o); return o; };
-    this.rope = m(new THREE.CylinderGeometry(.035, .035, 1, 6)); this._tint(this.rope.geometry); this.hook = m(hookGeo()); this.sling = m(slingGeo()); this.sling.visible = false; B.tail(0);
+    K.root.scale.setScalar(ARM); K.root.position.set(AXIS[0] + ARM, 0, AXIS[1]); K.root.updateMatrixWorld(true); if (K.pulley.parent !== K.arm) K.arm.attach(K.pulley); /* 滑轮跟着胳膊转 */ const m = (geo) => { const o = new THREE.Mesh(geo, toyMat); o.castShadow = true; o.receiveShadow = true; this.root.add(o); return o; };
+    this.rope = m(new THREE.CylinderGeometry(.035, .035, 1, 6)); this._tint(this.rope.geometry); this.hook = m(hookGeo()); this.sling = m(slingGeo()); this.sling.visible = false; this.hook.name = 'hook'; this.rope.name = 'rope'; K.pulley.name = 'pulley'; B.tail(0);
     this.hang = Math.max(2.3, -(this.van.rear || -2.3)) + .12; this.path = this._path(); this.LEN = (this.path.length - 1) * STEP; this.m = -1; this.sp = 0; this.box = new THREE.Vector3(); this.top = new THREE.Vector3(); this.cat = S.town.plinth.haul(B.root); this.roll(0); this.winch(0);
   }
   /** 绳子没有顶点色，补上和积木同一套属性，才能用同一份材质 */
@@ -58,6 +58,8 @@ export class Tow {
     K.root.updateMatrixWorld(true); const a = K.pulley.getWorldPosition(this.top), G = this.cat.root, b = this.box; if (u > 0 && u < 1) { b.set(0, EYE + 1.05, -.15).applyEuler(G.rotation).add(G.position); this.sling.visible = true; this.sling.position.copy(G.position); this.sling.rotation.copy(G.rotation); } else { this.sling.visible = false; b.set(a.x, 4.1, a.z); }
     this.hook.position.set(b.x, b.y - .02, b.z); this.hook.rotation.y = -P.swing; const len = a.distanceTo(b), r = this.rope; r.position.copy(a).add(b).multiplyScalar(.5); r.scale.y = len; r.quaternion.setFromUnitVectors(UP, a.sub(b).normalize());
   }
+  /** 猫坐稳了：钩子收上去，胳膊转回南边，别挡着猫脸。k 0 → 1 */
+  clear(k) { const K = this.crane; K.swing(lerp(this.S.town.plinth.swing, -2.1, k)); K.root.updateMatrixWorld(true); const a = K.pulley.getWorldPosition(this.top), y = a.y - .9 - 3.6 * (1 - k); this.hook.position.set(a.x, y, a.z); this.rope.position.set(a.x, (a.y + y) / 2, a.z); this.rope.scale.y = a.y - y; this.rope.quaternion.identity(); }
   /** 只留吊臂和拖板、或者全收起来 */
   show(on) { this.root.visible = on; }
   dispose() { this.S.town.plinth.haul(null); park({ van: this.van }); this.van.setLights?.({ head: 1, beam: null }); this.root.removeFromParent(); this.rope.geometry.dispose(); this.hook.geometry.dispose(); this.sling.geometry.dispose(); this.bed.root.traverse((o) => o.isInstancedMesh && o.dispose()); }

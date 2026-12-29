@@ -115,8 +115,8 @@ export function settle(save, run) {
     carryMax: run.bestStack, fell: run.stackFell, swish: run.swish, sink: run.hoops, dodges: run.dodges, downs: run.downs, dive: run.how === 'leap', smashed: run.smashed, loud: run.loud, quietMax: run.quietMax,
     heavy: run.heavyN, crewItems: crew.reduce((a, c) => a + c[1], 0), crewTop: crew[0]?.[0] || null, jack: { got: jack, swapped: run.swapped, decoy: !!run.decoy },
     rolled: run.rolled, afterBell: run.afterBell, near: run.nearMiss, nearCash: near.v, stunts: stunt.n, stuntCash: stunt.v, firstJack, wrecks: run.wrecks, dent: run.armorLeft,
-    event: run.night.hits ? run.night.hint : null, signs: K.signs, kitName: K.name, seat: K.crew.find((c) => c.seat)?.id || null, stations: run.chainN,
-    relic: relic === 'home' ? run.relic.id : null, heard: relic === 'heard' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, fake: ok && run.bigHome && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
+    event: run.night.hits && run.evOn !== false ? run.night.hint : null, /* 突发真发生过才算（插件写 evOn），铃早响了、没赶上的不登报 */ signs: K.signs, kitName: K.name, seat: K.crew.find((c) => c.seat)?.id || null, stations: run.chainN,
+    relic: relic === 'home' ? run.relic.id : null, heard: relic === 'heard' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, ...(plan.mini && { mini: plan.mini, todo: run.tally?.todo || 0 }), /* 小活才有：哪一单、踩点还差几张 */ fake: ok && run.bigHome && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
   };
   d.out = null;
   return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, net, near, stunt, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });

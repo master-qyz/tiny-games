@@ -99,8 +99,9 @@ export function afterNight(save, run) {
     if (p.treat && met(run, p.treat)) { mark(p.treat); if (p.treat.startsWith('skill.')) learn(save, p.treat.slice(6)); }
     if (run.place.kind === 'bank') for (const id of fresh(save)) mark('new.' + id);
   }
-  if (p.mini && run.ok) { // 小活：踩点拍到的关口记下来；三单做齐，零号金库的卡就来了
-    const f = s.finale; if (!f.minis.includes(p.mini)) f.minis.push(p.mini); for (const id of run.tally?.shots || []) if (GATES[id] && !f.shots.includes(id)) f.shots.push(id); if (!minisLeft(save).length) f.act = Math.max(f.act, 1); redeal(save);
+  if (p.mini) for (const id of run.tally?.shots || []) if (GATES[id] && !s.finale.shots.includes(id)) s.finale.shots.push(id); // 踩点拍到的都留着，没拍齐、被按住也留
+  if (p.mini && run.ok) { // 小活：三单做齐，零号金库的卡就来了
+    const f = s.finale; if (!f.minis.includes(p.mini)) f.minis.push(p.mini); if (!minisLeft(save).length) f.act = Math.max(f.act, 1); redeal(save);
   }
   if (big === 'fakecat' && run.ok) { if (run.bigHome) { delete s.ease[big]; save.street.show.push({ k: 'fake' }); } } else if (big && run.ok && run.bigHome) {
     const w = BIGJOBS[big]; s.got[big] = run.no; delete s.ease[big]; if (!s.staff.includes(w.staff)) s.staff.push(w.staff); save.street.show.push({ k: 'part', id: big }); out.bigDone = true;

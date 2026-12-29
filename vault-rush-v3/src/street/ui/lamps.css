@@ -35,7 +35,7 @@
 
 @media (max-width: 720px) {
   .lp { gap: 11px; } .lp-top { font-size: 15px; } .lp-two { grid-template-columns: minmax(0, 1fr); gap: 12px; } .lp-wall { gap: 2px 0; padding: 9px 4px 7px; } .lp-lamp { width: 20%; padding: 4px 0 5px; font-size: 12.5px; } .lp-lamp .lp-art { width: 44px; height: 56px; } .lp-lamp.s-go::after { right: 9px; top: 6px; width: 10px; height: 10px; }
-  .lp-hoods { gap: 5px; } .lp-hoods > b { font-size: 14px; margin-right: 0; } .lp-hood { gap: 5px; padding: 4px 9px 4px 5px; font-size: 14px; } .lp-hood i { width: 24px; height: 24px; }
+  .lp-hoods { gap: 5px; } .lp-hoods > b { font-size: 14px; margin-right: 0; } :lang(en) .lp-hoods > b { display: none; } .lp-hood { gap: 5px; padding: 4px 9px 4px 5px; font-size: 14px; } .lp-hood i { width: 24px; height: 24px; }
   .lp-photo { height: 84px; } .lp-photo .lp-art { left: 8px; top: 5px; width: 60px; height: 75px; } .modal .lp-photo h3 { left: 78px; top: 14px; font-size: 25px; } .lp-photo > span { left: 79px; top: 47px; font-size: 14px; } .lp-want b { font-size: 17px; } .lp-card { gap: 9px; }
 }
 /* 手机竖着拿、浏览器还占着上下两条：再收一收，“去点灯”和下面那句话一眼都看得到 */

@@ -5,7 +5,7 @@ import { placeOf, banks, BORROW } from '../data/places.js';
 import { SCHOOLS } from '../data/kit.js';
 import { EVENTS } from '../data/deals.js';
 import { TIER_RULES } from '../data/chapters.js';
-import { STORY } from '../data/tune.js';
+import { KIT, STORY } from '../data/tune.js';
 import { fair, fairGear, mult, par } from './eco.js';
 import { fix, crewList, signs, toolOf, kitName, shellOf, modList } from './kit.js';
 import { stats } from './stats.js';
@@ -15,18 +15,19 @@ import { planNight, firstCard } from './story.js';
 import { nightOf } from './special.js';
 import { mend, tempKit } from './chain.js';
 import { lesson } from './skills.js';
+import { warBase } from './war.js';
 
 const CARD = { id: '', place: 'corner', kind: 'bank', tier: 1, manifest: 'plain', seed: 1, hint: null, hits: false, bounty: null, pay: 0, shadow: null, badge: null, script: null, head: null };
 /** 零号金库和小活用哪张地图；null = 不进银行，直接上路 */
 const mapOf = (p, plan) => (plan.act ? [null, 'zero1', 'zero2', null][plan.act] : plan.mini ? { mini1: null, mini2: 'zero1', mini3: 'drill' }[plan.mini] ?? null : p.id);
-/** force 里的章和底子：不动真存档，拿一份影子去算 */
-const shadow = (d, f, p) => { const ch = f.ch ?? d.story.ch, g = f.gear; return { ...d, story: { ...d.story, ch }, gear: !g ? d.gear : g === 'fair' ? (f.ch ? fairGear(ch) : fair(p)) : { ...d.gear, ...g } }; };
+/** force 里的章和底子：不动真存档，拿一份影子去算。战书整份换成标准底子，两边各升了多少都不算 */
+const shadow = (d, f, p) => { if (f.war?.place) return warBase(f.war); const ch = f.ch ?? d.story.ch, g = f.gear; return { ...d, story: { ...d.story, ch }, gear: !g ? d.gear : g === 'fair' ? (f.ch ? fairGear(ch) : fair(p)) : { ...d.gear, ...g } }; };
 
 /** 发牌之前的一切。createRun 和 previewHand 走同一段，保证“先翻开看”和真打的是同一副牌 */
 function front(save, card0, { kit = null, chain = false, force = null } = {}) {
   const f = force || {}, card = { ...CARD, ...(card0 || firstCard(save)) }, place = placeOf(card.place), d = force ? shadow(save, f, place) : save, sc = card.script || {};
   const ch = d.story.ch, plan = { ...planNight(d, place.id, card.seed, { card, tier: f.tier }), ...sc.plan, ...f.plan }, tier = plan.tier;
-  const base = fix(d, kit || d.kit.sets[d.kit.cur], { forbid: plan.forbid || [], force: !!f.kit }), temp = chain ? tempKit(d).filter((id) => !base.items.includes(id)) : [], bag = { ...base, items: [...base.items, ...temp] }, learn = lesson(d, plan); if (learn) bag.skills = [...bag.skills, learn]; // 三选一抽到的不占格，排在后面；今晚开场说“学会了”的那招，当晚就能用，存档等结算时写
+  const base = fix(d, kit || d.kit.sets[d.kit.cur], { forbid: plan.forbid || [], force: !!f.kit, ...(f.war && { cells: KIT.max }) /* 他带六格就给六格 */ }), temp = chain ? tempKit(d).filter((id) => !base.items.includes(id)) : [], bag = { ...base, items: [...base.items, ...temp] }, learn = lesson(d, plan); if (learn) bag.skills = [...bag.skills, learn]; // 三选一抽到的不占格，排在后面；今晚开场说“学会了”的那招，当晚就能用，存档等结算时写
   const st = stats(d, bag);
   const sp = place.kind === 'special' ? nightOf(place.id, d, card.seed, f.night || f.butler || f.first !== undefined ? { ...(f.night && { night: f.night }), ...(f.butler && { butler: true }), ...(f.first !== undefined && { first: f.first }) } : null) : null;
   if (sp) { plan.fat = sp.fat || []; plan.thin = sp.thin || []; plan.spot = sp.spot; } // spot：今晚镇店货摆哪

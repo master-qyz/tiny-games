@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { FONT } from '../core/fonts.js';
 import { cachedMesh, box, cyl, ring, soft, sphere, taper, torus } from './kit.js';
-import { model } from './gpt/index.js';
+import { has, model } from './gpt/index.js';
+import { once, tint } from './retint.js';
 
 const STEEL = '#46587a', DEEP = '#2f3c57', EDGE = '#5d7197', GOLD = '#ffbf3a', INK = '#1b1a22', CREAM = '#ffeccb', PI2 = Math.PI / 2;
 export const WORDS = [L('吞金银行', 'GULP BANK')];
@@ -56,25 +57,30 @@ function armoredDraft() {
   const root = new THREE.Group(), nodes = {}, sockets = {}; root.name = 'armored'; const mesh = (n) => cachedMesh('armored_' + n, DRAFT[n]); root.add(mesh('body'));
   for (const n in PIVOT) { nodes[n] = mesh(n); nodes[n].position.set(...PIVOT[n]); root.add(nodes[n]); } for (const n in SOCKET) { sockets[n] = new THREE.Object3D(); sockets[n].position.set(...SOCKET[n]); root.add(sockets[n]); } sockets.S_beacon.position.set(0, 2.55, 0.55); return { root, nodes, sockets };
 }
-const final = () => { const m = model('armored'); return m && Object.keys(PIVOT).every((n) => m.nodes[n]) ? m : null; };
+// 定稿：图上车身只有 1.86 宽，拉到占地那么宽；钢件偏黄褐，换回银行的钢蓝和亮钢。三层架子用上面两层。model() 给的名字不带 N_ / S_，这里补回来，两份才一样用
+const WIDE = 1.2, TONE = [['#4e5862', STEEL, 'paint'], ['#c5a684', '#c3cbd8', 'metal'], ['#72512f', '#8a94a8', 'brushed'], ['#f0ab17', GOLD, 'gold'], ['#f1ce9b', CREAM, 'gloss'], ['#2d2218', '#23222a', 'rubber']], pre = (p, bag) => Object.fromEntries(Object.entries(bag).map(([n, o]) => [p + n, o]));
+const final = () => {
+  const m = model('armored'); if (!m) return null; const nodes = pre('N_', m.nodes); if (!Object.keys(PIVOT).every((n) => nodes[n])) return null;
+  for (const n in nodes) nodes[n].geometry = once('armored' + n, nodes[n].geometry, (g) => tint(g, TONE)); m.root.scale.x = WIDE; m.sockets.beacon?.position.set(0, 2.4, 0.5); return { ...m, nodes, sockets: pre('S_', m.sockets), side: [0.975, 1.4, -0.43], roof: 2.135, big: 0.72 };
+};
 
 /** 车顶（从上往下看得最清楚）和两侧的行名：一张 512×128 的贴图，三块牌子一次绘制 */
-function sign(at) {
+function sign(at, roof = 2.475, big = 1) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `96px ${FONT.display}`; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#2f3c57'; g.strokeText(WORDS[0], 256, 68, 480); g.fillStyle = '#ffbf3a'; g.fillText(WORDS[0], 256, 68, 480);
   const P = [], N = [], U = [], I = [], put = (c, r, u, n, w = 2, h = 0.5) => { const b = P.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(c[0] + (r[0] * i * w + u[0] * j * h) / 2, c[1] + (r[1] * i * w + u[1] * j * h) / 2, c[2] + (r[2] * i * w + u[2] * j * h) / 2); N.push(...n); U.push((i + 1) / 2, (j + 1) / 2); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
-  const [x, y, z] = at; put([x + 0.015, y, z], [0, 0, -1], [0, 1, 0], [1, 0, 0]); put([-x - 0.015, y, z], [0, 0, 1], [0, 1, 0], [-1, 0, 0]); put([0, 2.475, -0.75], [-1, 0, 0], [0, 0, 1], [0, 1, 0], 2, 0.5); // 车顶那块字头朝车头：倒着停的时候正对镜头
+  const [x, y, z] = at; put([x + 0.015, y, z], [0, 0, -1], [0, 1, 0], [1, 0, 0]); put([-x - 0.015, y, z], [0, 0, 1], [0, 1, 0], [-1, 0, 0]); put([0, roof, -0.75], [-1, 0, 0], [0, 0, 1], [0, 1, 0], 2 * big, 0.5 * big); // 车顶那块字头朝车头：倒着停的时候正对镜头
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'armored:sign'; m.receiveShadow = true; return m;
 }
 
 /** 现金在车厢里怎么码：两层架子，每层三排五摞，摞两捆高。车的坐标，先里后外、先下后上，从最外面最上面的开始拿 */
 export function cargoSlots() {
-  const out = []; for (let r = 0; r < 3; r++) for (let s = 0; s < 2; s++) for (let l = 0; l < 2; l++) for (let c = 0; c < 5; c++) out.push(new THREE.Vector3(-0.8 + c * 0.4, (s ? 1.365 : 0.745) + l * 0.122, -1.72 - r * 0.24)); return out;
+  const [lo, hi, z, w] = has('armored') ? [1.05, 1.51, -1.6, 0.37] : [0.745, 1.365, -1.72, 0.4], out = []; for (let r = 0; r < 3; r++) for (let s = 0; s < 2; s++) for (let l = 0; l < 2; l++) for (let c = 0; c < 5; c++) out.push(new THREE.Vector3((c - 2) * w, (s ? hi : lo) + l * 0.122, z - r * 0.24)); return out;
 }
 
 /** 整辆车：{ root, final 是不是定稿, open(0..1) 开后门, roll(米) 轮子转, sockets, dispose } */
 export function createArmored() {
-  const F = final(), m = F || armoredDraft(), S = m.sockets, at = S.S_sign?.position.toArray() || SOCKET.S_sign, text = sign(at); m.root.add(text); let a = 0; m.root.traverse((o) => { if (o.isMesh && o !== text) o.castShadow = o.receiveShadow = true; });
+  const F = final(), m = F || armoredDraft(), S = m.sockets, at = F?.side || SOCKET.S_sign, text = sign(at, F?.roof, F?.big); m.root.add(text); let a = 0; m.root.traverse((o) => { if (o.isMesh && o !== text) o.castShadow = o.receiveShadow = true; });
   return {
     root: m.root, final: !!F, sockets: S,
     open(k) { const e = k * 2.2; m.nodes.N_doorL.rotation.y = -e; m.nodes.N_doorR.rotation.y = e; },

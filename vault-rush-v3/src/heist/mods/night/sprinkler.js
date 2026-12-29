@@ -23,7 +23,7 @@ function lineGeo() {
 export default class Sprinkler {
   static order = 700;
   constructor(S) {
-    this.S = S; this.D = EVENTS.sprinkler; this.st = 'wait'; this.t = 0; this.left = 0; this.hold = 0; this.wet = 0; this.tick = -1; this.rng = makeRng((S.run.seed ^ 0x3a17) >>> 0); this.cd = new Map(); this.fast = new Map(); this.gl = { m: K.glide, brake: 1 }; this.n = { slips: 0, puddles: 0 };
+    this.S = S; this.D = EVENTS.sprinkler; this.st = 'wait'; this.t = 0; this.left = 0; this.hold = 0; this.wet = 0; this.tick = -1; this.rng = makeRng((S.run.seed ^ 0x3a17) >>> 0); this.cd = new Map(); this.fast = new Map(); this.gl = { m: K.glide, brake: 1 }; this.n = { slips: 0, puddles: 0 }; S.run.evOn = false; // 真喷了水才算有过这回事，头版才登（settle 读它）
     S.bus.on('alarm', () => { if (this.st === 'wait') this._warn(); }); S.bus.on('cut', () => { this.hold = 4; }); // 断路正在演：等它演完
   }
   build() {
@@ -59,7 +59,7 @@ export default class Sprinkler {
 
   // ---------------------------------------------------------------- 喷二十秒
   _open() {
-    const S = this.S; this.st = 'on'; this.t = 0; this.left = K.sec; this.tick = K.sec; this.beat = 0; this.chip.set(K.sec); this.chip.kick('stamp'); this.rain.visible = true;
+    const S = this.S; S.run.evOn = true; this.st = 'on'; this.t = 0; this.left = K.sec; this.tick = K.sec; this.beat = 0; this.chip.set(K.sec); this.chip.kick('stamp'); this.rain.visible = true;
     S.mult.set('grip', 'rain', K.brake); S.mult.set('sway', 'rain', K.sway);
     for (let i = 0; i < 14 && this.spots.length; i++) { const [x, z] = this.spots[Math.floor(this.rng() * this.spots.length)]; this._pool(x + (this.rng() - 0.5), z + (this.rng() - 0.5), 0.5 + this.rng() * 0.45); }
     S.audio.play('rl_splash', { rate: 0.8 }); S.engine.shake(0.18); S.hud.alert('dark', L(...this.D.go)); S.ui.toast(L('推车飞快，就是刹不住。摄像头起雾，看不清你', 'Carts fly but won\'t stop. Cameras are fogged up'), 'gold', 3400); S.bus.emit('night:event', { id: 'sprinkler', on: true });

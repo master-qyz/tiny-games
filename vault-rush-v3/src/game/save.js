@@ -76,7 +76,7 @@ function clamp(d) {
   nums(d.relics.heard, has(RELICS)); nums(d.relics.home, has(RELICS)); nums(d.lamps); nums(d.seen);
   for (const id of Object.keys(d.places)) { const p = d.places[id]; if (!isPlace(id) || !plain(p)) delete d.places[id]; else for (const k of ['runs', 'wins', 'best', 'jack']) p[k] = num(p[k]); }
   const s = d.story; s.ch = int(s.ch, 1, 8); nums(s.seen); nums(s.got, has(PARTS)); nums(s.ease); nums(s.lampDim); s.staff = strs(s.staff); s.home = int(s.home);
-  const f = s.finale; f.act = int(f.act, 0, 4); f.minis = strs(f.minis); f.fails = [0, 1, 2].map((i) => int(f.fails[i]));
+  const f = s.finale; f.act = int(f.act, 0, 4); if ('flew' in f) f.flew = int(f.flew); f.minis = strs(f.minis); f.fails = [0, 1, 2].map((i) => int(f.fails[i]));
   d.wars = objs(d.wars).slice(-20); d.recent = strs(d.recent).slice(-5);
   const sp = d.special; sp.open = strs(sp.open, has(SPECIALS)); nums(sp.done, has(SPECIALS)); for (const k of ['card', 'kept']) if (typeof sp[k] !== 'string' || !Object.hasOwn(SPECIALS, sp[k])) sp[k] = null; sp.n = num(sp.n); if (typeof sp.last !== 'string') sp.last = null;
   const k = d.kit; k.sets = [0, 1, 2].map((i) => setOf(k.sets[i])); k.sets[0] ||= setOf({}); k.cur = int(k.cur, 0, 2); if (!k.sets[k.cur]) k.cur = 0;

@@ -9,15 +9,14 @@
  * 开完留下 globalThis.__one：再走一帧（熟手机器人握着方向盘）
  */
 const drive = async ({ place, throws, at, cops = 2, when = 8, seed = 11, zone = '' }) => {
-  const V = __vr, { d } = V.state; V.finishHeist = V.finishEscape = () => {}; d.stat.wins = d.stat.runs = 6; d.seen.escape = 1; d.places[place].wins = d.places[place].runs = 2;
-  await V.go('escape', { run: V.fakeRun(place, { seed, gear: 'fair', stars: 3 }) }); await import('/tools/bots/core.js'); await import('/tools/bots/road.js');
+  const V = __vr; V.finishHeist = V.finishEscape = () => {}; if (V.name !== 'escape') await V.go('escape', { run: V.fakeRun(place, { seed, tier: 3 }) }); await import('/tools/bots/core.js'); await import('/tools/bots/road.js');
   const E = V.cur, v = E.van, body = new __bots.Body(E, { skill: 'good', road: 'good', seed: 7 }), drv = [{ ...__bots.drivers.get('road'), mem: {} }];
-  globalThis.__one = (thr = false) => { const b = body.step(1 / 60, drv); V.input.bot = { ...b, action: thr, tool: false, throw: false }; v.hp = v.maxHp; V.step(1 / 60); for (const a of document.getAnimations()) { const end = a.effect.getComputedTiming().endTime; if (!Number.isFinite(end)) continue; a.pause(); a.__t = (a.__t ?? 0) + 1000 / 60; if (a.__t >= end) a.finish(); else a.currentTime = a.__t; } };
+  let hz = 30; globalThis.__one = (thr = false) => { const b = body.step(1 / hz, drv); V.input.bot = { ...b, action: thr, tool: false, throw: false }; v.hp = v.maxHp; V.step(1 / hz); for (const a of document.getAnimations()) { const end = a.effect.getComputedTiming().endTime; if (!Number.isFinite(end)) continue; a.pause(); a.__t = (a.__t ?? 0) + 1000 / hz; if (a.__t >= end) a.finish(); else a.currentTime = a.__t; } };
   const ok = () => E.t > when && !v.air && (!zone || (E.zoneAt(v.s) === zone && E.zoneAt(v.s + 90) === zone)) && E.police.list.filter((p) => p.mode !== 'wreck' && p.mode !== 'parked' && v.s - p.s > 1 && v.s - p.s < 34).length >= cops;
-  for (let k = 0; !ok() && k < 80 * 60 && !E.over; k++) __one(); const Q = [...throws]; for (let i = 0; i < at * 60; i++) { const go = Q.length && i / 60 >= Q[0] && E.throwCd <= 0; if (go) Q.shift(); __one(!!go); }
+  for (let k = 0; !ok() && k < 80 * 30 && !E.over; k++) __one(); hz = 60; const Q = [...throws]; for (let i = 0; i < at * 60; i++) { const go = Q.length && i / 60 >= Q[0] && E.throwCd <= 0; if (go) Q.shift(); __one(!!go); }
 };
 /** 破门：头一次来的全套演出，停在门扇飞起来的那一下 */
-const bust = async ({ place, at }) => { const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.debug.start({ place, tier: 1, ch: 3, gear: 'fair', seed: 5, first: false }); V.fast(at); };
+const bust = ({ at }) => { const V = __vr; V.finishHeist = V.finishEscape = () => {}; V.fast(at); };
 /** 喂老虎：中了，再嚼一次又中，正在吐六倍 */
 const tiger = async ({ i, at }) => {
   const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.debug.start({ place: 'casino', ch: 6, tier: 3, gear: 'fair', seed: 5, night: 'gen', first: false }); const S = V.cur, C = S.mods.list.find((m) => m.id === 'place/casino'), P = S.player, q = C.list[i], safe = () => { P.inv = 9; };
@@ -28,8 +27,8 @@ const tiger = async ({ i, at }) => {
 const bare = () => { document.getElementById('ui').style.visibility = 'hidden'; };
 
 export const SHOTS = [
-  { id: 'rain', what: '警车贴上来，打开后门撒钱，满街人扑上来抢', run: drive, arg: { place: 'corner', throws: [0, 3.1], at: 4 } },
-  { id: 'bust', what: '面包车倒着撞进银行大门', params: 'intro=1', run: bust, arg: { place: 'savings', at: 2.1 } },
+  { id: 'rain', what: '警车贴上来，打开后门撒钱，满街人扑上来抢', params: 'scene=escape&place=corner&tier=3&seed=11', run: drive, arg: { place: 'corner', throws: [0, 3.1], at: 4 } },
+  { id: 'bust', what: '面包车倒着撞进银行大门', params: 'intro=1&scene=heist&place=savings&ch=3&seed=5', run: bust, arg: { at: 2.1 } },
   { id: 'chase', what: '拿了镇店货，铃响了，抱着往车上跑', scene: 'bank.savings.chase' },
   { id: 'tiger', what: '把刚抢来的钱喂给铁皮老虎，吐回来六倍', run: tiger, arg: { i: 3, at: .7 } },
   { id: 'coin', what: '推着比人还高的金币跑，后面跟着一串保安', scene: 'big.coin.run' },
@@ -37,5 +36,5 @@ export const SHOTS = [
   { id: 'before', what: '老街刚开始的样子：八家店全关着', scene: 'street.1', after: bare },
   { id: 'after', what: '同一条街，钱花下去以后', scene: 'street.5', after: bare },
   { id: 'gear', what: '花钱换行头、改车', page: 'street.gear' },
-  { id: 'night', what: '夜市窄巷里甩警察', run: drive, arg: { place: 'jewel', throws: [0], at: 1, cops: 1 } },
+  { id: 'night', what: '夜市窄巷里甩警察', params: 'scene=escape&place=jewel&tier=3&seed=11', run: drive, arg: { place: 'jewel', throws: [0], at: 1.4, cops: 1 } },
 ];

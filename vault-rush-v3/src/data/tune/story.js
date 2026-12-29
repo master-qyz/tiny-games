@@ -28,11 +28,14 @@ export const FINALE = {
   act2: { every:16, max:4, v:2.0, friend:.15, jack:.3, cling:.25, wave:8, haul:3 }, // 第二幕：几秒来一个、最多几个、一人拖多快、每位街坊加多少、扒车每个慢几成、猫几秒招一下、绞上车几秒
   slow: { pool:.36, nap:{go:1.6,stop:1.2,v:1.9,slips:3}, knock:5, block:.44, chair:11, twin:1.2, lap:18 }, // 笨办法：趟水米/秒、呼噜走停、敲一只猫几秒、空手推配重、搬椅子、双开关间隔、巡逻一圈
   friend: 4,                                 // 店主帮忙从头到尾几秒
-  act3: { top:.82, turn:.85, hurt:.5, heat:.9, heatDown:.12, heatMin:.5, paw:{every:3.2,early:.8,tell:.7,ds:2.4,dx:1.4}, bell:{range:40,hold:3.4,cd:6}, rocket:{max:3,r:30,slip:3} },
+  act3: { top:.82, turn:.85, hurt:.5, heat:.9, heatDown:.12, heatMin:.5, paw:{every:3.2,early:.8,tell:.7,ds:2.4,dx:1.4}, bell:{range:40,hold:3.4,cd:6}, rocket:{max:3,r:30,slip:3},
+    harsh:1.28, ease:.2, hp:150, slap:.18, stay:.12, back:.2, auto:10, wait:5.5, at:[-1.2, 2.5], fly:[5, 13, 19] }, // 警车撞得多重、每失手一次轻多少、车况按多少算、爪子落下/停住/收回几秒、几秒没叫过就自己来一辆、叫了最多等几秒、落点在拖板中心哪边、飞走的初速
+  mini1: { top:.9, turn:.9, hurt:.6, heat:.5, harsh:1.25, hp:130 }, // 借拖车：最快几成、打方向几成、拖板蹭一下算几成伤、警车几成、撞得多重、车况按多少算
+  mini2: { quiet:160, guards:1, every:14, max:3, speed:.92, still:.25, cam:1.1, snap:.6, near:9, hello:3.2 }, // 踩点：安静几秒、响铃后几个保安/几秒一个/最多几个/多快、站住几秒算在擦地、摄像头盯几秒露馅、按几秒拍一张、多近提醒、多近搭话
 };
 export const HOME = { v:1.8, back:1.2, crawl:1, idle:4, hoist:6, hush:2, fair:28, skipAfter:6 }; // 回家：往前开多快、倒车多快、没人动时多快、几秒没动就自己走、绞几秒、安静几秒、庙会几秒、几秒后能跳
 export const LAMP = { dims: 2 };             // 一盏灯最多降几档（每档的数在 lamps.js）
-export const WAR = { ver: 1, keep: 20, close: .01 }; // 短码版本、最多留几封、差多少算平手看用时
+export const WAR = { ver: 1, keep: 20, close: .01, tal: [0, 1, 1, 2, 2, 3] }; // 短码版本、最多留几封、差多少算平手看用时、接战书那晚第 1–6 章每样技能给几级（照 tools/sim/grow.mjs 普通人的等级摊平）
 export const ROADLEN = { trim: .82, chain: .65 };    // 撤离正文段缩到几成；连环劫里几成
 export const TIER = {                        // 二、三档的规矩（2.8 节）
   clerk: { range:4.5, half:.42, v:1.6, pause:2 },              // 押钞员看多远、扇形多宽、走多快、到头背过身几秒

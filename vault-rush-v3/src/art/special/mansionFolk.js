@@ -1,6 +1,6 @@
-// 豪宅里的两个人：董事长（睡衣、睡帽、兔子拖鞋、推在脑门上的眼罩）和老管家（燕尾服、三头烛台）。初稿，等 GPT 定稿。
+// 豪宅里的两个人：董事长（睡衣、睡帽、兔子拖鞋、推在脑门上的眼罩）和老管家（燕尾服、三头烛台）。头、上衣和手上脚上的东西有 GPT 定稿（mansionCast.js），没有的用这里的初稿。
 //   骨架、走路、挥手都用全游戏那一套（art/characters.js），这里只换衣服和脸：先造一个平民，再把蒙皮几何换成自己拼的。
-//   定稿怎么装：头和上衣挂骨骼 head / chest，眼罩、拖鞋、烛台是单独的网格（下面的 maskGeo slipperGeo candleGeo），换几何就行。
+//   头和上衣挂骨骼 head / chest，眼罩、拖鞋、烛台是单独的网格（下面的 maskGeo slipperGeo candleGeo）。
 import * as THREE from 'three';
 import { Kit, box, capsule, cachedGeo, cyl, deform, detail, horn, lathe, soft, sphere, torus, tube } from '../kit.js';
 import { Loft, Ball, skin, decal, ellipse, pad } from '../sculpt.js';
@@ -9,16 +9,18 @@ import { createCharacter } from '../characters.js';
 import { toyMat } from '../materials.js';
 import { toyTier } from '../toyShader.js';
 import { ingot } from './mansion.js';
+import * as FIN from './mansionCast.js';
 
 const hd = { bone: B.head }, h0 = { bone: B.head, ao: 0 }, T = { bone: wTorso }, T0 = { bone: wTorso, ao: 0 }, HP = { bone: B.hips };
-const PJ = '#1f6b4c', PJ2 = '#f2d27a', PINK = '#f2b596', SNOW = '#fdfaf2', COAT = '#23202b', AU = '#ffc23a', PALE = '#ecc7a6';
+const PJ = '#1f6b4c', PJ2 = '#f2d27a', FLESH = '#f2b596', SNOW = '#fdfaf2', COAT = '#23202b', AU = '#ffc23a', PALE = '#ecc7a6';
 
 // ---------------------------------------------------------------- 蒙皮的那一身
 const BODY = {
   chairman(k) {
-    legs(k, { pants: PJ, surf: 'satin', shoeOpt: null, flare: 0.5, r: 0.1, hem: PJ2, bulk: 1.12 });
+    const own = FIN.hasBoss(), PINK = own ? FIN.SKIN : FLESH; legs(k, { pants: PJ, surf: 'satin', shoeOpt: null, flare: 0.5, r: 0.1, hem: PJ2, bulk: 1.12 });
     k.both((q, s) => { const o = { bone: s > 0 ? B.footL : B.footR }; q.add(soft(0.12, 0.07, 0.22, 0.034, 2), PINK, 'vinyl', { x: 0.122 * s, y: 0.05, z: 0.04, ...o }); for (let i = 0; i < 3; i++) q.add(sphere(0.022, 6, 5), PINK, 'vinyl', { x: 0.122 * s + (i - 1) * 0.036, y: 0.04, z: 0.15, ...o }); }); // 光脚丫
     arms(k, { sleeve: PJ, surf: 'satin', glove: PINK, gloveSurf: 'vinyl', cuff: PJ2, r: 0.086, handSize: 0.95 });
+    if (own) { FIN.neck(k, PINK, 0.1); collar(k, PJ2, { r: 0.13, t: 0.045, y: 1.05, surf: 'satin' }); return void FIN.boss(k); }
     const S = torsoSurf({ w: 0.52, d: 0.36, belly: 0.17, waist: 1.08, y0: 0.54 });
     skin(k, S, PJ, 'satin', { na: 26, nv: 13, ...T, zones: [{ a: [-0.022, 0.022], v: [0, 1], c: PJ2 }, { a: [-0.1, 0.1], v: [S.vy(0.7), S.vy(0.79)], c: PINK, s: 'vinyl' }] }); // 肚子把一颗扣子绷开了
     for (const y of [0.63, 0.86, 0.94]) k.add(decal(S, 0.05, S.vy(y), ellipse(0.02, 0.02, 10), { t: 0.01, h: 0.01 }), AU, 'gold', T0);
@@ -44,6 +46,7 @@ const BODY = {
     skin(k, S, COAT, 'cloth', { na: 26, nv: 12, v0: 0.02, v1: S.vy(1.045), h: 0.016, ...T, zones: [{ a: [-0.3, 0.3], v: [0, S.vy(0.8)], c: null }, { a: [-0.42, 0.42], v: [S.vy(0.8), S.vy(0.96)], c: null }, { a: [-0.24, 0.24], v: [S.vy(0.96), 1], c: null }] });
     for (const s of [1, -1]) { k.add(deform(box(0.17, 0.46, 0.03, 0.01), (p) => { p.x *= 0.62 + (p.y + 0.23) * 0.85; p.z -= (0.23 - p.y) * 0.16; }), COAT, 'cloth', { x: 0.09 * s, y: 0.42, z: -0.15, rx: -0.05, ...HP }); k.add(sphere(0.014, 6, 5), AU, 'gold', { x: 0.075 * s, y: 0.65, z: -0.165, ...HP }); k.add(sphere(0.013, 6, 5), AU, 'gold', { x: 0.09 * s, y: 0.74, z: 0.147, bone: B.chest }); } // 燕尾
     collar(k, SNOW, { r: 0.1, t: 0.032, y: 1.06 }); for (const s of [1, -1]) k.add(deform(soft(0.095, 0.075, 0.035, 0.015, 2), (p) => { p.y *= 0.55 + Math.abs(p.x * s + 0.047) * 6; }), '#17141c', 'satin', { x: 0.053 * s, y: 1.02, z: 0.135, rx: -0.2, ...T0 }); k.add(sphere(0.02, 8, 6), '#17141c', 'satin', { y: 1.02, z: 0.15, ...T0 });
+    if (FIN.hasButler()) { FIN.neck(k, FIN.PALE, 0.07); return void FIN.butler(k); }
     // 长脸，眼皮耷拉，下巴抬着；头顶光光的，两边各一撮白毛
     const M = humanHead(k, PALE, { jaw: 0.2, rx: 0.252, rosy: '#dba48a' }); eyes(k, M, { a: 0.36, el: 0.06, rx: 0.042, ry: 0.05, white: '#fffdf6', iris: '#5a6470', pupil: 0.6, lid: '#caa084' });
     k.both((q, s) => { q.add(decal(M, 0.37 * s, Ball.el(0.15), pad(0.1, 0.05, 0.02), { t: 0.016, dome: 0.008, rot: 0.1 * s }), PALE, 'vinyl', { bone: B.eyes, ao: 0, k: 0.92 }); for (const [x, y, z, r] of [[0.255, 0.06, 0, 0.075], [0.285, 0.1, -0.05, 0.06], [0.25, 0.0, -0.09, 0.075]]) q.add(sphere(r, 8, 6), SNOW, 'fur', { x: x * s, y: HY + y, z, ...hd }); });
@@ -59,14 +62,16 @@ function bodyGeo(kind) {
 
 // ---------------------------------------------------------------- 挂在骨头上的几件（普通网格，跟着合批走）
 /** 绸眼罩，原点在脑门上：绕 x 转下来就盖住眼睛 */
-export const maskGeo = () => cachedGeo('mf_mask', (k) => { for (const s of [1, -1]) k.add(deform(soft(0.2, 0.115, 0.04, 0.02, 2), (p) => { p.z -= p.x * p.x * 1.6; }), '#6a2a86', 'satin', { x: 0.1 * s, z: 0.31, ry: 0.32 * s }); k.add(torus(0.315, 0.014, 4, 22), AU, 'satin', { rx: H, sy: 0.93 }); });
+export const maskGeo = () => cachedGeo('mf_mask', (k) => { if (FIN.mask(k)) return; for (const s of [1, -1]) k.add(deform(soft(0.2, 0.115, 0.04, 0.02, 2), (p) => { p.z -= p.x * p.x * 1.6; }), '#6a2a86', 'satin', { x: 0.1 * s, z: 0.31, ry: 0.32 * s }); k.add(torus(0.315, 0.014, 4, 22), AU, 'satin', { rx: H, sy: 0.93 }); });
 /** 兔子拖鞋，原点在脚底：长耳朵往后倒，红鼻头。飞出去也是它 */
-export const slipperGeo = () => cachedGeo('mf_slipper', (k) => {
+export const slipperGeo = (side = 1) => cachedGeo('mf_slipper' + side, (k) => {
+  if (FIN.slipper(k, side)) return;
   k.add(soft(0.19, 0.05, 0.36, 0.024, 2), '#e8a6b4', 'rubber', { y: 0.025, z: 0.05 }); k.add(new THREE.SphereGeometry(0.115, 12, 8), SNOW, 'fur', { y: 0.075, z: 0.13, sy: 0.8, sz: 1.05 }); k.add(torus(0.075, 0.032, 6, 14), SNOW, 'fur', { y: 0.09, z: -0.02, rx: H, sy: 1.2 });
   for (const s of [1, -1]) { k.add(capsule(0.03, 0.15, 3, 7), SNOW, 'fur', { x: 0.05 * s, y: 0.2, z: 0.09, rx: -0.5, rz: -0.25 * s }); k.add(capsule(0.014, 0.11, 2, 6), '#ff9eac', 'velvet', { x: 0.052 * s, y: 0.205, z: 0.112, rx: -0.5, rz: -0.25 * s, ao: 0 }); k.add(sphere(0.016, 7, 5), INK, 'gloss', { x: 0.045 * s, y: 0.125, z: 0.225, ao: 0 }); } k.add(sphere(0.02, 7, 5), '#e8455a', 'gloss', { y: 0.09, z: 0.25, ao: 0 });
 });
 /** 三头烛台，原点在手心 */
 export const candleGeo = () => cachedGeo('mf_candle', (k) => {
+  if (FIN.candle(k)) return;
   k.add(cyl(0.08, 0.1, 0.03, 12, 0.006), AU, 'gold', { y: -0.09 }); k.add(lathe([[0.024, -0.08], [0.018, 0.0], [0.03, 0.07], [0.016, 0.14], [0.022, 0.2]], 8, 0), AU, 'gold'); k.add(tube([[-0.16, 0.24, 0], [-0.12, 0.15, 0], [0, 0.17, 0], [0.12, 0.15, 0], [0.16, 0.24, 0]], 0.014, 12, 5), AU, 'gold');
   for (const [x, y] of [[-0.16, 0.25], [0, 0.22], [0.16, 0.25]]) { k.add(cyl(0.034, 0.024, 0.02, 8, 0), AU, 'gold', { x, y }); k.add(cyl(0.02, 0.02, 0.11, 7, 0), CREAM, 'satin', { x, y: y + 0.06 }); k.add(sphere(0.022, 6, 5), '#ffd070', 'glow', { x, y: y + 0.145, sy: 1.8, ao: 0 }); }
 });
@@ -80,6 +85,8 @@ function dress(kind, scale) {
   ch.body.scale.set(...scale); const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt); tilt.add(ch.root); root.name = kind; return { ch, root, tilt, bones: ch.mesh.skeleton.bones };
 }
 
+/** 他平躺在床上时鼻尖的高度 */
+export const noseY = () => (FIN.hasBoss() ? FIN.HEAD.nose : 1.17);
 /** 胯离地多高：躺着、坐着都绕它转 */
 export const HIP = 0.57;
 /**
@@ -88,8 +95,8 @@ export const HIP = 0.57;
  *   mask 眼罩拉下来几成 · gape 嘴张多大 · slip[0|1] 两只拖鞋（藏起来就是光脚）
  */
 export function makeChairman() {
-  const { ch, root, tilt, bones } = dress('chairman', [1.02, 1.0, 1.02]), foot = (n, s) => hang(bones[n], slipperGeo(), 0.007 * s, -REST[n][1] + 0.002, 0.01);
-  const mask = hang(bones[B.head], maskGeo(), 0, 0.31, 0), mouth = hang(bones[B.head], mouthGeo(), 0, 0.31 - 0.165, 0.285), slip = [foot(B.footL, 1), foot(B.footR, -1)]; mouth.castShadow = false;
+  const { ch, root, tilt, bones } = dress('chairman', [1.02, 1.0, 1.02]), ball = FIN.hasBoss() ? FIN.HEAD.ball : [0, 0.31, 0], lips = FIN.hasBoss() ? FIN.HEAD.mouth : [0, 0.31 - 0.165, 0.285], foot = (n, s) => hang(bones[n], slipperGeo(s), 0.007 * s, -REST[n][1] + 0.002, 0.01);
+  const mask = hang(bones[B.head], maskGeo(), ...ball), mouth = hang(bones[B.head], mouthGeo(), ...lips), slip = [foot(B.footL, 1), foot(B.footR, -1)]; mouth.castShadow = false;
   const me = { ...ch, root, tilt, bones, slip, rx: 0, turn: 0, at: { x: 0, y: HIP, z: 0 }, pose: null, hop: 0, mask: 0, gape: 0, shut: false, height: 1.72,
     animate(dt, st) {
       ch.animate(dt, me.pose ? { ...st, pose: me.pose, sit: false } : st); tilt.position.set(me.at.x, me.at.y, me.at.z); tilt.rotation.x = me.rx; ch.root.rotation.y = me.turn; ch.root.position.y = -HIP + me.hop * Math.abs(Math.sin(st.t || 0)) * 0.14;

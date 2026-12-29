@@ -18,7 +18,7 @@ export default {
     c.at({ x: -.5, y: 1.4, z: Z }, () => { c.add(cyl(.08, .08, .15, 11, 0), '#3f8a7a', 'satin', { y: .075, ...NO }); c.add(sphere(.03, 6, 4), GOLD, 'gold', { x: .02, y: .155, z: .01, ...NO }); }); for (const [ry, y, col] of [[.2, 0, CREAM], [-.15, .03, '#c9503a']]) c.add(box(.34, .03, .24, 0), col, 'matte', { x: 0, y: 1.415 + y, z: Z - .04, ry, ...NO });
     c.add(soft(.5, .05, .34, .02), WOOD, 'wood', { x: 0, y: .018, z: Z + .34, ...NO }); placard(c, -.86, .42, .5, 'pianofree', L('随便弹', 'PLAY ME'), { w: .56, h: .26, y: .62, bg: '#f3dfae', fg: INK, size: .66 });
   },
-  movers: () => ['keyA', 'keyB', 'keyC'].map((key, i) => ({ key: 'piano' + key, at: [K[key][0], K[key][1], K[key][2] + Z], make: (k) => into(k, '', { geo: relicPartC('piano', key) }), tick: tick(key, i) })),
+  movers: () => ['keyA', 'keyB', 'keyC'].map((key, i) => ({ key: 'piano' + key, at: [K[key][0], K[key][1], K[key][2] + Z], make: (k) => k.add(box(.096, .145, .254, .008), '#f0ca8c', 'lit', { x: [.058, -.041, -.076][i], y: -.1155, z: .122, ao: 0 }), /* 会动的不吃街上烘好的暖光，和旁边不动的键一比发灰：自己带一点亮 */ tick: tick(key, i) })),
   glow: () => [{ x: .52, y: 1.55, z: Z, color: '#ffc870', r: .9, pool: 1.9 }],
   /** 点它：S 是老街场景 */
   poke(S) {

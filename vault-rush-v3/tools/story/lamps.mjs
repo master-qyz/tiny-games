@@ -42,8 +42,9 @@ export default [
     }),
   },
   {
-    id: 'lamp-dim', run: guard(3, async (c) => { // 连着没成：1、2、2；被抓那晚也一样；盘上记着
+    id: 'lamp-dim', draw: true, run: guard(3, async (c) => { // 连着没成：1、2、2；被抓那晚也一样；盘上记着
       const got = []; for (const o of [{}, { how: 'bust' }, {}]) { const r = await night(c, 'crew', false, o); got.push(r); } c.ok(got.map((r) => r.dim).join() === '1,2,2', `降档 ${got.map((r) => r.dim).join('、')}，最多两档`); c.ok(got.every((r) => r.same && r.got >= 0), '三晚都没少东西、没倒扣钱'); c.ok(got.every((r) => r.disk === r.dim), `盘上记着 ${got.map((r) => r.disk).join('、')}`);
+      const seen = await c.page.evaluate(() => globalThis.__lp.settle({ stop: { id: 'lampmiss', t: 2 } })); c.ok(seen.at(-1) === 'lampmiss', `回街先看一眼布告栏，说下次要几个：${seen.join(' ')}`); await c.shot('miss-2s');
       const w = await night(c, 'crew', true); c.ok(w.lit, `降到第二档以后做到「${w.chip}」，亮了`);
     }),
   },

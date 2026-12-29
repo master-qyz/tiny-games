@@ -117,7 +117,7 @@ export const HEADLINES = [
   E('stars', 4, 'road', (f) => f.ok && f.stars >= 4, ['通缉星{n}颗，有人在集', '{n} Wanted Stars: Somebody Is Collecting Them'], ['集满五颗能换什么，警方没说。', 'Police would not say what you get for five.'], { n: 'stars' }),
   E('dent', 4, 'van', (f) => f.ok && f.dent <= .4, ['车先到家，车门后来才到', 'Van Gets Home, Door Follows Later'], ['保险公司挂了电话。', 'The insurance company hung up.']),
   E('best', 4, 'cash', (f) => f.ok && f.best, ['{b}打破{p}纪录，上一位也是它', '{b} Broke {p} Record, Also Its Own'], ['颁奖取消了，奖杯不见了。', 'The ceremony was canceled. The trophy is missing.']),
-  E('job', 4, 'bow', (f) => f.ok && f.job, ['说到做到，{b}收下奖金', '{b} Said So, Did So, Got Paid So'], ['客户很满意，就是不肯说自己是谁。', 'The client is delighted and will not say who he is.']),
+  E('job', 4, 'bow', (f) => f.ok && f.job?.ok, ['说到做到，{b}收下奖金', '{b} Said So, Did So, Got Paid So'], ['客户很满意，就是不肯说自己是谁。', 'The client is delighted and will not say who he is.']),
   E('e.dark', 4, 'hush', night('blackout'), ['停电十秒，柜子轻了不少', 'Ten Dark Seconds, Much Lighter Shelves'], ['后来电回来了，别的没回来。', 'The power came back. Nothing else did.']),
   E('e.wet', 4, 'bow', night('sprinkler'), ['喷淋开了，保安学会了滑冰', 'Sprinklers On, Guards Learn to Skate'], ['姿势都不错，就是停不下来。', 'Good form, all of them. Stopping needs work.']),
   E('e.truck', 4, 'cash', night('armored'), ['运钞车送货上门，送错了门', 'Armored Truck Delivers to the Wrong Van'], ['司机说有人签收，签的是个爪印。', 'The driver has a signature. It is a paw print.']),

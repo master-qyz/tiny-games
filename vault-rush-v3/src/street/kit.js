@@ -55,7 +55,10 @@ export function pot(c, x, z, { s = 1, kind = 0, col = '#c4623c', dead = false, y
 }
 /** 花坛 */
 export function planter(c, x, z, w, ry = 0, dead = false) {
-  c.at({ x, z, ry }, () => { c.add(box(w, 0.4, 0.62, 0.04), dead ? '#8a8078' : '#d9b98c', 'matte', { y: 0.2, d: LY.stucco }); c.add(box(w + 0.08, 0.08, 0.7, 0.02), dead ? '#9a9288' : CREAM, 'satin', { y: 0.42, cast: false }); c.add(box(w - 0.12, 0.05, 0.5, 0), '#6a4a38', 'matte', { y: 0.45, d: 0, cast: false });
+  c.at({ x, z, ry }, () => {
+    if (geoOf('decor_flowerbed')) { // 定稿只取那只石槽，颜色照这条街的浅石头走；槽里的灌木是锥子、背后一块空牌子，不要，花照旧这里种
+      tinted(c, 'decor_flowerbed', { geo: without('decor_flowerbed', 'body', 'trough', (b) => b[3] > 0.41), sx: (w + 0.08) / 1.7, sy: 1.14, sz: 1.15, cast: false }, [(r, g, b_, q) => q > 0.7 && r > 0.3, dead ? '#8a8078' : '#d9b98c', 0.76, LY.stucco], [(r) => r > 0.3, dead ? '#9a9288' : CREAM, 0.94], [() => true, '#6a4a38', 0.087]); castBox(c, -w / 2, w / 2, 0.02, 0.4, -0.3, 0.3);
+    } else { c.add(box(w, 0.4, 0.62, 0.04), dead ? '#8a8078' : '#d9b98c', 'matte', { y: 0.2, d: LY.stucco }); c.add(box(w + 0.08, 0.08, 0.7, 0.02), dead ? '#9a9288' : CREAM, 'satin', { y: 0.42, cast: false }); c.add(box(w - 0.12, 0.05, 0.5, 0), '#6a4a38', 'matte', { y: 0.45, d: 0, cast: false }); }
     const r = makeRng(Math.round(x * 31 + z * 17) + 900), n = Math.round(w / 0.3); for (let i = 0; i < n; i++) { const X = -w / 2 + 0.2 + ((w - 0.4) * i) / (n - 1); if (dead) { if (r() < 0.55) c.add(tube([[X, 0.45, 0], [X + 0.05, 0.62, 0.03], [X - 0.05 + r() * 0.1, 0.78, 0.1]], 0.014, 3, 4), '#8f7f5a', 'matte', { d: 0 }); continue; } c.add(ball(0.2 + r() * 0.07, 1), r() < 0.5 ? LEAF : '#4a8548', 'matte', { x: X, y: 0.57, z: (r() - 0.5) * 0.14, sy: 0.85, d: 0 }); for (let j = 0; j < 3; j++) c.add(ball(0.055), r.pick(['#ff7a5a', '#ffd45e', '#fff3d8', '#ff9ab0']), 'matte', { x: X + (r() - 0.5) * 0.3, y: 0.72 + r() * 0.06, z: 0.04 + r() * 0.14, d: 0 }); } });
 }
 /** 条纹雨棚：贴墙 z，伸出 d，下垂花边 */
@@ -75,7 +78,7 @@ export function aged(c, fn, k = 0.62, dust = '#a39a8c') { const C = c.k.col, P =
 let SLAT = null; const SHADE = new THREE.Color();
 function slats() {
   const g = without('street_shutter', 'curtain', 'slats', (b) => b[1] - b[0] < 1.6); if (!g || SLAT?.from === g) return g && SLAT; const { position: P, normal: N, color: C } = g.attributes, at = new Map(), idx = [...g.index.array].map((v) => at.get(v) ?? (at.set(v, at.size), at.size - 1)), src = [...at.keys()], q = new THREE.BufferGeometry(), pick = (A) => new THREE.Float32BufferAttribute(src.flatMap((v) => [A.getX(v), A.getY(v), A.getZ(v)]), 3);
-  q.setAttribute('position', pick(P)); q.setAttribute('normal', pick(N)); q.setIndex(idx); return (SLAT = { from: g, geo: q, uv: src.map((v) => [P.getX(v) / 1.7 + 0.5, (-0.36 - P.getY(v)) / 1.84]), k: src.map((v) => (P.getY(v) < -2 ? 0.6 : Math.min(1, (0.3 * C.getX(v) + 0.6 * C.getY(v) + 0.1 * C.getZ(v)) / 0.36))) });
+  q.setAttribute('position', pick(P)); q.setAttribute('normal', pick(N)); q.setIndex(idx); return (SLAT = { from: g, geo: q, uv: src.map((v) => [P.getX(v) / 1.7 + 0.5, (-0.36 - P.getY(v)) / 1.84]), k: src.map((v) => (P.getY(v) < -2 ? 0.75 : 0.4 + 0.7 * Math.min(1, (0.3 * C.getX(v) + 0.6 * C.getY(v) + 0.1 * C.getZ(v)) / 0.36))) });
 }
 /** 卷帘门。mark：红漆大字；note：[字条上的话]；open 拉起来几成（0 关死） */
 export function shutter(c, x, w, h, z, { col = '#9aa29a', mark = false, y = 0, note = null, open = 0, stripe = null } = {}) {

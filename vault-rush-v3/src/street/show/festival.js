@@ -18,16 +18,16 @@ import { glide } from './home/cam.js';
 import './home/home.css';
 
 const PI = Math.PI, H = PI / 2, [CX, CZ] = FIXED.cat.at, hyp = Math.hypot, ROAD = 12.4;
-/** 龙走的一圈，沿路网，绕着猫座；花车、龙船停在马路哪儿（中间留给牌坊，别挡猫） */
-const RING = ['n9', 'n7', 'n5', 'n4', 'n3', 'n1', 'w2', 'w4', 'w5', 'c4', 's1', 's2', 'm5', 'm7', 'm8', 'n7', 'n9'], STOP = { float: 10.4, boat: -5.4, band: 10.4 }, IN = -21;
+/** 龙走的一圈，沿路网，绕着猫座，从东边迎着镜头过来；花车、龙船停在马路哪儿（中间留给牌坊，别挡猫） */
+const RING = ['n9', 'n7', 'm8', 'm7', 'm5', 's2', 's1', 'c4', 'w5', 'w4', 'w2', 'n1', 'n3', 'n4', 'n5', 'n7', 'n9'], STOP = { float: 10.4, boat: -5.4, band: 10.4 }, IN = -21;
 /** 烟花升到哪几处 [x, y, z]，颜色一对一对来 */
 const SKY = [[-3, 13.5, -13], [7, 14.8, -14], [1.5, 16.4, -15], [12.5, 13, -13], [-8.5, 14.6, -12]], HUE = [['#ffd56a', '#ff7a3c'], ['#ff6a5a', '#ffe9b0'], ['#7fe8d0', '#fff3c8'], ['#ff9ec2', '#ffd56a'], ['#9fc4ff', '#fff0c0']];
 /** 镜头：跟龙头的机位每帧改 look；其余是固定的 */
 export const VIEW = {
-  dragon: { yaw: .5, pitch: .24, fov: 32, look: [0, 1.5, 0], w: 10.5, h: 6.4, tall: { fov: 42, w: 6.6, h: 8 } },
+  dragon: { yaw: .42, pitch: .25, fov: 42, look: [0, 1.5, 0], w: 12.5, h: 7.4, tall: { fov: 52, w: 7, h: 9 } },
   road:   { yaw: .34, pitch: .17, fov: 32, look: [4, 2.3, 9.5], w: 21, h: 9, tall: { fov: 46, w: 11, h: 13 } },
-  dance:  { yaw: .34, pitch: .15, fov: 30, look: [0, 1.6, 3.5], w: 8.5, h: 5.2, tall: { fov: 42, w: 5.6, h: 7 } },
-  sky:    { yaw: .36, pitch: .03, fov: 40, look: [CX, 6.9, CZ], w: 18, h: 15.5, tall: { fov: 52, w: 12, h: 19 } },
+  dance:  { yaw: .16, pitch: .12, fov: 56, look: [0, 1.5, 3.5], w: 7.4, h: 4.7, tall: { fov: 66, w: 4.4, h: 7 } }, // 广角站近：再往后退就撞上路灯和停着的花车了
+  sky:    { yaw: .36, pitch: .03, fov: 40, look: [CX, 6.9, CZ], w: 18, h: 15.5, tall: { yaw: .54, fov: 52, w: 12, h: 19 } },
   wide:   { yaw: .56, pitch: .27, fov: 32, look: [3.4, 3.2, 1.2], w: 31, h: 17, tall: { fov: 46, w: 15, h: 21 } },
   me:     { yaw: .5, pitch: .26, fov: 32, look: [0, 1.5, 0], w: 12.5, h: 7.6, tall: { fov: 42, w: 7.2, h: 9 } },
 };
@@ -47,6 +47,8 @@ export const poleGeo = () => cachedGeo('fest_pole', (k) => { k.add(cyl(.035, .03
 export function soften(pts, r = .9) {
   const out = []; const n = pts.length - 1; for (let i = 0; i < n; i++) { const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], la = hyp(a[0] - p[0], a[1] - p[1]) || 1, lb = hyp(b[0] - p[0], b[1] - p[1]) || 1, ra = Math.min(r, la * .48), rb = Math.min(r, lb * .48), A = [p[0] + (a[0] - p[0]) / la * ra, p[1] + (a[1] - p[1]) / la * ra], B = [p[0] + (b[0] - p[0]) / lb * rb, p[1] + (b[1] - p[1]) / lb * rb]; for (let q = 0; q <= 4; q++) { const t = q / 4, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * p[0] + t * t * B[0], u * u * A[1] + 2 * u * t * p[1] + t * t * B[1]]); } } out.push(out[0].slice()); return out;
 }
+/** 守着摊子、踩着梯子的，不拉去舞龙 */
+const STALL = new Set(['grill', 'hawk', 'wind', 'ladder', 'flag', 'guard', 'serve']);
 /** 街上几个人：按画质 */
 export const headcount = (tier) => FAIR.folk[clamp(tier | 0, 0, 3)];
 
@@ -68,14 +70,14 @@ export class Festival {
   }
   /** 街上的人谁干什么：舞龙的、跳扇子舞的、马路牙子上看热闹的、猫边上的。别的人照旧守着自己的岗位 */
   roles() {
-    const { folk } = this.S, keep = new Set(['player', 'bean', 'rabbit', 'bear', 'raccoon', 'hacker', 'driver', 'parrot', 'goose']), named = (p) => p.named || keep.has(p.id), walkers = folk.people.filter((p) => !p.gone && !p.spec.ghost && !p.e.y && !p.e.seat && !keep.has(p.id) && !named(p)); const n = FAIR.dragon[clamp(this.tier, 0, 3)], pick = (f) => { const i = walkers.findIndex(f); return i < 0 ? null : walkers.splice(i, 1)[0]; };
-    const grown = (p) => !p.e.look.includes(':kid'), long = folk.find('long'); this.fans = folk.people.filter((p) => p.e.act === 'fandance' && !p.e.y).slice(0, 5); for (const p of this.fans) { const i = walkers.indexOf(p); if (i >= 0) walkers.splice(i, 1); }
+    const { folk } = this.S, keep = new Set(['player', 'bean', 'rabbit', 'bear', 'raccoon', 'hacker', 'driver', 'parrot', 'goose']), named = (p) => p.named || keep.has(p.id), free = (p) => (p.e.loop || /^(queue|tour|line|snack|club)/.test(p.id) ? 0 : 1), walkers = folk.people.filter((p) => !p.gone && !p.spec.ghost && !p.e.y && !p.e.seat && !keep.has(p.id) && !named(p) && !STALL.has(p.e.act)).sort((a, b) => free(a) - free(b)); const n = FAIR.dragon[clamp(this.tier, 0, 3)], pick = (f) => { const i = walkers.findIndex(f); return i < 0 ? null : walkers.splice(i, 1)[0]; };
+    const grown = (p) => !p.e.look.includes(':kid'), long = folk.find('long'), { x, z } = this.floor(), at = (p) => p.e.act === 'fandance' && !p.e.y && hyp(p.e.x - x, p.e.z - z) < 2.4; this.stage = [x, z]; this.fans = folk.people.filter(at).slice(0, 5); for (const p of this.fans) { const i = walkers.indexOf(p); if (i >= 0) walkers.splice(i, 1); } const five = clamp(walkers.length - n + 1, 2, 5); while (this.fans.length < five) { const p = pick((q) => /auntie|mum/.test(q.e.look)); if (!p) break; this.fans.push(p); } // 先挑跳舞的，舞龙的再从剩下的里挑；人少的画质档，跳舞的让一让
     this.men = long && !(long.e.y > 1) ? [long] : []; while (this.men.length < n) { const p = pick((q) => q.e.look.includes('lion')) || pick((q) => q.e.look.includes('student') || q.e.look.includes('milk')) || pick(grown); if (!p) break; this.men.push(p); }
-    if (this.fans.length < 3) while (this.fans.length < 5) { const p = pick((q) => /auntie|mum/.test(q.e.look)); if (!p) break; this.fans.push(p); } this.crowd = walkers.filter((p) => p.e.loop || /^(queue|tour|line|snack)/.test(p.id)).slice(0, 12);
-    const { x, z } = this.floor(); this.stage = [x, z]; this.fans.forEach((p, i) => { if (p.e.act === 'fandance' && p.home0) return; folk.place(p, x + [-0, -1.05, 1.05, -.55, .55][i], z + [1, .3, .3, -.6, -.6][i], .2); p.act('fandance', null); folk.wield(p.id, 'fans'); });
+    this.crowd = walkers.filter((p) => p.e.loop || /^(queue|tour|line|snack)/.test(p.id)).slice(0, 12);
+    this.fans.forEach((p, i) => { if (at(p) && p.home0) return; folk.place(p, x + [-0, -1.05, 1.05, -.55, .55][i], z + [1, .3, .3, -.6, -.6][i], .2); p.act('fandance', null); });
     this.crowd.forEach((p, i) => { const q = this.kerb(i); folk.place(p, q[0], q[1], q[2]); p.act(['cheer', 'clap', 'wave', 'photo'][i % 4], null); }); this.men.forEach((p) => { p.done(); p.rest(); p.home0 = false; p.turn = null; p.act('dragonstep', null); });
     const by = [[CX - 3.1, CZ + 2.1], [CX + 3.3, CZ + 1.6], [CX - 3.5, CZ + .4], [CX + 3.2, CZ + 2.7]]; ['rabbit', 'bear', 'raccoon', 'driver'].forEach((id, i) => { const p = folk.find(id), q = by[i]; if (!p) return; folk.place(p, q[0], q[1], .4 - i * .1); p.act(i & 1 ? 'clap' : 'cheer', null); });
-    const me = folk.find('player'); if (me && this.lead !== false) { folk.place(me, CX + 1.2, CZ + 3.55, .45); me.act('wave', 3); } folk.near(['player', 'long', 'bean', 'rabbit', ...this.fans.slice(0, 3).map((p) => p.id), 'wang']); this.skip = new Set([...this.men, ...this.fans, ...this.crowd].map((p) => p.id));
+    const me = folk.find('player'); if (me && this.lead !== false) { folk.place(me, CX + 1.2, CZ + 3.55, .45); me.act('wave', 3); } folk.near([...this.fans.map((p) => p.id), 'player', 'long', 'bean', 'rabbit', 'wang']); for (const p of this.fans) { folk.warm(p.id, 'fans'); folk.wield(p.id, 'fans'); } /* 扇子只有近身的细模型看得见，名额先给跳舞的 */ this.skip = new Set([...this.men, ...this.fans, ...this.crowd].map((p) => p.id));
   }
   /** 跳扇子舞的那块空地：广场上有舞场就在舞场，没有就找一处空的 */
   floor() {
@@ -84,12 +86,12 @@ export class Festival {
   /** 看热闹的第 i 个站哪：牌坊两边的马路牙子上，脸朝马路 */
   kerb(i) { const x = i & 1 ? 6.4 + (i >> 1) * .95 : -1.7 - (i >> 1) * .95; return [x, 10.95 + (i % 3) * .14, (i & 1 ? -.25 : .25) + (i % 5) * .06]; }
   /** 开场。list 时间表（PLAN 里的）；loop 一轮一轮放；cam 镜头跟着排 */
-  start({ list = PLAN.loop, secs = FAIR.loop, loop = true, cam = true } = {}) { this.list = list; this.secs = secs; this.again = loop; this.auto = cam; this.on = true; this.t = 0; this.step = 0; this.s = this.track.len * .52; this.cat = .4; this.fresh = true; this.cars = {}; const { audio } = this.S; audio?.music?.('hub', 1); audio?.layers?.('hub', [1, 1]); audio?.loop?.('drums', .5); this.root.visible = true; this.roles(); this.pose(0); return this; }
+  start({ list = PLAN.loop, secs = FAIR.loop, loop = true, cam = true } = {}) { this.list = list; this.secs = secs; this.again = loop; this.auto = cam; this.on = true; this.t = 0; this.step = 0; this.s = this.track.len * .15; this.cat = .4; this.fresh = true; this.cars = {}; const { audio } = this.S; audio?.music?.('hub', 1); audio?.layers?.('hub', [1, 1]); audio?.loop?.('drums', .5); this.root.visible = true; this.roles(); this.pose(0); return this; }
   /** 镜头换到哪一样 */
   look(name, now = false) { this.view = name; this.held = 0; if (!this.auto || this.free) return; if (name === 'dragon') { this.aim(); glide(this.S.cam, this.shot, 0, now || this.S.cam.still ? 0 : 3); } else this.S.cam.to(VIEW[name], now ? 0 : name === 'wide' || name === 'sky' ? 1.5 : .9); }
   cue(name) {
     const { folk, audio } = this.S; if (name === 'float' || name === 'boat') { const id = name === 'float' && !this.rigs.float ? 'band' : name, r = this.rigs[id]; if (r && !this.cars[id]) { r.root.visible = true; r.root.position.x = IN - (name === 'boat' ? 4 : 0); this.cars[id] = { r, to: STOP[id] }; audio?.play(id === 'boat' ? 'crowd' : 'engineStart', { vol: .5 }); } if (this.floats().length && this.view !== 'road') this.look('road', this.fresh); this.fresh = false; return; }
-    if (name === 'dance') { for (const p of this.fans) p.act('fandance', null); VIEW.dance.look[0] = this.stage[0]; VIEW.dance.look[2] = this.stage[1]; } if (name === 'sky') { folk.crowd('lookup', { secs: 3.4, but: [...this.skip, 'player'] }); for (let i = 0; i < 2; i++) this.boom(i); } if (name === 'wide') folk.crowd('cheer', { secs: 2.6, but: [...this.men, ...this.fans].map((p) => p.id) }); this.look(name, this.fresh); this.fresh = false;
+    if (name === 'dance') { for (const p of this.fans) { p.act('fandance', null); folk.wield(p.id, 'fans'); } VIEW.dance.look[0] = this.stage[0]; VIEW.dance.look[2] = this.stage[1]; } if (name === 'sky') { folk.crowd('lookup', { secs: 3.4, but: [...this.skip, 'player'] }); for (let i = 0; i < 2; i++) this.boom(i); } if (name === 'wide') folk.crowd('cheer', { secs: 2.6, but: [...this.men, ...this.fans].map((p) => p.id) }); this.look(name, this.fresh); this.fresh = false;
   }
   /** 放一朵：第 i 处天上；给 at 就从那儿的地上窜起来 */
   boom(i = Math.floor(this.rnd() * SKY.length), at = null) {
@@ -101,7 +103,7 @@ export class Festival {
   /** 猫招一下，天上开一朵 */
   wave(dt) { const P = this.S.town.plinth; if (!P?.paw) return; this.cat += dt; const u = this.cat / 1.15; if (u < 1) P.paw(u); else if (!this.idle) { this.idle = true; P.paw(null); P.paw(0); } if (u > .55 && !this.fired) { this.fired = true; this.boom(this.shots = ((this.shots ?? -1) + 1) % SKY.length); } if (this.cat > FAIR.paw) { this.cat = 0; this.idle = this.fired = false; } }
   /** 跟龙头 */
-  aim() { const p = this.track.at(this.s - .6, T); const look = this.shot.look; look[0] = clamp(p.x, -5, 12); look[1] = 1.6; look[2] = clamp(p.z, -4, 8); this.shot.yaw = .5; }
+  aim() { const p = this.track.at(this.s - 1.6, T), look = this.shot.look; look[0] = clamp(p.x, -4, 11); look[1] = 1.7; look[2] = clamp(p.z, -2, 6.4); }
   /** 龙：头一个举龙头，后面一人一节 */
   pose(dt) {
     const n = this.men.length, g = FAIR.gap, y = (i) => .12 + Math.max(0, Math.sin(this.t * 3.4 - i * .8)) * .3, put = (i, back = 0) => { const s = this.s - i * g - back, p = this.track.at(s, T); P0.set(p.x, y(i), p.z); E.set((y(i + 1) - y(i - 1)) * .5, this.track.yaw(s), Math.sin(this.t * 3.4 - i * .8) * .12); Q.setFromEuler(E); return M.compose(P0, Q, ONE); };

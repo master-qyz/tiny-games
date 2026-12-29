@@ -20,9 +20,10 @@ export class Squad {
   /** 守侧窗的从街上包抄、翻窗进来：从安保门跑过去会和玩家走同一条路，擦肩而过却不理人，很怪 */
   _street(E) { const G = this.S.grid; let k = 1.5; while (k < 9 && G.isYard(E.x + E.nx * (k + 0.5), E.z + E.nz * (k + 0.5))) k += 0.5; k -= 1; return { x: E.x + E.nx * k - E.tx * 0.6, z: E.z + E.nz * k - E.tz * 0.6, s: 0, want: 1, in: E.in }; }
   /**
-   * 路断了：一个去守还开着的出口，一个追人，加起来两个。exit 为 null 就是没断成，没有口要守，两个都追。
+   * 路断了：一个去守还开着的出口，一个追人，平常加起来两个。exit 为 null 就是没断成，没有口要守，两个都追。
    * 场上已经有人的（钟先走完、有巡逻的银行）就近挑一个去守，不够两个再从安保门补。
-   * 返回有没有人去守：巡逻的全贴在人身边时谁也不派，两个都追
+   * 出口总要有人守：巡逻的全贴在人身边、一个也派不去的时候，另外补一个来守，那两个照样追。
+   * 返回有没有人去守：只有场上已经满员、补不进来的时候才没有
    */
   assign(exit) {
     const S = this.S, D = S.guards, P = D.plan, spot = exit && this.C.ways.exits[exit]; this.exit = exit; if (D.wave === 0) { D.wave = 1; D.waveT = P.every; } // 钟刚响、头一波还没进门：照抱货响铃那样派
@@ -32,7 +33,7 @@ export class Squad {
     }
     for (const g of list) if (!g.post && g.state === 'patrol' && Math.hypot(g.x - S.player.pos.x, g.z - S.player.pos.z) < this.T.near) D.wake(g);
     if (!post && wait.length) { wait[0].post = exit; post = true; }
-    if (!post && n < want) { D.queue.push({ t: this.T.post.delay, kind: 'guard', e: (spot.win ? null : this._door(spot.in)) || this._street(spot), post: exit, wave: 1 }); n++; post = true; }
+    if (!post && (n < want || n < P.max)) { D.queue.push({ t: this.T.post.delay, kind: 'guard', e: (spot.win ? null : this._door(spot.in)) || this._street(spot), post: exit, wave: 1 }); n++; post = true; }
     if (this.prowl && exit) for (const g of list) if (!g.post && g.way && !g.lure) g.hold = { t: 0, think: 0, yaw: g.yaw, safe: pathLen(this.C.route) * (1 - this.upto), f: null }; // 屋里巡逻的那个就是今晚追人的
     if (n < want) this._chasers(want - n); return post;
   }

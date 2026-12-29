@@ -5,7 +5,7 @@ import { InstPool, pose } from './pool.js';
 
 // 车厢内的占地（格数 = 0.17m）、高度、缩放。没列的按一小包算
 const FOOT = { cash: [2, 1, 0.12, 1], gold: [3, 1, 0.13, 1], coin: [3, 3, 0.42, 0.95], bond: [2, 2, 0.12, 1], watch: [2, 2, 0.14, 1], ledger: [2, 2, 0.12, 1], diamond: [2, 2, 0.16, 1], jewel: [2, 2, 0.2, 1], trophy: [3, 3, 0.5, 0.9], pallet: [7, 6, 0.95, 0.74], statue: [9, 5, 0.6, 0.52], atm: [5, 5, 0.95, 0.7], safe: [4, 4, 0.6, 0.75], piano: [7, 4, 0.8, 0.62], brick: [3, 2, 0.2, 1], junk: [3, 2, 0.2, 1] };
-const VCAP = { cash: 300, gold: 170, coin: 26, bond: 20, watch: 20, ledger: 20, diamond: 20, jewel: 20 };
+const VCAP = { cash: 300, gold: 170, coin: 26, bond: 20, watch: 20, ledger: 20, diamond: 20, jewel: 20, brick: 80, junk: 60 };
 export const small = (type) => !!VCAP[type];
 const U = 0.17;
 

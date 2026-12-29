@@ -23,7 +23,7 @@ register('casing', {
   tasks(S, mem) {
     const A = mod(S, 'finale/scout'); return [{ id: 'casing', score: 1, play: (S2, dt, body) => {
       const b = B(), p = S2.player.pos, o = body.o.casing || {}, out = S2.alarm || !A.left.length || (o.need && A.fresh.length >= o.need), s = out ? null : A.spots.find((q) => q.id === A.left[0]);
-      const risk = !o.deaf && !S2.alarm && (S2.guards.list.some((g) => { if (g.state !== 'patrol') return false; const dx = p.x - g.x, dz = p.z - g.z, d = hyp(dx, dz), a = Math.atan2(dx, dz) - g.yaw; return d < 3 || (d < 9.5 && Math.cos(a) > .1); }) || S2.haz.cams.some((c) => c.sees)); mem.hush = risk ? .5 : Math.max(0, (mem.hush || 0) - dt); if (mem.hush > 0) return b;
+      const risk = !o.deaf && !S2.alarm && (S2.guards.list.some((g) => { if (g.state !== 'patrol') return false; const dx = p.x - g.x, dz = p.z - g.z, d = hyp(dx, dz), a = Math.atan2(dx, dz) - g.yaw; return d < 8.5 && (d < 2 || Math.cos(a) > .45) && S2.grid.los(g.x, g.z, p.x, p.z, .02, { h: 1.2 }); }) || S2.haz.cams.some((c) => c.sees)); mem.hush = risk ? .5 : Math.max(0, (mem.hush || 0) - dt); if (mem.hush > 0) return b;
       if (s) { if (hyp(s.x - p.x, s.z - p.z) > .8) body.go(b, s.x, s.z, { near: .3 }); else b.action = true; return b; }
       const d = S2.grid.van.door; if (hyp(d.x - p.x, d.z - p.z) > .7) body.go(b, d.x, d.z, { near: .3 }); else b.action = true; return b;
     } }];
@@ -39,7 +39,7 @@ async function enter({ what = 'act3', seed = 1, up = null, fails = 0, minis = 0,
 /** 开完一趟 */
 async function drive({ skill = 'normal', max = 200, each = null, ...o }) {
   await enter(o); const G = globalThis.__vr, E = G.cur, P = mod(E, 'big/catpaw') || mod(E, 'big/borrow'), top = E.van.maxHp, W = {}; let far = 0, swing = 0, gate = 0, inz = 0; E.mods.on?.wreck?.push?.({ wreck: (p, why) => { W[why || '炸了'] = (W[why || '炸了'] || 0) + 1; } });
-  const r = globalThis.__bots.run({ skill: 'normal', road: skill, seed: (o.seed || 1) * 13 + 7, max, only: ['road3'], each: (S, t) => { const T = P.tow; swing = Math.max(swing, Math.abs(T.swing)); if (!S.over && Math.abs(T.x) > S.track.half(T.s) + 1.6) far++; if (S.fin.on && !gate) gate = S.t; if (P.call && P._in?.(P.call)) inz++; each?.(S, t); return !!G._res; } });
+  const r = globalThis.__bots.run({ skill: 'normal', road: skill, seed: (o.seed || 1) * 13 + 7, max, only: ['road3'], each: (S, t) => { const T = P.tow; swing = Math.max(swing, Math.abs(T.swing)); if (S.t > 2 && !S.over && Math.abs(T.x) > S.track.half(T.s) + 1.6) far++; if (S.fin.on && !gate) gate = S.t; if (P.call && P._in?.(P.call)) inz++; each?.(S, t); return !!G._res; } });
   return { ok: !!E.run.escaped, T: +E.t.toFixed(1), len: E.plan.total, s: Math.round(E.van.s), hp: +(Math.max(0, E.van.hp) / top).toFixed(2), why: E.loseKind || '', paw: P.n || 0, calls: P.calls || 0, whips: P.whips || 0, rubs: P.tow.rubs, kills: E.police.kills, W, swing: Math.round(swing * 573) / 10, far, heat: +E.heat.toFixed(2), hits: E.count.hits, err: r.errors.slice(0, 2).map((e) => String(e?.stack || e).slice(0, 300)) };
 }
 async function many(what, n = 3, up = null, fails = 0, skill = 'normal') { const R = []; for (let s = 1; s <= n; s++) R.push(await drive({ what, seed: s, up: up < 0 ? null : up, fails, skill })); return R; }
@@ -48,6 +48,6 @@ async function casing({ seed = 1, up = 0, shots = [], skill = 'normal', kit = []
   const G = globalThis.__vr, { GEAR } = await import('/src/data/gear.js'), { late } = await import('/tools/pages/zero.js'); G.finishHeist = (r) => { G._res = r; }; G._res = null; G.state.reset(); const d = late(G.state.d); d.seen.heist = 1; d.story.finale.shots = [...shots]; G.state.touch();
   const run = G.fakeRun('zero', { seed: seed * 7919 + 13, gear: up < 0 ? null : Object.fromEntries(Object.keys(GEAR).map((k) => [k, Math.min(up, GEAR[k].max)])), load: 0, kit, plan: { mini: 'mini2' } }); await G.go('heist', { run }); const S = G.cur; let ring = 0;
   const r = globalThis.__bots.run({ skill, seed: seed * 13 + 7, max, only: ['casing'], casing: o, each: (S2, t) => { if (S2.alarm && !ring) ring = +S2.t.toFixed(1); each?.(S2, t); return !!G._res; } }), A = mod(S, 'finale/scout');
-  return { ended: !!G._res, ok: run.miniOk, how: run.how, busted: !!run.busted, T: +S.t.toFixed(1), left: Math.round(S.time), shots: run.tally?.shots, todo: run.tally?.todo, ring, by: run.alarmBy || '', n: A?.n, grabs: run.grabs, err: r.errors.slice(0, 2).map((e) => String(e?.stack || e).slice(0, 300)) };
+  return { ok: run.miniOk, how: run.how, busted: !!run.busted, T: +S.t.toFixed(1), left: Math.round(S.time), shots: run.tally?.shots, todo: run.tally?.todo, ring, by: run.alarmBy || '', n: A?.n, grabs: run.grabs, err: r.errors.slice(0, 2).map((e) => String(e?.stack || e).slice(0, 300)) };
 }
 globalThis.__road3 = { casing, enter, drive, many, mod: (id) => mod(globalThis.__vr.cur, id) };

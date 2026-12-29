@@ -4,14 +4,17 @@ import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { RULE, TIER } from '../../../data/tune.js';
 import { TIERS } from '../../../data/spots.js';
+import { geoOf, into } from '../../../art/gpt/index.js';
 import { cachedMesh, box, cyl, torus } from '../../../art/kit.js';
+import { tint } from '../../../art/retint.js';
 import { dampAngle } from '../../../core/util.js';
 import { First, hit } from './first.js';
 
 const T = TIER.clerk, R = RULE.clerk, _v = new THREE.Vector3(), POSE = { action: 'none', lean: 0 };
 
-/** 他抱着的钱箱（初稿）：绿漆铁箱，黄铜包边，正面一枚大铜钱，顶上一只提手 */
+/** 他抱着的钱箱：定稿是 bigjob_smalls 的箱身加箱盖；初稿是绿漆铁箱，黄铜包边，正面一枚大铜钱，顶上一只提手 */
 export const cashBox = () => cachedMesh('tier_cashbox', (k) => {
+  const a = geoOf('bigjob_smalls', 'cashbox'), b = geoOf('bigjob_smalls', 'cashlid'), T = [['#365c1e', '#2f7d5b', 'paint'], ['#de8e35', '#f0b044', 'brass']]; if (a && b) { into(k, null, { geo: tint(a, T), s: 1.18 }); into(k, null, { geo: tint(b, T), s: 1.18, y: 0.22 * 1.18, z: -0.15 * 1.18 }); return; }
   k.add(box(0.52, 0.32, 0.34, 0.03), '#2f7d5b', 'paint', { y: 0.16 }); k.add(box(0.55, 0.05, 0.37, 0.015), '#e0a63a', 'brass', { y: 0.235 }); for (const s of [-1, 1]) for (const z of [-1, 1]) k.add(box(0.07, 0.09, 0.07, 0.01), '#e0a63a', 'brass', { x: s * 0.24, y: 0.05, z: z * 0.15 });
   k.add(cyl(0.085, 0.085, 0.03, 18, 0.008), '#ffc23a', 'gold', { y: 0.13, z: 0.175, rx: Math.PI / 2 }); k.add(torus(0.07, 0.018, 6, 14, Math.PI), '#e0a63a', 'brass', { y: 0.32 });
 }, { cast: false }); // 影子被他自己的盖住，不另画一遍

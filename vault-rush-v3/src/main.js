@@ -11,6 +11,7 @@ import { isEmpty } from './game/settle.js';
 import { actDone } from './game/story.js';
 import { blank } from './game/night.js';
 import { canStart } from './game/chain.js';
+import { endWar, warRun } from './game/war.js';
 import { LOOT } from './data/loot.js';
 import { ITEMS, CREW } from './data/kit.js';
 import { EVENTS } from './data/deals.js';
@@ -126,12 +127,16 @@ class Game {
   zeroKit(o) { return import('./ui/kit/zero.js').then((m) => m.openZeroKit(this.ctx, { act: Math.min(3, this.state.d.story.finale.act || 1), ...o })); }
   /** 零号金库三幕共用，不结算：记下这一幕、清掉“出门了”，再配一次道具接着来。自己退出的不算失手 */
   async finale(run, ok) {
-    const { act } = run.plan; this.state.pull(); const help = run.quit ? null : actDone(this.state.d, act, ok, run.stuck); this.state.close(run); dropOut(); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
+    const { act } = run.plan; this.state.pull(); const help = run.quit ? null : actDone(this.state.d, act, ok, run.stuck); if (ok && act === 3) this.state.d.story.finale.flew = run.tally?.paw || 0; /* 签收单上写拍飞几辆 */ this.state.close(run); dropOut(); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
     if (ok && act === 3) return this.go('street', { show: 'homecoming' });
     return !run.quit && await this.zeroKit({ ok, help }) ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 }), { packed: true }) : this.go('street', { mode: 'home' });
   }
-  /** 战书打完：不结算、不算单数，只清掉“出门了” */
-  warDone(run) { this.state.close(run); dropOut(); return this.go('street', { mode: 'home', run }); }
+  /** 战书打完：不结算、不算单数。成绩记在那封上，清掉“出门了”，摊开两张红纸；还想打就照原样再来一次 */
+  async warDone(run) {
+    this.state.pull(); const end = endWar(this.state.d, run); this.state.close(run); dropOut(); if (!end) return this.go('street', { mode: 'home' }); // 中途退出的不记
+    const { openWarCard } = await import('./street/ui/war.js'), own = await openWarCard(this.ctx, end); if (own === null) return this.go('street', { mode: 'home' });
+    const r = warRun(end.war, this.state.d, own); return this.startRun(r.card, r.opt);
+  }
   /** 暂停页“退出这一单”：场景当场收尾，再走 finishHeist / finishEscape */
   abandon() { this.cur?.quit?.(); }
   /** 只取代码、不建场景：老街一翻开今晚的卡就先取银行那一份。place：顺手先合成那个地方要用的声音 */

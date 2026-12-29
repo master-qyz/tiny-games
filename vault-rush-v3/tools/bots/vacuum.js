@@ -18,9 +18,9 @@ function dash(T, L) {
 }
 /** 跑过 n 处架子，每处之间把背包倒干净（只对数，不装车） */
 function rush(T, want = 3) {
-  const S = T.S, P = S.player; all(S); T.sec(1.5); P.bag.length = 0; P._weigh(); /* 站着等开门那会儿也吸了几捆，不算 */ const list = racks(S).map((sh) => [sh, lane(S, sh)]).filter(([, l]) => l).slice(0, want), t0 = S.time, clock0 = S.t, left = () => sum(S.level.shelves.filter((s) => s.type === 'cash'), (s) => s.n); let slow = 99, taken = 0, got = 0, brick = 0, odd = 0;
+  const S = T.S, P = S.player; all(S); T.sec(1.5); P.bag.length = 0; P._weigh(); /* 站着等开门那会儿也吸了几捆，不算 */ const m = vac(T), spot0 = m.n.places, list = racks(S).map((sh) => [sh, lane(S, sh)]).filter(([, l]) => l).slice(0, want), t0 = S.time, clock0 = S.t, left = () => sum(S.level.shelves.filter((s) => s.type === 'cash'), (s) => s.n); let slow = 99, taken = 0, got = 0, brick = 0, odd = 0;
   for (const [sh, l] of list) { const n0 = left(); slow = Math.min(slow, dash(T, l)); T.sec(0.05); taken += n0 - left(); void sh; /* 跑道旁边别的架子也会顺手吸几捆，一起算 */ got += bundles(S); brick += bricks(S).length; odd += P.bag.filter((i) => i.n === 1).length; P.bag.length = 0; P._weigh(); }
-  T.at(S.van.at.x, S.van.at.rear + 9, 0); return { places: list.length, slow: r2(slow), taken, got, brick, odd, lost: r2(t0 - S.time - (S.t - clock0)) };
+  T.at(S.van.at.x, S.van.at.rear + 9, 0); return { places: list.length, spots: m.n.places - spot0, slow: r2(slow), taken, got, brick, odd, lost: r2(t0 - S.time - (S.t - clock0)) };
 }
 
 /** 开场，然后站到四周都吸不着的地方（看头一回的提示用，不然一站下就压出砖了） */
@@ -30,10 +30,10 @@ function aside(T) {
 }
 
 export const scripts = {
-  'vac-run': { opt: { place: 'savings', kit: 'vacuum' }, go(T, S) {
-    T.begin(); const r = rush(T), k = S.run.stats.noise; return { ...r, float: T.said.filter((t) => /真空砖|Bricks/.test(t)).slice(0, 3), ok: [['三处架子', r.places === 3], ['不停步，一直快过 4 米一秒', r.slow >= 4], ['吸进来的一捆不少', r.taken > 0 && r.got === r.taken], ['两捆压一块', r.brick === Math.floor((r.taken - r.odd) / 2) && r.odd <= 3], ['每处早到一秒', Math.abs(r.lost - 3 * k) < 0.12], ['有压砖的声', T.sfx.brick >= r.brick - 3], ['报了数', T.said.some((t) => /真空砖 ×5|Bricks ×5/.test(t))]] };
+  'vac-run': { opt: { place: 'savings', kit: 'vacuum', seed: 10 }, go(T, S) {
+    T.begin(); const r = rush(T), k = S.run.stats.noise; return { ...r, float: T.said.filter((t) => /真空砖|Bricks/.test(t)).slice(0, 3), ok: [['三处架子', r.places === 3], ['不停步，一直快过 4 米一秒', r.slow >= 4], ['吸进来的一捆不少', r.taken > 0 && r.got === r.taken], ['两捆压一块', r.brick === Math.floor((r.taken - r.odd) / 2) && r.odd <= 3], ['每处早到一秒', Math.abs(r.lost - r.spots * k) < 0.12], ['有压砖的声', T.sfx.brick >= r.brick - 3], ['报了数', T.said.some((t) => /真空砖 ×5|Bricks ×5/.test(t))]] };
   } },
-  'vac-horn': { opt: { place: 'savings', kit: 'vacuum,horn' }, go(T, S) {
+  'vac-horn': { opt: { place: 'savings', kit: 'vacuum,horn', seed: 10 }, go(T, S) {
     T.begin(); const r = rush(T); return { ...r, saved: r2(T.plug('kit/horn').saved), ok: [['三处架子', r.places === 3], ['照样吸', r.brick > 0 && r.got === r.taken], ['带着喇叭一秒不丢', Math.abs(r.lost) < 0.12], ['喇叭喊了', !!T.sfx.megaphone]] };
   } },
   'vac-full': { opt: { place: 'savings', kit: 'vacuum' }, go(T, S) {

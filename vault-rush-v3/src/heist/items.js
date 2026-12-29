@@ -8,7 +8,7 @@ import { InstPool, pose } from './pool.js';
 import { rimOf } from './plan.js';
 import { STEP } from './grid.js';
 
-const CAP = { cash: 620, gold: 420, coin: 48, bond: 40, watch: 40, ledger: 40, diamond: 40, jewel: 30 };
+const CAP = { cash: 620, gold: 420, coin: 48, bond: 40, watch: 40, ledger: 40, diamond: 40, jewel: 30, brick: 64, junk: 64 };
 export const POOLED = Object.keys(CAP);
 /** 进背包的小件：掉在地上走近就自动捡 */
 export const SMALL = new Set(Object.keys(LOOT).filter((t) => LOOT[t].carry === 'bag'));

@@ -1,0 +1,15 @@
+// 交给 SteamCMD 的上传单。尖括号里的由 upload.mjs 填好，写到 out/steam-build/；这一份是样子，别直接用。
+// 应用编号、仓库编号不是秘密。账号、密码、令牌永远不写进来。
+"AppBuild"
+{
+	"AppID" "<app>"
+	"Desc" "<desc>"
+	"Preview" "<preview>"
+	"SetLive" "<branch>"
+	"ContentRoot" "<root>"
+	"BuildOutput" "<log>"
+	"Depots"
+	{
+		<depots>
+	}
+}

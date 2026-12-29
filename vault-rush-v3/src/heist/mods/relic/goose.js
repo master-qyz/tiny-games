@@ -7,7 +7,7 @@ import { relicPartC, PART_AT_C, SHAPE_C } from '../../../art/relicsC.js';
 import { Relic } from './base.js';
 import { packed } from './pack.js';
 
-const _p = new THREE.Vector3(), TIP = 1.2, PECK = 0.3, BEAK = 0.45, HOLD_Y = -0.26, SHY = 2.4, HONK = 4; // 抱起来几秒以后教那一句；一口几秒；嘴只有一张，两口之间最少隔几秒；抱着时往下挪多少；没抱起来时多近叫一声，隔几秒再叫
+const _p = new THREE.Vector3(), TIP = 1.2, PECK = 0.3, BEAK = 0.45, HOLD_Y = -0.26, HOLD_Z = -0.16, SHY = 2.4, HONK = 4; // 抱起来几秒以后教那一句；一口几秒；嘴只有一张，两口之间最少隔几秒；抱着时往下、往怀里挪多少；没抱起来时多近叫一声，隔几秒再叫
 const LIMP = 0.45, SCOOT = 3.4; // 被啄那一下脚下剩几成速度；伙计被啄开时一秒退几米
 const DEAF = new Set(['gone', 'sleep', 'nap', 'enter', 'stun', 'pin']), OUCH = { action: 'none', lean: 0.62 }; // OUCH：弯腰捂屁股
 
@@ -15,7 +15,7 @@ export default class Goose extends Relic {
   constructor(S) { super(S); this.shape = SHAPE_C.goose; this.sound = ['rl_honk', 3.3]; this.me = 0; this.slow = 0; this.beak = 0; this.t = 0; this.aim = 0; this.look = 0; this.next = new WeakMap(); this.hop = new WeakMap(); this.shyT = 0; this.n = 0; this.flap = 0; }
   dress() { this.mesh.geometry = relicPartC('goose', 'body'); const at = PART_AT_C.goose; for (const k of ['neck', 'wingL', 'wingR', 'legL', 'legR']) { this[k] = this.part(relicPartC('goose', k)); this[k].position.set(...at[k]); } }
   hud() { super.hud(); this.pack = packed(this.S, this.body); }
-  worn(on) { this.body.position.y = on ? HOLD_Y : 0; this.me = 0; this.flap = 1; if (on && !this.S.state.d.seen['rl.goose']) this.tipT = TIP; }
+  worn(on) { this.body.position.set(0, on ? HOLD_Y : 0, on ? HOLD_Z : 0); this.me = 0; this.flap = 1; if (on && !this.S.state.d.seen['rl.goose']) this.tipT = TIP; }
   tick(dt, held) {
     const S = this.S, D = this.D, P = S.player; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.goose'] = S.run.no || 1; S.floatP(L('它谁都啄，保安也啄', 'It bites everyone. Guards too!'), 'info', 1.3); }
     this.beak -= dt; if (this.slow > 0) { this.slow -= dt; P.slow *= LIMP; } this.chip?.set(this.n ? L(`啄了 ${this.n}`, `Bites ${this.n}`) : ''); this._move(dt, held); if (!held) { this._shy(dt); return; } if (this.calm) return;

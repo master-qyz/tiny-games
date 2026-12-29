@@ -37,6 +37,8 @@ import { shootNow } from './press.js';
 import { INDOOR, PAGES, mountShell } from './ui/shell.js';
 import { openPapers } from './ui/paper.js';
 import { openLamps } from './ui/lamps.js';
+import { openBoard, openWar } from './ui/war.js';
+import { warOpen } from '../game/war.js';
 import { festDue } from './lampbook.js';
 import { mountResult } from './ui/result.js';
 import { bankCard, giftCard, gifts, upCard } from './ui/unlock.js';
@@ -50,6 +52,8 @@ import './ui/street.css';
 const shapeOf = (W, H) => (W > H ? (H < 560 ? 'flat' : 'wide') : 'tall');
 /** 别处还在用的旧页名 → 现在是哪一页 */
 const ALIAS = { base: 'gear', site: 'street', plaza: 'street', relics: 'trophy', tonight: 'job', ticket: 'job' };
+/** 第三幕打完了、回家那段还没演到头（中途关了网页）：下回进街从头演 */
+const owed = (d) => (d.story.finale.act > 3 && !d.story.ended ? 'homecoming' : null);
 const NAP = () => new Promise((ok) => setTimeout(ok, 0)), copy = (d) => JSON.parse(JSON.stringify(d)), STILL = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** 街上一直有的小声音：[循环声, 第几档起, 多大声] */
 const HUM = [['streetwind', 1, .5], ['pigeons', 2, .3], ['noodlepot', 1, .35, 'noodle'], ['polehum', 1, .2, 'barber'], ['washer', 1, .22, 'laundry'], ['sparrows', 3, .3], ['tram', 4, .25]];
@@ -66,7 +70,7 @@ export class StreetScene {
   /** mode：title 标题页 | home 打完一单回来（sum 是结算） | free 直接逛（跳过没演的） | garage 逛，先开底子页。show：指定放哪一段大演出 */
   async enter({ mode = 'free', sum = null, show = null } = {}) {
     const { state, game, ui, engine, audio } = this, gone = game.back; game.back = null; this.mode = 'enter'; this.show = show; this.sum = sum || gone?.sum || null; this.note = [];
-    if (gone) this.note.push([L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
+    if (gone) this.note.push([gone.kind === 'war' ? L('那封战书没打完，还在布告栏上', "You left a dare halfway. It's still on the board.") : L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
     const { d } = state, calm = mode === 'free' || mode === 'garage'; if (calm) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;
     this.snap = this.sum?.snap || d.street.snap; visit(state, !!sum, this.home); if (d.stat.runs) ensure(d); state.touch(); this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = 0;
@@ -74,7 +78,7 @@ export class StreetScene {
     this.talk = new Talk({ folk: this.folk, host: ui.hud, camera: this.lens, save: () => state.d, audio }); this.runner = this._runner(); this.hud = mountShell(this);
     this.offs = [state.bus.on('change', () => this._changed()), bind(this)]; const size = () => this._size(), qual = () => this.town?.quality(); engine.onResize.add(size); engine.onQuality.add(qual); this.offs.push(() => { engine.onResize.delete(size); engine.onQuality.delete(qual); });
     this.cam.shot = 'over'; this._size(true); this._hum(); game.prefetch('heist'); audio.music(mode === 'title' ? 'title' : sum ? 'result' : 'hub', sum && !sum.ok ? .35 : .6); this._band();
-    if (mode === 'title') this._title(); else if (show && this._big(show)) { /* 大演出自己接着走 */ } else if (this.home) this._homecoming(); else this._free(mode === 'garage' ? { page: 'gear' } : {});
+    if (mode === 'title') this._title(); else if ((this.show = show || owed(this.state.d)) && this._big(this.show)) { /* 大演出自己接着走 */ } else if (this.home) this._homecoming(); else this._free(mode === 'garage' ? { page: 'gear' } : {});
   }
   /** 第一次整条搭起来，一帧一块；以后只换变了的 */
   async _build() {
@@ -104,7 +108,7 @@ export class StreetScene {
   _title() { this._mode('title'); this.light.focus(null); this.pane = mountTitle(this, { go: () => this._start() }); this.page = null; if (!this.state.d.stat.runs) warmPast(this); }
   /** 标题上按了开始：新存档放开场，接着就是第一单；打过的先把没演完的演完 */
   _start() {
-    if (this.mode !== 'title' || this.game.switching) return; if (this.state.d.chain) { this.game.again().then((on) => on || this._start()); return; } /* 停在连环劫的两站之间：先问完那一页 */ this.audio.play('board'); this.pane?.dispose(); this.pane = null; if (this.state.d.stat.runs) { this.audio.music('hub', .6); this._band(); this.cam.home(.8); if (this.home) this._homecoming(); else this._free(); return; }
+    if (this.mode !== 'title' || this.game.switching) return; if (this.state.d.chain) { this.game.again().then((on) => on || this._start()); return; } /* 停在连环劫的两站之间：先问完那一页 */ this.audio.play('board'); this.pane?.dispose(); this.pane = null; if (this.state.d.stat.runs) { this.audio.music('hub', .6); this._band(); this.cam.home(.8); const due = owed(this.state.d); if (due && this._big(due)) return; if (this.home) this._homecoming(); else this._free(); return; }
     this._mode('opening'); this._lock(); this.runner.push(opening(this)).then(() => { if (this.mode === 'opening') this._run(null); });
   }
   /** 回街：先演停车，停稳了打小票；看完小票选去哪，再接着演揭幕、投篮、头版那几段 */
@@ -137,7 +141,7 @@ export class StreetScene {
   night() { if (this.game.switching || this.mode === 'depart') return; if (this.mode === 'home') { this.runner.skipAll(); if (this.mode === 'home') this._free(); return; } if (this.mode === 'free') this.open('job'); }
   /** 出发：伙计爬车、开走，演完转场。card 空 = 新存档第一单 */
   async depart(card, opt = {}) {
-    if (this.mode === 'depart' || this.game.switching) return; const { d } = this.state, k = fix(d, d.kit.sets[d.kit.cur]); this.hud.leave(); this._mode('depart'); this._lock(); this.audio.play('board'); const inside = !!this.indoor; if (inside) await this._dark(); this.close(true); if (inside) { this.cam.shot = 'van'; this._size(true); }
+    if (this.mode === 'depart' || this.game.switching) return; const { d } = this.state, k = opt.force?.war?.use || fix(d, d.kit.sets[d.kit.cur]); /* 用对方的口袋：上车的是他带的那几位 */ this.hud.leave(); this._mode('depart'); this._lock(); this.audio.play('board'); const inside = !!this.indoor; if (inside) await this._dark(); this.close(true); if (inside) { this.cam.shot = 'van'; this._size(true); }
     this.runner.skipAll(); const set = card?.kind === 'special' && Object.values(SETS).find((s) => s.opens === card.place); if (set) await combine(this.runner, set.id, { short: true }); // 去特殊地点那晚：先看一眼那一套怎么拼
     await this.runner.push(depart({ crew: crewList(k, d).map((c) => c.id), seat: k.seat })); return this._run(card, opt);
   }
@@ -146,7 +150,7 @@ export class StreetScene {
   // ---------------------------------------------------------------- 面板
   /** 开一页（ui/shell.js 的七页，旧页名也认）。o.id 停在哪一行；已经在这页就只换那一行 */
   open(name, o = {}) {
-    if (name === 'lamps') { if (this.mode === 'free' && !this.page) this.open('job', { quiet: true }); return this.mode === 'free' ? this.papers() : null; } const k = ALIAS[name] || name; if (this.mode !== 'free' || !PAGES.includes(k) || (this.game.switching && !o.quiet)) return null; /* quiet：街自己开的第一页，那会儿转场还没收尾 */ if (this.page === k && o.id && this.pane?.pick) { this.pane.pick(o.id); return this.pane; } if (this.page === k && !o.id) return this.pane;
+    if (name === 'lamps') { if (this.mode === 'free' && !this.page) this.open('job', { quiet: true }); return this.mode === 'free' ? this._fest() : null; } if (name === 'war') return this.mode === 'free' && warOpen(this.state.d) ? openWar(this, o) : null; const k = ALIAS[name] || name; if (this.mode !== 'free' || !PAGES.includes(k) || (this.game.switching && !o.quiet)) return null; /* quiet：街自己开的第一页，那会儿转场还没收尾 */ if (this.page === k && o.id && this.pane?.pick) { this.pane.pick(o.id); return this.pane; } if (this.page === k && !o.id) return this.pane;
     const was = this.page, room = INDOOR.includes(k), had = INDOOR.includes(was); this.talk.hush(); this.page = k; this.el.dataset.page = k; if (!o.quiet && !was) this.audio.play('open'); this.town.unpreview(); this.light.focus(null); this.folk.focus(0, 0, true);
     this.pane = this.hud.show(k, o); if (room) { if (this.indoor) this.indoor.look(this._nook(), this._part()); else this.enterGarage(); } else if (had) this._cut(() => this.leaveGarage());
     if (!o.id) this._face(k); this._size(); this.focusTo(this.hud.night); return this.pane;
@@ -160,15 +164,16 @@ export class StreetScene {
   }
   /** 点了街上一样东西该去哪 */
   go(id) {
-    if (this.mode !== 'free') return; if (id === 'van') return this.open(this.state.d.stat.runs ? 'van' : 'job'); if (id === 'sign') return this.open('trophy'); if (id === 'board') return this.papers();
+    if (this.mode !== 'free') return; if (id === 'van') return this.open(this.state.d.stat.runs ? 'van' : 'job'); if (id === 'sign') return this.open('trophy'); if (id === 'board') return this.papers(); if (id === 'war') return this.open('war');
     if (this.state.d.street.plaza[id] && DECOR_ART[id]?.poke) return DECOR_ART[id].poke(this); // 会动的摆设：点它就动
     if (SHOPS[id] || PLAZA[id]) return this.open('street', { id });
     if (id === 'cat') { this.town.plinth.bump(); this.audio.play('catbell', { vol: .5 }); this.talk.tap('bean'); } else if (id === 'pile') this.talk.tap('bean');
   }
-  /** 布告栏：结局以后先是灯会那张（往期头版在里头翻）。没到结局：登过报就翻开看，没拍过的那期当场补拍（排在画主画面之前，借用画布不会闪）；一期都没有就开老街页 */
+  /** 布告栏：做成过一次大活就先问看哪张（战书、灯会、往期头版）。之前登过报就翻开看，没拍过的那期当场补拍（排在画主画面之前，借用画布不会闪）；一期都没有就开老街页 */
   papers() {
-    const { news } = this.state.d.street, { engine, street, town, light, folk } = this; if (this.state.d.story.ended) return openLamps(this, { papers: news.length ? () => this._papers() : null }); if (!news.length) return this.open('street'); return this._papers();
+    const { d } = this.state, news = d.street.news.length ? () => this._papers() : null, fest = d.story.ended ? () => this._fest() : null; if (warOpen(d)) return openBoard(this, { news, fest }); return fest ? fest() : news ? news() : this.open('street');
   }
+  _fest() { return openLamps(this, { papers: this.state.d.street.news.length ? () => this._papers() : null }); }
   _papers() {
     const { engine, street, town, light, folk } = this;
     return openPapers(this, { shoot: (ed) => new Promise((ok) => { const f = () => { this.holds.delete(f); ok(this.indoor ? null : shootNow({ engine, scene: street, town, light, folk }, ed)); }; this.holds.add(f); }) });

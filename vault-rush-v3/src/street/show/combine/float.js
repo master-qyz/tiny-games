@@ -4,7 +4,7 @@ import { easeOutBack, lerp } from '../../../core/util.js';
 import { makeRig } from '../../../art/rigs.js';
 
 /** 拼好以后三个人站哪（从车中心量）：阿龙、兔子姑娘、说书先生 */
-const SIDE = [[3.2, .9], [-3.3, .6], [-1.5, 2.1]], SHOT = { yaw: .5, pitch: .17, fov: 30, look: [1.8, 1.7, 12.1], w: 8.4, h: 5.4, tall: { fov: 44, w: 6.6, h: 6, look: [1.8, 2.1, 12.1] } };
+const SIDE = [[3.5, 2], [-3.3, .6], [-1.5, 2.1]], SHOT = { yaw: .5, pitch: .17, fov: 30, look: [1.8, 1.7, 12.1], w: 8.4, h: 5.4, tall: { fov: 52, w: 6.6, h: 6, pitch: .24, look: [1.8, 3, 12.1] } };
 const RUNS = ['能跑，就是费油！', 'It runs. It just drinks!'], V = () => new THREE.Vector3();
 
 export default {

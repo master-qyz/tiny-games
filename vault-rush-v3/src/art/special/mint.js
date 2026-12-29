@@ -2,11 +2,11 @@
 //   机器、纸卷、钮和杆、晾钞架、工头的头和衣服都有 GPT 定稿（art/gpt/mint_*、folk_butler_foreman），没有文件时用下面的初稿，节点名一样。
 //   坐标：米，原点脚底正中，正面 +Z。会动的块单独给：机器 pressModel()、钮帽 knobGeo、杆子 armGeo、纸卷 rollGeo；底座那半截从 MAKE 走，焊进场景。
 import * as THREE from 'three';
-import { Kit, box, cachedGeo, capsule, cyl, detail, extrude, horn, lathe, rrect, soft, sphere, torus } from '../kit.js';
+import { Kit, box, cachedGeo, capsule, cyl, detail, extrude, horn, rrect, soft, sphere, torus } from '../kit.js';
 import { skin } from '../sculpt.js';
 import { B, H, HY, PI, REST, arms, collar, eyes, humanHead, legs, torsoSurf, wTorso } from '../characterKit.js';
 import { createCharacter } from '../characters.js';
-import { geoOf } from '../gpt/index.js';
+import { geoOf, into } from '../gpt/index.js';
 import { toyMat } from '../materials.js';
 import { toyTier } from '../toyShader.js';
 import { brick, junk } from '../bricks.js';
@@ -38,6 +38,11 @@ export function pressModel() {
   const rollers = [[-0.9, 1.35, 0], [0.1, 1.35, 0], [1, 1.2, 0]].map((p, i) => { const m = mesh(part('mint_press', 'roller' + (i + 1), 'roller', DRAFT.roller), false); m.position.set(...(g ? p : [-0.47 + i * 0.47, 1, 0])); m.userData.y = m.position.y; root.add(m); return m; });
   return { root, body, head, needle, rollers };
 }
+/** 整台拼进一个合并器，不会动：广场上退休的那台用 */
+export function pressInto(k) {
+  if (!geoOf('mint_press')) { const g = (key, x, y, z) => k.at({ x, y, z }, () => DRAFT[key](k)); DRAFT.body(k); g('head', ...PRESS_AT.head); g('needle', ...PRESS_AT.dial); for (let i = 0; i < 3; i++) g('roller', -0.47 + i * 0.47, 1, 0); return; }
+  for (const [node, x, y, z] of [['body', 0, 0, 0], ['head', ...PRESS_AT.head], ['needle', 1.5, 1.7, 1], ['roller1', -0.9, 1.35, 0], ['roller2', 0.1, 1.35, 0], ['roller3', 1, 1.2, 0]]) into(k, 'mint_press', { node, x, y, z });
+}
 /** 表盘上那一段红区，贴在表面前面一点，原点是表盘正中：指针过了右边就进红区 */
 export const zoneGeo = () => cachedGeo('mint_zone', (k) => { k.add(torus(0.235, 0.028, 4, 12, 1.25), '#ff3a24', 'gloss', { rz: -PI / 2 - 0.1, sz: 0.4, ao: 0 }); k.add(torus(0.235, 0.028, 4, 12, 1.25), '#4fc46a', 'gloss', { rz: PI / 2 + 0.45, sz: 0.4, ao: 0 }); });
 /** 亮起来的红钮：罩在原来那颗外面，闪的时候才画。big 大红停机钮的帽子，不然是机身上那颗 */
@@ -63,6 +68,7 @@ const F = {
 const drying = (k) => { for (const s of [1, -1]) { k.add(box(0.07, 1.5, 0.07, 0.01), WOOD, 'wood', { x: s * 0.96, y: 0.75 }); k.add(box(0.09, 0.07, 0.56, 0.01), WOOD2, 'wood', { x: s * 0.96, y: 0.04 }); } k.add(box(2, 0.06, 0.06, 0.01), WOOD, 'wood', { y: 1.45 }); for (let i = 0; i < 3; i++) { const x = -0.6 + i * 0.6; k.add(box(0.5, 1.08, 0.015, 0), PAPER, 'satin', { x, y: 0.86, rx: 0.05 }); for (let j = 0; j < 4; j++) k.add(box(0.4, 0.18, 0.02, 0), '#7fc98a', 'satin', { x, y: 0.5 + j * 0.25, z: 0.02 - j * 0.012, rx: 0.05, ao: 0 }); } };
 const put = (g, name) => { const o = new THREE.Group(), m = mesh(g); m.name = o.name = name; o.add(m); return o; };
 export const MAKE = Object.fromEntries(Object.entries(F).map(([id, [job, node, draft]]) => [id, () => put(part(job, node, id, draft), 'mint_' + id)]));
+MAKE.roll = () => put(coreGeo(), 'mint_roll'); // 只有木托和纸筒，纸由 heist/mods/place/mintView.js 摆：越印越瘦
 MAKE.drying = () => { const g = geoOf('mint_drying'); if (!g) return put(cachedGeo('mint_dry', drying), 'mint_drying'); const o = put(g, 'mint_drying'), n = mesh(geoOf('mint_drying', 'notes')); n.position.y = 1.4; o.add(n); return o; };
 /** 不管有没有定稿，都做一份初稿：测试和陈列室用 */
 export const drafts = () => ({ ...Object.fromEntries(Object.entries(F).map(([id, [, , d]]) => [id, cachedGeo('mint_d_' + id, d)])), drying: cachedGeo('mint_dry', drying), ...Object.fromEntries(Object.entries(DRAFT).map(([id, d]) => [id, cachedGeo('mint_d_' + id, d)])) });

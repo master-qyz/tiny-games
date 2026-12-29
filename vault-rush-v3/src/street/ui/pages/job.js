@@ -5,6 +5,7 @@ import { L, plural } from '../../../i18n.js';
 import { banks, placeOf } from '../../../data/places.js';
 import { BOUNTIES, EVENTS, MANIFESTS } from '../../../data/deals.js';
 import { BIGJOBS } from '../../../data/bigjobs.js';
+import { MINIS, ZERO_CARD } from '../../../data/finale.js';
 import { ITEMS, SCHOOLS, TEXT } from '../../../data/kit.js';
 import { ready } from '../../../data/ready.js';
 import { PLAZA } from '../../../data/street.js';
@@ -65,22 +66,22 @@ const hint = (q) => (q.shadow ? L('有件旧东西', 'Something old') : q.bounty
 /** 今晚打得了的那份案卷 */
 function openCard(U, x, cards, c, detail, foot, again) {
   const { S, state } = U, { d } = state, b = x.p, rec = d.places[b.id] || {}, take = S.takes.has(c.id), kit = fix(d, d.kit.sets[d.kit.cur]), g = gold(c); let run = null; try { run = createRun(d, c, { take }); } catch { /* 没有地图的小活 */ }
-  const take2 = takeCell(S, d, c, kit), m = MANIFESTS[c.manifest] || MANIFESTS.plain, ev = EVENTS[c.hint], job = BOUNTIES[c.bounty], big = BIGJOBS[c.script?.big] || (c.kind === 'big' && Object.values(BIGJOBS).find((j) => j.place === c.place)), open = flips(kit, d), wins = rec.wins || 0;
-  const goods = c.kind === 'bank' ? [m.ic, L('今晚的货', 'Tonight\'s goods'), L(m.zh[0], m.en[0]), L(m.zh[1], m.en[1])] : c.kind === 'big' ? ['tab_trophy', L('大活', 'The Big Job'), big ? say(big.name) : b.sub, L('金猫身上的一件，拿到它', 'A piece of the golden cat. Get it')] : special(d, c.place);
+  const take2 = takeCell(S, d, c, kit), m = MANIFESTS[c.manifest] || MANIFESTS.plain, ev = EVENTS[c.hint], job = BOUNTIES[c.bounty], big = BIGJOBS[c.script?.big] || (c.kind === 'big' && Object.values(BIGJOBS).find((j) => j.place === c.place)), open = flips(kit, d), wins = rec.wins || 0, mini = c.kind === 'mini' && MINIS[run?.plan.mini || c.script?.mini];
+  const goods = c.kind === 'bank' ? [m.ic, L('今晚的货', 'Tonight\'s goods'), L(m.zh[0], m.en[0]), L(m.zh[1], m.en[1])] : c.kind === 'big' ? ['tab_trophy', L('大活', 'The Big Job'), big ? say(big.name) : b.sub, L('金猫身上的一件，拿到它', 'A piece of the golden cat. Get it')] : c.kind === 'zero' || mini ? [mini ? { mini1: 'tab_van', mini2: 'z_photo' }[mini.id] || 'z_paw' : 'gate_three', mini ? L('先练手的小活', 'A warm-up job') : L('最后一票', 'The last job'), mini ? L(...mini.sub) : L(...ZERO_CARD.sub), !mini || mini.id === 'mini1' ? L(...ZERO_CARD.ban) : L('街坊凑了点辛苦钱', 'The neighbors chipped in to pay for it')] : special(d, c.place);
   const chips = [c.shadow && h('span.chip.new', icon('rl_any'), L('有件老街的旧东西', 'Something from our street')), ev && h('span.chip.warn', icon(ev.ic), L(...ev.may)), ...b.features.map((f) => FEATURE[f] && h('span.chip.warn', icon('siren'), FEATURE[f]))].filter(Boolean);
   let rooms = [], look = ''; if (open) try { rooms = c.kind === 'bank' ? peekRooms(c.place, previewHand(d, c), open) : []; look = c.kind === 'special' ? hackHint(c) : ''; } catch { /* 这家没有房间 */ }
   const same = x.at.every((i) => ['kind', 'manifest', 'hint', 'bounty', 'shadow'].every((k) => (cards[i][k] ?? null) === (c[k] ?? null))); // 两份一模一样就不用挑
   const two = x.at.length > 1 && !same ? h('div.pair', { role: 'radiogroup', 'aria-label': L('今晚这家有两份活', 'Two jobs here tonight') }, x.at.map((i) => { const q = cards[i], w = MANIFESTS[q.manifest] || MANIFESTS.plain, on = q === c; return h('button.seg' + (on ? '.on' : '') + (gold(q) ? '.gold' : ''), { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-focus': 'card' + i, 'data-card': i, onclick: () => { if (on) return; U.audio.play('click'); S.pick = i; again(); } }, icon(gold(q) ? 'tab_trophy' : w.ic), h('span', h('b', q.kind === 'big' ? L('大活', 'The Big Job') : L(w.zh[0], w.en[0])), h('small', hint(q)))); })) : null;
   fill(detail, two,
     h('div.file' + (g ? '.gold' : ''), { 'data-no': x.extra ? L('特别案卷', 'Special file') : L(`案卷 ${NO[b.rank]}`, `File ${NO[b.rank]}`) },
-      h('div.photo', url(b.id, false, 1120, 240), h('div.photo-t', h('h2', b.name), h('p', wins ? L(`得手 ${wins} 次，最佳 ${money(rec.best || 0)}`, `${plural(wins, 'clean job')}, best ${money(rec.best || 0)}`) : b.sub)), c.kind === 'big' ? stampMark(L('大活', 'The Big Job')) : wins ? null : stampMark(L('首次行动', 'FIRST TIME'))),
-      h('div.tix', { 'data-keep': '' }, take2.el, cell(L('安保到达', 'Guards in'), run?.time ? secs(run.time) : h('b', '—')), cell(L('通缉', 'Wanted'), stars(run?.stars0 ?? b.stars)), cell(L('撤离', 'Getaway'), h('b', (run?.route || b.route).name)))),
+      h('div.photo', url(b.id, false, 1120, 240), h('div.photo-t', h('h2', mini ? L(...mini.name) : b.name), h('p', mini ? b.name : wins ? L(`得手 ${wins} 次，最佳 ${money(rec.best || 0)}`, `${plural(wins, 'clean job')}, best ${money(rec.best || 0)}`) : b.sub)), c.kind === 'big' ? stampMark(L('大活', 'The Big Job')) : wins ? null : stampMark(L('首次行动', 'FIRST TIME'))),
+      h('div.tix', { 'data-keep': '' }, take2.el, cell(L('安保到达', 'Guards in'), run?.time && run.mods.heist.length ? secs(run.time) : h('b', '—')), cell(L('通缉', 'Wanted'), stars(run?.stars0 ?? b.stars)), cell(L('撤离', 'Getaway'), h('b', (run?.route || b.route).name)))),
     heat(d, c),
     h('div.notes', h('div.memo.intel' + (c.kind === 'bank' && c.manifest === 'plain' ? '.quiet' : ''), icon(goods[0]), h('div', h('span', goods[1]), h('b', goods[2], c.kind === 'bank' ? h('small', goods[3]) : null), c.kind === 'bank' ? null : h('p', goods[3])), chips.length ? h('div.chips', chips) : null),
       job ? h('button.memo.bounty' + (take ? '.on' : ''), { type: 'button', role: 'checkbox', 'aria-checked': String(take), 'data-focus': 'job' + S.pick, 'data-card': S.pick, onclick: () => { take ? S.takes.delete(c.id) : S.takes.add(c.id); U.audio.play(take ? 'click' : 'stepdone'); again(); } }, h('i.tick-box', take ? icon('check') : null), h('div', h('span', take ? L('委托：接下了', 'Bounty: taken') : L('委托：点一下接下', 'Bounty: tap to take it')), h('b', L(...job.name)), h('p', L(...job.rule)), h('strong.num', '+' + money(c.pay)))) : null),
     rooms.length || look ? h('div.inside', h('span.in-l', L('黑客看到', 'Hacker saw')), h('div.chips', look ? h('span.chip', icon('hacker'), look) : rooms.map((r) => h('span.chip', say(r.name), r.empty ? h('i', L('空的', 'Empty')) : r.icons.map((k) => icon(k)), r.who ? h('i', WHO[r.who]) : null)))) : null,
     bag(U, kit, { ...c, take }), prize(b, !!rec.jack));
-  fill(foot, h('button.btn.go-btn' + (g ? '.gold' : ''), { type: 'button', 'data-focus': 'go', 'data-coach': 'go', onclick: () => S.depart(d.stat.runs ? c : null, { take }) }, h('span', L('出发', 'Go')), h('small', c.kind === 'bank' ? L(`${b.name} · ${m.zh[0]}`, `${b.name} · ${m.en[0]}`) : c.kind === 'special' ? b.name : goods[2]), icon('arrow'))); return [() => {}, take2.update];
+  fill(foot, h('button.btn.go-btn' + (g ? '.gold' : ''), { type: 'button', 'data-focus': 'go', 'data-coach': 'go', onclick: () => S.depart(d.stat.runs ? c : null, { take }) }, h('span', L('出发', 'Go')), h('small', c.kind === 'bank' ? L(`${b.name} · ${m.zh[0]}`, `${b.name} · ${m.en[0]}`) : c.kind === 'special' || c.kind === 'zero' ? b.name : mini ? L(...mini.name) : goods[2]), icon('arrow'))); return [() => {}, take2.update];
 }
 /** 特殊地点那一条：去过几次、头一回得手送什么、这张卡会不会过期。[图标, 小字, 标题, 说明] */
 function special(d, place) {

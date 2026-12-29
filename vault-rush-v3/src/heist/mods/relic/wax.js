@@ -1,4 +1,4 @@
-// 蜡像（地下画廊）：抱着走，比人还高，巡逻老远就看见。可是有人扑你，他先一把抱住的是它：“抓到了！”
+// 蜡像（地下画廊）：抱着走，比人还高，摄像头和巡逻老远就看见。可是有人扑你，他先一把抱住的是它：“抓到了！”
 // 抱三秒才觉出不对。蜡像掉在他脚边，记得捡。立在地上也管用：追兵路过都要抱它一次，巡逻的会停下来瞪它。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
@@ -18,12 +18,12 @@ export default class Wax extends Relic {
     this.body.position.y = on ? HOLD_Y : 0; const S = this.S; if (!on) { this.seenBy = new WeakSet(); return; } for (const g of S.guards.list) if (g.lure?.who === this) g.lure = null; // 换了地方立着，巡逻的又会再瞪一次
     if (!S.state.d.seen['rl.wax']) this.tipT = TIP;
   }
-  /** 举着这么高一个人，巡逻看得更远；摄像头不管 */
-  vision(r, who) { return this.held && !this.calm && who?.way && r > 0 ? r + this.D.tall : undefined; }
+  /** 举着这么高一个人，摄像头和巡逻都看得更远。珠宝行没有巡逻，那两台摄像头就是它的坏处 */
+  vision(r, who) { return this.held && !this.calm && r > 0 && (who?.way || who === 'cam' || who?.kind === 'cam') ? r + this.D.tall : undefined; }
   /** 站在地上、而且是你搬来的：原来摆着的那会儿它就是个摆设 */
   get up() { const l = this.L; return this.state === 'down' && !!l?.rest && !l.gone; }
   tick(dt, held) {
-    const S = this.S; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.wax'] = S.run.no || 1; S.floatP(L('谁来扑你，都先抱住它', 'Guards grab it instead of you'), 'info', 1.3); }
+    const S = this.S; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.wax'] = S.run.no || 1; S.floatP(L('保安先抱住它，可摄像头看得更远', 'Guards grab it, not you. But cameras see it sooner'), 'info', 1.2); }
     this.chip?.set(this.n ? L(`上当 ${this.n}`, `Fooled ${this.n}`) : ''); this._stare(dt); this._hold(dt); this._nod(dt, held); if (this.up) this._bait();
   }
   /** 追兵路过八米内都要来抱一次；巡逻的看见了站住瞪它 */

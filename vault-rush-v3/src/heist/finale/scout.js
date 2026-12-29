@@ -14,16 +14,15 @@ import { wear } from '../../art/kitHero.js';
 import FinaleAct from './base.js';
 import './scout.css';
 
-/** 数在 tune/story.js 的 FINALE.mini2；这里是那边还没写上时用的（需求单 6C-1） */
-const K = { quiet: 130, guards: 1, every: 14, max: 3, speed: 0.92, still: 0.25, cam: 1.1, snap: 0.6, near: 9, hello: 3.2, ...FINALE.mini2 };
+const K = FINALE.mini2;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), SHOT = [264, 198]; // 照片像素
 
 /** 拖把：原点在握着的地方，拖把头朝下 */
-export const mopGeo = () => cachedMesh('scout_mop', (k) => { k.add(cyl(0.02, 0.02, 1.05, 8), '#c98b4e', 'wood', { y: -0.12 }); k.add(cyl(0.05, 0.075, 0.08, 10), '#ef4a2a', 'rubber', { y: -0.64 }); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.add(taper(0.05, 0.2, 0.05, 0.075, 0.06, 0.015), i & 1 ? '#fff3d8' : '#e6d3ae', 'fabric', { x: Math.sin(a) * 0.065, z: Math.cos(a) * 0.065, y: -0.76, rx: Math.cos(a) * -0.4, rz: Math.sin(a) * 0.4 }); } });
+export const mopGeo = () => cachedMesh('scout_mop', (k) => { k.add(cyl(0.028, 0.028, 1.12, 8), '#c98b4e', 'wood', { y: -0.05 }); k.add(cyl(0.07, 0.11, 0.09, 10), '#ef4a2a', 'rubber', { y: -0.58 }); for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; k.add(taper(0.075, 0.24, 0.07, 0.115, 0.09, 0.02), i & 1 ? '#fff3d8' : '#e6d3ae', 'fabric', { x: Math.sin(a) * 0.105, z: Math.cos(a) * 0.105, y: -0.71, rx: Math.cos(a) * -0.5, rz: Math.sin(a) * 0.5 }); } });
 /** 围裙，挂 chest */
 export const apronGeo = () => cachedMesh('scout_apron', (k) => { k.add(taper(0.3, 0.44, 0.05, 0.36, 0.06, 0.02), '#58b9b0', 'fabric', { y: -0.2, z: 0.02 }); k.add(soft(0.18, 0.11, 0.03, 0.012), '#fff3d8', 'fabric', { y: -0.27, z: 0.065 }); k.both((q, s) => q.add(taper(0.035, 0.2, 0.02, 0.035, 0.02, 0.006), '#3d958d', 'fabric', { x: 0.1 * s, y: 0.06, rz: -0.12 * s })); });
 /** 小相机，举在脸前 */
-export const cameraGeo = () => cachedMesh('scout_camera', (k) => { k.add(soft(0.26, 0.17, 0.1, 0.025), '#2f2a33', 'plastic'); k.add(soft(0.1, 0.05, 0.08, 0.012), '#ef4a2a', 'plastic', { y: 0.1 }); k.add(cyl(0.062, 0.062, 0.09, 16), '#4a434f', 'metal', { z: 0.08, rx: Math.PI / 2 }); k.add(torus(0.055, 0.012, 6, 16), '#ffc23a', 'gold', { z: 0.125 }); k.add(cyl(0.045, 0.045, 0.012, 16), '#9fd8e6', 'glass', { z: 0.122, rx: Math.PI / 2 }); });
+export const cameraGeo = () => cachedMesh('scout_camera', (k) => { k.add(soft(0.26, 0.17, 0.1, 0.025), '#2f2a33', 'rubber'); k.add(soft(0.1, 0.05, 0.08, 0.012), '#ef4a2a', 'rubber', { y: 0.1 }); k.add(cyl(0.062, 0.062, 0.09, 16), '#4a434f', 'metal', { z: 0.08, rx: Math.PI / 2 }); k.add(torus(0.055, 0.012, 6, 16), '#ffc23a', 'gold', { z: 0.125 }); k.add(cyl(0.045, 0.045, 0.012, 16), '#9fd8e6', 'satin', { z: 0.122, rx: Math.PI / 2 }); });
 
 /** 每处站在哪儿拍（cfg.at）、拍什么（格坐标、多高） */
 const LOOK = { plate: (c) => [...c.plate, 0.5], keys: (c) => [...c.lock, 1.5], queue: (c) => [6.5, 16.6, 0.8], nap: (c) => [7.8, 21.9, 0.7] };
@@ -51,8 +50,8 @@ export default class Scout extends FinaleAct {
     this.eye = new THREE.PerspectiveCamera(52, SHOT[0] / SHOT[1], 0.1, 90);
   }
   hud(root) {
-    const e = this.S.hud.e; for (const k of ['right', 'load']) if (e[k]) e[k].style.display = 'none'; // 今晚不搬货
-    this.chip = this.S.hud.chip({ icon: 'z_photo', at: 'tl' }); this._count(); this.badge = h('div.sc-mop', { hidden: true }, icon('z_mop'), h('b', L('擦地中，没人理你', 'Mopping. Nobody looks'))); this.pic = h('div.sc-pic', { hidden: true }); root.append(this.badge, this.pic);
+    const S = this.S, e = S.hud.e; for (const k of ['right', 'stat', 'road']) if (e[k]) e[k].style.display = 'none'; S.clockTalk = false; // 今晚不搬货；没人报警，钟走的是“离换班还有多久”，对讲机不说话
+    this.chip = S.hud.chip({ icon: 'z_photo', at: 'tl' }); this._count(); this.badge = h('div.sc-mop', { hidden: true }, icon('z_mop'), h('b', L('擦地中，没人理你', 'Mopping. Nobody looks'))); this.pic = h('div.sc-pic', { hidden: true }); root.append(this.badge, this.pic);
   }
   _count() { const n = SHOTS.length - this.left.length; this.chip.set(`${n}/${SHOTS.length}`); }
   start() {
@@ -89,7 +88,7 @@ export default class Scout extends FinaleAct {
   vision(r, who) { return this.mopping && who?.kind !== 'dog' ? 0 : undefined; }
   guard(g, what) { if (what === 'seen' && !this.S.alarm) this.S.ring('spotted'); }
   alarm(cause) {
-    const S = this.S, clock = cause === 'clock'; S.cancelBusy(); S.ui.banner(clock ? L('安保到了！', "They're here!") : L('露馅了！', 'Cover blown!'), L('跑回车上，拍到的照片都留着', 'Run for the van. You keep every photo.'), 'bad', 2400); this.card();
+    const S = this.S, clock = cause === 'clock'; S.cancelBusy(); S.ui.banner(clock ? L('换班了！', 'Shift change!') : L('露馅了！', 'Cover blown!'), L('跑回车上，拍到的照片都留着', 'Run for the van. You keep every photo.'), 'bad', 2400); this.card();
   }
   /** 上车那一格：不提货，说清楚还差几张 */
   prompt(t) { super.prompt(t); if (t.kind !== 'leave') return; const n = this.left.length; t.verb = n ? L('先开车走', 'Drive off for now') : L('收工，开车走', 'All done. Drive'); t.sub = n ? L(`还差 ${n} 张，下回再补`, `${n} photo${n === 1 ? '' : 's'} left for next time`) : L('四张都拍到了', 'You got all four'); }
@@ -100,16 +99,21 @@ export default class Scout extends FinaleAct {
     this.mop = damp(this.mop, now ? 1 : 0, 12, dt); this._tools(dt); const near = this._near(); this._badge(now && near < K.near);
     if (!S.alarm && on) { this.camT = S.haz.seen ? this.camT + dt : Math.max(0, this.camT - dt * 0.6); if (this.camT > K.cam) S.ring('camera'); else if (!now && near < K.near * 0.72 && S.t - this.nagAt > 9 && !this.taught) { this.nagAt = S.t; S.floatP(L('有人！站着别动，装作擦地', 'Guard! Stop and mop'), 'bad', 1.25); } }
     if (now) for (const g of S.guards.list) if (g.state === 'patrol' && Math.hypot(g.x - p.x, g.z - p.z) < K.hello && S.t - (this.hi.get(g) ?? -99) > 9) { this.hi.set(g, S.t); this.n.hello++; this.taught = true; g.wait = Math.max(g.wait || 0, 0.8); g.yaw = Math.atan2(p.x - g.x, p.z - g.z); S.audio.play('ahem'); S.ui.floatAt(_v.set(g.x, 2.3, g.z), S.camera, this.n.hello % 2 ? L('辛苦了，师傅', 'Nice work, buddy.') : L('这块再擦擦', 'You missed a spot.'), 'info', 1); }
-    if (this.picT > 0 && (this.picT -= raw ?? dt) <= 0) { this.pic.hidden = true; this.chip.kick('star'); }
+    this._clock(on); if (this.picT > 0 && (this.picT -= raw ?? dt) <= 0) { this.pic.hidden = true; this.chip.kick('star'); }
   }
-  /** 最近一个巡逻离多远 */
-  _near() { let d = 99; const p = this.S.player.pos; for (const g of this.S.guards.list) if (g.state === 'patrol') d = Math.min(d, Math.hypot(g.x - p.x, g.z - p.z)); return d; }
+  /** 钟上那行字换成“离换班”。底下那层只在字变了的时候写一次，所以这里也只在它变回来的时候盖一次 */
+  _clock(on) {
+    const S = this.S, H = S.hud, c = H.c.cl; if (c !== this.cl) { this.cl = c; if (c === L('安保到达', 'Guards in')) H.e.cl.textContent = L('离换班', 'Shift change'); }
+    if (on && !S.alarm && !this.late && S.time < 25) { this.late = true; S.audio.play('tick'); S.ui.toast(L('快换班了，先回车上', 'Shift change soon. Head for the van'), 'bad', 3000); }
+  }
+  /** 最近一个巡逻离多远；隔着墙的不算 */
+  _near() { const { S } = this, p = S.player.pos; let d = 99; for (const g of S.guards.list) if (g.state === 'patrol') { const q = Math.hypot(g.x - p.x, g.z - p.z); if (q < d && q < K.near && S.grid.los(g.x, g.z, p.x, p.z, 0.02, { h: 1.2 })) d = q; } return d; }
   _badge(on) { if (this._bon !== on) { this._bon = on; this.badge.hidden = !on; if (on) this.S.hud.kick(this.badge, 'drop'); } if (on) { const S = this.S, q = S.engine.project(_v.copy(S.player.pos).setY(2.5), S.camera, _w); this.badge.style.transform = `translate(${q.x.toFixed(0)}px,${q.y.toFixed(0)}px) translate(-50%,-100%)`; } }
   /** 拖把：走路扛着，站住就在脚前来回拖；拍照换成相机 */
   _tools(dt) {
     const S = this.S, P = S.player, t = S.t, u = smooth(clamp(this.mop, 0, 1)), aim = this.aimT > 0, hide = P.hidden || !!P.grab || S.alarm, m = this.stick, sx = Math.sin(P.yaw), cz = Math.cos(P.yaw), sw = Math.sin(t * 5.2) * u; m.visible = !aim && !hide; this.lens.visible = aim && !hide;
     P.hands(_v); if (aim) { P.act('aim', 0.1); this.lens.position.set(_v.x + sx * 0.12, _v.y + 0.42, _v.z + cz * 0.12); this.lens.rotation.set(0, P.yaw, 0); return; }
-    if (!m.visible) return; const f = 0.16 + 0.12 * u; m.position.set(_v.x + sx * f + cz * sw * 0.1, Math.max(0.9, _v.y + 0.12 * u) * u + (_v.y + 0.42) * (1 - u), _v.z + cz * f - sx * sw * 0.1); m.rotation.set(-0.5 * u + 2.5 * (1 - u), P.yaw + sw * 0.35, sw * 0.32, 'YXZ');
+    if (!m.visible) return; const f = 0.16 - 0.04 * u; m.position.set(_v.x + sx * f + cz * sw * 0.12, 0.79 * u + (_v.y + 0.42) * (1 - u), _v.z + cz * f - sx * sw * 0.12); m.rotation.set(-0.28 * u + 2.5 * (1 - u), P.yaw + sw * 0.35, sw * 0.42, 'YXZ');
     if (u > 0.6) { P.act('grab', 0.1); const n = Math.floor((t * 5.2) / Math.PI); if (n !== this.stroke) { this.stroke = n; S.audio.play('zpaddle', { vol: 0.35, rate: 1.25 + (n & 1) * 0.1 }); S.fx.emit('dust', _v.set(P.pos.x + sx * 0.75, 0.08, P.pos.z + cz * 0.75), 2, { speed: 0.5, up: 0.3, size: 0.12 }); } }
   }
   leave(ok) {

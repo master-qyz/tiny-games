@@ -31,7 +31,7 @@ export function openChain(ctx, { run = null } = {}) {
     const show = (name, title, kids, to) => { cancelAnimationFrame(raf); part?.dispose?.(); part = null; head.textContent = title; page.dataset.step = name; page.parentNode.setAttribute('aria-label', title); fill(box, kids); page.scrollTop = 0; kick(box, 'in'); const t = to?.(); if (t) focus.set(t); };
     /** 离开：页面多留一会儿，等黑幕盖上来再撤，不露出底下那一帧 */
     const leave = (v) => { if (gone) return; gone = true; cancelAnimationFrame(raf); part?.dispose?.(); part = null; const end = () => shut(); if (ui.instant) end(); else setTimeout(end, 430); res(v); };
-    const home = () => { if (gone) return; audio.play('click'); const n = live ? goHome(d) : run.chainN; if (live) state.touch(); state.bus.emit('chain:home', { stations: n }); leave(null); };
+    const home = () => { if (gone) return; audio.play('click'); const n = live ? goHome(d) : run.chainN; if (d.chain) goHome(d); /* 回家就一定散伙，不留到下一单 */ state.touch(); state.bus.emit('chain:home', { stations: n }); leave(null); };
     const back = (text = L('回老街', 'Back to Old Street'), cls = '.ghost') => h('button.btn' + cls, { type: 'button', 'data-focus': 'home', onclick: home }, text);
 
     // ---------------------------------------------------------------- 一站打完
@@ -74,8 +74,8 @@ export function openChain(ctx, { run = null } = {}) {
 
     // ---------------------------------------------------------------- 收工
     function last(ok) {
-      const n = run.chainN, got = tills(d, n, run.quit ? d.street.snap?.total || 0 : null), prev = n - 1, [sum, roll] = purse(got, ok ? L(`一晚 ${n} 家，全进钱包了`, `${n} jobs in one night, all banked`) : L('今晚一共进了钱包', 'Banked tonight'));
-      show(ok ? 'full' : 'over', ok ? L(`一晚连抢 ${n} 家！`, `${n} in one night!`) : L(`第 ${n} 家没成`, `Stop ${n} went wrong`), [road(got, 0, !ok), sum, ok ? stampMark(L('满载而归', 'CLEAN SWEEP'), '.in') : h('p.cj-say', L(`前面 ${prev} 家的钱早就进钱包了，一分没少。`, prev === 1 ? 'The first job was already banked. You keep every cent.' : `The first ${prev} jobs were already banked. You keep every cent.`)), tempKit(d).length ? null : h('p.cj-say.dim', L('借来的道具还回去了。', 'The borrowed gear has gone back.')), h('div.cj-btns', back(L('回老街', 'Back to Old Street'), ''))], () => box.querySelector('[data-focus=home]')); roll(); audio.music('result', ok ? .7 : .35); if (ok) audio.play('achieve');
+      const n = run.chainN, got = tills(d, n, run.quit || run.empty ? d.street.snap?.total || 0 : null), prev = n - 1, [sum, roll] = purse(got, ok ? L(`一晚 ${n} 家，全进钱包了`, `${n} jobs in one night, all banked`) : L('今晚一共进了钱包', 'Banked tonight'));
+      show(ok ? 'full' : 'over', ok ? L(`一晚连抢 ${n} 家！`, `${n} in one night!`) : L(`第 ${n} 家没成`, `Stop ${n} went wrong`), [road(got, 0, !ok), sum, ok ? stampMark(L('满载而归', 'CLEAN SWEEP'), '.in') : h('p.cj-say', L(prev === 1 ? '前面那家的钱早就进钱包了，一分没少。' : `前面 ${prev} 家的钱早就进钱包了，一分没少。`, prev === 1 ? 'The first job was already banked. You keep every cent.' : `The first ${prev} jobs were already banked. You keep every cent.`)), tempKit(d).length ? null : h('p.cj-say.dim', L('借来的道具还回去了。', 'The borrowed gear has gone back.')), h('div.cj-btns', back(L('回老街', 'Back to Old Street'), ''))], () => box.querySelector('[data-focus=home]')); roll(); audio.music('result', ok ? .7 : .35); if (ok) audio.play('achieve');
     }
     if (first === 'ask') ask(); else if (first === 'cards') where(); else last(first === 'full');
   });

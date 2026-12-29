@@ -2,7 +2,8 @@
 // 口袋满了，按钮上直接写清要换下谁，按一下就换；不想换就“先放着”，以后在道具页随时能换。
 import { h, fill, money } from '../../core/util.js';
 import { L, plural } from '../../i18n.js';
-import { SHOPS } from '../../data/street.js';
+import { SPECIALS } from '../../data/special.js';
+import { PLAZA, SHOPS } from '../../data/street.js';
 import { CREW, ITEMS, TEXT } from '../../data/kit.js';
 import { banks } from '../../data/places.js';
 import { ready } from '../../data/ready.js';
@@ -22,9 +23,11 @@ export function bring(d, k, id) {
     const drop = [...out, ...r.drop], n = drop.length, s = drop.reduce((a, q) => a + sizeOf(q), 0); if (!best || n < best.n || (n === best.n && s < best.s)) best = { n, s, kit: put(out.reduce(take, k), id, d), drop };
   } return best && { kit: best.kit, drop: best.drop };
 }
-/** 这次回街新开的店：[{ shop, from, to, ids:[送的道具、伙计] }]。东西只列已经做好、真的到手了的；什么都没送的也有一张，写长期好处 */
+/** 这次回街新开的店：[{ shop, from, to, ids:[送的道具、伙计] }]。东西只列已经做好、真的到手了的；什么都没送的也有一张，写长期好处。
+ *  特殊地点头一回得手带回来的道具也算一张：{ place, ids }，没带回东西就没有 */
 export function gifts(d, unveils = []) {
-  const o = owned(d), got = [...o.items, ...o.crew], src = (id) => (ITEMS[id] || CREW[id]).from; return unveils.filter((x) => x.k === 'shop' && SHOPS[x.id]).map((x) => ({ shop: x.id, from: x.from | 0, to: x.to, ids: got.filter((id) => { const [s, lv] = src(id); return s === x.id && lv > (x.from | 0) && lv <= x.to; }) }));
+  const o = owned(d), got = [...o.items, ...o.crew], src = (id) => (ITEMS[id] || CREW[id]).from; return unveils.filter((x) => x.k === 'shop' && SHOPS[x.id]).map((x) => ({ shop: x.id, from: x.from | 0, to: x.to, ids: got.filter((id) => { const [s, lv] = src(id); return s === x.id && lv > (x.from | 0) && lv <= x.to; }) }))
+    .concat(unveils.filter((x) => x.k === 'plaza' && PLAZA[x.id]?.gift).map((x) => ({ place: PLAZA[x.id].gift, ids: got.filter((id) => src(id)[0] === PLAZA[x.id].gift) })).filter((x) => x.ids.length));
 }
 
 /** 店里送的那张。done 关掉以后叫 */
@@ -36,7 +39,7 @@ export function giftCard(S, g, done) {
     const tap = () => { const k = mine(d); if (has(k, id)) saveKit(d, take(k, id)); else { const r = bring(d, k, id); if (!r) return; saveKit(d, r.kit); audio.play('hook'); audio.play('stepdone', { delay: .1 }); kick(el, 'got'); } state.touch(); S.live.kit = JSON.parse(JSON.stringify(d.kit)); for (const x of rows) x.sync(); S.indoor?.sync(d); S.hud?.showKit(); };
     return el;
   }
-  const boon = next(d, 'shop:' + g.shop).say?.[0]; for (const r of rows) r.sync(); close = ui.modal({ title: g.from ? L(`${s.name}翻新好了`, `${s.name} got better`) : L(`${s.name}开张了`, `${s.name} is open`), cls: 'unlock', body: h('div', boon ? h('div.ul-boon', icon('up'), h('div', h('small', L('从今以后', 'From now on')), h('b', boon))) : null, rows.length ? h('p.ul-say', L('街坊送你的新家伙，带上试试', 'New toys from the neighbors. Try them out')) : null, rows), start: () => rows[0]?.querySelector('.btn'), buttons: [{ text: L('好了', 'Done') }], onclose: done }); kick(ui.modals.lastChild?.firstChild, 'burst'); audio.play('unlock'); return close;
+  const boon = g.place ? null : next(d, 'shop:' + g.shop).say?.[0]; for (const r of rows) r.sync(); close = ui.modal({ title: g.place ? L(`${SPECIALS[g.place].name}，得手了`, `${SPECIALS[g.place].name}: cleaned out`) : g.from ? L(`${s.name}翻新好了`, `${s.name} got better`) : L(`${s.name}开张了`, `${s.name} is open`), cls: 'unlock', body: h('div', boon ? h('div.ul-boon', icon('up'), h('div', h('small', L('从今以后', 'From now on')), h('b', boon))) : null, rows.length ? h('p.ul-say', g.place ? L('从那儿带回来的，带上试试', 'You brought this back. Try it out') : L('街坊送你的新家伙，带上试试', 'New toys from the neighbors. Try them out')) : null, rows), start: () => rows[0]?.querySelector('.btn'), buttons: [{ text: L('好了', 'Done') }], onclose: done }); kick(ui.modals.lastChild?.firstChild, 'burst'); audio.play('unlock'); return close;
 }
 /** 从上一版存档过来的：装备改成一级一级升了，退了多少钱、补了几点技能点。back 退的钱，pts 现在能用的点数 */
 export function upCard(S, { back = 0, pts = 0 }, done) {

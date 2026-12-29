@@ -66,7 +66,7 @@ export class Dark {
 export default class Blackout {
   static order = 700;
   constructor(S) {
-    this.S = S; this.dark = new Dark(S); this.D = EVENTS.blackout; this.at = lerp(B.at[0], B.at[1], S.rng()); this.st = 'wait'; this.t = 0; this.n = 0; this.hold = 0;
+    this.S = S; this.dark = new Dark(S); this.D = EVENTS.blackout; this.at = lerp(B.at[0], B.at[1], S.rng()); this.st = 'wait'; this.t = 0; this.n = 0; this.hold = 0; S.run.evOn = false; // 真黑下来过，头版才登（settle 读它）
     S.bus.on('alarm', () => this._bell()); S.bus.on('cut', () => { this.hold = 4; }); // 断路正在演：等它演完
   }
   build() { this.dark.build(); }
@@ -81,7 +81,7 @@ export default class Blackout {
   _flick(dt) {
     const S = this.S, was = this.t; this.t += dt; const step = DEAL.warn / 4, i = Math.floor(this.t / step), low = this.t % step < 0.3; if (i < 4 && low !== this.low) { this.low = low; S.light.dim(low ? 0.7 : 1); }
     if (i !== this.n && i < 4) { this.n = i; S.audio.play('duskflick', { vol: 0.5 + i * 0.15 }); const f = S.grid.front; if (f) S.fx.emit('spark', _v.set(f.x + (i % 2 ? 1 : -1) * (f.w / 2 + 0.2), 2.3, f.z), 7 + i * 2, { speed: 2.2, up: 1 }); } if (Math.ceil(DEAL.warn - was) !== Math.ceil(DEAL.warn - this.t)) this.chip.set(Math.max(1, Math.ceil(DEAL.warn - this.t)));
-    if (this.t < DEAL.warn) return; this.st = 'dark'; this.n = B.sec; this.chip.set(B.sec); this.chip.kick('stamp'); this.dark.fall(B.sec); S.audio.play('nightdown'); S.engine.shake(0.15); S.hud.alert('dark', L(...this.D.go)); S.ui.toast(L('摄像头和激光都停了，值钱的自己在发光', 'Cameras and lasers are off. The good stuff glows'), 'gold', 3200); S.bus.emit('night:event', { id: 'blackout', on: true });
+    if (this.t < DEAL.warn) return; this.st = 'dark'; S.run.evOn = true; this.n = B.sec; this.chip.set(B.sec); this.chip.kick('stamp'); this.dark.fall(B.sec); S.audio.play('nightdown'); S.engine.shake(0.15); S.hud.alert('dark', L(...this.D.go)); S.ui.toast(L('摄像头和激光都停了，值钱的自己在发光', 'Cameras and lasers are off. The good stuff glows'), 'gold', 3200); S.bus.emit('night:event', { id: 'blackout', on: true });
   }
   _bell() { if (this.st === 'warn') { this.st = 'off'; this.S.light.dim(1); this.chip.on(false); } else if (this.st === 'dark') this.dark.rise(); else if (this.st === 'wait') this.st = 'off'; }
   _end() { this.st = 'off'; this.chip.on(false); this.S.bus.emit('night:event', { id: 'blackout', on: false }); }

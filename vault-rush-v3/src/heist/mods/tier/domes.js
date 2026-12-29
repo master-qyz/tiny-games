@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { FEEL, TIER } from '../../../data/tune.js';
 import { Kit, box, cyl, sphere, torus } from '../../../art/kit.js';
+import { geoOf, into } from '../../../art/gpt/index.js';
 import { toyInst } from '../../../art/materials.js';
+import { only, tint } from '../../../art/retint.js';
 import { clamp, damp } from '../../../core/util.js';
 import { First, far, hit, point } from './first.js';
 
@@ -18,9 +20,10 @@ const FRAG = `varying vec3 vN, vV, vS, vP; varying float vR; void main(){ if (vR
 /** 第 t 秒、相位 at 的那只：升着还是落着、还有几秒要变 */
 export function domeAt(t, at, { up, down } = T) { const lap = up + down, u = (((t + at) % lap) + lap) % lap; return u < up ? { up: true, left: up - u } : { up: false, left: lap - u }; }
 
-/** 金边的初稿：原点在罩子底面正中。四根立边、顶上一圈和提环，背后两根导杆往下伸进柜子里（升起来时撑着它） */
+/** 金边：原点在罩子底面正中。定稿只取图上的金框和提环，图上那几片玻璃不要（玻璃是下面的着色器画的，能不能拿全看它的颜色）。初稿四根立边、顶上一圈和提环，背后两根导杆往下伸进柜子里（升起来时撑着它） */
 export function domeFrame() {
-  const k = new Kit({ ao: 0 }), a = W / 2; for (const x of [-a, a]) for (const z of [-a, a]) k.add(box(0.05, H, 0.05, 0.012), '#f0b234', 'gold', { x, y: H / 2, z });
+  const k = new Kit({ ao: 0 }), a = W / 2, raw = geoOf('bigjob_scale', 'dome'); if (raw) { into(k, null, { geo: tint(only(raw, (c, m) => m[1] > 0.5), [['#f5a707', '#f0b234', 'gold'], ['#fec30d', '#ffc84a', 'gold']]), sx: (W + 0.06) / 0.74, sy: (H + 0.03) / 0.69, sz: (W + 0.06) / 0.74 }); for (const s of [-a, a]) { k.add(cyl(0.028, 0.028, LIFT + 0.1, 8, 0), '#d9e2e4', 'chrome', { x: s, y: -(LIFT + 0.1) / 2, z: -a }); for (const z of [-a, a]) k.add(box(0.05, H, 0.05, 0), '#d9992a', 'gold', { x: s, y: H / 2, z }); k.add(box(W, 0.05, 0.05, 0), '#d9992a', 'gold', { y: H - 0.02, z: s }); k.add(box(0.05, 0.05, W, 0), '#d9992a', 'gold', { y: H - 0.02, x: s }); } return k.geometry(); } // 图上的框朝里那几面没画：里头再衬一副细的
+  for (const x of [-a, a]) for (const z of [-a, a]) k.add(box(0.05, H, 0.05, 0.012), '#f0b234', 'gold', { x, y: H / 2, z });
   for (const s of [-a, a]) { k.add(box(W, 0.055, 0.055, 0.012), '#f0b234', 'gold', { y: H, z: s }); k.add(box(0.055, 0.055, W, 0.012), '#f0b234', 'gold', { y: H, x: s }); k.add(cyl(0.028, 0.028, LIFT + 0.1, 8, 0), '#d9e2e4', 'chrome', { x: s, y: -(LIFT + 0.1) / 2, z: -a }); }
   for (const r of [0, Math.PI / 2]) k.add(box(W, 0.035, 0.05, 0), '#d9922a', 'brass', { y: H + 0.01, ry: r }); k.add(cyl(0.1, 0.13, 0.06, 16, 0.015), '#f0b234', 'gold', { y: H + 0.05 }); k.add(torus(0.075, 0.022, 8, 18), '#ffe6a0', 'gold', { y: H + 0.15 }); k.add(sphere(0.03, 8, 6), '#c8261c', 'gloss', { y: H + 0.24 }); return k.geometry();
 }

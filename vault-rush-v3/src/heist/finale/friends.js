@@ -1,7 +1,7 @@
 // 拖猫这一路：套绳子、拖着走、保安扒车和推开、街坊在后头帮着推、绞上平板拖车、躺平绑好。Haul 是第二幕和全街演习（drill.js）共用的那部分；GoldHaul 是第二幕自己的：铃、员工小门、保安怎么来怎么走、金猫招手。
 // 绳子和板车怎么走归 big/tow.js，这里只管什么时候抓、什么时候松、什么算到了。
 //   st：idle 还没认出哪只 → ready 认出来了，绳子还没套 → haul 套上了（拉着、停着都算）→ load 正往拖车上绞（松手停在那儿，不倒退）→ tied 躺平绑好，收场
-// 规矩：拉着绳子的时候扑过来的保安抱住猫脚，不抓人；空着手、推着东西的时候照平时那样抓。推开两回的不干了，自己走人；抓过你一回的，以后只抱猫。
+// 规矩：三个保安里两个只认猫，跑来抱猫脚；另一个专抓人，抓过你一回以后也去抱猫。拉着绳子的时候他扑过来也只算抱猫。推开一回喘几秒，推开两回的不干了，自己走人。
 import * as THREE from 'three';
 import { FINALE } from '../../data/tune/story.js';
 import { L } from '../../i18n.js';
@@ -16,9 +16,9 @@ import { Tow } from '../big/tow.js';
 import { part } from './base.js';
 
 /** 手感数。平衡归 tune/story.js 的 FINALE.act2，这里只补那边还没写的（需求单 6B-1） */
-export const K = { tie: 0.8, walk: 3, near: 2.4, hugs: 3, tired: 2, reach: 3, tell: 0.7, down: 2.5, nag: 1.3, ...FINALE.act2 }; // 套绳子按几秒；绳子没绷直时人走多快；离坡脚几米能绞；每几个保安里有一个专抓人；推开几回就不干了；猫招手管多远、提前多久抬手、摔几秒；同一句话隔几秒再说
+export const K = { tie: 0.8, walk: 3, near: 2.6, hugs: 3, tired: 2, reach: 3, tell: 0.7, down: 2.5, nag: 1.3, pant: 3.6, ...FINALE.haul, ...FINALE.act2 }; // 套绳子按几秒；绳子没绷直时人走多快；离坡脚几米能绞；每几个保安里有一个专抓人；推开几回就不干了；猫招手管多远、提前多久抬手、摔几秒；同一句话隔几秒再说；推开一回喘几秒
 const PI = Math.PI, DECK = ZERO.bed[2], BED = ZERO.bed[1], RAMP = 1.17, SWEEP = 0.85, TIED = 3.6, STRAP = [[-1.35, 1.72, 0.8], [-0.62, 1.98, 1.02], [0.1, 2.2, 1.12], [0.72, 2.32, 1.16]]; // 尾板放下来伸出去多远；招手往回勾几秒；躺平到收场几秒；四道绑带：前后在哪、多高、半宽
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _o = { x: 0, z: 0 }, RUN = { action: 'none', lean: 0.18 };
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _o = { x: 0, z: 0 }, RUN = { action: 'none', lean: 0.18 }, PANT = { action: 'none', lean: 0.5 };
 
 /** 一道绑带：从左边板沿翻过猫肚皮到右边板沿 */
 const strap = (i) => { const [, y, w] = STRAP[i]; return cachedMesh('zero:strap' + i, (k) => { k.add(tube([[-1.18, DECK, 0], [-w, y * 0.72, 0], [-w * 0.55, y, 0], [0, y + 0.06, 0], [w * 0.55, y, 0], [w, y * 0.72, 0], [1.18, DECK, 0]], 0.05, 22, 6), i % 2 ? '#ffc23d' : '#d2362a', 'fabric', { ao: 0 }); k.add(box(0.2, 0.14, 0.16, 0.03), '#6e6a66', 'metal', { x: w * 0.55, y: y + 0.03, ao: 0 }); }); };
@@ -28,8 +28,8 @@ export function staffDoor() {
   const frame = cachedMesh('zero:staffframe', (k) => { k.both((q, s) => q.add(box(0.14, 2.1, 0.2, 0.03), '#d9a441', 'brass', { x: s * 0.58, y: 1.05 })); k.add(box(1.3, 0.16, 0.22, 0.03), '#d9a441', 'brass', { y: 2.14 }); k.add(box(1.04, 2.04, 0.02, 0), '#1c1512', 'matte', { y: 1.02, z: -0.06 }); });
   leaf.add(cachedMesh('zero:staffleaf', (k) => { k.add(box(1, 2, 0.08, 0.02), '#2f6f6a', 'paint', { x: 0.5, y: 1.01 }); k.add(box(0.42, 0.42, 0.1, 0.02), '#ffe3a0', 'glow', { x: 0.5, y: 1.5 }); k.add(box(0.8, 0.12, 0.1, 0.01), '#9fb0b8', 'metal', { x: 0.5, y: 0.2 }); k.add(box(0.08, 0.2, 0.16, 0.02), '#ffc23d', 'brass', { x: 0.88, y: 1.02 }); })); root.add(frame, leaf); return { root, leaf };
 }
-/** 猫脖子上那块“非卖品” */
-export function neckSign(cat, y = 1.42, z = 1.3, s = 1.25) { const g = new THREE.Group(), w = notForSale(); w.scale.setScalar(s); g.add(w, cachedMesh('zero:signrope', (k) => { for (const q of [1, -1]) k.add(tube([[q * 0.36, 0.16, 0], [q * 0.5, 0.42, -0.16], [q * 0.56, 0.6, -0.5]], 0.022, 6, 5), '#c8302a', 'fabric', { ao: 0 }); })); g.position.set(0, y, z); g.rotation.x = -0.24; cat.root.add(g); return g; }
+/** 猫脖子上那块“非卖品”，挂在铃铛外头，不然铃铛正好挡住中间那个字 */
+export function neckSign(cat, y = 1.38, z = 1.8, s = 1.35) { const g = new THREE.Group(), w = notForSale(); w.scale.setScalar(s); g.add(w, cachedMesh('zero:signrope', (k) => { for (const q of [1, -1]) k.add(tube([[q * 0.4, 0.18, 0], [q * 0.5, 0.42, -0.3], [q * 0.56, 0.62, -0.95]], 0.022, 6, 5), '#c8302a', 'fabric', { ao: 0 }); })); g.position.set(0, y, z); g.rotation.x = -0.24; cat.root.add(g); return g; }
 /** 这一幕里拖猫的那一份：四道关和机器人都从这儿找它 */
 export const haulOf = (A) => A.parts.find((p) => p instanceof Haul);
 /** 腾得出手吗：空着，或者拉着绳子（一动手绳子自己就松了） */
@@ -55,10 +55,11 @@ export class Haul {
     S.grid.solidBox(V.x - 1.06, V.rear - off - 5, V.x + 1.06, V.rear - off, { tag: 'van', h: 2.3 }); this.wall = S.grid.solids.find((s) => s.tag === 'van'); this.dock = { x: V.x, z: this.zr + RAMP + 0.95 };
     this.lie = new THREE.Group(); b.root.add(this.lie); this.straps = STRAP.map(([z], i) => { const m = strap(i); m.position.z = z; m.visible = false; b.root.add(m); S.warm.push(m); return m; });
   }
+  start() { this.hud(); }
   hud() {
     const S = this.S, t = h('b.num'), el = h('span.hh-chip', icon('winch'), t); let w = '', k = 0; S.clockTalk = false; S.hud.replaceClock(el, (dt) => { if ((k -= dt) > 0) return; k = 0.2; const s = this.chip(); if (s !== w) t.textContent = w = s; }); // 这一趟不看钟，看还剩多少路
   }
-  chip() { return this.st === 'load' || this.st === 'tied' ? L('上车', 'Loading') : L(`离拖车 ${Math.ceil(this.left())} 米`, `${Math.ceil(this.left())} m to go`); }
+  chip() { return this.st === 'load' || this.st === 'tied' ? L('拖猫上车', 'Load It Up') : L(`离拖车 ${Math.ceil(this.left())} 米`, `${Math.ceil(this.left())} m to go`); }
   /** 猫离坡脚还有几米：照着门洞一段段量 */
   left() { const T = this.tow, W = this.way, i0 = this.room(T.z); let d = 0, a = T; for (let i = i0; i < W.length; i++) { d += Math.hypot(W[i].x - a.x, W[i].z - a.z); a = W[i]; } return d + Math.hypot(this.dock.x - a.x, this.dock.z - a.z); }
   /** 第几间（0 是最里面）：过了第几道门洞 */
@@ -75,7 +76,7 @@ export class Haul {
     const T = this.tow, P = this.S.player, g = T.grips.length; if (this.A.still || this.st === 'idle' || this.st === 'tied') return 0; t.x = T.x; t.z = T.z; t.val = 0; t.sub = ''; t.prog = 0; t.busy = false; t.mode = 'tap'; t.ic = 'winch';
     if (g) { t.job = 'shove'; t.ic = 'push'; t.verb = L('把他们推下去', 'Shove them off'); t.touch = L('推开', 'Shove'); t.sub = L(`扒着 ${g} 个，拖不快`, `${g} hanging on`); return 1; }
     if (this.docked) { t.job = 'winch'; t.mode = 'hold'; t.verb = L('绞上拖车', 'Winch it up'); t.touch = L('绞上车', 'Winch'); t.prog = this.prog; return P.held && !T.on ? 2 : 1; }
-    if (T.on) return 0; if (this.st === 'ready') { t.job = 'tie'; t.mode = 'hold'; t.verb = L('套上绳子', 'Tie the rope'); t.touch = L('套绳子', 'Tie'); t.prog = this.tie; } else { t.job = 'grab'; t.verb = L('抓起绳子', 'Grab the rope'); t.touch = L('拉绳', 'Pull'); } return P.held ? 0 : 1;
+    if (T.on) return 0; if (this.st === 'ready') { t.job = 'tie'; t.mode = 'hold'; t.verb = L('套上绳子', 'Tie the rope'); t.touch = L('套上', 'Tie'); t.prog = this.tie; } else { t.job = 'grab'; t.verb = L('抓起绳子', 'Grab the rope'); t.touch = L('拉绳', 'Pull'); } return P.held ? 0 : 1;
   }
   _tie(t, dt) { const S = this.S; S.player.act('grab', 0.1); t.prog = this.tie = Math.min(1, this.tie + (dt * S.mult.get('act')) / K.tie); if (this.tie < 1) return; this.st = 'haul'; S.audio.play('zrope'); this.grab(); this.onTie(); this.A.card(); }
   grab() { const S = this.S, H = this, T = this.tow; if (T.on || S.player.held) return; S.cancelBusy(); T.grab(); S.player.held = T.held({ get name() { return H.name(); }, drive: (dt, mx, mz) => { T.free = Math.max(K.walk, T.top + 0.2); return T.walk(dt, mx, mz); } }); this.hold0 = true; }
@@ -155,7 +156,7 @@ export class Haul {
 }
 
 // ================================================================ 第二幕
-const FRONT = [10, 5], GATEWAY = [[15.5, 20], [3.5, 15], [9.5, 11], FRONT], HATCH = [{ at: [19.5, 22.6], n: [-1, 0] }, { at: [19.5, 18], n: [-1, 0] }, { at: [12.7, 11.5], n: [0, 1] }], DOWN = new Set(['stun', 'gone', 'cling', 'march', 'line', 'flee', 'quit', 'enter']);
+const FRONT = [10, 5], GATEWAY = [[15.5, 20], [3.5, 15], [9.5, 11], FRONT], LINGER = 5, HATCH = [{ at: [19.5, 22.6], n: [-1, 0] }, { at: [19.5, 18], n: [-1, 0] }, { at: [12.7, 11.5], n: [0, 1] }], DOWN = new Set(['stun', 'gone', 'cling', 'march', 'line', 'flee', 'quit', 'enter']);
 const BYE = [['一个月才给多少啊', "They don't pay me enough"], ['我请个病假', "I'm calling in sick"], ['这猫谁爱看谁看', 'Watch your own cat']], PUSH = [['wang', '来，搭把手', "Here, I'll push"], ['sun', '慢点推，别闪了腰', 'Easy now. Mind your back'], ['chen', '推哪儿？', 'Push what?']];
 
 export class GoldHaul extends Haul {
@@ -171,10 +172,10 @@ export class GoldHaul extends Haul {
   _follow(dt) { if ((this.cT -= dt) > 0) return; this.cT = 1.1; const S = this.S, C = S.crew, P = S.player.pos, T = this.tow; C.list.forEach((w, k) => { if (w.guest || w.in || w.state !== 'idle' || w.zjob) return; const q = this.room(P.z) >= this.room(T.z) ? P : T, x = q.x - 1.8 - (k % 2) * 0.9, z = q.z + 1.6 + (k >> 1) * 0.9; if (Math.hypot(w.x - x, w.z - z) > 4.5 && S.grid.path(w.x, w.z, x, z)) { w.home.x = x; w.home.z = z; C._go(w, x, z, 'back'); } }); }
 
   chip() { return this.st === 'idle' ? L('嘘……先认猫', 'Shh… which cat?') : this.st === 'ready' ? L('套上绳子就响铃', 'The rope sets off the bell') : super.chip(); }
-  card() { return this.st === 'ready' ? { n: 1, total: 4, title: L('套绳子', 'Rope It Up'), text: L('一拖就响铃，先想好路', 'Pulling it rings the bell. Plan your way') } : !this.A.gate && this.st !== 'idle' ? { n: 4, total: 4, title: L('上车', 'Load It Up'), text: L('拖到平板拖车后面，按住动作绞上去', 'Pull it behind the flatbed, then hold Use') } : null; }
+  card() { return this.st === 'ready' ? { n: 1, total: 4, title: L('套绳子', 'Rope It Up'), text: L('一拖就响铃，先想好路', 'Pulling it rings the bell. Plan your way') } : !this.A.gate && this.st !== 'idle' ? { n: 4, total: 4, title: L('拖猫上车', 'Load It Up'), text: L('拖到平板拖车后面，按住动作绞上去', 'Pull it behind the flatbed, then hold Use') } : null; }
   bye() { return L('下一站，回家', 'Next stop, home'); }
   onTie() {
-    const S = this.S, A = this.A; A.hush = false; A.open('hall', 1); S.audio.play('zlift'); S.ring('big', { force: true }); this.cat.light('eye', 1.2); S.ui.banner(L('铃响了，拖着走！', 'Bell’s ringing. Pull!'), L('抱住猫脚的，走回去推开', 'Shove off anyone who hugs its feet'), 'bad', 2400);
+    const S = this.S, A = this.A; A.hush = false; A.open('hall', 1); S.audio.play('zlift'); S.ring('big', { force: true }); this.cat.light('eye', 1.2); S.ui.banner(L('铃响了，拖着走！', "The bell's ringing. Pull!"), L('抱住猫脚的，走回去推开', 'Shove off anyone who hugs its feet'), 'bad', 2400);
     this.extra.forEach((m, i) => { const [who, zh, en] = PUSH[i]; m.root.visible = true; const q = this.join(who, this.tow.x - 1.6 + i * 1.6, this.tow.z + 2.6, { m }); S.puff(_a.set(q.x, 0, q.z), 8); this.speak(q, L(zh, en)); }); this.extra = [];
   }
   onHome() { this.halo.visible = false; this.cat.pose(0); for (const g of this.S.guards.list) if (!DOWN.has(g.state) || g.state === 'enter') { g.state = 'watch'; g.vx = g.vz = 0; } } // 追不上了，站在原地看着
@@ -187,7 +188,7 @@ export class GoldHaul extends Haul {
   }
   guard(g, what) {
     if (what === 'enter') { g.hug = this.seq++ % K.hugs !== K.hugs - 1; return; } if (what === 'down' && g.rode) { g.rode = false; g.falls = (g.falls || 0) + 1; }
-    if (what === 'up' && g.falls >= K.tired && this.st !== 'tied') { g.state = 'quit'; g.t = 0; g.inCap = false; g.hug = false; this.n.quit++; const w = BYE[this.n.quit % BYE.length]; this.S.ui.floatAt(_a.set(g.x, 2.4, g.z), this.S.camera, L(...w), 'info', 1.15); }
+    if (what === 'up' && g.falls >= K.tired && this.st !== 'tied') { g.state = 'quit'; g.t = 0; g.inCap = false; g.hug = false; this.n.quit++; const w = BYE[this.n.quit % BYE.length]; this.S.ui.floatAt(_a.set(g.x, 2.4, g.z), this.S.camera, L(...w), 'info', 1.15); } else if (what === 'up' && g.hug && g.falls && this.st !== 'tied') { g.state = 'pant'; g.t = 0; if (!this.said.pant) { this.said.pant = true; this.S.ui.floatAt(_a.set(g.x, 2.4, g.z), this.S.camera, L('让我喘口气……', 'Gimme a second…'), 'info', 1.1); } }
   }
   /** 被他抓过一回，以后他只去抱猫 */
   grabbed(g) { if (g) g.hug = true; }
@@ -195,8 +196,9 @@ export class GoldHaul extends Haul {
   _exit(g) { const i = this.room(g.z), D = i > 2 || this.di < 0 ? this.front[0] : this.doors[i]; return D; }
   drive(g, dt) {
     if (g.state === 'cling') return this.tow.hang(g); const S = this.S; if (g.state === 'watch') { g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(this.x - g.x, this.zb - g.z), 6, dt); return RUN; }
+    if (g.state === 'pant') { g.vx = g.vz = 0; PANT.lean = 0.5 + Math.sin(g.t * 7) * 0.07; if (g.t > K.pant) { g.state = 'chase'; g.t = 0; } return PANT; }
     if (g.state === 'quit') { const D = (g.out ||= this._exit(g)); if (Math.hypot(D.x - g.x, D.z - g.z) < 1 || g.t > 9) { g.state = 'gone'; this.quits.push(g); return RUN; } this._to(g, D, 2.6, dt, (D.f ||= {})); return RUN; }
-    if (g.state !== 'chase' || !g.hug || g.lure || this.st !== 'haul' && this.st !== 'load') return null; const T = this.tow; if (T.grips.length >= 3) return null; if (Math.hypot(T.x - g.x, T.z - g.z) < T.r + 0.75) { this.cling(g); return null; } this._to(g, T, S.guards.base * g.speed * S.mult.get('guardSpeed'), dt, this.fd ||= {}, true); return RUN;
+    if (g.state !== 'chase' || !g.hug || g.lure || this.st !== 'haul' && this.st !== 'load') return null; const T = this.tow, l = Math.hypot(T.x - g.x, T.z - g.z); if (T.grips.length >= 3 && l < T.r + 2.2) { g.vx = damp(g.vx, 0, 10, dt); g.vz = damp(g.vz, 0, 10, dt); g.yaw = dampAngle(g.yaw, Math.atan2(T.x - g.x, T.z - g.z), 8, dt); return RUN; } /* 没位子了，在边上干着急 */ if (l < T.r + 0.75) { this.cling(g); return null; } this._to(g, T, S.guards.base * g.speed * S.mult.get('guardSpeed'), dt, this.fd ||= {}, true); return RUN;
   }
   /** 走到 q 那儿去；f 是这个目标共用的一张路，会动的目标隔一会儿重铺 */
   _to(g, q, v, dt, f, move = false) {
@@ -205,8 +207,10 @@ export class GoldHaul extends Haul {
   _clean() { for (const g of this.quits.splice(0)) { const L0 = this.S.guards.list, i = L0.indexOf(g); if (i >= 0) L0.splice(i, 1); this.S.puff(_a.set(g.x, 0, g.z), 6); g.ch.root.removeFromParent(); g.ch.dispose?.(); } }
 
   // ---------------------------------------------------------------- 金猫招手
+  /** 圈边上有人扑过来了吗：八秒到了先端着，等有人凑近再拍，最多端 LINGER 秒 */
+  _close() { const T = this.tow, x = T.x + Math.sin(T.yaw) * 1.6, z = T.z + Math.cos(T.yaw) * 1.6; return this.S.guards.list.some((g) => !DOWN.has(g.state) && !(g.stun > 0) && Math.hypot(g.x - x, g.z - z) < K.reach + 2.2); }
   _wave(dt) {
-    const S = this.S, T = this.tow; if (this.st !== 'haul' && this.st !== 'load') { this.halo.visible = false; return; } if (this.beck < 0) { if ((this.waveT -= dt) > 0) return; this.beck = 0; this.did = false; S.audio.play('pawtell'); if (!this.said.wave) { this.said.wave = true; S.ui.toast(L('它抬手了：圈里的保安要摔跤', 'Its paw is up. Guards in the ring go down'), 'gold', 2600); } }
+    const S = this.S, T = this.tow; if (this.st !== 'haul' && this.st !== 'load') { this.halo.visible = false; return; } if (this.beck < 0) { if ((this.waveT -= dt) > 0 || (this.waveT > -LINGER && !this._close())) return; this.beck = 0; this.did = false; S.audio.play('pawtell'); if (!this.said.wave) { this.said.wave = true; S.ui.toast(L('它抬手了：圈里的保安要摔跤', 'Its paw is up. Guards in the ring go down'), 'gold', 2600); } }
     this.beck += dt; const tell = Math.min(1, this.beck / K.tell), sw = this.beck > K.tell ? (this.beck - K.tell) / SWEEP : -1, s = Math.sin(T.yaw), c = Math.cos(T.yaw), x = T.x + s * 1.6, z = T.z + c * 1.6; this.cat.pose(sw < 0 ? -0.3 * tell + Math.sin(tell * 26) * 0.03 : beckon(0.3 + 0.7 * Math.min(1, sw))); this.cat.light('paw', sw < 0 ? 1 + tell * 2.4 : Math.max(0.5, 3 - sw * 3));
     const on = sw < 0.32; this.halo.visible = on; if (on) { this.halo.position.x = x; this.halo.position.z = z; this.halo.scale.setScalar(Math.max(0.05, sw >= 0 ? Math.max(0.12, 1 - sw * 2.6) : easeOutBack(Math.min(1, tell * 3)))); this.rim.material.opacity = 0.6 + 0.35 * Math.sin(S.t * 18); this.fill.material.opacity = 0.1 + 0.22 * (sw >= 0 ? 1 : tell); }
     if (!this.did && this.beck >= K.tell) { this.did = true; this.n.wave++; S.audio.play('zwave'); this.cat.kick(1.4); let n = 0; for (const g of S.guards.list) { if (DOWN.has(g.state) || g.stun > 0 || Math.hypot(g.x - x, g.z - z) > K.reach) continue; const l = Math.hypot(g.x - T.x, g.z - T.z) || 1; S.guards.down(g, K.down, 'ram', ((g.x - T.x) / l) * 5, ((g.z - T.z) / l) * 5, 3); n++; S.fx.emit('star', _b.set(g.x, 1.2, g.z), 8, { speed: 3, up: 3 }); S.ui.floatAt(_b.set(g.x, 2.3, g.z), S.camera, L('去！', 'Shoo!'), 'good', 1.3); } if (n) { this.n.hook += n; S.engine.shake(0.2); S.hitStop(0.05); } }

@@ -18,14 +18,13 @@ import './catpaw.css';
 
 /** 平板拖车多大、多跟手。len 厢长 hw 半宽 gap 拖杆 lag 转弯慢半拍 whip 甩多猛能扫飞旁边的警车 */
 export const BED = { len: 5.2, hw: 1.15, gap: 0.7, lag: 0.35, whip: 4.2 };
-/** 第三幕的数都在 tune/story.js 的 FINALE.act3；这里只补那边还没写的（需求单 6C-1） */
-const K = { harsh: 1.28, hp: 150, slap: 0.18, stay: 0.12, back: 0.2, auto: 10, wait: 5.5, at: [-1.2, 2.5], fly: [5, 13, 19], ...FINALE.act3 };
+const K = FINALE.act3;
 const CAT = 0.74, SAY = { bell: 7, wide: 16, pop: 25 }; // 猫缩到几成（躺着不挡路）；几句教学各在开出去第几秒说
 const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion();
 
 /** 挂上一辆平板拖车：mod 是 { bed, tow }，cargo(root) 往上放东西 */
 export function hitchBed(E, hurt, cargo = null) {
-  const bed = flatbed(); bed.tail(0); cargo?.(bed);
+  const bed = flatbed(); bed.tail(0); bed.root.traverse((m) => { if (m.isMesh && /^(ramp|winch|zero:board)/.test(m.name || m.parent.name)) m.castShadow = false; }); cargo?.(bed); // 几样小件的影子落在板子自己的影子里，省几次绘制
   const tow = new Trailer(E, { ...BED, hurt, h: 1.3, make: () => ({ root: bed.root, wheels: [bed.front, bed.rear] }) }); return { bed, tow };
 }
 
@@ -48,7 +47,7 @@ const FACE = `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M8 7l14 9h16l
 export default class CatPaw {
   static order = 240;
   constructor(E) {
-    const f = E.state.d.story.finale, n = f.fails[2] || 0; this.E = E; E.heat = Math.max(K.heatMin, K.heat - n * K.heatDown); E.harsh = K.harsh; E.mult.set('speed', 'cat', K.top); E.mult.set('turn', 'cat', K.turn);
+    const f = E.state.d.story.finale, n = f.fails[2] || 0; this.E = E; E.heat = Math.max(K.heatMin, K.heat - n * K.heatDown); E.harsh = Math.max(0.6, K.harsh - n * K.ease); E.mult.set('speed', 'cat', K.top); E.mult.set('turn', 'cat', K.turn);
     this.pops = Math.min(K.rocket.max, n + (f.minis.length >= 3 ? 1 : 0)); this.phase = 'rest'; this.t = 0; this.n = 0; this.combo = 0; this.cd = 0; this.lone = 0; this.open = 0; this.call = null; this.callT = 0; this.popCd = 0; this.shot = null; this.calls = 0;
     this.Z = { s: 0, x: 0 }; this.now = new THREE.Vector3(); this.want = new THREE.Vector3(); this.fly = Array.from({ length: 6 }, () => ({ p: null, t: 0 })); this.ring = -1; this.k = 0; this.str = 1; this.jig = 0;
   }
@@ -62,14 +61,18 @@ export default class CatPaw {
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#ffd27a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.visible = false; this.glow.layers.disable(REFLECT_LAYER); E.scene.add(this.glow); // 拍中的那一下闪光，飞远了的那颗星
   }
   hud(root) {
-    this.face = h('div.eh-cat', { role: 'img' }); this.face.innerHTML = FACE; this.num = h('b.num', '0'); this.face.append(h('small', L('拍飞', 'Swatted')), this.num); const at = root?.querySelector?.('.eh-loot'); at ? at.before(this.face) : root?.append?.(this.face);
+    this.face = h('div.eh-cat', { role: 'img' }); this.face.innerHTML = FACE; this.num = h('b.num', '0'); this.face.append(h('small', L('拍飞', 'Swatted')), this.num); const at = root?.querySelector?.('.eh-loot'); at ? at.before(this.face) : root?.append?.(this.face); this.E.hud.distL.textContent = L('离老街 ', 'Old Street '); // 今晚不回车库，直接开回街上
   }
   start() {
     const E = this.E; E.audio.play('hitch', { vol: 0.8 }); E.say.note(L('金猫躺好了，送它回家', "The cat's strapped in. Take it home"), 2.8);
     E.tipQ.length = 0; E.teach = false; // 平时那三条教的是撒钱，这一段没有钱可撒
-    E.tipQ.push([SAY.bell, keyed(L('按 {action} 摇铃铛，把警车叫到猫爪底下', '{action} rings the bell and calls a cop car under the paw')), 5], [SAY.wide, [L('拖板转弯会往外甩，早点收方向', 'The flatbed swings wide in turns. Straighten out early')], 4]);
-    if (this.pops) E.tipQ.push([SAY.pop, keyed(L('按 {tool}，陈伯放礼花，旁边的警车全打滑', "{tool} calls Uncle Chen's firework. Cops nearby spin out")), 4.4]); E.tipQ.sort((a, b) => a[0] - b[0]);
+    this.tell = { bell: keyed(L('按 {action} 摇铃铛，把警车叫到猫爪底下', '{action} rings the bell and calls a cop car under the paw')), pop: keyed(L('按 {tool}，陈伯放礼花，旁边的警车全打滑', "{tool} calls Uncle Chen's firework. Cops nearby spin out")) };
+    E.tipQ.push([SAY.bell, this.tell.bell, 5], [SAY.wide, [L('拖板转弯会往外甩，早点收方向', 'The flatbed swings wide in turns. Straighten out early')], 4]);
+    if (this.pops) E.tipQ.push([SAY.pop, this.tell.pop, 4.4]); E.tipQ.sort((a, b) => a[0] - b[0]);
   }
+
+  /** 已经会用了：没说的那句不说了，正挂着的收掉 */
+  _knows(k) { const E = this.E, n = this.tell?.[k]; if (!n) return; this.tell[k] = null; E.tipQ = E.tipQ.filter((q) => q[1] !== n); if (E.tipNow === n) E.tipEnd = Math.min(E.tipEnd, E.t + 0.5); }
 
   // ---------- 按键 ----------
   buttons() { return { action: [L('铃铛', 'Bell'), 'z_bell'], tool: this.pops > 0 ? [L(`礼花\n×${this.pops}`, `Firework\n×${this.pops}`), 'z_rocket'] : null }; }
@@ -77,7 +80,7 @@ export default class CatPaw {
   act() {
     const E = this.E; if (this.cd > 0) return true; const p = this._pick(); this.cat.kick(1.6); E.audio.play('catbell', { vol: 1 });
     if (!p) { this.cd = 1.2; E.floatVan(L('附近没有警车', 'No cops nearby'), 'info', 0.95, { key: 'bell', n: 0, fmt: (_, s) => s }); return true; }
-    this.cd = K.bell.cd; this._summon(p); E.floatVan(this.tight ? L('太靠右了，给它让条道', "You're hugging the right. Make room") : L('叮，过来！', 'Ding! Over here!'), 'gold', 1.05, { key: 'bell', n: 0, fmt: (_, s) => s }); return true;
+    this.cd = K.bell.cd; this._summon(p); this._knows('bell'); E.floatVan(this.tight ? L('太靠右了，给它让条道', "You're hugging the right. Make room") : L('叮，过来！', 'Ding! Over here!'), 'gold', 1.05, { key: 'bell', n: 0, fmt: (_, s) => s }); return true;
   }
   /** 右边那条缝挤不进一辆车 */
   get tight() { return this.Z.x - K.paw.dx + 1 > this.E.track.half(this.Z.s) + 0.4; }
@@ -85,7 +88,7 @@ export default class CatPaw {
   _summon(p) { this.call = p; this.callT = 0; this.calls++; this.E.police._set(p, 'flank'); p.side = 1; }
   /** 陈伯从路边屋顶轰一发 */
   tool() {
-    const E = this.E, v = E.van; if (this.pops <= 0 || this.popCd > 0) return true; this.pops--; this.popCd = 1.4; E.relabel(); const sd = v.x > 0 ? 1 : -1;
+    const E = this.E, v = E.van; if (this.pops <= 0 || this.popCd > 0) return true; this.pops--; this.popCd = 1.4; E.relabel(); this._knows('pop'); const sd = v.x > 0 ? 1 : -1;
     this.shot = { t: 0, s: v.s + 16, x: sd * (E.track.half(v.s) + 7) }; E.audio.play('whistle1', { vol: 0.7, rate: 0.8 }); E.floatVan(L('陈伯：看我的！', 'Uncle Chen: Watch this!'), 'gold', 1.15); return true;
   }
   _boom() {
@@ -142,10 +145,15 @@ export default class CatPaw {
   /** 爪子往哪儿够：拖板坐标（右边是 −X，车头是 +Z），一帧帧追过去 */
   _reach(dt) {
     const t = this.t, w = this.want, f = this.phase, wob = Math.sin(this.k * 2.1); let k = 7;
-    if (f === 'tell') { w.set(-1.55 + Math.sin(t * 30) * 0.06, 3.35, -0.7); k = 13; } else if (f === 'slap' || f === 'stay') { w.set(-K.at[1] + 0.15, f === 'slap' ? lerp(3.3, 0.85, smooth(clamp(t / K.slap, 0, 1))) : 0.85, K.at[0]); k = f === 'slap' ? 34 : 60; } else w.set(-1.95 + wob * 0.12, 1.62 + Math.cos(this.k * 1.7) * 0.12, -1.35); // 平时搭在车外头，随着呼吸一晃一晃
+    if (f === 'tell') { w.set(-1.55 + Math.sin(t * 30) * 0.06, 3.35, -0.7); k = 13; } else if (f === 'slap' || f === 'stay') { w.set(-K.at[1] + 0.15, f === 'slap' ? lerp(3.3, 0.85, smooth(clamp(t / K.slap, 0, 1))) : 0.85, K.at[0]); k = f === 'slap' ? 34 : 60; } else { const over = this._beside(); w.set(-1.95 + wob * 0.12, Math.max(1.62, over) + Math.cos(this.k * 1.7) * 0.12, -1.35); if (over) k = 14; } // 平时搭在车外头，随着呼吸一晃一晃；旁边挤着车就抬到车顶上面，不往人家车里插
     this.now.x = damp(this.now.x, w.x, k, dt); this.now.y = damp(this.now.y, w.y, k, dt); this.now.z = damp(this.now.z, w.z, k, dt); const big = f === 'slap' || f === 'stay' ? 1.5 : f === 'tell' ? 1.22 : 1.05; this.big = damp(this.big ?? 1, big, 22, dt);
     const T = this.tip, a = 0.9, d = _d.copy(this.now).applyMatrix4(this.inv).sub(this.sho), y = Math.sqrt(Math.max(0.04, d.lengthSq() - a * a * (T.x * T.x + T.z * T.z))) / T.y; this.arm.scale.set(a, y, a); _u.set(T.x * a, T.y * y, T.z * a).normalize(); d.normalize(); _q.setFromUnitVectors(_u, d);
     const tw = f === 'slap' || f === 'stay' ? 1 : f === 'tell' ? 0.3 : 0.55; this.tw = damp(this.tw ?? 0.55, tw, 16, dt); this.arm.quaternion.copy(_t.setFromAxisAngle(d, this.tw * Math.PI)).multiply(_q); const s = this.big; this.cat.bones.wrist.scale.set(s / a, s / y, s / a);
+  }
+  /** 爪子底下和跟前后那一段停着多高的车（要抬到多高才不碰着），没有就是 0 */
+  _beside() {
+    const E = this.E, Z = this.Z; let y = 0; for (const L0 of [E.police.list, E.traffic.list]) for (const c of L0) { if (c.gone || c.y > 1 || Math.abs(c.s - Z.s) > c.hl + 1.6 || Math.abs(c.x - Z.x) > c.hw + 1.5) continue; y = Math.max(y, (c.K?.h ?? c.t?.h ?? 1.6) + (c.y || 0) + 0.75); }
+    return Math.min(y, 3.6);
   }
   _eyes(on) { if (this.eye === on) return; this.eye = on; this.cat.blink(!on); this.face.classList.toggle('up', on); }
   /** 睡相：肚子一起一伏，颠一下铃铛响一声，拍中了睁眼得意一会儿 */

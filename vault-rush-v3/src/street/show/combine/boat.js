@@ -4,7 +4,7 @@ import { lerp } from '../../../core/util.js';
 import { makeRig } from '../../../art/rigs.js';
 
 /** 船有七米长，中心往后让一点，龙头正好在镜头中间偏右。拼好以后三个人站哪：陈伯、阿龙、王婶 */
-const BACK = -.7, SIDE = [[-1.2, 2.0], [3.6, 1.5], [-3.5, 1.2]], SHOT = { yaw: .46, pitch: .17, fov: 30, look: [1.5, 1.35, 12.2], w: 10, h: 5.6, tall: { fov: 46, w: 8, h: 6, look: [1.5, 1.9, 12.2] } };
+const BACK = -.7, SIDE = [[-1.2, 2.0], [1.3, 2.3], [-3.5, 1.2]], SHOT = { yaw: .46, pitch: .17, fov: 30, look: [2.1, 1.35, 12.2], w: 10, h: 5.6, tall: { fov: 56, w: 7.6, h: 6, pitch: .26, look: [1.9, 3.3, 12.2] } };
 const HUSH = ['它一瞪，没人敢吭声……', 'One look. Total silence...'], ROW = ['划！', 'Row!'], V = () => new THREE.Vector3();
 
 export default {

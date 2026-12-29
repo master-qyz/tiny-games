@@ -128,7 +128,7 @@ const howto = () => [h('h3', L('八种搬法', 'Eight ways to haul')), h('ul.how
 /** 退出这一单的后果。同一副牌退过一次以上，留多少按结算同一条算 */
 function cost(ctx) {
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');
-  if (run?.warOf) return L('这张战书算打完了。', 'This dare counts as played.');
+  if (run?.warOf) return L('这次不算，那封战书随时能再打。', "This try won't count. You can take that dare again any time.");
   const k = (run?.stats.keep ?? stats(d).keep ?? LOSS.keep) * (run && !run.chainN ? LOSS.quit ** (d.night?.quits || 0) : 1), p = Math.round(k * 100) + '%', zh = k === .6 ? L('六成', p) : p;
   return L(`算失手：车上的货只留${zh}，下次还是同一副牌。`, `Counts as a bust. You keep ${p} of what's in the van, and the cards stay the same.`);
 }

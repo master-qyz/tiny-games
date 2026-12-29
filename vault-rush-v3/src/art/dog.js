@@ -3,7 +3,9 @@
 // 都是玩具材质：开场就建好的话跟全场合批，不多花绘制。想让它干什么就改 dog.want 里的几个 0..1，动作自己慢慢过去。
 import * as THREE from 'three';
 import { cachedMesh, box, capsule, cyl, sphere, soft, torus, withDetail } from './kit.js';
-import { model } from './gpt/index.js';
+import { into, model } from './gpt/index.js';
+import { fine, moved, tint } from './retint.js';
+import { split } from './soften.js';
 import { clamp, damp } from '../core/util.js';
 
 const TAN = '#c98a4e', DARK = '#8a5530', WHITE = '#fff3e2', INK = '#241815', PI2 = Math.PI / 2;
@@ -38,8 +40,17 @@ function dogDraft() {
   const mesh = (n) => cachedMesh('dog_' + n, (k) => withDetail({ e: 0.0075, lite: 1 }, () => { DRAFT[n](k); })), nodes = {}; for (const n in PIVOT) { nodes[n] = mesh(n); const p = PIVOT[n], q = ON_HEAD.includes(n) ? PIVOT.head : [0, 0, 0]; nodes[n].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
   for (const n of ON_HEAD) nodes.head.add(nodes[n]); nodes.eyes = mesh('eyes'); nodes.head.add(nodes.eyes); return { bed: mesh('bed'), nodes };
 }
-/** 定稿：垫子是 body，别的节点从 root 上摘下来。要是只解开了一半（缺节点），就还用初稿 */
-function dogFinal() { const m = model('dog'); if (!m || !Object.keys(PIVOT).every((n) => m.nodes[n])) return null; const bed = m.root.children.find((o) => o.isMesh && !Object.values(m.nodes).includes(o)); return bed ? { bed, nodes: m.nodes } : null; }
+/**
+ * 定稿。图上的狗是趴在垫子上睡着画的，三处要改：body 里垫子归垫子，项圈和徽章归身子（跟着它跑）；腿短了一半，站起来肚子会拖地，往下拉长；
+ * 眼睛画死成两道缝，醒着的时候安上一对圆眼睛；垫子正中被它压着没画，补上格子。缺节点就还用初稿
+ */
+const FUR = [['#e58a2c', TAN, 'fur'], ['#f9d49e', WHITE, 'fur'], ['#d06e1e', '#a3602f', 'fur'], ['#df9616', '#ffc23a', 'gold'], ['#f1b02f', '#ffd977', 'gold'], ['#352016', INK, 'gloss']];
+function dogFinal() {
+  const m = model('dog'); if (!m || !Object.keys(PIVOT).every((n) => m.nodes[n])) return null; const S = split(m.nodes.body.geometry, (b) => (b[3] < 0.25 && b[1] - b[0] > 1 ? 'bed' : 'collar')), [bx, by, bz] = PIVOT.belly, nodes = {}; if (!S.has('bed')) return null; let H = split(m.nodes.head.geometry, (b) => (b[3] - b[2] < 0.05 && b[2] > 0.18 && Math.abs(b[0] + b[1]) > 0.3 ? 'lid' : 'head')); if (!H.has('lid')) H = null; // 两道闭着的眼缝单拿出来，睁眼就收掉
+  for (const n in PIVOT) { const g = fine(moved(tint(n === 'head' && H ? H.get('head') : m.nodes[n].geometry, FUR), (p) => { if (n.startsWith('leg') && p.y < 0) p.y *= 1.85; }), 0.004, n.startsWith('leg') || n.startsWith('ear') ? 85 : 50), at = m.nodes[n].position; nodes[n] = cachedMesh('dogf_' + n, (k) => { into(k, null, { geo: g }); if (n === 'belly' && S.has('collar')) into(k, null, { geo: tint(S.get('collar'), FUR), x: -bx, y: -by, z: -bz }); if (n === 'jaw') k.add(sphere(0.12, 10, 6), '#d9596a', 'satin', { y: 0.19, z: 0.06, sx: 1.1, sy: 0.3, ao: 0 }); }); nodes[n].position.copy(at); }
+  for (const n of ON_HEAD) nodes.head.add(nodes[n]); if (H) { nodes.lids = cachedMesh('dogf_lids', (k) => { into(k, null, { geo: tint(H.get('lid'), FUR) }); }); nodes.head.add(nodes.lids); } nodes.eyes = cachedMesh('dogf_eyes', (k) => { for (const s of [-1, 1]) { k.add(sphere(0.066, 12, 9), '#ffffff', 'gloss', { x: s * 0.175, y: 0.245, z: 0.215 }); k.add(sphere(0.042, 9, 7), INK, 'gloss', { x: s * 0.172, y: 0.247, z: 0.258 }); } }); nodes.head.add(nodes.eyes);
+  return { bed: cachedMesh('dogf_bed', (k) => { into(k, null, { geo: S.get('bed') }); for (const q of [-0.27, -0.09, 0.09, 0.27]) { const l = 2 * Math.sqrt(0.45 ** 2 - q * q); k.add(box(0.075, 0.004, l, 0), '#e1bc78', 'fabric', { x: q, y: 0.1425, ao: 0 }); k.add(box(l, 0.004, 0.075, 0), '#4f742f', 'fabric', { z: q, y: 0.1435, ao: 0 }); } }), nodes };
+}
 
 const _b = new THREE.Box3();
 export function createDog() {
@@ -61,7 +72,7 @@ export function createDog() {
       const gait = a * 0.95 * k.run, front = -1.38 * low, back = 1.3 * low - 0.95 * k.sit * (1 - low); N.legFL.rotation.x = gait + front + 0.34 * k.sit; N.legBR.rotation.x = gait * 0.9 + back; N.legFR.rotation.x = -gait + front + 0.34 * k.sit; N.legBL.rotation.x = -gait * 0.9 + back;
       N.legBL.position.y = N.legBR.position.y = at.legBL.y - 0.06 * k.sit; N.head.position.set(at.head.x, at.head.y - 0.1 * low + 0.05 * k.sit, at.head.z + 0.06 * low); N.head.rotation.set(0.24 * low - 0.55 * k.yawn + 0.3 * k.sit - 0.25 * k.hang - bark * 0.35 + breath * 0.02, Math.sin(t * 27) * 0.3 * k.hang, Math.sin(t * 1.3) * 0.12 * k.sit * (1 - low));
       N.jaw.rotation.x = 0.7 * k.yawn + 0.55 * bark + 0.12 * k.run + 0.28 * k.mouth + 0.1 * k.hang; const e = k.ear, flap = Math.sin(step + 0.8) * 0.3 * k.run; N.earL.rotation.set(0, 0, -0.75 + e * 1.0 + flap); N.earR.rotation.set(0, 0, 0.75 - e * 1.0 - flap); N.earL.scale.y = N.earR.scale.y = 0.7 + e * 0.75;
-      N.tail.rotation.set(0, 0, Math.sin(t * 24) * 0.75 * k.wag); if (N.eyes) N.eyes.visible = k.sleep < 0.45 && k.yawn < 0.6 && k.stun < 0.5;
+      N.tail.rotation.set(0, 0, Math.sin(t * 24) * 0.75 * k.wag); if (N.eyes) N.eyes.visible = k.sleep < 0.45 && k.yawn < 0.6 && k.stun < 0.5; if (N.lids) N.lids.visible = !N.eyes.visible;
     },
     dispose() { root.removeFromParent(); bed.removeFromParent(); },
   };

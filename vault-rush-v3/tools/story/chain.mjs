@@ -48,20 +48,19 @@ export default [
     }),
   },
   {
-    id: 'chain-play', bots: ['bank'], run: guard(async (c) => { // 真打：穿第五章该有的装备，从小的一家起步连走，走到没成或满四站；一串里至少真的接上第二家才算数
+    id: 'chain-play', bots: ['bank'], run: guard(async (c) => { // 真打：穿第五章该有的装备，从小的一家起步连走，走到没成或满四站（一站一报，被掐断也知道走到哪）；真的接上第二家才算数
+      const one = (o) => c.page.evaluate(async ({ place, n }) => { // 打一站。n = 1 自己从这一家起步，后面的从“不回家”那页点进去
+        const V = globalThis.__vr, C = globalThis.__cj, err = [], d = V.state.d, more = (o) => err.push(...globalThis.__bots.run(o).errors), home = () => C.page() || (V.name === 'street' && !V.switching);
+        if (n === 1) { const { fairGear } = await import('/src/game/eco.js'), { ensure } = await import('/src/game/night.js'); d.gear = fairGear(5); V.startRun({ ...ensure(d).find((x) => x.kind === 'bank'), id: 'bank:' + place, place }); await C.wait(() => V.name === 'heist' && !V.switching && V.cur.run.place.id === place); } else await C.next(0);
+        const ask = V.ask; V.ask = async () => false; try { // 没逃掉不从路上重来
+          await C.wait(() => V.cur.phase === 'play', 900); const run = V.cur.run, cash = d.cash; more({ skill: 'good', max: 220 }); if (V.name === 'heist' && !V.switching && !home()) V.finishHeist(run); await C.wait(() => home() || (V.name === 'escape' && !V.switching));
+          if (V.name === 'escape' && !home()) { const E = V.cur; more({ skill: 'normal', road: 'good', max: 200, only: ['road'] }); if (E.finished) V.finishEscape(run); else E.quit(); /* 司机开着的时候“撤离结束”是它拦下的，开完替它交出去 */ await C.wait(home, 1500); }
+          return { err, page: C.page(), place: run.place.id, n: run.chainN || 1, a0: +run.armor0.toFixed(2), left: +run.armorLeft.toFixed(2), ok: run.ok, total: run.sum?.total ?? null, got: V.state.d.cash - cash, road: Math.round(run.roadSecs || 0) };
+        } finally { V.ask = ask; V.input.bot = null; }
+      }, o);
       let best = 0; for (const place of ['corner', 'savings']) {
-        const r = await c.page.evaluate(async (place) => {
-          const V = globalThis.__vr, C = globalThis.__cj, out = [], err = [], ask = V.ask, { fairGear } = await import('/src/game/eco.js'), { ensure } = await import('/src/game/night.js'), d = V.state.d, more = (o) => err.push(...globalThis.__bots.run(o).errors), home = () => C.page() || (V.name === 'street' && !V.switching); V.ask = async () => false; // 没逃掉不从路上重来
-          try {
-            d.gear = fairGear(5); const card = ensure(d).find((x) => x.kind === 'bank'); V.startRun({ ...card, id: 'bank:' + place, place }); await C.wait(() => V.name === 'heist' && !V.switching && V.cur.run.place.id === place);
-            for (let n = 1; n <= 4; n++) {
-              await C.wait(() => V.cur.phase === 'play', 900); const run = V.cur.run; more({ skill: 'good', max: 220 }); if (V.name === 'heist' && !V.switching && !home()) V.finishHeist(run); await C.wait(() => home() || (V.name === 'escape' && !V.switching));
-              if (V.name === 'escape' && !home()) { const E = V.cur; more({ skill: 'normal', road: 'good', max: 200, only: ['road'] }); if (E.finished) V.finishEscape(run); else E.quit(); /* 司机开着的时候“撤离结束”是它拦下的，开完替它交出去 */ await C.wait(home, 1500); }
-              out.push({ place: run.place.id, n: run.chainN, a0: +run.armor0.toFixed(2), left: +run.armorLeft.toFixed(2), ok: run.ok, total: run.sum?.total ?? null, road: Math.round(run.roadSecs || 0) }); if (C.page() !== 'ask') break; await C.next(0);
-            }
-            const page = C.page(); if (page) await C.home(); return { out, err, page };
-          } finally { V.ask = ask; V.input.bot = null; }
-        }, place); for (const x of r.out) c.say(`${x.place} 第 ${x.n || 1} 家：车 ${x.a0} → ${x.left}，路上 ${x.road} 秒，${x.ok ? '得手' : '没成'} ${x.total === null ? '没结账' : yuan(x.total)}`); c.ok(!r.err.length, `${place} 起步：没报错 ${r.err.slice(0, 2).join('|')}`); c.ok(r.out.every((x) => x.total !== null), '每一家都结了账'); best = Math.max(best, r.out.length); if (best > 1) break;
+        for (let n = 1; n <= 4; n++) { const x = await one({ place, n }); c.say(`${x.place} 第 ${x.n} 家：车 ${x.a0} → ${x.left}，路上 ${x.road} 秒，${x.ok ? '得手' : '没成'} ${x.total === null ? '没结账' : yuan(x.total)}，钱包 +${yuan(x.got)}`); c.ok(!x.err.length && x.total !== null && x.got === x.total, `第 ${n} 家没报错，结了账，当场进了钱包 ${x.err.slice(0, 2).join('|')}`); best = Math.max(best, n); if (x.page !== 'ask') break; }
+        if (await c.page.evaluate(() => !!globalThis.__cj.page())) await call(c, 'home'); if (best > 1) break;
       } c.ok(best > 1, `真的连着打了 ${best} 家`);
     }),
   },

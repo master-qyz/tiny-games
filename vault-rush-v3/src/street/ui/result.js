@@ -10,6 +10,7 @@ import { placeOf } from '../../data/places.js';
 import { PLAZA, SHOPS } from '../../data/street.js';
 import { points } from '../../game/level.js';
 import { LOOT } from '../../data/loot.js';
+import { MINIS } from '../../data/finale.js';
 import { bar as xpBar } from '../../game/level.js';
 import { icon } from '../../ui/icons.js';
 import { bar, kick, stampMark, stars } from '../../ui/widgets.js';
@@ -40,7 +41,7 @@ export function better(s) {
   if (safe > 0 && care.s) return { b: L(`路上少掉了 ${money(safe)}`, `${money(safe)} less lost on the road`), ...care }; if (v > 0) return { b: L(`比上一单多赚 ${money(v)}`, `${money(v)} more than last time`), ...thanks(s, 'pay') }; return null;
 }
 /** 抬头和一句话 */
-const headline = (s) => (s.head ? [say(s.head), L('这一件，值得记一笔', 'One for the books')] : s.empty ? [L('空手而归', 'Empty-Handed'), L('至少人没事', 'At least nobody got hurt')] : s.quit ? [L('提前收工', 'Called It'), L('东西少拿一点，人回来了', 'Less loot, all paws home')] : !s.ok ? (s.busted ? [L('栽了', 'Busted'), L('在金库里被按住了', 'Pinned down in the vault')] : [L('翻车了', 'Wrecked'), L('没能甩掉警察', "Couldn't shake the cops")])
+const headline = (s) => (s.todo && !s.quit && !s.empty ? [s.busted ? L('栽了', 'Busted') : L(`还差 ${s.todo} 张`, `${s.todo} to Go`), L('拍到的都留着，下回只补剩下的', 'You keep the photos you got. Just get the rest')] : s.mini && s.ok ? [L(...MINIS[s.mini].name), L(...MINIS[s.mini].done)] : s.head ? [say(s.head), L('这一件，值得记一笔', 'One for the books')] : s.empty ? [L('空手而归', 'Empty-Handed'), L('至少人没事', 'At least nobody got hurt')] : s.quit ? [L('提前收工', 'Called It'), L('东西少拿一点，人回来了', 'Less loot, all paws home')] : !s.ok ? (s.busted ? [L('栽了', 'Busted'), L('在金库里被按住了', 'Pinned down in the vault')] : [L('翻车了', 'Wrecked'), L('没能甩掉警察', "Couldn't shake the cops")])
   : s.rich >= 1.6 ? [L('大丰收', 'Big Haul'), L('车都快装不下了', 'The van could barely take it')] : s.stars >= 4 ? [L('全城通缉', 'Most Wanted'), L('今晚的新闻有你一份', "You're on tonight's news")] : s.lost > s.gross * .4 ? [L('有惊无险', 'Close Call'), L('钱撒了一路', 'Left a trail of cash')] : [L('得手了', 'Clean Job'), L('安全回到老街', 'Safe back on the street')]);
 const nb = (t) => h('span.nb', t);
 

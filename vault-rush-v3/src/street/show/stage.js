@@ -33,7 +33,7 @@ export function stage(S, { clear = false } = {}) {
 
 /** 给别的包和机器人用的口子（game.scenes.street.api） */
 export const api = (S) => ({
-  stage: (o) => stage(S, o), spot: (id) => S.town.spot(id), path: () => S.town.path(), setLit: (id, k) => S.light.setLit(id, k), light: { along: (u) => S.light.along(u), setTier: (n, secs) => S.town.setTier(n, secs) }, photo: { frame: (o) => frame(S, o) },
+  stage: (o) => stage(S, o), spot: (id) => S.town.spot(id), path: () => S.town.path(), setLit: (id, k) => S.light.setLit(id, k), light: { along: (u) => S.light.along(u), setTier: (n, secs) => S.town.setTier(n, secs) }, photo: { frame: (o) => frame(S, o) }, festival: () => S.replay('festival'),
   plinth: { set: (n) => S.town.plinth.set(n), setCat: (k, n) => S.town.plinth.setCat(k, n), paw: (t) => S.town.plinth.paw(t), winch: (u) => S.town.plinth.winch(u) }, tower: { set: (n, now) => S.town.tower.set(n, now), flicker: (i) => S.town.tower.flicker(i) },
   folk: { find: (id) => S.folk.find(id), crowd: (act, o) => S.folk.crowd(act, o), say: (id, zh, en, secs) => S.talk.say(id, zh, en, secs), bring: (ids, to, o) => S.folk.bring(ids, to, o), make: (id, o) => Folk.make(id, o) },
   runner: { push: (...s) => S.runner.push(...s), play: (s) => S.runner.play(s), skip: () => S.runner.skip(), skipAll: () => S.runner.skipAll(), get busy() { return !!S.runner?.busy; } }, combine: { play: (kind, o) => combine(S.runner, kind, o) },

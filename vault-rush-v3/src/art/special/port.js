@@ -47,13 +47,16 @@ export const boxGeo = (no, node = 'body') => cachedGeo(`pt_box${no}${node}`, () 
 
 // ---------------------------------------------------------------- 吊车
 const beam = (k) => { for (const s of [1, -1]) for (const y of [2.76, 3.3]) k.add(box(0.14, 0.14, 6.3, 0.03), '#fdc411', 'paint', { x: s * 0.62, y }); for (let i = 0; i < 7; i++) k.add(box(1.3, 0.1, 0.12, 0.02), '#fdc411', 'paint', { y: 3.3, z: -3 + i }); };
-/** 跨过整个码头的大梁：n 节吊臂首尾相接，两头各一只小车轮座。原点在正中的地面 */
-export const beamGeo = (n = 3) => cachedGeo('pt_beam' + n, (k) => {
-  const L = CRANE_RIG.span; for (let i = n - 1; i >= 0; i--) k.at({ z: (i - (n - 1) / 2) * L }, () => { if (!into(k, 'port_crane')) beam(k); });
-  for (const s of [1, -1]) k.at({ z: s * ((n * L) / 2 + 0.1) }, () => { k.add(box(2.6, 0.5, 0.5, 0.06), '#e0a010', 'paint', { y: 2.62 }); for (const x of [-0.9, 0.9]) k.add(cyl(0.26, 0.26, 0.2, 12, 0.02), IRON, 'metal', { x, y: 2.36, rx: H }); });
+/** 龙门吊的大梁：n 节吊臂首尾相接，两头四条腿踩在前后两道墙头的轨上。原点在正中、吊臂自己的地面；north south 两头的墙头比原点低多少 */
+const SLIM = 0.62; // 大梁收窄：定稿的梁有一米六宽，整条横在头顶太挡路
+export const beamGeo = (n, north, south) => cachedGeo('pt_beam' + n, (k) => {
+  const L = CRANE_RIG.span; for (let i = n - 1; i >= 0; i--) k.at({ z: (i - (n - 1) / 2) * L }, () => { if (!into(k, 'port_crane', { sx: SLIM })) k.at({ sx: SLIM }, () => beam(k)); });
+  for (const [s, y] of [[-1, north], [1, south]]) k.at({ z: s * (n * L) / 2 }, () => {
+    k.add(box(1.7, 0.44, 0.44, 0.06), '#e0a010', 'paint', { y: 2.56 }); for (const x of [-1, 1]) { k.add(tube([[x * 0.6, 2.5, 0], [x * 0.85, (2.5 + y) / 2, 0], [x * 0.95, y + 0.3, 0]], 0.11, 5, 7), '#fdc411', 'paint', NO); k.add(cyl(0.22, 0.22, 0.2, 12, 0.02), IRON, 'metal', { x: x * 0.95, y: y + 0.24, rx: H }); k.add(box(0.6, 0.3, 0.3, 0.05), '#e94c02', 'paint', { x: x * 0.95, y: y + 0.42 }); } k.add(box(1.65, 0.12, 0.12, 0.02), '#fdc411', 'paint', { y: (2.5 + y) / 2, ...NO });
+  });
 });
-/** 小车走的两条轨，搭在前后两道墙上。len 多长 */
-export const railGeo = (len) => cachedGeo('pt_rail' + Math.round(len), (k) => { k.add(box(len, 0.16, 0.34, 0.02), IRON, 'metal', { y: 0.08 }); k.add(box(len, 0.12, 0.12, 0.01), '#8c979c', 'metal', { y: 0.22 }); });
+/** 大梁两头踩的轨，搭在墙头上。len 多长 */
+export const railGeo = (len) => cachedGeo('pt_rail' + Math.round(len), (k) => { k.add(box(len, 0.1, 0.3, 0.02), IRON, 'metal', { y: 0.05 }); k.add(box(len, 0.1, 0.1, 0.01), '#8c979c', 'metal', { y: 0.13 }); });
 export const trolleyGeo = () => geoOf('port_crane', 'trolley') || cachedGeo('pt_trolley', (k) => { k.add(box(0.8, 0.3, 0.7, 0.05), '#795b41', 'paint', { y: -0.1 }); });
 export const hookGeo = () => geoOf('port_crane', 'hook') || cachedGeo('pt_hook', (k) => { k.add(box(0.8, 0.56, 0.6, 0.12), '#fdc411', 'paint', { y: 0.1 }); k.add(torus(0.26, 0.08, 7, 14, PI * 1.5), '#9e8d7f', 'metal', { y: -0.5 }); });
 /** 四根吊索：从钩子斜拉到箱顶四角。原点在箱顶正中，往上 up 米收成一点 */
@@ -61,6 +64,22 @@ export const slingGeo = (up = 0.86) => cachedGeo('pt_sling', (k) => { for (const
 export const ropeGeo = () => cachedGeo('pt_rope', (k) => { for (const x of [-0.12, 0.12]) k.add(cyl(0.028, 0.028, 1, 6, 0), '#4a4038', 'metal', { x, y: -0.5, ...NO }); }); // 一米长，往下拉
 export const stickGeo = () => geoOf('port_controls', 'stick') || cachedGeo('pt_stick', (k) => { k.add(cyl(0.03, 0.03, 0.26, 8, 0), IRON, 'metal', { y: 0.13 }); k.add(sphere(0.1, 12, 9), '#2a2220', 'gloss', { y: 0.3 }); });
 export const cellGeo = (on) => cachedGeo('pt_cell' + on, (k) => { k.add(box(0.11, 0.11, 0.03, 0.01), on ? '#7dff6a' : '#33261f', on ? 'glow' : 'satin', NO); });
+
+// ---------------------------------------------------------------- 号码、轻重、圈：都做成实物，跟着全场合批走，不另外占绘制
+const DIGIT = { 1: [[[-0.2, -0.32], [0.04, -0.5], [0.04, 0.5]], [[-0.22, 0.5], [0.3, 0.5]]], 2: [[[-0.3, -0.24], [-0.2, -0.43], [0.02, -0.51], [0.23, -0.42], [0.3, -0.22], [0.2, 0.02], [-0.3, 0.5], [0.33, 0.5]]], 3: [[[-0.28, -0.4], [0, -0.51], [0.24, -0.42], [0.29, -0.22], [0.16, -0.06], [-0.06, -0.02], [0.18, 0.04], [0.32, 0.24], [0.24, 0.43], [0, 0.51], [-0.3, 0.4]]], 4: [[[0.14, 0.51], [0.14, -0.5], [-0.34, 0.2], [0.36, 0.2]]], 5: [[[0.28, -0.5], [-0.22, -0.5], [-0.27, -0.06], [0.02, -0.12], [0.26, 0.04], [0.31, 0.24], [0.2, 0.44], [-0.04, 0.51], [-0.3, 0.4]]], 6: [[[0.24, -0.46], [0, -0.51], [-0.22, -0.34], [-0.32, 0.08], [-0.26, 0.38], [0, 0.51], [0.25, 0.4], [0.31, 0.18], [0.16, 0], [-0.08, -0.03], [-0.29, 0.12]]], '?': [[[-0.26, -0.28], [-0.16, -0.46], [0.06, -0.51], [0.26, -0.38], [0.26, -0.18], [0.06, 0], [0.02, 0.2]], [[0.02, 0.46], [0.021, 0.47]]] };
+/** 一笔一笔描出来的字，平躺着，字头朝 −Z。w 笔画多粗 */
+const stroke = (k, c, w, col, surf, t = 0.03) => { for (const L of DIGIT[c]) L.forEach(([x, z], i) => { k.add(cyl(w / 2, w / 2, t, 12, 0), col, surf, { x, y: t / 2, z, ...NO }); if (!i) return; const [a, b] = L[i - 1], dx = x - a, dz = z - b; k.add(box(Math.hypot(dx, dz), t, w, 0), col, surf, { x: (x + a) / 2, y: t / 2, z: (z + b) / 2, ry: -Math.atan2(dz, dx), ...NO }); }); };
+/** 箱顶的白漆号码 */
+export const digitGeo = (no) => cachedGeo('pt_no' + no, (k) => { k.add(cyl(0.68, 0.68, 0.02, 28, 0), '#241a22', 'satin', { y: 0.01, ...NO }); k.at({ y: 0.02, s: 0.92 }, () => stroke(k, no, 0.17, '#fff6e2', 'lit')); });
+/** 轻重牌：立着的小黑牌，上面三道槽，亮几道就是多重。原点在牌子底边正中 */
+export const badgeGeo = (w) => cachedGeo('pt_w' + w, (k) => { k.add(box(1.12, 1, 0.08, 0.1), '#241a22', 'satin', { y: 0.5, ...NO }); k.add(box(1.2, 1.08, 0.05, 0.12), '#ffd35a', 'lit', { y: 0.5, z: -0.03, ...NO }); for (let i = 0; i < 3; i++) k.add(box(0.8, 0.2, 0.05, 0.04), i < w ? '#ffb02e' : '#5a4a4e', i < w ? 'glow' : 'satin', { y: 0.2 + i * 0.3, z: 0.05, ...NO }); });
+/** 没听清：红问号，立着 */
+export const huhGeo = () => cachedGeo('pt_huh', (k) => k.at({ y: 0.7, rx: H, s: 1.15 }, () => stroke(k, '?', 0.24, '#ff4a34', 'glow', 0.1)));
+/** 选中的那只：绕着箱脚一圈亮边，头上一个往下指的箭头 */
+export const ringGeo = (col, w, d, t = 0.16) => cachedGeo(`pt_ring${col}${w}`, (k) => { for (const s of [1, -1]) { k.add(box(w + t, 0.05, t, 0), col, 'glow', { y: 0.05, z: (s * d) / 2, ...NO }); k.add(box(t, 0.05, d - t, 0), col, 'glow', { y: 0.05, x: (s * w) / 2, ...NO }); } });
+export const arrowGeo = () => cachedGeo('pt_arrow', (k) => { k.add(cyl(0.5, 0.02, 0.6, 4, 0), '#ffd35a', 'glow', { y: 0.3, ry: PI / 4, ...NO }); k.add(box(0.34, 0.5, 0.34, 0.03), '#ffd35a', 'glow', { y: 0.82, ...NO }); });
+/** 落箱区：地上一圈黄黑斜纹，一直画在那儿 */
+export const padGeo = (w, d) => cachedGeo('pt_pad', (k) => { const n = Math.round(w / 0.5), m = Math.round(d / 0.5); for (const s of [1, -1]) { for (let i = 0; i < n; i++) k.add(box(w / n, 0.02, 0.24, 0), i % 2 ? '#221c20' : '#f4b62a', 'satin', { x: (i + 0.5) * (w / n) - w / 2, y: 0.025, z: (s * d) / 2, ...NO }); for (let i = 0; i < m; i++) k.add(box(0.24, 0.02, d / m, 0), i % 2 ? '#f4b62a' : '#221c20', 'satin', { x: (s * w) / 2, y: 0.026, z: (i + 0.5) * (d / m) - d / 2, ...NO }); } });
 
 // ---------------------------------------------------------------- 箱子里的怪货
 /** 一种货在箱口的样子：[几何, 摆几个, 怎么摆]。真货（金条、钱袋……）用现成的，不在这儿 */

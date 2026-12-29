@@ -33,7 +33,7 @@ export function lampCard(d, id) {
   return {
     id, state, at, dim, name: l.name, place: p, want: lampText(id, dim), why: L(...l.why), school: l.school, need: KIT.signAt, have, lack, card: state === 'go' || state === 'sign' ? card : null,
     eased: at || !dim ? '' : was === now ? L('上次没成，这回条件放宽了', "Didn't work last time, so the rules are looser now") : L(`上次没成，从 ${was} 改成了 ${now}`, `Didn't work last time, so it went from ${was} to ${now}`),
-    say: state === 'sign' ? L(`还差 ${lack} 格${sch}的道具`, `Pack ${plural(lack, 'more slot')} of ${sch} gadgets`) : state === 'shut' ? door(d, l.place) : '',
+    say: state === 'sign' ? L(`还差 ${lack} 格${sch}的道具`, `Pack ${plural(lack, 'more slot')} of ${sch.replace(/^The /, '')} gadgets`) : state === 'shut' ? door(d, l.place) : '',
   };
 }
 

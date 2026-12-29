@@ -20,7 +20,7 @@ export const poleGeo = (k) => {
 
 export default class Market {
   static order = 700;
-  constructor(E) { this.E = E; this.zone = null; this.told = 0; this.mess = []; this.last = new Map(); this.eat = false; this.rows = []; this.n = { hit: 0, cops: 0 }; this.look = makeRng((E.run.seed ^ 0x3a7e) >>> 0); }
+  constructor(E) { this.E = E; this.zone = null; this.told = 0; this.mess = []; this.last = new Map(); this.eat = false; this.rows = []; this.n = { hit: 0, cops: 0 }; E.run.evOn = false; /* 真有警车被摊子绊了，头版才登（settle 读它） */ this.look = makeRng((E.run.seed ^ 0x3a7e) >>> 0); }
 
   // ---------------------------------------------------------------- 编排
   /** 挑一段车流，切下来换成夜市；挑不着就不放 */
@@ -77,7 +77,7 @@ export default class Market {
     if (!this.mess.length || p.slip > 0 || p.y > 0.8) return false; const E = this.E, van = E.van; if (van.s - p.s > BACK || p.s > van.s + 2) return false; const was = this.last.get(p); if (was !== undefined && E.t - was < AGAIN) return false;
     for (const m of this.mess) {
       const b = m.b; if (!m.mine || Math.abs(b.s - p.s) > p.hl + 1.4 || Math.abs(b.x - p.x) > p.hw + 1.7 || b.y > 2.2) continue;
-      this.last.set(p, E.t); p.slip = SEC; p.cash = false; p.mode = 'tail'; p.t = 0; p.hold = 0; this.n.cops++; b.rest = false; b.vs = p.v * 0.5; b.vy = 5; b.vx = (b.x - p.x) * 2 + 1; b.spin = 9;
+      this.last.set(p, E.t); p.slip = SEC; p.cash = false; p.mode = 'tail'; p.t = 0; p.hold = 0; this.n.cops++; E.run.evOn = true; b.rest = false; b.vs = p.v * 0.5; b.vy = 5; b.vx = (b.x - p.x) * 2 + 1; b.spin = 9;
       E.audio.play('policespin', { vol: 0.8 }); E.audio.play('stallcrash', { vol: 0.8 }); E.fx.emit('smoke', p.s, p.x, 0.3, 8, { drag: 0.6, size: 0.7 }); E.fx.emit('confetti', p.s, p.x, 1.2, 14, { drag: 0.7, speed: 6, up: 6, size: 0.2 }); E.stunt(L('摊子绊倒警车', 'Stall took out a cop'), 1, p.x); return true;
     }
     return false;

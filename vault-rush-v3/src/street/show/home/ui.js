@@ -11,8 +11,8 @@ import { SHOP_AT } from '../../../data/town.js';
 import { FOLK } from '../../../data/folk.js';
 import './home.css';
 
-/** 到场帮过忙的店主，照关口的次序 */
-export const helpers = (friends = {}) => [...new Set(GATE_IDS.filter((id) => friends[id]).map((id) => SHOP_AT[GATES[id].shop].who))];
+/** 到场帮过忙的街坊，照关口的次序。配重那关来的是车库里吃面的棕熊，不是看车库的兔子 */
+export const helpers = (friends = {}) => [...new Set(GATE_IDS.filter((id) => friends[id]).map((id) => (id === 'block' ? 'bear' : SHOP_AT[GATES[id].shop].who)))];
 /**
  * 签收单上的字，逐字照 data/finale.js。f = story.finale：flew 路上一共拍飞几辆，friends 哪几关有街坊来帮忙
  * → [{ k 栏目, v 内容 }]

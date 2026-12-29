@@ -1,7 +1,7 @@
 // 第三幕的终局：老街路口的大牌坊。两边街坊提着灯笼站一路，猫一过牌坊，阿龙喊一声，花车、旱龙船、烤串车从两边推出来横成一排，
 // 警车在外头刹成一堆，举手投降，有人拍照。没有速度要求，进了这一段车也不会坏：打到这儿就是到家了。
 //   A 牌坊立在哪儿　A−70 起路往门洞收　A−90 起警车收队　A+ROW 花车那一排
-// 过牌坊之后车慢慢停在街里，镜头绕到车头那边往回看：猫、那一排车、牌坊、外头的警车都在一个画面里。看过几秒自己走，按动作键就不等。
+// 过牌坊之后车慢慢停在街里，镜头绕到侧前方往回看：猫、那一排车、牌坊、外头的警车都在一个画面里。看过几秒自己走，按动作键就不等。
 import * as THREE from 'three';
 import { box, cyl, sphere, taper, tube } from '../art/kit.js';
 import { cityMesh } from '../art/buildings.js';
@@ -34,8 +34,8 @@ export class HomeFinale extends Finale {
     const gate = new THREE.Group(), m = model('archway', { cast: true }); gate.name = 'homegate';
     if (m) { m.root.scale.set(1.78, 1.5, 1.7); if (m.nodes.plaque) m.nodes.plaque.visible = true; gate.add(m.root); } else gate.add(archGate(HALF * 2 + 1.2, L('老街', 'OLD STREET')));
     if (m) { // 横匾上的字、两盏灯笼（街上那座是另外画的，路上这座大一号）
-      const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.98), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.55, map: textTex(640, 112, (c, W, H) => { c.fillStyle = '#7d1f14'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ffc23d'; c.lineWidth = 7; c.strokeRect(6, 6, W - 12, H - 12); fitText(c, L('老街', 'OLD STREET'), W / 2, H / 2 + 4, W - 60, 88, { color: '#ffd35a', spacing: L(60, 12) }); }) }));
-      sg.material.emissiveMap = sg.material.map; sg.position.set(0, 7.74, 0.72); gate.add(sg); this.sign = sg;
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.95, 0.87), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.55, map: textTex(640, 112, (c, W, H) => { c.fillStyle = '#7d1f14'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ffc23d'; c.lineWidth = 7; c.strokeRect(6, 6, W - 12, H - 12); fitText(c, L('老街', 'OLD STREET'), W / 2, H / 2 + 4, W - 60, 88, { color: '#ffd35a', spacing: L(60, 12) }); }) }));
+      sg.material.emissiveMap = sg.material.map; sg.position.set(0, 7.68, 0.9); gate.add(sg); this.sign = sg;
     }
     gate.rotation.y = Math.PI; // 匾朝着开过来的人
     const wall = cityMesh((k) => { for (const s of [-1, 1]) { const x0 = 6, x1 = w + 7, l = x1 - x0, x = s * (x0 + l / 2); k.add(box(l, 3.1, 0.55, 0.03), '#f1e3c6', 'matte', { x, y: 1.55 }); k.add(box(l + 0.3, 0.2, 0.95, 0.03), '#3f5a5c', 'satin', { x, y: 3.2 }); k.add(box(l + 0.1, 0.16, 0.6, 0.02), '#4e6d6e', 'satin', { x, y: 3.38 }); k.add(box(l, 0.5, 0.62, 0.02), '#8a7a68', 'matte', { x, y: 0.25 }); for (let i = 0; i < 3; i++) { const q = s * (x0 + 1.4 + i * (l - 2.4) / 2); k.add(sphere(0.34, 10, 7), '#ff5a34', 'glow', { x: q, y: 2.45, z: -0.62, sy: 1.1 }); k.add(cyl(0.15, 0.15, 0.08, 8, 0), '#ffc23d', 'satin', { x: q, y: 2.84, z: -0.62 }); } } }, { '#f1e3c6': D.stucco, '#8a7a68': D.concrete });
@@ -73,7 +73,7 @@ export class HomeFinale extends Finale {
   update(dt) {
     const g = this.g, van = g.van, A = this.A; if (!this.on) return; this.t += dt; this._crowd(dt); for (let i = 0; i < 4; i++) g.dyn.put(this.lines, A - 44 + i * 27 + (i > 1 ? 6 : 0), 0, 0);
     if (g.over === 'lose') return; for (const p of g.police.list) if (p.s > A - STAND && p.s > van.s && p.mode !== 'wreck') { p.s = A - STAND; p.v = Math.min(p.v, 3); } // 抢在前头的也过不去
-    if (!this.passed) { if (van.s > A + 1.5) { this.passed = true; g.win(L('到家了！', 'Home!'), L('警车让全街堵在外头', 'The whole street blocks the cops'), { r: 13, a0: 0.62, w: -0.1, y: 4.6, ty: 1.9 }); g.audio.play('drumroll', { vol: 0.6 }); } this._park(dt); return; }
+    if (!this.passed) { if (van.s > A + 1.5) { this.passed = true; const sd = van.x < 0 ? -1 : 1; /* 车靠哪边，镜头就去另一边：街就这么宽，离远了才看得见车后头的猫 */ g.win(L('到家了！', 'Home!'), L('警车让全街堵在外头', 'The whole street blocks the cops'), { r: 14, a0: sd * 1.25, w: sd * -0.04, y: 5.6, ty: 2 }); g.audio.play('drumroll', { vol: 0.6 }); } this._park(dt); return; }
     this.show += dt; const T = this.show, tail = van.s - van.hl - van.tail; van.v = damp(van.v, 0, 1.05, dt); if (T < SHOW) g.outT = Math.min(g.outT, 2.5); if (T > 1.6 && g.input.btn('action').pressed) { this.show = SHOW; }
     if (tail > A + ROW + 1.4 || T > 1.5) { if (!this.shut) { g.audio.play('heaveho'); g.audio.play('whistle3', { vol: 0.8, delay: 0.1 }); g.floatVan(L('阿龙：推！', 'Long: Push!'), 'gold', 1.5); } this.shut += dt; }
     const c0 = this.cars[2].k; this._park(dt); if (c0 < 1 && this.cars[2].k >= 1) { g.engine.shake(0.35); g.audio.play('land', { vol: 0.8, rate: 0.8 }); g.fx.emit('dust', A + ROW - 1, 0, 0.2, 18, { drag: 0, speed: 6, size: 0.9 }); }

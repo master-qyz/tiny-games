@@ -36,7 +36,7 @@ export function planOf(d) {
   const { street: st, story, relics } = d, c = cat(d), home = relics.home, site = (k, id) => st.build.find((b) => b.k === k && b.id === id), shops = {}, plaza = {};
   for (const id of SHOP_IDS) { const lv = st.shops[id] || 0; shops[id] = { lv, wreck: !!site('shop', id), step: lv < 3 && !!home[SHOPS[id].relic] }; }
   for (const id in st.plaza) if (PLAZA[id] && !FIXED[id]?.later) plaza[id] = { at: st.plaza[id].at || 0, wreck: false }; for (const b of st.build) if (b.k === 'plaza' && !plaza[b.id]) plaza[b.id] = { at: b.at || 0, wreck: true };
-  return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!(story.seen.fakecat || story.got.whisker) && !c.home }, tower: PART_IDS.filter((id) => story.got[id]).length, war: Object.keys(story.got).length > 0, lamps: !!story.ended, lit: Object.keys(d.lamps || {}), news: st.news?.at(-1) || null, van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
+  return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!(story.seen.fakecat || story.got.whisker) && !c.home }, tower: Math.min(story.ended ? 6 : 5, PART_IDS.filter((id) => story.got[id]).length), /* 最后一个字留到回家那晚庙会上再灭 */ war: Object.keys(story.got).length > 0, lamps: !!story.ended, card: d.special.card, lit: Object.keys(d.lamps || {}), news: st.news?.at(-1) || null, van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
 }
 /** 世界坐标 → 某家店的局部坐标 */
 const inShop = (id, x, z) => { const [a, b, r] = SHOP_AT[id].at, c = Math.cos(r), s = Math.sin(r), X = x - a, Z = z - b; return [X * c - Z * s, X * s + Z * c]; };
@@ -76,7 +76,7 @@ export class Town {
   *build(plan) {
     this.plan = plan; this._in(groundChunk(this.atlas, plan.tier)); yield 'ground'; for (const id of SHOP_IDS) { this._in(this._shop(id, plan.shops[id])); yield id; } for (const id in plan.plaza) { this._in(this._plaza(id, plan.plaza[id])); yield id; }
     const P = (this.plinth = new Plinth({ atlas: this.atlas, root: this.root, onBell: this.onBell })); P.setCat(plan.cat.kind, plan.cat.parts); P.fake(plan.cat.fake); yield 'plinth'; this._in(cornerChunk(this.atlas, cornerState(plan))); yield 'corner';
-    this.far = backdrop(plan.tier); this.root.add(this.far.mesh); this._windows(plan.tier); yield 'backdrop'; this.tower = tower(); this.tower.set(plan.tower, true); this.root.add(this.tower.root); yield 'tower'; this._van(plan.van); yield 'van'; this.atlas.flush(); this._relight(); this._shade(); yield 'finish';
+    this.far = backdrop(plan.tier); this.root.add(this.far.mesh); this._windows(plan.tier); yield 'backdrop'; this.tower = tower(); this.tower.set(plan.tower, true); this.tower.droop(+plan.lamps); this.root.add(this.tower.root); yield 'tower'; this._van(plan.van); yield 'van'; this.atlas.flush(); this._relight(); this._shade(); yield 'finish';
   }
   /** 一口气搭完（工具用） */
   async load(plan) { for (const k of this.build(plan)) { void k; await NAP(); } return this; }
@@ -111,7 +111,7 @@ export class Town {
     let n = 0; const put = (ch) => { this._in(ch); n++; }, was = this.plan; this.plan = plan; this.unpreview(true); for (const id of [...this.pending.keys()]) this.drop(id);
     for (const id of SHOP_IDS) { const s = plan.shops[id]; if (this.chunks.get(id)?.key !== this._key(id, s)) put(this._shop(id, s)); }
     for (const id in PLAZA) { const p = plan.plaza[id], c = this.chunks.get(id); if (!p) { if (c) { this._out(c); n++; } } else if (c?.key !== [p.at, +p.wreck].join()) put(this._plaza(id, p)); }
-    if (was && was.tier !== plan.tier) put(groundChunk(this.atlas, plan.tier)); n += this._corner(plan); const P = this.plinth; P.setCat(plan.cat.kind, plan.cat.parts); P.fake(plan.cat.fake); this.tower.set(plan.tower, true); this._windows(plan.tier); this._van(plan.van); this.refresh(); return n;
+    if (was && was.tier !== plan.tier) put(groundChunk(this.atlas, plan.tier)); n += this._corner(plan); const P = this.plinth; P.setCat(plan.cat.kind, plan.cat.parts); P.fake(plan.cat.fake); this.tower.set(plan.tower, true); this.tower.droop(+plan.lamps); this._windows(plan.tier); this._van(plan.van); this.refresh(); return n;
   }
   _corner(plan) { const st = cornerState(plan), k = JSON.stringify({ ...st, paper: 0 }); if (this.chunks.get('corner')?.key === k) return 0; this._in(cornerChunk(this.atlas, st)); return 1; }
   /** 街口那一块照计划重看一遍（老物件到家、多了小纸条） */

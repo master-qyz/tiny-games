@@ -69,7 +69,7 @@ export class GarageFinale extends Finale {
   leash(p) { return this.on && this.sd - this.g.van.s < 70 ? this.g.van.s - 8.5 - p.aim * 3 : null; }
   barrier() { return this.passed && !this.torn || this.h < 2.4 ? this.sd - 3.4 : Infinity; }
   _door() { const k = this.h / this.H; this.door.scale.y = Math.max(0.001, 1 - k); this.door.position.y = this.h + (this.H - this.h) / 2; }
-  begin() { super.begin(); const g = this.g; this.dur = (this.sd - g.van.s) / (g.van.top0 * 0.95) / 0.45; g.say.end(); g.say.ribbon(L('车库门正在落下！', 'The door is closing!'), L('再快一点', 'Faster'), { secs: 1.6 }); g.audio.play('alarm', { vol: 0.5 }); }
+  begin() { super.begin(); const g = this.g; this.dur = (this.sd - g.van.s) / (g.van.top0 * 0.95 * (g.run.plan.mini ? g.mult.get('speed') : 1)) / 0.45; /* 借拖车那趟拖着东西跑不快，门等你一会儿 */ g.say.end(); g.say.ribbon(L('车库门正在落下！', 'The door is closing!'), L('再快一点', 'Faster'), { secs: 1.6 }); g.audio.play('alarm', { vol: 0.5 }); }
   hud() { return this.on && !this.passed ? { kind: 'garage', h: clamp(this.h / this.H, 0, 1), need: 2.35 / this.H, dist: Math.max(0, this.sd - this.g.van.s) } : null; }
   update(dt) {
     const g = this.g, van = g.van;
@@ -89,7 +89,7 @@ export class GarageFinale extends Finale {
           if (van.hp > 0) g.win(L('撞门而入！', 'Right through the door!'), L('卷帘门报销了，人还在', 'The door is toast. You are fine'), { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 });
         }
       }
-    } else if (!this.torn && this.h > 0) { this.h = Math.max(0, this.h - this.slam * dt); this._door(); if (this.h === 0) { g.engine.shake(0.4); g.audio.play('doorbang'); g.fx.emit('dust', this.sd, 0, 0.2, 14, { drag: 0, speed: 5, size: 0.8 }); } }
+    } else if (!this.torn && this.h > 0 && (!(van.tail > 0) || van.s - van.hl - van.tail > this.sd || (this.late = (this.late || 0) + dt) > 1.2)) { /* 后面拖着东西：等它也进来了再砸 */ this.h = Math.max(0, this.h - this.slam * dt); this._door(); if (this.h === 0) { g.engine.shake(0.4); g.audio.play('doorbang'); g.fx.emit('dust', this.sd, 0, 0.2, 14, { drag: 0, speed: 5, size: 0.8 }); } }
     if (this.passed) this.door.rotation.x = damp(this.door.rotation.x, 0, 8, dt);
   }
   /** 警车和残骸撞在门上、墙上 */

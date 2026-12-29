@@ -76,17 +76,17 @@ export class Crew {
   float(w, text, size = 0.75) { w.said = this.S.t; this.S.ui.floatAt(_a.set(w.x, 2.15, w.z), this.S.camera, text, 'info', size); }
   say(w) { const R = this.S.rng; if (R() < 0.2) { const t = LINES[w.id][Math.floor(R() * 3)]; if (!(this.S.t - w.said < 1.8)) this.float(w, t, 0.62); } } // 刚说过一句的先不闲聊，两行字会叠在一起
   fullUp(w) { if (w.told) return; w.told = true; this.float(w, L('车满了！', "Van's full!")); }
-  _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } return !!w.path; }
+  _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = w.jam = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } return !!w.path; }
   /** 回车尾。车厢满了、拖斗还有空，就去拖斗那头卸 */
   _home(w) { const D = this.S.van, V = this.S.grid.van, R = this.S.rng, T = D.trailer, q = T && D.cap - D.used < 1 && T.cap - T.used >= 1 ? T : V; w.dock = q === T ? T : null; if (!this._go(w, q.x + (R() - 0.5) * (w.dock ? 1.2 : 2), V.rear + 1.2 + R() * 0.8, 'home')) this._wait(w); }
   /** 镜头里看得见他吗（看得见就不许瞬移） */
   _seen(w) { if (this.open(w.x, w.z) === false) return false; _a.set(w.x, 0.8, w.z).project(this.S.camera); return Math.abs(_a.x) < 1.08 && Math.abs(_a.y) < 1.12 && _a.z < 1; }
-  /** 沿折线走一步，返回 true 表示到了。卡住：先穿过推车，再重新找路，最后没人看着时挪过去 */
+  /** 沿折线走一步，返回 true 表示到了。卡住（看真的挪了多远，贴着柜子原地蹬腿也算）：先穿过推车，再重新找路，没人看着时挪过去；找了两回还不行就换一处活 */
   _walk(w, dt) {
-    const p = w.path?.[w.pi]; if (!p) return true; const S = this.S, last = w.pi === w.path.length - 1, load = w.bag.length + w.hold.length * 3;
+    const p = w.path?.[w.pi]; if (!p) return true; const S = this.S, last = w.pi === w.path.length - 1, load = w.bag.length + w.hold.length * 3, x0 = w.x, z0 = w.z;
     const d = moveAgent(S, w, p.x, p.z, w.state === 'decoy' ? KIT.hoodie.run : (w.speed * S.mult.get('crew') * (w.focus ? MATE.focus.speed : 1) * (w.state === 'scout' ? 1.5 : 1)) / (1 + load * 0.012), dt);
-    if (d < (last ? 0.55 : 0.4)) w.pi++; if (w.moved < 0.5) { if ((w.stuck += dt) > MATE.stuck) w.ghost = true; } else w.stuck = Math.max(0, w.stuck - dt);
-    if (w.stuck > 4) { const q = w.path[w.path.length - 1]; if (!this._seen(w)) { w.x = p.x; w.z = p.z; w.stuck = 0; if (last) { w.x = q.x; w.z = q.z; } } else { const f = S.grid.path(w.x, w.z, q.x, q.z); w.stuck = 1; if (f) { w.path = f; w.pi = 1; } else { this._lost(w); return false; } } }
+    if (d < (last ? 0.55 : 0.4)) w.pi++; if (Math.hypot(w.x - x0, w.z - z0) < 0.5 * dt) { if ((w.stuck += dt) > MATE.stuck) w.ghost = true; } else w.stuck = Math.max(0, w.stuck - dt);
+    if (w.stuck > 4) { const q = w.path[w.path.length - 1]; if (!this._seen(w)) { w.x = p.x; w.z = p.z; w.stuck = 0; if (last) { w.x = q.x; w.z = q.z; } } else { const f = S.grid.path(w.x, w.z, q.x, q.z); w.stuck = 1; if (f && ++w.jam < 2) { w.path = f; w.pi = 1; } else { if (w.job) w.no = { x: w.job.x, z: w.job.z, t: S.t + 20 }; this._lost(w); return false; } } }
     return !w.path?.[w.pi];
   }
   /** 走着走着路断了 */
@@ -112,8 +112,8 @@ export class Crew {
         case 'idle': w.vx = w.vz = 0; if ((w.t -= dt) <= 0) this._idle(w); if (w.state === 'idle' && (w.full || w.stuffed) && Math.sin(S.t * 0.9 + w.home.x) > 0.6) act = 'wave'; break;
         case 'back': if (this._walk(w, dt)) { w.state = 'idle'; w.t = 1; } still = false; break;
         case 'post': if (!w.focus) { w.state = 'idle'; w.t = 0; } else if (this._walk(w, dt)) { w.vx = w.vz = 0; w.focus.there = true; } still = false; break; // 站住，等这段时间过完
-        case 'go': if (this._walk(w, dt)) { w.state = 'work'; w.t = 0; } still = false; break;
-        case 'work': act = work(this, w, dt); break;
+        case 'go': if (this._walk(w, dt)) { w.state = 'work'; w.t = 0; w.ax = w.x; w.az = w.z; } still = false; break;
+        case 'work': if (Math.hypot(w.x - w.ax, w.z - w.az) < 0.12) { w.x = w.ax; w.z = w.az; } else { w.ax = w.x; w.az = w.z; } act = work(this, w, dt); break; // 扒着货架干活，脚下的传送带带不走他；被闸门、转门顶开的照样让
         case 'home': if (this._walk(w, dt)) { w.state = 'unload'; w.t = 0; } still = false; break;
         case 'unload': act = 'throw'; w.vx = w.vz = 0; if ((w.t -= dt) <= 0) unload(this, w); break;
         case 'wait': if (w.path && !this._walk(w, dt)) { still = false; break; } w.path = null; w.vx = w.vz = 0; act = 'wave'; if (this.shut) w.yaw = Math.atan2(this.shut.x - w.x, this.shut.z - w.z); if ((w.t -= dt) <= 0) { w.t = MATE.wait; if (S.grid.dist(this.field(), w.x, w.z) !== Infinity) this._home(w); } break;

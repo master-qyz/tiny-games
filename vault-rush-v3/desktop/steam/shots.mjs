@@ -4,9 +4,11 @@
 //   node steam/shots.mjs art                      封面、库图、标志（没有界面，换个机位，叠上标志）
 //   node steam/shots.mjs small                    把标志缩到商店里真正的小尺寸，拼成一张，看还认不认得出
 // 共用：--lang=zh,en   --only=rain,bust   --out=目录   --q=ultra（默认）| high | mid
+// 机器慢、一次拍不完：--skip 拍过的跳过，--secs=90 过了这么多秒就不再开新的；同一条命令多跑几遍，直到退出码是 0（还有剩的是 3）
 // 挑那一瞬间用：--seq=0,.2,.4 从摆好的一刻往后隔几秒各拍一张；--w= --h= 换小尺寸，拍得快
-// 要有 playwright 和它的 Chromium。没有显卡的机器一张要十几秒，正常。尺寸表见 README.md。
-import { mkdirSync, writeFileSync } from 'node:fs';
+// 反复重拍：另开一个 npx vite --port 5990，再加 --url=http://127.0.0.1:5990/，省得每次从头起服务器
+// 要有 playwright 和它的 Chromium。没有显卡的机器一张要十几秒，正常。尺寸和说明用 list 看。
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cli, host, openPage, openScene, registry } from '../../tools/drive.mjs';
@@ -34,20 +36,30 @@ async function stage(page, s) {
   if (s.after) await page.evaluate(s.after); if (s.wait) await page.evaluate(more, s.wait);
 }
 
-const H = await host(); let red = 0;
+const H = await host({ url: A.url || null }), say = (t) => console.log('  … ' + t, secs()), late = () => performance.now() / 1000 > (+A.secs || Infinity); let red = 0, left = 0;
 try {
-  for (const lang of langs) for (const s of WHAT === 'art' ? ['all'] : jobs) {
-    const art = WHAT !== 'shots', w = +A.w || (art ? 1280 : 1920), h = +A.h || (art ? 720 : 1080), g = await H.open({ params: `debug&noloop&fresh&q=${Q}` + (s.params ? '&' + s.params : ''), w, h, lang });
-    try {
-      if (WHAT === 'small') { save(join(OUT, lang, 'small.png'), await LOGOS.small(g.page)); continue; }
-      if (WHAT === 'art') { let was = null; for (const a of jobs) { const key = a.set || 'none'; if (key !== was && a.set) { await stage(g.page, ART.sets[a.set]); was = key; } save(join(OUT, a.plain ? '' : lang, a.file), Buffer.from(await LOGOS.paint(g.page, a), 'base64')); } }
-      else {
-        await stage(g.page, s); let at = 0; for (const t of A.seq ? String(A.seq).split(',').map(Number) : [0]) {
-          await g.page.evaluate(more, t - at); at = t; await g.page.evaluate(freeze); const f = join(OUT, lang, A.seq ? `${s.id}-${t.toFixed(2)}.jpg` : `shot-${s.id}.${Q === 'ultra' ? 'png' : 'jpg'}`); mkdirSync(dirname(f), { recursive: true }); await g.shot(f); console.log('  ' + f, secs());
+  for (const lang of langs) {
+    const art = WHAT !== 'shots', w = +A.w || (art ? 1280 : 1920), h = +A.h || (art ? 720 : 1080); let g = null, had = null;
+    /** 网址参数一样的几张共用一页，拍坏了就换一页新的：开一页比拍一张慢得多 */
+    const open = async (params = '') => { if (g && had === params) return; if (g) await g.close(); g = await H.open({ params: `debug&noloop&fresh&q=${Q}` + (params ? '&' + params : ''), w, h, lang }); had = params; say('页面开好了 ' + lang); };
+    const fileOf = (s) => (WHAT === 'small' ? join(OUT, lang, 'small.png') : art ? join(OUT, lang, s.file) : join(OUT, lang, `shot-${s.id}.${Q === 'ultra' ? 'png' : 'jpg'}`)), todo = A.skip ? jobs.filter((s) => !existsSync(fileOf(s))) : jobs;
+    for (const s of !todo.length ? [] : WHAT === 'art' ? ['all'] : todo) {
+      if (late()) { left += WHAT === 'art' ? todo.length : 1; continue; }
+      try {
+        await open(WHAT === 'art' ? ART.sets[todo.find((a) => a.set)?.set]?.params : s.params);
+        if (late()) { left += WHAT === 'art' ? todo.length : 1; continue; }
+        if (WHAT === 'small') save(fileOf(s), await LOGOS.small(g.page));
+        else if (WHAT === 'art') { let was = null; for (const a of todo) { if (late()) { left++; continue; } const key = a.set || 'none'; if (key !== was && a.set) { await stage(g.page, ART.sets[a.set]); was = key; say('摆好了'); } save(fileOf(a), Buffer.from(await LOGOS.paint(g.page, a), 'base64')); } }
+        else {
+          await g.page.evaluate(() => { document.getElementById('ui').style.visibility = ''; globalThis.__one = undefined; }); await stage(g.page, s); say('摆好了 ' + s.id); let at = 0;
+          for (const t of A.seq ? String(A.seq).split(',').map(Number) : [0]) {
+            await g.page.evaluate(more, t - at); at = t; await g.page.evaluate(freeze); const f = A.seq ? join(OUT, lang, `${s.id}-${t.toFixed(2)}.jpg`) : fileOf(s); mkdirSync(dirname(f), { recursive: true }); await g.shot(f); console.log('  ' + f, secs());
+          }
         }
-      }
-      if (g.errors.length) { red++; console.log('  页面报错：', g.errors.slice(0, 3)); }
-    } catch (e) { red++; console.log(`  没拍成 ${s.id || s}（${lang}）：` + (e.stack || e.message).slice(0, 500)); } finally { await g.close(); }
+        if (g.errors.length) { red++; console.log('  页面报错：', g.errors.splice(0).slice(0, 3)); }
+      } catch (e) { red++; console.log(`  没拍成 ${s.id || s}（${lang}）：` + (e.stack || e.message).slice(0, 500)); await g?.close(); g = null; }
+    }
+    await g?.close();
   }
 } finally { await H.close(); }
-process.exit(red ? 1 : 0);
+if (left) console.log(`到点了，还剩 ${left} 张，同一条命令再来一遍`); process.exit(red ? 1 : left ? 3 : 0);

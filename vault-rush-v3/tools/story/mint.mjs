@@ -1,0 +1,80 @@
+// 印钞厂剧本。跑法：node tools/bot-special.mjs mint（或单写 mint-stop …，--v 看每条断言，--shots=目录 出图，--lang=en，--view=deck|ipadl|ip13）
+//   stop 三卷都在变尖以后按停，砖自己送到门口、搬上车，停机的灯能亮　jam 从不停：三步报信、卡纸、后面全是花票　lever 工头来扳、你扳回来、他再来、放倒他
+//   teach 第一次来三步手把手　show 进场演出全套和短版、跳过落在同一处　hands 手套扔、伙计搬、带子带着人走
+// 断正门断不断得开走 node tools/bot-chase.mjs --bank=mint --cut=front
+const load = (c, more = []) => c.page.evaluate(async (more) => { await import('/tools/bots/mint.js'); for (const f of more) await import(`/tools/bots/${f}.js`); }, more);
+/** 进一局印钞厂 */
+const enter = async (c, start = {}, run = null, more = []) => {
+  await load(c, more); await c.start({ place: 'mint', ch: 8, gear: 'fair', tier: 1, seed: 5, first: false, ...start });
+  await c.look((S) => {
+    const M = S.mods.list.find((m) => m.id === 'place/mint'); globalThis.__mt = { M, log: [], said: [] }; S.input.bot = null; for (const n of ['press:sign', 'press:jam', 'mint:stopped', 'belt:flip', 'noise', 'guard:down']) S.bus.on(n, (e) => __mt.log.push({ at: S.t, t: M.press.t, ...e, g: undefined, ev: n }));
+    const f = S.hud.radio; S.hud.radio = (t, ...q) => { __mt.said.push(t); return f.call(S.hud, t, ...q); }; __mt.of = (n) => __mt.log.filter((e) => e.ev === n); __mt.put = (x, z, yaw = 0) => { S.player.pos.x = x; S.player.pos.z = z; S.player.yaw = yaw; };
+    __mt.wait = (sec, bot = {}) => { for (let k = 0; k < sec * 60; k++) { __vr.input.bot = { move: { x: 0, y: 0 }, ...bot }; __vr.step(1 / 60); } __vr.input.bot = null; }; __mt.till = (f2, sec = 60, bot = {}) => { let k = 0; for (; k < sec * 60 && !f2(); k++) { S.player.inv = 9; __vr.input.bot = { move: { x: 0, y: 0 }, ...bot }; __vr.step(1 / 60); } __vr.input.bot = null; return k / 60; };
+    __mt.btn = () => __mt.put(M.btn.x + 0.1, M.btn.z + 1.05, Math.PI); __mt.tap = () => { __mt.wait(0.05, { action: true }); __mt.wait(0.1); }; __mt.bricks = () => S.items.loose.filter((l) => l.type === 'brick' || l.type === 'junk');
+  });
+  if (!run) return null; const { until, each, ...o } = run; return c.page.evaluate(({ o, until, each }) => globalThis.__bots.run({ ...o, ...(until && { until: (0, eval)(`(${until})`) }), ...(each && { each: (0, eval)(`(${each})`) }) }), { o, until, each });
+};
+const DONE = "(S) => __mt.M.press.st === 'empty' && !S.player.bag.length && !__mt.bricks().length && !S.player.held";
+const SAFE = '(S) => { S.player.inv = 9; }';
+
+export default [
+  {
+    id: 'mint-stop',
+    async run(c) {
+      const r = await enter(c, { plan: { lamp: 'mint' }, gear: 'cargo:10,backpack:6' }, { skill: 'normal', leave: 'never', max: 220, only: ['mint'], until: DONE, each: SAFE });
+      const s = await c.look((S) => { const M = __mt.M, T = S.mods.list.find((m) => m.id === 'finale/tally'), b = S.run.cargo.filter((q) => q.type === 'brick'); return { made: M.press.made, stops: M.press.stops, jams: M.press.jams, ev: __mt.of('mint:stopped').map((e) => [e.roll, +e.t.toFixed(1)]), jam: M.press.plan.map((q) => +q.jam.toFixed(1)), n: b.length, crew: S.crew.list.reduce((n, w) => n + [...w.bag, ...w.hold].filter((q) => (q.type || q.item?.type) === 'brick').length, 0), v: b[0]?.value, sl: b[0]?.slots, vals: b.reduce((a, q) => a + q.value, 0), van: S.run.stats.vanSlots, used: S.run.vanUsed, dropped: S.run.cargo.length, lamp: T && { ...T.state() }, clear: S.clearRatio(), secs: S.t - S._t0, mouth: S.run.par }; });
+      c.ok(!r.errors.length, '没有报错 ' + (r.errors[0] || '')); c.ok(s.stops === 3 && s.jams === 0, `三卷都按停了（${s.stops} 停 ${s.jams} 卡），第 ${s.ev.map((e) => e[1]).join(' / ')} 秒，本来第 ${s.jam.join(' / ')} 秒卡`); c.ok(s.ev.length === 3 && new Set(s.ev.map((e) => e[0])).size === 3, 'mint:stopped 三次，三卷各一次');
+      c.ok(s.made >= 8, `一共印了 ${s.made} 块`); c.ok(s.n + s.crew === s.made && s.n >= s.made * 0.8, `${s.n} 块上了车（伙计手里还抱着 ${s.crew} 块），每块 ${s.v} 元、占 ${s.sl} 格，一共 ${s.vals} 元，做完用了 ${s.secs.toFixed(0)} 秒`); c.ok(s.lamp?.ok === true && s.lamp.t.stops === 3, `停机那盏灯亮得起来：${s.lamp?.text}`); c.ok(s.clear < 0.3, `现印的不算“搬空”（${(s.clear * 100).toFixed(0)}%）`);
+      const L = await c.look((S) => { for (const m of S.mods.list) m.leave?.(true); return [S.run.mint, S.run.tally]; }); c.ok(L[0].stops === 3 && L[0].jams === 0 && L[0].left === 0, `交账 ${JSON.stringify(L[0])}`); c.ok(L[1]?.stops === 3 || L[1]?.ok || JSON.stringify(L[1] || '').includes('3'), `明灯的账 ${JSON.stringify(L[1])?.slice(0, 160)}`);
+    },
+  },
+  {
+    id: 'mint-jam',
+    async run(c) {
+      await enter(c); const a = await c.look((S) => { const M = __mt.M, P = M.press, out = { sig: [], amp: {} }; __mt.btn(); __mt.wait(0.5); const v0 = S.interact.cur?.verb; __mt.tap(); out.v0 = v0; out.st0 = P.st; const seen = {}; __mt.till(() => { const k = P.st === 'run' ? P.warn : -1, r = M.view.p.root, q = (seen[k] ||= { n: 0, a: 0, b: 0, col: '', sub: '' }); if (k >= 0) { q.n++; q.a = Math.max(q.a, Math.abs(r.rotation.z)); q.b += M.view.glow.visible ? 1 : 0; q.col = M.view.pips[0].material.color.getHexString(); q.sub = S.interact.cur?.sub || q.sub; } return P.st === 'jam'; }, 45); out.seen = seen; out.t = P.t; out.time = S.time; __mt.wait(0.1); out.jam = P.plan[0].jam; return out; });
+      c.ok(a.st0 === 'spin', `按一下就开（按钮写着“${a.v0}”）`); const ev = await c.look(() => ({ sig: __mt.of('press:sign').map((e) => [e.kind, +e.t.toFixed(1)]), jam: __mt.of('press:jam').length, noise: __mt.of('noise').filter((e) => e.kind === 'jam').map((e) => [e.sec, e.lv]), plan: __mt.M.press.plan[0], said: __mt.said }));
+      c.ok(ev.sig.map((e) => e[0]).join() === 'shake,smoke,shrill', `三步报信 ${ev.sig.map((e) => e.join(' ')).join(' → ')}，第 ${a.t.toFixed(1)} 秒卡`); c.ok(Math.abs(a.t - a.jam) < 0.1, '卡在该卡的那一秒'); const q = a.seen; c.ok(q[1].a > q[0].a * 2, `抖得出来：机身晃 ${(q[0].a * 57).toFixed(2)}° → ${(q[1].a * 57).toFixed(2)}°`); c.ok(new Set([0, 1, 2, 3].map((k) => q[k].col)).size === 4, `圆牌四种颜色 ${[0, 1, 2, 3].map((k) => q[k].col).join(' ')}`); c.ok(q[3].b / q[3].n > 0.3 && q[0].b === 0, '变尖的时候红钮一直闪，平安的时候不亮'); c.ok(new Set([1, 2, 3].map((k) => q[k].sub)).size === 3, `按钮底下三句话：${[1, 2, 3].map((k) => q[k].sub).join(' / ')}`);
+      c.ok(ev.jam === 1 && ev.noise.length === 1 && ev.noise[0][1] >= 2, `卡纸一声大响，安保早到 ${ev.noise[0]?.[0]} 秒`); await c.shot('jam-1');
+      const b = await c.look((S) => { const M = __mt.M, P = M.press; const n = P.made; __mt.till(() => P.st === 'off', 60); const m1 = P.made, wh = __mt.bricks().filter((l) => l.type === 'junk').length; __mt.btn(); __mt.wait(0.2); __mt.tap(); __mt.till(() => P.st === 'change' || P.st === 'empty', 60); const two = P.made - m1; __mt.till(() => P.st === 'off', 9); __mt.wait(0.2); __mt.tap(); __mt.till(() => P.st === 'empty', 60); return { one: m1 - n, wh, two, three: P.made - m1 - two, jams: P.jams, sig: __mt.of('press:sign').length, st: P.st, val: [S.take.unit('junk'), S.take.unit('brick')], said: __mt.said, rd: S.interact.cur?.verb }; });
+      c.ok(b.jams === 1 && b.sig === 3, '一晚只卡一次，后面不再报信'); c.ok(b.two <= 4 && b.three <= 4, `机器喘着：后两卷只印出 ${b.two} + ${b.three} 块花票`); c.ok(Math.abs(b.val[0] / b.val[1] - 0.3) < 0.01, `花票值三成（${b.val.map(Math.round).join(' / ')}）`); c.ok(b.st === 'empty', `三卷用完：${b.rd}`); c.ok(b.said.length >= 3, `对讲机：${b.said.join(' / ')}`);
+      // 停在哪种最赚：同样五个种子，三种停法
+      const N = []; for (const stop of ['never', 'smoke', 'shrill']) { let v = 0, jam = 0; for (const seed of [11, 12, 13, 14, 15]) { await enter(c, { seed }, { skill: 'normal', leave: 'never', max: 130, only: ['mint'], mint: { stop, haul: false }, until: "(S) => __mt.M.press.st === 'empty'", each: SAFE }); const r = await c.look((S) => { __mt.till(() => !__mt.M.belt.ride.length, 20); return [__mt.bricks().reduce((s, l) => s + S.take.unit(l.type), 0) / S.take.unit('brick'), __mt.M.press.jams]; }); v += r[0]; jam += r[1]; } N.push([stop, v / 5, jam]); }
+      c.ok(N[2][1] > N[1][1] && N[2][1] > N[0][1] * 1.2, `五个种子平均印出几块：从不停 ${N[0][1].toFixed(1)}（卡 ${N[0][2]}）　冒烟停 ${N[1][1].toFixed(1)}　变尖停 ${N[2][1].toFixed(1)}（卡 ${N[2][2]}）`);
+    },
+  },
+  {
+    id: 'mint-lever',
+    async run(c) {
+      await enter(c); const a = await c.look((S) => { const M = __mt.M, B = M.belt, P = M.press; S.crew.update = () => {}; /* 兔子歇着，不然他先搬走了 */ __mt.btn(); __mt.wait(0.2); __mt.tap(); __mt.till(() => P.warn >= 3, 45); __mt.tap(); const t0 = S.t; for (let i = 0; i < 3; i++) { B.add('brick'); __mt.wait(0.8); } __mt.till(() => !B.ride.length, 25); const pile = B.pile(), z = B.piles.door.list.map((l) => l.z); S.ring('test'); const t1 = S.t; __mt.put(B.piles.door.x + 4, B.piles.door.z + 3); const came = __mt.till(() => M.man.g, 20), at = M.man.g && [M.man.g.x, M.man.g.z]; const pull = __mt.till(() => B.dir < 0, 30); return { pile, stop: P.stops, came, at, pull, cap: S.guards._taken(), n: S.guards.list.filter((g) => g.kind === 'foreman').length, inCap: M.man.g.inCap, all: S.t - t1, east: S.grid.X(20), t0 }; });
+      c.ok(a.pile >= 4, `门口码了 ${a.pile} 块`); c.ok(Math.abs(a.came - 6) < 0.3, `铃响 ${a.came.toFixed(1)} 秒后工头进来`); c.ok(a.at[0] > a.east - 2, '从东门进'); c.ok(a.n === 1 && !a.inCap, '不占保安名额'); c.ok(a.pull < 14, `又走又扳 ${a.pull.toFixed(1)} 秒，带子倒了`); await c.shot('lever-1');
+      const b = await c.look((S) => { const M = __mt.M, B = M.belt, n0 = __mt.bricks().length; __mt.wait(1.5); const mid = B.pile(); const back = __mt.till(() => !B.pile() && !B.ride.length, 40); const n1 = __mt.bricks().length, near = Math.max(...__mt.bricks().map((l) => B.z0 - l.z)); __mt.put(B.lever.x - 0.95, B.lever.z, Math.PI / 2); S.player.inv = 9; __mt.wait(0.3); const v = S.interact.cur?.verb, held = __mt.till(() => B.dir > 0, 3, { action: true }), t = S.t; __mt.put(B.piles.door.x + 5, B.piles.door.z + 2); const out = __mt.till(() => !B.piles.back.list.length && !B.ride.length, 40), pile = B.pile(); const again = __mt.till(() => B.dir < 0, 40); return { n0, n1, mid, back, near, v, held, out, pile, again: S.t - t, said: __mt.said }; });
+      c.ok(b.back < 38 && b.n0 === b.n1, `钱往回走：${b.n0} 块全堆到机器跟前，一块没少（${b.back.toFixed(0)} 秒）`); c.ok(b.near < 4, '堆在带子起头那儿'); c.ok(b.held > 0.4 && b.held < 0.75, `按住 ${b.held.toFixed(2)} 秒扳回来（${b.v}）`); c.ok(b.again > 8.5 && b.again < 18, `${b.again.toFixed(1)} 秒后他又来扳`); c.ok(b.pile === b.n0, `扳回来以后 ${b.pile} 块又都到了门口`);
+      const d = await c.look((S) => { const M = __mt.M, B = M.belt; __mt.put(B.lever.x - 0.95, B.lever.z, Math.PI / 2); __mt.till(() => B.dir > 0, 3, { action: true }); __mt.till(() => M.man.st === 'pull', 30); const g = M.man.g; S.guards.down(g, 2, 'throw', 0, 0, 3); const t = S.t; __mt.wait(0.2); const st = [M.man.st, g.state]; __mt.till(() => g.stun <= 0, 10); __mt.wait(0.2); const up = [g.state, S.t - t]; const grab = S.player.hearts; __mt.till(() => B.dir < 0, 40); return { st, up, again: S.t - t, dir: B.dir, x: g.x, state: g.state }; });
+      c.ok(d.st[0] === 'down' && d.st[1] === 'stun', '正在扳的时候放倒他，这一下作废'); c.ok(d.up[0] === 'sleep', '爬起来也不追人'); c.ok(d.again > 7, `歇够了才又来（放倒后 ${d.again.toFixed(1)} 秒）`); const L = await c.look((S) => { const n = __mt.bricks().length; for (const m of S.mods.list) m.leave?.(true); return { n, left: S.run.mint.left, toast: document.body.textContent.match(/机器里还剩 \d+ 块|Bricks left behind: \d+/)?.[0] }; }); c.ok(L.left === L.n && L.n > 0, `走的时候没拿的不罚，说一声：${L.toast || '（没找到那句话）'}`); c.ok(!!L.toast, '那句话在屏幕上');
+    },
+  },
+  {
+    id: 'mint-teach',
+    async run(c) {
+      await enter(c, { first: true }); const a = await c.look((S) => { const M = __mt.M, seen = [], H = S.hud, f = H.tut; H.tut = function (t, d) { if (t) seen.push([t.title, !!d, +S.t.toFixed(1)]); return f.apply(this, arguments); }; __mt.wait(1); const far = seen.length; __mt.btn(); __mt.wait(1); const first = seen.length; __mt.tap(); __mt.till(() => M.press.warn >= 3, 45); __mt.wait(0.2); __mt.tap(); __mt.wait(1.5); __mt.till(() => !M.belt.ride.length, 25); S.ring('test'); __mt.till(() => M.belt.dir < 0, 40); __mt.wait(0.3); const n3 = seen.length; __mt.put(M.belt.lever.x - 0.95, M.belt.lever.z, Math.PI / 2); __mt.till(() => M.belt.dir > 0, 3, { action: true }); __mt.wait(1.5); return { far, first, n3, seen, left: M.teach.i }; });
+      const t = a.seen.filter((e) => !e[1]).map((e) => e[0]), ok = a.seen.filter((e) => e[1]).length; c.ok(a.far === 0 && a.first === 1, '走近红钮才出第一张'); c.ok(t.length === 3 && ok === 3, `三张票都出了也都盖了章：${t.join(' → ')}`); c.ok(a.left === 3, '教完就不再出'); await enter(c, { first: false }); c.ok(await c.look(() => !__mt.M.teach), '第二次来不教');
+    },
+  },
+  {
+    id: 'mint-show',
+    async run(c) {
+      const at = async (mode, skip) => { await load(c); return c.page.evaluate(async ({ mode, skip }) => { await __vr.debug.start({ place: 'mint', ch: 8, gear: 'fair', tier: 1, seed: 5, first: mode === 'full', show: mode }); const S = __vr.cur, W = S.show; if (!W || W.constructor.name === 'BreakIn') return { name: W?.constructor.name }; const C = W.constructor; W.dispose?.(); const D = (S.show = new C(S, mode)); S.phase = S.phase === 'play' ? 'intro' : S.phase; let n = 0; const cam = []; for (; n < 600 && !D.over; n++) { if (skip && n === Math.round(skip * 60)) D.finish(true); else D.update(1 / 60, 1 / 60); if (n % 30 === 0) cam.push(__vr.engine.camera?.position?.toArray?.().every(Number.isFinite) ?? true); } const g = S.guards.list[0], P = S.player; return { name: C.name, sec: n / 60, p: [P.pos.x, P.pos.z], phase: S.phase, door: S.door.k ?? S.door.open_ ?? null, rig: D.rig && [D.rig.root.position.x, D.rig.root.position.z, D.rig.root.rotation.y], g: g && [g.x, g.z, g.state], hidden: P.hidden, free: !S.grid.resolve({ x: P.pos.x, y: 0, z: P.pos.z }, P.r), cam: cam.every(Boolean), open: S.api.rooms.isOpen('press'), seen: S.state.d.seen['bk.mint'] }; }, { mode, skip }); };
+      const f = await at('full', 0), k = await at('full', 1.2), s = await at('short', 0); c.ok(f.name === 'MintShow', `用的是花车那段（${f.name}）`); c.ok(Math.abs(f.sec - 5.8) < 0.1, `全套 ${f.sec} 秒`); c.ok(Math.abs(s.sec - 2) < 0.1, `短的 ${s.sec} 秒`); c.ok(JSON.stringify([f.p, f.rig]) === JSON.stringify([k.p, k.rig]) && JSON.stringify(f.g) === JSON.stringify(k.g), `跳过和演完落在同一处：人 ${f.p.map((v) => v.toFixed(1))}，车 ${f.rig?.map((v) => v.toFixed(1))}，保安 ${f.g}`); c.ok(f.free && !f.hidden && f.cam, '人站的地方能动'); c.ok(f.open && k.open && !s.open, '头一回印刷间先翻开给你看，以后照样盖着');
+    },
+  },
+  {
+    id: 'mint-hands',
+    async run(c) {
+      await enter(c, { kit: 'rabbit' }); const a = await c.look((S) => { const M = __mt.M, B = M.belt, P = S.player; const run = (dir) => { B.flip('me', dir); __mt.put(B.x, B.z0 - 9); __mt.wait(0.6); const z = P.pos.z; __mt.wait(1); return z - P.pos.z; }; const with1 = run(1); B.flip('x', -1); const back = run(-1); B.flip('me', 1); __mt.put(B.x + 3, B.z0 - 9); const z0 = P.pos.z; __mt.wait(1); const off = z0 - P.pos.z; const it = S.take.lay('cash', S.level._src('floor', B.x, B.z0 - 6)); const l = S.items.drop(it, B.x + 0.2, 0, B.z0 - 6, 0, 0, 0, { rest: true, hold: 0 }); __mt.put(B.x + 6, B.z0 - 9); __mt.wait(6); return { with1, back, off, l: l.gone ? 'gone' : l.belt, crew: S.crew.list.length }; });
+      c.ok(Math.abs(a.with1 - 1.1) < 0.1 && Math.abs(a.back + 1.1) < 0.1 && Math.abs(a.off) < 0.02, `站在带子上：顺 ${a.with1.toFixed(2)}、逆 ${a.back.toFixed(2)}、站旁边 ${a.off.toFixed(2)} 米/秒`); c.ok(['ride', 'done', 'gone'].includes(a.l), `掉在带子上的钞票跟着走（${a.l}）`);
+      const b = await c.look((S) => { const M = __mt.M, B = M.belt; for (let i = 0; i < 5; i++) { B.add('brick'); __mt.wait(0.7); } __mt.put(-9, B.z0); const n = __mt.bricks().length; __mt.till(() => S.run.cargo.some((q) => q.type === 'brick'), 40); return { n, van: S.run.cargo.filter((q) => q.type === 'brick').length, by: S.run.cargo.find((q) => q.type === 'brick')?.by, crew: S.crew.list.map((w) => w.kind || w.id) }; }); c.ok(b.van > 0, `${b.crew.join() || '没带伙计'}：自己从门口搬走了 ${b.van} 块`);
+      const v = {}; for (const kit of ['vacuum', 'flash']) { await enter(c, { kit, gear: 'cargo:4,backpack:2' }); v[kit] = await c.look((S) => { const B = __mt.M.belt; for (let i = 0; i < 4; i++) { B.add('brick'); __mt.wait(0.7); } __mt.wait(11); const q = B.piles.door, n = q.list.length; __mt.put(q.x - 1.7, q.z); __mt.wait(1); return [n, n - q.list.length]; }); }
+      c.ok(v.vacuum[1] > 0 && v.flash[1] === 0, `隔着 1.7 米站在门口那堆旁边一秒：带吸尘器进包 ${v.vacuum[1]} 块（一共 ${v.vacuum[0]}），不带 ${v.flash[1]} 块`);
+    },
+  },
+];

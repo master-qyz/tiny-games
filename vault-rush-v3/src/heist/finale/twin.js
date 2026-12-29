@@ -25,7 +25,7 @@ export class Twin extends Gate {
     this.seat = S.interact.add({ x: c.x, z: c.z, y: 1.4, r: 1.5, kind: 'zchair', ic: 'gloves', mode: 'tap', ready: (t) => { if (!this.on || !this.ch.on || this.mine) return 0; t.x = this.ch.x; t.z = this.ch.z; t.verb = L('搬椅子', 'Take the chair'); t.touch = L('搬', 'Take'); t.sub = L('拿去顶住开关', 'To prop a switch'); t.val = 0; return hands(S) ? 1 : 2; }, down: () => this._take() });
     this._dragonBuild(); this.job = null;
   }
-  hint() { const m = this.mine, j = this.sw.some((q) => q.jam); return j ? L('一头顶住了，去按另一头', 'One is propped. Go press the other') : m ? L('搬到墙边的开关那儿，按动作顶住', 'Carry it to a switch and press Use') : this.way === 'kit' ? keyed(L('按 {tool} 吹哨，伙计一头一个', 'Press {tool} to whistle. One switch each')) : null; }
+  hint() { const m = this.mine, j = this.sw.some((q) => q.jam); return j ? L('一头顶住了，去按另一头', 'One is propped. Go press the other') : m ? L('搬到墙边的开关那儿，按动作顶住', 'Carry it to a switch and press Use') : this.way === 'kit' ? keyed(L('按 {tool} 吹哨，伙计一头一个', 'Press {tool} to whistle. One switch each')) : this.way === 'slow' ? L('两个开关要一起按，搬椅子顶住一个', 'Both at once. Prop one with the chair') : null; }
   get inside() { const z = this.S.grid; return this.S.player.pos.z < z.Z(15) && this.S.player.pos.z > z.Z(11); }
   goal() {
     const j = haulOf(this.A).lead(2); if (j) return j; const P = this.S.player.pos, jam = this.sw.find((q) => q.jam || q.crew), at = (q) => ({ x: q.x, z: q.z, y: 2.3, ic: 'power' }), near = this.sw[0].x - P.x > P.x - this.sw[1].x ? this.sw[0] : this.sw[1]; if (jam) return at(this.sw[1 - jam.i]);

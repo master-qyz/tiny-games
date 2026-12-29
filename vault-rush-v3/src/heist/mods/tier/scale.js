@@ -7,9 +7,9 @@ import { L } from '../../../i18n.js';
 import { LOOT } from '../../../data/loot.js';
 import { RULE, TIER } from '../../../data/tune.js';
 import { TIERS } from '../../../data/spots.js';
-import { geoOf } from '../../../art/gpt/index.js';
+import { geoOf, into } from '../../../art/gpt/index.js';
 import { cachedMesh, box, cyl, taper, torus } from '../../../art/kit.js';
-import { toyMat } from '../../../art/materials.js';
+import { fine, moved, only, tint } from '../../../art/retint.js';
 import { clamp, damp } from '../../../core/util.js';
 import { rectOf } from '../../rooms/areas.js';
 import { First, far, hit } from './first.js';
@@ -22,25 +22,30 @@ export const limitOf = (n) => T.limit + T.step * n;
 /** 指针、红格在表盘上的角度：0 在左下，走满在右下。正着转是逆时针，所以越重越小 */
 export const dialAt = (w) => SWEEP / 2 - SWEEP * clamp(w / FULL, 0, 1.04);
 
-const gpt = (node) => { const g = geoOf('bigjob_scale', node); if (!g) return null; const m = new THREE.Mesh(g, toyMat); m.castShadow = m.receiveShadow = true; return m; };
-/** 秤板的初稿：原点在底面正中，厚 0.09。四角圆铆钉，两头斜条边，中间压着防滑的菱格 */
+// 定稿（bigjob_scale、bigjob_smalls 的 weight）：图上的金偏橘，换成全场那种金；没有模型文件就画各自的初稿
+const TONE = [['#f5a707', GOLD, 'gold'], ['#fec30d', '#ffd15c', 'gold'], ['#f0ae29', '#ffd15c', 'gold'], ['#a05c26', INK, 'satin'], ['#fcd302', '#ffd23f', 'paint'], ['#fddfa9', '#fff6e2', 'satin'], ['#ef351b', '#1d1416', 'gloss'], ['#e8961e', '#f0ab2c', 'gold']], part = (n, id = 'bigjob_scale') => { const g = geoOf(id, n); return g && tint(g, TONE); };
+/** 只拉中间，四个角原样：一块小板子铺满整个门口 */
+const slice = (w, d) => (p) => { const f = (v, half, to) => (Math.abs(v) > half - 0.36 ? Math.sign(v) * (Math.abs(v) - half + to) : v * ((to - 0.36) / (half - 0.36))); p.x = f(p.x, 0.9, w / 2); p.z = f(p.z, 0.75, d / 2); p.y *= 0.75; };
+/** 秤板：原点在底面正中，厚 0.09。初稿是四角圆铆钉，两头斜条边，中间压着防滑的菱格 */
 export const scalePlate = (w, d) => cachedMesh(`tier_scale_${w.toFixed(2)}_${d.toFixed(2)}`, (k) => {
+  const g = part('scale'); if (g) { into(k, null, { geo: moved(g, slice(w, d)) }); const n = Math.floor((w - 1.4) / 0.62); for (let i = 0; i < n; i++) for (const q of [-0.22, 0.22]) k.add(box(0.2, 0.01, 0.2, 0), '#c98a1e', 'gold', { x: (i - (n - 1) / 2) * 0.62, y: 0.076, z: q + (i & 1 ? 0.06 : -0.06), ry: Math.PI / 4, ao: 0 }); return; } // 中间那片大平板压上防滑的菱格
   k.add(box(w, 0.075, d, 0.03), '#e9a52a', 'gold', { y: 0.0375 }); k.add(box(w - 0.5, 0.02, d - 0.3, 0), '#ffd15c', 'gold', { y: 0.08 }); for (const s of [-1, 1]) { k.add(box(w - 0.1, 0.018, 0.07, 0), INK, 'metal', { y: 0.078, z: s * (d / 2 - 0.1), ao: 0 }); for (let i = 0; i < 4; i++) k.add(box(0.05, 0.02, d - 0.34, 0), i & 1 ? '#c8261c' : '#fff3d8', 'satin', { x: s * (w / 2 - 0.045 - i * 0.05), y: 0.079, ao: 0 }); for (const q of [-1, 1]) k.add(taper(0.12, 0.04, 0.12, 0.07, 0.07, 0), '#fff0c0', 'brass', { x: s * (w / 2 - 0.3), z: q * (d / 2 - 0.1), y: 0.095 }); }
   const n = Math.floor((w - 1.1) / 0.6); for (let i = 0; i < n; i++) for (const q of [-0.3, 0, 0.3]) k.add(box(0.2, 0.012, 0.2, 0), '#c98a1e', 'gold', { x: (i - (n - 1) / 2) * 0.6, y: 0.092, z: q + (i & 1 ? 0.07 : -0.07), ry: Math.PI / 4, ao: 0 });
 }, { cast: false });
 /** 秤板底下那圈深色的框，平着地面不动 */
 export const scaleFrame = (w, d) => cachedMesh(`tier_scalef_${w.toFixed(2)}_${d.toFixed(2)}`, (k) => { k.add(box(w + 0.16, 0.03, d + 0.16, 0.01), '#3a2a22', 'metal', { y: 0.014 }); }, { cast: false });
-/** 大圆表的初稿：直径 1.1，正面朝 +Z，原点在表盘正中的背面。指针和红格另外给，都绕这个原点转 */
+/** 大圆表：直径 1.1，正面朝 +Z，原点在表盘正中的背面。指针和红格另外给，都绕这个原点转 */
 export const scaleDial = () => cachedMesh('tier_dial', (k) => {
-  const f = { rx: Math.PI / 2 }; k.add(cyl(0.55, 0.55, 0.1, 24, 0), '#d9922a', 'gold', { z: 0.05, ...f }); k.add(cyl(0.465, 0.465, 0.02, 24, 0), '#fff6e2', 'satin', { z: 0.105, ...f }); k.add(torus(0.5, 0.045, 6, 24), GOLD, 'gold', { z: 0.1 }); k.add(box(0.5, 0.1, 0.12, 0), '#b06a24', 'brass', { y: -0.52, z: 0.05 });
+  const f = { rx: Math.PI / 2 }, raw = geoOf('bigjob_scale', 'dial'), g = raw && tint(only(raw, (c, m, [, , z]) => m[1] > 0.5 || (c[1] > c[0] * 0.3 && z > -0.05)), TONE); if (g) into(k, null, { geo: g, y: -0.55, z: 0.09 }); // 图上画死的那道红弧不要：红格有几格是活的
+  else { k.add(cyl(0.55, 0.55, 0.1, 24, 0), '#d9922a', 'gold', { z: 0.05, ...f }); k.add(cyl(0.465, 0.465, 0.02, 24, 0), '#fff6e2', 'satin', { z: 0.105, ...f }); k.add(torus(0.5, 0.045, 6, 24), GOLD, 'gold', { z: 0.1 }); k.add(box(0.5, 0.1, 0.12, 0), '#b06a24', 'brass', { y: -0.52, z: 0.05 }); }
   for (let i = 0; i <= T.n + 1 + 2; i++) { const a = dialAt((FULL * i) / (T.n + 3)); k.add(box(0.03, 0.085, 0.012, 0), INK, 'matte', { x: -Math.sin(a) * 0.4, y: Math.cos(a) * 0.4, rz: a, z: 0.118, ao: 0 }); }
 }, { cast: false });
-export const scaleNeedle = () => cachedMesh('tier_needle', (k) => { k.add(taper(0.075, 0.42, 0.02, 0.018, 0.02, 0), '#1d1416', 'gloss', { y: 0.17, z: 0.135, ao: 0 }); k.add(box(0.07, 0.12, 0.022, 0), '#1d1416', 'gloss', { y: -0.08, z: 0.135, ao: 0 }); k.add(cyl(0.065, 0.065, 0.05, 10, 0), GOLD, 'gold', { z: 0.145, rx: Math.PI / 2 }); }, { cast: false });
+export const scaleNeedle = () => cachedMesh('tier_needle', (k) => { const g = part('needle'); if (g) { const a = 0.845, c = Math.cos(a), n = Math.sin(a); into(k, null, { geo: moved(g, (p) => { const x = p.x, y = p.y + 0.04; p.x = x * c - y * n; p.y = x * n + y * c; p.z += 0.245; }) }); return; } /* 图上的针斜着，扶正了 0 度才朝上 */ k.add(taper(0.075, 0.42, 0.02, 0.018, 0.02, 0), '#1d1416', 'gloss', { y: 0.17, z: 0.135, ao: 0 }); k.add(box(0.07, 0.12, 0.022, 0), '#1d1416', 'gloss', { y: -0.08, z: 0.135, ao: 0 }); k.add(cyl(0.065, 0.065, 0.05, 10, 0), GOLD, 'gold', { z: 0.145, rx: Math.PI / 2 }); }, { cast: false });
 /** 一格红：从 a 往 b 转过去的一段弧（角度照 dialAt） */
 export const scaleRed = (a, b) => cachedMesh(`tier_red_${a.toFixed(2)}`, (k) => { const n = 4; for (let i = 0; i < n; i++) { const u = a + ((b - a) * (i + 0.5)) / n; k.add(box(Math.abs(b - a) * 0.36 / n + 0.012, 0.14, 0.012, 0), '#e4261a', [0.3, 0, 0.5], { x: -Math.sin(u) * 0.36, y: Math.cos(u) * 0.36, rz: u, z: 0.116, ao: 0 }); } }, { cast: false });
 /** 配重架和一块配重（0.3 × 0.35，顶上一只提环）。块的原点在底面正中 */
 export const weightRack = () => cachedMesh('tier_rack', (k) => { k.add(box(0.92, 0.09, 0.56, 0.02), '#3a2a22', 'polished', { y: 0.045 }); k.add(box(0.96, 0.06, 0.6, 0), '#7a3320', 'polished', { y: 0.5 }); for (const s of [-1, 1]) { k.add(box(0.08, 0.44, 0.44, 0.015), '#d99a2b', 'brass', { x: s * 0.36, y: 0.28 }); k.add(box(0.36, 0.015, 0.36, 0), '#1d4a4a', 'velvet', { x: s * 0.22, y: 0.535, ao: 0 }); } });
-export const weightBlock = () => cachedMesh('tier_weight', (k) => { k.add(box(0.3, 0.2, 0.3, 0.035), '#f0ab2c', 'gold', { y: 0.1 }); k.add(taper(0.27, 0.07, 0.27, 0.16, 0.16, 0.01), '#ffd15c', 'gold', { y: 0.235 }); k.add(torus(0.055, 0.018, 5, 9), '#fff0c0', 'brass', { y: 0.31 }); });
+export const weightBlock = () => cachedMesh('tier_weight', (k) => { const g = part('weight', 'bigjob_smalls'); if (g) return void into(k, null, { geo: g }); k.add(box(0.3, 0.2, 0.3, 0.035), '#f0ab2c', 'gold', { y: 0.1 }); k.add(taper(0.27, 0.07, 0.27, 0.16, 0.16, 0.01), '#ffd15c', 'gold', { y: 0.235 }); k.add(torus(0.055, 0.018, 5, 9), '#fff0c0', 'brass', { y: 0.31 }); });
 
 export default class Scale {
   static order = 300;
@@ -56,7 +61,7 @@ export default class Scale {
   }
   /** 挂在架子背后的墙上，往镜头这边仰一点。头几格白的，从上限那一格起是红的 */
   _dial(x, z) {
-    const g = new THREE.Group(), face = gpt('N_dial') || scaleDial(), needle = gpt('N_needle') || scaleNeedle(), reds = []; for (let i = 0; i <= T.n; i++) reds.push(scaleRed(dialAt(limitOf(i)), dialAt(limitOf(i + 1)))); // 最后一格一直红着：再搬也没有了
+    const g = new THREE.Group(), face = scaleDial(), needle = scaleNeedle(), reds = []; for (let i = 0; i <= T.n; i++) reds.push(scaleRed(dialAt(limitOf(i)), dialAt(limitOf(i + 1)))); // 最后一格一直红着：再搬也没有了
     g.position.set(x, 1.3, z + 0.02); g.rotation.x = -0.42; g.add(face, needle, ...reds); needle.rotation.z = dialAt(0); this.S.scene.add(g); this.dials.push({ g, needle, reds, x, z, shake: 0 });
   }
   start() { this.first.start(); }
@@ -88,7 +93,7 @@ export default class Scale {
   _pass(p, on, w, lim) { if (on) p.max = Math.max(p.max || 0, w); else { if (p.max > T.limit && p.max <= lim && this.S.phase === 'play') { this.S.floatP(L('一声没响！', 'Not a peep!'), 'good', 1.2); this.S.audio.play('stepdone', { vol: 0.8 }); hit(this.S, this.first, 'scale', { win: true }); } p.max = 0; } }
   _ring(p) {
     const S = this.S, P = S.player.pos, d = S.heavy.drag.find((q) => this._on(p, q.s, 0.3)), at = this._on(p, P) || !d ? P : d.s; p.armed = false; p.warn = true; p.max = -1e9; this.gap = RULE.gap; this.n.rings++; for (const q of this.dials) q.shake = 1;
-    S.audio.play('bell'); S.audio.play('clank', { rate: 0.7 }); S.engine.shake(0.4); S.hud.hurt(); S.fx.emit('spark', _v.set(at.x, 0.2, at.z), 18, { speed: 3.6, up: 2.8, color: '#ffcf5a' });
+    S.audio.play('scalebell'); S.audio.play('clank', { rate: 0.7 }); S.engine.shake(0.4); S.hud.hurt(); S.fx.emit('spark', _v.set(at.x, 0.2, at.z), 18, { speed: 3.6, up: 2.8, color: '#ffcf5a' });
     _p.x = at.x; _p.z = at.z; S.noise(T.sec, L('太重了！', 'Too heavy!'), _p, 'scale'); S.guards.call(1, 'scale'); hit(S, this.first, 'scale', { sec: T.sec });
   }
 

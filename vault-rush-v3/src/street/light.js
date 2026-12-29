@@ -15,8 +15,8 @@ import { streetLook } from './chunk.js';
  */
 export const LOOKS = {
   0: { // 回家那晚，灯还没亮：一条黑街，只有月光。环境反射借第五档的
-    sky: ['#070d22', '#111c3e', '#18223f'], cloud: ['#2c3860', '#0d1430', .3], disc: ['#dfe6ff', .036, 1.5], star: 1, sun: ['#86aef0', .5, [9, 17, 13]], hemi: ['#41639c', '#2c2436', .62], env: .11, fog: ['#18223f', 38, 104],
-    tone: { exposure: .95, contrast: 1.09, saturation: .92, warmth: -.01, shadow: '#101c40', shadowAmt: .18, light: '#ccd8f4', lightAmt: .04, vignette: .4, vignetteColor: '#05060f' }, bloom: .28, lamps: 0, shop: 0 },
+    sky: ['#070d22', '#111c3e', '#18223f'], cloud: ['#2c3860', '#0d1430', .3], disc: ['#dfe6ff', .036, 1.5], star: 1, sun: ['#86aef0', .42, [9, 17, 13]], hemi: ['#3c62a4', '#181a34', .36], env: .05, fog: ['#18223f', 38, 104],
+    tone: { exposure: .93, contrast: 1.09, saturation: .74, warmth: -.06, shadow: '#101c40', shadowAmt: .24, light: '#ccd8f4', lightAmt: .06, vignette: .4, vignetteColor: '#05060f' }, bloom: .28, lamps: 0, shop: 0 },
   1: { // 荒街：灰天
     sky: ['#9aa2a2', '#b4b8b4', '#a8a69e'], cloud: ['#c9cac4', '#8b908e', .9], disc: null, star: 0, sun: ['#f2e2c2', 2.45, [13, 17, 9]], hemi: ['#bfc8c6', '#86746a', 1.42], env: .34, fog: ['#a8a69e', 46, 104],
     tone: { exposure: .97, contrast: 1.05, saturation: .86, warmth: .015, shadow: '#26343a', shadowAmt: .16, light: '#e8e0cc', lightAmt: .05, vignette: .3, vignetteColor: '#1c1a1a' }, bloom: .1, lamps: 0, shop: .9,
@@ -140,7 +140,7 @@ export class StreetLight {
   /** 回家：灯跟着车一路亮进来，次序在 ROUTE。u 0..1 车走了多少；null 交还。黑夜（第 0 档）里天光也跟着回来一点 */
   along(u = null) {
     this.path = u; if (u === null) { this.lift = -1; this.by(null); return; } this.how = this._along ||= (ch) => { const k = smooth(clamp((this.path - this._at(ch)) / RAMP, 0, 1)); return ch.kind === 'back' ? .5 * this.path : k * (1.1 + .45 * Math.sin(k * Math.PI)); };
-    if (!this.tier && !this.fade && Math.abs(u - this.lift) > .012) { this.lift = u; this.now = this._mix(this.night ||= flat(LOOKS[0]), this.fair ||= flat(LOOKS[5]), DUSK * u); this.now.n.lamps = this.now.n.shop = 0; this._put(); } else this.relit();
+    if (!this.tier && !this.fade && Math.abs(u - this.lift) > .012) { this.lift = u; this.now = this._mix(this.night ||= flat(LOOKS[0]), this.fair ||= flat(LOOKS[5]), DUSK * Math.min(1, u * 1.3)); this.now.n.lamps = this.now.n.shop = 0; this._put(); } else this.relit();
   }
   /** 走到几成轮到这一块 */
   _at(ch) { const id = ch.shop || ch.id; if (ROUTE[id] !== undefined) return ROUTE[id]; if (ch.kind === 'plinth') return .955; const p = ch.group.position, [x, z] = FIXED.cat.at; return .93 - .1 * clamp(Math.hypot(p.x - x, p.z - z) / 16, 0, 1); }

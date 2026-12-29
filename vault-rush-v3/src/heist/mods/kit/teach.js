@@ -8,7 +8,8 @@ export class Once {
   update(dt) {
     if (this.bye > 0) { if ((this.bye -= dt) <= 0) this.shut(); return; } const S = this.S, T = S.tut, o = this.o; if (!this.on || S.phase !== 'play' || S.alarm) return;
     if (o.ok()) { this.on = false; S.state.d.seen['kit.' + o.key] = S.run.no || 1; S.audio.play('stepdone'); S.ui.toast(o.say, 'good', 3200); if (this.told) { this.bye = 0.9; S.hud.tut({}, true); } return; }
-    if (this.told || T.on) return; this.told = true; T.on = true; T.hot = false; T.i = -1; T.steps = [{ title: o.title, text: o.text, at: () => (this.on ? o.at() : null), ok: () => false }]; T._next();
+    if (this.told || T.on || (this.look = (this.look || 0) - dt) > 0) return; this.look = 0.4; if (!o.at()) return; // 眼前还没有能指的东西就先不说（豪宅一进门看不见钞票架）
+    this.told = true; T.on = true; T.hot = false; T.i = -1; T.steps = [{ title: o.title, text: o.text, at: () => (this.on ? o.at() : null), ok: () => false }]; T._next();
     const el = S.hud.e.tut, pic = icon(o.ic); pic.style.cssText = 'display:block;width:30px;height:30px'; el.querySelector('.no')?.replaceChildren(pic); el.querySelector('.dots')?.remove(); S.audio.play('open', { vol: 0.6 }); // 就这一步，不写“第几步”
   }
   shut() { this.bye = 0; if (!this.told) return; this.told = false; const T = this.S.tut; T.on = false; T.steps = []; this.S.hud.tut(null); }

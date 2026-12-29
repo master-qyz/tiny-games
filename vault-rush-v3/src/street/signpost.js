@@ -66,6 +66,8 @@ const festPaper = (lit) => (g, w, h) => {
   LAMP_TEN.forEach((id, i) => { const row = i < 3 ? 0 : i < 7 ? 1 : 2, k = [i, i - 3, i - 7][row], n = [3, 4, 3][row]; drawLamp(g, id, w / 2 + (k - (n - 1) / 2) * .172, .325 + row * .225, .15, lit.includes(id)); });
   const n = LAMP_TEN.filter((id) => lit.includes(id)).length; text(g, n === LAMP_TEN.length ? L('全亮了', 'ALL LIT') : L(`亮了 ${n} 盏`, `${n} OF ${LAMP_TEN.length} LIT`), w / 2, h - .08, w - .1, EN ? .075 : .095, '#8a2414');
 };
+/** 战书那张小红纸贴在布告栏的哪儿：[往右, 多高]。灯会那张纸底下写着亮了几盏，别压住 */
+const slipAt = (st) => (st.lamps ? [0, 1.0] : [.28, .98]);
 /** 布告栏（初稿）。原点在两根柱脚中间，正面 +Z。左边头版（图集的 'front' 那一格），右边添置清单（结局以后换成灯会），上头一块小锤子；st.war 一张小纸条 */
 export function boardGeo(c, st) {
   const gpt = into(c, 'noticeboard', { geo: without('noticeboard', 'body', 'pins', (b, n) => n === 18 && b[4] > .02 && b[5] < .16 && b[1] - b[0] < .24) }); if (gpt) for (const [x, y] of [[-.785, 2.125], [-.01, 2.15], [.77, 2.125], [-.795, 1.04], [.795, 1.04]]) c.add(sphere(.088, 12, 8), '#ea2f1c', 'gloss', { x, y, z: .085, sz: .6, ...NO }); /* 图钉换圆的 */ if (!gpt) {
@@ -75,7 +77,7 @@ export function boardGeo(c, st) {
   c.face('front', .86, 1.075, st.paper || oldPaper, { x: -.47, y: 1.5, z: .047, rz: .02 }, 0, 2.6); const pin = (x, y, k = RED) => c.add(sphere(.028, 7, 5), k, 'gloss', { x, y, z: .06, ...NO }); pin(-.47, 2.0);
   st.lamps ? c.face('fest' + st.lit.join('.'), .74, 1.0, festPaper(st.lit), { x: .5, y: 1.52, z: .047, rz: -.02 }, .12, 2.6) : c.face('todo', .74, 1.0, todoPaper, { x: .5, y: 1.52, z: .047, rz: -.03 }, 0, 2); pin(.5, 1.98, TEAL);
   if (!gpt) c.at({ x: .5, y: 2.86, z: .08, rz: .05 }, () => { c.add(box(.5, .4, .05, .02), WOOD2, 'satin', { d: LY.wood }); c.add(box(.05, .26, .03, 0), CREAM, 'satin', { y: -.03, z: .035, rz: .6, ...NO }); c.add(box(.2, .1, .05, .01), '#6a6a72', 'metal', { x: -.075, y: .075, z: .04, rz: .6, ...NO }); });
-  if (st.war) c.face('war', .3, .22, (g, w, h) => { g.fillStyle = '#d8361f'; g.fillRect(0, 0, w, h); text(g, L('战书', 'DARE'), w / 2, h / 2, w - .03, .13, '#fff3d8'); }, { x: st.lamps ? 0 : .28, y: st.lamps ? 1.0 : .98, z: .06, rz: -.1 }, 0, 2.4); // 灯会那张纸底下写着亮了几盏，别压住
+  if (st.war) { const [x, y] = slipAt(st); c.face('war', .34, .24, (g, w, h) => { g.fillStyle = '#d8361f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd98a'; g.lineWidth = .008; g.strokeRect(.014, .014, w - .028, h - .028); text(g, L('战书', 'DARE'), w / 2, h / 2, w - .06, .14, '#fff3d8'); }, { x, y, z: .06, rz: -.1 }, 0, 2.4); pin(x + .01, y + .09, GOLD); }
 }
 /** 横匾上的字 */
 const ARCH = (old) => (g, w, h) => { g.fillStyle = old ? '#7c6b58' : '#8f2c1c'; g.fillRect(0, 0, w, h); text(g, L('老街', 'OLD STREET'), w / 2, h / 2 + .01, w - .3, .54, old ? '#c9b893' : '#ffd98a', { stroke: old ? '#c9b893' : '#ffd98a', sw: .014, sp: L(.7, .06) }); };
@@ -104,10 +106,12 @@ export function pileGeo(c, st) {
 const sitting = (p) => benchToday({ grocer: p.shops?.grocer?.lv || 0, gallery: p.shops?.gallery?.lv || 0, tier: p.tier, visit: p.visit | 0, both: p.both });
 /** 从总装的计划里挑出这一块要看的，拼成一串，变了才重拼 */
 export const cornerState = (p) => { const got = [...SETS.float.items, ...SETS.boat.items].filter((r) => p.home[r]).length; return { ch: p.ch, home: Object.fromEntries(BOARDS.flatMap((b) => SETS[b.set].items).map((r) => [r, !!p.home[r]])), tier: p.tier < 2 ? 1 : p.tier < 3 ? 2 : 3, war: !!p.war, lamps: !!p.lamps, lit: p.lamps ? LAMP_IDS.filter((id) => p.lit?.includes(id)) : [], pile: p.ch >= 5 ? got : -1, built: ['float', 'boat'].some((s) => SETS[s].items.every((r) => p.home[r])), paper: p.paper || frontOf(p.news), day: (p.visit | 0) % (DAILY.length * 6), seats: { tier: p.tier | 0, ...sitting(p) }, ...(SPECIALS[p.card] && { card: p.card }) }; };
+/** 红纸条点得到的那一块：布告栏自己那只盒子厚，纸条的往外伸到它前面一点，正对着看才轮得到它 */
+const slipBox = (st) => { const [x, z, ry] = FIXED.board.at, [a, y] = slipAt(st), px = x + Math.cos(ry) * a, pz = z - Math.sin(ry) * a; return new THREE.Box3(new THREE.Vector3(px - .1, y - .2, pz - .2), new THREE.Vector3(x + .7, y + .3, pz + .4)); };
 /** 街口这一块。picks：点得到的几样 [{ type, id, box }] */
 export function cornerChunk(atlas, st) {
   const c = new Grp(atlas, { lv: 3, seed: 9, ao: .2 }), put = (id, fn) => { const [x, z, ry] = FIXED[id]?.at || GATE; c.at({ x, z, ry }, () => fn(c, st)); }; put('sign', signGeo); put('board', boardGeo); put('gate', archGeo); if (st.pile >= 0) put('pile', pileGeo); put('bench', (k) => bench(k, 0, 0, 0, st.tier > 1 ? '#a8683c' : '#7d6c5c', st.tier < 2, FIXED.bench.box[0] - .1)); put('bench', (k) => between(k, st.seats)); dailyGeo(c, st.day); for (const id of st.lit) hungLamp(c, id);
   const [gx, gz] = GATE, glow = [...(st.tier > 1 ? [1, -1].map((s) => ({ x: gx + s * 1.95, y: 4, z: gz + .1, color: '#ff8a4a', r: 1.1, k: st.tier > 2 ? 1 : .5 })) : []), ...(st.tier > 2 ? [{ x: gx, y: 5.2, z: gz + .4, color: '#ffc060', r: 2.2, k: .6, pool: 2.6 }] : [])], full = BOARDS.filter((b) => SETS[b.set].items.every((r) => st.home[r]));
   const ch = new Chunk('corner', c, { kind: 'corner', glow: [...glow, ...lampGlow(st.lit), ...full.map((b) => ({ x: FIXED.sign.at[0], y: b.y, z: FIXED.sign.at[1] + .3, color: '#ffd080', r: 1.3, k: .3 }))] }); if (full.length) ch.always = .8; ch.key = JSON.stringify({ ...st, paper: 0 });
-  const box3 = (id, w, h, d) => { const [x, z] = FIXED[id].at; return new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h, z + d / 2)); }; ch.picks = [{ type: 'sign', id: 'sign', box: box3('sign', 2.2, 3, 1.2) }, { type: 'board', id: 'board', box: box3('board', 1.3, 2.9, 2.2) }, ...(st.pile >= 0 ? [{ type: 'pile', id: 'pile', box: box3('pile', 1.4, 1.5, 1.4) }] : [])]; return ch;
+  const box3 = (id, w, h, d) => { const [x, z] = FIXED[id].at; return new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h, z + d / 2)); }; ch.picks = [{ type: 'sign', id: 'sign', box: box3('sign', 2.2, 3, 1.2) }, { type: 'board', id: 'board', box: box3('board', 1.3, 2.9, 2.2) }, ...(st.war ? [{ type: 'war', id: 'war', box: slipBox(st) }] : []), ...(st.pile >= 0 ? [{ type: 'pile', id: 'pile', box: box3('pile', 1.4, 1.5, 1.4) }] : [])]; return ch;
 }

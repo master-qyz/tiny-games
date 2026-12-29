@@ -1,6 +1,7 @@
 // 灯会那一页，从布告栏翻开：十盏灯摆成三排，亮了的有颜色，没亮的只有轮廓。点一盏，旁边写着去哪家、要做到什么、为什么难。
 // 要亮着那一派的招牌才能出发，差几格当场说；没成过的那盏条件放宽，也写明从几降到几。没有期限，哪盏先哪盏后都行，同一盏能反复去。
-import { fill, h } from '../../core/util.js';
+import { fill, h, money } from '../../core/util.js';
+import { canBuy } from '../../game/eco.js';
 import { L, plural } from '../../i18n.js';
 import { focus } from '../../core/focus.js';
 import { SCHOOLS } from '../../data/kit.js';
@@ -43,9 +44,11 @@ export function openLamps(S, { at = null, papers = null } = {}) {
   const hood = hoods(d).includes('gold') ? hoodRow(S) : null; draw();
   const body = h('div.lp', h('p.lp-top', all ? L('十盏都亮了，整条街都看得见。', 'All ten are lit. You can see them from anywhere on the street.') : n ? L(`亮了 ${n} 盏，还有 ${LAMP_TEN.length - n} 盏。不着急，哪盏先点都行。`, `${n} lit, ${LAMP_TEN.length - n} to go. No rush. Pick any you like.`) : L('街坊扎了十盏灯，等你去点亮。不着急，哪盏先点都行。', 'The neighbors made ten lamps for you to light. No rush. Pick any you like.')), hood?.el, h('div.lp-two', wall, card));
   audio.play('paperflip');
-  shut = ui.modal({ title: L('灯会', 'Lantern Festival'), cls: 'lamps', body, start: () => btns[ids.indexOf(sel)], buttons: [...(all && d.seen['lamp:all'] && S.replay ? [{ text: L('再看一遍灯会', 'Watch It Again'), kind: 'ghost', act: () => S.replay('lanterns') }] : []), ...(papers ? [{ text: L('看往期头版', 'Back Issues'), kind: 'ghost', act: papers }] : []), { text: L('回街上', 'Back to the Street'), kind: 'ghost' }] });
+  shut = ui.modal({ title: L('灯会', 'Lantern Festival'), cls: 'lamps', body, start: () => btns[ids.indexOf(sel)], buttons: [...(S.replay ? [fair(S)] : []), ...(all && d.seen['lamp:all'] && S.replay ? [{ text: L('再看一遍灯会', 'Watch It Again'), kind: 'ghost', act: () => S.replay('lanterns') }] : []), ...(papers ? [{ text: L('看往期头版', 'Back Issues'), kind: 'ghost', act: papers }] : []), { text: L('回街上', 'Back to the Street'), kind: 'ghost' }] });
   return shut;
 }
+/** 花钱请全街办一场庙会，放到你说散场。钱不够就灰着，写明要多少 */
+const fair = (S) => { const r = canBuy(S.state.d, 'fest'); return { text: L(`办一场庙会 ${money(r.cost)}`, `Throw a Street Fair ${money(r.cost)}`), kind: 'ghost', act: () => { if (!S.state.buy('fest').ok) { S.audio.play('deny'); S.ui.toast(L('钱不够，再搬两趟', 'Not enough cash. A couple more jobs'), 'bad'); return false; } S.audio.play('buy'); S.replay('festival'); } }; };
 /** 一盏灯的小图 */
 const art = (id, on) => { const i = h('i.lp-art' + (on ? '.on' : ''), { 'aria-hidden': 'true', style: { '--hue': LAMPS[id].school ? SCHOOLS[LAMPS[id].school].hue : '#e8603f' } }); i.innerHTML = lampSvg(id, on); return i; };
 /** 直接停到某一盏上（页面测试、提示气泡用） */

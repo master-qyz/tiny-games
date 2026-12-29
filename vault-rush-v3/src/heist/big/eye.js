@@ -7,6 +7,8 @@ import { BIG_SPOTS } from '../../data/spots.js';
 import { clamp, damp, dampAngle, easeOutBack, h, wrapAngle } from '../../core/util.js';
 import { cachedMesh, cyl, box, soft, sphere, torus } from '../../art/kit.js';
 import { catPart, PART_FORM } from '../../art/goldcat.js';
+import { geoOf, into } from '../../art/gpt/index.js';
+import { tint } from '../../art/retint.js';
 import { CATDOOR } from '../../art/catdoor.js';
 import { Fan } from '../hazards.js';
 import { TAP } from '../interact.js';
@@ -15,7 +17,7 @@ import { BigJob } from './base.js';
 import './big.css';
 
 /** 托盘：w 边长、t 厚、gap 眼睛之间隔多远、y 眼珠中心多高、z 盘子中心离墙多远；knife 电闸挂多高、支点在板上多高、往外多少 */
-export const TRAY = { w: 1.42, t: 0.09, gap: 0.46, y: 0.3, z: 1.78 }, KNIFE = { y: 1.02, pivot: [0.3, 0.11], up: -0.5, half: 0.35, down: 1.5 };
+export const TRAY = { w: 1.42, t: 0.09, gap: 0.46, y: 0.3, z: 1.78 }, KNIFE = { y: 1.02, pivot: [0.3, 0.11], up: 0, half: 0.35, down: 1.5 };
 const PI = Math.PI, HOLD = 0.62, UP = 0.92, DOCK = 2.4, SMALL = 0.7, FACE = -0.62; // 抱着时在身前多远、多高；离车尾几米能直接装；盘子在嘴里先缩成多大；放着的时候眼睛往上仰多少
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -26,12 +28,15 @@ export function trayGeo(k) {
   for (let i = 0; i < 9; i++) k.add(torus(0.17, 0.022, 6, 18), '#f0c46c', 'gold', { x: ((i % 3) - 1) * gap, y: t + 0.012, z: (((i / 3) | 0) - 1) * gap, rx: PI / 2, ao: 0 });
 }
 /** 电闸底板（jobs.json bigjob_smalls 的 N_knife）：0.5 宽 0.2 深 0.8 高，背贴墙，原点在脚底正中 */
+const COPPER = [['#4c4745', '#2f3436', 'satin'], ['#de8e35', '#e6a24a', 'brass'], ['#e43c21', '#e0342a', 'gloss']];
 export function knifeGeo(k) {
+  const g = geoOf('bigjob_smalls', 'knife'); if (g) return void into(k, null, { geo: tint(g, COPPER), z: 0.1 });
   k.add(box(0.5, 0.8, 0.07, 0.03), '#2f3436', 'satin', { y: 0.4, z: 0.035 }); for (const s of [1, -1]) { k.add(box(0.07, 0.09, 0.12, 0.015), '#d9973a', 'brass', { x: s * 0.13, y: 0.3, z: 0.1 }); k.add(box(0.03, 0.14, 0.09, 0.01), '#f0c46c', 'brass', { x: s * 0.13 - 0.028, y: 0.66, z: 0.1 }); k.add(box(0.03, 0.14, 0.09, 0.01), '#f0c46c', 'brass', { x: s * 0.13 + 0.028, y: 0.66, z: 0.1 }); }
   for (const x of [-0.2, 0.2]) for (const y of [0.05, 0.75]) k.add(cyl(0.02, 0.02, 0.02, 8), '#f0c46c', 'brass', { x, y, z: 0.075, rx: PI / 2, ao: 0 });
 }
 /** 电闸的刀和把手（N_blade）：支点在原点，往上伸；绕 X 轴转，往下拉是正的 */
 export function bladeGeo(k) {
+  const g = geoOf('bigjob_smalls', 'blade'); if (g) return void into(k, null, { geo: tint(g, COPPER), z: 0.1 });
   for (const s of [1, -1]) k.add(box(0.026, 0.42, 0.06, 0.008), '#e79a4a', 'brass', { x: s * 0.13, y: 0.2 }); k.add(box(0.32, 0.05, 0.07, 0.015), '#3a2a22', 'satin', { y: 0.4 }); k.add(cyl(0.034, 0.03, 0.2, 10), '#d8322a', 'gloss', { y: 0.5, ao: 0 }); k.add(sphere(0.05, 12, 8), '#e8443a', 'gloss', { y: 0.61, ao: 0 });
 }
 /** 玻璃糖：碎眼睛变的一小把，原点在脚底正中，约 0.5 米见方 */

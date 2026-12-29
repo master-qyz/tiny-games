@@ -60,7 +60,7 @@ export const scripts3 = {
   /** 猛停顶你一下退八十公分；慢慢停没事 */
   'tumbler-stop': { id: 'tumbler', night: 1, go(T, S) {
     T.begin(); const got = T.fetch(), R = T.R, p = R.p, w = lane(T, 6, 0.65), P = S.player; shift(T, w.x, w.z, w.k); T.sfx = {}; let lo = 9, hi = -9; T.sec(1.5, go(w.k), () => { lo = Math.min(lo, R.a); hi = Math.max(hi, R.a); return hyp(p.x - w.x, p.z - w.z) > 3; }); const tip = said(T, /慢慢停|Stop gently/); T.sec(1.2, {}, () => hyp(p.x - w.x, p.z - w.z) > 5.4); const soft = R.oops;
-    shift(T, w.x, w.z, w.k); R.top = R.cd = R.kick = R.daze = 0; T.sec(1.6, go(w.k)); const n0 = R.oops; T.sec(1.2, go(w.k + Math.PI), () => R.oops > n0); const hard = R.oops - n0, x0 = P.pos.x, z0 = P.pos.z, dz = R.daze; T.sec(0.3); const back = -((P.pos.x - x0) * Math.sin(w.k) + (P.pos.z - z0) * Math.cos(w.k)), free = (T.sec(0.6), R.daze <= 0 && R.held);
+    R.top = 0; shift(T, w.x, w.z, w.k); R.top = R.cd = R.kick = R.daze = 0; T.sfx = {}; /* 搬人那一帧速度归零，别算成猛停 */ T.sec(1.6, go(w.k), () => hyp(p.x - w.x, p.z - w.z) > 3); /* 再走就撞上这条道尽头的墙，那一下也会顶人 */ const n0 = R.oops; T.sec(1.2, go(w.k + Math.PI), () => R.oops > n0); const hard = R.oops - n0, x0 = P.pos.x, z0 = P.pos.z, dz = R.daze; T.sec(0.3); const back = -((P.pos.x - x0) * Math.sin(w.k) + (P.pos.z - z0) * Math.cos(w.k)), free = (T.sec(0.6), R.daze <= 0 && R.held);
     return { lo: r2(lo), hi: r2(hi), soft, hard, n0, back: r2(back), dz, ok: [['推得动', got], ['头一回教一句', tip === 1], ['一前一后地摆', lo < -0.05 && hi > 0.05], ['慢慢停没事', soft === 0], ['猛停顶一下', hard === 1 && T.sfx.rl_boing === 1], ['退八十公分上下', back > 0.5 && back < 1.1], ['零点三秒就缓过来', free && dz === 0.3]] };
   } },
   /** 放下摇四秒，凑近的弹开；迎面扑来弹开，背后来的挡不住 */

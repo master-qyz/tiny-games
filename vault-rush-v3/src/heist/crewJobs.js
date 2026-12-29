@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { LOOT } from '../data/loot.js';
 import { MATE } from '../data/tune.js';
+import { STEP as NODE } from './grid.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const STEP = 0.55, CART = 0.95; // 站在货架前多远；小推车哪一面都能拿，站远一点
@@ -25,11 +26,11 @@ const room = (C, w, type) => C.S.van.accepts(C.S.take.sample(type), rest(w));
 export function pick(C, w) {
   const S = C.S, V = S.level, f = C.field(), cur = S.interact.active, me = S.player.pos, F = w.focus, seen = new Map(); let b = null, bd = 1e9; w.full = false;
   const can = (type) => { let n = seen.get(type); if (n === undefined) { n = spare(w, type); if (n > 0 && !room(C, w, type)) { n = 0; w.full = true; } seen.set(type, n); } return n; };
-  const consider = (x, z, pen, o) => { if ((F && Math.hypot(x - F.x, z - F.z) > MATE.focus.r) || !C.open(x, z)) return; if (C.late?.(x, z)) pen += MATE.late; const d = S.grid.dist(f, x, z) * 0.6 + Math.hypot(x - w.x, z - w.z) * 0.4 + pen; if (d < bd) { bd = d; b = o; } }; // 走不通的地方距离是无穷大，自然轮不到
+  const consider = (x, z, pen, o) => { if ((F && Math.hypot(x - F.x, z - F.z) > MATE.focus.r) || !C.open(x, z) || (w.no && S.t < w.no.t && Math.hypot(x - w.no.x, z - w.no.z) < 0.8)) return; if (C.late?.(x, z)) pen += MATE.late; const d = S.grid.dist(f, x, z) * 0.6 + Math.hypot(x - w.x, z - w.z) * 0.4 + pen; if (d < bd) { bd = d; b = o; } }; // 走不通的地方距离是无穷大，自然轮不到
   const shelf = (type) => { for (const s of V.shelves) if (s.type === type && s.n - (s.res || 0) > 0 && cur?.sh !== s && can(type) > 0) consider(s.x, s.z, 0, { type: 'shelf', s, x: s.x, z: s.z, yaw: s.all ? Math.PI : s.yaw }); };
   if (w.id === 'rabbit' || F) shelf('cash'); if (w.id === 'bear' || F) shelf('gold');
   // x.big：带了地牛，这只小保险柜能整只推走，留到没别的箱子了再撬
-  if (w.id === 'raccoon') for (const x of V.boxes) if (!x.done && !x.claim && cur?.b !== x && S.crack.lock?.b !== x && can('bond') > 0) consider(x.x, x.z, x.big ? 99 : 0, { type: 'box', x: x.x + Math.sin(x.yaw) * 0.45, z: x.z + Math.cos(x.yaw) * 0.45, box: x, yaw: x.yaw });
+  if (w.id === 'raccoon') for (const x of V.boxes) if (!x.done && !x.fake && !x.claim && cur?.b !== x && S.crack.lock?.b !== x && can('bond') > 0) consider(x.x, x.z, x.big ? 99 : 0, { type: 'box', x: x.x + Math.sin(x.yaw) * 0.45, z: x.z + Math.cos(x.yaw) * 0.45, box: x, yaw: x.yaw });
   for (const l of S.items.loose) { // 地上的：兔子只捡钞票，棕熊什么都捡，浣熊只在搬一片时捡
     if (!l.rest || l.claim || l.gone || l.item?.type !== l.type || Math.hypot(l.x - me.x, l.z - me.z) < (F ? 0.9 : 1.6)) continue; if (w.id === 'raccoon' && !F) continue;
     if (can(l.type) > 0) consider(l.x, l.z, l.type === 'coin' ? 6 : LOOT[l.type].carry === 'bag' ? 3 : 0, { type: 'loose', l, x: l.x, z: l.z });
@@ -40,15 +41,20 @@ export function pick(C, w) {
 export function around(C, x, z, r, crew) {
   const V = C.S.level, bear = crew.some((w) => w.id !== 'rabbit'), pick = crew.some((w) => w.id === 'raccoon'), near = (o) => Math.abs(o.x - x) < r && Math.hypot(o.x - x, o.z - z) < r && C.open(o.x, o.z);
   for (const s of V.shelves) if ((s.type === 'cash' || s.type === 'gold') && s.n > 0 && near(s)) return true;
-  if (pick) for (const b of V.boxes) if (!b.done && !b.claim && near(b)) return true;
+  if (pick) for (const b of V.boxes) if (!b.done && !b.fake && !b.claim && near(b)) return true;
   for (const l of C.S.items.loose) { if (!l.rest || l.gone || !near(l)) continue; const c = LOOT[l.type]?.carry; if (c === 'stack' || (c === 'sack' && bear) || (c === 'bag' && (bear || l.type === 'cash' || l.type === 'brick'))) return true; }
   return false;
+}
+/** 地上那件该站哪儿去捡。货常常贴着家具、滚进柜子底下，人走不到它跟前：站到最近的一处空地上，够得着就行 */
+function beside(C, l) {
+  const G = C.S.grid, f = C.field(), { NW, NH } = f.nav, i0 = Math.round((l.x - G.ox) / NODE), j0 = Math.round((l.z - G.oz) / NODE); let b = l, bd = 1e9; if (!G.resolve(_a.set(l.x, 0, l.z), 0.36, { skip: 'door' })) return l;
+  for (let j = Math.max(0, j0 - 3); j <= Math.min(NH - 1, j0 + 3); j++) for (let i = Math.max(0, i0 - 3); i <= Math.min(NW - 1, i0 + 3); i++) { if (f[j * NW + i] >= 1e8) continue; const x = G.ox + i * NODE, z = G.oz + j * NODE, d = Math.hypot(x - l.x, z - l.z); if (d < bd) { bd = d; b = { x, z }; } } return b;
 }
 /** 接下这处活：占住货架上的几件、地上那件、那一格箱子，返回该站在哪 */
 export function claim(C, w, j) {
   const R = C.S.rng; w.job = j;
-  if (j.s) { const k = j.s.all ? CART : STEP; w.want = Math.min(spare(w, j.s.type), j.s.n - (j.s.res || 0)); j.s.res = (j.s.res || 0) + w.want; return { x: j.x + Math.sin(j.yaw) * k + Math.cos(j.yaw) * (R() - 0.5), z: j.z + Math.cos(j.yaw) * k - Math.sin(j.yaw) * (R() - 0.5) }; }
-  if (j.l) j.l.claim = w; if (j.box) j.box.claim = w; return j;
+  if (j.s) { const k = j.s.all ? CART : STEP; w.want = Math.min(spare(w, j.s.type), j.s.n - (j.s.res || 0)); j.s.res = (j.s.res || 0) + w.want; const at = (o) => ({ x: j.x + Math.sin(j.yaw) * k + Math.cos(j.yaw) * o, z: j.z + Math.cos(j.yaw) * k - Math.sin(j.yaw) * o }), p = at(R() - 0.5); C.S.grid.resolve(_a.set(p.x, 0, p.z), 0.36, { skip: 'door', circles: false }); return Math.hypot(_a.x - p.x, _a.z - p.z) > 0.3 ? at(0) : p; } // 左右错开半步站；错进旁边的柜台里了就站正中
+  if (j.l) { j.l.claim = w; return beside(C, j.l); } if (j.box) j.box.claim = w; return j;
 }
 /** 放手，别人可以来拿了 */
 export function free(w) { const j = w.job; if (!j) return; if (j.s && w.want > 0) j.s.res = Math.max(0, (j.s.res || 0) - w.want); w.want = 0; if (j.l) j.l.claim = null; if (j.box) j.box.claim = null; w.job = null; }

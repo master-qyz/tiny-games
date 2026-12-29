@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { RULE, TIER } from '../../../data/tune.js';
+import { geoOf, into } from '../../../art/gpt/index.js';
 import { cachedMesh, box, cyl, sphere } from '../../../art/kit.js';
+import { fine, moved, only, tint } from '../../../art/retint.js';
 import { haptics } from '../../../core/haptics.js';
 import { smooth } from '../../../core/util.js';
 import { First, far, hit, point } from './first.js';
@@ -34,7 +36,9 @@ export const shinyPlate = () => cachedMesh('tier_shiny', (k) => {
 }, { cast: false });
 /** 弹簧拳头的初稿：原点在箱口，拳头朝 +Z，弹簧单独一件（拉长缩短） */
 export const springFist = () => {
-  const spring = cachedMesh('tier_spring', (k) => { for (let i = 0; i < 9; i++) k.add(cyl(0.085, 0.085, 0.035, 12, 0), i & 1 ? '#7d9196' : '#dfe8ea', 'metal', { z: (i + 0.5) / 9, rx: PI2 }); }), glove = cachedMesh('tier_glove', (k) => {
+  const raw = geoOf('bigjob_smalls', 'fist'), SPR = [['#ac957a', '#dfe8ea', 'chrome']], RED = [['#cc1f08', '#e4391f', 'satin']], isSpring = (c, m, [, , z]) => m[1] > 0.9 && m[0] < 0.2 && z > -0.24, isGlove = (c, m) => m[1] < 0.1; // 定稿：弹簧和拳套拆开，各归各的原点；墙上那块铁底板不要，它是从箱子里弹出来的
+  const spring = cachedMesh('tier_spring', (k) => { if (raw) return void into(k, null, { geo: moved(tint(only(raw, isSpring), SPR), (p) => { p.y -= 0.2; p.z = (p.z + 0.235) / 0.215; }) }); for (let i = 0; i < 9; i++) k.add(cyl(0.085, 0.085, 0.035, 12, 0), i & 1 ? '#7d9196' : '#dfe8ea', 'metal', { z: (i + 0.5) / 9, rx: PI2 }); }), glove = cachedMesh('tier_glove', (k) => {
+    if (raw) { into(k, null, { geo: fine(moved(tint(only(raw, isGlove), RED), (p) => { p.y -= 0.2; p.z += 0.05; }), 0.003), s: 1.35 }); k.add(cyl(0.14, 0.15, 0.07, 14, 0.02), '#fff3d8', 'satin', { z: 0.0, rx: PI2 }); return; }
     k.add(sphere(0.2, 16, 12), '#e4391f', 'satin', { z: 0.2, sx: 1.08, sy: 0.95 }); k.add(sphere(0.105, 12, 9), '#e4391f', 'satin', { x: -0.16, y: 0.07, z: 0.13 }); k.add(cyl(0.12, 0.13, 0.12, 14, 0.02), '#fff3d8', 'satin', { z: 0.01, rx: PI2 }); for (const x of [-0.075, 0.01, 0.095]) k.add(box(0.012, 0.13, 0.02, 0), '#8c1f12', 'matte', { x, y: 0.02, z: 0.395, ao: 0 });
   }), g = new THREE.Group(); g.add(spring, glove); g.userData = { spring, glove }; return g;
 };

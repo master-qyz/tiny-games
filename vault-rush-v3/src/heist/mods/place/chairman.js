@@ -58,7 +58,7 @@ export class Chairman {
   _rise(g) {
     const S = this.S, c = this.ch, dawn = this.how === 'dawn', a = smooth(clamp(g.t / 0.45, 0, 1)); c.rx = H * (1 - a); c.at.y = 0.86 + a * 0.06; c.turn = PI; c.mask = 0; c.pose = dawn && g.t < C.stretch ? ARMS.yawn : ARMS.sit; g.vx = g.vz = 0;
     if (dawn && g.t > C.stretch && !this.saw) { this.saw = true; this._cry(SAID.who, 1.5); }
-    if (g.t > this.dur - 0.7 && !this.rang) { this.rang = true; S.fx.emit('spark', _a.set(this.bed.x + 2.4, 1.2, this.bed.z + 0.6), 6, { speed: 2, up: 2 }); S.audio.play('till', { vol: 0.8, rate: 1.4 }); } // 按床头铃
+    if (g.t > this.dur - 0.7 && !this.rang) { this.rang = true; S.fx.emit('spark', _a.set(this.bed.x + 2.4, 1.2, this.bed.z + 0.6), 6, { speed: 2, up: 2 }); S.audio.play('belljing', { vol: 0.8, rate: 1.5 }); } // 按床头铃
     if (g.t >= this.dur) { g.state = 'shoes'; g.t = 0; this.from = { x: g.x, z: g.z }; this.to = this._side(); g.yaw = this.bed.yaw + PI; c.turn = 0; c.pose = ARMS.shoes; sound(S, 'ms_slipper', { vol: 0.8 }); } return POSE;
   }
   /** 蹦下床，两脚乱找拖鞋 */

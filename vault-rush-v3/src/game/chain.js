@@ -9,6 +9,7 @@ import { CHAIN, KIT } from '../data/tune.js';
 import { makeRng } from './deal.js';
 import { colors, fix, owned } from './kit.js';
 import { blank, fillCard, seedOf } from './night.js';
+import { planNight } from './story.js';
 
 const PICK = 40, CARD = 20; // 从今晚那颗种子岔开的编号，免得和今晚卡撞
 const OPEN = Object.keys(BIGJOBS)[parseInt(CHAIN.open.slice(3), 10) - 1]; // 'big4' = 第四次大活
@@ -42,9 +43,9 @@ export function offers(save, rng = makeRng(seedOf(save, PICK + (save.chain?.n ||
 }
 /** 拿一张（id 为空 = 不要）：进临时口袋，轮到挑卡；刚抢完的那家记进去过的 */
 export function pick(save, id) { const c = save.chain; if (!c) return; if (id && ITEMS[id] && !c.temp.includes(id)) c.temp.push(id); const p = last(save); if (p && !c.used.includes(p)) c.used.push(p); c.step = 'cards'; }
-/** 下一站的两张卡：从打赢过的银行里抽，不含刚抢的那家，先出这一串没去过的。没有老物件；重开游戏还是这两张 */
+/** 下一站的两张卡：从打赢过的银行里抽，不含刚抢的那家，先出这一串没去过的。今晚轮到拖假金猫的那家不出（有大件的一晚接不了下一站）。没有老物件；重开游戏还是这两张 */
 export function cards(save) {
-  const r = makeRng(seedOf(save, CARD)), all = r.shuffle(targets(save)), seen = save.chain?.used || [], list = [...all.filter((p) => !seen.includes(p)), ...all.filter((p) => seen.includes(p))].slice(0, 2), n = save.chain?.n || 2, out = [];
+  const r = makeRng(seedOf(save, CARD)), all = r.shuffle(targets(save)).filter((p) => !planNight(save, p, 1).big), seen = save.chain?.used || [], list = [...all.filter((p) => !seen.includes(p)), ...all.filter((p) => seen.includes(p))].slice(0, 2), n = save.chain?.n || 2, out = [];
   for (const [i, place] of list.entries()) { const c = blank({ id: 'chain:' + place, place, tier: undefined, seed: seedOf(save, CARD + 1 + i), head: [`一晚第 ${n} 家，没回过家`, `STOP ${n}, STILL NOT HOME`] }); fillCard(save, c, { taken: out[0] }); c.shadow = null; out.push(c); }
   return out;
 }
@@ -52,7 +53,7 @@ export function cards(save) {
 export const done = (save, ok) => { const c = save.chain; if (c) { if (ok && c.n < CHAIN.max) { c.n++; c.step = 'pick'; } else save.chain = null; } };
 /** 两站之间在路边修车：伤的补回几成。dent 是上一站到家时车还剩几成 → 下一站起步几成。run.js 里算 armor0 用同一条 */
 export const mend = (dent = 1) => Math.min(1, dent + (1 - dent) * CHAIN.repair);
-/** 这一串已经打完的 k 家各进了钱包多少，最早的在前。中途退出的那一家没记进 stat.pay，最后一格另给 */
+/** 这一串已经打完的 k 家各进了钱包多少，最早的在前。中途退出的、空车开走的那一家没记进 stat.pay，最后一格另给 */
 export const tills = (save, k, quit = null) => { const p = save.stat.pay.map((r) => r[3]); return quit === null ? p.slice(-k) : [...(k > 1 ? p.slice(1 - k) : []), quit]; };
 /** 点了“回老街”：散伙，临时道具清空。返回这一晚打成了几家 */
 export const goHome = (save) => { const n = save.chain ? save.chain.n - 1 : 1; done(save, false); return n; };
