@@ -5,6 +5,7 @@ import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
 import { focus } from './core/focus.js';
 import { haptics } from './core/haptics.js';
+import { fresh } from './game/fresh.js';
 import { State } from './game/state.js';
 import { createRun } from './game/run.js';
 import { isEmpty } from './game/settle.js';
@@ -124,10 +125,17 @@ class Game {
   async home(run) { const sum = this.state.settle(run); if (pick) return this.pickOne({ run, sum }); this.feats(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
   /** 试玩选关：垫着标题那条街开选关页，挑好就走，打完回到这里 */
   async pickOne(last = null) {
-    await this.go('street', { mode: 'title' }); const { openPick, pickOf } = await import('./ui/pick.js'), { o, road } = await openPick(this.ctx, last), [card, opt] = this._force(pickOf(o, (performance.now() * 7919) | 0));
+    if (this.state.d.story.finale.act) this.state.load(fresh()); // 刚从终局回来：换回一份新的，别带着打完的街去打信用社
+    await this.go('street', { mode: 'title' }); const { openPick, pickOf } = await import('./ui/pick.js'), { o, road, end } = await openPick(this.ctx, last); if (end) return this.pickEnd(end); const [card, opt] = this._force(pickOf(o, (performance.now() * 7919) | 0));
     if (!road) return this.startRun(card, opt); const run = this.fakeRun(o.place, { ...pickOf(o, card.seed) }); this.state.depart(run); return this.go('escape', { run });
   }
   /** 新达成的成就记进存档、告诉平台（网页版没人接）。all：把记着的全报一遍 */
+  /** 选关页里的零号金库：1|2|3 从那一幕打起，打完接着下一幕；home、lamps 直接看回家、看灯会。看完回选关页 */
+  async pickEnd(step) {
+    const { endSave } = await import('./ui/pick.js'); endSave(this.state.d, step); /* 就地填，不换一份：换了老街会以为进度变了，自己重进一遍 */ if (!+step) return this.pickShow(step === 'home' ? 'homecoming' : 'lanterns');
+    return await this.zeroKit() ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: ((performance.now() * 7919) | 0) % 2 ** 28 }), { packed: true }) : this.pickOne();
+  }
+  async pickShow(show) { await this.go('street', { show }); const S = this.cur, t = setInterval(() => { if (this.cur === S && (S.mode !== 'free' || this.switching)) return; clearInterval(t); if (this.cur === S) this.pickOne(); }, 1200); }
   feats(run = null, all = false) { if (pick) return; const { d } = this.state, now = earn(d, run); if (now.length) this.state.touch(); for (const id of all ? earned(d) : now) achieve(id); }
   /** “不回家”那一页（ui/kit/chain.js）：挑好下一家就直接出发，返回 true。run 不给 = 停在两站之间关了网页，回来接着问 */
   async again(run = null) {
@@ -139,8 +147,8 @@ class Game {
   /** 零号金库三幕共用，不结算：记下这一幕、清掉“出门了”，再配一次道具接着来。自己退出的不算失手 */
   async finale(run, ok) {
     const { act } = run.plan; this.state.pull(); const help = run.quit ? null : actDone(this.state.d, act, ok, run.stuck); if (ok && act === 3) this.state.d.story.finale.flew = run.tally?.paw || 0; /* 签收单上写拍飞几辆 */ this.state.close(run); dropOut(); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
-    if (ok && act === 3) return this.go('street', { show: 'homecoming' });
-    return !run.quit && await this.zeroKit({ ok, help }) ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 }), { packed: true }) : this.go('street', { mode: 'home' });
+    if (ok && act === 3) return pick ? this.pickShow('homecoming') : this.go('street', { show: 'homecoming' });
+    return !run.quit && await this.zeroKit({ ok, help }) ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 }), { packed: true }) : pick ? this.pickOne() : this.go('street', { mode: 'home' });
   }
   /** 战书打完：不结算、不算单数。成绩记在那封上，清掉“出门了”，摊开两张红纸；还想打就照原样再来一次 */
   async warDone(run) {

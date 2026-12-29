@@ -45,7 +45,7 @@ export class Tutorial {
   }
   /** 抛钱袋那一步怎么说：扛起来没有、手里是触屏、鼠标还是键盘，说的都不一样。第一单的教学也用这几句 */
   tossText() {
-    const S = this.S, P = S.player; return (P.held?.kind !== 'sack' ? L('扛起一袋钱。扛稳了，能扔给谁，谁身上就亮金圈', 'Shoulder a sack. Whoever you can hit lights up gold') : S.input.touch ? L('金圈套住车厢了，点一下 {throw:arm} 就进。按住往外拖能指方向，蓄满了更猛', 'The van is ringed in gold. Tap {throw:arm} and it goes in. Hold and drag to aim, fill it up for power') : S.input.aimBy === 'mouse' ? L('光标指着车厢，点一下右键就进。按住蓄满更猛，也能拿来砸保安', 'Point at the van and right-click. Hold for more power. Works on guards too') : L('金圈套住车厢了，点一下 {throw} 就进。按方向键换人，按住蓄满更猛', 'The van is ringed in gold. Tap {throw} and it goes in. Steer to switch targets, hold for power'));
+    const S = this.S, P = S.player; return (P.held?.kind !== 'sack' ? L('走到钱袋旁按 {action} 扛起来。扛稳了，能扔给谁，谁身上就亮金圈', 'Press {action} at a sack to shoulder it. Whoever you can hit lights up gold') : S.input.touch ? L('金圈套住车厢了，点一下 {throw:arm} 就进。按住往外拖能指方向，蓄满了更猛', 'The van is ringed in gold. Tap {throw:arm} and it goes in. Hold and drag to aim, fill it up for power') : S.input.aimBy === 'mouse' ? L('光标指着车厢，点一下右键就进。按住蓄满更猛，也能拿来砸保安', 'Point at the van and right-click. Hold for more power. Works on guards too') : L('金圈套住车厢了，点一下 {throw} 就进。按方向键换人，按住蓄满更猛', 'The van is ringed in gold. Tap {throw} and it goes in. Steer to switch targets, hold for power'));
   }
   start() { if (!this.on) return; const k = Math.min(this.steps.length - 1, this.seen.tut || 0); this.i = (k === 1 || k === 3 ? k - 1 : k) - 1; this._next(); }
   _next() {

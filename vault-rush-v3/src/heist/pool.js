@@ -87,7 +87,7 @@ export function trimShadows(scene, camera, rig) {
   const pre = scene.onBeforeRender, off = [], fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), D = rig.L3;
   const visit = (o) => {
     if (!o.visible || o.isBone) return;
-    if (o.isMesh && o.castShadow && !o.isInstancedMesh && !o.isBatchedMesh) {
+    if (o.isMesh && o.castShadow && o.frustumCulled && !o.isInstancedMesh && !o.isBatchedMesh) { // 关了视锥剔除的不动：黑幕里先露一面的（S.warm）影子也得真画一次，不然它的影子着色器要等露头那一刻才编
       const b = o.boundingSphere || o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); sp.copy(b).applyMatrix4(o.matrixWorld); const c = sp.center, r = sp.radius, t = Math.max(0, c.y) / D.y;
       for (const p of fr.planes) { const n = p.normal, d = n.x * c.x + n.y * c.y + n.z * c.z + p.constant, e = d - (n.x * D.x + n.y * D.y + n.z * D.z) * t; if (d < -r && e < -r) { o.castShadow = false; off.push(o); break; } }
     }

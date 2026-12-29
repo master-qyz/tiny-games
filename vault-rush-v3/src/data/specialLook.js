@@ -26,6 +26,7 @@ export const LOOK4 = {
     reflect: { key: 'hp', top: '#a8c8b8', mid: '#dff0d0', bottom: '#4a6048', ground: '#202c26', k: 0.8, light: '#eafff0' },
     look: { exposure: 1.02, contrast: 1.07, saturation: 1.14, warmth: 0.01, shadow: '#14483c', shadowAmt: 0.1, light: '#f4ffd0', lightAmt: 0.06, vignette: 0.16, vignetteColor: '#081410', ao: { color: '#16221c' } }, beam: 0.05, dust: '#e6ffe8' },
   port: { // 雨夜码头：冷，两片探照灯来回扫，舱里是暖的
+    open: true, // 露天：倒影里只有天，没有天花板
     sun: { dir: [-4.4, 13.5, 5.6], color: '#c0d8f4', k: 4.6 }, hemi: ['#88a8c8', '#4a4640', 1.0], env: 0.4,
     base: { yard: '#50626e', '.': '#4e5e6a', ':': '#565456', ';': '#5c4a3c', out: '#2c3e48' }, band: 0, lampsOn: true, yard: [[10, 2.6, 5, '#ffbe74', 0.42]],
     win: [], loot: LOOT_GLOW, lootC: '#ffe2b0', cone: true,

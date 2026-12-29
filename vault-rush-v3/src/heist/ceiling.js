@@ -20,7 +20,7 @@ const card = (cv, w, h, y) => {
 /** @returns 组：挂在场景里即可，不投影、不受光 */
 export function buildCeiling(G, L, id) {
   const out = new THREE.Group(), W = G.W * CELL, H = G.H * CELL, dark = L.dark;
-  { // 天花板：只盖住室内的格子，院子上方留空
+  if (!L.open) { // 天花板：只盖住室内的格子，院子上方留空。露天的地方（码头）没有顶：盖上的话，湿地面会映出博物馆那种天窗的窗框，看着是一地粗黑格子
     const cv = document.createElement('canvas'); cv.width = Math.round(W * PPM); cv.height = Math.round(H * PPM); const g = cv.getContext('2d'), [dim, kind, sx, sz, lc] = LAMPS[id];
     const base = dark ? '#0b1020' : mix(L.reflect.mid, '#0c0a0a', dim), hot = (x, y, r, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, c + '00'); g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
     g.fillStyle = base; g.fillRect(0, 0, cv.width, cv.height); const S = PPM;

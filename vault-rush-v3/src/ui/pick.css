@@ -8,4 +8,4 @@
 .pk-card.on { box-shadow: 0 0 0 4px var(--red, #d8452e); }
 .pk .seg:disabled { opacity: .35; }
 @media (max-width: 760px) { .pk-grid { grid-template-columns: repeat(2, 1fr); } .pk-card b { font-size: 14px; } }
-@media (min-width: 900px) and (min-height: 700px) { #ui .modal.pick { width: min(780px, 94vw); max-width: none; } }
+@media (min-width: 900px) { .modal.settings.pick { width: min(800px, 94vw); max-width: none; } .pk-grid { grid-template-columns: repeat(6, 1fr); } } /* 十一处，宽的时候摆两排 */

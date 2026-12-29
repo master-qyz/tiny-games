@@ -17,7 +17,7 @@ async function icons() {
   const V = __vr, { key, keyed } = await import('/src/core/keys.js'), { icon } = await import('/src/ui/icons.js'), nap = (n) => { for (let i = 0; i < n; i++) V.step(1 / 30); }, pic = (e) => e.querySelector('svg').innerHTML, is = (e, n) => pic(e) === icon(n).querySelector('svg').innerHTML;
   await V.debug.start({ place: 'corner', seed: 5, first: true }); const S = V.cur; nap(4); const T = S.tut, go = (i) => { T.i = i - 2; T._next(); return document.querySelector('.hh-tut .kc'); };
   S.player.pos.x = S.van.at.x; S.player.pos.z = S.van.at.rear + 5; /* 离开卸货圈，不然当场就卸了 */ S.player.held = { kind: 'stack', bars: [{ h: S.items.make('gold'), it: S.take.make('gold', { kind: 'test', how: 'hand', x: 0, z: 0 }), j: 0, pop: 0 }], air: [], pend: 0, top: null, tx: 0, tz: 0, vx: 0, vz: 0, creak: 0, danger: 0, live: true }; nap(8);
-  const live = key('throw'), five = go(5), six = go(6); nap(2); return { down: is(live, 'down'), star: is(live, 'star'), fixed: is(keyed('{throw:arm}')[0], 'arm'), five: is(five, 'arm'), six: is(six, 'tab_van') };
+  const live = key('throw'); S.player.held.kind = 'sack'; /* 第 5 步扛着袋子才讲怎么扔 */ const five = go(5); S.player.held.kind = 'stack'; const six = go(6); nap(2); return { down: is(live, 'down'), star: is(live, 'star'), fixed: is(keyed('{throw:arm}')[0], 'arm'), five: is(five, 'arm'), six: is(six, 'tab_van') };
 }
 /** 讲解卡：平时弹、铃一响就收、响了以后不再弹 */
 async function card() {

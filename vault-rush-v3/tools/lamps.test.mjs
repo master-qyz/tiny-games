@@ -29,3 +29,8 @@ test('没做到降一档：每档刚好够和差一点都对，最多降两档',
 });
 test('那一晚去的地方、货单都对得上；不认识的灯不算亮', () => { for (const id of LAMP_IDS) { const l = LAMPS[id]; assert.ok(isPlace(l.place)); assert.equal(l.id, id); if (placeOf(l.place).kind === 'bank') assert.ok(OK[l.place].includes(l.manifest), id); else assert.equal(l.tier, 1); assert.ok(l.why.every(Boolean) && l.want.every(Boolean)); } assert.equal(lampOk('zz', { fed: 99 }, 0), false); assert.equal(lampText('zz'), ''); });
 test('目标写成的那句话：数字填好了，每档不一样', () => { for (const id of LAMP_IDS) { const t = [0, 1, 2].map((d) => lampText(id, d)); for (const s of t) assert.ok(s && !/[{}]|undefined|NaN/.test(s), s); assert.notEqual(t[0], t[1], id); } });
+test('结局以后顶上那句：先数那十盏，点齐了才说后加的两盏', async () => {
+  const { fresh } = await import('../src/game/fresh.js'), { goal } = await import('../src/game/goal.js'), { GEAR } = await import('../src/data/gear.js'), d = fresh(3); for (const id in GEAR) d.gear[id] = GEAR[id].max; d.cash = 0; d.street.shops.tea = 1; d.stat.runs = 80; d.stat.wins = 70; d.story.ch = 8; d.story.ended = 1; d.special.seen = { casino: 1, mansion: 1, mint: 1, port: 1 }; d.special.done = { casino: 2, mansion: 1, mint: 1, port: 1 };
+  let g = goal(d); assert.equal(g.id, 'lamps'); assert.deepEqual([g.have, g.need], [0, 10]); assert.match(g.text, /10|十/); d.lamps.fly = 71; g = goal(d); assert.deepEqual([g.have, g.need], [1, 10]);
+  for (const id of LAMP_TEN) d.lamps[id] = 80; d.seen['lamp:all'] = 1; g = goal(d); if (g.id === 'lamps') assert.ok(g.need <= 2);
+});

@@ -14,8 +14,13 @@ const paint = (o, L, fn) => { o.traverse((m) => { if (m.isMesh) m.geometry = onc
 const redBarricade = () => paint(createBarricade(), [['#24508f', '#d8361c', 'gloss'], ['#1f5cff', '#ff8a14', 'warm', 0.995]]);
 /** 坡道上的黄箭头、黄边跟着牌子换成发亮的紫色 */
 const goodRamp = () => paint(ramp(RAMP), [['#ffc23a', GOODS.ramp.color, 'lit']]);
-/** 钉刺带本来是黑底米白细条，三十米外就融进路面，只剩黄牌在说有它：换成发亮的红底黄条，钉子高一截，前后铺到和碰撞一样宽（1.3 米）。算不算轧上照旧，看 spawn 里写死的半长 */
-const loudSpikes = () => paint(spikeStrip(6), [['#241a1a', '#e8301c', 'lit'], ['#fbecc9', '#ffc23a', 'lit'], ['#ffc23a', '#ffc23a', 'lit'], ['#e4eaea', '#fff1cf', 'lit']], (v) => { v.y *= 1.8; v.z *= 2.4; });
+/**
+ * 钉刺带本来是黑底米白细条，三十米外就融进路面，只剩黄牌在说有它：换成发亮的红底黄条，钉子高一截，前后铺到和碰撞一样宽（1.3 米）。
+ * 贴着地的东西远了只剩一条线，所以两头的红墩子拔成七十厘米高的小桩：远远看见两根红桩夹着一条红的。算不算轧上照旧（宽没变，半长在 spawn 里写死）
+ */
+const loudSpikes = () => paint(spikeStrip(6), [['#241a1a', '#e8301c', 'lit'], ['#fbecc9', '#ffc23a', 'lit'], ['#ffc23a', '#ffc23a', 'lit'], ['#e4eaea', '#fff1cf', 'lit']], (v) => {
+  const end = Math.abs(v.x) > 2.97 && v.y > 0.06; if (end && v.y > 0.127) { const c = Math.sign(v.x) * 3.05; v.x = c + (v.x - c) * 1.4; } v.y *= end ? 5 : 1.8; v.z *= end ? 1.2 : 2.4;
+});
 // dmg 伤害 / loss 掉货比例 / slow 撞后保留速度 / fly 是否飞走 / solid 撞不开
 export const K = {
   cone: { make: cone, cap: 70, dmg: 0, loss: 0, slow: 0.992, fly: 1, spin: 12, y: 0.2 },

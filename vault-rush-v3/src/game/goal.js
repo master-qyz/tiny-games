@@ -3,6 +3,7 @@
 import { L } from '../i18n.js';
 import { GEAR, GEAR_IDS, ON_VAN } from '../data/gear.js';
 import { BIGJOBS } from '../data/bigjobs.js';
+import { LAMPS, LAMP_TEN } from '../data/lamps.js';
 import { banks } from '../data/places.js';
 import { PLAZA, PLAZA_BUY, SHOPS, SHOP_IDS } from '../data/street.js';
 import { ready } from '../data/ready.js';
@@ -57,4 +58,8 @@ function full(d) {
   const lv = GEAR_IDS.reduce((a, id) => a + d.gear[id], 0), max = GEAR_IDS.reduce((a, id) => a + GEAR[id].max, 0), b = advise(d, 'gear')[0]; if (b) return { id: 'max', text: L('把装备和货车升满', 'Max out your gear and van'), have: lv, need: max, go: go(b.key), reward: b.gain };
   return { id: 'free', text: L('再干一票', 'One more job'), have: 0, need: 1, go: job(), reward: L('刷新最好成绩', 'Beat your best haul') };
 }
-function after(d) { const n = lampsLeft(d).length; return n ? { id: 'lamps', text: L(`灯会还有 ${n} 盏灯没亮`, `${n} festival lamp${n > 1 ? 's' : ''} still dark`), have: 0, need: n, go: { page: 'lamps', key: null }, reward: L('点亮整条街', 'Light the whole street') } : full(d); }
+/** 结局以后：先把灯会那十盏点齐，再说印钞厂、吞金港后加的那两盏 */
+function after(d) {
+  const left = lampsLeft(d), ten = left.filter((id) => !LAMPS[id].extra).length, n = ten || left.length; if (!n) return full(d);
+  return { id: 'lamps', text: ten ? L(`灯会还有 ${n} 盏灯没亮`, `${n} festival lamp${n > 1 ? 's' : ''} still dark`) : L(`后加的灯还有 ${n} 盏没亮`, `${n} extra lamp${n > 1 ? 's' : ''} still dark`), have: ten ? LAMP_TEN.length - ten : 0, need: ten ? LAMP_TEN.length : n, go: { page: 'lamps', key: null }, reward: ten ? L('点亮整条街', 'Light the whole street') : L('给老街再添一盏', 'One more for the street') };
+}

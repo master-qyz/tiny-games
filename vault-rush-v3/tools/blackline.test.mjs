@@ -35,6 +35,17 @@ t('压顶：竖墙的压顶不从横墙的嵌条底下穿过去', () => { // 穿
     a.deepEqual([...bad], []);
   }
 });
+t('墙面是实的：看得见的三角形里，每面墙朝外那面都在', async () => { // 中高档墙里还藏着一套只投影的方块，墙面漏建了会被它挡着，看着像没事；低画质没有那套，会直接看到墙里头
+  const THREE = await import('three'), pal = { wall: '#176b72', wall2: '#e8d2a0', trim: '#d9a441' }, bad = [], R = new THREE.Raycaster();
+  for (const id in MAPS) for (const tier of [0, 2]) {
+    const G = new Grid(MAPS[id]), { group } = buildWalls(G, pal, { tube: '#ffd090', globe: '#fff' }, 0, tier), seen = group.children.filter((m) => m.material.colorWrite !== false); if (tier) a.equal(group.children.length - seen.length, 1, '投影用的方块不出画面');
+    for (const w of G.walls) for (const f of w.dir === 'h' ? [1] : [1, -1]) for (const k of [0.23, 0.5, 0.71]) {
+      const H = w.dir === 'h', at = (o) => (H ? new THREE.Vector3(w.x0 + (w.x1 - w.x0) * k, 0.62, (f > 0 ? w.z1 : w.z0) + f * o) : new THREE.Vector3((f > 0 ? w.x1 : w.x0) + f * o, 0.62, w.z0 + (w.z1 - w.z0) * k)), p = at(0.3); if (G.walls.some((o) => o !== w && p.x > o.x0 - 0.1 && p.x < o.x1 + 0.1 && p.z > o.z0 - 0.1 && p.z < o.z1 + 0.1)) continue;
+      R.set(p, at(0).sub(p).normalize()); const q = R.intersectObjects(seen, false)[0]; if (!q || q.distance > 0.312) bad.push(`${id} 画质${tier} ${w.dir}${w.j} ${k}：${q ? q.distance.toFixed(3) : '没打到'}`);
+    }
+  }
+  a.deepEqual(bad.slice(0, 5), [], `${bad.length} 处`);
+});
 t('光柱：高度先夹到 0~1 再取幂', () => { const s = src('heist/light.js'), f = s.slice(s.indexOf('const shaftMat')); a.match(f, /float h = clamp\(vS\.y, 0\., 1\.\)/); a.doesNotMatch(f, /pow\(1\. - vS\.y/); });
 
 /** 着色器里取幂、开方的第一个数：要么当场用 max / clamp / abs 夹住，要么写在这张表里，说清楚为什么不会是负数。顶点传下来的数在抗锯齿的边上会外推到两端以外 */

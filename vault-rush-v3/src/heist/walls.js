@@ -13,6 +13,8 @@ export class Chunks {
   meshes(material, { cast = true } = {}) { return [...this.map.values()].filter((k) => k.pos.length).map((k) => k.mesh(material ? { material, cast } : { cast })); }
 }
 
+/** 只投影、不出画面。墙芯跟墙一起画的话，它竖着的侧面正对镜头时深度算不准，会从门柱顶、压顶上透出一像素宽的暗竖线，镜头一动就闪 */
+const CORE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); CORE.userData.shared = true;
 const BRASS = '#d9a441';
 const INSET = { '#': 0.105, '%': 0.1125 }; // 墙顶嵌条（钢墙是外侧那根铜线）离墙面多远：接过来的墙，嵌条正好顶到这里
 /**
@@ -38,7 +40,7 @@ function strip(l, ht, t, H, ja, jb, sunk) {
 }
 /** 方块有一头埋在别的东西里：那头的端面连同倒角都不建（ja 小的一头，jb 大的一头） */
 function blunt(g, ax, ja, jb) {
-  if (!ja && !jb) return g; const P = g.attributes.position, get = ax === 'x' ? (i) => P.getX(i) : (i) => P.getZ(i), I = g.index ? [...g.index.array] : [...Array(P.count).keys()], out = []; g.computeBoundingBox(); const m = (g.boundingBox.min[ax] + g.boundingBox.max[ax]) / 2;
+  if (!ja && !jb) return g; const P = g.attributes.position, get = (i) => P['get' + ax.toUpperCase()](i), I = g.index ? [...g.index.array] : [...Array(P.count).keys()], out = []; g.computeBoundingBox(); const m = (g.boundingBox.min[ax] + g.boundingBox.max[ax]) / 2;
   for (let i = 0; i < I.length; i += 3) { const s = [0, 1, 2].map((j) => get(I[i + j]) - m); if (!(ja && s.every((v) => v < 0)) && !(jb && s.every((v) => v > 0))) out.push(I[i], I[i + 1], I[i + 2]); }
   g.setIndex(out); return g;
 }
@@ -84,15 +86,15 @@ export function buildWalls(G, pal, L, skin, tier) {
     cap(0.07, 0.11, T + 0.16, cap5, 'satin', h - 0.045, 0.035); line(0.02, T - 0.2, inset, [0.34, 0, 0], h + 0.012, 0, 0.03);
     // 开口端：门柱 + 球灯
     const I = (i) => (H ? G.at(i, w.j) : G.at(w.j, i)); for (const [i, s] of [[w.a - 1, -1], [w.b + 1, 1]]) {
-      const c = I(i); if (!solid(c) || 'EOX'.includes(c)) continue; const end = H ? (s < 0 ? w.x0 : w.x1) : s < 0 ? w.z0 : w.z1; if (Math.abs(end - (H ? G.X(i) : G.Z(i))) > 1.05) continue; // 墙没有伸到门洞边
-      const ph = Math.max(h + 0.1, 1.4), u = s * (len / 2 - 0.33), [x, z] = at(u, 0), k = C.at(x, z), S2 = T + 0.2; k.add(box(0.72, ph, S2, 0.025), pale, 'satin', { x, y: ph / 2, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.84, 0.22, S2 + 0.12, 0.03), deep, 'gloss', { x, y: 0.11, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.5, ph - 0.62, S2 + 0.03, 0.012), body, 'satin', { x, y: 0.3 + (ph - 0.6) / 2, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.86, 0.09, S2 + 0.14, 0.03), cap5, 'satin', { x, y: ph, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.78, 0.04, S2 + 0.06, 0.01), BRASS, 'brass', { x, y: ph - 0.09, z, ry: H ? 0 : Math.PI / 2 });
+      const c = I(i); if (!solid(c) || 'EOX'.includes(c)) continue; const end = H ? (s < 0 ? w.x0 : w.x1) : s < 0 ? w.z0 : w.z1; if (Math.abs(end - (H ? G.X(i) : G.Z(i))) > 1.05) continue; // 墙没有伸到门洞边；下面门柱上那块嵌板只建露在外面的正反两面，两侧埋在柱子里，正对镜头时会透到柱帽上来
+      const ph = Math.max(h + 0.1, 1.4), u = s * (len / 2 - 0.33), [x, z] = at(u, 0), k = C.at(x, z), S2 = T + 0.2; k.add(box(0.72, ph, S2, 0.025), pale, 'satin', { x, y: ph / 2, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.84, 0.22, S2 + 0.12, 0.03), deep, 'gloss', { x, y: 0.11, z, ry: H ? 0 : Math.PI / 2 }); k.add(blunt(box(0.5, ph - 0.62, S2 + 0.03, 0.012), 'x', true, true), body, 'satin', { x, y: 0.3 + (ph - 0.6) / 2, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.86, 0.09, S2 + 0.14, 0.03), cap5, 'satin', { x, y: ph, z, ry: H ? 0 : Math.PI / 2 }); k.add(box(0.78, 0.04, S2 + 0.06, 0.01), BRASS, 'brass', { x, y: ph - 0.09, z, ry: H ? 0 : Math.PI / 2 });
       k.add(lathe([[0, 0], [0.16, 0], [0.13, 0.05], [0.05, 0.08], [0.05, 0.16], [0.1, 0.2], [0, 0.2]], 14, 0.01), BRASS, 'brass', { x, y: ph + 0.045, z }); k.add(sphere(0.17, 14, 10), dark ? '#e9dcc4' : L.globe, dark ? 'gloss' : 'glow', { x, y: ph + 0.38, z, ao: 0 }); k.add(cyl(0.05, 0.02, 0.05, 8, 0.01), BRASS, 'brass', { x, y: ph + 0.56, z });
       globes.push({ x, z });
     }
   }
   const group = new THREE.Group(); group.add(...C.meshes(undefined, { cast: !tier }));
   if (tier) { // 中档以上的墙影由藏在墙芯里的方块投：轮廓一样，省两三万个三角形
-    const k = new Kit(); for (const w of G.walls) k.add(new THREE.BoxGeometry(w.x1 - w.x0 - (w.dir === 'h' ? 0.006 : 0.12), w.h - 0.06, w.z1 - w.z0 - (w.dir === 'h' ? 0.12 : 0.006)), body, 'satin', { x: (w.x0 + w.x1) / 2, y: w.h / 2 - 0.02, z: (w.z0 + w.z1) / 2 }); group.add(k.mesh());
+    const k = new Kit(); for (const w of G.walls) k.add(new THREE.BoxGeometry(w.x1 - w.x0 - (w.dir === 'h' ? 0.006 : 0.12), w.h - 0.06, w.z1 - w.z0 - (w.dir === 'h' ? 0.12 : 0.006)), body, 'satin', { x: (w.x0 + w.x1) / 2, y: w.h / 2 - 0.02, z: (w.z0 + w.z1) / 2 }); group.add(k.mesh({ material: CORE }));
   }
   for (const m of group.children) m.name = 'walls'; return { group, globes };
 }
