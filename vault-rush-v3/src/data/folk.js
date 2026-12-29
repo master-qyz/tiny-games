@@ -1,3 +1,4 @@
+import { fxRand } from '../core/util.js';
 // 街坊是谁、会说什么。点了才说，一次一句；七成从“条件正好成立”的句子里抽，同一个人不连着说同一句。站在哪、干什么在 cast.js，长什么样在 street/people/looks.js。
 // 每句 [条件?, 中, 英]：中文连标点最多 12 个字；条件为空就是随时能说。读的地方统一 L(...句子.slice(-2))
 // 条件：last.* 上一单怎么样（busted 被抓 rich 大丰收 fell 塔倒过 dive 扑进车尾 dodge 绕过或放倒保安 loud 砸或炸过 quiet 没出过大响 near 擦车 ≥8 dent 车受过伤）
@@ -304,6 +305,6 @@ export function linesOf(id, ctx) {
   const now = [], any = []; for (const x of (FOLK[id] || FOLK.any).say) if (x.length === 2) any.push(x); else if (holds(x[0], ctx)) now.push([x[1], x[2]]); return { now, any };
 }
 /** 抽一句 → [中, 英]。prev 上一次说的那句中文，不连着重复 */
-export function pickLine(id, ctx, prev = null, rnd = Math.random) {
+export function pickLine(id, ctx, prev = null, rnd = fxRand) {
   const { now, any } = linesOf(id, ctx), ok = (a) => a.filter((x) => x[0] !== prev), a = ok(now), b = ok(any), p = a.length && (rnd() < .7 || !b.length) ? a : b.length ? b : [...now, ...any]; return p[Math.floor(rnd() * p.length)];
 }

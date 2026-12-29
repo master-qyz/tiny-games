@@ -14,4 +14,4 @@ const step = () => {
   postMessage([k, a, b, out], k === 'l' ? out.map((x) => x.data.buffer) : [out.buffer]);
   setTimeout(step, 0); // 让出一拍，好收新的清单
 };
-onmessage = (e) => { queue = e.data; if (!busy) { busy = true; step(); } };
+onmessage = (e) => { queue = e.data; done.clear(); if (!busy) { busy = true; step(); } };

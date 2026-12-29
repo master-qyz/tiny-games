@@ -66,6 +66,7 @@ export class Particles {
     }
   }
   update(dt) {
+    if (!this.n && this.empty) return; this.empty = !this.n;
     const P = this.p, M = this.mesh, S = this.soft, H = this.hot, E = this.eye; dt = Math.min(dt, 0.05); S.begin(); H.begin();
     // 一朵烟花的火星共用阻力，整批算一次就够。
     const bd = Math.exp(-0.7 * dt); let air, d;

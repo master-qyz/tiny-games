@@ -67,6 +67,7 @@ export async function host({ dist = false, url = null, hmr = false, keep = false
 async function openTab(browser, url, { params = 'debug&q=low&noloop', w = 960, h = 600, mobile = null, scale = 1, init = null, lang = 'zh', pad = null, ready = true, touch = false } = {}) {
   // 语言照浏览器走，和真玩家一样；不写死的话无头浏览器默认是英文
   const locale = lang === 'en' ? 'en-US' : 'zh-CN', ctx = await browser.newContext(mobile ? { ...devices[mobile], locale } : { viewport: { width: w, height: h }, deviceScaleFactor: scale, locale, hasTouch: touch, isMobile: touch });
+  if (process.env.VR_OFFLINE) await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/]|localhost[:/])/, (r) => r.abort()); // 离线量数时不取外网字体
   const page = await ctx.newPage();
   page.setDefaultTimeout(45000); if (pad) await page.addInitScript(fakePad, { id: PADS[pad], odd: pad === 'odd' }); if (init) await page.addInitScript(init);
   const errors = [];

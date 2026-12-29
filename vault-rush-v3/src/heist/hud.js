@@ -97,6 +97,7 @@ export class Hud {
   // ---------------------------------------------------------------- 每帧
   update(dt) {
     const S = this.S, E = this.e, run = S.run, P = S.player, al = S.alarm; this.lay = S.cam.lay; this.cls('tch', this.root, 'tch', S.input.touch); this.cls('lk', this.root, 'lk', !!S.crack.lock);
+    this._measure(dt); // 先读布局，再改字和样式，避免刚写完又强制排版
     // 倒计时
     const out = S.out, hot = !out && S.time <= 15 && S.clockTalk; this.cls('cr', E.clock, 'hot', hot && !al); this.cls('ca', E.clock, 'over', al); this.cls('co', E.clock, 'out', out);
     if (this.own) this.own(dt); else {
@@ -116,7 +117,7 @@ export class Hud {
     this.shown = Math.abs(S.van.value - this.shown) < 1 ? S.van.value : damp(this.shown, S.van.value, 7, dt); if (this.set('tv', E.total, money(Math.round(this.shown))) && S.van.value !== this._tv) { if (S.van.value > (this._tv || 0)) this.kick(E.total, 'pop'); this._tv = S.van.value; }
     if ((this._lt0 = (this._lt0 || 0) - dt) <= 0) { this._lt0 = 0.1; this._load(P); }
     this.cls('kq', E.keys, 'quiet', S.t > 26); if (!E.radio.hidden && this._narrow()) E.radio.hidden = true;
-    this._hold(P); this._measure(dt); this._stamina(P); this._tip(dt); this._edges(dt); this._edgeFx(dt);
+    this._hold(P); this._stamina(P); this._tip(dt); this._edges(dt); this._edgeFx(dt);
   }
   /** 钟旁那枚“现在拿 ×1.4”：此刻从原位拿下来的货按几倍算。钟走完以后还写着几秒后再涨 */
   _now() {

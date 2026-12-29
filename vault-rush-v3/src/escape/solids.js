@@ -1,3 +1,4 @@
+import { fxRand } from '../core/util.js';
 // 路面上的“谁在哪”：全部车身按 s 排成一列，跟车、变道、找空当只问邻居；每步最后统一把压在一起的分开，并按谁撞谁算后果。
 // 面包车被撞的后果（伤害、掉货）写在各自的模块里（traffic / police / obstacles 的 onVan），这里管车与车、车与残骸之间。
 import { overlap, HIT, VAN, CAR, COP, OBS } from './hull.js';
@@ -168,6 +169,6 @@ export class Solids {
     const g = this.g, gap = H.s - g.van.s; if (gap < -45 || gap > 130 || g.t - this.sparkT < 0.05) return; this.sparkT = g.t;
     const k = clamp(vn / 22, 0.15, 1), y = Math.max(a.hull.y0, b.hull.y0) + 0.7, dr = clamp((a.VS + b.VS) * 0.5 / Math.max(8, g.van.v), -0.4, 1);
     g.fx.emit('spark', H.s, H.x, y, 5 + Math.round(12 * k), { drag: dr, speed: 4 + 6 * k, up: 3 + 3 * k }); if (vn > 6) { g.fx.emit('glass', H.s, H.x, y + 0.4, 5 + Math.round(9 * k), { drag: dr, speed: 5, up: 3 }); g.fx.emit('smoke', H.s, H.x, y, 2 + Math.round(3 * k), { drag: dr, speed: 2, size: 0.8 }); g.debris(H.s, H.x, y, 1 + Math.round(2 * k), (a.VS + b.VS) * 0.5); }
-    const far = clamp(1 - Math.abs(gap) / 110, 0.1, 1); g.audio.play(vn > 9 ? 'crash' : 'hit', { vol: far * (0.35 + 0.5 * k), pan: clamp((H.x - g.van.x) * 0.12, -0.8, 0.8), rate: 0.92 + Math.random() * 0.2 }); if (far > 0.55 && vn > 9) g.engine.shake(0.14 * k * far); // 音高随机，和粒子一样不影响玩法
+    const far = clamp(1 - Math.abs(gap) / 110, 0.1, 1); g.audio.play(vn > 9 ? 'crash' : 'hit', { vol: far * (0.35 + 0.5 * k), pan: clamp((H.x - g.van.x) * 0.12, -0.8, 0.8), rate: 0.92 + fxRand() * 0.2 }); if (far > 0.55 && vn > 9) g.engine.shake(0.14 * k * far); // 音高随机，和粒子一样不影响玩法
   }
 }

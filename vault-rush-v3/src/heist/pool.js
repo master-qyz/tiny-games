@@ -93,7 +93,7 @@ export function trimShadows(scene, camera, rig) {
     }
     for (const q of o.children) visit(q);
   };
-  scene.onBeforeRender = (r, s, cam) => { pre(r, s, cam); if (cam !== camera || !r.shadowMap.enabled || !rig.sun.castShadow) return; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); visit(scene); };
+  scene.onBeforeRender = (r, s, cam) => { pre(r, s, cam); if (cam !== camera || !r.shadowMap.enabled || !r.shadowMap.autoUpdate || !rig.sun.castShadow) return; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); visit(scene); };
   scene.onAfterRender = () => { for (const o of off) o.castShadow = true; off.length = 0; };
 }
 

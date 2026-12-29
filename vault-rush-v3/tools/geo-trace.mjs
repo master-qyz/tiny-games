@@ -64,7 +64,7 @@ async function round(k) {
 }
 
 // 模拟器照样走 three 的上传和回收。假显卡没有真贴图和耗时，只看几何。
-const init = ';\n(' + trace + ')();';
+export const init = ';\n(' + trace + ')();';
 export async function launch(o) {
   const { launch: sim } = await import('./sim/page.mjs'), g = await sim({ ...o, init: (o.init || '') + init }), evaluate = g.page.evaluate, dir = cli().dir;
   if (dir) g.page.evaluate = async (...args) => {

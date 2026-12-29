@@ -29,10 +29,11 @@ export class Floats {
     r.el.animate?.(again ? [{ scale: p }, { scale: 1 }] : r.kind === 'bad' ? [{ scale: 1 + (p - 1) * 3.2, opacity: 0 }, { scale: 1, opacity: 1 }] : [{ scale: 0.4, opacity: 0 }, { scale: p, opacity: 1, offset: 0.55 }, { scale: 1 }], { duration: again ? 160 : 200, easing: 'ease-out' });
   }
   /** 长句子往屏幕里挪，别切掉半截：按蹦到最大那一下的宽度算；长得放不下的就少蹦一点 */
-  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
+  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; r.h = r.el.offsetHeight || 0; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
   /** 窄屏上右边的长句子会伸到左边来：碰上了，左边整列挪到右边那列底下去。挪下去就待着，等这一列空了再回来，免得字上下跳 */
   _part() {
-    const box = (i) => { let y = this.y[i]; return [...this.rows[i]].reverse().map((r) => { const h = r.el.offsetHeight || 0, c = this.x[i] + r.dx, b = { x0: c - r.w, x1: c + r.w, y0: y, y1: y + h }; y += h + GAP; return b; }); }, L = box(0), R = box(1); if (!L.length) return;
+    if (!this.rows[0].length || (!this.down && !this.rows[1].length)) return;
+    const box = (i) => { let y = this.y[i]; return [...this.rows[i]].reverse().map((r) => { const h = r.h, c = this.x[i] + r.dx, b = { x0: c - r.w, x1: c + r.w, y0: y, y1: y + h }; y += h + GAP; return b; }); }, L = box(0), R = box(1); if (!L.length) return;
     if (this.down || L.some((a) => R.some((b) => a.x0 < b.x1 + EDGE && b.x0 < a.x1 + EDGE && a.y0 < b.y1 && b.y0 < a.y1))) this._sink(clamp(L.at(-1).y1 + GAP * 3 - this.y[1], 0, this.y[0] - EDGE)); // 多空两份：刚蹦出来放大那一下，字高也跟着长
   }
   _sink(n) { if (this.down === n) return; this.down = n; this.col[0].style.translate = `0 ${n}px`; }

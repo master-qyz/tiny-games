@@ -2,7 +2,7 @@
 import { makeRng } from '../core/util.js';
 import { buf, SR, line, hump, perc, ring, hiss, tone, filt, drive, dc, level, loopify, SVF } from './dsp.js';
 import { alarmBell } from './sfx.js';
-import { toBuffer } from './synth.js';
+import { toBuffer, VOICES, untilEnd } from './synth.js';
 import { loops as chaseLoops } from '../heist/chase/stageSound.js';
 import { loops as kitLoops } from './sfxKit.js';
 import { loops as streetLoops } from './sfxStreet.js';
@@ -121,6 +121,7 @@ export function loopBuffers(name) {
 }
 /** 收下合成好的循环（来自后台线程或当场合成） */
 export function putLoop(name, layers) { const c = layers.map((l) => ({ at: l.at, buffer: toBuffer(l.data) })); cache.set(name, c); return c; }
+export const dropLoop = (name) => cache.delete(name);
 export const loopReady = (name) => cache.has(name);
 
 /** 一个正在响的循环 */
@@ -139,7 +140,7 @@ export class LoopVoice {
       this.nodes.push(g);
       return { s, g, at: l.at };
     });
-    this._mix(1, t, 0.001);
+    VOICES.nodes += this.nodes.length + this.src.length; this._mix(1, t, 0.001);
   }
   _mix(k, t, tc) {
     const a = this.src;
@@ -157,6 +158,6 @@ export class LoopVoice {
       this.zeroAt = level === 0 ? t : -1;
     }
   }
-  stop(t) { this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(0, t, 0.05); for (const x of this.src) x.s.stop(t + 0.35); this.src[0].s.onended = () => this.dispose(); }
-  dispose() { for (const x of this.src) x.s.disconnect(); for (const n of this.nodes) n.disconnect(); }
+  stop(t) { this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(0, t, 0.05); for (const x of this.src) x.s.stop(t + 0.35); untilEnd(this.src[0].s, t + 0.35, () => this.dispose()); }
+  dispose() { this.src[0].s.onended = null; VOICES.nodes -= this.nodes.length + this.src.length; for (const x of this.src) x.s.disconnect(); for (const n of this.nodes) n.disconnect(); }
 }

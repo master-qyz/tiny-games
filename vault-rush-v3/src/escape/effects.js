@@ -1,3 +1,5 @@
+import { PACE } from '../data/tune/quality.js';
+import { fxRand } from '../core/util.js';
 // 撤离场景的画面特效：粒子封装、速度线、雨、轮胎印、车底接触阴影、过往车辆的灯、事件光
 import * as THREE from 'three';
 import { Particles, Sprites, SP } from '../art/fx.js';
@@ -62,7 +64,7 @@ export class Effects {
 
   // ---------- 速度线：镜头四周的渐隐光丝，位置全在着色器里算 ----------
   _streaks(g, tier) {
-    const n = tier < 1 ? 46 : 84, geo = ribbons(n, 4, (i, a) => { a[0] = Math.random() * 6.2832; a[1] = 2.6 + Math.random() * 6.6; a[2] = Math.random(); a[3] = Math.random(); }); // 粒子
+    const n = tier < 1 ? 46 : 84, geo = ribbons(n, 4, (i, a) => { a[0] = fxRand() * 6.2832; a[1] = 2.6 + fxRand() * 6.6; a[2] = fxRand(); a[3] = fxRand(); }); // 粒子
     const m = (this.streak = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uZ: { value: 0 }, uK: { value: 0 }, uB: { value: 0 } },
       vertexShader: `attribute vec4 iA; uniform float uZ, uK; varying vec2 q; varying float vA; void main(){ q = position.xy; float z = mod(iA.z * 62. + uZ * (1.2 + iA.w * .7), 62.) - 66., len = 1.6 + uK * 9. * (.5 + iA.w); vec3 c = vec3(cos(iA.x) * iA.y, sin(iA.x) * iA.y * .8 + .6, z + (q.y - .5) * len); vec4 a = modelViewMatrix * vec4(c, 1.); vec2 r = normalize(c.xy - vec2(0., .3)); a.xy += vec2(-r.y, r.x) * q.x * (.012 + .0011 * -a.z); vA = smoothstep(-66., -44., z) * smoothstep(-3., -9., z) * (.35 + .65 * iA.w); gl_Position = projectionMatrix * a; }`,
@@ -72,7 +74,7 @@ export class Effects {
   // ---------- 雨：以镜头为中心、在世界空间里循环的雨幕，雨丝沿"相对镜头的速度"拉长 ----------
   _rain(g, tier) {
     if (g.route.time !== 'rain') return;
-    const n = [240, 420, 760, 1000][tier] || 420, geo = ribbons(n, 4, (i, a) => { a[0] = Math.random(); a[1] = Math.random(); a[2] = Math.random(); a[3] = Math.random(); }); // 粒子
+    const n = [240, 420, 760, 1000][tier] || 420, geo = ribbons(n, 4, (i, a) => { a[0] = fxRand(); a[1] = fxRand(); a[2] = fxRand(); a[3] = fxRand(); }); // 粒子
     const m = (this.rain = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: { uT: { value: 0 }, uV: { value: new THREE.Vector3(0, -19, 0) }, uVan: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uIn: { value: new THREE.Vector4(0, 0, 1, 1e9) } }, // uIn：门的朝向和位置，门里头不下雨
@@ -82,7 +84,7 @@ export class Effects {
           vA = near * min(1., .0065 / px + .3) * smoothstep(20., 12., length(c)); vec3 f = w - uVan; float ds = max(0., dot(f, uDir)), dx = length(f - uDir * ds); vL = smoothstep(1., 5., ds) * exp(-ds * .07) * exp(-dx * dx / (1.5 + ds * .7)); gl_Position = a.z > -.6 || dot(w, uIn.xyz) > uIn.w ? vec4(2., 2., 2., 1.) : projectionMatrix * v; }`,
       fragmentShader: `varying vec2 q; varying float vA, vL; void main(){ float a = (1. - q.x * q.x) * smoothstep(0., .25, q.y) * smoothstep(1., .5, q.y) * vA; gl_FragColor = vec4((vec3(.5, .64, .62) + vec3(2.2, 1.75, 1.1) * vL) * a * .72, a * .2); }`,
     }))); m.frustumCulled = false; m.renderOrder = 7; g.scene.add(m);
-    this.drops = Array.from({ length: tier < 1 ? 0 : tier < 2 ? 26 : 54 }, () => ({ s: -1e4, x: 0, t: Math.random() * 0.34, r: 0.1 + Math.random() * 0.14 })); // 粒子
+    this.drops = Array.from({ length: tier < 1 ? 0 : tier < 2 ? 26 : 54 }, () => ({ s: -1e4, x: 0, t: fxRand() * 0.34, r: 0.1 + fxRand() * 0.14 })); // 粒子
   }
   _air(dt) {
     const g = this.g, van = g.van, v = van.v, k = clamp((v / van.top0 - 0.86) * 1.5, 0, 0.55) + (van.boosting ? 0.5 : 0), m = this.streak, u = m.material.uniforms;
@@ -91,7 +93,7 @@ export class Effects {
     const cam = g.camera.getWorldPosition(_p); _q.subVectors(cam, this.cam0).divideScalar(Math.max(dt, 1e-3)); this.cam0.copy(cam); if (_q.lengthSq() < 8000) this.vel.lerp(_q, 1 - Math.exp(-9 * dt));
     if (!this.rain) return; this.rain.visible = !g.inTunnel; if (g.inTunnel) return; const r = this.rain.material.uniforms, o = this.track.at(van.s); r.uT.value = this.t; r.uV.value.set(1.6 - this.vel.x, -19 - this.vel.y, -this.vel.z); r.uDir.value.set(Math.sin(o.h), 0, Math.cos(o.h)); this.track.pos(van.s + 2, van.x, 0.8 + van.h, r.uVan.value);
     const door = g.fin?.roof ?? 1e9; if (door < 1e8 && !this.indoor) { this.indoor = true; const p = this.track.pos(door, 0, 0, _p), h = this.track.at(door).h; r.uIn.value.set(Math.sin(h), 0, Math.cos(h), p.x * Math.sin(h) + p.z * Math.cos(h)); } // 车库里没有雨
-    for (const d of this.drops) { d.t += dt; if (d.t > 0.34) { d.t -= 0.34; if (d.t > 0.34) d.t = 0; d.s = Math.min(van.s + v * 0.2 + 1 + Math.random() ** 1.5 * 34, door - Math.random() * 20); const w = this.track.half(d.s); d.x = (Math.random() * 2 - 1) * w; } this.track.pos(d.s, d.x, 0.04, _p); const u0 = d.t / 0.34; this.lamps.push(SP.ring, _p.x, _p.y, _p.z, d.r * (0.5 + u0), 0.95, 1.1, 1.05, 0.75, u0, 0); } // 粒子
+    for (const d of this.drops) { d.t += dt; if (d.t > 0.34) { d.t -= 0.34; if (d.t > 0.34) d.t = 0; d.s = Math.min(van.s + v * 0.2 + 1 + fxRand() ** 1.5 * 34, door - fxRand() * 20); const w = this.track.half(d.s); d.x = (fxRand() * 2 - 1) * w; } this.track.pos(d.s, d.x, 0.04, _p); const u0 = d.t / 0.34; this.lamps.push(SP.ring, _p.x, _p.y, _p.z, d.r * (0.5 + u0), 0.95, 1.1, 1.05, 0.75, u0, 0); } // 粒子
   }
 
   // ---------- 过往车辆的灯晕 ----------
@@ -133,7 +135,8 @@ export class Effects {
   }
   update(dt) {
     this.t += dt; const n = (this.g.scene.userData.night = Math.max(this.night0, (this.g.tunnelK || 0) * 0.85));
-    this.lamps.begin(); this._air(dt); this._lamps(n); this.lamps.end(); this._light(dt, n); this.parts.update(dt);
+    this.lamps.begin(); this._air(dt); this._lamps(n); this.lamps.end(); this._light(dt, n); this.partDt = (this.partDt || 0) + dt;
+    if (!this.g.engine?.mobile || this.partDt >= PACE.hud) { this.parts.update(this.partDt); this.partDt = 0; }
   }
 }
 

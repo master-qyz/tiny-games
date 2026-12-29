@@ -1,3 +1,4 @@
+import { PACE } from '../data/tune/quality.js';
 // 车库内景：老街的第二个布景，除“老街”以外六页右边看的都是它，每页一个自己的角落（和第二版一样）：
 //   行动 = 线索墙　装备 = 展台上的猫　货车 = 转盘上的车　技能 = 身高墙前面　道具 = 休息角的工作台和伙计　收藏 = 亮着灯的镇店货柜子
 // 买了哪样当场装上给你看；角上一堆现金跟着存款长。搭起来分很多小步（见 surfaces.js 的 run），在街上闲着的时候做掉。
@@ -124,7 +125,9 @@ export class Garage {
   }
 
   update(dt) {
-    if (!this.host) return; this.t += dt; this.cash.update(dt); this.gold.update(dt); this.fx.update(dt); this.vanShow.update(dt); this.gearShow.update(dt); this.kitShow.update(dt); this.player.update(dt);
+    if (!this.host) return;
+    if (this.ctx.engine.coarse && this.rig.rate <= 50) { this.lag = (this.lag || 0) + dt; if (this.lag < PACE.hud) return; dt = this.lag; this.lag = 0; }
+    this.t += dt; this.cash.update(dt); this.gold.update(dt); this.fx.update(dt); this.vanShow.update(dt); this.gearShow.update(dt); this.kitShow.update(dt); this.player.update(dt);
     this.vanKick = damp(this.vanKick, 0, 4, dt); const r = this.van.root, k = this.vanKick; r.scale.set(1 + Math.sin(k * 14) * 0.03 * k, 1 - Math.sin(k * 14) * 0.05 * k, 1 + Math.sin(k * 14) * 0.03 * k); this.van.animate(dt, { speed: 0, boost: this.vanShow.burn > 0 });
     for (const [i, j] of this.jacks.entries()) if (j.own) j.m.rotation.y = Math.sin(this.t * 0.6 + i) * 0.5;
     this.set.room.tick(this.t, this.ctx.engine.ph || 720); this.rig.update(dt); this.mood.update(dt, this.rig.cur.d); if (this.rig.rate > 50) this.rig.rate = 3.4;

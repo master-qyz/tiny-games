@@ -1,3 +1,4 @@
+import { fxRand } from '../core/util.js';
 // 城市与天空：调色板、路灯、树、广告牌、集装箱、门吊；楼房在 buildings.js，天空在 sky.js。
 import * as THREE from 'three';
 import { box, cyl, sphere, hexa, quad, tube, cachedGeo, cachedMesh as rawMesh, deform, withDetail } from './kit.js';
@@ -27,7 +28,7 @@ export { skyDome };
 /** 单栋楼，正面朝 +Z，userData.size={x,y,z}。theme: {key, time} */
 export function buildingMesh(seed = 0, theme = {}) { const { geometry, size } = buildingGeo(seed, theme), m = new THREE.Mesh(geometry, cityMat()); m.castShadow = m.receiveShadow = true; m.userData.size = { ...size }; return m; }
 /** 供撤离路线用：buildings(n) → [{geometry, material, size}]，可直接 InstancedMesh */
-export function makeCity(theme = {}, rng = Math.random) {
+export function makeCity(theme = {}, rng = fxRand) {
   const off = Math.floor((typeof rng === 'function' ? rng() : 0) * 8) || 0, total = VARIANTS[theme.key] || 8;
   return { palette: palette(theme.time), sky: () => skyDome(theme.time), material: cityMat(), variants: total, buildings: (n = total) => Array.from({ length: Math.min(n, total) }, (_, i) => { const b = buildingGeo((i + off) % total, theme); return { geometry: b.geometry, material: cityMat(), size: { ...b.size } }; }) };
 }

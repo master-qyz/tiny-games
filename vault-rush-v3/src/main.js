@@ -1,5 +1,7 @@
 // 启动、主循环、场景切换、一单从出发到回街的分流
-import { Engine } from './core/engine.js';
+import { FrameLog, nextFrame } from './core/performance.js';
+import { PACE } from './data/tune/quality.js';
+import { Engine, breathe } from './core/engine.js';
 import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
@@ -53,7 +55,7 @@ class Game {
   async boot() {
     const root = document.getElementById('game'), fonts = fontCssIn(1500); // 与其余启动工作并行等
     this.root = root;
-    this.debug = debug;
+    this.debug = debug; this.log = new FrameLog(); this.badge = h('div.perf-live', { hidden: !prefs.fps }); root.append(this.badge);
     this.state = new State(pick ? null : storage);
     const hot = pick ? null : globalThis.claude?.hot;
     if (!pick && !Q.has('fresh')) {
@@ -98,7 +100,7 @@ class Game {
     else await this.go('street', { mode: Q.get('mode') || 'title' });
     const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
     this.last = performance.now();
-    if (!Q.has('noloop')) requestAnimationFrame((t) => this.frame(t));
+    this.tick = (t) => this.frame(t); if (!Q.has('noloop')) requestAnimationFrame(this.tick);
   }
 
   // ---------- 一单的分流 ----------
@@ -175,20 +177,20 @@ class Game {
       const Cls = await LOAD[name]();
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
-        this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
+        this.log.flush(); this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
         const K = this.cur?.constructor.keep; if (K && this.name !== name && !K(this.engine)) { this.cur.dispose(); delete this.scenes[this.name]; } this.rest(name); // 老街低画质下整个放掉，平时留着几何和着色器。银行、撤离每次离开自己就清干净了
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
-        this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
+        await breathe(); this.log.enter(name); this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         await this.cur.enter(params);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;
-        const E = this.engine, { scene, camera } = this.cur; await E.warm(scene, camera, this.cur.views?.()); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (E.trial(scene, camera)) await E.warm(scene, camera); } this.warming = false;
+        const E = this.engine, { scene, camera } = this.cur; await breathe(); await E.warm(scene, camera, this.cur.views?.()); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (await E.probe(scene, camera)) { await E.warm(scene, camera); if (!E.level) await E.probe(scene, camera); } } this.warming = false;
         this.engine.render(this.cur.scene, this.cur.camera, 0.016);
       }, params.wipe);
-    } finally { this.switching = this.warming = false; this._busy(); }
+    } finally { this.switching = this.warming = false; this.skipPace = true; this._busy(); }
     if (document.hidden || this._away) this.pause(true); // 转场期间玩家切走了
   }
 
@@ -205,8 +207,13 @@ class Game {
   }
   _watchAway() {
     this._away = false;
-    addEventListener('visibilitychange', () => { if (document.hidden) { this.state.flushNow(); this.pause(true); } else if (this.name === 'street' && !this.switching) this.state.pull(); }); // 回到这一页时，别的标签页可能又打了几单
-    addEventListener('pagehide', () => this.state.flushNow());
+    // 有的宿主只发 pagehide 或 freeze。多个事件一起到也只存一次，回来后等玩家继续。
+    let away = false;
+    const hide = () => { if (away) return; away = true; this.skipPace = true; this.state.flushNow(); this.pause(true); };
+    const show = () => { if (!away || document.hidden) return; away = false; this.due = 0; this.last = performance.now(); this.skipPace = true; this.engine.resetPace(); if (this.name === 'street' && !this.switching) this.state.pull(); };
+    document.addEventListener('visibilitychange', () => document.hidden ? hide() : show());
+    document.addEventListener('freeze', hide); document.addEventListener('resume', show);
+    addEventListener('pagehide', hide); addEventListener('pageshow', show);
     // 焦点跑到 iframe 外：键盘已失灵而倒计时还在走，自动暂停。触屏没有焦点问题；测试驱动（debug）不受影响
     addEventListener('blur', () => { if (debug || this.input.touch) return; this._away = true; this.pause(true); });
     for (const ev of ['focus', 'pointerdown', 'keydown']) addEventListener(ev, () => { this._away = false; }, true);
@@ -239,13 +246,22 @@ class Game {
     this.audio.update?.(dt);
   }
   frame(t) {
-    requestAnimationFrame((x) => this.frame(x));
-    if (prefs.cap) { const gap = 1000 / prefs.cap; if (t < (this.due || 0) - 2) return; this.due = Math.max((this.due || t) + gap, t - gap); } // 设置里的帧率上限：没到点就跳过这一帧
+    requestAnimationFrame(this.tick);
+    if (document.hidden || this.frozen) return;
+    const E = this.engine, due = nextFrame(t, this.due, E.limit);
+    if (!due) return; this.due = due;
     const real = (t - this.last) / 1000;
     this.last = t;
-    if (this.frozen) return;
+    const start = performance.now();
     this.step(Math.min(0.05, Math.max(0.001, real)));
-    if (this.cur && !this.warming && !Q.has('norender')) this.engine.render(this.cur.scene, this.cur.camera, Math.min(0.25, real));
+    if (this.cur && !this.warming && !Q.has('norender')) {
+      const i = E.renderer.info; i.autoReset = false; i.reset(); E.render(this.cur.scene, this.cur.camera, Math.min(0.25, real)); i.autoReset = true;
+      if (!this.switching && !this.paused && !this.skipPace) {
+        const cpu = performance.now() - start; this.log.frame(real, cpu, E, this.audio); E._adapt(real, cpu);
+        if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧`, `${E.fps || '…'} fps`); }
+      }
+      this.skipPace = false;
+    }
     this._sv = (this._sv || 0) + real;
     if (this._sv > 15) { this._sv = 0; if (this.name === 'street') this.state.save(); }
   }

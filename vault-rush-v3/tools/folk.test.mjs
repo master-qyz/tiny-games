@@ -147,6 +147,15 @@ test('换装只清主角，街上的人和照片都用完才释放旧几何', as
   crowd.take(0, 0, 'player'); assert.equal(crowd.near[0].m.geometry, geoOf('player')); crowd.dispose(); dropNear(); assert.equal(gone, 1);
 });
 
+test('杂货店换回二级，陈伯三级的装束不会留在细模型缓存里', async () => {
+  const { geoOf, dressKeepers, dropNear } = await from('people/looks.js'), { Solo } = await from('people/doll.js'), d = fresh(1);
+  dropNear(); d.street.shops.grocer = 3; const photo = new Solo('chen+3'), held = geoOf('chen+3#newspaper'), other = geoOf('wang');
+  let gone = 0; for (const g of [held, photo.mesh.geometry]) g.addEventListener('dispose', () => gone++);
+  dressKeepers(d); assert.equal(gone, 0); d.street.shops.grocer = 2; dressKeepers(d);
+  assert.equal(gone, 1); assert.equal(geoOf('chen+3', 1, true), null); assert.equal(geoOf('wang'), other);
+  photo.dispose(); assert.equal(gone, 2); dropNear();
+});
+
 test('细模型缓存满了，正在拍照的街坊还能接着用原来那份', async () => {
   const { geoOf, dropNear } = await from('people/looks.js'), { Solo } = await from('people/doll.js');
   dropNear(); const shot = new Solo('wang'), g = shot.mesh.geometry, idle = geoOf('chen'); let gone = 0, freed = 0;

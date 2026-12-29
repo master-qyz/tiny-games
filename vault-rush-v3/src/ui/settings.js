@@ -11,6 +11,7 @@ import { stats } from '../game/stats.js';
 import { L, Z, LANG, setLang } from '../i18n.js';
 import { icon } from './icons.js';
 import { slider, segment } from './widgets.js';
+import { logButton } from './performance.js';
 import { fullButton } from './fullscreen.js';
 
 /** 通用二次确认，默认停在“取消”上。返回 Promise<boolean> */
@@ -117,7 +118,7 @@ async function askQuit(ctx) { ctx.audio.play('click'); if (await confirmBox(ctx,
 export function openSettings(ctx) {
   const { ui, audio, input, game } = ctx, box = h('div'), run = !!game.paused; audio.play('open');
   const draw = () => fill(box, h('div.sets', rows(ctx).filter(Boolean)), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
-    run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')));
+    run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')), logButton(ctx));
   // 手柄切到鼠标时选项没变，别在按下和抬起之间把鼠标底下的按钮换掉。
   let touch = input.touch, pad = input.pad.on; const change = () => { if (touch !== input.touch || pad !== input.pad.on) { touch = input.touch; pad = input.pad.on; draw(); } };
   draw(); ctx.settingsDraw = draw; input.watch.add(change);

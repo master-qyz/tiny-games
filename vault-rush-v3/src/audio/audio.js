@@ -4,9 +4,9 @@
 //   配乐 → 暂停低通 → 闪避 → musicBus ┴→ 压限 → 软削波 → 输出
 import { makeRng, clamp } from '../core/util.js';
 import { SFX, SFX_NAMES, BLOCKS, renderVariant } from './sfx.js';
-import { LOOPS, LOOP_NAMES, LOOP_BLOCKS, LoopVoice, loopBuffers, loopReady, putLoop } from './loops.js';
+import { LOOPS, LOOP_NAMES, LOOP_BLOCKS, LoopVoice, loopBuffers, loopReady, putLoop, dropLoop } from './loops.js';
 import { Music, TRACK_NAMES, samplesOf, warm, isWarm } from './music.js';
-import { toBuffer, track, VOICES, LAZY, putSample } from './synth.js';
+import { toBuffer, track, sweep, VOICES, LAZY, putSample } from './synth.js';
 import { SR } from './dsp.js';
 import SynthWorker from './worker.js?worker&inline';
 
@@ -35,7 +35,8 @@ function clipCurve() {
 
 /** 搭好整套总线。实时与离线渲染共用 */
 export function buildGraph(ctx) {
-  const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  let nodes = 5; // 压限、软削波、混响和两只滤波器，另外数增益节点
+  const G = (v = 1) => { nodes++; const g = ctx.createGain(); g.gain.value = v; return g; };
   const mix = G(0.9), comp = ctx.createDynamicsCompressor(), post = G(0.4), clip = ctx.createWaveShaper(), conv = ctx.createConvolver();
   comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
   clip.curve = clipCurve();
@@ -50,7 +51,7 @@ export function buildGraph(ctx) {
   const dry = [G(), G(), G()]; // 三档混响入口
   dry.forEach((d, i) => { d.connect(sfx); if (ROOM[i]) { const s = G(ROOM[i]); d.connect(s).connect(sfxSend); } });
   const loopSend = G(); loopSend.connect(sfxSend);
-  return { ctx, mix, comp, post, clip, conv, sfx, loops, loopSend, sfxSend, music, duck, pause, tone, musicSend, dry };
+  return { ctx, nodes, mix, comp, post, clip, conv, sfx, loops, loopSend, sfxSend, music, duck, pause, tone, musicSend, dry };
 }
 
 const sfxCache = new Map();
@@ -72,13 +73,13 @@ export function emitSfx(B, name, v, at, vol, rate, pan) {
   if (Math.abs(pan) > 0.02 && c.createStereoPanner) { p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); tail = g.connect(p); }
   tail.connect(B.dry[S.room]);
   src.start(at);
-  track(src, g, ...(p ? [p] : []));
+  track(src, at + src.buffer.duration / rate, g, ...(p ? [p] : []));
   return { src, g };
 }
 
 export class AudioMan {
   constructor(settings = { music: 0.6, sfx: 0.9 }) {
-    this.set = settings;
+    this.set = settings; this.rng = makeRng(4242);
     this.ctx = null; this.B = null; this.musicMan = null;
     /** 该响一声时叫一次 (名字, 音量)，冷却没到的不算，静音也照叫；onloop 循环声每次更新叫一次。震动跟着它们走，见 core/haptics.js 的 bind */
     this.onplay = this.onloop = null; this._mute = {}; // _mute：没声音可放的时候，各个名字上次该响是什么时候
@@ -120,8 +121,14 @@ export class AudioMan {
     for (const [n, [l, r]] of this._wantLoops) this.loop(n, l, { rate: r });
     this._wantLoops.clear();
     // 独立心跳驱动音序器：主循环掉帧、暂停、切场景都不断拍
-    this._timer = setInterval(() => this._pump(), 60);
+    this._timer = setInterval(() => { sweep(this.ctx); this._pump(); }, 60);
     if (navigator.webdriver) this._warmUp();
+  }
+  // 只在取样时加总，含交叉淡化中尚未收掉的旧曲和延迟播放的声部
+  get nodes() {
+    if (!this.B) return 0; let n = this.B.nodes + VOICES.nodes;
+    for (const p of [this.musicMan.cur, ...this.musicMan.old]) if (p) { n += p.nodes.length; for (const k in p.strips) { const s = p.strips[k]; n += s.nodes.length + !!s.lfo; } }
+    return n;
   }
   get running() { return !!this.ctx && (this.ctx.state === 'running' || performance.now() - this._resumeAt < 500); }
   _visible(on) {
@@ -141,15 +148,16 @@ export class AudioMan {
     L.last = at;
     while (L.live.length >= S.poly) { const o = L.live.shift(); o.g.gain.setTargetAtTime(0, now, 0.012); o.src.stop(now + 0.08); } // 让位给最新的
     if (VOICES.live > 90 && S.lv < -20) return; // 极端拥挤时丢弃小声音
-    L.v = S.n === 1 ? 0 : S.seq ? (L.v + 1) % S.n : (L.v + 1 + Math.floor(Math.random() * (S.n - 1))) % S.n;
+    L.v = S.n === 1 ? 0 : S.seq ? (L.v + 1) % S.n : (L.v + 1 + Math.floor(this.rng() * (S.n - 1))) % S.n;
     if (this._w && !sfxCache.get(name)?.[L.v]) { // 后台还没合成到这个变体：先用同名的其他变体；行动中宁可漏一声也不卡一下
       const alt = sfxCache.get(name)?.findIndex(Boolean) ?? -1;
       if (alt >= 0) L.v = alt; else if (this._playing) return;
     }
-    const k = clamp(rate, 0.25, 4) * (1 + (Math.random() - 0.5) * 2 * S.jit);
+    const k = clamp(rate, 0.25, 4) * (1 + (this.rng() - 0.5) * 2 * S.jit);
     const o = emitSfx(this.B, name, L.v, at, Math.min(1.6, vol) / (1 + 0.14 * L.live.length), k, pan);
     o.end = at + o.src.buffer.duration / k;
-    L.live = L.live.filter((x) => x.end > now); L.live.push(o);
+    L.live.push(o); const finish = o.src.onended;
+    o.src.onended = () => { finish(); const i = L.live.indexOf(o); if (i >= 0) L.live.splice(i, 1); }; // 不能等下一次放同名声音才松手
     this.onplay?.(name, vol);
     if (S.duck) { // 重要音效让配乐短暂让路
       const d = this.B.duck.gain, to = 1 - (1 - S.duck[0]) * Math.min(1, vol);
@@ -218,8 +226,7 @@ export class AudioMan {
   }
   _pump() {
     if (!this.ctx || this._hidden || this.ctx.state !== 'running') return;
-    this.musicMan.tick();
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime; if (t === this._lastTick) return; this._lastTick = t; this.musicMan.tick();
     for (const [n, v] of this._loops) if (v.zeroAt >= 0 && t - v.zeroAt > 0.8) { v.stop(t); this._loops.delete(n); }
   }
 
@@ -235,19 +242,26 @@ export class AudioMan {
     const at = SFX_NAMES.indexOf('cash'), esc = SFX_NAMES.indexOf('crash'), run = ['alarm', 'ck_bell', 'siren', 'skid', 'cartroll', 'cutting', 'drill', 'winch'];
     sfx(['click', 'hover', 'tab', 'open', 'close', 'whoosh', 'board']); mus('title');
     sfx(SFX_NAMES.slice(at, esc)); loops(run); mus('heist');
-    sfx(SFX_NAMES.slice(esc)); loops(LOOP_NAMES.filter((n) => !run.includes(n))); mus('escape');
+    sfx(SFX_NAMES.slice(esc).filter((n) => !BLOCKS.special.includes(n))); loops(LOOP_NAMES.filter((n) => !run.includes(n) && !LOOP_BLOCKS.special.includes(n))); mus('escape');
     const n = q.length; sfx(SFX_NAMES.slice(0, at)); mus('result'); mus('hub');
     for (let i = n; i < q.length; i++) q[i][3] = 1; // 基地与结算才用得到：主线程合成时不在行动中做
     this._q = q;
   }
   /** 插到最前面先合成。清单以前做完收工了，就再开一趟 */
-  _cut(q) { this._q.unshift(...q); this._trim(); if (this._w) this._w.postMessage(this._q); else if (this.ctx || !navigator.webdriver) this._warmUp(); }
+  _cut(q) { const seen = new Set(); this._q = q.concat(this._q).filter((j) => { const k = j.slice(0, 3).join(); if (seen.has(k)) return false; seen.add(k); return true; }); this._trim(); if (this._w) this._w.postMessage(this._q); else if (this.ctx || !navigator.webdriver) this._warmUp(); }
   /** 今晚要去哪儿就先备好哪儿的声音：今晚页一出现那张卡就叫。id 是地点 id，或者 'street' */
   warmPlace(id) {
+    // 开机不再合成所有特殊地点。回街先留着，下一单选了别处再放掉。正在淡出的声音由声源自己持有。
+    if (id !== 'street' && this._place !== PRE[id]) {
+      this._place = PRE[id]; this._q = this._q.filter(([, n]) => !this._stale(n));
+      for (const n of BLOCKS.special) if (this._stale(n)) { sfxCache.delete(n); delete this._lim[n]; }
+      for (const n of LOOP_BLOCKS.special) if (this._stale(n)) dropLoop(n);
+    }
     const want = id === 'street' ? ['street'] : PRE[id] ? ['bump', 'special', 'chase'] : ['bump', 'chase', 'kit', 'story', 'relic'], mine = (n) => !PRE[id] || !/^[a-z]{2}_/.test(n) || n.startsWith('ck_') || n.startsWith('bp_') || n.startsWith(PRE[id]), q = [];
     for (const b of want) { for (const n of BLOCKS[b]) if (mine(n)) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); for (const n of LOOP_BLOCKS[b] || []) if (mine(n)) q.push(['l', n]); }
     if (q.length) this._cut(q);
   }
+  _stale(n) { return (BLOCKS.special.includes(n) || LOOP_BLOCKS.special.includes(n)) && !n.startsWith(this._place); }
   /** 剔除已备好的，返回剩余数。一项 = [种类, 名字, 序号, 行动中用不到?] */
   _trim() { this._q = this._q.filter(([k, a, b]) => !(k === 's' ? sfxCache.get(a)?.[b] : k === 'l' ? loopReady(a) : isWarm(a, b))); return this._q.length; }
   _warmUp() {
@@ -263,7 +277,7 @@ export class AudioMan {
       w.onmessage = ({ data }) => {
         clearTimeout(dog);
         if (!data) { if (!this._trim()) { stop(); this._warming = false; } return; } // 清单做完，线程收工
-        const [k, a, b, x] = data;
+        const [k, a, b, x] = data; if (this._stale(a)) return;
         if (k === 's') { if (!sfxCache.get(a)?.[b]) putSfx(a, b, x); } else if (k === 'l') { if (!loopReady(a)) putLoop(a, x); } else if (!isWarm(a, b)) putSample(a, b, x);
       };
       w.postMessage(this._q);

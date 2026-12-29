@@ -140,7 +140,7 @@ export class Guards {
       else if (!air) pose = S.mods.first('drive', g, dt, d) || this._think(g, dt, d, this.base * g.speed * quick, live);
       if (g.state !== 'stun') for (let j = i + 1; j < this.list.length; j++) { const o = this.list[j], ex = o.x - g.x, ez = o.z - g.z, e = ex * ex + ez * ez; if (e < 0.72 && e > 1e-6) { const l = Math.sqrt(e), p = (0.85 - l) * 0.5; if (g.state !== 'sleep') { g.x -= (ex / l) * p; g.z -= (ez / l) * p; } if (o.state !== 'stun' && o.state !== 'sleep') { o.x += (ex / l) * p; o.z += (ez / l) * p; } } } // 互相推开
       const r = g.ch.root; r.position.set(g.x, g.y, g.z); r.rotation.y = g.yaw;
-      g.ch.animate(dt, { duty: g.state, elapsed: g.t, gaze: IDLE.has(g.state) ? 0 : Math.sin(Math.atan2(P.pos.x - g.x, P.pos.z - g.z) - g.yaw), speed: g.state === 'stun' || g.state === 'pin' ? 0 : Math.hypot(g.vx, g.vz), carry: 'none', action: pose?.action || 'none', stun: g.state === 'stun', scared: false, lean: pose?.lean || 0 });
+      if (S.poseDt !== 0) g.ch.animate(S.poseDt ?? dt, { duty: g.state, elapsed: g.t, gaze: IDLE.has(g.state) ? 0 : Math.sin(Math.atan2(P.pos.x - g.x, P.pos.z - g.z) - g.yaw), speed: g.state === 'stun' || g.state === 'pin' ? 0 : Math.hypot(g.vx, g.vz), carry: 'none', action: pose?.action || 'none', stun: g.state === 'stun', scared: false, lean: pose?.lean || 0 });
     }
   }
   _stunned(g, dt) {
@@ -201,7 +201,7 @@ export class Guards {
       if ((g.think -= dt) <= 0) { g.think = 0.5; if (!w.f || w.ver !== S.grid.ver) { w.ver = S.grid.ver; w.f = S.grid.distField(w.x, w.z, 0.42, w.f); } S.grid.steer(w.f, g.x, g.z, 0.38, _o, w); g.tx = _o.x; g.tz = _o.z; }
       moveAgent(S, g, g.tx, g.tz, v, dt); if (Math.hypot(g.x - w.x, g.z - w.z) < 0.7) { g.wi = (g.wi + 1) % g.way.length; g.wait = 1 + g.id; g.think = 0; } else if (Math.hypot(g.x - g.tx, g.z - g.tz) < 0.3) g.think = 0;
     }
-    F.range = g.blind > 0 ? 0 : S.vis(g); F.mesh.visible = F.range > 0.3; if (F.mesh.visible) F.update(S.grid, g.x, g.z, g.yaw);
+    F.range = g.blind > 0 ? 0 : S.vis(g); F.mesh.visible = F.range > 0.3; if (F.mesh.visible && S.poseDt !== 0) F.update(S.grid, g.x, g.z, g.yaw);
     const see = S.phase === 'play' && !P.grab && P.inv <= 0 && F.range > 0 && (F.sees(S.grid, g.x, g.z, g.yaw, P.pos.x, P.pos.z) || d < 1.3); g.see = g.see < 0 ? Math.min(0, g.see + dt) : clamp(g.see + (see ? dt : -dt), 0, 1); F.mat.color.setRGB(1, 0.84 - Math.max(0, g.see) * 1.6, 0.42 - Math.max(0, g.see));
     if (g.see > 0.32 + Math.min(d, 7) * 0.05) this.spot(g); // 越远反应越慢，给人闪开的机会
   }

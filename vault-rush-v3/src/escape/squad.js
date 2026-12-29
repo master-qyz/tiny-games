@@ -1,3 +1,4 @@
+import { fxRand } from '../core/util.js';
 // 警车打配合：一次只使一招，使完歇几秒，不连着用同一招。每一招都先摆好位置、亮牌子，再动手，也都有解法：
 //   relay   轮流撞    左右各贴一辆，一左一右挨着撞过来         → 迎着撞回去，或者往没车的那边让
 //   pincer  前后夹击  一辆插到车头前面点刹，一辆咬住车尾往前顶 → 往旁边一让，两辆自己撞一起；开氮气顶飞前车
@@ -93,7 +94,7 @@ export class Squad {
       }
     } else if (p.duty === 'front') { // 插到前面：先在旁边超过去，再并进来；开打以后隔一会儿点一脚刹车
       this.fx = damp(this.fx, v.x, this.kind === 'cage' ? 2.6 : 1.3, dt); const past = p.s > v.s + 6.5; p.lunge = T ? (p.lunge + dt) % 1.9 : 0; const brake = T > 0.7 && p.lunge > 1.0 && p.lunge < 1.55;
-      p.ts = v.s + (!T ? 12 : brake ? 3.6 : this.kind === 'cage' ? 7 : 9); p.tx = past ? this.fx : v.x + p.side * 3.4; if (brake) { p.flash = 0.2; if (Math.random() < dt * 40) g.fx.emit('smoke', p.s - 1.8, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
+      p.ts = v.s + (!T ? 12 : brake ? 3.6 : this.kind === 'cage' ? 7 : 9); p.tx = past ? this.fx : v.x + p.side * 3.4; if (brake) { p.flash = 0.2; if (fxRand() < dt * 40) g.fx.emit('smoke', p.s - 1.8, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
     } else { p.lunge = T ? (p.lunge + dt) % 1.5 : 0; p.ts = v.s - v.hl - v.tail - p.hl - (p.lunge > 0.9 ? -0.6 : 1.5); p.tx = v.x; if (p.lunge > 0.9) p.flash = 0.2; }
     return true;
   }

@@ -178,7 +178,7 @@ export class Rig {
 
   // ---------------------------------------------------------------- 每帧
   quality() {
-    const t = this.tier, n = MAP[this.S.engine.quality]; for (const l of [this.sun, this.torch]) if (l) { if (l.castShadow) leanShadow(l, this.S.engine.renderer, l === this.torch ? (t > 1 ? 1024 : 512) : n); l.shadow.radius = t < 2 ? 1.6 : 2.4; }
+    const t = this.tier, n = this.S.engine.shadowMapSize || MAP[this.S.engine.quality]; for (const l of [this.sun, this.torch]) if (l) { if (l.castShadow && this.S.engine.cfg.shadow) leanShadow(l, this.S.engine.renderer, l === this.torch ? (t > 1 ? 1024 : 512) : n); l.shadow.radius = t < 2 ? 1.6 : 2.4; }
     if (this.beams) this.beams.visible = t > 0; if (this.motes) { this.motes.visible = t > 0; this.motes.geometry.setDrawRange(0, t > 1 ? 260 : 90); } if (this.level) { this.level.floor.quality(t); this.level.street.quality(t); this.level.ceiling.visible = !!this.S.engine.cfg.reflect; }
   }
   /** 镜面倒影里不画这些 */

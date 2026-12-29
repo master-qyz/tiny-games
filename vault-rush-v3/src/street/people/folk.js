@@ -12,7 +12,7 @@ import { outfit } from '../lampbook.js';
 import { ACTS, N, pose } from './acts.js';
 import { CROWN, NB, PALM, follow, solve } from './bones.js';
 import { Crowd, Solo } from './doll.js';
-import { dressPlayer, geoOf, specOf } from './looks.js';
+import { dressPlayer, dressed, dressKeepers, geoOf, specOf } from './looks.js';
 import { Paths } from './paths.js';
 import { Person } from './person.js';
 import { stepY } from '../plinth.js';
@@ -35,6 +35,7 @@ export class Folk {
    * list 可以直接给名单（老照片、庙会）；both 街刚亮了一档，长椅上两个人都得在
    */
   *cast(save, { last = save.street.snap, max = null, live = false, list = null, both = false } = {}) {
+    dressKeepers(save);
     this.save = save; if (dressPlayer(outfit(save))) for (const n of this.doll.near) if (n.key.startsWith('player')) n.key = ''; /* 装备换了：近身那几个名额里记着的旧样子作废，不然街上还穿着旧的 */ const tier = clamp(save.street.tier || 1, 1, 5), cap = max ?? (this.low ? PHASES[tier - 1].low : null), E = list || cast(save, last, cap, { both }), ground = onGround(save); this.paths.set(ground); this.men = E.filter((x) => !x.loop && !(x.y > 1) && Number.isFinite(x.x)).map((x) => [x.x, x.z]);
     const keep = new Map(this.people.filter((p) => !p.gone).map((p) => [p.id, p])), next = [], late = []; for (const e of E) {
       const key = this.keyOf(e, save), old = keep.get(e.id); if (old) { keep.delete(e.id); const same = old.e.act === e.act && hyp((old.e.x ?? 0) - (e.x ?? 0), (old.e.z ?? 0) - (e.z ?? 0)) < .05; old.key = key; old.spec = specOf(key); old.assign(e); this.route(old); next.push(old); if (!live) old.put(); else if (!same) late.push([old, false]); continue; }
@@ -47,7 +48,7 @@ export class Folk {
     this.update(0); this.pose(1);
   }
   /** 外形键：店升到三级的店主换小东西，手里拿着今晚这个动作要用的 */
-  keyOf(e, save) { const shop = Object.keys(SHOP_AT).find((id) => SHOP_AT[id].who === e.look), up = shop ? save.street.shops[shop] === 3 : e.look === 'bean' && save.story.ended, held = e.hold ?? ACTS[e.act]?.hold; return e.look + (up ? '+3' : '') + (held ? '#' + held : ''); }
+  keyOf(e, save) { const held = e.hold ?? ACTS[e.act]?.hold; return e.look + (dressed(e.look, save) ? '+3' : '') + (held ? '#' + held : ''); }
   /** 给走来走去的人找好一圈路：靠右走，绕开站着的人 */
   route(p) { const e = p.e; if (!e.loop) return; const loop = this.paths.loop(e.loop, this.men, e.back); loop.ids = e.back ? [...e.loop].reverse() : e.loop; p.follow(loop, e.at ?? .1); }
 

@@ -3,7 +3,7 @@
 // 平时两样同时发生；抱起镇店货会提前拉铃，那时 alarm 先真，钟照走，走完 out 才真——加价和星级只认 out。
 // 道具、地点、老物件、追逐全是插件：钩子表和一帧的先后见 mods.js，装哪些见 modlist.js。这里只管走钟、拉铃、算响声、进出场。
 import * as THREE from 'three';
-import { disposeTree } from '../core/engine.js';
+import { breathe, disposeTree } from '../core/engine.js';
 import { cullBeforeRender } from '../core/cull.js';
 import { trimShadows } from './pool.js';
 import { ToyBatch } from './batch.js';
@@ -12,6 +12,7 @@ import { Bus, clamp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { fontsFor } from '../core/fonts.js';
 import { LOOT } from '../data/loot.js';
+import { PACE } from '../data/tune/quality.js';
 import { FEEL, TIME } from '../data/tune/heist.js';
 import { NOISE } from '../data/tune/kit.js';
 import { L, Z, plural } from '../i18n.js';
@@ -61,19 +62,24 @@ export class HeistScene {
     initMaterials(this.engine);
     await fontsFor([run.place.name, run.kit.name || '', L('装车上营业中押运位', 'LOAD HERE OPEN ARMORED'), Z('装车上营业中0123456789'), ...words(run)]); // 画在贴图上的字；取不到也照样开场
     const pal = run.place.pal, scene = (this.scene = new THREE.Scene());
-    this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false; this._t0 = null;
+    this.run = run; this.t = 0; this.paint = this.hudTime = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false; this._t0 = null;
     this.bus = new Bus(); this.mult = new Mult(); this.rng = makeRng((run.seed ^ 0x5eed) >>> 0); this.take = new Take(this); this.out = false; this.quiet = 0; this.areas = null; this.clockTalk = true; this.warm = []; this._n = {};
     scene.background = new THREE.Color(mix(pal.bg, '#1a0f0c', 0.08)); scene.fog = new THREE.Fog(scene.background, 48, 96);
     const dark = false; this.dark = dark; /* 停电那晚的画面，等突发插件来开 */ this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
     this.light = new Rig(this, dark ? darkLook(lookOf(run)) : lookOf(run));
     const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
-    this.items = new Items(this); this.level = new Level(this, compose(MAPS[run.map], run.hand)); /* 今晚的牌落到地图上 */ this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
+    await breathe();
+    this.items = new Items(this); this.level = new Level(this, compose(MAPS[run.map], run.hand)); /* 今晚的牌落到地图上 */ await this.level.build(); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
+    await breathe();
     this.interact = new Interact(this); this.van = new VanDock(this); if (!run.place.wet) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
     this.player = new Player(this); this.carry = new Carry(this); this.heavy = new Heavy(this); this.crack = new Crack(this); this.haz = new Hazards(this);
+    await breathe();
     this.guards = new Guards(this); this.crew = new Crew(this); this.cam = new CamRig(this); this.camera = this.cam.cam;
     this.door = new FrontDoor(this); this.people = new People(this); rf.hide.push(this.door.root); // 正门、银行里的人（倒影里不画门的残骸）
+    await breathe();
     install(this, this.debug); this.mods.call('build'); this._listen(); // 插件：构造 → build，都赶在剔除、合批、预编译之前
     const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); }); trimShadows(scene, this.camera, this.light);
+    await breathe();
     this.hud = new Hud(this); this.mods.call('hud', this.hud.root); this.tut = new Tutorial(this);
     this._door();
     this.input.setLayout('heist', { action: [L('动作', 'Use'), 'gloves'], throw: null, tool: null });
@@ -194,6 +200,9 @@ export class HeistScene {
     if (this._peek) { for (const [o, v, c] of this._peek) { o.visible = v; o.frustumCulled = c; } this._peek = null; }
     if (this.hs > 0) { this.hs -= rawDt; dt *= 0.05; }
     if (this.phase === 'intro') dt *= this.show.rate();
+    // 碰撞、输入和视线每步照走。触屏只给旁人骨骼、光锥外观和面板限频，攒足时间再推进。
+    this.paint += dt; this.hudTime += rawDt; const full = !this.engine.coarse || this.phase !== 'play' || this.hudTime >= PACE.hud || this.t === 0 || this.crack.lock;
+    this.poseDt = full ? this.paint : 0;
     this.t += dt; const P = this.player, inp = this.input, live = this.phase !== 'intro'; this.show.update(dt, rawDt);
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
     if (this.phase === 'play' && inp.btn('tool').pressed) { if (this.mods.first('tool')) this.bus.emit('tool', this.run.kit.tool); else this.haz.tool(); }
@@ -201,7 +210,7 @@ export class HeistScene {
     this.interact.update(dt); this.carry.update(dt); this.crack.update(dt); this.heavy.update(dt); this.haz.update(dt); this.guards.update(dt); if (live) this.crew.update(dt); else this.show.veil(); this.door.update(dt); this.people.update(dt);
     if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 1.05) this.fx.emit('smoke', _v.set(r.x + (this.rng() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 1.1 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
     if (this.phase === 'busted') { this.bustT += rawDt; if (this.bustT > 2.1) { this._end(); return; } }
-    this.items.update(dt); this.level.update(dt); this.van.update(dt); this.fx.update(dt); this.cam.update(dt); this.tut.update(dt); this.hud.update(rawDt);
+    this.items.update(dt); this.level.update(dt); this.van.update(dt); this.fx.update(dt); this.cam.update(dt); this.tut.update(dt); if (full) { this.hud.update(this.hudTime); this.paint = this.hudTime = 0; }
     this.light.update(dt); this._sound();
   }
   /** 走钟。铃是提前拉响的话，钟照走到底：走完才开始加价、涨星 */
@@ -234,7 +243,7 @@ export class HeistScene {
   exit() { this.audio.stopLoops(); this.teardown(); this.input.setLayout(null); }
   teardown() {
     if (!this.run) return; this.phase = 'done'; this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); disposeTree(this.scene); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
-    for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'puddles']) this[k] = null;
+    for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'puddles', 'vanField']) this[k] = null;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); this.cam = this.hud = this._peek = null; // 旧场景整个松手：以前一直抱到下一单进门，几十兆画布和模型陪着老街白占
   }
 }

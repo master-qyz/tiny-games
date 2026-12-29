@@ -1,3 +1,4 @@
+import { PACE } from '../../data/tune/quality.js';
 // 断路追逐的画面与声音总管：规则（index.js）在正确的时刻叫一声，这里负责让人看懂、让人心跳。
 // 只读规则的状态，不改。布景在 stageArt.js，脚印在 paws.js，镇店货怎么摆在 prize.js，界面在 stageHud.js，声音在 stageSound.js。
 import * as THREE from 'three';
@@ -104,7 +105,8 @@ export class ChaseStage {
   lateTick() { this.prize.update(); }
   update(dt) {
     const S = this.S, C = this.C, live = C.phase === 'run' && S.phase === 'play'; this.clock += dt; this._dive(); if (this.clock - this.hitT < 0.35 && !S.player.hidden) S.player.ch.root.visible = true; /* 挨那一下也先不闪，撞击要看得清 */ this.since = C.since; const c = S.camera; this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
-    for (const w of this.wins) w.update(dt, this._sees(w.sph)); for (const g of this.gates) if (!g.lamp) g.idle(this.clock); this.plates.update(dt, this.mode === 'run' && (C.carrying || C.leaped)); if (!this.mode || this.mode === 'wait') return; this.t += dt; const t = this.t, P = S.player.pos;
+    const flutter = !S.engine.coarse || this.clock >= (this.nextCloth || 0); if (flutter) this.nextCloth = this.clock + PACE.cloth;
+    for (const w of this.wins) w.update(dt, (w.t >= 0 || flutter) && this._sees(w.sph)); for (const g of this.gates) if (!g.lamp) g.idle(this.clock); this.plates.update(dt, this.mode === 'run' && (C.carrying || C.leaped)); if (!this.mode || this.mode === 'wait') return; this.t += dt; const t = this.t, P = S.player.pos;
     if (this.mode === 'hush') { S.engine.pulse('gray', 0.42); S.engine.pulse('vignette', 0.5); return; }
     if (live) { const u = clamp((t - CAM.hold) / (CAM.back - CAM.hold), 0, 1); this._cam(CAM.peak + (CAM.rest - CAM.peak) * (1 - (1 - u) ** 2.2)); }
     for (const id in this.gate) { const g = this.gate[id], o = g.o; if (g.update(dt, this.clock)) this._impact(id); else if (g.t > 0 && !g.hit && this._close(o) > 0.2) for (const s of [-1, 1]) this._puff('spark', o.x + s * (o.w / 2 - 0.05) * Math.cos(g.root.rotation.y), g.bar.position.y + 0.3, o.z - s * (o.w / 2 - 0.05) * Math.sin(g.root.rotation.y), 1, 1.2, 0.8, 0.15, 0.35, 0.1, -s * 0.8, 0.8); }

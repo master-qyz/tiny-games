@@ -1,3 +1,4 @@
+import { fxRand } from '../core/util.js';
 // 民用车流：跟车、留距、变道找空当、遇堵排队；路口横穿的大车前面两头都会停下来让路。擦车与碰撞判定也在这里
 import * as THREE from 'three';
 import { createTraffic } from '../art/vehicles.js';
@@ -95,7 +96,7 @@ export class Traffic {
     const v = c.vx * dir; c.vx = dir * (v < want ? Math.min(want, v + (c.tail ? 17 : 9) * dt) : Math.max(want, v - 12 * dt));
     c.vs *= Math.exp(-2.4 * dt); c.spin *= Math.exp(-2.6 * dt); c.yaw += c.spin * dt; const y0 = (dir * Math.PI) / 2; c.yaw = damp(c.yaw, y0, 0.7, dt);
     c.x += c.vx * dt; c.s += c.vs * dt; c.lean = damp(c.lean, -c.vs * 0.012 * dir, 6, dt);
-    if (Math.abs(c.vs) > 2 && Math.random() < dt * 30) g.fx.emit('smoke', c.s, c.x - dir * 3, 0.2, 1, { drag: 0.1, size: 0.8, up: 0.8, color: '#eadfd0' }); // 粒子
+    if (Math.abs(c.vs) > 2 && fxRand() < dt * 30) g.fx.emit('smoke', c.s, c.x - dir * 3, 0.2, 1, { drag: 0.1, size: 0.8, up: 0.8, color: '#eadfd0' }); // 粒子
     g.fx.glow('warm', c.s, c.x + dir * (c.hl + 4.5), 4.6, y0, 1.9); // 车灯先照进路口
   }
 
@@ -125,7 +126,7 @@ export class Traffic {
 
   /** 停在路上不动的：车祸、抛锚的大巴、大场面里排着的那一串。编排表里的 stay 进入视野时叫 stage */
   stage(it) { const t = this.types[it.t ?? 0]; if (!this.g.solid.free(null, it.s, it.x, t.hw * 0.8, t.hl * 0.7, t.hl * 0.7)) return; this.add({ t, s: it.s, x: it.x, yaw: it.yaw || 0, stay: true, tag: it.tag, pile: !!it.pile, smoke: !!it.smoke }); }
-  _stay(c, dt) { c.v = 0; c.vx = damp(c.vx, 0, 2.4, dt); c.x += c.vx * dt; c.vs = damp(c.vs, 0, 2.2, dt); c.s += c.vs * dt; c.spin = damp(c.spin, 0, 2.6, dt); c.yaw += c.spin * dt; c.lean = c.pitch = 0; if (c.smoke && Math.random() < dt * 14) this.g.fx.emit('smoke', c.s + Math.cos(c.yaw) * c.hl * 0.8, c.x + Math.sin(c.yaw) * c.hl * 0.8, 1, 1, { drag: 0.05, size: 0.9, up: 2.4, life: 1.6, color: '#6a5a54' }); } // 粒子
+  _stay(c, dt) { c.v = 0; c.vx = damp(c.vx, 0, 2.4, dt); c.x += c.vx * dt; c.vs = damp(c.vs, 0, 2.2, dt); c.s += c.vs * dt; c.spin = damp(c.spin, 0, 2.6, dt); c.yaw += c.spin * dt; c.lean = c.pitch = 0; if (c.smoke && fxRand() < dt * 14) this.g.fx.emit('smoke', c.s + Math.cos(c.yaw) * c.hl * 0.8, c.x + Math.sin(c.yaw) * c.hl * 0.8, 1, 1, { drag: 0.05, size: 0.9, up: 2.4, life: 1.6, color: '#6a5a54' }); } // 粒子
 
   // ---------- 开车 ----------
   _drive(c, dt) {
@@ -140,7 +141,7 @@ export class Traffic {
       if (cor && dir > 0 && c.lane !== g.R.oncoming) { if (S.free(c, c.s, this.laneX(g.R.oncoming, c.s), c.hw + 0.3, c.hl + 6, c.hl + 4)) c.lane = g.R.oncoming; // 往里并，把外侧让出来
         else if (!Z.bus && d < 44) { c.run = Z; lim = Math.max(20, c.v0 * 1.3); continue; } // 里道有车并不进去：趁大车没到先冲过去
         else { room -= 15; if (room < 9) tx = w - 0.5; } } // 来不及就慢一步，排到里道那辆后面去
-      lim = Math.min(lim, Math.sqrt(13 * Math.max(0, room))); if (room < 34 && v > 7 && Z.horns < 2 && gap > 0 && gap < 110 && this.hornT <= 0) { Z.horns++; this.hornT = 0.5; g.audio.play('horn', { vol: 0.35, pan: clamp(c.x * 0.1, -0.7, 0.7), rate: 0.9 + Math.random() * 0.25 }); } // 喇叭音高，和粒子一样不影响玩法
+      lim = Math.min(lim, Math.sqrt(13 * Math.max(0, room))); if (room < 34 && v > 7 && Z.horns < 2 && gap > 0 && gap < 110 && this.hornT <= 0) { Z.horns++; this.hornT = 0.5; g.audio.play('horn', { vol: 0.35, pan: clamp(c.x * 0.1, -0.7, 0.7), rate: 0.9 + fxRand() * 0.25 }); } // 喇叭音高，和粒子一样不影响玩法
     }
     if (c.act) { if (c.aX !== null) tx = c.aX; if (c.aV !== null && c.aV < lim) { lim = c.aV; dec = 17; } } // 路上的活物（beats.js）：急刹、抢道、逆行、掉货
     // 跟车：和前面那辆保持车距，它停我也停；前面是死的就找空当绕
@@ -152,30 +153,30 @@ export class Traffic {
     if (c.daze) { lim = Math.min(lim, v * 0.6); dec = 11; }
     c.v = v < lim ? Math.min(lim, v + (c.run ? 9 : 4.5) * dt) : Math.max(lim, v - dec * dt); if (c.v < 0.15 && lim < 0.3) c.v = 0;
     c.braking = damp(c.braking, clamp((v - c.v) / Math.max(dt, 1e-3) / 14, -0.4, 1), 9, dt); c.pitch = -c.braking * 0.045; // 急刹点头
-    if (c.braking > 0.75 && gap > -5 && gap < 90 && Math.random() < dt * 24) g.fx.emit('smoke', c.s - dir * c.hl * 0.7, c.x, 0.2, 1, { drag: 0.15, size: 0.7, up: 0.6, life: 0.7, color: '#eadfd0' }); // 粒子
+    if (c.braking > 0.75 && gap > -5 && gap < 90 && fxRand() < dt * 24) g.fx.emit('smoke', c.s - dir * c.hl * 0.7, c.x, 0.2, 1, { drag: 0.15, size: 0.7, up: 0.6, life: 0.7, color: '#eadfd0' }); // 粒子
     // 突然变道：先打灯半秒，旁边真有空才并过去
     if (c.change && gap < c.change + van.v * 0.55 && gap > 12) {
       if (!c.blink) { c.blink = 0.01; const o = c.lane + (c.lane > g.R.oncoming && (c.lane === g.R.lanes - 1 || g.rng.chance(0.5)) ? -1 : 1); c.to = clamp(o, g.R.oncoming, g.R.lanes - 1); }
       c.blink += dt; if (c.blink > 0.55) { if (S.free(c, c.s, this.laneX(c.to, c.s), c.hw + 0.25, c.hl + 5, c.hl + 5)) c.lane = c.to; c.change = 0; }
     }
     // 对向车遇到贴脸的面包车会微微避让并按喇叭
-    if (dir < 0 && !c.honk && gap < 55 && gap > 0 && Math.abs(c.x - van.x) < 2.4) { c.honk = true; g.audio.play('horn', { vol: 0.7, pan: clamp((c.x - van.x) * 0.2, -0.8, 0.8), rate: 0.9 + Math.random() * 0.2 }); c.tx = c.x - Math.sign(van.x - c.x || 1) * 0.8; } // 音高，和粒子一样不影响玩法
+    if (dir < 0 && !c.honk && gap < 55 && gap > 0 && Math.abs(c.x - van.x) < 2.4) { c.honk = true; g.audio.play('horn', { vol: 0.7, pan: clamp((c.x - van.x) * 0.2, -0.8, 0.8), rate: 0.9 + fxRand() * 0.2 }); c.tx = c.x - Math.sign(van.x - c.x || 1) * 0.8; } // 音高，和粒子一样不影响玩法
     const cap = Math.min(4.2, 0.1 + c.v * 0.42); let want = c.daze ? c.vx * 0.9 : clamp((tx - c.x) * 1.7, -cap, cap); if (Math.abs(want) > 0.15 && S.beside(c, Math.sign(want), 0.35)) want = 0; // 停着的车不会横着滑；旁边有车就先不并
     c.vx = damp(c.vx, want, 6, dt); c.x += c.vx * dt; c.s += c.v * dir * dt; c.spin *= Math.exp(-4 * dt); if (c.daze) c.off = damp(c.off || 0, c.spin * 0.25, 8, dt); else c.off = damp(c.off || 0, 0, 5, dt);
     c.yaw = (dir > 0 ? 0 : Math.PI) + clamp(c.vx / Math.max(7, c.v), -0.5, 0.5) * dir + c.off; c.lean = clamp(-c.vx * 0.012, -0.05, 0.05);
     if (c.blink && c.change === 0) c.blink = 0;
-    if (c.blink && Math.floor(c.blink * 9) & 1 && Math.random() < 0.5) g.fx.emit('spark', c.s - c.t.hl, c.x + Math.sign(c.to - c.lane) * c.t.hw, 0.8, 1, { drag: 0.45, size: 0.16, life: 0.12, up: 0, gravity: 0, speed: 0, color: '#ffae2a' }); // 粒子
+    if (c.blink && Math.floor(c.blink * 9) & 1 && fxRand() < 0.5) g.fx.emit('spark', c.s - c.t.hl, c.x + Math.sign(c.to - c.lane) * c.t.hw, 0.8, 1, { drag: 0.45, size: 0.16, life: 0.12, up: 0, gravity: 0, speed: 0, color: '#ffae2a' }); // 粒子
   }
   /** 前面堵死了：同向的邻道有空就绕，没有就老实排队按喇叭 */
   _around(c, room) {
     const g = this.g, lo = this.lo(c.dir), hi = this.hi(c.dir); c.wait = 0.5; const fore = c.hl + Math.min(30, room + 8), back = c.hl + 7, up = c.dir > 0;
     for (const k of up ? [-1, 1] : [1, -1]) { const to = c.lane + k; if (to < lo || to > hi) continue; if (g.solid.free(c, c.s, this.laneX(to, c.s), c.hw + 0.3, up ? back : fore, up ? fore : back)) { c.lane = to; c.tx = null; c.wait = 1.4; return; } }
-    if (!c.honk && c.s > g.van.s && c.s < g.van.s + 90 && this.hornT <= 0) { c.honk = true; this.hornT = 0.9; g.audio.play('horn', { vol: 0.3, pan: clamp(c.x * 0.1, -0.7, 0.7), rate: 1 + Math.random() * 0.2 }); } // 音高，和粒子一样不影响玩法
+    if (!c.honk && c.s > g.van.s && c.s < g.van.s + 90 && this.hornT <= 0) { c.honk = true; this.hornT = 0.9; g.audio.play('horn', { vol: 0.3, pan: clamp(c.x * 0.1, -0.7, 0.7), rate: 1 + fxRand() * 0.2 }); } // 音高，和粒子一样不影响玩法
   }
   _wreck(c, dt) {
     const g = this.g, imp = c.tumble(dt);
     if (imp > 3) { g.fx.emit('spark', c.s, c.x, 0.3, 8, { drag: 0.6, speed: 6 }); g.fx.emit('dust', c.s, c.x, 0.2, 4, { drag: 0.4, speed: 3, size: 0.7 }); g.audio.play('hit', { vol: clamp(imp * 0.05, 0.15, 0.5) * clamp(1 - Math.abs(c.s - g.van.s) / 90, 0.1, 1) }); }
-    if (!c.still && c.hull.y0 < 0.3 && Math.random() < dt * 26) g.fx.emit('spark', c.s, c.x, 0.15, 1, { drag: 0.6, speed: 3 }); if (c.wt < 5 && Math.random() < dt * 9) g.fx.emit('smoke', c.s, c.x, c.hull.y1, 1, { drag: 0.1, size: 0.7, up: 2 }); // 粒子
+    if (!c.still && c.hull.y0 < 0.3 && fxRand() < dt * 26) g.fx.emit('spark', c.s, c.x, 0.15, 1, { drag: 0.6, speed: 3 }); if (c.wt < 5 && fxRand() < dt * 9) g.fx.emit('smoke', c.s, c.x, c.hull.y1, 1, { drag: 0.1, size: 0.7, up: 2 }); // 粒子
   }
   /** 把一辆好好的车撞翻：速度给定，往 sd 一侧滚 */
   fling(c, vs, vx, vy, sd) { if (c.wreck) return; const r = this.g.rng(); c.near = true; c.toss(vs, vx, vy / Math.sqrt(Math.max(1, c.mass * 0.6)), sd * (3 + r * 3.4) / Math.sqrt(c.mass), 1.5 + r * 2.5, sd * (1 + r * 2)); c.hit = 0.35; }

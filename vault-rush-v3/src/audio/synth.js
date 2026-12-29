@@ -318,10 +318,22 @@ export const putSample = (name, k, x) => { bufs.set(name + ':' + k, toBuffer(x))
 export const LAZY = { on: false };
 
 // ---------- 演奏 ----------
-export const VOICES = { live: 0 }; // 活跃声部计数，测试泄漏用
-export function track(src, ...nodes) {
-  VOICES.live++;
-  src.onended = () => { VOICES.live--; src.onended = null; src.disconnect(); for (const n of nodes) n.disconnect(); };
+export const VOICES = { live: 0, nodes: 0 }; // 活跃声部计数，测试泄漏用
+// 有些声源断开输出后，浏览器会在 ended 事件送达前就收走包装对象。按声音自己的时钟兜底，后台挂起不误杀。
+const pending = new WeakMap();
+export function untilEnd(src, end, close) {
+  const ctx = src.context;
+  let playing = pending.get(ctx); if (!playing) pending.set(ctx, playing = new Map());
+  playing.set(src, end);
+  src.onended = () => { if (!playing.delete(src)) return; src.onended = null; close(); };
+}
+export function sweep(ctx) {
+  const list = pending.get(ctx); if (!list) return;
+  const now = ctx.currentTime; for (const [src, end] of list) if (now > end) src.onended?.();
+}
+export function track(src, end, ...nodes) {
+  VOICES.live++; VOICES.nodes += nodes.length + 1;
+  untilEnd(src, end, () => { VOICES.live--; VOICES.nodes -= nodes.length + 1; src.disconnect(); for (const n of nodes) n.disconnect(); });
 }
 
 /** 演奏一个音。dur 秒，vel 0~1；midi 可为小数 */
@@ -336,7 +348,7 @@ export function playNote(ctx, dest, name, t, midi, dur, vel, opt) {
   src.connect(g).connect(dest);
   src.start(t);
   if (dur < natural) { g.gain.setValueAtTime(vel, t + dur); g.gain.setTargetAtTime(0, t + dur, I.rel); src.stop(t + dur + I.rel * 7); }
-  track(src, g);
+  track(src, t + Math.min(natural, dur + I.rel * 7), g);
 }
 export function playDrum(ctx, dest, name, t, vel, i = 0, rate = 1) {
   const D = DRUM[name]; if (LAZY.on && !isWarm(name, i % D.n)) return;
@@ -346,7 +358,7 @@ export function playDrum(ctx, dest, name, t, vel, i = 0, rate = 1) {
   g.gain.value = vel;
   src.connect(g).connect(dest);
   src.start(t);
-  track(src, g);
+  track(src, t + src.buffer.duration / rate, g);
 }
 
 let breath = null;
@@ -382,5 +394,5 @@ function whistle(ctx, dest, t, midi, dur, vel, from) {
   const stop = end + 0.25;
   o.start(t); lfo.start(t); n.start(t, (midi * 0.37) % 1);
   o.stop(stop); lfo.stop(stop); n.stop(stop);
-  track(o, g, lfo, ld, n, bp, ng);
+  track(o, stop, g, lfo, ld, n, bp, ng);
 }

@@ -21,16 +21,19 @@ export class Fan {
   }
   update(grid, x, z, yaw, y = 0.04) {
     const P = this.pos; P[0] = x; P[1] = y; P[2] = z;
-    for (let i = 0; i <= this.rays; i++) { const a = yaw - this.half + (2 * this.half * i) / this.rays, d = cast(grid, x, z, Math.sin(a), Math.cos(a), this.range), k = (i + 1) * 3; P[k] = x + Math.sin(a) * d; P[k + 1] = y; P[k + 2] = z + Math.cos(a) * d; }
+    // 先按整束光的范围筛一次。射线之间复用列表，门和推车移动后下次照样重新筛。
+    const near = this.near ||= []; near.length = 0;
+    for (const s of grid.solids) if (s.on && !(s.h < 1.2) && s.x0 <= x + this.range && s.x1 >= x - this.range && s.z0 <= z + this.range && s.z1 >= z - this.range) near.push(s);
+    for (let i = 0; i <= this.rays; i++) { const a = yaw - this.half + (2 * this.half * i) / this.rays, dx = Math.sin(a), dz = Math.cos(a), d = cast(near, x, z, dx, dz, this.range), k = (i + 1) * 3; P[k] = x + dx * d; P[k + 1] = y; P[k + 2] = z + dz * d; }
     this.geo.attributes.position.needsUpdate = true;
   }
   sees(grid, x, z, yaw, px, pz) { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); return d < this.range + 0.2 && Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < this.half + 0.25 / Math.max(1, d) && grid.los(x, z, px, pz, 0.02, { h: 1.2 }); }
 }
-function cast(grid, x, z, dx, dz, max) {
+function cast(near, x, z, dx, dz, max) {
   let t = max;
-  for (const s of grid.solids) {
-    if (!s.on || s.h < 1.2) continue; let t0 = 0, t1 = t, ok = true;
-    for (let k = 0; k < 2 && ok; k++) { const o = k ? z : x, d = k ? dz : dx, lo = k ? s.z0 : s.x0, hi = k ? s.z1 : s.x1; if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) ok = false; } else { let a = (lo - o) / d, b = (hi - o) / d; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) ok = false; } }
+  for (const s of near) {
+    let t0 = 0, t1 = t, ok = true;
+    for (let k = 0; k < 2 && ok; k++) { const o = k ? z : x, d = k ? dz : dx, lo = k ? s.z0 : s.x0, hi = k ? s.z1 : s.x1; if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) ok = false; } else { let a = (lo - o) / d, b = (hi - o) / d; if (a > b) { const v = a; a = b; b = v; } t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) ok = false; } }
     if (ok && t0 > 0.05) t = Math.min(t, t0);
   }
   return t;
@@ -63,7 +66,7 @@ export class Hazards {
       const hd = c.o.userData.head; if (hd) { hd.rotation.y = c.yaw; hd.rotation.x = dead ? 0.5 : 0.28; }
       if (dead !== c.dead) { c.dead = dead; c.o.userData.setLed?.(dead ? 'off' : 'green'); }
       c.fan.mesh.visible = !dead; let see = false;
-      if (!dead) { c.fan.update(S.grid, c.x, c.z, c.yaw); see = S.phase === 'play' && !P.grab && c.fan.sees(S.grid, c.x, c.z, c.yaw, P.pos.x, P.pos.z); }
+      if (!dead) { if (S.poseDt !== 0) c.fan.update(S.grid, c.x, c.z, c.yaw); see = S.phase === 'play' && !P.grab && c.fan.sees(S.grid, c.x, c.z, c.yaw, P.pos.x, P.pos.z); }
       if (see !== c.sees) { c.sees = see; c.o.userData.setLed?.(see ? 'red' : 'green'); if (see) { S.audio.play('camera'); } }
       c.hot = damp(c.hot || 0, see ? 1 : 0, 10, dt); c.fan.mat.color.setRGB(1, 0.8 - c.hot * 0.62, 0.36 - c.hot * 0.26); c.fan.mat.opacity = 0.3 + c.hot * 0.28; any ||= see;
     }

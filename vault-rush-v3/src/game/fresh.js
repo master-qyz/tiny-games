@@ -4,7 +4,7 @@
 export const SCHEMA = 2;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
 export const fresh = (now = Date.now()) => ({
   app: 'vault-rush-3', v: SCHEMA, rev: 0,   // rev：每存一次 +1，用来认出“别的标签页存得更新”
-  seed: (Math.random() * 2 ** 31) | 0,      // 整个存档的总种子：今晚卡、发牌、街上每天的小变化都由它派生
+  seed: Math.imul(now ^ (now / 2 ** 32 | 0), 0x9e3779b1) & 0x7fffffff,      // 整个存档的总种子：今晚卡、发牌、街上每天的小变化都由它派生
   born: now, last: now,
   cash: 0, earned: 0,                       // 现在的钱；一辈子到手的总数（只给统计和庙会看）
 

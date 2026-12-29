@@ -108,3 +108,6 @@ export function h(sel, props, ...kids) {
 function add(el, kids) { for (const c of kids.flat(3)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c)); return el; }
 /** 换掉全部子节点。规则同 h()：数组会展开，null / false 跳过（原生 replaceChildren 会把它们印成文字） */
 export function fill(el, ...kids) { el.replaceChildren(); return add(el, kids); }
+
+// 装饰、音效和闲话共用单独的随机流，不推进关卡种子。
+export const fxRand = makeRng();

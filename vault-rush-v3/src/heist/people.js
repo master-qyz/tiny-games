@@ -129,7 +129,7 @@ export class People {
         case 'hide': this._hide(p, s, dt, A); break;
         default:
       }
-      p.ch.animate(dt, s); this._place(p); if (p.st === 'hide') p.ch.root.position.x += Math.sin(this.t * 43 + p.ph) * 0.011;
+      if (S.poseDt !== 0) p.ch.animate(S.poseDt ?? dt, s); this._place(p); if (p.st === 'hide') p.ch.root.position.x += Math.sin(this.t * 43 + p.ph) * 0.011;
     }
   }
   /** 附近一声巨响（砸玻璃、货物落地、触发报警器）：蹲着的人各自一哆嗦，离得近的先跳 */

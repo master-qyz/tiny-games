@@ -96,7 +96,7 @@ export class Hud {
     this.cashV += (left - this.cashV) * 0.35; if (Math.abs(this.cashV - left) < Math.max(1, left * 0.002)) this.cashV = left;
     this.text(this.cash, money(Math.round(this.cashV)));
     const p = clamp(van.s / g.plan.total, 0, 1);
-    this.set(this.pin, 'x', Math.round(p * 500) / 5, (v) => { this.pin.style.left = v + '%'; }); this.scale(this.fill, p);
+    this.set(this.pin, 'x', Math.round(p * 500) / 5, (v) => { this.pin.style.transform = `translateX(${v}%)`; }); this.scale(this.fill, p);
     const home = van.s >= g.plan.total; this.show(this.distL, !home); this.text(this.dist, home ? L('已脱身', 'Clear') : `${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m`);
     this.cls(this.el, 'cine', g.cam.mode === 'side');
     const hp = van.hp / van.maxHp, ni = van.nitro / van.nitroMax; this.hpGhost = Math.max(hp, this.hpGhost - 0.012); this.dash.update(van.kmh, hp, this.hpGhost, ni);

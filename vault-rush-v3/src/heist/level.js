@@ -1,3 +1,4 @@
+import { breathe } from '../core/engine.js';
 // 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇店货）
 import * as THREE from 'three';
 import { BOX_DROPS } from '../data/loot.js';
@@ -46,11 +47,18 @@ export class Level {
     /** 带的道具推得走的摆设（底表的 moves）：不焊进场景。家具进 slots；柜子进 safes = [{ o, x, z, yaw, solid, boxes }]，都由道具的插件摆 */
     this.mine = new Set(S.run.kit.items.flatMap((id) => ITEMS[id]?.moves || [])); this.safes = [];
     this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
-    const statics = []; setLite(S.engine.tier);
+  }
+  // 转场里分开搭墙、摆货、搭街景和合批，别一口气占着主线程。
+  async build() {
+    const S = this.S, statics = []; setLite(S.engine.tier);
     const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
+    await breathe();
     this._openings(statics); this._props(statics); this._yard(statics); this._cracks(); this.nooks = new Nooks(this); // 零碎点位
+    await breathe();
     this.floor = buildFloor(this.grid, S, S.rf, this.plan);
+    await breathe();
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
+    await breathe();
     const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
     this.root.add(this.floor.group, still, buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan), this.street.group, ...rooms);
     this.ceiling = buildCeiling(this.grid, S.light.L, S.run.skin); this.root.add(this.ceiling);

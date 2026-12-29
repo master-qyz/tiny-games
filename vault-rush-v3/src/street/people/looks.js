@@ -8,6 +8,7 @@ import { KINDS } from '../../art/characterKit.js';
 import * as THREE from 'three';
 import { makeRng } from '../../core/util.js';
 import { STREET } from '../../data/tune/street.js';
+import { SHOP_AT } from '../../data/town.js';
 import { GEAR_IDS } from '../../data/stages.js';
 import { hold } from './props.js';
 import { person } from './model.js';
@@ -76,6 +77,14 @@ const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* �
 let gear = null; const raw = new Map(), geos = new Map(), users = new WeakMap();
 // 失效后马上让出名字。街上和头版可能还在用同一份，等最后一个网格换下它再放显存。
 function forget(id, g) { geos.delete(id); if (!users.has(g)) g.dispose(); }
+const shops = new Map(Object.entries(SHOP_AT).map(([id, s]) => [s.who, id]));
+export function dressed(look, save) { const shop = shops.get(look); return shop ? save.street.shops[shop] === 3 : look === 'bean' && !!save.story.ended; }
+/** 换了存档或店升级后，旧装束用不上了。照片里还在用的，依旧等最后一位用完才释放。 */
+export function dressKeepers(save) {
+  const stale = (id) => { const { look, up } = parse(id.slice(1)); return (shops.has(look) || look === 'bean') && !!up !== dressed(look, save); };
+  for (const [id, g] of geos) if (stale(id)) forget(id, g);
+  for (const id of raw.keys()) if (stale(id)) raw.delete(id);
+}
 function trim(fresh) {
   if (geos.size <= STREET.keepNear) return;
   for (const [id, g] of geos) if (g !== fresh && !users.has(g)) { forget(id, g); if (geos.size <= STREET.keepNear) break; }

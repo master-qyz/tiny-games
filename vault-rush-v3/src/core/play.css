@@ -85,3 +85,15 @@
 @media (max-width: 374px) and (orientation: portrait) { .t-base { left: calc(80px + var(--sl)); } .t-throw { width: 64px; height: 64px; right: 102px; bottom: 86px; } }
 
 @media (prefers-reduced-motion: reduce) { .banner *, .banner, .toast { animation-duration: .01s !important; } .float.big::before { display: none; } .t-btn[data-m=hot]::before { animation: none; opacity: .7; } .t-btn, .t-btn::after { transition: none; } }
+
+/* 触屏上别让 WebKit 每帧重合成整片倒计时、红光和面板。用原来的底色、字影和静态金边。 */
+@media (pointer: coarse) {
+  #game :is(.fcs,.road,.hh-left,.hh-tip,.hh-job .ic,.hh-greed,.t-btn .ic,.eh-prog .home,.eh-stars,.eh-wind .pips,.eh-wind > .ic,.eh-call,.eh-call > .ic,.eh-warn,.eh-bust,.stamp-lock,.tro-img .pic,.gd-hand svg,.tb-note i,.kc .ka) { filter: none; }
+  #game :is(.hh-left,.hh-tip,.eh-call,.eh-warn) { text-shadow: 0 1px 2px #180a06a8; }
+  #game .hh-tip .tb { box-shadow: 0 2px 5px #180a0670; }
+  #game .hh-vig[data-m=alarm]::before, #game .hh-vig[data-m=alarm]::after, #game .t-btn[data-m=hot]::before,
+  #game :is(.beam,.coach,.coached,.pc .lr,.pc .lb,.hh-radio .wv i,.road .pc,.hot .road .bnk,.gd-hand i) { animation: none; }
+  #game .coached { box-shadow: 0 0 0 3px var(--gold),0 0 0 6px #ef4a2a66; }
+  #game .beam { transform: rotate(-16deg); } #game .beam.two { transform: rotate(16deg); }
+  #game .memo.tro:not(.own) .pic, #game .row:not(.owned) .row-pic .pic, #game .rk i:not(.on) { filter: none; opacity: .72; }
+}
