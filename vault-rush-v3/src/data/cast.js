@@ -15,7 +15,7 @@ export const SEATS = {
   tree:     { r: 1.02, a: [.5, -.55, 1.55] },           // 圆凳，脸朝外坐
 };
 /** 坐面离地多高 */
-export const SEAT_H = { stool: .44, bench: .46, step: 1.08, tree: .46, tiger: 1.18, bed: .62, canopy: 3.62, scaffold: 4.09 };
+export const SEAT_H = { stool: .44, bench: .46, step: 1.08, tree: .46, tiger: 1.18, bed: .62, anchor: .84, canopy: 3.62, scaffold: 4.09 };
 /** 第 k 张凳子 → [x, z, 朝桌心的朝向] */
 export function seatAt(kind, x, z, k) { const s = SEATS[kind], a = s.a[k % s.a.length], out = kind === 'tree'; return [x + Math.sin(a) * s.r, z + Math.cos(a) * s.r, out ? a : a + PI]; }
 /** 物件的局部坐标 → 世界 */
@@ -117,6 +117,8 @@ export function cast(save, last = save.street.snap, max = null, { both = false }
   crowd('dance', own('dance'), 3, ['dancer', () => ({ look: pub('auntie', 41, 'dance'), act: 'fandance', x: disc('dance')[0], z: disc('dance')[1] + 1.12, yaw: .1 })], ...[[-.95, .35], [.95, .35], [-.5, -.5], [.5, -.5]].map(([x, z], i) => ['dance' + (i + 1), () => any(pub('auntie', 42 + i, 'dance'), { act: 'fandance', x: disc('dance')[0] + x, z: disc('dance')[1] + z, yaw: .1 })]));
   crowd('tiger', own('tiger'), 1, ['rider', () => any(pub('kid', 70), { act: 'ride', ...at(T('tiger')), seat: SEAT_H.tiger, group: 'tiger' })], ...POSTS.tiger.map((p, i) => ['line' + (i + 1), () => any(pub('kid', 71 + i), { act: 'jump', ...at(p, toward(...p, ...T('tiger'))), group: 'tiger' })]));
   crowd('bed', own('bed'), 2, ...[[-.5, .1, .9], [.5, -.15, -.3]].map(([x, z, yaw], i) => ['jumper' + (i + 1), () => { const p = local(T('bed'), x, z); return any(pub('kid', 73 + i), { act: 'bounce', x: p[0], z: p[1], y: SEAT_H.bed, yaw }); }]));
+  crowd('press', own('press'), 1, ['reader', () => { const p = local(T('press'), -.7, 2.1); return any(pub('kid', 78), { act: 'jump', x: p[0], z: p[1], yaw: toward(...p, ...T('press')), group: 'press' }); }], ['uncle', () => { const p = local(T('press'), .6, 2.25); return any(pub('uncle', 79), { act: 'listen', x: p[0], z: p[1], yaw: toward(...p, ...T('press')), group: 'press' }); }]);
+  crowd('anchor', own('anchor'), 1, ['slider', () => { const p = local(T('anchor'), 0, .34); return any(pub('kid', 76), { act: 'ride', x: p[0], z: p[1], yaw: T('anchor')[2], seat: SEAT_H.anchor, group: 'anchor' }); }], ['waiter', () => { const p = local(T('anchor'), .1, -1.72); return any(pub('kid', 77), { act: 'jump', x: p[0], z: p[1], yaw: T('anchor')[2], group: 'anchor' }); }]);
   crowd('piano', own('piano'), 1, ['pianist', () => { const p = local(T('piano'), 0, .74); return any(pub('office', 44), { act: 'play', x: p[0], z: p[1], yaw: T('piano')[2] + PI, seat: SEAT_H.stool }); }], ['listener', () => { const p = local(T('piano'), .98, .5); return any(pub('mum', 75), { act: 'listen', x: p[0], z: p[1], yaw: toward(...p, ...T('piano')) }); }]);
   crowd('tumbler', own('tumbler'), 1, ['pusher', () => near('tumbler', T('tumbler')[0] - .1, T('tumbler')[1] + .95, .06, pub('kid', 45), 'push')]);
   crowd('dragon', own('dragon'), 2, ['lionA', () => near('dragon', 16.7, -3.9, .24, pub('student', 46, 'lion'), 'dragonstep', { yaw: .3 })], ['lionB', () => near('dragon', 17.7, -3.7, .24, pub('student', 47, 'lion'), 'dragonstep', { yaw: .3 })]);

@@ -24,7 +24,7 @@ export const SPECIALS = {
     pal: { wall: '#3a3f6a', wall2: '#c9a870', floor: '#6a4a34', floor2: '#4e3526', trim: '#d8b25a', light: '#cfdcff', bg: '#0e1730' }, guests: [], fear: [],
   },
   mint: {
-    id: 'mint', kind: 'special', chapter: 8, rank: 4, skin: 3, set: 'float', slotRef: 28, live: false, // 花车；上线后第一次更新翻开
+    id: 'mint', kind: 'special', chapter: 8, rank: 4, skin: 3, set: 'float', slotRef: 28, live: true, // 花车；上线后第一次更新翻开
     name: L('吞金印钞厂', 'The Gulp Mint'), sub: L('越印越快，舍不舍得停', 'It only gets faster. Can you stop?'),
     time: 100, stars: 3, features: ['camera', 'patrol'], music: 'heist', show: 'mint', trophyMul: 0.6,
     route: { key: 'highway', time: 'night', name: L('印钞厂专线', 'Mint Freight Line'), length: 2050, finale: 'bridge' },
@@ -33,7 +33,7 @@ export const SPECIALS = {
     pal: { wall: '#2f6a58', wall2: '#dfe6cf', floor: '#8f9a8c', floor2: '#74806f', trim: '#f0452c', light: '#e4ffe8', bg: '#102820' }, guests: [], fear: [],
   },
   port: {
-    id: 'port', kind: 'special', chapter: 8, rank: 5, skin: 4, set: 'boat', slotRef: 28, live: false,  // 旱龙船；再下一次更新
+    id: 'port', kind: 'special', chapter: 8, rank: 5, skin: 4, set: 'boat', slotRef: 28, live: true,  // 旱龙船；再下一次更新
     name: L('吞金港', 'Gulp Harbor'), sub: L('六只箱子，电只够吊三次', 'Six boxes. Power for three lifts.'),
     time: 100, stars: 3, features: ['patrol'], music: 'heist', show: 'port', trophyMul: 0.6, wet: true,
     route: { key: 'harbor', time: 'dawn', name: L('吞金港', 'Gulp Harbor'), length: 2250, finale: 'bridge' },

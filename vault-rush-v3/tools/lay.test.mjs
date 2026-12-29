@@ -28,7 +28,7 @@ const none = (list, why) => assert.deepEqual(list, [], why);
 
 test('id 对得上：八家店、买的十样和位置数、送的搬回来的、老物件', () => {
   assert.deepEqual(Object.keys(SHOP_AT), SHOP_IDS); assert.deepEqual(Object.keys(SPOTS), PLAZA_BUY); for (const id of PLAZA_BUY) assert.equal(SPOTS[id].length, PLAZA[id].spots, `${id} 的位置数`);
-  for (const id in PLAZA) if (!PLAZA[id].price) { assert.ok(FIXED[id], `${id} 没有位置`); assert.equal(PLAZA[id].spots, 1); assert.equal(!!FIXED[id].later, !!PLAZA[id].later, `${id} 的 later`); if (PLAZA[id].gift) assert.ok(isPlace(PLAZA[id].gift)); else assert.equal(RELICS[PLAZA[id].relic].home, 'plaza'); }
+  for (const id in PLAZA) if (!PLAZA[id].price) { assert.ok(FIXED[id], `${id} 没有位置`); assert.equal(PLAZA[id].spots, 1); assert.ok(!FIXED[id].later || PLAZA[id].later, `${id} 街上不搭，却算进 40 处`); if (PLAZA[id].gift) assert.ok(isPlace(PLAZA[id].gift)); else assert.equal(RELICS[PLAZA[id].relic].home, 'plaza'); }
   for (const id of RELIC_IDS) { const h = RELICS[id].home; assert.ok(isPlace(RELICS[id].from)); if (h === 'plaza') assert.ok(FIXED[id]); else { assert.equal(SHOPS[h].relic, id); assert.equal(SHOP_AT[h].step.length, 3); assert.equal(SHOP_AT[h].foot.length, 3); } }
   assert.equal(new Set(SHOP_IDS.map((id) => SHOP_AT[id].who)).size, SHOP_IDS.length, '一家一个店主'); for (const id of SHOP_IDS) { const s = SHOP_AT[id]; assert.ok(s.sign && (s.note || !SHOPS[id].open), `${id} 的招牌和字条`); }
   for (const id in FIXED) { const f = FIXED[id]; assert.equal(f.at.length, 3, id); if (f.shop) { assert.ok(SHOP_IDS.includes(f.shop[0]) && f.shop[1] >= 1 && f.shop[1] <= 3, id); } if (f.ch) assert.ok(CHAPTERS.some((c) => c.n === f.ch), id); }
@@ -40,7 +40,7 @@ test('五档和七章对得上：每章花钱修得到要求的处数，第一�
 });
 test('任意两样的任意两个位置都不相碰，也不出界', () => {
   const bad = []; ALL.forEach((a, i) => ALL.slice(i + 1).forEach((b) => { if (a.id === b.id && a.i !== b.i) return; const d = hyp(a.c[0] - b.c[0], a.c[1] - b.c[1]) - a.c[2] - b.c[2]; if (d < GAP) bad.push(`${a.tag} ${b.tag} ${r2(d)}`); })); none(bad, '相碰');
-  none(ALL.filter(({ id, c: [x, z, r] }) => x - r < BOUNDS.west || z - r < BOUNDS.north || z + r > BOUNDS.south || x + r > (FIXED[id]?.later ? BOUNDS.eastLater : BOUNDS.east)).map((o) => o.tag), '出界');
+  none(ALL.filter(({ id, c: [x, z, r] }) => x - r < BOUNDS.west || z - r < BOUNDS.north || z + r > BOUNDS.south || x + r > (PLAZA[id]?.later ? BOUNDS.eastLater : BOUNDS.east)).map((o) => o.tag), '出界');
 });
 test('八家店一字排开不重叠，绳子两头的店都在', () => {
   const span = (id) => { const s = SHOP_AT[id], [a, b] = [shopPoint(id, -s.w / 2, 0), shopPoint(id, s.w / 2, 0)], k = s.at[2] ? 1 : 0; return [s.at[2] ? 'w' : 'n', Math.min(a[k], b[k]), Math.max(a[k], b[k]), id]; }, S = SHOP_IDS.map(span).sort((a, b) => (a[0] + '').localeCompare(b[0]) || a[1] - b[1]);

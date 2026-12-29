@@ -77,8 +77,8 @@ export const FIXED = {
   tumbler: { at: [5.9, 4.6, 0], r: .7 },
   dragon:  { at: [17.5, -5.3, -.5], r: .9 },              // 搁在木架上
   goose:   { at: [2.6, .2, 0], r: 0, ring: 2.55 },        // 不站定：沿猫座最下面一级绕圈，半径 ring
-  press:   { at: [21.9, -1.2, 0], r: 1.8, later: true },
-  anchor:  { at: [21.8, 3.1, 0], r: 1.5, later: true },
+  press:   { at: [21.9, -1.2, 0], r: 1.8 },
+  anchor:  { at: [21.8, 3.1, 0], r: 1.5 },
 };
 /** 占地的圆，统一成 [x, z, 半径, 走路时的半径]。买来的按第几个位置取，号越界当第一个；半空的返回空 */
 export function discs(id, at = 0) {

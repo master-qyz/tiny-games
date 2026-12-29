@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { PLACES, banks, isPlace, placeOf, specials, BORROW } from '../src/data/places.js';
 import { SHOPS, SHOP_IDS, PLAZA, RELICS, SETS, PARTS } from '../src/data/street.js';
+import { FIXED } from '../src/data/town.js';
 import { ITEMS, CREW, SCHOOLS, COLS, TEXT, HOW, BTN, ODD } from '../src/data/kit.js';
 import { MANIFESTS, OK, EVENTS, BOUNTIES, CLASH, NOT_AT, NOT_WITH } from '../src/data/deals.js';
 import { CHAPTERS, TREATS, QUOTA, TIER_RULES, BEATS, fits } from '../src/data/chapters.js';
@@ -54,7 +55,7 @@ test('店和老物件互相指着：三级要的那件就住在这家；摆广�
 });
 test('四套 ↔ 特殊地点 ↔ 广场上送的那样，三头对得上', () => {
   const c = list(); c.same(ORDER, keys(SPECIALS), 'ORDER'); for (const s in SETS) { const o = SETS[s].opens; c.ok(SPECIALS[o]?.set === s, `${s} 开 ${o}，${o} 说自己归 ${SPECIALS[o]?.set}`); c.ok(SETS[s].items.length === 3 && SETS[s].items.every((k) => RELICS[k]?.set === s), s + ' 的三件'); }
-  for (const id in SPECIALS) { const d = SPECIALS[id].deco; c.ok(PLAZA[d]?.gift === id, `${id} 送 ${d}，广场上写的是 ${PLAZA[d]?.gift}`); c.ok(!!PLAZA[d]?.later === !SPECIALS[id].live, `${id} 和 ${d} 一个以后才有一个现在就有`); }
+  for (const id in SPECIALS) { const d = SPECIALS[id].deco; c.ok(PLAZA[d]?.gift === id, `${id} 送 ${d}，广场上写的是 ${PLAZA[d]?.gift}`); c.ok(SPECIALS[id].live || PLAZA[d]?.later, `${id} 还没开，${d} 却算进 40 处`); c.ok(!!FIXED[d]?.later === !SPECIALS[id].live, `${id} 开没开和 ${d} 搭不搭得出来对不上`); }
   for (const id in PLAZA) { const p = PLAZA[id]; c.ok(['price', 'gift', 'relic'].filter((k) => p[k]).length === 1, `${id} 怎么来的写了不止一种`); c.ok(p.gift ? isPlace(p.gift) : p.relic ? has(RELICS, p.relic) : p.ch >= 1 && p.ch <= 6, id + ' 的来源'); c.ok(p.spots >= 1, id + ' 没地方摆'); } c.end();
 });
 test('金猫六件 ↔ 六次大活 ↔ 六章六家，外加猫头门和六个投奔的员工', () => {
@@ -112,7 +113,7 @@ test('第七章：八处关口的帮手、最快的那件，和地图上的关�
 });
 test('灯会：地方、招牌、货单、委托、断哪里、哪种夜晚；要数的那几样是同一批名字', () => {
   const T = 'hoops stack dodges leave pre3 big3 seen jack swap pcs rich bigs side crewPcs fed tokens nest5 asleep butler stops crates'.split(' '), c = list(); c.ok(LAMP_TEN.length === 10, '不是十盏');
-  for (const id in LAMPS) { const l = LAMPS[id], p = isPlace(l.place) ? placeOf(l.place) : null; c.ok(p && p.kind !== 'finale', `${id} 在 ${l.place}`); c.ok(l.school === null ? p?.kind === 'special' && l.place === id : COLS.includes(l.school) && p?.kind === 'bank', `${id} 的派`); c.ok(p?.kind === 'special' ? l.manifest === 'plain' && l.tier === 1 : OK[l.place].includes(l.manifest), `${id} 的货单 ${l.manifest}`); c.ok(!l.bounty || has(BOUNTIES, l.bounty), `${id} 的委托`); c.ok(!l.cutAt || MAPS[l.place].cuts.some((q) => q.id === l.cutAt), `${id} 断 ${l.cutAt}`); c.ok(!l.night || has(NIGHTS, l.night), `${id} 的夜晚`); c.ok(!!l.extra === !(SPECIALS[l.place]?.live ?? true), `${id} 算不算进十盏`); for (const k of [l.key, ...(l.yes || []), ...keys(l.max || {})]) c.ok(T.includes(k), `${id} 数 ${k}，灯会账上没有`); if (l.bounty) c.ok(!CLASH.some(([j, ms]) => j === l.bounty && ms.includes(l.manifest)), `${id} 的委托和货单相克`); }
+  for (const id in LAMPS) { const l = LAMPS[id], p = isPlace(l.place) ? placeOf(l.place) : null; c.ok(p && p.kind !== 'finale', `${id} 在 ${l.place}`); c.ok(l.school === null ? p?.kind === 'special' && l.place === id : COLS.includes(l.school) && p?.kind === 'bank', `${id} 的派`); c.ok(p?.kind === 'special' ? l.manifest === 'plain' && l.tier === 1 : OK[l.place].includes(l.manifest), `${id} 的货单 ${l.manifest}`); c.ok(!l.bounty || has(BOUNTIES, l.bounty), `${id} 的委托`); c.ok(!l.cutAt || MAPS[l.place].cuts.some((q) => q.id === l.cutAt), `${id} 断 ${l.cutAt}`); c.ok(!l.night || has(NIGHTS, l.night), `${id} 的夜晚`); c.ok(l.extra || (SPECIALS[l.place]?.live ?? true), `${id} 的地方还没开，却算进十盏`); for (const k of [l.key, ...(l.yes || []), ...keys(l.max || {})]) c.ok(T.includes(k), `${id} 数 ${k}，灯会账上没有`); if (l.bounty) c.ok(!CLASH.some(([j, ms]) => j === l.bounty && ms.includes(l.manifest)), `${id} 的委托和货单相克`); }
   c.end();
 });
 

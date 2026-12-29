@@ -40,8 +40,8 @@ test('开了两处以后不连着去同一处；点灯那晚去的不收手里�
   for (let i = 0; i < 3; i++) job(d); const id = d.special.card; d.out = { no: 1, card: { kind: 'lamp', place: id } }; go(d, id); assert.equal(d.special.card, id); d.out = null; assert.equal(pickPlace(fresh(0), makeRng(1)), null);
 });
 test('没上线、没做好的地点不开；做好以后老存档自己补开', () => {
-  const d = save(); set(d, 'float'); set(d, 'boat'); assert.deepEqual(d.special.open, []); for (let i = 0; i < 5; i++) job(d); assert.deepEqual(d.special.open, []); assert.equal(d.special.card, null);
-  SPECIALS.mint.live = true; job(d); assert.deepEqual(d.special.open, ['mint']); assert.equal(d.special.card, 'mint'); SPECIALS.mint.live = false; assert.equal(specialCard(d), null);
+  const d = save(); for (const k of ['mint', 'port']) SPECIALS[k].live = false; set(d, 'float'); set(d, 'boat'); assert.deepEqual(d.special.open, []); for (let i = 0; i < 5; i++) job(d); assert.deepEqual(d.special.open, []); assert.equal(d.special.card, null);
+  SPECIALS.mint.live = true; job(d); assert.deepEqual(d.special.open, ['mint']); assert.equal(d.special.card, 'mint'); SPECIALS.mint.live = false; assert.equal(specialCard(d), null); for (const k of ['mint', 'port']) SPECIALS[k].live = true;
   const e = save(); SOON.add('place:casino'); set(e, 'band'); assert.equal(e.special.card, null); SOON.delete('place:casino'); job(e); assert.equal(e.special.card, 'casino');
 });
 test('赌场哪种夜：第一次平常夜，以后不连着同一种，抽签比重 1:2:1', () => {
