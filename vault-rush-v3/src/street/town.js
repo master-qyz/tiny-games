@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { cityMat } from '../art/buildings.js';
 import { catMat } from '../art/goldcat.js';
+import { VAN_FIT } from '../data/tune/van.js';
 import { createVan } from '../art/van.js';
 import { RELIC_SHAPE } from '../art/relics.js';
 import { toyTier } from '../art/toyShader.js';
@@ -84,7 +85,7 @@ export class Town {
   }
   /** 一口气搭完（工具用） */
   async load(plan) { for (const k of this.build(plan)) { void k; await NAP(); } return this; }
-  _van({ levels, name }) { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = this.engine.tier > 0 ? .74 : .55; try { this.van ||= createVan({ simpleShadow: true }); this.van.setLevel(0, levels); this.van.setLabel?.(name); } finally { toyTier.hi = hi; toyTier.lod = lod; } const [x, z, r] = FIXED.van.at; this.van.root.position.set(x, 0, z); this.van.root.rotation.y = r; this.root.add(this.van.root); }
+  _van({ levels, name }) { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = this.engine.tier > 0 ? .74 : .55; try { this.van ||= createVan({ simpleShadow: true }); this.van.setLevel(0, levels); this.van.setLabel?.(name); this.van.body.parent.position.y = VAN_FIT.apron; } finally { toyTier.hi = hi; toyTier.lod = lod; } const [x, z, r] = FIXED.van.at; this.van.root.position.set(x, 0, z); this.van.root.rotation.y = r; this.root.add(this.van.root); }
   _windows(tier) { this.far.lit(Math.min(this.far.windows, Math.round(this.far.windows * WINDOWS[tier]) + (this.plan?.visit || 0))); }
 
   // ---------- 换 ----------

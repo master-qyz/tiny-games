@@ -1,3 +1,4 @@
+import { stepOut, crewOut, resetExit } from '../breakin/exit.js';
 // 吞金港的进场演出：旱龙船下水。船装着轮子从港口大街冲过去，一头扎进海里，码头上的人全跑去看，大闸敞着没人管，你的车悄悄倒进来。
 //   全套（第一次，8 秒）：四下鼓，旱龙船从左边滑下来 → 从闸口飞过去，看闸的吓一跳，拔腿就追 → 街到头就是海，扑通，不倒翁在船尾晃三下 → 看闸的三位在岸边一字排开，举牌打分：10、10、3 → 没人看着门，你的车倒进来 → 一道闪电照亮六只箱子和舱单牌 → 横幅，人能动
 //   短的（以后，2.2 秒）：船已经在海里漂着，从停车那一段开始，照样有那道闪电。mode 为 null（调试）直接是演完的样子
@@ -29,7 +30,7 @@ export default class PortShow {
     this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.rt = 0; this.done = {}; this.bell = 0; this.over = false; this.tail = 0; const f = (this.f = S.grid.front), v = S.grid.van, Q = (this.q = seaOf(S.grid)); this.M = S.mods.list.find((m) => m.id === 'place/port') || null;
     this.road = (Q.north + Q.za) / 2; this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const rig = (this.rig = makeRig('boat')); S.scene.add(rig.root); S.rf.hide.push(rig.root); rig.cover?.(0); this.men = []; this.sail = 99; // sail：下水以后漂了几秒
     if (!mode) { this.finish(true); return; }
-    const d = v.door; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], [this.land.x, this.land.z]]; this.hold = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait]);
+    const d = v.door; this.step = [[v.x, v.rear + 1.62], [v.x, v.rear + 2.15], [this.land.x, this.land.z]]; this.hold = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait]);
     if (mode === 'full') { this.sail = -99; const shore = [Q.shore - 1.3, this.road]; for (const [i, w] of [[0, [[f.x1 + 0.7, f.z - 1.5], [f.x1 + 3, this.road + 0.5], [shore[0] + 0.1, shore[1] + 0.7]]], [1, [[Q.shore - 8, this.road + 2.4], [shore[0] - 1.15, shore[1] + 0.55]]], [2, [[f.x0 - 0.9, f.z - 1.3], [f.x0 + 2, this.road + 1.5], [shore[0] - 2.4, shore[1] + 0.7]]]]) { const ch = createCharacter({ kind: i === 1 ? 'guard' : ['clerk', 0, 'courier'][i], seed: 41 + i }); ch.mesh.castShadow = false; /* 雨夜里看不出影子，三个人省下一半的画 */ S.scene.add(ch.root); S.rf.hide.push(ch.root); this.men.push({ ch, w, n: long(w), at: this.T.run + (i === 1 ? 0.75 : i * 0.12), yaw: i === 1 ? 0.4 : PI, x: w[0][0], z: w[0][1], card: this._card([10, 3, 10][i]) }); } }
     S.audio.warmPlace?.('street'); S.audio.warmPlace?.('port'); S.ui.bannerEl.hidden = true; const P = S.player; peek(S, P.ch.root, S.van.root); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false; if (mode === 'short') S.door.open(1); else S.door.close();
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
@@ -75,11 +76,13 @@ export default class PortShow {
     r.position.x = x; r.position.z = z; r.rotation.y = PI - 0.2 * q; S.van.speed = dt && t > T.van + 0.02 ? -d / dt : 0; const u = t - T.park; S.van.pitch = u > 0 ? 0.03 * Math.exp(-u * 6) * Math.cos(u * 14) : 0; const o = clamp((u - 0.1) / 0.3, 0, 1); S.van.door = easeOutBack(o); S.van.van.doors.open(clamp(S.van.door, 0, 1.12));
   }
   _hero(t, dt) {
-    const S = this.S, T = this.T, P = S.player; if (t < T.out) return; const n = long(this.step), u = clamp((t - T.out) / (T.end - 0.25 - T.out), 0, 1), p = along(this.step, smooth(u) * n), stand = u >= 1, q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); if (stand) p.yaw = 0;
+    const open = this.T.park + .25, start = open + .35;
+    if (stepOut(this.S,t - open,dt)) return;
+    const S = this.S, T = this.T, P = S.player; if (t < start) return; const n = long(this.step), u = clamp((t - start) / (T.end - 0.25 - start), 0, 1), p = along(this.step, smooth(u) * n), stand = u >= 1, q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); if (stand) p.yaw = 0;
     P.ch.root.visible = true; const sp = dt ? Math.hypot(p.x - P.pos.x, p.z - P.pos.z) / dt : 0; P.pos.set(p.x, 0, p.z); P.yaw = dampAngle(P.yaw, p.yaw, 13, dt); P.ch.root.position.set(p.x, 0, p.z); P.ch.root.rotation.y = P.yaw; q.speed = stand ? 0 : Math.min(5, sp); P.ch.animate(dt, q); const s = Math.floor((smooth(u) * n) / 1.1); if (s > (this.fn || 0)) { this.fn = s; S.audio.play('step', { vol: 0.3 }); }
   }
   _crew(t, dt) {
-    const S = this.S, v = S.grid.van, a0 = this.T.out + 0.25; S.crew.list.forEach((w, i) => { const a = a0 + i * 0.1, u = clamp((t - a) / 0.8, 0, 1); if (t < a) return; const D = w.home, x = lerp(v.x + (i & 1 ? 0.4 : -0.4), D.x, u), z = lerp(v.rear + 0.4, D.z, u), sp = u < 1 && dt ? Math.hypot(x - w.x, z - w.z) / dt : 0; w.ch.root.visible = true; w.x = x; w.z = z; w.ch.root.position.set(x, 0, z); w.yaw = u < 1 ? Math.atan2(D.x - v.x, D.z - v.rear) : 0.4; w.ch.root.rotation.y = w.yaw; w.ch.animate(dt, { speed: Math.min(4, sp), action: 'none', pose: null, carry: 'none' }); });
+    crewOut(this.S,t - (this.T.park + .55),dt);
   }
   /** 演的时候院子里的保安站在原地张望，不走路线 */
   _hold() { for (const [g, x, z, yaw, wi, wait] of this.hold || []) { g.x = x; g.z = z; g.yaw = yaw; g.wi = wi; g.vx = g.vz = 0; g.see = 0; g.wait = this.over ? wait : g.way ? 0.5 : wait; } }
@@ -112,8 +115,8 @@ export default class PortShow {
   // ---------------------------------------------------------------- 收场
   /** 演完的样子：跳过、演完、调试都落在这里 */
   _rest() {
-    const S = this.S, v = S.grid.van, r = S.van.root; S.door.open(1); S.audio.loop('engine', 0); r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; this._dismiss();
-    for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } this.sail = Math.max(12, this.sail); this._boat(9, 0); this._hold();
+    const S = this.S, v = S.grid.van, r = S.van.root; S.door.open(1); S.audio.loop('engine', 0); r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; resetExit(S); S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; this._dismiss();
+    for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); } this.sail = Math.max(12, this.sail); this._boat(9, 0); this._hold();
   }
   finish(skip) {
     if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧

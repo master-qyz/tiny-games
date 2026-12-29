@@ -1,5 +1,6 @@
 // 地面：石板、猫爪印圆盘、车库引道、斑马线都是真的小平面，凑近看也不糊；上头再盖一层半透明的“脏”（水渍、油污、墙脚的暗）。按档位从破旧画到干净。
 import { THREE, LY, quad, box, extrude, cyl, H, PI, makeRng, L, text } from './kit.js';
+import { VAN_FIT as ROAD_Y } from '../data/tune/van.js';
 import { FIXED, SHOP_AT } from '../data/town.js';
 import { Grp, Chunk } from './chunk.js';
 
@@ -36,12 +37,12 @@ export function groundChunk(atlas, tier) {
   const gut = hsl(base[0], base[1], base[2] - 12); put(flat(EAST + 9, 0.2), gut, 11, 0.016, NORTH + 0.14, S); put(flat(0.2, 10.4), gut, WEST + 0.14, 0.016, -2.8, S); for (let i = 0; i < 12; i++) { put(flat(0.5, 0.13), '#4a4240', -7.4 + i * 2.1, 0.019, NORTH + 0.14); }
   for (const [x, z] of [[8.6, 6.9], [-3.4, -1.9]]) { c.add(cyl(0.36, 0.36, 0.02, 18, 0), '#6a625c', 'satin', { x, y: 0.016, z, ...O }); for (let i = -2; i < 3; i++) put(flat(0.5 - Math.abs(i) * 0.08, 0.035), '#4a4440', x, 0.029, z + i * 0.11); }
   // 车库门前：水泥引道 + 黄黑线
-  const ap = mu('#a09488', '#79736c'); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) put(flat(1.85, 1.96), ap, WEST + 0.96 + i * 1.9, 0.008, 3.5 + j * 2.02, { ...S, k: K * (0.94 + r() * 0.1) });
+  const ap = mu('#a09488', '#79736c'); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) put(flat(1.85, 1.96), ap, WEST + 0.96 + i * 1.9, ROAD_Y.apron, 3.5 + j * 2.02, { ...S, k: K * (0.94 + r() * 0.1) });
   const Y = mu('#ffc23d', '#9a8d62'), B = mu('#3a3030', '#4e4844'), hazard = (x, z, len, dir) => { for (let i = 0, n = Math.round(len / 0.22); i < n; i++) { const e = len / n, a = i * e, s = 0.11, p = dir ? [[0, a - s], [0, a + e - s], [0.24, a + e + s], [0.24, a + s]] : [[a - s, 0], [a + e - s, 0], [a + e + s, 0.24], [a + s, 0.24]]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap(([X, Z]) => [X, 0, Z]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex(dir ? [0, 1, 2, 0, 2, 3] : [0, 3, 2, 0, 2, 1]); put(g, i & 1 ? B : Y, x, 0.02, z); } };
   hazard(-8.7, 2.6, 7.2, 0); hazard(-1.6, 2.75, 7.6, 1);
   // 马路、路牙、虚线、斑马线
-  const rd = mu('#75727a', '#5c5a58'); put(flat(150, 28), rd, 15, 0.004, ROAD + 14, { d: LY.asphalt }); /* 往南多铺出去：低机位（回家、庙会）看得到路那边，别露出底 */ const kb = mu('#d6c8ae', '#8a857e');
-  for (let x = -17; x < 40; x += 1.15) if (!(x > 0.2 && x < 5.2) && !(x > -9.6 && x < -1.6)) c.add(box(1.11, 0.09, 0.26, 0.02), kb, 'matte', { x: x + 0.55, y: 0.045, z: ROAD + 0.08, d: LY.concrete, ao: 0.1, k: K * (0.95 + r() * 0.08), cast: false });
+  const rd = mu('#75727a', '#5c5a58'); put(flat(150, 28), rd, 15, ROAD_Y.asphalt, ROAD + 14, { d: LY.asphalt }); /* 往南多铺出去：低机位（回家、庙会）看得到路那边，别露出底 */ const kb = mu('#d6c8ae', '#8a857e');
+  for (let x = -17; x < 40; x += 1.15) if (!(x > -9.6 && x < 5.2)) c.add(box(1.11, 0.09, 0.26, 0.02), kb, 'matte', { x: x + 0.55, y: 0.045, z: ROAD + 0.08, d: LY.concrete, ao: 0.1, k: K * (0.95 + r() * 0.08), cast: false });
   const ln = mu('#f6e9cc', '#a39c8c'); for (let x = -16; x < 40; x += 2.6) put(flat(1.5, 0.15), ln, x, 0.012, ROAD + 3.6, S); for (let i = 0; i < 7; i++) put(flat(0.5, 5.6), ln, 0.62 + i * 0.86, 0.013, ROAD + 3.35, { ...S, k: K * (0.96 + r() * 0.08) });
   c.at({ x: 9.4, y: 0.014, z: ROAD + 2.0, rx: -H }, () => c.face('slow', 2.6, 1.0, (g, W, q) => text(g, L('慢', 'SLOW'), W / 2, q / 2, W, 0.9, 'rgba(246,233,204,.86)'), {}, 0, 0.8)); // 路面上刷的“慢”
   // 荒街的枯叶纸屑；庙会的彩纸

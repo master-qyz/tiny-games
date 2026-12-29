@@ -1,3 +1,4 @@
+import { stepOut, crewOut, resetExit } from '../breakin/exit.js';
 // 吞金乐宫的进场演出：草台班子在门口开演，把客人引出来，你逆着人群走进去。不撞门、没人按报警钮，安静时间从人能动那一刻算起。
 //   全套（第一次，7.4 秒）：演出车倒进院子 → 侧板咣地放成戏台 → 礼花筒“噗”，哑了，安静一拍 → 这才开花、鹦鹉喊开演 → 三位客人扭头跑出去看 → 运钞车从右边停好，你下车往里走 → 八只虎一起扭头张嘴，你当场定住：“我是摆设。” → 横幅，人能动
 //   短的（以后，2.8 秒）：戏已经在演，从停车那一段开始。mode 为 null（调试）直接是演完的样子
@@ -29,8 +30,8 @@ export default class CasinoShow {
     S.grid.solidBox(q.x + STAGE.x0, q.z + STAGE.z0, q.x + STAGE.x1, q.z + STAGE.z1, { tag: 'prop', h: 1.05 }); S.refreshPaths();
     this.out = S.people.list.filter((p) => p.out); this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r);
     if (!mode) { this.finish(true); return; }
-    // 走路的线：驾驶座旁下车 → 绕过车尾 → 进门
-    const d = v.door, W = (this.walk = [[d.x, d.z], [v.x - 1.75, v.rear + 0.35], [this.land.x, this.land.z]]); this.legs = [Math.hypot(W[1][0] - W[0][0], W[1][1] - W[0][1]), Math.hypot(W[2][0] - W[1][0], W[2][1] - W[1][1])];
+    // 走路的线：后门下车 → 走下踏板 → 进门
+    const d = v.door, W = (this.walk = [[v.x, v.rear + 1.62], [v.x, v.rear + 2.15], [this.land.x, this.land.z]]); this.legs = [Math.hypot(W[1][0] - W[0][0], W[1][1] - W[0][1]), Math.hypot(W[2][0] - W[1][0], W[2][1] - W[1][1])];
     S.audio.warmPlace?.('street'); S.audio.warmPlace?.('casino'); S.ui.bannerEl.hidden = true; const P = S.player; peek(S, P.ch.root, S.van.root); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
     if (mode === 'short') { this._crowd(); S.door.open(1); } else { S.door.close(); rig.open(0); rig.draw(0); this._guests(); }
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
@@ -88,14 +89,16 @@ export default class CasinoShow {
     const S = this.S, T = this.T, v = S.grid.van, r = S.van.root, q = 1 - easeOutCubic(clamp((t - T.van) / (T.park - T.van), 0, 1)), x = v.x + 7.5 * q * q, z = v.rear + S.van.van.rear - 8.5 * q, d = this.vx === undefined ? 0 : Math.hypot(x - this.vx, z - this.vz); this.vx = x; this.vz = z;
     r.visible = t >= T.van; r.position.x = x; r.position.z = z; r.rotation.y = Math.atan2(15 * q, -8.5); if (r.rotation.y < 0) r.rotation.y += PI * 2; S.van.speed = dt ? -d / dt : 0; const u = t - T.park; S.van.pitch = u > 0 ? 0.03 * Math.exp(-u * 6) * Math.cos(u * 15) : 0; const k = clamp((u - 0.05) / 0.28, 0, 1); S.van.door = easeOutBack(k); S.van.van.doors.open(clamp(S.van.door, 0, 1.12));
   }
-  /** 你：下车，绕过车尾，逆着人群进门 */
+  /** 你：跳下踏板，逆着人群进门 */
   _hero(t, dt) {
-    const S = this.S, T = this.T, P = S.player, W = this.walk, [a, b] = this.legs; if (t < T.out) return; P.ch.root.visible = true; const held = clamp(t - T.look - 0.12, 0, T.still), still = held > 0 && held < T.still, u = clamp((t - held - T.out) / ((T.look + 0.12 - T.out) / 0.88 /* 装雕像时已经进了门：走完八成八 */), 0, 1), g = (u < 0.12 ? (u * u) / 0.24 : u - 0.06) / 0.94, s = g * (a + b), one = s < a, k = one ? s / a : (s - a) / b, A = W[one ? 0 : 1], B = W[one ? 1 : 2], x = lerp(A[0], B[0], k), z = lerp(A[1], B[1], k);
+    const open = this.T.park + .25, start = open + .35;
+    if (stepOut(this.S,t - open,dt)) return;
+    const S = this.S, T = this.T, P = S.player, W = this.walk, [a, b] = this.legs; if (t < start) return; P.ch.root.visible = true; const held = clamp(t - T.look - 0.12, 0, T.still), still = held > 0 && held < T.still, u = clamp((t - held - start) / ((T.look + 0.12 - start) / 0.88 /* 装雕像时已经进了门：走完八成八 */), 0, 1), g = (u < 0.12 ? (u * u) / 0.24 : u - 0.06) / 0.94, s = g * (a + b), one = s < a, k = one ? s / a : (s - a) / b, A = W[one ? 0 : 1], B = W[one ? 1 : 2], x = lerp(A[0], B[0], k), z = lerp(A[1], B[1], k);
     const sp = dt ? Math.hypot(x - P.pos.x, z - P.pos.z) / dt : 0; P.pos.set(x, 0, z); P.yaw = u > 0.93 ? dampAngle(P.yaw, 0, 14, dt) : dampAngle(P.yaw, Math.atan2(B[0] - A[0], B[1] - A[1]), 16, dt); P.ch.root.rotation.y = P.yaw; const q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); q.speed = u < 1 && !still ? Math.min(6.4, sp) : 0; q.pose = still ? STATUE : null; q.rate = still ? 40 : 14; P.ch.animate(dt, q); if (this._once('shh', still)) { this.me = true; this.su = this.sw = this.sh = 0; this.e.say.firstChild.textContent = L('我是摆设。', "I'm just decor."); this.e.say.hidden = false; S.audio.play('rl_huh', { vol: 0.5, delay: 0.3 }); } if (this._once('shoo', held >= T.still)) this.e.say.hidden = true; this._feet(s, x, z);
   }
   _feet(s, x, z) { const n = Math.floor(s / 1.15); if (n > (this.fn || 0)) { this.fn = n; this.S.audio.play('step', { vol: 0.5 }); this.S.fx.emit('dust', _a.set(x, 0.08, z), 2, { speed: 0.7, up: 0.4, size: 0.2 }); } }
   _crew(t, dt) {
-    const S = this.S, T = this.T, v = S.grid.van; S.crew.list.forEach((w, i) => { const a = T.park + 0.25 + i * 0.12, u = clamp((t - a) / Math.min(0.7, T.end - 0.1 - a), 0, 1); if (t < a) return; const H = w.home, x = lerp(v.x + (i & 1 ? 0.4 : -0.4), H.x, u), z = lerp(v.rear + 0.4, H.z, u), sp = u < 1 && dt ? Math.hypot(x - w.x, z - w.z) / dt : 0; w.ch.root.visible = true; w.x = x; w.z = z; w.ch.root.position.set(x, 0.7 * (1 - smooth(clamp(u * 2.4, 0, 1))), z); w.yaw = u < 1 ? Math.atan2(H.x - v.x, H.z - v.rear) : 0.4; w.ch.root.rotation.y = w.yaw; w.ch.animate(dt, { speed: Math.min(5, sp), action: 'none', pose: null, carry: 'none' }); });
+    crewOut(this.S,t - (this.T.park + .54),dt);
   }
   /** 抱虎的、扭头的、站在车边叫好的：这几种姿势归这里管（people.js 只替他们摆位置、放动作） */
   _pose(t) {
@@ -158,7 +161,7 @@ export default class CasinoShow {
   /** 演完的样子：跳过、演完、调试都落在这里 */
   _rest() {
     const S = this.S, v = S.grid.van, r = S.van.root, a = this.at, R = this.rig; R.root.position.set(a.x, 0, a.z); R.roll(0); R.open(1); R.draw(1); S.door.open(1); this._crowd(); S.audio.loop('engine', 0);
-    r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } S.level.vaultDoor?.set(1);
+    r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; resetExit(S); S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); } S.level.vaultDoor?.set(1);
     for (const q of this._tigers()) if (this.mode && q.st === 'open') { q.go('far'); q.show = q.o.lamps.slice(); }
   }
   finish(skip) {

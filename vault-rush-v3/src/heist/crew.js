@@ -66,7 +66,7 @@ export class Crew {
   /** 引开保安：手上、背上的全撒在地上，绕着圈跑。返回他 */
   decoy(w, sec) {
     if (!w || w.fall > 0) return null; const S = this.S; if (w.state === 'decoy') { w.t = Math.max(w.t, sec); return w; } if (w.state === 'hug') this._let(w);
-    if (w.in) { if (!w.guest || w.gone) return null; w.in = false; w.ch.root.visible = true; w.x = S.grid.van.x - 0.6; w.z = S.grid.van.rear + 0.7; w.hopV = 4.6; }
+    if (w.in) { if (!w.guest || w.gone) return null; w.in = false; w.ch.root.visible = true; w.x = S.grid.van.x; w.z = S.grid.van.rear - .45; w.pass = 0; S.van.van?.doors.open(1); }
     this._drop(w); w.focus = null; w.g = w.door = null; w.scare = 0; spill(this, w); w.state = 'decoy'; w.t = sec; w.next = 0; w.trip = 0; return w;
   }
   hop(w) { if (w.y <= 0 && w.hopV <= 0) w.hopV = 4.2; }
@@ -104,7 +104,14 @@ export class Crew {
   update(dt) {
     const S = this.S, live = S.phase === 'play';
     for (const w of this.list) {
-      if (w.in) continue; let act = 'none', still = true; w.calm = Math.max(0, w.calm - dt); if (w.hopV > 0 || w.y > 0) { w.hopV -= 16 * dt; w.y = Math.max(0, w.y + w.hopV * dt); if (w.y === 0) w.hopV = 0; }
+      if (w.in) continue;
+      if (w.pass != null) {
+        const k = Math.min(1,w.pass += dt / .4), u = w.state === 'dive' ? 1 - k : k, j = Math.max(0,u * 2 - 1);
+        w.x = S.grid.van.x; w.z = S.grid.van.rear - .45 + u * 2; w.y = .92 * (1 - j) + .2 * Math.sin(Math.PI * j); w.yaw = w.state === 'dive' ? Math.PI : 0;
+        this._pose(w,dt,0,'none'); w.ch.root.scale.setScalar(.6 + .4 * j);
+        if (k === 1) { w.pass = null; if (!u) { w.in = true; w.ch.root.visible = false; S.audio.play('board',{vol:.5}); } } continue;
+      }
+      let act = 'none', still = true; w.calm = Math.max(0, w.calm - dt); if (w.hopV > 0 || w.y > 0) { w.hopV -= 16 * dt; w.y = Math.max(0, w.y + w.hopV * dt); if (w.y === 0) w.hopV = 0; }
       if (w.focus && (S.t >= w.focus.end || !live)) w.focus = null;
       if (w.fall > 0) { w.fall -= dt; w.vx = w.vz = 0; this._pose(w, dt, 0, 'none', 'stun'); continue; }
       if (live && !this.brave && w.scare <= 0 && w.calm <= 0 && !BUSY.has(w.state) && S.guards.near(w.x, w.z, MATE.scareR)) { this.scare(w); w.calm = MATE.calm; }
@@ -122,7 +129,7 @@ export class Crew {
         case 'dash': still = false; this._dash(w, dt); break;
         case 'hug': this._hug(w, dt); if (w.state === 'hug') { this._pose(w, dt, 0, 'grab', 'hug'); continue; } break;
         case 'decoy': still = false; act = 'wave'; this._decoy(w, dt); break;
-        case 'dive': still = false; if (this._walk(w, dt)) { w.in = true; w.path = null; w.ch.root.visible = false; S.audio.play('board', { vol: 0.5 }); } break;
+        case 'dive': still = false; if (this._walk(w, dt)) { w.pass = 0; w.path = null; S.van.van?.doors.open(1); } break;
         case 'crouch': w.vx = w.vz = 0; if ((w.t -= dt) <= 0) { w.state = 'idle'; w.t = 0; } this._pose(w, dt, 0, 'none', 'scared'); continue;
         default:
       }
@@ -134,7 +141,7 @@ export class Crew {
     w.ch.animate(dt, { speed, carry: how ? 'none' : c, action, stun: how === 'stun', scared: how === 'scared', sit: how === 'hug', lean: 0 }); carry(this, w);
   }
   _idle(w) {
-    const S = this.S, n = w.bag.length + w.hold.length; if (w.guest) { if (!this._go(w, S.grid.van.x, S.grid.van.rear + 0.5, 'dive')) w.t = 0.8; return; } // 不下车的那位：跑完就钻回去
+    const S = this.S, n = w.bag.length + w.hold.length; if (w.guest) { if (!this._go(w, S.grid.van.x, S.grid.van.rear + 1.55, 'dive')) w.t = 0.8; return; } // 不下车的那位：跑完就钻回去
     if (w.stuffed && w.bag.length) { if (!S.van.accepts(w.bag[0], w.bag.slice(1))) { w.t = 2; return; } w.stuffed = false; this._home(w); return; } // 抱着卸不掉的货等在车旁
     const j = pick(this, w); if (j) { w.first = false; const q = claim(this, w, j); this._go(w, q.x, q.z, 'go'); if (w.state === 'idle') free(w); return; }
     if (n) { this._home(w); return; }

@@ -1,3 +1,4 @@
+import { F } from './wheelFit.js';
 // 主角面包车的车身：老式送奶车的圆脸、外翻的铁皮、木地板车厢、尾门。颜色读 vanPaint.js 的 C；改装件在 vanMods.js / vanPower.js，组装与动画在 van.js。
 import * as THREE from 'three';
 import { Kit, box as box0, taper, cyl as cyl0, ring, sphere as sphere0, lathe as lathe0, extrude, rrect, tube as tube0, capsule, torus } from './kit.js';
@@ -26,8 +27,8 @@ export const vanSurf = (Z0) => new Loaf({ W: 1, zf: 2.5, zb: Z0 - 0.6, df: 0.62,
  * 车厢口（|x|<0.87、高 0.66~2.14）和尾门扫过的地方谁都不许占
  */
 export function plan(L) {
-  const s = (id) => stageOf(id, L[id] || 0), cs = s('cargo'), ts = s('tires'), ext = Math.min(0.9, (L.cargo || 0) * 0.07), Z0 = -2.5 - ext, R = [0.4, 0.43, 0.5, 0.5][ts], AR = [0.5, 0.52, 0.585, 0.585][ts], six = cs >= 4, z2 = Z0 + AR + 0.075;
-  return { L, cs, ts, es: s('engine'), as: s('armor'), ns: s('nitro'), ext, Z0, R, AR, ww: [0.25, 0.33, 0.41, 0.41][ts], wx: [0.85, 0.89, 0.965, 0.965][ts], lift: [0, 0.03, 0.15, 0.15][ts], ax: six ? [z2 + Math.max(0.96, 2 * R + 0.075), z2] : [-1.5 - ext * 0.75], truck: cs >= 5, tw: 1.13, beam: (L.armor || 0) >= 7, cab: s('engine') < 2 && s('armor') < 5,
+  const s = (id) => stageOf(id, L[id] || 0), cs = s('cargo'), ts = s('tires'), ext = Math.min(0.9, (L.cargo || 0) * 0.07), Z0 = -2.5 - ext, R = F.radius[ts], AR = F.lip[ts], six = cs >= 4, z2 = Z0 + AR + 0.075;
+  return { L, cs, ts, es: s('engine'), as: s('armor'), ns: s('nitro'), ext, Z0, R, AR, ww: F.width[ts], wx: F.track[ts], lift: F.lift[ts], ax: six ? [z2 + Math.max(0.96, 2 * R + 0.075), z2] : [-1.5 - ext * 0.75], truck: cs >= 5, tw: 1.13, beam: (L.armor || 0) >= 7, cab: s('engine') < 2 && s('armor') < 5,
     bare: s('armor') < 2, sideFree: s('engine') < 3, noseFree: s('engine') < 4, noScoop: s('engine') < 2, // 车身建模只问“这块地方空不空”，别直接读等级：车库里换别的件时车身就能原样沿用
    
     rk0: Z0 + 0.66, rk1: 0.46, deck: cs >= 5 ? 2.72 : 2.335, sh: cs >= 5 ? 2.72 : 2.27, top: cs >= 5 ? 2.72 : cs >= 3 ? 2.67 + Math.min(2, L.cargo - 7) * 0.035 : 2.345 }; // 屋顶别再高了：追车时镜头要越过它看前面的路
@@ -43,7 +44,7 @@ const swoop = (u, w) => { const t = Math.min(1, Math.abs(u) / w), s = t * t * (3
 export function buildShell(k, g, S, Q) {
   const { Z0, AR } = Q, DR = AR + 0.035, U = (z) => S.uz(z), P = (pts, col, o = {}) => k.add(panel(S, pts, { far: col === C.red ? 0.34 : 0.7, step: lodKey() ? 0.14 : 0.3, ...o }), col, o.surf || 'paint', { ao: 0 }), i0 = k.pos.length / 3;
   const uDoor = U(1.945), uB = U(0.8), uE = U(Z0), sides = [1, -1], at = (s) => (s > 0 ? (p) => p : flip2), belt = (u, v) => Math.abs(v - BELT) < 1e-3;
-  const win = round2([[U(0.95), 1.35], [U(1.85), 1.35], [U(1.85), 1.93], [U(0.95), 1.95]], [0.07, 0.07, 0.13, 0.08], 5), pane = round2([[0.045, 1.355], [S.ux(0.86), 1.355], [S.ux(0.84), 1.985], [0.045, 1.985]], [0.06, 0.12, 0.12, 0.06], 5), port = circle2(U(Z0 + 0.72), 1.66, 0.2, 24), bare = Q.cs < 2;
+  const win = round2([[U(0.95), 1.35], [U(1.905), 1.35], [U(1.905), 1.93], [U(0.95), 1.95]], [0.07, 0.07, 0.055, 0.08], 5), pane = round2([[0.045, 1.355], [S.ux(0.86), 1.355], [S.ux(0.84), 1.985], [0.045, 1.985]], [0.06, 0.12, 0.12, 0.06], 5), port = circle2(U(Z0 + 0.72), 1.66, 0.2, 24), bare = Q.cs < 2;
   for (const s of sides) {
     const f = at(s);
     // 货厢侧板：下红上奶油，轮拱真的挖开
@@ -64,7 +65,7 @@ export function buildShell(k, g, S, Q) {
     // 圆窗、门窗：胶条 + 镀铬压条 + 玻璃
     if (bare) { k.add(bead(S, f(port), { w: 0.034, h: 0.03, closed: true }), C.chr, 'chrome', { ao: 0 }); k.add(panel(S, f(circle2(U(Z0 + 0.72), 1.66, 0.205, 24)), { lift: -0.03, edge: 0 }), glassTint, 'glassy', { ao: 0 }); }
     k.add(bead(S, f(win), { w: 0.024, h: 0.016, closed: true }), C.rub, 'rubber', { ao: 0 }); g.add(panel(S, f(win), { lift: -0.018, edge: 0 }), '#ffffff', 'glassy', { ao: 0 });
-    k.add(bead(S, f([[U(1.6), 1.36], [U(1.6), 1.94]]), { w: 0.016, h: 0.016, lift: -0.01 }), C.chr, 'chrome', { ao: 0 });
+    g.add(bead(S, f([[U(1.6), 1.36], [U(1.6), 1.94]]), { w: 0.016, h: 0.016, lift: -0.01 }), C.chr, 'chrome', { ao: 0 });
     // 门把手、合页、油箱盖、侧灯、百叶
     k.at(mount(S, s * U(1.0), 1.06), (q) => { q.add(box(0.07, 0.045, 0.012, 0.005), C.chr, 'chrome', { ao: 0 }); q.add(tube([[-0.07, 0, 0.012], [-0.06, 0, 0.035], [0.05, 0, 0.038], [0.075, 0, 0.026]], 0.013, 8, 6), C.chr, 'chrome', { ao: 0 }); });
     for (const y of [0.98, 1.44]) k.at(mount(S, s * U(1.935), y), (q) => q.add(capsule(0.014, 0.06, 3, 7), C.chr, 'chrome', { z: 0.012, ao: 0 }));
@@ -85,6 +86,7 @@ export function buildShell(k, g, S, Q) {
   // 驾驶室顶（货厢顶在 buildRoof，可单独掀开）
   P([[-uB, TOP], [uB, TOP], [uB, S.V], [-uB, S.V]], C.roof, { step: [0.13, 0.11], raw: (u, v) => v < TOP + 1e-3 || v > S.V - 1e-3 });
   k.add(bead(S, [[-uB, 2.09], [uB, 2.09]], { w: 0.02, h: 0.03, step: 0.1 }), C.cream, 'paint', { ao: 0 });
+  g.side = g.idx.length; // 侧窗和窗条排在风挡前，摇下车窗只切绘制范围
   // 大灯、转向灯、徽章、格栅
   for (const s of sides) {
     k.at(mount(S, s * hx, 0.86, 0.012), (q) => headlamp(q, 0.148)); k.at(mount(S, s * S.ux(0.86), 1.06), (q) => lampDot(q, 0.045, '#ff9a1a', 'warm'));
@@ -101,7 +103,7 @@ export function buildShell(k, g, S, Q) {
   { const q = new THREE.Vector3(), out = [], N = 10; for (let i = 0; i <= 8; i++) { S.at(uE, 0.45 + ((TOP + 0.045 - 0.45) * i) / 8, q); out.push([-q.x, q.y]); } for (let i = 1; i <= N; i++) { S.at(uE, 2.1 + ((S.V - 2.1) * i) / N, q); out.push([-q.x, q.y]); } const all = [...out, ...out.slice(0, -1).reverse().map(([x, y]) => [-x, y])], face = new Sheet((u, v, o) => o.set(-u, v, Z0 - 0.012));
     const hole = round2([[-0.865, 0.665], [0.865, 0.665], [0.865, 2.0], [0.7, 2.135], [-0.7, 2.135], [-0.865, 2.0]], [0.05, 0.05, 0.12, 0.2, 0.2, 0.12], 4);
     k.add(panel(face, all, { holes: [hole], step: 0.3, edge: 0.014, deep: 0.09 }), (x, y) => (y > BELT ? C.tailU : C.tailL), 'paint', { ao: 0 }); k.add(bead(face, hole, { w: 0.022, h: 0.024, closed: true, step: 0.3 }), C.rub, 'rubber', { ao: 0 });
-    k.add(box(1.86, 0.16, 0.06, 0.02), C.tailL, 'paint', { y: 0.56, z: Z0 - 0.02, ao: 0 }); for (const s of sides) for (const y of [0.86, 1.72]) k.at({ x: 0.945 * s, y, z: Z0 - 0.03 }, (q) => { q.add(cyl(0.026, 0.026, 0.15, 10, 0.006), C.chr, 'chrome', { ao: 0 }); q.add(box(0.05, 0.11, 0.014, 0.004), C.chr, 'chrome', { x: 0.02 * s, z: 0.012, ao: 0 }); }); }
+    k.add(box(1.86, 0.16, 0.06, 0.02), C.tailL, 'paint', { y: 0.56, z: Z0 - 0.02, ao: 0 }); for (const s of sides) for (const y of [0.86, 1.72]) k.at({ x: 0.95 * s, y, z: Z0 - 0.09 }, (q) => { q.add(cyl(0.026, 0.026, 0.15, 10, 0.006), C.chr, 'chrome', { ao: 0 }); q.add(box(0.05, 0.11, 0.014, 0.004), C.chr, 'chrome', { x: 0.02 * s, z: 0.012, ao: 0 }); }); }
   interior(k, S, Q); chassis(k, S, Q);
   k.at({ y: 0 }, () => cabin(k, S, uB));
   // 泥与灰：轮子后方甩起来的泥、裙边的土、车门缝的积灰
@@ -115,34 +117,43 @@ function interior(k, S, Q) {
   const { Z0 } = Q, a = S.uz(0.77), b = S.uz(Z0 + 0.02), warm = (z) => { const _z = Math.min(1, Math.max(0, (0.6 - z) / (0.6 - Z0))); return _z; }, inC = new THREE.Color('#e9d5ab'), sh = new THREE.Color('#8a5f38'), t = new THREE.Color();
   const wall = (x, y, z) => t.copy(sh).lerp(inC, 0.35 + 0.65 * (1 - warm(z) * 0.25) * Math.min(1, Math.max(0, (y - 0.7) / 0.9)));
   for (const s of [1, -1]) {
-    const f = s > 0 ? (p) => p : flip2; k.add(panel(S, f([[a, 0.66], [b, 0.66], [b, 1.3], [a, 1.3]]), { flip: true, lift: 0.055, edge: 0, step: 0.3 }), '#a86f3e', 'wood', { ao: 0 });
+    const f = s > 0 ? (p) => p : flip2; k.add(panel(S, f([[a, 1.01], [b, 1.01], [b, 1.3], [a, 1.3]]), { flip: true, lift: 0.055, edge: 0, step: 0.3 }), '#a86f3e', 'wood', { ao: 0 });
     k.add(panel(S, f([[a, 1.3], [b, 1.3], [b, 2.1], [a, 2.1]]), { flip: true, lift: 0.05, edge: 0, step: 0.2 }), wall, [0.6, 0, 0.1], { ao: 0 }); k.add(bead(S, f([[a, 1.3], [b, 1.3]]), { flip: true, lift: 0.05, w: 0.025, h: 0.03, step: 0.6 }), '#7d4d28', 'wood', { ao: 0 });
     for (let z = Z0 + 0.42; z < 0.7; z += 0.62) k.add(bead(S, f([[S.uz(z), 1.32], [S.uz(z), 2.14]]), { flip: true, lift: 0.045, w: 0.035, h: 0.035, step: 0.2, n: 3 }), '#e2cda0', [0.6, 0, 0.08], { ao: 0 });
     k.add(tube([[0.875 * s, 1.52, 0.6], [0.86 * s, 1.52, (0.6 + Z0) / 2], [0.875 * s, 1.52, Z0 + 0.2]], 0.014, 10, 6), C.chr, 'chrome', { ao: 0 }); // 系物杆 + 一截红绑带
     k.add(box(0.012, 0.42, 0.05, 0.003), '#d8431f', 'cloth', { x: 0.868 * s, y: 1.32, z: Z0 + 0.95 + (s > 0 ? 0.3 : 0), ao: 0 });
-    k.add(taper(0.24, 0.3, 1.1, 0.2, 0.84, 0.06), '#d9c08d', 'satin', { x: 0.79 * s, y: 0.82, z: Q.ax[0] });
+    // 轮井罩连成一块，双桥也封住地板下方
+    const span = Q.ax[0] - Q.ax.at(-1), mid = Q.ax[0] - span / 2;
+    k.add(box(.42, .045, span + Q.AR * 2, .012), '#754b32', 'wood', { x: .75 * s, y: Q.R * 2 - Q.lift + .17, z: mid });
   }
   // 地板：木条 + 镀锌压条
-  const n = lodKey() ? 9 : 5, w = 1.76 / n, len = 0.78 - Z0; k.add(box(1.82, 0.1, len, 0.02), '#4a3022', 'matte', { y: 0.64, z: (0.78 + Z0) / 2 }); const r = makeRng(4);
-  for (let i = 0; i < n; i++) k.add(box(w - 0.012, 0.03, len - 0.02, 0.005), i % 2 ? '#a9713f' : '#b98049', 'polished', { x: -0.88 + w * (i + 0.5), y: 0.693, z: (0.78 + Z0) / 2, k: 0.86 + r() * 0.2, ao: 0 }); for (const x of [-0.58, 0, 0.58]) k.add(box(0.022, 0.034, len - 0.04, 0.004), '#c4ced0', 'brushed', { x, y: 0.694, z: (0.78 + Z0) / 2, ao: 0 });
+  const n = lodKey() ? 9 : 5, w = 1.08 / n, len = 0.78 - Z0; k.add(box(1.09, 0.1, len, 0), '#4a3022', 'matte', { y: 0.64, z: (0.78 + Z0) / 2 }); const r = makeRng(4);
+  for (let i = 0; i < n; i++) k.add(box(w - 0.012, 0.03, len - 0.02, 0.005), i % 2 ? '#a9713f' : '#b98049', 'polished', { x: -.54 + w * (i + 0.5), y: 0.693, z: (0.78 + Z0) / 2, k: 0.86 + r() * 0.2, ao: 0 }); for (const x of [-.42, 0, .42]) k.add(box(0.022, 0.034, len - 0.04, 0.004), '#c4ced0', 'brushed', { x, y: 0.694, z: (0.78 + Z0) / 2, ao: 0 });
   k.add(box(1.76, 0.05, 0.05, 0.012), '#c4ced0', 'brushed', { y: 0.69, z: Z0 + 0.015, ao: 0 });
+  for (const s of [1,-1]) for (const [a,b] of [[Z0,Q.ax.at(-1)-Q.AR],[Q.ax[0]+Q.AR,.78]]) if (b>a) k.add(box(.38,.11,b-a,0), '#a9713f', 'wood', { x:.73*s, y:.65, z:(a+b)/2 });
+  // 轮井上盖和靠过道的立板，挡住内衬边缘，也托住两侧的金条。
+  for (const s of [1,-1]) { const z = (Q.ax[0]+Q.ax.at(-1))/2, d = Q.ax[0]-Q.ax.at(-1)+Q.AR*2;
+    k.add(box(.39,.05,d,0), '#925a34', 'wood', { x:.735*s, y:1.035, z });
+    k.add(box(.035,.37,d,0), '#754124', 'wood', { x:.53*s, y:.865, z });
+  }
   // 前隔板：竖条木板 + 钢框
   for (let i = 0, m = lodKey() ? 8 : 4; i < m; i++) k.add(box(1.73 / m, 1.44, 0.03, 0.006), i % 2 ? '#a26a3a' : '#96602f', 'wood', { x: -0.88 + (1.76 / m) * (i + 0.5), y: 1.41, z: 0.765, ao: 0.3 }); for (const y of [0.78, 2.02]) k.add(box(1.76, 0.06, 0.03, 0.01), '#d9c08d', 'satin', { y, z: 0.745, ao: 0 });
 }
 /** 底盘：大梁、弹簧钢板、后桥、排气、挡泥板 */
 function chassis(k, S, Q) {
   const { Z0, AR } = Q, zr = Q.ax.at(-1);
-  k.add(box(1.5, 0.1, 2.36 - Z0, 0.03), '#41332d', 'matte', { y: 0.47, z: (2.2 + Z0) / 2 }); // 翻车时整个底盘朝着镜头：大梁、横撑、传动轴、油箱都要有
+  k.add(box(1.09, 0.1, 2.36 - Z0, 0.03), '#41332d', 'matte', { y: 0.47, z: (2.2 + Z0) / 2 }); // 翻车时整个底盘朝着镜头：大梁、横撑、传动轴、油箱都要有
   for (const x of [-0.42, 0.42]) k.add(box(0.09, 0.1, 2.2 - Z0, 0.012), '#8a4a32', 'satin', { x, y: 0.39, z: (2.1 + Z0) / 2 }); for (let i = 0; i < 5; i++) k.add(box(0.8, 0.07, 0.08, 0.01), '#7a4430', 'satin', { y: 0.39, z: 1.95 + ((Z0 + 0.2 - 1.95) * i) / 4 });
-  k.add(cyl(0.04, 0.04, FR - zr - 0.3, 10, 0.01), '#b9c0c0', 'brushed', { y: 0.35, z: (FR + zr) / 2, rx: HPI, ao: 0 }); k.add(box(0.5, 0.14, 0.62, 0.04), '#a9b0ae', 'brushed', { x: 0.12, y: 0.33, z: zr + 0.92 }); for (const z of lodKey() ? [FR, ...Q.ax] : []) { k.add(cyl(0.05, 0.05, 1.5, 8, 0.01), '#8d8684', 'metal', { y: 0.4, z, rz: HPI }); k.add(sphere(0.13, 10, 8), '#8d8684', 'metal', { y: 0.38, z }); }
-  k.both((q, s) => { for (const z of [FR, ...Q.ax]) { if (lodKey()) q.add(box(0.07, 0.03, 0.9, 0.01), '#3a3335', 'metal', { x: 0.6 * s, y: 0.34, z }); q.add(taper(0.36, 0.52, AR * 2.2, 0.34, AR * 1.6, 0.02), '#0f0a0a', 'matte', { x: (lodKey() > 1 ? 0.76 : 0.68) * s, y: AR + 0.12, z, ao: 0 }); } // 轮拱内衬
+  k.add(cyl(0.04, 0.04, FR - zr - 0.3, 10, 0.01), '#b9c0c0', 'brushed', { y: 0.35, z: (FR + zr) / 2, rx: HPI, ao: 0 }); k.add(box(0.5, 0.14, 0.62, 0.04), '#a9b0ae', 'brushed', { x: 0.12, y: 0.33, z: zr + 0.92 }); for (const z of lodKey() ? [FR, ...Q.ax] : []) { k.add(cyl(0.05, 0.05, 1.09, 8, 0.01), '#8d8684', 'metal', { y: 0.4, z, rz: HPI }); k.add(sphere(0.13, 10, 8), '#8d8684', 'metal', { y: 0.38, z }); }
+  k.both((q, s) => { for (const z of [FR, ...Q.ax]) { if (lodKey()) q.add(box(0.07, 0.03, 0.9, 0.01), '#3a3335', 'metal', { x: .5 * s, y: 0.34, z }); q.add(taper(.06, AR + .12, AR * 2.2, .06, AR * 1.8, 0), '#0f0a0a', 'matte', { x: .523 * s, y: .62, z, ao: 0 }); } // 轮拱内衬
+    q.add(box(.42,.035,AR*2,0), '#20191a', 'matte', { x:.73*s, y:Q.R*2-Q.lift+F.margin+F.crown+.02, z:FR }); // 低头看轮井时别露出座垫底
     q.add(box(0.3, 0.27, 0.018, 0.006), '#231c1e', 'rubber', { x: 0.84 * s, y: 0.27, z: zr - AR - 0.05, rx: 0.08, ao: 0.2 }); q.add(box(0.12, 0.05, 0.022, 0.006), C.stripe, 'satin', { x: 0.84 * s, y: 0.21, z: zr - AR - 0.052, rx: 0.08, ao: 0 }); });
   if (Q.es < 1) { k.add(tube([[-0.5, 0.3, 0.4], [-0.52, 0.27, zr], [-0.56, 0.3, Z0 + 0.1], [-0.58, 0.31, Z0 - 0.12]], 0.036, 14, 8), '#8b8f90', 'brushed', { ao: 0 }); k.add(ring(0.045, 0.032, 0.07, 12, 0.004), '#6a5f58', 'brushed', { x: -0.58, y: 0.31, z: Z0 - 0.14, rx: HPI, ao: 0 }); k.add(cyl(0.11, 0.11, 0.6, 12, 0.03), '#77706c', 'brushed', { x: -0.5, y: 0.28, z: 0.2, rx: HPI }); }
 }
 /** 驾驶室内饰：仪表台、方向盘、长条座椅（透过玻璃看得见） */
 function cabin(k, S, uB) {
-  k.add(panel(S, [[-uB, 0.8], [uB, 0.8], [uB, 1.34], [-uB, 1.34]], { flip: true, lift: 0.05, edge: 0, step: 0.3 }), '#5b3324', 'satin', { ao: 0 }); k.add(panel(S, [[-uB, 2.0], [uB, 2.0], [uB, S.V], [-uB, S.V]], { flip: true, lift: 0.04, edge: 0, step: 0.25 }), '#d8c193', 'cloth', { ao: 0 });
-  k.add(box(1.8, 0.05, 1.15, 0.02), '#3a2620', 'matte', { y: 0.86, z: 1.33 }); k.add(box(1.4, 0.05, 0.4, 0.01), '#3a2620', 'matte', { y: 0.858, z: 2.05 }); k.add(box(1.8, 1.2, 0.03, 0.01), '#c9ad78', 'satin', { y: 1.45, z: 0.83 });
+  k.add(panel(S, [[-uB, 1.0], [uB, 1.0], [uB, 1.34], [-uB, 1.34]], { flip: true, lift: 0.05, edge: 0, step: 0.3 }), '#5b3324', 'satin', { ao: 0 }); k.add(panel(S, [[-uB, 2.0], [uB, 2.0], [uB, S.V], [-uB, S.V]], { flip: true, lift: 0.04, edge: 0, step: 0.25 }), '#d8c193', 'cloth', { ao: 0 });
+  k.add(box(1.09, 0.05, 1.15, 0), '#3a2620', 'matte', { y: 0.86, z: 1.33 }); k.add(box(1.09, 0.05, 0.4, 0), '#3a2620', 'matte', { y: 0.858, z: 2.05 }); k.add(box(1.8, 1.2, 0.03, 0.01), '#c9ad78', 'satin', { y: 1.45, z: 0.83 });
   k.add(taper(1.74, 0.26, 0.4, 1.66, 0.24, 0.06, 0, 0.06), C.red, 'gloss', { y: 1.26, z: 2.1 }); k.add(box(1.7, 0.03, 0.34, 0.012), '#2f1c18', 'leather', { y: 1.385, z: 2.16 }); k.add(box(0.34, 0.12, 0.02, 0.02), C.cream, 'satin', { x: 0.42, y: 1.28, z: 1.915, rx: -0.2, ao: 0 }); for (const x of [0.34, 0.5]) k.add(cyl(0.045, 0.045, 0.02, 14, 0.004), '#ffe9b0', [0.5, 0, 0.5], { x, y: 1.28, z: 1.905, rx: HPI - 0.2, ao: 0 });
   k.add(box(1.6, 0.18, 0.5, 0.07), C.teal, 'vinyl', { y: 1.06, z: 1.2 }); k.add(box(1.6, 0.52, 0.16, 0.07), C.teal, 'vinyl', { y: 1.36, z: 0.96, rx: -0.12 }); for (const x of [-0.4, 0, 0.4]) k.add(box(0.012, 0.5, 0.165, 0.004), '#134b48', 'vinyl', { x, y: 1.36, z: 0.963, rx: -0.12, ao: 0 });
   k.at({ x: 0.42, y: 1.36, z: 1.78, rx: 0.62 }, (q) => { q.add(torus(0.2, 0.016, 6, 22), '#f3e2bd', 'gloss', { rx: HPI, ao: 0 }); q.add(box(0.38, 0.012, 0.03, 0.004), C.chr, 'chrome', { ao: 0 }); q.add(cyl(0.05, 0.04, 0.03, 14, 0.008), C.red, 'gloss', { y: 0.01, ao: 0 }); q.add(cyl(0.022, 0.022, 0.4, 8, 0.004), '#3a2a26', 'satin', { y: -0.2, ao: 0 }); });
@@ -209,19 +220,19 @@ export function buildTail(k, lit, Q) {
 }
 /** 尾门。铰链在 x=0，门板向 −s 方向伸展；外侧朝 −Z */
 export function buildDoor(k, s, grille) {
-  const W = 0.925, H0 = -0.61, H1 = 0.94, y1 = 0.02, bulge = (y) => 0.03 * (1 - ((y - 0.16) / 0.85) ** 2), D = new Sheet((u, v, o) => o.set(-u, v, -0.035 - bulge(v) * (1 - 0.25 * (Math.abs(u) / W - 0.5) ** 2))), In = new Sheet((u, v, o) => o.set(u, v, 0.03));
+  const W = 0.925, H0 = -0.48, H1 = 0.94, y1 = 0.02, bulge = (y) => 0.03 * (1 - ((y - 0.16) / 0.85) ** 2), D = new Sheet((u, v, o) => o.set(-u, v, -0.035 - bulge(v) * (1 - 0.25 * (Math.abs(u) / W - 0.5) ** 2))), In = new Sheet((u, v, o) => o.set(u, v, 0.03));
   const f = s > 0 ? (p) => p : flip2, fi = (p) => p.map(([u, v]) => [-s * u, v]), win = round2([[0.17, 0.42], [0.79, 0.42], [0.79, 0.77], [0.22, 0.77]], [0.07, 0.07, 0.08, 0.12], 4), top = round2([[0.004, y1], [0.004, 0.83], [0.17, H1], [W, H1], [W, y1]], [0, 0.12, 0.1, 0.02, 0], 4), low = round2([[0.004, y1], [0.004, H0], [W, H0], [W, y1]], [0, 0.03, 0.03, 0]), raw = (u, v) => Math.abs(v - y1) < 1e-3;
   k.add(panel(D, f(low), { raw, edge: 0.014, deep: 0.05 }), C.tailL, 'paint', { ao: 0 }); k.add(panel(D, f(top), { raw, holes: [f(win)], edge: 0.014, deep: 0.05 }), C.tailU, 'paint', { ao: 0 }); k.add(bead(D, f([[0.01, y1], [W - 0.01, y1]]), { w: 0.026, h: 0.022, step: 0.3 }), C.chr, 'chrome', { ao: 0 });
-  k.add(bead(D, f(rect2(0.09, -0.53, W - 0.09, -0.08, 0.06)), { w: 0.014, h: 0.008, closed: true, step: 0.2 }), C.stripe, 'paint', { ao: 0 });
+  k.add(bead(D, f(rect2(0.09, -0.42, W - 0.09, -0.08, 0.06)), { w: 0.014, h: 0.008, closed: true, step: 0.2 }), C.stripe, 'paint', { ao: 0 });
   if (grille) for (const x of [0.32, 0.46, 0.6, 0.74]) k.add(cyl(0.016, 0.016, 0.42, 8, 0), C.steel, 'metal', { x: -s * x, y: 0.6, z: -0.085, ao: 0 });
   k.add(bead(D, f(win), { w: 0.022, h: 0.018, closed: true }), C.rub, 'rubber', { ao: 0 }); k.add(panel(D, f(win), { lift: -0.02, edge: 0 }), (x, y) => _g.set('#2f5a5a').lerp(_g2, Math.min(1, Math.max(0, (0.77 - y) / 0.16))), 'glassy', { ao: 0 });
   // 里侧：压型铁皮 + 青绿软包 + 反光三角
   k.add(panel(In, fi(round2([[0.01, H0 + 0.005], [W - 0.005, H0 + 0.005], [W - 0.005, H1 - 0.005], [0.17, H1 - 0.005], [0.01, 0.83]], [0.03, 0.03, 0.02, 0.1, 0.12])), { holes: [fi(win)], edge: 0.01, deep: 0.03, step: 0.4 }), C.in, 'gloss', { ao: 0 });
-  for (const [a, b] of [[-0.54, -0.06], [0.02, 0.34]]) { k.add(panel(In, fi(rect2(0.1, a, W - 0.09, b, 0.05)), { lift: 0.014, edge: 0.014, deep: 0.016, step: 0.3 }), a < -0.1 ? C.padL : C.pad, C.padL === '#a86f3e' && a < -0.1 ? 'wood' : 'vinyl', { ao: 0 }); }
+  for (const [a, b] of [[-0.42, -0.06], [0.02, 0.34]]) { k.add(panel(In, fi(rect2(0.1, a, W - 0.09, b, 0.05)), { lift: 0.014, edge: 0.014, deep: 0.016, step: 0.3 }), a < -0.1 ? C.padL : C.pad, C.padL === '#a86f3e' && a < -0.1 ? 'wood' : 'vinyl', { ao: 0 }); }
   k.add(bead(In, fi(win), { w: 0.02, h: 0.016, closed: true }), C.rub, 'rubber', { ao: 0 }); k.add(panel(In, fi(win), { lift: 0, edge: 0 }), '#173033', 'glassy', { ao: 0 });
   k.add(extrude([[-0.09, -0.07], [0.09, -0.07], [0, 0.085]], 0.012, 0.004), '#ff3a1c', [0.2, 0, 0.35], { x: -s * 0.47, y: -0.3, z: 0.055, ao: 0 });
   // 把手、门闩杆、铰链片
-  if (s > 0) { k.add(tube([[-s * (W - 0.09), 0.06, -0.075], [-s * (W - 0.09), 0.08, -0.12], [-s * (W - 0.09), 0.26, -0.12], [-s * (W - 0.09), 0.28, -0.075]], 0.014, 10, 7), C.chr, 'chrome', { ao: 0 }); } k.add(cyl(0.012, 0.012, 1.4, 7, 0.002), C.chr, 'chrome', { x: -s * (W - 0.045), y: 0.16, z: -0.07, ao: 0 }); for (const y of [-0.5, 0.16, 0.8]) k.add(box(0.05, 0.045, 0.03, 0.008), C.chr, 'chrome', { x: -s * (W - 0.045), y, z: -0.068, ao: 0 });
+  if (s > 0) { k.add(tube([[-s * (W - 0.09), 0.06, -0.075], [-s * (W - 0.09), 0.08, -0.12], [-s * (W - 0.09), 0.26, -0.12], [-s * (W - 0.09), 0.28, -0.075]], 0.014, 10, 7), C.chr, 'chrome', { ao: 0 }); } k.add(cyl(0.012, 0.012, 1.26, 7, 0.002), C.chr, 'chrome', { x: -s * (W - 0.045), y: 0.22, z: -0.07, ao: 0 }); for (const y of [-0.4, 0.16, 0.8]) k.add(box(0.05, 0.045, 0.03, 0.008), C.chr, 'chrome', { x: -s * (W - 0.045), y, z: -0.068, ao: 0 });
   for (const y of [-0.31, 0.55]) k.add(extrude([[0, -0.03], [0.2, -0.014], [0.2, 0.014], [0, 0.03]], 0.014, 0.004), C.chr, 'chrome', { x: 0, y, z: -0.075, ...(s > 0 ? { ry: PI } : {}), ao: 0 });
   soil(k, 0, { mud: (x, y, z) => (z < 0.02 ? Math.max(0, -y - 0.32) * 1.5 + (y < -0.1 ? (vnoise(x * 7, y * 9, 3) - 0.6) * 1.2 : 0) : 0) });
 }
@@ -236,6 +247,7 @@ export function buildDamage(S, Z0) {
   for (let i = 0; i < 30; i++) {
     if (i % 3 === 1) tail[(i / 3) | 0]();
     const s = r.chance(0.5) ? 1 : -1, where = r(), scorch = r.chance(0.35), R = r.range(0.05, 0.17), u = where < 0.8 ? s * S.uz(r.range(Z0 + 1.6, 2.2)) : r.range(-0.8, 0.8), v = where < 0.6 ? r.range(0.62, 1.12) : where < 0.8 ? r.range(1.28, 1.95) : r.range(0.8, 1.12);
+    if (where < .8 && v + 1.6 * R > 1.32 && Math.abs(u) < S.uz(.94) + .36) continue; // 裂痕别横跨能打开的窗子
     if (where < 0.8 && Math.abs(u) < S.uz(1.02) && Math.hypot(1.52 - (2.5 - Math.abs(u) + 0.6), v - 0.42) < 0.6 && v < 0.9) continue;
     k.add(panel(S, blob(u, v, R), { lift: 0.005, edge: 0 }), scorch ? '#2f2320' : C.scar, 'matte'); if (!scorch) k.add(panel(S, blob(u, v, R * 0.62), { lift: 0.008, edge: 0 }), r.chance(0.6) ? '#b9c2c2' : '#d8a27a', r.chance(0.6) ? 'brushed' : 'matte');
     if (r.chance(0.5)) { const a = r.range(-0.3, 0.3); k.add(bead(S, [[u - 0.3, v + a * 0.3], [u + 0.28, v - a * 0.3]], { w: 0.006, h: 0.003, lift: 0.004, n: 2 }), '#c9d0d0', 'brushed'); }
@@ -260,5 +272,5 @@ export function decalGeo(S, Q, extra = []) {
   if (Q.as < 4) out.push(flatDecal(0, 0.485, 2.628, 0, 0.44, 0.165, 'plate')); out.push(flatDecal(0, 0.595, Z0 - 0.054, PI, 0.42, 0.158, 'plate'), flatDecal(0, 1.72, 0.745, PI, 0.66, 0.247, 'care'));
   return mergeDecals(out);
 }
-export const doorDecalGeo = (s) => { const S = new Sheet((u, v, o) => o.set(-u, v, -0.071)), c = s * 0.46, w = EN ? 0.29 : 0.2; /* 英文是整个词，贴宽一点才撑满门板 */ return panel(S, rect2(c - w, -0.505, c + w, -0.105), { edge: 0, step: 9, uv: [c - w, -0.505, c + w, -0.105, cell(s > 0 ? 'kuai' : 'ban')] }); };
+export const doorDecalGeo = (s) => { const S = new Sheet((u, v, o) => o.set(-u, v, -0.071)), c = s * 0.46, w = EN ? 0.29 : 0.2; /* 英文是整个词，贴宽一点才撑满门板 */ return panel(S, rect2(c - w, -0.407, c + w, -0.105), { edge: 0, step: 9, uv: [c - w, -0.407, c + w, -0.105, cell(s > 0 ? 'kuai' : 'ban')] }); };
 export { topDecal };

@@ -32,7 +32,7 @@ export class Grabbers {
   _slot() { for (const p of this.list) if (!p.on) return p; return null; }
   _add(s, side, off, col) {
     const p = this._slot(); if (!p) return null; const g = this.g, r = this.rng, w = g.track.half(s), eta = Math.max(0.12, (s - g.van.s) / Math.max(12, g.van.v)), to = w + 0.55 + r() * 0.8;
-    p.on = true; p.off = 0; p.k = KINDS[(r() * KINDS.length) | 0]; p.s = s; p.side = side; p.x = side * (w + off); p.x1 = side * to; p.y = 0.18; p.mode = 'run'; p.t = 0; p.sp = clamp((off + w - to) / eta, 4.5, 15); p.trig = -0.6 - r() * 4; p.hop = 0.7 + r() * 0.7; p.ph = r() * 6.28; p.yaw = -side * 1.57; p.col = col || COL[(r() * COL.length) | 0]; this.n++; return p;
+    p.on = true; p.bus = null; p.off = 0; p.k = KINDS[(r() * KINDS.length) | 0]; p.s = s; p.side = side; p.x = side * (w + off); p.x1 = side * to; p.y = 0.18; p.mode = 'run'; p.t = 0; p.sp = clamp((off + w - to) / eta, 4.5, 15); p.trig = -0.6 - r() * 4; p.hop = 0.7 + r() * 0.7; p.ph = r() * 6.28; p.yaw = -side * 1.57; p.col = col || COL[(r() * COL.length) | 0]; this.n++; return p;
   }
   /** 店门里接着往外涌：车开到哪儿涌到哪儿 */
   _fill() {
@@ -45,7 +45,7 @@ export class Grabbers {
   /** 从车窗飞扑出来：起点在车身朝着我们的那一侧 */
   _bus(c) {
     const g = this.g, van = g.van, r = this.rng, sd = Math.sign(van.x - c.x) || 1; if (!this.pools.length) return;
-    for (let i = 0; i < 3 + this.level; i++) { const p = this._add(c.s, sd, 0, null); if (!p) return; p.k = i % 2; p.mode = 'leap'; p.t = -i * 0.07; p.dur = 0.62 + r() * 0.2; p.s0 = c.s + (i - 2) * 1.35; p.x0 = c.x + sd * c.t.hw * 0.8; p.y0 = 1.5; p.s1 = p.s0 + 5 + r() * 6; p.x1 = clamp(van.x + (r() - 0.5) * 5, -g.track.half(c.s) + 0.8, g.track.half(c.s) - 0.8); p.hop = 1 + r() * 0.6; p.s = p.s0; p.x = p.x0; p.y = p.y0; }
+    for (let i = 0; i < 3 + this.level; i++) { const p = this._add(c.s, sd, 0, null); if (!p) return; p.k = i % 2; p.mode = 'leap'; p.t = -i * 0.07; p.dur = 0.62 + r() * 0.2; p.bus = c; p.window = 2.38 - i % 6 * 1.08; p.s0 = c.s + Math.cos(c.yaw) * p.window; p.x0 = c.x + sd * (c.t.hw + .61); p.y0 = 1.89; p.s1 = p.s0 + 5 + r() * 6; p.x1 = clamp(van.x + (r() - 0.5) * 5, -g.track.half(c.s) + 0.8, g.track.half(c.s) - 0.8); p.hop = 1 + r() * 0.6; p.s = p.s0; p.x = p.x0; p.y = p.y0; }
   }
   /** 往路中间扑：先看落点有没有车开过来，有就只在路沿上蹦 */
   _leap(p) {
@@ -71,6 +71,12 @@ export class Grabbers {
         p.yaw = damp(p.yaw, Math.atan2(van.x - p.x, -ds * 0.6), 9, dt); yaw = p.yaw; bob = Math.abs(Math.sin(p.t * 8 * p.hop + p.ph)) * 0.42 * p.hop; roll = Math.sin(p.t * 8 * p.hop + p.ph) * 0.14; pitch = -0.08;
       }
       if (p.mode !== 'leap' && p.mode !== 'grab' && ds < p.trig && !this._leap(p)) p.trig = ds - 5;
+      if (p.bus) {
+        if (p.t < 0) continue;
+        const u = Math.min(1,p.t / .18), c = p.bus; p.s0 = c.s + Math.cos(c.yaw) * p.window; p.x0 = c.x + p.side * (c.t.hw + .61);
+        if (u < 1) { const q = this.pools[p.k]; p.col.toArray(q.cull.tint,q.n * 3); q.push(g.track.matrix(_m,p.s0,p.x0 - p.side * (1 - u),c.y + p.y0,p.side * Math.PI/2,-1.55,0,.55)); continue; }
+        p.bus = null; p.t = 0;
+      }
       if (p.mode === 'leap') {
         const u = clamp(p.t / p.dur, 0, 1), dive = p.k < 2; p.s = p.s0 + (p.s1 - p.s0) * u; p.x = p.x0 + (p.x1 - p.x0) * u; p.y = p.y0 + (0.03 - p.y0) * u * u + 4 * p.hop * 1.05 * u * (1 - u); yaw = p.yaw = Math.atan2(p.x1 - p.x0, p.s1 - p.s0); pitch = dive ? -1.42 * smooth(clamp(u * 2.4, 0, 1)) : -0.35; roll = dive ? 0 : Math.sin(p.t * 16) * 0.2; if (dive) bob = 0.25 * u;
         if (u >= 1) { p.mode = 'grab'; p.t = 0; p.ph = r() * 6; }
@@ -88,7 +94,7 @@ export class Grabbers {
     if (this.wave > 0.02) for (const c of g.traffic.list) { // 路上的司机和乘客也伸手
       const ds = c.s - van.s; if (c.mode === 'wreck' || c.cross || ds < -30 || ds > 48) continue; const bus = c.t.kind === 'bus', sd = Math.sign(van.x - c.x) || 1, near = clamp((48 - ds) / 12, 0, 1) * this.wave;
       if (bus && busy && c.grab !== this.serial && ds < 1 && ds > -8) { c.grab = this.serial; this._bus(c); }
-      for (let i = bus ? -1 : 0; i <= (bus ? 1 : 0); i++) this.hand(c.s + Math.cos(c.yaw) * (bus ? i * 2.1 : 0.25), c.x + sd * c.t.hw * (bus ? 0.9 : 0.78), c.y + (bus ? 1.75 : c.t.h * 0.7), sd, near, COL[((c.tone ??= (r() * 64) | 0) + i + 8) % COL.length], i);
+      for (let i = bus ? -1 : 0; i <= (bus ? 1 : 0); i++) this.hand(c.s + Math.cos(c.yaw) * (bus ? .22 + i * 2.16 : c.t.kind === 'van' ? 1.22 : .18), c.x + sd * c.t.hw * (bus ? 0.9 : 0.78), c.y + (bus ? 1.75 : c.t.h * 0.7), sd, near, COL[((c.tone ??= (r() * 64) | 0) + i + 8) % COL.length], i);
     }
   }
   /** 一条伸出窗外的胳膊，朝 sd 那一侧。k 伸出多少，col 不给就是警察的袖子 */

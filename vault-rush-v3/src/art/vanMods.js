@@ -90,7 +90,7 @@ export function modArmor(k, r, Q, S, RS, list) {
   // 防弹窗栅：挡风玻璃、车门、圆窗（尾门上的在 buildDoor）
   if (as >= 3) for (const s of sides) {
     const f = at(s); for (let i = 0; i < 4; i++) k.add(bead(S, f([[0.1 + i * 0.22, 1.35], [0.1 + i * 0.2, 2.0]]), { w: 0.017, h: 0.036, lift: 0.03, n: 3 }), C.chr, 'metal', { ao: 0 }); for (const y of [1.36, 1.66, 1.97]) k.add(bead(S, f([[0.0, y], [0.92, y]]), { w: 0.02, h: 0.03, lift: 0.045, n: 3, step: 0.1 }), C.chr, 'metal', { ao: 0 });
-    for (const z of [1.08, 1.28, 1.48, 1.68]) k.add(bead(S, f([[U(z), 1.33], [U(z), 1.96]]), { w: 0.017, h: 0.03, lift: 0.02, n: 3 }), C.chr, 'metal', { ao: 0 }); for (const y of [1.33, 1.96]) k.add(bead(S, f([[U(0.96), y], [U(1.84), y]]), { w: 0.026, h: 0.034, lift: 0.02, n: 3 }), C.plate, STEEL, { ao: 0 });
+    for (const z of [.963, 1.902]) k.add(bead(S, f([[U(z), 1.33], [U(z), 1.96]]), { w: 0.017, h: 0.03, lift: 0.02, n: 3 }), C.chr, 'metal', { ao: 0 }); for (const y of [1.33, 1.96]) k.add(bead(S, f([[U(0.96), y], [U(1.84), y]]), { w: 0.026, h: 0.034, lift: 0.02, n: 3 }), C.plate, STEEL, { ao: 0 });
   }
   if (A >= 6 && !PL) k.both((q, s) => q.at(mount(S, s * S.ux(0.665), 0.86, 0.075), () => { q.add(torus(0.215, 0.03, 6, 20), C.hz, 'paint', { ao: 0 }); for (const x of [-0.085, 0.085]) { q.add(cyl(0.02, 0.02, 0.4, 6, 0), BLK, 'satin', { x, z: 0.03, ao: 0 }); q.add(cyl(0.02, 0.02, 0.4, 6, 0), BLK, 'satin', { y: x, z: 0.03, rz: HPI, ao: 0 }); } })); // 黄圈黑网，大灯外面一眼看得见
   // 重型尾杠：钢梁两头刷警示色

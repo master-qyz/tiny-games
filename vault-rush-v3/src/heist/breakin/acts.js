@@ -27,10 +27,10 @@ export const ACTS = {
     say: L('门上写的是拉啊！', 'It says PULL!'), at: .55,
     warm(D) { D.S.door.board.visible = false; const g = (D.st.tag = D.P.make('tag', D.S.door.whole)); g.visible = true; g.position.set(D.lx + .42, 1.2, D.f.z + .1); g.scale.setScalar(.82); D.P.text('pull', .68, .68, g).position.z = .018; D.st.bar = D.P.make('bar'); },
     act(D, t, q, dt) {
-      const { hit1, hit2, out, read, pull, bang } = D.T, last = hit2 || hit1, f = D.f, H = D.hit, { bar } = D.st; let o; if (t < hit1) o = lerp(-20, H, lin(t, hit1 - 1.15, hit1) ** 1.3); else if (t < last) o = H - 2.3 * bump(t, hit1, hit2); else o = lerp(H, 0, easeOutBack(lin(t, last + .04, last + .6))); D.van(o, dt, t > last + .5 ? easeOutBack(lin(t, last + .5, last + .75)) : 0);
+      const { hit1, hit2, out, read, pull, bang } = D.T, last = hit2 || hit1, f = D.f, H = D.hit, { bar } = D.st; let o; if (t < hit1) o = lerp(-20, H, lin(t, hit1 - 1.15, hit1) ** 1.3); else if (t < last) o = H - 2.3 * bump(t, hit1, hit2); else o = lerp(H, 0, easeOutBack(lin(t, last, out + .08))); D.van(o, dt, t > last ? easeOutBack(lin(t, last, out)) : 0);
       if (D.once('h1', t >= hit1)) { D.thud(1); D.pop(L('咣！', 'CLANG!'), { x: f.x - 1.1, y: 2.0, z: f.z }, .5, 'sm'); } if (hit2 && D.once('h2', t >= hit2)) { D.thud(1.3); D.pop(L('咣咣！', 'CLANG CLANG!'), { x: f.x - 1.1, y: 2.0, z: f.z }, .46, 'sm'); } if (t > out && t < bang - .3) D.S.door.rattle(0, t); if (t < out) return;
       // 走到门前，凑近一看，客客气气一拉：整排门倒进来，手里只剩一根把手
-      if (t < pull) { const u = easeInOut(lin(t, out, read)); D.hero(lerp(f.x + 1.6, D.lx, u), 0, lerp(f.z - 2.2, f.z - .68, u), u < 1 ? -.5 * (1 - u) : 0, u < 1 ? null : P.eyes, u < 1 ? 4 : 0); if (D.once('huh', t > read + .12)) D.snd('rl_huh', .7); return; }
+      if (t < pull) { const u = easeInOut(lin(t, out, read)); if (u < 1) D.exit(u,D.lx,f.z - .68,null); else D.hero(D.lx,0,f.z - .68,0,P.eyes); if (D.once('huh', t > read + .12)) D.snd('rl_huh', .7); return; }
       if (q < 0) { D.hero(D.lx, 0, f.z - .68 - .12 * lin(t, pull, pull + .15), 0, P.pull, 0, 30); D.S.door.tilt((PI / 2 - .05) * lin(t, pull + .14, bang) ** 2.4); if (D.once('creak', t > pull + .1)) D.snd('rl_creak', .9); }
       else { const w = D.w; D.S.door.tilt(PI / 2 - .05 - .07 * Math.abs(Math.sin(q * 17)) * Math.exp(-q * 6)); if (w < .26) D.hero(D.lx, .02, f.z - .8, 0, P.stare, 0, 16); else if (w < .52) { const u = easeInOut(lin(w, .26, .52)); D.hero(lerp(D.lx, D.L.x, u), .1, lerp(f.z - .8, D.L.z, u), u < 1 ? -.2 : 0, null, 4.5); } else shout(D, D.L.x, D.L.z, .1); }
       const w = D.w; bar.visible = t > pull + .2 && w < .62; if (w < .3) bar.position.set(D.lx, .98, f.z - (q < 0 ? .28 : .4)); else { const u = lin(w, .3, .62); bar.position.set(lerp(D.lx, D.lx + 1.7, u), .98 + 4 * 1.0 * u * (1 - u) - .9 * u, lerp(f.z - .4, f.z - 2, u)); bar.rotation.set(u * 9, 0, u * 7); if (D.once('clink', w > .6)) D.snd('clank', .5, { rate: 1.4 }); }
@@ -114,7 +114,7 @@ export const ACTS = {
     act(D, t, q, dt) {
       const { drive, bang } = D.T, f = D.f, g = D.st.g, w = D.w, x = D.lx - .1; D.ram(t, drive, bang, dt); g.visible = q >= 0; if (q < 0) return;
       const op = easeInOut(lin(w, .3, .39)) - easeInOut(lin(w, .53, .6)); g.rotation.set(-(PI / 2 - .04) * lin(w, .8, .88) ** 2.2, -1.45 * op, Math.exp(-q * 3) * Math.sin(q * 19) * .07);
-      if (w < .2) { const u = lin(w, .06, .2); D.hero(lerp(f.x, x, u), .5 * (1 - lin(w, .06, .1)), lerp(f.z - 2.3, f.z - .74, u), u < 1 ? .25 : 0, null, 4.2); D.S.player.ch.root.visible = w > .06; return; }
+      if (w < .2) { if (q > .22) D.exit(lin(q,.22,Math.max(.23,(D.T.cut - bang) * .2)),x,f.z - .74,null); return; }
       if (w < .3) { D.hero(x, 0, f.z - .74, 0, w < .25 ? P.tidy : P.knob, 0, 24); if (D.once('click', w > .28)) D.snd('chairclick', .8); return; } if (D.once('creak', true)) D.snd('rl_creak', .9);
       if (w < .53) { const u = easeInOut(lin(w, .36, .5)); D.hero(lerp(x, x - .1, u), 0, lerp(f.z - .74, f.z + .95, u), 0, u > 0 && u < 1 ? null : P.knob, u > 0 && u < 1 ? 3 : 0, 18); return; }
       if (w < .63) { D.hero(x - .1, 0, f.z + .95, PI, P.knob, 0, 22); if (D.once('shut', w > .6)) D.snd('close', .8); return; }

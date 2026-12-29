@@ -1,3 +1,4 @@
+import { makeRng } from '../core/util.js';
 // 大家伙：警用直升机与货运火车。壳体同样走 carkit 的连续曲面，窗框、铆钉、散热百叶压在弧面上。
 import * as THREE from 'three';
 import { box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, hexa, cachedGeo, cachedMesh } from './kit.js';
@@ -50,7 +51,7 @@ export function createHeli() {
   const spot = new THREE.Object3D(); spot.position.set(0, 0.36, 0.95); g.add(spot);
   const cone = new THREE.Mesh(cachedGeo('heli_cone', () => { const c = new THREE.CylinderGeometry(0.16, 2.6, 12, 32, 1, true); c.translate(0, -6, 0); return c; }), coneMat()); cone.renderOrder = 5; spot.add(cone);
   const L = new LightKit(); L.halo(0, 0.36, 0.95, 1.6, '#ffe9b8', 1.2, 'head', [0, -1, 0.3], 0.3).halo(0, 2.82, -3.98, 0.9, '#ff2410', 1.6, 'red', null, 0.2).halo(0.9, 0.98, 0.1, 0.8, '#2a62ff', 1.6, 'blue', [1, 0, 0], 0.3).halo(-0.9, 0.98, 0.1, 0.8, '#ff2410', 1.6, 'boost', [-1, 0, 0], 0.3); const li = L.build(); g.add(li);
-  Object.assign(g.userData, { spot, rotor, tail }); let t = Math.random() * 5;
+  Object.assign(g.userData, { spot, rotor, tail }); let t = makeRng(g.id)() * 5;
   return dual(g, (dt) => { t += dt; rotor.rotation.y += dt * 24; tail.rotation.x += dt * 38; const c = li.userData.ch, p = (a) => Math.max(0, Math.sin(a)) ** 6; c[CH.red] = p(t * 5.2); c[CH.blue] = p(t * 7); c[CH.boost] = p(t * 7 + PI); });
 }
 let _blur, _cone;
@@ -62,10 +63,10 @@ const coneMat = () => (_cone ||= sharedM(new THREE.ShaderMaterial({ transparent:
 const wheelset = (k, zz) => { // 两轴转向架：侧架、弹簧、闸瓦
   for (const s of sides) {
     k.add(extrude([[-1.15, 0.5], [-0.85, 0.74], [0.85, 0.74], [1.15, 0.5], [0.86, 0.36], [0.34, 0.42], [-0.34, 0.42], [-0.86, 0.36]], 0.14, 0.02), '#332a2c', 'satin', { ...SIDE, x: 1.02 * s, z: zz, ao: 0.2 });
-    for (const o of [-0.62, 0.62]) { k.add(lathe(lodKey() > 1 ? [[0.1, 0.07], [0.3, 0.05], [0.36, 0.09], [0.44, 0.09], [0.46, -0.05], [0.5, -0.07], [0.5, -0.1], [0, -0.1]] : [[0.1, 0.07], [0.3, 0.05], [0.44, 0.09], [0.5, -0.07], [0.5, -0.1]], 14, 0), '#6d6568', 'metal', { x: 0.82 * s, y: 0.47, z: zz + o, rz: -s * HPI, ao: 0.2 }); k.add(cyl(0.1, 0.08, 0.1, 10, 0.02), GOLD, 'gloss', { x: 1.12 * s, y: 0.47, z: zz + o, rz: -s * HPI, ao: 0 }); }
+    for (const o of [-0.62, 0.62]) { const first = k.idx.length; k.add(lathe(lodKey() > 1 ? [[0.1, 0.07], [0.3, 0.05], [0.36, 0.09], [0.44, 0.09], [0.46, -0.05], [0.5, -0.07], [0.5, -0.1], [0, -0.1]] : [[0.1, 0.07], [0.3, 0.05], [0.44, 0.09], [0.5, -0.07], [0.5, -0.1]], 14, 0), '#6d6568', 'metal', { x: 0.82 * s, y: .396, z: zz + o, rz: -s * HPI, sx: .8, sz: .8, ao: 0.2 }); (k.rail ||= []).push([first,k.idx.length,.82*s,.396,zz+o]); k.add(cyl(0.1, 0.08, 0.1, 10, 0.02), GOLD, 'gloss', { x: 1.12 * s, y: .396, z: zz + o, rz: -s * HPI, ao: 0 }); }
     for (const o of [-0.13, 0.13]) k.add(lathe(lodKey() > 1 ? [[0.07, -0.02], [0.1, 0.0], [0.07, 0.04], [0.1, 0.08], [0.07, 0.12], [0.1, 0.16], [0.07, 0.2]] : [[0.09, 0], [0.09, 0.2]], 8, 0, { smooth: true }), STEEL, 'metal', { x: 1.12 * s, y: 0.46, z: zz + o, ao: 0 });
   }
-  k.add(box(1.7, 0.3, 1.9, 0.04), '#1c1517', 'matte', { y: 0.68, z: zz });
+  k.add(box(1.36, 0.3, 1.9, 0.04), '#1c1517', 'matte', { y: 0.68, z: zz });
 };
 const coupler = (k, z) => { for (const s of sides) { k.add(cyl(0.07, 0.07, 0.26, 10, 0.01), STEEL, 'metal', { x: 0.62 * s, y: 0.98, z: z * 4.38, rx: HPI, ao: 0 }); k.add(cyl(0.19, 0.19, 0.05, 14, 0.015), INK, 'satin', { x: 0.62 * s, y: 0.98, z: z * 4.5, rx: HPI, ao: 0 }); } k.add(box(0.26, 0.24, 0.3, 0.05), '#4a4245', 'metal', { y: 0.86, z: z * 4.42 }); };
 const ladder = (k, x, z, y0, y1, ax = 'z') => { for (const o of [-0.17, 0.17]) k.add(cyl(0.016, 0.016, y1 - y0, 6, 0), CREAM, 'gloss', { x: x + (ax === 'x' ? o : 0), y: (y0 + y1) / 2, z: z + (ax === 'z' ? o : 0), ao: 0 }); for (let y = y0 + 0.12; y < y1; y += 0.28) k.add(cyl(0.012, 0.012, 0.34, 5, 0), CREAM, 'gloss', { x, y, z, ...(ax === 'z' ? { rx: HPI } : { rz: HPI }), ao: 0 }); };
@@ -108,11 +109,13 @@ const buildCar = (type, ci) => (k) => {
   soil(k, i0, { dark: (x, y) => (y < 1.5 ? (1.5 - y) * 0.7 : 0) });
 };
 /** 火车沿 Z 排列、整体居中，车头在 +Z 端；length 为总长（车头 9.4m + 每节 9m） */
+// 仍然整节合批，记住每个轮盘占哪段，方便离线按实际网格查净空。
+function railGeo(k) { const g = k.geometry(); g.userData.rail = k.rail; return g; }
 export function createTrain(cars = 5) {
-  const g = new THREE.Group(), len = 9.4 + cars * 9; let z = len / 2 - 4.7; const loco = cachedMesh('train_loco' + lodKey(), (k) => trimmed(() => { buildLoco(k); })); loco.position.z = z; g.add(loco);
+  const g = new THREE.Group(), len = 9.4 + cars * 9; let z = len / 2 - 4.7; const loco = cachedMesh('train_loco' + lodKey(), (k) => trimmed(() => { buildLoco(k); return railGeo(k); })); loco.position.z = z; g.add(loco);
   const m = texMat('train_name', () => textTex(512, 80, (c, w, h) => fitText(c, L('金库铁路 · 特快', 'VAULT LINE EXPRESS'), w / 2, h / 2 + 3, w * 0.94, 62, { color: '#8e2412', stroke: '#8e2412', sw: 2, spacing: 8 })), { rough: 0.4, transparent: true, polygonOffset: true });
   const name = new THREE.Mesh(cachedGeo('train_nameq', () => { const p = [], n = [], t = [], idx = []; for (const s of sides) { const b = p.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push(1.432 * s, 1.68 + v * 0.38, -1.75 - s * (u - 0.5) * 2.5); n.push(s, 0, 0); t.push(u, v); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); q.setIndex(idx); return q; }), m); loco.add(name);
   const K = new LightKit(), hz = 4.4; K.halo(0, 2.55, hz, 2.6, '#ffe6b0', 1.5, 'head', [0, 0, 1], 0.4).beam(0, 2.5, hz, [0, -0.05, 1], 22, 0.24, 3.6, '#ffe0a8', 0.3); for (const s of sides) K.halo(0.86 * s, 1.86, 4.6, 1.1, '#ffe0a0', 0.7, 'head', [0.2 * s, 0, 1], 0.25); const li = K.build(); loco.add(li); z -= 4.7;
-  for (let i = 0; i < cars; i++) { const m2 = cachedMesh(`train_${i % 3}_${i % 4}_${lodKey()}`, (k) => trimmed(() => { buildCar(i % 3, i % 4)(k); })); m2.position.z = z - 4.5; z -= 9; g.add(m2); }
+  for (let i = 0; i < cars; i++) { const m2 = cachedMesh(`train_${i % 3}_${i % 4}_${lodKey()}`, (k) => trimmed(() => { buildCar(i % 3, i % 4)(k); return railGeo(k); })); m2.position.z = z - 4.5; z -= 9; g.add(m2); }
   return dual(g, () => {}, { length: len });
 }

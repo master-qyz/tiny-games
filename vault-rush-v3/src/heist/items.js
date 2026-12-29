@@ -57,8 +57,8 @@ export class Items {
 
   // ---------- 飞行 ----------
   /** from: Vector3；to: Vector3 | (out)=>void（目标可移动）；done(h) 决定去留 */
-  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1 } = {}) {
-    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (this.S.rng() < 0.5 ? -1 : 1), s0, s1, yaw, t: -delay, done, ease });
+  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false } = {}) {
+    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (this.S.rng() < 0.5 ? -1 : 1), s0, s1, yaw, t: -delay, done, ease, mouth, out });
     if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
   }
 
@@ -85,8 +85,14 @@ export class Items {
       if (f.t < 0) continue;
       const k = clamp(f.t / f.dur, 0, 1), e = f.ease === 1 ? k : k ** f.ease;
       if (typeof f.to === 'function') f.to(_w); else _w.copy(f.to);
-      const x = lerp(f.a.x, _w.x, e), z = lerp(f.a.z, _w.z, e), y = lerp(f.a.y, _w.y, e) + Math.sin(k * Math.PI) * f.arc;
-      const s = lerp(f.s0, f.s1, k) * (1 + Math.sin(k * Math.PI) * 0.12);
+      let x = lerp(f.a.x, _w.x, e), z = lerp(f.a.z, _w.z, e), y = lerp(f.a.y, _w.y, e) + Math.sin(k * Math.PI) * f.arc;
+      let s = lerp(f.s0, f.s1, k) * (1 + Math.sin(k * Math.PI) * 0.12);
+      if (f.mouth) { // 无论飞进还是飞出，过门时沿中线，进厢后再落在货位
+        const m = f.mouth, a = f.out ? _w : f.a, b = f.out ? f.a : _w, u = f.out ? 1 - e : e, j = Math.min(1,u / .5), l = clamp((u - .8) / .2,0,1);
+        x = lerp(lerp(a.x,m.x,j),b.x,l); y = lerp(lerp(a.y,m.y,j) + Math.sin(j * Math.PI) * f.arc,b.y,l);
+        z = lerp(lerp(a.z,m.rear + Math.min(1.55,Math.max(.35,a.z - m.rear)),j),m.rear - .48,clamp((u - .5) / .3,0,1)); z = lerp(z,b.z,l);
+        s *= 1 - .58 * j * (1 - l);
+      }
       this.place(f.h, x, y, z, f.yaw + f.spin * k * 3.1, f.spin * k * 5.2 * (1 - k * 0.3), f.spin * k * 2, s);
       if (k >= 1) { this.fly[i] = this.fly[this.fly.length - 1]; this.fly.pop(); if (f.done) f.done(f.h, _w); else this.kill(f.h); }
     }

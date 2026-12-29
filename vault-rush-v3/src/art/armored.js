@@ -2,6 +2,7 @@
 // 定稿是 GPT 的 model('armored')，没有就用下面 armoredDraft 的初稿。两份节点名、挂点一样：
 //   节点 N_doorL / N_doorR（后门左右扇，绕 y 转，关着是 0）、N_wheelF / N_wheelR（前后轴，绕 x 转）；挂点 S_cargo（下层架子）、S_beacon（车顶转灯）、S_sign（侧面写字的地方）
 // 都是玩具材质，开场就建好的话跟全场合批，不多花绘制；车顶和两侧的字一张贴图、一次绘制。
+import { radius, wells } from './wheelFit.js';
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { FONT } from '../core/fonts.js';
@@ -81,10 +82,20 @@ export function cargoSlots() {
 /** 整辆车：{ root, final 是不是定稿, open(0..1) 开后门, roll(米) 轮子转, sockets, dispose } */
 export function createArmored() {
   const F = final(), m = F || armoredDraft(), S = m.sockets, at = F?.side || SOCKET.S_sign, text = sign(at, F?.roof, F?.big); m.root.add(text); let a = 0; m.root.traverse((o) => { if (o.isMesh && o !== text) o.castShadow = o.receiveShadow = true; });
+  // 定稿两根轴的挂点偏离了胎心，先找回圆心，再绕它滚。沿用共用网格。
+  const axles = [m.nodes.N_wheelF, m.nodes.N_wheelR];
+  for (const w of axles) {
+    if (F) {
+      const b = w.geometry; b.computeBoundingBox(); const c = b.boundingBox.getCenter(new THREE.Vector3());
+      w.position.z += c.z; w.geometry = once('axle_' + w.name,b,g => g.clone().translate(0,-c.y,-c.z));
+    }
+    w.position.y = radius(w);
+  }
+  wells(m.root.children[0].geometry, axles.map(w => w.position.z), F ? .44 : .74, .42, .445);
   return {
     root: m.root, final: !!F, sockets: S,
     open(k) { const e = k * 2.2; m.nodes.N_doorL.rotation.y = -e; m.nodes.N_doorR.rotation.y = e; },
-    roll(d) { a += d / 0.42; m.nodes.N_wheelF.rotation.x = m.nodes.N_wheelR.rotation.x = a; },
+    roll(d) { a += d / 0.42; for (const w of axles) { w.rotation.x = a; w.position.y = radius(w); } },
     dispose() { text.material.map.dispose(); text.material.dispose(); text.geometry.dispose(); m.root.removeFromParent(); },
   };
 }

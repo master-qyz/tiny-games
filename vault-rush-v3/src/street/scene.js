@@ -148,7 +148,7 @@ export class StreetScene {
   async depart(card, opt = {}) {
     if (this.mode === 'depart' || this.game.switching) return; const { d } = this.state, k = opt.force?.war?.use || fix(d, d.kit.sets[d.kit.cur]); /* 用对方的口袋：上车的是他带的那几位 */ this.hud.leave(); this._mode('depart'); this._lock(); this.audio.play('board'); const inside = !!this.indoor; if (inside) await this._dark(); this.close(true); if (inside) { this.cam.shot = 'van'; this._size(true); }
     this.runner.skipAll(); const set = card?.kind === 'special' && Object.values(SETS).find((s) => s.opens === card.place); if (set) await combine(this.runner, set.id, { short: true }); // 去特殊地点那晚：先看一眼那一套怎么拼
-    await this.runner.push(depart({ crew: crewList(k, d).map((c) => c.id), seat: k.seat })); return this._run(card, opt);
+    this.game.prefetch('heist', card?.place); await this.runner.push(depart({ crew: crewList(k, d).map((c) => c.id), seat: k.seat })); return this._run(card, opt);
   }
   _run(card, opt) { focus.lock(false); this.mode = 'gone'; tell(this.game, words(this.state.d)); return this.game.startRun(card, opt); }
 

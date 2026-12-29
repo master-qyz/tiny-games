@@ -1,3 +1,4 @@
+import { jumpOut } from './boarding.js';
 // 回街：车从马路右边甩进来停好，然后把 street.show 里攒的一条条演掉。不用玩家多点一下，1.2 秒起随时能去挑下一单。
 // 默认导出 arrive(home) → 开头那一段；playlist(home, more) → 整串演出，直接 runner.push；rewind(save) → 倒回“还没揭幕”的存档，搭街、排人用它
 import * as THREE from 'three';
@@ -37,9 +38,11 @@ const load = (snap) => clamp((snap?.pieces || 0) / 14, 0, 1);
 export default function arrive(home) {
   const { snap = {} } = home || {}, busted = !!(snap?.busted || snap?.roadBust), relic = home?.relic?.id; let S = {};
   return {
-    id: 'arrive', pri: 0, secs: 1.7,
+    id: 'arrive', pri: 0, secs: 2.2,
     async run(x) {
-      const v = x.van; x.cam?.to(VAN, .01); x.folk.duck('player', 1.6); const me = x.folk.find('player'); if (me) me.s = .01; if (!v) return void (await x.wait(.4)); v.doors.open(0); v.setLoad?.(load(snap)); v.root.visible = true;
+      const v = x.van; x.cam?.to(VAN, .01); x.folk.duck('player'); S.aside = [];
+      for (const id of ['bear','rabbit','driver']) { const p = x.folk.find(id); if (!p || Math.hypot(p.x - PARK[0],p.z - PARK[1]) > 4.6) continue; S.aside.push(id); x.folk.place(p,-7 + S.aside.length * 1.2,4,Math.PI / 6); p.act('wave',2); }
+      const me = x.folk.find('player'); if (me) me.s = .01; if (!v) return void (await x.wait(.4)); v.doors.open(0); v.setLoad?.(load(snap)); v.root.visible = true;
       if (relic) { S.r = new THREE.Mesh(relicGeo(relic), toyMat); S.r.castShadow = true; v.roofLoad?.(S.r); }
       if (busted) { // 被抓过：没有引擎声，街坊顶着车头倒推回来
         const back = ['sun', 'chen', 'bean', 'wang'].map((id) => x.folk.find(id)).filter(Boolean).slice(0, 2); x.audio?.play('scrape', { vol: .6, rate: .7 }); for (const p of back) { x.folk.place(p, 0, 0); p.act('shove', 2.2); }
@@ -48,10 +51,10 @@ export default function arrive(home) {
         x.audio?.play('engineStart', { vol: .5 }); let sq = false; await x.tween(1.25, (k) => { drift(v.root, k); S.sp = 13 * (1 - k); v.hop = 0; if (!sq && k > .4) { sq = true; x.audio?.play('screech', { vol: .6 }); } if (k > .42 && k < .8) x.fx?.emit('dust', { x: v.root.position.x - Math.sin(v.root.rotation.y) * 1.8, y: .15, z: v.root.position.z - Math.cos(v.root.rotation.y) * 1.8 }, 1, { speed: 1.2, up: .8, size: .7 }); }, null);
         x.audio?.play('landcar', { vol: .5 });
       }
-      x.ui?.ready?.(); S.sp = 0; x.tween(.45, (k) => { v.hop = -Math.sin(k * Math.PI) * .09 * (1 - k * .5); }, null).catch(() => {}); x.tween(.3, (k) => v.doors.open(k * 1.05)).catch(() => {}); x.audio?.play('unlock', { vol: .3 }); await x.wait(.35); x.ui?.ticket?.(snap); if (snap?.rich >= STREET.richBig && x.town.chunks.get('grocer')?.lv === 3) { x.audio?.play('partycannon'); x.fx?.emit('confetti', { x: -7.6, y: 6.4, z: 0 }, 90, { speed: 4, up: 7 }); }
+      x.ui?.ready?.(); S.sp = 0; x.tween(.45, (k) => { v.hop = -Math.sin(k * Math.PI) * .09 * (1 - k * .5); }, null).catch(() => {}); x.tween(.3, (k) => v.doors.open(k * 1.05)).catch(() => {}); x.audio?.play('unlock', { vol: .3 }); await x.wait(.31); await x.tween(.42, k => jumpOut(x.folk,me,v,k), null); x.ui?.ticket?.(snap); if (snap?.rich >= STREET.richBig && x.town.chunks.get('grocer')?.lv === 3) { x.audio?.play('partycannon'); x.fx?.emit('confetti', { x: -7.6, y: 6.4, z: 0 }, 90, { speed: 4, up: 7 }); }
     },
     frame(dt, x) { x.van?.animate?.(dt, { speed: S.sp || 0, steer: (S.sp || 0) > 3 ? .5 : 0, brake: (S.sp || 0) < 6 }); },
-    settle(x) { x.ui?.ready?.(); if (x.skipped) x.ui?.ticket?.(snap); park(x); x.van?.doors?.open(1.05); x.van?.setLoad?.(load(snap)); if (relic && x.live.relics.home[relic]) x.van?.roofLoad?.(null); S = {}; const p = x.folk.find('player'); if (p) { p.hush = 0; if (x.skipped) x.folk.settle(['player']); else { const y = PARK[2] - Math.PI / 2; x.folk.place(p, PARK[0] + Math.sin(y) * 1.7, PARK[1] + Math.cos(y) * 1.7, PARK[2]); p.home(); } } if (busted) x.folk.settle(['sun', 'chen', 'bean', 'wang'], !x.skipped); },
+    settle(x) { x.ui?.ready?.(); if (x.skipped) x.ui?.ticket?.(snap); park(x); x.van?.doors?.open(1.05); x.van?.setLoad?.(load(snap)); if (relic && x.live.relics.home[relic]) x.van?.roofLoad?.(null); if (S.aside) x.folk.settle(S.aside,!x.skipped); S = {}; const p = x.folk.find('player'); if (p) { p.ride = null; p.hush = 0; if (x.skipped) x.folk.settle(['player']); else p.home(); } if (busted) x.folk.settle(['sun', 'chen', 'bean', 'wang'], !x.skipped); },
   };
 }
 

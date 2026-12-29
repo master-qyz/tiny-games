@@ -1,5 +1,6 @@
 // 院外：银行坐落在一个街角。四面有人行道和马路，北边隔街是店面，东西南是邻居的屋顶，院子一圈有路灯和杂物。
 // 全部是不可到达的布景：比主场景暗、饱和度低，合成少数几个网格；镜面倒影里不画。
+import { VAN_FIT } from '../data/tune/van.js';
 import * as THREE from 'three';
 import { Kit, quad } from '../art/kit.js';
 import { box, cyl, sphere, lathe, taper, extrude, ico, setLite } from './lite.js';
@@ -17,7 +18,7 @@ import { bakeStatic } from './pool.js';
 const PI = Math.PI, INK = '#2f2a2c', BRASS = '#d9a441';
 const TIME = ['dusk', 'sunset', 'night', 'dawn', 'rain', 'sunset'], KEY = ['suburb', 'downtown', 'market', 'downtown', 'downtown', 'downtown'];
 const WALLC = [['#c98f6a', '#a8604a', '#7f9a8c', '#d0b48a'], ['#8fa39a', '#c98a62', '#a86a52', '#cdb890'], ['#6a4a62', '#8a4a52', '#4f5f74', '#7a5a4a'], ['#a89c94', '#b98a68', '#7f8c94', '#c4ac8a'], ['#7a8c84', '#8f7a62', '#5f746c', '#a08c70'], ['#a8604a', '#c9a27a', '#7f6a62', '#b98a5c']];
-const SIDE = 2.4, ROAD = 5.4, FAR = 46; // 人行道、马路宽度
+const SIDE = VAN_FIT.bankWalk, ROAD = 5.4, FAR = 46; // 人行道、马路宽度
 
 /** 一座低矮的邻居房：女儿墙、屋面和屋顶上的零碎，朝南一面有门窗雨棚 */
 function house(k, r, x0, z0, x1, z1, h, col, night, front) {
@@ -44,7 +45,7 @@ export function buildStreet(S, G, rf, voids = []) {
   const id = S.run.skin, E = S.engine, tier = E.tier, r = makeRng(id * 53 + 11), L = S.light.L, night = id === 2 || id === 4 || id === 0 || L.dark, k3 = new Chunks(Kit, tier > 1 ? 24 : 30, { ao: 0.25 }), k = { add: (g, c, s, o = {}) => k3.at(o.x || 0, o.z || 0).add(g, c, s, o) }, junk = [];
   const X0 = G.ox, X1 = -G.ox, Z0 = G.oz, Z1 = -G.oz, v = G.van, xa = X0 - SIDE, xb = X1 + SIDE, za = Z0 - SIDE, zb = Z1 + SIDE, C = WALLC[id], void_ = (cx, cz) => G.at(cx, cz) === ' ';
   // ---- 路面与人行道
-  const strips = { r: [], p: [] }, put = (K, x0, z0, x1, z1, y) => strips[K].push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0), RY = -0.1;
+  const strips = { r: [], p: [] }, put = (K, x0, z0, x1, z1, y) => strips[K].push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0), RY = VAN_FIT.bankRoad;
   put('r', -FAR, za - ROAD, FAR, za, RY); put('r', -FAR, zb, FAR, zb + ROAD, RY); put('r', xa - ROAD, za, xa, zb, RY); put('r', xb, za, xb + ROAD, zb, RY); put('r', v.x - 4.4, -FAR - 14, v.x + 4.4, za - ROAD, RY); put('r', v.x - 4.4, za, v.x + 4.4, Z0, 0);
   put('p', xa, za, v.x - 4.4, Z0, 0); put('p', v.x + 4.4, za, xb, Z0, 0); put('p', xa, Z0, X0, Z1, 0); put('p', X1, Z0, xb, Z1, 0); put('p', xa, Z1, xb, zb, 0); for (let cz = 0; cz < G.H; cz++) for (let cx = 0; cx < G.W; cx++) if (void_(cx, cz)) put('p', X0 + cx * 2, Z0 + cz * 2, X0 + cx * 2 + 2, Z0 + cz * 2 + 2, 0);
   for (const q of voids) put('p', ...q, 0);

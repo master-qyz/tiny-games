@@ -1,3 +1,4 @@
+import { crewOut, resetExit } from '../breakin/exit.js';
 // 吞金印钞厂的进场演出：花车自己开进去。它放着老歌、车顶钢琴自己在弹，保安招手让它停，它不停，把保安顶在车头上慢慢推进大厅。不撞门、没人按报警钮，安静时间从人能动那一刻算起。
 //   全套（第一次，6.7 秒）：花车拐进院子 → 保安拦车、被顶着走 → 车真停住了，保安举手庆祝 → 花车按两声喇叭接着顶 → 穿过正门停在左边，保安滑下来坐在地上转圈 → 驾驶座是空的，你从车头的点唱机里冒出来 → 镜头顺着传送带推到机器红钮，红钮一亮 → 拉回，人能动
 //   短的（以后，2 秒）：花车已经停在厅里，你从点唱机里跳下来。mode 为 null（调试）直接是演完的样子
@@ -16,7 +17,7 @@ addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞
 
 /** 时间表在 data/tune/heist.js 的 SHOW.mint */
 const { full: FULL, short: SHORT } = SHOW.mint;
-const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, BOX = { z: 2, lo: 0.7, hi: 1.5 }, BARE = 0.75, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, HURRAY = { L: [2.9, 0.45, 0.25, 0], R: [2.9, 0.45, 0.25, 0], lean: -0.12, headX: -0.2 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
+const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, BOX = { z: 1.94, lo: 1.06, hi: 1.32 }, BARE = 0.75, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, HURRAY = { L: [2.9, 0.45, 0.25, 0], R: [2.9, 0.45, 0.25, 0], lean: -0.12, headX: -0.2 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
 const POSE = { action: 'none', lean: 0 }, _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = { speed: 0, pose: null, rate: 14, action: 'none', scared: false };
 
 export default class MintShow {
@@ -85,12 +86,15 @@ export default class MintShow {
   }
   /** 你：从车头的点唱机里冒出来，举着胳膊；短的那一版接着跳下来 */
   _hero(t, dt) {
-    const S = this.S, T = this.T, P = S.player, c = P.ch.root, at = this.at, up = easeOutBack(clamp((t - T.pop) / 0.26, 0, 1)), on = t >= T.pop && t < T.pan + 0.2; c.visible = on || t >= T.back; P.pos.set(this.land.x, 0, this.land.z); if (!c.visible) return; let x = at.x, z = at.z + BOX.z, y = lerp(BOX.lo, BOX.hi, up), u = 0; // 点唱机在车头那一截
+    // 点唱机沿台面让开，猫从露出的台面上站起来，跳下去以后再归位。
+    const J = this.rig.parts.jukebox, k = clamp((t - this.T.pop + .22) / .2,0,1) * (1 - clamp((t - Math.min(this.T.pan + .2,this.T.hop + HOP)) / .32,0,1));
+    J.position.z = .05 - .92 * smooth(k);
+    const S = this.S, T = this.T, P = S.player, c = P.ch.root, at = this.at, up = easeOutBack(clamp((t - T.pop) / 0.26, 0, 1)), on = t >= T.pop && t < T.pan + 0.2; c.visible = on || t >= T.back; P.pos.set(this.land.x, 0, this.land.z); if (!c.visible) return; let x = at.x - .58, z = at.z + BOX.z, y = lerp(BOX.lo, BOX.hi, up), u = 0; // 点唱机在车头那一截
     if (t >= T.hop) { u = clamp((t - T.hop) / HOP, 0, 1); x = lerp(x, this.land.x, u); z = lerp(z, this.land.z, u); y = lerp(BOX.hi, 0, u * u) + Math.sin(u * PI) * 0.7; } else if (t >= T.back) { x = this.land.x; z = this.land.z; y = 0; } P.pos.set(x, y, z); /* 人的位置就是模型的位置，同一个 */ c.rotation.y = u >= 1 || t >= T.back ? 0 : t >= T.hop ? 1 : 0.25 * Math.sin((t - T.pop) * 5);
     _q.action = t < T.hop && t < T.back ? 'cheer' : 'none'; P.ch.animate(dt, _q); if (this._once('hop', u >= 1 && T.hop < 9)) { S.audio.play('land', { vol: 0.6 }); S.fx.emit('dust', _a.set(x, 0.1, z), 8, { speed: 1.5, up: 0.7, size: 0.3 }); }
   }
   _crew(t, dt) {
-    const S = this.S, T = this.T, v = S.grid.van; if (this.mode !== 'full') return; S.crew.list.forEach((w, i) => { const a = T.park + 0.2 + i * 0.12, u = clamp((t - a) / 0.8, 0, 1); if (t < a) return; const H = w.home, x = lerp(v.x + (i & 1 ? 0.4 : -0.4), H.x, u), z = lerp(v.rear + 0.4, H.z, u), sp = u < 1 && dt ? Math.hypot(x - w.x, z - w.z) / dt : 0; w.ch.root.visible = true; w.x = x; w.z = z; w.ch.root.position.set(x, 0.7 * (1 - smooth(clamp(u * 2.4, 0, 1))), z); w.yaw = u < 1 ? Math.atan2(H.x - v.x, H.z - v.rear) : 0.4; w.ch.root.rotation.y = w.yaw; w.ch.animate(dt, { speed: Math.min(5, sp), action: 'none', pose: null, carry: 'none' }); });
+    if (this.mode !== 'full') return; crewOut(this.S,t - (this.T.park + .29),dt);
   }
   /** 厂里的人看着花车进来，愣一下，各自躲开 */
   _runs(t) {
@@ -136,8 +140,8 @@ export default class MintShow {
   // ---------------------------------------------------------------- 收场
   /** 演完的样子：跳过、演完、调试都落在这里。拦车的保安还坐在车头前面转圈，三秒后接着巡逻 */
   _rest() {
-    const S = this.S, v = S.grid.van, r = S.van.root, g = this.g, q = this.sit; this._parked(9); this.rig.roll(this.len); S.door.open(1); this._hide(); S.audio.loop('engine', 0); this._free(); this._bare(); if (g) { g.x = q.x; g.z = q.z + 0.3; g.y = g.vy = g.vx = g.vz = 0; g.stun = 0; S.guards.stunG(g, 3); g.calm = true; g.see = 0; }
-    r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); }
+    const S = this.S, v = S.grid.van, r = S.van.root, g = this.g, q = this.sit; this._parked(9); this.rig.parts.jukebox.position.z = .05; this.rig.roll(this.len); S.door.open(1); this._hide(); S.audio.loop('engine', 0); this._free(); this._bare(); if (g) { g.x = q.x; g.z = q.z + 0.3; g.y = g.vy = g.vx = g.vz = 0; g.stun = 0; S.guards.stunG(g, 3); g.calm = true; g.see = 0; }
+    r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; resetExit(S); S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); }
   }
   finish(skip) {
     if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧

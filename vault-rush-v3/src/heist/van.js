@@ -1,10 +1,11 @@
+import { F, plantBank } from '../art/wheelFit.js';
 // 装卸口：面包车、按格子装、换货、绑车顶、切出拖斗、驶离动画。车厢里怎么摆在 stack.js，换货算账在 game/slots.js
 import * as THREE from 'three';
 import { LOOT } from '../data/loot.js';
 import { DEAL } from '../data/tune.js';
 import { plan } from '../game/slots.js';
 import { itemValue, pieces } from '../game/price.js';
-import { clamp, damp, easeInOut } from '../core/util.js';
+import { clamp, damp, easeInOut, lerp } from '../core/util.js';
 import { createVan } from '../art/vehicles.js';
 import { vanLevels } from '../data/stages.js';
 import { toyTier } from '../art/toyShader.js';
@@ -88,7 +89,7 @@ export class VanDock {
     for (const c of out) {
       const q = c.box ? this.trailer : this.mouth, at = q.stack.take(c, _v); if (shown++ > 5) continue; if (!at || small(c.type)) _v.set(q.x, 1.4, q.rear);
       const h = S.items.make(c.type, c.item); if (h.pool && h.i < 0) continue; const s = S.rng() < 0.5 ? -1 : 1, big = !small(c.type);
-      S.items.launch(h, _v, _w.set(q.x + s * (big ? 2.4 : 1.8 + S.rng() * 1.6), 0, q.rear - 0.4 - S.rng() * 2).clone(), { dur: big ? 0.85 : 0.6, arc: big ? 1.7 : 1.1, spin: big ? 0.35 : 1, s0: big ? 0.8 : 1, s1: big ? 0.5 : 0.2, done: big ? (k) => { S.audio.play('land', { vol: 0.5 }); S.fx.emit('dust', _w.set(q.x + s * 2.4, 0.2, q.rear - 1.2), 8, { speed: 2 }); S.items.kill(k); } : null });
+      S.items.launch(h, _v, _w.set(q.x + s * (big ? 2.4 : 1.8 + S.rng() * 1.6), 0, q.rear + 1.7 + S.rng() * 2).clone(), { mouth: q, out: true, dur: big ? 0.85 : 0.6, arc: big ? 1.7 : 1.1, spin: big ? 0.35 : 1, s0: big ? 0.8 : 1, s1: big ? 0.5 : 0.2, done: big ? (k) => { S.audio.play('land', { vol: 0.5 }); S.fx.emit('dust', _w.set(q.x + s * 2.4, 0.2, q.rear - 1.2), 8, { speed: 2 }); S.items.kill(k); } : null });
     }
   }
   _show(c, opt) {
@@ -97,7 +98,7 @@ export class VanDock {
     st.root.updateWorldMatrix(true, false); const to = _w.set(sp?.x ?? 0, sp?.y ?? st.size.y * 0.6, sp?.z ?? 0).applyMatrix4(st.root.matrixWorld).clone();
     const land = () => { this.dipV += 0.25 + Math.min(2.4, heft * 0.02); if (S.run?.cargo.includes(c)) st.put(c, sp); opt.landed?.(c); };
     const h = opt.h || S.items.make(c.type, c.item); if (h.pool && h.i < 0) { land(); return; }
-    S.items.launch(h, from, to, { ...o, done: (k) => { S.items.kill(k); land(); } });
+    S.items.launch(h, from, to, { ...o, mouth: q, done: (k) => { S.items.kill(k); land(); } });
   }
   /** 绑上车顶：开走、撤离、回街都跟着。null 解下来 */
   mount(m) { this.van.roofLoad(m); return m; }
@@ -111,13 +112,28 @@ export class VanDock {
     const P = this.S.player.pos; if (!this.away && Math.hypot(P.x - this.at.x, P.z - this.at.rear) > DEAL.tripR) this.away = true;
     this.dipV += (-this.dip * 170 - this.dipV * 11) * dt; this.dip += this.dipV * dt; this.dip = clamp(this.dip, -0.05, 0.12);
     this.stack.tidy(); this.trailer?.stack.tidy(); this.van.setLoad?.(this.ratio);
-    this.root.position.y = -this.dip * 0.5; this.root.rotation.x = -this.dip * 0.25 + this.pitch;
-    this.van.animate(dt, { speed: this.speed, steer: 0, boost: this.boost || false, brake: this.speed < 0.1, damage: 0 }); this._shade();
+    this.van.hop = -this.dip * .5; this.van.pitch = this.dip * .25 - this.pitch;
+    this.van.animate(dt, { speed: this.speed, steer: 0, boost: this.boost || false, brake: this.speed < 0.1, damage: 0 }); plantBank(this.van,this.S.grid.oz - F.bankWalk); this._shade();
+  }
+  // 先记下演员和起跳点，再结算伙计的货。进门前先绕到踏板外，门扇扫不到。
+  board(player, team) {
+    this.door = 1; this.van.doors.open(1);
+    this.riders = [...team.filter(w => !w.in),player].map(({ch},i) => {
+      const r = ch.root; return { r, start: r.position.clone(), size: r.scale.clone(), offset: ch === player.ch ? 0 : i % 2 ? .36 : -.36, delay: i * .35 / Math.max(1,team.length) };
+    });
   }
   /** 驶离。t：开始了几秒 */
   depart(t, dt) {
-    const shut = clamp(t / 0.32, 0, 1); this.door = 1 - easeInOut(shut); this.van.doors.open(this.door);
-    if (t > 0.42) { this.speed = damp(this.speed, 26, 1.6, dt); this.pitch = damp(this.pitch, -0.05, 6, dt); }
+    for (const {r,start,size,offset,delay} of this.riders || []) {
+      const k = clamp((t - delay) / .45,0,1), a = easeInOut(Math.min(1,k / .44)), u = easeInOut(clamp((k - .44) / .56,0,1)), {x,rear} = this.at;
+      r.visible = k < 1;
+      if (!r.visible) continue;
+      const outside = Math.abs(start.x - x) > 1.1 && start.z < rear + 1.45, f = outside ? easeInOut(Math.max(0,2*a - 1)) : a;
+      r.position.set(lerp(start.x,x + offset,f), lerp(start.y,.64,a) + .29 * Math.sin(Math.PI * k) + .48 * u, lerp(start.z,rear + 1.55,outside ? Math.min(1,a * 2) : a) - 2.23 * u);
+      r.rotation.set(.84 * u,Math.PI,0,'YXZ'); r.scale.copy(size).multiplyScalar(1 - .4 * a);
+    }
+    const shut = clamp((t - .81) / .24, 0, 1); this.door = 1 - easeInOut(shut); this.van.doors.open(this.door);
+    if (t > 1.05) { this.speed = damp(this.speed, 26, 1.6, dt); this.pitch = damp(this.pitch, -0.05, 6, dt); }
     this.root.position.z -= this.speed * dt;
   }
 }

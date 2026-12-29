@@ -12,14 +12,14 @@ export default class RoadDriver {
   constructor(E) { this.E = E; this.up = 0; this.cd = 0; this.k = 0; this.n = 0; }
   build() {
     const E = this.E, M = E.van.model; if (E.run.kit.shell === 'roadster') { M.seat('driver'); return; }
-    const o = (this.o = new THREE.Group()), m = (this.m = bust('driver', 'drive')); o.add(m); o.position.set(0.86, 1.22, 1.44); M.body.add(o); this._sit(0);
+    M.window?.(true); const o = (this.o = new THREE.Group()), m = (this.m = bust('driver', 'drive')); m.scale.setScalar(.65); o.add(m); o.position.set(.86, 1.44, 1.39); M.body.add(o); this._sit(0);
   }
   start() { this.E.floatVan(L('车神：坐稳了。', 'Wheels: Buckle up.'), 'info', 1); }
   near() { this.n++; this.up = 1; if (this.cd > 0 || this.E.over) return; this.cd = EVERY; if (!this.E.say.screen.busy) this.E.floatVan(SAY[this.k++ % SAY.length], 'info', 0.95); }
   update(dt) { this.cd -= dt; this.up = Math.max(0, this.up - dt / 0.9); if (this.o) this._sit(dt); }
   /** 平时半个身子在窗里，擦过车就探出来往后看一眼、挥一下 */
   _sit(dt) {
-    const E = this.E, v = E.van, k = Math.sin(clamp(this.up, 0, 1) * Math.PI) ** 0.6; this.st = damp(this.st || 0, clamp(v.steer || 0, -1, 1), 7, dt); this.o.position.x = 0.86 + k * 0.14; this.o.position.y = 1.22 + Math.sin((E.t || 0) * 6) * 0.012;
+    const E = this.E, v = E.van, k = Math.sin(clamp(this.up, 0, 1) * Math.PI) ** 0.6; this.st = damp(this.st || 0, clamp(v.steer || 0, -1, 1), 7, dt); this.o.position.x = 0.86 + k * 0.14; this.o.position.y = 1.44 + Math.sin((E.t || 0) * 6) * 0.012;
     this.o.rotation.z = -0.3 - k * 0.35 + this.st * 0.1; this.m.rotation.y = 0.35 + k * 1.9; this.m.rotation.x = 0.06 + Math.sin(this.up * 30) * 0.12 * k;
   }
 }

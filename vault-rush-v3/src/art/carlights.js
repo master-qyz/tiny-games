@@ -16,7 +16,7 @@ void main(){
   vec2 q = uv * 2. - 1.; float ch = uCh[int(aK.y + .5)], fade = 1.; vec4 mv; vec3 p = position; vK = aK.x; vQ = q; vS = vec4(aSize, 0.); vR = 1.;
   if (aK.x < 2.5) { // 贴地：影子、光斑、警灯扫光。车离地时跟着往下落
     float c = cos(aDir.y), s = sin(aDir.y); vec2 o = q * aSize.xy; p.xz += vec2(c * o.x + s * o.y, -s * o.x + c * o.y); p.y -= uGround; mv = modelViewMatrix * vec4(p, 1.);
-    if (aK.x > .5) { float dy = cameraPosition.y - (modelMatrix * vec4(p, 1.)).y; if (dy > .6) mv.xyz *= 1. - min(.27 / dy, .4); } // 光斑沿视线往镜头提一截（画面位置不变）：路沿、坡面不会把它齐齐切掉一刀
+    if (aK.x > .5 && aDir.x < .5) { float dy = cameraPosition.y - (modelMatrix * vec4(p, 1.)).y; if (dy > .6) mv.xyz *= 1. - min(.27 / dy, .4); } // 光斑沿视线往镜头提一截（画面位置不变）：路沿、坡面不会把它齐齐切掉一刀
     if (aK.x < .5) fade = 1. - clamp(uGround * .22, 0., .75);
   } else if (aK.x < 3.5) { // 光晕：永远朝着镜头，转到背面就灭
     mv = modelViewMatrix * uBody * vec4(p, 1.); vec3 e = -normalize(mv.xyz); if (dot(aDir, aDir) > .1) fade = smoothstep(-.05, .55, dot(normalize(mat3(modelViewMatrix) * mat3(uBody) * aDir), e));
@@ -65,8 +65,8 @@ export class LightKit {
   }
   /** 车底接触阴影：w × l 的圆角矩形，soft 为虚边宽 */
   shadow(w, l, { x = 0, z = 0, a = 0.6, soft = 0.5, yaw = 0 } = {}) { return this._q(K.shadow, 'on', x, 0.014, z, [0, yaw, 0], [w / 2 + soft * 0.7, l / 2 + soft * 0.7, soft], null, a); }
-  /** 地面光斑，半径 rx × rz */
-  pool(x, z, rx, rz, color, k, ch, yaw = 0) { return this._q(K.pool, ch, x, 0.03, z, [0, yaw, 0], [rx, rz, 0], color, k); }
+  /** 地面光斑，半径 rx × rz。车底灯贴在地上，不往镜头提，否则低机位能看见光斑穿过轮胎。 */
+  pool(x, z, rx, rz, color, k, ch, yaw = 0, flat = false) { return this._q(K.pool, ch, x, flat ? 0.014 : 0.03, z, [+flat, yaw, 0], [rx, rz, 0], color, k); }
   /** 警灯在地上转的红蓝扫光 */
   sweep(z, r, k = 1) { return this._q(K.sweep, 'siren', 0, 0.034, z, [0, 0, 0], [r, r, 0], null, k); }
   /** 灯上的光晕。dir 灯朝向（全向灯给 null），near 朝镜头挪多少，免得被灯罩切掉 */

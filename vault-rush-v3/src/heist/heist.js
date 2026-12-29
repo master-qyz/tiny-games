@@ -173,8 +173,8 @@ export class HeistScene {
   }
   /** 开走。how：'door' 从驾驶座上车 | 'leap' 被追着扑上车 */
   leave(how = 'door') {
-    if (this.phase !== 'play') return; this.cancelBusy(); const crew = this.crew.board(); if (this.sw) this._swapFlush(); this._finalize(true, how); this.phase = 'leaving'; this.leaveT = 0; const P = this.player; P.hidden = true; P.vx = P.vz = 0; P.held && this.carry.release();
-    if (crew > 0) this.ui.toast(L(`伙计抱着货跳上车 +${money(crew)}`, `Your crew jumped in with ${money(crew)}`), 'good', 1800); this.audio.play('board'); this.audio.play('engineStart', { delay: 0.25 }); this.input.setLayout(null); this.hud.tut(null); this.hud.root.classList.add('out');
+    if (this.phase !== 'play') return; this.cancelBusy(); this.van.board(this.player,this.crew.list); const crew = this.crew.board(); if (this.sw) this._swapFlush(); this._finalize(true, how); this.phase = 'leaving'; this.leaveT = 0; const P = this.player; P.hidden = true; P.vx = P.vz = 0; P.held && this.carry.release();
+    if (crew > 0) this.ui.toast(L(`伙计抱着货跳上车 +${money(crew)}`, `Your crew jumped in with ${money(crew)}`), 'good', 1800); this.audio.play('board'); this.audio.play('engineStart', { delay: .85 }); this.input.setLayout(null); this.hud.tut(null); this.hud.root.classList.add('out');
   }
   busted(g) {
     if (this.phase !== 'play') return; this._finalize(false, 'busted'); this.run.busted = true; this.phase = 'busted'; this.bustT = 0; this.cancelBusy(); this.audio.play('bust'); this.engine.shake(0.9); this.game.timeScale = 0.25;
@@ -199,7 +199,7 @@ export class HeistScene {
     if (this.phase === 'play' && inp.btn('tool').pressed) { if (this.mods.first('tool')) this.bus.emit('tool', this.run.kit.tool); else this.haz.tool(); }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;
     this.interact.update(dt); this.carry.update(dt); this.crack.update(dt); this.heavy.update(dt); this.haz.update(dt); this.guards.update(dt); if (live) this.crew.update(dt); else this.show.veil(); this.door.update(dt); this.people.update(dt);
-    if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 0.4) this.fx.emit('smoke', _v.set(r.x + (this.rng() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 0.45 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
+    if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 1.05) this.fx.emit('smoke', _v.set(r.x + (this.rng() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 1.1 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
     if (this.phase === 'busted') { this.bustT += rawDt; if (this.bustT > 2.1) { this._end(); return; } }
     this.items.update(dt); this.level.update(dt); this.van.update(dt); this.fx.update(dt); this.cam.update(dt); this.tut.update(dt); this.hud.update(rawDt);
     this.light.update(dt); this._sound();

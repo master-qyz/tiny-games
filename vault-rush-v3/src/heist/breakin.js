@@ -1,3 +1,4 @@
+import { alight, crewOut, resetExit } from './breakin/exit.js';
 // 破门而入：进场演出的导演。头一次来这家银行演全套（9 到 10 秒），以后每趟换一套短的（4 到 5 秒），按任意键 / 点屏幕就跳过；系统里减少了动画的只给一眼结果。
 //   门开之前各演各的（breakin/acts.js 八套桥段，每家头一次演哪套、再来按这一单的种子挑，见 breakin/pick.js）
 //   → 砰！门开了，众人各自受惊：举手的、泼了咖啡的、躲在绿植后头抖的，还有一位头也不抬接着填单子 → 站定，喊一嗓子
@@ -92,13 +93,13 @@ export class BreakIn {
 
   _van(t, dt, t0, t1) {
     const S = this.S, v = S.grid.van, r = S.van.root, hit = this.hit, u = (t - t0) / (t1 - t0); let o, w = 0;
-    if (u < 1) { const k = clamp(u, 0, 1); o = lerp(-22, hit, k ** 1.2); w = Math.sin(k * 7.5) * 0.05 * (1 - k); S.van.speed = -(o - (this.vo ?? o)) / Math.max(1e-3, dt); if (u > 0.05 && S.t - (this.vs || 0) > 0.04) { this.vs = S.t; for (const s of [-0.8, 0.8]) S.fx.emit('smoke', _c.set(v.x + s, 0.2, v.rear + o - 0.5), 1, { speed: 0.8, up: 0.7, size: 0.5 }); } }
-    else { const q = t - t1; o = q < 0.09 ? hit + 0.2 * Math.sin((q / 0.09) * 1.57) : lerp(hit + 0.2, 0, easeOutBack(clamp((q - 0.09) / 0.62, 0, 1))); S.van.pitch = 0.09 * Math.exp(-q * 5) * Math.cos(q * 17); S.van.speed = q < 0.6 ? 5 : 0; const k = clamp((q - 0.1) / 0.24, 0, 1); S.van.door = easeOutBack(k); S.van.van.doors.open(clamp(S.van.door, 0, 1.12)); }
+    if (u < 1) { S.van.door = 0; S.van.van.doors.open(0); const k = clamp(u, 0, 1); o = lerp(-22, hit, k ** 1.2); w = Math.sin(k * 7.5) * 0.05 * (1 - k); S.van.speed = -(o - (this.vo ?? o)) / Math.max(1e-3, dt); if (u > 0.05 && S.t - (this.vs || 0) > 0.04) { this.vs = S.t; for (const s of [-0.8, 0.8]) S.fx.emit('smoke', _c.set(v.x + s, 0.2, v.rear + o - 0.5), 1, { speed: 0.8, up: 0.7, size: 0.5 }); } }
+    else { const q = t - t1; o = q < 0.09 ? hit + 0.2 * Math.sin((q / 0.09) * 1.57) : lerp(hit + 0.2, 0, easeOutBack(clamp((q - 0.09) / 0.62, 0, 1))); S.van.pitch = 0.09 * Math.exp(-q * 5) * Math.cos(q * 17); S.van.speed = q < 0.6 ? 5 : 0; const k = clamp((q - .1) / .17, 0, 1); S.van.door = easeOutBack(k); S.van.van.doors.open(clamp(S.van.door, 0, 1.12)); }
     this.vo = o; r.position.set(v.x + w * 3, r.position.y, v.rear + S.van.van.rear + o); r.rotation.y = Math.PI + w; return u;
   }
   // —— 桥段用的手
   /** 主角摆在这儿、朝哪、什么姿势 */
-  hero(x, y, z, yaw, pose = null, speed = 0, rate = 16, action = 'none', stun = false) { const P = this.S.player, s = (this.hs ||= { carry: 'none', scared: false }), r = P.ch.root; P.hidden = false; r.visible = true; P.pos.set(x, y, z); P.yaw = yaw; r.rotation.set(0, yaw, 0, 'YXZ'); s.speed = speed; s.pose = pose; s.rate = rate; s.action = action; s.stun = stun; P.ch.animate(this.dt, s); }
+  hero(x, y, z, yaw, pose = null, speed = 0, rate = 16, action = 'none', stun = false) { const P = this.S.player, s = (this.hs ||= { carry: 'none', scared: false }), r = P.ch.root; P.hidden = false; r.visible = true; r.scale.setScalar(1); P.pos.set(x, y, z); P.yaw = yaw; r.rotation.set(0, yaw, 0, 'YXZ'); s.speed = speed; s.pose = pose; s.rate = rate; s.action = action; s.stun = stun; P.ch.animate(this.dt, s); }
   /** 整个人往前趴多少弧度 */
   tip(a) { this.S.player.ch.root.rotation.x = a; }
   /** 右腿抬起来伸直：踹、卡在门里 */
@@ -108,8 +109,14 @@ export class BreakIn {
   /** 倒车冲过来，t1 那一刻撞在门上，弹回车位，开门 */
   ram(t, t0, t1, dt) { const u = (t - t0) / (t1 - t0); if (this.once('go', u > -0.05)) { this.snd('engineStart', 0.5); this.snd('screech', 0.8, { delay: this.full ? 0.3 : 0 }); } if (u > 0.42 && this.once('hear', true)) this.S.people.hear(); if (u < 1 && t < this.T.bang) this.S.door.rattle(clamp((u - 0.35) / 0.65, 0, 1) ** 2, t); this.rev = u < 1 ? clamp(u * 1.1, 0, 0.85) : 0.3 * Math.max(0, 1 - (t - t1)); this._van(t, dt, t0, t1); }
   /** 从车厢里飞踹出来，落在门内 */
+  // 从正在回弹的车厢里起跳，过了门扇才往两旁分。横着跑、踢腿都留在车外。
+  exit(u, x, z, pose, height = .32) {
+    const D = this.S.van, r = this.S.player.ch.root; if (D.door < .86) { r.visible = false; return; }
+    this.hero(x,0,z,0,u > .42 ? pose : null,0,36); alight(D,r,u,x,z,height);
+  }
   flykick(q, dt) {
-    const S = this.S, L = this.land, v = S.grid.van, a = 0.2, d = 0.5; if (q < a) return; const u = clamp((q - a) / d, 0, 1), y = 0.75 * (1 - u) + 4 * 0.85 * u * (1 - u), z0 = v.rear + 1.1, g = q - a - d; this.hero(lerp(v.x, L.x, u), u < 1 ? y : 0, lerp(z0, L.z, u), 0, u < 1 ? KICK : g < 0.16 ? LAND : SHOUT, 0, u < 1 ? 40 : 22, u < 1 ? 'kick' : 'none');
+    const S = this.S, L = this.land, a = .23, d = .54; if (q < a) return; const u = clamp((q - a) / d,0,1), g = q - a - d;
+    if (u < 1) this.exit(u,L.x,L.z,KICK,.65); else this.hero(L.x,0,L.z,0,g < .16 ? LAND : SHOUT,0,22);
     if (g > 0 && this.once('land', true)) { S.audio.play('land', { vol: 0.8 }); S.fx.emit('dust', _c.set(L.x, 0.1, L.z), 14, { speed: 3, up: 0.8, size: 0.34 }); S.engine.shake(0.28); }
   }
   get L() { return this.land; }
@@ -144,7 +151,8 @@ export class BreakIn {
 
   // ---------------------------------------------------------------- 角色与道具随时间的位置
   _crew(q, dt) {
-    const S = this.S, v = S.grid.van; S.crew.list.forEach((w, i) => { const a = 0.55 + i * 0.13, u = clamp((q - a) / 0.55, 0, 1); if (q < a) return; w.ch.root.visible = true; const H = w.home; w.x = lerp(v.x + (i & 1 ? 0.4 : -0.4), H.x, u); w.z = lerp(v.rear + 0.4, H.z, u); w.ch.root.position.set(w.x, 0.7 * (1 - u) + 4 * 0.55 * u * (1 - u), w.z); w.ch.root.rotation.y = w.yaw = lerp(0, 0.4, u); w.ch.animate(dt, { speed: 0, action: u < 1 ? 'none' : 'cheer', pose: u < 1 ? KICK : null, carry: 'none' }); });
+    const S = this.S, D = S.van; if (D.door < .86) return; this.outAt ??= Math.max(.55,q);
+    crewOut(S,q - this.outAt,dt);
   }
 
   // ---------------------------------------------------------------- 时间点
@@ -205,7 +213,7 @@ export class BreakIn {
   // ---------------------------------------------------------------- 收场
   finish(skip) {
     if (this.over) return; this.over = true; this._clear(false); this._crowd(); this._bars(true); this.P?.dispose(); this.P = this.x = null; this.st = {}; const S = this.S, v = S.grid.van, P = S.player, L = this.land, r = S.van.root; S.light.torchK = 1; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = Math.PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0;
-    S.door.smash(); if (skip) S.people.settle(); for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } S.level.vaultDoor?.set(1); S.audio.loop('engine', 0);
+    resetExit(S); S.door.smash(); if (skip) S.people.settle(); for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); } S.level.vaultDoor?.set(1); S.audio.loop('engine', 0);
     if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(L.x, 0, L.z); P.vx = P.vz = 0; P.yaw = 0; P.ch.root.rotation.set(0, 0, 0); this._listen(false); if (this.sky) { this.sky.removeFromParent(); this.sky.geometry.dispose(); this.sky.material.map.dispose(); this.sky.material.dispose(); this.sky = null; S.scene.background.copy(this.bg[0]); }
     for (const p of S.people.list) S.rf.hide.push(p.ch.root); S.cam.lens(36); const e = this.e; e.burst.hidden = e.skip.hidden = true; if (skip || !this.sayT) { e.say.hidden = true; this.sayT = 0; } this.root.classList.add('off'); S.ui.bannerEl.hidden = true;

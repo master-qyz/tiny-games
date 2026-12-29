@@ -90,6 +90,16 @@ export class HomeFinale extends Finale {
       if (p.s < vs - 34 && !this.passed || p.s > vs + 190) continue; p.t += dt * p.v; const b = Math.abs(Math.sin(p.t * 5.2)) * 0.16 * up, pool = this.kinds[p.k]; p.c.toArray(pool.cull.tint, pool.n * 3); const yaw = -p.sd * 1.45 + Math.sin(p.t * 1.7) * 0.25, y = b + (Math.abs(p.x) > g.R.half + 0.3 ? 0.18 : 0);
       D0.put(pool, p.s, p.x, y, yaw, 0, Math.sin(p.t * 2.6) * 0.06); D0.put(this.poles, p.s, p.x, y, yaw, 0, Math.sin(p.t * 2.6 + 0.6) * 0.09);
     }
-    if (this.show < 1.4) return; let n = 0; for (const c of g.police.list) { if (n >= 6 || c.mode === 'wreck' || c.mode === 'parked' || c.v > 1.5 || c.s < this.A - 34) continue; const k = clamp((this.show - 1.5 - n * 0.16) / 0.25, 0, 1); if (k <= 0) continue; for (const s of [-1, 1]) { if (n >= 6) break; NAVY.toArray(this.cops.cull.tint, this.cops.n * 3); D0.put(this.cops, c.s + 0.4, c.x + s * (c.hw + 0.55), Math.sin(k * Math.PI) * 0.35, s * 0.25, 0, 0, k); n++; } } // 下车，举手
+    if (this.show < 1.4) return; let n = 0;
+    for (const c of g.police.list) {
+      if (n >= 6 || c.mode === 'wreck' || c.mode === 'parked' || c.v > 1.5 || c.s < this.A - 34) continue;
+      const t = this.show - 1.4 - n * .16, k = clamp((t - .26) / .42,0,1), a = Math.sin(c.yaw), b = Math.cos(c.yaw);
+      n += 2; if (t <= 0) continue; c.mesh.far(false); c.mesh.open(clamp(t / .25,0,1)); if (!k) continue;
+      for (const s of [-1,1]) {
+        const x = s * (c.hw - .33 + k * 1.13), z = c.kind === 'truck' ? .66 : .2, u = clamp((k - .52) / .48,0,1), size = .47 + .53 * u;
+        NAVY.toArray(this.cops.cull.tint,this.cops.n * 3); D0.put(this.cops,c.s + b*z - a*x,c.x + a*z + b*x,(c.kind === 'truck' ? .65 : .49) * (1-u),c.yaw + s * .25,0,0,size);
+      }
+    } // 跨过门槛，站直，举手
+
   }
 }

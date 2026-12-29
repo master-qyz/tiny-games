@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createPolice } from '../art/vehicles.js';
 import { thinCop, isNear } from './lod.js';
-import { clamp, damp } from '../core/util.js';
+import { clamp, damp, makeRng } from '../core/util.js';
 import { L } from '../i18n.js';
 import { CHASER as C } from '../data/tune.js';
 import { Squad } from './squad.js';
@@ -23,7 +23,7 @@ const OFFS = [-2.2, 2.2, -3.8, 3.8, -5.6, 5.6, -7.6, 7.6]; // 换线时逐个试
 
 export class Police {
   constructor(g) {
-    this.g = g; this.list = []; this.pool = { car: [], suv: [], truck: [] };
+    this.g = g; this.spark = makeRng(104); this.list = []; this.pool = { car: [], suv: [], truck: [] };
     this.cool = 0; this.kills = 0; this.bust = 0; this.boxed = 0; this.near = 0;
     this.root = new THREE.Group(); g.scene.add(this.root);
     this.squad = new Squad(g); // 两三辆一起上的配合
@@ -40,7 +40,7 @@ export class Police {
     return m;
   }
   _free(p) { p.gone = true; if (!this.g.storm?.hold(p)) this.back(p); }
-  back(p) { p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); }
+  back(p) { p.mesh.open(0); p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); }
 
   add(kind, o) {
     const K = KIND[kind];
@@ -178,10 +178,10 @@ export class Police {
       // 纵向：朝目标位置追，封顶不超过空载车速太多；玩家开氮气时就追不上
       const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08) + ((!this.mild || this.squad.booked) && !van.boosting && van.s - p.s > 13 ? C.catch : 0); // 落在镜头后面的追得快些，看得见的地方不耍赖
       let want = clamp(van.v + clamp(err * 1.7, -15, 17), 5, cap); const brake = p.stop != null && (p.stop - p.s) * 1.9 < want;
-      if (brake) { want = Math.max(0, (p.stop - p.s) * 1.9); if (p.v > 6 && Math.random() < dt * 30) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
+      if (brake) { want = Math.max(0, (p.stop - p.s) * 1.9); if (p.v > 6 && this.spark() < dt * 30) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
       const join = p.mode === 'join', fast = p.mode === 'ram' ? 11.5 : join ? p.fast : 6.2 + g.heat * 1.4, turn = (p.mode === 'ram' ? 46 : join ? 60 : 26) * dt; if (join) want = Math.max(want, van.v * 0.75);
       const tx = this._route(p, dt, p.tx ?? p.x); // 主动绕开残骸、路障与车流；贴着玩家打架时会分心
-      if (p.room < 40) { const c = Math.sqrt(p.seeV * p.seeV + 44 * Math.max(0, p.room - 1.6)); if (c < want) { want = c; if (p.v - want > 5 && Math.random() < dt * 26) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } } // 粒子
+      if (p.room < 40) { const c = Math.sqrt(p.seeV * p.seeV + 44 * Math.max(0, p.room - 1.6)); if (c < want) { want = c; if (p.v - want > 5 && this.spark() < dt * 26) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } } // 粒子
       p.v += clamp(want - p.v, -(brake ? 62 : 32) * dt, 20 * dt);
       const vx = clamp((tx - p.x) * (p.mode === 'ram' ? 9 : 2.6), -fast, fast);
       p.vx += clamp(vx - p.vx, -turn, turn);
@@ -190,7 +190,7 @@ export class Police {
     p.s += p.v * dt; p.x += p.vx * dt + curve * p.v * p.v * 0.04 * dt;
     p.roll = damp(p.roll, -p.vx * 0.007, 6, dt);
     const lim = half + g.margin(p.s, Math.sign(p.x)) - p.hw;
-    if (Math.abs(p.x) > lim && p.mode !== 'join') { const sd = Math.sign(p.x); if (p.vx * sd > 6 && p.hit > 0) this._damage(p, 1, -sd, L('警车撞墙', 'Cop hit the wall')); p.x = sd * lim; p.vx *= -0.25; if (Math.random() < dt * 20) g.fx.emit('spark', p.s, p.x + sd * p.hw, 0.6, 2, { drag: 0.8, speed: 3 }); } // 粒子
+    if (Math.abs(p.x) > lim && p.mode !== 'join') { const sd = Math.sign(p.x); if (p.vx * sd > 6 && p.hit > 0) this._damage(p, 1, -sd, L('警车撞墙', 'Cop hit the wall')); p.x = sd * lim; p.vx *= -0.25; if (this.spark() < dt * 20) g.fx.emit('spark', p.s, p.x + sd * p.hw, 0.6, 2, { drag: 0.8, speed: 3 }); } // 粒子
     // 坡道与地形：警车也会被坡道弹起来
     const gr = g.ground(p.s, p.x); p.y = gr > p.y ? gr : Math.max(gr, p.y - 9 * dt);
   }
@@ -310,8 +310,8 @@ export class Police {
   _wreck(p, dt) {
     const g = this.g, imp = p.tumble(dt);
     if (imp > 2.6) { if (!p.boomed) { p.boomed = true; g.explode(p.s, p.x, 1.25); } else { g.fx.emit('spark', p.s, p.x, 0.3, 8, { drag: 0.6, speed: 6 }); g.audio.play('hit', { vol: 0.35 }); } }
-    if (!p.still && p.hull.y0 < 0.3 && p.vs > 5 && Math.random() < dt * 24) g.fx.emit('spark', p.s, p.x, 0.15, 1, { drag: 0.6, speed: 3 }); // 粒子
-    if (Math.random() < dt * (p.wt < 3 ? 26 : 12)) g.fx.emit(p.boomed && p.wt < 5 ? 'fire' : 'smoke', p.s, p.x, p.hull.y1 * 0.7, 1, { drag: p.vs / Math.max(1, g.van.v), size: 0.8, up: 2 }); // 粒子
+    if (!p.still && p.hull.y0 < 0.3 && p.vs > 5 && this.spark() < dt * 24) g.fx.emit('spark', p.s, p.x, 0.15, 1, { drag: 0.6, speed: 3 }); // 粒子
+    if (this.spark() < dt * (p.wt < 3 ? 26 : 12)) g.fx.emit(p.boomed && p.wt < 5 ? 'fire' : 'smoke', p.s, p.x, p.hull.y1 * 0.7, 1, { drag: p.vs / Math.max(1, g.van.v), size: 0.8, up: 2 }); // 粒子
   }
 
   // ---------- 撒钱、逼停 ----------

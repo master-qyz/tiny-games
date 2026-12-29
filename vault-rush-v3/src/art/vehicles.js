@@ -1,3 +1,4 @@
+import { F, carve, roadWells, radius, suspend } from './wheelFit.js';
 // 警车、社会车辆与道路障碍。面包车在 van.js，直升机与火车在 heavy.js，车身几何在 carBody.js。车头一律 +Z，原点在地面中心。
 import * as THREE from 'three';
 import { Kit, box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, hexa, quad, cachedGeo, cachedMesh } from './kit.js';
@@ -21,9 +22,9 @@ function rig(root, body, axles, r, { hood = 1, front = 1.6, smoke = null } = {})
   const a = { t: makeRng(root.id)() * 9, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0 }; if (smoke) root.add(smoke.mesh);
   return (dt, { speed = 0, steer = 0, damage = 0 } = {}) => {
     a.t += dt; const acc = clamp((speed - a.sp) / Math.max(dt, 1e-3), -30, 30); a.sp = speed;
-    for (const w of axles) w.rotation.x += (speed * dt) / r;
+    for (const w of axles) { w.rotation.x += (speed * dt) / r; w.position.y = radius(w); }
     const tp = clamp(-acc * 0.004, -0.06, 0.07), tr = steer * clamp(speed / 20, -1, 1) * 0.07; a.pv += ((tp - a.pitch) * 130 - a.pv * 12) * dt; a.pitch += a.pv * dt; a.rv += ((tr - a.roll) * 120 - a.rv * 11) * dt; a.roll += a.rv * dt;
-    body.rotation.x = a.pitch; body.rotation.z = a.roll + damage * 0.05; body.position.y = Math.sin(a.t * 23) * 0.006 * clamp(speed / 15, 0, 1) - damage * 0.05;
+    suspend(body, F.traffic, Math.sin(a.t * 23) * .006 * clamp(speed / 15, 0, 1) - damage * .014, a.pitch, a.roll + damage * .05);
     if (!smoke) return; smoke.begin(); if (damage > 0.35) for (let i = 0; i < 7; i++) { const u = (a.t * 0.8 + i / 7) % 1, g = damage > 0.7 ? 0.08 : 0.34; smoke.puff(Math.sin(i * 2.4 + u * 2) * 0.28, hood + u * 1.7, front - u * clamp(speed * 0.14, 0, 2.6), (0.4 + u * 1.2) * (0.5 + damage * 0.5), g, g * 0.92, g * 0.88, 0.55 * damage * Math.min(1, u * 8) * (1 - u) ** 0.8, u, i * 1.3); } smoke.end();
   };
 }
@@ -54,7 +55,7 @@ function policeGeo(kind) {
     at(flat(0, p.roof + 0.036, p.cab.b * 0.62, 'up'), 0, 0, 0.92, 0.345, 'navy'); at(flat(0, (kind === 'suv' ? 1.2 : 0.942) + 0.052, 1.52, 'hood'), 0, 0, 0.86, 0.32, 'cream'); at(flat(0, p.belt - 0.2, -p.L / 2 + 0.03, 'rear'), 0, 0, 0.5, 0.19, 'cream');
   }
   const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); d.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); d.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); d.setIndex(I);
-  G = { shell: k.geometry(), decal: d }; G.shell.userData.shared = d.userData.shared = true; PCACHE.set(key, G); return G;
+  G = { shell: roadWells(k.geometry(), POL[kind]), decal: roadWells(d, POL[kind]) }; G.shell.userData.shared = d.userData.shared = true; PCACHE.set(key, G); return G;
 }
 /** 警灯、头灯、尾灯、地面扫光、接触阴影，一次绘制 */
 function policeLights(P, body) {
@@ -67,6 +68,28 @@ function policeLights(P, body) {
   }
   return q.build(body);
 }
+// 投降镜头才拆前门，同款共用切好的车身和贴花。轴在前门缝外沿，门板向外旋开。
+function policeDoors(G, kind, body, shell, decal) {
+  const p = POLICE[kind], x = POL[kind].W / 2, z = p?.doors[0] ?? 1.34, back = p?.doors[1] ?? .29;
+  const split = g => {
+    const cuts = [1,-1].map(s => ({ planes: [[s,0,0,x * .55],[0,0,1,back],[0,0,-1,-z],[0,1,0,(p?.ground ?? .49) + .06],[0,-1,0,-(p?.roof ?? 2.36) + .08]], inside: [] }));
+    const frame = carve(g.clone(),cuts); frame.userData.shared = true;
+    return [frame,...cuts.map(({inside}) => { const d = new THREE.BufferGeometry(); d.attributes = {...frame.attributes}; d.setIndex(inside); d.userData.shared = true; return d; })];
+  };
+  let hinges;
+  return k => {
+    if (!k && !hinges) return;
+    const [a,b] = G.open ||= [split(G.shell),split(G.decal)];
+    hinges ||= [1,-1].map((s,i) => {
+      const h = new THREE.Group(); h.position.set(x*s,0,z); body.add(h);
+      for (const [g,m] of [[a[i+1],shell],[b[i+1],decal]]) if (g.index.count) { const leaf = new THREE.Mesh(g,m.material); leaf.position.copy(h.position).negate(); leaf.receiveShadow = true; h.add(leaf); }
+      return h;
+    });
+    shell.geometry = k ? a[0] : G.shell; decal.geometry = k ? b[0] : G.decal;
+    hinges.forEach((h,i) => { h.visible = !!k; h.rotation.y = (i ? 1 : -1) * k * 1.32; });
+  };
+}
+
 /**
  * kind: car | suv | truck → {root, size, animate(dt,{speed,steer,siren,damage}), setLights({head,beam,shadow})}。siren: 0 关 / 1 开 / 2 更急促；wash 地面扫光强弱 0~1
  * 自带警灯的地面红蓝扫光与接触阴影；外面已经画了影子时 setLights({shadow:0}) 关掉这里的
@@ -74,10 +97,10 @@ function policeLights(P, body) {
 export function createPolice({ kind = 'car' } = {}) {
   if (!POL[kind]) kind = 'car'; const P = POL[kind], root = new THREE.Group(), body = new THREE.Group(), G = policeGeo(kind); root.add(body);
   const shell = new THREE.Mesh(G.shell, toyMat); shell.castShadow = shell.receiveShadow = true; const decal = new THREE.Mesh(G.decal, polDecals()); decal.receiveShadow = true; body.add(shell, decal);
-  const axles = P.axle.map((z) => { const m = cachedMesh('pol_axle' + kind + lodKey(), (k) => trimmed(() => { axlePair(k, P.W, P.r, { w: kind === 'car' ? 0.22 : 0.28, rim: kind === 'truck' ? '#5f7280' : CREAM, cap: kind === 'truck' ? 'dish' : 'moon' }); })); m.position.set(0, P.r, z); m.castShadow = !!toyTier.hi; root.add(m); return m; });
+  const axles = P.axle.map((z) => { const m = cachedMesh('pol_axle' + kind + lodKey(), (k) => trimmed(() => { axlePair(k, P.W, P.r, { w: kind === 'car' ? 0.22 : 0.28, rim: kind === 'truck' ? '#5f7280' : CREAM, cap: kind === 'truck' ? 'dish' : 'moon' }); })); m.position.set(0, radius(m), z); m.castShadow = !!toyTier.hi; root.add(m); return m; });
   const lights = policeLights(P, body), c = lights.userData.ch, L = lights.userData; root.add(lights);
   const smoke = new Sprites(8), drive = rig(root, body, axles, P.r, { hood: P.hood, front: P.front, smoke }); let t = makeRng(body.id)() * 3, on = 0;
-  return { root, body, size: P.size, kind, dispose() { lights.geometry.dispose(); lights.material.dispose(); smoke.dispose(); } /* 车灯和烟是每辆自己的 */, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
+  return { root, body, open: policeDoors(G,kind,body,shell,decal), limits: F.traffic, size: P.size, kind, dispose() { lights.geometry.dispose(); lights.material.dispose(); smoke.dispose(); } /* 车灯和烟是每辆自己的 */, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
     drive(dt, st); const sr = +(st.siren ?? 0); t += dt * (sr > 1 ? 1.8 : 1); on += ((sr ? 1 : 0) - on) * Math.min(1, dt * 12); const w = t * 7, dead = (st.damage || 0) >= 1 ? 0 : 1;
     // 灯鼓在转：对着镜头的那一下最亮，红蓝错开半圈
     const pulse = (a) => 0.16 + 0.84 * Math.max(0, Math.sin(a)) ** 3; c[CH.red] = on * pulse(w); c[CH.blue] = on * pulse(w + PI); c[CH.siren] = on * (st.wash ?? 1); c[CH.on] = dead; L.head = dead; if (!dead) L.beam = 0; L.u.uT.value = t % 62.83;
@@ -94,9 +117,9 @@ const trafHull = (kind, T) => { const [belt, roof, f, b, rf, rb, ground] = T.h, 
 /** createTraffic(seed, {kind, color}) → {root, size, kind, animate}。kind: sedan | wagon | taxi | pickup | van | bus。全部用 toyMat，实例化后一款车一次绘制 */
 export function createTraffic(seed = 0, { kind, color } = {}) {
   seed = Math.abs(Math.floor(seed)); const r = makeRng(seed * 97 + 5); kind ||= r.weighted([['sedan', 4], ['wagon', 2], ['taxi', 2], ['pickup', 2], ['van', 1.5], ['bus', 1]]); if (!TRAF[kind]) kind = 'sedan'; const T = TRAF[kind], c = color || PAINT[seed % PAINT.length], hi = lodKey();
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(cachedMesh(`traf_${kind}_${c}_${seed % 2}_${hi}`, (k) => trimmed(() => { trafficCar(k, kind, c, makeRng((seed % 2) + 3)); }), { cast: hi < 2 })); if (hi > 1) body.add(trafHull(kind, T)); // 高画质面数多，用替身投影；中画质直接投，省绘制次数；低画质没有投影
-  const rim = seed & 1 ? CREAM : '#c9d2d2', big = kind === 'bus', axles = T.axle.map((z) => { const a = cachedMesh(`traf_axle_${T.W}_${T.r}_${rim}_${hi}`, (k) => trimmed(() => { axlePair(k, T.W, T.r, { few: true, w: big ? 0.28 : 0.22, rim, white: seed % 3 === 0 && !big, cap: big || kind === 'pickup' ? 'dish' : 'moon' }); }), { cast: false }); a.position.set(0, T.r, z); root.add(a); return a; });
-  return { root, body, size: T.size, kind, animate: rig(root, body, axles, T.r, { hood: 1, front: T.size.z / 2 - 0.6 }) };
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(cachedMesh(`traf_${kind}_${c}_${seed % 2}_${hi}`, (k) => trimmed(() => { trafficCar(k, kind, c, makeRng((seed % 2) + 3)); }), { cast: hi < 2 })); roadWells(body.children[0].geometry, T); if (hi > 1) body.add(trafHull(kind, T)); // 高画质面数多，用替身投影；中画质直接投，省绘制次数；低画质没有投影
+  const rim = seed & 1 ? CREAM : '#c9d2d2', big = kind === 'bus', axles = T.axle.map((z) => { const a = cachedMesh(`traf_axle_${T.W}_${T.r}_${rim}_${hi}`, (k) => trimmed(() => { axlePair(k, T.W, T.r, { few: true, w: big ? 0.28 : 0.22, rim, white: seed % 3 === 0 && !big, cap: big || kind === 'pickup' ? 'dish' : 'moon' }); }), { cast: false }); a.position.set(0, radius(a), z); root.add(a); return a; });
+  return { root, body, limits: F.traffic, size: T.size, kind, animate: rig(root, body, axles, T.r, { hood: 1, front: T.size.z / 2 - 0.6 }) };
 }
 
 // ---------------------------------------------------------------- 道路障碍

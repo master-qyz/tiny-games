@@ -1,3 +1,4 @@
+import { throughWindow, phase } from './boarding.js';
 // 回家：零号金库第三幕打完，天亮以前把猫送回老街。黑着的街 → 往家开，灯跟着车一家家亮 → 倒进牌坊、绞上猫座 → 全街没声 → 金猫招手，灯一圈圈推到街尾 → 庙会 → 合照 → 签收单 → 回到街上。
 //   默认导出 homecoming(S) → 一串要玩家动手的演出，S 老街场景。不按快进也到不了三分钟；什么都不按，车自己慢慢开、街坊自己摇。
 //   每段按住动作键 1 秒跳过（开车那段也行；绞盘就是要按住的，不算跳）；Esc、手柄菜单键、右上角的键暂停，里头能一口气跳到最后。
@@ -119,7 +120,10 @@ class Home {
   /** 车停进来了、灯全亮了、人都出来了 */
   parked(x) { const T = this.tow; this.ui.say(null); x.ui.caption(null); this.v = 0; T.roll(T.LEN); x.light.along(1); this.shine(0); x.audio.loop('engine', 0); x.town.van.animate(.05, {}); for (const id in ROUTE) this.lit.add(id); if (x.skipped) this.crowd.seat(); else this.crowd.rush(); this.ui.title(null); this.ui.dark(0); this.look(0); }
   async hoist(x) {
-    const { folk, audio, town } = x, T = this.tow, P = town.plinth; town.van.setLights({ beam: 0, head: .3 }); this.crew = CREW.map((id) => folk.find(id)).filter(Boolean); const me = folk.find('player'), van = town.van.root.position, team = [me, ...this.crew].filter(Boolean); team.forEach((p, i) => { folk.place(p, van.x + (i & 1 ? -1.75 : 1.75), van.z + .8 - (i >> 1) * .9, Math.PI); p.s = .02; }); folk.near(['player', 'bean', 'rabbit', 'bear', 'wang', 'chen', 'mei', 'sun']); audio.play('hitch', { vol: .6 }); x.cam.to(LIFT, 2.2);
+    const { folk, audio, town } = x, T = this.tow, P = town.plinth; town.van.setLights({ beam: 0, head: .3 }); this.crew = CREW.map((id) => folk.find(id)).filter(Boolean); const me = folk.find('player'), team = [me, ...this.crew].filter(Boolean); town.van.window?.(true);
+    await x.tween(.9,k => team.forEach((p,i) => { const u = phase(k,(i >> 1) * .21,.52 + (i >> 1) * .21); if (!u || u === 1 && !p.ride) return;
+      if (!p.ride) folk.place(p,0,0); throughWindow(p,town.van,1-u,i & 1 ? -1 : 1,true,-(i >> 1) * .96); if (u === 1) { p.ride = null; p.y = 0; }
+    }),null); town.van.window?.(false); folk.near(['player', 'bean', 'rabbit', 'bear', 'wang', 'chen', 'mei', 'sun']); audio.play('hitch', { vol: .6 }); x.cam.to(LIFT, 2.2);
     team.slice(0, 3).forEach((p, i) => p.walk([PUSH[i][0], PUSH[i][1]], { speed: 3, yaw: i === 2 ? 1.6 : Math.PI, pts: way(p, i) })); team.slice(3).forEach((p, i) => p.walk([5.7 + i * .8, 7 - i * .7], { speed: 2.4, yaw: -2.6 })); const bean = folk.find('bean'); bean?.act('jump', 1.2); x.talk?.say('bean', ...SAID.here, 1.8); await x.at(1.5); this.pads([L('摇', 'Crank'), 'winch']); this.ui.say(L('按住 {action} 把它摇上去', 'Hold {action} to winch it up')); this.crank = true; this.u = 0; this.tickT = 0; this.n = 0;
     while (this.u < BACK.bed) await x.wait(.05); const box = P.box.root; bean?.done(); if (bean) { bean.home0 = false; bean.act('heave', null); } x.talk?.say('bean', ...SAID.rest, 2.6); while (this.u < 1) { await x.wait(.02); if (bean && this.u < BACK.bedTo) { folk.place(bean, box.position.x + .95, box.position.z + .9, -2.3); bean.act('hold', null); } }
     this.crank = false; this.ui.say(null); this.seated(x); await x.wait(.5); await x.tween(1.1, (k) => this.tow.clear(k));
@@ -168,7 +172,7 @@ class Home {
   list() {
     return [
       this.seg('prep', 6, this.prep, { skip: null }), this.seg('arrive', BACK.arrive, this.arrive, { frame: (dt) => { if (this.tow) { this.v = damp(this.v, 1.1, 1.2, dt); this.ride(dt); } }, settle(x) { x.ui.caption(null); this.ui.title(null); this.ui.dark(0); } }),
-      this.seg('drive', 32, this.drive, { frame: this.driving, settle: this.parked }), this.seg('hoist', 9, this.hoist, { skip: null, frame: this.cranking, settle(x) { this.crank = false; this.ui.say(null); this.u = 1; this.seated(x); this.tow.clear(1); if (x.skipped) this.crowd.seat(); } }),
+      this.seg('drive', 32, this.drive, { frame: this.driving, settle: this.parked }), this.seg('hoist', 9, this.hoist, { skip: null, frame: this.cranking, settle(x) { x.town.van.window?.(false); for (const p of [x.folk.find('player'), ...this.crew || []]) if (p) p.ride = null; this.crank = false; this.ui.say(null); this.u = 1; this.seated(x); this.tow.clear(1); if (x.skipped) this.crowd.seat(); } }),
       this.seg('hush', HOME.hush, this.hush, { settle(x) { x.light.rings(0, .26); x.audio.loop('pigeons', 0); } }), this.seg('wave', BACK.wave, this.wave, { settle: this.bright }), this.seg('fair', HOME.fair, this.party, { skip: HOME.skipAfter, frame: this.partying, settle: this.over1 }),
       this.seg('photo', BACK.photo, this.group, { settle(x) { this.open(false); this.ui.dark(0); this.ui.clear(); x.folk.settle(); x.town.plinth.paw(null); } }), this.seg('receipt', 30, this.slip, { skip: null, input() { this.fast = true; }, settle() {} }),
     ];

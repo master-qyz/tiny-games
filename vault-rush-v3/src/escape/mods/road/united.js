@@ -8,7 +8,7 @@ import { bust, noodles, pillow, slipper } from '../../../art/kitCrew.js';
 
 const K = ROAD.united, KIND = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith', hacker: 'hacker', driver: 'driver' };
 /** 坐哪儿 [x, y, z, 往外歪几弧度]：面包车从两边门窗探出来；小跑车敞篷，坐直了往后扔 */
-const SEAT = { van: [[-0.9, 1.24, 1.5, 0.62], [0.9, 1.24, 1.5, -0.62]], roadster: [[-0.38, 0.98, -0.3, 0]] };
+const SEAT = { van: [[-0.86, 1.43, 1.39, 0.62], [0.86, 1.43, 1.39, -0.62]], roadster: [[-0.38, 0.98, -0.3, 0]] };
 /** 扔什么：模型、砸中的声音、砸中喊什么、碎出来的颜色 */
 const STUFF = [
   { id: 'slipper', make: slipper, snd: 'slap', say: L('拖鞋糊脸！', 'Slipper to the windshield!'), col: '#ff8fa3' },
@@ -23,7 +23,7 @@ export default class RoadUnited {
   get every() { return Math.max(K.min, K.every - K.per * (this.crew.length - 1)); }
   build() {
     const E = this.E; for (const o of STUFF) o.pool = E.dyn.def('road_' + o.id, o.make, 3); const at = E.run.kit.shell === 'roadster' ? SEAT.roadster : SEAT.van, who = this.crew.filter((c) => c.id !== 'driver').slice(0, this.crew.some((c) => c.id === 'driver') ? 1 : at.length);
-    this.pool = STUFF.map((o) => o.pool); who.forEach((c, i) => { const [x, y, z, lean] = at[i], o = new THREE.Group(), m = bust(KIND[c.id] || 'runner'); m.rotation.set(0, Math.PI, 0); o.add(m); o.position.set(x, y, z); E.van.model.body.add(o); this.seats.push({ o, m, x, y, lean, ph: i * 2.1, up: 0, sw: 0 }); this._sit(this.seats[i], 0); });
+    if (who.length) E.van.model.window?.(true); this.pool = STUFF.map((o) => o.pool); who.forEach((c, i) => { const [x, y, z, lean] = at[i], o = new THREE.Group(), m = bust(KIND[c.id] || 'runner'); if (lean) m.scale.setScalar(.68); m.rotation.set(0, Math.PI, 0); o.add(m); o.position.set(x, y, z); E.van.model.body.add(o); this.seats.push({ o, m, x, y, lean, ph: i * 2.1, up: 0, sw: 0 }); this._sit(this.seats[i], 0); });
   }
   start() { if (this.crew.length) this.E.floatVan(L('伙计都探出头了！', 'The crew leans out!'), 'info', 0.95); }
   /** 身后够得着的、最近的、还没在打滑的那辆 */
@@ -43,7 +43,7 @@ export default class RoadUnited {
   }
   /** 探着身子一颠一颠；扔的那一下整个人往后甩 */
   _sit(q, dt) {
-    const E = this.E; q.sw = Math.max(0, q.sw - dt / 0.5); q.up = damp(q.up, E.over ? 0.35 : 1, 5, dt || 1); const s = Math.sin(q.sw * Math.PI), t = (E.t || 0) * 5 + q.ph, l = Math.sign(q.lean); // 收尾时缩回去一半
+    const E = this.E; q.sw = Math.max(0, q.sw - dt / 0.5); q.up = damp(q.up, E.over ? 0.35 : 1, 5, dt); const s = Math.sin(q.sw * Math.PI), t = (E.t || 0) * 5 + q.ph, l = Math.sign(q.lean); // 收尾时缩回去一半
     q.o.position.y = q.y + Math.sin(t) * 0.02; q.o.position.x = q.x + l * (1 - q.up) * 0.5; q.o.rotation.z = q.lean * (0.85 + 0.15 * Math.sin(t * 0.5)) + l * s * 0.18; q.m.rotation.x = -s * 0.75 + Math.sin(t * 0.7) * 0.05; q.m.rotation.y = Math.PI + l * 0.35 * s;
   }
 }

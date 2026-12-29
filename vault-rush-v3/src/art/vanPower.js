@@ -1,3 +1,4 @@
+import { F } from './wheelFit.js';
 // 货车改装件（二）：引擎、氮气、轮胎，加上黑金档的车底霓虹。写法同 vanMods.js：k 收车身零件，r 收车顶零件（可整体隐藏）。
 import { Vector3 as V3 } from 'three';
 import { taper, ring, hexa, torus, capsule, extrude, horn, rrect } from './kit.js';
@@ -108,15 +109,15 @@ export function modTires(k, Q, S) {
   if (!plated) for (const s of [1, -1]) for (const a of archLines(S, Q, AR + (ts > 1 ? 0.03 : 0.016))) { const f = s > 0 ? a : flip2(a); k.add(bead(S, f, { w: ts > 1 ? 0.06 : 0.036, h: W, step: 0.12, n: 4 }), steel ? C.plate : ts > 1 ? C.rub : C.red, steel ? STEEL : ts > 1 ? 'rubber' : 'paint', { ao: 0 }); }
   if (!plated) for (const s of [1, -1]) for (const a of archLines(S, Q, AR + (ts > 1 ? 0.1 : 0.052))) { const f = s > 0 ? a : flip2(a); if (T >= 5) { if (!steel) k.add(bead(S, f, { w: 0.03, h: 0.05, step: 0.12, n: 4 }), C.hz, 'paint', { ao: 0 }); studs(k, S, f, 0.16, steel ? 0.024 : 0.034, C.rivet); } else if (ts === 1) k.add(bead(S, f, { w: 0.012, h: 0.045, n: 3 }), C.chr, 'chrome', { ao: 0 }); }
   // 抬高以后露出来的长行程弹簧
-  if (ts >= 2) k.both((q, s) => { for (const z of [FR, ...Q.ax]) { q.add(cyl(0.045, 0.045, 0.36, 7, 0), C.chr, 'metal', { x: 0.62 * s, y: 0.48, z: z - 0.24, ao: 0 }); for (let i = 0; i < 4 && lodKey(); i++) q.add(cyl(0.085, 0.085, 0.035, 8, 0), C.stripe, 'gloss', { x: 0.62 * s, y: 0.36 + i * 0.08, z: z - 0.24, rx: 0.16, ao: 0 }); } });
+  if (ts >= 2) k.both((q, s) => { for (const z of [FR, ...Q.ax]) { q.add(cyl(0.045, 0.045, 0.36, 7, 0), C.chr, 'metal', { x: .46 * s, y: 0.48, z: z - 0.24, ao: 0 }); for (let i = 0; i < 4 && lodKey(); i++) q.add(cyl(0.085, 0.085, 0.035, 8, 0), C.stripe, 'gloss', { x: .46 * s, y: 0.36 + i * 0.08, z: z - 0.24, rx: 0.16, ao: 0 }); } });
   if (T >= 4) k.both((q, s) => { q.add(box(0.12, 0.05, 0.62, 0.012), BLK, 'rubber', { x: 1.06 * s, y: Q.as > 1 || Q.es > 2 ? 0.3 : 0.36, z: 0.42, ao: 0 }); });
 }
 /** 一只轮子，自己转自己的：只做朝外的一面。tier 对应 stage，T 为等级（细节） */
 export function vanWheel(k, ts, T, s, rank) {
-  const lk = lodKey(), seg = [12, 16, 26][lk], R = [0.4, 0.43, 0.5, 0.5][ts], w = [0.25, 0.33, 0.41, 0.41][ts], h = w / 2, r = R * [0.64, 0.64, 0.58, 0.58][ts], Z = { rz: HPI, ao: 0 }, gold = rank === 4, CH = gold ? '#ffc647' : '#f2f3ee', cs = gold ? 'gold' : 'chrome', RUB = '#2b2627';
+  const lk = lodKey(), seg = [12, 16, 26][lk], R = F.radius[ts], w = F.width[ts], h = w / 2, r = R * [0.64, 0.64, 0.58, 0.58][ts], Z = { rz: HPI, ao: 0 }, gold = rank === 4, CH = gold ? '#ffc647' : '#f2f3ee', cs = gold ? 'gold' : 'chrome', RUB = '#2b2627';
   k.add(lathe([[r, -h + 0.04], [R - 0.06, -h], [R, -h + 0.06], [R, h - 0.06], [R - 0.06, h], [r + 0.01, h - 0.014]], seg, 0.006, { smooth: true }), RUB, 'rubber', Z);
   // 花纹块：越野胎两排大块，边上咬出来，侧面看是锯齿
-  if (ts >= 2) { const n = lk ? 14 : 12; for (let i = 0; i < n; i++) for (const q of lk ? [1, -1] : [i & 1 ? 1 : -1]) { const a = ((i + (q > 0 ? 0 : 0.5)) / n) * PI * 2; k.add(box(w * (lk ? 0.5 : 0.62), lk ? 0.07 : 0.09, R * (lk ? 0.27 : 0.32), 0), '#1f1a1b', 'rubber', { x: q * (h - w * 0.19), y: Math.cos(a) * (R + 0.012), z: Math.sin(a) * (R + 0.012), rx: a, ao: 0 }); } }
+  if (ts >= 2) { const n = lk ? 14 : 12; for (let i = 0; i < n; i++) for (const q of lk ? [1, -1] : [i & 1 ? 1 : -1]) { const a = ((i + (q > 0 ? 0 : 0.5)) / n) * PI * 2; k.add(box(w * (lk ? 0.5 : 0.62), lk ? 0.07 : 0.09, R * (lk ? 0.27 : 0.32), 0), '#1f1a1b', 'rubber', { x: q * (h - w * 0.19), y: Math.cos(a) * (R - (lk ? .04 : .052)), z: Math.sin(a) * (R - (lk ? .04 : .052)), rx: a, ao: 0 }); } }
   else if (ts) for (const x of [-0.07, 0.07]) k.add(cyl(R + 0.0015, R + 0.0015, 0.018, seg, 0), '#161213', 'matte', { x, rz: HPI, ao: 0 });
   k.at({ x: s * h, rz: -s * HPI }, (q) => {
     if (ts < 2) q.add(lathe([[R - 0.062, 0.003], [R - 0.08, 0.01], [r + (T >= 2 ? 0.05 : 0.022), 0.01], [r + 0.012, 0.002]], seg, 0), ts ? (T >= 2 ? '#ffc23a' : '#f6ead0') : '#f6ead0', 'satin', { ao: 0 }); // 白边 / 黄边胎

@@ -13,7 +13,7 @@ export const STREET = {
   unveilSec: 3.5,    // 一场揭幕几秒
   unveilSolo: 2,     // 一次回来最多单独演几场，多的合成一个大景
   combineSec: 10,    // 拼装
-  boardSec: 1.6,     // 伙计爬车
+  boardSec: 2.6, boardShort: 1.83,     // 伙计爬车
   newsLater: 3,      // 一趟挤了几件新东西，就把头版留给下趟看
   newsKeep: 8,       // 留几期报纸
   reactOnce: 1,      // 街坊学你上一单：一次回街最多演几件

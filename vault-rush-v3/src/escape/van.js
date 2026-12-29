@@ -1,10 +1,11 @@
+import { plantRoad } from '../art/wheelFit.js';
 // 面包车：操控手感、悬挂、氮气、爆胎、腾空，以及车厢里看得见的货
 import * as THREE from 'three';
 import { createVan } from '../art/vehicles.js';
 import { vanLevels } from '../data/stages.js';
 import { REFLECT_LAYER } from './reflect.js';
 import { cashGeo, goldGeo, cashMat, goldMat, lootMesh } from '../art/loot.js';
-import { clamp, damp, lerp } from '../core/util.js';
+import { clamp, damp, lerp, makeRng } from '../core/util.js';
 import { Body, VAN } from './hull.js';
 import { BITE } from '../data/tune.js';
 import { thinVan, thick } from './lod.js';
@@ -15,7 +16,7 @@ export const VAN_HW = 1.05, VAN_HL = 2.45; const _b = new THREE.Box3();
 export class Van extends Body {
   constructor(g) {
     super(VAN); this.mass = 2.2; const st = g.run.stats, up = vanLevels(g.state);
-    this.g = g;
+    this.g = g; this.spark = makeRng(725);
     this.model = createVan({ level: up.engine, shell: g.run.kit.shell });
     this.model.setLevel?.(up.engine, up); this.model.setShift?.((this.model.length - 5) / 2); // 加长的货厢前后各分一半，盒子还在正中
     this.root = this.model.root; g.scene.add(this.root);
@@ -154,13 +155,16 @@ export class Van extends Body {
     this.pitch = damp(this.pitch, slope + clamp(this.acc, -22, 16) * 0.0052, this.air ? 3.5 : 14, dt);
     this.roll = damp(this.roll, -clamp(this.latA, -30, 30) * 0.0052 + this.steer * 0.02 - this.drift * 0.05 + (this.flat > 0 ? Math.sin(g.t * 24) * 0.03 : 0), 10, dt);
     let lean = this.roll + this.jr; const tight = Math.abs(lean) > 0.02 && g.solid.beside(this, Math.sign(lean), 0.5); this.tight = damp(this.tight || 0, tight ? 1 : 0, 16, dt); lean *= 1 - 0.75 * this.tight; // 那一侧贴着别的车：两米八高的车厢再歪就歪进人家车窗里了
+    const on = !this.air && !this.tumble;
+    this.model.hop = on ? this.sus * .5 : 0; this.model.roll = on ? lean : 0; this.model.pitch = on ? slope - this.pitch - this.jp : 0;
     if (this.tumble) {
       const u = this.tumble; u.t += dt; u.vy -= 15 * dt; u.y = Math.max(0, u.y + u.vy * dt);
       if (u.y === 0 && u.vy < 0) { u.vy *= -0.38; u.wr *= 0.7; if (u.vy > 1) g.onTumble?.(); }
       u.r += u.wr * dt; if (u.y === 0 && Math.abs(u.vy) < 1.2) { u.vy = 0; const a = Math.round(u.r / (Math.PI / 2)) * (Math.PI / 2); u.r = damp(u.r, a, 6, dt); u.wr *= 1 - 5 * dt; }
       T.place(this.root, this.s, this.x, this.h + u.y + Math.abs(Math.sin(u.r)) * 0.9, this.yaw + u.r * 0.18, 0, u.r);
-    } else T.place(this.root, this.s, this.x, this.h + this.sus * 0.5 + 0.02, this.yaw + this.jy, this.pitch + this.jp, lean);
-    this.model.animate(dt, { speed: this.v, steer: -this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) }); if (this.thin !== thick()) { this.thin = thick(); thinVan(this); }
+    } else if (this.air) T.place(this.root,this.s,this.x,this.h,this.yaw + this.jy,this.pitch + this.jp,lean);
+    else { const yaw = this.yaw + this.jy; T.place(this.root,this.s,this.x,this.h,yaw,slope * Math.cos(yaw),slope * Math.sin(yaw)); }
+    this.model.animate(dt, { speed: this.v, steer: -this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) }); if (on) plantRoad(this.model,g,this.s); if (this.thin !== thick()) { this.thin = thick(); thinVan(this); }
     this.doorT = (this.doorT || 0) + dt * (4 + this.v * 0.2);
     this.model.doors?.open?.(clamp(0.8 + Math.sin(this.doorT) * 0.07 + Math.abs(this.sus) * 0.8 + clamp(-this.acc, 0, 20) * 0.006, 0.4, 1) + (g.storm?.door || 0));
     // 车灯与影子
@@ -168,7 +172,7 @@ export class Van extends Body {
     this._look(dt, brake);
     const sk = !this.air && (Math.abs(this.drift) > 0.4 || (brake && this.v > 12) || this.flat > 0 || this.push > 0.1);
     for (const [i, d] of [[0, -0.85], [1, 0.85]]) g.fx.skid(i, this.s - 1.6, this.x + d, sk);
-    if (sk && Math.random() < dt * 34) g.fx.emit('smoke', this.s - 2, this.x + (Math.random() - 0.5) * 1.8, 0.2, 1, { drag: 0.35, size: 0.75, life: 0.7, up: 0.6, color: '#e8dccb' }); // 粒子
+    if (sk && this.spark() < dt * 34) g.fx.emit('smoke', this.s - 2, this.x + (this.spark() - 0.5) * 1.8, 0.2, 1, { drag: 0.35, size: 0.75, life: 0.7, up: 0.6, color: '#e8dccb' }); // 粒子
   }
 
   /** 只管好看：车灯离地高度、镜头特效、尾气与轮下水雾 */
@@ -180,8 +184,8 @@ export class Van extends Body {
     this.fxK = damp(this.fxK || 0, live && this.boosting ? 1 : 0, this.boosting ? 9 : 4, dt); if (E.hold) { E.hold.speed = 0.55 * this.fxK + clamp((r - 0.95) * 0.5, 0, 0.1) * (live ? 1 : 0); E.hold.chroma = 0; }
     if (this.air0 && !this.air && this.lastVy < -5) { E.pulse?.('chroma', clamp(-this.lastVy * 0.02, 0.1, 0.28)); E.pulse?.('vignette', 0.3); for (const d of [-1, 1]) g.fx.emit('dust', this.s - 1, this.x + d, 0.12 + this.h, 5, { drag: 0.45, speed: 5, side: d * 4, up: 1, size: 0.5 }); }
     this.air0 = this.air; this.lastVy = this.vy; if (this.air || this.tumble) return;
-    if (g.wet && !g.inTunnel && this.v > 9 && Math.random() < dt * 40) { const d = Math.random() < 0.5 ? -0.85 : 0.85; g.fx.emit('smoke', this.s - 2.1, this.x + d, 0.22 + this.h, 1, { drag: 0.55, speed: 0.8, up: 1.3, size: 0.42, life: 0.55, alpha: 0.4, color: '#dfeeea' }); if (Math.random() < 0.6) g.fx.emit('water', this.s - 2, this.x + d, 0.15 + this.h, 2, { drag: 0.6, speed: 1.4, up: 2.6, size: 0.07, life: 0.5 }); } // 粒子
-    if (!brake && !this.boosting && this.acc > 1.5 && Math.random() < dt * 11) g.fx.emit('smoke', this.s - 2.75, this.x - 0.5, 0.42 + this.h, 1, { drag: 0.62, speed: 0.3, up: 0.5, size: 0.24, life: 0.6, alpha: 0.4, color: '#9a9290' }); // 粒子
+    if (g.wet && !g.inTunnel && this.v > 9 && this.spark() < dt * 40) { const d = this.spark() < 0.5 ? -0.85 : 0.85; g.fx.emit('smoke', this.s - 2.1, this.x + d, 0.22 + this.h, 1, { drag: 0.55, speed: 0.8, up: 1.3, size: 0.42, life: 0.55, alpha: 0.4, color: '#dfeeea' }); if (this.spark() < 0.6) g.fx.emit('water', this.s - 2, this.x + d, 0.15 + this.h, 2, { drag: 0.6, speed: 1.4, up: 2.6, size: 0.07, life: 0.5 }); } // 粒子
+    if (!brake && !this.boosting && this.acc > 1.5 && this.spark() < dt * 11) g.fx.emit('smoke', this.s - 2.75, this.x - 0.5, 0.42 + this.h, 1, { drag: 0.62, speed: 0.3, up: 0.5, size: 0.24, life: 0.6, alpha: 0.4, color: '#9a9290' }); // 粒子
   }
 
   // ---------- 车厢 ----------

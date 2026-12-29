@@ -1,3 +1,4 @@
+import { F as FIT, radius } from '../art/wheelFit.js';
 // 车库里货车的改装演出：整车停在转盘上慢慢转。买下改装件时转盘把那一面转到镜头前，零件飞上去、砸稳、拧紧、发亮，再试一试；
 // 换样子时动静更大，换称号时整车重新喷一遍漆。连着点就合并，绝不挡着继续买。由 garage.js 调用。
 import * as THREE from 'three';
@@ -9,9 +10,9 @@ import { gotLine, nextLine, rankBanner } from './showKit.js';
 import { ROOM } from './garageRoom.js';
 import { cachedMesh, cyl, ring, torus, extrude, starPts } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
-import { h, clamp, damp, smooth, wrapAngle } from '../core/util.js';
+import { makeRng, h, clamp, damp, smooth, wrapAngle } from '../core/util.js';
 
-const PI = Math.PI, LIFT = 0.055, CAM = -0.2, HOME = 0.42, R = 2.72; // HOME：镜头和车头的夹角，平时停车的样子；CAM：镜头朝向
+const PI = Math.PI, LIFT = FIT.disc, CAM = -0.2, HOME = 0.42, R = 2.72; // HOME：镜头和车头的夹角，平时停车的样子；CAM：镜头朝向
 /** 每件改装看哪儿：转过去的角度（0 正对车头，π 正对车尾）、车身坐标里的中心、取景宽高、俯角。Z 为车尾面 */
 const LOOK = {
   cargo:  (l, Z) => (l === 1 ? [0.95, 0, 2.1, -0.9, 5, 2.4, 0.3] : l < 4 ? [0.8, 0.1, 2.4, -0.15, 3.5, 2, 0.34] : l === 10 ? [1.2, 0.5, 1.0, Z + 1.1, 4.6, 2.7, 0.08] : l < 7 ? [1.2, 0.5, 1.6, -0.8, 5, 2.7, 0.14] : l < 14 ? [1.0, 0, 2.5, -0.9, 5, 2.7, 0.24] : [1.0, 0, 1.6, -0.6, 7, 3.8, 0.14]),
@@ -37,7 +38,7 @@ const HALF = PI / 2;
 export class VanShow {
   constructor(garage) {
     this.g = garage; this.key = ''; this.tab = ''; this.rank = -1; this.runs = []; this.buys = []; this.theta = HOME; this.want = HOME; this.hold = 0; this.shot = null; this.box = ''; this.burn = 0; this.rev = 0; this.sweep = null; this.prime = false;
-    this.at = garage.van.root.position.clone(); this.disc = turntable(); this.disc.position.set(this.at.x, 0, this.at.z); garage.scene.add(this.disc); this.pose();
+    this.spark = makeRng(37); this.at = garage.van.root.position.clone(); this.disc = turntable(); this.disc.position.set(this.at.x, 0, this.at.z); garage.scene.add(this.disc); this.pose();
     this.el = h('div.gear-plate.van-plate', { 'aria-live': 'polite' }, (this.b = h('b')), (this.s = h('small')), h('i')); this.still = garage.rig.still;
   }
   get van() { return this.g.van; }
@@ -90,7 +91,7 @@ export class VanShow {
   // ---------- 逐帧 ----------
   /** 零件的中心：车身坐标 → 世界 */
   center(r) {
-    if (r.id === 'tires') return this.world(_c.set((Math.random() < 0.5 ? -1 : 1) * 1.05, 0.45, Math.random() < 0.5 ? 1.5 : -1.6)); const b = r.box; if (!b) return this.world(_c.set(0, 1.4, 0));
+    if (r.id === 'tires') return this.world(_c.set((this.spark() < 0.5 ? -1 : 1) * 1.05, 0.45, this.spark() < 0.5 ? 1.5 : -1.6)); const b = r.box; if (!b) return this.world(_c.set(0, 1.4, 0));
     const L = LOOK[r.id](r.lv, this.van.rear); return this.world(_c.set(clamp(L[1] + 0.35, b.min.x, b.max.x), clamp(L[2], b.min.y, b.max.y), clamp(L[3], b.min.z, b.max.z)));
   }
   world(p) { return p.setZ(p.z + (this.van.length - 5) / 2).applyAxisAngle(Y, this.van.root.rotation.y).add(this.van.root.position); }
@@ -98,7 +99,7 @@ export class VanShow {
   step(r, dt) {
     if (r.fresh) this.bind(r); r.t += dt; const k = clamp(r.t / r.hitAt, 0, 1), e = 1 - k * k, F = FROM[r.id], d = r.big ? 1 : 0.24, q = r.t - r.hitAt, sq = q > 0 ? Math.exp(-q * 9) * Math.cos(q * 30) * (r.big ? 0.15 : 0.07) : 0, sx = 1 + sq * 0.6, sy = 1 - sq, G = this.van.parts[r.id];
     if (G) { const c = r.box ? r.box.getCenter(_c) : _c.set(0, 0, 0), pop = r.big ? 0.35 + 0.65 * smooth(Math.min(1, k * 1.6)) : 1; G.scale.set(sx * pop, sy * pop, sx * pop); G.position.set(F[0] * e * d + c.x * (1 - sx * pop), F[1] * e * d + c.y * (1 - sy * pop), F[2] * e * d + c.z * (1 - sx * pop)); this.flash(G, r, q); }
-    if (r.id === 'tires') { let up = 0; this.van.wheels.forEach((w, i) => { const Q = this.van.plan, kk = clamp((r.t - (i >> 1) * 0.07 * d) / r.hitAt, 0, 1), o = 1 - kk * kk; up = Math.max(up, o); w.position.x = (i & 1 ? -1 : 1) * (Q.wx + o * (r.big ? 1.5 : 0.35)); if (kk < 1) w.rotation.x += dt * 16; w.scale.setScalar(1 + (kk >= 1 ? sq * 0.7 : 0)); }); this.van.hop = Math.max(0, up) ** 0.5 * (r.big ? 0.34 : 0.1); }
+    if (r.id === 'tires') { let up = 0; this.van.wheels.forEach((w, i) => { const Q = this.van.plan, kk = clamp((r.t - (i >> 1) * 0.07 * d) / r.hitAt, 0, 1), o = 1 - kk * kk; up = Math.max(up, o); w.position.x = (i & 1 ? -1 : 1) * (Q.wx + o * (r.big ? .23 : .15)); if (kk < 1) w.rotation.x += dt * 16; if (w.visible) w.position.y = radius(w); }); this.van.hop = Math.max(0, up) ** 0.5 * (r.big ? 0.34 : 0.1); }
     if (!r.hit && k >= 1) { r.hit = true; this.land(r); }
     const N = r.big ? 5 : 3; if (r.hit && r.ticks < N && q > 0.1 + r.ticks * 0.085) { r.ticks++; const c = this.center(r); this.g.audio.play('lockhit', { vol: 0.32, rate: 1.25 + r.ticks * 0.07 }); this.g.fx.emit('spark', c, 5, { speed: 2.2, up: 1.4, spread: 1.1 }); }
     if (r.big && !r.tried && q > 0.62) { r.tried = true; if (r.id === this.main) this.tryOut(r); }
@@ -114,7 +115,7 @@ export class VanShow {
   spray(dt) {
     const S = this.sweep, was = S.t; S.t += dt; const T = 1.05, k = clamp(S.t / T, 0, 1), z1 = 3.2, z0 = this.van.rear - 0.7, zf = z1 + (z0 - z1) * k; if (was < T * 0.62 && S.t >= T * 0.62) this.hide(false);
     this.coat(zf);
-    if (Math.random() < dt * 50) this.g.fx.emit('spark', this.world(_c.set((Math.random() - 0.5) * 2.3, 0.6 + Math.random() * 2, zf - (this.van.length - 5) / 2)), 3, { speed: 1.6, up: 1.6 });
+    if (this.spark() < dt * 50) this.g.fx.emit('spark', this.world(_c.set((this.spark() - 0.5) * 2.3, 0.6 + this.spark() * 2, zf - (this.van.length - 5) / 2)), 3, { speed: 1.6, up: 1.6 });
     if (k >= 1) { this.clean(); this.sweep = null; const g = this.g, p = _v.copy(this.van.root.position).setY(3); g.fx.emit('confetti', p, 70, { speed: 4, up: 3.4, spread: 2 }); g.audio.play('achieve'); g.rig.kick(0.08); g.vanKick = 1; this.rev = 0.8; }
   }
   /** 上色进行到 zf：前面是新漆（刚扫过的一截发亮），后面还是灰底漆 */
@@ -138,7 +139,7 @@ export class VanShow {
     this.shot = null; this.hold = 1.6; this.want = HOME; if (now) this.theta = HOME; this.title(); this.aim(now);
   }
   /** 转盘角度 → 车的位置。车尾或车头扫向钱堆那边时，整车往左让一点 */
-  pose() { const r = this.van?.root; if (!r) return; const y = CAM - this.theta; r.rotation.y = y; r.position.set(this.at.x - 0.5 * Math.abs(Math.sin(y)) ** 2 + 0.17, LIFT, this.at.z); this.disc.rotation.y = y; }
+  pose() { const r = this.van?.root; if (!r) return; const y = CAM - this.theta; r.rotation.y = y; r.position.set(this.at.x - 0.5 * Math.abs(Math.sin(y)) ** 2 + 0.17, LIFT, this.at.z); this.disc.position.x = r.position.x; this.disc.rotation.y = y; }
   /** 要看的东西装进空白区；下面给铭牌留一条。俯着看的时候不能一路退到天花板上面去（手机竖屏那条窄画面会），退到头就换广一点的镜头 */
   aim(now = false, rate = 0) {
     const g = this.g, r = g.rig.rect; if (!r) return; const wide = r.w > r.h * 1.35, ph = r.h < 330 ? 50 : 74, f = wide ? clamp(38 / r.h, 0.05, 0.2) : clamp(ph / r.h, 0, 0.3), S = this.shot, tall = this.van.tall || 0, [th, x, y, z, w, H, pitch] = S || [0, 0, 1.55 + tall * 0.25, 0, 6.5, 3.8 + tall * 0.7, 0.12], hh = H / (1 - f);
