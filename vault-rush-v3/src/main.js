@@ -28,7 +28,7 @@ import { L } from './i18n.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
 
 const Q = new URLSearchParams(location.search);
-const debug = Q.has('debug');
+const debug = Q.has('debug'), pick = Q.has('pick'); // pick：试玩选关（ui/pick.js），用一份只在内存里的存档
 if (L('zh', 'en') === 'en') {
   document.title = 'Flat Broke Bandits'; const b = document.querySelectorAll('#boot b,#boot span'); b[0].textContent = 'Flat Broke Bandits'; b[1].textContent = 'Picking the lock…';
   // 主屏幕图标下面放得下的是短名；桌面版没有清单这一行
@@ -53,9 +53,9 @@ class Game {
     const root = document.getElementById('game'), fonts = fontCssIn(1500); // 与其余启动工作并行等
     this.root = root;
     this.debug = debug;
-    this.state = new State(storage);
-    const hot = globalThis.claude?.hot;
-    if (!Q.has('fresh')) {
+    this.state = new State(pick ? null : storage);
+    const hot = pick ? null : globalThis.claude?.hot;
+    if (!pick && !Q.has('fresh')) {
       const loaded = this.state.load(), kept = (await hotData(hot))?.save, alt = kept && new State(null);
       if (alt?.load(kept) && (!loaded || alt.d.rev > this.state.d.rev)) this.state.load(kept); // 两份都有时取存得更新的那份
       const code = takeCarried(); if (code && !loaded && !kept) this.state.importCode(code); // 第一次从主屏幕图标打开
@@ -91,6 +91,7 @@ class Game {
     const opt = { ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
     if (start === 'heist') await this.start({ place, ...opt });
     else if (start === 'escape') await this.go('escape', { run: this.fakeRun(place, opt) });
+    else if (pick) this.pickOne(); // 开机那块牌子照样收，选关页自己把街转出来
     else await this.go('street', { mode: Q.get('mode') || 'title' });
     const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
     this.last = performance.now();
@@ -101,7 +102,7 @@ class Game {
   /** 出发。card 为空 = 新存档第一单；opt 见 game/run.js。先写“出门了”并落盘，再转场 */
   async startRun(card, opt) {
     if (card?.kind === 'zero' && !opt?.force && !opt?.packed && !(await this.zeroKit())) return this.go('street', { mode: 'home' }); // 零号金库出门前先配道具，说不去就留在街上
-    const run = createRun(this.state.d, card, opt); this.state.depart(run); holdOut();
+    const run = createRun(this.state.d, card, opt); this.state.depart(run); if (!pick) holdOut();
     return this.go(run.plan.act === 3 || run.plan.mini === 'mini1' ? 'escape' : 'heist', { run });
   }
   /** 银行那一段结束：开车离开、被抓、中途退出 */
@@ -120,9 +121,14 @@ class Game {
     return this.home(run);
   }
   /** 回街：先落账、落盘，再转场，转场时关掉网页也不丢这一单。够条件再来一家、或者连环劫刚打完一站，先开“不回家”那一页 */
-  async home(run) { const sum = this.state.settle(run); this.feats(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
+  async home(run) { const sum = this.state.settle(run); if (pick) return this.pickOne({ run, sum }); this.feats(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
+  /** 试玩选关：垫着标题那条街开选关页，挑好就走，打完回到这里 */
+  async pickOne(last = null) {
+    await this.go('street', { mode: 'title' }); const { openPick, pickOf } = await import('./ui/pick.js'), { o, road } = await openPick(this.ctx, last), [card, opt] = this._force(pickOf(o, (performance.now() * 7919) | 0));
+    if (!road) return this.startRun(card, opt); const run = this.fakeRun(o.place, { ...pickOf(o, card.seed) }); this.state.depart(run); return this.go('escape', { run });
+  }
   /** 新达成的成就记进存档、告诉平台（网页版没人接）。all：把记着的全报一遍 */
-  feats(run = null, all = false) { const { d } = this.state, now = earn(d, run); if (now.length) this.state.touch(); for (const id of all ? earned(d) : now) achieve(id); }
+  feats(run = null, all = false) { if (pick) return; const { d } = this.state, now = earn(d, run); if (now.length) this.state.touch(); for (const id of all ? earned(d) : now) achieve(id); }
   /** “不回家”那一页（ui/kit/chain.js）：挑好下一家就直接出发，返回 true。run 不给 = 停在两站之间关了网页，回来接着问 */
   async again(run = null) {
     const { d } = this.state; if (run ? !run.chainN && !canStart(d, run) : !d.chain) return false; const { openChain } = await import('./ui/kit/chain.js'), card = await openChain(this.ctx, { run }); if (!card) return false;

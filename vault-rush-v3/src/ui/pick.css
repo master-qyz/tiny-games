@@ -1,0 +1,11 @@
+/* 试玩选关页 */
+.pk-say { margin: 0 0 12px; color: var(--ink-2); }
+.pk-last { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 194, 61, .22); }
+.pk-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.pk-card { display: grid; padding: 0; border-radius: 11px; overflow: hidden; background: #fffdf5; color: var(--ink); box-shadow: 0 0 0 2px var(--line); text-align: center; }
+.pk-card img { display: block; width: 100%; aspect-ratio: 2; object-fit: cover; }
+.pk-card b { padding: 6px 4px 8px; font-size: 15px; line-height: 1.2; }
+.pk-card.on { box-shadow: 0 0 0 4px var(--red, #d8452e); }
+.pk .seg:disabled { opacity: .35; }
+@media (max-width: 760px) { .pk-grid { grid-template-columns: repeat(2, 1fr); } .pk-card b { font-size: 14px; } }
+@media (min-width: 900px) and (min-height: 700px) { #ui .modal.pick { width: min(780px, 94vw); max-width: none; } }
