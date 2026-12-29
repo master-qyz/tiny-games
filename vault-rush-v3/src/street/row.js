@@ -2,15 +2,23 @@
 // 总览里只交可能朝着镜头的面。推到近景、单独点灯或压弹时，那一块随时可以退回原网格。
 import * as THREE from 'three';
 import { PAN, SHOTS } from '../data/town.js';
+import { FAIR } from '../data/tune/street.js';
 import { solve } from './cam.js';
 import { matsOf } from './chunk.js';
 
 const eye = new THREE.Vector3(), inv = new THREE.Matrix4(), reduced = new WeakMap();
 /** 总览周围的一段范围。推近、横竖屏切换等一旦出界就画完整模型。 */
-function views(w, h) {
+function views(w, h, fair) {
   const p = solve(SHOTS.over, w, h), c = Math.cos(p.pitch), dir = new THREE.Vector3(Math.sin(p.yaw) * c, Math.sin(p.pitch), Math.cos(p.yaw) * c);
   const b = new THREE.Box3(); for (const zoom of [PAN.zoom[0], (PAN.zoom[0] + PAN.zoom[1]) / 2]) b.expandByPoint(eye.set(p.x, p.y, p.z).addScaledVector(dir, p.d / zoom));
-  return b.expandByScalar(Math.max(-PAN.z[0], PAN.z[1]));
+  b.expandByScalar(Math.max(-PAN.z[0], PAN.z[1]));
+  // 庙会从街口拍花车的机位低一些。搭街时把它一起算进去，镜头推过去仍能用原来那份合批。
+  if (fair) {
+    const r = solve(FAIR.road, w, h), d = Math.cos(r.pitch) * r.d;
+    eye.set(r.x + Math.sin(r.yaw) * d, r.y + Math.sin(r.pitch) * r.d, r.z + Math.cos(r.yaw) * d);
+    b.expandByPoint(eye.addScalar(-FAIR.roadPad)); b.expandByPoint(eye.addScalar(2 * FAIR.roadPad));
+  }
+  return b;
 }
 /** 盒子最靠近正面的角也在背面，整个盒子里就都看不见。只筛一次，不动原件。 */
 function front(mesh, matrix, box) {
@@ -40,7 +48,7 @@ export class Row {
   constructor(town) { this.town = town; this.groups = []; this.fixed = []; }
   build() {
     const { chunks, engine, root } = this.town;
-    this.dispose(); this.dirty = false; if (!engine.w || !engine.h) return; const box = this.box = views(engine.w, engine.h);
+    this.dispose(); this.dirty = false; if (!engine.w || !engine.h) return; const box = this.box = views(engine.w, engine.h, this.town.plan?.tier === 5);
     for (const m of [this.town.far.mesh, ...chunks.get('ground').meshes, ...chunks.get('corner').meshes, ...this.town.plinth.base.meshes]) {
       m.updateWorldMatrix(true, false); const cut = overview(m, box); if (cut) this.fixed.push({ m, cut, parent: m.parent });
     }

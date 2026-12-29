@@ -5,6 +5,7 @@ import { box, soft, cyl, sphere, torus, tube, taper, deform, ring, extrude, lath
 import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
 import { FLOOR, NB, PALM, follow, solve } from './bones.js';
+import { neighbour } from '../../art/neighbours.js';
 import { ownProp } from './sewn.js';
 
 const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', GOLD = '#ffc23d', WOOD = '#a8713e', S3 = Math.sin;
@@ -67,10 +68,31 @@ function wrap(q) {
 HOLD.quilt = ['L', 'blanket', HOLD.bowl[2], HOLD.bowl[3], wrap];
 function fanLeaf(q) { for (let i = 0; i < 7; i++) q.at({ rz: (i - 3) * .3 }, () => { q.add(taper(.028, .24, .006, .09, .006, 0), i & 1 ? '#ff5a8a' : '#ffc23d', 'satin', { y: .14, z: i * .003 }); }); }
 
+// 新街坊手里那份也算在整个人的预算里。借原来的动作、手心和左右手分工，细条用开口圆管，花纹直接贴面。
+const tubeWall = (r, h, n = 6) => new THREE.CylinderGeometry(r, r, h, n, 1, true);
+const leaf = (q) => { for (let i = 0; i < 7; i++) for (const s of [-1, 1]) q.add(new THREE.PlaneGeometry(.082, .22), i & 1 ? '#ff5a8a' : GOLD, 'satin', { x: S3((3 - i) * .3) * .16, y: Math.cos((i - 3) * .3) * .16, z: i * .003, ry: s < 0 ? PI : 0, rz: (i - 3) * .3 }); };
+const bowl = (q) => { q.add(cyl(.062, .125, .1, 7, 0), W, 'gloss', { y: .06 }); q.add(new THREE.CircleGeometry(.112, 7), '#e8a040', 'gloss', { y: .112, rx: -H }); };
+const light = {
+  bowl: [bowl, HOLD.bowl[3]], fans: [leaf, leaf],
+  newspaper: [(q) => { for (const s of [1, -1]) q.at({ x: .17 * s, ry: -.24 * s, y: .1 }, () => { q.add(box(.34, .46, .012, 0), '#f3ead6', 'matte'); for (const z of [1, -1]) for (const [x, y, w, h] of [[0, .17, .28, .05], [-.06 * s, .05, .14, .14]]) q.add(new THREE.PlaneGeometry(w, h), '#574239', 'matte', { x, y, z: .008 * z, ry: z > 0 ? 0 : PI }); }); }],
+  duster: [(q) => { stick(q, .32, .01, WOOD, { y: .06 }); for (let i = 0; i < 3; i++) q.add(sphere(.066, 5, 3), i & 1 ? GOLD : '#ff9a5a', 'fur', { y: .24 + i * .08, sy: 1.35 }); }],
+  drum: [(q) => { q.add(cyl(.3, .3, .46, 8, 0), RED, 'paint', { y: .52, z: .5 }); for (const y of [.31, .73]) q.add(tubeWall(.315, .05, 8), GOLD, 'gold', { y, z: .5 }); q.add(new THREE.CircleGeometry(.3, 8), W, 'leather', { y: .755, z: .5, rx: -H }); for (const s of [-1, 1]) q.add(box(.05, .32, .4, 0), WOOD, 'wood', { x: .2 * s, y: .16, z: .5 }); }],
+  brush: [HOLD.brush[2], (q) => { q.add(cyl(.15, .15, .015, 8, 0), WOOD, 'wood', { x: .08, y: .03, z: .03, rx: -.5 }); [RED, GOLD, '#3a8ac8', '#5aae5a'].forEach((c, i) => q.add(new THREE.CircleGeometry(.021, 4), c, 'gloss', { x: .02 + i * .045, y: .045, z: .03, rx: -H - .5 })); }],
+  tray: [(q) => { q.add(box(.5, .02, .34, 0), '#8a3a24', 'polished', { y: .03, z: .04 }); for (const x of [-.13, .13]) q.at({ x, y: .03, z: .04 }, () => bowl(q)); }],
+  basket: [(q) => { q.add(cyl(.13, .17, .16, 8, 0), '#c8904a', 'knit', { x: .02, y: -.22 }); q.add(torus(.15, .012, 3, 6, PI), WOOD, 'wood', { x: .02, y: -.15 }); for (let i = 0; i < 3; i++) q.add(tubeWall(.03, .18, 4), i & 1 ? W : '#4aa850', 'satin', { x: -.04 + i * .055, y: -.08, rz: .3 - i * .3 }); }],
+  gloves: [(q) => { for (const s of [-1, 1]) q.at({ x: .1 * s, y: .06, z: .06, rz: -.15 * s }, () => { q.add(box(.15, .19, .08, 0), '#e8962e', 'leather', { y: .04 }); q.add(box(.12, .07, .08, 0), '#a85a20', 'leather', { y: -.09 }); q.add(box(.05, .1, .06, 0), '#e8962e', 'leather', { x: -.09 * s, y: .02, rz: .5 * s }); }); q.add(box(.24, .15, .02, 0), '#1f6f6b', 'satin', { y: -.03, z: .13, rx: -.3 }); }],
+  gong: [(q) => q.add(cyl(.18, .18, .028, 12, 0), GOLD, 'gold', { y: -.12, z: .04, rx: H }), HOLD.gong[3]],
+  ladder: [(q) => { q.at({ z: .24, rx: -.12 }, () => { for (const s of [-1, 1]) q.add(box(.05, 2.5, .05, 0), WOOD, 'wood', { x: .24 * s, y: 1.22 }); for (let i = 0; i < 4; i++) q.add(box(.46, .04, .05, 0), WOOD, 'wood', { y: .4 + i * .5 }); }); for (const s of [-1, 1]) q.add(box(.045, 2.5, .045, 0), WOOD, 'wood', { x: .24 * s, y: 1.22, z: .95, rx: .26 }); }],
+  crate: [(q) => { q.add(box(.42, .2, .28, 0), '#5a9ac0', 'satin', { y: .06, z: .08 }); for (const x of [-.13, 0, .13]) { q.add(box(.1, .16, .1, 0), W, 'gloss', { x, y: .2, z: .08 }); q.add(box(.06, .05, .06, 0), RED, 'satin', { x, y: .3, z: .08 }); } }],
+  candied: [(q) => { stick(q, 1.2, .018, WOOD, { y: .2 }); q.add(cyl(.1, .1, .3, 6, 0), '#e8c878', 'knit', { y: .83 }); for (const ry of [-.8, .2, 1.2, 2.2]) q.at({ ry }, () => q.add(box(.06, .06, .18, 0), RED, 'gloss', { y: .91, z: .15, rx: -.4 })); }],
+  skewers: [(q) => { for (const x of [-.035, .035]) { q.add(tubeWall(.005, .34, 4), WOOD, 'wood', { x, z: .12, rx: H }); for (let i = 0; i < 3; i++) q.add(box(.04, .034, .05, 0), i & 1 ? RED : '#a8482a', 'gloss', { x, z: .1 + i * .067 }); } }],
+  quilt: [bowl, (q) => { for (const x of [-.012, .012]) q.add(tubeWall(.007, .3, 4), WOOD, 'wood', { x, y: -.03, z: .1, rx: 1.15 }); }, (q) => q.add(deform(new THREE.LatheGeometry([[.44, .46], [.43, .94], [.22, 1.13]].map(([r, y]) => new THREE.Vector2(r, y)), 10, OPEN, PI * 2 - OPEN * 2), drape), '#2f7f8c', 'fabric')],
+};
+
 const T = new Float32Array(N), M = new Float32Array(NB * 16), G = { ph: 0, t: 0, sp: 0, blink: 1, talk: 0 }, AT = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, vL = new THREE.Vector3(), vR = new THREE.Vector3(), inv = new THREE.Matrix4(), tr = new THREE.Matrix4();
 /** 把 name 这样东西加进 k：spec 是拿的人（胖的人手伸得远一点），look 是谁（有的人有自己的定稿家伙） */
 export function hold(k, name, spec, look = '') {
-  const own = ownProp(look, name), h0 = HOLD[name], h = own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
+  const slim = neighbour(look.split(':')[1] || look), own = !slim && ownProp(look, name), h0 = HOLD[name], h = slim && light[name] ? [h0[0], h0[1], ...light[name]] : own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
   const one = { scale: 1, bulk: spec.bulk, head: 1, tail: spec.tail && h[0] !== 'F' }; solve(T, G, AT, one, M, 0); follow(M, 0, B.handL, ...PALM.L(spec.bulk), vL); follow(M, 0, B.handR, ...PALM.R(spec.bulk), vR);
   const on = (bone, v, fn) => { inv.fromArray(M, bone * 16).invert(); if (v) inv.multiply(tr.makeTranslation(v.x, v.y, v.z)); const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, s, { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
   if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); } if (h[4]) on(B.chest, null, h[4]);

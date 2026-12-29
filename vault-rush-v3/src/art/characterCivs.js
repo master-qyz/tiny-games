@@ -1,11 +1,20 @@
 // 银行里的平民：柜员、大堂经理、老太太、看报的先生、快递员、贵妇、游客。都用 characterKit 的零件拼，每人只靠两三个大特征认出来。
 // 只在破门演出和之后蹲着发抖时出场，不参与玩法；姿势在 CIV_POSE，由 heist/people.js 播放。
+import { neighbour, wearNeighbour } from './neighbours.js';
+import { geoOf, into } from './gpt/index.js';
+import { PlaneGeometry } from 'three';
 import { box, cyl, sphere, capsule, torus, tube, soft, deform, extrude, starPts } from './kit.js';
 import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop, stitch, path } from './sculpt.js';
 import { B, HY, INK, CREAM, RED, GOLD, TEAL, PI, H, wTorso, legs, arms, torsoSurf, collar, eyes, brush, mouth, humanHead } from './characterKit.js';
 
 const hd = { bone: B.head }, h0 = { bone: B.head, ao: 0 }, T = { bone: wTorso }, T0 = { bone: wTorso, ao: 0 };
 const SKIN = ['#f6caa4', '#e3a676', '#b87a50', '#f0bd94'], HAIR = ['#2f1f1a', '#5a3220', '#a8632c', '#c98a3a'];
+
+// 街上同一位柜员、经理到了银行，衣服取银行的颜色。种子挑肤色、发色的顺序和原来一样。
+export function dressCivilian(k, name, lod, color, rng) {
+  const skin = rng.pick(name === 'tourist' ? ['#f6b48a', '#e3a676', '#b87a50'] : SKIN), hair = rng.pick(({ clerk: HAIR.slice(0, 2), lady: ['#5a2418', '#c98a3a', '#2f1f1a'], reader: ['#5a3220', '#8a8580', '#a8632c'] })[name] || HAIR);
+  wearNeighbour(k, name, lod === 3 ? 2 : lod ? 0 : 1, null, null, { skin, hair, color });
+}
 
 // ---------------------------------------------------------------- 零件
 /** 脸：大眼睛 + 一直微微张着的小嘴，远看就是一副受惊的样子 */
@@ -121,7 +130,20 @@ export const CIV_POSE = {
 
 /** 手里的东西：演出里会脱手。newspaper 摊开的报纸（原点在中心，正面朝持有者） */
 export function newspaper(k) {
+  if (neighbour('reader')) {
+    for (const s of [1, -1]) k.at({ x: .256 * s, ry: -.2 * s }, () => {
+      k.add(box(.518, .46, .012, 0), '#f3ead6', 'matte');
+      for (const z of [1, -1]) for (const [x, y, w, h] of [[0, .17, .44, .044], [-.12 * s, .048, .17, .148], [.1 * s, .08, .21, .016], [.1 * s, .03, .21, .016], [0, -.08, .44, .02], [0, -.14, .44, .02]]) k.add(new PlaneGeometry(w, h), y > .14 ? '#574239' : '#978277', 'matte', { x, y, z: z * .008, ry: z > 0 ? 0 : PI });
+    });
+    return;
+  }
   for (const s of [1, -1]) k.at({ x: 0.17 * s, ry: -0.24 * s }, () => { k.add(box(0.34, 0.46, 0.012, 0), '#f3ead6', 'matte', {}); for (const z of [1, -1]) { k.add(box(0.28, 0.045, 0.002, 0), '#3a3230', 'matte', { y: 0.175, z: 0.008 * z, ao: 0 }); k.add(box(0.13, 0.13, 0.002, 0), '#8a7f78', 'matte', { x: -0.07 * s, y: 0.065, z: 0.008 * z, ao: 0 }); for (let i = 0; i < 9; i++) k.add(box(i < 4 ? 0.12 : 0.27, 0.011, 0.002, 0), '#857a70', 'matte', { x: i < 4 ? 0.075 * s : 0, y: 0.115 - i * 0.036, z: 0.008 * z, ao: 0 }); } });
+}
+// 包仍是手里的独立物件，沿用原来的中心和扔包动画。
+export function purse(k) {
+  const geo = geoOf('folk_cast_lady', 'nloose'), b = geo.boundingBox, p = b.min.clone().lerp(b.max, .5);
+  into(k, null, { geo, x: -p.x * 1.52, y: -p.y * 1.2, z: -p.z - .04, sx: 1.52, sy: 1.2 });
+  k.add(box(.53, .038, .044, 0), '#cf842a', 'metal', { y: .216, z: -.064 });
 }
 export function handbag(k) {
   k.add(deform(soft(0.3, 0.2, 0.13, 0.045, 3), (p) => { p.x *= 1 - p.y * 0.5; p.z *= 1 - p.y * 1.1; }), '#a8322a', 'leather', {}); k.add(box(0.21, 0.028, 0.055, 0.01), GOLD, 'gold', { y: 0.1 }); k.both((q, s) => q.add(sphere(0.02, 8, 6), GOLD, 'gold', { x: 0.018 * s, y: 0.122 })); k.add(torus(0.095, 0.0125, 7, 18, PI), '#7a1f1a', 'leather', { y: 0.1 }); k.add(decalStrip(), '#7a1f1a', 'leather', { y: -0.005, z: 0.066 });

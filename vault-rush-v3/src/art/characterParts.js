@@ -6,7 +6,8 @@ import { BONES, B, HY, KINDS, INK, CREAM, RED, GOLD, TEAL, PI, H, wTorso, legs, 
 import { cast, buildGuard, buildSuit, hasSuit } from './characterCast.js';
 import { COPS } from './characterCops.js';
 import { CREW } from './characterCrew.js';
-import { CIVS } from './characterCivs.js';
+import { neighbour } from './neighbours.js';
+import { CIVS, dressCivilian } from './characterCivs.js';
 import { toyTier } from './toyShader.js';
 import { makeRng, clamp, smooth } from '../core/util.js';
 export { BONES, B, KINDS };
@@ -150,10 +151,10 @@ export const characterLOD = (lod) => lod === 1 ? 2 : lod > 0.6 ? 1 : 0;
 /** 同款角色只建一次模，再来就复制一份顶点数据（几十毫秒 → 不到一毫秒） */
 export function buildCharacter(kind, color, seed = 0, near = false, street = false, lod = toyTier.lod) {
   if (kind === 'civ' && CAST[color]) { kind = CAST[color]; street = true; }
-  const key = MAKE[kind] ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), id = [lod, sculpted, near, street, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
+  const key = MAKE[kind] ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), civil = CIVS[key] && neighbour(key), id = [lod, sculpted, !!civil, near, street, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
   if (!g) {
     const k = new Kit({ ao: 0.22 }), run = (d) => { Object.assign(detail, d); try { MAKE[key](k, color, makeRng(seed * 7919 + 13)); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } }; k.si = []; k.sw = [];
-    const q = characterLOD(lod), make = (i) => !sculpted ? run(LOD[i] || SHADE) : key === 'guard' ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : buildSuit(k, key, i, CAST[color] === key ? null : color, near, street);
+    const q = characterLOD(lod), make = (i) => civil ? dressCivilian(k, key, i, color, makeRng(seed * 7919 + 13)) : !sculpted ? run(LOD[i] || SHADE) : key === 'guard' ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : buildSuit(k, key, i, CAST[color] === key ? null : color, near, street);
     const mirror = make(q), n = k.idx.length; if (q) make(3); // 低档没有投影，省下替身
     const end = k.idx.length; mirror?.(); g = k.geometry(); if (sculpted) g.userData.cap = true;
     if (q) { g.setDrawRange(0, n); g.userData.shade = [n, end - n]; }

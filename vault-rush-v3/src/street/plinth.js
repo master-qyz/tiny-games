@@ -1,10 +1,21 @@
 // 广场中间的猫座：三级圆石阶，空着时插块木牌，纸箱猫、真金猫坐在上面。猫的样子在 art/goldcat.js，这里管摆在哪、什么时候招手、怎么绞上来。
 // 坐标都是老街的世界坐标；基座自己是一块（id 'plinth'），两只猫各是一张网格。
+import { cachedGeo } from '../art/kit.js';
+import { PLINTH_SHADE } from '../data/tune/street.js';
 import { beckon, goldCat, paperCat } from '../art/goldcat.js';
 import { clamp, easeInOut, lerp } from '../core/util.js';
 import { FIXED } from '../data/town.js';
 import { Chunk, Grp } from './chunk.js';
-import { L, LY, PI, H, WOOD, WOOD2, cyl, deform, lathe, box, ring, soft, sphere, taper, text, tinted, torus } from './kit.js';
+import { THREE, L, LY, PI, H, WOOD, WOOD2, cyl, deform, lathe, box, ring, soft, sphere, taper, text, tinted, torus } from './kit.js';
+
+// 广场上的金猫只投大轮廓。共用本体骨架，招手、起吊时影子也跟着走。
+function streetGold() {
+  const cat = goldCat(), m = cat.mesh, geo = cachedGeo('street_gold_shadow', (k) => {
+    for (const [name, x, y, z, sx, sy, sz] of PLINTH_SHADE) k.add(sphere(1, 9, 6), '#ffffff', 'matte', { x, y, z, sx, sy, sz, bone: m.skeleton.bones.indexOf(cat.bones[name]) });
+  });
+  const shade = new THREE.SkinnedMesh(geo, m.material); shade.bind(m.skeleton, m.bindMatrix); shade.boundingSphere = m.boundingSphere; shade.layers.set(1);
+  shade.matrixAutoUpdate = m.castShadow = false; shade.castShadow = true; cat.root.add(shade); return cat;
+}
 
 const [CX, CZ] = FIXED.cat.at;
 /** 三级石阶 [半径, 顶面高]，从下往上 */
@@ -64,7 +75,7 @@ export class Plinth {
     this.kind = kind; this.n = n; this.ask.group.visible = kind === 'none';
     if (!this.box) { this.box = paperCat(kind === 'box' ? n : 0); this.root.add(this.box.root); } else this.box.set(kind === 'box' ? n : 0); // 空着也先做好藏着：小豆当场抱出来那一刻不编译
     if (kind !== 'none') { kind === 'gold' ? this.box.root.position.set(BOX_AT[0], 0, BOX_AT[1]) : this.box.root.position.set(CX, TOP, CZ + .1); this.box.root.rotation.y = kind === 'gold' ? BOX_AT[2] : .06; }
-    this.box.root.visible = kind !== 'none'; if (kind === 'gold' && !this.gold) { this.gold = goldCat(); this.root.add(this.gold.root); } if (this.gold) this.gold.root.visible = kind === 'gold'; if (kind === 'gold') this.winch(1); return this.cat;
+    this.box.root.visible = kind !== 'none'; if (kind === 'gold' && !this.gold) { this.gold = streetGold(); this.root.add(this.gold.root); } if (this.gold) this.gold.root.visible = kind === 'gold'; if (kind === 'gold') this.winch(1); return this.cat;
   }
   /** 纸箱猫装上前 n 件（或者一串 id） */
   set(n) { this.n = n; this.box?.set(n); return this; }
@@ -73,7 +84,7 @@ export class Plinth {
   paw(t = null) { this.manual = t !== null; if (t !== null) this.cat?.pose?.(beckon(t)); }
   /** 回家那一路：真金猫躺在拖板上跟着走（纸箱猫还坐在猫座上等它）。parent 是拖板，z 离拖板正中多远；null 收回来 */
   haul(parent, z = DECK[1] - 5.8 + LIE[1]) {
-    if (!this.gold) { this.gold = goldCat(); this.root.add(this.gold.root); } const g = this.gold.root; if (!parent) { this.winch(1); g.visible = this.kind === 'gold'; return this.gold; } g.visible = true; g.scale.setScalar(1); parent.add(g); g.position.set(0, LIE[0], z); g.rotation.set(LIE[2], 0, 0); this.rise = 0; return this.gold;
+    if (!this.gold) { this.gold = streetGold(); this.root.add(this.gold.root); } const g = this.gold.root; if (!parent) { this.winch(1); g.visible = this.kind === 'gold'; return this.gold; } g.visible = true; g.scale.setScalar(1); parent.add(g); g.position.set(0, LIE[0], z); g.rotation.set(LIE[2], 0, 0); this.rise = 0; return this.gold;
   }
   /** 绞上猫座：u 0 躺在拖板上 → 立起来 → 吊高 → 跟着吊臂转过去 → 1 坐好，墩一下。竹架子和绳子归演出，吊臂该转到哪看 swing */
   winch(u) {

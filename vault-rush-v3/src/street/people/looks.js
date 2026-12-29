@@ -10,6 +10,7 @@ import { makeRng } from '../../core/util.js';
 import { STREET } from '../../data/tune/street.js';
 import { SHOP_AT } from '../../data/town.js';
 import { GEAR_IDS } from '../../data/stages.js';
+import { neighbour, lipOf, wearNeighbour } from '../../art/neighbours.js';
 import { hold } from './props.js';
 import { person } from './model.js';
 import { carry, lipsOf } from './sewn.js';
@@ -65,11 +66,11 @@ export function rowOf(key) {
   const { look, up } = parse(key), id = look + (up ? '+3' : ''); let r = rows.get(id); if (r) return r;
   if (STOCK[look] || look === 'parrot') { const kind = STOCK[look]?.[0] || 'civ', q = KINDS[kind]; r = { stock: STOCK[look], scale: look === 'parrot' ? .42 : q.scale, bulk: q.bulk, tail: true, ghost: look === 'parrot' }; }
   else if (LOOKS[look]) { r = { ...LOOKS[look], id: look, lv3: up > 0 }; if (up && r.up) r = { ...r, ...r.up }; }
-  else { const [, kind, seed = '1', extra] = look.split(':'), rng = makeRng(+seed * 7919 + 13), base = PUBLIC[kind]; if (!base) throw new Error('没有这种人：' + look); r = { ...pickAll(base, rng), skin: SKIN[+seed % SKIN.length] }; const x = DRESS[extra]; if (x) { r = { ...r, ...x, legs: { ...r.legs, ...x.legs } }; if (extra === 'dance' || extra === 'lion') r.skirt = null; } const s = 1 + (rng() - .5) * .07; r.scale *= s; }
+  else { const [, kind, seed = '1', extra] = look.split(':'), rng = makeRng(+seed * 7919 + 13), base = PUBLIC[kind]; if (!base) throw new Error('没有这种人：' + look); r = { ...pickAll(base, rng), kind, extra, skin: SKIN[+seed % SKIN.length] }; const x = DRESS[extra]; if (x) { r = { ...r, ...x, legs: { ...r.legs, ...x.legs } }; if (extra === 'dance' || extra === 'lion') r.skirt = null; } const s = 1 + (rng() - .5) * .07; r.scale *= s; }
   rows.set(id, r); return r;
 }
 /** 骨头要用的几样：高矮、胖瘦、头多大、有没有真尾巴 */
-export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, ghost: !!r.ghost, lips: lipsOf(r.id) }; }
+export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, ghost: !!r.ghost, lips: lipOf(r.id || r.kind) || lipsOf(r.id) }; }
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
@@ -100,7 +101,10 @@ export function dressPlayer(levels) {
 }
 function kitOf(key, q) {
   const { held, look } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
-  if (row.ghost) return k; if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
+  if (row.ghost) return k;
+  const name = row.id || row.kind;
+  if (neighbour(name)) { wearNeighbour(k, name, q ? 0 : 1, row, held); if (held) withDetail(FAR, () => hold(k, held, specOf(key), look)); return k; }
+  if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
 }
 const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint32Array(k.idx) });
 /** 现成角色的顶点：主角按装备拼，伙计按种类拿。主角专用的那几块骨头并到胸口、胯上，嘴和地也不借给它们 */
@@ -113,7 +117,7 @@ const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) 
 /** 一个人的顶点数据。q 0 远处 / 1 近处；peek 只看缓存里有没有 */
 export function dataOf(key, q = 0, peek = false) {
   const id = q + key, had = raw.get(id); if (had) { raw.delete(id); raw.set(id, had); return had; } if (peek) return null;
-  const row = rowOf(key); let d; if (row.stock && !row.ghost) { d = stock(row, q); d = join(d, pack(kitOf(key, q))); } else { d = pack(kitOf(key, q)); if (!row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; withDetail(q ? SHADE : BLOB, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
+  const row = rowOf(key); let d; if (row.stock && !row.ghost) { d = stock(row, q); d = join(d, pack(kitOf(key, q))); } else { d = pack(kitOf(key, q)); if (!row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; if (neighbour(row.id || row.kind)) wearNeighbour(s, row.id || row.kind, 2, row); else withDetail(q ? SHADE : BLOB, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
   raw.set(id, d); if (raw.size > STREET.keepRaw) raw.delete(raw.keys().next().value); return d;
 }
 /** 近处用的几何（带投影替身），缓存共享，别 dispose。peek 只看建过没有 */

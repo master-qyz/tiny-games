@@ -28,7 +28,7 @@ const SKY = [[-3, 13.5, -13], [7, 14.8, -14], [1.5, 16.4, -15], [12.5, 13, -13],
 /** 镜头：跟龙头的机位每帧改 look；其余是固定的 */
 export const VIEW = {
   dragon: { yaw: .42, pitch: .25, fov: 42, look: [0, 1.5, 0], w: 12.5, h: 7.4, tall: { fov: 52, w: 7, h: 9 } },
-  road:   { yaw: .34, pitch: .17, fov: 32, look: [4, 2.3, 9.5], w: 21, h: 9, tall: { fov: 46, w: 11, h: 13 } },
+  road: FAIR.road,
   dance:  { yaw: .16, pitch: .12, fov: 56, look: [0, 1.5, 3.5], w: 7.4, h: 4.7, tall: { fov: 66, w: 4.4, h: 7 } }, // 广角站近：再往后退就撞上路灯和停着的花车了
   sky:    { yaw: .36, pitch: .03, fov: 40, look: [CX, 6.9, CZ], w: 18, h: 15.5, tall: { yaw: .54, fov: 52, w: 12, h: 19 } },
   wide:   { yaw: .56, pitch: .27, fov: 32, look: [3.4, 3.2, 1.2], w: 31, h: 17, tall: { fov: 46, w: 15, h: 21 } },
@@ -44,6 +44,20 @@ export const PLAN = {
 export const sectionGeo = () => cachedGeo('fest_section', (k) => {
   k.add(cyl(.42, .45, 1.15, 14, .04), '#d8301c', 'cloth', { y: 1.6, rx: H }); for (const z of [-.5, 0, .5]) k.add(torus(.45, .035, 5, 16), '#f6b41c', 'satin', { y: 1.6, z }); for (let i = 0; i < 4; i++) k.add(box(.05, .24, .2, .02), '#f6b41c', 'cloth', { y: 2.12, z: -.42 + i * .28, rx: -.3 }); k.add(cyl(.03, .03, 1.3, 6, 0), '#a8703a', 'polished', { y: .65 });
 });
+// 庙会同屏时，花车、旱龙船和龙不必把每一粒装饰再投一次。只在搭台时合出大块轮廓，跟老街投影用同一层。
+function fairShadow(root, id) {
+  root.traverse((o) => { o.castShadow = false; });
+  const geo = cachedGeo('fest_shade_' + id, (k) => {
+    if (root.isInstancedMesh) { k.add(cyl(.42, .45, 1.15, 8, 0), '#d8301c', 'cloth', { y: 1.6, rx: H }); return; }
+    for (const m of root.isMesh ? [root] : root.children) {
+      if (!m.visible) continue; const b = new THREE.Box3().setFromObject(m); if (b.isEmpty()) continue;
+      const d = b.getSize(new THREE.Vector3()), p = b.getCenter(new THREE.Vector3()); k.add(box(d.x, d.y, d.z, 0), '#ffffff', 'matte', { x: p.x, y: p.y, z: p.z });
+    }
+  });
+  const o = root.isInstancedMesh ? new THREE.InstancedMesh(geo, toyInst, 0) : new THREE.Mesh(geo, toyMat);
+  if (root.isInstancedMesh) { o.instanceMatrix = root.instanceMatrix; o.frustumCulled = false; } // 共享舞龙队已有的矩阵
+  o.layers.set(1); o.matrixAutoUpdate = false; o.castShadow = true; root.add(o); return o;
+}
 /** 龙头底下那根杆子和红绸 */
 export const poleGeo = () => cachedGeo('fest_pole', (k) => { k.add(cyl(.035, .035, 1.65, 7, 0), '#a8703a', 'polished', { y: .8 }); k.add(torus(.09, .04, 5, 10), '#d8301c', 'cloth', { y: 1.42, rx: H }); });
 /** 切掉折线的角，走起来不打折；角上最多切 r 米 */
@@ -67,8 +81,9 @@ export class Festival {
   /** 搭东西：龙、车。一步一样，外面一帧叫一次 */
   *build() {
     const { S } = this; S.street.add(this.root, this.fx.object); const n = FAIR.dragon[clamp(this.tier, 0, 3)] - 1, m = (this.body = new THREE.InstancedMesh(geoOf('fest_dragon', 'body') || sectionGeo(), toyInst, n)); m.name = 'dragon body'; m.castShadow = m.receiveShadow = true; m.frustumCulled = m.matrixAutoUpdate = false; const one = (geo, name) => { const o = new THREE.Mesh(geo, toyMat); o.name = name; o.castShadow = o.receiveShadow = true; this.root.add(o); return o; };
-    this.root.add(m); this.end = one(geoOf('fest_dragon', 'tail') || new THREE.BufferGeometry(), 'dragon tail'); this.end.visible = !!geoOf('fest_dragon', 'tail'); this.head = one(relicGeo('dragon'), 'dragon head'); this.pole = one(poleGeo(), 'dragon pole'); yield;
-    for (const id of this.floats()) { const r = (this.rigs[id] = makeRig(id)); r.cover?.(0); r.root.visible = false; r.root.position.set(IN, 0, ROAD); this.root.add(r.root); yield; }
+    this.root.add(m); this.end = one(geoOf('fest_dragon', 'tail') || new THREE.BufferGeometry(), 'dragon tail'); this.end.visible = !!geoOf('fest_dragon', 'tail'); this.head = one(relicGeo('dragon'), 'dragon head'); this.pole = one(poleGeo(), 'dragon pole');
+    this.bodyShade = fairShadow(m, 'body'); fairShadow(this.head, 'head'); yield;
+    for (const id of this.floats()) { const r = (this.rigs[id] = makeRig(id)); r.cover?.(0); fairShadow(r.root, id); r.root.visible = false; r.root.position.set(IN, 0, ROAD); this.root.add(r.root); yield; }
     const pts = []; for (let i = 1; i < RING.length; i++) { const way = S.folk.paths.route(NODES[RING[i - 1]], NODES[RING[i]]) || [NODES[RING[i - 1]], NODES[RING[i]]]; pts.push(...way.slice(0, -1)); } pts.push(pts[0]); this.track = new Track(soften(pts), true);
   }
   /** 街上的人谁干什么：舞龙的、跳扇子舞的、马路牙子上看热闹的、猫边上的。别的人照旧守着自己的岗位 */
@@ -76,6 +91,7 @@ export class Festival {
     const { folk } = this.S, keep = new Set(['player', 'bean', 'rabbit', 'bear', 'raccoon', 'hacker', 'driver', 'parrot', 'goose']), named = (p) => p.named || keep.has(p.id), free = (p) => (p.e.loop || /^(queue|tour|line|snack|club)/.test(p.id) ? 0 : 1), walkers = folk.people.filter((p) => !p.gone && !p.spec.ghost && !p.e.y && !p.e.seat && !keep.has(p.id) && !named(p) && !STALL.has(p.e.act)).sort((a, b) => free(a) - free(b)); const n = FAIR.dragon[clamp(this.tier, 0, 3)], pick = (f) => { const i = walkers.findIndex(f); return i < 0 ? null : walkers.splice(i, 1)[0]; };
     const grown = (p) => !p.e.look.includes(':kid'), long = folk.find('long'), { x, z } = this.floor(), at = (p) => p.e.act === 'fandance' && !p.e.y && hyp(p.e.x - x, p.e.z - z) < 2.4; this.stage = [x, z]; this.fans = folk.people.filter(at).slice(0, 5); for (const p of this.fans) { const i = walkers.indexOf(p); if (i >= 0) walkers.splice(i, 1); } const five = clamp(walkers.length - n + 1, 2, 5); while (this.fans.length < five) { const p = pick((q) => /auntie|mum/.test(q.e.look)); if (!p) break; this.fans.push(p); } // 先挑跳舞的，舞龙的再从剩下的里挑；人少的画质档，跳舞的让一让
     this.men = long && !(long.e.y > 1) ? [long] : []; while (this.men.length < n) { const p = pick((q) => q.e.look.includes('lion')) || pick((q) => q.e.look.includes('student') || q.e.look.includes('milk')) || pick(grown); if (!p) break; this.men.push(p); }
+    this.bodyShade.count = Math.max(0, this.men.length - 1);
     this.crowd = walkers.filter((p) => p.e.loop || /^(queue|tour|line|snack)/.test(p.id)).slice(0, 12);
     this.fans.forEach((p, i) => { if (at(p) && p.home0) return; folk.place(p, x + [-0, -1.05, 1.05, -.55, .55][i], z + [1, .3, .3, -.6, -.6][i], .2); p.act('fandance', null); });
     this.crowd.forEach((p, i) => { const q = this.kerb(i); folk.place(p, q[0], q[1], q[2]); p.act(['cheer', 'clap', 'wave', 'photo'][i % 4], null); }); this.men.forEach((p) => { p.done(); p.rest(); p.home0 = false; p.turn = null; p.act('dragonstep', null); });
@@ -132,7 +148,7 @@ export class Festival {
   follow(dt) { const p = this.S.folk.find('player'); if (!p) return; const k = this.me.look; k[0] = clamp(p.x, -6, 15); k[2] = clamp(p.z - .8, -5, 11); glide(this.S.cam, this.me, dt, 4); }
   /** 收：人回岗位，车、龙、烟花拿走。叫几次都行 */
   stop() {
-    if (this.gone) return; this.gone = true; this.on = false; const { folk, town, audio } = this.S; town.plinth?.paw?.(null); audio?.loop?.('drums', 0); for (const p of [...this.men, ...this.fans, ...this.crowd]) if (!p.gone) { p.rest(); folk.wield(p.id); } folk.near(null); for (const id in this.rigs) this.rigs[id].dispose(); this.rigs = {}; this.body?.dispose(); this.root.removeFromParent(); this.fx.dispose();
+    if (this.gone) return; this.gone = true; this.on = false; const { folk, town, audio } = this.S; town.plinth?.paw?.(null); audio?.loop?.('drums', 0); for (const p of [...this.men, ...this.fans, ...this.crowd]) if (!p.gone) { p.rest(); folk.wield(p.id); } folk.near(null); for (const id in this.rigs) this.rigs[id].dispose(); this.rigs = {}; this.bodyShade?.dispose(); this.body?.dispose(); this.root.removeFromParent(); this.fx.dispose();
   }
 }
 const CONF = { speed: 3.4, up: 2.4, spread: 5 };
