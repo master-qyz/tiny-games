@@ -14,7 +14,7 @@
 #cue.do{background:var(--gold);color:var(--ink)}#cue.ok{background:var(--aqua);color:var(--ink)}#cue.go{background:var(--red);color:#fff;animation:go .14s infinite alternate}#cue.rest{background:rgba(7,20,39,.62);font-size:clamp(25px,5.6vmin,46px)}
 @keyframes go{to{background:#e01237;scale:1.05}}
 /* 往哪边推：船那一侧三枚大箭头，一枚接一枚往那边窜 */
-#way{position:absolute;top:60%;height:clamp(78px,17.5vmin,150px);display:flex;gap:0;opacity:0;translate:0 -50%}#way.r{left:72%}#way.l{right:72%;transform:scaleX(-1)}#way.on{opacity:1}
+#way{position:absolute;top:60%;height:clamp(78px,17.5vmin,150px);display:flex;gap:0;opacity:0;translate:0 -50%}#way.r{left:72%}#way.l{right:72%;transform:scaleX(-1)}#way.on{opacity:1;transition:opacity .2s}
 #way svg{height:100%;width:auto;margin-right:-.4%;overflow:visible;animation:way .6s infinite}#way svg:nth-child(2){animation-delay:.1s}#way svg:nth-child(3){animation-delay:.2s}
 #way path{fill:var(--gold);stroke:var(--ink);stroke-width:7;stroke-linejoin:round;paint-order:stroke fill}#way.ok path{fill:var(--aqua)}#way.ok svg{animation:none}
 @keyframes way{0%,100%{transform:translateX(0) scale(1)}40%{transform:translateX(14%) scale(1.1)}}
@@ -91,3 +91,5 @@
 #start .go{font-size:clamp(22px,5vmin,40px);line-height:1;padding:.5em 1.4em .55em;background:var(--gold);color:var(--ink);clip-path:polygon(.6em 0,100% 0,calc(100% - .6em) 100%,0 100%);animation:cta .9s ease-in-out infinite alternate}@keyframes cta{to{scale:1.07}}
 @media (orientation:portrait){#start h1{font-size:12vw}}
 @media (prefers-reduced-motion:reduce){#start .go,#guide div{animation:none}}
+/* 推对了、船也荡过来了：箭头让一让，别盖着船和人 */
+#way.on.ok.dim{opacity:.3}

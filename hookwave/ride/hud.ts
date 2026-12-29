@@ -73,7 +73,7 @@ export class Hud {
       case 'toss': this.shout(e.full ? '满甩！' : '上天！', e.full ? GOLD : '#fff', e.full ? PINK : '#1b7bff', 3, true, 0, 0.55); break;
       // 先让人看清那一口，再喊
       case 'steal': this.shout('被抢了！', PINK, HOT, 4, false, 0.3); break; case 'snatch': this.shout('抢赢了！', AQUA, PINK, 5); break; case 'over': this.shout('掀翻了！', RED, HOT, 3); break; case 'ram': this.shout('撞飞！', RED, HOT, 3); break; case 'snap': this.shout('线断了', RED, HOT, 4); break; case 'spit': this.shout('吐钩了', RED, HOT, 4); break;
-      case 'pop': this.shout('嘭！', GOLD, RED, 2); break; case 'boost': this.shout('追上了！', AQUA, '#1b7bff', 2); break; case 'bounce': this.shout('没接着', '#fff', RED); break;
+      case 'pop': this.shout('嘭！', GOLD, RED, 2); break; case 'boost': this.shout('追上了！', AQUA, '#1b7bff', 2); break; case 'soar': if (e.peak) this.shout('飞起来！', AQUA, '#1b7bff', 1, true, 0, 0.5); break; case 'bounce': this.shout('没接着', '#fff', RED); break;
       case 'catch': { const c = s.caught!, p = FISH[c.id], len = c.len < 1 ? `${Math.round(c.len * 100)} 厘米` : `${c.len.toFixed(1)} 米`; this.card.innerHTML = `<b>${p.name}${c.n > 1 ? `<small>×${c.n}</small>` : ''}</b><i>${len}</i>${c.chain > 1 ? `<em>${c.chain} 连环</em>` : ''}${c.record ? `<em class="new">${c.record === 'len' ? '最大' : '最高'}</em>` : ''}<u>+${c.score}</u>`; this.cardT = 2.8; /* 镜头马上推近举鱼的人，字早点让开 */ if (!s.air?.over) this.shout(e.grade === 'perfect' ? '接得稳！' : '接住！', GOLD, PINK, 2, false, 0, 0.45); }
     }
   }
@@ -91,7 +91,7 @@ export class Hud {
     if (!on) { this.boxAt.w = 0; if (!play || this.saidT > 0.2) this.said = ''; } const tone = c.verb === 'release' ? 'go' : c.verb === 'keep' && c.id !== 'still' ? 'rest' : c.ok ? 'ok' : 'do'; this.set(this.box, on ? `on ${tone}${this.coach?.waiting ? ' big' : ''}${c.dir < 0 ? ' l' : c.dir > 0 ? ' r' : ''}` : '');
     const k = on && c.k > 0.01 ? Math.round(clamp(c.k) * 60) / 60 : 0; if (k !== this.barK) { this.barK = k; this.bar.style.transform = `scaleX(${k})`; }
     // 两侧的大箭头：推对了三枚全变青，做到几成看上头那一条
-    this.set(this.way, on && c.dir ? `on ${c.dir < 0 ? 'l' : 'r'} ${c.ok ? 'ok' : ''}` : (this.cls.get(this.way) ?? 'r').replace('on ', '')); /* 淡出时留在原来那边，别在另一边闪一下反的 */ const q = this.wayAt; if (on && c.dir) { const e = this.way.getBoundingClientRect(); q.w = e.width / 2; q.h = e.height / 2; q.x = e.x + q.w; q.y = e.y + q.h; } else q.w = 0; this.input.way = q.w ? { ...q, dir: c.dir } : null;
+    this.set(this.way, on && c.dir ? `on ${c.dir < 0 ? 'l' : 'r'} ${c.ok ? (this.lap(this.wayAt, ink.hull) > 0.04 || this.lap(this.wayAt, ink.man) > 0.02 ? 'ok dim' : 'ok') : ''}` : (this.cls.get(this.way) ?? 'r').replace('on ', '')); /* 淡出时留在原来那边，别在另一边闪一下反的 */ const q = this.wayAt; if (on && c.dir) { const e = this.way.getBoundingClientRect(); q.w = e.width / 2; q.h = e.height / 2; q.x = e.x + q.w; q.y = e.y + q.h; } else q.w = 0; this.input.way = q.w ? { ...q, dir: c.dir } : null;
   }
   frame(s: RideState, rdt: number) {
     const i = this.input, down = i.out.hold, play = this.start.classList.contains('gone'), novice = s.tally.fish < 3, c = cue(s, i.out, this.now); this.dir = c.dir; ink.hold = down; ink.go = c.verb === 'release'; if (this.next && (this.next.t -= rdt) <= 0) this.next.go(); this.order(c, play, rdt);
@@ -102,7 +102,7 @@ export class Hud {
     if (s.chain !== this.chainN) { this.chainN = s.chain; this.chainT = 0; if (s.chain > 1) this.chain.innerHTML = `<b>${s.chain}</b>连环`; } this.chainT += rdt; this.set(this.chain, s.chain > 1 ? (this.chainT < 0.4 ? 'on hit' : 'on') : '');
     const heat = s.phase === 'fight' ? clamp((s.line.heat - 0.62) / 0.38) : 0, hv = heat > 0 ? Math.round(heat * (0.72 + 0.28 * Math.sin(s.t * 22)) * 20) / 20 : 0; if (hv !== this.heat) { this.heat = hv; this.hot.style.opacity = String(hv); }
     // 大键上的字就是此刻该怎么对它：按住、松手。该按没按是金的，按对了是青的，该松是红的，没它的事就暗下去
-    const st = c.dir, tone = !play || c.hold === null ? 'idle' : c.verb === 'release' ? 'go' : down ? 'down' : 'need', verb = c.verb === 'tap' ? '甩竿' : c.verb === 'release' ? (down ? '松手' : '按') : c.hold ? '按住' : ''; this.teach(c);
+    const st = c.dir, tone = !play || c.hold === null ? 'idle' : c.verb === 'release' ? 'go' : down ? 'down' : 'need', verb = c.verb === 'tap' ? '甩竿' : c.verb === 'release' ? (down ? '松手' : '按') : c.hold ? '按住' : s.calm > 0 ? '甩竿' : ''; this.teach(c);
     if (i.kind === 'touch') {
       this.set(this.key, `${play ? 'on' : ''} ${tone}`); if (this.cap.textContent !== verb) this.cap.textContent = verb; const rp = c.id === 'charge' || c.id === 'toss' ? c.k : 0, sc = rp > 0.02 ? `${(rp * 360).toFixed(0)}deg` : '0deg'; if (this.fill !== sc) { this.fill = sc; this.ring.style.setProperty('--k', sc); }
       const k = i.stick; this.set(this.stick, `${play && (k || st || novice) ? 'on' : ''} ${k ? 'held' : ''} ${st < 0 ? 'nl' : st > 0 ? 'nr' : ''} ${st && c.ok ? 'ok' : ''}`); const x = k && !k.fixed ? `${clamp(k.x, 92, innerWidth - 92)}px` : '', y = k && !k.fixed ? `${clamp(k.y, 48, innerHeight - 48)}px` : ''; if (this.stick.style.left !== x) this.stick.style.left = x; if (this.stick.style.top !== y) this.stick.style.top = y; const tx = `${((k?.dx ?? 0) * 50).toFixed(0)}px`, kn = this.stick.children[1] as HTMLElement; if (kn.style.translate !== tx) kn.style.translate = tx;

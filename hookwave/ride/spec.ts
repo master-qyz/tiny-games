@@ -1,10 +1,11 @@
-// 三条样片鱼与手感常数。调手感只动这里和 sim.ts。
+// 四条样片鱼与手感常数。调手感只动这里和 sim.ts。
 import type { FishId, FishSpec } from './api';
 
 export const FISH: Record<FishId, FishSpec> = {
-  sardine: { id: 'sardine', name: '沙丁鱼', len: [0.14, 0.2], big: 6.5, speed: 12, power: 0.35, hp: 6.4, rope: 5.6, acts: ['cut', 'leap'], gap: [0.8, 1.1], air: 1.5, high: 3.2, heavy: 0.85, score: 12 },
-  mahi: { id: 'mahi', name: '鲯鳅', len: [0.9, 1.4], big: 3.2, speed: 14, power: 1, hp: 26.5, rope: 6.8, acts: ['cut', 'run', 'leap', 'charge', 'dive'], gap: [1.8, 2.8], air: 2.3, high: 6.5, heavy: 1, score: 100 },
-  whaleshark: { id: 'whaleshark', name: '鲸鲨', len: [8, 11], big: 1.05, speed: 13, power: 1.05, hp: 51, rope: 12.5, acts: ['cut', 'dive', 'leap', 'charge', 'run'], gap: [2, 3], air: 3.4, high: 11.5, heavy: 1.45, score: 1500 },
+  sardine: { id: 'sardine', name: '沙丁鱼', len: [0.14, 0.2], big: 6.5, speed: 12, power: 0.35, hp: 6.4, rope: 5.6, acts: ['cut', 'leap'], set: ['cut'], wild: ['leap'], beat: 0.8, rest: [0.8, 1.1], say: '一下就起', air: 1.5, high: 3.2, heavy: 0.85, score: 12 },
+  mahi: { id: 'mahi', name: '鲯鳅', len: [0.9, 1.4], big: 3.2, speed: 14, power: 1, hp: 26, rope: 6.8, acts: ['leap', 'cut', 'run'], set: ['leap', 'leap', 'leap'], wild: ['cut', 'run'], beat: 0.25, rest: [2.4, 3], say: '爱连着跳', air: 2.3, high: 6.5, heavy: 1, score: 100 },
+  mako: { id: 'mako', name: '鲭鲨', len: [2.2, 3.4], big: 1.75, speed: 15, power: 1.05, hp: 34, rope: 8, acts: ['charge', 'cut', 'dive'], set: ['charge', 'charge', 'charge'], wild: ['cut', 'dive'], beat: 0.2, rest: [2.6, 3.2], say: '爱撞船', air: 2.6, high: 7.5, heavy: 1.05, score: 260 },
+  whaleshark: { id: 'whaleshark', name: '鲸鲨', len: [8, 11], big: 1.05, speed: 13, power: 1.05, hp: 54, rope: 12.5, acts: ['run', 'dive', 'leap'], set: ['run', 'dive'], wild: ['leap'], beat: 1.8, rest: [2.2, 3], say: '拖着船跑', air: 3.4, high: 11.5, heavy: 1.45, score: 1000 },
 };
 export const G = {
   /** 巡航与瞄准时的船速、最快 */ cruise: 12, slow: 9, top: 26, /** 船速的底线：平时、刚磕到礁石那一瞬 */ least: 4.8, graze: 3.4,
@@ -23,5 +24,7 @@ export const G = {
   /** 天上那段压满时船横着切多快；离圈心每远一米，允许切得多快（越小越早收住） */ strafe: 8, settle: 2.6, /** 过了圈心还压着不放，往外蹭得多快 */ drift: 1,
   /** 巨物砸出来的浪往外推多快。view.ts 里 wave 事件那圈浪直接读它 */ wave: 11,
   /** 鱼影离船多近就锁上（按大键就钓它） */ far: 25,
-  /** 能接住的半径 */ reach: { sardine: 3.2, mahi: 2.6, whaleshark: 9 },
+  /** 能接住的半径 */ reach: { sardine: 3.2, mahi: 2.6, mako: 3, whaleshark: 9 },
+  /** 忙够这么多秒（咬钩到落手），海就静下来一回；忙到几成以后才许大鱼来抢，于是抢鱼总在一阵的末尾 */ bout: 66, late: 0.45, /** 静几秒：头一回短些 */ calm: 20, calm0: 13,
+  /** 长浪：离船多远冒头、每秒往船推几米、隔几秒来一道、压过去往上弹的劲（平常、压中浪尖） */ roll: { far: 40, v: 5, every: 4.2, up: 6.4, top: 9.6 },
 } as const;

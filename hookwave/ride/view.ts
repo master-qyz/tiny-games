@@ -25,12 +25,14 @@ const trail = (): Trail => ({ live: false, key: '', at: new THREE.Vector3(), q: 
 const LOOK: Record<FishId, Partial<FishLook>> = {
   sardine: { col: { back: [0.03, 0.03, 0.5], side: [1, 0.17, 0.12], belly: [1, 0.62, 0.3], fin: [1, 0.6, 0.02] }, pat: { kind: 'spots', scale: 14, amt: 0.5, col: [0.1, 0.02, 0.4] }, shine: 0.3 },
   mahi: { col: { back: [0.0, 0.52, 0.3], side: [0.95, 0.86, 0.02], belly: [1, 0.55, 0.02], fin: [0.1, 0.03, 0.85] }, pat: { kind: 'spots', scale: 18, amt: 0.6, col: [0.0, 0.1, 0.62] }, irid: 0.35, shine: 0.45 },
+  mako: { col: { back: [0.72, 0.03, 0.08], side: [1, 0.24, 0.05], belly: [1, 0.95, 0.9], fin: [0.42, 0.0, 0.16], accent: [0.05, 0.9, 1] }, pat: { kind: 'eq', scale: 12, amt: 0.7, col: [1, 0.72, 0.05] }, irid: 0.2, shine: 0.45 },
   whaleshark: { col: { back: [0.09, 0.02, 0.42], side: [0.2, 0.05, 0.72], belly: [1, 0.96, 0.94], fin: [0.16, 0.03, 0.6] }, pat: { kind: 'stars', scale: 22, amt: 1, col: [0.75, 1, 1] } },
 };
+const DOLPHIN: FishLook = { body: 'whale', h: 0.19, w: 0.17, head: 0.22, snout: 0.13, eye: 0.3, tail: 'lunate', dorsal: { shape: 'triangle', size: 1.1, at: 0.5 }, pectoral: 0.9, col: { back: [0.02, 0.2, 0.62], side: [0.1, 0.55, 0.95], belly: [0.95, 0.98, 1], fin: [0.02, 0.16, 0.5] }, shine: 0.45, swim: { freq: 1 } };
 const V = new THREE.Vector3(), W = new THREE.Vector3(), DIR = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M4 = new THREE.Matrix4(), AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), R = row(), AT = new THREE.Vector3();
 const EDGE = new THREE.Vector3(1, 1, 1), DANGER = new THREE.Vector3(1, 0.3, 0.22), FLASH = new THREE.Vector3(1.9, 1.5, 0.7), DEEP = new THREE.Vector3(0.55, 1.25, 1.15);
 /** 线从船那头搭过来，先碰到鱼身哪一圈（体长的几成）：rx ry 为那一圈的半宽半高，z 离鱼心多远（前为负），side 偏好从侧面绕而不翻过背鳍 */
-const GIRTH: Partial<Record<FishId, { rx: number; ry: number; z: number; side: number }>> = { mahi: { rx: 0.075, ry: 0.2, z: -0.36, side: 2.2 }, whaleshark: { rx: 0.15, ry: 0.115, z: -0.35, side: 1.3 } };
+const GIRTH: Partial<Record<FishId, { rx: number; ry: number; z: number; side: number }>> = { mahi: { rx: 0.075, ry: 0.2, z: -0.36, side: 2.2 }, mako: { rx: 0.1, ry: 0.11, z: -0.36, side: 1.5 }, whaleshark: { rx: 0.15, ry: 0.115, z: -0.35, side: 1.3 } };
 /** 一帧里鱼的摆法 */
 interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; /** 拉长 */ st: number; q: THREE.Quaternion | null; f: FishPose; /** 贴水犁浪的劲头，左右偏向，尾后水柱 */ plow: number; bias: number; tail: number; /** 0..1 沉在水里的程度 */ deep: number }
 
@@ -48,9 +50,9 @@ export class RideView {
   /** 线搭在鱼身上的那一点、从那儿到嘴角的一小截 */ private hook = new THREE.Vector3(); private wrap = 0; private lean = new THREE.Vector2(0.7, 0.7); private rest: StringView; private restL: LineState = { on: false, end: new THREE.Vector3(), tension: 0, vib: 0 }; private restO = { sea: (x: number, z: number) => this.st.seaAt(x, z), path: [this.hook], np: 1, float: false, loose: 0 };
   constructor(private st: Stage) { this.crew = new Crew(st); const sc = st.engine.scene; this.veil = new Veil(sc); this.pops = new Pops(sc); this.vee = new Vee(sc, st.seaAt); this.swells = new Swells(st.ocean.features); this.spray = new Spray(st); this.rest = new StringView(sc); this.rest.setLook(lineLook('silk')); }
   /** 先把鱼都做好，打的时候不卡 */
-  warm() { for (const [id, n] of [['mahi', 3], ['whaleshark', 2], ['sardine', 5]] as const) for (let i = 0; i < n; i++) this.make(id); for (let i = 0; i < 2; i++) this.make('sardine', true, true); for (let i = 0; i < 10; i++) { const m = this.make('sardine', false); m.v.object.traverse((o) => { o.castShadow = false; }); this.mates.push(m); } }
+  warm() { for (const [id, n] of [['mahi', 3], ['mako', 2], ['whaleshark', 2], ['sardine', 5]] as const) for (let i = 0; i < n; i++) this.make(id); for (let i = 0; i < 2; i++) this.make('sardine', true, true); for (let i = 0; i < 3; i++) { const v = createFish({ id: 'dolphin', tier: 3, clan: 'whale', look: DOLPHIN }, 2.6, { detail: 1, seed: 40 + i }), skin = dress(v.object); v.object.visible = false; this.st.engine.scene.add(v.object); this.buddies.push({ v, id: 'mahi', fine: true, len: 2.6, busy: false, skin, up: false, t: 0, m: trail() }); } for (let i = 0; i < 10; i++) { const m = this.make('sardine', false); m.v.object.traverse((o) => { o.castShadow = false; }); this.mates.push(m); } }
   /** 重开一局：上一局的鱼、串着的、天上飞着的都收掉 */
-  reset() { for (const g of this.leaving) this.free(g.d); this.leaving.length = 0; for (const m of this.mates) m.m.live = false; this.free(this.fishDoll); this.free(this.stealDoll); this.fishDoll = this.stealDoll = null; for (const ds of this.shadeDolls.values()) for (const d of ds) this.free(d); this.shadeDolls.clear(); for (const m of this.mates) m.v.object.visible = false; this.rain.t = -1; this.rain.end = this.strung = 0; this.whirling = false; this.flown = 0; this.o.limp = 0; this.off.set(0, 0, 0); this.stealOff.set(0, 0, 0); this.ease.t = 9; this.wasHeld = false; this.reach = 0; this.wrap = 0; this.extraN = 0; this.sunk = false; this.nod = 0; }
+  reset() { for (const g of this.leaving) this.free(g.d); this.leaving.length = 0; for (const m of this.mates) m.m.live = false; this.free(this.fishDoll); this.free(this.stealDoll); this.fishDoll = this.stealDoll = null; for (const ds of this.shadeDolls.values()) for (const d of ds) this.free(d); this.shadeDolls.clear(); for (const m of this.mates) m.v.object.visible = false; this.rain.t = -1; this.rain.end = this.strung = 0; this.podT = -1; for (const d of this.buddies) this.free(d); this.whirling = false; this.flown = 0; this.o.limp = 0; this.off.set(0, 0, 0); this.stealOff.set(0, 0, 0); this.ease.t = 9; this.wasHeld = false; this.reach = 0; this.wrap = 0; this.extraN = 0; this.sunk = false; this.nod = 0; }
   private make(id: FishId, pooled = true, fine = id !== 'sardine'): Doll {
     const p = FISH[id], sp = SPECIES_MAP.get(id)!, len = ((p.len[0] + p.len[1]) / 2) * p.big, v = createFish({ id: sp.id, tier: sp.tier, clan: sp.clan, look: { ...sp.look, ...LOOK[id] } }, len, { detail: fine ? 2 : 1, seed: 3 + this.pool.length + this.mates.length }), skin = dress(v.object); v.object.visible = false; this.st.engine.scene.add(v.object);
     const d: Doll = { v, id, fine, len, busy: false, skin, up: false, t: 0, m: trail() }; if (pooled) this.pool.push(d); return d;
@@ -87,7 +89,7 @@ export class RideView {
   /** 世界时间的一帧，在 st.crew 之前 */
   place(s: RideState, f: FrameInfo) {
     clock.add(f.dt); this.dw = f.dt; this.dr = f.dt / Math.max(0.05, s.slow); this.boatV.set(s.boat.vx, 0, s.boat.vz); const b = this.st.pose; this.spray.tie(); this.extraN = 0; this.crew.boat(s, f); this.fish(s, f); this.string(s, f); this.crew.man(s, f, this.mouth, this.hook, this.cheer); this.cheek(f); if (this.crew.holdK > 0 && this.crew.hold.lengthSq() > 1) this.hold.copy(this.crew.hold).sub(V.set(b.x, b.y, b.z)); else { this.st.boat.head(this.head); this.hold.copy(this.head).sub(V.set(b.x, b.y, b.z)); this.hold.y += 0.4; }
-    this.steal(s, f); this.shades(s, f); this.depart(f); this.guard(s); this.swells.update(f.dt); this.veil.update(); this.pops.update(); this.spray.update();
+    this.steal(s, f); this.shades(s, f); this.rollers(s, f); this.pod(s, f); this.depart(f); this.guard(s); this.swells.update(f.dt); this.veil.update(); this.pops.update(); this.spray.update();
   }
   /** 水花不许盖住谁：人从头到脚一条，鱼从头到尾一条。大鱼蹿出来抢的时候护着大鱼 */
   private guard(s: RideState) {
@@ -111,7 +113,7 @@ export class RideView {
     this.off.multiplyScalar(Math.exp(-5 * f.dt)); p.x += this.off.x; p.y += this.off.y; p.z += this.off.z;
     const e = this.ease, bp = this.st.pose; if (held && !this.wasHeld) { e.t = 0; e.dur = 0.1; e.only = false; e.p.copy(this.last.p); e.q.copy(this.last.q); } this.wasHeld = held; // 接住的那一刻：手在哪儿、鱼在哪儿差着半米，用十分之一秒顺过去，不许跳
     const grip = held ? smooth(0, 0.12, e.t) : 0; if (e.t < e.dur) { const k = smooth(0, 1, e.t / e.dur); Q2.copy(p.q ?? Q1.setFromEuler(E.set(p.pitch, p.yaw, p.roll, 'YXZ'))); p.q = Q1.copy(e.q).slerp(Q2, k); if (!e.only) { p.x = lerp(bp.x + e.p.x, p.x, k); p.y = lerp(bp.y + e.p.y, p.y, k); p.z = lerp(bp.z + e.p.z, p.z, k); } } e.t += f.dt / Math.max(0.05, s.slow);
-    const size = (held && q.id === 'mahi' ? L * lerp(1, 0.86, grip) : L) * this.gulp; this.put(d, p.x, p.y, p.z, p.yaw, p.pitch, p.roll, size, p.st, p.q, `${s.phase}/${q.act}/${q.phase}/${this.whirling}/${q.y > 0.3}/${q.daze > 0}/${s.air?.bounce}/${this.show && s.phase === 'air'}`, held ? 20 : q.id === 'whaleshark' ? 8 : 11); d.v.update(f, p.f); d.v.object.visible = !(s.phase === 'caught' && s.air?.over && q.y < -8.5);
+    const size = (held && q.id !== 'sardine' ? L * lerp(1, q.id === 'mahi' ? 0.86 : 0.62, grip) : L) * this.gulp; this.put(d, p.x, p.y, p.z, p.yaw, p.pitch, p.roll, size, p.st, p.q, `${s.phase}/${q.act}/${q.phase}/${this.whirling}/${q.y > 0.3}/${q.daze > 0}/${s.air?.bounce}/${this.show && s.phase === 'air'}`, held ? 20 : q.id === 'whaleshark' ? 8 : 11); d.v.update(f, p.f); d.v.object.visible = !(s.phase === 'caught' && s.air?.over && q.y < -8.5);
     const lit = s.phase === 'dizzy' ? (s.charge >= 1 ? q.flash : q.flash * 0.5) : q.flash, mad = q.act === 'charge' && (q.phase === 'tell' || q.phase === 'go'); d.v.setFx('glow', clamp(p.deep * (q.id === 'whaleshark' ? 0.15 : 0.6) + (mad ? 0.35 : 0))); this.tint(d, p.deep > 0.5 ? DEEP : mad ? DANGER : EDGE, lit, 1 + p.deep * 0.9, 0.92 + 0.1 * p.deep);
     this.last.p.copy(d.m.at); this.last.q.copy(d.v.object.quaternion); this.body.copy(d.v.object.position); d.v.mouth(this.mouth); this.lace(d, L, f); DIR.set(0, 0, -1).applyQuaternion(d.v.object.quaternion); this.nose.copy(this.body).addScaledVector(DIR, size * 0.5 * p.st); this.tail.copy(this.body).addScaledVector(DIR, -size * 0.5 * p.st);
     this.plow(q, p, L, sea, f, s.phase === 'fight' || s.phase === 'dizzy' || s.phase === 'hook' || s.phase === 'lost'); this.wear(s, q, L, lit, f);
@@ -282,6 +284,26 @@ export class RideView {
     }
   }
 
+  // ───── 静海 ─────
+  /** 迎面推来的长浪：一道长长的浪脊，顶上翻着白沫；浪尖那一截最高，闪着金光，压中它飞得最高 */
+  private rollers(s: RideState, f: FrameInfo) {
+    const st = this.st, oc = st.ocean; s.rollers.forEach((q, i) => {
+      const k = smooth(0, 1, q.k), rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw), fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), px = q.x + rx * q.peak, pz = q.z + rz * q.peak, id = `浪${Math.round(q.peak * 1000)}`; this.swells.wall(id, q.x, q.z, q.yaw, 6.5, 1.35 * k, q.half); this.swells.hold(`${id}尖`, 'bulge', px, pz, 5.5, 0.85 * k, f.dt, 9);
+      if (k < 0.15 || (f.frame + i) % 3) return; for (let n = 0; n < 5; n++) { const u = rr(-1, 1), a = u * Math.min(34, q.half * 0.7), near = Math.exp(-(((a - q.peak) / 5) ** 2)); oc.foam(q.x + rx * a + fx * rr(0, 2.2), q.z + rz * a + fz * rr(0, 2.2), rr(0.7, 1.5) + near, (0.22 + 0.5 * near) * k); }
+      const g = st.seaAt(px, pz); this.spray.drip(px + rx * rr(-3, 3), g + 0.15, pz + rz * rr(-3, 3), 2.2, fx * 3, 2.4, fz * 3, 2); if (rnd() < 0.55) this.pops.add({ x: px + rx * rr(-3, 3), y: g + rr(0.4, 1.3), z: pz + rz * rr(-3, 3), vx: fx * 4, vz: fz * 4, kind: P.spark, r0: rr(0.35, 0.7), r1: 0.1, life: 0.5, a: WHITE, b: GOLD, up: 0.8 });
+    });
+  }
+  /** 海豚：静下来以后贴着两舷陪你跳一阵，要开打了就扎下去走掉 */
+  private buddies: Doll[] = []; private podT = -1;
+  private pod(s: RideState, f: FrameInfo) {
+    const on = s.calm > 2 && s.calm0 - s.calm > 2; if (!on) { if (this.podT >= 0) for (const d of this.buddies) if (d.busy) { this.leave(d); d.busy = false; } this.podT = -1; return; } if (!this.buddies.length || !this.st) return;
+    if (this.podT < 0) { this.podT = 0; for (const d of this.buddies) { this.leaving = this.leaving.filter((g) => g.d !== d); d.busy = true; d.up = false; d.m.live = false; d.v.object.visible = true; } } this.podT += f.dt; const st = this.st, b = s.boat, fx = -Math.sin(s.ref), fz = -Math.cos(s.ref), rx = Math.cos(s.ref), rz = -Math.sin(s.ref);
+    this.buddies.forEach((d, i) => {
+      const T = 1.75 + i * 0.13, u = ((this.podT + i * 0.62) / T) % 1, air = 0.56, k = u < air ? u / air : -1, e = smooth(0, 2.4, this.podT - i * 0.5), side = [-4.6, 5, -6.6][i]! + 0.5 * Math.sin(s.t * 0.7 + i), ahead = lerp(-15, [2.4, 0.6, -1.4][i]!, e) + 1.1 * Math.sin(s.t * 0.9 + i * 2), dn = k < 0 ? (u - air) / (1 - air) : 0, x = b.x + rx * side + fx * ahead, z = b.z + rz * side + fz * ahead, h = st.seaAt(x, z), y = h + (k >= 0 ? 4 * 1.5 * k * (1 - k) - 0.25 : -0.25 - 0.9 * Math.sin(Math.PI * dn)), pitch = k >= 0 ? (0.5 - k) * 1.9 : (dn - 0.5) * 1.9;
+      this.put(d, x, y, z, s.ref, pitch, 0.12 * Math.sin(s.t * 2 + i), d.len, 1, null, '伴'); d.v.update(f, { speed: 11, turn: 0, jaw: 0.1, anim: k >= 0 ? 'leap' : 'swim' }); this.tint(d, EDGE, 0, 1.05, 0.9); const up = k >= 0; if (up !== d.up) { d.up = up; if (this.podT > 0.6) { this.spray.hit(x, z, up ? 0.7 : 1, { quiet: true, n: up ? 6 : 10, vx: b.vx * 0.4, vz: b.vz * 0.4 }); st.ocean.foam(x, z, 1.1, 0.7); } }
+    });
+  }
+
   // ───── 一次性的 ─────
   /** 干净的爆点：一记锯齿闪、一把放射光条、几粒星屑，都跟着 vx vz 走，不留在原地等船撞上来。垫在鱼身后，不挡鱼。
    *  不带大圆环：环一涨大就成了一道细弧，套在人身上像没收走的线；圈由界面画。loud 才多一小圈粗的 */
@@ -330,6 +352,7 @@ export class RideView {
         const x = s.fish?.x ?? s.boat.x, z = s.fish?.z ?? s.boat.z, c = st.engine.camera.position, to = Math.atan2(s.boat.z - c.z, s.boat.x - c.x); for (let i = 0; i < 8; i++) { const a = to + ((i + 0.5) / 8) * TAU, w = Math.sin(a - to) ** 2; st.fx.kit.later(0.02 + 0.025 * i, () => this.spray.hit(x + Math.cos(a) * 5.5, z + Math.sin(a) * 5.5, 1.4 + 4.4 * w, { vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, tall: 1 + 0.7 * w, n: 5 + 13 * w, quiet: w < 0.5 })); } // 海面自己先鼓起一人多高，两边的得溅得更高才露得出来
         for (const i of [-1, 1]) this.spray.toss(x, z, 22, { R: 3, out: 9, up: 9, r: 0.2, dir: to + (i * Math.PI) / 2, arc: 2.2, long: 0.05 });
         st.fx.lens.hit(0.3); /* 镜头上的水珠等到这会儿才溅，小小几颗：过头时溅上去，正好把鱼头折成怪图 */ this.swells.ring(x, z, 1.6, RULE.wave, 3, 2.8); this.swells.ring(x, z, 0.8, 7.5, 3.4, 1.8); break; } // 头一圈的速度规则那边要拿来算船几时起跳，两边是同一个数
+      case 'soar': { const m = st.boat.marks, a = Math.atan2(bz, bx), n = e.peak ? 16 : 9; for (const [p, i] of [[m.portMid, -1], [m.starMid, 1]] as const) this.spray.toss(p.x, p.z, n, { out: e.peak ? 5 : 3.4, up: e.peak ? 4 : 2.6, r: 0.1, vx: bx * 0.7, vz: bz * 0.7, dir: a + i * 1.7, arc: 1.1 }); st.ocean.foam(s.boat.x, s.boat.z, 2.2, 0.9); if (e.peak) { const c = this.seaV(s.boat.x, s.boat.z, 0.6); this.burst(c.x, c.y, c.z, 1.1, GOLD, AQUA, 10, -1, bx, bz); } break; }
       case 'done': break;
     }
   }

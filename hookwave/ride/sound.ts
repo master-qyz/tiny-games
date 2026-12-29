@@ -56,6 +56,7 @@ export class Desk {
       if (left < 0.5 && !this.suck) { this.suck = true; const b = this.core.g.bank.one('revc'); if (b) this.core.g.start(b, { v: 0.5, off: Math.max(0, 1.6 - left), pr: 7, bus: 'music' }); } return;
     }
     this.suck = false; const war = P === 'hook' || P === 'fight' || P === 'dizzy', I = war ? (P === 'dizzy' ? 0.35 + 0.65 * s.charge : 0.2 + 0.5 * fast + (f && f.act !== 'swim' && f.phase === 'go' ? 0.2 : 0) + 0.12 * (s.chain - 1) + 0.1 * smooth(0.6, 1, l.heat)) : 0.08 + 0.42 * fast + 0.2 * s.boat.surge;
+    if (s.calm > 0 && P === 'cruise' && now > this.party - 2.4) { this.party = 0; this.go('silence', 1.6); this.stage = 1; this.tone.to(20000, 0.3, now); return; } // 海静下来：鼓和曲子都收掉，只剩水声和马达
     if (war) { if (this.party || M.mood.broken) { this.party = 0; M.set({ broken: false }); } this.go(big ? 'lord' : 'fight', 0.02); }
     else if (P === 'caught') { if (this.at !== 'fight' && this.at !== 'lord') { M.set({ stage: 3, broken: true, hush: false }); this.go(big ? 'lord' : 'fight', 0.01); } if (!this.party) this.party = now + 4.6; }
     else if (now > this.party || P === 'lost' || aim) { this.party = 0; this.go('sail', 0.3); M.cast(aim); }
@@ -115,6 +116,8 @@ export class Desk {
       case 'snatch': this.say('gulp', { t: 0.8, v: 0.7, rate: 1.2 }); this.say('judge.string', { t: 0.3, v: 0.9, pr: 9 }); break;
       case 'catch': this.caught(e.id, e.grade, s, size); break;
       case 'overhead': this.say('pass', { pr: 9, wet: 0.3 }); this.say('whale.song', { t: 0.45, v: 1, rate: 0.85, pr: 9 }); break;
+      case 'calm': this.say('gull', { t: 1.2, v: 0.5, pan: -0.5 }); this.say('dolphin', { t: 3.2, v: 0.6, pan: 0.5 }); break;
+      case 'soar': this.say('cast.whoosh', { v: 0.8, rate: e.peak ? 0.8 : 0.95 }); this.say('splash.m', { v: 0.6, rate: 0.9 }); if (e.peak) { this.note('plk', 7, 0.6, 0, 0.5); this.note('plk', 11, 0.6, 0.09, 0.5); } break;
       case 'wave': this.say('water.wall', { t: 0.25, v: 1, pr: 9 }); break;
       case 'land': if (e.v > 0.12) { h?.thud(e.v); this.say(e.v > 0.45 ? 'slap' : 'chop', { v: 0.35 + 0.65 * e.v, rate: 0.7, pr: 5 }); if (e.v > 0.45) this.say('boat.slam', { v: 0.5 + 0.6 * e.v, pr: 5 }); } break;
       case 'done': break;

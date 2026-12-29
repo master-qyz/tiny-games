@@ -38,7 +38,7 @@ export class RideCam {
     // 朝向：只跟着操舵的参考方向，它自己已经很慢了
     const y = this.yaw.x + wrapPi(s.ref - this.yaw.x); if (first) this.yaw.set(s.ref); else this.yaw.to(y, 5, dt, calm ? 0.8 : 2.4);
     // 站多远、俯视多少：平时就远；大家伙再远；抛上天时放平一点，好看见天
-    const near = (hero ? 7.6 : giant ? 15.5 : busy ? 12.4 : 10.8) * (1 + 0.18 * tall) * (calm ? 1.12 : 1) * (1 - 0.12 * wide), far = over || giant ? 26 : flying ? 21 : 16 * (1 + 0.25 * tall), tilt = (hero ? -9 : over ? -7 : flying ? -13 : -19) - 4 * tall + 3 * wide; this.fov = lerp(50, 60, tall) - 6 * wide;
+    const near = (hero ? 7.6 : giant ? 15.5 : busy ? 12.4 : s.calm > 0 ? 13.4 : 10.8) * (1 + 0.18 * tall) * (calm ? 1.12 : 1) * (1 - 0.12 * wide), far = over || giant ? 26 : flying ? 21 : 16 * (1 + 0.25 * tall), tilt = (hero ? -9 : over ? -7 : flying ? -13 : -19) - 4 * tall + 3 * wide; this.fov = lerp(50, 60, tall) - 6 * wide;
     if (first) this.pitch.set(tilt * DEG); else this.pitch.to(tilt * DEG, 1.6, dt, 0.22);
     // 立足点跟着船走，稍稍慢半拍：船往边上切时在画面里挪一挪，不是整个世界跟着晃
     V.set(b.vx, 0, b.vz); if (first) { this.vel.copy(V); this.piv.copy(sub.boat); } this.vel.lerp(V, 1 - Math.exp(-5 * dt)); this.piv.addScaledVector(this.vel, dt * s.slow); const k = 1 - Math.exp(-4.5 * dt); this.piv.x += (sub.boat.x - this.piv.x) * k; this.piv.z += (sub.boat.z - this.piv.z) * k; this.piv.y = first ? sub.boat.y : damp(this.piv.y, sub.boat.y, 1.6, dt);

@@ -235,6 +235,10 @@ export class Swells {
   hold(id: string, kind: 'bulge' | 'whirlpool', x: number, z: number, r: number, h: number, dt: number, k = 5) {
     let s = this.list.find((q) => q.id === id); if (!s) { if (this.list.length >= 7) return; const f: SurfaceFeature = { kind, x, z, r, h: 0 }; s = { f, t: 0, life: 1, h, r, v: 0, id }; this.list.push(s); this.out.push(f); } s.t = 0; const e = 1 - Math.exp(-k * dt); s.f.h += (h - s.f.h) * e; s.f.r += (r - s.f.r) * e; s.f.x = x; s.f.z = z; s.v = -1;
   }
+  /** 一道长浪：每帧报一次。yaw 是它推进的方向，浪脊横在前头，half 为半长 */
+  wall(id: string, x: number, z: number, yaw: number, r: number, h: number, half: number) {
+    let s = this.list.find((q) => q.id === id); if (!s) { if (this.list.length >= 7) return; const f: SurfaceFeature = { kind: 'trench', x, z, r, h: 0 }; s = { f, t: 0, life: 1, h, r, v: 0, id }; this.list.push(s); this.out.push(f); } s.t = 0; s.f.x = x; s.f.z = z; s.f.r = r; s.f.a = yaw + Math.PI / 2; s.f.b = half; s.f.h = -h; s.v = -1;
+  }
   update(dt: number) { for (let i = this.list.length - 1; i >= 0; i--) { const s = this.list[i]!; s.t += dt; if (s.id) { if (s.v >= 0) s.f.h *= Math.exp(-3.5 * dt); s.v = 0; if (Math.abs(s.f.h) > 0.02) continue; } else { const u = s.t / s.life; s.f.b = 1.05 + s.v * s.t; s.f.h = s.h * Math.min(1, s.t * 7) * (1 - u) * (1 - u * 0.5); s.f.a = (s.f.a ?? 1) + dt * 0.35; if (u < 1) continue; } this.list.splice(i, 1); const j = this.out.indexOf(s.f); if (j >= 0) this.out.splice(j, 1); } }
 }
 export const clock = { get now() { return T.value; }, add(dt: number) { T.value += dt; } };
