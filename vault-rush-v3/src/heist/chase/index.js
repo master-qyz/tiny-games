@@ -177,9 +177,9 @@ export default class Chase {
   }
   /** 把保安撂倒 secs 秒，往远离玩家的方向摔。不是自己动手放倒的，不记数 */
   _knock(g, secs) { const P = this.S.player.pos, dx = g.x - P.x, dz = g.z - P.z, l = Math.hypot(dx, dz) || 1; this.S.guards.down(g, secs, 'free', (dx / l) * 5, (dz / l) * 5, 2.4); }
-  /** 真被抓住：镇店货掉在脚边一米内，少值一成；别的货照旧撒一地（紧接着的 carry.scatter 管） */
+  /** 真被抓住：银行由紧接着的 carry.scatter 一起算，别的地方照旧 */
   grabbed(g) {
-    this.by = g; const S = this.S, P = S.player, h = P.held; if (!this.carrying || h?.item !== this.item || !h.mesh || h.p) return; h.item.q = Math.max(0.3, h.item.q - this.T.drop.cut); P.held = null;
+    this.by = g; const S = this.S, P = S.player, h = P.held; if (S.run.place.kind === 'bank' && g.kind !== 'dog' || !this.carrying || h?.item !== this.item || !h.mesh || h.p) return; h.item.q = Math.max(0.3, h.item.q - this.T.drop.cut); P.held = null;
     let a = P.yaw + Math.PI, n = 0; while (n++ < 8 && !S.grid.los(P.pos.x, P.pos.z, P.pos.x + Math.sin(a) * 0.9, P.pos.z + Math.cos(a) * 0.9, 0.25)) a += 0.8; // 挑一个没有墙的方向，免得掉进夹缝
     S.carry._drop(h.item, 'grab', P.pos.x, 0.9, P.pos.z, Math.sin(a) * 0.9, 2.4, Math.cos(a) * 0.9, { h: { type: h.item.type, mesh: h.mesh }, hold: 0.3, spin: 0, yaw: P.yaw });
   }

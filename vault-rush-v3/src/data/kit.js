@@ -58,7 +58,7 @@ export const TEXT = {
   score:    T(L('记分牌','Scoreboard'), L('连着投进车，一个比一个值钱，最多加三成','Every shot in a row pays more, up to +30%.'), L('投偏一次清零','Miss once and it\'s back to zero.')),
   tramp:    T(L('蹦床','Trampoline'), L('货弹进车算两次连中，保安踩上去也弹开','Bounce shots count twice. Guards bounce too.'), L('占道具键，一趟一张','Uses the gadget button. One per job.')),
   tray:     T(L('加高托盘','Tall Tray'), L('能摞的层数翻一倍多，塔稳三成','Stack more than twice as high, 30% steadier.'), L('急停急转还是会塌','Slam on the brakes and it still comes down.')),
-  strap:    T(L('捆货绳','Bungee Cord'), L('塔顶上再捆一件别的','Strap one more thing on top of the tower.'), L('塔一倒，捆着的一起摔','When the tower goes, so does the passenger.')),
+  strap:    T(L('捆货绳','Bungee Cord'), L('塔顶再捆一件，撞上东西少掉货','Strap one more item on top. Spill less on impact.'), L('塔一倒，捆着的一起摔','When the tower goes, so does the passenger.')),
   skates:   T(L('滑轮鞋','Roller Skates'), L('快三成半，松手还能滑 6 米','35% faster, and you keep rolling for 6 m.'), L('刹不住，塔更晃；抱着镇店货时不加速','No brakes, wobblier tower. No boost with the Showpiece.')),
   hammer:   T(L('大铁锤','Big Hammer'), L('一锤砸开箱墙、展柜、锁着的门、卷闸','One swing opens box walls, cases, locked doors and shutters.'), L('砸出来的货少值三成半；每锤安保早到约 5 秒','Smashed goods lose 35%. Each swing costs about 5 seconds.')),
   horn:     T(L('大喇叭','Loudspeaker'), L('你弄出多大动静，安保都不会提前到','Make all the noise you want. Security won\'t rush.'), L('上了路，警察早到 10 秒','The police will: 10 seconds sooner.')),

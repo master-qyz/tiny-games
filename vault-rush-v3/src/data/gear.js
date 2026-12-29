@@ -19,7 +19,7 @@ const T = {
   backpack: { name: L('大容量背包', 'Big Backpack'), group: 'carry', desc: L('一趟带走更多钞票和细软。', 'Carry more cash and small loot per trip.'),
     at: [1, 4, 8, 12], look: [L('帆布双肩包', 'Canvas Backpack'), L('登山大包', 'Hiking Pack'), L('钢架行囊', 'Steel-Frame Pack'), L('移动金库包', 'Walking Vault')],
     say: (e) => L(`背包 ${bag(e)} 格`, `Bag holds ${bag(e)}`), more: (a, b) => L(`一趟多装 ${bag(b) - bag(a)} 格`, `${bag(b) - bag(a)} more per trip`) },
-  gloves: { name: L('防滑手套', 'Grip Gloves'), group: 'carry', desc: L('扫钞、叠金条都更快，撬箱子也更准。', 'Scoop cash and stack gold faster. Steadier lockpicking too.'),
+  gloves: { name: L('防滑手套', 'Grip Gloves'), group: 'carry', desc: L('扫钞叠金快，撬锁准，撞上东西也少掉货。', 'Grab faster, pick locks better and spill less in a crash.'),
     at: [1, 4, 7, 10], look: [L('防滑工装手套', 'Grip Work Gloves'), L('加厚护指', 'Padded Fingers'), L('机械拳套', 'Mechanical Fists'), L('动力金拳', 'Power Fists')],
     say: (e) => L(`拿取速度 +${P(up('gloves', 'grabRate', e))}`, `Grab speed +${P(up('gloves', 'grabRate', e))}`), more: (a, b) => { const d = P(b.grabRate / a.grabRate - 1); return L(`拿东西再快 ${d}`, `Grab ${d} faster`); } },
   exo: { name: L('外骨骼护臂', 'Exo Arm Braces'), group: 'carry', desc: L('怀里能叠更高，抱重货也走得快。', 'Stack gold higher and walk faster with a load.'),

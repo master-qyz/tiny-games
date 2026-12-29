@@ -10,7 +10,6 @@ import { Grabbers } from './grab.js';
 import { LAMP_GAP } from './dress.js';
 import { CHUNK } from './routes.js';
 import { wiper } from './people.js';
-import { shout } from './floats.js';
 
 /** 按画质 [低 中 高 极高]：票子池子多大、一撒喷几张（二撒、三撒再乘 MORE） */
 const CAP = [900, 1200, 2000, 2400], COUNT = [300, 420, 680, 820], MORE = [1, 1.5, 1.8], BRICK = [4, 6, 9];
@@ -44,13 +43,12 @@ export class Storm {
   burst(stunned) {
     const g = this.g, van = g.van, now = g.t, short = g.throwMax < 2; this.lv = now - this.at < 6.5 ? Math.min(3, this.lv + 1) : 1; this.at = now; this.t = 0; const i = this.lv - 1; this.n++;
     const total = COUNT[this.tier] * MORE[i] * (short ? 0.45 : 1); this.left = total * 0.58; this.pop = 0.08; this.pour = POUR[i] * (short ? 0.5 : 1); this.lampS = van.s - 6; this._spray(total * 0.42, 1.12 + i * 0.12); // 头一下先炸出来四成
-    for (let k = 0, n = this.tier ? BRICK[i] : 4; k < n; k++) { g.bodies.add(g.cash, van.s - van.hl - 0.3, van.x + (Math.random() - 0.5), 1.4 + van.h, { vs: van.v * (0.45 + Math.random() * 0.35), vx: (k & 1 ? 1 : -1) * (2 + Math.random() * 8), vy: 5 + Math.random() * 6, spin: 13, life: 2.6, lift: 0.08, onstep: this.crack }); } // 粒子
+    for (let k = 0, n = this.tier ? BRICK[i] : 4; k < n; k++) { g.bodies.add(g.cash, van.s - van.hl - 0.3, van.x + (this.rng() - 0.5), 1.4 + van.h, { vs: van.v * (0.45 + this.rng() * 0.35), vx: (k & 1 ? 1 : -1) * (2 + this.rng() * 8), vy: 5 + this.rng() * 6, spin: 13, life: 2.6, lift: 0.08, onstep: this.crack }); } // 粒子
     g.fx.emit('dust', van.s - van.hl - 0.3, van.x, 1.3 + van.h, 9, { drag: 0.7, speed: 7, up: 2, size: 0.7, color: '#fff3d8', life: 0.5 }); g.fx.emit('coin', van.s - van.hl, van.x, 1.4 + van.h, 8 + i * 8, { drag: 0.72, speed: 7, up: 7 }); g.fx.emit('star', van.s - van.hl, van.x, 1.5 + van.h, 7, { drag: 0.95, speed: 7, up: 3, size: 0.4 }); if (i) g.fx.emit('confetti', van.s - van.hl, van.x, 1.6 + van.h, 24 * i, { drag: 0.8, speed: 9, up: 9, life: 2.4 });
     van.susV += 2.4; van.jvp += 0.95 + i * 0.25; g.engine.shake(0.24 + i * 0.1); g.cam.punch(5 + i * 2); g.engine.pulse?.('flash', 0.1 + i * 0.05);
     const folk = this.people.start(this.lv, g.crowd); if (stunned) this._cops(); this.cue = 0; this.folk = folk;
-    const E = g.engine, o = E.project(g.track.pos(van.s - 3, van.x, 0.6 + van.h, _p), g.camera, (this._o ||= {})), size = (E.w > 700 ? 1.4 : 1.2) + i * 0.2, row = g.vanAt().y + (E.h < 480 ? 6 : 30); // 拟声字就蹦在喷钱的地方。row：车顶那几行飘字的底边（floats.js 的 _place），它往上飘一个多字高也不许压着
-    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'TOTAL CHAOS!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], [fit, half] = shout(say, size, E.w);
-    g.ui.float(clamp(o.x, Math.max(half, E.w * 0.3), Math.min(E.w - half, E.w * 0.7)), clamp(Math.max(o.y, row + 27 * size * 1.75), E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.7)), say, 'gold', fit); return folk;
+    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'TOTAL CHAOS!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i];
+    g.pops.say(say, 'gold'); return folk;
   }
   // ---------- 钞票 ----------
   _bill(s, x, y, vs, vx, vy, ride, dec, rest) { this.bills.fly(s, x, y, vs, vx, vy, ride, dec, (0.4 + this.rng() * 0.26) * (this.g.engine.portrait > 1.2 ? 1.18 + 0.35 * clamp((this.g.van.v - 48) / 18, 0, 1) : 1), rest); }
@@ -97,10 +95,10 @@ export class Storm {
       if (p.slip <= 0) { q.yaw = damp(q.yaw, 0, 7, dt); q.ox = damp(q.ox, 0, 6, dt); q.roll = damp(q.roll, 0, 7, dt); q.s = damp(q.s, p.s, 7, dt); q.y = 0; q.v = p.v; if (Math.abs(q.yaw) + Math.abs(q.ox) + Math.abs(q.s - p.s) < 0.05) q.on = false; continue; }
       const blind = q.t < q.hold && !q.bonk;
       if (blind) { // 蒙着眼睛踩错了油门：先一头窜上来，窜到镜头看得见的地方
-        const s1 = damp(q.s, van.s - van.hl - van.tail - p.hl - q.gap, 8, dt) + van.v * dt * 0.97; q.v = clamp((s1 - q.s) / dt, 8, van.v + 48); const k = clamp(q.t * 6, 0, 1); const lim = g.track.half(p.s) - 1.3, x = clamp(van.x + q.side * (2.9 + 0.7 * Math.sin(q.t * 9 + q.ph)), -lim, lim); q.ox = damp(q.ox, x - p.x, 7, dt); q.yaw = Math.cos(q.t * 9 + q.ph) * 0.3 * k; q.roll = Math.sin(q.t * 9 + q.ph) * 0.07; if (Math.random() < dt * 26) g.fx.emit('smoke', q.s - 1.7, p.x + q.ox, 0.2, 1, { drag: 0.4, size: 0.7, up: 0.6, color: '#eadfd0' }); } // 粒子
+        const s1 = damp(q.s, van.s - van.hl - van.tail - p.hl - q.gap, 8, dt) + van.v * dt * 0.97; q.v = clamp((s1 - q.s) / dt, 8, van.v + 48); const k = clamp(q.t * 6, 0, 1); const lim = g.track.half(p.s) - 1.3, x = clamp(van.x + q.side * (2.9 + 0.7 * Math.sin(q.t * 9 + q.ph)), -lim, lim); q.ox = damp(q.ox, x - p.x, 7, dt); q.yaw = Math.cos(q.t * 9 + q.ph) * 0.3 * k; q.roll = Math.sin(q.t * 9 + q.ph) * 0.07; if (this.rng() < dt * 26) g.fx.emit('smoke', q.s - 1.7, p.x + q.ox, 0.2, 1, { drag: 0.4, size: 0.7, up: 0.6, color: '#eadfd0' }); } // 粒子
       else { // 一脚刹死：车头甩过去，轮胎冒白烟
         if (!q.sc) { q.sc = true; g.audio.play('screech', { vol: 0.6, rate: 1.15 + this.rng() * 0.2, pan: clamp((p.x - van.x) * 0.15, -0.6, 0.6) }); }
-        q.ox = damp(q.ox, clamp(van.x + q.side * 0.7, 1.3 - g.track.half(p.s), g.track.half(p.s) - 1.3) - p.x, q.bonk ? 0 : 5.5, dt); q.v = Math.max(2.4, q.v - (q.t < q.hold + 0.5 ? 9 : 36) * dt); q.yaw = damp(q.yaw, q.dir * q.turn, 4.6, dt); q.yaw += q.w * dt; q.w *= Math.exp(-3 * dt); q.turn += Math.abs(q.w) * dt * 0.6; q.roll = damp(q.roll, -q.dir * clamp(q.v * 0.006, 0, 0.16), 7, dt); if (q.v > 5 && Math.random() < dt * 60) g.fx.emit('smoke', q.s + (Math.random() - 0.5) * 3, p.x + q.ox + (Math.random() - 0.5) * 1.6, 0.25, 1, { drag: 0.12, size: 1.1, up: 0.9, life: 1.1, color: '#f2e9dc' }); // 粒子
+        q.ox = damp(q.ox, clamp(van.x + q.side * 0.7, 1.3 - g.track.half(p.s), g.track.half(p.s) - 1.3) - p.x, q.bonk ? 0 : 5.5, dt); q.v = Math.max(2.4, q.v - (q.t < q.hold + 0.5 ? 9 : 36) * dt); q.yaw = damp(q.yaw, q.dir * q.turn, 4.6, dt); q.yaw += q.w * dt; q.w *= Math.exp(-3 * dt); q.turn += Math.abs(q.w) * dt * 0.6; q.roll = damp(q.roll, -q.dir * clamp(q.v * 0.006, 0, 0.16), 7, dt); if (q.v > 5 && this.rng() < dt * 60) g.fx.emit('smoke', q.s + (this.rng() - 0.5) * 3, p.x + q.ox + (this.rng() - 0.5) * 1.6, 0.25, 1, { drag: 0.12, size: 1.1, up: 0.9, life: 1.1, color: '#f2e9dc' }); // 粒子
       }
       q.s = Math.max(p.s, q.s + q.v * dt); q.vy -= 20 * dt; q.y = Math.max(0, q.y + q.vy * dt); if (!q.y && q.vy < 0) q.vy = 0;
       if (q.s > cap - p.hl - 1.1) { q.s = Math.max(p.s, cap - p.hl - 1.1); q.v = Math.min(q.v, van.v); }

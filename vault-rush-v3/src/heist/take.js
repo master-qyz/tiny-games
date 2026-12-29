@@ -6,7 +6,8 @@ import { itemValue, lockTake } from '../game/price.js';
 
 export class Take {
   constructor(S) {
-    this.S = S; this.no = 0; this.f = { over: null, ticker: false, belled: false, quiet: 0, ghost: false, loupe: false, cheer: false };
+    this.S = S; this.no = 0; this.returning = new WeakSet(); // 撞掉的货已经记过拿取，谁捡回都不再记
+    this.f = { over: null, ticker: false, belled: false, quiet: 0, ghost: false, loupe: false, cheer: false };
     this.t = {}; // 问价用的假货，一种一件，反复用
   }
   /** 货还在原位：先建对象，不锁价（地上的钱袋进场就要有对象）。src = { kind, how, room, x, z, wall?, q?, n?, slots?, v?, seed? } */
@@ -16,7 +17,7 @@ export class Take {
   /** 拿到手：建对象并锁价 */
   make(type, src, by = 'me') { return this.lock(this.lay(type, src, by), by); }
   /** 到手里、背上以后喊一声 */
-  got(it, by = it.by) { const S = this.S, r = S.run; if (S.alarm && by === 'me') r.afterBell++; S.bus.emit('took', it, by); }
+  got(it, by = it.by) { if (this.returning.delete(it)) return; const S = this.S, r = S.run; if (S.alarm && by === 'me') r.afterBell++; S.bus.emit('took', it, by); }
 
   /** 此刻的加价因素。插件在 price 钩子里往里填；HUD 的“现在拿 ×1.4”读的也是它 */
   now() { const f = this.f, S = this.S, r = S.run; f.over = S.out ? r.overT : null; f.belled = S.alarm; f.ticker = !!r.kit.has.ticker; f.quiet = S.quiet; f.ghost = f.loupe = f.cheer = false; S.mods.call('price', f); return f; }

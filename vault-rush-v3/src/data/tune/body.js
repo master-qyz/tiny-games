@@ -58,3 +58,10 @@ export const BUMPED = {
 export const BUMPCUT = { stand: .3, planter: .16, pillar: .1, security: .14, meeting: .42, rsofa: 1.25, table: .5, dining: .55, barrel: .38, stopbtn: .32, roll: .14, inkvat: .5, drum: .33, bollard: .24, netpile: .5, lamp: .16, plant: .25, wardrobe: .1, crates: .12, armchair: .06, nap: .06, sofa: .06, sculpture: .2, armor: .15, plinth: .1, tower: .12, trophy: .12, cooler: .06, crate: .06, barrier: .12, rope: .1, cage: .05, screen: .06, panel: .08, trolley: .08, cart: .08, nook: .16 };
 /** 画出来比碰撞盒小的那一面收进来几米：[左, 右, 后, 前]，按家具自己的朝向 */
 export const BUMPTRIM = { crates: [0, 0, 0, .1], board: [0, 0, 0, .1] };
+
+// 撞掉的货：按满速冲刺的正面分量判定，抱着重物时用负重后的速度。背包同时限制件数和占格，few 件起至少掉一件。
+export const SPILL = {
+  front: .78, hard: .76, first: .93, heavy: .86, shove: 1.08, gap: 4, easyGap: 8, share: .15, few: 3, max: 4, strap: .65,
+  step: .38, reach: 1.23, near: 1.04, far: 1.74, fan: .64, spread: .46, turns: 16, margin: .32, door: 1.42,
+  fly: .56, stagger: .035, hop: .2, lift: 1.34, arc: 1.36, bounce: .13, roll: .34, coins: 4, big: .8, wiggle: .36, wave: 26, tilt: .4, catch: .64, word: .77,
+};

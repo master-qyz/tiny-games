@@ -5,6 +5,8 @@ import { DOOR } from '../../data/tune/rooms.js';
 import { clamp, wrapAngle } from '../../core/util.js';
 import { L } from '../../i18n.js';
 import { moveAgent } from '../guards.js';
+import { spill } from '../spill.js';
+import { SPILL } from '../../data/tune.js';
 import { THICK } from './doors.js';
 
 const K = DOOR.kick, _v = new THREE.Vector3(), _o = { x: 0, z: 0 }, OUT = new Set(['patrol', 'sleep', 'nap', 'gone', 'stretch', 'post', 'enter']), FALL = 0.32; // OUT 没在追人的；FALL 门板倒下要几秒
@@ -36,7 +38,7 @@ export class Kick {
   /** 门洞里站着谁、搁着什么 */
   _blocked(D) {
     const S = this.S, on = (o, r) => { const [u, v] = this._uv(D, o.x, o.z); return Math.abs(u) < THICK + r && v < D.w / 2 + r; };
-    return S.guards.list.some((g) => on(g, 0.4)) || S.crew.list.some((w) => !w.in && on(w, 0.36)) || S.people.list.some((p) => on(p, 0.32)) || S.items.loose.some((l) => l.y < 1.2 && on(l, l.r ?? 0.3)) || S.heavy.list.some((p) => !p.loaded && on(p, p.r ?? 0.8));
+    return S.guards.list.some((g) => on(g, 0.4)) || S.crew.list.some((w) => !w.in && on(w, 0.36)) || S.people.list.some((p) => on(p, 0.32)) || S.items.loose.some((l) => !l.spill && l.y < 1.2 && on(l, l.r ?? 0.3)) || S.heavy.list.some((p) => !p.loaded && on(p, p.r ?? 0.8));
   }
   /** 门的另一边有没有醒着的保安，沿路不远了 */
   _chased(D, side) { const S = this.S, F = S.guards.field; return !!F && S.guards.list.some((g) => g.stun <= 0 && !OUT.has(g.state) && this._uv(D, g.x, g.z)[0] * side < 0 && S.grid.dist(F, g.x, g.z) < K.guard); }
@@ -54,7 +56,9 @@ export class Kick {
   }
   /** 门倒了：碰撞撤掉，外面的人冲进来 */
   burst(D) {
-    const S = this.S; D.solid.on = false; D.tight = false; D.t = 0; for (const d of D.ds) d.state = 'broken'; S.refreshPaths(); this._loose(D); S.audio.play('doorbang', { vol: 0.8 }); S.audio.play('clank'); S.engine.shake(0.4); S.fx.emit('dust', _v.set(D.x, 0.5, D.z), 22, { speed: 4, up: 2 }); S.bus.emit('door:open', { id: D.id, room: D.rooms[0].id, how: 'broken' });
+    const S = this.S, p = S.player.pos, [u, v] = this._uv(D, p.x, p.z); D.solid.on = false;
+    if (D.drop && u * D.out <= 0 && Math.abs(u) < SPILL.door && v < D.w / 2) spill(S.carry, -D.nx * D.out, -D.nz * D.out, 1);
+    D.tight = false; D.t = 0; for (const d of D.ds) d.state = 'broken'; S.refreshPaths(); this._loose(D); S.audio.play('doorbang', { vol: 0.8 }); S.audio.play('clank'); S.engine.shake(0.4); S.fx.emit('dust', _v.set(D.x, 0.5, D.z), 22, { speed: 4, up: 2 }); S.bus.emit('door:open', { id: D.id, room: D.rooms[0].id, how: 'broken' });
   }
   _loose(D) { for (const g of this.S.guards.list) if (g.ram === D) { g.ram = null; if (g.state === 'ram') { g.state = 'chase'; g.think = 0; } } }
   _fall(D, dt) { D.t += dt; const u = clamp(D.t / FALL, 0, 1); if (D.drop) D.drop(u * u); else { D.k = u; D.set(u); } return u >= 1; } // 圆门扇太重倒不下来，被顶得整扇甩开

@@ -8,7 +8,7 @@ import { CELL } from '../art/facade.js';
 import { D } from '../art/detail.js';
 import { clamp, damp, makeRng, smooth } from '../core/util.js';
 import { L } from '../i18n.js';
-import { lightPool, arrowBoard } from './setpieces.js';
+import { lightPool } from './setpieces.js';
 import { Finale } from './finaleBase.js';
 import { HomeFinale } from './finaleHome.js';
 
@@ -17,7 +17,7 @@ const mesh = (fn, opt) => { const k = new Kit(); fn(k); return k.mesh(opt); };
 // ============================================================ 车库
 export class GarageFinale extends Finale {
   constructor(g) {
-    super(g);
+    super(g); this.bitsRng = makeRng(g.run.seed);
     this.sd = this.roof = g.plan.total - 10;     // 门的位置；roof 往后都在屋里（雨不下进来）
     this.trig = this.sd - 236;
     this.H = 4.4; this.h = this.H; this.dw = 3.7; // 半门宽
@@ -83,7 +83,7 @@ export class GarageFinale extends Finale {
         if (this.h >= 2.3) { g.stunt(L('压线入库', 'Under the wire'), 2.5, 0); g.audio.play('whoosh'); this.slam = 14; g.win(L('甩掉了！', 'Lost them!'), L('车库门在警车鼻子前关上', 'The door shuts right on their bumpers'), { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 }); }
         else { // 撞开卷帘门：门越低伤得越重
           const k = clamp((2.3 - this.h) / 1.7, 0.2, 1); van.v *= 0.55; this.torn = true;
-          for (let i = 0; i < 10; i++) g.bodies.add(g.dyn.get('bit_door'), this.sd, (Math.random() - 0.5) * 6, 1 + Math.random() * 2, { vs: van.v * (0.6 + Math.random()), vx: (Math.random() - 0.5) * 10, vy: 5, spin: 9 }); // 粒子
+          for (let i = 0; i < 10; i++) g.bodies.add(g.dyn.get('bit_door'), this.sd, (this.bitsRng() - 0.5) * 6, 1 + this.bitsRng() * 2, { vs: van.v * (0.6 + this.bitsRng()), vx: (this.bitsRng() - 0.5) * 10, vy: 5, spin: 9 }); // 粒子
           this.door.visible = false;
           g.crash({ dmg: 14 + 40 * k, loss: 0.03 + 0.08 * k, shake: 1, at: [this.sd, van.x, 1.5], side: 1, heavy: true, what: 'door' });
           if (van.hp > 0) g.win(L('撞门而入！', 'Right through the door!'), L('卷帘门报销了，人还在', 'The door is toast. You are fine'), { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 });
@@ -106,7 +106,7 @@ export class GarageFinale extends Finale {
 // ============================================================ 火车道口
 export class TrainFinale extends Finale {
   constructor(g) {
-    super(g);
+    super(g); this.bitsRng = makeRng(g.run.seed);
     this.sc = g.plan.total - 150; this.trig = this.sc - 400; this.side = g.rng.chance(0.5) ? 1 : -1; // 火车从哪侧来
     const T = g.track, w = g.R.half;
     // 铁路走廊：两侧楼房让开（见 dress.js 的 rail），碎石路基、枕木、铁轨一直通到砖砌的桥洞口；路面上嵌木枕板
@@ -150,12 +150,13 @@ export class TrainFinale extends Finale {
       const ramp = (w0, w1, y, c, x = 0) => k.add(hexa([[x - w0, -0.1, z0 - 0.5], [x + w0, -0.1, z0 - 0.5], [x - w1, y, z0], [x + w1, y, z0], [x - w0, -0.1, -z0 + 0.7], [x + w0, -0.1, -z0 + 0.7], [x - w1, rh + y, -z0], [x + w1, rh + y, -z0]], 0), c, 'matte');
       ramp(rw + 1.5, rw + 0.1, -0.14, '#b5794a'); ramp(rw + 2.3, rw + 1.1, -1.5, '#9a6a44');
       for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; k.add(box(rw * 2, 0.1, e - 0.05, 0.015), ['#c79257', '#b98048', '#d3a066'][(i * 5) % 3], 'satin', { y: rh * t - 0.05, z: z0 + rl * t, rx: a, ry: (i % 3 - 1) * 0.006 }); }
-      for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9; k.add(box(0.26, 0.16, Math.hypot(rl, rh) / 9, 0), i & 1 ? '#2f2624' : '#ffc23d', 'satin', { x: s * (rw - 0.14), y: rh * t + 0.03, z: z0 + rl * t, rx: a }); } for (const t of [0.35, 0.68, 0.97]) k.add(box(0.2, rh * t + 0.3, 0.2, 0.02), '#7a4e30', 'satin', { x: s * (rw + 0.08), y: (rh * t) / 2 - 0.15, z: z0 + rl * t }); }
+      for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9; k.add(box(0.26, 0.16, Math.hypot(rl, rh) / 9, 0), i & 1 ? '#2f2624' : '#b566ff', i & 1 ? 'satin' : 'lit', { x: s * (rw - 0.14), y: rh * t + 0.03, z: z0 + rl * t, rx: a }); } for (const t of [0.35, 0.68, 0.97]) k.add(box(0.2, rh * t + 0.3, 0.2, 0.02), '#7a4e30', 'satin', { x: s * (rw + 0.08), y: (rh * t) / 2 - 0.15, z: z0 + rl * t }); }
+      for (const t of [.25, .5, .75]) k.at({ y: rh * t + .02, z: z0 + rl * t, rx: a }, () => { for (const s of [-1, 1]) k.add(box(1.5, .02, .25, 0), '#b566ff', 'lit', { x: s * .62, ry: s * .5 }); });
       for (let i = 0; i < 18; i++) { const z = z0 + (i + 0.5) * (rl / 18), s = i & 1 ? 1 : -1; k.add(new THREE.IcosahedronGeometry(0.24 + ((i * 7) % 5) * 0.09, 0), ['#8a6040', '#b5794a', '#a87048'][i % 3], 'matte', { x: s * (rw + 1.5 + ((i * 3) % 4) * 0.16), y: 0.08, z, ry: i, rx: i * 2 }); }
       k.add(box(rw * 2 + 0.3, 0.5, 0.12, 0.02), '#ef4a2a', 'satin', { y: rh - 0.42, z: -z0 + 0.12 });
     }, { '#b5794a': D.gravel, '#9a6a44': D.gravel, '#8a6040': D.rock, '#a87048': D.rock, '#c79257': D.wood, '#b98048': D.wood, '#d3a066': D.wood });
     mound.position.set(-this.rx, 0, this.r0 + this.rl / 2 - this.sc); this.root.add(mound);
-    const ab = arrowBoard(this.rx > 0 ? 1 : -1); ab.position.set(-(this.rx + Math.sign(this.rx) * (this.rw + 1.6)), 0, this.r0 - this.sc); this.root.add(ab);
+
     T.place(this.root, this.sc, 0, 0, 0);
   }
   begin() {
@@ -201,7 +202,7 @@ export class TrainFinale extends Finale {
     // 起落杆一撞就断
     if (!this.snap && dist < 5.6 + van.hl && dist > 0 && down > 0.5 && van.h < 1.4) {
       this.snap = true; for (const [a] of this.arms) { a.visible = false; a.userData.gone = true; }
-      for (let i = 0; i < 8; i++) g.bodies.add(g.dyn.get('bit_arm'), this.sc - 5.4, van.x + (Math.random() - 0.5) * 4, 1.1, { vs: van.v * (0.7 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 12, vy: 6, spin: 10 }); // 粒子
+      for (let i = 0; i < 8; i++) g.bodies.add(g.dyn.get('bit_arm'), this.sc - 5.4, van.x + (this.bitsRng() - 0.5) * 4, 1.1, { vs: van.v * (0.7 + this.bitsRng() * 0.6), vx: (this.bitsRng() - 0.5) * 12, vy: 6, spin: 10 }); // 粒子
       g.crash({ dmg: 2, loss: 0, shake: 0.25, at: [this.sc - 5, van.x, 1], side: 1, light: true, what: 'prop' });
     }
     if (van.s + van.hl > this.sc - 1.7 && van.s - van.hl < this.sc + 1.7) {
@@ -220,7 +221,7 @@ export class TrainFinale extends Finale {
 // ============================================================ 吊桥
 export class BridgeFinale extends Finale {
   constructor(g) {
-    super(g);
+    super(g); this.bitsRng = makeRng(g.run.seed);
     const T = g.track, w = g.R.half;
     this.h1 = g.plan.total - 240; this.h2 = this.h1 + 120; this.leaf = 37; this.trig = this.h1 - 380;
     this.lip = this.h1 + this.leaf; this.far = this.h2 - this.leaf; this.gap = this.far - this.lip;
@@ -287,7 +288,7 @@ export class BridgeFinale extends Finale {
       this.res = r >= 1 ? 'clear' : r >= 0.93 ? 'edge' : 'fall';
       if (this.res === 'fall') { van.air = true; van.vy = van.v * this.A * this.k * 0.8; } else { van.air = true; van.airT = 0; van.vy = van.v * this.A * this.k * (r < 1 ? 1 / (r * r) : 1) + (this.res === 'edge' ? 0.2 : 0.9); g.guard = true; }
       g.slow(0.3, this.res === 'fall' ? 1.0 : 2.1); g.cam.set('side', { side: 1, ds: 7, dx: 11, y: 0.4 });
-      g.audio.play('jump'); g.ui.banner(this.res === 'fall' ? L('不够快……', 'Too slow...') : L('飞——！', 'Airborne!'), '', this.res === 'fall' ? 'bad' : 'gold', 1500);
+      g.audio.play('jump'); g.pops.say(this.res === 'fall' ? L('不够快……', 'Too slow...') : L('飞——！', 'Airborne!'), this.res === 'fall' ? 'bad' : 'gold');
     }
     if (this.jumped && !this.done) {
       if (this.res === 'fall' && !this.slammed && van.s + van.hl > this.far) { // 一头撞在对岸桥面断口上

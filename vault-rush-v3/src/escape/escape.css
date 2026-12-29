@@ -55,7 +55,7 @@
 .eh-warn .sg { position: relative; z-index: 1; width: 56px; height: 56px; display: grid; place-items: center; } .eh-warn .sg::before { content: ''; position: absolute; inset: 7px; rotate: 45deg; border-radius: 8px; background: linear-gradient(135deg, #ffe08a, #ffb928); box-shadow: 0 0 0 2.500px #33160c, 0 0 0 5px #ffc94e; } .eh-warn .ic { position: relative; width: 28px; height: 28px; color: #c62d10; } .eh .d-left { rotate: -90deg; } .eh .d-right { rotate: 90deg; }
 /* 不急的事：一行小字，不挡路 */
 .eh-note { display: flex; align-items: center; gap: 7px; padding: 5px 14px 6px 10px; border-radius: 8px; background: var(--lac); box-shadow: inset 0 0 0 1px var(--lac-hl), var(--sh-hud); color: #ffe9bf; font: 700 16px/1.25 var(--body); white-space: nowrap; } .eh-note .ic { width: 20px; height: 20px; color: #ff6a45; --i2: #ffe9bf; } .eh-note.good_nitro .ic { color: #0cc8ff; } .eh-note.good_repair .ic { color: #2fe45c; } .eh-note.good_ramp .ic { color: #b566ff; } .eh-note:is(.good_nitro, .good_repair, .good_ramp) .ic { width: 26px; height: 26px; --i2: #fff; }
-/* 车顶飘字：左右各一列，从下往上排 */
+/* 两侧飘字：左右各一列，从下往上排 */
 .eh-pop.l { transition: translate .12s; } .eh-pop { position: absolute; width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; } .eh-fl { font: 800 calc(27px * var(--s, 1))/1.12 var(--num); letter-spacing: .01em; white-space: nowrap; color: #ffd45e; -webkit-text-stroke: 4px #2a140e; paint-order: stroke fill; text-shadow: 0 3px 0 #2a140e; transition: opacity .22s; } .eh-fl.good { color: #a9ec97; } .eh-fl.nitro { color: #5fd6ff; } .eh-fl.repair { color: #63f083; } .eh-fl.bad { color: #ff8a68; } .eh-fl.info { color: var(--paper); } .eh-fl.out { opacity: 0; }
 /* 侧撞：屏幕边缘两道人字箭头往里推 */
 .eh-edge { position: absolute; top: 22%; bottom: 20%; width: 118px; opacity: 0; color: #fff3d6; display: grid; align-items: center; } .eh-edge > div { display: flex; } .eh-edge.l { left: 0; background: radial-gradient(ellipse 100% 50% at 0 50%, rgba(239, 62, 30, .95), rgba(239, 62, 30, .5) 44%, transparent 72%); justify-items: start; } .eh-edge.r { right: 0; background: radial-gradient(ellipse 100% 50% at 100% 50%, rgba(239, 62, 30, .95), rgba(239, 62, 30, .5) 44%, transparent 72%); justify-items: end; } .eh-edge.r > div { transform: scaleX(-1); } .eh-edge .ic { width: 34px; height: 56px; margin-left: 6px; } .eh-edge .ic + .ic { margin-left: -8px; opacity: .6; }
@@ -79,7 +79,6 @@
 .eh-call:not([hidden]) ~ .eh-tip, .eh-note:not([hidden]) ~ .eh-tip, .eh-warn:not([hidden]) ~ .eh-tip, .eh-stack:has(> .eh-call:not([hidden])) > .eh-fin { display: none; }
 .eh.cine .eh-edge, .eh.cine .eh-stack, .eh.over .eh-edge, .eh.over .eh-stack, .eh.over .eh-dash, .eh.over .eh-keys, .eh.over .eh-fin, .eh.over .eh-warn, .eh.over .eh-tip, .eh.over .eh-mid, .eh.over .eh-pause { opacity: 0 !important; transition: opacity .3s; }
 .eh.over :is(.eh-stack, .eh-fin, .eh-combo) { opacity: 0 !important; transition: none; } /* 大横幅就盖在这几块的位置上：说收就收，慢慢淡的话两层字会叠一下 */
-@media (min-width: 641px) and (min-height: 461px) { .eh-stack:has(.eh-call:not([hidden]), > :not([hidden]) ~ :not([hidden])) ~ .eh-combo { top: max(33%, 298px); } } /* 字条占着原位时，连击字往下让 */
 
 @media (max-height: 800px) and (min-height: 461px) { .ds-arc { transform: scale(.87); } } /* 笔记本屏幕：别压住车尾 */
 
@@ -116,7 +115,7 @@
   .eh-stack:has(> .eh-warn:not([hidden])) > .eh-lock { visibility: visible; } /* 竖屏排在横幅下面，不撞 */
   .eh-lock { position: static; display: flex; align-items: center; gap: 8px; width: 190px; padding: 3px 10px; border-radius: 8px; } .eh-lock span { font-size: var(--fs-1); } .eh-lock span i { display: none; } .eh-lock .ebar { flex: 1; height: 8px; margin: 0; } .eh-fin.k-train, .eh-fin.k-bridge { width: min(330px, 94vw); } .eh-fin .bd { padding: 7px 13px; }
   .eh-call { max-width: 94vw; } .eh-call > div { display: grid; gap: 1px; text-align: center; white-space: normal; }
-  .eh-combo { top: calc(272px + var(--st)); font-size: min(calc(27px * var(--k, 1)), 9.6vw); } .eh-bust { top: 44%; } .eh-stack:has(> :not([hidden]) ~ :not([hidden])) ~ .eh-combo { top: calc(305px + var(--st)); } .eh-edge { width: 62px; top: 38%; bottom: 34%; } .eh-edge .ic { width: 22px; height: 38px; margin-left: 3px; }
+  .eh-combo { top: calc(272px + var(--st)); font-size: min(calc(27px * var(--k, 1)), 9.6vw); } .eh-bust { top: 44%; } .eh-edge { width: 62px; top: 38%; bottom: 34%; } .eh-edge .ic { width: 22px; height: 38px; margin-left: 3px; }
 }
 /* 平板与大显示器：离眼睛有一臂远，顶栏与提示放大一档 */
 @media (pointer: coarse) and (min-width: 761px) and (min-height: 700px), (min-width: 1600px) and (min-height: 860px) {
@@ -124,3 +123,53 @@
   .eh-mirror { top: calc(84px + var(--st)); } .eh-stack { top: calc(180px + var(--st)); } .eh-tip { font-size: 20px; padding: 11px 22px 13px; } .eh-warn { font-size: 30px; } .eh-call b { font-size: 42px; } .eh-call span { font-size: 18px; } .eh-lock span { font-size: 16px; } .eh-fin .ln { font-size: 16px; } .eh-fin small { font-size: 16px; } .eh-bust .hw { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .eh *, .eh *::before, .eh *::after { animation: none !important; } }
+
+/* 追逐时给前路留空。后视镜贴着进度条，左边报路况，右边报擦车，飘字在两侧。 */
+.eh .eh-mid { display: flex; align-items: center; gap: 10px; padding-top: 6px; }
+.eh .eh-prog { flex: 1; } .eh .eh-dist { margin: 0; font-size: 12px; } .eh .eh-dist b { font-size: 17px; }
+.eh .eh-mirror { top: calc(46px + var(--st)); width: min(32vw, 34vh); height: min(7.6vw, 8vh); margin: 0; translate: -50% 0; }
+.eh:not(.over) .eh-stack { top: calc(min(10.6vh, 72px) + var(--st)); left: calc(17px + var(--sl)); right: auto; width: 30vw; justify-items: start; gap: 3px; }
+.eh .eh-stack > :is(.eh-warn,.eh-call,.eh-note,.eh-tip) { margin: 0; grid-area: 1 / 1; justify-self: start; max-width: 100%; white-space: normal; text-wrap: balance; line-height: 1.15; }
+.eh .eh-stack .eh-warn { font-size: 16px; } .eh .eh-warn > b { margin-left: -9px; padding: 4px 10px 4px 16px; }
+.eh .eh-warn .sg { width: 27px; height: 27px; flex: none; } .eh .eh-warn .sg::before { inset: 3px; border-radius: 4px; box-shadow: 0 0 0 2px #33160c; } .eh .eh-warn .ic { width: 16px; height: 16px; }
+.eh .eh-stack .eh-call { padding: 4px 15px; background: #ac301a; border-radius: 7px; transform: none; }
+.eh .eh-call::before { display: none; } .eh .eh-stack .eh-call:has(> .ic:not([hidden])) { padding-inline: 26px; } .eh .eh-call b { font-size: 16px; } .eh .eh-call span { font-size: 12px; }
+.eh .eh-call > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eh .eh-call > .ic { width: 16px; height: 16px; left: 6px; margin-top: -8px; } .eh .eh-call.rt > .ic { right: 6px; left: auto; }
+.eh .eh-stack :is(.eh-note,.eh-tip) { font-size: 13px; padding: 5px 9px; } .eh .eh-note[class*="good_"] { white-space: nowrap; font-size: 12px; } .eh .eh-note[class*="good_"] .ic { display: none; }
+.eh .eh-lock { position: static; display: flex; gap: 5px; padding: 3px 7px; align-items: center; } .eh .eh-lock .ebar { width: 72px; height: 7px; }
+.eh .eh-stack:has(> :is(.eh-call,.eh-tip,.eh-warn,.eh-note):not([hidden])) > .eh-lock { position: fixed; top: 21vh; left: 8px; min-width: 0; width: 14vw; flex-wrap: wrap; }
+.eh .eh-stack ~ .eh-combo { top: calc(min(10.6vh, 72px) + var(--st)); left: auto; right: calc(18px + var(--sr)); transform: none; gap: 5px; font-size: 18px; -webkit-text-stroke-width: 3px; }
+.eh .eh-bust { top: auto; bottom: calc(10px + var(--sb)); left: calc(14px + var(--sl)); transform: none; width: min(29vw, 240px); padding: 6px 9px; } .eh .eh-bust > b { font-size: 19px; } .eh .eh-bust .hw { font-size: 13px; margin: 1px 0 6px; } .eh .eh-bust .ebar { height: 7px; }
+.eh .eh-fl { font-size: min(16px, 2vw); -webkit-text-stroke-width: 3px; text-shadow: 0 2px 0 #2a140e; width: max-content; max-width: 15vw; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.eh .eh-fl:is(.nitro,.repair) { font-size: 14px; }
+.eh .eh-edge { width: min(76px, 14vw); } .eh .eh-edge .ic { width: 20px; height: 34px; }
+.eh .eh-fin { position: fixed; bottom: calc(10px + var(--sb)); left: calc(14px + var(--sl)); transform-origin: left bottom; scale: .72; }
+.eh .eh-fin strong { font-size: 19px; padding: 4px 10px; } .eh:has(.eh-bust:not([hidden])) .eh-fin { display: none; }
+.eh .ds-arc { transform: scale(min(1, calc((16vh - 6px) / 160px))); }
+.eh .eh-keys { gap: 5px; bottom: calc(8px + var(--sb)); }
+#ui:has(.eh:not(.over)) .banner.gold:has(span) { top: calc(8.5vh + var(--st)); left: auto; right: calc(12px + var(--sr)); width: 27vw; padding: 5px 0; }
+#ui:has(.eh:not(.over)) .banner.gold:has(span) b { font-size: 17px; line-height: 1.1; } #ui:has(.eh:not(.over)) .banner.gold span { font-size: 12px; margin-top: 1px; }
+@media (max-height: 540px) {
+  .eh .eh-top { top: calc(4px + var(--st)); } .eh .eh-loot small, .eh .eh-dist { display: none; } .eh .eh-loot b { font-size: 26px; }
+  .eh .eh-mid { padding-top: 9px; } .eh .eh-mirror { top: auto; bottom: calc(13px + var(--sb)); left: 33%; width: 20vw; height: 4.8vw; }
+  .eh .eh-stack > :is(.eh-warn,.eh-call,.eh-note,.eh-tip) { font-size: 12px; padding-block: 2px; } .eh .eh-stack .eh-warn { font-size: 13px; }
+  .eh .eh-stack .eh-call b { font-size: 13px; } .eh .eh-stack ~ .eh-combo { font-size: 14px; right: 22vw; }
+  .eh .eh-fin { scale: .6; left: 6px; bottom: 4px; } .eh.fin-on .eh-mirror { visibility: hidden; }
+  .eh .eh-keys { display: flex; gap: 7px; } .eh .eh-key { font-size: 11px; flex-direction: column; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .eh .eh-loot small, .eh .eh-dist { display: none; } .eh .eh-loot b { font-size: 26px; } .eh .eh-stars .ic { width: 15px; height: 15px; }
+  .eh .eh-top { top: calc(5px + var(--st)); gap: 0; } .eh .eh-mid { padding: 0; margin-top: -8px; margin-right: 48px; }
+  .eh .eh-prog { transform: scaleY(.76); } .eh .eh-dash { top: calc(55px + var(--st)); }
+  .eh .ds-row { gap: 4px; } .eh .dr-sp { width: 78px; height: 30px; } .eh .dr-sp b { font-size: 23px; } .eh .dr-sp small { font-size: 10px; }
+  .eh .eh-mirror { top: auto; bottom: calc(18px + var(--sb)); width: 35vw; height: 8.5vw; }
+  .eh:not(.over) .eh-stack { top: calc(31px + var(--st)); left: 10px; width: calc(100vw - 70px); }
+  .eh:has(.eh-stack > :not([hidden])) .eh-mid { visibility: hidden; }
+  .eh .eh-stack .eh-call { padding-block: 2px; } .eh .eh-stack .eh-call b { font-size: 14px; }
+  .eh .eh-fin { scale: .68; left: 50%; translate: -50% 0; transform-origin: center bottom; } .eh.fin-on .eh-mirror { visibility: hidden; }
+  .eh .eh-stack ~ .eh-combo { top: auto; bottom: calc(12vh + var(--sb)); right: 50%; transform: translateX(50%); font-size: 14px; }
+  .eh .eh-bust { width: 60vw; left: 20vw; bottom: calc(5px + var(--sb)); } .eh .eh-fl { font-size: 12px; max-width: 15vw; }
+  #ui:has(.eh:not(.over)) .banner.gold:has(span) { top: auto; bottom: calc(9vh + var(--sb)); right: 10vw; width: 80vw; }
+  .eh .eh-lock { width: 135px; } .eh .eh-edge .ic { width: 15px; height: 25px; }
+}

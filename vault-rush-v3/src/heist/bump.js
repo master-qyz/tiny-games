@@ -4,7 +4,7 @@
 // 晃和亮走着色器（art/nudge.js），不多一次绘制；冲击环、掉出来的罐子各一批，撞的那一下才画。玩家每帧叫：tick → charge / touch / shove → look → pose。数字在 tune/body.js 的 BUMP*。
 import * as THREE from 'three';
 import './bump.css';
-import { BUMP, BUMPMAT, BUMPED, BUMPCUT, BUMPTRIM } from '../data/tune.js';
+import { BUMP, SPILL, BUMPMAT, BUMPED, BUMPCUT, BUMPTRIM } from '../data/tune.js';
 import { L } from '../i18n.js';
 import { clamp, damp, makeRng, smooth } from '../core/util.js';
 import { haptics } from '../core/haptics.js';
@@ -14,6 +14,7 @@ import { Sprites, SP } from '../art/fx.js';
 import { cachedGeo, cyl } from '../art/kit.js';
 import { toyInst } from '../art/materials.js';
 import { B } from '../art/characterKit.js';
+import { impact, spill } from './spill.js';
 import { Ropes } from './ropes.js';
 
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), OUT = { x: 0, z: 0, d: 0 }, HAS = new Set(SFX_NAMES), BIG = new Set(['stack', 'sack', 'art', 'relic', 'big']);
@@ -99,6 +100,11 @@ export class Bump {
   shove(dt, Q, mag) {
     this.holdK = damp(this.holdK, 0, 14, dt); const p = Q?.p, P = this.P; if (!p || p.loaded || P.held?.p !== p) return; const dx = p.vx - Q.vx, dz = p.vz - Q.vz, d = Math.hypot(dx, dz); if (d < 1.15) return;
     const G = this.S.grid, nx = dx / d, nz = dz / d; _v.set(p.x - nx * 0.12, 0, p.z - nz * 0.12); if (!G.resolve(_v, p.r + 0.04, { self: p.c }) || !G.hitObj) return; const fresh = this.since > 0.4; this.since = 0; if (fresh) this.knock(G.hitObj, G.hitX, G.hitZ, nx, nz, Math.max(d, 3), d, true);
+    // 整只保险柜在地牛上，重撞只松开把手，货留在碰撞点，重新抓住就能推。
+    const S = this.S, v = Math.hypot(Q.vx, Q.vz);
+    if (fresh && p.type === 'safe' && S.run.place.kind === 'bank' && !(S.carry.nextSpill > S.t) && v >= p.v * P.st.jackSpeed * SPILL.shove && -(nx * Q.vx + nz * Q.vz) >= v * SPILL.front) {
+      S.heavy.letGo(); this.reach = SPILL.catch; S.carry.nextSpill = S.t + (S.api.coach ? SPILL.easyGap : SPILL.gap);
+    }
   }
 
   // ---------------------------------------------------------------- 撞的那一下
@@ -111,7 +117,10 @@ export class Bump {
     this.sound(mat, (lv ? 0.95 : 0.55) * clamp(k, 0.3, 1), 0.94 + this.rng() * 0.12); if (lv === 2 && !graze) this.sound('gold', 0.4 * k); haptics.feel('knock', [0.35, 0.9, 1][lv] * k);
     _v.set(P.pos.x, 0.1, P.pos.z); S.fx.emit('dust', _v, Math.ceil(C.dust * k), { speed: 1 + lv, up: 0.5, size: 0.2, spread: 0.3 }); if (graze) return;
     _v.set(x, y, z); if (C.star && k > 0.5) S.fx.emit('star', _v, Math.round(C.star * k), { speed: 2.8, up: 2.2, size: 0.26 }); this._ring(x + nx * 0.08, 0.85, z + nz * 0.08, C.ring * (0.6 + 0.4 * k)); S.engine.shake(C.shake * k); if (lv) S.people?.flinch(x, z, 5);
-    if (lv === 1 && k > 0.6) this.dizzy = 0.95; if (drop) this._drop(drop, o, x, z, nx, nz, k, lv); if (C.size && (lv ? k > 0.5 : k > BUMP.fresh && !van && !BUMP.soft.includes(o.id))) /* 货架、展柜、运钞车是冲着它们去的，走着碰上不冒字 */ this._word(lv === 2 && !cart && mat !== 'glass' ? WORD.load : WORD[mat], mat, C.size * (0.8 + 0.2 * k));
+    const force = S.run.place.kind !== 'bank' || van || o.id === 'rope' || cart ? 0 : impact(P, vn, v0, !!S.api.coach);
+    if (S.run.place.kind === 'bank' && (h?.kind === 'art' || h?.kind === 'relic')) S.carry.bump(vn, force);
+    const lost = spill(S.carry, nx, nz, force);
+    if (lv === 1 && k > 0.6) this.dizzy = 0.95; if (drop) this._drop(drop, o, x, z, nx, nz, k, lv); if (!lost && C.size && (lv ? k > 0.5 : k > BUMP.fresh && !van && !BUMP.soft.includes(o.id))) /* 货架、展柜、运钞车是冲着它们去的，走着碰上不冒字 */ this._word(lv === 2 && !cart && mat !== 'glass' ? WORD.load : WORD[mat], mat, C.size * (0.8 + 0.2 * k));
   }
   _word(w, mat, size) { const S = this.S, P = this.P; if (this.t - this.wordT < BUMP.word) return; this.wordT = this.t; const r = this.r, b = r ? BUMP.lv[r.lv].back : 0; _v.set(P.pos.x + (r?.nx || 0) * b, 2.85, P.pos.z + (r?.nz || 0) * b); S.ui.fx?.querySelector?.('.pow')?.remove(); S.ui.floatAt(_v, S.camera, w + '!', 'pow.p-' + mat, size); }
   /** 各样东西自己的反应 */
@@ -151,6 +160,7 @@ export class Bump {
     const own = carry === 'none' && !P.busy && !(P.actionT > 0) && !(P.charge > 0);
     if (this.holdK > 0.25) { X.speed = 2.7; if (own) { X.pose = SHOVE; X.rate = 18; } }
     if (own) { if (this.trip > 0.12) { X.pose = TRIP; X.rate = 26; } if (r && !r.graze) { const x = r.t / BUMP.lv[r.lv].t; if (r.lv === 0 ? x < 0.5 : x < 0.8) { X.pose = r.lv === 0 ? BRACE : r.t < 0.1 ? SPLAT : REEL; X.rate = r.t < 0.1 ? 60 : 22; } } }
+    if (this.reach > 0 && !P.grab) { this.reach -= dt; const u = 1 - this.reach / SPILL.catch; if (own && u > .24) { X.pose = u < .48 ? TRIP : u < .74 ? SHOVE : BRACE; X.rate = 26; } }
     return X;
   }
   /** animate 之后再叠上去：压扁弹回、后仰、蹦一下、眼睛、晃脑袋 */

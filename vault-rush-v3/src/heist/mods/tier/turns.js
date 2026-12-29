@@ -53,7 +53,7 @@ export default class Turns {
   _busy(g) {
     const S = this.S, on = (o, r) => o.x > g.x0 - r && o.x < g.x1 + r && Math.abs(o.z - g.z) < HALF + r + 0.08, over = (pts) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a.z - g.z) * (b.z - g.z) <= 0 && a.z !== b.z) { const x = a.x + ((b.x - a.x) * (g.z - a.z)) / (b.z - a.z); if (x > g.x0 && x < g.x1) return true; } } return false; };
     if (on(S.player.pos, S.player.r)) return true; for (const o of S.guards.list) if (o.state !== 'gone' && on(o, 0.38)) return true; for (const p of S.people.list) if (on(p, 0.3)) return true; for (const w of S.crew?.list || []) if (!w.in && on(w, 0.36)) return true;
-    for (const p of S.heavy.list) if (!p.loaded && on(p, p.r)) return true; for (const l of S.items.loose) if (l.y < 1 && on(l, l.r)) return true;
+    for (const p of S.heavy.list) if (!p.loaded && on(p, p.r)) return true; for (const l of S.items.loose) if (!l.spill && l.y < 1 && on(l, l.r)) return true;
     for (const d of S.heavy.drag) if (on(d.s, 1.05) || over([d.s, ...d.path])) return true; const h = S.player.held; return h?.kind === 'hook' && over(h.path);
   }
   _shut(g) { const S = this.S; g.shut = true; g.wait = false; g.solid.on = true; this.n.shut++; S.refreshPaths(); this._sound(g, 'gaterise', 1); S.fx.emit('dust', _v.set(g.x, 0.1, g.z), 6, { speed: 1.4, up: 0.6 }); }

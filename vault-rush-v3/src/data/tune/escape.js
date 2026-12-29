@@ -44,11 +44,12 @@ export const CUE = {
   minute: 12, burst: 3, refill: 6, join: 3, note: 2, // 每分钟上限、最多连报几条、隔几秒补一个名额、同类合并秒数、小字过期秒数
   flow: { gap: 1, ribbon: 1.6, late: .5 },          // 警车和临时路况仍按原来的间隔进场
 };
-/** 车顶飘字（escape/floats.js）：life 一行亮几秒，join 几秒内的几笔掉钱合成一行，rows 一列最多几行 */
-export const FLOAT = { life: 1.25, join: .6, rows: 4 };
-/**
- * 路上的好东西怎么招呼人（escape/goods.js）：给多少在上面 ESCAPE 的 repair、nitro，这里只管看不看得见。时速 200 是每秒 38 米，提前两秒就是 76 米
- *   see 多少米开始冒出来、多少米全亮　px 牌子占屏幕高的几成 [近, 远]、最小几个像素　size 牌子最小最大几米　lift 牌子离地几米（高过车顶，不挡前车和路障）　tall 竖屏：按屏幕宽的几倍当高来算、离地几米
- *   ring 地上光圈半径几米　arrows 路面箭头最多几个，step 隔几米一个　pop 捡到那一下炸多少秒　tell 头一回见到：[最晚提前几秒说, 最早提前几秒说, 亮几秒]
- */
-export const GOOD = { see: [135, 100], px: [.084, .062, 32], size: [2.2, 8.5], lift: 3.1, tall: [1.25, 2.2], ring: 1.7, arrows: 4, step: 4.6, pop: .55, tell: [1.1, 3, 2.8] };
+/** 两侧飘字（escape/floats.js）：life 一行亮几秒，join 几秒内的几笔掉钱合成一行，rows 一列最多几行 */
+export const FLOAT = { life: 1.25, join: .6, rows: 4, bottom: .32 };
+// 道具和碰撞尺寸分开。宽高取老模型原尺寸，地光直径按放大后的宽度算。时间用秒。
+export const GOOD = {
+  width: { nitro: .7091, repair: .95 }, height: { nitro: 1.5, repair: .9479 }, scale: 1.22, see: 140, cap: 8,
+  lift: .36, bob: .09, wave: 2.6, turn: .83, sweep: 1.65, drift: 1.55, ground: 1.48, y: .055,
+  pop: .43, radius: 1.67, tail: .9, life: .8, burst: { n: 6, y: 2.16, drag: .94, speed: 4, up: 3, size: .23, life: .5 }, volume: .62, rate: 1.2,
+  slow: 12, tell: [1.1, 3, 1.7],
+};

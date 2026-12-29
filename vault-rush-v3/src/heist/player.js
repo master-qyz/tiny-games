@@ -132,7 +132,7 @@ export class Player {
     const hit = S.grid.resolve(this.pos, R) > 0; let vn = 0;
     if (hit) {
       const nx = S.grid.nx, nz = S.grid.nz; vn = this.vx * nx + this.vz * nz;
-      if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; if (vn < -2.6 && this.held?.kind === 'art') S.carry.bump(-vn, S.grid.hitTag); } // 画会磕掉成色；别的反应都在 bump.js
+      if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; if (vn < -2.6 && this.held?.kind === 'art' && S.run.place.kind !== 'bank') S.carry.bump(-vn); }
     }
     B.touch(dt, hit, -vn, v0, mx, mz, mag, sp);
     this.pos.y = 0;

@@ -7,6 +7,7 @@ import { lootMesh } from '../art/loot.js';
 import { ToyMaterial, toyMat, goldMat, cashMat } from '../art/materials.js';
 import { InstPool, pose } from './pool.js';
 import { rimOf } from './plan.js';
+import { tumble } from './spill.js';
 import { STEP } from './grid.js';
 
 const CAP = { cash: 620, gold: 420, coin: 48, bond: 40, watch: 40, ledger: 40, diamond: 40, jewel: 30, brick: 64, junk: 64 };
@@ -94,6 +95,7 @@ export class Items {
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const L = this.loose[i]; L.t += dt; if (L.hold > 0) L.hold -= dt;
       if (L.rest) continue;
+      if (L.spill && !L.hop) { tumble(this, L); continue; }
       if (L.hop) { const q = L.hop, k = Math.min(1, (q.t += dt / HOP)); L.x = lerp(q.x, q.tx, k); L.z = lerp(q.z, q.tz, k); L.y = Math.sin(k * Math.PI) * 1.5; if (k >= 1) { L.hop = null; L.y = 0; L.rest = true; S.itemBounce?.(L, 3); this._landed(L); } this.place(L.h, L.x, L.y, L.z, L.yaw); continue; }
       const n = Math.ceil((Math.hypot(L.vx, L.vz) * dt) / 0.2) || 1, h = dt / n;
       for (let s = 0; s < n && !L.gone; s++) {

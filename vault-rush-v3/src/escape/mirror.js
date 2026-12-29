@@ -48,18 +48,17 @@ export class Mirror {
     this._pop(clamp(g.storm.wow, 0, 1)); this.g.engine.setHole(this.rect); this._place(); this._aim(dt);
   }
   _measure() {
-    this.pk = 0; this.frame.style.scale = ''; if (this.frame.nextElementSibling) this.frame.nextElementSibling.style.translate = '';
+    this.pk = 0; this.frame.style.scale = '';
     const e = this.g.engine, a = boxOf(this.frame), b = boxOf(e.canvas); if (!a.width) return false;
     const R = (this.rect = { x: a.left - b.left + 3, y: a.top - b.top + 3, w: a.width - 6, h: a.height - 6 }); this.base = { ...R };
     this.cam.aspect = R.w / R.h;
     const pr = Math.min(e.renderer.getPixelRatio(), this.q === 'mid' ? 1.5 : 2), w = Math.min(640, Math.round(R.w * pr)); this.rt.setSize(w, Math.round((w * R.h) / R.w)); this.at = -1e9;
     return true;
   }
-  /** 撒钱那几秒镜子鼓大一圈，身后那场闹剧看得更清楚；底下的字条跟着往下让 */
+  /** 撒钱时只用顶栏剩下的高度放大镜子，两侧的提示留在原位。 */
   _pop(k) {
-    if (Math.abs(k - this.pk) < 0.004) return; this.pk = k; const B = this.base, R = this.rect, E = this.g.engine, z = 1 + k * clamp(Math.min((E.w - 14) / (B.w + 6) - 1, (E.h - 430) / 1000), 0, 0.36), next = this.frame.nextElementSibling; // 屏幕矮就少鼓，字条不能让到车身上去
-    this.frame.style.scale = z > 1.001 ? z.toFixed(4) : ''; if (next) { next.style.translate = z > 1.001 ? `0 ${((B.h + 6) * (z - 1)).toFixed(1)}px` : ''; next.style.setProperty('--pop', `${(((B.w + 6) * (z - 1)) / 2).toFixed(1)}px`); }
-    if ((this.combo ??= this.frame.parentElement?.querySelector('.eh-combo') || 0)) this.combo.style.translate = z > 1.001 ? `0 ${((B.h + 6) * (z - 1)).toFixed(1)}px` : ''; // “擦车 +$”挂在字条底下，跟着一起让，不然叠上去
+    if (Math.abs(k - this.pk) < 0.004) return; this.pk = k; const B = this.base, R = this.rect, E = this.g.engine, z = 1 + k * clamp((E.h / 6 - B.y - 3) / (B.h + 6) - 1, 0, 0.36);
+    this.frame.style.scale = z > 1.001 ? z.toFixed(4) : '';
     R.w = B.w * z; R.h = B.h * z; R.x = B.x - (R.w - B.w) / 2; R.y = B.y + 3 * (z - 1);
   }
   /** 像素矩形 → 镜头前 0.4 米处的矩形 */

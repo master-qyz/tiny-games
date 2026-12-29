@@ -1,7 +1,6 @@
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
-// 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，车顶的飘字归 floats.js。
+// 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，两侧的飘字归 floats.js。
 import { h, money, clamp } from '../core/util.js';
-import { boxOf } from '../core/screen.js';
 import { key, keyed } from '../core/keys.js';
 import { L } from '../i18n.js';
 import { icon } from '../ui/icons.js';
@@ -18,8 +17,8 @@ const raw = (html, c = '') => h('i.ic' + (c ? '.' + c : ''), { html });
 const STILL = !!matchMedia?.('(prefers-reduced-motion: reduce)').matches, POP = 'cubic-bezier(.2, 1.7, .4, 1)';
 const FX = {
   pop: [[{ scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1 }], 260, POP], sign: [[{ scale: 1 }, { scale: 1.2 }, { scale: 1 }], 260, 'ease-in-out', 3],
-  call: [[{ scale: 1.9, rotate: '6deg', opacity: 0 }, { scale: 0.96, rotate: '-1deg', opacity: 1, offset: 0.6 }, { scale: 1, rotate: '0deg' }], 340], combo: [[{ scale: 1.8, rotate: '-7deg', opacity: 0 }, { scale: 1, rotate: '-2deg', opacity: 1 }], 260, POP],
-  gust: [[{ scale: 1 }, { scale: 1.34 }, { scale: 1 }], 380, 'ease-in-out', 3], gain: [[{ scale: 1, filter: 'brightness(1)' }, { scale: 1.9, filter: 'brightness(1.7)', offset: 0.3 }, { scale: 1, filter: 'brightness(1)' }], 520],
+  call: [[{ scale: .94, opacity: 0 }, { scale: 1, opacity: 1 }], 200], combo: [[{ translate: '0 5px', opacity: 0 }, { translate: '0 0', opacity: 1 }], 200],
+  gust: [[{ scale: 1 }, { scale: 1.34 }, { scale: 1 }], 380, 'ease-in-out', 3], gain: [[{ filter: 'brightness(1)' }, { filter: 'brightness(2.2) drop-shadow(0 0 4px currentColor)', offset: .25 }, { filter: 'brightness(1)' }], 520],
   hit: [[{ scale: 1.26, translate: '5px 0', color: '#ff6a4a' }, { scale: 1.2, translate: '-5px 0', offset: 0.25 }, { scale: 1.1, translate: '4px 0', color: '#ff6a4a', offset: 0.55 }, { scale: 1, translate: '0 0' }], 440],
   ram: [[{ opacity: 1 }, { opacity: 0.25, offset: 0.16 }, { opacity: 1, offset: 0.3 }, { opacity: 0.25, offset: 0.46 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 800, 'linear'], ramL: [[{ translate: '-34px 0' }, { translate: '26px 0' }], 270, 'ease-out', 3], ramR: [[{ translate: '34px 0' }, { translate: '-26px 0' }], 270, 'ease-out', 3],
   vig: [[{ opacity: 0.75 }, { opacity: 0 }], 380], vigB: [[{ opacity: 1 }, { opacity: 0 }], 760], knock: [[{ translate: '0 0' }, { translate: '-6px 3px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }], 300, 'linear'],
@@ -81,13 +80,8 @@ export class Hud {
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
   hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
-  /** 提示位上眼下亮着的几条各占屏幕哪一块 [左, 右, 底]，路上的牌子绕着它们走（goods.js）。用 offset 量：字条正蹦着也量得准 */
-  strips() {
-    const S = this.stack, a = boxOf(this.el), b = boxOf(S), x = b.left - a.left, y = b.top - a.top;
-    return [...S.children].filter((e) => !e.hidden && e.offsetHeight).map((e) => [x + e.offsetLeft, x + e.offsetLeft + e.offsetWidth, y + e.offsetTop + e.offsetHeight]);
-  }
-  /** 捡到氮气、修车包：表上对应的那个小图标鼓一下，看得出加到哪儿去了 */
-  gain(kind) { for (const el of this.dash.pics[kind] || []) play(el, 'gain'); }
+  /** 弧形表和竖屏长条都只亮对应的读数。 */
+  gain(kind) { const d = this.dash; for (const el of kind === 'nitro' ? [d.niA, d.niB] : [d.hpA, d.hpB]) play(el, 'gain'); }
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车 ×${n}`, `Near miss ×${n}`) : L('擦车', 'Near miss')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
   setTip(nodes) { this.tip.hidden = !nodes; if (nodes) { this.tip.replaceChildren(...nodes); play(this.tip, 'pop'); } }

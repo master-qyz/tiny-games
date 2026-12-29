@@ -1,24 +1,25 @@
-// 路上的静态物：路障、锥桶、油桶、货摊、集装箱、落石、坡道、钉刺带、补给。撞上后变成翻滚的碎件。补给和坡道头上的牌子归 goods.js。
+// 路上的静态物：路障、锥桶、油桶、货摊、集装箱、落石、坡道、钉刺带、补给。撞上后变成翻滚的碎件。补给的光效归 goods.js。
 import { createBarricade, spikeStrip, ramp, cone, barrel } from '../art/vehicles.js';
 import { container } from '../art/city.js';
 import { crate } from '../art/props.js';
 import { moved, once, tint } from '../art/retint.js';
 import * as SP from './setpieces.js';
 import { Body, OBS } from './hull.js';
-import { GOODS, Goods } from './goods.js';
+import { GOOD } from '../data/tune.js';
+import { GOODS, Goods, finish } from './goods.js';
 
 export const RAMP = { w: 4.4, h: 1.55, l: 7.6 };
-/** 换几处颜色再用（几何只做一次，存着）。规矩见 goods.js：坏东西一律红黄，好东西用自己牌子的颜色 */
+/** 换几处颜色再用（几何只做一次，存着）。规矩见 goods.js：坏东西一律红黄，好东西用自己的颜色 */
 const paint = (o, L, fn) => { o.traverse((m) => { if (m.isMesh) m.geometry = once('road_' + m.name, m.geometry, (g) => (fn ? moved(tint(g, L), fn) : tint(g, L))); }); return o; };
-/** 路障本来是藏青条、蓝灯，远看跟氮气牌子一个颜色：换成红条、橙灯 */
-const redBarricade = () => paint(createBarricade(), [['#24508f', '#d8361c', 'gloss'], ['#1f5cff', '#ff8a14', 'warm', 0.995]]);
-/** 坡道上的黄箭头、黄边跟着牌子换成发亮的紫色 */
+/** 路障本来是藏青条、蓝灯，远看跟氮气瓶一个颜色：换成红条、橙灯 */
+const redBarricade = () => paint(createBarricade(), [['#24508f', '#d8361c', 'gloss'], ['#1f5cff', '#ff8a14', 'gloss', 0.995]]);
+/** 坡面漆紫箭头，两侧边条当灯带 */
 const goodRamp = () => paint(ramp(RAMP), [['#ffc23a', GOODS.ramp.color, 'lit']]);
 /**
- * 钉刺带本来是黑底米白细条，三十米外就融进路面，只剩黄牌在说有它：换成发亮的红底黄条，钉子高一截，前后铺到和碰撞一样宽（1.3 米）。
+ * 钉刺带本来是黑底米白细条，三十米外就融进路面，只剩黄牌在说有它：换成红底黄条，钉子高一截，前后铺到和碰撞一样宽（1.3 米）。
  * 贴着地的东西远了只剩一条线，所以两头的红墩子拔成七十厘米高的小桩：远远看见两根红桩夹着一条红的。算不算轧上照旧（宽没变，半长在 spawn 里写死）
  */
-const loudSpikes = () => paint(spikeStrip(6), [['#241a1a', '#e8301c', 'lit'], ['#fbecc9', '#ffc23a', 'lit'], ['#ffc23a', '#ffc23a', 'lit'], ['#e4eaea', '#fff1cf', 'lit']], (v) => {
+const loudSpikes = () => paint(spikeStrip(6), [['#241a1a', '#e8301c', 'paint'], ['#fbecc9', '#ffc23a', 'paint'], ['#ffc23a', '#ffc23a', 'paint'], ['#e4eaea', '#fff1cf', 'gloss']], (v) => {
   const end = Math.abs(v.x) > 2.97 && v.y > 0.06; if (end && v.y > 0.127) { const c = Math.sign(v.x) * 3.05; v.x = c + (v.x - c) * 1.4; } v.y *= end ? 5 : 1.8; v.z *= end ? 1.2 : 2.4;
 });
 // dmg 伤害 / loss 掉货比例 / slow 撞后保留速度 / fly 是否飞走 / solid 撞不开
@@ -36,12 +37,24 @@ export const K = {
   cont: { make: () => container(2), cap: 16, dmg: 20, loss: 0.045, slow: 0.4, solid: true, heavy: true },
   ramp: { make: goodRamp, cap: 5 },
   spikes: { make: loudSpikes, cap: 10 },
-  nitro: { make: SP.nitroBottle, cap: 8, pick: true },
-  repair: { make: SP.repairKit, cap: 6, pick: true },
+  nitro: { make: (time) => finish(SP.nitroBottle(), 'nitro', time), cap: 8, pick: true },
+  repair: { make: (time) => finish(SP.repairKit(), 'repair', time), cap: 6, pick: true },
 };
 
+// 路障共用的原模型有小灯、反光贴。只关道路这一份的自发光，保留漆色和金属高光。
+for (const [kind, d] of Object.entries(K)) if (!GOODS[kind]) {
+  const make = d.make; d.make = () => {
+    const o = make(); o.traverse((m) => {
+      if (!m.isMesh || !m.geometry.attributes.pbr) return;
+      m.geometry = once('hazard_' + kind + m.name, m.geometry, (g) => {
+        const q = g.clone(), a = q.attributes.pbr; for (let i = 0; i < a.count; i++) if (a.getZ(i) > 0) a.setZ(i, 0); return q;
+      });
+    }); return o;
+  };
+}
+
 // 碰撞尺寸与模型外观脱钩：模型重做后差了几毫米，碰撞时机就会偏，这里固定为 V1 的数值 [宽, 高, 长]
-const SIZE = { cone: [0.46000000834465027, 0.7200000289827585, 0.46000000834465027], barrel: [0.6466872096061707, 1.125, 0.6466872096061707], barricade: [3, 1.325099991634488, 0.7249590754508972], nitro: [0.7091, 1.5, 0.74], repair: [0.95, 0.9479, 0.44] }; // 氮气瓶、修车包画大了一半，尺寸照旧
+const SIZE = { cone: [0.46000000834465027, 0.7200000289827585, 0.46000000834465027], barrel: [0.6466872096061707, 1.125, 0.6466872096061707], barricade: [3, 1.325099991634488, 0.7249590754508972], nitro: [0.7091, 1.5, 0.74], repair: [0.95, 0.9479, 0.44] }; // 补给只放大外观
 
 /** 路障也是一个车身盒；推它不会让它“有速度”，只会挪开或飞走 */
 class Prop extends Body { constructor() { super(OBS); } kick() {} }
@@ -50,7 +63,7 @@ export class Obstacles {
   constructor(g) {
     this.g = g; this.list = []; this.goods = new Goods(g);
     this.pools = {};
-    for (const k in K) this.pools[k] = g.dyn.def('o_' + k, g.pal.T.night || g.pal.T.wet ? () => SP.rimmed(k, K[k].make()) : K[k].make, K[k].cap);
+    for (const k in K) this.pools[k] = g.dyn.def('o_' + k, () => K[k].make(this.goods.time), K[k].cap);
     for (const k in SIZE) Object.assign(this.pools[k].size, { x: SIZE[k][0], y: SIZE[k][1], z: SIZE[k][2] });
     this.ramps = [];
   }
@@ -95,7 +108,7 @@ export class Obstacles {
     L.length = n; this.goods.draw();
   }
   _pickup(o, ds, dx, dt) {
-    o.yaw += dt * 1.7; o.y = 0.5 + Math.sin(o.t * 3) * 0.12;
+    o.yaw += dt * GOOD.turn; o.y = GOOD.lift + Math.sin(o.t * GOOD.wave) * GOOD.bob;
     if (Math.abs(ds) < 2.9 && Math.abs(dx) < 2.0 && this.g.van.h < 5) { o.dead = true; this.goods.take(o); }
   }
   _fall(o, ds, dt) {
