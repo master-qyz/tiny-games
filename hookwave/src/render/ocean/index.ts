@@ -34,11 +34,11 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
   const own = { uFoamT: { value: foamT.texture }, uEnv: { value: null as THREE.Texture | null }, uEnvLod: { value: 5 }, uPanoOn: { value: 0 }, uClip: { value: 0.2 }, uRain: { value: 0 }, uAniso: { value: 4 }, uTexel: { value: 0.5 }, uVar: { value: new Float32Array(16) },
     uSea: { value: new THREE.Vector4() }, uFine: { value: 1 }, uWnd: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector3() }, uHull: { value: new THREE.Vector4() }, uKind: { value: new THREE.Vector4() },
     uShal: { value: new THREE.Vector3() }, uDeep: { value: new THREE.Vector3() }, uSss: { value: new THREE.Vector3() }, uRamp: { value: new THREE.Vector4(3, 20, 1, 0) }, uFloe: { value: new THREE.Vector4() }, ...CYM_UNIFORMS };
-  const cym = new Cymatics(); let bedCam = 0; // 镜头所在处的水深，水下介质的颜色随它在浅色与深色之间走
+  if (engine.q.lean) cpu.turns = 1; /* 小浪，一圈就只差两丝 */ const cym = new Cymatics(); let bedCam = 0; // 镜头所在处的水深，水下介质的颜色随它在浅色与深色之间走
   const build = (q: Quality): Gear => {
-    const waves = new GpuWaves(gpu, q.fft, q.cascades < 2 ? 2 : q.cascades, q.level === 'low' ? 2 : q.level === 'mid' ? 4 : 8), n = waves.count, grid = new SeaGrid(q.oceanGrid, Math.round(q.oceanGrid * 2.2));
+    const waves = new GpuWaves(gpu, q.fft, q.cascades < 2 ? 2 : q.cascades, q.level === 'low' || q.lean ? 2 : q.level === 'mid' ? 4 : 8), n = waves.count, grid = new SeaGrid(q.oceanGrid, Math.round(q.oceanGrid * 2.2));
     const uniforms: Uni = { ...(U as unknown as Uni), ...(S as unknown as Uni), ...(own as unknown as Uni), ...grid.u };
-    const mat = new THREE.ShaderMaterial({ vertexShader: waterVert(n), fragmentShader: waterFrag({ casc: n, ssr: q.ssr, far: q.level !== 'low', detail: true }), uniforms, side: THREE.DoubleSide });
+    const mat = new THREE.ShaderMaterial({ vertexShader: waterVert(n), fragmentShader: waterFrag({ casc: n, ssr: q.ssr, far: q.level !== 'low' && !q.lean, detail: true, lean: q.lean }), uniforms, side: THREE.DoubleSide });
     const under = new Under(gpu, n, q); under.setFoamTex(foamT.texture); engine.scene.add(under.motes);
     const ex = new Extras(n, q, own as unknown as Uni); const fl = new Floes(n, q, own as unknown as Uni); engine.scene.add(ex.weed, ex.spray, fl.mesh);
     const fields = new Fields(gpu, q.level === 'low' ? 128 : q.level === 'ultra' ? 384 : 256);
@@ -77,7 +77,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
       if (key !== specKey) { specKey = key; sp = specParams(wind, dir, bed, mir); if (look.cloudSea) { sp.gain = 0; still = 3; } // 云面没有短浪：把级联清平后就不再更新 
         g.waves.setParams(sp); cpu.waves.setParams(sp, g.waves.bands[0]![1]); slopeVariance(sp, own.uVar.value);
         const k = clamp((wind - 3) / 22), F = look.foam; g.waves.setFoam(0, 0.5 + 0.2 * k, 2.4, 0.2, 0.03); g.waves.setFoam(1, 0.36 + 0.3 * k, 2.0, 0.42, 0.05); g.waves.setFoam(2, 0.2 + 0.4 * k, 1.6, 1.1, 0.1); own.uSea.value.x = F; }
-      chop = look.choppy * (1 - mir * 0.5); cpu.waves.step(f.t, chop); cpu.updateSwell(look, f.t, clamp(wind / Math.max(0.5, look.wind), 0.6, 1.7)); cpu.updateFeatures(api.features, f.t);
+      chop = look.choppy * (1 - mir * 0.5); if (!engine.q.lean || f.frame & 1 || f.frame < 4) cpu.waves.step(f.t, chop); /* 精简版隔帧算：一帧里浪只动几毫米 */ cpu.updateSwell(look, f.t, clamp(wind / Math.max(0.5, look.wind), 0.6, 1.7)); cpu.updateFeatures(api.features, f.t);
       S.uShoreK.value.set(clamp(0.13 + look.swell[0] * 0.28 + wind * 0.012, 0.12, 1.3) * (1 - mir * 0.8), f.t % 200, bed, S.uShoreK.value.w);
       const T = (tune = TUNE[env.region]), K = 1 / T.lit; cym.update(f.dt); own.uShal.value.set(T.shal[0] * K, T.shal[1] * K, T.shal[2] * K); own.uDeep.value.set(T.deep[0] * K, T.deep[1] * K, T.deep[2] * K); own.uSss.value.set(...T.sss); own.uRamp.value.set(T.ramp[0], T.ramp[1], T.refl, T.lagoon); cpu.lagoon = T.lagoon; own.uFine.value = T.fine;
       U.uAbsorb.value.set(...T.absorb); U.uClarity.value = look.clarity; if (look.cloudSea) U.uScatter.value.set(...look.scatter); else { const p = f.camera.position, d = clamp((cpu.depthAt(p.x, p.z) - T.ramp[0]) / (T.ramp[1] - T.ramp[0]), 0, 1); bedCam = bedCam < 0 ? d : damp(bedCam, d, 0.8, f.dt); const m = (i: 0 | 1 | 2) => (T.shal[i] * 0.36 + (T.deep[i] * 0.42 - T.shal[i] * 0.36) * bedCam) * K; U.uScatter.value.set(m(0), m(1), m(2)); }

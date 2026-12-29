@@ -104,11 +104,14 @@ export class CpuWaves {
   }
   /** 三次卷积取样（最短波只有 4 个采样点，双线性会削掉三成波高） */
   sample(px: number, pz: number, out: { x: number; y: number; z: number }) {
-    const { R } = CpuWaves, L = CASC_L[0], c = Math.cos(CASC_ROT[0]), s = Math.sin(CASC_ROT[0]), d = this.d;
+    const R = 64, L = CASC_L[0], c = COS0, s = SIN0, d = this.d;
     const u = ((c * px + s * pz) / L) * R, v = ((-s * px + c * pz) / L) * R, iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv;
-    let X = 0, Y = 0, Z = 0;
-    for (let j = 0; j < 4; j++) { const wj = cr(j, fv), row = ((((iv + j - 1) % R) + R) % R) * R; for (let i = 0; i < 4; i++) { const w = wj * cr(i, fu), q = (row + ((((iu + i - 1) % R) + R) % R)) * 3; X += w * d[q]!; Y += w * d[q + 1]!; Z += w * d[q + 2]!; } }
+    let X = 0, Y = 0, Z = 0; // 一帧要问上千次：横向四个权重与下标先算好，边长是二的幂，取余用按位与
+    const w0 = cr(0, fu), w1 = cr(1, fu), w2 = cr(2, fu), w3 = cr(3, fu), q0 = ((iu - 1) & 63) * 3, q1 = (iu & 63) * 3, q2 = ((iu + 1) & 63) * 3, q3 = ((iu + 2) & 63) * 3;
+    for (let j = 0; j < 4; j++) { const wj = cr(j, fv), row = ((iv + j - 1) & 63) * R * 3, a = row + q0, b = row + q1, e = row + q2, f = row + q3, A = wj * w0, B = wj * w1, E = wj * w2, F = wj * w3;
+      X += A * d[a]! + B * d[b]! + E * d[e]! + F * d[f]!; Y += A * d[a + 1]! + B * d[b + 1]! + E * d[e + 1]! + F * d[f + 1]!; Z += A * d[a + 2]! + B * d[b + 2]! + E * d[e + 2]! + F * d[f + 2]!; }
     out.x = X; out.y = Y; out.z = Z;
   }
 }
+const COS0 = Math.cos(CASC_ROT[0]), SIN0 = Math.sin(CASC_ROT[0]);
 const cr = (i: number, f: number) => i === 0 ? f * (-0.5 + f * (1 - 0.5 * f)) : i === 1 ? 1 + f * f * (-2.5 + 1.5 * f) : i === 2 ? f * (0.5 + f * (2 - 1.5 * f)) : f * f * (-0.5 + 0.5 * f);

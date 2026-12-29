@@ -98,10 +98,10 @@ function species(lib: Lib, r: THREE.WebGLRenderer, sp: Spec, v: number): Species
 }
 function capture(lib: Lib, r: THREE.WebGLRenderer, g: THREE.BufferGeometry, slot: number, S: number) {
   let m = lib.store.get('capture') as THREE.ShaderMaterial | undefined; const first = !m; if (!m) lib.store.set('capture', (m = captureMat(lib.leaf)));
-  const sc = new THREE.Scene(), o = new THREE.Mesh(g, m), cam = new THREE.OrthographicCamera(-S / 2, S / 2, S, 0, -80, 80), rt = lib.impRT, old = r.getRenderTarget(), cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc); o.frustumCulled = false; sc.add(o);
-  r.setClearColor(0, 0); const x = (slot % 8) * 256, y = Math.floor(slot / 8) * 256; rt.scissorTest = true;
-  if (first) { rt.viewport.set(0, 0, 2048, 1024); rt.scissor.set(0, 0, 2048, 1024); r.setRenderTarget(rt); r.clear(); }
-  rt.viewport.set(x, y, 256, 256); rt.scissor.set(x, y, 256, 256); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(cc, ca);
+  const sc = new THREE.Scene(), o = new THREE.Mesh(g, m), cam = new THREE.OrthographicCamera(-S / 2, S / 2, S, 0, -80, 80), rt = lib.impRT, C = rt.width / 8, old = r.getRenderTarget(), cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc); o.frustumCulled = false; sc.add(o);
+  r.setClearColor(0, 0); const x = (slot % 8) * C, y = Math.floor(slot / 8) * C; rt.scissorTest = true;
+  if (first) { rt.viewport.set(0, 0, rt.width, rt.height); rt.scissor.set(0, 0, rt.width, rt.height); r.setRenderTarget(rt); r.clear(); }
+  rt.viewport.set(x, y, C, C); rt.scissor.set(x, y, C, C); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(cc, ca);
 }
 
 export function buildFlora(c: IslandCtx): Part {

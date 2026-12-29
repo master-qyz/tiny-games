@@ -159,11 +159,11 @@ export function createClouds(r: THREE.WebGLRenderer, quad: FullScreenQuad, lut: 
   return {
     out, wind,
     setQuality(q: Quality) {
-      const t = TIER[q.level], ns = q.level === 'low' ? 64 : 96; if (ver === q.level) return; ver = q.level; tier = t;
+      const lv = q.lean ? 'low' : q.level /* 精简版的天只露一条 */, t = TIER[lv], ns = lv === 'low' ? 64 : 96; if (ver === lv) return; ver = lv; tier = t;
       if (n3?.width !== ns) noise(ns);
       for (const x of rts) x.dispose(); raw?.dispose();
       [raw, ...rts] = [0, 1, 2, 3].map(() => { const x = new THREE.WebGLRenderTarget(t[0], t[1], { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.LinearSRGBColorSpace }); return x; }) as [THREE.WebGLRenderTarget, ...THREE.WebGLRenderTarget[]];
-      mat.defines.STEPS = t[2]; mat.defines.LSTEPS = t[3]; mat.defines.TSTEPS = t[6]; mat.defines.STEPK = t[5].toFixed(2); mat.defines.LODB = q.level === 'low' ? '0.6' : '0.0'; mat.needsUpdate = true; tile = 0; seq = 0; shRt?.dispose(); shRt = new THREE.WebGLRenderTarget(t[7], t[7], { type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.NoColorSpace }); shSig = '';
+      mat.defines.STEPS = t[2]; mat.defines.LSTEPS = t[3]; mat.defines.TSTEPS = t[6]; mat.defines.STEPK = t[5].toFixed(2); mat.defines.LODB = lv === 'low' ? '0.6' : '0.0'; mat.needsUpdate = true; tile = 0; seq = 0; shRt?.dispose(); shRt = new THREE.WebGLRenderTarget(t[7], t[7], { type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.NoColorSpace }); shSig = '';
     },
     /** now=true 立刻画满（换海域、读档、时间跳变） */
     update(s: CloudShape, l: CloudLight, dt: number, now: boolean) {

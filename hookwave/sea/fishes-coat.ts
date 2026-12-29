@@ -40,12 +40,12 @@ export const TINT: Temper[] = ['plain', 'double', 'feint', 'dive', 'high', 'skip
 const flat = (c: Coat) => new Float32Array([...c.back, ...c.side, ...c.belly, ...c.fin, ...c.ink, ...c.lamp, ...c.hot, ...c.edge, ...c.pat, ...c.misc, ...c.cut]), FLAT = Object.fromEntries(TINT.map((t) => [t, flat(COAT[t])])) as Record<Temper, Float32Array>, N = 37;
 
 const PARS = /* glsl */ `
-uniform vec3 uPa[6], uP0[4], uHotB; uniform vec4 uPw, uPx, uPy, uPz; // uPw 四种花纹；uPx 细点、翻亮肚皮、烧、泛金；uPy 背侧腹分界；uPz 鳍大小
+uniform vec3 uPa[6], uP0[4], uHotB; uniform vec4 uPw, uPx, uPy, uPz; // uPw 四种花纹；uPx 细点、翻亮肚皮、烧、泛金；uPy 背侧腹分界；uPz 鳍大小、使劲时花纹亮、没劲时暗
 float ph1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec2 dots_(vec2 u, float lo) { u.x += 0.5 * mod(floor(u.y), 2.0); vec2 i = floor(u), f = fract(u) - 0.5; float h = ph1(i), r = (0.2 + 0.24 * h) * step(lo, h), a = fwidth(u.x) * 0.8; return vec2(r > 0.0 ? 1.0 - smoothstep(r - a, r + a, length(f)) : 0.0, h); }`;
 const PAINT = /* glsl */ `
 { const vec3 W_ = vec3(0.3, 0.55, 0.15);
-  if (vFade.z < -0.01) { float d_ = dot(alb, W_) / max(dot(uP0[3], W_), 0.02), v_ = -vFade.z - 0.05, t_ = smoothstep(0.5, 0.78, v_); alb = mix(uPa[3], uPa[5], t_) * clamp(0.4 + 0.6 * d_, 0.0, 1.3); fEmit += uPa[5] * t_ * uPw.z * 0.7; } // 鳍：根上一个色，梢上一个色
+  if (vFade.z < -0.01) { float d_ = dot(alb, W_) / max(dot(uP0[3], W_), 0.02), v_ = -vFade.z - 0.05, t_ = smoothstep(0.5, 0.78, v_); alb = mix(uPa[3], uPa[5], t_) * clamp(0.4 + 0.6 * d_, 0.0, 1.3); fEmit += uPa[5] * t_ * (uPw.z * 0.7 * (1.0 - 0.8 * uPz.z) + 0.55 * uPz.y); } // 鳍：根上一个色，梢上一个色
   else if (vFade.z > 0.5) {
     float s_ = vFade.y, q_ = fract(vFd.y / uNe.w), y_ = 2.0 * min(q_, 1.0 - q_), a_ = clamp(fwidth(y_), 0.004, 0.2), e_ = 0.0, in_ = smoothstep(0.07, 0.16, s_) * (1.0 - smoothstep(0.93, 0.99, s_));
     vec3 g_ = mix(mix(uP0[0], uP0[1], smoothstep(0.2, 0.44, y_)), uP0[2], smoothstep(0.58, 0.82, y_)), c_ = mix(mix(uPa[0], uPa[1], smoothstep(uPy.x, uPy.y, y_)), uPa[2], smoothstep(uPy.z, uPy.w, y_)); float d_ = clamp(dot(alb, W_) / max(dot(g_, W_), 0.03), 0.0, 1.25);
@@ -54,15 +54,15 @@ const PAINT = /* glsl */ `
     if (uPw.z > 0.01) { vec2 o_ = dots_(vec2(s_ * 15.0, y_ * 4.6), 0.3); float b_ = 0.65 + 0.35 * sin(uTime * (1.5 + 2.0 * o_.y) + o_.y * 40.0), l_ = 1.0 - smoothstep(0.02, 0.03 + a_, abs(y_ - 0.62)), m_ = max(o_.x * step(y_, 0.62), l_ * 0.8) * in_ * uPw.z; c_ = mix(c_, uPa[5], m_); e_ += m_ * b_ * 1.25; }
     if (uPw.w > 0.01) { float x_ = s_ * 4.4 + y_ * 0.75, b_ = fwidth(s_) * 6.0, t_ = abs(fract(x_) - 0.5); c_ = mix(c_, uPa[4], (1.0 - smoothstep(0.2 - b_, 0.2 + b_, t_)) * (1.0 - smoothstep(0.62, 0.72, y_)) * uPw.w * smoothstep(0.14, 0.2, s_)); }
     if (uPx.x > 0.01) c_ = mix(c_, uPa[4], dots_(vec2(s_ * 24.0, y_ * 7.0), 0.55).x * (1.0 - smoothstep(0.4, 0.5, y_)) * uPx.x * 0.8 * in_);
-    float be_ = smoothstep(uPy.z - 0.08, uPy.w - 0.1, y_) * uPx.y; c_ = mix(c_, vec3(1.0, 0.97, 0.86), be_ * 0.75); fEmit += vec3(1.0, 0.9, 0.62) * be_ * 0.55 + uPa[5] * e_; alb = c_ * mix(d_, 1.0, be_ * 0.5); } }
+    float be_ = smoothstep(uPy.z - 0.08, uPy.w - 0.1, y_) * uPx.y; c_ = mix(c_, vec3(1.0, 0.97, 0.86), be_ * 0.75); e_ *= 1.0 - 0.85 * uPz.z + 0.8 * uPz.y; if (uPz.y > 0.01) { float r_ = pow(0.5 + 0.5 * sin(s_ * 15.0 - uTime * 26.0), 3.0), b_ = 1.0 - smoothstep(0.05, 0.17, abs(y_ - 0.38 - 0.06 * sin(s_ * 9.0))); e_ += uPz.y * in_ * (b_ * (0.35 + 0.95 * r_) + 0.2 * r_ * step(y_, 0.62)); } fEmit += vec3(1.0, 0.9, 0.62) * be_ * 0.55 + uPa[5] * e_; alb = c_ * mix(d_, 1.0, be_ * 0.5); } }
 `;
-const BURN = /* glsl */ `if (uPx.z + uPx.w > 0.0) { float l_ = dot(outgoingLight, vec3(0.3, 0.5, 0.2)), r_ = 1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), f_ = pow(0.5 + 0.5 * sin(vFade.y * 13.0 - uTime * 19.0 + 2.0 * sin(vFade.y * 5.0 + uTime * 6.0)), 2.0);
-  outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.02, 0.8, 0.2), uPx.w); outgoingLight = mix(outgoingLight, uHotB * (0.02 + 1.35 * l_), uPx.z * 0.38) * (1.0 + 0.3 * uPx.z) + uHotB * uPx.z * (f_ * (0.06 + 0.75 * l_) + 0.75 * r_ * r_ * (0.4 + 0.6 * f_)); } // 花纹还在，亮的地方更亮，一道道火从头窜到尾，轮廓上烧得最凶
+const BURN = /* glsl */ `if (uPx.z + uPx.w + uPz.z > 0.0) { float l_ = dot(outgoingLight, vec3(0.3, 0.5, 0.2)), r_ = 1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), f_ = pow(0.5 + 0.5 * sin(vFade.y * 13.0 - uTime * 19.0 + 2.0 * sin(vFade.y * 5.0 + uTime * 6.0)), 2.0);
+  outgoingLight = mix(outgoingLight, (outgoingLight * 0.24 + l_ * vec3(0.42, 0.52, 0.66)), uPz.z * 0.85); outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.02, 0.8, 0.2), uPx.w); outgoingLight = mix(outgoingLight, uHotB * (0.02 + 1.35 * l_), uPx.z * 0.38) * (1.0 + 0.3 * uPx.z) + uHotB * uPx.z * (f_ * (0.06 + 0.75 * l_) + 0.75 * r_ * r_ * (0.4 + 0.6 * f_)); } // 花纹还在，亮的地方更亮，一道道火从头窜到尾，轮廓上烧得最凶
  outgoingLight = rideWet(`;
 
 /** 一条鱼身上的皮。cur 是此刻的颜色，慢慢变到脾气该有的那套 */
 export class Hide {
-  readonly cur = new Float32Array(N); readonly edge = new THREE.Vector3(1, 1, 1); readonly hot = new THREE.Vector3(1, 0.12, 0.03); private pa = Array.from({ length: 6 }, () => new THREE.Vector3()); private pw = new THREE.Vector4(); private px = new THREE.Vector4(); private py = new THREE.Vector4(); private pz = new THREE.Vector4(1, 0, 0, 0); private set = false; private lum = 0;
+  readonly cur = new Float32Array(N); readonly edge = new THREE.Vector3(1, 1, 1); readonly hot = new THREE.Vector3(1, 0.12, 0.03); private pa = Array.from({ length: 6 }, () => new THREE.Vector3()); private pw = new THREE.Vector4(); private px = new THREE.Vector4(); private py = new THREE.Vector4(); private pz = new THREE.Vector4(1, 0, 0, 0); private set = false; private lum = 0; private lamp = 0; private dull = 0;
   /** ne 为频谱条那组参数（第三格是浓淡），glow 为它发的光（第四格是亮度） */
   constructor(m: THREE.Material, line: THREE.Mesh | null, kind: 'mahi' | 'mako', private ne: THREE.Vector4 | null, private glow: THREE.Vector4 | null) {
     this.lum = kind === 'mako' ? (glow?.w ?? 0) : 0;
@@ -72,10 +72,10 @@ export class Hide {
   }
   /** 这会儿是哪种脾气；看不见的时候直接换，看得见就两秒里渐变过去 */
   step(t: Temper, dt: number, now: boolean) {
-    const a = this.cur, b = FLAT[t], e = this.set && !now ? 1 - Math.exp(-1.4 * dt) : 1; for (let i = 0; i < N; i++) a[i]! += (b[i]! - a[i]!) * e; this.set = true; for (let i = 0; i < 6; i++) this.pa[i]!.fromArray(a, i * 3); this.hot.fromArray(a, 18); this.edge.fromArray(a, 21); this.pw.fromArray(a, 24); this.px.x = a[28]!; if (this.ne) this.ne.z = a[29]!; if (this.glow) this.glow.w = (this.lum * a[29]!) / 0.7; this.pz.x = a[30]!; this.py.fromArray(a, 33);
+    const a = this.cur, b = FLAT[t], e = this.set && !now ? 1 - Math.exp(-1.4 * dt) : 1; for (let i = 0; i < N; i++) a[i]! += (b[i]! - a[i]!) * e; this.set = true; for (let i = 0; i < 6; i++) this.pa[i]!.fromArray(a, i * 3); this.hot.fromArray(a, 18); this.edge.fromArray(a, 21); this.pw.fromArray(a, 24); this.px.x = a[28]!; const lit = 1 + 0.6 * this.lamp - 0.85 * this.dull; if (this.ne) this.ne.z = a[29]! * lit; if (this.glow) this.glow.w = ((this.lum * a[29]!) / 0.7) * lit; this.pz.x = a[30]!; this.py.fromArray(a, 33);
   }
   /** 身子多粗 */ get fat() { return this.cur[31] || 1; }
-  /** 肚皮亮几成、烧几成、泛金几成 */
-  mood(belly: number, burn: number, gild: number) { this.px.y = belly; this.px.z = burn; this.px.w = gild * (this.cur[32] ?? 1); }
+  /** 肚皮亮几成、烧几成、泛金几成；使着劲时花纹亮几成、没劲时暗几成 */
+  mood(belly: number, burn: number, gild: number, lamp = 0, dull = 0) { this.pz.y = this.lamp = lamp; this.pz.z = this.dull = dull; this.px.y = belly; this.px.z = burn; this.px.w = gild * (this.cur[32] ?? 1); }
 }
 const swap = (s: string, a: string, b: string) => { if (!s.includes(a)) console.warn('鱼皮接不上了，那边改过这一句：' + a); return s.replace(a, () => b); };

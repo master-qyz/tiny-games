@@ -9,22 +9,31 @@ const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /
 export const PHASES = 8;
 const HAL = Array.from({ length: PHASES }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5] as const);
 
-const FS = /* glsl */ `varying vec2 vUv; uniform sampler2D tC, tM, tH; uniform highp sampler2D tD; uniform vec2 uIn, uOut, uJit; uniform highp mat4 uRe, uReH, uLoc; uniform vec4 uHero; uniform float uExp, uFresh;
+/** 一格九邻：窄核、宽核、均值、极值一趟攒齐 */
+const NINE = /* glsl */ `float kN = 2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6), wN = 0.0, wW = 0.0, peak = 0.0; vec3 sN = vec3(0.0), sW = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = b + vec2(x, y), d = q - p; vec3 c = enc(texture2D(tC, q * px).rgb); float dd = dot(d, d), a = exp(-kN * dd), w = exp(-1.1 * dd); sN += c * a; wN += a; sW += c * w; wW += w; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); }`;
+/** 精简版：先看十字五格，顺带瞧它们的 alpha（反应遮罩）；周围全是水就到此为止，不看四个斜角、也不去取四角深度。水占九成多画面，每个像素从二十一次取样减到十二次。权重横竖拆开算，少十四次指数 */
+const NEAR9 = /* glsl */ `float kN = 2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6), wN = 0.0, wW = 0.0, peak = 0.0, a0 = 1.0, a1 = 0.0, cnt = 5.0; vec3 sN = vec3(0.0), sW = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0);
+  vec3 ox = b.x - p.x + vec3(-1.0, 0.0, 1.0), oy = b.y - p.y + vec3(-1.0, 0.0, 1.0), nx = exp(-kN * ox * ox), ny = exp(-kN * oy * oy), wx = exp(-1.1 * ox * ox), wy = exp(-1.1 * oy * oy);
+#define TAP(I, J) { vec4 q_ = texture2D(tC, (b + vec2(float(I - 1), float(J - 1))) * px); vec3 c = enc(q_.rgb); float a = nx[I] * ny[J], w = wx[I] * wy[J]; sN += c * a; wN += a; sW += c * w; wW += w; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); a0 = min(a0, q_.a); a1 = max(a1, q_.a); }
+  TAP(1, 1) float a5 = a0; TAP(0, 1) TAP(2, 1) TAP(1, 0) TAP(1, 2) bool sea = a0 > 0.1 && a1 < 0.3;
+  if (!sea) { TAP(0, 0) TAP(2, 0) TAP(0, 2) TAP(2, 2) cnt = 9.0; }`;
+const FS = (lean: boolean) => /* glsl */ `varying vec2 vUv; uniform sampler2D tC, tM, tH; uniform highp sampler2D tD; uniform vec2 uIn, uOut, uJit; uniform highp mat4 uRe, uReH, uLoc; uniform vec4 uHero; uniform float uExp, uFresh;
 // 在压过的 YCoCg 里做统计与混合：否则一颗太阳碎金就能把邻域撑到谁都夹不住，或闪个不停
 vec3 enc(vec3 c) { if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0); /* 坏像素到此为止，进了历史就洗不掉 */ c = max(c, 0.0) * uExp; c /= 1.0 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
 vec3 dec(vec3 y) { float t = y.x - y.z; vec3 c = clamp(vec3(t + y.y, y.x + y.z, t - y.y), 0.0, 0.9995); return c / ((1.0 - max(c.r, max(c.g, c.b))) * uExp); }
 void main() {
   vec2 p = vUv * uIn + uJit, b = floor(p) + 0.5, px = 1.0 / uIn;
+  ${lean ? NEAR9 : ''}
   // 取五点里最近的深度来找历史、也由它决定反应值：轮廓外缘跟着前景走，边才不会碎
-  vec3 g = vec3(0.0, 0.0, texture2D(tD, b * px).r); for (int i = 0; i < 4; i++) { vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); float d = texture2D(tD, (b + o) * px).r; if (d < g.z) g = vec3(o, d); }
-  float z = g.z, re = clamp(texture2D(tM, (b + g.xy) * px).a, 0.0, 1.0);
+  vec3 g = vec3(0.0, 0.0, texture2D(tD, b * px).r); ${lean ? 'if (!sea) ' : ''}for (int i = 0; i < 4; i++) { vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); float d = texture2D(tD, (b + o) * px).r; if (d < g.z) g = vec3(o, d); }
+  float z = g.z, re = ${lean ? 'sea ? a5 : ' : ''}clamp(texture2D(tM, (b + g.xy) * px).a, 0.0, 1.0);
   // 主体（玩家的船连同船上的人）跟着镜头走，按静物找历史会全错：落在它包围球里、又不是水的像素改用它自己的上一帧位姿
   vec4 c4 = vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0), lp = uLoc * c4; bool own = uHero.w > 0.0 && distance(lp.xyz / lp.w, uHero.xyz) < uHero.w && (re < 0.2 || re > 0.42) && re < 0.8;
   if (own) re *= 0.4;
   // 同时攒两份：窄核锐利，但只有历史接得上时才能用（一个输出像素不是每帧都有样本落在近旁）；宽核软一点，历史断掉的地方靠它，否则会织出网格
-  float kN = 2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6), wN = 0.0, wW = 0.0, peak = 0.0; vec3 sN = vec3(0.0), sW = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = b + vec2(x, y), d = q - p; vec3 c = enc(texture2D(tC, q * px).rgb); float dd = dot(d, d), a = exp(-kN * dd), w = exp(-1.1 * dd); sN += c * a; wN += a; sW += c * w; wW += w; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); }
-  sN /= wN; sW /= wW; m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
+  ${lean ? '' : NINE}
+  sN /= wN; sW /= wW; m1 /= ${lean ? 'cnt' : '9.0'}; vec3 sd = sqrt(max(m2 / ${lean ? 'cnt' : '9.0'} - m1 * m1, 0.0));
   vec4 h4 = own ? uReH * c4 : uRe * c4; vec2 u = h4.xy / h4.w * 0.5 + 0.5; float n = 0.0, bad = 0.0; vec3 h = sW;
   // 视差：同一像素上近一半的东西会错开多少输出像素。镜头几乎不动时历史对谁都成立，这时放宽夹取，细杆与缆绳才不会随抖动时有时无；一走起来就收紧，不留残影
   vec4 nr = uRe * vec4(c4.xy, 1.0 - max((1.0 - c4.z) * 2.0, 0.008), 1.0); float calm = own ? 0.0 : 1.0 - smoothstep(0.15, 0.7, length((nr.xy / nr.w * 0.5 + 0.5 - u) * uOut));
@@ -54,9 +63,9 @@ export interface Taa {
   /** 最后一道：q 为 true 用锐化，false 用 FXAA（兼双线性放大） */ present(quad: FullScreenQuad, ldr: THREE.WebGLRenderTarget, sharp: boolean): void;
   resize(iw: number, ih: number, ow: number, oh: number): void; cut(): void; free(): void; dispose(): void; readonly fresh: boolean; sharp: number;
 }
-export function createTaa(r: THREE.WebGLRenderer): Taa {
+export function createTaa(r: THREE.WebGLRenderer, lean = false): Taa {
   const u = { tC: { value: null as THREE.Texture | null }, tM: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, uIn: { value: new THREE.Vector2(1, 1) }, uOut: { value: new THREE.Vector2(1, 1) }, uJit: { value: new THREE.Vector2() }, uRe: { value: new THREE.Matrix4() }, uReH: { value: new THREE.Matrix4() }, uLoc: { value: new THREE.Matrix4() }, uHero: { value: new THREE.Vector4() }, uExp: { value: 1 }, uFresh: { value: 1 } };
-  const base = { vertexShader: VS_QUAD, depthTest: false, depthWrite: false, blending: THREE.NoBlending } as const, mat = new THREE.ShaderMaterial({ ...base, uniforms: u, fragmentShader: FS });
+  const base = { vertexShader: VS_QUAD, depthTest: false, depthWrite: false, blending: THREE.NoBlending } as const, mat = new THREE.ShaderMaterial({ ...base, uniforms: u, fragmentShader: FS(lean) });
   const ur = { a: { value: null as THREE.Texture | null }, uK: { value: 1 } }, rcas = new THREE.ShaderMaterial({ ...base, uniforms: ur, fragmentShader: FS_RCAS });
   const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.45'), depthTest: false, depthWrite: false });
   let h: THREE.WebGLRenderTarget[] = [], i = 0, fresh = true; const prev = new THREE.Matrix4(), inv = new THREE.Matrix4(), was = new THREE.Matrix4(); let who: THREE.Mesh | null = null;

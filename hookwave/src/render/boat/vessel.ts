@@ -22,7 +22,7 @@ export class Vessel {
   /** 灯火 0..1；null 随天色 */ lampLevel: number | null = null; /** 船身离开水面的高度（抬翼、悬浮） */ rise = 0; tris = 0; ms = 0;
   private sw = { a: 0, b: 0, va: 0, vb: 0 }; private wheel = 0; private turn = 0;
   constructor(private engine: Engine, public id: string, q: Quality, mods: Record<string, number>, paint?: Partial<Livery>) {
-    const t0 = performance.now(), det = DET[q.level], s = (this.model = (BUILD[id] ?? skiff)(det, lvOf(id, mods))), m = s.kit.m; this.u = skinUniforms(q); this.liv = liveryTexture(id, s.box, { ...s.paint, ...paint }, q.level === 'low' ? 1024 : 2048); this.u.uLiv.value = this.liv;
+    const t0 = performance.now(), det = DET[q.level], s = (this.model = (BUILD[id] ?? skiff)(det, lvOf(id, mods))), m = s.kit.m; this.u = skinUniforms(q); this.liv = liveryTexture(id, s.box, { ...s.paint, ...paint }, q.level === 'low' || q.lean ? 1024 : 2048); this.u.uLiv.value = this.liv;
     const L = s.box.z1 - s.box.z0, add = (o: THREE.Mesh, cast = true) => { o.castShadow = cast; o.receiveShadow = true; this.group.add(o); return o; }; m.bakeAO(clamp(L * 0.009, 0.05, 0.16), clamp(L * 0.055, 0.35, 1.1)); this.mat = skinMaterial(this.u); this.mats.push(this.mat);
     const body = add(new THREE.Mesh(m.build(), this.mat)); body.frustumCulled = false; this.tris = m.tris;
     for (const d of s.movers) { d.k.bakeAO(0.045, 0.25); const o = add(new THREE.Mesh(d.k.build(), this.mat)); o.position.set(...d.p); this.movers.push({ d, o }); this.tris += d.k.tris; }

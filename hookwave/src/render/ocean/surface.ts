@@ -127,8 +127,9 @@ export class CpuSurface {
     }
     out.x = X * a; out.y = Y * a + y; out.z = Z * a; return out;
   }
+  /** 反解水平偏移转几圈。小浪的海两圈就够，一圈就是一次整套计算 */ turns = 3;
   private o = { x: 0, y: 0, z: 0 };
-  heightAt(x: number, z: number): number { const o = this.o; let px = x, pz = z; for (let i = 0; i < 3; i++) { this.disp(px, pz, o); px = x - o.x; pz = z - o.z; } this.disp(px, pz, o); this.ix = px - x; this.iz = pz - z; return o.y; }
+  heightAt(x: number, z: number): number { const o = this.o; let px = x, pz = z; for (let i = 0; i < this.turns; i++) { this.disp(px, pz, o); px = x - o.x; pz = z - o.z; } this.disp(px, pz, o); this.ix = px - x; this.iz = pz - z; return o.y; }
   /** 上一次 heightAt 反解出的水平偏移：未位移坐标减去所求坐标 */ ix = 0; iz = 0;
 
   /** 潟湖收浪，见 tune.ts */ lagoon = 0;

@@ -30,7 +30,7 @@ export const WAYS: Record<string, (seed: number) => (s: SeaState) => SeaInput> =
 const bull = (fight: Fight) => { const b = new SeaBot({ fight }); return (s: SeaState) => { const f = s.hooked; return f ? b.shark(s, f) : NONE; }; };
 /** 冲锋时，还差几秒撞上才急转（late 为负就是不转）。返回第一次的结局 */
 export function dodge(seed: number, late: number, react = 0.05): 'ram' | 'flip' | 'pass' | 'none' {
-  const g = hooked('mako', seed), bot = new SeaBot({ fight: 'matador', react }); bot.late = late; let pass = 0; for (let i = 0; i < 20 / F; i++) { g.tick(F, bot.play(g.s)); for (const e of g.ev) { if (e.k === 'ram') return 'ram'; if (e.k === 'flip') return 'flip'; if (e.k === 'pass' && ++pass > 1) return 'pass'; } } return 'none';
+  const g = hooked('mako', seed), bot = new SeaBot({ fight: 'matador', react }); bot.late = late; let pass = 0; for (let i = 0; i < 24 / F; i++) { if (g.s.hooked) g.s.hooked.tired = Math.min(0.2, g.s.hooked.tired); /* 只看躲闪，不让它先被遛到船边 */ g.tick(F, bot.play(g.s)); for (const e of g.ev) { if (e.k === 'ram') return 'ram'; if (e.k === 'flip') return 'flip'; if (e.k === 'pass' && ++pass > 1) return 'pass'; } } return 'none';
 }
 /** 冲一群沙丁：rounds 为先绕几圈，返回一把捞起几条 */
 export function haul(seed: number, rounds: number): number {
@@ -42,5 +42,5 @@ export function tow(seed: number, side: 1 | -1, secs = 40): number { const g = s
 /** 不看鱼的瞎按：原地转圈，几秒一圈、一秒里收多久线 */
 export const spin = (T: number, on = 1) => (s: SeaState): SeaInput => ({ x: Math.cos((s.t * 6.283) / T), y: Math.sin((s.t * 6.283) / T), reel: on >= 1 || s.t % 1 < on });
 /** 指定脾气的一条，刚咬上钩（当作已经钓过几条，不再让着新手） */
-export function tempered(temper: Temper, seed: number, u = 0, v = -20): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v); g.s.hooked!.temper = temper; g.s.tally.mahi = 1; return g; }
+export function tempered(temper: Temper, seed: number, u = 0, v = -20): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v); g.s.hooked!.temper = temper; g.s.tally.mahi = g.s.tally.mako = 1; return g; }
 export const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1]! : NaN; };

@@ -5,6 +5,7 @@ import type { Engine } from '../render/engine';
 const ORDER: QualityLevel[] = ['low', 'mid', 'high', 'ultra'], AUTO = 16.7;
 /** 显卡名只问一次：每问一次都要新开一个 WebGL 上下文 */ let gpu: string | null = null;
 const ask = () => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return 'software'; const d = g.getExtension('WEBGL_debug_renderer_info'), n = String(d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch { return ''; } };
+/** 显卡报的名字，给设置里的读数用。苹果平板一律只报 Apple GPU */ export const gpuName = () => (gpu ??= ask());
 export function guess(touch: boolean): QualityLevel {
   const n = (gpu ??= ask()); if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low'; if (/mali-[gt]?[0-6]\d\b|adreno.*[3-5]\d\d|powervr|intel.*(hd|uhd) graphics [2-6]/i.test(n)) return 'low'; if (/apple m\d|rtx|radeon (rx|pro)|geforce (gtx|rtx)|arc/i.test(n)) return touch ? 'mid' : 'high'; return 'mid';
 }

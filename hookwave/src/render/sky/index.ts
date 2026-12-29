@@ -47,7 +47,7 @@ export function createSky(engine: Engine): SkyView {
   const lutMat = new THREE.ShaderMaterial({ uniforms: lutU, vertexShader: VS_QUAD, fragmentShader: FS_SKYLUT, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: { STEPS: 20 } });
   const lut = { uSkyLut: { value: lutRt.texture }, uSunAz: lutU.uSunAz };
   const clouds = createClouds(r, quad, lut); clouds.setQuality(engine.q);
-  const night = bakeNight(r, quad, engine.q.level === 'low');
+  const night = bakeNight(r, quad, engine.q.level === 'low' || !!engine.q.lean);
   const u = {
     ...lut, ...clouds.out, tW: { value: clouds.noise2 }, tGal: { value: night.galaxy.texture }, tMoon: { value: night.moon.texture }, tAur: { value: null as THREE.Texture | null }, uAurPx: { value: new THREE.Vector2() }, uAur: { value: new THREE.Vector4() }, uAurS: { value: 0 }, uStorm: { value: new THREE.Vector4() }, uGap: { value: new THREE.Vector4() },
     uGalRot: { value: new THREE.Matrix3() }, uStarRot: { value: new THREE.Matrix3() }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunD: { value: new THREE.Vector4(0, 1, 0, 0.0115) }, uMoonX: V(), uMoonY: V(), uMoonL: V(), uMoonC: V(), uDisk: V(), uGlow: V(),

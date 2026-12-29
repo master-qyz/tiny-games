@@ -59,7 +59,7 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   for (const l of [sun, hemi, ...points]) l.layers.enableAll(); // three 收集灯光时按图层过滤，不开全层则水面与特效层全黑
   scene.add(sun, sun.target, hemi, ...points); scene.matrixWorldAutoUpdate = false;
   const pres: { o: number; f: (f: FrameInfo) => void }[] = [], posts: { o: number; f: (c: PostCtx) => void | false; on?: () => boolean }[] = [], qcbs: ((q: Quality) => void)[] = [];
-  const quad = new FullScreenQuad(), final = createFinal(), csm = createCsm(renderer), taa = createTaa(renderer), ao = createAo(renderer), planar = createPlanar(renderer), blue = (U.uBlue.value = blueNoise());
+  const quad = new FullScreenQuad(), final = createFinal(), csm = createCsm(renderer), taa = createTaa(renderer, !!QUALITY[level].lean), ao = createAo(renderer), planar = createPlanar(renderer), blue = (U.uBlue.value = blueNoise());
   let q = QUALITY[level], W = 1, H = 1, scale = 1, step = 0, held = 1e9, frame = 0, t = 0; /** 尺寸变了只记账，下一帧画之前才真改：改画布大小会清空画布，画完再改就黑着上屏一帧 */ let stale = true;
   /** a 不透明；b 加上水与特效；p 内部分辨率乒乓；o 输出分辨率乒乓（o[1] 有人写才建）；ldr 映射后 */
   let a!: THREE.WebGLRenderTarget, b!: THREE.WebGLRenderTarget, p: THREE.WebGLRenderTarget[] = [], o: THREE.WebGLRenderTarget[] = [], ldr!: THREE.WebGLRenderTarget; const out = new THREE.Vector2(1, 1), inn = new THREE.Vector2(1, 1);

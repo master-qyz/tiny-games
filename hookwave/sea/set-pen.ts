@@ -33,8 +33,9 @@ export class Pen extends Geo {
 /** 背光的一面不许发灰：补一层偏紫的天光。水下越深越融进深水的颜色，看不出底边；浅底（bed）另按 vPt.z 往外淡 */
 const D = TUNE.sunny, FILL_P = /* glsl */ `
 uniform vec3 uSunCol; varying vec4 vPt;`, FILL = /* glsl */ `
-{ vec3 n_ = normalize((vec4(normal, 0.0) * viewMatrix).xyz); float sh_ = 1.0 - hwSun_ * max(dot(n_, uSunDir), 0.0); totalEmissiveRadiance += diffuseColor.rgb * uSkyAmb * (sh_ * mix(vec3(0.62, 0.4, 0.62), vec3(0.34, 0.36, 0.42), n_.y * 0.5 + 0.5)); }`, DEEP = /* glsl */ `#include <opaque_fragment>
+{ vec3 n_ = normalize((vec4(normal, 0.0) * viewMatrix).xyz); float sh_ = 1.0 - hwSun_ * max(dot(n_, uSunDir), 0.0); totalEmissiveRadiance += diffuseColor.rgb * uSkyAmb * (sh_ * mix(vec3(0.62, 0.4, 0.62), vec3(0.34, 0.36, 0.42), n_.y * 0.5 + 0.5)); }`, SINK_ = /* glsl */ `
 if (vWp.y < 0.0) { vec3 l_ = (uSunCol * max(uSunDir.y, 0.05) * 0.318 + uSkyAmb) * 0.9; l_ = mix(l_, vec3(dot(l_, vec3(0.3, 0.5, 0.2))), 0.35); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${D.deep.map((v) => (v / D.lit).toFixed(4)).join(', ')}) * l_ * mix(vec3(0.9, 1.0, 0.95), vec3(0.24, 0.96, 0.48), smoothstep(2.0, 11.0, -vWp.y)) * (1.0 + 0.16 * sin(vWp.x * 0.42 + 2.0 * sin(vWp.z * 0.21)) * sin(vWp.z * 0.37 + 1.7 * sin(vWp.x * 0.26))), max(smoothstep(2.0, 8.0, -vWp.y), int(vPt.x + 0.5) == ${PART.bed} ? vPt.z / 255.0 : 0.0)); }`;
+/** 越深越融进深水的颜色；自己提前画完的分支末尾也接上它 */ export const SINK = SINK_; const DEEP = '#include <opaque_fragment>' + SINK_;
 export interface PaintOpts { uniforms?: Record<string, { value: unknown }>; vertPars?: string; vert?: string; fragPars?: string; frag?: string; normal?: string; emissive?: string; rough?: number; react?: number; caustics?: boolean }
 /** 颜料：顶点色 + 天光补色 + 阴影、雾。vert 里可改 transformed 与 vNormal，片元里 vPt = 部件号、摆动、相位、明暗 */
 export function paint(o: PaintOpts = {}): THREE.MeshStandardMaterial {

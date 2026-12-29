@@ -17,7 +17,7 @@ export interface Csm {
 
 export function createCsm(r: THREE.WebGLRenderer): Csm {
   const dir = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0), ay = new THREE.Vector3(0, 0, 1), v = new THREE.Vector3(), m4 = new THREE.Matrix4(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), sph = new THREE.Sphere();
-  let lv: Lvl[] = [], maps: THREE.WebGLRenderTarget[] = [], force = true, since = 99, movers = 0, hero: THREE.Mesh | null = null, heroR = 0;
+  let lean = false, lv: Lvl[] = [], maps: THREE.WebGLRenderTarget[] = [], force = true, since = 99, movers = 0, hero: THREE.Mesh | null = null, heroR = 0;
   // 三个角色：near 本帧归贴身级的投影者；cand 候选（会动的）；seen 记上次位置，判断谁会动
   const near: THREE.Object3D[] = [], cand: { o: THREE.Object3D; d: number; r: number }[] = [], seen = new WeakMap<THREE.Object3D, Float32Array>();
   const target = (w: number, h: number, cmp: boolean) => {
@@ -38,7 +38,7 @@ export function createCsm(r: THREE.WebGLRenderer): Csm {
     const cell = (k: number, rad: number, every: number) => { lv.push(mkLvl(k, rad, every, S, E, i % cols, Math.floor(i / cols))); i++; };
     if (q.pcss) lv.push(mkLvl(0, NEAR_MAX, 1, S, target(S, S, false), 0, 0)); else cell(0, NEAR_MAX, 1);
     q.shadowFar.forEach(([rad, every], j) => cell(j + 1, rad, every));
-    U.uShE.value = E.depthTexture; U.uShN.value = q.pcss ? lv[0]!.map.depthTexture : null; U.uShK.value.set(q.shadowFar.length, q.pcss ? 2 : 1, q.pcss ? 8 : 5, 0);
+    U.uShE.value = E.depthTexture; U.uShN.value = q.pcss ? lv[0]!.map.depthTexture : null; U.uShK.value.set(q.shadowFar.length, q.pcss ? 2 : 1, q.pcss ? 8 : q.lean ? 3 : 5, 0); lean = !!q.lean;
   };
   const radius = (o: THREE.Object3D) => { const g = (o as THREE.Mesh).geometry; if (!g) return 0; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere!).applyMatrix4(o.matrixWorld); return sph.radius; };
   /** 谁投影、归哪几级。隔十几帧走一遍场景；同事也可以在物体或其父级上写 userData.cast = 'near' | 'far' | 'none' 直接指定 */
@@ -51,7 +51,7 @@ export function createCsm(r: THREE.WebGLRenderer): Csm {
         if (t !== 'none') {
           let s = seen.get(o); const a = e[12]! + e[0]! * 3 + e[1]!, b = e[14]! + e[2]! * 3 + e[9]!, c = e[13]! + e[8]! * 3; if (!s) seen.set(o, (s = new Float32Array([a, b, c, -1e6]))); else if (Math.abs(s[0]! - a) + Math.abs(s[1]! - b) + Math.abs(s[2]! - c) > 2e-3) { s[0] = a; s[1] = b; s[2] = c; s[3] = frame; }
           const rad = many ? 1e6 : radius(o), live = frame - s[3]! < 240 || (o as THREE.SkinnedMesh).isSkinnedMesh; if (live) movers++;
-          const d = Math.hypot(sph.center.x - fx.x, sph.center.y - fx.y, sph.center.z - fx.z); if (!many && t !== 'far' && (t === 'near' || live) && rad < NEAR_MAX * 1.6 && Math.hypot(sph.center.x - eye.x, sph.center.z - eye.z) < 110) cand.push({ o, d: t === 'near' ? d * 0.5 : d, r: rad }); else tagFar(o, rad);
+          const d = Math.hypot(sph.center.x - fx.x, sph.center.y - fx.y, sph.center.z - fx.z); if (!many && t !== 'far' && (t === 'near' || live) && rad < NEAR_MAX * 1.6 && Math.hypot(sph.center.x - eye.x, sph.center.z - eye.z) < 110) cand.push({ o, d: t === 'near' ? d * 0.5 : d, r: rad }); else if (!lean || !live || t === 'far') tagFar(o, rad); // 精简版：外圈只留不动的，隔七八米才重画一次，省得每四帧一顿
         }
       }
       for (const c of o.children) walk(c, t);
@@ -60,7 +60,7 @@ export function createCsm(r: THREE.WebGLRenderer): Csm {
     cand.sort((a, b) => a.d - b.d); near.length = 0; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, best = 0, big: THREE.Mesh | null = null;
     for (const c of cand) { // 由近到远往里装，装不下的归外面几级
       radius(c.o); const x = sph.center.dot(ax), y = sph.center.dot(ay), a0 = Math.min(x0, x - c.r), a1 = Math.max(x1, x + c.r), b0 = Math.min(y0, y - c.r), b1 = Math.max(y1, y + c.r);
-      if (near.length && Math.max(a1 - a0, b1 - b0) > NEAR_MAX * 2) { tagFar(c.o, c.r); continue; } x0 = a0; x1 = a1; y0 = b0; y1 = b1; near.push(c.o); c.o.layers.enable(BIT[0]); if (c.r > best) { best = c.r; big = c.o as THREE.Mesh; }
+      if (near.length && Math.max(a1 - a0, b1 - b0) > NEAR_MAX * 2) { if (!lean) tagFar(c.o, c.r); continue; } x0 = a0; x1 = a1; y0 = b0; y1 = b1; near.push(c.o); c.o.layers.enable(BIT[0]); if (c.r > best) { best = c.r; big = c.o as THREE.Mesh; }
     }
     if (!hero || !near.includes(hero) || best > heroR * 1.25) { hero = big; heroR = best; }
   };
@@ -100,7 +100,7 @@ export function createCsm(r: THREE.WebGLRenderer): Csm {
         const l = lv[i]!; l.age++; if (!force && (l.age < l.every || heavy)) continue; // 除了切镜头，一帧最多重画一级远的
         // 第一级围着关注点，更远的围着相机；中心按八分之一半径取整，没跨格、没换光向、里面也没有会动的，就不重画
         const w = i === 1 ? 1 : 0, px = w ? focus.x : eye.x + fwd.x * l.r * 0.4, py = w ? focus.y : 0, pz = w ? focus.z : eye.z + fwd.z * l.r * 0.4, t = (2 * l.r) / l.size, g = t * Math.max(1, Math.round(l.r / 8 / t)); v.set(px, py, pz);
-        const cx = Math.round(v.dot(ax) / g) * g, cy = Math.round(v.dot(ay) / g) * g, cz = Math.round(v.dot(dir) / 50) * 50; if (!force && l.d.equals(dir) && l.c.x === cx && l.c.y === cy && l.age < (i === 1 && movers > near.length ? l.every : 45)) continue;
+        const cx = Math.round(v.dot(ax) / g) * g, cy = Math.round(v.dot(ay) / g) * g, cz = Math.round(v.dot(dir) / 50) * 50; if (!force && l.d.equals(dir) && l.c.x === cx && l.c.y === cy && l.age < (lean ? 1e9 : i === 1 && movers > near.length ? l.every : 45)) continue;
         l.c.set(cx, cy, cz); l.d.copy(dir); l.age = 0; heavy++; place(l, cx, cy, cz - 700, cz + 1600); todo.push(l);
       }
       force = false; if (!todo.length) return; world = scene; const old = r.getRenderTarget(); r.setRenderTarget(dump); r.render(shell, eyeCam); r.setRenderTarget(old);

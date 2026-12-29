@@ -7,7 +7,7 @@ import type { Stage } from '../src/game/stage';
 import type { Reef, Rock } from './api';
 import { BAY, at, uv } from './map';
 import { seg } from './sim';
-import { PART, Pen, SWAY, hex, mixc, noise3, paint, type C3, type V3 } from './set-pen';
+import { PART, Pen, SINK, SWAY, hex, mixc, noise3, paint, type C3, type V3 } from './set-pen';
 
 // 分层砂岩：从脚到顶四种色，再加夹在中间的浅、深两种薄层。每根柱子挑一套
 const SANDS: C3[][] = [['#D9604A', '#F0845A', '#FFA968', '#FFC988', '#FFDDA0', '#B8455C'], ['#C9506E', '#E8706E', '#FF9A7A', '#FFC59A', '#FFD2A8', '#9A4A80'], ['#E2703C', '#F7954A', '#FFB95C', '#FFD98A', '#FFE7A6', '#C74E4E']].map((a) => a.map(hex));
@@ -108,7 +108,11 @@ if (vWp.y > 0.4) for (int i = 0; i < 2; i++) { vec4 s_ = uSee[i]; if (s_.w <= 0.
 int k_ = int(vPt.x + 0.5); if (k_ == ${PART.rock}) { float n_ = rn_(vWp * vec3(0.9, 1.4, 0.9)), g_ = rn_(vWp * vec3(1.7, 5.5, 1.7)), y_ = vWp.y + (n_ - 0.5) * 0.55; float v_ = rn_(vec3(vWp.x * 1.25, vWp.y * 0.42, vWp.z * 1.25)); diffuseColor.rgb *= (0.76 + 0.3 * g_ + 0.2 * n_) * mix(0.8, 1.0, smoothstep(0.03, 0.2, abs(v_ - 0.5) + 0.1 * g_)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.86, 0.95), smoothstep(0.5, 0.8, v_));
   float al_ = 1.0 - smoothstep(0.22, 0.62, y_), wt_ = 1.0 - smoothstep(0.5, 1.1, y_); diffuseColor.rgb *= mix(1.0, 0.74, wt_); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.23, 0.12) * (0.6 + 0.9 * g_), al_ * 0.8 * smoothstep(-2.5, -0.2, vWp.y)); roughnessFactor = mix(roughnessFactor, 0.32, wt_);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.86, 0.74), smoothstep(0.62, 0.7, g_) * (1.0 - smoothstep(0.1, 0.32, abs(y_ - 0.72))) * 0.6); } // 藤壶
-else if (k_ == ${PART.bed}) { diffuseColor.rgb *= 0.86 + 0.28 * rn_(vWp * 1.3); }`;
+else if (k_ == ${PART.bed}) { diffuseColor.rgb *= 0.86 + 0.28 * rn_(vWp * 1.3);
+  if (vWp.y < -0.05) { // 湾底隔着水看，用不着整套物理光照：太阳、焦散、天光、背光补色自己算完就走，内湾里这一层占大半个屏
+    vec3 n_ = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz); float v_ = sunVis(vWp, n_), c_ = max(dot(n_, uSunDir), 0.0), r_ = 1.0 - max(dot(n_, normalize(uCam - vWp)), 0.0);
+    gl_FragColor = vec4(diffuseColor.rgb * (uSunCol * (c_ * v_ * caustics(vWp) * 0.31831) + uSkyAmb * (vec3(1.0, 0.98, 0.72) + (1.0 - v_ * c_) * mix(vec3(0.62, 0.4, 0.62), vec3(0.34, 0.36, 0.42), n_.y * 0.5 + 0.5))) + uSkyAmb * (r_ * r_ * r_ * 0.4 + 0.01), 1.0 - uMask); // 环境贴图朝天那半边没有平均天光那么蓝，这里照着调过
+    ${SINK} return; } }`;
 
 /** 石头掺一半面片法线：凿出来的硬棱 */
 const FACET = /* glsl */ `if (int(vPt.x + 0.5) == ${PART.rock}) { vec3 f_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, dot(f_, normal) < 0.0 ? -f_ : f_, 0.5)); }`;
@@ -119,7 +123,7 @@ export class Rocks {
   readonly see = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)]; private g = new THREE.Group(); private part: THREE.Mesh[] = []; private lite: boolean | null = null;
   constructor(st: Stage, private rocks: readonly Rock[], private reefs: readonly Reef[]) {
     const mat = paint({ caustics: true, react: 0, vert: SWAY, fragPars: FP, frag: F, normal: FACET, uniforms: { uSee: { value: this.see } } });
-    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.castShadow = i !== 1; /* 湾底全在水下，影子投不到哪儿去 */ m.receiveShadow = true; m.userData.cast = 'far'; m.matrixAutoUpdate = false; this.part.push(m); this.g.add(m); }
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.castShadow = i !== 1; /* 湾底全在水下，影子投不到哪儿去 */ m.receiveShadow = true; m.userData.cast = 'far'; m.matrixAutoUpdate = false; m.renderOrder = i === 1 ? 2 : 1; this.part.push(m); this.g.add(m); }
     const fit = () => { const l = st.engine.q.level === 'low'; if (l === this.lite) return; this.lite = l; this.build(l, st.depthAt).forEach((p, i) => { const m = this.part[i]!; m.geometry.dispose(); m.geometry = p.pack(); }); }; fit(); st.engine.onQuality(fit); st.engine.scene.add(this.g);
   }
   /** 内湾一圈礁石、湾底、外头的柱子 */

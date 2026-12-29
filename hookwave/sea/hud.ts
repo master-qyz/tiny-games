@@ -40,7 +40,7 @@ const SAY: Record<Mark, string> = { hook: '', skiff: '有人求救', sardine: '�
 type Cue = 'far' | 'land' | 'belly' | 'charge' | 'rise';
 const CUE: Record<Cue, string> = { far: '', land: '落点', belly: '快收', charge: '来了！', rise: '顶上来了' };
 /** 头一回用出某招：名字，和刚才是怎么成的 */
-const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['横着拽翻', '它往前逃，往旁边一扯'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '绳子绕着柱子一绷'], wave: ['借浪拔起', '船在天上，把它拎出水'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条成了活饵'], hop: ['飞过浅礁', '浪把船送了过去'] };
+const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['硬拽上来', '趁它歇着，按住不放'], reel: ['一收一放', '把它遛到了船边'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '绳子绕着柱子一绷'], wave: ['借浪拔起', '船在天上，把它拎出水'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条成了活饵'], hop: ['飞过浅礁', '浪把船送了过去'] };
 const TRICKS = Object.keys(TRICK) as Trick[];
 const HAUL: [number, string][] = [[30, '下鱼雨啦！'], [15, '好大一把！'], [8, '满满一兜'], [4, '不赖']];
 /** 收线键就是一个卷线轮：外圈是绳子吃了多大劲，中间那盘跟着绳子转，线放出去越多，盘上剩的越薄 */

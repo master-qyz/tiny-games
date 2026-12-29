@@ -8,7 +8,7 @@ import { LAYER } from '../src/render/shared';
 import { clock } from '../ride/splash';
 import { HUE, TINT } from './fishes-coat';
 
-/** shadow 鱼影（a 离水几成高）；land 落点（a 还剩几成时间 1..0，b 接得住的半径，c 鱼身半长）；shoal 鱼群（a 慌，b 抱团）；vee V 形浪（a 弯，b 劲头）；bubbles 一串泡（a 兴头，b 多远）；call 一圈圈漾开，招呼人来收；
+/** shadow 鱼影（a 离水几成高）；land 落点（a 还剩几成时间 1..0，b 接得住的半径，c 鱼身半长）；shoal 鱼群（a 慌，b 抱团）；vee V 形浪（a 弯，b 劲头）；bubbles 一串泡（a 兴头，b 多远）；call 一圈圈漾开，招呼人来收；b > 0 时改成从鱼身上起、朝 +y 那头越收越小地漾过去（b 为半长，a 多强）；a < 0 时往里收；
  * whirl 沉下去时水面拧成的漩（a 已过几成）；lurk 船底下那团大黑影（a 有多浓，b 尾巴摆到哪）；warn 它要从这儿顶上来（a 还剩几成时间 1..0，b 顶出来的半径）；trail 带颜色的尾迹；boil 开了锅的水（a 多凶）；fin 立着的背鳍（sx 半长，sy 多高）；spout 冲天的水柱（a 过了几成，sx 半宽，sy 多高） */
 export const M = { shadow: 0, land: 1, shoal: 2, vee: 3, bubbles: 4, call: 5, whirl: 6, lurk: 7, warn: 8, trail: 9, boil: 10, fin: 11, spout: 12 } as const;
 const CAP = 120, F = 12, SEG = 10;
@@ -67,6 +67,10 @@ void main() {
     a = (1.0 - smoothstep(0.78, 0.92, e)) * (1.0 - smoothstep(0.9, 1.0, h)) * (1.0 - smoothstep(0.88, 1.0, abs(q.x))) * (1.0 - smoothstep(0.86, 0.98, y + (g.r - 0.5) * 0.45)) * smoothstep(er - 0.12, er + 0.06, 0.15 + 0.5 * s.r + 0.55 * g.r); c = mix(vec3(0.3, 0.8, 0.95), vec3(1.05), clamp(0.15 + s.r * 0.7 + 0.45 * g.r + 0.25 * e, 0.0, 1.0)); }
   else if (k > 10.5) { // 背鳍：前缘往后掠，后缘内凹，顶着一道亮边
     float h = q.y * 0.5 + 0.5, lead = mix(0.92, -0.5, pow(h, 1.35)), tr = -0.62 + 0.5 * h * (1.0 - h), px = fwidth(q.x) * 1.5, m = smoothstep(tr - px, tr + px, q.x) * (1.0 - smoothstep(lead - px, lead + px, q.x)) * (1.0 - smoothstep(0.94, 0.99, h)); if (m < 0.02) discard; float ed = 1.0 - smoothstep(0.05, 0.16, lead - q.x); c = mix(vec3(0.015, 0.03, 0.13), vec3(0.55, 0.95, 1.1), max(ed, 0.25 * h)); a = m; }
+  else if (vB.y > 0.0 || vB.x < 0.0) { // 往船这边收，或者往中间收：一弯弯水纹从鱼身边起，朝船漾过去，越走越窄。边上被浪花咬碎，看着是水，不是图标
+    bool in_ = vB.x < 0.0; float W = vB.w, H = in_ ? W : vB.y, n = texture(uAtlas, vec3(vW.xz * 0.11 + uT * 0.02, 5.0)).b - 0.5, f = texture(uAtlas, vec3(vW.xz * 0.3, 5.0)).r, g = 0.0; vec2 p = vec2(q.x * W, q.y * H) + n * (in_ ? 0.3 : 0.7);
+    for (int j = 0; j < 3; j++) { float x = fract(uT * 0.62 + float(j) / 3.0), R = W * (in_ ? mix(0.85, 0.3, x) : mix(0.8, 0.2, x)), y = p.y - (in_ ? 0.0 : mix(-H + W, H - W * 0.3, x * (1.35 - 0.35 * x))), l = length(vec2(p.x, y)), d = l - R, w = in_ ? 0.42 : mix(0.26, 0.15, x), cr = d > 0.0 ? exp(-d * d / (w * w * 0.3)) : 0.75 * exp(-d * d / (w * w)) + 0.25 * exp(d / (w * 2.6)); g += cr * (in_ ? 0.6 : smoothstep(-0.25, 0.75, y / max(l, 0.01))) * smoothstep(0.0, 0.2, x) * (1.0 - smoothstep(0.78, 1.0, x)); }
+    a = g * (0.72 + 0.4 * smoothstep(0.15, 0.6, f)) * (0.7 + 0.45 * abs(vB.x)); c = mix(vec3(1.0, 0.62, 0.06), vec3(1.0, 0.92, 0.5), clamp(g * g, 0.0, 1.0)) * 1.75; occ = 0.3; } // 亮光叠上去，不许把水压暗
   else { float R = length(q), px = fwidth(R) * 1.2; for (int j = 0; j < 2; j++) { float x = fract(uT * 0.6 + float(j) * 0.5 + vB.z), d = abs(R - mix(0.35, 0.97, x)); a = max(a, (1.0 - smoothstep(0.03 * (1.0 - x) + 0.004, 0.03 * (1.0 - x) + 0.004 + px, d)) * smoothstep(0.0, 0.15, x) * (1.0 - x)); } c = vec3(1.0, 0.88, 0.45) * 1.15; }
   a *= al; if (a < 0.006) discard; vec3 l = k < 0.5 || (k > 1.5 && k < 2.5) ? vL * 0.8 : vL; if (k > 7.5 && k < 8.5) l = clamp(l, 0.8, 1.1); // 警告圈在暗处也得亮，大太阳底下也不许泛白
   gl_FragColor = vec4((c * l * vFog.w + vFog.rgb) * a, a * occ);

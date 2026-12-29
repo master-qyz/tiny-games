@@ -199,10 +199,17 @@ function sunHook(m: THREE.Material): void {
   m.onBeforeCompile = (s, r) => { prev.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= landSun;')).replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= land.ao; reflectedLight.indirectSpecular *= land.ao * land.ao;'); };
   m.customProgramCacheKey = () => key + '|sun';
 }
-export function groundMaterial(u: LandUniforms, detail: 0 | 1, coarse: boolean, cell: number, org: number, tn: number, gn: number): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
+/** 俯视镜头里九成的海床在九米以下，隔着水只剩一片颜色：在这儿就画完，整套物理光照、阴影、焦散都不走。明暗系数对着全套的结果调过 */
+const leanBed = (cell: number, org: number, gn: number) => /* glsl */ `if (vWp.y < -9.0 && uCam.y > 1.5) {
+      vec4 q_ = textureLod(uGlob, ((vWp.xz - ${org.toFixed(2)}) / ${(cell * 4).toFixed(4)} + 0.5) / ${gn.toFixed(1)}, 0.0); vec3 n_ = vec3(q_.x * 2.0 - 1.0, 0.0, q_.y * 2.0 - 1.0); n_.y = sqrt(max(0.02, 1.0 - dot(n_.xz, n_.xz))); int b_ = int(vPi + 0.5) * 8;
+      float l_ = max(0.0, log2(distance(uCam, vWp) * 0.013)); vec4 a_ = textureLod(uMat, vec3(vWp.xz * 0.0041, 0.0), 0.0), c_ = textureLod(uMat, vec3(R2 * vWp.xz * 0.0173, 3.0), l_);
+      vec3 k_ = deepBed(vWp.y, 1.0 - n_.y, clamp((a_.z - 0.5) * 1.9 + 0.5, 0.0, 1.0), a_.w, clamp((c_.z - 0.42) * 1.8 + 0.5, 0.0, 1.0), b_);
+      gl_FragColor = vec4(k_ * (uSunCol * max(dot(n_, uSunDir), 0.0) * 0.31831 * cloudShade(vWp) + uSkyAmb * q_.z), 0.0); gl_FragColor.a = mix(1.0, 0.0, uMask); return; }
+      `;
+export function groundMaterial(u: LandUniforms, detail: 0 | 1, coarse: boolean, cell: number, org: number, tn: number, gn: number, lean = false): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
   const o: PatchOpts = { uniforms: u, vertPars: vertPars(coarse, cell, org), vert: `transformed = landPos(position.xz); vTl = vec4(iB.xy * CELLM + ORGM, iB.zw); vPi = iB.w;`,
     fragPars: `#define LAND_MONO 0\n#define LAND_DETAIL ${detail}\nflat varying vec4 vTl; flat varying float vPi; uniform sampler2DArray uTile; uniform sampler2D uGlob;\n${FN}`,
-    frag: `gX = dFdx(vWp); gY = dFdy(vWp); vec4 mp; vec2 tuv = (vWp.xz - vTl.xy) / ${cell.toFixed(4)};
+    frag: `${lean ? leanBed(cell, org, gn) : ''}gX = dFdx(vWp); gY = dFdy(vWp); vec4 mp; vec2 tuv = (vWp.xz - vTl.xy) / ${cell.toFixed(4)};
       vec2 te = min(tuv, 512.0 - tuv); float tk = vTl.z < 0.0 ? 0.0 : smoothstep(0.0, 28.0, min(te.x, te.y)); vec4 mq = vec4(0.0); // 细片到边上渐渐换成全域图：两边坡度精细不一，硬切会在海床上切出一条直线
       if (tk > 0.0) mq = textureGrad(uTile, vec3((tuv + 0.5) / 513.0, vTl.z), gX.xz / ${(cell * 513).toFixed(3)}, gY.xz / ${(cell * 513).toFixed(3)}); mp = mq; if (tk < 1.0) mp = mix(textureGrad(uGlob, ((vWp.xz - ${org.toFixed(2)}) / ${(cell * 4).toFixed(4)} + 0.5) / ${gn.toFixed(1)}, gX.xz / ${(cell * 4 * gn).toFixed(2)}, gY.xz / ${(cell * 4 * gn).toFixed(2)}), mq, tk);
       vec3 mN = vec3(mp.x * 2.0 - 1.0, 0.0, mp.y * 2.0 - 1.0); mN.y = sqrt(max(0.02, 1.0 - dot(mN.xz, mN.xz)));

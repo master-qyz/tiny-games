@@ -43,7 +43,7 @@ interface Cell { key: number; n: number[]; m: Float32Array[]; y: number; vents: 
 export function createSeabed(engine: Engine, region: RegionDef, field: () => LandField, land: LandUniforms): SeabedView {
   const group = new THREE.Group(), name = BYKIND[region.seabed.kind], rules = name ? RULES[name]! : []; group.name = 'seabed'; 
   if (region.seabed.kind === 'cloud') return createUndersky(engine, region);
-  if (!rules.length) return { group, update() {}, reset() {}, dispose() {} };
+  if (!rules.length || engine.q.lean) return { /* 俯视隔着二十米水，珊瑚一株也看不见 */ group, update() {}, reset() {}, dispose() {} };
   const q = engine.q.level, R = q === 'low' ? 44 : q === 'mid' ? 64 : 88, dens = (q === 'low' ? 110 : q === 'mid' ? 300 : 440) * (name === 'coral' ? 2 : 1), rad = Math.ceil(R / CELLM), uR = { value: 1 }, garden = name === 'coral', lit = region.sea.glow ?? (name === 'void' ? [0.55, 0.8, 0.9] : region.id === 'voltage' ? [0.2, 1.4, 8] : null) /* 风暴海的藻梢带电；藻色几乎没有蓝，得按倍数补 */, glow = lit ? 1 : 0, wsum = rules.reduce((s, r) => s + r.w, 0);
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.78, side: THREE.DoubleSide }), { uniforms: { uR, uMat: land.uMat, uBedT: { value: new THREE.Vector4(...BEDT[region.seabed.kind] ?? BEDT.sand!) }, uGlow: { value: lit ? new THREE.Vector3(...lit) : new THREE.Vector3() }, uFl: U.uSunCol },
     vertPars: 'attribute vec2 kw; attribute vec4 mA, mB, mC; attribute vec4 iC; uniform vec3 uCam; uniform float uR; varying vec4 vC; varying float vK;\n', // 自带 3×4 实例矩阵，免去 InstancedMesh 的整块上传

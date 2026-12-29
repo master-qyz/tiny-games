@@ -29,6 +29,7 @@ export interface Quality {
   fx: number;               // 粒子倍率
   caustics: boolean;
   lights: 4 | 8 | 12 | 16;  // 局部灯盏数
+  /** 固定俯视镜头专用的精简版：深水下的海床走一条短路，远处看不清的贴图减半。正式游戏不开 */ lean?: boolean;
 }
 export const QUALITY: Record<QualityLevel, Quality> = {
   low: { level: 'low', pixelRatio: 1, upscale: 1, taa: false, shadow: 0, shadowFar: [], pcss: false, ao: false, planar: 0, fft: 64, cascades: 2, oceanGrid: 96, ssr: 0, clouds: 0, bloom: true, godrays: false, flora: 0.3, terrain: 0.5, fx: 0.4, caustics: false, lights: 4 },
@@ -77,6 +78,7 @@ export const U = {
   // 级联阴影（引擎写，GLSL_SUN 读）：uShN 贴身一级的原始深度，uShE 各级拼成的比较采样图；uShM 世界 → 各级 0..1；uShR 各级在拼图里的偏移与缩放；uShP = 纹素边长（米）、一个纹素在本级里占多少、深度全程（米）、外缘淡出起点；
   // uShK = 远级数、贴身级方式（0 无 1 比较采样 2 半影随距离）、远级抽头数、抖动种子；uShD 阴影方向
   uShN: { value: null as THREE.Texture | null }, uShE: { value: null as THREE.Texture | null }, uShM: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, uShR: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 1)) }, uShP: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0.1, 0.001, 100, 0.88)) }, uShK: { value: new THREE.Vector4(0, 0, 0, 0) }, uShD: { value: v3(0, 1, 0) },
+  /** 水面的屏幕空间倒影开不开：不重编着色器就能关掉，临时减负用 */ uSsrOn: { value: 1 },
   /** 正在画主画面时为 1：此时不透明材质的 alpha 写反应遮罩；画立绘、缩略图、反射时为 0，alpha 照常写 1 */
   uMask: { value: 0 },
   /** 平面反射（只在 neon 与 hush 开）：见 GLSL_PLANAR */
