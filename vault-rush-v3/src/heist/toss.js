@@ -16,7 +16,7 @@ const SOFT = { stun: 3, n: 1, r: 0.75 };
 
 export class Toss {
   constructor(S) {
-    this.S = S; this.shot = null; this.o = new THREE.Vector3(); this.land = { x: 0, y: 0, z: 0 }; this.t = 0; this.auto = false; this.ranAt = -9; this.wait = 0; this.turned = false; this.lead = { x: 0, z: 0, on: false };
+    this.S = S; this.shot = this.far = null; this.o = new THREE.Vector3(); this.land = { x: 0, y: 0, z: 0 }; this.t = 0; this.auto = false; this.ranAt = -9; this.wait = 0; this.turned = false; this.lead = { x: 0, z: 0, on: false };
     /** 眼下这一抛：初速度、滞空几秒、套住东西没有、是不是车厢口、出手后几秒不蹭墙；hit 是插件给的那个目标 */
     this.v = { x: 0, y: 0, z: 0, az: 0, T: 1, lock: false, van: false, ghost: 0, hit: null };
     this.shows = { q: null, o: this.o, v: this.v, land: this.land, live: false, power: 0, hot: false, by: '' }; /* 每帧交给画面的那一份，反复用 */ this.aim = new Aim(S); this.view = new View(S); this.juice = new Juice(S, this.view);
@@ -38,8 +38,11 @@ export class Toss {
 
   /** 镜头往目标那头让一点（cam.js 每帧来问）：车厢口离得远，常常在画面外头。鼠标瞄着的时候不让，光标底下的地会跟着跑 */
   look(dt) {
-    const S = this.S, N = this.lead, A = this.aim, C = TOSS.cam, on = this.view.shown && A.has && A.way.by !== 'mouse' && S.input.aimBy !== 'mouse', g = A.goal, k = on ? Math.min(C.max, g.d * C.k) / (g.d || 1) : 0; N.on = on;
-    N.x = damp(N.x, on ? (g.x - S.player.pos.x) * k : 0, C.damp, dt); N.z = damp(N.z, on ? (g.z - S.player.pos.z) * k : 0, C.damp, dt); return N;
+    const S = this.S, N = this.lead, A = this.aim, C = TOSS.cam, l = this.far;
+    // 远投松手后仍看着车口，进筐或脱靶才收镜头。下一次瞄准优先。
+    if (l && (l.gone || l.goal?.kind !== 'van' || this.on)) this.far = null;
+    const on = this.view.shown && A.has && A.way.by !== 'mouse' && S.input.aimBy !== 'mouse', g = this.far?.goal || A.goal, k = this.far ? Math.min(C.follow, C.limit / l.from) : on ? Math.min(C.max, g.d * C.k) / (g.d || 1) : 0; N.on = on || !!this.far;
+    const rate = this.far ? C.pan : C.damp; N.x = damp(N.x, N.on ? (g.x - S.player.pos.x) * k : 0, rate, dt); N.z = damp(N.z, N.on ? (g.z - S.player.pos.z) * k : 0, rate, dt); return N;
   }
 
   // ---------------------------------------------------------------- 按着
@@ -73,7 +76,7 @@ export class Toss {
     if (kind === 'plug') this.aim.seal(spec.range); const man = q?.g || (kind === 'plug' && spec.flat ? S.guards.near(q.x, q.z, 1.2) : null), goal = can && !(here && kind === 'plug') && !q.hit?.exact ? { kind, g: man, x: q.x, y: q.y, z: q.z, T: v.T, az: v.az, t: 0 } : null;
     this.cancel(); const e = spec.take(); if (!e) return; this.view.told++;
     const l = S.items.drop(e.it, o.x, o.y, o.z, v.x, v.y, v.z, { h: e.h, thrown: true, spin: 7, hold: 0.45, yaw: P.yaw, ghost: v.ghost });
-    l.from = Math.hypot(P.pos.x - S.van.at.x, P.pos.z - S.van.at.rear); l.reach = e.r ?? SOFT.r; l.stun = e.stun ?? SOFT.stun + TOSS.stun * k; /* 钱袋蓄得越满砸得越晕；插件的货写了几秒就是几秒 */ l.left = e.n ?? SOFT.n; l.aimed = v.van; l.by = 'me'; l.goal = goal; l.power = k; l.clean = clean; l.ran = ran; this.juice.release(l, k);
+    l.from = Math.hypot(P.pos.x - S.van.at.x, P.pos.z - S.van.at.rear); l.reach = e.r ?? SOFT.r; l.stun = e.stun ?? SOFT.stun + TOSS.stun * k; /* 钱袋蓄得越满砸得越晕；插件的货写了几秒就是几秒 */ l.left = e.n ?? SOFT.n; l.aimed = v.van; l.by = 'me'; l.goal = goal; l.power = k; l.clean = clean; l.ran = ran; this.juice.release(l, k); if (v.van && l.from > TOSS.far) this.far = l;
   }
 
   // ---------------------------------------------------------------- 飞着

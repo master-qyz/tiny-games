@@ -59,5 +59,5 @@ export default {
   glow: (lv) => (lv ? [{ x: 0, y: 2.6, z: 1.6, color: '#ffb866', r: 2.4, pool: 3.2 }, ...[['#5ad0e0', -1], ['#ff5a9a', 1]].map(([color, s]) => ({ x: s * (has(ID) ? NX : 1.52), y: has(ID) ? 1.95 : 1.35, z: 0.3, color, r: 1.1 })), ...(lv > 1 ? [{ x: -2.8, y: 6.1, z: 1.2, color: '#ff9a4a', r: 1.8 }, ...(has(ID) ? WX : [-2, 0, 2]).map((x) => ({ x, y: has(ID) ? 5.29 : 4.95, z: 0.4, color: '#ff8ab8', r: 0.9 }))] : []), ...(lv > 2 ? [{ x: 0, y: HT + 2, z: 0.3, color: '#ffc23a', r: 2.6 }] : [])] : []),
   movers: (lv) => (lv > 2 ? [{ // 大星星：四圈灯轮着亮
     key: 'star', at: [0, HT + 2.0, 0.03], n: 4, make: ringGeo,
-    tick: (o, t, i) => { const [dy, big, dz] = has('club_star') ? STAR : [0, 1, 0], on = Math.floor(t * 3) % 5, k = (1 - i * 0.24) * big, s = on === 4 || on === i ? k : k * 0.9; o.position.set(0, HT + 2.0 - dy, 0.03 + dz + (on === i || on === 4 ? 0.03 : -0.1)); o.scale.setScalar(s); } }, { relic: 'jukebox', at: JAT, ry: JRY, cast: true }] : []),
+    tick: (o, t, i) => { const star = has('club_star'), dy = star ? STAR[0] : 0, big = star ? STAR[1] : 1, dz = star ? STAR[2] : 0, on = Math.floor(t * 3) % 5, k = (1 - i * 0.24) * big, s = on === 4 || on === i ? k : k * 0.9; o.position.set(0, HT + 2.0 - dy, 0.03 + dz + (on === i || on === 4 ? 0.03 : -0.1)); o.scale.setScalar(s); } }, { relic: 'jukebox', at: JAT, ry: JRY, cast: true }] : []),
 };

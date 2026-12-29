@@ -8,7 +8,7 @@
 //   await g.tapPad('A');                            // launch({ pad: 'xbox'|'ps'|'deck' }) 插着一只假手柄，按一下
 //   console.log(g.errors); await g.close();
 import { createRequire } from 'node:module';
-import { mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -52,15 +52,22 @@ const fakePad = ({ id, odd }) => {
 const FIELD = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
 /** 一台服务器 + 一个浏览器，可以开很多页（扫描工具换语言、换设备时省得重来）。dist：true 看 dist/，写路径就看那个目录；url：直接给地址 */
 export async function host({ dist = false, url = null, hmr = false, keep = false } = {}) {
-  let server; if (dist) url = 'file://' + resolve(ROOT, typeof dist === 'string' ? dist : 'dist', 'index.html');
-  if (!url) {
-    const { createServer } = await import('vite'), port = 5200 + Math.floor(Math.random() * 750);
-    server = await createServer({ root: ROOT, logLevel: 'error', cacheDir: resolve(ROOT, 'node_modules/.vite-' + port), server: { port, host: '127.0.0.1', hmr: hmr ? undefined : false, watch: hmr ? undefined : null } });
-    await server.listen(); url = `http://127.0.0.1:${server.config.server.port}/`;
-  }
-  const close = async () => { await browser?.close(); await server?.close(); if (server && existsSync(server.config.cacheDir)) rmSync(server.config.cacheDir, { recursive: true, force: true }); };
-  const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } : undefined; let browser = null;
-  try { browser = await chromium.launch({ proxy, args: keep ? [...FIELD, '--js-flags=--expose-gc'] : FIELD }); } catch (e) { await close(); throw e; }
+  let server, browser = null, cache; if (dist) url = 'file://' + resolve(ROOT, typeof dist === 'string' ? dist : 'dist', 'index.html');
+  // 同一端口可能被两次试玩抽中。各用自己的目录，超时退出也只收自己的。
+  const clean = () => { if (cache) rmSync(cache, { recursive: true, force: true }); cache = null; };
+  // timeout 发的终止信号不保证触发 exit，先收缓存，再照原来的方式退出。
+  const stop = (signal) => { clean(); if (!process.listenerCount(signal)) process.kill(process.pid, signal); };
+  const close = async () => { try { await browser?.close(); } finally { try { await server?.close(); } finally { clean(); process.off('exit', clean).off('SIGTERM', stop).off('SIGINT', stop); } } };
+  try {
+    if (!url) {
+      const { createServer } = await import('vite'), port = 5200 + Math.floor(Math.random() * 750);
+      cache = mkdtempSync(resolve(ROOT, 'node_modules/.vite-')); process.once('exit', clean).once('SIGTERM', stop).once('SIGINT', stop);
+      server = await createServer({ root: ROOT, logLevel: 'error', cacheDir: cache, server: { port, host: '127.0.0.1', hmr: hmr ? undefined : false, watch: hmr ? undefined : null } });
+      await server.listen(); url = `http://127.0.0.1:${server.config.server.port}/`;
+    }
+    const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } : undefined;
+    browser = await chromium.launch({ proxy, args: keep ? [...FIELD, '--js-flags=--expose-gc'] : FIELD });
+  } catch (e) { await close(); throw e; }
   return { browser, url, close, open: (o) => openTab(browser, o?.url || url, o) };
 }
 /** 开一页。ready:false 不等游戏起来（量首开用） */

@@ -31,7 +31,7 @@ export const BUMP = {
     { flat: .42, back: .36, lean: .5, hop: .13, t: .58, eye: .32, shake: .17, stop: .07, obj: 1.3, ring: 1.7, star: 5, dust: 7, size: 1 },
     { flat: .3, back: .22, lean: .34, hop: .05, t: .72, eye: .4, shake: .22, stop: .06, obj: 1.5, ring: 1.9, star: 3, dust: 9, size: 1 },
   ],
-  ease: { reach: .58, side: .8, min: .31, back: .5 }, // 顶住离拐角不到几米就帮着让过去；让的时候用走路速度的几成；最窄能侧身到半径几米；侧完身每秒宽回来几米
+  ease: { reach: .72, gap: .003, side: .8, min: .31, back: .5 }, // 顶住离拐角不到几米就帮着让过去；试路时容许擦边几米；让的时候用走路速度的几成；最窄能侧身到半径几米；侧完身每秒宽回来几米
   thin: { d: .32, near: 1.15, glow: .3 },             // 多薄算细东西；离几米开始微微亮；亮多少
   glow: { hit: .75, hold: .8, fade: 3.2 },           // 撞的一下、顶着的时候亮多少；每秒褪多少
   rope: { bust: 2.6, press: .34, drag: .7, fall: 12, chain: .75 }, // 围栏：正着冲到每秒几米直接撞倒；慢慢顶几秒也会倒；绳子缠腿几秒；倒得多快；离几米内的立柱跟着倒

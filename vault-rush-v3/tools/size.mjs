@@ -1,4 +1,4 @@
-// 单文件成品多大：上限 5MB、压缩后 1.6MB（budget.json 的 size）。超了先看是不是地图、路线写成了长数组。
+// 单文件成品多大：成品和压缩后的上限都看 budget.json 的 size。超了先看是不是地图、路线写成了长数组。
 //   node tools/size.mjs [--dist=dist] [--top=12]
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';

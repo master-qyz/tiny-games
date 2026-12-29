@@ -22,12 +22,12 @@ export class Movers {
   find(ch, key) { return ch.parts?.find((e) => e.d.key === key || e.d.relic === key)?.m || null; }
   _run({ d, m, n }) {
     if (n === 1) { d.tick?.(m, this.t, 0); return; }
-    for (let i = 0; i < n; i++) { O.position.set(d.at[0], d.at[1], d.at[2]); O.rotation.set(0, d.ry || 0, 0, 'XYZ'); O.scale.setScalar(d.s || 1); d.tick?.(O, this.t, i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); } m.instanceMatrix.needsUpdate = true;
+    const t = this.t; for (let i = 0; i < n; i++) { O.position.fromArray(d.at); O.rotation.set(0, d.ry || 0, 0, 'XYZ'); O.scale.setScalar(d.s || 1); d.tick?.(O, t, i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); } m.instanceMatrix.needsUpdate = true;
   }
   update(dt, camera) {
     this.t += dt; this.odd = !this.odd; const check = camera?.isCamera && this.odd; if (check) clip.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const e of this.list) {
-      const { ch, m, d } = e; if (!ch.group.visible) continue;
+    for (let i = 0; i < this.list.length; i++) {
+      const e = this.list[i], { ch, m, d } = e; if (!ch.group.visible) continue;
       // 这些动作只看绝对时间。镜头外少算一半，交互和带投影的件仍跟着走。
       if (check && m.parent === ch.group && !m.castShadow) {
         if (d.flight && !clip.intersectsSphere(ball.copy(m.boundingSphere).applyMatrix4(m.matrixWorld))) continue;

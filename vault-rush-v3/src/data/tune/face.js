@@ -72,7 +72,7 @@ export const FACE = {
   near: .2, away: .15, tall: .6,
   chin: .13, nose: .205, fade: .063, corner: .104, cheek: .111, stretch: .025, shut: .36, hide: .075,
   lid: .015, tooth: .059, tongue: .067, squash: .82, lick: .5, pout: .44, alert: .28,
-  ear: .4, tail: 1.21, raise: .075, hold: .418, sack: .26, salute: 1.65, lift: 1.08, spread: .36,
+  ear: .4, tail: 1.21, raise: .075, hold: .418, sack: 1.34, bend: .08, spreadBag: .33, salute: 1.65, lift: 1.08, spread: .36,
   stud: [.027, .021, .03], fin: [.087, .101, .034, .038],
 };
 // 帽脊上的铜钉、钢鳍、金冠，随兜顶走，和耳尖各动各的

@@ -6,7 +6,7 @@ import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter, characterLOD } from './characterParts.js';
 import { cast, hasSuit, suitFace, suitLens } from './characterCast.js';
-import { SUIT_POSE, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
+import { SUIT_POSE, HOLD, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
 import { expression } from './characterFace.js';
 import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
 import { REST } from './characterKit.js';
@@ -74,7 +74,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   BONES.forEach(([, parent], i) => { if (parent >= 0) bones[parent].add(bones[i]); });
   // 不同体格：移动肩、胯关节
   bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk;
-  const suit = cast.on && hasSuit(kind), shield = suit && kind === 'swat', lift = suit && !shield && SUIT_POSE[kind];
+  const suit = cast.on && hasSuit(kind), shield = suit && kind === 'swat', lift = suit && !shield && SUIT_POSE[kind], fit = cast.on && SUIT_POSE[kind], hold = cast.on && HOLD[kind];
   const seated = suit && SUIT_POSE[kind].seated * K.scale / SUIT_HEIGHT[kind];
   if (suit) bones[B.head].name = BONES[B.head][0];
   const profile = suitFace(kind), lens = suitLens(kind, bones, characterLOD(lod)), face = cast.on && (hero || kind === 'guard' || profile) ? expression(bones, hero, profile) : null;
@@ -100,7 +100,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   const anchor = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
   const anchors = {
     hands: anchor(body, 0, 0.72, 0.37), back: anchor(bones[B.chest], 0, 0.12, -0.3),
-    shoulder: anchor(bones[B.chest], -0.37 * K.bulk, 0.55, lift?.sackZ ?? -0.4), head: anchor(bones[B.head], 0, 0.68, 0),
+    shoulder: anchor(bones[B.chest], -0.37 * K.bulk, fit?.sackY ?? 0.55, lift?.sackZ ?? -0.4), head: anchor(bones[B.head], 0, 0.68, 0),
     light: anchor(bones[B.handR], 0, -0.06, 0.2),
   };
   anchors.shoulder.rotation.x = 1.42;
@@ -167,9 +167,9 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
       } else if (act === 'cheer') { hopAdd = Math.abs(Math.sin(t * 9)) * 0.14; T[0] += Math.sin(t * 9) * 0.25; T[4] -= Math.sin(t * 9) * 0.25; } else if (TRY[act]) { TRY[act](T, at); hopAdd = out[0]; chestY = out[1]; rate = 26; } else if (act === 'wave') { T[4] = 2.75; T[5] = 0.5 + Math.sin(t * 11) * 0.3; T[6] = 0.45; T[7] = 0; }
     }
     // 扛袋时手掌从下方兜住袋底，拳套比空手厚。
-    if (face && plan && pose === POSE.shoulder && act === 'none') { T[5] = FIT.elbow; T[4] += plan.L.gloves ? FIT.reach : FACE.sack; }
-    if (lift && pose === POSE.shoulder && act === 'none') { T.set(lift.sack, 4); T[10] = lift.sackTilt ?? T[10]; }
-    if (lift && pose === POSE.stack && act === 'none') { const a = lift.stack; T[0] = T[4] = a[0]; T[1] = T[5] = a[1]; T[2] = T[6] = a[2]; T[8] = a[3]; }
+    if (face && plan && pose === POSE.shoulder && act === 'none') { T[5] = plan.L.gloves ? FIT.elbow : FACE.spreadBag; T[4] += plan.L.gloves ? FIT.reach : FACE.sack; if (!plan.L.gloves) T[6] = FACE.bend; }
+    if (fit && pose === POSE.shoulder && act === 'none') { T.set(fit.sack, 4); T[10] = fit.sackTilt ?? T[10]; }
+    if (hold && act === 'none' && (pose === POSE.two || (fit && pose === POSE.stack))) { const a = pose === POSE.two ? hold : fit.stack; T[0] = T[4] = a[0]; T[1] = T[5] = a[1]; T[2] = T[6] = a[2]; T[8] = a[3]; }
     if (plan && !TRY[act]) { const k = plan.wide * (st.sit || st.pose ? 0.4 : SPREAD[st.carry] ?? 1); T[1] += k; T[5] += st.carry === 'shoulder' ? k * 0.2 : k; } // 手套大、腰上挂满东西：胳膊往外撇
     for (let i = 0; i < N; i++) cur[i] = damp(cur[i], T[i], rate, dt);
 
@@ -247,7 +247,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     // 坐姿：把臀部降到座面，脚自然前伸
     if (sit > 0.01) { hips.position.y -= sit * (lift?.sink ?? 0.02); head.rotation.x += sit * (lift?.nod ?? 0); }
     // 怀抱锚点：保持水平，只跟随身体起伏
-    const hy = st.carry === 'two' ? 0.5 : 0.72; v.handY = damp(v.handY, hy, 10, dt); v.handZ = damp(v.handZ, st.carry === 'two' ? (face && plan && !plan.L.gloves ? FACE.hold : 0.6) : 0.46, 10, dt);
+    const hy = st.carry === 'two' ? 0.5 : 0.72; v.handY = damp(v.handY, hy, 10, dt); v.handZ = damp(v.handZ, st.carry === 'two' ? (face && plan && !plan.L.gloves ? FACE.hold : hold?.[4] ?? 0.6) : st.carry === 'stack' ? hold?.[5] ?? 0.46 : 0.46, 10, dt);
     anchors.hands.position.set(hips.position.x, v.handY + bob * 0.8 - cr + hopAdd, v.handZ);
   }
   animate(0.001, {});

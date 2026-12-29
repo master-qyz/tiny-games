@@ -28,7 +28,10 @@ export function lampionGeo(k, col = '#d8260f', cap = GOLD) {
   for (const y of [-.14, -.61]) k.add(cyl(.115, .115, .05, 6, 0), cap, 'satin', { y, ao: 0 }); k.add(cyl(.012, .012, .13, 3, 0), INK, 'satin', { y: -.06, ao: 0 }); k.add(cyl(.05, .015, .24, 4, 0), '#ffb93a', 'cloth', { y: -.74, rx: Math.PI, ao: 0 });
 }
 /** 风：每只差一点点拍子，绳子两头的晃得小 */
-const sway = (at) => (o, t, i) => { const p = at[i], x = p[0], y = p[1], z = p[2], w = t * 1.35 + x * .4 + z * .3; o.position.set(x, y, z); o.rotation.set(Math.sin(w) * .1, x * 1.7 + z, Math.sin(w * .83 + 1) * .12 + Math.sin(t * .31 + x * .1) * .05); };
+const sway = (at) => {
+  const angles = new Float64Array(3), offsets = at.map(([x, , z]) => [x * .4 + z * .3, x * 1.7 + z, x * .1]);
+  return (o, t, i) => { const p = offsets[i], w = t * 1.35 + p[0]; o.position.fromArray(at[i]); angles[0] = Math.sin(w) * .1; angles[1] = p[1]; angles[2] = Math.sin(w * .83 + 1) * .12 + Math.sin(t * .31 + p[2]) * .05; o.rotation.fromArray(angles); };
+};
 /** 灯光一圈一圈：光晕名额有限，隔两只放一个 */
 const lit = (at) => HOOKS[at].filter((_, i) => i % 3 === 1).map(([x, y, z], i) => ({ x, y: y - .4, z, color: i % 3 ? '#ff7a3a' : '#ffb84a', r: 1.05, pool: i % 2 ? 0 : 2.1 }));
 

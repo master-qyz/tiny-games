@@ -83,7 +83,11 @@ export class Particles {
       if (s < 1e-4) continue;
       if (K.sp !== undefined) { // 软面片：烟尘按 4 段淡入淡出，其余靠自身形状
         const fade = K.sp === SP.puff ? Math.min(1, u * 9) * (1 - u) ** 0.8 : K.sp === SP.streak ? 1 - u * u : 1, sd = q.ph * 0.159;
-        (K.sp === SP.puff ? S : H).push(K.sp, q.x, q.y, q.z, s * K.big, q.r, q.gg, q.b, K.a * fade * q.al, u, sd, q.vx + q.bx, q.vy + q.by, q.vz + q.bz, q.fl, q.a); continue;
+        // 烟花一帧几百颗，直接填已有的四列，免得每颗向 push 传十几个小数。
+        const sheet = K.sp === SP.puff ? S : H; if (sheet.n >= sheet.max) continue;
+        const j = sheet.n++ * 4, { A, B, C, D } = sheet;
+        A[j] = q.x; A[j + 1] = q.y; A[j + 2] = q.z; A[j + 3] = s * K.big; B[j] = q.vx + q.bx; B[j + 1] = q.vy + q.by; B[j + 2] = q.vz + q.bz; B[j + 3] = K.sp;
+        C[j] = q.r; C[j + 1] = q.gg; C[j + 2] = q.b; C[j + 3] = K.a * fade * q.al; D[j] = u; D[j + 1] = sd; D[j + 2] = q.fl; D[j + 3] = q.a; continue;
       }
       const m = M[K.shape], j = m.count++, A = m.instanceMatrix.array, C = m.instanceColor.array, o = j * 16, k = j * 3;
       const c = Math.cos(q.a), n = Math.sin(q.a), t = 1 - c, x = q.ax, y = q.ay, z = q.az, f = K.flut ? s * (0.55 + 0.75 * Math.sin(q.ph + q.t * 9)) : s; // 纸片的卷曲随风一张一合

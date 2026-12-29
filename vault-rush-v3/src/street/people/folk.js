@@ -56,7 +56,7 @@ export class Folk {
   /** 脚下的地有多高 */
   floor(x, z) { return stepY(x, z); }
   /** 前面同方向有人挨得太近就慢一点 */
-  pace(p) { let k = 1; const sx = Math.sin(p.yaw), cz = Math.cos(p.yaw); for (const q of this.people) { if (q === p || q.y > .5 || q.gone) continue; const dx = q.x - p.x, dz = q.z - p.z, d = dx * dx + dz * dz; if (d > .72 || dx * sx + dz * cz < .1) continue; if (Math.abs(wrapAngle(q.yaw - p.yaw)) < 1 && q.sp > .1) k = Math.min(k, .55); } return k; }
+  pace(p) { let k = 1; const sx = Math.sin(p.yaw), cz = Math.cos(p.yaw); for (let i = 0; i < this.people.length; i++) { const q = this.people[i]; if (q === p || q.y > .5 || q.gone) continue; const dx = q.x - p.x, dz = q.z - p.z, d = dx * dx + dz * dz; if (d > .72 || dx * sx + dz * cz < .1) continue; if (Math.abs(wrapAngle(q.yaw - p.yaw)) < 1 && q.sp > .1) k = Math.min(k, .55); } return k; }
   /** 走到圈上第 n 个节点停不停、停下来干什么 */
   pause(p, n) {
     const e = p.e, ids = p.loop.ids, m = ids.length, id = ids[n < m ? n : 2 * m - 2 - n] ?? ids[0]; p.stopYaw = null; p.stopAct = e.stop || 'look'; if (e.act === 'sweep' || e.act === 'plank') return false;
@@ -134,8 +134,8 @@ export class Folk {
   update(dt, camera = null) {
     dt = Math.min(dt, .1); this.t += dt; if (this.wait?.length) this.promote(this.wait.shift()); if (this.frozen) return; const hero = this.by.get('player');
     for (const r of this.rota) { r.left -= dt; if (r.left <= 0) { r.left = r.every; this.turnRota(r); } }
-    for (const p of this.people) {
-      if (p.gone) continue; if (p.hush > 0) { p.hush -= dt; p.s = Math.max(.01, p.s - dt * 5); if (p.hush <= 0) { p.hush = 0; p.home(1.2); } } else if (p.s < 1) p.s = Math.min(1, p.s + dt * 5);
+    for (let i = 0; i < this.people.length; i++) {
+      const p = this.people[i]; if (p.gone) continue; if (p.hush > 0) { p.hush -= dt; p.s = Math.max(.01, p.s - dt * 5); if (p.hush <= 0) { p.hush = 0; p.home(1.2); } } else if (p.s < 1) p.s = Math.min(1, p.s + dt * 5);
       if (p.eyeLeft > 0 && (p.eyeLeft -= dt) <= 0) { p.look(p.shy); p.eyeLeft = p.shy ? 2.2 : 0; p.shy = null; } if (hero && p.id === 'guard' && !p.eyeLeft) { if (p.e.act === 'glare') p.eyeT = hero; else if (p.e.act === 'guard') { const d = hyp(hero.x - p.x, hero.z - p.z); p.eyeT = d < 12 ? hero : null; if (d < STREET.salute && !p.hi) this.salute(); p.hi = d < STREET.salute + (p.hi ? 1.5 : 0); } }
       p.step(dt);
     }
@@ -144,15 +144,15 @@ export class Folk {
   /** 摆姿势、写骨头。近身的每帧，远处的隔一帧一半 */
   pose(dt, camera = null) {
     const C = this.doll; this.odd = (this.odd + 1) & 3; if (camera?.isCamera) clip.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const p of this.people) {
-      if (p.gone || p.i < 0) continue; const near = p.slot >= 0; if (p.spec.ghost) continue;
+    for (let i = 0; i < this.people.length; i++) {
+      const p = this.people[i]; if (p.gone || p.i < 0) continue; const near = p.slot >= 0; if (p.spec.ghost) continue;
       let step = dt; if (!near && !p.item) {
         if (dt < .5 && ((p.i ^ this.odd) & 1)) continue; step *= 2;
         // 镜头外再隔一轮。走路、计时一直推进，手里托着东西的仍逐帧跟手。
         if (camera?.isCamera && dt < .5) { sphere.center.set(p.x, p.y + p.tall / 2, p.z); sphere.radius = p.tall + p.spec.scale; if (!clip.intersectsSphere(sphere)) { if ((p.i ^ this.odd) & 2) continue; step *= 2; } }
       }
       p.form(step); const out = near ? C.near[p.slot].rig.boneMatrices : C.rig.boneMatrices, off = near ? 0 : p.i * NB * 16; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
-      if (p.item) { const q = p.item; follow(out, off, B.handL, ...PALM.L(p.spec.bulk), V); follow(out, off, B.handR, ...PALM.R(p.spec.bulk), V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
+      if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec.bulk), r = q.r ||= PALM.R(p.spec.bulk); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
     if (C.changed) C.pack(this.people);
   }

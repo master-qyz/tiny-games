@@ -85,7 +85,11 @@ export class Bump {
     let help = false;
     if (into > 0.5 && !P.busy) {
       const dx = mx / mag, dz = mz / mag, R = (P.held?.kind === 'art' ? 0.6 : P.r) - this.slim;
-      if (Math.max(Math.abs(nx), Math.abs(nz)) > 0.96 && G.round(P.pos, R, dx, dz, nx, nz, o, E.reach, OUT)) { const d = Math.min(OUT.d, Math.min(sp, P.st.moveSpeed) * E.side * dt); P.pos.x += OUT.x * d; P.pos.z += OUT.z * d; help = true; this.easing = 0.12; }
+      const edge = Math.max(Math.abs(nx), Math.abs(nz)) > 0.96;
+      let side = edge && G.round(P.pos, R, dx, dz, nx, nz, o, E.reach, OUT);
+      // 转过去紧接着就是窄缝：先侧身，再贴边让，不能等到正对缝口才收肩。
+      if (!side && edge && P.held?.kind !== 'art' && R > E.min && G.round(P.pos, E.min, dx, dz, nx, nz, o, E.reach, OUT)) { this.slim = P.r - E.min; side = OUT; }
+      if (side) { const d = Math.min(OUT.d, Math.min(sp, P.st.moveSpeed) * E.side * dt); P.pos.x += OUT.x * d; P.pos.z += OUT.z * d; help = true; this.easing = 0.12; }
       else if (P.held?.kind !== 'art' && this.slim < P.r - E.min && this.holdT < 0.6 && G.free(P.pos.x + dx * 0.34, P.pos.z + dz * 0.34, E.min - 0.005) && G.free(P.pos.x + dx * 0.68, P.pos.z + dz * 0.68, E.min - 0.005)) { this.slim = P.r - E.min; help = true; this.easing = 0.12; }
     }
     if (into > 0.5 && !help && !rope && P.speed < sp * 0.45) { this.holdT += dt; this.stuck += dt; } else this.holdT = Math.max(0, this.holdT - dt * 3);

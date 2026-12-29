@@ -11,7 +11,10 @@ let serial = 0;
 export class Person {
   /** e 是 data/cast.js 排出来的一条；key 外形键；spec 高矮胖瘦 */
   constructor(folk, e, key, spec) {
-    Object.assign(this, { folk, key, spec, id: e.id, i: -1, slot: -1, x: 0, y: 0, z: 0, yaw: 0, sp: 0, v: 0, ph: 0, s: 1, pop: 0, talk: 0, talkT: 0, hush: 0, eyeLeft: 0, gone: false, item: null }); this.seed = serial++; this.t = this.seed * 1.37 % 9; this.at = 0; this.blink = 1 + this.seed % 4;
+    this.folk = folk; this.key = key; this.spec = spec; this.id = e.id; this.i = this.slot = -1; this.gone = false; this.item = null;
+    // 漫步、驻足和上岗只改值，切换时不用临时给某几个人加字段。
+    this.x = this.y = this.z = this.yaw = this.sp = this.v = this.ph = this.s0 = this.pop = this.talk = this.talkT = this.hush = this.eyeLeft = 0; this.s = 1;
+    this.next = 0; this.stopAct = this.stopYaw = this.doing = null; this.seed = serial++; this.t = this.seed * 1.37 % 9; this.at = 0; this.blink = 1 + this.seed % 4;
     this.cur = new Float32Array(N); this.T = new Float32Array(N); this.g = { ph: 0, sp: 0, t: 0, blink: 1, talk: 0 }; this.pos = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; this.eye = 0; this.eyeT = null; this.shy = null; this.hi = false; this.go = null; this.temp = null; this.own = null; this.turn = null; this.nap = 0; this.assign(e); this.put();
   }
   get who() { return this.e.who; } get named() { return !this.id.startsWith('walk') && this.e.who !== 'any'; }
@@ -52,6 +55,11 @@ export class Person {
   /** 说话的样子：嘴动多久 */
   speak(secs) { this.talkT = secs; }
 
+  // 只有到站时才要建回调，平时迈步不用留着这一帧的上下文。
+  _next(e) {
+    this.nap = 0; this.leg = (this.leg + 1) % e.stops.length; const q = e.stops[this.leg];
+    this.walk([q[0], q[1]], { speed: e.walk || 1.4, act: e.act, yaw: q[2] }).then((ok) => { if (ok) this.home0 = true; });
+  }
   // ---------------------------------------------------------------- 每帧
   step(dt) {
     this.t += dt; this.at += dt; let want = 0, yaw = null, name = this.name; const e = this.e, g = this.go;
@@ -64,7 +72,7 @@ export class Person {
         if (this.next < S.length && this.s0 >= S[this.next]) { if (this.folk.pause(this, this.next)) { this.nap = this.stopAct === 'throw' ? 1.2 : 1.8 + (this.seed * 7 % 5) * .5; this.at = 0; this.v *= .2; } this.next++; }
       }
     } else if (this.home0 && e.stops) { // 几个点之间跑：到了做一会儿，再去下一个
-      const [, , a, act, secs] = e.stops[this.leg]; name = act; yaw = a; this.nap = (this.nap || 0) + dt; if (this.nap > secs) { this.nap = 0; this.leg = (this.leg + 1) % e.stops.length; const q = e.stops[this.leg]; this.walk([q[0], q[1]], { speed: e.walk || 1.4, act: e.act, yaw: q[2] }).then((ok) => { if (ok) this.home0 = true; }); }
+      const stop = e.stops[this.leg]; name = stop[3]; yaw = stop[2]; this.nap = (this.nap || 0) + dt; if (this.nap > stop[4]) this._next(e);
     }
     if (this.temp) name = this.temp.name; else if (this.home0 && !this.loop && !e.stops) name = this.name;
     if (yaw === null && this.turn === null && this.home0 && !this.loop && !e.stops && !g) yaw = e.yaw || 0; if (yaw === null && this.turn !== null) { yaw = this.turn; if (Math.abs(wrapAngle(this.yaw - yaw)) < .02) this.turn = null; } if (yaw !== null) this.yaw = wrapAngle(turnTo(this.yaw, yaw, dt * (this.v > .3 ? 7 : 5)));

@@ -12,9 +12,15 @@ export const MOUTH = B.bagTop, FLOOR = B.tail;
 export const LIPS = [0, HY - .125, .285];
 const ROOT = NB, W = new Float64Array((NB + 1) * 12), L = new Float64Array(9), R0 = new Float64Array(REST.slice(0, NB).flat());
 
+// 每块骨头轮流借用角度、位置和缩放。跨函数只传骨头编号和常量，避免给每个小数装箱。
+const rot = new Float64Array(3), pos = new Float64Array((NB + 1) * 3), size = new Float64Array(3);
+// 静止偏移只读一次，动起来只改根、胯、肩宽和嘴。
+for (let i = 0; i < NB; i++) pos.set(BONES[i].slice(2, 5), i * 3);
 /** 局部变换（欧拉角 XYZ，和 three 一样）乘到上一级，写进第 i 块 */
-function put(i, p, px, py, pz, rx, ry, rz, sx = 1, sy = 1, sz = 1) {
-  const a = Math.cos(rx), b = Math.sin(rx), o = i * 12, q = p * 12;
+function put(i, p, scaled = false) {
+  const j = i * 3, px = pos[j], py = pos[j + 1], pz = pos[j + 2];
+  const sx = scaled ? size[0] : 1, sy = scaled ? size[1] : 1, sz = scaled ? size[2] : 1;
+  const rx = rot[0], ry = rot[1], rz = rot[2], a = Math.cos(rx), b = Math.sin(rx), o = i * 12, q = p * 12;
   // 手腕、小臂、膝盖和脚踝只绕横轴转，位置也只沿上一级的纵轴挪。
   if (p >= 0 && !ry && !rz && !px && !pz && sx === 1 && sy === 1 && sz === 1) {
     for (let k = 0; k < 3; k++) { const y = W[q + 3 + k], z = W[q + 6 + k]; W[o + k] = W[q + k]; W[o + 3 + k] = y * a + z * b; W[o + 6 + k] = z * a - y * b; W[o + 9 + k] = W[q + 9 + k] + y * py; } return;
@@ -33,22 +39,34 @@ function put(i, p, px, py, pz, rx, ry, rz, sx = 1, sy = 1, sz = 1) {
 export function solve(T, g, at, spec, out, off) {
   const { ph, t } = g, w = clamp(g.sp / 2.2, 0, 1), run = smooth(clamp((g.sp - 3.4) / 2.6, 0, 1)), s = Math.sin(ph), c = Math.cos(ph), idle = 1 - w, K = spec.scale * at.s, sit = T[I.sit], cr = T[I.crouch], tip = T[I.tip], bulk = spec.bulk;
   // 根：先扑倒、侧躺，再转到朝向
-  put(ROOT, -1, at.x, at.y + T[I.hop] * K, at.z, T[I.pitch], 0, T[I.roll], K, K, K); { const cy = Math.cos(at.yaw + T[I.spin]), sy = Math.sin(at.yaw + T[I.spin]), o = ROOT * 12; for (let k = 0; k < 9; k += 3) { const x = W[o + k], z = W[o + k + 2]; W[o + k] = x * cy + z * sy; W[o + k + 2] = -x * sy + z * cy; } }
+  rot[0] = T[I.pitch]; rot[1] = 0; rot[2] = T[I.roll]; size[0] = size[1] = size[2] = K; pos[ROOT * 3] = at.x; pos[ROOT * 3 + 1] = at.y + T[I.hop] * K; pos[ROOT * 3 + 2] = at.z; put(ROOT, -1, true); { const cy = Math.cos(at.yaw + T[I.spin]), sy = Math.sin(at.yaw + T[I.spin]), o = ROOT * 12; for (let k = 0; k < 9; k += 3) { const x = W[o + k], z = W[o + k + 2]; W[o + k] = x * cy + z * sy; W[o + k + 2] = -x * sy + z * cy; } }
   const cth = Math.acos(clamp(1 - cr / .48, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * (1.45 + T[I.tuck]), A = w * (.62 + run * .38), Kn = w * (.75 + run * .85), kick = T[I.kick];
   const bob = w * (.018 * Math.cos(ph * 2) + run * .055 * (.5 + .5 * Math.cos(ph * 2 - .6))) - w * .012, breath = Math.sin(t * 2.1) * .006 * idle, lean = T[I.lean] + w * .05 + run * .17, hz = c * .045 * w * (1 - run * .4) + T[I.sway], cy = s * .26 * w + T[I.twist], cz = -hz * 1.3;
-  put(B.hips, ROOT, s * .02 * w + Math.sin(t * .9) * .008 * idle, .56 + bob - cr - sit * .02 + tip * .05, 0, lean * .35, -s * .16 * w + T[I.hipY], hz);
-  put(B.chest, B.hips, 0, .18, 0, lean * .65 + Math.sin(ph * 2) * .02 * w, cy, cz, 1, 1 + breath * 2, 1);
-  const H = spec.head || 1; put(B.head, B.chest, 0, .33, 0, T[I.headX] - lean * .72 + Math.sin(ph * 2 + .8) * .025 * w, clamp(T[I.headY] - cy * .8 + Math.sin(t * .53) * .12 * idle * T[I.gaze], -1.2, 1.2), T[I.headZ] - cz * .7 + Math.sin(t * 1.1) * .02 * idle, H, H, H);
+  rot[0] = lean * .35; rot[1] = -s * .16 * w + T[I.hipY]; rot[2] = hz; pos[B.hips * 3] = s * .02 * w + Math.sin(t * .9) * .008 * idle; pos[B.hips * 3 + 1] = .56 + bob - cr - sit * .02 + tip * .05; put(B.hips, ROOT);
+  rot[0] = lean * .65 + Math.sin(ph * 2) * .02 * w; rot[1] = cy; rot[2] = cz; size[0] = size[2] = 1; size[1] = 1 + breath * 2; put(B.chest, B.hips, true);
+  const H = spec.head || 1;
+  rot[0] = T[I.headX] - lean * .72 + Math.sin(ph * 2 + .8) * .025 * w; rot[1] = clamp(T[I.headY] - cy * .8 + Math.sin(t * .53) * .12 * idle * T[I.gaze],-1.2,1.2); rot[2] = T[I.headZ] - cz * .7 + Math.sin(t * 1.1) * .02 * idle; size[0] = size[1] = size[2] = H; put(B.head, B.chest, true);
   const sw = .62 * w + run * .42;
-  put(B.armL, B.chest, .235 * bulk, .25, 0, -(T[0] - s * sw * T[3]), 0, T[1] + breath * 3); put(B.foreL, B.armL, 0, -.2, 0, -(T[2] + run * .95 * T[3] + Math.max(0, -s) * .25 * w * T[3]), 0, 0); put(B.handL, B.foreL, 0, -.2, 0, T[I.wristL], 0, 0);
-  put(B.armR, B.chest, -.235 * bulk, .25, 0, -(T[4] + s * sw * T[7]), 0, -T[5] - breath * 3); put(B.foreR, B.armR, 0, -.2, 0, -(T[6] + run * .95 * T[7] + Math.max(0, s) * .25 * w * T[7]), 0, 0); put(B.handR, B.foreR, 0, -.2, 0, T[I.wristR], 0, 0);
+  rot[0] = -(T[0] - s * sw * T[3]); rot[1] = 0; rot[2] = T[1] + breath * 3; pos[B.armL * 3] = .235 * bulk; put(B.armL, B.chest);
+  rot[0] = -(T[2] + run * .95 * T[3] + Math.max(0,-s) * .25 * w * T[3]); rot[1] = 0; rot[2] = 0; put(B.foreL, B.armL);
+  rot[0] = T[I.wristL]; rot[1] = 0; rot[2] = 0; put(B.handL, B.foreL);
+  rot[0] = -(T[4] + s * sw * T[7]); rot[1] = 0; rot[2] = -T[5] - breath * 3; pos[B.armR * 3] = -.235 * bulk; put(B.armR, B.chest);
+  rot[0] = -(T[6] + run * .95 * T[7] + Math.max(0,s) * .25 * w * T[7]); rot[1] = 0; rot[2] = 0; put(B.foreR, B.armR);
+  rot[0] = T[I.wristR]; rot[1] = 0; rot[2] = 0; put(B.handR, B.foreR);
   const lx = -s * A - thigh, rx = s * A - thigh - kick * idle, kl = .06 * w + Kn * Math.max(0, c) ** 1.3 + knee, kr = .06 * w + Kn * Math.max(0, -c) ** 1.3 + knee + Math.max(0, -kick), z = .05 + cr * .6 + T[I.open];
-  put(B.thighL, B.hips, .115, -.02, 0, lx - T[I.swingL], 0, z); put(B.shinL, B.thighL, 0, -.24, 0, kl + T[I.kneeL], 0, 0); put(B.footL, B.shinL, 0, -.22, 0, clamp(-(lx + kl) * .75, -.7, .9) + Math.max(0, -s) * .35 * w + tip * .6, 0, 0);
-  put(B.thighR, B.hips, -.115, -.02, 0, rx - T[I.swingR], 0, -z); put(B.shinR, B.thighR, 0, -.24, 0, kr + T[I.kneeR], 0, 0); put(B.footR, B.shinR, 0, -.22, 0, clamp(-(rx + kr) * .75, -.7, .9) + Math.max(0, s) * .35 * w + tip * .6, 0, 0);
-  const jig = Math.sin(ph * 2 + .5) * .1 * w + T[I.hop] * .3; put(B.bag, B.chest, 0, -.08, -.15, jig * .3, 0, -s * .05 * w); put(B.ear, B.head, 0, .5, 0, -jig * .5 - run * .28 + Math.sin(t * 1.7) * .02, 0, 0);
-  put(B.eyes, B.head, 0, .3, .2, 0, 0, 0, 1, g.blink < 0 || T[I.shut] > .5 ? .1 : 1, 1);
-  if (spec.tail) put(B.tail, B.hips, 0, .02, -.13, -.12 * w - run * .5 + Math.sin(t * 1.3) * .05, Math.sin(t * 1.9) * .16 * idle - s * .3 * w, Math.sin(t * 2.6) * .07 * idle); else for (let k = 0; k < 12; k++) W[FLOOR * 12 + k] = W[ROOT * 12 + k];
-  const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS; put(MOUTH, B.head, lp[0], lp[1] - R0[B.head * 3 + 1], lp[2], 0, 0, 0, m > .02 ? .8 + m * .2 : .001, m > .02 ? .25 + m * .75 : .001, m > .02 ? 1 : .001);
+  rot[0] = lx - T[I.swingL]; rot[1] = 0; rot[2] = z; put(B.thighL, B.hips);
+  rot[0] = kl + T[I.kneeL]; rot[1] = 0; rot[2] = 0; put(B.shinL, B.thighL);
+  rot[0] = clamp(-(lx + kl) * .75,-.7,.9) + Math.max(0,-s) * .35 * w + tip * .6; rot[1] = 0; rot[2] = 0; put(B.footL, B.shinL);
+  rot[0] = rx - T[I.swingR]; rot[1] = 0; rot[2] = -z; put(B.thighR, B.hips);
+  rot[0] = kr + T[I.kneeR]; rot[1] = 0; rot[2] = 0; put(B.shinR, B.thighR);
+  rot[0] = clamp(-(rx + kr) * .75,-.7,.9) + Math.max(0,s) * .35 * w + tip * .6; rot[1] = 0; rot[2] = 0; put(B.footR, B.shinR);
+  const jig = Math.sin(ph * 2 + .5) * .1 * w + T[I.hop] * .3;
+  rot[0] = jig * .3; rot[1] = 0; rot[2] = -s * .05 * w; put(B.bag, B.chest);
+  rot[0] = -jig * .5 - run * .28 + Math.sin(t * 1.7) * .02; rot[1] = 0; rot[2] = 0; put(B.ear, B.head);
+  rot[0] = 0; rot[1] = 0; rot[2] = 0; size[0] = size[2] = 1; size[1] = g.blink < 0 || T[I.shut] > .5 ? .1 : 1; put(B.eyes, B.head, true);
+  if (spec.tail) { rot[0] = -.12 * w - run * .5 + Math.sin(t * 1.3) * .05; rot[1] = Math.sin(t * 1.9) * .16 * idle - s * .3 * w; rot[2] = Math.sin(t * 2.6) * .07 * idle; put(B.tail, B.hips); } else for (let k = 0; k < 12; k++) W[FLOOR * 12 + k] = W[ROOT * 12 + k];
+  const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS;
+  rot[0] = 0; rot[1] = 0; rot[2] = 0; pos[MOUTH * 3] = lp[0]; pos[MOUTH * 3 + 1] = lp[1] - R0[B.head * 3 + 1]; pos[MOUTH * 3 + 2] = lp[2]; size[0] = m > .02 ? .8 + m * .2 : .001; size[1] = m > .02 ? .25 + m * .75 : .001; size[2] = m > .02 ? 1 : .001; put(MOUTH, B.head, true);
   for (let i = 0; i < NB; i++) {
     // 静止位置顺着骨头表读。两条胳膊的横向距离随肩宽变，嘴和脚下借来的骨头单算。
     const o = i * 12, q = off + i * 16, j = i * 3; let a = R0[j], b = R0[j + 1], d = R0[j + 2];

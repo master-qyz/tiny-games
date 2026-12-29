@@ -1,5 +1,6 @@
 // 关卡的逻辑骨架：解析 ASCII 地图 → 墙体 / 碰撞盒 / 寻路。纯逻辑，不依赖 three。
 import { clamp } from '../core/util.js';
+import { BUMP } from '../data/tune/body.js';
 
 export const CELL = 2;
 const WALLISH = '#%';
@@ -177,7 +178,7 @@ export class Grid {
     const X = Math.abs(nx) > Math.abs(nz), a = X ? p.z : p.x, lo = (o.r ? (X ? o.z : o.x) - o.r : X ? o.z0 : o.x0) - r - 0.02, hi = (o.r ? (X ? o.z : o.x) + o.r : X ? o.z1 : o.x1) + r + 0.02, side = X ? dz : dx; let best = null;
     for (const [e, s] of [[lo, -1], [hi, 1]]) {
       const d = Math.abs(e - a); if (d > reach || (s > 0 ? e < a : e > a) || side * s < -0.45 || (best && best.d <= d)) continue; // 人明明往另一头按的，不跟他拧着来
-      const x = X ? p.x : e, z = X ? e : p.z; if (!this.free((p.x + x) / 2, (p.z + z) / 2, r - 0.03) || !this.free(x, z, r - 0.03) || !this.free(x - nx * 0.3, z - nz * 0.3, r - 0.03)) continue; // 让过去以后还得真的走得动
+      const x = X ? p.x : e, z = X ? e : p.z, test = r - BUMP.ease.gap; if (!this.free((p.x + x) / 2, (p.z + z) / 2, test) || !this.free(x, z, test) || !this.free(x - nx * 0.3, z - nz * 0.3, test)) continue; // 让过去以后还得真的走得动
       best = out; out.x = X ? 0 : s; out.z = X ? s : 0; out.d = d;
     }
     return best;
