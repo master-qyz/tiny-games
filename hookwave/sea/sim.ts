@@ -134,7 +134,7 @@ export class Sea {
 
   // ───── 绳 ─────
   private rope(dt: number, i: SeaInput) {
-    const s = this.s, r = s.rope, b = s.boat, R = G.rope; r.reeling = i.reel; if (r.tail === 'none') { r.tension = damp(r.tension, 0, 8, dt); r.span = r.len = G.bait.near; this.lastT = 0; r.fray = 0; return; } if (r.tail === 'bait') return;
+    const s = this.s, r = s.rope, b = s.boat, R = G.rope; r.reeling = i.reel; if (r.tail === 'none') { r.tension = damp(r.tension, 0, 8, dt); r.span = r.len = G.bait.near; this.lastT = 0; r.fray = 0; this.calm0(); return; } if (r.tail === 'bait') { this.calm0(); return; }
     const f = r.tail === 'fish' ? s.hooked : null, k = s.skiff, U = G.tug, held = this.grip, grip = (this.grip = i.reel && b.stun <= 0), len0 = r.len; this.feel(f); if (grip && !held && s.tug.mode === 'give' && f?.kind === 'mako' && f.mood === 'hooked') r.fray = Math.min(0.97, r.fray + U.jerk); /* 它正冲着，猛地一拽，绳子先吃一口 */ const give = s.tug.mode === 'give', take = s.tug.mode === 'take', drag = b.stun > 0 ? R.drag * 0.4 : give && f?.kind === 'mako' ? U.run : R.drag; /* 被撞懵了手一松，绳子自己往外跑 */ if (r.tail === 'fish' && !f) { r.tail = 'none'; return; }
     const under = !!f && (f.deed === 'sink' || f.deed === 'lurk' || f.deed === 'rise') && f.mood === 'hooked', slip = !!f && f.kind === 'mako' && f.mood === 'hooked' && (f.deed === 'turn' || f.deed === 'charge') && !b.air; /* 它掉头、冲过来的时候，收着线也拉不住它：不然一直按着的人，鱼老贴在船边，躲都没处躲 */ const was = r.span; this.lay(); const rate = (r.span - was) / dt, hug = Math.exp(-R.hug * turns(r)); let T = r.span > r.len ? R.k * (r.span - r.len) + R.c * Math.max(0, rate) : 0;
     // 松着大键：劲一大就往外放线，柱子帮你刹着；放到头了就硬拽着
@@ -149,6 +149,8 @@ export class Sea {
     if (f) { const m = FISH[f.kind as 'mahi'].mass * (f.big ? 1.6 : 1); if (f.mood === 'leap' || f.mood === 'flip') { const a = r.span > R.max ? T / m : Math.min(T / m, R.air); f.vx += B.x * a * dt; f.vz += B.z * a * dt; } else { f.vx += (B.x * T * dt) / m; f.vz += (B.z * T * dt) / m; } this.strain(f, T, m, dt); if (take && grip && f.mood === 'hooked' && !under && !r.wraps.length && Math.hypot(f.x - b.x, f.z - b.z) < low + U.side && f.tired > (f.kind === 'mako' ? 0.3 : 0.2)) { this.tip(f); this.trick('reel'); } }
     else { const m = G.skiff.mass; if (k.mood === 'tow') { k.vx += (B.x * T * dt) / m; k.vz += (B.z * T * dt) / m; } else { const was = k.loose; this.pry(T, dt); if (k.mood === 'stuck') { this.tieT = k.loose > was ? 0 : T > 5 || b.gas > 0.5 ? this.tieT + dt : this.tieT; if (this.tieT > 4) { this.tieT = 0; this.shyT = 12; this.emit({ k: 'letgo' }); this.drop(); } } } }
   }
+  /** 绳上没鱼：收放的提示清掉 */
+  private calm0() { const o = this.s.tug; o.mode = 'none'; o.k = o.strain = 0; o.gain *= 0.9; }
   /** 左手也管着右手：顺着它追，绳子绷得轻；背着它开，一下就绷到头 */
   private lean(f: FishState) { const b = this.s.boat, dx = f.x - b.x, dz = f.z - b.z, l = Math.hypot(dx, dz) || 1, d = ((fx(b.yaw) * dx + fz(b.yaw) * dz) / l) * b.gas; return 1 - (d > 0 ? G.tug.chase : G.tug.against) * d; }
   /** 此刻该收还是该松：只看它在使劲还是在喘 */
