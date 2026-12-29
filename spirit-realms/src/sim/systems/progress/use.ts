@@ -13,13 +13,14 @@ import { itemUses, onItemUse } from '../../registry';
 import { alive, bump, clock, every, priv } from './priv';
 import { bagDirty, bagOf } from './bag';
 import { goHome } from './death';
+import { wearItem } from './wear';
 
 export const TOOL_REACH = 2.6, TOOL_ARC = 1.15, POTION_CD = 8, MAX_BUFFS = 6;
 /** 品质 1~5：每级 +15% 效果 */
 const quality = (q?: number) => 1 + 0.15 * (Math.min(5, Math.max(1, q ?? 1)) - 1);
 
 export function useItem(w: World, p: PlayerEnt, slot: number, aim: Aim) {
-  const bag = bagOf(p), s = bag[slot]; if (!s) return; const d = getItem(s.id); if (!d?.use) return;
+  const bag = bagOf(p), s = bag[slot]; if (!s) return; const d = getItem(s.id); if (d?.wear) { wearItem(p, d.wear.slot, slot); return; } if (!d?.use) return;
   if (!alive(p) && !(d.use === 'revive' && p.downed !== undefined)) return;
   if (d.use !== 'throw' && !every(p, 'use', 0.25)) return;   // 契符自有冷却，且冷却里按下的那次会补掷
   if (!itemUses.get(d.use)?.(w, p, d, slot, aim)) return;

@@ -76,10 +76,9 @@ const cloudsheep: SpeciesDef = {
   },
   rune: { id: 'cloudsheep', name: '轻灵', desc: '幻技灵力消耗降低 35%，施放距离延长 35%。', life: '浇灌、收割、采掘都能隔得更远，灵力也更耐用；立于纹柱时，灵枢柱半径 +35%、作用量 +27%。', mods: [{ k: 'cost', mul: 0.65 }, { k: 'range', mul: 1.35 }] },
   ult: {
-    name: '真身·垂天云羊', desc: '化作小山般的云羊，一落脚便铺开一整片可站立的云海，把队友一起托上天。冲撞所到之处弹飞敌人；期间幻技消耗减半，每次施放都裹上云绒护盾。', dur: 13, stats: { def: 0.35, hp: 0.15, dmgTaken: -0.2 },
-    start: [{ op: 'platform', at: 'self', kind: 'cloud', radius: 6, dur: 14, up: 0.6 }, { op: 'nova', at: 'self', radius: 8, shape: 'cloud', payload: hit(2.6, { knock: 4, lift: 5, status: [st('float', 1.5)], world: { water: 0.6, gust: 3 } }) }, { op: 'launch', up: 5, glide: 5, allies: 9 }],
-    basic: [{ op: 'melee', reach: 4, angle: 2.4, shape: 'cloud', payload: hit(0.95, { gauge: 0.6, knock: 3.5, lift: 1.5, world: { chop: 2, reap: 2, gust: 1 } }) }], basicInterval: 0.6,
-    mods: [{ k: 'cost', mul: 0.5 }, { k: 'guard', shield: 0.6 }],
+    name: '云海托天', desc: '铺开一片能站人的云，弹飞敌人、托起同伴。变身期间它的幻技灵力减半，施放裹上厚厚的云绒盾。', stats: { def: 0.35, hp: 0.15, dmgTaken: -0.2 },
+    start: [{ op: 'platform', at: 'self', kind: 'cloud', radius: 6, dur: 15, up: 0.6 }, { op: 'nova', at: 'self', radius: 8, shape: 'cloud', payload: hit(2.6, { knock: 4, lift: 5, status: [st('float', 1.5)], world: { water: 0.6, gust: 3 } }) }, { op: 'launch', up: 5, glide: 5, allies: 9 }],
+    mods: [{ k: 'cost', mul: 0.5 }, { k: 'guard', shield: 0.9 }],
   },
   attacks: [
     { id: 'ram', name: '软绵顶撞', range: 6, cd: 4, windup: 0.6, tele: { kind: 'line', size: 6, at: 'self' }, ops: [{ op: 'dash', dist: 6, time: 0.4, width: 1.5, shape: 'cloud', payload: hit(1, { knock: 4.5 }) }] },
@@ -162,10 +161,9 @@ const thunderlark: SpeciesDef = {
   },
   rune: { id: 'thunderlark', name: '落雷', desc: '幻技命中处再落下 2 道雷击，各造成该技 32% 的威力。', life: '伐木、采矿、收割命中的地方也会追落两道小雷，等于多敲两下，还能顺带给机括充一点电；立于纹柱时，灵枢柱效率 +30%。', mods: [{ k: 'skyfall', count: 2, power: 0.32 }, { k: 'world', mul: 1, add: { charge: 0.5 } }] },
   ult: {
-    name: '真身·衔雷灵雀', desc: '化为翼展遮楼的紫电雷雀，腾空而起，啼声即落雷。普攻是在敌群间弹跳的电链；期间每个幻技命中处都额外追一道天雷。', dur: 12, stats: { atk: 0.25, move: 0.35, crit: 0.12, dmg_thunder: 0.2 },
+    name: '春雷十二响', desc: '腾空一啼，十二道落雷接连劈下。变身期间它的幻技命中处再追一道天雷。', stats: { atk: 0.25, move: 0.35, crit: 0.12, dmg_thunder: 0.2 },
     start: [{ op: 'launch', up: 6, glide: 6 }, { op: 'proj', at: 'self', pattern: 'rain', count: 12, interval: 0.1, area: 8, speed: 45, radius: 1.5, dist: 30, shape: 'bolt', payload: hit(0.7, { gauge: 0.6, status: [st('shock', 3)], world: { charge: 2, mine: 1 } }) }],
-    basic: [{ op: 'proj', at: 'self', count: 2, spread: 0.18, speed: 34, radius: 0.4, dist: 24, homing: 0.4, shape: 'feather', payload: hit(0.34, { gauge: 0.4, world: { charge: 0.8, mine: 0.5 } }), onHit: [{ op: 'chain', jumps: 2, jumpRange: 7, falloff: 0.8, shape: 'bolt', payload: hit(0.18, { gauge: 0.2 }) }] }], basicInterval: 0.42,
-    mods: [{ k: 'skyfall', count: 1, power: 0.45 }],
+    mods: [{ k: 'skyfall', count: 1, power: 0.6 }],
   },
   attacks: [
     { id: 'peck', name: '电喙俯啄', range: 9, cd: 4, windup: 0.5, tele: { kind: 'line', size: 9, at: 'self' }, ops: [{ op: 'dash', dist: 9, time: 0.35, width: 1.1, shape: 'bolt', payload: hit(0.9, { gauge: 0.6, status: [st('shock', 2)] }) }] },
@@ -244,10 +242,9 @@ const windkoi: SpeciesDef = {
   },
   rune: { id: 'windkoi', name: '聚风', desc: '幻技命中把敌人拽向落点 3 米，不再推散，而是收拢。', life: '所有幻技都附带收割与吹拢掉落的效果：采矿时矿石滚回脚边，浇田时顺手收走熟了的庄稼；立于纹柱时，灵枢柱效率 +30%、作用量 +10%。', mods: [{ k: 'knock', v: -3 }, { k: 'world', mul: 1.1, add: { reap: 1, gust: 1 } }] },
   ult: {
-    name: '真身·逆流锦龙', desc: '鳞甲尽赤，须长三丈，半鲤半龙，乘一道绕身的水龙卷巡游。普攻甩出叠浪；期间幻技自带聚拢，并灌注水元素，风水相激不绝。', dur: 13, stats: { atk: 0.28, spi: 0.2, move: 0.25, leech: 0.05 },
+    name: '逆鳞化龙', desc: '乘水龙卷腾空，把敌人卷到身边。变身期间它的幻技把敌人拉近，并带上雷元素连环引爆。', stats: { atk: 0.28, spi: 0.2, move: 0.25, leech: 0.05 },
     start: [{ op: 'launch', up: 5, glide: 4 }, { op: 'nova', at: 'self', radius: 8, element: 'water', shape: 'wave', payload: hit(2.4, { element: 'water', knock: -4, lift: 4, world: { water: 1, reap: 2 } }) }, { op: 'zone', at: 'self', radius: 5, dur: 10, tick: 0.5, pull: 0.5, follow: true, shape: 'tornado', payload: hit(0.16, { gauge: 0.25, world: { reap: 1, gust: 1, water: 0.05 } }) }],
-    basic: [{ op: 'proj', at: 'self', count: 1, speed: 20, radius: 1.1, dist: 13, pierce: 8, shape: 'wave', element: 'water', payload: hit(0.85, { element: 'water', gauge: 0.5, knock: -1, world: { water: 0.25, reap: 1.5 } }) }], basicInterval: 0.55,
-    mods: [{ k: 'knock', v: -2.5 }, { k: 'infuse', element: 'water', gauge: 0.6 }],
+    mods: [{ k: 'knock', v: -2.5 }, { k: 'infuse', element: 'thunder', gauge: 0.6 }],
   },
   attacks: [
     { id: 'slap', name: '绸尾横扫', range: 3.2, cd: 3, windup: 0.45, tele: { kind: 'cone', size: 3.4, angle: 2.4, at: 'self' }, ops: [{ op: 'melee', reach: 3.4, angle: 2.4, shape: 'wave', payload: hit(1, { element: 'water', gauge: 0.6, knock: 3 }) }] },

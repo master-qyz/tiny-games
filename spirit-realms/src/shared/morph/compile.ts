@@ -9,23 +9,28 @@
  * - procs 只对本技能造成的事件生效（含命中资源点/作物）；CompiledLoadout.procs 为常驻触发器。
  * - op.yaw：施放方向相对瞄准方向的偏转（镜影=π），瞄准点随之绕施法者旋转。
  */
-import type { ActiveSlot, BeastInst, CastAnim, CompiledLoadout, CompiledSkill, Loadout, LoadoutSlot, Proc, ResonanceDef, RuneSlot, SkillDef, SkillKey, SkillMod, SkillOp, SkillOpKind, SkillTag, SpeciesDef, StatKey, StatMods, WeaponType, WorldFx } from '../types';
+import type { ActiveSlot, BeastInst, CastAnim, CompiledLoadout, CompiledSkill, Loadout, LoadoutSlot, Proc, ResonanceDef, RuneSlot, SkillDef, SkillKey, SkillMod, SkillOp, SkillOpKind, SkillTag, SpeciesDef, StatKey, StatMods, WeaponType, Wear, WorldFx } from '../types';
 import { ACTIVE_SLOTS, ELEMENTS, LOADOUT_SLOTS, RUNE_LINKS, RUNE_SLOTS } from '../types';
 import { getSpecies, getTrait, mustSpecies, RESONANCES } from '../data';
 import { ELEMENT_WORLD } from '../data/elements';
 import { RUNE_AMP } from '../data/traits';
 import { WEAPONS } from '../data/weapons';
 import { addMods, beastStats, masteryRank, playerBase } from '../formulas';
+import { armOf, BLADE_MUL, bodyOf, wearGains, wearOf } from '../wear';
+import { bladeName, bladeOk } from '../data/blades';
 import { clamp } from '../math';
+import { MORPH } from '../constants';
 import { child, clone, floorPower, forge, proxy, replay, round, SHAPE, strongest, walk } from './forge';
 import { adaptNote, describeMod, ease, gather, scaleMod } from './mods';
 
 export { adaptNote, describeMod, describeMods, describeProc, describeStats, describeStatus, describeWorld, STATUS_NAME, WORLD_NAME } from './mods';
 export interface CompileOpts {
   playerLv: number;
+  /** 玩家身上的装备。给了它：底子用 heroBase，普攻的打法由手里的兵器定（空手为拳套），各件的点数与加成一并计入。不给（夺宝者、旧调用）：底子用 playerBase，兵形沿用灵兽本来的 */
+  wear?: Wear;
   /** 指定使用哪一组羁绊的合体技（羁绊 id 或 'combo.<id>'）；缺省取稀有度最高者 */
   combo?: string;
-  /** 真身幻化期间置 true：其余幻技获得阵眼灵兽 ult.mods 的修饰 */
+  /** 变身期间置 true：每只主位灵兽的 ult.mods 加在自己那一位，普攻另有加成（四主位不足两只时不起作用） */
   ult?: boolean;
 }
 interface Source { from: string; mods: SkillMod[]; text?: string }
@@ -116,8 +121,8 @@ export const availableCombos = (beasts: readonly BeastInst[], loadout: Loadout):
 
 // ───────── 普攻 ─────────
 /** 普攻：兵器连段 + r1/r4 灵纹折半；命中追加与整技复制类灵纹改为半概率触发器 */
-function compileBasic(w: Placed | undefined, src: Source[], atk: number): { basic: CompiledLoadout['basic']; passive: Proc[] } {
-  const kind = w?.sp.forms.weapon.kind as WeaponType | undefined, def = (kind && WEAPONS[kind]) || WEAPONS.fist, element = w?.sp.element ?? 'wood';
+function compileBasic(w: Placed | undefined, src: Source[], atk: number, wear?: Wear): { basic: CompiledLoadout['basic']; passive: Proc[] } {
+  const kind = wear ? armOf(wear) : w?.sp.forms.weapon.kind as WeaponType | undefined, blade = w && wear && wearOf(wear.hand) && bladeOk(w.sp.id, armOf(wear)) ? BLADE_MUL : 1, def = (kind && WEAPONS[kind]) || WEAPONS.fist, element = w?.sp.element ?? 'wood';
   const full = src.flatMap(s => s.mods), num = gather(full.map(m => scaleMod(m, 0.5))), raw = gather(full);
   const light = { ...num, echo: undefined, mirror: 0, chain: undefined, split: undefined, blast: undefined, gravity: undefined, orbit: undefined, totem: undefined, mine: undefined, skyfall: undefined, clone: undefined, trail: [], procs: [], boons: [], guard: 0, haste: undefined, prism: 0, power: num.power * ease(num.dur, 0.3) * (num.ramp ? 1 + num.ramp.per * num.ramp.max * 0.4 : 1) };
   const speed = clamp(num.cdr * ease(num.cost, 0.3) * (1 - num.refund * 0.4), 0.6, 1.3);
@@ -126,7 +131,7 @@ function compileBasic(w: Placed | undefined, src: Source[], atk: number): { basi
     const ops = clone(step.ops);
     walk(ops, o => {
       if (o.op === 'proj') hasProj = true; const p = o.payload; if (!p) return;
-      if (!w) { p.power *= 1.15; p.gauge = 0; if (p.world) p.world = {}; return; }
+      if (!w) { p.power *= 1.15; p.gauge = 0; if (p.world) p.world = {}; return; } p.power *= blade;
       if (p.world) for (const f in ELEMENT_WORLD[element]) if (f !== 'chop' && f !== 'mine' && f !== 'reap' && f !== 'till') { const k = f as keyof WorldFx; p.world[k] = (p.world[k] ?? 0) + ELEMENT_WORLD[element][k]! * p.power * 0.5; }
       if (raw.prism && p.power > 0) { const e = ELEMENTS[(ELEMENTS.indexOf(element) + 1 + i * 2 + (raw.prism - 1)) % ELEMENTS.length]; (p.infuse ??= []).push({ element: e, gauge: 0.4 }); }
     });
@@ -159,51 +164,59 @@ function compileBasic(w: Placed | undefined, src: Source[], atk: number): { basi
 }
 
 // ───────── 总入口 ─────────
+/** 变身由谁领头：兵、甲、遁、器依次找 */
+const LEAD: ActiveSlot[] = ['weapon', 'armor', 'wing', 'relic'];
+/** 变身期间普攻的加成。普攻上的修饰一律减半，这里先翻倍，折完正好是 MORPH 里写的数 */
+const SURGE: SkillMod[] = [{ k: 'power', mul: MORPH.power * 2 - 1 }, { k: 'area', mul: MORPH.reach * 2 - 1 }];
 /** 有益数值按个体品质小幅浮动；代价不放大 */
 const personal = (inst: BeastInst, sp: SpeciesDef) => 1 + (sp.rarity - 1) * 0.02 + inst.bond / 100 * 0.1 + (inst.shiny ? 0.05 : 0);
 const addForm = (into: StatMods, m: StatMods, k: number) => { for (const f in m) { const s = f as StatKey, v = m[s]!, good = s === 'dmgTaken' ? v < 0 : v > 0; into[s] = (into[s] ?? 0) + v * (good ? k : 1); } };
-/** 灵阵带来的每一笔面板属性。compileLoadout 用它求和，角色界面的来源拆分用它逐条列出，两处不会各算各的 */
-export interface Gain { kind: 'beast' | 'form' | 'trait' | 'reso'; name: string; slot?: LoadoutSlot; inst?: BeastInst; /** 计入几成：主位 1，纹位/阵眼/随行的基础面板 0.25、特性 0.5 */ share: number; flat?: { hp: number; atk: number; def: number; spi: number }; stats?: StatMods }
-function gains(team: Placed[], res: { def: ResonanceDef }[]): Gain[] {
+/** 灵阵与身上装备带来的每一笔面板属性。compileLoadout 用它求和，角色界面的来源拆分用它逐条列出，两处不会各算各的 */
+export interface Gain { kind: 'beast' | 'form' | 'trait' | 'reso' | 'wear'; name: string; slot?: LoadoutSlot; inst?: BeastInst; /** 装备的物品 id */ item?: string; /** 计入几成：主位 1，纹位/坐骑/随行的基础面板 0.25、特性 0.5 */ share: number; flat?: { hp: number; atk: number; def: number; spi: number }; stats?: StatMods }
+function gains(team: Placed[], res: { def: ResonanceDef }[], wear?: Wear): Gain[] {
   const out: Gain[] = [];
   for (const { slot, inst, sp } of team) {
     const main = (ACTIVE_SLOTS as LoadoutSlot[]).includes(slot), b = beastStats(inst, sp), k = main ? 1 : 0.25, half = main ? 1 : 0.5;
     out.push({ kind: 'beast', name: inst.nick || sp.name, slot, inst, share: k, flat: { hp: b.hp * k, atk: b.atk * k, def: b.def * k, spi: b.spi * k } });
-    if (main) { const f = sp.forms[slot as ActiveSlot], m: StatMods = {}; addForm(m, f.stats, personal(inst, sp)); out.push({ kind: 'form', name: f.name, slot, inst, share: 1, stats: m }); }
+    if (main) { const f = sp.forms[slot as ActiveSlot], m: StatMods = {}; addForm(m, f.stats, personal(inst, sp)); out.push({ kind: 'form', name: slot === 'weapon' && wear ? bladeName(sp.id, armOf(wear)) : f.name, slot, inst, share: 1, stats: m }); }
     for (const id of inst.mut ? [...inst.traits, inst.mut] : inst.traits) { const t = getTrait(id); if (t?.stats) out.push({ kind: 'trait', name: t.name, slot, inst, share: half, stats: addMods({}, t.stats, half) }); }
   }
   for (const { def: r } of res) if (r.stats) out.push({ kind: 'reso', name: r.name, share: 1, stats: r.stats });
   return out;
 }
-export const loadoutGains = (beasts: readonly BeastInst[], loadout: Loadout): Gain[] => { const team = placed(beasts, loadout); return gains(team, matchResonances(team.map(p => p.sp))); };
+export const loadoutGains = (beasts: readonly BeastInst[], loadout: Loadout, wear?: Wear): Gain[] => { const team = placed(beasts, loadout); return [...wearGains(wear), ...gains(team, matchResonances(team.map(p => p.sp)), wear)]; };
 export function compileLoadout(beasts: BeastInst[], loadout: Loadout, o: CompileOpts): CompiledLoadout {
-  const team = placed(beasts, loadout), at = new Map(team.map(p => [p.slot, p])), base = playerBase(o.playerLv);
+  const team = placed(beasts, loadout), at = new Map(team.map(p => [p.slot, p])), base = o.wear ? bodyOf(o.playerLv, o.wear) : playerBase(o.playerLv);
   const stats: StatMods = {}, procs: Proc[] = [], flat = { hp: 0, atk: 0, def: 0, spi: 0 }, skills: CompiledLoadout['skills'] = {}, panel = new Map(team.map(p => [p.slot, beastStats(p.inst, p.sp)]));
   for (const { slot, sp } of team) { const f = sp.forms[slot as ActiveSlot] as SpeciesDef['forms'][ActiveSlot] | undefined; if (f?.passive?.procs) procs.push(...clone(f.passive.procs)); }
   // 共鸣
   const res = matchResonances(team.map(p => p.sp)), resonant = (slot?: ActiveSlot): Source[] => res.flatMap(({ def: r }) => { const mods = [...(r.mods ?? []), ...(slot ? r.slotMods?.[slot] ?? [] : [])]; return mods.length ? [{ from: `共鸣·${r.name}`, mods }] : []; });
   for (const { def: r } of res) if (r.procs) procs.push(...clone(r.procs));
-  // 面板：主位 100%，纹位/阵眼/随行 25%；形态、特性与共鸣的百分比另加
-  for (const g of gains(team, res)) { if (g.flat) { flat.hp += g.flat.hp; flat.atk += g.flat.atk; flat.def += g.flat.def; flat.spi += g.flat.spi; } addMods(stats, g.stats); }
-  const core = at.get('core'), ascend: Source[] = o.ult && core?.sp.ult.mods?.length ? [{ from: '真身', mods: core.sp.ult.mods }] : [];
+  // 面板：主位 100%，纹位/坐骑/随行 25%；形态、特性与共鸣的百分比另加
+  for (const g of [...wearGains(o.wear), ...gains(team, res)]) { if (g.flat) { flat.hp += g.flat.hp; flat.atk += g.flat.atk; flat.def += g.flat.def; flat.spi += g.flat.spi; } addMods(stats, g.stats); }
+  // 变身：领头的是兵位灵兽，兵位空着按甲、遁、器找；各位只用自己那份 ult.mods
+  const thrift: SkillMod[] = [{ k: 'cost', mul: MORPH.cost }], mains = LEAD.filter(s => at.has(s)), can = mains.length >= MORPH.beasts, up = !!o.ult && can, ascend = (slot: ActiveSlot): Source[] => up ? [{ from: '变身', mods: [...at.get(slot)?.sp.ult.mods ?? [], ...thrift] }] : [];
   const runes = new Map(RUNE_SLOTS.map(r => { const p = at.get(r); return [r, p ? runeSources(p.inst) : []]; }));
   // 四主位
   for (const slot of ACTIVE_SLOTS) {
     const p = at.get(slot); if (!p) continue; const b = panel.get(slot)!;
-    skills[slot] = build(p.sp.forms[slot].skill, [...skillSources(p.inst, p.sp, slot), ...adjacentRunes(slot).flatMap(r => runes.get(r)!), ...resonant(slot), ...ascend], { key: slot, atk: base.atk + b.atk, spi: base.spi + b.spi, species: p.sp.id });
+    skills[slot] = build(p.sp.forms[slot].skill, [...skillSources(p.inst, p.sp, slot), ...adjacentRunes(slot).flatMap(r => runes.get(r)!), ...resonant(slot), ...ascend(slot)], { key: slot, atk: base.atk + b.atk, spi: base.spi + b.spi, species: p.sp.id });
   }
   // 普攻
   const w = at.get('weapon'), sign: Source[] = w?.sp.signature === 'weapon' ? [{ from: '本命', mods: [{ k: 'power', mul: SIGNATURE_MUL }] }] : [];
-  const { basic, passive } = compileBasic(w, [...sign, ...(w ? innate(w.inst) : []), ...adjacentRunes('weapon').flatMap(r => runes.get(r)!), ...ascend], base.atk + (panel.get('weapon')?.atk ?? 0));
+  const { basic, passive } = compileBasic(w, [...sign, ...(w ? innate(w.inst) : []), ...adjacentRunes('weapon').flatMap(r => runes.get(r)!), ...(up ? [{ from: '变身', mods: [...w?.sp.ult.mods ?? [], ...SURGE] }] : [])], base.atk + (panel.get('weapon')?.atk ?? 0), o.wear);
   procs.push(...passive);
   // 合体技：攻击取参与灵兽均值的 1.2 倍
   const out: CompiledLoadout = { basic, skills, resonances: res.map(({ def: r, tier }) => ({ id: r.id, name: r.name, desc: r.desc, ...(tier && { tier }) })), stats, procs, flat };
   const combos = res.filter(r => r.def.combo).sort((x, y) => comboRank(y.def) - comboRank(x.def)), pick = combos.find(r => r.def.id === o.combo || r.def.combo!.id === o.combo) ?? combos[0];
   if (pick) {
     const who = team.filter(p => pick.def.need.species!.includes(p.sp.id)), avg = (k: 'atk' | 'spi') => who.reduce((s, p) => s + panel.get(p.slot)![k], 0) / Math.max(1, who.length) * 1.2;
-    out.combo = build(pick.def.combo!, [{ from: `羁绊·${pick.def.name}`, mods: [], text: `${who.map(p => p.inst.nick ?? p.sp.name).join('与')}合力施展` }, ...resonant(), ...ascend], { key: 'combo', atk: base.atk + avg('atk'), spi: base.spi + avg('spi'), species: who[0]?.sp.id });
+    out.combo = build(pick.def.combo!, [{ from: `羁绊·${pick.def.name}`, mods: [], text: `${who.map(p => p.inst.nick ?? p.sp.name).join('与')}合力施展` }, ...resonant(), ...(up ? [{ from: '变身', mods: thrift }] : [])], { key: 'combo', atk: base.atk + avg('atk'), spi: base.spi + avg('spi'), species: who[0]?.sp.id });
   }
-  if (core) { const b = panel.get('core')!; out.ult = { def: core.sp.ult, species: core.sp.id, atk: base.atk + b.atk, spi: base.spi + b.spi }; }
+  if (can) {
+    const { sp } = at.get(mains[0])!, b = panel.get(mains[0])!, sum: StatMods = {}; for (const s of mains) addMods(sum, at.get(s)!.sp.ult.stats, MORPH.share); round(sum);
+    out.ult = { lead: sp.id, slot: mains[0], name: sp.ult.name, desc: sp.ult.desc, start: sp.ult.start, atk: base.atk + b.atk, spi: base.spi + b.spi, dur: MORPH.sec, stats: sum };
+  }
   round(out.stats); round(out.flat); round(out.procs);
   return out;
 }

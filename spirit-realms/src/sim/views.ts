@@ -1,6 +1,6 @@
 /** 实体 -> 网络视图 */
 import type { EntView } from '../shared/protocol';
-import type { Element } from '../shared/types';
+import type { Element, Wear } from '../shared/types';
 import { getSpecies } from '../shared/data';
 import type { Ent, Unit } from './ents';
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -11,14 +11,16 @@ const unitBase = (u: Unit): EntView => ({
 const auras = (u: Unit): Element[] | undefined => { const o = (Object.keys(u.gauges) as Element[]).filter(e => (u.gauges[e] ?? 0) > 0.05); return o.length ? o : undefined; };
 /** 生命比例两位小数；只要没倒就不为 0（客户端以 0 判定已毁/采尽） */
 const ratio = (hp: number, max: number) => hp > 0 ? Math.max(0.01, Math.round(hp / max * 100) / 100) : 0;
+/** 别人看得见的装备：照捏脸来的人只露兵器 */
+export const wornView = (w: Wear | undefined): Wear => !w ? {} : w.plain ? { hand: w.hand, plain: true } : { ...w };
 export function viewOf(e: Ent): EntView {
   switch (e.kind) {
     case 'player': {
       const bs = e.save.beasts, lo = e.save.presets[e.save.preset] ?? {}, sp = (s: keyof typeof lo) => bs.find(b => b.uid === lo[s])?.sp, shiny = (['weapon', 'armor', 'wing', 'relic'] as const).filter(s => bs.find(b => b.uid === lo[s])?.shiny).map(s => s === 'wing' ? 'y' : s[0]).join('');   // 异色标记：w 兵 a 甲 y 翼 r 器
-      return { ...unitBase(e), look: e.save.look, gear: { weapon: sp('weapon'), armor: sp('armor'), wing: sp('wing'), relic: sp('relic'), core: sp('core'), shiny: shiny || undefined }, ult: e.ultOn?.sp, downed: (e.downed !== undefined && !e.fell) || undefined, hold: e.hold };
+      return { ...unitBase(e), look: e.save.look, gear: { weapon: sp('weapon'), armor: sp('armor'), wing: sp('wing'), relic: sp('relic'), core: sp('core'), shiny: shiny || undefined, wear: wornView(e.save.wear) }, ult: e.ultOn?.sp, ride: e.ride?.sp, rideShiny: e.ride?.shiny || undefined, downed: (e.downed !== undefined && !e.fell) || undefined, hold: e.hold };
     }
     case 'beast': return { ...unitBase(e), sp: e.sp, scale: r2(e.scale), owner: e.owner, boss: e.mode === 'boss' || undefined, phase: e.mode === 'boss' ? e.phase : undefined, shiny: e.shiny || undefined, mut: e.mut, data: { mode: e.mode, tame: e.tame || undefined, uid: e.inst?.uid, rare: e.mode === 'wild' && e.ai.elite || undefined, pity: e.ai.pity || undefined, bond: e.mode !== 'follow' && r2(e.stats.mods.capture ?? 0) || undefined } };
-    case 'raider': return { ...unitBase(e), look: e.look, gear: e.gear };
+    case 'raider': return { ...unitBase(e), look: e.look, gear: e.gear, ult: e.ultOn?.sp };
     case 'summon': return { ...unitBase(e), def: e.shape, sp: e.sp, scale: r2(e.scale), owner: e.owner, look: e.look, gear: e.gear, el: e.element, data: { form: e.form } };
     case 'node': return { id: e.id, k: 'node', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: r2(e.rot), def: e.def.id, hpp: ratio(e.hp, e.def.hp), scale: r2(e.scale) };
     case 'drop': return { id: e.id, k: 'drop', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: 0, item: e.stack.id, n: e.stack.n, q: e.stack.q };

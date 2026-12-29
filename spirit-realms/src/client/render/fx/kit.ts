@@ -12,7 +12,7 @@ import { Shapes, Shells, Slashes } from './batch';
 import { BASE, Clarity, G, mkCx, type Cx } from './clarity';
 import { Governor, shareDecals, shareShells } from './budget';
 import { Decals, DT, Rings, type Decal } from './decals';
-import { EL, FLASH, HEALP, SPARK, type ElFx } from './elems';
+import { FLASH, HEALP, SPARK, elFx, type ElFx } from './elems';
 import { EC, HEAL, LAYER, RED, U, VIEW, syncEnv, type Col } from './gl';
 import { Particles, Sprites, type Rec } from './particles';
 import { Ribbons, Trail } from './ribbon';
@@ -60,7 +60,7 @@ export class Kit {
   }
   dist(x: number, y: number, z: number) { return Math.hypot(x - this.cam.x, y - this.cam.y, z - this.cam.z); }
   wrap(e: OpEv): Op {
-    const { foe, me } = this.side(e.src), D = this.dist(e.x, e.y, e.z), others = this.ctx.store.party.value.length, ally = !foe && !me, pet = me && e.src !== this.ctx.store.you && e.src !== 0; let al = ally ? (others > 4 ? 0.42 : others > 2 ? 0.52 : 0.65) : pet ? 0.8 : 1, q = (D > 60 ? 0.35 : D > 35 ? 0.65 : 1) * (ally ? (others > 4 ? 0.35 : 0.5) : pet ? 0.7 : 1); const n = this.effs.length; if (n > 90) q *= 0.6; if (n > 160) q *= 0.6; q *= ally ? this.slack ** 2 : this.slack; if (ally && D > 22) al *= 0.8; const p = e.p; const E = EL[e.el] ?? EL.light;
+    const { foe, me } = this.side(e.src), D = this.dist(e.x, e.y, e.z), others = this.ctx.store.party.value.length, ally = !foe && !me, pet = me && e.src !== this.ctx.store.you && e.src !== 0; let al = ally ? (others > 4 ? 0.42 : others > 2 ? 0.52 : 0.65) : pet ? 0.8 : 1, q = (D > 60 ? 0.35 : D > 35 ? 0.65 : 1) * (ally ? (others > 4 ? 0.35 : 0.5) : pet ? 0.7 : 1); const n = this.effs.length; if (n > 90) q *= 0.6; if (n > 160) q *= 0.6; q *= ally ? this.slack ** 2 : this.slack; if (ally && D > 22) al *= 0.8; const p = e.p; const E = elFx(e.el, e.shape);
     return { e, op: e.op, id: e.id ?? 0, src: e.src, x: e.x, y: e.y, z: e.z, rot: e.rot, el: e.el, sh: e.shape, c: EC[e.el] ?? EC.light, E, foe, al, q, me, cx: G.cx, n: (k, d = 0) => (typeof p[k] === 'number' ? (p[k] as number) : d), b: k => !!p[k], s: k => (typeof p[k] === 'string' ? (p[k] as string) : undefined) };
   }
   add(dur: number, up: Eff['up'], end?: Eff['end'], id = 0): Eff { const e: Eff = { id, t: 0, dur, up, end, dead: false, x: 0, y: 0, z: 0, cx: G.cx, sa: 0, sv: 1, st: 1, hard: !!id && !!G.cx.foe }; if (id) { this.kill(id, false, true); this.ids.set(id, e); } this.effs.push(e); if (this.effs.length > 320) this.finish(this.effs[0], false); return e; }

@@ -7,6 +7,7 @@ import { pushOut } from '../../shared/physics';
 import type { CastCtx, Ent, MiscEnt, PlayerEnt, SummonEnt, Unit } from '../ents';
 import { svc } from '../services';
 import type { World } from '../world';
+import { wornView } from '../views';
 import { cs, GRAV, here, hyp, MAX_PLATFORM, MAX_SUMMON, playerSide } from './state';
 import { disabled, locked } from './status';
 import { around, baseY, elOf, floorAt, helps, isFoe, nearestFoe, segUnit, type Pt } from './geom';
@@ -48,7 +49,7 @@ export function spawnSummons(w: World, c: Unit | null, op: SummonOp, ctx: CastCt
     if (op.clone) dress(w, s, c); s.next += i * 0.12; emit(w, c, op, el, s, ctx.rot, { kind: form, dur: op.dur, ent: s.id, reach: op.reach, species: op.species }, s.id); if (op.taunt) tauntFrom(w, s, Math.max(8, op.reach));
   }
 }
-const gearOf = (p: PlayerEnt) => { const lo = p.save.presets[p.save.preset] ?? {}, sp = (k: ActiveSlot) => p.save.beasts.find(b => b.uid === lo[k])?.sp; return { weapon: sp('weapon'), armor: sp('armor'), wing: sp('wing'), relic: sp('relic') }; };
+const gearOf = (p: PlayerEnt) => { const lo = p.save.presets[p.save.preset] ?? {}, sp = (k: ActiveSlot) => p.save.beasts.find(b => b.uid === lo[k])?.sp; return { weapon: sp('weapon'), armor: sp('armor'), wing: sp('wing'), relic: sp('relic'), wear: wornView(p.save.wear) }; };
 /** 分身/幻象换上施法者的外形 */
 export function dress(w: World, s: SummonEnt, c: Unit | null) {
   if (c?.kind === 'player') { s.look = c.save.look; s.gear = gearOf(c); s.name = c.name; } else if (c?.kind === 'raider') { s.look = c.look; s.gear = c.gear; s.name = c.name; }

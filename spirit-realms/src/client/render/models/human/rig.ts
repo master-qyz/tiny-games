@@ -17,7 +17,7 @@ export const OLD = { SHOULDER, UPPER, FORE, HIP, THIGH, SHIN, HIPS_Y, SPINE_Y, C
 export type Dims = typeof OLD;
 export const V2: Dims = {
   SHOULDER: [.116, 1.303, -.014], UPPER: .225, FORE: .209, HIP: [.077, .89, 0], THIGH: .4, SHIN: .41,
-  HIPS_Y: .915, SPINE_Y: 1.04, CHEST_Y: 1.145, NECK_Y: 1.366, HEAD_Y: 1.448, SKIRT_Y: [1, .7, .38], CAPE_X: [-.11, 0, .11], GRIP: [.018, -.07, .004], HEAD_K: 1, LIFT: 0, NAPE: 0, TALL: 1.72,
+  HIPS_Y: .915, SPINE_Y: 1.04, CHEST_Y: 1.145, NECK_Y: 1.366, HEAD_Y: 1.448, SKIRT_Y: [1, .7, .38], CAPE_X: [-.11, 0, .11], GRIP: [.026, -.049, .004], HEAD_K: 1, LIFT: 0, NAPE: 0, TALL: 1.72,
 };
 /** 网格按 V2 导出，上场时再按设计图逐点校准：头收小、下巴落到图上的高度，少年的肩领抬高；手臂垂下来时肩峰比 A 姿外移，肩线才不会塌窄。
  *  数值由 dev/avatar-fit 的叠图量出，改动后用它复查。 */

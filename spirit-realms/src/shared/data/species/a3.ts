@@ -63,9 +63,8 @@ export const A3: SpeciesDef[] = [
     },
     rune: { id: 'cindercub', name: '灼痕', desc: '位移与投射幻技沿途留下 4 秒火痕，其余幻技在作用点留下火圈；命中有三成几率点燃敌人。', life: '所有幻技附带加热：能顺手催旺炉火、融开冰封；立于纹柱时，灵枢柱作用持续 +20%，效率 +30%。', mods: [{ k: 'trail', element: 'fire', dur: 4, power: 0.17 }, { k: 'status', s: st('burn', 4, 1, 0.3, 0.12) }, { k: 'world', mul: 1, add: { heat: 0.5 } }] },
     ult: {
-      name: '真身·燎原火狸', desc: '尾火冲天，化为一头横冲直撞的火狸：左键双爪连挠，越挠越旺；期间幻技处处留火，施放即疾行。', dur: 11, stats: { atk: 0.32, move: 0.3, coldRes: 15 },
+      name: '燎原星火', desc: '尾火炸开，九盏火灯笼向四周弹射。变身期间它的幻技一路留火，放完跑得更快。', stats: { atk: 0.32, move: 0.3, coldRes: 15 },
       start: [{ op: 'nova', at: 'self', radius: 5.5, shape: 'fireball', payload: hit(2.4, { knock: 2, status: [st('burn', 6, 3)], world: { heat: 5, chop: 3 } }) }, { op: 'proj', at: 'self', delay: 0.2, pattern: 'ring', count: 9, speed: 12, radius: 0.5, dist: 12, bounce: 1, shape: 'lantern', payload: hit(0.6, { world: { heat: 1 } }) }],
-      basic: [{ op: 'melee', reach: 3.2, angle: 1.8, hits: 2, interval: 0.14, shape: 'claw', payload: hit(0.42, { gauge: 0.5, status: [st('burn', 3, 1, 0.3, 0.12)], world: { chop: 1.5, mine: 1, heat: 0.5 } }) }], basicInterval: 0.42,
       mods: [{ k: 'trail', element: 'fire', dur: 4, power: 0.3 }, { k: 'haste', dur: 2, v: 0.2 }],
     },
     attacks: [
@@ -90,7 +89,7 @@ export const A3: SpeciesDef[] = [
     forms: {
       weapon: form('magmole', 'weapon', {
         kind: 'hammer', name: '地肺·旋芯锤', desc: '锤头是一截会自转的赤红钻芯，握久了整条手臂都跟着嗡嗡响。', stats: { atk: 0.05, harvest: 0.15 },
-        passive: { desc: '普攻有两成五几率飞溅熔屑：令目标破甲 4 秒并再受一击，真身时落在矿脉上还会多凿一下。', procs: [{ on: 'basic', chance: 0.25, icd: 1.2, desc: '熔屑', ops: [{ op: 'nova', at: 'target', radius: 1.4, shape: 'spark', payload: hit(0.3, { status: [st('armorBreak', 4)], world: { mine: 1 } }) }] }] },
+        passive: { desc: '普攻有两成五几率飞溅熔屑：令目标破甲 4 秒并再受一击。', procs: [{ on: 'basic', chance: 0.25, icd: 1.2, desc: '熔屑', ops: [{ op: 'nova', at: 'target', radius: 1.4, shape: 'spark', payload: hit(0.3, { status: [st('armorBreak', 4)], world: { mine: 1 } }) }] }] },
         skill: { name: '钻心凿', desc: '锤芯高速旋转，向前持续钻击 1.8 秒，可边走边转向；钻透护甲后引爆钻孔，轰飞前方敌人。', life: '真正的采矿钻机：对准矿脉一按到底，钻完再炸，待它长到十二级，连黑曜石柱也撑不过一轮；炸点余温还能烤热炉膛。',
           element: 'rock', tags: ['beam', 'area', 'life'], cd: 8, cost: 18, anim: 'channel',
           ops: [
@@ -145,9 +144,8 @@ export const A3: SpeciesDef[] = [
     },
     rune: { id: 'magmole', name: '爆裂', desc: '幻技命中后炸开，对 2.4 米内敌人再造成 40% 威力。', life: '采矿伐木时余波会一并震凿相邻的矿脉与树木；立于纹柱时，灵枢柱效率 +15%，作用量 +5%。', mods: [{ k: 'blast', radius: 2.4, power: 0.4 }, { k: 'world', mul: 1.05 }] },
     ult: {
-      name: '真身·地肺鼹王', desc: '化为钻爪如山的鼹王，左键双钻交错，每一击都让大地翻个身；期间幻技命中必爆，采掘作用翻倍。', dur: 12, stats: { atk: 0.22, def: 0.3, harvest: 0.6 },
+      name: '地肺翻身', desc: '遁入地下，一秒后连人带岩破土而出，附近矿脉尽显。变身期间它的幻技命中必炸，开采翻倍。', stats: { atk: 0.22, def: 0.3, harvest: 0.6 },
       start: [{ op: 'special', id: 'scan', at: 'self', radius: 40, dur: 20 }, { op: 'special', id: 'burrow', at: 'self', dur: 1, ops: [{ op: 'nova', at: 'self', radius: 7, shape: 'fireball', payload: hit(3, { lift: 3, status: [st('stun', 1)], world: { mine: 15, heat: 5, till: 2 } }) }] }],
-      basic: [{ op: 'melee', reach: 3.6, angle: 1.3, shape: 'claw', payload: hit(0.65, { gauge: 0.6, status: [st('armorBreak', 3)], world: { mine: 4, till: 1, chop: 1 } }) }, { op: 'nova', at: 'aim', range: 5, delay: 0.18, radius: 2.4, shape: 'rock', payload: hit(0.4, { gauge: 0.5, world: { mine: 2, heat: 0.5 } }) }], basicInterval: 0.58,
       mods: [{ k: 'blast', radius: 2.6, power: 0.35 }, { k: 'world', mul: 2 }],
     },
     attacks: [
@@ -226,10 +224,9 @@ export const A3: SpeciesDef[] = [
     },
     rune: { id: 'sandviper', name: '淬毒', desc: '幻技命中令敌人中毒 6 秒（可叠加），并有两成几率使其虚弱 3 秒。', life: '蚀根之毒让采伐、采掘与收割的作用量 +15%，毒性缓缓削去野兽气血，省得下手太重，正好结契；立于纹柱时，灵枢柱效率 +30%，作用量 +15%。', mods: [{ k: 'status', s: st('poison', 6, 2, 1, 0.06) }, { k: 'status', s: st('weaken', 3, 1, 0.2) }, { k: 'world', mul: 1.15 }] },
     ult: {
-      name: '真身·吞影沙蟒', desc: '身躯埋进沙海，只露一颗巨首：左键噬咬，毒液四溅；脚下流沙不息，期间幻技命中必中剧毒，且更易斩杀残敌。', dur: 12, stats: { atk: 0.28, critDmg: 0.25, leech: 0.06 },
-      start: [{ op: 'zone', at: 'self', follow: true, radius: 6, dur: 12, tick: 0.8, pull: 0.4, shape: 'sand', payload: hit(0.16, { gauge: 0.4, status: [st('slow', 1)], world: { till: 0.5, gust: 0.5 } }) }, { op: 'nova', at: 'self', radius: 7, shape: 'fang', payload: hit(2.6, { knock: -3, status: [st('poison', 8, 3), st('root', 1.5)], world: { mine: 5, till: 2 } }) }],
-      basic: [{ op: 'melee', reach: 4.6, angle: 1.1, shape: 'fang', payload: hit(1, { knock: -0.6, status: [st('poison', 5, 1, 1, 0.06)], world: { mine: 2, reap: 1.5, chop: 1.5 } }) }], basicInterval: 0.52,
-      mods: [{ k: 'status', s: st('poison', 6, 2, 1, 0.06) }, { k: 'execute', v: 0.08 }],
+      name: '黄沙吞影', desc: '流沙随身，一圈毒牙把敌人拖到脚边。变身期间它的幻技必带剧毒，残血的敌人直接斩杀。', stats: { atk: 0.28, critDmg: 0.25, leech: 0.06 },
+      start: [{ op: 'zone', at: 'self', follow: true, radius: 6, dur: 15, tick: 0.8, pull: 0.4, shape: 'sand', payload: hit(0.16, { gauge: 0.4, status: [st('slow', 1)], world: { till: 0.5, gust: 0.5 } }) }, { op: 'nova', at: 'self', radius: 7, shape: 'fang', payload: hit(2.6, { knock: -3, status: [st('poison', 8, 3), st('root', 1.5)], world: { mine: 5, till: 2 } }) }],
+      mods: [{ k: 'status', s: st('poison', 6, 2, 1, 0.06) }, { k: 'execute', v: 0.1 }],
     },
     attacks: [
       { id: 'bite', name: '毒牙', ops: [{ op: 'dash', dist: 3.5, time: 0.18, width: 0.9, payload: hit(0.95, { status: [st('poison', 5, 1)] }) }], range: 4, cd: 2.4, windup: 0.5, tele: { kind: 'line', size: 4, at: 'self' }, weight: 3 },

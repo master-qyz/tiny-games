@@ -103,10 +103,10 @@ export class Solids {
     } }
     if (!g.n) return null; const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); return m;
   }
-  /** 灯火光晕：相机朝向的加色光斑，夜间增强。灯要等全场石木都砌好才数得清，网格先空着放进场景，着色器才赶得上在墨幕后编译 */
+  /** 灯火光晕：相机朝向的加色光斑，夜间增强；镜头凑到灯跟前就淡掉，不糊住整屏。灯要等全场石木都砌好才数得清，网格先空着放进场景，着色器才赶得上在墨幕后编译 */
   private aura() {
     const u = this.uni, m = new THREE.Mesh(spots([], this.cc), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: u.uTime, uNight: u.uNight, uFogR: u.uFogR },
-      vertexShader: 'attribute vec4 iP; attribute vec3 iC; varying vec2 vU; varying vec3 vC; uniform float uTime, uNight; uniform vec2 uFogR; void main(){ vU = position.xy; vec4 mv = viewMatrix * vec4( iP.xyz, 1. ); float z = -mv.z; float fl = .94 + .06 * sin( uTime * 5.3 + iP.x * 7. ) * sin( uTime * 3.1 + iP.z * 5. ); vC = iC * ( .015 + .6 * uNight ) * fl * smoothstep( uFogR.y * 1.15, uFogR.y * .4, z ); mv.xy += position.xy * iP.w * ( 1. + z * .006 ); mv.z += .5; gl_Position = projectionMatrix * mv; }',
+      vertexShader: 'attribute vec4 iP; attribute vec3 iC; varying vec2 vU; varying vec3 vC; uniform float uTime, uNight; uniform vec2 uFogR; void main(){ vU = position.xy; vec4 mv = viewMatrix * vec4( iP.xyz, 1. ); float z = -mv.z; float fl = .94 + .06 * sin( uTime * 5.3 + iP.x * 7. ) * sin( uTime * 3.1 + iP.z * 5. ); vC = iC * ( .015 + .6 * uNight ) * fl * smoothstep( uFogR.y * 1.15, uFogR.y * .4, z ) * smoothstep( .8, 4., z ); mv.xy += position.xy * iP.w * ( 1. + z * .006 ); mv.z += .5; gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec2 vU; varying vec3 vC; void main(){ float r = length( vU ), a = max( 0., 1. - r ); gl_FragColor = vec4( vC * ( a * a * .5 + pow( a, 7. ) * 1.1 ), 1. );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 3; this.group.add(m); return m;
   }
   private haloes() { this.haloed = true; this.halo.visible = this.lamps.length > 0; if (this.lamps.length) { this.halo.geometry.dispose(); this.halo.geometry = spots(this.lamps, this.cc); } }

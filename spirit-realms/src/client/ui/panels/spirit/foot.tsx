@@ -13,15 +13,16 @@ import { touch } from '../../local';
 import { countEl, nearMisses, SHEET_MODS, type Near } from './calc';
 import { focusBeasts, overlay, page, pinned, sel, presetName, presetUse, type Model } from './model';
 import { Delta, ElDot } from './shell';
+import { shown } from '../role/info';
 
-const fmt = (k: StatKey) => (v: number) => k === 'heatRes' || k === 'coldRes' ? `${v > 0 ? '+' : ''}${Math.round(v)}℃` : `${v > 0 ? '+' : ''}${Math.round(v * 1000) / 10}%`;
+const fmt = (k: StatKey) => (v: number) => k === 'ultDur' ? `+${v} 秒` : k === 'heatRes' || k === 'coldRes' ? `${v > 0 ? '+' : ''}${Math.round(v)}℃` : `${v > 0 ? '+' : ''}${Math.round(v * 1000) / 10}%`;
 const BASE = [['生命','hp','heart','var(--coral)'], ['攻击','atk','atk','var(--coral)'], ['防御','def','def','var(--mint)'], ['灵力','spi','drop','var(--sky)']] as const;
 const USE = { war:['crit','move'], farm:['farm','harvest'], trip:['move','stamina'] } as const;
 export function Stats({ m, mobile }: { m: Model; mobile?: boolean }) {
   const a = m.now, b = m.next, use = USE[presetUse(presetName(m.app.store.profile.value?.preset ?? 0))];
   const stat = (name: string, icon: string, color: string, v: number, next: number, percent = false) => {
-    const num = (x: number) => percent ? Math.round(x*1000)/10 : Math.round(x);
-    const show = (x: number) => (x > 0 && percent ? '+' : '') + x + (percent ? '%' : ''), delta = num(next-v);
+    const num = (x: number) => percent ? Math.round(x*1000)/10 : name === '生命' ? shown('hp', x) : Math.round(x);   // 生命与主界面、角色页一样向上取整
+    const show = (x: number) => (x > 0 && percent ? '+' : '') + x + (percent ? '%' : ''), delta = Math.round((num(next) - num(v)) * 10) / 10;
     return <span class="a-stat" key={name}><span>{!mobile && !m.plan && <i style={{color}}><Ico id={icon} /></i>}{name}</span><b>{show(num(v))}</b>
       {!!delta && <u class={delta < 0 ? 'neg' : ''}>{delta > 0 && !percent ? '+' : ''}{show(delta)}</u>}</span>;
   };

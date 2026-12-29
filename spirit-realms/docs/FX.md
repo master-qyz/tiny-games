@@ -34,7 +34,9 @@
 - `cast {src,key,anim,dur,name?,i?}`：出招动作。`key:'attack'` 为普攻，`i` 为连段序号，`dur` 为整段时长；其余 key 的 `dur` 是前摇时长（0 也要播动作），`name` 为招式名（可做招式名飘字）；普攻带 `name` 说明挥的是工具，值为工具物品 id。
 - `dmg {id,n,crit?,el?,heal?,src?}`：同一 tick 内对同一目标的同元素伤害已合并。`n=0` 表示未命中或免疫（显示「闪避/免疫」）；`heal:true` 为治疗。`el` 缺省为无属性（流血、坠落）。
 - `reaction {r,x,y,z,radius}`（每名玩家最多 8 次/秒、全场每 tick 最多 8 次）：反应 id，配色取 `getReaction(r).color`，建议飘 `name`。反应自身的爆炸/领域会以 `op` 事件另外广播，这里只需一圈闪光与文字。
-- `ult {src,sp}`：真身幻化开始（sp=species）/结束（null）。
+- `ult {src,sp,at?}`：变身开始（sp=领头灵兽）/结束（null）。人不变形，做一套约 1.25 秒的动作，时刻见 `docs/MORPH.md` 第 3 节与 `constants.ts` 的 `RISE`；`at` 是从时间轴哪一秒接起（空中按下为 0.28），缺省从头。画面、声音、镜头收到它就各自照时间轴走，不再等别的事件；开场一击的 op 约 0.85 秒后到。特效在 `fx/surge.ts`：各元素统一用细长菱形光晶、光弧、光浪与往上走的光丝，颜色取 `gear/shells.ts` 的 `beamOf(领头灵兽)`，与灵甲的外发光同色，人的剪影始终露着；低画质减量，步骤不少。脚下光环从触地起画，收势之前不套无敌的金罩。同时还有一条 `cast {key:'ult'}`，只给旁人飘招式名，不带动作。声音分 `ult:` `ultopen:` `ultland:` 三下，对着蓄力、展开、触地。
+- 木属性配 `blade` 造型的（青叶狐一系）走 `elems.ts` 的 `WOODBLADE`：落细碎光晶，不飘叶子。
+- 上下马没有单独的事件：看 `EntView.ride` 的有无。骑乘的尾迹、水花、扬尘也在 `fx/surge.ts` 的 `drawRide`。
 - `die {id}`：召唤物消散（灵兽死亡由 AI 系统发同名事件）。
 - `text`：`弹反`、`斩`（斩杀）、`返还`（返还冷却与灵力）。`sfx`：`parry`。
 - `magic {s,el?,n?}`（战斗引擎发出）：
@@ -71,7 +73,8 @@ rewind 时钟倒转并残影回退（玩家位置由 impulse blink 下发）· m
 - `aim`：x,y,z = 准星射线与地形/目标的交点，`target` = 准星锁定的实体 id（可空）。服务器会对准星 1.8m 内的敌人做轻微吸附。目标超过技能 range 时落点取最大距离处。
 - 体力：闪避 20 点，0.45s 冷却，0.32s 无敌。停止消耗 0.8s 后每秒恢复 24。
 - `Vitals.cd[key] = [剩余, 总]`；超频状态下剩余时间流速更快，直接按服务器值显示即可。
-- 真身幻化期间 `EntView.ult`/`Vitals.ultLeft` 有值，左键变为真身普攻，`loadout` 分区会重发（四位幻技获得真身修饰，编译结果已更新）。
+- 变身期间 `EntView.ult`/`Vitals.ultLeft` 有值；数值与招式的规则见 `docs/MORPH.md` 第 3 节。
+- **灵甲显隐**（`render/entities.ts` → `HumanModel.reveal/hold/setMorph`）：平时甲、遁、器三位不画也不占绘制。收到 `cast` 就让那一位约 0.15 秒凝成，动作放完再留 1.2 秒散去；刚换上灵兽的那一位也亮相约两秒再收，让人看清换了什么；普攻照亮兵位（空手则是拳套），合击四位一齐现。`EntView.shield` 在时甲一直留着；`buff`、`orbit` 跟着 `p.dur` 留住放它的那一位（至多 20 秒）。
 
 ## 6. 状态的常驻表现（EntView.st）
 burn 火苗 · poison 绿泡 · bleed 血滴 · shock 电弧 · slow 蓝足印 · root 藤蔓缠足 · stun 星星 · frozen 冰块包裹（停止动画）· sleep Zzz · blind 墨斑 · fear 惊叹 · charm 爱心 · float 离地 1.8m 气泡 · mark 破绽准星 · armorBreak 裂甲 · weaken 灰罩 · silence 封字 · haste 风痕 · regen 绿光 · might 红光 · fortify 石肤 · focus 蓝眼 · stealth 半透明（敌方看不见，队友半透明）· lucky 金星 · invuln 金边 · reflect 棱镜壳 · rebirth 凤羽 · overclock 齿轮 · farsight 鹰眼 · timestop 灰阶静止。`EntView.au` 为当前附着元素，建议在血条旁画小图标，提示可触发的反应。
@@ -83,6 +86,7 @@ burn 火苗 · poison 绿泡 · bleed 血滴 · shock 电弧 · slow 蓝足印 �
 - **片元便宜**：雾、调色板、让路淡出在顶点里算好用 `flat`/`varying` 传下来；只有条带和实体造型（跨度大）逐像素算。
 - **负载调节** `Governor`：打斗中低于 45 帧先收紧特效预算（两秒内到底），仍不够才轮到动态分辨率；自动化浏览器里不启用。
 - **开打不许现编译、现捏**：造型几何与常用字在落幕时备好（`Kit.prime`）；灵兽、人物、灵装、掉落物的材质各留一份常驻（`render/warm.ts`），否则最后一只被打倒时程序被释放，下一只出现又要编译。新增一类角色材质时加到那里。
+- **灵体不叠层**：灵体材质先写一遍深度再画最前一层（`gear/ghost.ts`），怎么重叠每个像素至多上色一次；外发光三档都有，走 `render/glow.ts`（见 `docs/CLIENT.md`）；没排上座的人用几何外晕代替，只在 `soulFx.rich`（中高画质）下画，绕身流光与飞行尾带低画质也省掉。
 - **飘字图集**按格增量上传，不要整张 `needsUpdate`。
 
 量：`E2E_QUALITY=low node tests/e2e/perf.mjs fx`（过绘制、战斗中新编译的着色器、上传量、每帧脚本 CPU、长卡，超预算即失败）；规则的单测在 `tests/fx.test.ts`；陈列页 `dev/fx.html?man=1` 里 `lab.stress()` 是同一套八怪围攻，配 `tests/e2e/fxmeter.mjs` 的 `__fxm.fill/cost/gpu` 可看每类特效各占多少。

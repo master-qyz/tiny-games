@@ -59,10 +59,9 @@ export const A4: SpeciesDef[] = [
     },
     rune: { id: 'ashvulture', name: '枭首', desc: '幻技斩杀生命低于 12% 的敌人（对界主改为双倍伤害），暴击伤害 +20%。', life: '采伐、采掘、收割幻技下手更狠，作用量 +25%；立于纹柱时，灵枢柱作用量 +25%，效率 +30%。', mods: [{ k: 'execute', v: 0.12 }, { k: 'crit', rate: 0.03, dmg: 0.2 }, { k: 'world', mul: 1.25 }] },
     ult: {
-      name: '真身·劫灰巨鹫', desc: '化为翼蔽长空的劫火巨鹫，左键抛落燃羽、专取残命；期间攻击吸血，幻技斩杀线提高，所过之处皆成火场。', dur: 12, stats: { atk: 0.3, move: 0.35, leech: 0.1, critDmg: 0.2 },
-      start: [{ op: 'launch', up: 6, glide: 12 }, { op: 'nova', at: 'self', radius: 7, shape: 'fireball', payload: hit(2.3, { execute: 0.2, status: [st('burn', 6, 3)], world: { heat: 4, reap: 3 } }) }, { op: 'proj', at: 'self', delay: 0.4, pattern: 'rain', count: 10, area: 7, speed: 20, radius: 1, dist: 16, shape: 'feather', payload: hit(0.5, { gauge: 0.5, world: { heat: 0.8 } }) }],
-      basic: [{ op: 'proj', count: 2, spread: 0.25, speed: 28, radius: 0.55, dist: 22, pierce: 1, shape: 'feather', payload: hit(0.4, { gauge: 0.5, execute: 0.1, status: [st('burn', 3, 1, 0.4, 0.12)], world: { reap: 1.5, chop: 1 } }), onEnd: [{ op: 'nova', radius: 1.8, shape: 'flame', payload: hit(0.15, { gauge: 0.3, world: { heat: 0.4 } }) }] }], basicInterval: 0.48,
-      mods: [{ k: 'execute', v: 0.1 }, { k: 'trail', element: 'fire', dur: 3, power: 0.22 }],
+      name: '劫羽焚空', desc: '腾空洒下火羽，残血的敌人当场了结。变身期间它的幻技更容易斩杀，飞过之处留下火场。', stats: { atk: 0.3, move: 0.35, leech: 0.1, critDmg: 0.2 },
+      start: [{ op: 'launch', up: 6, glide: 15 }, { op: 'nova', at: 'self', radius: 7, shape: 'fireball', payload: hit(2.3, { execute: 0.2, status: [st('burn', 6, 3)], world: { heat: 4, reap: 3 } }) }, { op: 'proj', at: 'self', delay: 0.4, pattern: 'rain', count: 10, area: 7, speed: 20, radius: 1, dist: 16, shape: 'feather', payload: hit(0.5, { gauge: 0.5, world: { heat: 0.8 } }) }],
+      mods: [{ k: 'execute', v: 0.1 }, { k: 'trail', element: 'fire', dur: 3, power: 0.3 }],
     },
     attacks: [
       { id: 'swoop', name: '掠食俯冲', ops: [{ op: 'dash', dist: 11, time: 0.5, width: 1.4, shape: 'bird', payload: hit(1.25, { knock: 1, execute: 0.1 }) }], min: 4, range: 11, cd: 5, windup: 0.7, tele: { kind: 'line', size: 11, at: 'self' }, weight: 3 },
@@ -134,10 +133,9 @@ export const A4: SpeciesDef[] = [
     },
     rune: { id: 'glassscarab', name: '折射', desc: '投射物多弹射 2 次；任何幻技命中后都折出一道光，跃向附近 2 个目标，造成 50% 威力。', life: '采掘、收割、浇灌的作用会跃向附近 2 处资源或作物；立于纹柱时，灵枢柱额外作用 2 个目标。', mods: [{ k: 'bounce', add: 2 }, { k: 'chain', jumps: 2, power: 0.5 }] },
     ult: {
-      name: '真身·日轮圣甲', desc: '托举一轮小日，化身琉璃圣甲：左键射出弹射日珠，周身晶壁折返伤害；期间幻技多弹射两次，并轮换元素。', dur: 13, stats: { def: 0.4, atk: 0.22, crit: 0.1 },
+      name: '日轮当空', desc: '托起一轮小日晃花敌人的眼，同伴得盾并反弹伤害。变身期间它的幻技多弹两次，元素轮着换。', stats: { def: 0.4, atk: 0.22, crit: 0.1 },
       start: [{ op: 'nova', at: 'self', radius: 7, shape: 'sun', payload: hit(2.4, { status: [st('blind', 3), st('mark', 6)], world: { light: 3, reveal: 2, grow: 20 } }) }, { op: 'buff', who: 'allies', radius: 10, dur: 10, id: 'glassscarab_ult', name: '圣甲之辉', shield: 1.5, status: [st('reflect', 10)] }],
-      basic: [{ op: 'proj', count: 1, speed: 26, radius: 0.7, dist: 26, bounce: 3, homing: 4, shape: 'sun', payload: hit(0.8, { gauge: 0.8, world: { mine: 2, reap: 1, light: 1 } }), onHit: [{ op: 'nova', radius: 1.6, shape: 'prism', payload: hit(0.15, { gauge: 0.2 }) }] }], basicInterval: 0.5,
-      mods: [{ k: 'bounce', add: 2 }, { k: 'prism' }],
+      mods: [{ k: 'bounce', add: 2 }, { k: 'prism' }, { k: 'power', mul: 1.15 }],
     },
     attacks: [
       { id: 'ram', name: '推日撞', ops: [{ op: 'dash', dist: 6, time: 0.5, width: 1.1, shape: 'sun', payload: hit(1.1, { knock: 2 }) }], range: 6, cd: 4.5, windup: 0.7, tele: { kind: 'line', size: 6, at: 'self' }, weight: 3 },
@@ -215,10 +213,9 @@ export const A4: SpeciesDef[] = [
     },
     rune: { id: 'magmadon', name: '熔心', desc: '为幻技灌注焰元素，与本命元素交织出反应，威力 +8%。', life: '任何幻技都附带强烈加热，随手便能催旺炉灶、烧化冰封、点燃圣火；先烘热矿脉再以岩系幻技开凿，更有望直接落地成锭；立于纹柱时，灵枢柱兼任焙火，效率 +21%。', mods: [{ k: 'infuse', element: 'fire', gauge: 1 }, { k: 'power', mul: 1.08 }, { k: 'world', mul: 1, add: { heat: 1.2 } }] },
     ult: {
-      name: '真身·焚天岳犀', desc: '化为一座奔跑的火山，左键以独角掀翻大地；期间几乎不可撼动，幻技灌注焰元素，命中皆有陨石追落。', dur: 14, stats: { hp: 0.35, def: 0.5, atk: 0.28, coldRes: 20 },
+      name: '焚岳天崩', desc: '引来敌人，脚下喷火，十块陨石接连砸落。变身期间它的幻技带上岩元素，火岩熔炼，命中再落陨石。', stats: { hp: 0.35, def: 0.5, atk: 0.28, coldRes: 20 },
       start: [{ op: 'special', id: 'taunt', at: 'self', radius: 12, dur: 4 }, { op: 'nova', at: 'self', radius: 8, shape: 'fireball', payload: hit(3.2, { lift: 2.5, status: [st('burn', 6, 3), st('stun', 1)], world: { mine: 15, heat: 6 } }) }, { op: 'proj', at: 'self', delay: 0.6, pattern: 'rain', count: 10, area: 9, speed: 24, radius: 2, dist: 20, shape: 'meteor', payload: hit(0.8, { world: { mine: 4, heat: 1.5 } }) }],
-      basic: [{ op: 'melee', reach: 4.8, angle: 1.8, shape: 'hammer', payload: hit(1.15, { gauge: 0.6, knock: 2, world: { mine: 5, chop: 3, till: 1 } }) }, { op: 'nova', at: 'aim', range: 5, delay: 0.2, radius: 2.6, shape: 'flame', payload: hit(0.25, { gauge: 0.6, world: { heat: 0.8 } }) }], basicInterval: 0.72,
-      mods: [{ k: 'infuse', element: 'fire', gauge: 1 }, { k: 'skyfall', count: 1, power: 0.4 }],
+      mods: [{ k: 'infuse', element: 'rock', gauge: 0.8 }, { k: 'skyfall', count: 1, power: 0.4 }],
     },
     attacks: [
       { id: 'horn', name: '独角掀山', ops: [{ op: 'melee', reach: 6, angle: 1.7, shape: 'hammer', payload: hit(1.2, { lift: 1.5, knock: 2 }) }], range: 5.5, cd: 3.2, windup: 0.85, tele: { kind: 'cone', size: 6, angle: 1.7, at: 'self' }, weight: 4 },
@@ -304,10 +301,9 @@ export const A4: SpeciesDef[] = [
       ],
     },
     ult: {
-      name: '真身·万剑之冢', desc: '散作漫天古剑，化身剑冢本尊：左键三剑连珠，剑剑索命；期间身周剑阵不息，幻技贯穿更深、暴击更烈。', dur: 12, stats: { atk: 0.35, crit: 0.15, critDmg: 0.3 },
-      start: [{ op: 'proj', at: 'self', pattern: 'rain', count: 16, area: 7, speed: 30, radius: 1.1, dist: 18, shape: 'sword', payload: hit(0.7, { world: { mine: 3, chop: 3 } }) }, { op: 'orbit', count: 8, radius: 3, dur: 12, speed: 4, shape: 'sword', payload: hit(0.13, { gauge: 0.2, world: { chop: 1, mine: 1, reap: 1 } }) }],
-      basic: [{ op: 'proj', pattern: 'burst', count: 3, interval: 0.07, spread: 0.3, speed: 36, radius: 0.45, dist: 26, pierce: 2, homing: 5, shape: 'sword', payload: hit(0.3, { gauge: 0.35, world: { mine: 1.2, chop: 1.2, reap: 1 } }) }], basicInterval: 0.45,
-      mods: [{ k: 'pierce', add: 3 }, { k: 'crit', rate: 0.1, dmg: 0.25 }],
+      name: '万剑出冢', desc: '十六把古剑从天而降，八把留下绕身护阵。变身期间它的幻技穿得更深，更容易暴击、暴击更痛。', stats: { atk: 0.35, crit: 0.15, critDmg: 0.3 },
+      start: [{ op: 'proj', at: 'self', pattern: 'rain', count: 16, area: 7, speed: 30, radius: 1.1, dist: 18, shape: 'sword', payload: hit(0.7, { world: { mine: 3, chop: 3 } }) }, { op: 'orbit', count: 8, radius: 3, dur: 15, speed: 4, shape: 'sword', payload: hit(0.13, { gauge: 0.2, world: { chop: 1, mine: 1, reap: 1 } }) }],
+      mods: [{ k: 'pierce', add: 3 }, { k: 'crit', rate: 0.15, dmg: 0.3 }],
     },
     attacks: [
       { id: 'slash', name: '残招·斩', ops: [{ op: 'melee', reach: 3.4, angle: 2, hits: 2, interval: 0.3, shape: 'sword', payload: hit(0.75) }], range: 3.4, cd: 2.4, windup: 0.5, tele: { kind: 'cone', size: 3.4, angle: 2, at: 'self' }, weight: 3 },

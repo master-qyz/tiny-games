@@ -27,13 +27,13 @@ function Banner({ app, d, fight }: { app: App; d: Discover; fight?: boolean }) {
   const [who] = useState(() => d.kind === 'resonance' ? kin(app, d.id, LOADOUT_SLOTS).slice(0, 7) : []);
   const r = d.kind === 'reaction' ? getReaction(d.id) : undefined, s = d.kind === 'resonance' || d.kind === 'combo' ? getResonance(d.id) : undefined, el = s?.need.element, col = r?.color ?? (el ? ELEMENT_INFO[el].color : d.kind === 'world' ? '#8fd3c0' : '#e6bd63');
   if (d.kind === 'species') { const sp = getSpecies(d.id); return <div class="found small" style={{ '--c': rColor(sp?.rarity) }}><BeastPic sp={d.id} size={compact.value ? 44 : 60} /><div><em>{HEAD.species}{sp && <> · {RARITY_INFO[sp.rarity].name}品</>}</em><h3>{d.name}</h3><p>{d.desc}</p></div></div>; }
-  return <div class={cx('found', d.kind, fight && 'fight')} style={{ '--c': col }}><div class="ink" /><div class="in">
+  return <div class={cx('found', fight && 'fight')} data-kind={d.kind /* 不当样式名用：combo 会撞上合体键的样式，把卡压成一小块 */} style={{ '--c': col }}><div class="ink" /><div class="in">
     <em>{HEAD[d.kind]}</em><h2>{[...d.name].map((c, i) => <span key={i} style={{ animationDelay: 0.12 + i * 0.07 + 's' }}>{c}</span>)}</h2>
     {r && <div class="pair"><Orb e={r.pair[0]} /><Orb e={r.pair[1]} /></div>}{s?.need.species && <div class="pair">{s.need.species.map(x => <BeastPic key={x} sp={x} size={46} />)}</div>}{!s?.need.species && who.length > 1 ? <div class="pair">{who.map(x => <BeastPic key={x.k} sp={x.d.id} size={46} />)}</div> : el && <div class="pair">{Array.from({ length: Math.min(7, s!.need.count ?? 2) }, (_, i) => <Orb key={i} e={el} />)}</div>}
     <p>{d.kind === 'world' ? getWorld(d.id)?.title ?? d.desc : d.desc}</p>
   </div></div>;
 }
-/** 共鸣初成：参与其中、正化在身上的灵装依次亮一遍，看得出是谁和谁应和 */
+/** 共鸣初成：参与其中、正化在身上的几式依次亮一遍，看得出是谁和谁应和 */
 const chime = (app: App, id: string) => kin(app, id, ACTIVE_SLOTS).forEach(({ k, d }, i) => setTimeout(() => { if (app.store.info) app.store.emit('fx', { f: 'morph', src: app.store.you, slot: k, sp: d.id }); }, 250 + i * 220));
 /** species：true 只显示图鉴新录（宽屏放在左栏内，随指引卡依次往下排），false 只显示大横幅，缺省都显示 */
 export function Discoveries({ app, species }: { app: App; species?: boolean }) {

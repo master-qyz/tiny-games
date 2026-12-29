@@ -27,8 +27,8 @@ export const shown = signal<LoadoutSlot[]>([]);
 const lineup = (a: App): Loadout => a.store.presets.value[a.store.profile.value?.preset ?? 0] ?? {};
 /** 手头闲着、随时能上阵的灵兽有几只 */
 export const idle = (a: App) => { const used = new Set(Object.values(lineup(a))); return a.store.beasts.value.filter(b => !used.has(b.uid) && !unfit(b)).length; };
-/** 位置的叫法：翼位、兵翼纹位、阵眼、第二随行位 */
-export const seatName = (s: LoadoutSlot) => s === 'core' ? '阵眼' : isFollow(s) ? s === 'f1' ? '随行位' : '第二随行位' : isRune(s) ? SLOT_INFO[s].full.split(' · ')[1] + '纹位' : SLOT_INFO[s].name + '位';
+/** 位置的叫法：遁位、兵遁纹位、坐骑位、第二随行位 */
+export const seatName = (s: LoadoutSlot) => s === 'core' ? '坐骑位' : isFollow(s) ? s === 'f1' ? '随行位' : '第二随行位' : isRune(s) ? SLOT_INFO[s].full.split(' · ')[1] + '纹位' : SLOT_INFO[s].name + '位';
 
 /** 进门时哪些位置算新：头一回记账（老存档）只挑空着又有灵兽可放的；记过账的，凡没看过的都算 */
 export function owed(open: readonly LoadoutSlot[], lo: Loadout, free: number, m?: Memo): LoadoutSlot[] {
@@ -48,7 +48,7 @@ export function installUnlock(app: App) {
       const mine = lineup(app), l = add.filter(k => !mine[k]); popped.value = [...still(popped.value), ...add]; fresh.value = [...still(fresh.value), ...l]; due.value = { l: [...(due.value.back ? [] : due.value.l), ...l], back: false };
     }));
   });
-  // 从别处（灵兽详情里「化作翼」之类）放上去了，也就不必再提
+  // 从别处（灵兽详情里「放入遁位」之类）放上去了，也就不必再提
   effect(() => { const lo = lineup(app); untracked(() => { const l = fresh.value.filter(k => lo[k]); if (l.length) batch(() => { look(l); }); }); });
 }
 /** 看过了：不给名单便是全部 */

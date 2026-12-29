@@ -1,19 +1,20 @@
 /** 灵阵面板的本地推演：换位、面板属性、技能效果量化、差一只即可激活的共鸣 */
-import type { ActiveSlot, BeastInst, CompiledLoadout, CompiledSkill, Element, Loadout, LoadoutSlot, ReactionDef, ResonanceDef, SkillOp, SpeciesDef, StatKey, StatMods, StatusId, WorldFx, Payload } from '../../../../shared/types';
+import type { ActiveSlot, BeastInst, CompiledLoadout, CompiledSkill, Element, Loadout, LoadoutSlot, ReactionDef, ResonanceDef, SkillOp, SpeciesDef, StatKey, StatMods, StatusId, Wear, WorldFx, Payload } from '../../../../shared/types';
 import { ACTIVE_SLOTS, LOADOUT_SLOTS, RUNE_SLOTS } from '../../../../shared/types';
 import { getSpecies, getTech, REACTIONS, RESONANCES, TECHS } from '../../../../shared/data';
 import { ELEMENT_WORLD, SLOT_INFO, SLOT_LV } from '../../../../shared/data/elements';
-import { addMods, playerBase, xpToNext } from '../../../../shared/formulas';
+import { addMods, xpToNext } from '../../../../shared/formulas';
+import { heroBase } from '../../../../shared/wear';
 import { availableCombos, compileLoadout } from '../../../../shared/morph/compile';
 
 export const isActive = (s: LoadoutSlot): s is ActiveSlot => (ACTIVE_SLOTS as string[]).includes(s);
 export const isRune = (s: LoadoutSlot): s is 'r1' | 'r2' | 'r3' | 'r4' => (RUNE_SLOTS as string[]).includes(s);
 export const isFollow = (s: LoadoutSlot): s is 'f1' | 'f2' => s === 'f1' || s === 'f2';
-export const GLYPH: Record<LoadoutSlot, string> = { weapon: '兵', wing: '翼', relic: '器', armor: '甲', core: '眼', r1: '纹', r2: '纹', r3: '纹', r4: '纹', f1: '随', f2: '随' };
+export const GLYPH: Record<LoadoutSlot, string> = { weapon: '兵', wing: '遁', relic: '器', armor: '甲', core: '骑', r1: '纹', r2: '纹', r3: '纹', r4: '纹', f1: '随', f2: '随' };
 /** 各阵位的一句话职责，用于空位与未解锁时的说明 */
 export const SLOT_ROLE: Record<'weapon' | 'wing' | 'relic' | 'armor' | 'rune' | 'core' | 'follow', string> = {
-  weapon: '灵兽化作手中兵器：决定左键连段，并赋予一式主攻幻技。', wing: '灵兽化作背后羽翼：位移、腾空、铺路，赶路与脱身都靠它。', relic: '灵兽化作腰间法器：召唤、领域与各种奇门功用。', armor: '灵兽化作身上甲胄：护盾、反制与增益，也能御寒耐热。',
-  rune: '此位不出招，而是把灵兽的灵纹同时刻进相邻两式幻技：多重、连锁、回响、灌注……任意相合。', core: '真气盈满时化身为这只灵兽，左键与全部幻技随之蜕变。', follow: '灵兽以真身随行，自行迎敌或采集，并为你带来光环。',
+  weapon: '给手里的兵器化刃，再带来一式主攻幻技。左键怎么打由你手里的兵器定。', wing: '一式身法：位移、腾空、铺路，赶路与脱身都靠它。', relic: '一式法器：召唤、领域与各种奇门功用。', armor: '一式防身：护盾、反制与增益，也能御寒耐热。',
+  rune: '此位不出招，而是把灵兽的灵纹同时刻进相邻两式幻技：多重、连锁、回响、灌注……任意相合。', core: '放在这里的就是坐骑：按骑乘键骑上去，跑得更快，有的能掠水滑翔。', follow: '灵兽以本相随行，自行迎敌或采集，并为你带来光环。',
 };
 export const roleOf = (s: LoadoutSlot) => SLOT_ROLE[isActive(s) ? s : isRune(s) ? 'rune' : s === 'core' ? 'core' : 'follow'];
 /** 未解锁槽位的条件；tag 是主界面键面上的几个字 */
@@ -33,10 +34,10 @@ export const beastXpNeed = (lv: number) => Math.round(xpToNext(lv) * 0.65);
 
 // ───────── 面板属性 ─────────
 export interface Sheet { c: CompiledLoadout; hp: number; atk: number; def: number; spi: number; mods: StatMods }
-/** 与模拟层 recompile 同式：(基础 + 灵兽) × (1 + 加成)，含科技，不含临时增益 */
-export function sheetOf(beasts: BeastInst[], lo: Loadout, lv: number, tech: string[], comboPref?: Record<string, number>): Sheet {
+/** 与模拟层 recompile 同式：(底子 + 装备 + 灵兽) × (1 + 加成)，含科技，不含临时增益 */
+export function sheetOf(beasts: BeastInst[], lo: Loadout, lv: number, tech: string[], comboPref?: Record<string, number>, wear: Wear = {}): Sheet {
   let combo: string | undefined; if (comboPref && Object.keys(comboPref).some(k => k.startsWith('combo:'))) { let v = 0; for (const { id } of availableCombos(beasts, lo)) { const n = comboPref['combo:' + id] ?? 0; if (n > v) { v = n; combo = id; } } }
-  const c = compileLoadout(beasts, lo, { playerLv: lv, combo }), b = playerBase(lv), mods = addMods({}, c.stats); for (const id of tech) addMods(mods, getTech(id)?.unlock?.stats);
+  const c = compileLoadout(beasts, lo, { playerLv: lv, wear, combo }), b = heroBase(lv), mods = addMods({}, c.stats); for (const id of tech) addMods(mods, getTech(id)?.unlock?.stats);
   const k = (v?: number) => Math.max(0.1, 1 + (v ?? 0)); return { c, mods, hp: (b.hp + c.flat.hp) * k(mods.hp), atk: (b.atk + c.flat.atk) * k(mods.atk), def: (b.def + c.flat.def) * k(mods.def), spi: (b.spi + c.flat.spi) * k(mods.spi) };
 }
 export const SHEET_MODS: StatKey[] = ['crit', 'critDmg', 'cdr', 'move', 'leech', 'dmgTaken', 'dmgDealt', 'reaction', 'healing', 'harvest', 'farm', 'luck', 'capture', 'craft', 'ranch', 'companion', 'sp', 'spRegen', 'stamina', 'ultGain', 'regen', 'xp', 'heatRes', 'coldRes'];
@@ -102,6 +103,6 @@ export function nearMisses(beasts: BeastInst[], lo: Loadout): Near[] {
   const w = (n: Near) => (n.owned.length ? 0 : 100) + (n.def.kind === 'bond' ? 0 : 10) - n.need; return out.sort((a, b) => w(a) - w(b));
 }
 export { SLOT_INFO };
-/** 各个位的颜色：兵红、甲青、翼蓝、器黄、眼紫、随粉、纹深靛；灵阵、角色、横幅都用这一套 */
+/** 各个位的颜色：兵红、甲青、遁蓝、器黄、骑紫、随粉、纹深靛；灵阵、角色、横幅都用这一套 */
 const HUE = { weapon: 'var(--coral)', wing: 'var(--sky)', relic: 'var(--sun)', armor: 'var(--mint)', core: 'var(--grape)' };
 export const slotColor = (s: LoadoutSlot) => isRune(s) ? '#2c285e' : isFollow(s) ? 'var(--pink)' : HUE[s as keyof typeof HUE];

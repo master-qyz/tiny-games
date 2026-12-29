@@ -100,6 +100,7 @@ export const NAMED: Record<string, Recipe> = {
   cap_ok: X(3, 1.05, 0.45, s => { s.smp('taiko', 4, 0, 0.55); s.noise(0, 0.5, 0.35, 900, 6000, { a: 0.35 }); run(s, 'zheng', [60, 64, 67, 72, 76, 79, 84], 0, 0.06, 0.42); run(s, 'celesta', [84, 88, 91, 96, 100], 0.42, 0.08, 0.4); for (const m of [60, 67, 72, 76]) { s.smp('zhong', m, 0.44, 0.24); s.tone(0.4, 2.2, mtof(m), mtof(m), 0.09, { w: 'strings', a: 0.4 }); } s.smp('gongbell', 48, 0.44, 0.3); }),
   level: X(2.8, 1, 0.45, s => { s.smp('taiko', 2, 0, 0.5); run(s, 'zheng', [62, 64, 67, 69, 74, 76, 79, 81, 86], 0, 0.045, 0.4); for (const [m, t] of [[74, 0.45], [81, 0.6], [86, 0.75]] as const) { s.smp('celesta', m + 12, t, 0.36); s.smp('zhong', m, t, 0.3); s.tone(t, 0.9, mtof(m), mtof(m), 0.16, { w: 'horn', a: 0.03 }); } for (const m of [50, 57, 62, 66]) s.tone(0.4, 2, mtof(m), mtof(m), 0.1, { w: 'strings', a: 0.3 }); s.many(10, 0.9, 1, x => s.smp('glass', s.pick([98, 102, 105, 93]), x, 0.08)); }),
   morph_off: X(0.8, 0.55, 0.3, s => { s.noise(0, 0.55, 0.5, 2600, 420, { a: 0.03, q: 1.3 }); run(s, 'glass', [91, 86, 79], 0, 0.07, 0.25); }),
+  ult_ready: X(1.5, 0.7, 0.45, s => { run(s, 'qing', [74, 81, 86], 0, 0.1, 0.5); s.tone(0.05, 1.1, mtof(62), mtof(69), 0.18, { a: 0.35, w: 'glassy' }); s.noise(0, 0.6, 0.2, 1800, 6400, { a: 0.4, col: 'w' }); }),
   ult_off: X(1.7, 0.85, 0.5, s => { s.noise(0, 1.3, 0.6, 3000, 180, { a: 0.05 }); s.tone(0, 1.2, 330, 70, 0.4); run(s, 'zhong', [74, 67, 62], 0, 0.14, 0.32); }),
   // ── 单位 ──
   hurt: X(0.45, 1, 0.08, s => { s.tone(0, 0.2, 190, 62, 1); s.noise(0, 0.13, 0.7, 1300, 280, { a: 0.002 }); s.smp('log', 41, 0, 0.5); }, 3),
@@ -236,7 +237,10 @@ function reaction(id: string): Recipe {
 }
 const shake = (n: number): Recipe => X(0.55, 0.75, 0.2, s => { s.smp('log', 57 + n * 3, 0, 0.8); s.smp('log', 60 + n * 3, 0.085, 0.6); s.smp('qing', 74 + [0, 2, 5, 7, 12][Math.min(4, n)], 0.01, 0.45); s.noise(0, 0.12, 0.3, 1200, 2200, { a: 0.02 }); });
 const morph = (el: Element, slot: string): Recipe => X(1.5, 0.85, 0.35, s => { const b = EL_NOTE[el] + 12; TEX[el].whoosh(s, 0, 0.42, 0.9); s.noise(0, 0.4, 0.35, 500, 5000, { a: 0.36 }); TEX[el].hit(s, 0.38, 0.5, 0.25); const m = slot === 'weapon' ? 'metal' : slot === 'armor' ? 'log' : slot === 'wing' ? 'glass' : 'zhong'; s.smp(m, slot === 'armor' ? 45 : b, 0.38, m === 'metal' ? 0.4 : 0.6); if (slot === 'wing') s.noise(0.38, 0.4, 0.6, 400, 1700, { f2: 500, a: 0.1, q: 1.4 }); run(s, 'zheng', [b, b + 5, b + 7, b + 12], 0.36, 0.05, 0.36); });
-const ult = (el: Element): Recipe => X(3, 1.35, 0.5, s => { TEX[el].hold(s, 0, 0.8, 0.8); s.noise(0, 0.75, 0.8, 200, 5200, { a: 0.72, q: 1.1 }); s.tone(0, 0.75, 60, 330, 0.4, { a: 0.7, w: 'sawtooth', to: s.filt('lowpass', 1300) }); TEX[el].hit(s, 0.74, 1, 1); s.smp('taiko', -2, 0.74, 1); s.smp('luo', 0, 0.74, 0.6); const b = EL_NOTE[el]; for (const n of [-12, 0, 7, 12]) s.tone(0.74, 2, mtof(b + n), mtof(b + n), 0.14, { w: 'voice', to: s.filt('lowpass', 1800), a: 0.05, vib: [5, 14] }); run(s, 'zhong', [b + 12, b + 19, b + 24], 0.76, 0.09, 0.35); });
+/** 变身分三下，各自对着时间轴放(events.ts)：蓄力一路往上卷、展开时清亮的一击、触地低沉的一响 */
+const ult = (el: Element): Recipe => X(0.9, 1.05, 0.35, s => { TEX[el].hold(s, 0, 0.42, 0.6); s.noise(0, 0.46, 0.8, 200, 5600, { a: 0.42, q: 1.1 }); s.tone(0, 0.46, 60, 360, 0.4, { a: 0.42, w: 'sawtooth', to: s.filt('lowpass', 1400) }); s.noise(0.3, 0.26, 0.9, 700, 3400, { f2: 900, a: 0.07, q: 1.3 }); });
+const ultOpen = (el: Element): Recipe => X(1.9, 1.05, 0.6, s => { const b = EL_NOTE[el]; TEX[el].hit(s, 0, 0.5, 0.2); s.noise(0, 0.05, 0.6, 5200, 9000, { type: 'highpass', col: 'w', a: 0.001 }); s.smp('qing', b + 24, 0, 0.75); s.smp('metal', b + 31, 0.006, 0.28); s.smp('glass', b + 36, 0.02, 0.34); run(s, 'celesta', [b + 24, b + 28, b + 31, b + 36, b + 40], 0.03, 0.035, 0.24); for (const n of [0, 7, 12]) s.tone(0, 1.2, mtof(b + 12 + n), mtof(b + 12 + n), 0.1, { w: 'voice', to: s.filt('lowpass', 2600), a: 0.03, vib: [5, 14] }); });
+const ultLand = (el: Element): Recipe => X(1.8, 1.35, 0.45, s => { const b = EL_NOTE[el]; s.smp('taiko', -4, 0, 1); s.smp('taiko', -9, 0.012, 0.8); s.tone(0, 0.7, 96, 26, 1.1, { a: 0.002 }); s.noise(0, 0.5, 0.9, 900, 70, { type: 'lowpass', col: 'b', a: 0.002 }); TEX[el].hit(s, 0.01, 0.6, 1); s.smp('luo', -3, 0, 0.4); for (const n of [-12, -5]) s.tone(0.02, 1.4, mtof(b + n), mtof(b + n), 0.14, { w: 'voice', to: s.filt('lowpass', 900), a: 0.05, vib: [5, 12] }); });
 const charge = (el: Element): Recipe => X(0.75, 0.5, 0.2, s => { TEX[el].whoosh(s, 0, 0.55, 0.8); const m = EL_NOTE[el]; s.tone(0, 0.5, mtof(m), mtof(m + 12), 0.2, { a: 0.4, w: 'triangle' }); });
 const elhit = (el: Element): Recipe => X(0.4, 0.6, 0.06, s => { TEX[el].hit(s, 0, 0.55, 0); s.tone(0, 0.1, 230, 90, 0.5); }, 3);
 
@@ -256,7 +260,7 @@ export function resolve(key: string): Recipe | null {
     case 'shape': return Object.hasOwn(SHAPE, a) ? X(0.8, 0.45, 0.15, SHAPE[a], 3) : null;
     case 'shake': return shake(+a || 0);
     case 'morph': return isEl(a) ? morph(a, b ?? 'weapon') : null;
-    case 'ult': return isEl(a) ? ult(a) : null;
+    case 'ult': return isEl(a) ? ult(a) : null; case 'ultopen': return isEl(a) ? ultOpen(a) : null; case 'ultland': return isEl(a) ? ultLand(a) : null;
     case 'charge': return isEl(a) ? charge(a) : null;
     case 'elhit': return isEl(a) ? elhit(a) : null;
     default: return Object.hasOwn(SPECIAL, key) ? NAMED[SPECIAL[key]] : null;

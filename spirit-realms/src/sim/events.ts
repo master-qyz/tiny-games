@@ -6,7 +6,7 @@ export interface SimEvents {
   join: { p: PlayerEnt }; leave: { p: PlayerEnt };
   halt: Record<string, never>;                                                      // 服务器正常停机，随后立刻存盘
   enterWorld: { p: PlayerEnt; w: World }; leaveWorld: { p: PlayerEnt; w: World };
-  damage: { w: World; src: Unit | null; tgt: Unit; n: number; el?: Element; crit: boolean; ctx?: CastCtx };
+  damage: { w: World; src: Unit | null; tgt: Unit; n: number; /** 护盾吸收之后真正扣掉的血 */ lost: number; el?: Element; crit: boolean; ctx?: CastCtx };
   kill: { w: World; killer: Unit | null; victim: Unit; players: PlayerEnt[] };    // players=参与者（含附近队友）
   capture: { p: PlayerEnt; inst: BeastInst; how: string; w: World };
   see: { p: PlayerEnt; sp: string };
@@ -16,6 +16,7 @@ export interface SimEvents {
   build: { p: PlayerEnt; bld: string; e: BldEnt };
   equip: { p: PlayerEnt; slot: LoadoutSlot; inst: BeastInst | null };
   cast: { w: World; p: PlayerEnt; key: SkillKey; sp?: string };
+  ride: { p: PlayerEnt; sp: string };                                               // 骑上坐骑（下来不发）
   reaction: { w: World; id: string; src: Unit | null; x: number; z: number; ctx?: CastCtx };
   resonance: { p: PlayerEnt; id: string };
   harvest: { p: PlayerEnt | null; w: World; crop: string; n: number };

@@ -1,14 +1,15 @@
-/** 兵装片、真身、合体技、快捷栏和触屏按键。 */
+/** 四位幻技、变身、骑乘、合体技、快捷栏和触屏按键。 */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { App } from '../../app';
 import type { PressKey } from '../../contract';
 import type { Do } from '../../input/act';
 import type { ActiveSlot, CompiledSkill, LoadoutSlot, SkillKey, WeaponType } from '../../../shared/types';
 import { ACTIVE_SLOTS, RUNE_SLOTS } from '../../../shared/types';
-import { SLOT_INFO } from '../../../shared/data/elements';
-import { getItem, RESONANCES } from '../../../shared/data';
+import { getItem, getSpecies, RESONANCES } from '../../../shared/data';
+import { ELEMENT_INFO, SLOT_INFO, SLOT_LV } from '../../../shared/data/elements';
+import { GAIT_NAME, rideOf } from '../../../shared/ride';
 import { WEAPONS } from '../../../shared/data/weapons';
-import { ULT_MAX } from '../../../shared/constants';
+import { MORPH, ULT_MAX } from '../../../shared/constants';
 import { Burst, Dots, Keycap, BeastPic, cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../kit';
 import { Ico, Key } from '../icons';
 import { route, toast, touch } from '../local';
@@ -27,17 +28,17 @@ export function lineup(app: App): Partial<Record<LoadoutSlot, { sp: string; shin
   for (const k in lo) { const b = by.get(lo[k as LoadoutSlot]!); if (b) out[k as LoadoutSlot] = { sp: b.sp, shiny: b.shiny }; } return out;
 }
 export function SkillTip({ s, k }: { s: CompiledSkill; k: SkillKey }) { return <div><h4>{s.name}</h4><div class="row" style={{ gap: 6 }}><ElTag el={s.element} sm /><span class="mute">冷却 {Math.round(s.cd * 10) / 10} 秒　灵力 {Math.round(s.cost)}</span></div>{s.lines.slice(0, 7).map((l, i) => <div key={i} style={{ marginTop: 3 }}><b class="gold">{l.from}</b>　{l.text}</div>)}{k === 'combo' && <div class="mute">合体技</div>}</div>; }
-/** 只有遮罩跟随冷却刷新，贴纸不重画。 */
+/** 只有遮罩跟随冷却刷新，贴纸不重画。变身时转得快，多两道往前跑的箭头 */
 function Shade({ app, k, cost }: { app: App; k: SkillKey; cost: number }) {
   const v = app.store.vit.value, cd = v?.cd[k], left = cd?.[0] ?? 0;
-  if (cd && left > 0) return <span class="cd num outline" style={{ '--p': 1 - Math.min(1, left / (cd[1] || left)) }}>{left >= 1 ? Math.ceil(left) : left.toFixed(1)}</span>;
+  if (cd && left > 0) return <span class={cx('cd num outline', !!v!.ultLeft && k !== 'ult' && 'fast')} style={{ '--p': 1 - Math.min(1, left / (cd[1] || left)) }}>{left >= 1 ? Math.ceil(left) : left.toFixed(1)}</span>;
   return v && v.sp < cost ? <span class="poor num" title="灵力不足"><Ico id="drop" size={14} />{Math.ceil(cost - v.sp)}</span> : null;
 }
 /** 没有灵兽的位置也在原处占着：没开的压暗、挂锁、写明条件，点一下说清怎么开；开了的给个加号，点一下就去灵阵放。刚开的那一下，锁弹开、加号蹦出来 */
 function Seat({ app, slot, tk }: { app: App; slot: ActiveSlot | 'core'; tk?: boolean }) {
   const open = !!app.store.loadout.value?.slots.includes(slot), name = seatName(slot), lock = lockText(slot), pop = open && !route.value && popped.value.includes(slot);
   const go = () => { if (open) { app.ui.open('array', { slot, pick: idle(app) > 0 }); return; } toast(`${name}：${lock.long.replace('即可解锁', '开启').replace('后解锁', '后开启')}`); app.audio.ui('click'); };
-  return <div role="button" aria-label={open ? `${name}，空着，去放灵兽` : `${name}，未开启，${lock.tag}`} class={cx(slot === 'core' ? 'core on' : 'node on n-' + slot, open ? 'vacant' : 'shut', pop && 'pop')} {...(tk ? tapProps(go) : { onClick: go, ...tipProps(() => <div><h4>{name}</h4>{open ? '空着，点一下去放灵兽。' : lock.long}<div class="mute">{roleOf(slot)}</div></div>) })}>
+  return <div role="button" aria-label={open ? `${name}，空着，去放灵兽` : `${name}，未开启，${lock.tag}`} class={cx(slot === 'core' ? 'ride on' : 'node on n-' + slot, open ? 'vacant' : 'shut', pop && 'pop')} {...(tk ? tapProps(go) : { onClick: go, ...tipProps(() => <div><h4>{name}</h4>{open ? '空着，点一下去放灵兽。' : lock.long}<div class="mute">{roleOf(slot)}</div></div>) })}>
     {pop && <Burst color="var(--sun)" count={16} />}<div class="chip-art"><i />{open ? <b class="plus">+</b> : <Ico id="lock" size={tk ? 16 : 26} />}<small>{open ? SLOT_INFO[slot].name : lock.tag}</small>{pop && <span class="unlk"><Ico id="lock" size={tk ? 20 : 30} /></span>}</div>
   </div>;
 }
@@ -47,19 +48,36 @@ function Node({ app, slot, tk }: { app: App; slot: ActiveSlot; tk?: boolean }) {
   const s = app.store, c = s.loadout.value?.compiled.skills[slot], who = lineup(app)[slot], info = SLOT_INFO[slot];
   if (!s.loadout.value) return null; if (!c || !s.loadout.value.slots.includes(slot)) return <Seat app={app} slot={slot} tk={tk} />;
   return <div role="button" aria-label={info.name + c.name} class={cx('node on', 'n-' + slot)} {...(tk ? hold(app, slot) : { onClick: () => app.ui.open('array'), ...tipProps(() => <SkillTip s={c} k={slot} />) })}>
-    <div class="chip-art"><i><Dots /></i>{who ? <GearPic {...who} slot={slot} size={tk ? 40 : 67} /> : info.name}<Shade app={app} k={slot} cost={c.cost} /></div>
+    <div class="chip-art"><i><Dots /></i>{who ? <GearPic {...who} slot={slot} size={tk ? 40 : 67} wear={s.profile.value?.wear ?? {}} /> : info.name}<Shade app={app} k={slot} cost={c.cost} /></div>
     {!tk && <Keycap k={info.key} />}
   </div>;
 }
-function Core({ app, tk }: { app: App; tk?: boolean }) {
-  const s = app.store, v = s.vit.value, who = lineup(app).core, ult = s.loadout.value?.compiled.ult, k = Math.min(1, (v?.ult ?? 0) / ULT_MAX), on = v?.ultLeft;
-  const pic = useMemo(() => who && <BeastPic {...who} size={tk ? 48 : 92} />, [who?.sp, who?.shiny, tk]);
-  if (!s.loadout.value) return null; if (!ult || !pic) return <Seat app={app} slot="core" tk={tk} />;
-  const full = k >= 1 && !on;
-  return <div role="button" aria-label={'大招 ' + ult.def.name} class={cx('core on', full && 'full', !!on && 'live')} {...(tk ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>{ult.def.name}</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　持续 {ult.def.dur} 秒</div>{ult.def.desc}</div>) })}>
+/** 四主位里开了几个、放了几只；变身要两只 */
+export const masters = (app: App) => { const s = app.store, who = lineup(app), open = ACTIVE_SLOTS.filter(k => s.loadout.value?.slots.includes(k)); return { open, on: open.filter(k => who[k]).length, free: open.find(k => !who[k]) }; };
+/** 第二个主位几级开：到那时才凑得齐两只 */
+const PAIR_LV = ACTIVE_SLOTS.map(k => SLOT_LV[k] ?? 99).sort((a, b) => a - b)[MORPH.beasts - 1];
+/** 变身键：一圈真气环，满了整枚亮起来跳一下；变身中整枚翻成亮色，环往回走、写着还剩几秒。底色是领头那只的元素色 */
+function Morph({ app, tk }: { app: App; tk?: boolean }) {
+  const s = app.store, v = s.vit.value, ult = s.loadout.value?.compiled.ult; if (!s.loadout.value) return null;
+  if (!ult) {
+    const m = masters(app), need = MORPH.beasts - m.on, lock = m.open.length < MORPH.beasts, say = `变身：兵、甲、遁、器里放上 ${MORPH.beasts} 只灵兽就能用${lock ? `，修为 ${PAIR_LV} 级开第二个位置` : `，还差 ${need} 只`}`;
+    const go = () => { if (!lock) { app.ui.open('array', { slot: m.free, pick: idle(app) > 0 }); return; } toast(say); app.audio.ui('click'); };
+    return <div role="button" aria-label={say} class="core on shut" {...(tk ? tapProps(go) : { onClick: go, ...tipProps(() => <div><h4>变身</h4>{say}</div>) })}><div class="chip-art"><i /><Ico id="morph" size={tk ? 22 : 40} /><small>{lock ? `${PAIR_LV} 级` : `差 ${need} 只`}</small></div></div>;
+  }
+  const total = ult.dur + (s.loadout.value.stats.mods.ultDur ?? 0), k = Math.min(1, (v?.ult ?? 0) / ULT_MAX), on = v?.ultLeft, full = k >= 1 && !on, lead = getSpecies(ult.lead);
+  return <div role="button" aria-label={on ? `变身中，还有 ${Math.ceil(on)} 秒` : full ? '变身，真气已满' : `变身，真气 ${Math.floor(k * 100)}`} class={cx('core on', full && 'full', !!on && 'live')} style={{ '--c': ELEMENT_INFO[lead?.element ?? 'wood'].color }} {...(tk ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>变身</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　持续 {total} 秒</div>灵甲全部上身：幻技冷却快 {MORPH.flow} 倍，灵力省三成。<div style={{ marginTop: 3 }}>{lead?.name}开场「{ult.name}」：{ult.desc}</div></div>) })}>
     {full && <Burst color="var(--sun)" />}
-    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--sun)" stroke-width="9" stroke-dasharray={276.46 * (on ? Math.min(1, on / ult.def.dur) : k) + ' 300'} transform="rotate(-90 50 50)" /></svg>
-    <i>{pic}</i>{!full && <b class="num outline">{on ? Math.ceil(on) : Math.floor(k * 100)}</b>}{!tk && <Keycap k="V" />}
+    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--sun)" stroke-width="9" stroke-dasharray={276.46 * (on ? Math.min(1, on / total) : k) + ' 300'} transform="rotate(-90 50 50)" /></svg>
+    <i><Ico id="morph" size={tk ? 26 : 50} /></i>{!full && <b class="num outline">{on ? Math.ceil(on) : Math.floor(k * 100)}</b>}{full && <em class="rdy">真气满</em>}{!tk && <Keycap k="V" />}
+  </div>;
+}
+/** 坐骑键：能骑时亮着坐骑的脸，骑着时翻成「下来」，骑不了就压暗（点一下说为什么）。秘境里始终骑不了，收起来 */
+function Ride({ app, tk }: { app: App; tk?: boolean }) {
+  const s = app.store, h = app.ctl.hud.ride.value, b = lineup(app).core; if (!s.loadout.value || s.realm.value) return null;
+  if (!b || !s.loadout.value.slots.includes('core')) return <Seat app={app} slot="core" tk={tk} />;
+  const d = getSpecies(b.sp), r = rideOf(b.sp), go = () => press(app, 'ride', true);
+  return <div role="button" aria-label={h.on ? '下来' : `骑上${d?.name ?? ''}${h.why ? '，' + h.why : ''}`} class={cx('ride on', h.on ? 'live' : h.why && 'dim')} {...(tk ? tapProps(go) : { onClick: () => app.ui.open('array', { slot: 'core' }), ...tipProps(() => <div><h4>骑乘 · {d?.name}</h4>{GAIT_NAME[r.gait]}，比疾跑快 {Math.round((r.speed - 1) * 100)}%，不费体力。{h.why && <div class="mute">{h.why}</div>}</div>) })}>
+    <i>{h.on ? <Ico id="alight" size={tk ? 25 : 34} /> : <BeastPic {...b} size={tk ? 42 : 58} />}</i><small>{h.on ? '下来' : '骑'}</small>{!tk && <Keycap k="H" />}
   </div>;
 }
 function Combo({ app, tk }: { app: App; tk?: boolean }) {
@@ -75,7 +93,7 @@ export function Formation({ app }: { app: App }) {
   const s = app.store, who = lineup(app), p = s.profile.value;
   usePopped(); if (!s.loadout.value || !p) return null;
   return <><div class="ring">
-    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Core app={app} /><Combo app={app} /><Main app={app} />
+    <Ride app={app} />{ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Morph app={app} /><Combo app={app} /><Main app={app} />
     <div class="preset outline">{RUNE_SLOTS.map(k => who[k] && <BeastPic key={k} {...who[k]!} size={28} />)}
       {(who.f1 || who.f2) && <span key={app.ctl.hud.cmd.value}><Key k="G" sm />随行：{ORDER[app.ctl.hud.cmd.value]}</span>}
       <span key={p.preset}><Key k="X" sm />阵谱{'一二三四五'[p.preset] ?? p.preset + 1}</span>
@@ -114,7 +132,7 @@ function AttackKey({ app }: { app: App }) {
 export function TouchPad({ app }: { app: App }) {
   usePopped(); return <div class="pad" data-touch-keys data-raw>
     <AttackKey app={app} />
-    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}<Core app={app} tk /><Combo app={app} tk />
+    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}<Morph app={app} tk /><Ride app={app} tk /><Combo app={app} tk />
     {!app.settings.swipe.value && <><div role="button" class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={31} /></div>
     <div role="button" class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={33} /></div></>}<SnareKey app={app} />
   </div>;

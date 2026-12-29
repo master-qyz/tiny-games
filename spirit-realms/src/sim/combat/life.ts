@@ -1,5 +1,6 @@
 /** 生活作用：同一套幻技作用于资源点/作物/设施/掉落/机关与地面 */
 import type { Element, Payload, WorldFx } from '../../shared/types';
+import { QI } from '../../shared/constants';
 import { ELEMENT_WORLD } from '../../shared/data/elements';
 import type { CastCtx, Ent, Unit } from '../ents';
 import { svc } from '../services';
@@ -36,7 +37,7 @@ const ripe = (e: Ent) => e.kind === 'node' ? e.hp > 0 : e.kind === 'plot' ? e.gr
 export function lifeHit(w: World, src: Unit | null, e: Ent, fx: WorldFx, ctx: CastCtx, el: Element): boolean {
   if (e.dead) return false; const c = cs(w), was = ripe(e); c.inLife++; let ok = false;
   try { ok = svc.worldHit(w, src, e, fx, ctx.element === el ? ctx : { ...ctx, element: el }); } finally { c.inLife--; }
-  if (ok) { gainUlt(w, src, 0.5); if (was && (e.dead || !ripe(e))) { gainUlt(w, src, 1.5); fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx); } else if (was && e.kind === 'node') fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx, undefined, true); }
+  if (ok) { gainUlt(w, src, QI.touch); if (was && (e.dead || !ripe(e))) { gainUlt(w, src, QI.work); fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx); } else if (was && e.kind === 'node') fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx, undefined, true); }
   if (e.kind !== 'drop' && !e.dead && ctx.key !== 'reaction') markLife(w, src, e, el, ctx); return ok;
 }
 /** 圆形范围内全部生活目标 + 地面。返回命中实体（最多 90 个） */

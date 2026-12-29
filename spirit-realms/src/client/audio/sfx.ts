@@ -23,7 +23,7 @@ export interface PlayOpt { x?: number; y?: number; z?: number; vol?: number; rat
 interface Voice { key: string; grp: string; end: number; vol: number; prio: number; s: AudioBufferSourceNode; g: GainNode; tag?: number }
 /** 组 → [最小间隔秒, 同时上限] */
 const LIMIT: Record<string, [number, number]> = { hit: [0.06, 3], crit: [0.08, 2], elhit: [0.07, 4], healtick: [0.12, 2], 'op:proj': [0.05, 4], 'op:projhit': [0.06, 4], 'op:melee': [0.07, 3], 'op:nova': [0.07, 4], 'op:beam': [0.1, 3], 'op:zone': [0.1, 3], reaction: [0.09, 3], step: [0.09, 4], shape: [0.07, 3], cry: [0.12, 4], swing: [0.08, 3], charge: [0.15, 2], warn: [0.25, 2], work: [0.6, 2], water: [0.12, 2], ui_hover: [0.045, 2], coins: [0.2, 2], thunder: [0.4, 2], revealmark: [0.15, 2], node: [0.05, 3], victory: [6, 1], defeat: [6, 1], level: [0.5, 2] };
-const FAR: Record<string, number> = { roar: 3, thunder: 3, ult: 2.2, victory: 3, realm_collapse: 9, realm_shrink: 9, blast: 1.7, rockfall: 1.5, reaction: 1.3, raider_alert: 1.6, amb: 2 };
+const FAR: Record<string, number> = { roar: 3, thunder: 3, ult: 2.2, ultopen: 2, ultland: 2.4, victory: 3, realm_collapse: 9, realm_shrink: 9, blast: 1.7, rockfall: 1.5, reaction: 1.3, raider_alert: 1.6, amb: 2 };
 const MAXV = 34, MAX_MB = 26;
 export class Sfx {
   me = { x: 0, y: 0, z: 0 }; right = { x: 1, z: 0 };
@@ -49,7 +49,7 @@ export class Sfx {
     if (this.vs.length >= MAXV) { let w = this.vs[0]; for (const v of this.vs) if (v.prio + v.vol < w.prio + w.vol) w = v; if (w.prio + w.vol > (o.prio ?? 0) + vol) return; this.cut(w, now); }
     this.last.set(lk, now); if (this.last.size > 400) for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
     const n = rc.n ?? 1; let vi = n > 1 ? Math.floor(Math.random() * n) : 0; if (n > 1 && vi === this.lastVar.get(key)) vi = (vi + 1) % n; this.lastVar.set(key, vi);
-    const s = this.shot(key, vi); if (s instanceof Promise) void s.then(x => { if (x && c.currentTime - now < (o.late ?? 0.4)) this.start(x, key, grp, vol, pan, d, o); }); else if (s) this.start(s, key, grp, vol, pan, d, o);
+    const s = this.shot(key, vi); if (s instanceof Promise) void s.then(x => { const gone = c.currentTime - now, wait = o.delay ?? 0; if (x && gone < wait + (o.late ?? 0.4)) this.start(x, key, grp, vol, pan, d, wait ? { ...o, delay: Math.max(0, wait - gone) } : o); }); else if (s) this.start(s, key, grp, vol, pan, d, o);
   }
   private cut(v: Voice, t: number) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.015); try { v.s.stop(t + 0.08); } catch { /* 已结束 */ } this.vs.splice(this.vs.indexOf(v), 1); }
   private start(s: Shot, key: string, grp: string, vol: number, pan: number, d: number, o: PlayOpt) {

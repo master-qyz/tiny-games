@@ -50,6 +50,9 @@ export const I: Record<string, string> = {
   can: '<path d="M8.200 9.500h10.600l1 9.300a2.300 2.300 0 0 1-2.300 2.500H9.700a2.300 2.300 0 0 1-2.300-2.500l.2-1.600L2.200 8.800l-1 .4L.7 5.900l4.300-1.700 1.200 2.600-1.200.6 3 5z"/><path d="M10 9.300C10 3 18.700 2.500 20.300 8c.6 2 .8 4.300.6 7.200" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" fill="none"/>',
   sprout: '<path d="M10.500 21v-7C5.500 14 2.500 11 2.500 5.500c5 0 8 2 9 5.500 1-4.500 4.500-7 10-7 0 6-3.300 9-8 9.300V21z"/>',
   compass: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="m16.500 7.500-2.600 6.400-6.400 2.600 2.600-6.400z" fill="var(--k,#17153b)"/>',
+  /* 变身：长角的灵甲面甲；下来：人从坐骑上跳下 */
+  morph: '<path d="M3 1.500 8 5.600a11.500 11.500 0 0 1 8 0l5-4.100 1 8.200-1.800 1.600v3.200c0 3.400-3 6-8.200 8.500-5.200-2.500-8.200-5.100-8.200-8.500v-3.200L2 9.700z"/><path d="M6.700 11.300l4 2.300-3.200 1.300zM17.300 11.300l-4 2.300 3.200 1.300z" fill="var(--k,#17153b)"/>',
+  alight: '<path d="M12 15.500 4.500 8.300H9V2h6v6.300h4.500zM3 18h18v3.800H3z"/>',
   star: '<path d="m12 2 3 6.300 6.900.9-5 4.800 1.200 6.900L12 17.600l-6.100 3.300L7.100 14l-5-4.800 6.900-.9z"/>',
   atk: '<path d="M20.500 2.500 21 9l-9 9 1.500 1.500-2 2-3.500-3.500L4.500 21.500l-2-2L6 16l-3.500-3.500 2-2L6 12l9-9z"/>',
   def: '<path d="M12 2l8.500 3v7c0 5-3.600 8.500-8.500 10-4.900-1.500-8.500-5-8.500-10V5z"/>',
@@ -88,12 +91,12 @@ export function Ico({ id, size = 20, w = 1.7, line }: { id: string; size?: numbe
   const props = { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true };
   return I[id] && !line ? <svg {...props} fill="currentColor" dangerouslySetInnerHTML={{ __html: I[id] }} /> : <svg {...props} fill="none" stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round"><path d={icoPath(id)} /></svg>;
 }
-/** 印章徽记：四位环绕阵眼 */
+/** 印章徽记：四位环绕坐骑位 */
 export function Emblem({ size = 28 }: { size?: number }) { return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><rect x="1.500" y="1.500" width="29" height="29" rx="4.500" fill="var(--verm)" /><g fill="none" stroke="#fbeedd" stroke-width="1.700"><path d="M16 5.500 26.500 16 16 26.500 5.500 16Z" /><circle cx="16" cy="16" r="3.700" fill="#fbeedd" stroke="none" /></g><g fill="#fbeedd"><circle cx="16" cy="5.700" r="2.400" /><circle cx="26.300" cy="16" r="2.400" /><circle cx="16" cy="26.300" r="2.400" /><circle cx="5.700" cy="16" r="2.400" /></g></svg>; }
 /** 键帽 */
 export function Key({ k, sm }: { k: string; sm?: boolean }) { return <kbd class={sm ? 'key sm' : 'key'}>{k}</kbd>; }
 /** 触屏下键名对应的按钮说法 */
-const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', I: '角色', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '收服键', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
+const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', I: '角色', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '遁位键', R: '器位键', Z: '合体技', V: '变身键', T: '收服键', '1-8': '快捷栏', Enter: '聊天', H: '骑乘键' };
 /** 手机上这些入口收进了「更多」 */
 const MORE = new Set(['J', 'L', 'N', 'P', 'Enter']);
 /** 触屏上不是换个键名就说得通的整句。跳与闪默认并在攻击键上滑动，设置里可换回单独的键 */

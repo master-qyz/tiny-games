@@ -6,8 +6,10 @@ import { Store } from '../src/client/state';
 import { rim } from '../src/client/ui/hud/minimap';
 import { aimText, guideAim, guideOf, resetGuide, span, SPAN } from '../src/client/ui/hud/guide';
 import { pickTip, TIPS } from '../src/client/ui/hud/tips';
+import { statText } from '../src/client/ui/kit';
 import { ui } from '../src/client/ui/local';
-import { CROPS, getNode, getNpc, QUESTS } from '../src/shared/data';
+import { describeStats } from '../src/shared/morph/compile';
+import { CROPS, getItem, getNode, getNpc, injectDefs, QUESTS, RECIPES } from '../src/shared/data';
 import type { NodeEnt } from '../src/sim/ents';
 import { svc } from '../src/sim/services';
 import { place } from '../src/sim/systems/progress/move';
@@ -72,6 +74,16 @@ describe('任务卡里的「怎么做」', () => {
     const t = play(), all = (id: string) => { t.on(id, 99); t.store.quests.value = { active: [{ ...t.store.quests.value.active[0], done: true }], done: [] }; resetGuide(); return guideOf(t.app)!; }; t.cheat('worlds all');
     for (const q of QUESTS) { const x = all(q.id); expect(x.i, q.id).toBe(q.goals.length); if (q.npc) expect(x.text, q.id).toContain(getNpc(q.npc)!.name); else expect(x.text, q.id).toBe(''); expect(x.item ?? '', q.id).toBe(''); if (!q.npc) expect(guideAim(t.app), q.id).toBeNull(); }
   });
+  it('骑乘、变身、自己的兵器：一步一句，缺哪样说哪样', () => {
+    const t = play(), say = () => { t.run(0.5); resetGuide(); return guideOf(t.app)!.text; }, put = (slot: string, sp: string) => { t.g.cmd({ c: 'loadout', slot, uid: t.g.p.save.beasts.find(b => b.sp === sp)!.uid } as never); t.run(0.5); }; t.cheat('god'); t.on('m_ride', 1); expect(say()).toMatch(/4 级才有这个位/);
+    t.cheat('lv 4'); t.cheat('beast leafox 4'); t.cheat('beast mossbun 4'); expect(say()).toMatch(/「坐骑」位/); t.on('m_ride', 2); expect(say(), '坐骑位还空着').toMatch(/「坐骑」位/); put('core', 'leafox'); expect(say()).toMatch(/按 H 骑上去/);
+    t.on('m_morph'); expect(say(), '一只也没有：先放兵位').toMatch(/「兵」位/); put('weapon', 'leafox'); expect(say(), '一只不够：再放遁位').toMatch(/「遁」位/); put('wing', 'mossbun'); expect(say()).toMatch(/攒满真气（现在 \d+%），满了按 V 变身/);
+    injectDefs('item', ['sword', 'bow'].flatMap(k => [0, 1].map(tier => ({ id: `tg_${k}_${tier}`, name: (tier ? '赤铜' : '青木') + k, desc: '', cat: 'mat', rarity: 1, stack: 1, value: 1, wear: { slot: 'hand', tier, lv: tier ? 5 : 1, weapon: k } }))) as never);
+    t.on('m_arm'); const mine = ['sword', 'bow'].map(k => ({ id: `tg_${k}_1`, out: { id: `tg_${k}_1`, n: 1 }, in: [{ id: 'copperbar', n: 3 }], station: 'workbench', sec: 1 })), had = RECIPES.length, was = RECIPES.filter(r => getItem(r.out.id)?.wear); for (const r of was) RECIPES.splice(RECIPES.indexOf(r), 1); RECIPES.push(...mine as never[]);
+    const lv = (n: number) => { t.store.profile.value = { ...t.store.profile.value!, lv: n, wear: { hand: 'tg_bow_0' } } as never; resetGuide(); return guideOf(t.app)!; };
+    try { t.run(0.5); expect(lv(4).text).toMatch(/5 级才用得了/); expect(lv(5).text, '手里是弓就先教打弓').toMatch(/工作台|赤铜bow/); t.store.bag.value = [{ id: 'tg_bow_0', n: 1 }]; expect(lv(5).text, '木头的不顶用').not.toMatch(/选中/); t.store.bag.value = [{ id: 'tg_sword_1', n: 1 }]; expect(lv(5)).toMatchObject({ text: '按 Tab 打开行囊，选中「赤铜sword」拿上。', open: { bag: { item: 'tg_sword_1' } } }); }
+    finally { for (const r of mine) RECIPES.splice(RECIPES.indexOf(r as never), 1); RECIPES.push(...was); } expect(RECIPES.length).toBe(had);
+  });
   it('做完一项，说的就是下一项', () => {
     const t = play(), at = () => { t.run(0.5); return guideOf(t.app)!; }; expect(at().text).toContain('树'); t.on('m01', 1); expect(at().text).toContain('石'); expect(at().text).not.toContain('树'); t.on('m01', 2); expect(at().text).toContain('草'); expect(at().text).not.toMatch(/树|石/);
   });
@@ -96,6 +108,14 @@ describe('特殊提示', () => {
     t.cheat('hunger 20'); expect(pick(0)).toBe('hungry'); once.add('hungry'); expect(pick(0)).toBeUndefined(); t.cheat('hunger 3'); expect(pick(0)).toBe('starve'); last.set('starve', 0); expect(pick(60000)).toBeUndefined(); expect(pick(300000)).toBe('starve');
     t.cheat('hunger 90'); expect(pick(9e6)).toBeUndefined(); t.store.bag.value = t.store.bag.value.map(x => x ?? { id: 'wood', n: 1 }); expect(pick(9e6)).toBe('full');
   });
+  it('变身、骑乘、装备各在头一次能用时说一句：没条件不说，说过不再说', () => {
+    injectDefs('item', [0, 1].map(tier => ({ id: 'tg_arm_' + tier, name: '试剑' + tier, desc: '', cat: 'mat', rarity: 1, stack: 1, value: 1, wear: { slot: 'hand', tier, lv: tier ? 5 : 1, weapon: 'sword' } })) as never);
+    const t = play(), once = new Set<string>(), last = new Map<string, number>(), pick = () => { t.run(0.5); return pickTip(t.app, 0, once, last)?.id; }, put = (slot: string, sp: string) => { t.g.cmd({ c: 'loadout', slot, uid: t.g.p.save.beasts.find(b => b.sp === sp)!.uid } as never); t.run(0.5); };
+    t.cheat('god'); t.cheat('lv 4'); t.cheat('beast leafox 4'); t.cheat('beast mossbun 4'); expect(pick()).toBeUndefined(); put('core', 'leafox'); expect(pick()).toBe('ride'); once.add('ride'); expect(pick()).toBeUndefined();
+    const bag = (id: string) => { t.store.bag.value = [{ id, n: 1 }, ...t.store.bag.value.slice(1)]; return pickTip(t.app, 0, once, last)?.id; }; const mine = (x: object) => { t.store.profile.value = { ...t.store.profile.value!, ...x } as never; }; mine({ wear: { hand: 'tg_arm_0' } }); expect(bag('tg_arm_0'), '一样的不提').toBeUndefined(); expect(bag('tg_arm_1'), '等级不够不提').toBeUndefined(); mine({ lv: 5 }); expect(bag('tg_arm_1')).toBe('wear'); once.add('wear'); expect(bag('tg_arm_1')).toBeUndefined();
+    t.store.vit.value = { ...t.store.vit.value!, ult: 100 }; const lo = t.store.loadout.value!; t.store.loadout.value = { ...lo, compiled: { ...lo.compiled, ult: {} } } as never; expect(pickTip(t.app, 0, once, last)?.id).toBe('ult'); once.add('ult'); expect(pickTip(t.app, 0, once, last)?.id).toBeUndefined();
+  });
+  it('变身延长按秒说，不写成百分之四百', () => { expect(statText('ultDur', 4)).toBe('变身延长 +4 秒'); expect(describeStats({ ultDur: 4, ultGain: 0.25 })).toBe('变身延长 +4 秒、真气积攒 +25%'); });
   it('措辞分平台，且不长', () => { const t = play(); for (const touch of [true, false]) { t.app.settings.touch.value = touch; for (const x of TIPS) { const s = x.text(t.app); expect(s, x.id).not.toMatch(touch ? PCKEY : TOUCHKEY); expect(span(s), x.id).toBeLessThanOrEqual(48); } } });
 });
 describe('视野外的资源', () => {

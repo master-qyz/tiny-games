@@ -5,12 +5,13 @@
 import { signal } from '@preact/signals';
 import type { Controller, CtlHud, Ctx, PressKey } from '../contract';
 import type { CEnt } from '../state';
-import type { Aim } from '../../shared/protocol';
+import type { Aim, Cmd } from '../../shared/protocol';
 import type { ActiveSlot, ItemDef, SkillKey, StatusId } from '../../shared/types';
 import { SLOT_INFO } from '../../shared/data/elements';
-import { getBuilding, getCrop, getItem, getSpecies } from '../../shared/data';
-import { HOT_SIZE, PLAYER } from '../../shared/constants';
+import { getBuilding, getCrop, getItem } from '../../shared/data';
+import { DODGE_COST, HOT_SIZE, PLAYER, RISE, ULT_MAX } from '../../shared/constants';
 import { angDiff, clamp } from '../../shared/math';
+import { RIDE, UNSEAT, dismounts, holds, rideOf, rideWhy, shortOf } from '../../shared/ride';
 import { tillBlock, tillCell } from '../../shared/building';
 import { type Act, decide, type Foe, follow, grip, type Grip, nodeAct, REACH, reachOf, type Site } from './act';
 import { Aimer, capturable, hostile, unitH, unitR } from './aim';
@@ -23,15 +24,15 @@ import { Builder } from './place';
 import { SNARE } from './snare';
 import { TouchLayer } from './touch';
 
-const FROZEN: StatusId[] = ['stun', 'frozen', 'sleep', 'float', 'timestop'], NO_ACT: StatusId[] = [...FROZEN, 'fear', 'charm'], ROOTED: StatusId[] = [...FROZEN, 'root'];
+const FROZEN: StatusId[] = ['stun', 'frozen', 'sleep', 'float', 'timestop'], NO_ACT: StatusId[] = [...FROZEN, 'fear', 'charm'], ROOTED: StatusId[] = [...FROZEN, 'root'], SEATLESS = [...UNSEAT];
 const SKILL_KEYS: Record<string, SkillKey> = { KeyQ: 'armor', KeyE: 'wing', KeyR: 'relic', KeyZ: 'combo', KeyV: 'ult' };
-const UI_KEYS = new Set(['Tab', 'KeyK', 'KeyC', 'KeyL', 'KeyN', 'KeyJ', 'KeyM', 'KeyB', 'KeyP', 'KeyO', 'KeyH', 'KeyI', 'Enter', 'NumpadEnter', 'Escape', 'F1', 'Slash']);
+const UI_KEYS = new Set(['Tab', 'KeyK', 'KeyC', 'KeyL', 'KeyN', 'KeyJ', 'KeyM', 'KeyB', 'KeyP', 'KeyO', 'KeyI', 'Enter', 'NumpadEnter', 'Escape', 'F1', 'Slash']);
 const CMDS = ['follow', 'attack', 'gather', 'stay'] as const;
 const typing = () => { const e = document.activeElement as HTMLElement | null; return !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable); };
 
 class Ctl implements Controller {
   rig; aimer; building: string | null = null; focus: Controller['focus'] = { ent: null, label: '', acts: [] };
-  hud: CtlHud = { mode: signal('normal'), target: signal(0), lockId: signal(0), focus: signal(null), hold: signal(0), locked: signal(false), cursor: signal([innerWidth / 2, innerHeight / 2]), build: signal(null), odds: signal(null), cmd: signal('follow'), act: signal<Act>({ do: 'atk', id: 0, label: '普攻' }) };
+  hud: CtlHud = { mode: signal('normal'), target: signal(0), lockId: signal(0), focus: signal(null), hold: signal(0), locked: signal(false), cursor: signal([innerWidth / 2, innerHeight / 2]), build: signal(null), odds: signal(null), cmd: signal('follow'), ride: signal({ on: false, why: '' }), act: signal<Act>({ do: 'atk', id: 0, label: '普攻' }) };
   private body: Body | null = null; private touch; private build_; private arc; private cell; private offs: (() => void)[] = [];
   private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
@@ -43,8 +44,9 @@ class Ctl implements Controller {
     this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c); this.catcher = new Catcher(c, this.aimer, () => this.bag()); this.hud.snare = this.catcher.view;
     this.touch = new TouchLayer(c, el, { rotate: (x, y) => { this.look.x += x; this.look.y += y; }, zoom: k => this.rig.zoom(k), press: (k, d) => this.press(k, d), tap: (x, y) => this.tap(x, y), buildKey: (k, d) => this.buildKey(k, d) });
     const s = c.store; this.offs.push(s.on('move', m => { const b = this.body; if (!b) return; const far = Math.hypot(m.x - b.x, m.z - b.z) > 6 || m.why === 'tp'; b.set(m.x, m.y, m.z, !far); if (far) { this.rig.reset(); this.sync(); } this.last.x = 1e9; }));
-    this.offs.push(s.on('impulse', m => { const b = this.body; if (!b) return; if (m.kind === 'blink') { b.impulse('blink', m.x, m.y, m.z, 0); this.rig.kick(6); this.last.x = 1e9; return; } b.gravity = PLAYER.gravity; b.impulse(m.kind, m.x, m.y, m.z, m.time, m.glide ?? 0, m.hop); this.rig.kick(m.kind === 'dash' ? 7 : m.kind === 'launch' ? 5 : -3); }));
-    this.offs.push(s.on('fx', e => { this.catcher.event(e); if (e.f === 'dmg' && !e.heal && e.src && (e.src === s.you) !== (e.id === s.you)) this.fought.set(e.src === s.you ? e.id : e.src, s.now() + 5); if (e.f === 'dmg' && e.id === s.you && !e.heal && e.n > 0) this.rig.kick(-Math.min(5, 1.5 + e.n / Math.max(1, s.vit.value?.maxHp ?? 100) * 14)); else if (e.f === 'cast' && e.src === s.you) { this.rig.kick(e.key === 'attack' ? -0.8 : e.key === 'ult' ? 10 : -3); } else if (e.f === 'ult' && e.src === s.you && e.sp) this.rig.kick(12); }));
+    this.offs.push(s.on('impulse', m => { const b = this.body; if (!b) return; if (m.kind === 'blink') { b.impulse('blink', m.x, m.y, m.z, 0); this.rig.kick(6); this.last.x = 1e9; return; } if (this.pinned && (m.kind === 'dash' || m.kind === 'knock')) return; /* 变身站定之前发出的冲刺，到得晚了 */ b.gravity = PLAYER.gravity; b.impulse(m.kind, m.x, m.y, m.z, m.time, m.glide ?? 0, m.hop); this.rig.kick(m.kind === 'dash' ? 7 : m.kind === 'launch' ? 5 : -3); }));
+    this.offs.push(s.on('fx', e => { this.catcher.event(e); if (e.f === 'dmg' && !e.heal && e.src && (e.src === s.you) !== (e.id === s.you)) this.fought.set(e.src === s.you ? e.id : e.src, s.now() + 5); if (e.f === 'dmg' && e.id === s.you && !e.heal && e.n > 0) this.rig.kick(-Math.min(5, 1.5 + e.n / Math.max(1, s.vit.value?.maxHp ?? 100) * 14)); else if (e.f === 'cast' && e.src === s.you) { if (e.key !== 'ult') this.rig.kick(e.key === 'attack' ? -0.8 : -3); } else if (e.f === 'ult' && e.src === s.you) this.risen(e); }));
+    this.offs.push(s.on('toast', m => { if (this.pin?.ask && m.kind === 'bad') { this.pin = null; this.c.ents.rise?.(s.you, null); } }));   // 服务器说变不了：当场放开
     this.offs.push(s.on('add', e => { if (this.single && e.v.k === 'bld' && e.v.def === this.single) { this.single = null; if (this.building === e.v.def) { this.build(null); this.quitAt = performance.now(); } } }));
     this.bind();
   }
@@ -55,7 +57,7 @@ class Ctl implements Controller {
   setUiOpen(open: boolean) { if (open === this.open) return; this.open = open; this.release(); if (open) { this.wantLock = document.pointerLockElement === this.el; if (this.wantLock) document.exitPointerLock(); } else if (this.wantLock) { this.wantLock = false; this.lock(); } this.touch.sync(open, this.build_.active, this.build_.demolish); }
   build(def: string | null) { if (def === this.building) return; this.build_.start(def); this.building = this.build_.active ? def : null; this.thr = null; this.arc.hide(); this.hud.build.value = null; this.touch.sync(this.open, !!this.building, def === 'demolish'); if (this.building && def !== 'demolish') this.c.store.hotSel.value = -1; }
   teleported() {
-    const w = this.c.store.info; if (!w) return; const m = this.c.store.me, b = this.body = new Body(w.terrain, w.cols); b.set(m.x, m.y, m.z); b.rot = m.rot; this.build(null); this.rig.reset(); this.last.x = 1e9; this.aimer.target = this.aimer.lock = null; this.fought.clear(); this.catcher.reset(); this.release(); this.noFocus();
+    const w = this.c.store.info; if (!w) return; const m = this.c.store.me, b = this.body = new Body(w.terrain, w.cols); b.set(m.x, m.y, m.z); b.rot = m.rot; this.build(null); this.rig.reset(); this.last.x = 1e9; this.pin = null; this.rig.endRise(); this.aimer.target = this.aimer.lock = null; this.fought.clear(); this.catcher.reset(); this.release(); this.noFocus();
     this.rig.yaw = m.rot; this.rig.pitch = 0.3; const p = w.terrain.pois.filter(o => o.kind === 'npc' || o.kind === 'gate').sort((a, q) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(q.x - m.x, q.z - m.z))[0]; if (p && Math.hypot(p.x - m.x, p.z - m.z) > 3 && Math.hypot(p.x - m.x, p.z - m.z) < 60) this.rig.yaw = b.rot = m.rot = Math.atan2(p.x - m.x, p.z - m.z);
   }
   dispose() { for (const f of this.offs) f(); this.touch.dispose(); this.build_.dispose(); this.arc.dispose(); this.cell.dispose(); }
@@ -71,7 +73,7 @@ class Ctl implements Controller {
   private denied() { if (this.everLocked || this.noLock) return; this.noLock = true; if (!this.c.settings.touch.value) this.c.ui.toast('当前环境无法锁定鼠标：按住右键拖动转视角，轻点右键施放兵技', 'info'); }
   private lock() { if (this.noLock || this.c.settings.touch.value || !this.el.requestPointerLock) { if (!this.el.requestPointerLock) this.noLock = true; return; } try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.((e: Error) => { if (e?.name !== 'InvalidStateError') this.denied(); }); } catch { this.denied(); } }
   private get live() { return !!this.c.store.info && !this.open && !this.typed; }
-  private release() { this.keys.clear(); this.tapped = false; this.grip = null; this.lmb = this.rmb.on = this.mmb.on = this.jumpHeld = this.touchJump = false; this.shiftAt = -1; this.f.on = false; this.hud.hold.value = 0; this.cancelThrow(); this.touch?.reset(); }
+  private release() { if (this.pin) this.pin.dodge = false; this.keys.clear(); this.tapped = false; this.grip = null; this.lmb = this.rmb.on = this.mmb.on = this.jumpHeld = this.touchJump = false; this.shiftAt = -1; this.f.on = false; this.hud.hold.value = 0; this.cancelThrow(); this.touch?.reset(); }
   private down(e: MouseEvent) {
     if (!this.live) return; this.c.audio.unlock(); this.el.focus({ preventScroll: true }); this.mx = e.clientX; this.my = e.clientY; if (e.button === 1) { e.preventDefault(); this.mmb = { on: true, moved: 0 }; return; }
     if (!this.noLock && !this.hud.locked.value && !this.c.settings.touch.value) { this.lock(); if (e.button === 0 || !this.noLock) return; }
@@ -94,14 +96,14 @@ class Ctl implements Controller {
     if (this.build_.active) { const m: Record<string, string> = { KeyR: 'turn', KeyQ: 'down', KeyE: 'up', KeyX: 'toggle', KeyF: 'pick', Escape: 'exit' }; if (m[k]) { e.preventDefault(); this.buildKey(m[k], true); return; } if (k === 'KeyB') this.build(null); else if (k === 'KeyG' || k === 'KeyZ' || k === 'KeyV' || k === 'KeyT') return; }
     this.keys.add(k); if (k === 'Escape' && this.thr) { this.cancelThrow(); return; } if (UI_KEYS.has(k)) { if (this.c.ui.hotkey(k)) { e.preventDefault(); this.keys.delete(k); } return; }
     if (k === 'Space') { this.jumpHeld = true; this.hop(); } else if (k === 'ShiftLeft' || k === 'ShiftRight') this.shiftAt = performance.now(); else if (SKILL_KEYS[k]) this.cast(SKILL_KEYS[k]); else if (k === 'KeyF') this.press('interact', true);
-    else if (k === 'KeyX') this.nextPreset(); else if (k === 'KeyG') this.nextCmd(); else if (k === 'KeyT') this.aimThrow(e.timeStamp); else if (/^Digit[1-9]$/.test(k)) this.selectHot(+k[5] - 1); else if (k === 'CapsLock') return; else this.c.ui.hotkey(k);
+    else if (k === 'KeyX') this.nextPreset(); else if (k === 'KeyH') this.press('ride', true); else if (k === 'KeyG') this.nextCmd(); else if (k === 'KeyT') this.aimThrow(e.timeStamp); else if (/^Digit[1-9]$/.test(k)) this.selectHot(+k[5] - 1); else if (k === 'CapsLock') return; else this.c.ui.hotkey(k);
   }
   private keyUp(k: string, at: number) {
     if (!this.keys.delete(k)) return; if (k === 'Space') this.jumpHeld = false; else if (k.startsWith('Shift')) { if (this.shiftAt > 0 && performance.now() - this.shiftAt < 220) this.dodge(); this.shiftAt = -1; } else if (k === 'KeyF') this.press('interact', false); else if (k === 'KeyT' && this.thr?.key === 'T') { if (!this.thr.seen || at - this.thr.seen < SNARE.look) { this.cancelThrow(); this.snap(true); } else this.throwNow(); }
   }
   /** 触屏/HUD 按键 */
   press(k: PressKey, d: boolean) {
-    if (d && !this.live) return; if (k === 'attack') { this.lmb = d; this.primary(d); } else if (k === 'rest') { this.lmb = this.tapped = false; if (this.thr?.key === 'L') this.cancelThrow(); } else if (k === 'jump') { this.touchJump = d; if (d) this.hop(); } else if (k === 'dodge') { if (d) this.dodge(); } else if (k === 'lock') { if (d) this.toggleLock(); } else if (k === 'interact') { if (d) this.useStart(); else this.useEnd(); } else if (k === 'snare') { if (d) this.snap(false); } else if (d) this.cast(k);
+    if (d && !this.live) return; if (k === 'attack') { this.lmb = d; this.primary(d); } else if (k === 'rest') { this.lmb = this.tapped = false; if (this.thr?.key === 'L') this.cancelThrow(); } else if (k === 'jump') { this.touchJump = d; if (d) this.hop(); } else if (k === 'dodge') { if (d) this.dodge(); } else if (k === 'lock') { if (d) this.toggleLock(); } else if (k === 'interact') { if (d) this.useStart(); else this.useEnd(); } else if (k === 'snare') { if (d) this.snap(false); } else if (k === 'ride') { if (d) this.saddle(); } else if (d) this.cast(k);
   }
   private tap(x: number, y: number) {
     if (!this.live || this.build_.active) return; const r = this.c.ents.aimRay(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 40), e = r.ent; if (!e) return; if (hostile(this.c, e)) { this.aimer.lock = this.aimer.lock === e ? null : e; this.c.audio.ui('click'); return; }
@@ -122,13 +124,45 @@ class Ctl implements Controller {
   /** 特写中按下的幻技、投出的契符：准星还跟着特写镜头，等镜头还原、准星归位再出手 */ private later: (() => void) | null = null;
   private afterSpot(f: () => void) { if (!this.rig.spotting) return false; this.rig.endSpot(); this.later = f; return true; }
   /** 设施落成、自动退出放置的时刻：紧跟着的右键多半还是想「收手」，别当成放幻技 */ private quitAt = -1e9;
+  /** 做不成时的提示：连按不刷屏 */
+  private hint(t: string) { const n = this.c.store.now(); if (n - this.hintT > 0.8) { this.hintT = n; this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); }
   cast(k: SkillKey) {
     if (k === 'weapon' && performance.now() - this.quitAt < 900) { this.quitAt = -1e9; return; }
-    if (!this.able || this.afterSpot(() => this.cast(k))) return; const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => { if (s.now() - this.hintT > 0.8) { this.hintT = s.now(); this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); };
-    if (k === 'ult' ? !c.ult : k === 'combo' ? !c.combo : !c.skills[k as ActiveSlot]) { say(k === 'combo' ? '尚未激活带合体技的羁绊' : k === 'ult' ? '阵眼空置，无法真身幻化' : `「${SLOT_INFO[k as ActiveSlot].name}」位尚未安放灵兽`); return; }
-    if (cd && cd[0] > 0.4) { this.c.audio.ui('error'); return; } const a = this.aim(); this.turnTo(a, 0.7); this.c.send({ c: 'cast', key: k, aim: a });
+    if (!this.able || this.afterSpot(() => this.cast(k))) return; const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => this.hint(t);
+    if (k === 'ult' ? !c.ult : k === 'combo' ? !c.combo : !c.skills[k as ActiveSlot]) { say(k === 'combo' ? '尚未激活带合体技的羁绊' : k === 'ult' ? '变身要在兵、甲、遁、器四位放上至少两只灵兽' : `「${SLOT_INFO[k as ActiveSlot].name}」位尚未安放灵兽`); return; }
+    if (cd && cd[0] > 0.4) { this.c.audio.ui('error'); return; } if (this.has(['silence'])) return say(k === 'ult' ? '灵力被封，无法变身' : '灵力被封，无法施展幻技');
+    const v = s.vit.value, why = !v ? '' : k === 'ult' ? v.ultLeft ? '' : shortOf('ult', v.ult, ULT_MAX) : shortOf(k, v.sp, (k === 'combo' ? c.combo! : c.skills[k as ActiveSlot]!).cost); if (why) return say(why);   // 注定放不出来的只提示，不发命令，骑着的也不必下来
+    const a = this.aim(), go = k === 'ult' && !v?.ultLeft && !!v; this.turnTo(a, 0.7); this.act_({ c: 'cast', key: k, aim: a }); if (go && !this.pinned) { const b = this.body!, at = !b.grounded && !b.swimming && b.airT > 0.1 ? RISE.leap : 0; b.halt(); this.pin = { till: performance.now() + 1000, next: 0, ask: true }; this.c.ents.rise?.(s.you, at); }
   }
-  private dodge() { const b = this.body; if (!b || !this.able || b.swimming) return; const [x, z] = this.wish(), rot = Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : this.aimer.target ? this.rig.yaw + Math.PI : b.rot; this.faceT = 0; this.c.send({ c: 'dodge', rot: angDiff(0, rot) }); }
+  // ── 变身那套动作 ──
+  /** 动作里人走不动：按下那一刻本地先站定，等到服务器的答复再照时间轴算到几时能动；一秒没答复、或服务器说变不了就放开。next=下次把准星报给服务器的时刻(开场一击按触地那一刻的瞄准放)；dodge=快能动时按下的闪避，留着接上 */
+  private pin: { till: number; next: number; dodge?: boolean; /** 还在等答复 */ ask?: boolean } | null = null;
+  private get pinned() { return !!this.pin && performance.now() < this.pin.till; }
+  private risen(e: { sp: string | null; at?: number }) { if (!e.sp) { this.pin = null; this.rig.endRise(); return; } const now = performance.now(), at = e.at ?? 0; this.body?.halt(); this.pin = { till: now + (RISE.free - at) * 1000, next: now + 200 }; this.rig.rise(at); }
+  /** 每帧一次：面朝准星，隔一会儿报一次瞄准；到点放开 */
+  private rising() {
+    const p = this.pin; if (!p) return false; const now = performance.now(); if (now >= p.till || this.down_) { this.pin = null; if (p.dodge && !this.down_) this.dodge(); return false; }
+    const a = this.aim(); this.turnTo(a, 0.12); if (p.next && now >= p.next) { p.next = now + 180; this.c.send({ c: 'cast', key: 'ult', aim: a }); } return true;
+  }
+  // ── 骑乘 ──
+  /** 骑着谁；seat=坐稳的时刻（现身后半秒）；off=本地先按下来了，等服务器答复到这一刻为止 */ private mount: { sp: string; seat: number } | null = null; private offTill = 0; private askT = 0;
+  /** 坐骑位上那只 */
+  private get steed() { const s = this.c.store, u = s.presets.value[s.profile.value?.preset ?? 0]?.core; return u ? s.beasts.value.find(b => b.uid === u && !(b.wound! > 0) && !b.at.startsWith('bld:'))?.sp : undefined; }
+  private rideNow() {
+    const s = this.c.store, now = performance.now(), sp = this.me?.v.ride; if (!sp) { this.mount = null; this.offTill = 0; } else if (now < this.offTill) this.mount = null; else if (this.mount?.sp !== sp) this.mount = { sp, seat: now + RIDE.mount * 1000 };
+    const st = this.steed, why = this.mount ? '' : rideWhy({ sp: st, lv: s.profile.value?.lv ?? 1, realm: !!s.realm.value, ban: s.vit.value?.thrown, held: this.has(SEATLESS), down: this.down_ }), h = this.hud.ride.value, on = !!this.mount; if (h.on !== on || h.sp !== st || h.why !== why) this.hud.ride.value = { on, sp: st, why };
+    return this.mount && now >= this.mount.seat ? rideOf(this.mount.sp) : undefined;
+  }
+  /** 坐骑键：没骑着就召来骑上，骑着就下来 */
+  private saddle() {
+    const h = this.hud.ride.value, now = performance.now(); if (this.mount) { this.alight(); this.c.send({ c: 'ride', on: false }); return; } if (now - this.askT < 250 || this.pinned) return;
+    if (h.why) { this.c.ui.toast(h.why, 'info'); this.c.audio.ui('error'); return; } this.askT = now; this.offTill = 0; this.cancelThrow(); this.c.send({ c: 'ride', on: true });
+  }
+  /** 本地先下来，不等服务器：动手那一下不能还按坐骑的速度往前冲 */
+  private alight() { if (this.mount) { this.mount = null; this.offTill = performance.now() + 1200; } }
+  /** 要动手脚的命令都从这里发：骑着的先下来，一次按键就完成 */
+  private act_(m: Cmd) { if (this.pinned && holds(m)) return; if (this.mount && dismounts(m, m.c === 'useItem' ? this.bag()[m.slot]?.id : undefined)) this.alight(); this.c.send(m); }
+  private dodge() { const b = this.body; if (!b || !this.able || b.swimming) return; if (this.pinned) { this.pin!.dodge = this.pin!.till - performance.now() < 260; return; } const v = this.c.store.vit.value; if (v && v.st < DODGE_COST) { this.hint(shortOf('dodge', v.st, DODGE_COST)); return; } const [x, z] = this.wish(), rot = Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : this.aimer.target ? this.rig.yaw + Math.PI : b.rot; this.faceT = 0; this.act_({ c: 'dodge', rot: angDiff(0, rot) }); }
   private toggleLock() { const a = this.aimer; a.lock = a.lock ? null : a.target && hostile(this.c, a.target) ? a.target : null; this.c.audio.ui('click'); }
   private nextPreset() { const s = this.c.store, n = s.presets.value.length || 3, cur = s.profile.value?.preset ?? 0; for (let i = 1; i < n; i++) { const j = (cur + i) % n; if (Object.values(s.presets.value[j] ?? {}).some(Boolean)) { this.c.send({ c: 'preset', i: j }); return; } } this.c.ui.toast('其他阵谱尚未布置（按 K 编排灵阵）', 'info'); }
   private nextCmd() { const t = this.aimer.target, h = this.hud.cmd, i = CMDS.indexOf(h.value); h.value = t && hostile(this.c, t) && h.value !== 'attack' ? 'attack' : CMDS[(i + 1) % CMDS.length]; this.c.send({ c: 'command', mode: h.value, target: h.value === 'attack' ? t?.id : undefined }); }
@@ -151,13 +185,13 @@ class Ctl implements Controller {
     if (v?.state === 'none') return this.noCharm(); if (v?.state === 'full') { c.ui.toast('灵兽囊已满，请先放生一些', 'bad'); return; }
     if (!v && key && this.afterSpot(() => this.snap(true))) return; const t = v ? c.store.ents.get(v.id) : key ? this.throwPick() : null; if (!t || !capturable(t)) { if (key) c.ui.toast('身前没有可结契的灵兽。按住 T 可以自己瞄准', 'info'); return; }
     const { item } = k.best(t), slot = item ? this.slotOf(item.id) : -1; if (slot < 0) return this.noCharm(); const m = c.store.me, y = t.y + unitH(c, t) * 0.5, rot = Math.atan2(t.x - m.x, t.z - m.z), a: Aim = { x: r3(t.x), y: r3(y), z: r3(t.z), rot: r3(rot), pitch: 0, target: t.id };
-    this.turnTo(a, 0.5); this.truce = performance.now() + SNARE.truce; c.send({ c: 'useItem', slot, aim: a }); k.sent(t.id);
+    this.turnTo(a, 0.5); this.truce = performance.now() + SNARE.truce; this.act_({ c: 'useItem', slot, aim: a }); k.sent(t.id);
   }
   /** 收起瞄准。模式当场改回，不等下一帧：卡顿时准星与成功率不会在松手后还赖着 */
   private cancelThrow() { if (!this.thr) return; this.thr = null; this.arc.hide(); this.hud.odds.value = null; this.setMode(this.held()); }
   /** 此刻在做什么（准星样式、按键条据此切换） */
   private setMode(held: ItemDef | null): string { const b = this.build_, mode = b.active ? (b.demolish ? 'demolish' : 'build') : this.throwing ? 'throw' : held ? 'item' : 'normal'; if (this.hud.mode.value !== mode) this.hud.mode.value = mode; return mode; }
-  private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0 || this.afterSpot(() => { this.thr = t; this.throwNow(); })) return; this.throwPick(); const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
+  private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0 || this.afterSpot(() => { this.thr = t; this.throwNow(); })) return; this.throwPick(); const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.act_({ c: 'useItem', slot, aim: a }); }
   /** 投符的瞄准。一点就松手时来不及经过一帧「投掷」模式，松手那刻也要补选一次目标，否则契符只会落在地上 */
   private throwPick() { const b = this.body!; return this.aimer.pick(b.x, b.y, b.z, { assist: Math.max(1.6, this.assist() * 1.6), near: 0, range: THROW_RANGE, filter: capturable }); }
   /** 准星吸附的宽窄：触屏与俯视时放宽 */
@@ -174,14 +208,14 @@ class Ctl implements Controller {
     if (a.stuck) { this.tapped = false; if (!fresh) return; g.over = true; if (a.note) this.c.ui.toast(a.note, 'info'); this.c.audio.ui('error'); return; }
     if (a.tool || a.do === 'hand') { if (performance.now() < this.swingAt) return; /* 上一挥还没收住：记着这一下，收住了立刻补上 */ this.tapped = false; this.work(a); return; }
     this.tapped = false;
-    if (a.do === 'use' || a.do === 'sow') { const it = this.held(); if (!it || this.useT > 0) return; const rep = it.use === 'plant' || it.use === 'fert'; this.useT = rep ? 0.27 : 1e9; const m = this.aim(); if (a.x !== undefined) { m.x = a.x; m.z = a.z!; m.rot = this.toward(a.x, a.z!); } if (rep) this.turnTo(m, 0.4); this.c.send({ c: 'useItem', slot: this.slotOf(it.id), aim: m }); return; }
-    if (performance.now() < this.truce) return; this.atkT = 0.1; const m = this.aim(); this.turnTo(m); this.c.send({ c: 'attack', aim: m });
+    if (a.do === 'use' || a.do === 'sow') { const it = this.held(); if (!it || this.useT > 0) return; const rep = it.use === 'plant' || it.use === 'fert'; this.useT = rep ? 0.27 : 1e9; const m = this.aim(); if (a.x !== undefined) { m.x = a.x; m.z = a.z!; m.rot = this.toward(a.x, a.z!); } if (rep) this.turnTo(m, 0.4); this.act_({ c: 'useItem', slot: this.slotOf(it.id), aim: m }); return; }
+    if (performance.now() < this.truce) return; this.atkT = 0.1; const m = this.aim(); this.turnTo(m); this.act_({ c: 'attack', aim: m });
   }
   private toward(x: number, z: number) { const m = this.c.store.me; return Math.hypot(x - m.x, z - m.z) > 0.2 ? Math.atan2(x - m.x, z - m.z) : m.rot; }
   /** 挥一下工具，或徒手采一把 */
   private work(a: Act) {
     const m = this.c.store.me, x = a.x ?? m.x, z = a.z ?? m.z, rot = this.toward(x, z); this.faceTo = rot; this.faceT = 0.35; this.swingAt = performance.now() + (a.tool ? a.tool.tool!.swing * 1000 : 500) + 30;
-    if (a.tool) this.c.send({ c: 'tool', item: a.tool.id, aim: { x: r3(x), y: r3(m.y), z: r3(z), rot: r3(rot), pitch: 0, target: a.id || undefined } }); else this.c.send({ c: 'interact', id: a.id });
+    if (a.tool) this.act_({ c: 'tool', item: a.tool.id, aim: { x: r3(x), y: r3(m.y), z: r3(z), rot: r3(rot), pitch: 0, target: a.id || undefined } }); else this.act_({ c: 'interact', id: a.id });
   }
   /** 认准的那处资源点还能不能接着采 */
   private own(id: number): Act | null { const e = this.c.store.ents.get(id), m = this.c.store.me; return e && e.v.k === 'node' && (e.v.hpp ?? 1) > 0 && edgeDist(e, m.x, m.z) <= REACH.node + 0.4 ? nodeAct({ id, def: e.v.def, x: e.x, z: e.z }, this.c.store.profile.value?.kit) : null; }
@@ -194,7 +228,7 @@ class Ctl implements Controller {
       if (!hostile(c, e)) continue; const d = Math.hypot(dx, dz) - unitR(c, e), mine = this.fought.has(e.id); if (d <= far) foes.push({ id: e.id, x: e.x, z: e.z, d: Math.max(0, d), hot: v.mood !== 'flee' && (v.mood === 'angry' || v.k === 'player' || v.k === 'summon' || (v.k === 'raider' && !v.name?.startsWith('游方幻灵师'))) || mine || A.lock === e, aimed: A.target === e && A.sure });
     }
     let pointed = A.hitId > 0 && A.hitDist < 40 ? A.hitId : 0; if (!pointed) { let bd = 0.7; for (const o of sites) { const d = Math.hypot(o.x - A.p.x, o.z - A.p.z); if (d < bd) { bd = d; pointed = o.id; } } }
-    return decide({ x: m.x, z: m.z, yaw: this.rig.yaw, rot: m.rot, pointed, foes, sites, item, kit: s.profile.value?.kit, reach: this.reach.r, ult: !!this.me?.v.ult, till: item?.use === 'plant' ? this.soil() : undefined, cur: this.hud.act.value.id });
+    return decide({ x: m.x, z: m.z, yaw: this.rig.yaw, rot: m.rot, pointed, foes, sites, item, kit: s.profile.value?.kit, reach: this.reach.r, till: item?.use === 'plant' ? this.soil() : undefined, cur: this.hud.act.value.id });
   }
   /** 选着种子时脚前那片地翻不翻得动 */
   private soil() {
@@ -207,7 +241,7 @@ class Ctl implements Controller {
   // ── 交互 ──
   doAct(i: number) {
     const e = this.focus.ent, a = this.acts[i]; if (!e || !a || this.down_) return; const m = this.c.store.me; this.faceTo = Math.atan2(e.x - m.x, e.z - m.z); this.faceT = 0.5;
-    const arg = e.v.k === 'beast' && e.v.data?.mode === 'wild' && !a.act && e.v.sp ? feedFor(this.c, e.v.sp) : undefined; this.c.send({ c: 'interact', id: e.id, act: a.act, arg }); this.focusT = Math.min(this.focusT, 0.12);
+    const arg = e.v.k === 'beast' && e.v.data?.mode === 'wild' && !a.act && e.v.sp ? feedFor(this.c, e.v.sp) : undefined; this.act_({ c: 'interact', id: e.id, act: a.act, arg }); this.focusT = Math.min(this.focusT, 0.12);
   }
   private useStart() { const f = this.f; f.on = true; f.t = f.rep = 0; f.done = false; f.id = this.focus.ent?.id ?? 0; f.k = this.focus.ent?.v.k ?? ''; if (!this.acts.length) { if (this.thr) this.cancelThrow(); return; } if (this.acts[0].hold) return; if (this.acts.some(a => a.hold)) return; f.done = true; this.doAct(0); f.rep = this.acts[0].repeat ?? 1e9; }
   private useEnd() { const f = this.f; if (f.on && !f.done && f.id === (this.focus.ent?.id ?? 0) && this.acts.length && !this.acts[0].hold && f.t < 0.42) this.doAct(0); f.on = false; this.hud.hold.value = 0; }
@@ -234,13 +268,13 @@ class Ctl implements Controller {
     const lk = this.aimer.lock; if (lk && !this.build_.active) this.rig.steer(Math.atan2(lk.x - b.x, lk.z - b.z), 1 - Math.exp(-6 * dt));
     // 移动意图
     const it = this.intent; [it.mx, it.mz] = act && !this.has(ROOTED) ? this.wish() : Z0; this.fearful(it); if (v) { if (v.st <= 0.5) this.tired = true; else if (v.st > 15) this.tired = false; }
-    const moving = it.mx || it.mz, sprint = (this.shiftAt > 0 && performance.now() - this.shiftAt > 200) || this.touch.run; it.run = !!moving && sprint && !this.tired; it.jumpHeld = act && !this.has(FROZEN) && (this.jumpHeld || this.touchJump); it.mul = down ? 0 : v?.speed ?? 1; it.feather = !!v?.feather; it.breath = !this.tired; it.dead = down;
+    const moving = it.mx || it.mz, sprint = (this.shiftAt > 0 && performance.now() - this.shiftAt > 200) || this.touch.run; it.run = !!moving && sprint && !this.tired; it.jumpHeld = act && !this.has(FROZEN) && (this.jumpHeld || this.touchJump); it.mul = down ? 0 : v?.speed ?? 1; it.feather = !!v?.feather; it.breath = !this.tired; it.dead = down; const rd = it.ride = this.rideNow(); if (this.rising()) { it.mx = it.mz = 0; it.run = it.led = false; it.mul = 0; }
     this.faceT -= dt; const held = this.held(), throwing = this.throwing; it.face = throwing ? this.aimer.make(b.x, b.y, b.z).rot : this.faceT > 0 ? this.faceTo : undefined; if (down || this.has(FROZEN)) it.face = undefined; if (throwing) it.run = false;
     b.update(dt, it); if (b.curbed && !this.warned) { this.warned = true; c.ui.toast('到岛边了，再往外就是云海', 'info'); } if (v?.fell && !this.sunk) this.sunk = { y: b.y, p: this.rig.pitch }; else if (!v?.fell && this.sunk) { this.rig.pitch = this.sunk.p; this.sunk = null; } if (this.sunk) this.rig.pitch += (1 - this.rig.pitch) * (1 - Math.exp(-3 * dt)); if (b.landed > 9) { c.engine.shake(clamp((b.landed - 8) / 26, 0.05, 0.5)); this.rig.kick(-2); } if (b.jumped) c.audio.sfx('jump', b.x, b.y, b.z, 0.5); if (b.landed > 3) c.audio.sfx('land', b.x, b.y, b.z, clamp(b.landed / 16, 0.2, 1)); this.steps(dt, b);
     this.sync(); if (me) { me.anim = v?.fell ? 'fall' : down ? 'dead' : this.has(['sleep']) || s.vit.value?.rest ? 'sleep' : (s.realm.value?.extracting || v?.way) && b.speed < 0.3 ? 'work' : b.anim; me.speed = b.speed; me.x = s.me.x; me.y = s.me.y; me.z = s.me.z; me.rot = s.me.rot; }
     // 镜头与准星
     if (this.rig.spotting) { if (down || throwing || moving || it.jumpHeld || this.lmb || this.rmb.on || this.nudge > 60 || this.build_.active || this.aimer.lock) this.rig.endSpot(); }
-    this.rig.update(dt, w, s.me.x, this.sunk ? Math.max(this.sunk.y, s.me.y) : s.me.y, s.me.z, { fov: S.fov.value, aim: throwing, build: this.build_.active, speed: b.speed, lift: (me?.v.ult ? clamp((getSpecies(me.v.ult)?.body.size ?? 1.6) - 1.4, 0, 2.4) : 0) - (down ? 0.7 : 0) });
+    this.rig.update(dt, w, s.me.x, this.sunk ? Math.max(this.sunk.y, s.me.y) : s.me.y, s.me.z, { fov: S.fov.value, aim: throwing, build: this.build_.active, speed: b.speed, lift: (rd ? clamp(rd.height * 0.4, 0.6, 1.2) : 0) - (down ? 0.7 : 0), far: rd ? 1.7 : 0 });
     const free = this.noLock && !S.touch.value && !this.hud.locked.value, cx = free ? this.mx : innerWidth / 2, cy = free ? this.my : innerHeight / 2, cu = this.hud.cursor.value; if (Math.abs(cu[0] - cx) + Math.abs(cu[1] - cy) > 0.5) this.hud.cursor.value = [cx, cy];
     this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.setMode(held);
     let t: CEnt | null = null; if (mode === 'throw') t = this.throwPick(); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: as, near: as && (this.lmb && this.hud.act.value.do === 'atk' || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
@@ -266,7 +300,7 @@ class Ctl implements Controller {
   private fearful(it: Intent) { const fear = this.has(['fear']), charm = this.has(['charm']); it.led = fear || charm; if (!it.led) return; let n: CEnt | null = null, d = 1e9; const m = this.c.store.me; for (const e of this.c.store.ents.values()) if (hostile(this.c, e)) { const k = Math.hypot(e.x - m.x, e.z - m.z); if (k < d) { d = k; n = e; } } if (!n || d > 25 || (charm && d < 1.5)) { it.mx = it.mz = 0; return; } const k = (fear ? -0.8 : 0.6) / Math.max(d, 0.01); it.mx = (n.x - m.x) * k; it.mz = (n.z - m.z) * k; }
   private sync() { const b = this.body!, m = this.c.store.me; m.x = b.x + b.ox; m.y = b.y + b.oy; m.z = b.z + b.oz; m.rot = b.rot; }
   /** 脚步声随步幅触发（音频模块按脚下地表换音色） */
-  private steps(dt: number, b: Body) { if (!b.grounded || b.speed < 1 || b.dashing) { this.stepT = 0.1; return; } if ((this.stepT -= dt * b.speed) > 0) return; this.stepT = 0.64 + b.speed * 0.172;   /* 与步态的一步等长 */ this.c.audio.sfx('step', b.x, b.y, b.z, b.anim === 'run' ? 0.4 : 0.22); }
+  private steps(dt: number, b: Body) { if (!b.grounded || b.speed < 1 || b.dashing || (this.intent.ride?.hover ?? 0) > 0) { this.stepT = 0.1; return; } if ((this.stepT -= dt * b.speed) > 0) return; this.stepT = 0.64 + b.speed * 0.172;   /* 与步态的一步等长 */ this.c.audio.sfx('step', b.x, b.y, b.z, b.anim === 'run' ? 0.4 : 0.22); }
   /** 耕作光标 */
   private cells(it: ItemDef | null) {
     const s = this.c.store, a = this.hud.act.value; if (this.build_.active || this.down_) return this.cell.hide();

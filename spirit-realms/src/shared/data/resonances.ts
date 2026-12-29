@@ -101,7 +101,7 @@ const FAMILIAL: ResonanceDef[] = [
   ...fam('scale', [
     ['潜鳞', '防御 +7%，生命 +4%。', '冷热皆有鳞甲相隔：耐热、耐寒各 +4 度。', { def: 0.07, hp: 0.04, heatRes: 4, coldRes: 4 }],
     ['蜕甲', '防御 +12%，生命 +8%，受到伤害 -4%；受击时 20% 概率蜕去旧甲，化作护盾。', '耐热、耐寒各 +8 度。', { def: 0.12, hp: 0.08, dmgTaken: -0.04, heatRes: 8, coldRes: 8 }, { procs: [{ on: 'hurt', chance: 0.2, icd: 6, desc: '受击时蜕甲成盾', ops: [{ op: 'buff', who: 'self', id: 'res_scale', name: '蜕甲', dur: 5, shield: 1.2, shape: 'crystal' }] }] }],
-    ['化龙', '防御 +18%，生命 +13%，受到伤害 -7%；幻技威力 +12%、范围 +10%，蜕甲更频。', '耐热、耐寒各 +14 度，真身充能 +15%。', { def: 0.18, hp: 0.13, dmgTaken: -0.07, heatRes: 14, coldRes: 14, ultGain: 0.15 }, { mods: [{ k: 'power', mul: 1.12 }, { k: 'area', mul: 1.1 }], procs: [{ on: 'hurt', chance: 0.3, icd: 4.5, desc: '受击时蜕甲成盾', ops: [{ op: 'buff', who: 'self', id: 'res_scale', name: '化龙', dur: 6, shield: 1.8, shape: 'dragon' }] }] }],
+    ['化龙', '防御 +18%，生命 +13%，受到伤害 -7%；幻技威力 +12%、范围 +10%，蜕甲更频。', '耐热、耐寒各 +14 度，真气积攒 +15%。', { def: 0.18, hp: 0.13, dmgTaken: -0.07, heatRes: 14, coldRes: 14, ultGain: 0.15 }, { mods: [{ k: 'power', mul: 1.12 }, { k: 'area', mul: 1.1 }], procs: [{ on: 'hurt', chance: 0.3, icd: 4.5, desc: '受击时蜕甲成盾', ops: [{ op: 'buff', who: 'self', id: 'res_scale', name: '化龙', dur: 6, shield: 1.8, shape: 'dragon' }] }] }],
   ]),
   ...fam('bug', [
     ['振翅', '灵力回复 +8%，暴击率 +2%。', '传粉之功：种植产量 +5%。', { spRegen: 0.08, crit: 0.02, farm: 0.05 }],
@@ -119,9 +119,9 @@ const FAMILIAL: ResonanceDef[] = [
     ['龙宫夜宴', '灵力强度 +14%，灵力上限 +16%，灵力回复 +22%；幻技冷却 -9%，命中后弹射 1 次。', '耐热 +12 度，牧养产出 +12%，机缘 +6%。', { spi: 0.14, sp: 0.16, spRegen: 0.22, heatRes: 12, ranch: 0.12, luck: 0.06 }, { mods: [{ k: 'cdr', mul: 0.91 }, { k: 'bounce', add: 1 }] }],
   ]),
   ...fam('spirit', [
-    ['通灵', '灵力强度 +6%，真身充能 +6%。', '机缘 +3%。', { spi: 0.06, ultGain: 0.06, luck: 0.03 }],
-    ['夜宴', '灵力强度 +11%，真身充能 +12%；幻技汲取 3% 伤害为生命。', '机缘 +6%，捕捉率 +3%。', { spi: 0.11, ultGain: 0.12, luck: 0.06, capture: 0.03 }, { mods: [{ k: 'leech', v: 0.03 }] }],
-    ['万灵朝宗', '灵力强度 +17%，真身充能 +22%；幻技汲取 5% 伤害，并以 18% 威力自行回响一次。', '机缘 +10%，捕捉率 +6%。', { spi: 0.17, ultGain: 0.22, luck: 0.1, capture: 0.06 }, { mods: [{ k: 'leech', v: 0.05 }, { k: 'echo', times: 1, delay: 0.6, power: 0.18 }] }],
+    ['通灵', '灵力强度 +6%，真气积攒 +6%。', '机缘 +3%。', { spi: 0.06, ultGain: 0.06, luck: 0.03 }],
+    ['夜宴', '灵力强度 +11%，真气积攒 +12%；幻技汲取 3% 伤害为生命。', '机缘 +6%，捕捉率 +3%。', { spi: 0.11, ultGain: 0.12, luck: 0.06, capture: 0.03 }, { mods: [{ k: 'leech', v: 0.03 }] }],
+    ['万灵朝宗', '灵力强度 +17%，真气积攒 +22%；幻技汲取 5% 伤害，并以 18% 威力自行回响一次。', '机缘 +10%，捕捉率 +6%。', { spi: 0.17, ultGain: 0.22, luck: 0.1, capture: 0.06 }, { mods: [{ k: 'leech', v: 0.05 }, { k: 'echo', times: 1, delay: 0.6, power: 0.18 }] }],
   ]),
   ...fam('mech', [
     ['咬合', '冷却缩减 +3%，防御 +4%。', '制作速度 +10%。', { cdr: 0.03, def: 0.04, craft: 0.1 }],
@@ -250,7 +250,7 @@ const BONDS: ResonanceDef[] = [
     stats: { dmg_shadow: 0.09, dmg_ice: 0.09, reaction: 0.12, luck: 0.06 },
     combo: { name: '瞑昼为夜', el: 'shadow', tags: ['control', 'area'], cd: 75, cost: 38, anim: 'channel', cast: 0.6, desc: '龙目一瞑，天地俱黑：16 米内敌人致盲封灵、寒意侵骨 4 秒；龙目一睁，冰棱自幽暗中贯出，冻结全场。', life: '睁眼一瞬照出四周一切隐藏机关与宝物，水面同时冻成坚冰。', ops: [{ op: 'zone', at: 'self', radius: 16, dur: 4, tick: 0.5, shape: 'smoke', payload: hit(0.26, { gauge: 0.4, status: [st('blind', 1), st('silence', 1), st('slow', 1, 1, 0.5)], world: { reveal: 0.6 } }), onEnd: [{ op: 'nova', radius: 16, shape: 'shard', element: 'ice', payload: hit(2.6, { element: 'ice', gauge: 2, status: [st('frozen', 2.5)], world: { chill: 5, mine: 4, reveal: 4 } }) }] }, { op: 'buff', who: 'self', dur: 4, id: 'combo_zhuzhao', name: '瞑夜', status: [st('stealth', 4)], stats: { move: 0.25 } }, { op: 'special', id: 'scan', at: 'self', radius: 40, dur: 20, delay: 4, shape: 'sun' }] },
   }),
-  bond('haishi', '海市蜃楼', ['pearlclam', 'mirrorwraith'], '蜃吐楼台，镜照虚实，真身究竟在何处：受到伤害 -5%，灵力强度 +5%。', '机缘 +5%；幻楼可作暂歇之所。', {
+  bond('haishi', '海市蜃楼', ['pearlclam', 'mirrorwraith'], '蜃吐楼台，镜照虚实，谁也说不准哪个才是你：受到伤害 -5%，灵力强度 +5%。', '机缘 +5%；幻楼可作暂歇之所。', {
     stats: { dmgTaken: -0.05, spi: 0.05, luck: 0.05 },
     combo: { name: '蜃气楼台', el: 'light', tags: ['summon', 'control', 'terrain'], cd: 60, cost: 34, anim: 'cast', desc: '四个幻身散布四方引开敌人，破灭时爆出炫光；自身隐匿 3 秒，两面灵镜代为施放折光 10 秒。', life: '幻楼升起三级光阶，可借以登高越墙，留存 40 秒。', ops: [{ op: 'special', id: 'decoy', at: 'self', count: 4, dur: 5, radius: 14, shape: 'mirror', ops: [{ op: 'nova', radius: 4.5, shape: 'prism', payload: hit(1.4, { status: [st('blind', 2.5), st('charm', 1.2, 0.5)], infuse: [{ element: 'water', gauge: 0.8 }] }) }] }, { op: 'buff', who: 'self', dur: 3, id: 'combo_haishi', name: '虚身', status: [st('stealth', 3)], stats: { move: 0.3 } }, { op: 'summon', kind: 'totem', at: 'self', count: 2, dur: 10, interval: 1.2, reach: 16, shape: 'mirror', ops: [{ op: 'beam', length: 16, width: 0.9, dur: 0.4, tick: 0.2, shape: 'prism', payload: hit(0.45, { gauge: 0.4, world: { light: 1, reveal: 0.5 } }) }] }, { op: 'platform', kind: 'light', radius: 2.4, dur: 40, count: 3, range: 9, up: 3, shape: 'cloud' }] },
   }),

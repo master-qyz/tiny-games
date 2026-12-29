@@ -1,4 +1,5 @@
 /** 内容数据校验：引用完整、字段合理。内容作者用 `npx vitest run tests/content.test.ts` 自检。 */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as D from '../src/shared/data';
 import { WEAPONS } from '../src/shared/data/weapons';
@@ -49,7 +50,9 @@ export function checkSpecies(s: SpeciesDef): string[] {
     if (f.awaken.length !== 2 || f.awaken.some(a => !a.mods.length || !a.desc)) bad.push(`${w} 觉醒`);
     checkOps(w, f.skill.ops, bad); for (const p of f.passive?.procs ?? []) checkOps(w + '.passive', p.ops, bad);
   }
-  checkOps(at + '.ult.start', s.ult.start, bad); checkOps(at + '.ult.basic', s.ult.basic, bad);
+  checkOps(at + '.ult.start', s.ult.start, bad); if (!s.ult.start.length || !s.ult.mods?.length || !Object.keys(s.ult.stats).length) bad.push(at + ' 变身缺开场/强化/加成');
+  for (const k in s.ult) if (!['name', 'desc', 'stats', 'start', 'mods'].includes(k)) bad.push(`${at} 变身多余字段 ${k}`);
+  if (!/^[\u4e00-\u9fa5]{2,5}$/.test(s.ult.name)) bad.push(`${at} 奥义名 ${s.ult.name}`); if (s.ult.desc.length < 24 || s.ult.desc.length > 48 || !s.ult.desc.includes('变身期间它的幻技')) bad.push(`${at} 奥义说明 ${s.ult.desc.length} 字`);
   if (s.attacks.length < (s.boss ? 5 : 2)) bad.push(at + ' 招式过少'); for (const a of s.attacks) checkOps(`${at}.atk.${a.id}`, a.ops, bad);
   if (!Object.keys(s.work).length) bad.push(at + ' 无工种');
   for (const i of [s.ranch.product, ...s.ranch.likes, ...s.drops.map(d => d.item)]) if (D.ITEMS.length && !D.getItem(i)) bad.push(`${at} 物品不存在 ${i}`);
@@ -67,6 +70,10 @@ for (const [n, l, ids] of [
   it('技能名/装备名不重复', () => { const names = l.flatMap(s => ACTIVE_SLOTS.flatMap(k => [s.forms[k].skill.name, s.forms[k].name])); expect(names.filter((x, i) => names.indexOf(x) !== i)).toEqual([]); });
 });
 describe('content', () => {
+  it('开场奥义五十二个不重名，也不和幻技撞名', () => { const names = D.SPECIES.map(s => s.ult.name), used = new Set(D.SPECIES.flatMap(s => ACTIVE_SLOTS.map(k => s.forms[k].skill.name))); expect(names.length).toBe(52); expect(new Set(names).size).toBe(52); expect(names.filter(n => used.has(n))).toEqual([]); });
+  /** 换掉的叫法：真身幻化、阵眼、翼位（遁位）以及由它们拼出来的位置名 */ const OLD = /真身|阵眼|翼位|「翼」|「眼」|兵翼|翼器|兵、翼|翼、器|化身为/;
+  it('指引、提示、帮助里也不再有旧说法', () => { for (const f of ['hud/guide.ts', 'hud/tips.tsx', 'panels/help.tsx']) expect(readFileSync(new URL('../src/client/ui/' + f, import.meta.url), 'utf8').split('\n').filter(l => OLD.test(l)), f).toEqual([]); });
+  it('内容文案里不再有旧说法', () => { const bad: string[] = [], see = (at: string, v: unknown): void => { if (typeof v === 'string') { if (OLD.test(v)) bad.push(`${at}：${v}`); } else if (v && typeof v === 'object') for (const k in v) see(`${at}.${(v as { id?: string }).id ?? ''}${k}`, (v as Record<string, unknown>)[k]); }; for (const [k, l] of Object.entries({ 灵兽: D.SPECIES, 科技: D.TECHS, 物品: D.ITEMS, 任务: D.QUESTS, 共鸣: D.RESONANCES, 特性: D.TRAITS, 人物: D.NPCS, 建筑: D.BUILDINGS, 配方: D.RECIPES, 反应: D.REACTIONS, 世界: D.WORLDS, 秘境: D.REALMS, 作物: D.CROPS, 资源: D.NODES })) see(k, l); expect(bad).toEqual([]); });
   const item = (id: string) => !!D.getItem(id);
   it('兵器 16 种', () => { for (const t of KINDS.weapon) expect(WEAPONS[t as 'sword']?.combo.length, t).toBeGreaterThan(0); });
   it('数量达标', () => {
@@ -94,6 +101,7 @@ describe('content', () => {
   it('每个物品都有来源', () => {
     const src = new Set<string>(['jade']); for (const r of D.RECIPES) src.add(r.out.id); for (const n of D.NODES) for (const d of n.drops) src.add(d.item); for (const s of D.SPECIES) { src.add(s.ranch.product); for (const d of s.drops) src.add(d.item); } for (const c of D.CROPS) { src.add(c.out.id); src.add(c.seed); }
     for (const r of D.REALMS) for (const l of r.loot) src.add(l.item); for (const n of D.NPCS) for (const s of n.shop?.sell ?? []) src.add(s.id); for (const q of D.QUESTS) for (const i of q.rewards.items ?? []) src.add(i.id); for (const w of D.WORLDS) if (w.core) src.add(w.core);
+    for (const s of D.SPECIES) for (let t = 0; t < 9; t++) src.add(`arm_${s.forms.weapon.kind}_${t}`);   // 夺宝者掉手里那把兵器，代数随等级（见 wear.test.ts）
     expect(D.ITEMS.filter(i => !src.has(i.id)).map(i => i.id)).toEqual([]);
   });
   it('反应与羁绊技能合法', () => { const bad: string[] = []; for (const r of D.REACTIONS) if (r.ops.length) checkOps(r.id, r.ops, bad); for (const r of D.RESONANCES) if (r.combo) checkOps(r.id, r.combo.ops, bad); expect(bad).toEqual([]); });

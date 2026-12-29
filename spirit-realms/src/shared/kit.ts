@@ -63,6 +63,6 @@ export function toolBonus(t: Tool, b: { sp: string; lv: number } | null | undefi
 export const toolRate = (d: ItemDef, bonus = 1) => { const o = ITEM.get(d.id)!; return (d.tool!.fx[TOOL_INFO[o.t].fx] ?? 0) * bonus / d.tool!.swing; };
 /** 徒手砍凿：每秒两下 */
 export const HAND_SWING = 0.5;
-/** 当前兵位上的灵兽（真身幻化中不附工具） */
+/** 当前兵位上的灵兽 */
 export const weaponBeast = (s: Pick<PlayerSave, 'beasts' | 'presets' | 'preset'>) => { const u = s.presets[s.preset]?.weapon; return u ? s.beasts.find(b => b.uid === u) : undefined; };
 export const nameOf = (id: string) => getItem(id)?.name ?? id;

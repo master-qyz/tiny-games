@@ -34,7 +34,7 @@ function tierOf(p: PlayerEnt | null, src: Unit | null, ctx?: CastCtx): number {
   const lo = p.save.presets[p.save.preset] ?? {}, b = ctx.species ? p.save.beasts.find(x => x.sp === ctx.species && Object.values(lo).includes(x.uid)) : undefined; return beastTier(b?.lv ?? p.lv);
 }
 const byKit = (ctx?: CastCtx) => ctx?.skillId === 'hand' || !!ctx?.skillId?.startsWith('tool:');
-/** 玩家亲自放出的招（四位幻技、合体技、真身），连同它们召出的东西；反应、随行灵兽、灵枢柱另算 */
+/** 玩家亲自放出的招（四位幻技、合体技、变身的开场一击），连同它们召出的东西；反应、随行灵兽、灵枢柱另算 */
 const casting = (src: Unit | null, ctx?: CastCtx) => !!src && src.kind !== 'beast' && !ctx?.fac && ctx?.key !== 'reaction' && /\.\w+$/.test(ctx?.skillId ?? '');
 /** 阶位系数。工具、徒手与玩家的招式：低一阶三成半，低两阶采不动；随行灵兽与反应照旧只减半。幻技另按阶位放大采集量；合体技本就一扫一大片，不再放大（放大了矿会先碎，轮不到熔炼出锭） */
 function mulOf(p: PlayerEnt | null, src: Unit | null, d: NodeDef, ctx?: CastCtx): number {

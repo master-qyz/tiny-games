@@ -25,6 +25,7 @@ export const questSystem: System = {
     b.on('craft', ({ p, item, n }) => { tally(p, 'craft', item, n); advance(p, g => n1(g.t === 'craft' && g.item === item, n)); });
     b.on('build', ({ p, bld }) => { tally(p, 'build', bld); advance(p, g => n1(g.t === 'build' && g.bld === bld)); });
     b.on('cast', ({ p, key }) => { tally(p, 'cast', key); advance(p, g => n1(g.t === 'cast' && g.key === key)); });
+    b.on('ride', ({ p }) => { tally(p, 'ride'); advance(p, g => n1(g.t === 'ride')); });
     b.on('reaction', ({ w, id, src }) => { const p = playerOf(w, src); if (!p) return; tally(p, 'reaction', id); advance(p, g => n1(g.t === 'reaction' && (!g.id || g.id === id))); });
     b.on('resonance', ({ p, id }) => { tally(p, 'resonance', id); advance(p, g => n1(g.t === 'resonance' && (!g.id || g.id === id))); });
     b.on('harvest', ({ p, crop, n }) => { if (!p) return; tally(p, 'harvest', crop, n); advance(p, g => n1(g.t === 'harvest' && (!g.crop || g.crop === crop), n)); });

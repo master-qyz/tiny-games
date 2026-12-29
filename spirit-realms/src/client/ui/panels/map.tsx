@@ -10,16 +10,18 @@ import { MARK } from '../hud/center';
 import { aimText, guideAim } from '../hud/guide';
 import { FOG_CELL, fogOf, fogRev, mapImg, mapRev, placeKnown, placesOf, questTargets, seenShare, trackedQuest, withWays, type Fog, type Place } from '../hud/mapdata';
 
-/** 云雾层：每格一像素，放大后自然柔化；未探索处为蓝紫色的云雾 */
-/** 迷雾；浮岛外头本来就是云海，雾到图边上渐渐散掉，不留一道方框 */
+/** 云雾层：每格一像素，放大后自然柔化；未探索处为蓝紫色的云雾。浮岛外头就是云海：图外也铺这个底色，云纹到图边渐渐平掉，看不出方框，也不提前露出岛缘 */
+const MIST = '#a8b9ef';
 function mist(f: Fog, isle: boolean): HTMLCanvasElement {
-  const n = f.n, cv = document.createElement('canvas'); cv.width = cv.height = n * 4; const c = cv.getContext('2d')!, d = c.createImageData(n * 4, n * 4);
+  const n = f.n, q = Math.min(1, 260 / (n * 4)), cv = document.createElement('canvas'); cv.width = cv.height = n * 4; const c = cv.getContext('2d')!, d = c.createImageData(n * 4, n * 4);
   for (let j = 0; j < n * 4; j++) for (let i = 0; i < n * 4; i++) {
-    let a = 0; for (let v = -3; v <= 3; v += 2) for (let u = -3; u <= 3; u += 2) { const x = Math.floor((i + u) / 4), y = Math.floor((j + v) / 4); a += x < 0 || y < 0 || x >= n || y >= n || !f.bits[y * n + x] ? 1 : 0; } a /= 16; if (isle) a *= Math.min(1, Math.min(i, j, n * 4 - 1 - i, n * 4 - 1 - j) / 14); a = a * a * (3 - 2 * a);
-    const w = Math.sin(i * 0.16 + Math.sin(j * 0.1) * 2.2) * Math.cos(j * 0.13 - i * 0.04) * 0.5 + 0.5, o = (j * n * 4 + i) * 4; d.data[o] = 157 + w * 23; d.data[o + 1] = 174 + w * 22; d.data[o + 2] = 227 + w * 24; d.data[o + 3] = a * 255;
+    let a = 0; for (let v = -3; v <= 3; v += 2) for (let u = -3; u <= 3; u += 2) { const x = Math.floor((i + u) / 4), y = Math.floor((j + v) / 4); a += x < 0 || y < 0 || x >= n || y >= n || !f.bits[y * n + x] ? 1 : 0; } a /= 16; a = a * a * (3 - 2 * a);
+    const e = isle ? Math.min(1, Math.min(i, j, n * 4 - 1 - i, n * 4 - 1 - j) / 40) : 1, I = i * q, J = j * q, w = Math.sin(I * 0.16 + Math.sin(J * 0.1) * 2.2) * Math.cos(J * 0.13 - I * 0.04) * 0.5 * e + 0.5, o = (j * n * 4 + i) * 4; d.data[o] = 157 + w * 23; d.data[o + 1] = 174 + w * 22; d.data[o + 2] = 227 + w * 24; d.data[o + 3] = a * 255;
   }
   c.putImageData(d, 0, 0); return cv;
 }
+/** 图标与地名的先后：星门、界主、传送石、人物，其余在后 */
+const RANK: Partial<Record<Place['kind'], number>> = { gate: 0, boss: 1, way: 2, npc: 3, altar: 4, spawn: 5 }, order = (p: Place) => (p.dark ? 20 : 0) + (RANK[p.kind] ?? 6);
 const KIND: { k: Place['kind'][]; n: string }[] = [{ k: ['way'], n: '传送石' }, { k: ['spawn', 'gate', 'altar', 'rift'], n: '要津' }, { k: ['npc'], n: '人物' }, { k: ['boss', 'raider'], n: '险地' }, { k: ['lock', 'chest', 'ruin'], n: '秘藏' }];
 
 export function MapPanel({ app, data, close }: { app: App; /** way=从这块传送石打开 */ data?: { way?: string }; close: () => void }) {
@@ -30,32 +32,38 @@ export function MapPanel({ app, data, close }: { app: App; /** way=从这块传�
   const pick = (p: Place) => { app.audio.ui('click'); if (live.current.to?.id === p.id) go(p); else { waypoint.value = null; setTo(p); } }, go = (p: Place) => { app.send({ c: 'way', id: p.id! }); close(); };
   const minK = () => Math.min(innerWidth, innerHeight) / w.terrain.size * 0.92, focus = (x: number, z: number) => { const v = view.current; v.x = x; v.z = z; v.k = Math.max(v.k, minK() * 2.4); if (compact.value) setSide(false); };
   useEffect(() => {
-    const cv = cvs.current!, c = cv.getContext('2d')!; let raf = 0; const v = view.current, boxes: [number, number, number][] = []; const off = () => side && !compact.value ? Math.min(510, Math.max(320, innerWidth * .26)) / 2 : 0;
+    const cv = cvs.current!, c = cv.getContext('2d')!; let raf = 0; const v = view.current, boxes: [number, number, number, number][] = []; const off = () => side && !compact.value ? Math.min(510, Math.max(320, innerWidth * .26)) / 2 : 0;
     if (!v.k) v.k = Math.max(minK(), realm ? 3 : compact.value ? 2.5 : 4.5);
     const draw = () => {
       raf = requestAnimationFrame(draw); const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); } mapRev.value;
       const m = mapImg(w)!, h = w.terrain.half, shift = off(), X = (x: number) => W / 2 + shift + (x - v.x) * v.k, Y = (z: number) => H / 2 + (z - v.z) * v.k, { cloud, places, to } = live.current, now = performance.now();
-      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#c5edff'; c.fillRect(0, 0, W, H); const S = w.terrain.size * v.k; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = isle ? MIST : '#c5edff'; c.fillRect(0, 0, W, H); const S = w.terrain.size * v.k; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
       c.drawImage(m.cv, X(-h), Y(-h), S, S); c.drawImage(cloud, X(-h), Y(-h), f.n * FOG_CELL * v.k, f.n * FOG_CELL * v.k); if (!isle) { c.strokeStyle = '#fff'; c.globalAlpha = 0.55; c.lineWidth = 2; c.strokeRect(X(-h) - 5, Y(-h) - 5, S + 10, S + 10); c.lineWidth = 0.8; c.strokeRect(X(-h) - 10, Y(-h) - 10, S + 20, S + 20); c.globalAlpha = 1; }
       const rm = s.realm.value; if (rm) { c.beginPath(); c.rect(X(-h), Y(-h), S, S); c.arc(X(rm.cx), Y(rm.cz), rm.r * v.k, 0, 6.2832, true); c.fillStyle = 'rgba(130,60,170,.38)'; c.fill('evenodd'); c.beginPath(); c.arc(X(rm.cx), Y(rm.cz), rm.r * v.k, 0, 6.2832); c.strokeStyle = '#e4b8ff'; c.lineWidth = 2; c.stroke(); }
       const fs = compact.value ? 14 : 18; c.font = '400 ' + fs + 'px ' + getComputedStyle(cv).fontFamily; c.textAlign = 'center'; const text = (t: string, x: number, y: number, col = '#fff8e2') => { c.lineWidth = 3.5; c.strokeStyle = '#17153b'; c.lineJoin = 'round'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-      // 地名与队友名共用避让区，缩小时只保留能读清的标签。名单始终可以定位。
-      boxes.length = 0;
-      const label = (name: string, x: number, y: number, color?: string) => {
-        const hw = name.length * fs / 2 + 3;
-        if (boxes.some(b => Math.abs(b[0] - x) < b[2] + hw && Math.abs(b[1] - y) < fs + 4)) return;
-        boxes.push([x, y, hw]); text(name, x, y, color);
+      /* 图标、提示与地名共用避让区(中心 x、y 与半宽、半高)。地名先试图标下方，再试上、右、左，都挤就先不写，放大或看名单都能找到 */
+      const q = trackedQuest(s), goals = questTargets(s, w), aim = guideAim(app), hint = aim ? aimText(app, aim, bearing(aim.x - s.me.x, aim.z - s.me.z)) : '', hh = fs * 0.55, wide = (t: string) => c.measureText(t).width / 2 + 4;
+      boxes.length = 0; const hit = (x: number, y: number, hw: number, h: number) => boxes.some(b => Math.abs(b[0] - x) < b[2] + hw && Math.abs(b[1] - y) < b[3] + h);
+      const label = (name: string, x: number, y: number, r: number, color?: string, must = false) => {
+        const hw = wide(name), side = r + 5 + hw, at = [[x, y + r + 3 + hh], [x, y - r - 3 - hh], [x + side, y], [x - side, y]], k = at.find(([a, b]) => !hit(a, b, hw, hh)) ?? (must ? at[0] : null);
+        if (k) { boxes.push([k[0], k[1], hw, hh]); text(name, k[0], k[1] + fs * 0.35, color); }
       };
-      const sel = to && places.find(p => p.kind === 'way' && p.id === to.id), pin = (p: Place) => badge(c, X(p.x), Y(p.z), p.dark ? 11 : p.kind === 'way' ? 15 : 13, p.icon, p.color); if (sel) label(sel.name, X(sel.x), Y(sel.z) + fs + 19);   // 选中的石头先占住字的位置，最后再画，不会被别的盖住
-      for (let i = places.length - 1; i >= 0; i--) { const p = places[i]; if (p === sel || !placeKnown(f, p)) continue; pin(p); if (p.dark || (v.k < 1 && p.kind !== 'gate' && p.kind !== 'boss' && p.kind !== 'way')) continue; label(p.name, X(p.x), Y(p.z) + fs + 15); }
+      const sel = to && places.find(p => p.kind === 'way' && p.id === to.id), size = (p: Place) => p.dark ? 11 : p.kind === 'way' ? 15 : 13, pin = (p: Place, r = size(p)) => badge(c, X(p.x), Y(p.z), r, p.icon, p.color);
+      // 人、任务与指路的字先占住位置；图标按要紧程度排，挤在一处时次要的缩成小点
+      boxes.push([X(s.me.x), Y(s.me.z), 11, 11]); for (const t of goals) { const x = X(t.x), y = Y(t.z) - 26; boxes.push([x, y, 13, 16]); if (t.quest === q?.id) boxes.push([x, y - 22, wide(t.label), hh]); } if (aim) { const x = X(aim.x), y = Y(aim.z) - 16; boxes.push([x, y, 12, 14], [x, y - 20, wide(hint), hh]); }
+      const pins = places.filter(p => p !== sel && placeKnown(f, p)).sort((a, b) => order(a) - order(b)), big: [number, number, number][] = sel ? [[X(sel.x), Y(sel.z), 21]] : []; if (sel) boxes.push([X(sel.x), Y(sel.z), 23, 23]);
+      const show = pins.map(p => { const x = X(p.x), y = Y(p.z), r = size(p), on = !big.some(b => Math.hypot(b[0] - x, b[1] - y) < b[2] + r - 7); if (on) { big.push([x, y, r]); boxes.push([x, y, r, r]); } return on; });
+      for (let i = pins.length - 1; i >= 0; i--) if (show[i]) pin(pins[i]); else { c.beginPath(); c.arc(X(pins[i].x), Y(pins[i].z), 5, 0, 6.2832); c.fillStyle = pins[i].color; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17153b'; c.stroke(); }
+      if (sel) label(sel.name, X(sel.x), Y(sel.z), 23, undefined, true); // 选中的石头先占住字的位置，最后再画，不会被别的盖住
+      pins.forEach((p, i) => { if (show[i] && !p.dark && (v.k >= 1 || p.kind === 'gate' || p.kind === 'boss' || p.kind === 'way')) label(p.name, X(p.x), Y(p.z), size(p)); });
       if (sel) { c.beginPath(); c.arc(X(sel.x), Y(sel.z), 21 + Math.sin(now / 190) * 2, 0, 6.2832); c.fillStyle = '#ffdc20'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#17153b'; c.stroke(); pin(sel); }
-      const q = trackedQuest(s); for (const t of questTargets(s, w)) { const on = t.quest === q?.id, b = on ? Math.abs(Math.sin(now / 380)) * 5 : 0; badge(c, X(t.x), Y(t.z) - 24 - b, on ? 13 : 10, 'flag', on ? '#ffd98a' : '#c9d3bf'); if (on) text(t.label, X(t.x), Y(t.z) - 43 - b, '#ffe2a0'); }
+      for (const t of goals) { const on = t.quest === q?.id, b = on ? Math.abs(Math.sin(now / 380)) * 5 : 0; badge(c, X(t.x), Y(t.z) - 24 - b, on ? 13 : 10, 'flag', on ? '#ffd98a' : '#c9d3bf'); if (on) text(t.label, X(t.x), Y(t.z) - 43 - b, '#ffe2a0'); }
       if (rm) for (const e of rm.extracts) { badge(c, X(e.x), Y(e.z), 14, 'exit', e.state === 'open' ? '#74d3a4' : '#a9b8ae'); text(e.name, X(e.x), Y(e.z) + 30); text(e.note, X(e.x), Y(e.z) + 48, '#d8dccb'); }
       for (const e of s.ents.values()) { const o = e.v; if (o.k === 'portal') badge(c, X(e.x), Y(e.z), 11, 'eye', '#d59bff'); else if (o.k === 'grave') badge(c, X(e.x), Y(e.z), 10, 'flag', '#c9d3bf'); else if (o.k === 'beast' && o.boss) badge(c, X(e.x), Y(e.z), 15, 'skull', '#ff5b3c'); else if (o.k === 'node' && s.want?.ids.includes(o.def ?? '') && (o.hpp ?? 1) > 0) { c.beginPath(); c.arc(X(e.x), Y(e.z), 3, 0, 6.2832); c.fillStyle = '#8ff0c4'; c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(10,24,26,.8)'; c.stroke(); } }
-      const aim = guideAim(app); if (aim) { const x = X(aim.x), y = Y(aim.z) - 14 - Math.abs(Math.sin(now / 380)) * 5; badge(c, x, y, 12, 'down', '#8ff0c4'); text(aimText(app, aim, bearing(aim.x - s.me.x, aim.z - s.me.z)), x, y - 18, '#c9ffe6'); }
+      if (aim) { const x = X(aim.x), y = Y(aim.z) - 14 - Math.abs(Math.sin(now / 380)) * 5; badge(c, x, y, 12, 'down', '#8ff0c4'); text(hint, x, y - 18, '#c9ffe6'); }
       for (const k of marks.value) { const i = MARK(k.kind, k.by); badge(c, X(k.x), Y(k.z), 12, i.icon, i.color); text(i.label, X(k.x), Y(k.z) + 28); }
       const wp = waypoint.value; if (wp?.key === w.key) { c.setLineDash([5, 6]); c.lineWidth = 2; c.strokeStyle = '#ff5a4d'; c.beginPath(); c.moveTo(X(s.me.x), Y(s.me.z)); c.lineTo(X(wp.x), Y(wp.z)); c.stroke(); c.setLineDash([]); badge(c, X(wp.x), Y(wp.z), 13, 'pin', '#ff5a4d'); text(Math.round(Math.hypot(wp.x - s.me.x, wp.z - s.me.z)) + ' 米', X(wp.x), Y(wp.z) + 29); }
-      for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id), x = X(e?.x ?? p.x), y = Y(e?.z ?? p.z); c.beginPath(); c.arc(x, y, 7, 0, 6.2832); c.fillStyle = p.downed ? '#ff5a4d' : '#7cc7ff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); label(p.name, x, y + fs + 9, '#d6eeff'); }
+      for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id), x = X(e?.x ?? p.x), y = Y(e?.z ?? p.z); c.beginPath(); c.arc(x, y, 7, 0, 6.2832); c.fillStyle = p.downed ? '#ff5a4d' : '#7cc7ff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); label(p.name, x, y, 9, '#d6eeff', true); }
       const pr = (now / 1600) % 1; c.beginPath(); c.arc(X(s.me.x), Y(s.me.z), 10 + pr * 18, 0, 6.2832); c.strokeStyle = `rgba(255,246,214,${0.7 * (1 - pr)})`; c.lineWidth = 2; c.stroke(); arrow(c, X(s.me.x), Y(s.me.z), s.me.rot, 12, '#ff5a4d');
     };
     raf = requestAnimationFrame(draw);

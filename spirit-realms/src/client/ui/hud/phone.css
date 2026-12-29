@@ -1,6 +1,6 @@
 /* 触屏用独立的触点坐标。画面缩进在触点内，按钮本身至少 42px。
    平板与手机同一套排法，按短边整体放大(--tk，见 input/touch.ts)：布局层先按 1/k 排，再放大回满屏；安全区同样折算。 */
-/* 各面板也套在 #ui.touch 里，同名类(core、val…)不能串过去，所以选择器都限定在 .hud 内 */
+/* 各面板也套在 #ui.touch 里，同名类(core、ride、val…)不能串过去，所以选择器都限定在 .hud 内 */
 /* 摇杆的让位(--gx/--gy)折算到布局层 */.hud.touch{--hx:calc(var(--gx,0px)/var(--tk,1));--hy:calc(var(--gy,0px)/var(--tk,1))}
 .hud.touch{--safe-t:calc(env(safe-area-inset-top,0px)/var(--tk,1));--safe-b:calc(env(safe-area-inset-bottom,0px)/var(--tk,1));--safe-l:calc(env(safe-area-inset-left,0px)/var(--tk,1));--safe-r:calc(env(safe-area-inset-right,0px)/var(--tk,1))}
 :where(.hud).touch .hud-layout{inset:0 auto auto 0;width:calc(100%/var(--tk,1));height:calc(100%/var(--tk,1));transform:scale(var(--tk,1));transform-origin:0 0}
@@ -19,15 +19,15 @@
 /* 收成一行时看着是细条，实际能点的高度不减 */:where(.hud).touch .track.line{min-height:42px;max-width:var(--tw);padding:0 8px;border-block:5px solid transparent;background-clip:padding-box;box-shadow:none;isolation:isolate;border-radius:18px 18px 18px 5px}:where(.hud).touch .track.line:before{content:"";position:absolute;inset:0;border-radius:var(--rad);box-shadow:var(--rim);z-index:-1}
 /* 手机横屏：别的目标先藏起来，只留眼下这一项 */@media(orientation:landscape){.touch.compact .track .goal:not(.now,.just){display:none}.touch.compact .track .hd small{display:inline}}
 :where(.hud).touch .h-tc{gap:5px}:where(.hud).touch .hud-layout>.found{top:calc(var(--top) + 56px)}:where(.hud).touch .foe{width:164px;font-size:14px}:where(.hud).touch .bb{height:7px}:where(.hud).touch .foe-detail>.sticker{right:-9px;bottom:-8px}
-/* ── 右手键群 ── 攻击键中心离右 --ox、离下 --oy，其余键都绕它排（坐标都从它的中心算）。跳与闪并在攻击键上滑动，键群只有一圈：四件兵装离中心 --ro，从正左排到正上，方向是 --ax/--ay(甲)、--vx/--vy(翼)、--qx/--qy(器)；
-   收服(--sdx/--sdy)嵌在这一圈与攻击键之间；阵眼、合体在圈外；交互键压在攻击键左下。--ra 攻击键半径，--kn 环键、--kc 阵眼与合体的直径；次动作两枚 --s1/--s2，名字在 --nx/--nb */
-.hud.touch{--ox:calc(max(8px,var(--safe-r)) + 44px);--oy:calc(var(--safe-b) + 84px);--ra:36px;--ro:110px;--kn:51px;--kc:46px;--ax:-.857;--ay:-.515;--vx:-.358;--vy:-.934;--qx:.174;--qy:-.985;--sdx:-41.1px;--sdy:-49px;--sk:42px;--cx:-93px;--cy:-113px;--zx:-15px;--zy:-153px;--mw:104px;--mh:46px;--mx:23px;--my:36px;--sx:142px;--sw:52px;--s1:36px;--s2:-12px;--sh:42px;--nx:142px;--nb:-28px;--bw:74px}
-.hud.slab{--ox:calc(var(--safe-r) + 85px);--oy:calc(var(--safe-b) + max(122px,var(--hy) + 46px));--ra:38px;--ro:116px;--kn:50px;--kc:48px;--ax:-.883;--ay:-.469;--vx:-.469;--vy:-.883;--qx:0;--qy:-1;--sdx:-46.7px;--sdy:-46.7px;--sk:44px;--cx:58px;--cy:-60px;--zx:58px;--zy:-117px;--mw:92px;--mh:50px;--mx:22px;--my:37px;--sx:120px;--s1:32px;--s2:77px;--sh:40px;--nx:148px;--nb:10px;--bw:110px}
+/* ── 右手键群 ── 攻击键中心离右 --ox、离下 --oy，其余键都绕它排（坐标都从它的中心算）。跳与闪并在攻击键上滑动，键群只有一圈：四件兵装离中心 --ro，从正左排到正上，方向是 --ax/--ay(甲)、--vx/--vy(遁)、--qx/--qy(器)；
+   收服(--sdx/--sdy)嵌在这一圈与攻击键之间；变身(--cx/--cy)、骑乘(--ux/--uy)、合体(--zx/--zy，偶尔才有)在圈外排成第二道弧，平板键大，打架要用的变身、合体挨近些，赶路才按的骑乘排最外；交互键压在攻击键左下。--ra 攻击键半径，--kn 环键、--kc 变身与合体、--ku 骑乘的直径；次动作两枚 --s1/--s2，名字在 --nx/--nb */
+.hud.touch{--ox:calc(max(8px,var(--safe-r)) + 44px);--oy:calc(var(--safe-b) + 84px);--ra:36px;--ro:110px;--kn:51px;--kc:46px;--ku:44px;--ax:-.857;--ay:-.515;--vx:-.358;--vy:-.934;--qx:.174;--qy:-.985;--sdx:-41.1px;--sdy:-49px;--sk:42px;--cx:-93px;--cy:-113px;--ux:-60px;--uy:-158px;--zx:-9px;--zy:-155px;--mw:104px;--mh:46px;--mx:23px;--my:36px;--sx:142px;--sw:52px;--s1:36px;--s2:-12px;--sh:42px;--nx:142px;--nb:-28px;--bw:74px}
+.hud.slab{--ox:calc(var(--safe-r) + 85px);--oy:calc(var(--safe-b) + max(122px,var(--hy) + 46px));--ra:38px;--ro:116px;--kn:50px;--kc:48px;--ax:-.883;--ay:-.469;--vx:-.469;--vy:-.883;--qx:0;--qy:-1;--sdx:-46.7px;--sdy:-46.7px;--sk:44px;--cx:58px;--cy:-60px;--zx:58px;--zy:-114px;--ux:30px;--uy:-162px;--mw:92px;--mh:50px;--mx:22px;--my:37px;--sx:120px;--s1:32px;--s2:77px;--sh:40px;--nx:148px;--nb:10px;--bw:110px}
 .hud.port{--oy:calc(var(--safe-b) + 203px)}
 .hud.slab.port{--oy:calc(var(--safe-b) + var(--hy) + 95px);--mw:120px;--sx:150px;--nx:150px;--nb:-84px;--s1:46px;--s2:0px;--bw:140px}
 /* 单独按键：跃在正上、闪在正左占着内圈(--ri、直径 --kj)，四件兵装退到外圈，收服在攻、跃、闪的夹角里 */
-.hud.solo{--ra:33px;--ri:67px;--kj:52px;--ro:121px;--kn:44px;--kc:44px;--ax:-.866;--ay:-.5;--vx:-.5;--vy:-.866;--qx:0;--qy:-1;--sdx:-52.5px;--sdy:-52.5px;--sk:43px;--cx:-122px;--cy:-122px;--zx:-70px;--zy:-156px;--my:33px}
-.hud.solo.slab{--ri:69px;--ro:126px;--kj:55px;--kn:46px;--kc:46px;--sdx:-55px;--sdy:-55px;--sk:48px;--cx:56px;--cy:-50px;--zx:56px;--zy:-104px;--my:34px}
+.hud.solo{--ra:33px;--ri:67px;--kj:52px;--ro:121px;--kn:44px;--kc:44px;--ax:-.866;--ay:-.5;--vx:-.5;--vy:-.866;--qx:0;--qy:-1;--sdx:-52.5px;--sdy:-52.5px;--sk:43px;--cx:-122px;--cy:-122px;--ux:-70px;--uy:-156px;--zx:-17px;--zy:-171px;--my:33px}
+.hud.solo.slab{--ri:69px;--ro:126px;--kj:55px;--kn:46px;--kc:46px;--sdx:-55px;--sdy:-55px;--sk:48px;--cx:56px;--cy:-50px;--zx:56px;--zy:-103px;--ux:43px;--uy:-152px;--my:34px}
 /* ── 功能键 ── 一排彩色贴纸（assets/dock）加字，直接浮在画面上，不垫底框，摆在屏幕底部正中；左手的落点不固定，那一整块要空出来，太窄时宁可往右贴着交互键。吃食药种不在这里，见 quick.css。--dl 左沿；--bx/--bt 底部中间那块地方的左沿与上沿 */
 .hud.touch{--dw:43px;--dh:50px;--dg:2px;--by:calc(var(--safe-b) + 4px);--tw7:calc(var(--dw)*7 + var(--dg)*6);--dl:min(50% - var(--tw7)/2,100% - var(--ox) - var(--mx) - var(--mw) - 8px - var(--tw7));--bx:var(--dl);--bt:calc(var(--by) + var(--dh))}
 .hud.slab{--dw:46px;--dh:55px;--dg:3px;--by:calc(var(--safe-b) + 8px)}.hud.tall{--dw:calc((100vw - 34px)/7);--dg:3px}
@@ -55,7 +55,8 @@
 .dock.fan u{position:absolute;left:calc(var(--fx) - var(--fr));bottom:calc(var(--fy) - var(--fr));width:calc(var(--fr)*2);height:calc(var(--fr)*2);border-radius:50%;border:2.5px dashed #ffffff8c;-webkit-mask:conic-gradient(#000 104deg,#0000 104deg);mask:conic-gradient(#000 104deg,#0000 104deg);pointer-events:none;animation:appear .2s}
 /* 展开的那一下，压在弧上的都先让开 */.spread :is(.loots,.chat:not(.open)){visibility:hidden}.spread:not(.slab) .track{visibility:hidden}
 :where(.hud).touch .pad{position:absolute;right:var(--ox);bottom:var(--oy)}
-:where(.hud).touch .pad :is(.tb,.node,.core,.combo){position:absolute;left:0;top:0;width:var(--kn);height:var(--kn);margin:calc(var(--kn)/-2);border-radius:50%;font-size:13px}:where(.hud).touch .pad :is(.core,.combo){width:var(--kc);height:var(--kc);margin:calc(var(--kc)/-2)}
+:where(.hud).touch .pad :is(.tb,.node,.core,.ride,.combo){position:absolute;left:0;top:0;width:var(--kn);height:var(--kn);margin:calc(var(--kn)/-2);border-radius:50%;font-size:13px}:where(.hud).touch .pad :is(.core,.combo){width:var(--kc);height:var(--kc);margin:calc(var(--kc)/-2)}
+:where(.hud).touch .pad .ride{width:var(--ku);height:var(--ku);margin:calc(var(--ku)/-2);left:var(--ux);top:var(--uy)}
 :where(.hud).touch .pad .atk{width:calc(var(--ra)*2);height:calc(var(--ra)*2);margin:calc(var(--ra)*-1);color:var(--ink)}:where(.hud).touch .pad :is(.jump,.dodge){width:var(--kj);height:var(--kj);margin:calc(var(--kj)/-2)}
 :where(.hud).touch .tb{isolation:isolate;color:white}:where(.hud).touch .tb:before{content:"";position:absolute;inset:1px;z-index:-1;border-radius:50% 50% 50% 30%;background:#17153ba8;box-shadow:0 0 0 1.5px white,0 0 0 2.5px #17153b80}
 :where(.hud).touch .atk:before{inset:-2px;border:2px solid var(--ink);box-shadow:0 0 0 2px white;border-radius:50% 50% 24% 50%;background:var(--milk)}
@@ -72,14 +73,14 @@
 :where(.hud).touch .pad .n-weapon{left:calc(var(--ro)*-1)}:where(.hud).touch .pad .n-armor{left:calc(var(--ro)*var(--ax));top:calc(var(--ro)*var(--ay))}:where(.hud).touch .pad .n-wing{left:calc(var(--ro)*var(--vx));top:calc(var(--ro)*var(--vy))}:where(.hud).touch .pad .n-relic{left:calc(var(--ro)*var(--qx));top:calc(var(--ro)*var(--qy))}
 :where(.hud).touch .chip-art{inset:3px}:where(.hud).touch .chip-art>i,:where(.hud).touch .cd:before{transform:none;border-radius:50% 50% 24% 50%}:where(.hud).touch .cd{font-size:22px}:where(.hud).touch .cd:before{background:conic-gradient(var(--c) calc(var(--p)*1turn),transparent 0)}
 :where(.hud).touch .poor{font-size:12px;left:50%;translate:-50%;top:auto;bottom:-4px}:where(.hud).touch .poor svg{width:10px;height:10px}
-:where(.hud).touch .pad .core{left:var(--cx);top:var(--cy)}:where(.hud).touch .pad .combo{left:var(--zx);top:var(--zy);border-radius:50% 50% 24% 50%}:where(.hud).touch .core b{font-size:14px}
+:where(.hud).touch .pad .core{left:var(--cx);top:var(--cy)}:where(.hud).touch .pad .combo{left:var(--zx);top:var(--zy);border-radius:50% 50% 24% 50%}:where(.hud).touch .core b{font-size:14px}/* 平板上它挨着屏幕右缘：光芒收小些，不被裁掉 */:where(.hud).touch .core .burst{inset:-14%;width:128%;height:128%}:where(.hud).touch .core.live b{font-size:21px}:where(.hud).touch .ride{font-size:12px}:where(.hud).touch .rdy{font-size:13px}
 .hud.tall{--top:calc(var(--safe-t) + 2px);--pad:calc(var(--safe-l) + 13px);--right:calc(var(--safe-r) + 14px)}
 .tall .h-tr{top:calc(var(--top) + 3px)}/* 竖屏左上是任务卡，敌人血条排到它下面 */.tall .h-tc{top:calc(var(--top) + 180px)}.tall .foe{width:172px}
 /* 横屏矮，撤离点排到小地图左边，右下留给按键 */.hud.touch:not(.port,.slab) .exits{position:absolute;top:-4px;right:131px;width:119px}
-/* 窄的横屏：格子收到最小，键群略小；阵眼、合体让开小地图 */@media(max-width:799px){.hud.touch:not(.port,.slab){--ro:106px;--kn:47px;--kc:42px;--zx:-62px;--zy:-156px;--mw:90px}
-.hud.solo:not(.port,.slab){--ri:65px;--ro:116px;--kj:48px;--kn:42px;--cx:-118px;--cy:-118px;--zx:-70px;--zy:-147px;--sdx:-50px;--sdy:-50px;--sk:42px}}
-/* 再窄些(667)：键群抬到它上头，交互键摆在攻击键正下方，次动作挪到武器键左边 */@media(max-width:699px){.hud.touch:not(.port,.slab){--oy:calc(var(--safe-b) + 135px);--ro:100px;--kn:44px;--cx:-84px;--cy:-100px;--zx:-66px;--zy:-146px;--mw:68px;--mh:44px;--mx:-28px;--my:42px;--sx:128px;--s1:-19px;--s2:-67px;--nx:128px;--nb:-22px}
-.hud.solo:not(.port,.slab){--ro:116px;--kn:42px;--cx:-118px;--cy:-118px;--zx:-70px;--zy:-147px;--my:39px;--sx:143px;--nx:143px}}
+/* 窄的横屏：格子收到最小，键群略小；变身、骑乘让开小地图 */@media(max-width:799px){.hud.touch:not(.port,.slab){--ro:106px;--kn:47px;--kc:42px;--ku:42px;--ux:-62px;--uy:-156px;--zx:-112px;--zy:-160px;--mw:90px}
+.hud.solo:not(.port,.slab){--ri:65px;--ro:116px;--kj:48px;--kn:42px;--cx:-118px;--cy:-118px;--ux:-70px;--uy:-147px;--zx:-17px;--zy:-164px;--sdx:-50px;--sdy:-50px;--sk:42px}}
+/* 再窄些(667)：键群抬到它上头，交互键摆在攻击键正下方，次动作挪到武器键左边 */@media(max-width:699px){.hud.touch:not(.port,.slab){--oy:calc(var(--safe-b) + 135px);--ro:100px;--kn:44px;--cx:-84px;--cy:-100px;--ux:-66px;--uy:-146px;--zx:-114px;--zy:-142px;--mw:68px;--mh:44px;--mx:-28px;--my:42px;--sx:128px;--s1:-19px;--s2:-67px;--nx:128px;--nb:-22px}
+.hud.solo:not(.port,.slab){--ro:116px;--kn:42px;--cx:-118px;--cy:-118px;--ux:-70px;--uy:-147px;--zx:-122px;--zy:-166px;--my:39px;--sx:143px;--nx:143px}}
 /* 窄的竖屏 */@media(max-width:384px){.hud.tall{--sw:47px;--bw:62px}}
 :where(.hud).touch .aim:not(.use):not(:has(.odds)) svg:not(.hit){display:none}
 :where(.hud).touch .h-tc .boss{width:200px}:where(.hud).touch .realm{font-size:12px}:where(.hud).touch .rm{flex-wrap:wrap;justify-content:center}:where(.hud).touch .exits{font-size:11px;gap:.5em}:where(.hud).touch .ex,:where(.hud).touch .val{flex-wrap:wrap;justify-content:flex-end;max-width:119px}:where(.hud).touch .ex small{font-size:11px}
@@ -127,3 +128,4 @@
 /* 有队友血条就靠右收窄，有状态图标就再低一行，都不盖住 */#ui.touch .hud.tall:has(.allies)~.toasts:not(.a,.b,.r){left:calc(50vw + 24px);width:54vw}#ui.touch:has(.hud.tall .track.open):has(.h-tl .buffs):not(:has(.h-tc :is(.foe,.boss))){--ty:222px}
 #ui.touch .hud:not(.tall):has(.track)~.toasts:not(.a,.b,.r){left:calc(50vw + 122px*var(--tk,1));width:min(300px*var(--tk,1),100vw - 244px*var(--tk,1) - 20px)}#ui.touch:has(.track.open):not(:has(.h-tc :is(.foe,.boss))) .hud:not(.tall)~.toasts.s{--tf:0px}
 }
+/* 最矮的横屏（667×375 一类）：通知贴着顶边走，不压在骑乘、合体两枚键上 */@media(max-height:380px){#ui.touch:not(:has(.h-tc :is(.foe,.boss))) .hud:not(.tall,.inrealm)~.toasts:not(.a,.b,.r){--ty:6px;--tf:0px}}

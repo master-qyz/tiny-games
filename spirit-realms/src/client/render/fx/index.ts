@@ -14,10 +14,11 @@ import { EC } from './gl';
 import { Kit, type Op, type OpEv } from './kit';
 import { BASE, mkCx, within } from './clarity';
 import { Numbers } from './numbers';
-import { capture, cast, die, emote, hitNode, level, magic, mark, morph, reaction, resetMagic, tele, text, ult } from './magic';
+import { capture, cast, die, emote, hitNode, level, magic, mark, morph, reaction, resetMagic, tele, text } from './magic';
 import { beam, blink, buff, chain, dash, launch, melee, orbit, platform, proj, summon, trap, wall } from './ops';
 import { special } from './special';
 import { drawStatus } from './status';
+import { drawRide, drawSurge, resetSurge, ult } from './surge';
 const OPS: Record<SkillOpKind, (k: Kit, o: Op) => void> = { melee, proj, beam, nova, zone, orbit, trap, dash, blink, launch, buff, chain, summon, wall, platform, special };
 let cur: Kit | null = null;
 /** 持续占地的 op：登记到拥挤度里，重叠时自动让位 */
@@ -29,7 +30,7 @@ function op(k: Kit, e: OpEv) {
     f(k, o);
   });
 }
-export interface FxSystem extends FxView { /** 实体层每帧对带状态/附着/护盾的单位调用一次 */ attachStatus(id: number, m: Model, e: CEnt): void; dispose(): void; kit: Kit }
+export interface FxSystem extends FxView { /** 实体层每帧对带状态/附着/护盾/变身/骑乘的单位调用一次。ride=坐骑半径 */ attachStatus(id: number, m: Model, e: CEnt, ride?: number): void; dispose(): void; kit: Kit }
 export function createFx(c: Ctx): FxSystem {
   const k = new Kit(c), num = new Numbers(k); cur = k; let dtS = 1 / 60; const v = new THREE.Vector3();
   const one = (e: FxEvent) => {
@@ -44,10 +45,10 @@ export function createFx(c: Ctx): FxSystem {
   };
   return {
     kit: k, event(e) { k.cam.copy(c.engine.camera.position); try { one(e); } catch (x) { console.error('[fx]', e, x); } },
-    update(dt) { dtS = Math.min(0.1, dt); num.update(); k.update(dtS); }, clear() { k.clear(); num.clear(); resetMagic(); },
+    update(dt) { dtS = Math.min(0.1, dt); num.update(); k.update(dtS); }, clear() { k.clear(); num.clear(); resetMagic(); resetSurge(); },
     burst(x: number, y: number, z: number, el: Element, shape?: FxShape, scale = 1) { const col = EC[el], E = EL[el]; if (shape) nova(k, k.wrap({ f: 'op', op: 'nova', src: 0, x, y, z, rot: 0, el, shape, p: { radius: 2.4 * scale } })); else { k.hit(x, y, z, col, E, scale); k.fire(E.burst, x, y, z, col, 0.7 * scale, 0.6); k.p.fire(DUST, x, y, z, col, 0.5 * scale, 0.5); } },
-    attachStatus(_id, m, e) { m.root.getWorldPosition(v); drawStatus(k, v.x, v.y, v.z, m.height, m.radius, e.v, dtS); },
-    dispose() { if (cur === k) cur = null; k.dispose(); resetMagic(); },
+    attachStatus(_id, m, e, ride) { const q = e.v; if (q.ult) within(k.side(e.id).foe ? mkCx(1) : BASE, () => drawSurge(k, e, m.height, dtS)); if (q.ride && ride) drawRide(k, e, ride, dtS); if (!q.st && !q.au && !q.shield) return; m.root.getWorldPosition(v); drawStatus(k, v.x, v.y, v.z, m.height, m.radius, e.v, dtS); },
+    dispose() { if (cur === k) cur = null; k.dispose(); resetMagic(); resetSurge(); },
   };
 }
 export interface StatusHandle { update(dt: number, v?: EntView, radius?: number): void; dispose(): void }

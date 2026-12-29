@@ -5,6 +5,7 @@ import type { Cmd, SMsg, SelfSections, Vitals } from '../shared/protocol';
 import { BAG_SIZE, DAY_LEN, DT, HOT_SIZE, MAX_PLAYERS, PLAYER, REACH } from '../shared/constants';
 import { getWorld, mustWorld } from '../shared/data';
 import { playerBase, xpToNext } from '../shared/formulas';
+import { armId, garbOf } from '../shared/wear';
 import { hashStr } from '../shared/math';
 import { createTerrain, stepTerrain, type Terrain } from '../shared/terrain';
 import { pushOut } from '../shared/physics';
@@ -28,7 +29,7 @@ export const emptyCompiled = (): CompiledLoadout => ({ basic: { type: 'fist', el
 export const newSave = (id: string, name: string, seed: number, difficulty: 1 | 2 | 3 = 2): GameSave => ({ v: 1, id, name, seed, created: 0, played: 0, day: 1, time: 0.3, tech: [], worlds: ['verdant'], offered: {}, bossKills: {}, players: {}, worldState: {}, rules: { pvp: false, difficulty } });
 export const newPlayer = (pid: string, name: string, look: PlayerSave['look']): PlayerSave => ({
   pid, name, look: cleanLook(look), lv: 1, xp: 0, jade: 50, insight: 0, bag: Array(BAG_SIZE).fill(null), hot: Array(HOT_SIZE).fill(null), beasts: [], presets: [{}, {}, {}], preset: 0, quests: [], questsDone: [], codex: {}, reactions: [], resonances: [],
-  hp: 1, hunger: 90, world: 'verdant', x: NaN, y: 0, z: 0, buffs: [], stats: {}, safe: 2, tutorial: 0, kit: {},
+  hp: 1, hunger: 90, world: 'verdant', x: NaN, y: 0, z: 0, buffs: [], stats: {}, safe: 2, tutorial: 0, kit: {}, wear: { hand: armId('sword', 0), ...garbOf(0) }, arms: ['sword', null, null],
 });
 
 interface Job { def: WorldDef; seed: number; tier: number }
@@ -46,7 +47,7 @@ export class Game {
   constructor(save: GameSave, opts: GameOpts) {
     this.save = repairSave(save); this.opts = opts;
     this.sections = {
-      profile: p => { const s = p.save; return { pid: s.pid, name: s.name, look: s.look, lv: s.lv, xp: s.xp, jade: s.jade, insight: s.insight, preset: s.preset, safe: s.safe, stats: s.stats, tutorial: s.tutorial, kit: s.kit ?? {} }; },
+      profile: p => { const s = p.save; return { pid: s.pid, name: s.name, look: s.look, lv: s.lv, xp: s.xp, jade: s.jade, insight: s.insight, preset: s.preset, safe: s.safe, stats: s.stats, tutorial: s.tutorial, kit: s.kit ?? {}, wear: s.wear ?? {}, arms: s.arms }; },
       bag: p => p.save.bag, hot: p => p.save.hot, beasts: p => p.save.beasts, presets: p => p.save.presets,
       loadout: p => ({ compiled: p.compiled, slots: (['weapon', 'wing', 'relic', 'armor', 'r1', 'r2', 'r3', 'r4', 'core', 'f1', 'f2'] as LoadoutSlot[]).filter(s => svc.slotUnlocked(p, s)), stats: { maxHp: p.stats.maxHp, atk: p.stats.atk, def: p.stats.def, spi: p.stats.spi, mods: p.stats.mods } }),
       sheet: p => ({ stats: { maxHp: p.stats.maxHp, atk: p.stats.atk, def: p.stats.def, spi: p.stats.spi, mods: p.stats.mods }, temp: tempGains(p) }),
@@ -67,6 +68,8 @@ export class Game {
   log(s: string) { this.opts.log?.(s); }
   /** 注册命令处理器（每种命令只允许一个处理者） */
   on<C extends Cmd['c']>(c: C, h: Handler<C>) { if (this.handlers[c]) throw new Error('命令重复注册: ' + c); this.handlers[c] = h as never; }
+  /** 每条命令交给处理器之前先过一遍（骑着的先下来）；返回 true 就此作罢 */
+  before?: (p: PlayerEnt, c: Cmd, w: World) => boolean | void;
   /** 标记自身分区需要重发 */
   dirty(p: PlayerEnt, ...k: (keyof SelfSections)[]) { for (const s of k) p.dirty.add(s); }
   send(p: PlayerEnt, m: SMsg) { if (!p.conn) return; let l = this.out.get(p.conn); if (!l) this.out.set(p.conn, l = []); l.push(m); }
@@ -159,7 +162,7 @@ export class Game {
     const p = this.byConn.get(conn.id); if (!p) return;
     if (cmd.c === 'save') { const t = this.save.played; if (this.opts.solo || (t - this.savedAt >= 1 && t >= this.saveAt)) this.saveNow(); else this.saveIn = Math.min(this.saveIn, Math.max(0, this.saveAt - t)); return; }   // 联机时密集的存盘请求合并：紧跟着补存一次，此后每秒至多一次
     const h = this.handlers[cmd.c]; if (!h) { this.log('未处理命令 ' + cmd.c); return; }
-    try { h(p, cmd, this.worldOf(p)); } catch (e) { console.error(`[cmd ${cmd.c}]`, e); }
+    try { const w = this.worldOf(p); if (!this.before?.(p, cmd, w)) h(p, cmd, w); } catch (e) { console.error(`[cmd ${cmd.c}]`, e); }
   }
   // ───── 主循环 ─────
   tick() {
@@ -176,7 +179,7 @@ export class Game {
   guard(f: () => void) { try { f(); } catch (e) { this.fault ??= e; } }
   vitals(p: PlayerEnt): Vitals {
     const r = (v: number) => Math.round(v * 100) / 100, cd: Vitals['cd'] = {}; for (const k in p.cds) if (p.cds[k] > 0) cd[k as 'weapon'] = [r(p.cds[k]), r((p.compiled.skills as any)[k]?.cd ?? (k === 'combo' ? p.compiled.combo?.cd : 0) ?? 0)];
-    return { hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
+    return { hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, thrown: (p.rideBan ?? 0) > this.save.played ? r(p.rideBan! - this.save.played) : undefined, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
   }
   // ───── 存档 ─────
   storePlayer(p: PlayerEnt) { const s = p.save; s.hp = p.hp / p.stats.maxHp; if (!p.realm) { s.x = p.x; s.y = p.y; s.z = p.z; } }

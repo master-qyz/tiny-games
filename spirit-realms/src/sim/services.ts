@@ -93,6 +93,9 @@ export interface Services {
   reveal(w: World, p: PlayerEnt, r: number, dur: number): void;
   realmPlayerDied(w: World, p: PlayerEnt, killer: Unit | null): void;
   rollLoot(w: World, tier: number, bias: number, p?: PlayerEnt): ItemStack;
+  // ── 坐骑 ──
+  /** 从坐骑上下来；why=摔下来的缘由（有则三秒内不能再骑）。没骑着时什么也不做 */
+  unride(w: World, p: PlayerEnt, why?: string): void;
   // ── 通用 ──
   slotUnlocked(p: PlayerEnt, s: LoadoutSlot): boolean;
   /** 嘲讽：dur 秒内强制 AI 单位 u 以 src 为目标（灵兽/掠夺者；对玩家无效） */

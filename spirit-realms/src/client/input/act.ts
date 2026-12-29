@@ -21,7 +21,7 @@ export interface Foe { id: number; x: number; z: number; d: number; hot: boolean
 export interface Site { id: number; k: 'node' | 'plot'; def?: string; x: number; z: number; d: number; g?: number; w?: number }
 export interface Scene {
   x: number; z: number; /** 镜头朝向 */ yaw: number; /** 角色朝向 */ rot: number; /** 准星直接指着的实体，0=没有 */ pointed: number;
-  foes: Foe[]; sites: Site[]; /** 快捷栏里选中的物品 */ item: ItemDef | null; kit?: Kit; /** 普攻够得着多远 */ reach: number; /** 真身幻化中 */ ult?: boolean;
+  foes: Foe[]; sites: Site[]; /** 快捷栏里选中的物品 */ item: ItemDef | null; kit?: Kit; /** 普攻够得着多远 */ reach: number;
   /** 脚前那格地：ok=能翻，否则 why 说明原因 */ till?: { x: number; z: number; ok: boolean; why?: string };
   /** 上一刻选中的对象：给一点粘性，免得两棵树之间来回跳 */ cur?: number;
 }
@@ -57,9 +57,9 @@ function tillAct(s: Scene): Act | null {
 }
 const USE: Record<string, string> = { eat: '食用', throw: '投掷', fert: '施肥', learn: '研读', seal: '刻印' };
 
-/** 情境判断。次序：真身 > 手里的吃食符药 > 交战中的敌人 > 种子（播种、照料、翻地） > 准星正对的野兽 > 身前的资源与田块 > 普攻 */
+/** 情境判断。次序：手里的吃食符药 > 交战中的敌人 > 种子（播种、照料、翻地） > 准星正对的野兽 > 身前的资源与田块 > 普攻 */
 export function decide(s: Scene): Act {
-  if (s.ult) return ATK; const seed = s.item?.use === 'plant'; if (s.item?.use && !seed) return { do: 'use', id: 0, label: USE[s.item.use] ?? '使用', note: s.item.name };
+  const seed = s.item?.use === 'plant'; if (s.item?.use && !seed) return { do: 'use', id: 0, label: USE[s.item.use] ?? '使用', note: s.item.name };
   let foe: Foe | undefined, near = 1e9; for (const f of s.foes) if (f.hot && f.d < near && (f.d <= REACH.brawl || (f.d <= s.reach && (f.aimed || cos(s, f, s.yaw) >= 0.6)))) { foe = f; near = f.d; }
   if (foe) return { ...ATK, id: foe.id, hot: true };
   let node: Act | null = null, ns = 1e9, work: Act | null = null, ws = 1e9, bed: Site | undefined, bs = 1e9;

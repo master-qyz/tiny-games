@@ -1,14 +1,18 @@
 /** 灵兽资料的共用段落：四形态、灵纹、工种、牧养。灵兽囊与图鉴都用 */
 import type { App } from '../../../app';
 import { touch } from '../../local';
+import { settings } from '../../../settings';
 import { Rays, Dots, Burst, Keycap } from '../../kit';
 import './grow.css';
 import type { ComponentChildren } from 'preact';
 import { useMemo, useLayoutEffect, useRef } from 'preact/hooks';
-import type { ActiveSlot, FeedTag, RuneDef, SpeciesDef, WorkKind } from '../../../../shared/types';
+import type { ActiveSlot, FeedTag, RuneDef, SpeciesDef, StatMods, UltDef, WorkKind } from '../../../../shared/types';
 import { getItem, getWorld, WORLDS } from '../../../../shared/data';
 import { ELEMENT_INFO, SLOT_INFO, WORK_INFO } from '../../../../shared/data/elements';
-import { describeStats } from '../../../../shared/morph/compile';
+import { describeMod, describeStats } from '../../../../shared/morph/compile';
+import { MORPH } from '../../../../shared/constants';
+import { GAIT_NAME, paceText, rideOf, type RideGait } from '../../../../shared/ride';
+import { Ico } from '../../icons';
 import { cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../../kit';
 import { ElDot, n1, Seal } from './shell';
 import { KIND } from './names';
@@ -29,7 +33,7 @@ export function FormRow({ d, slot, shiny, open, toggle, rank = 0, done, action }
     <button ref={row} class="hd" aria-label={SLOT_INFO[slot].name + "位 · " + F.name + " · " + k.name} aria-expanded={open} onClick={toggle}><span class="pic"><GearPic sp={d.id} slot={slot} shiny={shiny} size={60} /><Seal s={slot} size={20} /></span>
       {own && <i class="sr-native" title="本命之位，威力 +25%">命</i>}</button>
     {open && <div class="bd"><b>{F.name} · {KIND[F.kind] ?? F.kind} {own && "本命 +25%"} {done === undefined ? "" : done ? "已幻化" : "未幻化"}</b><p><ElDot el={k.element} size={20} /> {k.name} · {n1(k.cd)} 秒</p><dl class="d-use"><dt>战</dt><dd>{k.desc}</dd><dt class="life">生</dt><dd>{k.life}</dd></dl>
-      <p class="d-stat">披挂在身：{describeStats(F.stats)}{F.passive && <>。{F.passive.desc}</>}</p>
+      <p class="d-stat">放在这一位：{describeStats(F.stats)}{F.passive && <>。{F.passive.desc}</>}</p>
       <div class="d-awk">{F.awaken.map((a, i) => <p key={i} class={rank >= i + 2 ? '' : 'mute'}><b>{['二阶', '三阶'][i]}</b>{a.desc}</p>)}</div>
       <p class="mute d-lore">{F.desc}</p>{action && <div class="ac">{action}</div>}</div>}
   </div>;
@@ -42,6 +46,20 @@ export function Works({ d }: { d: SpeciesDef }) {
   const l = (Object.entries(d.work) as [WorkKind, number][]).sort((a, b) => b[1] - a[1]); if (!l.length) return <p class="mute">它不擅长任何活计。</p>;
   return <div class="i-work">{l.map(([k, n]) => <span key={k} {...tipProps(() => <div><h4>{WORK_INFO[k].name} {n} 级</h4>{WORK_INFO[k].desc}</div>)}><b>{WORK_INFO[k].name}</b><i>{[1, 2, 3, 4, 5].map(i => <u key={i} class={i <= n ? 'on' : ''} />)}</i></span>)}</div>;
 }
+/** 变身时它给的好处：属性按 MORPH.share 折好；修饰只落在它自己那一位，兵位那份另减半沾给普攻 */
+export function UltGain({ u, slot }: { u: UltDef; slot?: ActiveSlot }) {
+  const s = Object.fromEntries(Object.entries(u.stats).map(([k, v]) => [k, Math.round(v! * MORPH.share * 1e4) / 1e4])) as StatMods, own = slot ? `「${SLOT_INFO[slot].name}」位` : '它自己那一位';
+  return <ul class="d-mods">{describeStats(s) && <li>{describeStats(s)}</li>}{!!u.mods?.length && <li>{own}的幻技：{u.mods.map(describeMod).join('，')}{slot === 'weapon' && '；左键也沾一半'}</li>}</ul>;
+}
+/** 六种走法各自的长处 */
+export const GAIT: Record<RideGait, string> = { run: '四蹄奔行，陆上最快的一类。', hop: '一蹦一蹦地走，跳得最高，翻坎爬坡省力。', float: '悬着走，不怕水，也能滑翔。', fly: '贴地低飞，陆上最快的一类，不怕水，还能滑翔。', swim: '陆上慢些，下了水谁也追不上。', heavy: '块头大，步子慢些，照样比自己跑得快。' };
+export function RideFacts({ sp }: { sp: string }) {
+  const r = rideOf(sp), x = paceText, up = r.jump > 1.02, l: [string, string, string, boolean][] = [['speed', '陆上', x(r.speed), r.speed > 1], ['drop', r.hover ? '掠水' : '水里', x(r.water), r.water > 1], ['up', '起跳', up ? `高 ${Math.round((r.jump - 1) * 100)}%` : '和平时一样', up], ['wind', '滑翔', r.glide ? !touch.value ? '跳起后按住空格' : settings.swipe.value ? '往上滑住不放' : '跳起后按住跃起键' : '不能', r.glide]];
+  return <div class="d-ride">{l.map(([icon, n, v, on]) => <div key={n} class={cx(on && 'on')}><Ico id={icon} /><span>{n}</span><b>{v}</b></div>)}</div>;
+}
+/** 灵兽囊与图鉴：变身时怎样、骑上去怎样 */
+export const UltCard = ({ d }: { d: SpeciesDef }) => <div class="d-morph"><h4>{d.ult.name}</h4><p>{d.ult.desc}</p><p class="mute">由它领头时先放这一下。放在主位上，变身那 {MORPH.sec} 秒还让你：</p><UltGain u={d.ult} /></div>;
+export const RideCard = ({ d }: { d: SpeciesDef }) => <><p>走法「{GAIT_NAME[rideOf(d.id).gait]}」。{GAIT[rideOf(d.id).gait]}</p><RideFacts sp={d.id} /></>;
 /** 牧养：产物与口味 */
 export function Pasture({ d }: { d: SpeciesDef }) {
   const p = getItem(d.ranch.product); return <div class="i-past">{p && <span class="it" {...tipProps(() => <ItemTip id={p.id} />)}><ItemIcon id={p.id} size={30} /><span>放养每 {Math.round(d.ranch.every / 6) / 10} 分钟产出<b>{p.name}</b></span></span>}

@@ -72,3 +72,8 @@ const light: ElFx = { i: 8, rb: RB.core, rbAdd: 0.8, floor: DT.sun,
   amb: [{ s: S.dot, n: 1, life: [0.9, 1.7], size: [0.07, 0.14], col: 's', add: 1, dir: 'up', v: [0.6, 1.7], r: 0.9 }, { s: S.star4, n: 0.4, life: [0.4, 0.9], size: [0.25, 0.5], add: 1, col: 's', dir: 'up', v: [0.2, 0.8], r: 0.9, h: 0.8, spin: 1.5 }],
   rise: [{ s: S.dot, n: 10, life: [0.7, 1.4], size: [0.08, 0.15], col: 's', add: 1, dir: 'up', v: [1.4, 3.4], r: 0.8 }, { s: S.star4, n: 4, life: [0.5, 1], size: [0.3, 0.55], col: 's', add: 1, dir: 'up', v: [0.8, 2], r: 0.7, spin: 1 }] };
 export const EL: Record<Element, ElFx> = { fire, water, ice, thunder, wind, wood, rock, shadow, light };
+/** 木属性的兵刃(青叶狐一系)：落的是细碎光晶与刃光，不飘叶子 */
+const GEM: Rec = { s: S.shard, n: 6, life: [0.35, 0.7], size: [0.12, 0.24], grow: 0.5, col: 'x', add: 0.7, v: [2.5, 6], dir: 'dome', drag: 2.4, g: 3, spin: 6 };
+export const WOODBLADE: ElFx = { ...wood, floor: DT.rune, hit: [GEM, wood.hit[1]], burst: [{ ...GEM, n: 14, life: [0.5, 0.95], size: [0.16, 0.32], v: [3, 7.5], r: 0.4 }, wood.burst[1]], trail: [{ s: S.streak, n: 0.45, life: [0.2, 0.4], size: [0.14, 0.24], col: 's', add: 0.8, v: [0.2, 0.9], str: 0.3 }, wood.trail[1]], amb: [{ ...GEM, n: 0.35, life: [0.8, 1.4], dir: 'swirl', r: 0.88, om: 0.8, up: [0.3, 0.9], g: 0, v: undefined }, wood.amb[1]], rise: [{ ...GEM, n: 5, life: [0.6, 1.1], dir: 'swirl', r: 0.7, om: 4, rad: -0.2, up: [0.9, 2.2], g: 0, v: undefined }, wood.rise[1]] };
+/** 某元素、某造型用哪套粒子 */
+export const elFx = (el: Element, shape?: string): ElFx => el === 'wood' && shape === 'blade' ? WOODBLADE : EL[el] ?? EL.light;

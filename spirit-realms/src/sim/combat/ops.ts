@@ -116,6 +116,8 @@ export function sweepLine(w: World, c: Unit | null, a: Pt, b: Pt, r: number, pl:
   const ok: Ent[] = []; for (const e of ls) { seen.add(e.id); if (lifeHit(w, c, e, fx!, hc, el)) ok.push(e); } lifeOnHit(w, c, ok, hc, onHit);
   if (fx && groundEvery) groundFx(w, c, b.x, b.z, Math.max(0.8, r), fx, hc, el);
 }
+/** 幻技里的突进与瞬移也算闪避；普攻自带的那一小步（双匕、拳套的末式）不算 */
+const darted = (w: World, c: Unit, ctx: CastCtx) => { if (ctx.key !== 'basic') fireProcs(w, c, 'dash', c, ctx); };
 /** 走到目标身前的距离 */
 export const short = (c: Unit, t: Unit) => Math.max(0.3, hyp(t.x - c.x, t.z - c.z) - t.radius - c.radius - 0.2);
 function dashOp(w: World, c: Unit | null, op: DashOp, ctx: CastCtx) {
@@ -129,7 +131,7 @@ function dashOp(w: World, c: Unit | null, op: DashOp, ctx: CastCtx) {
     invuln: op.invuln, hop: true, step: () => { const now = { x: c.x, y: c.y + 0.8, z: c.z }; acc += hyp(now.x - last.x, now.z - last.z); if (op.payload) sweepLine(w, c, last, now, wd, op.payload, { ...ctx, rot }, seen, op.element, op.onHit); if (op.trail && acc >= Math.max(1.4, op.trail.radius * 1.3)) { acc = 0; drop(c); } last = now; },
     end: () => { if (op.onEnd) castOps(w, c, op.onEnd, ahead(nest(ctx, { x: c.x, y: c.y, z: c.z }, rot, ctx.target))); },
   });
-  fireProcs(w, c, 'dash', c, ctx);
+  darted(w, c, ctx);
 }
 function blinkOp(w: World, c: Unit | null, op: BlinkOp, ctx: CastCtx) {
   if (!here(w, c) || c.hp <= 0 || (c.kind === 'summon' && c.form === 'totem')) return; const a = { x: c.x, y: c.y + 0.8, z: c.z }, el = elOf(op.payload, ctx, op.element);
@@ -137,7 +139,7 @@ function blinkOp(w: World, c: Unit | null, op: BlinkOp, ctx: CastCtx) {
   else if (c.kind !== 'player' && !op.payload) { const t = w.unit(ctx.target); if (t && t.hp > 0) d = Math.min(d, short(c, t)); }   // AI 瞬移停在目标身前，后续招式才能命中
   const e = blink(w, c, ctx.rot, d); emit(w, c, op, el, { x: a.x, y: a.y - 0.8, z: a.z }, ctx.rot, { dist: r2(hyp(e.x - a.x, e.z - a.z)), x2: r2(e.x), y2: r2(e.y), z2: r2(e.z) });
   if (op.payload) { const seen = new Set<number>(); sweepLine(w, c, a, { x: e.x, y: e.y + 0.8, z: e.z }, 1.1, op.payload, ctx, seen, op.element); }
-  if (op.onEnd) castOps(w, c, op.onEnd, ahead(nest(ctx, e, ctx.rot, ctx.target))); fireProcs(w, c, 'dash', c, ctx);
+  if (op.onEnd) castOps(w, c, op.onEnd, ahead(nest(ctx, e, ctx.rot, ctx.target))); darted(w, c, ctx);
 }
 function launchOp(w: World, c: Unit | null, op: LaunchOp, ctx: CastCtx) {
   if (!here(w, c) || c.hp <= 0) return; emit(w, c, op, op.element ?? ctx.prism ?? ctx.element, c, ctx.rot, { up: op.up, forward: op.forward, glide: op.glide, radius: op.allies }); launch(w, c, op.up, ctx.rot, op.forward, op.glide);

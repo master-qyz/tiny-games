@@ -3,6 +3,8 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { BeastInst, Element, LoadoutSlot } from '../../../../shared/types';
 import { getSpecies } from '../../../../shared/data';
+import { bladeName } from '../../../../shared/data/blades';
+import { GAIT_NAME, paceText, rideOf } from '../../../../shared/ride';
 import { ELEMENT_INFO } from '../../../../shared/data/elements';
 import { masteryRank } from '../../../../shared/formulas';
 import { BeastPic, beastName, cx } from '../../kit';
@@ -11,10 +13,10 @@ import { Ico } from '../../icons';
 import { isActive, isRune, slotOf, unfit } from './calc';
 import { Filters, sift } from './filter';
 import { choose, drag, filter, filtering, focusSet, grab, hover, overlay, page, pinned, resetPreview, sel, type Model } from './model';
-import { Memo, SpiritNav } from './info';
+import { GAIT, Memo, SpiritNav } from './info';
 import { Mark, paint, ROLE } from './ring';
 
-export function asSlot(b: BeastInst, s: LoadoutSlot): [string, string] { const d = getSpecies(b.sp)!; return isActive(s) ? [d.forms[s].skill.name, d.forms[s].name] : isRune(s) ? ['灵纹 · ' + d.rune.name, d.rune.desc] : s === 'core' ? [d.ult.name, `${d.ult.dur} 秒`] : [ROLE[d.companion.role] + '随行', d.companion.desc]; }
+export function asSlot(b: BeastInst, s: LoadoutSlot): [string, string] { const d = getSpecies(b.sp)!; return isActive(s) ? [d.forms[s].skill.name, s === 'weapon' ? bladeName(d.id) : d.forms[s].name] : isRune(s) ? ['灵纹 · ' + d.rune.name, d.rune.desc] : s === 'core' ? [GAIT_NAME[rideOf(d.id).gait], paceText(rideOf(d.id).speed)] : [ROLE[d.companion.role] + '随行', d.companion.desc]; }
 export function Roster({ m, pc, children }: { m: Model; pc: boolean; children: ComponentChildren }) {
   live = m;
   const small = !pc && vh.value > vw.value && vh.value <= 700;
@@ -76,7 +78,7 @@ function Item({ b,s,on,act,bad,lift,pick,pc }: { b: BeastInst; s: LoadoutSlot; o
       onPointerDown={e => { if (!bad) grab(e,b.uid,undefined,t2 => { if (t2) live.equip(t2,b.uid); }); }} onClick={click}>
       <span class="a-face"><BeastPic sp={b.sp} shiny={b.shiny} size={100} />{!pick && <b>{b.lv}</b>}</span>
       <span class="a-label">{beastName(b)}{pick && <small>{t}</small>}</span>
-      {pick && act && !pc && <span class="a-desc" title="再点细看">{isActive(s) ? d.forms[s].skill.desc : s === 'core' ? d.ult.desc : sub}</span>}
+      {pick && act && !pc && <span class="a-desc" title="再点细看">{isActive(s) ? d.forms[s].skill.desc : s === 'core' ? `${sub}。${GAIT[rideOf(d.id).gait]}` : sub}</span>}
       {pick && own && <i class="a-tag">本命</i>}{on && <Mark s={on} />}{bad && <i class="a-bad">{bad}</i>}
     </button></div>;
 }

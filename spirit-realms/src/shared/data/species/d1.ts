@@ -65,9 +65,9 @@ export const D1: SpeciesDef[] = [
     },
     rune: { id: 'gearmouse', name: '超频', desc: '幻技冷却缩短 20%；施放后 3 秒内自身冷却流速再 +20%（每 6 秒一次）。', life: '每次施放都顺手给 8 米内的工坊与灵枢柱提速 20%；立于纹柱时，灵枢柱作业速度 +25%，效率 +15%。', mods: [{ k: 'cdr', mul: 0.8 }, { k: 'proc', proc: { on: 'cast', icd: 6, desc: '超频', ops: [{ op: 'special', id: 'overclock', at: 'self', radius: 8, dur: 3, power: 0.2 }] } }] },
     ult: {
-      name: '真身·永动机鼠', desc: '化为一头浑身齿轮外露的巨大机关鼠，变身时引爆电火花并让全身冷却翻倍流转；普攻变为三连齿轮扫射，期间幻技冷却再缩短 20%。', dur: 12, stats: { atk: 0.2, move: 0.3, cdr: 0.2, crit: 0.08 },
-      start: [{ op: 'special', id: 'overclock', at: 'self', radius: 16, dur: 12, power: 1 }, { op: 'nova', at: 'self', radius: 6, shape: 'spark', payload: hit(2.4, { knock: 3, status: [st('shock', 1.2)], world: { charge: 8, mend: 6 } }) }],
-      basic: [{ op: 'proj', count: 3, spread: 0.32, speed: 32, radius: 0.35, dist: 22, bounce: 2, shape: 'gear', payload: hit(0.3, { gauge: 0.4, world: { mine: 1, chop: 0.8, charge: 0.5 } }) }], basicInterval: 0.32, mods: [{ k: 'cdr', mul: 0.8 }, { k: 'bounce', add: 1 }],
+      name: '永动狂潮', desc: '电火花炸开，自己和同伴的冷却都走得更快。变身期间它的幻技冷却再短两成，多弹一次。', stats: { atk: 0.2, move: 0.3, cdr: 0.2, crit: 0.08 },
+      start: [{ op: 'special', id: 'overclock', at: 'self', radius: 16, dur: 15, power: 0.6 }, { op: 'nova', at: 'self', radius: 6, shape: 'spark', payload: hit(2.4, { knock: 3, status: [st('shock', 1.2)], world: { charge: 8, mend: 6 } }) }],
+      mods: [{ k: 'cdr', mul: 0.8 }, { k: 'bounce', add: 1 }],
     },
     attacks: [
       { id: 'bite', name: '棘轮撕咬', range: 2, cd: 2.2, windup: 0.4, tele: { kind: 'cone', size: 2.2, angle: 1.4 }, ops: [{ op: 'melee', reach: 2.2, angle: 1.4, hits: 2, interval: 0.15, shape: 'fang', payload: hit(0.5) }] },
@@ -140,9 +140,9 @@ export const D1: SpeciesDef[] = [
     },
     rune: { id: 'magnetoad', name: '磁吸', desc: '幻技命中处生出一口磁涡，把 4.5 米内的敌人往中心拽 3 米。', life: '砸矿、伐木、收割时掉落物自动聚拢并飞向你；立于纹柱时，灵枢柱效率 +30%、作用量 +10%。', mods: [{ k: 'gravity', radius: 4.5, force: 3 }, { k: 'world', mul: 1.1, add: { gust: 1.5 } }] },
     ult: {
-      name: '真身·太磁玄蟾', desc: '化为山丘般的玄铁巨蟾，变身先吸后斥，把半个战场搅成一团；普攻变为磁舌卷击，将前方敌人成串拖到嘴边再一掌拍下，期间幻技命中皆带引力。', dur: 12, stats: { def: 0.35, hp: 0.2, atk: 0.2 },
+      name: '两极崩合', desc: '先把远处的敌人全吸过来，再一掌震飞。变身期间它的幻技威力更高，命中处吸住周围的敌人。', stats: { def: 0.35, hp: 0.2, atk: 0.2 },
       start: [{ op: 'special', id: 'magnet', at: 'self', radius: 16, dur: 2, power: 1.5 }, { op: 'nova', at: 'self', radius: 12, shape: 'sand', payload: hit(0.6, { knock: -7 }) }, { op: 'nova', at: 'self', delay: 0.7, radius: 7, shape: 'rock', payload: hit(2.6, { knock: 6, lift: 2, status: [st('stun', 1)], world: { mine: 8 } }) }],
-      basic: [{ op: 'melee', reach: 7, angle: 0.7, shape: 'tentacle', payload: hit(0.45, { knock: -4, world: { mine: 2, reap: 1, gust: 2 } }) }, { op: 'melee', delay: 0.3, reach: 3.6, angle: 2, shape: 'hammer', payload: hit(1, { knock: 1, world: { mine: 4, chop: 2 } }) }], basicInterval: 0.75, mods: [{ k: 'gravity', radius: 4, force: 2 }],
+      mods: [{ k: 'gravity', radius: 4, force: 2 }, { k: 'power', mul: 1.15 }],
     },
     attacks: [
       { id: 'tongue', name: '磁舌卷物', range: 6, cd: 4, windup: 0.6, tele: { kind: 'line', size: 6 }, ops: [{ op: 'melee', reach: 6, angle: 0.35, shape: 'tentacle', payload: hit(0.9, { knock: -4 }) }] },
@@ -214,9 +214,9 @@ export const D1: SpeciesDef[] = [
     },
     rune: { id: 'dronebee', name: '蜂群', desc: '施放幻技时放出 2 枚护身蜂刃环绕 6 秒，并派出一架蜂机随身射击 6 秒（每 5 秒一次）。', life: '蜂刃与蜂机同样会伐木、采矿、收割；立于纹柱时，灵枢柱的作用持续时间 +30%，效率 +15%。', mods: [{ k: 'orbit', count: 2, dur: 6, power: 0.2 }, { k: 'proc', proc: { on: 'cast', icd: 5, desc: '蜂机出巢', ops: [{ op: 'summon', at: 'self', kind: 'spirit', count: 1, dur: 6, interval: 1, reach: 14, shape: 'drone', ops: [{ op: 'proj', count: 1, speed: 24, radius: 0.3, dist: 16, homing: 7, shape: 'needle', payload: hit(0.14, { gauge: 0.2, world: { mine: 0.8, chop: 0.8, reap: 1 } }) }] }] } }] },
     ult: {
-      name: '真身·万机母巢', desc: '化为遮住半边天的机械母巢悬停半空，登场即释放 6 架战蜂；普攻变为四联装追踪飞弹，期间所有幻技的投射物与召唤物 +1。', dur: 13, stats: { atk: 0.25, companion: 0.2, move: 0.1 },
-      start: [{ op: 'nova', at: 'self', radius: 6, shape: 'spark', payload: hit(1.8, { knock: 3, status: [st('shock', 1)] }) }, { op: 'launch', up: 3, glide: 13 }, { op: 'summon', at: 'self', kind: 'spirit', count: 6, dur: 13, interval: 1.4, reach: 16, shape: 'drone', ops: [{ op: 'proj', count: 1, speed: 24, radius: 0.3, dist: 18, homing: 8, shape: 'needle', payload: hit(0.16, { gauge: 0.2, world: { mine: 1, chop: 1, reap: 1 } }) }] }],
-      basic: [{ op: 'proj', pattern: 'burst', count: 4, interval: 0.07, spread: 0.4, speed: 24, radius: 0.35, dist: 24, homing: 7, shape: 'missile', payload: hit(0.28, { gauge: 0.25, world: { mine: 0.8, chop: 0.8 } }) }], basicInterval: 0.55, mods: [{ k: 'multi', add: 1 }],
+      name: '万机离巢', desc: '电火花震开敌人，六架战蜂升空，随你打满全场。变身期间它的幻技多出一份。', stats: { atk: 0.25, companion: 0.2, move: 0.1 },
+      start: [{ op: 'nova', at: 'self', radius: 6, shape: 'spark', payload: hit(1.8, { knock: 3, status: [st('shock', 1)] }) }, { op: 'launch', up: 3, glide: 15 }, { op: 'summon', at: 'self', kind: 'spirit', count: 6, dur: 15, interval: 1.4, reach: 16, shape: 'drone', ops: [{ op: 'proj', count: 1, speed: 24, radius: 0.3, dist: 18, homing: 8, shape: 'needle', payload: hit(0.16, { gauge: 0.2, world: { mine: 1, chop: 1, reap: 1 } }) }] }],
+      mods: [{ k: 'multi', add: 1 }],
     },
     attacks: [
       { id: 'needle', name: '蜂针点射', min: 3, range: 15, cd: 3, windup: 0.5, tele: { kind: 'line', size: 12 }, ops: [{ op: 'proj', pattern: 'burst', count: 3, interval: 0.14, spread: 0.1, speed: 22, radius: 0.25, dist: 16, shape: 'needle', payload: hit(0.4, { gauge: 0.3 }) }] },

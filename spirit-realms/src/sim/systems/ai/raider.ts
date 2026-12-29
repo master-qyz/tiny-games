@@ -1,6 +1,9 @@
 /** 掠夺者 AI：巡行→搜容器→撤离；遇敌走位放技、闪避、撤退疗伤。游方幻灵师使用同一套战斗，但点到为止 */
 import type { ActiveSlot, CompiledSkill, SkillOp } from '../../../shared/types';
 import { ACTIVE_SLOTS } from '../../../shared/types';
+import { DT, MORPH, RISE, ULT_MAX } from '../../../shared/constants';
+import { mustSpecies } from '../../../shared/data';
+import { compileLoadout } from '../../../shared/morph/compile';
 import { clamp } from '../../../shared/math';
 import type { ChestEnt, Ent, PlayerEnt, RaiderEnt, Unit } from '../../ents';
 import { svc } from '../../services';
@@ -11,7 +14,8 @@ import { awayFrom, drive, goTo, randomSpot, stand } from './move';
 import { sight } from './nav';
 import { addHate, alive, clearHate, scanDecoys, targetable, topTarget } from './threat';
 
-export const RAIDER = { see: 22, hear: 9, extract: 8, flee: 0.28, mul: [0, 0.42, 0.55, 0.7] };
+/** qi=缠斗时每秒攒多少真气（攒满 100 便变身，约莫一分钟） */
+export const RAIDER = { see: 22, hear: 9, extract: 8, flee: 0.28, mul: [0, 0.42, 0.55, 0.7], qi: 1.5 };
 const squadOf = (w: World, u: RaiderEnt) => { const o: RaiderEnt[] = []; for (const e of w.units.values()) if (e.kind === 'raider' && e.squad === u.squad && e !== u && e.hp > 0 && !e.dead) o.push(e); return o; };
 export const say = (w: World, u: Unit, text: string, color = '#ffd9a0') => w.fx({ f: 'text', x: u.x, y: u.y + u.height + 0.5, z: u.z, text, color });
 
@@ -26,7 +30,7 @@ const uses = new WeakMap<CompiledSkill, Use>(); const use = (s: CompiledSkill) =
 
 function castSkill(w: World, u: RaiderEnt, key: ActiveSlot, t: { x: number; y: number; z: number; id?: number }, quick = false) {
   const sk = u.compiled.skills[key]!, b = brain(u), g = w.game.save.rules.difficulty, rot = Math.atan2(t.x - u.x, t.z - u.z), dist = Math.hypot(t.x - u.x, t.z - u.z), us = use(sk);
-  b.cd[key] = w.time + Math.max(3, sk.cd * 1.25); const wind = quick ? 0.12 : Math.max(0.45, sk.cast); b.next = w.time + wind + w.rng.range(0.7, 1.3);
+  b.cd[key] = w.time + Math.max(3, sk.cd * 1.25) / (u.ultOn ? MORPH.flow : 1); const wind = quick ? 0.12 : Math.max(0.45, sk.cast); b.next = w.time + wind + w.rng.range(0.7, 1.3);
   w.fx({ f: 'cast', src: u.id, key, anim: sk.anim, dur: wind, name: sk.name }, u.x, u.z); const tele = us.kind === 'hit' ? teleOf(sk.ops, us.reach) : null;
   windup(w, u, wind, tele && { ...tele, size: Math.min(tele.size, 14) }, t.x, t.y, t.z, rot, () => {
     svc.castOps(w, u, sk.ops, svc.makeCtx(u, sk.element, { key, atk: sk.atk, spi: sk.spi, procs: sk.procs, mul: RAIDER.mul[g] ?? 0.55, skillId: `${sk.species ?? 'raider'}.${key}`, species: sk.species, ax: t.x, ay: t.y, az: t.z, rot, target: t.id, ox: u.x, oy: u.y, oz: u.z }));
@@ -38,6 +42,19 @@ function basic(w: World, u: RaiderEnt, t: Unit) {
   b.basicAt = w.time + step.dur * 1.35 + (i === c.combo.length - 1 ? 0.7 : 0.15); w.fx({ f: 'cast', src: u.id, key: 'attack', anim: step.anim ?? animOf(step.ops), dur: step.dur, i }, u.x, u.z);
   windup(w, u, Math.max(0.16, step.dur * 0.4), null, t.x, t.y, t.z, rot, () => { svc.castOps(w, u, step.ops, svc.makeCtx(u, c.element, { key: 'basic', atk: c.atk, spi: u.stats.spi, procs: c.procs, mul: RAIDER.mul[g] ?? 0.55, ax: t.x, ay: t.y, az: t.z, rot, target: t.id, ox: u.x, oy: u.y, oz: u.z })); });
 }
+/** 变身：与玩家同一套规矩、同一套动作。真气只在缠斗里攒，四主位不足两只的攒了也用不上；切磋点到为止，不变 */
+function ascend(w: World, u: RaiderEnt, t: Unit): boolean {
+  const b = brain(u), c = u.compiled.ult; if (!c || !b.kit || b.duel || u.ultOn || hasSt(u, 'silence')) return false; const at = u.vy !== 0 ? RISE.leap : 0, rise = RISE.land - at + DT;
+  u.ultOn = { left: MORPH.sec, sp: c.lead, rise }; b.qi = 0; b.cd = {}; b.cast = b.dodge = undefined; b.next = w.time + RISE.free - at + DT; b.basicAt = Math.max(b.basicAt ?? 0, b.next); u.compiled = compileLoadout(b.kit.insts, b.kit.lo, { playerLv: u.lv, ult: true }); b.reach = undefined;
+  svc.addBuff(w, u, { id: 'ult', name: '变身', dur: MORPH.sec + rise, stats: c.stats }); svc.applyStatus(w, u, { id: 'invuln', dur: RISE.end - at + DT }, u); w.touch(u); u.anim = 'idle'; u.animLock = 0; u.rot = Math.atan2(t.x - u.x, t.z - u.z);
+  w.fx({ f: 'ult', src: u.id, sp: c.lead, at: at || undefined }, u.x, u.z); w.fx({ f: 'cast', src: u.id, key: 'ult', anim: 'raise', dur: 0.2, name: c.name }, u.x, u.z); return true;
+}
+/** 动作里站定盯着对手，触地那一刻放开场一击 */
+function rising(w: World, u: RaiderEnt, dt: number) {
+  const b = brain(u), o = u.ultOn!, c = u.compiled.ult!, t = w.unit(b.tgt), rot = t ? Math.atan2(t.x - u.x, t.z - u.z) : u.rot, d = t ? 0 : 4; b.cast = b.dodge = undefined; stand(w, u, dt, rot); if ((o.rise! -= dt) > 1e-6) return; o.rise = undefined;
+  svc.castOps(w, u, c.start, svc.makeCtx(u, mustSpecies(c.lead).element, { key: 'ult', atk: c.atk, spi: c.spi, mul: RAIDER.mul[w.game.save.rules.difficulty] ?? 0.55, skillId: `${c.lead}.ult`, species: c.lead, ax: (t ?? u).x + Math.sin(rot) * d, ay: (t ?? u).y, az: (t ?? u).z + Math.cos(rot) * d, rot, target: t?.id, ox: u.x, oy: u.y, oz: u.z }));
+}
+function calm(w: World, u: RaiderEnt) { const b = brain(u); u.ultOn = undefined; u.compiled = compileLoadout(b.kit.insts, b.kit.lo, { playerLv: u.lv }); b.reach = undefined; w.touch(u); w.fx({ f: 'ult', src: u.id, sp: null }, u.x, u.z); }
 const basicReach = (u: RaiderEnt) => { const b = brain(u); if (b.reach === undefined) { const o = u.compiled.basic.combo[0]?.ops ?? []; b.reach = o.reduce((m: number, q) => Math.max(m, q.op === 'melee' ? q.reach : q.op === 'proj' ? Math.min(q.dist, 16) : q.op === 'beam' ? q.length : q.op === 'chain' ? q.range ?? 9 : 0), 0) || 2.4; } return b.reach as number; };
 
 /** 侧闪：短冲刺 + 0.25 秒无敌 */
@@ -68,7 +85,7 @@ function perceive(w: World, u: RaiderEnt) {
 }
 
 function battle(w: World, u: RaiderEnt, t: Unit, dt: number, spd: number) {
-  const b = brain(u), dist = d2(u, t) - t.radius, face = Math.atan2(t.x - u.x, t.z - u.z), hp = u.hp / u.stats.maxHp, br = basicReach(u), sil = hasSt(u, 'silence'); b.tgt = t.id; setMood(w, u, 'angry');
+  const b = brain(u), dist = d2(u, t) - t.radius, face = Math.atan2(t.x - u.x, t.z - u.z), hp = u.hp / u.stats.maxHp, br = basicReach(u), sil = hasSt(u, 'silence'); b.tgt = t.id; setMood(w, u, 'angry'); b.qi = Math.min(ULT_MAX, (b.qi ??= w.rng.range(0, 40)) + dt * RAIDER.qi); if (b.qi >= ULT_MAX && w.time >= b.next && dist < 12 && ascend(w, u, t)) return;
   if (w.time >= b.next && !sil) for (const k of [...ACTIVE_SLOTS].sort(() => w.rng.next() - 0.5)) {
     const sk = u.compiled.skills[k]; if (!sk || w.time < (b.cd[k] ?? 0)) continue; const s = use(sk), ok = s.kind === 'hit' ? dist < s.reach * 0.95 : s.kind === 'help' ? w.time - u.lastHurt < 2.5 && hp < 0.85 : dist > br + 2 && dist < s.reach + 6;
     if (!ok || (dist > 4 && s.kind !== 'help' && !sight(w, u.x, u.y, u.z, t.x, t.y, t.z))) continue; const lead = clamp(dist / 26, 0, 0.5), v = t.kind === 'player' ? { x: 0, z: 0 } : { x: t.vx, z: t.vz };
@@ -115,6 +132,7 @@ function errand(w: World, u: RaiderEnt, dt: number, spd: number) {
 
 export function tickRaider(w: World, u: RaiderEnt, dt: number) {
   const b = brain(u), spd = (b.spd ??= 5.2 + Math.min(1.4, u.lv * 0.025));
+  if (u.ultOn?.rise !== undefined) return rising(w, u, dt); if (u.ultOn && (u.ultOn.left -= dt) <= 0) calm(w, u);
   if (held(w, u, dt)) { b.dodge = undefined; return; }
   if (hasSt(u, 'fear') || hasSt(u, 'charm')) { b.cast = undefined; const t = topTarget(w, u, 30); if (t && hasSt(u, 'fear')) awayFrom(w, u, dt, t.x, t.z, rooted(u) ? 0 : spd); else stand(w, u, dt); return; }
   if (evade(w, u)) { stand(w, u, dt); return; }

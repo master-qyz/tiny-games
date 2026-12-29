@@ -39,7 +39,7 @@ export const TRAITS: TraitDef[] = [
   t('quicklearner', 1, '悟性佳', '同行所得经验 +8%。', { xp: 0.08 }),
   t('deepwell', 2, '灵泉', '灵力上限 +12%，灵力回复 +10%。', { sp: 0.12, spRegen: 0.1 }),
   t('thrifty', 2, '细水长流', '幻技灵力消耗 -15%。', undefined, [{ k: 'cost', mul: 0.85 }]),
-  t('trueheart', 3, '赤子之心', '真身充能 +15%，治疗效果 +10%。', { ultGain: 0.15, healing: 0.1 }),
+  t('trueheart', 3, '赤子之心', '真气积攒 +15%，治疗效果 +10%。', { ultGain: 0.15, healing: 0.1 }),
   t('packleader', 3, '领头者', '随行灵兽强度 +15%。', { companion: 0.15 }),
   t('runesage', 4, '通纹', '在纹位上时，传出的灵纹效果 +25%。'),
   t('runevein', 3, '纹脉清晰', '在纹位上时，传出的灵纹效果 +12%；灵力上限 +5%。', { sp: 0.05 }),

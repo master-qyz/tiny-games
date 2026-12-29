@@ -5,9 +5,10 @@
  * - fert.quality = 品质点(0.2≈两成概率升一品)，fert.grow = 立即催熟秒数；feed.value = 灵兽饱食值(0~100)。
  */
 import type { FeedTag, IconShape, ItemCat, ItemDef, Rarity, StatMods, StatusApply, WorldFx } from '../types';
+import { wearItems } from './wear';
 
 type Row = [id: string, name: string, rarity: Rarity, value: number, shape: IconShape, c1: string, c2: string, desc: string, extra?: Partial<ItemDef>];
-const STACK: Record<ItemCat, number> = { mat: 200, food: 50, seed: 99, tool: 1, talisman: 99, potion: 30, fert: 99, feed: 99, seal: 10, key: 20, loot: 5, special: 20 };
+const STACK: Record<ItemCat, number> = { mat: 200, food: 50, seed: 99, tool: 1, talisman: 99, potion: 30, fert: 99, feed: 99, seal: 10, key: 20, loot: 5, special: 20, wear: 1 };
 const of = (cat: ItemCat, use: ItemDef['use'] | undefined, rows: Row[]): ItemDef[] =>
   rows.map(([id, name, rarity, value, shape, c1, c2, desc, extra]) => ({ id, name, desc, cat, rarity, stack: STACK[cat], value, icon: { shape, c1, c2 }, ...(use ? { use } : {}), ...extra }));
 const feed = (tag: FeedTag, value: number): Partial<ItemDef> => ({ feed: { tag, value } });
@@ -275,7 +276,7 @@ export const ITEMS: ItemDef[] = [
     ['elixir_heat', '辟火丹', 2, 38, 'pill', '#66c8ff', '#ffffff', '寒性丹药，熔岩边上散步的凭证。', eat(0, 0, 0, ['辟火', 900, { heatRes: 28, res_fire: 0.2 }])],
     ['elixir_cold', '驱寒丹', 2, 38, 'pill', '#ff9a4a', '#ffe9c0', '一颗小太阳从喉咙滚到丹田。', eat(0, 0, 0, ['驱寒', 900, { coldRes: 28, res_ice: 0.2 }])],
     ['elixir_reaction', '五行合气丹', 3, 96, 'pill', '#8fe07a', '#ff9ad6', '五色分明又彼此吞吐，专为元素反应而炼。', eat(0, 0, 0, ['合气', 480, { reaction: 0.35 }])],
-    ['elixir_ult', '化真丹', 4, 160, 'pill', '#c67bff', '#ffe28a', '以蜃珠为引，真身近在一念之间。', eat(0, 0, 40, ['化真', 420, { ultGain: 0.6, dmgDealt: 0.05 }])],
+    ['elixir_ult', '化真丹', 4, 160, 'pill', '#c67bff', '#ffe28a', '以蜃珠为引，服下后真气涨得飞快，变身不必久等。', eat(0, 0, 40, ['化真', 420, { ultGain: 0.6, dmgDealt: 0.05 }])],
     ['salve', '灵愈膏', 2, 40, 'honey', '#8fe0a8', '#ffffff', '涂在灵兽伤处，灵伤即愈。它会嫌凉，请按住耳朵。', { use: 'heal' }],
     ['revive', '还魂丹', 3, 120, 'pill', '#ffffff', '#ffb43c', '可立刻救起身旁倒地的同伴；随身带着时，自己倒下亦可服用。', { use: 'revive' }],
     ['recallscroll', '归乡符', 2, 32, 'talisman', '#a9dcff', '#2f5f9b', '默念家门的样子，纸燃尽时已在床前。秘境中无效。', { use: 'recall' }],
@@ -324,3 +325,5 @@ export const ITEMS: ItemDef[] = [
     ['relic_heart', '饕餮心窍', 5, 5200, 'heart', '#c2283a', '#ffb43c', '离体千年仍在跳。请勿与食物放在同一格。'],
   ]),
 ];
+// ───────── 自己的装备（见 wear.ts） ─────────
+ITEMS.push(...wearItems(id => ITEMS.find(i => i.id === id)!.value));

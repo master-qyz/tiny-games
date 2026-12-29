@@ -37,11 +37,11 @@ export function syncExits(w: World, s: RealmState) {
     w.fx({ f: 'magic', s: state === 'open' ? 'unlock' : 'portal', x: e.ent.x, y: e.ent.y + 1.5, z: e.ent.z, el: 'light', n: 3 }); for (const p of w.players.values()) if (p.realm) svc.toast(p, state === 'open' ? `撤离点「${e.name}」已开启` : `撤离点「${e.name}」已闭合`, state === 'open' ? 'good' : 'bad');
   }
 }
-/** 献上灵囊中的战利品：从最便宜的开始，跳过补给、保险格与关键之物 */
+/** 献上灵囊中的战利品：从最便宜的开始，跳过补给、保险格、装备与关键之物 */
 export function tribute(w: World, s: RealmState, p: PlayerEnt, e: Exit) {
-  const r = p.realm!; if (e.given >= e.need) return; const l = r.bag.map((it, i) => ({ it, i, v: it ? getItem(it.id)?.value ?? 0 : 0 })).filter(q => q.it && q.v > 0 && !r.safe[q.i] && !precious(q.it.id) && !KEEP.has(getItem(q.it.id)?.use ?? '')).sort((a, b) => a.v - b.v); let sum = 0;
+  const r = p.realm!; if (e.given >= e.need) return; const l = r.bag.map((it, i) => ({ it, i, v: it ? getItem(it.id)?.value ?? 0 : 0 })).filter(q => q.it && q.v > 0 && !r.safe[q.i] && !precious(q.it.id) && !getItem(q.it.id)?.wear && !KEEP.has(getItem(q.it.id)?.use ?? '')).sort((a, b) => a.v - b.v); let sum = 0;
   for (const q of l) { const left = e.need - e.given; if (left <= 0) break; const n = Math.min(q.it!.n, Math.ceil(left / q.v)); q.it!.n -= n; if (q.it!.n <= 0) r.bag[q.i] = null; e.given += n * q.v; sum += n * q.v; }
-  if (!sum) return svc.toast(p, '灵囊中没有可供奉的战利品（补给与保险格不计）', 'bad'); bagDirty(p, r.bag); svc.toast(p, `供奉了价值 ${sum} 灵玉的战利品`, 'good'); w.fx({ f: 'magic', s: 'upgrade', x: e.ent.x, y: e.ent.y + 1, z: e.ent.z, el: 'light' }); syncExits(w, s);
+  if (!sum) return svc.toast(p, '灵囊中没有可供奉的战利品（补给、装备与保险格不计）', 'bad'); bagDirty(p, r.bag); svc.toast(p, `供奉了价值 ${sum} 灵玉的战利品`, 'good'); w.fx({ f: 'magic', s: 'upgrade', x: e.ent.x, y: e.ent.y + 1, z: e.ent.z, el: 'light' }); syncExits(w, s);
 }
 onInteract('extract', (w, p, m: MiscEnt, act) => {
   if (m.def === 'way') return askWay(w, p, m);

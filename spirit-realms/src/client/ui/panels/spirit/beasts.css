@@ -50,12 +50,12 @@
 @media(max-width:959px),(max-height:599px){
  .sr.p-beasts .page-left{padding:4px 14px}.sr .f-bar,.sr .f-sort,.sr .f-picks,.sr .sr-els{display:flex;gap:7px;align-items:center;flex:none;flex-wrap:nowrap;white-space:nowrap}
  .sr .sr-el{width:44px;flex:none}.sr .f-bar .input{width:135px;order:2}.sr .f-pick{flex:none;padding:0 12px}
- .sr .b-card small:not(:empty),.sr .b-card .st{font-size:11px}.sr .b-seal{padding:0 5px;flex-wrap:nowrap;min-width:100%;font-size:11px}
+ .sr .b-card small:not(:empty),.sr .b-card .st{font-size:12px}.sr .b-seal{padding:0 5px;flex-wrap:nowrap;min-width:100%;font-size:12px}
  .sr .b-seal>div{white-space:nowrap}.sr .b-seal p{display:inline}
- .sr .b-care{padding:6px;gap:6px}.sr .b-care small{font-size:11px}.sr .b-care em{font-size:13px}
+ .sr .b-care{padding:6px;gap:6px}.sr .b-care small{font-size:12px}.sr .b-care em{font-size:13px}
  .sr .b-grid,.sr .c-grid{gap:10px;padding:3px}.sr .b-card .lv{font-size:18px}
  .sr .b-acts{display:flex;gap:6px}.sr .b-acts .pri{flex:2;font-size:16px}.sr .b-pop{bottom:60px}
- .sr .sr-name button{margin:-9px 0}.sr .tags .tag{font-size:11px}
+ .sr .sr-name button{margin:-9px 0}.sr .tags .tag{font-size:12px}
  .sr.p-beasts .page-right{padding-top:11px}.sr .b-at button{min-height:44px}
 }
 @media(orientation:portrait) and (max-width:959px){

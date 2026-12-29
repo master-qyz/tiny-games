@@ -1,6 +1,7 @@
 /** 渲染引擎：画质分级、动态分辨率、辉光后期、镜头震动、全屏染色、上下文丢失恢复。 */
 import * as THREE from 'three';
 import { clamp } from '../../shared/math';
+import { GLOW, Glow } from './glow';
 import { EXPOSURE, LUX, SEE, see } from './world/shading';
 import type { Ctx, Engine } from '../contract';
 
@@ -43,7 +44,7 @@ class Post {
   dispose() { this.rt.dispose(); this.mips.forEach(m => m.dispose()); this.quad.geometry.dispose(); this.down.dispose(); this.up.dispose(); this.mix.dispose(); }
 }
 
-/** 全屏染色：edge=边缘脉冲(受击/治疗)，tone=整屏色调(秘境/真身)，veil=换世界时盖住画面的墨幕 */
+/** 全屏染色：edge=边缘脉冲(受击/治疗)，tone=整屏色调(秘境/头一回化形)，veil=换世界时盖住画面的墨幕 */
 class Overlay {
   private m = pass(`varying vec2 vUv; uniform vec4 edge, tone; uniform float t, veil;
     void main(){ vec2 q = ( vUv - .5 ) * 2.; float d = dot( q * q, q * q ); float v = smoothstep( .18, 1.5, d + .06 * sin( q.x * 9. + t * 3. ) * sin( q.y * 7. - t * 2. ) );
@@ -98,7 +99,7 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
   let q: Quality = c.settings.quality.value, lost = false, scale = 1, post: Post | null = null, w = 1, h = 1;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance', stencil: false });
   renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor('#0d1a1c'); renderer.info.autoReset = false; renderer.debug.checkShaderErrors = import.meta.env.DEV;   /* 逐个查着色器报错要停下来等显卡，正式版不查 */
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(c.settings.fov.value, 1, 0.12, 2600), overlay = new Overlay(); camera.position.set(0, 20, 30); camera.lookAt(0, 0, 0);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(c.settings.fov.value, 1, 0.12, 2600), overlay = new Overlay(), glow = new Glow(); scene.add(glow.group); camera.position.set(0, 20, 30); camera.lookAt(0, 0, 0);
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; c.ui?.toast?.('图形设备暂时离线，正在恢复画面…', 'bad'); });
   canvas.addEventListener('webglcontextrestored', () => { lost = false; e.resize(); c.ui?.toast?.('画面已恢复', 'good'); });
@@ -111,7 +112,7 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
   const rehearse = () => {
     if (lost) return; const g = scene.getObjectByName('understudies'), cut: THREE.Object3D[] = [], r = renderer; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; cut.push(o); } }); if (g) g.visible = true;
     r.getDrawingBufferSize(tmp2); const k = r.getPixelRatio(); r.setScissorTest(true); r.setScissor(0, 0, 2 / k, 2 / k); if (post) { post.rt.scissorTest = true; post.rt.scissor.set(0, 0, 2, 2); }
-    try { if (post) post.render(r, scene, camera); else { r.setRenderTarget(null); r.render(scene, camera); } } catch (x) { console.warn('[engine] rehearse', x); }
+    try { glow.draw(r, scene, camera, true); if (post) post.render(r, scene, camera); else { r.setRenderTarget(null); r.render(scene, camera); } } catch (x) { console.warn('[engine] rehearse', x); }
     /* 贴图：藏着没画的(空的粒子批、还没开口的字幕)也先传上去 */ const up = (t: unknown) => { const x = t as THREE.Texture | null; if (x?.isTexture && x.version > 0 && x.image && !(x as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) r.initTexture(x); }; const seen = new Set<THREE.Material>();
     scene.traverse(o => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) if (!seen.has(x)) { seen.add(x); const u = (r.properties.get(x) as { uniforms?: Record<string, THREE.IUniform> }).uniforms; for (const k in u) up(u[k]?.value); } });
     if (g) g.visible = false; for (const o of cut) o.frustumCulled = true; r.setScissorTest(false); if (post) { post.rt.scissorTest = false; post.rt.scissor.set(0, 0, post.rt.width, post.rt.height); } r.setRenderTarget(null); auto.skip(); e.render(0);
@@ -122,8 +123,8 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
     render(dt: number) {
       if (lost) return; adapt(dt); renderer.info.reset(); const t = e.time.value; trauma = Math.max(0, trauma - dt * 1.7); const s = c.settings.shake.value ? trauma * trauma : 0;
       if (s > 1e-4) { p0.copy(camera.position); q0.copy(camera.quaternion); off.set(Math.sin(t * 61) + Math.sin(t * 37.3), Math.sin(t * 53.7 + 1) + Math.sin(t * 41.1), 0).multiplyScalar(0.24 * s).applyQuaternion(camera.quaternion); camera.position.add(off); camera.quaternion.multiply(roll.setFromAxisAngle(Z, Math.sin(t * 47) * 0.035 * s)); }
-      SEE.uSee.value.w = see.on ? 1 : 0;
-      if (overlay.veil > 0.999 && overlay.veilTo) { renderer.setRenderTarget(null); renderer.clear(); } else if (post) post.render(renderer, scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+      const dark = overlay.veil > 0.999 && overlay.veilTo; if (!dark) glow.draw(renderer, scene, camera); SEE.uSee.value.w = see.on ? 1 : 0;
+      if (dark) { renderer.setRenderTarget(null); renderer.clear(); } else if (post) post.render(renderer, scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
       if (s > 1e-4) { camera.position.copy(p0); camera.quaternion.copy(q0); } overlay.render(renderer, dt, t);
     },
     resize() { w = Math.max(1, canvas.clientWidth || innerWidth); h = Math.max(1, canvas.clientHeight || innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); apply(); },
@@ -131,7 +132,7 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
     /** 换世界时的墨幕：盖住后不再绘制场景，装好、着色器编译完再揭开 */
     veil(on: boolean, now = false) { overlay.veilTo = on ? 1 : 0; if (now) overlay.veil = overlay.veilTo; }, get veiled() { return overlay.veil > 0.999; },
     /** 预编译当前场景的着色器（支持并行编译的显卡驱动上不占主线程，最多等 5 秒），再照真场景彩排一帧 */
-    warm() { if (lost) return Promise.resolve(); renderer.setRenderTarget(post ? post.rt : null); let p: Promise<unknown>; try { if (renderer.extensions.has('KHR_parallel_shader_compile')) p = renderer.compileAsync(scene, camera); else { renderer.compile(scene, camera); p = Promise.resolve(); } /* 没有并行编译扩展时两者等价，前者还会往控制台报一条警告 */ } catch (x) { console.warn('[engine] warm', x); p = Promise.resolve(); } renderer.setRenderTarget(null); return Promise.race([p, new Promise(r => setTimeout(r, 5000))]).then(rehearse); },
+    warm() { if (lost) return Promise.resolve(); renderer.setRenderTarget(post ? post.rt : null); const own: [THREE.Mesh, THREE.Material | THREE.Material[]][] = []; scene.traverse(o => { if (o.layers.mask === 1 << GLOW) { own.push([o as THREE.Mesh, (o as THREE.Mesh).material]); (o as unknown as { material?: unknown }).material = undefined; } }); /* 光料只在小画布里用，照主画面的条件编一份是白费 */ let p: Promise<unknown>; try { if (renderer.extensions.has('KHR_parallel_shader_compile')) p = renderer.compileAsync(scene, camera); else { renderer.compile(scene, camera); p = Promise.resolve(); } /* 没有并行编译扩展时两者等价，前者还会往控制台报一条警告 */ } catch (x) { console.warn('[engine] warm', x); p = Promise.resolve(); } for (const [m, x] of own) m.material = x; renderer.setRenderTarget(null); return Promise.race([p, new Promise(r => setTimeout(r, 5000))]).then(rehearse); },
     shake(power: number) { trauma = Math.min(1, trauma + Math.max(0, power) * 0.75); }, tint(color: string | null, amount: number, dur?: number) { overlay.set(color, amount, dur); },
   };
   c.settings.fov.subscribe(v => { camera.fov = v; camera.updateProjectionMatrix(); }); e.setQuality(q); return e;

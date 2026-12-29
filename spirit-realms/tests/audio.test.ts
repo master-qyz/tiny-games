@@ -18,7 +18,7 @@ describe('音频', () => {
     expect([...names].filter(n => !resolve(n))).toEqual([]);
   });
   it('幻技、反应、叫声、动作键名全部可解析', () => {
-    const c = catalog(), keys = [...c.ops.flatMap(o => ELEMENTS.flatMap(e => [0, 1, 2].map(z => `op:${o}:${e}:${z}`))), ...REACTIONS.map(r => 'reaction:' + r.id), ...SPECIES.flatMap(s => ['call', 'idle', 'happy', 'angry', 'hurt', 'die', 'roar'].map(m => `cry:${s.id}:${m}`)), ...ELEMENTS.flatMap(e => ['weapon', 'armor', 'wing', 'relic', 'core'].map(s => `morph:${e}:${s}`).concat('ult:' + e, 'charge:' + e, 'elhit:' + e)), ...Object.values(SPECIAL), ...c.steps.flatMap(s => ['step:' + s, 'stomp:' + s]), ...c.nodes.flatMap(n => ['node:' + n, 'break:' + n])];
+    const c = catalog(), keys = [...c.ops.flatMap(o => ELEMENTS.flatMap(e => [0, 1, 2].map(z => `op:${o}:${e}:${z}`))), ...REACTIONS.map(r => 'reaction:' + r.id), ...SPECIES.flatMap(s => ['call', 'idle', 'happy', 'angry', 'hurt', 'die', 'roar'].map(m => `cry:${s.id}:${m}`)), ...ELEMENTS.flatMap(e => ['weapon', 'armor', 'wing', 'relic', 'core'].map(s => `morph:${e}:${s}`).concat('ult:' + e, 'ultopen:' + e, 'ultland:' + e, 'charge:' + e, 'elhit:' + e)), ...Object.values(SPECIAL), ...c.steps.flatMap(s => ['step:' + s, 'stomp:' + s]), ...c.nodes.flatMap(n => ['node:' + n, 'break:' + n])];
     expect(keys.filter(k => !resolve(k))).toEqual([]);
   });
   it('各界都有主题曲，曲谱小节完整', () => {

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { signal } from '@preact/signals';
 import type { BeastModel, Ctx } from '../../contract';
 import type { ActiveSlot } from '../../../shared/types';
+import { ACTIVE_SLOTS } from '../../../shared/types';
 import type { GearView } from '../../../shared/protocol';
 import type { PlayerSave } from '../../../shared/types';
 import { defaultAvatar } from '../../../shared/avatar';
@@ -91,9 +92,9 @@ export class Title {
   /** 化形演示推进一帧 */
   private play(dt: number) {
     const h = this.hero; if (!h) return; const [hf, hr] = HERO(this.wide), [hx, hz] = this.at(hf, hr); h.root.position.set(hx, this.info.terrain.height(hx, hz), hz); this.clock += dt; const n = Math.floor(this.clock / BEAT), u = this.clock - n * BEAT, [sp, slot, side] = CAST[n % CAST.length], T = this.info.terrain;
-    if (n !== this.act) { this.act = n; this.stage = 'come'; this.guest?.dispose(); this.guest = null; try { const b = this.guest = createBeast(sp), [x, z] = this.at(hf + 0.1, hr + side * (0.8 + 0.35 * this.wide)); b.root.position.set(x, T.height(x, z), z); b.root.rotation.y = YAW + Math.PI + side * 0.5; b.root.scale.setScalar(Math.min(1, 1.3 / b.height)); this.group.add(b.root); } catch { /* 该灵兽模型不可用 */ } showcase.value = { sp, slot, done: false }; }
+    if (n !== this.act) { this.act = n; this.stage = 'come'; for (const q of ACTIVE_SLOTS) h.hold(q, false); this.guest?.dispose(); this.guest = null; try { const b = this.guest = createBeast(sp), [x, z] = this.at(hf + 0.1, hr + side * (0.8 + 0.35 * this.wide)); b.root.position.set(x, T.height(x, z), z); b.root.rotation.y = YAW + Math.PI + side * 0.5; b.root.scale.setScalar(Math.min(1, 1.3 / b.height)); this.group.add(b.root); } catch { /* 该灵兽模型不可用 */ } showcase.value = { sp, slot, done: false }; }
     if (this.stage === 'come' && u >= COME) { this.stage = 'turn'; this.worn = { ...this.worn, [slot]: sp }; h.setGear(this.worn); h.morphIn(slot, getSpecies(sp)?.element ?? 'light', true); }
-    if (this.stage === 'turn' && u >= COME + TURN - 0.5) { this.stage = 'pose'; showcase.value = { sp, slot, done: true }; }
+    if (this.stage === 'turn' && u >= COME + TURN - 0.5) { this.stage = 'pose'; h.hold(slot, true); showcase.value = { sp, slot, done: true }; }
     const g = this.guest; if (g) { const k = u < 0.45 ? u / 0.45 : u > COME ? 1 - (u - COME) / 0.35 : 1; if (k <= 0) { g.dispose(); this.guest = null; } else { g.fade?.(k); if (k < 1) g.flash?.(ELEMENT_INFO[getSpecies(sp)?.element ?? 'light'].soft, 0.12); g.update(dt, { anim: 'idle', speed: 0, t: this.t }); } }
     const p = u - COME - TURN + 0.35, cast = p > 0 && p < 1.1 ? { anim: slot === 'weapon' ? 'slash' : slot === 'armor' ? 'guard' : 'raise', t: p, dur: 1.1 } as const : undefined; h.update(dt, { anim: cast ? 'attack' : 'idle', speed: 0, t: this.t, cast });
   }

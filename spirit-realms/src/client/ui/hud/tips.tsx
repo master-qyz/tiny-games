@@ -12,7 +12,7 @@ import { Ico, Keyed } from '../icons';
 import { beat, chatOpen, discoveries, route, touch } from '../local';
 import { GLYPH, isRune, roleOf, slotColor } from '../panels/spirit/calc';
 import { calm, staging } from './debut';
-import { openIt, use } from './guide';
+import { finer, firsts, openIt, use } from './guide';
 import { getItem } from '../../../shared/data';
 import { quickOn } from './handy';
 import { learnt } from './swipe';
@@ -36,7 +36,9 @@ export const TIPS: Tip[] = [
   { id: 'cold', icon: 'temp', warn: true, when: a => (vit(a)?.temp ?? 20) < 9, text: () => '太冷了，会一直掉血：靠近火堆、喝碗热汤，或换上焰系灵兽。' },
   { id: 'weak', icon: 'flag', when: weak, text: a => `它快没力气了，可以收服：${tk(a) ? '点攻击键旁带百分数的圆键' : '轻点 T '}，契符会自己飞过去。` },
   { id: 'combo', icon: 'party', when: a => !!a.store.loadout.value?.compiled.combo, text: a => `学会了合体技「${a.store.loadout.value?.compiled.combo?.name ?? ''}」：${tk(a) ? '点画着闪电的圆键' : '按 Z '}放出来。` },
-  { id: 'ult', icon: 'flag', when: a => (vit(a)?.ult ?? 0) >= 100 && !!a.store.loadout.value?.compiled.ult, text: a => `真气满了：${tk(a) ? '点右下发光的圆键' : '按 V '}变身成阵眼灵兽。` },
+  { id: 'ult', icon: 'flag', when: a => (vit(a)?.ult ?? 0) >= 100 && !!a.store.loadout.value?.compiled.ult, text: firsts.ult },
+  { id: 'ride', icon: 'dash', when: a => !a.store.realm.value && !!a.store.presets.value[a.store.profile.value?.preset ?? 0]?.core && !!a.store.loadout.value?.slots.includes('core') && calm(a), text: firsts.ride },
+  { id: 'wear', icon: 'bag', when: a => !a.store.realm.value && finer(a) && calm(a), text: firsts.wear },
   { id: 'tired', icon: 'dash', when: a => { const v = vit(a); return !!v && v.maxSt > 0 && v.st / v.maxSt < .06; }, text: a => `体力用光了，跑不动也翻不了：${tk(a) ? '摇杆别推到底' : '松开 Shift '}，歇两秒就回来。` },
   { id: 'full', icon: 'bag', again: 300, when: a => { const b = a.store.realm.value?.bag ?? a.store.bag.value; return b.length > 0 && b.every(Boolean); }, text: a => `行囊满了，再捡会掉在地上：${openIt(a, 'bag')}，丢掉用不着的，或存进箱子。` },
   { id: 'realm', icon: 'gate', when: a => !!a.store.realm.value, text: () => '秘境里捡到的，活着撤出去才算你的。留意上方的时间，撤离点在小地图上。' },
@@ -47,6 +49,8 @@ export const TIPS: Tip[] = [
 /** 亮多久；事情过去也至少亮够 MIN，免得一闪看不清；两条之间隔一会儿 */
 const SHOW = 8000, MIN = 2500, GAP = 4000;
 const said = new Set(getLocal<{ l: string[] }>('hints', { l: [] }).l), last = new Map<string, number>();
+/** 记为说过了 */
+const know = (id: string) => { if (said.has(id)) return; said.add(id); setLocal('hints', { l: [...said] }); };
 /** 该说哪一条：说过的一次性提示、还没到时候的重复提示都跳过 */
 export const pickTip = (a: App, now: number, once: ReadonlySet<string> = said, before: ReadonlyMap<string, number> = last) => TIPS.find(t => (t.again ? now - (before.get(t.id) ?? -1e9) > t.again * 1000 : !once.has(t.id)) && t.when(a));
 /** 横幅亮多久；脱战这么久才弹；开打前没亮够 HELD，回头再弹一次 */
@@ -66,6 +70,7 @@ export function Tips({ app }: { app: App }) {
   const [cur, set] = useState<{ t: Tip; text: string } | null>(null), [nova, setNova] = useState<News | null>(null), at = useRef(-1e9), fought = useRef(-1e9), born = useRef(0), b = beat.value, d = discoveries.value[0], now = performance.now();
   // 界面、大横幅、化形特写当前都让位；不在世界里也不说
   const busy = !app.store.info || !!route.value || staging.value || chatOpen.value || !!d && (touch.value || d.kind !== 'species') || app.store.vit.value?.downed !== undefined, news = due.value;
+  const rode = app.ctl.hud.ride.value.on; useEffect(() => { if (rode) know('ride'); }, [rode]);   // 自己已经骑上去了，就不必再教
   useEffect(() => {
     if (!app.store.info) { born.current = now; if (nova) setNova(null); return; } if (b % 2 === 0 && (news.l.length || nova) && fighting(app)) fought.current = now;
     if (nova) { const on = now - at.current, hit = now - fought.current < 300; if (busy || hit && on > 900 || on > NOVA) { if (!(hit && on < HELD)) told(nova.l); at.current = now; setNova(null); } return; }
@@ -75,7 +80,7 @@ export function Tips({ app }: { app: App }) {
       if (now - fought.current > QUIET) { at.current = now; setNova({ l: news.l, back: news.back, free: idle(app) }); app.audio.ui('discover'); return; }
     }
     const t = pickTip(app, now); if (!t) return;
-    at.current = now; last.set(t.id, now); if (!t.again) { said.add(t.id); setLocal('hints', { l: [...said] }); } set({ t, text: t.text(app) }); app.audio.ui('open');
+    at.current = now; last.set(t.id, now); if (!t.again) know(t.id); set({ t, text: t.text(app) }); app.audio.ui('open');
   }, [b, cur, busy, nova]);
   if (nova && !busy) return <Nova app={app} n={nova} done={() => { told(nova.l); at.current = performance.now(); setNova(null); }} />;
   return cur && !busy ? <button class={cx('tip on', cur.t.warn && 'warn')} onClick={() => { at.current = performance.now(); set(null); }} aria-label="知道了"><i><Ico id={cur.t.icon} size={18} /></i><span><Keyed text={cur.text} /></span></button> : null;

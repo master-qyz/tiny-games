@@ -20,7 +20,7 @@ const CSS = `
 .tl.tl-bm .tl-build{display:grid}.tl.tl-bm .tl-pad{display:none}
 /* 竖屏：收窄到摇杆右侧，免得推摇杆时碰到升降层 */@media(max-width:480px){.tl-build{right:14px;width:max(194px,70vw - 56px);grid-template-columns:repeat(4,1fr);gap:9px 6px}}
 `;
-const PAD: [PressKey, string, number, number, number][] = [['attack', '攻', 26, 26, 78], ['jump', '跃', 24, 122, 54], ['dodge', '闪', 92, 104, 54], ['weapon', '兵', 116, 40, 54], ['wing', '翼', 176, 24, 54], ['relic', '器', 158, 86, 54], ['armor', '甲', 34, 186, 54], ['combo', '合', 94, 168, 48], ['ult', '真', 152, 146, 48], ['interact', '取', 236, 30, 54]];
+const PAD: [PressKey, string, number, number, number][] = [['attack', '攻', 26, 26, 78], ['jump', '跃', 24, 122, 54], ['dodge', '闪', 92, 104, 54], ['weapon', '兵', 116, 40, 54], ['wing', '遁', 176, 24, 54], ['relic', '器', 158, 86, 54], ['armor', '甲', 34, 186, 54], ['combo', '合', 94, 168, 48], ['ult', '变', 152, 146, 48], ['interact', '取', 236, 30, 54], ['ride', '骑', 212, 122, 48]];
 /** 平板屏大、手指不变长：按短边放大触屏界面，手机恒为 1；再大的平板也是同一双手，封顶 1.5，免得键距越拉越远。主界面与摇杆共用(根元素上的 --tk) */
 export const touchScale = (w = innerWidth, h = innerHeight) => Math.round(clamp(Math.min(w, h) / 565, 1, 1.5) * 100) / 100;
 /** 摇杆的让位。平板是握着两侧玩的，拇指落点离角落有一段，往里、往上让；手机横握时拇指就在角上，不让；竖握要让出底下的快捷栏与功能键两排（高见 ui/hud/phone.css 的 --bt） */

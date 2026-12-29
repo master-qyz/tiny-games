@@ -3,6 +3,7 @@ import type { ActiveSlot, BeastInst, ItemStack, Loadout, SpeciesDef } from '../.
 import { ACTIVE_SLOTS } from '../../shared/types';
 import { SPECIES, getItem, getSpecies } from '../../shared/data';
 import { playerBase } from '../../shared/formulas';
+import { armId, tierAt } from '../../shared/wear';
 import { TAU, clamp, hashStr } from '../../shared/math';
 import { compileLoadout } from '../../shared/morph/compile';
 import type { PlayerEnt, RaiderEnt } from '../ents';
@@ -43,12 +44,15 @@ function spawnRaider(w: World, squad: string, lv: number, x: number, z: number):
     hp: base.maxHp, base, stats: cloneStats(base), shield: 0, element: sp?.element, gauges: {}, statuses: [], buffs: [], anim: 'idle', animLock: 0, vx: 0, vy: 0, vz: 0, cds: {}, lastHurt: -99, lastCombat: -99, dmgBy: {},
   });
   const a = brain(u); a.lead = ![...w.units.values()].some(e => e.kind === 'raider' && e !== u && e.squad === squad && e.ai.lead); if (w.tier) { const s = svc.rollLoot(w, w.tier, 0); if (s) u.loot.push(s); }
-  a.gearDrops = () => gearDrops(w, u, rows, w.tier ? 0.08 + w.tier * 0.04 : 0.3); svc.refreshStats(u); return u;
+  a.kit = { insts, lo }; a.gearDrops = () => gearDrops(w, u, rows, w.tier ? 0.08 + w.tier * 0.04 : 0.3); svc.refreshStats(u); return u;
 }
-/** 掉落其幻化灵兽的材料与契符，小概率刻印 */
+/** 手里那把兵器掉出来的机会。八种打造不了的兵器主要从这儿来 */
+export const ARM_DROP = 0.08;
+/** 掉落其幻化灵兽的材料与契符，小概率刻印，偶尔是手里那把兵器 */
 function gearDrops(w: World, u: RaiderEnt, sps: string[], seal: number): ItemStack[] {
   const o: ItemStack[] = []; for (const id of sps) { const q = getSpecies(id)?.drops[0]; if (q && getItem(q.item) && w.rng.chance(0.55)) o.push({ id: q.item, n: w.rng.int(q.n[0], q.n[1]) }); }
-  const t = ['talisman1', 'talisman2', 'talisman3', 'talisman4'][Math.min(3, Math.floor(u.lv / 16))]; if (getItem(t) && w.rng.chance(u.ai.duel ? 1 : 0.45)) o.push({ id: t, n: w.rng.int(1, u.ai.duel ? 4 : 2) }); if (sps.length && w.rng.chance(seal)) o.push({ id: 'seal:' + w.rng.pick(sps), n: 1 }); return o;
+  const t = ['talisman1', 'talisman2', 'talisman3', 'talisman4'][Math.min(3, Math.floor(u.lv / 16))]; if (getItem(t) && w.rng.chance(u.ai.duel ? 1 : 0.45)) o.push({ id: t, n: w.rng.int(1, u.ai.duel ? 4 : 2) }); if (sps.length && w.rng.chance(seal)) o.push({ id: 'seal:' + w.rng.pick(sps), n: 1 });
+  if (w.rng.chance(ARM_DROP)) o.push({ id: armId(u.compiled.basic.type, tierAt(u.lv)), n: 1 }); return o;
 }
 /** 成队刷出 n 人；返回成员 */
 export function spawnSquad(w: World, lv: number, x: number, z: number, n = w.rng.int(2, 3), squad = `R${w.game.nextId()}`): RaiderEnt[] {

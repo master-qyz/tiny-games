@@ -1,9 +1,10 @@
-/** 阵眼为原点。布阵和披挂共用同一组阵位按钮、预演与拖放行为。 */
+/** 坐骑位为原点。布阵和披挂共用同一组阵位按钮、预演与拖放行为。 */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ActiveSlot, BeastInst, Element, LoadoutSlot, RuneSlot } from '../../../../shared/types';
 import { ACTIVE_SLOTS, RUNE_LINKS, RUNE_SLOTS } from '../../../../shared/types';
 import { getSpecies } from '../../../../shared/data';
+import { GAIT_NAME, rideOf } from '../../../../shared/ride';
 import { SLOT_INFO } from '../../../../shared/data/elements';
 import { BeastPic, beastName, Burst, cx, GearPic, Rays } from '../../kit';
 import { Ico } from '../../icons';
@@ -60,7 +61,7 @@ export function Ring({ m, layout, children }: { m: Model; layout: Layout; childr
   useLayoutEffect(() => {
     const el = stage.current!, size = () => {
       const z = Math.min(1, el.clientWidth/g.size[0], el.clientHeight/g.size[1]) || 1;
-      el.style.setProperty('--az', String(z)); el.style.setProperty('--min', (pc ? 18 : 11)/z+'px');
+      el.style.setProperty('--az', String(z)); el.style.setProperty('--min', `calc(max(${pc ? 18 : 12}px, var(--t12, 12px)) / ${z})`);
       el.classList.toggle('tiny', !pc && z < .86);
     };
     const ob = new ResizeObserver(size); ob.observe(el); size(); return () => ob.disconnect();
@@ -90,13 +91,13 @@ function Vacant({ s, open }: { s: LoadoutSlot; open: boolean }) {
 }
 function Card({ s,b,m,pc,pv }: { s: LoadoutSlot; b: BeastInst; m: Model; pc: boolean; pv: boolean }) {
   const d = getSpecies(b.sp)!, skill = isActive(s) && m.next.c.skills[s], key = SLOT_INFO[s].key;
-  const name = skill ? skill.name : s === 'core' ? d.ult.name.replace('真身·','') : ROLE[d.companion.role];
+  const name = skill ? skill.name : s === 'core' ? GAIT_NAME[rideOf(d.id).gait] : ROLE[d.companion.role];
   return <><span class="a-up">{sel.value === s && <Rays count={26} />}
     <span class="a-hd"><Mark s={s} /><b>{beastName(b)}</b>{pv ? <i class="a-tag pv">预演</i> : d.signature === s && <i class="a-tag">本命</i>}</span>
     <span class="a-art">{s === 'core' && <Burst color="white" count={15} />}<BeastPic key={b.sp} sp={b.sp} shiny={b.shiny} size={isActive(s) ? 100 : 156} />
-      {isActive(s) && <><svg viewBox="0 0 24 15" class="tri"><path d="M3 3H21L12 12Z" /></svg><GearPic key={'gear:' + b.sp} defer={pv && !pinned.value} sp={b.sp} slot={s} shiny={b.shiny} size={148} /></>}</span></span>
+      {isActive(s) && <><svg viewBox="0 0 24 15" class="tri"><path d="M3 3H21L12 12Z" /></svg><GearPic key={'gear:' + b.sp} defer={pv && !pinned.value} sp={b.sp} slot={s} shiny={b.shiny} size={148} wear={m.app.store.profile.value?.wear ?? {}} /></>}</span></span>
     <span class="a-pl"><em class={cx(name.length > 4 && 'long')}>{name}</em>{key && <span class="a-kr">{!touch.value && <kbd>{key}</kbd>}
-      {skill ? <><Ico id="clock" /><b>{n1(skill.cd)}</b>{pc && <small>秒</small>}</> : <><small>{pc ? '满气化身' : '满气'}</small><b>{d.ult.dur}</b><small>秒</small></>}</span>}</span></>;
+      {skill ? <><Ico id="clock" /><b>{n1(skill.cd)}</b>{pc && <small>秒</small>}</> : <><small>{pc ? '比疾跑快' : '快'}</small><b>{Math.round((rideOf(d.id).speed - 1) * 100)}%</b></>}</span>}</span></>;
 }
 function Clasp({ s,b,open }: { s: RuneSlot; b?: BeastInst; open: boolean }) {
   const inherited = b?.rune2 && getSpecies(b.rune2), name = b ? getSpecies(b.sp)!.rune.name : open ? '纹' : '未解锁';

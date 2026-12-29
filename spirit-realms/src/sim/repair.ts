@@ -4,6 +4,7 @@ import type { BeastInst, GameSave, ItemStack, PlayerSave } from '../shared/types
 import { BAG_SIZE, HOT_SIZE, MAX_LV, REALM_SAFE_BASE } from '../shared/constants';
 import { getItem } from '../shared/data';
 import { hasTool, learn, toolOf, TOOLS, topTier } from '../shared/kit';
+import { endow, mendWear } from './systems/progress/wear';
 
 type Any = Record<string, any>;
 const isObj = (v: unknown): v is Any => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -43,6 +44,7 @@ function player(s: Any, pid: string): PlayerSave {
   s.buffs = keep(s.buffs, b => isObj(b) && isNum(b.left)); s.stats = nums(s.stats); if (s.marks !== undefined) s.marks = nums(s.marks); if (s.owed !== undefined && !(s.owed = keep(s.owed, stack)).length) delete s.owed;
   if (s.kit !== undefined) { if (!isObj(s.kit)) s.kit = {}; for (const k in s.kit) { const t = TOOLS.find(x => x === k), v = Math.floor(num(s.kit[k], 0, 0, t ? topTier(t) : 0)); if (v) s.kit[k] = v; else delete s.kit[k]; } }
   stow(s as PlayerSave, s.bag); for (let i = 0; i < hot.length; i++) if (hot[i] && toolOf(hot[i] as string)) hot[i] = null;
+  if (s.wear === undefined) endow(s as PlayerSave); else mendWear(s as PlayerSave);
   if (typeof s.world !== 'string') s.world = 'verdant'; if (![s.x, s.z].every(pos)) { s.x = NaN; s.z = 0; } if (!pos(s.y)) s.y = 0; if (s.bed !== undefined && !(Array.isArray(s.bed) && s.bed.length === 3 && s.bed.every(pos))) { delete s.bed; delete s.bedWorld; }
   return s as PlayerSave;
 }

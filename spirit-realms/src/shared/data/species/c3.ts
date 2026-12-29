@@ -67,9 +67,8 @@ const soulcat: SpeciesDef = {
   },
   rune: { id: 'soulcat', name: '摄魂', desc: '幻技伤害的 10% 化作生命回流；以幻技击败敌人时再得一缕魂火，回复生命与灵力。', life: '在野外边采边打不必停下吃药，幻技还会附带显隐，顺路照出暗藏的机关；立于纹柱时，驻守灵兽越干越舒心，灵枢柱效率 +30%、作用量 +10%。', mods: [{ k: 'leech', v: 0.1 }, { k: 'world', mul: 1.1, add: { reveal: 0.4 } }, { k: 'proc', proc: { on: 'kill', icd: 0.8, desc: '魂火回流', ops: [{ op: 'buff', who: 'self', dur: 4, name: '魂火回流', heal: 0.35, stats: { spRegen: 0.5 } }] } }] },
   ult: {
-    name: '真身·九泉灯主', desc: '化作通体幽焰的巨猫，尾端灯火照彻黄泉。左键三爪连抓，每爪都从敌人身上撕下一缕魂来；期间幻技吸血大增，并有一道魂影随你同放。', dur: 13, stats: { atk: 0.28, leech: 0.1, move: 0.25, crit: 0.08 },
+    name: '九泉灯照', desc: '灯火照得敌人惊惧现形，九道魂影追上去吸血。变身期间它的幻技更能吸血，魂影跟着再放一遍。', stats: { atk: 0.28, leech: 0.1, move: 0.25, crit: 0.08 },
     start: [{ op: 'nova', at: 'self', radius: 9, shape: 'lantern', payload: hit(2, { status: [st('fear', 2), st('mark', 8)], world: { light: 3, reveal: 5 } }) }, { op: 'proj', at: 'self', pattern: 'ring', count: 9, speed: 12, radius: 0.5, dist: 24, homing: 0.9, shape: 'soul', payload: hit(0.5, { gauge: 0.4, leech: 0.2 }) }],
-    basic: [{ op: 'melee', reach: 3.8, angle: 1.9, hits: 3, interval: 0.09, shape: 'claw', payload: hit(0.32, { gauge: 0.2, leech: 0.1, world: { reap: 1.2, chop: 0.8 } }) }], basicInterval: 0.5,
     mods: [{ k: 'leech', v: 0.12 }, { k: 'clone', power: 0.35, dur: 3 }],
   },
   attacks: [
@@ -147,10 +146,9 @@ const gravebat: SpeciesDef = {
   },
   rune: { id: 'gravebat', name: '暗袭', desc: '幻技暴击率 +16%、暴击伤害 +35%；闪避后 3 秒内下手更狠，暴击率再 +20%。', life: '下刀精准，采掘、收割、伐木等生活作用提高 20%，并能随手照出暗处之物；立于纹柱时，灵枢柱效率 +45%、作用量 +20%。', mods: [{ k: 'crit', rate: 0.16, dmg: 0.35 }, { k: 'world', mul: 1.2, add: { reveal: 0.3 } }, { k: 'proc', proc: { on: 'dash', icd: 3, desc: '暗袭之势', ops: [{ op: 'buff', who: 'self', dur: 3, id: 'ambush', name: '暗袭之势', stats: { crit: 0.2 } }] } }] },
   ult: {
-    name: '真身·蔽月蝠王', desc: '双翼一展，月光尽没。你化为巨蝠凌空扑咬，每一口都吸饱鲜血；期间幻技必带锋芒，暴击大增，并在命中处唤出蝠影连扑。', dur: 12, stats: { atk: 0.3, crit: 0.18, leech: 0.12, move: 0.3 },
+    name: '蔽月群蝠', desc: '黑雾遮月，敌人目盲心惊，八只蝙蝠绕身撕咬。变身期间它的幻技更容易暴击，命中再扑一个。', stats: { atk: 0.3, crit: 0.18, leech: 0.12, move: 0.3 },
     start: [{ op: 'launch', up: 5, glide: 5 }, { op: 'nova', at: 'self', radius: 8, shape: 'smoke', payload: hit(2, { status: [st('blind', 3), st('fear', 1.2)] }) }, { op: 'orbit', count: 8, radius: 3.4, dur: 10, speed: 7, shape: 'bat', payload: hit(0.08, { gauge: 0.1, leech: 0.1, world: { reap: 0.5 } }) }],
-    basic: [{ op: 'melee', reach: 3.8, angle: 1.7, shape: 'fang', payload: hit(0.72, { gauge: 0.4, leech: 0.1, status: [st('bleed', 4, 1)], world: { reap: 2, chop: 1.5 } }) }], basicInterval: 0.38,
-    mods: [{ k: 'crit', rate: 0.15, dmg: 0.3 }, { k: 'chain', jumps: 1, power: 0.4 }],
+    mods: [{ k: 'crit', rate: 0.15, dmg: 0.2 }, { k: 'chain', jumps: 1, power: 0.35 }],
   },
   attacks: [
     { id: 'bite', name: '倒挂噬咬', range: 6, cd: 3.5, windup: 0.4, tele: { kind: 'line', size: 6, at: 'self' }, ops: [{ op: 'dash', dist: 6, time: 0.28, width: 1, shape: 'fang', payload: hit(0.9, { gauge: 0.4, leech: 0.5, status: [st('bleed', 4, 1)] }) }] },
@@ -229,10 +227,9 @@ const bonewolf: SpeciesDef = {
   },
   rune: { id: 'bonewolf', name: '群猎', desc: '幻技命中时有 30% 几率召来一只幽狼，扑咬附近敌人 5 秒并令其流血。', life: '幽狼会顺路叼回四周掉落；幻技附带吹拢之效，采完一片不必弯腰去捡；立于纹柱时，灵枢柱效率 +30%、作用量 +10%。', mods: [{ k: 'proc', proc: { on: 'hit', chance: 0.3, icd: 1.5, desc: '群猎', ops: [{ op: 'summon', kind: 'beast', species: 'bonewolf', count: 1, dur: 5, interval: 1, reach: 2.6, scale: 0.55, ops: [{ op: 'melee', reach: 2.6, angle: 2, shape: 'fang', payload: hit(0.26, { gauge: 0.2, status: [st('bleed', 3, 1)], world: { gust: 1.5 } }) }] }] } }, { k: 'world', mul: 1.1, add: { gust: 1 } }] },
   ult: {
-    name: '真身·霜月骨狼王', desc: '以寒月为冠的白骨狼王，一嗥而群狼起。左键连撕带扑，冰焰随爪；两只骨狼常伴左右，期间幻技都会附带一层冰霜。', dur: 13, stats: { atk: 0.32, def: 0.15, move: 0.3, companion: 0.4 },
-    start: [{ op: 'nova', at: 'self', radius: 9, element: 'ice', shape: 'moon', payload: hit(2.4, { element: 'ice', gauge: 1.2, status: [st('fear', 1.5), st('slow', 4)], world: { chill: 3 } }) }, { op: 'summon', at: 'self', kind: 'beast', species: 'bonewolf', count: 2, dur: 13, interval: 1, reach: 3, scale: 1, ops: [{ op: 'melee', reach: 3, angle: 2, shape: 'fang', payload: hit(0.3, { gauge: 0.2, status: [st('bleed', 3, 1)], world: { chop: 1, gust: 2 } }) }] }],
-    basic: [{ op: 'melee', reach: 4.2, angle: 2, hits: 2, interval: 0.14, shape: 'claw', payload: hit(0.5, { gauge: 0.3, status: [st('bleed', 4, 1)], world: { chop: 2.5, reap: 1, mine: 1 } }) }], basicInterval: 0.52,
-    mods: [{ k: 'infuse', element: 'ice', gauge: 0.6 }, { k: 'power', mul: 1.12 }],
+    name: '霜月狼嗥', desc: '寒月下一声长嗥，敌人惊退，两只骨狼应声而来。变身期间它的幻技带上冰霜，威力更高。', stats: { atk: 0.32, def: 0.15, move: 0.3, companion: 0.4 },
+    start: [{ op: 'nova', at: 'self', radius: 9, element: 'ice', shape: 'moon', payload: hit(2.4, { element: 'ice', gauge: 1.2, status: [st('fear', 1.5), st('slow', 4)], world: { chill: 3 } }) }, { op: 'summon', at: 'self', kind: 'beast', species: 'bonewolf', count: 2, dur: 15, interval: 1, reach: 3, scale: 1, ops: [{ op: 'melee', reach: 3, angle: 2, shape: 'fang', payload: hit(0.3, { gauge: 0.2, status: [st('bleed', 3, 1)], world: { chop: 1, gust: 2 } }) }] }],
+    mods: [{ k: 'infuse', element: 'ice', gauge: 0.6 }, { k: 'power', mul: 1.2 }],
   },
   attacks: [
     { id: 'lunge', name: '骨牙飞扑', range: 8, cd: 4, windup: 0.5, tele: { kind: 'line', size: 8, at: 'self' }, ops: [{ op: 'dash', dist: 7.5, time: 0.35, width: 1.4, shape: 'wolf', payload: hit(1.1, { gauge: 0.5, status: [st('bleed', 4, 1)] }) }] },

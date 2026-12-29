@@ -9,6 +9,8 @@ import type { EntView } from '../../../../shared/protocol';
 import type { BeastInst, ItemCat, ItemDef, ItemStack, WorkKind } from '../../../../shared/types';
 import { BUILDINGS, getBuilding, getItem, getSpecies, getTech, getTrait, RECIPES, TECHS } from '../../../../shared/data';
 import { ELEMENT_INFO, RARITY_INFO, WORK_INFO } from '../../../../shared/data/elements';
+import { WEAPONS } from '../../../../shared/data/weapons';
+import { describeWear, WEAR_NAME } from '../../../../shared/wear';
 import { BeastPic, beastName, Btn, cx, ItemIcon, ItemTip, rColor, Stats, tipProps } from '../../kit';
 import { Ico } from '../../icons';
 import { beat, touch, vw } from '../../local';
@@ -58,7 +60,7 @@ export function Mats({ list, near, k = 1 }: { list: { id: string; n: number }[];
 export const BoxNote = ({ near }: { near: Near }) => near.chests ? <p class="note"><Ico id="chest" size={15} />{near.blind ? `十二步内有 ${near.blind} 只箱子尚未清点，其中的材料也会一并取用` : '附近箱子里的材料会一并取用'}</p> : null;
 
 // ───── 物品资料 ─────
-export const CAT: Record<ItemCat, string> = { mat: '材料', food: '灵膳', seed: '种子', tool: '工具', talisman: '契符', potion: '丹药', fert: '灵肥', feed: '饲料', seal: '灵纹刻印', key: '信物', loot: '秘宝', special: '奇珍' };
+export const CAT: Record<ItemCat, string> = { mat: '材料', food: '灵膳', seed: '种子', tool: '工具', talisman: '契符', potion: '丹药', fert: '灵肥', feed: '饲料', seal: '灵纹刻印', key: '信物', loot: '秘宝', special: '奇珍', wear: '装备' };
 export const TAG_FEED: Record<string, string> = { grass: '草食', meat: '肉食', fish: '鱼鲜', fruit: '果食', mineral: '矿食', spirit: '灵食' };
 export const STATION: Record<string, { name: string; bld: string }> = Object.fromEntries((['workbench', 'furnace', 'cookpot', 'loom', 'alchemy', 'forge', 'assembler', 'research'] as const).map(k => { const b = BUILDINGS.find(x => x.func.t === 'station' && x.func.kind === k && x.id !== 'campfire')!; return [k, { name: b?.name ?? k, bld: b?.id ?? k }]; }));
 /** 来路：能制作的说明在哪做，其余交给物品自己的描述 */
@@ -74,7 +76,7 @@ export const USE: Record<string, string> = { eat: '服用', plant: '播种', thr
 /** 物品详情的事实行 */
 export function Facts({ d, q }: { d: ItemDef; q?: number }) {
   const f = d.food, l: [string, ComponentChildren][] = []; if (f?.hunger) l.push(['饱食', `+${f.hunger}`]); if (f?.hp) l.push(['生命', `+${f.hp}`]); if (f?.sp) l.push(['灵力', `+${f.sp}`]);
-  if (d.talisman) l.push(['结契倍率', `×${d.talisman.bonus}`]); if (d.feed) l.push(['饲喂', `${TAG_FEED[d.feed.tag] ?? ''} +${d.feed.value}`]); if (d.fert) l.push(['催长', `${Math.round(d.fert.grow * 100) / 100}`], ['品质', `+${Math.round(d.fert.quality * 100) / 100}`]); if (d.learn?.insight) l.push(['悟性', `+${d.learn.insight}`]); if (d.learn?.xp) l.push(['历练', `+${d.learn.xp}`]); if (d.tool) l.push(['器阶', `${d.tool.tier}`], ['挥动', `${d.tool.swing} 秒`]); if (d.value > 0) l.push(['售价', `${d.value} 灵玉`]);
+  if (d.talisman) l.push(['结契倍率', `×${d.talisman.bonus}`]); if (d.feed) l.push(['饲喂', `${TAG_FEED[d.feed.tag] ?? ''} +${d.feed.value}`]); if (d.fert) l.push(['催长', `${Math.round(d.fert.grow * 100) / 100}`], ['品质', `+${Math.round(d.fert.quality * 100) / 100}`]); if (d.learn?.insight) l.push(['悟性', `+${d.learn.insight}`]); if (d.learn?.xp) l.push(['历练', `+${d.learn.xp}`]); if (d.tool) l.push(['器阶', `${d.tool.tier}`], ['挥动', `${d.tool.swing} 秒`]); if (d.wear) l.push([WEAR_NAME[d.wear.slot], d.wear.weapon ? WEAPONS[d.wear.weapon].name : describeWear(d.wear)], ['几级能用', `${d.wear.lv} 级`]); if (d.wear?.weapon) l.push(['加成', describeWear(d.wear)]); if (d.value > 0) l.push(['售价', `${d.value} 灵玉`]);
   return <><dl class="facts">{l.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{f?.buff && <div class="buff"><b>{f.buff.name}</b><span class="mute">{Math.round(f.buff.dur / 6) / 10} 分钟{q && q > 1 ? '（品质越高越持久）' : ''}</span><Stats s={f.buff.stats} /></div>}</>;
 }
 export const rarName = (r?: number) => RARITY_INFO[(r ?? 1) as 1].name;

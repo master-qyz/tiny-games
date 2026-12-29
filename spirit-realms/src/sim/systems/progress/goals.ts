@@ -18,6 +18,7 @@ function current(p: PlayerEnt, g: QuestGoal): number | undefined {
     case 'have': return toolOf(g.item) ? +hasTool(s.kit, g.item) : sum(s.bag, g.item);
     /* 工具有了就不能再做：别处得来的也算交差，否则目标卡死 */ case 'craft': return hasTool(s.kit, g.item) ? goalNeed(g) : undefined;
     case 'equip': { const u = s.presets[s.preset]?.[g.slot]; return u && s.beasts.some(b => b.uid === u) ? 1 : 0; }
+    case 'wear': { const d = getItem(s.wear?.[g.slot] ?? '')?.wear; return d && d.tier >= (g.tier ?? 0) ? 1 : 0; }
     case 'tech': return G.tech.includes(g.id) ? 1 : 0;
     case 'visit': return s.world === g.world || marked(p, 'visit:' + g.world) ? 1 : 0;
     case 'codex': return Object.values(s.codex).filter(c => c.caught > 0).length;
@@ -41,7 +42,7 @@ function total(p: PlayerEnt, g: QuestGoal): number {
   switch (g.t) {
     case 'capture': return g.sp ? m('capture:' + g.sp) : g.element ? Object.entries(s.codex).reduce((n, [sp, c]) => { const d = getSpecies(sp); return n + (d && (d.element === g.element || d.element2 === g.element) ? c.caught : 0); }, 0) : m('capture');
     case 'kill': return m(g.sp ? 'kill:' + g.sp : 'kill'); case 'gather': return m('gather:' + g.item); case 'craft': return m('craft:' + g.item); case 'build': return m('build:' + g.bld);
-    case 'cast': return m('cast:' + g.key); case 'reaction': return m(g.id ? 'reaction:' + g.id : 'reaction'); case 'harvest': return m(g.crop ? 'harvest:' + g.crop : 'harvest'); case 'breed': return m('breed'); case 'station': return m('station');
+    case 'cast': return m('cast:' + g.key); case 'reaction': return m(g.id ? 'reaction:' + g.id : 'reaction'); case 'harvest': return m(g.crop ? 'harvest:' + g.crop : 'harvest'); case 'breed': return m('breed'); case 'station': return m('station'); case 'ride': return m('ride');
     case 'resonance': return g.id ? m('resonance:' + g.id) : s.resonances.length; case 'extract': return extracts(p, g.realm, g.tier ?? 1);
     case 'talk': return m('talk:' + g.npc);
   }
@@ -54,7 +55,7 @@ function history(p: PlayerEnt, g: QuestGoal): number {
   return Math.max(0, total(p, g) - used);
 }
 /** 支线与世界任务接取时也认已有的成果：建好的屋舍、打好的工具、结过的契、成过的共鸣、驻守过的柱子不必拆了重来；采集、交战、收获之类的活计仍从接取时算起 */
-const standing = (p: PlayerEnt, g: QuestGoal): number => ['build', 'capture', 'resonance', 'station', 'breed'].includes(g.t) || (g.t === 'craft' && getItem(g.item)?.cat === 'tool') ? total(p, g) : 0;
+const standing = (p: PlayerEnt, g: QuestGoal): number => ['build', 'capture', 'resonance', 'station', 'breed', 'ride'].includes(g.t) || (g.t === 'craft' && getItem(g.item)?.cat === 'tool') ? total(p, g) : 0;
 const dirty = (p: PlayerEnt) => gameOf(p).dirty(p, 'quests');
 /** 刷新状态型目标与完成标记；返回是否已可提交 */
 function check(p: PlayerEnt, st: QuestState, q: QuestDef): boolean {

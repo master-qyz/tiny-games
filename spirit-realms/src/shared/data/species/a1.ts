@@ -66,10 +66,9 @@ export const A1: SpeciesDef[] = [
     },
     rune: { id: 'mossbun', name: '繁生', desc: '幻技命中后裂出 2 枚青苔种子飞向四周，各造成 35% 威力。', life: '浇水、采伐、收割的落点会多溅出 2 处，且所有幻技都附带少量催熟；立于纹柱时，灵枢柱多连带 1 个目标，效率 +15%。', mods: [{ k: 'split', count: 2, power: 0.35 }, { k: 'world', mul: 1, add: { grow: 6 } }] },
     ult: {
-      name: '真身·广寒玉兔', desc: '化为一人多高的月宫玉兔，抡起玉杵捣地，每一杵都疗愈同伴；期间幻技命中迸出药籽，施放时获得护盾。', dur: 12, stats: { hp: 0.25, healing: 0.3, move: 0.2 },
+      name: '玉杵落月', desc: '跃起砸下一轮月光，伤敌也给同伴回血。变身期间它的幻技命中迸出药籽，施放带护盾。', stats: { hp: 0.25, healing: 0.3, move: 0.2 },
       start: [{ op: 'launch', up: 3 }, { op: 'nova', at: 'self', delay: 1.05, radius: 7, shape: 'moon', payload: hit(2.8, { knock: 3, lift: 1.5, heal: 1.2, world: { grow: 40, till: 2 } }) }],
-      basic: [{ op: 'melee', reach: 3.6, angle: 2.2, shape: 'hammer', payload: hit(0.9, { knock: 1, world: { chop: 2, mine: 2 } }), onHit: [{ op: 'nova', radius: 2, shape: 'leaf', payload: hit(0.15, { heal: 0.12, world: { grow: 5 } }) }] }], basicInterval: 0.55,
-      mods: [{ k: 'split', count: 2, power: 0.3 }, { k: 'guard', shield: 0.35 }],
+      mods: [{ k: 'split', count: 2, power: 0.22 }, { k: 'guard', shield: 0.4 }],
     },
     attacks: [
       { id: 'kick', name: '兔蹬腿', ops: [{ op: 'melee', reach: 2, angle: 1.6, shape: 'fist', payload: hit(1, { knock: 2 }) }], range: 2, cd: 2.2, windup: 0.45, tele: { kind: 'cone', size: 2, angle: 1.6, at: 'self' }, weight: 3 },
@@ -92,43 +91,43 @@ export const A1: SpeciesDef[] = [
     signature: 'weapon',
     forms: {
       weapon: form('leafox', 'weapon', {
-        kind: 'sword', name: '青脉·裁雾剑', desc: '狐尾展成一柄薄如叶脉的长剑，每一次挥动，剑身都会落叶。', stats: { crit: 0.06, harvest: 0.1 },
-        passive: { desc: '暴击时叶脉回弹，一片叶刃追向目标（每 0.8 秒一次）。', procs: [{ on: 'crit', icd: 0.8, desc: '回弹叶刃', ops: [{ op: 'proj', at: 'self', count: 1, speed: 24, radius: 0.35, dist: 18, homing: 8, shape: 'leaf', payload: hit(0.35, { world: { chop: 1, reap: 1 } }) }] }] },
-        skill: { name: '叶刃千旋', desc: '六片叶刃绕身飞旋切割近敌，2.2 秒后朝瞄准方向齐射而出，每片都能贯穿一名敌人。', life: '叶刃环绕时走过之处，灌木应声而断，树木也被一层层削开；齐射可隔空伐木、割草药。',
+        kind: 'sword', name: '青脉·裁雾剑', desc: '狐尾凝成一截翠玉似的光刃，接在你自己的兵器上，刃根嵌一枚金色回纹。', stats: { crit: 0.06, harvest: 0.1 },
+        passive: { desc: '暴击时刃光回弹，一片尾刃追向目标（每 0.8 秒一次）。', procs: [{ on: 'crit', icd: 0.8, desc: '回弹尾刃', ops: [{ op: 'proj', at: 'self', count: 1, speed: 24, radius: 0.35, dist: 18, homing: 8, shape: 'blade', payload: hit(0.35, { world: { chop: 1, reap: 1 } }) }] }] },
+        skill: { name: '尾刃千旋', desc: '六片尾刃绕身飞旋切割近敌，2.2 秒后朝瞄准方向齐射而出，每片都能贯穿一名敌人。', life: '尾刃环绕时走过之处，灌木应声而断，树木也被一层层削开；齐射可隔空伐木、割草药。',
           element: 'wood', tags: ['proj', 'melee'], cd: 8, cost: 18, anim: 'spin',
-          ops: [{ op: 'orbit', count: 6, radius: 2.2, dur: 2.2, speed: 7, shape: 'leaf', payload: hit(0.2, { world: { chop: 1, reap: 1 } }), release: [{ op: 'proj', count: 6, spread: 0.45, speed: 26, radius: 0.35, dist: 24, pierce: 1, shape: 'leaf', payload: hit(0.4, { world: { chop: 1.5, reap: 1.5 } }) }] }] },
-        awaken: [aw('叶刃 +2', { k: 'multi', add: 2 }), aw('叶刃射尽后回旋归鞘，威力 +15%', { k: 'boomerang' }, { k: 'power', mul: 1.15 })],
+          ops: [{ op: 'orbit', count: 6, radius: 2.2, dur: 2.2, speed: 7, shape: 'blade', payload: hit(0.2, { world: { chop: 1, reap: 1 } }), release: [{ op: 'proj', count: 6, spread: 0.45, speed: 26, radius: 0.35, dist: 24, pierce: 1, shape: 'blade', payload: hit(0.4, { world: { chop: 1.5, reap: 1.5 } }) }] }] },
+        awaken: [aw('尾刃 +2', { k: 'multi', add: 2 }), aw('尾刃射尽后回旋归鞘，威力 +15%', { k: 'boomerang' }, { k: 'power', mul: 1.15 })],
       }),
       armor: form('leafox', 'armor', {
-        kind: 'bark', name: '荆叶·藏锋甲', desc: '看着是软塌塌的落叶堆，贴身的一面却排满了倒生的细荆。', stats: { def: 0.08, crit: 0.03, res_wood: 0.1 },
-        passive: { desc: '击败敌人后，散落的叶片重新贴回身上，获得少量护盾。', procs: [{ on: 'kill', icd: 1, desc: '叶落归身', ops: [{ op: 'buff', who: 'self', dur: 6, id: 'leafox_refit', name: '叶落归身', shield: 0.35 }] }] },
-        skill: { name: '荆叶披甲', desc: '震开近敌，披上荆叶甲与一层护盾，持续 9 秒。叶随意动：期间你每施放一次幻技（连同这一次），甲上便抖出五片荆叶各自追刺敌人，旧叶才落，新叶又长回一片护盾。', life: '披甲时连着使浇水、采伐之类的幻技，荆叶同样闻声而动，扑向近旁的草药与熟穗；每采尽一处资源，叶刃还会顺势割开 3 米，一倒便是一片。',
+        kind: 'bark', name: '翠锋·灵狐甲', desc: '一层翠玉似的光甲，胸前是一张狐面。平时隐在衣上，出招才浮出来；变身时背后展开九片刃尾。', stats: { def: 0.08, crit: 0.03, res_wood: 0.1 },
+        passive: { desc: '击败敌人后，散开的光片重新贴回身上，获得少量护盾。', procs: [{ on: 'kill', icd: 1, desc: '流光归甲', ops: [{ op: 'buff', who: 'self', dur: 6, id: 'leafox_refit', name: '流光归甲', shield: 0.35 }] }] },
+        skill: { name: '灵狐披甲', desc: '震开近敌，现出灵狐甲与一层护盾，持续 9 秒。刃随意动：期间你每施放一次幻技（连同这一次），甲上便抖出五片尾刃各自追刺敌人，旧刃才去，又补回一片护盾。', life: '披甲时连着使浇水、采伐之类的幻技，尾刃同样闻声而动，扑向近旁的草药与熟穗；每采尽一处资源，刃光还会顺势割开 3 米，一倒便是一片。',
           element: 'wood', tags: ['guard', 'buff', 'proj', 'life'], cd: 14, cost: 20, anim: 'guard',
           ops: [
-            { op: 'nova', radius: 2.6, shape: 'leaf', payload: hit(0.9, { knock: 1.8, world: { reap: 1.5, chop: 1 } }) },
-            { op: 'buff', who: 'self', dur: 9, id: 'leafox_thorn', name: '荆叶甲', shield: 1.1, stats: { dmgTaken: -0.08 }, procs: [
-              { on: 'cast', icd: 0.4, desc: '荆叶随行', ops: [
-                { op: 'proj', at: 'self', count: 5, spread: 2.2, speed: 22, radius: 0.3, dist: 16, homing: 7, shape: 'leaf', payload: hit(0.3, { gauge: 0.25, world: { reap: 1, chop: 0.6 } }) },
-                { op: 'buff', who: 'self', dur: 5, id: 'leafox_regrow', name: '新叶', shield: 0.3 },
+            { op: 'nova', radius: 2.6, shape: 'blade', payload: hit(0.9, { knock: 1.8, world: { reap: 1.5, chop: 1 } }) },
+            { op: 'buff', who: 'self', dur: 9, id: 'leafox_thorn', name: '灵狐甲', shield: 1.1, stats: { dmgTaken: -0.08 }, procs: [
+              { on: 'cast', icd: 0.4, desc: '尾刃随行', ops: [
+                { op: 'proj', at: 'self', count: 5, spread: 2.2, speed: 22, radius: 0.3, dist: 16, homing: 7, shape: 'blade', payload: hit(0.3, { gauge: 0.25, world: { reap: 1, chop: 0.6 } }) },
+                { op: 'buff', who: 'self', dur: 5, id: 'leafox_regrow', name: '补甲', shield: 0.3 },
               ] },
-              { on: 'harvest', icd: 0.6, desc: '荆叶追割', ops: [{ op: 'nova', radius: 3, shape: 'leaf', payload: hit(0, { gauge: 0, world: { reap: 2, chop: 1.5 } }) }] },
+              { on: 'harvest', icd: 0.6, desc: '尾刃追割', ops: [{ op: 'nova', radius: 3, shape: 'blade', payload: hit(0, { gauge: 0, world: { reap: 2, chop: 1.5 } }) }] },
             ] },
           ] },
-        awaken: [aw('荆叶带倒刺，命中附加流血', { k: 'status', s: st('bleed', 4, 1) }), aw('每轮荆叶 +2，披甲延长 25%', { k: 'multi', add: 2 }, { k: 'dur', mul: 1.25 })],
+        awaken: [aw('尾刃带倒刺，命中附加流血', { k: 'status', s: st('bleed', 4, 1) }), aw('每轮尾刃 +2，披甲延长 25%', { k: 'multi', add: 2 }, { k: 'dur', mul: 1.25 })],
       }),
       wing: form('leafox', 'wing', {
-        kind: 'leaf', name: '乱红·千叶衣', desc: '衣袂由无数青叶缀成，风一急，整个人便像一树叶子般散开。', stats: { move: 0.07, crit: 0.03 },
-        passive: { desc: '闪避后叶影未散，2 秒内暴击率 +12%。', procs: [{ on: 'dash', icd: 1, desc: '叶影', ops: [{ op: 'buff', who: 'self', dur: 2, id: 'leafox_shade', name: '叶影', stats: { crit: 0.12 } }] }] },
-        skill: { name: '飞叶替身', desc: '散作漫天飞叶瞬移 9 米，落点旋起叶风伤敌；原地留下一道叶影引开仇敌，3 秒后炸成八片飞刃。', life: '可一步越过溪涧与断崖，落点生出 1.8 米藤台，能在水面与崖边托住你 12 秒。',
+        kind: 'leaf', name: '踏青·疾狐靴', desc: '翠玉光甲裹住小腿，踝后立着两片小鳍。一步踏出，原地只剩一道狐影。', stats: { move: 0.07, crit: 0.03 },
+        passive: { desc: '闪避后狐影未散，2 秒内暴击率 +12%。', procs: [{ on: 'dash', icd: 1, desc: '狐影', ops: [{ op: 'buff', who: 'self', dur: 2, id: 'leafox_shade', name: '狐影', stats: { crit: 0.12 } }] }] },
+        skill: { name: '飞影替身', desc: '化作一道翠光瞬移 9 米，落点旋起刃风伤敌；原地留下一道狐影引开仇敌，3 秒后炸成八片飞刃。', life: '可一步越过溪涧与断崖，落点生出 1.8 米藤台，能在水面与崖边托住你 12 秒。',
           element: 'wood', tags: ['move', 'terrain', 'summon', 'area'], cd: 9, cost: 18, anim: 'dash',
           ops: [
-            { op: 'special', id: 'decoy', at: 'self', count: 1, dur: 3, shape: 'leaf', ops: [{ op: 'proj', pattern: 'ring', count: 8, speed: 18, radius: 0.35, dist: 7, pierce: 1, shape: 'leaf', payload: hit(0.6, { world: { chop: 1, reap: 1 } }) }] },
-            { op: 'blink', dist: 9, shape: 'leaf', onEnd: [
+            { op: 'special', id: 'decoy', at: 'self', count: 1, dur: 3, shape: 'blade', ops: [{ op: 'proj', pattern: 'ring', count: 8, speed: 18, radius: 0.35, dist: 7, pierce: 1, shape: 'blade', payload: hit(0.6, { world: { chop: 1, reap: 1 } }) }] },
+            { op: 'blink', dist: 9, shape: 'blade', onEnd: [
               { op: 'platform', kind: 'vine', radius: 1.8, dur: 12 },
-              { op: 'nova', radius: 2.8, shape: 'leaf', payload: hit(1.6, { knock: 1, world: { reap: 1.5, chop: 1 } }) },
+              { op: 'nova', radius: 2.8, shape: 'blade', payload: hit(1.6, { knock: 1, world: { reap: 1.5, chop: 1 } }) },
             ] },
           ] },
-        awaken: [aw('瞬移更远，冷却缩短 15%', { k: 'range', mul: 1.25 }, { k: 'cdr', mul: 0.85 }), aw('叶影成双，落点叶风再旋一次', { k: 'multi', add: 1 }, { k: 'echo', times: 1, delay: 0.6, power: 0.4 })],
+        awaken: [aw('瞬移更远，冷却缩短 15%', { k: 'range', mul: 1.25 }, { k: 'cdr', mul: 0.85 }), aw('狐影成双，落点刃风再旋一次', { k: 'multi', add: 1 }, { k: 'echo', times: 1, delay: 0.6, power: 0.4 })],
       }),
       relic: form('leafox', 'relic', {
         kind: 'flute', name: '听狐·卷叶笛', desc: '一片卷起的狐尾叶。会吹的人不多，不过它自己也会哼。', stats: { spi: 0.07, capture: 0.08 },
@@ -144,10 +143,9 @@ export const A1: SpeciesDef[] = [
     },
     rune: { id: 'leafox', name: '多重', desc: '幻技额外产生 2 份投射物、召唤物、陷阱或段数（单份威力略降至 88%）。', life: '浇灌、采掘、收割类幻技多作用 2 处；立于纹柱时，灵枢柱并行目标 +2，效率略降 6%。', mods: [{ k: 'multi', add: 2 }, { k: 'power', mul: 0.88 }] },
     ult: {
-      name: '真身·青岚叶狐', desc: '化为丈许高的青叶狐，每次扑咬都甩出两片尾刃；期间幻技的投射物、召唤物与段数 +2。', dur: 12, stats: { atk: 0.3, move: 0.25, crit: 0.1 },
-      start: [{ op: 'orbit', count: 8, radius: 3.2, dur: 3, speed: 6, shape: 'leaf', payload: hit(0.28, { world: { chop: 2, reap: 2 } }), release: [{ op: 'proj', pattern: 'ring', count: 12, speed: 24, radius: 0.4, dist: 16, pierce: 2, shape: 'leaf', payload: hit(0.8, { world: { chop: 2, reap: 2 } }) }] }],
-      basic: [{ op: 'melee', reach: 3.4, angle: 1.7, shape: 'claw', payload: hit(0.75, { world: { chop: 2, reap: 2 } }) }, { op: 'proj', delay: 0.12, count: 2, spread: 0.35, speed: 25, radius: 0.4, dist: 14, pierce: 1, shape: 'leaf', payload: hit(0.22, { world: { chop: 1, reap: 1 } }) }], basicInterval: 0.5,
-      mods: [{ k: 'multi', add: 2 }],
+      name: '九尾回风', desc: '九片尾刃绕身飞旋，再向四周齐射十二片。变身期间它的幻技多出一份，威力也更高。', stats: { atk: 0.3, move: 0.25, crit: 0.1 },
+      start: [{ op: 'orbit', count: 9, radius: 3.2, dur: 3, speed: 6, shape: 'blade', payload: hit(0.25, { world: { chop: 2, reap: 2 } }), release: [{ op: 'proj', pattern: 'ring', count: 12, speed: 24, radius: 0.4, dist: 16, pierce: 2, shape: 'blade', payload: hit(0.8, { world: { chop: 2, reap: 2 } }) }] }],
+      mods: [{ k: 'multi', add: 1 }, { k: 'power', mul: 1.15 }],
     },
     attacks: [
       { id: 'bite', name: '扑咬', ops: [{ op: 'dash', dist: 3, time: 0.2, width: 1, payload: hit(1, { knock: 0.5 }) }], range: 3.5, cd: 2, windup: 0.4, tele: { kind: 'line', size: 3.5, at: 'self' }, weight: 3 },
@@ -222,10 +220,9 @@ export const A1: SpeciesDef[] = [
     },
     rune: { id: 'galehawk', name: '追风', desc: '幻技会自行追踪敌人，射程 +15%；非投射的幻技自动吸附到最近目标。', life: '采伐、浇灌类幻技不再打空，落点会吸附附近目标；立于纹柱时，灵枢柱效率 +15%、半径 +15%。', mods: [{ k: 'homing', v: 6 }, { k: 'range', mul: 1.15 }] },
     ult: {
-      name: '真身·扶摇岚隼', desc: '化为遮天的巨隼腾空，左键倾泻三枚风翎；期间可一直滑翔，幻技自动追敌并带来疾风加速。', dur: 12, stats: { atk: 0.22, move: 0.4, crit: 0.08, stamina: 0.5 },
-      start: [{ op: 'launch', up: 8, glide: 12, allies: 8 }, { op: 'nova', at: 'self', radius: 7, shape: 'tornado', payload: hit(2.6, { lift: 3, world: { gust: 3, reap: 3 } }) }],
-      basic: [{ op: 'proj', count: 3, spread: 0.3, speed: 34, radius: 0.4, dist: 26, pierce: 2, homing: 3, shape: 'feather', payload: hit(0.34, { gauge: 0.6, world: { reap: 1.5, chop: 1, gust: 1 } }) }], basicInterval: 0.45,
-      mods: [{ k: 'homing', v: 6 }, { k: 'haste', dur: 3, v: 0.2 }],
+      name: '扶摇破空', desc: '脚下炸开龙卷，带着同伴腾空滑翔。变身期间它的幻技自己追敌、穿得更深，放完跑得更快。', stats: { atk: 0.22, move: 0.4, crit: 0.08, stamina: 0.5 },
+      start: [{ op: 'launch', up: 8, glide: 15, allies: 8 }, { op: 'nova', at: 'self', radius: 7, shape: 'tornado', payload: hit(2.6, { lift: 3, world: { gust: 3, reap: 3 } }) }],
+      mods: [{ k: 'homing', v: 6 }, { k: 'pierce', add: 2 }, { k: 'power', mul: 1.15 }, { k: 'haste', dur: 3, v: 0.2 }],
     },
     attacks: [
       { id: 'dive', name: '俯冲', ops: [{ op: 'dash', dist: 9, time: 0.4, width: 1.2, shape: 'bird', payload: hit(1.2, { knock: 1.5 }) }], min: 3, range: 9, cd: 4, windup: 0.6, tele: { kind: 'line', size: 9, at: 'self' }, weight: 3 },

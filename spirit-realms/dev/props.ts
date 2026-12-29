@@ -40,7 +40,10 @@ function house(): E[] {
   o.push(['', { k: 'node', def: 'tree_green', x: -9, z: -4, hpp: 1 }], ['', { k: 'node', def: 'tree_green', x: 11, z: -4, hpp: 1 }], ['', { k: 'node', def: 'rock_wind', x: 9, z: 7, hpp: 1 }], ['', { k: 'node', def: 'tree_ancient', x: -2, z: -11, hpp: 1 }]); return o;
 }
 
-if (set === 'icons' || set === 'el' || set === 'shapes') {
+if (set === 'wear') {   // 装备图标：行=外形，列=九代
+  const el = document.getElementById('icons')!; el.style.display = 'grid'; const TC = ['a87a48 b9d487', 'd9743a ffc08a', '6f7f92 d5dde6', 'c23d22 ffb347', '7fb4d8 eefaff', 'e0b64c dff3ff', '3f3768 9f8cf0', '6fc7b8 f2e2a8', '8a4fd0 ffd9f4'].map(x => x.split(' ').map(c => '#' + c)), W = ICON_SHAPES.filter(x => x.startsWith('arm_') || ['hat', 'coat', 'boot', 'cuff'].includes(x)), s = num('s', 60);
+  el.style.gridTemplateColumns = `repeat(${W.length},1fr)`; el.innerHTML = TC.map((c, t) => W.map(x => `<img width=${s} height=${s} src="${shapeIcon(x, c[0], c[1], q.get('rar') ? [1, 1, 2, 2, 3, 3, 4, 4, 5][t] : 1, t)}">`).join('')).join(''); (window as any).ready = true;
+} else if (set === 'icons' || set === 'el' || set === 'shapes') {
   const el = document.getElementById('icons')!; el.style.display = 'flex'; const seen = new Set<string>(), L: [string, string][] = set === 'shapes' ? ICON_SHAPES.slice(num('from', 0), num('from', 0) + num('n', 99)).map(x => [x, shapeIcon(x, '#' + (q.get('c1') ?? 'd8853a'), '#' + (q.get('c2') ?? 'ffd98a'), num('rar', 1))]) : set === 'el' ? ELEMENTS.map(e => [e, elementIcon(e)]) : ITEMS.filter(i => q.get('all') === '1' || (!seen.has(i.icon.shape) && !!seen.add(i.icon.shape))).slice(num('from', 0), num('from', 0) + num('n', 60)).map(i => [i.name + ' ' + i.icon.shape, itemIcon(i.id)]); const s = num('s', set === 'el' ? 120 : 64);
   el.innerHTML = L.map(([n, u]) => `<div style="width:${s + 14}px"><img src="${u}" width="${s}" height="${s}"><br>${n}</div>`).join(''); (window as any).ready = true;
 } else start();

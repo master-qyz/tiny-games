@@ -11,7 +11,7 @@ import { SideTab, Btn, inkTint, BeastPic, cx, FamTag, ItemIcon, ItemTip, RarTag,
 import { GLYPH } from './calc';
 import { ALL, chosen, focus, hasEl, Owned, Spread, type Codex } from './codex-core';
 import { Elements } from './filter';
-import { Hero, Els, FormRow, haunts, Memo, Pasture, RuneCard, Works } from './info';
+import { Hero, Els, FormRow, haunts, Memo, Pasture, RideCard, RuneCard, UltCard, Works } from './info';
 import { BeastStage } from './stage';
 import { Head, Seal } from './shell';
 
@@ -59,6 +59,7 @@ function Page({ c, d }: { c: Codex; d: SpeciesDef }) {
       {l.length > 0 && <><Head right={`${l.length} 只`}>囊中</Head><Owned c={c} l={l} none="" /></>}
       <Head>{got ? '出没' : '如何结契'}</Head><div class="c-how">{!got && <p>{d.capture.hint}</p>}<p class="mute">{at.map(a => a.text).join('；')}。{d.boss ? '' : TEMPER[d.temper] + '。'}</p>{breed && <p class="mute">繁育时偶有所得：“{breed.hint}”</p>}</div>
       <Head right={`亲历 ${F.length} / 4`}>四种幻化</Head><div class="i-forms">{ACTIVE_SLOTS.map(s => <FormRow key={s} d={d} slot={s} open={open === s} toggle={() => setOpen(open === s ? '' : s)} done={F.includes(s)} />)}</div>
+      <Head>变身</Head><UltCard d={d} /><Head>坐骑</Head><RideCard d={d} />
       <Head>灵纹</Head><RuneCard r={d.rune} el={d.element} ><button class="f-lnk" onClick={() => focus('rune', d.id)}>详解</button></RuneCard>
       <Head>营生</Head><Works d={d} />{!d.boss && <Pasture d={d} />}
       {bonds.length > 0 && <><Head>羁绊</Head><div class="c-links">{bonds.map(r => { const k = c.res.has(r.id); return <button key={r.id} onClick={() => focus('bond', r.id)}><span class="f-pair">{r.need.species!.map(x => <BeastPic key={x} sp={x} size={30} dim={!c.seen(x)} />)}</span><b>{r.name}</b>{!k && <small>未唤醒</small>}</button>; })}</div></>}

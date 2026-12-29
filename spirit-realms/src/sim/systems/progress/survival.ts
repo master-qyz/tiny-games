@@ -23,8 +23,8 @@ const wear = (w: World, p: PlayerEnt, n: number) => { const t = p.lastHurt; svc.
 
 export function tickSurvival(w: World, p: PlayerEnt, dt: number) {
   if (!alive(p)) return; const s = p.save, v = priv(p), m = p.stats.mods, moving = w.time - lastMoved(w, p) < 0.3;
-  // 体力：疾跑/滑翔/游泳消耗（闪避与恢复由战斗引擎处理）
-  const cost = !moving ? 0 : p.moveAnim === 'run' ? 8 : p.moveAnim === 'glide' ? 3 : p.moveAnim === 'swim' ? 3 : 0;
+  // 体力：疾跑/滑翔/游泳消耗，骑着不耗（闪避与恢复由战斗引擎处理）
+  const cost = !moving || p.ride ? 0 : p.moveAnim === 'run' ? 8 : p.moveAnim === 'glide' ? 3 : p.moveAnim === 'swim' ? 3 : 0;
   if (cost) p.stamina = Math.max(0, p.stamina - cost * dt); if (p.stamina <= 0) v.exhausted = true; else if (p.stamina > 15) v.exhausted = false;
   if (s.buffs.length) { for (const b of s.buffs) b.left -= dt; if (s.buffs.some(b => b.left <= 0)) { s.buffs = s.buffs.filter(b => b.left > 0); svc.refreshStats(p); } }   // 料理/丹药增益存于 save.buffs，面板由引擎计入
   if (w.game.tickN % 20 !== p.id % 20) return;
@@ -43,7 +43,7 @@ export function tickSurvival(w: World, p: PlayerEnt, dt: number) {
     if (p.hp > p.stats.maxHp * STARVE_FLOOR) wear(w, p, Math.min(p.stats.maxHp * 0.006, p.hp - p.stats.maxHp * STARVE_FLOOR));
   } else if (s.hunger < 20 && every(p, 'hungerWarn', 120)) svc.toast(p, '有些饿了，料理能带来增益', 'info');
   // 熔岩与胃酸
-  const b = w.terrain.biome(p.x, p.z); if ((b === 'lava' || (b === 'swamp' && w.def.id === 'maw')) && p.y < w.terrain.height(p.x, p.z) + 0.5) { svc.hurt(w, p, p.stats.maxHp * 0.08 * (1 - Math.min(0.8, Math.max(0, (m.heatRes ?? 0) / 50))), { el: b === 'lava' ? 'fire' : 'wood', trueDmg: true }); if (every(p, 'lava', 8)) svc.toast(p, b === 'lava' ? '脚下是熔岩！' : '胃酸正在腐蚀你！', 'bad'); }
+  const b = w.terrain.biome(p.x, p.z); if ((b === 'lava' || (b === 'swamp' && w.def.id === 'maw')) && p.y < w.terrain.height(p.x, p.z) + 0.7) { svc.hurt(w, p, p.stats.maxHp * 0.08 * (1 - Math.min(0.8, Math.max(0, (m.heatRes ?? 0) / 50))), { el: b === 'lava' ? 'fire' : 'wood', trueDmg: true }); if (every(p, 'lava', 8)) svc.toast(p, b === 'lava' ? '脚下是熔岩！' : '胃酸正在腐蚀你！', 'bad'); }
   // 脱战回血：饱食越足越快，就寝时加倍
   if (off <= 0 && s.hunger > 10 && p.hp > 0 && p.hp < p.stats.maxHp && w.time - Math.max(p.lastCombat, p.lastHurt) > REST_AFTER) p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.maxHp * (s.hunger > 60 ? 0.02 : 0.012) * (v.sleeping ? 3 : 1) * Math.max(0, 1 + (m.healing ?? 0)));
 }

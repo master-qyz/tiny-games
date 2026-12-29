@@ -19,12 +19,13 @@ import { Ring, type Layout } from './spirit/ring';
 import { Roster } from './spirit/roster';
 import { Guide } from './spirit/guide';
 import { fresh, look, shown } from '../hud/unlock';
+import { WearPop } from './live/wear';
 import './array.css';
 
 type P = { app: App; data?: { slot?: LoadoutSlot; /** 停到 slot 之余直接亮出可放的灵兽 */ pick?: boolean; uid?: string; /** 由图鉴点名的一组灵兽 */ focus?: { name: string; uids: string[] } }; id?: number; close: () => void };
 const NONE: Loadout = {};
 export function ArrayPanel({ app, data, close }: P) {
-  const s = app.store, prof = s.profile.value, beasts = s.beasts.value, i = prof?.preset ?? 0, lo = s.presets.value[i] ?? NONE, slots = s.loadout.value?.slots ?? ['weapon', 'f1'], lv = prof?.lv ?? 1, tech = s.progress.value.tech, realm = !!s.realm.value, [adv, setAdv] = useState(false);
+  const s = app.store, prof = s.profile.value, beasts = s.beasts.value, i = prof?.preset ?? 0, lo = s.presets.value[i] ?? NONE, slots = s.loadout.value?.slots ?? ['weapon', 'f1'], lv = prof?.lv ?? 1, tech = s.progress.value.tech, realm = !!s.realm.value, [adv, setAdv] = useState(false), [arms, setArms] = useState(false);
   useLayoutEffect(() => {
     if (!slots.includes(sel.value)) sel.value = 'weapon';
     if (data?.focus) focusBeasts(data.focus);
@@ -42,8 +43,8 @@ export function ArrayPanel({ app, data, close }: P) {
   }, []);
   const by = useMemo(() => new Map(beasts.map(b => [b.uid, b])), [beasts]), dg = drag.value, h = pinned.value ?? hover.value, t = dg ? (dg.over && slots.includes(dg.over) ? { slot: dg.over, uid: dg.uid } : null) : h && slots.includes(sel.value) ? { slot: sel.value, uid: h } : null;
   const b0 = t && by.get(t.uid), plan = t && b0 && lo[t.slot] !== t.uid && !unfit(b0) ? t : null, nlo = useMemo(() => plan ? placeIn(lo, plan.slot, plan.uid) : lo, [lo, plan?.slot, plan?.uid]);
-  const now = useMemo(() => sheetOf(beasts, lo, lv, tech, prof?.stats), [beasts, lo, lv, tech, prof?.stats]), next = useMemo(() => nlo === lo ? now : sheetOf(beasts, nlo, lv, tech, prof?.stats), [now, nlo]);
-  const m: Model = { app, beasts, by, lo, slots, lv, used: new Set(Object.values(lo)), now, plan, nlo, next, realm, equip: (slot, uid) => { if (equip(app, m, slot, uid)) choose(slot); } };
+  const now = useMemo(() => sheetOf(beasts, lo, lv, tech, prof?.stats, prof?.wear), [beasts, lo, lv, tech, prof?.stats, prof?.wear]), next = useMemo(() => nlo === lo ? now : sheetOf(beasts, nlo, lv, tech, prof?.stats, prof?.wear), [now, nlo]);
+  const m: Model = { app, beasts, by, lo, slots, lv, used: new Set(Object.values(lo)), now, plan, nlo, next, realm, rearm: () => setArms(true), equip: (slot, uid) => { if (equip(app, m, slot, uid)) choose(slot); } };
   const clear = () => confirmAsk(`卸下阵谱「${presetName(i)}」中的全部灵兽？`, () => { for (const k of LOADOUT_SLOTS) if (lo[k]) app.send({ c: 'loadout', slot: k, uid: null }); choose(sel.value); app.audio.ui('click'); }, '全部卸下'), any = Object.keys(lo).length > 0;
   const layout: Layout = compact.value || vw.value < vh.value ? (vw.value < vh.value ? 'port' : 'land') : 'pc', pc = layout === 'pc';
   const pick = page.value === 'pick', drawer = overlay.value, list = page.value === 'list', roster = pc || (!drawer && (list || pick));
@@ -70,7 +71,7 @@ export function ArrayPanel({ app, data, close }: P) {
   const open = slots.includes(sel.value), occupied = !!lo[sel.value], nav = <SpiritNav app={app} page="array" />;
   const tools = <div class="a-tools"><button onClick={() => { cancel(); setAdv(true); }} disabled={!beasts.length}>推荐搭配</button><button onClick={clear} disabled={!any}>全部卸下</button>{!pc && toggle}</div>;
   const cta = <button class="go" onClick={put} disabled={!plan}>{pc && <Ico id="check" />}放入</button>;
-  return <section class={cx('p-array', layout, !pc && 'narrow', pick && 'picking')} role="dialog" aria-label="灵阵" style={{ zoom, '--tap': 41/zoom+'px' }}>
+  return <><section class={cx('p-array', layout, !pc && 'narrow', pick && 'picking')} role="dialog" aria-label="灵阵" style={{ zoom, '--tap': 41/zoom+'px', '--t12': 12/zoom+'px', '--t13': 13/zoom+'px' }}>
     {pc && <><div class="a-left" />{head}{tabs}{nav}{toggle}<Guide m={m} /></>}
     {layout === 'port' && <div class="a-top">{head}{tabs}</div>}
     <Ring m={m} layout={layout}>{view.value === 'wear' && <Wear m={m} />}</Ring>
@@ -88,7 +89,7 @@ export function ArrayPanel({ app, data, close }: P) {
     {pc && <Foot m={m} />}
     {drawer && <Summary m={m} pc={pc} />}{adv && <AdviceSheet m={m} close={() => setAdv(false)} />}
     {dg && by.has(dg.uid) && <Ghost b={by.get(dg.uid)!} zoom={zoom} />}
-  </section>;
+  </section>{arms && <WearPop app={app} slot="hand" close={() => setArms(false)} />}</>;
 }
 function Ghost({ b,zoom }: { b: BeastInst; zoom: number }) {
   const { x,y } = pointer.value;
@@ -103,8 +104,8 @@ function Presets({ app, i, change }: { app: App; i: number; change: (k: number) 
       onClick={() => k === i ? promptAsk('为这套阵谱取个名字（至多四字）', presetName(k), v => renamePreset(k,v),4) : change(k)}>
       <span>{presetName(k)}</span><b>{Object.keys(l[k] ?? {}).length}</b></button>)}</div></div>;
 }
-/** 披挂：把整套幻化穿在身上看 */
+/** 披挂：看变身时整套披上的样子，兵器衣装照身上的 */
 function Wear({ m }: { m: Model }) {
-  const p = m.app.store.profile.value, sp = (s: LoadoutSlot) => m.nlo[s] ? m.by.get(m.nlo[s]!) : undefined, gear = useMemo<GearView>(() => { const g: GearView = {}; for (const s of [...ACTIVE_SLOTS, 'core'] as const) { const b = sp(s); if (b) g[s] = b.sp; } const sh = (['weapon', 'armor', 'wing', 'relic'] as const).filter(s => sp(s)?.shiny).map(s => s === 'wing' ? 'y' : s[0]).join(''); if (sh) g.shiny = sh; return g; }, [m.nlo, m.by]);
-  return p ? <HumanStage turn={0} look={p.look} gear={gear} class="man" /> : null;
+  const p = m.app.store.profile.value, sp = (s: LoadoutSlot) => m.nlo[s] ? m.by.get(m.nlo[s]!) : undefined, gear = useMemo<GearView>(() => { const g: GearView = {}; if (p?.wear) g.wear = p.wear; for (const s of ACTIVE_SLOTS) { const b = sp(s); if (b) g[s] = b.sp; } const sh = (['weapon', 'armor', 'wing', 'relic'] as const).filter(s => sp(s)?.shiny).map(s => s === 'wing' ? 'y' : s[0]).join(''); if (sh) g.shiny = sh; return g; }, [m.nlo, m.by, p?.wear]);
+  return p ? <HumanStage turn={0} look={p.look} gear={gear} morph={m.next.c.ult?.lead ?? Object.values(gear).find(x => typeof x === 'string')} class="man" /> : null;
 }

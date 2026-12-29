@@ -4,6 +4,8 @@ import type { Blueprint, MoteKind, MoteSpec } from './mesh';
 import { col } from './mesh';
 import '../../world/shading';   // 先装好全局受光与雾的改写，下面再在其上改
 import type { Skel } from '../human/rig';
+import { beamMesh } from '../../glow';
+import { fuse, ghostMat, ghostU, type GhostMat, type GhostPal, type GhostU } from './ghost';
 import { SUIT_BONES } from '../human/old';
 import { TAU } from '../../../../shared/math';
 
@@ -11,7 +13,7 @@ import { TAU } from '../../../../shared/math';
 export const T = { value: 0 };
 export const tick = () => { T.value = (performance.now() / 1000) % 3600; };
 const ViewH = { value: 540 };
-export interface MatU { uGlow: { value: number }; uFlash: { value: THREE.Vector4 }; uTint: { value: THREE.Vector4 }; uDis: { value: number }; uEdge: { value: THREE.Color }; uFade: { value: number }; uFace: { value: THREE.Texture | null }; uFrame: { value: THREE.Vector2 }; uRim: { value: number }; uHide: { value: number } }
+export interface MatU { uGlow: { value: number }; uFlash: { value: THREE.Vector4 }; uTint: { value: THREE.Vector4 }; uDis: { value: number }; uEdge: { value: THREE.Color }; uFade: { value: number }; uFace: { value: THREE.Texture | null }; uFrame: { value: THREE.Vector2 }; uRim: { value: number }; uHide: { value: number }; /** 身上灵甲照过来的光：xyz 光色 w 强弱 */ uAura?: { value: THREE.Vector4 }; /** 胸背罩着灵甲几成：罩着时衣服上的徽记隐去 */ uClad?: { value: number } }
 export type SpiritMat = THREE.MeshLambertMaterial & { u: MatU };
 const RAMP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL', 'dotNL = mix( dotNL, smoothstep( 0.02, 0.5, dotNL ) * 0.82 + 0.1 * dotNL, 0.75 );\n\tvec3 irradiance = dotNL');
 /**
@@ -123,8 +125,8 @@ export function motes(specs: MoteSpec[], glow = '#fff', main = '#fff'): Motes | 
 const I4 = new THREE.Matrix4();
 /** 蓝图实例：根节点 + 骨骼 + 网格 + 粒子。几何体由蓝图缓存共享，材质独立 */
 export class Inst {
-  root = new THREE.Group(); bones: THREE.Bone[] = []; map = new Map<string, THREE.Bone>(); mats: SpiritMat[] = []; pts: Motes | null = null; rest: { p: THREE.Vector3; q: THREE.Quaternion }[] = []; meshes: THREE.Mesh[] = []; human?: Skel; private sk: THREE.Skeleton | null = null;
-  constructor(public bp: Blueprint, o: { glow?: string; main?: string; skel?: Skel; face?: THREE.Texture; radius?: number; noMotes?: boolean } = {}) {
+  root = new THREE.Group(); bones: THREE.Bone[] = []; map = new Map<string, THREE.Bone>(); mats: (SpiritMat | GhostMat)[] = []; /** 灵体那部分的参数(刃或整件) */ soul: GhostU | null = null; pts: Motes | null = null; rest: { p: THREE.Vector3; q: THREE.Quaternion }[] = []; meshes: THREE.Mesh[] = []; human?: Skel; private sk: THREE.Skeleton | null = null; private beam: THREE.Mesh | null = null; private line: THREE.Mesh | null = null; private lined = true;
+  constructor(public bp: Blueprint, o: { glow?: string; main?: string; skel?: Skel; face?: THREE.Texture; radius?: number; noMotes?: boolean; /** 整件画成灵体 */ ghost?: GhostPal; /** 刃的配色(蓝图里有灵体部分时) */ soul?: GhostPal; /** 铭文一格多大 */ glyph?: number; /** 穿在人身上：灵体部分另备一份光料 */ worn?: boolean } = {}) {
     this.human = o.skel; const n0 = o.skel?.bones.length ?? 0, suit = !!o.skel && bp.bones[0] === SUIT_BONES[0], all: THREE.Bone[] = o.skel ? [...o.skel.bones] : [];
     if (bp.bones.length > Math.max(1, n0)) {   // 自有骨骼；穿在人身上时，附加骨骼(眼睛/齿轮/挂饰)挂到人体骨架下
       bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name;
@@ -138,11 +140,20 @@ export class Inst {
       this.sk = new THREE.Skeleton(all, bp.bones.map((b, i) => suit && i < n0 ? o.skel!.suit.boneInverses[i].clone() : b.m.clone().invert()));
     }
     const S = this.sk ?? (suit ? o.skel!.suit : o.skel?.skeleton);
-    for (const k of ['solid', 'glass'] as const) { const g = bp[k]; if (!g) continue; const m = spiritMat({ glass: k === 'glass', face: k === 'solid' ? o.face : undefined }); this.mats.push(m); let me: THREE.Mesh; if (S) { const s = new THREE.SkinnedMesh(g, m); s.bind(S, I4); const b = g.boundingSphere!; s.boundingSphere = new THREE.Sphere(b.center.clone(), o.radius ?? b.radius * 1.6 + 0.3); me = s; } else me = new THREE.Mesh(g, m); me.castShadow = k === 'solid'; me.receiveShadow = k === 'solid'; if (k === 'glass') me.renderOrder = 2; this.meshes.push(me); this.root.add(me); }
+    const mesh = (g: THREE.BufferGeometry, m: SpiritMat | GhostMat, solid: boolean, order: number) => { let me: THREE.Mesh; if (S) { const s = new THREE.SkinnedMesh(g, m); s.bind(S, I4); const b = g.boundingSphere!; s.boundingSphere = new THREE.Sphere(b.center.clone(), o.radius ?? b.radius * 1.6 + 0.3); me = s; } else me = new THREE.Mesh(g, m); me.castShadow = me.receiveShadow = solid; if (order) me.renderOrder = order; this.meshes.push(me); this.mats.push(m); this.root.add(me); };
+    let lit: 'front' | 'blade' | '' = ''; if (o.ghost) { const g = bp.ghost ??= fuse([bp.solid, bp.glass, bp.soul]) ?? undefined; if (g) { const u = this.soul = ghostU(o.ghost, o.glyph ?? 0); mesh(g, ghostMat(u, 'depth'), false, 2); mesh(g, ghostMat(u, 'line'), false, 2.005); this.line = this.meshes[1]; mesh(g, ghostMat(u, 'front'), false, 2.01); lit = 'front'; } }
+    else { for (const k of ['solid', 'glass'] as const) { const g = bp[k]; if (g) mesh(g, spiritMat({ glass: k === 'glass', face: k === 'solid' ? o.face : undefined }), k === 'solid', k === 'glass' ? 2 : 0); } if (bp.soul) mesh(bp.soul, ghostMat(this.soul = ghostU(o.soul ?? { beam: '#8cf' }), 'blade'), false, 2); if (bp.soul) lit = 'blade'; }
+    if (o.worn && lit) { const m = ghostMat(this.soul!, lit, true); this.beam = beamMesh(this.meshes[this.meshes.length - 1], m); this.beam.visible = false; this.mats.push(m); this.root.add(this.beam); }
     if (!o.noMotes && bp.motes.length) { this.pts = motes(bp.motes, o.glow, o.main); if (this.pts) this.root.add(this.pts); }
   }
+  /** 会画出来的网格，连光料一起 */
+  lights() { return this.beam ? [...this.meshes, this.beam] : this.meshes; }
+  /** 整件灵体外面那道轮廓线画不画：低画质、远处省掉 */
+  outline(on: boolean) { this.lined = on; if (this.line) this.line.visible = on && this.meshes[0].visible; }
+  /** 灵体部分往外发多强的光：0 不发 */
+  shine(e: number) { if (this.beam) { this.soul!.uE.value = e; this.beam.visible = e > 0; } }
   b(name: string) { return this.map.get(name); }
   each(f: (u: MatU) => void) { for (const m of this.mats) f(m.u); }
-  dissolve(k: number, edge?: THREE.Color) { for (const m of this.mats) { m.u.uDis.value = k; if (edge) m.u.uEdge.value.copy(edge); } for (const m of this.meshes) m.visible = k < 0.99; if (this.pts) this.pts.uK.value = 1 - Math.min(1, k * 1.4); }
+  dissolve(k: number, edge?: THREE.Color) { for (const m of this.mats) { m.u.uDis.value = k; if (edge) m.u.uEdge.value.copy(edge); } for (const m of this.meshes) m.visible = k < 0.99 && (m !== this.line || this.lined); if (this.beam) this.beam.visible = k < 0.99 && this.soul!.uE.value > 0; if (this.pts) this.pts.uK.value = 1 - Math.min(1, k * 1.4); }
   dispose() { this.root.removeFromParent(); if (this.human) for (const b of this.bones) b.removeFromParent(); for (const m of this.mats) m.dispose(); this.sk?.dispose(); this.pts?.free(); }
 }

@@ -69,7 +69,7 @@
 .pc .d-hero .portrait:first-of-type{left:154px;top:18px}.pc .d-hero .portrait:last-child{left:32px;bottom:14px;width:112px!important;height:112px!important}.pc .d-hero .portrait:only-of-type{left:auto;top:auto;bottom:auto;width:270px!important;height:270px!important}
 .d-hero>svg:not(.deco){width:1em;height:1em}
 .d-top h3{font:400 42px/1.12 var(--title)}.d-who{color:#38346a;font:400 24px/1 var(--label);gap:10px;margin-top:6px}.d-who b{font:800 25px/1 var(--digits)}
-.d-who button:hover{text-decoration:underline}.d-sub{font-size:.95em}
+.d-who button:hover{text-decoration:underline}.d-sub{font-size:max(var(--t13,13px),.95em)}
 .p-array .d-card,.p-array .d-body>.d-use{background:white;border-radius:var(--curve);padding:18px 20px;color:#2b2850;font-weight:600}
 .d-card h4{font:400 24px/1 var(--label);margin-bottom:12px;color:#4b4775}
 .d-skill{flex-wrap:wrap}.d-skill h3{white-space:nowrap}.pc .d-skill.long{gap:8px}.pc .d-skill.long h3{font-size:27px}
@@ -137,7 +137,7 @@
 .narrow .d-who button,.narrow .d-lines button,.narrow .d-et{position:relative}.narrow :is(.d-who,.d-lines) button:after{content:'';position:absolute;min-height:40px;min-width:40px;inset:50% auto auto 50%;translate:-50% -50%;width:100%}
 .narrow .d-et{min-height:40px}.narrow .d-card,.narrow .d-body>.d-use{padding:7px 10px}.narrow .d-use{gap:3px 6px;line-height:1.42}.land .d-use{line-height:1.36}
 .narrow .d-card h4{display:none}.narrow .d-skill{gap:9px;margin-bottom:4px!important}.narrow .d-skill h3{font-size:18px}.narrow .d-skill.long h3{font-size:16px}.narrow .d-skill span,.narrow .d-skill kbd{font-size:15px}.narrow .d-lines{gap:4px}.narrow .d-lines li{gap:6px}.narrow .d-lines li:has(button){min-height:40px}
-.narrow .d-body .d-figs{grid-template-columns:repeat(3,1fr)}.narrow .d-figs .f-delta s{font-size:11px}
+.narrow .d-body .d-figs{grid-template-columns:repeat(3,1fr)}.narrow .d-figs .f-delta s{font-size:12px}
 .narrow .a-lh{font-size:18px;height:40px;gap:7px}.narrow .a-lh b{font-size:16px}.narrow .a-lh .a-mark{width:26px;height:26px;font-size:18px}
 .narrow .a-lh button,.narrow .a-point button{font-size:15px;min-width:40px;justify-content:center}
 .narrow .a-elements{display:flex;margin:0 -4px;height:44px;gap:0;overflow:auto hidden;touch-action:pan-x}.narrow .a-elements button{flex:0 0 44px;height:44px;padding:6px}
@@ -157,7 +157,7 @@
 .narrow .a-sheet{grid-template-columns:1fr 1fr;gap:6px}.narrow .a-counts{display:grid;grid-template-columns:repeat(5,1fr)}.narrow .a-combo{font-size:16px}
 .narrow .a-adv .box{height:100%}.narrow .a-adv header{padding:4px 8px}.narrow .a-adv header p{display:none}.narrow .a-adv header h3{flex:1}.narrow .a-adv .tabs{padding:4px 12px}.narrow .a-adv .cols{flex:1;grid-template-columns:1fr}.narrow .a-adv section{padding:8px 14px;max-height:none;overflow:auto;background:none!important}
 .narrow .a-adv .f-only-s{display:flex}.narrow .a-adv .f-only-l{display:none}
-@media(max-width:799px) and (orientation:landscape),(max-width:359px){.p-array.land{--rw:clamp(224px,calc(40vw - 4px),276px)}.narrow .a-acts button,.narrow .a-tools button{font-size:13px}.narrow .a-acts .go{font-size:15px}.land .a-acts .go svg{display:none}.narrow .a-pre button{padding-inline:5px}.a-put .go{flex-basis:60px}.narrow .rows .a-item button{gap:3px;padding-inline:2px}.narrow .rows .a-label,.narrow .rows small{font-size:12px}.narrow .rows .a-tag{font-size:11px}.narrow .a-stat b{font-size:13px}}
+@media(max-width:799px) and (orientation:landscape),(max-width:359px){.p-array.land{--rw:clamp(224px,calc(40vw - 4px),276px)}.narrow .a-acts button,.narrow .a-tools button{font-size:13px}.narrow .a-acts .go{font-size:15px}.land .a-acts .go svg{display:none}.narrow .a-pre button{padding-inline:5px}.a-put .go{flex-basis:60px}.narrow .rows .a-item button{gap:3px;padding-inline:2px}.narrow .rows .a-label,.narrow .rows small{font-size:12px}.narrow .rows .a-tag{font-size:12px}.narrow .a-stat b{font-size:13px}}
 @media(max-height:700px) and (orientation:portrait){.p-array.port{--drawer:calc(33dvh + var(--safe-b))}.port :is(.a-side,.a-roster,.a-summary){padding-inline:10px}.port .a-lh{height:40px}.port .a-list{flex:1}.port .a-tools{margin-top:0}}
 .narrow .a-point{height:40px;flex:none}
 .a-kr svg{flex:none}
@@ -169,6 +169,6 @@
  .port .a-roster .a-filters{top:98px;max-height:calc(100% - 104px)}
  .port .a-roster:has(.a-filters)>:is(.a-put,.a-tools,.a-list){display:none}
  .port .a-roster .sr-nav{margin:3px 5px 8px}
- .port .rows .a-desc{font-size:11px;line-height:1.18}
+ .port .rows .a-desc{font-size:12px;line-height:1.18}
  .port .a-lh{height:40px}.port .a-put{margin-top:0}.port .a-stat{gap:0}
 }

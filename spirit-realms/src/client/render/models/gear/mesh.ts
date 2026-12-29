@@ -5,7 +5,7 @@ import { TAU } from '../../../../shared/math';
 export type V3 = [number, number, number];
 /** 颜色 | 沿局部 y 渐变 | 指定轴渐变 | 逐点函数 */
 export type Paint = string | string[] | { ax: 0 | 1 | 2; c: string[] } | ((x: number, y: number, z: number, i: number) => THREE.Color);
-export interface PutOpt { p?: V3; r?: V3; s?: number | V3; glow?: number; sway?: number; alpha?: number; flat?: boolean; glass?: boolean; skin?: (x: number, y: number, z: number, i: number) => [string, number][]; uv?: [number, number, number, number]; ph?: number }
+export interface PutOpt { p?: V3; r?: V3; s?: number | V3; /** 自发光；函数形式按顶点序号给(灵体刃的边缘亮线) */ glow?: number | ((i: number) => number); /** 画成灵体(半透明发光)，与实物分开成另一个网格 */ soul?: boolean; sway?: number; alpha?: number; flat?: boolean; glass?: boolean; skin?: (x: number, y: number, z: number, i: number) => [string, number][]; uv?: [number, number, number, number]; ph?: number }
 export type Geo = THREE.BufferGeometry;
 
 const cc = new Map<string, THREE.Color>();
@@ -119,12 +119,12 @@ export interface BoneDef { name: string; parent: number; m: THREE.Matrix4; j?: J
 /** 环境粒子：在骨骼/根坐标下的发射体 */
 export interface MoteSpec { kind: MoteKind; n: number; at: V3; ext: V3; size?: number; c?: string; c2?: string; rise?: number; speed?: number; swirl?: number }
 export type MoteKind = 'flame' | 'leaves' | 'snow' | 'sparks' | 'bubbles' | 'souls' | 'dust' | 'petals' | 'stars' | 'shadow' | 'gears' | 'water' | 'glow' | 'notes' | 'runes';
-export interface Blueprint { solid: Geo | null; glass: Geo | null; bones: BoneDef[]; motes: MoteSpec[]; tris: number }
+export interface Blueprint { solid: Geo | null; glass: Geo | null; /** 灵体部分(兵器的刃) */ soul?: Geo | null; /** 整件画成灵体时用的合并几何，头一次用到才拼 */ ghost?: Geo; bones: BoneDef[]; motes: MoteSpec[]; tris: number }
 const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(), n0 = new THREE.Matrix3(), e0 = new THREE.Euler(), q0 = new THREE.Quaternion(), p0 = new THREE.Vector3(), s0 = new THREE.Vector3(), ct = new THREE.Color();
 export const trs = (p?: V3, r?: V3, s?: number | V3, out = new THREE.Matrix4()) => out.compose(p0.set(...(p ?? [0, 0, 0])), q0.setFromEuler(e0.set(...(r ?? [0, 0, 0]))), typeof s === 'number' ? s0.set(s, s, s) : s0.set(...(s ?? [1, 1, 1])));
 export class Rig {
   bones: BoneDef[] = [{ name: 'root', parent: -1, m: new THREE.Matrix4() }]; motes: MoteSpec[] = []; M = new THREE.Matrix4(); cur = 0;
-  private s = bucket(); private g = bucket(); private d: PutOpt = {};
+  private s = bucket(); private g = bucket(); private e = bucket(); private d: PutOpt = {};
   /** 预置骨架（人体） */
   constructor(bones?: BoneDef[]) { if (bones) this.bones = [...bones]; }
   idx(name: string) { const i = this.bones.findIndex(b => b.name === name); if (i < 0) throw new Error('bone ' + name); return i; }
@@ -143,14 +143,14 @@ export class Rig {
   /** 曲面放进来；绕向朝里的会翻成朝外：双面材质看不出差别，但取影点沿法线外推时方向错了会整片误入阴影 */
   put(g: Geo, c: Paint, o0: PutOpt = {}) {
     const o = { ...this.d, ...o0 }; if (o.flat && g.index) { const t = g.toNonIndexed(); t.computeVertexNormals(); g.dispose(); g = t; }
-    const b = o.glass ? this.g : this.s, P = g.attributes.position, N = g.attributes.normal, base = b.pos.length / 3, m = m1.multiplyMatrices(this.M, trs(o.p, o.r, o.s, m0)).clone(), I = g.index, n = I ? I.count : P.count, inv = inward(g), sn = inv ? -1 : 1, flip = m.determinant() < 0 !== inv; n0.getNormalMatrix(m);
+    const b = o.soul ? this.e : o.glass ? this.g : this.s, gw = o.glow, gf = typeof gw === 'function' ? gw : null, g0 = gf ? 0 : (gw as number | undefined) ?? 0, P = g.attributes.position, N = g.attributes.normal, base = b.pos.length / 3, m = m1.multiplyMatrices(this.M, trs(o.p, o.r, o.s, m0)).clone(), I = g.index, n = I ? I.count : P.count, inv = inward(g), sn = inv ? -1 : 1, flip = m.determinant() < 0 !== inv; n0.getNormalMatrix(m);
     let lo = 0, hi = 1, ax = 1, cs: THREE.Color[] | null = null, fn: ((x: number, y: number, z: number, i: number) => THREE.Color) | null = null;
     if (typeof c === 'string') cs = [col(c)]; else if (typeof c === 'function') fn = c; else { const a = Array.isArray(c) ? c : c.c; ax = Array.isArray(c) ? 1 : c.ax; cs = a.map(col); g.computeBoundingBox(); const bb = g.boundingBox!; lo = bb.min.getComponent(ax); hi = Math.max(lo + 1e-6, bb.max.getComponent(ax)); }
     const ph = o.ph ?? ((base * 0.137) % 1), al = o.alpha ?? 1;
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i); p0.set(x, y, z).applyMatrix4(m); b.pos.push(p0.x, p0.y, p0.z); const wx = p0.x, wy = p0.y, wz = p0.z; p0.set(N.getX(i) * sn, N.getY(i) * sn, N.getZ(i) * sn).applyMatrix3(n0).normalize(); b.nor.push(p0.x, p0.y, p0.z);
       let k: THREE.Color; if (fn) k = fn(x, y, z, i); else if (cs!.length === 1) k = cs![0]; else { const t = ((ax === 0 ? x : ax === 1 ? y : z) - lo) / (hi - lo) * (cs!.length - 1), a = Math.min(cs!.length - 2, Math.floor(t)); k = ct.lerpColors(cs![a], cs![a + 1], t - a); }
-      b.col.push(k.r, k.g, k.b, al); b.fx.push(o.glow ?? 0, o.sway ?? 0, ph); const u = o.uv; if (u) { const tu = g.attributes.uv; b.uv.push(u[0] + (tu ? tu.getX(i) : 0) * u[2], u[1] + (tu ? tu.getY(i) : 0) * u[3]); } else b.uv.push(-1, -1);
+      b.col.push(k.r, k.g, k.b, al); b.fx.push(gf ? gf(i) : g0, o.sway ?? 0, ph); const u = o.uv; if (u) { const tu = g.attributes.uv; b.uv.push(u[0] + (tu ? tu.getX(i) : 0) * u[2], u[1] + (tu ? tu.getY(i) : 0) * u[3]); } else b.uv.push(-1, -1);
       if (o.skin) { const w = o.skin(wx, wy, wz, i); let s = 0; for (let j = 0; j < 4; j++) s += w[j]?.[1] ?? 0; for (let j = 0; j < 4; j++) { b.si.push(w[j] ? this.idx(w[j][0]) : 0); b.sw.push((w[j]?.[1] ?? 0) / (s || 1)); } } else { b.si.push(this.cur, 0, 0, 0); b.sw.push(1, 0, 0, 0); }
     }
     for (let i = 0; i < n; i += 3) { const a = I ? I.getX(i) : i, d = I ? I.getX(i + 1) : i + 1, e = I ? I.getX(i + 2) : i + 2; flip ? b.idx.push(base + a, base + e, base + d) : b.idx.push(base + a, base + d, base + e); }
@@ -163,5 +163,5 @@ export class Rig {
     if (!b.pos.length) return null; const g = new THREE.BufferGeometry(), f = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); f('position', b.pos, 3); f('normal', b.nor, 3); f('color', b.col, 4); f('aFx', b.fx, 3); if (b.uv.some(v => v >= 0)) f('aFuv', b.uv, 2);
     if (this.bones.length > 1) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(b.si, 4)); f('skinWeight', b.sw, 4); } g.setIndex(b.idx); g.computeBoundingSphere(); return g;
   }
-  build(): Blueprint { return { solid: this.fin(this.s), glass: this.fin(this.g), bones: this.bones, motes: this.motes, tris: (this.s.idx.length + this.g.idx.length) / 3 }; }
+  build(): Blueprint { return { solid: this.fin(this.s), glass: this.fin(this.g), soul: this.fin(this.e), bones: this.bones, motes: this.motes, tris: (this.s.idx.length + this.g.idx.length + this.e.idx.length) / 3 }; }
 }

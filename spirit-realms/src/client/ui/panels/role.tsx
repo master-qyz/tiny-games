@@ -1,12 +1,12 @@
-/** 角色：立绘与修为、六项主属性、分组细项，每个数都能点开看是谁给的；灵装、效果与工具一并列在这里 */
+/** 角色：立绘与修为、六项主属性、分组细项，每个数都能点开看是谁给的；自己的装备、灵兽幻化、效果与工具一并列在这里 */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { App } from '../../app';
 import type { GearView } from '../../../shared/protocol';
-import type { ActiveSlot, BeastInst, CompiledLoadout, Loadout, StatKey, StatusId } from '../../../shared/types';
+import type { ActiveSlot, BeastInst, CompiledLoadout, Loadout, StatKey, StatusId, WearSlot } from '../../../shared/types';
 import { ELEMENTS } from '../../../shared/types';
 import { getItem, getSpecies } from '../../../shared/data';
-import { ELEMENT_INFO, SLOT_INFO } from '../../../shared/data/elements';
+import { ELEMENT_INFO, SLOT_INFO, SLOT_LV } from '../../../shared/data/elements';
 import { MAX_LV } from '../../../shared/constants';
 import { xpToNext } from '../../../shared/formulas';
 import { describeStats, STATUS_NAME } from '../../../shared/morph/compile';
@@ -16,32 +16,31 @@ import { BeastPic, beastName, cx, Dots, GearPic, ItemIcon, Keycap, Rays } from '
 import { Close } from '../page';
 import { Ico } from '../icons';
 import { STATUS_SEAL } from '../hud/vitals';
-import { compact, mmss, touch, vh, vw } from '../local';
+import { compact, mmss, toast, touch, vh, vw } from '../local';
 import { HumanStage } from '../stage';
+import { Five, WearPop } from './live/wear';
+import { armOf, WEAR_NAME, wearOf } from '../../../shared/wear';
+import { bladeName } from '../../../shared/data/blades';
 import { GLYPH, lockText } from './spirit/calc';
 import { KIND } from './spirit/names';
-import { effect, FACT, INFO, KEYS, MAINS, p1, type Group, type Now } from './role/info';
+import { effect, FACT, INFO, KEYS, MAINS, p1, shown, text, unitOf, type Group, type Now } from './role/info';
 import { basicPower, skillPower, SLOTS4 } from './role/power';
 import './role.css';
 
 type View = 'gear' | Exclude<Group, 'main'>;
-const VIEWS: [View, string][] = [['gear', '灵装'], ['fight', '战斗'], ['live', '生存'], ['life', '生活']];
-const COLOR: Record<EntryKind, string> = { lv: 'var(--sun2)', base: 'var(--sun2)', beast: 'var(--sun)', form: 'var(--coral)', trait: 'var(--mint)', reso: 'var(--grape)', tech: 'var(--sky)', food: 'var(--pink)', potion: 'var(--pink)', buff: 'var(--pink)', aura: 'var(--pink)', status: 'var(--pink)', cap: '#cfc8e2' };
-const MARK: Partial<Record<EntryKind, string>> = { lv: '级', base: '本', trait: '性', reso: '鸣', tech: '技', food: '食', potion: '药', buff: '益', aura: '光', status: '态', cap: '限' };
-const FROM: Partial<Record<EntryKind, string>> = { lv: '自身修为', base: '人人都有', reso: '共鸣', tech: '科技', food: '料理', potion: '丹药', buff: '临时增益', aura: '随行光环', status: '状态', cap: '上下限' };
+const VIEWS: [View, string][] = [['gear', '装备'], ['fight', '战斗'], ['live', '生存'], ['life', '生活']];
+const COLOR: Record<EntryKind, string> = { lv: 'var(--sun2)', base: 'var(--sun2)', wear: 'var(--coral)', beast: 'var(--sun)', form: 'var(--coral)', trait: 'var(--mint)', reso: 'var(--grape)', tech: 'var(--sky)', food: 'var(--pink)', potion: 'var(--pink)', buff: 'var(--pink)', aura: 'var(--pink)', status: 'var(--pink)', cap: '#cfc8e2' };
+const MARK: Partial<Record<EntryKind, string>> = { lv: '级', base: '本', wear: '装', trait: '性', reso: '鸣', tech: '技', food: '食', potion: '药', buff: '益', aura: '光', status: '态', cap: '限' };
+const FROM: Partial<Record<EntryKind, string>> = { lv: '自身修为', base: '人人都有', wear: '身上的装备', reso: '共鸣', tech: '科技', food: '料理', potion: '丹药', buff: '临时增益', aura: '随行光环', status: '状态', cap: '上下限' };
 const M = { fontVariantNumeric: 'tabular-nums' };
-/** 面板上的数：主属性取整与主界面血条同一口径，其余保留一位百分数 */
-const shown = (k: StatKey, v: number) => k === 'hp' ? Math.ceil(v - 1e-6) : Math.round(INFO[k].unit === 'pct' ? v * 1000 : INFO[k].unit === 'deg' ? v * 10 : v);
-const unitOf = (k: StatKey) => INFO[k].unit === 'pct' ? 0.001 : INFO[k].unit === 'deg' ? 0.1 : 1;
-const text = (k: StatKey, n: number, sign = true) => { const u = INFO[k].unit, v = u === 'pt' ? n : n / 10; return `${v < 0 ? '−' : sign && v > 0 ? '+' : ''}${Math.abs(v)}${u === 'pct' ? '%' : u === 'deg' ? '℃' : ''}`; };
 const signed = (k: StatKey) => INFO[k].g !== 'main' && !(k in INNATE);
 const total = (l: Ledger) => text(l.key, shown(l.key, l.total), signed(l.key));
 
-export function RolePanel({ app, close }: { app: App; close: () => void }) {
+export function RolePanel({ app, data, close }: { app: App; data?: { /** 打开就换这一处 */ wear?: WearSlot }; close: () => void }) {
   const s = app.store, prof = s.profile.value, L = s.loadout.value, sh = s.sheet.value, beasts = s.beasts.value, tech = s.progress.value.tech, lo = s.presets.value[prof?.preset ?? 0] ?? NONE, lv = prof?.lv ?? 1;
-  const [pick, setPick] = useState<StatKey>('atk'), [peek, setPeek] = useState<StatKey | null>(null), [view, setView] = useState<View>('gear'), [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<StatKey>('atk'), [peek, setPeek] = useState<StatKey | null>(null), [view, setView] = useState<View>('gear'), [open, setOpen] = useState(false), [swap, setSwap] = useState<WearSlot | null>(data?.wear ?? null), [morph, setMorph] = useState(false), lead = L?.compiled.ult?.lead;
   const port = vh.value > vw.value, pc = !port && !compact.value, stats = sh?.stats ?? L?.stats, temp = sh?.temp ?? [];
-  const book = useMemo(() => { const f = openLedger({ lv, beasts, loadout: lo, tech, temp, c: L?.compiled }); return Object.fromEntries(KEYS.map(k => [k, f(k)])) as Record<StatKey, Ledger>; }, [lv, beasts, lo, tech, sh, L]);
+  const book = useMemo(() => { const f = openLedger({ lv, beasts, loadout: lo, wear: prof?.wear ?? {}, tech, temp, c: L?.compiled }); return Object.fromEntries(KEYS.map(k => [k, f(k)])) as Record<StatKey, Ledger>; }, [lv, beasts, lo, prof?.wear, tech, sh, L]);
   useLayoutEffect(() => { if (pc || !open) return; const key = (e: KeyboardEvent) => { if (e.code !== 'Escape') return; setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, [pc, open]);
   if (!prof || !L || !stats) return null;
   const now: Now = { lv, stats }, by = new Map(beasts.map(b => [b.uid, b])), cur = pc ? peek ?? pick : pick;
@@ -49,31 +48,33 @@ export function RolePanel({ app, close }: { app: App; close: () => void }) {
   const zoom = pc ? Math.max(0.72, Math.min(vh.value / 900, vw.value / 1440)) : Math.max(1, port ? Math.min(vw.value / 520, vh.value / 820) : Math.min(vw.value / 844, vh.value / 390));
   const hit = (k: StatKey) => ({ 'aria-pressed': (pc || open) && cur === k, onClick: () => { setPick(k); setOpen(true); app.audio.ui('click'); }, onPointerEnter: (e: PointerEvent) => { if (e.pointerType === 'mouse') setPeek(k); }, onPointerLeave: () => setPeek(null) });
   const p: Cell = { book, now, hit };
-  return <section class={cx('p-role', pc ? 'pc' : port ? 'port' : 'land', port && vw.value / zoom > 500 && 'wide')} role="dialog" aria-label="角色" style={{ zoom, '--tap': 44 / zoom + 'px' }}>
-    <Figure app={app} lo={lo} by={by} />
+  return <><section class={cx('p-role', pc ? 'pc' : port ? 'port' : 'land', port && vw.value / zoom > 500 && 'wide')} role="dialog" aria-label="角色" style={{ zoom, '--tap': 44 / zoom + 'px', '--t12': 12 / zoom + 'px', '--t13': 13 / zoom + 'px' }}>
+    <Figure app={app} lo={lo} by={by} morph={morph ? lead : undefined} />
+    <div class="rl-form" role="tablist" aria-label="立绘">{[false, true].map(v => <button key={String(v)} role="tab" aria-selected={v === (morph && !!lead)} class={cx(v && !lead && 'dim')} onClick={() => { if (v && !lead) { toast(slotsOpen(L.slots) ? '灵阵里放上两只主位灵兽才能变身' : `变身 ${SLOT_LV.wing} 级开启，到时放上两只主位灵兽`); return; } setMorph(v); app.audio.ui('click'); }}><Ico id={v ? 'morph' : 'role'} size={20} />{v ? '变身' : '平时'}</button>)}</div>
     <header class="rl-title"><Close onClose={close} /><h1>角色</h1></header>
     <main class="rl-main scroll">
       <div class="rl-big">{MAINS.map(k => <button key={k} class="rl-t" data-k={k} style={{ '--c': `var(--${INFO[k].c})` }} {...hit(k)}><i><Ico id={INFO[k].icon} /></i><span>{INFO[k].name}</span><b style={M}>{total(book[k])}</b></button>)}</div>
       <nav class="rl-tabs" role="tablist">{VIEWS.map(([v, n]) => <button key={v} role="tab" aria-selected={v === view} onClick={() => { setView(v); app.audio.ui('click'); }}>{n}</button>)}</nav>
       <div class="rl-body" key={view}>
-        {view === 'gear' ? <><Gear app={app} c={L.compiled} slots={L.slots} lo={lo} by={by} now={now} /><Effects app={app} /></>
+        {view === 'gear' ? <><Mine app={app} open={setSwap} /><Gear app={app} c={L.compiled} slots={L.slots} lo={lo} by={by} now={now} /><Effects app={app} /></>
           : view === 'fight' ? <><List g="fight" {...p} /><Nine pre="dmg_" title="九元素增伤" {...p} /></>
           : view === 'live' ? <><Vital app={app} /><List g="live" {...p} /><Nine pre="res_" title="九元素抗性" {...p} /></>
           : <><Tools kit={prof.kit} /><List g="life" {...p} /></>}
       </div>
     </main>
     {(pc || open) && <>{!pc && <div class="rl-shade" onClick={() => setOpen(false)} />}<aside class="rl-src" aria-label="来源"><Source l={book[cur]} now={now} back={pc ? undefined : () => setOpen(false)} /></aside></>}
-  </section>;
+  </section>{swap && <WearPop key={swap} app={app} slot={swap} close={() => setSwap(null)} />}</>;
 }
 const NONE: Loadout = {};
+const slotsOpen = (l: string[]) => SLOTS4.filter(k => l.includes(k)).length > 1;
 
 // ───────── 立绘 ─────────
-function Figure({ app, lo, by }: { app: App; lo: Loadout; by: Map<string, BeastInst> }) {
+function Figure({ app, lo, by, morph }: { app: App; lo: Loadout; by: Map<string, BeastInst>; morph?: string }) {
   const s = app.store, p = s.profile.value!, sp = (k: keyof GearView & ActiveSlot) => { const b = lo[k] ? by.get(lo[k]!) : undefined; return b; };
-  const gear = useMemo<GearView>(() => { const g: GearView = {}; for (const k of SLOTS4) { const b = sp(k); if (b) g[k] = b.sp; } const core = lo.core ? by.get(lo.core) : undefined; if (core) g.core = core.sp; const sh = SLOTS4.filter(k => sp(k)?.shiny).map(k => k === 'wing' ? 'y' : k[0]).join(''); if (sh) g.shiny = sh; return g; }, [lo, by.size]);
+  const gear = useMemo<GearView>(() => { const g: GearView = {}; for (const k of SLOTS4) { const b = sp(k); if (b) g[k] = b.sp; } if (p.wear) g.wear = p.wear; const sh = SLOTS4.filter(k => sp(k)?.shiny).map(k => k === 'wing' ? 'y' : k[0]).join(''); if (sh) g.shiny = sh; return g; }, [lo, by.size, p.wear]);
   const need = xpToNext(p.lv), full = p.lv >= MAX_LV;
   return <div class="rl-stage"><Rays count={28} /><Dots /><i class="rl-floor" />
-    <HumanStage class="rl-man" turn={.12} zoom={.9} look={p.look} gear={gear} calm={touch.value || settings.quality.value === 'low'} />
+    <HumanStage class="rl-man" turn={.12} zoom={.9} look={p.look} gear={gear} morph={morph} calm={touch.value || settings.quality.value === 'low'} />
     <div class="rl-who"><h2 class={cx(p.name.length > 5 && 'long')}>{p.name}</h2><p><b class="rl-lv"><small>等级</small>{p.lv}</b><span class="tag">{s.world.value?.def.name}</span></p>
       <div class="rl-xp" role="progressbar" aria-label="修为"><i style={{ transform: `scaleX(${full ? 1 : Math.min(1, p.xp / need)})` }} /><span>{full ? '已满级' : <>修为 {Math.floor(p.xp)}<small> / {need}</small></>}</span></div></div>
   </div>;
@@ -102,15 +103,17 @@ function Vital({ app }: { app: App }) {
     {v.shield > 0 && <div><i><Ico id="def" /></i><span>护盾<small>先替你挨打，最多到生命的 120%</small></span><b>{v.shield}</b></div>}</section>;
 }
 
-// ───────── 灵装、效果、工具 ─────────
+// ───────── 自己的装备、灵兽幻化、效果、工具 ─────────
+/** 穿在身上的五件：一直看得见，和灵兽没关系 */
+const Mine = ({ app, open }: { app: App; open: (s: WearSlot) => void }) => <section class="rl-mine"><h3>自己的装备<button class="rl-go" onClick={() => app.ui.open('craft', { wear: 'hand' })}>去打造</button></h3><p class="rl-lead">一直穿在身上。左键怎么打看手里的兵器，换灵兽不影响它。</p><Five app={app} open={open} plain /></section>;
 const big = (n: number) => String(Math.round(n));
 function Gear({ app, c, slots, lo, by, now }: { app: App; c: CompiledLoadout; slots: string[]; lo: Loadout; by: Map<string, BeastInst>; now: Now }) {
-  const go = (slot: ActiveSlot) => app.ui.open('array', { slot }), base = basicPower(c, now);
-  return <section><h3>当前灵装<button class="rl-go" onClick={() => app.ui.open('array')}>去灵阵调整{!touch.value && <Keycap k="K" />}</button></h3><div class="rl-gear">{SLOTS4.map(k => {
+  const go = (slot: ActiveSlot) => app.ui.open('array', { slot }), base = basicPower(c, now), wear = app.store.profile.value?.wear ?? {};
+  return <section class="rl-soul"><h3>灵兽幻化<button class="rl-go" onClick={() => app.ui.open('array')}>去灵阵调整{!touch.value && <Keycap k="K" />}</button></h3><p class="rl-lead">灵阵主位上的灵兽化成。平时看不见，放幻技时现身，变身时一齐披上。</p><div class="rl-gear">{SLOTS4.map(k => {
     const b = lo[k] ? by.get(lo[k]!) : undefined, d = b && getSpecies(b.sp), sk = c.skills[k], f = d?.forms[k], lock = !slots.includes(k), arm = k === 'weapon' && <p class="rl-dps"><em>普攻</em><span>{KIND[c.basic.type]}</span><b>{big(base.dps)}<small>/秒</small></b></p>;
-    if (lock || !b || !f || !sk) return <button key={k} class={cx('rl-g', lock ? 'lock' : 'none')} data-slot={k} onClick={() => go(k)}><i class="pic">{lock ? <Ico id="lock" /> : <b>+</b>}<u>{GLYPH[k]}</u></i><div><h4>{lock ? lockText(k).short : k === 'weapon' ? '徒手' : '空着'}</h4>{lock ? <p>{lockText(k).long}</p> : <p>放一只灵兽，就化作{SLOT_INFO[k].full.split(' · ')[1]}</p>}{!lock && arm}</div></button>;
+    if (lock || !b || !f || !sk) return <button key={k} class={cx('rl-g', lock ? 'lock' : 'none')} data-slot={k} onClick={() => go(k)}><i class="pic">{lock ? <Ico id="lock" /> : <b>+</b>}<u>{GLYPH[k]}</u></i><div><h4>{lock ? lockText(k).short : k === 'weapon' ? '没有灵兽化刃' : '空着'}</h4>{lock ? <p>{lockText(k).long}</p> : <p>放一只灵兽，就多一式幻技</p>}{!lock && arm}</div></button>;
     const w = skillPower(c, sk, now), tail = w.dps >= .5 ? <>{big(w.dps)}<small>/秒</small></> : w.shield >= .5 ? <>{big(w.shield)}<small>护盾</small></> : w.heal >= .5 ? <>{big(w.heal)}<small>治疗</small></> : <small>不伤敌</small>;
-    return <button key={k} class="rl-g" data-slot={k} onClick={() => go(k)}><i class="pic"><GearPic sp={b.sp} slot={k} shiny={b.shiny} size={84} /><u>{GLYPH[k]}</u></i><div><h4>{f.name}</h4><p class="rl-by"><BeastPic sp={b.sp} shiny={b.shiny} size={26} />{beastName(b)} {b.lv} 级{k !== 'weapon' && ` · ${KIND[f.kind] ?? ''}`}</p>
+    return <button key={k} class="rl-g" data-slot={k} onClick={() => go(k)}><i class="pic"><GearPic sp={b.sp} slot={k} shiny={b.shiny} size={84} wear={wear} /><u>{GLYPH[k]}</u></i><div><h4>{k === 'weapon' ? bladeName(b.sp, armOf(wear)) : f.name}</h4><p class="rl-by"><BeastPic sp={b.sp} shiny={b.shiny} size={26} />{beastName(b)} {b.lv} 级{k !== 'weapon' && ` · ${KIND[f.kind] ?? ''}`}</p>
       {arm}<p class="rl-dps"><em>幻技</em><span>{sk.name}</span><b>{tail}</b></p><p class="rl-cd"><Ico id="clock" size={14} />{Math.round(w.cd * 10) / 10} 秒<Ico id="drop" size={14} />{Math.round(sk.cost)}{!touch.value && <Keycap k={SLOT_INFO[k].key} />}</p></div></button>; })}</div>
     <p class="rl-note">每秒伤害按全部命中一个不减伤的靶子估算，已算上暴击、增伤与冷却，只作比较。</p></section>;
 }
@@ -141,8 +144,8 @@ function Source({ l, now, back }: { l: Ledger; now: Now; back?: () => void }) {
           {step(1).length > 0 && <><h4>{isMain(k) ? '常驻加成' : '加成'}，加起来再乘<b>{x2(c.perm)}</b></h4><Lines q={1} /></>}
           {step(2).length > 0 && <><h4>临时加成，最后再乘<b>{x2(c.temp!)}</b></h4><Lines q={2} /></>}</>
           : <>{l.rows.length > 1 && <p class="rl-sum">各项直接相加 ＝ <b>{total(l)}</b></p>}{[0, 1].map(q => <Lines key={q} q={q} />)}</>}
-          {l.rows.length === 1 && (isMain(k) || k in INNATE) && <p class="rl-void">{isMain(k) ? '升级会涨；给灵阵放上灵兽、凑出共鸣涨得更快。' : '灵兽、共鸣、科技和料理都能往上加。'}</p>}</>
+          {l.rows.length === 1 && (isMain(k) || k in INNATE) && <p class="rl-void">{isMain(k) ? '升级会涨；穿上装备、给灵阵放上灵兽、凑出共鸣涨得更快。' : '灵兽、共鸣、科技和料理都能往上加。'}</p>}</>
         : <p class="rl-void">眼下没有加成。灵兽幻化的形态与特性、共鸣、科技、料理都可能带来它。</p>}</div></>;
 }
-const whence = (r: Entry) => { const at = r.slot && `${SLOT_INFO[r.slot].name}位`, half = r.share !== undefined && r.share < 1 && `计入 ${r.share * 100}%`; return r.kind === 'beast' ? [at, `${r.inst!.lv} 级`, half].filter(Boolean).join(' · ') : r.kind === 'form' ? `${at} · ${beastName(r.inst!)}化形` : r.kind === 'trait' ? [`${beastName(r.inst!)}的特性`, half].filter(Boolean).join(' · ') : FROM[r.kind]; };
-const Mark = ({ r }: { r: Entry }): ComponentChildren => r.kind === 'beast' ? <BeastPic sp={r.inst!.sp} shiny={r.inst!.shiny} size={38} /> : <i class="rl-mk" style={{ '--c': COLOR[r.kind] }}>{r.kind === 'form' ? GLYPH[r.slot!] : r.kind === 'status' ? STATUS_SEAL[r.name as StatusId]?.[0] ?? '态' : MARK[r.kind]}</i>;
+const whence = (r: Entry) => { const at = r.slot && `${SLOT_INFO[r.slot].name}位`, half = r.share !== undefined && r.share < 1 && `计入 ${r.share * 100}%`; return r.kind === 'beast' ? [at, `${r.inst!.lv} 级`, half].filter(Boolean).join(' · ') : r.kind === 'form' ? `${at} · ${beastName(r.inst!)}化形` : r.kind === 'trait' ? [`${beastName(r.inst!)}的特性`, half].filter(Boolean).join(' · ') : r.item ? `身上的${WEAR_NAME[wearOf(r.item)!.slot]}` : FROM[r.kind]; };
+const Mark = ({ r }: { r: Entry }): ComponentChildren => r.kind === 'beast' ? <BeastPic sp={r.inst!.sp} shiny={r.inst!.shiny} size={38} /> : r.item ? <ItemIcon id={r.item} size={38} /> : <i class="rl-mk" style={{ '--c': COLOR[r.kind] }}>{r.kind === 'form' ? GLYPH[r.slot!] : r.kind === 'status' ? STATUS_SEAL[r.name as StatusId]?.[0] ?? '态' : MARK[r.kind]}</i>;

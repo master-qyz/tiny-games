@@ -53,13 +53,11 @@ export class Swiper {
     if (this.on) { const f = this.on; this.on = null; this.out.flick(f, false); } else if (this.hit) { this.hit = false; if (ok) this.out.attack(false); else this.out.rest(); } else if (this.fresh && ok) { this.out.attack(true); this.out.attack(false); }
   }
 }
-/** 手指动的那一刻，不是页面收到的那一刻：画面卡一下，排在后头的挪动会迟到几百毫秒，照收到的时刻算就成了「停在半路」，上滑被吞掉 */
-const when = (e: Event) => e.timeStamp || performance.now();
-/** 接到一个按键上；data-flick 供样式高亮。后按下的手指接管，先前那根抬起时不作数 */
+/** 接到一个按键上；data-flick 供样式高亮。后按下的手指接管，先前那根抬起时不作数。时刻取手指真正动的那一下（e.timeStamp）：画面卡过之后几下挪动一起补到，按收到的时刻算会以为拇指一直停着 */
 export function swipeProps(s: Swiper): Record<string, any> {
   let cur = -1; return holdProps((d, e) => {
-    const p = e as PointerEvent | undefined, id = p?.pointerId; if (d) { cur = id!; s.down(p!.clientX, p!.clientY, when(p!), touchScale()); } else if (id === undefined || id === cur) { s.up(p?.type === 'pointerup' || p?.type === 'touchend'); cur = -1; }
-  }, e => { if (e.pointerId === cur) s.move(e.clientX, e.clientY, when(e)); });
+    const p = e as PointerEvent | undefined, id = p?.pointerId; if (d) { cur = id!; s.down(p!.clientX, p!.clientY, p!.timeStamp, touchScale()); } else if (id === undefined || id === cur) { s.up(p?.type === 'pointerup' || p?.type === 'touchend'); cur = -1; }
+  }, e => { if (e.pointerId === cur) s.move(e.clientX, e.clientY, e.timeStamp); });
 }
 /** 会了哪一样：手势示意、任务卡里的教学各自到此为止。记在本机 */
 export const learnt = signal(getLocal('flick', { jump: false, dodge: false }));

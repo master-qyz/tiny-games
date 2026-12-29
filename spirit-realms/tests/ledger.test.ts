@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { boot } from './helpers';
 import { lab } from './lab';
 import { svc } from '../src/sim/services';
-import { SPECIES, TECHS, TRAITS } from '../src/shared/data';
+import { ITEMS, SPECIES, TECHS, TRAITS } from '../src/shared/data';
 import { LOADOUT_SLOTS, type LoadoutSlot, type StatKey, type StatMods, type StatusId } from '../src/shared/types';
 import { INNATE, isMain, openLedger, tidy, type Ledger } from '../src/shared/morph/ledger';
 import { compileLoadout } from '../src/shared/morph/compile';
@@ -12,10 +12,11 @@ import { maxSp, maxStamina, CDR_CAP, DODGE_COST } from '../src/sim/combat/player
 import { COMFORT, REST_AFTER } from '../src/sim/systems/progress/survival';
 import { armor, effect, FACT, INFO, KEYS, MAINS, spRate } from '../src/client/ui/panels/role/info';
 import { basicPower, skillPower } from '../src/client/ui/panels/role/power';
+import { bodyOf, garbOf, heroBase } from '../src/shared/wear';
 import type { PlayerEnt } from '../src/sim/ents';
 
 const sum = (l: Ledger) => l.rows.reduce((a, r) => a + r.v, 0);
-const of = (p: PlayerEnt, tech: string[]) => openLedger({ lv: p.save.lv, beasts: p.save.beasts, loadout: p.save.presets[p.save.preset] ?? {}, tech, temp: tempGains(p) });
+const of = (p: PlayerEnt, tech: string[]) => openLedger({ lv: p.save.lv, beasts: p.save.beasts, loadout: p.save.presets[p.save.preset] ?? {}, wear: p.save.wear, tech, temp: tempGains(p) });
 /** 模拟层此刻用的数 */
 const real = (p: PlayerEnt, k: StatKey): number => k === 'hp' ? p.stats.maxHp : k === 'atk' || k === 'def' || k === 'spi' ? p.stats[k] : k === 'sp' ? maxSp(p) : k === 'stamina' ? maxStamina(p) : (p.stats.mods[k] ?? 0) + (k === 'crit' || k === 'critDmg' ? INNATE[k] : 0);
 function check(p: PlayerEnt, tech: string[], why = '') { const f = of(p, tech); for (const k of KEYS) { const l = f(k); expect(l.total, `${why} ${k} 总数`).toBeCloseTo(real(p, k), 6); expect(sum(l), `${why} ${k} 相加`).toBeCloseTo(l.total, 6); } }
@@ -24,31 +25,34 @@ function team(p: PlayerEnt, l: string[], o: (i: number) => object = () => ({})) 
 
 describe('属性账本', () => {
   it('赤手空拳：只有等级与与生俱来', () => {
-    const g = boot(), p = g.p; check(p, []); const f = of(p, []); expect(f('hp').rows).toHaveLength(1); expect(f('hp').total).toBe(100); expect(f('crit').total).toBeCloseTo(0.05); expect(f('critDmg').total).toBe(1.5); expect(f('stamina').total).toBe(100); expect(f('luck').rows).toHaveLength(0);
+    const g = boot(), p = g.p; p.save.wear = {}; svc.recompile(p); check(p, []); const f = of(p, []); expect(f('hp').rows).toHaveLength(1); expect(f('hp').total).toBe(heroBase(1).hp); expect(f('crit').total).toBeCloseTo(0.05); expect(f('critDmg').total).toBe(1.5); expect(f('stamina').total).toBe(100); expect(f('luck').rows).toHaveLength(0);
+  });
+  it('穿上开局那一身：每件各占一笔，底子还是等级那一笔', () => {
+    const g = boot(), p = g.p; check(p, []); const f = of(p, []), src = (k: StatKey) => f(k).rows.map(r => r.item ?? r.kind); expect(src('hp')).toEqual(['lv', 'coat_0']); expect(src('atk')).toEqual(['lv', 'arm_sword_0']); expect(src('def')).toEqual(['lv', 'coat_0']); expect(src('spi')).toEqual(['lv', 'hat_0']); expect(src('crit')).toEqual(['base', 'arm_sword_0', 'cuff_0']); expect(src('stamina')).toEqual(['base', 'boot_0']); expect(src('move')).toEqual(['boot_0']); expect(f('hp').total).toBeCloseTo(104, 6);
   });
   it('每一种灵兽轮流占满十一位，加科技、料理、丹药、光环与状态，逐键等于模拟层', () => {
-    const g = boot(), p = g.p; p.save.lv = 33; let boundBySome = 0;
+    const g = boot(), p = g.p; p.save.lv = 33; p.save.wear = { hand: 'arm_umbrella_5', ...garbOf(5) }; let boundBySome = 0;
     for (let i = 0; i < SPECIES.length; i += 5) {
       const l = Array.from({ length: 11 }, (_, j) => SPECIES[(i + j) % SPECIES.length].id); team(p, l, j => ({ traits: [TRAITS[(i * 3 + j) % TRAITS.length].id, TRAITS[(i + j * 7) % TRAITS.length].id], mut: j % 4 === 1 ? TRAITS[(i * 5 + j) % TRAITS.length].id : undefined }));
       g.game.save.tech = TECHS.filter((_, j) => (j + i) % 3 === 0).map(t => t.id); p.buffs = []; p.statuses = []; p.save.buffs = []; svc.recompile(p); check(p, g.game.save.tech, '常驻' + i);
       p.save.buffs = [{ name: '莓酱', left: 60, stats: { hp: 0.1, atk: 0.08, sp: 0.2, luck: 0.1 }, food: true }, { name: '丹', left: 60, stats: { spi: 0.3, stamina: 0.4, coldRes: 8, capture: 0.1 } }];
       const w = g.w(); svc.addBuff(w, p, { id: 'aura:x', name: '叶狐·同行', dur: 9, stats: { atk: 0.05, move: 0.1, regen: 0.004 } }); for (const s of ['might', 'fortify', 'slow', 'focus'] as StatusId[]) svc.applyStatus(w, p, { id: s, dur: 9, stack: 2 }, p); svc.refreshStats(p);
-      check(p, g.game.save.tech, '临时' + i); const f = of(p, g.game.save.tech); if (p.compiled.resonances.length) boundBySome++; expect(f('atk').rows.map(r => r.kind)).toEqual(expect.arrayContaining(['lv', 'beast', 'food', 'aura', 'status']));
+      check(p, g.game.save.tech, '临时' + i); const f = of(p, g.game.save.tech); if (p.compiled.resonances.length) boundBySome++; expect(f('atk').rows.map(r => r.kind)).toEqual(expect.arrayContaining(['lv', 'wear', 'beast', 'food', 'aura', 'status']));
       const c = f('atk').chain!; expect(c.flat * c.perm * c.temp!).toBeCloseTo(p.stats.atk, 6);
     }
     expect(boundBySome).toBeGreaterThan(3);
   });
   it('触底、定身与封顶单列一笔，相加仍等于总数', () => {
-    const g = boot(), p = g.p, w = g.w(), bad: StatMods = { atk: -5, def: -0.95, hp: -3, move: -3 }; svc.addBuff(w, p, { id: 'x', name: '重咒', dur: 9, stats: bad }); check(p, []); const f = of(p, []); expect(f('atk').rows.at(-1)!.kind).toBe('cap'); expect(f('atk').total).toBeCloseTo(1, 6); expect(f('move').total).toBe(-0.9);
+    const g = boot(), p = g.p, w = g.w(), bad: StatMods = { atk: -5, def: -0.95, hp: -3, move: -3 }; svc.addBuff(w, p, { id: 'x', name: '重咒', dur: 9, stats: bad }); check(p, []); const f = of(p, []); expect(f('atk').rows.at(-1)!.kind).toBe('cap'); expect(f('atk').total).toBeCloseTo(bodyOf(1, p.save.wear).atk * 0.1, 6); expect(f('move').total).toBe(-0.9);
     svc.applyStatus(w, p, { id: 'stun', dur: 5 }); check(p, []); expect(of(p, [])('move').total).toBe(-1); expect(of(p, [])('move').rows.at(-1)!.name).toContain('定住');
   });
   it('亲密度涨了而面板还没重算时，以模拟层在用的编译结果为准', () => {
     const g = boot(), p = g.p; team(p, ['leafox', 'mossbun', 'pebblehog']); for (const b of p.save.beasts) b.bond = 100;
-    const f = openLedger({ lv: p.save.lv, beasts: p.save.beasts, loadout: p.save.presets[p.save.preset], tech: [], temp: [], c: p.compiled }); for (const k of KEYS) { expect(f(k).total, k).toBeCloseTo(real(p, k), 6); expect(sum(f(k)), k).toBeCloseTo(f(k).total, 6); }
+    const f = openLedger({ lv: p.save.lv, beasts: p.save.beasts, loadout: p.save.presets[p.save.preset], wear: p.save.wear, tech: [], temp: [], c: p.compiled }); for (const k of KEYS) { expect(f(k).total, k).toBeCloseTo(real(p, k), 6); expect(sum(f(k)), k).toBeCloseTo(f(k).total, 6); }
   });
   it('拆分与编译共用同一份来源：编译结果没有多出来的键', () => {
-    const g = boot(), p = g.p; team(p, SPECIES.slice(0, 11).map(s => s.id)); const c = compileLoadout(p.save.beasts, p.save.presets[p.save.preset], { playerLv: p.save.lv }); for (const k in c.stats) expect(KEYS, k).toContain(k);
-    for (const s of SPECIES) for (const f of Object.values(s.forms)) for (const k in f.stats) expect(KEYS, k).toContain(k); for (const t of TRAITS) for (const k in t.stats ?? {}) expect(KEYS, k).toContain(k); for (const id in STATUS) for (const k in STATUS[id as StatusId].stats?.(0.2, 1) ?? {}) expect(KEYS, k).toContain(k);
+    const g = boot(), p = g.p; team(p, SPECIES.slice(0, 11).map(s => s.id)); const c = compileLoadout(p.save.beasts, p.save.presets[p.save.preset], { playerLv: p.save.lv, wear: p.save.wear }); for (const k in c.stats) expect(KEYS, k).toContain(k);
+    for (const s of SPECIES) for (const f of Object.values(s.forms)) for (const k in f.stats) expect(KEYS, k).toContain(k); for (const i of ITEMS) for (const k in i.wear?.stats ?? {}) expect(KEYS, k).toContain(k); for (const t of TRAITS) for (const k in t.stats ?? {}) expect(KEYS, k).toContain(k); for (const id in STATUS) for (const k in STATUS[id as StatusId].stats?.(0.2, 1) ?? {}) expect(KEYS, k).toContain(k);
   });
   it('取整后各条之和仍等于显示的总数', () => {
     expect(tidy([3.4, 3.4, 3.4], 10)).toEqual([4, 3, 3]); expect(tidy([10.6, -2.3], 8)).toEqual([10, -2]); expect(tidy([0.052, 0.013], 65, 0.001)).toEqual([52, 13]);

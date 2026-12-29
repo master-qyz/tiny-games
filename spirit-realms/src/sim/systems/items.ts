@@ -1,4 +1,4 @@
-/** 背包、掉落、使用、储物箱、手工制作、商店 */
+/** 背包、装备、掉落、使用、储物箱、手工制作、商店 */
 import type { ItemStack } from '../../shared/types';
 import type { PlayerEnt } from '../ents';
 import type { System } from '../world';
@@ -12,6 +12,8 @@ import { tickDrops } from './progress/drops';
 import { craft } from './progress/craft';
 import { chestCmd, shop, tickStores } from './progress/trade';
 import { swing, useItem } from './progress/use';
+import { wearItem } from './progress/wear';
+import { wearOf } from '../../shared/wear';
 
 /** 停手多久收起工具（从最后一挥起算，含这一挥的动作） */
 export const HOLSTER = 1.4;
@@ -38,11 +40,14 @@ export const itemsSystem: System = {
     g.on('chest', (p, c, w) => chestCmd(w, p, c));
     g.on('craft', (p, c, w) => { craft(w, p, c); });
     g.on('shop', (p, c, w) => shop(w, p, c));
+    g.on('wear', (p, c) => { wearItem(p, c.slot, c.from); });
+    g.on('wearLook', (p, c, w) => { const x = p.save.wear ??= {}; if (!!x.plain === c.plain) return; if (c.plain) x.plain = true; else delete x.plain; g.dirty(p, 'profile'); w.touch(p); });
     g.bus.on('join', ({ p }) => {
       normalizeBag(p); const m = p.save.marks ??= {};
       if (!m.starter) { m.starter = 1; for (const [id, n] of STARTER) if (getItem(id)) put(p.save.bag, id, n); p.save.hot[0] ??= 'berry'; p.save.hot[1] ??= 'talisman1'; }
       if (m.kit) { delete m.kit; svc.toast(p, '你的工具都收到身上了，不再占格子：对着树、矿、田按攻击就会自动用', 'epic'); }
-      handover(p);
+      if (m.wear) { delete m.wear; svc.toast(p, '你有了自己的装备：手里的兵器和身上的衣装都备好了，换灵兽不再换兵器', 'epic'); }
+      handover(p); const n = p.save.owed?.length; if (n && !p.realm) svc.toast(p, `行囊满了：还有 ${n} ${p.save.owed!.every(x => wearOf(x.id)) ? '把兵器' : '样东西'}替你收着，腾出格子就送到${p.save.owed!.some(x => wearOf(x.id)?.weapon) ? '，换阵谱时照样能换上手' : ''}`, 'info');
       g.dirty(p, 'bag', 'hot');
     });
   },

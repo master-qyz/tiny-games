@@ -1,7 +1,7 @@
 /** 老存档在新地形上：旧边界山体上悬空的屋舍全额退料、停在虚空或陡坡的人回出生点、压着老房子的传送石让路、真实老存档载入 */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { getBuilding, getItem, WORLDS } from '../src/shared/data';
+import { getBuilding, getItem, getQuest, WORLDS } from '../src/shared/data';
 import { snapBuilding, supported } from '../src/shared/building';
 import { toolOf } from '../src/shared/kit';
 import type { GameSave, ItemStack } from '../src/shared/types';
@@ -87,7 +87,9 @@ describe.runIf(DIR && existsSync(DIR))('真实老存档', () => {
     const s = (JSON.parse(readFileSync(`${DIR}/${f}`, 'utf8')) as { recs: { save: GameSave }[] }).recs[0].save, pid = Object.keys(s.players)[0], old = structuredClone(s), g = load(s, [pid]); expect(g.conns[0].closed).toBe('');
     const p = g.game.players.get(pid)!, b = old.players[pid], w = g.game.worldOf(p), n = (k: string) => (old.worldState[k] as unknown[] | undefined)?.length ?? 0; expect(w.key).toBe(b.world); expect(Math.hypot(p.x - b.x, p.z - b.z)).toBeLessThan(0.01); expect(w.isVoid(p.x, p.z)).toBe(false); expect(Math.abs(p.y - b.y)).toBeLessThan(0.6);
     for (const id of old.worlds) { const v = g.game.world(id); expect([...home(v).all].filter(e => !e.data.world).length).toBe(n(`${id}:build`)); expect([...home(v).plots].length).toBe(n(`${id}:farm`)); }
-    const strip = (l: (ItemStack | null)[]) => l.filter(x => x && !toolOf(x.id)); expect(strip(p.save.bag)).toEqual(strip(b.bag)); expect(p.save.beasts.length).toBe(b.beasts.length); expect(p.save.bed).toEqual(b.bed); expect(p.save.quests).toEqual(b.quests); expect(p.save.owed).toBeUndefined();
+    /* 行囊原样还在；多出来的只能是补发的兵器，或载入时补记完成的主线给的东西 */ const strip = (l: (ItemStack | null)[]) => l.filter(x => x && !toolOf(x.id)) as ItemStack[], sum = (l: ItemStack[]) => l.reduce((m, x) => m.set(x.id, (m.get(x.id) ?? 0) + x.n), new Map<string, number>()), was = sum(strip(b.bag)), now = sum(strip(p.save.bag)), did = new Set(b.questsDone), gift = new Set(p.save.questsDone.filter(q => !did.has(q)).flatMap(q => getQuest(q)?.rewards.items?.map(i => i.id) ?? []));
+    for (const [id, c] of was) expect(now.get(id) ?? 0, id).toBeGreaterThanOrEqual(c); for (const [id, c] of now) if (c > (was.get(id) ?? 0)) expect(gift.has(id) || !!getItem(id)?.wear?.weapon, id).toBe(true); expect(p.save.wear?.hand && p.save.wear.head && p.save.wear.body && p.save.wear.feet && p.save.wear.wrist).toBeTruthy();
+    expect(p.save.beasts.length).toBe(b.beasts.length); expect(p.save.bed).toEqual(b.bed); for (const q of b.quests) if (!p.save.questsDone.includes(q.id)) expect(p.save.quests.find(x => x.id === q.id)).toEqual(q); expect(p.save.owed).toBeUndefined();
     g.run(3); g.game.saveNow(); expect(p.hp).toBeGreaterThan(0);
   });
 });

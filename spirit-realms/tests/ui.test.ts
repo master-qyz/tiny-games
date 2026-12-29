@@ -1,7 +1,12 @@
 /** 界面规范(docs/UI.md)里能自动查的几条：颜色与圆角只用定好的那些，不出现渐变色块、毛玻璃与虚影。新样式过不了，先看规范有没有现成的 */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import * as DATA from '../src/shared/data';
+import { bladeName } from '../src/shared/data/blades';
+import { WEAPONS } from '../src/shared/data/weapons';
+import type { WeaponType } from '../src/shared/types';
 
 const ROOT = join(import.meta.dirname, '../src/client/ui');
 const walk = (d: string): string[] => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.css') ? [p] : []; });
@@ -29,5 +34,22 @@ describe('界面规范', () => {
     expect(rules.filter(r => /backdrop-filter|filter:[^;]*blur\(/.test(r.b)).map(r => r.at)).toEqual([]);
     const soft = (v: string) => v.split(/,(?![^(]*\))/).some(x => { const n = x.replace(/inset/, '').trim().split(/\s+(?![^(]*\))/).filter(t => /^-?[\d.]|^calc|^max|^var\(--(e|sr-w)/.test(t)); return n.length > 2 && parseFloat(n[2]) > 0; });
     expect(rules.flatMap(r => [...r.b.matchAll(/box-shadow:([^;]+)/g)].filter(m => soft(m[1]) && !/\.edge$|^\S+\s+\.hud \.edge/.test(r.at)).map(m => `${r.at}  ${m[1]}`)), '阴影不带模糊；屏幕四周的受伤红光除外').toEqual([]);
+  });
+});
+
+describe('标题字库', () => {
+  /** 从 woff2 里读出收了哪些字：只解 cmap（4、12 两种格式） */
+  const charsOf = (path: string) => {
+    const b = readFileSync(join(ROOT, path)), n = b.readUInt16BE(12), num = () => { let v = 0; for (let i = 0; i < 5; i++) { const x = b[p++]; v = v * 128 + (x & 127); if (!(x & 128)) break; } return v; }; let p = 48, at = 0, cmap = -1;
+    for (let i = 0; i < n; i++) { const f = b[p++], id = f & 63, ver = f >> 6; if (id === 63) p += 4; let len = num(); if (id === 10 || id === 11 ? ver !== 3 : ver) len = num(); if (id === 0) cmap = at; at += len; }
+    const d = brotliDecompressSync(b.subarray(p, p + b.readUInt32BE(20))).subarray(cmap), out = new Set<number>();
+    for (let i = 0; i < d.readUInt16BE(2); i++) { const o = d.readUInt32BE(8 + i * 8), fmt = d.readUInt16BE(o); if (fmt === 4) { const s = d.readUInt16BE(o + 6); for (let j = 0; j < s; j += 2) for (let c = d.readUInt16BE(o + 16 + s + j), e = d.readUInt16BE(o + 14 + j); c <= e && c < 65535; c++) out.add(c); } else if (fmt === 12) for (let j = 0; j < d.readUInt32BE(o + 12); j++) for (let c = d.readUInt32BE(o + 16 + j * 12), e = d.readUInt32BE(o + 20 + j * 12); c <= e; c++) out.add(c); }
+    return out;
+  };
+  it('所有会当标题写出来的名字，字都在两套标题字库里，不夹一个别的字体', () => {
+    const names = new Map<string, string>(), add = (s?: string) => { for (const c of s ?? '') if (c > '⺀' && !names.has(c)) names.set(c, s!); };
+    for (const s of DATA.SPECIES) { add(s.name); add(s.rune.name); add(s.ult.name); for (const f of Object.values(s.forms)) { add(f.name); add(f.skill.name); } for (const w of Object.keys(WEAPONS) as WeaponType[]) add(bladeName(s.id, w)); }
+    for (const v of Object.values(DATA)) if (Array.isArray(v)) for (const x of v as { name?: string; title?: string }[]) { add(x?.name); add(x?.title); }
+    expect(names.size).toBeGreaterThan(1000); for (const f of ['lhblack', 'smiley']) { const has = charsOf(`../assets/fonts/${f}.woff2`); expect(has.size, f).toBeGreaterThan(2000); expect([...names].filter(([c]) => !has.has(c.codePointAt(0)!)).map(([c, s]) => `${c}（${s}）`), f).toEqual([]); }
   });
 });

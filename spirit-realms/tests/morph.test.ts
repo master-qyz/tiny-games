@@ -1,8 +1,9 @@
 /** 灵阵编译：修饰词 × op 全覆盖、相邻、本命、觉醒、特性、羁绊、普攻、设施换算、真实灵兽全组合扫描、性能 */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CROPS, getBuilding, getItem, injectDefs, NODES, RESONANCES, SPECIES, TRAITS } from '../src/shared/data';
+import { CROPS, getBuilding, getItem, getSpecies, injectDefs, NODES, RESONANCES, SPECIES, TRAITS } from '../src/shared/data';
 import { WEAPONS } from '../src/shared/data/weapons';
 import { MUTATIONS, NORMAL_TRAITS } from '../src/shared/data/traits';
+import { MORPH } from '../src/shared/constants';
 import { beastStats, playerBase } from '../src/shared/formulas';
 import { adjacentRunes, adjacentSkills, availableCombos, compileLoadout, compileSkillPreview, describeMod, matchResonances, neighborSkills, runeModsOf } from '../src/shared/morph/compile';
 import { compileFacility, ELEMENT_WORK, pillarWorks } from '../src/shared/morph/facility';
@@ -43,7 +44,7 @@ const MODS: SkillMod[] = [
 const sample = (id: string, no: number, element: Element, family: SpeciesDef['family'], over: Partial<Record<ActiveSlot, SkillOp[]>>, mods: SkillMod[], signature: ActiveSlot = 'weapon', rarity: SpeciesDef['rarity'] = 2): SpeciesDef => {
   const kinds = { weapon: 'sword', armor: 'bark', wing: 'leaf', relic: 'flute' };
   const form = (s: ActiveSlot) => ({ kind: kinds[s], name: `${id}·${s}`, desc: '试作', stats: s === 'armor' ? { def: 0.1 } : { crit: 0.05 }, skill: { id: `${id}.${s}`, name: `${id}${s}技`, desc: '试作技能，用于编译校验', life: '试作', element, tags: ['area' as const], cd: 8, cost: 20, ops: over[s] ?? [OPS.nova] }, awaken: [{ desc: '范围更广', mods: [{ k: 'area' as const, mul: 1.2 }] }, { desc: '数量 +1', mods: [{ k: 'multi' as const, add: 1 }] }] as SpeciesDef['forms']['weapon']['awaken'] });
-  return { id, no, name: id, title: '', desc: '', element, family, rarity, world: 'verdant', base: { hp: 100, atk: 100, def: 100, spi: 100, spd: 5 }, body: { plan: 'quad', size: 1, colors: { main: '#000000', belly: '#000000', accent: '#000000', glow: '#000000', eye: '#000000' }, features: [] }, signature, forms: { weapon: form('weapon'), armor: form('armor'), wing: form('wing'), relic: form('relic') }, rune: { id, name: '试纹', desc: '试作灵纹', life: '试作灵纹', mods }, ult: { name: '真身', desc: '', dur: 10, stats: {}, start: [OPS.nova], basic: [OPS.melee], basicInterval: 0.5, mods: [{ k: 'power', mul: 1.5 }] }, attacks: [], companion: { role: 'assault', aura: {}, desc: '' }, work: { chop: 3, reap: 2 }, ranch: { product: 'fiber', every: 100, feed: ['meat'], likes: [] }, temper: 'neutral', active: 'any', capture: { base: 0.3, hint: '' }, drops: [] };
+  return { id, no, name: id, title: '', desc: '', element, family, rarity, world: 'verdant', base: { hp: 100, atk: 100, def: 100, spi: 100, spd: 5 }, body: { plan: 'quad', size: 1, colors: { main: '#000000', belly: '#000000', accent: '#000000', glow: '#000000', eye: '#000000' }, features: [] }, signature, forms: { weapon: form('weapon'), armor: form('armor'), wing: form('wing'), relic: form('relic') }, rune: { id, name: '试纹', desc: '试作灵纹', life: '试作灵纹', mods }, ult: { name: `${id}开场`, desc: '', stats: { atk: 0.2, crit: 0.1 }, start: [OPS.nova], mods: [{ k: 'power', mul: 1.5 }] }, attacks: [], companion: { role: 'assault', aura: {}, desc: '' }, work: { chop: 3, reap: 2 }, ranch: { product: 'fiber', every: 100, feed: ['meat'], likes: [] }, temper: 'neutral', active: 'any', capture: { base: 0.3, hint: '' }, drops: [] };
 };
 let uid = 0;
 const inst = (sp: string, o: Partial<BeastInst> = {}): BeastInst => ({ uid: 'u' + uid++, sp, lv: 10, xp: 0, sex: 0, shiny: false, tal: { hp: 50, atk: 50, def: 50, spi: 50 }, traits: [], bond: 0, mastery: 0, hunger: 100, mood: 80, hp: 1, gen: 0, at: 'box', ...o });
@@ -173,7 +174,16 @@ describe('灵阵', () => {
       expect(JSON.stringify([c.basic, c.procs]) !== JSON.stringify([base.basic, base.procs]), at).toBe(true); expect(problems(at, c.basic), at).toEqual([]); for (const s of c.basic.combo) { expect(overLimit(s.ops), at).toEqual([]); expect(s.dur).toBeGreaterThan(0.1); } for (const p of c.basic.procs) expect(p.chance ?? 1, at).toBeLessThanOrEqual(0.5);
     }
   });
-  it('真身：阵眼提供 ult，opts.ult 令其余幻技获得修饰', () => { const o = { weapon: inst('t_a'), core: inst('t_b') }, a = go(o), b = go(o, 10, { ult: true }); expect(a.ult!.species).toBe('t_b'); expect(b.skills.weapon!.lines.at(-1)!.from).toBe('真身'); expect((b.skills.weapon!.ops[0] as any).payload.power).toBeGreaterThan((a.skills.weapon!.ops[0] as any).payload.power); });
+  it('变身：四主位要有两只；领头按兵甲遁器找，坐骑位不算；三成加成相加', () => {
+    expect(go({}).ult).toBeUndefined(); expect(go({ weapon: inst('t_a'), core: inst('t_b'), r1: inst('t_c') }).ult).toBeUndefined(); expect(go({ weapon: inst('t_a'), core: inst('t_b') }, 10, { ult: true }).skills.weapon!.lines.some(l => l.from === '变身'), '不足两只，给了 ult 也不起作用').toBe(false);
+    const u = go({ weapon: inst('t_a'), wing: inst('t_b') }).ult!; expect(u).toMatchObject({ lead: 't_a', slot: 'weapon', name: 't_a开场', dur: MORPH.sec }); expect(u.start.length).toBe(1); expect(u.stats.atk).toBeCloseTo(0.2 * MORPH.share * 2, 6); expect(u.atk).toBeGreaterThan(0);
+    expect(go({ relic: inst('t_a'), wing: inst('t_b') }).ult!.slot).toBe('wing'); expect(go({ relic: inst('t_a'), armor: inst('t_b'), wing: inst('t_c') }).ult!).toMatchObject({ lead: 't_b', slot: 'armor' });
+  });
+  it('变身：各位只吃自己那份 ult.mods，灵力少三成；普攻吃兵位那份的一半，再 ×1.25', () => {
+    injectDefs('species', [{ ...getSpecies('t_a')!, id: 't_u', ult: { ...getSpecies('t_a')!.ult, mods: [{ k: 'power', mul: 2 }] } } as SpeciesDef]); const o = { weapon: inst('t_u'), wing: inst('t_b'), relic: inst('t_c') }, a = go(o), b = go(o, 10, { ult: true }), pw = (c: typeof a, s: ActiveSlot) => (c.skills[s]!.ops.find(x => 'payload' in x) as any).payload.power;
+    for (const s of ['weapon', 'wing', 'relic'] as const) { expect(b.skills[s]!.lines.at(-1)!.from).toBe('变身'); expect(b.skills[s]!.cost).toBe(Math.round(20 * MORPH.cost)); } expect(pw(b, 'weapon') / pw(a, 'weapon')).toBeCloseTo(2, 1); expect(pw(b, 'relic') / pw(a, 'relic')).toBeCloseTo(1.5, 1);
+    const f = (c: typeof a) => c.basic.combo[0].ops[0] as any; expect(f(b).payload.power / f(a).payload.power).toBeCloseTo(1.5 * MORPH.power, 1); expect(f(b).reach / f(a).reach).toBeGreaterThan(1.12); expect(b.basic.type).toBe(a.basic.type); expect(b.basic.combo[0].dur).toBe(a.basic.combo[0].dur);
+  });
   it('容错：未知灵兽/重复 uid/空槽', () => { const a = inst('t_a'), bad = inst('不存在'); const c = compileLoadout([a, bad], { weapon: a.uid, wing: a.uid, relic: bad.uid, armor: 'none' }, { playerLv: 1 }); expect(Object.keys(c.skills)).toEqual(['weapon']); });
   it('预览与正式编译一致', () => { const w = inst('t_a', { mastery: 200 }), r = inst('t_b'), full = go({ weapon: w, r1: r }).skills.weapon!, pre = compileSkillPreview(w, 'weapon', [runeModsOf(r)], 10); expect(pre.ops).toEqual(full.ops); expect(pre.atk).toBe(full.atk); });
 });

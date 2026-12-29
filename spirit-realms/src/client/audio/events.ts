@@ -6,6 +6,7 @@ import type { CEnt } from '../state';
 import { getNode, getSpecies } from '../../shared/data';
 import { groundAt } from '../../shared/physics';
 import { clamp } from '../../shared/math';
+import { RISE } from '../../shared/constants';
 import type { PlayOpt, Sfx } from './sfx';
 import { NODE_OF, SHAPE_OF, SPECIAL, STEP_OF, SWING_OF } from './recipes';
 
@@ -30,7 +31,7 @@ export class Events {
   /** 某单位发声（带个体冷却） */
   cry(e: CEnt, mood: string, vol = 1, cd = 0.6) { if (!e.v.sp) return; const t = this.c.store.now(); if (t - (this.cryAt.get(e.id) ?? -99) < cd) return; this.cryAt.set(e.id, t); this.at(`cry:${e.v.sp}:${mood}`, e.x, e.y, e.z, vol * (e.v.boss ? 1.2 : 1), { prio: e.v.boss ? 2 : 0 }); }
   private sp(id: number) { return this.c.store.ents.get(id)?.v.sp ?? this.seen.get(id)?.sp; }
-  private elOf(e: CEnt | undefined, slot?: string): Element | undefined { const v = e?.v; if (!v) return; const g = v.gear as Record<string, string> | undefined; return getSpecies(v.ult ?? (v.k === 'beast' ? v.sp : slot && g?.[slot]) ?? '')?.element; }
+  private elOf(e: CEnt | undefined, slot?: string): Element | undefined { const v = e?.v; if (!v) return; const g = v.gear as Record<string, string> | undefined; return getSpecies((v.k === 'beast' ? v.sp : slot === 'ult' ? v.ult : slot && g?.[slot]) ?? '')?.element; }
   private hot(k: number) { this.heat = Math.min(1, this.heat + k); this.calm = 0; }
 
   fx(e: FxEvent) {
@@ -42,7 +43,7 @@ export class Events {
       case 'cast': {
         const s = st.ents.get(e.src); if (!s) return; const v = s.v, mine = e.src === me, p: PlayOpt = { prio: mine ? 1 : 0 };
         if (v.k === 'beast') { if (e.dur > 0.2 && Math.random() < (v.boss ? 0.75 : 0.3)) this.cry(s, 'angry', 0.8, v.boss ? 3.5 : 5); if (e.dur > 0.5) { const el = this.elOf(s); if (el) this.at('charge:' + el, s.x, s.y, s.z, 0.8); } return; }
-        if (e.key === 'attack' || e.key === 'basic') { const kind = getSpecies(v.gear?.weapon ?? '')?.forms.weapon.kind; this.at('swing:' + (v.ult ? 'heavy' : SWING_OF[kind ?? ''] ?? 'soft'), s.x, s.y, s.z, mine ? 0.9 : 0.6, p); if (v.ult && Math.random() < 0.3) this.at(`cry:${v.ult}:angry`, s.x, s.y, s.z, 0.6, { gap: 1.4 }); return; }
+        if (e.key === 'attack' || e.key === 'basic') { const kind = getSpecies(v.gear?.weapon ?? '')?.forms.weapon.kind; this.at('swing:' + (SWING_OF[kind ?? ''] ?? 'soft'), s.x, s.y, s.z, mine ? 0.9 : 0.6, p); return; }
         const el = this.elOf(s, e.key === 'combo' ? 'weapon' : e.key); if (el && e.dur > 0.22) this.at('charge:' + el, s.x, s.y, s.z, mine ? 0.8 : 0.5, p); return;
       }
       case 'tele': { const m = st.me, s = st.ents.get(e.src); if (s && s.v.faction === 'player') return; if (Math.hypot(e.x - m.x, e.z - m.z) < e.size + 5) this.at('warn', e.x, e.y, e.z, 0.9); return; }
@@ -59,7 +60,7 @@ export class Events {
         const ok = e.stage === 'ok'; this.at(ok ? 'cap_ok' : 'cap_fail', e.x, e.y, e.z, v, o); if (ok && e.src === me) this.duck(0.45, 1.8); if (sp) this.at(`cry:${sp}:${ok ? 'happy' : 'angry'}`, e.x, e.y, e.z, v, { ...o, delay: ok ? 0.75 : 0.2 }); return;
       }
       case 'morph': { const s = st.ents.get(e.src), p = s ?? st.me, el = e.sp ? getSpecies(e.sp)?.element : undefined, act = e.slot === 'weapon' || e.slot === 'armor' || e.slot === 'wing' || e.slot === 'relic', v = e.src === me ? 0.9 : 0.5; if (el) this.at(`morph:${el}:${act ? e.slot : 'core'}`, p.x, p.y, p.z, act ? v : v * 0.6, { gap: 0.12 }); else this.at('morph_off', p.x, p.y, p.z, v * 0.8, { gap: 0.2 }); return; }
-      case 'ult': { const s = st.ents.get(e.src), p = s ?? st.me, el = e.sp ? getSpecies(e.sp)?.element : undefined; if (!el) return this.at('ult_off', p.x, p.y, p.z, 0.9); this.at('ult:' + el, p.x, p.y, p.z, 1, { prio: 2 }); this.at(`cry:${e.sp}:roar`, p.x, p.y, p.z, 0.85, { delay: 0.8, prio: 2 }); if (e.src === me) { this.duck(0.5, 1.6); this.hot(0.4); } return; }
+      case 'ult': { const s = st.ents.get(e.src), p = s ?? st.me, el = e.sp ? getSpecies(e.sp)?.element : undefined; if (!el) return this.at('ult_off', p.x, p.y, p.z, 0.9); const t0 = e.at ?? 0, v = e.src === me ? 1 : 0.8; if (!t0) this.at('ult:' + el, p.x, p.y, p.z, v, { prio: 2 }); this.at('ultopen:' + el, p.x, p.y, p.z, v, { delay: RISE.open + 0.05 - t0, prio: 2 }); this.at('ultland:' + el, p.x, p.y, p.z, v, { delay: RISE.land - t0, prio: 2 }); this.at(`cry:${e.sp}:roar`, p.x, p.y, p.z, 0.7, { delay: RISE.land + 0.06 - t0, prio: 2 }); if (e.src === me) { this.duck(0.5, 1.6); this.hot(0.4); } return; }
       case 'die': { const t = st.ents.get(e.id), sp = t?.v.sp ?? this.seen.get(e.id)?.sp, k = t?.v.k ?? this.seen.get(e.id)?.k; if (k === 'bld') return this.at('demolish', e.x, e.y, e.z); if (sp && k === 'beast') this.at(`cry:${sp}:die`, e.x, e.y, e.z, 0.9, { prio: 1 }); this.at('die', e.x, e.y, e.z, 0.7); return; }
       case 'level': { const t = st.ents.get(e.id); if (e.id === me) { this.levelUp(); return; } if (t) this.at('level', t.x, t.y, t.z, 0.4); return; }
       case 'sfx': {

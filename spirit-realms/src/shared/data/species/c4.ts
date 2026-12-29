@@ -75,10 +75,9 @@ const lanternfungus: SpeciesDef = {
   },
   rune: { id: 'lanternfungus', name: '孢散', desc: '施放幻技时撒下 3 朵孢雷，敌人踩中便以 35% 威力再触发一次该幻技。', life: '孢雷触发时照样浇水、采掘、收割；幻技还附带催长，走到哪都像刚下过一场好雨；立于纹柱时，灵枢柱效率 +30%、作用量 +10%。', mods: [{ k: 'mine', count: 3, power: 0.35 }, { k: 'world', mul: 1.1, add: { grow: 10 } }] },
   ult: {
-    name: '真身·荧海菌王', desc: '化作通天巨菇，伞盖遮月，荧光如潮。脚下菌毯随你蔓延，治愈同伴、毒蚀敌人；左键抖落成片孢爆，期间幻技都会留下孢雷。', dur: 14, stats: { hp: 0.25, spi: 0.3, regen: 0.01, dmgTaken: -0.15 },
-    start: [{ op: 'nova', at: 'self', radius: 9, shape: 'spore', payload: hit(1.8, { gauge: 1.2, status: [st('poison', 8, 3), st('slow', 3)], world: { grow: 60 } }) }, { op: 'zone', at: 'self', radius: 6, dur: 13, tick: 1, follow: true, shape: 'mushroom', payload: hit(0.24, { gauge: 0.2, heal: 0.3, status: [st('slow', 1.2)], world: { grow: 12 } }) }, { op: 'special', id: 'sprout', at: 'self', radius: 7, count: 4, arg: 'mushroom_ghost' }],
-    basic: [{ op: 'proj', at: 'self', count: 2, spread: 0.4, speed: 17, radius: 0.6, dist: 16, gravity: 12, shape: 'mushroom', payload: hit(0.3, { gauge: 0.2, world: { chop: 1, grow: 5 } }), onEnd: [{ op: 'nova', radius: 2.8, shape: 'spore', payload: hit(0.42, { gauge: 0.25, status: [st('poison', 4, 1)], world: { grow: 8, reap: 1 } }) }] }], basicInterval: 0.6,
-    mods: [{ k: 'mine', count: 2, power: 0.35 }, { k: 'dur', mul: 1.2 }],
+    name: '荧海漫野', desc: '孢子炸开毒倒敌人，菌毯随身治愈同伴。变身期间它的幻技更持久，还会撒下两枚孢雷。', stats: { hp: 0.25, spi: 0.3, regen: 0.01, dmgTaken: -0.15 },
+    start: [{ op: 'nova', at: 'self', radius: 9, shape: 'spore', payload: hit(1.8, { gauge: 1.2, status: [st('poison', 8, 3), st('slow', 3)], world: { grow: 60 } }) }, { op: 'zone', at: 'self', radius: 6, dur: 15, tick: 1, follow: true, shape: 'mushroom', payload: hit(0.24, { gauge: 0.2, heal: 0.3, status: [st('slow', 1.2)], world: { grow: 12 } }) }, { op: 'special', id: 'sprout', at: 'self', radius: 7, count: 4, arg: 'mushroom_ghost' }],
+    mods: [{ k: 'mine', count: 2, power: 0.3 }, { k: 'dur', mul: 1.2 }],
   },
   attacks: [
     { id: 'capbash', name: '菌盖顶撞', range: 3, cd: 3.5, windup: 0.6, tele: { kind: 'circle', size: 2.6, at: 'self' }, ops: [{ op: 'melee', reach: 3, angle: 2.2, shape: 'mushroom', payload: hit(1, { gauge: 0.4, knock: 3 }) }] },
@@ -162,13 +161,9 @@ const mirrorwraith: SpeciesDef = {
   },
   rune: { id: 'mirrorwraith', name: '回响', desc: '施放幻技 0.6 秒后，镜中倒影会以 45% 威力重放一次。', life: '一瓢水浇两遍，一镐下去响两声；立于纹柱时，灵枢柱有近三成几率让产出凭空多出一份。', mods: [{ k: 'echo', times: 1, delay: 0.6, power: 0.45 }] },
   ult: {
-    name: '真身·万镜之主', desc: '万千碎镜环身而立，每一面里都有一个正在出手的你。左键挥出光影交替的镜刃；期间幻技会在反方向同时施放，并在片刻后再次回响。', dur: 13, stats: { atk: 0.22, spi: 0.22, reaction: 0.3, dmgTaken: -0.15 },
-    start: [{ op: 'nova', at: 'self', radius: 8, shape: 'mirror', payload: hit(2.2, { status: [st('blind', 2.5)], world: { light: 4, reveal: 4 } }) }, { op: 'orbit', count: 5, radius: 2.8, dur: 12, speed: 4, element: 'shadow', shape: 'mirror', payload: hit(0.12, { element: 'shadow', gauge: 0.2, world: { light: 0.5 } }) }],
-    basic: [
-      { op: 'proj', at: 'self', count: 1, speed: 28, radius: 0.55, dist: 18, pierce: 2, shape: 'blade', payload: hit(0.42, { gauge: 0.35, world: { light: 1, chop: 1.5, mine: 1 } }) },
-      { op: 'proj', at: 'self', delay: 0.18, count: 1, speed: 28, radius: 0.55, dist: 18, pierce: 2, element: 'shadow', shape: 'blade', payload: hit(0.42, { element: 'shadow', gauge: 0.35, world: { reap: 1.5, chop: 1 } }) },
-    ], basicInterval: 0.48,
-    mods: [{ k: 'mirror', power: 0.5 }, { k: 'echo', times: 1, delay: 0.5, power: 0.35 }],
+    name: '万镜齐开', desc: '镜光晃花敌眼，五面碎镜绕身割人。变身期间它的幻技前后各放一份，片刻后再响一次。', stats: { atk: 0.22, spi: 0.22, reaction: 0.3, dmgTaken: -0.15 },
+    start: [{ op: 'nova', at: 'self', radius: 8, shape: 'mirror', payload: hit(2.2, { status: [st('blind', 2.5)], world: { light: 4, reveal: 4 } }) }, { op: 'orbit', count: 5, radius: 2.8, dur: 15, speed: 4, element: 'shadow', shape: 'mirror', payload: hit(0.12, { element: 'shadow', gauge: 0.2, world: { light: 0.5 } }) }],
+    mods: [{ k: 'mirror', power: 0.5 }, { k: 'echo', times: 1, delay: 0.5, power: 0.25 }],
   },
   attacks: [
     { id: 'twinblade', name: '明暗双刃', range: 14, cd: 4, windup: 0.55, tele: { kind: 'line', size: 14, at: 'self' }, ops: [{ op: 'proj', count: 1, speed: 20, radius: 0.5, dist: 16, shape: 'blade', payload: hit(0.7, { gauge: 0.5 }) }, { op: 'proj', delay: 0.4, count: 1, speed: 20, radius: 0.5, dist: 16, element: 'shadow', shape: 'blade', payload: hit(0.7, { element: 'shadow', gauge: 0.5 }) }] },
@@ -239,7 +234,7 @@ const ninefox: SpeciesDef = {
       kind: 'cloak', name: '画皮·千面裘', desc: '一袭轻裘，里子上绣着无数张脸，每一张都对你微笑。', stats: { dmgTaken: -0.05, capture: 0.06, heatRes: 6, coldRes: 6 },
       passive: { desc: '生命受创时有 20% 几率换上一张新脸，隐身片刻。', procs: [{ on: 'hurt', chance: 0.2, icd: 8, desc: '换脸', ops: [{ op: 'buff', who: 'self', dur: 1.5, name: '换脸', stats: { move: 0.25 }, status: [st('stealth', 1.5)] }] }] },
       skill: {
-        name: '画皮迷局', desc: '抖裘扬起一蓬迷眼的影尘，尘中走出三个惟妙惟肖的幻身，争相引开敌人；真身披着影子悄然隐去，伤害减免。幻身或被戳破、或时辰已到，都会燃成一团媚火，灼得敌人神魂颠倒。', life: '化作一只无害的小狐：周遭野兽放下戒心，结契率提高 15%。在秘境里，三个幻身足以把守卫引到别处去，好让你安心翻箱倒柜。',
+        name: '画皮迷局', desc: '抖裘扬起一蓬迷眼的影尘，尘中走出三个惟妙惟肖的幻身，争相引开敌人；你披着影子悄然隐去，伤害减免。幻身或被戳破、或时辰已到，都会燃成一团媚火，灼得敌人神魂颠倒。', life: '化作一只无害的小狐：周遭野兽放下戒心，结契率提高 15%。在秘境里，三个幻身足以把守卫引到别处去，好让你安心翻箱倒柜。',
         element: 'shadow', tags: ['summon', 'guard', 'control', 'life'], cd: 18, cost: 28, anim: 'cast',
         ops: [
           { op: 'nova', at: 'self', radius: 8, shape: 'smoke', payload: hit(1.3, { gauge: 0.6, status: [st('blind', 1.5)], world: { lure: 6 } }) },
@@ -252,9 +247,8 @@ const ninefox: SpeciesDef = {
   },
   rune: { id: 'ninefox', name: '九尾', desc: '施放幻技后获得 3 团狐火环绕 5 秒，每次触敌造成该技 24% 的威力并附着焰元素。', life: '环身狐火会替你烘热炉灶、照亮田地、烧开荆棘；站在农田与工坊之间转一圈，活就干了大半；立于纹柱时，灵枢柱兼任焙火，作用持续 +25%，效率 +15%。', mods: [{ k: 'orbit', count: 3, dur: 5, power: 0.24 }, { k: 'infuse', element: 'fire', gauge: 0.4 }, { k: 'world', mul: 1, add: { heat: 0.5, light: 0.4 } }] },
   ult: {
-    name: '真身·九幽天狐', desc: '九尾遮天，烛火照夜。变身刹那九曜狐火齐出，左键连发追魂焰；期间每次施放幻技都会轮换一种元素，环身狐火助阵不休。', dur: 14, stats: { spi: 0.35, atk: 0.3, reaction: 0.4, move: 0.25 },
+    name: '九曜狐火', desc: '迷住四周敌人，九朵不同元素的狐火齐出。变身期间它的幻技元素轮着换，三朵狐火绕身助阵。', stats: { spi: 0.35, atk: 0.3, reaction: 0.4, move: 0.25 },
     start: [{ op: 'nova', at: 'self', radius: 9, element: 'fire', shape: 'flame', payload: hit(2.6, { element: 'fire', gauge: 1.2, status: [st('charm', 2.5, 1, 0.5), st('burn', 6, 2)], world: { heat: 5, light: 4 } }) }, ...foxfires(0.5, { delay: 0.3, gap: 0.06 })],
-    basic: [{ op: 'proj', at: 'self', count: 3, spread: 0.7, speed: 20, radius: 0.5, dist: 20, homing: 0.75, shape: 'flame', payload: hit(0.34, { gauge: 0.3, status: [st('burn', 3, 1, 0.3)], world: { heat: 0.8, light: 0.5, chop: 0.8 } }) }], basicInterval: 0.5,
     mods: [{ k: 'prism' }, { k: 'orbit', count: 3, dur: 6, power: 0.22 }],
   },
   attacks: [
@@ -272,7 +266,7 @@ const ninefox: SpeciesDef = {
   companion: { role: 'support', aura: { reaction: 0.15, spi: 0.06, luck: 0.05 }, desc: '缩作寻常狐狸大小，懒懒蜷在你肩头，偶尔甩一下尾巴，便有人在远处着了火。' },
   work: { heat: 4, light: 4, guard: 3 },
   ranch: { product: 'darklotus', every: 380, feed: ['spirit', 'meat'], likes: ['darklotus', 'honey'] },
-  temper: 'territorial', active: 'night', capture: { base: 0.07, hint: '击败之后，她会给你讲一个故事，听完再投契符。战时须分清真身：只有一只狐狸拖着九盏灯；灭烛之前，跑得越远越好。' },
+  temper: 'territorial', active: 'night', capture: { base: 0.07, hint: '击败之后，她会给你讲一个故事，听完再投契符。战时须认准正主：只有一只狐狸拖着九盏灯；灭烛之前，跑得越远越好。' },
   drops: [{ item: 'soulshard', n: [5, 8], chance: 1 }, { item: 'netherore', n: [5, 9], chance: 1 }, { item: 'darklotus', n: [2, 4], chance: 0.9 }, { item: 'netherwood', n: [3, 6], chance: 0.8 }],
 };
 
@@ -352,9 +346,8 @@ const voidmantis: SpeciesDef = {
   },
   rune: { id: 'voidmantis', name: '裂空', desc: '幻技多穿透 2 个目标；命中处留下一道裂痕，0.4 秒后自行塌合，再造成 50% 的影属性斩击。', life: '浇灌、采掘、收割的幻技都能多穿过两处；威力更锐，所有生活作用提高 15%，沿途草木一并裁下；立于纹柱时，灵枢柱多延及 1 个目标，效率 +30%、作用量 +15%。', mods: [{ k: 'pierce', add: 2 }, { k: 'world', mul: 1.15, add: { reap: 0.6 } }, { k: 'proc', proc: { on: 'hit', icd: 0.8, desc: '裂空', ops: [{ op: 'nova', at: 'target', delay: 0.4, radius: 2.2, element: 'shadow', shape: 'scythe', payload: hit(0.5, { element: 'shadow', gauge: 0.5, world: { reap: 1, chop: 1, mine: 1 } }) }] } }] },
   ult: {
-    name: '真身·裁界螳皇', desc: '身形暴涨，双镰所指天地皆可裁。左键连斩并斩出飞旋的空间断层；期间幻技命中处皆会裂开，暴击与斩杀之威俱增。', dur: 12, stats: { atk: 0.38, crit: 0.14, critDmg: 0.25, move: 0.3 },
+    name: '裁天一刃', desc: '把敌人拽到跟前，一镰横扫一整圈。变身期间它的幻技命中再裂一道口子，残血的敌人直接斩杀。', stats: { atk: 0.38, crit: 0.14, critDmg: 0.25, move: 0.3 },
     start: [{ op: 'nova', at: 'self', radius: 9, shape: 'portal', payload: hit(1, { knock: -6, world: { gust: 3 } }) }, { op: 'melee', at: 'self', delay: 0.5, reach: 8, angle: 6.28, shape: 'scythe', payload: hit(3.2, { gauge: 1.5, execute: 0.12, world: { reap: 5, chop: 5 } }) }],
-    basic: [{ op: 'melee', reach: 4.4, angle: 2.4, shape: 'scythe', payload: hit(0.68, { gauge: 0.3, world: { reap: 3, chop: 3, mine: 1 } }) }, { op: 'proj', at: 'self', count: 1, speed: 27, radius: 0.8, dist: 14, pierce: 6, shape: 'blade', element: 'wind', payload: hit(0.34, { element: 'wind', gauge: 0.25, world: { reap: 1, chop: 1 } }) }], basicInterval: 0.42,
     mods: [{ k: 'blast', radius: 2.4, power: 0.35 }, { k: 'execute', v: 0.08 }],
   },
   attacks: [

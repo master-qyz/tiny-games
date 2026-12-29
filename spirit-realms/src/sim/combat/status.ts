@@ -1,6 +1,7 @@
 /** 状态、增益、护盾与面板刷新 */
 import type { Element, Loadout, Proc, StatMods, StatusApply, StatusId } from '../../shared/types';
-import { addMods, playerBase } from '../../shared/formulas';
+import { addMods } from '../../shared/formulas';
+import { heroBase } from '../../shared/wear';
 import type { TempGain } from '../../shared/protocol';
 import { getTech } from '../../shared/data';
 import { availableCombos, compileLoadout } from '../../shared/morph/compile';
@@ -59,8 +60,8 @@ const comboPref = (p: PlayerEnt, lo: Loadout) => { if (!Object.keys(p.save.stats
 /** 重新编译灵阵并写入 base；合体技偏好取当前可用者中 save.stats['combo:<羁绊id>'] 数值最大的（由 combo 命令写入） */
 export function recompile(p: PlayerEnt) {
   const lv = p.save.lv, lo = p.save.presets[p.save.preset] ?? {}, prev = new Set(p.compiled.resonances.map(r => r.id));
-  p.compiled = compileLoadout(p.save.beasts, lo, { playerLv: lv, combo: comboPref(p, lo), ult: !!p.ultOn });
-  const c = p.compiled, b = playerBase(lv), mods = addMods({}, c.stats), g = games.get(p);
+  p.compiled = compileLoadout(p.save.beasts, lo, { playerLv: lv, wear: p.save.wear ?? {}, combo: comboPref(p, lo), ult: !!p.ultOn });
+  const c = p.compiled, b = heroBase(lv), mods = addMods({}, c.stats), g = games.get(p);
   if (g) for (const id of g.save.tech) addMods(mods, getTech(id)?.unlock?.stats);
   const k = (v?: number) => Math.max(0.1, 1 + (v ?? 0));
   p.lv = lv; p.base = { maxHp: (b.hp + c.flat.hp) * k(mods.hp), atk: (b.atk + c.flat.atk) * k(mods.atk), def: (b.def + c.flat.def) * k(mods.def), spi: (b.spi + c.flat.spi) * k(mods.spi), mods };

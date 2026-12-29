@@ -6,6 +6,7 @@ import { SLOT_INFO, SLOT_LV } from '../../../shared/data/elements';
 import { availableCombos } from '../../../shared/morph/compile';
 import type { PlayerEnt } from '../../ents';
 import { gameOf, svc } from '../../services';
+import { rearm } from '../progress/wear';
 import type { Game } from '../../game';
 import type { World } from '../../world';
 
@@ -13,7 +14,7 @@ export const SWAP_CD = 8, COMBAT = 5;
 const swapAt = new WeakMap<PlayerEnt, number>();   // save.played 时刻
 export const inCombat = (p: PlayerEnt, w: World) => w.time - p.lastCombat < COMBAT;
 export function slotUnlocked(p: PlayerEnt, s: LoadoutSlot): boolean {
-  const lv = SLOT_LV[s]; if (lv !== undefined && p.save.lv >= lv) return true;
+  const lv = SLOT_LV[s]; if ((lv !== undefined && p.save.lv >= lv) || p.save.presets.some(l => l?.[s])) return true;   // 老存档里已经放着灵兽的位置不收回
   return !!gameOf(p)?.save.tech.some(id => getTech(id)?.unlock?.slot?.includes(s));
 }
 const current = (p: PlayerEnt): Loadout => (p.save.presets[p.save.preset] ??= {});
@@ -64,7 +65,7 @@ export function registerLoadout(g: Game) {
   });
   g.on('preset', (p, c, w) => {
     const n = c.i; if (!Number.isInteger(n) || n < 0 || n >= p.save.presets.length || n === p.save.preset || p.hp <= 0 || p.downed !== undefined || !swapReady(p, w)) return;
-    const before = { ...current(p) }; p.save.preset = n; if (sanitize(p)) svc.toast(p, '部分灵兽正在养伤或驻守，已暂时离阵', 'info'); commit(p, w, before, false); svc.toast(p, `切换至阵谱 ${['一', '二', '三', '四', '五', '六'][n] ?? n + 1}`, 'info');
+    const before = { ...current(p) }; p.save.preset = n; if (sanitize(p)) svc.toast(p, '部分灵兽正在养伤或驻守，已暂时离阵', 'info'); const arm = rearm(p); commit(p, w, before, false); svc.toast(p, `切换至阵谱 ${['一', '二', '三', '四', '五', '六'][n] ?? n + 1}${arm}`, 'info');
   });
   // 偏好写入 stats['combo:<羁绊>']，recompile 在当前可用者中取数值最大的一个
   g.on('combo', (p, c) => {

@@ -1,5 +1,6 @@
 /** 元素附着与反应：单位附着、区域相遇、区域与地面、生活目标附着 */
 import type { Element, ReactionDef } from '../../shared/types';
+import { QI } from '../../shared/constants';
 import { REACTIONS } from '../../shared/data/reactions';
 import type { CastCtx, Ent, Unit } from '../ents';
 import type { World } from '../world';
@@ -31,7 +32,7 @@ export function trigger(w: World, r: ReactionDef, at: Pt, src0: Unit | null, ctx
   w.game.bus.emit('reaction', { w, id: r.id, src, x: at.x, z: at.z, ctx: c });
   castOps(w, src, r.ops, c);
   if (r.world && playerSide(src, c)) lifeArea(w, src, at.x, at.y, at.z, r.worldRadius ?? 4, r.world, c, r.pair[0]);
-  gainUlt(w, src, 1.5); fireProcs(w, src, 'reaction', at, { ...c, key: 'proc', procs: ctx.procs }, tgt);
+  gainUlt(w, src, QI.react); fireProcs(w, src, 'reaction', at, { ...c, key: 'proc', procs: ctx.procs }, tgt);
 }
 
 /** 给单位附着元素；与已有异元素相遇时抵消并触发反应（同目标同反应 0.5s 内置冷却） */

@@ -19,7 +19,8 @@
     armor: form('leafox', 'armor', { kind: 'bark', /* 例：荆叶披甲——护盾，受击时朝攻击者射叶刃 */ }),
   },
   rune: { id: 'leafox', name: '多重', desc: '幻技额外产生 2 份投射物/召唤物/段数（单份威力略降）。', life: '浇灌、采掘、收割类幻技多作用 2 处；灵枢柱并行目标 +2。', mods: [{ k: 'multi', add: 2 }, { k: 'power', mul: 0.88 }] },
-  ult: { name: '真身·青岚叶狐', desc: '化为巨大的青叶狐，扑击附带叶刃风暴，期间幻技投射物 +2。', dur: 12, stats: { atk: 0.3, move: 0.25, crit: 0.1 }, start: [/* 爆发 */], basic: [/* 扑咬 */], basicInterval: 0.5, mods: [{ k: 'multi', add: 2 }] },
+  // 变身：领头时放 start；stats 各给一部分（几成见 MORPH.share）；mods 只加在它自己那一位
+  ult: { name: '万叶齐鸣', desc: '……变身期间它的幻技投射物 +1、威力 +15%。', stats: { atk: 0.3, move: 0.25, crit: 0.1 }, start: [/* 开场一击 */], mods: [{ k: 'multi', add: 1 }, { k: 'power', mul: 1.15 }] },
   attacks: [ /* 2~3 个 AI 招式：近身 + 远程/特色，带预警 */ ],
   companion: { role: 'assault', aura: { crit: 0.05 }, desc: '随行时优先扑向你正在攻击的目标，暴击时追加叶刃。' },
   work: { chop: 3, reap: 2 },

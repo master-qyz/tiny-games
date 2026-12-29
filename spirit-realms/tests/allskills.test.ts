@@ -1,11 +1,15 @@
-/** 真实灵兽数据实测：52 灵兽 × 4 形态 + 真身 + 普攻 + AI 招式，全部在引擎里真正施放一遍 */
-import { beforeAll, describe, expect, it } from 'vitest';
+/** 真实灵兽数据实测：52 灵兽 × 4 形态 + 变身 + 普攻 + AI 招式，全部在引擎里真正施放一遍 */
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+vi.hoisted(() => { let s = 20261229; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; });   // 招式的散布与几率有随机，先固定，免得偶尔全数打空
 import { lab, type Lab } from './lab';
 import { svc } from '../src/sim/services';
 import { cs, uc } from '../src/sim/combat/state';
 import { farmSystem } from '../src/sim/systems/farm';
 import { addPlot, sow } from '../src/sim/systems/home/plots';
 import { CROPS, RESONANCES, SPECIES, TECHS } from '../src/shared/data';
+import { MORPH, RISE } from '../src/shared/constants';
+import { compileSkillPreview } from '../src/shared/morph/compile';
+import { factsOf } from '../src/client/ui/panels/spirit/calc';
 import type { ActiveSlot, SkillKey } from '../src/shared/types';
 import type { BeastEnt, NodeEnt } from '../src/sim/ents';
 import type { Plot } from '../src/sim/systems/home/common';
@@ -41,10 +45,24 @@ describe('全灵兽实测', () => {
     const bad: string[] = [], life: string[] = []; for (const sp of REAL) for (const slot of SLOTS) { const tag = `${sp.id}.${slot} ${sp.forms[slot].skill.name}`; equip({ [slot]: sp.id }, 20, mastery); const r = fire(slot, 4); finite(tag); if (!r.ok) bad.push(tag + '：无法施放'); else if (!r.o.size) bad.push(tag + '：无可观测效果'); if (!mastery) { let q = fire(slot, 5, false); /* 有的招式落点带随机（小蝠各自乱飞），一次没碰着东西就再放两次 */ for (let k = 0; k < 2 && !q.o.size; k++) q = fire(slot, 5, false); finite(tag); if (!q.o.size) bad.push(tag + '：无敌人时无效果'); if (!q.o.has('采集') && !q.o.has('农田')) { const n = fire(slot, 5, false, true); finite(tag); if (!n.o.has('采集') && !n.o.has('农田')) life.push(tag); } } }
     if (life.length) console.log(`无敌人时对树/矿/作物没有直接作用（${life.length}）：\n` + life.join('\n')); expect(bad).toEqual([]);
   }, 120000);
-  it('真身幻化：启动、真身普攻、结束', () => {
-    const bad: string[] = []; for (const sp of REAL) { equip({ core: sp.id, weapon: sp.id }, 20, 600); const s = scene(), p = L.p; p.ult = 100; const at = { x: p.x, z: p.z, hp: p.hp }; if (!svc.castSkill(L.w, p, 'ult', { x: L.x, y: p.y, z: L.z + 3.2, rot: 0, pitch: 0, target: s.d.id })) { bad.push(sp.id + '：真身无法启动'); continue; }
-      L.run(1); if (!p.ultOn) bad.push(sp.id + '：未进入真身'); if (!effects(s, at).size) bad.push(sp.id + '：真身无效果'); const d = L.dummy(0, 1.8); p.x = L.x; p.z = L.z; L.w.reindex(p); for (let i = 0; i < 40; i++) { d.x = p.x; d.z = p.z + 1.8; L.w.reindex(d); svc.basicAttack(L.w, p, { x: d.x, y: d.y + 0.6, z: d.z, rot: 0, pitch: 0, target: d.id }); L.run(0.05); } if (d.hp >= 5000) bad.push(sp.id + '：真身普攻无伤害'); L.run(sp.ult.dur * 2 + 4); if (p.ultOn) bad.push(sp.id + '：真身未结束'); finite(sp.id + '.ult'); } expect(bad).toEqual([]);
+  it('变身：每只都能领头放开场一击，期间手里的兵器照打，到时散去', () => {
+    const bad: string[] = []; for (const [i, sp] of REAL.entries()) { equip({ weapon: sp.id, wing: REAL[(i + 1) % REAL.length].id }, 20, 600); const s = scene(), p = L.p; p.ult = 100; const at = { x: p.x, z: p.z, hp: p.hp }; if (!svc.castSkill(L.w, p, 'ult', { x: L.x, y: p.y, z: L.z + 3.2, rot: 0, pitch: 0, target: s.d.id })) { bad.push(sp.id + '：变不了身'); continue; }
+      const seen = new Set<string>(); const struck = () => L.fx.some(e => e.f === 'op' && e.src === p.id); L.fx.length = 0; L.run(RISE.land); if (struck() || s.d.hp < 5000) bad.push(sp.id + '：没触地就出手'); L.run(0.05); if (!struck()) bad.push(sp.id + '：触地没出手'); for (let t = 0; t < 1; t += 0.25) { L.run(0.25); for (const e of effects(s, at)) seen.add(e); } if (p.ultOn?.sp !== sp.id) bad.push(sp.id + '：没有领头'); if (!seen.size) bad.push(sp.id + '：开场无效果'); const d = L.dummy(0, 1.8); p.x = L.x; p.z = L.z; L.w.reindex(p); L.fx.length = 0; for (let i = 0; i < 60; i++) { p.x = L.x; p.z = L.z; L.w.reindex(p); d.x = p.x; d.z = p.z + 1.8; L.w.reindex(d); svc.basicAttack(L.w, p, { x: d.x, y: d.y + 0.6, z: d.z, rot: 0, pitch: 0, target: d.id }); L.run(0.05); } if (d.hp >= 5000) bad.push(sp.id + '：变身普攻无伤害'); const c = L.fx.find(f => f.f === 'cast' && f.key === 'attack') as { anim: string } | undefined; if (!c || !p.compiled.basic.combo.some(x => x.anim === c.anim)) bad.push(sp.id + '：普攻不是手里的兵器'); L.run(MORPH.sec + 1); if (p.ultOn) bad.push(sp.id + '：变身未结束'); finite(sp.id + '.ult'); } expect(bad).toEqual([]);
   }, 120000);
+  it('开场奥义：站着的人放出来个个有效果，十五秒内收得干净', () => {
+    const bad: string[] = []; for (const sp of REAL) {
+      equip({ weapon: sp.id }, 20); const s = scene(), p = L.p, at = { x: p.x, z: p.z, hp: p.hp }, y = L.w.terrain.height(L.x, L.z + 3.2) + 0.6;
+      svc.castOps(L.w, p, sp.ult.start, svc.makeCtx(p, sp.element, { key: 'ult', atk: p.stats.atk, spi: p.stats.spi, ax: L.x, ay: y, az: L.z + 3.2, rot: 0, target: s.d.id, skillId: sp.id + '.ult', species: sp.id }));
+      const o = new Set<string>(); for (let t = 0; t < 4; t += 0.25) { L.run(0.25); for (const e of effects(s, at)) o.add(e); }
+      if (!o.has('伤害')) bad.push(sp.id + '：开场一击没伤害'); if (o.size < 2) bad.push(`${sp.id}：开场一击只有${[...o].join()}`); finite(sp.id + '.ult');
+      for (const x of sp.ult.start) if ('dur' in x && x.op !== 'special' && x.op !== 'platform' && x.dur > 15) bad.push(`${sp.id}：${x.op} 拖到变身之后（${x.dur} 秒）`);
+    } expect(bad).toEqual([]);
+  }, 120000);
+  it('变身强化：放在四位里的哪一位都用得上，又不至于一只顶三只', () => {
+    const bad: string[] = []; for (const sp of REAL) { const i = svc.newInst(sp.id, 20, { mastery: 0, bond: 0, shiny: false }); i.traits = []; i.mut = undefined; for (const k of SLOTS) {
+      const a = compileSkillPreview(i, k, [], 20), b = compileSkillPreview(i, k, [sp.ult.mods ?? []], 20), sum = (x: typeof a) => { const f = factsOf(x); return Math.max(0.6, f.mul + f.heal + f.shield * 0.5) / x.cd; }, r = sum(b) / sum(a);
+      if (JSON.stringify([a.ops, a.procs, a.cd, a.cost, a.prism]) === JSON.stringify([b.ops, b.procs, b.cd, b.cost, b.prism])) bad.push(`${sp.id}.${k} 没变化`); if (r > 2.6) bad.push(`${sp.id}.${k} 强到 ${r.toFixed(2)} 倍`); } } expect(bad).toEqual([]);
+  });
   it('武器形态普攻连段都能打出伤害', () => { const bad: string[] = []; for (const sp of REAL) { equip({ weapon: sp.id }); scene(); const d = L.dummy(0, 2), p = L.p, seen = new Set<number>(); let hits = 0; for (let i = 0; i < 80; i++) { p.x = L.x; p.z = L.z; d.x = p.x; d.z = p.z + 2; L.w.reindex(p); L.w.reindex(d); const h = d.hp; svc.basicAttack(L.w, p, { x: d.x, y: d.y + 0.6, z: d.z, rot: 0, pitch: 0, target: d.id }); L.run(0.05); if (d.hp < h) hits++; } for (const f of L.fx) if (f.f === 'cast' && f.key === 'attack') seen.add(f.i ?? 0); if (hits < 3 || seen.size < Math.min(3, p.compiled.basic.combo.length)) bad.push(`${sp.id} ${p.compiled.basic.type} 命中${hits} 段${seen.size}`); finite(sp.id + '.basic'); } expect(bad).toEqual([]); }, 120000);
   it('AI 招式对玩家全部可施放', () => {
     const bad: string[] = []; for (const sp of REAL) for (const a of sp.attacks) { const s = scene(), p = L.p, dist = Math.max(1.6, Math.min(a.range * 0.6, 9)); L.w.remove(s.tree); L.w.remove(s.ore); L.w.remove(s.d); const m = svc.spawnBeast(L.w, sp.id, 10, L.x, L.z + dist, { shiny: false }); p.hp = p.stats.maxHp; const hp0 = p.hp, c = svc.makeCtx(m, sp.element, { key: 'ai', skillId: `${sp.id}.${a.id}`, ax: p.x, ay: p.y + 0.8, az: p.z, target: p.id, rot: Math.PI }); m.rot = Math.PI; const n0 = L.w.ents.size;

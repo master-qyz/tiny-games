@@ -10,11 +10,12 @@ import { AvatarModel } from '../render/models/human/avatar';
 import { avatarPending, avatarReady, avatarUse, loadAvatar, loadPiece, type AvatarAssets } from '../render/models/human/avatar-load';
 import { bustPending } from '../render/models/human/bust-load';
 import { Skel } from '../render/models/human/rig';
+import { Glow } from '../render/glow';
 import { Sticker } from './sticker';
 
 export type Look = PlayerSave['look'];
 export const FACE_ZOOM = 3.7;
-type Kit = { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera };
+type Kit = { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; /** 灵甲的外发光，与主画面同一套 */ glow: Glow };
 let kit: Kit | undefined;
 function getKit() {
   if (kit) return kit;
@@ -24,7 +25,8 @@ function getKit() {
   key.position.set(.48, .71, .51); key.color.setRGB(1, .831, .527);
   sky.color.setRGB(.388, .554, .922); sky.groundColor.setRGB(.223, .469, .504);
   scene.add(sky, key);
-  return kit = { r, scene, cam: new THREE.PerspectiveCamera(24, 1, .03, 50) };
+  const glow = new Glow(.22); scene.add(glow.group);
+  return kit = { r, scene, cam: new THREE.PerspectiveCamera(24, 1, .03, 50), glow };
 }
 function frame(cam: THREE.PerspectiveCamera, y: number, height: number, aspect = 1, x = 0, z = 0) {
   cam.aspect = aspect;
@@ -70,14 +72,14 @@ function usePhoto(key: string, prepare: () => Promise<Shot | null>) {
   return photos.get(key) ?? '';
 }
 // 只读画布左下角的小视口，不在每次拍照时重建大舞台的绘图缓冲区。
-function snap({ r, scene, cam }: Kit, root: THREE.Object3D, size = 224) {
+function snap({ r, scene, cam, glow }: Kit, root: THREE.Object3D, size = 224) {
   const cv = document.createElement('canvas');
   if (!live) r.setSize(size, size, false);
   const n = Math.min(r.domElement.width, r.domElement.height, size);
   cv.width = cv.height = n;
   scene.add(root);
   try {
-    r.setViewport(0, 0, n, n); r.render(scene, cam);
+    glow.group.visible = false; r.setViewport(0, 0, n, n); r.render(scene, cam);
     cv.getContext('2d')!.drawImage(r.domElement, 0, r.domElement.height - n, n, n, 0, 0, n, n);
     return cv.toDataURL();
   } finally { scene.remove(root); }
@@ -93,7 +95,7 @@ export function useFace(look: Look | undefined, npc?: string): string {
     if (!npc) await (avatarPending(look) ?? bustPending());
     return k => {
       const fallback = !npc && avatarUse.on && !avatarReady(avatarUse.preset ?? avatarOf(look));
-      const m = createHuman(look, npc ? { npc } : fallback ? { bust: '' } : undefined);
+      const m = createHuman(look, { stage: true, npc, bust: fallback ? '' : undefined });
       try {
         pose(m, .17); frame(k.cam, m.height * .91, m.height * .213, 1, 0, .1);
         return snap(k, m.root, 160);
@@ -106,7 +108,7 @@ export function PlayerFace({ look }: { look?: Look }) {
   return src ? <Sticker class="cr-avatar" size={48} src={src} /> : null;
 }
 function partShot(k: Kit, data: AvatarAssets, b: BodyType) {
-  const sk = new Skel(b), model = new AvatarModel(data, { ...defaultAvatar, b }, sk);
+  const sk = new Skel(b), model = new AvatarModel(data, { ...defaultAvatar, b }, sk, true);
   const root = new THREE.Group(); root.add(sk.root, model.root);
   try {
     // 保留导出的 A 姿，护手不会和袖子叠在一起。按实际顶点取景，适配长短不一的部件。
@@ -139,7 +141,7 @@ export function SuitPhoto({ av, full }: { av: Avatar; full?: boolean }) {
   const src = usePhoto((full ? 'full:' : 'suit:') + JSON.stringify(av), async () => {
     if (!await loadAvatar(av)) return null;
     return k => {
-      const m = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0, av });
+      const m = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0, av }, { stage: true });
       try {
         pose(m, av.b === 'f' ? .24 : -.24);
         frame(k.cam, full ? .88 : 1.27, full ? 1.9 : 1.06, 1, 0, .06);
@@ -150,9 +152,9 @@ export function SuitPhoto({ av, full }: { av: Avatar; full?: boolean }) {
   return src ? <Sticker class={full ? 'cr-whole' : ''} src={src} size={180} border={full ? 2.5 : 5} stroke={full ? .6 : 1.2} /> : null;
 }
 
-type Props = { look: Look; npc?: string; gear?: GearView; bust?: boolean; turn?: number; class?: string; zoom?: number; onZoom?: (v: number) => void; /** 省着画：约 20 帧、至多 1.5 倍像素，给手机和低画质 */ calm?: boolean };
-export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom = 1, onZoom, calm }: Props) {
-  const outfit = useRef(gear); outfit.current = gear;
+type Props = { look: Look; npc?: string; gear?: GearView; /** 变身的样子：领头灵兽；空着是平时 */ morph?: string | null; bust?: boolean; turn?: number; class?: string; zoom?: number; onZoom?: (v: number) => void; /** 省着画：约 20 帧、至多 1.5 倍像素，给手机和低画质 */ calm?: boolean };
+export function HumanStage({ look, npc, gear, morph, bust, turn = .35, class: c, zoom = 1, onZoom, calm }: Props) {
+  const outfit = useRef(gear), form = useRef(morph); outfit.current = gear; form.current = morph;
   const box = useRef<HTMLDivElement>(null), rot = useRef(turn), scale = useRef(zoom), model = useRef<HumanModel | null>(null);
   const slow = useRef(calm); slow.current = calm; scale.current = zoom;
   useEffect(() => { if (zoom === FACE_ZOOM) rot.current = turn; }, [zoom, turn]);
@@ -160,7 +162,7 @@ export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom =
     const el = box.current!;
     let k: Kit;
     try { k = getKit(); } catch (e) { console.warn('人物舞台', e); return; }
-    const { r, scene, cam } = k;
+    const { r, scene, cam, glow } = k;
     el.appendChild(r.domElement);
     let last = performance.now(), t = 0;
     const render = (now: number, force: boolean) => {
@@ -177,7 +179,7 @@ export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom =
       m.root.rotation.y = rot.current;
       m.update(dt, { anim: 'idle', speed: 0, t });
       if (onZoom) (m as HumanExt).avatar?.face('open');
-      scene.add(m.root); r.setViewport(0, 0, w, h); r.render(scene, cam); scene.remove(m.root);
+      scene.add(m.root); r.setViewport(0, 0, w, h); glow.draw(r, scene, cam); r.render(scene, cam); scene.remove(m.root);
     };
     live = render; schedule();
     return () => {
@@ -192,14 +194,15 @@ export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom =
       if (!npc && avatarUse.on) await avatarPending(look);
       if (off) return;
       const fallback = !npc && avatarUse.on && !avatarReady(avatarUse.preset ?? avatarOf(look));
-      const m = createHuman(look, npc ? { npc } : fallback ? { bust: '' } : undefined);
-      if (outfit.current) m.setGear(outfit.current);
+      const m = createHuman(look, { stage: true, npc, bust: fallback ? '' : undefined });
+      if (outfit.current) m.setGear(outfit.current); if (form.current) m.setMorph(form.current);
       model.current?.dispose(); model.current = m;
     };
     void build().catch(e => console.warn('立绘', e));
     return () => { off = true; };
   }, [lookKey(look, npc), npc, bust]);
   useEffect(() => { model.current?.setGear(gear ?? {}); }, [JSON.stringify(gear)]);
+  useEffect(() => { model.current?.setMorph(morph ?? null); }, [morph]);
   const touches = useRef(new Map<number, [number, number]>()).current;
   const distance = () => { const [a, b] = [...touches.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   const magnify = (ratio: number) => {

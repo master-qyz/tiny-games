@@ -6,7 +6,7 @@
 import type { App } from '../../app';
 import type { PanelId } from '../../contract';
 import type { CEnt } from '../../state';
-import type { ActiveSlot, Element, LoadoutSlot, QuestDef, QuestGoal, RealmId, UnlockCond } from '../../../shared/types';
+import type { ActiveSlot, Element, LoadoutSlot, QuestDef, QuestGoal, RealmId, UnlockCond, Wear, WearSlot } from '../../../shared/types';
 import { ACTIVE_SLOTS } from '../../../shared/types';
 import type { Poi } from '../../../shared/terrain';
 import { tillBlock } from '../../../shared/building';
@@ -170,8 +170,10 @@ function capture(a: App, g: QuestGoal & { t: 'capture' }): Part {
   const night = (g.sp || g.element) && l.length > 0 && l.every(x => x.time === 'night') ? '（夜里才出来）' : '', bold = (e: CEnt) => seek(e) && getSpecies(e.v.sp ?? '')?.temper !== 'timid', first = !s.beasts.value.length && !!near(a, bold, 70);   // 胆小的一打就跑，头一回结契先指一只肯留下来打的
   return { text: fit(`走近${who}${night}，${hit(a)}，打到血剩三成左右。`, `走近${who}${night}，${hit(a)}打到剩三成血。`), war: '打到剩三成血，别打死', seek: first ? bold : seek, mark: g.sp ? who : '灵兽' };
 }
-const RUNE: Partial<Record<LoadoutSlot, string>> = { r1: '兵翼之间的纹', r2: '翼器之间的纹', r3: '器甲之间的纹', r4: '甲兵之间的纹', core: '阵眼', f1: '随行', f2: '第二个随行' };
+const RUNE: Partial<Record<LoadoutSlot, string>> = { r1: '兵遁之间的纹', r2: '遁器之间的纹', r3: '器甲之间的纹', r4: '甲兵之间的纹', core: '坐骑', f1: '随行', f2: '第二个随行' };
 const seatOf = (k: LoadoutSlot) => RUNE[k] ?? SLOT_INFO[k].name;
+const lineup = (a: App) => a.store.presets.value[a.store.profile.value?.preset ?? 0] ?? {};
+const ultKey = (a: App) => tk(a) ? '点右下发光的圆键' : '按 V ', rideKey = (a: App) => tk(a) ? '点骑乘键' : '按 H ';
 function level(a: App, lv: number): Part { const p = a.store.profile.value; return { text: `打野兽、结契、采集、制作都涨修为${p && p.lv < lv ? `，本级还差 ${Math.max(0, Math.ceil(xpToNext(p.lv) - p.xp))} 点` : ''}。` }; }
 function equip(a: App, slot: LoadoutSlot): Part {
   const s = a.store, used = new Set(Object.values(s.presets.value[s.profile.value?.preset ?? 0] ?? {})), t = tk(a);
@@ -182,10 +184,28 @@ function equip(a: App, slot: LoadoutSlot): Part {
 }
 function cast(a: App, g: QuestGoal & { t: 'cast' }): Part {
   const s = a.store, lo = s.loadout.value?.compiled, v = s.vit.value, t = tk(a), k = g.key as ActiveSlot;
-  if (g.key === 'ult') { if (!lo?.ult) return equip(a, 'core'); const p = Math.min(100, Math.floor(v?.ult ?? 0)); return p < 100 ? { text: `和野兽交手攒满真气（现在 ${p}%），满了${t ? '点右下发光的圆键' : '按 V '}变身。` } : { text: `真气满了：${t ? '点右下发光的圆键' : '按 V '}变身。` }; }
+  if (g.key === 'ult') { const line = lineup(a), seat = ACTIVE_SLOTS.filter(k => line[k]).length < 2 && ACTIVE_SLOTS.filter(k => !line[k] && s.loadout.value?.slots.includes(k)).sort((x, y) => (SLOT_LV[x] ?? 99) - (SLOT_LV[y] ?? 99))[0];   // 兵、甲、遁、器里至少要有两只
+    if (seat) return equip(a, seat); const p = Math.min(100, Math.floor(v?.ult ?? 0)); return { text: p < 100 ? `和野兽交手攒满真气（现在 ${p}%），满了${ultKey(a)}变身。` : `真气满了：${ultKey(a)}变身。` }; }
   if (g.key === 'combo') return lo?.combo ? { text: `${t ? '点画着闪电的圆键' : '按 Z '}施放「${lo.combo.name}」；没看到就等灵力恢复。` } : resonance(a);
   if (!ACTIVE_SLOTS.includes(k)) return { text: '' }; const sk = lo?.skills[k]; return sk ? { text: `${castKey(a, k)}施放「${sk.name}」，对着哪儿放都算。` } : equip(a, k);
 }
+const WEAR: Record<WearSlot, [noun: string, put: string]> = { hand: ['兵器', '拿上'], head: ['帽冠', '戴上'], body: ['衣袍', '穿上'], feet: ['鞋履', '穿上'], wrist: ['护腕', '戴上'] };
+/** 自己的装备：行囊里有合用的就换上；没有就打一件，兵器先照手里那种打，免得忽然换了打法 */
+function wear(a: App, slot: WearSlot, tier = 0): Part {
+  const [noun, put] = WEAR[slot], lv = a.store.profile.value?.lv ?? 1, of = (id: string) => { const w = getItem(id)?.wear; return w && w.slot === slot && w.tier >= tier ? w : undefined; }, own = bagOf(a).find(x => x && (of(x.id)?.lv ?? 999) <= lv);
+  if (own) return { text: `${openIt(a, 'bag')}，选中「${nm(own.id)}」${put}。`, open: { bag: { item: own.id } } };
+  const now = getItem((a.store.profile.value as { wear?: Wear } | null)?.wear?.[slot] ?? '')?.wear?.weapon, l = RECIPES.flatMap(r => { const w = of(r.out.id); return w ? [{ id: r.out.id, w }] : []; }).sort((x, y) => x.w.tier - y.w.tier || +(y.w.weapon === now) - +(x.w.weapon === now)), d = l[0];
+  if (!d) return { text: `找铸师买一件${noun}${put}，秘境和宝箱里也捡得到。` }; return d.w.lv > lv ? { text: `${d.w.lv} 级才用得了：${level(a, d.w.lv).text}` } : craft(a, d.id);
+}
+const ride = (a: App): Part => lineup(a).core ? { text: `${rideKey(a)}骑上去，往前走一程；想下来再按一次。` } : equip(a, 'core');
+/** 变身、骑乘、装备头一次能用时各说一句，由特殊提示（tips.tsx）来亮 */
+export const firsts = {
+  ult: (a: App) => `真气满了：${ultKey(a)}变身，15 秒里幻技好得快、省灵力，放开了用。`,
+  ride: (a: App) => `有坐骑了：${rideKey(a)}骑上去赶路，不费体力；一出招就会自己下来。`,
+  wear: (a: App) => `得了件更好的装备：${openIt(a, 'bag')}，选中它换上，灵阵不用重摆。`,
+};
+/** 行囊里有没有穿得上、又比身上那件新的装备 */
+export const finer = (a: App) => { const on = (a.store.profile.value as { wear?: Wear } | null)?.wear, lv = a.store.profile.value?.lv ?? 1; return a.store.bag.value.some(x => { const w = getItem(x?.id ?? '')?.wear; return !!w && w.lv <= lv && w.tier > (getItem(on?.[w.slot] ?? '')?.wear?.tier ?? -1); }); };
 const foes = (a: App, sp?: string) => (e: CEnt) => wild(e) && (sp ? e.v.sp === sp : (e.v.lv ?? 1) <= (a.store.profile.value?.lv ?? 1) + 3);
 const kill = (a: App, sp: string | undefined, left: number): Part => ({ text: `走近${sp ? getSpecies(sp)?.name : '野生灵兽'}，${hit(a)}打倒它；血少了就退开吃点东西。`, war: `再打倒 ${left} 只`, seek: foes(a, sp), mark: '灵兽' });
 function boss(a: App, sp: string): Part {
@@ -268,7 +288,7 @@ function part(a: App, g: QuestGoal, v: number): Part {
     case 'gather': return fetch(a, g.item, g.n - v); case 'have': { const n = g.n - count(a, g.item); return n > 0 ? { ...fetch(a, g.item, n), need: [{ id: g.item, n: g.n, have: count(a, g.item) }] } : { text: '' }; }
     case 'craft': return craft(a, g.item, g.n - v); case 'build': return build(a, g.bld); case 'capture': return capture(a, g); case 'equip': return equip(a, g.slot); case 'station': return station(a); case 'harvest': return farm(a, g.n - v, g.crop);
     case 'cast': return cast(a, g); case 'kill': return kill(a, g.sp, g.n - v); case 'tech': return learn(a, g.id); case 'level': return level(a, g.lv); case 'boss': return boss(a, g.sp); case 'visit': return goTo(a, g.world); case 'talk': return talk(a, g.npc);
-    case 'reaction': return reaction(a, g.id); case 'resonance': return resonance(a, g.id); case 'extract': return extract(a, g.realm, g.tier); case 'codex': return codex(a, g.n - v); case 'breed': return breed(a);
+    case 'reaction': return reaction(a, g.id); case 'resonance': return resonance(a, g.id); case 'extract': return extract(a, g.realm, g.tier); case 'codex': return codex(a, g.n - v); case 'breed': return breed(a); case 'wear': return wear(a, g.slot, g.tier); case 'ride': return ride(a);
   }
 }
 /** 除了正要采的那样，这件事还缺哪些原料：没采够的其他目标，与材料单上缺的 */

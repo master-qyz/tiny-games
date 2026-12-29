@@ -66,7 +66,7 @@
  .sr .sr-tag{font-size:12px}.sr .sr-panel,.sr .card{padding:8px 11px}
  .sr .page-right footer .btn{padding:0 9px;min-height:44px}.sr button:not(.page-x),.sr .f-pick,.sr .input{min-height:44px;min-width:44px}
  .sr .blist button,.sr .sr-tile{padding:7px;gap:6px;min-height:70px}.sr .blist .portrait{height:3.55em!important;width:3.55em!important}
- .sr .blist .nt{font-size:11px}.sr .blist .nm b{font-size:14px}
+ .sr .blist .nt{font-size:12px}.sr .blist .nm b{font-size:14px}
 }
 @media(orientation:portrait) and (max-width:959px){
  .sr .page-right{padding:14px 16px 6px}.sr .page-left{padding:0 16px}.sr .page-main{padding:9px 16px 20px}

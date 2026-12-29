@@ -7,11 +7,12 @@ export { Page, SideTab, InfoRow, Keycap, Burst, Rays, Dots, Num } from './page';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import type { BeastInst, Element, ItemStack, Rarity, StatKey, StatMods, ActiveSlot } from '../../shared/types';
+import type { BeastInst, Element, ItemStack, Rarity, StatKey, StatMods, ActiveSlot, Wear } from '../../shared/types';
 import { ELEMENT_INFO, FAMILY_INFO, RARITY_INFO, STAT_NAME } from '../../shared/data/elements';
 import { getItem, getSpecies } from '../../shared/data';
+import { armOf, wearOf } from '../../shared/wear';
 import { itemIcon } from '../render/icons';
-import { beastPortrait, gearPortrait } from '../render/portrait';
+import { beastPortrait, gearKey, gearPortrait } from '../render/portrait';
 
 type Kids = { children?: ComponentChildren };
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
@@ -46,7 +47,7 @@ export function ElTag({ el, sm }: { el: Element; sm?: boolean }) { const i = ELE
 export function FamTag({ f }: { f: keyof typeof FAMILY_INFO }) { return <span class="tag" style={{ border: `1px solid ${FAMILY_INFO[f].color}`, background: FAMILY_INFO[f].color, color: 'var(--ink)' }}>{FAMILY_INFO[f].name}</span>; }
 export function RarTag({ r }: { r: Rarity }) { return <span class="tag" style={{ color: rColor(r), border: `1px solid ${rColor(r)}` }}>{RARITY_INFO[r].name}</span>; }
 const FLAT = new Set<StatKey>(['heatRes', 'coldRes']);
-export const statText = (k: StatKey, v: number) => `${STAT_NAME[k] ?? k} ${v > 0 ? '+' : ''}${FLAT.has(k) ? v + '℃' : Math.round(v * 1000) / 10 + '%'}`;
+export const statText = (k: StatKey, v: number) => `${STAT_NAME[k] ?? k} ${v > 0 ? '+' : ''}${k === 'ultDur' ? v + ' 秒' : FLAT.has(k) ? v + '℃' : Math.round(v * 1000) / 10 + '%'}`;
 export function Stats({ s }: { s: StatMods }) { return <div class="row wrap" style={{ gap: '2px 12px' }}>{(Object.entries(s) as [StatKey, number][]).filter(([, v]) => v).map(([k, v]) => <span key={k} class={(v > 0) === (k !== 'dmgTaken') ? 'good' : 'bad'}>{statText(k, v)}</span>)}</div>; }
 
 // ── 物品 ──
@@ -75,5 +76,6 @@ function useImg(key: string, load: () => Promise<string>, defer = false) {
 }
 /** dim=未曾得见：只显剪影，且不透露名字 */
 export function BeastPic({ sp, shiny, size = 54, dim }: { sp: string; shiny?: boolean; size?: number; dim?: boolean }) { const src = useImg(`b:${sp}:${dim ? 'd' : shiny ? 1 : 0}`, () => beastPortrait(sp, shiny, dim)), d = getSpecies(sp); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt={dim ? '未见' : d?.name ?? ''} /> : <svg class="ph" viewBox="0 0 10 10" width="100%" height="100%" aria-hidden="true"><text x="5" y="6.6" text-anchor="middle" fill="currentColor" style={{ font: '4.4px var(--title)' }}>{dim ? '？' : d?.name[0]}</text></svg>}</div>; }
-export function GearPic({ sp, slot, shiny, size = 54, defer }: { sp: string; slot: ActiveSlot; shiny?: boolean; size?: number; defer?: boolean }) { const src = useImg(`g:${sp}:${slot}:${shiny ? 1 : 0}`, () => gearPortrait(sp, slot, shiny), defer); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt="" /> : <span class="mute">{getSpecies(sp)?.forms[slot].name[0]}</span>}</div>; }
+/** 幻化装备的图。兵位传 wear（身上穿的）就照手里那把画：自己的柄、灵兽的刃；不传是它原来那种兵形，图鉴用 */
+export function GearPic({ sp, slot, shiny, size = 54, defer, wear }: { sp: string; slot: ActiveSlot; shiny?: boolean; size?: number; defer?: boolean; wear?: Wear }) { const hand = slot === 'weapon' && wear ? { type: armOf(wear), tier: wearOf(wear.hand)?.tier ?? 0, bare: !wearOf(wear.hand) } : undefined, src = useImg(gearKey(sp, slot, shiny, hand), () => gearPortrait(sp, slot, shiny, hand), defer); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt="" /> : <span class="mute">{getSpecies(sp)?.forms[slot].name[0]}</span>}</div>; }
 export const beastName = (b: BeastInst) => b.nick || getSpecies(b.sp)?.name || b.sp;

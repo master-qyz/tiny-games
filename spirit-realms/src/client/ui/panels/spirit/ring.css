@@ -1,6 +1,6 @@
 /* 尺寸与位置来自 ring.tsx 的同一套坐标。缩放只随舞台变化，预演不参与测量。 */
-.a-stage{position:relative;min-height:0;min-width:0;--az:1;--min:11px}
-.a-ring{position:absolute;left:50%;top:50%;width:0;height:0;zoom:var(--az);--w:5px;--R:26px;--ed:6px;--eb:3px;--caption:20px;--foot:98px;--cf:66px;--ov:-11px;--rb:26px;--stroke:4px;--dash:10px}
+.a-stage{position:relative;min-height:0;min-width:0;--az:1;--min:12px}
+.a-ring{position:absolute;left:50%;top:50%;width:0;height:0;zoom:var(--az);--w:5px;--R:26px;--ed:6px;--eb:3px;--caption:max(20px,var(--min));--foot:98px;--cf:66px;--ov:-11px;--rb:26px;--stroke:4px;--dash:10px}
 .a-orbit{position:absolute;overflow:visible;pointer-events:none}.a-orbit .band{stroke:#504978;stroke-linejoin:round;stroke-width:var(--stroke);fill:color-mix(in srgb,var(--e) 46%,white)}
 .a-orbit .hot{stroke:var(--ink);fill:var(--e)}.a-orbit .dash{fill:none;stroke:#ada3d4;stroke-width:calc(var(--stroke)*1.5);stroke-dasharray:var(--dash)}
 .a-node{position:absolute;display:flex;flex-direction:column;align-items:stretch;translate:-50% -50%;border-radius:var(--R) var(--R) var(--R) var(--r2);z-index:1;touch-action:manipulation;line-height:1}
@@ -47,13 +47,13 @@
 .a-wear .main .a-art{flex-direction:column}.a-wear .tri{transform:none;width:8%;height:7%}
 .a-wear .main .a-art .portrait{width:86%!important;height:45%!important;transform:none}
 .a-wear .core:not(.empty){flex-direction:row;--foot:100%}.a-wear .core .a-up{border-radius:var(--R) 0 0 var(--r2)}.a-wear .core .a-pl{width:55%;border-radius:0 var(--R) var(--R) 0}.a-wear .core .a-pl em{font-size:30px}
-.a-wear .core .a-hd{height:38px;padding:5px 8px}.a-wear .core .a-hd b{font-size:20px}.a-wear .core .a-mark{width:30px;height:30px;font-size:19px}
-.a-wear .core .a-kr{gap:3px}.a-wear .core .a-kr small{font-size:18px}.a-wear .core .a-kr b{font-size:21px}
+.a-wear .core .a-hd{height:38px;padding:5px 8px}.a-wear .core .a-hd b{font-size:max(20px,var(--min))}.a-wear .core .a-mark{width:30px;height:30px;font-size:max(19px,var(--min))}
+.a-wear .core .a-kr{gap:3px}.a-wear .core .a-kr small{font-size:var(--min)}.a-wear .core .a-kr b{font-size:max(21px,var(--min))}
 .a-wear .core .a-vacant{flex-direction:row}.a-wear .core .a-vacant .a-mark{position:static}.a-wear .rune:is([data-slot=r2],[data-slot=r4]){flex-direction:row;gap:10px}.a-wear .rune .a-strap{margin-top:0}.a-wear .rune:not([data-slot=r2],[data-slot=r4]) .a-strap{margin-top:var(--ov)}
 .a-wear .man{position:absolute;translate:-50% -50%;top:30px;width:464px;height:432px;background:#efe9ff;border-radius:50%}
-.a-wear .follow .a-hd b{font-size:18px}.a-wear .follow .a-hd{gap:3px}
+.a-wear .follow .a-hd b{font-size:var(--min)}.a-wear .follow .a-hd{gap:3px}.a-wear .follow .a-vacant b{font-size:max(17px,var(--min))}
 .narrow .a-ring{--caption:max(11.5px,var(--min));--w:2.5px;--R:12px;--ed:3px;--eb:1.5px;--foot:43px;--cf:30px;--rb:max(13px,var(--min));--ov:-4px;--stroke:2px;--dash:5px}
-.narrow .a-hd{height:24px;gap:3px;padding:4px 4px 0}.narrow .a-hd .a-mark{width:19px;height:19px;font-size:var(--rb)}.narrow .a-hd b{font-size:max(12px,var(--min))}.narrow .a-hd .a-tag{padding:.23em .24em}
+.narrow .a-hd{height:24px;gap:3px;padding:4px 4px 0}.narrow .a-hd .a-mark{width:19px;height:19px;font-size:var(--rb)}.narrow .a-hd b{font-size:max(12px,var(--min))}.narrow .a-hd .a-tag{font-size:var(--caption);padding:.23em .24em}
 .narrow .a-pl{gap:3px}.narrow .a-pl em{font-size:max(16px,var(--min))}.narrow .a-pl .long{font-size:var(--rb)}
 .narrow .a-kr{gap:2px;font-size:14px}.narrow .a-kr kbd{height:15px;min-width:17px;padding:0 4px;font-size:var(--caption)}.narrow .a-kr b{font-size:max(14px,var(--min))}
 .narrow .a-node.core{--foot:41px}.narrow .core .a-hd{position:absolute;top:2px;left:0;height:20px;padding-top:2px}.narrow .core .a-hd b{display:none}.narrow .core .a-hd .a-mark{width:17px;height:17px;font-size:var(--caption)}.narrow .core .a-pl em{font-size:max(15px,var(--min))}
@@ -79,5 +79,5 @@
 .tiny .a-node.rune .a-strap svg{width:59px}
 .tiny .a-wear .a-strap b{letter-spacing:-.06em}
 /* 新开的位置：标个「新」，一圈亮环呼吸着，一眼就能找到 */
-.a-new{position:absolute;right:-.7em;top:-.7em;z-index:3;display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:var(--rad-o);background:var(--coral);color:white;box-shadow:0 0 0 2px white;font:400 max(14px,calc(var(--tap)*.32))/1 var(--label);pointer-events:none}
+.a-new{position:absolute;right:-.7em;top:-.7em;z-index:3;display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:var(--rad-o);background:var(--coral);color:white;box-shadow:0 0 0 2px white;font:400 max(14px,calc(var(--tap)*.32),var(--min))/1 var(--label);pointer-events:none}
 .a-node.fresh:before{content:"";position:absolute;inset:-7px;border-radius:22px 22px 22px 11px;border:3px solid var(--sun);box-shadow:0 0 0 1.5px var(--ink);pointer-events:none;animation:newseat 1s 6 alternate ease-in-out}@keyframes newseat{from{opacity:.25;scale:1.08}}

@@ -15,7 +15,7 @@ import { mmss, toast } from '../local';
 import { beastXpNeed, isActive, slotOf, unfit } from './spirit/calc';
 import { blank, Filters, sift, talSum } from './spirit/filter';
 import { equip, presetName } from './spirit/model';
-import { elPaint, Hero, SpiritNav, FormRow, Memo, Pasture, RuneCard, slotName, Works } from './spirit/info';
+import { elPaint, Hero, SpiritNav, FormRow, Memo, Pasture, RideCard, RuneCard, slotName, UltCard, Works } from './spirit/info';
 import { ROLE } from './spirit/ring';
 import { BeastStage } from './spirit/stage';
 import { Head, Seal } from './spirit/shell';
@@ -107,7 +107,7 @@ function Where({ c, b }: { c: Ctx; b: BeastInst }) {
   const { app } = c, at = b.at.startsWith('bld:') ? b.at.slice(4) : '', rows = c.presets.flatMap((l, i) => { const s = l && slotOf(l, b.uid); return s ? [{ i, s }] : []; });
   const post = at ? [...app.store.ents.values()].find(e => e.v.k === 'bld' && e.v.data?.uid === at) : undefined, bd = post && getBuilding(post.v.def ?? ''), me = app.store.me, far = post ? Math.hypot(post.v.x - me.x, post.v.z - me.z) : 0, ranch = bd?.func.t === 'ranch';
   return <div class="b-at">{at ? <span><Ico id="home" size={15} />{bd ? <>{ranch ? '放养于' : '驻守'}{bd.name}</> : '在远处的基地驻守'}{post && (far < 6.5 ? <button class="f-lnk act" onClick={() => { app.send({ c: 'station', bld: post.id, uid: ranch ? b.uid : null }); app.audio.ui('click'); }}>召回</button> : <em>{Math.round(far)} 米外，走近可召回</em>)}</span> : null}
-    {rows.map(({ i, s }) => <button key={i} class={cx('r', i === c.preset && 'act')} onClick={() => { if (i === c.preset) app.ui.open('array', { uid: b.uid }); }} disabled={i !== c.preset} title={i === c.preset ? '去灵阵' : '在另一套阵谱中'}><Seal s={s} size={18} />{presetName(i)}阵 · {isActive(s) ? SLOT_INFO[s].name + '位' : s === 'core' ? '阵眼' : s[0] === 'f' ? '随行' : SLOT_INFO[s].full.replace('灵纹 · ', '') + '之间的纹位'}</button>)}
+    {rows.map(({ i, s }) => <button key={i} class={cx('r', i === c.preset && 'act')} onClick={() => { if (i === c.preset) app.ui.open('array', { uid: b.uid }); }} disabled={i !== c.preset} title={i === c.preset ? '去灵阵' : '在另一套阵谱中'}><Seal s={s} size={18} />{presetName(i)}阵 · {isActive(s) ? SLOT_INFO[s].name + '位' : s === 'core' ? '坐骑' : s[0] === 'f' ? '随行' : SLOT_INFO[s].full.replace('灵纹 · ', '') + '之间的纹位'}</button>)}
     {!at && !rows.length && <span class="mute">在囊中歇息</span>}</div>;
 }
 function release(c: Ctx, b: BeastInst, d: SpeciesDef) {
@@ -122,10 +122,12 @@ function Sheet({ c, b }: { c: Ctx; b: BeastInst }) {
   const seals = [...new Set(c.bag.flatMap(x => x && x.id.startsWith('seal:') ? [x.id] : []))], m = { by: c.by, slots: c.slots, lo: c.lo, realm: c.realm }, k = b.mastery >= 600 ? 1 : b.mastery >= 150 ? 0.4 + (b.mastery - 150) / 450 * 0.6 : b.mastery / 150 * 0.4;
   return <div class="b-sheet d-body">
 
-    <div class="i-forms">{ACTIVE_SLOTS.map(s => <FormRow key={s} d={d} slot={s} shiny={b.shiny} open={open === s} toggle={() => setOpen(open === s ? '' : s)} rank={rank} action={here === s ? <span class="gold">正披在你身上</span> : c.slots.includes(s) ? <Btn sm onClick={() => equip(app, m, s, b.uid)}>放入{slotName(s)}{c.lo[s] ? `，替下${beastName(c.by.get(c.lo[s]!) ?? b)}` : ''}</Btn> : <span class="mute">{slotName(s)}尚未解锁</span>} />)}</div>
+    <div class="i-forms">{ACTIVE_SLOTS.map(s => <FormRow key={s} d={d} slot={s} shiny={b.shiny} open={open === s} toggle={() => setOpen(open === s ? '' : s)} rank={rank} action={here === s ? <span class="gold">正在这一位上</span> : c.slots.includes(s) ? <Btn sm onClick={() => equip(app, m, s, b.uid)}>放入{slotName(s)}{c.lo[s] ? `，替下${beastName(c.by.get(c.lo[s]!) ?? b)}` : ''}</Btn> : <span class="mute">{slotName(s)}尚未解锁</span>} />)}</div>
     <Head right={rank < 3 ? `熟练 ${Math.floor(b.mastery)} / ${MASTERY_NEED[rank]}` : '已臻化境'}>四种幻化</Head>
     <div class="d-awk"><div class="d-rail"><i style={{ transform: `scaleX(${k})` }} /><u class={rank >= 2 ? 'on' : ''} style={{ left: '40%' }} /><u class={rank >= 3 ? 'on' : ''} style={{ left: '100%' }} /></div><p class="mute">以幻化之身施展幻技便长熟练，二阶、三阶时四种形态一同觉醒。</p></div>
     <Growth c={c} b={b} />
+    <Head>变身</Head><UltCard d={d} />
+    <Head>坐骑</Head><RideCard d={d} />
     <Head>灵纹</Head>
     <RuneCard r={d.rune} el={d.element} tag="天生"><button class="f-lnk" onClick={() => app.ui.open('codex', { tab: 'rune', id: d.id })}>详解</button></RuneCard>
     {kin ? <RuneCard r={kin.rune} el={kin.element} tag={`传承自${kin.name}`} /> : <p class="b-kin0">第二道灵纹还空着：育灵巢繁育可由父母传承，秘境里带出的灵纹刻印也能刻入。</p>}

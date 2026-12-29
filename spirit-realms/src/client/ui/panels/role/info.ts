@@ -32,7 +32,8 @@ export const INFO: Record<StatKey, Info> = {
   healing: m('healing', 'fight', 'heart', 'mint', '你受到的治疗、你给队友的治疗都按它增减。变成负数时回得更少。'),
   reaction: m('reaction', 'fight', 'swap', 'grape', '两种元素撞在一起引爆的反应更疼。底子是灵力强度。'),
   spRegen: m('spRegen', 'fight', 'drop', 'sky', '灵力回得更快。', { keep: true }),
-  ultGain: m('ultGain', 'fight', 'eye', 'grape', '真气攒得更快，早一点化出真身。阵眼有灵兽才用得上。'),
+  ultGain: m('ultGain', 'fight', 'eye', 'grape', '真气攒得更快，早一点变身。'),
+  ultDur: { ...m('ultDur', 'fight', 'eye', 'grape', '变身多撑几秒。'), unit: 'pt' },
   dmgTaken: m('dmgTaken', 'live', 'def', 'coral', '挨打时最后再多受或少受多少。负数是好事。', { low: true, keep: true }),
   move: m('move', 'live', 'speed', 'mint', '走路、疾跑、滑翔一起变快。', { keep: true }),
   regen: m('regen', 'live', 'heart', 'mint', '每秒回这么多比例的生命，打架时也照回。治疗效果会放大它。'),
@@ -82,3 +83,8 @@ export function effect(k: StatKey, n: Now): string {
     default: return '';
   }
 }
+
+/** 面板上的数：主属性取整与主界面血条同一口径，其余保留一位百分数 */
+export const shown = (k: StatKey, v: number) => k === 'hp' ? Math.ceil(v - 1e-6) : Math.round(INFO[k].unit === 'pct' ? v * 1000 : INFO[k].unit === 'deg' ? v * 10 : v);
+export const unitOf = (k: StatKey) => INFO[k].unit === 'pct' ? 0.001 : INFO[k].unit === 'deg' ? 0.1 : 1;
+export const text = (k: StatKey, n: number, sign = true) => { const u = INFO[k].unit, v = u === 'pt' ? n : n / 10; return `${v < 0 ? '−' : sign && v > 0 ? '+' : ''}${Math.abs(v)}${u === 'pct' ? '%' : u === 'deg' ? '℃' : ''}`; };

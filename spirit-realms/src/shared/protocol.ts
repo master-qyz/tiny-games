@@ -1,5 +1,5 @@
 /** 客户端 <-> 模拟层 消息协议。单机时经 Worker/本地直连，联机时经 WebSocket(JSON)。 */
-import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave, ItemStack, Loadout, LoadoutSlot, PlayerSave, SkillKey, SkillOpKind, StatusId, StatMods, WeatherId, WorldId, RealmId } from './types';
+import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave, ItemStack, Loadout, LoadoutSlot, PlayerSave, SkillKey, SkillOpKind, StatusId, StatMods, Wear, WearSlot, WeatherId, WorldId, RealmId } from './types';
 
 // ───────── 客户端 -> 模拟 ─────────
 export interface Aim { x: number; y: number; z: number; rot: number; pitch: number; target?: number }
@@ -23,6 +23,8 @@ export type Cmd =
   | { c: 'demolish'; id: number }
   // 灵兽
   | { c: 'loadout'; slot: LoadoutSlot; uid: string | null }
+  | { c: 'wear'; slot: WearSlot; /** 从行囊第几格穿上；null=脱下 */ from: number | null } | { c: 'wearLook'; plain: boolean }
+  | { c: 'ride'; on: boolean }                                            // 骑上 / 下来（坐骑位的灵兽）
   | { c: 'preset'; i: number }                                            // 切换阵谱
   | { c: 'combo'; id: string }                                            // 多个羁绊同时激活时，指定 Z 键使用哪一个合体技（id=羁绊 id，候选见 availableCombos）
   | { c: 'beast'; op: 'rename' | 'release' | 'feed' | 'pet' | 'seal' | 'heal'; uid: string; arg?: string }
@@ -49,7 +51,7 @@ export type MoveAnim = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'glide' | 'sw
 
 // ───────── 模拟 -> 客户端 ─────────
 export type EntKind = 'player' | 'beast' | 'raider' | 'summon' | 'node' | 'drop' | 'bld' | 'plot' | 'chest' | 'npc' | 'portal' | 'platform' | 'wall' | 'extract' | 'grave';
-export interface GearView { weapon?: string; armor?: string; wing?: string; relic?: string; core?: string; shiny?: string }   // 槽位 -> species id
+export interface GearView { weapon?: string; armor?: string; wing?: string; relic?: string; core?: string; shiny?: string; /** 自己的装备（物品 id）；plain 时不带四件衣装 */ wear?: Wear }   // 槽位 -> species id
 /** 实体视图（扁平、可增量更新；字段按 k 使用） */
 export interface EntView {
   id: number; k: EntKind; x: number; y: number; z: number; rot: number;
@@ -58,7 +60,8 @@ export interface EntView {
   look?: PlayerSave['look']; gear?: GearView; owner?: number; boss?: boolean; phase?: number; shiny?: boolean; mut?: string;
   st?: [StatusId, number][];          // 状态与层数
   au?: Element[];                     // 附着元素
-  shield?: number; ult?: string;      // 真身幻化中的 species
+  shield?: number; ult?: string;      // 变身中：领头灵兽的 species（灵甲全显、光环取它的元素）
+  ride?: string; rideShiny?: boolean; // 骑着的灵兽 species
   downed?: boolean; hold?: string;    // 手持物品 id
   mood?: 'idle' | 'alert' | 'angry' | 'flee' | 'sleep' | 'happy' | 'work' | 'capture';
   // 资源点/建筑/掉落/其他
@@ -87,7 +90,7 @@ export type FxEvent =
   | { f: 'hitNode'; id: number; el?: Element }                              // 资源点受击
   | { f: 'capture'; id: number; src: number; stage: 'throw' | 'shake' | 'ok' | 'fail'; x: number; y: number; z: number; n?: number }
   | { f: 'morph'; src: number; slot: LoadoutSlot; sp: string | null; grand?: boolean }   // 幻化动画；grand 只在客户端补播：头一回化形的大场面
-  | { f: 'ult'; src: number; sp: string | null }
+  | { f: 'ult'; src: number; sp: string | null; /** 动作从时间轴哪一秒接起（空中按下跳过蹲低），缺省从头 */ at?: number }
   | { f: 'die'; id: number; x: number; y: number; z: number }
   | { f: 'level'; id: number; lv: number }
   | { f: 'sfx'; s: string; x?: number; y?: number; z?: number }
@@ -101,13 +104,13 @@ export interface Vitals {
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
   cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
-  ultLeft?: number; downed?: number; /** 坠入云海而死：无人能救 */ fell?: boolean; /** 正在引导传往哪块传送石 */ way?: { name: string; left: number; total: number }; /** 正躺着就寝 */ rest?: boolean; speed: number; feather?: boolean;
+  ultLeft?: number; downed?: number; /** 坠入云海而死：无人能救 */ fell?: boolean; /** 正在引导传往哪块传送石 */ way?: { name: string; left: number; total: number }; /** 正躺着就寝 */ rest?: boolean; /** 从坐骑上摔下来，还要几秒才能再骑 */ thrown?: number; speed: number; feather?: boolean;
 }
 /** 一笔临时加成。k：食=料理 药=丹药 增益 光环=随行灵兽 状态；n 为名称，状态则为 StatusId；lock=定身 */
 export interface TempGain { k: 'food' | 'potion' | 'buff' | 'aura' | 'status'; n: string; s: StatMods; lock?: boolean }
 /** 只发给自己的分区数据 */
 export interface SelfSections {
-  profile: Pick<PlayerSave, 'pid' | 'name' | 'look' | 'lv' | 'xp' | 'jade' | 'insight' | 'preset' | 'safe' | 'stats' | 'tutorial' | 'kit'>;
+  profile: Pick<PlayerSave, 'pid' | 'name' | 'look' | 'lv' | 'xp' | 'jade' | 'insight' | 'preset' | 'safe' | 'stats' | 'tutorial' | 'kit' | 'wear' | 'arms'>;
   bag: (ItemStack | null)[]; hot: (string | null)[];
   beasts: PlayerSave['beasts'];
   presets: Loadout[];

@@ -70,17 +70,14 @@ export const D5: SpeciesDef[] = [
     },
     rune: { id: 'primordragon', name: '太初', desc: '幻技威力 +12%，每次施放轮换九元素之一，并在 0.6 秒后回响一次（三成五威力）。', life: '同一个幻技，这回浇水、下回化冰、再下回催苗，九艺轮转；立于纹柱时，灵枢柱效率 +25%，另有两成几率产出翻倍。', mods: [{ k: 'power', mul: 1.12 }, { k: 'prism' }, { k: 'echo', times: 1, delay: 0.6, power: 0.35 }] },
     ult: {
-      name: '真身·太初应龙', desc: '化为展翼蔽天的应龙真身：登场时停 1.5 秒，九色自脚下一路开到天边；普攻变为贯穿 18 米的混沌龙息，外加明暗双爪。期间幻技威力 +15%、范围 +20%，且轮换九元素。', dur: 15, stats: { atk: 0.4, spi: 0.4, def: 0.3, move: 0.3, reaction: 0.5, dmgTaken: -0.15 },
+      name: '太初开元', desc: '四周停住一瞬，九色从脚下一路开到天边。变身期间它的幻技威力、范围都更大，九种元素轮着来。', stats: { atk: 0.4, spi: 0.4, def: 0.3, move: 0.3, reaction: 0.5, dmgTaken: -0.15 },
       start: [
         { op: 'special', id: 'timestop', at: 'self', radius: 16, dur: 1.5 },
         { op: 'launch', up: 6, glide: 15, allies: 10 },
         { op: 'nova', at: 'self', radius: 12, shape: 'sun', payload: hit(3.2, { gauge: 1.5, knock: 4, status: [st('blind', 2)], world: { light: 6, grow: 60, mine: 6, chop: 6 } }) },
         ...march(0.4, 4, 4, 3.5, 0.6, 0.12),
       ],
-      basic: [
-        { op: 'beam', length: 18, width: 2.6, dur: 0.3, tick: 0.15, follow: true, shape: 'prism', payload: hit(0.5, { gauge: 0.5, world: { chop: 2, mine: 2, light: 1 } }) },
-        { op: 'melee', element: 'shadow', delay: 0.2, reach: 5, angle: 2.2, shape: 'claw', payload: hit(0.45, { gauge: 0.6, knock: 1, world: { reap: 1, mine: 2 } }) },
-      ], basicInterval: 0.55, mods: [{ k: 'prism' }, { k: 'power', mul: 1.15 }, { k: 'area', mul: 1.2 }],
+      mods: [{ k: 'prism' }, { k: 'power', mul: 1.15 }, { k: 'area', mul: 1.2 }],
     },
     attacks: [
       { id: 'claw', name: '裂空龙爪', range: 9, cd: 3.5, windup: 0.8, element: 'rock', tele: { kind: 'cone', size: 9, angle: 1.6 }, ops: [{ op: 'melee', reach: 9, angle: 1.6, shape: 'claw', payload: hit(1.8, { knock: 3 }) }, { op: 'melee', element: 'shadow', delay: 0.45, reach: 9, angle: 1.6, shape: 'claw', payload: hit(1, { status: [st('bleed', 4)] }) }] },

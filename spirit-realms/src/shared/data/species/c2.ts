@@ -71,9 +71,8 @@ const starbeetle: SpeciesDef = {
   },
   rune: { id: 'starbeetle', name: '天坠', desc: '幻技命中时唤来 1 颗慢而重的大星砸落，造成该技 75% 威力，并附着光元素。', life: '采矿、伐木、收割处会再挨一记重星，星光还能让夜里的作物继续长；立于纹柱时，灵枢柱兼任照明，效率 +15%。', mods: [{ k: 'skyfall', count: 1, power: 0.75 }, { k: 'infuse', element: 'light', gauge: 0.6 }] },
   ult: {
-    name: '真身·北辰负图', desc: '背负整片夜空的巨甲降世，头顶星图缓缓旋转，走到哪亮到哪。普攻以独角掘地，掀起星砂浪；期间每个幻技都会引一颗星辰坠下。', dur: 13, stats: { def: 0.4, atk: 0.2, dmgTaken: -0.15 },
+    name: '北辰坠野', desc: '星图亮起，九颗星辰接连坠下。变身期间它的幻技命中再引一颗坠星，范围也更大。', stats: { def: 0.4, atk: 0.2, dmgTaken: -0.15 },
     start: [{ op: 'nova', at: 'self', radius: 9, shape: 'sun', payload: hit(2, { status: [st('blind', 3)], world: { light: 5, reveal: 4 } }) }, { op: 'proj', at: 'self', delay: 0.4, pattern: 'rain', count: 9, interval: 0.15, area: 8, speed: 30, radius: 1.8, dist: 28, shape: 'star', payload: hit(0.9, { gauge: 0.6, world: { mine: 2, light: 1 } }) }],
-    basic: [{ op: 'melee', reach: 4, angle: 1.6, shape: 'star', payload: hit(0.8, { gauge: 0.5, lift: 1.5, world: { mine: 3, chop: 2, till: 1, light: 1 } }) }, { op: 'proj', at: 'self', count: 3, spread: 0.4, speed: 24, radius: 0.4, dist: 14, shape: 'star', payload: hit(0.16, { gauge: 0.15, world: { mine: 0.5, light: 0.5 } }) }], basicInterval: 0.65,
     mods: [{ k: 'skyfall', count: 1, power: 0.55 }, { k: 'area', mul: 1.15 }],
   },
   attacks: [
@@ -156,10 +155,9 @@ const pinwheel: SpeciesDef = {
   },
   rune: { id: 'pinwheel', name: '图腾', desc: '施放处插下一支小风车，6 秒内每 2 秒替你把该幻技再放一次，威力 28%。', life: '浇水就有小风车接着浇，采矿就有小风车接着采；立于纹柱时，灵枢柱的作用持续时间 +30%。', mods: [{ k: 'totem', dur: 6, interval: 2, power: 0.28 }] },
   ult: {
-    name: '真身·大风车', desc: '化作一座三层楼高的彩叶风车，风从八方来。左键甩出回旋巨叶；四角同时立起图腾，期间每个幻技落点都会留下一支风车接力。', dur: 13, stats: { atk: 0.2, spi: 0.25, cdr: 0.12, move: 0.1 },
-    start: [{ op: 'nova', at: 'self', radius: 9, shape: 'tornado', payload: hit(1.8, { knock: 6, world: { reap: 3, gust: 4 } }) }, { op: 'summon', at: 'self', kind: 'totem', count: 4, dur: 12, interval: 1, reach: 12, shape: 'totem', ops: [{ op: 'proj', count: 2, spread: 0.2, speed: 24, radius: 0.35, dist: 14, homing: 0.3, shape: 'needle', payload: hit(0.14, { gauge: 0.2, world: { reap: 1, gust: 0.5 } }) }] }],
-    basic: [{ op: 'proj', at: 'self', count: 1, speed: 19, radius: 1.2, dist: 11, pierce: 12, boomerang: true, shape: 'leaf', payload: hit(0.52, { gauge: 0.35, world: { reap: 2, chop: 2, gust: 1 } }) }], basicInterval: 0.55,
-    mods: [{ k: 'totem', dur: 5, interval: 2, power: 0.25 }],
+    name: '八面来风', desc: '狂风吹开敌人，四支风车就地转起来帮忙打。变身期间它的幻技落点会留下一支风车接着放。', stats: { atk: 0.2, spi: 0.25, cdr: 0.12, move: 0.1 },
+    start: [{ op: 'nova', at: 'self', radius: 9, shape: 'tornado', payload: hit(1.8, { knock: 6, world: { reap: 3, gust: 4 } }) }, { op: 'summon', at: 'self', kind: 'totem', count: 4, dur: 15, interval: 1, reach: 12, shape: 'totem', ops: [{ op: 'proj', count: 2, spread: 0.2, speed: 24, radius: 0.35, dist: 14, homing: 0.3, shape: 'needle', payload: hit(0.14, { gauge: 0.2, world: { reap: 1, gust: 0.5 } }) }] }],
+    mods: [{ k: 'totem', dur: 6, interval: 2, power: 0.3 }],
   },
   attacks: [
     { id: 'spin', name: '急转拍打', range: 3, cd: 3, windup: 0.5, tele: { kind: 'circle', size: 3, at: 'self' }, ops: [{ op: 'melee', reach: 3, angle: 6.28, hits: 2, interval: 0.2, shape: 'leaf', payload: hit(0.5, { gauge: 0.4, knock: 1.5 }) }] },
@@ -251,10 +249,9 @@ const skyqilin: SpeciesDef = {
   },
   rune: { id: 'skyqilin', name: '天罚', desc: '幻技暴击率 +14%、暴击伤害 +25%；每次暴击都会引下一道天雷，造成 60% 的雷属性伤害。', life: '雷意入手，采掘、伐木、浇灌等一切生活作用提高 25%，并附带充能；追猎野兽时落下的天雷还会顺带劈碎旁边的矿石；立于纹柱时，灵枢柱效率 +45%、作用量 +25%。', mods: [{ k: 'crit', rate: 0.14, dmg: 0.25 }, { k: 'world', mul: 1.25, add: { charge: 0.6 } }, { k: 'proc', proc: { on: 'crit', icd: 0.45, desc: '天罚', ops: [{ op: 'nova', at: 'target', delay: 0.15, radius: 2.2, element: 'thunder', shape: 'bolt', payload: hit(0.6, { element: 'thunder', gauge: 0.6, world: { mine: 1.5, charge: 1.5 } }) }] } }] },
   ult: {
-    name: '真身·九霄雷麒', desc: '麒麟真身踏破云层，四蹄生雷，鬃毛化作长电。左键连环踏击，每一蹄都有惊雷相随；期间幻技兼具风雷二象，命中处更有天雷追落。', dur: 14, stats: { atk: 0.35, move: 0.35, crit: 0.12, dmgTaken: -0.12 },
-    start: [{ op: 'special', id: 'weather', arg: 'storm', dur: 30 }, { op: 'nova', at: 'self', radius: 10, shape: 'bolt', payload: hit(3.4, { gauge: 1.5, lift: 3, status: [st('stun', 1.5)], world: { charge: 6, mine: 3 } }) }, { op: 'launch', up: 5, glide: 4 }],
-    basic: [{ op: 'melee', reach: 4.6, angle: 2, shape: 'bolt', payload: hit(0.75, { gauge: 0.4, knock: 1, world: { mine: 3, chop: 2, charge: 1.5 } }) }, { op: 'nova', at: 'aim', range: 7, delay: 0.15, radius: 2.4, shape: 'bolt', payload: hit(0.42, { gauge: 0.3, world: { charge: 1, mine: 1 } }) }], basicInterval: 0.48,
-    mods: [{ k: 'infuse', element: 'wind', gauge: 0.5 }, { k: 'skyfall', count: 1, power: 0.4 }],
+    name: '九霄雷殛', desc: '雷雨骤至，一声霹雳劈翻四周。变身期间它的幻技带上风元素，风雷相激，命中再落天雷。', stats: { atk: 0.35, move: 0.35, crit: 0.12, dmgTaken: -0.12 },
+    start: [{ op: 'special', id: 'weather', arg: 'storm', dur: 30 }, { op: 'nova', at: 'self', radius: 10, shape: 'bolt', payload: hit(3.8, { gauge: 1.5, lift: 3, status: [st('stun', 1.5)], world: { charge: 6, mine: 3 } }) }, { op: 'launch', up: 5, glide: 4 }],
+    mods: [{ k: 'infuse', element: 'wind', gauge: 0.6 }, { k: 'skyfall', count: 1, power: 0.4 }],
   },
   attacks: [
     { id: 'hornrush', name: '奔霆角突', range: 16, cd: 6, windup: 0.9, weight: 3, tele: { kind: 'line', size: 15, at: 'self' }, ops: [{ op: 'dash', dist: 15, time: 0.5, width: 3, shape: 'bolt', payload: hit(1.9, { knock: 7, status: [st('shock', 3)] }), trail: { radius: 1.8, dur: 3, tick: 0.75, payload: hit(0.25, { gauge: 0.3 }) } }] },

@@ -35,7 +35,7 @@ export function focusBeasts(group: NonNullable<typeof focusSet.value>, pick = fa
 export interface Model {
   app: App; beasts: BeastInst[]; by: Map<string, BeastInst>; lo: Loadout; slots: LoadoutSlot[]; lv: number; used: Set<string>;
   now: Sheet; plan: { slot: LoadoutSlot; uid: string } | null; nlo: Loadout; next: Sheet;   // 无预演时 next === now
-  equip: (slot: LoadoutSlot, uid: string | null) => void; realm: boolean;
+  equip: (slot: LoadoutSlot, uid: string | null) => void; realm: boolean; /** 换手里的兵器 */ rearm: () => void;
 }
 export function equip(app: App, m: { by: Map<string, BeastInst>; slots: LoadoutSlot[]; lo: Loadout; realm: boolean }, slot: LoadoutSlot, uid: string | null) {
   const no = (t: string) => { toast(t, 'bad'); app.audio.ui('error'); };

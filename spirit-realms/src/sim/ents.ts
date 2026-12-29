@@ -36,7 +36,7 @@ export interface UnitBase extends EntBase {
 export interface PlayerEnt extends UnitBase {
   kind: 'player'; pid: string; save: PlayerSave; conn: Conn | null;
   sp: number; stamina: number; ult: number;
-  ultOn?: { left: number; sp: string };
+  /** 变身中：剩余秒数与领头灵兽；rise=那套动作还要多久触地，触地之前剩余秒数不走 */ ultOn?: { left: number; sp: string; rise?: number };
   compiled: CompiledLoadout; ramp: Partial<Record<SkillKey, number>>; prism: number; comboStep: number; comboAt: number;
   downed?: number;             // 倒地剩余秒
   fell?: boolean;              // 坠入云海：没有尸身可救，等着醒来
@@ -50,6 +50,8 @@ export interface PlayerEnt extends UnitBase {
   dirty: Set<string>;
   impulseUntil: number;        // 位移技能期间放宽移动校验
   safePos: [number, number, number];
+  /** 骑着的灵兽；at=坐稳的时刻（上马要半秒，save.played 计） */ ride?: { uid: string; sp: string; shiny?: boolean; at: number };
+  /** 摔下来后到这一刻才能再骑（save.played） */ rideBan?: number;
 }
 export interface RealmPlayer { squad: string; bag: (ItemStack | null)[]; safe: boolean[]; beasts: BeastInst[]; startedAt: number; kills: number; hud?: RealmHud; extracting?: { id: number; left: number }; search?: { id: number; left: number; total: number } }
 export interface BeastEnt extends UnitBase {
@@ -61,7 +63,7 @@ export interface BeastEnt extends UnitBase {
   atkMul: number;
   tame: number;                // 投喂亲和 0..100
 }
-export interface RaiderEnt extends UnitBase { kind: 'raider'; squad: string; gear: { weapon: string; armor?: string; wing?: string; relic?: string }; compiled: CompiledLoadout; loot: ItemStack[]; ai: Record<string, any>; look: PlayerSave['look'] }
+export interface RaiderEnt extends UnitBase { kind: 'raider'; squad: string; gear: { weapon: string; armor?: string; wing?: string; relic?: string }; compiled: CompiledLoadout; ultOn?: { left: number; sp: string; rise?: number }; loot: ItemStack[]; ai: Record<string, any>; look: PlayerSave['look'] }
 /** 召唤物：图腾/灵体/分身/幻象 */
 export interface SummonEnt extends UnitBase { kind: 'summon'; form: 'totem' | 'spirit' | 'beast' | 'clone' | 'decoy'; shape: string; owner: number; interval: number; next: number; reach: number; ops: SkillOp[]; ctx: any; taunt?: boolean; sp?: string; scale: number; look?: PlayerSave['look']; gear?: any }
 export interface NodeEnt extends EntBase { kind: 'node'; def: NodeDef; hp: number; scale: number; respawnAt: number; slot: number; temp?: boolean; /** 重生用时倍率（出生区的资源地长得快），缺省 1 */ quick?: number }

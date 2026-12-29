@@ -1,4 +1,5 @@
 /** 单位持续状态与附着元素的常驻表现（立即模式：每帧调用 drawStatus 即可，不创建对象、无需释放 GPU 资源）。 */
+import { inRise } from './surge';
 import type { StatusId } from '../../../shared/types';
 import type { EntView } from '../../../shared/protocol';
 import { S, type Spr } from './atlas';
@@ -46,7 +47,7 @@ export const ST: Partial<Record<StatusId, Fn>> = {
 /** 对一个单位绘制其全部状态；root 位置/朝向由调用者给出 */
 export function drawStatus(k: Kit, x: number, y: number, z: number, h: number, r: number, v: EntView, dt: number) {
   const D = k.dist(x, y, z); if (D > 55) return; const c = X; c.k = k; c.x = x; c.y = y; c.z = z; c.h = h; c.r = max(0.35, min(r, 2.6)); c.t = k.time + (v.id % 50) * 0.37; c.dt = dt; c.q = (D > 28 ? 0.45 : 1) * (k.low ? 0.55 : 1) * min(1.8, 0.7 + c.r * 0.5); c.id = v.id; c.rot = v.rot ?? 0;
-  if (v.st) { let n = 0; for (let i = 0; i < v.st.length; i++) { const s = v.st[i]; const f = ST[s[0]]; if (!f || ++n > 7) continue; c.n = s[1] || 1; f(c); } }
+  if (v.st) { let n = 0; for (let i = 0; i < v.st.length; i++) { const s = v.st[i]; const f = ST[s[0]]; if (!f || s[0] === 'invuln' && inRise(k, v.id) || ++n > 7) continue; c.n = s[1] || 1; f(c); } }
   // 护盾：六角能量壳；受击变薄
   if (v.shield && v.shield > 0 && !(v.st && v.st.some(s => s[0] === 'invuln'))) shell(c, SH.hex, v.el ? EC[v.el] : GOLD, min(0.8, 0.35 + v.shield / max(1, v.maxHp ?? 100) * 0.9), 1.04);
   // 附着元素：小图标绕胸环行，离散小粒子点缀

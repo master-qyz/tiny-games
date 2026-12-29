@@ -13,6 +13,7 @@ import { createEntityView } from './render/entities';
 import { preloadBeasts } from './render/models/beast';
 import { createFx } from './render/fx';
 import { bustInk } from './render/models/human/bust';
+import { soulFx } from './render/models/gear/ghost';
 import { defaultAvatar } from '../shared/avatar';
 import { useAvatar } from './render/models/human/avatar-load';
 import { bustPending, bustUse, parseBust } from './render/models/human/bust-load';
@@ -37,7 +38,7 @@ export class App implements Ctx {
     const s = this.store;
     s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.engine.scene.add(understudies(settings.quality.peek() !== 'low')); this.ctl.teleported(); this.foresee(w.def); });
     s.on('fx', e => { this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
-    settings.quality.subscribe(q => { bustInk.on = q !== 'low'; this.engine.setQuality(q); if (s.world.peek()) understudies(q !== 'low'); }); addEventListener('resize', () => this.engine.resize());
+    settings.quality.subscribe(q => { bustInk.on = soulFx.rich = q !== 'low'; this.engine.setQuality(q); if (s.world.peek()) understudies(q !== 'low'); }); addEventListener('resize', () => this.engine.resize());
     document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
     addEventListener('pagehide', () => this.send({ c: 'save' })); setInterval(() => { if (this.playing) this.send({ c: 'ping', t: performance.now() }); }, 3000);
     s.slice = true; s.loading.subscribe(v => this.engine.veil(v));   // 地形就绪后由 world.load 接手遮幕，中途退出则直接揭开
@@ -50,7 +51,7 @@ export class App implements Ctx {
       if (this.store.world.peek()?.def.id !== d.id) return; if (!l) { const near = [...d.spawns].sort((a, b) => b.w - a.w).slice(0, 9).map(s => s.sp); l = [...this.lineup(), ...near, ...(d.boss ? [d.boss.sp + '*'] : []), ...near.map(s => s + '~')]; } const v = this.engine.veiled; l = preloadBeasts(l, v ? 24 : 3, t => this.engine.renderer.initTexture(t)); if (l.length) setTimeout(step, v ? 8 : 60);
     }; setTimeout(step, 300);
   }
-  /** 会以本相现身的自家灵兽：阵眼（真身）与两只随行 */
+  /** 会以本相现身的自家灵兽：坐骑与两只随行 */
   private lineup() { const p = this.store.presets.peek()[this.store.profile.peek()?.preset ?? 0], bs = this.store.beasts.peek(); return (['core', 'f1', 'f2'] as const).flatMap(k => bs.find(b => b.uid === p?.[k])?.sp ?? []); }
   private recv = (ms: SMsg[]) => this.store.recv(ms);
   private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; const { av, ...look } = id.look; /* 部件外观单列一栏：旧版服务器只认数字栏，见了会整条丢弃 */ s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look, av, room, password }); }

@@ -3,6 +3,7 @@
  * 配方 id 默认等于产物 id；同一产物的其他做法带后缀。所有站点时间为 speed=1 的单件耗时，手工瞬时完成。
  */
 import type { RecipeDef, StationKind } from '../types';
+import { WEAR_ROWS } from './wear';
 
 type Row = [out: string, ins: string, time: number, tech?: string, id?: string];
 const stacks = (s: string) => { const t = s.split(' '), o: { id: string; n: number }[] = []; for (let i = 0; i < t.length; i += 2) o.push({ id: t[i], n: +t[i + 1] }); return o; };
@@ -253,4 +254,6 @@ export const RECIPES: RecipeDef[] = [
     ['seal:soulcat', 'runestone 2 soulthread 1 voiddust 4 soulshard 3', 40, 'tech_seal'],
     ['seal:gearmouse', 'runestone 2 spiritink 1 voiddust 4 gearpart 10', 40, 'tech_seal'],
   ]),
+  // ───────── 自己的装备（见 wear.ts） ─────────
+  ...WEAR_ROWS.flatMap(([station, row]) => at(station, 'wear', [row])),
 ];

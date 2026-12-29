@@ -46,8 +46,8 @@ export class Ledger {
   }
 }
 export const mainline = () => QUESTS.filter(q => q.chapter === 'main');
-/** 各主线步骤的原料清单；steps 为主线序号区间（含） */
-export function bills(world: string, from: number, to: number): { q: QuestDef; b: Bill }[] { const l = new Ledger(mustWorld(world)); return mainline().slice(from - 1, to).map(q => ({ q, b: l.quest(q) })); }
+/** 各主线步骤的原料清单；steps 为主线编号区间（含），岔出去的三课不备料 */
+export function bills(world: string, from: number, to: number): { q: QuestDef; b: Bill }[] { const l = new Ledger(mustWorld(world)); return mainline().filter(q => /^m\d/.test(q.id)).slice(from - 1, to).map(q => ({ q, b: l.quest(q) })); }
 
 export interface Probe { seed: number; ms: number; nodes: number; spots: { id: string; d: number; x: number; z: number; quick: number }[] }
 /** 生成一界并量出全部资源点到出生点的距离（米） */

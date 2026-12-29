@@ -22,7 +22,7 @@ export const TECHS: TechDef[] = [
     ['cook2', '五味灵膳', 2, 5, 18, 'honey 3 milk 2 flour 6', 'cook', '学会以变异作物入馔：赤焰饭团御寒、霜华冷粥解暑、灯笼瓜盅添福……二十余味皆有奇效。'],
     ['body2', '淬体·洗髓', 3, 3, 32, 'emberbar 4 scale 6 ginseng 2', 'body1', '脱胎换骨。生命 +8%，防御 +8%，每秒回复 0.1% 生命。', { stats: { hp: 0.08, def: 0.08, regen: 0.001 } }],
     ['alchemy2', '凝神丹法', 3, 5, 28, 'emberbar 3 iceheart 1 herb 25', 'alchemy', '炼制生肌丹、凝神丹、还魂丹、虎魄丹、玄龟丹与鸿运丹，并可建造双倍速的「八卦丹炉」。'],
-    ['frostforge', '霜银百炼', 3, 1, 34, 'frostbar 5 emberbar 5 coal 30', 'climate', '打造霜银斧与霜银镐，足以撬动秘银与混沌石。采集效率 +8%。', { stats: { harvest: 0.08 } }],
+    ['frostforge', '霜银百炼', 3, 1, 34, 'frostbar 5 emberbar 5 coal 30', 'climate', '打造霜银斧、霜银镐与霜银兵器，足以撬动秘银与混沌石。采集效率 +8%。', { stats: { harvest: 0.08 } }],
     ['cook3', '仙馔宴席', 4, 5, 46, 'bigfish 3 cloudtea 2 lanternpumpkin 1', 'cook2', '可建造「御膳灶」，烹制沧溟全鱼宴、参王大补汤、九品莲华宴等筵席级灵膳。'],
     ['body3', '淬体·金身', 5, 3, 72, 'netherbar 4 kingginseng 1 thunderjade 4', 'body2', '筋骨如金，百邪不侵。生命 +12%，攻击 +6%，受到伤害 -4%。', { stats: { hp: 0.12, atk: 0.06, dmgTaken: -0.04 } }],
     ['alchemy3', '九转还元', 5, 5, 62, 'soulshard 8 goldlotus 1 darklotus 4', 'alchemy2', '炼制九转还元丹、五行合气丹与化真丹。治疗效果 +10%。', { stats: { healing: 0.1 } }],
@@ -41,7 +41,7 @@ export const TECHS: TechDef[] = [
   ]),
   // ───────── 灵契：灵纹 · 阵谱 · 契符 ─────────
   ...branch('spirit', [
-    ['rune2', '灵纹贯通·一', 1, 1, 15, 'crystal 6 greenwood 6 copperbar 4', '', '打通「翼—器」之间的灵脉，解锁纹位 r2。置于此处的灵兽会把灵纹同时赋予翼位与器位幻技。', { slot: ['r2'] }],
+    ['rune2', '灵纹贯通·一', 1, 1, 15, 'crystal 6 greenwood 6 copperbar 4', '', '打通「遁—器」之间的灵脉，解锁纹位 r2。放在这里的灵兽会把灵纹同时赋予遁位与器位的幻技。', { slot: ['r2'] }],
     ['talisman2', '灵契符法', 1, 4, 10, 'paper 10 crystal 3 feather 6', '', '学会绘制「灵契符」，捕捉倍率提升至 1.6 倍。'],
     ['preset', '阵谱推演', 2, 0, 16, 'paper 12 crystal 5 windstone 4', 'rune2', '把战斗、农耕、探索三套阵谱（按 X 切换）反复推演，直至换阵如换衣。冷却缩减 +3%，灵力回复 +10%。', { stats: { cdr: 0.03, spRegen: 0.1 } }],
     ['altar', '九元共鸣', 2, 2, 18, 'runestone 4 crystal 6 dewdrop 6', 'rune2', '可建造「共鸣祭坛」。同源灵兽在坛前共鸣，能叩开天浮界之门。元素反应强度 +5%。', { stats: { reaction: 0.05 } }],
@@ -49,11 +49,11 @@ export const TECHS: TechDef[] = [
     ['rune3', '灵纹贯通·二', 3, 1, 36, 'emberbar 6 magmacore 2 runestone 4', 'rune2', '打通「器—甲」之间的灵脉，解锁纹位 r3。', { slot: ['r3'] }],
     ['runepillar', '纹柱布阵', 3, 2, 26, 'runestone 6 emberbar 4 crystal 8', 'altar', '可建造「纹柱」，把灵纹借给八米内的灵枢柱。整座家园从此也是一副可搭配的灵阵。'],
     ['talisman3', '玄契符法', 3, 4, 36, 'spiritink 4 pearl 3 silk 6', 'companion', '学会绘制「玄契符」，捕捉倍率提升至 2.4 倍，可结珍稀灵兽。'],
-    ['core', '阵眼·真身', 4, 0, 52, 'frostbar 5 pearl 4 iceheart 3 magmacore 3', 'rune3', '点亮灵阵中央的「阵眼」。真气盈满时按 V 化为灵兽真身，并强化其余幻技。', { slot: ['core'] }],
+    ['core', '变身·久持', 4, 0, 52, 'frostbar 5 pearl 4 iceheart 3 magmacore 3', 'rune3', '变身多撑 4 秒。真气攒满按 V，四个主位上的灵兽一齐显形，幻技连着放。', { stats: { ultDur: 4 } }],
     ['rune4', '灵纹贯通·三', 4, 1, 60, 'skybar 5 thunderjade 4 cloudsilk 6', 'rune3', '打通「甲—兵」之间的灵脉，解锁纹位 r4。灵阵至此首尾相衔，周流不息。', { slot: ['r4'] }],
     ['seal', '灵纹拓印', 4, 3, 46, 'spiritink 6 voiddust 6 stardust 4', 'runepillar talisman3', '可在观星台把灵兽的灵纹拓成「刻印」，为任意灵兽刻入第二灵纹；并学会纺制魂丝。'],
     ['talisman4', '天契符法', 5, 4, 82, 'stardust 8 soulshard 8 voiddust 8', 'talisman3 seal', '学会绘制「天契符」，捕捉倍率 4 倍，界主亦会低头。'],
-    ['ascend', '真身化境', 5, 0, 76, 'netherbar 5 miragepearl 2 soulthread 3', 'core', '真身与本我再无分别。真身充能 +25%，灵力强度 +6%。', { stats: { ultGain: 0.25, spi: 0.06 } }],
+    ['ascend', '变身·化境', 5, 0, 76, 'netherbar 5 miragepearl 2 soulthread 3', 'core', '气随心走，攒得快、变得勤。真气积攒 +25%，灵力强度 +6%。', { stats: { ultGain: 0.25, spi: 0.06 } }],
     ['unity', '万象归一', 6, 2, 120, 'chaosbar 3 dragonvein 4 worldseed 1', 'ascend talisman4', '九元归一，诸法同源。攻击与灵力强度 +8%，元素反应强度 +15%，随行强度 +15%，并可立「万象碑」。', { stats: { atk: 0.08, spi: 0.08, reaction: 0.15, companion: 0.15 } }],
   ]),
   // ───────── 营造：建材 · 居所 · 储藏 ─────────

@@ -1,6 +1,6 @@
 /** 灵兽个体：生成、入囊、成长、饱食心情、灵伤、照料命令；灵阵装配见 ai/loadout，结契见 ai/capture */
 import type { BeastInst, ItemDef, LoadoutSlot, Talents } from '../../shared/types';
-import { RUNE_LINKS, RUNE_SLOTS } from '../../shared/types';
+import { ACTIVE_SLOTS, RUNE_LINKS, RUNE_SLOTS } from '../../shared/types';
 import { TRAITS, getItem, getSpecies, getTrait } from '../../shared/data';
 import { MAX_BEASTS, MAX_LV } from '../../shared/constants';
 import { masteryRank, xpToNext } from '../../shared/formulas';
@@ -133,10 +133,10 @@ export const beastsSystem: System = {
     const b = g.bus;
     b.on('join', ({ p }) => { sanitize(p); svc.recompile(p); svc.refreshCompanions(p); });
     b.on('enterWorld', ({ p }) => svc.refreshCompanions(p)); b.on('leaveWorld', ({ p, w }) => recallAll(p, w)); b.on('level', ({ p }) => svc.refreshCompanions(p)); b.on('tech', () => { for (const p of g.players.values()) { g.dirty(p, 'loadout'); svc.refreshCompanions(p); } });
-    // 熟练度：施放者 +3，相邻纹位 +1；真身 +12；合体技全员 +1
+    // 熟练度：施放者 +3，相邻纹位 +1；变身四主位各 +4；合体技全员 +1
     b.on('cast', ({ p, key }) => {
       const lo = p.save.presets[p.save.preset] ?? {}, m = (s: LoadoutSlot, n: number) => { const i = instOfUid(p, lo[s]); if (i) svc.addMastery(p, i, n); };
-      if (key === 'ult') m('core', 12); else if (key === 'combo') { for (const s in lo) m(s as LoadoutSlot, 1); } else if (key === 'basic') return; else { m(key, 3); for (const r of RUNE_SLOTS) if (RUNE_LINKS[r].includes(key)) m(r, 1); }
+      if (key === 'ult') for (const s of ACTIVE_SLOTS) m(s, 4); else if (key === 'combo') { for (const s in lo) m(s as LoadoutSlot, 1); } else if (key === 'basic') return; else { m(key, 3); for (const r of RUNE_SLOTS) if (RUNE_LINKS[r].includes(key)) m(r, 1); }
     });
     b.on('kill', ({ w, killer }) => { const p = playerOf(w, killer); if (p) for (const i of p.save.beasts) if (i.mood < 90 && LOAD(p, i.uid)) i.mood = Math.min(90, i.mood + 0.5); });
   },

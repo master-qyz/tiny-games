@@ -68,9 +68,9 @@ export const D2: SpeciesDef[] = [
     },
     rune: { id: 'furnagolem', name: '过载', desc: '幻技威力 +50%，代价是每次施放烧掉 6% 最大生命。', life: '采矿、伐木、加热等生活作用量同样大增；立于纹柱时，灵枢柱效率 +45%、作用量 +25%，代价是驻守灵兽每干一回活心情便差一分。', mods: [{ k: 'overcharge', mul: 1.5, hpCost: 0.06 }, { k: 'world', mul: 1.25, add: { heat: 1 } }] },
     ult: {
-      name: '真身·熔心巨傀', desc: '化为一座行走的炼钢炉，落地即烧红大地；普攻变为双拳轮砸，每一拳都在地上开一朵铁花，期间幻技命中附带爆裂。', dur: 13, stats: { def: 0.4, atk: 0.25, coldRes: 30, hp: 0.15 },
+      name: '熔心坠炉', desc: '炉心砸地，烧红脚下一大片。变身期间它的幻技命中再炸一圈铁花。', stats: { def: 0.4, atk: 0.25, coldRes: 30, hp: 0.15 },
       start: [{ op: 'nova', at: 'self', radius: 7, shape: 'sun', payload: hit(2.8, { knock: 4, status: [st('burn', 6, 2)], world: { heat: 30, mine: 5 } }) }, { op: 'zone', at: 'self', radius: 7, dur: 6, tick: 0.5, shape: 'flame', payload: hit(0.12, { gauge: 0.3, world: { heat: 2 } }) }],
-      basic: [{ op: 'melee', reach: 4, angle: 1.6, shape: 'fist', payload: hit(0.7, { gauge: 0.6, knock: 1, world: { mine: 3, chop: 2, heat: 2 } }) }, { op: 'nova', at: 'target', delay: 0.15, radius: 2.6, shape: 'flame', payload: hit(0.6, { gauge: 0.4, lift: 0.4, world: { heat: 2, mine: 1.5 } }) }], basicInterval: 0.65, mods: [{ k: 'blast', radius: 2.2, power: 0.25 }],
+      mods: [{ k: 'blast', radius: 2.4, power: 0.4 }],
     },
     attacks: [
       { id: 'punch', name: '炉拳', range: 3.2, cd: 2.6, windup: 0.7, tele: { kind: 'cone', size: 3.4, angle: 1.5 }, ops: [{ op: 'melee', reach: 3.4, angle: 1.5, shape: 'fist', payload: hit(1.3, { knock: 2 }) }] },
@@ -139,9 +139,9 @@ export const D2: SpeciesDef[] = [
     },
     rune: { id: 'clockowl', name: '倒带', desc: '施放幻技后有 30% 几率把指针拨回施放之前：返还全部冷却与灵力。', life: '催苗、采矿类幻技同样可能白得一次，并额外令作物多长 10 秒；立于纹柱时，灵枢柱有近两成几率产出翻倍，效率 +15%。', mods: [{ k: 'refund', chance: 0.3 }, { k: 'world', mul: 1, add: { grow: 10 } }] },
     ult: {
-      name: '真身·司辰天枭', desc: '展翼遮住日晷，登场即令 14 米内时间停摆 2 秒；普攻化为四根追踪指针，期间每个幻技都会在 0.8 秒后被时间重放一次（三成威力）。', dur: 12, stats: { spi: 0.3, atk: 0.2, cdr: 0.15, move: 0.2 },
-      start: [{ op: 'special', id: 'timestop', at: 'self', radius: 14, dur: 2 }, { op: 'launch', up: 4, glide: 12 }, { op: 'nova', at: 'self', delay: 2, radius: 10, shape: 'clock', payload: hit(2.8, { status: [st('slow', 3)], world: { light: 4, grow: 60 } }) }],
-      basic: [{ op: 'proj', count: 4, spread: 0.7, speed: 24, radius: 0.35, dist: 24, homing: 5, pierce: 1, shape: 'needle', payload: hit(0.3, { gauge: 0.3, world: { reap: 1, light: 0.3 } }) }], basicInterval: 0.55, mods: [{ k: 'echo', times: 1, delay: 0.8, power: 0.3 }],
+      name: '司辰停漏', desc: '四周时间停住两秒，钟声随后炸响。变身期间它的幻技过一会儿会自己再放一次。', stats: { spi: 0.3, atk: 0.2, cdr: 0.15, move: 0.2 },
+      start: [{ op: 'special', id: 'timestop', at: 'self', radius: 14, dur: 2 }, { op: 'launch', up: 4, glide: 15 }, { op: 'nova', at: 'self', delay: 2, radius: 10, shape: 'clock', payload: hit(2.8, { status: [st('slow', 3)], world: { light: 4, grow: 60 } }) }],
+      mods: [{ k: 'echo', times: 1, delay: 0.8, power: 0.4 }],
     },
     attacks: [
       { id: 'hand', name: '分针飞斩', min: 3, range: 15, cd: 3, windup: 0.6, tele: { kind: 'line', size: 14 }, ops: [{ op: 'proj', count: 1, speed: 20, radius: 0.6, dist: 14, pierce: 4, boomerang: true, shape: 'needle', payload: hit(0.75, { gauge: 0.6 }) }] },
@@ -218,12 +218,12 @@ export const D2: SpeciesDef[] = [
     },
     rune: { id: 'mechtitan', name: '装配', desc: '幻技的投射物、召唤物或段数 +1，并在落点架起一座机关图腾 8 秒，每 2 秒替你重放一次该幻技（三成半威力）。', life: '把幻技“留在原地继续干活”：浇水、催苗、采矿皆可托付给图腾；立于纹柱时，灵枢柱并行目标 +1，作用持续 +40%，效率略降 3%。', mods: [{ k: 'totem', dur: 8, interval: 2, power: 0.35 }, { k: 'multi', add: 1 }, { k: 'power', mul: 0.95 }] },
     ult: {
-      name: '真身·千机神匠', desc: '化为高逾城楼的千手机关神，登场砸落主锤并唤起六条机关臂；普攻变为隔空重锤，期间幻技的投射物与召唤物 +1，且落点留下机关图腾。', dur: 14, stats: { def: 0.4, atk: 0.35, hp: 0.25, craft: 0.3 },
+      name: '千机落锤', desc: '重锤砸翻四周，六条机关臂就地开打。变身期间它的幻技多出一份，落点留下机关接着放。', stats: { def: 0.4, atk: 0.35, hp: 0.25, craft: 0.3 },
       start: [
         { op: 'nova', at: 'self', radius: 9, shape: 'hammer', payload: hit(3.2, { lift: 2, knock: 3, status: [st('stun', 1.2)], world: { mine: 12, mend: 20 } }) },
-        { op: 'summon', at: 'self', kind: 'totem', count: 6, dur: 14, interval: 1.6, reach: 9, shape: 'hammer', ops: [{ op: 'nova', at: 'target', radius: 2.4, shape: 'hammer', payload: hit(0.32, { gauge: 0.4, world: { mine: 2 } }) }] },
+        { op: 'summon', at: 'self', kind: 'totem', count: 6, dur: 15, interval: 1.6, reach: 9, shape: 'hammer', ops: [{ op: 'nova', at: 'target', radius: 2.4, shape: 'hammer', payload: hit(0.32, { gauge: 0.4, world: { mine: 2 } }) }] },
       ],
-      basic: [{ op: 'nova', at: 'aim', range: 9, radius: 3.4, shape: 'hammer', payload: hit(1.05, { gauge: 0.7, lift: 0.6, world: { mine: 5, chop: 3, mend: 3 } }) }, { op: 'chain', element: 'thunder', at: 'target', delay: 0.12, jumps: 3, jumpRange: 6, shape: 'bolt', payload: hit(0.3, { gauge: 0.4, world: { charge: 1 } }) }], basicInterval: 0.65, mods: [{ k: 'multi', add: 1 }, { k: 'totem', dur: 5, interval: 2, power: 0.25 }],
+      mods: [{ k: 'multi', add: 1 }, { k: 'totem', dur: 5, interval: 2, power: 0.25 }],
     },
     attacks: [
       { id: 'slam', name: '锤落惊工', range: 8, cd: 4, windup: 0.95, tele: { kind: 'circle', size: 4.2, at: 'target' }, ops: [{ op: 'nova', at: 'aim', range: 9, radius: 4.2, shape: 'hammer', payload: hit(2, { lift: 1.2, knock: 2 }) }] },

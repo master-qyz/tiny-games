@@ -49,7 +49,7 @@ export function avatarMat(u: MatU, atlas: THREE.Texture, hull: boolean) {
   const m = new THREE.MeshLambertMaterial({ side: hull ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
   m.customProgramCacheKey = () => hull ? 'avatar-ink' : 'avatar';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { uAtlas: { value: atlas } });
+    Object.assign(s.uniforms, { uAura: { value: new THREE.Vector4(1, 1, 1, 0) }, uClad: { value: 0 } }, u, { uAtlas: { value: atlas } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 ${vary}
 attribute vec3 aCol, aTone, aFx;`)
@@ -68,7 +68,7 @@ vSrQ = vec3( ( center.xz - srShadeL.xy * ( center.y - srShadeL.z ) - srShadeP.xy
 #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 ${vary}
-uniform vec4 uFlash, uTint; uniform float uDis, uFade; uniform vec3 uEdge; uniform sampler2D uFace, uAtlas; uniform vec2 uFrame;
+uniform vec4 uFlash, uTint, uAura; uniform float uDis, uFade, uClad; uniform vec3 uEdge; uniform sampler2D uFace, uAtlas; uniform vec2 uFrame;
 ${NOISE}
 ${UNTONE}`)
       .replace('#include <lights_lambert_pars_fragment>', cel)
@@ -79,8 +79,10 @@ vec3 alb = vCol.rgb;
 if ( vHead > .5 ) {
   vec4 f = texture2D( uFace, uFrame + vec2( .25, .5 ) * clamp( vec2( vTx.x, 1. - vTx.y ), .005, .995 ) );
   alb = mix( alb, f.rgb, f.a * step( .001, vTx.x + vTx.y ) );
-} else if ( vTx.x + vTx.y > .0 ) { vec4 d = texture2D( uAtlas, vTx ); alb = mix( alb, d.rgb, d.a ); }`)
+} else if ( vTx.x + vTx.y > .0 ) { vec4 d = texture2D( uAtlas, vTx ); alb = mix( alb, d.rgb, d.a * ( 1. - uClad * smoothstep( 1.03, 1.09, vOb.y ) * smoothstep( .19, .15, abs( vOb.x ) ) ) ); /* 胸背甲罩着的那块，衣服上的徽记先隐去，铭文才干净 */ }`)
       .replace('#include <opaque_fragment>', `
+// 甲片下的衣襟、肩带与白衣反差太大，隔着半透明的胸甲像多出几道裂缝
+if ( uClad > .001 && vHead < .5 ) { float r = smoothstep( 1.06, 1.14, vOb.y ) * ( 1. - smoothstep( 1.31, 1.38, vOb.y ) ) * ( 1. - smoothstep( .10, .145, abs( vOb.x ) ) ); alb = mix( alb, mix( vec3( .38 ), uAura.rgb, .18 ), .52 * r * uClad ); }
 alb = mix( alb, dot( alb, vec3( .3, .59, .11 ) ) * 1.5 * uTint.rgb, uTint.a );
 vec3 E = env / ${E0}, tint = max( vTone, vec3( .0001 ) );
 float eL = dot( E, vec3( .3, .59, .11 ) ), eB = eL < 1. ? pow( eL, .85 ) : 1. + .06 * ( 1. - exp( 1. - eL ) );
@@ -91,6 +93,8 @@ if ( abs( vCol.a - .784 ) < .02 ) outgoingLight = alb * 1.3;`}
 #if defined( USE_FOG ) || defined( SR_TONED )
 outgoingLight = bustOut( outgoingLight );
 #endif
+// 身上的灵甲照过来的光：轮廓一圈同色的边光，往里很快收住，脸和衣服的本色不动；描边本身也被照亮
+if ( uAura.w > .003 ) { ${hull ? 'outgoingLight = mix( outgoingLight, mix( uAura.rgb, vec3( 1. ), .25 ) * 1.25, min( 1., uAura.w * .9 ) * ( 1. - smoothstep( 1.44, 1.5, vOb.y ) ) ); /* 头发上的描边不照亮，免得发丝间一粒粒白点 */' : `float aR = 1. - max( dot( normal, normalize( vViewPosition ) ), 0. ); outgoingLight = mix( outgoingLight, mix( uAura.rgb, vec3( 1. ), .28 ) * 1.05, min( 1., uAura.w ) * smoothstep( .5, .8, aR ) * mix( .72, .36, vHead ) );`} }
 outgoingLight = mix( outgoingLight, uFlash.rgb, uFlash.a ) + uEdge * dE * 2.2;
 #include <opaque_fragment>`);
     if ((s as unknown as { toneMapping: number }).toneMapping === THREE.CustomToneMapping) s.fragmentShader = '#define SR_TONED\n' + s.fragmentShader;

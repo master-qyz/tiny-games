@@ -1,4 +1,4 @@
-/** 非 op 事件：元素反应、伤害数字、预警、捕捉、幻化/真身、出招、标记、表情与生活类 magic。 */
+/** 非 op 事件：元素反应、伤害数字、预警、捕捉、幻化、出招、标记、表情与生活类 magic。 */
 import * as THREE from 'three';
 import { ELEMENTS, type Element } from '../../../shared/types';
 import { getItem, getReaction, getSpecies } from '../../../shared/data';
@@ -116,7 +116,7 @@ function bind(k: Kit, id: number, x0: number, y0: number, z0: number, st: { shak
     for (let i = 0; i < 3; i++) hoop(k, x + s, yc, z, rr * (1.15 - st.n * 0.06 + st.shake * 0.12), 0.055, i < st.n ? GOLD : STEEL, i < st.n ? 1 : 0.35, 0.5 + i * 0.8, sp * (i % 2 ? -1 : 1) + i, RB.core); for (let i = 0; i < 5; i++) { const t = i / 5 * TAU - sp * 0.8; aimUp(t, 0, sin(e.t * 30) * st.shake * 0.4); k.m.draw('xcharm', x + sin(t) * rr * 1.35 + s, yc + sin(e.t * 3 + i * 2) * 0.16, z + cos(t) * rr * 1.35, 0.5, GOLD, 1, 0.4 + st.shake * 0.5); } aimUp(e.t); const R1 = rr * (1.2 + st.shake * 0.08); k.s.draw('sph', SH.hex, x, yc, z, R1, R1, R1, GOLD, 0.45 + st.shake * 0.5, 0, 1); for (let i = 0; i < 3; i++) k.g.draw(S.star4, x + (i - 1) * 0.42, y + h + 0.75, z, i < st.n ? 0.46 + (i === st.n - 1 ? st.shake * 0.3 : 0) : 0.24, i < st.n ? GOLD.s : GREY.s, i < st.n ? 1 : 0.5); }, () => caps.delete(id)).hard = true;
 }
 
-// ───────── 幻化 / 真身 / 出招 ─────────
+// ───────── 幻化 / 出招（变身见 surge.ts） ─────────
 const spEl = (sp?: string | null): Element => (sp && getSpecies(sp)?.element) || 'light';
 export function morph(k: Kit, e: Ev<'morph'>) { const u = k.ent(e.src); if (!u || k.dist(u.x, u.y, u.z) > 60) return; const el = e.sp ? spEl(e.sp) : undefined, c = el ? EC[el] : GREY, h = k.height(e.src), x = u.x, y = u.y, z = u.z, { me } = k.side(e.src), al = me ? 1 : 0.6; if (!e.sp) { k.p.fire(SMOKE, x, y + h * 0.5, z, c, 0.6, 0.7, al); return; } const at = ({ weapon: 0.5, wing: 0.72, relic: 0.85, armor: 0.45 } as Record<string, number>)[e.slot] ?? 0.5; if (e.grand) return debut(k, e, c, el!, at); k.p.fire({ ...INWARD, dir: 'swirl', om: 9, rad: -1.4, r: 1, n: 18 }, x, y + h * 0.2, z, c, 1, 1, al); k.after(0.18, () => { const v = k.ent(e.src) ?? u; k.p.fire(FLASH, v.x, v.y + h * at, v.z, c, 0.9, 1, al); k.p.fire(RINGP, v.x, v.y + h * at, v.z, c, 1.1, 1, al); k.fire(EL[el!].hit, v.x, v.y + h * at, v.z, c, 0.8, 0.8, al); }); k.mark(DT.rune, x, y, z, 1.2, c, 0.8, { a: al * 0.8, p1: 1 }); }
 /** 头一回化形：脚下起阵，光尘回旋收拢，落定时迸开一圈光柱与气浪 */
@@ -125,15 +125,6 @@ function debut(k: Kit, e: Ev<'morph'>, c: Col, el: Element, at: number) {
   k.after(0.3, () => k.add(1.6, (dt, q) => { const v = k.ent(e.src) ?? u; for (let j = 0; j < 2; j++) { k.r.begin(RB.core, 0.85); for (let i = 0; i <= 22; i++) { const s = i / 22, a = s * 7 + j * Math.PI + q * 8, r2 = (1.5 - q * 0.9) * (1 - s * 0.45); k.r.pt(v.x + sin(a) * r2, v.y + s * (h + 0.5) * min(1, q * 2), v.z + cos(a) * r2, 0.07 * (1 - s), c.m.r, c.m.g, c.m.b, al * hump(q, 0.2, 0.6)); } k.r.end(j); } if (q < 0.75) k.p.fire({ ...INWARD, dir: 'swirl', om: 7, rad: -1.6, r: 1, n: 2 }, v.x, v.y + h * 0.3, v.z, c, 1.7, dt * 20, al); }));
   k.after(1.92, () => { const v = k.ent(e.src) ?? u, Y = v.y + h * at; pillar(k, v.x, v.y, v.z, 0.8, 6, c, 0.9, al * 0.8); k.ring(v.x, v.y, v.z, 4, c, 0.75, al); k.ring(v.x, v.y, v.z, 2.4, c, 0.6, al, 0, 0.1); k.p.fire({ ...FLASH, size: [2.2, 2.2] }, v.x, Y, v.z, c, 1, 1, al); k.p.fire(RINGP, v.x, Y, v.z, c, 1.7, 1, al); k.fire(EL[el].burst, v.x, Y, v.z, c, 0.9, 0.9, al); if (me) { k.shake(0.22, v.x, v.z, 12); try { k.ctx.engine.tint(ELEMENT_INFO[el].color, 0.16, 0.6); } catch { /* 预览环境可无 */ } } });
 }
-export function ult(k: Kit, e: Ev<'ult'>) {
-  const u = k.ent(e.src), x = u?.x ?? 0, y = u?.y ?? 0, z = u?.z ?? 0; if (!u || k.dist(x, y, z) > 120) return; const { me, foe } = k.side(e.src); if (!e.sp) { const c = EC[spEl(ulting.get(e.src))]; ulting.delete(e.src); k.p.fire(FEATHERS, x, y + 0.4, z, c, 1, 1); k.p.fire({ ...VAPOR, n: 10 }, x, y + 0.6, z, c, 1, 1); k.ring(x, y, z, 2.6, c, 0.6); return; }
-  ulting.set(e.src, e.sp); const d = getSpecies(e.sp), el = spEl(e.sp), c = EC[el], E = EL[el], al = me || foe ? 1 : 0.75, R0 = 5;
-  k.mark(DT.rune, x, y, z, R0, c, 2.2, { a: al, p1: 0, foe }); k.mark(DT.rune, x, y, z, R0 * 0.55, c, 2, { a: al, p1: 2, p2: -1.6, foe }); k.p.fire({ ...INWARD, n: 34, life: [0.35, 0.6], size: [0.16, 0.34] }, x, y + 1, z, c, 5, 1, al);
-  k.add(2, (dt, q, f) => { const v = k.ent(e.src), px = v?.x ?? x, py = v?.y ?? y, pz = v?.z ?? z, t = f.t; if (t < 0.45) { const s = 2.6 * (1 - t / 0.45); aimUp(t * 9); k.s.draw('sph', SH.void, px, py + 1.1, pz, 0.35 + s * 0.2, 0.35 + s * 0.2, 0.35 + s * 0.2, c, al, 0, 3); } for (let j = 0; j < 3; j++) { k.r.begin(RB.core, 0.85); for (let i = 0; i <= 26; i++) { const s = i / 26, a = s * 9 + j * TAU / 3 + t * 7, hh = s * 7 * min(1, t * 1.6), r2 = 1.7 * (1 - s * 0.72); k.r.pt(px + sin(a) * r2, py + hh, pz + cos(a) * r2, 0.13 * (1 - s), c.m.r, c.m.g, c.m.b, al * hump(q, 0.06, 0.5)); } k.r.end(j); } if (t > 0.4 && t < 1.6) k.fire(E.rise, px, py, pz, c, 1.3, dt * 5, al); });
-  k.after(0.42, () => { const v = k.ent(e.src) ?? u; pillar(k, v.x, v.y, v.z, 1.9, 16, c, 1.1, al, foe); k.ring(v.x, v.y, v.z, R0 * 1.8, c, 0.8, al, foe); k.ring(v.x, v.y, v.z, R0 * 1.2, c, 0.7, al, 0, 0.12); dome(k, v.x, v.y, v.z, R0 * 0.9, c, 0.6, al, foe); k.fire(E.burst, v.x, v.y + 0.7, v.z, c, 1.7, 1.4, al); k.p.fire({ ...FLASH, size: [5, 5] }, v.x, v.y + 1.2, v.z, c, 1, 1, al); k.shake(me ? 0.45 : 0.25, v.x, v.z, 24); });
-  if (me) { try { k.ctx.engine.tint(ELEMENT_INFO[el].color, 0.24, 0.8); } catch { /* 预览环境可无 */ } } if (d) k.text(d.ult.name.startsWith('真身') ? d.ult.name : `真身·${d.ult.name}`, x, y + k.height(e.src) + 1.5, z, { size: me ? 0.105 : 0.075, clear: true, color: new THREE.Color(ELEMENT_INFO[el].color).lerp(WHITE, 0.5), life: 2, rise: 0.08, pop: 2.4 });
-}
-const ulting = new Map<number, string>();
 export function cast(k: Kit, e: Ev<'cast'>) {
   if (e.key === 'attack') { combo.set(e.src, e.i ?? 0); if (combo.size > 300) combo.clear(); if (e.name) toolArc(k, e); return; } const u = k.ent(e.src); if (!u || k.dist(u.x, u.y, u.z) > 60) return; const { me, foe } = k.side(e.src), v = u.v, el: Element = v.k === 'beast' ? spEl(v.sp) : elOf(k, e.src, e.key, me), c = foe ? RED : EC[el], h = k.height(e.src), al = me ? 1 : foe ? 0.9 : 0.5;
   if (e.dur > 0.22) { k.p.fire({ ...INWARD, life: [e.dur * 0.7, e.dur], n: 12 }, u.x, u.y + h * 0.5, u.z, EC[el], max(1.1, h * 0.8), 1, al); k.add(e.dur, (_, q) => { const w = k.ent(e.src); if (w) hoop(k, w.x, w.y + 0.12, w.z, max(0.7, h * 0.6) * (1.7 - q * 0.8), 0.05, c, al * q * 0.9); }); if (v.boss) k.mark(DT.rune, u.x, u.y, u.z, h * 1.1, c, e.dur + 0.2, { a: 0.6, p1: 1, foe }); }
@@ -205,4 +196,4 @@ export const MG: Record<string, Mg> = {
   parry: (k, x, y, z) => parryHit(k, x, y, z), mimic: (k, x, y, z, c) => { dome(k, x, y, z, 1.8, c, 0.5, 1, 0, SH.mirror); k.p.fire(STARF, x, y + 1, z, c, 1.2, 1); },
 };
 export function magic(k: Kit, e: Ev<'magic'>) { if (k.dist(e.x, e.y, e.z) > 90) return; const c = e.el ? EC[e.el] : GOLD; (MG[e.s] ?? RUN)(k, e.x, e.y, e.z, c, e.n ?? 1, e.el); }
-export const resetMagic = () => { caps.clear(); ulting.clear(); combo.clear(); };
+export const resetMagic = () => { caps.clear(); combo.clear(); };

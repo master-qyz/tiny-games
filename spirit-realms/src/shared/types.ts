@@ -22,11 +22,11 @@ export const REALM_IDS: RealmId[] = ['tomb', 'mirage', 'maw'];
 export type Rarity = 1 | 2 | 3 | 4 | 5;
 
 // ───────────────────────── 灵阵（幻化槽位） ─────────────────────────
-/** 四个主动幻化位：兵 / 甲 / 翼 / 器 */
+/** 四个主动幻化位：兵 / 甲 / 遁(wing) / 器 */
 export type ActiveSlot = 'weapon' | 'armor' | 'wing' | 'relic';
 export const ACTIVE_SLOTS: ActiveSlot[] = ['weapon', 'wing', 'relic', 'armor'];
 /**
- * 灵阵是一个环：兵 -r1- 翼 -r2- 器 -r3- 甲 -r4- 兵。
+ * 灵阵是一个环：兵 -r1- 遁 -r2- 器 -r3- 甲 -r4- 兵。
  * 每个纹位(r1..r4)里的灵兽把自己的【灵纹】同时赋予相邻的两个主动幻技。
  */
 export type RuneSlot = 'r1' | 'r2' | 'r3' | 'r4';
@@ -34,13 +34,18 @@ export const RUNE_SLOTS: RuneSlot[] = ['r1', 'r2', 'r3', 'r4'];
 export const RUNE_LINKS: Record<RuneSlot, [ActiveSlot, ActiveSlot]> = {
   r1: ['weapon', 'wing'], r2: ['wing', 'relic'], r3: ['relic', 'armor'], r4: ['armor', 'weapon'],
 };
-/** core=阵眼（真身幻化/终极技） f1,f2=随行出战 */
+/** core=坐骑位（阵中央） f1,f2=随行出战 */
 export type LoadoutSlot = ActiveSlot | RuneSlot | 'core' | 'f1' | 'f2';
 export const LOADOUT_SLOTS: LoadoutSlot[] = ['weapon', 'wing', 'relic', 'armor', 'r1', 'r2', 'r3', 'r4', 'core', 'f1', 'f2'];
 /** 槽位 -> 灵兽 uid */
 export type Loadout = Partial<Record<LoadoutSlot, string>>;
-/** 可以释放的技能键：basic=左键普攻 weapon=右键 armor=Q wing=E relic=R combo=Z(合体技) ult=V(真身幻化) */
+/** 可以释放的技能键：basic=左键普攻 weapon=右键 armor=Q wing=E relic=R combo=Z(合体技) ult=V(变身) */
 export type SkillKey = 'basic' | ActiveSlot | 'combo' | 'ult';
+/** 自己的装备，与灵阵是两套（docs/MORPH.md 第 5 节）：兵、帽、衣、鞋、腕 */
+export type WearSlot = 'hand' | 'head' | 'body' | 'feet' | 'wrist';
+export const WEAR_SLOTS: WearSlot[] = ['hand', 'head', 'body', 'feet', 'wrist'];
+/** 身上穿的，值为物品 id；plain=衣装不显样子，照捏脸的来 */
+export type Wear = Partial<Record<WearSlot, string>> & { plain?: boolean };
 
 // ───────────────────────── 属性 ─────────────────────────
 export type StatKey =
@@ -54,7 +59,7 @@ export type StatKey =
   | 'dmgTaken' | 'dmgDealt' | 'healing'      // 承伤% 造成伤害% 治疗%
   | 'reaction'                               // 元素反应强度%
   | 'companion'                              // 随行灵兽强度%
-  | 'ultGain'
+  | 'ultGain' | 'ultDur'                     // 真气获取% / 变身多几秒
   | `dmg_${Element}` | `res_${Element}`;
 export type StatMods = Partial<Record<StatKey, number>>;
 
@@ -301,13 +306,14 @@ export interface FormDef {
   /** 觉醒：熟练度达到 2/3 阶时附加的修饰（作用于本技能） */
   awaken: [{ desc: string; mods: SkillMod[] }, { desc: string; mods: SkillMod[] }];
 }
+/** 变身时这只灵兽带来的东西（docs/MORPH.md 第 3 节）。持续时间与普攻人人一样，见 constants 的 MORPH */
 export interface UltDef {
-  name: string; desc: string; dur: number;
+  name: string; desc: string;
+  /** 每只主位灵兽各给三成（MORPH.share） */
   stats: StatMods;
-  start: SkillOp[];           // 变身瞬间
-  basic: SkillOp[];           // 变身期间左键
-  basicInterval: number;
-  /** 变身期间其他幻技获得的修饰 */
+  /** 由它领头时的开场一击 */
+  start: SkillOp[];
+  /** 变身期间它自己那一位的幻技获得的修饰；兵位那份另减半加在普攻上 */
   mods?: SkillMod[];
 }
 
@@ -409,7 +415,8 @@ export interface CompiledLoadout {
   basic: { type: WeaponType; element: Element; combo: { ops: SkillOp[]; dur: number; anim: CastAnim }[]; atk: number; procs: Proc[] };
   skills: Partial<Record<ActiveSlot, CompiledSkill>>;
   combo?: CompiledSkill;
-  ult?: { def: UltDef; species: string; atk: number; spi: number };
+  /** 变身：四主位灵兽不足两只时没有。lead=放开场一击的那只，slot=它在哪一位；stats 是各位已乘三成后的总和；dur 是底数，另加面板上的 ultDur */
+  ult?: { lead: string; slot: ActiveSlot; name: string; desc: string; start: SkillOp[]; atk: number; spi: number; dur: number; stats: StatMods };
   resonances: { id: string; name: string; desc: string; tier?: number }[];
   stats: StatMods;
   procs: Proc[];              // 被动触发器
@@ -426,13 +433,14 @@ export interface ReactionDef {
 }
 
 // ───────────────────────── 物品 / 配方 ─────────────────────────
-export type ItemCat = 'mat' | 'food' | 'seed' | 'tool' | 'talisman' | 'potion' | 'fert' | 'feed' | 'seal' | 'key' | 'loot' | 'special';
+export type ItemCat = 'mat' | 'food' | 'seed' | 'tool' | 'talisman' | 'potion' | 'fert' | 'feed' | 'seal' | 'key' | 'loot' | 'special' | 'wear';
 /** 程序化图标外形（客户端用 canvas 绘制） */
 export type IconShape =
   | 'log' | 'stone' | 'ore' | 'bar' | 'crystal' | 'gem' | 'leaf' | 'fiber' | 'berry' | 'fruit' | 'grain' | 'root' | 'flower' | 'mushroom' | 'seed' | 'herb'
   | 'meat' | 'fish' | 'egg' | 'milk' | 'honey' | 'wool' | 'silk' | 'hide' | 'bone' | 'feather' | 'shell' | 'pearl' | 'coral' | 'tooth' | 'claw'
   | 'bowl' | 'plate' | 'bread' | 'skewer' | 'soup' | 'cake' | 'drink' | 'bottle' | 'pill' | 'powder' | 'sack' | 'talisman' | 'scroll' | 'book' | 'key' | 'coin' | 'jade' | 'seal' | 'core' | 'orb'
-  | 'gear' | 'circuit' | 'cell' | 'plank' | 'brick' | 'cloth' | 'rope' | 'lantern' | 'axe' | 'pick' | 'hoe' | 'can' | 'sickle' | 'hammer' | 'rod' | 'mask' | 'sword' | 'relic' | 'heart' | 'eye' | 'star' | 'dust';
+  | 'gear' | 'circuit' | 'cell' | 'plank' | 'brick' | 'cloth' | 'rope' | 'lantern' | 'axe' | 'pick' | 'hoe' | 'can' | 'sickle' | 'hammer' | 'rod' | 'mask' | 'sword' | 'relic' | 'heart' | 'eye' | 'star' | 'dust'
+  | `arm_${WeaponType}` | 'hat' | 'coat' | 'boot' | 'cuff';   // 自己的装备：十六种兵器与四件衣装
 export interface ItemDef {
   id: string; name: string; desc: string; cat: ItemCat; rarity: Rarity;
   stack: number; value: number;                 // value=灵玉售价
@@ -446,12 +454,14 @@ export interface ItemDef {
   seal?: { species: string };                   // 灵纹刻印
   learn?: { insight?: number; xp?: number };    // use='learn'：研读后获得悟性/经验
   use?: 'eat' | 'plant' | 'throw' | 'tool' | 'seal' | 'fert' | 'learn' | 'revive' | 'heal' | 'recall';
+  /** 穿戴品：tier 0~8 见 docs/MORPH.md 第 5 节；flat 为面板点数，stats 为百分比与特色；weapon 只有兵器有 */
+  wear?: { slot: WearSlot; tier: number; lv: number; flat?: { hp?: number; atk?: number; def?: number; spi?: number }; stats?: StatMods; weapon?: WeaponType };
 }
 export interface ItemStack { id: string; n: number; q?: Rarity }   // q=作物/料理品质
 export interface RecipeDef {
   id: string; out: { id: string; n: number }; in: { id: string; n: number }[];
   station: 'hand' | string;                     // 'hand' 或 StationKind
-  time: number; tech?: string; cat: 'basic' | 'material' | 'tool' | 'food' | 'potion' | 'talisman' | 'farm' | 'special';
+  time: number; tech?: string; cat: 'basic' | 'material' | 'tool' | 'food' | 'potion' | 'talisman' | 'farm' | 'special' | 'wear';
 }
 export type StationKind = 'workbench' | 'furnace' | 'cookpot' | 'alchemy' | 'loom' | 'forge' | 'assembler' | 'research';
 
@@ -510,7 +520,9 @@ export type QuestGoal =
   | { t: 'reaction'; id?: string; n: number } | { t: 'harvest'; crop?: string; n: number }
   | { t: 'breed'; n: number } | { t: 'station'; n: number }  // station=驻守灵枢柱
   | { t: 'tech'; id: string } | { t: 'visit'; world: WorldId } | { t: 'extract'; realm?: RealmId; tier?: number; n: number }
-  | { t: 'talk'; npc: string } | { t: 'resonance'; id?: string; n: number } | { t: 'codex'; n: number } | { t: 'level'; lv: number };
+  | { t: 'talk'; npc: string } | { t: 'resonance'; id?: string; n: number } | { t: 'codex'; n: number } | { t: 'level'; lv: number }
+  | { t: 'wear'; slot: WearSlot; /** 至少第几代；不写则穿着就算 */ tier?: number }                // 那一处穿戴着装备（hand=手里拿着自己的兵器）
+  | { t: 'ride'; n: number };                    // 骑上坐骑的次数
 export interface QuestDef {
   id: string; name: string; chapter: 'main' | 'side' | 'world'; desc: string; npc?: string;
   goals: { g: QuestGoal; text: string }[];
@@ -603,6 +615,8 @@ export interface PlayerSave {
   /** 做过的工具，数值为最高阶位 1~3：永久生效，不占行囊（见 shared/kit.ts） */
   kit?: { axe?: number; pick?: number; sickle?: number; hoe?: number; can?: number };
   marks?: Record<string, number>;                     // 进度标记（任务回溯/图鉴首次，不同步）
+  /** 身上穿的自己的装备 */
+  wear?: Wear; /** 每套阵谱各记各的兵器种类：切过来时行囊里有同种的就换上最好的那把 */ arms?: (WeaponType | null)[];
   /** 代为收着、等行囊腾出格子就送到的东西（老屋退料），不同步 */
   owed?: ItemStack[];
 }

@@ -25,18 +25,21 @@
 | setLook | look | 仅更改自己的外观。每秒至多一次，按 cleanLook 校验后保存，通过 self.profile、ents 和 party 同步 |
 | ping | t | 立即回 `pong{t}` |
 | move | x y z rot a seq | 预测位置上报；越界或过快回 `move{why:'correct'}` |
-| attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult |
+| attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult（变身：四主位至少两只灵兽且真气满；动作没做完时再发一次只当更新瞄准） |
+| ride | on | 骑上或下来，骑的是当前阵谱 core 位那只。骑不成时回 toast 说原因（`rideWhy`，与客户端同一个函数）。骑着时发 attack cast dodge tool interact build demolish way travel reviveAlly realm，或 useItem 契符、种子、肥料，服务器先让人下来再办那件事，不必另发 ride（名单是 `shared/ride.ts` 的 `dismounts`）。出招或闪避做不成时（真气、灵力、体力不够，冷却中，被沉默）只回提示，人不下来；客户端先用同一个 `shortOf` 查一遍，明知不成就不发 |
 | dodge | rot | 位移由 `impulse dash` 下发 |
 | interact | id act? arg? | 见第 3 节。对资源点：身上有对应工具就等于挥一下，没有才徒手 |
 | useItem | slot aim | 按物品 `use` 处理；秘境中 slot 指灵囊格。契符（throw）带 `aim.target` 时一路追随、只认它、到点必中；它已倒下、正在结契、自己上一张还在途，或离得太远（射程 24 米，另容 2.5 米的画面延迟）时不掷也不扣；冷却（0.45 秒）里按下的最后一次会在冷却到时补掷 |
 | tool | item aim | 挥一下工具。`item` 只用来认是哪一种（`axe1`、`axe` 都行），用哪一阶以存档 `kit` 为准，没有就不理会；`aim.target` 可点名资源点或地块。会让 `EntView.hold` = 身上那件，停手约 1 秒（`HOLSTER`）或一出招就换回兵器；同时广播 `cast{key:'attack', name:工具 id}` |
 | inv | op a b? n? | move（异物交换、同物合并）split（b 缺省找空格，n 缺省一半）drop sort trash |
+| wear | slot from\|null | 自己的装备。`from`=行囊第几格：穿到 `slot`（hand head body feet wrist），换下的放回那一格；null=脱下，进行囊空格，满了就拒绝。等级不够、放错地方、倒地、身在秘境都不受理并说明。换兵器会改 `loadout.compiled.basic`，当前阵谱随之记住这一种（`profile.arms`）。对行囊里的装备发 `useItem` 等于穿上 |
+| wearLook | plain | true=别人看我按捏脸的来，不显示四件衣装（兵器照样露着），属性不变 |
 | hot | i item\|null | 快捷栏存**物品 id**；该物已在别格则两格互换。工具不能放 |
-| chest | id op slot? n? keep? | put take putAll（跳过快捷栏物品；带 keep 时改为跳过其中的 id，触屏随手键用）takeAll stack（只存箱中已有的种类） |
+| chest | id op slot? n? keep? | put take putAll（跳过快捷栏物品；带 keep 时改为跳过其中的 id，触屏随手键用。穿在身上的不在行囊里，碰不到）takeAll stack（只存箱中已有的种类） |
 | craft | recipe n station? | n 1~99。非手工配方不填 station 时取 7m 内最近的同类工坊。材料会从 就近箱子 一并扣除。工具已有同阶或更高的不受理，做好直接记进 `profile.kit` |
 | build / demolish | bld x y z rot(0~3) / id | |
 | loadout | slot uid\|null | 阵中已有者视为换位。战斗中有 8 秒换阵冷却；秘境中不能换入新灵兽 |
-| preset | i(0~2) | 切换阵谱 |
+| preset | i(0~2) | 切换阵谱。这套阵谱记住的兵器种类若在行囊里，自动换上等级够用的最好一把，原来那把回到那一格；秘境里不换 |
 | combo | id | 多个羁绊同时成立时选定 Z 键合体技。候选：`availableCombos(beasts, preset)`（shared/morph/compile.ts） |
 | beast | op uid arg? | rename(arg 名) release feed(arg 物品 id，可省) pet seal(arg 灵纹印 id) heal(arg 灵愈膏 id，可省) |
 | station | bld uid\|null | 驻守或召回：灵枢柱、纹柱、牧场 |
@@ -123,6 +126,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 
 **其他实体**
 - plot：`def`=作物 id（无=空地），data `{g 长势0..1, w 水分0..1, q 品质, bed?}`。按外观分档同步（长势 1/25、水分 1/5、品质 0.5 为一档），档内的细微变化不下发。
+- player：`ult`=变身中（值为放开场一击的灵兽，领头的换了会跟着变），`ride`=骑着的灵兽 species，`rideShiny`=异色。`ride` 在上马那 0.5 秒开头就有。骑着时人的 `y` **已含** `rideOf(ride).hover`（飞与浮离地约半米），画的时候别再加。
 - drop：`item n q`。node：`def hpp scale`。npc：`def`。
 - chest：`def`=容器 id，`el`=封印元素（同元素幻技可击破），data `{open, sr 已搜格数}`。
 - beast：`sp scale owner? boss? phase? shiny? mut?`，data `{mode, tame?, uid?, rare?, pity?, bond?}`（后三项供界面算准成功率：rare 精英，pity 臣服后已失败次数，bond 身上的结契加成；公式见 formulas.ts 的 bondOdds）；mode：wild boss follow ranch summon；`uid` 对应主人 `beasts` 分区。
@@ -134,11 +138,13 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 - extract：`def`=open/timed/tribute，`r`=4，data `{name, state: open|locked|timed, note, prog 0..1}`，每秒刷新。
 
 ## 5. 其他消息
-- `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。`downed` 是倒地剩余秒数，同时带 `fell` 的是坠入云海：没人能救，`downed` 走完或发 `respawn` 就在床或星门醒来。`way {name,left,total}` 是传送石的引导进度。
+- `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。`downed` 是倒地剩余秒数，同时带 `fell` 的是坠入云海：没人能救，`downed` 走完或发 `respawn` 就在床或星门醒来。`way {name,left,total}` 是传送石的引导进度。`ult` 真气 0~100，`ultLeft` 变身剩余秒数；`thrown` 从坐骑上摔下来后还要几秒才能再骑，没有即无限制。
 - `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
 - `self.sheet`：角色界面用的此刻面板。`stats` 同 `loadout.stats`，但状态、料理、光环一变就更新（`loadout` 只在换阵时发）；`temp` 逐条列出临时加成 `TempGain{ k:'food'|'potion'|'buff'|'aura'|'status', n, s, lock? }`，状态的 `n` 是 StatusId，`lock` 表示被定住。只续时长不重发，剩余时间看 `snap.v.buffs`。
 - `self.ways {world, lit}`：所在世界亮着的传送石（poi id），全房间共享；进世界时与每次有新的点亮时下发。秘境里 `lit` 为空。
 - `self.profile.kit`：五件工具的阶位（axe/pick/sickle/hoe/can → 1~3），可缺，缺即未制作。
+- `self.profile.wear`：身上的装备 `{hand? head? body? feet? wrist?（物品 id） plain?}`；`profile.arms`：各阵谱记住的兵器种类，null=没记过。穿着的不在 `bag` 里。能不能穿、比身上那件差多少、逐件给了多少、刃由谁化，用 `shared/wear.ts` 的 `wearBlock` `wearables` `wearDiff` `describeWear` `wearGains` `bladeInfo`。
+- 单位视图的 `gear.wear`：别人看得见的装备，同样是物品 id；开着“照捏脸的来”时只有 `hand` 与 `plain:true`。
 - `RealmHud.squads` 顺序：己方、敌对玩家、夺宝者。`beasts` 与 `caught` 同序。`extracting` 仅引导期间存在。
 - `realmEnd`：结算。`lost` 为遗落物，`reason` 仅失败时有。断线期间判负的，会在上线时补发一次。
 - `party`：每秒一次，含自己。身处秘境且与你不同队者 `world:'realm'`、坐标为 0。 入队和换装时额外下发成员的 `look`，其余刷新沿用同一 pid 最近的外观。
@@ -161,6 +167,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 | parry | 弹反成功 |
 | search reveal reveal_rare reveal_epic mimic | 开始搜索；搜出 普通 / 3 阶 / 4 阶以上；宝匣怪现形 |
 | extract_start realm_shrink realm_collapse dream_tide | 开始撤离；缩圈；崩塌；海市梦潮。`dream_tide` 与缩圈/崩塌**不带坐标**，按界面音效播放 |
+| ult_ready | 真气攒满，只发给本人；不带坐标，按界面音效播放 |
 | blast thunder rockfall | 环境爆炸、落雷、落石。同名标签也在对应 `op nova` 的 `p.env`，之前必有 src=0 的 `tele` 预警 |
 
 ### magic（`{f:'magic', s, x, y, z, el?, n?}`）

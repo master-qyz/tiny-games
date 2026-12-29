@@ -230,6 +230,13 @@ describe('人物模块', () => {
     expect(t.getY(j) * 4).toBeCloseTo(c.g, 4); expect(t.getZ(j) * 4).toBeCloseTo(c.b, 4);
     g.free();
   });
+  it('关闭角色舞台时释放立绘几何，主画面同款仍可用', () => {
+    const a = defaultAvatar, p = parts(a), world = takeAvatar(p, a), stage = takeAvatar(p, a, [], true);
+    let freed = 0, lost = 0;
+    stage.main.addEventListener('dispose', () => freed++); world.main.addEventListener('dispose', () => lost++);
+    stage.free(); expect(freed).toBe(1); expect(lost).toBe(0); expect(world.main.index!.count).toBeGreaterThan(0);
+    world.free(); expect(lost).toBe(1);
+  });
   it('同款共享、独占只更新颜色，异色也能复用位置', () => {
     const a = defaultAvatar, p = parts(a), g = takeAvatar(p, a), other = takeAvatar(p, a);
     expect(g.main).toBe(other.main); other.free();

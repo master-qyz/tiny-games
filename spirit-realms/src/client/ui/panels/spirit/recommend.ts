@@ -2,10 +2,12 @@
 import type { ActiveSlot, BeastInst, CompiledSkill, Loadout, LoadoutSlot, SkillMod, SpeciesDef, StatKey, StatMods, WorldFx } from '../../../../shared/types';
 import { ACTIVE_SLOTS, RUNE_LINKS, RUNE_SLOTS } from '../../../../shared/types';
 import { getSpecies } from '../../../../shared/data';
+import { GAIT_NAME, paceText, rideOf } from '../../../../shared/ride';
 import { SLOT_INFO } from '../../../../shared/data/elements';
 import { compileSkillPreview, matchResonances, runeModsOf, WORLD_NAME } from '../../../../shared/morph/compile';
 import { factsOf, unfit } from './calc';
 
+const rideLine = (sp: string) => { const r = rideOf(sp); return `走法「${GAIT_NAME[r.gait]}」，${paceText(r.speed)}${r.hover ? '，能掠过水面' : ''}${r.glide ? '，还能滑翔' : ''}。`; };
 export type Mode = 'war' | 'farm';
 export interface Advice { mode: Mode; lo: Loadout; why: { slot?: LoadoutSlot; title: string; text: string }[]; res: string[]; combo?: string }
 const FARM: Partial<Record<keyof WorldFx, number>> = { water: 5, grow: 0.12, reap: 0.9, till: 1, chop: 0.55, mine: 0.55, gust: 0.35, mend: 0.1, light: 0.15, heat: 0.12, charge: 0.1, lure: 0.2, reveal: 0.1 };
@@ -28,7 +30,8 @@ export async function advise(mode: Mode, beasts: BeastInst[], slots: LoadoutSlot
   const inUse = new Set(Object.values(keep)), pool = beasts.filter(b => !unfit(b) && getSpecies(b.sp) && (!realm || inUse.has(b.uid))).sort((a, b) => b.lv + getSpecies(b.sp)!.rarity * 4 - a.lv - getSpecies(a.sp)!.rarity * 4).slice(0, 44), D = new Map(pool.map(b => [b.uid, getSpecies(b.sp)!])), by = new Map(pool.map(b => [b.uid, b]));
   const act = ACTIVE_SLOTS.filter(s => slots.includes(s)), T = new Map<string, Val>(), key = (u: string, s: string) => u + '|' + s, others = slots.filter(s => !act.includes(s as ActiveSlot)); let n = 0;
   for (const b of pool) { for (const s of act) { const v = skillVal(compileSkillPreview(b, s, [], lv), mode, s); v.v += statScore(D.get(b.uid)!.forms[s].stats, mode) * 2 + (mode === 'war' && D.get(b.uid)!.signature === s ? 0.45 : 0); T.set(key(b.uid, s), v); } if (++n % 6 === 0) await rest(); }
-  const minor = (b: BeastInst, s: LoadoutSlot) => { const d = D.get(b.uid)!, q = b.lv * 0.02; if (s === 'core') return q + d.rarity * 0.35 + statScore(d.ult.stats, mode); if (s === 'f1' || s === 'f2') return q + (d.companion.role === (mode === 'war' ? 'assault' : 'gather') ? 0.6 : d.companion.role === 'support' ? 0.3 : 0) + statScore(d.companion.aura, mode) * 2 + d.rarity * 0.08; return 0; };
+  // 坐骑看脚力：陆上快慢、能不能掠水滑翔；变身的属性在这一位不作数
+  const minor = (b: BeastInst, s: LoadoutSlot) => { const d = D.get(b.uid)!, q = b.lv * 0.02; if (s === 'core') { const r = rideOf(d.id); return q + d.rarity * 0.1 + (r.speed - 1) * 2.2 + (r.hover ? 0.3 : 0) + (r.glide ? 0.3 : 0); } if (s === 'f1' || s === 'f2') return q + (d.companion.role === (mode === 'war' ? 'assault' : 'gather') ? 0.6 : d.companion.role === 'support' ? 0.3 : 0) + statScore(d.companion.aura, mode) * 2 + d.rarity * 0.08; return 0; };
   // 纹位收益：以当前主位为底，逐只试算
   const runeGain = new Map<string, number>(); let mains: Loadout = {};
   const score = (lo: Loadout): number => {
@@ -54,7 +57,7 @@ export async function advise(mode: Mode, beasts: BeastInst[], slots: LoadoutSlot
     why.push({ slot: s, title: `${SLOT_INFO[s].name}位 · ${nm(u)}`, text: `${d.forms[s].skill.name}：${t.replace(/^，/, '')}` }); }
   for (const r of runeSlots) { const u = lo[r]; if (!u) continue; const d = D.get(u)!, [a, b] = RUNE_LINKS[r], m = mods.get(u) ?? runeModsOf(by.get(u)!), bits = [a, b].flatMap(s => { const h = lo[s]; if (!h) return []; const x = factsOf(T.get(key(h, s))!.sk), y = factsOf(compileSkillPreview(by.get(h)!, s, [m], lv)), sk = D.get(h)!.forms[s].skill.name; if (mode === 'farm') { const k = (Object.keys(y.world) as (keyof WorldFx)[]).map(w => [w, (y.world[w]! - (x.world[w] ?? 0)) * (FARM[w] ?? 0)] as const).sort((p, q) => q[1] - p[1])[0]; return k && k[1] > 0.05 ? [`${sk}${WORLD_NAME[k[0]]} +${Math.round((y.world[k[0]]! / Math.max(0.01, x.world[k[0]] ?? 0) - 1) * 100) > 900 ? '新增' : Math.round((y.world[k[0]]! / Math.max(0.01, x.world[k[0]] ?? 0) - 1) * 100) + '%'}`] : []; } const p = Math.round((y.mul / Math.max(0.01, x.mul) - 1) * 100); return p >= 5 && p < 900 ? [`${sk}总倍率 +${p}%`] : y.hits > x.hits ? [`${sk}命中 ${x.hits}→${y.hits}`] : []; });
     why.push({ slot: r, title: `纹位 · ${nm(u)}`, text: `灵纹「${d.rune.name}」${bits.length ? '令' + bits.join('，') + '。' : '：' + d.rune.desc.split(/[；。]/)[0] + '。'}`.replace(/\+新增/g, '新增') }); }
-  if (lo.core) why.push({ slot: 'core', title: `阵眼 · ${nm(lo.core)}`, text: `${D.get(lo.core)!.ult.name}，持续 ${D.get(lo.core)!.ult.dur} 秒。` });
+  if (lo.core) why.push({ slot: 'core', title: `坐骑 · ${nm(lo.core)}`, text: rideLine(D.get(lo.core)!.id) });
   for (const s of ['f1', 'f2'] as const) if (lo[s]) why.push({ slot: s, title: `随行 · ${nm(lo[s]!)}`, text: D.get(lo[s]!)!.companion.desc });
   const hit = matchResonances(Object.values(lo).map(u => D.get(u!)!)); return { mode, lo, why, res: hit.map(r => r.def.id), combo: hit.find(r => r.def.combo)?.def.combo!.name };
 }

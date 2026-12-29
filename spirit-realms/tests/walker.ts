@@ -2,6 +2,7 @@
 import type { boot } from './helpers';
 import { Body, type Intent } from '../src/client/input/body';
 import type { Terrain } from '../src/shared/terrain';
+import { rideOf } from '../src/shared/ride';
 import type { SMsg } from '../src/shared/protocol';
 
 export const still = (): Intent => ({ mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true });
@@ -15,7 +16,7 @@ export class Walker {
   /** 推进若干秒；every 每个服务器 tick 之后调用，返回 true 提前结束 */
   run(sec: number, every?: () => boolean | void) {
     for (let k = 0; k < Math.round(sec * 20); k++) {
-      this.it.feather = this.p.statuses.some(s => s.id === 'feather'); this.it.dead = this.p.downed !== undefined; this.b.update(0.05, this.it);
+      this.it.feather = this.p.statuses.some(s => s.id === 'feather'); this.it.dead = this.p.downed !== undefined; const r = this.p.ride; this.it.ride = r && this.g.game.save.played >= r.at ? rideOf(r.sp) : undefined; this.b.update(0.05, this.it);
       this.g.cmd({ c: 'move', x: this.b.x, y: this.b.y, z: this.b.z, rot: this.b.rot, a: this.b.anim, seq: ++this.seq }, this.i); this.g.game.tick();
       for (const m of this.g.conns[this.i].msgs) { this.msgs.push(m); if (m.m === 'impulse') this.b.impulse(m.kind, m.x, m.y, m.z, m.time, m.glide, m.hop); else if (m.m === 'move') this.b.set(m.x, m.y, m.z, m.why !== 'tp'); } this.g.conns[this.i].clear(); if (every?.()) return;
     }

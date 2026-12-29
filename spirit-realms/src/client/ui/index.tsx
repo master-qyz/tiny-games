@@ -7,7 +7,7 @@ import type { RiftData } from '../../shared/protocol';
 import './frame.css';
 import { FullGuide, installFull } from './full';
 import { cancelAsk, ConfirmLayer, Dots, hideTip, Rays, TipLayer } from './kit';
-import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, savePrefs, sweep, titleView, toast, ui as prefs, veil, vh, vw, type Route } from './local';
+import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, sweep, titleView, toast, veil, vh, vw, type Route } from './local';
 import { flushFog } from './hud/mapdata';
 import { installAutoHot } from './hud/autohot';
 import { installUnlock } from './hud/unlock';
@@ -84,7 +84,6 @@ export function createUi(app: App, root: HTMLElement): UiApi {
     }
     if (chatOpen.peek()) return false; if (r?.id === 'death') return false;
     if (code === 'Enter' || code === 'NumpadEnter') { if (r) return false; chatOpen.value = true; return true; }
-    if (code === 'KeyH') { if (r) return false; prefs.coach.value = !prefs.coach.value; savePrefs(); return true; }
     if (code === 'KeyY') { if (r) return false; markAim(app); return true; } if (code === 'KeyU') { if (r) return false; emoteOpen.value = !emoteOpen.value; return true; }
     const p = KEYS[code]; if (!p) return r?.id === 'dialog' || r?.id === 'realmEnd' ? false : !!r && code === 'KeyF' ? (api.close(), true) : false; if (r?.id === p) api.close(); else api.open(p); return true;
   }

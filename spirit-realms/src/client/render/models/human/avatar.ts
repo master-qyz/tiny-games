@@ -1,12 +1,15 @@
 import * as THREE from 'three';
-import { cleanAvatar, morphs, type Avatar, type AvatarColors } from '../../../../shared/avatar';
+import { cleanAvatar, morphs, slots, type Avatar, type AvatarColors, type SlotKey } from '../../../../shared/avatar';
 import type { MatU } from '../gear/mat';
 import { apose } from './avatar-index';
 import { drawFace, type FaceSpec } from './avatar-face';
 import type { AvatarAssets, Part, Zone } from './avatar-load';
+import type { Dressed } from './garb';
 import { avatarMat } from './avatar-mat';
 import { bustInk, hairRamp } from './bust';
 import { FACE, faceOffset, type Face } from './face';
+import { press } from './hats';
+import type { HatKind } from './hat-kinds';
 import { CHEST_Y, FIG, V2_BONES, type Skel } from './rig';
 
 // 外张的手脚连同袖口、手指都用导出时的世界矩阵，避免重算角度引入误差。
@@ -35,9 +38,11 @@ function portrait(a: Avatar, parts: Part[]) {
 
 interface Shape {
   attributes: Record<string, THREE.BufferAttribute>; full: THREE.BufferAttribute; low: THREE.BufferAttribute;
-  palette: Zone[]; zones: Uint16Array; refs: number;
+  palette: Zone[]; /** 每个色区属于哪个部件(单件染色用) */ of: string[]; zones: Uint16Array; refs: number;
 }
-export interface Merged { main: THREE.BufferGeometry; low: THREE.BufferGeometry; refs: number; dye(k: AvatarColors): Merged; free(): void }
+type Dye = NonNullable<Dressed['d']>;
+const KEY = Object.fromEntries(Object.entries(slots).map(([k, v]) => [v, k])) as Record<string, SlotKey>;
+export interface Merged { main: THREE.BufferGeometry; low: THREE.BufferGeometry; refs: number; dye(k: AvatarColors, d?: Dye): Merged; free(): void }
 const shapes = new Map<string, Shape>(), looks = new Map<string, Merged>();
 /** 手部校准：导出的手外旋了约 48 度，拇指朝外、弯指时四指横着散开。绕前臂中线转回拇指朝前、掌心贴腿，腕部渐进；四指同时并拢 */
 const ARMS = (['L', 'R'] as const).map(n => {
@@ -70,7 +75,7 @@ function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape 
     return off;
   });
   const n = worn.reduce((s, p) => s + p.zone.length, 0), pos = new Float32Array(3 * n), nor = new Int16Array(3 * n), uv = new Uint16Array(2 * n), fx = new Uint8Array(3 * n), joints = new Uint8Array(4 * n), weights = new Uint8Array(4 * n);
-  const full: number[] = [], low: number[] = [], palette: Zone[] = [], zones = new Uint16Array(n);
+  const full: number[] = [], low: number[] = [], palette: Zone[] = [], of: string[] = [], zones = new Uint16Array(n);
   let start = 0, waist = 0;
   const low0 = worn.find(p => p.info.slot === 'bottom'), coat = worn.find(p => p.info.slot === 'top')?.info.id.slice(-1);
   if (low0) { const v = low0.alt && low0.info.body !== a.b ? low0.alt : low0.pos; for (let i = 1; i < v.length; i += 3) waist = Math.max(waist, v[i]); }
@@ -96,14 +101,15 @@ function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape 
     if (info.slot === 'cape' && coat && coat !== info.id.slice(-1)) for (let i = 0; i < p.sub.length; i++) {   // 披肩罩在别套上衣外面时放宽一圈，盘扣、袖山不顶穿
       const j = (start + i) * 3, r = Math.hypot(pos[j], pos[j + 2]) || 1; pos[j] *= 1 + .011 / r; pos[j + 1] += .006; pos[j + 2] *= 1 + .014 / r;
     }
-    const base = palette.length, head = info.slot === 'head', hood = info.slot === 'hair' && flags.has('hood');
-    palette.push(...info.zones);
+    const base = palette.length, head = info.slot === 'head', hood = info.slot === 'hair' && flags.has('hood'), hat = info.slot === 'hair' ? hide.find(h => h.startsWith('hat:'))?.slice(4) as HatKind | undefined : undefined;
+    palette.push(...info.zones); while (of.length < palette.length) of.push(info.slot);
     const suit = under && info.slot === 'body' ? palette.push({ name: 'under', hex: under, dye: null }) - 1 : -1;
     const extend = info.regions?.map(r => /^(uarm|farm|thigh|shin|foot)/.test(r)), leg = bare ? info.regions?.map(r => /^thigh/.test(r)) : undefined, flesh = base + info.zones.findIndex(z => z.name === 'skin');
     for (let i = 0; i < p.zone.length; i++) {
       const v = start + i, z = info.zones[p.zone[i]];
       zones[v] = suit >= 0 && (z.name === 'suit' || region && extend?.[region[i]]) ? suit : region && leg?.[region[i]] ? flesh : base + p.zone[i];
       fx[v * 3] = z.glow ? 200 : p.shade[i];   /* 200 = 自发光 */ fx[v * 3 + 1] = p.ink[i]; fx[v * 3 + 2] = +head;
+      if (hat) { const j = v * 3, q = press(hat, [pos[j], pos[j + 1], pos[j + 2]]); if (Math.abs(q[0] - pos[j]) + Math.abs(q[1] - pos[j + 1]) + Math.abs(q[2] - pos[j + 2]) > .004) fx[j + 1] = 0; pos.set(q, j); }
       if (hood) {
         const j = v * 3, x = pos[j], y = pos[j + 1] - 1.578, z = pos[j + 2] + .016;
         const l = Math.hypot(x / .125, Math.max(y, 0) / .151, z / .14), r = z > Math.abs(x) && y < .08 ? 1.15 : 1;
@@ -134,12 +140,14 @@ function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape 
     shade.setXYZ(i, Math.min(1, c.r / 4), Math.min(1, c.g / 4), Math.min(1, c.b / 4));
   }
   const index = (v: number[]) => new THREE.BufferAttribute(n > 65535 ? new Uint32Array(v) : new Uint16Array(v), 1);
-  return { attributes, full: index(full), low: index(low), palette, zones, refs: 0 };
+  return { attributes, full: index(full), low: index(low), palette, of, zones, refs: 0 };
 }
 
-function paint(s: Shape, attr: THREE.BufferAttribute, k: AvatarColors) {
+const DYE = { main: 0, sub: 1, trim: 2 } as const;
+function paint(s: Shape, attr: THREE.BufferAttribute, k: AvatarColors, d?: Dye) {
   const hi = k.hair && hairRamp(k.hair)[3], skin = k.skin || s.palette.find(z => z.name === 'skin' && z.shadeHex)?.hex || s.palette.findLast(z => z.name === 'skin')?.hex;
-  const palette = s.palette.map(z => {
+  const palette = s.palette.map((z, i) => {
+    const own = z.dye && d?.[KEY[s.of[i]]]; if (own) return new THREE.Color(own[DYE[z.dye!]]);
     const name = z.tint ?? z.name;
     if (hi && (name === 'hairHi' || name === 'hi')) return hi;
     const c = name === 'hair' ? k.hair : name === 'hairTip' || name === 'tip' ? k.tip : name === 'skin' ? skin : z.dye && k[z.dye];
@@ -148,9 +156,10 @@ function paint(s: Shape, attr: THREE.BufferAttribute, k: AvatarColors) {
   for (let i = 0; i < s.zones.length; i++) { const c = palette[s.zones[i]]; attr.setXYZ(i, c.r, c.g, c.b); }
   attr.needsUpdate = true;
 }
-export function takeAvatar(parts: Part[], a: Avatar, hide: string[] = []): Merged {
-  const key = JSON.stringify([parts.map(p => p.info.id), a.b, morphs.map(k => a.f[k]), [...hide].sort()]);
-  let id = key + JSON.stringify(a.k);
+export function takeAvatar(parts: Part[], a: Dressed, hide: string[] = [], stage = false): Merged {
+  // 舞台和主画面各有 WebGL 上下文，跨画布共用会让立绘关掉后仍占着显存。
+  const key = JSON.stringify([stage, parts.map(p => p.info.id), a.b, morphs.map(k => a.f[k]), [...hide].sort()]);
+  let id = key + JSON.stringify([a.k, a.d]);
   const hit = looks.get(id); if (hit) { hit.refs++; return hit; }
   let s = shapes.get(key);
   if (!s) { s = merge(parts, a, hide, hide.find(h => h.startsWith('under:'))?.slice(6)); shapes.set(key, s); }
@@ -162,11 +171,11 @@ export function takeAvatar(parts: Part[], a: Avatar, hide: string[] = []): Merge
     return g;
   };
   const m: Merged = { main: geo(s.full), low: geo(s.low), refs: 1,
-    dye(k) {
-      const next = key + JSON.stringify(k); if (id === next) return m;
+    dye(k, d) {
+      const next = key + JSON.stringify([k, d]); if (id === next) return m;
       // 共用时只分离颜色，若有人已经穿着目标色就直接换引用。
-      if (m.refs > 1 || looks.has(next)) { const g = takeAvatar(parts, { ...a, k }, hide); m.free(); return g; }
-      looks.delete(id); id = next; paint(s, col, k); looks.set(id, m); return m;
+      if (m.refs > 1 || looks.has(next)) { const g = takeAvatar(parts, { ...a, k, d }, hide, stage); m.free(); return g; }
+      looks.delete(id); id = next; paint(s, col, k, d); looks.set(id, m); return m;
     },
     free() {
       if (--m.refs) return;
@@ -179,7 +188,7 @@ export function takeAvatar(parts: Part[], a: Avatar, hide: string[] = []): Merge
       }
     },
   };
-  paint(s, col, a.k); looks.set(id, m); return m;
+  paint(s, col, a.k, a.d); looks.set(id, m); return m;
 }
 
 export class AvatarModel {
@@ -191,10 +200,10 @@ export class AvatarModel {
   private ft: ReturnType<typeof portrait>;
   private far = false;
   private hide: string[] = [];
-  constructor(private assets: AvatarAssets, private a: Avatar, sk: Skel) {
+  constructor(private assets: AvatarAssets, private a: Dressed, sk: Skel, private stage = false) {
     this.ft = portrait(a, assets.parts);
-    this.u = { uGlow: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uDis: { value: 0 }, uEdge: { value: new THREE.Color('#fff') }, uFade: { value: 1 }, uFace: { value: this.ft.tex }, uFrame: { value: new THREE.Vector2() }, uRim: { value: 0 }, uHide: { value: 0 } };
-    this.geo = takeAvatar(assets.parts, a);
+    this.u = { uGlow: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uDis: { value: 0 }, uEdge: { value: new THREE.Color('#fff') }, uFade: { value: 1 }, uFace: { value: this.ft.tex }, uFrame: { value: new THREE.Vector2() }, uRim: { value: 0 }, uHide: { value: 0 }, uAura: { value: new THREE.Vector4(1, 1, 1, 0) }, uClad: { value: 0 } };
+    this.geo = takeAvatar(assets.parts, a, [], stage);
     const skeleton = avatarSkeleton(sk), mk = (ink: boolean) => {
       const mat = avatarMat(this.u, assets.atlas, ink), m = new THREE.SkinnedMesh(this.geo.main, mat);
       m.bind(skeleton, new THREE.Matrix4()); m.castShadow = m.userData.cs = !ink; m.receiveShadow = true; m.boundingSphere = m.geometry.boundingSphere!.clone();
@@ -205,20 +214,23 @@ export class AvatarModel {
     (this.hull.material as THREE.Material).userData.avatarInk = true; this.hull.renderOrder = -.5;
     Object.defineProperty(this.hull, 'visible', { get: () => (this.hull.material as THREE.Material).transparent || bustInk.on && !this.far, set() {} });
   }
+  /** 只当遮光板、投影用的省面几何 */ get lite() { return this.geo.low; }
   get tris() { return this.main.geometry.index!.count / 3; }
   each(f: (u: MatU) => void) { f(this.u); }
   face(f: Face) { faceOffset(f, this.u.uFrame.value); }
   thin(on: boolean) { this.far = on; this.main.geometry = this.hull.geometry = on ? this.geo.low : this.geo.main; }
   wear(hide: string[]) {
     if (this.hide.join() === hide.join()) return;
-    const g = takeAvatar(this.assets.parts, this.a, hide); this.geo.free(); this.geo = g; this.hide = [...hide]; this.thin(this.far);
+    const g = takeAvatar(this.assets.parts, this.a, hide, this.stage); this.geo.free(); this.geo = g; this.hide = [...hide]; this.thin(this.far);
   }
+  /** 换一身：部件已载好的扮相(同体型、同五官) */
+  dress(assets: AvatarAssets, a: Dressed, hide: string[]) { const g = takeAvatar(assets.parts, a, hide, this.stage); this.geo.free(); this.geo = g; this.assets = assets; this.a = a; this.hide = [...hide]; this.thin(this.far); }
   dye(k: Partial<AvatarColors>) {
-    const a = cleanAvatar({ ...this.a, k: { ...this.a.k, ...k } }), ft = portrait(a, this.assets.parts);
+    const a: Dressed = { ...this.a, k: cleanAvatar({ ...this.a, k: { ...this.a.k, ...k } }).k }, ft = portrait(a, this.assets.parts);
     this.ft.free(); this.ft = ft; this.u.uFace.value = ft.tex;
-    this.geo = this.geo.dye(a.k); this.thin(this.far); this.a = a;
+    this.geo = this.geo.dye(a.k, a.d); this.thin(this.far); this.a = a;
   }
-  recolor(a: Avatar) {
+  recolor(a: Dressed) {
     if (JSON.stringify({ ...a, k: this.a.k }) !== JSON.stringify(this.a)) return false;
     this.dye(a.k); return true;
   }

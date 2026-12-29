@@ -9,7 +9,7 @@ import { ELEMENT_INFO } from '../../shared/data/elements';
 import { createBeast, preloadBeasts } from './models/beast';
 import type { Template } from './models/beast/build';
 import type { Animator } from './models/beast/anim';
-import { gearShot } from './models/gear/shot';
+import { gearShot, type Hand } from './models/gear/shot';
 
 const OUT = 128, SS = 384, CUT = 256;
 interface Bench { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; rim: THREE.DirectionalLight; cv: HTMLCanvasElement; g: CanvasRenderingContext2D }
@@ -81,7 +81,9 @@ export const beastPortrait = async (sp: string, shiny?: boolean, shade?: boolean
   });
 };
 
-/** 幻化装备缩略图：与灵兽头像同一工作台、同一套元素色底 */
-export const gearPortrait = async (sp: string, slot: ActiveSlot, shiny?: boolean): Promise<string> => {
-  const def = getSpecies(sp); if (!def) return ''; return queueShot(`g:${sp}:${slot}:${shiny ? 1 : 0}`, async () => { const s = gearShot(slot, sp, !!shiny); try { await warmShot(s.obj); return snapshot(s.obj, def.element, s.aim, false, 0, true, s.floor); } finally { s.dispose(); } });
+/** 图的键：兵位连手里那把一起算，换了兵器就是另一张 */
+export const gearKey = (sp: string, slot: ActiveSlot, shiny?: boolean, hand?: Hand) => `g:${sp}:${slot}:${shiny ? 1 : 0}${slot === 'weapon' && hand ? `:${hand.type}:${hand.tier}:${hand.bare ? 1 : 0}` : ''}`;
+/** 幻化装备缩略图：与灵兽头像同一工作台、同一套元素色底。兵位给了 hand 就画自己那把的柄、灵兽化的刃；化不了的画原兵器镀一层元素光 */
+export const gearPortrait = async (sp: string, slot: ActiveSlot, shiny?: boolean, hand?: Hand): Promise<string> => {
+  const def = getSpecies(sp); if (!def) return ''; return queueShot(gearKey(sp, slot, shiny, hand), async () => { const s = gearShot(slot, sp, !!shiny, hand); try { await warmShot(s.obj); return snapshot(s.obj, def.element, s.aim, false, 0, true, s.floor); } finally { s.dispose(); } });
 };

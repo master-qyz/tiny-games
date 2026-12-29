@@ -30,12 +30,12 @@ export const RARITY_INFO: Record<Rarity, { name: string; color: string }> = {
   1: { name: '凡', color: '#c9d1d3' }, 2: { name: '良', color: '#7fd37a' }, 3: { name: '珍', color: '#5aa9ff' }, 4: { name: '极', color: '#c67bff' }, 5: { name: '神', color: '#ffb43c' },
 };
 export const SLOT_INFO: Record<LoadoutSlot, { name: string; full: string; key?: string }> = {
-  weapon: { name: '兵', full: '兵 · 武器', key: '右键' }, armor: { name: '甲', full: '甲 · 护甲', key: 'Q' }, wing: { name: '翼', full: '翼 · 身法', key: 'E' }, relic: { name: '器', full: '器 · 法器', key: 'R' },
-  r1: { name: '纹', full: '灵纹 · 兵翼' }, r2: { name: '纹', full: '灵纹 · 翼器' }, r3: { name: '纹', full: '灵纹 · 器甲' }, r4: { name: '纹', full: '灵纹 · 甲兵' },
-  core: { name: '眼', full: '阵眼 · 真身幻化', key: 'V' }, f1: { name: '随', full: '随行 · 一' }, f2: { name: '随', full: '随行 · 二' },
+  weapon: { name: '兵', full: '兵 · 武器', key: '右键' }, armor: { name: '甲', full: '甲 · 护甲', key: 'Q' }, wing: { name: '遁', full: '遁 · 身法', key: 'E' }, relic: { name: '器', full: '器 · 法器', key: 'R' },
+  r1: { name: '纹', full: '灵纹 · 兵遁' }, r2: { name: '纹', full: '灵纹 · 遁器' }, r3: { name: '纹', full: '灵纹 · 器甲' }, r4: { name: '纹', full: '灵纹 · 甲兵' },
+  core: { name: '骑', full: '坐骑 · 骑乘', key: 'H' }, f1: { name: '随', full: '随行 · 一' }, f2: { name: '随', full: '随行 · 二' },
 };
-/** 到这个等级便开启的阵位；不在表里的（阵眼、其余纹位）由科技开启。模拟层判定与界面说明都以此为准 */
-export const SLOT_LV: Partial<Record<LoadoutSlot, number>> = { weapon: 1, f1: 1, wing: 3, r1: 5, relic: 7, armor: 10, f2: 10 };
+/** 到这个等级便开启的阵位；不在表里的（其余纹位）由科技开启。模拟层判定与界面说明都以此为准 */
+export const SLOT_LV: Partial<Record<LoadoutSlot, number>> = { weapon: 1, f1: 1, wing: 3, core: 4, r1: 5, relic: 7, armor: 10, f2: 10 };
 export const WORK_INFO: Record<WorkKind, { name: string; desc: string }> = {
   heat: { name: '焙火', desc: '为范围内熔炉、灶台供热加速，并提升气温' }, water: { name: '灌溉', desc: '自动浇灌范围内作物' }, grow: { name: '培育', desc: '催熟范围内作物并提升品质' },
   chop: { name: '采伐', desc: '自动采伐并把木材送入箱子' }, mine: { name: '采掘', desc: '自动采矿并把矿石送入箱子' }, reap: { name: '收割', desc: '自动收割成熟作物并补种' },
@@ -44,6 +44,6 @@ export const WORK_INFO: Record<WorkKind, { name: string; desc: string }> = {
 };
 export const STAT_NAME: Partial<Record<StatKey, string>> = {
   hp: '生命', atk: '攻击', def: '防御', spi: '灵力强度', crit: '暴击率', critDmg: '暴击伤害', cdr: '冷却缩减', move: '移动速度', leech: '吸血', regen: '每秒回复', sp: '灵力上限', spRegen: '灵力回复', stamina: '体力上限',
-  harvest: '采集效率', luck: '机缘', capture: '捕捉率', xp: '经验', farm: '种植产量', craft: '制作速度', ranch: '牧养产出', heatRes: '耐热', coldRes: '耐寒', dmgTaken: '受到伤害', dmgDealt: '造成伤害', healing: '治疗效果', reaction: '反应强度', companion: '随行强度', ultGain: '真身充能',
+  harvest: '采集效率', luck: '机缘', capture: '捕捉率', xp: '经验', farm: '种植产量', craft: '制作速度', ranch: '牧养产出', heatRes: '耐热', coldRes: '耐寒', dmgTaken: '受到伤害', dmgDealt: '造成伤害', healing: '治疗效果', reaction: '反应强度', companion: '随行强度', ultGain: '真气积攒', ultDur: '变身延长',
   ...Object.fromEntries((Object.keys(ELEMENT_INFO) as Element[]).flatMap(e => [[`dmg_${e}`, ELEMENT_INFO[e].name + '伤害'], [`res_${e}`, ELEMENT_INFO[e].name + '抗性']])),
 };

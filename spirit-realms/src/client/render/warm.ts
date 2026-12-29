@@ -7,9 +7,11 @@ import * as THREE from 'three';
 import { createBeast } from './models/beast';
 import { AuraPoints, haloMaterial } from './models/beast/material';
 import { bossHalo } from './models/beast/variant';
+import { soulFx } from './models/gear/ghost';
 import { spiritMat } from './models/gear/mat';
 import { createHuman } from './models/human';
 import { avatarUse } from './models/human/avatar-load';
+import { SHADE, beamMesh, coreLight } from './glow';
 import { avatarMat } from './models/human/avatar-mat';
 import { bustUse, loadBust } from './models/human/bust-load';
 import { swirlKit, tearKit } from './models/props/home';
@@ -52,6 +54,8 @@ function cast(): THREE.Group {
   for (const kit of [swirlKit(), tearKit()]) add(() => { const o = new THREE.Group(); for (const l of kit.layers(false)) o.add(batch(l.geo, l.mat)); return o; });
   // 人物：衣身、脸、灵装(实体、琉璃、光点)与化形演出
   twin(add(() => { const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, avatarUse.on ? { bust: '' } : undefined); h.update(0.016, { ...idle }); h.setGear({ weapon: 'leafox', relic: 'voltel' }); return h.root; }));
+  // 灵体：现有模型换成的灵体画法与专属灵甲，随骨骼动的与硬挂着的都凑齐，连变身时才画的棱、几何外晕、外发光用的光料、遮光板与蓄力那团光都在内
+  add(() => { const o = new THREE.Group(), low = soulFx.rich; soulFx.rich = true; for (const sp of ['leafox', 'voltel']) { const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, avatarUse.on ? { bust: '' } : undefined); h.setGear({ weapon: sp, armor: sp, wing: sp, relic: sp }); h.setMorph(sp); for (let i = 0; i < 40; i++) h.update(0.05, { ...idle }); const c = coreLight(); c.visible = true; h.root.add(beamMesh(patch(SHADE, true) as THREE.Mesh, SHADE), c); o.add(h.root); } soulFx.rich = low; return o; });
   // 模块化人物的模型是后载的，着色器却与模型无关：用面片代替，衣身、描边与分身幻象用的半透明版各留一份
   if (avatarUse.on) for (const ink of [false, true]) twin(add(() => { const m = avatarMat(spiritMat().u, new THREE.Texture(), ink); m.userData.avatarInk = ink; return patch(m, true); }));
   for (const bone of [true, false]) for (const glass of [true, false]) twin(add(() => patch(spiritMat({ glass }), bone, true)));   // 灵装四样：随骨骼动的/硬挂着的 × 琉璃/实体，上面那身凑不齐

@@ -89,7 +89,7 @@ export function normalizeBag(p: PlayerEnt) {
   for (let i = 0; i < s.bag.length; i++) { const x = s.bag[i]; if (x && (!getItem(x.id) || !(x.n > 0))) s.bag[i] = null; }
   s.kit ??= {}; sweep(p, s.bag); s.hot.forEach((id, i) => { if (id && toolOf(id)) s.hot[i] = null; });
 }
-const ORDER = ['tool', 'talisman', 'potion', 'food', 'seed', 'fert', 'feed', 'seal', 'special', 'key', 'loot', 'mat'];
+const ORDER = ['tool', 'wear', 'talisman', 'potion', 'food', 'seed', 'fert', 'feed', 'seal', 'special', 'key', 'loot', 'mat'];
 const rank = (s: ItemStack) => { const d = getItem(s.id); return [ORDER.indexOf(d?.cat ?? 'mat'), -(d?.rarity ?? 1)] as const; };
 /** 合并同类并排序；fixed 标记的格子保持不动（灵囊保险格） */
 export function sortBag(bag: Bag, fixed?: boolean[]) {

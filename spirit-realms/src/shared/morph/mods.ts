@@ -132,7 +132,7 @@ const el = (e: Element) => ELEMENT_INFO[e].name;
 export const describeStatus = (s: StatusApply) => `${s.chance !== undefined && s.chance < 1 ? pct(s.chance) + ' 概率' : ''}${STATUS_NAME[s.id]}${s.stack && s.stack > 1 ? ' ×' + s.stack : ''} ${num(s.dur)} 秒`;
 export const describeWorld = (w: WorldFx) => (Object.keys(w) as (keyof WorldFx)[]).filter(k => w[k]).map(k => `${WORLD_NAME[k]} ${w[k]! > 0 ? '+' : ''}${num(w[k]!)}`).join('、');
 const RAW: StatKey[] = ['heatRes', 'coldRes'];
-export const describeStats = (s: StatMods) => (Object.keys(s) as StatKey[]).filter(k => s[k]).map(k => `${STAT_NAME[k] ?? k} ${s[k]! > 0 ? '+' : '-'}${RAW.includes(k) ? num(Math.abs(s[k]!)) + ' 度' : pct(Math.abs(s[k]!))}`).join('、');
+export const describeStats = (s: StatMods) => (Object.keys(s) as StatKey[]).filter(k => s[k]).map(k => `${STAT_NAME[k] ?? k} ${s[k]! > 0 ? '+' : '-'}${k === 'ultDur' ? num(Math.abs(s[k]!)) + ' 秒' : RAW.includes(k) ? num(Math.abs(s[k]!)) + ' 度' : pct(Math.abs(s[k]!))}`).join('、');
 const EVENT: Record<Proc['on'], string> = { cast: '施放时', hit: '命中时', crit: '暴击时', kill: '击杀时', hurt: '受击时', dash: '位移时', harvest: '采集时', reaction: '触发元素反应时', basic: '普攻时' };
 const OPNAME: Record<SkillOpKind, string> = { melee: '追加一记斩击', proj: '射出灵弹', beam: '放出光束', nova: '迸发一圈灵爆', zone: '留下一片领域', wall: '升起屏障', dash: '疾冲', blink: '瞬移', launch: '腾空', buff: '获得增益', summon: '召来灵体', orbit: '获得环绕物', chain: '放出连锁灵击', trap: '布下灵符', platform: '生成落脚平台', special: '触发异术' };
 export const describeProc = (p: Proc) => p.desc ?? `${EVENT[p.on]}${p.chance !== undefined && p.chance < 1 ? `有 ${pct(p.chance)} 概率` : ''}${[...new Set(p.ops.map(o => OPNAME[o.op]))].join('并')}`;

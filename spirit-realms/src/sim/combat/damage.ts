@@ -1,10 +1,10 @@
 /** 伤害 / 治疗 / 触发器 / 死亡 */
 import type { Element, Payload, Proc, ProcEvent } from '../../shared/types';
-import { ULT_MAX } from '../../shared/constants';
+import { QI, ULT_MAX } from '../../shared/constants';
 import { clamp } from '../../shared/math';
 import { damage, elemMul } from '../../shared/formulas';
 import type { CastCtx, PlayerEnt, RaiderEnt, SummonEnt, Unit } from '../ents';
-import { svc } from '../services';
+import { games, svc } from '../services';
 import type { World } from '../world';
 import { cs, here, hyp, MAX_DEPTH, playerSide, uc } from './state';
 import { addBuff, addShield, applyStatus, clearStatus, getStatus, goodStatus, hasStatus, isBoss, soak, STATUS } from './status';
@@ -27,10 +27,13 @@ export function ownerPlayer(w: World, u: Unit | null | undefined): PlayerEnt | u
 /** 召唤物的主人（触发器以主人名义施放） */
 export const master = (w: World, u: Unit): Unit => { if (u.kind !== 'summon') return u; const o = w.unit(u.owner); return o && o.hp > 0 ? o : u; };
 
-/** 终极能量：每秒最多获得 7 点（不含击杀等整笔奖励） */
-export function addUlt(p: PlayerEnt, n: number) { if (p.ultOn || p.hp <= 0 || !p.compiled.ult || !(n > 0)) return; p.ult = clamp(p.ult + n * (1 + (p.stats.mods.ultGain ?? 0)), 0, ULT_MAX); }
+/** 真气：四主位有两只以上灵兽才攒。攒满的那一下给本人一声提示；界面看 Vitals.ult 与 compiled.ult */
+export function addUlt(p: PlayerEnt, n: number) {
+  if (p.ultOn || p.hp <= 0 || !p.compiled.ult || !(n > 0) || p.ult >= ULT_MAX) return;
+  p.ult = clamp(p.ult + n * (1 + (p.stats.mods.ultGain ?? 0)), 0, ULT_MAX); if (p.ult >= ULT_MAX) games.get(p)?.send(p, { m: 'fx', e: [{ f: 'sfx', s: 'ult_ready' }] });
+}
 export function gainUlt(w: World, u: Unit | null, n: number) {
-  const p = ownerPlayer(w, u); if (!p) return; const s = uc(p); s.ultBudget = Math.min(7, s.ultBudget + (w.time - s.ultT) * 7); s.ultT = w.time;
+  const p = ownerPlayer(w, u); if (!p) return; const s = uc(p); s.ultBudget = Math.min(QI.rate * QI.burst, s.ultBudget + (w.time - s.ultT) * QI.rate); s.ultT = w.time;
   const k = Math.min(n * (u === p ? 1 : 0.4), s.ultBudget); if (k > 0) { s.ultBudget -= k; addUlt(p, k); }
 }
 
@@ -84,7 +87,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   }
   if (!o.silent) num(w, tgt, full, o.el, !!o.crit, src);
   if (tgt.animLock <= 0 && !o.dot && full > tgt.stats.maxHp * 0.04) { tgt.anim = 'hurt'; tgt.animLock = 0.2; }
-  w.game.bus.emit('damage', { w, src, tgt, n: full, el: o.el, crit: !!o.crit, ctx: o.ctx });
+  w.game.bus.emit('damage', { w, src, tgt, n: full, lost: n, el: o.el, crit: !!o.crit, ctx: o.ctx });
   if (tgt.hp <= 0) {
     const rb = getStatus(tgt, 'rebirth');
     if (rb) {
@@ -94,7 +97,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     }
     die(w, tgt, src, o.ctx); return full;
   }
-  if (tgt.kind === 'player') gainUlt(w, tgt, 0.5);
+  if (tgt.kind === 'player') gainUlt(w, tgt, QI.hurt);
   if (src && !o.dot && !o.echo && src !== tgt) {
     const rf = getStatus(tgt, 'reflect'); if (rf && here(w, src)) deal(w, src, full * rf.power, { src: tgt, el: o.el, echo: true });
     if (!tgt.dead && tgt.hp > 0) fireProcs(w, tgt, 'hurt', tgt, o.ctx && o.ctx.depth > 0 ? makeCtx(tgt, tgt.element ?? 'wood', { depth: o.ctx.depth, chain: o.ctx.chain }) : undefined, src);
@@ -104,7 +107,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
 function die(w: World, tgt: Unit, src: Unit | null, ctx?: CastCtx) {
   tgt.hp = 0; const l = cs(w).deaths; if (tgt.kind !== 'summon') { l.push({ x: tgt.x, z: tgt.z, t: w.time, by: new Set() }); if (l.length > 60) l.shift(); }
   if (tgt.kind === 'summon') { summonDied(w, tgt as SummonEnt); return; }
-  if (src && src !== tgt) { fireProcs(w, src, 'kill', { x: tgt.x, y: tgt.y, z: tgt.z }, ctx, tgt); const p = ownerPlayer(w, src); if (p) addUlt(p, isBoss(tgt) ? 40 : 4); }
+  if (src && src !== tgt) { fireProcs(w, src, 'kill', { x: tgt.x, y: tgt.y, z: tgt.z }, ctx, tgt); const p = ownerPlayer(w, src); if (p) addUlt(p, isBoss(tgt) ? QI.boss : QI.kill); }
   svc.unitDied(w, tgt, src);
 }
 export const hurt = (w: World, tgt: Unit, n: number, o: Parameters<typeof svc.hurt>[3] = {}): number => {
@@ -147,7 +150,7 @@ export function hit(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: Cas
     if (pl.execute && tgt.hp / tgt.stats.maxHp < pl.execute) { if (boss || tgt.kind === 'player') n *= 2; else { n = Math.max(n, tgt.hp + tgt.shield + 1); w.fx({ f: 'text', x: at.x, y: tgt.y + tgt.height + 0.5, z: at.z, text: '斩', color: '#ff5a5a' }); } }
     dealt = deal(w, tgt, n, { src, el, crit, ctx });
     const lee = (pl.leech ?? 0) + (sm.leech ?? 0); if (src && lee > 0 && dealt > 0) heal(w, src, master(w, src), Math.min(dealt, tgt.stats.maxHp) * lee);
-    if (src && dealt > 0) { gainUlt(w, src, ctx.key === 'basic' ? 1.4 : ctx.depth ? 0.3 : 1); fireProcs(w, src, 'hit', at, ctx, tgt); if (crit) fireProcs(w, src, 'crit', at, ctx, tgt); }
+    if (src && dealt > 0) { gainUlt(w, src, ctx.key === 'basic' ? QI.basic : ctx.depth ? QI.nested : QI.skill); fireProcs(w, src, 'hit', at, ctx, tgt); if (crit) fireProcs(w, src, 'crit', at, ctx, tgt); }
   }
   if (tgt.hp <= 0 || tgt.dead) return dealt;
   if (pl.knock || pl.lift) { let dx = tgt.x - ctx.ox, dz = tgt.z - ctx.oz; const d = hyp(dx, dz); if (d < 0.05) { dx = Math.sin(ctx.rot); dz = Math.cos(ctx.rot); } else { dx /= d; dz /= d; } let k = pl.knock ?? 0; if (k < 0) k = -Math.min(-k, Math.max(0, d - 0.6)); push(w, tgt, dx * k, dz * k, pl.lift ?? 0); }

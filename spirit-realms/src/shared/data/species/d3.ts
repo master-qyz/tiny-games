@@ -56,7 +56,7 @@ export const D3: SpeciesDef[] = [
           { op: 'proj', at: 'self', element: 'ice', delay: 0.1, count: 1, speed: 20, radius: 0.35, dist: 18, homing: 5, shape: 'shard', payload: hit(0.2, { gauge: 0.6, world: { chill: 1, mine: 0.6 } }) },
           { op: 'proj', at: 'self', element: 'thunder', delay: 0.2, count: 1, speed: 20, radius: 0.35, dist: 18, homing: 5, shape: 'spark', payload: hit(0.2, { gauge: 0.6, world: { charge: 1 } }) },
         ] }] },
-        skill: { name: '拟态', desc: '傩面一转，化作灵阵里左右两位邻居的模样，以七成半威力依次施放翼位与甲位的幻技；随后 6 秒余韵未散，元素反应强度 +25%。变身时炸开一圈混沌气浪。', life: '邻居会的生活手艺它一并照搬：一边浇水、一边催熟，一键两得；一边架桥、一边开矿，也由得你配。带着它下地，等于多带了两只灵兽。',
+        skill: { name: '拟态', desc: '傩面一转，化作灵阵里左右两位邻居的模样，以七成半威力依次施放遁位与甲位的幻技；随后 6 秒余韵未散，元素反应强度 +25%。变脸时炸开一圈混沌气浪。', life: '邻居会的生活手艺它一并照搬：一边浇水、一边催熟，一键两得；一边架桥、一边开矿，也由得你配。带着它下地，等于多带了两只灵兽。',
           element: 'shadow', tags: ['area', 'buff', 'life'], cd: 18, cost: 32, anim: 'cast',
           ops: [
             { op: 'nova', at: 'self', radius: 4, shape: 'smoke', payload: hit(1.2, { infuse: [{ element: 'light', gauge: 0.8 }], knock: 1 }) },
@@ -68,9 +68,9 @@ export const D3: SpeciesDef[] = [
     },
     rune: { id: 'chaosmochi', name: '拟态纹', desc: '什么都会一点：幻技段数 +1、范围 +12%、暴击率 +8%、暴击伤害 +15%（单份威力微降）。', life: '浇灌、采掘、收割同时多作用一处，范围也更大；立于纹柱时，灵枢柱并行目标 +1，半径 +12%，效率 +13%。不知道刻什么时，刻它总没错。', mods: [{ k: 'multi', add: 1 }, { k: 'area', mul: 1.12 }, { k: 'crit', rate: 0.08, dmg: 0.15 }, { k: 'power', mul: 0.97 }] },
     ult: {
-      name: '真身·浑沌未分', desc: '化为一团吞天的黑白混沌，先把四周的一切揉进怀里再炸开；普攻是两记黑白大饼子，影光相击次次湮灭，期间幻技每次施放轮换元素。', dur: 12, stats: { hp: 0.15, atk: 0.2, def: 0.15, spi: 0.2, reaction: 0.4 },
+      name: '浑沌初开', desc: '把四周一切揉成一团，再炸成满地白光。变身期间它的幻技元素轮着换，威力更高。', stats: { hp: 0.15, atk: 0.2, def: 0.15, spi: 0.2, reaction: 0.4 },
       start: [{ op: 'zone', at: 'self', radius: 9, dur: 1, tick: 0.2, pull: 1.4, shape: 'smoke', payload: hit(0.1, { gauge: 0.3 }) }, { op: 'nova', at: 'self', element: 'light', delay: 1.1, radius: 9, shape: 'orb', payload: hit(2.8, { gauge: 1.5, knock: 5, lift: 1.5, world: { till: 3, grow: 60, light: 3 } }) }],
-      basic: [{ op: 'melee', element: 'shadow', reach: 4.2, angle: 1.9, shape: 'fist', payload: hit(0.62, { gauge: 0.7, world: { mine: 2, chop: 2, reap: 1 } }) }, { op: 'melee', element: 'light', delay: 0.22, reach: 4.2, angle: 1.9, shape: 'fist', payload: hit(0.62, { gauge: 0.7, knock: 1, world: { mine: 2, chop: 2, light: 1, grow: 5 } }) }], basicInterval: 0.55, mods: [{ k: 'prism' }, { k: 'power', mul: 1.12 }],
+      mods: [{ k: 'prism' }, { k: 'power', mul: 1.2 }],
     },
     attacks: [
       { id: 'bounce', name: '弹弹压', range: 7, cd: 3.5, windup: 0.6, tele: { kind: 'circle', size: 2.6, at: 'target' }, ops: [{ op: 'dash', dist: 6, time: 0.45, onEnd: [{ op: 'nova', radius: 2.6, shape: 'smoke', payload: hit(1.1, { lift: 1 }) }] }] },
@@ -80,7 +80,7 @@ export const D3: SpeciesDef[] = [
     companion: { role: 'support', aura: { hp: 0.03, atk: 0.03, def: 0.03, spi: 0.03 }, desc: '它不会什么专精，只是努力学着你和同伴的样子，于是每样都添了一点点。' },
     work: { heat: 2, water: 2, grow: 2, chop: 2, mine: 2, reap: 2, power: 2, cool: 2, craft: 2, ranch: 2, light: 2, guard: 2, haul: 2 },
     ranch: { product: 'chaosstone', every: 720, feed: ['spirit', 'fruit', 'grass', 'meat'], likes: ['chaosstone', 'skyfruit', 'berry'] },
-    temper: 'neutral', active: 'any', capture: { base: 0.16, hint: '什么都吃，喂什么都高兴。交手时它会分出两个假身，真身总在最后面偷看；用不同元素轮番招呼，它会乱得忘了还手。' },
+    temper: 'neutral', active: 'any', capture: { base: 0.16, hint: '什么都吃，喂什么都高兴。交手时它会分出两个假身，真的那只总在最后面偷看；用不同元素轮番招呼，它会乱得忘了还手。' },
     drops: [{ item: 'chaosstone', n: [1, 2], chance: 0.8 }, { item: 'stardust', n: [1, 2], chance: 0.35 }, { item: 'crystal', n: [2, 4], chance: 0.6 }],
   },
   // ─────────────── 44 雏凰 ───────────────
@@ -144,9 +144,9 @@ export const D3: SpeciesDef[] = [
     },
     rune: { id: 'phoenixling', name: '涅火', desc: '幻技灌注焰元素；施放时回复 0.12 倍灵力生命（每 2 秒一次），击败敌人时回复 0.5 倍。', life: '非焰系的幻技也能顺带加热炉灶、点燃机关，水系更可蒸出一片灵雾；立于纹柱时，灵枢柱兼任焙火，效率 +30%。', mods: [{ k: 'infuse', element: 'fire', gauge: 0.6 }, { k: 'proc', proc: { on: 'cast', icd: 2, desc: '涅火', ops: [{ op: 'buff', who: 'self', dur: 1, id: 'phoenixling_rune_c', name: '涅火', heal: 0.12 }] } }, { k: 'proc', proc: { on: 'kill', icd: 0.5, desc: '涅火·燃', ops: [{ op: 'buff', who: 'self', dur: 1, id: 'phoenixling_rune_k', name: '涅火', heal: 0.5 }] } }] },
     ult: {
-      name: '真身·浴火朝凰', desc: '化为展翼十丈的凰鸟，登场拉起倒地的同伴并以烈阳灼场；普攻变为一扇扇贯穿的焰羽，边烧敌人边治愈队友，期间幻技灌注烈焰并吸血 8%。', dur: 13, stats: { atk: 0.25, spi: 0.3, healing: 0.25, coldRes: 30 },
-      start: [{ op: 'nova', at: 'self', radius: 9, shape: 'sun', payload: hit(3, { gauge: 1.5, knock: 4, heal: 1.2, status: [st('burn', 6, 2)], world: { heat: 20, light: 5 } }) }, { op: 'special', id: 'revive', at: 'self', radius: 12, power: 0.5 }, { op: 'launch', up: 5, glide: 13 }],
-      basic: [{ op: 'proj', count: 3, spread: 0.5, speed: 24, radius: 0.7, dist: 20, pierce: 5, shape: 'feather', payload: hit(0.42, { gauge: 0.4, heal: 0.05, status: [st('burn', 3)], world: { heat: 2, light: 1, chop: 1 } }) }], basicInterval: 0.55, mods: [{ k: 'infuse', element: 'fire', gauge: 1 }, { k: 'leech', v: 0.08 }],
+      name: '浴火朝阳', desc: '烈阳灼烧敌人，治愈同伴，还能扶起倒地的人。变身期间它的幻技带上光元素，打人回血。', stats: { atk: 0.25, spi: 0.3, healing: 0.25, coldRes: 30 },
+      start: [{ op: 'nova', at: 'self', radius: 9, shape: 'sun', payload: hit(3, { gauge: 1.5, knock: 4, heal: 1.2, status: [st('burn', 6, 2)], world: { heat: 20, light: 5 } }) }, { op: 'special', id: 'revive', at: 'self', radius: 12, power: 0.5 }, { op: 'launch', up: 5, glide: 15 }],
+      mods: [{ k: 'infuse', element: 'light', gauge: 0.8 }, { k: 'leech', v: 0.1 }],
     },
     attacks: [
       { id: 'peck', name: '啄火', range: 2.4, cd: 2.2, windup: 0.4, tele: { kind: 'cone', size: 2.6, angle: 1 }, ops: [{ op: 'melee', reach: 2.6, angle: 1, hits: 2, interval: 0.18, shape: 'flame', payload: hit(0.5, { gauge: 0.4 }) }] },
@@ -219,9 +219,9 @@ export const D3: SpeciesDef[] = [
     },
     rune: { id: 'baize', name: '洞悉', desc: '幻技命中标记破绽 6 秒，暴击率 +8%；施放后获得“鸿运”6 秒，提升掉落成色（每 8 秒一次）。', life: '任何幻技都带上显隐之能，照出宝箱与机关；采集时更容易掉落稀有之物；立于纹柱时，灵枢柱事事得法，效率 +60%。', mods: [{ k: 'status', s: st('mark', 6) }, { k: 'crit', rate: 0.08, dmg: 0.1 }, { k: 'world', mul: 1, add: { reveal: 1 } }, { k: 'proc', proc: { on: 'cast', icd: 8, desc: '洞悉', ops: [{ op: 'buff', who: 'self', dur: 6, id: 'baize_rune', name: '洞悉', status: [st('lucky', 6)] }] } }] },
     ult: {
-      name: '真身·通灵白泽', desc: '化为踏云而立的雪白神兽，登场唤破全场真名——封灵并标记 14 米内的敌人；普攻变为三颗追踪星子，期间幻技暴击率 +25%、命中必留破绽。', dur: 13, stats: { spi: 0.35, crit: 0.2, critDmg: 0.3, luck: 0.3, move: 0.15 },
+      name: '真名尽破', desc: '叫破全场真名：敌人不能施法、挨打更痛，同伴洗去异常。变身期间它的幻技更易暴击，命中留破绽。', stats: { spi: 0.35, crit: 0.2, critDmg: 0.3, luck: 0.3, move: 0.15 },
       start: [{ op: 'nova', at: 'self', radius: 14, shape: 'star', payload: hit(2.6, { gauge: 1.2, status: [st('mark', 12), st('silence', 3)], world: { reveal: 10, light: 5 } }) }, { op: 'special', id: 'scan', at: 'self', radius: 40, dur: 30 }, { op: 'special', id: 'cleanse', at: 'self', radius: 14 }],
-      basic: [{ op: 'proj', count: 3, spread: 0.6, speed: 26, radius: 0.4, dist: 26, homing: 7, shape: 'star', payload: hit(0.4, { gauge: 0.3, crit: 0.1, world: { light: 1, reveal: 1, mine: 1 } }) }], basicInterval: 0.55, mods: [{ k: 'crit', rate: 0.25, dmg: 0.3 }, { k: 'status', s: st('mark', 6) }],
+      mods: [{ k: 'crit', rate: 0.25, dmg: 0.3 }, { k: 'status', s: st('mark', 6) }],
     },
     attacks: [
       { id: 'gore', name: '灵角点破', range: 2.8, cd: 2.6, windup: 0.5, tele: { kind: 'cone', size: 3, angle: 1 }, ops: [{ op: 'melee', reach: 3, angle: 1, shape: 'spear', payload: hit(1.1, { status: [st('mark', 4)] }) }] },

@@ -8,6 +8,7 @@ import { Animator } from '../src/client/render/models/human/anim';
 import type { ActiveSlot, SpeciesDef } from '../src/shared/types';
 import { createHuman, type HumanExt } from '../src/client/render/models/human';
 import { NPCS, getSpecies } from '../src/shared/data';
+import { morphViews } from './morph-view';
 export const views = (x: any) => {
   const { THREE, items, pick, q, Q, S } = x; void S;
   const gear = (slot: ActiveSlot) => () => { for (const s of pick as SpeciesDef[]) { const g = createGearModel(slot, s.id, Q.has('shiny')), o = new THREE.Group(), k = new THREE.Group(); k.add(g.root); o.add(k); k.rotation.set(+q('rx', '0'), +q('ry', slot === 'weapon' ? '-1.05' : '-0.5'), +q('rz', '0')); k.position.y = +q('dy', '0'); if (slot === 'weapon' && g.pieces.length === 1) g.pieces[0].inst.root.position.set(0, 0, 0); k.scale.setScalar(+q('gs', '1')); const e = newEnv(); e.look.set(0, 0, 30); e.draw = +q('draw', '0'); e.open = +q('open', '1'); e.spread = +q('spread', '1'); e.flap = +q('flap', '0.3'); e.vel.set(0, 0, +q('vz', '0')); e.ground = -9;
@@ -38,5 +39,5 @@ export const views = (x: any) => {
   /** 建模头：四角度特写、全身、三种光、闭眼、发色，见 bust-view.ts */
   const bust = async () => { await (await import('./bust-view')).bustView((k: string, d = '') => q(k, d)); };
   const avatar = async () => (await import('./avatar-view')).avatarView(q);
-  return { avatar, bust, anim, cast, set, npc, raider, morph, ports, shinies, worn, weapon: gear('weapon'), armor: gear('armor'), wing: gear('wing'), relic: gear('relic'), body: bodies };
+  return { ...morphViews(x), avatar, bust, anim, cast, set, npc, raider, morph, ports, shinies, worn, weapon: gear('weapon'), armor: gear('armor'), wing: gear('wing'), relic: gear('relic'), body: bodies };
 };

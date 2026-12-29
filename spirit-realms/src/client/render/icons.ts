@@ -5,14 +5,15 @@
 import { getCrop, getItem } from '../../shared/data';
 import { ELEMENT_INFO, RARITY_INFO } from '../../shared/data/elements';
 import type { Element, IconShape } from '../../shared/types';
+import { WEAR_SH } from './icons-wear';
 import { dark, lite, mix } from './models/props/core';
 
 const N = 96, TAU = Math.PI * 2;
 type Ctx2 = CanvasRenderingContext2D;
 const mk = (scale = 1): [HTMLCanvasElement, Ctx2] => { const c = document.createElement('canvas'); c.width = c.height = N * scale; const ctx = c.getContext('2d')!; ctx.scale(scale, scale); return [c, ctx]; };
-/** 画笔：A/B 主辅色，D/L 为其暗/亮端 */
-class Pen {
-  D: string; L: string; constructor(public c: Ctx2, public A: string, public B: string) { this.D = dark(A, 0.35); this.L = lite(B, 0.35); c.lineCap = c.lineJoin = 'round'; }
+/** 画笔：A/B 主辅色，D/L 为其暗/亮端；k 是装备的代数 */
+export class Pen {
+  D: string; L: string; constructor(public c: Ctx2, public A: string, public B: string, public k = 0) { this.D = dark(A, 0.35); this.L = lite(B, 0.35); c.lineCap = c.lineJoin = 'round'; }
   private grad(y0: number, y1: number, top: string, bot: string, k = 0.22) { const g = this.c.createLinearGradient(48 - (y1 - y0) * k, y0, 48 + (y1 - y0) * k, y1); g.addColorStop(0, top); g.addColorStop(1, bot); return g; }
   /** 填充路径；bot 省略则平涂，y0..y1 为渐变范围 */
   p(d: string | Path2D, top: string, bot?: string, y0 = 12, y1 = 86) { this.c.fillStyle = bot ? this.grad(y0, y1, top, bot) : top; this.c.fill(typeof d === 'string' ? new Path2D(d) : d); return this; }
@@ -34,7 +35,7 @@ const tool = (g: Pen, f: () => void) => { g.c.save(); g.c.translate(2.5, 9); g.c
 const haft = (g: Pen, len = 62, w = 8) => g.at(48, 48, Math.PI / 4, () => { g.p(`M${-w / 2} ${-len / 2}L${w / 2} ${-len / 2}L${w / 2 + 0.6} ${len / 2}Q0 ${len / 2 + 5} ${-w / 2 - 0.6} ${len / 2}Z`, '#c08a52', '#8a5a34', -len / 2, len / 2); g.l(`M${-w * 0.18} ${-len / 2 + 5}L${-w * 0.18} ${len / 2 - 14}`, '#e2b47c', 1.6, 0.7); g.p(`M${-w / 2 - 0.8} ${len / 2 - 14}h${w + 1.6}v11h${-w - 1.6}z`, '#5f8f7f', '#3f6a5e', len / 2 - 14, len / 2); });
 const facet = (g: Pen, d: [string, number][]) => { for (const [s, k] of d) g.p(s, k >= 0 ? lite(g.B, k) : mix(g.B, g.A, -k), k >= 0 ? g.B : dark(g.A, Math.max(0, -k - 0.8))); };
 
-const SH: Record<IconShape, (g: Pen) => void> = {
+const SH: Partial<Record<IconShape, (g: Pen) => void>> & { sack: (g: Pen) => void } = {   // 还没画的外形先用布袋顶着
   log: g => { g.at(48, 50, -0.35, () => { for (const [x, y, s] of [[-2, -13, 0.86], [2, 10, 1]]) g.at(x, y, 0, () => { g.p('M-32 -13L24 -13L24 13L-32 13A9 13 0 0 1 -32 -13Z', lite(g.A, 0.12), g.D, -13, 13); g.l('M-26 -5L10 -5M-14 4L18 4M-28 7L-20 7', g.D, 2, 0.55); g.e(25, 0, 9, 13, dark(g.A, 0.1)); g.e(25, 0, 7.6, 11.4, g.B); g.e(25, 0, 4.6, 7.2, mix(g.A, g.B, 0.6)); g.e(25, 0, 3.2, 5.4, g.B); g.e(25, 0, 1.4, 2.4, g.A); }, s); }); },
   stone: g => { g.p('M14 66L24 36L46 22L70 28L84 52L78 74L48 80L22 78Z', g.B, g.A); g.p('M24 36L46 22L70 28L56 44L34 48Z', lite(g.B, 0.3), g.B, 22, 48); g.p('M56 44L70 28L84 52L78 74L60 66Z', g.A, g.D, 30, 76); g.p('M14 66L34 48L56 44L60 66L48 80L22 78Z', mix(g.A, g.B, 0.7), g.A, 44, 82); g.l('M34 48L38 62L48 80', g.D, 1.6, 0.4); },
   ore: g => { g.p('M10 70L18 44L38 28L66 30L86 54L82 76L46 84L20 80Z', lite(g.A, 0.18), g.D, 28, 84); g.p('M18 44L38 28L66 30L54 46L32 52Z', lite(g.A, 0.32), lite(g.A, 0.1), 28, 52); for (const [x, y, s, r] of [[34, 40, 1, -0.3], [60, 38, 1.15, 0.3], [70, 60, 0.9, 0.7], [44, 64, 1.1, 0.1], [24, 64, 0.75, -0.6]]) g.at(x, y, r, () => { g.p('M-7 5L-5 -8L1 -14L7 -6L6 6Z', g.L, g.B, -14, 6); g.p('M1 -14L7 -6L6 6L1 3Z', g.B, dark(g.B, 0.25), -14, 6); }, s); },
@@ -119,7 +120,8 @@ function finish(L: HTMLCanvasElement, lc: Ctx2, ink: string, rar: number): HTMLC
   if (rar >= 4) { const p = new Pen(c, col, col); p.spark(79, 18, rar === 5 ? 10 : 7.5, '#ffffff'); if (rar === 5) p.spark(15, 74, 6.5, '#ffffff'); } return out;
 }
 /** 任意形状+配色的图标画布 */
-const drawShape = (sh: IconShape, c1: string, c2: string, rar: number) => { const [L, c] = mk(); (SH[sh] ?? SH.sack)(new Pen(c, c1, c2)); return finish(L, c, mix(dark(c1, 0.68), '#1c1a2c', 0.45), rar); };
+const shapeOf = (sh: IconShape) => (WEAR_SH as Partial<typeof SH>)[sh] ?? SH[sh] ?? SH.sack;
+const drawShape = (sh: IconShape, c1: string, c2: string, rar: number, k = 0) => { const [L, c] = mk(); shapeOf(sh)(new Pen(c, c1, c2, k)); return finish(L, c, mix(dark(c1, 0.68), '#1c1a2c', 0.45), rar); };
 const canv = new Map<string, HTMLCanvasElement>(), urls = new Map<string, string>();
 /** 物品图标的画布（供 3D 掉落物等直接做纹理） */
 export function itemCanvas(id: string, flat = false): HTMLCanvasElement | null {
@@ -127,8 +129,8 @@ export function itemCanvas(id: string, flat = false): HTMLCanvasElement | null {
   // 贴纸使用双倍分辨率的透明原图，避免把投影也描成白边。世界掉落物保留原纹理。
   if (flat) {
     const [image, c] = mk(2);
-    (SH[ic.shape] ?? SH.sack)(new Pen(c, ic.c1, ic.c2)); r = image;
-  } else r = drawShape(ic.shape, ic.c1, ic.c2, d?.rarity ?? 1);
+    shapeOf(ic.shape)(new Pen(c, ic.c1, ic.c2, d?.wear?.tier)); r = image;
+  } else r = drawShape(ic.shape, ic.c1, ic.c2, d?.rarity ?? 1, d?.wear?.tier);
   const crop = d?.seed && getCrop(d.seed.crop);
   // 种子只靠颜色分不清：种粒缩到左下，右上角放它结出的收成
   if (crop && crop.out.id !== id) { const fruit = itemCanvas(crop.out.id, flat); if (fruit) { const [o, c] = mk(flat ? 2 : 1); c.drawImage(r, -4, 26, 72, 72); if (!flat) { c.shadowColor = 'rgba(12,16,28,.5)'; c.shadowBlur = 5; } c.drawImage(fruit, 30, -2, 66, 66); r = o; } }
@@ -136,8 +138,8 @@ export function itemCanvas(id: string, flat = false): HTMLCanvasElement | null {
 }
 export function itemIcon(id: string): string { let u = urls.get(id); if (u === undefined) { u = itemCanvas(id, true)?.toDataURL() ?? ''; if (u) urls.set(id, u); } return u; }
 /** 不经物品表直接取形状图标（按钮、配方分类等界面装饰用） */
-export function shapeIcon(shape: IconShape, c1: string, c2: string, rarity = 1): string { if (typeof document === 'undefined') return ''; const k = `~${shape}${c1}${c2}${rarity}`; let u = urls.get(k); if (!u) urls.set(k, u = drawShape(shape, c1, c2, rarity).toDataURL()); return u; }
-export const ICON_SHAPES = Object.keys(SH) as IconShape[];
+export function shapeIcon(shape: IconShape, c1: string, c2: string, rarity = 1, tier = 0): string { if (typeof document === 'undefined') return ''; const k = `~${shape}${c1}${c2}${rarity}:${tier}`; let u = urls.get(k); if (!u) urls.set(k, u = drawShape(shape, c1, c2, rarity, tier).toDataURL()); return u; }
+export const ICON_SHAPES = [...Object.keys(SH), ...Object.keys(WEAR_SH)] as IconShape[];
 
 // ───── 元素徽记 ─────
 const EM: Record<Element, (g: Pen) => void> = {

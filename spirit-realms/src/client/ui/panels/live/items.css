@@ -80,7 +80,7 @@
 .it-stat svg{flex:none;width:1em;height:1em}
 .it-cap{gap:1em;height:calc(56 * var(--u));margin:0 .14em calc(22 * var(--u)) 0}
 .it-cap>.num{font-size:var(--t)}
-.it-cap small,.it-needs small{font-size:.6em;color:#6a6594}
+.it-cap small,.it-needs small{font-size:max(12px,.6em);color:#6a6594}
 .it-cap .it-sort{margin-left:auto}
 .it-gauge{display:flex;gap:calc(4 * var(--u));transform:skew(-12deg)}
 .it-gauge i{width:var(--g);height:calc(22 * var(--u));background:#e6dfd2;border-radius:2px}
@@ -97,7 +97,7 @@
 .it-grid .slot[data-r]::after{left:12%;bottom:12%;right:auto;height:calc(9 * var(--u));width:calc(var(--pips) * var(--u) * 9);background:repeating-linear-gradient(90deg,var(--ink) 0 calc(7 * var(--u)),transparent calc(7 * var(--u)) calc(9 * var(--u)))}
 .it-grid .k,.it-grid .slot>svg,.it-grid .val{position:absolute;top:-.24em;left:-.22em;border-radius:.4em .4em .4em .12em;background:var(--ink);color:var(--sun);font:800 var(--s)/1.3 var(--digits);min-width:1.3em;text-align:center}
 .it-grid .slot>svg{right:-.2em;left:auto;height:1.3em}
-.it-page .slot .q,.it-pop .slot .q{position:absolute;top:0;right:0;font-size:max(11px,.66em);background:white;border-radius:4px}
+.it-page .slot .q,.it-pop .slot .q{position:absolute;top:0;right:0;font-size:max(12px,.66em);background:white;border-radius:4px}
 .it-grid .slot.safe{outline:2px solid var(--grape)}
 :is(.it-grid,.it-hot) .slot:is(.over,.aim,:hover){outline:2px solid var(--ink)}
 .it-hot .slot{background:white;aspect-ratio:1}

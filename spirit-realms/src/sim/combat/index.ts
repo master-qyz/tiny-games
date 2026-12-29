@@ -1,5 +1,6 @@
 /** 战斗/技能引擎入口：注册服务与命令，按固定次序推进一切持续效果 */
 import type { Element } from '../../shared/types';
+import { MORPH, QI } from '../../shared/constants';
 import { elemMul } from '../../shared/formulas';
 import { clamp } from '../../shared/math';
 import type { CastCtx, PlayerEnt, Unit } from '../ents';
@@ -41,7 +42,7 @@ function tickUnit(w: World, u: Unit, dt: number) {
   tickUnitTimers(w, u, dt); const s = uc(u);
   if (u.hp > 0) {
     if (w.time >= s.dotAt) { s.dotAt = w.time + DOT_EVERY; if (u.statuses.length) tickDots(w, u); const g = u.stats.mods.regen ?? 0; if (u.hp > 0 && g && u.hp < u.stats.maxHp) u.hp = clamp(u.hp + u.stats.maxHp * g * DOT_EVERY * Math.max(0, 1 + (u.stats.mods.healing ?? 0)), 1, u.stats.maxHp); }
-    if (u.kind === 'player' || u.kind === 'raider') { const k = dt * (1 + (getStatus(u, 'overclock')?.power ?? 0)); for (const c in u.cds) { const v = u.cds[c] - (c === 'dodge' ? dt : k); if (v > 0) u.cds[c] = v; else delete u.cds[c]; } }
+    if (u.kind === 'player' || u.kind === 'raider') { const k = dt * (1 + (getStatus(u, 'overclock')?.power ?? 0)), flow = u.ultOn ? MORPH.flow : 1; for (const c in u.cds) { const v = u.cds[c] - (c === 'dodge' ? dt : c === 'basic' ? k : k * flow); if (v > 0) u.cds[c] = v; else delete u.cds[c]; } }
     sampleTrail(w, u);
   }
   tickDash(w, u, dt); integrate(w, u, dt); if (u.kind === 'player') tickPlayer(w, u, dt);
@@ -58,7 +59,7 @@ function tickWet(w: World) {
 function leave(w: World, p: PlayerEnt) {
   dropFollowers(w, p); clearMotion(w, p); const c = cs(w); for (const id of c.summons) { const s = w.unit(id); if (s?.kind === 'summon' && s.owner === p.id) { s.dead = true; w.fx({ f: 'die', id, x: s.x, y: s.y, z: s.z }); } }
   for (const r of c.rifts) for (const id of [r.a, r.b]) { const e = w.get(id) as { owner?: number; dead?: boolean } | undefined; if (e && e.owner === p.id) e.dead = true; }
-  for (const id of ['burrow', 'parry', 'absorb', 'link', 'dream', 'bubble']) removeBuff(p, id); const ulting = uc(p).ulting; resetUnit(p); uc(p).ulting = ulting; p.shield = 0; p.gauges = {}; p.comboStep = 0; p.comboAt = -9; p.ramp = {}; p.animLock = 0; p.lastCombat = p.lastHurt = -99;
+  for (const id of ['burrow', 'parry', 'absorb', 'link', 'dream', 'bubble']) removeBuff(p, id); if (p.ultOn) p.ultOn.rise = undefined; /* 动作做到一半换了世界：不再补放，十五秒从此刻起算 */ const ulting = uc(p).ulting; resetUnit(p); uc(p).ulting = ulting; p.shield = 0; p.gauges = {}; p.comboStep = 0; p.comboAt = -9; p.ramp = {}; p.animLock = 0; p.lastCombat = p.lastHurt = -99;
   const n = p.statuses.length; p.statuses = p.statuses.filter(s => !STATUS[s.id].lock && !STATUS[s.id].hard && s.id !== 'rebirth'); if (n !== p.statuses.length) refreshStats(p);
 }
 
@@ -69,10 +70,10 @@ export const combatSystem: System = {
     g.on('cast', (p, c, w) => { castSkill(w, p, c.key, c.aim); });
     g.on('dodge', (p, c, w) => { dodge(w, p, c.rot); });
     g.bus.on('leaveWorld', ({ p, w }) => leave(w, p));
-    // 工具/徒手的采集同样触发灵阵的「采尽/收割」被动并积攒真身能量（幻技命中时引擎已自行处理）
+    // 工具/徒手的采集同样触发灵阵的「采尽/收割」被动并积攒真气（幻技命中时引擎已自行处理）
     const worked = (w: World, p: PlayerEnt | null | undefined, at: Pt) => {
-      if (!p || !w.players.has(p.id) || cs(w).inLife) return; gainUlt(w, p, 2); const b = p.compiled.basic;
-      fireProcs(w, p, 'harvest', { x: at.x, y: at.y, z: at.z }, p.hold && !p.ultOn && b.procs.length ? makeCtx(p, b.element, { skillId: `tool:${p.hold}`, procs: b.procs }) : undefined);   // 兵位灵兽附在工具上：灵纹给普攻的追加也跟着生效
+      if (!p || !w.players.has(p.id) || cs(w).inLife) return; gainUlt(w, p, QI.touch + QI.work); const b = p.compiled.basic;
+      fireProcs(w, p, 'harvest', { x: at.x, y: at.y, z: at.z }, p.hold && b.procs.length ? makeCtx(p, b.element, { skillId: `tool:${p.hold}`, procs: b.procs }) : undefined);   // 兵位灵兽附在工具上：灵纹给普攻的追加也跟着生效
     };
     g.bus.on('nodeBroken', ({ w, p, e }) => worked(w, p, e)); g.bus.on('harvest', ({ w, p }) => { if (p) worked(w, p, p); });
   },

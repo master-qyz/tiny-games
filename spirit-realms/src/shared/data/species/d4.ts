@@ -62,12 +62,12 @@ export const D4: SpeciesDef[] = [
     },
     rune: { id: 'taotiecub', name: '吞噬', desc: '幻技吸血 8%；每次击败敌人获得“神力”10 秒（可叠加），越打越凶。', life: '采尽一处资源也算进食，回复 0.15 倍灵力生命，采矿伐木量 +15%；立于纹柱时，驻守灵兽以工代饭，心情越干越好，灵枢柱效率 +30%、作用量 +15%。', mods: [{ k: 'leech', v: 0.08 }, { k: 'world', mul: 1.15 }, { k: 'proc', proc: { on: 'kill', icd: 0.3, desc: '吞噬', ops: [{ op: 'buff', who: 'self', dur: 10, id: 'taotiecub_rune', name: '吞噬', status: [st('might', 10, 1)] }] } }, { k: 'proc', proc: { on: 'harvest', icd: 1, desc: '进食', ops: [{ op: 'buff', who: 'self', dur: 1, id: 'taotiecub_rune_h', name: '进食', heal: 0.15 }] } }] },
     ult: {
-      name: '真身·太古饕餮', desc: '化为只剩一张巨口的太古凶兽，登场连吞三口；普攻是吸血的血盆大咬，把猎物一次次拖回嘴边，期间幻技斩杀线 +8%、吸血 +10%。', dur: 12, stats: { hp: 0.3, atk: 0.3, def: 0.15, harvest: 0.5 },
+      name: '三吞四海', desc: '连吞三口，再一声怒吼吓退四周。变身期间它的幻技能吃掉残血的敌人，还给你回血。', stats: { hp: 0.3, atk: 0.3, def: 0.15, harvest: 0.5 },
       start: [
         { op: 'special', id: 'devour', at: 'self', radius: 12, power: 0.35, count: 1 }, { op: 'special', id: 'devour', at: 'self', delay: 0.3, radius: 12, power: 0.35, count: 1 }, { op: 'special', id: 'devour', at: 'self', delay: 0.6, radius: 12, power: 0.35, count: 1 },
         { op: 'nova', at: 'self', element: 'shadow', delay: 0.8, radius: 9, shape: 'wave', payload: hit(3, { knock: -4, status: [st('fear', 1.5)], world: { mine: 6, chop: 6 } }) },
       ],
-      basic: [{ op: 'melee', reach: 5, angle: 1.8, shape: 'fang', payload: hit(1.25, { leech: 0.12, knock: -1.5, gauge: 0.7, world: { mine: 5, chop: 5, reap: 2, gust: 2 } }) }], basicInterval: 0.55, mods: [{ k: 'execute', v: 0.08 }, { k: 'leech', v: 0.1 }],
+      mods: [{ k: 'execute', v: 0.1 }, { k: 'leech', v: 0.12 }],
     },
     attacks: [
       { id: 'chomp', name: '大口猛咬', range: 2.8, cd: 2.2, windup: 0.5, tele: { kind: 'cone', size: 3, angle: 1.4 }, ops: [{ op: 'melee', reach: 3, angle: 1.4, shape: 'fang', payload: hit(1.3, { leech: 0.3 }) }] },
@@ -142,9 +142,9 @@ export const D4: SpeciesDef[] = [
     },
     rune: { id: 'jadeserpent', name: '化雨', desc: '幻技灌注水元素，所经之处或落点留下一带细雨，持续 5 秒冲蚀敌人。', life: '不论什么幻技，用过之后地面都是湿的：挖矿顺手浇田，赶路沿途润苗；立于纹柱时，灵枢柱兼任灌溉，作用持续 +25%，效率 +15%。', mods: [{ k: 'trail', element: 'water', dur: 5, power: 0.2 }, { k: 'infuse', element: 'water', gauge: 0.6 }, { k: 'world', mul: 1, add: { water: 0.2 } }] },
     ult: {
-      name: '真身·碧落玉螭', desc: '化为横贯长空的碧玉螭龙，登场天降灵雨、万木逢春；普攻是一道道贯穿的碧浪，冲退敌人、治愈队友，期间幻技灌注木元素，处处繁生。', dur: 14, stats: { spi: 0.35, healing: 0.3, atk: 0.15, move: 0.25, farm: 0.3 },
-      start: [{ op: 'special', id: 'weather', at: 'self', arg: 'spiritrain', dur: 90 }, { op: 'launch', up: 6, glide: 14 }, { op: 'nova', at: 'self', radius: 13, shape: 'dragon', payload: hit(2.8, { gauge: 1.2, heal: 1.5, knock: 4, world: { water: 1, grow: 90 } }) }],
-      basic: [{ op: 'proj', count: 1, speed: 20, radius: 1.5, dist: 20, pierce: 12, shape: 'wave', payload: hit(0.95, { gauge: 0.6, knock: 1.5, heal: 0.12, world: { water: 0.3, grow: 5 } }) }, { op: 'proj', element: 'wood', delay: 0.15, count: 2, spread: 0.7, speed: 24, radius: 0.4, dist: 20, homing: 4, shape: 'leaf', payload: hit(0.2, { gauge: 0.4, world: { grow: 6, reap: 1 } }) }], basicInterval: 0.6, mods: [{ k: 'infuse', element: 'wood', gauge: 0.8 }, { k: 'area', mul: 1.15 }],
+      name: '碧落春雨', desc: '天降灵雨，浪头推开敌人、治愈同伴。变身期间它的幻技范围更大，并带上木元素引发繁生。', stats: { spi: 0.35, healing: 0.3, atk: 0.15, move: 0.25, farm: 0.3 },
+      start: [{ op: 'special', id: 'weather', at: 'self', arg: 'spiritrain', dur: 90 }, { op: 'launch', up: 6, glide: 15 }, { op: 'nova', at: 'self', radius: 13, shape: 'dragon', payload: hit(2.8, { gauge: 1.2, heal: 1.5, knock: 4, world: { water: 1, grow: 90 } }) }],
+      mods: [{ k: 'infuse', element: 'wood', gauge: 0.8 }, { k: 'area', mul: 1.2 }],
     },
     attacks: [
       { id: 'tail', name: '玉尾拂浪', range: 6, cd: 3, windup: 0.6, tele: { kind: 'cone', size: 6, angle: 1.4 }, ops: [{ op: 'melee', reach: 6, angle: 1.4, shape: 'wave', payload: hit(1.1, { knock: 3 }) }] },
@@ -223,9 +223,9 @@ export const D4: SpeciesDef[] = [
     },
     rune: { id: 'mimicchest', name: '聚宝', desc: '施放幻技后 8 秒内机缘 +25%、采集 +15%（每 8 秒一次）；击败敌人时耗四枚灵玉，在原地落下一阵金雨，金雨再毙敌则吐还灵玉（每 1 秒一次）。', life: '采集、收割、开箱的产量与成色一并提升；立于纹柱时，灵枢柱效率 +30%、作用量 +20%。', mods: [{ k: 'world', mul: 1.2 }, { k: 'proc', proc: { on: 'cast', icd: 8, desc: '聚宝', ops: [{ op: 'buff', who: 'self', dur: 8, id: 'mimicchest_rune', name: '聚宝', stats: { luck: 0.25, harvest: 0.15 } }] } }, { k: 'proc', proc: { on: 'kill', icd: 1, desc: '落金', ops: [{ op: 'special', id: 'coinrain', radius: 2.5, count: 4, power: 0.5 }] } }] },
     ult: {
-      name: '真身·万宝魔匣', desc: '化为一座会走路的藏宝库，登场倾箱而出，24 枚灵玉化作金雨覆地；普攻是震得满屋金币乱跳的开合巨口，期间幻技命中皆引来从天而降的金锭。', dur: 12, stats: { def: 0.35, atk: 0.25, luck: 0.5, hp: 0.15 },
-      start: [{ op: 'nova', at: 'self', radius: 7, shape: 'coin', payload: hit(1.8, { knock: 4, status: [st('stun', 0.8)] }) }, { op: 'special', id: 'coinrain', at: 'self', delay: 0.3, radius: 9, count: 24, power: 0.7 }],
-      basic: [{ op: 'melee', reach: 4.4, angle: 1.8, shape: 'fang', payload: hit(1.05, { leech: 0.06, knock: -1, gauge: 0.7, world: { mine: 4, chop: 4, reap: 1, gust: 2 } }) }, { op: 'proj', at: 'self', element: 'light', delay: 0.15, pattern: 'ring', count: 6, speed: 20, radius: 0.35, dist: 10, homing: 2, shape: 'coin', payload: hit(0.18, { gauge: 0.2, world: { mine: 0.6 } }) }], basicInterval: 0.6, mods: [{ k: 'skyfall', count: 2, power: 0.28 }],
+      name: '倾箱倒箧', desc: '金币炸开震晕敌人，再下一场灵玉雨。变身期间它的幻技命中会砸下两块金锭。', stats: { def: 0.35, atk: 0.25, luck: 0.5, hp: 0.15 },
+      start: [{ op: 'nova', at: 'self', radius: 7, shape: 'coin', payload: hit(2.4, { knock: 4, status: [st('stun', 0.8)] }) }, { op: 'special', id: 'coinrain', at: 'self', delay: 0.3, radius: 9, count: 24, power: 0.7 }],
+      mods: [{ k: 'skyfall', count: 2, power: 0.35 }],
     },
     attacks: [
       { id: 'snap', name: '合盖猛咬', range: 2.8, cd: 2.4, windup: 0.45, tele: { kind: 'cone', size: 3, angle: 1.5 }, ops: [{ op: 'melee', reach: 3, angle: 1.5, shape: 'fang', payload: hit(1.4, { status: [st('bleed', 4)] }) }] },

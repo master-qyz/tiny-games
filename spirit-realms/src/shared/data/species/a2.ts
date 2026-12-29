@@ -64,10 +64,9 @@ export const A2: SpeciesDef[] = [
     },
     rune: { id: 'pebblehog', name: '巨化', desc: '幻技的范围与体积 +40%，威力 +8%。', life: '一次浇灌、开垦、采掘覆盖更大一片；立于纹柱时，灵枢柱半径 +40%，效率 +6%。', mods: [{ k: 'area', mul: 1.4 }, { k: 'power', mul: 1.08 }] },
     ult: {
-      name: '真身·负岳石豚', desc: '化为一座会跑的小山，左键推出碾地滚石；期间刀枪难入，幻技范围扩大，每次施放都覆上石盾。', dur: 13, stats: { def: 0.45, hp: 0.25, atk: 0.15 },
-      start: [{ op: 'nova', at: 'self', radius: 6, shape: 'boulder', payload: hit(2.6, { lift: 2, status: [st('stun', 1.2)], world: { mine: 8, till: 3 } }) }, { op: 'special', id: 'taunt', at: 'self', radius: 10, dur: 4 }, { op: 'buff', who: 'self', dur: 13, id: 'pebblehog_ult', name: '负岳', shield: 2.2 }],
-      basic: [{ op: 'proj', count: 1, speed: 15, radius: 1, dist: 14, pierce: 4, grow: 0.05, shape: 'boulder', payload: hit(1.1, { knock: 1.5, world: { mine: 3, till: 1, chop: 1.5 } }) }], basicInterval: 0.65,
-      mods: [{ k: 'area', mul: 1.25 }, { k: 'guard', shield: 0.4 }],
+      name: '负岳一震', desc: '一脚震翻四周，引来敌人并披上石盾。变身期间它的幻技范围更大，每次施放都补一层厚盾。', stats: { def: 0.45, hp: 0.25, atk: 0.15 },
+      start: [{ op: 'nova', at: 'self', radius: 6, shape: 'boulder', payload: hit(2.6, { lift: 2, status: [st('stun', 1.2)], world: { mine: 8, till: 3 } }) }, { op: 'special', id: 'taunt', at: 'self', radius: 10, dur: 4 }, { op: 'buff', who: 'self', dur: 15, id: 'pebblehog_ult', name: '负岳', shield: 2.2 }],
+      mods: [{ k: 'area', mul: 1.25 }, { k: 'guard', shield: 0.7 }],
     },
     attacks: [
       { id: 'roll', name: '滚撞', ops: [{ op: 'dash', dist: 8, time: 0.7, width: 1.2, shape: 'boulder', payload: hit(1.2, { knock: 3 }) }], min: 2.5, range: 8, cd: 5, windup: 0.8, tele: { kind: 'line', size: 8, at: 'self' }, weight: 3 },
@@ -137,10 +136,9 @@ export const A2: SpeciesDef[] = [
     },
     rune: { id: 'dewmoth', name: '绵延', desc: '幻技的持续时间 +50%（领域、召唤、增益、控制皆然），灵力消耗 -8%。', life: '雨云、苔床、平台、图腾都停留得更久；立于纹柱时，灵枢柱的作用持续时间 +50%。', mods: [{ k: 'dur', mul: 1.5 }, { k: 'cost', mul: 0.92 }] },
     ult: {
-      name: '真身·曦露神蛾', desc: '展开遮月之翅化为神蛾，身周细雨不歇，左键撒出追敌蝶群；期间幻技持续更久，并灌注水灵。', dur: 14, stats: { spi: 0.35, healing: 0.25, spRegen: 0.5 },
-      start: [{ op: 'special', id: 'cleanse', at: 'self', radius: 10 }, { op: 'nova', at: 'self', radius: 8, shape: 'wave', payload: hit(2.2, { heal: 1.5, status: [st('sleep', 2)], world: { water: 1, grow: 30 } }) }, { op: 'zone', at: 'self', follow: true, radius: 6, dur: 14, tick: 1, shape: 'cloud', payload: hit(0.2, { gauge: 0.6, heal: 0.15, world: { water: 0.25, grow: 5, light: 1 } }) }],
-      basic: [{ op: 'proj', count: 3, spread: 0.6, speed: 18, radius: 0.4, dist: 20, homing: 9, shape: 'butterfly', payload: hit(0.34, { gauge: 0.6, leech: 0.08, world: { water: 0.2 } }) }], basicInterval: 0.5,
-      mods: [{ k: 'dur', mul: 1.3 }, { k: 'infuse', element: 'water', gauge: 0.6 }],
+      name: '朝露洗尘', desc: '洗去异常，一圈水浪催眠敌人，细雨随身治伤。变身期间它的幻技更持久，并带上木元素引发繁生。', stats: { spi: 0.35, healing: 0.25, spRegen: 0.5 },
+      start: [{ op: 'special', id: 'cleanse', at: 'self', radius: 10 }, { op: 'nova', at: 'self', radius: 8, shape: 'wave', payload: hit(2.2, { heal: 1.5, status: [st('sleep', 2)], world: { water: 1, grow: 30 } }) }, { op: 'zone', at: 'self', follow: true, radius: 6, dur: 15, tick: 1, shape: 'cloud', payload: hit(0.2, { gauge: 0.6, heal: 0.15, world: { water: 0.25, grow: 5, light: 1 } }) }],
+      mods: [{ k: 'dur', mul: 1.3 }, { k: 'infuse', element: 'wood', gauge: 0.6 }],
     },
     attacks: [
       { id: 'dewshot', name: '露珠弹', ops: [{ op: 'proj', count: 2, spread: 0.3, speed: 11, radius: 0.35, dist: 15, homing: 1.5, shape: 'drop', payload: hit(0.7, { status: [st('slow', 1.5)] }) }], range: 12, cd: 3, windup: 0.5, tele: { kind: 'line', size: 12, at: 'self' }, weight: 3 },
@@ -220,10 +218,9 @@ export const A2: SpeciesDef[] = [
       ],
     },
     ult: {
-      name: '真身·苍梧神鹿', desc: '头顶万木之冠化为神鹿，左键以角横扫，角过处根须缠足；所立之处自成密林，期间幻技命中有光叶坠落追击，生活作用 +50%。', dur: 14, stats: { hp: 0.3, atk: 0.28, regen: 0.02, move: 0.15 },
-      start: [{ op: 'nova', at: 'self', radius: 9, shape: 'pillar', payload: hit(3.2, { lift: 2.5, heal: 1, status: [st('root', 2)], world: { grow: 60, mend: 2 } }) }, { op: 'zone', at: 'self', follow: true, radius: 6, dur: 14, tick: 1, shape: 'leaf', payload: hit(0.2, { gauge: 0.5, heal: 0.16, world: { grow: 10, light: 1 } }) }],
-      basic: [{ op: 'melee', reach: 4.8, angle: 2, shape: 'spear', payload: hit(1.15, { knock: 1.2, world: { chop: 3, mine: 2, reap: 2 } }), onHit: [{ op: 'nova', radius: 1.6, shape: 'vine', payload: hit(0.15, { status: [st('root', 0.6, 1, 0.35)], world: { grow: 4 } }) }] }], basicInterval: 0.62,
-      mods: [{ k: 'skyfall', count: 1, power: 0.35 }, { k: 'world', mul: 1.5 }],
+      name: '万木擎天', desc: '巨木破土掀翻敌人、缠住双足，密林随身而行。变身期间它的幻技有光叶追击，采集生长效果加半。', stats: { hp: 0.3, atk: 0.28, regen: 0.02, move: 0.15 },
+      start: [{ op: 'nova', at: 'self', radius: 9, shape: 'pillar', payload: hit(3.2, { lift: 2.5, heal: 1, status: [st('root', 2)], world: { grow: 60, mend: 2 } }) }, { op: 'zone', at: 'self', follow: true, radius: 6, dur: 15, tick: 1, shape: 'leaf', payload: hit(0.2, { gauge: 0.5, heal: 0.16, world: { grow: 10, light: 1 } }) }],
+      mods: [{ k: 'skyfall', count: 1, power: 0.45 }, { k: 'world', mul: 1.5 }],
     },
     attacks: [
       { id: 'gore', name: '苍角横挑', ops: [{ op: 'melee', reach: 5.5, angle: 1.9, shape: 'spear', payload: hit(1.1, { lift: 1.2, knock: 1.5 }) }], range: 5, cd: 3, windup: 0.8, tele: { kind: 'cone', size: 5.5, angle: 1.9, at: 'self' }, weight: 4 },

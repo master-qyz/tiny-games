@@ -44,8 +44,8 @@ describe('情境判断', () => {
     expect(decide(scene({ item: null, till })).do).toBe('atk'); expect(decide(scene({ item: seed, till, sites: [tree], pointed: 1 })).do).toBe('axe');
     const bad = decide(scene({ item: seed, till: { x: 0, z: 1, ok: false, why: '石板地' } })); expect(bad).toMatchObject({ do: 'hoe', stuck: true, note: '石板地' }); expect(decide(scene({ item: seed, till, kit: {} }))).toMatchObject({ stuck: true, note: '要先翻地：做一把石锄' });
   });
-  it('手里的吃食、符纸照旧先用；真身时一律普攻', () => {
-    expect(decide(scene({ item: item('bread'), sites: [tree], foes: [foe()] }))).toMatchObject({ do: 'use', label: '食用' }); expect(decide(scene({ item: item('talisman1'), sites: [tree] }))).toMatchObject({ do: 'use', label: '投掷' }); expect(decide(scene({ ult: true, sites: [tree] })).do).toBe('atk');
+  it('手里的吃食、符纸照旧先用', () => {
+    expect(decide(scene({ item: item('bread'), sites: [tree], foes: [foe()] }))).toMatchObject({ do: 'use', label: '食用' }); expect(decide(scene({ item: item('talisman1'), sites: [tree] }))).toMatchObject({ do: 'use', label: '投掷' });
     expect(decide(scene({ item: item('wood'), sites: [tree] })).do).toBe('axe');   // 材料没有用处，不挡着干活
   });
   it('没有工具：徒手并说做一把会快得多；元素机关不归工具管，攻击键照旧是普攻', () => {
@@ -128,8 +128,8 @@ describe('采集', () => {
     for (const n of [1, 2, 3]) { const [cast, swing] = one(n); expect(swing).toBeGreaterThan(2); expect(cast, `${n} 阶`).toBeGreaterThan(swing * 3); } expect(castGain(1)).toBeLessThan(castGain(3));
   }, 30000);
   it('阶位门槛：够格全速，低一阶三成半并提醒，低两阶纹丝不动并说要哪一阶；伪造高阶工具名没用', () => {
-    const e = start(), { p } = e, n = node(e, 'ore_mithril'); face(e, n); const hit = (id: string) => { const h = n.hp; e.run(0.7); e.cmd({ c: 'tool', item: id, aim: aim(p, n) }); return h - n.hp; };
-    expect(hit('pick3')).toBe(0); p.save.kit = { pick: 1 }; expect(hit('pick3')).toBe(0); e.run(0.1); expect(told(e)).toContain('采不动，至少要精铁镐（二阶）'); p.save.kit = { pick: 2 }; expect(hit('pick3')).toBeCloseTo(4.4 * LOW, 1); e.run(0.1); expect(told(e)).toContain('换霜银镐（三阶）会快得多'); p.save.kit = { pick: 3 }; expect(hit('pick1')).toBeCloseTo(7.5, 1);
+    const e = start(), { p } = e, n = node(e, 'ore_mithril'), able = 1 + (p.stats.mods.harvest ?? 0); face(e, n); const hit = (id: string) => { const h = n.hp; e.run(0.7); e.cmd({ c: 'tool', item: id, aim: aim(p, n) }); return h - n.hp; };
+    expect(hit('pick3')).toBe(0); p.save.kit = { pick: 1 }; expect(hit('pick3')).toBe(0); e.run(0.1); expect(told(e)).toContain('采不动，至少要精铁镐（二阶）'); p.save.kit = { pick: 2 }; expect(hit('pick3')).toBeCloseTo(4.4 * LOW * able, 1); e.run(0.1); expect(told(e)).toContain('换霜银镐（三阶）会快得多'); p.save.kit = { pick: 3 }; expect(hit('pick1')).toBeCloseTo(7.5 * able, 1);
     expect([0, 1, 2, 3].map(h => tierMul(h, 3))).toEqual([0, 0, LOW, 1]); p.save.kit = {}; const h = n.hp; e.cmd({ c: 'interact', id: n.id }); expect(n.hp).toBe(h);
   });
   it('挥工具时手里换成那一件，旁人也看得见；停手约一秒换回兵器，出招立刻换回', () => {

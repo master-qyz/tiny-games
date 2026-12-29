@@ -1,6 +1,6 @@
 /**
  * 任务与 NPC。
- * - main：主线（m01→m49），无 npc 且无 have 目标，自动接取、达成即自动结算；req 串成一条线。
+ * - main：主线（m01→m49），无 npc 且无 have 目标，自动接取、达成即自动结算；req 串成一条线，另有 m_ride、m_arm、m_morph 三课从中岔出、并行不挡路。
  * - side：支线，由 npc 发布；突出反应/羁绊/变异/传承/秘境等组合玩法。
  * - world：各界的门径（含沧溟界解锁链 q_tide1→q_tide3「渔火故人」）。
  */
@@ -11,8 +11,8 @@ type Goal = [text: string, g: QuestGoal];
 type Reward = [xp: number, insight: number, jade: number, items?: string, beast?: { sp: string; lv: number }];
 const quest = (chapter: QuestDef['chapter'], id: string, name: string, desc: string, goals: Goal[], [xp, insight, jade, items, beast]: Reward, tip: string, o: Partial<QuestDef> = {}): QuestDef =>
   ({ id, name, chapter, desc, goals: goals.map(([text, g]) => ({ g, text })), rewards: { xp, insight, jade, ...(items ? { items: stacks(items) } : {}), ...(beast ? { beast } : {}) }, tip, ...o });
-/** 主线：自动以上一环为前置 */
-const line = (rows: [id: string, name: string, desc: string, goals: Goal[], r: Reward, tip: string][]) => rows.map(([id, name, desc, goals, r, tip], i) => quest('main', id, name, desc, goals, r, tip, i ? { req: [rows[i - 1][0]] } : {}));
+/** 主线：自动以上一环为前置；写了 after 的是岔出来的一课（骑乘、打兵器、变身），接在那一环后头与主线并行，做没做都不挡主线 */
+const line = (rows: [id: string, name: string, desc: string, goals: Goal[], r: Reward, tip: string, after?: string][]) => { let last = ''; return rows.map(([id, name, desc, goals, r, tip, after]) => { const req = after ?? last; if (!after) last = id; return quest('main', id, name, desc, goals, r, tip, req ? { req: [req] } : {}); }); };
 const side = (npc: string, id: string, name: string, req: string, desc: string, goals: Goal[], r: Reward, tip: string) => quest('side', id, name, desc, goals, r, tip, { npc, ...(req ? { req: req.split(' ') } : {}) });
 const gate = (npc: string, id: string, name: string, req: string, desc: string, goals: Goal[], r: Reward, tip: string) => quest('world', id, name, desc, goals, r, tip, { npc, ...(req ? { req: req.split(' ') } : {}) });
 
@@ -24,12 +24,12 @@ const MAIN = line([
   ['m02', '斧凿之始', '赤手空拳终究慢了些。老者丢来一截麻绳：「器者，人之延也。先有斧凿，后有城郭。」', [
     ['制作石斧', { t: 'craft', item: 'axe1', n: 1 }], ['制作石镐', { t: 'craft', item: 'pick1', n: 1 }], ['建造工作台', { t: 'build', bld: 'workbench', n: 1 }]],
     [50, 5, 30, 'talisman1 5 berry 10'], '按 C 打开制作面板，手工制作石斧与石镐；按 B 打开建造，在「工坊」一类里选中工作台，左键放置。工具做好就一直带在身上，不占格子也不用切换：对着树按攻击自动用斧，对着石头自动用镐。'],
-  ['m03', '第一契', '「幻灵师的刀剑不出自炉火，」老者指向林间窸窣的草叶，「而是出自信任。去，和它们中的一个立契。」', [
+  ['m03', '第一契', '「剑谁都能打，」老者指向林间窸窣的草叶，「剑上那点光，得有谁肯帮你。去，和它们中的一个立契。」', [
     ['与任意一只灵兽结契', { t: 'capture', n: 1 }]],
     [70, 6, 30, 'talisman1 4 bandage 3'], '先以左键把野兽打至残血，出现「收服」时轻点 T，契符便自行飞向它。血量越低、越是昏睡或被困，越易成功；投喂它喜欢的食物也能增进亲和。'],
-  ['m04', '幻化成兵', '契成之时，灵兽化作一道流光没入掌心，又在下一次呼吸里凝成兵刃。它的脾性，便是这件兵器的脾性。', [
+  ['m04', '幻化成兵', '契成之时，灵兽化作一道流光没入掌心，手里的兵器便亮了一线。真要出手时，它才肯露出自己的那口刃。', [
     ['把一只灵兽放进「兵」位', { t: 'equip', slot: 'weapon', n: 1 }], ['施放「兵」位幻技', { t: 'cast', key: 'weapon', n: 3 }]],
-    [80, 6, 30, 'potion_hp1 2 berry 6'], '按 K 打开「灵阵」，把灵兽拖入「兵」位。左键的普攻会随兵器类型改变，右键施放它的兵位幻技。同一只灵兽放在兵、翼、器、甲四处，会变成四件完全不同的装备。'],
+    [80, 6, 30, 'potion_hp1 2 berry 6'], '按 K 打开「灵阵」，把灵兽放进「兵」位，按右键放它的幻技。左键怎么打看手里的兵器，带什么元素、放什么幻技看这只灵兽。它平时不露面，出手时才显形；同一只放进兵、甲、遁、器，是四样不同的本事。'],
   ['m05', '以技代斧', '「你以为幻技只是用来打架的？」老者大笑，「水能浇田，风能割稻，火能炼铁。眼里只有刀的人，拿到的也只是一把刀。」', [
     ['采集木材', { t: 'gather', item: 'wood', n: 40 }], ['击败野生灵兽', { t: 'kill', n: 3 }]],
     [100, 6, 40, 'talisman1 3 seed_rice 4'], '斧子稳当，幻技痛快：对着树木或岩石放一发对口的幻技，抵得上挥好几下工具，还能一次带倒一片。木、风、焰系善伐木，岩、冰、雷系善采矿，风、影系善收割；兵位上的灵兽也会附在斧镐上，让它们更快。每个技能的「生活」说明都写在灵阵面板里。'],
@@ -49,14 +49,23 @@ const MAIN = line([
     ['研究「薪火冶炼」', { t: 'tech', id: 'tech_smelt' }], ['建造熔炉', { t: 'build', bld: 'furnace', n: 1 }], ['冶炼赤铜锭', { t: 'craft', item: 'copperbar', n: 4 }]],
     [230, 8, 60, 'coal 10 ironore 6'], '赤铜、精铁与黑炭都在青岚界广场外的矿坡上，黏土在泥塘。按 N 打开科技树，用「悟性」研究。悟性来自新图鉴、首次触发的反应与共鸣、任务与界主。木材可在熔炉里烧成木炭；对熔炉施放焰系幻技能让炉火更旺。'],
   ['m11', '乘风而起', '「站在地上看山，和站在风里看山，是两座不同的山。」', [
-    ['修为达到 3 级', { t: 'level', lv: 3 }], ['把一只灵兽放进「翼」位', { t: 'equip', slot: 'wing', n: 1 }], ['施放「翼」位幻技', { t: 'cast', key: 'wing', n: 3 }]],
-    [260, 8, 60, 'windstone 6 feather 6'], '3 级解锁「翼」位，按 E 施放。空中按住空格可滑翔。岚隼的「乘风破云」会留下上升气流，队友也能借力。'],
+    ['修为达到 3 级', { t: 'level', lv: 3 }], ['把一只灵兽放进「遁」位', { t: 'equip', slot: 'wing', n: 1 }], ['施放「遁」位幻技', { t: 'cast', key: 'wing', n: 3 }]],
+    [260, 8, 60, 'windstone 6 feather 6'], '3 级解锁「遁」位，疾冲、瞬移、滑翔都在这里，按 E 施放。空中按住空格可滑翔。岚隼的「乘风破云」会留下上升气流，队友也能借力。'],
+  ['m_ride', '且骑且行', '「走累了？」老者拍了拍你身边那只灵兽的背，「它早就想驮你一程，是你一直没开口。」', [
+    ['修为达到 4 级', { t: 'level', lv: 4 }], ['把一只灵兽放进「坐骑」位', { t: 'equip', slot: 'core', n: 1 }], ['骑上它走一程', { t: 'ride', n: 1 }]],
+    [280, 8, 60, 'feed_grass 4 feed_fruit 2'], '4 级开「坐骑」位，在灵阵正中间。按 K 把灵兽放进去，再按 H 骑上，想下来再按一次。有的跑、有的跳、有的会飞，赶路不费体力；一出招就会自己下来。', 'm11'],
   ['m12', '灵纹相生', '老者在沙上画了一个环：「四器分立，不过四件兵器。中间若有灵纹相连——便是一副阵。」', [
-    ['修为达到 5 级', { t: 'level', lv: 5 }], ['把一只灵兽放进兵翼之间的纹位', { t: 'equip', slot: 'r1', n: 1 }]],
-    [320, 10, 80, 'talisman1 6 potion_hp1 3'], '5 级解锁纹位 r1（兵与翼之间）。置于此处的灵兽不出技能，而是把「灵纹」同时赋予相邻两个幻技：青叶狐的「多重」让一剑成三剑，岚隼的「追风」让飞刃自己找人——也自己找树。'],
+    ['修为达到 5 级', { t: 'level', lv: 5 }], ['把一只灵兽放进兵遁之间的纹位', { t: 'equip', slot: 'r1', n: 1 }]],
+    [320, 10, 80, 'talisman1 6 potion_hp1 3'], '5 级解锁纹位 r1（兵与遁之间）。置于此处的灵兽不出技能，而是把「灵纹」同时赋予相邻两个幻技：青叶狐的「多重」让一剑成三剑，岚隼的「追风」让飞刃自己找人——也自己找树。'],
+  ['m_arm', '自己的兵器', '铸师欧冶青瞥了眼你手里的木头家伙：「哄孩子的。炉子都有了，怎么不给自己打一把像样的？」', [
+    ['打一把赤铜兵器，拿在手上', { t: 'wear', slot: 'hand', tier: 1 }]],
+    [330, 10, 80, 'copperbar 3 rope 2'], '在工作台旁按 C 打开制作，挑一把赤铜兵器，做好后到行囊里选中它拿上。剑、枪、锤、弓随你挑：左键怎么打看手里的兵器，换兵器不会动灵阵。', 'm12'],
   ['m13', '元素相激', '水遇雷则鸣，木遇火则燎原。天地间的道理，大半藏在两样东西相撞的那一瞬。', [
     ['触发元素反应', { t: 'reaction', n: 3 }]],
     [360, 10, 80, 'crystal 4 berryjam 3'], '先用一种元素命中目标使其附着，再以另一种元素命中即触发反应。随行灵兽、兵位、器位各用不同元素最为顺手；反应同样能作用于树木、矿石与作物。'],
+  ['m_morph', '一身皆兽', '胸口那团气越攒越烫。老者往后退了三步：「别憋着，让它们都出来。」', [
+    ['变身一次', { t: 'cast', key: 'ult', n: 1 }]],
+    [380, 10, 90, 'potion_hp1 3 potion_sp1 2'], '兵、甲、遁、器里至少放两只灵兽。打斗会攒真气，攒满按 V 变身：15 秒里幻技好得快、灵力省三成，放开了连着用。采集、种田也照常。', 'm13'],
   ['m14', '法器在手', '灯、铃、匣、鼓……有些灵兽天生更适合被捧在手心。', [
     ['修为达到 7 级', { t: 'level', lv: 7 }], ['把一只灵兽放进「器」位', { t: 'equip', slot: 'relic', n: 1 }], ['施放「器」位幻技', { t: 'cast', key: 'relic', n: 5 }]],
     [430, 10, 100, 'talisman1 6 seed_moonflower 2'], '7 级解锁「器」位，按 R 施放。器位多为召唤、领域与功能之技。灵兽放在它的「本命位」时威力 +25%，图鉴与灵阵面板都会标出。'],
@@ -77,8 +86,8 @@ const MAIN = line([
     ['制作炎掌冰饮', { t: 'craft', item: 'cactusice', n: 2 }], ['采集黑曜石', { t: 'gather', item: 'obsidian', n: 8 }], ['采集炎铜矿', { t: 'gather', item: 'emberore', n: 12 }]],
     [1100, 12, 180, 'sulfur 10 talisman2 3'], '炎掌果长在仙人掌上；灵露赛雅先给了你两滴，往后可从灵草与露光蛾身上得来。黑曜石与炎铜就在出生点外的矿坡，质地较硬，石镐啃得很慢，精铁镐或十二级以上灵兽的岩、冰系幻技才得力；同一种元素命中对应矿脉时产量翻倍。'],
   ['m20', '灵纹贯通', '第二条灵脉在肋下苏醒，像有人在你身体里推开了一扇窗。', [
-    ['研究「灵纹贯通·一」', { t: 'tech', id: 'tech_rune2' }], ['把一只灵兽放进翼器之间的纹位', { t: 'equip', slot: 'r2', n: 1 }]],
-    [1200, 12, 180, 'crystal 6 talisman2 3'], '纹位 r2 连接「翼」与「器」。试试把露光蛾的「绵延」或石甲豚的「巨化」放进去：云更大，雨更久，田也浇得更宽。'],
+    ['研究「灵纹贯通·一」', { t: 'tech', id: 'tech_rune2' }], ['把一只灵兽放进遁器之间的纹位', { t: 'equip', slot: 'r2', n: 1 }]],
+    [1200, 12, 180, 'crystal 6 talisman2 3'], '纹位 r2 连接「遁」与「器」。试试把露光蛾的「绵延」或石甲豚的「巨化」放进去：云更大，雨更久，田也浇得更宽。'],
   ['m21', '真火淬金', '欧冶青托商队捎来口信：「炎铜不肯化？那是火不够真。」', [
     ['与焰系灵兽结契', { t: 'capture', element: 'fire', n: 1 }], ['冶炼炎铜锭', { t: 'craft', item: 'emberbar', n: 4 }]],
     [1400, 14, 200, 'talisman2 4 magmacore 1'], '炎铜锭需炎铜矿与硫磺。让焰系灵兽驻守熔炉旁的灵枢柱并选择「焙火」，熔炼会快上许多；焰与岩的反应「熔炼」更能让矿石落地成锭。'],
@@ -111,16 +120,16 @@ const MAIN = line([
   ['m30', '深海拾珠', '海棠说，蚌不是被撬开的，是被月光骗开的。', [
     ['采集沧珠', { t: 'gather', item: 'pearl', n: 4 }], ['与水系灵兽结契', { t: 'capture', element: 'water', n: 2 }]],
     [4000, 18, 400, 'talisman3 2 coral 6'], '沧珠蚌怕光——光系幻技能让它自己张开。对鱼群施放雷系幻技，或以水雷「感电」一次收尽整群。'],
-  ['m31', '真身化灵', '灵阵正中那处空白，忽然睁开了眼。', [
-    ['研究「阵眼·真身」', { t: 'tech', id: 'tech_core' }], ['把一只灵兽放进「阵眼」', { t: 'equip', slot: 'core', n: 1 }], ['施展真身幻化', { t: 'cast', key: 'ult', n: 1 }]],
-    [4600, 20, 500, 'elixir_atk 2 iceheart 2'], '造成伤害、触发反应都会积攒真气，满后按 V 化为真身。界主级灵兽的真身尤为骇人，若你已与鹿王或炎犀结契，不妨一试。'],
+  ['m31', '万灵同身', '甲、刃、翼、灯一样样亮起来，像有人挨个推开了你身体里的窗。', [
+    ['研究「变身·久持」', { t: 'tech', id: 'tech_core' }], ['把一只灵兽放进「坐骑」位', { t: 'equip', slot: 'core', n: 1 }], ['再变身一次', { t: 'cast', key: 'ult', n: 1 }]],
+    [4600, 20, 500, 'elixir_atk 2 iceheart 2'], '研究后变身多撑 4 秒。四个主位都放上灵兽，变身时四只各出一份力；开场那一击由「兵」位的灵兽来放，鹿王、炎犀这样的界主声势最大。'],
   ['m32', '鲲落沧溟', '海面先是平了，然后整片海都站了起来。', [
     ['击败沧溟界主「沧溟鲲」', { t: 'boss', sp: 'leviakun' }]],
-    [7000, 34, 1200, 'talisman3 4 potion_hp2 5 pearl 3'], '沧溟鲲属水与风，雷系双重克制，木系、冰系次之。它跃海坠击前会标出落点；「归墟」漩涡先吸后爆，以翼位幻技挣脱，跑出九米之外。'],
+    [7000, 34, 1200, 'talisman3 4 potion_hp2 5 pearl 3'], '沧溟鲲属水与风，雷系双重克制，木系、冰系次之。它跃海坠击前会标出落点；「归墟」漩涡先吸后爆，以遁位幻技挣脱，跑出九米之外。'],
   // ───── 天浮界 ─────
   ['m33', '御风登天', '「上面的门不用钥匙，」海棠抬头，「它听风。三股不同的风一起唱，它才肯开。」', [
     ['与风系灵兽结契', { t: 'capture', element: 'wind', n: 2 }], ['抵达天浮界', { t: 'visit', world: 'sky' }]],
-    [4800, 20, 500, 'skycandy 3 feather 10'], '在共鸣祭坛（各界皆有遗迹，亦可自建）前，让灵阵中同时有三只以上风系灵兽，按 F 共鸣。岚隼、云绵羊、风鲤、风车灵、沧溟鲲皆属风；纹位、随行、阵眼都计入。'],
+    [4800, 20, 500, 'skycandy 3 feather 10'], '在共鸣祭坛（各界皆有遗迹，亦可自建）前，让灵阵中同时有三只以上风系灵兽，按 F 共鸣。岚隼、云绵羊、风鲤、风车灵、沧溟鲲皆属风；纹位、随行、坐骑都计入。'],
   ['m34', '云上拾星', '云崖把自己系在一只风筝上：「在天上，脚踏实地是个比喻。」', [
     ['与御风匠·云崖交谈', { t: 'talk', npc: 'npc_yunya' }], ['采集雷纹玉', { t: 'gather', item: 'thunderjade', n: 5 }], ['采集星砂', { t: 'gather', item: 'stardust', n: 6 }]],
     [5400, 20, 550, 'cloudsilk 4 talisman3 2'], '坠入云海当场殒命，要到床榻或星门才醒；走到岛缘会自己收住脚，跳过去之前先看准落点。云绵羊的云垫、苔藤与光桥都能架路；雷纹玉簇以雷系幻技充能亦可采得。'],
@@ -139,7 +148,7 @@ const MAIN = line([
     [8200, 26, 900, 'talisman3 4 elixir_ult 1'], '四纹俱全，灵阵首尾相衔。兵位幻技此刻同时受 r1 与 r4 两道灵纹改写，甲位则受 r3 与 r4——试着让它们互相成全。'],
   ['m39', '九幽烛照', '九盏狐火在河心次第亮起。她回过头，每一条尾巴上都写着一个名字。', [
     ['击败幽冥界主「九幽烛狐」', { t: 'boss', sp: 'ninefox' }]],
-    [12000, 40, 2000, 'talisman4 2 potion_sp2 3 netherbar 4'], '烛狐属影与焰，光、水、风系皆可克制。千面画皮时只有一只是真身——拖着九盏灯的那只；「灭烛」之前跑得越远越好；九曜焚天时不停走位，别让两种元素在身上相遇。'],
+    [12000, 40, 2000, 'talisman4 2 potion_sp2 3 netherbar 4'], '烛狐属影与焰，光、水、风系皆可克制。千面画皮时只有一只是正主——拖着九盏灯的那只；「灭烛」之前跑得越远越好；九曜焚天时不停走位，别让两种元素在身上相遇。'],
   // ───── 机巧界 ─────
   ['m40', '天工残卷', '渡叔从船底摸出一只锈死的铜匣：「有个客人忘在船上的，说修好了它，就能修好一座城。」', [
     ['研究「灵路经纬」', { t: 'tech', id: 'tech_circuit' }], ['研究「机巧之心」', { t: 'tech', id: 'tech_mechcore' }], ['组装机巧核心', { t: 'craft', item: 'mechcore', n: 1 }]],
@@ -272,7 +281,7 @@ const SIDE: QuestDef[] = [
   // ───── 太初界 ─────
   side('npc_taixu', 's_nine', '九元俱在', 'm45', '「把它们全部叫来，」太虚说，「九种颜色都到齐的时候，这里会很吵。我很久没听过吵闹了。」', [
     ['触发元素反应', { t: 'reaction', n: 60 }], ['激活共鸣或羁绊', { t: 'resonance', n: 6 }]],
-    [22000, 45, 3000, 'dragonvein 4 talisman4 3 seed_kingginseng 2'], '灵阵十一位足以容下九种元素。共鸣统计包含纹位、阵眼与随行。'),
+    [22000, 45, 3000, 'dragonvein 4 talisman4 3 seed_kingginseng 2'], '灵阵十一位足以容下九种元素。纹位、坐骑、随行上的灵兽都算数。'),
   side('npc_taixu', 's_seed', '种下一个世界', 's_nine', '太虚摊开手，掌心有一粒会呼吸的种子：「我守了它很久。现在它想看看，有人住的地方是什么样子。」', [
     ['收获九品金莲', { t: 'harvest', crop: 'goldlotus', n: 3 }], ['收获参王', { t: 'harvest', crop: 'kingginseng', n: 2 }], ['建造界木盆栽', { t: 'build', bld: 'worldtree', n: 1 }]],
     [26000, 50, 4000, 'worldseed 2 fert3 10 dragonfeast 1'], '金莲由灵藕光化而来，参王由灵参木化而来。龙脉沃土与虹霓反应能大幅提升品质。'),
@@ -295,7 +304,7 @@ const GATES: QuestDef[] = [
   // ───── 其余诸界的门径 ─────
   gate('npc_haitang', 'q_sky1', '风起天阙', 'm30', '「风系的灵兽都不爱落地，」海棠说，「你得先让它们觉得，跟着你也算是在飞。」', [
     ['建造或寻访共鸣祭坛：研究「九元共鸣」', { t: 'tech', id: 'tech_altar' }], ['与风系灵兽结契', { t: 'capture', element: 'wind', n: 3 }]],
-    [4600, 20, 700, 'windstone 16 feather 16 elixir_haste 3'], '三只风系灵兽同时上阵（兵、翼、器、甲、纹、眼、随皆可），在共鸣祭坛前按 F，天浮界即开。'),
+    [4600, 20, 700, 'windstone 16 feather 16 elixir_haste 3'], '三只风系灵兽同时上阵（兵、甲、遁、器、纹、骑、随都算），在共鸣祭坛前按 F，天浮界即开。'),
   gate('npc_wuxiang', 'q_shade1', '准予过境', 'm28', '「那张纸我见过一次，」无相客比了个大小，「在一口空棺材里。棺材的主人出门了，还没回来。」', [
     ['自葬剑古墟成功撤离', { t: 'extract', realm: 'tomb', n: 2 }], ['收集残剑', { t: 'gather', item: 'swordfrag', n: 6 }]],
     [6000, 24, 900, 'realmkey 4 revive 1 salve 3'], '冥府路引只在葬剑古墟 Ⅱ 阶以上出现，每一趟都有，藏处会标在地图上。先在 Ⅰ 阶熟悉撤离点的脾气，再下深处。'),
@@ -310,7 +319,8 @@ const shop = (s: string) => ({ sell: stacks(s)!.map(x => ({ id: x.id, price: x.n
 export const NPCS: NpcDef[] = [
   { id: 'npc_qingxuan', name: '青玄', title: '引路师尊', world: 'verdant', look: { hue: 200, hat: 'bun', robe: '#e6ece8' }, lines: [
     '灵兽不是器物。它肯为你化剑，是因为它信你不会拿它去做亏心事。',
-    '兵、翼、器、甲，四位成环；中间的纹，便是它们彼此说话的法子。',
+    '兵、甲、遁、器，四位成环；中间的纹，便是它们彼此说话的法子。',
+    '你问它们平日躲哪儿去了？就在你身上。动手时自会露面，用完便收，省力气。',
     '从前八界本是一界。后来大家意见不合，天就裂成了八片。',
     '你问我多大年纪？这棵苍梧木还是我浇的第一瓢水。',
     '同一招水法，落在敌人身上是兵，落在田里是雨。区别只在你心里想着什么。',
@@ -322,14 +332,15 @@ export const NPCS: NpcDef[] = [
     '多余的矿石木头尽管拿来，我按重量收，按良心给价。……良心轻，您多担待。',
     '听说有人把种出来的灯笼瓜卖到了幽冥界，那边正缺照明，啧，天才。',
     '人可以没有房子，但不能没有箱子。这是我爹破产前说的最后一句话。'],
-    shop: shop('seed_wheat 8 seed_cabbage 10 seed_pumpkin 14 seed_berry 12 seed_cotton 12 seed_tea 18 seed_mushroom 8 seed_herb 8 seed_moonflower 32 rope 12 bone 10 cloth 34 honey 30 egg 18 milk 20 feed_grass 14 feed_fruit 26 crystal 48') },
+    shop: shop('seed_wheat 8 seed_cabbage 10 seed_pumpkin 14 seed_berry 12 seed_cotton 12 seed_tea 18 seed_mushroom 8 seed_herb 8 seed_moonflower 32 rope 12 bone 10 cloth 34 honey 30 egg 18 milk 20 feed_grass 14 feed_fruit 26 crystal 48 hat_1 72 boot_1 80') },
   { id: 'npc_ouye', name: '欧冶青', title: '铸师', world: 'verdant', look: { hue: 12, hat: 'none', robe: '#7a4b3a' }, lines: [
     '铁有脾气，你越急它越脆。人也一样。',
     '我祖上铸过一柄不开锋的王剑。问为什么？因为当年用不着。',
+    '兵器管怎么打，里头住着谁管打得多疼。前一半找我，后一半你自己去林子里请。',
     '你那只石甲豚不错。借我两天？……看一眼总行吧。',
     '火吻过石头，石头会哭，哭出来的就是锭子。这叫「熔炼」。',
     '后期全靠幻技开矿？哼。……那镐子记得还我，还能回炉。'],
-    shop: shop('coal 7 copperore 9 ironore 15 copperbar 32 ironbar 56 glass 24 leather 38 gearpart 58') },
+    shop: shop('coal 7 copperore 9 ironore 15 copperbar 32 ironbar 56 glass 24 leather 38 gearpart 58 arm_sword_1 115 arm_spear_1 96 arm_bow_1 102 arm_greatsword_2 325') },
   { id: 'npc_jiangsou', name: '江叟', title: '渔翁', world: 'verdant', look: { hue: 210, hat: 'straw', robe: '#5f7f8f' }, lines: [
     '嘘——鱼听得懂叹气，听不懂说话。',
     '这湖底下有一道门，退潮的时候能看见一点光。五十年没退过潮了。',
@@ -343,7 +354,7 @@ export const NPCS: NpcDef[] = [
     '沙丘会走路。昨天的路，今天就只是昨天的了。',
     '焚岳炎犀翻身的时候，整片沙海都跟着起浪。你若要去找它，请先结清账单。',
     '夜里会变冷，别把冰饮喝完——也别只带冰饮。'],
-    shop: shop('cactusice 58 cactusfruit 22 seed_chili 16 seed_lotus 24 elixir_heat 98 sulfur 20 glasssand 16 obsidian 32 spiritink 64 talisman2 90 tea 24') },
+    shop: shop('cactusice 58 cactusfruit 22 seed_chili 16 seed_lotus 24 elixir_heat 98 sulfur 20 glasssand 16 obsidian 32 spiritink 64 talisman2 90 tea 24 boot_3 240') },
   { id: 'npc_wuxiang', name: '无相客', title: '秘境掮客', world: 'ember', look: { hue: 280, hat: 'mask', robe: '#2f2a45' }, lines: [
     '裂隙后面不是别处，是这里的背面。',
     '三样东西别带进去：贪心、犹豫，还有借来的灵兽。',
@@ -357,7 +368,7 @@ export const NPCS: NpcDef[] = [
     '他说去湖心取个包裹，一会儿就回来。……已经是第七个冬天了。',
     '冰面走稳些。会唱歌的那种冰可以踩，不出声的不行。',
     '你带来的火，能分我一点吗？谢谢。'],
-    shop: shop('hotpot 130 elixir_cold 98 fishsoup 70 wool 28 coal 7 frostpine 32 seed_ginseng 64 iceheart 170 feed_mineral 32') },
+    shop: shop('hotpot 130 elixir_cold 98 fishsoup 70 wool 28 coal 7 frostpine 32 seed_ginseng 64 iceheart 170 feed_mineral 32 hat_4 200') },
   { id: 'npc_haitang', name: '海棠', title: '采珠女', world: 'tide', look: { hue: 350, hat: 'flower', robe: '#3f9fb8' }, lines: [
     '潮水记得一切，只是它从不说。',
     '蚌要在月光下才肯开口，跟人一样。',
@@ -371,7 +382,7 @@ export const NPCS: NpcDef[] = [
     '雷麒打喷嚏的那天，我丢了一只风筝、两只鞋。',
     '天上没有路，所以每条路都是新的。',
     '地上人总问我怕不怕掉下去。我倒想问问，你们怕不怕飞不起来？'],
-    shop: shop('skycandy 110 skyfruit 48 cloudsilk 74 feather 14 stardust 92 windstone 24 elixir_haste 105 talisman3 280 seed_cloudtea 44') },
+    shop: shop('skycandy 110 skyfruit 48 cloudsilk 74 feather 14 stardust 92 windstone 24 elixir_haste 105 talisman3 280 seed_cloudtea 44 boot_5 360') },
   { id: 'npc_mengqi', name: '孟七娘', title: '忘川茶棚主', world: 'shade', look: { hue: 260, hat: 'hood', robe: '#4a3a63' }, lines: [
     '客官打尖还是住店？住店的话，要先问问你是不是活的。',
     '我这茶不收钱，收一段你不想要的回忆。',
@@ -385,14 +396,14 @@ export const NPCS: NpcDef[] = [
     '别捞水里的东西。它们不是掉了，是放下了。',
     '有个戴面具的常坐我的船，每次都说同一句话：「这次是真的回去了。」',
     '对岸？对岸也没什么，就是没有我。'],
-    shop: shop('netherwood 46 netherore 58 bone 12 revive 340 realmkey 220 recallscroll 90 talisman3 280') },
+    shop: shop('netherwood 46 netherore 58 bone 12 revive 340 realmkey 220 recallscroll 90 talisman3 280 arm_scythe_6 1050') },
   { id: 'npc_yanqi', name: '偃七', title: '末代偃师', world: 'gear', look: { hue: 40, hat: 'gear', robe: '#8a6f4a' }, lines: [
     '这座城有十万个零件，我修好了九万九千九百九十九个。剩下那个是我。',
     '千机神匠是我师祖造的。它一直在等下班的钟声，可没人记得造钟。',
     '傀儡没有灵魂？那你说说，它为什么每晚都朝着月亮的方向停机？',
     '灵路和经脉是一回事。所以好偃师都懂点推拿。',
     '别碰那个拉杆。……你已经拉了是吧。没事，反正只是我的晚饭。'],
-    shop: shop('gearpart 58 circuit 210 oil 34 powercell 340 mithrilore 88 ironbar 56 potion_hp2 165 elixir_harvest 110') },
+    shop: shop('gearpart 58 circuit 210 oil 34 powercell 340 mithrilore 88 ironbar 56 potion_hp2 165 elixir_harvest 110 cuff_7 590') },
   { id: 'npc_xiaochi', name: '小齿', title: '自醒傀儡', world: 'gear', look: { hue: 180, hat: 'gear', robe: '#b8c4c9' }, lines: [
     '你好。检测到：活物。检测到：微笑。……微笑的用途是什么？',
     '我的名字是自己取的。偃师大人说，这是第一个「不在图纸上」的零件。',
