@@ -13,7 +13,7 @@ import { TAU } from '../../../../shared/math';
 export const T = { value: 0 };
 export const tick = () => { T.value = (performance.now() / 1000) % 3600; };
 const ViewH = { value: 540 };
-export interface MatU { uGlow: { value: number }; uFlash: { value: THREE.Vector4 }; uTint: { value: THREE.Vector4 }; uDis: { value: number }; uEdge: { value: THREE.Color }; uFade: { value: number }; uFace: { value: THREE.Texture | null }; uFrame: { value: THREE.Vector2 }; uRim: { value: number }; uHide: { value: number }; /** 身上灵甲照过来的光：xyz 光色 w 强弱 */ uAura?: { value: THREE.Vector4 }; /** 胸背罩着灵甲几成：罩着时衣服上的徽记隐去 */ uClad?: { value: number } }
+export interface MatU { uGlow: { value: number }; uFlash: { value: THREE.Vector4 }; uTint: { value: THREE.Vector4 }; uDis: { value: number }; uEdge: { value: THREE.Color }; uFade: { value: number }; uFace: { value: THREE.Texture | null }; uFrame: { value: THREE.Vector2 }; uRim: { value: number }; uHide: { value: number }; /** 身上灵甲照过来的光：xyz 光色 w 强弱 */ uAura?: { value: THREE.Vector4 }; }
 export type SpiritMat = THREE.MeshLambertMaterial & { u: MatU };
 const RAMP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL', 'dotNL = mix( dotNL, smoothstep( 0.02, 0.5, dotNL ) * 0.82 + 0.1 * dotNL, 0.75 );\n\tvec3 irradiance = dotNL');
 /**

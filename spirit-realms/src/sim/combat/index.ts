@@ -59,7 +59,7 @@ function tickWet(w: World) {
 function leave(w: World, p: PlayerEnt) {
   dropFollowers(w, p); clearMotion(w, p); const c = cs(w); for (const id of c.summons) { const s = w.unit(id); if (s?.kind === 'summon' && s.owner === p.id) { s.dead = true; w.fx({ f: 'die', id, x: s.x, y: s.y, z: s.z }); } }
   for (const r of c.rifts) for (const id of [r.a, r.b]) { const e = w.get(id) as { owner?: number; dead?: boolean } | undefined; if (e && e.owner === p.id) e.dead = true; }
-  for (const id of ['burrow', 'parry', 'absorb', 'link', 'dream', 'bubble']) removeBuff(p, id); if (p.ultOn) p.ultOn.rise = undefined; /* 动作做到一半换了世界：不再补放，十五秒从此刻起算 */ const ulting = uc(p).ulting; resetUnit(p); uc(p).ulting = ulting; p.shield = 0; p.gauges = {}; p.comboStep = 0; p.comboAt = -9; p.ramp = {}; p.animLock = 0; p.lastCombat = p.lastHurt = -99;
+  for (const id of ['burrow', 'parry', 'absorb', 'link', 'dream', 'bubble']) removeBuff(p, id); if (p.ultOn) p.ultOn.rise = undefined; /* 动作做到一半换了世界：不再补放，持续时间从此刻起算 */ const ulting = uc(p).ulting; resetUnit(p); uc(p).ulting = ulting; p.shield = 0; p.gauges = {}; p.comboStep = 0; p.comboAt = -9; p.ramp = {}; p.animLock = 0; p.lastCombat = p.lastHurt = -99;
   const n = p.statuses.length; p.statuses = p.statuses.filter(s => !STATUS[s.id].lock && !STATUS[s.id].hard && s.id !== 'rebirth'); if (n !== p.statuses.length) refreshStats(p);
 }
 

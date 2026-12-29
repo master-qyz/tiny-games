@@ -104,7 +104,7 @@ export interface Vitals {
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
   cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
-  ultLeft?: number; downed?: number; /** 坠入云海而死：无人能救 */ fell?: boolean; /** 正在引导传往哪块传送石 */ way?: { name: string; left: number; total: number }; /** 正躺着就寝 */ rest?: boolean; /** 从坐骑上摔下来，还要几秒才能再骑 */ thrown?: number; speed: number; feather?: boolean;
+  ultLeft?: number; ultBase?: number; /** 本次变身已实际续上的秒数 */ ultAdded?: number; downed?: number; /** 坠入云海而死：无人能救 */ fell?: boolean; /** 正在引导传往哪块传送石 */ way?: { name: string; left: number; total: number }; /** 正躺着就寝 */ rest?: boolean; /** 从坐骑上摔下来，还要几秒才能再骑 */ thrown?: number; speed: number; feather?: boolean;
 }
 /** 一笔临时加成。k：食=料理 药=丹药 增益 光环=随行灵兽 状态；n 为名称，状态则为 StatusId；lock=定身 */
 export interface TempGain { k: 'food' | 'potion' | 'buff' | 'aura' | 'status'; n: string; s: StatMods; lock?: boolean }

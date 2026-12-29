@@ -62,16 +62,11 @@ function wrists(pos: Float32Array, nor: Int16Array, joints: Uint8Array, weights:
     wv.transformDirection(back).multiplyScalar(32767).toArray(nor, i * 3);
   }
 }
-function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape {
-  const worn = parts.filter(p => !under || ['body', 'head', 'hair', 'shoes'].includes(p.info.slot));
-  const flags = new Set(hide), covered = new Set<string>(), bare = !under && worn.some(p => p.info.bare);   // 短裤下面露腿：大腿上的打底按肤色画
+function merge(worn: Part[], a: Avatar, cap?: HatKind): Shape {
+  const covered = new Set<string>(), bare = worn.some(p => p.info.bare);
   const masks = worn.map(({ info }) => {
-    const off = info.subs.map(s => s.hideWith.some(h => flags.has(h) || h !== info.slot && worn.some(p => p.info.slot === h)));
-    // 袖口或裤腿被卸下后，原本由它遮住的肢体必须补回来。
-    if (!off.every(Boolean)) for (const r of info.hides) {
-      if (flags.has('sleeve') && /arm/.test(r) || flags.has('skirt') && /thigh|shin/.test(r) || flags.has('collar') && r === 'neck') continue;
-      covered.add(r);
-    }
+    const off = info.subs.map(s => s.hideWith.some(h => h !== info.slot && worn.some(p => p.info.slot === h)));
+    if (!off.every(Boolean)) for (const r of info.hides) covered.add(r);
     return off;
   });
   const n = worn.reduce((s, p) => s + p.zone.length, 0), pos = new Float32Array(3 * n), nor = new Int16Array(3 * n), uv = new Uint16Array(2 * n), fx = new Uint8Array(3 * n), joints = new Uint8Array(4 * n), weights = new Uint8Array(4 * n);
@@ -101,20 +96,14 @@ function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape 
     if (info.slot === 'cape' && coat && coat !== info.id.slice(-1)) for (let i = 0; i < p.sub.length; i++) {   // 披肩罩在别套上衣外面时放宽一圈，盘扣、袖山不顶穿
       const j = (start + i) * 3, r = Math.hypot(pos[j], pos[j + 2]) || 1; pos[j] *= 1 + .011 / r; pos[j + 1] += .006; pos[j + 2] *= 1 + .014 / r;
     }
-    const base = palette.length, head = info.slot === 'head', hood = info.slot === 'hair' && flags.has('hood'), hat = info.slot === 'hair' ? hide.find(h => h.startsWith('hat:'))?.slice(4) as HatKind | undefined : undefined;
+    const base = palette.length, head = info.slot === 'head', hat = info.slot === 'hair' ? cap : undefined;
     palette.push(...info.zones); while (of.length < palette.length) of.push(info.slot);
-    const suit = under && info.slot === 'body' ? palette.push({ name: 'under', hex: under, dye: null }) - 1 : -1;
-    const extend = info.regions?.map(r => /^(uarm|farm|thigh|shin|foot)/.test(r)), leg = bare ? info.regions?.map(r => /^thigh/.test(r)) : undefined, flesh = base + info.zones.findIndex(z => z.name === 'skin');
+    const leg = bare ? info.regions?.map(r => /^thigh/.test(r)) : undefined, flesh = base + info.zones.findIndex(z => z.name === 'skin');
     for (let i = 0; i < p.zone.length; i++) {
       const v = start + i, z = info.zones[p.zone[i]];
-      zones[v] = suit >= 0 && (z.name === 'suit' || region && extend?.[region[i]]) ? suit : region && leg?.[region[i]] ? flesh : base + p.zone[i];
+      zones[v] = region && leg?.[region[i]] ? flesh : base + p.zone[i];
       fx[v * 3] = z.glow ? 200 : p.shade[i];   /* 200 = 自发光 */ fx[v * 3 + 1] = p.ink[i]; fx[v * 3 + 2] = +head;
       if (hat) { const j = v * 3, q = press(hat, [pos[j], pos[j + 1], pos[j + 2]]); if (Math.abs(q[0] - pos[j]) + Math.abs(q[1] - pos[j + 1]) + Math.abs(q[2] - pos[j + 2]) > .004) fx[j + 1] = 0; pos.set(q, j); }
-      if (hood) {
-        const j = v * 3, x = pos[j], y = pos[j + 1] - 1.578, z = pos[j + 2] + .016;
-        const l = Math.hypot(x / .125, Math.max(y, 0) / .151, z / .14), r = z > Math.abs(x) && y < .08 ? 1.15 : 1;
-        if (l > r) { pos[j] *= r / l; pos[j + 2] = z * r / l - .016; if (y > 0) pos[j + 1] = 1.578 + y * r / l; fx[v * 3 + 1] = 0; }
-      }
     }
     start += p.zone.length;
   });
@@ -156,13 +145,14 @@ function paint(s: Shape, attr: THREE.BufferAttribute, k: AvatarColors, d?: Dye) 
   for (let i = 0; i < s.zones.length; i++) { const c = palette[s.zones[i]]; attr.setXYZ(i, c.r, c.g, c.b); }
   attr.needsUpdate = true;
 }
-export function takeAvatar(parts: Part[], a: Dressed, hide: string[] = [], stage = false): Merged {
+export function takeAvatar(parts: Part[], a: Dressed, flags: string[] = [], stage = false): Merged {
   // 舞台和主画面各有 WebGL 上下文，跨画布共用会让立绘关掉后仍占着显存。
-  const key = JSON.stringify([stage, parts.map(p => p.info.id), a.b, morphs.map(k => a.f[k]), [...hide].sort()]);
+  const cap = flags.find(h => h.startsWith('hat:'))?.slice(4) as HatKind | undefined;
+  const key = JSON.stringify([stage, parts.map(p => p.info.id), a.b, morphs.map(k => a.f[k]), cap]);
   let id = key + JSON.stringify([a.k, a.d]);
   const hit = looks.get(id); if (hit) { hit.refs++; return hit; }
   let s = shapes.get(key);
-  if (!s) { s = merge(parts, a, hide, hide.find(h => h.startsWith('under:'))?.slice(6)); shapes.set(key, s); }
+  if (!s) { s = merge(parts, a, cap); shapes.set(key, s); }
   s.refs++;
   const col = new THREE.BufferAttribute(new Uint16Array(s.zones.length * 3), 3, true);
   const geo = (idx: THREE.BufferAttribute) => {
@@ -174,7 +164,7 @@ export function takeAvatar(parts: Part[], a: Dressed, hide: string[] = [], stage
     dye(k, d) {
       const next = key + JSON.stringify([k, d]); if (id === next) return m;
       // 共用时只分离颜色，若有人已经穿着目标色就直接换引用。
-      if (m.refs > 1 || looks.has(next)) { const g = takeAvatar(parts, { ...a, k, d }, hide, stage); m.free(); return g; }
+      if (m.refs > 1 || looks.has(next)) { const g = takeAvatar(parts, { ...a, k, d }, flags, stage); m.free(); return g; }
       looks.delete(id); id = next; paint(s, col, k, d); looks.set(id, m); return m;
     },
     free() {
@@ -199,10 +189,9 @@ export class AvatarModel {
   private geo: Merged;
   private ft: ReturnType<typeof portrait>;
   private far = false;
-  private hide: string[] = [];
   constructor(private assets: AvatarAssets, private a: Dressed, sk: Skel, private stage = false) {
     this.ft = portrait(a, assets.parts);
-    this.u = { uGlow: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uDis: { value: 0 }, uEdge: { value: new THREE.Color('#fff') }, uFade: { value: 1 }, uFace: { value: this.ft.tex }, uFrame: { value: new THREE.Vector2() }, uRim: { value: 0 }, uHide: { value: 0 }, uAura: { value: new THREE.Vector4(1, 1, 1, 0) }, uClad: { value: 0 } };
+    this.u = { uGlow: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uDis: { value: 0 }, uEdge: { value: new THREE.Color('#fff') }, uFade: { value: 1 }, uFace: { value: this.ft.tex }, uFrame: { value: new THREE.Vector2() }, uRim: { value: 0 }, uHide: { value: 0 }, uAura: { value: new THREE.Vector4(1, 1, 1, 0) } };
     this.geo = takeAvatar(assets.parts, a, [], stage);
     const skeleton = avatarSkeleton(sk), mk = (ink: boolean) => {
       const mat = avatarMat(this.u, assets.atlas, ink), m = new THREE.SkinnedMesh(this.geo.main, mat);
@@ -219,12 +208,8 @@ export class AvatarModel {
   each(f: (u: MatU) => void) { f(this.u); }
   face(f: Face) { faceOffset(f, this.u.uFrame.value); }
   thin(on: boolean) { this.far = on; this.main.geometry = this.hull.geometry = on ? this.geo.low : this.geo.main; }
-  wear(hide: string[]) {
-    if (this.hide.join() === hide.join()) return;
-    const g = takeAvatar(this.assets.parts, this.a, hide, this.stage); this.geo.free(); this.geo = g; this.hide = [...hide]; this.thin(this.far);
-  }
   /** 换一身：部件已载好的扮相(同体型、同五官) */
-  dress(assets: AvatarAssets, a: Dressed, hide: string[]) { const g = takeAvatar(assets.parts, a, hide, this.stage); this.geo.free(); this.geo = g; this.assets = assets; this.a = a; this.hide = [...hide]; this.thin(this.far); }
+  dress(assets: AvatarAssets, a: Dressed, flags: string[]) { const g = takeAvatar(assets.parts, a, flags, this.stage); this.geo.free(); this.geo = g; this.assets = assets; this.a = a; this.thin(this.far); }
   dye(k: Partial<AvatarColors>) {
     const a: Dressed = { ...this.a, k: cleanAvatar({ ...this.a, k: { ...this.a.k, ...k } }).k }, ft = portrait(a, this.assets.parts);
     this.ft.free(); this.ft = ft; this.u.uFace.value = ft.tex;

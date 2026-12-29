@@ -56,6 +56,16 @@ function Node({ app, slot, tk }: { app: App; slot: ActiveSlot; tk?: boolean }) {
 export const masters = (app: App) => { const s = app.store, who = lineup(app), open = ACTIVE_SLOTS.filter(k => s.loadout.value?.slots.includes(k)); return { open, on: open.filter(k => who[k]).length, free: open.find(k => !who[k]) }; };
 /** 第二个主位几级开：到那时才凑得齐两只 */
 const PAIR_LV = ACTIVE_SLOTS.map(k => SLOT_LV[k] ?? 99).sort((a, b) => a - b)[MORPH.beasts - 1];
+/** 用服务器累计值的差，哪怕两次快照间倒计时净减也看得到续时。首次进场不重播。 */
+function Renewal({ added }: { added: number }) {
+  const prev = useRef(added), [sum, set] = useState(0);
+  useEffect(() => {
+    const gain = added - prev.current; prev.current = added;
+    if (gain <= 0) { set(0); return; }
+    set(n => n + gain); const t = setTimeout(() => set(0), MORPH.extend.merge * 1000); return () => clearTimeout(t);
+  }, [added]);
+  return sum > 0 ? <><span class="renew-flash" key={added} /><span class="renew num outline">+{Math.round(sum * 100) / 100}</span></> : null;
+}
 /** 变身键：一圈真气环，满了整枚亮起来跳一下；变身中整枚翻成亮色，环往回走、写着还剩几秒。底色是领头那只的元素色 */
 function Morph({ app, tk }: { app: App; tk?: boolean }) {
   const s = app.store, v = s.vit.value, ult = s.loadout.value?.compiled.ult; if (!s.loadout.value) return null;
@@ -64,10 +74,11 @@ function Morph({ app, tk }: { app: App; tk?: boolean }) {
     const go = () => { if (!lock) { app.ui.open('array', { slot: m.free, pick: idle(app) > 0 }); return; } toast(say); app.audio.ui('click'); };
     return <div role="button" aria-label={say} class="core on shut" {...(tk ? tapProps(go) : { onClick: go, ...tipProps(() => <div><h4>变身</h4>{say}</div>) })}><div class="chip-art"><i /><Ico id="morph" size={tk ? 22 : 40} /><small>{lock ? `${PAIR_LV} 级` : `差 ${need} 只`}</small></div></div>;
   }
-  const total = ult.dur + (s.loadout.value.stats.mods.ultDur ?? 0), k = Math.min(1, (v?.ult ?? 0) / ULT_MAX), on = v?.ultLeft, full = k >= 1 && !on, lead = getSpecies(ult.lead);
-  return <div role="button" aria-label={on ? `变身中，还有 ${Math.ceil(on)} 秒` : full ? '变身，真气已满' : `变身，真气 ${Math.floor(k * 100)}`} class={cx('core on', full && 'full', !!on && 'live')} style={{ '--c': ELEMENT_INFO[lead?.element ?? 'wood'].color }} {...(tk ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>变身</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　持续 {total} 秒</div>灵甲全部上身：幻技冷却快 {MORPH.flow} 倍，灵力省三成。<div style={{ marginTop: 3 }}>{lead?.name}开场「{ult.name}」：{ult.desc}</div></div>) })}>
+  const total = v?.ultBase ?? ult.dur + (s.loadout.value.stats.mods.ultDur ?? 0), k = Math.min(1, (v?.ult ?? 0) / ULT_MAX), on = v?.ultLeft, full = k >= 1 && !on, lead = getSpecies(ult.lead);
+  return <div role="button" aria-label={on ? `变身中，还有 ${Math.ceil(on)} 秒` : full ? '变身，真气已满' : `变身，真气 ${Math.floor(k * 100)}`} class={cx('core on', full && 'full', !!on && 'live', !!on && on <= MORPH.extend.warn && 'ending')} style={{ '--c': ELEMENT_INFO[lead?.element ?? 'wood'].color }} {...(tk ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>变身</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　基础 {total} 秒，命中可续至 {MORPH.extend.max} 秒</div>灵甲全部上身：幻技冷却快 {MORPH.flow} 倍，灵力省三成。<div style={{ marginTop: 3 }}>{lead?.name}开场「{ult.name}」：{ult.desc}</div></div>) })}>
     {full && <Burst color="var(--sun)" />}
     <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--sun)" stroke-width="9" stroke-dasharray={276.46 * (on ? Math.min(1, on / total) : k) + ' 300'} transform="rotate(-90 50 50)" /></svg>
+    {!!on && <Renewal added={v?.ultAdded ?? 0} />}
     <i><Ico id="morph" size={tk ? 26 : 50} /></i>{!full && <b class="num outline">{on ? Math.ceil(on) : Math.floor(k * 100)}</b>}{full && <em class="rdy">真气满</em>}{!tk && <Keycap k="V" />}
   </div>;
 }

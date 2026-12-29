@@ -1,16 +1,26 @@
-/**
- * 按住类按钮（触屏）。松手一律在窗口层面收：按钮常常会在按住期间消失（采集物采尽，提示就撤了），
- * 只在按钮自己身上听的话就永远等不到松手，游戏会以为一直按着。
- * set 的第二个参数是引发它的事件（失焦引起的松手没有）；move 收同一根手指的挪动。
- */
+/** 按住期间按钮可能重绘甚至消失（采集物采尽）。按指针和实体键接管旧手势，松手在窗口收。 */
+const fingers = new Map<number, () => void>(), keys = new WeakMap<HTMLElement, () => void>();
+export const cancelHold = (el: HTMLElement) => keys.get(el)?.();
+export const released = (e?: Event) => e?.type === 'pointerup' || e?.type === 'touchend';
 export function holdProps(set: (down: boolean, e?: Event) => void, move?: (e: PointerEvent) => void): Record<string, any> {
   return {
     onContextMenu: (e: Event) => e.preventDefault(),
     onPointerDown: (e: PointerEvent) => {
-      e.preventDefault(); e.stopPropagation(); const el = e.currentTarget as HTMLElement, id = e.pointerId; try { el.setPointerCapture(id); } catch { /* 指针已抬起 */ } el.classList.add('down'); set(true, e);
-      const end = (q?: Event) => { window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); window.removeEventListener('pointermove', mv, true); window.removeEventListener('blur', off); el.removeEventListener('touchend', lift); el.removeEventListener('touchcancel', lift); el.classList.remove('down'); set(false, q); };
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation(); const el = e.currentTarget as HTMLElement, id = e.pointerId;
+      fingers.get(id)?.(); cancelHold(el);
+      const end = (q?: Event) => {
+        if (fingers.get(id) !== off) return;
+        fingers.delete(id); keys.delete(el);
+        window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); window.removeEventListener('pointermove', mv, true); window.removeEventListener('blur', off); window.removeEventListener('pagehide', off);
+        el.removeEventListener('lostpointercapture', up); el.removeEventListener('touchend', lift); el.removeEventListener('touchcancel', lift);
+        el.classList.remove('down'); set(false, q);
+      };
       const up = (q: PointerEvent) => { if (q.pointerId === id) end(q); }, mv = (q: PointerEvent) => { if (q.pointerId === id) move?.(q); }, lift = (q: TouchEvent) => { if (!q.targetTouches.length) end(q); }, off = () => end();
-      window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); if (move) window.addEventListener('pointermove', mv, true); window.addEventListener('blur', off); el.addEventListener('touchend', lift); el.addEventListener('touchcancel', lift);   // 元素被移出文档后，触摸事件仍只派给它自己
+      fingers.set(id, off); keys.set(el, off);
+      window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); if (move) window.addEventListener('pointermove', mv, true); window.addEventListener('blur', off); window.addEventListener('pagehide', off);
+      el.addEventListener('lostpointercapture', up); el.addEventListener('touchend', lift); el.addEventListener('touchcancel', lift);
+      try { el.setPointerCapture(id); } catch { /* 指针已抬起 */ } el.classList.add('down'); set(true, e);
     },
   };
 }

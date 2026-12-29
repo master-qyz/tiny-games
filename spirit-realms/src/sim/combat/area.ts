@@ -15,7 +15,7 @@ export function spawnZone(w: World, c: Unit | null, op: ZoneOp, ctx: CastCtx, at
   const st = cs(w), rot = hyp(ctx.ax - at.x, ctx.az - at.z) > 1 && !ctx.nested ? Math.atan2(ctx.ax - at.x, ctx.az - at.z) : ctx.rot, el = elOf(op.payload, ctx, op.element), tick = Math.max(0.1, op.tick || 0.5), dur = clamp(op.dur, 0.1, 120);
   // 同一反应的领域彼此重叠时只刷新时长，不层层叠加
   if (ctx.key === 'reaction') { const o = st.zones.find(z => z.src === op && !z.dead && z.caster?.team === c?.team && hyp(z.x - at.x, z.z - at.z) < op.radius * 0.7); if (o) { o.until = Math.max(o.until, w.time + dur); return o; } }
-  const z: Zone = { id: w.game.nextId(), caster: c, ctx: { ...ctx, rot, element: op.element ?? ctx.element }, op: { ...op, tick }, el, x: at.x, y: op.follow ? at.y : baseY(w, at.x, at.z, at.y), z: at.z, r: op.radius, until: w.time + dur, next: w.time + Math.min(0.1, tick), dx: Math.sin(rot) * (op.drift ?? 0), dz: Math.cos(rot) * (op.drift ?? 0), reactAt: 0, groundAt: w.time + 0.3, inert: ctx.key === 'reaction' || ctx.depth > 1 || (op.payload.gauge ?? 1) <= 0, src: op };
+  const z: Zone = { id: w.game.nextId(), caster: c, ctx: { ...ctx, periodic: true, rot, element: op.element ?? ctx.element }, op: { ...op, tick }, el, x: at.x, y: op.follow ? at.y : baseY(w, at.x, at.z, at.y), z: at.z, r: op.radius, until: w.time + dur, next: w.time + Math.min(0.1, tick), dx: Math.sin(rot) * (op.drift ?? 0), dz: Math.cos(rot) * (op.drift ?? 0), reactAt: 0, groundAt: w.time + 0.3, inert: ctx.key === 'reaction' || ctx.depth > 1 || (op.payload.gauge ?? 1) <= 0, src: op };
   st.zones.push(z); if (st.zones.length > MAX_ZONE) endZone(w, st.zones.shift()!, false);
   emit(w, c, op, el, z, rot, { radius: r2(op.radius), dur: r2(dur), tick: r2(tick), follow: op.follow, drift: op.drift, pull: op.pull, heal: helps(op.payload) || undefined }, z.id); return z;
 }
@@ -43,7 +43,7 @@ export function tickZones(w: World, dt: number) {
 export function spawnBeam(w: World, c: Unit | null, op: BeamOp, ctx: CastCtx) {
   const el = elOf(op.payload, ctx, op.element), at = op.at ?? (ctx.nested ? 'origin' : 'self'), src = at === 'origin' || !here(w, c), p = src ? { x: ctx.ox, y: ctx.oy + 0.9, z: ctx.oz } : at === 'aim' || at === 'target' ? raise(pointOf(w, c, op, ctx, 'aim')) : muzzle(c!, ctx.rot, 1.6);
   const d = hyp(ctx.ax - p.x, ctx.az - p.z), pitch = src ? 0 : clamp(Math.atan2(ctx.ay + 0.9 - p.y, Math.max(d, 1)), -0.9, 0.9), tick = Math.max(0.1, op.tick || 0.25);
-  const b: Beam = { id: w.game.nextId(), caster: c, ctx, op: { ...op, tick, follow: op.follow && !src }, el, ...p, rot: ctx.rot, pitch, until: w.time + Math.max(0.05, Math.min(30, op.dur)), next: w.time }; const l = cs(w).beams; l.push(b); if (l.length > 80) l.shift();
+  const b: Beam = { id: w.game.nextId(), caster: c, ctx: { ...ctx, periodic: true }, op: { ...op, tick, follow: op.follow && !src }, el, ...p, rot: ctx.rot, pitch, until: w.time + Math.max(0.05, Math.min(30, op.dur)), next: w.time }; const l = cs(w).beams; l.push(b); if (l.length > 80) l.shift();
   emit(w, c, op, el, b, b.rot, { length: r2(op.length), width: r2(op.width), dur: r2(op.dur), tick: r2(tick), follow: b.op.follow, pitch: r2(pitch) }, b.id);
 }
 const raise = (p: Pt): Pt => ({ x: p.x, y: p.y + 0.9, z: p.z });
@@ -66,7 +66,7 @@ export function spawnOrbit(w: World, c: Unit | null, op: OrbitOp, ctx: CastCtx) 
   if (!here(w, c) || c.hp <= 0) { if (op.release) castOps(w, c, op.release, { ...ctx, nested: true }); return; }
   const el = elOf(op.payload, ctx, op.element), n = clamp(Math.round(op.count), 1, 24), l = cs(w).orbits, dur = clamp(op.dur, 0.2, 60), sp = Math.abs(op.speed) || 4;
   // 每个目标的受击间隔 = 相邻两枚环绕物扫过的时间
-  l.push({ id: w.game.nextId(), caster: c, ctx: { ...ctx, element: op.element ?? ctx.element }, op, el, until: w.time + dur, hits: new Map(), lifeAt: w.time + 0.1, icd: clamp(TAU / (n * sp), 0.22, 1.2) }); if (l.length > 80) l.shift();
+  l.push({ id: w.game.nextId(), caster: c, ctx: { ...ctx, periodic: true, element: op.element ?? ctx.element }, op, el, until: w.time + dur, hits: new Map(), lifeAt: w.time + 0.1, icd: clamp(TAU / (n * sp), 0.22, 1.2) }); if (l.length > 80) l.shift();
   emit(w, c, op, el, c, ctx.rot, { count: n, radius: r2(op.radius), dur: r2(dur), speed: op.speed }, l[l.length - 1].id);
 }
 export function tickOrbits(w: World) {

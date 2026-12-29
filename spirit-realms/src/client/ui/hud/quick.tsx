@@ -4,16 +4,16 @@
  * 设置里可以换回八格快捷栏（skills.tsx 的 Hotbar），电脑版一直是八格。
  */
 import './quick.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { App } from '../../app';
 import { getItem } from '../../../shared/data';
 import { capturable } from '../../input/aim';
 import { cx, ItemIcon } from '../kit';
 import { toast } from '../local';
-import { holdProps } from '../press';
+import { cancelHold, holdProps, released } from '../press';
 import { guideOf } from './guide';
 import { fav, setFav } from './handy';
-import { bestFood, bestMed, type Call, charmsOf, foodCall, foodsOf, gain, medCall, medsOf, type Pile, seedsOf, useful } from './pick';
+import { bestFood, bestMed, type Call, charmsOf, directUse, foodCall, foodsOf, gain, medCall, medsOf, type Pile, seedsOf, useful } from './pick';
 
 type Kind = 'food' | 'med' | 'seed' | 'charm';
 const HOLD = 300, bagNow = (app: App) => app.store.realm.value?.bag ?? app.store.bag.value;
@@ -31,18 +31,39 @@ function useScene(app: App) {
 }
 export function Quick({ app }: { app: App }) {
   const s = app.store, v = s.vit.value, bag = bagNow(app), mine = fav.value, [open, setOpen] = useState<Kind | null>(null), [over, setOver] = useState<string | null>(null), scene = useScene(app), box = useRef<HTMLDivElement>(null);
-  /* 展开着时点别处就收起，不吃掉那一下 */ useEffect(() => { if (!open) return; const off = (e: Event) => { if (!(e.target instanceof Node && box.current?.contains(e.target))) setOpen(null); }; addEventListener('pointerdown', off, true); return () => removeEventListener('pointerdown', off, true); }, [open]);
+  const active = useRef<HTMLElement | null>(null), close = () => { setOpen(null); setOver(null); };
+  useLayoutEffect(() => {
+    const cancel = () => { if (active.current) cancelHold(active.current); close(); };
+    const off = (e: Event) => { if (!(e.target instanceof Node && box.current?.contains(e.target))) cancel(); };
+    addEventListener('pointerdown', off, true); addEventListener('blur', cancel); addEventListener('pagehide', cancel);
+    return () => { removeEventListener('pointerdown', off, true); removeEventListener('blur', cancel); removeEventListener('pagehide', cancel); if (active.current) cancelHold(active.current); };
+  }, []);
   if (!v) return null; const foods = foodsOf(bag), meds = medsOf(bag), seeds = seedsOf(bag), charms = charmsOf(bag), food = bestFood(foods, v, mine.food), med = bestMed(meds, v, mine.med), held = s.hotSel.value >= 0 ? s.hot.value[s.hotSel.value] : null, hand = held && bag.some(b => b?.id === held) ? getItem(held) : undefined;
   const count = (id: string) => bag.reduce((n, b) => n + (b?.id === id ? b.n : 0), 0), down = () => { s.hotSel.value = -1; app.audio.ui('click'); }, lift = (id: string) => { takeUp(app, id); app.audio.ui('equip'); };
   const eat = (id: string) => { const slot = bagNow(app).findIndex(b => b?.id === id); if (slot >= 0) app.send({ c: 'useItem', slot, aim: app.ctl.aim() }); };
-  const choose = (k: Kind, id: string) => { setOpen(null); setOver(null); if (k === 'seed' || k === 'charm') return lift(id); setFav(k, id); const p = (k === 'food' ? foods : meds).find(x => x.id === id); if (p && (useful(p, v) || p.d.food?.buff)) eat(id); else app.audio.ui('equip'); };
+  const choose = (k: Kind, id: string) => { close(); if (k === 'seed' || k === 'charm') return lift(id); setFav(k, id); const p = (k === 'food' ? foods : meds).find(x => x.id === id); if (p && (useful(p, v) || p.d.food?.buff)) eat(id); else app.audio.ui('equip'); };
   const list = open === 'food' ? foods : open === 'med' ? meds : open === 'seed' ? seeds : open === 'charm' ? charms : [];
   /* 按住不放＝展开，手指滑到哪样上松开就选哪样；轻点＝用 */ const keys = (k: Kind, tap: () => void) => {
-    let t = 0, t0 = 0, long = false; const at = (e: PointerEvent) => (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-pick]')?.dataset.pick ?? null;
-    return holdProps((d, e) => { clearTimeout(t); if (d) { long = false; t0 = e?.timeStamp ?? 0; t = window.setTimeout(() => { long = true; setOver(null); setOpen(k); app.audio.ui('open'); }, HOLD); return; } /* 画面卡了一下，计时先到、抬手后到：按真实时刻算仍是轻点 */ if (long && e && /^(pointerup|touchend)$/.test(e.type) && e.timeStamp - t0 < HOLD) { const p = k === 'food' ? food : k === 'med' ? med : undefined; if (p && !useful(p, v)) return; setOpen(null); tap(); return; } if (long) { const id = e && 'clientX' in e ? at(e as PointerEvent) : null; if (id) choose(k, id); return; } if (e?.type !== 'pointerup' && e?.type !== 'touchend') return; tap(); }, e => { if (long) setOver(at(e)); });
+    let t = 0, start = 0;
+    const at = (el: Element | null) => el?.closest<HTMLElement>('[data-pick]')?.dataset.pick ?? null;
+    return holdProps((d, e) => {
+      if (d) {
+        if (active.current) cancelHold(active.current);
+        start = e!.timeStamp; active.current = e!.currentTarget as HTMLElement; close();
+        t = window.setTimeout(() => { setOpen(k); app.audio.ui('open'); }, HOLD); return;
+      }
+      clearTimeout(t); const key = active.current; active.current = null; setOver(null);
+      if (!key?.isConnected || !released(e)) return close();
+      const pt = e!.type === 'touchend' ? (e as TouchEvent).changedTouches[0] : e as PointerEvent, el = document.elementFromPoint(pt.clientX, pt.clientY);
+      /* 画面卡住时计时器和抬手会乱序，以事件时刻判长短。原地长按松手才保留菜单。 */
+      if (e!.timeStamp - start >= HOLD) {
+        const id = at(el); if (id) choose(k, id); else if (key.contains(el)) setOpen(k); else close(); return;
+      }
+      close(); if (key.contains(el)) tap();
+    }, e => setOver(at(document.elementFromPoint(e.clientX, e.clientY))));
   };
-  const key = (k: Kind, p: Pile, l: Pile[], name: string, call: Call | null, tap: () => void) => <button class={cx('qk on', call?.lv, open === k && 'open')} data-quick={k} data-raw aria-label={`${name}：${p.d.name}，剩 ${p.n}`} aria-description={l.length > 1 ? '长按换一样' : undefined} {...keys(k, tap)}><ItemIcon id={p.id} size={34} />{l.length > 1 && <u />}<b class="num outline">{p.n}</b>{call && <small>{call.text}</small>}</button>;
-  const spare = (k: Kind, l: Pile[], why: string) => () => { if (open === k) setOpen(null); else if (l.length > 1) { setOpen(k); app.audio.ui('open'); } else toast(why); };
+  const key = (k: Kind, p: Pile, l: Pile[], name: string, call: Call | null, tap: () => void) => <button key={k} class={cx('qk on', call?.lv, open === k && 'open')} data-quick={k} data-raw aria-label={`${name}：${p.d.name}，剩 ${p.n}`} aria-description={l.length > 1 ? '长按换一样' : undefined} {...keys(k, tap)}><ItemIcon id={p.id} size={34} />{l.length > 1 && <u />}<b class="num outline">{p.n}</b>{call && <small>{call.text}</small>}</button>;
+  const spare = (k: Kind, l: Pile[], why: string) => () => { if (open === k) close(); else if (l.length > 1) { setOpen(k); app.audio.ui('open'); } else toast(why); };
   /* 第三枚：手里拿着的优先，其次田边的种子，再次对着野兽的契符 */ const plant = !hand ? scene.field : hand.use === 'plant', seed = plant ? seeds.find(p => p.id === held) ?? seeds.find(p => p.id === scene.seed) ?? seeds[0] : undefined, charm = hand?.talisman ? charms.find(p => p.id === held) : !hand && !seed && scene.prey ? charms[0] : undefined, other = hand && !seed && !charm ? hand : undefined;
   const shown = list.find(p => p.id === over), cur = { food, med, seed, charm }[open ?? 'food']?.id, on = (text: string): Call | null => hand ? { lv: 'want', text } : null;
   return <div class="quick" ref={box}>
@@ -50,7 +71,7 @@ export function Quick({ app }: { app: App }) {
     {seed && key('seed', seed, seeds, '种子', on('种地中'), () => hand ? down() : lift(seed.id))}
     {charm && key('charm', charm, charms, '契符', on('瞄着投'), () => hand ? down() : lift(charm.id))}
     {other && <button class="qk on want" data-quick="hand" aria-label={`放下${other.name}`} onClick={down}><ItemIcon id={other.id} size={34} /><b class="num outline">{count(other.id)}</b><small>拿着</small></button>}
-    {food && key('food', food, foods, '食物', foodCall(v), () => useful(food, v) ? eat(food.id) : spare('food', foods, '还不饿，先留着')())}
-    {med && key('med', med, meds, '药物', medCall(v, med), () => useful(med, v) ? eat(med.id) : spare('med', meds, '现在用不着药')())}
+    {food && key('food', food, foods, '食物', foodCall(v), () => directUse(food, v, mine.food) ? eat(food.id) : spare('food', foods, '还不饿，先留着')())}
+    {med && key('med', med, meds, '药物', medCall(v, med), () => directUse(med, v, mine.med) ? eat(med.id) : spare('med', meds, '现在用不着药')())}
   </div>;
 }

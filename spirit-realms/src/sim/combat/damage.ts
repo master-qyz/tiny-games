@@ -1,6 +1,6 @@
 /** 伤害 / 治疗 / 触发器 / 死亡 */
 import type { Element, Payload, Proc, ProcEvent } from '../../shared/types';
-import { QI, ULT_MAX } from '../../shared/constants';
+import { MORPH, QI, TICK_RATE, ULT_MAX } from '../../shared/constants';
 import { clamp } from '../../shared/math';
 import { damage, elemMul } from '../../shared/formulas';
 import type { CastCtx, PlayerEnt, RaiderEnt, SummonEnt, Unit } from '../ents';
@@ -8,7 +8,7 @@ import { games, svc } from '../services';
 import type { World } from '../world';
 import { cs, here, hyp, MAX_DEPTH, playerSide, uc } from './state';
 import { addBuff, addShield, applyStatus, clearStatus, getStatus, goodStatus, hasStatus, isBoss, soak, STATUS } from './status';
-import { elOf, isAlly, isFoe, type Pt } from './geom';
+import { elOf, hostile, isAlly, isFoe, type Pt } from './geom';
 import { applyElement } from './react';
 import { castOps } from './ops';
 import { push } from './motion';
@@ -18,6 +18,7 @@ export function makeCtx(c: Unit | null, el: Element, o: Partial<CastCtx> = {}): 
   const rot = o.rot ?? c?.rot ?? 0, x = o.ox ?? c?.x ?? 0, y = o.oy ?? c?.y ?? 0, z = o.oz ?? c?.z ?? 0;
   const r: CastCtx = { key: 'proc', atk: c ? c.stats.atk * (c.kind === 'beast' ? c.atkMul || 1 : 1) : 10, spi: c?.stats.spi ?? 10, element: el, ax: x + Math.sin(rot) * 6, ay: y, az: z + Math.cos(rot) * 6, procs: [], depth: 0, mul: 1, ox: x, oy: y, oz: z, rot };
   for (const k in o) { const v = o[k as keyof CastCtx]; if (v !== undefined) (r as unknown as Record<string, unknown>)[k] = v; }
+  if (c?.kind === 'player' && ['weapon', 'armor', 'wing', 'relic', 'combo'].includes(r.key)) r.extend ??= { used: false };
   if (r.key === 'facility') r.fac = true; return r;
 }
 /** 归属的玩家实体（自己/随行主人/召唤者） */
@@ -35,6 +36,20 @@ export function addUlt(p: PlayerEnt, n: number) {
 export function gainUlt(w: World, u: Unit | null, n: number) {
   const p = ownerPlayer(w, u); if (!p) return; const s = uc(p); s.ultBudget = Math.min(QI.rate * QI.burst, s.ultBudget + (w.time - s.ultT) * QI.rate); s.ultT = w.time;
   const k = Math.min(n * (u === p ? 1 : 0.4), s.ultBudget); if (k > 0) { s.ultBudget -= k; addUlt(p, k); }
+}
+
+/** 世界各有时钟，用整局帧号算滚动窗口，过界门也不重置。只记实际加上的部分。 */
+function extendUlt(w: World, p: PlayerEnt, tgt: Unit, sec: number, kill = false) {
+  const o = p.ultOn, rule = MORPH.extend;
+  if (!o || !here(w, p) || o.rise !== undefined || o.left <= 0 || p.hp <= 0 || !hostile(p, tgt) || tgt.kind === 'beast' && tgt.sp === 'dummy') return;
+  const tick = w.game.tickN;
+  if (!kill) {
+    while (o.recent.length && tick - o.recent[0].tick >= rule.window * TICK_RATE) o.recent.shift();
+    sec = Math.min(sec, rule.limit - o.recent.reduce((n, h) => n + h.sec, 0));
+  }
+  sec = Math.min(sec, o.base - o.left, rule.max - o.base - o.added); if (sec < 1e-6) return;
+  if (!kill) o.recent.push({ tick, sec });
+  o.left += sec; o.added += sec; const buff = p.buffs.find(b => b.id === 'ult'); if (buff) buff.left += sec;
 }
 
 /** 这条追加干不干砍凿割的活 */
@@ -80,6 +95,11 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   }
   const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
   if (tgt.kind === 'beast' && tgt.ai.mercy > w.time) n = Math.min(n, Math.max(0, tgt.hp - 1));   // 契符正飞向它、或刚挣脱：留一口气，免得误杀
+  if (n > 0 && src?.kind === 'player' && src.ultOn && o.ctx && !o.dot && !o.echo && isFoe(src, o.ctx, tgt) && !(tgt.kind === 'beast' && tgt.sp === 'dummy')) {
+    const c = o.ctx;
+    if (c.key === 'basic' && !c.periodic && !c.skillId?.startsWith('tool:')) extendUlt(w, src, tgt, MORPH.extend.basic);
+    else if (c.extend && !c.extend.used && c.key !== 'proc') { c.extend.used = true; extendUlt(w, src, tgt, MORPH.extend.skill); }
+  }
   tgt.hp -= n; tgt.lastHurt = w.time;
   if (src) {
     tgt.lastHurtBy = src.id; tgt.lastCombat = w.time; src.lastCombat = w.time; const p = ownerPlayer(w, src);
@@ -107,7 +127,10 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
 function die(w: World, tgt: Unit, src: Unit | null, ctx?: CastCtx) {
   tgt.hp = 0; const l = cs(w).deaths; if (tgt.kind !== 'summon') { l.push({ x: tgt.x, z: tgt.z, t: w.time, by: new Set() }); if (l.length > 60) l.shift(); }
   if (tgt.kind === 'summon') { summonDied(w, tgt as SummonEnt); return; }
-  if (src && src !== tgt) { fireProcs(w, src, 'kill', { x: tgt.x, y: tgt.y, z: tgt.z }, ctx, tgt); const p = ownerPlayer(w, src); if (p) addUlt(p, isBoss(tgt) ? QI.boss : QI.kill); }
+  if (src && src !== tgt) {
+    fireProcs(w, src, 'kill', { x: tgt.x, y: tgt.y, z: tgt.z }, ctx, tgt); const p = ownerPlayer(w, src);
+    if (p) { const boss = isBoss(tgt); extendUlt(w, p, tgt, boss ? MORPH.extend.boss : MORPH.extend.kill, true); addUlt(p, boss ? QI.boss : QI.kill); }
+  }
   svc.unitDied(w, tgt, src);
 }
 export const hurt = (w: World, tgt: Unit, n: number, o: Parameters<typeof svc.hurt>[3] = {}): number => {

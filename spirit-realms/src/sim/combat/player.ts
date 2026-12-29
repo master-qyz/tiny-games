@@ -97,7 +97,7 @@ function ascend(w: World, p: PlayerEnt): boolean {
   if (p.ultOn || !able(p)) return false; const u = p.compiled.ult; if (!u) { say(w, p, `变身要四主位上有${MORPH.beasts === 2 ? '两' : MORPH.beasts}只灵兽，现在只有 ${Object.keys(p.compiled.skills).length} 只`); return false; }
   if (hasStatus(p, 'silence')) { say(w, p, '灵力被封，无法变身'); return false; } if (p.ult < ULT_MAX) { say(w, p, shortOf('ult', p.ult, ULT_MAX)); return false; }
   // 事件要到本 tick 末尾才发出，各时刻都从那时算起，多留一个 tick
-  const s = uc(p), at = p.airborne > 0.1 && p.moveAnim !== 'swim' ? RISE.leap : 0, left = Math.max(3, u.dur + (p.stats.mods.ultDur ?? 0)), rise = RISE.land - at + DT; p.ult = 0; p.ultOn = { left, sp: u.lead, rise }; s.ulting = u.lead; s.castId++; for (const k of [...ACTIVE_SLOTS, 'combo', 'basic']) delete p.cds[k];
+  const s = uc(p), at = p.airborne > 0.1 && p.moveAnim !== 'swim' ? RISE.leap : 0, left = clamp(u.dur + (p.stats.mods.ultDur ?? 0), 3, MORPH.extend.max), rise = RISE.land - at + DT; p.ult = 0; p.ultOn = { left, sp: u.lead, rise, base: left, added: 0, recent: [] }; s.ulting = u.lead; s.castId++; for (const k of [...ACTIVE_SLOTS, 'combo', 'basic']) delete p.cds[k];
   s.queue = undefined; s.busy = w.time + RISE.free - at + DT; s.busyKey = 'ult'; const d = s.dash; if (d) { s.dash = undefined; d.end(); } if (s.burrow) endBurrow(w, p); if (p.way) p.way.at = -1;
   recompile(p); addBuff(w, p, { id: 'ult', name: '变身', dur: left + rise, stats: p.compiled.ult!.stats }); applyStatus(w, p, { id: 'invuln', dur: RISE.end - at + DT }, p); w.touch(p); holster(w, p); p.rot = facing(p); if (p.animLock > 0) { p.animLock = 0; p.anim = 'idle'; }
   w.fx({ f: 'ult', src: p.id, sp: u.lead, at: at || undefined }, p.x, p.z); w.fx({ f: 'cast', src: p.id, key: 'ult', anim: 'raise', dur: 0.2, name: u.name }, p.x, p.z); return true;
@@ -112,7 +112,7 @@ function strike(w: World, p: PlayerEnt) {
 export function endUlt(w: World, p: PlayerEnt) { const s = uc(p); p.ultOn = undefined; s.ulting = undefined; if (s.busyKey === 'ult') s.busy = 0; /* 动作做到一半收回的，人当场能动，与客户端一致 */ removeBuff(p, 'ult'); recompile(p); w.touch(p); w.fx({ f: 'ult', src: p.id, sp: null }, p.x, p.z); }
 /** 变身中换了阵：主位还有两只就接着变，领头的与加成跟着新阵走；不足两只当场散去 */
 function tickUlt(w: World, p: PlayerEnt, dt: number) {
-  const o = p.ultOn!, u = p.compiled.ult; if (o.rise === undefined) o.left -= dt; if (o.left <= 0 || p.hp <= 0 || !u) return endUlt(w, p);
+  const o = p.ultOn!, u = p.compiled.ult; if (o.rise === undefined) o.left -= dt; if (o.left <= 1e-6 || p.hp <= 0 || !u) return endUlt(w, p);
   if (o.sp !== u.lead) { o.sp = uc(p).ulting = u.lead; w.touch(p); } const b = p.buffs.find(x => x.id === 'ult'); if (b?.stats !== u.stats) { removeBuff(p, 'ult'); addBuff(w, p, { id: 'ult', name: '变身', dur: o.left + (o.rise ?? 0), stats: u.stats }); }
   if (o.rise !== undefined && (o.rise -= dt) <= 1e-6) { o.rise = undefined; strike(w, p); }
 }

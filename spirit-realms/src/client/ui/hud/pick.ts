@@ -44,6 +44,8 @@ export function medCall(b: Body, p: Pile): Call | null {
 }
 /** 现在用它有没有用处：没用处时点一下是展开来挑，不会白白吃掉 */
 export const useful = ({ d }: Pile, b: Body) => { const f = d.food; return d.use === 'heal' ? b.hp < b.maxHp * 0.95 : !!f && (f.hunger > 0 && b.hunger < 90 || !!f.hp && b.hp < b.maxHp * 0.95 || !!f.sp && b.sp < b.maxSp * 0.8 || eases(d, b)); };
+/** 手挑的就是下次要用的，尤其增益丹没有回血回灵量。能否服用仍由服务器判定。 */
+export const directUse = (p: Pile, b: Body, keep?: string) => p.id === keep || useful(p, b);
 /** 一行说清吃下去得什么 */
 export function gain(d: ItemDef): string {
   const f = d.food, l = !f ? [] : [f.hunger && `饱食+${f.hunger}`, f.hp && `生命+${f.hp}`, f.sp && `灵力+${f.sp}`, f.buff && `${f.buff.name} ${Math.round(f.buff.dur / 60)} 分钟`].filter(Boolean); return l.length ? l.join('　') : d.talisman ? d.talisman.bonus > 0 ? `收服更容易，+${Math.round(d.talisman.bonus * 100)}%` : '拿在手上，按攻击键投出' : d.use === 'plant' ? '拿在手上，按攻击键翻地、播种' : d.desc.split(/[，。]/)[0];

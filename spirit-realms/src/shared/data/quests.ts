@@ -4,6 +4,7 @@
  * - side：支线，由 npc 发布；突出反应/羁绊/变异/传承/秘境等组合玩法。
  * - world：各界的门径（含沧溟界解锁链 q_tide1→q_tide3「渔火故人」）。
  */
+import { MORPH } from '../constants';
 import type { NpcDef, QuestDef, QuestGoal } from '../types';
 
 const stacks = (s: string) => { if (!s) return undefined; const t = s.split(' '), o: { id: string; n: number }[] = []; for (let i = 0; i < t.length; i += 2) o.push({ id: t[i], n: +t[i + 1] }); return o; };
@@ -65,7 +66,7 @@ const MAIN = line([
     [360, 10, 80, 'crystal 4 berryjam 3'], '先用一种元素命中目标使其附着，再以另一种元素命中即触发反应。随行灵兽、兵位、器位各用不同元素最为顺手；反应同样能作用于树木、矿石与作物。'],
   ['m_morph', '一身皆兽', '胸口那团气越攒越烫。老者往后退了三步：「别憋着，让它们都出来。」', [
     ['变身一次', { t: 'cast', key: 'ult', n: 1 }]],
-    [380, 10, 90, 'potion_hp1 3 potion_sp1 2'], '兵、甲、遁、器里至少放两只灵兽。打斗会攒真气，攒满按 V 变身：15 秒里幻技好得快、灵力省三成，放开了连着用。采集、种田也照常。', 'm13'],
+    [380, 10, 90, 'potion_hp1 3 potion_sp1 2'], `兵、甲、遁、器里至少放两只灵兽。打斗会攒真气，攒满按 V 变身：基础 ${MORPH.sec} 秒，命中还能续时。幻技好得快、灵力省三成，放开了连着用。采集、种田也照常。`, 'm13'],
   ['m14', '法器在手', '灯、铃、匣、鼓……有些灵兽天生更适合被捧在手心。', [
     ['修为达到 7 级', { t: 'level', lv: 7 }], ['把一只灵兽放进「器」位', { t: 'equip', slot: 'relic', n: 1 }], ['施放「器」位幻技', { t: 'cast', key: 'relic', n: 5 }]],
     [430, 10, 100, 'talisman1 6 seed_moonflower 2'], '7 级解锁「器」位，按 R 施放。器位多为召唤、领域与功能之技。灵兽放在它的「本命位」时威力 +25%，图鉴与灵阵面板都会标出。'],

@@ -263,16 +263,17 @@ describe('人物模块', () => {
     expect(up.some(d => d > .01)).toBe(true); expect(up.every((d, i) => i % 3 !== 1 || shirt.alt![i] > 1.135 || d === 0)).toBe(true);
     expect(g.main.attributes.normal.array).toEqual(shirt.nor); g.free();
   });
-  it('护甲剔除子件，打底留鞋、恢复隐藏的身体并沿四肢染色', () => {
+  it('灵甲保留原衣和染色，衣物仍遮住对应的身体', () => {
     const a = defaultAvatar, p = parts(a), top = p.find(x => x.info.slot === 'top')!;
     const hidden = { ...top, info: { ...top.info, subs: top.info.subs.map(s => ({ ...s, hideWith: ['sleeve'] })), hides: [] } };
-    const both = [p[0], hidden], g = takeAvatar(both, a, ['sleeve']); expect(g.main.index!.count).toBe(p[0].idx.length); g.free();
-    const suit = takeAvatar(p, a, ['under:#ff0000']);
-    const bare = takeAvatar(p.filter(q => ['body', 'head', 'hair', 'shoes'].includes(q.info.slot)), a);   // 只剩身体、头、发和鞋，脚由鞋盖住
-    expect(suit.main.index!.count).toBe(bare.main.index!.count); bare.free();
-    expect(suit.main.index!.count).toBeGreaterThan(p.filter(q => ['head', 'hair', 'shoes'].includes(q.info.slot)).reduce((n, q) => n + q.idx.length, 0) + p[0].idx.length / 2);
-    const i = p[0].region!.findIndex(v => p[0].info.regions![v] === 'farmL'); expect(i).toBeGreaterThanOrEqual(0);
-    expect(suit.main.attributes.aCol.getY(i)).toBe(0); suit.free();
+    const both = [p[0], hidden], g = takeAvatar(both, a, ['sleeve']); expect(g.main.index!.count).toBe(p[0].idx.length + top.idx.length); g.free();
+    const full = takeAvatar(p, a);
+    const suit = takeAvatar(p, a, ['under:#ff0000', 'hood', 'sleeve', 'skirt', 'collar']);
+    for (const k of ['main', 'low'] as const) {
+      expect(Buffer.from(suit[k].index!.array.buffer).equals(Buffer.from(full[k].index!.array.buffer))).toBe(true);
+      for (const attr of ['position', 'aCol']) expect(Buffer.from(suit[k].attributes[attr].array.buffer).equals(Buffer.from(full[k].attributes[attr].array.buffer))).toBe(true);
+    }
+    suit.free(); full.free();
     const cover = takeAvatar([p[0], { ...hidden, info: { ...hidden.info, hides: ['chest'] } }], a);
     expect(cover.main.index!.count).toBeLessThan(p[0].idx.length + top.idx.length); cover.free();
   });

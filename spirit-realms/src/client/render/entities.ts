@@ -23,6 +23,7 @@ import { Blobs, Ring } from './ents/marks';
 import { Dismount, Mount, Stray } from './ents/mount';
 import { veilMat } from './warm';
 import { RISE } from '../../shared/constants';
+import { nearestThree, orbitLimit } from './models/human/orbit';
 import { riseY } from './models/human/rise';
 
 type Prop = ReturnType<CreateProp>;
@@ -132,6 +133,8 @@ export function createEntityView(c: Ctx): EntityView {
   };
   /** 踩地的坐骑随坡俯仰：量身前身后的地势 */
   const slope = (r: Rec) => { const e = r.e, w = store.info!, L = Math.min(1.3, r.mount!.m.radius), sx = Math.sin(e.rot) * L, cz = Math.cos(e.rot) * L; return r.dist > 40 || r.s.airborne ? 0 : Math.atan2(w.terrain.height(e.x + sx, e.z + cz) - w.terrain.height(e.x - sx, e.z - cz), 2 * L); };
+  const players: { id: number; d: number }[] = [];
+  let nearest: number[] = [];
   const unit = (r: Rec, dt: number, me: boolean) => {
     const e = r.e, m = r.m!, o = r.root!, v = e.v, s = r.s; o.position.set(e.x, e.y, e.z); if (r.mount) r.mount.place(e.x, e.y, e.z, e.rot, dt, slope(r)); else o.rotation.y = e.rot; if (v.k === 'player') ride(r, dt, me); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.32); const k = r.pop; o.scale.setScalar(k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * Math.cos(k * 5)); if (k >= 1) r.pop = 0; }
     const on = me ? c.ctl.dist > 0 && camP.distanceTo(tmp.set(e.x, e.y + height(r) * 0.8, e.z)) > 1 + (r.mount ? 0.8 : 0) && !store.vit.value?.buffs.some(b => b[0] === '遁地') : r.dist < 100 && visible(r); r.vis = on; if (o.visible !== on) o.visible = on; r.mount?.show(on); const mt = r.mount;
@@ -140,6 +143,12 @@ export function createEntityView(c: Ctx): EntityView {
     if (s.hurt) s.hurt = Math.max(0, s.hurt - dt * 3.5); if (s.cast && (s.cast.t += dt) > s.cast.dur) s.cast = undefined; r.acc += dt; const every = me ? 1 : !on ? 12 : r.dist > 62 ? 5 : r.dist > 34 ? 3 : r.dist > 20 && low ? 2 : 1; if ((frame + e.id) % every) { mt?.seat(o, e.x, e.y, e.z); return; } const d = r.acc; r.acc = 0; const froze = st(e, HARD); if (froze) { if (!r.stop) { r.stop = true; m.tint?.('#bfeaff', 0.55); } mt?.seat(o, e.x, e.y, e.z); return; } if (r.stop) { r.stop = false; m.tint?.(null, 0); }
     if (r.rise || s.rise) rising(r, d); s.downed = !!v.downed && r.dead <= 0; s.anim = r.dead > 0 || (v.maxHp && e.hpr <= 0 && v.k !== 'npc' && !v.downed) ? 'dead' : st(e, ['sleep']) || (v.k === 'beast' && v.mood === 'sleep' && e.speed < 0.3) ? 'sleep' : e.anim; s.speed = e.speed; s.t += d; s.airborne = s.anim === 'jump' || s.anim === 'fall' || s.anim === 'glide' || s.anim === 'fly';
     if (me) s.pitch = c.ctl.pitch; if (v.k === 'npc' || (v.k === 'player' && !me)) { const dx = store.me.x - e.x, dz = store.me.z - e.z, dd = dx * dx + dz * dz; let a = Math.atan2(dx, dz) - e.rot; a = Math.atan2(Math.sin(a), Math.cos(a)); s.look = dd < 36 && Math.abs(a) < 1.5 ? a : 0; }
+    if (r.human && v.k === 'player') {
+      const mode = c.settings.orbit.peek(), hud = c.ctl.hud, action = hud?.mode.peek();
+      const work = action === 'build' || action === 'demolish' || c.ctl.working || hud?.hold.peek() > 0;
+      s.orbit = { camera: c.engine.camera, cursor: c.ctl.hud?.cursor.peek(), mode: st(e, ['stealth']) ? 'off' : me ? mode : orbitLimit(mode, nearest, e.id, Math.hypot(e.x - store.me.x, e.y - store.me.y, e.z - store.me.z)),
+        quiet: me && (!!c.ui.current || work), cd: me ? store.vit.peek()?.cd : undefined };
+    }
     if (mt) { mt.step(d, s); s.ride = mt.pose; } m.update(d, s); mt?.seat(o, e.x, e.y, e.z);
   };
   /** 手持物：挥工具时服务端写进 hold，停手片刻清掉；自己与旁人看到的一样 */
@@ -166,6 +175,9 @@ export function createEntityView(c: Ctx): EntityView {
         const t0 = performance.now(), max = store.now() - worldAt < 3 ? 26 : clamp(dt * 200, 5, 16), l = [...queue], raw: Rec[] = []; if (l.length > 1) { for (const r of l) r.dist = Math.hypot(r.e.x - M.x, r.e.z - M.z); l.sort((a, b) => a.dist - b.dist); }
         for (const r of l) { if (!shaped(r, r.lod, 0)) { raw.push(r); continue; } make(r); if (performance.now() - t0 > (raw.length ? max / 2 : max)) break; } for (const r of raw) { if (performance.now() - t0 >= max) break; if (shaped(r, r.lod, t0 + max)) make(r); }
       }
+      players.length = 0;
+      for (const { e } of recs.values()) if (e.v.k === 'player' && e.id !== you) players.push({ id: e.id, d: Math.hypot(e.x - M.x, e.y - M.y, e.z - M.z) });
+      nearest = nearestThree(players);
       blobs.begin(); let swaps = 0; for (const r of recs.values()) {
         if (!r.root) continue; const e = r.e; r.dist = Math.hypot(e.x - camP.x, e.y - camP.y, e.z - camP.z);
         if (r.m) { const me = e.id === you; if (r.human && (frame + e.id) % 6 === 0 && r.sig[0] === 'h') holdOf(r, me); if (e.v.k === 'beast' && !e.v.boss && !swaps && (r.swap || (frame + e.id) % 20 === 0)) { const want = r.dist > (r.lod ? 38 : 46) ? 1 : 0; if (want !== r.lod || r.swap) { swaps++; if (want === r.lod) r.swap = false; else if (shaped(r, want, performance.now() + 2)) { r.swap = false; r.lod = want; make(r); } else r.swap = true; } } unit(r, dt, me); if (!me) clearView(r, dt); const a = isClone(e.v) ? 0.55 : st(e, ['stealth']) ? 0.42 : 1; if (a !== r.alpha) fade(r, a); if (r.vis && (e.v.st || e.v.au || e.v.shield || e.v.ult || r.mount)) status.attachStatus?.(e.id, r.m!, e, r.mount?.radius); }

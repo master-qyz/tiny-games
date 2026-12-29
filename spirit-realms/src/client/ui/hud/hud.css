@@ -99,6 +99,11 @@
 .hud .ring .core{bottom:14px;margin-left:12px}.hud .core .burst{inset:-22%;width:144%;height:144%;z-index:-1;animation:hop .7s infinite alternate}
 .hud .core>svg:not(.burst){position:absolute;inset:0;border-radius:50%;background:var(--ink)}.hud .core circle{transition:stroke-dasharray .3s}
 .hud .core>i{position:absolute;inset:12%;border-radius:50%;background:#3b3870;color:color-mix(in srgb,var(--c) 72%,white);display:grid;place-content:center}.hud .core>i svg{translate:0 -6%}
+.hud .core.ending circle{stroke:var(--coral)}.hud .core.ending>svg:not(.burst){outline:3px solid var(--coral)}.hud .core.ending b{color:var(--coral)}
+.hud .core .renew-flash{position:absolute;inset:-4px;border-radius:50%;border:3px solid var(--mint);opacity:0;animation:renew .48s ease-out;pointer-events:none}
+@keyframes renew{0%,30%{opacity:1}100%{opacity:0;scale:1.12}}
+.hud .core .renew{position:absolute;top:-12%;left:50%;translate:-50%;z-index:1;color:var(--mint);font-size:22px;animation:appear .2s var(--pop);pointer-events:none}
+.hud.touch .core .renew{font-size:15px;top:-19%}
 .hud .core b{position:absolute;bottom:5%;font-size:26px}
 /* 满了：整枚翻成明黄跳一下，黄签冒一次就走；变身中：灵兽的颜色铺底，只看秒数 */.hud .core.full>i{background:var(--sun);color:var(--ink);animation:grab .5s var(--pop)}.hud .core.full>i svg{translate:0;--k:var(--sun)}.hud .core.live>i{background:var(--c);color:#ffffff73}.hud .core.live b{bottom:auto;font-size:42px}
 .hud .rdy{position:absolute;bottom:calc(100% + 6px);padding:.18em .5em;border-radius:var(--rad-i);background:var(--sun);color:var(--ink);box-shadow:var(--rim);white-space:nowrap;pointer-events:none;animation:rdy 2.6s both}@keyframes rdy{0%{opacity:0;translate:0 14px;scale:.5}9%{opacity:1;translate:0 -5px;scale:1.12}16%,84%{opacity:1;translate:0;scale:1}to{opacity:0;translate:0 -8px}}

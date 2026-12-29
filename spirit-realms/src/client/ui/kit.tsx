@@ -76,6 +76,6 @@ function useImg(key: string, load: () => Promise<string>, defer = false) {
 }
 /** dim=未曾得见：只显剪影，且不透露名字 */
 export function BeastPic({ sp, shiny, size = 54, dim }: { sp: string; shiny?: boolean; size?: number; dim?: boolean }) { const src = useImg(`b:${sp}:${dim ? 'd' : shiny ? 1 : 0}`, () => beastPortrait(sp, shiny, dim)), d = getSpecies(sp); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt={dim ? '未见' : d?.name ?? ''} /> : <svg class="ph" viewBox="0 0 10 10" width="100%" height="100%" aria-hidden="true"><text x="5" y="6.6" text-anchor="middle" fill="currentColor" style={{ font: '4.4px var(--title)' }}>{dim ? '？' : d?.name[0]}</text></svg>}</div>; }
-/** 幻化装备的图。兵位传 wear（身上穿的）就照手里那把画：自己的柄、灵兽的刃；不传是它原来那种兵形，图鉴用 */
+/** 幻化装备的图。兵位传 wear（身上穿的）就照手里那把画：完整实物外叠灵兽光刃；不传是它原来那种兵形，图鉴用 */
 export function GearPic({ sp, slot, shiny, size = 54, defer, wear }: { sp: string; slot: ActiveSlot; shiny?: boolean; size?: number; defer?: boolean; wear?: Wear }) { const hand = slot === 'weapon' && wear ? { type: armOf(wear), tier: wearOf(wear.hand)?.tier ?? 0, bare: !wearOf(wear.hand) } : undefined, src = useImg(gearKey(sp, slot, shiny, hand), () => gearPortrait(sp, slot, shiny, hand), defer); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt="" /> : <span class="mute">{getSpecies(sp)?.forms[slot].name[0]}</span>}</div>; }
 export const beastName = (b: BeastInst) => b.nick || getSpecies(b.sp)?.name || b.sp;

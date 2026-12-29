@@ -45,10 +45,36 @@ describe('光从哪里来', () => {
       h.setMorph(sp); go(h, 0.5); expect(beams(h), sp + ' 变身').toBeGreaterThan(one); expect(sees()).toBe(1); h.setMorph(null); go(h, 2); expect(sees()).toBe(0); h.dispose(); s.remove(h.root);
     } g.dispose();
   });
+  it('兵位幻技只收展光层，通用镀光不占发光画布', () => {
+    for (const type of ['sword', 'hammer']) {
+      const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt;
+      h.setGear({ weapon: 'leafox', wear: { hand: 'arm_' + type + '_2' } }); go(h, .5);
+      const g = h.gear('weapon')!, a = g.pieces[0].inst, open = a.soul!.uOpen;
+      expect(open.value).toBe(0); h.reveal('weapon', .3); go(h, .25);
+      expect(open.value).toBe(1); expect(g.glow > 0).toBe(type === 'sword'); expect(beams(h)).toBe(+(type === 'sword'));
+      expect(a.meshes[0].visible).toBe(true); expect(a.mats[0].u.uDis.value).toBe(0);
+      go(h, 3); expect(open.value).toBe(0); expect(beams(h)).toBe(0); h.dispose();
+    }
+  });
   it('灵甲一片片合上时各自白闪一下再落稳：变身时靴子先、刃尾后；平常放护身也闪；一开始就在位的不闪', () => {
     const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt; h.setGear({ weapon: 'leafox', armor: 'leafox', wing: 'leafox' }); const max = (g: 'armor' | 'wing', i: number) => { const x = h.gear(g)!.shells[i]; return Math.max(...x.u.uP.value.map(v => v.z)); }; go(h, 0.5);
     h.reveal('armor', 1); let top = 0; for (let t = 0; t < 0.6; t += 1 / 60) { h.update(1 / 60, { ...idle }); top = Math.max(top, max('armor', 0)); } expect(top).toBeGreaterThan(0.8); expect(max('armor', 0)).toBe(0); go(h, 3);
     h.setMorph('leafox'); const at = { boot: 9, tail: 9 }; for (let t = 0; t < RISE.end; t += 1 / 60) { h.update(1 / 60, { ...idle, rise: { t, at: 0 } }); if (max('wing', 0) > 0.8) at.boot = Math.min(at.boot, t); if (max('armor', 1) > 0.8) at.tail = Math.min(at.tail, t); } expect(at.boot).toBeLessThan(at.tail); expect(at.tail).toBeLessThan(RISE.drop); go(h, 0.3); expect(max('armor', 1)).toBe(0); h.dispose();
+  });
+  it('灵纹在合甲时各扫一次，常驻放幻技可再扫，回弹不重放', () => {
+    const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt;
+    h.setGear({ armor: 'leafox', wing: 'leafox' }); go(h, .5);
+    const parts = [...h.gear('armor')!.shells, ...h.gear('wing')!.shells].flatMap(x => x.u.uP.value.slice(0, x.meshes[0].geometry.userData.pieces.length));
+    const starts = parts.map(() => 0);
+    h.setMorph('leafox');
+    for (let i = 0; i < 90; i++) {
+      const t = i / 60, prev = parts.map(v => v.w);
+      h.update(1 / 60, { ...idle, rise: t < RISE.end ? { t, at: 0 } : undefined });
+      parts.forEach((v, j) => { if (v.w > prev[j]) starts[j]++; });
+    }
+    expect(starts).toEqual(parts.map(() => 1)); expect(parts.every(v => !v.w)).toBe(true);
+    h.reveal('armor', .5); go(h, .2); expect(parts.every(v => v.w > .4 && v.w < .6)).toBe(true);
+    go(h, .3); expect(parts.every(v => !v.w)).toBe(true); h.dispose();
   });
   it('光色够亮够纯，九种元素两两分得开，暗系也是亮的', () => {
     const C = ELEMENTS.map(e => beamColor(ghostPal(SPECIES.find(s => s.element === e)!.id).beam)); C.forEach((c, i) => { expect(Math.max(c.r, c.g, c.b), ELEMENTS[i]).toBeGreaterThan(0.95); expect(Math.min(c.r, c.g, c.b), ELEMENTS[i]).toBeLessThan(0.3); }); for (let i = 0; i < C.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(C[i].r - C[j].r, C[i].g - C[j].g, C[i].b - C[j].b), ELEMENTS[i] + ELEMENTS[j]).toBeGreaterThan(0.12);

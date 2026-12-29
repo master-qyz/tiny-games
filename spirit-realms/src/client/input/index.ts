@@ -208,7 +208,7 @@ class Ctl implements Controller {
     if (a.stuck) { this.tapped = false; if (!fresh) return; g.over = true; if (a.note) this.c.ui.toast(a.note, 'info'); this.c.audio.ui('error'); return; }
     if (a.tool || a.do === 'hand') { if (performance.now() < this.swingAt) return; /* 上一挥还没收住：记着这一下，收住了立刻补上 */ this.tapped = false; this.work(a); return; }
     this.tapped = false;
-    if (a.do === 'use' || a.do === 'sow') { const it = this.held(); if (!it || this.useT > 0) return; const rep = it.use === 'plant' || it.use === 'fert'; this.useT = rep ? 0.27 : 1e9; const m = this.aim(); if (a.x !== undefined) { m.x = a.x; m.z = a.z!; m.rot = this.toward(a.x, a.z!); } if (rep) this.turnTo(m, 0.4); this.act_({ c: 'useItem', slot: this.slotOf(it.id), aim: m }); return; }
+    if (a.do === 'use' || a.do === 'sow') { const it = this.held(); if (!it || this.useT > 0) return; const rep = it.use === 'plant' || it.use === 'fert'; this.useT = rep ? 0.27 : 1e9; const m = this.aim(); if (a.x !== undefined) { m.x = a.x; m.z = a.z!; m.rot = this.toward(a.x, a.z!); } if (rep) { this.turnTo(m, 0.4); this.workUntil = performance.now() + 400; } this.act_({ c: 'useItem', slot: this.slotOf(it.id), aim: m }); return; }
     if (performance.now() < this.truce) return; this.atkT = 0.1; const m = this.aim(); this.turnTo(m); this.act_({ c: 'attack', aim: m });
   }
   private toward(x: number, z: number) { const m = this.c.store.me; return Math.hypot(x - m.x, z - m.z) > 0.2 ? Math.atan2(x - m.x, z - m.z) : m.rot; }
@@ -241,6 +241,7 @@ class Ctl implements Controller {
   // ── 交互 ──
   doAct(i: number) {
     const e = this.focus.ent, a = this.acts[i]; if (!e || !a || this.down_) return; const m = this.c.store.me; this.faceTo = Math.atan2(e.x - m.x, e.z - m.z); this.faceT = 0.5;
+    if (e.v.k === 'plot' || e.v.k === 'node' || e.v.k === 'npc') this.workUntil = performance.now() + 500;
     const arg = e.v.k === 'beast' && e.v.data?.mode === 'wild' && !a.act && e.v.sp ? feedFor(this.c, e.v.sp) : undefined; this.act_({ c: 'interact', id: e.id, act: a.act, arg }); this.focusT = Math.min(this.focusT, 0.12);
   }
   private useStart() { const f = this.f; f.on = true; f.t = f.rep = 0; f.done = false; f.id = this.focus.ent?.id ?? 0; f.k = this.focus.ent?.v.k ?? ''; if (!this.acts.length) { if (this.thr) this.cancelThrow(); return; } if (this.acts[0].hold) return; if (this.acts.some(a => a.hold)) return; f.done = true; this.doAct(0); f.rep = this.acts[0].repeat ?? 1e9; }
@@ -289,6 +290,8 @@ class Ctl implements Controller {
   }
   /** 坠入云海：镜头停在这个高度往下看，人继续落进云里；醒来后还原俯仰 */ private sunk: { y: number; p: number } | null = null; /** 头一回被岛缘拦住时说一声 */ private warned = false;
   /** 特写期间鼠标累计移动量：手滑一点不算，真要转视角就收 */ private nudge = 0;
+  private workUntil = 0;
+  get working() { return performance.now() < Math.max(this.swingAt, this.workUntil); }
   get spotting() { return this.rig.spotting; }
   spot(dur: number, back = false) { const b = this.body; if (!b || this.down_ || this.thr || this.build_.active || this.aimer.lock || b.speed > 0.6 || !this.c.store.info) return false;
     // 站在墙边、屋里时换个看得见人的机位；四面都贴着墙就不做特写

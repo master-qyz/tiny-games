@@ -10,6 +10,7 @@ import { AvatarModel } from '../render/models/human/avatar';
 import { avatarPending, avatarReady, avatarUse, loadAvatar, loadPiece, type AvatarAssets } from '../render/models/human/avatar-load';
 import { bustPending } from '../render/models/human/bust-load';
 import { Skel } from '../render/models/human/rig';
+import { settings } from '../settings';
 import { Glow } from '../render/glow';
 import { Sticker } from './sticker';
 
@@ -177,7 +178,7 @@ export function HumanStage({ look, npc, gear, morph, bust, turn = .35, class: c,
       const target = m.height * (bust ? .56 : 1.13) / z;
       frame(cam, high - target / 2, Math.max(target, m.height * (bust ? .52 : .55) / a / z), a, 0, (z - 1) * .026);
       m.root.rotation.y = rot.current;
-      m.update(dt, { anim: 'idle', speed: 0, t });
+      m.update(dt, { anim: 'idle', speed: 0, t, orbit: !bust && outfit.current ? { mode: settings.orbit.peek() } : undefined });
       if (onZoom) (m as HumanExt).avatar?.face('open');
       scene.add(m.root); r.setViewport(0, 0, w, h); glow.draw(r, scene, cam); r.render(scene, cam); scene.remove(m.root);
     };

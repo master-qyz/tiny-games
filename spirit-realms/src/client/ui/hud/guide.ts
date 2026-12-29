@@ -3,6 +3,7 @@
  * 按当前目标、行囊、快捷栏与周围实体推出一句短话、所缺材料、面板该停在哪一项，以及该往哪儿去（任务卡、小地图、大地图都据此指路）。
  * 只说怎么达成这一个目标，不顺带安排别的事；目标达成便不再出声。键的叫法跟着平台走：触屏说键在哪儿、写着什么，电脑说按哪个键。
  */
+import { MORPH } from '../../../shared/constants';
 import type { App } from '../../app';
 import type { PanelId } from '../../contract';
 import type { CEnt } from '../../state';
@@ -200,7 +201,7 @@ function wear(a: App, slot: WearSlot, tier = 0): Part {
 const ride = (a: App): Part => lineup(a).core ? { text: `${rideKey(a)}骑上去，往前走一程；想下来再按一次。` } : equip(a, 'core');
 /** 变身、骑乘、装备头一次能用时各说一句，由特殊提示（tips.tsx）来亮 */
 export const firsts = {
-  ult: (a: App) => `真气满了：${ultKey(a)}变身，15 秒里幻技好得快、省灵力，放开了用。`,
+  ult: (a: App) => `真气满了：${ultKey(a)}变身，基础 ${MORPH.sec} 秒，打中敌人还能续时。`,
   ride: (a: App) => `有坐骑了：${rideKey(a)}骑上去赶路，不费体力；一出招就会自己下来。`,
   wear: (a: App) => `得了件更好的装备：${openIt(a, 'bag')}，选中它换上，灵阵不用重摆。`,
 };

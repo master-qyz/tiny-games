@@ -37,7 +37,8 @@ export interface WorldView {
   sunDir: THREE.Vector3; daylight: number;
 }
 /** 模型动画输入 */
-export interface AnimState { anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean; /** 骑乘：骑姿与坐骑的步态。人物根节点由 entities.ts 摆在鞍上，这里只管姿势 */ ride?: RidePose; /** 正做着变身那套动作：t 是时间轴上的秒数，at 是从哪一秒接起的(见 constants 的 RISE)；撤掉就地让给别的动作 */ rise?: { t: number; at: number } }
+export interface OrbitView { mode: Settings['orbit']['value']; camera?: THREE.PerspectiveCamera; cursor?: [number, number]; quiet?: boolean; cd?: import('../shared/protocol').Vitals['cd'] }
+export interface AnimState { orbit?: OrbitView; anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean; /** 骑乘：骑姿与坐骑的步态。人物根节点由 entities.ts 摆在鞍上，这里只管姿势 */ ride?: RidePose; /** 正做着变身那套动作：t 是时间轴上的秒数，at 是从哪一秒接起的(见 constants 的 RISE)；撤掉就地让给别的动作 */ rise?: { t: number; at: number } }
 /** seat：跨坐/侧坐/垂腿坐在肩上/盘坐/站着踩；w=鞍处身子的半宽(米)，两腿按它分开；bob=鞍往上顶时身子的滞后(米，正为压低)；lean=转向时往里侧倾(弧度)；go=跑多快 0..1，越快越伏低 */
 export interface RidePose { seat: 'astride' | 'side' | 'perch' | 'lotus' | 'stand'; w: number; bob: number; lean: number; go: number }
 export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }
@@ -47,7 +48,7 @@ export interface HumanModel extends Model {
   setGear(g: GearView): void;                             // 与旧值比较，只更新变化的部位；wear=自己的装备(兵器底子、帽衣鞋腕)
   setHold(item: string | null): void;                     // 手持工具
   morphIn(slot: ActiveSlot, el: Element, grand?: boolean): void;
-  /** 那一位的灵体约 0.15 秒凝成，停 sec 秒(招式时长)再留 1.2 秒，散成光点。平时甲、遁、器整件不画 */ reveal(slot: ActiveSlot, sec: number): void;
+  /** 只驱动画面，甲、遁、器在 0.19 秒内展开，招式结束后飞回；兵器仍留光 1.2 秒 */ reveal(slot: ActiveSlot, sec: number): void;
   /** 护身、增益这类持续效果撑着：on 期间一直显现 */ hold(slot: ActiveSlot, on: boolean): void;
   /** 变身：四位常显、更亮、更外扩；sp=领头灵兽，null 结束 */ setMorph(sp: string | null): void;
   /** 灵装上的眼睛注视此点(世界坐标，引用保留)；null 看前方 */ focus?(p: THREE.Vector3 | null): void; /** 远处省去装备粒子与小件投影 */ far?(on: boolean): void;
@@ -76,7 +77,7 @@ export interface Controller {
   focus: { ent: CEnt | null; label: string; acts: { key: string; act?: string; label: string }[] };
   teleported(): void; dispose(): void;
   /** 特写主角 dur 秒；back=从侧后方看（看背翼）。玩家一有操作就提前收，返回是否已开始 */
-  spot?(dur: number, back?: boolean): boolean; readonly spotting?: boolean;
+  spot?(dur: number, back?: boolean): boolean; readonly spotting?: boolean; readonly working?: boolean;
   /** 触屏：战斗/幻技/跳闪/交互按钮由 HUD 绘制并调用 press(按下/松开)；输入模块只负责左侧摇杆与拖动镜头。未实现时 HUD 退回直接发命令 */
   press?(k: PressKey, down: boolean): void;
   /** 给 HUD 的实时状态信号（内容变化时才更新，直接订阅） */

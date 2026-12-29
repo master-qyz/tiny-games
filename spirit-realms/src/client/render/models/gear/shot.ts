@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import type { ActiveSlot, WeaponType } from '../../../../shared/types';
 import { createArm, createGearModel } from '../gear';
 import { GLOW } from '../../glow';
-import { bladeOk } from '../../../../shared/data/blades';
 import { Skel } from '../human/rig';
 import { newEnv } from './anim';
 import { Inst } from './mat';
@@ -40,10 +39,10 @@ const PAIR = new Set(['auroray', 'dronebee', 'starbeetle']);
 export interface Hand { type: WeaponType; tier: number; bare?: boolean }
 export interface GearShot { obj: THREE.Object3D; /** 甲只取胸像：此高度(画面坐标 -1..1)以下裁掉，免得腿甲把主体挤小 */ floor?: number; aim(cam: THREE.PerspectiveCamera): void; dispose(): void }
 export function gearShot(slot: ActiveSlot, sp: string, shiny = false, hand?: Hand): GearShot {
-  const obj = new THREE.Group(), sk = slot === 'armor' ? new Skel() : undefined, g = slot === 'weapon' && hand ? createArm(hand.type, hand.tier, sp, shiny, { bare: hand.bare && bladeOk(sp, 'fist') }) : createGearModel(slot, sp, shiny, sk), e = newEnv(); obj.add(g.root); let man: Inst | null = null, cut = -99, pad = 1.07, win: [number, number, number] | null = null;
-  e.look.set(0, 0.2, 30); e.open = 1; e.flap = 0.25; e.spread = 1; e.ground = -9; if (slot !== 'weapon' && !g.shell) g.soul(1, 1.45); g.plate(0.95);   // 灵体太通透，小图里垫一层底、提亮一档才认得出
+  const obj = new THREE.Group(), sk = slot === 'armor' ? new Skel() : undefined, g = slot === 'weapon' && hand ? createArm(hand.type, hand.tier, sp, shiny, { bare: hand.bare }) : createGearModel(slot, sp, shiny, sk), e = newEnv(); obj.add(g.root); let man: Inst | null = null, cut = -99, pad = 1.07, win: [number, number, number] | null = null;
+  e.look.set(0, 0.2, 30); e.open = 1; e.flap = 0.25; e.spread = 1; e.ground = -9; if (slot === 'weapon') g.long(1); else { if (!g.shell) g.soul(1, 1.45); g.plate(.95); } // 兵位图展示幻技展开时的刃，给它垫实会盖住实物
   if (slot === 'weapon') { const C = WEAPON[g.kind as WeaponType]; cut = C.cut ?? -99; e.draw = C.draw ?? 0; g.pieces.forEach((p, i) => lay(p.inst.root, g.pieces.length > 1 && (p.m === 'handL' || i > 0) ? C.l ?? C.r : C.r)); if (C.fat) for (const p of g.pieces) p.inst.root.scale.set(C.fat, 1, C.fat);
-    /* 专属刃单独一件，跟着握柄那件摆 */ const q = g.shell && (g.pieces.find(p => p.m === g.shellAt) ?? g.pieces[0])?.inst.root; if (q) { const s = g.shell!.root; s.position.copy(q.position); s.quaternion.copy(q.quaternion); s.scale.copy(q.scale); } }
+  }
   else if (slot === 'wing') {
     const w = g.wing; /* 专属灵甲做的遁没有旧翼的参数，照脚上的摆 */ if (!w) lay(g.root, [0, -0.7, 0.35]); else if (w.style === 'back') { lay(g.root, [0, 0.3, 0.12]); e.spread = 0.86; e.flap = 0; } else if (w.style === 'board') lay(g.root, w.wheel ? [0, -0.9, 0.1] : [-0.25, -0.85, 0.62]); else if (w.style === 'hips') lay(g.root, [0, 2.6, 0.1]); else if (w.style === 'head') lay(g.root, [-0.12, 0.3, 0.3]); else { lay(g.root, [0, -0.7, 0.35]); g.pieces.forEach(p => p.inst.root.position.set(p.m === 'footL' ? 0.11 : -0.11, 0, p.m === 'footL' ? -0.03 : 0.03)); }
   } else if (slot === 'armor') {

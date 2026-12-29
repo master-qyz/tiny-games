@@ -10,13 +10,15 @@ import * as THREE from 'three';
 import { Skel } from '../human/rig';
 import { env } from '../props/core';
 import { BEAM_GOLD, HDR_GLSL, beamColor, beamMat, beamMesh } from '../../glow';
+import { runeUniform, type RuneMap } from './shell-rune';
 import { T, type MatU } from './mat';
 
 export type P3 = [number, number, number];
 /** 甲片：out=显现前往外飘开的方向(米)，at=第几个显现 0..1，set=属于哪一组(甲/遁/…)，tail=第几条尾(从 1 起) */
 export interface PieceOpt { bone: string | ((p: P3) => [string, number][]); out?: P3; at?: number; set?: string; tail?: number; root?: P3; /** 贴身的甲片调透：0=照常 1=中间几乎不着色，衣服颜色才不会脏 */ thin?: number; /** 越近尖端越亮 0..1 */ tip?: number; /** 折棱不自动出线，只留外沿和 crease() 描过的 */ clean?: boolean; /** 抬臂过半时整片再往 out 方向让开几米：叠着的肩甲各转各的，不让开会互相穿 */ lift?: number }
 interface Face { v: number[]; e: number; a: number; w?: number[]; k?: number; /** 金色 0..2 */ g?: number; /** 属于哪一整块平板 */ p?: number; /** 流光的流速，见 flow */ fl?: number }
-interface Piece extends PieceOpt { id: string; v: P3[]; s: number[]; g: number[]; f: Face[]; /** 描过的线：边 → 亮度，负数是金线 */ c: Map<string, number> }
+type UV = [number, number];
+interface Piece extends PieceOpt { uv?: UV[]; id: string; v: P3[]; s: number[]; g: number[]; f: Face[]; /** 描过的线：边 → 亮度，负数是金线 */ c: Map<string, number> }
 /** 一套里最多几片、最多几条会甩的尾 */
 export const MAX_PIECE = 48, MAX_TAIL = 12;
 /** 柔光面按夜里的宽度建，白天收到这么宽 */
@@ -44,6 +46,16 @@ export class ShellBuilder {
   }
   /** 加一个顶点；s=从根到尖的先后 0..1，显现时从小到大长出来；g=金色 0 绿 1 金 2 白金，-1=全透(从那里渐隐出来)，相邻顶点之间渐变 */
   v(p: P3, s = 0, g = 0): number { this.cur.v.push(this.flip ? [-p[0], p[1], p[2]] : p); this.cur.s.push(s); this.cur.g.push(g); return this.cur.v.length - 1; }
+  /** 整片完成后按绑定姿势展开，镜像前的坐标让左右共用一份纹样 */
+  mapUV(project: (p: P3, s: number, i: number) => UV) {
+    const p = this.cur; p.uv = p.v.map(([x, y, z], i) => project([this.flip ? -x : x, y, z], p.s[i], i));
+    // 翻面会换到另一条对角线，凹口附近甚至会多剖出一个中心点。左右从同一顶点起剖
+    for (const f of p.f) if (!f.fl && f.v.length === 4) {
+      const k = f.v.indexOf(Math.min(...f.v)); if (!k) continue;
+      f.v = f.v.slice(k).concat(f.v.slice(0, k));
+      if (f.w) f.w = f.w.slice(k).concat(f.w.slice(0, k));
+    }
+  }
   /** 加一个面(逆时针朝外，凸多边形，几边都行)；glow=本面自己发光多少，a=比别处更实(正)或更透(负)，w=各边亮度(缺省自动：外沿 1，折棱按角度；负数=金线)，gold=整面着金 */
   f(ids: number[], glow = 0, a = 0, w?: number[], gold?: number) { if (this.fl) w = [1, 0, 0, 0]; const n = ids.length, x = { e: glow, a, g: gold, p: this.pid || undefined, fl: this.fl || undefined }; this.cur.f.push(this.flip ? { ...x, v: [...ids].reverse(), w: w && Array.from({ length: n }, (_, i) => w[(2 * n - 2 - i) % n]) } : { ...x, v: ids, w }); }
   /** 里面加的面合成一整块平板：共用一个朝向，彼此之间不出线。弯的地方分成几块平板，折痕才干净 */
@@ -106,12 +118,12 @@ export class ShellBuilder {
     for (let i = 0; i + 1 < n; i++) { const a = ring[i], b = ring[i + 1]; for (let k = 0; k < 4; k++) { const l = (k + 1) % 4, e = [1, .5, 1, .5], x = X(i), y = X(i + 1); if (a.length > 1 && b.length > 1) this.f([a[l], a[k], b[k], b[l]], 0, 0, [x, e[k], y, e[l]]); else if (b.length === 1) this.f([a[l], a[k], b[0]], 0, 0, [x, e[k], e[l]]); else this.f([a[0], b[k], b[l]], 0, 0, [e[k], y, e[l]]); } }
   }
   /** bones 缺省为人体骨架；兵刃这类整体跟着一个挂点走的，给出自己的骨头名单 */
-  build(bones?: string[]): THREE.BufferGeometry {
+  build(bones?: string[], rune?: RuneMap): THREE.BufferGeometry {
     const bone = new Map((bones ?? [...new Skel('f').bones.map(b => b.name), ...PADS]).map((n, i) => [n, i])); let tn = 0; 
     // 平的四边形两个三角就够；翘的从中心剖成一圈，免得露出一道斜棱
     const tris = (p: Piece, f: Face) => { const n = f.v.length; if (n === 3) return 1; if (f.fl && n === 4) return 2; if (n > 4) return n; const [a, b, c, d] = f.v.map(i => p.v[i]), m = nor(cross(sub(c, a), sub(d, b))); return Math.abs(dot(sub(b, a), m)) < (p.clean ? .0025 : 6e-4) && dot(cross(sub(b, a), sub(c, a)), m) > 0 && dot(cross(sub(c, a), sub(d, a)), m) > 0 ? 2 : 4; };
     for (const p of this.pieces) for (const f of p.f) tn += tris(p, f);
-    const N = tn * 3, pos = new Float32Array(N * 3), nm = new Float32Array(N * 3), fn = new Float32Array(N * 3), ae = new Float32Array(N * 4), as = new Float32Array(N * 4), ag = new Float32Array(N * 2), ap = new Float32Array(N * 4), at = new Float32Array(N * 4), si = new Uint8Array(N * 4), sw = new Float32Array(N * 4); let q = 0;
+    const N = tn * 3, uv = rune && new Float32Array(N * 2), pos = new Float32Array(N * 3), nm = new Float32Array(N * 3), fn = new Float32Array(N * 3), ae = new Float32Array(N * 4), as = new Float32Array(N * 4), ag = new Float32Array(N * 2), ap = new Float32Array(N * 4), at = new Float32Array(N * 4), si = new Uint8Array(N * 4), sw = new Float32Array(N * 4); let q = 0;
     this.pieces.forEach((p, pi) => {
       const raw = p.f.map(f => { const c: P3 = [0, 0, 0]; for (let i = 0; i < f.v.length; i++) { const a = p.v[f.v[i]], b = p.v[f.v[(i + 1) % f.v.length]], x = cross(a, b); c[0] += x[0]; c[1] += x[1]; c[2] += x[2]; } return c; }), pan = new Map<number, P3>(); p.f.forEach((f, i) => { if (f.p) pan.set(f.p, add(pan.get(f.p) ?? [0, 0, 0], raw[i])); });
       const N0 = p.f.map((f, i) => nor(f.p ? pan.get(f.p)! : raw[i])), vn: P3[] = p.v.map(() => [0, 0, 0]), ed = new Map<string, number[]>(), key = (a: number, b: number) => ekey(p.v[a], p.v[b]);
@@ -122,15 +134,19 @@ export class ShellBuilder {
         const E = f.v.map((a, k) => { const b = f.v[(k + 1) % n], adj = ed.get(key(a, b))!; let w = 1; if (adj.length > 1) w = p.clean || f.p && adj.every(j => p.f[j].p === f.p) ? 0 : Math.min(.8, Math.max(0, (.985 - dot(N0[adj[0]], N0[adj[1]])) * 1.5)); w *= f.k ?? 1; if (f.w) w = f.w[k] ?? w; w = p.c.get(key(a, b)) ?? w; return { A: p.v[a], g: nor(sub(p.v[b], p.v[a])), w }; });
         const far = (P: P3, k: number) => { const e = E[k]; if (!e) return 9; const c = sub(P, e.A), t = dot(c, e.g); return len(sub(c, [e.g[0] * t, e.g[1] * t, e.g[2] * t])); };
         const pick4 = (t: number) => { if (n < 5) return [0, 1, 2, 3]; const m: P3 = lerp3(lerp3(p.v[f.v[t]], p.v[f.v[(t + 1) % n]], .5), c, .4), near = [t, (t + n - 1) % n, (t + 1) % n], rest = E.map((e, k) => k).filter(k => !near.includes(k) && E[k].w).sort((x, y) => far(m, x) - far(m, y)); return [...near, rest[0] ?? 9]; };
-        const put = (V: P3, S: number, nn: P3, G: number, es: number[]) => {
+        // 扇形剖分的新中心也用同一组重心权重，否则内框过四边形会打折
+        const center = p.uv && f.v.reduce<UV>((a, v) => [a[0] + p.uv![v][0] / n, a[1] + p.uv![v][1] / n], [0, 0]);
+        const put = (V: P3, S: number, nn: P3, G: number, es: number[], st?: UV) => {
+          if (uv && st) uv.set(st, q * 2);
           pos.set(V, q * 3); nm.set(nn, q * 3); fn.set(N0[i], q * 3); ae.set(es.map(k => far(V, k)), q * 4); as.set(es.map(k => E[k]?.w ?? 0), q * 4); ag.set([f.g === undefined ? G : Math.max(G, f.g), f.fl ?? 0], q * 2); ap.set([...(p.out ?? [0, 0, 0]), pi], q * 4); at.set([(p.tail ?? 0) + (p.tip ?? 0) * .45, f.e, S, f.a - (p.thin ?? 0)], q * 4);
           const W = (typeof p.bone === 'string' ? [[p.bone, 1]] : p.bone(V)) as [string, number][]; let sum = 0; for (const x of W) sum += x[1]; W.slice(0, 4).forEach(([bn, bw], j) => { const o = bone.get(bn); if (o === undefined) throw new Error('bone ' + bn); si[q * 4 + j] = o; sw[q * 4 + j] = bw / sum; }); q++;
         };
-        const k0 = f.fl ? f.w!.indexOf(1) : 0, vtx = (k: number, es: number[]) => { const v = f.v[k % n]; put(p.v[v], p.s[v], nor(vn[v]), p.g[v], es); if (f.fl) ae.set(f.fl < -2 ? [k % n === 0 || k % n === 3 ? -1 : 1, k % n < 2 ? 1 : -1, f.e, f.a] : [(k % n - k0 + n) % n < 2 ? 0 : 1, len(sub(p.v[f.v[k0]], p.v[f.v[(k0 + 3) % n]])), 0, 0], q * 4 - 4); }, tc = tris(p, f), gc = f.v.reduce((a, v) => a + p.g[v], 0) / n;
-        if (tc < 3) for (let t = 0; t < tc; t++) for (const k of [0, t + 1, t + 2]) vtx(k, [0, 1, 2, 3]); else for (let k = 0; k < n; k++) { const es = pick4(k); vtx(k, es); vtx(k + 1, es); put(c, cs, cn, gc, es); }
+        const k0 = f.fl ? f.w!.indexOf(1) : 0, vtx = (k: number, es: number[]) => { const v = f.v[k % n]; put(p.v[v], p.s[v], nor(vn[v]), p.g[v], es, p.uv?.[v]); if (f.fl) ae.set(f.fl < -2 ? [k % n === 0 || k % n === 3 ? -1 : 1, k % n < 2 ? 1 : -1, f.e, f.a] : [(k % n - k0 + n) % n < 2 ? 0 : 1, len(sub(p.v[f.v[k0]], p.v[f.v[(k0 + 3) % n]])), 0, 0], q * 4 - 4); }, tc = tris(p, f), gc = f.v.reduce((a, v) => a + p.g[v], 0) / n;
+        if (tc < 3) for (let t = 0; t < tc; t++) for (const k of [0, t + 1, t + 2]) vtx(k, [0, 1, 2, 3]); else for (let k = 0; k < n; k++) { const es = pick4(k); vtx(k, es); vtx(k + 1, es); put(c, cs, cn, gc, es, center); }
       });
     });
     const g = new THREE.BufferGeometry(), A = (k: string, a: Float32Array | Uint8Array, n: number) => g.setAttribute(k, new THREE.BufferAttribute(a, n)); A('position', pos, 3); A('normal', nm, 3); A('aF', fn, 3); A('aE', ae, 4); A('aS', as, 4); A('aG', ag, 2); A('aP', ap, 4); A('aT', at, 4); A('skinIndex', si, 4); A('skinWeight', sw, 4);
+    if (uv) { A('uv', uv, 2); g.userData.rune = rune; }
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2); g.userData.pieces = this.pieces.map(p => ({ id: p.id, at: p.at ?? 0, set: p.set ?? 'armor', tail: p.tail ?? 0, root: p.root ?? [0, 0, 0], lift: p.lift && p.out ? p.lift / len(p.out) : 0, far: p.out ? len(p.out) : 1 })); g.userData.aura = this.pieces.some(p => p.f.some(f => f.fl === -2)); return g;
   }
 }
@@ -140,14 +156,18 @@ export function pick(geo: THREE.BufferGeometry, sets: string[]): THREE.BufferGeo
   const all = geo.userData.pieces as { set: string }[], keep = all.map((p, i) => sets.includes(p.set) ? i : -1).filter(i => i >= 0), to = new Map(keep.map((i, n) => [i, n])), ap = geo.attributes.aP.array as Float32Array, N = ap.length / 4, vs: number[] = [];
   for (let i = 0; i < N; i += 3) if (to.has(ap[i * 4 + 3])) vs.push(i, i + 1, i + 2);
   const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) { const n = a.itemSize, src = a.array, out = new (src.constructor as Float32ArrayConstructor)(vs.length * n); vs.forEach((v, i) => { for (let j = 0; j < n; j++) out[i * n + j] = src[v * n + j]; }); if (k === 'aP') for (let i = 0; i < vs.length; i++) out[i * 4 + 3] = to.get(out[i * 4 + 3])!; g.setAttribute(k, new THREE.BufferAttribute(out, n)); }
-  g.boundingSphere = geo.boundingSphere!.clone(); g.userData.pieces = keep.map(i => all[i]); g.userData.aura = geo.userData.aura; return g;
+  g.boundingSphere = geo.boundingSphere!.clone(); g.userData.pieces = keep.map(i => all[i]); g.userData.aura = geo.userData.aura; g.userData.rune = geo.userData.rune; return g;
 }
 
 /** 配色：beam 是光本身的颜色，光晕、棱线外裹的那层、面上越近边越浓的光、罩面的薄光都从它来；gold 给铭文、光核、拼接口与刃尖 */
 export interface ShellPal { beam: string; gold?: string }
 const GOLD = '#ffbb50';
-interface U { /** 光色；uE=外发光多强，0 不发 */ uBeam: { value: THREE.Color }; uE: { value: number }; /** 每片：x 显现几成 y 抬臂让开几成 z 刚合上时白闪几成 */ uP: { value: THREE.Vector3[] }; /** 夜色 0..1 */ uN: { value: number }; /** x 掠射提亮打几折 y 脚下地光 z 光膜几成浓(悬在身外的淡一半) w 垫底几成实(只给图标) */ uK: { value: THREE.Vector4 }; uGold: { value: THREE.Color }; uFlash: MatU['uFlash']; uTint: MatU['uTint']; uFade: MatU['uFade']; /** x=总浓淡 y=棱线亮度 w=外扩 */ uG: { value: THREE.Vector4 }; /** 各尾：xyz 根部位置 w 多硬(0 软鞭 1 整片转) / x 俯仰 y 偏摆 z 滚转(扇面内) w 大小 */ uTR: { value: THREE.Vector4[] }; uTB: { value: THREE.Vector4[] }; /** 会动的那几片绕根部再转这么多(四元数)，把髋部的扭动抵消掉 */ uHip: { value: THREE.Vector4 } }
-const VERT = /* glsl */`attribute vec3 aF; attribute vec4 aE, aS, aP, aT; attribute vec2 aG; uniform vec3 uP[ ${MAX_PIECE} ]; uniform vec4 uG, uHip, uTR[ ${MAX_TAIL} ], uTB[ ${MAX_TAIL} ]; varying vec3 vN, vNf, vV, vO; varying vec4 vG, vE, vS, vQ;
+interface U { uRune?: { value: THREE.Texture }; /** 光色；uE=外发光多强，0 不发 */ uBeam: { value: THREE.Color }; uE: { value: number }; /** 每片：x 显现几成 y 抬臂让开几成 z 刚合上时白闪几成 w 纹路扫光余量 */ uP: { value: THREE.Vector4[] }; /** 夜色 0..1 */ uN: { value: number }; /** x 掠射提亮打几折 y 脚下地光 z 光膜几成浓(悬在身外的淡一半) w 垫底几成实(只给图标) */ uK: { value: THREE.Vector4 }; uGold: { value: THREE.Color }; uFlash: MatU['uFlash']; uTint: MatU['uTint']; uFade: MatU['uFade']; /** x=总浓淡 y=棱线亮度 w=外扩 */ uG: { value: THREE.Vector4 }; /** 各尾：xyz 根部位置 w 多硬(0 软鞭 1 整片转) / x 俯仰 y 偏摆 z 滚转(扇面内) w 大小 */ uTR: { value: THREE.Vector4[] }; uTB: { value: THREE.Vector4[] }; /** 会动的那几片绕根部再转这么多(四元数)，把髋部的扭动抵消掉 */ uHip: { value: THREE.Vector4 } }
+const VERT = /* glsl */`
+#ifdef SH_RUNE
+varying vec3 vRune;
+#endif
+attribute vec3 aF; attribute vec4 aE, aS, aP, aT; attribute vec2 aG; uniform vec4 uP[ ${MAX_PIECE} ]; uniform vec4 uG, uHip, uTR[ ${MAX_TAIL} ], uTB[ ${MAX_TAIL} ]; varying vec3 vN, vNf, vV, vO; varying vec4 vG, vE, vS, vQ;
 vec3 shBend( vec3 p, vec4 b, float s ){ float a = b.x * s, c = b.y * s, d = b.z * s, x = cos( d ), y = sin( d ); p.xy = vec2( x * p.x - y * p.y, y * p.x + x * p.y ); x = cos( a ); y = sin( a ); p.yz = vec2( x * p.y - y * p.z, y * p.y + x * p.z ); x = cos( c ); y = sin( c ); p.xz = vec2( x * p.x + y * p.z, x * p.z - y * p.x ); return p; }
 vec3 shHip( vec3 v ){ return v + 2. * cross( uHip.xyz, cross( uHip.xyz, v ) + uHip.w * v ); }
 float shSoft( float w ){ return mix( pow( aT.z, 1.25 ), 1., w ); }
@@ -158,6 +178,22 @@ const FRAG = /* glsl */`uniform vec3 uBeam, uGold;
 #define gM vec3( 1.42, .95, .36 )
 #define gW vec3( 1.75, 1.46, .98 )
 const vec3 uAmber = vec3( 1.1, .46, .03 ), bmGold = ${BEAM_GOLD}; uniform vec4 uG, uK, uFlash, uTint; uniform float uT, uN, uE, uFade; varying vec3 vN, vNf, vV, vO; /* 金几成、流光种类、白闪几成、刃尾序号 */ varying vec4 vG, vE, vS, vQ;
+#ifdef SH_RUNE
+uniform sampler2D uRune;
+varying vec3 vRune;
+float shSweep(){
+  return 1. - smoothstep( .045, .28, abs( vQ.z + 1.56 * vRune.z - 1.28 ) );
+}
+// G 的中灰是原亮度，往下刻断口，往上加亮棱和本色晕。
+vec4 shRune(){
+  vec4 t = texture2D( uRune, vRune.xy );
+  vec2 span = fwidth( vRune.xy ) * 512.;
+  float px = max( span.x, span.y ), aa = clamp( .045 * px, .045, .48 );
+  // 保留宽笔画的像素覆盖率，细笔画随 mip 自然退掉。跨格之前撤掉图集。
+  float core = smoothstep( .5 - aa, .5 + aa, t.r );
+  return mix( vec4( core, t.g, t.b, t.a ), vec4( 0., .5, 0., .75 ), smoothstep( 12., 24., px ) );
+}
+#endif
 /** 叠加几分：1=盖住后面 0=纯加亮 */
 float shOver = .86;
 vec3 shW(){ return mix( uBeam, vec3( 1., 1., .9 ), .58 ) * 1.6; }
@@ -180,6 +216,11 @@ vec4 shell( bool hid ){
   // 离远了一个像素比亮线还粗：里面的折棱、分件线减淡，只留外沿一道不到一个像素的线，远看才是通透的面而不是一团白线。背向镜头的那一面也不画里面的线
   // 手机上人只有百来像素高(tiny)：只剩各件的外轮廓，线宽不低于一个半像素、边上再虚掉一个像素，不出单像素的碎点
   S *= mix( vec4( 1. ), smoothstep( .45, .85, S ), max( far, bk ) ) * mix( vec4( 1. ), step( .9, S ), tiny ) * ( 1. - .65 * bk );
+  #ifdef SH_RUNE
+  vec4 rune = shRune();
+  float rim = smoothstep( .08, .48, rune.g ) * ( .55 + .9 * rune.g );
+  S *= rim * ( 1. + .21 * smoothstep( .8, 1., S ) );
+  #endif
   vec4 hw = max( vec4( .0015 ), px * mix( mix( .5, .34, far ), .5, tiny ) ) * ( .3 + .7 * S ), ge = sE + 9. * ( 1. - step( .01, S ) );
   vec4 l4 = ( 1. - smoothstep( hw, hw + px * mix( mix( 1., .85, far ), 1.1, tiny ), sE ) ) * S * mix( 1., mix( .78, .48, step( .9, uK.z ) ), tiny ), h4 = exp( -sE / max( vec4( .010 ), px * .9 ) ) * S;
   float ln = max( max( l4.x, l4.y ), max( l4.z, l4.w ) ), lg = clamp( dot( l4 * gS, vec4( 1. ) ) / max( ln, .02 ), 0., 1. ), hl = max( max( h4.x, h4.y ), max( h4.z, h4.w ) ), wd = max( max( w4.x, w4.y ), max( w4.z, w4.w ) ), e = min( min( ge.x, ge.y ), min( ge.z, ge.w ) );
@@ -188,8 +229,12 @@ vec4 shell( bool hid ){
   float em = min( vQ.y, 1. ), gly = step( .95, vQ.y ), thin = clamp( -vQ.w, 0., 1. ), sol = max( vQ.w, 0. ), gm = max( gd, lg ); vec3 B = mix( uBeam, gB, gd );
   // 光膜分两种。悬在身外的(刃尾、兵刃，uK.z 小于 1)：中间近乎全透，后面的山、云、草直接透过来。罩在衣服上的(uK.z 为 1)：先铺一层比白衣略暗的青绿把衣服压下去，甲面才成一整块、亮线才跳得出来，不能往上加亮。切面朝向不同深浅略有差别，折棱才看得出来
   float bd = step( .9, uK.z ), a = mix( ( .06 + .1 * sh * sh + .12 * f + .08 * sw ) * uK.z, ( .27 + .2 * ( 1. - sh ) + .1 * f + .22 * sol ) * ( 1. - .88 * thin ) * ( linOut() ? 1.25 : 1. ), bd ) + em * .3 * ( 1. - bd ); vec3 c = mix( mix( B, vec3( 1., 1., .85 ), .24 ), mix( B, vec3( 1. ), .1 ) * ( .24 + .16 * sh + .08 * sw + .5 * em ), bd ); float o = mix( .4, .97, bd );
+  #ifndef SH_RUNE
   // 刃轮的回纹常叠着白云。只在字口下面收一小段青色，刃根和刃尖仍透景。
   if ( vG.w > .5 && vG.w < 7.5 ) { float q = 1. - smoothstep( .065, .17, abs( vQ.z - ( vG.w < 1.5 ? .48 : .36 ) ) ); c = mix( c, B * .67, q ); a = max( a, .29 * q ); o = mix( o, 1., q ); }
+  #else
+  a *= rune.a / .75;
+  #endif
   // 越近边缘光越浓，浓处是饱和的本色
   float bw = clamp( pow( wd, 1.4 ) * .62 + hl * .75 * lod, 0., 1. ) * mix( .7, 1. - .6 * thin, bd ); c = mix( c, B * 1.12, bw / max( bw + a * .6, .001 ) ); a = a + bw * ( 1. - a ); o = mix( o, .85, min( 1., bw * 1.5 ) );
   // 金：1 是箍与拼接口的金光，往 2 走越来越白，刃尖就是这么亮起来的
@@ -198,6 +243,38 @@ vec4 shell( bool hid ){
   if ( vQ.y > .85 && gly < .5 ) c = mix( uBeam * 1.2, vec3( 1. ), .3 ); // 脚下光环：不发白
   // 白热的芯
   a *= g2; float L = clamp( ln * g1 * uG.y * ( 1. - gly ) * mix( smoothstep( .35, .9, ln ) * .55, 1., lod ) + fr * .7, 0., 1. ) * ( 1. - smoothstep( .3, .8, hot ) * .7 ); c = mix( c, mix( shW(), gW, max( lg, gd ) ), L ); a = max( a, L * .97 ); o = mix( o, 1., L );
+  #ifdef SH_RUNE
+  float wave = smoothstep( .74, 1., cos( 6.28318 * ( vQ.z - uT * .16 ) ) ), sweep = shSweep();
+  float light = max( 0., rune.g * 2. - 1. ) * .5, ink = max( rune.r, rune.b );
+  float strength = max( light, ink * ( .9 + .1 * wave ) ) * g1 * ( 1. - bk * .55 ) * ( 1. - gly );
+  vec3 tint = mix( uBeam, shW(), rune.r * ( .78 + .22 * wave ) );
+  vec3 amber = vec3( 1.22, .43, .01 ), mark = mix( amber, gW, .24 * wave + .09 * rune.r );
+  c = mix( c, mix( tint, mark, smoothstep( .04, .68, rune.b ) ), strength );
+  a = max( a, strength ); o = mix( o, .96, strength );
+  // 薄刃只有一层。轮廓与孔两侧留出饱和色，逆光时也能把白芯从背景分出来。
+  if ( vG.w > .5 && vG.w < 9.5 ) {
+    float gold = smoothstep( .54, .69, vQ.z ), edge = 1. - smoothstep( .002, .005 + fz * .72 + .003 * sweep, e );
+    float stripe = max( rune.r * .94, edge ), fill = .19 + .12 * ( 1. - smoothstep( .03, .3, vQ.z ) ) + .15 * hl;
+    vec3 jade = uBeam * vec3( .15, .36, .77 );
+    c = mix( jade, amber, max( gold, rune.b ) );
+    c = mix( c, mix( shW(), gW, gold ), stripe * ( .83 + .17 * wave ) );
+    a = mix( mix( fill * rune.a / .75, .56, gold ), .98, max( stripe, rune.b ) ) * g1;
+    o = .99;
+  } else if ( vG.w > 9.5 ) {
+    c = vG.w < 10.5 ? shW() : mix( amber, gW, wave * .48 );
+    a = g1 * ( .96 + .04 * wave ); o = 1.;
+    if ( vG.w < 10.5 ) {
+      // 镜像换边序，横向用第 15 格的 U。远景留足一个像素，近景只亮中心。
+      float x = ( vRune.x * 512. - 398. ) * .01, d = abs( 2. * x - 1. ), aa = clamp( fwidth( x ), .04, .65 );
+      a *= 1. - smoothstep( .34 - .22 * aa, .34 + aa, d );
+    }
+  } else if ( gd > .9 && gly < .5 && hot < .25 ) {
+    c = mix( amber, gW, .13 + .48 * L ); a = max( a, .95 * g1 );
+  }
+  float trace = max( max( ln, gly ), max( ink, light ) );
+  float pulse = min( 1., .25 * wave * trace + sweep * max( trace, .66 * hl + light ) ) * g1;
+  c = mix( c, vec3( 1.6, 1.8, 1.36 ), pulse ); if ( vG.w < 9.5 ) a = max( a, pulse );
+  #endif
   // 被挡住的棱淡淡透出来；脚下光环(自发光 .85~.95)要透过草叶，画得重些
   if ( hid ) { float au = step( .85, vQ.y ) * ( 1. - gly ); a = max( smoothstep( .45, .9, ln ) * .22, au * .42 ) * g1 * uG.y; c = mix( B, vec3( 1. ), .3 ); o = .4; }
   // 刚扣上：边线与棱闪一下白，面上只浮起薄薄一层，甲面始终通透
@@ -210,15 +287,29 @@ vec4 beam(){
   float k = vQ.x; if ( k < .003 || vG.y < -1.5 ) discard; float f = clamp( vG.x, 0., 1. ), hot = clamp( vG.x - 1., 0., 1. );
   if ( vG.y != 0. ) { vec4 q = shFlow( k ); float a = min( 1., q.a ) * ( vG.y > 0. ? .5 : .8 ); return vec4( mix( uBeam, bmGold, f ) * a, f * a ); }
   vec4 sE = max( vE, 0. ), S = abs( vS ), gS = step( vS, vec4( -.001 ) ), l4 = exp( -sE / .016 ) * S * S, w4 = exp( -sE / .05 ) * S; float ln = max( max( l4.x, l4.y ), max( l4.z, l4.w ) ), wd = max( max( w4.x, w4.y ), max( w4.z, w4.w ) ), lg = clamp( dot( l4 * gS, vec4( 1. ) ) / max( ln, .02 ), 0., 1. ), gly = step( .95, vQ.y );
-  float g = max( f, lg * .7 * ( 1. - gly ) ), I = mix( .26, .12, f ) + .34 * wd + .62 * ln + .9 * gly + .75 * hot + .5 * min( vQ.y, .8 ); return vec4( mix( uBeam, bmGold, g ), g ) * min( 1.1, I + vG.z * .3 * ln ) * shGrow( k );
+  float g = max( f, lg * .7 * ( 1. - gly ) ), I = mix( .26, .12, f ) + .34 * wd + .62 * ln + .9 * gly + .75 * hot + .5 * min( vQ.y, .8 );
+  #ifdef SH_RUNE
+  vec4 rune = shRune();
+  float glow = rune.g * 2. - 1., gold = rune.b * ( 1. - gly );
+  I = I * ( 1. + min( glow, 0. ) * .66 ) + max( glow, 0. ) * .45 + .52 * rune.r + .56 * gold;
+  g = max( g, gold );
+  if ( vG.w > 9.5 && vG.w < 10.5 ) I *= .38;
+  if ( vG.w > .5 && vG.w < 9.5 ) { I *= .54; g = max( gold, smoothstep( .52, .69, vQ.z ) ); }
+  I += .8 * shSweep() * max( max( rune.r, gold ), max( gly, ln ) );
+  #endif
+  return vec4( mix( uBeam, bmGold, g ), g ) * min( 1.1, I + vG.z * .3 * ln ) * shGrow( k );
 }
 `;
 const mat = (u: U, pass: 'halo' | 'hid' | 'depth' | 'front' | 'beam') => {
   const m = new THREE.MeshBasicMaterial({ transparent: true, side: pass === 'halo' ? THREE.FrontSide : THREE.DoubleSide, forceSinglePass: true, depthWrite: pass === 'depth', colorWrite: pass !== 'depth' }); m.premultipliedAlpha = true; if (pass === 'beam') beamMat(m);
+  const define = u.uRune && (pass === 'front' || pass === 'beam') ? '#define SH_RUNE\n' : '';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uT: T });
-    s.vertexShader = VERT + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+    s.vertexShader = define + VERT + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 vec3 shFn = aF; if ( aT.x > .5 ) { int j = int( aT.x - .5 ); float q = shSoft( uTR[ j ].w ); objectNormal = shHip( shBend( objectNormal, uTB[ j ], q ) ); shFn = shHip( shBend( shFn, uTB[ j ], q ) ); }`).replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+#ifdef SH_RUNE
+vRune = vec3( uv, uP[ int( aP.w + .5 ) ].w );
+#endif
 int shI = int( aP.w + .5 ); float shK = uP[ shI ].x; vec3 shF = vec3( skinMatrix * vec4( shFn, 0. ) ).xyz;
 if ( aT.x > .5 ) { int j = int( aT.x - .5 ); vec3 R = uTR[ j ].xyz; transformed = R + shHip( shBend( transformed - R, uTB[ j ], shSoft( uTR[ j ].w ) ) ) * mix( 1., uTB[ j ].w, mix( aT.z, 1., uTR[ j ].w ) ); }
 transformed += aP.xyz * ( ( 1. - shK ) * ( 1. - shK ) + uG.w * 6. + uP[ shI ].y )${pass === 'halo' ? ' + normal * .07' : pass === 'beam' ? '; if ( aG.y == 0. ) transformed += normalize( objectNormal + 1e-4 ) * .004' : ''}; // 光料略鼓一点，侧着看的薄刃在小画布里也不断线； 外扩是整片往外飘，不沿法线撑：撑开会把棱撕成两道，纹样也陷进去
@@ -229,10 +320,10 @@ vN = transformedNormal; vNf = normalMatrix * shF; vV = -mvPosition.xyz; vE = aE;
     // 远处、没排上小画布的：法线外扩一圈，离轮廓越远越淡
     const halo = 'if ( vQ.x < .003 || vQ.y > .95 || vG.y != 0. ) discard; float hD = max( dot( normalize( vN ), normalize( vV ) ), 0. ); vec4 shC = vec4( mix( uBeam, gB, clamp( vG.x, 0., 1. ) ) * 1.05, smoothstep( 0., .75, hD ) * ( 1. - .85 * smoothstep( .6, 1., hD ) ) * .6 * min( 1., uG.x * uG.y ) * smoothstep( .3, 1., vQ.x ) ); shOver = mix( .85, .45, uN );';
     // 镜头贴近时点状镂空(与身体同一套)；隐身、分身照不透明度淡；受击闪白、冰冻染色也落到光上
-    s.fragmentShader = HDR_GLSL + FRAG + s.fragmentShader.replace('#include <opaque_fragment>', `${pass === 'halo' ? halo : `${pass === 'depth' ? 'if ( vG.y != 0. ) discard; ' : ''}vec4 shC = ${pass === 'beam' ? 'beam()' : `shell( ${pass === 'hid'} )`};`} ${pass === 'beam' ? 'shC *= mix( uE, min( uE, 1.1 ), clamp( shC.a / max( .001, max( shC.r, shC.g ) ), 0., 1. ) ) * uFade * diffuseColor.a * ( 1. - .55 * uFlash.a ) * ( 1. + min( vG.x, 0. ) );' : `${pass === 'depth' ? 'if ( uFade < .6 ) discard;' : 'shC.a *= uFade;'} shC.a *= 1. + min( vG.x, 0. ); if ( ${pass === 'depth' ? 'shC.a < .02' : 'shC.a < .004'} ) discard; shC.a *= diffuseColor.a;`}
+    s.fragmentShader = define + HDR_GLSL + FRAG + s.fragmentShader.replace('#include <opaque_fragment>', `${pass === 'halo' ? halo : `${pass === 'depth' ? 'if ( vG.y != 0. ) discard; ' : ''}vec4 shC = ${pass === 'beam' ? 'beam()' : `shell( ${pass === 'hid'} )`};`} ${pass === 'beam' ? 'shC *= mix( uE, min( uE, 1.1 ), clamp( shC.a / max( .001, max( shC.r, shC.g ) ), 0., 1. ) ) * uFade * diffuseColor.a * ( 1. - .55 * uFlash.a ) * ( 1. + min( vG.x, 0. ) );' : `${pass === 'depth' ? 'if ( uFade < .6 ) discard;' : 'shC.a *= uFade;'} shC.a *= 1. + min( vG.x, 0. ); if ( ${pass === 'depth' ? 'shC.a < .02' : 'shC.a < .004'} ) discard; shC.a *= diffuseColor.a;`}
 if ( ! ( shC.r + shC.g + shC.b + shC.a + shOver < 1e4 ) ) discard; /* 尖角上法线为零会算出坏值，多重采样时留下黑点 */ shC.rgb = mix( shC.rgb, dot( shC.rgb, vec3( .3, .59, .11 ) ) * 1.4 * uTint.rgb, uTint.a ); shC.rgb = mix( shC.rgb, uFlash.rgb * ${pass === 'beam' ? 'shC.rgb' : '1.2'}, uFlash.a ); outgoingLight = shC.rgb; diffuseColor.a = shC.a;\n#include <opaque_fragment>`); if (pass !== 'beam') s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '#include <premultiplied_alpha_fragment>\ngl_FragColor.a *= shOver;');
   };
-  m.customProgramCacheKey = () => 'shell-' + pass; return m;
+  m.customProgramCacheKey = () => 'shell-' + pass + (define ? '-rune' : ''); return m;
 };
 
 /** 随身动作：速度(人物局部，米/秒)、转身角速度、腾空、放招冲击 */
@@ -254,7 +345,8 @@ export class ShellInst {
     else { const D = new Skel('f').defs, inv = D.map(b => b.m.clone().invert()); this.arms = ['armL', 'armR'].map(n => on.b(n)); this.pads = this.arms.map((a, i) => { const p = new THREE.Bone(); p.name = PADS[i]; p.position.copy(a.position); a.parent!.add(p); inv.push(inv[on.bones.indexOf(a)].clone()); return p; }); this.sk = new THREE.Skeleton([...on.bones, ...this.pads], inv); }
     if (this.ps.length > MAX_PIECE) throw new Error('甲片太多 ' + this.ps.length);
     const R = Array.from({ length: MAX_TAIL }, (_, i) => new THREE.Vector4(...(this.ps.find(p => p.tail === i + 1)?.root ?? [0, 0, 0]) as P3, geo.userData.stiff ?? 0)); this.aura = !!geo.userData.aura; this.motion = geo.userData.motion?.(); this.time = geo.userData.time ?? [.62, .42];
-    this.u = { uP: { value: Array.from({ length: MAX_PIECE }, () => new THREE.Vector3()) }, uN: env.night, uK: { value: new THREE.Vector4(geo.userData.rim ?? 1, 1, geo.userData.film ?? 1, 0) }, uBeam: { value: beamColor(pal.beam) }, uE: { value: 0 }, uGold: { value: new THREE.Color(pal.gold ?? GOLD) }, uFlash: this.mu.uFlash, uTint: this.mu.uTint, uFade: this.mu.uFade, uG: { value: new THREE.Vector4(1, 1, 1, 0) }, uTR: { value: R }, uTB: { value: R.map(() => new THREE.Vector4(0, 0, 0, 1)) }, uHip: { value: new THREE.Vector4(0, 0, 0, 1) } };
+    this.u = { uP: { value: Array.from({ length: MAX_PIECE }, () => new THREE.Vector4(0, 0, 0, 0)) }, uN: env.night, uK: { value: new THREE.Vector4(geo.userData.rim ?? 1, 1, geo.userData.film ?? 1, 0) }, uBeam: { value: beamColor(pal.beam) }, uE: { value: 0 }, uGold: { value: new THREE.Color(pal.gold ?? GOLD) }, uFlash: this.mu.uFlash, uTint: this.mu.uTint, uFade: this.mu.uFade, uG: { value: new THREE.Vector4(1, 1, 1, 0) }, uTR: { value: R }, uTB: { value: R.map(() => new THREE.Vector4(0, 0, 0, 1)) }, uHip: { value: new THREE.Vector4(0, 0, 0, 1) } };
+    if (geo.userData.rune) this.u.uRune = runeUniform(geo.userData.rune);
     (['halo', 'hid', 'depth', 'front'] as const).forEach((p, i) => { const m = new THREE.SkinnedMesh(geo, mat(this.u, p)); m.bind(this.sk, new THREE.Matrix4()); m.renderOrder = order + i * .01; m.frustumCulled = false; m.name = 'shell-' + p; this.meshes.push(m); this.root.add(m); }); if (worn) { this.beam = beamMesh(this.meshes[3], mat(this.u, 'beam')); this.beam.visible = false; this.root.add(this.beam); }
     this.passes(2); this.root.visible = false;
   }
@@ -268,14 +360,27 @@ export class ShellInst {
   private st: ((p: { id: string; set: string; y: number; r: number }) => number) | null = null; private ys: number[] = [];
   /** 画几遍：0=只有表面(手机) 1=加上被挡住的棱 2=再加外晕(变身) */
   passes(n: number) { this.meshes[0].visible = n > 1 && !this.aura; this.meshes[1].visible = n > 0; }
+  /** 常驻期间再放幻技没有显隐边沿，单独起一遍扫光。 */
+  sweep() { if (this.u.uRune && this.root.visible) for (const v of this.u.uP.value) if (v.x > .82 && v.w < .9) v.w = 1; }
   /** 戴着帽子时，头侧的耳鳍沿自己的朝向往外让多少米 */ cap = 0;
   /** 某一组此刻显现了多少 */
   level(set: string) { return this.now.get(set) ?? 0; }
   update(dt: number, m: ShellMove = { vx: 0, vy: 0, vz: 0, turn: 0, air: 0, hit: 0 }) {
     let any = 0; for (const [s, w] of this.want) { let n = this.now.get(s) ?? 0; n = w > n ? Math.min(w, n + dt / this.time[0]) : Math.max(w, n - dt / this.time[1]); this.now.set(s, n); any = Math.max(any, n); }
     const raise = this.arms.map((a, i) => { const q = a.quaternion, p = this.pads[i], l = Math.hypot(q.y, q.w) || 1; p.position.copy(a.position); const an = Math.acos(Math.min(1, Math.max(-1, 1 - 2 * (q.x * q.x + q.z * q.z)))); p.quaternion.copy(q).multiply(Q1.set(0, -q.y / l, 0, q.w / l)).slerp(Q0, .55 * (1 - THREE.MathUtils.smoothstep(an, .4, 1.3))); return THREE.MathUtils.smoothstep(an, .32, .95); }); // 手臂只张开一点时肩甲少跟一半，尖才垂得下来
-    if (this.st) any = 1; this.root.visible = any > .001; this.ps.forEach((p, i) => { const n = this.now.get(p.set) ?? 0; this.u.uP.value[i].set(this.st ? staged[i] = this.st({ id: p.id, set: p.set, y: this.ys[i], r: p.tail > 0 && p.tail < 10 ? p.tail >> 1 : -1 }) : ease((n - p.at * .45) / .55), p.id.startsWith('fin') ? this.cap / p.far : p.lift ? p.lift * raise[p.id.endsWith('R') ? 1 : 0] : 0); });
-    if (this.st) this.ps.forEach((p, i) => { const v = this.u.uP.value[i], k = Math.min(1, staged[i]); v.x = p.tail ? k : Math.min(1, k * 2.4); v.y += (1 - k) * (p.tail ? 0 : 1) * .5 / Math.max(.05, p.far); }); // 从身外半米处飞来：一起飞就是整片，到位才算扣上
+    if (this.st) any = 1; this.root.visible = any > .001;
+    this.ps.forEach((p, i) => {
+      const v = this.u.uP.value[i], n = this.now.get(p.set) ?? 0;
+      let k = ease((n - p.at * .45) / .55), y = p.id.startsWith('fin') ? this.cap / p.far : p.lift ? p.lift * raise[p.id.endsWith('R') ? 1 : 0] : 0;
+      if (this.st) {
+        staged[i] = this.st({ id: p.id, set: p.set, y: this.ys[i], r: p.tail > 0 && p.tail < 10 ? p.tail >> 1 : -1 });
+        k = Math.min(1, staged[i]);
+        if (!p.tail) { y += (1 - k) * .5 / Math.max(.05, p.far); k = Math.min(1, k * 2.4); }
+      }
+      // 取显现进度的上升沿，刃尾弹过头再落稳只闪白，不重放扫光。
+      const start = this.beam && this.u.uRune && this.was[i] !== undefined && v.x <= .82 && k > .82;
+      v.set(k, y, 0, start ? 1 : Math.max(0, v.w - dt / .42));
+    });
     // 每片合到位的那一刻白闪一下，零点二秒落稳；只在人身上(图标、单独陈列不闪)，一开始就在位的也不闪
     if (this.beam) this.ps.forEach((_, i) => { const v = this.u.uP.value[i], k = this.st ? staged[i] > 1.045 ? .5 : Math.min(1, staged[i]) : v.x, w = this.was[i] ?? k; this.was[i] = k; this.fl[i] = k > .82 && w <= .82 ? 1 : Math.max(0, (this.fl[i] ?? 0) - dt / .16); v.z = Math.max(this.pop, this.fl[i]); });
     this.air += ((m.air ? 0 : 1) - this.air) * Math.min(1, dt * 9); this.u.uK.value.y = this.air;

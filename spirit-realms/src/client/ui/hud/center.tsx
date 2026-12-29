@@ -12,7 +12,7 @@ import { marks, portrait, route, touch, waypoint, ui } from '../local';
 import { guideAim } from './guide';
 import { questTargets, trackedQuest } from './mapdata';
 import { folded } from './quest';
-import { holdProps } from '../press';
+import { holdProps, released } from '../press';
 import { press } from './skills';
 
 // ───── 准星 ─────
@@ -40,7 +40,7 @@ export function Prompt({ app }: { app: App }) {
   if (b) { const wreck = b.def === 'demolish', d = getBuilding(b.def); return <div class={cx('prompt build', !b.ok && 'no')}><b>{wreck ? '拆除' : d?.name ?? '营造'}</b>{!b.ok && b.why && <span class="why">{b.why}</span>}{!tch && <><span><Key k="左键" sm />{wreck ? '拆下' : '放置'}</span>{!wreck && <><span><Key k="R" sm />旋转</span><span><Key k="Q" sm /><Key k="E" sm />升降{b.lift ? ` ${b.lift > 0 ? '+' : ''}${b.lift}` : ''}</span></>}<span><Key k="X" sm />{wreck ? '营造' : '拆除'}</span><span><Key k="右键" sm />退出</span></>}</div>; }
   if (!f) return null; const hold = H.hold.value, no = H.act.value.warn && H.act.value.id === f.id && 'why';
   // 触屏：以攻击键为原点，主动作压在它左下，次动作与名字叠在外侧（位置都在 phone.css）
-  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => { const t = (i === 0 && a.key !== 'F' ? '按住' : '') + a.label; return <button key={i} class={cx('on', t.length > 4 && 'long')} {...holdProps(d => { if (i === 0) press(app, 'interact', d); else if (!d) app.ctl.doAct(i); })}>{i === 0 && <Ico id="hand" size={22} />}<span>{words(t)}</span>{i === 0 && hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</button>; })}<b>{words(f.label)}{f.note && <small class={no || undefined}>{f.note}</small>}</b></div>;
+  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => { const t = (i === 0 && a.key !== 'F' ? '按住' : '') + a.label; return <button key={i} class={cx('on', t.length > 4 && 'long')} {...holdProps((d, e) => { if (i === 0) press(app, 'interact', d); else if (released(e)) app.ctl.doAct(i); })}>{i === 0 && <Ico id="hand" size={22} />}<span>{words(t)}</span>{i === 0 && hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</button>; })}<b>{words(f.label)}{f.note && <small class={no || undefined}>{f.note}</small>}</b></div>;
   return <div class="prompt"><b>{f.label}</b>{f.note && <span class={cx('note', no)}>{f.note}</span>}{f.acts.map((a, i) => <span key={i}><Key k={a.key} sm />{a.label}</span>)}{hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</div>;
 }
 // ───── 世界标记 ─────
