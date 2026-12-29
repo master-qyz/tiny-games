@@ -131,7 +131,7 @@ export class Ride {
     const q0 = this.aim, near = q0 && b.lean ? smooth(0.3, 0.1, Math.abs(wrapPi(toward(b.x, b.z, q0.x, q0.z) - this.course))) : 0; // 船头快对准鱼影时自己收住：推久一点也不会转过头，箭头就不用反过来
     const free = s.calm > 0; this.course = wrapPi(this.course - b.lean * (free ? 0.26 : 0.7) * (1 - 0.6 * near) * dt); // 静海里随便推着玩：船横着滑过去压浪尖，画面几乎不跟着转，不然左一下右一下会晕
     if (Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(this.shy * 2, -0.9, 0.9) * dt); // 不碰方向时自己绕开岸
-    { const q = smooth(0.76, 0.86, Math.hypot(b.x, b.z) / this.w.radius); if (q > 0 && Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(wrapPi(toward(b.x, b.z, 0, 0) - this.course), -0.5, 0.5) * q * dt); } // 被鱼拖到大海边上了：自己慢慢往回拧。贴着边漂，船前头就刷不出鱼影，永远没鱼钓
+    { const q = smooth(0.76, 0.86, Math.hypot(b.x, b.z) / this.w.radius); if (q > 0 && !this.aim && Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(wrapPi(toward(b.x, b.z, 0, 0) - this.course), -0.5, 0.5) * q * dt); } // 被鱼拖到大海边上了：自己慢慢往回拧。贴着边漂，船前头就刷不出鱼影，永远没鱼钓
     b.surge = damp(b.surge, 0, 2.5, dt); s.line.heat = Math.max(0, s.line.heat - dt); s.line.tension = damp(s.line.tension, 0, 6, dt);
     this.drive(dt, this.course, free ? 0.72 : 0.3, G.cruise, 2.6); { const top = free ? 0.3 : 0.7; this.turnV = damp(this.turnV, clamp(wrapPi(this.course - s.ref) * (free ? 1 : 1.8), -top, top), 5, dt); s.ref = wrapPi(s.ref + this.turnV * dt); }
     this.school(dt);
@@ -147,7 +147,7 @@ export class Ride {
   // ───── 静海 ─────
   /** 打完一阵，海静下来：鱼影沉下去，提示全收，迎面推来一道道长浪，左手随便推着玩。新按一下大键就结束，当场甩竿。返回真表示还静着 */
   private lull(dt: number): boolean {
-    const s = this.s; s.calm = Math.max(0, s.calm - dt); if (this.eager) { if (s.calm0 - s.calm < 3 && this.tapGap < 1) this.eager = false; /* 拉鱼时一下一下点惯了的，接着点的那几下不算「想跳过」 */ else if (s.pt > 0.7) { s.calm = 0; return false; } } // 头半秒里按的先记着，不丢
+    const s = this.s; s.calm = Math.max(0, s.calm - dt); if (this.eager && s.pt > (this.tapGap < 1 ? 3 : 0.7)) { s.calm = 0; return false; } // 新按的一律记着，不丢：单按一下，过了头半秒就甩；拉鱼时一下一下点惯了、手还没停的，顶多等到第三秒
     this.rollT -= dt; if (this.rollT <= 0 && s.calm > 3.8) { this.rollT = this.swellUp() ? G.roll.every : 0.6; } return s.calm > 0;
   }
   private calmDown() { const s = this.s; this.busy = 0; this.rested = true; this.eager = false; this.rollT = 0.9; s.calm = s.calm0 = this.calms++ ? G.calm : G.calm0; this.spawnT = 0; this.emit({ k: 'calm' }); }

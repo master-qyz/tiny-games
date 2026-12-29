@@ -233,7 +233,7 @@ describe('海会静下来', () => {
   it('打够一阵就静：没有鱼影、没有提示、不催人；压着长浪能飞起来好几回', () => {
     let calms = 0, soars = 0, on = 0, longest = 0; for (const [sea, seed] of [['开阔', 3], ['开阔', 17], ['群岛', 6]] as const) { on = 0; watch('普通人', seed, 300, (g, now) => {
       const s = g.s, live = s.phase !== 'cruise' && s.phase !== 'caught'; on = s.calm > 0 ? 0 : on + F; longest = Math.max(longest, on); for (const e of g.ev) { if (e.k === 'calm') calms++; if (e.k === 'soar') soars++; } if (!s.calm) return; expect(live).toBe(false); expect(s.want.steer).toBeNull(); expect(s.want.hold).toBeNull(); expect(s.cast.lock).toBe(-1); if (s.calm0 - s.calm > 3.5) { const c = cue(s, { steer: 0, hold: false }, cue0()); expect(c.say + c.why, `${now}`).toBe(''); } if (s.calm > 3.6 && s.calm0 - s.calm > 1) expect(s.shades.filter((q) => !q.away).length).toBe(0);
-    }, sea); } expect(calms).toBeGreaterThanOrEqual(8); expect(soars / calms).toBeGreaterThan(1.8); expect(longest, '两回之间最长').toBeLessThan(150);
+    }, sea); } expect(calms).toBeGreaterThanOrEqual(8); expect(soars / calms).toBeGreaterThan(1.8); expect(longest, '两回之间最长：末尾连着被抢两回，得一口气打完').toBeLessThan(165);
   });
   const quiet = (seed: number) => { const g = new Ride(OPEN, seed) as unknown as Guts & { calmDown(): void }; g.s.tally.fish = 3; g.robbed = true; g.calmDown(); return g; };
   it('一直按着不放不会自己甩；静完了开到鱼影跟前，按着照旧自动甩', () => { for (const seed of [2, 7]) { const g = quiet(seed), s = g.s; (g as unknown as { wasHold: boolean }).wasHold = true; /* 静海之前就一直按着 */ let bite = 0; for (let t = 0; t < 60 && !bite; t += F) { g.tick(F, { steer: s.want.steer ?? 0, hold: true }); if (s.calm > 0) expect(s.phase).toBe('cruise'); if (g.ev.some((e) => e.k === 'bite')) bite = t; } expect(bite, `${seed}`).toBeGreaterThan(12); expect(bite, `${seed}`).toBeLessThan(40); } });
@@ -245,12 +245,13 @@ describe('海会静下来', () => {
       for (let t = 0; t < 120; t += F) { const c = cue(s, { steer: 0, hold: false }, o); g.tick(F, { steer: c.dir, hold: how === '按着' || (c.verb === 'tap' ? t % 0.6 < 0.2 : c.verb === 'hold' || c.verb === 'left' || c.verb === 'right') }); idle = s.phase === 'cruise' ? idle + F : 0; worst = Math.max(worst, idle); } expect(worst, `${how} ${a}`).toBeLessThan(45);
     }
   });
+  it('按一下没等到，马上又按一下：不会被当成乱点丢掉', () => { for (const [a, b] of [[0.2, 0.8], [0.5, 1.2], [1, 1.7]] as const) { const g = quiet(6), s = g.s; let bite = 0; for (let t = 0; t < 8 && !bite; t += F) { g.tick(F, { steer: 0, hold: (t > a && t < a + 0.12) || t > b }); if (g.ev.some((e) => e.k === 'bite')) bite = t; } expect(bite, `${a} ${b}`).toBeGreaterThan(0); expect(bite, `${a} ${b}`).toBeLessThan(5); } });
   it('海刚静下来那一下就按，也算数，不会被吞掉；一下一下点惯了的，接着点的几下不算', () => {
     for (const at of [0.1, 0.4]) { const g = quiet(4), s = g.s; let bite = 0; for (let t = 0; t < 6 && !bite; t += F) { g.tick(F, { steer: 0, hold: t > at }); if (g.ev.some((e) => e.k === 'bite')) bite = t; } expect(bite, `${at}`).toBeGreaterThan(0); expect(bite, `${at}`).toBeLessThan(3.4); }
     const g = quiet(4), s = g.s; s.calm = 0; for (let t = 0; t < 1.5; t += F) g.tick(F, { steer: 0, hold: false }); const h = quiet(9); let end = 0; for (let t = 0; t < 8 && !end; t += F) { h.tick(F, { steer: 0, hold: t % 0.4 < 0.12 }); if (h.s.calm <= 0) end = t; } expect(end).toBeGreaterThan(0.6);
   });
   it('船飞起来，镜头不跟着一起一落', () => {
-    const g = quiet(3), cam = new RideCam(), ys: number[] = []; cam.touch = true; const put = cam.apply.bind(cam); cam.apply = (c, ...r) => { put(c, ...r); ys.push(c.position.y); }; comfort(g as unknown as Ride, cam, OPEN, () => ({ steer: 0, hold: false }), 12, 1.44);
+    const g = quiet(3), cam = new RideCam(), ys: number[] = []; cam.touch = true; const put = cam.apply.bind(cam); cam.apply = (c, st, sub, ...r) => { const b = st.boat, h = st.rollers.reduce((n, q) => n + 1.5 * q.k * Math.exp(-(((b.x - q.x) * -Math.sin(q.yaw) + (b.z - q.z) * -Math.cos(q.yaw)) ** 2) / 14), 0); for (const v of [sub.boat, sub.head, sub.bow, sub.stern, sub.port, sub.star, sub.tip]) v.y += h; /* 船还被浪托起来 */ put(c, st, sub, ...r); ys.push(c.position.y); }; comfort(g as unknown as Ride, cam, OPEN, () => ({ steer: 0, hold: false }), 12, 1.44);
     let fast = 0; for (let i = 180; i < ys.length; i++) fast = Math.max(fast, Math.abs(ys[i]! - ys[i - 6]!) * 10); expect(fast, '最快每秒几米').toBeLessThan(1.2); const late = ys.slice(180); expect(Math.max(...late) - Math.min(...late), '一共起落几米').toBeLessThan(1);
   });
   it('跑了鱼不静：让他马上报仇', () => { const g = start('mahi'), s = g.s; g.busy = 200; until(g, () => s.phase === 'lost', { steer: 0, hold: false }, 60 * 40); until(g, () => s.phase === 'cruise', { steer: 0, hold: false }); expect(s.calm).toBe(0); });

@@ -93,3 +93,5 @@
 @media (prefers-reduced-motion:reduce){#start .go,#guide div{animation:none}}
 /* 推对了、船也荡过来了：箭头让一让，别盖着船和人 */
 #way.on.ok.dim{opacity:.3}
+/* 静海里手还按着：键陷下去一点，看得出按到了 */
+#key.idle.held i{scale:.9;box-shadow:inset 0 0 0 5px #fff}
