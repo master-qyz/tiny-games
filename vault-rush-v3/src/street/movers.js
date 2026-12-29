@@ -5,14 +5,16 @@ import * as THREE from 'three';
 import { cachedGeo } from '../art/kit.js';
 import { relicGeo } from '../art/relics.js';
 
-const O = new THREE.Object3D();
+const O = new THREE.Object3D(), clip = new THREE.Frustum(), proj = new THREE.Matrix4(), ball = new THREE.Sphere();
 export class Movers {
   constructor() { this.list = []; this.t = 0; this.cast = true; }
   /** 一块上所有会动的挂到它的组里（压弹时跟着一起弹），几何按 key 缓存，换来换去不重拼 */
   add(ch) {
     ch.parts = ch.movers.map((d) => {
       const geo = d.relic && !d.make ? relicGeo(d.relic) : cachedGeo('st_' + d.key, (k) => { k.ao = .16; d.make(k); }), n = d.n || 1, m = n > 1 ? new THREE.InstancedMesh(geo, ch.mats.inst, n) : new THREE.Mesh(geo, ch.mats.toy);
-      m.name = `${ch.id} ${d.key || d.relic}`; m.castShadow = !!d.cast && this.cast; m.receiveShadow = true; if (n > 1) m.frustumCulled = false; else { m.position.set(...d.at); m.rotation.y = d.ry || 0; m.scale.setScalar(d.s || 1); } ch.group.add(m); const e = { d, m, n, ch }; this._run(e); if (d.tick) this.list.push(e); return e;
+      m.name = `${ch.id} ${d.key || d.relic}`; m.castShadow = !!d.cast && this.cast; m.receiveShadow = true; if (n > 1) m.matrixAutoUpdate = m.frustumCulled = false; else { m.position.set(...d.at); m.rotation.y = d.ry || 0; m.scale.setScalar(d.s || 1); } ch.group.add(m);
+      if (d.flight) { const [x, y, z, r, s] = d.flight; if (!geo.boundingSphere) geo.computeBoundingSphere(); const b = geo.boundingSphere; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r + s * (b.radius + b.center.length())); m.frustumCulled = true; }
+      const e = { d, m, n, ch }; this._run(e); if (d.tick) this.list.push(e); return e;
     });
   }
   remove(ch) { this.list = this.list.filter((e) => e.ch !== ch); for (const e of ch.parts || []) { e.m.removeFromParent(); if (e.n > 1) e.m.dispose(); } ch.parts = null; }
@@ -20,7 +22,18 @@ export class Movers {
   find(ch, key) { return ch.parts?.find((e) => e.d.key === key || e.d.relic === key)?.m || null; }
   _run({ d, m, n }) {
     if (n === 1) { d.tick?.(m, this.t, 0); return; }
-    for (let i = 0; i < n; i++) { O.position.set(...d.at); O.rotation.set(0, d.ry || 0, 0, 'XYZ'); O.scale.setScalar(d.s || 1); d.tick?.(O, this.t, i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); } m.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < n; i++) { O.position.set(d.at[0], d.at[1], d.at[2]); O.rotation.set(0, d.ry || 0, 0, 'XYZ'); O.scale.setScalar(d.s || 1); d.tick?.(O, this.t, i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); } m.instanceMatrix.needsUpdate = true;
   }
-  update(dt) { this.t += dt; for (const e of this.list) if (e.ch.group.visible) this._run(e); }
+  update(dt, camera) {
+    this.t += dt; this.odd = !this.odd; const check = camera?.isCamera && this.odd; if (check) clip.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const e of this.list) {
+      const { ch, m, d } = e; if (!ch.group.visible) continue;
+      // 这些动作只看绝对时间。镜头外少算一半，交互和带投影的件仍跟着走。
+      if (check && m.parent === ch.group && !m.castShadow) {
+        if (d.flight && !clip.intersectsSphere(ball.copy(m.boundingSphere).applyMatrix4(m.matrixWorld))) continue;
+        if ((d.relic === 'parrot' || d.key === 'fishes' || d.key === 'cages') && !clip.intersectsBox(ch.pick)) continue;
+      }
+      this._run(e);
+    }
+  }
 }

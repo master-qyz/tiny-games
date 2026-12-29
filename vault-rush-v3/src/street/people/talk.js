@@ -34,7 +34,9 @@ export class Talk {
   update(dt) { if (!this.who) return; this.left -= dt; this.k = Math.min(1, this.k + dt / .14); if (this.left <= 0 || this.who.gone) this.hush(); else this.place(); }
   place() {
     const { W, H, w, h: hh } = this; this.folk.head(this.who, V); V.y += .14; V.project(this.camera); const x = (V.x + 1) * W / 2, y = (1 - V.y) * H / 2, off = V.z > 1 || x < -20 || x > W + 20 || y < -10 || y > H + 40, X = clamp(x - w / 2, 12, Math.max(12, W - w - 12)), Y = clamp(y - hh - 12, 12, Math.max(12, H - hh - 12)), k = this.k * (2 - this.k);
-    this.el.classList.toggle('off', off || Y > y - hh); this.el.style.setProperty('--tx', clamp(x - X, 20, w - 20).toFixed(1) + 'px'); this.el.style.transform = `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px) scale(${(.7 + .3 * k).toFixed(3)})`;
+    const hidden = off || Y > y - hh, tx = clamp(x - X, 20, w - 20).toFixed(1), u = X.toFixed(1), v = Y.toFixed(1), z = (.7 + .3 * k).toFixed(3);
+    if (hidden !== this.hidden) { this.hidden = hidden; this.el.classList.toggle('off', hidden); } if (tx !== this.tx) { this.tx = tx; this.el.style.setProperty('--tx', tx + 'px'); }
+    if (this.u !== u || this.v !== v || this.z !== z) { this.u = u; this.v = v; this.z = z; this.el.style.transform = 'translate(' + u + 'px, ' + v + 'px) scale(' + z + ')'; }
   }
   dispose() { this.hush(); this.el.remove(); this.css.remove(); }
 }

@@ -65,7 +65,7 @@ export class Festival {
   floats() { const own = (id) => SETS[id].items.every((r) => this.S.live.relics.home[r]); const list = ['float', 'boat'].filter(own); if (!list.includes('float') && own('band')) list.unshift('band'); return list; }
   /** 搭东西：龙、车。一步一样，外面一帧叫一次 */
   *build() {
-    const { S } = this; S.street.add(this.root, this.fx.object); const n = FAIR.dragon[clamp(this.tier, 0, 3)] - 1, m = (this.body = new THREE.InstancedMesh(geoOf('fest_dragon', 'body') || sectionGeo(), toyInst, n)); m.name = 'dragon body'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const one = (geo, name) => { const o = new THREE.Mesh(geo, toyMat); o.name = name; o.castShadow = o.receiveShadow = true; this.root.add(o); return o; };
+    const { S } = this; S.street.add(this.root, this.fx.object); const n = FAIR.dragon[clamp(this.tier, 0, 3)] - 1, m = (this.body = new THREE.InstancedMesh(geoOf('fest_dragon', 'body') || sectionGeo(), toyInst, n)); m.name = 'dragon body'; m.castShadow = m.receiveShadow = true; m.frustumCulled = m.matrixAutoUpdate = false; const one = (geo, name) => { const o = new THREE.Mesh(geo, toyMat); o.name = name; o.castShadow = o.receiveShadow = true; this.root.add(o); return o; };
     this.root.add(m); this.end = one(geoOf('fest_dragon', 'tail') || new THREE.BufferGeometry(), 'dragon tail'); this.end.visible = !!geoOf('fest_dragon', 'tail'); this.head = one(relicGeo('dragon'), 'dragon head'); this.pole = one(poleGeo(), 'dragon pole'); yield;
     for (const id of this.floats()) { const r = (this.rigs[id] = makeRig(id)); r.cover?.(0); r.root.visible = false; r.root.position.set(IN, 0, ROAD); this.root.add(r.root); yield; }
     const pts = []; for (let i = 1; i < RING.length; i++) { const way = S.folk.paths.route(NODES[RING[i - 1]], NODES[RING[i]]) || [NODES[RING[i - 1]], NODES[RING[i]]]; pts.push(...way.slice(0, -1)); } pts.push(pts[0]); this.track = new Track(soften(pts), true);
@@ -106,12 +106,15 @@ export class Festival {
   wave(dt) { const P = this.S.town.plinth; if (!P?.paw) return; this.cat += dt; const u = this.cat / 1.15; if (u < 1) P.paw(u); else if (!this.idle) { this.idle = true; P.paw(null); P.paw(0); } if (u > .55 && !this.fired) { this.fired = true; this.boom(this.shots = ((this.shots ?? -1) + 1) % SKY.length); } if (this.cat > FAIR.paw) { this.cat = 0; this.idle = this.fired = false; } }
   /** 跟龙头 */
   aim() { const p = this.track.at(this.s - 1.6, T), look = this.shot.look; look[0] = clamp(p.x, -4, 11); look[1] = 1.7; look[2] = clamp(p.z, -2, 6.4); }
+  /** 龙身每节的位置和朝向，头尾共用。 */
+  height(i) { return .12 + Math.max(0, Math.sin(this.t * 3.4 - i * .8)) * .3; }
+  section(i) { const s = this.s - i * FAIR.gap, p = this.track.at(s, T); P0.set(p.x, this.height(i), p.z); E.set((this.height(i + 1) - this.height(i - 1)) * .5, this.track.yaw(s), Math.sin(this.t * 3.4 - i * .8) * .12); Q.setFromEuler(E); return M.compose(P0, Q, ONE); }
   /** 龙：头一个举龙头，后面一人一节 */
   pose(dt) {
-    const n = this.men.length, g = FAIR.gap, y = (i) => .12 + Math.max(0, Math.sin(this.t * 3.4 - i * .8)) * .3, put = (i, back = 0) => { const s = this.s - i * g - back, p = this.track.at(s, T); P0.set(p.x, y(i), p.z); E.set((y(i + 1) - y(i - 1)) * .5, this.track.yaw(s), Math.sin(this.t * 3.4 - i * .8) * .12); Q.setFromEuler(E); return M.compose(P0, Q, ONE); };
+    const n = this.men.length, g = FAIR.gap;
     for (let i = 0; i < n; i++) { const p = this.men[i], q = this.track.at(this.s - i * g - .3, T), yaw = this.track.yaw(this.s - i * g - .3); p.x = q.x; p.z = q.z; p.yaw = yaw; p.v = dt ? FAIR.v : 0; p.y = 0; }
-    this.head.visible = this.pole.visible = n > 0; const m = this.body; m.count = Math.max(0, n - 1); for (let i = 1; i < n; i++) m.setMatrixAt(i - 1, put(i)); m.instanceMatrix.needsUpdate = true; if (!n) { this.end.visible = false; return; } this.end.matrixAutoUpdate = false; this.end.matrix.copy(put(n - 1)); this.pole.matrixAutoUpdate = false; this.pole.matrix.copy(put(0));
-    const p = this.track.at(this.s + .35, T), a = this.track.yaw(this.s + .35); this.head.position.set(p.x, 1.52 + y(0) + Math.sin(this.t * 5) * .08, p.z); this.head.rotation.set(Math.sin(this.t * 3.4) * .16, a + Math.sin(this.t * 2.3) * .3, Math.sin(this.t * 4.1) * .16, 'YXZ'); this.head.scale.setScalar(1.12);
+    this.head.visible = this.pole.visible = n > 0; const m = this.body; m.count = Math.max(0, n - 1); for (let i = 1; i < n; i++) m.setMatrixAt(i - 1, this.section(i)); m.instanceMatrix.needsUpdate = true; if (!n) { this.end.visible = false; return; } this.end.matrixAutoUpdate = false; this.end.matrix.copy(n > 1 ? M : this.section(0)); this.pole.matrixAutoUpdate = false; this.pole.matrix.copy(this.section(0));
+    const p = this.track.at(this.s + .35, T), a = this.track.yaw(this.s + .35); this.head.position.set(p.x, 1.52 + this.height(0) + Math.sin(this.t * 5) * .08, p.z); this.head.rotation.set(Math.sin(this.t * 3.4) * .16, a + Math.sin(this.t * 2.3) * .3, Math.sin(this.t * 4.1) * .16, 'YXZ'); this.head.scale.setScalar(1.12);
   }
   update(dt) {
     if (!this.on) { this.fx.update(dt); return; } this.t += dt; this.held = (this.held || 0) + dt; const L0 = this.list; while (this.step < L0.length && this.t >= L0[this.step][0]) this.cue(L0[this.step++][1]); if (this.again && this.t >= this.secs) { this.t -= this.secs; this.step = 0; this.round++; this.cars = {}; }

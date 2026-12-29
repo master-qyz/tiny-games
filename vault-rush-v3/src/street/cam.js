@@ -22,12 +22,13 @@ export const BLOCKS = [
   ...Object.entries(SHOP_AT).map(([id, s]) => { const [a, b] = shopPoint(id, -s.w / 2, .2), [c, d] = shopPoint(id, s.w / 2, -s.deep); return crate3(a, c, 0, s.h, b, d); }),
   post('arch1', .3, 4.5), post('arch2', .3, 4.5), crate3(GATE[0] - 3.3, GATE[0] + 3.3, 4.5, 6.3, GATE[1] - .3, GATE[1] + .3), post('sign', .8, 2.6), post('cat', 1.7, 4.6),
 ];
+const PROBES = [[0, 0, 2], [.5, 0, 1.5], [-.5, 0, 1.5], [1, 0, .7], [-1, 0, .7], [0, -1, .5], [.9, -1, .3], [-.9, -1, .3]];
 const _ray = new THREE.Ray(), _hit = new THREE.Vector3(), _q = new THREE.Vector3(), _side = new THREE.Vector3();
 /** 从 eye 看 at 那一片（左右各偏 w 米、往下偏 h 米）挡了多少：越靠正中的算得越重，全挡住是 7.5。只算离目标还远的东西，目标自己不算 */
 export function hidden(eye, at, w, more = [], h = 1) {
-  let n = 0; _side.set(at.z - eye.z, 0, eye.x - at.x).normalize(); for (const [s, y, k] of [[0, 0, 2], [.5, 0, 1.5], [-.5, 0, 1.5], [1, 0, .7], [-1, 0, .7], [0, -1, .5], [.9, -1, .3], [-.9, -1, .3]]) {
-    _q.copy(at).addScaledVector(_side, s * w); _q.y = Math.max(.6, _q.y + y * h); const len = eye.distanceTo(_q); _ray.set(eye, _hit.copy(_q).sub(eye).normalize().clone());
-    if ([...BLOCKS, ...more].some((b) => !b.containsPoint(_q) && _ray.intersectBox(b, _hit) && (b.containsPoint(eye) || _hit.distanceTo(eye) < len - .5))) n += k;
+  let n = 0; _side.set(at.z - eye.z, 0, eye.x - at.x).normalize(); for (const [s, y, k] of PROBES) {
+    _q.copy(at).addScaledVector(_side, s * w); _q.y = Math.max(.6, _q.y + y * h); const len = eye.distanceTo(_q); _ray.direction.copy(_q).sub(eye).normalize(); _ray.origin.copy(eye);
+    for (let i = 0; i < BLOCKS.length + more.length; i++) { const b = i < BLOCKS.length ? BLOCKS[i] : more[i - BLOCKS.length]; if (!b.containsPoint(_q) && _ray.intersectBox(b, _hit) && (b.containsPoint(eye) || _hit.distanceTo(eye) < len - .5)) { n += k; break; } }
   } return n;
 }
 
@@ -39,7 +40,9 @@ export class StreetCam {
   }
   get over() { return this.shot === 'over'; }
   /** 屏幕变了、面板开关了：rect 是空白处。now 不演 */
-  frame(W, H, rect = null, now = false) { this.W = Math.max(1, W); this.H = Math.max(1, H); this.rect = rect || { x: 0, y: 0, w: this.W, h: this.H }; if (!this.cur || now) { this.tw = null; this.cur = this._pose(this.shot); this._put(); } else if (this.tw) this.tw.to = this._pose(this.shot); else this._go(this._pose(this.shot), .35); }
+  frame(W, H, rect = null, now = false) {
+    if (!now && this.cur && !rect && this.full && this.W === W && this.H === H) return;
+    this.full = !rect; this.W = Math.max(1, W); this.H = Math.max(1, H); this.rect = rect || { x: 0, y: 0, w: this.W, h: this.H }; if (!this.cur || now) { this.tw = null; this.cur = this._pose(this.shot); this._put(); } else if (this.tw) this.tw.to = this._pose(this.shot); else this._go(this._pose(this.shot), .35); }
   /** 某个机位在这块屏幕上的数。总览要算上拖到哪、放大几倍；别的被挡住就转一转 */
   _pose(shot) {
     const s = typeof shot === 'string' ? SHOTS[shot] : shot, p = solve(s, this.W, this.H, this.rect || undefined); if (shot === 'over') { p.d /= this.pan.zoom; p.x = Math.min(this.pan.x, this._east(p)); p.z = this.pan.z; return p; }
@@ -76,7 +79,7 @@ export class StreetCam {
   skip() { if (this.run) this.run.done = true; for (const l of this.line.splice(0)) l.ok(); if (this.tw) { const T = this.tw; this.tw = null; this.cur = { ...T.to }; this._put(); T.ok?.(); } }
 
   update(dt) {
-    this.t += dt; if (!this.cur) return; for (const l of this.line.slice()) if ((l.t -= dt) <= 0) { this.line.splice(this.line.indexOf(l), 1); l.ok(); }
+    this.t += dt; if (!this.cur) return; if (this.line.length) for (const l of this.line.slice()) if ((l.t -= dt) <= 0) { this.line.splice(this.line.indexOf(l), 1); l.ok(); }
     const T = this.tw, c = this.cur; if (T) {
       T.t = Math.min(1, T.t + dt / T.secs); const k = T.ease(T.t); for (const n of KEYS) c[n] = lerp(T.from[n], T.to[n], k); c.yaw = T.from.yaw + wrapAngle(T.to.yaw - T.from.yaw) * k; if (T.t >= 1) { this.tw = null; T.ok?.(); }
     } else if (this.over && !this.held && (Math.abs(this.vel.x) > .02 || Math.abs(this.vel.z) > .02)) { this._shift(this.vel.x * dt, this.vel.z * dt); const f = Math.exp(-FLING * dt); this.vel.x *= f; this.vel.z *= f; c.x = this.pan.x; c.z = this.pan.z; }

@@ -26,5 +26,7 @@ export default {
     const [x, y, z, ry] = coop(at); c.at({ x, y, z, ry }, () => coopGeo(c));
   },
   picks: (at) => { const [x, y, z] = coop(at), [a, b] = ends(at)[0]; return [[x, z, .8, y, y + 1.8], [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 1.6, a[1] - 1.1, a[1] + .2]]; },
-  movers: (at) => { const [x, y, z] = coop(at); return [{ key: 'dove', at: [x, y, z], n: 6, make: doveGeo, tick: (o, t, i) => { const a = t * .5 + i * .34 + (i % 2) * .2, r = 3.3 + (i % 3) * .55; o.position.set(x + 2.2 + Math.sin(a) * r, y + FLY[at] + Math.sin(t * .8 + i) * .4 + (i % 3) * .3, z + 1.2 + Math.cos(a) * r * .7); o.rotation.set(0, a + PI / 2, .28); o.scale.set(1, 1 + Math.sin(t * 13 + i * 2) * 2.2, 1); } }]; },
+  movers: (at) => { const [x, y, z] = coop(at), cx = x + 2.2, cy = y + FLY[at], cz = z + 1.2, radius = (i) => 3.3 + (i % 3) * .55, rise = .4, step = .3, flap = 2.2; return [{ key: 'dove', at: [x, y, z], n: 6,
+    // 整群飞到最远、翅膀张到最大，也得包在剔除球里。
+    flight: [cx, cy, cz, Math.hypot(radius(2), rise + 2 * step), 1 + flap], make: doveGeo, tick: (o, t, i) => { const a = t * .5 + i * .34 + (i % 2) * .2, r = radius(i); o.position.set(cx + Math.sin(a) * r, cy + Math.sin(t * .8 + i) * rise + (i % 3) * step, cz + Math.cos(a) * r * .7); o.rotation.set(0, a + PI / 2, .28); o.scale.set(1, 1 + Math.sin(t * 13 + i * 2) * flap, 1); } }]; },
 };

@@ -10,18 +10,21 @@ export const NB = 20;
 export const MOUTH = B.bagTop, FLOOR = B.tail;
 /** 嘴在哪（静止姿势下的模型坐标）：looks.js 照这个点贴 */
 export const LIPS = [0, HY - .125, .285];
-const ROOT = NB, W = new Float64Array((NB + 1) * 12), L = new Float64Array(9), R0 = REST.slice(0, NB).map((r) => [...r]), O3 = [0, 0, 0], ARM = new Set([B.armL, B.foreL, B.handL, B.armR, B.foreR, B.handR]), R1 = [0, 0, 0];
+const ROOT = NB, W = new Float64Array((NB + 1) * 12), L = new Float64Array(9), R0 = new Float64Array(REST.slice(0, NB).flat());
 
 /** 局部变换（欧拉角 XYZ，和 three 一样）乘到上一级，写进第 i 块 */
 function put(i, p, px, py, pz, rx, ry, rz, sx = 1, sy = 1, sz = 1) {
-  const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), o = i * 12, q = p * 12;
+  const a = Math.cos(rx), b = Math.sin(rx), o = i * 12, q = p * 12;
+  // 手腕、小臂、膝盖和脚踝只绕横轴转，位置也只沿上一级的纵轴挪。
+  if (p >= 0 && !ry && !rz && !px && !pz && sx === 1 && sy === 1 && sz === 1) {
+    for (let k = 0; k < 3; k++) { const y = W[q + 3 + k], z = W[q + 6 + k]; W[o + k] = W[q + k]; W[o + 3 + k] = y * a + z * b; W[o + 6 + k] = z * a - y * b; W[o + 9 + k] = W[q + 9 + k] + y * py; } return;
+  }
+  const c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
   L[0] = c * e * sx; L[1] = (a * f + b * e * d) * sx; L[2] = (b * f - a * e * d) * sx; L[3] = -c * f * sy; L[4] = (a * e - b * f * d) * sy; L[5] = (b * e + a * f * d) * sy; L[6] = d * sz; L[7] = -b * c * sz; L[8] = a * c * sz;
   if (p < 0) { for (let k = 0; k < 9; k++) W[o + k] = L[k]; W[o + 9] = px; W[o + 10] = py; W[o + 11] = pz; return; }
   for (let k = 0; k < 9; k += 3) { const x = L[k], y = L[k + 1], z = L[k + 2]; W[o + k] = W[q] * x + W[q + 3] * y + W[q + 6] * z; W[o + k + 1] = W[q + 1] * x + W[q + 4] * y + W[q + 7] * z; W[o + k + 2] = W[q + 2] * x + W[q + 5] * y + W[q + 8] * z; }
   W[o + 9] = W[q] * px + W[q + 3] * py + W[q + 6] * pz + W[q + 9]; W[o + 10] = W[q + 1] * px + W[q + 4] * py + W[q + 7] * pz + W[q + 10]; W[o + 11] = W[q + 2] * px + W[q + 5] * py + W[q + 8] * pz + W[q + 11];
 }
-/** 第 i 块骨头静止时在哪：胖的人肩膀宽一点 */
-function rest(i, spec) { if (i === MOUTH) return spec.lips || LIPS; if (i === FLOOR && !spec.tail) return O3; const r = R0[i]; if (!ARM.has(i)) return r; R1[0] = r[0] * spec.bulk; R1[1] = r[1]; R1[2] = r[2]; return R1; }
 
 /**
  * T 姿势；g 步态 { ph 步相, sp 速度（米/秒）, t 钟, blink <0 就闭眼, talk 嘴张多大 0–1 }；at { x, y, z, yaw, s 大小 }；
@@ -45,9 +48,12 @@ export function solve(T, g, at, spec, out, off) {
   const jig = Math.sin(ph * 2 + .5) * .1 * w + T[I.hop] * .3; put(B.bag, B.chest, 0, -.08, -.15, jig * .3, 0, -s * .05 * w); put(B.ear, B.head, 0, .5, 0, -jig * .5 - run * .28 + Math.sin(t * 1.7) * .02, 0, 0);
   put(B.eyes, B.head, 0, .3, .2, 0, 0, 0, 1, g.blink < 0 || T[I.shut] > .5 ? .1 : 1, 1);
   if (spec.tail) put(B.tail, B.hips, 0, .02, -.13, -.12 * w - run * .5 + Math.sin(t * 1.3) * .05, Math.sin(t * 1.9) * .16 * idle - s * .3 * w, Math.sin(t * 2.6) * .07 * idle); else for (let k = 0; k < 12; k++) W[FLOOR * 12 + k] = W[ROOT * 12 + k];
-  const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS; put(MOUTH, B.head, lp[0], lp[1] - R0[B.head][1], lp[2], 0, 0, 0, m > .02 ? .8 + m * .2 : .001, m > .02 ? .25 + m * .75 : .001, m > .02 ? 1 : .001);
+  const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS; put(MOUTH, B.head, lp[0], lp[1] - R0[B.head * 3 + 1], lp[2], 0, 0, 0, m > .02 ? .8 + m * .2 : .001, m > .02 ? .25 + m * .75 : .001, m > .02 ? 1 : .001);
   for (let i = 0; i < NB; i++) {
-    const o = i * 12, q = off + i * 16, r = rest(i, spec), a = r[0], b = r[1], d = r[2];
+    // 静止位置顺着骨头表读。两条胳膊的横向距离随肩宽变，嘴和脚下借来的骨头单算。
+    const o = i * 12, q = off + i * 16, j = i * 3; let a = R0[j], b = R0[j + 1], d = R0[j + 2];
+    if (i >= B.armL && i <= B.handR) a *= bulk;
+    else if (i === MOUTH) { a = lp[0]; b = lp[1]; d = lp[2]; } else if (i === FLOOR && !spec.tail) a = b = d = 0;
     out[q] = W[o]; out[q + 1] = W[o + 1]; out[q + 2] = W[o + 2]; out[q + 3] = 0; out[q + 4] = W[o + 3]; out[q + 5] = W[o + 4]; out[q + 6] = W[o + 5]; out[q + 7] = 0; out[q + 8] = W[o + 6]; out[q + 9] = W[o + 7]; out[q + 10] = W[o + 8]; out[q + 11] = 0;
     out[q + 12] = W[o + 9] - W[o] * a - W[o + 3] * b - W[o + 6] * d; out[q + 13] = W[o + 10] - W[o + 1] * a - W[o + 4] * b - W[o + 7] * d; out[q + 14] = W[o + 11] - W[o + 2] * a - W[o + 5] * b - W[o + 8] * d; out[q + 15] = 1;
   }

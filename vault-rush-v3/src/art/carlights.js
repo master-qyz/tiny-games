@@ -74,11 +74,12 @@ export class LightKit {
   /** 光锥：从 (x,y,z) 沿 dir 照出 len 米，宽 w0 → w1（半宽） */
   beam(x, y, z, dir, len, w0, w1, color, k, ch = 'beam') { return this._q(K.beam, ch, x, y, z, dir, [w0, len, w1], color, k); }
   /** @returns 网格，userData.u 为各路灯的强度。body：灯跟着哪个悬挂节点晃 */
-  build(body = null) {
+  build(body = null, mat = null) {
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n);
     g.setAttribute('position', F(this.p, 3)); g.setAttribute('aDir', F(this.d, 3)); g.setAttribute('aSize', F(this.s, 3)); g.setAttribute('aK', F(this.k, 2)); g.setAttribute('color', F(this.c, 3)); g.setAttribute('uv', F(this.uv, 2)); g.setIndex(this.i);
-    const ch = new Float32Array(8); ch[0] = 1;
-    const m = new THREE.ShaderMaterial({
+    const ch = mat ? mat.uniforms.uCh.value.fill(0) : new Float32Array(8); ch[0] = 1;
+    if (mat) { const u = mat.uniforms; u.uT.value = u.uGround.value = 0; u.uBody.value = body ? body.matrix : new THREE.Matrix4(); }
+    const m = mat || new THREE.ShaderMaterial({
       uniforms: { uCh: { value: ch }, uT: { value: 0 }, uLow: { value: 0 }, uNight: { value: 0.4 }, uGround: { value: 0 }, uBody: { value: body ? body.matrix : new THREE.Matrix4() }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, fogNear: { value: 1 }, fogFar: { value: 1e4 } },
       vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, fog: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
@@ -111,7 +112,7 @@ void main(){
   gl_FragColor = vec4(c * a * smoothstep(0., .25, uK), 0.);
 }`;
 /** 每个喷口三层车削面。jets: [[x, y, z, 粗细]…]，朝 −Z 喷 */
-export function nitroFlame(jets) {
+export function nitroFlame(jets, mat = null) {
   const P = [], N = [], L = [], I = [], SEG = 14, prof = [ // [沿程, 半径]
     [[0, 0.09], [0.05, 0.135], [0.16, 0.185], [0.34, 0.18], [0.58, 0.12], [0.82, 0.05], [1, 0.004]], [[0, 0.075], [0.06, 0.105], [0.2, 0.12], [0.45, 0.09], [0.75, 0.036], [1, 0.003]], [[0, 0.05], [0.08, 0.066], [0.2, 0.052], [0.32, 0.06], [0.45, 0.04], [0.6, 0.044], [0.75, 0.024], [1, 0.002]]], len = [2.1, 1.65, 1.15];
   jets.forEach(([x, y, z, s = 1], ji) => prof.forEach((R, l) => {
@@ -120,6 +121,7 @@ export function nitroFlame(jets) {
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < SEG; j++) { const a = b + i * (SEG + 1) + j, c = a + SEG + 1; I.push(a, a + 1, c, a + 1, c + 1, c); }
   }));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aL', new THREE.Float32BufferAttribute(L, 3)); g.setIndex(I);
-  const m = new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 }, uT: { value: 0 } }, vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), o = new THREE.Mesh(g, m);
+  if (mat) mat.uniforms.uK.value = mat.uniforms.uT.value = 0;
+  const m = mat || new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 }, uT: { value: 0 } }, vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), o = new THREE.Mesh(g, m);
   o.frustumCulled = false; o.renderOrder = 6; o.visible = false; o.name = 'nitro'; o.userData.u = m.uniforms; return o;
 }

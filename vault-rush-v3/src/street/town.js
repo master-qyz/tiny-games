@@ -21,6 +21,7 @@ import { Chunk, Grp, Shade, recompile, streetLook, syncMats } from './chunk.js';
 import { groundChunk } from './ground.js';
 import { L, WOOD, box, crate, lines, shrouded } from './kit.js';
 import { Movers } from './movers.js';
+import { Row } from './row.js';
 import { Plinth } from './plinth.js';
 import { cornerChunk, cornerState } from './signpost.js';
 import { tower } from './tower.js';
@@ -51,11 +52,14 @@ export class Town {
   /** light 是 StreetLight；onBell 猫铃铛响一下时叫 */
   constructor({ engine, scene, light = null, onBell = null }) {
     Object.assign(this, { engine, scene, light }); this.root = new THREE.Group(); this.root.name = 'street'; scene.add(this.root); this.atlas = new Atlas(engine.renderer); syncMats(this.atlas.tex); streetLook(engine.tier); this.shade = new Shade(); this.movers = new Movers(); this.movers.cast = engine.tier > 0; this.root.add(this.shade.mesh);
+    this.row = new Row(this); scene.userData.streetView = (camera) => { this.row.view(camera); if (light?.now && this.engine.tier && this.shade.tris) this.shade.sun(light.now.v, light.fade || this.root.scale.y !== 1); };
+    // 投影替身只给太阳画，别在主镜头里再走一遍顶点。
+    if (light?.sun) { light.sun.light.shadow.camera.layers.enable(1); this.shade.mesh.layers.set(1); }
     this.chunks = new Map(); this.pending = new Map(); this.plan = null; this.t = 0; this.pops = []; this.lite = !engine.tier; this.onBell = onBell; this.away = []; this.extra = null;
     // 每种着色器（连影子的）进场时就得有一个用着，免得第一次出现的那一帧编译：几粒看不见的零件——一批的、带骨头的、单个的，画两帧就藏起来。
     // 顺序有讲究：three 画影子只有一份材质，“带不带骨头”变了才会重挑着色器，所以有贴图的、没贴图的、双面的要拿带骨头的隔开，每一种才都编得到
     const geo = new THREE.BoxGeometry(.01, .01, .01), n = geo.attributes.position.count, fill = (k, v, m, T = Float32Array) => geo.setAttribute(k, new THREE.BufferAttribute(new T(n * m).fill(v), m)); fill('color', 1, 3); fill('pbr', .5, 3); fill('skinIndex', 0, 4, Uint16Array); fill('skinWeight', .25, 4); this.seeds = new THREE.Group(); this.seen = 0;
-    const many = new THREE.InstancedMesh(geo, toyInst, 1), bony = [toySkin, catMat(), toySkin].map((m) => { const q = new THREE.SkinnedMesh(geo, m), b = new THREE.Bone(); q.add(b); q.bind(new THREE.Skeleton([b])); return q; }); many.setMatrixAt(0, new THREE.Matrix4()); for (const q of [many, bony[0], new THREE.Mesh(geo, cityMat()), bony[1], new THREE.Mesh(geo, toyMat2), bony[2], new THREE.Mesh(geo, toyMat)]) { q.castShadow = true; q.frustumCulled = false; this.seeds.add(q); } this.seeds.children.at(-1).onAfterRender = () => { this.seen++; }; this.seeds.position.set(3, -1, 0); this.root.add(this.seeds);
+    const many = new THREE.InstancedMesh(geo, toyInst, 1), bony = [toySkin, catMat(), toySkin].map((m) => { const q = new THREE.SkinnedMesh(geo, m), b = new THREE.Bone(); q.add(b); q.bind(new THREE.Skeleton([b])); return q; }); many.setMatrixAt(0, new THREE.Matrix4()); for (const q of [many, bony[0], new THREE.Mesh(geo, cityMat()), bony[1], new THREE.Mesh(geo, toyMat2), bony[2], new THREE.Mesh(geo, toyMat)]) { q.castShadow = true; q.frustumCulled = false; this.seeds.add(q); } this.seeds.children.at(-1).onAfterRender = () => { if (++this.seen > 1) this.seeds.visible = false; }; this.seeds.position.set(3, -1, 0); this.root.add(this.seeds);
   }
 
   // ---------- 搭 ----------
@@ -84,11 +88,11 @@ export class Town {
   _windows(tier) { this.far.lit(Math.min(this.far.windows, Math.round(this.far.windows * WINDOWS[tier]) + (this.plan?.visit || 0))); }
 
   // ---------- 换 ----------
-  _in(ch) { const was = this.chunks.get(ch.id); if (was) this._out(was); this.chunks.set(ch.id, ch); this.root.add(ch.group); if (ch.movers.length) this.movers.add(ch); return ch; }
-  _out(ch) { this.movers.remove(ch); ch.dispose(); if (this.chunks.get(ch.id) === ch) this.chunks.delete(ch.id); }
+  _in(ch) { this.row.dirty = true; const was = this.chunks.get(ch.id); if (was) this._out(was); this.chunks.set(ch.id, ch); this.root.add(ch.group); if (ch.movers.length) this.movers.add(ch); return ch; }
+  _out(ch) { this.row.dirty = true; this.movers.remove(ch); ch.dispose(); if (this.chunks.get(ch.id) === ch) this.chunks.delete(ch.id); }
   get lit() { return [...this.chunks.values(), ...(this.plinth?.chunks || [])].filter((c) => c.group.visible); }
   _relight() { this.light?.setChunks([...this.lit, this.backLight ||= { id: 'backdrop', kind: 'back', always: .35, lv: 0, glow: [], mats: this.far.mats, group: this.root }]); }
-  _shade() { this.shade.build(this.lit); }
+  _shade() { this.shade.build(this.lit); if (this.row.dirty) this.row.build(); if (this.light?.sun) this.light.sun.light.shadow.needsUpdate = true; }
   /** 影子和光晕按现在看得见的重排一遍（自己藏了、挪了某一块以后叫） */
   refresh() { this.atlas.flush(); this._relight(); this._shade(); }
   /**
@@ -149,14 +153,14 @@ export class Town {
   // ---------- 每帧 ----------
   /** 画质换档以后叫：克隆出去的材质跟着重编，投影开关跟着变 */
   quality() { this.lite = !this.engine.tier; this.movers.cast = this.engine.tier > 0; streetLook(this.engine.tier); recompile(); this._van(this.plan.van); this.light?.setChunks(this.light.chunks); }
-  update(dt) {
-    this.t += dt; if (this.seen > 1) this.seeds.visible = false; this.movers.update(dt); this.plinth?.update(dt); this.tower?.update(this.t, dt);
-    for (const p of this.pops.slice()) { p.t = Math.min(1, p.t + dt / p.secs); const k = Math.max(.02, easeOutBack(p.t)), dead = !p.ch.meshes.length; if (!dead) p.ch.flat ? p.ch.group.scale.set(1, k, 1) : p.ch.pop(k); if (p.t >= 1 || dead) { if (!dead) p.ch.group.scale.setScalar(1); this.pops.splice(this.pops.indexOf(p), 1); p.ok(); } }
+  update(dt, camera = null) {
+    this.t += dt; this.movers.update(dt, camera); this.plinth?.update(dt); this.tower?.update(this.t, dt);
+    for (let i = 0; i < this.pops.length; i++) { const p = this.pops[i]; p.t = Math.min(1, p.t + dt / p.secs); const k = Math.max(.02, easeOutBack(p.t)), dead = !p.ch.meshes.length; if (!dead) p.ch.flat ? p.ch.group.scale.set(1, k, 1) : p.ch.pop(k); if (p.t >= 1 || dead) { if (!dead) p.ch.group.scale.setScalar(1); this.pops.splice(i--, 1); p.ok(); } }
   }
   /** 一共多少三角（不含后期、不含人），给工具看 */
   get tris() { let n = 0; for (const c of this.lit) n += c.tris; return n + (this.far?.tris || 0) + (this.tower?.tris || 0); }
   /** 真的不要了（换语言重开、低画质离场）。材质留在池子里，下次进街接着用 */
-  dispose() { for (const id of [...this.pending.keys()]) this.drop(id); for (const c of [...this.chunks.values()]) this._out(c); this.plinth?.dispose(); this.far?.dispose(); this.tower?.dispose(); if (this.van) disposeTree(this.van.root); for (const q of this.seeds.children) { q.skeleton?.dispose(); if (q.isInstancedMesh) q.dispose(); q.geometry.dispose(); } this.shade.dispose(); this.atlas.dispose(); this.root.removeFromParent(); }
+  dispose() { delete this.scene.userData.streetView; this.row.dispose(); for (const id of [...this.pending.keys()]) this.drop(id); for (const c of [...this.chunks.values()]) this._out(c); this.plinth?.dispose(); this.far?.dispose(); this.tower?.dispose(); if (this.van) disposeTree(this.van.root); for (const q of this.seeds.children) { q.skeleton?.dispose(); if (q.isInstancedMesh) q.dispose(); q.geometry.dispose(); } this.shade.dispose(); this.atlas.dispose(); this.root.removeFromParent(); }
 }
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _b = new THREE.Box3();
 /** 夜总会竖灯牌占的地方（shops/club.js：左边角上，高 4.4 到 7.9，往街上伸 1.5 米） */

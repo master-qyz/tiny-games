@@ -1,6 +1,6 @@
 // 粒子：软的（烟、尘、火、火花、水、星光）走 fxSprites.js 的面片，一次绘制；硬的（钞票、硬币、碎玻璃、彩纸）各一个 InstancedMesh。运行时零分配。
 import * as THREE from 'three';
-import { clamp } from '../core/util.js';
+import { clamp, makeRng } from '../core/util.js';
 import { cachedGeo, box, lathe } from './kit.js';
 import { toyInst, billMat, ToyMaterial } from './materials.js';
 import { Sprites, SP } from './fxSprites.js';
@@ -36,7 +36,7 @@ const KIND = {
 };
 const COL = new Map(); // 颜色缓存，避免每次 emit 解析字符串
 const rgb = (c) => { if (c && c.isColor) return c; let v = COL.get(c); if (!v) COL.set(c, (v = new THREE.Color(c))); return v; };
-const R = Math.random;
+const R = makeRng();
 
 /** 粒子池。object 放进场景；emit 之后每帧 update(dt) */
 export class Particles {
@@ -67,15 +67,17 @@ export class Particles {
   }
   update(dt) {
     const P = this.p, M = this.mesh, S = this.soft, H = this.hot, E = this.eye; dt = Math.min(dt, 0.05); S.begin(); H.begin();
+    // 一朵烟花的火星共用阻力，整批算一次就够。
+    const bd = Math.exp(-0.7 * dt); let air, d;
     for (const k in M) M[k].count = 0;
     for (let i = 0; i < this.n; i++) {
       const q = P[i]; q.t += dt; if (q.t >= q.life) { const e = P[--this.n]; P[this.n] = q; P[i] = e; i--; continue; }
-      const K = q.K, u = q.t / q.life, d = Math.exp(-K.air * dt), bd = Math.exp(-0.7 * dt);
+      const K = q.K, u = q.t / q.life; if (K.air !== air) { air = K.air; d = Math.exp(-air * dt); }
       q.vx *= d; q.vz *= d; q.vy = K.flut && q.vy < 0 ? Math.max(q.vy - q.g * dt, -1.9) : q.vy * (q.g < 0 ? d : 1) - q.g * dt; q.bx *= bd; q.by *= bd; q.bz *= bd;
       q.x += (q.vx + q.bx) * dt; q.y += (q.vy + q.by) * dt; q.z += (q.vz + q.bz) * dt; if (K.flut) { q.x += Math.sin(q.ph + q.t * 5) * 0.7 * dt; q.z += Math.cos(q.ph + q.t * 4.1) * 0.7 * dt; }
       if (K.g > 0 && q.y < q.fl + 0.02) { if (K === KIND.water) { q.t = q.life; continue; } q.y = q.fl + 0.02; if (K.b && q.vy < -0.8) { q.vy *= -K.b; q.vx *= 0.7; q.vz *= 0.7; q.w *= 0.6; } else { q.vy = 0; q.vx *= 0.8; q.vz *= 0.8; q.bx *= 0.8; q.bz *= 0.8; q.w *= 0.7; } }
       q.a += q.w * dt;
-      const [g0, gp, g1] = K.grow; let s = gp > 0 && u < gp ? g0 + (1 - g0) * Math.sin((u / gp) * 1.5708) : gp > 0 && gp < 1 ? 1 + (g1 - 1) * ((u - gp) / (1 - gp)) ** 1.6 : g0 + (g1 - g0) * u; if (g1 === 1) s *= Math.min(1, (1 - u) * 6); s *= q.size;
+      const g0 = K.grow[0], gp = K.grow[1], g1 = K.grow[2]; let s = gp > 0 && u < gp ? g0 + (1 - g0) * Math.sin((u / gp) * 1.5708) : gp > 0 && gp < 1 ? 1 + (g1 - 1) * ((u - gp) / (1 - gp)) ** 1.6 : g0 + (g1 - g0) * u; if (g1 === 1) s *= Math.min(1, (1 - u) * 6); s *= q.size;
       if (E && K.shape) s *= clamp((Math.hypot(q.x - E.x, q.y - E.y, q.z - E.z) - 0.8) / 3.2, 0, 1); // 快贴上镜头的纸片收小，不然一张钞票糊住半个屏幕
       if (s < 1e-4) continue;
       if (K.sp !== undefined) { // 软面片：烟尘按 4 段淡入淡出，其余靠自身形状

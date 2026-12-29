@@ -111,7 +111,12 @@ export const takes = (k) => !host.input?.live && !!top()?.keys?.[k];
 /** 登记一页 → 注销函数。start 默认焦点（节点或函数）；back() 按 B / Esc；tabs 页签按钮；nodes() 虚拟节点；wrap 走到头绕回来；keys:{ X, Y, VIEW, MENU, ESC } 附加键；modal 由 ui.js 填 */
 export function scope(el, o = {}) {
   const s = { ...o, el, at: null, sig: null, fresh: true }; stack.push(s); held = null;
-  return () => { const i = stack.indexOf(s); if (i < 0) return; stack.splice(i, 1); if (node && !list().some((n) => same(n, node))) { node.onblur?.(); node = null; paint(); } };
+  return () => {
+    const i = stack.indexOf(s); if (i < 0) return; stack.splice(i, 1);
+    // 回街时会直接关整扇弹窗。里面的选牌页也一起退栈，免得每帧还要检查早已拆掉的按钮。
+    if (s.modal) for (let j = stack.length - 1; j >= 0; j--) if (el.contains(stack[j].el)) stack.splice(j, 1);
+    if (node && !list().some((n) => same(n, node))) { node.onblur?.(); node = null; paint(); }
+  };
 }
 /** 演出时锁住：方向键只在带 data-focus-pass 的按钮之间走，确定键没停在它们上面时当“跳过”。skip(all)：点一下 false，按住 0.4 秒 true */
 export function lock(on, skip) { locked = on ? { skip } : null; okT = -1; if (on && node) { node.onblur?.(); node = null; paint(); } }

@@ -43,7 +43,7 @@ let _win = null;
 const winMat = () => { if (!_win) { _win = new THREE.MeshStandardMaterial({ color: '#123234', roughness: 0.05, transparent: true, opacity: 0.42, depthWrite: false }); _win.onBeforeCompile = glassMat.onBeforeCompile; _win.customProgramCacheKey = glassMat.customProgramCacheKey; _win.userData.shared = true; } _win.envMap = glassMat.envMap; return _win; };
 
 /** 灯与影：大灯、转向灯、尾灯、高位刹车灯、每个喷口各一片光晕，外加车底阴影、尾灯映红的地面和黑金档的霓虹 */
-function buildLights(body, Q, J) {
+function buildLights(body, Q, J, mat) {
   const { Z0, wx, ww } = Q, q = new LightKit(), F = [0, 0, 1], R = [0, 0, -1], zc = (2.5 + Z0) / 2, len = 2.5 - Z0, hy = Q.truck ? Q.top - 0.2 : 2.21;
   q.shadow(1.9, len + 0.1, { z: zc, a: 0.62, soft: 0.55 }); for (const z of [FR, ...Q.ax]) q.shadow(2 * wx + ww * 1.4, 0.62, { z, a: 0.5, soft: 0.24 });
   if (Q.rank === 4) { for (const s of [1, -1]) q.pool(1.02 * s, zc, 0.95, len * 0.56, NEON, 0.95, 'red'); q.pool(0, Z0 - 0.35, 1.25, 0.8, NEON, 0.7, 'red'); }
@@ -55,7 +55,7 @@ function buildLights(body, Q, J) {
   }
   for (const [x, y, z, k = 1] of J) q.halo(x, y, z - 0.1, 1.05 + k * 0.25, '#4fb4ff', 0.7, 'boost', null, 0.3);
   q.pool(0, Z0 - 0.9, 1.9, 1.7, '#ff2a14', 0.15, 'head').halo(0, 2.335, Z0 - 0.04, 0.7, '#ff1c08', 0.3, 'brake', R).pool(0, Z0 - 1.9, 2.1, 3.2, '#3f9dff', 0.75, 'boost');
-  q.shadows = 1 + 1 + Q.ax.length; const m = q.build(body); m.userData.first = q.shadows * 6; return m;
+  q.shadows = 1 + 1 + Q.ax.length; const m = q.build(body, mat); m.userData.first = q.shadows * 6; return m;
 }
 /** 烟囱火舌：根在 y = 0，整个网格只缩放 y，所有烟囱一起窜 */
 const plumeGeo = (tips) => { const k = new VKit({ ao: 0 }), hi = lodKey(); for (const [x, , z] of tips) { k.add(horn([[x, 0, z], [x, 0.22, z - 0.1], [x, 0.48, z - 0.34], [x, 0.62, z - 0.62]], 0.085, 0.004, hi ? 6 : 3, hi ? 7 : 4), '#ff5a12', 'hot'); k.add(horn([[x, 0.01, z], [x, 0.16, z - 0.07], [x, 0.34, z - 0.24]], 0.055, 0.004, hi ? 4 : 2, hi ? 6 : 3), '#ffe08a', 'hot', { y: 0.012, z: -0.012 }); } return k.geometry(); };
@@ -127,7 +127,7 @@ function buildVan({ level = 0, split = false } = {}) {
     if (Object.keys(o).length) for (const id of VAN_IDS) L[id] = o[id] || 0; else if (lv) Object.assign(L, { armor: lv, engine: lv, nitro: Math.max(0, lv - 1), tires: Math.floor(lv / 2), cargo: lv });
     const key = Object.values(L).join() + '|' + lodKey(); if (key === lastKey) return van; lastKey = key;
     Q = plan(L); const rank = (Q.rank = vanRank(L).rank), J = jets(Q), tips = stackTips(Q); Z0 = Q.Z0; van.length = 5 + Q.ext; van.rear = Z0; van.tall = Math.max(0, Q.top + Q.lift - 2.45); van.plan = Q; van.levels = L; usePaint(rank); if (atlas !== null && atlas !== rank) vanDecals(atlas).map.dispose(); atlas = rank; // 换了涂装，旧图集的显存先放掉（别处还在用的话会自动重传）
-    for (const m of olds) { m.removeFromParent(); if (!m.userData.kept) m.geometry.dispose(); if (m === lights || m === flame) m.material.dispose(); } olds = []; casts = []; tops = [];
+    for (const m of olds) { m.removeFromParent(); if (!m.userData.kept) m.geometry.dispose(); } olds = []; casts = []; tops = [];
     for (const id of VAN_IDS) { van.parts[id]?.removeFromParent(); if (split) shell.add(van.parts[id] = new THREE.Group()); }
     const put = (g, m, cast, to = shell, top = false) => { const q = mesh(g, m, cast); to.add(q); olds.push(q); if (cast) casts.push(q); if (top) { tops.push(q); q.visible = roofOn; } return q; };
     // 车身 k 与车顶 r 两大块；改装件各写各的一对，合并模式下就是同一对
@@ -151,7 +151,8 @@ function buildVan({ level = 0, split = false } = {}) {
     dmg = own(put(gm, toyMat, false)); dmgN = dmg.geometry.index.count; dmg.visible = false;
     plume = null; if (tips.length) { plume = put(plumeGeo(tips), toyMat, false, split ? van.parts.engine : shell); plume.position.y = tips[0][1]; plume.visible = false; }
     hull?.removeFromParent(); hull = caster('van' + [Q.ext.toFixed(2), Q.cs > 2 ? Q.cs : 0], { w: Q.truck ? 1.08 : 0.92, y0: 0.42, y1: Q.truck ? 2.7 : 2.28, zf: 2.42, zft: Q.truck ? 0.8 : 1.75, zb: Z0 + 0.04 }, Q.cs === 3 || Q.cs === 4 ? { w: 0.72, y0: 2.28, y1: Q.top, zf: 0.5, zb: Q.rk0 } : null, true); shell.add(hull); hullHi = null; // 中低画质由它顶替车身投影（车尾敞着，光照得进车厢）
-    lights = buildLights(body, Q, J); rig.add(lights); olds.push(lights); flame = nitroFlame(J); body.add(flame); olds.push(flame);
+    // 街上换装时只换灯和喷口的形状。同一辆车沿用原来的着色器和参数表。
+    lights = buildLights(body, Q, J, lights?.material); rig.add(lights); olds.push(lights); flame = nitroFlame(J, flame?.material); body.add(flame); olds.push(flame);
     const gate = Q.as >= 3; hinges.forEach((h, i) => { const s = i ? -1 : 1; h.position.set(s * 0.95, 1.17, Z0 - 0.02); h.children[0].geometry = cached(['van_door', s, rank, gate, lodKey()].join('_'), (q) => { usePaint(rank); buildDoor(q, s, gate); }); h.children[1].material = vanDecals(rank); });
     wheels.forEach((m, i) => { const z = i < 2 ? FR : Q.ax[(i >> 1) - 1]; m.visible = z !== undefined; if (!m.visible) return; m.geometry = wheelGeo(Q.ts, L.tires, i & 1 ? -1 : 1, rank); m.position.set(i & 1 ? -Q.wx : Q.wx, Q.R, z); });
     cargoSize.z = 3.1 + Q.ext; cargo.position.set(0, FLOOR, 0.75 - cargoSize.z / 2); pile.position.copy(cargo.position); layoutPile(); van.setLoad(load); body.position.y = Q.lift;

@@ -54,7 +54,7 @@ export class Chunk {
   /** g 是搭好的 Grp；at [x, z, 朝向]；art 店文件（给 glow movers）；size [宽, 高, 深] 点选盒；front 往前多包多少 */
   constructor(id, g, { at = [0, 0, 0], y = 0, mats = matsOf(id), glow = [], movers = [], door = null, size = null, front = 0.6, kind = 'shop', lv = 0 } = {}) {
     this.id = id; this.kind = kind; const { atlas, cells } = g; this.free = () => { atlas.free(cells.splice(0)); }; /* 别抓着 g：里头是搭模型用的原始数字，一条街十几兆，上了显卡就没用了 */ this.lv = lv; this.mats = mats; this.glow = glow; this.movers = movers; this.door = door; this.group = new THREE.Group(); this.group.name = id; this.group.position.set(at[0], y, at[1]); this.group.rotation.y = at[2] || 0; this.group.updateMatrixWorld(true); this.meshes = []; this.lit = 1; this.tris = 0;
-    const mk = (K, m) => { if (!K.idx.length) return; const q = new THREE.Mesh(K.geometry(), m); q.castShadow = false; q.receiveShadow = true; q.name = id; q.renderOrder = kind === 'shop' ? 1 : 0; this.tris += K.idx.length / 3; this.group.add(q); this.meshes.push(q); }; mk(g.k, mats.city); mk(g.s, mats.sign);
+    const mk = (K, m) => { if (!K.idx.length) return; const q = new THREE.Mesh(K.geometry(), m); q.matrixAutoUpdate = q.castShadow = false; q.receiveShadow = true; q.name = id; q.renderOrder = kind === 'shop' ? 1 : 0; this.tris += K.idx.length / 3; this.group.add(q); this.meshes.push(q); }; mk(g.k, mats.city); mk(g.s, mats.sign);
     this.shade = new Float32Array(g.cast); const E = this.group.matrixWorld.elements, S = this.shade; for (let i = 0; i < S.length; i += 3) { const x = S[i], Y = S[i + 1], z = S[i + 2]; S[i] = E[0] * x + E[4] * Y + E[8] * z + E[12]; S[i + 1] = E[1] * x + E[5] * Y + E[9] * z + E[13]; S[i + 2] = E[2] * x + E[6] * Y + E[10] * z + E[14]; }
     this.pick = new THREE.Box3(); if (size) { const [w, h, d] = size; for (const a of [-w / 2, w / 2]) for (const c of [-d, front]) for (const b of [0, h]) this.pick.expandByPoint(_v.set(a, b, c).applyMatrix4(this.group.matrixWorld)); }
   }
@@ -66,8 +66,24 @@ export class Chunk {
 }
 /** 全街的投影替身合成一个网格：只投影，不出画面。换一块就重拼 */
 export class Shade {
-  constructor() { const m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); m.userData.shared = true; this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; this.mesh.name = 'casters'; }
+  constructor() { const m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); m.userData.shared = true; this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; this.mesh.name = 'casters'; this.mesh.matrixAutoUpdate = false; }
   build(chunks) { let n = 0; for (const c of chunks) n += c.shade.length; const a = new Float32Array(n); n = 0; for (const c of chunks) { a.set(c.shade, n); n += c.shade.length; } this.mesh.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); this.mesh.geometry = g; this.tris = n / 9; }
+  /** 平行光只画背面。光向不变时反复用同一份索引，天色过渡和开场压扁街道时用全套。 */
+  sun(dir, moving) {
+    const g = this.mesh.geometry, a = g.attributes.position.array;
+    if (moving) { g.setDrawRange(0, Infinity); return; }
+    if (!g.index || !this.dir.equals(dir)) {
+      (this.dir ||= new THREE.Vector3()).copy(dir); if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(a.length / 3), 1));
+      const idx = g.index.array; let n = 0, end = idx.length;
+      for (let i = 0; i < a.length; i += 9) {
+        const x = a[i + 3] - a[i], y = a[i + 4] - a[i + 1], z = a[i + 5] - a[i + 2], u = a[i + 6] - a[i], v = a[i + 7] - a[i + 1], w = a[i + 8] - a[i + 2];
+        const back = (y * w - z * v) * dir.x + (z * u - x * w) * dir.y + (x * v - y * u) * dir.z <= 0, j = back ? n : end - 3;
+        idx[j] = i / 3; idx[j + 1] = i / 3 + 1; idx[j + 2] = i / 3 + 2; if (back) n += 3; else end -= 3;
+      }
+      this.count = n; g.index.needsUpdate = true;
+    }
+    g.setDrawRange(0, this.count);
+  }
   dispose() { this.mesh.geometry.dispose(); }
 }
 

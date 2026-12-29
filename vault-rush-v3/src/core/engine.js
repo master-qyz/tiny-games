@@ -111,6 +111,7 @@ export class Engine {
     const K = this.kick, d = Math.exp(-dt * 5.5), tr = this.trauma ** 2 * this.shakeScale;
     for (const k in K) K[k] = Math.max(this.hold[k], K[k] * d < 0.002 ? 0 : K[k] * d);
     const c0 = K.chroma; K.chroma = Math.max(c0, tr * 0.35);
+    scene.userData.streetView?.(camera);
     scene.userData.reflect?.render(scene, camera);
     this.post.render(scene, camera, this.look, this.bloom, dt, this.scale);
     K.chroma = c0;
@@ -130,6 +131,7 @@ export class Engine {
    */
   async warm(scene, camera, views = []) {
     const R = this.renderer, jobs = [], rf = scene.userData.reflect; this.scene = scene; this.shadows();
+    scene.userData.streetView?.(camera); // 趁黑幕先备好老街的投影索引和入批名单，开幕第一帧可以直接用。
     try {
       if (!this.post.warm) { this.post.compile(); }
       const list = [[camera, this.post.rt], ...views]; if (rf && this.cfg.reflect) { rf.render(new THREE.Scene(), camera); if (rf.rt) list.push([rf.cam, rf.rt]); }

@@ -6,18 +6,18 @@ import { STREET } from '../../data/tune/street.js';
 import { EXITS, NODES, PHASES, SHOP_AT } from '../../data/town.js';
 import { cast, onGround } from '../../data/cast.js';
 import { FOLK } from '../../data/folk.js';
-import { clamp, wrapAngle } from '../../core/util.js';
+import { clamp, makeRng, wrapAngle } from '../../core/util.js';
 import { B } from '../../art/characterKit.js';
 import { outfit } from '../lampbook.js';
 import { ACTS, N, pose } from './acts.js';
-import { CROWN, PALM, follow, solve } from './bones.js';
+import { CROWN, NB, PALM, follow, solve } from './bones.js';
 import { Crowd, Solo } from './doll.js';
 import { dressPlayer, geoOf, specOf } from './looks.js';
 import { Paths } from './paths.js';
 import { Person } from './person.js';
 import { stepY } from '../plinth.js';
 
-const hyp = Math.hypot, V = new THREE.Vector3(), V2 = new THREE.Vector3(), A = new THREE.Vector3();
+const clip = new THREE.Frustum(), proj = new THREE.Matrix4(), sphere = new THREE.Sphere(), hyp = Math.hypot, V = new THREE.Vector3(), V2 = new THREE.Vector3(), A = new THREE.Vector3();
 /** 总览时近身名额先给谁 */
 const FIRST = ['player', 'wang', 'chen', 'mei', 'bean', 'rabbit', 'long', 'guard'], WIDE = 3;
 /** 送报的路过哪些节点要停下来扔一份：离店门口最近的那几个 */
@@ -76,7 +76,7 @@ export class Folk {
   /** 指定谁用细模型（演出点名）；null = 自动。只在镜头开始推近、演出开始时叫，平时不换 */
   near(ids = null) {
     this.want = ids; const list = this.pickNear(ids), left = new Set(list); this.wait = []; this.doll.near.forEach((n, s) => { const p = this.people[n.who]; if (p && left.has(p) && s < this.near0) return; if (p) p.slot = -1; this.doll.take(s, -1); });
-    for (const p of list) if (p.slot < 0) { if (geoOf(p.key, 1, true)) this.promote(p); else this.wait.push(p); } return list.map((p) => p.id); // 没建过细模型的排队，一帧换一个，不卡
+    for (const p of list) if (p.slot < 0) { if (geoOf(p.key, 1, true)) this.promote(p); else this.wait.push(p); } this.doll.pack(this.people); return list.map((p) => p.id); // 没建过细模型的排队，一帧换一个，不卡
   }
   /** 照顺序排：正在说话的 → 演出点名的 → 近处有名字的 → 近处公用的 */
   pickNear(ids) { const score = (p) => (p.gone || p.spec.ghost ? 1e9 : p.talkT > 0 ? -1e4 : ids?.includes(p.id) ? -1e3 + ids.indexOf(p.id) : this.over && FIRST.includes(p.id) ? FIRST.indexOf(p.id) - 100 : hyp(p.x - this.at.x, p.z - this.at.z) + (p.named ? 0 : 4)); return this.people.map((p) => [score(p), p]).filter((q) => q[0] < 1e8).sort((a, b) => a[0] - b[0]).slice(0, this.over && !ids ? Math.min(WIDE, this.near0) : this.near0).map((q) => q[1]); } // 总览里人只有几十个像素高，细模型看不出来，少换几个省面数
@@ -110,14 +110,14 @@ export class Folk {
     if (this.by.has(id)) return this.by.get(id); if (this.people.length >= this.doll.max) return null; e ||= { id, who: FOLK[id] ? id : 'any', look, act, x: at[0], z: at[1], yaw, free: true, hold }; const key = this.keyOf(e, this.save), p = new Person(this, e, key, specOf(key)); this.route(p); p.put(); p.i = this.people.length; this.people.push(p); this.by.set(id, p); this.rebuild(); return p;
   }
   /** 有人来了、换了样子：远处那张大网格重拼（一次做完，十几毫秒） */
-  rebuild() { for (const _ of this.doll.build(this.people.map((q) => q.key))) void _; for (const p of this.people) if (p.gone) this.doll.hide(p.i); }
+  rebuild() { for (const _ of this.doll.build(this.people.map((q) => q.key))) void _; for (const p of this.people) if (p.gone) this.doll.hide(p.i); this.doll.pack(this.people); }
   /** 直接放到一处，朝哪边；演出里站位用。手头的事都放下 */
   place(p, x, z, yaw = p.yaw) { p.done(); p.rest(); p.home0 = false; p.turn = null; p.x = x; p.z = z; p.y = this.floor(x, z); p.yaw = yaw; p.v = p.sp = 0; p.s = 1; p.hush = 0; return p; }
   /** 躲起来（进了车、进了屋）secs 秒以后从现在这儿走回岗位；Infinity = 一直不见，直到 settle */
   duck(id, secs = Infinity) { const p = this.by.get(id); if (p) p.hush = secs; return p; }
   /** 走出去，到街口就没了 */
   leave(id, to = null) { const p = this.by.get(id); if (!p) return Promise.resolve(); p.rest(); const E = Object.values(EXITS).map((k) => NODES[k]), b = to || E.reduce((a, q) => (hyp(q[0] - p.x, q[1] - p.z) < hyp(a[0] - p.x, a[1] - p.z) ? q : a)); return p.walk(b, { speed: 1.8 }).then((ok) => { if (ok) this.vanish(p); }); }
-  vanish(p) { p.gone = true; p.carry(null); if (p.slot >= 0) { this.doll.take(p.slot, -1); p.slot = -1; } this.doll.hide(p.i); this.by.delete(p.id); }
+  vanish(p) { p.gone = true; p.carry(null); if (p.slot >= 0) { this.doll.take(p.slot, -1); p.slot = -1; } this.doll.hide(p.i); this.doll.pack(this.people); this.by.delete(p.id); }
   /** 演出收尾：这几个人（不写 = 全街）手里的东西、临时动作全清掉，马上回到岗位上；soft = 自己走回去 */
   settle(ids = null, soft = false) { for (const p of ids ? ids.map((id) => this.by.get(id)).filter(Boolean) : this.people) { if (p.gone) continue; p.carry(null); p.look(null); this.wield(p.id); if (soft && p.s > .5 && !(p.hush > 0)) { if (!p.home0 || p.temp) p.home(); } else { p.talkT = 0; p.hush = 0; p.s = 1; p.put(); } } }
 
@@ -130,7 +130,7 @@ export class Folk {
   nodes() { return this.people.filter((p) => !p.gone && p.named).map((p) => ({ id: p.id, name: this.nameOf(p), x: p.x, y: p.y + p.tall, z: p.z })); }
 
   // ---------------------------------------------------------------- 每帧
-  update(dt) {
+  update(dt, camera = null) {
     dt = Math.min(dt, .1); this.t += dt; if (this.wait?.length) this.promote(this.wait.shift()); if (this.frozen) return; const hero = this.by.get('player');
     for (const r of this.rota) { r.left -= dt; if (r.left <= 0) { r.left = r.every; this.turnRota(r); } }
     for (const p of this.people) {
@@ -138,19 +138,27 @@ export class Folk {
       if (p.eyeLeft > 0 && (p.eyeLeft -= dt) <= 0) { p.look(p.shy); p.eyeLeft = p.shy ? 2.2 : 0; p.shy = null; } if (hero && p.id === 'guard' && !p.eyeLeft) { if (p.e.act === 'glare') p.eyeT = hero; else if (p.e.act === 'guard') { const d = hyp(hero.x - p.x, hero.z - p.z); p.eyeT = d < 12 ? hero : null; if (d < STREET.salute && !p.hi) this.salute(); p.hi = d < STREET.salute + (p.hi ? 1.5 : 0); } }
       p.step(dt);
     }
-    this.pose(dt);
+    this.pose(dt, camera);
   }
   /** 摆姿势、写骨头。近身的每帧，远处的隔一帧一半 */
-  pose(dt) {
-    this.odd ^= 1; const C = this.doll; for (const p of this.people) {
-      if (p.gone || p.i < 0) continue; const near = p.slot >= 0; if (!near && (p.i & 1) !== this.odd && dt < .5 && !p.item) continue; p.form(near || p.item ? dt : dt * 2); const [out, off] = near ? C.nearAt(p.slot) : C.farAt(p.i); if (p.spec.ghost) { C.hide(p.i); continue; } solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
+  pose(dt, camera = null) {
+    const C = this.doll; this.odd = (this.odd + 1) & 3; if (camera?.isCamera) clip.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const p of this.people) {
+      if (p.gone || p.i < 0) continue; const near = p.slot >= 0; if (p.spec.ghost) continue;
+      let step = dt; if (!near && !p.item) {
+        if (dt < .5 && ((p.i ^ this.odd) & 1)) continue; step *= 2;
+        // 镜头外再隔一轮。走路、计时一直推进，手里托着东西的仍逐帧跟手。
+        if (camera?.isCamera && dt < .5) { sphere.center.set(p.x, p.y + p.tall / 2, p.z); sphere.radius = p.tall + p.spec.scale; if (!clip.intersectsSphere(sphere)) { if ((p.i ^ this.odd) & 2) continue; step *= 2; } }
+      }
+      p.form(step); const out = near ? C.near[p.slot].rig.boneMatrices : C.rig.boneMatrices, off = near ? 0 : p.i * NB * 16; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
       if (p.item) { const q = p.item; follow(out, off, B.handL, ...PALM.L(p.spec.bulk), V); follow(out, off, B.handR, ...PALM.R(p.spec.bulk), V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
+    if (C.changed) C.pack(this.people);
   }
   /** 单独造一个人，街以外也能用（第三晚店主开门、银行门口接应的）：{ root, mesh, height, animate(dt, st), head(v), dispose() }
    * st = { speed 米/秒, act 动作名, look 往哪边扭头（弧度）, talk 嘴张多大, hold 不在这里换 }。root 随便摆、随便转 */
   static make(id, { hold = null, up = 0 } = {}) {
-    const key = id + (up ? '+3' : '') + (hold ? '#' + hold : ''), spec = specOf(key), s = new Solo(key), cur = new Float32Array(N), T = new Float32Array(N), g = { ph: 0, sp: 0, t: Math.random() * 9, blink: 2, talk: 0 }, at = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; let now = '', since = 0, eye = 0; pose('idle', 0, cur);
+    const key = id + (up ? '+3' : '') + (hold ? '#' + hold : ''), spec = specOf(key), s = new Solo(key), cur = new Float32Array(N), T = new Float32Array(N), g = { ph: 0, sp: 0, t: makeRng(id.charCodeAt(0) + key.length)() * 9, blink: 2, talk: 0 }, at = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; let now = '', since = 0, eye = 0; pose('idle', 0, cur);
     const animate = (dt, st = {}) => { dt = Math.min(dt, .1); const act = st.act || (st.speed > .1 ? 'walk' : 'idle'); if (act !== now) { now = act; since = 0; } since += dt; g.t += dt; g.sp += ((st.speed || 0) / spec.scale - g.sp) * (1 - Math.exp(-12 * dt)); g.ph += dt * (g.sp < .05 ? 0 : Math.PI * 2 * g.sp / (.85 + g.sp * .2)); g.blink -= dt; if (g.blink < -.12) g.blink = 1.6 + (g.t * 7.3) % 3.4; g.talk = st.talk || 0; const a = pose(act, ACTS[act]?.once ? since : g.t, T); eye += ((st.look || 0) - eye) * (1 - Math.exp(-8 * dt)); T[10] += eye; const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) cur[i] += (T[i] - cur[i]) * k; solve(cur, g, at, spec, s.rig.boneMatrices, 0); };
     animate(.001); return { root: s.root, mesh: s.mesh, height: spec.scale * 1.72, animate, head: (v) => s.root.localToWorld(follow(s.rig.boneMatrices, 0, B.head, ...CROWN, v)), dispose: () => s.dispose() };
   }

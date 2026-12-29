@@ -56,6 +56,6 @@ export default {
       for (const a of CHAIRS) c.at({ x: Math.sin(a) * REACH, z: Math.cos(a) * REACH, ry: a + PI }, () => { chairGeo(c); castBox(c, -.2, .2, .36, .44, -.2, .2); castBox(c, -.2, .2, .44, .84, -.26, -.2); });
     });
   },
-  movers: (at) => [{ key: 'teaset' + at, at: [0, TOP, 0], n: 3, make: teaGeo, tick: (o, t, i) => { const [x, z] = tables(at)[i], y = slap(t, i); o.position.set(x, TOP + .012 + y, z); o.rotation.set(y * 1.6, i * 2.1, -y * 2.2); } }],
+  movers: (at) => { const pts = tables(at); return [{ key: 'teaset' + at, at: [0, TOP, 0], n: 3, make: teaGeo, tick: (o, t, i) => { const [x, z] = pts[i], y = slap(t, i); o.position.set(x, TOP + .012 + y, z); o.rotation.set(y * 1.6, i * 2.1, -y * 2.2); } }]; },
   glow: (at) => tables(at).map(([x, z], i) => ({ x: x - .1, y: TOP + .3, z: z - .06, steam: .32 + i * .05 })),
 };

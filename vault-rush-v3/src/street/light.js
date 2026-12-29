@@ -68,7 +68,7 @@ function dome() {
 // ---------------------------------------------------------------- 光晕、光斑、热气：都只有四个顶点一片，位置在顶点着色器里算
 const quadGeo = () => { const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); return g; };
 class Cards {
-  constructor(name, max, mat, attrs) { const g = quadGeo(); this.a = {}; for (const [k, n] of Object.entries(attrs)) { const b = (this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n)); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); } g.instanceCount = 0; this.max = max; this.mesh = new THREE.Mesh(g, mat); this.mesh.name = name; this.mesh.frustumCulled = false; this.g = g; }
+  constructor(name, max, mat, attrs) { const g = quadGeo(); this.a = {}; for (const [k, n] of Object.entries(attrs)) { const b = (this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n)); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); } g.instanceCount = 0; this.max = max; this.mesh = new THREE.Mesh(g, mat); this.mesh.matrixAutoUpdate = false; this.mesh.name = name; this.mesh.frustumCulled = false; this.g = g; }
   set n(v) { this.g.instanceCount = Math.min(v, this.max); } get n() { return this.g.instanceCount; }
   up(...ks) { for (const k of ks) this.a[k].needsUpdate = true; }
   dispose() { this.g.dispose(); }
@@ -102,7 +102,7 @@ export class StreetLight {
   _env(n) { const { e, scene } = this; scene.environment = e.env = this.env(n); e.onEnv?.(e.env); }
   /** 进街：直接摆成第 n 档，画面基调也交给引擎 */
   enter(n = this.tier) {
-    this.tier = n; this.fade = null; this.now = flat(LOOKS[n]); streetLook(this.e.tier); if (n && n < 5) this.env(n + 1); /* 下一档的反射趁黑幕先烤好：烤一张要临时编两个着色器，等到换档那一刻再烤会卡 */ this._env(n); const t = LOOKS[n].tone;
+    this.tier = n; this.sun.light.shadow.needsUpdate = true; this.fade = null; this.now = flat(LOOKS[n]); streetLook(this.e.tier); if (n && n < 5) this.env(n + 1); /* 下一档的反射趁黑幕先烤好：烤一张要临时编两个着色器，等到换档那一刻再烤会卡 */ this._env(n); const t = LOOKS[n].tone;
     this.e.setLook({ ...t, grain: .012, ao: { radius: .9, power: 1.25, color: n > 3 ? '#2a1a2c' : '#33221e', far: 80 }, dof: { focus: 40, span: 14, near: 22, far: 28, max: .28 } }); this.e.bloom = { strength: .2, radius: .52, threshold: 1.13, haze: .013 }; this._put();
   }
   /** 换到第 n 档，secs 秒渐变；half 走到一半时叫一次（地面、远楼趁这时候换）。到了才兑现；中途再叫一次就从半路接着变 */
@@ -160,7 +160,8 @@ export class StreetLight {
   _shop() { if (this.beam) { const b = this.beam; this.lampB.position.set(b.x, b.y, b.z); this.lampB.intensity = 9 * b.k; return; } this.lampB.intensity = this.spot ? 9 * Math.min(1, this.lampOf(this.spot)) * clamp(this.now.n.lamps + .25, 0, 1) : 0; }
   update(dt) {
     this.t += dt; this.dome.material.uniforms.t.value = this.t; this.steam.mesh.material.uniforms.t.value = this.t; const F = this.fade;
-    this.lag = (this.lag ?? 1) + dt; if (F || this.lag > .03) { this.lag = 0; this.sun.light.shadow.needsUpdate = true; } if (!F) return; // 街上大半不动，影子每秒画三十次就够，省一整遍投影
+    this.lag = (this.lag ?? 1) + dt; if (F || (!this.lastShadow && this.lag > .03)) { this.lag = 0; this.sun.light.shadow.needsUpdate = this.lastShadow = true; } else this.lastShadow = false;
+    if (!F) return; // 天色不变时最多隔帧画影子，慢机器上也省得下一趟。
     F.k = Math.min(1, F.k + dt / F.secs); if (F.k >= .5) F.swap?.();
     this.now = this._mix(F.from, F.to, smooth(F.k)); this._put(); if (F.k >= 1) F.done();
   }

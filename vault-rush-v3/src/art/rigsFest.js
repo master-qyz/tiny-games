@@ -84,15 +84,16 @@ export function festRig(kind) {
   const cl = (nodes.cloth = mesh('cloth', own(kind + 'cloth'))); cl.visible = false; let lean = 0;
   /** 不倒翁歪着：几何原点在脚底，绕肚子中心（.44 高）转 */
   const tip = (a) => { nodes.ball.rotation.z = a; nodes.ball.position.set(.44 * Math.sin(a), .44 * (1 - Math.cos(a)), 0); };
+  const keys = F && [nodes['piano.keyA'], nodes['piano.keyB'], nodes['piano.keyC']], oars = ['oarL', 'oarR'];
   const rig = {
     root, parts, nodes, spec: R, y: 0, open() {}, draw() {},
     cover(k) { cl.visible = k > .001; cl.position.y = (1 - k) * 2.4; cl.scale.set(1, .35 + .65 * k, 1); const see = k < .98; for (const n of F ? ['fan', 'garland', 'tubes'] : ['oarL', 'oarR']) nodes[n].visible = see; for (const id of R.ids) if (parts[id].parent === root) parts[id].visible = see; }, // 盖严实了就不画里面的
     lit(n) { if (F) { nodes.tubes.visible = n > 0; if (n > 0) nodes.tubes.geometry = own('tubes' + n, OWN.tubes(n)); } }, garland(k) { if (F) { const g = nodes.garland.geometry; nodes.garland.visible = k > 0; g.setDrawRange(0, Math.floor((g.index.count / 3) * k) * 3); } },
-    row(a) { if (!F) for (const [n, s] of [['oarL', 1], ['oarR', -1]]) { const o = nodes[n], [x, y] = R.nodes[n], up = Math.max(0, Math.sin(a)); o.position.x = x + Math.cos(a) * .26; o.position.y = y + up * .16; o.rotation.x = -s * up * .32; } }, flap(k) { if (!F) { nodes['goose.wingL'].rotation.z = k * 1.15; nodes['goose.wingR'].rotation.z = -k * 1.15; nodes['goose.neck'].rotation.x = -k * .22; } }, tip(a) { lean = a; if (!F) tip(a); },
+    row(a) { if (!F) for (const n of oars) { const o = nodes[n], at = R.nodes[n], up = Math.max(0, Math.sin(a)); o.position.x = at[0] + Math.cos(a) * .26; o.position.y = at[1] + up * .16; o.rotation.x = (n === 'oarL' ? -up : up) * .32; } }, flap(k) { if (!F) { nodes['goose.wingL'].rotation.z = k * 1.15; nodes['goose.wingR'].rotation.z = -k * 1.15; nodes['goose.neck'].rotation.x = -k * .22; } }, tip(a) { lean = a; if (!F) tip(a); },
     /** 每帧。on 在开着玩：没 on 只留住现在的样子 */
     anim(t, on = true) {
       if (!on) return; if (F) {
-        const b = Math.abs(Math.sin(t * PI * 1.5)); root.position.y = rig.y + b * .018; nodes.fan.rotation.y = t * .7; nodes['jukebox.disc'].rotation.z = -t * 3.4; parts.jukebox.rotation.z = Math.sin(t * PI * 1.5) * .035; parts.engine.position.y = R.parts.engine[1] + Math.abs(Math.sin(t * 23)) * .014; nodes['engine.flywheel'].rotation.x = t * 9; ['A', 'B', 'C'].forEach((n, i) => { nodes['piano.key' + n].rotation.x = Math.max(0, Math.sin(t * PI * 3 + i * 2.1)) * .07; }); return;
+        const b = Math.abs(Math.sin(t * PI * 1.5)); root.position.y = rig.y + b * .018; nodes.fan.rotation.y = t * .7; nodes['jukebox.disc'].rotation.z = -t * 3.4; parts.jukebox.rotation.z = Math.sin(t * PI * 1.5) * .035; parts.engine.position.y = R.parts.engine[1] + Math.abs(Math.sin(t * 23)) * .014; nodes['engine.flywheel'].rotation.x = t * 9; for (let i = 0; i < keys.length; i++) keys[i].rotation.x = Math.max(0, Math.sin(t * PI * 3 + i * 2.1)) * .07; return;
       }
       const q = Math.sin(t * PI * .8); root.position.y = rig.y + Math.abs(q) * .03; root.rotation.x = Math.sin(t * PI * .4) * .02; rig.row(t * PI * 1.6); tip(lean * .9 + Math.sin(t * 2.6) * .16); nodes['dragon.jaw'].rotation.x = .1 + Math.max(0, Math.sin(t * 3.1)) * .3; nodes['dragon.whiskerL'].rotation.y = Math.sin(t * 4) * .18; nodes['dragon.whiskerR'].rotation.y = -Math.sin(t * 4 + .6) * .18; parts.dragon.rotation.z = Math.sin(t * 1.7) * .06; rig.flap(Math.max(0, Math.sin(t * PI * .4 - .6)) * .5); nodes['goose.neck'].rotation.y = Math.sin(t * .9) * .5;
     },
