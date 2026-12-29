@@ -12,13 +12,13 @@ export const rich = (id) => CARGO[id].v > 1;
 
 /**
  * 一条线索的小图，画在 30 × 20 的框里：[[x, y, w, h, 亮不亮], …]，亮不亮 = 2 是连着它们的横线。
- * 说一样货的：六格小地图，亮着的几格就是它可能在的箱子；说两样的：两个方块摆给你看（挨着、隔开、同排、同列、谁在左）
+ * 说一样货的：六格小地图，亮着的几格就是它可能在的箱子；说两样的：两个方块摆给你看（同排、同列、谁在左）。
+ * 挨着、不挨着：当中那块（带色的）是一样，绿的是另一样能在的地方。挨着是个十字，上下左右都算，斜着不算；不挨着正好反过来
  */
 export function glyph(c) {
   const at = (x, y, on = 1) => [x, y, 8, 8, on]; if (!c.y) return [0, 1, 2, 3, 4, 5].map((i) => { const a = Array(6).fill(''); a[i] = c.x; return at(1 + (i % 3) * 10, 1 + ((i / 3) | 0) * 10, holds({ k: c.k, x: c.x }, a) ? 1 : 0); });
   switch (c.k) {
-    case 'near': return [at(6.5, 6), at(15.5, 6)];
-    case 'apart': return [at(1, 6), at(11, 6, 0), at(21, 6)];
+    case 'near': case 'apart': return [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [5 + (i % 3) * 7, ((i / 3) | 0) * 7, 6, 6, i === 4 ? 2 : (i % 2 === 1) === (c.k === 'near') ? 1 : 0]);
     case 'sameRow': return [at(1, 6), at(21, 6), [9, 9, 12, 2, 2]];
     case 'sameCol': return [at(11, 0), at(11, 12), [14, 8, 2, 4, 2]];
     default: return [at(1, 6), at(21, 6, 0), [10, 9, 8, 2, 2], [15, 7, 2, 6, 2]]; // leftOf：左边那个是前一样

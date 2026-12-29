@@ -46,6 +46,7 @@ html[data-deck] { --fs-1: 15px; --fs-2: 16px; --fs-3: 18px; }
 .modal.pause.wide { width: min(820px, 100%); }
 .p-warn { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: var(--r2); background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--gold); color: #5d3c0c; font-weight: 700; }
 .keys dt { display: flex; align-items: center; min-height: 30px; } .keys dt .kc { --kh: 28px; margin: 0; } .keys dt .kc kbd { font-size: 16px; padding: 0 9px 3px; } .keys dt b { display: inline-block; font-weight: 700; } .keys dt b::first-letter { text-transform: uppercase; }
+.set-now { margin: -2px 0 6px; font-size: var(--fs-1); color: var(--ink-2); text-align: right; }
 .set-row .sub { display: block; font-size: var(--fs-1); font-weight: 500; color: var(--ink-2); white-space: normal; line-height: 1.35; } .set-row.two { grid-template-columns: 1fr minmax(150px, 46%); padding: 7px 0; } .set-row.two .set-name { flex-wrap: wrap; white-space: normal; line-height: 1.25; } .set-row.two .sub { flex: 1 0 calc(100% - 31px); margin: -4px 0 2px 31px; } .set-row.two .segs { grid-column: 2; }
 .modal.settings .set-row { grid-template-columns: 132px 1fr 52px; } .modal.settings .set-row.two { grid-template-columns: 1fr minmax(150px, 46%); } .modal.settings .set-row.wide { grid-template-columns: 1fr; gap: 5px; padding: 7px 0 9px; } .modal.settings .set-row.wide .segs { grid-column: 1; }
 .seg { padding: 2px 6px; line-height: 1.15; }

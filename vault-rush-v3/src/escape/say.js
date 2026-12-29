@@ -15,8 +15,8 @@ export class Say {
   sign(text, dir = 'up', secs = K.secs, eta = K.eta) { this._put({ kind: 'sign', text, sub: '', dir, secs, due: this.g.t + eta }); }
   /** 红飘带：大场面。要指方向就给 dir，别再另外立一块黄牌 */
   ribbon(text, sub = '', { dir = null, secs = 2.2, eta = 3.3 } = {}) { this._put({ kind: 'ribbon', text, sub, dir, secs, due: this.g.t + eta }); }
-  /** 一行小字：不急的事（风声几级） */
-  note(text, secs = 2.4) { this._put({ kind: 'note', text, sub: '', dir: null, secs, due: this.g.t + 60 }); }
+  /** 一行小字：不急的事（风声几级、头一回见到的好东西）。pic 前头的小图标，不给就是警灯 */
+  note(text, secs = 2.4, pic = '') { this._put({ kind: 'note', text, sub: '', dir: null, pic, secs, due: this.g.t + 60 }); }
   /** 全收掉：终局开始、结局已定 */
   end() { this.q.length = 0; if (this.cur) { this.cur = null; this.g.hud.hush(); } }
 

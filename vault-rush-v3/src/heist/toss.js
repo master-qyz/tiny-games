@@ -1,83 +1,99 @@
-// 抛：按住蓄力 → 画抛物线 → 松手发射 → 飞进车厢 / 砸保安。
+// 抛：扛起钱袋就知道能扔给谁，点一下就中；按住越蓄越远、越猛，不会过头。
 // 能扔什么由“抛法”说了算：{ range 最远几米, flat 平着飞, take() → { it, h, r 砸人的半径, stun 晕几秒, n 最多砸几个 } }。
-// 扛着的钱袋是内置的那份，别的（大手套、飞砖、把镇店货往前抛）由插件在 aim 钩子里给。车厢口多高多大只读 S.van，两种车壳都对得上。
+// 扛着的钱袋是内置的那份，别的（大手套、飞砖、把镇店货往前抛）由插件在 aim 钩子里给。
+// 分工：toss/aim.js 挑目标，toss/arc.js 算弧线，toss/view.js 画靶圈和抛物线，toss/juice.js 管手感。车厢口多高多大只读 S.van。
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { clamp, wrapAngle, money } from '../core/util.js';
+import { TOSS } from '../data/tune/toss.js';
+import { Aim } from './toss/aim.js';
+import { View } from './toss/view.js';
+import { Juice } from './toss/juice.js';
+import { flight, speed } from './toss/arc.js';
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
-const G = 16; // 与 items.js 一致
-const LOBS = [[1, -0.35, 0], [1.25, -0.35, 0], [1.55, 0.25, 0.1], [1.9, 0.25, 0.1], [2.3, 0.25, 0.1]]; // 投篮的几种抛法，越往后越高：[滞空几倍, 落点离车尾多远, 出手后头几秒不蹭墙（人贴着墙根，袋子还没升过墙头）]
-const FAR = 7.5; // 离车尾这么远投进算“超远”
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const SOFT = { stun: 3, n: 1, r: 0.75 };
 
 export class Toss {
-  constructor(S) { this.S = S; this.shot = null; this.o = new THREE.Vector3(); this.v = { x: 0, y: 0, z: 0, T: 1, lock: false, van: false, ghost: 0 }; this.land = { x: 0, y: 0, z: 0 }; this._preview(); }
-  _preview() {
-    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#fff3d2', transparent: true, opacity: 0.95, depthWrite: false });
-    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), m, 15); this.dots.frustumCulled = false;
-    this.ringM = new THREE.MeshBasicMaterial({ color: '#fff3d2', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.56, 32), this.ringM); this.ring.rotation.x = -Math.PI / 2;
-    g.add(this.dots, this.ring); g.visible = false; g.renderOrder = 3; this.prev = g; this.S.scene.add(g);
+  constructor(S) {
+    this.S = S; this.shot = null; this.o = new THREE.Vector3(); this.land = { x: 0, y: 0, z: 0 }; this.t = 0; this.auto = false; this.ranAt = -9; this.wait = 0; this.turned = false;
+    /** 眼下这一抛：初速度、滞空几秒、套住东西没有、是不是车厢口、出手后几秒不蹭墙；hit 是插件给的那个目标 */
+    this.v = { x: 0, y: 0, z: 0, az: 0, T: 1, lock: false, van: false, ghost: 0, hit: null };
+    this.aim = new Aim(S); this.view = new View(S); this.juice = new Juice(S, this.view);
   }
   get on() { return !!this.shot; }
-  begin(spec) { const P = this.S.player; this.shot = spec; this.cd = 1; P.charge = 0.02; P.aimYaw = P.yaw; this.S.audio.play('whoosh', { vol: 0.25, rate: 0.7 }); }
-  cancel() { if (!this.shot && !this.prev.visible) return; this.shot = null; this.S.player.charge = 0; this.prev.visible = false; }
-  /** 蓄着力的每一帧 */
+  /** 套在目标身上的那个圈（大手套往前抛的时候把它藏起来，画自己的） */
+  get ring() { return this.view.ring; }
+
+  // ---------------------------------------------------------------- 没按键
+  /** 扛着钱袋的每一帧：先挑好、先画淡淡的一条，按下去之前就知道会扔给谁 */
+  ready(dt, spec) {
+    const S = this.S, P = S.player, A = this.aim; if (Math.hypot(P.vx, P.vz) >= TOSS.run) this.ranAt = S.t; P.ch.anchors.shoulder.getWorldPosition(this.o); let q = A.has ? A.goal : null;
+    if ((this.wait -= dt) <= 0 || !q) { if (this.wait <= 0) { this.wait = TOSS.think; q = A.pick(spec, this.o, 0, TOSS.think, false); } } else if (q.g) { q.x = q.g.x; q.z = q.g.z; }
+    if (A.way.by === 'mouse') { P.faceYaw = A.way.yaw; this.turned = true; } else this._unface(); // 站着的时候身子跟着光标转
+    if (q) { this._solve(q, spec, 0); this._show(dt, q, false); } else { this.view.hide(); if (A.way.by === 'mouse') S.input.setAim('on'); }
+  }
+  _unface() { if (this.turned) { this.turned = false; this.S.player.faceYaw = undefined; } }
+
+  // ---------------------------------------------------------------- 按着
+  begin(spec) { const S = this.S, P = S.player; this._unface(); this.shot = spec; this.t = 0; this.auto = false; this.off = 0; P.charge = 0.02; P.aimYaw = P.yaw; S.audio.play('whoosh', { vol: 0.25, rate: 0.7 }); }
+  cancel() { if (!this.shot && !this.view.shown && !this.turned) return; this.shot = null; this.S.player.charge = 0; this._unface(); this.view.hide(); this.S.input.setAim(''); this.juice.ease(); this.aim.drop(); this.wait = 0; }
+  /** 蓄着力的每一帧。松手：够得着就扔；差一口气的（点一下、目标又远）自己接着蓄到够为止 */
   update(dt, btn) {
-    const S = this.S, P = S.player, range = this.shot.range, mx = S.input.move.x, mz = -S.input.move.y; if (Math.hypot(mx, mz) > 0.25) P.aimYaw = Math.atan2(mx, mz);
-    // 轻微吸附：朝向车厢附近时自动对准
-    S.van.hoop(_c, P.pos.x, P.pos.z); const hy = Math.atan2(_c.x - P.pos.x, _c.z - P.pos.z); if (P.pos.z > _c.z + 0.6 && Math.abs(wrapAngle(hy - P.aimYaw)) < 0.42 && Math.hypot(_c.x - P.pos.x, _c.z - P.pos.z) < range + 2) P.aimYaw = hy;
-    if (btn.down) { this.cd = P.charge >= 1 ? -1 : P.charge <= 0.25 ? 1 : this.cd || 1; P.charge = clamp(P.charge + (this.cd * dt) / (this.cd > 0 ? 0.75 : 1.1), 0.02, 1); } // 力度条来回摆，过头了可以等它回来
-    this._aim(range); this._draw(); if (!btn.down) this._throw();
+    const S = this.S, P = S.player, spec = this.shot, A = this.aim, up = !btn.down; this.t += dt; if (!up || this.auto) P.charge = clamp(P.charge + dt / TOSS.rise, 0.02, 1); P.ch.anchors.shoulder.getWorldPosition(this.o);
+    const q = A.pick(spec, this.o, P.charge, dt, true), w = A.way, can = q && (q.ok || q.need > 0); if (can || (q && w.by === 'face')) P.aimYaw = q.yaw; else if (w.by !== 'face') P.aimYaw = w.yaw;
+    this._solve(q, spec, P.charge); this._show(dt, q, true); this.juice.wind(P.charge); if (P.charge >= 1 && !this.rang) { this.rang = true; S.audio.play('hover', { vol: 0.6, rate: 1.6 }); } else if (P.charge < 1) this.rang = false;
+    if (!up) return; if (q?.need > 0) { this.auto = true; return; } if (can && Math.abs(wrapAngle(P.yaw - P.aimYaw)) > 0.7 && (this.off += dt) < TOSS.turn) return; this._throw(q); // 背对着：先转过身来再出手，看得见他甩出去
   }
-  /** 算出初速度：默认扔到前方几米，车厢套得上就瞄车厢，套不上再问插件（虎嘴、门洞） */
-  _aim(range) {
-    const S = this.S, P = S.player, v = this.v, R = range * (0.22 + 0.78 * P.charge), yaw = P.yaw, sx = Math.sin(yaw), cz = Math.cos(yaw), flat = this.shot.flat ? 0.62 : 1, low = flat < 1 ? 0.8 : 0.1; P.ch.anchors.shoulder.getWorldPosition(this.o); const o = this.o;
-    const free = () => { v.lock = v.van = false; v.ghost = 0; return [P.pos.x + sx * R, low, P.pos.z + cz * R]; };
-    let [tx, ty, tz] = free(), k = 1; S.van.hoop(_c, P.pos.x, P.pos.z); const hx = _c.x - P.pos.x, hz = _c.z - P.pos.z, hd = Math.hypot(hx, hz), da = Math.abs(wrapAngle(Math.atan2(hx, hz) - yaw)), time = (x, z) => (0.42 + Math.hypot(x - o.x, z - o.z) * 0.062) * flat;
-    if (P.pos.z > _c.z + 0.6 && da < 0.34 && hd < range + 1.5 && Math.abs(hd - R) < 1.7 && Math.abs(hx) < hd * 1.6) { // 站在正门墙根底下：平着扔会砸墙弹回来，改成高抛（落点挪到车尾跟前）；怎么抛都过不去就不亮金圈
-      const y = _c.y - 0.1, T = time(_c.x, _c.z - 0.35), q = LOBS.find(([n, dz, skip]) => this._flies(_c.x, y, _c.z + dz, T * n, skip));
-      if (q) { v.lock = v.van = true; v.ghost = q[2]; k = q[0]; tx = _c.x; ty = y; tz = _c.z + q[1]; v.T = T * k; }
+  /** 这会儿松手算不算卡在金圈上 */
+  get gold() { return !this.auto && Math.abs(this.t - TOSS.rise) <= TOSS.gold; }
+  /** 算初速度。套住了就照挑好的弧线；没套住扔到前方几米（光标指着哪就扔到哪） */
+  _solve(q, spec, power) {
+    const S = this.S, P = S.player, v = this.v, o = this.o, D = this.land, w = this.aim.way, can = !!q && (q.ok || q.need > 0), flat = spec.flat ? TOSS.flat : 1; v.lock = can; v.van = can && q.kind === 'van'; v.hit = can ? q.hit : null; v.ghost = 0;
+    if (!can) {
+      let yaw = P.yaw, R = spec.range * (TOSS.low + (1 - TOSS.low) * power); if (w.by === 'mouse') { yaw = w.yaw; R = Math.min(w.far, spec.range * (1 + this.aim.more(spec) * power)); } else if (q?.why === 'far') { yaw = q.yaw; R = Math.max(R, spec.range * 0.9); } // 太远了还是要扔：往那边扔到最远
+      D.x = P.pos.x + Math.sin(yaw) * R; D.z = P.pos.z + Math.cos(yaw) * R; D.y = flat < 1 ? 0.8 : 0.1; speed(o, D.x, D.y, D.z, flight(o, D.x, D.z) * flat, v); return;
     }
-    if (!v.lock) { const q = S.mods.first('lock', P.pos.x, P.pos.z, P.aimYaw ?? yaw, range); if (q) { v.lock = true; tx = q.x; ty = q.y ?? 1; tz = q.z; P.aimYaw = Math.atan2(tx - P.pos.x, tz - P.pos.z); } v.T = time(tx, tz); }
-    v.x = (tx - o.x) / v.T; v.z = (tz - o.z) / v.T; v.y = (ty - o.y) / v.T + 0.5 * G * v.T; this.land.x = tx; this.land.y = ty; this.land.z = tz;
+    if (v.van) { D.x = q.x; D.y = q.y - 0.1; D.z = q.z + q.dz; v.ghost = q.T + 0.3; speed(o, D.x, D.y, D.z, q.T, v, q.az); return; }
+    if (q.g) { const g = q.g, k = q.T * 0.75; D.x = g.x + (g.vx || 0) * k; D.y = 1; D.z = g.z + (g.vz || 0) * k; v.ghost = 0.06; speed(o, D.x, D.y, D.z, q.T, v); return; } // 往他跑的前头扔一点
+    D.x = q.x; D.y = q.y; D.z = q.z; speed(o, D.x, D.y, D.z, flight(o, D.x, D.z) * flat, v);
   }
-  /** T 秒飞到车厢口的抛物线，路上会不会撞到墙或家具 */
-  _flies(tx, ty, tz, T, skip) {
-    const S = this.S, g = S.grid, o = this.o, dx = tx - o.x, dz = tz - o.z, vy = (ty - o.y) / T + 8 * T, n = 48, r = S.van.van.hoop.r, top = _c.y + r - 0.15, bot = _c.y - r + 0.05;
-    for (let i = 1; i <= n; i++) {
-      const t = (i / n) * T, x = o.x + (dx * i) / n, z = o.z + (dz * i) / n, y = o.y + vy * t - 8 * t * t - 0.12 - 0.2 * t; // 留点余量：逐帧积分会比公式低一点
-      if (z < _c.z + 0.6 && Math.abs(x - _c.x) < r) { if (y < top) return y > bot; continue; } // 到车厢口了
-      if (t > skip) for (const s of g.near(x, z)) if (s.on && y <= s.h && x > s.x0 - 0.32 && x < s.x1 + 0.32 && z > s.z0 - 0.32 && z < s.z1 + 0.32) return false;
-    }
-    return false;
+  _show(dt, q, live) { this.view.draw(dt, { q, o: this.o, v: this.v, land: this.land, live, power: live ? this.S.player.charge : 0, hot: live && this.gold && this.v.lock, by: this.aim.way.by }); }
+
+  // ---------------------------------------------------------------- 出手
+  _throw(q) {
+    const S = this.S, P = S.player, { v, o } = this, spec = this.shot, k = P.charge, can = !!q && q.ok, kind = can ? q.kind : '', clean = can && this.gold, ran = S.t - this.ranAt < TOSS.runIn, here = (spec.n ?? 1) <= 0; if (q?.why === 'full') { this.cancel(); S.refuse(); return; } // 装不下：别白扔
+    if (kind === 'plug') this.aim.seal(spec.range); const man = q?.g || (kind === 'plug' && spec.flat ? S.guards.near(q.x, q.z, 1.2) : null), goal = can && !(here && kind === 'plug') && !q.hit?.exact ? { kind, g: man, x: q.x, y: q.y, z: q.z, T: v.T, az: v.az, t: 0 } : null;
+    this.cancel(); const e = spec.take(); if (!e) return; this.view.told++;
+    const l = S.items.drop(e.it, o.x, o.y, o.z, v.x, v.y, v.z, { h: e.h, thrown: true, spin: 7, hold: 0.45, yaw: P.yaw, ghost: v.ghost });
+    l.from = Math.hypot(P.pos.x - S.van.at.x, P.pos.z - S.van.at.rear); l.reach = e.r ?? SOFT.r; l.stun = e.stun ?? SOFT.stun + TOSS.stun * k; /* 钱袋蓄得越满砸得越晕；插件的货写了几秒就是几秒 */ l.left = e.n ?? SOFT.n; l.aimed = v.van; l.by = 'me'; l.goal = goal; l.power = k; l.clean = clean; l.ran = ran; this.juice.release(l, k);
   }
-  _draw() {
-    const { v, o, land } = this, n = this.dots.count, t0 = this.S.t; this.prev.visible = true; const phase = (t0 * 1.6) % 1;
-    for (let i = 0; i < n; i++) { const t = ((i + phase) / n) * v.T; _m.makeScale(1, 1, 1).setPosition(o.x + v.x * t, o.y + v.y * t - 0.5 * G * t * t, o.z + v.z * t); this.dots.setMatrixAt(i, _m); }
-    this.dots.instanceMatrix.needsUpdate = true;
-    const c = v.lock ? '#ffc23d' : '#fff3d2'; this.dots.material.color.set(c); this.ringM.color.set(c);
-    const s = (v.lock ? 1.5 : 1) * (1 + Math.sin(t0 * 10) * 0.07); this.ring.scale.setScalar(s); this.ring.position.set(land.x, v.van ? land.y + 0.05 : v.lock ? land.y : 0.05, land.z + (v.van ? 0.4 : 0)); this.ring.rotation.x = v.lock ? 0 : -Math.PI / 2;
-  }
-  _throw() {
-    const S = this.S, P = S.player, { v, o } = this, spec = this.shot; this.cancel(); const q = spec.take(); if (!q) return;
-    const l = S.items.drop(q.it, o.x, o.y, o.z, v.x, v.y, v.z, { h: q.h, thrown: true, spin: 7, hold: 0.45, yaw: P.yaw, ghost: v.ghost });
-    l.from = Math.hypot(P.pos.x - S.van.at.x, P.pos.z - S.van.at.rear); l.reach = q.r ?? 0.75; l.stun = q.stun ?? 3; l.left = q.n ?? 1; l.aimed = v.van; l.by = 'me';
-    P.act('throw', 0.3); S.audio.play('throw', { rate: 1.15 }); P.vx -= Math.sin(P.yaw) * 1.2; P.vz -= Math.cos(P.yaw) * 1.2;
-  }
-  /** 飞着的东西每一步：插件先问，再看进没进车厢、砸没砸到人。返回 true = 这一步归别人管了 */
+
+  // ---------------------------------------------------------------- 飞着
+  /** 飞着的东西每一步：先拐一点，插件先问，再看进没进车厢、砸没砸到人。返回 true = 这一步归别人管了 */
   fly(l, dt) {
-    const S = this.S; if (S.mods.first('flying', l, dt)) return true; const q = S.van.enter(l);
+    const S = this.S; if (l.goal) this._bend(l, dt); else if (l.by === 'me') this._suck(l, dt); if (S.mods.first('flying', l, dt)) return true; const q = S.van.enter(l);
     if (q) {
-      const far = l.from > FAR, board = l.wall, it = S.take.lock(l.it), r = S.van.load(it, { hoop: it.type !== 'trophy', board, far, by: l.by, box: q.box, from: _a.set(l.x, l.y, l.z), h: l.h, dur: 0.16, arc: 0.1 });
+      const far = l.from > TOSS.far, board = l.wall, it = S.take.lock(l.it), r = S.van.load(it, { hoop: it.type !== 'trophy', board, far, by: l.by, box: q.box, from: _a.set(l.x, l.y, l.z), h: l.h, dur: 0.16, arc: 0.1 });
       if (r) {
-        if (!board && Math.abs(l.x - q.x) < q.r * 0.4) S.run.swish++; S.items.remove(l, true); S.audio.play('hoop'); S.engine.shake(0.18); _b.set(q.x, q.y, q.rear);
-        S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 }); S.fx.emit('coin', _b, 10, { speed: 3, up: 3 });
-        S.ui.floatAt(_b.setY(2.6), S.camera, `${board ? L('打板！', 'Off the wall!') : far ? L('超远投篮！', 'From downtown!') : L('投篮！', 'Nice shot!')} ${r.net > 0 ? '+' + money(r.net) : ''}`, 'gold', 1.3); S.hitStop(0.05); S.bus.emit('hoop', { c: r.c, far, board }); return true;
+        const clean = !!l.clean && !board, ran = !!l.ran; if (!board && Math.abs(l.x - q.x) < q.r * 0.4) S.run.swish++; S.items.remove(l, true); S.audio.play('hoop'); _b.set(q.x, q.y, q.rear); S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 });
+        S.ui.floatAt(_b.setY(2.7), S.camera, `${cheer(board, clean, far, ran)}${r.net > 0 ? ' +' + money(r.net) : ''}`, 'gold', clean || far || board ? 1.9 : 1.6); S.bus.emit('hoop', { c: r.c, far, board, clean, ran }); return true;
       }
-      l.vz = Math.abs(l.vz) * 0.5; l.aimed = false; S.refuse(); return false;
+      l.vz = Math.abs(l.vz) * 0.5; l.aimed = false; l.goal = null; l.ghost = 0; S.refuse(); return false;
     }
-    if (l.left > 0 && Math.hypot(l.vx, l.vz) > 2.2 && S.guards.hitBy(l, l.reach, l.stun)) { if (--l.left <= 0) { l.vx *= -0.25; l.vz *= -0.25; l.vy = 2; } S.fx.emit('coin', _a.set(l.x, 1.2, l.z), 12, { speed: 3, up: 3 }); }
+    if (l.left > 0 && Math.hypot(l.vx, l.vz) > 2.2) {
+      const g = S.guards.hitBy(l, l.reach, l.stun); if (g) { const on = l.goal?.kind === 'van'; l.left--; this.juice.bonk(g, l, l.power || 0, on); if (!on) { l.goal = null; if (l.left <= 0 && !l.lap) { l.vx *= -0.25; l.vz *= -0.25; l.vy = 2; } } } // 往车里投的路上顺带砸到人：人倒下，袋子照样进车
+    }
     return false;
+  }
+  /** 套住了的：朝目标轻轻拐。车厢那条是算准了的，只有站在车身旁边扔的弧线球要拐；人会跑，一路跟着；别的只在跟前拐 */
+  _bend(l, dt) {
+    const g = l.goal, M = TOSS.magnet; g.t += dt; if (g.kind === 'van') { l.vz += g.az * dt; l.z += 0.5 * g.az * dt * dt; return; } const left = g.T - g.t; if (left < -0.4 || (g.g && (g.g.stun > 0 || g.g.state === 'gone'))) { l.goal = null; return; } if (g.g) { g.x = g.g.x; g.z = g.g.z; }
+    const dx = g.x - l.x, dz = g.z - l.z, d = Math.hypot(dx, dz); if (d < 0.05 || d > (g.g ? M.copR + 99 * (left > 0) : M.r)) return; const s = Math.hypot(l.vx, l.vz) || 1, t = Math.max(0.1, left), wx = g.g ? dx / t : (dx / d) * s, wz = g.g ? dz / t : (dz / d) * s; let ax = wx - l.vx, az = wz - l.vz; const a = Math.hypot(ax, az), m = (g.g ? M.cop : M.pull) * dt; if (a > m) { ax *= m / a; az *= m / a; } l.vx += ax; l.vz += az;
+  }
+  /** 没套住、随手扔到车厢口边上的：差一点也吸进去 */
+  _suck(l, dt) {
+    if (l.vz >= 0) return; const c = this.S.van.hoop(_c, l.x, l.z), M = TOSS.magnet, dx = c.x - l.x, dz = c.z - l.z; if (dz > 0.2 || dz < -M.r || Math.abs(dx) > M.r || Math.abs(l.y - c.y) > M.r) return; const want = dx * 5; l.vx += clamp(want - l.vx, -M.pull * dt, M.pull * dt); if (l.y < c.y - 0.4 && l.vy < 0) l.vy += Math.min(-l.vy, M.pull * dt);
   }
 }
+const cheer = (board, clean, far, ran) => (board ? L('打板！', 'Off the wall!') : clean && far ? L('超远空心！', 'Downtown, nothing but net!') : clean ? L('空心！', 'Nothing but net!') : far ? L('超远投篮！', 'From downtown!') : ran ? L('跑投！', 'On the run!') : L('投篮！', 'Nice shot!'));

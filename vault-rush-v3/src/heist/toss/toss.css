@@ -1,0 +1,16 @@
+/* 瞄准：靶圈上那句话、鼠标准星、触屏抛键外面那圈轮盘 */
+.ts-tag { position: absolute; left: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 4px 11px 5px 8px; border-radius: 15px; background: rgba(34, 19, 15, .84); color: #fff3d6; font: 700 var(--fs-2)/1.25 var(--body); white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 2px rgba(255, 244, 222, .28), 0 3px 10px rgba(24, 10, 6, .4); }
+.ts-tag[hidden] { display: none; } .ts-tag b { font-weight: 700; } .ts-tag .ic { width: 19px; height: 19px; } .ts-tag .kc { margin: 0; --kh: 24px; }
+.ts-tag.go { background: var(--gold); color: #3a1d12; box-shadow: 0 0 0 2px #3a1d12, 0 3px 10px rgba(24, 10, 6, .4); } .ts-tag.go .ic { --i2: var(--gold); }
+.ts-tag.far, .ts-tag.no { padding-left: 11px; } .ts-tag.no { color: #ffd9c4; }
+
+/* 准星：深色描边，亮地板、暗地毯上都看得见。lock 套住了：收拢、变金 */
+html[data-aim] #game, html[data-aim] #game canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' fill='none' stroke-linecap='round'%3E%3Cg stroke='%2322130f' stroke-width='6'%3E%3Ccircle cx='22' cy='22' r='13'/%3E%3Cpath d='M22 3v8M22 33v8M3 22h8M33 22h8'/%3E%3C/g%3E%3Cg stroke='%23fff3d6' stroke-width='2.6'%3E%3Ccircle cx='22' cy='22' r='13'/%3E%3Cpath d='M22 3v8M22 33v8M3 22h8M33 22h8'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='2.6' fill='%23fff3d6' stroke='%2322130f' stroke-width='1.4'/%3E%3C/svg%3E") 22 22, crosshair; }
+html[data-aim=lock] #game, html[data-aim=lock] #game canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' fill='none' stroke-linecap='round'%3E%3Cg stroke='%2322130f' stroke-width='7'%3E%3Ccircle cx='22' cy='22' r='9'/%3E%3Cpath d='M22 5v6M22 33v6M5 22h6M33 22h6'/%3E%3C/g%3E%3Cg stroke='%23ffc23d' stroke-width='3.4'%3E%3Ccircle cx='22' cy='22' r='9'/%3E%3Cpath d='M22 5v6M22 33v6M5 22h6M33 22h6'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='3' fill='%23ffc23d' stroke='%2322130f' stroke-width='1.4'/%3E%3C/svg%3E") 22 22, crosshair; }
+
+/* 轮盘：按着抛键才出来，手指往哪拖就往哪扔；手指底下那块盖得住，所以指针画在圈外面 */
+.t-wheel { position: absolute; inset: -38px; border-radius: 50%; border: 3px dashed rgba(255, 244, 222, .55); background: rgba(34, 19, 15, .26); opacity: 0; transform: scale(.7); transition: opacity .12s, transform .16s cubic-bezier(.3, 1.5, .5, 1); --a: 0rad; }
+.t-btn.wheel .t-wheel { opacity: 1; transform: none; } .t-btn.t-throw { isolation: isolate; } .t-wheel { z-index: -1; }
+.t-way { position: absolute; inset: 0; opacity: 0; transform: rotate(var(--a)); } .t-btn.aim .t-way { opacity: 1; } .t-way::before { content: ''; position: absolute; left: calc(100% - 5px); top: 50%; margin-top: -17px; border: 17px solid transparent; border-left: 24px solid var(--gold); filter: drop-shadow(0 0 2px #3a1d12) drop-shadow(0 1px 3px rgba(24, 10, 6, .6)); }
+.t-nub { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #3a1d12, 0 2px 6px rgba(24, 10, 6, .5); opacity: 0; } .t-btn.aim .t-nub { opacity: 1; }
+.t-btn.aim .t-wheel { border-color: var(--gold); border-style: solid; }

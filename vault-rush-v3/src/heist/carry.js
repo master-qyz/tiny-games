@@ -29,7 +29,7 @@ export class Carry {
 
   // ---------------------------------------------------------------- 目标
   _targets() {
-    const S = this.S, I = S.interact, V = S.level, P = () => S.player;
+    const S = this.S, I = S.interact, V = S.level, P = () => S.player, own = (i) => i.k || i.v != null; // own：锁过价的、自己带着价的（吞金港箱子里的），按它自己的价说
     // 手里占着：给一条灰色提示，而不是装作没看见
     const busy = (t, v) => {
       const h = P().held; if (h.drive) return 0; t.busy = true; t.val = v; t.verb = L('手里占着', 'Paws full');
@@ -73,7 +73,7 @@ export class Carry {
     });
     loose('sack', 1.3, 1.2, (l) => l.type === 'coin', {
       mode: 'tap', ic: 'toss', touch: L('扛起', 'Lift'),
-      ready: (t) => { const h = P().held; if (!t.L) return 0; const v = t.L.item.k ? S.take.worth(t.L.item) : V.val('coin'); if (h && h.kind !== 'sack') return busy(t, v); if (h && (h.h.length >= P().st.sackMax || this.toss.on)) return 0; t.busy = false; t.val = v; t.verb = h ? L('再扛一袋', 'One more sack') : L('扛起钱袋', 'Shoulder the sack'); t.sub = ''; return 1; },
+      ready: (t) => { const h = P().held; if (!t.L) return 0; const v = own(t.L.item) ? S.take.worth(t.L.item) : V.val('coin'); if (h && h.kind !== 'sack') return busy(t, v); if (h && (h.h.length >= P().st.sackMax || this.toss.on)) return 0; t.busy = false; t.val = v; t.verb = h ? L('再扛一袋', 'One more sack') : L('扛起钱袋', 'Shoulder the sack'); t.sub = ''; return 1; },
       down: (t) => { if (t.L && !t.L.gone) this._liftSack(t.L); },
     });
     /** 按住才抱得起来的：默认几秒先填好，插件在 lift 里改 */
@@ -81,7 +81,7 @@ export class Carry {
     const care = () => L('抱着别跑别撞', "Don't run. Don't bump."), jack = S.run.place.trophy.name.replace(/^The /, 'the '); // 英文名放在句子中间，冠词小写
     loose('art', 1.4, 1.3, (l) => LOOT[l.type].carry === 'art', {
       mode: 'hold', ic: 'fragile', touch: L('抱起', 'Hug'),
-      ready: (t) => { if (!t.L) return 0; const i = t.L.item, D = LOOT[i.type], v = D.free ? 0 : i.k ? S.take.worth(i) : Math.round(V.val(i.type) * i.q); if (P().held) return busy(t, v); t.busy = false; t.val = v; t.verb = i.type === 'trophy' ? L(`抱起「${jack}」`, `Pick up ${jack}`) : L(`抱起${D.name}`, `Pick up the ${lower(D.name)}`); t.sub = D.free ? '' : join(L(`完好 ${Math.round(i.q * 100)}%`, `${Math.round(i.q * 100)}% intact`), takes(i)); return 1; },
+      ready: (t) => { if (!t.L) return 0; const i = t.L.item, D = LOOT[i.type], v = D.free ? 0 : own(i) ? S.take.worth(i) : Math.round(V.val(i.type) * i.q); if (P().held) return busy(t, v); t.busy = false; t.val = v; t.verb = i.type === 'trophy' ? L(`抱起「${jack}」`, `Pick up ${jack}`) : L(`抱起${D.name}`, `Pick up the ${lower(D.name)}`); t.sub = D.free ? '' : join(L(`完好 ${Math.round(i.q * 100)}%`, `${Math.round(i.q * 100)}% intact`), takes(i)); return 1; },
       ...lift(FEEL.art, (t) => { const l = t.L; S.items.remove(l, true); this.hug(S.take.lock(l.item), l.h.mesh); }),
     });
     for (const a of V.arts) I.add({
@@ -90,6 +90,7 @@ export class Carry {
       ready: (t) => { if (a.taken) { t.gone = true; return 0; } if (P().held) return busy(t, V.val('painting')); t.busy = false; t.val = V.val('painting'); t.verb = L('取下名画', 'Take the painting'); t.sub = join(takes('painting'), care()); return 1; },
       ...lift(FEEL.painting, () => { a.taken = true; this.hug(S.take.make('painting', a.src), a.mesh); }),
     });
+    V.nooks?.targets(I, busy); // 零碎点位：抽屉、饼干盒、存钱猪……写在 nook.js
     const T = V.trophy;
     if (T) I.add({
       x: T.x, z: T.z, y: 2.3, r: 1.75, pri: 0.3, kind: 'trophy', ic: 'tab_trophy', touch: L('取宝', 'Take'), trophy: T,
@@ -259,15 +260,20 @@ export class Carry {
   update(dt) {
     const S = this.S, P = S.player, I = S.interact;
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) { this.combo = 0; this.streak = 0; this._flushGain(); }
-    if (S.phase === 'play' && !P.grab && !P.busy?.lock) { this._throwKey(dt, I.alt ? NOKEY : S.input.btn('throw')); this._pickup(); this._dock(dt); } else this.toss.cancel();
+    if (S.phase === 'play' && !P.grab && !P.busy?.lock) { this._throwKey(dt, I.alt ? NOKEY : this._tossBtn()); this._pickup(); this._dock(dt); } else this.toss.cancel();
     const k = P.held;
     if (k?.kind === 'stack') this._tower(dt, k); else if (k?.kind === 'sack') this._sackFollow(dt, k); else if (ART.has(k?.kind)) this._artFollow(dt, k);
     if (this.cashT > 0 && (this.cashT -= dt) <= 0) this._flushCash();
   }
-  /** 抛键：扛着钱袋按下就蓄力；别的东西点按 = 放下，按住先问插件能不能扔，没人要才放下（空手是倒空背包） */
+  /** 哪个键在管抛。用鼠标瞄着的时候，手边没有别的能按，左键也管（右键一直是抛）；按下的是哪个就一直听哪个，直到松手 */
+  _tossBtn() {
+    const S = this.S, I = S.input, t = I.btn('throw'); if (this.toss.on) return I.btn(this.key || 'throw'); this.key = 'throw';
+    if (S.player.held?.kind === 'sack' && I.aimBy === 'mouse' && I.left && I.btn('action').pressed && !t.down && !S.interact.cur) this.key = 'action'; return I.btn(this.key);
+  }
+  /** 抛键：扛着钱袋按下就蓄力，没按的时候先把靶圈亮出来；别的东西点按 = 放下，按住先问插件能不能扔，没人要才放下（空手是倒空背包） */
   _throwKey(dt, btn) {
     const S = this.S, P = S.player, h = P.held, M = S.mods; if (this.toss.on) return this.toss.update(dt, btn);
-    if (h?.kind === 'sack') { this.asked = 0; if (btn.pressed && !h.lift) this.toss.begin((M.has('aim') && M.first('aim', h)) || this.sack); return; }
+    if (h?.kind === 'sack') { this.asked = 0; if (h.lift) this.toss.cancel(); else if (btn.pressed) this.toss.begin((M.has('aim') && M.first('aim', h)) || this.sack); else this.toss.ready(dt, this.sack); return; } this.toss.cancel();
     if (h?.kind === 'push') return; // 推着大件时抛键空着，留给插件（跳上车头滑一段）
     if (btn.pressed) { this.keyT = 0; this.asked = 1; this.was = h; if (h && !M.has('aim')) { this.asked = 0; return this.release(); } }
     if (!this.asked) return; if (this.was !== h) { this.asked = 0; return; }

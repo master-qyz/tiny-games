@@ -39,14 +39,22 @@ export class Tutorial {
       { title: L('送上车', 'Load the van'), text: () => (S.input.touch ? L('摇杆拖出虚线圈就是快跑，回面包车尾部的黄色装车区，会自动卸货', 'Push the stick past the dotted ring to run. Get to the yellow zone behind the van and it unloads by itself') : L('按住 {run} 快跑，回面包车尾部的黄色装车区，会自动卸货', 'Hold {run} to run. Get to the yellow zone behind the van and it unloads by itself')), at: dock, ok: () => (C.cash || 0) > 0 && !P.bag.length, lost: () => !P.bag.length && !C.cash },
       { title: L('叠金条', 'Stack the gold'), text: L('绕过长柜台，进圆形金库门，按住 {action} 把金条叠进怀里。越高越晃，别急停！', 'Go around the counter and through the round vault door. Hold {action} to stack bars. Taller means wobblier, so no sudden stops!'), at: () => at(loose('gold').length ? loose('gold') : shelf('gold'), 2, 'stack'), ok: () => (P.held?.kind === 'stack' && P.held.bars.length >= Math.min(3, P.st.stackMax)) || (C.gold || 0) > 0, learn: 'stack' },
       { title: L('稳住，送回去', 'Steady now'), text: P.st.stackMax < 5 ? L('盯住下方的水平仪，别让气泡冲进红圈；要倒了就往倒的那边挪一步', 'Watch the level at the bottom. Keep the bubble out of the red, and step toward the lean if it starts to go') : L('塔往哪边倒，就往哪边挪一步接住它', 'Whichever way the tower leans, step that way to catch it'), at: dock, ok: () => (C.gold || 0) > 0, lost: () => P.held?.kind !== 'stack' && !C.gold },
-      { title: L('抛钱袋', 'Toss a sack'), text: L('扛起钱袋，面向车厢按住 {throw:arm} 蓄力，出现金色圆圈就松手投篮', 'Shoulder a sack, face the van and hold {throw:arm}. Let go when the gold ring shows up'), at: () => (P.held?.kind === 'sack' ? dock() : at(loose('coin'), 1.7, 'toss')), ok: () => (C.coin || 0) > 0 || this.thrown > 1, learn: 'toss' },
+      { title: L('抛钱袋', 'Toss a sack'), text: () => this.tossText(), at: () => (P.held?.kind === 'sack' ? dock() : at(loose('coin'), 1.7, 'toss')), ok: () => (C.coin || 0) > 0 || this.thrown > 1, learn: 'toss' },
       { title: L('见好就收', "Quit while you're ahead"), text: L('倒计时归零保安就到。随时去驾驶座旁按住 {action:tab_van} 上车，也可以再贪一趟', 'Guards show up when the clock hits zero. Hold {action:tab_van} by the driver door to leave any time, or grab one more load'), hot: [L('快上车！', 'Get in the van!'), L('安保来了！回驾驶座旁按住 {action:tab_van} 上车', "They're here! Hold {action:tab_van} by the driver door")], at: () => (S.time < 25 || S.alarm ? ((P.held || P.bag.length) && !S.carry.zoneFull ? dock() : { x: v.door.x, z: v.door.z, y: 2.6, ic: 'tab_van' }) : null), ok: () => false }, // 手里还有货就先指车尾：抱着上车是带不走的
     ];
+  }
+  /** 抛钱袋那一步怎么说：扛起来没有、手里是触屏、鼠标还是键盘，说的都不一样。第一单的教学也用这几句 */
+  tossText() {
+    const S = this.S, P = S.player; return (P.held?.kind !== 'sack' ? L('扛起一袋钱。扛稳了，能扔给谁，谁身上就亮金圈', 'Shoulder a sack. Whoever you can hit lights up gold') : S.input.touch ? L('金圈套住车厢了，点一下 {throw:arm} 就进。按住往外拖能指方向，蓄满了更猛', 'The van is ringed in gold. Tap {throw:arm} and it goes in. Hold and drag to aim, fill it up for power') : S.input.aimBy === 'mouse' ? L('光标指着车厢，点一下右键就进。按住蓄满更猛，也能拿来砸保安', 'Point at the van and right-click. Hold for more power. Works on guards too') : L('金圈套住车厢了，点一下 {throw} 就进。按方向键换人，按住蓄满更猛', 'The van is ringed in gold. Tap {throw} and it goes in. Steer to switch targets, hold for power'));
   }
   start() { if (!this.on) return; const k = Math.min(this.steps.length - 1, this.seen.tut || 0); this.i = (k === 1 || k === 3 ? k - 1 : k) - 1; this._next(); }
   _next() {
     this.i++; this.tgt = null; this.lastT = 0; const s = this.steps[this.i]; if (!s) { this.on = false; this.S.hud.tut(null); return; }
-    const hot = this.S.alarm && s.hot; this.S.hud.tut({ n: this.i + 1, total: this.steps.length, title: hot ? hot[0] : s.title, text: keyed(hot ? hot[1] : typeof s.text === 'function' ? s.text() : s.text) });
+    this._tell(s);
+  }
+  /** 把这一步写上去。有的步骤要看情况换说法（扛起来没有、换了鼠标），写成函数的每帧看一眼，变了才重写 */
+  _tell(s) {
+    const hot = this.S.alarm && s.hot, t = (this._said = typeof s.text === 'function' ? s.text() : s.text); this.S.hud.tut({ n: this.i + 1, total: this.steps.length, title: hot ? hot[0] : s.title, text: keyed(hot ? hot[1] : t) });
   }
   _done(s) { this.seen.tut = Math.max(this.seen.tut || 0, this.i + 1); if (s.learn) this.seen['m_' + s.learn] = this.S.run.no; this.S.hud.tut({}, true); this.S.audio.play('stepdone'); this.doneT = 0.7; }
   update(dt) {
@@ -59,7 +67,7 @@ export class Tutorial {
       else if (s) {
         if (s.ok()) this._done(s);
         else if ((this.lastT += dt) > 0.6 && s.lost?.()) { this.i -= 2; this._next(); } // 货丢了：回到上一步重新拿
-        else { at = s.at(); if (this.i === last && this.lastT > 9 && !S.alarm) S.hud.tut(null); }
+        else { if (typeof s.text === 'function' && !this.hot && s.text() !== this._said) this._tell(s); at = s.at(); if (this.i === last && this.lastT > 9 && !S.alarm) S.hud.tut(null); }
       }
     }
     if (S.alarm && !this.rang) { this.rang = true; S.hud.card(null); } if (live && !S.alarm) this._cards(); // 铃一响讲解卡就收走，响了也不再弹：逃命的时候没空读，手机竖屏上还压着人；没弹过的不算教过，下一单接着弹

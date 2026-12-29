@@ -57,6 +57,7 @@ export class Body {
   }
   _act(b, j, dt) {
     const a = (this.acting ||= { t: 0 }), k = j.do || 'tap', sec = j.sec ?? { tap: 3, hold: 8, throw: .5, tool: .3, walk: 0, stand: 1 }[k]; a.t += dt; if (j.aim) this.face(b, j.aim.x, j.aim.z);
+    const P = this.S.player, v = P?.glide ? hyp(P.vx, P.vz) : 0; if (v > .05 && !j.aim) { const m = Math.min(1, v * .4) / v; b.move.x = -P.vx * m; b.move.y = P.vz * m; } // 脚底下滑（滑轮鞋、地上有水）：反着推一把站住，不然按着键滑过去了
     if (k === 'walk') return this._done(b); if (k === 'tap') this.beat(b, 'action'); else if (k === 'hold') b.action = true; else if (k === 'throw') b.throw = a.t < sec; else if (k === 'tool') b.tool = a.t < Math.min(sec, .12) || (!!j.sec && a.t < sec);
     if (a.t < sec + (k === 'throw' || k === 'tool' ? .15 : 0)) return b; return j.until ? this._fail(b) : this._done(b); // 写了 until 又一直没成：这件事干不成，先放一放
   }

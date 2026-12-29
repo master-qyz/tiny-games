@@ -7,12 +7,12 @@ import { host, registry, openPage, openScene, cli, isMain } from './drive.mjs';
 import { HAN, ROOT, walk } from './zh-scan.mjs';
 
 /** 源码里标了 Z('…') 的字；拼在一起的（字体清单）按单字放行不算，免得什么都放过 */
-export function kept() { const out = new Set(); for (const f of walk(join(ROOT, 'src')).filter((x) => x.endsWith('.js') && !relative(ROOT, x).endsWith('core/fonts.js'))) for (const m of readFileSync(f, 'utf8').matchAll(/\bZ\((['"`])((?:(?!\1).)*)\1\)/g)) out.add(m[2]); return [...out].filter((s) => HAN.test(s)); }
+export function kept() { const out = new Set(); for (const f of walk(join(ROOT, 'src')).filter((x) => x.endsWith('.js') && !relative(ROOT, x).endsWith('core/fonts.js'))) for (const m of readFileSync(f, 'utf8').matchAll(/\bZ\((['"`])((?:(?!\1).)*)\1\)/g)) out.add(m[2]); return [...out].filter((s) => HAN.test(s)).sort((a, b) => b.length - a.length); /* 长的先去掉：放行了单字“中”，“中文”还得整个认得 */ }
 const HOOK = () => { const H = /[\u3400-\u9fff]/, S = (globalThis.__zhDraw = new Set()); for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) if (C) for (const k of ['fillText', 'strokeText']) { const f = C.prototype[k]; C.prototype[k] = function (t, ...a) { if (H.test(t)) S.add(String(t)); return f.call(this, t, ...a); }; } };
 const look = (keep) => {
   const H = /[\u3400-\u9fff]/, bad = new Set(), w = document.createTreeWalker(document.getElementById('ui'), NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), ok = (s) => { for (const k of keep) s = s.replaceAll(k, ''); return !H.test(s); }, odd = /\{\w+\+?\}|\[object|\bnull\b|undefined|NaN|L is not|=>/;
   while (w.nextNode()) { const n = w.currentNode; if (n.nodeType === 3) { if (n.parentElement.checkVisibility() && ((document.documentElement.lang === 'en' && H.test(n.data) && !ok(n.data)) || odd.test(n.data))) bad.add(n.data.trim().slice(0, 40)); } else for (const k of ['aria-label', 'title', 'placeholder']) { const v = n.getAttribute(k); if (v && document.documentElement.lang === 'en' && H.test(v) && !ok(v)) bad.add(`${k}=${v.slice(0, 40)}`); } }
-  const draw = [...(globalThis.__zhDraw || [])].filter((s) => !ok(s)); globalThis.__zhDraw?.clear(); return { bad: [...bad].slice(0, 20), draw: draw.slice(0, 20) };
+  const draw = document.documentElement.lang === 'en' ? [...(globalThis.__zhDraw || [])].filter((s) => !ok(s)) : []; /* 中文版贴图上本来就该是中文 */ globalThis.__zhDraw?.clear(); return { bad: [...bad].slice(0, 20), draw: draw.slice(0, 20) };
 };
 export async function zhLive(H, { only = '', out = '', langs = ['en', 'zh'], scenes = true, log = () => {} } = {}) {
   const keep = kept(), rows = [];

@@ -1,0 +1,62 @@
+// 零碎点位：货架以外，东一处西一处能顺手摸到钱的地方。每晚摆哪几处由 game/nooks.js 发，摆在哪由 heist/plan.js 算，长什么样在 art/nooks.js，怎么拿在 heist/nook.js。
+// 两种来路：HOST = 家具自己带的（文件柜的抽屉、沙发的坐垫缝）；FREE = 单独摆的小件，每家摆哪写在 data/maps/banks.js 的 nooks 里。
+// 几处、多远算贵、几秒拿完这些数在 data/tune/rooms.js 的 NOOK。
+import { L } from '../i18n.js';
+
+/**
+ * name 叫什么 | verb 提示上的动词 | touch 按钮上的字 | quip 拿空时飘的一句
+ * act  'tap' 按一下就全到手（按住动作键走过去也算） | 'hold' 按住几秒
+ * lv   [最便宜几级, 最贵几级]，一级约 500，二级约 900，三级约 1600，四级 2500 往上（底价）；give 每一级里头装什么，几样里抽一样：'钞票几捆' 写 cash3，两样用 + 连
+ * hand 里面的东西进不了背包：钱袋、金条，直接放在地上，照平常的扛法拿
+ * loud 一拿就响，响的时候说什么；foot 单独摆时挡路的大小 [宽, 深, 高]；back 靠墙的，只从正面够得着；round 四面都够得着
+ */
+export const NOOKS = {
+  // —— 家具带的
+  drawer: { name: L('抽屉', 'Drawer'), verb: L('拉开抽屉', 'Pull the drawer'), touch: L('拉开', 'Pull'), act: 'tap', lv: [1, 4], back: 1, give: { 1: 'cash3 cash4', 2: 'bond cash6', 3: 'watch', 4: 'ledger watch2' }, quip: L('归档完毕', 'Filed under mine') },
+  tin:    { name: L('饼干盒', 'Biscuit Tin'), verb: L('掀开饼干盒', 'Pop the biscuit tin'), touch: L('掀开', 'Pop'), act: 'tap', lv: [1, 4], round: 1, give: { 1: 'cash3 cash4', 2: 'cash6 bond', 3: 'watch', 4: 'ledger watch2' }, quip: L('一块饼干都没有', 'Not one biscuit') },
+  tip:    { name: L('小费罐', 'Tip Jar'), verb: L('倒空小费罐', 'Empty the tip jar'), touch: L('倒空', 'Empty'), act: 'tap', lv: [1, 2], round: 1, give: { 1: 'cash2 cash3', 2: 'cash5' }, quip: L('谢谢惠顾', 'Thanks for your service') },
+  heap:   { name: L('没点完的钱', 'Half-Counted Cash'), verb: L('替他们点完', 'Finish counting it'), touch: L('点完', 'Count'), act: 'tap', lv: [1, 4], round: 1, give: { 1: 'cash3 cash4', 2: 'cash6 cash7', 3: 'cash3+watch', 4: 'cash3+ledger' }, quip: L('点完了，都是我的', 'Counted. All mine.') },
+  pig:    { name: L('存钱猪', 'Piggy Bank'), verb: L('摔存钱猪', 'Smash the piggy bank'), touch: L('摔', 'Smash'), act: 'tap', lv: [1, 4], round: 1, loud: L('猪碎了！', 'Oink!'), give: { 1: 'cash5', 2: 'cash8', 3: 'cash2+watch', 4: 'watch2' }, quip: L('它走得很响', 'It went loudly') },
+  sofa:   { name: L('坐垫缝', 'Sofa Cushions'), verb: L('掏坐垫缝', 'Dig in the cushions'), touch: L('掏', 'Dig'), act: 'tap', lv: [1, 4], back: 1, give: { 1: 'cash3', 2: 'bond', 3: 'watch', 4: 'watch2' }, quip: L('还有半块饼干', 'And half a biscuit') },
+  vend:   { name: L('售货机钱箱', 'Vending Machine'), verb: L('踹售货机', 'Kick the machine'), touch: L('踹', 'Kick'), act: 'tap', lv: [2, 2], back: 1, hand: 1, loud: L('咣当！', 'Clang!'), give: { 2: 'coin1' }, quip: L('汽水没出来', 'Still no soda') },
+  jam:    { name: L('卡住的提款机', 'Jammed ATM'), verb: L('拔出钞票', 'Yank the cash out'), touch: L('拔', 'Yank'), act: 'tap', lv: [1, 4], back: 1, give: { 1: 'cash5', 2: 'cash8', 3: 'cash4+watch', 4: 'cash4+ledger' }, quip: L('余额不足', 'Insufficient funds') },
+  copy:   { name: L('复印机', 'Copier'), verb: L('掀开复印机', 'Lift the copier lid'), touch: L('掀开', 'Lift'), act: 'tap', lv: [2, 4], back: 1, give: { 2: 'bond', 3: 'ledger bond2', 4: 'ledger ledger2' }, quip: L('原件忘在里面了', 'They left the original') },
+  cool:   { name: L('饮水机', 'Water Cooler'), verb: L('捞水里的表', 'Fish out the watch'), touch: L('捞', 'Fish'), act: 'tap', lv: [2, 3], round: 1, give: { 2: 'watch', 3: 'watch' }, quip: L('真防水', 'It is waterproof') },
+  pot:    { name: L('花盆', 'Flowerpot'), verb: L('挖花盆', 'Dig up the pot'), touch: L('挖', 'Dig'), act: 'tap', lv: [1, 4], round: 1, give: { 1: 'cash3 cash4', 2: 'bond', 3: 'watch', 4: 'ledger watch2' }, quip: L('此地无银', 'Nothing buried here') },
+  file:   { name: L('档案箱', 'File Box'), verb: L('翻档案箱', 'Raid the file box'), touch: L('翻', 'Raid'), act: 'tap', lv: [1, 4], back: 1, give: { 1: 'cash4', 2: 'bond cash6', 3: 'watch ledger', 4: 'ledger watch2' }, quip: L('机密已阅', 'Top secret. Read it.') },
+  // —— 单独摆的
+  bin:    { name: L('废纸篓', 'Waste Bin'), verb: L('踢翻废纸篓', 'Tip the bin'), touch: L('踢翻', 'Tip'), act: 'tap', lv: [1, 4], round: 1, free: 1, give: { 1: 'cash3 cash4', 2: 'cash6 bond', 3: 'watch', 4: 'ledger' }, quip: L('谁把钱当废纸扔', 'Who throws this out?') },
+  mouse:  { name: L('老鼠洞', 'Mouse Hole'), verb: L('掏老鼠洞', 'Raid the mouse hole'), touch: L('掏', 'Raid'), act: 'tap', lv: [1, 4], back: 1, free: 1, give: { 1: 'cash3 cash4', 2: 'cash6 bond', 3: 'watch', 4: 'ledger watch2' }, quip: L('老鼠攒了三年', 'Three years of mouse savings') },
+  lost:   { name: L('失物招领箱', 'Lost and Found'), verb: L('认领失物', 'Claim it all'), touch: L('认领', 'Claim'), act: 'tap', lv: [2, 4], back: 1, free: 1, give: { 2: 'bond+cash2 cash6', 3: 'watch ledger', 4: 'jewel watch2' }, quip: L('都是我丢的', 'Yes, all mine') },
+  bag:    { name: L('布袋', 'Duffel Bag'), verb: L('掏空布袋', 'Empty the duffel'), touch: L('掏空', 'Empty'), act: 'tap', lv: [2, 4], round: 1, free: 1, give: { 2: 'cash7 cash8', 3: 'cash4+watch', 4: 'watch2 jewel' }, quip: L('看来有同行来过', 'Someone started without us') },
+  coin:   { name: L('落单的钱袋', 'Stray Coin Sack'), verb: '', touch: '', act: 'tap', lv: [2, 2], round: 1, free: 1, hand: 1, give: { 2: 'coin1' }, quip: '' },
+  bar:    { name: L('门挡金条', 'Doorstop Gold'), verb: '', touch: '', act: 'tap', lv: [2, 3], round: 1, free: 1, hand: 1, give: { 2: 'gold1', 3: 'gold2' }, quip: '' },
+  donate: { name: L('捐款箱', 'Donation Box'), verb: L('撬捐款箱', 'Crack the donation box'), touch: L('撬', 'Crack'), act: 'hold', lv: [2, 4], round: 1, free: 1, foot: [.5, .44, .95], give: { 2: 'cash8 cash9', 3: 'cash4+ledger', 4: 'jewel+watch' }, quip: L('捐给自己了', 'Charity begins at home') },
+  brief:  { name: L('公文包', 'Briefcase'), verb: L('撬公文包', 'Crack the briefcase'), touch: L('撬', 'Crack'), act: 'hold', lv: [3, 4], round: 1, free: 1, give: { 3: 'ledger', 4: 'ledger+watch' }, quip: L('密码是 1234', 'The code was 1234') },
+  frame:  { name: L('画后暗格', 'Hidden Safe'), verb: L('掀开画框', 'Swing the picture'), touch: L('掀开', 'Swing'), act: 'hold', lv: [3, 4], back: 1, free: 1, give: { 3: 'ledger watch2', 4: 'diamond ledger2' }, quip: L('画是假的，洞是真的', 'Fake art, real hole') },
+  fish:   { name: L('鱼缸', 'Fish Tank'), verb: L('捞鱼缸', 'Reach into the tank'), touch: L('捞', 'Reach'), act: 'hold', lv: [4, 4], round: 1, free: 1, foot: [.72, .44, 1.1], give: { 4: 'diamond' }, quip: L('鱼什么都看见了', 'The fish saw everything') },
+};
+/** 哪件家具能带哪几种：[种类…], x z 离家具正中几米（家具自己的朝向，+z 是正面）, y 多高, turn 再转几度 */
+export const HOST = {
+  counter:   { k: ['tip', 'pig', 'heap'], x: 0, z: 0, y: 1.05 },
+  glass:     { k: ['tip', 'pig'], x: 0, z: 0, y: 1.05 },
+  corner:    { k: ['tip', 'pig'], x: 0, z: 0, y: 1.05 },
+  kiosk:     { k: ['tip', 'pig'], x: 0, z: 0, y: 1.05 },
+  security:  { k: ['tin'], x: 0, z: 0, y: 1.05 },
+  workdesk:  { k: ['tin', 'heap'], x: .55, z: .1, y: .77 },
+  boss:      { k: ['tin', 'pig'], x: .6, z: .1, y: .795 },
+  counting:  { k: ['heap', 'tin'], x: 0, z: .05, y: .865 },
+  tea:       { k: ['tin'], x: 0, z: 0, y: .458 },
+  sofa:      { k: ['sofa'], x: .05, z: .12, y: .44 },
+  bench:     { k: ['brief'], x: .35, z: 0, y: .46 },
+  vending:   { k: ['vend'], x: 0, z: .4, y: 0 },
+  atm:       { k: ['jam'], x: 0, z: .36, y: .92 },
+  copier:    { k: ['copy'], x: 0, z: 0, y: 1.03 },
+  cooler:    { k: ['cool'], x: 0, z: 0, y: 1.05 },
+  cabinet:   { k: ['drawer'], x: 0, z: .25, y: .5 },
+  archive:   { k: ['file'], x: -.4, z: .5, y: 0 },
+  plant:     { k: ['pot'], x: .3, z: .42, y: 0 },
+  planter:   { k: ['pot'], x: .4, z: .52, y: 0 },
+};
+/** 单独摆、靠墙的几种：背面离正中几米（heist/plan.js 按它贴墙，模型也按它做） */
+export const DEEP = { mouse: .16, lost: .27, frame: .11 };

@@ -28,6 +28,7 @@ function stepper(label, options, value, onchange, ic) {
   let i = Math.max(0, options.findIndex(([v]) => v === value)); const out = h('output', options[i][1]), go = (d) => { i = (i + d + options.length) % options.length; out.textContent = options[i][1]; onchange(options[i][0]); };
   return h('div.set-row', h('span.set-name', ic && icon(ic), label), h('div.set-dd', h('button', { type: 'button', 'aria-label': L(`${label}：上一个`, `${label}: previous`), onclick: () => go(-1) }, icon('arrow')), out, h('button', { type: 'button', 'aria-label': L(`${label}：下一个`, `${label}: next`), onclick: () => go(1) }, icon('arrow'))));
 }
+const QN = [L('低', 'Low'), L('中', 'Mid'), L('高', 'High'), L('极致', 'Ultra')];
 const WINDOWS = ['1280x720', '1280x800', '1600x900', '1920x1080', '2560x1440'];
 
 function rows(ctx) {
@@ -47,6 +48,7 @@ function rows(ctx) {
     slider(L('音乐', 'Music'), prefs.music, vol('music'), { ic: 'music' }),
     slider(L('音效', 'Sound'), prefs.sfx, vol('sfx'), { ic: 'sound' }),
     segment(L('画质', 'Graphics'), [['auto', L('自动', 'Auto')], ['low', L('低', 'Low')], ['mid', L('中', 'Mid')], ['high', L('高', 'High')], ['ultra', L('极致', 'Ultra')]], prefs.quality, (v) => { setPref('quality', v); engine.setQuality(v, true); click(); }, 'apprais'),
+    engine.fps > 0 && h('p.set-now', L(`现在：${QN[engine.tier]}画质，每秒 ${engine.fps} 帧`, `Now: ${QN[engine.tier]}, ${engine.fps} fps`)),
     segment(L('镜头晃动', 'Camera Shake'), [[1, L('开', 'On')], [.5, L('弱', 'Low')], [0, L('关', 'Off')]], prefs.shake > .75 ? 1 : prefs.shake > 0 ? .5 : 0, (v) => { setPref('shake', v); engine.shakeScale = v; engine.shake(.6); click(); }, 'siren'),
     haptics.canRumble() && segment(L('震动', 'Rumble'), [['full', L('强', 'Full')], ['weak', L('弱', 'Low')], ['off', L('关', 'Off')]], haptics.level(), (v) => { setPref('rumble', { full: 2, weak: .5, off: 0 }[v]); haptics.feel('pop'); click(); }, 'power'),
     !input.touch && slider(L('推镜头', 'Look Ahead'), prefs.look, (v, done) => { prefs.look = v; if (done) setPref('look', v); }, { ic: 'target' }),

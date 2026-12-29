@@ -21,6 +21,7 @@ import { InstBatch, bakeStatic } from './pool.js';
 import { toyTier } from '../art/toyShader.js';
 import { Areas, spanOf } from './rooms/areas.js';
 import { crack } from './draft.js';
+import { Nooks } from './nook.js';
 
 const DECO = { plant: P.plant, crate: P.crate, lamp: P.lamp, barrier: P.barrier };
 // 投影替身：方方正正的家具，中档以上只用一个藏在里面的方块投影，影子一样，省一半三角形。[宽, 高, 深, 颜色, 前后偏移]
@@ -47,7 +48,7 @@ export class Level {
     this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
     const statics = []; setLite(S.engine.tier);
     const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
-    this._openings(statics); this._props(statics); this._yard(statics); this._cracks();
+    this._openings(statics); this._props(statics); this._yard(statics); this._cracks(); this.nooks = new Nooks(this); // 零碎点位
     this.floor = buildFloor(this.grid, S, S.rf, this.plan);
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
     const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
@@ -205,6 +206,7 @@ export class Level {
   // ---------- 状态推进 ----------
   openBox(b) { b.done = true; b.anim = 0; }
   update(dt) {
+    this.nooks.update(dt);
     for (const b of this.boxes) if (b.done && b.open < 1) { b.open = Math.min(1, b.open + dt * 3.2); b.door.open(easeOutBack(b.open)); this.doorBatch.refresh(b.door.mesh); }
     for (const e of this.entries) {
       if (Math.abs(e.want - e.open) > 0.001) { e.open += (e.want - e.open) * (1 - Math.exp(-(e.want ? 16 : 5) * dt)); this.setEntry(e, e.open); }
@@ -214,5 +216,5 @@ export class Level {
   /** 供提示箭头/机器人用：某类还剩多少 */
   left(type) { return type === 'coin' ? this.S.items.loose.filter((l) => l.type === 'coin').length : this.shelves.reduce((a, s) => a + (s.type === type ? s.n : 0), 0); }
   /** 场上还剩几件值钱的（结算、委托用）：架子上的、柜里的、墙上的、地上的、停着的大件 */
-  remain() { const n = (list, k) => list.reduce((a, o) => a + !o[k], 0); return this.shelves.reduce((a, s) => a + s.n, 0) + n(this.boxes, 'done') + n(this.cases, 'done') + n(this.arts, 'taken') + (this.trophy && !this.trophy.taken ? 1 : 0) + this.S.items.loose.length + this.S.heavy.list.reduce((a, p) => a + !(p.loaded || p.free), 0) + this.statues.reduce((a, s) => a + (s.state !== 'loaded'), 0); }
+  remain() { const n = (list, k) => list.reduce((a, o) => a + !o[k], 0); return this.shelves.reduce((a, s) => a + s.n, 0) + this.nooks.left() + n(this.boxes, 'done') + n(this.cases, 'done') + n(this.arts, 'taken') + (this.trophy && !this.trophy.taken ? 1 : 0) + this.S.items.loose.length + this.S.heavy.list.reduce((a, p) => a + !(p.loaded || p.free), 0) + this.statues.reduce((a, s) => a + (s.state !== 'loaded'), 0); }
 }

@@ -1,5 +1,5 @@
 // 豪宅的进场演出：假装是来赴宴的客人。不撞门、不出大动静，因为主人就睡在里头。
-//   全套（第一次，7.0 秒）：车熄着火滑进月光花园 → 老管家开门，举烛台打量你，你一动不动 → 他鞠躬“这边请” → 镜头穿过走廊停在主卧门口，暖光一起一伏，第一声呼噜 → 退回前厅，小窗亮起，人能动
+//   全套（第一次，7.5 秒）：车熄着火滑进月光花园 → 老管家开门，举烛台打量你，你一动不动 → 蜡像慢慢往前栽，差半尺碰到他鼻子，又被你从后面一把拽直 → 管家吓一跳，当什么都没看见，鞠躬“这边请” → 镜头穿过走廊停在主卧门口，暖光一起一伏，第一声呼噜 → 退回前厅，小窗亮起，人能动
 //   短的（以后，2.0 秒）：从主卧门缝直接拉回前厅；管家不迎客了，端着烛台背对你往走廊里走——他今晚在巡夜。mode 为 null（调试）直接是演完的样子
 // 赴宴的蜡像车 makeRig('rich') 做好以后自动换它上场（坐着椅子滑进来，最后停在餐厅），没有就是你自己走进去。
 // 所有东西进场时就建好，位置和机位都由时间直接算；跳过和演完走同一个 _rest()，落在同一处。管家那个人是 mansion.js 的，这里借来演，演完还回去。
@@ -10,8 +10,8 @@ import { SAY } from '../../data/special.js';
 import { L } from '../../i18n.js';
 import { say, sound } from '../mods/place/kit.js';
 
-/** 时间表（秒）：park 停稳，out 下车，door 开门，meet 你走到门口，ahem 打量，bow 鞠躬，in 往里走，peek 镜头到主卧门口，breath 第一声呼噜，back 镜头往回，end 人能动，tail 黑边收完 */
-const FULL = { park: 1.15, out: 1.2, door: 1.45, meet: 2.35, ahem: 2.55, bow: 3.2, in: 3.75, peek: 5.0, breath: 4.75, back: 5.6, end: 6.4, tail: 0.6 }, SHORT = { park: -9, out: -9, door: -9, meet: -9, ahem: -9, bow: -9, in: -9, peek: 0, breath: 0.05, back: 0.4, end: 1.5, tail: 0.5 };
+/** 时间表（秒）：park 停稳，out 下车，door 开门，meet 你走到门口，ahem 打量，slip 蜡像往前栽，fix 拽直，bow 鞠躬，in 往里走，peek 镜头到主卧门口，breath 第一声呼噜，back 镜头往回，end 人能动，tail 黑边收完 */
+const FULL = { park: 1.15, out: 1.2, door: 1.45, meet: 2.35, ahem: 2.55, slip: 2.85, fix: 3.75, bow: 4.3, in: 4.85, peek: 6.1, breath: 5.85, back: 6.7, end: 7.5, tail: 0.6 }, SHORT = { park: -9, out: -9, door: -9, meet: -9, ahem: -9, slip: -9, fix: -9, bow: -9, in: -9, peek: 0, breath: 0.05, back: 0.4, end: 1.5, tail: 0.5 };
 const PI = Math.PI, DOWN = (52 * PI) / 180, STIFF = { L: [0.12, 0.1, 0.12, 0], R: [0.12, 0.1, 0.12, 0], lean: 0, headX: 0 }, REST = { action: 'none', lean: 0 };
 const _a = new THREE.Vector3(), _p = {};
 /** 沿折线走到第 s 米 → { x, z, yaw } */
@@ -23,7 +23,7 @@ export default class MansionShow {
   constructor(S, mode) {
     this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.done = {}; this.bell = 0; this.over = false; this.tail = 0; const f = (this.f = S.grid.front), v = S.grid.van; this.M = S.mods.list.find((m) => m.id === 'place/mansion') || null;
     this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const D = (this.deep = this.M?.door || { x: f.x, z: f.z + 12, w: 4 }), G = S.grid, map = S.level.map, dine = (map.props || []).find((q) => q[0] === 'dining');
-    this.table = dine ? { x: G.X(dine[1] - 0.9), z: G.Z(dine[2] + 1.0) } : { x: f.x + 8, z: f.z + 6 }; this.rich = RIGS.rich ? makeRig('rich') : null; if (this.rich) { this.rich.onBubble = () => S.audio?.play('rl_bubble'); S.scene.add(this.rich.root); S.areas?.own(this.rich.root, this.table.x, this.table.z); }
+    this.table = dine ? { x: G.X(dine[1] - 0.9), z: G.Z(dine[2] + 1.0) } : { x: f.x + 8, z: f.z + 6 }; this.rich = RIGS.rich ? makeRig('rich') : null; if (this.rich) { this.rich.root.rotation.order = 'YXZ'; /* 往前栽要顺着它自己的脸 */ this.rich.onBubble = () => S.audio?.play('rl_bubble'); S.scene.add(this.rich.root); S.areas?.own(this.rich.root, this.table.x, this.table.z); }
     if (!mode) { this.finish(true); return; }
     const d = v.door, L0 = this.land, gate = [f.x + 1.05, f.z + 1.15]; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], gate]; this.inn = [gate, [f.x + 0.4, f.z + 1.3], [L0.x, L0.z]]; const hall = Math.min(D.z - 5, f.z + 6.2);
     // 管家的几段路：门里 → 门口 → 让开 → 领进去（往餐厅那边拐）；短版从前厅往走廊里走
@@ -63,7 +63,7 @@ export default class MansionShow {
   _hero(t, dt) {
     const S = this.S, T = this.T, P = S.player, R = this.rich, q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); let p, s = 0, stand = false;
     if (this.mode === 'short') { p = { ...this.land, yaw: 0 }; stand = true; } else if (t < T.out) return; else if (t < T.in) { const n = long(this.step), u = clamp((t - T.out) / (T.meet - T.out), 0, 1); s = smooth(u) * n; p = along(this.step, s); if (u >= 1) { stand = true; p.yaw = -PI / 2; } } else { const n = long(this.inn), u = clamp((t - T.in) / 0.9, 0, 1); s = 20 + smooth(u) * n; p = along(this.inn, smooth(u) * n); if (u >= 1) { stand = true; p.yaw = 0; } }
-    if (R) { R.root.position.set(p.x, 0, p.z); R.root.rotation.y = p.yaw; R.anim?.(t, stand); }
+    if (R) { R.root.position.set(p.x, 0, p.z); R.root.rotation.y = p.yaw; const a = t - T.fix; R.root.rotation.x = this.mode !== 'full' ? 0 : a < 0 ? 0.52 * clamp((t - T.slip) / (T.fix - T.slip), 0, 1) ** 2 : 0.52 * Math.exp(-a * 9) * Math.cos(a * 24); R.anim?.(t, stand); }
     P.ch.root.visible = !R || t >= T.back - 0.2; const sp = dt ? Math.hypot(p.x - P.pos.x, p.z - P.pos.z) / dt : 0; P.pos.set(p.x, 0, p.z); P.yaw = this.yawed ? dampAngle(P.yaw, p.yaw, 13, dt) : ((this.yawed = true), p.yaw); P.ch.root.position.set(p.x, 0, p.z); P.ch.root.rotation.y = P.yaw; q.speed = stand ? 0 : Math.min(5, sp); q.pose = stand && t < T.in && this.mode === 'full' ? STIFF : null; q.rate = stand ? 24 : 14; P.ch.animate(dt, q);
     const n = Math.floor(s / 1.1); if (n > (this.fn || 0) && !R) { this.fn = n; S.audio.play('step', { vol: 0.3 }); }
   }
@@ -74,7 +74,7 @@ export default class MansionShow {
   _butler(g, dt) {
     if (this.over) return null; const T = this.T, t = Math.min(this.t, T.end), c = g.ch; let p, go = true; g.vx = g.vz = 0; g.see = 0;
     if (this.mode === 'short') { if (!this.off) return null; const u = clamp(t / T.end, 0, 1); p = along(this.off, u * long(this.off)); go = u < 1; } else if (t < T.bow) { const n = long(this.meet), u = clamp((t - T.door) / (T.meet - 0.25 - T.door), 0, 1); p = along(this.meet, smooth(u) * n); go = u > 0 && u < 1; if (u >= 1) p.yaw = PI / 2; } else { const n = long(this.lead), u = clamp((t - T.in) / (T.end - T.in), 0, 1); p = along(this.lead, u * n); go = u > 0 && u < 1; if (!go && u <= 0) p.yaw = PI / 2; }
-    c.bow = clamp(t - T.ahem, 0, 0.35) * 0.45 * (t < T.bow ? 1 : 0) + 0.95 * smooth(clamp((t - T.bow) / 0.25, 0, 1)) * (1 - smooth(clamp((t - T.bow - 0.75) / 0.3, 0, 1))); if (go && dt && this.by) { const k = Math.min(1, 3.4 / Math.max(1e-3, Math.hypot(p.x - g.x, p.z - g.z) / dt)) / dt; g.vx = (p.x - g.x) * k; g.vz = (p.z - g.z) * k; } g.x = p.x; g.z = p.z; g.yaw = this.by === undefined ? p.yaw : dampAngle(g.yaw, p.yaw, 9, dt); this.by = 1; return REST;
+    c.bow = clamp(t - T.ahem, 0, 0.35) * 0.45 * (t < T.fix ? 1 : 0) - (t >= T.fix && t < T.bow ? 0.3 * Math.sin(clamp((t - T.fix) / 0.45, 0, 1) * PI) : 0) + 0.95 * smooth(clamp((t - T.bow) / 0.25, 0, 1)) * (1 - smooth(clamp((t - T.bow - 0.75) / 0.3, 0, 1))); if (go && dt && this.by) { const k = Math.min(1, 3.4 / Math.max(1e-3, Math.hypot(p.x - g.x, p.z - g.z) / dt)) / dt; g.vx = (p.x - g.x) * k; g.vz = (p.z - g.z) * k; } g.x = p.x; g.z = p.z; g.yaw = this.by === undefined ? p.yaw : dampAngle(g.yaw, p.yaw, 9, dt); this.by = 1; return REST;
   }
 
   // ---------------------------------------------------------------- 时间点
@@ -84,6 +84,7 @@ export default class MansionShow {
     if (full) {
       if (this._once('stop', t >= T.park)) A.play('winchjam', { vol: 0.25, rate: 0.7 }); if (this._once('step', t >= T.out)) A.play('open', { vol: 0.35, rate: 0.8 });
       if (this._once('door', t >= T.door)) A.play('catcreak', { vol: 0.7, rate: 0.7 }); S.door.open(clamp((t - T.door) / 0.5, 0, 1)); if (this._once('ahem', t >= T.ahem)) A.play('ahem', { vol: 0.8, rate: 0.85, pan: -0.2 });
+      if (this._once('slip', t >= T.slip)) A.play('rl_creak', { vol: 0.6, rate: 0.8 }); if (this._once('fix', t >= T.fix)) { A.play('rl_slap', { vol: 0.7 }); A.play('rl_wobble', { vol: 0.4, delay: 0.05 }); if (this.M) this.M.but && S.fx.emit('spark', _a.set(this.M.but.x + 0.4, 1.7, this.M.but.z + 0.2), 5, { speed: 1, up: 1.4, size: 0.08 }); }
       if (this._once('bow', t >= T.bow + 0.12)) { this.e.say.hidden = false; A.play('click', { vol: 0.4 }); } if (this._once('hush', t >= T.in + 0.5)) this.e.say.hidden = true;
     }
     if (this._once('breath', t >= T.breath) && M) { M.breath.phase = 'out'; M.breath.t = 0; sound(S, 'ms_out', { vol: 0.95 }); } if (t > T.breath + 0.1 && M && !this.done.loud && t >= T.breath + M.breath.len) { this.done.loud = true; M.quiet = false; sound(S, 'ms_in', { vol: 0.6 }); }
@@ -107,7 +108,7 @@ export default class MansionShow {
   /** 演完的样子：跳过、演完、调试都落在这里。管家还给 mansion.js：伺候的回餐厅，巡夜的从走廊口接着往前走 */
   _rest() {
     const S = this.S, v = S.grid.van, r = S.van.root, M = this.M, g = M?.but; S.door.open(1); S.audio.loop('engine', 0); r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0;
-    for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } if (this.rich) { this.rich.root.position.set(this.table.x, 0, this.table.z); this.rich.root.rotation.y = 0; }
+    for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } if (this.rich) { this.rich.root.position.set(this.table.x, 0, this.table.z); this.rich.root.rotation.set(0, 0, 0); }
     if (M) { M.quiet = M.lure = false; M.act = null; } if (g) { g.ch.bow = 0; if (this.mode && g.way) { g.x = g.way[1].x; g.z = g.way[1].z; g.yaw = PI / 2; g.wi = 2 % g.way.length; g.see = 0; g.wait = 0; } }
   }
   finish(skip) {

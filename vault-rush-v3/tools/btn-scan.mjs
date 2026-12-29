@@ -7,7 +7,7 @@ import { host, registry, SCREENS, openPage, cli, isMain } from './drive.mjs';
 /** 在页面里量一页。safe：让出来的边 */
 const measure = async ({ touch, deck, safe, hud }) => {
   const GROUP = '[role=group],[role=radiogroup],[role=tablist],.segs,.code-grid,.set-dd', out = [], W = innerWidth, H = innerHeight, ui = document.getElementById('ui'), add = (why, e, t = '') => out.push(`${why}  ${(e.getAttribute('aria-label') || e.textContent || e.className || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 24)}${t ? '  ' + t : ''}`);
-  const seen = (e) => e.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) && !e.closest('[inert]'), box = (e) => e.getBoundingClientRect(), n0 = (x) => Math.round(x * 10) / 10;
+  const real = (e, c) => parseFloat(c.fontSize) || parseFloat(getComputedStyle(e, '::after').fontSize); /* 窄格子里原字收成 0，换成 ::after 里的短名：量短名 */ const seen = (e) => e.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) && !e.closest('[inert]'), box = (e) => e.getBoundingClientRect(), n0 = (x) => Math.round(x * 10) / 10;
   const root = (!hud && (await import('/src/core/focus.js')).top()?.el) || ui, scroller = (e) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return null; };
   const center = (e) => { const s = scroller(e); if (!s) return; const a = box(e), b = box(s); s.scrollTop += a.top + a.height / 2 - (b.top + b.height / 2); };
   const mine = (e, x, y) => { const q = document.elementFromPoint(x, y); return !!q && (q === e || e.contains(q) || q.closest?.('label')?.contains(e)); };
@@ -33,7 +33,7 @@ const measure = async ({ touch, deck, safe, hud }) => {
   for (const e of root.querySelectorAll('*')) { // 横着滚出来的、Deck 上看不清的
     if (!seen(e)) continue; const c = getComputedStyle(e); if (/auto|scroll/.test(c.overflowX) && !/auto|scroll/.test(e.dataset.x || '') && e.scrollWidth > e.clientWidth + 1 && c.overflowX !== 'hidden' && !e.hasAttribute('data-hscroll')) { const x = box(e).left + e.clientLeft + e.clientWidth, o = [...e.querySelectorAll('*')].find((k) => box(k).right > x + 1 && seen(k)); add('横向溢出', e, `${e.scrollWidth}>${e.clientWidth}，伸出去的是 ${o ? (o.className?.baseVal ?? o.className) || o.tagName : '?'}`); }
     if (!e.matches('button, svg, svg *, input, textarea') && [...e.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && c.overflowX === 'visible' && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !e.closest('button')) add('字比格子宽', e, `${e.scrollWidth}>${e.clientWidth}`);
-    if (deck && !e.closest('svg') && [...e.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && parseFloat(c.fontSize) < 13) add('字小于 13', e, c.fontSize);
+    if (deck && !e.closest('svg') && [...e.childNodes].some((t) => t.nodeType === 3 && t.data.trim()) && real(e, c) < 13) add('字小于 13', e, real(e, c) + 'px');
   }
   return { n: L.length, bad: [...new Set(out)] };
 };

@@ -47,17 +47,30 @@ export class FrontDoor {
   }
   /** 门楣一节：和门扇同宽 */
   _head(k, broken) { const { frame, lite, deep, surf } = this.C, W = this.lw; k.add(box(W, HEAD, 0.24, 0.02), frame, surf, {}); k.add(box(W, 0.05, 0.3, 0.012), lite, 'brass', { y: HEAD / 2 }); k.add(box(W, 0.035, 0.27, 0.01), lite, 'brass', { y: -HEAD / 2 + 0.01 }); for (const z of [1, -1]) { k.add(box(W - 0.14, HEAD - 0.16, 0.02, 0.006), deep, surf, { z: z * 0.122 }); for (let i = 0; i < 3; i++) k.add(sphere(0.036, 8, 6), '#ffe2a0', broken ? 'gloss' : 'warm', { x: (i - 1) * W * 0.3, z: z * 0.136, ao: 0 }); } }
-  /** 撞门前：静止不动，全部并成一个网格 */
-  _whole() {
+  /** 撞门前：静止不动，全部并成一个网格。skip 里的那几扇空着（演出另做一扇会动的） */
+  _whole(skip = []) {
     const f = this.f, k = new Kit({ ao: 0.16 }), g = new THREE.Group(), x0 = f.x - (this.lw * this.n) / 2; const pane = [];
-    for (let i = 0; i < this.n; i++) { const x = x0 + (i + 0.5) * this.lw, s = i & 1 ? -1 : 1; k.at({ x, y: DOOR_H / 2 + 0.02, z: f.z }, () => this._leaf(k, s, false)); k.at({ x, y: DOOR_H + 0.04 + HEAD / 2, z: f.z }, () => this._head(k, false)); pane.push(x); }
+    for (let i = 0; i < this.n; i++) { const x = x0 + (i + 0.5) * this.lw, s = i & 1 ? -1 : 1; if (!skip.includes(i)) { k.at({ x, y: DOOR_H / 2 + 0.02, z: f.z }, () => this._leaf(k, s, false)); pane.push(x); } k.at({ x, y: DOOR_H + 0.04 + HEAD / 2, z: f.z }, () => this._head(k, false)); }
     // 门楣上的银行徽记：一颗大金星托着半圆，从里从外都看得到
     k.at({ x: f.x, y: DOOR_H + HEAD + 0.06, z: f.z }, () => { k.add(extrude([[-0.62, 0], [0.62, 0], ...arcPts(0, 0, 0.56, 0.0, PI, 14)], 0.14, 0.02), this.C.frame, 'gloss', {}); k.add(torus(0.55, 0.035, 8, 26, PI), BRASS, 'brass', {}); for (const z of [1, -1]) k.add(extrude(starPts(0.27, 0.12), 0.03, 0.01), '#ffc23d', 'gold', { y: 0.26, z: z * 0.085 }); });
     const m = k.mesh(); g.add(m); const gg = []; for (const x of pane) gg.push(x); const P = new THREE.PlaneGeometry(this.lw - 0.2, DOOR_H - 0.3), pos = [], nor = [], idx = [], pp = P.attributes.position; for (const x of pane) { const o = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(pp.getX(i) + x, pp.getY(i) + DOOR_H / 2 + 0.12, f.z); nor.push(0, 0, 1); } idx.push(o, o + 2, o + 1, o + 2, o + 3, o + 1); } P.dispose();
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setIndex(idx); const gl = new THREE.Mesh(G, glassMat); gl.renderOrder = 3; g.add(gl); this.whole = g; this.root.add(g);
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setIndex(idx); const gl = new THREE.Mesh(G, glassMat); gl.renderOrder = 3; g.add(gl); this.whole = g; this.root.add(g); if (this.posts) return;
     // 门柱：一直都在，贴着墙端，玩家擦不到
     const p = new Kit(), { frame, lite } = this.C; for (const s of [-1, 1]) { const x = f.x + s * (f.w / 2 - 0.06); p.add(box(0.13, DOOR_H + 0.06, 0.26, 0.02), frame, 'gloss', { x, y: DOOR_H / 2 + 0.03, z: f.z, rz: 0 }); p.add(box(0.16, 0.12, 0.3, 0.02), lite, 'brass', { x, y: 0.06, z: f.z }); for (const y of [0.35, 1.05, 1.75]) p.add(box(0.05, 0.13, 0.06, 0.008), BRASS, 'brass', { x: x - s * 0.07, y, z: f.z + 0.09 }); } const pm = p.mesh(); this.root.add(pm); this.posts = pm;
   }
+  // ---------------------------------------------------------------- 演出要的活动门扇（heist/breakin/acts.js 用，演完整组拆掉）
+  /** 第 i 扇门的中心在哪 */
+  leafX(i) { return this.f.x - (this.lw * this.n) / 2 + (i + 0.5) * this.lw; }
+  /** 整排门重做一遍，空出 skip 那几扇 */
+  without(skip) { const w = this.whole; w.removeFromParent(); for (const o of w.children) o.geometry.dispose(); this._whole(skip); }
+  /** n 扇门拼成一组：1 扇是单独一扇（原点在下沿正中），多扇绕着中间那根轴站成一圈（旋转门）。两次绘制 */
+  loose(n = 1) {
+    const k = new Kit({ ao: 0.16 }), g = new THREE.Group(), W = n > 1 ? Math.min(this.lw, 1.35) : this.lw, off = n > 1 ? W / 2 + 0.05 : 0, P = new Kit({ ao: 0 }), was = this.lw; this.lw = W; for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; k.at({ ry: a }, () => k.at({ x: off, y: DOOR_H / 2 + 0.02 }, () => this._leaf(k, 1, false))); P.at({ ry: a }, () => P.add(new THREE.PlaneGeometry(W - 0.2, DOOR_H - 0.3), '#ffffff', 'satin', { x: off, y: DOOR_H / 2 + 0.12 })); } this.lw = was;
+    if (n > 1) { k.add(cyl(0.07, 0.07, DOOR_H + 0.1, 14, 0.01), this.C.lite, 'brass', { y: DOOR_H / 2 + 0.05 }); k.add(cyl(W + 0.1, W + 0.1, 0.09, 30, 0.02), this.C.frame, 'gloss', { y: DOOR_H + 0.1 }); } const a = k.mesh(), b = P.mesh({ material: glassMat, cast: false, receive: false }); b.renderOrder = 3; a.userData.solo = true; g.add(a, b); return g;
+  }
+  /** 整排门连门楣一起往大厅里倒：a 弧度 */
+  tilt(a) { const w = this.whole, z = this.f.z; w.rotation.x = a; w.position.set(0, Math.sin(a) * z, z - Math.cos(a) * z); this.board.visible = a < 0.02; }
+
   // ---------------------------------------------------------------- 残骸
   _wreck(tier) {
     const id = this.id, r = makeRng(id * 91 + 5), n = this.n, f = this.f, x0 = f.x - (this.lw * n) / 2, key = `fd${id}_${this.lw.toFixed(3)}${tier < 2 ? 's' : ''}`, lean = (fn) => (k) => (tier < 2 ? withDetail({ e: 0.01, k: 1, lite: 1 }, () => fn(k)) : fn(k)); // 中低档：躺在墙边的残骸不做倒角
@@ -100,10 +113,10 @@ export class FrontDoor {
   close() { this.t = -1; this.live = false; this.bed = null; this.whole.visible = true; this.leaves.visible = this.heads.visible = this.chips.visible = false; this.shaft.visible = false; this.board.position.set(this.f.x, 1.62, this.f.z + 0.16); this.board.quaternion.identity(); }
   /** 残骸躺稳以后记下它占的长条（放宽 1.5m 留给影子和镜头移动）：不在画面里就整堆不画。横着散了二十米，包围球太大，得用盒子 */
   _still(on) { this.bed = null; if (!on) return; const B = (this.bed = new THREE.Box3()); for (const m of [this.leaves, this.heads, this.chips]) { m.computeBoundingBox(); B.union(m.boundingBox); } B.expandByScalar(1.5); }
-  /** 撞开。cam：镜头位置，中间两扇朝它飞 */
-  blast(cam) { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 0; this.live = true; this._still(false); this.eye = cam; this.shaft.visible = true; for (const b of this.body) b.hit = false; this._pose(0); }
+  /** 撞开。cam：镜头位置，中间两扇朝它飞。keep：这一扇先不见（演出里还单独立着） */
+  blast(cam, keep = -1) { this.keep = keep; this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 0; this.live = true; this._still(false); this.eye = cam; this.shaft.visible = true; for (const b of this.body) b.hit = false; this._pose(0); }
   /** 直接摆成最后的样子（跳过、调试、断线重进） */
-  smash() { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 9; this.live = false; this.shaft.visible = false; this._pose(9); this._still(true); }
+  smash() { this.keep = -1; this.board.visible = true; this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 9; this.live = false; this.shaft.visible = false; this._pose(9); this._still(true); }
 
   /** 不撞坏地打开（特殊地点进场用）：0 关着 → 1 整排门降进地里。门扇并成了一个网格，拆开来转要多一倍绘制 */
   open(k) {
@@ -121,7 +134,7 @@ export class FrontDoor {
       }
       if (u >= 1) { const j = Math.max(0, t - b.del - b.dur), w = b.cam ? 0 : Math.exp(-j * 7) * Math.sin(j * 34) * 0.09; _p.copy(b.b); _p.y += Math.abs(w) * 0.8; _q.copy(b.q); if (Math.abs(w) > 1e-3) _q.multiply(_q2.setFromAxisAngle(b.ax, w)); }
       else { _p.lerpVectors(b.a, b.b, k); _p.y = lerp(b.a.y, b.b.y, u * u) + b.up * 4 * u * (1 - u) * (1 - u * 0.4); _q.identity().slerp(b.q, smooth(u)); _q2.setFromAxisAngle(b.ax, b.sp * 2 * PI * k); _q.multiply(_q2); }
-      this._put(b, _p, _q);
+      if (b.mesh === this.leaves && b.i === this.keep) b.mesh.setMatrixAt(b.i, _m.compose(_p, _q, ZERO)); else this._put(b, _p, _q);
     }
     for (let i = 0; i < this.nc; i++) { const c = this.chip[i], u = clamp((t - c.del) / c.dur, 0, 1), k = 1 - (1 - u) ** 1.2; _p.set(lerp(c.x, c.tx, k), lerp(c.y, 0.018, u * u) + c.up * 4 * u * (1 - u) * 0.5, lerp(f.z, c.tz, k)); if (u >= 1) _q.setFromEuler(_e.set(-PI / 2, 0, c.yaw, 'XYZ')); else _q.setFromAxisAngle(c.ax, c.yaw + c.spin * t); _m.compose(_p, _q, u >= 1 && c.bad ? ZERO : _s.setScalar(c.s)); this.chips.setMatrixAt(i, _m); }
     this.leaves.instanceMatrix.needsUpdate = this.heads.instanceMatrix.needsUpdate = this.chips.instanceMatrix.needsUpdate = true;

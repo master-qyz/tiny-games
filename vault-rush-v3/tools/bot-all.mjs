@@ -45,7 +45,7 @@ const PAGE = ({ keep, sim, seed, policy, skill, lang }) => {
         if (!r.ended) { A.bad.push(`${leg.place} 五分钟没收工`); if (S.phase === 'play') g.abandon(); }
         A.done = [run, g.name]; if (g.name === 'heist' && !g.switching && (r.ended || S.phase === 'done')) g.finishHeist(run); // 司机把收场拦下了，这里接着走游戏自己的路
       }
-      A.done = [run, g.name]; leg.cargo = run.cargo.length; leg.secs = Math.round(run.used || 0); leg.big1 = run.bigHome || undefined; await A.till(() => A.at() || g.name !== 'heist', '离开' + leg.place);
+      A.done = [run, g.name]; leg.cargo = run.cargo.length; leg.secs = Math.round(run.used || 0); leg.big1 = run.bigHome || undefined; leg.caught = !!run.busted && !leg.bust || undefined; await A.till(() => A.at() || g.name !== 'heist', '离开' + leg.place);
     },
     async road(o, leg) {
       const g = G(), E = g.cur, run = E.run, B = globalThis.__bots, act3 = run.plan.act === 3; leg.place ||= run.place.id; if (run.plan.act) leg.act = run.plan.act; if (run.plan.mini) leg.mini = run.plan.mini;
@@ -61,7 +61,7 @@ const PAGE = ({ keep, sim, seed, policy, skill, lang }) => {
       const step = Q('.modal.cj-page').dataset.step, was = Q('.cj'); A.scan(); if (step === 'ask') { const go = (A.asked = (A.asked || 0) + 1) % 3 === 1; leg.chain = go ? '再来一家' : '回家'; await A.press(`.cj [data-focus=${go ? 'more' : 'home'}]`); }
       else if (step === 'pick') await A.press('.p3-card'); else if (step === 'cards') await A.press('.cj [data-focus=go0]'); else { leg.chain = step; await A.press('.cj [data-focus=home]'); } void was; await A.till(() => { const m = Q('.modal.cj-page'); return m ? m.dataset.step !== step : A.at(); }, '不回家那页往下走');
     },
-    async ask(leg) { const m = [...document.querySelectorAll('.modal')].at(-1), t = m?.querySelector('h2')?.textContent || '?', b = m && [...m.querySelectorAll('.modal-btns .btn, .btn')]; (leg.asks ||= []).push(t); A.scan(); if (!b?.length) throw new Error('这个弹窗没有按钮：' + t); const n = G().ui.stack.length; await A.press(b[0]); await A.till(() => G().switching || G().ui.stack.length < n || G().name === 'street', '关掉弹窗 ' + t, 20); await A.till(() => A.at(), '弹窗关了以后', 90); },
+    async ask(leg) { const m = [...document.querySelectorAll('.modal')].at(-1), t = m?.querySelector('h2')?.textContent || '?', b = m && [...m.querySelectorAll('.modal-btns .btn')]; if (b && !b.length) b.push(...m.querySelectorAll('.btn')); (leg.asks ||= []).push(t); A.scan(); if (!b?.length) throw new Error('这个弹窗没有按钮：' + t); const n = G().ui.stack.length; await A.press(b[0]); await A.till(() => G().switching || G().ui.stack.length < n || G().name === 'street', '关掉弹窗 ' + t, 20); await A.till(() => A.at(), '弹窗关了以后', 90); },
     /** 关网页再打开：真浏览器里由外面刷新；模拟页面照开机那几步来一遍 */
     async shut(leg) {
       const g = G(); leg.shut = g.name; g.input.bot = null; if (!sim) return 'reload'; g.ui.closeAll(); g.state.away = false; g.state.load(); g.back = g.state.resumeOut(); await g.go('street', { mode: 'title' }); await A.till(() => A.at() === 'title', '重开停在标题'); return null;
@@ -69,9 +69,9 @@ const PAGE = ({ keep, sim, seed, policy, skill, lang }) => {
     /** 从现在一直走到能在街上逛。→ { legs:[每一段], reload:要外面刷新网页 } */
     async trip(o) {
       const legs = []; let leg = {}; legs.push(leg); A.done = null; const runs0 = G().state.d.stat.runs; for (let k = 0; k < 60; k++) {
-        const w = await A.till(() => A.at(), '下一步'); if (w === 'free') break; if (w === 'title') { await A.press('[data-start]'); await A.till(() => A.at() && A.at() !== 'title', '按开始'); continue; }
+        const w = await A.till(() => A.at(), '下一步'); if (w === 'free') { const S = G().cur; await A.till(() => !S.after, '章节横幅收起来', 10); await U.cards(A.bad); /* 横幅收了才弹送道具的大卡：先看完再去别处 */ break; } if (w === 'title') { await A.press('[data-start]'); await A.till(() => A.at() && A.at() !== 'title', '按开始'); continue; }
         if (w === 'bank') { if (leg.place || leg.pack && legs.length > 1) { leg = {}; legs.push(leg); } if ((await A.bank(o, leg)) === 'reload') return { legs, reload: true }; o = { ...o, seed: o.seed + 1, bust: false, quit: false }; if (o.shut === 'bank') o.shut = null; }
-        else if (w === 'road') { if (leg.road !== undefined && !leg.asks) { leg = {}; legs.push(leg); } if ((await A.road(o, leg)) === 'reload') return { legs, reload: true }; o = { ...o, seed: o.seed + 1 }; if (o.shut === 'road') o.shut = null; }
+        else if (w === 'road') { if (leg.road !== undefined && !leg.asks || leg.act && leg.act !== G().cur.run.plan.act) { leg = {}; legs.push(leg); } if ((await A.road(o, leg)) === 'reload') return { legs, reload: true }; o = { ...o, seed: o.seed + 1 }; if (o.shut === 'road') o.shut = null; }
         else if (w === 'home') await A.home(leg); else await A[w](leg);
       }
       return { legs, runs: G().state.d.stat.runs - runs0 };
@@ -118,16 +118,17 @@ const PAGE = ({ keep, sim, seed, policy, skill, lang }) => {
 
 // ---------------------------------------------------------------- 整局
 /** 全程走完以后要成立的：[规矩, 怎么查(行, 选项) → 真 | 说哪里不对] */
-const RULES = [
+export const RULES = [
   ['八十单以内到结局', (R, o) => { const i = R.findIndex((r) => r.ended); return i < 0 ? '没到结局' : i + 1 <= 80 || `第 ${i + 1} 单才到`; }],
   ['七章按次序过', (R) => { let ch = 1; for (const r of R) { if (r.ch < ch || r.ch > ch + 1) return `第 ${r.n} 单 ${ch} → ${r.ch}`; ch = r.ch; } return ch === 8 || `停在第 ${ch} 章`; }],
   ['六件都拿回来了，一件一次', (R) => { const g = R.at(-1).got; return g.length === 6 || '拿到 ' + g.join(' '); }],
   ['结局时街上修好 25 处以上', (R) => { const r = R.find((x) => x.ended) || R.at(-1); return r.sites >= 25 || `${r.sites} 处`; }],
   ['成就记上了，只多不少', (R) => { const l = R.at(-1).feats; return ['first', 'coin', 'gulp', 'home'].every((x) => l.includes(x)) || l.join(' '); }],
-  ['几何、贴图没越攒越多', (R) => { const a = R.find((r) => r.n >= 10), b = R.findLast((r) => !r.ended) || R.at(-1); return !a?.geo || b.geo <= a.geo * 1.1 + 40 && b.tex <= a.tex * 1.1 + 20 || `第 ${a.n} 单 ${a.geo}/${a.tex} → 第 ${b.n} 单 ${b.geo}/${b.tex}`; }],
+  // 平时不画画面，上显卡的只有每单头版那张照片：二十种照片全拍过一遍大约 130 块，以后不该再涨。每单漏三块，打到结局就过线了。要一口气打（--secs 给大）才看得准，分段会从头数
+  ['几何、贴图没越攒越多', (R) => { const g = Math.max(...R.map((r) => r.geo || 0)), t = Math.max(...R.map((r) => r.tex || 0)); return g <= 200 && t <= 24 || `最多到过 几何 ${g} 贴图 ${t}`; }],
 ];
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-const line = (r) => `第 ${r.n} 单  第 ${r.ch} 章  ${r.legs.map((l) => [l.place, l.big && '大活 ' + l.big + (l.big1 ? ' 带回来了' : ''), l.beat, l.mini, l.act && `第 ${l.act} 幕`, l.cargo && `搬 ${l.cargo} 样 ${l.secs} 秒`, l.road !== undefined && `路 ${l.road} 秒${l.esc ? '' : ' 没逃掉'}`, l.bust && '故意被抓', l.quit && '故意退出', l.shut && `在${{ heist: '银行里', escape: '路上', street: '街上' }[l.shut] || l.shut}关了网页`, l.wreck && '故意撞毁', l.pack && `配道具（${l.pack}）`, l.chain, l.asks && '弹窗 ' + l.asks.join('、'), l.homecoming && `回家 ${l.homecoming} 秒`, l.show && '演 ' + l.show].filter(Boolean).join('，')).join(' ／ ')}  收 ${r.income}  花 ${r.spent}（${r.buy.join(' ') || '没买'}）  剩 ${r.cash}  街 ${r.sites} 处  ${mmss(r.clock)}${r.geo ? `  几何 ${r.geo} 贴图 ${r.tex}` : ''}`;
+const line = (r) => `第 ${r.n} 单  第 ${r.ch} 章  ${r.legs.map((l) => [l.place, l.big && '大活 ' + l.big + (l.big1 ? ' 带回来了' : ''), l.beat, l.mini, l.act && `第 ${l.act} 幕`, l.cargo && `搬 ${l.cargo} 样 ${l.secs} 秒`, l.road !== undefined && `路 ${l.road} 秒${l.esc ? '' : ' 没逃掉'}`, l.bust && '故意被抓', l.caught && '被抓了', l.quit && '故意退出', l.shut && `在${{ heist: '银行里', escape: '路上', street: '街上' }[l.shut] || l.shut}关了网页`, l.wreck && '故意撞毁', l.pack && `配道具（${l.pack}）`, l.chain, l.asks && '弹窗 ' + l.asks.join('、'), l.homecoming && `回家 ${l.homecoming} 秒`, l.show && '演 ' + l.show].filter(Boolean).join('，')).join(' ／ ')}  收 ${r.income}  花 ${r.spent}（${r.buy.join(' ') || '没买'}）  剩 ${r.cash}  街 ${r.sites} 处  ${mmss(r.clock)}${r.geo ? `  几何 ${r.geo} 贴图 ${r.tex}` : ''}`;
 
 async function open(a, sim) {
   const v = SCREENS[a.view] || { w: 1280, h: 800 }, lang = a.lang || 'zh', o = { params: `debug&fresh&q=${a.q || 'low'}&noloop${a.web && !a.norender ? '' : '&norender'}`, w: v.w, h: v.h, scale: v.scale || 1, touch: !!v.touch, lang, pad: a.ui ? 'deck' : null, init: `(${HOOK})()` };

@@ -6,6 +6,8 @@ import { patchToy, toyTier, noiseTex, follow } from './toyShader.js';
 
 const share = (x) => { x.userData.shared = true; return x; };
 const studioUsers = new Set(); // 需要场景环境反射的材质
+/** 登记进名单；材质一释放就除名。以前只进不出：每打一单，那一单的材质连着整张画布贴图都被它拽在内存里，越打越多 */
+const enlist = (m) => { studioUsers.add(m); m.addEventListener('dispose', () => { studioUsers.delete(m); }); };
 let studio = null;
 const metalEnv = { value: 1.0 };
 
@@ -22,7 +24,7 @@ export class ToyMaterial extends THREE.MeshStandardMaterial {
     super({ vertexColors: true, roughness: 1, metalness: 1 });
     this.glow = { value: 1 }; this.def = { value: new THREE.Vector3(...def) }; this.tilt = { value: tilt };
     if (p) this.setValues(p);
-    studioUsers.add(this);
+    enlist(this);
     if (studio) this.envMap = studio;
   }
   copy(src) { super.copy(src); this.glow.value = src.glow?.value ?? 1; if (src.def) this.def.value.copy(src.def.value); this.tilt.value = src.tilt?.value ?? 0; return this; }
@@ -64,7 +66,7 @@ export const darkMetal = metalMat('#6b7478', 0.38);
 export const chromeMat = metalMat('#f4f7f7', 0.08);
 /** 透明玻璃：低不透明度 + 强高光，不用 transmission（手机扛不住）。边缘按菲涅耳变实，高光不被透明度冲淡 */
 const glass = (o) => {
-  const m = share(new THREE.MeshStandardMaterial({ roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, ...o })); studioUsers.add(m); m.envMapIntensity = 1;
+  const m = share(new THREE.MeshStandardMaterial({ roughness: 0.04, metalness: 0, transparent: true, depthWrite: false, ...o })); enlist(m); m.envMapIntensity = 1;
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
       { float gf = pow(1. - abs(dot(normal, geometryViewDir)), 3.); vec3 gs = totalSpecular * (1. + gf);
@@ -98,7 +100,7 @@ export function textTex(w, h, draw, opt) {
   if (document.fonts?.load) {
     const f = '40px "ZCOOL QingKe HuangYou"', s = L('快搬公司金库', 'QUICK MOVERS'); // 中文字体是切成很多小块按字来取的，车身和招牌最常用的这几个字先要
     // 样式表还没到时 check() 会误报 true，所以两个条件都要看
-    if (!(fontState.css && document.fonts.check(f, s))) fontCss.then((ok) => ok && document.fonts.load(f, s).then((r) => { if (r.length) t.redraw(); })).catch(() => {});
+    if (!(fontState.css && document.fonts.check(f, s))) t.ready = fontCss.then((ok) => ok && document.fonts.load(f, s).then((r) => { if (r.length) t.redraw?.(); })).catch(() => {});
   }
   return t;
 }
@@ -118,7 +120,7 @@ const texMats = new Map();
 export function texMat(key, make, { rough = 0.65, transparent = false, emissive = 0, side = THREE.FrontSide, polygonOffset = false } = {}) {
   let m = texMats.get(key);
   if (!m) {
-    const map = share(make());
+    const map = share(make()); Promise.resolve(map.ready).then(() => { map.redraw = map.ready = null; }); // 画法用完就放手：它是在某个场景里写的小函数，这份材质一直留着的话，会顺着它把那一单的整个银行都拽在内存里
     m = share(new THREE.MeshStandardMaterial({ map, roughness: rough, transparent, side }));
     if (transparent) { m.alphaTest = 0.02; m.depthWrite = false; }
     if (emissive) { m.emissive.set('#fff'); m.emissiveMap = map; m.emissiveIntensity = emissive; }

@@ -21,5 +21,5 @@ export async function show(n, at = null) {
 /** 灯会放完停在最后那屏字上；secs 给了就只放到第几秒 */
 export async function outro(secs = 0) {
   const { dress } = await import('./street.js'), { default: lanterns } = await import('../../src/street/show/lanterns.js'), off = await dress((d) => { ended(10)(d); delete d.seen['lamp:all']; d.look.hood = 'red'; return d; }), V = globalThis.__vr, S = V.cur;
-  S.close(true); S.home = null; S.paid = true; S.to = {}; S._mode('home'); S._lock(); S.runner.push(lanterns(S)); const run = async (t) => { for (let i = 0; i < t * 30; i++) { V.step(1 / 30); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } }; if (secs) await run(secs); else { await run(.4); S.runner.skip(); await run(3); } return () => { S.runner.skipAll(); off(); };
+  S.close(true); S.home = null; S.paid = true; S.to = {}; S._mode('home'); S._lock(); S.runner.push(lanterns(S)); const run = async (t) => { for (let i = 0; i < t * 30; i++) { V.step(1 / 30); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } }; if (secs) await run(secs); else { await run(.4); for (let i = 0; i < 40 && !document.querySelector('.lp-end'); i++) { if (S.runner.id === 'lanterns') S.runner.skip(); await run(.2); await new Promise((r) => setTimeout(r, 25)); } /* 头一回开，灯会要现装东西，还没开演就按跳过不算数 */ await run(1); } return () => { S.runner.skipAll(); off(); };
 }

@@ -70,13 +70,18 @@ export class People {
   // ---------------------------------------------------------------- 演出
   /** 听见外面的动静：抬头往门口看 */
   hear() { this.heard = true; }
-  /** 门炸开。slapIn / cutIn：几秒后报警钮要被拍下 / 镜头切到柜员 */
-  bang(slapIn, cutIn, fast = false) {
-    this.mt = 0; this.mark.visible = true; const f = this.S.grid.front;
+  /** 门外咚的一声、门没开：各忙各的人原地一哆嗦 */
+  jolt() { this.heard = true; for (const p of this.list) if (p.st === 'calm') p.jt = 0.3 + (p.i % 3) * 0.05; }
+  /**
+   * 门炸开。slapIn / cutIn：几秒后报警钮要被拍下 / 镜头切到柜员
+   * o（只有全套演出给）：busy 这位还在填单子，镜头切走以后才反应过来 · cover 这位抱过一盆绿植躲在后头抖 · tries [[第几秒, 往哪边 ±1]…] 手抖，先拍错几样，离按钮 side × reach 米
+   */
+  bang(slapIn, cutIn, fast = false, o = {}) {
+    this.mt = 0; this.mark.visible = true; const f = this.S.grid.front, hits = [...(o.tries || []), [slapIn, 0]], first = hits[0][0]; this.hits = hits; this.reach = o.reach || 0; this.free = cutIn + 0.25;
     for (const p of this.list) {
       p.st = 'startle'; p.t = 0; p.del = 0.03 + p.i * 0.055; p.hold = (fast ? 0.35 : 0.72) + (p.i % 3) * 0.2; p.dyaw = Math.atan2(f.x - p.x, f.z - p.z); p.s.look = 0;
-      if (p === this.slapper) { p.hold = Math.min(0.42, slapIn * 0.3); p.slapAt = slapIn; p.run = p.toOp; p.goal = 'op'; p.spd = Math.max(2.6, p.toOp.L / Math.max(0.25, slapIn - p.hold - p.del - 0.42)); } else { p.run = p.away; p.goal = 'hide'; p.spd = 3.6 + (p.i % 3) * 0.5; if (p.stay) p.hold = Math.max(p.hold, cutIn - p.del); }
-      if (p.item) this._toss(p);
+      if (p === this.slapper) { p.hold = Math.min(0.42, first * 0.3); p.hi = 0; p.run = p.toOp; p.goal = 'op'; p.spd = Math.max(2.6, p.toOp.L / Math.max(0.25, first - p.hold - p.del - 0.42)); } else { p.run = p.away; p.goal = 'hide'; p.spd = 3.6 + (p.i % 3) * 0.5; if (p.stay) p.hold = Math.max(p.hold, cutIn - p.del); }
+      if (p === o.busy) { p.st = 'busy'; continue; } if (p === o.cover) p.cover = true; if (p.item) this._toss(p);
     }
     this.clock = 0; this.S.audio.play('gasp', { vol: 0.9 });
   }
@@ -91,7 +96,7 @@ export class People {
   _rest(o) { const m = o.m; m.position.y = o.flat ? 0.03 : 0.13; if (o.flat) m.rotation.set(-Math.PI / 2, 0.5, 0, 'YXZ'); else m.rotation.set(0, 0.7, 1.35, 'YXZ'); }
   /** 直接到"之后"的样子：各就各位蹲好（跳过、调试） */
   settle() {
-    for (const p of this.list) { p.x = p.hx; p.z = p.hz; p.y = 0; p.yaw = p.hyaw; p.st = 'hide'; p.t = p.ph; p.s.look = 0; this._place(p); if (p.item?.on) { const o = p.item; p.x = p.x0; p.z = p.z0; this._place(p); p.ch.root.updateMatrixWorld(true); o.on = false; this.root.attach(o.m); p.x = p.hx; p.z = p.hz; this._place(p); this._rest(o); } }
+    for (const p of this.list) { p.cover = false; p.jt = 0; p.x = p.hx; p.z = p.hz; p.y = 0; p.yaw = p.hyaw; p.st = 'hide'; p.t = p.ph; p.s.look = 0; this._place(p); if (p.item?.on) { const o = p.item; p.x = p.x0; p.z = p.z0; this._place(p); p.ch.root.updateMatrixWorld(true); o.on = false; this.root.attach(o.m); p.x = p.hx; p.z = p.hz; this._place(p); this._rest(o); } }
     for (const o of this.air) this._rest(o); this.air.length = 0; this.mark.visible = false; if (!this.lit) this.press();
   }
   /** 安保冲进来：众人松一口气，欢呼一阵再蹲回去 */
@@ -104,20 +109,22 @@ export class People {
     p.yaw = dampAngle(p.yaw, p.wyaw ?? p.yaw, 16, dt); return p.seg >= R.length;
   }
   _calm(p, s) {
-    const f = this.S.grid.front, k = p.own; s.speed = 0; s.rate = 13; s.scared = false; s.look = this.heard ? wrapAngle(Math.atan2(f.x - p.x, f.z - p.z) - p.yaw) : 0;
+    const f = this.S.grid.front, k = p.own; s.speed = 0; if (p.jt > 0) { p.jt -= this.dt; const u = clamp(p.jt / 0.3, 0, 1); p.y = Math.max(0, 4 * 0.16 * u * (1 - u)); s.pose = P.startle; s.rate = 34; s.look = 0; return; } p.y = 0; s.rate = 13; s.scared = false; s.look = this.heard ? wrapAngle(Math.atan2(f.x - p.x, f.z - p.z) - p.yaw) : 0;
     if (p.kind === 'reader') s.pose = P.read; else if (p.item) s.pose = P.bag; else if (p.role === 'teller') { // 啪、啪地盖章
       const u = (this.t * 1.35 + p.ph) % 1, a = u < 0.55 ? Math.sin((u / 0.55) * Math.PI) : 0; k.R[0] = 0.85 + a * 0.95; k.R[2] = 0.75 + a * 0.6; s.pose = k; s.rate = 34; if (u < p.sd && this.S.phase === 'intro') { this.S.audio.play('stamp', { vol: 0.5 }); } p.sd = u;
     } else if (p.role === 'clerk') { k.L[0] = 1.1 + Math.sin(this.t * 6 + p.ph) * 0.12; k.R[0] = 1.1 - Math.sin(this.t * 6 + p.ph) * 0.12; s.pose = k; s.rate = 24; } else s.pose = null;
   }
   update(dt) {
-    const S = this.S, A = S.player, play = S.phase !== 'intro'; this.t += dt; this.say -= dt; if (this.air.length) this._fly(dt); if (this.mark.visible) this._marks(dt); if (this.lit) this._lamp(dt); if (this.clock !== undefined) this.clock += dt;
+    const S = this.S, A = S.player, play = S.phase !== 'intro'; this.t += dt; this.dt = dt; this.say -= dt; if (this.air.length) this._fly(dt); if (this.mark.visible) this._marks(dt); if (this.lit) this._lamp(dt); if (this.clock !== undefined) this.clock += dt;
     for (const p of this.list) {
       const s = p.s; p.t += dt; if (play && (Math.abs(p.x - S.cam.t.x) > 17 || Math.abs(p.z - S.cam.t.z) > 15) && p.st === 'hide') { p.ch.root.visible = false; continue; } p.ch.root.visible = true;
       switch (p.st) {
         case 'calm': this._calm(p, s); break;
-        case 'startle': { const u = p.t - p.del; if (u < 0) { s.rate = 13; break; } s.scared = true; s.look = 0; s.rate = 30; s.speed = 0; p.yaw = dampAngle(p.yaw, p.dyaw, 14, dt); p.y = u < 0.36 ? 4 * 0.42 * (u / 0.36) * (1 - u / 0.36) : 0; s.pose = u < 0.3 ? P.startle : P.hands; if (u > p.hold) { p.st = 'run'; p.seg = 1; p.y = 0; } break; }
+        case 'startle': { const u = p.t - p.del; if (u < 0) { s.rate = 13; break; } s.scared = true; s.look = 0; s.rate = 30; s.speed = 0; p.yaw = dampAngle(p.yaw, p.dyaw, 14, dt); p.y = u < 0.36 ? 4 * 0.42 * (u / 0.36) * (1 - u / 0.36) : 0; s.pose = u < 0.3 ? P.startle : P.hands; if (u > (p.cover ? 0.5 : p.hold)) { p.st = p.cover ? 'cover' : 'run'; p.seg = 1; p.y = 0; } break; }
+        case 'busy': { const u = this.clock; s.speed = 0; s.scared = false; s.look = 0; s.rate = 20; p.y = 0; const k = p.own; k.L[0] = 1.15; k.L[2] = 1.1; k.R[0] = u > 0.9 && u < 1.7 ? 2.7 : 1.25 + Math.sin(this.t * 23) * 0.09; k.R[2] = u > 0.9 && u < 1.7 ? 0.2 : 1.0 + Math.sin(this.t * 17) * 0.16; k.headX = 0.3; s.pose = k; if (u > this.free) { p.st = 'startle'; p.t = 0; p.del = 0; p.hold = 0.55; k.R[2] = 0.8; k.headX = 0.16; if (p.item) this._toss(p); S.audio.play('gasp', { vol: 0.5, rate: 1.3 }); } break; } // 一根手指：等一下，写完这栏
+        case 'cover': { s.speed = 0; s.scared = true; s.look = 0; s.rate = 9; p.y = 0; s.pose = P.cower; p.yaw = dampAngle(p.yaw, p.dyaw, 14, dt); if (this.clock > this.free) { p.cover = false; p.st = 'run'; p.seg = 1; } break; }
         case 'run': p.y = 0; s.pose = P.flee; s.rate = 16; s.speed = p.spd; if (this._walk(p, dt)) { p.st = p.goal; p.t = 0; } break;
-        case 'op': { s.speed = 0; p.yaw = dampAngle(p.yaw, this.opYaw, 18, dt); const u = p.slapAt - this.clock; s.pose = u > 0.03 ? P.wind : P.slap; s.rate = u > 0.03 ? 22 : 60; p.y = leap(u); if (u < -0.75) { p.st = 'run'; p.run = p.toHide; p.goal = 'hide'; p.seg = 1; p.spd = 3.4; } break; }
+        case 'op': { s.speed = 0; p.yaw = dampAngle(p.yaw, this.opYaw, 18, dt); const H = this.hits; while (p.hi < H.length - 1 && this.clock > H[p.hi][0] + 0.17) p.hi++; const [at, side] = H[p.hi], u = at - this.clock, w = side * this.reach, k = 1 - Math.exp(-15 * dt); if (H.length > 1) { p.x += (this.op.x + Math.cos(this.yaw) * w - p.x) * k; p.z += (this.op.z - Math.sin(this.yaw) * w - p.z) * k; } s.pose = u > 0.03 ? P.wind : P.slap; s.rate = u > 0.03 ? 22 : 60; p.y = leap(u); if (u < -0.75 && p.hi === H.length - 1) { p.st = 'run'; p.run = p.toHide; p.goal = 'hide'; p.seg = 1; p.spd = 3.4; } break; }
         case 'cheer': p.hop = 0; p.y = Math.max(0, p.y - dt * 2.4); if (p.t < 0) break; /* 正跳到一半安保就到了：先落地 */ s.pose = null; s.scared = false; s.action = 'cheer'; s.speed = 0; p.yaw = dampAngle(p.yaw, 0, 8, dt); if (p.t > 2.4) { s.action = 'none'; p.st = Math.hypot(p.x - p.hx, p.z - p.hz) < 0.9 ? 'hide' : 'run'; p.t = 0; } break;
         case 'hide': this._hide(p, s, dt, A); break;
         default:

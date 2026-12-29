@@ -11,6 +11,7 @@
 .pt-sheet.lit .pt-goods li:not(.hit) { opacity: .42; } .pt-goods li.hit { background: #ffdf82; box-shadow: 0 0 0 1.5px #e39a26; } .pt-goods li.out, .pt-sheet.lit .pt-goods li.out { opacity: .45; text-decoration: line-through; }
 .pt-k { display: none; align-items: center; justify-content: center; gap: 5px; margin: 4px 0 0; font-size: 12px; font-weight: 700; color: #83592f; } .pt-k .pt-w:not(:first-child) { margin-left: 9px; } .pt-sheet.full .pt-k { display: flex; }
 .pt-clues li { display: flex; align-items: center; gap: 7px; font-weight: 700; } .pt-clues li > .ic { width: 18px; height: 18px; margin-left: auto; color: #3f8f4e; } .pt-g { width: 33px; height: 22px; flex: none; } .pt-g svg { display: block; width: 100%; height: 100%; } .pt-g .y { fill: #2f9a4a; } .pt-g .n { fill: rgba(90, 50, 20, .2); } .pt-g .l { fill: #d8741a; }
+.pt-tip { display: none; margin: 5px 0 0; padding: 3px 6px 4px; border-radius: 5px; background: #d93a1c; color: #fff8e6; font-weight: 700; text-align: center; } /* 第一晚、小手机才用：见下面矮竖屏那块 */
 .pt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 7px 16px; border-radius: 20px; background: var(--lac); box-shadow: inset 0 0 0 1.5px rgba(255, 210, 110, .55), var(--sh-hud); color: #fff3d6; font-weight: 700; } .pt-bar[hidden] { display: none; } .pt-bar span { display: inline-flex; align-items: center; gap: 6px; } .pt-bar .tc, .hh.tch .pt-bar .mv { display: none; } .hh.tch .pt-bar .tc { display: inline-flex; } .pt-bar .go { color: #ffd35a; } .pt-bar em { font-style: normal; opacity: .85; }
 /* 手机：展开时排成两栏的扁条，别挡着人和箱子。敲箱时只要对轻重，线索先收着；到牌子跟前、选箱、点开的时候（.clue）才全摆出来 */
 @media (max-width: 560px) and (orientation: portrait) {
@@ -22,15 +23,24 @@
 }
 @media (max-width: 360px) and (orientation: portrait) {
   .pt-sheet.full, .pt-sheet.full:lang(en) { grid-template-columns: 112px 1fr; column-gap: 6px; font-size: 11.5px; } .pt-sheet .pt-pw small, .pt-sheet.sel .pt-k { display: none; } .full .pt-goods { grid-template-columns: auto auto; gap: 2px 3px; padding-left: 5px; } .full .pt-goods li { gap: 3px; padding: 2px; } .full .pt-goods .pt-w { width: 13px; } .full .pt-goods b { font-size: 13px; } .pt-goods li span:nth-child(2):lang(zh) { white-space: nowrap; }
-  .full .pt-k .pt-w:not(:first-child) { margin-left: 4px; } .pt-sheet.sel .pt-b { height: 28px; } .pt-bar { padding: 5px 14px; font-size: 14px; } #ui:has(.hh.tch.tch .pt-sheet) .toasts { bottom: calc(262px + var(--sb)); } #ui:has(.hh.tch.tch .pt-bar:not([hidden])) .toasts.toasts { bottom: calc(176px + var(--sb)); } #ui:has(.pt-sheet.full) .hh-tut:lang(en) { translate: 0 34px; }
+  .full .pt-k .pt-w:not(:first-child) { margin-left: 4px; } .pt-sheet.sel .pt-b { height: 28px; } .pt-bar { padding: 5px 14px; font-size: 14px; } #ui:has(.hh.tch.tch .pt-sheet) .toasts { bottom: calc(262px + var(--sb)); } #ui:has(.hh.tch.tch .pt-bar:not([hidden])) .toasts.toasts { bottom: calc(176px + var(--sb)); }
   .pt-hd > b:lang(en) { font-size: 12px; letter-spacing: 0; } .pt-hd .ic:lang(en) { display: none; } .full .pt-k:lang(en) { gap: 3px; font-size: 11px; } .full .pt-goods:lang(en) { grid-template-columns: 1.12fr 1fr; }
+}
+/* 小竖屏（SE、360×640）：舱单连线索一摊开，底下就没地方摆教学卡了。那句话先写进舱单里，卡让开；走开再回来 */
+@media (max-width: 374px) and (max-height: 700px) and (orientation: portrait) {
+  #ui:has(.pt-sheet.full.clue) .hh-tut { visibility: hidden; } #ui:has(.hh-tut:not([hidden])) .pt-sheet.full.clue:not(.sel) .pt-tip { display: block; grid-column: 1 / -1; }
+  #ui:has(.hh-tut:not([hidden])) .pt-sheet.full.clue:not(.sel) .pt-tip:lang(en) { grid-area: map; align-self: end; margin: 0; padding: 1px 3px 2px; font-size: 11px; line-height: 1.1; text-wrap: balance; } /* 英文货名折两行，小地图底下正好空着一块 */
+}
+@media (max-width: 560px) and (max-height: 600px) and (orientation: portrait) { /* 贴着箱子敲的时候：英文的舱单高一截，教学卡往下接在它底下，背包那块先收起 */
+  #ui:has(.hh-tut:not([hidden])):has(.pt-sheet.full:lang(en)) .hh-stat { visibility: hidden; } #ui:has(.pt-sheet.full) .hh-tut:lang(en) { translate: 0 34px; }
 }
 @media (max-height: 480px) {
   .pt-sheet { width: 172px; padding: 5px 7px; font-size: 12.5px; line-height: 1.15; } .pt-sheet .pt-clues, .pt-sheet .pt-pw small { display: none; } .pt-map { gap: 3px; } .pt-map small { font-size: 11px; } .pt-b { height: 23px; padding: 0 4px; } .pt-b b { font-size: 15px; } .pt-hd { margin-bottom: 3px; } .pt-hd > b { font-size: 16px; white-space: nowrap; } .pt-hd > b:lang(en) { font-size: 13px; }
-  .hh-slot.tr:has(.pt-sheet) { max-width: 440px; } .pt-sheet.full { display: grid; width: 352px; grid-template: 'hd goods' auto 'map goods' auto 'map key' 1fr / 132px 1fr; column-gap: 9px; } .pt-sheet.full.clue { grid-template: 'hd goods' auto 'map goods' auto 'map clue' 1fr 'key clue' auto / 132px 1fr; }
+  .hh-slot.tr:has(.pt-sheet) { max-width: 440px; } .pt-sheet.full { display: grid; width: 352px; grid-template: 'hd goods' auto 'map goods' auto 'key key' auto / 132px 1fr; column-gap: 9px; } .pt-sheet.full:not(.clue) .pt-k, .pt-sheet.full .pt-k:lang(en) { justify-content: flex-start; } .pt-sheet.full.clue { grid-template: 'hd goods' auto 'map goods' auto 'map clue' 1fr 'key clue' auto / 132px 1fr; }
   .full .pt-hd { grid-area: hd; } .full .pt-map { grid-area: map; align-self: start; } .full .pt-goods { grid-area: goods; margin: 0; padding: 0; border: 0; gap: 1px 6px; } .full .pt-goods li { padding-block: 0; } .full .pt-k { grid-area: key; align-self: start; margin: 1px 0 0; gap: 3px; font-size: 11px; } .full .pt-clues { grid-area: clue; } .pt-sheet.full.clue .pt-clues { display: grid; margin-top: 3px; padding-top: 3px; gap: 1px; font-size: 12px; } .full .pt-clues li { gap: 5px; } .pt-sheet.sel .pt-b { height: 30px; } .pt-g { width: 25px; height: 17px; }
-  .hh.tch .pt-sheet.clue:not(.sel) { margin-right: 86px; } .pt-sheet.full.clue:lang(en) { grid-template: 'hd goods' auto 'map goods' auto 'map key' auto 'map clue' 1fr / 124px 1fr; } .full .pt-goods:lang(en) { grid-template-columns: 1.24fr 1fr; } .full .pt-goods:lang(en) li { gap: 4px; } .hh.tch .pt-bar span:not(.tc) { display: none; } .pt-bar { flex-wrap: nowrap; white-space: nowrap; padding: 5px 14px; }
-} /* 横着拿：右下是大按钮，牌子跟前那张往左让开“闪光” */
+  .hh.tch .pt-sheet:is(.clue, :not(.full)):not(.sel) { margin-right: 86px; } .pt-sheet.full.clue:lang(en) { grid-template: 'hd goods' auto 'map goods' auto 'key key' auto 'clue clue' auto / 124px 1fr; } .pt-sheet.sel .pt-b:lang(en) { height: 26px; } .full .pt-goods:lang(en) { grid-template-columns: 1.24fr 1fr; } .full .pt-goods:lang(en) li { gap: 4px; } .hh.tch .pt-bar span:not(.tc) { display: none; } .pt-bar { flex-wrap: nowrap; white-space: nowrap; padding: 5px 14px; }
+} /* 横着拿：右下是大按钮，舱单往左让开“闪光”，图例才看得全。窄的（667 宽）展开不带线索时不挪，不然压到教学卡：图例排在左边，也露得出来 */
+@media (max-height: 480px) and (min-width: 740px) { .hh.tch .pt-sheet:not(.sel) { margin-right: 86px; } }
 @media (min-width: 1500px) and (min-height: 860px) { .pt-sheet { width: 276px; font-size: 16px; } .pt-b { height: 34px; } .pt-hd > b { font-size: 22px; } .hh-slot.tr:has(.pt-sheet) { max-width: 320px; } }
 /* 有提示票冒出来的时候，操作提示往上让一格 */
 .pt-bar { transition: transform .18s; } @media (min-height: 481px) and (min-width: 561px) { #ui:has(.toast) .pt-bar { transform: translateY(-56px); } }

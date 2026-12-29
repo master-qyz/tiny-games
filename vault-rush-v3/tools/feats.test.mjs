@@ -55,3 +55,6 @@ test('收集、修街、灯会、结局', () => {
   has('home', false); cameHome(d); assert.ok(earn(d).includes('home'));
 });
 test('结局、灯会这几条在平台上先藏着，别把故事说破', () => assert.deepEqual(FEATS.filter((x) => x.hide).map((x) => x.id), ['gulp', 'home', 'lanterns']));
+test('给平台后台的那张清单：条数、次序和游戏里一样，中英都有，名字不超过平台的长度', async () => {
+  const { feats: list } = await import('../desktop/steam/feats.mjs'), L = list(); assert.deepEqual(L.map((x) => x.id), FEAT_IDS); for (const x of L) { assert.match(x.id, /^[a-z]+$/); assert.ok(x.zh.every((s) => /[\u4e00-\u9fff]/.test(s)) && x.en.every((s) => s && !/[\u4e00-\u9fff]/.test(s)), x.id); assert.ok(x.en[0].length <= 40 && x.en[1].length <= 110, x.id); }
+});

@@ -16,6 +16,9 @@
   W('texStorage2D', function (o, a) { let b = 0; for (let i = 0; i < a[1]; i++) b += Math.max(1, a[3] >> i) * Math.max(1, a[4] >> i) * bpp(a[2]); add(a[0], b * (a[0] === 0x8513 ? 6 : 1), 'st', a[3], a[4]); return o.apply(this, a); });
   W('texImage2D', function (o, a) { if (a.length >= 9) add(a[0], a[3] * a[4] * bpp(a[2]), a[0] + '/' + a[1], a[3], a[4]); else { const s = a[5]; add(a[0], (s?.width || 0) * (s?.height || 0) * bpp(a[2]), a[0] + '/' + a[1], s?.width || 0, s?.height || 0); } return o.apply(this, a); });
   for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) W(n, function (o, a) { G.draws++; return o.apply(this, a); });
+  // 还活着的画布一共多大：贴图释放了，画布可能还被谁拽着（真出过：材质名单只进不出，每打一单多占十几兆）。先回收再数才准
+  const cvs = [], ce = Document.prototype.createElement; Document.prototype.createElement = function (n, ...a) { const e = ce.call(this, n, ...a); if (String(n).toLowerCase() === 'canvas') cvs.push(new WeakRef(e)); return e; };
+  globalThis.__cvMB = () => { let b = 0; for (let i = cvs.length; i--;) { const c = cvs[i].deref(); if (c) b += c.width * c.height * 4; else cvs.splice(i, 1); } return +(b / 1048576).toFixed(1); };
   // 稳定引用计数（着色器编译也要）
   globalThis.__memo = () => { const E = __vr.engine, i = E.renderer.info; return { geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, fb: G.fb, glTex: G.tex, texMB: +(G.texB / 1048576).toFixed(1), rbMB: +(G.rbB / 1048576).toFixed(1), link: G.link }; };
   globalThis.__frame = (n = 5) => { const E = __vr.engine, r = E.renderer, gl = r.getContext(), S = __vr.cur, px = new Uint8Array(4), ts = []; r.info.autoReset = false; let c = 0, t = 0, d = 0;

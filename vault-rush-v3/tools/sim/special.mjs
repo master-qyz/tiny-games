@@ -17,13 +17,14 @@ export function one(s, stop, push, rnd) {
   for (; k < stop && wrong < DOLL.err; k++) { for (let c = 0; c < DOLL.locks[k] && wrong < DOLL.err; c++) { t += B; while (wrong < DOLL.err && rnd() < s) { wrong++; t += B; } } if (wrong < DOLL.err) { g += DOLL.pay[k]; t += DOLL.open; } }
   const wake = wrong >= DOLL.err, done = wake ? k - 1 : k; if (!wake && push) g += (all - DOLL.pay.slice(0, k).reduce((a, b) => a + b, 0)) * DOLL.push; return { g, wake, t, k: done };
 }
-// —— 印钞机：每 6 秒快一倍，卡了以后喘着气印、钱只值三成
+// —— 印钞机：每 6 秒快一倍，按停多吐一摞（前两卷都停准了，最后一卷吐几倍），卡了以后喘着气印、钱只值三成。一块砖按 20 格车的价折成几口
 const rate = (t) => Math.min(PRESS.cap, PRESS.base * 2 ** Math.floor(t / PRESS.every)), made = (t, cap = 99) => { let s = 0; for (let i = 0; i < t * 10; i++) s += Math.min(cap, rate(i / 10)) / 10; return s; };
+const BITE = 1120, drum = (t, w) => PRESS.drum[t >= w.shrill ? 3 : t >= w.smoke ? 2 : t >= w.shake ? 1 : 0] * PRESS.brick;
 /** 一晚三卷。when(第几卷, 预告) 说第几秒去按停 → { v 几口, jam 卡过没有 } */
 export function presses(when, rnd) {
-  const u = ([a, b]) => a + (b - a) * rnd(); let v = 0, jam = false;
-  for (let r = 0; r < PRESS.rolls; r++) { if (jam) { v += made(PRESS.roll, PRESS.limp) * PRESS.junk; continue; } const J = u(PRESS.jam), stop = when(r, { shake: J - u(PRESS.lead.shake), smoke: J - u(PRESS.lead.smoke), shrill: J - u(PRESS.lead.shrill) }); if (stop < J) v += made(stop); else { v += made(J) + Math.max(0, PRESS.roll - J) * PRESS.limp * PRESS.junk; jam = true; } }
-  return { v: v / PRESS.brick, jam };
+  const u = ([a, b]) => a + (b - a) * rnd(); let v = 0, jam = false, clean = 0;
+  for (let r = 0; r < PRESS.rolls; r++) { if (jam) { v += made(PRESS.roll, PRESS.limp) * PRESS.junk; continue; } const J = u(PRESS.jam), w = { shake: J - u(PRESS.lead.shake), smoke: J - u(PRESS.lead.smoke), shrill: J - u(PRESS.lead.shrill) }, stop = when(r, w); if (stop < J) { const n = drum(stop, w); v += made(stop) + n * (r === PRESS.rolls - 1 && clean === r ? PRESS.last : 1); if (n) clean++; } else { v += made(J) + Math.max(0, PRESS.roll - J) * PRESS.limp * PRESS.junk; jam = true; } }
+  return { v: (v / PRESS.brick) * (PRESS.price[0] / BITE), jam };
 }
 // —— 吊车：吊三只。看线索 use、敲几箱 knock；从剩下的可能里挑平均最值钱的三只
 export function lifts({ use, knock }, first, rng) {

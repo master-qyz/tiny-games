@@ -2,7 +2,7 @@
 // 正吸着、四捆钞票在半空、脚边散着一地真空砖。减 kit.none 就是它多花的，上限同别的道具：一单多 14 次绘制、4.5 万三角（高画质）。
 const peak = async ({ kit }) => {
   const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.debug.start({ place: 'central', tier: 1, ch: 7, gear: 'max', kit, plan: { cells: 5 }, seed: 5 }); V.fast(4); const S = V.cur, P = S.player, X = S.grid.X(7), Z = S.grid.Z(10), M = S.mods.list.find((m) => m.id === 'kit/vacuum');
-  S.time = .05; V.fast(20, () => { P.inv = 1; P.hearts = 99; }); P.pos.x = X; P.pos.z = Z; P.busy = null; P.held = null; M.x = X + .7; M.z = Z + .3; M.lesson = false; M._shut();
+  S.time = .05; V.fast(20, () => { P.inv = 1; P.hearts = 99; }); P.pos.x = X; P.pos.z = Z; P.busy = null; P.held = null; M.x = X + .7; M.z = Z + .3; M.teach.shut();
   for (let i = 0; i < 16; i++) { const it = S.take.make('cash', { kind: 'vacuum', x: X, z: Z, how: 'vacuum' }, 'me'), a = i * 2.4, r = .7 + (i % 5) * .25; it.n = 2; it.m.vac = true; S.items.drop(it, X + Math.cos(a) * r, .1, Z + Math.sin(a) * r, 0, 0, 0, { h: S.items.make('cash', it), hold: 60, spin: 0 }); }
   P.inv = 9; V.fast(.3); P.pos.x = X; P.pos.z = Z; for (let i = 0; i < 40; i++) S.cam.update(1 / 30); for (let i = 0; i < 4; i++) M._fly(S.items.make('cash', S.take.make('cash', { kind: 'vacuum', x: X, z: Z, how: 'vacuum' }, 'me')), P.pos.clone().set(X + 1.1, 1.1, Z - .6), 0, i * .05); M.on = .32; M.lump = .5; V.step(1 / 60); P.ch.root.visible = true;
 };

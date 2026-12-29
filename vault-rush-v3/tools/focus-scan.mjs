@@ -7,9 +7,10 @@ const walk = async ({ modal, max }) => {
   const F = (await import('/src/core/focus.js')).focus, nm = (n) => (n.rect ? '◇' + (n.label || n.id) : (n.getAttribute('aria-label') || n.textContent || n.className || n.tagName).trim().replace(/\s+/g, ' ').slice(0, 18)), V = __vr;
   if (!F.top()) return { n: 0, far: 0, bad: ['这一页没有登记 focus.scope'] }; if (!F.cur()) F.move('down');
   const L = F.list(), first = F.cur() || L[0], bad = [], key = (n) => (n.rect ? L.find((m) => m.rect && m.id === n.id) || n : n); if (!L.length || !first) return { n: 0, far: 0, bad: ['没有能停的地方'] };
-  const seen = new Map([[key(first), 0]]), from = new Map(), q = [key(first)];
-  while (q.length) { const n = q.shift(); for (const d of ['up', 'down', 'left', 'right']) { if (n.type === 'range' && (d === 'left' || d === 'right')) continue; F.set(n); const m = F.pick(n, d); if (!m) continue; const k = key(m); (from.get(k) || from.set(k, new Set()).get(k)).add(n); if (!seen.has(k)) { seen.set(k, seen.get(n) + 1); q.push(k); } } }
-  const miss = L.filter((n) => !seen.has(n)); if (miss.length) bad.push('走不到：' + miss.slice(0, 6).map(nm).join('、'));
+  const seen = new Map([[key(first), 0]]), from = new Map(), q = [key(first)], dead = new Set();
+  while (q.length) { const n = q.shift(); for (const d of ['up', 'down', 'left', 'right']) { if (n.type === 'range' && (d === 'left' || d === 'right')) continue; F.set(n); if (!n.rect && n.isConnected && F.cur() !== n) { dead.add(n); break; } const m = F.pick(n, d); if (!m) continue; const k = key(m); (from.get(k) || from.set(k, new Set()).get(k)).add(n); if (!seen.has(k)) { seen.set(k, seen.get(n) + 1); q.push(k); } } }
+  if (dead.size) bad.push('停不住，按到它前面就走不动了：' + [...dead].slice(0, 6).map(nm).join('、')); // 灰着的按钮浏览器不让它拿焦点
+  const miss = L.filter((n) => !seen.has(n) && (n.rect || n.isConnected)); /* 焦点一到就重画的页面，旧按钮已经不在了，换上来的那个自己会走到 */ if (miss.length) bad.push('走不到：' + miss.slice(0, 6).map(nm).join('、'));
   const back = new Set([key(first)]), b = [key(first)]; while (b.length) for (const p of from.get(b.shift()) || []) if (!back.has(p)) { back.add(p); b.push(p); } const lost = [...seen.keys()].filter((n) => !back.has(n)); if (lost.length) bad.push('回不来：' + lost.slice(0, 6).map(nm).join('、'));
   const far = Math.max(...seen.values()); if (far > max) bad.push(`最远要按 ${far} 下：` + nm([...seen].find(([, v]) => v === far)[0]));
   if (modal) { const n0 = V.ui.stack.length, s0 = F.top(); for (let i = 0; i < 12 && F.top() === s0; i++) if (!F.back()) break; if (V.ui.stack.length >= n0 && F.top() === s0) bad.push('按 B 退不出去'); }

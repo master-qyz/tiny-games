@@ -1,10 +1,11 @@
 // 冒烟：真的把桌面版打开、存、读、关一遍。要有 playwright；Linux 上没有屏幕就自己开一块虚拟的（xvfb-run）。
 //   node smoke.cjs            跑 out/ 里打好的 Linux 包，从 Steam 启动项那个脚本进去
 //   node smoke.cjs --dev      跑 app/（没打包，直接套 Electron），改壳的时候用
+//   node smoke.cjs --ending   只跑这一段：拿一份第七章的存档，从第三幕上路开到家、看完回家、关掉；再只拷存档文件到另一台“机器”（另一个目录、英文系统）打开
 //   node smoke.cjs --shots=目录   顺手留几张截图
 // 每一步打一行，有一步没过就退出码 1。用的是临时目录，不碰真存档。
 const { _electron } = require('playwright'), { spawnSync, spawn } = require('node:child_process');
-const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path');
+const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 if (process.platform === 'linux' && !process.env.DISPLAY) { const r = spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', process.execPath, __filename, ...process.argv.slice(2)], { stdio: 'inherit' }); if (r.error) console.error('没有屏幕，也没有 xvfb-run：', r.error.message); process.exit(r.status ?? 1); }
 
@@ -32,6 +33,28 @@ const until = async (f, ms = 8000) => { for (const t = Date.now(); Date.now() - 
   };
   const quit = async (g) => { await g.page.evaluate(() => desktop.quit()).catch(() => {}); return g.end(); };
   const inner = (g) => g.page.evaluate(() => [innerWidth, innerHeight]), pref = (g) => g.page.evaluate(() => JSON.parse(desktop.prefs.getItem('vault-rush-prefs-v3') || '{}').win ?? null);
+
+  // ---------- 玩到结局，存档换一台机器（--ending） ----------
+  const ending = async () => {
+    const at = (f) => path.join(__dirname, '..', f), load = (f) => import(pathToFileURL(at(f)).href), { late } = await load('tools/pages/zero.js'), { fresh } = await load('src/game/fresh.js'), d = late(fresh()); Object.assign(d.story.finale, { act: 3, minis: ['mini1', 'mini2', 'mini3'] }); d.seen.escape = 1; d.rev = 5;
+    fs.mkdirSync(path.dirname(S()), { recursive: true }); fs.writeFileSync(S(), JSON.stringify(d)); const Q = { VR_Q: '?debug&q=low&noloop&norender' }, look = async (g, name) => { if (!arg.shots) return; await g.page.evaluate(() => { const V = __vr; V.step(1 / 60); V.engine.render(V.cur.scene, V.cur.camera, 0.016); }); await shot(g, name); };
+    // 司机是给开发服务器写的模块。包里没有，去掉 import、export 一段一段塞进去
+    const bots = ['core', 'road', 'road3', 'home'].map((n) => `(() => { ${n === 'core' ? '' : 'const register = globalThis.__bots.register;'}\n${fs.readFileSync(at(`tools/bots/${n}.js`), 'utf8').replace(/^(import|export default) .*$/gm, '').replace(/^export /gm, '')}\n})();`).join('\n');
+    let g = await start(Q); check('拷进来的存档读到了：第七章，前两幕过了', await g.page.evaluate(() => { const { d } = __vr.state; return d.story.ch === 7 && d.story.finale.act === 3 && d.cash === 260000; }), `${g.secs} 秒`); await g.page.evaluate(bots);
+    const r = await g.page.evaluate(async () => {
+      const V = __vr, nap = (ms) => new Promise((f) => { setTimeout(f, ms); }), out = { tries: 0, err: [] }, till = async (f, secs = 90) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < secs * 1000) { for (let i = 0; i < 6 && !f() && !V.switching; i++) V.step(1 / 30); await nap(4); } return !!f(); }, road = () => V.name === 'escape' && !V.switching && !!V.cur.van; V.debug.start({ place: 'zero', plan: { act: 3 } });
+      for (; out.tries < 3; out.tries++) { if (!await till(road)) return { ...out, bad: '没上路，停在 ' + V.name }; const E = V.cur, b = __bots.run({ skill: 'normal', road: 'good', seed: 3 + out.tries, max: 240 }); out.err.push(...b.errors); V.finishEscape(E.run); out.paw = E.run.tally?.paw || 0; if (E.run.escaped) break; await till(() => document.querySelector('.zk-page')); document.querySelector('.zk-page [data-focus=go]')?.click(); await till(() => V.cur !== E || V.switching); }
+      if (!await till(() => V.name === 'street' && !V.switching)) return { ...out, bad: '没回到老街' }; const h = await __home.play({ way: 'push', max: 300 }); V.state.flushNow(); return { ...out, secs: h.secs, segs: h.segs, bad: h.bad.join('；'), ended: V.state.d.story.ended, ch: V.state.d.story.ch, cash: V.state.d.cash, mode: V.cur.mode };
+    });
+    check('第三幕开到家，回家那段演完，能随便逛', r.ended && r.ch === 8 && r.mode === 'free' && !r.bad && !r.err.length, r); await look(g, 'ending'); const c = await quit(g); check('关掉以后，文件里记着结局', c === 0 && /"ended":true/.test(read(S())), `退出码 ${c}，${read(S()).length} 字`);
+    const data2 = fs.mkdtempSync(path.join(os.tmpdir(), 'vr-smoke2-')), to = path.join(data2, 'FlatBrokeBandits', 'saves'); fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(path.dirname(S())).filter((x) => x.endsWith('.json'))) fs.copyFileSync(path.join(path.dirname(S()), f), path.join(to, f)); // 云存档只带 *.json
+    g = await start({ ...Q, VR_DATA: data2, LANG: 'en_US.UTF-8' }); const m = await g.page.evaluate(async () => { const V = __vr; document.querySelector('[data-start]')?.click(); for (let i = 0; i < 600 && V.cur.mode !== 'free'; i++) { V.step(1 / 30); await new Promise((f) => { setTimeout(f, 2); }); } const { d } = V.state; return { ended: d.story.ended, cash: d.cash, mode: V.cur.mode, cat: V.cur.town.plinth.kind, lang: document.documentElement.lang }; }); check('换一台机器打开：结局还在，金猫坐在广场上，钱一分不差，界面跟着那台的语言', m.ended && m.cash === r.cash && m.mode === 'free' && m.cat === 'gold' && m.lang === 'en', m); await look(g, 'ending-en'); await quit(g); fs.rmSync(data2, { recursive: true, force: true });
+  };
+  const finish = async () => {
+    const log = read(path.join(DIR, 'crash.log')).split('\n').filter((l) => / main | child /.test(l)); check('壳自己没出错', !log.length, log.slice(0, 3)); check('外网请求 0 个', !net.length, net.slice(0, 5)); check('页面没报错', !errs.length, errs.slice(0, 3));
+    proxy.close(); fs.rmSync(data, { recursive: true, force: true }); console.log(red ? `${n} 步，${red} 步没过` : `${n} 步全过`); process.exit(red ? 1 : 0);
+  };
+  if (arg.ending) { await ending(); return finish(); }
 
   // ---------- 第一次开 ----------
   let g = await start(); check('开到标题', true, `${g.secs} 秒（软件画的，不代表真机）`); await shot(g, 'title-zh');
@@ -76,6 +99,5 @@ const until = async (f, ms = 8000) => { for (const t = Date.now(); Date.now() - 
   await nap(300); g = await start({ SteamDeck: '1', LANG: 'zh_TW.UTF-8', VR_Q: '?debug&q=low' }); check('Steam Deck：全屏、大字号、繁体系统给中文', await g.page.evaluate(() => desktop.deck && document.documentElement.dataset.deck === '' && document.documentElement.lang === 'zh-CN') && await g.win((w) => w.isFullScreen()));
   const went = await Promise.race([g.page.evaluate(async () => { __vr.debug.start({ place: 'corner', first: true }); for (let i = 0; i < 300 && !(__vr.name === 'heist' && !__vr.switching); i++) await new Promise((r) => { setTimeout(r, 200); }); if (__vr.name !== 'heist') return __vr.name; for (let i = 0; i < 5; i++) __vr.fast(1); return __vr.name; }), nap(80000).then(() => '超时')]); check('进银行走五秒', went === 'heist', went); await shot(g, 'heist'); const c3 = await quit(g); check('行动中关掉也能好好退', c3 === 0, `退出码 ${c3}`);
 
-  const log = read(path.join(DIR, 'crash.log')).split('\n').filter((l) => / main | child /.test(l)); check('壳自己没出错', !log.length, log.slice(0, 3)); check('外网请求 0 个', !net.length, net.slice(0, 5)); check('页面没报错', !errs.length, errs.slice(0, 3));
-  proxy.close(); fs.rmSync(data, { recursive: true, force: true }); console.log(red ? `${n} 步，${red} 步没过` : `${n} 步全过`); process.exit(red ? 1 : 0);
+  await finish();
 })().catch((e) => { console.error('跑不下去了：' + (e.stack || e).slice(0, 1500)); process.exit(1); });

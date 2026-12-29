@@ -1,6 +1,7 @@
 // 会动的战利品：飞行动画、散落物、抛掷物。小件用实例池，大件用独立网格。
 import * as THREE from 'three';
 import { LOOT } from '../data/loot.js';
+import { TOSS } from '../data/tune.js';
 import { clamp, lerp } from '../core/util.js';
 import { lootMesh } from '../art/loot.js';
 import { ToyMaterial, toyMat, goldMat, cashMat } from '../art/materials.js';
@@ -13,7 +14,7 @@ export const POOLED = Object.keys(CAP);
 /** 进背包的小件：掉在地上走近就自动捡 */
 export const SMALL = new Set(Object.keys(LOOT).filter((t) => LOOT[t].carry === 'bag'));
 const RAD = { coin: 0.3, gold: 0.18, cash: 0.14 };
-const GRAV = 16, REACH = 1.05, HOP = 0.42;
+const GRAV = 16, REACH = 1.05, HOP = 0.42, SLIM = TOSS.slim; // SLIM：套住了目标的那一抛，墙角、柱子擦边不算撞
 /** 绘制次序：排在玩家剪影(1)之后、本体(2)之前，拿在身前的货才不会被剪影糊成一块 */
 export const FRONT = 1.5;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -95,14 +96,14 @@ export class Items {
       if (L.hop) { const q = L.hop, k = Math.min(1, (q.t += dt / HOP)); L.x = lerp(q.x, q.tx, k); L.z = lerp(q.z, q.tz, k); L.y = Math.sin(k * Math.PI) * 1.5; if (k >= 1) { L.hop = null; L.y = 0; L.rest = true; S.itemBounce?.(L, 3); this._landed(L); } this.place(L.h, L.x, L.y, L.z, L.yaw); continue; }
       const n = Math.ceil((Math.hypot(L.vx, L.vz) * dt) / 0.2) || 1, h = dt / n;
       for (let s = 0; s < n && !L.gone; s++) {
-        L.vy -= GRAV * h; L.x += L.vx * h; L.y += L.vy * h; L.z += L.vz * h;
+        L.vy -= GRAV * h; L.x += L.vx * h; L.y += (L.vy + (L.goal ? 0.5 * GRAV * h : 0)) * h; L.z += L.vz * h; // 套住了目标的：和画出来的那条弧线分毫不差
         if (L.thrown && S.carry.projectile(L, h)) break;
         _v.set(L.x, 0, L.z);
-        if (L.ghost > 0) L.ghost -= h; else if (g.resolve(_v, L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
+        if (L.ghost > 0) L.ghost -= h; else if (g.resolve(_v, L.goal ? SLIM : L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
           const vn = L.vx * g.nx + L.vz * g.nz; if (vn < 0) L.wall = true;
           if (vn < 0) { L.vx -= vn * g.nx * 1.45; L.vz -= vn * g.nz * 1.45; if (vn < -2.5) S.itemBounce?.(L, -vn); }
         }
-        L.x = _v.x; L.z = _v.z; this._fence(L);
+        L.x = _v.x; L.z = _v.z; if (L.goal?.kind !== 'van') this._fence(L);
         if (L.y <= 0) {
           L.y = 0;
           if (L.vy < -2.2) { S.itemBounce?.(L, -L.vy); L.vy *= L.type === 'coin' ? -0.26 : -0.34; L.sp *= 0.5; } else L.vy = 0;
@@ -117,6 +118,7 @@ export class Items {
       if (L.type === 'coin') L.pitch *= L.y <= 0 ? 1 - Math.min(1, dt * 8) : 1;
       this.place(L.h, L.x, L.y, L.z, L.yaw, L.pitch, L.roll);
     }
+    S.carry.toss.juice.late(dt); // 保安这会儿都动完了：拖尾、帽子、坐地上抱钱袋
   }
   /** 停稳。停在人够不着的缝里（雕塑背后、花坛和墙之间）就再蹦一下，落到最近一处走得到的空地 */
   _settle(L) {
@@ -127,7 +129,7 @@ export class Items {
     }
     if (b && bd > REACH) { L.rest = false; L.hop = b; } else this._landed(L);
   }
-  _landed(L) { const S = this.S; S.mods.call('landed', L); if (L.aimed) { L.aimed = false; S.bus.emit('miss', { it: L.it }); } } // aimed：瞄着车厢扔的，没进
+  _landed(L) { const S = this.S; L.goal = null; S.mods.call('landed', L); if (L.aimed) { L.aimed = false; S.bus.emit('miss', { it: L.it }); } } // aimed：瞄着车厢扔的，没进
   /** 飞过外墙墙头的：弹回屋里 */
   _fence(L) {
     for (const f of (this.fence ||= rimOf(this.S.grid))) {

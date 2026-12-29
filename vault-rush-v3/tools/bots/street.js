@@ -22,7 +22,7 @@ class Street {
     const f = await F(), same = (a, b) => a === b || !!(a?.rect && b?.rect && a.id === b.id), DIRS = ['up', 'down', 'left', 'right']; if (!f.cur()) await this.tick('down');
     for (let go = 0; go < 26; go++) {
       const from = f.cur(); if (same(from, n)) { this.keysMax = Math.max(this.keysMax, go); return true; } const q = [[from, null]], seen = [from]; let way = null;
-      while (q.length && !way) { const [m, first] = q.shift(); if (m.type === 'range') continue; for (const d of DIRS) { const k = f.pick(m, d); if (!k || seen.some((x) => same(x, k))) continue; seen.push(k); if (same(k, n)) { way = first || d; break; } q.push([k, first || d]); } } if (!way) return false; await this.tick(way);
+      while (q.length && !way) { const [m, first] = q.shift(); for (const d of m.type === 'range' ? DIRS.slice(0, 2) : DIRS) { /* 停在滑杆上：左右是调它，上下照样能走开 */ const k = f.pick(m, d); if (!k || seen.some((x) => same(x, k))) continue; seen.push(k); if (same(k, n)) { way = first || d; break; } q.push([k, first || d]); } } if (!way) return false; await this.tick(way);
     } return false;
   }
   async tick(d) { if (this.how === 'pad') { __pad.set(PADKEY[d], 1); await this.run(.07); __pad.set(PADKEY[d], 0); } else { key('keydown', ARROW[d]); key('keyup', ARROW[d]); } await this.run(.07); }
@@ -40,7 +40,7 @@ class Street {
   // ---------- 一段一段 ----------
   /** 标题 → 开场 → 第一单。watch 看完整段。→ { secs 开场几秒 } */
   async title({ watch = false } = {}) {
-    const r = await this.press('[data-start]'); if (r !== true) return { bad: r }; let secs = 0; const gone = () => S()?.mode !== 'opening' || V().switching; if (S().mode === 'opening') { await this.run(1.2, gone); secs = 1.2; if (!watch) await this.poke(.5); while (!gone() && secs < 30) { await this.run(.1); secs += .1; } }
+    const r = await this.press('[data-start]'); if (r !== true) return { bad: r }; let secs = 0; const gone = () => S()?.mode !== 'opening' || V().switching; if (S().mode === 'opening') { await this.run(1.2, gone); secs = 1.2; if (!watch) await this.poke(.5); while (!gone() && secs < 36) { await this.run(.1); secs += .1; } }
     for (let i = 0; i < 400 && (V().switching || V().name === 'street' && S().mode !== 'free' && S().mode !== 'home'); i++) { await this.run(.1); await new Promise((x) => setTimeout(x, 25)); } return { secs: +secs.toFixed(1), at: V().name };
   }
   /** 回街：等停车、看小票、点灯、抛一袋……直到能随便逛。→ { secs, shows:[演过哪几段], taps 一共点了几下 } */

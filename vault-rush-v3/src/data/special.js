@@ -1,7 +1,7 @@
 // 四处特殊地点：地点表、赌场的灯、套娃、集装箱、全部台词。纯数据；怎么算在 game/{special,tigerOdds,portPuzzle}.js，灯光调色在 specialLook.js。places.js 把它们展开进去，字段见那边；这里多出来的几个：
 // set 凑齐哪一套开它；slotRef 量价钱时按几格车位算；guests fear 客人外形和喊的话；head 小票抬头；deco 第一次去成送的摆设；idle 带来了也没处用的道具（配道具时提一句）；live 现在开不开得出来，false = 上线以后才翻开
 import { L } from '../i18n.js';
-import { SPECIAL, DOLL } from './tune/special.js';
+import { SPECIAL, DOLL, CRANE } from './tune/special.js';
 export const SPECIALS = {
   casino: {
     id: 'casino', kind: 'special', chapter: 2, rank: 1, skin: 2, set: 'band', slotRef: 20, live: true, // 草台班子凑齐开它，约第 11 单
@@ -60,18 +60,19 @@ export const NIGHT_NAME = {
 // ---------- 豪宅 ----------
 /** 五层套娃里面各是什么。值几口、几道锁在 tune/special.js 的 DOLL；货表在 data/loot.js 的 nest1–nest5 */
 export const NEST = [['一沓私房钱', 'Rainy-Day Cash'], ['金怀表', 'Gold Pocket Watch'], ['一盒没发出去的勋章', 'Undelivered Medals'], ['红宝石假牙', 'Ruby Dentures'], ['鸽子蛋钻石', 'The Pigeon-Egg Diamond']];
-/** 几格车厢时，一口值多少底价：车大了开锁也要跟着值钱，不然不如搬货 */
-export const mouthOf = (slots) => { const [lo, hi] = SPECIAL.stock; return DOLL.mouth * (1 + DOLL.up * Math.min(1, Math.max(0, (slots - lo) / (hi - lo)))); };
+/** 几格车厢时，一口值多少底价：车大了开锁、吊箱子也要跟着值钱，不然不如搬货。T = DOLL | CRANE */
+export const mouthOf = (slots, T = DOLL) => { const [lo, hi] = SPECIAL.stock; return T.mouth * (1 + T.up * Math.min(1, Math.max(0, (slots - lo) / (hi - lo)))); };
 
 // ---------- 吞金港 ----------
-/** 十五样货。w 3 沉 | 2 中 | 1 轻；v 值几口（只给算账和机器人用）；loot 开出来的货 [种类, 几件]；gag 不值钱的，开出来逗你一下 */
+const BOX = (id, type) => ({ v: CRANE.box[id][0] * CRANE.box[id][1], loot: [type, CRANE.box[id][0]], each: CRANE.box[id][1] });
+/** 十五样货。w 3 沉 | 2 中 | 1 轻；v 值几口（算账和机器人用）；loot 开出来的货 [种类, 几件]；each 一件值几口（没写 = 按货表的价）；gag 不值钱的，开出来逗你一下。值钱的六样几件、多贵在 CRANE.box，名字里的数要对得上（port.test 会数） */
 export const CARGO = {
-  gold:    { id: 'gold',    name: ['一箱金条', 'Gold bars'],                 w: 3, v: 11.25, loot: ['gold', 14] },
-  coin:    { id: 'coin',    name: ['六袋硬币', 'Six sacks of coins'],        w: 2, v: 7.5,   loot: ['coin', 6] },
-  cash:    { id: 'cash',    name: ['一箱旧钞', 'Used bills'],                w: 2, v: 7.5,   loot: ['cash', 60] },
-  jewel:   { id: 'jewel',   name: ['三包珠宝', 'Three bags of jewels'],      w: 1, v: 8.6,   loot: ['jewel', 3] },
-  diamond: { id: 'diamond', name: ['两袋裸钻', 'Two pouches of diamonds'],   w: 1, v: 9.3,   loot: ['diamond', 2] },
-  art:     { id: 'art',     name: ['一幅名画', 'One painting'],              w: 1, v: 8,     loot: ['painting', 1] },
+  gold:    { id: 'gold',    name: ['四根足金', 'Four pure gold bars'],          w: 3, ...BOX('gold', 'gold') },
+  coin:    { id: 'coin',    name: ['两袋古币', 'Two sacks of ducats'],          w: 2, ...BOX('coin', 'coin') },
+  cash:    { id: 'cash',    name: ['十捆大钞', 'Ten fat cash wads'],            w: 2, ...BOX('cash', 'cash') },
+  jewel:   { id: 'jewel',   name: ['三包宝石', 'Three bags of gems'],           w: 1, ...BOX('jewel', 'jewel') },
+  diamond: { id: 'diamond', name: ['两袋裸钻', 'Two pouches of diamonds'],        w: 1, ...BOX('diamond', 'diamond') },
+  art:     { id: 'art',     name: ['失传名画', 'A lost masterpiece'],           w: 1, ...BOX('art', 'painting') },
   tub:     { id: 'tub',     name: ['铸铁浴缸', 'A cast-iron bathtub'],       w: 3, v: 0,     loot: null,        gag: ['里面一只橡皮鸭', 'With a rubber duck in it'] },
   anvil:   { id: 'anvil',   name: ['二十只铁砧', 'Twenty anvils'],           w: 3, v: 0,     loot: null,        gag: ['真的有二十只', 'Yes, all twenty'] },
   lion:    { id: 'lion',    name: ['一对石狮子', 'A pair of stone lions'],   w: 3, v: 0,     loot: null,        gag: ['有一只戴墨镜', 'One is wearing sunglasses'] },

@@ -1,25 +1,33 @@
-// 路上的静态物：路障、锥桶、油桶、货摊、集装箱、落石、坡道、钉刺带、补给。撞上后变成翻滚的碎件。
+// 路上的静态物：路障、锥桶、油桶、货摊、集装箱、落石、坡道、钉刺带、补给。撞上后变成翻滚的碎件。补给和坡道头上的牌子归 goods.js。
 import { createBarricade, spikeStrip, ramp, cone, barrel } from '../art/vehicles.js';
 import { container } from '../art/city.js';
 import { crate } from '../art/props.js';
+import { once, tint } from '../art/retint.js';
 import * as SP from './setpieces.js';
 import { Body, OBS } from './hull.js';
+import { GOODS, Goods } from './goods.js';
 
 export const RAMP = { w: 4.4, h: 1.55, l: 7.6 };
+/** 换几处颜色再用（几何只做一次，存着）。规矩见 goods.js：坏东西一律红黄，好东西用自己牌子的颜色 */
+const paint = (o, L) => { o.traverse((m) => { if (m.isMesh) m.geometry = once('road_' + m.name, m.geometry, (g) => tint(g, L)); }); return o; };
+/** 路障本来是藏青条、蓝灯，远看跟氮气牌子一个颜色：换成红条、橙灯 */
+const redBarricade = () => paint(createBarricade(), [['#24508f', '#d8361c', 'gloss'], ['#1f5cff', '#ff8a14', 'warm', 0.995]]);
+/** 坡道上的黄箭头、黄边跟着牌子换成发亮的紫色 */
+const goodRamp = () => paint(ramp(RAMP), [['#ffc23a', GOODS.ramp.color, 'lit']]);
 // dmg 伤害 / loss 掉货比例 / slow 撞后保留速度 / fly 是否飞走 / solid 撞不开
-const K = {
+export const K = {
   cone: { make: cone, cap: 70, dmg: 0, loss: 0, slow: 0.992, fly: 1, spin: 12, y: 0.2 },
   barrel: { make: barrel, cap: 50, dmg: 3, loss: 0.003, slow: 0.95, fly: 1, spin: 9, y: 0.4, boom: true },
   crate: { make: crate, cap: 50, dmg: 3, loss: 0.004, slow: 0.93, fly: 1, spin: 8, y: 0.4, dust: '#c99a5c' },
   stall: { make: () => SP.stall(0), cap: 24, dmg: 6, loss: 0.012, slow: 0.82, fly: 1, spin: 4, y: 0.7, fruit: true },
-  barricade: { make: createBarricade, cap: 50, dmg: 8, loss: 0.016, slow: 0.76, fly: 1, spin: 6, y: 0.5 },
+  barricade: { make: redBarricade, cap: 50, dmg: 8, loss: 0.016, slow: 0.76, fly: 1, spin: 6, y: 0.5 },
   barrier: { make: () => SP.waterBarrier(0), cap: 60, dmg: 7, loss: 0.014, slow: 0.8, fly: 1, spin: 6, y: 0.4, splash: true },
   arrowL: { make: () => SP.arrowBoard(-1), cap: 8, dmg: 4, loss: 0.006, slow: 0.9, fly: 1, spin: 6, y: 0.9 },
   arrowR: { make: () => SP.arrowBoard(1), cap: 8, dmg: 4, loss: 0.006, slow: 0.9, fly: 1, spin: 6, y: 0.9 },
   rock: { make: () => SP.boulder(0), cap: 24, dmg: 12, loss: 0.028, slow: 0.62, fly: 1, spin: 5, y: 0.6, heavy: true, dust: '#c98a5c' },
   fallrock: { make: () => SP.boulder(1), cap: 26, dmg: 13, loss: 0.03, slow: 0.6, fly: 1, spin: 5, y: 0.6, heavy: true, dust: '#c98a5c' },
   cont: { make: () => container(2), cap: 16, dmg: 20, loss: 0.045, slow: 0.4, solid: true, heavy: true },
-  ramp: { make: () => ramp(RAMP), cap: 5 },
+  ramp: { make: goodRamp, cap: 5 },
   spikes: { make: () => spikeStrip(6), cap: 10 },
   nitro: { make: SP.nitroBottle, cap: 8, pick: true },
   repair: { make: SP.repairKit, cap: 6, pick: true },
@@ -33,7 +41,7 @@ class Prop extends Body { constructor() { super(OBS); } kick() {} }
 
 export class Obstacles {
   constructor(g) {
-    this.g = g; this.list = [];
+    this.g = g; this.list = []; this.goods = new Goods(g);
     this.pools = {};
     for (const k in K) this.pools[k] = g.dyn.def('o_' + k, g.pal.T.night || g.pal.T.wet ? () => SP.rimmed(k, K[k].make()) : K[k].make, K[k].cap);
     for (const k in SIZE) Object.assign(this.pools[k].size, { x: SIZE[k][0], y: SIZE[k][1], z: SIZE[k][2] });
@@ -46,7 +54,7 @@ export class Obstacles {
     const def = K[it.kind], z = this.pools[it.kind].size, sc = it.scale || 1;
     const o = Object.assign(new Prop(), { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: !!it.fall, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
     if (it.kind === 'spikes') o.hl = 0.7;
-    if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); g.traffic?.clear(o.s, o.x, o.hw, o.hl); }
+    if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); g.traffic?.clear(o.s, o.x, o.hw, o.hl); } if (def.pick || it.kind === 'ramp') this.goods.add(o);
     o.tag = it.tag || it.kind; o.past = false; o.slide = it.slide || null; if (o.slide) o.y = o.slide.y; // tag：算哪一样险情（beats.js 记着）；slide：从前车上掉下来的，边落边滑 { vs, vx, y }
     if (it.kind === 'fallrock' || it.fall) { o.wait = true; o.y = 60; o.hw *= 0.85; o.hl *= 0.85; }
     this.list.push(o); if (!def.pick && it.kind !== 'ramp' && it.kind !== 'spikes') g.solid.add(o); // 坡道、钉刺带是开上去的，补给是捡的，不占地方
@@ -71,17 +79,17 @@ export class Obstacles {
       else if (o.kind === 'ramp') this._ramp(o, ds, dx);
       else if (o.kind === 'spikes') this._spikes(o, ds, dx);
     }
+    this.goods.update(dt);
   }
   /** 碰撞都算完再画：这一步被撞飞的不再出现在原地 */
   draw() {
     const g = this.g, L = this.list; let n = 0;
     for (const o of L) if (!o.dead) { if (!o.wait) g.dyn.put(o.pool, o.s, o.x, o.y, o.yaw, 0, 0, o.scale); L[n++] = o; } // 还在天上等着的不画
-    L.length = n;
+    L.length = n; this.goods.draw();
   }
   _pickup(o, ds, dx, dt) {
-    const g = this.g; o.yaw += dt * 3.2; o.y = 0.45 + Math.sin(o.t * 4) * 0.16;
-    if (ds < 60) g.fx.glow('warm', o.s, o.x, 3.4);
-    if (Math.abs(ds) < 2.9 && Math.abs(dx) < 2.0 && g.van.h < 5) { o.dead = true; g.pickup(o.kind, o); }
+    o.yaw += dt * 1.7; o.y = 0.5 + Math.sin(o.t * 3) * 0.12;
+    if (Math.abs(ds) < 2.9 && Math.abs(dx) < 2.0 && this.g.van.h < 5) { o.dead = true; this.goods.take(o); }
   }
   _fall(o, ds, dt) {
     const g = this.g, van = g.van;

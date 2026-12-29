@@ -1,5 +1,5 @@
 // 吞金印钞厂的进场演出：花车自己开进去。它放着老歌、车顶钢琴自己在弹，保安招手让它停，它不停，把保安顶在车头上慢慢推进大厅。不撞门、没人按报警钮，安静时间从人能动那一刻算起。
-//   全套（第一次，5.8 秒）：花车拐进院子 → 保安拦车、被顶着走 → 穿过正门停在左边，保安滑下来坐在地上转圈 → 驾驶座是空的，你从车头的点唱机里冒出来 → 镜头顺着传送带推到机器红钮，红钮一亮 → 拉回，人能动
+//   全套（第一次，6.7 秒）：花车拐进院子 → 保安拦车、被顶着走 → 车真停住了，保安举手庆祝 → 花车按两声喇叭接着顶 → 穿过正门停在左边，保安滑下来坐在地上转圈 → 驾驶座是空的，你从车头的点唱机里冒出来 → 镜头顺着传送带推到机器红钮，红钮一亮 → 拉回，人能动
 //   短的（以后，2 秒）：花车已经停在厅里，你从点唱机里跳下来。mode 为 null（调试）直接是演完的样子
 // 花车是 art/rigs.js 的 makeRig('float')，停在地图写着 floatcar 的地方，一直响到铃响。所有位置和机位都由时间直接算；跳过和演完走同一个 _rest()，落在同一处。
 import * as THREE from 'three';
@@ -12,9 +12,9 @@ import { sound } from '../mods/place/kit.js';
 
 addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
 
-/** 时间表（秒）：bump 顶上保安，stop 停稳，van 运钞车进画面，park 停好，pop 你冒出来，pan 镜头顺着带子走，btn 到红钮，lit 红钮亮，back 往回拉，end 人能动，tail 横幅和黑边收完 */
-const FULL = { bump: 1.1, stop: 2.95, van: 2.85, park: 3.9, pop: 3.4, hop: 99, pan: 4.3, btn: 4.98, lit: 5.0, back: 5.36, end: 5.8, tail: 0.8 }, SHORT = { bump: -9, stop: -9, van: -9, park: -9, pop: 0.06, hop: 0.72, pan: 99, btn: 99, lit: 1.5, back: 1.12, end: 2, tail: 0.6 };
-const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, BOX = { z: 2, lo: 0.7, hi: 1.5 }, BARE = 0.75, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
+/** 时间表（秒）：bump 顶上保安，hold 停住让他高兴一下，go 接着顶，stop 停稳，van 运钞车进画面，park 停好，pop 你冒出来，pan 镜头顺着带子走，btn 到红钮，lit 红钮亮，back 往回拉，end 人能动，tail 横幅和黑边收完 */
+const FULL = { bump: 1.1, hold: 1.7, go: 2.6, stop: 3.85, van: 3.75, park: 4.8, pop: 4.3, hop: 99, pan: 5.2, btn: 5.88, lit: 5.9, back: 6.26, end: 6.7, tail: 0.8 }, SHORT = { bump: -9, hold: -9, go: -9, stop: -9, van: -9, park: -9, pop: 0.06, hop: 0.72, pan: 99, btn: 99, lit: 1.5, back: 1.12, end: 2, tail: 0.6 };
+const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, BOX = { z: 2, lo: 0.7, hi: 1.5 }, BARE = 0.75, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, HURRAY = { L: [2.9, 0.45, 0.25, 0], R: [2.9, 0.45, 0.25, 0], lean: -0.12, headX: -0.2 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
 const POSE = { action: 'none', lean: 0 }, _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = { speed: 0, pose: null, rate: 14, action: 'none', scared: false };
 
 export default class MintShow {
@@ -38,7 +38,7 @@ export default class MintShow {
   }
   /** 巡逻的那位借来拦车：站在正门口招手，被顶着走，停车以后坐在地上转圈 */
   _guard() {
-    const g = (this.g = this.S.guards.list.find((q) => q.state === 'patrol')); if (!g || !this.M) return; const ch = g.ch, raw = (this.anim = ch.animate); ch.animate = (dt, s) => raw.call(ch, dt, this.g && s && !s.stun ? { ...s, pose: this.t < this.T.bump ? WAVE : SHOVE, rate: 16 } : s); this._nose(this.T.bump); this.post = { x: _a.x, z: _a.z, yaw: Math.atan2(-_d.x, -_d.z) }; this.M.act = (q, dt) => (q === g ? this._stopper(g, dt) : null);
+    const g = (this.g = this.S.guards.list.find((q) => q.state === 'patrol')); if (!g || !this.M) return; const ch = g.ch, raw = (this.anim = ch.animate); ch.animate = (dt, s) => raw.call(ch, dt, this.g && s && !s.stun ? { ...s, pose: this.t < this.T.bump ? WAVE : this.t > this.T.hold + 0.12 && this.t < this.T.go ? HURRAY : SHOVE, rate: 16 } : s); this._nose(this.T.bump); this.post = { x: _a.x, z: _a.z, yaw: Math.atan2(-_d.x, -_d.z) }; this.M.act = (q, dt) => (q === g ? this._stopper(g, dt) : null);
   }
   /** 花车停稳时保安坐着的地方：车头前面 */
   get sit() { return { x: this.at.x + 0.15, z: this.at.z + NOSE + 0.75 }; }
@@ -46,7 +46,7 @@ export default class MintShow {
   _keys() {
     const T = this.T, a = this.at, f = this.f, B = this.M?.btn || { x: f.x, z: f.z + 20 }, bx = this.M?.belt.x ?? f.x, tall = this.S.engine.w < this.S.engine.h, n = tall ? 0.72 : 1; // 竖屏装不下整辆车的长，凑近一点
     this.keys = this.mode === 'short' ? [[0, a.x + 0.4, 1.8, a.z + 1.4, 9 * n, 0.72], [T.hop, a.x + 0.7, 1.6, a.z + 1.3, 8.4 * n, 0.74], [T.back, a.x + 1.2, 0.8, a.z + 0.8, 10 * n, 0.84]]
-      : [[0, -6, 0.8, f.z - 4.4, 15 * n, 0.72], [0.9, -2.8, 0.9, f.z - 4.2, 13 * n, 0.74], [1.75, -1, 0.9, f.z - 1.6, 12.5 * n, 0.78], [T.stop, a.x + 0.9, 1, a.z + 1.2, 12 * n, 0.74], [T.pop, a.x + 0.3, 1.8, a.z + 1.5, 8.6 * n, 0.66], [T.pan, a.x + 0.3, 2, a.z + 1.6, 7.6 * n, 0.68], [T.pan + 0.18, bx - 0.5, 0.3, a.z + 5.5, 12 * n, 0.86], [T.btn, B.x + 1.6, 0.9, B.z + 0.4, 11 * n, 0.84], [T.back, B.x + 1.4, 0.9, B.z + 0.5, 10.4 * n, 0.84]];
+      : [[0, -6, 0.8, f.z - 4.4, 15 * n, 0.72], [0.9, -2.8, 0.9, f.z - 4.2, 13 * n, 0.74], [T.hold, -1.2, 1, f.z - 2.4, 11 * n, 0.72], [T.go, -1.1, 1, f.z - 2.3, 10 * n, 0.7], [T.stop, a.x + 0.9, 1, a.z + 1.2, 12 * n, 0.74], [T.pop, a.x + 0.3, 1.8, a.z + 1.5, 8.6 * n, 0.66], [T.pan, a.x + 0.3, 2, a.z + 1.6, 7.6 * n, 0.68], [T.pan + 0.18, bx - 0.5, 0.3, a.z + 5.5, 12 * n, 0.86], [T.btn, B.x + 1.6, 0.9, B.z + 0.4, 11 * n, 0.84], [T.back, B.x + 1.4, 0.9, B.z + 0.5, 10.4 * n, 0.84]];
   }
   /** 演完以后众人在哪：各自躲进角落，手里的东西搁在脚边 */
   _hide() {
@@ -63,7 +63,7 @@ export default class MintShow {
 
   // ---------------------------------------------------------------- 车和人随时间的位置
   /** 花车走到线上几成：先轻快地开过来，碰上保安以后慢慢顶 */
-  _along(t) { const T = this.T; if (t >= T.stop) return 1; const k = t / T.bump, K = 0.4; return t < T.bump ? K * (0.62 * k + 0.38 * easeOutCubic(k)) : lerp(K, 1, smooth((t - T.bump) / (T.stop - T.bump))); }
+  _along(t) { const T = this.T; if (t >= T.stop) return 1; const k = t / T.bump, K = 0.4; if (t < T.bump) return K * (0.62 * k + 0.38 * easeOutCubic(k)); const rest = K + 0.1; return t < T.go ? lerp(K, rest, smooth(clamp((t - T.bump) / (T.hold - T.bump), 0, 1))) : lerp(rest, 1, smooth((t - T.go) / (T.stop - T.go))); }
   /** 车头在哪（_a），朝哪（_d） */
   _nose(t) { const s = this._along(t); this.road.getPointAt(s, _a); this.road.getTangentAt(s, _d); _d.y = 0; _d.normalize(); if (s > 0.9) { _d.x *= 1 - (s - 0.9) * 10; _d.normalize(); } _a.addScaledVector(_d, NOSE + 0.32); return s; }
   _float(t, dt) {
@@ -73,7 +73,7 @@ export default class MintShow {
   /** 停好：点一下头再稳住 */
   _parked(u) { const r = this.rig.root; r.position.x = this.at.x; r.position.z = this.at.z; r.rotation.set(0, -PI / 2, u < 1.2 && u >= 0 ? -0.035 * Math.exp(-u * 5) * Math.cos(u * 17) : 0); this.rig.anim(this.rt, true); }
   _stopper(g, dt) {
-    const T = this.T, t = Math.min(this.t, T.stop); if (this.over || !this.anim || this.t >= T.stop) return null; if (t < T.bump) { g.x = this.post.x; g.z = this.post.z; g.yaw = this.post.yaw; g.vx = g.vz = 0; POSE.lean = 0; } else { const x0 = g.x, z0 = g.z; this._nose(t); g.x = _a.x; g.z = _a.z; g.yaw = Math.atan2(-_d.x, -_d.z); g.vx = dt ? clamp((g.x - x0) / dt, -2, 2) : 0; g.vz = dt ? clamp((g.z - z0) / dt, -2, 2) : 0; POSE.lean = 0.25; } g.see = 0; POSE.action = 'none'; return POSE;
+    const T = this.T, t = Math.min(this.t, T.stop); if (this.over || !this.anim || this.t >= T.stop) return null; if (t < T.bump) { g.x = this.post.x; g.z = this.post.z; g.yaw = this.post.yaw; g.vx = g.vz = 0; POSE.lean = 0; } else { const x0 = g.x, z0 = g.z, joy = t > T.hold + 0.12 && t < T.go; this._nose(t); g.x = _a.x; g.z = _a.z; g.yaw = joy ? 0.2 : Math.atan2(-_d.x, -_d.z); g.vx = dt ? clamp((g.x - x0) / dt, -2, 2) : 0; g.vz = dt ? clamp((g.z - z0) / dt, -2, 2) : 0; POSE.lean = 0.25; } g.see = 0; POSE.action = 'none'; return POSE;
   }
   /** 你的运钞车：从右边拐进来，倒着慢慢停好，然后开后门 */
   _van(t, dt) {
@@ -103,8 +103,9 @@ export default class MintShow {
     if (full) {
       if (this._once('riff', t >= 0.1)) A.play('rl_riff', { vol: 0.8 }); if (this._once('horn1', t >= T.bump - 0.42)) A.play('guardshout', { vol: 0.8 }); if (this._once('horn', t >= T.bump - 0.05)) { A.play('horn', { vol: 0.8, rate: 1.25 }); A.play('horn', { vol: 0.8, rate: 1.25, delay: 0.26 }); }
       if (this._once('bump', t >= T.bump)) { A.play('bump', { vol: 0.8 }); S.engine.shake(0.15); this._nose(T.bump); S.ui.floatAt(_a.setY(2.6), S.camera, L('停！停——', 'Stop! Stop—'), 'bad', 1.2); } S.door.open(clamp((t - T.bump - 0.05) / 0.35, 0, 1)); if (this._once('door', t >= T.bump + 0.05)) A.play('open', { vol: 0.7 }); this._runs(t); if (this._once('gasp', t >= T.stop - 0.35)) { A.play('gasp', { vol: 0.8 }); S.people.hear(); }
+      if (this._once('hold', t >= T.hold)) { A.play('winchjam', { vol: 0.5 }); A.play('whistle3', { vol: 0.5, delay: 0.25 }); this._nose(T.hold); S.ui.floatAt(_a.setY(2.6), S.camera, L('停住了！', 'It stopped!'), 'info', 1.2); S.fx.emit('star', _a.setY(2), 5, { speed: 1.6, up: 2 }); } if (this._once('go', t >= T.go - 0.28)) { A.play('horn', { vol: 0.9, rate: 1.1 }); A.play('horn', { vol: 0.9, rate: 1.1, delay: 0.24 }); A.play('rl_gaa', { vol: 0.6, delay: 0.34 }); }
       if (this._once('stop', t >= T.stop)) { A.play('scrape', { vol: 0.5, rate: 1.4 }); A.play('stamp', { vol: 0.5 }); S.engine.shake(0.2); this._slide(); }
-      if (this._once('park', t >= T.park)) A.play('board', { vol: 0.6 }); A.loop('engine', t < T.stop ? 0.42 : t >= T.van && t < T.park ? 0.4 : 0, { rate: t < T.stop ? 1.05 : 0.8 });
+      if (this._once('park', t >= T.park)) A.play('board', { vol: 0.6 }); A.loop('engine', t < T.stop ? (t > T.hold && t < T.go - 0.2 ? 0.12 : 0.42) : t >= T.van && t < T.park ? 0.4 : 0, { rate: t < T.stop ? 1.05 : 0.8 });
     }
     if (this._once('pop', t >= T.pop)) { A.play('popup', { vol: 0.9 }); A.play('rl_plink', { vol: 0.8, delay: 0.05 }); S.fx.emit('confetti', _a.set(a.x, 2.4, a.z + BOX.z), 24, { speed: 2.6, up: 4 }); S.fx.emit('star', _a, 6, { speed: 2, up: 2 }); }
     if (this._once('pan', t >= T.pan)) A.play('whoosh', { vol: 0.5 }); if (this._once('bare', t >= T.pan - BARE)) this._bare(); if (this._once('lit', t >= T.lit)) { this.M?.view?.flash(full ? 1.6 : 0.8); if (full) { sound(S, 'mt_start', { vol: 0.9 }); S.engine.shake(0.12); const m = this.M; if (m) S.fx.emit('smoke', _a.set(m.at.x + PRESS_AT.steam[0], PRESS_AT.steam[1], m.at.z), 5, { speed: 0.5, up: 1.6, size: 0.5, color: '#f2f0ea' }); } }

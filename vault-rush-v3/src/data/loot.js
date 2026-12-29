@@ -25,7 +25,7 @@ export const LOOT = {
   piano:    { name: L('普通钢琴', 'Upright Piano'),  value: 11000, slots: 8,                 heft: 90,  carry: 'push',  method: 'push',    color: '#4a2f24' },
   // —— 特殊地点
   token:    { name: L('金虎币', 'Tiger Coin'),       value: 0,     slots: 1 / 8, bag: 1 / 8, heft: 1,   carry: 'bag',   method: 'bag',     color: '#ffcf4a' }, // 值多少由老虎定，写在 item.v
-  brick:    { name: L('钞砖', 'Cash Brick'),         value: 1120,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#6cc07a' }, // 8 捆的钱占 4 捆的地方
+  brick:    { name: L('钞砖', 'Cash Brick'),         value: 1120,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#6cc07a' }, // 占 4 捆的地方；场上现印的按车厢格数另算价（game/special.js 的 brickOf），这个数只在没有印钞机的时候用
   junk:     { name: L('花票', 'Misprints'),          value: 336,   slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#b9a6d8' },
   nest1:    { name: L('套娃第一层', 'Nesting Safe, Layer 1'), value: 1120,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' }, // 1120 × 几口（tune/special.js 的 DOLL.pay）；车大了再涨，写 item.v
   nest2:    { name: L('套娃第二层', 'Nesting Safe, Layer 2'), value: 2240,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },

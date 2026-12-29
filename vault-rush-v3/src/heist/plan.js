@@ -1,7 +1,8 @@
 // 摆放方案：把地图里的货物、家具算成确切的坐标、朝向和碰撞盒。纯逻辑，不碰模型。
 // level.js 照着它建模，tools/map/audit.mjs 照着它体检（两边走的是同一段代码，体检过的就是玩家走的）。
 
-import { TRUCK } from '../data/tune/rooms.js';
+import { NOOKS, HOST, DEEP } from '../data/nooks.js';
+import { TRUCK, NOOK } from '../data/tune/rooms.js';
 
 /** 货物容器：[左右宽, 进深, 高, 靠墙时要不要自动贴墙] */
 export const SPOT = {
@@ -46,17 +47,17 @@ export function rimOf(G) {
 
 /**
  * 算出一张地图的全部摆放，并把碰撞盒加进 grid。FURN 由调用方传入（furn.js 会带进建模代码，这里不想依赖）。
- * 返回 { loot:[{kind,x,z,yaw,n,o,…}], props:[{id,x,z,yaw,o,mod,solid}] }；taken：今晚没有镇店货，原位换一件别的
+ * 返回 { loot:[{kind,x,z,yaw,n,o,…}], props:[{id,x,z,yaw,o,mod,solid}], nooks:[{kind,on,x,y,z,yaw,items,sec,reach,…}] }；taken：今晚没有镇店货，原位换一件别的
  */
 export function planLevel(G, FURN, { taken = false } = {}) {
-  const map = G.map, fill = map.fill, loot = [], props = [], snap = (x, z, yaw, d, panels, by = 0.02) => { const b = behind(G, x, z, yaw, d, panels); return b ? { x: x + b.bx * (b.gap - by), z: z + b.bz * (b.gap - by), b } : { x, z, b: null }; };
+  const map = G.map, fill = map.fill, loot = [], props = [], host = [], snap = (x, z, yaw, d, panels, by = 0.02) => { const b = behind(G, x, z, yaw, d, panels); return b ? { x: x + b.bx * (b.gap - by), z: z + b.bz * (b.gap - by), b } : { x, z, b: null }; };
   // 打开的圆门靠在门洞左侧的墙上，占着一块地方
   for (const g of runs(G, 'O')) { const x = g[0].x - 1, z = g[0].z; G.solidBox(x - LEAF, z + 0.5, x - 0.3, z + 1.15, { tag: 'prop', id: 'leaf', h: 2.4 }); }
   // 家具先落位：展墙要给名画当墙
-  for (const [id, cx, cz, r = 0, o = {}] of map.props || []) {
+  for (const [no, [id, cx, cz, r = 0, o = {}]] of (map.props || []).entries()) {
     const f = FURN[id]; if (!f && !DECO[id]) { console.warn(`家具 ${id} 没有登记，跳过`); continue; } const [w0, d, h] = f ? [f.w, f.d, f.h] : DECO[id], w = w0 * (o.k || 1), yaw = (r * Math.PI) / 2; let p = { x: G.X(cx), z: G.Z(cz) };
     if ((BACKED.has(id) || f?.back) && !o.free) p = snap(p.x, p.z, yaw, d);
-    const q = { id, x: p.x, z: p.z, yaw, w, d, h, o, mod: !!(f?.mod || o.mod), solid: null }; props.push(q); // mod：这里只放碰撞盒，模型由那一处的插件自己建
+    const q = { id, x: p.x, z: p.z, yaw, w, d, h, o, mod: !!(f?.mod || o.mod), solid: null }; props.push(q); host[no] = q; // mod：这里只放碰撞盒，模型由那一处的插件自己建
     if (f?.gate) for (const s of [-1, 1]) { const e = (w - f.gate * (o.k || 1)) / 2, k = s * (w - e) / 2; solid(G, p.x + Math.cos(yaw) * k, p.z - Math.sin(yaw) * k, yaw, e, d, h, { id }); }
     else q.solid = solid(G, p.x, p.z, yaw, w, d, h, { id });
   }
@@ -76,8 +77,18 @@ export function planLevel(G, FURN, { taken = false } = {}) {
   // 墙根摆了东西的格子不再挂画、放灭火器（decor.js 只认空地字符）
   const mark = (x, z, a) => { const cx = G.CX(x), cz = G.CZ(z); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = G.at(cx + i, cz + j); if (!'.:;'.includes(c) || c === ' ') continue; if (Math.abs(G.X(cx + i) - x) < 0.72 + a[0] && Math.abs(G.Z(cz + j) - z) < 0.72 + a[1]) { const s = G.rows[cz + j]; G.rows[cz + j] = s.slice(0, cx + i) + 'u' + s.slice(cx + i + 1); } } };
   for (const p of props) if (p.h > 0.6) mark(p.x, p.z, half(p.yaw, p.w, p.d)); for (const l of loot) { const S = SPOT[l.kind]; if (S && l.kind !== 'case') mark(l.x, l.z, half(l.yaw, S[0], S[1])); }
+  const nooks = nookPlan(G, map.nooks, host, mark);
   G.marks.B = loot.filter((l) => l.kind === 'coins'); // 灯光在钱袋堆上方打一圈光
-  return { loot, props };
+  return { loot, props, nooks };
+}
+/** 零碎落位：家具带的跟着家具走（家具会自动贴墙），单独摆的照地图写的；挡路的几种加碰撞盒 */
+function nookPlan(G, list, host, mark) {
+  return (list || []).filter((q) => q.items).map((q) => {
+    const K = NOOKS[q.kind], p = q.on == null ? null : host[q.on], h = p && HOST[p.id], yaw = p ? p.yaw : (q.r * Math.PI) / 2, s = Math.sin(yaw), c = Math.cos(yaw), it = { ...q, on: p?.id ?? null, yaw, name: K.name, back: !!K.back, round: !!K.round, hand: !!K.hand, solid: null, sec: (K.act === 'hold' ? NOOK.sec[q.kind] ?? NOOK.sec.hold : NOOK.sec.tap) + q.items.reduce((a, [t, n]) => a + n * (t === 'cash' ? NOOK.each : NOOK.dear), 0) };
+    it.x = p ? p.x + h.x * c + h.z * s : G.X(q.cx); it.z = p ? p.z - h.x * s + h.z * c : G.Z(q.cz); it.y = h ? h.y : 0; it.reach = p ? Math.max(NOOK.reach.free, p.d / 2 - (K.back ? h.z : 0) + .45) : NOOK.reach.free + (K.foot ? .2 : 0);
+    const b = !p && DEEP[q.kind] && behind(G, it.x, it.z, yaw, DEEP[q.kind] * 2); if (b) { it.x += b.bx * (b.gap - .01); it.z += b.bz * (b.gap - .01); }
+    if (!p && K.foot) { it.solid = solid(G, it.x, it.z, yaw, ...K.foot, { id: 'nook' }); mark(it.x, it.z, [.3, .3]); } else if (!p && q.kind === 'frame') mark(it.x, it.z, [.4, .3]); return it;
+  });
 }
 const half = (yaw, w, d) => (Math.abs(Math.sin(yaw)) > 0.5 ? [d / 2, w / 2] : [w / 2, d / 2]);
 /** 同类门格按横向连续分组 */

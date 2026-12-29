@@ -10,3 +10,4 @@ export * from './tune/street.js';   // STREET
 export * from './tune/special.js';  // SPECIAL TIGER DOLL PRESS CRANE
 export * from './tune/story.js';    // STORY BIG FINALE HOME LAMP WAR ROADLEN TIER
 export * from './tune/input.js';    // LOOK PAD
+export * from './tune/toss.js';     // TOSS

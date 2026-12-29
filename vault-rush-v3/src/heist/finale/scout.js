@@ -94,6 +94,7 @@ export default class Scout extends FinaleAct {
   prompt(t) { super.prompt(t); if (t.kind !== 'leave') return; const n = this.left.length; t.verb = n ? L('先开车走', 'Drive off for now') : L('收工，开车走', 'All done. Drive'); t.sub = n ? L(`还差 ${n} 张，下回再补`, `${n} photo${n === 1 ? '' : 's'} left for next time`) : L('四张都拍到了', 'You got all four'); }
   update(dt, raw) {
     super.update(dt, raw); const S = this.S, P = S.player, p = P.pos, on = S.phase === 'play'; if (!this.spots) return;
+    P.glide = null; // 今晚穿雨靴：滑轮鞋照样快，但松手就站住。不然溜着的那几米不算擦地，明明松了手还是露馅
     const k = 0.5 + 0.5 * Math.sin(S.t * 5); this.rm.opacity = 0.55 + k * 0.4; for (const s of this.spots) if (s.ring.visible) s.ring.scale.setScalar(0.94 + k * 0.1);
     this.aimT = Math.max(0, this.aimT - dt); const move = P.speed > 0.35 || this.aimT > 0 || !!P.grab || !!P.held; const was = this.mopping; this.stopT = on && !move ? this.stopT + dt : 0; const now = this.mopping; if (now && !was) this.n.mops++;
     this.mop = damp(this.mop, now ? 1 : 0, 12, dt); this._tools(dt); const near = this._near(); this._badge(now && near < K.near);

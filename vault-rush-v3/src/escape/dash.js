@@ -27,7 +27,7 @@ export class Dash {
     this.nd = h('i.ds-nd'); const num = () => h('b.num', '0');
     this.arc = h('div.ds-arc', g, this.nd, h('div.ds-sp', (this.n1 = num()), h('small', 'km/h')), h('span.ds-ic.l', icon('armor')), h('span.ds-ic.r', icon('nitro')));
     this.row = h('div.ds-row', h('div.dr.hp', icon('armor'), h('div.ebar', (this.hgB = h('i.ghost')), (this.hpB = h('i')))), h('div.dr-sp', (this.n2 = num()), h('small', 'km/h')), h('div.dr.ni', icon('nitro'), h('div.ebar', (this.niB = h('i')))));
-    this.el = h('div.eh-dash', this.arc, this.row);
+    this.el = h('div.eh-dash', this.arc, this.row); const pic = (a, b) => [this.arc.querySelector(a), this.row.querySelector(b)]; this.pics = { nitro: pic('.ds-ic.r', '.ni > .ic'), repair: pic('.ds-ic.l', '.hp > .ic') };
   }
   deg(k) { return A0 + (A1 - A0) * clamp(k / this.top, 0, 1); }
   /** 值取整到 1/100，变了才写。a 弧，b 条 */

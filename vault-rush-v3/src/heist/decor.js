@@ -71,7 +71,7 @@ export function buildDecor(G, pal, L, skin, tier, plan) {
   const arts = (plan?.loot || []).filter((l) => l.kind === 'art'), bare = (x0, z0, x1, z1, h) => !arts.some((a) => a.x + 0.72 > x0 && a.x - 0.72 < x1 && a.z + 0.72 > z0 && a.z - 0.72 < z1) && !G.solids.some((o) => o.tag === 'prop' && (o.h ?? 2) > h && o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0);
   // 裂缝和猫头门那一格墙面空着，不挂东西
   const holes = [...(G.map.cracks || []), ...(G.map.cat ? [{ at: G.map.cat.at, dir: 'v' }] : [])].map((c) => spanOf(G, c)), bored = (x, z, r) => holes.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r);
-  for (const w of G.walls) {
+  for (const w of G.map.crane ? [] : G.walls) { // 吞金港的墙是露天的围墙，外头下着雨：画框、挂钟、窗都不挂
     if (w.type !== '#') continue;
     if (w.dir === 'h') {
       const kind = w.tall === 1 ? 'front' : w.tall === 2 ? 'back' : 'low', y = w.tall === 1 ? 1.42 : w.tall === 2 ? 1.72 : 0.7;

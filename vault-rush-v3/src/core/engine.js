@@ -16,6 +16,9 @@ const Q = {
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 const SCALES = [1, 0.85, 0.7]; // 自动档掉帧时先降内部分辨率，再降画质档
 const TOP = 2; // 自动档最高用到 high，极致只给手动选
+const PACE = { slow: 19, fit: 13, room: 11 }; // 黑幕里试画，单位毫秒：比 slow 慢就降，降到估出来不超过 fit；估出来不到 room 才往上升
+/** 一级大约要画多久（最高一级 = 1）：画质档的固定开销 × 像素多少。只用来估“降到哪一级才够快”，一步到位，不一级一级地试 */
+const COST = [.22, .42, 1], costOf = (l) => COST[Math.min(TOP, Math.floor(l / 3))] * (.25 + .75 * SCALES[2 - (l % 3)] ** 2);
 
 export class Engine {
   /** learned：以前自动档稳定在哪一档（只当起点）；onlearn(档位)：在一档上稳定跑了一阵后回报，由存档记住 */
@@ -24,7 +27,7 @@ export class Engine {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // 抗锯齿在离屏的 HDR 目标上做
     this.renderer.toneMapping = THREE.NoToneMapping; // 色调映射在合成时统一做
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.post = new Post(this.renderer);
+    this.post = new Post(this.renderer); gpu = this.renderer;
     this.env = makeEnv(this.renderer, 'studio', {});
     this.trauma = 0;
     this.shakeScale = 1;
@@ -48,7 +51,7 @@ export class Engine {
     const coarse = (this.coarse = !!matchMedia?.('(pointer: coarse)').matches), big = Math.min(screen.width, screen.height) >= 700;
     this.quality = this.auto ? (TIERS.includes(this.learned) ? this.learned : coarse && !big ? 'mid' : 'high') : TIERS.includes(q) ? q : 'high';
     this.scale = 1; Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0, sum: 0 });
-    this.fails = this.learned ? { [this.tier * 3 + 5]: 1 } : {}; this.fall = null; this.locked = false; // fails：每一级掉下来过几次；fall：这一轮连续下降从哪儿开始；locked：系统把帧率锁在 30（省电模式）
+    this.fails = {}; this.stood = {}; if (this.learned) for (const k of ['', 'heist', 'escape', 'street']) this.fails[k + (this.tier * 3 + 5)] = 1; this.fall = null; this.locked = false; // stood：每种场景（银行 / 路上 / 老街）上次站稳在哪一级 // fails：每一级掉下来过几次；fall：这一轮连续下降从哪儿开始；locked：系统把帧率锁在 30（省电模式）
     this._apply();
   }
   /** 0 低 … 3 极致 */
@@ -144,17 +147,37 @@ export class Engine {
     const t = Math.floor(l / 3), was = this.quality; this.quality = TIERS[t]; this.scale = SCALES[2 - (l % 3)]; this.calm = performance.now() + calm; Object.assign(this._fps, { bad: 0, good: 0, sum: 0 });
     if (was !== this.quality) this._apply(); else this.resize(true);
   }
-  /** 转场时调用（新场景还没搭，模型会按新档建）：上一段一直流畅就升回一级；同一级掉下来两次就不再试 */
-  rest() {
-    const f = this._fps, l = this.level, up = l % 3 < 2 ? l - (l % 3) + 2 : l + 3;
-    if (this.auto && f.good >= 5 && up <= TOP * 3 + 2 && (this.fails[up] || 0) < 2) { this.fall = null; this._level(up); }
+  /**
+   * 转场时调用（新场景还没搭，模型会按新档建）。name 要去哪一种场景。
+   * 银行、路上、老街轻重差得远，各记各的：以前只记一个数，前一段一流畅就升回最高，下一单进银行又从最高档卡起，越玩越像没清干净。
+   * 去过的从上次站稳的那一级开始，没去过的照现在这一级；要不要再往上，由 trial 在黑幕里量过再说
+   */
+  rest(name = '') {
+    const f = this._fps, l = this.level, K = this.stood, o = K[name]; if (this.kind) K[this.kind] = { l, lock: this.locked, ok: f.good >= 5 }; this.kind = name;
+    if (this.auto && o) { this.locked = o.lock; this.fall = null; if (o.l !== l) this._level(o.l); }
     f.t = f.n = f.bad = f.good = 0;
   }
+  /**
+   * 黑幕里、预编译之后，拿真场景试画几帧，量这台机器到底要几毫秒（读一个像素逼显卡画完）。
+   * 明显不够快就先降到够快的那一级再开幕；上次在这儿一路流畅、又量出有富余，才升一级。返回 true = 换了档，外面要再预编译一遍
+   */
+  trial(scene, camera) {
+    if (!this.auto || this.locked || document.hidden) return false; const gl = this.renderer.getContext(), px = new Uint8Array(4), o = this.stood[this.kind], l = this.level;
+    const one = () => { const t = performance.now(); this.render(scene, camera, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+    let ms = one(); for (let i = 0; i < 5 && (i < 3 || ms > PACE.slow); i++) ms = Math.min(ms, one()); this.trialMs = ms; Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0 }); // 头几帧要传贴图、显卡还没提速，取最快的一帧
+    return this._judge(ms, l, o);
+  }
+  /** 量出来 ms 毫秒，该待在哪一级 */
+  _judge(ms, l, o) {
+    let to = l; if (ms > PACE.slow) { while (to > 0 && ms * (costOf(to) / costOf(l)) > PACE.fit) to--; }
+    else if (!o || o.ok) { const up = l % 3 < 2 ? l - (l % 3) + 2 : l + 3; if (up <= TOP * 3 + 2 && !this.fails[this.kind + up] && ms * (costOf(up) / costOf(l)) < PACE.room) to = up; }
+    if (to === l) return false; this.fall = null; this._level(to); return Math.floor(to / 3) !== Math.floor(l / 3);
+  }
   _adapt(dt) {
-    if (!this.auto || document.hidden || this.frozen) return;
+    if (document.hidden || this.frozen) return;
     const f = this._fps; f.t += dt; f.n++;
     if (f.t < 1.2 || (f.t < 2.5 && f.n >= 30)) return; // 卡得厉害时不等满一个观察窗
-    const fps = (f.n / f.t) * Math.max(1, 60 / (prefs.cap || 60)), bad = fps < 47, l = this.level; f.t = f.n = 0; if (performance.now() < this.calm) return;
+    const fps = (f.n / f.t) * Math.max(1, 60 / (prefs.cap || 60)), bad = fps < 47, l = this.level; f.t = f.n = 0; this.fps = Math.round(fps); if (!this.auto || performance.now() < this.calm) return;
     f.good = fps > 57 ? f.good + 1 : 0; f.bad = bad ? f.bad + 1 : 0;
     if (this.locked) { if (fps > 40) this.locked = false; else if (fps > 26) return; }
     // 在一档上安稳跑了半分钟，才值得记进存档
@@ -163,8 +186,9 @@ export class Engine {
     const half = fps > 27 && fps < 33; if (!this.fall || (half && !this.fall.half)) this.fall = { from: l, half }; const F = this.fall; F.half &&= half;
     // 一路从 30 帧降下来，分辨率降了、画质档也降了，还是 30：不是显卡慢，是系统锁了帧率（省电模式）。画质还给玩家
     if (F.half && l < F.from && (F.from - l >= 3 || !l)) { this.fall = null; this.locked = true; this.fails = {}; this._level(F.from); return; }
-    if (!l) return; this.fails[l] = (this.fails[l] || 0) + 1;
-    const s = l % 3; this._level(fps < 26 && l > 2 ? l - s - 1 : half && s ? l - s : l - 1); // 太慢就直接换档；卡在 30 帧上时一步降到最低分辨率，早点见分晓
+    if (!l) return; const s = l % 3; let to = half && s ? l - s : l - 1; // 卡在 30 帧上时一步降到最低分辨率，早点见分晓
+    if (!half) while (to > 0 && costOf(to) > costOf(l) * (fps / 54)) to--; // 按比例估一估，直接降到够快的那一级
+    for (let i = to + 1; i <= l; i++) { const k = (this.kind || '') + i; this.fails[k] = (this.fails[k] || 0) + 1; } this._level(to);
   }
   /** 世界坐标 → 屏幕像素（相对画布），z>1 表示在相机背后 */
   project(v, camera, out = {}) {
@@ -205,10 +229,10 @@ export function setupLight(scene, engine, { env = 0.32, hemi = 0.75, sky = '#fff
 }
 
 /** 自定义着色器每种源码留一份不释放：全放掉的话，three 下次会给同一段源码发新编号，keepPrograms 留着的程序就认不出来了 */
-const stayed = new Set();
+const stayed = new Set(); let gpu = null;
 function stay(m) {
   if (!m.isShaderMaterial) return false; const k = m.vertexShader + m.fragmentShader; if (stayed.has(k)) return false; stayed.add(k);
-  m.uniforms = Object.fromEntries(Object.entries(m.uniforms).map(([n, u]) => [n, u.value?.isTexture ? { value: null } : u])); return true; // 只占着源码，不占贴图
+  m.uniforms = Object.fromEntries(Object.entries(m.uniforms).map(([n, u]) => [n, u.value?.isTexture ? { value: null } : u])); const p = gpu?.properties.get(m); if (p?.uniforms) p.uniforms = m.uniforms; return true; // 只占着源码，不占贴图（渲染器自己记的那一份也得换，不然贴图还被它拽着）
 }
 
 /** 释放一棵场景树（几何体、材质、贴图）。带 userData.shared 的资源跳过 */

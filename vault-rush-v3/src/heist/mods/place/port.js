@@ -49,9 +49,9 @@ export default class Port {
     this.sea = new Sea(S); bare(S); wipe(S, this.list.map((c) => [c.x - HW, c.z - HD, c.x + HW, c.z + HD])); this.view = new PortView(this); for (const c of this.list) c.target = I.add(this._box(c)); I.add(this._desk());
     if (V && !V.taken) { const m = goldAnchor(); m.position.copy(V.mesh.position); V.mesh.removeFromParent(); S.level.root.add(m); S.areas?.own(m, V.x, V.z); V.mesh = m; } // 镇店货换成纯金船锚
     const P = S.player.pos, near = (q, r) => Math.hypot(P.x - q.x, P.z - q.z) < r, box = (r) => this.list.some((c) => c.st === 'yard' && this.gap(c, P.x, P.z) < r); if (this.first) this.teach = new Teach(S, [
-      { title: say(SAID.teach[0]), text: L('牌子和右上角写着六样货、三条线索。带 $ 的值钱，想吊的就是它们', 'The board and the sheet up top list six goods and three clues. The ones marked $ are what you want'), when: () => near(this.board, 5) || box(2), ok: () => S.t - (this.t0 ??= S.t) > 8 || this.knocks > 0 || this.crane.on },
+      { title: say(SAID.teach[0]), text: L('牌子和右上角写着六样货、三条线索。带 $ 的值钱，想吊的就是它们', 'The board and the sheet up top list six goods and three clues. Go for the ones marked $'), when: () => near(this.board, 5) || box(2), ok: () => S.t - (this.t0 ??= S.t) > 8 || this.knocks > 0 || this.crane.on },
       { title: say(SAID.teach[1]), text: L('贴着箱子按住动作键。三道杠是沉的，一道是轻的，对着舱单猜', 'Hold Use against a box. Three bars is heavy, one is light. Match it to the sheet'), when: () => box(2.6) || near(this.desk, 3.4), ok: () => this.knocks > 0 || this.crane.left < C.lifts },
-      { title: say(SAID.teach[2]), text: L('猜准了，去黄色操作台选号码。每吊一次，保安早到 6 秒', 'Sure of one? Pick its number at the yellow desk. Each lift brings security 6s closer'), when: () => this.knocks > 1 || near(this.desk, 3.4), ok: () => this.crane.left < C.lifts },
+      { title: say(SAID.teach[2]), text: L(`猜准了，去黄色操作台选号码。每吊一次，保安早到 ${C.sec} 秒，吊错了早到 ${C.sec + C.miss} 秒`, `Pick its number at the yellow desk. Each lift brings security ${C.sec}s closer. A wrong box, ${C.sec + C.miss}s`), when: () => this.knocks > 1 || near(this.desk, 3.4), ok: () => this.crane.left < C.lifts },
     ]);
   }
   hud() { this.sheet = new Sheet(this); }

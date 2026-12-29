@@ -6,7 +6,7 @@ import './heist.css';
 import * as THREE from 'three';
 import { h, clamp, money, damp } from '../core/util.js';
 import { icon } from '../ui/icons.js';
-import { key, keyedText } from '../core/keys.js';
+import { key, keyedText, MOUSECAP } from '../core/keys.js';
 import { LOOT, METHODS } from '../data/loot.js';
 import { BAG } from '../data/gear.js';
 import { TIME } from '../data/tune/heist.js';
@@ -164,10 +164,12 @@ export class Hud {
       if (this.txt(o.n, `${H.bars.length}/${P.st.stackMax}`)) { let v = 0; for (const b of H.bars) v += S.take.worth(b.it); this.txt(o.v, money(v)); } fill(H.bars.length / P.st.stackMax);
       const m = clamp(H.danger / 1.28, 0, 1), k = 19 / 1.28; o.nd.style.transform = `translate(${clamp(H.tx * k, -19, 19).toFixed(1)}px,${clamp(H.tz * k, -19, 19).toFixed(1)}px)`; z(E.hold, m > 0.66 ? 2 : m > 0.45 ? 1 : 0);
     }
-    else if (kind === 'sack') { const c = P.charge > 0 ? P.charge : 0; lock = !!(c && S.carry.toss.on?.v?.lock); this.txt(o.t, c ? (lock ? L('松手投篮！', 'Let go now!') : L('松手抛出', 'Let go to throw')) : touch ? L('按住「抛」蓄力', 'Hold Throw to wind up') : keyedText(L('按住 {throw} 蓄力', 'Hold {throw} to wind up'))); fill(c); z(E.hold, lock ? 'lock' : ''); if (c) ring = c; }
+    else if (kind === 'sack') { // 点一下就中；按住越蓄越猛，条子到顶那一下是金的
+      const c = P.charge > 0 ? P.charge : 0, T = S.carry.toss; lock = T.view.shown && T.v.lock; this.txt(o.t, c ? (lock && T.gold ? L('就是现在！', 'Now!') : lock ? L('松手就中', 'Let go to score') : L('松手扔出去', 'Let go to throw')) : touch ? L('点「抛」就扔，拖着指方向', 'Tap Throw, drag to aim') : S.input.aimBy === 'mouse' ? L(`点${MOUSECAP.throw}就扔，按住更猛`, `${MOUSECAP.throw}, hold for power`) : keyedText(L('点 {throw} 就扔，按住更猛', 'Tap {throw}, hold for power'))); fill(c); z(E.hold, lock && c ? 'lock' : ''); if (c) ring = c;
+    }
     else if (o.n && H.item) { const q = H.item.q; this.txt(o.n, `${Math.floor(q * 100)}%`); this.txt(o.v, LOOT[H.item.type].free ? '' : money(S.take.worth(H.item))); fill(q); z(E.hold, q >= 0.99 ? 0 : q > 0.7 ? 1 : 2); }
     else if (H.p) { const v = clamp(Math.abs(H.v) / (H.p.v || 4.6), 0, 1); this.txt(o.v, H.p.free ? '' : money(S.heavy.worth(H.p))); fill(v); z(E.hold, v > 0.62 ? 2 : 0); }
-    if (P.charge > 0) ring = P.charge; else if (S.interact.alt?.prog > 0) ring = S.interact.alt.prog;
+    if (P.charge > 0) { ring = P.charge; lock = S.carry.toss.v.lock; } else if (S.interact.alt?.prog > 0) ring = S.interact.alt.prog;
     S.input.setRing('throw', ring, lock ? 'lock' : ''); if (H && !this.lb.throw && !S.interact.alt) S.input.setMood('throw', lock ? 'hot' : '');
   }
   txt(el, v) { if (el._t === v) return false; el._t = v; el.textContent = v; return true; }

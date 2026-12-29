@@ -6,7 +6,7 @@ import { boxOf } from './screen.js';
 import { NAV } from '../data/tune/input.js';
 import { STD } from './pad.js';
 
-const SEL = 'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]):not([tabindex="-1"]),textarea:not([disabled]),[data-focus]', PASS = '[data-focus-pass]';
+const SEL = 'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]):not([tabindex="-1"]),textarea:not([disabled]),[data-focus]:not([disabled])', PASS = '[data-focus-pass]';
 const V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const ARROW = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 const OK = new Set(['Enter', 'NumpadEnter', 'KeyE', 'KeyJ', 'Space']), EXTRA = { KeyK: 'X', KeyQ: 'Y', KeyL: 'Y', KeyV: 'VIEW' }; // 键盘上抛键顶 X、道具键顶 Y，和局内的手感一致

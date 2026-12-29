@@ -9,6 +9,7 @@ import { focus } from './focus.js';
 import { haptics } from './haptics.js';
 import { L } from '../i18n.js';
 import { LOOK, PAD } from '../data/tune/input.js';
+import { TOSS } from '../data/tune/toss.js';
 import { icon } from '../ui/icons.js';
 export { KEYCAP, MOUSECAP } from './keys.js';
 
@@ -51,6 +52,9 @@ export class Input {
       onodd: () => focus.host.ui?.toast(L('这只手柄认不出来，用 Steam 的手柄设置打开就行', "This pad isn't recognised. Turn on Steam Input for it."), 'bad', 5200),
     });
     this._ms = { x: 0, y: 0, idle: 99, px: 0, py: 0, at: 0 }; this._hn = 0; this._eat = null; this._padLive = false;
+    this.mouse = { x: 0, y: 0 };  // 光标眼下在画面哪儿（-1~1，上为正），一像素都不丢；瞄准用
+    this.point = { x: 0, y: 0, k: 0, on: false }; // 抛键往哪指：触屏按住「抛」往外拖、手柄右摇杆。k 拖出去几成
+    this.aimBy = 'keys';          // 瞄准听谁的：'mouse' 光标 | 'keys' 键盘（自动挑）| 'touch' | 'pad'
     this.stick = { x: 0, y: 0, active: false, run: false };
     this.bot = null; // 测试用：{move:{x,y}, run, action, throw, tool}
     this.blocked = () => false; // 由 main 注入：暂停、转场、有弹窗时为 true，此时按键不进游戏
@@ -127,9 +131,9 @@ export class Input {
   _mouse(game) {
     let was = 0; // 第二个鼠标键按下时浏览器只发 pointermove，所以统一看 buttons 位
     const sync = (e) => {
-      if (e.pointerType !== 'mouse') return; const m = this._ms, t = e.timeStamp;
+      if (e.pointerType !== 'mouse') return; const m = this._ms, t = e.timeStamp, g = boxOf(this.game), p = pointOf(e); if (g.width) { this.mouse.x = ((p.x - g.left) / g.width) * 2 - 1; this.mouse.y = 1 - ((p.y - g.top) / g.height) * 2; }
       if (t - m.at > 200) { m.at = t; m.px = e.clientX; m.py = e.clientY; } // 200 毫秒里挪了 8 像素以上才算“在用鼠标”，桌子震一下不算
-      if (e.type === 'pointerdown' || Math.abs(e.clientX - m.px) + Math.abs(e.clientY - m.py) >= 8) { this.use('kbm'); m.x = (e.clientX / innerWidth) * 2 - 1; m.y = 1 - (e.clientY / innerHeight) * 2; m.idle = 0; }
+      if (e.type === 'pointerdown' || Math.abs(e.clientX - m.px) + Math.abs(e.clientY - m.py) >= 8) { this.use('kbm'); this.aimBy = 'mouse'; m.x = (e.clientX / innerWidth) * 2 - 1; m.y = 1 - (e.clientY / innerHeight) * 2; m.idle = 0; }
       const now = e.type === 'pointercancel' ? 0 : e.buttons, free = this.live && !e.target.closest?.('button,input,textarea,.modal-wrap,.no-game') && game.contains(e.target);
       for (const [bit, n] of [[1, 'action'], [2, 'throw']]) if ((now ^ was) & bit) { if (!(now & bit)) this._set(n, false, 'm' + bit); else if (free) this._set(n, true, 'm' + bit); }
       was = now;
@@ -164,8 +168,27 @@ export class Input {
     if (l > 1) { x /= l; y /= l; }
     this.move.x = this.enabled ? x : 0; this.move.y = this.enabled ? y : 0;
     this.run = this.enabled && run;
-    this._look(dt); focus.step(dt);
+    this._aimSrc(); this._look(dt); focus.step(dt);
   }
+  /** 瞄准听谁的。动过鼠标就听光标；键盘按了抛、或者鼠标放着不动光在走路，就换回自动挑 */
+  _aimSrc() {
+    const P = this.pad, q = this.point, b = this.b, t = b.throw;
+    if (this.device === 'pad') { this.aimBy = 'pad'; const l = P.on ? Math.hypot(P.lx, P.ly) : 0; q.on = l > TOSS.wheel.pad; if (q.on) { q.x = P.lx / l; q.y = P.ly / l; q.k = Math.min(1, l); } return; }
+    if (this.device === 'touch') { this.aimBy = 'touch'; if (q.on && !t.down && !t.released) this._wheel(0, 0); return; } // 松手那一帧还要用到方向，过后才收
+    q.on = false; if (this.bot) this.aimBy = 'keys'; if (this.aimBy !== 'mouse') { this.aimBy = 'keys'; return; }
+    const idle = this._ms.idle, keyed = t.pressed && !t._src.has('m2'), walk = b.up.down || b.down.down || b.left.down || b.right.down; if ((keyed && idle > TOSS.mouse.key) || (walk && idle > TOSS.mouse.idle)) this.aimBy = 'keys';
+  }
+  /** 左键正按着（扛着钱袋、手边又没别的可做时，它也管扔） */
+  get left() { return this.b.action._src.has('m1'); }
+  /** 光标的样子：'' 平常 | 'on' 准星 | 'lock' 准星套住了东西 */
+  setAim(m) { if ((this._am || '') === m) return; this._am = m; if (m) document.documentElement.dataset.aim = m; else delete document.documentElement.dataset.aim; }
+  /** 触屏「抛」外面那圈轮盘：dx dy 从按下的地方拖出去多少像素。拖回来就又变成自动 */
+  _wheel(dx, dy) {
+    const q = this.point, l = Math.hypot(dx, dy), W = TOSS.wheel; q.on = l > W.dead; if (q.on) { q.x = dx / l; q.y = -dy / l; q.k = clamp((l - W.dead) / (W.full - W.dead), 0, 1); }
+    const el = this.tb.throw; el.classList.toggle('aim', q.on); const k = Math.min(1, l / W.full) * W.full; this.nub.style.transform = q.on ? `translate(${((dx / l) * k).toFixed(1)}px,${((dy / l) * k).toFixed(1)}px)` : ''; if (q.on) this.wheel.style.setProperty('--a', Math.atan2(dy, dx).toFixed(2) + 'rad');
+  }
+  /** 轮盘亮不亮（正在蓄力瞄准的时候） */
+  setWheel(on) { if (this._wh === on) return; this._wh = on; this.tb.throw.classList.toggle('wheel', on); }
 
   // ---------- 触屏 ----------
   _buildTouch(root) {
@@ -177,10 +200,11 @@ export class Input {
       const el = (this.tb[n] = h('button.t-btn.t-' + n, { 'data-raw': '' }, h('i.t-ring', { html: RING }), h('span.t-ic'), h('b'), h('em.num')));
       el._ring = el.querySelector('.fl'); this.btns.append(el);
     }
-    root.append(this.el);
+    root.append(this.el); this.tb.throw.append((this.wheel = h('i.t-wheel', h('i.t-way'), (this.nub = h('i.t-nub')))));
     for (const n in this.tb) {
       const el = this.tb[n];
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} this._set(n, true, 't'); el.classList.add('on'); });
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} this._set(n, true, 't'); el.classList.add('on'); if (n === 'throw') { const p = pointOf(e); el._x = p.x; el._y = p.y; el._id = e.pointerId; this._wheel(0, 0); } });
+      if (n === 'throw') el.addEventListener('pointermove', (e) => { if (e.pointerId !== el._id || !this.b.throw._src.has('t')) return; const p = pointOf(e); this._wheel(p.x - el._x, p.y - el._y); });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { this._set(n, false, 't'); el.classList.remove('on'); });
     }
     // 摇杆：手指按下处为圆心。转场中就按住的手指也先记下，等操作权回来再接管
@@ -221,7 +245,7 @@ export class Input {
     this.el.hidden = !(layout && this.touch);
     this.el.dataset.layout = layout || '';
     for (const n in this.tb) { const l = labels[n]; Array.isArray(l) ? this.setLabel(n, ...l) : this.setLabel(n, l); this.setRing(n, null); this.setMood(n, ''); }
-    if (!layout) this.releaseAll();
+    if (!layout) { this.releaseAll(); this.setAim(''); this.setWheel(false); }
   }
   /** 触屏按钮上的字和图标 id。"闪光\n3" 里换行后的部分显示成角标；英文最长 6 个字母，再长自动小一号 */
   setLabel(n, text, ic) {

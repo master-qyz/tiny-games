@@ -18,7 +18,7 @@ const STILL = !!matchMedia?.('(prefers-reduced-motion: reduce)').matches, POP = 
 const FX = {
   pop: [[{ scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1 }], 260, POP], sign: [[{ scale: 1 }, { scale: 1.2 }, { scale: 1 }], 260, 'ease-in-out', 3],
   call: [[{ scale: 1.9, rotate: '6deg', opacity: 0 }, { scale: 0.96, rotate: '-1deg', opacity: 1, offset: 0.6 }, { scale: 1, rotate: '0deg' }], 340], combo: [[{ scale: 1.8, rotate: '-7deg', opacity: 0 }, { scale: 1, rotate: '-2deg', opacity: 1 }], 260, POP],
-  gust: [[{ scale: 1 }, { scale: 1.34 }, { scale: 1 }], 380, 'ease-in-out', 3],
+  gust: [[{ scale: 1 }, { scale: 1.34 }, { scale: 1 }], 380, 'ease-in-out', 3], gain: [[{ scale: 1, filter: 'brightness(1)' }, { scale: 1.9, filter: 'brightness(1.7)', offset: 0.3 }, { scale: 1, filter: 'brightness(1)' }], 520],
   hit: [[{ scale: 1.26, translate: '5px 0', color: '#ff6a4a' }, { scale: 1.2, translate: '-5px 0', offset: 0.25 }, { scale: 1.1, translate: '4px 0', color: '#ff6a4a', offset: 0.55 }, { scale: 1, translate: '0 0' }], 440],
   ram: [[{ opacity: 1 }, { opacity: 0.25, offset: 0.16 }, { opacity: 1, offset: 0.3 }, { opacity: 0.25, offset: 0.46 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 800, 'linear'], ramL: [[{ translate: '-34px 0' }, { translate: '26px 0' }], 270, 'ease-out', 3], ramR: [[{ translate: '34px 0' }, { translate: '-26px 0' }], 270, 'ease-out', 3],
   vig: [[{ opacity: 0.75 }, { opacity: 0 }], 380], vigB: [[{ opacity: 1 }, { opacity: 0 }], 760], knock: [[{ translate: '0 0' }, { translate: '-6px 3px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }], 300, 'linear'],
@@ -72,13 +72,15 @@ export class Hud {
     const { warnEl: W, callEl: C, noteEl: N } = this, aim = (el, dir) => this.set(el, 'd', dir, (v) => { el.className = 'ic d-' + v; }); this.show(W, b.kind === 'sign'); this.show(C, b.kind === 'ribbon'); this.show(N, b.kind === 'note');
     if (b.kind === 'sign') { this.text(this.warnT, b.text); aim(this.warnA, b.dir); play(W, 'pop'); play(this.warnA.parentNode, 'sign'); }
     else if (b.kind === 'ribbon') { this.text(this.callT, b.text); this.text(this.callS, b.sub); this.show(this.callA, !!b.dir); if (b.dir) { aim(this.callA, b.dir); play(this.callA, 'sign'); } this.cls(C, 'rt', b.dir === 'right'); play(C, 'call'); }
-    else { this.text(this.noteT, b.text); play(N, 'pop'); if (this.wind) play(this.wind, 'gust'); }
+    else { this.set(N, 'p', b.pic || '', (v) => { N.firstChild.replaceWith(icon(v || 'siren')); N.className = 'eh-note ' + v; }); this.text(this.noteT, b.text); play(N, 'pop'); if (this.wind && !b.pic) play(this.wind, 'gust'); }
   }
   hush() { this.show(this.warnEl, false); this.show(this.callEl, false); this.show(this.noteEl, false); }
   /** 警车准备侧撞：对应屏幕边缘闪红，箭头往里推 */
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
   hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
+  /** 捡到氮气、修车包：表上对应的那个小图标鼓一下，看得出加到哪儿去了 */
+  gain(kind) { for (const el of this.dash.pics[kind] || []) play(el, 'gain'); }
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车 ×${n}`, `Near miss ×${n}`) : L('擦车', 'Near miss')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
   setTip(nodes) { this.tip.hidden = !nodes; if (nodes) { this.tip.replaceChildren(...nodes); play(this.tip, 'pop'); } }

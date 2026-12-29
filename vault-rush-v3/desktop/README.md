@@ -9,6 +9,7 @@ cd desktop
 npm ci && node node_modules/electron/install.js   # 只要一次。机器走代理的，后一条前面加 NODE_USE_ENV_PROXY=1
 npm run pack          # Linux + Windows，放在 out/（不进版本库）。加 -- --zip 顺便压成一个文件
 npm run smoke         # 真的打开、存、读、关一遍打好的 Linux 包，约 40 秒，用临时目录，不碰真存档
+npm run smoke -- --ending   # 拿第七章的存档从第三幕开到家、看完回家、关掉，再只拷存档文件到另一个目录打开。约两分钟
 npm test              # 存档、窗口、字体、打包脚本的测试，不开 Electron
 ```
 
@@ -27,6 +28,7 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 | `pack.mjs` `fonts.mjs` `icon.mjs` | 打包、裁字体、画图标（网页主屏幕用的三张也是 `icon.mjs` 画的） |
 | `smoke.cjs` | 冒烟 |
 | `steam/shots.mjs` | 商店图：开着真游戏拍，中英各一套；`node steam/shots.mjs list` 看有哪些 |
+| `steam/feats.mjs` | 印出成就清单（API 名、中英名字和说明、哪几条藏着），照着填后台 |
 | `steam/upload.mjs` | 查一遍包、填好上传单、印出要自己敲的命令。不登录、不上传 |
 | `licenses/` | 字体和 three.js 的许可证，跟着包走，不能删 |
 
@@ -60,5 +62,5 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 
 - Linux / Deck 的启动项填 `linux-launch.sh`，Windows 填 `FlatBrokeBandits.exe`。传的是 `out/` 里的整个文件夹，不用压缩。
 - Deck 上默认全屏、大字号、手柄图标（靠 Steam 设的 `SteamDeck=1` 认出来）。
-- 接成就：只改 `preload.cjs` 里的 `steam: null`，给一个带 `achieve(id)` 的对象。
+- 接成就：只改 `preload.cjs` 里的 `steam: null`，给一个带 `achieve(id)` 的对象。游戏那头已经接好：打完一单、换一章、开机时各报一次（开机把以前记下的全部再报一遍，所以晚接上、换机器都补得齐），`id` 就是 `src/game/feats.js` 里的那个。
 - 上架前把 `pack.mjs` 里的 `MAKER` 换成发行人的真名，它写在 exe 的属性和版权里。

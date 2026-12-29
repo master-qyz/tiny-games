@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { host, registry, openPage, openScene, cli, isMain } from './drive.mjs';
 const LIM = JSON.parse(readFileSync(new URL('./budget.json', import.meta.url), 'utf8')).leak, HOOK = readFileSync(new URL('./gl-hook.js', import.meta.url), 'utf8');
-const NAMES = { geo: '几何', tex: '贴图', prog: '着色器', fb: '帧缓冲', texMB: '贴图显存', rbMB: '缓冲显存', nodes: '页面节点', listeners: '监听', heap: 'JS 堆' };
+const NAMES = { geo: '几何', tex: '贴图', prog: '着色器', fb: '帧缓冲', texMB: '贴图显存', rbMB: '缓冲显存', nodes: '页面节点', listeners: '监听', heap: 'JS 堆', cvMB: '画布' };
 const home = async () => { __vr.ui.closeAll(); await __vr.go('street', { mode: 'free' }); __vr.fast(1); };
 
 export async function leak(H, { n = 10, only = '', q = 'mid', log = () => {} } = {}) {
@@ -18,8 +18,8 @@ export async function leak(H, { n = 10, only = '', q = 'mid', log = () => {} } =
     if (want && !want.includes(id)) continue; const g = await H.open({ params: `debug&fresh&q=${q}&noloop&mode=free`, w: 640, h: 360, init: HOOK }), cdp = await g.ctx.newCDPSession(g.page), T = []; await cdp.send('Performance.enable'); await cdp.send('HeapProfiler.enable'); log(name);
     try {
       for (let i = 0; i < N; i++) {
-        await run(g, i); const m = await g.page.evaluate(async () => { await new Promise((r) => setTimeout(r, 250)); __frame(1); return __memo(); }); await cdp.send('HeapProfiler.collectGarbage');
-        const P = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])), r = { ...Object.fromEntries(['geo', 'tex', 'prog', 'fb', 'texMB', 'rbMB'].map((k) => [k, m[k]])), nodes: P.Nodes, listeners: P.JSEventListeners, heap: +(P.JSHeapUsedSize / 1048576).toFixed(1) };
+        await run(g, i); const m = await g.page.evaluate(async () => { await new Promise((r) => setTimeout(r, 250)); __frame(1); return __memo(); }); for (let k = 0; k < 3; k++) { await cdp.send('HeapProfiler.collectGarbage'); await g.page.waitForTimeout(60); } m.cvMB = await g.page.evaluate(() => __cvMB());
+        const P = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])), r = { ...Object.fromEntries(['geo', 'tex', 'prog', 'fb', 'texMB', 'rbMB', 'cvMB'].map((k) => [k, m[k]])), nodes: P.Nodes, listeners: P.JSEventListeners, heap: +(P.JSHeapUsedSize / 1048576).toFixed(1) };
         T.push(r); log(`  ${String(i + 1).padStart(2)}  ` + Object.entries(r).map(([k, v]) => `${NAMES[k]} ${v}`).join('  '));
       }
       const bad = []; if (T.length > lap * 2) for (const k in NAMES) { const top = (q) => Math.max(...q.map((x) => x[k])), a = top(T.slice(lap, lap * 2)), b = top(T.slice(-lap)), lim = LIM[k] || 1; if (b > a * lim + 1e-6) bad.push(`${NAMES[k]} ${a} → ${b}`); } // 每轮去的地方不同，拿整圈里最大的那个比

@@ -9,7 +9,7 @@ export const ESCAPE = {
   relock: 5,                                       // 探照灯锁定一次以后歇几秒才能再锁，免得一句“被锁定”连喊三遍
   first: 5, firstK: .3, firstOut: 3,               // 开出去头几秒：自己车道上不放民车，这几秒里撞了什么只算几成；之后再用几秒慢慢放到十成
   throw: .04, near: .006,                          // 撒一把钱扔掉几成、擦车一次值几成
-  bustOff: .14, repair: .16,                       // 被围住时按一下松多少；工具箱修几成
+  bustOff: .14, repair: .16, nitro: .55,           // 被围住时按一下松多少；修车包修几成；一瓶氮气加几瓶的量（满瓶是 1，改装以后更多）
   trim: .9,                                        // 正文段缩到几成（连环劫另算）
 };
 
@@ -42,3 +42,9 @@ export const BITE = [.2, .9, .4, 1.1];
 export const CUE = { gap: 1, ribbon: 1.6, secs: 2.1, eta: 2.3, late: .5, soon: 1.7 };
 /** 车顶飘字（escape/floats.js）：life 一行亮几秒，join 几秒内的几笔掉钱合成一行，rows 一列最多几行 */
 export const FLOAT = { life: 1.25, join: .6, rows: 4 };
+/**
+ * 路上的好东西怎么招呼人（escape/goods.js）：给多少在上面 ESCAPE 的 repair、nitro，这里只管看不看得见。时速 200 是每秒 38 米，提前两秒就是 76 米
+ *   see 多少米开始冒出来、多少米全亮　px 牌子占屏幕高的几成 [近, 远]、最小几个像素　size 牌子最小最大几米　lift 牌子离地几米（高过车顶，不挡前车和路障）　tall 竖屏：按屏幕宽的几倍当高来算、离地几米
+ *   ring 地上光圈半径几米　arrows 路面箭头最多几个，step 隔几米一个　pop 捡到那一下炸多少秒　tell 头一回见到：[最晚提前几秒说, 最早提前几秒说, 亮几秒]
+ */
+export const GOOD = { see: [135, 100], px: [.084, .062, 32], size: [2.2, 8.5], lift: 3.1, tall: [1.25, 2.2], ring: 1.7, arrows: 4, step: 4.6, pop: .55, tell: [1.1, 3, 2.8] };

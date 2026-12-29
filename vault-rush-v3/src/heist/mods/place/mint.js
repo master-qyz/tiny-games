@@ -1,5 +1,5 @@
-// 吞金印钞厂：按一下红钮就开印，越印越快，十六到三十秒之间一定卡纸。卡以前按停，这一卷的钱全归你，滚筒里压着的那一摞也整摞吐出来，档位越高吐得越多；
-//   卡了，那一摞全搅成纸片，当晚往后印的都是花票，只值三成。停得准不准差在哪儿，主要就差在这一摞上。
+// 吞金印钞厂：按一下红钮就开印，越印越快，十六到三十秒之间一定卡纸。卡以前按停，这一卷的钱全归你，滚筒里压着的那一摞也整摞吐出来：等到冒烟再停，那一摞厚得多；前两卷都停准了，最后一卷翻倍；
+//   卡了，那一摞全搅成纸片，当晚往后印的都是花票，只值三成。看懂报信、敢多等一步的人，多赚的主要就是这一摞。
 //   机器：off ─按→ spin（1.5 秒）→ run ─按→ change（换纸 4 秒）→ off；run 到了卡纸那一秒 → jam（1.6 秒）→ limp（本卷剩下的，一秒最多一捆）→ change
 //         三卷用完 → empty。刚按下去还没转起来、或者才印了一两秒就再按：退回 off，不算用掉一卷（手快连点不白扔）。卡过以后再开也是 limp，不会再卡，也不再报信。
 //   三步报信分得很开：抖（机身晃、指针乱跳、满屋哐哐响）→ 冒烟（烟囱白烟变黑）→ 变尖（指针进红区、红钮狂闪、机器声跳一档）。
@@ -21,22 +21,24 @@ const WARN = ['shake', 'smoke', 'shrill'], CRY = [1.4, 1.6, 1.05]; // 每一步�
 
 /** 印钞机的规则：不碰画面和声音，出了什么事叫 on(名字, 值)。plan 三卷纸各第几秒 { shake, smoke, shrill, jam } */
 export class Press {
-  constructor(plan, on = () => {}) { this.plan = plan; this.on = on; this.roll = 0; this.st = 'off'; this.t = 0; this.k = 0; this.acc = 0; this.warn = 0; this.junk = false; this.made = 0; this.stops = 0; this.jams = 0; this.due = 0; this.dueT = 0; }
+  constructor(plan, on = () => {}) { this.plan = plan; this.on = on; this.roll = 0; this.st = 'off'; this.t = 0; this.k = 0; this.acc = 0; this.warn = 0; this.junk = false; this.made = 0; this.stops = 0; this.jams = 0; this.due = 0; this.dueT = 0; this.clean = 0; }
   /** 机器在走纸 */
   get running() { return this.st === 'run' || this.st === 'limp'; }
   /** 每秒几捆 */
   get rate() { if (!this.running) return 0; const v = Math.min(R.cap, R.base * 2 ** Math.floor(this.t / R.every)); return this.st === 'limp' ? Math.min(R.limp, v) : v; }
   /** 第几档：0 停着，1～5 */
   get gear() { return this.running ? Math.round(Math.log2(this.rate / R.base)) + 1 : 0; }
+  /** 前面几卷都停准了，轮到最后一卷 */
+  get jackpot() { return this.roll === R.rolls - 1 && this.clean === this.roll; }
   /** 这会儿按停，滚筒里那一摞能整摞吐出几块 */
-  get drum() { return this.st === 'run' ? R.drum[this.gear - 1] || 0 : 0; }
+  get drum() { return this.st === 'run' ? R.drum[this.warn] * (this.jackpot ? R.last : 1) : 0; }
   /** 这一卷还剩几成纸 */
   get paper() { return this.running || this.st === 'jam' ? clamp(1 - this.t / R.roll, 0, 1) : this.st === 'change' ? 0 : 1; }
   go(st) { this.st = st; this.k = 0; }
   /** 按一下红钮：start 开了　stop 停了　cancel 还没转起来就反悔　null 这会儿按不动 */
   press() {
     if (this.st === 'off') { this.go('spin'); this.t = 0; this.warn = 0; return 'start'; } if (this.st === 'spin') { this.go('off'); return 'cancel'; }
-    if (!this.running) return null; if (this.t < R.regret) { this.go('off'); return 'cancel'; } const good = this.st === 'run', n = this.drum; if (good) { this.stops++; this.due += n; } const e = { roll: this.roll, t: this.t, good, n }; this._done(); this.on('stop', e); return 'stop';
+    if (!this.running) return null; if (this.t < R.regret) { this.go('off'); return 'cancel'; } const good = this.st === 'run', n = this.drum; if (good) { this.stops++; this.due += n; if (n) this.clean++; } const e = { roll: this.roll, t: this.t, good, n }; this._done(); this.on('stop', e); return 'stop';
   }
   /** 这一卷到此为止 */
   _done() { this.warn = 0; this.roll++; this.go(this.roll >= R.rolls ? 'empty' : 'change'); if (this.st === 'empty') this.on('empty'); }
@@ -63,7 +65,7 @@ export default class Mint {
     const S = this.S, B = this.btn; this.belt.build(); this.man.build(); this.view = new MintView(this); this._button(); this._lever(); if (!this.first) return;
     const P = this.press, near = (o, r) => Math.hypot(S.player.pos.x - o.x, S.player.pos.z - o.z) < r; this.teach = new Teach(S, [
       { title: say(SAID.teach[0]), text: L('越印越快，印好的自己送到大门口', 'It gets faster. The belt takes the cash to the door'), when: () => near(B, 6), ok: () => P.running || P.roll > 0 },
-      { title: say(SAID.teach[1]), text: L('先抖，再冒烟，叫得刺耳就快卡了。按停多吐一摞，卡了只值三成', 'Shaking, then smoke, then a shriek. Stop it for a bonus stack. Jam it and prints pay 30%'), when: () => P.warn > 0 && ((this.was = P.stops), true), ok: () => P.stops > this.was }, // 只有按停了才打勾；卡了走 _flop
+      { title: say(SAID.teach[1]), text: L('先抖，再冒烟，叫得刺耳就快卡了。停得越晚，多吐得越多；卡了只值三成', 'Shaking, then smoke, then a shriek. The later you stop, the bigger the bonus. Jam it and prints pay 30%'), when: () => P.warn > 0 && ((this.was = P.stops), true), ok: () => P.stops > this.was }, // 只有按停了才打勾；卡了走 _flop
       { title: say(SAID.teach[2]), text: L('工头把传送带倒过来了，钱在往回走', 'The foreman threw it in reverse. The cash is going back'), when: () => this.belt.dir < 0, ok: () => this.belt.dir > 0 },
     ]);
   }
@@ -79,8 +81,9 @@ export default class Mint {
     if (T.i === 1 && !T.on && this.belt.dir < 0) T.i = 2; T.update(dt);
   }
   /** 屏幕边上那只金箭头：带子刚倒着转的一阵子，还有钱要回头，就指道杆（在画面里它自己不出来） */
-  start() { const S = this.S, M = this; let own = null; Object.defineProperty(S.tut, 'goal', { configurable: true, get: () => own || M.goal(), set: (v) => { own = v; } }); }
-  goal() { return this.point > 0 && !this.S.run.chase?.took ? this.way : null; }
+  start() { const T = this.S.tut, M = this, was = Object.getOwnPropertyDescriptor(T, 'goal'); let own = was?.value ?? null; Object.defineProperty(T, 'goal', { configurable: true, get: () => (was?.get ? was.get() : own) || M.goal(), set: (v) => { if (was?.set) was.set(v); else own = v; } }); } // 别人（教程、大活）已经在指路的，先听别人的
+  _point(dt) { const back = this.belt.dir < 0; this.point = back ? this.point - dt : R.point; this.lost = back && this.belt.left() > 0; }
+  goal() { return this.lost && this.point > 0 && !this.S.run.chase?.took ? this.way : null; }
 
   // ---------------------------------------------------------------- 红钮、道杆
   _button() {
@@ -90,11 +93,11 @@ export default class Mint {
         const st = P.st, off = st === 'off'; t.touch = off ? T.off[0] : T.go[0]; t.ic = off ? 'play' : 'pause'; t.busy = false;
         if (st === 'empty') { t.verb = say(SAID.out); t.sub = ''; return 2; } if (st === 'change') { t.verb = L('正在换纸', 'Loading paper'); t.sub = this._rollN(); return 2; } if (st === 'jam') { t.verb = L('卡住了', 'Jammed'); t.sub = ''; return 2; }
         if (off) { t.verb = T.off[0]; t.sub = P.junk ? L('机器坏了，只值三成', 'Broken. Pays 30%') : this._rollN(); return 1; } t.verb = T.go[0];
-        t.sub = P.warn ? [L('在抖了', "It's shaking"), L('冒烟了', 'Smoke'), L('马上就卡！', 'About to jam!')][P.warn - 1] : P.running ? L(`每秒 ${P.rate} 捆`, `${P.rate} a second`) : ''; return 1;
+        t.sub = P.warn ? [L(`在抖了，按停多吐 ${P.drum} 块`, `It's shaking. Stop: +${P.drum} bricks`), L(`冒烟了，按停多吐 ${P.drum} 块`, `Smoke. Stop: +${P.drum} bricks`), L(`马上就卡！按停多吐 ${P.drum} 块`, `About to jam! Stop: +${P.drum} bricks`)][P.warn - 1] : P.running ? L(`每秒 ${P.rate} 捆`, `${P.rate} a second`) : ''; return 1;
       },
     });
   }
-  _rollN() { return L(`第 ${this.press.roll + 1}/${R.rolls} 卷纸`, `Roll ${this.press.roll + 1} of ${R.rolls}`); }
+  _rollN() { return this.press.jackpot ? L(`最后一卷，多吐的翻 ${R.last} 倍`, `Last roll: ${R.last}x bonus`) : L(`第 ${this.press.roll + 1}/${R.rolls} 卷纸`, `Roll ${this.press.roll + 1} of ${R.rolls}`); }
   _lever() {
     const B = this.belt, q = B.lever, S = this.S; S.interact.add({
       x: q.x, z: q.z, y: 1.75, r: 1.6, pri: 0.5, kind: 'lever', mode: 'hold', ic: 'gear', touch: L('扳', 'Pull'), verb: '', val: 0, prog: 0,
@@ -117,7 +120,7 @@ export default class Mint {
   }
   _jam(e) {
     const S = this.S; S.bus.emit('press:jam', e); sound(S, 'mt_jam', { vol: this._hear(0.6) }); S.audio.cut?.('mt_shrill'); S.engine.shake(0.5); haptics.feel('slam'); this.talk.q.length = 0; this.talk.t = -1e9; this.talk.say(say(SAID.jam), 6); this.view?.burst(); this._flop();
-    S.noise(3, L('咔嚓！', 'Crunch!'), { x: this.at.x, y: 0.8, z: this.at.z }, 'jam'); this._cry(L('往后印的都是花票，只值三成', 'Misprints from now on. They pay 30%'), 'bad', 1.1);
+    S.noise(3, L('咔嚓！', 'Crunch!'), { x: this.at.x, y: 0.8, z: this.at.z }, 'jam'); this._cry(L('那一摞全搅烂了！往后印的只值三成', 'Bonus stack shredded! Misprints pay 30%'), 'bad', 1.1);
   }
   _stop(e) {
     const S = this.S; this.last = e; if (!e.good) return; S.bus.emit('mint:stopped', { roll: e.roll, t: e.t }); S.audio.cut?.('mt_shrill'); const n = Math.max(1, Math.floor(e.t)), hot = e.t >= this.press.plan[e.roll].shrill;
@@ -132,7 +135,7 @@ export default class Mint {
   drive(g, dt) { return this.act?.(g, dt) || this.man.drive(g, dt); } // act：进场演出正借着他
   guard(g, what) { this.man.guard(g, what); }
   update(dt) {
-    const S = this.S, P = this.press, live = S.phase === 'play', w = P.warn; if (live) { P.update(dt); this.talk.update(); this._teach(dt); this.point = this.belt.dir < 0 && this.belt.left() ? this.point - dt : R.point; }
+    const S = this.S, P = this.press, live = S.phase === 'play', w = P.warn; if (live) { P.update(dt); this.talk.update(); this._teach(dt); this._point(dt); }
     if (live && w && P.warn && (this.cry -= dt) <= 0) { this.cry = CRY[w - 1]; sound(S, 'mt_' + WARN[w - 1], { vol: this._hear([0.4, 0.45, 0.55][w - 1]) }); } // 隔一会儿叫一声，满屋都听得到
     const on = live && (P.running || P.st === 'spin'), rate = P.st === 'spin' ? 0.55 + 0.1 * (P.k / R.spin) : 0.5 + 0.2 * P.gear + (w === 3 ? 0.55 : 0) + (P.st === 'limp' ? Math.sin(S.t * 5) * 0.08 : 0); S.audio.loop('mt_press', on ? 0.75 * this._hear(0.28) : 0, { rate: clamp(rate, 0.55, 2.1) });
     this.belt.update(dt, live); this.man.update(dt, live); this.view?.update(dt);

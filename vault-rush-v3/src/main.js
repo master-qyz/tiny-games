@@ -164,12 +164,12 @@ class Game {
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
-        this.engine.rest(); this.cur = this.scenes[name] ||= new Cls(this.ctx);
+        this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         await this.cur.enter(params);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;
-        await this.engine.warm(this.cur.scene, this.cur.camera, this.cur.views?.()); this.warming = false;
+        const E = this.engine, { scene, camera } = this.cur; await E.warm(scene, camera, this.cur.views?.()); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (E.trial(scene, camera)) await E.warm(scene, camera); } this.warming = false;
         this.engine.render(this.cur.scene, this.cur.camera, 0.016);
       }, params.wipe);
     } finally { this.switching = this.warming = false; this._busy(); }

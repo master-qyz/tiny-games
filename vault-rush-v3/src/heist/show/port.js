@@ -1,5 +1,5 @@
 // 吞金港的进场演出：旱龙船下水。船装着轮子从港口大街冲过去，一头扎进海里，码头上的人全跑去看，大闸敞着没人管，你的车悄悄倒进来。
-//   全套（第一次，6.6 秒）：四下鼓，旱龙船从左边滑下来 → 从闸口飞过去，看闸的吓一跳，拔腿就追 → 街到头就是海，扑通，不倒翁在船尾晃三下 → 众人全背对着门，你的车倒进来 → 一道闪电照亮六只箱子和舱单牌 → 横幅，人能动
+//   全套（第一次，8 秒）：四下鼓，旱龙船从左边滑下来 → 从闸口飞过去，看闸的吓一跳，拔腿就追 → 街到头就是海，扑通，不倒翁在船尾晃三下 → 看闸的三位在岸边一字排开，举牌打分：10、10、3 → 没人看着门，你的车倒进来 → 一道闪电照亮六只箱子和舱单牌 → 横幅，人能动
 //   短的（以后，2.2 秒）：船已经在海里漂着，从停车那一段开始，照样有那道闪电。mode 为 null（调试）直接是演完的样子
 // 旱龙船是 art/rigs.js 的 makeRig('boat')。演完它在东边岸壁外头自己划着漂，走到院子东半边就看得见；离远了整只不画。
 // 所有东西进场时就建好，位置和机位都由时间直接算；跳过和演完走同一个 _rest()，落在同一处。
@@ -7,13 +7,14 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth, easeInOut, easeOutBack, dampAngle, h } from '../../core/util.js';
 import { createCharacter } from '../../art/characters.js';
 import { CIV_POSE } from '../../art/characterCivs.js';
+import { Kit, box } from '../../art/kit.js';
 import { makeRig } from '../../art/rigs.js';
 import { L } from '../../i18n.js';
 import { LEVEL, seaOf } from '../mods/place/portSea.js';
 import { sound } from '../mods/place/kit.js';
 
-/** 时间表（秒）：pass 船从闸口飞过，run 看闸的追出去，leap 冲出岸，splash 落水，van 镜头切回闸口、车倒进来，park 停稳，out 下车，flash 闪电，boom 雷响，end 人能动，tail 横幅和黑边收完 */
-const FULL = { pass: 1.15, run: 1.35, leap: 2.2, splash: 2.62, van: 3.6, park: 4.3, out: 4.3, wide: 4.5, flash: 4.75, boom: 5.05, end: 5.8, tail: 0.8 }, SHORT = { pass: -9, run: -9, leap: -9, splash: -9, van: -0.4, park: 0.3, out: 0.3, wide: 0.55, flash: 0.8, boom: 1.05, end: 1.65, tail: 0.55 };
+/** 时间表（秒）：pass 船从闸口飞过，run 看闸的追出去，leap 冲出岸，splash 落水，score 举牌打分，van 镜头切回闸口、车倒进来，park 停稳，out 下车，flash 闪电，boom 雷响，end 人能动，tail 横幅和黑边收完 */
+const FULL = { pass: 1.15, run: 1.35, leap: 2.2, splash: 2.62, score: 3.75, van: 5.0, park: 5.7, out: 5.7, wide: 5.9, flash: 6.15, boom: 6.45, end: 7.2, tail: 0.8 }, SHORT = { pass: -9, run: -9, leap: -9, splash: -9, score: 99, van: -0.4, park: 0.3, out: 0.3, wide: 0.55, flash: 0.8, boom: 1.05, end: 1.65, tail: 0.55 };
 const PI = Math.PI, H = PI / 2, DOWN = (52 * PI) / 180, X0 = -17, NOSE = 3.5, SINK = LEVEL - 0.42, _a = new THREE.Vector3(); // X0 船从哪滑进画面；NOSE 船头比船心靠前多少；SINK 漂着的时候船心多低（轮子在水下）
 /** 沿折线走到第 s 米 → { x, z, yaw } */
 function along(W, s) { for (let i = 1; i < W.length; i++) { const dx = W[i][0] - W[i - 1][0], dz = W[i][1] - W[i - 1][1], l = Math.hypot(dx, dz) || 1e-3; if (s <= l || i === W.length - 1) { const k = clamp(s / l, 0, 1); return { x: W[i - 1][0] + dx * k, z: W[i - 1][1] + dz * k, yaw: Math.atan2(dx, dz) }; } s -= l; } return { x: W[0][0], z: W[0][1], yaw: 0 }; }
@@ -26,7 +27,7 @@ export default class PortShow {
     this.road = (Q.north + Q.za) / 2; this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const rig = (this.rig = makeRig('boat')); S.scene.add(rig.root); S.rf.hide.push(rig.root); rig.cover?.(0); this.men = []; this.sail = 99; // sail：下水以后漂了几秒
     if (!mode) { this.finish(true); return; }
     const d = v.door; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], [this.land.x, this.land.z]]; this.hold = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait]);
-    if (mode === 'full') { this.sail = -99; const shore = [Q.shore - 1.3, this.road]; for (const [i, w] of [[0, [[f.x1 + 0.7, f.z - 1.5], [f.x1 + 3, this.road + 0.5], [shore[0], shore[1] + 1.1]]], [1, [[Q.shore - 8, this.road + 2.4], [shore[0] - 0.3, shore[1] - 0.6]]], [2, [[f.x0 - 0.9, f.z - 1.3], [f.x0 + 2, this.road + 1.5], [shore[0] - 1.5, shore[1] + 0.3]]]]) { const ch = createCharacter({ kind: i === 1 ? 'guard' : ['clerk', 0, 'courier'][i], seed: 41 + i }); S.scene.add(ch.root); S.rf.hide.push(ch.root); this.men.push({ ch, w, n: long(w), at: this.T.run + (i === 1 ? 0.75 : i * 0.12), yaw: i === 1 ? 0.4 : PI, x: w[0][0], z: w[0][1] }); } }
+    if (mode === 'full') { this.sail = -99; const shore = [Q.shore - 1.3, this.road]; for (const [i, w] of [[0, [[f.x1 + 0.7, f.z - 1.5], [f.x1 + 3, this.road + 0.5], [shore[0] + 0.1, shore[1] + 0.7]]], [1, [[Q.shore - 8, this.road + 2.4], [shore[0] - 1.15, shore[1] + 0.55]]], [2, [[f.x0 - 0.9, f.z - 1.3], [f.x0 + 2, this.road + 1.5], [shore[0] - 2.4, shore[1] + 0.7]]]]) { const ch = createCharacter({ kind: i === 1 ? 'guard' : ['clerk', 0, 'courier'][i], seed: 41 + i }); S.scene.add(ch.root); S.rf.hide.push(ch.root); this.men.push({ ch, w, n: long(w), at: this.T.run + (i === 1 ? 0.75 : i * 0.12), yaw: i === 1 ? 0.4 : PI, x: w[0][0], z: w[0][1], card: this._card([10, 3, 10][i]) }); } }
     S.audio.warmPlace?.('street'); S.audio.warmPlace?.('port'); S.ui.bannerEl.hidden = true; const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false; if (mode === 'short') S.door.open(1); else S.door.close();
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
     this._listen(true); S.hud.root.classList.add('show'); this._boat(0, 0); this._van(0, 0); this._shot(0);
@@ -39,7 +40,7 @@ export default class PortShow {
   _keys() {
     const T = this.T, f = this.f, v = this.S.grid.van, r = this.road, q = this.q, tall = this.S.engine.w < this.S.engine.h, gate = [v.x - 0.6, 0.8, v.rear - 0.4, tall ? 9 : 14, 0.8], yard = [T.wide + 0.2, 0.4, 0, f.z + (tall ? 9 : 10.5), tall ? 24 : 38, 0.98];
     this.keys = this.mode === 'short' ? [[0, ...gate], [T.wide - 0.15, ...gate], yard, [T.end - 0.35, ...yard.slice(1)]]
-      : [[0, X0 + 4, 0.8, r + 0.2, tall ? 9 : 15, 0.86], [0.55, X0 + 9, 0.9, r + 0.2, tall ? 9 : 14, 0.84], [T.pass + 0.1, f.x + 1.5, 1.1, r + 0.8, tall ? 9 : 15, 0.56], [T.leap - 0.35, q.shore - 7, 0.9, r + 0.4, tall ? 9 : 15, 0.8], [T.leap + 0.15, q.shore + 0.5, 0.8, r + 0.4, tall ? 9 : 15, 0.56], [T.splash + 0.2, q.shore + 3.4, 0.2, r + 0.3, tall ? 10 : 14, 0.5], [T.van - 0.02, q.shore + 2.4, 0.4, r + 0.4, tall ? 8.6 : 12, 0.46], [T.van, ...gate], [T.wide - 0.1, ...gate], yard, [T.end - 0.4, ...yard.slice(1)]];
+      : [[0, X0 + 4, 0.8, r + 0.2, tall ? 9 : 15, 0.86], [0.55, X0 + 9, 0.9, r + 0.2, tall ? 9 : 14, 0.84], [T.pass + 0.1, f.x + 1.5, 1.1, r + 0.8, tall ? 9 : 15, 0.56], [T.leap - 0.35, q.shore - 7, 0.9, r + 0.4, tall ? 9 : 15, 0.8], [T.leap + 0.15, q.shore + 0.5, 0.8, r + 0.4, tall ? 9 : 15, 0.56], [T.splash + 0.2, q.shore + 3.4, 0.2, r + 0.3, tall ? 10 : 14, 0.5], [T.score - 0.3, q.shore + 2.4, 0.4, r + 0.4, tall ? 8.6 : 12, 0.46], [T.score + 0.1, q.shore - 2.3, 1.45, r + 0.6, tall ? 5.4 : 6.6, 0.24], [T.van - 0.02, q.shore - 2.3, 1.5, r + 0.6, tall ? 5 : 6, 0.24], [T.van, ...gate], [T.wide - 0.1, ...gate], yard, [T.end - 0.4, ...yard.slice(1)]];
   }
 
   // ---------------------------------------------------------------- 镜头
@@ -60,7 +61,11 @@ export default class PortShow {
     R.y = SINK - 0.55 * bob * Math.cos(s * 6.4); R.anim(this.rt, true); r.position.x = lerp(x1 + 0.8 * (1 - Math.exp(-s * 3)), xs, turn) + Math.sin(this.rt * 0.23) * 0.25 * turn; r.position.z = z; r.rotation.y = -H * turn + Math.sin(this.rt * 0.31) * 0.07 * turn; r.rotation.z = -0.36 * bob * Math.cos(s * 5.2) + Math.sin(this.rt * 0.9) * 0.02; R.tip(clamp(s / 0.15, 0, 1) * 1.1 * Math.exp(-s * 1.3) * Math.cos(s * 9.2)); // 不倒翁正好晃三下
   }
   /** 看闸的三个：打着哆嗦让开 → 追出去 → 站在岸边背对着大闸看海 */
-  _men(t, dt) { for (const [i, m] of this.men.entries()) { const u = clamp((t - m.at) / 1.55, 0, 1), go = u > 0 && u < 1, p = along(m.w, smooth(u) * m.n), sp = dt ? Math.hypot(p.x - m.x, p.z - m.z) / dt : 0; m.x = p.x; m.z = p.z; m.yaw = dampAngle(m.yaw, go ? p.yaw : u >= 1 ? H + (i - 1) * 0.12 : PI, 12, dt); m.ch.root.position.set(p.x, 0, p.z); m.ch.root.rotation.y = m.yaw; m.ch.animate(dt, { speed: go ? Math.min(6, sp) : 0, action: 'none', pose: go ? CIV_POSE.flee : t > this.T.pass - 0.25 && !u ? CIV_POSE.startle : u >= 1 && i !== 1 ? CIV_POSE.hands : null, rate: 14 }); m.ch.root.visible = t < this.T.van; } }
+  _men(t, dt) { for (const [i, m] of this.men.entries()) { const u = clamp((t - m.at) / 1.55, 0, 1), go = u > 0 && u < 1, p = along(m.w, smooth(u) * m.n), sp = dt ? Math.hypot(p.x - m.x, p.z - m.z) / dt : 0; m.x = p.x; m.z = p.z; const sc = t - this.T.score - i * 0.16, up = easeOutBack(clamp(sc / 0.2, 0, 1)); m.yaw = dampAngle(m.yaw, go ? p.yaw : sc > -0.25 ? (i - 1) * 0.1 : u >= 1 ? H + (i - 1) * 0.12 : PI, 12, dt); m.card.visible = sc > 0 && t < this.T.van; m.card.position.set(p.x, 1.72 + 0.44 * up, p.z + 0.12); m.card.scale.setScalar(Math.max(0.01, up)); m.card.rotation.z = Math.sin(t * 9 + i * 2) * 0.05; if (sc > 0 && this._once('sc' + i, true)) this.S.audio.play('popup', { vol: 0.8, rate: 1.1 - (i === 1 ? 0.35 : 0) }); m.ch.root.position.set(p.x, 0, p.z); m.ch.root.rotation.y = m.yaw; m.ch.animate(dt, { speed: go ? Math.min(6, sp) : 0, action: 'none', pose: go ? CIV_POSE.flee : t > this.T.pass - 0.25 && !u ? CIV_POSE.startle : u >= 1 && (i !== 1 || sc > -0.1) ? CIV_POSE.hands : null, rate: 14 }); m.ch.root.visible = t < this.T.van; } }
+  /** 打分牌：白板红边，数字用小方条拼 */
+  _card(n) { const k = new Kit(), D = { 0: [1, 1, 1, 0, 1, 1, 1], 1: [0, 0, 1, 0, 0, 1, 0], 3: [1, 0, 1, 1, 0, 1, 1] }, s = String(n), w = 0.2, y = 0.135; k.add(box(0.86, 0.6, 0.04, 0.012), '#d8391f', 'gloss', {}); k.add(box(0.78, 0.52, 0.05, 0.008), '#fffaf0', 'satin', {}); k.add(box(0.05, 0.5, 0.04, 0.01), '#8a5a34', 'satin', { y: -0.5 }); [...s].forEach((c, i) => { const x = (i - (s.length - 1) / 2) * 0.34; [[0, y * 1.5, 1], [-w / 2, y * 0.75, 0], [w / 2, y * 0.75, 0], [0, 0, 1], [-w / 2, -y * 0.75, 0], [w / 2, -y * 0.75, 0], [0, -y * 1.5, 1]].forEach(([dx, dy, h], j) => D[c][j] && k.add(h ? box(w + 0.05, 0.055, 0.02, 0) : box(0.055, y * 1.5 + 0.05, 0.02, 0), '#2a1d1a', 'satin', { x: x + dx, y: dy, z: 0.03, ao: 0 })); }); const m = k.mesh(); m.visible = false; m.userData.solo = true; this.S.scene.add(m); this.S.warm.push(m); return m; }
+  /** 看闸的三位和三块牌子：演完就拆 */
+  _dismiss() { const S = this.S; for (const m of this.men) { m.ch.root.removeFromParent(); m.ch.mesh.geometry.dispose(); m.card.removeFromParent(); m.card.geometry.dispose(); } if (S.warm) S.warm = S.warm.filter((o) => !this.men.some((m) => m.card === o)); this.men = []; }
   /** 车关着灯，倒着溜进院子 */
   _van(t, dt) {
     const S = this.S, T = this.T, v = S.grid.van, r = S.van.root, k = clamp((t - T.van) / Math.max(0.01, T.park - T.van), 0, 1), q = (1 - k) ** 1.7, z = v.rear + S.van.van.rear - 6.2 * q, x = v.x + 1.4 * q * q, d = this.vz === undefined ? 0 : Math.hypot(z - this.vz, x - this.vx); this.vz = z; this.vx = x; r.visible = t >= T.van;
@@ -84,7 +89,7 @@ export default class PortShow {
       if (this._once('drum', t >= 0.05)) A.play('rl_drums', { vol: 0.95 }); if (this._once('honk', t >= T.pass - 0.3)) A.play('rl_honk', { vol: 0.8 }); if (this._once('whoosh', t >= T.pass)) { A.play('whoosh', { vol: 0.8, rate: 0.8 }); A.play('crowd', { vol: 0.75, delay: 0.15 }); } if (this._once('door', t >= T.run)) A.play('open', { vol: 0.6, rate: 0.85 }); S.door.open(clamp((t - T.run) / 0.5, 0, 1));
       if (t < T.leap && (this.wet = (this.wet || 0) + 1) % 5 === 0) S.fx.emit('water', _a.set(b.x - 2.6, 0.1, b.z + 0.6), 3, { speed: 1.8, up: 1.4, size: 0.32 }); if (this._once('leap', t >= T.leap)) A.play('whoosh', { vol: 0.7, rate: 1.3 });
       if (this._once('splash', t >= T.splash)) { sound(S, 'rl_splash', { vol: 1, rate: 0.55 }); A.play('rl_splash', { vol: 1, rate: 0.8, delay: 0.06 }); A.play('land', { vol: 0.7, rate: 0.6 }); S.engine.shake(0.3); for (const [dx, n, up] of [[-1.8, 22, 5.5], [1.2, 28, 7.5], [3.8, 24, 5.5]]) S.fx.emit('water', _a.set(b.x + dx, LEVEL + 0.2, b.z + 0.4), n, { speed: 4.6, up, size: 0.5 }); S.fx.emit('smoke', _a.set(b.x + 1, LEVEL + 0.4, b.z + 0.8), 6, { speed: 2.4, up: 1.2, size: 0.45, color: '#e6f3f6' }); }
-      if (this._once('wob', t >= T.splash + 0.2)) A.play('rl_wobble', { vol: 0.9 }); if (this._once('gaa', t >= T.splash + 0.62)) A.play('rl_gaa', { vol: 0.8 }); if (this._once('stop', t >= T.park)) A.play('winchjam', { vol: 0.25, rate: 0.7 });
+      if (this._once('wob', t >= T.splash + 0.2)) A.play('rl_wobble', { vol: 0.9 }); if (this._once('gaa', t >= T.splash + 0.62)) A.play('rl_gaa', { vol: 0.8 }); if (this._once('claps', t >= T.score + 0.75)) A.play('clap', { vol: 0.8 }); if (this._once('stop', t >= T.park)) A.play('winchjam', { vol: 0.25, rate: 0.7 });
     }
     if (this._once('step', t >= T.out)) A.play('open', { vol: 0.35, rate: 0.8 }); if (this._once('flash', t >= T.flash)) this.M?.view?.flash(); if (this._once('boom', t >= T.boom)) { sound(S, 'pt_thunder', { vol: 0.9 }); S.engine.shake(0.2); } A.loop('pt_rain', 0.55, {}); A.loop('engine', t > T.van && t < T.park ? 0.18 : 0, { rate: 0.6 });
   }
@@ -104,7 +109,7 @@ export default class PortShow {
   // ---------------------------------------------------------------- 收场
   /** 演完的样子：跳过、演完、调试都落在这里 */
   _rest() {
-    const S = this.S, v = S.grid.van, r = S.van.root; S.door.open(1); S.audio.loop('engine', 0); r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; for (const m of this.men) m.ch.root.visible = false;
+    const S = this.S, v = S.grid.van, r = S.van.root; S.door.open(1); S.audio.loop('engine', 0); r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; this._dismiss();
     for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } this.sail = Math.max(12, this.sail); this._boat(9, 0); this._hold();
   }
   finish(skip) {
@@ -114,5 +119,5 @@ export default class PortShow {
   }
   /** 演的时候收起手电光锥：低机位从侧面看是一片怪东西 */
   veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
-  dispose() { this._listen(false); this.root?.remove(); this.root = null; for (const m of this.men) { m.ch.root.removeFromParent(); m.ch.dispose?.(); } this.men = []; this.rig?.dispose(); this.rig = null; }
+  dispose() { this._listen(false); this.root?.remove(); this.root = null; this._dismiss(); this.rig?.dispose(); this.rig = null; }
 }

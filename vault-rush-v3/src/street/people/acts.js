@@ -87,7 +87,7 @@ act('guide', [.3, .3, 1.4, 0], [2.5, .3, .2, 0], {}, (T, t) => { T[5] += S(t * 3
 act('water', [.4, .15, .6, 0], [1.05, .1, .5, 0], { lean: .22, headX: .16 }, (T, t) => { T[I.twist] = S(t * 1.2) * .35; T[I.wristR] = -.2 + S(t * 1.2) * .1; }, { hold: 'can' });
 act('grill', [.6, .1, 1.2, 0], [1.1, .15, .8, 0], { lean: .12, headX: .14 }, (T, t) => { const s = S(t * 8); T[5] += s * .24; T[I.headZ] = S(t * .9) * .08; const k = hump(fr(t / 6), .7, .82, .05); T[4] += k * .5; T[I.wristR] = -k * 1.2; }, { hold: 'skewers' });
 act('eatstand', [.6, .1, .9, 0], [1.15, -.1, 1.6, 0], { headX: .06 }, (T, t) => { const k = hump(fr(t / 2.4), .2, .5, .1); T[4] += k * .3; T[6] += k * .32; T[5] -= k * .1; }, { hold: 'skewer' });
-act('hawk', [.5, .4, 1.4, 0], [2.0, .5, 1.9, 0], { lean: -.06, headX: -.12 }, (T, t) => { const k = hump(fr(t / 5), .1, .5, .06); T[4] = .5 + 1.5 * k; T[6] = .8 + 1.1 * k; T[I.lean] = -.1 * k; }, { hold: 'candied' });
+act('hawk', [.5, .8, 1.25, 0], [2.0, .5, 1.9, 0], { lean: -.06, headX: -.12 }, (T, t) => { const k = hump(fr(t / 5), .1, .5, .06); T[4] = .5 + 1.5 * k; T[6] = .8 + 1.1 * k; T[I.lean] = -.1 * k; }, { hold: 'candied' });
 act('wind', [1.0, -.02, 1.2, 0], [1.05, .05, 1.1, 0], { headX: .3, gaze: 0 }, (T, t) => { T[I.wristR] = S(t * 7) * .5; T[4] += S(t * 7) * .06; }, { hold: 'toy' });
 act('watch', [-.2, .16, .9, 0], [-.2, .16, .9, 0], { lean: .22, headX: .1, gaze: .2 }, (T, t) => { T[I.headZ] = S(t * .8) * .14; });
 act('flag', [.2, .3, .5, 0], [2.4, .35, .2, 0], {}, (T, t) => { T[5] += S(t * 3.2) * .55; T[I.twist] = S(t * 3.2) * .2; }, { hold: 'pigeonflag' });

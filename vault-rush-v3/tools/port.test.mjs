@@ -13,6 +13,11 @@ test('舱单：八套、每套六样不重复、货都认得、开出来的货�
   assert.equal(LISTS.length, 8); for (const l of LISTS) { assert.equal(new Set(l).size, 6); assert.ok(l.includes('gold')); for (const id of l) assert.ok(CARGO[id], id); }
   for (const c of Object.values(CARGO)) { assert.ok([1, 2, 3].includes(c.w)); assert.ok(c.name.every(Boolean)); assert.equal(c.name.length, 2); if (c.loot) assert.ok(LOOT[c.loot[0]] && c.loot[1] > 0); if (c.v < 1) assert.ok(c.gag?.every(Boolean), c.id + ' 要有一句笑话'); }
 });
+test('值钱的六样：每套舱单正好三样；名字里写几件就开出几件；一箱值多少彼此差不多，不值钱的差得远', () => {
+  const rich = Object.values(CARGO).filter((c) => c.v > 1), ZH = { 一: 1, 两: 2, 三: 3, 四: 4, 十: 10 }, EN = { A: 1, Two: 2, Three: 3, Four: 4, Ten: 10 }; assert.deepEqual(rich.map((c) => c.id).sort(), Object.keys(CRANE.box).sort()); for (const l of LISTS) assert.equal(l.filter((id) => CARGO[id].v > 1).length, 3);
+  for (const c of rich) { const [n, each] = CRANE.box[c.id], zh = /^([一两三四十])[根袋捆包幅]/.exec(c.name[0]), en = c.name[1].split(' ')[0]; assert.equal(c.loot[1], n); assert.equal(c.each, each); assert.ok(Math.abs(c.v - n * each) < 1e-9); if (zh) assert.equal(ZH[zh[1]], n, c.name[0]); else assert.equal(n, 1, c.name[0]); assert.equal(EN[en], n, c.name[1]); }
+  const v = rich.map((c) => c.v); assert.ok(Math.max(...v) / Math.min(...v) < 1.25, v.join(' ')); assert.ok(Object.values(CARGO).every((c) => c.v > 1 || c.v <= 0.5));
+});
 for (const [i, list] of LISTS.entries()) test(`第 ${i + 1} 套 × ${N} 晚：六箱全敲加线索，答案唯一而且是对的`, () => {
   const rng = makeRng(1000 + i); let moved = 0;
   for (let k = 0; k < N; k++) {
