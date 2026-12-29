@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { Kit, box, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, horn, torus, capsule, deform, hexa, cachedGeo } from './kit.js';
 import { makeRng } from '../core/util.js';
-import { whole } from './gpt/index.js';
+import { into, whole } from './gpt/index.js';
 import { soften } from './soften.js';
-import { MAKE_B, SHAPE_B } from './relicsB.js'; // 第二套：转椅、金鱼缸、蜡像
+import { MAKE_B, SHAPE_B, newWax, relicPart, PART_AT } from './relicsB.js'; // 第二套：转椅、金鱼缸、蜡像
 import { MAKE_C, SHAPE_C } from './relicsC.js'; // 后六件：点唱机、发动机、钢琴、不倒翁、龙头、大白鹅
 
 const PI = Math.PI, H = PI / 2, NOE = { ao: 0 }, INK = '#2a1d1a', CREAM = '#fff3d8', GOLD = '#ffc23a', RED = '#d3301c', WOOD = '#8a5232', DWOOD = '#5a3222';
@@ -89,5 +89,7 @@ function cannon(k) {
 }
 const MAKE = { pot, parrot, cannon, ...MAKE_B, ...MAKE_C };
 /** 一件老物件的几何（缓存、共享）。还没做的 id 给铜锅顶着，不让游戏停下来 */
-export const relicGeo = (id) => soften(whole(id), { tol: .005, crease: 50 }) || cachedGeo('relic_' + (MAKE[id] ? id : 'pot'), (k) => (MAKE[id] || pot)(k));
+export const relicGeo = (id) => newWax(id) ? cachedGeo('cast_wax', (k) => {
+  for (const n of ['body', 'head', 'hat']) into(k, null, { geo: relicPart(id, n), y: PART_AT.wax[n]?.[1] || 0 });
+}) : soften(whole(id), { tol: .005, crease: 50 }) || cachedGeo('relic_' + (MAKE[id] ? id : 'pot'), (k) => (MAKE[id] || pot)(k));
 export const RELIC_MADE = Object.keys(MAKE);

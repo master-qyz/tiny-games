@@ -1,12 +1,14 @@
 // 街坊和银行平民共用的三档曲面。只在造人时拼进 Kit，沿用原来的合批、近景缓存和投影区间。
+import { Kit } from './kit.js';
 import { Color } from 'three';
 import { has, geoOf, into } from './gpt/index.js';
 import { cast } from './characterCast.js';
 import { B, REST, wArm, wLeg, wTorso } from './characterKit.js';
 import { clamp, smooth } from '../core/util.js';
-import { LIP_Y, HEM, NEW_DYES, UNIFORM } from '../data/tune/neighbours.js';
+import { LIP_Y, HEM, NEW_DYES, UNIFORM, STREET_DYES, STILL, HAND_FIT, BOOT_CUFF } from '../data/tune/neighbours.js';
 
-const idOf = (name) => 'folk_cast_' + name;
+const oldQin = (name) => name === 'guard' || name === 'guard2';
+const idOf = (name) => 'folk_cast_' + (oldQin(name) ? 'uncle' : name);
 export const neighbour = (name) => cast.on && has(idOf(name));
 export const lipOf = (name) => neighbour(name) && LIP_Y[name] ? [0, LIP_Y[name], 0] : null;
 const pair = (fn) => { const l = fn(1), r = fn(-1); return (x, y) => (x > 0 ? l : r)(x, y); };
@@ -20,7 +22,7 @@ function eyelids({ min, max }) {
   const pivot = REST[B.eyes][1], line = clamp(pivot, min.y, max.y);
   return (x, y) => { const w = y === pivot ? 1 : clamp((y - line) / (y - pivot), 0, 1); return [[B.eyes, w], [B.head, 1 - w]]; };
 }
-const bones = { head: B.head, eyes: B.eyes, talk: B.bagTop, shirt: wTorso, skirt, arms: pair(wArm), hands: side(B.handL, B.handR), legs: pair(wLeg), shoes: side(B.footL, B.footR), left: B.handL, right: B.handR, bag: B.bag, upgrade: wTorso, flower: B.head, straw: B.head };
+const bones = { head: B.head, hair: B.head, hairTop: B.head, hat: B.head, collar: wTorso, babyHair: wTorso, eyes: B.eyes, talk: B.bagTop, shirt: wTorso, skirt, arms: pair(wArm), hands: side(B.handL, B.handR), legs: pair(wLeg), shoes: side(B.footL, B.footR), left: B.handL, right: B.handR, bag: B.bag, upgrade: wTorso, flower: B.head, straw: B.head, lion: B.head, straps: wTorso, apron: wTorso, trousers: pair(wLeg), medal: wTorso, tip: B.ear };
 // 和旧模型一样用底色的通道比例认布料，保留烘焙的明暗。只写本次 Kit 新增的一段。
 function dye(colors, start, from, to) {
   if (!to) return;
@@ -31,21 +33,85 @@ function dye(colors, start, from, to) {
     colors[i] = b.r * d; colors[i + 1] = b.g * d; colors[i + 2] = b.b * d;
   }
 }
+// 大叔、三位摊主和老秦共用身体。制服和便服用同一张脸，投影始终只取身体自带的那套。
+function portrait(name, extra) {
+  if (oldQin(name)) return idOf('qin');
+  if (name === 'uncle' && (extra === 'chef' || extra === 'cap' || extra === 'straw')) return idOf(extra);
+  return idOf(name);
+}
 export function wearNeighbour(k, name, lod, row, held, bank) {
   const start = k.col.length;
-  const id = idOf(name), prefix = 'nfs'[lod];
+  const id = idOf(name), extra = row?.extra, face = lod === 2 ? id : portrait(name, extra), prefix = 'nfs'[lod];
   for (const [part, bone] of Object.entries(bones)) {
-    if (part === 'straw' && row?.extra !== 'straw' || part === 'flower' && row?.extra !== 'dance') continue;
+    if (part === 'straw' && extra !== 'straw' || part === 'flower' && extra !== 'dance' || part === 'apron' && extra !== 'chef' && extra !== 'apron') continue;
+    if (part === 'lion' && extra !== 'lion' || (part === 'bag' || part === 'straps' || part === 'hairTop') && extra === 'lion') continue;
+    if (part === 'trousers' && !oldQin(name) || part === 'legs' && oldQin(name) && lod !== 2 || (part === 'medal' || part === 'hat' || part === 'collar') && name === 'guard') continue;
+    const startPart = k.col.length;
     if (part === 'talk' && !row || part === 'upgrade' && !row?.lv3 || (part === 'left' || part === 'right') && held) continue;
-    const geo = geoOf(id, prefix + part); if (geo) into(k, null, { geo, bone: part === 'eyes' ? eyelids(geo.boundingBox) : bone });
+    const useFace = bone === B.head || part === 'eyes' || part === 'medal' || name === 'guard2' && (part === 'arms' || part === 'collar');
+    const geo = geoOf(useFace ? face : id, prefix + part); if (geo) into(k, null, { geo, bone: part === 'eyes' ? eyelids(geo.boundingBox) : bone });
+    // 只在装配时把袖子和手掌接到原握点，走路、举手仍由现成骨骼带动。
+    if (held && HAND_FIT[name] && (part === 'arms' || part === 'hands')) {
+      const [dx, dy, shoulder, wrist] = HAND_FIT[name];
+      for (let i = startPart; i < k.pos.length; i += 3) {
+        const t = part === 'hands' ? 1 : ease((shoulder - k.pos[i + 1]) / (shoulder - wrist));
+        k.pos[i] += Math.sign(k.pos[i]) * t * dx; k.pos[i + 1] += t * dy;
+      }
+    }
+    if (name === 'guard2' && part === 'arms') dye(k.col, startPart, 'ffbb86', row.top.c);
   }
   if (lod === 2) return;
   const paint = (from, to) => dye(k.col, start, from, to);
   if (bank) { paint('ffbb86', bank.skin); paint(name === 'lady' ? 'ad550a' : '462229', bank.hair); paint(UNIFORM[name], bank.color); }
   if (row?.lv3) for (const [from, to] of Object.entries(NEW_DYES[name] || {})) paint(from, to);
-  if (row?.kind) {
+  if (row && (row.kind || oldQin(name))) {
     paint('ffbb86', row.skin); paint('462229', row.hair.c);
-    if (name === 'office') { paint('f9e2bf', row.top.c); paint('303347', row.legs.c); paint('c22321', row.wear?.[0]?.[1]?.c); }
-    else { paint('527927', row.top.c); paint('512a31', row.legs.c); }
+    const cloth = STREET_DYES[oldQin(name) ? 'uncle' : name];
+    if (cloth) {
+      paint(cloth.top, row.top.c); paint(cloth.legs, row.legs.c);
+      if (cloth.shoe) paint(cloth.shoe, row.legs.shoe);
+      if (cloth.trim) paint(cloth.trim, row.wear?.[0]?.[1]?.c);
+      if (cloth.skirt) paint(cloth.skirt, row.skirt?.c);
+    }
+    if (row.extra === 'cap') for (const from of ['eaa34a', 'f3bb56']) paint(from, row.hat[0][1]);
+  }
+}
+
+// 豪宅和印钞厂沿用平民骨架，手上能掉下的东西仍是独立网格。影子跟在本体后面，沿用角色的绘制区间切换。
+export function specialBody(name, lod) {
+  const k = new Kit({ ao: .22 }); k.si = []; k.sw = []; wearNeighbour(k, name, lod ? 0 : 1);
+  const n = k.idx.length; wearNeighbour(k, name, 2);
+  const g = k.geometry(); g.setDrawRange(0, n); g.userData.shade = [n, k.idx.length - n]; return g;
+}
+
+// 路边木偶和转椅上的客人没有骨架。按下巴和头顶对齐，仍然和原来的姿势、道具焊成一件。
+export function stillHead(k, name, at = 'road', hat, skin, hair, talk) {
+  if (!neighbour(name)) return false;
+  const id = portrait(hat === 'uniform' ? 'guard2' : name, hat), nodes = ['head', 'hair', 'hat', 'eyes'];
+  const box = geoOf(id, 'fhead').boundingBox.clone();
+  for (const n of nodes) { const g = geoOf(id, 'f' + n); if (g) box.union(g.boundingBox); }
+  const { min, max } = box, { h, y, z = 0 } = STILL[at], s = h / (max.y - min.y), start = k.col.length;
+  for (const n of [...nodes, talk && 'talk']) if (n) into(k, n === 'talk' ? idOf(name) : id, { node: 'f' + n, y: y - (max.y + min.y) * s / 2, z: z - (max.z + min.z) * s / 2, s });
+  dye(k.col, start, 'ffbb86', skin); dye(k.col, start, '462229', hair); return true;
+}
+export function waxSuit(k) {
+  for (const n of ['shirt', 'collar', 'arms', 'hands', 'legs', 'shoes']) into(k, idOf('butler'), { node: 'f' + n, ...STILL.suit });
+}
+export function waxShadow(k) {
+  for (const n of ['head', 'shirt', 'arms', 'hands', 'legs', 'shoes']) into(k, idOf('butler'), { node: 's' + n, ...STILL.suit });
+}
+// 逃跑路边的人也用同一个远景替身。车窗、阳台和终局原来就不投影。
+export function stillShadow(k) {
+  for (const n of ['head', 'shirt', 'arms', 'hands', 'legs', 'shoes']) into(k, idOf('milk'), { node: 's' + n });
+}
+
+// 称重时凳面比铁匠坐下后的小腿高。只校正这双靴子的蒙皮，裤管在膝盖处不动，裤脚随靴子落地。
+const boots = [[B.shinL, B.footL], [B.shinR, B.footR]];
+export function seatBoots(out, off, sit, floor) {
+  if (!sit || !neighbour('smith')) return;
+  const knee = REST[B.shinL][1];
+  for (const [shin, foot] of boots) {
+    const f = off + foot * 16, leg = off + shin * 16, drop = Math.max(0, out[f + 13] - floor) * sit, stretch = drop / (knee - BOOT_CUFF);
+    out[f + 13] -= drop; out[leg + 5] += stretch; out[leg + 13] -= knee * stretch;
   }
 }

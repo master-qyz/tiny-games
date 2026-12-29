@@ -8,8 +8,9 @@ import { cast, onGround } from '../../data/cast.js';
 import { FOLK } from '../../data/folk.js';
 import { clamp, makeRng, wrapAngle } from '../../core/util.js';
 import { B } from '../../art/characterKit.js';
+import { seatBoots } from '../../art/neighbours.js';
 import { outfit } from '../lampbook.js';
-import { ACTS, N, pose } from './acts.js';
+import { ACTS, I, N, pose } from './acts.js';
 import { CROWN, NB, PALM, follow, solve } from './bones.js';
 import { Crowd, Solo } from './doll.js';
 import { dressPlayer, dressed, dressKeepers, geoOf, specOf } from './looks.js';
@@ -152,6 +153,7 @@ export class Folk {
         if (camera?.isCamera && dt < .5) { sphere.center.set(p.x, p.y + p.tall / 2, p.z); sphere.radius = p.tall + p.spec.scale; if (!clip.intersectsSphere(sphere)) { if ((p.i ^ this.odd) & 2) continue; step *= 2; } }
       }
       p.form(step); const out = near ? C.near[p.slot].rig.boneMatrices : C.rig.boneMatrices, off = near ? 0 : p.i * NB * 16; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
+      if (p.id === 'smith' && p.e.act === 'weigh' && p.home0) seatBoots(out, off, p.cur[I.sit], p.e.seat ? 0 : p.y);
       if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec.bulk), r = q.r ||= PALM.R(p.spec.bulk); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
     if (C.changed) C.pack(this.people);

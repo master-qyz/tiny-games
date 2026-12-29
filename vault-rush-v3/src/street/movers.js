@@ -11,7 +11,12 @@ export class Movers {
   /** 一块上所有会动的挂到它的组里（压弹时跟着一起弹），几何按 key 缓存，换来换去不重拼 */
   add(ch) {
     ch.parts = ch.movers.map((d) => {
-      const geo = d.relic && !d.make ? relicGeo(d.relic) : cachedGeo('st_' + d.key, (k) => { k.ao = .16; d.make(k); }), n = d.n || 1, m = n > 1 ? new THREE.InstancedMesh(geo, ch.mats.inst, n) : new THREE.Mesh(geo, ch.mats.toy);
+      const geo = d.relic && !d.make ? relicGeo(d.relic) : cachedGeo('st_' + d.key, (k) => {
+        k.ao = .16; d.make(k); if (!d.shade) return;
+        // 蜡像六套衣帽共用一套投影轮廓，只在第一次拼装时附到索引末尾。
+        const start = k.idx.length; d.shade(k); const g = k.geometry(); g.setDrawRange(0, start); g.userData.shade = [start, k.idx.length - start]; return g;
+      }), n = d.n || 1, m = n > 1 ? new THREE.InstancedMesh(geo, ch.mats.inst, n) : new THREE.Mesh(geo, ch.mats.toy);
+      if (d.shade) { const [start, size] = geo.userData.shade; m.onBeforeShadow = () => geo.setDrawRange(start, size); m.onAfterShadow = () => geo.setDrawRange(0, start); }
       m.name = `${ch.id} ${d.key || d.relic}`; m.castShadow = !!d.cast && this.cast; m.receiveShadow = true; if (n > 1) m.matrixAutoUpdate = m.frustumCulled = false; else { m.position.set(...d.at); m.rotation.y = d.ry || 0; m.scale.setScalar(d.s || 1); } ch.group.add(m);
       if (d.flight) { const [x, y, z, r, s] = d.flight; if (!geo.boundingSphere) geo.computeBoundingSphere(); const b = geo.boundingSphere; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r + s * (b.radius + b.center.length())); m.frustumCulled = true; }
       const e = { d, m, n, ch }; this._run(e); if (d.tick) this.list.push(e); return e;

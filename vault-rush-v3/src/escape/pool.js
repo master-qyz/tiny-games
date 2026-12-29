@@ -101,6 +101,12 @@ export class Pool {
       return im;
     });
     this.cull = cull ? new InstCull(this.meshes, cap, colors) : null;
+    // 单件烘焙的路人，先沿用实例剔除选出的人数，再把绘制范围切到影子。
+    if (proto.userData.figureShade && this.meshes.length === 1) {
+      const m = this.meshes[0], [start, n] = proto.userData.figureShade, before = m.onBeforeShadow, after = m.onAfterShadow;
+      m.onBeforeShadow = () => { before.call(m); m.geometry.setDrawRange(start, n); };
+      m.onAfterShadow = () => { after.call(m); m.geometry.setDrawRange(0, start); };
+    }
     this.shown = this.meshes.filter((m) => m.material !== SHADE); // 后视镜和倒影只画这些：画面小，替身在里头省不了什么
   }
   begin() { this.n = 0; }

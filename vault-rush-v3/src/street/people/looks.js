@@ -103,7 +103,8 @@ function kitOf(key, q) {
   const { held, look } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
   if (row.ghost) return k;
   const name = row.id || row.kind;
-  if (neighbour(name)) { wearNeighbour(k, name, q ? 0 : 1, row, held); if (held) withDetail(FAR, () => hold(k, held, specOf(key), look)); return k; }
+  if (neighbour(name)) { const prop = held || ({ guide: 'flag', sales: 'loupe', smith: 'scale' })[name];
+    wearNeighbour(k, name, q ? 0 : 1, row, prop); if (prop) withDetail(FAR, () => hold(k, prop, specOf(key), look)); return k; }
   if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
 }
 const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint32Array(k.idx) });

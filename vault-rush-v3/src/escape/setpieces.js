@@ -1,4 +1,5 @@
 // 撤离路段专用的小布景（货摊、灯笼串、护栏、龙门架、斜拉索……），用美术模块的 Kit 拼装，风格一致。
+import { stillHead, neighbour, stillShadow } from '../art/neighbours.js';
 import * as THREE from 'three';
 import { Kit, box, cyl, taper, sphere, tube, lathe, deform, withDetail } from '../art/kit.js';
 import { cityMesh } from '../art/buildings.js';
@@ -149,8 +150,16 @@ class PegMaterial extends ToyMaterial {
   customProgramCacheKey() { return super.customProgramCacheKey() + '-peg'; }
 }
 export const pegMat = new PegMaterial(); pegMat.userData.shared = true;
+// 木偶的身体和道具烘焙在一个网格里，末尾留一段简化的影子。实例池只切换绘制范围。
+export function streetFigure(draw, shade = true) {
+  if (!neighbour('milk')) return build(draw, { material: pegMat });
+  const k = new Kit(); withDetail(LEAN, () => draw(k)); const n = k.idx.length;
+  if (shade) stillShadow(k);
+  const m = k.mesh({ material: pegMat }); m.geometry.setDrawRange(0, n);
+  if (shade) m.userData.figureShade = [n, k.idx.length - n]; return m;
+}
 /** 行人（木偶人，面朝 +Z，约 1.75 米）。look：0 戴礼帽穿外套的先生 1 盘发穿裙子的女士 2 戴鸭舌帽穿背带裤的工人；scared：抬手护脸、重心后仰、一脚后撤 */
-export const pegPerson = (look = 0, scared = false) => build((k) => {
+export const pegPerson = (look = 0, scared = false) => streetFigure((k) => {
   const W = '#ffffff', SKIN = ['#eebb92', '#f6cda6', '#b87a52'][look], HAIR = ['#4a3026', '#8a4326', '#2c211e'][look], LEG = ['#54606c', '#f0cfae', '#2f6c78'][look], SHOE = ['#4a2c22', '#b8392a', '#5a3a26'][look], S = 'satin';
   const limb = (p, r, c, n = 2) => k.add(tube(p, r, n, 5), c, S), step = scared ? 0.2 : 0;
   // 腿脚
@@ -162,13 +171,14 @@ export const pegPerson = (look = 0, scared = false) => build((k) => {
   for (const s of [-1, 1]) { const A = [s * 0.21, 1.31, 0], P = scared ? (s < 0 ? [A, [-0.36, 1.32, 0.2], [-0.1, 1.55, 0.34]] : [A, [0.4, 1.14, 0.12], [0.36, 1.36, 0.42]]) : [A, [s * 0.31, 1.06, -0.02], [s * 0.28, 0.82, 0.1]]; limb(P, 0.06, W); k.add(sphere(0.075, 6, 4), SKIN, S, { x: P[2][0], y: P[2][1], z: P[2][2] }); }
   // 头
   k.at({ y: 1.55, rx: scared ? -0.12 : 0 }, () => {
+    if (stillHead(k, ['uncle', 'sales', 'milk'][look], 'road', !look && 'straw', SKIN, HAIR, scared)) return;
     k.add(sphere(0.2, 10, 7), SKIN, S, { sy: 1.05 }); k.add(sphere(0.215, 10, 6), HAIR, S, { y: 0.035, z: -0.045 });
     for (const s of [-1, 1]) k.add(box(0.035, scared ? 0.07 : 0.05, 0.02, 0), '#2a1d1a', S, { x: s * 0.075, y: 0.01, z: 0.19 }); if (scared) k.add(box(0.07, 0.07, 0.02, 0), '#7a2420', S, { y: -0.1, z: 0.18 });
     if (look === 1) { k.add(sphere(0.1, 7, 5), HAIR, S, { y: 0.24, z: -0.08 }); k.add(box(0.05, 0.05, 0.05, 0), '#ffc23d', S, { x: 0.14, y: 0.2, z: 0.02 }); }
     else if (look) { k.add(sphere(0.215, 10, 5), '#c8412a', 'cloth', { y: 0.085, sy: 0.75 }); k.add(box(0.26, 0.03, 0.18, 0.01), '#a83222', 'cloth', { y: 0.1, z: 0.2, rx: 0.15 }); }
     else { k.add(cyl(0.31, 0.31, 0.03, 12, 0), '#5c4636', 'cloth', { y: 0.13 }); k.add(cyl(0.19, 0.16, 0.19, 10, 0.02), '#5c4636', 'cloth', { y: 0.22 }); k.add(cyl(0.195, 0.192, 0.05, 10, 0), '#ffc23d', 'cloth', { y: 0.16 }); }
   });
-}, { material: pegMat });
+});
 /** 给路灯罩上一束看得见的光（夜雾、雨幕里才有）。灯头在 (0, 5.3, 1.2) */
 export function lampCone(lamp, k = 0.25) {
   const g = new THREE.Group(), h = 5.2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 2.7, h, 18, 1, true).translate(0, 5.25 - h / 2, 1.2), new THREE.ShaderMaterial({

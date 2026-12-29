@@ -2,6 +2,7 @@
 // 警车在外头刹成一堆，举手投降，有人拍照。没有速度要求，进了这一段车也不会坏：打到这儿就是到家了。
 //   A 牌坊立在哪儿　A−70 起路往门洞收　A−90 起警车收队　A+ROW 花车那一排
 // 过牌坊之后车慢慢停在街里，镜头绕到侧前方往回看：猫、那一排车、牌坊、外头的警车都在一个画面里。看过几秒自己走，按动作键就不等。
+import { stillHead } from '../art/neighbours.js';
 import * as THREE from 'three';
 import { box, cachedGeo, cyl, sphere, taper, tube } from '../art/kit.js';
 import { cityMesh } from '../art/buildings.js';
@@ -12,7 +13,7 @@ import { into, model } from '../art/gpt/index.js';
 import { makeRig } from '../art/rigs.js';
 import { clamp, damp, easeOutCubic, lerp, makeRng, smooth } from '../core/util.js';
 import { L } from '../i18n.js';
-import { archGate, build, glowTexture, lanternLine, lightPool, pegMat } from './setpieces.js';
+import { archGate, build, glowTexture, lanternLine, lightPool, streetFigure } from './setpieces.js';
 import { reacher, hatman, cook } from './people.js';
 import { Finale } from './finaleBase.js';
 import { REFLECT_LAYER } from './reflect.js';
@@ -24,11 +25,11 @@ const COL = ['#ee5f3c', '#ffc648', '#2f9f98', '#fff0d0', '#e8896a', '#5a86a8', '
 /** 提着的灯笼：一根竹竿挑在头顶斜前方。原点在人脚底 */
 const pole = () => build((k) => { if (into(k, 'home_pole', PROP_FIT.pole)) return; k.add(cyl(0.022, 0.028, 1.5, 5, 0), '#a5763c', 'satin', { x: 0.36, y: 2.1, z: 0.3, rz: -0.2, rx: 0.25 }); k.add(sphere(0.21, 9, 6), '#ff6a3a', 'glow', { x: 0.52, y: 2.55, z: 0.5, sy: 1.12 }); for (const y of [2.3, 2.79]) k.add(cyl(0.1, 0.1, 0.06, 8, 0), '#ffc23d', 'satin', { x: 0.52, y, z: 0.5 }); k.add(cyl(0.02, 0.045, 0.2, 5, 0), '#ffc23d', 'cloth', { x: 0.52, y: 2.17, z: 0.5 }); }, { cast: false });
 /** 举手投降的警察（木偶人）：衣服留白，由实例色染成藏青 */
-const giveUp = () => build((k) => {
+const giveUp = () => streetFigure((k) => {
   const S = 'satin', W = '#ffffff', SK = '#eebb92'; for (const s of [-1, 1]) { k.add(tube([[s * 0.1, 0.8, 0], [s * 0.13, 0.42, 0.03], [s * 0.13, 0.08, 0]], 0.085, 2, 5), '#2b3a55', S); k.add(box(0.15, 0.1, 0.28, 0.03), '#201a1c', S, { x: s * 0.13, y: 0.05, z: 0.05 }); k.add(tube([[s * 0.21, 1.31, 0], [s * 0.42, 1.5, 0.04], [s * 0.36, 1.92, 0.06]], 0.06, 3, 5), W); k.add(sphere(0.085, 6, 4), SK, S, { x: s * 0.36, y: 1.98, z: 0.06 }); }
   k.add(taper(0.36, 0.62, 0.25, 0.46, 0.28, 0.08), W, 'cloth', { y: 1.07 }); k.add(box(0.36, 0.09, 0.29, 0.02), '#201a1c', S, { y: 0.86 }); k.add(box(0.09, 0.1, 0.02, 0), '#ffc23d', 'gloss', { x: 0.11, y: 1.18, z: 0.146 });
-  k.at({ y: 1.55, rx: -0.12 }, () => { k.add(sphere(0.2, 10, 7), SK, S, { sy: 1.05 }); for (const s of [-1, 1]) k.add(box(0.04, 0.07, 0.02, 0), '#2a1d1a', S, { x: s * 0.075, y: 0.02, z: 0.19 }); k.add(sphere(0.05, 7, 5), '#7a2420', S, { y: -0.09, z: 0.17 }); k.add(cyl(0.23, 0.2, 0.12, 10, 0.02), '#25375c', 'cloth', { y: 0.2 }); k.add(box(0.26, 0.03, 0.16, 0.01), '#15182a', 'gloss', { y: 0.13, z: 0.2, rx: 0.2 }); k.add(box(0.07, 0.06, 0.02, 0), '#ffc23d', 'gloss', { y: 0.2, z: 0.21 }); });
-}, { material: pegMat });
+  k.at({ y: 1.55, rx: -0.12 }, () => { if (stillHead(k, 'uncle', 'road', 'uniform', SK)) return; k.add(sphere(0.2, 10, 7), SK, S, { sy: 1.05 }); for (const s of [-1, 1]) k.add(box(0.04, 0.07, 0.02, 0), '#2a1d1a', S, { x: s * 0.075, y: 0.02, z: 0.19 }); k.add(sphere(0.05, 7, 5), '#7a2420', S, { y: -0.09, z: 0.17 }); k.add(cyl(0.23, 0.2, 0.12, 10, 0.02), '#25375c', 'cloth', { y: 0.2 }); k.add(box(0.26, 0.03, 0.16, 0.01), '#15182a', 'gloss', { y: 0.13, z: 0.2, rx: 0.2 }); k.add(box(0.07, 0.06, 0.02, 0), '#ffc23d', 'gloss', { y: 0.2, z: 0.21 }); });
+}, false);
 
 export class HomeFinale extends Finale {
   constructor(g) {

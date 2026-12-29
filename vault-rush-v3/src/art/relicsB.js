@@ -5,6 +5,7 @@
 // 单位米，原点在底面正中，脸朝 +Z；几何是缓存的共享件，谁也不许 dispose、不许改顶点
 import { box, taper, soft, cyl, sphere, lathe, extrude, tube, torus, capsule, deform, cachedGeo } from './kit.js';
 import { makeRng } from '../core/util.js';
+import { neighbour, stillHead, waxSuit } from './neighbours.js';
 import { geoOf } from './gpt/index.js';
 
 const PI = Math.PI, H = PI / 2, NOE = { ao: 0 }, INK = '#2a1d1a', CREAM = '#fff3d8', GOLD = '#ffc23a', LEATHER = '#b32a20', CHINA = '#f7efe2', CHROME = '#c9d2d6', WAX = '#f6c79c', COAT = '#2b2430', WATER = '#58b7e0';
@@ -92,6 +93,7 @@ const DRAW = {
   wax:   { body: waxBody, head: waxHead, hat: waxHat },
 };
 /** 一块的几何：有定稿用定稿，没有用初稿 */
-export const relicPart = (id, node = 'body') => geoOf(id, node) || cachedGeo(`relic_${id}.${node}`, (k) => DRAW[id][node](k));
+export const newWax = (id) => id === 'wax' && neighbour('butler') && neighbour('uncle');
+export const relicPart = (id, node = 'body') => newWax(id) && node !== 'hat' ? cachedGeo('cast_wax_' + node, (k) => { if (node === 'body') waxSuit(k); else stillHead(k, 'uncle', 'wax', null, WAX); }) : geoOf(id, node) || cachedGeo(`relic_${id}.${node}`, (k) => DRAW[id][node](k));
 /** 整件画进一个 Kit */
 export const MAKE_B = Object.fromEntries(Object.keys(DRAW).map((id) => [id, (k) => { for (const [n, fn] of Object.entries(DRAW[id])) { const [x, y, z] = PART_AT[id][n] || [0, 0, 0]; k.at({ x, y, z }, () => fn(k)); } }]));

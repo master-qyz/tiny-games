@@ -1,5 +1,6 @@
 // 阿强理发：窄楼、转灯、大镜子。二级屋顶一把 2 米大剪刀，八秒一开合；三级老转椅归位，坐着一位剪到一半的客人慢慢打转，楼角亮起一条竖招牌。
 import { THREE, CELL, LY, box, cyl, extrude, sphere, torus, lathe, quad, deform, H, INK, CREAM, RED, GOLD, STEEL, LEAF, LEAF2, text, vtext, win, lights, awning, shutter, nameBoard, pipe, tank, cornice, flat, shell, derelict, worksite, bench, goose, aged, castBox, shifted, L, EN } from '../kit.js';
+import { stillHead } from '../../art/neighbours.js';
 import { MAKE_B } from '../../art/relicsB.js';
 import { geoOf, into } from '../../art/gpt/index.js';
 import { SHOP_AT } from '../../data/town.js';
@@ -9,6 +10,7 @@ const W = 3.6, HT = 7.7, H1 = 2.9, AT = SHOP_AT.barber, NO = { cast: false, ao: 
 function chair(k) {
   if (!into(k, 'chair', { node: '*' })) MAKE_B.chair(k); const o = { ao: 0 };
   k.add(deform(lathe([[.36, .56], [.35, .64], [.27, .8], [.2, 1.0], [.1, 1.12], [0, 1.13]], 14, 0, { smooth: true }), (v) => { if (v.y < .7) v.z += .05; }), '#fff6e6', 'cloth', { z: .02 }); for (let i = 0; i < 7; i++) k.add(box(.03, .5, .012, 0), '#4f9fd0', 'cloth', { x: Math.sin(i * .5 - 1.5) * .28, y: .82, z: .02 + Math.cos(i * .5 - 1.5) * .28, ry: i * .5 - 1.5, rx: -.36, ...o }); // 条纹围布
+  if (stillHead(k, 'office', 'barber')) return;
   k.add(sphere(.2, 13, 10), '#f2c49a', 'satin', { y: 1.3, z: .03 }); k.add(deform(sphere(.212, 12, 9), (v) => { if (v.y < .02) v.y = .02 + v.y * .1; if (v.x > .02 && v.y > .1) v.y = .1 + (v.y - .1) * .25; }), '#3a2418', 'fur', { y: 1.33, z: .01 }); // 右边剪短了，左边还没动
   for (const s of [1, -1]) { k.add(sphere(.04, 7, 5), '#f2c49a', 'satin', { x: s * .2, y: 1.28, z: .03, ...o }); k.add(box(.06, .014, .012, 0), INK, 'satin', { x: s * .075, y: 1.32, z: .218, rz: s * .2, ...o }); k.add(sphere(.03, 6, 4), '#ee8f78', 'satin', { x: s * .12, y: 1.25, z: .185, sz: .4, ...o }); } k.add(sphere(.03, 7, 5), '#e8ab80', 'satin', { y: 1.28, z: .225, ...o }); k.add(box(.09, .016, .012, 0), '#8a2318', 'satin', { y: 1.215, z: .213, ...o });
 }

@@ -12,6 +12,7 @@ const SKIN = ['#f6caa4', '#e3a676', '#b87a50', '#f0bd94'], HAIR = ['#2f1f1a', '#
 
 // 街上同一位柜员、经理到了银行，衣服取银行的颜色。种子挑肤色、发色的顺序和原来一样。
 export function dressCivilian(k, name, lod, color, rng) {
+  if (name === 'granny') { wearNeighbour(k, name, lod === 3 ? 2 : lod ? 0 : 1, null, null, { skin: rng.pick(['#f6caa4', '#f0bd94', '#e8b48a']), color }); return; }
   const skin = rng.pick(name === 'tourist' ? ['#f6b48a', '#e3a676', '#b87a50'] : SKIN), hair = rng.pick(({ clerk: HAIR.slice(0, 2), lady: ['#5a2418', '#c98a3a', '#2f1f1a'], reader: ['#5a3220', '#8a8580', '#a8632c'] })[name] || HAIR);
   wearNeighbour(k, name, lod === 3 ? 2 : lod ? 0 : 1, null, null, { skin, hair, color });
 }
@@ -146,6 +147,7 @@ export function purse(k) {
   k.add(box(.53, .038, .044, 0), '#cf842a', 'metal', { y: .216, z: -.064 });
 }
 export function handbag(k) {
+  if (neighbour('granny')) return into(k, 'folk_cast_granny', { node: 'nloose' });
   k.add(deform(soft(0.3, 0.2, 0.13, 0.045, 3), (p) => { p.x *= 1 - p.y * 0.5; p.z *= 1 - p.y * 1.1; }), '#a8322a', 'leather', {}); k.add(box(0.21, 0.028, 0.055, 0.01), GOLD, 'gold', { y: 0.1 }); k.both((q, s) => q.add(sphere(0.02, 8, 6), GOLD, 'gold', { x: 0.018 * s, y: 0.122 })); k.add(torus(0.095, 0.0125, 7, 18, PI), '#7a1f1a', 'leather', { y: 0.1 }); k.add(decalStrip(), '#7a1f1a', 'leather', { y: -0.005, z: 0.066 });
 }
 const decalStrip = () => box(0.27, 0.016, 0.008, 0.002);

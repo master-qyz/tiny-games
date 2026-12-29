@@ -1,6 +1,7 @@
 // 地下画廊：往下五级台阶。一级门口亮一幅画框；二级临街橱窗挂满高仿画，每三次回街换一幅；三级蜡像站门口、每次回街换一身，屋顶立起它的大画像，门前铺红毯。
 import { CELL, THREE, LY, PI, box, cyl, extrude, sphere, quad, torus, deform, H, INK, STEEL, CREAM, TEAL, GOLD, WOOD, text, win, lights, shutter, nameBoard, tank, flat, derelict, worksite, goose, aged, castBox, L } from '../kit.js';
-import { PART_AT, relicPart } from '../../art/relicsB.js';
+import { PART_AT, relicPart, newWax } from '../../art/relicsB.js';
+import { waxShadow } from '../../art/neighbours.js';
 import { geoOf, into } from '../../art/gpt/index.js';
 import { SHOP_AT } from '../../data/town.js';
 
@@ -96,5 +97,5 @@ export default {
   },
   glow: (lv) => { if (!lv) return []; const G = !!geoOf('shop_gallery'); return [{ x: SX, y: G ? (lv > 2 ? 2.85 : 1.7) : 1.3, z: G ? 0.3 : -0.6, color: '#ffc878', r: G && lv > 2 ? 0.8 : 1.7, pool: 2 }, { x: G ? GX[1] : 1.05, y: 1.75, z: G ? -0.45 : 0.4, color: '#fff0c8', r: lv > 1 ? 1.7 : 1.0 }, ...(lv > 2 ? [{ x: 1.72, y: (G ? 5.4 : HT) + 1.5, z: 0, color: '#a8f0e0', r: 1.6 }] : [])]; },
   /** 蜡像是单独一件：拼“假富豪”那会儿要借走。一身衣服一份几何 */
-  movers: (lv, { visit = 0 } = {}) => (lv > 2 ? [{ relic: 'wax', key: 'wax' + (visit % 6), make: (k) => waxGeo(k, visit % 6), at: geoOf('shop_gallery') ? STANDS : [AT.foot[0], 0, AT.foot[2]], ry: 0.15, s: geoOf('shop_gallery') ? 0.95 : 1, cast: true }] : []),
+  movers: (lv, { visit = 0 } = {}) => (lv > 2 ? [{ relic: 'wax', key: 'wax' + (visit % 6), make: (k) => waxGeo(k, visit % 6), at: geoOf('shop_gallery') ? STANDS : [AT.foot[0], 0, AT.foot[2]], ry: 0.15, s: geoOf('shop_gallery') ? 0.95 : 1, cast: true, shade: newWax('wax') && waxShadow }] : []),
 };

@@ -6,6 +6,7 @@ import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
 import { FLOOR, NB, PALM, follow, solve } from './bones.js';
 import { neighbour } from '../../art/neighbours.js';
+import { FAN_GRIP } from '../../data/tune/neighbours.js';
 import { ownProp } from './sewn.js';
 
 const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', GOLD = '#ffc23d', WOOD = '#a8713e', S3 = Math.sin;
@@ -94,7 +95,12 @@ const T = new Float32Array(N), M = new Float32Array(NB * 16), G = { ph: 0, t: 0,
 export function hold(k, name, spec, look = '') {
   const slim = neighbour(look.split(':')[1] || look), own = !slim && ownProp(look, name), h0 = HOLD[name], h = slim && light[name] ? [h0[0], h0[1], ...light[name]] : own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
   const one = { scale: 1, bulk: spec.bulk, head: 1, tail: spec.tail && h[0] !== 'F' }; solve(T, G, AT, one, M, 0); follow(M, 0, B.handL, ...PALM.L(spec.bulk), vL); follow(M, 0, B.handR, ...PALM.R(spec.bulk), vR);
-  const on = (bone, v, fn) => { inv.fromArray(M, bone * 16).invert(); if (v) inv.multiply(tr.makeTranslation(v.x, v.y, v.z)); const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, s, { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
+  const on = (bone, v, fn) => { inv.fromArray(M, bone * 16).invert(); if (v) inv.multiply(tr.makeTranslation(v.x, v.y, v.z)); // 舞扇以自然垂手时的手心为准，扇骨往外放。左右手再怎么摆，扇柄始终握在掌中。
+    if (slim && name === 'fans') {
+      const left = bone === B.handL, s = left ? 1 : -1, [x, y, z] = (left ? PALM.L : PALM.R)(spec.bulk), g = FAN_GRIP;
+      inv.makeRotationX(g.pitch).multiply(tr.makeRotationZ(-s * g.tilt)).setPosition(x + s * g.out, y + g.up, z + g.front);
+    }
+    const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, s, { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
   if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); } if (h[4]) on(B.chest, null, h[4]);
 }
 export const HOLDS = Object.keys(HOLD);
