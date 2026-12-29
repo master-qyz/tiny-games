@@ -56,7 +56,7 @@ export class RideCam {
     if (sub.auxK > 0.01) { const kk = smooth(0, 1, sub.auxK), r = sub.auxR || sub.ring * 0.8; for (const i of [-1, 1]) { D2.copy(sub.aux); D2.x += R.x * r * i; D2.z += R.z * r * i; add(D2, 0, kk); } if (sub.auxR) add(sub.aux, sub.auxR, kk); }
     // 左右、上下各自摆正（平移，不转头），再看要退多远
     const sx = clamp(((Rt - L) / 2) * mx, -7, 7), sy = clamp(((T - B) * up * dn) / (up + dn), -1, 9), need = Math.max(Rt - this.side.x / mx, L + this.side.x / mx, T - this.rise.x / up, B + this.rise.x / dn);
-    if (first) { this.side.set(sx); this.rise.set(sy); } else { this.side.to(sx, 2.4, dt, 8); this.rise.to(sy, 2.4, dt, 7); }
+    if (first) { this.side.set(sx); this.rise.set(sy); } else { this.side.to(sx, 3.4, dt, 10); this.rise.to(sy, 2.4, dt, 7); }
     // 远近：一招一退、一招一进，和左右甩一样晕。退出去就稳在那儿，拉扯的时候只一点点往回收；鱼到手了才靠近
     const fit = clamp(Math.max(near, need), near, far); this.keep = first || fit > this.keep ? fit : this.keep + (fit - this.keep) * (1 - Math.exp(-(busy ? (calm ? 0.07 : 0.14) : hero ? 1.6 : 0.35) * dt)); const want = Math.min(this.keep, far);
     if (first) this.dist.set(want); else { const out = want > this.dist.x; this.dist.to(want, out ? 2.4 : 1, dt, out ? 10 : 2.4 + (hero ? 3 : 0)); }

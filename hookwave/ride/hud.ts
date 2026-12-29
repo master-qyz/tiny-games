@@ -66,7 +66,7 @@ export class Hud {
   event(e: RideEvent, s: RideState) {
     this.dir = s.phase === 'air' ? Math.sign(s.air?.off ?? 0) : s.want.steer ?? 0; const f = s.fish, HOT = '#4b1fff';
     switch (e.k) {
-      case 'win': if (e.id === 'charge' && !f?.more) this.shout('闪过！', AQUA, '#1b7bff'); break;
+      
       // 只有真做反了、做晚了才说为什么；差一点没够着的不念叨
       case 'miss': if (e.wrong && WHY[e.id]) this.shout(WHY[e.id]!, RED, HOT, 3); break;
       case 'whip': /* 往哪边抡：压着哪边就往哪边，没压就抡到鱼的对面，与规则那边一样 */ this.dir = Math.abs(s.boat.lean) > 0.35 ? Math.sign(s.boat.lean) : f && (f.x - s.boat.x) * Math.cos(s.ref) - (f.z - s.boat.z) * Math.sin(s.ref) > 0 ? -1 : 1; this.shout(e.sweet ? '完美！' : '漂亮！', GOLD, RED, 2, true, 0, 0.4, this.dir); break;
@@ -88,7 +88,7 @@ export class Hud {
   private order(c: Cue, play: boolean, rdt: number) {
     const on = play && !!c.say, key = c.why + c.say; this.saidT += rdt;
     if (on && key !== this.said && (c.verb === 'release' || this.box.dataset.v !== c.verb || this.saidT > 0.34)) { this.said = key; this.saidT = 0; this.why.textContent = c.why; this.act.textContent = c.say; this.box.dataset.v = c.verb; this.box.style.setProperty('--n', String(c.say.length)); const w = innerWidth / 2, q = this.boxAt; q.w = this.box.offsetWidth / 2; q.h = this.box.offsetHeight / 2; q.x = w; q.y = this.box.offsetTop + q.h; }
-    if (!on) { this.boxAt.w = 0; if (!play || this.saidT > 0.2) this.said = ''; } const tone = c.verb === 'release' ? 'go' : c.verb === 'keep' && c.id !== 'still' ? 'rest' : c.ok ? 'ok' : 'do'; this.set(this.box, on ? `on ${tone}${this.coach?.waiting ? ' big' : c.id === 'catch' || c.id === 'still' ? ' sky' : ''}${c.dir < 0 ? ' l' : c.dir > 0 ? ' r' : ''}` : '');
+    if (!on) { this.boxAt.w = 0; if (!play || this.saidT > 0.2) this.said = ''; } const tone = c.verb === 'release' ? 'go' : c.verb === 'keep' && c.id !== 'still' ? 'rest' : c.ok ? 'ok' : 'do'; this.set(this.box, on ? `on ${tone}${c.id === 'catch' || c.id === 'still' ? ' sky' : this.coach?.waiting ? ' big' : ''}${c.dir < 0 ? ' l' : c.dir > 0 ? ' r' : ''}` : '');
     const k = on && c.k > 0.01 ? Math.round(clamp(c.k) * 60) / 60 : 0; if (k !== this.barK) { this.barK = k; this.bar.style.transform = `scaleX(${k})`; }
     // 两侧的大箭头：推对了三枚全变青，做到几成看上头那一条
     this.set(this.way, on && c.dir ? `on ${c.dir < 0 ? 'l' : 'r'} ${c.ok ? (this.lap(this.wayAt, ink.hull) > 0.04 || this.lap(this.wayAt, ink.man) > 0.02 ? 'ok dim' : 'ok') : ''}` : (this.cls.get(this.way) ?? 'r').replace('on ', '')); /* 淡出时留在原来那边，别在另一边闪一下反的 */ const q = this.wayAt; if (on && c.dir) { const e = this.way.getBoundingClientRect(); q.w = e.width / 2; q.h = e.height / 2; q.x = e.x + q.w; q.y = e.y + q.h; } else q.w = 0; this.input.way = q.w ? { ...q, dir: c.dir } : null;
