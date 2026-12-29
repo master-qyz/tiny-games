@@ -16,6 +16,8 @@ const Q = {
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 const SCALES = [1, 0.85, 0.7]; // 自动档掉帧时先降内部分辨率，再降画质档
 const TOP = 2; // 自动档最高用到 high，极致只给手动选
+/** 平板和手机：自动档最高只到 mid。一直用 high 跑，几分钟就烫得被系统降速，越玩越卡。带键盘触控板的 iPad 会自称鼠标、自称 Mac，要另外认 */
+const handheld = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac|iP(ad|hone)/.test(navigator.platform || ''));
 const PACE = { slow: 19, fit: 13, room: 11 }; // 黑幕里试画，单位毫秒：比 slow 慢就降，降到估出来不超过 fit；估出来不到 room 才往上升
 /** 一级大约要画多久（最高一级 = 1）：画质档的固定开销 × 像素多少。只用来估“降到哪一级才够快”，一步到位，不一级一级地试 */
 const COST = [.22, .42, 1], costOf = (l) => COST[Math.min(TOP, Math.floor(l / 3))] * (.25 + .75 * SCALES[2 - (l % 3)] ** 2);
@@ -48,8 +50,8 @@ export class Engine {
   /** 'auto' | 'low' | 'mid' | 'high' | 'ultra'。fresh：玩家亲手选的，忘掉以前自动降档的结论，从头试 */
   setQuality(q, fresh = false) {
     this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
-    const coarse = (this.coarse = !!matchMedia?.('(pointer: coarse)').matches), big = Math.min(screen.width, screen.height) >= 700;
-    this.quality = this.auto ? (TIERS.includes(this.learned) ? this.learned : coarse && !big ? 'mid' : 'high') : TIERS.includes(q) ? q : 'high';
+    this.coarse = handheld(); this.top = this.coarse ? 1 : TOP; if (this.learned && TIERS.indexOf(this.learned) > this.top) this.learned = null; // 以前在平板上记下的 high 作废
+    this.quality = this.auto ? (TIERS.includes(this.learned) ? this.learned : TIERS[this.top]) : TIERS.includes(q) ? q : 'high';
     this.scale = 1; Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0, sum: 0 });
     this.fails = {}; this.stood = {}; if (this.learned) for (const k of ['', 'heist', 'escape', 'street']) this.fails[k + (this.tier * 3 + 5)] = 1; this.fall = null; this.locked = false; // stood：每种场景（银行 / 路上 / 老街）上次站稳在哪一级 // fails：每一级掉下来过几次；fall：这一轮连续下降从哪儿开始；locked：系统把帧率锁在 30（省电模式）
     this._apply();
@@ -172,7 +174,7 @@ export class Engine {
   /** 量出来 ms 毫秒，该待在哪一级 */
   _judge(ms, l, o) {
     let to = l; if (ms > PACE.slow) { while (to > 0 && ms * (costOf(to) / costOf(l)) > PACE.fit) to--; }
-    else if (!o || o.ok) { const up = l % 3 < 2 ? l - (l % 3) + 2 : l + 3; if (up <= TOP * 3 + 2 && !this.fails[this.kind + up] && ms * (costOf(up) / costOf(l)) < PACE.room) to = up; }
+    else if (!o || o.ok) { const up = l % 3 < 2 ? l - (l % 3) + 2 : l + 3; if (up <= (this.top ?? TOP) * 3 + 2 && !this.fails[this.kind + up] && ms * (costOf(up) / costOf(l)) < PACE.room) to = up; }
     if (to === l) return false; this.fall = null; this._level(to); return Math.floor(to / 3) !== Math.floor(l / 3);
   }
   _adapt(dt) {
@@ -187,7 +189,7 @@ export class Engine {
     if (!bad) { this.fall = null; return; } if (f.bad < 2 && fps > 24) return;
     const half = fps > 27 && fps < 33; if (!this.fall || (half && !this.fall.half)) this.fall = { from: l, half }; const F = this.fall; F.half &&= half;
     // 一路从 30 帧降下来，分辨率降了、画质档也降了，还是 30：不是显卡慢，是系统锁了帧率（省电模式）。画质还给玩家
-    if (F.half && l < F.from && (F.from - l >= 3 || !l)) { this.fall = null; this.locked = true; this.fails = {}; this._level(F.from); return; }
+    if (F.half && l < F.from && (F.from - l >= 3 || !l)) { this.fall = null; this.locked = true; if (this.coarse) { this._level(Math.min(3, F.from)); return; } this.fails = {}; this._level(F.from); return; } // 平板上分不清是锁帧还是真卡，还给高画质只会更烫：停在省的那一级
     if (!l) return; const s = l % 3; let to = half && s ? l - s : l - 1; // 卡在 30 帧上时一步降到最低分辨率，早点见分晓
     if (!half) while (to > 0 && costOf(to) > costOf(l) * (fps / 54)) to--; // 按比例估一估，直接降到够快的那一级
     for (let i = to + 1; i <= l; i++) { const k = (this.kind || '') + i; this.fails[k] = (this.fails[k] || 0) + 1; } this._level(to);
