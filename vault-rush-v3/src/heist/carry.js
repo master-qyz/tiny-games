@@ -268,8 +268,10 @@ export class Carry {
   /** 哪个键在管抛。用鼠标瞄着的时候，手边没有别的能按，左键也管（右键一直是抛）；按下的是哪个就一直听哪个，直到松手 */
   _tossBtn() {
     const S = this.S, I = S.input, t = I.btn('throw'); if (this.toss.on) return I.btn(this.key || 'throw'); this.key = 'throw';
-    if (S.player.held?.kind === 'sack' && I.aimBy === 'mouse' && I.left && I.btn('action').pressed && !t.down && !S.interact.cur) this.key = 'action'; return I.btn(this.key);
+    if (this.leftToss() && I.btn('action').pressed && !t.down && (!S.interact.cur || S.interact.cur.busy)) this.key = 'action'; return I.btn(this.key);
   }
+  /** 扛着钱袋、拿鼠标瞄着：左键也是抛。旁边的货反正“手里占着”拿不了，不拦这一下，也不响“不行” */
+  leftToss() { const S = this.S, I = S.input; return S.player.held?.kind === 'sack' && I.aimBy === 'mouse' && !!I.left; }
   /** 抛键：扛着钱袋按下就蓄力，没按的时候先把靶圈亮出来；别的东西点按 = 放下，按住先问插件能不能扔，没人要才放下（空手是倒空背包） */
   _throwKey(dt, btn) {
     const S = this.S, P = S.player, h = P.held, M = S.mods; if (this.toss.on) return this.toss.update(dt, btn);

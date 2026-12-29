@@ -30,16 +30,16 @@ export function openPick(ctx, last = null) {
     const { ui, audio } = ctx, all = places(); let shut = null;
     const cards = all.map((p) => h('button.pk-card' + (p.id === want.place ? '.on' : ''), { type: 'button', 'aria-pressed': p.id === want.place, onclick: () => { want.place = p.id; audio.play('click'); mark(); } }, h('img', { src: bankImage(p.id, false, 240, 120), alt: '', draggable: false }), h('b', p.name)));
     const tier = segment(L('难度', 'Difficulty'), [[1, L('头一档', 'Easy')], [2, L('第二档', 'Harder')], [3, L('第三档', 'Hardest')]], want.tier, (v) => { want.tier = v; audio.play('click'); });
-    const way = segment(L('打哪一段', 'Play'), [['plain', L('平常一单', 'Regular job')], ['big', L('大活', 'Big job')], ['road', L('直接撤离', 'Getaway only')]], want.way, (v) => { want.way = v; audio.play('click'); mark(); });
-    const kit = segment(L('道具', 'Gear'), [['', L('不带', 'None')], ...Object.entries(SCHOOLS).map(([k, s]) => [k, s.name])], want.kit, (v) => { want.kit = v; audio.play('click'); });
+    const way = segment(L('打哪一段', 'Which Part'), [['plain', L('平常一单', 'Regular job')], ['big', L('大活', 'The Big Job')], ['road', L('直接撤离', 'Getaway only')]], want.way, (v) => { want.way = v; audio.play('click'); mark(); });
+    const kit = segment(L('道具', 'Gadget'), [['', L('不带', 'None')], ...Object.entries(SCHOOLS).map(([k, s]) => [k, s.name])], want.kit, (v) => { want.kit = v; audio.play('click'); });
     /** 特殊地点没有难度和大活：灰掉 */
     function mark() {
       const bank = banks().some((p) => p.id === want.place), segs = way.querySelectorAll('.seg'); if (!bank && want.way === 'big') { want.way = 'plain'; segs[0].click(); return; }
       cards.forEach((b, i) => { const on = all[i].id === want.place; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); segs[1].disabled = !bank; for (const b of tier.querySelectorAll('.seg')) b.disabled = !bank || want.way !== 'plain';
     }
-    const s = last?.sum, note = last && h('p.pk-last', h('b', last.run.place.name), s?.ok || last.run.escaped ? L('得手了', 'Got away') : L('没成', 'Busted'), last.run.stars ? stars(last.run.stars) : null, s?.total > 0 && h('b.num', money(s.total)), last.run.used > 0 && h('span', duration(last.run.used)));
+    const s = last?.sum, note = last && h('p.pk-last', h('b', last.run.place.name), s?.ok || last.run.escaped ? L('得手了', 'Clean Job') : L('没成', 'Missed'), last.run.stars ? stars(last.run.stars) : null, s?.total > 0 && h('b.num', money(s.total)), last.run.used > 0 && h('span', duration(last.run.used)));
     shut = ui.modal({ title: L('试玩选关', 'Test Drive'), cls: 'settings pick', onclose: null, start: () => cards[all.findIndex((p) => p.id === want.place)],
       body: h('div.pk', note, h('p.pk-say', L('想试哪一处就点哪一处。这里不记进度，你自己的存档不会动。', 'Pick any place and go. Nothing here is saved, and your own progress stays untouched.')), h('div.pk-grid', cards), way, tier, kit),
-      buttons: [{ text: L('开始', 'Go'), act: () => { audio.play('board'); res({ o: { ...want }, road: want.way === 'road' }); } }, { text: L('回正常游戏', 'Back to the real game'), kind: 'ghost', act: () => { const u = new URL(location.href); u.searchParams.delete('pick'); location.replace(u); return false; } }] }); mark();
+      buttons: [{ text: L('开始', 'Play'), act: () => { audio.play('board'); res({ o: { ...want }, road: want.way === 'road' }); } }, { text: L('回正常游戏', 'Back to the real game'), kind: 'ghost', act: () => { const u = new URL(location.href); u.searchParams.delete('pick'); location.replace(u); return false; } }] }); mark();
   });
 }

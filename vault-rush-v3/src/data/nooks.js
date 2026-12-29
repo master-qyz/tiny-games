@@ -7,7 +7,7 @@ import { L } from '../i18n.js';
  * name 叫什么 | verb 提示上的动词 | touch 按钮上的字 | quip 拿空时飘的一句
  * act  'tap' 按一下就全到手（按住动作键走过去也算） | 'hold' 按住几秒
  * lv   [最便宜几级, 最贵几级]，一级约 500，二级约 900，三级约 1600，四级约 2600，五级 4000 往上（底价）；give 每一级里头装什么，几样里抽一样：'钞票几捆' 写 cash3，两样用 + 连
- * hand 里面的东西进不了背包：钱袋、金条，直接放在地上，照平常的扛法拿
+ * hand 里面的东西进不了背包：钱袋、金条，照平常的扛法拿；lie 本来就躺在地上，不用打开（撒了一地的钱跑过去就自己进背包）
  * loud 一拿就响，响的时候说什么；foot 单独摆时挡路的大小 [宽, 深, 高]；back 靠墙的，只从正面够得着；round 四面都够得着
  */
 export const NOOKS = {
@@ -29,8 +29,9 @@ export const NOOKS = {
   mouse:  { name: L('老鼠洞', 'Mouse Hole'), verb: L('掏老鼠洞', 'Raid the mouse hole'), touch: L('掏洞', 'Raid'), act: 'tap', lv: [1, 5], back: 1, free: 1, give: { 1: 'cash3 cash4', 2: 'cash6 bond', 3: 'watch', 4: 'ledger watch2', 5: 'diamond ledger2' }, quip: L('老鼠攒了三年', 'Three years of mouse savings') },
   lost:   { name: L('失物招领箱', 'Lost and Found'), verb: L('认领失物', 'Claim it all'), touch: L('认领', 'Claim'), act: 'tap', lv: [2, 5], back: 1, free: 1, give: { 2: 'bond+cash2 cash6', 3: 'watch ledger', 4: 'jewel watch2', 5: 'jewel+watch ledger2' }, quip: L('都是我丢的', 'Yes, all mine') },
   bag:    { name: L('布袋', 'Duffel Bag'), verb: L('掏空布袋', 'Empty the duffel'), touch: L('掏空', 'Empty'), act: 'tap', lv: [2, 5], round: 1, free: 1, give: { 2: 'cash7 cash8', 3: 'cash4+watch', 4: 'watch2 jewel', 5: 'jewel+watch ledger2' }, quip: L('看来有同行来过', 'Someone started without us') },
-  coin:   { name: L('落单的钱袋', 'Stray Coin Sack'), verb: '', touch: '', act: 'tap', lv: [2, 2], round: 1, free: 1, hand: 1, give: { 2: 'coin1' }, quip: '' },
-  bar:    { name: L('门挡金条', 'Doorstop Gold'), verb: '', touch: '', act: 'tap', lv: [2, 3], round: 1, free: 1, hand: 1, give: { 2: 'gold1', 3: 'gold2' }, quip: '' },
+  spill:  { name: L('撒了一地的钱', 'Spilled Cash'), verb: '', touch: '', act: 'tap', lv: [1, 2], round: 1, free: 1, lie: 1, give: { 1: 'cash6 cash7', 2: 'cash9 cash10' }, quip: '' },
+  coin:   { name: L('落单的钱袋', 'Stray Coin Sack'), verb: '', touch: '', act: 'tap', lv: [2, 2], round: 1, free: 1, hand: 1, lie: 1, give: { 2: 'coin1' }, quip: '' },
+  bar:    { name: L('门挡金条', 'Doorstop Gold'), verb: '', touch: '', act: 'tap', lv: [2, 3], round: 1, free: 1, hand: 1, lie: 1, give: { 2: 'gold1', 3: 'gold2' }, quip: '' },
   donate: { name: L('捐款箱', 'Donation Box'), verb: L('撬捐款箱', 'Crack the donation box'), touch: L('撬', 'Crack'), act: 'hold', lv: [2, 5], round: 1, free: 1, foot: [.5, .44, .95], give: { 2: 'cash8 cash9', 3: 'cash4+ledger', 4: 'jewel+watch', 5: 'jewel+ledger' }, quip: L('捐给自己了', 'Charity begins at home') },
   brief:  { name: L('公文包', 'Briefcase'), verb: L('撬公文包', 'Crack the briefcase'), touch: L('撬', 'Crack'), act: 'hold', lv: [3, 5], round: 1, free: 1, give: { 3: 'ledger', 4: 'ledger+watch', 5: 'diamond ledger2' }, quip: L('密码是 1234', 'The code was 1234') },
   frame:  { name: L('画后暗格', 'Hidden Safe'), verb: L('掀开画框', 'Swing the picture'), touch: L('掀画', 'Swing'), act: 'hold', lv: [3, 5], back: 1, free: 1, give: { 3: 'ledger watch2', 4: 'diamond ledger2', 5: 'diamond2 diamond+ledger' }, quip: L('画是假的，洞是真的', 'Fake art, real hole') },

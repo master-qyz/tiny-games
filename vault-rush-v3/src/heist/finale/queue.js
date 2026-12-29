@@ -24,7 +24,7 @@ export class Queue extends Gate {
   }
   /** 炸药扔光了、最后一发也响过了，又没带锤子：带了等于没带 */
   kitOk() { const k = this.S.run.kit; return k.items.includes('hammer') || (k.items.includes('dyna') && (this.used < KIT.dyna.n || this.S.t - this.lastT < KIT.dyna.fuse + 0.4)); }
-  hint() { return this.way === 'kit' && this.S.run.kit.items.includes('hammer') ? L('抡锤子，把三块玻璃砸开', 'Swing the hammer. Three panes') : this.way === 'kit' ? L('贴着玻璃放一发炸药', 'Drop a charge by the glass') : null; }
+  hint() { return this.way === 'kit' && this.S.run.kit.items.includes('hammer') ? L('抡锤子，把三块玻璃砸开', 'Swing the hammer. Three panes') : this.way === 'kit' ? L('贴着玻璃放一发炸药', 'Drop a charge by the glass') : this.way === 'friend' ? L('走到陈伯跟前，他带了礼花筒', 'Get to Uncle Chen. He brought a cannon') : null; }
   goal() {
     if (this.way === 'slow') { const G = this.S.grid, z = this.S.player.pos.z, i = z < this.panes[0].z ? 0 : z < this.panes[1].z ? 1 : 2; if (this.how2) return { x: this.panes[2].x, z: this.end + 0.6, y: 1.6 }; return { x: G.X([12, 1, 12][i]), z: this.panes[i].z, y: 1.7 }; }
     if (this.way === 'friend') { const p = this.pt(this.cfg.friend); return { x: p.x, z: p.z, y: 2.4 }; } const p = this.panes.find((o) => !o.gone) || this.panes[2]; return { x: p.x, z: p.z - 0.4, y: 1.9, ic: this.S.run.kit.items.includes('hammer') ? 'hammer' : 'dyna' };

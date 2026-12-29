@@ -6,6 +6,7 @@ import { KIT } from '../../../data/tune.js';
 import { BTN } from '../../../data/kit.js';
 import { trampoline } from '../../../art/kitWorld.js';
 import { trampPack, wear } from '../../../art/kitHero.js';
+import { wrapAngle } from '../../../core/util.js';
 import { sink, bounceOff, lob } from './shot.js';
 
 const K = KIT.tramp, TOP = 0.36, _v = new THREE.Vector3(), IN = 0.8;
@@ -29,6 +30,11 @@ export default class Tramp {
   }
 
   // ---------------------------------------------------------------- 弹东西
+  /** 抛的时候也当靶子：铺好了、够得着、从这儿弹得进车厢，就套得上 */
+  lock(x, z, yaw, range) {
+    if (this.st !== 'down' || this.S.player.held?.kind === 'art') return null; const S = this.S, dx = this.x - x, dz = this.z - z, d = Math.hypot(dx, dz);
+    return d > 1.2 && d < range && Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw)) < 0.4 && S.grid.los(x, z, this.x, this.z, 0.12, { h: 1.2 }) && lob(S, this.x, TOP, this.z, K.reach) ? { x: this.x, y: TOP, z: this.z } : null;
+  }
   flying(l) {
     const S = this.S; if (l.bounce) { const q = S.van.enter(l); if (q) { if (l.it.type !== 'trophy' && !sink(S, l, [{ it: l.it, h: l.h }], q, { bounce: true })) bounceOff(S, l); if (l.it.type !== 'trophy') return true; } }
     if (this.st !== 'down' || l.vy >= 0 || l.y > TOP || l.y < -0.1 || Math.hypot(l.x - this.x, l.z - this.z) > K.r) return false; this._boing(1); this.n.on++; l.y = TOP; l.ghost = 0; l.wall = false;

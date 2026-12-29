@@ -24,7 +24,7 @@ export class Plate extends Gate {
     if (!A.still) this.tgt = S.interact.add({ x: this.brk.x, z: this.brk.z, y: 1.5, r: 1.8, kind: 'zbrick', ic: 'gold', mode: 'tap', ready: (t) => { if (this.done || this.mine) return 0; t.verb = L('搬一块金砖', 'Grab a gold brick'); t.touch = L('搬砖', 'Grab'); t.sub = this.kitOk() ? L('扔过去压住红踏板', 'Throw it onto the red plate') : L('空手扔不了那么远', 'Bare hands won\'t throw that far'); t.val = 0; return S.player.held ? 2 : 1; }, down: () => this._take() });
   }
   rest() { this.done = true; this.want = this.u = 1; this.br.set(1); this.pl.press(1); }
-  hint() { return this.mine ? keyed(L('走到池边，按住 {throw} 瞄准红踏板，松手', 'At the edge, hold {throw} to aim at the red plate, then let go')) : null; }
+  hint() { return this.mine ? keyed(L('走到池边，按住 {throw} 瞄准红踏板，松手', 'At the edge, hold {throw} to aim at the red plate, then let go')) : this.way === 'friend' ? L('走到王婶跟前，她抡锅去压踏板', 'Get to Auntie Wang. She has a pot for that plate') : null; }
   goal() { const b = this.box, w = this.way; if (this.mine) return { x: b.x0 - 0.6, z: this.zb, y: 1.4 }; if (w === 'kit') return { x: this.brk.x, z: this.brk.z, y: 1.2, ic: 'gold' }; if (w === 'friend') { const p = this.pt(this.cfg.friend); return { x: p.x, z: p.z, y: 2.4 }; } return { x: this.at.x, z: this.at.z, y: 1 }; }
 
   // ---------------------------------------------------------------- 金砖

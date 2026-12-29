@@ -115,7 +115,8 @@ export function afterNight(save, run) {
  */
 export function actDone(save, act, ok, stuck = null) {
   const f = save.story.finale; if (ok) { f.act = act + 1; redeal(save); return null; } f.fails[act - 1]++;
-  const free = GATE_IDS.filter((id) => GATES[id].act === act && !f.friends[id]).sort((a, b) => GATES[b].slow - GATES[a].slow), who = free.includes(stuck) ? stuck : free[0] || null; if (who) f.friends[who] = true; return who;
+  const way = gateState(save, save.kit.sets[save.kit.cur]), bare = (id) => way[id] === 'slow'; // 带对了道具、店主本来就会来的那几关，再请人也帮不上：先请还得用笨办法的
+  const free = GATE_IDS.filter((id) => GATES[id].act === act && !f.friends[id]).sort((a, b) => bare(b) - bare(a) || GATES[b].slow - GATES[a].slow), who = free.includes(stuck) && (bare(stuck) || !bare(free[0])) ? stuck : free[0] || null; if (who) f.friends[who] = true; return who;
 }
 /** 金猫回到家、第四幕演完：结局。家里那段（street/show/homecoming.js）演完叫一次，叫两次也一样 */
 export function cameHome(save) { const s = save.story; if (s.ended) return; s.home = Math.max(1, save.stat.runs); s.ended = true; s.ch = 8; redeal(save); }

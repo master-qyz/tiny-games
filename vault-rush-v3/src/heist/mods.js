@@ -20,7 +20,7 @@ export const HOOKS = {
   prefer: 'fold',    // (best)          选定目标之后换一个
   aim: 'first',      // (h|null)        抛键按住 0.25 秒 → { range, flat?, take() → { it, h, r, stun, n } }：能扔
   tool: 'first',     // ()              道具键点下 → 真 = 用掉了（tool 事件由底座发，插件不用再发）
-  lock: 'first',     // (x, z, yaw, range) 瞄准没套上车厢 → { x, y, z } 就瞄过去
+  lock: 'first',     // (x, z, yaw, range) 朝 yaw 那边有没有能扔的 → { x, y, z, exact? }。一次瞄准会左右各问几遍，挑哪个归 toss/aim.js；exact：弧线你自己算好了，半空别去拐它。最后挑中的会再问一次
   label: 'first',    // ('action'|'throw'|'tool') 每 0.1 秒 → { text, ic, n, busy } 换触屏按钮
   // —— 货
   took: 'call',      // (it, by, src)   货离开原位、锁价之前：写 it.m.{real,smash,cheer,fake}、it.n、it.slots

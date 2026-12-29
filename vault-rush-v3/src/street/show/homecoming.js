@@ -63,7 +63,7 @@ class Home {
     if (!on) { this.ui.skip(null); return; } this.hold = held && this.armed ? this.hold + dt : 0; this.ui.skip(clamp(this.hold / BACK.hold, 0, 1)); if (this.hold >= BACK.hold) { this.hold = 0; this.armed = false; this.S.runner.skip(); }
   }
   /** 触屏按钮：不写 action 就是“跳过”；move 这一段用不用摇杆，不用就藏起来，别挡着画面 */
-  pads(action, move = false) { const I = this.S.input; I?.setLayout?.('heist', { action: action || [L('跳过', 'Skip'), 'play'], throw: null, tool: null }); I?.el?.classList.toggle('still', !move); if (move) this.S.el.dataset.move = '1'; else delete this.S.el.dataset.move; }
+  pads(action, move = false) { const I = this.S.input; I?.setLayout?.('heist', { action: action || [L('跳过', 'Skip'), 'play'], throw: null, tool: null }); I?.el?.classList.toggle('still', !move); I?.el?.classList.add('stroll'); if (move) this.S.el.dataset.move = '1'; else delete this.S.el.dataset.move; }
   /** 暂停：整条街停住，声音压下去 */
   pause() {
     const { S } = this; if (this.held || this.over || !S.ui?.modal) return; this.held = true; let all = false; S.update = () => {}; S.audio?.duck?.(true); S._unlock?.();
@@ -157,7 +157,7 @@ class Home {
   // ---------------------------------------------------------------- 收尾
   /** 拿走自己加的东西。中途离开街、演完都走这儿 */
   close() {
-    if (this.shut) return; this.shut = true; this.resume(); for (const f of this.offs.splice(0)) f(); this.ui.done(); const { S } = this, { light, town, audio } = S; S.input?.setLayout?.(null); S.input?.el?.classList.remove('still'); delete S.el.dataset.move; this.fair?.stop(); this.fair = null; this.crowd?.done(); if (this.tow) { if (this.tow.root.parent) this.tow.dispose(); this.tow = null; } for (const e of this.extra) e.group.removeFromParent?.(); if (this.extra.length || this.beam) light?.setChunks(light.chunks.filter((c) => !this.extra.includes(c) && c !== this.beam)); this.extra.length = 0; this.geo?.dispose(); light?.over.delete('homecar'); light?.by(null); light?.head(null); town?.plinth?.paw(null); audio?.loop('engine', 0);
+    if (this.shut) return; this.shut = true; this.resume(); for (const f of this.offs.splice(0)) f(); this.ui.done(); const { S } = this, { light, town, audio } = S; S.input?.setLayout?.(null); S.input?.el?.classList.remove('still', 'stroll'); delete S.el.dataset.move; this.fair?.stop(); this.fair = null; this.crowd?.done(); if (this.tow) { if (this.tow.root.parent) this.tow.dispose(); this.tow = null; } for (const e of this.extra) e.group.removeFromParent?.(); if (this.extra.length || this.beam) light?.setChunks(light.chunks.filter((c) => !this.extra.includes(c) && c !== this.beam)); this.extra.length = 0; this.geo?.dispose(); light?.over.delete('homecar'); light?.by(null); light?.head(null); town?.plinth?.paw(null); audio?.loop('engine', 0);
   }
   /** 演完了，或者跳到最后：记下来，街摆成第五档，停在街上 */
   finish() {

@@ -43,7 +43,7 @@ export const BOX_DROPS = [['bond', 42], ['watch', 30], ['ledger', 16], ['diamond
 export const METHODS = {
   bag:     { name: L('扫钞', 'Scoop'),   verb: L('按住 扫进背包', 'Hold to scoop'),        desc: L('站到钞票架前按住动作键，越扫越快。', 'Stand at a cash shelf and hold. It speeds up as you go.') },
   stack:   { name: L('叠金', 'Stack'),   verb: L('按住 叠到怀里', 'Hold to stack'),        desc: L('金条一根根叠在怀里，叠得越高晃得越厉害，急停急转会塌。', 'Stack gold bars in your arms. The taller the tower, the wobblier. Sudden stops topple it.') },
-  toss:    { name: L('抛袋', 'Toss'),    verb: L('扛起钱袋', 'Shoulder the sack'),         desc: L('扛上肩走得慢，蓄力抛出去。直接抛进车厢多给钱，还能砸晕保安。', 'Slow to carry, so throw it. Straight into the van pays extra, and it knocks guards out.') },
+  toss:    { name: L('抛袋', 'Toss'),    verb: L('扛起钱袋', 'Shoulder the sack'),         desc: L('扛上肩走得慢，不如扔。金圈套住谁，点一下就中：进车厢多给钱，砸保安能砸晕。', 'Slow to carry, so throw it. Tap when the gold ring is on: the van pays extra, guards take a nap.') },
   pick:    { name: L('开锁', 'Pick'),    verb: L('撬保管箱', 'Pick the box'),              desc: L('指针转进亮区时按下。里面有什么，打开才知道。', 'Press when the needle hits the bright zone. You find out what it is when it opens.') },
   glass:   { name: L('破柜', 'Glass'),   verb: L('按住切 / 点按砸', 'Hold to cut / tap to smash'), desc: L('按住慢慢切，安静；快速点按直接砸，很吵，掉时间。', 'Hold to cut it quietly. Tap fast to smash it, which is loud and costs time.') },
   fragile: { name: L('护送', 'Escort'),  verb: L('搬下名画', 'Take it down'),              desc: L('双手抱着，奔跑和磕碰都会掉价。', 'Two paws. Running and bumping both lower the price.') },

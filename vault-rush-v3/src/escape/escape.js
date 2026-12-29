@@ -407,8 +407,8 @@ export class EscapeScene {
     if (kind === 'wreck' || kind === 'train') {
       van.flip(this.rng.chance(0.5) ? 1 : -1); if (kind === 'train') { van.v = 0; van.s = this.fin.sc - 6; van.vx = this.fin.side * -9; }
       this.slow(0.3, 0.9); this.explode(van.s + 1, van.x, 1.3); this.engine.shake(1);
-      for (let i = 0; i < 3; i++) this.fx.emit('cash', van.s, van.x, 1.5, 26, { drag: 0.6, speed: 9, up: 9, life: 3 });
-      for (let i = 0; i < 12; i++) this.bodies.add(i % 3 ? this.cash : this.goldP, van.s, van.x, 1.6, { vs: van.v * Math.random(), vx: (Math.random() - 0.5) * 14, vy: 7 + Math.random() * 6, spin: 10, life: 4, lift: 0.08 }); // 粒子
+      if (!this.bare) for (let i = 0; i < 3; i++) this.fx.emit('cash', van.s, van.x, 1.5, 26, { drag: 0.6, speed: 9, up: 9, life: 3 });
+      if (!this.bare) for (let i = 0; i < 12; i++) this.bodies.add(i % 3 ? this.cash : this.goldP, van.s, van.x, 1.6, { vs: van.v * Math.random(), vx: (Math.random() - 0.5) * 14, vy: 7 + Math.random() * 6, spin: 10, life: 4, lift: 0.08 }); // 粒子
     }
     this.orbit = kind === 'water' ? { r: 13, a0: 2.4, w: 0.2, y: 9, ty: -6.5 } : { r: 10, a0: 2.3, w: 0.35, y: 3.6 }; this.orbitAt = 0.15;
   }

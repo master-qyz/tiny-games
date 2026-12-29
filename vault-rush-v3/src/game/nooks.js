@@ -17,7 +17,7 @@ export function nookPool(map, props) {
   for (const q of out) q.room = inside(map, q.cx, q.cz); return out;
 }
 /**
- * 发零碎。map 原图，full = compose 以后的图（家具、货都在），hand 今晚的牌，r 随机数；calm = 第一单：不放一拿就响的、不放要按住的
+ * 发零碎。map 原图，full = compose 以后的图（家具、货都在），hand 今晚的牌，r 随机数；calm = 第一单：不放一拿就响的、要按住的，也不放地上的散金条和钱袋（教学的箭头会先指过去）
  * 返回 [{ kind, on, cx, cz, r, room, lv, items:[[种类, 几件]…] }]
  */
 export function dealNooks(place, map, full, hand, r, { calm = false } = {}) {
@@ -25,7 +25,7 @@ export function dealNooks(place, map, full, hand, r, { calm = false } = {}) {
   const at = ([, cx, cz]) => ({ cx, cz }), goods = full.loot.map(at), put = hand.rooms.flatMap((x) => x.props.map(at)), keep = [[map.alarm, NOOK.alarm], [map.cat?.at, NOOK.cat]].filter((k) => k[0]).map(([a, d]) => ({ cx: a[0], cz: a[1], d }));
   // 越远越值钱：全场最远那处算 1。够不上这一带身价的种类不来（二级的小费罐不会出现在三级的地方）
   const all = nookPool(map, full.props), way = (n) => Math.hypot(n.cx - V[0], n.cz - V[1]), most = Math.max(1, ...all.map(way)), worth = (n) => q.step.filter((s) => way(n) / most > s).length + 1 + n.up;
-  const pool = r.shuffle(all).filter((n) => worth(n) <= NOOKS[n.kind].lv[1] && !(calm && (NOOKS[n.kind].loud || NOOKS[n.kind].act === 'hold')) && goods.every((g) => far(g, n) >= NOOK.gap) && (n.on != null || put.every((g) => far(g, n) >= NOOK.gap)) && keep.every((g) => far(g, n) >= g.d));
+  const pool = r.shuffle(all).filter((n) => worth(n) <= NOOKS[n.kind].lv[1] && !(calm && (NOOKS[n.kind].loud || NOOKS[n.kind].hand || NOOKS[n.kind].act === 'hold')) && goods.every((g) => far(g, n) >= NOOK.gap) && (n.on != null || put.every((g) => far(g, n) >= NOOK.gap)) && keep.every((g) => far(g, n) >= g.d));
   const half = [(map.rows[4].length - 1) / 2, (map.rows.findIndex((s) => /[#%]/.test(s)) + map.rows.length) / 2], zone = (n) => n.room ?? (n.cx < half[0] ? 'w' : 'e') + (n.cz < half[1] ? 'n' : 's'), zones = r.shuffle([...new Set(pool.map(zone))]);
   const want = q.n[0] + Math.floor(r() * (q.n[1] - q.n[0] + 1)), got = [], used = {}, by = {}, ok = (n) => got.every((g) => far(g, n) >= (g.kind === n.kind ? NOOK.same : NOOK.gap + (g.on != null && n.on != null ? NOOK.wall : 0))) && (by[zone(n)] || 0) < (card[n.room] === 'E' ? 1 : n.room ? NOOK.room : 99);
   for (let t = 0; t < 12 && got.length < want; t++) for (const z of zones) {

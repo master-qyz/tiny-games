@@ -1,6 +1,7 @@
 // 玩具材质的着色器：在 three 的标准 PBR 上加表面类别、清漆、边缘光、布纹木纹和宝石。由 materials.js 的 ToyMaterial 使用。
 // 所有类别走同一套 program，靠顶点属性分支；高档（hi）与中低档各一套，切换画质时整体替换。
 import * as THREE from 'three';
+import { NUDGE_VERT_PARS, NUDGE_VERT, NUDGE_FRAG_PARS, NUDGE_FRAG } from './nudge.js';
 
 /** 当前编译的是哪一套：hi = 高 / 极致画质；lod = 角色曲面的细分倍率 */
 export const toyTier = { hi: true, lod: 1 };
@@ -141,6 +142,7 @@ export function patchToy(sh, hi) {
   v = sub(v, '#include <common>', def + '#include <common>' + VERT_PARS);
   v = sub(v, '#include <color_vertex>', '#include <color_vertex>\n  vPbr = pbr.x > 0. ? pbr : uDef;');
   v = sub(v, '#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + VERT_NORMAL);
+  v = sub(v, '#include <common>', '#include <common>' + NUDGE_VERT_PARS); v = sub(v, '#include <project_vertex>', '#include <project_vertex>' + NUDGE_VERT); // 撞到的东西晃一晃
   sh.vertexShader = sub(v, '#include <begin_vertex>', '#include <begin_vertex>' + VERT_POS);
   f = sub(f, '#include <common>', def + '#include <common>' + FRAG_PARS);
   f = sub(f, '#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + FOLLOW);
@@ -150,6 +152,6 @@ export function patchToy(sh, hi) {
   f = sub(f, '#include <roughnessmap_fragment>', FRAG_ROUGH + '\n#ifdef USE_ROUGHNESSMAP\n  roughnessFactor *= texture2D(roughnessMap, vRoughnessMapUv).g;\n#endif');
   f = sub(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;');
   f = sub(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FRAG_NORMAL);
-  f = sub(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * (max(vPbr.z, 0.) * uGlow + tMetal * .1);');
+  f = sub(f, '#include <common>', '#include <common>' + NUDGE_FRAG_PARS); f = sub(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + NUDGE_FRAG + '\n  totalEmissiveRadiance += diffuseColor.rgb * (max(vPbr.z, 0.) * uGlow + tMetal * .1);');
   sh.fragmentShader = sub(f, '#include <transmission_fragment>', FRAG_FINAL);
 }

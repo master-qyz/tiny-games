@@ -21,6 +21,10 @@ export class Nooks {
   constructor(level) {
     this.V = level; const S = (this.S = level.S); this.list = []; this.t = 0; this.said = new Set();
     for (const n of level.plan.nooks || []) this._put(S, level, n);
+    // 架子、展柜、墙上的画也跟着闪，慢一拍：从哪儿进门都是一地亮晶晶。拿空就不闪
+    const big = (o, top, left) => ({ x: o.x, z: o.z, top, left, ph: (this.big.length * .618) % 1, tick: -1 }); this.big = []; if (!this.list.length) return; // 没有零碎的地方照旧
+    for (const o of level.shelves) this.big.push(big(o, { till: 1.35, cart: 1.1 }[o.kind] || 1.5, () => o.n > 0)); for (const o of level.cases) this.big.push(big(o, 1.35, () => !o.done)); for (const o of level.arts) this.big.push(big(o, 1.7, () => !o.taken));
+    for (const u of this.list) if (u.lie) this.big.push(big(u, .25, () => u.laid.some((l) => !l.gone && l.rest)));
   }
   _put(S, V, n) {
     if (n.on && V.mine.has(n.on)) return; // 带着能推走它的道具：那件家具整件归插件
@@ -29,9 +33,9 @@ export class Nooks {
     const at = m.slots.map((q) => ({ x: n.x + q.x * c + q.z * s, y: n.y + q.y, z: n.z - q.x * s + q.z * c, yaw: n.yaw + q.yaw, pitch: q.pitch, s: q.s }));
     for (const [type, k] of n.items) V._add(type, k);
     const u = { ...n, K: NOOKS[n.kind], m, src, at, items: [], k: 0, open: false, run: false, acc: 0, got: 0, ph: (this.list.length * .618) % 1, tick: -1, top: n.y + at.reduce((a, q) => Math.max(a, q.y - n.y), .2) };
-    if (n.kind === 'coin' || n.kind === 'bar') { let i = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i++ % at.length]; S.items.drop(S.take.lay(type, src), q.x, q.y, q.z, 0, 0, 0, { rest: true, hold: 0, yaw: q.yaw }); } u.lie = true; this.list.push(u); return; } // 本来就躺在地上的货：照平常的扛法拿
-    // 看得见的先摆上；装不下的那几件等飞的时候再现身
-    let i = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q ? S.items.make(type) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
+    if (u.K.lie) { let i = 0; u.laid = []; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i++ % at.length]; u.laid.push(S.items.drop(S.take.lay(type, src), q.x, q.y, q.z, 0, 0, 0, { rest: true, hold: 0, yaw: q.yaw })); } u.lie = true; this.list.push(u); return; } // 本来就躺在地上的货：照平常的扛法拿
+    // 看得见的先摆上；装不下的那几件等飞的时候再现身。贵的一处只露一件（一件一千多面，全摆出来一家要多四万面）
+    let i = 0, rich = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q && (type === 'cash' || !rich++) ? S.items.make(type) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
     this.list.push(u);
   }
   /** 场上零碎里还剩几件（地上躺着的那几种归散货算） */
@@ -68,8 +72,9 @@ export class Nooks {
     for (const u of this.list) {
       if (u.open && u.k < 1) { u.k = Math.min(1, u.k + dt * 3.6); u.m.pose(u.kind === 'pig' || u.kind === 'vend' ? u.k : Math.max(0, easeOutBack(u.k)), this.t); }
       else if (u.kind === 'fish' || (u.kind === 'mouse' && u.open)) u.m.pose(u.k, this.t); // 鱼一直在游；老鼠出来看着你
-      if (u.run) this._flow(u, dt, P); if (u.items.length || u.lie) this._twinkle(u, P);
+      if (u.run) this._flow(u, dt, P); if (u.items.length && !u.lie) this._twinkle(u, P, NOOK.glint.beat);
     }
+    for (const u of this.big) if (u.left()) this._twinkle(u, P, NOOK.glint.slow);
   }
   /** 一件一件飞出来 */
   _flow(u, dt, P) {
@@ -87,8 +92,8 @@ export class Nooks {
   }
   _sum(u) { if (u.got) { this.S.floatP(`+${money(u.got)}`, 'good', .95); u.got = 0; } }
   /** 没拿的隔一会儿闪一颗星，老远就看得见；盖着的房间不闪，不替玩家探图 */
-  _twinkle(u, P) {
-    const S = this.S, n = Math.floor(this.t / NOOK.glint.beat + u.ph); if (n === u.tick) return; u.tick = n; if (u.lie || S.areas?.under(u.x, u.z) || Math.hypot(P.pos.x - u.x, P.pos.z - u.z) > NOOK.glint.far) return;
+  _twinkle(u, P, beat) {
+    const S = this.S, n = Math.floor(this.t / beat + u.ph); if (n === u.tick) return; u.tick = n; if (S.areas?.under(u.x, u.z) || Math.hypot(P.pos.x - u.x, P.pos.z - u.z) > NOOK.glint.far) return;
     _a.set(u.x + (S.rng() - .5) * .24, u.top + NOOK.glint.up * .4, u.z); S.fx.emit('star', _a, 1, { speed: 0, up: .35, gravity: 0, size: NOOK.glint.size, life: 1.05 });
   }
 }

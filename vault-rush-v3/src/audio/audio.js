@@ -244,8 +244,8 @@ export class AudioMan {
   _cut(q) { this._q.unshift(...q); this._trim(); if (this._w) this._w.postMessage(this._q); else if (this.ctx || !navigator.webdriver) this._warmUp(); }
   /** 今晚要去哪儿就先备好哪儿的声音：今晚页一出现那张卡就叫。id 是地点 id，或者 'street' */
   warmPlace(id) {
-    const want = id === 'street' ? ['street'] : PRE[id] ? ['special', 'chase'] : ['chase', 'kit', 'story', 'relic'], mine = (n) => !PRE[id] || !/^[a-z]{2}_/.test(n) || n.startsWith('ck_') || n.startsWith(PRE[id]), q = [];
-    for (const b of want) { for (const n of BLOCKS[b]) if (mine(n)) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); for (const n of LOOP_BLOCKS[b]) if (mine(n)) q.push(['l', n]); }
+    const want = id === 'street' ? ['street'] : PRE[id] ? ['bump', 'special', 'chase'] : ['bump', 'chase', 'kit', 'story', 'relic'], mine = (n) => !PRE[id] || !/^[a-z]{2}_/.test(n) || n.startsWith('ck_') || n.startsWith('bp_') || n.startsWith(PRE[id]), q = [];
+    for (const b of want) { for (const n of BLOCKS[b]) if (mine(n)) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); for (const n of LOOP_BLOCKS[b] || []) if (mine(n)) q.push(['l', n]); }
     if (q.length) this._cut(q);
   }
   /** 剔除已备好的，返回剩余数。一项 = [种类, 名字, 序号, 行动中用不到?] */

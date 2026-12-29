@@ -62,7 +62,7 @@ export class Interact {
     if (best && (b.pressed || (b.down && best.auto && !best.dim))) this._start(best, b.pressed);
   }
   _start(t, fresh) {
-    if (t.dim) { if (fresh) { this.S.audio.play('deny'); t.denied?.(t); this.S.hud?.nudge(); } return; }
+    if (t.dim) { if (fresh && !(t.busy && this.S.carry?.leftToss())) { this.S.audio.play('deny'); t.denied?.(t); this.S.hud?.nudge(); } return; }
     this.active = t; this.held = 0; this.got = false; t.down?.(t); t.hold?.(t, 0, 0);
   }
   /** 插件的按住。返回真 = 这一帧还归它 */

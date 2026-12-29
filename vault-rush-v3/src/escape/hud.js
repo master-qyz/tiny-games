@@ -1,6 +1,7 @@
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
 // 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，车顶的飘字归 floats.js。
 import { h, money, clamp } from '../core/util.js';
+import { boxOf } from '../core/screen.js';
 import { key, keyed } from '../core/keys.js';
 import { L } from '../i18n.js';
 import { icon } from '../ui/icons.js';
@@ -40,13 +41,13 @@ export class Hud {
         h('div.eh-right', h('div.eh-want', (this.stars = h('div.eh-stars', { role: 'img', 'aria-label': L(`通缉 ${run.stars} 星`, `Wanted level ${run.stars}`) }, Array.from({ length: 5 }, (_, i) => icon('star', i < run.stars ? 'on' : 'off')))), (this.wind = this._wind(g.wind))),
           h('button.eh-pause', { 'aria-label': L('暂停', 'Pause'), onclick: () => g.game.pause(true) }, icon('pause')))),
       (this.mirror = h('div.eh-mirror', { 'aria-hidden': 'true' }, h('i.gl'))),
-      h('div.eh-stack',
+      (this.stack = h('div.eh-stack',
         (this.fin = h('div.eh-fin', { hidden: true })),
         (this.callEl = h('div.eh-call', { hidden: true }, (this.callA = raw(ARROW)), h('div', (this.callT = h('b')), (this.callS = h('span'))))),
         (this.noteEl = h('div.eh-note', { hidden: true }, icon('siren'), (this.noteT = h('span')))),
         (this.warnEl = h('div.eh-warn', { hidden: true }, h('span.sg', (this.warnA = raw(ARROW))), (this.warnT = h('b')))),
         (this.lock = h('div.eh-lock', { hidden: true }, h('span', h('i', L('探照灯', 'Spotlight')), L('锁定', ' locked')), h('div.ebar', (this.lockF = h('i'))))),
-        (this.tip = h('div.eh-tip', { hidden: true }))),
+        (this.tip = h('div.eh-tip', { hidden: true })))),
       (this.combo = h('div.eh-combo', { hidden: true }, (this.comboN = h('b')), (this.comboC = h('span.num')))),
       (this.bust = h('div.eh-bust', { hidden: true }, h('b', L('被包围！', 'Boxed in!')), h('span.hw', keyed(L('轮着狂按 {nitro} {action} 冲出去', 'Mash {nitro} and {action} to break out'))), h('div.ebar', (this.bustF = h('i'))))),
       this.dash.el,
@@ -79,6 +80,11 @@ export class Hud {
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
   hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
+  /** 提示位上眼下亮着的几条各占屏幕哪一块 [左, 右, 底]，路上的牌子绕着它们走（goods.js）。用 offset 量：字条正蹦着也量得准 */
+  strips() {
+    const S = this.stack, a = boxOf(this.el), b = boxOf(S), x = b.left - a.left, y = b.top - a.top;
+    return [...S.children].filter((e) => !e.hidden && e.offsetHeight).map((e) => [x + e.offsetLeft, x + e.offsetLeft + e.offsetWidth, y + e.offsetTop + e.offsetHeight]);
+  }
   /** 捡到氮气、修车包：表上对应的那个小图标鼓一下，看得出加到哪儿去了 */
   gain(kind) { for (const el of this.dash.pics[kind] || []) play(el, 'gain'); }
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车 ×${n}`, `Near miss ×${n}`) : L('擦车', 'Near miss')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }

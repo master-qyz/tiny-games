@@ -27,12 +27,12 @@ export class Nap extends Gate {
   /** 踩在中间那段路上 */
   get inside() { const p = this.S.player.pos; return p.x > this.x0 - 0.3 && p.x < this.x1 && p.z > this.S.grid.Z(19.4); }
   covered() { return this.sleepers.every((q) => q.qt >= 0); }
-  hint() { return this.way === 'slow' ? L('呼噜响，走；呼噜停，站住', 'Snoring: go. Quiet: freeze') : null; }
+  hint() { return this.way === 'slow' ? L('呼噜响，走；呼噜停，站住', 'Snoring: go. Quiet: freeze') : this.way === 'friend' && !this.covered() ? L('走到孙阿婆跟前，她来盖毯子', 'Get to Granny Sun. She brought blankets') : null; }
   goal() { return { x: this.x1 + 0.8, z: this.S.grid.Z(21.9), y: 1.8 }; }
   update(dt) {
     const S = this.S, P = S.player, T = C.go + C.stop, was = this.snoring; this.cyc = (this.cyc + dt) % T; const near = Math.abs(P.pos.z - S.grid.Z(21.9)) < 9 && P.pos.x > this.x0 - 7 && !this.A.still, vol = near ? clamp(1.3 - Math.abs(P.pos.x - (this.x0 + this.x1) / 2) / 22, 0.25, 1) : 0;
     if (!was && this.snoring) { if (near) S.audio.play('zsnore', { vol, rate: 0.92 + S.rng() * 0.16 }); this.bad = 0; } else if (was && !this.snoring && near && this.on) S.audio.play('zhold', { vol: vol * 0.7 });
-    if (near && this.snoring && (this.zz -= dt) <= 0) { this.zz = 0.42; const q = this.sleepers[this.n++ % 7]; if (q.g.state === 'sleep') this.say(q.x, 1.8, q.z, L('呼', 'Zzz'), 'info', 0.8); }
+    if (near && this.snoring && (this.zz -= dt) <= 0) { this.zz = 0.42; const q = this.sleepers[this.n++ % 7], p = S.engine.project(_v.set(q.x, 1.8, q.z), S.camera, (this.pj ||= {})); if (q.g.state === 'sleep' && p.x > 0 && p.x < S.engine.w) this.say(q.x, 1.8, q.z, L('呼', 'Zzz'), 'info', 0.8); } // 画面外的不冒：竖着拿手机时会全挤到右边框上
     if (this.rung !== this.A.gates.some((g) => g.rung)) { this.rung = !this.rung; if (this.rung) for (const q of this.sleepers) q.roll = 1; if (near) S.audio.play('zturn'); }
     for (const q of this.sleepers) this._one(q, dt); if (this.A.still) return; const paws = S.run.kit.items.includes('paws'), warm = this.covered(), on = this.on && S.phase === 'play' && this.inside && !P.grab;
     if (on && !warm) { const full = P.st.moveSpeed * S.mult.get('move') * P.speedMult(); P.slow = Math.min(1, (paws ? K.paws : C.v) / Math.max(0.1, full)); P.lockRun('znap'); } else P.freeRun('znap'); this._grip(on && !warm);

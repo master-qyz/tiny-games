@@ -14,7 +14,7 @@ test('底表：每一级都装着认得的货，进背包的真进得了，字�
   const src = readFileSync(new URL('../src/data/nooks.js', import.meta.url), 'utf8'); for (const m of src.matchAll(/L\('([^']*)', '([^']*)'\)/g)) { assert.match(m[1], /[\u4e00-\u9fff]/); assert.match(m[2], /^[\x20-\x7e]+$/); }
 });
 test('每晚几处：一家比一家多，信用社翻了一倍，至少十种花样', () => {
-  const least = { corner: 21, savings: 30, jewel: 34, central: 38, museum: 36, reserve: 45 };
+  const least = { corner: 23, savings: 32, jewel: 35, central: 39, museum: 36, reserve: 46 };
   each((id, w) => { const n = w.P.nooks.length, [a, b] = NOOK.deal[id].n; assert.ok(n >= a - 1 && n <= b, `${id} 只有 ${n} 处零碎`); assert.ok(w.pts.length >= least[id], `${id} 只有 ${w.pts.length} 处`); assert.ok(new Set(w.P.nooks.map((u) => u.kind)).size >= Math.min(8, n * .6), id); });
 });
 test('铺得开：任意两处至少 1.6 米，同一种隔得更远；地图四角都有', () => {
@@ -42,8 +42,8 @@ test('同一个种子同一批，换个种子就换一批；不动别的牌', ()
   for (const id of BANKS) { const a = build(id, { seed: 5 }), b = build(id, { seed: 5 }), c = build(id, { seed: 6 }); assert.deepEqual(a.nooks, b.nooks); assert.notDeepEqual(a.nooks, c.nooks); assert.ok(a.items.every((i) => !NOOKS[i.type])); assert.ok(a.total > 0); }
   for (const id of ['casino', 'mansion', 'mint', 'port']) if (MAPS[id]) assert.deepEqual(build(id, { seed: 3 }).nooks, [], id);
 });
-test('第一单：每次都是同一批，没有一拿就响的、没有要按住的', () => {
-  const a = build('corner', { seed: 1, plan: { fixed: 'first' } }), b = build('corner', { seed: 99, plan: { fixed: 'first' } }); assert.deepEqual(a.nooks, b.nooks); assert.ok(a.nooks.length >= 10, `只有 ${a.nooks.length}`); for (const n of a.nooks) assert.ok(!NOOKS[n.kind].loud && NOOKS[n.kind].act === 'tap', n.kind);
+test('第一单：每次都是同一批，没有一拿就响的、没有要按住的、没有抢教学箭头的散金条', () => {
+  const a = build('corner', { seed: 1, plan: { fixed: 'first' } }), b = build('corner', { seed: 99, plan: { fixed: 'first' } }); assert.deepEqual(a.nooks, b.nooks); assert.ok(a.nooks.length >= 10, `只有 ${a.nooks.length}`); for (const n of a.nooks) assert.ok(!NOOKS[n.kind].loud && !NOOKS[n.kind].hand && NOOKS[n.kind].act === 'tap', n.kind);
 });
 test('近的便宜远的贵：三级以上的，平均比一级的离车远', () => {
   const way = (id, n) => { const M = MAPS[id], z = M.rows.findIndex((s) => s.includes('V')); return Math.hypot(n.cx - M.rows[z].indexOf('V'), n.cz - z); }, avg = (l) => l.reduce((a, b) => a + b, 0) / l.length;
@@ -52,7 +52,7 @@ test('近的便宜远的贵：三级以上的，平均比一级的离车远', ()
 test('模型：每种都有，两副样子不一样，露着的货有地方摆，一件不过 500 面', async () => {
   const { nookModel } = await import('../src/art/nooks.js'), { toyTier } = await import('../src/art/toyShader.js'), was = { ...toyTier };
   try { for (const [hi, lod] of [[true, 1], [false, .75], [false, .5]]) { toyTier.hi = hi; toyTier.lod = lod; for (const k in NOOKS) {
-    const m = nookModel(k, { skin: 1 }), snap = () => { const o = []; m.o.updateMatrixWorld(true); m.o.traverse((q) => { if (q.isMesh) o.push(q.visible, ...q.matrixWorld.elements.map((e) => +e.toFixed(3))); }); return o.join(); }, tri = () => { let t = 0; m.o.traverseVisible((q) => { if (q.isMesh) t += q.geometry.index.count / 3; }); return t; }; assert.ok(m.slots.length, k); if (k === 'coin' || k === 'bar') continue;
+    const m = nookModel(k, { skin: 1 }), snap = () => { const o = []; m.o.updateMatrixWorld(true); m.o.traverse((q) => { if (q.isMesh) o.push(q.visible, ...q.matrixWorld.elements.map((e) => +e.toFixed(3))); }); return o.join(); }, tri = () => { let t = 0; m.o.traverseVisible((q) => { if (q.isMesh) t += q.geometry.index.count / 3; }); return t; }; assert.ok(m.slots.length, k); if (NOOKS[k].lie) continue;
     m.pose(0, 0); const a = snap(), ta = tri(); m.pose(1, 0); const b = snap(), tb = tri(); if (!['heap', 'vend'].includes(k)) assert.notEqual(a, b, k + ' 拿空了看不出来'); assert.ok(Math.max(ta, tb) <= 500, `${k} ${ta}/${tb} 面`);
   } } } finally { Object.assign(toyTier, was); }
 });

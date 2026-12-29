@@ -95,7 +95,7 @@ export class Bump {
   _grow(dt) { if (!this.slim) return; const P = this.P, r = P.r - Math.max(0, this.slim - dt * BUMP.ease.back); _v.set(P.pos.x, 0, P.pos.z); if (!this.S.grid.free(_v.x, _v.z, r - 0.004)) { this.S.grid.resolve(_v, r); if (!this.S.grid.free(_v.x, _v.z, r - 0.006)) return; } this.slim = Math.max(0, this.slim - dt * BUMP.ease.back); }
 
   /** 推着车的那一帧前后：速度一下掉了、那头又真有东西，就是车头撞上了 */
-  before() { const p = this.P.held?.p; if (!p) return null; const Q = (this._q0 ||= {}); Q.p = p; Q.vx = p.vx; Q.vz = p.vz; if (Math.hypot(p.vx, p.vz) > 0.8) this.charge(p.x + p.vx * 0.03, p.z + p.vz * 0.03, p.vx, p.vz, p.r + 0.06, 0.7); return Q; }
+  before() { const p = this.P.held?.p; if (!p) return null; const Q = (this._q0 ||= {}); Q.p = p; Q.vx = p.vx; Q.vz = p.vz; const h = this.P.held, v = Math.max(0.9, Math.hypot(p.vx, p.vz)), y = h.yaw || 0; if (h.v > 0.05) this.charge(p.x + p.vx * 0.03, p.z + p.vz * 0.03, Math.sin(y) * v, Math.cos(y) * v, p.r + 0.06, 0.45); return Q; } // 车贴着围栏起步也推得倒，不会卡死在绳子前
   shove(dt, Q, mag) {
     this.holdK = damp(this.holdK, 0, 14, dt); const p = Q?.p, P = this.P; if (!p || p.loaded || P.held?.p !== p) return; const dx = p.vx - Q.vx, dz = p.vz - Q.vz, d = Math.hypot(dx, dz); if (d < 1.15) return;
     const G = this.S.grid, nx = dx / d, nz = dz / d; _v.set(p.x - nx * 0.12, 0, p.z - nz * 0.12); if (!G.resolve(_v, p.r + 0.04, { self: p.c }) || !G.hitObj) return; const fresh = this.since > 0.4; this.since = 0; if (fresh) this.knock(G.hitObj, G.hitX, G.hitZ, nx, nz, Math.max(d, 3), d, true);

@@ -28,7 +28,7 @@ export default class FirstDay {
       { title: L('送上车', 'Load the van'), text: L('回到车尾黄色的圈里，自动卸货', 'Step into the yellow ring behind the van'), at: dock, ok: () => (n.cash || 0) > 0, lost: () => !P.bag.length && !n.cash },
       { title: L('看看里头', 'Take a peek'), text: L('那间盖着蓝图。走到门口就翻开', 'That room is covered. Walk up to the door'), at: () => { const d = this._door(); return d && { x: d.x - d.nx * 1.2, z: d.z - d.nz * 1.2, y: 2.6, ic: 'intel' }; }, ok: () => this.opened || !this._door() },
       { title: L('叠金条', 'Stack the gold'), text: L('按住 {action} 往怀里摞，越高越晃', 'Hold {action} to stack. Taller means wobblier'), learn: 'stack', at: () => (P.held?.kind === 'stack' && P.held.bars.length >= need() ? dock() : at(loose('gold').length ? loose('gold') : shelf('gold'), 2, 'stack')), ok: () => (n.gold || 0) > 0 && (this.tall >= need() || n.gold >= TALL) },
-      { title: L('扔进去', 'Toss it in'), text: L('扛起钱袋，对着车厢按住 {throw:arm}，出现金圈就松手', 'Pick up a sack, face the van, hold {throw:arm}, let go at the gold ring'), learn: 'toss', at: () => (P.held?.kind === 'sack' ? dock() : at(loose('coin'), 1.7, 'toss')), ok: () => this.hoops > 0 || T.thrown > 1 },
+      { title: L('扔进去', 'Toss it in'), text: () => T.tossText(), learn: 'toss', at: () => (P.held?.kind === 'sack' ? dock() : at(loose('coin'), 1.7, 'toss')), ok: () => this.hoops > 0 || T.thrown > 1 },
       { title: L('见好就收', "Quit while you're ahead"), text: L('去驾驶座旁按住 {action:tab_van} 上车，想再贪一趟也行', "Hold {action:tab_van} at the driver's door. Or squeeze in one more run"), hot: [L('快上车！', 'Get in the van!'), L('保安来了，去驾驶座旁按住 {action:tab_van} 开走', "Guards are here. Hold {action:tab_van} at the driver's door and go")], at: () => ({ x: D.x, z: D.z, y: 2.6, ic: 'tab_van' }), ok: () => false },
     ];
   }

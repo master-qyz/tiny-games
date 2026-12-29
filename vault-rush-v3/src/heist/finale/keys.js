@@ -21,7 +21,7 @@ export class Keys extends Gate {
   }
   rest() { this.done = true; for (const k of this.keys) { k.on = 'lock'; k.m.visible = false; } }
   count(on) { let n = 0; for (const k of this.keys) if (k.on === on) n++; return n; }
-  hint() { const n = this.count('lock'); return n && n < N ? L(`插上 ${n} 把了，还差 ${N - n} 把`, `${n} in. ${N - n} to go`) : null; }
+  hint() { const n = this.count('lock'); return !n && this.way === 'friend' ? L('走到说书先生跟前，他一手拿三把', 'Get to the Storyteller. Three keys a hand') : n && n < N ? L(`插上 ${n} 把了，还差 ${N - n} 把`, `${n} in. ${N - n} to go`) : null; }
   goal() { return this.count('hand') || (!this.count('peg') && !this.done) ? { x: this.lk.x, z: this.lk.z, y: 2.2, ic: 'lock' } : { x: this.brd.x, z: this.brd.z + 0.6, y: 2.4, ic: 'lock' }; }
 
   // ---------------------------------------------------------------- 从墙上拿

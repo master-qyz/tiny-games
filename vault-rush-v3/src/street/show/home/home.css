@@ -10,10 +10,12 @@
 
 /* 两张照片：先叠着，新的从旧的里显出来，再一左一右分开 */
 .hm-shots { --w: min(74vw, 96vh, 860px); --half: min(46vw, 92vh, 620px); position: absolute; inset: 0; background: rgba(12, 8, 18, 0); transition: background .5s; } .hm-shots.in { background: rgba(12, 8, 18, .62); }
-.hm-photo { position: absolute; left: 50%; top: 50%; width: var(--w); margin: 0; transform: translate(-50%, -50%) rotate(-1.4deg); transition: transform .8s var(--ease, ease), width .8s var(--ease, ease), opacity .3s; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); animation: hm-drop .4s both; } @keyframes hm-drop { from { opacity: 0; translate: 0 26px; } }
+.hm-photo { position: absolute; left: 50%; top: 50%; width: var(--w); margin: 0; transform: translate(-50%, -50%) rotate(-1.4deg); transition: transform .8s var(--ease, ease), width .8s var(--ease, ease), left .8s var(--ease, ease), opacity .3s; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); animation: hm-drop .4s both; } @keyframes hm-drop { from { opacity: 0; translate: 0 26px; } }
 .hm-photo canvas, .hm-blank { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; } .hm-blank { background: #d9c39a; } .hm-photo.now { opacity: 0; animation: none; } .hm-photo figcaption { position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0; color: #ffeec8; font: 400 21px/1.2 var(--display); white-space: nowrap; opacity: 0; transition: opacity .4s .5s; }
 .hm-shots.split .hm-photo { width: var(--half); } .hm-shots.split .was { transform: translate(-103%, -50%) rotate(-2deg); } .hm-shots.split .now { transform: translate(3%, -50%) rotate(1.4deg); } .hm-shots.split figcaption { opacity: 1; } .hm-shots.out { background: rgba(12, 8, 18, 0); } .hm-shots.out .hm-photo { opacity: 0 !important; transition: opacity .4s; }
 .st[data-shape=tall] .hm-shots { --w: 88vw; --half: min(66vw, 38vh); } .st[data-shape=tall] .hm-shots.split .was { transform: translate(-50%, calc(-100% - 8px - 2.5vh)) rotate(-2deg); } .st[data-shape=tall] .hm-shots.split .now { transform: translate(-50%, calc(8px - 2.5vh)) rotate(1.4deg); } .st[data-shape=tall] .hm-shots.split .was figcaption { top: auto; bottom: calc(100% + 10px); }
+/* 手机横着：右下角的大按钮会压住右边那张，两张都往左让一让 */
+html[data-dev=touch] .st[data-shape=flat] .hm-shots.split { --half: min(40.5vw, 88vh); } html[data-dev=touch] .st[data-shape=flat] .hm-shots.split .hm-photo { left: calc(50% - 56px); }
 
 /* 签收单 */
 .hm-slips { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; padding: calc(16px + var(--st)) 16px calc(16px + var(--sb)); background: rgba(12, 8, 18, .46); animation: hm-dim .5s both; } @keyframes hm-dim { from { opacity: 0; } }
@@ -32,6 +34,8 @@ html[data-dev=touch] .hm-skip { bottom: auto; top: calc(20px + var(--st)); right
 
 /* 用不着摇杆的那几段 */
 .touch.still .t-zone { opacity: 0; transition: opacity .3s; }
+/* 慢慢开、慢慢逛：没有“跑”，摇杆外面那圈和字收起来 */
+.touch.stroll[data-layout] .t-base::before, .touch.stroll[data-layout] .t-base::after { display: none; }
 
 /* 庙会：散场按钮 */
 .ff-end { position: absolute; z-index: 7; left: 50%; bottom: calc(24px + var(--sb)); translate: -50% 0; min-width: 190px; } .st[data-home] .ff-end { visibility: visible; opacity: 1; }

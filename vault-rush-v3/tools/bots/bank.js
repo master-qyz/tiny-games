@@ -57,6 +57,9 @@ export class Bot {
       if (s.type === 'gold' && fits('gold')) { const n = Math.min(st.stackMax, s.n); add('gold', s, x, z, n * L.val('gold'), n / st.stackRate); }
     }
     for (const l of S.items.loose) if (l.rest) { if (l.type === 'coin' && fits('coin')) add('coin', l, l.x, l.z, L.val('coin'), 0.8); if (l.type === 'gold' && fits('gold')) add('gold', l, l.x, l.z, L.val('gold'), 0.6); if ((l.type === 'painting' && fits('painting')) || l.type === 'trophy') add(l.type, l, l.x, l.z, L.val(l.type, l.item.q), 1); }
+    for (const u of L.nooks?.list || []) if (!u.lie && !u.hand && u.items.length && P.canStow(u.items[0].type)) { // 零碎：抽屉、饼干盒、存钱猪……按一下（几个大的按住），站边上等它飞完
+      const d = u.reach - .62 + .7, [x, z] = u.K.back ? front(u, d) : side(u, d); add('nook', u, x, z, u.items.reduce((a, q) => a + L.val(q.type), 0), (u.K.act === 'tap' ? .3 : u.sec) + u.items.length * .1, .3);
+    }
     if (this.nov || !S.alarm) for (const b of L.boxes) if (!b.done && !b.claim && room >= 0.5) { const [x, z] = front(b, 0.6); add('box', b, x, z, L.val('watch') * 1.15, 1.6 + st.lockPins * 1.1, 0.35); }
     if (room >= 1) for (const c of L.cases) if (!c.done) add('jewel', c, ...side(c, 0.98), L.val('jewel'), st.cutTime, 0.45);
     if (fits('painting')) for (const a of L.arts) if (!a.taken) { const [x, z] = front(a, 0.2); add('painting', a, x, z, L.val('painting'), 1, 1.3); }
@@ -121,14 +124,15 @@ export class Bot {
     this._work(b, this.job, dt);
   }
   vd(p) { const S = this.S; if (!this.vf || this.vt < S.t - 3) { this.vt = S.t; this.vf = S.grid.distField(S.grid.van.x, S.grid.van.rear + 1.4); } const d = S.grid.dist(this.vf, p.x, p.z); return isFinite(d) ? d : 10; }
-  done(j) { const o = j.o, k = j.kind, P = this.S.player; if ((this.avoid.get(o) || 0) > this.S.t) return true; if (k === 'lock') return !o.room.locked || this.S.alarm || this.S.api.rooms.drilling.includes(o.room.id) || !(this.S.run.drills > 0 || this.S.api.rooms.hasKey); if (k === 'key') return this.S.api.rooms.key !== o; if (k === 'cash') return !o.n || P.bagSlots >= P.bagCap; if (k === 'gold') return o.slots ? !o.n : o.gone; if (k === 'coin') return o.gone; if (k === 'box') return o.done || o.claim || (!this.nov && this.S.alarm && !this.S.crack.lock); if (k === 'jewel') return o.done; if (k === 'painting' || k === 'trophy') return o.taken || o.gone; if (k === 'pallet') return o.loaded; if (k === 'statue') return o.state !== 'idle'; return true; }
+  done(j) { const o = j.o, k = j.kind, P = this.S.player; if ((this.avoid.get(o) || 0) > this.S.t) return true; if (k === 'lock') return !o.room.locked || this.S.alarm || this.S.api.rooms.drilling.includes(o.room.id) || !(this.S.run.drills > 0 || this.S.api.rooms.hasKey); if (k === 'key') return this.S.api.rooms.key !== o; if (k === 'cash') return !o.n || P.bagSlots >= P.bagCap; if (k === 'gold') return o.slots ? !o.n : o.gone; if (k === 'coin') return o.gone; if (k === 'nook') return !o.items.length || !P.canStow(o.items[0].type); if (k === 'box') return o.done || o.claim || (!this.nov && this.S.alarm && !this.S.crack.lock); if (k === 'jewel') return o.done; if (k === 'painting' || k === 'trophy') return o.taken || o.gone; if (k === 'pallet') return o.loaded; if (k === 'statue') return o.state !== 'idle'; return true; }
   _work(b, j, dt) {
     const S = this.S, P = S.player, p = P.pos, cur = S.interact.cur, o = j.o; this.jt += dt; if (this.jt > 26) { this.avoid.set(o, S.t + 20); this.fail[j.kind] = (this.fail[j.kind] || 0) + 1; this.job = null; return; }
     if (j.kind === 'statue') { const a = S.heavy.anchor; if (cur?.kind === 'hook') { this.tap(b); return; } this.goto(b, a.x + 0.7, a.z + 0.7, { run: true, near: 0.3 }); return; }
-    const match = cur && !cur.dim && (cur.sh === o || cur.b === o || cur.c === o || cur.art === o || cur.p === o || cur.L === o || (j.kind === 'trophy' && cur.kind === 'trophy') || (j.kind === 'lock' && cur.kind === 'door') || (j.kind === 'box' && cur.kind === 'box') || (j.kind === 'gold' && cur.kind === 'gold'));
+    const match = cur && !cur.dim && (cur.nook === o || cur.sh === o || cur.b === o || cur.c === o || cur.art === o || cur.p === o || cur.L === o || (j.kind === 'trophy' && cur.kind === 'trophy') || (j.kind === 'lock' && cur.kind === 'door') || (j.kind === 'box' && cur.kind === 'box') || (j.kind === 'gold' && cur.kind === 'gold'));
     const d = Math.hypot(j.x - p.x, j.z - p.z);
-    if (match && (d < 0.9 || j.kind === 'coin' || j.kind === 'lock')) { // 到位：执行
-      if (j.kind === 'cash' || j.kind === 'gold') { b.action = true; if (d > 0.4) this.goto(b, j.x, j.z, { mag: 0.3 }); }
+    if (match && (d < 0.9 || j.kind === 'coin' || j.kind === 'lock' || (j.kind === 'nook' && o.run))) { // 到位：执行
+      if (j.kind === 'nook') { if (!o.run) { if (o.K.act === 'tap' || o.open) this.tap(b); else b.action = true; } }
+      else if (j.kind === 'cash' || j.kind === 'gold') { b.action = true; if (d > 0.4) this.goto(b, j.x, j.z, { mag: 0.3 }); }
       else if (j.kind === 'jewel') { if (S.alarm || this.o.smash) this.tap(b); else b.action = true; } else if (j.kind === 'painting' || j.kind === 'trophy') b.action = true; else this.tap(b);
     } else {
       if (j.kind === 'trophy' && d < 0.3 && cur && (j.wait = (j.wait || 0) + dt) > 0.6) { // 脚边掉着别的东西，提示先给了它：绕到展台另一面去抱

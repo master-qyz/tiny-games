@@ -24,7 +24,7 @@ const first = (cards) => cards.slice().sort((a, b) => RANK[a.state] - RANK[b.sta
  */
 export function openLamps(S, { at = null, papers = null } = {}) {
   const { state, ui, audio } = S, { d } = state, ids = shownLamps(d), n = litCount(d), all = n === LAMP_TEN.length, cards = ids.map((id) => lampCard(d, id)); let sel = ids.includes(at) ? at : first(cards).id, shut = null;
-  const lamp = (c) => h('button.lp-lamp.s-' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
+  const lamp = (c) => h('button.lp-lamp.s-' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); card.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); /* 最小的手机上卡片在下半截，点了灯就露出来 */ }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
   const btns = ids.map((id, i) => lamp(cards[i])), wall = h('div.lp-wall', { style: { '--n': ids.length } }, btns), card = h('div.lp-card');
   /** 看这一盏：点它、方向键走到它都算 */
   function pick(id) { if (id === sel) return; sel = id; draw(); kick(card, 'in'); }
@@ -48,7 +48,7 @@ export function openLamps(S, { at = null, papers = null } = {}) {
   return shut;
 }
 /** 花钱请全街办一场庙会，放到你说散场。钱不够就灰着，写明要多少 */
-const fair = (S) => { const r = canBuy(S.state.d, 'fest'); return { text: L(`办一场庙会 ${money(r.cost)}`, `Throw a Street Fair ${money(r.cost)}`), kind: 'ghost', act: () => { if (!S.state.buy('fest').ok) { S.audio.play('deny'); S.ui.toast(L('钱不够，再搬两趟', 'Not enough cash. A couple more jobs'), 'bad'); return false; } S.audio.play('buy'); S.replay('festival'); } }; };
+const fair = (S) => { const r = canBuy(S.state.d, 'fest'); return { text: L(`办一场庙会 ${money(r.cost)}`, `Throw a Street Fair ${money(r.cost)}`), kind: 'ghost', act: () => { if (S.mode !== 'free' || S.game?.switching) return; /* 这会儿演不了，就别收钱 */ if (!S.state.buy('fest').ok) { S.audio.play('deny'); S.ui.toast(L('钱不够，再搬两趟', 'Not enough cash. A couple more jobs'), 'bad'); return false; } S.audio.play('buy'); S.replay('festival'); } }; };
 /** 一盏灯的小图 */
 const art = (id, on) => { const i = h('i.lp-art' + (on ? '.on' : ''), { 'aria-hidden': 'true', style: { '--hue': LAMPS[id].school ? SCHOOLS[LAMPS[id].school].hue : '#e8603f' } }); i.innerHTML = lampSvg(id, on); return i; };
 /** 直接停到某一盏上（页面测试、提示气泡用） */

@@ -32,7 +32,7 @@ export class Tutorial {
   }
   _steps() {
     const S = this.S, v = S.grid.van, P = S.player, C = S.run.count;
-    const shelf = (type) => S.level.shelves.filter((s) => s.type === type && s.n > 0), loose = (type) => S.items.loose.filter((l) => l.type === type && l.rest);
+    const shelf = (type) => S.level.shelves.filter((s) => s.type === type && s.n > 0), loose = (type) => S.items.loose.filter((l) => l.type === type && l.rest && l.item.from?.kind !== 'nook'); // 门挡金条、落单钱袋不算，箭头还指架子和栈板
     const at = (list, y, ic) => { const o = this._lock(list); return o && { x: o.x, z: o.z, y, ic }; }, dock = () => ({ x: v.x, z: v.rear + 1.3, y: 1.6, ic: 'tab_van', dock: true });
     return [
       { title: L('扫钞票', 'Grab the cash'), text: L('走到绿色钞票架前，按住 {action}，把背包装满', 'Stand at a green cash shelf and hold {action} until your bag is full'), at: () => { const R = shelf('cash'), K = R.filter((s) => s.kind === 'cash'); return at(K.length ? K : R, 2.6, 'bag'); }, ok: () => P.bag.length >= 10 || P.bagSlots > P.bagCap - 0.3 || (C.cash || 0) > 0, learn: 'bag' },

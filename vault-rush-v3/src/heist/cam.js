@@ -26,8 +26,8 @@ export class CamRig {
     if (S.phase === 'leaving') { const v = S.van.root.position; this.t.x = damp(this.t.x, S.van.at.x, 3, dt); this.t.z = damp(this.t.z, Math.max(v.z - 1, S.van.at.z - 9), 3.4, dt); this.d = damp(this.d, B * 0.95, 2, dt); this._put(this.t.x, 0.5, this.t.z, this.d); return; }
     const dock = (P.held || P.bag.length > 0) && S.van.inZone(P.pos.x, P.pos.z, 1.2) /* 手里有货才拉近；卸完就拉开，好挑下一趟走哪条路 */, heavy = !!P.held?.p;
     const L = LOOK[this.lay]; this.lx = damp(this.lx, P.vx * L[0], 2.2, dt); this.lz = damp(this.lz, P.vz * L[1], 2.2, dt);
-    const aim = P.charge > 0 ? P.charge * 1.8 : 0, tx = P.pos.x + this.lx + Math.sin(P.yaw) * aim, tz = P.pos.z + this.lz + Math.cos(P.yaw) * aim + this._bias(dt);
-    const o = S.phase === 'play' && !(P.charge > 0) ? S.input.push(this.o, this.lay === 'p', !P.held && !P.bag.length) : ZERO; this.t.x = damp(this.t.x, tx + o.x, 6, dt); this.t.z = damp(this.t.z, tz + o.z, 6, dt); // 右摇杆、鼠标推镜头；蓄力瞄准时不推
+    const rat = P.charge > 0 && S.input.aimBy === 'mouse' /* 鼠标瞄着的时候镜头别自己往前挪，光标底下的地面会跟着跑 */, N = S.carry?.toss.look(dt) || ZERO /* 扛着钱袋：往锁着的目标那头让一点 */, aim = P.charge > 0 && !rat && !N.on ? P.charge * 1.8 : 0, tx = P.pos.x + this.lx + N.x + Math.sin(P.yaw) * aim, tz = P.pos.z + this.lz + N.z + Math.cos(P.yaw) * aim + this._bias(dt);
+    const o = S.phase === 'play' && (rat || !(P.charge > 0)) ? S.input.push(this.o, this.lay === 'p', !P.held && !P.bag.length) : ZERO; this.t.x = damp(this.t.x, tx + o.x, 6, dt); this.t.z = damp(this.t.z, tz + o.z, 6, dt); // 右摇杆、鼠标推镜头；蓄力瞄准时不推
     let d = B * (dock ? 0.86 : heavy ? 1.1 : S.alarm ? 1.06 : 1) * (P.busy?.lock ? 0.78 : 1) * (S.phase === 'busted' ? 0.6 : 1); d *= S.mult.get('cam'); this.d = damp(this.d, d, S.phase === 'busted' ? 6 : 2.6, dt);
     const jit = S.alarm && S.phase === 'play' ? 0.035 : 0; this._put(this.t.x + Math.sin(S.t * 9.1) * jit, 0.6 + Math.sin(S.t * 7.3) * jit, this.t.z, this.d);
   }

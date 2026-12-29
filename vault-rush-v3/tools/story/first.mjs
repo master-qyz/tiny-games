@@ -9,7 +9,7 @@ const BEGIN = async () => {
 };
 /** 开走以后：真的走撤离、真的回街，不用机器人的假收工 */
 const HOME = async () => {
-  const V = globalThis.__vr, S = V.cur, run = S.run, wait = async (f, n = 2000) => { for (let i = 0; i < n && !f(); i++) { V.step(1 / 30); if (i % 60 === 0) await new Promise((r) => setTimeout(r, 0)); } return f(); };
+  const V = globalThis.__vr, S = V.cur, run = S.run, wait = async (f, n = 2000) => { for (let i = 0; i < n && !f(); i++) { V.step(1 / 30); if (V.switching || i % 60 === 0) await new Promise((r) => setTimeout(r, V.switching ? 25 : 0)); /* 机器忙的时候转场要好几秒，按真时间等 */ } return f(); };
   await wait(() => V.name === 'escape' && !V.switching); const heist = { ok: V.name === 'escape', secs: +run.used.toFixed(1), cargo: run.cargo.length, grabs: run.grabs }, E = V.cur; const go = V.finishEscape.bind(V); let road = null; V.finishEscape = async (r) => { road = r; };
   const out = globalThis.__bots.run({ skill: 'slow', max: 180 }); V.finishEscape = go; const st = V.state, old = st.settle; let show = []; st.settle = (r) => { const q = old.call(st, r); show = st.d.street.show.map((x) => x.k + (x.id ? ':' + x.id : '')); return q; }; await go(run); delete st.settle; const { ready } = await import('/src/data/ready.js'); const d = V.state.d; return { heist, road: { secs: +run.roadSecs.toFixed(1), escaped: run.escaped, armor: run.armorLeft, errors: out.errors }, name: V.name, noodle: d.street.shops.noodle, cash: d.cash, owe: d.street.owe, show, soon: !ready('shop', 'noodle'), runs: d.stat.runs, seen: d.seen.tut };
 };

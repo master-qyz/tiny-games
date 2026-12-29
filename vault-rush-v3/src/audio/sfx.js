@@ -12,6 +12,7 @@ import { sfx as streetSfx } from './sfxStreet.js';
 import { sfx as specialSfx } from './sfxSpecial.js';
 import { sfx as storySfx } from './sfxStory.js';
 import { sfx as relicSfx } from './sfxRelic.js';
+import { sfx as bumpSfx } from './sfxBump.js';
 
 export const SFX = {};
 /** n 变体数 / gap 同名最小间隔 / poly 同名最大同时数 / room 混响档 0~2 / jit 音高随机 / duck [压低到, 秒] / seq 变体按顺序轮换 */
@@ -350,7 +351,7 @@ def('lose', -17, (r) => {
 export const BLOCKS = { chase: Object.keys(SFX).filter((n) => n.startsWith('ck_')) };
 { // 排在最后：第一局用不到的后合成，要用之前 audio.warmPlace 会插队
   const K = { thud, metal, shards, creak, whooshy, coin, coins, paper, play, bell, goldBar, squeal };
-  for (const [id, f] of Object.entries({ street: streetSfx, kit: kitSfx, story: storySfx, relic: relicSfx, special: specialSfx })) { const l = (BLOCKS[id] = []); f((n, ...a) => { if (SFX[n]) throw new Error('音效 ' + n + ' 登记了两次'); def(n, ...a); l.push(n); }, K); }
+  for (const [id, f] of Object.entries({ street: streetSfx, kit: kitSfx, story: storySfx, relic: relicSfx, special: specialSfx, bump: bumpSfx })) { const l = (BLOCKS[id] = []); f((n, ...a) => { if (SFX[n]) throw new Error('音效 ' + n + ' 登记了两次'); def(n, ...a); l.push(n); }, K); }
 }
 export const SFX_NAMES = Object.keys(SFX);
 

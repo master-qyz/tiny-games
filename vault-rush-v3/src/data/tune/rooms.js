@@ -27,8 +27,8 @@ export const RULE = {                                          // F 的 TIER 以
 /** 零碎点位（data/nooks.js）。长度单位：deal 那几行是格（1 格 = 2 米），其余是米、秒 */
 export const NOOK = {
   deal: {                                                      // 每家：每晚几处 n [最少, 最多]；离车多远升一级 step（最远那处 = 1，写 0 = 从那一级起步）。越往后的银行货架越值钱，零碎也跟着贵，不然不值得弯那一下腰
-    corner:  { n: [11, 13], step: [.36, .6, .84] }, savings: { n: [14, 16], step: [.16, .5] }, jewel:   { n: [15, 17], step: [0, 0, .42] },
-    central: { n: [16, 18], step: [.15, .4, .66] }, museum:  { n: [18, 20], step: [0, 0, 0, .65] },   reserve: { n: [18, 20], step: [0, .24, .56] },
+    corner:  { n: [14, 16], step: [.36, .6, .84] }, savings: { n: [16, 18], step: [.16, .5] }, jewel:   { n: [16, 18], step: [0, 0, .42] },
+    central: { n: [18, 20], step: [.15, .4, .66] }, museum:  { n: [18, 20], step: [0, 0, 0, .65] },   reserve: { n: [20, 22], step: [0, .24, .56] },
   },
   gap: .95, wall: .3, same: 2.6, most: 3, room: 3, alarm: .8, cat: 1.7, // 离今晚的货和别的零碎至少几格；两件都是家具带的再加几格（家具会自己贴墙，挪开一点）；同一种至少隔几格；一晚同一种最多几处；一间房最多几处；离警铃按钮；离猫头门
   luck: [.22, .16],                                            // 每处掷一次：降一级、升一级的机会
@@ -36,7 +36,7 @@ export const NOOK = {
   sec: { tap: .3, hold: 1.1, brief: 1.2, frame: 1.2, donate: 1.3, fish: 1.5 }, // 点一下的先花多久打开；按住的几秒
   each: .07, dear: .16, stay: 2.6,                             // 钞票一捆隔几秒飞进背包；值钱的一件；走出几米就算不拿了
   loud: { pig: 3, vend: 4 },                                   // 一拿就响的扣几秒
-  glint: { size: .62, up: .62, beat: 1.35, far: 17 },            // 闪光多大、多高、几秒一闪、几米内才闪
+  glint: { size: .62, up: .62, beat: 1.35, slow: 2.4, far: 17 }, // 闪光多大、多高、零碎几秒一闪、架子展柜几秒一闪、几米内才闪
 };
 export const TRUCK = { w: 2.3, l: 5.2, back: 1.8, max: 60 };
 export const RELIC = {

@@ -121,15 +121,19 @@ export function openSettings(ctx) {
 // ---------- 暂停 ----------
 /** 操作表：[按键名, 说明]。触屏没有的（推镜头）、路上没有哪件道具用得上时的道具键，整行不出 */
 const KEYS = {
-  heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('按住蓄力抛，点一下放下', 'Hold to throw, tap to drop')], ['tool', L('用道具', 'Use your gadget')], ['look', L('看远处', 'Look ahead')]],
+  heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('扔钱袋，按住更猛；抱着别的点一下放下', 'Toss a sack, hold for power. Drops anything else')], ['tool', L('用道具', 'Use your gadget')], ['look', L('看远处', 'Look ahead')]],
   escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('用道具', 'Use your gadget')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
 };
-const table = (ctx, scene) => h('dl.keys', KEYS[scene].filter(([k]) => keyText(k) && (k !== 'tool' || scene === 'heist' || ctx.game.cur?.mods?.has('tool'))).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', t)]));
+const table = (ctx, scene) => {
+  const own = (scene === 'escape' && ctx.game.cur?.mods?.first('buttons')) || {}, say = (k, t) => { const v = own[k], s = Array.isArray(v) ? v[0] : v; return s ? s.replace('\n', ' ') : t; }; // 路上的动作键、道具键换了用处（拉着金猫时是铃铛和礼花）：照按钮上的字写
+  return h('dl.keys', KEYS[scene].filter(([k]) => keyText(k) && (k !== 'tool' || scene === 'heist' || ctx.game.cur?.mods?.has('tool'))).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', say(k, t))]));
+};
 /** 银行里忘了哪样怎么搬，停下来翻一眼 */
 const howto = () => [h('h3', L('八种搬法', 'Eight ways to haul')), h('ul.how', METHOD_ORDER.map((m) => h('li', icon(m), h('span', h('b', METHODS[m].name), METHODS[m].desc))))];
 /** 退出这一单的后果。同一副牌退过一次以上，留多少按结算同一条算 */
 function cost(ctx) {
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');
+  if (run?.plan?.mini) return L('车上没有货，什么也不丢。这一单还留在桌上。', 'Nothing on board to lose. The job stays on your table.');
   if (run?.warOf) return L('这次不算，那封战书随时能再打。', "This try won't count. You can take that dare again any time.");
   const k = (run?.stats.keep ?? stats(d).keep ?? LOSS.keep) * (run && !run.chainN ? LOSS.quit ** (d.night?.quits || 0) : 1), p = Math.round(k * 100) + '%', zh = k === .6 ? L('六成', p) : p;
   return L(`算失手：车上的货只留${zh}，下次还是同一副牌。`, `Counts as a bust. You keep ${p} of what's in the van, and the cards stay the same.`);
@@ -137,7 +141,7 @@ function cost(ctx) {
 /** 暂停页。返回关闭函数；Esc、Menu 由主循环处理，这里不重复监听。B = 继续。不出现任何倒计时 */
 export function openPause(ctx, { onresume, onquit }) {
   const { ui, audio, input, game } = ctx, scene = game.name === 'escape' ? 'escape' : 'heist', box = h('div'); audio.play('open');
-  const gone = input.gone; input.gone = false; const draw = () => fill(box, gone && !input.pad.on ? h('p.p-warn', icon('siren'), L('手柄断开了', 'Controller disconnected')) : null, table(ctx, scene), scene === 'heist' ? howto() : null);
+  const gone = input.gone; input.gone = false; const draw = () => fill(box, gone && !input.pad.on ? h('p.p-warn', icon('siren'), L('手柄断开了', 'Controller disconnected')) : null, table(ctx, scene), scene === 'heist' && !game.cur?.run?.plan?.act && !game.cur?.run?.plan?.mini ? howto() : null);
   const over = () => { input.watch.delete(draw); audio.play('close'); }, resume = () => { over(); onresume(); };
   draw(); input.watch.add(draw);
   const shut = ui.modal({

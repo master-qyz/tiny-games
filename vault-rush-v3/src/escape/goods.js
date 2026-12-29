@@ -19,14 +19,14 @@ const MAX = 96, GREY = Object.fromEntries(IDS.map((k) => [k, new THREE.Color(GOO
 
 export class Goods {
   constructor(g) {
-    this.g = g; this.list = []; this.pops = []; this.t = 0; this.dt = 1 / 60; this.n = 0;
+    this.g = g; this.list = []; this.pops = []; this.t = 0; this.dt = 1 / 60; this.hud = []; this.look = 0; this.n = 0;
     const geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
     this.buf = ['iA', 'iB', 'iC', 'iD'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); return a; }); geo.instanceCount = 0; this.arr = this.buf.map((b) => b.array); this.cols = Array.from({ length: 16 }, () => ({ x: 0, w: 0, lv: 0 }));
     const m = (this.mesh = new THREE.Mesh(geo, material())); m.name = 'goods'; m.frustumCulled = false; m.renderOrder = 13; m.visible = false; g.scene.add(m); // 比雨丝、灯晕晚画：雨夜里牌子照样干净
   }
   /** 登记一样。o：{ kind, s, x, hl }，坡道的牌子立在坡脚 */
   add(o) {
-    const b = { o, kind: o.kind, s: o.s, x: o.x, back: o.kind === 'ramp' ? o.hl + 1.5 : 2, up: 0, a: 0, ph: (o.s * 0.37) % 6.28, n: 0, gone: false };
+    const b = { o, kind: o.kind, s: o.s, x: o.x, back: o.kind === 'ramp' ? o.hl + 1.5 : 2, up: 0, a: 0, low: 0, ph: (o.s * 0.37) % 6.28, n: 0, gone: false };
     const P = this.g.plan?.items || []; while (b.n < K.arrows) { const s = b.s - b.back - (b.n + 1) * K.step; if (P.some((i) => !GOODS[i.kind] && i.kind !== 'warn' && Math.abs(i.s - s) < 3 && Math.abs(i.x - b.x) < 2.2)) break; b.n++; } // 箭头不往路障身上引：碰到就到此为止
     this.list.push(b); return b;
   }
@@ -58,18 +58,21 @@ export class Goods {
   draw() {
     const dt = this.dt, g = this.g, v = g.van, T = g.track, cam = g.camera, E = cam.matrixWorldInverse.elements, H = Math.max(1, g.engine.h), tall = g.engine.w < H, ref = tall ? Math.min(H, g.engine.w * K.tall[0]) : H, up = tall ? K.tall[1] : K.lift; // 竖屏：路窄、头顶又挤着提示条，牌子小一号、低一点
     const wpp0 = 2 / (cam.projectionMatrix.elements[5] * H), px0 = Math.max(K.px[2], ref * K.px[0]), px1 = Math.max(K.px[2] * 0.8, ref * K.px[1]); this.n = 0;
-    const show = !g.over && g.cam?.mode !== 'side', R = this.cols; this.list.sort((a, b) => a.s - b.s); let k = 0;
+    if ((this.look -= dt) < 0 && this.list.length) { this.look = 0.2; this.hud = g.hud?.strips?.() || []; } // 提示条亮在哪儿，五分之一秒量一次
+    const show = !g.over && g.cam?.mode !== 'side', R = this.cols, P = cam.projectionMatrix.elements, W2 = g.engine.w / 2; this.list.sort((a, b) => a.s - b.s); let k = 0;
     for (const b of this.list) { // 由近到远：定大小、叠到第几层
       const ds = b.s - v.s; if (ds > K.see[0] || k >= R.length) { b.a = 0; continue; } const want = show ? clamp((K.see[0] - ds) / (K.see[0] - K.see[1]), 0, 1) * smooth(clamp((ds + 2) / 4, 0, 1)) : 0; b.a = damp(b.a, want, 12, dt); if (b.a < 0.01) continue;
       T.pos(b.s - (b.kind === 'ramp' ? b.back - 1.5 : 0), b.x, 0, _p); const d = Math.max(2, -(E[2] * _p.x + E[6] * _p.y + E[10] * _p.z + E[14])), vx = (E[0] * _p.x + E[4] * _p.y + E[8] * _p.z + E[12]) / d / wpp0, r = R[k]; // 离镜头多远、在屏幕上左右第几个像素
       const wpp = d * wpp0, px = px0 + (px1 - px0) * smooth(clamp((ds - 12) / (K.see[1] - 12), 0, 1)); r.b = b; r.wpp = wpp; r.S = clamp(px * wpp, K.size[0], K.size[1]) * (1 - 0.2 * Math.min(1, b.up)); r.x = vx; r.w = r.S / wpp; r.lv = 0;
       for (let i = 0; i < k; i++) if (Math.abs(R[i].x - vx) < (R[i].w + r.w) * 0.4) r.lv = Math.max(r.lv, R[i].lv + 1); b.up = damp(b.up, Math.min(r.lv, 2), 9, dt); k++;
+      let top = 0; if (!r.lv) for (const [x0, x1, y] of this.hud) if (W2 + vx + r.w / 2 > x0 && W2 + vx - r.w / 2 < x1) top = Math.max(top, y); // 头顶正亮着提示条：往下让到它底下来，最多压低到半块牌子贴地
+      const yb = (1 - (P[5] * (E[1] * _p.x + E[5] * _p.y + E[9] * _p.z + E[13])) / d + P[9]) * H / 2, need = top ? clamp((top + 4 - yb) * wpp + r.S + up, 0, up + r.S * 0.5) : 0; b.low = damp(b.low, need / r.S, 10, dt);
     }
     while (k--) {
-      const { b, S, wpp } = R[k], c = GREY[b.kind], lift = up + b.up * S * 1.24 + Math.sin(this.t * 2.6 + b.ph) * 0.06 * S;
+      const { b, S, wpp } = R[k], c = GREY[b.kind], lift = up + (b.up * 1.24 - b.low) * S + Math.sin(this.t * 2.6 + b.ph) * 0.06 * S;
       for (let i = b.n; i > 0; i--) { const s = b.s - b.back - i * K.step; if (s < v.s + 1.5) continue; const q = T.at(s); this._put(M.arrow, T.pos(s, b.x, 0.06, _q), c, b.a * (1 - (i - 1) * 0.14), q.h, Math.atan(q.slope), 1.15, 1.35, (this.t * 1.7 + i * 0.25) % 1); }
       if (b.kind !== 'ramp') this._put(M.ring, T.pos(b.s, b.x, 0.07, _q), c, b.a, T.at(b.s).h, Math.atan(T.at(b.s).slope), K.ring, K.ring, this.t * 0.9 + b.ph);
-      T.pos(b.s - (b.kind === 'ramp' ? b.back - 1.5 : 0), b.x, 0, _p); this._put(M.stem, _p, c, b.a * clamp((b.s - v.s) / 6, 0, 1), 0, 0, Math.max(0.5, wpp * 5), lift + S * 0.06, this.t + b.ph); this._put(M.sign, _p, c, b.a, lift + S * 0.5, Math.sin(this.t * 1.9 + b.ph) * 0.07, S * 0.8, S * 0.8, IDS.indexOf(b.kind));
+      T.pos(b.s - (b.kind === 'ramp' ? b.back - 1.5 : 0), b.x, 0, _p); this._put(M.stem, _p, c, b.a * clamp((b.s - v.s) / 6, 0, 1), 0, 0, Math.max(0.5, wpp * 5), Math.max(0.1, lift + S * 0.06), this.t + b.ph); this._put(M.sign, _p, c, b.a, lift + S * 0.5, Math.sin(this.t * 1.9 + b.ph) * 0.07, S * 0.8, S * 0.8, IDS.indexOf(b.kind));
     }
     if (v) for (const p of this.pops) { // 炸开：地上一圈光冲出去、一道光柱、牌子弹大了散掉。跟着车走，不留在身后
       const u = p.t / K.pop, e = 1 - (1 - u) ** 3, c = GREY[p.kind], o = T.at(v.s); T.pos(v.s + 1.2, v.x, 0.09 + v.h, _q); this._put(M.ring, _q, c, (1 - u) * 1.2, o.h, Math.atan(o.slope), 1.4 + 3.2 * e, 1.4 + 3.2 * e, 0.5);

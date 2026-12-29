@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { fontCss, fontState } from '../core/fonts.js';
 import { L } from '../i18n.js';
 import { patchToy, toyTier, noiseTex, follow } from './toyShader.js';
+import { nudge } from './nudge.js';
 
 const share = (x) => { x.userData.shared = true; return x; };
 const studioUsers = new Set(); // 需要场景环境反射的材质
@@ -31,7 +32,7 @@ export class ToyMaterial extends THREE.MeshStandardMaterial {
   // 普通塑料部分跟随场景的环境光强度
   onBeforeRender(r, scene) { this.envMapIntensity = scene.environmentIntensity ?? 0.32; }
   onBeforeCompile(sh) {
-    Object.assign(sh.uniforms, { uMetalEnv: metalEnv, uGlow: this.glow, uDef: this.def, uTilt: this.tilt, uFollow: follow });
+    Object.assign(sh.uniforms, { uMetalEnv: metalEnv, uGlow: this.glow, uDef: this.def, uTilt: this.tilt, uFollow: follow, ...nudge });
     sh.uniforms.tNoise = noiseTex(); // 不分档都要给：three 换回旧程序时沿用当时的参数表，缺了它整批物体画不出来
     patchToy(sh, toyTier.hi);
   }

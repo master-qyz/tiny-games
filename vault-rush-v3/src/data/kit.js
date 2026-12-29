@@ -83,7 +83,7 @@ export const TEXT = {
 export const HOW = {
   jack:    L('站在大件旁按 {action} 推走，再按一下松手','Press {action} by big stuff to push it. Press again to let go'),
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
-  mitts:   L('按住 {throw} 蓄力，松手扔出去','Hold {throw} to wind up, let go to throw'),
+  mitts:   L('按住 {throw}，金圈套住了就松手','Hold {throw}, let go when the gold ring is on'),
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
   strap:   L('抱着金塔，走到货旁按住 {action}','Tower in paws, hold {action} next to the goods'),
   hammer:  L('两手空着，按住 {action} 抡一锤','Empty paws, hold {action} to swing'),

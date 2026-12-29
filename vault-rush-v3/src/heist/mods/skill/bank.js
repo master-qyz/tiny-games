@@ -1,12 +1,12 @@
 // 手艺「打板」：扔出去的东西先碰墙（柜台、门框、柱子都算）再进车厢，投篮奖翻倍（数在 PRICE.bankShot）。
 // 学会以后，瞄着一面墙、弹出来的方向又正好朝着车厢时，墙上亮金圈，弹回去的那一段也画出来；这时候松手就弹得进。
-// 代价：角度和力度都得对，圈只亮一小会儿；金圈亮着以外的时候碰墙，照样吃掉一多半力气，掉在外头要自己去捡。
+// 代价：角度得对；没套住的时候碰墙，照样吃掉一多半力气，掉在外头要自己去捡。力度不用管，套住了就给刚好的力。
 import * as THREE from 'three';
 import { wrapAngle } from '../../../core/util.js';
 import { lob } from '../kit/shot.js';
 import { lesson } from './learn.js';
 
-const G = 16, STEP = 1 / 60, SPAN = 0.3, YAWS = 7, HIGH = [1.6, 2.3], EVERY = 0.08, TURN = 0.62, FAR = 8, PULL = 2, UP = 9.5, _v = new THREE.Vector3(), _p = new THREE.Vector3(), _o = new THREE.Vector3(), _m = new THREE.Matrix4(); // 左右各多大范围里找；墙上试哪几个高度；隔多久算一次；弹出来的方向最多偏多少；离车多远以内弹得进；力度差多少米以内算对；弹起来最多多快
+const G = 16, STEP = 1 / 60, SPAN = 0.3, YAWS = 7, HIGH = [1.6, 2.3], EVERY = 0.08, TURN = 0.62, FAR = 8, UP = 9.5, _v = new THREE.Vector3(), _p = new THREE.Vector3(), _o = new THREE.Vector3(), _m = new THREE.Matrix4(); // 左右各多大范围里找；墙上试哪几个高度；隔多久算一次；弹出来的方向最多偏多少；离车多远以内弹得进；弹起来最多多快
 
 export default class Bank {
   constructor(S) { this.S = S; this.L = { x: 0, y: 0, z: 0, vz: 0 }; this.cool = 0; this.got = null; this.fresh = 0; this.shots = new Map(); this.n = { banked: 0, aimed: 0, sent: 0 }; S.bus.on('hoop', (e) => { if (!e.board || e.bounce) return; this.n.banked++; S.audio.play('wallbank'); }); }
@@ -37,21 +37,21 @@ export default class Bank {
   /** 从墙上弹进车厢口的初速度；要抛到天上才进得去的不算 */
   _out(p, far, up = UP) { const v = lob(this.S, p.x, p.y, p.z, far); return v && v.vy < up ? v : null; }
   /** 从 (x, z) 朝 yaw 那边扔，附近有没有弹得进车厢的一下。返回 { x, y, z, d, out 弹出去的初速度 } | null */
-  solve(x, z, yaw, range, power = null) {
+  solve(x, z, yaw, range) {
     const S = this.S, T = S.carry.toss, o = T.on ? T.o : _o.set(x, 1.35, z); let best = null, bs = 1e9;
     for (let i = 0; i < YAWS; i++) {
       const da = (((i + 1) >> 1) * (i & 1 ? 1 : -1) * SPAN) / ((YAWS - 1) / 2), a = yaw + da; if (Math.abs(da) >= bs) continue;
       for (const y of HIGH) {
-        const w = this._wall(x, z, a, range, y); if (!w || (power !== null && Math.abs(w.d - power) > PULL)) continue; const sx = Math.sin(a), cz = Math.cos(a), k = sx * w.nx + cz * w.nz; if (k > -0.2) continue; // 几乎贴着墙飞的不算
+        const w = this._wall(x, z, a, range, y); if (!w) continue; const sx = Math.sin(a), cz = Math.cos(a), k = sx * w.nx + cz * w.nz; if (k > -0.2) continue; // 几乎贴着墙飞的不算
         const tx = x + sx * w.d, tz = z + cz * w.d, V = S.van.hoop(_v, tx, tz), to = Math.atan2(V.x - tx, V.z - tz), back = Math.atan2(sx - 2 * k * w.nx, cz - 2 * k * w.nz); if (Math.abs(wrapAngle(to - back)) > TURN) continue; // 像不像弹出来的
-        const at = this._hit(o, tx, y, tz), out = at && this._out(at, FAR); if (out) { bs = Math.abs(da); best = { x: tx, y, z: tz, d: w.d, from: { x: at.x, y: at.y, z: at.z }, out }; break; }
+        const at = this._hit(o, tx, y, tz), out = at && this._out(at, FAR); if (out) { bs = Math.abs(da); best = { x: tx, y, z: tz, exact: true, d: w.d, from: { x: at.x, y: at.y, z: at.z }, out }; break; }
       }
     }
     return best;
   }
   lock(x, z, yaw, range) {
     const S = this.S, T = S.carry.toss; if (!T.on || S.player.held?.kind === 'art' || T.shot.flat) return null;
-    if (this.cool <= 0) { this.cool = EVERY; const was = this.got; this.got = this.solve(x, z, yaw, range, range * (0.22 + 0.78 * S.player.charge)); if (this.got && !was) { this.n.aimed++; S.audio.play('hover', { vol: 0.5 }); } }
+    if (this.cool <= 0) { this.cool = EVERY; const was = this.got; this.got = this.solve(x, z, yaw, range); if (this.got && !was) this.n.aimed++; }
     this.fresh = 2; return this.got;
   }
 
@@ -63,7 +63,7 @@ export default class Bank {
   }
   landed(l) { this.shots.delete(l.it); }
   update(dt) {
-    this.cool -= dt; const S = this.S, d = this.dots, on = S.carry.toss.on; this.arm = on && !!this.got; if (!on || --this.fresh < 0) this.got = null; d.visible = !!this.got; if (!this.got) return; // 直接瞄准车厢的时候 lock 不会被问，那就不画
-    const q = this.got.from, o = this.got.out, V = S.van.hoop(_v, q.x, q.z), T = Math.abs(V.z - q.z) > 0.5 ? (V.z - q.z) / o.vz : 0.8, N = d.count, ph = (S.t * 1.6) % 1; for (let i = 0; i < N; i++) { const t = ((i + ph) / N) * T; _m.makeScale(1, 1, 1).setPosition(q.x + o.vx * t, q.y + o.vy * t - 0.5 * G * t * t, q.z + o.vz * t); d.setMatrixAt(i, _m); } d.instanceMatrix.needsUpdate = true;
+    this.cool -= dt; const S = this.S, d = this.dots, T = S.carry.toss, on = T.on; if (!on || --this.fresh < 0) this.got = null; this.arm = !!this.got && T.v.hit?.exact === true; if (!(d.visible = this.arm)) return; // 挑中的是车厢、保安的时候，墙上那条不画
+    const q = this.got.from, o = this.got.out, V = S.van.hoop(_v, q.x, q.z), sec = Math.abs(V.z - q.z) > 0.5 ? (V.z - q.z) / o.vz : 0.8, N = d.count, ph = (S.t * 1.6) % 1; for (let i = 0; i < N; i++) { const t = ((i + ph) / N) * sec; _m.makeScale(1, 1, 1).setPosition(q.x + o.vx * t, q.y + o.vy * t - 0.5 * G * t * t, q.z + o.vz * t); d.setMatrixAt(i, _m); } d.instanceMatrix.needsUpdate = true;
   }
 }
