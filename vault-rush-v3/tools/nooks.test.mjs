@@ -38,6 +38,10 @@ test('不挡道：挡路的几种不压门洞、机关、人站的地方；单�
     if (foot) for (const p of M.people) for (const q of [p.at, p.hide]) if (q) assert.ok(Math.hypot(q[0] - n.cx, q[1] - n.cz) > .35, at + ' 压着人站的地方');
   } });
 });
+test('撒在地上的钱：进门那一刻脚边没有，得自己跑过去；大厅里每晚都看得见一条', async () => {
+  const { nookModel } = await import('../src/art/nooks.js'), S = nookModel('spill', {}).slots; let n = 0, all = 0;
+  each((id, { G, P }, i) => { if (!MAPS[id].nooks.some((q) => q[0] === 'spill')) return; all++; let hall = 0; for (const u of P.nooks) if (u.kind === 'spill') { hall += !u.room; const s = Math.sin(u.yaw), c = Math.cos(u.yaw); for (const q of S) { const x = u.x + q.x * c + q.z * s, z = u.z - q.x * s + q.z * c, d = Math.hypot(x - G.front.x, z - Math.max(G.front.z, Math.min(G.front.z + 2.6, z))); assert.ok(d > 1.25, `${id} #${i} 进门就踩着钱：${d.toFixed(2)}m`); assert.ok(!G.solids.some((b) => b.on !== false && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1), `${id} #${i} 有一捆压在家具里`); } } if (hall) n++; }); assert.ok(n >= all * .9, `${n}/${all} 晚大厅里有`);
+});
 test('同一个种子同一批，换个种子就换一批；不动别的牌', () => {
   for (const id of BANKS) { const a = build(id, { seed: 5 }), b = build(id, { seed: 5 }), c = build(id, { seed: 6 }); assert.deepEqual(a.nooks, b.nooks); assert.notDeepEqual(a.nooks, c.nooks); assert.ok(a.items.every((i) => !NOOKS[i.type])); assert.ok(a.total > 0); }
   for (const id of ['casino', 'mansion', 'mint', 'port']) if (MAPS[id]) assert.deepEqual(build(id, { seed: 3 }).nooks, [], id);

@@ -28,8 +28,9 @@ export function dealNooks(place, map, full, hand, r, { calm = false } = {}) {
   const pool = r.shuffle(all).filter((n) => worth(n) <= NOOKS[n.kind].lv[1] && !(calm && (NOOKS[n.kind].loud || NOOKS[n.kind].hand || NOOKS[n.kind].act === 'hold')) && goods.every((g) => far(g, n) >= NOOK.gap) && (n.on != null || put.every((g) => far(g, n) >= NOOK.gap)) && keep.every((g) => far(g, n) >= g.d));
   const half = [(map.rows[4].length - 1) / 2, (map.rows.findIndex((s) => /[#%]/.test(s)) + map.rows.length) / 2], zone = (n) => n.room ?? (n.cx < half[0] ? 'w' : 'e') + (n.cz < half[1] ? 'n' : 's'), zones = r.shuffle([...new Set(pool.map(zone))]);
   const want = q.n[0] + Math.floor(r() * (q.n[1] - q.n[0] + 1)), got = [], used = {}, by = {}, ok = (n) => got.every((g) => far(g, n) >= (g.kind === n.kind ? NOOK.same : NOOK.gap + (g.on != null && n.on != null ? NOOK.wall : 0))) && (by[zone(n)] || 0) < (card[n.room] === 'E' ? 1 : n.room ? NOOK.room : 99);
+  const n0 = (n) => +(n.kind === 'spill' && !n.room);
   for (let t = 0; t < 12 && got.length < want; t++) for (const z of zones) {
-    if (got.length >= want) break; const c = pool.filter((n) => zone(n) === z && (used[n.kind] || 0) < NOOK.most && ok(n)).sort((a, b) => (used[a.kind] || 0) - (used[b.kind] || 0))[0]; // 没摆过的种类先来
+    if (got.length >= want) break; const c = pool.filter((n) => zone(n) === z && (used[n.kind] || 0) < NOOK.most && ok(n)).sort((a, b) => (t || n0(a) === n0(b) ? 0 : n0(b) - n0(a)) || (used[a.kind] || 0) - (used[b.kind] || 0))[0]; // 大厅头一样先撒钱（进门就看得见），往后没摆过的种类先来
     if (c) { got.push(c); used[c.kind] = (used[c.kind] || 0) + 1; by[z] = (by[z] || 0) + 1; }
   }
   // 再掷一次上下浮动；每种小件自己有上下限

@@ -111,7 +111,7 @@ export class Belt {
       for (let i = 0; i < n; i++) { const l = A[i]; slotAt(i, _s); const x = q.x + _s[0], y = q.y + _s[1], z = q.z + _s[2]; if (l.fall < 0.35) l.fall += dt; else if (Math.abs(l.x - x) + Math.abs(l.z - z) + Math.abs(l.y - y) < 0.004) continue; l.x = damp(l.x, x, 9, dt); l.z = damp(l.z, z, 9, dt); l.y = damp(l.y, y, 12, dt); l.yaw = dampAngle(l.yaw, 0, 8, dt); const h = l.fall < 0.35 ? Math.sin((l.fall / 0.35) * Math.PI) * 0.22 : 0; this.S.items.place(l.h, l.x, l.y + h, l.z, l.yaw); }
     }
   }
-  dispose() { this.S.audio?.loop('mt_belt', 0); for (const m of [this.mesh, this.rails]) { m?.geometry.dispose(); } this.mesh?.material.dispose(); }
+  dispose() { this.S.audio?.loop('mt_belt', 0); for (const m of [this.mesh, this.rails]) { m?.geometry.dispose(); } } // 带子的着色器材质留给 disposeTree 收：自己先放掉，three 会给同一段源码发新编号，每进一次就多编一份
 }
 
 /** 工头：不追人、不抓人、不占保安名额。come 去扳　pull 正在扳　stand 站一边看着　down 刚爬起来歇着 */

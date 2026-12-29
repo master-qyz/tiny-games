@@ -1,6 +1,7 @@
 // 灯会那一页，从布告栏翻开：十盏灯摆成三排，亮了的有颜色，没亮的只有轮廓。点一盏，旁边写着去哪家、要做到什么、为什么难。
 // 要亮着那一派的招牌才能出发，差几格当场说；没成过的那盏条件放宽，也写明从几降到几。没有期限，哪盏先哪盏后都行，同一盏能反复去。
 import { fill, h, money } from '../../core/util.js';
+import { boxOf } from '../../core/screen.js';
 import { canBuy } from '../../game/eco.js';
 import { L, plural } from '../../i18n.js';
 import { focus } from '../../core/focus.js';
@@ -19,12 +20,18 @@ import './lamps.css';
 const RANK = { go: 0, sign: 1, shut: 8, lit: 9 };
 const first = (cards) => cards.slice().sort((a, b) => RANK[a.state] - RANK[b.state] || a.lack - b.lack)[0];
 
+/** 滚到看得见 e 为止，只滚装着它的那一层：scrollIntoView 在 iOS 上会带着外层页面一起滚 */
+function show(e) {
+  let p = e.parentElement; while (p && !/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement; if (!p) return;
+  const a = boxOf(e), b = boxOf(p), down = a.top + a.height + 8 - (b.top + b.height), up = b.top + 8 - a.top; if (down > 0) p.scrollTop += Math.min(down, Math.max(0, -up)); else if (up > 0) p.scrollTop -= up;
+}
+
 /**
  * 翻开灯会。S 老街场景（state ui audio open depart folk）；at 停在哪一盏；papers 有往期头版时给一个打开它的函数。返回关掉这一页的函数
  */
 export function openLamps(S, { at = null, papers = null } = {}) {
   const { state, ui, audio } = S, { d } = state, ids = shownLamps(d), n = litCount(d), all = n === LAMP_TEN.length, cards = ids.map((id) => lampCard(d, id)); let sel = ids.includes(at) ? at : first(cards).id, shut = null;
-  const lamp = (c) => h('button.lp-lamp.s-' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); card.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); /* 最小的手机上卡片在下半截，点了灯就露出来 */ }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
+  const lamp = (c) => h('button.lp-lamp.s-' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); const b = card.querySelector('.lp-go'); show(b || card); /* 小手机上卡片在下半截，点了灯就把“去点灯”露出来 */ if (b && focus.host.input?.device !== 'touch') focus.set(b); /* 手柄、键盘按下这盏灯就停到“去点灯”上：自己往右走会先路过别的灯，卡片跟着换 */ }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
   const btns = ids.map((id, i) => lamp(cards[i])), wall = h('div.lp-wall', { style: { '--n': ids.length } }, btns), card = h('div.lp-card');
   /** 看这一盏：点它、方向键走到它都算 */
   function pick(id) { if (id === sel) return; sel = id; draw(); kick(card, 'in'); }

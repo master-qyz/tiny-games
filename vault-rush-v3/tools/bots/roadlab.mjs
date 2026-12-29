@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 /** 万能空壳：怎么取、怎么调都还是它；当数字用是 0 */
 const nil = () => { const f = function () {}, p = new Proxy(f, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : k === 'length' ? 0 : k in own ? own[k] : p), set: () => true, apply: () => p, construct: () => p, has: () => true }); const own = {}; return p; };
 const STUB = {
-  'escape/hud.js': `export class Hud { constructor() { this.el = null; this.mirror = null; } ${['sign', 'hush', 'ram', 'hurt', 'lose', 'near', 'setTip', 'end', 'dispose', 'update', 'labels'].map((k) => k + '() {}').join(' ')} }`,
+  'escape/hud.js': `export class Hud { constructor() { this.el = null; this.mirror = null; } ${['sign', 'hush', 'ram', 'hurt', 'lose', 'near', 'setTip', 'end', 'dispose', 'update', 'labels', 'gain'].map((k) => k + '() {}').join(' ')} }`,
   'escape/mirror.js': 'export const MIRROR_LAYER = 5; export class Mirror { static show() {} constructor() { this.rt = null; } update() {} dispose() {} }',
   'escape/reflect.js': 'import * as THREE from "three"; export const REFLECT_LAYER = 6; export const mirrored = () => {}; export class RoadReflection { constructor() { this.cam = { layers: new THREE.Layers() }; } apply() {} cullWith() {} aim() {} dispose() {} }',
   'art/sky.js': `import * as THREE from 'three'; export const AIR = ''; export const bakeSky = () => {}; export const skyMesh = () => new THREE.Group(); export const skyDome = skyMesh;`,
@@ -26,7 +26,7 @@ export async function roadlab(root) {
     resolve(spec, ctx, next) { if (spec.endsWith('.css')) return { url: 'data:text/javascript,', shortCircuit: true, format: 'module' }; return next(spec, ctx); },
     load(url, ctx, next) { if (url.startsWith('file:')) { const f = fileURLToPath(url); if (f === resolve(src, 'escape/modlist.js')) return { format: 'module', shortCircuit: true, source: plugs(src) + readFileSync(f, 'utf8').replace(/import\.meta\.glob\([^)]*\)/, '__F') }; for (const k in STUB) if (f === resolve(src, k)) return { format: 'module', shortCircuit: true, source: STUB[k] }; } return next(url, ctx); },
   });
-  const G = globalThis; G.document = noop; G.Node = class {}; G.location = { search: '', href: 'http://node/' }; G.matchMedia = () => ({ matches: false, addEventListener() {} }); G.addEventListener ||= () => {}; G.requestAnimationFrame ||= () => 0; G.localStorage ||= { getItem: () => null, setItem() {}, removeItem() {} };
+  const G = globalThis; G.document = noop; G.Node = class {}; G.Path2D ||= class {}; G.location = { search: '', href: 'http://node/' }; G.matchMedia = () => ({ matches: false, addEventListener() {} }); G.addEventListener ||= () => {}; G.requestAnimationFrame ||= () => 0; G.localStorage ||= { getItem: () => null, setItem() {}, removeItem() {} };
   Object.defineProperty(G, 'navigator', { value: { languages: ['zh'], language: 'zh', userAgent: 'node' }, configurable: true }); G.ResizeObserver ||= class { observe() {} };
   const at = (f) => import(pathToFileURL(resolve(src, f)).href), [{ EscapeScene }, { createRun }, { LOOT }, { Vector3 }, { fresh }, { GEAR }] = await Promise.all([at('escape/escape.js'), at('game/run.js'), at('data/loot.js'), import(pathToFileURL(resolve(root, 'node_modules/three/build/three.module.js')).href), at('game/fresh.js'), at('data/gear.js')]);
   const btn = () => ({ down: false, pressed: false, up: false }), P = ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve'];

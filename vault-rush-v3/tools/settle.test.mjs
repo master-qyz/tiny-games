@@ -39,6 +39,9 @@ test('中途退出：第一次留六成，同一副牌再退对折、再对折�
   const d = save(); d.night.cards = [card()]; d.street.build = [{ k: 'shop', id: 'tea', to: 1, at: 0, on: 5 }]; const got = []; for (let i = 0; i < 3; i++) got.push(go(d, { end: 'quit' }).net); assert.deepEqual(got, [6000, 3000, 1500]); assert.equal(d.night.quits, 3); assert.equal(d.night.no, 0); assert.ok(d.night.cards); assert.deepEqual([d.stat.runs, d.stat.quits, d.stat.busts], [4, 3, 0]); assert.deepEqual(d.places, {}); assert.deepEqual(d.stat.pay, []); assert.equal(d.street.shops.tea, 1); assert.deepEqual(d.hand.last, {}); assert.equal(d.special.n, fresh().special.n);
   go(d); assert.equal(d.night.quits, 0); assert.equal(d.night.no, 1); assert.equal(go(d, { end: 'quit' }).net, 6000);
 });
+test('点灯那晚中途退出也一样：同一副牌再退对折，不能一直按六成刷', () => {
+  const d = save(), quit = () => go(d, { end: 'quit', c: { ...card(), kind: 'lamp' }, plan: { lamp: 'fly' } }).net, a = quit(), b = quit(); assert.equal(d.night.quits, 2); assert.ok(Math.abs(b - a / 2) <= 1, `${a} → ${b}`);
+});
 test('空车：不给钱不罚钱，不算得手也不算失手，照样揭幕；同一副牌留着', () => { const d = save(); d.street.build = [{ k: 'plaza', id: 'lamp', to: 1, at: 1, on: 5 }]; const s = go(d, { n: 0, end: 'win' }); assert.equal(s.empty, true); assert.equal(s.ok, false); assert.equal(s.total, 0); assert.equal(d.cash, 1000); assert.deepEqual([d.stat.runs, d.stat.wins, d.stat.busts], [5, 4, 0]); assert.ok(d.street.plaza.lamp); assert.equal(d.night.no, 0); assert.equal(d.night.quits, 0); assert.deepEqual(d.places, {}); });
 test('只有老物件、只有大活那件都不算空车', () => { const d = save(), r = job(d, { n: 0 }); assert.equal(isEmpty(r), true); r.relic = { id: 'pot', night: 1, state: 'held' }; assert.equal(isEmpty(r), true); r.relic.state = 'van'; assert.equal(isEmpty(r), false); r.relic = null; r.bigHome = true; assert.equal(isEmpty(r), false); r.bigHome = false; r.cargo.push({ type: 'relic', value: 0, free: true }); assert.equal(isEmpty(r), true); });
 test('第一单：面馆当场开张、单列一行；钱不够买两三样的，街坊凑个红包', () => {

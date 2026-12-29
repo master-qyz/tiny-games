@@ -64,9 +64,10 @@ export class Goods {
       const ds = b.s - v.s; if (ds > K.see[0] || k >= R.length) { b.a = 0; continue; } const want = show ? clamp((K.see[0] - ds) / (K.see[0] - K.see[1]), 0, 1) * smooth(clamp((ds + 2) / 4, 0, 1)) : 0; b.a = damp(b.a, want, 12, dt); if (b.a < 0.01) continue;
       T.pos(b.s - (b.kind === 'ramp' ? b.back - 1.5 : 0), b.x, 0, _p); const d = Math.max(2, -(E[2] * _p.x + E[6] * _p.y + E[10] * _p.z + E[14])), vx = (E[0] * _p.x + E[4] * _p.y + E[8] * _p.z + E[12]) / d / wpp0, r = R[k]; // 离镜头多远、在屏幕上左右第几个像素
       const wpp = d * wpp0, px = px0 + (px1 - px0) * smooth(clamp((ds - 12) / (K.see[1] - 12), 0, 1)); r.b = b; r.wpp = wpp; r.S = clamp(px * wpp, K.size[0], K.size[1]) * (1 - 0.2 * Math.min(1, b.up)); r.x = vx; r.w = r.S / wpp; r.lv = 0;
-      for (let i = 0; i < k; i++) if (Math.abs(R[i].x - vx) < (R[i].w + r.w) * 0.4) r.lv = Math.max(r.lv, R[i].lv + 1); b.up = damp(b.up, Math.min(r.lv, 2), 9, dt); k++;
-      let top = 0; if (!r.lv) for (const [x0, x1, y] of this.hud) if (W2 + vx + r.w / 2 > x0 && W2 + vx - r.w / 2 < x1) top = Math.max(top, y); // 头顶正亮着提示条：往下让到它底下来，最多压低到半块牌子贴地
-      const yb = (1 - (P[5] * (E[1] * _p.x + E[5] * _p.y + E[9] * _p.z + E[13])) / d + P[9]) * H / 2, need = top ? clamp((top + 4 - yb) * wpp + r.S + up, 0, up + r.S * 0.5) : 0; b.low = damp(b.low, need / r.S, 10, dt);
+      let top = 0; for (const [x0, x1, y] of this.hud) if (W2 + vx + r.w / 2 > x0 && W2 + vx - r.w / 2 < x1) top = Math.max(top, y); // 头顶正亮着提示条，它的底边在哪儿
+      const yb = ((1 - (P[5] * (E[1] * _p.x + E[5] * _p.y + E[9] * _p.z + E[13])) / d + P[9]) * H) / 2, near = (q) => { let lv = 0; for (let i = 0; i < k; i++) if (Math.abs(R[i].x - vx) < (R[i].w + r.w) * q) lv = Math.max(lv, R[i].lv + 1); return lv; };
+      r.lv = near(0.4); if (r.lv && top && yb - (up + r.S * (1 + 1.24 * r.lv)) / wpp < top) r.lv = near(0.25); // 叠上去会钻到提示条后面：错得开就并排，压着一点边也认得
+      const need = top && !r.lv ? clamp((top + 4 - yb) * wpp + r.S + up, 0, up + r.S * 0.5) : 0; b.low = damp(b.low, need / r.S, 10, dt); b.up = damp(b.up, Math.min(r.lv, 2), 9, dt); k++; // 往下让到它底下来，最多压低到半块牌子贴地
     }
     while (k--) {
       const { b, S, wpp } = R[k], c = GREY[b.kind], lift = up + (b.up * 1.24 - b.low) * S + Math.sin(this.t * 2.6 + b.ph) * 0.06 * S;

@@ -60,7 +60,7 @@ export function settle(save, run) {
 
   // —— 1. 钱。失手留六成（洗衣店、狡兔三窟再多保几成）；同一副牌中途退出，每多退一次再打一次对折
   const groups = {}; for (const c of load) { const g = (groups[c.type] ||= { type: c.type, name: c.name || LOOT[c.type]?.name || '', n: 0, value: 0 }); g.n += c.n || 1; g.value += c.value; }
-  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && night ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
+  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && (night || plan.lamp) ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
   const tricks = ok ? Math.min(Math.round(run.nearCash), Math.round(run.stuntCash || 0)) : 0, near = { n: run.nearMiss, v: ok ? Math.round(run.nearCash) - tricks : 0 }, stunt = { n: tricks ? run.stunts || 0 : 0, v: tricks }, B = BOUNTIES[run.night.bounty], job = { id: run.night.take ? run.night.bounty : null, ok: ok && run.night.take && !!run.jobOk, v: 0, text: run.night.take ? say(B?.name) || run.night.bounty : '' }; if (job.ok) job.v = run.night.pay;
   const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
   for (const x of perks(d, run, net, ok)) over(x.label, x.v, x.id);
@@ -99,7 +99,7 @@ export function settle(save, run) {
   if (fresh && !plan.mini) S.pay = [...S.pay, [ch, placeNo(place.id), tier, total, secs, ok ? luckOf(run, total - job.v - extra.reduce((a, x) => a + (x.id === 'gift' ? x.v : 0), 0)) : 0]].slice(-40); // 最后一格是手气，失手记 0（game/guess.js 估下一单用）
 
   // —— 6. 换新牌、手艺、连环劫、灯会、战书
-  if (quit && night) d.night.quits++; if (fresh && night) { finish(d, { ok, card: run.night }); d.night.quits = 0; }
+  if (quit && (night || plan.lamp)) d.night.quits++; if (fresh && night) { finish(d, { ok, card: run.night }); d.night.quits = 0; }
   if (!quit) count(d, run.moves); if (run.chainN) { if (fresh) finish(d, { ok, card: run.night }); chainDone(d, ok); }
   if (fresh && plan.lamp) { const s = d.story, id = plan.lamp; if (ok && lampOk(id, run.tally, s.lampDim[id] || 0)) { d.lamps[id] = no; delete s.lampDim[id]; st.show.push({ k: 'lamp', id }); } else s.lampDim[id] = Math.min((s.lampDim[id] || 0) + 1, LAMP.dims); }
   const xp = quit ? null : addXp(d, gain(run)); if (!quit) st.bought = {};
