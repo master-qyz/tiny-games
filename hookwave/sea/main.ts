@@ -13,6 +13,7 @@ import { SeaCam } from './cam';
 import { Fx } from './fx';
 import { Hud } from './hud';
 import { Input } from './input';
+import { BAY, at } from './map';
 import { SeaSet } from './set';
 import { Sea } from './sim';
 import { SeaSound } from './sound';
@@ -31,7 +32,7 @@ interface Saved { steady?: boolean; mute?: boolean; tally?: SeaState['tally']; b
 /** 设置与收获记在本机：下回再来，救过的小船还停在内湾，水道还是通的 */
 const Save = { key: 'sea.save', read(): Saved { try { return (JSON.parse(localStorage.getItem(this.key) ?? '{}') as Saved | null) ?? {}; } catch { return {}; } }, write(v: Saved) { try { localStorage.setItem(this.key, JSON.stringify({ ...this.read(), ...v })); } catch { /* 存不了就只管这一回 */ } } };
 /** 海上的路人至少离船这么远：他们会挡住要看的东西 */
-const KEEP: Record<string, number> = { kite: 90, party: 80, sail: 70, dolphin: 30 };
+const KEEP: Record<string, number> = { kite: 90, party: 80, sail: 70, dolphin: 30 }, IN = at(BAY.u, BAY.v);
 
 class Play {
   st!: Stage; sea!: Sea; view!: SeaView; set!: SeaSet; fx!: Fx; cam = new SeaCam(); hud!: Hud; input!: Input; sound = new SeaSound(); perf!: Perf; bot: SeaBot | null = null; live = false; /** 由脚本推帧 */ manual = Q.has('manual'); rdt = 0; world!: World; ready = false; inp: SeaInput = { x: 0, y: 0, reel: false };
@@ -44,7 +45,7 @@ class Play {
     let sw = 0, sh = 0, sr = 0; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = devicePixelRatio || 1; if (w < 2 || h < 2 || (w === sw && h === sh && r === sr)) return; sw = w; sh = h; sr = r; st.engine.resize(w, h); if (this.asp && Math.abs(Math.log(w / h / this.asp)) > 0.3) { this.cam.snap(); st.engine.cut(); } this.asp = w / h; };
     size(); addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250)); new ResizeObserver(size).observe(canvas);
     await st.load('sunny', { ch2: 1, ch3: 1 }, 7, { day: 1, time: Number(Q.get('t') ?? 10) }, (k) => set(0.1 + 0.75 * k)); st.setShip(SHIPS.skiff!, { rod: 'bamboo', reel: 'wood', line: 'silk' }, {}); st.fighting = true; if (this.lost) return false;
-    this.world = { depth: (x, z) => -st.land.heightAt(x, z) }; this.fresh0(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1), Q.has('new') ? {} : mine); this.fx = new Fx(st); this.set = new SeaSet(st, this.fx); this.view = new SeaView(st, this.fx); this.view.warm(); st.warm(); set(0.95); await tick(); if (this.lost) return false;
+    this.world = { depth: (x, z) => -st.land.heightAt(x, z) }; this.fresh0(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1), Q.has('new') ? {} : mine); this.fx = new Fx(st); this.set = new SeaSet(st, this.fx); this.view = new SeaView(st, this.fx); this.view.fishes.mate = this.set.skiff.grip; this.view.warm(); st.warm(); set(0.95); await tick(); if (this.lost) return false;
     this.cam.steady = mine.steady ?? matchMedia('(prefers-reduced-motion: reduce)').matches; this.sound.mute(!!mine.mute); this.hud.settings({ steady: this.cam.steady, mute: !!mine.mute, version: __V__ });
     this.hud.onSteady = (v) => { this.cam.steady = v; Save.write({ steady: v }); }; this.hud.onMute = (v) => { this.sound.mute(v); Save.write({ mute: v }); }; this.hud.onReset = () => this.reset(); this.hud.onStart = () => { this.live = true; }; this.input.onAny = () => { this.sound.unlock(); if (this.ready) this.hud.begin(); };
     st.engine.addPre(-1000, (f) => this.frame(f)); st.sky.settle(); for (let i = 0; i < 3; i++) { this.step(1 / 30); await tick(); if (this.lost) return false; } this.ready = true;
@@ -74,12 +75,12 @@ class Play {
     this.st.engine.render(dt); this.hud.frame(s, rdt, this.inp, this.st.engine.camera, this.st.seaAt); this.sound.frame(s, rdt); if ((this.saveT += rdt) > 5) { this.saveT = 0; this.keep(); }
   }
   private frame(f: FrameInfo) {
-    const st = this.st, s = this.sea.s, b = s.boat, e = st.env.s, b4 = this.sound.bands(); if (b4) U.uBeat.value.set(b4[0]!, b4[1]!, b4[2]!, b4[3]!); this.shoo(b.x, b.z, f.dt); st.world(e, f, this.rdt); this.fx.begin(s, f); this.set.place(s, f); this.view.place(s, f); st.crew(f); this.fx.end(f);
+    const st = this.st, s = this.sea.s, b = s.boat, e = st.env.s, b4 = this.sound.bands(); if (b4) U.uBeat.value.set(b4[0]!, b4[1]!, b4[2]!, b4[3]!); this.shoo(b.x, b.z, f.dt); this.shoo(IN.x, IN.z, f.dt, 50); st.world(e, f, this.rdt); this.fx.begin(s, f); this.set.place(s, f); this.view.place(s, f); st.crew(f); this.fx.end(f);
     this.cam.apply(st.engine.camera, s, this.rdt); st.fx.setUnit(clamp(s.hooked?.draw ?? 1.5, 0.8, 6)); st.fx.update(f); st.engine.setShadowFocus(b.x, 2, b.z, 46);
   }
   /** 把靠近的路人沿着船到他的方向往外赶，免得挡住 */
-  private shoo(x: number, z: number, dt: number) {
-    (this.st.fx.ambient as unknown as { tFly: number }).tFly = 9; const acts = (this.st.fx.ambient as unknown as { acts: { k: string; x: number; z: number }[] }).acts; for (const a of acts) { const r = KEEP[a.k]; if (!r) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz); if (d >= r || d < 0.01) continue; const q = d < r * 0.8 ? r : lerp(d, r, 1 - Math.exp(-4 * dt)), nx = x + (dx / d) * q, nz = z + (dz / d) * q; if (this.world.depth(nx, nz) > 1) { a.x = nx; a.z = nz; } else { a.x = x - (dx / d) * r * 1.4; a.z = z - (dz / d) * r * 1.4; } }
+  private shoo(x: number, z: number, dt: number, most = 99) {
+    const am = this.st.fx.ambient as unknown as { tFly: number; flocks: { h: number }[] }; am.tFly = 9; for (const q of am.flocks) if (q.h < 22) q.h += 16; /* 海鸥飞高些，别贴着镜头过去 */ const acts = (this.st.fx.ambient as unknown as { acts: { k: string; x: number; z: number }[] }).acts; for (const a of acts) { const r = Math.min(most, KEEP[a.k] ?? 0); if (!r) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz); if (d >= r || d < 0.01) continue; const q = d < r * 0.8 ? r : lerp(d, r, 1 - Math.exp(-4 * dt)), nx = x + (dx / d) * q, nz = z + (dz / d) * q; if (this.world.depth(nx, nz) > 1) { a.x = nx; a.z = nz; } else { a.x = x - (dx / d) * r * 1.4; a.z = z - (dz / d) * r * 1.4; } }
   }
 }
 const play = new Play(), boot = $('boot'), bar = boot.querySelector<HTMLElement>('i')!; void THREE;

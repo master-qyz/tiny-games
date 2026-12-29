@@ -11,12 +11,12 @@ import { swellAt } from './swell';
 
 const STEP = 1 / 120, fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a), face = (x: number, z: number) => Math.atan2(-x, -z);
 /** 规则记着、画面用不着的那些 */
-interface Mind { home: { x: number; z: number }; /** 想去的方向，闲逛用 */ want: number; wantT: number; /** 横拽攒了多少 */ push: number; /** 撞过几回 */ rams: number; /** 上回擦身过去多久了 */ passed: number; /** 冲锋时离船最近多少 */ near: number; /** 刚撞完，缓一缓：这阵子拽不翻 */ calm: number; /** 刚才游得多快（记半秒） */ fast: number; bay: boolean; from: Trick; slack: number; seen: number }
+interface Mind { home: { x: number; z: number }; /** 想去的方向，闲逛用 */ want: number; wantT: number; /** 横拽攒了多少 */ push: number; /** 撞过几回 */ rams: number; /** 上回擦身过去多久了 */ passed: number; /** 冲锋时离船最近多少 */ near: number; /** 刚撞完，缓一缓：这阵子拽不翻 */ calm: number; /** 贴身冲锋前先蜷多久 */ coil: number; /** 刚才游得多快（记半秒） */ fast: number; bay: boolean; from: Trick; slack: number; seen: number }
 
 export class Sea {
   readonly s: SeaState; ev: SeaEvent[] = []; readonly rng: Rng;
   private mind = new Map<number, Mind>(); private rest = 0; private swellT = 0; private swellN = 0; private hopCool = 0; private was = false; private rebait = 0.6; private slowT = 0; private slowK = 1;
-  private pullA: End = { x: 0, y: 0, z: 0 }; private pullB: End = { x: 0, y: 0, z: 0 }; private haulN = 0; private haulT = 0; private skimmed = 0; private bumpT = 0; private homeLeg = 0; private back: { kind: 'mahi' | 'mako'; big: boolean; t: number; id: number }[] = []; private lastT = 0; private reefT = 9; private flying = false;
+  private pullA: End = { x: 0, y: 0, z: 0 }; private pullB: End = { x: 0, y: 0, z: 0 }; private haulN = 0; private haulT = 0; private skimmed = 0; private bumpT = 0; private homeLeg = 0; private back: { kind: 'mahi' | 'mako'; big: boolean; t: number; id: number }[] = []; private lastT = 0; private reefT = 9; private tautAt = -9; private flying = false;
   constructor(private w: World, seed = 1, o: { freed?: boolean } = {}) {
     this.rng = new Rng(seed); const p = at(START.u, START.v), g = at(GATE.u, GATE.v), m = at(MOOR.u, MOOR.v), free = !!o.freed;
     this.s = {
@@ -34,7 +34,7 @@ export class Sea {
   private spawn(kind: 'mahi' | 'mako', u: number, v: number, big = false, id = this.s.fish.length + 1): FishState {
     const d = FISH[kind], p = at(u, v), len = big ? 2.1 : this.rng.range(d.len[0], d.len[1]), f: FishState = { id, kind, len, draw: len * d.big, big, x: p.x, y: -0.3, z: p.z, vx: 0, vy: 0, vz: 0, yaw: this.rng.range(0, TAU), pitch: 0, roll: 0, mood: 'roam', deed: 'flee', t: 0, dur: 0, tilt: 0, tired: 0, appetite: 0, landX: 0, landZ: 0, landT: 0, show: 0 };
     const i = this.s.fish.findIndex((q) => q.id === id); if (i >= 0) this.s.fish[i] = f; else this.s.fish.push(f);
-    this.mind.set(id, { home: p, want: f.yaw, wantT: 0, push: 0, rams: 0, passed: 9, near: 9, calm: 0, fast: 0, bay: big, from: 'turn', slack: 0, seen: 0 }); return f;
+    this.mind.set(id, { home: p, want: f.yaw, wantT: 0, push: 0, rams: 0, passed: 9, near: 9, calm: 0, coil: 0, fast: 0, bay: big, from: 'turn', slack: 0, seen: 0 }); return f;
   }
   private school(i: number, u: number, v: number, n: number, bay: boolean) {
     const F = () => new Float32Array(n), q: School = { id: i, n, x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), on: new Uint8Array(n).fill(1), cx: 0, cz: 0, spread: 3, fear: 0, ball: bay ? 0.5 : 0, bay }, p = at(u, v);
@@ -127,7 +127,7 @@ export class Sea {
     if (!grip && f && T * hug > drag && r.len < R.max) { // 小船那头是系死的，不放线
       const cap = drag / hug; r.len = Math.min(R.max, r.len + (T - cap) / R.k); T = cap; }
     if (grip) r.len = Math.max(f ? R.min : 6, r.len - (T < 1 ? R.slack : R.reel * clamp(1 - T / R.stall)) * dt); r.len = Math.max(r.len, r.span - 1.6); T = Math.min(T, f && (f.mood === 'leap' || f.mood === 'flip') ? 7 : 115); // 鱼在天上时绳子吃不上劲：船也别被它拽到底下去
-    if (T > 26 && this.lastT < 8) this.emit({ k: 'taut', v: clamp(T / 80) }); this.lastT = T; r.tension = damp(r.tension, Math.min(1.3, T / R.full), 16, dt);
+    if (T > 26 && this.lastT < 8 && s.t - this.tautAt > 0.25) { this.tautAt = s.t; this.emit({ k: 'taut', v: clamp(T / 80) }); } this.lastT = T; r.tension = damp(r.tension, Math.min(1.3, T / R.full), 16, dt);
     r.fray = clamp(r.fray + (T > R.limit ? dt / R.fray : -0.5 * dt)); if (r.fray >= 1) { this.emit({ k: 'snap' }); this.drop(); return; }
     const A = this.pullA, B = this.pullB, back = T * hug; b.vx += A.x * back * dt; b.vz += A.z * back * dt; if (b.air) b.vy += Math.max(-6, A.y * back * 0.35) * dt; b.tow = damp(b.tow, clamp((back - 14) / 26), 6, dt);
     if (f) { const m = FISH[f.kind as 'mahi'].mass * (f.big ? 1.6 : 1); if (f.mood === 'leap' || f.mood === 'flip') { const a = Math.min(T / m, R.air); f.vx += B.x * a * dt; f.vz += B.z * a * dt; } else { f.vx += (B.x * T * dt) / m; f.vz += (B.z * T * dt) / m; } this.strain(f, T, m, dt); }
@@ -225,12 +225,12 @@ export class Sea {
       if ((m.wantT -= dt) <= 0) { m.wantT = this.rng.range(0.35, 0.7); m.want = away + this.rng.range(-1.5, 1.5); } return [m.want, top, d.turn, true];
     }
     if (f.deed === 'flee') { if (f.t > f.dur || (m.slack > 1.3 && f.t > 1)) { f.deed = 'turn'; f.t = 0; f.dur = G.mako.turn; this.emit({ k: 'turn', id: f.id }); } if ((m.wantT -= dt) <= 0) { m.wantT = this.rng.range(0.8, 1.6); m.want = this.rng.range(-0.55, 0.55); } return [f.t < 0.9 && m.passed < 1.5 ? f.yaw : away + m.want, top, f.t < 0.9 && m.passed < 1.5 ? 0.35 : d.turn, true]; }
-    if (f.deed === 'turn') { const to = away + Math.PI; if (f.t > f.dur && dist > 11 && Math.abs(wrapPi(to - f.yaw)) < 0.5 || f.t > 2) { f.deed = 'charge'; f.t = 0; f.dur = 3.4; m.near = 99; this.emit({ k: 'charge', id: f.id }); } return [to, 4.5, 4, false]; }
+    if (f.deed === 'turn') { const to = away + Math.PI; if (f.t > f.dur && dist > 11 && Math.abs(wrapPi(to - f.yaw)) < 0.5 || f.t > 2) { f.deed = 'charge'; f.t = 0; f.dur = 3.4; m.near = 99; m.coil = dist < 10 ? 0.6 : 0; /* 离得太近：先蜷一下再弹出来，看得见、躲得及 */ this.emit({ k: 'charge', id: f.id }); } return [to, 4.5, 4, false]; }
     // 冲锋：瞄着船马上要到的地方，拐弯很钝；冲过头还直着跑一截，这时候绳子一绷，从侧面拽它最狠
     m.near = Math.min(m.near, dist); const ahead = -(dx * fx(f.yaw) + dz * fz(f.yaw)), nose = Math.hypot(f.x + fx(f.yaw) * f.draw * 0.35 - b.x, f.z + fz(f.yaw) * f.draw * 0.35 - b.z);
-    if (nose < 1.6 && b.y - this.wave(b.x, b.z) < 1.3 && f.t > 0.1) { this.ram(f, m); return [f.yaw, 6, 1, false]; }
+    if (nose < 1.6 && b.y - this.wave(b.x, b.z) < 1.3 && f.t > Math.max(0.1, m.coil)) { this.ram(f, m); return [f.yaw, 6, 1, false]; }
     if (ahead < -1.5 || f.t > f.dur) { this.emit({ k: 'pass', id: f.id, near: m.near }); m.passed = 0; f.deed = 'flee'; f.t = 0; f.dur = this.rng.range(...G.mako.flee); return [f.yaw, top + 2, 0.35, false]; }
-    const tc = dist / Math.max(4, ((f.vx - b.vx) * -dx + (f.vz - b.vz) * -dz) / dist), tt = Math.min(0.9, tc); return [face(b.x + b.vx * tt - f.x, b.z + b.vz * tt - f.z), Math.min(G.mako.rush, 8 + 13 * f.t), tc > G.mako.lock ? d.rush : 0.08, false]; // 到了跟前就收不住了：这时候急转，它只能擦过去
+    const tc = dist / Math.max(4, ((f.vx - b.vx) * -dx + (f.vz - b.vz) * -dz) / dist), tt = Math.min(0.9, tc); return [face(b.x + b.vx * tt - f.x, b.z + b.vz * tt - f.z), f.t < m.coil ? 1 : Math.min(G.mako.rush, 8 + 13 * f.t), tc > G.mako.lock ? d.rush : 0.08, false]; // 到了跟前就收不住了：这时候急转，它只能擦过去
   }
   private ram(f: FishState, m: Mind) {
     const s = this.s, b = s.boat, v = Math.hypot(f.vx, f.vz) || 1; b.vx += (f.vx / v) * 11; b.vz += (f.vz / v) * 11; b.stun = G.boat.stun; b.spin = (f.vx * b.vz - f.vz * b.vx > 0 ? 1 : -1) * 5.2; if (!b.air) { b.air = true; b.airT = 0; b.vy = 4.4; } this.emit({ k: 'ram', x: (f.x + b.x) / 2, z: (f.z + b.z) / 2, v: clamp(v / 18) }); this.slowly(0.3, 0.2); f.vx *= -0.35; f.vz *= -0.35; f.deed = 'flee'; f.t = 0; f.dur = this.rng.range(...G.mako.flee); f.tired = clamp(f.tired + 0.08); m.calm = 1.3;
@@ -264,7 +264,7 @@ export class Sea {
 
   // ───── 沙丁鱼群 ─────
   private flocks(dt: number) {
-    if (dt <= 0) return; const s = this.s, b = s.boat, S = G.sardine, bf = b.speed > 1 ? [b.vx / b.speed, b.vz / b.speed] : [fx(b.yaw), fz(b.yaw)], bay = at(BAY.u, BAY.v);
+    if (dt <= 0) return; const s = this.s, b = s.boat, S = G.sardine, bf = b.speed > 1 ? [b.vx / b.speed, b.vz / b.speed] : [fx(b.yaw), fz(b.yaw)], bay = at(BAY.u, BAY.v), rise = b.y - this.wave(b.x, b.z); // 沙丁的高度从它那儿的水面算起，船也得这么算
     for (const c of s.schools) {
       let n = 0, cx = 0, cz = 0, vx = 0, vz = 0; for (let i = 0; i < c.n; i++) if (c.on[i]) { n++; cx += c.x[i]!; cz += c.z[i]!; vx += c.vx[i]!; vz += c.vz[i]!; } if (!n) { c.spread = 0; continue; } cx /= n; cz /= n; vx /= n; vz /= n; c.cx = cx; c.cz = cz; let spread = 0, fear = 0;
       const gap = lerp(2.5, 0.85, c.ball), pull = lerp(0.28, 1.1, c.ball), drift = s.t * 0.12 + c.id * 2.1, hx = O.x - cx, hz = O.z - cz, hr = Math.hypot(hx, hz), far = c.bay ? 0 : clamp((hr - EDGE + 30) / 20); if (Math.hypot(cx - b.x, cz - b.z) > 95) continue;
@@ -278,7 +278,7 @@ export class Sea {
         for (const q of s.reefs) { const [g0, nx, nz] = seg(x, z, q.x0, q.z0, q.x1, q.z1), g = g0 - q.r; if (g < 2) { ax += nx * 24 * (1 - g / 2); az += nz * 24 * (1 - g / 2); wall = 1; if (g < 0) { c.x[i]! -= nx * g; c.z[i]! -= nz * g; } } }
         if (c.bay) { const ex = bay.x - x, ez = bay.z - z, e = Math.hypot(ex, ez); if (e > BAY.r - 7) { ax += (ex / e) * 12 * (e - BAY.r + 7); az += (ez / e) * 12 * (e - BAY.r + 7); } }
         fear = Math.max(fear, scare); let y = c.y[i]!, vy = c.vy[i]!; let ux = c.vx[i]!, uz = c.vz[i]!;
-        if (y > 0) { vy -= G.g * dt; y += vy * dt; if (d < G.net.r + 0.3 && vy < 2.6 && y - b.y < 1.9 && y - b.y > -0.3 && b.stun <= 0) { c.on[i] = 0; this.scoop(x, z); continue; } if (y <= 0) { y = -0.2; vy = 0; } }
+        if (y > 0) { vy -= G.g * dt; y += vy * dt; if (d < G.net.r + 0.3 && vy < 2.6 && y - rise < 1.9 && y - rise > -0.3 && b.stun <= 0) { c.on[i] = 0; this.scoop(x, z); continue; } if (y <= 0) { y = -0.2; vy = 0; } }
         else {
           ux += ax * dt; uz += az * dt; const top = lerp(S.calm, S.flee, clamp(scare * 1.5)), v = Math.hypot(ux, uz); if (v > top) { const k = lerp(1, top / v, 1 - Math.exp(-9 * dt)); ux *= k; uz *= k; } y = damp(y, -0.25, 3, dt);
           // 挤成一团又没处躲，就往天上蹦：越挤蹦得越多

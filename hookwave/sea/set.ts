@@ -1,13 +1,23 @@
-// 摆在海里的东西：礁石、礁柱、浅礁、搁浅的小船和船上的人、求救的红烟、推过来的长浪。只读规则的状态。（占位：正在做）
-import * as THREE from 'three';
+// 摆在海里的东西：礁石、礁柱、浅礁、搁浅的小船和船上的人、求救的红烟、推过来的长浪。只读规则的状态。
+// 分开写：set-rock 礁石与浅湾，set-sea 长浪与水色，set-skiff 小船、人、红烟与水道口的旗标。
+import type * as THREE from 'three';
 import type { Stage } from '../src/game/stage';
 import type { FrameInfo } from '../src/render/engine';
 import type { SeaEvent, SeaState } from './api';
 import type { Fx } from './fx';
+import { REEFS, ROCKS } from './map';
+import { Rocks } from './set-rock';
+import { Surf } from './set-sea';
+import { Skiff } from './set-skiff';
+
 export class SeaSet {
-  private g = new THREE.Group(); private skiff: THREE.Mesh; private made = false;
-  constructor(private st: Stage, private fx: Fx) { st.engine.scene.add(this.g); this.skiff = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1, 5), new THREE.MeshStandardMaterial({ color: 0xff8844 })); this.g.add(this.skiff); }
-  reset() {}
-  place(s: SeaState, f: FrameInfo) { void f; for (const q of s.swells) this.fx.swells.wall('浪' + q.id, q.x, q.z, q.yaw, q.w, q.h, q.half); if (!this.made) { this.made = true; const m = new THREE.MeshStandardMaterial({ color: 0x8a7a68 }); for (const r of s.rocks) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r.r * 0.8, r.r, r.h + 6, 9), m); o.position.set(r.x, r.h / 2 - 3, r.z); this.g.add(o); } } const k = s.skiff; this.skiff.position.set(k.x, this.st.seaAt(k.x, k.z) + 0.4, k.z); this.skiff.rotation.y = k.yaw; }
-  event(e: SeaEvent, s: SeaState) { void e; void s; }
+  readonly rocks: Rocks; readonly surf: Surf; readonly skiff: Skiff;
+  constructor(st: Stage, fx: Fx) { this.rocks = new Rocks(st.engine.scene, ROCKS, REEFS, st.depthAt); this.surf = new Surf(st, fx); this.skiff = new Skiff(st, fx); }
+  reset() { this.skiff.reset(); }
+  /** 先报浪（别人要按新的海面摆东西），再摆小船 */
+  place(s: SeaState, f: FrameInfo) { this.surf.place(s, f.dt); this.skiff.place(s, f.dt); this.see(s, f.dt); }
+  event(e: SeaEvent, s: SeaState) { this.skiff.event(e, s); }
+  private k = 0;
+  /** 礁柱挡住船或钩上的鱼时，那一块透出来 */
+  private see(s: SeaState, dt: number) { const [a, b] = this.rocks.see as [THREE.Vector4, THREE.Vector4], f = s.hooked; a.set(s.boat.x, s.boat.y + 1, s.boat.z, 3); this.k += ((f ? 1 : 0) - this.k) * (1 - Math.exp(-6 * dt)); if (f) b.set(f.x, Math.max(0, f.y) + 0.3, f.z, 0); b.w = this.k * 2.6; }
 }
