@@ -45,7 +45,7 @@ class Street {
   }
   /** 回街：等停车、看小票、点灯、抛一袋……直到能随便逛。→ { secs, shows:[演过哪几段], taps 一共点了几下 } */
   async home({ skip = null, max = 90 } = {}) {
-    const out = { secs: 0, shows: [], taps: 0, bad: [] }; for (let i = 0; i < 300 && (V().switching || V().name !== 'street'); i++) { await this.run(.05); await new Promise((x) => setTimeout(x, 15)); }
+    const out = { secs: 0, shows: [], taps: 0, bad: [] }; for (const end = Date.now() + 6e4; Date.now() < end && (V().switching || V().name !== 'street');) { /* 机器忙的时候换场景要好几秒，按钟等，别按次数 */ await this.run(.05); await new Promise((x) => setTimeout(x, 15)); }
     while (out.secs < max && S().mode === 'home') {
       if (document.querySelector('.st > .result')) { await this.receipt(out, skip); continue; }
       const s = this.see(); if (s.show && s.show !== out.shows.at(-1)) out.shows.push(s.show); if (s.lamp) { const r = await this.press('[data-lamp]'); r === true ? out.taps++ : out.bad.push(r); } else if (s.toss) { const r = await this.press('.sh-throw', 1.4, () => !!document.querySelector('.sh-throw.lock')); r === true ? out.taps++ : out.bad.push(r); await this.run(1.2); out.secs += 1.7; /* 圈变金色就松手，和人一样 */ } else if (skip) await this.poke(skip === 'all' ? .5 : .05); if (out.bad.length > 4) break; await this.run(.2); out.secs += .2;
