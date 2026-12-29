@@ -19,6 +19,7 @@ import { buildSet, shadowMat, SPOT } from './garageSet.js';
 import { Rig } from './rig.js';
 import { Mood } from './garageLight.js';
 import { VanShow } from './vanShow.js';
+import { fitting, endFit } from './fitting.js';
 import { GearShow } from './gearShow.js';
 import { KitShow } from './kitShow.js';
 import { heap, Pile } from './pile.js';
@@ -95,10 +96,10 @@ export class Garage {
 
   // ---------- 外部调用 ----------
   enter(d, host, tab = 'van', id = null) { this.host = host; this.sync(d, true); this.mood.attach(); this.focus(tab, true); this.peek(id); }
-  leave() { this.vanShow.focus(''); this.gearShow.focus(''); this.kitShow.focus(''); this.vanShow.el.remove(); this.gearShow.el.remove(); this.fx.clear?.(); this.host = null; }
+  leave() { endFit(this); this.vanShow.focus(''); this.gearShow.focus(''); this.kitShow.focus(''); this.vanShow.el.remove(); this.gearShow.el.remove(); this.fx.clear?.(); this.host = null; }
   size(w, h, rect, now = false) { this.rig.frame(w, h, rect || { x: 0, y: 0, w, h }, now); }
   focus(tab, now = false) {
-    this.tab = tab; this.mood.set(tab, now); this.rig.rate = now ? 99 : 3.4; this.rig.aim({ ...SHOTS[tab] }, now); this.vanShow.focus(tab); this.gearShow.focus(tab); this.kitShow.focus(tab); this.player.goto(PLAYER_AT[tab], 4.4); if (now) this.player.stand(PLAYER_AT[tab]);
+    endFit(this); this.tab = tab; this.mood.set(tab, now); this.rig.rate = now ? 99 : 3.4; this.rig.aim({ ...SHOTS[tab] }, now); this.vanShow.focus(tab); this.gearShow.focus(tab); this.kitShow.focus(tab); this.player.goto(PLAYER_AT[tab], 4.4); if (now) this.player.stand(PLAYER_AT[tab]);
   }
   /** 换了一页、单子上走到了另一行 */
   look(tab, id = null) { if (tab !== this.tab) this.focus(tab); this.peek(id); }
@@ -127,7 +128,7 @@ export class Garage {
   update(dt) {
     if (!this.host) return;
     if (this.ctx.engine.coarse && this.rig.rate <= 50) { this.lag = (this.lag || 0) + dt; if (this.lag < PACE.hud) return; dt = this.lag; this.lag = 0; }
-    this.t += dt; this.cash.update(dt); this.gold.update(dt); this.fx.update(dt); this.vanShow.update(dt); this.gearShow.update(dt); this.kitShow.update(dt); this.player.update(dt);
+    if (this.fit) endFit(this,false); this.t += dt; this.cash.update(dt); this.gold.update(dt); this.fx.update(dt); this.vanShow.update(dt); this.gearShow.update(dt); this.kitShow.update(dt); this.player.update(dt); if (this.fit) fitting(this,dt);
     this.vanKick = damp(this.vanKick, 0, 4, dt); const r = this.van.root, k = this.vanKick; r.scale.set(1 + Math.sin(k * 14) * 0.03 * k, 1 - Math.sin(k * 14) * 0.05 * k, 1 + Math.sin(k * 14) * 0.03 * k); this.van.animate(dt, { speed: 0, boost: this.vanShow.burn > 0 });
     for (const [i, j] of this.jacks.entries()) if (j.own) j.m.rotation.y = Math.sin(this.t * 0.6 + i) * 0.5;
     this.set.room.tick(this.t, this.ctx.engine.ph || 720); this.rig.update(dt); this.mood.update(dt, this.rig.cur.d); if (this.rig.rate > 50) this.rig.rate = 3.4;

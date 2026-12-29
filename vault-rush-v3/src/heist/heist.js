@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { breathe, disposeTree } from '../core/engine.js';
 import { cullBeforeRender } from '../core/cull.js';
 import { trimShadows } from './pool.js';
+import { beginBit } from './breakin/gags.js';
 import { ToyBatch } from './batch.js';
 import { Reflection } from '../core/reflect.js';
 import { Bus, clamp, makeRng, money } from '../core/util.js';
@@ -88,7 +89,7 @@ export class HeistScene {
     const want = new URLSearchParams(location.search).get('intro'), seen = this.state.d.seen['bk.' + run.place.id]; this.phase = 'intro'; this._said = 0;
     this.ui.banner(run.place.name, run.place.sub, 'gold', 2300);
     const mode = want === '1' ? 'full' : want === 'short' ? 'short' : this.debug ? null : seen ? 'short' : 'full', Show = SHOWS[run.place.id] || BreakIn;
-    this.show = run.plan.act || run.plan.mini ? NOSHOW : new Show(this, mode, seen); if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay();
+    this.show = run.plan.act || run.plan.mini ? NOSHOW : new Show(this, mode, seen); if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay(); else beginBit(this);
   }
   /** 藏着的东西（S.warm 里登记的）在黑幕里先露一面，跟着第一帧画出来，下一帧再藏回去：贴图和顶点提前进显存 */
   views() { this._peek = this.warm.map((o) => { const q = [o, o.visible, o.frustumCulled]; o.visible = true; o.frustumCulled = false; return q; }); return []; }
@@ -180,11 +181,11 @@ export class HeistScene {
   /** 开走。how：'door' 从驾驶座上车 | 'leap' 被追着扑上车 */
   leave(how = 'door') {
     if (this.phase !== 'play') return; this.cancelBusy(); this.van.board(this.player,this.crew.list); const crew = this.crew.board(); if (this.sw) this._swapFlush(); this._finalize(true, how); this.phase = 'leaving'; this.leaveT = 0; const P = this.player; P.hidden = true; P.vx = P.vz = 0; P.held && this.carry.release();
-    if (crew > 0) this.ui.toast(L(`伙计抱着货跳上车 +${money(crew)}`, `Your crew jumped in with ${money(crew)}`), 'good', 1800); this.audio.play('board'); this.audio.play('engineStart', { delay: .85 }); this.input.setLayout(null); this.hud.tut(null); this.hud.root.classList.add('out');
+    if (crew > 0) this.ui.toast(L(`伙计抱着货跳上车 +${money(crew)}`, `Your crew jumped in with ${money(crew)}`), 'good', 1800); this.audio.play('board'); this.audio.play('engineStart', { delay: .85 }); this.input.setLayout(null); this.hud.tut(null); this.hud.root.classList.add('out'); beginBit(this);
   }
   busted(g) {
     if (this.phase !== 'play') return; this._finalize(false, 'busted'); this.run.busted = true; this.phase = 'busted'; this.bustT = 0; this.cancelBusy(); this.audio.play('bust'); this.engine.shake(0.9); this.game.timeScale = 0.25;
-    this.ui.banner(L('被捕了！', 'Busted!'), this.run.warOf ? L('这封战书这次算零分', 'This try scores zero') : this.run.cargo.length ? L('车里的货还能保住一部分', 'You keep some of what was in the van') : L('两手空空……', 'Nothing to show for it…'), 'bad', 2600); this.player.grab = { t: -99, dur: 99, guard: g }; this.input.setLayout(null);
+    this.ui.banner(L('被捕了！', 'Busted!'), this.run.warOf ? L('这封战书这次算零分', 'This try scores zero') : this.run.cargo.length ? L('车里的货还能保住一部分', 'You keep some of what was in the van') : L('两手空空……', 'Nothing to show for it…'), 'bad', 2600); this.player.grab = { t: -99, dur: 99, guard: g }; this.input.setLayout(null); beginBit(this);
   }
   /** 暂停页“退出这一单”：当场收尾、记账。已经被抓的照被抓算 */
   quit() { const r = this.run; if (!r || this.phase === 'done') return; if (this.phase !== 'busted') { if (this.phase !== 'leaving') this._finalize(false, 'quit'); r.quit = true; r.how = 'quit'; } this._end(); }
@@ -198,6 +199,7 @@ export class HeistScene {
   update(dt, rawDt = dt) {
     if (!this.run || this.phase === 'boot' || this.phase === 'done') return;
     if (this._peek) { for (const [o, v, c] of this._peek) { o.visible = v; o.frustumCulled = c; } this._peek = null; }
+    if (this.bit) { this.bit.tick(rawDt); return; }
     if (this.hs > 0) { this.hs -= rawDt; dt *= 0.05; }
     if (this.phase === 'intro') dt *= this.show.rate();
     // 碰撞、输入和视线每步照走。触屏只给旁人骨骼、光锥外观和面板限频，攒足时间再推进。
@@ -208,6 +210,7 @@ export class HeistScene {
     if (this.phase === 'play' && inp.btn('tool').pressed) { if (this.mods.first('tool')) this.bus.emit('tool', this.run.kit.tool); else this.haz.tool(); }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;
     this.interact.update(dt); this.carry.update(dt); this.crack.update(dt); this.heavy.update(dt); this.haz.update(dt); this.guards.update(dt); if (live) this.crew.update(dt); else this.show.veil(); this.door.update(dt); this.people.update(dt);
+    if (this.bit) { this.bit.frame(0,rawDt); return; }
     if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 1.05) this.fx.emit('smoke', _v.set(r.x + (this.rng() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 1.1 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
     if (this.phase === 'busted') { this.bustT += rawDt; if (this.bustT > 2.1) { this._end(); return; } }
     this.items.update(dt); this.level.update(dt); this.van.update(dt); this.fx.update(dt); this.cam.update(dt); this.tut.update(dt); if (full) { this.hud.update(this.hudTime); this.paint = this.hudTime = 0; }
@@ -242,7 +245,7 @@ export class HeistScene {
 
   exit() { this.audio.stopLoops(); this.teardown(); this.input.setLayout(null); }
   teardown() {
-    if (!this.run) return; this.phase = 'done'; this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); disposeTree(this.scene); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
+    if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); disposeTree(this.scene); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
     for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'puddles', 'vanField']) this[k] = null;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); this.cam = this.hud = this._peek = null; // 旧场景整个松手：以前一直抱到下一单进门，几十兆画布和模型陪着老街白占
   }

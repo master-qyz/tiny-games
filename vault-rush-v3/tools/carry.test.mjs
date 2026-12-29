@@ -87,3 +87,51 @@ test('飞行时原落点被占，落地再挑空处。踩到弹起的硬币袋�
   S.items.update(SPILL.roll / 2); assert.ok(l.pitch > 0 && !l.rest); collect(S);
   assert.ok(S.grid.free(l.x, l.z, SPILL.step)); assert.equal(p.held.h[0].it, it);
 });
+
+test('四家特殊地点都能撞掉、捡回原货。虎币、套娃、钞砖保留自报价，零号道具不散', async () => {
+  const { MAPS, world } = await import('./map/audit.mjs');
+  for(const [id,type] of Object.entries({casino:'token',mansion:'nest3',mint:'brick',port:'cash'})) {
+    const S=room(0), P=S.player, G=S.grid=world(MAPS[id]).G, list=[];
+    S.run.place={id,kind:'special'}; P.pos.set(G.front.x,0,G.front.z+1.3);
+    for(let j=0;j<8;j++) {
+      const it=S.take.make(type,{kind:type,v:1701+j}); it.m.serial=j; list.push(it); P.stow(it); S.take.got(it);
+    }
+    const before=P.bagValue(); assert.ok(spill(S.carry,1,0,1)>0,id);
+    S.out=true; S.run.overT=12; collect(S); assert.equal(P.bagValue(),before);
+    for(const it of list) assert.equal(P.bag.find(q=>q.m.serial===it.m.serial),it);
+    assert.equal(S.run.afterBell,8);
+  }
+  const S=room(); S.run.place={id:'zero',kind:'finale'}; assert.equal(spill(S.carry,0,1,1),0);
+});
+test('避开在动的绞盘绳、还没落下的箱子、传送带两端和水沟，找不到落点就不取货', () => {
+  const S=room(), P=S.player, G=S.grid, {x,z}=P.pos; S.run.place={id:'port',kind:'special'};
+  const box=G.solidBox(x-3,z-2,x+3,z-.22,{tag:'cbox',on:false}); box.on=false;
+  S.heavy={drag:[{s:{x:x-3,z:z+.8},path:[{x:x+3,z:z+.8}]}]};
+  for(let j=0;j<16;j++) {
+    const end=landing(G,P.pos,j,1.62,false,[],S);
+    assert.ok(end && end.z>=z-.22+SPILL.step && Math.abs(z+.8-end.z)>=SPILL.step);
+  }
+  G.map.belt={w:4,path:[[3,7],[3,3]],end:[3,3],back:[3,7]};
+  assert.equal(spill(S.carry,0,-1,1),0); assert.equal(P.bag.length,32);
+  delete G.map.belt; G.at=()=> 'w'; assert.equal(spill(S.carry,0,1,1),0); assert.equal(P.bag.length,32);
+});
+test('在四家特殊地点迎面撞保安，走银行的散货和拾回，不会当场没收', () => {
+  for(const id of ['port','casino','mansion','mint']) {
+    const S=room(), P=S.player, before=P.bagValue();
+    S.run.place={id,kind:'special'}; P.vx=P.st.moveSpeed*P.st.sprint; P.vz=0;
+    S.carry.scatter({kind:'guard',x:P.pos.x+.5,z:P.pos.z});
+    assert.equal(S.items.loose.length,4); assert.ok(S.items.loose.every(l=>l.spill));
+    collect(S); assert.equal(P.bagValue(),before); assert.equal(S.run.afterBell,32);
+  }
+});
+test('捡回特殊地点的单件散货，原地够得着，翻转方向不推进这局的随机序列',()=>{
+  for(const id of ['casino','mansion','mint','port']) {
+    const S=room(8), P=S.player, x=P.pos.x, z=P.pos.z;
+    S.run.place={kind:'special',id}; S.rng=()=>assert.fail('捡回散货不该消耗局内随机数');
+    S.items.launch=Items.prototype.launch;
+    assert.equal(spill(S.carry,1,0,1),1);
+    for(let i=0;i<65;i++) S.items.update(1/60);
+    S.carry._pickup(); assert.equal(P.bag.length,8); assert.equal(S.items.loose.length,0);
+    assert.equal(P.pos.x,x); assert.equal(P.pos.z,z); assert.equal(Math.abs(S.items.fly[0].spin),1);
+  }
+});

@@ -14,7 +14,8 @@ import { Sprites, SP } from '../art/fx.js';
 import { cachedGeo, cyl } from '../art/kit.js';
 import { toyInst } from '../art/materials.js';
 import { B } from '../art/characterKit.js';
-import { impact, spill } from './spill.js';
+import { canSpill, impact, spill } from './spill.js';
+import { Flinch } from './breakin/flinch.js';
 import { Ropes } from './ropes.js';
 
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), OUT = { x: 0, z: 0, d: 0 }, HAS = new Set(SFX_NAMES), BIG = new Set(['stack', 'sack', 'art', 'relic', 'big']);
@@ -30,7 +31,7 @@ const hump = (x, a = 0.3) => (x <= 0 || x >= 1 ? 0 : x < a ? Math.sin((x / a) * 
 export class Bump {
   constructor(S, P) {
     this.S = S; this.P = P; this.rng = makeRng(4177); this.t = 0; this.r = null; this.since = 9; this.last = null; this.holdT = 0; this.holdK = 0; this.slim = 0; this.dizzy = 0; this.trip = 0; this.wordT = -9; this.sweat = 0; this.scan = 0; this.easing = 0;
-    this.hits = 0; this.stuck = 0; this.tired = new Map(); this.cans = new Map(); // 撞了几下、顶着几秒（机器人看）；每样东西连着撞了几次；每台机器掉过几罐
+    this.flinch = new Flinch(P); this.hits = 0; this.stuck = 0; this.tired = new Map(); this.cans = new Map(); // 撞了几下、顶着几秒（机器人看）；每样东西连着撞了几次；每台机器掉过几罐
     this.sh = [0, 1].map(() => ({ t: 9, ax: 0, az: 0, f: 20, d: 5, fl: 0 })); this.turn = 0; this.hot = { o: null, w: 0, f: 0 }; this.hint = { o: null, k: 0 };
     nudgeOff(); this._fit(); this.ropes = new Ropes(S);
     this.rings = new Sprites(8); this.ring = []; this.rings.mesh.renderOrder = 11; S.scene.add(this.rings.mesh); this.rings.mesh.geometry.addEventListener('dispose', nudgeOff); // 离场时场景整棵释放，顺手把晃和亮关掉，别带到下一处去
@@ -102,7 +103,7 @@ export class Bump {
     const G = this.S.grid, nx = dx / d, nz = dz / d; _v.set(p.x - nx * 0.12, 0, p.z - nz * 0.12); if (!G.resolve(_v, p.r + 0.04, { self: p.c }) || !G.hitObj) return; const fresh = this.since > 0.4; this.since = 0; if (fresh) this.knock(G.hitObj, G.hitX, G.hitZ, nx, nz, Math.max(d, 3), d, true);
     // 整只保险柜在地牛上，重撞只松开把手，货留在碰撞点，重新抓住就能推。
     const S = this.S, v = Math.hypot(Q.vx, Q.vz);
-    if (fresh && p.type === 'safe' && S.run.place.kind === 'bank' && !(S.carry.nextSpill > S.t) && v >= p.v * P.st.jackSpeed * SPILL.shove && -(nx * Q.vx + nz * Q.vz) >= v * SPILL.front) {
+    if (fresh && p.type === 'safe' && canSpill(S.run.place) && !(S.carry.nextSpill > S.t) && v >= p.v * P.st.jackSpeed * SPILL.shove && -(nx * Q.vx + nz * Q.vz) >= v * SPILL.front) {
       S.heavy.letGo(); this.reach = SPILL.catch; S.carry.nextSpill = S.t + (S.api.coach ? SPILL.easyGap : SPILL.gap);
     }
   }
@@ -117,8 +118,9 @@ export class Bump {
     this.sound(mat, (lv ? 0.95 : 0.55) * clamp(k, 0.3, 1), 0.94 + this.rng() * 0.12); if (lv === 2 && !graze) this.sound('gold', 0.4 * k); haptics.feel('knock', [0.35, 0.9, 1][lv] * k);
     _v.set(P.pos.x, 0.1, P.pos.z); S.fx.emit('dust', _v, Math.ceil(C.dust * k), { speed: 1 + lv, up: 0.5, size: 0.2, spread: 0.3 }); if (graze) return;
     _v.set(x, y, z); if (C.star && k > 0.5) S.fx.emit('star', _v, Math.round(C.star * k), { speed: 2.8, up: 2.2, size: 0.26 }); this._ring(x + nx * 0.08, 0.85, z + nz * 0.08, C.ring * (0.6 + 0.4 * k)); S.engine.shake(C.shake * k); if (lv) S.people?.flinch(x, z, 5);
-    const force = S.run.place.kind !== 'bank' || van || o.id === 'rope' || cart ? 0 : impact(P, vn, v0, !!S.api.coach);
-    if (S.run.place.kind === 'bank' && (h?.kind === 'art' || h?.kind === 'relic')) S.carry.bump(vn, force);
+    const force = !canSpill(S.run.place) || van || o.id === 'rope' || cart ? 0 : impact(P, vn, v0, !!S.api.coach);
+    if (canSpill(S.run.place) && (h?.kind === 'art' || h?.kind === 'relic')) S.carry.bump(vn, force);
+    if (S.run.place.id === 'zero' && !cart && impact(P, vn, v0, false)) this.flinch.start(8);
     const lost = spill(S.carry, nx, nz, force);
     if (lv === 1 && k > 0.6) this.dizzy = 0.95; if (drop) this._drop(drop, o, x, z, nx, nz, k, lv); if (!lost && C.size && (lv ? k > 0.5 : k > BUMP.fresh && !van && !BUMP.soft.includes(o.id))) /* 货架、展柜、运钞车是冲着它们去的，走着碰上不冒字 */ this._word(lv === 2 && !cart && mat !== 'glass' ? WORD.load : WORD[mat], mat, C.size * (0.8 + 0.2 * k));
   }

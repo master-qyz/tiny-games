@@ -1,3 +1,4 @@
+import { fit } from './fitting.js';
 import { F as FIT, radius } from '../art/wheelFit.js';
 // 车库里货车的改装演出：整车停在转盘上慢慢转。买下改装件时转盘把那一面转到镜头前，零件飞上去、砸稳、拧紧、发亮，再试一试；
 // 换样子时动静更大，换称号时整车重新喷一遍漆。连着点就合并，绝不挡着继续买。由 garage.js 调用。
@@ -71,13 +72,13 @@ export class VanShow {
   land(r) {
     const g = this.g, fx = g.fx, c = this.center(r), n = r.big ? 26 : 12; g.vanKick = r.big ? 1 : 0.5; if (r.id === this.main) g.rig.kick(r.big ? 0.085 : 0.035);
     fx.emit('spark', c, n, { speed: r.big ? 4.4 : 2.8, up: 2.4, spread: 0.7 }); fx.emit('smoke', _v.set(this.van.root.position.x, 0.25, this.van.root.position.z), r.big ? 8 : 3, { speed: 2.2, up: 0.5, size: 0.5 });
-    g.audio.play('clank', { vol: r.big ? 0.9 : 0.6 }); g.audio.play(CLANG[r.id], { vol: r.big ? 0.8 : 0.45 }); if (this.prime && r.id === this.main) this.repaint(); if (!r.big) return;
+    g.audio.play('clank', { vol: r.big ? 0.9 : 0.6 }); g.audio.play(CLANG[r.id], { vol: r.big ? 0.8 : 0.45 }); if (this.prime && r.id === this.main) this.repaint(); if (r.id === 'engine' && !r.big) { fit(g,'smog'); if (g.fit) g.audio.play('engineStart'); } if (!r.big) return;
     fx.emit('star', this.center(r), 16, { speed: 3, up: 2.6, size: 0.2, spread: 0.6 }); g.audio.play('unlock', { vol: 0.75, delay: 0.12 });
   }
   /** 换样以后试一下新家伙 */
   tryOut(r) {
     const a = this.g.audio;
-    if (r.id === 'engine') { this.rev = r.lv >= 10 ? 1.5 : r.lv >= 5 ? 0.9 : 0; this.g.vanKick = 0.7; a.play('engineStart', { vol: 0.7 }); if (r.lv < 5) this.puff(6); }
+    if (r.id === 'engine') { fit(this.g,'smog'); this.rev = r.lv >= 10 ? 1.5 : r.lv >= 5 ? 0.9 : 0; this.g.vanKick = 0.7; a.play('engineStart', { vol: 0.7 }); if (r.lv < 5) this.puff(6); }
     else if (r.id === 'nitro') { this.burn = r.lv >= 3 ? 0.75 : 0; a.play('nitro', { vol: r.lv >= 3 ? 0.65 : 0.3 }); this.puff(5); }
     else if (r.id === 'cargo') a.play('horn', { vol: 0.55 }); else if (r.id === 'armor') { a.play('hit', { vol: 0.5 }); this.g.vanKick = 0.6; } else { a.play('screech', { vol: 0.3 }); this.puff(8); }
   }

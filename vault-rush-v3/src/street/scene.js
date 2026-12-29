@@ -2,6 +2,7 @@
 //   mode：title 标题 | opening 开场 | home 回街的演出 | free 自己逛 | depart 出发。page：free 时面板停在哪一页（收起来就是 null）
 // 街是常驻的：低画质以外离开时不拆，再进来只换变了的那几块。演出靠一份倒回去的副本（live），存档在进街那一刻就记好了，演到一半关网页也不差结果。
 // 手指、焦点节点在 street/hands.js；界面外壳是 street/ui/shell.js，七页在 street/ui/pages/，结算小票是 street/ui/result.js。main.js 只认 enter / update / exit / dispose / scene / camera / api。
+import { STD } from '../core/pad.js';
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { h } from '../core/util.js';
@@ -94,6 +95,11 @@ export class StreetScene {
   _runner() {
     const { state } = this, hud = () => this.hud; return new Runner({
       scene: this.street, camera: this.lens, cam: this.cam, town: this.town, light: this.light, folk: this.folk, talk: this.talk, van: this.town.van, audio: this.audio, fx: this.fx, live: this.live, save: () => state.d,
+      quick: this.engine.shakeScale ? (x) => {
+        const tap = e => { if (x.cut() || e.repeat || this.ui.stack.length) return; e.preventDefault(); e.stopImmediatePropagation(); this.runner.skip(); };
+        x.bit = true; addEventListener('keydown',tap,true); addEventListener('pointerdown',tap,true);
+        x.unhook = () => { removeEventListener('keydown',tap,true); removeEventListener('pointerdown',tap,true); x.bit = false; };
+      } : null,
       shown: (item) => { if (state.d === this.mine && shown(state, item)) state.touch(); }, // 半路换了存档：旧队列里的不许去划新存档的
       ui: {
         ready: () => {}, ticket: (snap) => this._ticket(snap), lamp: ({ owe }) => { this._unlock(); this._cashIn(); return hud().lamp(owe, SHOPS.noodle.price[0]).then((v) => { this._lock(); this.earned = true; hud().roll.set(state.d.cash); return v; }); }, lampDone: () => hud().lampOff(),
@@ -269,6 +275,7 @@ export class StreetScene {
   /** 黑到底的那一刻兑现：出发时从车库切回街上 */
   _dark() { this.veil?.remove(); const v = (this.veil = h('div.st-cut')); this.el.prepend(v); setTimeout(() => v.remove(), 420); return new Promise((ok) => setTimeout(ok, STILL() ? 0 : 130)); }
   update(dt, real = dt) {
+    if (this.runner.now?.x.bit && this.input.pad.hit(STD.A)) { this.runner.skip(); return; }
     // 小票和送猫回家有自己的暂停。其余演出先把跳过键交给弹窗，继续时还给原来那一段。
     if (this.input.btn('pause').pressed && (this.input.device === 'pad' || this.input.gone) && !this.game.switching && !this.runner.id?.startsWith('home:')) {
       const skip = focus.lock(false); this.update = () => {}; this.audio.duck(true);

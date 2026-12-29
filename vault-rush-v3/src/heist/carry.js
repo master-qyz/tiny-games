@@ -8,7 +8,7 @@ import { FEEL, HAZARD, SPILL } from '../data/tune.js';
 import { clamp, money } from '../core/util.js';
 import { SMALL, FRONT } from './items.js';
 import { lower, slotsOf } from './take.js';
-import { spill } from './spill.js';
+import { canSpill, impact, spill } from './spill.js';
 import { Toss } from './toss.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _tc = new THREE.Color();
@@ -241,10 +241,11 @@ export class Carry {
   /** 被抓：东西撒一地，保安没收一部分 */
   scatter(g) {
     const S = this.S, P = S.player, R = S.rng, h = P.held, out = []; let lost = 0; this.toss.cancel(); this.asked = 0;
-    // 普通银行的保安扑中，只撞掉几件。推着的车先松手，别把背包也全倒出来。
-    if (S.run.place.kind === 'bank' && g.kind !== 'dog') {
+    // 银行的扑抓照旧。特殊地点迎面撞人也算冲撞，站着被搜身或被追上仍走当地的没收规则。
+    const dx=P.pos.x-g.x, dz=P.pos.z-g.z, face=-(P.vx*dx+P.vz*dz)/(Math.hypot(dx,dz)||1);
+    if (g.kind !== 'dog' && canSpill(S.run.place) && (S.run.place.kind==='bank' || impact(P,face,Math.hypot(P.vx,P.vz),false))) {
       if (h?.scatter) h.scatter(g); else if (h?.release) h.release('grab');
-      spill(this, P.pos.x - g.x, P.pos.z - g.z, 1); return;
+      spill(this, dx, dz, 1); return;
     }
     if (h) {
       if (h.scatter) h.scatter(g); else if (h.release) h.release('grab');
@@ -310,7 +311,9 @@ export class Carry {
         }
       }
       if (!SMALL.has(l.type)) continue; S.take.lock(l.item); if (!P.canStow(l.item)) continue;
-      S.items.remove(l, true); P.stow(l.item); S.take.got(l.item); S.items.launch(l.h, _a.set(l.x, l.y, l.z), (o) => P.back(o), { dur: 0.24, arc: 0.5, s1: 0.65, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
+      // 特殊地点捡回散货，按物件号定翻转方向。多捡一次不能把后面的随机数都挤掉一位。
+      const spinSign = l.spill && S.run.place.kind === 'special' ? (l.item.id & 1 ? 1 : -1) : null;
+      S.items.remove(l, true); P.stow(l.item); S.take.got(l.item); S.items.launch(l.h, _a.set(l.x, l.y, l.z), (o) => P.back(o), { dur: 0.24, arc: 0.5, s1: 0.65, spinSign, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
       S.audio.play(l.type === 'cash' ? 'cash' : 'pickup', { vol: 0.6 });
     }
   }

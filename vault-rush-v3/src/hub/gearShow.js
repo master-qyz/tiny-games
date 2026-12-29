@@ -1,3 +1,4 @@
+import { fit } from './fitting.js';
 // 车库里主角的换装演出：装备页上主角站在展台上慢慢转；买下装备时转到换新的那一面，零件一件件飞上身、砸稳、发亮，
 // 再试一试新家伙。换样子时动静更大，换称号时全身重新穿一遍。由 garage.js 调用。
 import * as THREE from 'three';
@@ -135,7 +136,7 @@ export class GearShow {
     else if (this.hold > 0) { this.hold -= dt; this.turn += wrapAngle(this.want - this.turn) * (1 - Math.exp(-9 * dt)); if (this.hold <= 0 && this.zoom) { this.zoom = null; this.aim(false, 3.2); } }
     else this.turn += dt * (0.47 - 0.31 * Math.cos(this.turn));
     this.home.yaw = YAW + this.turn; if (this.spin > 0) W.root.rotation.y = this.home.yaw;
-    if (this.try && (this.try.at -= dt) <= 0) { W.do(this.try.act, this.try.secs); this.try = null; } else if (this.try) W.actT = 0;
+    if (this.try && (this.try.at -= dt) <= 0) { if (this.last === 'backpack') fit(this.g,'bag'); W.do(this.try.act, this.try.secs); this.try = null; } else if (this.try) W.actT = 0;
     if (this.newsT && (this.newsT -= dt) <= 0) this.title();
   }
 }

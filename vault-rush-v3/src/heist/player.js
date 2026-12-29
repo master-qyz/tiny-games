@@ -10,6 +10,7 @@ import { clamp, damp, dampAngle, wrapAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
 import { gearLevels } from '../data/stages.js';
 import { bagOf } from './take.js';
+import { canSpill } from './spill.js';
 import { Bump } from './bump.js';
 
 const _p = new THREE.Vector3();
@@ -132,7 +133,7 @@ export class Player {
     const hit = S.grid.resolve(this.pos, R) > 0; let vn = 0;
     if (hit) {
       const nx = S.grid.nx, nz = S.grid.nz; vn = this.vx * nx + this.vz * nz;
-      if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; if (vn < -2.6 && this.held?.kind === 'art' && S.run.place.kind !== 'bank') S.carry.bump(-vn); }
+      if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; if (vn < -2.6 && this.held?.kind === 'art' && !canSpill(S.run.place)) S.carry.bump(-vn); }
     }
     B.touch(dt, hit, -vn, v0, mx, mz, mag, sp);
     this.pos.y = 0;
@@ -157,7 +158,7 @@ export class Player {
     const g = this.actionT > 0 && !this.busy && !this.grab && this.grip, r = this.ch.root.rotation;
     r.y = g ? dampAngle(r.y, Math.atan2(g.x - this.pos.x, g.z - this.pos.z), NOOK_POSE.grip.turn, dt) : this.yaw;
     const X = this.bump.look(dt, carry), lean = clamp((this.ax * Math.sin(this.yaw) + this.az * Math.cos(this.yaw)) * 0.006, -0.16, 0.2);
-    this.ch.animate(dt, { grabbed: !!this.grab, bump: this.bump, scored: this.bagPop > 0, gaze: g ? Math.sin(Math.atan2(g.x - this.pos.x, g.z - this.pos.z) - r.y) : 0, reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt);
+    this.ch.animate(dt, { face: this.bump.flinch.face, grabbed: !!this.grab, bump: this.bump, scored: this.bagPop > 0, gaze: g ? Math.sin(Math.atan2(g.x - this.pos.x, g.z - this.pos.z) - r.y) : 0, reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt); this.bump.flinch.pose();
     const blink = this.inv > 0 && !this.grab && Math.sin(this.S.t * 34) > 0.2; this.ch.root.visible = !this.hidden && !blink;
   }
 

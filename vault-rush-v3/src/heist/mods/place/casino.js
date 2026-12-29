@@ -168,7 +168,7 @@ export default class Casino {
     }
     return false;
   }
-  landed(l) { if (l.type !== 'token') return; this.coins.adopt(l); this.S.items.remove(l); }
+  landed(l) { if (l.spill || l.type !== 'token') return; this.coins.adopt(l); this.S.items.remove(l); }
 
   // ---------------------------------------------------------------- 铃和钟
   /** 中了一次：响铃前保安早到几秒；响铃后多来一个保安，一晚最多五个 */

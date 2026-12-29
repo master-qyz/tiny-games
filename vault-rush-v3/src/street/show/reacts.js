@@ -1,5 +1,6 @@
 // 街坊把你上一单演一遍：谁也不说话，全靠比划。默认导出 reacts(home) → 一段（最多两件，一件三五秒，点一下全跳过）。
 // 哪一单演哪件由 game/street.js 的 REACTS 定（home.reacts = 'fell' 'dive' …）。人都是街上现成的：离得近的几个跑过来，演完自己走回去；道具演完就收。
+import { chosen, emptyPockets } from './tricks.js';
 import * as THREE from 'three';
 import { clamp, easeOutCubic, lerp } from '../../core/util.js';
 import { box, cachedMesh, cyl, deform, lathe, soft, sphere, torus } from '../../art/kit.js';
@@ -101,6 +102,11 @@ const ACT = {
   },
   /** 空手回来：王婶端一碗面，搁在车边的小凳上，招招手 */
   async empty(x, S) {
+    const me=x.folk.find('player'), pair=hands(x,2,FIXED.van.at,['wang','sun','chen']);
+    if(me && pair.length && chosen(x,'moth')) {
+      const c=ground(x.save()); S.use([me,...pair]); x.folk.near([me.id,...pair.map(p=>p.id)]); clear(x,S,c);
+      return emptyPockets(x,S,c,me,pair[0],pair[1],YAW);
+    }
     const [p] = S.use(hands(x, 1, FIXED.van.at, ['wang', 'sun', 'chen'])), [vx, vz, vy] = FIXED.van.at; if (!p) return; const f = (d, s) => [vx + sin(vy) * d + cos(vy) * s, vz + cos(vy) * d - sin(vy) * s], seat = S.add(perch()), b = S.add(noodles()), [sx, sz] = f(2.8, -1.75), [hx, hz] = f(1.6, -1.75), yaw = .3; seat.position.set(hx, 0, hz); b.visible = false; clear(x, S, [hx, hz], yaw, 2.4);
     x.cam?.to({ yaw, pitch: .18, fov: 30, look: [hx + .3, .95, hz], w: 4.6, h: 3, tall: { fov: 40, w: 3.4, h: 4 } }, .5); x.folk.near([p.id]); x.folk.place(p, ...f(5.2, -3.1), vy + PI); p.carry(noodles(), { up: .02, out: .1 }); await x.on(p.walk([sx, sz], { speed: 2.6, act: 'hold', yaw: Math.atan2(hx - sx, hz - sz) }), 1.4);
     p.carry(null); p.act('give', .7); b.visible = true; await x.tween(.35, (k) => b.position.set(lerp(sx, hx, .3 + k * .7), .46 + (1 - k) * .55 + sin(k * PI) * .15, lerp(sz, hz, .3 + k * .7)), easeOutCubic); x.audio?.play('drop', { vol: .35, rate: 1.4 }); x.fx?.emit('smoke', { x: hx, y: .75, z: hz }, 5, { speed: .2, up: .8, size: .3, alpha: .5 }); await x.wait(.25); p.face(p.x + sin(yaw) * 5, p.z + cos(yaw) * 5); p.act('wave', 1.2); await x.wait(1.3);
@@ -110,7 +116,7 @@ export const SECS = { fell: 5.6, dive: 5.5, swish: 5.1, downs: 4.4, quiet: 4.2, 
 
 export default function reacts(home) {
   const list = (home?.reacts || []).filter((k) => ACT[k]).slice(0, 2); if (!list.length) return null; let props = [], used = new Set();
-  const clean = (x, soft) => { for (const o of props.splice(0)) o.removeFromParent(); if (used.size) x.folk.settle([...used], soft); used.clear(); };
+  const clean = (x, soft) => { x.unhook?.(); for (const o of props.splice(0)) o.removeFromParent(); if (used.size) x.folk.settle([...used], soft); used.clear(); };
   return {
     id: 'reacts', pri: 30, secs: list.reduce((a, k) => a + SECS[k], 0), items: [],
     async run(x) { const S = { add: (o, c) => { o.traverse?.((q) => { q.castShadow = true; }); let g = o; if (c) { g = new THREE.Group(); g.position.set(c[0], 0, c[1]); g.rotation.y = YAW; g.add(o); } props.push(g); x.scene.add(g); return o; }, has: (id) => used.has(id), use: (who) => { for (const p of who) used.add(p.id); return who; } }; for (const k of list) { await ACT[k](x, S); if (k !== list.at(-1)) clean(x, true); } },

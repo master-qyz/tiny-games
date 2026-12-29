@@ -62,6 +62,6 @@ export const BUMPTRIM = { crates: [0, 0, 0, .1], board: [0, 0, 0, .1] };
 // 撞掉的货：按满速冲刺的正面分量判定，抱着重物时用负重后的速度。背包同时限制件数和占格，few 件起至少掉一件。
 export const SPILL = {
   front: .78, hard: .76, first: .93, heavy: .86, shove: 1.08, gap: 4, easyGap: 8, share: .15, few: 3, max: 4, strap: .65,
-  step: .38, reach: 1.23, near: 1.04, far: 1.74, fan: .64, spread: .46, turns: 16, margin: .32, door: 1.42,
+  pile: .76, bin: 1.08, step: .38, reach: 1.23, near: 1.04, far: 1.74, fan: .64, spread: .46, turns: 16, margin: .32, door: 1.42,
   fly: .56, stagger: .035, hop: .2, lift: 1.34, arc: 1.36, bounce: .13, roll: .34, coins: 4, big: .8, wiggle: .36, wave: 26, tilt: .4, catch: .64, word: .77,
 };

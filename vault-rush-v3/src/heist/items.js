@@ -57,8 +57,8 @@ export class Items {
 
   // ---------- 飞行 ----------
   /** from: Vector3；to: Vector3 | (out)=>void（目标可移动）；done(h) 决定去留 */
-  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false } = {}) {
-    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (this.S.rng() < 0.5 ? -1 : 1), s0, s1, yaw, t: -delay, done, ease, mouth, out });
+  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, spinSign = null, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false } = {}) {
+    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (spinSign ?? (this.S.rng() < 0.5 ? -1 : 1)), s0, s1, yaw, t: -delay, done, ease, mouth, out });
     if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
   }
 

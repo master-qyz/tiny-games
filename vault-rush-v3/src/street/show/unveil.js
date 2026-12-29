@@ -1,5 +1,7 @@
 // 揭幕：布往下掉、竹竿散开、新样子压着弹起来、灯一盏盏亮、店主说一句、这一级自己的那一下。也管“把队列里的一条记到街上”。
 // 默认导出 unveil(item) → 一段演出；unveilAll(items) 几处一起落布；lightUp(item) 第一单回来点亮面馆；advance(live, item, save) 记账
+import { GAG } from '../../data/tune/gags.js';
+import { chosen, snip } from './tricks.js';
 import * as THREE from 'three';
 import { clamp, easeOutCubic, makeRng } from '../../core/util.js';
 import { PLAZA, SHOPS } from '../../data/street.js';
@@ -94,17 +96,18 @@ function shop(item, pri) {
     async run(x) {
       const ready = prepare(x, item).then(() => true), site = item.from < 2 || to < 3, w = at.w * (item.from ? .56 : 1.02), h = Math.min(at.h - .4, 6.8); x.cam?.to(shotOf(id), .5); // 三级没有脚手架：现拉一块布上去再掉
       const root = (S.root = new THREE.Group()), [rx, rz] = shopPoint(id, item.from && site ? at.w * .24 : 0, 0); root.position.set(rx, 0, rz); root.rotation.y = at.at[2]; const cloth = (S.cloth = new Cloth(w, h)); cloth.mesh.position.z = 1.28; if (!site) cloth.set(0, 0, .001); root.add(cloth.mesh); x.scene.add(root);
-      const p = call(x, id, 'rope'); p?.act('rope'); x.folk.near([who]); if (!site) await x.tween(.4, (k) => cloth.set(0, 0, Math.max(.001, k))); await x.at(.5); x.audio?.play('drumroll', { vol: x.live.street.snap?.busted ? .4 : 1 }); await x.tween(.4, (k) => cloth.set(0, Math.sin(k * 3.14 * 1.5) * .8 + k * .3));
+      const p = call(x, id, 'rope'), ribbon = p && chosen(x,'snip'); p?.act('rope'); x.folk.near([who]); if (!site) await x.tween(.4, (k) => cloth.set(0, 0, Math.max(.001, k))); await x.at(.5); x.audio?.play('drumroll', { vol: x.live.street.snap?.busted ? .4 : 1 }); await x.tween(.4, (k) => cloth.set(0, Math.sin(k * 3.14 * 1.5) * .8 + k * .3));
       if (!(await x.on(ready, .02))) { for (let i = 0; i < 6 && !x.town.pending.has(id); i++) await x.tween(.25, (k) => cloth.set(0, .4 + Math.sin(k * 6.28) * .5)); } // 新样子还没搭好：再抖几下布
       p?.act('yank', .5); x.audio?.play('clothpull'); x.audio?.play('polesfall', { delay: .12 }); advance(x.live, item, x.save()); x.light?.setLit(id, 0); put(x, id); const ch = x.town.chunks.get(id); x.town.pop(ch, .45); const poles = (S.poles = new Poles(site ? 11 : 4, w, 1.1)); root.add(poles.mesh); x.audio?.play('popup', { delay: .1 });
       for (const s of [-.35, 0, .35]) { const [a, b] = shopPoint(id, at.w * s, 1.5); x.fx?.emit('dust', { x: a, y: .3, z: b }, 7, { speed: 2.4, up: 1.2, size: .7 }); } const [cx, cz] = shopPoint(id, 0, 1.2); x.fx?.emit('confetti', { x: cx, y: at.h * .8, z: cz }, 60, { speed: 4, up: 3.4, spread: 2 }); x.folk.wield(who); S.t0 = x.t;
-      const T = x.t; x.tween(1.35, (k) => poles.set(k * 1.35), null); x.tween(.45, (k) => cloth.set(k), null).then(() => x.tween(.6, (k) => { cloth.mesh.scale.set(1, 1 - k * .96, 1 - k * .4); cloth.mesh.visible = k < 1; })).catch(() => {}); await x.at(T + .3); await lamps(x, id);
-      const q = TRICK[id]?.[to] || {}; await x.at(T + .9); x.audio?.play(q.sfx || 'popup'); p?.act(q.act || 'cheer', 1.3); if (q.move) { S.nudge = new Nudge(x, id, q.move); x.tween(.8, (k) => S.nudge.set(k), null).then(() => S.nudge.back(), () => {}); } if (q.help) { const r = x.folk.find(q.help); if (r) { x.folk.place(r, ...shopPoint(id, -at.w * .1, 1.2), at.at[2] + Math.PI); r.act('kick', .7); } }
+      const T = x.t; x.tween(1.35, (k) => poles.set(k * 1.35), null); x.tween(.45, (k) => cloth.set(k), null).then(() => x.tween(.6, (k) => { cloth.mesh.scale.set(1, 1 - k * .96, 1 - k * .4); cloth.mesh.visible = k < 1; })).catch(() => {}); if (ribbon) x.at(T + GAG.street.scissors).then(() => { if (!x.cut()) snip(x,root,id,p); }, () => {});
+      await x.at(T + .3); await lamps(x, id);
+      const q = ribbon ? {} : TRICK[id]?.[to] || {}; await x.at(T + .9); x.audio?.play(q.sfx || 'popup'); if (!ribbon) p?.act(q.act || 'cheer', 1.3); if (q.move) { S.nudge = new Nudge(x, id, q.move); x.tween(.8, (k) => S.nudge.set(k), null).then(() => S.nudge.back(), () => {}); } if (q.help) { const r = x.folk.find(q.help); if (r) { x.folk.place(r, ...shopPoint(id, -at.w * .1, 1.2), at.at[2] + Math.PI); r.act('kick', .7); } }
       if (q.puff) x.fx?.emit('smoke', { x: shopPoint(id, .5, .8)[0], y: 1.8, z: shopPoint(id, .5, .8)[1] }, 10 * q.puff, { speed: .8, up: 2.2, color: '#fff6ea', size: .8 }); if (q.conf) x.fx?.emit('confetti', { x: cx, y: at.h, z: cz }, 90, { speed: 3, up: 8, spread: .4 });
-      if (q.say && x.folk.find('parrot')) x.talk?.line(q.say, null, 1.4); else x.talk?.line('lv' + to, who, 1.6); x.folk.crowd('clap', { where: [cx, cz], radius: 9, secs: 1.5, but: [who, 'raccoon'] }); x.audio?.play('clap', { vol: .7 });
-      await x.at(T + 1.9); x.ui?.fly?.({ shop: id, lv: to }, new THREE.Vector3(cx, 1.6, cz)); await x.at(T + 2.55);
+      if (!ribbon) { if (q.say && x.folk.find('parrot')) x.talk?.line(q.say, null, 1.4); else x.talk?.line('lv' + to, who, 1.6); } x.folk.crowd('clap', { where: [cx, cz], radius: 9, secs: 1.5, but: [who, 'raccoon'] }); x.audio?.play('clap', { vol: .7 });
+      await x.at(T + (ribbon ? GAG.street.scissors + GAG.secs.snip : 1.9)); x.ui?.fly?.({ shop: id, lv: to }, new THREE.Vector3(cx, 1.6, cz)); await x.at(T + 2.55);
     },
-    settle(x) { S.nudge?.back(); S.cloth?.dispose(); S.poles?.dispose(); S.root?.removeFromParent(); S = {}; advance(x.live, item, x.save()); put(x, id); const c = x.town.chunks.get(id); c?.group.scale.setScalar(1); x.light?.setLit(id, null); if (!x.folk.find(who)) call(x, id); const e = cast(x.live).find((q) => q.id === who), p = x.folk.find(who); if (e && p) p.assign(e); x.folk.settle([who, 'raccoon'], !x.skipped); },
+    settle(x) { x.unhook?.(); S.nudge?.back(); S.cloth?.dispose(); S.poles?.dispose(); S.root?.removeFromParent(); S = {}; advance(x.live, item, x.save()); put(x, id); const c = x.town.chunks.get(id); c?.group.scale.setScalar(1); x.light?.setLit(id, null); if (!x.folk.find(who)) call(x, id); const e = cast(x.live).find((q) => q.id === who), p = x.folk.find(who); if (e && p) p.assign(e); x.folk.settle([who, 'raccoon'], !x.skipped); },
     calm(x) { x.talk?.line('lv' + to, who, 1.2); x.audio?.play('popup'); },
   };
 }
