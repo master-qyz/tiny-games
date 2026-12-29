@@ -13,6 +13,7 @@ import { applyElement } from './react';
 import { castOps } from './ops';
 import { push } from './motion';
 import { summonDied } from './summon';
+import { clearForms } from './stance';
 
 export function makeCtx(c: Unit | null, el: Element, o: Partial<CastCtx> = {}): CastCtx {
   const rot = o.rot ?? c?.rot ?? 0, x = o.ox ?? c?.x ?? 0, y = o.oy ?? c?.y ?? 0, z = o.oz ?? c?.z ?? 0;
@@ -61,19 +62,19 @@ const works = (p: Proc) => { let k = WORKS.get(p); if (k === undefined) WORKS.se
  */
 export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit, stroke = false, tool = false) {
   if (!u0 || ctx?.follow || (ctx && ctx.depth >= MAX_DEPTH)) return; const u = master(w, u0); if (u.hp <= 0 || u.dead) return;
-  const run = (list: CastCtx['procs'] | undefined, passive: boolean) => {
+  const run = (list: CastCtx['procs'] | undefined, passive: boolean, bond?: CastCtx['bond']) => {
     if (list) for (const p of list) {
       if (p.on !== ev || (stroke && !p.stroke) || (tool && !works(p)) || ctx?.chain?.includes(p)) continue;
       const icd = uc(u).icd, last = icd.get(p) ?? -99; if (w.time - last < (p.icd ?? (ev === 'hit' || ev === 'crit' ? 0.2 : 0))) continue;
       const ch = (p.chance ?? 1) * (ctx && ctx.depth > 0 ? 0.6 ** ctx.depth : 1); if (ch < 1 && !w.rng.chance(ch)) continue; icd.set(p, w.time);
       const comp = (u as PlayerEnt | RaiderEnt).compiled, b = ctx && !passive ? ctx : makeCtx(u, ctx?.element ?? comp?.basic.element ?? u.element ?? 'wood', { world: ctx?.world, ax: ctx?.ax, ay: ctx?.ay, az: ctx?.az, rot: ctx?.rot, prism: undefined, fac: ctx?.fac, idle: ctx?.idle, skillId: ctx?.skillId, species: ctx?.species });
-      const c: CastCtx = { ...b, key: 'proc', nested: true, ox: at.x, oy: at.y, oz: at.z, depth: (ctx?.depth ?? 0) + 1, chain: [...(ctx?.chain ?? []), p], target: tgt?.id ?? b.target };
+      const c: CastCtx = { ...b, bond, key: 'proc', nested: true, ox: at.x, oy: at.y, oz: at.z, depth: (ctx?.depth ?? 0) + 1, chain: [...(ctx?.chain ?? []), p], target: tgt?.id ?? b.target };
       if (tgt) { c.ax = tgt.x; c.ay = tgt.y; c.az = tgt.z; if (hyp(tgt.x - u.x, tgt.z - u.z) > 0.3) c.rot = Math.atan2(tgt.x - u.x, tgt.z - u.z); }
       castOps(w, u, p.ops, c);
     }
   };
   if (!tool) { run(ctx?.procs, false); run((u as PlayerEnt | RaiderEnt).compiled?.procs, true); }
-  for (const b of [...u.buffs]) if (b.procs) run(b.procs, true);
+  for (const b of [...u.buffs]) if (b.procs) { const a = uc(u).armor?.bond; run(b.procs, true, a?.owns(b) ? a : undefined); }
 }
 
 /** 伤害数字：同一 tick 内对同一目标的同元素伤害合并成一个数字 */
@@ -94,6 +95,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     if (g.length) { const part = n * 0.5 / g.length; for (const x of g) deal(w, x, Math.min(part, Math.max(0, x.hp - 1)), { el: o.el, src, echo: true }); n *= 0.5; }
   }
   const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
+  if (st.armor && n < full) st.armor.blocked = true;
   if (st.follow?.slot === 'armor' && n < full) st.follow.blocked = true;
   if (tgt.kind === 'beast' && tgt.ai.mercy > w.time) n = Math.min(n, Math.max(0, tgt.hp - 1));   // 契符正飞向它、或刚挣脱：留一口气，免得误杀
   if (n > 0 && src?.kind === 'player' && src.ultOn && o.ctx && !o.dot && !o.echo && isFoe(src, o.ctx, tgt) && !(tgt.kind === 'beast' && tgt.sp === 'dummy')) {
@@ -129,7 +131,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   return full;
 }
 function die(w: World, tgt: Unit, src: Unit | null, ctx?: CastCtx) {
-  if (tgt.kind === 'player') { uc(tgt).follow = undefined; uc(tgt).landing = undefined; }
+  if (tgt.kind === 'player') { clearForms(w, tgt); }
   tgt.hp = 0; const l = cs(w).deaths; if (tgt.kind !== 'summon') { l.push({ x: tgt.x, z: tgt.z, t: w.time, by: new Set() }); if (l.length > 60) l.shift(); }
   if (tgt.kind === 'summon') { summonDied(w, tgt as SummonEnt); return; }
   if (src && src !== tgt) {

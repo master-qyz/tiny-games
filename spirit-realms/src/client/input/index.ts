@@ -228,7 +228,7 @@ class Ctl implements Controller {
       if (!hostile(c, e)) continue; const d = Math.hypot(dx, dz) - unitR(c, e), mine = this.fought.has(e.id); if (d <= far) foes.push({ id: e.id, x: e.x, z: e.z, d: Math.max(0, d), hot: v.mood !== 'flee' && (v.mood === 'angry' || v.k === 'player' || v.k === 'summon' || (v.k === 'raider' && !v.name?.startsWith('游方幻灵师'))) || mine || A.lock === e, aimed: A.target === e && A.sure });
     }
     let pointed = A.hitId > 0 && A.hitDist < 40 ? A.hitId : 0; if (!pointed) { let bd = 0.7; for (const o of sites) { const d = Math.hypot(o.x - A.p.x, o.z - A.p.z); if (d < bd) { bd = d; pointed = o.id; } } }
-    return decide({ x: m.x, z: m.z, yaw: this.rig.yaw, rot: m.rot, pointed, foes, sites, item, kit: s.profile.value?.kit, reach: this.reach.r, till: item?.use === 'plant' ? this.soil() : undefined, cur: this.hud.act.value.id });
+    return decide({ x: m.x, z: m.z, yaw: this.rig.yaw, rot: m.rot, pointed, foes, sites: !item && s.vit.peek()?.follow?.long ? [] : sites, item, kit: s.profile.value?.kit, reach: this.reach.r, till: item?.use === 'plant' ? this.soil() : undefined, cur: this.hud.act.value.id });
   }
   /** 选着种子时脚前那片地翻不翻得动 */
   private soil() {
@@ -271,6 +271,9 @@ class Ctl implements Controller {
     const it = this.intent; [it.mx, it.mz] = act && !this.has(ROOTED) ? this.wish() : Z0; this.fearful(it); if (v) { if (v.st <= 0.5) this.tired = true; else if (v.st > 15) this.tired = false; }
     const moving = it.mx || it.mz, sprint = (this.shiftAt > 0 && performance.now() - this.shiftAt > 200) || this.touch.run; it.run = !!moving && sprint && !this.tired; it.jumpHeld = act && !this.has(FROZEN) && (this.jumpHeld || this.touchJump); it.mul = down ? 0 : v?.speed ?? 1; it.feather = !!v?.feather; it.breath = !this.tired; it.dead = down; const rd = it.ride = this.rideNow(); if (this.rising()) { it.mx = it.mz = 0; it.run = it.led = false; it.mul = 0; }
     this.faceT -= dt; const held = this.held(), throwing = this.throwing; it.face = throwing ? this.aimer.make(b.x, b.y, b.z).rot : this.faceT > 0 ? this.faceTo : undefined; if (down || this.has(FROZEN)) it.face = undefined; if (throwing) it.run = false;
+    const step = v?.forms?.wing;
+    it.stepOn = v?.forms && !!step;
+    it.airStep = step?.air && (step.form === 'wings' || step.form === 'boots');
     b.update(dt, it); if (b.curbed && !this.warned) { this.warned = true; c.ui.toast('到岛边了，再往外就是云海', 'info'); } if (v?.fell && !this.sunk) this.sunk = { y: b.y, p: this.rig.pitch }; else if (!v?.fell && this.sunk) { this.rig.pitch = this.sunk.p; this.sunk = null; } if (this.sunk) this.rig.pitch += (1 - this.rig.pitch) * (1 - Math.exp(-3 * dt)); if (b.landed > 9) { c.engine.shake(clamp((b.landed - 8) / 26, 0.05, 0.5)); this.rig.kick(-2); } if (b.jumped) c.audio.sfx('jump', b.x, b.y, b.z, 0.5); if (b.landed > 3) c.audio.sfx('land', b.x, b.y, b.z, clamp(b.landed / 16, 0.2, 1)); this.steps(dt, b);
     this.sync(); if (me) { me.anim = v?.fell ? 'fall' : down ? 'dead' : this.has(['sleep']) || s.vit.value?.rest ? 'sleep' : (s.realm.value?.extracting || v?.way) && b.speed < 0.3 ? 'work' : b.anim; me.speed = b.speed; me.x = s.me.x; me.y = s.me.y; me.z = s.me.z; me.rot = s.me.rot; }
     // 镜头与准星

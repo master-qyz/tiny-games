@@ -28,6 +28,7 @@ import { riseY } from './models/human/rise';
 
 type Prop = ReturnType<CreateProp>;
 interface Rec {
+  pulse?: number;
   /** 上次受击闪白的时刻 */ flashAt?: number; /** 正以光圈标出（任务所需） */ marked?: boolean; /** 该换远近档了，造型还在做 */ swap?: boolean;
   e: CEnt; sig: string; m: Model | null; human: HumanModel | null; prop: Prop | null; root: THREE.Object3D | null; s: AnimState; alpha: number; mats: [THREE.Mesh, THREE.Material | THREE.Material[]][] | null;
   shadow: boolean | null; acc: number; skip: number; lod: 0 | 1; born: number; dead: number; pop: number; dist: number; /** 让镜头：1=实 */ near: number; vis: boolean; hold: string | null; move: boolean; stop: boolean;
@@ -73,9 +74,10 @@ export function createEntityView(c: Ctx): EntityView {
   const radius = (r: Rec) => r.mount?.radius ?? r.m?.radius ?? (r.e.v.k === 'node' ? Math.max(0.35, getNode(r.e.v.def ?? '')?.radius ?? 0.5) * (r.e.v.scale ?? 1) : r.e.v.k === 'extract' || r.e.v.k === 'platform' ? r.e.v.r ?? 2 : 0.55), height = (r: Rec) => r.mount?.height ?? r.m?.height ?? r.prop?.height ?? 1;
 
   /** 护盾在，撑起它的那一位就不散；盾碎即收 */
-  const ward = (r: Rec) => { const on = (r.e.v.shield ?? 0) > 0 && !!r.e.v.gear; if (on === !!r.ward) return; if (on) { const t = store.now() - (r.lastAt ?? -9) < 2.5 ? r.last! : 'armor'; r.ward = t === 'weapon' || !r.e.v.gear?.[t] ? 'armor' : t; r.human!.hold(r.ward, true); } else { r.human!.hold(r.ward!, false); r.ward = undefined; } };
-  /** 出招：那一位凝出来，招式多长停多久；空手挥拳时拳套也是灵体；合体技四位一齐 */
-  const show = (r: Rec, key: string, dur: number, tool: boolean) => { const h = r.human!; if (isSlot(key)) { r.last = key; r.lastAt = store.now(); h.reveal(key, dur); } else if (key === 'combo') for (const q of ACTIVE_SLOTS) h.reveal(q, dur); else if (!tool) h.reveal('weapon', dur); };
+  const managed = (r: Rec) => r.e.id === store.you && !!store.vit.peek()?.forms;
+  const ward = (r: Rec) => { const on = (r.e.v.shield ?? 0) > 0 && !!r.e.v.gear; if (on === !!r.ward) return; if (on) { const t = store.now() - (r.lastAt ?? -9) < 2.5 ? r.last! : 'armor'; r.ward = t === 'weapon' || !r.e.v.gear?.[t] ? 'armor' : t; if (!managed(r) || r.ward === 'relic') r.human!.hold(r.ward, true); } else { r.human!.hold(r.ward!, false); r.ward = undefined; } };
+  /** 只有对应幻技和合体技会增强光刃，普攻沿用常驻档 */
+  const show = (r: Rec, key: string, dur: number) => { const h = r.human!; if (isSlot(key)) { r.last = key; r.lastAt = store.now(); h.reveal(key, dur); } else if (key === 'combo') for (const q of ACTIVE_SLOTS) h.reveal(q, dur); };
   // ── 事件 ──
   store.on('add', e => { const r: Rec = { e, sig: '', m: null, human: null, prop: null, root: null, s: { anim: 'idle', speed: 0, t: Math.random() * 7 }, alpha: 1, mats: null, shadow: null, acc: 0, skip: 0, lod: 0, born: store.now(), dead: 0, pop: 0, dist: 0, near: 1, vis: true, hold: null, move: false, stop: false }; recs.set(e.id, r); r.dist = Math.hypot(e.x - store.me.x, e.z - store.me.z); if (r.born - worldAt > 1.5 && r.dist < 45 && e.id !== store.you) r.pop = 0.001; if (e.v.k === 'beast' && r.dist > 42 && !e.v.boss) r.lod = 1; if (e.id === store.you) make(r); else queue.add(r); });
   store.on('upd', e => {
@@ -96,21 +98,22 @@ export function createEntityView(c: Ctx): EntityView {
       case 'ult': { const r = recs.get(e.src), at = e.at ?? 0; if (r?.human && e.sp) { r.rise = { ts: at, at, ahead: r.rise?.wait && r.s.rise ? Math.max(0, r.s.rise.t - at) : 0 }; r.s.cast = undefined; if (!r.s.rise) r.s.rise = { t: at, at }; } break; }
       case 'follow': {
         const r = recs.get(e.src); if (!r?.human || e.stage === 'impact') break;
-        r.human.reveal(e.slot, 0.5);
+        if (!e.form || e.action !== 'attack') r.human.reveal(e.slot, 0.5);
         if (r.s.cast?.tool || e.slot === 'relic' && e.action === 'dodge' && e.stage === 'strike') break;
         const jump = e.action === 'jump', start = e.stage === 'start', bow = e.hand === 'bow';
         const follow = jump && start && e.slot === 'weapon' ? 'lift'
           : e.action === 'dodge' ? e.slot === 'wing' ? 'dash' : 'retreat'
           : !bow && e.slot === 'weapon' ? 'chop' : !jump && e.slot === 'armor' ? 'sweep' : 'strike';
         const anim = jump ? start ? 'leap' : e.slot === 'relic' ? 'cast' : 'smash'
+          : e.form === 'wheel' && e.action === 'dodge' ? 'spin' : e.form === 'boots' || e.form === 'board' ? 'smash'
           : bow ? 'shoot' : e.slot === 'armor' ? 'spin' : e.hand === 'hammer' ? 'smash'
           : e.slot === 'wing' ? 'throw' : e.slot === 'weapon' ? 'slash' : 'thrust';
         r.s.cast = { anim, t: 0, dur: follow === 'lift' ? .65 : .48, follow };
         break;
       }
       case 'cast': { const r = recs.get(e.src); if (!r?.m || e.key === 'ult' && r.human) return; r.rise = undefined;   // 变身有自己的一套动作；收势时出招就让给新招
-        const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; const tool = e.name && getItem(e.name)?.tool ? e.name : undefined; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i, tool }; if (r.human) show(r, e.key, e.dur, !!tool); if (tool && r.human && r.hold !== tool) r.human.setHold(r.hold = tool); break; }
-      case 'op': { if (e.op !== 'buff' && e.op !== 'orbit') break; const r = recs.get(e.src), d = Number(e.p.dur) || 0; if (r?.human && r.last && r.last !== 'weapon' && d > 0.5 && store.now() - (r.lastAt ?? -9) < 2.5) r.human.reveal(r.last, d); break; }   // 增益、环绕：撑着它的那一位一直在
+        const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; const tool = e.name && getItem(e.name)?.tool ? e.name : undefined; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i, tool }; if (r.human) show(r, e.key, e.dur); if (tool && r.human && r.hold !== tool) r.human.setHold(r.hold = tool); break; }
+      case 'op': { if (e.op !== 'buff' && e.op !== 'orbit') break; const r = recs.get(e.src), d = Number(e.p.dur) || 0; if (r?.human && r.last && !(managed(r) && (r.last === 'wing' || r.last === 'armor')) && r.last !== 'weapon' && d > 0.5 && store.now() - (r.lastAt ?? -9) < 2.5) r.human.reveal(r.last, d); break; }   // 增益、环绕：撑着它的那一位一直在
       case 'morph': { const r = recs.get(e.src); if (e.sp && r?.human && isSlot(e.slot)) r.human.morphIn(e.slot, getSpecies(e.sp)?.element ?? 'light', e.grand); break; }
       case 'dmg': { if (e.heal || e.n <= 0) return; labels.touch(e.id); const r = recs.get(e.id); if (r?.m) { r.s.hurt = 1; const t = c.engine.time.value; if (Math.abs(t - (r.flashAt ?? -9)) > 0.45) { r.flashAt = t; r.m.flash?.(e.el ? ELEMENT_INFO[e.el].soft : '#ffffff', 0.14); } /* 连续挨打时隔开闪白，否则单位一直是白的看不清 */ } break; }
       case 'hitNode': { labels.touch(e.id, 4); recs.get(e.id)?.prop?.hit?.(e.el); break; }
@@ -151,16 +154,23 @@ export function createEntityView(c: Ctx): EntityView {
   let nearest: number[] = [];
   const unit = (r: Rec, dt: number, me: boolean) => {
     const e = r.e, m = r.m!, o = r.root!, v = e.v, s = r.s; o.position.set(e.x, e.y, e.z); if (r.mount) r.mount.place(e.x, e.y, e.z, e.rot, dt, slope(r)); else o.rotation.y = e.rot; if (v.k === 'player') ride(r, dt, me); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.32); const k = r.pop; o.scale.setScalar(k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * Math.cos(k * 5)); if (k >= 1) r.pop = 0; }
+    const forms = me && store.vit.peek()?.forms;
+    if (forms && r.human) {
+      r.human.hold('wing', !!forms.wing); r.human.hold('armor', !!forms.armor);
+      const pulse = forms.sustain && forms.armor && forms.armor.left < 1.6 ? Math.floor(forms.armor.left * 3) : undefined;
+      if (pulse !== undefined && pulse !== r.pulse) r.human.reveal('armor', .05);
+      r.pulse = pulse;
+    }
     const on = me ? c.ctl.dist > 0 && camP.distanceTo(tmp.set(e.x, e.y + height(r) * 0.8, e.z)) > 1 + (r.mount ? 0.8 : 0) && !store.vit.value?.buffs.some(b => b[0] === '遁地') : r.dist < 100 && visible(r); r.vis = on; if (o.visible !== on) o.visible = on; r.mount?.show(on); const mt = r.mount;
     r.human?.far?.(!me && (r.dist > 24 || low && avatarUse.on && v.k !== 'npc')); shade(r, !low && r.dist < 48); if (r.dist < 48 && on) { const w = store.info!, g = me || r.dist < 24 ? groundAt(w.terrain, w.cols, e.x, e.z, e.y + 0.1) : w.terrain.height(e.x, e.z); blobs.add(w.terrain, e.x, Math.max(g, w.terrain.water ?? -1e9), e.z, e.y + (s.rise ? riseY(s.rise.t, s.anim === 'swim') : 0), Math.max(0.42, radius(r) * 1.15), low ? 0.55 : 0.34); }
     // 动作状态：时间推进与更新频率分级（远处/画面外降频）
-    if (s.hurt) s.hurt = Math.max(0, s.hurt - dt * 3.5); if (s.cast && (s.cast.t += dt) > s.cast.dur) s.cast = undefined; r.acc += dt; const every = me ? 1 : !on ? 12 : r.dist > 62 ? 5 : r.dist > 34 ? 3 : r.dist > 20 && low ? 2 : 1; if ((frame + e.id) % every) { mt?.seat(o, e.x, e.y, e.z); return; } const d = r.acc; r.acc = 0; const froze = st(e, HARD); if (froze) { if (!r.stop) { r.stop = true; m.tint?.('#bfeaff', 0.55); } mt?.seat(o, e.x, e.y, e.z); return; } if (r.stop) { r.stop = false; m.tint?.(null, 0); }
+    if (s.hurt) s.hurt = Math.max(0, s.hurt - dt * 3.5); if (s.cast && (s.cast.t += dt) > s.cast.dur) s.cast = undefined; r.acc += dt; const every = me ? 1 : !on ? 12 : r.dist > 62 ? 5 : r.dist > 34 ? 3 : r.dist > 20 && low ? 2 : 1; if ((frame + e.id) % every) { mt?.seat(o, e.x, e.y, e.z); return; } const d = r.acc; r.acc = 0; const froze = st(e, HARD); if (froze) { if (!r.stop) { r.stop = true; m.tint?.('#bfeaff', 0.55); } mt?.seat(o, e.x, e.y, e.z); if (me) r.human?.alignOrbit?.(s); return; } if (r.stop) { r.stop = false; m.tint?.(null, 0); }
     if (r.rise || s.rise) rising(r, d); s.downed = !!v.downed && r.dead <= 0; s.anim = r.dead > 0 || (v.maxHp && e.hpr <= 0 && v.k !== 'npc' && !v.downed) ? 'dead' : st(e, ['sleep']) || (v.k === 'beast' && v.mood === 'sleep' && e.speed < 0.3) ? 'sleep' : e.anim; s.speed = e.speed; s.t += d; s.airborne = s.anim === 'jump' || s.anim === 'fall' || s.anim === 'glide' || s.anim === 'fly';
     if (me) s.pitch = c.ctl.pitch; if (v.k === 'npc' || (v.k === 'player' && !me)) { const dx = store.me.x - e.x, dz = store.me.z - e.z, dd = dx * dx + dz * dz; let a = Math.atan2(dx, dz) - e.rot; a = Math.atan2(Math.sin(a), Math.cos(a)); s.look = dd < 36 && Math.abs(a) < 1.5 ? a : 0; }
     if (r.human && v.k === 'player') {
       const mode = c.settings.orbit.peek(), hud = c.ctl.hud, action = hud?.mode.peek();
       const work = action === 'build' || action === 'demolish' || c.ctl.working || hud?.hold.peek() > 0;
-      s.orbit = { camera: c.engine.camera, cursor: c.ctl.hud?.cursor.peek(), mode: st(e, ['stealth']) ? 'off' : me ? mode : orbitLimit(mode, nearest, e.id, Math.hypot(e.x - store.me.x, e.y - store.me.y, e.z - store.me.z)),
+      s.orbit = { local: me, camera: c.engine.camera, cursor: c.ctl.hud?.cursor.peek(), mode: st(e, ['stealth']) ? 'off' : me ? mode : orbitLimit(mode, nearest, e.id, Math.hypot(e.x - store.me.x, e.y - store.me.y, e.z - store.me.z)),
         quiet: me && (!!c.ui.current || work), cd: me ? store.vit.peek()?.cd : undefined };
     }
     if (mt) { mt.step(d, s); s.ride = mt.pose; } m.update(d, s); mt?.seat(o, e.x, e.y, e.z);

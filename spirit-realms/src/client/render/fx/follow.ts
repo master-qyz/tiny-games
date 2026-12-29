@@ -170,6 +170,56 @@ function pursuit(b: FollowBatch, p: Point, e: Event, hand: Pt, q: number) {
   });
   star(b, v, .48);
 }
+function rim(b: FollowBatch, at: Point, r: number, q: number, tilt: number) {
+  const point = (a: number, d: number) => at(d * cos(a), d * sin(a) * tilt, d * sin(a) * (1 - tilt));
+  for (const k of [1, .7]) b.strip(48, t => [point(t * TAU, r * k), point(t * TAU, r * (k - .11))], .95, k < 1);
+  for (let i = 0; i < 8; i++) {
+    const t = i * PI / 4 + q * 9;
+    b.line(point(t, r * .7), point(t + .35, r * 1.19), .16, 0);
+  }
+}
+function deck(b: FollowBatch, p: Point, size: number, tilt: number) {
+  const at = (x: number, z: number) => p(x * size, size * (z * tilt + .15 * z ** 4), z * size);
+  b.strip(10, u => {
+    const z = 2 * u - 1, w = .36 * (1 - z ** 8);
+    return [at(w, z), at(-w, z)];
+  });
+  for (const s of [-1, 1]) {
+    b.line(at(0, s), at(0, 0), .05, .13, 1, true);
+    b.line(at(.3, s * .24), at(0, s * .56), .09, .09, 1, true);
+    b.line(at(-.3, s * .24), at(0, s * .56), .09, .09, 1, true);
+  }
+}
+function stepStrike(b: FollowBatch, p: Point, e: Event, hand: Pt, q: number) {
+  if (e.form === 'wings') {
+    for (const s of [-1, 1]) {
+      const feather = (t: number, u: number, w: number) => {
+        const v = sin(PI * t), a = PI * (u - .5);
+        return p(s * (.48 + 1.48 * v + 1.27 * sin(a) - w), 1.42 + sin(a) * 1.48 + cos(a) + e.dy * t + w, e.reach * t - u * .9);
+      };
+      b.strip(30, u => [feather(q, u, 0), feather(q, u, .54 * sin(u * PI))]);
+      for (const j of [.2, .36, .52, .68]) b.line(feather(q, j, .2), feather(q, j + .31, .76), .19, 0, 1, j === .36);
+      b.strip(18, t => [feather(t * q, .45, 0), feather(t * q, .45, t * .24)], .88, true);
+    }
+  } else if (e.form === 'wheel') {
+    const path = (u: number, h: number) => mix(p(1.75 * sin(TAU * u), 1.65 + sin(PI * u) * e.dy + h, e.reach * (1 - Math.abs(2 * u - 1))), hand, u ** 6);
+    b.strip(36, t => [path(t * q, t * .34), path(t * q, -t * .34)]);
+    rim(b, frame(...path(q, 0), e.rot + .38), 1.58, q, .91);
+  } else if (e.form === 'board') {
+    const h = 4 * (1 - sat(q * 1.9)) ** 2;
+    deck(b, frame(...p(0, h + .64, 0), e.rot + 1.07), 2.54, .29);
+    for (const s of [-1, 0, 1]) b.line(p(s * 1.55, h + .52, 0), p(s * 1.55, h + 5, 0), .33, 0, .85, !s);
+    if (q > .3) burst(b, p, q - .3, 5);
+  } else {
+    const at = frame(...p(0, .12, 2.2), e.rot);
+    rim(b, at, 3 * out(q * 2), q, .12); burst(b, at, q, 4);
+    for (const s of [-1, 1]) {
+      const foot = (u: number, w: number) => at(s * (.48 + u * 1.15 + w), u * 3.64, -u * .84);
+      b.strip(4, u => [foot(u, .43), foot(u, u ? -.43 : -1)]);
+      b.line(foot(.04, 0), foot(.86, 0), .25, .03, .98, true);
+    }
+  }
+}
 function missiles(b: FollowBatch, p: Point, e: Event, q: number) {
   const wing = e.slot === 'wing', count = wing ? 1 : 3, f = min(1, q * .48 / e.dur), d = e.reach * f;
   // 顺着视线射时，近端的弓臂与箭羽撑开轮廓，远端仍收在弹道上。
@@ -227,13 +277,27 @@ export function follow(k: Kit, e: Event) {
     b.alpha = min(1, q * 12, (1 - q) * 4); b.color.copy(c);
     if (wing) {
       if (jump) {
-        wings(b, at, q, max(1, u.y - y)); burst(b, p, q, 3.4);
+        if (e.form === 'boots') {
+          for (const s of [-1, 1]) {
+            b.line(p(s * .85, -.1, 0), at(s * .22, .18, 0), .08, .46);
+            for (let i = 0; i < 3; i++) b.line(at(s * .2, .14, 0), at(s * (1.94 - .29 * i), 1.12 - i * .59, -.48), .23, .01, 1, i === 1);
+          }
+        } else if (e.form === 'board') deck(b, frame(...at(0, .01, 0), rot + .76), 1.72, .47);
+        else if (e.form === 'wheel') rim(b, start ? frame(...at(0, .36, 0), rot) : p, start ? 1.46 : reach * out(q), q, start ? .47 : .1);
+        else wings(b, at, q, max(1, u.y - y));
+        burst(b, p, q, 3.4);
       } else if (dodge) {
         const end = at(0, .77, 0), begin = p(0, .77, 0);
         b.line(begin, end, .17, .32);
         for (const s of [-1, 1]) b.line(p(s * .85, .1, 0), at(s * .4, .15, 0), .06, .21, .94, true);
-        for (let i = 1; i <= 3; i++) b.image(m, mix(p(0, 0, 0), at(0, 0, 0), i / 4), 0, 1, .25 + .18 * i, true);
-      } else if (hand === 'bow') missiles(b, p, e, q);
+        if (e.form === 'wheel') rim(b, frame(...at(0, .78, 0), rot + 2 * q), 2.1, q, .44);
+        else if (e.form === 'board') {
+          deck(b, at, 1.9, .14);
+          for (const s of [-1, 1]) b.strip(16, t => [mix(p(s * 1.5, .2, 0), at(s * .56, .1, 0), t), mix(p(s * 1.7, .2, 0), at(s * .76, .1, 0), t)]);
+        } else if (e.form === 'wings') wings(b, at, q, 0);
+        else for (let i = 1; i <= 3; i++) b.image(m, mix(p(0, 0, 0), at(0, 0, 0), i / 4), 0, 1, .25 + .18 * i, true);
+      } else if (e.form) stepStrike(b, p, e, m.anchors.handR.getWorldPosition(bone).toArray(), q);
+      else if (hand === 'bow') missiles(b, p, e, q);
       else if (hand === 'hammer') hammerWave(b, p, ground, q, reach);
       else pursuit(b, p, e, m.anchors.handR.getWorldPosition(bone).toArray(), q);
     } else if (armor) {
@@ -289,4 +353,36 @@ export function follow(k: Kit, e: Event) {
       }
     }
   });
+}
+
+/** 收拢的背翼、背板与轮从正后方容易只剩侧棱，沿遁形勾一圈薄光。 */
+export function drawForm(k: Kit) {
+  const s = k.ctx.store, state = s.vit.peek()?.forms;
+  if (!state?.wing && !state?.armor) return;
+  const u = k.ent(s.you), gear = u?.v.gear;
+  if (!u || !gear || u.v.ult || u.v.downed || u.anim === 'swim' || u.anim === 'dead' || u.anim === 'sleep') return;
+  const b = k.follow ??= new FollowBatch(k.root, k.cam), at = frame(u.x, u.y, u.z, u.rot);
+  const t = k.time, breath = sin(4 * t), dim = k.focus > t ? .28 : 1;
+  if (state.armor && state.sustain && gear.armor) {
+    const left = state.armor.left;
+    b.color.copy(beamColor(soulPal(gear.armor).beam));
+    b.alpha = dim * (left < 1.6 ? .54 + .39 * cos(20 * t) : .66 + .08 * breath);
+    for (const s of [-1, 1]) {
+      const point = (x: number, y: number) => at(s * x, y, -.28);
+      b.line(point(0, 1.13), point(.3, 1.36), .028, .051, 1, true);
+      b.line(point(.3, 1.36), point(.5, 1.27), .072, .018);
+      b.line(point(.5, 1.27), point(.35, 1.04), .027, .012);
+      b.line(point(0, 1.13), point(.13, 1.3), .04, .012);
+    }
+  }
+  if (!state.wing || !gear.wing) return;
+  const form = state.wing.form;
+  b.color.copy(beamColor(soulPal(gear.wing).beam)); b.alpha = dim * (.74 + .09 * breath);
+  if (form === 'wings') {
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const point = (a: number, h: number) => at(side * (.16 + a * (1.16 - i * .17)), 1.16 + a * (.68 + .09 * breath - .34 * i) + .15 * sin(PI * a) + h, -.31 - .23 * a);
+      b.strip(9, a => [point(a, 0), point(a, -.13 * sin(PI * a))], .93, i === 1);
+    }
+  } else if (form === 'wheel') rim(b, frame(...at(0, .98, -.34), u.rot), .87, .31 * t, .93);
+  else if (form === 'board') deck(b, frame(...at(0, .055, 0), u.rot + .84), 1.02, .07);
 }

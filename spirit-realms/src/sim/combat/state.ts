@@ -34,9 +34,10 @@ export interface CombatState {
 }
 export const cs = (w: World): CombatState => (w.state.combat ??= { projs: [], zones: [], beams: [], orbits: [], traps: [], delays: [], rifts: [], summons: [], platforms: [], walls: [], deaths: [], ops: 0, lifeReact: 0, rainAt: 0, pairAt: 0, inLife: 0, reacts: 0, nums: null } as CombatState);
 
-export interface DashState { x0: number; z0: number; dx: number; dz: number; dist: number; time: number; t: number; hits: Set<number>; step: (x: number, z: number) => void; end: () => void }
+export interface DashState { evadable?: boolean; x0: number; z0: number; dx: number; dz: number; dist: number; time: number; t: number; hits: Set<number>; step: (x: number, z: number) => void; end: () => void }
 /** 单位私有战斗状态 */
 export interface UnitState {
+  wing?: import('./stance').Stance; armor?: import('./stance').Stance;
   follow?: import('./follow').Follow;
   landing?: { until: number; run: () => void };
   icd: Map<Proc | string, number>;

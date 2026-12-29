@@ -21,7 +21,7 @@ it('试玩落在青岚界出生点，装备、灵阵、坐骑和备用灵兽齐�
   expect(s.look.hue).toBe(80); expect(p.lv).toBe(20); expect(p.hp).toBe(p.stats.maxHp); expect(p.sp).toBe(playerBase(20).sp * (1 + (p.stats.mods.sp ?? 0)));
   expect(s.wear).toEqual({ ...garbOf(t), hand: armId('sword', t) });
   for (const k of ['spear', 'bow', 'hammer'] as const) expect(s.bag.some(i => i?.id === armId(k, t))).toBe(true);
-  expect(s.beasts.every(b => b.lv === 20)).toBe(true); expect(new Set(s.beasts.map(b => b.sp)).size).toBe(17);
+  expect(s.beasts.every(b => b.lv === 20)).toBe(true); expect(new Set(s.beasts.map(b => b.sp)).size).toBe(20);
   expect(new Set(s.beasts.slice(5).map(b => getSpecies(b.sp)!.element)).size).toBeGreaterThanOrEqual(6);
   for (const k of ['weapon', 'wing', 'armor', 'relic', 'core'] as const) {
     expect(svc.slotUnlocked(p, k)).toBe(true); const b = s.beasts.find(i => i.uid === s.presets[0][k]); expect(b).toBeDefined();

@@ -7,6 +7,7 @@ import type { MoveAnim } from '../../shared/protocol';
 import { RIDE, type RideDef, rideMul } from '../../shared/ride';
 
 export interface Intent {
+  airStep?: boolean; stepOn?: boolean;
   /** 期望水平方向（世界坐标，长度 0..1） */ mx: number; mz: number; run: boolean; jumpHeld: boolean;
   /** 移速倍率（0=不能移动） */ mul: number; /** 可滑翔 */ feather: boolean; /** 体力可用 */ breath: boolean;
   /** 面朝角度；缺省朝移动方向 */ face?: number; dead?: boolean; /** 身不由己（恐惧、魅惑）：再怎么往外冲也不算自己要跳 */ led?: boolean;
@@ -31,14 +32,14 @@ export class Body {
   constructor(public t: Terrain, public cols: ColliderSet) {}
   set(x: number, y: number, z: number, smooth = false) {
     if (smooth) { const c = (v: number) => clamp(v, -4, 4); this.ox = c(this.ox + this.x - x); this.oy = c(this.oy + this.y - y); this.oz = c(this.oz + this.z - z); } else this.ox = this.oy = this.oz = 0;
-    this.x = x; this.y = y; this.z = z; if (!smooth) { this.vx = this.vy = this.vz = 0; this.dash = this.knock = null; this.ballistic = false; this.sliding = 0; this.free = false; this.lean = this.pass = 0; } this.base = y;
+    this.x = x; this.y = y; this.z = z; if (!smooth) { this.vx = this.vy = this.vz = 0; this.dash = this.knock = null; this.ballistic = false; this.soar = this.hops = 0; this.sliding = 0; this.free = false; this.lean = this.pass = 0; } this.base = y;
   }
   get dashing() { return !!this.dash; }
   /** 收住：没走完的冲刺、击退与地上的余速一并停下(变身那一刻站定)；空中照旧按惯性落 */
   halt() { this.dash = this.knock = null; if (this.grounded || this.swimming) this.vx = this.vz = 0; }
   pressJump() { this.buffer = BUFFER; }
   impulse(kind: 'boost' | 'dash' | 'launch' | 'knock' | 'blink', x: number, y: number, z: number, time: number, glide = 0, hop = false) {
-    if (kind === 'boost') { if (this.grounded || this.swimming) return; this.vy = Math.max(this.vy, y); this.jumpT = 0.65; this.peak = 99; this.soar = glide; this.featherT = Math.max(this.featherT, glide); return; }
+    if (kind === 'boost') { if (this.grounded || this.swimming) return; this.vy = Math.max(this.vy, y); this.jumpT = 0.65; this.peak = 99; this.soar = glide; return; }
     // 服务器按它所知的位置裁过一遍；本地走得更靠前，再按脚下位置裁一遍，落点不出岛缘
     const air = kind === 'launch' ? 2 * y / this.gravity : 1, { k } = glide > 0 ? { k: 1 } : ashore(this.t, this.cols, this.x, this.z, this.y, x * air, z * air, hop || kind === 'blink'); x *= k; z *= k;
     if (kind === 'blink') { this.set(this.x + x, this.y + y, this.z + z); this.grounded = false; return; }
@@ -63,8 +64,8 @@ export class Body {
   private grad(x: number, z: number): [number, number, number] { const e = 0.55, gx = (this.rim(x + e, z, x, z) - this.rim(x - e, z, x, z)) / (2 * e), gz = (this.rim(x, z + e, x, z) - this.rim(x, z - e, x, z)) / (2 * e), l = Math.hypot(gx, gz); G[0] = l > 1e-5 ? gx / l : 0; G[1] = l > 1e-5 ? gz / l : 0; G[2] = l; return G; }
 
   private step(dt: number, i: Intent) {
-    const wt = this.t.water, live = !i.dead && i.mul > 0.01, r = this.ride = i.dead ? undefined : i.ride, hov = this.hov = r?.hover ?? 0, off = !!r && !this.grounded && this.sheer(this.x, this.z), light = i.feather || this.featherT > 0, feather = light || (!!r?.glide && !off);   // 坐骑的滑翔离了岸就不管用：暂时飞不到别的岛
-    if (this.grounded || this.swimming || i.dead) this.soar = 0; else this.soar -= dt;
+    const wt = this.t.water, live = !i.dead && i.mul > 0.01, r = this.ride = i.dead ? undefined : i.ride, hov = this.hov = r?.hover ?? 0, off = !!r && !this.grounded && this.sheer(this.x, this.z), light = i.feather || this.featherT > 0 || this.soar > 0 && !this.sheer(this.x, this.z), feather = light || (!!r?.glide && !off);   // 坐骑的滑翔离了岸就不管用：暂时飞不到别的岛
+    if (this.grounded || this.swimming || i.dead || i.stepOn === false) this.soar = 0; else this.soar -= dt;
     this.featherT -= dt; this.buffer -= dt; this.jumpT -= dt; this.waterT -= dt; this.pass -= dt; if (this.grounded || this.swimming) this.free = false;
     // ── 水平期望 ──
     const il = Math.min(1, Math.hypot(i.mx, i.mz)); if (this.pass > 0 && (il <= 0.5 || i.mx * this.px + i.mz * this.pz < il * 0.7)) this.pass = 0;
@@ -84,6 +85,7 @@ export class Body {
     if (this.grounded || this.swimming) this.coyote = COYOTE; else this.coyote -= dt;
     if (live && this.buffer > 0 && !this.dash) {
       if (this.coyote > 0 && (this.sliding === 0 || this.sliding > 0.7)) { this.vy = (this.swimming ? 7 : PLAYER.jump) * (r?.jump ?? 1); this.base = this.y; this.peak = this.y + this.vy * this.vy / 2 / this.gravity; this.begin(); this.waterT = 0.35; this.hops = 0; }
+      else if (i.airStep && !this.hops && this.airT > .15 && this.vy < 4 && !this.sheer(this.x, this.z)) { this.hops = 1; this.vy = HOP; this.begin(); }
       else if (light && !this.hops && this.airT > 0.12 && !this.gliding && this.vy < 4) { const v = this.peak > 90 ? HOP : Math.min(HOP, Math.sqrt(Math.max(0, 2 * this.gravity * (this.base + 2.6 - this.y)))); this.hops = 1; if (v > 1.5) { this.vy = v; this.begin(); } }
     }
     // ── 竖直 ──

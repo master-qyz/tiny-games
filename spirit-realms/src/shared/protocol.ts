@@ -82,7 +82,7 @@ export type AnimName = (typeof ANIM_CODES)[number];
 export type FollowAction = 'attack' | 'jump' | 'dodge';
 export type FollowHand = 'sword' | 'hammer' | 'bow';
 export type FxEvent =
-  | { f: 'follow'; src: number; slot: ActiveSlot; action: FollowAction; hand: FollowHand; el: Element; stage: 'start' | 'strike' | 'impact'; x: number; y: number; z: number; rot: number; reach: number; dy: number; dur: number }
+  | { f: 'follow'; form?: import('./data/forms').Step; src: number; slot: ActiveSlot; action: FollowAction; hand: FollowHand; el: Element; stage: 'start' | 'strike' | 'impact'; x: number; y: number; z: number; rot: number; reach: number; dy: number; dur: number }
   | { f: 'op'; op: SkillOpKind; id?: number; src: number; x: number; y: number; z: number; rot: number; el: Element; shape?: FxShape; p: Record<string, number | string | boolean | undefined> }
   | { f: 'projEnd'; id: number; x: number; y: number; z: number; hit: boolean }
   | { f: 'end'; id: number }                                                // 提前结束的区域/环绕/光束
@@ -104,7 +104,8 @@ export type FxEvent =
 
 /** 每 tick 自身状态 */
 export interface Vitals {
-  follow?: { slot: ActiveSlot; left: number; used?: FollowAction };
+  forms?: { wing?: { left: number; total: number; form: import('./data/forms').Step; air: boolean }; armor?: { left: number; total: number }; sustain: boolean };
+  follow?: { slot: ActiveSlot; left: number; used?: FollowAction; long?: boolean };
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
   cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]

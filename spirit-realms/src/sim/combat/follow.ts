@@ -10,10 +10,12 @@ import { around, clip, isFoe, los, mid, segUnit, type Pt } from './geom';
 import { hit, makeCtx } from './damage';
 import { dash } from './motion';
 import { dress, makeSummon, tauntFrom } from './summon';
+import type { FormRule, Step } from '../../shared/data/forms';
+import { clearForms, interrupted } from './stance';
 import { disabled, locked } from './status';
 
-export type FollowRules = Record<ActiveSlot, Record<FollowAction, number>>;
-export interface Follow { slot: ActiveSlot; el: Element; until?: number; used?: FollowAction; blocked?: boolean }
+export type FollowRules = Record<ActiveSlot, Record<FollowAction, number>> & { forms?: Record<string, FormRule> };
+export interface Follow { slot: ActiveSlot; el: Element; until?: number; used?: FollowAction; blocked?: boolean; form?: Step; scale?: number }
 const HAND: Record<WeaponType, FollowHand> = {
   sword: 'sword', dagger: 'sword', spear: 'sword', scythe: 'sword', whip: 'sword', umbrella: 'sword', fist: 'sword',
   hammer: 'hammer', greatsword: 'hammer',
@@ -26,28 +28,59 @@ export function ready(w: World, p: PlayerEnt, slot: ActiveSlot, el: Element) {
 }
 export function tickFollow(w: World, p: PlayerEnt) {
   const s = uc(p), f = s.follow;
-  if (p.hp <= 0 || p.downed !== undefined) { s.follow = s.landing = undefined; return; }
+  if (!enabled(w) || interrupted(p)) return clearForms(w, p);
   if (f && !s.dash && f.until === undefined) f.until = w.time + 2;
   if (f?.until !== undefined && f.until <= w.time + 1e-6) s.follow = undefined;
   if (s.landing && s.landing.until < w.time) s.landing = undefined;
+  if (s.wing) {
+    // 超频、变身中冷却流逝更快，不能续到下一次施法。
+    s.wing.until = Math.min(s.wing.until, w.time + (p.cds.wing ?? 0) - DT);
+    if (s.wing.until <= w.time + 1e-6) s.wing = undefined;
+    else if (!p.airborne && p.moveAnim !== 'jump') s.wing.jumped = s.wing.airStep = false;
+  }
+  const a = s.armor;
+  if (a && a.until <= w.time + 1e-6) {
+    s.armor = undefined;
+    if (a.bond) a.bond.close(w, p, true);
+    else if (!s.follow && (!s.wing || a.order > s.wing.order)) {
+      s.follow = { slot: 'armor', el: a.el, blocked: a.blocked, until: w.time + 2 };
+    }
+  }
+}
+// 新放的短招先接一次。两件共存时后放的先化招，位移仍交给遁。
+function active(w: World, p: PlayerEnt, action: FollowAction) {
+  const { follow, armor, wing } = uc(p);
+  if (!enabled(w) || interrupted(p)) return;
+  if (follow && !follow.used && (follow.until ?? Infinity) > w.time + 1e-6) return follow;
+  if (action === 'attack' && armor?.bond && armor.until > w.time && (!wing || armor.order > wing.order)) return armor;
+  if (wing && wing.until > w.time) return wing;
 }
 export function followHint(w: World, p: PlayerEnt): Vitals['follow'] {
-  const f = uc(p).follow;
-  if (f?.until && f.until > w.time && enabled(w)) return { slot: f.slot, left: f.until - w.time, used: f.used };
+  const f = active(w, p, 'attack') ?? uc(p).follow;
+  if (f?.until && f.until > w.time && enabled(w)) return { slot: f.slot, left: f.until - w.time, ...('total' in f ? { long: true } : { used: f.used }) };
 }
-function take(w: World, p: PlayerEnt, action: FollowAction) {
-  const f = uc(p).follow;
-  if (!f?.until || f.used || f.until <= w.time + 1e-6 || !enabled(w) || p.hp <= 0 || p.downed !== undefined) return;
-  f.used = action; f.until = w.time + 0.32; return f;
+function take(w: World, p: PlayerEnt, action: FollowAction): Follow | undefined {
+  const f = active(w, p, action);
+  if (!f?.until) return;
+  if (!('total' in f)) { f.used = action; f.until = w.time + .32; return f; }
+  const s = uc(p), { slot, el, form, blocked } = f;
+  if (slot === 'armor') {
+    const scale = f.bond!.power(p, (f.until - w.time) / f.total);
+    s.armor = undefined; f.bond!.close(w, p);
+    return { slot, el, blocked, used: action, scale };
+  }
+  if (action !== 'attack') f.until -= 1;
+  if (action === 'attack' || f.until <= w.time) s.wing = undefined;
+  return { slot, el, form, used: action };
 }
 const pos = ({ x, y, z }: Pt) => ({ x, y, z });
 function move(w: World, p: PlayerEnt, f: Follow, rot: number, basic?: CastCtx) {
   const { slot, el } = f, action = f.used!, hand = basic ? HAND[p.compiled.basic.type] : 'sword';
   const ctx = makeCtx(p, el, { key: 'basic', rot, follow: true, species: p.compiled.skills[slot]?.species, extend: basic?.extend ?? { used: false }, skillId: 'follow.' + slot });
-  const power = w.follow![slot][action], seen = new Set<number>(), origin = pos(p);
+  const power = w.follow![slot][action] * (f.scale ?? 1), seen = new Set<number>(), origin = pos(p);
   const valid = () => here(w, p) && p.hp > 0 && p.downed === undefined;
   const fx = (stage: 'start' | 'strike' | 'impact', pt: Pt, reach = 0, dur = 0, dy = 0) =>
-    w.fx({ f: 'follow', src: p.id, slot, action, hand, el, stage, ...pos(pt), rot, reach, dur, dy });
+    w.fx({ f: 'follow', form: f.form, src: p.id, slot, action, hand, el, stage, ...pos(pt), rot, reach, dur, dy });
   const touch = (u: Unit, from: Pt, waited = false) => {
     // 原箭在 tickProjs 才命中，给它走完到目标的路再判断是否补漏。
     if (hand === 'bow' && !waited && (slot === 'wing' || slot === 'armor')) {
@@ -55,7 +88,7 @@ function move(w: World, p: PlayerEnt, f: Follow, rot: number, basic?: CastCtx) {
       later(w, delay, () => { if (here(w, u)) touch(u, from, true); }, p); return;
     }
     if (seen.size >= 3 || seen.has(u.id) || !valid() || !isFoe(p, ctx, u) || !los(w, { ...from, y: from.y + 1 }, { ...pos(u), y: mid(u) }, p.team)) return;
-    const overlap = (slot === 'armor' || slot === 'wing') && basic?.originalHits?.has(u.id);
+    const overlap = !f.scale && (slot === 'armor' || slot === 'wing') && basic?.originalHits?.has(u.id);
     const n = hit(w, p, u, { power: overlap ? 0 : power, gauge: seen.size ? 0 : 1, knock: slot === 'armor' ? 3.2 : 1.65, lift: slot === 'armor' ? 0.8 : 0.3 }, { ...ctx, ox: from.x, oy: from.y, oz: from.z });
     if (!overlap && !n) return;
     if (!seen.size) fx('impact', { ...pos(u), y: mid(u) });
@@ -63,7 +96,7 @@ function move(w: World, p: PlayerEnt, f: Follow, rot: number, basic?: CastCtx) {
   };
   const sweep = (from: Pt, r: number, half = Math.PI, up = 3) => {
     if (!valid()) return;
-    fx('strike', from, r);
+    if (action !== 'dodge' || f.form !== 'wheel') fx('strike', from, r);
     for (const u of around(w, from.x, from.y, from.z, r, u => isFoe(p, ctx, u), up)) {
       const x = u.x - from.x, z = u.z - from.z;
       if (hyp(x, z) <= u.radius || Math.abs(angDiff(rot, Math.atan2(x, z))) <= half) touch(u, from);
@@ -110,6 +143,14 @@ export function followAttack(w: World, p: PlayerEnt, basic: CastCtx, delay: numb
     if (slot === 'armor') return sweep(origin, f.blocked ? 7 : 5);
     const dist = hyp(basic.ax - origin.x, basic.az - origin.z);
     const slope = clamp((basic.ay - origin.y - 1) / Math.max(1, dist), -1, 1);
+    if (f.form === 'boots') return sweep(origin, 4.8, 1.25, 5);
+    if (f.form === 'board') {
+      const d = clip(w, { ...origin, y: origin.y + 1 }, Math.sin(basic.rot), 0, Math.cos(basic.rot), clamp(dist, 1, 8), p.team);
+      const x = origin.x + Math.sin(basic.rot) * d, z = origin.z + Math.cos(basic.rot) * d;
+      if (!w.isVoid(x, z)) sweep({ x, z, y: w.ground(x, z, origin.y + 1) }, 3.4);
+      return;
+    }
+    if (f.form) return fly(f.form === 'wheel' ? 9 : 13, 1.65, f.form === 'wheel' ? 36 : 30, f.form === 'wheel', undefined, slope);
     if (bow) return fly(slot === 'wing' && basic.target ? clamp(dist, 1, 32) : 32, slot === 'weapon' ? 1.55 : 0.8, slot === 'wing' ? 34 : 44, false, slot === 'wing' ? basic.target : undefined, slope);
     if (slot === 'wing') return fly(12, 1.5, heavy ? 21 : 28, !heavy, undefined, heavy ? 0 : slope);
     if (heavy) return sweep(origin, slot === 'weapon' ? 6 : 4.8, 0.86);
@@ -120,10 +161,24 @@ export function followAttack(w: World, p: PlayerEnt, basic: CastCtx, delay: numb
 }
 
 export function followJump(w: World, p: PlayerEnt, aim: Aim) {
-  if (disabled(p) || locked(p)) return;
+  if (disabled(p) || locked(p) || ![aim.x, aim.z, aim.rot].every(Number.isFinite)) return;
+  const state = uc(p).wing;
+  if (state && !uc(p).follow && w.isVoid(p.x, p.z)) return;
   const f = take(w, p, 'jump'); if (!f) return;
   const rot = hyp(aim.x - p.x, aim.z - p.z) < 0.5 ? aim.rot : Math.atan2(aim.x - p.x, aim.z - p.z), { fx, sweep, origin, valid } = move(w, p, f, rot);
   fx('start', origin);
+  if (f.form) {
+    const wing = f.form === 'wings', wheel = f.form === 'wheel', board = f.form === 'board';
+    const y = wing ? 11 : wheel ? 10 : board ? 13 : 15;
+    p.impulseUntil = Math.max(p.impulseUntil, w.time + 2);
+    if (wheel || board) {
+      dash(w, p, rot, wheel ? 4.5 : 2.7, .27);
+      uc(p).dash!.evadable = true;
+    }
+    w.game.send(p, { m: 'impulse', kind: 'boost', x: 0, y, z: 0, time: 0, glide: wing ? 1.65 : 0 });
+    if (wheel) uc(p).landing = { until: w.time + 5, run: () => sweep(pos(p), 3.5) };
+    return;
+  }
   if (f.slot === 'wing' || f.slot === 'relic') {
     const high = f.slot === 'wing';
     p.impulseUntil = Math.max(p.impulseUntil, w.time + 3);
@@ -146,6 +201,18 @@ export function followDodge(w: World, p: PlayerEnt, rot: number) {
   const { slot } = f, { ctx, fx, fly, sweep, origin } = move(w, p, f, slot === 'weapon' ? rot + Math.PI : rot);
   if (slot === 'weapon') return fly(11, 1.45, 28);
   if (slot === 'armor') return sweep(origin, 4.5);
+  if (f.form) {
+    const first = uc(p).dash!, wheel = f.form === 'wheel', board = f.form === 'board', boots = f.form === 'boots';
+    fx('start', origin);
+    if (wheel) first.step = () => sweep(pos(p), 1.65);
+    first.end = () => {
+      if (first.t < first.time - 1e-6 || interrupted(p) || !here(w, p)) return;
+      dash(w, p, rot, board ? 7 : wheel ? 3 : boots ? 4 : 5, board ? .44 : boots ? .14 : .2,
+        wheel ? { step: () => sweep(pos(p), 1.65) } : {});
+      uc(p).dash!.evadable = true;
+    };
+    return;
+  }
   const wing = slot === 'wing', dur = wing ? 2 : 1.25;
   const d = makeSummon(w, p, ctx, { form: 'decoy', at: origin, dur, hp: 0.45, shape: wing ? 'mirror' : 'orb', ops: [], interval: 1, reach: 9, taunt: true, el: f.el });
   tauntFrom(w, d, 9, dur); fx('start', origin, 0, dur);

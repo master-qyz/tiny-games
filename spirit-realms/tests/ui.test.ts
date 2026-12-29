@@ -25,6 +25,7 @@ describe('界面规范', () => {
     const hud = rules.filter(r => r.at.startsWith('hud/') && /pointer-events:\s*none/.test(r.b));
     expect(hud.filter(r => /(?:  |,\s*)\.follow(?:,|$)/.test(r.at))).toEqual([]);
     expect(hud.some(r => r.at.endsWith('.hud .follow'))).toBe(true);
+    expect(hud.some(r => r.at.endsWith('.hud .state-ring'))).toBe(true);
   });
   it('颜色只从主题里取，不另写色号', () => {
     const bad = rules.flatMap(r => [...r.b.matchAll(/#[0-9a-f]{3,8}\b/gi)].map(m => m[0].toLowerCase()).filter(c => !named.has(c) && !plain(c) && !OLD.has(c)).map(c => `${r.at}  ${c}`));

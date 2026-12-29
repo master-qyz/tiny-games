@@ -56,22 +56,22 @@ function flare(b: Rig, S: Spine, t: number, r: number) {
 }
 
 /** 每个齿都从实物的外缘往外长，连锯齿谷底也留缝。巨剑的斜切尖两边都在中线同侧 */
-function cover(b: Rig, S: Spine, profile: Row[], open: boolean, n: number, bow = false) {
-  const teethAt = open ? teeth(n, () => 1) : [], times = new Set([...profile.map(r => r[0]), ...teethAt.map(r => r[0])]);
+function cover(b: Rig, S: Spine, profile: Row[], n: number, bow = false) {
+  const teethAt = teeth(n, () => 1), times = new Set([...profile.map(r => r[0]), ...teethAt.map(r => r[0])]);
   const rows = [...times].sort((a, c) => a - c).map((t): Row => {
     const j = Math.max(1, profile.findIndex(p => p[0] >= t)), a = profile[j - 1], c = profile[j], k = (t - a[0]) / (c[0] - a[0]), tooth = teethAt.find(r => r[0] === t);
-    const at = (i: 1 | 2) => a[i] + (c[i] - a[i]) * k + .009 / S.W + (open ? (tooth?.[i] ?? .68) * (bow ? i === 1 ? 1.22 : .09 : .51) : 0);
+    const at = (i: 1 | 2) => a[i] + (c[i] - a[i]) * k + .009 / S.W + (tooth?.[i] ?? .68) * (bow ? i === 1 ? 1.22 : .09 : .51);
     return [t, at(1), at(2)];
   });
   const tip = profile[profile.length - 1], mid = (tip[1] - tip[2]) * .5;
-  if (tip[2] < 0 && open) rows[rows.length - 1] = [1, .95, -.04];
-  rows.push([open ? 1.107 : 1.016, mid + .005, -mid + .005]);
-  const blade = S.wide(1); blade.H *= open ? 3.6 : 2.4; lume(b, blade, rows, { halo: open ? .052 : .015 });
+  if (tip[2] < 0) rows[rows.length - 1] = [1, .95, -.04];
+  rows.push([1.107, mid + .005, -mid + .005]);
+  const blade = S.wide(1); blade.H *= 3.6; lume(b, blade, rows, { halo: .052 });
 }
 
 export const soulEdge = {
   begin(P: Pal) { P0 = P; el = P.sp.element; vary = [0, 1, 0, -1][P.id.length % 4]; },
-  /** 把专属刃的折棱、金尖、铭文和外晕烘到通用光片的顶点，和贴刃光、光弦一起画 */
+  /** 把专属刃的折棱、金尖、铭文和外晕烘到通用光片的顶点，与光弦一起画 */
   special(b: Rig, src: BufferGeometry) {
     const { position, normal, aG, aS, aE, aT } = src.attributes, g = new BufferGeometry().setAttribute('position', position).setAttribute('normal', normal);
     const glow = (i: number) => {
@@ -82,71 +82,69 @@ export const soulEdge = {
     };
     b.put(g, (_, _y, _z, i) => col(aT.getY(i) > .95 ? INKGOLD : aG.getX(i) > .8 ? TIP : LINE), { soul: true, glow });
   },
-  blade(b: Rig, type: WeaponType, S: Spine, profile: Row[], open: boolean, coat: boolean) {
+  blade(b: Rig, type: WeaponType, S: Spine, profile: Row[], coat: boolean) {
     const big = type === 'greatsword', sc = type === 'scythe', sp = type === 'spear', dg = type === 'dagger', r = sp ? .07 : big ? .11 : dg ? .036 : .066;
-    cover(b, S, profile, open, count(sp || dg ? .6 : big ? 1.1 : 1)); if (!open || coat) return;
+    cover(b, S, profile, count(sp || dg ? .6 : big ? 1.1 : 1)); if (coat) return;
     flare(b, S, sp ? .1 : .05, r);
     if (el === 'fire') { shard(b, S, 0.42, -0.6, S.L * 0.3, -0.42, 0.5, S.W * 0.3); if (!dg) shard(b, S, 0.62, 0.6, S.L * 0.24, 0.4, -0.5, S.W * 0.26); }
     if (el === 'light' && !dg) for (const s of sc ? [-1] : [1, -1]) lume(b, S.twig(0.16, s * 1.38, S.L * 0.46, 0, sc ? 0.5 : 0, S.W * 0.13, S.H * 0.6), [[0, 0.02, 0.02], [0.2, 1, 1], [0.8, 1, 1], [1, 0.02, 0.02]]);
     if (el === 'ice') for (const s of sc ? [-1] : [1, -1]) shard(b, S, 0.3, s * 0.7, S.L * 0.22, s * 0.5, 0, S.W * 0.2);
     rune(b, S, sp ? 0.24 : 0.16, sp ? 0.56 : big ? 0.5 : 0.46, dg ? 1 : big ? 3 : 2, 0.34, S.H * 3.8);
   },
-  drum(b: Rig, { y, r, l }: { y: number; r: number; l: number }, open: boolean) {
-    const n = open && el === 'rock' ? 6 : 8, R = r * (open ? n === 6 ? 1.57 : 1.41 : 1.19), L = l * (open ? 1.31 : 1.09);
+  drum(b: Rig, { y, r, l }: { y: number; r: number; l: number }) {
+    const n = el === 'rock' ? 6 : 8, R = r * (n === 6 ? 1.57 : 1.41), L = l * 1.31;
     drum(b, [[-L, .002, .06], [-L, R * .9, 1], [-L * .87, R, .2], [-L * .59, R, 1], [-L * .45, R * .84, .05], [L * .45, R * .84, .05], [L * .59, R, 1], [L * .87, R, .2], [L, R * .9, 1], [L, .002, .06]], n, [0, y, 0], [PI / 2, 0, 0]);
-    if (!open) return;
     for (const a of [0, 1.15, -1.15]) b.at([0, y, 0], [0, 0, a], undefined, () => { const S = new Spine([[l * 0.55, r * 0.98], [-l * 0.2, r * 1.2], [-l * 0.95, r * (a ? 1.24 : 1.42)], [-l * (a ? 1.25 : 1.5), r * (a ? 1.12 : 1.75)]], r * (a ? 0.24 : 0.42), 0.014); lume(b, S, teeth(count(0.5), t => env(t, 0.4, 0.4, 0.8))); if (!a) rune(b, S, 0.2, 0.62, 2, 0.32); });
   },
-  core(b: Rig, { y, r }: { y: number; r: number }, open: boolean) {
-    const k = open ? 1.34 : 1.09, rim = cloud(r * k, .225 * k, 24);
-    b.at([0, .755, 0], undefined, undefined, () => lume(b, new Spine([...rim, rim[0]], open ? .042 : .014, .041), Array.from({ length: 25 }, (_, i) => [i / 24, .9, .85]), { halo: open ? .04 : .016 }));
-    if (!open) return;
+  core(b: Rig, { y, r }: { y: number; r: number }) {
+    const k = 1.34, rim = cloud(r * k, .225 * k, 24);
+    b.at([0, .755, 0], undefined, undefined, () => lume(b, new Spine([...rim, rim[0]], .042, .041), Array.from({ length: 25 }, (_, i) => [i / 24, .9, .85]), { halo: .04 }));
     for (const s of [1, -1]) { const S = new Spine([[s * 0.03, y + 0.02], [s * 0.2, y + 0.14], [s * 0.225, y + 0.36], [s * 0.08, y + 0.6]], 0.07 * s, 0.013); lume(b, S, teeth(count(0.7), t => env(t, 0.4, 0.42, 0.8))); shard(b, S, 0.16, 0.6, 0.2, 0.9, -0.5, 0.035 * s); rune(b, S, 0.3, 0.62, 1, 0.36); }
     b.on('bob#g', () => b.put(tor(.096, .005, 4, 20), LINE, { soul: true, glow: .85, r: [.24, 0, 0] }));
   },
-  limb(b: Rig, S: Spine, profile: Row[], open: boolean) {
-    cover(b, S, profile, open, count(.8), true); if (!open) return;
+  limb(b: Rig, S: Spine, profile: Row[]) {
+    cover(b, S, profile, count(.8), true);
     shard(b, S, .06, .8, .24, .85, -.6, .036); shard(b, S, .32, 1, .26, .73, -.65, .034); shard(b, S, .96, .22, .16, .35, .8, .026);
   },
   string(b: Rig, s: number) { b.put(cyl(.008, .008, .68, 6), LINE, { r: [s > 0 ? PI : 0, 0, 0], ph: 2, soul: true, glow: .77 }); },
-  barrel(b: Rig, y: number, z: number, l: number, r: number, open: boolean) {
-    if (open) { l *= 1.21; r *= 1.26; }
-    drum(b, [[0, r, 1], [l * .25, r, .08], [l * .55, r, .08], [l * .85, r * 1.15, 1], [l, r * 1.15, .28], [l, r * .86, 1]], 10, [0, y, z], [PI / 2, 0, 0]); if (!open) return;
+  barrel(b: Rig, y: number, z: number, l: number, r: number) {
+    l *= 1.21; r *= 1.26;
+    drum(b, [[0, r, 1], [l * .25, r, .08], [l * .55, r, .08], [l * .85, r * 1.15, 1], [l, r * 1.15, .28], [l, r * .86, 1]], 10, [0, y, z], [PI / 2, 0, 0]);
     for (const a of [0, 2.1, -2.1]) b.at([0, y, z], [0, 0, a], undefined, () => { const S = new Spine([[l * 0.7, r * 1.0], [l * 0.3, r * 1.25], [-l * 0.15, r * 1.75], [-l * 0.5, r * 2.0]], r * 0.55, 0.006 + r * 0.04); lume(b, S, teeth(2, t => env(t, 0.4, 0.4, 0.8))); });
   },
-  fist(b: Rig, open: boolean) {
-    const r = open ? .111 : .087;
+  fist(b: Rig) {
+    const r = .111;
     drum(b, [[-.045, r, .88], [.046, r, .05], [.09, r, 1], [.14, .03, .05]], 8, [0, .01, 0], [PI / 2, 0, 0]);
-    if (open) for (const x of [-.045, 0, .045]) b.at([x, .02, 0], [0, x * 3, 0], undefined, () => lume(b, new Spine([[.08, .02], [.15, .045], [.25, 0]], .03, .009), teeth(2, t => env(t, .6, .35, .8))));
+    for (const x of [-.045, 0, .045]) b.at([x, .02, 0], [0, x * 3, 0], undefined, () => lume(b, new Spine([[.08, .02], [.15, .045], [.25, 0]], .03, .009), teeth(2, t => env(t, .6, .35, .8))));
   },
-  link(b: Rig, i: number, n: number, k: number, open: boolean) {
-    const tip = i === n - 1, r = (open ? .048 : .029) * k;
+  link(b: Rig, i: number, n: number, k: number) {
+    const tip = i === n - 1, r = .048 * k;
     drum(b, [[-.055, r * .65, .7], [0, r, .1], [.055, r * .65, 1]], 6, [0, 0, 0]);
-    if (tip) lume(b, new Spine([[0, .04], [0, open ? .32 : .22]], open ? .065 : .034, .024), open ? teeth(3, t => env(t)) : [[0, .3, .3], [.45, 1, 1], [1, .01, .01]], { halo: open ? .04 : .014 });
+    if (tip) lume(b, new Spine([[0, .04], [0, .32]], .065, .024), teeth(3, t => env(t)), { halo: .04 });
   },
-  leaf(b: Rig, i: number, x: number, open: boolean) {
+  leaf(b: Rig, i: number, x: number) {
     b.at([x, 0, 0], undefined, undefined, () => {
-      const S = new Spine([[0, .396], [0, open ? i % 2 ? .53 : .59 : .445]], .068, .023);
-      lume(b, S, open ? teeth(2, t => env(t, .95, .27)) : [[0, .95, .95], [.8, 1, 1], [1, .06, .06]], { halo: open ? .026 : .008 });
+      const S = new Spine([[0, .396], [0, i % 2 ? .53 : .59]], .068, .023);
+      lume(b, S, teeth(2, t => env(t, .95, .27)), { halo: .026 });
     });
   },
-  hoop(b: Rig, open: boolean) {
-    const r = open ? .24 : .21, S = new Spine(Array.from({ length: 25 }, (_, i): TS => [Math.cos(i / 24 * TAU) * r, Math.sin(i / 24 * TAU) * r]), open ? .062 : .012, .018);
-    const rows: Row[] = Array.from({ length: 37 }, (_, i) => [i / 36, open ? .65 : 1, .65]);
-    if (open) for (const [t, f, q] of teeth(TEETH[el][0] + 3, () => 1)) rows[Math.round(36 * t)][1] = Math.max(f, q);
-    rows[36][1] = rows[0][1]; lume(b, S, rows, { halo: open ? .034 : .013 });
+  hoop(b: Rig) {
+    const r = .24, S = new Spine(Array.from({ length: 25 }, (_, i): TS => [Math.cos(i / 24 * TAU) * r, Math.sin(i / 24 * TAU) * r]), .062, .018);
+    const rows: Row[] = Array.from({ length: 37 }, (_, i) => [i / 36, .65, .65]);
+    for (const [t, f, q] of teeth(TEETH[el][0] + 3, () => 1)) rows[Math.round(36 * t)][1] = Math.max(f, q);
+    rows[36][1] = rows[0][1]; lume(b, S, rows, { halo: .034 });
   },
-  canopy(b: Rig, R: number, open: boolean) {
+  canopy(b: Rig, R: number) {
     for (let i = 0; i < 8; i++) b.at([0, 0, 0], [0, i * TAU / 8, 0], undefined, () => {
       const g = sheet((u, v) => {
-        const a = (u - .5) * TAU / 8, peak = Math.cos(a * 8), t = (open ? .26 : .89) + v * (open ? .94 + .105 * peak : .145 + .045 * peak), q = R * t;
+        const a = (u - .5) * TAU / 8, peak = Math.cos(a * 8), t = .26 + v * (.94 + .105 * peak), q = R * t;
         return [Math.sin(a) * q, .026 - .45 * R * t ** 1.7, Math.cos(a) * q];
       }, 4, 4);
       b.put(g, LINE, { soul: true, glow: j => j >= 20 ? 1 : j % 5 === 2 ? .77 : .04 });
     });
   },
   /** 琴：琴身两侧各生一片共鸣的光翼 */
-  lute(b: Rig, open: boolean) {
+  lute(b: Rig) {
     for (let i = 0; i < 4; i++) b.put(cyl(.004, .004, .86, 4), LINE, { p: [(i - 1.5) * .013, -.27, .094], r: [-.03, 0, 0], soul: true, glow: .72 });
-    if (open) for (const s of [1, -1]) b.at([s * 0.14, -0.1, 0.0], [0, s * PI / 2, 0], undefined, () => { const S = new Spine([[0.02, -0.2], [0.12, -0.08], [0.17, 0.14], [0.08, 0.4]], 0.055, 0.01); lume(b, S, teeth(count(0.7), t => env(t, 0.4, 0.4, 0.8))); rune(b, S, 0.3, 0.6, 1, 0.36); }); },
+    for (const s of [1, -1]) b.at([s * 0.14, -0.1, 0.0], [0, s * PI / 2, 0], undefined, () => { const S = new Spine([[0.02, -0.2], [0.12, -0.08], [0.17, 0.14], [0.08, 0.4]], 0.055, 0.01); lume(b, S, teeth(count(0.7), t => env(t, 0.4, 0.4, 0.8))); rune(b, S, 0.3, 0.6, 1, 0.36); }); },
 };

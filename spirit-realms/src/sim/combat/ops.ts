@@ -24,6 +24,17 @@ export function castOps(w: World, caster: Unit | null, ops: SkillOp[] | undefine
 function exec(w: World, caster: Unit | null, op: SkillOp, ctx: CastCtx, late: boolean) {
   if (++cs(w).ops > MAX_OPS) return; if (late && !ctx.nested && caster && (!here(w, caster) || caster.hp <= 0)) return;
   if (ctx.follow && (op.op === 'platform' || op.op === 'buff' || op.op === 'special' && op.id !== 'magnet')) return;
+  const bond = ctx.bond;
+  if (bond && caster?.kind === 'player') {
+    // 到期那一拍还要放出原招的收尾，提前震散才取消。
+    if (bond.cancelled && !ctx.nested) return;
+    if (op.op === 'buff' || op.op === 'special' && ['parry', 'rebirth', 'link'].includes(op.id)) {
+      if (!bond.closed) bond.apply(w, caster, () => {
+        if (op.op === 'buff') buff(w, caster, op, ctx); else special(w, caster, op, ctx);
+      });
+      return;
+    }
+  }
   if (op.yaw) ctx = turned(w, caster, op.yaw, ctx);
   switch (op.op) {
     case 'melee': return melee(w, caster, op, ctx);

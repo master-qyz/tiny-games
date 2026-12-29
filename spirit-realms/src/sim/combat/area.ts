@@ -26,6 +26,7 @@ export function tickZones(w: World, dt: number) {
   const st = cs(w); if (!st.zones.length) return;
   for (const z of [...st.zones]) {
     if (z.dead) continue; const op = z.op;
+    if (z.ctx.bond?.cancelled || z.ctx.bond?.closed && z.until > w.time + .001) { endZone(w, z, false); continue; }
     if (op.follow) { if (!here(w, z.caster) || z.caster.hp <= 0) { endZone(w, z, false); continue; } z.x = z.caster.x; z.y = z.caster.y; z.z = z.caster.z; }
     else if (op.drift) { z.x += z.dx * dt; z.z += z.dz * dt; z.y = baseY(w, z.x, z.z, z.y); }
     if (w.time >= z.next) {
@@ -72,7 +73,7 @@ export function spawnOrbit(w: World, c: Unit | null, op: OrbitOp, ctx: CastCtx) 
 export function tickOrbits(w: World) {
   const st = cs(w); if (!st.orbits.length) return; const l = st.orbits; st.orbits = [];
   const keep = l.filter((o: Orbit) => {
-    const c = o.caster, op = o.op; if (!here(w, c) || c.hp <= 0) { w.fx({ f: 'end', id: o.id }, c.x, c.z); return false; } const hc: CastCtx = { ...o.ctx, ox: c.x, oy: c.y, oz: c.z };
+    const c = o.caster, op = o.op; if (!here(w, c) || c.hp <= 0 || o.ctx.bond?.cancelled || o.ctx.bond?.closed && o.until > w.time + .001) { w.fx({ f: 'end', id: o.id }, c.x, c.z); return false; } const hc: CastCtx = { ...o.ctx, ox: c.x, oy: c.y, oz: c.z };
     if (harms(op.payload)) for (const u of around(w, c.x, c.y, c.z, op.radius + 0.7, u => isFoe(c, o.ctx, u) && (o.hits.get(u.id) ?? 0) <= w.time)) { o.hits.set(u.id, w.time + o.icd); strike(w, c, u, op.payload, hc, op.onHit); }
     if (w.time >= o.lifeAt) { o.lifeAt = w.time + 0.5; const fx = lifeFx(c, op.payload, o.ctx, o.el); if (fx) lifeArea(w, c, c.x, c.y, c.z, op.radius + 0.6, fx, hc, o.el); if (helps(op.payload)) strike(w, c, c, op.payload, hc); }
     if (w.time < o.until) return true;

@@ -1,4 +1,5 @@
 /** 只由单机宿主创建。试玩的规则不进存档、命令或共享系统表。 */
+import { FORMS } from '../../shared/data/forms';
 import type { FollowRules } from '../../sim/combat/follow';
 import { ULT_MAX } from '../../shared/constants';
 import { playerBase } from '../../shared/formulas';
@@ -7,9 +8,10 @@ import { Game, newSave } from '../../sim/game';
 import { svc } from '../../sim/services';
 import { put } from '../../sim/systems/progress/bag';
 
-// 额外直伤倍率，甲遁普攻打过的目标只受震退和附着。
+// 额外直伤倍率，遁和攻击甲只补漏，持续甲另按余力反震。
 export const TRIAL_FOLLOW: FollowRules = {
-  wing:   { attack: 0.8, jump: 0, dodge: 0 },
+  forms: FORMS,
+  wing:   { attack: 0.8, jump: 0.3, dodge: 0.35 },
   armor:  { attack: 0.9, jump: 1.1, dodge: 0.8 },
   weapon: { attack: 2.75, jump: 2.65, dodge: 2.15 },
   relic:  { attack: 2.65, jump: 2.5, dodge: 2.35 },
@@ -28,7 +30,7 @@ export function trialGame() {
       s.beasts.push(b); s.codex[sp] = { seen: true, caught: 1, forms: [] }; return b.uid;
     };
     s.presets[0] = { armor: add('leafox'), weapon: add('cindercub'), wing: add('starbeetle'), relic: add('frostowl'), core: add('skyqilin') };
-    for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'auroray', 'coralturtle', 'voltel', 'cloudsheep', 'galehawk', 'soulcat']) add(sp);
+    for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'auroray', 'coralturtle', 'voltel', 'cloudsheep', 'galehawk', 'soulcat', 'gearmouse', 'magnetoad', 'voidmantis']) add(sp);
     svc.recompile(p); p.hp = p.stats.maxHp; p.sp = playerBase(lv).sp * (1 + (p.stats.mods.sp ?? 0)); p.ult = ULT_MAX;
 
     const field = game.worldOf(p); field.follow = TRIAL_FOLLOW;

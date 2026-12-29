@@ -194,3 +194,10 @@
 .ring .follow span span{color:var(--mint)}
 .hud .follow .lit{color:var(--sun);animation:follow-hit .32s var(--pop)}
 @keyframes follow-hit{35%{scale:1.25}}
+.hud .state-ring{position:absolute;inset:-5px;pointer-events:none;color:var(--mint2);z-index:2}
+.hud .n-armor .state-ring{color:var(--sun)}
+.hud .state-ring:before{content:"";position:absolute;inset:0;padding:4px;border-radius:26% 9% 26% 9%;transform:skew(-10deg);background:conic-gradient(currentColor calc(var(--left)*1turn),var(--key) 0);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+.hud .state-ring b{position:absolute;right:0;top:-6px;font:700 17px/1.18 var(--digits);background:var(--ink);padding:0 4px;border-radius:var(--rad-s)}
+.hud .pad .state-ring{inset:-1px}.hud .pad .state-ring:before{transform:none;border-radius:50%;padding:3px}.hud .pad .state-ring b{font-size:12px;top:-4px;right:-3px}
+.hud .state-ring.ending{animation:state-end .34s ease-in-out infinite alternate}
+@keyframes state-end{to{opacity:.54}}

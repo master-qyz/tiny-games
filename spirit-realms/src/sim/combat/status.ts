@@ -102,7 +102,7 @@ export function addBuff(w: World, tgt: Unit, b: { id: string; name: string; dur:
 }
 export function removeBuff(tgt: Unit, id: string) { const i = tgt.buffs.findIndex(b => b.id === id); if (i >= 0) { tgt.buffs.splice(i, 1); refreshStats(tgt); } }
 
-const syncShield = (w: World, u: Unit) => { const o = u.shield; u.shield = uc(u).shields.reduce((a, s) => a + s.n, 0); if (Math.ceil(o) !== Math.ceil(u.shield)) w.touch(u); };
+export const syncShield = (w: World, u: Unit) => { const o = u.shield; u.shield = uc(u).shields.reduce((a, s) => a + s.n, 0); if (Math.ceil(o) !== Math.ceil(u.shield)) w.touch(u); };
 export function addShield(w: World, tgt: Unit, n: number, dur = 8) {
   if (tgt.hp <= 0 || tgt.dead || !(n > 0) || !Number.isFinite(n)) return; const s = uc(tgt), room = tgt.stats.maxHp * 1.2 - tgt.shield; if (room <= 0) return;
   s.shields.push({ n: Math.min(n, room), until: w.time + dur }); s.shields.sort((a, b) => a.until - b.until); syncShield(w, tgt);

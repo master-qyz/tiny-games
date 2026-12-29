@@ -37,24 +37,53 @@ describe('外发光的流程', () => {
 
 describe('光从哪里来', () => {
   const beams = (h: HumanModel) => { let n = 0; h.root.traverseVisible(o => { if (o.layers.mask === 1 << GLOW) n++; }); return n; }, idle = { anim: 'idle', speed: 0, t: 0 } as const, go = (h: HumanModel, sec: number) => { for (let t = 0; t < sec; t += 1 / 60) h.update(1 / 60, { ...idle }); };
-  it('平时不发，放哪一位哪一位亮，散了就灭；变身全亮；隐去时跟着淡', () => {
+  it('平时只有兵发光，护身散了只余光刃，变身全亮，卸下后熄灭', () => {
     const d = new Desk(), s = new THREE.Scene(), g = new Glow(); s.add(g.group); const sees = () => { g.draw(d.r, s, cam); return g.used; };
     for (const sp of ['leafox', 'voltel']) {
-      const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }); h.setGear({ weapon: sp, armor: sp, wing: sp, relic: sp }); s.add(h.root); go(h, 0.5); expect(beams(h), sp + ' 平时').toBe(0); expect(sees()).toBe(0);
-      h.reveal('armor', 0.4); go(h, 0.3); const one = beams(h); expect(one, sp + ' 护身').toBeGreaterThan(0); expect(sees()).toBe(1); go(h, 3); expect(beams(h), sp + ' 散了').toBe(0); expect(sees()).toBe(0);
-      h.setMorph(sp); go(h, 0.5); expect(beams(h), sp + ' 变身').toBeGreaterThan(one); expect(sees()).toBe(1); h.setMorph(null); go(h, 2); expect(sees()).toBe(0); h.dispose(); s.remove(h.root);
+      const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }); h.setGear({ weapon: sp, armor: sp, wing: sp, relic: sp }); s.add(h.root); go(h, 0.5); expect(beams(h), sp + ' 平时').toBe(1); expect(sees()).toBe(1);
+      h.reveal('armor', 0.4); go(h, 0.3); const one = beams(h); expect(one, sp + ' 护身').toBeGreaterThan(1); expect(sees()).toBe(1); go(h, 3); expect(beams(h), sp + ' 散了').toBe(1); expect(sees()).toBe(1);
+      h.setMorph(sp); go(h, 0.5); expect(beams(h), sp + ' 变身').toBeGreaterThan(one); expect(sees()).toBe(1); h.setMorph(null); go(h, 2); expect(beams(h)).toBe(1); expect(sees()).toBe(1); h.setGear({}); go(h, .5); expect(beams(h)).toBe(0); expect(sees()).toBe(0); h.dispose(); s.remove(h.root);
     } g.dispose();
   });
-  it('兵位幻技只收展光层，通用镀光不占发光画布', () => {
+  it('光刃常驻、幻技、变身逐档增亮放大，通用镀光不占发光画布', () => {
     for (const type of ['sword', 'hammer']) {
       const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt;
       h.setGear({ weapon: 'leafox', wear: { hand: 'arm_' + type + '_2' } }); go(h, .5);
       const g = h.gear('weapon')!, a = g.pieces[0].inst, open = a.soul!.uOpen;
-      expect(open.value).toBe(0); h.reveal('weapon', .3); go(h, .25);
-      expect(open.value).toBe(1); expect(g.glow > 0).toBe(type === 'sword'); expect(beams(h)).toBe(+(type === 'sword'));
+      const count = +(type === 'sword'), u = a.soul!;
+      expect(open.value).toBe(1); expect(beams(h)).toBe(count); expect(g.glow > 0).toBe(!!count);
+      const base = u.uGain.value, light = u.uE.value;
+      h.reveal('weapon', .3); go(h, .25);
+      const cast = open.value, gain = u.uGain.value, beam = u.uE.value;
+      expect(cast).toBeGreaterThan(1); expect(gain).toBeGreaterThan(base); expect(beams(h)).toBe(count);
+      expect(g.glow > 0).toBe(!!count); if (count) expect(beam).toBeGreaterThan(light);
       expect(a.meshes[0].visible).toBe(true); expect(a.mats[0].u.uDis.value).toBe(0);
-      go(h, 3); expect(open.value).toBe(0); expect(beams(h)).toBe(0); h.dispose();
+      go(h, 3); expect(open.value).toBe(1); expect(beams(h)).toBe(count);
+      h.setMorph('leafox'); go(h, .6);
+      expect(open.value).toBeGreaterThan(cast); expect(u.uGain.value).toBeGreaterThan(gain); expect(beams(h)).toBe(count);
+      if (count) expect(u.uE.value).toBeGreaterThan(beam);
+      for (const dt of [.2, .25, 1 / 30, 1 / 60]) {
+        h.update(dt, idle); expect(open.value).toBeCloseTo(1.36); expect(u.uGain.value).toBeCloseTo(1.56);
+      }
+      h.setMorph(null); go(h, 1); expect(open.value).toBe(1); expect(u.uE.value).toBe(light); h.dispose();
     }
+  });
+  it('工具和收武器同步收刃，空手变身也不添拳套，远景保留光刃', () => {
+    const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt;
+    h.setGear({ weapon: 'leafox', wear: { hand: 'arm_sword_3' } }); go(h, .5);
+    const a = h.gear('weapon')!.pieces[0].inst;
+    for (const state of [{ anim: 'work' }, { anim: 'swim' }, { ride: { seat: 'astride', w: .2, bob: 0, lean: 0, go: 0 } }, { sitting: true }] as const) {
+      h.update(.25, { ...idle, ...state }); h.update(.05, { ...idle, ...state });
+      expect(a.lights().every(m => !m.visible)).toBe(true); expect(a.soul!.uE.value).toBe(0);
+      go(h, .3); expect(a.lights().every(m => m.visible)).toBe(true);
+    }
+    h.setHold('axe1'); go(h, .5); expect(a.lights().every(m => !m.visible)).toBe(true);
+    h.setHold(null); h.far(true); h.update(.25, { ...idle, anim: 'run', speed: 8 });
+    expect(a.soul!.uOpen.value).toBe(1); expect(a.meshes.every(m => m.visible)).toBe(true);
+    h.setHold('axe1'); go(h, .5); h.setGear({ weapon: 'leafox', wear: { hand: 'arm_bow_3' } });
+    h.update(.016, idle); expect(h.gear('weapon')!.pieces[0].inst.lights().every(m => !m.visible)).toBe(true);
+    h.setHold(null); go(h, .3);
+    h.setGear({ weapon: 'cindercub', wear: {} }); h.setMorph('cindercub'); go(h, .6); expect(h.gear('weapon')).toBeFalsy(); h.dispose();
   });
   it('灵甲一片片合上时各自白闪一下再落稳：变身时靴子先、刃尾后；平常放护身也闪；一开始就在位的不闪', () => {
     const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt; h.setGear({ weapon: 'leafox', armor: 'leafox', wing: 'leafox' }); const max = (g: 'armor' | 'wing', i: number) => { const x = h.gear(g)!.shells[i]; return Math.max(...x.u.uP.value.map(v => v.z)); }; go(h, 0.5);

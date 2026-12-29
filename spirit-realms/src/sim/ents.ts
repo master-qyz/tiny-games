@@ -82,6 +82,7 @@ export interface Conn { id: string; send(msgs: unknown[]): void; close(why?: str
 
 /** 一次施放的上下文，贯穿 op 递归执行 */
 export interface CastCtx {
+  bond?: import('./combat/stance').ArmorBond;
   key: SkillKey | 'proc' | 'reaction' | 'ai' | 'facility';
   atk: number; spi: number; element: Element;
   /** 瞄准点（地面/目标）与朝向 */

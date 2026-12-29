@@ -16,7 +16,9 @@ describe('光刃叠在实物外', () => {
       expect(lit.pieces.flatMap(p => p.inst.meshes).length).toBe(plain.pieces.flatMap(p => p.inst.meshes).length + 1);
       const first = lit.pieces[0].inst, light = first.bp.soul!;
       expect(light.attributes.position.array.every(Number.isFinite)).toBe(true);
-      expect(first.soul!.uOpen.value).toBe(0);
+      expect(first.soul!.uOpen.value).toBe(1);
+      const fx = light.attributes.aFx;
+      for (let i = 0; i < fx.count; i++) if (fx.getZ(i) !== 1) expect([type, fx.getZ(i)]).toEqual(['bow', 2]);
       lit.plate(.95); expect(first.soul!.uPlate.value).toBe(0);
       lit.soul(1, 1.45, .014, tier % 3); lit.long(1); lit.grand(true);
       expect(first.soul!.uOpen.value).toBe(1);

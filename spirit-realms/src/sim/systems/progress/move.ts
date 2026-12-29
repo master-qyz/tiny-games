@@ -43,7 +43,9 @@ export function place(w: World, p: PlayerEnt, x: number, z: number, y?: number) 
 }
 export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }) {
   if (p.hp <= 0 || p.downed !== undefined) return; if (![c.x, c.y, c.z, c.rot].every(Number.isFinite)) return;
-  const jumped = c.jump && c.seq > p.lastSeq && c.y > p.y && (p.airborne < 0.15 || p.statuses.some(s => s.id === 'feather'));
+  const wing = w.follow && uc(p).wing, airStep = !!wing?.jumped || p.airborne >= .15;
+  const canStep = wing && !wing.airStep && (wing.form === 'wings' || wing.form === 'boots' || p.statuses.some(s => s.id === 'feather'));
+  const jumped = c.jump && c.seq > p.lastSeq && c.y > p.y && (!airStep || canStep || !wing && p.statuses.some(s => s.id === 'feather'));
   if (c.seq > p.lastSeq) p.lastSeq = c.seq; p.rot = Math.atan2(Math.sin(c.rot), Math.cos(c.rot));
   const v = priv(p), free = impulse(w, p), r = riding(p), up = 0.35 + (r?.hover ?? 0), d = Math.hypot(c.x - p.x, c.z - p.z), lim = w.terrain.half + EDGE;
   if (d > v.budget + SLACK || Math.abs(c.x) > lim * 1.2 || Math.abs(c.z) > lim * 1.2) return correct(w, p);
@@ -56,7 +58,11 @@ export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: num
   p.x = c.x; p.y = y; p.z = c.z; p.moveAnim = ANIMS.has(c.a) ? c.a : 'idle'; if (!air) p.airborne = 0; else if (!p.airborne) p.airborne = 1e-3;
   if (w.follow) {
     const s = uc(p);
-    if (jumped && c.jump && c.a === 'jump' && !s.dash && !pinned(w, p)) followJump(w, p, c.jump);
+    if (jumped && c.jump && c.a === 'jump' && !s.dash && !pinned(w, p)) {
+      if (wing) { wing.jumped = true; if (airStep) wing.airStep = true; }
+      followJump(w, p, c.jump);
+    }
+    if (wing && !air && c.a !== 'jump' && c.a !== 'dodge') wing.airStep = wing.jumped = false;
     if (s.landing && !air && (c.a === 'idle' || c.a === 'walk' || c.a === 'run' || c.a === 'swim')) { const land = s.landing; s.landing = undefined; land.run(); }
   }
   if (p.animLock <= 0) p.anim = v.sleeping ? 'sleep' : ANIM_CODES[Math.max(0, ANIM_CODES.indexOf(p.moveAnim as MoveAnim))];

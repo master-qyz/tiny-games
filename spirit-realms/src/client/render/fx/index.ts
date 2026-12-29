@@ -16,7 +16,7 @@ import { BASE, mkCx, within } from './clarity';
 import { Numbers } from './numbers';
 import { capture, cast, die, emote, hitNode, level, magic, mark, morph, reaction, resetMagic, tele, text } from './magic';
 import { beam, blink, buff, chain, dash, launch, melee, orbit, platform, proj, summon, trap, wall } from './ops';
-import { follow } from './follow';
+import { drawForm, follow } from './follow';
 import { special } from './special';
 import { drawStatus } from './status';
 import { drawRide, drawSurge, resetSurge, ult } from './surge';
@@ -48,7 +48,7 @@ export function createFx(c: Ctx): FxSystem {
   };
   return {
     kit: k, event(e) { k.cam.copy(c.engine.camera.position); try { one(e); } catch (x) { console.error('[fx]', e, x); } },
-    update(dt) { dtS = Math.min(0.1, dt); num.update(); k.update(dtS); }, clear() { k.clear(); num.clear(); resetMagic(); resetSurge(); },
+    update(dt) { dtS = Math.min(0.1, dt); num.update(); drawForm(k); k.update(dtS); }, clear() { k.clear(); num.clear(); resetMagic(); resetSurge(); },
     burst(x: number, y: number, z: number, el: Element, shape?: FxShape, scale = 1) { const col = EC[el], E = EL[el]; if (shape) nova(k, k.wrap({ f: 'op', op: 'nova', src: 0, x, y, z, rot: 0, el, shape, p: { radius: 2.4 * scale } })); else { k.hit(x, y, z, col, E, scale); k.fire(E.burst, x, y, z, col, 0.7 * scale, 0.6); k.p.fire(DUST, x, y, z, col, 0.5 * scale, 0.5); } },
     attachStatus(_id, m, e, ride) { const q = e.v; if (q.ult) within(k.side(e.id).foe ? mkCx(1) : BASE, () => drawSurge(k, e, m.height, dtS)); if (q.ride && ride) drawRide(k, e, ride, dtS); if (!q.st && !q.au && !q.shield) return; m.root.getWorldPosition(v); drawStatus(k, v.x, v.y, v.z, m.height, m.radius, e.v, dtS); },
     dispose() { if (cur === k) cur = null; k.dispose(); resetMagic(); resetSurge(); },

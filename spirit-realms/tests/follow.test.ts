@@ -10,8 +10,10 @@ import { uc } from '../src/sim/combat/state';
 import { svc } from '../src/sim/services';
 import { boot, FakeConn } from './helpers';
 
-function start() {
+function start(classic = false) {
   const g = trialGame(), c = new FakeConn('local'), p = g.join(c, { c: 'join', pid: 'solo', name: '灵师', look: { hue: 80, skin: 1, robe: 0, hair: 2 } })!, w = g.worldOf(p);
+  // 两秒三选一仍是没有配置遁甲分型的世界规则，单独保留回归用例。
+  if (classic) w.follow = { ...TRIAL_FOLLOW, forms: undefined };
   const aim = { x: p.x, y: p.y + 0.8, z: p.z + 2, rot: 0, pitch: 0 };
   const run = (n: number) => { for (let i = 0; i < n; i++) g.tick(); };
   const cast = (key: ActiveSlot | 'ult') => g.handle(c, { c: 'cast', key, aim });
@@ -22,7 +24,7 @@ function start() {
 }
 for (const key of ACTIVE_SLOTS) for (const action of ['attack', 'jump', 'dodge'] as const) {
   it(key + ' → ' + action + ' 放空也能接，三选一', () => {
-    const { p, w, c, cast, attack, dodge, move, run, hint } = start();
+    const { p, w, c, cast, attack, dodge, move, run, hint } = start(key === 'wing' || key === 'armor');
     const z0 = p.z; cast(key); expect(hint()).toMatchObject({ slot: key, left: 2 }); run(4);
     if (action === 'attack') { attack(); expect(p.comboStep).toBe(1); dodge(); }
     if (action === 'jump') {
@@ -44,7 +46,7 @@ for (const key of ACTIVE_SLOTS) for (const action of ['attack', 'jump', 'dodge']
   });
 }
 it('两秒到期，失败不刷新，新招覆盖，变身清空', () => {
-  const { cast, run, hint, attack } = start();
+  const { cast, run, hint, attack } = start(true);
   cast('armor'); run(20); cast('armor'); expect(hint()?.left).toBeCloseTo(1);
   cast('weapon'); expect(hint()?.slot).toBe('weapon'); run(39); expect(hint()?.left).toBeCloseTo(0.05);
   run(1); attack(); expect(hint()).toBeUndefined(); cast('relic'); expect(hint()).toBeDefined(); cast('ult'); expect(hint()).toBeUndefined();
@@ -94,7 +96,7 @@ for (const hand of ['sword', 'hammer', 'bow'] as const) it(hand + ' 四种接攻
   }
 });
 it('冲刺停稳才计时，盾挡伤扩大反震，换界清空', () => {
-  const { g, w, p, c, run, cast, hint, attack } = start();
+  const { g, w, p, c, run, cast, hint, attack } = start(true);
   p.save.presets[0].wing = p.save.beasts.find(i => i.sp === 'sandviper')!.uid; svc.recompile(p);
   cast('wing'); expect(hint()).toBeUndefined(); run(6); expect(hint()?.left).toBeCloseTo(2);
   run(6); cast('armor'); expect(p.shield).toBeGreaterThan(0); svc.hurt(w, p, 20); run(4); attack(); run(2);

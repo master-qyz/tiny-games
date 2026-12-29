@@ -12,7 +12,7 @@ import { Rig, detail, type Blueprint } from './gear/mesh';
 import { Inst, T, tick } from './gear/mat';
 import { palette, type Pal } from './gear/motif';
 import { WMETA, type Mk, type Mount, type WMeta } from './gear/weapon';
-import { buildArm } from './gear/arms';
+import { buildArm, DRUM, ORB } from './gear/arms';
 import { ARMOR } from './gear/armor';
 import { WING, type WingMeta } from './gear/wing';
 import { RELIC } from './gear/relic';
@@ -26,10 +26,10 @@ import { beatOf, gate, pop } from './human/rise';
 
 export interface Piece { m: Mount; inst: Inst; act: (e: GearEnv) => void }
 export interface GearModel {
-  root: THREE.Object3D; slot: ActiveSlot; /** 灵兽；素兵器为空串 */ sp: string; el?: Element; kind: string; pieces: Piece[]; /** 专属灵甲 */ shell?: ShellInst; /** 专属灵甲连同变身的主部件 */ shells: ShellInst[]; /** 此刻往外发多强的光：0 不发(平时的兵器也是 0，只有刃自己微亮) */ readonly glow: number; /** 专属灵甲挂点 */ shellAt?: Mount; meta?: WMeta; wing?: WingMeta; /** 甲：旧设计里遮住的部位，陈列取景用 */ hide: string[];
+  root: THREE.Object3D; slot: ActiveSlot; /** 灵兽；素兵器为空串 */ sp: string; el?: Element; kind: string; pieces: Piece[]; /** 专属灵甲 */ shell?: ShellInst; /** 专属灵甲连同变身的主部件 */ shells: ShellInst[]; /** 发光画布强度，通用元素光只画网格外晕 */ readonly glow: number; /** 专属灵甲挂点 */ shellAt?: Mount; meta?: WMeta; wing?: WingMeta; /** 甲：旧设计里遮住的部位，陈列取景用 */ hide: string[];
   /** 灵体垫底几成实：图标用，小图贴在浅色卡片上才认得出 */ plate(k: number): void;
   update(dt: number, s: AnimState, e?: GearEnv, m?: ShellMove): void; dissolve(k: number, edge?: THREE.Color): void;
-  /** 灵体部分显现几成：k 0..1(0 整件不画)，gain 亮度，out 外扩(米)，rich 画几遍(0 手机 1 平时 2 变身)，lit 外发光是常亮的几倍，pop 刚凝成时白闪几成(专属灵甲逐片自己闪，只有兵器用得上) */ soul(k: number, gain?: number, out?: number, rich?: number, lit?: number, pop?: number): void; /** 光刃展开程度，0 贴刃，1 全开 */ long(k: number): void; /** 变身的主部件(刃轮)展开或合拢，自己演过程；没有的灵兽不理会 */ grand(on: boolean): void; /** 变身那套动作到了 t 秒：各件按先后合到身上，返回整件此刻显现几成；null=交还平常的显隐 */ rise(t: number | null): number; /** 灵体此刻画着没有 */ readonly lit: boolean; dispose(): void;
+  /** 灵体部分显现几成：k 0..1(0 整件不画)，gain 亮度，out 外扩(米)，rich 画几遍(0 手机 1 平时 2 变身)，lit 外发光是常亮的几倍，pop 刚凝成时白闪几成(专属灵甲逐片自己闪，只有兵器用得上) */ soul(k: number, gain?: number, out?: number, rich?: number, lit?: number, pop?: number): void; /** 光刃倍率，1 常驻全开 */ long(k: number): void; /** 变身的主部件(刃轮)展开或合拢，自己演过程；没有的灵兽不理会 */ grand(on: boolean): void; /** 变身那套动作到了 t 秒：各件按先后合到身上，返回整件此刻显现几成；null=交还平常的显隐 */ rise(t: number | null): number; /** 灵体此刻画着没有 */ readonly lit: boolean; dispose(): void;
 }
 interface BP { parts: { m: Mount; bp: Blueprint }[]; refs: number; pal?: Pal; wing?: WingMeta; hide?: string[] }
 const cache = new Map<string, BP>(), IDLE = 40;
@@ -77,10 +77,12 @@ function assemble(B: BP | null, o: Pick<GearModel, 'slot' | 'sp' | 'kind' | 'el'
     dissolve(k, edge) { for (const p of pieces) p.inst.dissolve(k, edge); shell?.set(1 - k); },
     plate(k) { if (slot === 'weapon' && !o.bare) return; for (const p of pieces) if (p.inst.soul) p.inst.soul.uPlate.value = k; for (const s of shells) s.u.uK.value.w = k; },
     long(k) { for (const p of pieces) if (p.inst.soul) p.inst.soul.uOpen.value = k; }, get lit() { return lit; },
-    soul(k, gain = 1, out = 0, rich = 1, more = 1, pop = 0) { lit = k > 0; /* 外发光跟着显隐涨落；兵器一直在手上，平时(gain=1)不发，出招与变身才亮起来 */ glow = worn ? veiled ? k * Math.min(1.25, 0.85 + (gain - 1) * 0.8) : Math.min(1, Math.max(0, gain - 1) / 0.25) * Math.min(1.8, 0.35 + gain) : 0; for (const p of pieces) p.inst.shine((veiled ? glow : Math.min(1, glow)) * more); /* 刃面的光料封顶，留住里面的实物色 */ glow *= more; for (const s of shells) s.shine(glow); for (const p of pieces) { const u = p.inst.soul; if (!u) continue; p.inst.outline(rich > 0); if (veiled) { u.uDis.value = 1 - k; p.inst.root.visible = k > 0.01; } u.uGain.value = gain; u.uOut.value = slot === 'weapon' ? 0 : out; u.uPop.value = pop; } if (shell) { shell.set(k); shell.passes(rich && shell.cheap ? 2 : Math.min(1, rich)); /* 排上了小画布就不画几何外晕 */ shell.u.uG.value.set(Math.min(1.15, gain), gain, Math.min(1, gain), out); } if (big1) { big1.passes(Math.min(1, rich)); big1.u.uG.value.set(Math.min(1.15, gain), gain, Math.min(1, gain), 0); } },
+    soul(k, gain = 1, out = 0, rich = 1, more = 1, pop = 0) { lit = k > 0; glow = !worn ? 0 : k * (veiled ? Math.min(1.25, .85 + (gain - 1) * .8) : Math.min(1.85, .82 + (gain - 1) * 1.8)) * more;
+      for (const p of pieces) p.inst.shine(veiled ? glow : Math.min(1.65, glow));
+      for (const s of shells) s.shine(glow); for (const p of pieces) { const u = p.inst.soul; if (!u) continue; p.inst.outline(rich > 0); if (veiled) { u.uDis.value = 1 - k; p.inst.root.visible = k > 0.01; } u.uGain.value = gain; u.uOut.value = slot === 'weapon' ? 0 : out; u.uPop.value = pop; } if (shell) { shell.set(k); shell.passes(rich && shell.cheap ? 2 : Math.min(1, rich)); /* 排上了小画布就不画几何外晕 */ shell.u.uG.value.set(Math.min(1.15, gain), gain, Math.min(1, gain), out); } if (big1) { big1.passes(Math.min(1, rich)); big1.u.uG.value.set(Math.min(1.15, gain), gain, Math.min(1, gain), 0); } },
     dispose() { if (dead) return; dead = true; if (B) B.refs--; for (const p of pieces) p.inst.dispose(); big1?.dispose(); shell?.dispose(); own?.skeleton.dispose(); root.removeFromParent(); } };
 }
-/** 自己的兵器。sp=兵位灵兽(没有就是素兵器)；bare=空手，只有这只灵兽化的灵体拳套；skel 传了表示拿在人手里(小件放大) */
+/** 自己的兵器。sp=兵位灵兽(没有就是素兵器)；bare=空手图标，只画灵体拳套；skel 传了表示拿在人手里(小件放大) */
 export function createArm(type: WeaponType, tier: number, sp: string | null = null, shiny = false, o: { bare?: boolean; skel?: Skel } = {}): GearModel {
   const el = sp ? getSpecies(sp)?.element : undefined, ok = !!sp && bladeOk(sp, type), geo = ok ? shellOf('weapon', sp!, { type }) : null, big = o.skel ? WORN[type] ?? 1 : 1;
   const B = blueprint(`arm:${type}:${tier}:${sp ?? ''}:${o.bare ? 1 : 0}`, (_, mk) => {
@@ -88,7 +90,7 @@ export function createArm(type: WeaponType, tier: number, sp: string | null = nu
   });
   const worn = !!o.skel && ok; // 通用镀光只用随网格画的外晕，不占发光画布的席位
   const insts = B.parts.map(({ bp }) => new Inst(bp, { soul: sp && el ? soulPal(sp, shiny) : undefined, noMotes: true, worn }));
-  const u = insts[0].soul; if (u) { u.uOpen.value = o.bare ? 1 : 0; u.uBase.value = WMETA[type].base; u.uCoat.value = ok ? 0 : 1; }
+  const u = insts[0].soul; if (u) { u.uOpen.value = 1; u.uBase.value = type === 'bow' ? 0 : type === 'hammer' ? DRUM.y : type === 'staff' ? ORB.y : WMETA[type].base; u.uCoat.value = ok ? 0 : 1; }
   return assemble(B, { slot: 'weapon', sp: sp ?? '', kind: type, el, big, bare: o.bare, stand: !o.skel, worn, insts });
 }
 /** 甲、遁、器：灵兽化成的光。skel：人物骨架；不传则自带站姿骨架，便于单独陈列。兵位给出这只灵兽原来那种兵形 */

@@ -12,7 +12,7 @@ import { palette } from './motif';
 
 /** beam 是光本身的颜色，画法只认它 */
 export interface GhostPal { beam: string }
-export interface GhostU extends MatU { uBeam: { value: THREE.Color }; /** 外发光多强，0 不发 */ uE: { value: number }; /** 垫底几成实：只给图标，小图贴在浅色卡片上才认得出形状 */ uPlate: { value: number }; /** 沿法线外扩(米)：凝成的一瞬与变身期间 */ uOut: { value: number }; /** 浓淡：1 平时，变身更亮 */ uGain: { value: number }; /** 刚凝成时白闪几成 */ uPop: { value: number }; /** 自下而上合到身上时，此刻合到多高(米)：紧挨着的一截是白热的；合完给个大数 */ uCut: { value: number }; /** 铭文一格多大(米)，0 不画 */ uGly: { value: number }; /** 兵器从贴刃光到展开、只镀元素光、伸展支点 */ uOpen: { value: number }; uCoat: { value: number }; uBase: { value: number } }
+export interface GhostU extends MatU { uBeam: { value: THREE.Color }; /** 外发光多强，0 不发 */ uE: { value: number }; /** 垫底几成实：只给图标，小图贴在浅色卡片上才认得出形状 */ uPlate: { value: number }; /** 沿法线外扩(米)：凝成的一瞬与变身期间 */ uOut: { value: number }; /** 浓淡：1 平时，变身更亮 */ uGain: { value: number }; /** 刚凝成时白闪几成 */ uPop: { value: number }; /** 自下而上合到身上时，此刻合到多高(米)：紧挨着的一截是白热的；合完给个大数 */ uCut: { value: number }; /** 铭文一格多大(米)，0 不画 */ uGly: { value: number }; /** 光刃倍率、通用元素光、伸展支点 */ uOpen: { value: number }; uCoat: { value: number }; uBase: { value: number } }
 /** 画质开关：手机低画质省掉外晕与被挡住的棱 */
 export const soulFx = { rich: true };
 /** 各元素的光色：白天草地、蓝天上都要一眼分得开，暗系是亮紫，不能真的暗 */
@@ -49,7 +49,7 @@ vN = transformedNormal;
 #else
 vN = normalMatrix * normal;
 #endif
-transformed += normal * uOut; ${pass === 'blade' ? 'if ( vLayer == 1. ) transformed -= ( position - vec3( 0., uBase, 0. ) ) * .16 * ( 1. - uOpen );' : ''} if ( uDis > 0. ) transformed += normal * uDis * uDis * ( .03 + .09 * fract( sin( dot( position, vec3( 91.7, 47.3, 63.1 ) ) ) * 437.5 ) );
+transformed += normal * uOut; ${pass === 'blade' ? 'if ( vLayer == 1. ) transformed += ( position - vec3( 0., uBase, 0. ) ) * vec3( 1.55, .83, 1.55 ) * ( uOpen - 1. );' : ''} if ( uDis > 0. ) transformed += normal * uDis * uDis * ( .03 + .09 * fract( sin( dot( position, vec3( 91.7, 47.3, 63.1 ) ) ) * 437.5 ) );
 if ( aFx.y != 0. ) { float w = aFx.z * 6.28, sp = aFx.y < 0. ? 11. : 2.6, am = abs( aFx.y ); transformed += am * vec3( sin( uT * sp + w + position.y * 9. ), .45 * sin( uT * sp * 1.31 + w * 1.7 ), cos( uT * sp * .83 + w + position.y * 7. ) ); }`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 vV = -mvPosition.xyz;${pass === 'line' ? `
@@ -65,23 +65,24 @@ vec3 V = normalize( vV ), N = normalize( vN ); if ( dot( N, V ) < 0. ) N = -N; f
 float fl = fract( vOb.y * .8 + dot( vOb.xz, vec2( .25 ) ) - uT * .3 ), sw = smoothstep( 0., .06, fl ) * ( 1. - smoothstep( .06, .4, fl ) );
 float pop = max( uPop, exp( -max( 0., uCut - vOb.y ) * 7. ) ); const vec3 gB = vec3( 1.15, .60, .06 ); vec3 W = mix( uBeam, vec3( 1. ), .72 ) * 1.55;
 ${pass === 'blade' ? `
-// aFx.z 区分贴刃光、展开的光片和始终跟弦的光。两层交接时只改光，不动实物
-float layer = vLayer > 1.5 ? .42 + .42 * uOpen : vLayer > .5 ? uOpen * ( 1. - .26 * uCoat ) : .62 * ( 1. - uOpen );
+// 光弦只跟弓弦骨骼，光翼则从握把向两端伸展
+float layer = vLayer > 1.5 ? .84 : 1. - .15 * uCoat;
+float flow = smoothstep( 1.18, 1.36, uOpen ) * sw;
 float px = max( .001, fwidth( vGlow ) ), ln = smoothstep( 1. - clamp( px * 1.35, .065, .28 ), 1., gl ) * min( 1., .58 / px );
 float nr = pow( gl, 3.6 ), au = clamp( vColor.r * 4. - vColor.b * 6., 0., 1. ), halo = pow( clamp( 2. + vGlow, 0., 1. ), 3. );
-if ( layer < .001 ) discard;
+pop = max( pop, flow * .8 );
 ` : `float rim = pow( 1. - fc, 2.2 ), ln = ${pass === 'line' ? '1.' : beam ? 'smoothstep( .6, .84, 1. - fc )' : '0.'}, nr = clamp( rim * .9 + gl * .4, 0., 1. ), au = 0.;
 if ( uGly > 0. ) { vec3 q = abs( vNo ); vec2 p = ( q.y > .8 ? vOb.xz : q.z > q.x ? vOb.xy : vOb.zy ) / uGly; au = max( au, texture2D( uGt, p ).a * ( 1. - ln ) * smoothstep( .3, .6, fc ) * smoothstep( .46, .52, vn( vOb * 5.5 + 3. ) ) * ( uGly > .2 ? smoothstep( 1., 1.08, vOb.y ) * ( 1. - smoothstep( 1.4, 1.48, vOb.y ) ) : 1. ) ); /* 整件甲只在胸背刻铭文，裤腿、后脑勺上不印得一截一截 */ }`}
 ${beam ? `float a = min( 1.1, .1 + .34 * nr + .6 * ln + .8 * au + .4 * pop ) * ( 1. + pop ) * uE * uFade * diffuseColor.a * ( 1. - uDis ) * ( 1. - .55 * uFlash.a )${pass === 'blade' ? ' * layer * step( 0., vGlow )' : ''}; vec3 c = mix( mix( uBeam, ${BEAM_GOLD}, au ), vec3( .8 ), pop * .12 ) * a; a *= au; c = mix( c, dot( c, vec3( .3, .59, .11 ) ) * 1.4 * uTint.rgb, uTint.a ); outgoingLight = c; diffuseColor.a = a;` : pass === 'blade' ? `
 float edge = max( ln, .54 * nr ), o = .94;
-float a = .048 + .036 * sw + .36 * nr + .41 * ln;
+float a = .044 + .025 * sw + .36 * nr + .41 * ln + flow * ( .05 + .26 * nr );
 vec3 c = mix( uBeam, W, .58 * ln ); c = mix( c, mix( gB, vec3( 1.35, 1.04, .52 ), .48 ), au );
 // 金尖和回纹分开处理，金尖只亮边，不涂实整片
 float ink = au * ( 1. - smoothstep( .03, .12, vColor.b ) );
-a = max( a, .66 * ink ); if ( vGlow < 0. ) { a = halo * .52; o = .57; }
+a = max( a, .66 * ink ); if ( vGlow < 0. ) { a = halo * (.57 + .48 * (uOpen - 1.)); o = .57; }
 float seal = texture2D( uGt, ( vOb.zy + vOb.xy * vec2( .7, 0. ) ) * 3. ).a;
-a += .15 * seal * nr * uOpen; a *= layer * min( uGain, 1.16 ); a = min( .88, a + edge * .14 * pop * layer );
-c = mix( c, W, min( .65, pop * edge + dE ) ); c = mix( c, dot( c, vec3( .3, .59, .11 ) ) * 1.4 * uTint.rgb, uTint.a );
+a += .15 * seal * nr * uOpen; a *= layer * min( uGain, 1.32 ); a = min( .88, a + edge * .14 * pop * layer );
+c = mix( c, W, min( .65, pop * edge + dE + .4 * flow ) ); c = mix( c, dot( c, vec3( .3, .59, .11 ) ) * 1.4 * uTint.rgb, uTint.a );
 outgoingLight = mix( c, uFlash.rgb, uFlash.a ); diffuseColor.a *= a;
 ` : `// 光膜：中间薄薄一层淡光，越近轮廓与棱边越浓；再裹一道饱和的本色，芯子白热
 float a = .06 + .1 * lu * lu + .06 * sw + .04 * max( N.y, 0. ), bw = clamp( nr * .62, 0., 1. ), o = mix( .5, .85, min( 1., bw * 1.5 ) ); vec3 c = mix( uBeam, vec3( 1. ), .14 ); c = mix( c, uBeam * 1.12, bw / ( bw + a * .6 ) ); a += bw * ( 1. - a );

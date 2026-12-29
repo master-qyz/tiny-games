@@ -157,26 +157,22 @@ export function buildArm(mk: { piece(m: Mount, f: (b: Rig) => void): void }, typ
     if (!P || h !== hands[0]) return;
     soulEdge.begin(P);
     const e = EDGE[type]?.();
-    const draw = (open: boolean) => {
-      if (open && o.special) return soulEdge.special(b, o.special);
-      if (e) soulEdge.blade(b, type, e, PROFILE[type as keyof typeof PROFILE], open, !!o.coat);
-      else if (type === 'hammer') soulEdge.drum(b, DRUM, open);
-      else if (type === 'staff') b.at([0, 0, 0], FACE, undefined, () => soulEdge.core(b, ORB, open));
-      else if (type === 'bow') { const L = LIMB(); for (const s of [1, -1]) b.at([0, 0, z], undefined, [1, s, 1], () => soulEdge.limb(b, L, PROFILE.bow, open)); }
-      else if (type === 'fist') soulEdge.fist(b, open);
-      else if (type === 'gun') soulEdge.barrel(b, .11, .15, .27, .034, open);
-      else if (type === 'cannon') soulEdge.barrel(b, .18, .18, .41, .17, open);
-      else if (type === 'whip') for (let i = 0; i < 11; i++) b.on('whip' + i, () => soulEdge.link(b, i, 11, 1.15 - i * .055, open));
-      else if (type === 'fan') for (let i = 0; i < 9; i++) b.on('rib' + i, () => soulEdge.leaf(b, i, (i - 4.5) * .0035, open));
-      else if (type === 'ring') soulEdge.hoop(b, open);
-      else if (type === 'umbrella') b.on('canopy', () => soulEdge.canopy(b, .56, open));
-      else if (type === 'lute') b.at([0, -.42, 0], undefined, undefined, () => soulEdge.lute(b, open));
-    };
+    const layers = () => b.set({ ph: 1 }, () => {
+      if (o.special) return soulEdge.special(b, o.special);
+      if (e) soulEdge.blade(b, type, e, PROFILE[type as keyof typeof PROFILE], !!o.coat);
+      else if (type === 'hammer') soulEdge.drum(b, DRUM);
+      else if (type === 'staff') b.at([0, 0, 0], FACE, undefined, () => soulEdge.core(b, ORB));
+      else if (type === 'bow') { const L = LIMB(); for (const s of [1, -1]) b.at([0, 0, z], undefined, [1, s, 1], () => soulEdge.limb(b, L, PROFILE.bow)); }
+      else if (type === 'fist') soulEdge.fist(b);
+      else if (type === 'gun') soulEdge.barrel(b, .11, .15, .27, .034);
+      else if (type === 'cannon') soulEdge.barrel(b, .18, .18, .41, .17);
+      else if (type === 'whip') for (let i = 0; i < 11; i++) b.on('whip' + i, () => soulEdge.link(b, i, 11, 1.15 - i * .055));
+      else if (type === 'fan') for (let i = 0; i < 9; i++) b.on('rib' + i, () => soulEdge.leaf(b, i, (i - 4.5) * .0035));
+      else if (type === 'ring') soulEdge.hoop(b);
+      else if (type === 'umbrella') b.on('canopy', () => soulEdge.canopy(b, .56));
+      else if (type === 'lute') b.at([0, -.42, 0], undefined, undefined, () => soulEdge.lute(b));
+    });
     if (type === 'bow') for (const s of [1, -1]) b.on(s > 0 ? 'strU' : 'strD', () => soulEdge.string(b, s));
-    const layers = () => {
-      if (!o.bare) b.set({ ph: 0 }, () => draw(false));
-      b.set({ ph: 1 }, () => draw(true));
-    };
     if (type === 'ring') b.on('spinX0.8#r', layers); else layers();
     // 双持两道光共用一张蒙皮，副手这根骨头装配时挂到另一件实物上
     if (hands.length > 1) b.bone('twin', [0, 0, 0], undefined, layers);

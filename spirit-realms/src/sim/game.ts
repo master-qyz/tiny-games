@@ -12,6 +12,7 @@ import { pushOut } from '../shared/physics';
 import { Bus } from './events';
 import type { Conn, PlayerEnt } from './ents';
 import { games, svc } from './services';
+import { formHint } from './combat/stance';
 import { followHint } from './combat/follow';
 import { tempGains } from './combat/status';
 import { World, type System } from './world';
@@ -180,7 +181,7 @@ export class Game {
   guard(f: () => void) { try { f(); } catch (e) { this.fault ??= e; } }
   vitals(p: PlayerEnt): Vitals {
     const r = (v: number) => Math.round(v * 100) / 100, cd: Vitals['cd'] = {}; for (const k in p.cds) if (p.cds[k] > 0) cd[k as 'weapon'] = [r(p.cds[k]), r((p.compiled.skills as any)[k]?.cd ?? (k === 'combo' ? p.compiled.combo?.cd : 0) ?? 0)];
-    return { follow: followHint(this.worldOf(p), p), hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, ultBase: p.ultOn?.base, ultAdded: p.ultOn && r(p.ultOn.added), downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, thrown: (p.rideBan ?? 0) > this.save.played ? r(p.rideBan! - this.save.played) : undefined, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
+    return { forms: formHint(this.worldOf(p), p), follow: followHint(this.worldOf(p), p), hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, ultBase: p.ultOn?.base, ultAdded: p.ultOn && r(p.ultOn.added), downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, thrown: (p.rideBan ?? 0) > this.save.played ? r(p.rideBan! - this.save.played) : undefined, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
   }
   // ───── 存档 ─────
   storePlayer(p: PlayerEnt) { const s = p.save; s.hp = p.hp / p.stats.maxHp; if (!p.realm) { s.x = p.x; s.y = p.y; s.z = p.z; } }

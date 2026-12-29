@@ -20,39 +20,19 @@ export function orbitMode(s: AnimState): Mode {
   return !s.orbit || s.downed || s.anim === 'swim' || s.anim === 'dead' || s.anim === 'sleep' ? 'off' : s.orbit.mode;
 }
 
+// 人物面朝 +z，背后看时 +x 在屏幕左侧。收敛也留在原来那一侧。
+const HOME = [[.86, 1.44, -.04], [-1.08, 1.91, -.04], [-1.01, .94, -.04]];
+const REST = [[.82, 1.91, -.44], [-1.33, 1.89, -.43], [-.78, 1.66, -.38]];
 class Flight {
-  p = new V(); lag = new V(); speed = new V(); color = new THREE.Color();
-  private delay = 0;
+  p = new V(); color = new THREE.Color();
   cold = false; flash = 0; t = 0; size = 1; light = 1;
   constructor(readonly i: number) {}
-  advance(dt: number, cd: boolean, quiet: number, velocity: Vec, turn: number, lift: number, far = 0) {
+  advance(dt: number, cd: boolean, quiet: number, lift: number) {
     this.flash = this.cold && !cd ? 1 : Math.max(0, this.flash - dt * 3.8); this.cold = cd;
     this.size = (cd ? .68 : 1 + .23 * this.flash) * (1 - .4 * quiet);
     this.light = (cd ? .38 : 1 + this.flash) * (1 - .6 * quiet);
-    // 冷却结束逐渐追回相位，免得某次技能后两件长期重叠。
-    const step = cd ? .32 * dt : dt + Math.min(this.delay, .8 * dt);
-    this.delay = (this.delay + dt - step) % (2 * Math.PI / .82);
-    const i = this.i, t = this.t += step, base = [.02, 2.12, 4.21][i] + t * .82 + .16 * Math.sin(t * 1.67 + i);
-    // 两侧慢，越过前后中线时快。三件错相，避免不同转速一直追到一起。
-    const phase = Math.atan2(Math.sin(base), 2.65 * Math.cos(base));
-    const x = Math.cos(phase), z = Math.sin(phase), r = .54 + far * (.69 - .31 * z) + .044 * Math.sin(t * 2.3 + i);
-    // 欠阻尼弹簧吃速度而非位置，传送不会把小件甩到几米外。低帧率下拆步积分。
-    const f = 102 - i * 11, steps = Math.ceil(dt * 90), h = dt / Math.max(1, steps), a = this.lag, v = this.speed;
-    for (let j = 0; j < steps; j++) {
-      v.x += (clamp(-velocity.x * .042 + turn * z * .026, -.32, .32) - a.x) * f * h;
-      v.y += (clamp(-velocity.y * .034, -.22, .22) - a.y) * f * h;
-      v.z += (clamp(-velocity.z * .057 - turn * x * .026, -.46, .33) - a.z) * f * h;
-      v.multiplyScalar(1 - 7 * h); a.addScaledVector(v, h);
-    }
-    // 限制圆心滞后量，冲刺时向前掠过的半圈也不会翻到人物另一侧。
-    const drag = Math.min(1, .34 / Math.max(.001, Math.hypot(a.x, a.z)));
-    const p = this.p.set(x * r + a.x * drag, lerp([1.29, 1.04, 1.48][i], 1.15 - .78 * z, far) + a.y + .072 * Math.sin(t * 2.6 + i * 3), z * (.64 + .16 * far) + a.z * drag);
-    // 收敛沿外弧到两肩外上方，第三件再错开半个身位。
-    const theta = Math.atan2(p.x, -p.z), side = [1.05, -1.12, 1.29][i], diff = side - theta;
-    const angle = theta + Math.atan2(Math.sin(diff), Math.cos(diff)) * quiet;
-    const radius = lerp(Math.max(.58, Math.hypot(p.x, p.z)), [.89, 1.31, 1.32][i], quiet);
-    p.x = radius * Math.sin(angle); p.z = -radius * Math.cos(angle);
-    p.y = lift + lerp(Math.min(p.y, .52 + 1.38 * smooth(Math.abs(Math.sin(angle)), .16, .74)), [1.91, 1.82, 1.65][i], quiet);
+    const i = this.i, a = HOME[i], b = REST[i], t = this.t += dt * (cd ? .32 : 1);
+    this.p.set(lerp(a[0], b[0], quiet), lift + lerp(a[1], b[1], quiet) + .021 * Math.sin(t * .93 + i * 2), lerp(a[2], b[2], quiet));
   }
 }
 
@@ -120,9 +100,9 @@ export class Orbit {
     b[n++] = u; b[n++] = v; b[n++] = c.r; b[n++] = c.g; b[n++] = c.b; b[n++] = k * this.light; this.n = n;
   }
   private halo(q: Flight, r: number, k: number) {
-    const a = .3 * Math.sin(q.t * 1.3 + q.i) + (q.i === 2 ? .57 : .1), c = Math.cos(a), s = Math.sin(a);
+    const a = .08 * Math.sin(q.t * .64 + q.i) + (q.i === 2 ? .57 : .1), c = Math.cos(a), s = Math.sin(a);
     const point = (j: number, w: number, dy = 0, gold = false) => {
-      const t = j * Math.PI / 16 + q.t * 1.6, x = Math.cos(t) * (r + w) - Math.sin(t) * dy, y = Math.sin(t) * (r + w) * .69 + Math.cos(t) * dy;
+      const t = j * Math.PI / 16 + q.t * .19, x = Math.cos(t) * (r + w) - Math.sin(t) * dy, y = Math.sin(t) * (r + w) * .69 + Math.cos(t) * dy;
       this.vertex(q.p, x * c - y * s, x * s + y * c, Math.sin(t) * r * .6, gold ? .875 : .625, .625, k * (gold ? 1 : .42 + .44 * Math.cos(j * .59)));
     };
     for (let j = 0; j < 32; j++) {
@@ -133,14 +113,14 @@ export class Orbit {
     }
   }
   private draw(q: Flight, k: number, returning: boolean) {
-    const r = .121 * q.size, i = q.i, tilt = .105 * Math.sin(q.t * 2 + i) + q.lag.x * .45;
+    const r = .121 * q.size, i = q.i, tilt = .055 * Math.sin(q.t * .78 + i);
     if (k < .45) this.halo(q, r * 1.29, 1 - k / .45);
     for (let j = 0; j < 4; j++) {
       const sx = (j & 1) * 2 - 1, sy = j < 2 ? 1 : -1, t = clamp((k - j * .056) * 1.21, 0, 1);
       if (t >= 1) continue;
       const curve = Math.sin(t * Math.PI), split = curve * smooth(t, 0, .77), dx = sx * split * .076, dy = sy * split * .084, a = tilt + sx * split * .48;
       const at = (v: number) => pt.lerpVectors(q.p, target, v).addScaledVector(start, Math.sin(v * Math.PI));
-      start.set(returning ? Math.sign(target.x) * .32 : 0, .036 + sy * .032, q.p.z > .1 ? .14 : -.14);
+      start.set(0, returning ? 0 : .036 + sy * .032, 0);
       if (t > 0) {
         const trail = (l: number, side: number) => {
           const f = l / 9, u = returning ? lerp(t, 1, f) : t * (1 - f), b = Math.sin(u * Math.PI) * smooth(u, 0, .77);
@@ -155,7 +135,7 @@ export class Orbit {
       at(t); corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 1);
     }
   }
-  update(dt: number, s: AnimState, velocity: Vec, turn: number, face: Vec, gear: (sl: Charm) => GearModel | undefined, levels: Record<Charm, { k: number; up: boolean }>, anchor: (s: Charm, v: Vec) => Vec, rise: number | null, fade: number) {
+  update(dt: number, s: AnimState, face: Vec, gear: (sl: Charm) => GearModel | undefined, levels: Record<Charm, { k: number; up: boolean }>, anchor: (s: Charm, v: Vec) => Vec, rise: number | null, fade: number) {
     const mode = orbitMode(s), o = s.orbit, cam = o?.camera;
     this.n = 0;
     this.quiet += (+(!!o?.quiet || !!s.ride || s.anim === 'work' || !!s.cast?.tool) - this.quiet) * (1 - Math.exp(-dt * 15));
@@ -170,9 +150,14 @@ export class Orbit {
       this.face.value.set(head.x * f - aim.x, head.y * f - aim.y, .18 * f);
     }
     const far = cam ? smooth(-head.z, 2.8, 4.6) : 0;
+    // 镜头水平右轴在人物局部的投影。直接抵消本帧转向，跨 ±π 也无需追角度。
+    const m = view.elements, len = o?.local && cam ? Math.hypot(m[0], m[8]) : 0;
+    const x = len ? -m[0] / len : 1, z = len ? -m[8] / len : 0;
     for (const q of this.flights) {
       const sl = charms[q.i], g = gear(sl); if (!g) continue;
-      q.advance(dt, (o?.cd?.[sl]?.[0] ?? 0) > 0, this.quiet, velocity, turn, rise === null ? 0 : riseY(rise), far);
+      q.advance(dt, (o?.cd?.[sl]?.[0] ?? 0) > 0, this.quiet, rise === null ? 0 : riseY(rise));
+      const p = q.p, side = Math.sign(p.x);
+      p.set(x * p.x - z * p.z, p.y, z * p.x + x * p.z);
       if (mode === 'off' || mode === 'relic' && sl !== 'relic') continue;
       let k = levels[sl].k;
       if (rise !== null && rise < BEATS[3] + FLY) {
@@ -184,17 +169,8 @@ export class Orbit {
       if (cam) {
         eye.copy(q.p).applyMatrix4(view);
         const depth = -eye.z;
-        // 图案占图格约八成，按人物深度补偿前后半圈的透视差。
+        // 图案占图格约八成，按人物深度补偿透视差。
         q.size *= lerp(1, 1.94 * clamp(depth / Math.max(.1, -head.z), .76, 1.24), far);
-        const d = .125 * q.size + depth * .071 / focal;
-        eye.x -= aim.x * depth / focal; eye.y -= aim.y * depth / focal;
-        const avoid = o?.cursor ? 1 - smooth(Math.hypot(eye.x, eye.y), d, d + .24) : 0;
-        // 准星外侧沿屏幕横向绕开，否则两件会一起被压到腰线。
-        const lateral = far * smooth(Math.abs(eye.x), .12, .4), m = view.elements;
-        const shift = Math.sign(eye.x) * lateral * avoid * Math.max(0, d + .08 - Math.abs(eye.x));
-        q.p.x += m[0] * shift; q.p.z += m[8] * shift;
-        q.p.y -= (1 - lateral) * (1 - this.quiet) * avoid * clamp(eye.y + d + .05, 0, Math.max(0, q.p.y - .48));
-        eye.copy(q.p).applyMatrix4(view);
         const f = eye.z / Math.min(-.1, head.z);
         this.light *= smooth(Math.hypot(eye.x - head.x * f, eye.y - head.y * f), .16 + .12 * f, .27 + .16 * f);
       }
@@ -204,9 +180,10 @@ export class Orbit {
         const to = sl === 'relic' && rise !== null ? 'armor' : sl;
         anchor(to, target);
         if (returning) {
-          const side = q.p.x < 0 ? -1 : 1;
-          target.x = side * Math.max(.36, Math.abs(target.x));
-        } else if (to === 'armor') target.z += q.p.z > .1 ? .12 : -.15;
+          // 只沿本件所在侧直返，尾迹也不穿过背心。
+          const shift = side * .38 - (x * target.x + z * target.z);
+          target.x += x * shift; target.z += z * shift;
+        } else if (to === 'armor') target.z -= .15;
       }
       this.draw(q, k, returning);
     }

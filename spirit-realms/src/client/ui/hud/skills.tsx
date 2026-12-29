@@ -9,6 +9,7 @@ import { getItem, getSpecies, RESONANCES } from '../../../shared/data';
 import { ELEMENT_INFO, SLOT_INFO, SLOT_LV } from '../../../shared/data/elements';
 import { GAIT_NAME, rideOf } from '../../../shared/ride';
 import { WEAPONS } from '../../../shared/data/weapons';
+import { FORMS, STEP } from '../../../shared/data/forms';
 import { MORPH, ULT_MAX } from '../../../shared/constants';
 import { Burst, Dots, Keycap, BeastPic, cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../kit';
 import { Ico, Key } from '../icons';
@@ -44,12 +45,26 @@ function Seat({ app, slot, tk }: { app: App; slot: ActiveSlot | 'core'; tk?: boo
 }
 /** 解锁动画当面放完才算放过：界面盖着时先留着 */
 function usePopped() { const n = popped.value.length, away = !!route.value; useEffect(() => { if (!n || away) return; const t = setTimeout(() => { popped.value = []; }, 2200); return () => clearTimeout(t); }, [n, away]); }
+function FormTip({ app, slot, sp }: { app: App; slot: ActiveSlot; sp?: string }) {
+  const rule = sp && FORMS[sp];
+  if (!app.store.vit.value?.forms || !rule || slot !== 'wing' && slot !== 'armor') return null;
+  const [attack, jump, dodge] = STEP[rule.form];
+  return <div class="gold">{slot === 'wing' ? `遁态至多 ${rule.wing} 秒 · ${jump}、${dodge}各耗一秒，攻击化为${attack}`
+    : rule.kind === 'attack' ? `攻击甲 · ${rule.trait}结束后两秒内可接招` : `持续甲 · ${rule.trait} ${rule.armor} 秒，攻击消耗余力反震`}</div>;
+}
+function StateRing({ app, slot }: { app: App; slot: ActiveSlot }) {
+  const states = app.store.vit.value?.forms, f = slot === 'wing' || slot === 'armor' && states?.sustain ? states?.[slot] : undefined;
+  if (!f) return null;
+  return <span class={cx('state-ring', f.left < 1.6 && 'ending')} style={{ '--left': f.left / f.total }}>
+    <b class="num">{Math.ceil(f.left)}秒</b>
+  </span>;
+}
 function Node({ app, slot, tk }: { app: App; slot: ActiveSlot; tk?: boolean }) {
   const s = app.store, c = s.loadout.value?.compiled.skills[slot], who = lineup(app)[slot], info = SLOT_INFO[slot];
   if (!s.loadout.value) return null; if (!c || !s.loadout.value.slots.includes(slot)) return <Seat app={app} slot={slot} tk={tk} />;
-  return <div role="button" aria-label={info.name + c.name} class={cx('node on', 'n-' + slot)} {...(tk ? hold(app, slot) : { onClick: () => app.ui.open('array'), ...tipProps(() => <SkillTip s={c} k={slot} />) })}>
+  return <div role="button" aria-label={info.name + c.name} class={cx('node on', 'n-' + slot)} {...(tk ? hold(app, slot) : { onClick: () => app.ui.open('array'), ...tipProps(() => <><SkillTip s={c} k={slot} /><FormTip app={app} slot={slot} sp={who?.sp} /></>) })}>
     <div class="chip-art"><i><Dots /></i>{who ? <GearPic {...who} slot={slot} size={tk ? 40 : 67} wear={s.profile.value?.wear ?? {}} /> : info.name}<Shade app={app} k={slot} cost={c.cost} /></div>
-    {!tk && <Keycap k={info.key} />}
+    <StateRing app={app} slot={slot} />{!tk && <Keycap k={info.key} />}
   </div>;
 }
 /** 四主位里开了几个、放了几只；变身要两只 */
@@ -104,11 +119,13 @@ const FOLLOW = {
   weapon: ['重斩', '跳劈', '退斩'], relic: ['令击', '天降', '诱爆'],
 };
 function Follow({ app, tk }: { app: App; tk?: boolean }) {
-  const f = app.store.vit.value?.follow; if (!f) return null;
+  const v = app.store.vit.value, f = v?.follow; if (!f) return null;
+  const wing = v?.forms?.wing, step = wing && STEP[wing.form];
+  const names = f.long ? [f.slot === 'wing' ? step?.[0] : '反震', step?.[1] ?? '跳跃', step?.[2] ?? '闪避'] : FOLLOW[f.slot];
   return <span class="follow" key={f.slot}>
-    {tk && !f.used && <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="var(--sun)" stroke-width="4" stroke-linecap="round" stroke-dasharray={f.left * 112 + ' 300'} transform="rotate(45 50 50)" /></svg>}
+    {tk && !f.long && !f.used && <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="var(--sun)" stroke-width="4" stroke-linecap="round" stroke-dasharray={f.left * 112 + ' 300'} transform="rotate(45 50 50)" /></svg>}
     {(['attack', 'jump', 'dodge'] as const).map((a, i) => <span class={cx('hint-' + a, a === f.used && 'lit')} key={a}>
-      {!tk && <span>{['左键', '空格', 'Shift'][i]} </span>}{FOLLOW[f.slot][i]}
+      {!tk && <span>{['左键', '空格', 'Shift'][i]} </span>}{names[i]}
     </span>)}
   </span>;
 }
