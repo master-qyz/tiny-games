@@ -35,7 +35,7 @@ function measure(B) {
 // —— 2. 三种人
 const eff = (id, key, lv) => GEAR[id].eff[key][lv], REAL = [1, 1, 1, 1.05, .85, .95], SKILL = .62, OVER = 22;
 const slotOf = (t) => (t === 'small' ? .5 : LOOT[t].slots), piecesOf = (s, n) => (s.type === 'nook' ? s.items.flatMap(([t, k]) => Array(k).fill([LOOT[t].value, LOOT[t].slots])) : Array.from({ length: n }, () => [s.v, slotOf(s.type)]));
-/** 一处一处真的走过去拿。lam = null 见啥拿啥：永远去最近的，背包差不多满了就回车；lam = 数：出门前先想好这一趟，挑每秒最值的几处串成一条路，每格车位当它值 lam 块（装满了自然不碰占地方的） */
+/** 一处一处真的走过去拿。lam = null 见啥拿啥（near）；lam = 数：出门前先想好这一趟，挑每秒最值的几处串成一条路，每格车位当它值 lam 块（装满了自然不碰占地方的） */
 function walk(place, B, g, lam) {
   const p = placeOf(place), cap = eff('cargo', 'vanSlots', g.cargo), pack = eff('backpack', 'bagCap', g.backpack), arms = eff('exo', 'stackMax', g.exo), sp = eff('shoes', 'moveSpeed', g.shoes) * 1.12, ls = eff('exo', 'loadSlow', g.exo), grab = eff('gloves', 'grabRate', g.gloves) * 1.35, stack = eff('gloves', 'stackRate', g.gloves), lock = Math.max(1, 1.6 - (eff('gloves', 'lockZone', g.gloves) - 1) * 1.09);
   const S = B.spots.filter((s) => s.type !== 'trophy' && s.acc && Number.isFinite(s.acc.d)).map((s) => ({ ...s, left: s.n })), D = (B.mat ||= S.map((s) => { const f = B.G.distField(s.acc.x, s.acc.z, .42); return S.map((q) => Math.min(80, B.at(f, q.acc.x, q.acc.z))); }));
@@ -51,7 +51,15 @@ function walk(place, B, g, lam) {
     for (let q of one) { for (;;) { let up = null; for (let i = 0; i < S.length; i++) { if (S[i].left <= 0 || q.list.includes(i)) continue; const hands = !inBag(S[i]), last = q.list.at(-1), full = !inBag(S[last]); if (hands && full) continue; for (let k = hands ? q.list.length : 0; k <= q.list.length - (full ? 1 : 0); k++) { const w = tour([...q.list.slice(0, k), i, ...q.list.slice(k)]); if (w && w.t <= time && w.r > (up || q).r * 1.001) up = w; } } if (!up) break; q = up; } if (!best || q.r > best.r) best = q; }
     return best;
   };
-  const near = () => { const list = []; let room = pack, at = -1, got = null; for (;;) { let b = -1; S.forEach((s, i) => { if (s.left > 0 && !list.includes(i) && most(s, room) > 0 && (b < 0 || leg(at, i) < leg(at, b))) b = i; }); if (b < 0) break; const w = tour([...list, b]); if (!w || w.t > time) break; got = w; list.push(b); at = b; if (!inBag(S[b])) break; room -= unit(S[b]) * most(S[b], room); if (room < .75) break; } return got; };
+  /** 见啥拿啥：离自己最近的那一处，不管值不值；一碰上装不下（游戏里跳“背包满了”）或者手里抱上了东西，就回车 */
+  const near = () => {
+    const list = []; let room = pack, at = -1, got = null;
+    for (;;) {
+      let b = -1; S.forEach((s, i) => { if (s.left > 0 && !list.includes(i) && (b < 0 || leg(at, i) < leg(at, b))) b = i; }); if (b < 0) break; const s = S[b], n = most(s, room); if (!n) break;
+      const w = tour([...list, b]); if (!w || w.t > time) break; got = w; list.push(b); at = b; if (!inBag(s) || n < s.left) break; room -= unit(s) * n;
+    }
+    return got;
+  };
   for (let k = 0; k < 60; k++) {
     const q = lam == null ? near() : plan(); if (!q) break; time -= q.t; for (const [i, n] of q.take) { S[i].left -= n; seen.add(i); const got = piecesOf(S[i], n); pieces += got.length; van.push(...got); }
     van.sort((a, b) => b[0] / b[1] - a[0] / a[1]); let r = cap; van = van.filter(([, z]) => (z <= r + 1e-9 ? ((r -= z), true) : false)); // 车满了：便宜的换下来

@@ -117,7 +117,7 @@ export class People {
   update(dt) {
     const S = this.S, A = S.player, play = S.phase !== 'intro'; this.t += dt; this.dt = dt; this.say -= dt; if (this.air.length) this._fly(dt); if (this.mark.visible) this._marks(dt); if (this.lit) this._lamp(dt); if (this.clock !== undefined) this.clock += dt;
     for (const p of this.list) {
-      const s = p.s; p.t += dt; if (play && (Math.abs(p.x - S.cam.t.x) > 17 || Math.abs(p.z - S.cam.t.z) > 15) && p.st === 'hide') { p.ch.root.visible = false; continue; } p.ch.root.visible = true;
+      const s = p.s; p.t += dt; if (play && (Math.abs(p.x - S.cam.t.x) > 17 || Math.abs(p.z - S.cam.t.z) > 15) && p.st === 'hide') { p.ch.root.visible = false; continue; } p.ch.root.visible = !p.off; /* off：破门演出里贴着镜头的那几位先不画 */
       switch (p.st) {
         case 'calm': this._calm(p, s); break;
         case 'startle': { const u = p.t - p.del; if (u < 0) { s.rate = 13; break; } s.scared = true; s.look = 0; s.rate = 30; s.speed = 0; p.yaw = dampAngle(p.yaw, p.dyaw, 14, dt); p.y = u < 0.36 ? 4 * 0.42 * (u / 0.36) * (1 - u / 0.36) : 0; s.pose = u < 0.3 ? P.startle : P.hands; if (u > (p.cover ? 0.5 : p.hold)) { p.st = p.cover ? 'cover' : 'run'; p.seg = 1; p.y = 0; } break; }

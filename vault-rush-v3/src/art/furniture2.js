@@ -43,7 +43,7 @@ export const meeting = (o = {}) => { const S = styleOf(o); return piece('meeting
 /** 办公隔断 2×0.14×1.3：可首尾相接 */
 export const screen = (o = {}) => { const S = styleOf(o), v = pick(o, 3); return piece(`screen${S.key}_${v}`, (k, L) => {
   k.add(box(2, 0.98, 0.06, 0), S.panel[1] === 'velvet' ? '#8a2440' : S.panel[0], 'cloth', { y: 0.67 }); for (const y of [0.17, 1.17]) k.add(box(2, 0.05, 0.09, 0), ...S.wood, { y }); for (const x of [-0.97, 0.97]) k.add(box(0.06, 1.24, 0.1, 0.01), ...S.wood, { x, y: 0.62 }); k.add(box(0.05, 0.96, 0.075, 0), ...S.wood, { y: 0.67 }); k.both((q, s) => q.add(box(0.12, 0.04, 0.14, 0), ...S.kick, { x: 0.9 * s, y: 0.02 }));
-  k.add(box(1.88, 0.02, 0.02, 0), ...S.line, { y: 1.2 }); for (const x of [-0.94, 0, 0.94]) k.add(box(0.025, 0.1, 0.025, 0), ...S.line, { x, y: 1.24 }); k.add(box(1.92, 0.025, 0.035, 0), ...S.line, { y: 1.287 }); k.pane(1.86, 0.075, { y: 1.236 });
+  k.add(box(1.88, 0.02, 0.02, 0), ...S.line, { y: 1.2 }); for (const x of [-0.94, 0, 0.94]) k.add(box(0.025, 0.1, 0.025, 0), ...S.line, { x, y: 1.24 }); k.add(box(1.92, 0.025, 0.09, 0), CREAM, 'satin', { y: 1.287 }); /* 顶边放宽、换成浅色，从上往下看得见 */ k.pane(1.86, 0.075, { y: 1.236 });
   for (const s of [1, -1]) { const z = 0.032 * s, ry = s > 0 ? 0 : PI, q = (v + (s > 0 ? 0 : 1)) % 3; if (q === 0) { k.pic('postits', 0.5, null, { x: -0.5, y: 0.8, z, ry, rz: 0.03 }); k.pic('note', 0.2, null, { x: 0.35, y: 0.86, z, ry, rz: -0.06 }); k.pic('mag', 0.2, null, { x: 0.68, y: 0.82, z, ry, rz: 0.05 }); } else if (q === 1) { k.pic('chart', 0.56, null, { x: 0.5, y: 0.78, z, ry }); k.pic('pawcopy', 0.2, null, { x: -0.62, y: 0.84, z, ry, rz: 0.1 }); k.pic('note', 0.18, null, { x: -0.34, y: 0.8, z, ry, rz: -0.05 }); } else { k.pic('art1', 0.42, null, { x: -0.5, y: 0.78, z, ry, rz: -0.03 }); k.pic('postits', 0.38, null, { x: 0.48, y: 0.8, z, ry, rz: 0.04 }); } }
 }, o); };
 
@@ -87,7 +87,8 @@ export const cooler = (o = {}) => piece('cooler', (k, L) => {
 export const cage = (o = {}) => { const S = styleOf(o), v = pick(o, 3); return piece(`cage${S.key === 5 ? 5 : S.key === 4 ? 4 : 0}_${v === 0 ? 1 : 0}`, (k, L) => {
   const F = S.key === 5 ? ['#c8372a', 'paint'] : S.key === 4 ? ['#2f5c43', 'paint'] : ['#2f6d68', 'paint'], M = [STEEL2, 'metal']; for (const x of [-0.97, 0.97]) { k.add(box(0.06, 1.68, 0.08, 0.008), ...F, { x, y: 0.84 }); k.add(box(0.1, 0.03, 0.12, 0), INK, 'satin', { x: x * 0.98, y: 0.015 }); } for (const y of [0.12, 0.92, 1.67]) k.add(box(2, 0.055, 0.06, 0), ...F, { y });
   const n = [7, 11, 15][L]; for (let i = 1; i < n; i++) k.add(box(0.018, 1.55, 0.018, 0), ...M, { x: -0.97 + (i / n) * 1.94, y: 0.89 }); for (const y of L ? [0.32, 0.52, 0.72, 1.12, 1.3, 1.48] : [0.52, 1.3]) k.add(box(1.9, 0.014, 0.014, 0), ...M, { y, z: 0.012, k: 0.95 });
-  if (L) for (const x of [-0.97, 0.97]) k.add(cyl(0.03, 0.045, 0.05, 8, 0), GOLD, 'brass', { x: x * 0.985, y: 1.715 }); if (v === 0) { k.add(box(0.76, 0.26, 0.05, 0.01), INK, 'satin', { y: 1.12 }); for (const s of [1, -1]) k.pic('staff', 0.72, 0.224, { y: 1.12, z: 0.0265 * s, ry: s > 0 ? 0 : PI }); }
+  for (const [y, h] of [[1.7, 0.05], [0.05, 0.1]]) { k.add(box(2, h, 0.13, 0), '#ffc42e', 'paint', { y }); for (let i = 0; i < 8; i++) k.add(box(0.12, h + 0.004, 0.134, 0), INK, 'satin', { x: -0.875 + i * 0.25, y, ao: 0 }); } // 上沿和踢脚各一条黄黑相间的宽边：网子本身从上往下看只剩一根线
+  if (L) for (const x of [-0.97, 0.97]) k.add(cyl(0.03, 0.045, 0.05, 8, 0), GOLD, 'brass', { x: x * 0.985, y: 1.75 }); if (v === 0) { k.add(box(0.76, 0.26, 0.05, 0.01), INK, 'satin', { y: 1.12 }); for (const s of [1, -1]) k.pic('staff', 0.72, 0.224, { y: 1.12, z: 0.0265 * s, ry: s > 0 ? 0 : PI }); }
 }, o); };
 
 /** 点钞台 1.9×0.9×0.86：点钞机正吐着票子，旁边是硬币分拣器、散钞、放大镜灯 */

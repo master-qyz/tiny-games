@@ -25,7 +25,7 @@ export const FURN = {
   glass:     F(2, 0.7, 1.9, A.glass),               // 带防弹玻璃的柜台段（挡人挡抛物，不挡视线观感）
   corner:    F(0.7, 0.7, 1.05, A.corner),           // 柜台转角块
   cap:       F(0.5, 0.7, 1.05, A.cap),              // 柜台半圆收头
-  rope:      F(2, 0.24, 0.95, A.rope),              // 排队绒绳，两头立柱
+  rope:      F(2, 0.24, 0.95, A.rope, { mod: 1 }),  // 排队围栏：这里只占地方，活的绳子和立柱由 ropes.js 摆，撞得倒
   stand:     F(0.8, 0.8, 1.05, A.stand),            // 填单台
   atm:       F(0.95, 0.7, 1.75, A.atm),             // 取款机
   sofa:      F(2, 0.85, 0.8, A.sofa),

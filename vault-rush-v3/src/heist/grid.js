@@ -8,7 +8,7 @@ export const isWall = (c) => WALLISH.includes(c);
 const isVoid = (c) => c === ' ';
 const THICK = { '#': 0.7, '%': 1.1 };
 export const STEP = 0.5, RES = CELL / STEP; // 寻路网格
-const FAR = 1e9, BUCK = Array.from({ length: 8 }, () => []), OUT = { out: true };
+const SP = { x: 0, z: 0 }, FAR = 1e9, BUCK = Array.from({ length: 8 }, () => []), OUT = { out: true };
 
 export class Grid {
   constructor(map) {
@@ -133,39 +133,54 @@ export class Grid {
   }
   near(x, z) { const cx = clamp(this.CX(x), 0, this.W - 1), cz = clamp(this.CZ(z), 0, this.H - 1); return this.buckets[cz * this.W + cx]; }
   /**
-   * 把半径 r 的圆推出实体。p 就地修改；返回 0 或命中的穿透量，法线写入 this.nx/nz。
-   * y: 高度高于实体时忽略（抛掷物）；skip: 忽略的 tag
+   * 把半径 r 的圆推出实体。p 就地修改；返回 0 或命中的穿透量，法线写入 this.nx/nz，撞的是谁 hitTag hitObj，碰在哪一点 hitX/hitZ（盒子表面上）。
+   * y: 高度高于实体时忽略（抛掷物）；skip: 忽略的 tag。实体写了 c = 四角圆掉多少米：圆桌、木桶不再有看不见的方角（寻路仍按整个方盒算，只会更宽松）
    */
   resolve(p, r, { y = 0, skip = null, circles = true, self = null } = {}) {
-    let hit = 0; this.nx = this.nz = 0; this.hitTag = null;
+    let hit = 0; this.nx = this.nz = 0; this.hitTag = this.hitObj = null;
     for (let it = 0; it < 3; it++) {
-      let best = 0, bx = 0, bz = 0, tag = null, ob = null;
+      let best = 0, bx = 0, bz = 0, tag = null, ob = null, cx = 0, cz = 0;
       for (const s of this.near(p.x, p.z)) {
         if (!s.on || y > s.h || (skip && skip === s.tag)) continue;
-        const qx = clamp(p.x, s.x0, s.x1), qz = clamp(p.z, s.z0, s.z1);
+        const c = s.c || 0, rc = r + c, qx = clamp(p.x, s.x0 + c, s.x1 - c), qz = clamp(p.z, s.z0 + c, s.z1 - c);
         let dx = p.x - qx, dz = p.z - qz, d2 = dx * dx + dz * dz;
-        if (d2 >= r * r) continue;
+        if (d2 >= rc * rc) continue;
         let d = Math.sqrt(d2), pen;
-        if (d > 1e-5) { pen = r - d; dx /= d; dz /= d; } else { // 圆心在盒内：走最近的边
+        if (d > 1e-5) { pen = rc - d; dx /= d; dz /= d; } else { // 圆心在盒内：走最近的边
           const l = p.x - s.x0, rr = s.x1 - p.x, t = p.z - s.z0, b = s.z1 - p.z, m = Math.min(l, rr, t, b);
           dx = m === l ? -1 : m === rr ? 1 : 0; dz = dx ? 0 : m === t ? -1 : 1; pen = m + r;
         }
-        if (pen > best) { best = pen; bx = dx; bz = dz; tag = s.tag; ob = s; }
+        if (pen > best) { best = pen; bx = dx; bz = dz; tag = s.tag; ob = s; cx = qx + dx * c; cz = qz + dz * c; }
       }
       if (circles) for (const c of this.circles) {
         if (c === self || !c.on || y > c.h) continue;
         const dx = p.x - c.x, dz = p.z - c.z, R = r + c.r, d2 = dx * dx + dz * dz;
         if (d2 >= R * R) continue;
         const d = Math.sqrt(d2) || 1e-4, pen = R - d;
-        if (pen > best) { best = pen; bx = dx / d; bz = dz / d; tag = c.tag; ob = c; }
+        if (pen > best) { best = pen; bx = dx / d; bz = dz / d; tag = c.tag; ob = c; cx = c.x + bx * c.r; cz = c.z + bz * c.r; }
       }
       if (best <= 1e-6) break;
       p.x += bx * best; p.z += bz * best;
-      if (best > hit) { hit = best; this.nx = bx; this.nz = bz; this.hitTag = tag; this.hitObj = ob; }
+      if (best > hit) { hit = best; this.nx = bx; this.nz = bz; this.hitTag = tag; this.hitObj = ob; this.hitX = cx; this.hitZ = cz; }
     }
     // 地图边界 / 空处：逐轴夹回有地面的格子
     if (y < 9) this._bounds(p, r, y > 0.1);
     return hit;
+  }
+  /** 半径 r 的圆放在这儿碰不碰东西（只看，不动谁） */
+  free(x, z, r) { const p = SP; p.x = x; p.z = z; const { nx, nz, hitTag, hitObj, hitX, hitZ } = this, k = !this.resolve(p, r) && Math.abs(p.x - x) + Math.abs(p.z - z) < 1e-6; this.nx = nx; this.nz = nz; this.hitTag = hitTag; this.hitObj = hitObj; this.hitX = hitX; this.hitZ = hitZ; return k; }
+  /**
+   * 人朝 (dx, dz) 走，被 o 的一面顶住了（法线 nx nz）：身子离这一面的哪一头不到 reach 米、那头又过得去，就返回该往哪边让。
+   * 结果写进 out = { x, z, d 差多少米 }；两头都不行返回 null
+   */
+  round(p, r, dx, dz, nx, nz, o, reach, out) {
+    const X = Math.abs(nx) > Math.abs(nz), a = X ? p.z : p.x, lo = (o.r ? (X ? o.z : o.x) - o.r : X ? o.z0 : o.x0) - r - 0.02, hi = (o.r ? (X ? o.z : o.x) + o.r : X ? o.z1 : o.x1) + r + 0.02, side = X ? dz : dx; let best = null;
+    for (const [e, s] of [[lo, -1], [hi, 1]]) {
+      const d = Math.abs(e - a); if (d > reach || (s > 0 ? e < a : e > a) || side * s < -0.45 || (best && best.d <= d)) continue; // 人明明往另一头按的，不跟他拧着来
+      const x = X ? p.x : e, z = X ? e : p.z; if (!this.free((p.x + x) / 2, (p.z + z) / 2, r - 0.03) || !this.free(x, z, r - 0.03) || !this.free(x - nx * 0.3, z - nz * 0.3, r - 0.03)) continue; // 让过去以后还得真的走得动
+      best = out; out.x = X ? 0 : s; out.z = X ? s : 0; out.d = d;
+    }
+    return best;
   }
   _solidCell(cx, cz) { const c = this.at(cx, cz); return isVoid(c); }
   _bounds(p, r) {

@@ -29,7 +29,7 @@ const SAVE = async (n) => {
 };
 const SHUT = async () => { const { SOON } = await import('/src/data/ready.js'); for (const k of globalThis.__soon || []) SOON.add(k); };
 const guard = (n, fn) => async (c) => { await c.page.evaluate(SAVE, n); try { await fn(c); } finally { await c.page.evaluate(SHUT); } };
-const night = (c, id, ok, o) => c.page.evaluate(([id, ok, o]) => globalThis.__lp.night(id, ok, o), [id, ok, o]);
+const night = (c, id, ok, o = {}) => c.page.evaluate(([id, ok, o]) => globalThis.__lp.night(id, ok, o), [id, ok, o]);
 const TEN = ['fly', 'high', 'loud', 'risk', 'hush', 'fine', 'heavy', 'crew', 'casino', 'mansion'];
 
 export default [
@@ -60,7 +60,7 @@ export default [
   {
     id: 'lamp-chain', run: guard(10, async (c) => { // 结局以后：今晚卡照抽、连环劫照旧、布告栏翻得开、从那里能出发
       const r = await c.page.evaluate(async () => { const V = globalThis.__vr, d = V.state.d; await globalThis.__lp.settle({ skip: true }); delete d.lamps.casino; /* 先把灯会放过去 */ return { chain: globalThis.__lp.chainOk(), cards: globalThis.__lp.cards() }; }); c.ok(r.chain && r.cards.length >= 2 && new Set(r.cards).size === r.cards.length, `连环劫还能接着打，今晚有 ${r.cards.join('、')}`);
-      const g = await c.page.evaluate(async () => { const V = globalThis.__vr, S = V.cur; S.go('board'); await globalThis.__lp.wait(() => document.querySelector('.modal.lamps'), 30); const at = document.querySelector('.modal.lamps .lp-lamp.sel')?.dataset.focus, b = document.querySelector('.modal.lamps [data-focus=lamp-go]'); b?.click(); await globalThis.__lp.wait(() => V.name === 'heist' && !V.switching, 1500); return { at, name: V.name, lamp: V.cur.run?.plan?.lamp, place: V.cur.run?.place.id }; }); c.ok(g.at === 'lamp-casino' && g.name === 'heist' && g.lamp === 'casino' && g.place === 'casino', `布告栏翻开停在能去的那盏，一按就出发：${JSON.stringify(g)}`);
+      const g = await c.page.evaluate(async () => { const V = globalThis.__vr, S = V.cur; S.go('board'); await globalThis.__lp.wait(() => document.querySelector('[data-focus=board-fest], .modal.lamps'), 30); document.querySelector('[data-focus=board-fest]')?.click(); /* 战书开了以后，布告栏先问看哪张 */ await globalThis.__lp.wait(() => document.querySelector('.modal.lamps'), 30); const at = document.querySelector('.modal.lamps .lp-lamp.sel')?.dataset.focus, b = document.querySelector('.modal.lamps [data-focus=lamp-go]'); b?.click(); await globalThis.__lp.wait(() => V.name === 'heist' && !V.switching, 1500); return { at, name: V.name, lamp: V.cur.run?.plan?.lamp, place: V.cur.run?.place.id }; }); c.ok(g.at === 'lamp-casino' && g.name === 'heist' && g.lamp === 'casino' && g.place === 'casino', `布告栏翻开停在能去的那盏，一按就出发：${JSON.stringify(g)}`);
     }),
   },
 ];

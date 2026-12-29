@@ -6,14 +6,15 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth, easeInOut, easeOutBack, easeOutCubic, h } from '../../core/util.js';
 import { makeRig } from '../../art/rigs.js';
 import { PRESS_AT } from '../../art/special/mint.js';
+import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
 import { sound } from '../mods/place/kit.js';
 
 addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
 
-/** 时间表（秒）：bump 顶上保安，hold 停住让他高兴一下，go 接着顶，stop 停稳，van 运钞车进画面，park 停好，pop 你冒出来，pan 镜头顺着带子走，btn 到红钮，lit 红钮亮，back 往回拉，end 人能动，tail 横幅和黑边收完 */
-const FULL = { bump: 1.1, hold: 1.7, go: 2.6, stop: 3.85, van: 3.75, park: 4.8, pop: 4.3, hop: 99, pan: 5.2, btn: 5.88, lit: 5.9, back: 6.26, end: 6.7, tail: 0.8 }, SHORT = { bump: -9, hold: -9, go: -9, stop: -9, van: -9, park: -9, pop: 0.06, hop: 0.72, pan: 99, btn: 99, lit: 1.5, back: 1.12, end: 2, tail: 0.6 };
+/** 时间表在 data/tune/heist.js 的 SHOW.mint */
+const { full: FULL, short: SHORT } = SHOW.mint;
 const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, BOX = { z: 2, lo: 0.7, hi: 1.5 }, BARE = 0.75, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, HURRAY = { L: [2.9, 0.45, 0.25, 0], R: [2.9, 0.45, 0.25, 0], lean: -0.12, headX: -0.2 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
 const POSE = { action: 'none', lean: 0 }, _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = { speed: 0, pose: null, rate: 14, action: 'none', scared: false };
 

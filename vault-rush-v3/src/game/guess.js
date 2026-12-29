@@ -34,5 +34,5 @@ function before(d) { const gear = { ...d.gear }, tal = { ...d.tal }; for (const 
  */
 export function guess(d, card, kit = null) {
   const p = placeOf(card.place), ch = d.story.ch, now = edge(stats(d, kit), p, ch), k = luck(d, now), base = par(p, card.tier, ch), at = (x) => base * (k ? x * k : G.first * x / edge(stats({ ...bare, story: d.story }), p, ch)), mid = at(now);
-  return { mid, lo: mid * G.lo, hi: mid * G.hi, was: at(edge(stats(before(d), kit), p, ch)), gear: Math.max(0, mid - at(edge(stats({ ...d, gear: {} }, kit), p, ch))) };
+  return { mid, lo: mid * G.lo, hi: mid * (G.more[p.id] || G.hi), was: at(edge(stats(before(d), kit), p, ch)), gear: Math.max(0, mid - at(edge(stats({ ...d, gear: {} }, kit), p, ch))) };
 }

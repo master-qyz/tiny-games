@@ -124,7 +124,7 @@ export function build(place, { plan = {}, seed = 1, night = 'plain', last = null
   const d = dealRooms({ id: place, map, seed, night, lastJack: last, badOk: plan.badOk ?? (tier > 1 ? 'EWM' : ''), locks: plan.locks ?? 0, fakes: !!plan.on?.includes('fakeart'), jackOff: !!plan.jackOff, jackAt: plan.jackAt || null, must: plan.must || null, relic, fixed: plan.fixed === 'first' ? FIRST : null });
   const items = [...map.loot.map((l) => item(l, null, map)), ...d.rooms.flatMap((r) => r.loot.map((l) => item(l, r.id, map)))];
   const hand = { seed, night, rooms: d.rooms, items, trophyRoom: d.jack, locks: d.locks, relicRoom: d.relicRoom, cutOrder: cutOrder(map, plan, lastCut), nooks: [], total: sumOf(items) }, first = plan.fixed === 'first';
-  hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(first ? 1 : seed ^ 0x3c6ef372), { calm: first }); return hand; // 零碎用自己的一支随机数；第一单永远是同一批
+  if (d.rooms.length === map.rooms.length) hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(first ? 1 : seed ^ 0x3c6ef372), { calm: first }); return hand; // 零碎用自己的一支随机数；第一单永远是同一批
 }
 const ids = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 /** 不发牌的图：货照地图摆。件数先按车位涨（data/special.js 的 stock），再乘今晚肥瘦（plan.fat / thin 是房间 id）；plan.spot = [cx, cz] 是今晚镇店货摆哪 */

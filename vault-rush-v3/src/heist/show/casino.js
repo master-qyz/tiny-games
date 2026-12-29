@@ -1,5 +1,5 @@
 // 吞金乐宫的进场演出：草台班子在门口开演，把客人引出来，你逆着人群走进去。不撞门、没人按报警钮，安静时间从人能动那一刻算起。
-//   全套（第一次，7 秒）：演出车倒进院子 → 侧板咣地放成戏台 → 礼花筒“噗”，哑了，安静一拍 → 这才开花、鹦鹉喊开演 → 三位客人扭头跑出去看 → 运钞车从右边停好，你下车往里走 → 八只虎一起扭头张嘴，你当场定住装雕像 → 横幅，人能动
+//   全套（第一次，7.4 秒）：演出车倒进院子 → 侧板咣地放成戏台 → 礼花筒“噗”，哑了，安静一拍 → 这才开花、鹦鹉喊开演 → 三位客人扭头跑出去看 → 运钞车从右边停好，你下车往里走 → 八只虎一起扭头张嘴，你当场定住：“我是摆设。” → 横幅，人能动
 //   短的（以后，2.8 秒）：戏已经在演，从停车那一段开始。mode 为 null（调试）直接是演完的样子
 // 演出车是 art/rigs.js 的 makeRig('band')，停在地图写着 stagetruck 的地方，一直演到散场。
 // 所有东西进场时就建好，位置和机位都由时间直接算；跳过和演完走同一个 _rest()，落在同一处。
@@ -7,14 +7,15 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth, easeInOut, easeOutBack, easeOutCubic, dampAngle, wrapAngle, h } from '../../core/util.js';
 import { makeRig } from '../../art/rigs.js';
 import { SAY } from '../../data/special.js';
+import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
 import { say, sound } from '../mods/place/kit.js';
 
 addFurn({ stagetruck: { ...FURN.stagetruck, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
 
-/** 时间表（秒）：gear 换倒挡，clang 放侧板，dud 礼花筒哑火，fire 礼花，turn 众人扭头，run 往外跑，van 运钞车进画面，park 停稳，out 下车，look 老虎扭头，still 你装几秒雕像，end 人能动，tail 横幅和黑边收完 */
-const FULL = { gear: 0.48, clang: 1, dud: 1.5, fire: 2.4, turn: 3.2, run: 3.45, van: 3.35, park: 4.5, out: 4.53, look: 5.4, still: 0.8, end: 6.95, tail: 0.8 }, SHORT = { gear: -9, clang: -9, dud: 99, fire: 0.1, turn: -9, run: -9, van: -0.5, park: 0.42, out: 0.45, look: 1.3, still: 0.6, end: 2.8, tail: 0.6 };
+/** 时间表在 data/tune/heist.js 的 SHOW.casino */
+const { full: FULL, short: SHORT } = SHOW.casino;
 const PI = Math.PI, DOWN = (52 * PI) / 180, HUG = { L: [1.42, 0.52, 0.42, 0], R: [1.42, 0.52, 0.42, 0], lean: 0.2, headX: -0.12 }, STATUE = { L: [2.9, 0.75, 1.5, 0], R: [0.3, 1.2, 1.6, 0], lean: 0.12, headX: -0.1, headZ: 0.2 }, STAGE = { x0: -2.05, x1: 0.85, z0: 1, z1: 2.15 }; // 放平的台口在车身外面占的地
 const _a = new THREE.Vector3(), _p = {};
 
@@ -43,8 +44,9 @@ export default class CasinoShow {
   /** 机位表：[秒, x, y, z, 画面要装下几米宽, 俯角]；最后一段接到平时的俯视。竖屏装不下整排，第一眼偏向演出车那边 */
   _keys() {
     const T = this.T, a = this.at, f = this.f, v = this.S.grid.van, low = 0.62, tall = this.S.engine.w < this.S.engine.h, wx = tall ? a.x + 3.4 : a.x + 7, lx = tall ? 0.6 : 0, look = [T.look + 0.1, f.x, 0.6, f.z + 6.4, 26, DOWN];
+    const hx = this.land.x - 0.35, hz = f.z + 0.8, wide = [T.look + 0.5, ...look.slice(1)], near = [T.look + 0.5, hx, 1.35, hz, tall ? 4.6 : 6.4, 0.42]; // 虎先扭头，再硬切到你脸上
     this.keys = this.mode === 'short' ? [[0, v.x - 1.6, 0.8, v.rear - 0.6, 14, 0.8], [T.out, v.x - 0.6, 0.8, v.rear + 0.6, 13, 0.82], look]
-      : [[0, wx, 0.6, f.z + 3.6, 28, DOWN], [0.5, wx - 0.6, 0.6, f.z + 2.8, 27, DOWN], [1.15, a.x + 0.9 - lx, 1.3, a.z + 1.2, tall ? 7.6 : 11, low], [T.turn - 0.2, a.x + 0.7 - lx, 1.5, a.z + 1.2, tall ? 6.8 : 9.6, low], [T.turn + 0.25, f.x - 1.4, 0.6, f.z + 7.6, 17, 0.86], [T.turn + 0.6, f.x - 1.6, 0.6, f.z + 6.6, 17, 0.86], [T.park - 0.15, v.x - 0.9, 0.8, v.rear - 0.8, 13, 0.8], [T.out + 0.15, v.x - 0.8, 0.8, v.rear + 0.2, 13, 0.82], look];
+      : [[0, wx, 0.6, f.z + 3.6, 28, DOWN], [0.5, wx - 0.6, 0.6, f.z + 2.8, 27, DOWN], [1.15, a.x + 0.9 - lx, 1.3, a.z + 1.2, tall ? 7.6 : 11, low], [T.turn - 0.2, a.x + 0.7 - lx, 1.5, a.z + 1.2, tall ? 6.8 : 9.6, low], [T.turn + 0.25, f.x - 1.4, 0.6, f.z + 7.6, 17, 0.86], [T.turn + 0.6, f.x - 1.6, 0.6, f.z + 6.6, 17, 0.86], [T.park - 0.15, v.x - 0.9, 0.8, v.rear - 0.8, 13, 0.8], [T.out + 0.15, v.x - 0.8, 0.8, v.rear + 0.2, 13, 0.82], look, wide, near, [T.look + 0.12 + T.still, hx, 1.35, hz, tall ? 4.3 : 5.9, 0.42]];
   }
   /** 开场前：客人各抱一只离得最近的老虎，贴着肚子发呆 */
   _guests() {
@@ -65,7 +67,7 @@ export default class CasinoShow {
 
   // ---------------------------------------------------------------- 镜头
   _shot(t) {
-    const S = this.S, cam = S.cam, E = S.engine, asp = E.w / E.h, K = this.keys, n = K.length, fit = (w) => clamp(Math.max(w / (0.65 * asp), w * 0.72), 9, 38); cam.lens(36);
+    const S = this.S, cam = S.cam, E = S.engine, asp = E.w / E.h, K = this.keys, n = K.length, fit = (w) => clamp(Math.max(w / (0.65 * asp), w * 0.72), w < 8 ? 5.4 : 9, 38); cam.lens(36);
     let i = 0; while (i < n && K[i][0] <= t) i++; const a = K[Math.max(0, i - 1)], end = i >= n, b = end ? null : K[i], B = cam.base(), z1 = end ? S.player.pos.z + cam._bias() : 0, to = end ? [this.T.end, S.player.pos.x, 0.6, z1, 0, DOWN] : b;
     const u = easeInOut(clamp((t - a[0]) / Math.max(1e-3, to[0] - a[0]), 0, 1)), x = lerp(a[1], to[1], u), y = lerp(a[2], to[2], u), z = lerp(a[3], to[3], u); cam.d = lerp(fit(a[4]), end ? B : fit(b[4]), u); cam.t.set(x, 0, z); cam._put(x, y, z, cam.d, lerp(a[5], to[5], u));
   }
@@ -83,8 +85,8 @@ export default class CasinoShow {
   }
   /** 你：下车，绕过车尾，逆着人群进门 */
   _hero(t, dt) {
-    const S = this.S, T = this.T, P = S.player, W = this.walk, [a, b] = this.legs; if (t < T.out) return; P.ch.root.visible = true; const held = clamp(t - T.look - 0.12, 0, T.still), still = held > 0 && held < T.still, u = clamp((t - held - T.out) / (T.end - T.still - 0.06 - T.out), 0, 1), g = (u < 0.12 ? (u * u) / 0.24 : u - 0.06) / 0.94, s = g * (a + b), one = s < a, k = one ? s / a : (s - a) / b, A = W[one ? 0 : 1], B = W[one ? 1 : 2], x = lerp(A[0], B[0], k), z = lerp(A[1], B[1], k);
-    const sp = dt ? Math.hypot(x - P.pos.x, z - P.pos.z) / dt : 0; P.pos.set(x, 0, z); P.yaw = u > 0.93 ? dampAngle(P.yaw, 0, 14, dt) : dampAngle(P.yaw, Math.atan2(B[0] - A[0], B[1] - A[1]), 16, dt); P.ch.root.rotation.y = P.yaw; const q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); q.speed = u < 1 && !still ? Math.min(6.4, sp) : 0; q.pose = still ? STATUE : null; q.rate = still ? 40 : 14; P.ch.animate(dt, q); if (this._once('shh', still)) S.audio.play('rl_shh', { vol: 0.7, delay: 0.2 }); this._feet(s, x, z);
+    const S = this.S, T = this.T, P = S.player, W = this.walk, [a, b] = this.legs; if (t < T.out) return; P.ch.root.visible = true; const held = clamp(t - T.look - 0.12, 0, T.still), still = held > 0 && held < T.still, u = clamp((t - held - T.out) / (this.mode === 'full' ? (T.look + 0.12 - T.out) / 0.88 : T.end - T.still - 0.06 - T.out), 0, 1), g = (u < 0.12 ? (u * u) / 0.24 : u - 0.06) / 0.94, s = g * (a + b), one = s < a, k = one ? s / a : (s - a) / b, A = W[one ? 0 : 1], B = W[one ? 1 : 2], x = lerp(A[0], B[0], k), z = lerp(A[1], B[1], k);
+    const sp = dt ? Math.hypot(x - P.pos.x, z - P.pos.z) / dt : 0; P.pos.set(x, 0, z); P.yaw = u > 0.93 ? dampAngle(P.yaw, 0, 14, dt) : dampAngle(P.yaw, Math.atan2(B[0] - A[0], B[1] - A[1]), 16, dt); P.ch.root.rotation.y = P.yaw; const q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); q.speed = u < 1 && !still ? Math.min(6.4, sp) : 0; q.pose = still ? STATUE : null; q.rate = still ? 40 : 14; P.ch.animate(dt, q); if (this._once('shh', still)) { this.me = true; this.su = this.sw = this.sh = 0; this.e.say.firstChild.textContent = L('我是摆设。', "I'm just decor."); this.e.say.hidden = false; S.audio.play('rl_huh', { vol: 0.5, delay: 0.3 }); } if (this._once('shoo', held >= T.still)) this.e.say.hidden = true; this._feet(s, x, z);
   }
   _feet(s, x, z) { const n = Math.floor(s / 1.15); if (n > (this.fn || 0)) { this.fn = n; this.S.audio.play('step', { vol: 0.5 }); this.S.fx.emit('dust', _a.set(x, 0.08, z), 2, { speed: 0.7, up: 0.4, size: 0.2 }); } }
   _crew(t, dt) {
@@ -136,9 +138,9 @@ export default class CasinoShow {
     if (this.raw > 0.35 && (this.tap || inp.btn('action').pressed || inp.btn('throw').pressed || inp.btn('tool').pressed || Math.hypot(inp.move.x, inp.move.y) > 0.4)) { this.finish(true); return; } this.tap = false;
     this._truck(t); this._van(t, dt); this._hero(t, dt); this._crew(t, dt); this._cues(t); this._pose(t); this._watch(dt); this._hold(); this._shot(t); this._say(rawDt); if (this.t >= T.end) this.finish(false);
   }
-  /** 鹦鹉嘴边的那句“开演啦” */
+  /** 鹦鹉嘴边的那句“开演啦”，后来是你头顶那句 */
   _say(dt) {
-    const S = this.S, b = this.e?.say, W = S.engine.w, H = S.engine.h; if (!b || b.hidden) return; const w = (this.sw ||= b.offsetWidth), hh = (this.sh ||= b.offsetHeight); this.su = (this.su || 0) + dt; this.rig.parts.parrot.getWorldPosition(_a); _a.y += 1.05; S.engine.project(_a, S.camera, _p);
+    const S = this.S, b = this.e?.say, W = S.engine.w, H = S.engine.h; if (!b || b.hidden) return; const w = (this.sw ||= b.offsetWidth), hh = (this.sh ||= b.offsetHeight); this.su = (this.su || 0) + dt; if (this.me) _a.set(S.player.pos.x, 2.1, S.player.pos.z); else { this.rig.parts.parrot.getWorldPosition(_a); _a.y += 1.05; } S.engine.project(_a, S.camera, _p);
     const x = clamp(_p.x + w * 0.24, w / 2 + 10, W - w / 2 - 10), y = Math.max(hh + H * 0.08, _p.y - 8); b.style.setProperty('--tx', clamp(_p.x - x + w / 2, 26, w - 26).toFixed(0) + 'px'); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${easeOutBack(clamp(this.su / 0.2, 0, 1)).toFixed(3)})`;
   }
   /** 交还操作以后：黑边收走；车一直演，围着看的人隔一阵拍拍手 */

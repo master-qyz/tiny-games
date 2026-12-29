@@ -53,7 +53,7 @@ export async function units(place, hands = 24, ready = null) {
 const SLOT = (t) => (t === 'small' ? .5 : LOOT[t].slots), lockT = (zone) => Math.max(1, 1.6 - (zone - 1) * 1.09);     // 撬一只箱子的快慢，跟着手套给的亮区宽度
 const eff = (id, key, lv) => GEAR[id].eff[key][lv];
 const REAL = [1, 1, 1, 1.05, .85, .95];                                             // 每家的实战系数（按 rank）：贪心模型不会绕路、躲机关、认错门，照旧机器人的搬空率校到这里
-const SKILL = .62, OVER = 22, TROPHY = .75, DETOUR = 3;                                       // 普通人有效时间占几成；铃响后还装几秒；几成的夜晚拿得到镇店货；为一处零碎最多绕几米
+const SKILL = .62, OVER = 22, TROPHY = .75, DETOUR = 1;                                       // 普通人有效时间占几成；铃响后还装几秒；几成的夜晚拿得到镇店货；为一处零碎最多绕几米
 /** 两处之间大概走几米：同一间直着走，隔着墙得从门绕（最多绕回车那儿） */
 const pair = (a, b) => { const e = Math.hypot(a.x - b.x, a.z - b.z) * 1.2; return a.room === b.room ? e : Math.min(e + 5, (a.d ?? 20) + (b.d ?? 20)); };
 /** list = 一副牌的货；g = 装备级数 { backpack:2, … }。返回 { value 底价, slots 收获几格, cap 车位, ratio, spots 摸了几处, pieces 搬了几件 } */

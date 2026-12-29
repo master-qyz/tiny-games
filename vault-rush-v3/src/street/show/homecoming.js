@@ -4,6 +4,7 @@
 //   看完、跳过、中途出错，最后都走 finish()：记下“回到家了”、街摆成第五档。中途关了网页不记，下次进街从头演（scene.js 看 finale.act）。
 // 车和吊臂 home/tow.js，街坊 home/crowd.js，盖在画面上的字 home/ui.js，庙会 festival.js，照片 photo.js。
 import * as THREE from 'three';
+import { focus } from '../../core/focus.js';
 import { clamp, damp, h, lerp } from '../../core/util.js';
 import { L } from '../../i18n.js';
 import { BACK, FAIR } from '../../data/tune/street.js';
@@ -47,11 +48,13 @@ class Home {
   /** 一段。skip 几秒以后能按住跳过（null 不能）；frame、settle、input 同放映员的；没搭起来就直接过 */
   seg(id, secs, run, { skip = 0, frame: f = null, settle = null, input = null } = {}) {
     const me = this; return {
-      id: 'home:' + id, pri: 80, secs, live: true, items: [], async run(x) { me.now = id; me.armed = false; me.hold = 0; me.idle = 0; await x.wait(0); if (id !== 'prep' && !me.tow) return; await run.call(me, x); },
+      id: 'home:' + id, pri: 80, secs, live: true, items: [], async run(x) { me.now = id; me.lock(); me.armed = false; me.hold = 0; me.idle = 0; await x.wait(0); if (id !== 'prep' && !me.tow) return; await run.call(me, x); },
       input(d) { me.down = d; input?.call(me, d); }, frame(dt, x) { me.poll(dt, x, skip); if (me.tow) f?.call(me, dt, x); }, settle(x) { me.ui.skip(null); try { if (id === 'prep' || me.tow) settle?.call(me, x); } finally { if (id === 'receipt') me.finish(); } },
     };
   }
   // ---------------------------------------------------------------- 手
+  /** 确定键（回车、空格、E、手柄 A）归自己管：黑幕里还没摆好，按了不算；签收单上是“快点打完”。街上那套“点一下跳一段、按住全跳”用在这儿，手快的人一下就把整段按没了 */
+  lock() { this.S._lock?.(); focus.lock(true, () => { if (this.now === 'receipt') this.fast = true; }); }
   get act() { return this.S.input?.btn?.('action'); }
   get push() { const m = this.S.input?.move; return this.down || (m && hyp(m.x, m.y) > .35); }
   /** 每帧看手：暂停、按住跳过。开车、绞盘的时候按在画面上是干活，不算跳 */
@@ -66,7 +69,7 @@ class Home {
     const { S } = this; if (this.held || this.over || !S.ui?.modal) return; this.held = true; let all = false; S.update = () => {}; S.audio?.duck?.(true); S._unlock?.();
     S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'pause', body: h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons: [{ text: L('接着演', 'Keep Going'), focus: true }, { text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } }, { text: L('跳到最后', 'Skip to the End'), kind: 'ghost', act: () => { all = true; } }], onclose: () => { this.resume(); if (all) S.runner.skipAll(); } });
   }
-  resume() { if (!this.held) return; this.held = false; delete this.S.update; this.S.audio?.duck?.(false); if (this.S.mode === 'home' && this.now !== 'receipt') this.S._lock?.(); }
+  resume() { if (!this.held) return; this.held = false; delete this.S.update; this.S.audio?.duck?.(false); if (this.S.mode === 'home' && !this.signed) this.lock(); }
 
   // ---------------------------------------------------------------- 黑幕底下先摆好
   async prep(x) {
@@ -148,7 +151,7 @@ class Home {
   }
   shoot(x) { const { S } = this; x.audio.play('shutter'); this.ui.snap(); this.fresh = frame(S, { look: 'new', w: 800 }); }
   async slip(x) {
-    const { S } = this, { audio } = x; S.input?.setLayout?.(null); this.ui.clear(); const R = this.ui.receipt(slip(S.state.d.story.finale), () => { this.ok = true; audio.play('click'); }); x.cam.to(WIDE, 2); await x.wait(.7); for (let i = 0; i < R.n; i++) { R.line(i); audio.play('receiptline'); if (!this.fast) await x.wait(BACK.row); } await x.wait(.35); R.seal(); audio.play('stampseal'); audio.play('signoff', { delay: .25 }); await x.wait(.5); R.ready(); const t = x.t; while (!this.ok && x.t < t + BACK.stay) await x.wait(.1);
+    const { S } = this, { audio } = x; S.input?.setLayout?.(null); this.ui.clear(); const R = this.ui.receipt(slip(S.state.d.story.finale), () => { this.ok = true; audio.play('click'); }); x.cam.to(WIDE, 2); await x.wait(.7); for (let i = 0; i < R.n; i++) { R.line(i); audio.play('receiptline'); if (!this.fast) await x.wait(BACK.row); } await x.wait(.35); R.seal(); audio.play('stampseal'); audio.play('signoff', { delay: .25 }); await x.wait(.5); this.signed = true; R.ready(); const t = x.t; while (!this.ok && x.t < t + BACK.stay) await x.wait(.1);
   }
 
   // ---------------------------------------------------------------- 收尾
@@ -158,8 +161,8 @@ class Home {
   }
   /** 演完了，或者跳到最后：记下来，街摆成第五档，停在街上 */
   finish() {
-    if (this.over) return; this.over = true; const { S } = this, { state, town, light, folk } = S; this.close(); const d = state.d; if (d === S.mine) { state.cameHome(); d.street.tier = tier(d); state.touch(); } Object.assign(S.live, copy(d)); town.clearWay(false); const P = planOf(S.live); town.sync(P); town.tower.set(6, true); town.tower.droop?.(1); light.enter(P.tier); for (const _ of folk.cast(S.live)) void _; folk.settle(); folk.focus(0, 0, true); S.fx.n = 0; S.cam.to('over', 0); S._hum?.(); S.audio?.music('hub', .6); S._caption?.(null);
-    const f = () => { if (S.mode !== 'free') return; S.holds.delete(f); S.close?.(true); S.cam.home(0); S._size?.(true); S.hud?.refresh(); }; S.holds?.add(f); // 街自己会翻开“行动”那页：这一晚先收起来，让人看看街
+    if (this.over) return; this.over = true; const { S } = this, { state, town, light, folk } = S; this.close(); const d = state.d, first = d === S.mine && !d.story.ended; if (d === S.mine) { state.cameHome(); d.street.tier = tier(d); state.touch(); } Object.assign(S.live, copy(d)); town.clearWay(false); const P = planOf(S.live); town.sync(P); town.tower.set(6, true); town.tower.droop?.(1); light.enter(P.tier); for (const _ of folk.cast(S.live)) void _; folk.settle(); folk.focus(0, 0, true); S.fx.n = 0; S.cam.to('over', 0); S._hum?.(); S.audio?.music('hub', .6); S._caption?.(null);
+    const f = () => { if (S.mode !== 'free') return; S.holds.delete(f); S.close?.(true); S.cam.home(0); S._size?.(true); S.hud?.refresh(); if (first) S.note?.push([L('布告栏上多了一张：灯会，有十盏灯等你去点亮', 'New on the notice board: ten festival lamps for you to light'), 'gold']); }; S.holds?.add(f); // 街自己会翻开“行动”那页：这一晚先收起来，让人看看街。灯会从这晚才有，提一句在哪儿
   }
   list() {
     return [

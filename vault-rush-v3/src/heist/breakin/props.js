@@ -45,6 +45,7 @@ const MAKE = {
   parcel: (k) => { shoes(k); k.add(box(1.02, .86, .9, .02), '#c99a62', 'matte', { y: .69 }); k.add(box(.16, .87, .91, .01), '#e8cfa0', 'gloss', { y: .69 }); k.add(box(1.03, .87, .14, .01), '#e8cfa0', 'gloss', { y: .69 }); },
   lid: (k) => { k.add(box(1.08, .07, .96, .015), '#b98850', 'matte', {}); k.add(box(.16, .075, .97, .01), '#e8cfa0', 'gloss', {}); k.both((q, s) => { q.add(extrude(rrect(.36, .2, .09), .05, .015), '#d8391f', 'gloss', { x: s * .2, y: .13, rz: s * .35 }); }); k.add(sphere(.08, 12, 8), '#d8391f', 'gloss', { y: .1 }); },
   rod: (k) => { k.add(cyl(.035, .035, 4.1, 10, .01), BRASS, 'brass', { rz: PI / 2 }); k.both((q, s) => q.add(sphere(.075, 12, 9), BRASS, 'brass', { x: s * 2.07 })); },
+  stand: (k, y) => { k.add(cyl(.17, .2, .05, 20, .012), '#5a4038', 'satin', { y: .025 }); k.add(cyl(.03, .035, y - .07, 10, 0), BRASS, 'brass', { y: y / 2 }); k.add(cyl(.25, .22, .05, 24, .012), '#5a4038', 'satin', { y: y - .026 }); }, // 旁边没有台面时垫在底下的小圆几
   tag: (k) => { k.add(box(.74, .74, .03, .01), '#fff3d8', 'gloss', {}); },
 };
 
@@ -52,7 +53,7 @@ export class Props {
   constructor(S) { this.S = S; this.root = new THREE.Group(); this.root.name = 'bk-props'; S.scene.add(this.root); this.geo = []; this.men = []; this.mat = this.tex = null; }
   _own(m) { m.userData.solo = true; this.geo.push(m.geometry); return m; }
   /** 造一件，先藏着。放在哪、怎么动由桥段说 */
-  make(id, to = this.root) { const k = new Kit({ ao: .16 }); (MAKE[id] || DESK[id])(k); const m = this._own(k.mesh()); m.name = 'bk:' + id; m.visible = false; to.add(m); this.S.warm.push(m); return m; }
+  make(id, to = this.root, arg = 0) { const k = new Kit({ ao: .16 }); (MAKE[id] || DESK[id])(k, arg); const m = this._own(k.mesh()); m.name = 'bk:' + id; m.visible = false; to.add(m); this.S.warm.push(m); return m; }
   /** 贴图上的一格字，w × h 米。两面都看得见的再叫一次转个身 */
   text(id, w, h, to) {
     if (!this.mat) { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); for (const [x, y, cw, ch, draw] of Object.values(CELLS)) { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); draw(g, cw, ch); g.restore(); } this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.mat = new THREE.MeshStandardMaterial({ map: this.tex, roughness: .65, transparent: true, alphaTest: .02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); }

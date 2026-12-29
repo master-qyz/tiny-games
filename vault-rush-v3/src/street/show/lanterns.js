@@ -1,5 +1,5 @@
 // 灯会那晚（十盏都亮了以后回街，放一次，26 秒，点一下跳过）：十只灯从各家屋顶升起来，绕金猫转一圈停住；猫招一下，灯一起变亮；
-// 孙阿婆把街坊缝的金色帽兜递过来；最后一屏字，按一下回到街上。跳过前面也会停在最后那屏字上。
+// 孙阿婆把街坊缝的金色帽兜递过来；最后一屏字，按一下回到街上。跳过前面（点一下、按住全跳都算）也会停在最后那屏字上。
 // 默认导出 lanterns(S) → 两段演出：一段放的，一段等玩家按的。全看完才记“放过了”，中途关了网页下次回街重放。S 老街场景
 import * as THREE from 'three';
 import { h, clamp, easeInOut, easeOutCubic, lerp } from '../../core/util.js';
@@ -69,7 +69,7 @@ export default function lanterns(S) {
   const show = {
     id: 'lanterns', pri: 90, secs: T.end,
     async run(x) {
-      const { folk, audio, fx } = x, P = x.town.plinth, spark = (p, n, o) => fx?.emit('star', p, n, o); open(x); x.cam?.to(WIDE, 1.1); audio?.music?.('hub', .8); x.ui?.caption?.(L('十盏灯都亮了', 'All ten lamps are lit'));
+      focus.lock(true, (all) => (all ? S.runner?.hold() : S.runner?.skip())); const { folk, audio, fx } = x, P = x.town.plinth, spark = (p, n, o) => fx?.emit('star', p, n, o); open(x); x.cam?.to(WIDE, 1.1); audio?.music?.('hub', .8); x.ui?.caption?.(L('十盏灯都亮了', 'All ten lamps are lit'));
       for (let i = 0; i < N; i++) { await x.at(T.rise + i * T.gap); audio?.play('lampon', { rate: .86 + i * .055 }); spark(R.at[i], 7, { speed: 1.3, up: 1 }); if (i === 2) x.ui?.caption?.(null); if (i === 5) x.cam?.to(FEST, 3.4); if (i === 7) folk.crowd('lookup', { secs: 7 }); }
       await x.at(T.still - 2); for (const id of ['player', 'bean', 'sun']) folk.find(id)?.look({ x: CX, z: CZ });
       await x.at(T.paw); x.tween(1.5, (k) => P?.paw(k), null).then(() => P?.paw(null), () => {}); await x.at(T.bright); audio?.play('catbell'); audio?.play('lightson'); x.tween(.7, (k) => { R.k = lerp(DIM, LIT, k) + Math.sin(k * PI) * .5; }).catch(() => {});
@@ -89,7 +89,7 @@ export default function lanterns(S) {
   };
   /** 最后那屏字：等玩家按。按钮、确定键、点哪儿都行 */
   const outro = {
-    id: 'outro', pri: 91, secs: 60, live: true,
+    id: 'outro', pri: 91, secs: 60, live: true, stay: true,
     async run(x) {
       let ok = false; const go = () => { if (x.t < .7 || ok) return; ok = true; x.audio?.play('click'); }, btn = h('button.btn.gold', { type: 'button', 'data-focus': 'outro' }, L('回到街上', 'Back to the Street')), text = L(...OUTRO), lines = text.split(/(?<=[\u3002.])\s*/).filter(Boolean);
       end = h('div.lp-end', { role: 'dialog', 'aria-label': text, onclick: go }, h('p', lines.map((s) => h('span', s))), btn); S.el?.append(end); S._unlock?.(); focus.set(btn); x.audio?.play('popup', { vol: .5 }); this.go = go; while (!ok) await x.wait(.1);

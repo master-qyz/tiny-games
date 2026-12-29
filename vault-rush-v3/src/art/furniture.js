@@ -141,12 +141,21 @@ export const corner = (o = {}) => { const S = styleOf(o), v = pick(o, 3); return
 export const cap = (o = {}) => { const S = styleOf(o); return piece(`cap${S.key}`, (k, L) => { const n = [6, 9, 16][L], arc = (r, sx) => [[-0.25, -r], ...Array.from({ length: n + 1 }, (_, i) => { const a = -PI / 2 + (i / n) * PI; return [-0.25 + Math.cos(a) * r * sx, Math.sin(a) * r]; }), [-0.25, r]], slab = (r, sx, h, y, m, b = 0) => k.add(extrude(arc(r, sx), h, b, { crease: 0.9 }), ...m, { y, rx: -PI / 2 }); slab(0.27, 1.5, 0.12, 0.06, S.kick); slab(0.3, 1.45, 0.86, 0.54, S.panel); slab(0.31, 1.45, 0.03, 0.2, S.line); slab(0.31, 1.45, 0.03, 0.88, S.line); slab(0.35, 1.42, 0.08, 1.01, S.top, L > 1 ? 0.014 : 0); }, o); };
 
 // ---------------------------------------------------------------- 大堂
-/** 排队绒绳 2×0.24。o.sign 在左边柱子上挂"请排队" */
-export const rope = (o = {}) => { const S = styleOf(o), sg = o.sign ?? (o.seed ?? 0) % 4 === 1; return piece(`rope${S.key}${sg ? 's' : ''}`, (k, L) => {
-  k.both((q, s) => { q.add(lathe([[0, 0], [0.12, 0], [0.115, 0.03], [0.04, 0.055], [0, 0.055]], 16, 0.006), ...S.line, { x: 0.86 * s }); q.add(cyl(0.024, 0.024, 0.78, 9, 0), ...S.line, { x: 0.86 * s, y: 0.44 }); q.add(cyl(0.04, 0.04, 0.05, 10, 0.008), ...S.line, { x: 0.86 * s, y: 0.8 }); q.add(sphere(0.052, 10, 7), ...S.line, { x: 0.86 * s, y: 0.88 }); });
-  const c = S.key === 0 ? '#c9331c' : S.key === 4 ? '#b0301e' : S.key === 2 ? '#8a1f3a' : S.key === 5 ? '#c0301f' : S.panel[0]; k.add(tube([[-0.84, 0.79, 0], [-0.44, 0.6, 0], [0, 0.53, 0], [0.44, 0.6, 0], [0.84, 0.79, 0]], 0.034, [6, 10, 18][L], [4, 5, 8][L]), c, 'velvet'); if (L) k.both((q, s) => q.add(cyl(0.04, 0.034, 0.07, 9, 0.006), ...S.line, { x: 0.79 * s, y: 0.77, rz: 1.15 * s }));
-  if (sg) { k.add(box(0.44, 0.19, 0.03, 0.01), ...S.line, { x: -0.74, y: 1.02 }); for (const s of [1, -1]) k.pic('queue', 0.4, 0.145, { x: -0.74, y: 1.02, z: 0.0165 * s, ry: s > 0 ? 0 : PI }); }
-}, o); };
+/** 排队围栏的尺寸：立柱离中心多远、绳子挂多高、绳子多粗、中间垂多少。heist/ropes.js 按它挂绳子 */
+export const ROPEWAY = { x: 0.86, y: 0.8, r: 0.078, sag: 0.24 };
+/** 围栏的一根立柱：大圆盘底座、粗铜杆、亮球头，从上往下看就是两个醒目的圆点。sign 挂"请排队" */
+export const ropePost = (o = {}) => piece('ropepost' + (o.sign ? 's' : ''), (k, L) => {
+  k.add(lathe([[0, 0], [0.26, 0], [0.26, 0.026], [0.2, 0.055], [0, 0.055]], 22, 0.006), '#d92a14', 'paint'); k.add(ring(0.268, 0.222, 0.036, 22, 0), GOLD, 'gold', { y: 0.02 }); k.add(cyl(0.075, 0.12, 0.06, 14, 0.008), GOLD, 'gold', { y: 0.078 });
+  k.add(cyl(0.05, 0.05, 0.74, 10, 0), GOLD, 'gold', { y: 0.45 }); k.add(cyl(0.088, 0.088, 0.13, 12, 0.012), '#d92a14', 'paint', { y: 0.79 }); if (L) for (const y of [0.72, 0.86]) k.add(cyl(0.098, 0.098, 0.026, 12, 0), GOLD, 'gold', { y }); k.add(sphere(0.115, 16, 12), GOLD, 'gold', { y: 0.955 });
+  if (o.sign) { k.add(box(0.5, 0.22, 0.03, 0.01), GOLD, 'gold', { y: 1.17 }); for (const s of [1, -1]) k.pic('queue', 0.46, 0.168, { y: 1.17, z: 0.0165 * s, ry: s > 0 ? 0 : PI }); }
+});
+/** 围栏脚下的一条地毯边：红底、两道奶油白宽边，不管铺在米色砖还是红毯上都跳得出来，提醒这儿有道绳子 */
+export const ropeBand = () => piece('ropeband', (k) => { k.add(box(1.5, 0.012, 0.44, 0), '#d92a14', 'velvet', { y: 0.006, ao: 0 }); for (const s of [1, -1]) k.add(box(1.5, 0.013, 0.07, 0), '#fff3d8', 'satin', { y: 0.0068, z: 0.185 * s, ao: 0 }); });
+/** 整副围栏 2×0.24（图册、体检用；关里的绳子是活的，由 heist/ropes.js 挂）。o.sign 在左边柱子上挂"请排队" */
+export const rope = (o = {}) => {
+  const g = new THREE.Group(), sg = o.sign ?? (o.seed ?? 0) % 4 === 1, W = ROPEWAY; for (const s of [-1, 1]) { const q = ropePost({ sign: sg && s < 0 }); q.position.x = W.x * s; g.add(q); }
+  g.add(ropeBand(), piece('ropeline', (k, L) => k.add(tube([[-0.82, W.y, 0], [-0.44, W.y - W.sag * 0.75, 0], [0, W.y - W.sag, 0], [0.44, W.y - W.sag * 0.75, 0], [0.82, W.y, 0]], W.r, [6, 10, 18][L], [5, 6, 8][L]), '#ff3a1c', 'velvet'))); return g;
+};
 /** 填单台 0.8×0.8：八边桌面、斜写字板、单据格、台灯 */
 export const stand = (o = {}) => { const S = styleOf(o); return piece('stand' + S.key, (k, L) => {
   k.add(cyl(0.3, 0.26, 0.07, 8, 0.012), ...S.kick, { y: 0.035 }); k.add(cyl(0.13, 0.11, 0.8, 8, 0), ...S.body, { y: 0.45 }); k.add(cyl(0.15, 0.15, 0.03, 8, 0), ...S.line, { y: 0.2 }); k.add(cyl(0.2, 0.36, 0.1, 8, 0), ...S.wood2, { y: 0.87, ry: PI / 8 }); k.add(cyl(0.4, 0.4, 0.05, 8, 0.012), ...S.top, { y: 0.945, ry: PI / 8 }); k.add(ring(0.405, 0.385, 0.03, 8, 0), ...S.line, { y: 0.93, ry: PI / 8 });

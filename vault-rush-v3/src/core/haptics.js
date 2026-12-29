@@ -27,7 +27,7 @@ export const TABLE = {
   ...KIT, ...STREET, ...SPECIAL, ...STORY, ...RELIC, ...Object.assign({}, ...Object.values(STAGE)),
 };
 /** 没有对应音效的地方直接叫手感名。rumble 每 90 毫秒叫一次就连成一片 */
-export const FEEL = { tap: [0, .2, 30], tick: [0, .12, 18], pop: [.2, .6, 120], big: [.8, .7, 420], thud: [.6, .15, 110], rumble: [.25, 0, 100] };
+export const FEEL = { tap: [0, .2, 30], tick: [0, .12, 18], pop: [.2, .6, 120], big: [.8, .7, 420], thud: [.6, .15, 110], rumble: [.25, 0, 100], knock: [.7, .3, 60] }; // knock：撞上东西，轻重由 vol 给（heist/bump.js）
 const LOOP = { drill: 90, cutting: 90, winch: 160 }, HUM = { drill: TABLE.drill, cutting: TABLE.cut, winch: [.1, .1, 60] }; // 钻、割、绞盘是循环音：响着的时候按这个节奏补
 
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, droid = /android/i.test(globalThis.navigator?.userAgent || '');

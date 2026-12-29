@@ -2,7 +2,7 @@
 // 一个机位（SHOTS）写的是“看哪一点、从哪边看、要装下几米宽几米高”，离多远按屏幕空白处现算，所以四种屏幕共用一张表。
 import * as THREE from 'three';
 import { clamp, easeInOut, lerp, wrapAngle } from '../core/util.js';
-import { FIXED, GATE, PAN, SHOP_AT, SHOTS, shopPoint } from '../data/town.js';
+import { BOUNDS, FIXED, GATE, PAN, SHOP_AT, SHOTS, shopPoint } from '../data/town.js';
 
 const KEYS = ['x', 'y', 'z', 'pitch', 'd', 'fov', 'ox', 'oy'], _v = new THREE.Vector3(), _d = new THREE.Vector3();
 const FLING = 5.2, NEAR = 4, FAR = 95; // 松手后滑多快停；最近最远几米
@@ -42,7 +42,7 @@ export class StreetCam {
   frame(W, H, rect = null, now = false) { this.W = Math.max(1, W); this.H = Math.max(1, H); this.rect = rect || { x: 0, y: 0, w: this.W, h: this.H }; if (!this.cur || now) { this.tw = null; this.cur = this._pose(this.shot); this._put(); } else if (this.tw) this.tw.to = this._pose(this.shot); else this._go(this._pose(this.shot), .35); }
   /** 某个机位在这块屏幕上的数。总览要算上拖到哪、放大几倍；别的被挡住就转一转 */
   _pose(shot) {
-    const s = typeof shot === 'string' ? SHOTS[shot] : shot, p = solve(s, this.W, this.H, this.rect || undefined); if (shot === 'over') { p.x = this.pan.x; p.z = this.pan.z; p.d /= this.pan.zoom; return p; }
+    const s = typeof shot === 'string' ? SHOTS[shot] : shot, p = solve(s, this.W, this.H, this.rect || undefined); if (shot === 'over') { p.d /= this.pan.zoom; p.x = Math.min(this.pan.x, this._east(p)); p.z = this.pan.z; return p; }
     if (s.pos || s.fov < 20 || s === SHOTS.tonight) return p; const more = this.tall?.() || [], o = wantOf(s, this.W, this.H), w = o.w * .3, h = Math.max(1, o.h * .3), at = _d.set(p.x, p.y, p.z), yaw = p.yaw; let best = 99, pick = yaw; // 被挡住就往两边让一点，挑挡得最少的那个角度
     for (let i = 0; i < 13 && best; i++) { p.yaw = yaw + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * .08; const n = hidden(this._eye(p, _v), at, w, more, h); if (n < best) { best = n; pick = p.yaw; } } p.yaw = pick;
     return p;
@@ -57,16 +57,18 @@ export class StreetCam {
   // ---------- 总览：拖、甩、缩放 ----------
   /** 一个像素在街面上是几米：[左右, 前后] */
   _mpp() { const p = this.tw?.to || this.cur, m = (2 * Math.tan((p.fov * Math.PI) / 360) * p.d) / this.H; return [m, Math.min(m / Math.sin(p.pitch), m * 2.4)]; }
-  _shift(mx, mz) { const y = SHOTS.over.yaw, c = Math.cos(y), s = Math.sin(y), P = this.pan; P.x = clamp(P.x - c * mx - s * mz, ...PAN.x); P.z = clamp(P.z + s * mx - c * mz, ...PAN.z); }
+  /** 往东能拖到哪：竖屏、放大以后一屏装不下几米，多让一段，最东头的印钞机和滑滑梯才拖得出来、点得到 */
+  _east(p = this.tw?.to || this.cur) { return Math.max(PAN.x[1], BOUNDS.eastLater - Math.tan((p.fov * Math.PI) / 360) * p.d * (this.W / this.H) * .9); }
+  _shift(mx, mz) { const y = SHOTS.over.yaw, c = Math.cos(y), s = Math.sin(y), P = this.pan; P.x = clamp(P.x - c * mx - s * mz, PAN.x[0], this._east()); P.z = clamp(P.z + s * mx - c * mz, ...PAN.z); }
   /** 手指拖了 dx dy 像素。街跟着手指走 */
   drag(dx, dy, dt = 1 / 60) { if (!this.over || !this.cur) return; const [a, b] = this._mpp(), k = Math.max(dt, .008); this.held = true; this._shift(dx * a, dy * b); this.vel.x = lerp(this.vel.x, (dx * a) / k, .4); this.vel.z = lerp(this.vel.z, (dy * b) / k, .4); if (this.tw) this.tw.to = this._pose('over'); else { this.cur.x = this.pan.x; this.cur.z = this.pan.z; } }
   release() { this.held = false; }
   /** 摇杆、方向键推着走：v 每秒几米 */
   nudge(vx, vz, dt) { if (this.over && this.cur && (vx || vz)) { this.vel.x = this.vel.z = 0; this._shift(-vx * dt, -vz * dt); if (!this.tw) { this.cur.x = this.pan.x; this.cur.z = this.pan.z; } else this.tw.to = this._pose('over'); } }
   /** 缩放：k > 1 放大 */
-  zoom(k) { if (!this.over || !this.cur) return; const z = this.pan.zoom, n = clamp(z * k, ...PAN.zoom); if (n === z) return; this.pan.zoom = n; if (this.tw) this.tw.to = this._pose('over'); else this.cur.d *= z / n; }
+  zoom(k) { if (!this.over || !this.cur) return; const z = this.pan.zoom, n = clamp(z * k, ...PAN.zoom); if (n === z) return; this.pan.zoom = n; if (this.tw) this.tw.to = this._pose('over'); else { this.cur.d *= z / n; this.cur.x = Math.min(this.pan.x, this._east()); } }
   /** 让总览对准某一点（手柄走焦点时跟过去） */
-  peek(x, z) { const P = this.pan; P.x = clamp(lerp(P.x, x, .7), ...PAN.x); P.z = clamp(lerp(P.z, z, .4), ...PAN.z); if (this.over && this.cur) this._go(this._pose('over'), .35); }
+  peek(x, z) { const P = this.pan; P.x = clamp(lerp(P.x, x, .7), PAN.x[0], this.cur ? this._east() : PAN.x[1]); P.z = clamp(lerp(P.z, z, .4), ...PAN.z); if (this.over && this.cur) this._go(this._pose('over'), .35); }
 
   // ---------- 演出 ----------
   /** 一串机位：[{ shot, t 几秒移过去, hold 停几秒 }]。放完兑现；skip() 直接跳到最后一个 */

@@ -23,14 +23,15 @@ export function nookPool(map, props) {
 export function dealNooks(place, map, full, hand, r, { calm = false } = {}) {
   const q = NOOK.deal[place]; if (!q) return []; const V = map.rows.flatMap((s, z) => (s.includes('V') ? [[s.indexOf('V'), z]] : []))[0], card = Object.fromEntries(hand.rooms.map((x) => [x.id, x.card]));
   const at = ([, cx, cz]) => ({ cx, cz }), goods = full.loot.map(at), put = hand.rooms.flatMap((x) => x.props.map(at)), keep = [[map.alarm, NOOK.alarm], [map.cat?.at, NOOK.cat]].filter((k) => k[0]).map(([a, d]) => ({ cx: a[0], cz: a[1], d }));
-  const pool = r.shuffle(nookPool(map, full.props)).filter((n) => !(calm && (NOOKS[n.kind].loud || NOOKS[n.kind].act === 'hold')) && goods.every((g) => far(g, n) >= NOOK.gap) && (n.on != null || put.every((g) => far(g, n) >= NOOK.gap)) && keep.every((g) => far(g, n) >= g.d));
+  // 越远越值钱：全场最远那处算 1。够不上这一带身价的种类不来（二级的小费罐不会出现在三级的地方）
+  const all = nookPool(map, full.props), way = (n) => Math.hypot(n.cx - V[0], n.cz - V[1]), most = Math.max(1, ...all.map(way)), worth = (n) => q.step.filter((s) => way(n) / most > s).length + 1 + n.up;
+  const pool = r.shuffle(all).filter((n) => worth(n) <= NOOKS[n.kind].lv[1] && !(calm && (NOOKS[n.kind].loud || NOOKS[n.kind].act === 'hold')) && goods.every((g) => far(g, n) >= NOOK.gap) && (n.on != null || put.every((g) => far(g, n) >= NOOK.gap)) && keep.every((g) => far(g, n) >= g.d));
   const half = [(map.rows[4].length - 1) / 2, (map.rows.findIndex((s) => /[#%]/.test(s)) + map.rows.length) / 2], zone = (n) => n.room ?? (n.cx < half[0] ? 'w' : 'e') + (n.cz < half[1] ? 'n' : 's'), zones = r.shuffle([...new Set(pool.map(zone))]);
-  const want = q.n[0] + Math.floor(r() * (q.n[1] - q.n[0] + 1)), got = [], used = {}, by = {}, ok = (n) => got.every((g) => far(g, n) >= (g.kind === n.kind ? NOOK.same : NOOK.gap)) && (by[zone(n)] || 0) < (card[n.room] === 'E' ? 1 : n.room ? NOOK.room : 99);
+  const want = q.n[0] + Math.floor(r() * (q.n[1] - q.n[0] + 1)), got = [], used = {}, by = {}, ok = (n) => got.every((g) => far(g, n) >= (g.kind === n.kind ? NOOK.same : NOOK.gap + (g.on != null && n.on != null ? NOOK.wall : 0))) && (by[zone(n)] || 0) < (card[n.room] === 'E' ? 1 : n.room ? NOOK.room : 99);
   for (let t = 0; t < 12 && got.length < want; t++) for (const z of zones) {
     if (got.length >= want) break; const c = pool.filter((n) => zone(n) === z && (used[n.kind] || 0) < NOOK.most && ok(n)).sort((a, b) => (used[a.kind] || 0) - (used[b.kind] || 0))[0]; // 没摆过的种类先来
     if (c) { got.push(c); used[c.kind] = (used[c.kind] || 0) + 1; by[z] = (by[z] || 0) + 1; }
   }
-  // 越远越值钱，掷一次上下浮动；每种小件自己有上下限
-  const way = (n) => Math.hypot(n.cx - V[0], n.cz - V[1]), most = Math.max(1, ...pool.map(way));
-  return got.map((n) => { const K = NOOKS[n.kind], w = way(n) / most, dice = r(), lv = Math.min(K.lv[1], Math.max(K.lv[0], q.step.filter((s) => w > s).length + 1 + n.up + (dice < NOOK.luck[0] ? -1 : dice > 1 - NOOK.luck[1] ? 1 : 0))); return { kind: n.kind, on: n.on, cx: +n.cx.toFixed(3), cz: +n.cz.toFixed(3), r: n.r, room: n.room, lv, items: parse(r.pick(K.give[lv].split(' '))) }; });
+  // 再掷一次上下浮动；每种小件自己有上下限
+  return got.map((n) => { const K = NOOKS[n.kind], dice = r(), lv = Math.min(K.lv[1], Math.max(K.lv[0], worth(n) + (dice < NOOK.luck[0] ? -1 : dice > 1 - NOOK.luck[1] ? 1 : 0))); return { kind: n.kind, on: n.on, cx: +n.cx.toFixed(3), cz: +n.cz.toFixed(3), r: n.r, room: n.room, lv, items: parse(r.pick(K.give[lv].split(' '))) }; });
 }

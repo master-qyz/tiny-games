@@ -5,7 +5,7 @@ import { LAMPS, lampGoal, lampOk, lampText } from '../../data/lamps.js';
 import { lampSvg } from '../../street/lampart.js';
 import { Count } from './count.js';
 
-const pct = (v) => Math.round(v * 100) + '%', OUT = L('这盏灯今晚点不亮了，货照样带走', 'No lamp tonight. The loot is still yours');
+const pct = (v) => Math.floor(v * 100 + 1e-6) + '%', /* 往下取：还差一点的时候别写成“30%/30%” */ OUT = L('这盏灯今晚点不亮了，货照样带走', 'No lamp tonight. The loot is still yours');
 /** 小章上那几个字，和是不是已经做不到了。t = 眼下的账，n = 今天的目标，S 拿来看铃响没响、手里抱着什么 */
 export const SAYS = {
   fly: (t, n) => ({ text: L(`投进 ${t.hoops}/${n}`, `Tossed ${t.hoops}/${n}`) }),

@@ -1,0 +1,58 @@
+// 零碎点位：几处、多散、够不够得着、挡不挡路、同一个种子同一批、第一单清静、模型两副样子、价钱：node --test tools/nooks.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { engine } from './sim/haul.mjs';
+
+const { MAPS, Grid, build, compose, planLevel, FURN, dealt } = await engine(), { NOOKS, HOST } = await import('../src/data/nooks.js'), { NOOK } = await import('../src/data/tune/rooms.js'), { LOOT } = await import('../src/data/loot.js');
+const BANKS = Object.keys(NOOK.deal), N = 24, night = (id, seed, o = {}) => { const hand = build(id, { seed, ...o }), G = new Grid(compose(MAPS[id], hand)), P = planLevel(G, FURN); return { hand, G, P, pts: [...P.loot.filter((l) => l.kind !== 'relic').map((l) => ({ k: l.kind, x: l.x, z: l.z })), ...P.nooks.map((l) => ({ k: '零碎 ' + l.kind, x: l.x, z: l.z, u: l }))] }; };
+const ALL = Object.fromEntries(BANKS.map((id) => [id, Array.from({ length: N }, (_, i) => night(id, i * 7919 + 1, { tier: 1 + (i % 3) }))])), each = (f) => { for (const id of BANKS) ALL[id].forEach((w, i) => f(id, w, i)); };
+
+test('底表：每一级都装着认得的货，进背包的真进得了，字两种语言都有', () => {
+  for (const [k, K] of Object.entries(NOOKS)) { for (let lv = K.lv[0]; lv <= K.lv[1]; lv++) { assert.ok(K.give[lv], `${k} 缺 ${lv} 级`); for (const t of K.give[lv].split(' ')) for (const q of t.split('+')) { const type = q.match(/^[a-z]+/)[0]; assert.ok(LOOT[type], `${k}: ${q}`); assert.equal(!LOOT[type].bag, !!K.hand, `${k}: ${q}`); } } assert.ok(['tap', 'hold'].includes(K.act)); if (K.loud) assert.ok(NOOK.loud[k] > 0, k); }
+  for (const h in HOST) { assert.ok(FURN[h] || h === 'plant', h); for (const k of HOST[h].k) assert.ok(NOOKS[k] && !(NOOKS[k].free && k !== 'brief'), `${h}: ${k}`); }
+  const src = readFileSync(new URL('../src/data/nooks.js', import.meta.url), 'utf8'); for (const m of src.matchAll(/L\('([^']*)', '([^']*)'\)/g)) { assert.match(m[1], /[\u4e00-\u9fff]/); assert.match(m[2], /^[\x20-\x7e]+$/); }
+});
+test('每晚几处：一家比一家多，信用社翻了一倍，至少十种花样', () => {
+  const least = { corner: 21, savings: 30, jewel: 34, central: 38, museum: 36, reserve: 45 };
+  each((id, w) => { const n = w.P.nooks.length, [a, b] = NOOK.deal[id].n; assert.ok(n >= a - 1 && n <= b, `${id} 只有 ${n} 处零碎`); assert.ok(w.pts.length >= least[id], `${id} 只有 ${w.pts.length} 处`); assert.ok(new Set(w.P.nooks.map((u) => u.kind)).size >= Math.min(8, n * .6), id); });
+});
+test('铺得开：任意两处至少 1.6 米，同一种隔得更远；地图四角都有', () => {
+  each((id, { G, pts }, i) => {
+    for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) { const d = Math.hypot(pts[a].x - pts[b].x, pts[a].z - pts[b].z), same = pts[a].u && pts[a].u.kind === pts[b].u?.kind; assert.ok(d >= (same ? NOOK.same * 2 - 1.3 : 1.6), `${id} #${i} ${pts[a].k} 和 ${pts[b].k} 只隔 ${d.toFixed(2)}m（${pts[a].x.toFixed(1)},${pts[a].z.toFixed(1)}）`); }
+    const x = (G.X(0) + G.X(G.W - 1)) / 2, W = G.solids.filter((s) => s.tag === 'wall'), z = (Math.min(...W.map((s) => s.z0)) + Math.max(...W.map((s) => s.z1))) / 2; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) assert.ok(pts.filter((p) => (p.x - x) * sx > 0 && (p.z - z) * sz > 0).length >= 2, `${id} #${i} 有一角是空的`);
+  });
+});
+test('每一处都够得着：照游戏里的规矩（1.2 米内、靠墙的只从正面），站得住又走得到', () => {
+  each((id, { G, P }, i) => {
+    for (const s of G.solids) if (s.tag === 'gate') s.on = false; const f = G.distField(G.van.x, G.van.rear + 1.4, .42);
+    for (const u of P.nooks) { const more = u.reach - NOOK.reach.free, s = Math.sin(u.yaw), c = Math.cos(u.yaw); let ok = 0; for (let x = -2.2; x <= 2.2; x += .2) for (let z = -2.2; z <= 2.2; z += .2) { if (Math.hypot(x, z) - more > NOOK.r || (u.back && x * s + z * c < -.15)) continue; const n = G.node(f.nav, u.x + x, u.z + z); if (n >= 0 && f[n] < 1e8 && Math.hypot(G.nodeX(f.nav, n) - u.x - x, G.nodeZ(f.nav, n) - u.z - z) < .2) ok++; } assert.ok(ok >= 5, `${id} #${i} ${u.kind}（${u.on || '单放'}）在 ${u.x.toFixed(1)},${u.z.toFixed(1)}：只有 ${ok} 个站点`); }
+  });
+});
+test('不挡道：挡路的几种不压门洞、机关、人站的地方；单放的离巡逻线、警铃按钮都有空', () => {
+  const seg = (x, z, a, b) => { const l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (l || 1))); return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1])); };
+  each((id, { hand }, i) => { const M = MAPS[id]; for (const n of hand.nooks) if (n.on == null) {
+    const at = `${id} #${i} ${n.kind} ${n.cx},${n.cz}`, foot = !!NOOKS[n.kind].foot; assert.ok(Math.hypot(n.cx - M.alarm[0], n.cz - M.alarm[1]) >= NOOK.alarm, at + ' 贴着警铃');
+    for (const l of M.patrol || []) for (let k = 0; k < l.length; k++) assert.ok(seg(n.cx, n.cz, l[k], l[(k + 1) % l.length]) > (foot ? .42 : .12), at + ' 在巡逻线上');
+    for (const r of M.rooms) for (const d of r.doors) { const ns = d.side === 'N' || d.side === 'S', x = d.at[0] + (ns ? (d.n - 1) / 2 : 0), z = d.at[1] + (ns ? 0 : (d.n - 1) / 2); assert.ok(Math.hypot(n.cx - x, n.cz - z) > .55 + (foot ? .3 : 0), at + ' 堵着门'); }
+    if (foot) for (const p of M.people) for (const q of [p.at, p.hide]) if (q) assert.ok(Math.hypot(q[0] - n.cx, q[1] - n.cz) > .35, at + ' 压着人站的地方');
+  } });
+});
+test('同一个种子同一批，换个种子就换一批；不动别的牌', () => {
+  for (const id of BANKS) { const a = build(id, { seed: 5 }), b = build(id, { seed: 5 }), c = build(id, { seed: 6 }); assert.deepEqual(a.nooks, b.nooks); assert.notDeepEqual(a.nooks, c.nooks); assert.ok(a.items.every((i) => !NOOKS[i.type])); assert.ok(a.total > 0); }
+  for (const id of ['casino', 'mansion', 'mint', 'port']) if (MAPS[id]) assert.deepEqual(build(id, { seed: 3 }).nooks, [], id);
+});
+test('第一单：每次都是同一批，没有一拿就响的、没有要按住的', () => {
+  const a = build('corner', { seed: 1, plan: { fixed: 'first' } }), b = build('corner', { seed: 99, plan: { fixed: 'first' } }); assert.deepEqual(a.nooks, b.nooks); assert.ok(a.nooks.length >= 10, `只有 ${a.nooks.length}`); for (const n of a.nooks) assert.ok(!NOOKS[n.kind].loud && NOOKS[n.kind].act === 'tap', n.kind);
+});
+test('近的便宜远的贵：三级以上的，平均比一级的离车远', () => {
+  const way = (id, n) => { const M = MAPS[id], z = M.rows.findIndex((s) => s.includes('V')); return Math.hypot(n.cx - M.rows[z].indexOf('V'), n.cz - z); }, avg = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  for (const id of BANKS) { const L = ALL[id].flatMap((w) => w.hand.nooks), lo = Math.min(...L.map((n) => n.lv)), hi = Math.max(...L.map((n) => n.lv)), mid = (lo + hi) / 2, near = L.filter((n) => n.lv < mid).map((n) => way(id, n)), far = L.filter((n) => n.lv > mid).map((n) => way(id, n)); assert.ok(avg(far) > avg(near) + 1, `${id} ${avg(near).toFixed(1)} / ${avg(far).toFixed(1)}`); }
+});
+test('模型：每种都有，两副样子不一样，露着的货有地方摆，一件不过 500 面', async () => {
+  const { nookModel } = await import('../src/art/nooks.js'), { toyTier } = await import('../src/art/toyShader.js'), was = { ...toyTier };
+  try { for (const [hi, lod] of [[true, 1], [false, .75], [false, .5]]) { toyTier.hi = hi; toyTier.lod = lod; for (const k in NOOKS) {
+    const m = nookModel(k, { skin: 1 }), snap = () => { const o = []; m.o.updateMatrixWorld(true); m.o.traverse((q) => { if (q.isMesh) o.push(q.visible, ...q.matrixWorld.elements.map((e) => +e.toFixed(3))); }); return o.join(); }, tri = () => { let t = 0; m.o.traverseVisible((q) => { if (q.isMesh) t += q.geometry.index.count / 3; }); return t; }; assert.ok(m.slots.length, k); if (k === 'coin' || k === 'bar') continue;
+    m.pose(0, 0); const a = snap(), ta = tri(); m.pose(1, 0); const b = snap(), tb = tri(); if (!['heap', 'vend'].includes(k)) assert.notEqual(a, b, k + ' 拿空了看不出来'); assert.ok(Math.max(ta, tb) <= 500, `${k} ${ta}/${tb} 面`);
+  } } } finally { Object.assign(toyTier, was); }
+});

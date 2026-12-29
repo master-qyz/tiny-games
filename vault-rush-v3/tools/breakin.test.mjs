@@ -2,7 +2,7 @@
 import test from 'node:test';
 import a from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { BREAK } from '../src/data/tune/heist.js';
+import { BREAK, SHOW } from '../src/data/tune/heist.js';
 import { OPEN } from '../src/data/tune/street.js';
 import { actOf, lasts, slowmo, timeline } from '../src/heist/breakin/pick.js';
 
@@ -16,9 +16,13 @@ test('六家银行头一次各演各的；再来按这一单的种子挑，同�
   a.equal(new Set(BREAK.first).size, 6); a.ok(BREAK.pool.length >= 6); for (let k = 0; k < 6; k++) a.equal(actOf({ skin: k, seed: k * 99, first: true }), BREAK.first[k]);
   const n = {}; let last = null; for (let i = 1; i < 3000; i++) { const o = { seed: i * 104729 + 7, first: false, last }, id = actOf(o); a.equal(id, actOf(o)); a.notEqual(id, last); a.ok(BREAK.pool.includes(id)); n[id] = (n[id] || 0) + 1; last = id; } for (const id of BREAK.pool) a.ok(n[id] > 150, `${id} 三千单只轮到 ${n[id]} 回`);
 });
+test('赌场、豪宅、印钞厂、码头：头一次 6 到 9 秒，以后不超过 3 秒，几个点一个接一个', () => {
+  const up = { casino: ['gear', 'clang', 'dud', 'fire', 'turn', 'park', 'look', 'end'], mansion: ['park', 'door', 'meet', 'slip', 'fix', 'bow', 'in', 'peek', 'back', 'end'], mint: ['bump', 'hold', 'go', 'stop', 'pop', 'park', 'btn', 'back', 'end'], port: ['pass', 'leap', 'splash', 'score', 'van', 'park', 'flash', 'boom', 'end'] };
+  for (const id in SHOW) { const { full: F, short: Q } = SHOW[id]; a.ok(F.end >= 6 && F.end <= 9, id); a.ok(Q.end <= 3, id); up[id].reduce((p, k) => { a.ok(F[k] > p, `${id}.${k}`); return F[k]; }, 0); } a.ok(SHOW.casino.full.look + .12 + SHOW.casino.full.still < SHOW.casino.full.end - .4);
+});
 test('慢动作只在门开那一下和大家举手的时候', () => { a.equal(slowmo(-1, true), 1); a.ok(slowmo(.1, false) < .5); a.equal(slowmo(.6, false), 1); a.ok(slowmo(.6, true) < 1); a.equal(slowmo(1, true), 1); });
 test('开场的几场一场接一场，22 到 28 秒', () => { a.ok(OPEN.secs >= 22 && OPEN.secs <= 28); const k = ['snap', 'door', 'sign', 'mate', 'cat', 'tower', 'plan', 'cool', 'van'].map((x) => OPEN[x]); for (let i = 1; i < k.length; i++) a.ok(k[i] > k[i - 1]); a.ok(k.at(-1) < OPEN.secs - 3); });
 test('演出不掷骰子；字幕和喊话每句不超过十二个汉字；桥段和登记的对得上', () => {
-  const files = ['heist/breakin.js', ...readdirSync(new URL('../src/heist/breakin/', import.meta.url)).map((f) => 'heist/breakin/' + f), 'street/show/opening.js', 'street/show/openprops.js']; for (const f of files) { const s = src(f); a.ok(!/Math\.random/.test(s), f); a.ok(s.split('\n').length <= 600, f); for (const [, zh] of s.matchAll(/(?<![\w.])(?:L|tr)\('([^']*[\u4e00-\u9fff][^']*)'/g)) { const n = zh.replace(/[^\u4e00-\u9fff]/g, '').length; a.ok(n <= 12, `${f}：${zh} ${n} 个字`); } }
+  const files = ['heist/breakin.js', ...readdirSync(new URL('../src/heist/breakin/', import.meta.url)).map((f) => 'heist/breakin/' + f), ...['casino', 'mansion', 'mint', 'port'].map((f) => `heist/show/${f}.js`), 'street/show/opening.js', 'street/show/openprops.js']; for (const f of files) { const s = src(f); a.ok(!/Math\.random/.test(s), f); a.ok(s.split('\n').length <= 600, f); for (const [, zh] of s.matchAll(/(?<![\w.])(?:L|tr)\('([^']*[\u4e00-\u9fff][^']*)'/g)) { const n = zh.replace(/[^\u4e00-\u9fff]/g, '').length; a.ok(n <= 12, `${f}：${zh} ${n} 个字`); } }
   const s = src('heist/breakin/acts.js'); for (const id of BREAK.pool) { a.ok(new RegExp(`^  ${id}: \\{`, 'm').test(s), id); a.ok(BREAK.acts[id].short); } for (const id of BREAK.first) a.ok(BREAK.acts[id].full, id);
 });

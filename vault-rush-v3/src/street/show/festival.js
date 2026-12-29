@@ -2,6 +2,7 @@
 //   new Festival(S, { cap })；await cast(…) 按画质排人；start({ list, cam }) 照时间表走；update(dt)；boom(x, z) 放一朵；stop() 人回岗位、东西收走
 //   默认导出 festival(S) → 一段演出，S.replay('festival') 用。S 老街场景（或者带同样几样东西的替身：street town light folk fx audio live engine cam）
 import * as THREE from 'three';
+import { focus } from '../../core/focus.js';
 import { clamp, damp, h, makeRng, wrapAngle } from '../../core/util.js';
 import { L } from '../../i18n.js';
 import { SETS } from '../../data/street.js';
@@ -138,7 +139,7 @@ export default function festival(S) {
   return {
     id: 'festival', pri: 60, secs: 1e9, live: true, items: [],
     async run(x) {
-      await x.wait(0); const { folk, light, cam, audio } = x, { input } = S; S.el.dataset.home = '1'; S._size?.(); /* 从布告栏点进来的，左边那块面板刚收：镜头按整个屏幕重算，不然画面还给它让着地方 */ light.dim(.8); F = new Festival(S); for (const _ of folk.cast(S.live, { max: headcount(F.tier) })) { void _; await x.wait(0); } for (const _ of F.build()) { void _; await x.wait(0); }
+      focus.lock(true, () => {}); /* 钱已经付了：还在摆摊那一下，再按一次确定不算“跳过” */ await x.wait(0); const { folk, light, cam, audio } = x, { input } = S; S.el.dataset.home = '1'; S._size?.(); /* 从布告栏点进来的，左边那块面板刚收：镜头按整个屏幕重算，不然画面还给它让着地方 */ light.dim(.8); F = new Festival(S); for (const _ of folk.cast(S.live, { max: headcount(F.tier) })) { void _; await x.wait(0); } for (const _ of F.build()) { void _; await x.wait(0); }
       btn = h('button.btn.ghost.ff-end', { type: 'button', onclick: leave }, key('pause'), L('散场', 'Call it a Night')); S.el.append(btn); input?.setLayout?.('heist', { action: [L('礼花', 'Rocket'), 'flash'], throw: null, tool: null }); cam.to(VIEW.wide, 0); audio.play('lightson'); x.tween(1, (k) => light.dim(.8 * (1 - k))); F.start({ list: PLAN.loop, secs: FAIR.loop, loop: true }); while (!end) await x.wait(.1);
     },
     input(down) { tap = down; },

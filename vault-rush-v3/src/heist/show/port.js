@@ -9,12 +9,13 @@ import { createCharacter } from '../../art/characters.js';
 import { CIV_POSE } from '../../art/characterCivs.js';
 import { Kit, box } from '../../art/kit.js';
 import { makeRig } from '../../art/rigs.js';
+import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { LEVEL, seaOf } from '../mods/place/portSea.js';
 import { sound } from '../mods/place/kit.js';
 
-/** 时间表（秒）：pass 船从闸口飞过，run 看闸的追出去，leap 冲出岸，splash 落水，score 举牌打分，van 镜头切回闸口、车倒进来，park 停稳，out 下车，flash 闪电，boom 雷响，end 人能动，tail 横幅和黑边收完 */
-const FULL = { pass: 1.15, run: 1.35, leap: 2.2, splash: 2.62, score: 3.75, van: 5.0, park: 5.7, out: 5.7, wide: 5.9, flash: 6.15, boom: 6.45, end: 7.2, tail: 0.8 }, SHORT = { pass: -9, run: -9, leap: -9, splash: -9, score: 99, van: -0.4, park: 0.3, out: 0.3, wide: 0.55, flash: 0.8, boom: 1.05, end: 1.65, tail: 0.55 };
+/** 时间表在 data/tune/heist.js 的 SHOW.port */
+const { full: FULL, short: SHORT } = SHOW.port;
 const PI = Math.PI, H = PI / 2, DOWN = (52 * PI) / 180, X0 = -17, NOSE = 3.5, SINK = LEVEL - 0.42, _a = new THREE.Vector3(); // X0 船从哪滑进画面；NOSE 船头比船心靠前多少；SINK 漂着的时候船心多低（轮子在水下）
 /** 沿折线走到第 s 米 → { x, z, yaw } */
 function along(W, s) { for (let i = 1; i < W.length; i++) { const dx = W[i][0] - W[i - 1][0], dz = W[i][1] - W[i - 1][1], l = Math.hypot(dx, dz) || 1e-3; if (s <= l || i === W.length - 1) { const k = clamp(s / l, 0, 1); return { x: W[i - 1][0] + dx * k, z: W[i - 1][1] + dz * k, yaw: Math.atan2(dx, dz) }; } s -= l; } return { x: W[0][0], z: W[0][1], yaw: 0 }; }
@@ -36,11 +37,11 @@ export default class PortShow {
 
   // ---------------------------------------------------------------- 准备
   _dom() { const S = this.S, E = (this.e = {}); this.root = h('div.bk' + (this.mode === 'short' ? '.short' : ''), h('i.edge.t'), h('i.edge.b'), (E.skip = h('div.bk-skip', S.input.touch ? L('点一下跳过', 'Tap to skip') : L('按任意键跳过', 'Press any key to skip')))); S.ui.hud.append(this.root); }
-  /** 机位表：[秒, x, y, z, 画面要装下几米宽, 俯角]；两行挨着同一秒就是硬切；最后一段接到平时的俯视 */
+  /** 机位表（打分那镜竖屏得站得远，压低了会被岸边的路灯和树挡住，所以抬高往下看）：[秒, x, y, z, 画面要装下几米宽, 俯角]；两行挨着同一秒就是硬切；最后一段接到平时的俯视 */
   _keys() {
     const T = this.T, f = this.f, v = this.S.grid.van, r = this.road, q = this.q, tall = this.S.engine.w < this.S.engine.h, gate = [v.x - 0.6, 0.8, v.rear - 0.4, tall ? 9 : 14, 0.8], yard = [T.wide + 0.2, 0.4, 0, f.z + (tall ? 9 : 10.5), tall ? 24 : 38, 0.98];
     this.keys = this.mode === 'short' ? [[0, ...gate], [T.wide - 0.15, ...gate], yard, [T.end - 0.35, ...yard.slice(1)]]
-      : [[0, X0 + 4, 0.8, r + 0.2, tall ? 9 : 15, 0.86], [0.55, X0 + 9, 0.9, r + 0.2, tall ? 9 : 14, 0.84], [T.pass + 0.1, f.x + 1.5, 1.1, r + 0.8, tall ? 9 : 15, 0.56], [T.leap - 0.35, q.shore - 7, 0.9, r + 0.4, tall ? 9 : 15, 0.8], [T.leap + 0.15, q.shore + 0.5, 0.8, r + 0.4, tall ? 9 : 15, 0.56], [T.splash + 0.2, q.shore + 3.4, 0.2, r + 0.3, tall ? 10 : 14, 0.5], [T.score - 0.3, q.shore + 2.4, 0.4, r + 0.4, tall ? 8.6 : 12, 0.46], [T.score + 0.1, q.shore - 2.3, 1.45, r + 0.6, tall ? 5.4 : 6.6, 0.24], [T.van - 0.02, q.shore - 2.3, 1.5, r + 0.6, tall ? 5 : 6, 0.24], [T.van, ...gate], [T.wide - 0.1, ...gate], yard, [T.end - 0.4, ...yard.slice(1)]];
+      : [[0, X0 + 4, 0.8, r + 0.2, tall ? 9 : 15, 0.86], [0.55, X0 + 9, 0.9, r + 0.2, tall ? 9 : 14, 0.84], [T.pass + 0.1, f.x + 1.5, 1.1, r + 0.8, tall ? 9 : 15, 0.56], [T.leap - 0.35, q.shore - 7, 0.9, r + 0.4, tall ? 9 : 15, 0.8], [T.leap + 0.15, q.shore + 0.5, 0.8, r + 0.4, tall ? 9 : 15, 0.56], [T.splash + 0.2, q.shore + 3.4, 0.2, r + 0.3, tall ? 10 : 14, 0.5], [T.score - 0.3, q.shore + 2.4, 0.4, r + 0.4, tall ? 8.6 : 12, 0.46], [T.score + 0.1, q.shore - 2.4, 1.45, r + 0.6, tall ? 3.5 : 6.6, tall ? 0.6 : 0.24], [T.van - 0.02, q.shore - 2.4, 1.5, r + 0.6, tall ? 3.3 : 6, tall ? 0.6 : 0.24], [T.van, ...gate], [T.wide - 0.1, ...gate], yard, [T.end - 0.4, ...yard.slice(1)]];
   }
 
   // ---------------------------------------------------------------- 镜头

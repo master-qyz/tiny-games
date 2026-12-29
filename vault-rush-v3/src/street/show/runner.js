@@ -1,7 +1,7 @@
 // 街上演出的放映员：一段一段放，点一下跳这一段，按住 0.4 秒全跳。不管跳没跳、报没报错，最后都叫那一段的 settle()，所以“看完”和“跳过”的终点永远一样。
 // 钟是 update(dt) 推的，不用 setTimeout：切到后台就停，机器人能快进。
 //
-// 一段演出：{ id, pri 先后（小的先）, secs 大约几秒, run(x), settle(x), items? 演的是 street.show 里哪几条, live? 要玩家动手, input?(down, x), frame?(dt, x) }
+// 一段演出：{ id, pri 先后（小的先）, secs 大约几秒, run(x), settle(x), items? 演的是 street.show 里哪几条, live? 要玩家动手, stay? 按住全跳也跳不过它, input?(down, x), frame?(dt, x) }
 //   settle 必写，而且多叫几次也没事：把画面、人、镜头直接摆到结束的样子，自己加的东西清干净。run 里不要用 finally 改画面（它会比 settle 晚）。
 //   items 里的每一条演完由这里叫 env.shown(item)，存档里就划掉它
 // x = 场景给的那些（cam town light folk talk van audio fx scene live save …）+
@@ -25,12 +25,14 @@ export class Runner {
   get id() { return this.now?.show.id || null; } get live() { return !!this.now?.show.live; }
   skip() { if (this.now) this._cut(this.now); return this; }
   skipAll() { for (let i = 0; this.busy && i < 99; i++) { if (!this.now) this._start(); this._cut(this.now); } return this; }
+  /** 按住 0.4 秒：后面的全跳，碰上写了 stay 的那段停下来演（灯会最后那屏字，要人自己按掉） */
+  hold() { for (let i = 0; this.busy && i < 99; i++) { if (!this.now) { if (this.q[0].show.stay) break; this._start(); } this._cut(this.now); } return this; }
   /** 手指、空格、手柄 A 按下 / 松开。要玩家动手的那段：按键归它，不算跳过 */
   press() { if (!this.now) return false; if (this.live) this.now.show.input?.(true, this.now.x); else this.down = 0; return true; }
   release() { const had = this.down !== null; this.down = null; if (!this.now) return false; if (this.live) this.now.show.input?.(false, this.now.x); else if (had) this.skip(); return true; }
 
   update(raw) {
-    const dt = raw > .5 ? .05 : raw; if (this.down !== null && (this.down += raw) >= HOLD) { this.down = null; return void this.skipAll(); }
+    const dt = raw > .5 ? .05 : raw; if (this.down !== null && (this.down += raw) >= HOLD) { this.down = null; return void this.hold(); }
     if (!this.now) { if (!this.q.length) return; this._start(); } const R = this.now; if (!R) return; R.x.t += dt; try { R.show.frame?.(dt, R.x); } catch (e) { this._oops(R, e); return; }
     for (const j of R.jobs.slice()) { if (R.over) return; j.t += dt; const k = j.secs > 0 ? Math.min(1, j.t / j.secs) : 1; if (j.fn) try { j.fn(j.ease ? j.ease(k) : k); } catch (e) { this._oops(R, e); return; } if (k >= 1 && (!j.till || R.x.t >= j.till)) { R.jobs.splice(R.jobs.indexOf(j), 1); j.ok(); } }
     if (!R.show.live && R.x.t > (R.show.secs || 3) * 1.6 + LATE) this._oops(R, new Error('overran'));

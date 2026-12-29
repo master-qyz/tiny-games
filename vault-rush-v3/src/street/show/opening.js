@@ -7,7 +7,7 @@
 // 每一场几秒开始在 data/tune/street.js 的 OPEN；道具在 openprops.js。看完和跳过走同一个 settle，终点一模一样：黑屏、街和车照原样摆好、道具全拆掉。
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
-import { clamp, easeInOut, easeOutBack, easeOutCubic as easeOut, h, lerp } from '../../core/util.js';
+import { easeInOut, easeOutBack, easeOutCubic as easeOut, h, lerp } from '../../core/util.js';
 import { SFX_NAMES } from '../../audio/sfx.js';
 import { B, HY } from '../../art/characterKit.js';
 import { OPEN, STREET } from '../../data/tune/street.js';
@@ -34,7 +34,7 @@ const DOOR = [-.64, -7.72], SIGN = FIXED.sign.at, MEET = [-2.6, 2.6], COOL = [-3
 // ---------------------------------------------------------------- 机位
 const S1 = { yaw: -.16, pitch: .1, fov: 30, look: [-.7, 1.75, -7], w: 7, h: 4.6, tall: { w: 4.4, h: 5.6 } }, S2 = { yaw: .2, pitch: .08, fov: 30, look: [SIGN[0] - .1, 1.75, SIGN[1]], w: 5, h: 3.2, tall: { w: 3.2, h: 4 } }, S3 = { yaw: .06, pitch: .06, fov: 30, look: [MATE[0] + .55, 1.12, MATE[1]], w: 4.4, h: 2.7, tall: { w: 3, h: 3.6 } };
 const S4 = { yaw: FACE - .85, pitch: .08, fov: 30, look: [CATSEAT[0] + .35, 1.12, CATSEAT[1] + .5], w: 4.2, h: 2.7, tall: { w: 2.9, h: 3.6 } }, S4B = { yaw: FACE - .1, pitch: .03, fov: 17, look: [CATSEAT[0], 1.56, CATSEAT[1]], w: 2.2, h: 1.36, tall: { w: 1.3, h: 1.9 } };
-const TOWN = { yaw: .56, pitch: .262, fov: 22, look: [-.3, 2.5, -6.3], w: 24, h: 17.8, tall: { fov: 40, pitch: .29, w: 15, h: 33.3 } }; // 站得和总览一样高：再低一点，大厦那六个字就被屋顶挡住了
+const TOWN = { yaw: .56, pitch: .25, fov: 19.9, look: [-1.4, 2.5, -8.2], w: 24, h: 16.8, tall: { fov: 40, w: 14, h: 34.9 } }; // 站得和总览一样高：再低一点，大厦那六个字就被屋顶挡住了。fov 不到 20 的机位不会自己往两边让，字才留在画面正中
 const P1 = { yaw: .14, pitch: .2, fov: 30, look: [MEET[0], 1.15, MEET[1]], w: 5, h: 3, tall: { w: 3.5, h: 4.2 } }, P2 = { yaw: 0, pitch: 1.2, fov: 18, look: [MEET[0], .78, MEET[1] + .08], w: 1.7, h: 1.02, tall: { w: 1.34, h: 1.7 } }, P3 = { ...P1, pitch: .12, w: 4.4, h: 2.7 };
 const C1 = { yaw: CY + .03, pitch: .02, fov: 24, look: [COOL[0], 1.25, COOL[1]], w: 6, h: 3.5, tall: { w: 3.7, h: 4.6 } }, C2 = { ...C1, w: 4.7, h: 2.75, tall: { w: 3.3, h: 4 } }, C3 = { ...C2, yaw: CY - .1, look: [COOL[0] + .15, 1.05, COOL[1] - .15] };
 const V1 = { yaw: -.3, pitch: .12, fov: 30, look: [PARK[0] - .5, 1.25, PARK[1] - .2], w: 8.4, h: 4.6, tall: { w: 5.6, h: 6 } }, V3 = { yaw: .3, pitch: .08, fov: 30, look: [-6.7, 1.05, 6.4], w: 4.6, h: 2.8, tall: { w: 3, h: 3.8 } }, V2 = { yaw: -.12, pitch: .1, fov: 30, look: [PARK[0] - .8, 1.05, PARK[1] + .1], w: 6.4, h: 3.6, tall: { w: 4.6, h: 5.4 } };
@@ -62,7 +62,7 @@ class Stick {
 }
 
 export default function opening(S) {
-  if (!S?.town) return null; const T = stage(S), { town, folk, engine, audio } = S; let ui = null, back = null, real = null, now = false, moved = 0, P = null, sticks = [], fly = [], keep = null, tap = null, sp = 0, seat = false, load = 0;
+  if (!S?.town) return null; const T = stage(S), { town, folk, engine, audio } = S; let ui = null, back = null, real = null, now = false, moved = 0, P = null, sticks = [], fly = [], keep = null, tap = null, sp = 0, seat = false;
   /** 人换成照片里那些 / 换回今天的 */
   const people = async (list) => { for (const _ of folk.cast(S.live, { list, max: list.length })) { void _; await NAP(); } };
   const today = () => { if (now) return; now = true; back?.(); back = null; T.past(false); S.light.enter(S.live.street.tier); keep = { ...engine.look }; }, cap = (t) => S._caption(t);
@@ -89,7 +89,7 @@ export default function opening(S) {
       const seal = h('b.op-seal', { hidden: true }, L('已收购', 'BOUGHT')); ui.append(seal); await beat('snap', -.75); cap(null); seal.hidden = false; await x.wait(.09); snd(S, 'stampdown', 'slap', { vol: 1 }); engine.shake(.5); ui.classList.add('hit'); audio.music(null); await beat('snap');
       ui.classList.add('flash'); snd(S, 'shutter', 'flash', { vol: .9 }); cap(null); audio.music(null); seal.remove(); await x.wait(.06); today(); P = S.past?.props || (() => { const q = openProps(town, S.street); q.sync(); S.past ||= { shops: new Map() }; S.past.props = q; return q; })(); town.tower.set(6, true); const cast = people(TODAY); cam.to(TOWN, 0); await x.wait(.14); ui.classList.remove('in', 'flash'); ui.classList.add('now'); cap(L('吞金集团，全买走了。', 'Gulp Group bought it all.')); audio.play('whoosh', { vol: .35, rate: .6 }); await x.on(cast, 1.2);
       const me = folk.find('player'), bun = folk.find('rabbit'), A = folk.find('gulpA'), C = folk.find('gulpB'); folk.near(['player', 'rabbit', 'gulpA', 'gulpB']); sit(me); me.act('nap', null); await beat('door');
-      await this.stamps(x, { me, A, C, beat }); await this.press(x, { me, bun, A, C, beat }); await this.meet(x, { me, bun, beat }); await this.cool(x, { me, bun, beat }); await this.push(x, { me, bun, beat }); ui.classList.add('black'); await x.wait(.35);
+      await this.stamps(x, { me, A, C, beat }); await this.press(x, { me, bun, A, C, beat }); await this.meet(x, { me, bun, beat }); await this.cool(x, { me, bun, beat }); await this.push(x, { me, bun, beat }); cap(null); ui.classList.add('black'); await x.wait(.35);
     },
 
     // ---------- 满街盖章
@@ -110,7 +110,7 @@ export default function opening(S) {
 
     // ---------- 大厦六个字，亮一个矮一截
     async press(x, { me, bun, A, C, beat }) {
-      const { cam } = x, [gap, low] = OPEN.low; await beat('tower'); cap(null); me.look(null); A.carry(null); hide('stamp'); folk.duck('gulpA'); folk.duck('gulpB'); hide('mark2'); put(me, .6, 4.6, FACE + PI); put(bun, -.9, 4.9, FACE + PI); me.act('lookup', null); bun.act('lookup', null); cam.to(TOWN, 0); snd(S, 'laserhum', null, { vol: .3 }); await beat('tower', .3); cap(L('大厦一亮，街矮一截。', 'One light up, the street goes down.'));
+      const { cam } = x, [gap, low] = OPEN.low; await beat('tower'); cap(null); me.look(null); A.carry(null); hide('stamp'); folk.duck('gulpA'); folk.duck('gulpB'); hide('mark2'); put(me, 7.4, -1.1, FACE + PI); put(bun, 6.1, -.5, FACE + PI); me.act('lookup', null); bun.act('lookup', null); cam.to(TOWN, 0); snd(S, 'laserhum', null, { vol: .3 }); await beat('tower', .3); cap(L('大厦一亮，街矮一截。', 'One light up, the street goes down.'));
       let from = 1; for (let i = 1; i <= 6; i++) { town.tower.set(6 - i, true); town.tower.flicker(i - 1, .14); const a = from, to = lerp(1, low, i / 6); from = to; snd(S, 'doorbang', 'stampdown', { vol: .4 + i * .08, rate: 1.25 - i * .08 }); engine.shake(.16 + i * .03); x.tween(gap * .7, (k) => flat(lerp(a, to, k)), easeOutBack).catch(() => {}); if (i > 2) { me.act('hide', null); bun.act('hide', null); } await x.wait(gap); }
       town.tower.set(real.tower, true); await x.wait(.5); cap(null); me.act('cheer', null); bun.act('jump', null); snd(S, 'boing', 'jump', { vol: .9 }); await x.tween(.55, (k) => flat(1 + (low - 1) * Math.exp(-k * 5) * Math.cos(k * 15) * (1 - k)), null); flat(1);
     },
@@ -141,7 +141,7 @@ export default function opening(S) {
       const { cam, van } = x, y = PARK[2], sx = Math.sin(y), cz = Math.cos(y), world = (a, c) => [PARK[0] + a * cz + c * sx, PARK[1] - a * sx + c * cz], cough = (n) => { snd(S, 'pffft', 'winchjam', { vol: .6, rate: 1 + n * .12 }); snd(S, 'rl_putt', 'engineStart', { vol: .7, rate: .9 + n * .08 }); x.tween(.24, (k) => { van.hop = Math.sin(k * PI * 3) * .07 * (1 - k); }, null).catch(() => {}); const [a, b] = world(.5, -3); puff('smoke', a, .4, b, 3, { speed: .6, up: .9, size: .4, color: '#8a8480' }); };
       cap(L('出发！', 'Move out!')); me.look(null); bun.look(null); folk.duck('player'); folk.duck('rabbit'); me.s = bun.s = .01; hide('hood0', 'hood1', 'hood2'); fly = []; park(x); van.doors.open(0); van.seat?.(null); seat = true; P.mop.visible = true; cam.to(V1, 0); cam.to({ ...V1, w: V1.w * .86, h: V1.h * .86 }, 1.6); snd(S, 'board', 'close', { vol: .7 }); await beat('van', .3); cough(0); await beat('van', .68); cough(1); await beat('van', 1.06); cough(2); snd(S, 'whistle3', 'rl_drip', { vol: .4, delay: .28 }); await beat('van', 1.62);
       const at = (s) => [world(-.55, -3.15 + s), world(.55, -3.2 + s)], stand = (s, act) => { const [a, b] = at(s); if (act) { put(me, ...a, y, act); put(bun, ...b, y, act); } else { me.x = a[0]; me.z = a[1]; bun.x = b[0]; bun.z = b[1]; } }; cam.to(V2, 0); stand(0, 'shove'); me.s = bun.s = 1; me.hush = bun.hush = 0; cap(L('……先推一段。', '...Push it first.')); snd(S, 'heaveho', 'jump', { vol: .8 });
-      await x.tween(1.15, (k) => { const u = k * .42 + Math.max(0, Math.sin(k * PI * 4)) * .05; load = u; sp = .5; const [a, b] = world(0, u); van.root.position.set(a, 0, b); stand(u); }, null);
+      await x.tween(1.15, (k) => { const u = k * .42 + Math.max(0, Math.sin(k * PI * 4)) * .05; sp = .5; const [a, b] = world(0, u); van.root.position.set(a, 0, b); stand(u); }, null);
       // 轰：车自己走了，推车的扑了个空
       cap(null); audio.play('land', { vol: .9, rate: .6 }); snd(S, 'partycannon', 'explode', { vol: .9 }); snd(S, 'engineStart', null, { vol: 1 }); engine.shake(.7); engine.pulse('flash', .35); { const [a, b] = world(0, -2.4); puff('smoke', a, .6, b, 16, { speed: 2.4, up: 1.4, size: .8, color: '#6a6460' }); puff('spark', a, .5, b, 16, { speed: 5, up: 2.4 }); }
       me.act('dive', null); bun.act('dive', null); audio.play('screech', { vol: .8 }); const gone = x.tween(1.3, (k) => { const q = lerp(.015, 1, k * k), [a, b] = road(q), [c, d] = road(Math.min(1, q + .02)); van.root.position.set(a, 0, b); van.root.rotation.y = Math.atan2(c - a, d - b); sp = 5 + k * 14; }, null); gone.catch(() => {}); cam.to({ ...V2, yaw: .1, look: [PARK[0] + 2.6, 1, PARK[1] + 1.4], w: 10, h: 5, tall: { w: 6.6, h: 7 } }, .5);
@@ -149,7 +149,7 @@ export default function opening(S) {
     },
 
     frame(dt, x) {
-      x.van?.animate?.(dt, { speed: sp, boost: sp > 5 }); if (!P) return; if (seat && x.van) { const r = x.van.root, a = r.rotation.y; P.mop.position.set(r.position.x - .92 * Math.cos(a) + .95 * Math.sin(a), .52 + (x.van.hop || 0), r.position.z + .92 * Math.sin(a) + .95 * Math.cos(a)); P.mop.rotation.set(0, a - .5, .3 + Math.sin(x.t * 13) * .05 * (sp > 1 ? 2 : 1)); } void load;
+      x.van?.animate?.(dt, { speed: sp, boost: sp > 5 }); if (!P) return; if (seat && x.van) { const r = x.van.root, a = r.rotation.y; const j = Math.sin(x.t * 13) * .05 * (sp > 1 ? 2 : 1); P.mop.position.set(r.position.x - .32 * Math.cos(a) + 1.58 * Math.sin(a), .5 + (x.van.hop || 0), r.position.z + .32 * Math.sin(a) + 1.58 * Math.cos(a)); P.mop.rotation.set(.25 + j, a - 1, .16); } // 桶搁在驾驶座上，脑袋从车窗探出来
       for (const s of sticks) s.put(); for (const f of fly) { f.v[1] -= 3.2 * dt; f.o.position.x += f.v[0] * dt; f.o.position.y += f.v[1] * dt; f.o.position.z += f.v[2] * dt; f.o.quaternion.premultiply(Q2.setFromEuler(E3.set(f.w[0] * dt, f.w[1] * dt, f.w[2] * dt))); }
     },
     /** 看完、跳过、出错都到这儿：黑屏，街、灯、人、车照原样，道具和监听全拆 */
@@ -161,4 +161,3 @@ export default function opening(S) {
     calm() { cap(L('街没了，搬回来。', 'They took our street. Take it back.')); },
   };
 }
-void clamp;

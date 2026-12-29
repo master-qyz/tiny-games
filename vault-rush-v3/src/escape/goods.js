@@ -72,8 +72,8 @@ export class Goods {
       T.pos(b.s - (b.kind === 'ramp' ? b.back - 1.5 : 0), b.x, 0, _p); this._put(M.stem, _p, c, b.a * clamp((b.s - v.s) / 6, 0, 1), 0, 0, Math.max(0.5, wpp * 5), lift + S * 0.06, this.t + b.ph); this._put(M.sign, _p, c, b.a, lift + S * 0.5, Math.sin(this.t * 1.9 + b.ph) * 0.07, S * 0.8, S * 0.8, IDS.indexOf(b.kind));
     }
     if (v) for (const p of this.pops) { // 炸开：地上一圈光冲出去、一道光柱、牌子弹大了散掉。跟着车走，不留在身后
-      const u = p.t / K.pop, e = 1 - (1 - u) ** 3, c = GREY[p.kind], o = T.at(v.s); T.pos(v.s + 1.2, v.x, 0.09 + v.h, _q); this._put(M.ring, _q, c, (1 - u) * 1.2, o.h, Math.atan(o.slope), 1.4 + 4.2 * e, 1.4 + 4.2 * e, 0.5);
-      if (u < 0.6) this._put(M.beam, _q, c, (1 - u / 0.6) * 0.8, 0, 0, 1.5 + 1.2 * e, 5.5, 0); if (g.cam?.mode !== 'side') this._put(M.sign, _q, c, smooth(clamp((1 - u) * 2.2, 0, 1)), K.lift + 0.9 + 1.5 * e, 0, 1.15 * (1 + 0.55 * Math.sin(Math.min(1, u * 2.4) * 2.2)), 1.15 * (1 + 0.55 * Math.sin(Math.min(1, u * 2.4) * 2.2)), IDS.indexOf(p.kind));
+      const u = p.t / K.pop, e = 1 - (1 - u) ** 3, c = GREY[p.kind], o = T.at(v.s); T.pos(v.s + 1.2, v.x, 0.09 + v.h, _q); this._put(M.ring, _q, c, (1 - u) * 1.2, o.h, Math.atan(o.slope), 1.4 + 3.2 * e, 1.4 + 3.2 * e, 0.5);
+      if (u < 0.6) this._put(M.beam, _q, c, (1 - u / 0.6) * 0.8, 0, 0, 1.5 + 1.2 * e, 5.5, 0); if (g.cam?.mode !== 'side') this._put(M.sign, _q, c, smooth(clamp((1 - u) * 2.2, 0, 1)), 3 + 0.6 * e, 0, 1.15 * (1 + 0.55 * Math.sin(Math.min(1, u * 2.4) * 2.2)), 1.15 * (1 + 0.55 * Math.sin(Math.min(1, u * 2.4) * 2.2)), IDS.indexOf(p.kind));
     }
     const m = this.mesh; m.geometry.instanceCount = this.n; if ((m.visible = this.n > 0)) for (const a of this.buf) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
   }

@@ -69,7 +69,7 @@ export class FrontDoor {
     if (n > 1) { k.add(cyl(0.07, 0.07, DOOR_H + 0.1, 14, 0.01), this.C.lite, 'brass', { y: DOOR_H / 2 + 0.05 }); k.add(cyl(W + 0.1, W + 0.1, 0.09, 30, 0.02), this.C.frame, 'gloss', { y: DOOR_H + 0.1 }); } const a = k.mesh(), b = P.mesh({ material: glassMat, cast: false, receive: false }); b.renderOrder = 3; a.userData.solo = true; g.add(a, b); return g;
   }
   /** 整排门连门楣一起往大厅里倒：a 弧度 */
-  tilt(a) { const w = this.whole, z = this.f.z; w.rotation.x = a; w.position.set(0, Math.sin(a) * z, z - Math.cos(a) * z); this.board.visible = a < 0.02; }
+  tilt(a) { const w = this.whole, z = this.f.z; w.rotation.x = a; w.position.set(0, Math.sin(a) * z, z - Math.cos(a) * z); if (a >= 0.02) this.board.visible = false; }
 
   // ---------------------------------------------------------------- 残骸
   _wreck(tier) {

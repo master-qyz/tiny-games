@@ -35,10 +35,12 @@ export class Nap extends Gate {
     if (near && this.snoring && (this.zz -= dt) <= 0) { this.zz = 0.42; const q = this.sleepers[this.n++ % 7]; if (q.g.state === 'sleep') this.say(q.x, 1.8, q.z, L('呼', 'Zzz'), 'info', 0.8); }
     if (this.rung !== this.A.gates.some((g) => g.rung)) { this.rung = !this.rung; if (this.rung) for (const q of this.sleepers) q.roll = 1; if (near) S.audio.play('zturn'); }
     for (const q of this.sleepers) this._one(q, dt); if (this.A.still) return; const paws = S.run.kit.items.includes('paws'), warm = this.covered(), on = this.on && S.phase === 'play' && this.inside && !P.grab;
-    if (on && !warm) { const full = P.st.moveSpeed * S.mult.get('move') * P.speedMult(); P.slow = Math.min(1, (paws ? K.paws : C.v) / Math.max(0.1, full)); P.lockRun('znap'); } else P.freeRun('znap');
+    if (on && !warm) { const full = P.st.moveSpeed * S.mult.get('move') * P.speedMult(); P.slow = Math.min(1, (paws ? K.paws : C.v) / Math.max(0.1, full)); P.lockRun('znap'); } else P.freeRun('znap'); this._grip(on && !warm);
     const show = on && !warm && !paws; this.halo.visible = show; if (show) { this.halo.position.set(P.pos.x, 0.06, P.pos.z); this.halo.material.color.copy(this.snoring ? GO : STOP); const u = this.snoring ? this.cyc / C.go : (this.cyc - C.go) / C.stop; this.halo.scale.setScalar(this.snoring ? 1.35 - u * 0.4 : 1 + Math.sin(S.t * 18) * 0.05); this._listen(dt, P); }
     if (this.on && P.pos.x > this.x1 && P.pos.z > S.grid.Z(19.4)) this.pass(warm ? 'friend' : paws ? 'kit' : 'slow'); if (this.done) this.halo.visible = false;
   }
+  /** 穿着滑轮鞋也得站得住：在道里先不滑，出了道、盖上毯子再滑 */
+  _grip(on) { const P = this.S.player; if (on) { if (P.glide) { this.gl = P.glide; P.glide = null; } } else if (this.gl) { P.glide ||= this.gl; this.gl = null; } }
   /** 呼噜停了还在动：一次停歇只算一次 */
   _listen(dt, P) {
     if (this.snoring || this.cyc < C.go + GRACE || this.bad || Math.hypot(P.vx, P.vz) < MOVE) return; this.bad = 1; this.hit++; const S = this.S, q = this._near(P.pos); q && (q.roll = 1); const left = C.slips - (this.hit % C.slips || C.slips);
@@ -60,6 +62,6 @@ export class Nap extends Gate {
   help(u, dt, H) {
     const S = this.S, z = S.grid.Z(21.9), xs = this.x0 - 1; H.go([[H.x0, H.z0], [xs, z], [this.x1 - 0.6, z]], u / 0.94, dt); for (const q of this.sleepers) if (q.qt < 0 && (H.x > q.x - 0.7 || u > 0.94)) { q.qt = 0; S.audio.play('clothpull', { rate: 1.1 + S.rng() * 0.2 }); if (q.g.state !== 'sleep') { q.left = 0.01; } }
   }
-  leave() { this.S.player.freeRun('znap'); }
+  leave() { this.S.player.freeRun('znap'); this._grip(false); }
 }
 gate('nap', Nap);

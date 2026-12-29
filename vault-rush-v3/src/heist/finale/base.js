@@ -128,6 +128,7 @@ export default class FinaleAct {
   open(id, sec) { this.door(id)?.open(sec); }
   update(dt, raw) {
     const S = this.S; this.t += dt; if (S.phase === 'busted') return this._busted(); for (const d of this.doors) d.update(dt); for (const o of this.all) { o.t = (o.t || 0) + dt; o.update?.(dt, raw); } for (const h of this.helpers) h.update(dt); if (this.still) return;
+    const hd = S.player.held ? '' : 'none'; if (hd !== this._hd) S.hud.e.stat.style.display = this._hd = hd; // 空着手的时候背包条是空的 0/64，今晚用不上，收起来；抱着钥匙、拉着绳子再出来
     if (this.wait > 0) { if ((this.wait -= dt) <= 0) this.card(); } else if (S.phase === 'play' && this.gate && this.way(this.gate.id) !== this.said) this.card();
     const g = S.phase === 'play' ? this.goal() : null, P = S.player.pos, far = g && Math.hypot(g.x - P.x, g.z - P.z); this.mark.visible = !!g && far > 1.4; if (this.mark.visible) { this.mark.position.set(g.x, (g.y || 2) + 0.55 + Math.abs(Math.sin(S.t * 4)) * 0.35, g.z); this.mark.rotation.y = S.t * 2.4; }
     if (this.nagT > 0) this.nagT -= dt; this._catUpdate(dt);

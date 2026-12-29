@@ -77,7 +77,7 @@ export function createPolice({ kind = 'car' } = {}) {
   const axles = P.axle.map((z) => { const m = cachedMesh('pol_axle' + kind + lodKey(), (k) => trimmed(() => { axlePair(k, P.W, P.r, { w: kind === 'car' ? 0.22 : 0.28, rim: kind === 'truck' ? '#5f7280' : CREAM, cap: kind === 'truck' ? 'dish' : 'moon' }); })); m.position.set(0, P.r, z); m.castShadow = !!toyTier.hi; root.add(m); return m; });
   const lights = policeLights(P, body), c = lights.userData.ch, L = lights.userData; root.add(lights);
   const drive = rig(root, body, axles, P.r, { hood: P.hood, front: P.front, smoky: true }); let t = Math.random() * 3, on = 0;
-  return { root, body, size: P.size, kind, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
+  return { root, body, size: P.size, kind, dispose() { lights.geometry.dispose(); } /* 车灯那块是每辆自己的，别的都是共用的 */, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
     drive(dt, st); const sr = +(st.siren ?? 0); t += dt * (sr > 1 ? 1.8 : 1); on += ((sr ? 1 : 0) - on) * Math.min(1, dt * 12); const w = t * 7, dead = (st.damage || 0) >= 1 ? 0 : 1;
     // 灯鼓在转：对着镜头的那一下最亮，红蓝错开半圈
     const pulse = (a) => 0.16 + 0.84 * Math.max(0, Math.sin(a)) ** 3; c[CH.red] = on * pulse(w); c[CH.blue] = on * pulse(w + PI); c[CH.siren] = on * (st.wash ?? 1); c[CH.on] = dead; L.head = dead; if (!dead) L.beam = 0; L.u.uT.value = t % 62.83;

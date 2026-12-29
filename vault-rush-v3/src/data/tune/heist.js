@@ -24,3 +24,26 @@ export const BREAK = {
     parcel: { short: { bang: 1.65, ram: .62, cut: 1.25 } },
   },
 };
+/** 四个特殊地点自己的进场（heist/show/*.js），单位秒。full 头一次来，short 以后；短版里 -9 = 一开始就已经是演过的样子，99 = 这回不演 */
+export const SHOW = {
+  /** 赌场：gear 换倒挡，clang 放侧板，dud 礼花筒哑火，fire 礼花，turn 众人扭头，run 往外跑，van 运钞车进画面，park 停稳，out 下车，look 老虎扭头，still 你装几秒雕像，end 人能动，tail 横幅和黑边收完 */
+  casino: {
+    full: { gear: 0.48, clang: 1, dud: 1.5, fire: 2.4, turn: 3.2, run: 3.45, van: 3.35, park: 4.5, out: 4.53, look: 5.6, still: 1.05, end: 7.45, tail: 0.8 },
+    short: { gear: -9, clang: -9, dud: 99, fire: 0.1, turn: -9, run: -9, van: -0.5, park: 0.42, out: 0.45, look: 1.3, still: 0.6, end: 2.8, tail: 0.6 },
+  },
+  /** 豪宅：park 停稳，out 下车，door 开门，meet 你走到门口，ahem 打量，slip 蜡像往前栽，fix 拽直，bow 鞠躬，in 往里走，peek 镜头到主卧门口，breath 第一声呼噜，back 镜头往回，end 人能动，tail 黑边收完 */
+  mansion: {
+    full: { park: 1.15, out: 1.2, door: 1.45, meet: 2.35, ahem: 2.55, slip: 2.85, fix: 3.75, bow: 4.3, in: 4.85, peek: 6.1, breath: 5.85, back: 6.7, end: 7.5, tail: 0.6 },
+    short: { park: -9, out: -9, door: -9, meet: -9, ahem: -9, slip: -9, fix: -9, bow: -9, in: -9, peek: 0, breath: 0.05, back: 0.4, end: 1.5, tail: 0.5 },
+  },
+  /** 印钞厂：bump 顶上保安，hold 停住让他高兴一下，go 接着顶，stop 停稳，van 运钞车进画面，park 停好，pop 你冒出来，pan 镜头顺着带子走，btn 到红钮，lit 红钮亮，back 往回拉，end 人能动，tail 横幅和黑边收完 */
+  mint: {
+    full: { bump: 1.1, hold: 1.7, go: 2.6, stop: 3.85, van: 3.75, park: 4.8, pop: 4.3, hop: 99, pan: 5.2, btn: 5.88, lit: 5.9, back: 6.26, end: 6.7, tail: 0.8 },
+    short: { bump: -9, hold: -9, go: -9, stop: -9, van: -9, park: -9, pop: 0.06, hop: 0.72, pan: 99, btn: 99, lit: 1.5, back: 1.12, end: 2, tail: 0.6 },
+  },
+  /** 码头：pass 船从闸口飞过，run 看闸的追出去，leap 冲出岸，splash 落水，score 举牌打分，van 镜头切回闸口、车倒进来，park 停稳，out 下车，flash 闪电，boom 雷响，end 人能动，tail 横幅和黑边收完 */
+  port: {
+    full: { pass: 1.15, run: 1.35, leap: 2.2, splash: 2.62, score: 3.75, van: 5.0, park: 5.7, out: 5.7, wide: 5.9, flash: 6.15, boom: 6.45, end: 7.2, tail: 0.8 },
+    short: { pass: -9, run: -9, leap: -9, splash: -9, score: 99, van: -0.4, park: 0.3, out: 0.3, wide: 0.55, flash: 0.8, boom: 1.05, end: 1.65, tail: 0.55 },
+  },
+};

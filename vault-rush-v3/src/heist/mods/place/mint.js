@@ -1,4 +1,4 @@
-// 吞金印钞厂：按一下红钮就开印，越印越快，十六到三十秒之间一定卡纸。卡以前按停，这一卷的钱全归你，滚筒里压着的那一摞也整摞吐出来：等到冒烟再停，那一摞厚得多；前两卷都停准了，最后一卷翻倍；
+// 吞金印钞厂：按一下红钮就开印，越印越快，十六到三十秒之间一定卡纸。卡以前按停，这一卷的钱全归你，滚筒里压着的那一摞也整摞吐出来：停得越晚越厚，等到冒烟就厚得多；前两卷都停准了，最后一卷翻倍；
 //   卡了，那一摞全搅成纸片，当晚往后印的都是花票，只值三成。看懂报信、敢多等一步的人，多赚的主要就是这一摞。
 //   机器：off ─按→ spin（1.5 秒）→ run ─按→ change（换纸 4 秒）→ off；run 到了卡纸那一秒 → jam（1.6 秒）→ limp（本卷剩下的，一秒最多一捆）→ change
 //         三卷用完 → empty。刚按下去还没转起来、或者才印了一两秒就再按：退回 off，不算用掉一卷（手快连点不白扔）。卡过以后再开也是 limp，不会再卡，也不再报信。
@@ -123,8 +123,8 @@ export default class Mint {
     S.noise(3, L('咔嚓！', 'Crunch!'), { x: this.at.x, y: 0.8, z: this.at.z }, 'jam'); this._cry(L('那一摞全搅烂了！往后印的只值三成', 'Bonus stack shredded! Misprints pay 30%'), 'bad', 1.1);
   }
   _stop(e) {
-    const S = this.S; this.last = e; if (!e.good) return; S.bus.emit('mint:stopped', { roll: e.roll, t: e.t }); S.audio.cut?.('mt_shrill'); const n = Math.max(1, Math.floor(e.t)), hot = e.t >= this.press.plan[e.roll].shrill;
-    this._cry(hot ? L(`停得真险！多吐 ${e.n} 块`, `Just in time! +${e.n} bricks`) : e.n ? L(`停得好，多吐 ${e.n} 块`, `Nice stop. +${e.n} bricks`) : L(`印了 ${n} 秒`, `${n} seconds of cash`), hot ? 'gold' : 'good', hot ? 1.5 : 1.15); if (hot) { S.audio.play('stepdone', { vol: 0.8 }); S.fx.emit('confetti', _v.set(this.btn.x, 1.4, this.btn.z), 26, { speed: 3.5, up: 4 }); S.hitStop?.(0.06); }
+    const S = this.S; this.last = e; if (!e.good) return; S.bus.emit('mint:stopped', { roll: e.roll, t: e.t }); S.audio.cut?.('mt_shrill'); const hot = e.t >= this.press.plan[e.roll].shrill;
+    this._cry(hot ? L(`停得真险！多吐 ${e.n} 块`, `Just in time! +${e.n} bricks`) : e.n ? L(`停得好，多吐 ${e.n} 块`, `Nice stop. +${e.n} bricks`) : L('停早了，等它抖起来再按', 'Too early. Wait for the shaking'), hot ? 'gold' : e.n ? 'good' : 'info', hot ? 1.5 : 1.15); if (hot) { S.audio.play('stepdone', { vol: 0.8 }); S.fx.emit('confetti', _v.set(this.btn.x, 1.4, this.btn.z), 26, { speed: 3.5, up: 4 }); S.hitStop?.(0.06); }
   }
   _empty() { this.talk.say(say(SAID.out), 8); }
   _cry(text, kind, size) { this.S.ui.floatAt(_v.set(this.at.x, 3.1, this.at.z), this.S.camera, text, kind, size); }

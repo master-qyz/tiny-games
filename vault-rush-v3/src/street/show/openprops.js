@@ -3,7 +3,7 @@
 //   openProps(town, root) → { 名字: Object3D, mark(i) 第 i 个章, sync() 图集送上显卡, dispose() }
 import * as THREE from 'three';
 import { Chunk, Grp, matsOf } from '../chunk.js';
-import { CREAM, DWOOD, GOLD, H, INK, L, PI, RED, STEEL, WOOD, WOOD2, box, cyl, deform, lathe, lines, quad, sphere, text, tube } from '../kit.js';
+import { CREAM, DWOOD, GOLD, H, INK, L, PI, RED, STEEL, WOOD, WOOD2, box, cyl, deform, lathe, sphere, text, tube } from '../kit.js';
 
 /** 章有多大（米）：店门、路牌、同事的肚皮、猫脑门 */
 const MARKS = [[2.5, 1.36, -.12], [1.5, .82, .1], [.62, .36, -.1], [.36, .215, -.1]];
@@ -42,7 +42,6 @@ const MAKE = {
   disc: (c) => { c.add(cyl(2.7, 2.7, .02, 48, 0), '#ffd27a', [.6, 0, 2.1], { rx: H, ao: 0, cast: false }); c.add(cyl(2.35, 2.35, .02, 48, 0), '#fff0c8', [.6, 0, 2.7], { rx: H, z: .02, ao: 0, cast: false }); },
 };
 MARKS.forEach(([w, h, rz], i) => { MAKE['mark' + i] = (c) => c.face('op:seal', w, h, seal, { rz, rough: .5 }, .12, 1.6); });
-void lines; void quad;
 
 export function openProps(town, root) {
   const all = [], mats = matsOf('opening'), P = { root: new THREE.Group() }; mats.lamp(1); P.root.name = 'opening'; root.add(P.root);

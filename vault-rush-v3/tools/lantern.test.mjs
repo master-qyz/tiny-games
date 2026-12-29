@@ -51,6 +51,7 @@ test('灯会：26 秒，十只灯绕着猫停成一圈，阿婆递了帽兜；�
 });
 test('灯会：随便哪一刻点跳过，都停在最后那屏字上，按一下收干净；一口气全跳也记账；放到一半关了网页，下次还会放', async () => {
   for (const cut of [0, .3, 1.5, 4, 7.7, 12.7, 13.2, 15.6, 16.5, 18, 19.4, 21, 25]) { const d = save(LAMP_TEN), W = await street(d), w = await quiet(async () => { W.R.push(lanterns(W.S)); await W.run(cut + .05); W.R.skip(); assert.ok(!W.log.some((x) => x[0] === 'cap' && x === null)); await W.run(1.2); assert.equal(W.R.id, 'outro', `${cut} 秒跳`); assert.ok(W.env.scene.getObjectByName('fest'), '灯没停在天上'); assert.ok(!W.env.cap); W.R.press(); W.R.release(); await W.run(.3); }); assert.deepEqual(w, [], `${cut}`); assert.ok(!W.R.busy); assert.equal(W.left(), 0, `${cut} 秒跳剩了东西`); assert.equal(d.look.hood, 'gold'); assert.equal(W.light.chunks.length, 0); }
+  { const d = save(LAMP_TEN), W = await street(d); W.R.push(lanterns(W.S)); await W.run(5); W.R.press(); await W.run(.6); W.R.release(); await W.run(.5); assert.equal(W.R.id, 'outro', '按住全跳，也停在最后那屏字上'); W.R.skipAll(); assert.ok(!W.R.busy); }
   const d = save(LAMP_TEN), W = await street(d); W.R.push(lanterns(W.S)); await W.run(9); assert.ok(B.festDue(JSON.parse(JSON.stringify(d)))); W.R.skipAll(); assert.ok(!W.R.busy); assert.equal(d.look.hood, 'gold'); assert.equal(W.left(), 0); assert.equal(W.el.kids.length, 0);
 });
 test('灯会：重看一遍不动玩家自己挑的帽兜；减少动态效果时不飞，最后那屏字照样有', async () => {

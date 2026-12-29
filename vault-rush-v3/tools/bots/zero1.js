@@ -16,7 +16,7 @@ const PLAY = {
     const b = B(), box = g.box; if (way === 'friend') { const p = g.pt(g.cfg.friend); to(body, b, p.x + 1.6, p.z + 1.2); return b; }
     if (way === 'slow') { to(body, b, g.at.x + 0.4, g.at.z); if (g.wading) { b.run = false; body.beat(b, 'action'); if (body.o.zero?.nopaddle) b.action = false; } return b; }
     if (!g.mine && !S.carry.toss.on) { m.ch = 0; if (d(S, g.brk.x, g.brk.z - 1.05) > 0.5) to(body, b, g.brk.x, g.brk.z - 1.05); else { body.face(b, g.brk.x, g.brk.z); body.beat(b, 'action'); } return b; }
-    if (!S.carry.toss.on && d(S, box.x0 - 0.7, g.zb) > 0.5) { to(body, b, box.x0 - 0.7, g.zb); return b; } if (!S.carry.toss.on && !m.ch && !body.face(b, g.at.x, g.at.z)) return b;
+    if (!S.carry.toss.on && !m.ch && d(S, box.x0 - 0.7, g.zb) > 0.5) { to(body, b, box.x0 - 0.7, g.zb); return b; } if (!S.carry.toss.on && !m.ch && !body.face(b, g.at.x, g.at.z)) return b;
     m.ch = (m.ch || 0) + body.dt; body.face(b, g.at.x, g.at.z); b.throw = m.ch < 0.95; if (m.ch > 1.2) m.ch = 0; return b;
   },
   keys(S, g, way, body) {

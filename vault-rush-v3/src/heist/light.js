@@ -206,8 +206,9 @@ export class Rig {
 }
 
 /** 光柱材质：su = (横向 0~1, 高度 0 地面 ~ 1 顶)，sc = 颜色 + 强度；有法线的（光锥）按视角把轮廓虚化 */
+/** 高度先夹到 0~1：抗锯齿时，只盖住半个像素的边是按像素中心算的，会外推到 1 以外；负数取幂在真显卡上是 NaN，加上去就把那个像素变黑——每片光柱的上沿拖一条黑线（软件渲染的 pow 容忍负数，看不出来） */
 const shaftMat = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 1 } },
   vertexShader: 'attribute vec2 su; attribute vec4 sc; varying vec2 vS; varying vec4 vC; varying vec3 vN, vV; void main(){ vS = su; vC = sc; vN = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.); vV = -m.xyz; gl_Position = projectionMatrix * m; }',
-  fragmentShader: 'uniform float k; varying vec2 vS; varying vec4 vC; varying vec3 vN, vV; void main(){ float e = dot(vN, vN) > .2 ? pow(abs(dot(normalize(vN), normalize(vV))), 2.2) : smoothstep(0., .22, vS.x) * smoothstep(1., .78, vS.x); gl_FragColor = vec4(vC.rgb * vC.a * k * e * smoothstep(0., .1, vS.y) * pow(1. - vS.y, 1.3), 1.); }',
+  fragmentShader: 'uniform float k; varying vec2 vS; varying vec4 vC; varying vec3 vN, vV; void main(){ float h = clamp(vS.y, 0., 1.), e = dot(vN, vN) > .2 ? pow(abs(dot(normalize(vN), normalize(vV))), 2.2) : smoothstep(0., .22, vS.x) * smoothstep(1., .78, vS.x); gl_FragColor = vec4(vC.rgb * vC.a * k * e * smoothstep(0., .1, h) * pow(1. - h, 1.3), 1.); }',
 });

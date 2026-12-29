@@ -16,7 +16,7 @@ export class Aim {
   constructor(S) {
     this.S = S; this.all = Array.from({ length: 24 }, blank); this.n = 0; this.goal = blank(); this.has = false; this.men = []; this.full = false; this._it = null;
     /** 往哪指：by 'mouse' | 'wheel' | 'move' | 'face'；x z 是光标落在地上的点，far 离自己几米 */
-    this.way = { by: 'face', yaw: 0, x: 0, z: 0, far: 0, cone: TOSS.cone }; this.pt = { on: false, x: 0, z: 0 };
+    this.way = { by: 'face', yaw: 0, x: 0, z: 0, far: 0, cone: TOSS.cone }; this.pt = { on: false, x: 0, z: 0 }; this.fix = false; // fix：已经松手了，正等着蓄够、转过身：别再换人
   }
   /** 够得着几米：没蓄 / 眼下 / 蓄满。车厢和人都有点宽，比射程多放一点 */
   reach(spec, power) { return spec.range * (1 + this.more(spec) * power) + (spec.flat ? 0 : TOSS.pad); }
@@ -33,7 +33,7 @@ export class Aim {
   }
   /** live：抛键正按着 */
   steer(dt, live) {
-    const S = this.S, I = S.input, P = S.player, w = this.way, a = I.point, mx = I.move.x, mz = -I.move.y; w.cone = TOSS.cone;
+    const S = this.S, I = S.input, P = S.player, w = this.way, a = I.point, mx = I.move.x, mz = -I.move.y; if (this.fix && this.has) { w.by = 'move'; w.yaw = this.goal.yaw; w.cone = 25; return w; } w.cone = TOSS.cone;
     if (a.on && (live || I.device === 'pad')) { w.by = 'wheel'; w.yaw = Math.atan2(a.x, -a.y); w.cone = TOSS.wheel.cone; this.pt.on = false; return w; }
     if (I.aimBy === 'mouse' && this._cursor(dt)) { const dx = this.pt.x - P.pos.x, dz = this.pt.z - P.pos.z; w.x = this.pt.x; w.z = this.pt.z; w.far = Math.hypot(dx, dz); if (w.far > TOSS.mouse.self) { w.by = 'mouse'; w.yaw = Math.atan2(dx, dz); w.cone = TOSS.mouse.cone; return w; } } else this.pt.on = false;
     if (Math.hypot(mx, mz) > 0.25) { w.by = 'move'; w.yaw = Math.atan2(mx, mz); } else { w.by = 'face'; w.yaw = live ? P.aimYaw : P.yaw; } return w;
@@ -86,5 +86,5 @@ export class Aim {
   seal(now) {
     const q = this.goal, S = this.S, I = S.input; if (!this.has || q.kind !== 'plug') return; const mx = I.move.x, my = I.move.y; I.move.x = I.move.y = 0; try { S.mods.first('lock', S.player.pos.x, S.player.pos.z, q.yaw, now); } finally { I.move.x = mx; I.move.y = my; }
   }
-  drop() { this.has = false; this.pt.on = false; this.goal.kind = ''; this.goal.g = null; this.goal.hit = null; }
+  drop() { this.has = this.fix = false; this.pt.on = false; this.goal.kind = ''; this.goal.g = null; this.goal.hit = null; }
 }

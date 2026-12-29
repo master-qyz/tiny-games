@@ -13,7 +13,7 @@ const CASES = {
   loud:    { ok: { pre3: 5, jack: 1 }, bad: [{ pre3: 4, jack: 1 }, { pre3: 9, jack: 0 }] },
   risk:    { ok: { dodges: 3, leave: 40 }, bad: [{ dodges: 2, leave: 30 }, { dodges: 5, leave: 40.1 }, { dodges: 5 }] },
   hush:    { ok: { seen: 0, big3: 0, jack: 1, swap: 1 }, bad: [{ seen: 1, big3: 0, jack: 1, swap: 1 }, { seen: 0, big3: 1, jack: 1, swap: 1 }, { seen: 0, big3: 0, jack: 1 }, { seen: 0, big3: 0, swap: 1 }, { big3: 0, jack: 1, swap: 1 }] },
-  fine:    { ok: { rich: 1, pcs: 12 }, bad: [{ rich: .99, pcs: 12 }, { rich: 2, pcs: 13 }] },
+  fine:    { ok: { rich: .3, pcs: 12 }, bad: [{ rich: .299, pcs: 12 }, { rich: 2, pcs: 13 }] },
   heavy:   { ok: { bigs: 3, side: 0 }, bad: [{ bigs: 2, side: 0 }, { bigs: 3, side: 1 }] },
   crew:    { ok: { crewPcs: 20 }, bad: [{ crewPcs: 19 }] },
   casino:  { ok: { fed: 8, tokens: 1 }, bad: [{ fed: 7, tokens: 40 }, { fed: 8, tokens: 0 }] },

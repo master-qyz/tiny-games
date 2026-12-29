@@ -9,6 +9,7 @@ import { clamp, damp, dampAngle, wrapAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
 import { gearLevels } from '../data/stages.js';
 import { bagOf } from './take.js';
+import { Bump } from './bump.js';
 
 const _p = new THREE.Vector3();
 // 剪影只是一块平涂的影子：用几何体末尾附带的粗替身（和投影用的是同一份，见 art/characters.js），省下整个主角的面数
@@ -28,7 +29,7 @@ export class Player {
     this.glide = null; this.no = new Set(); this.charge = 0;
     this.hearts = this.st.hearts; this.inv = 0; this.grab = null;
     this.lift = 0; this.action = 'none'; this.actionT = 0; this.scared = 0; this.stepT = 0; this.bagPop = 0; this.slow = 1;
-    this._silhouette();
+    this._silhouette(); this.bump = new Bump(S, this); // 撞上东西的反应、围栏、拐角帮一把
   }
   /** 被遮挡时显示的剪影：先画深度测试取反的一层，再画本体 */
   _silhouette() {
@@ -104,10 +105,11 @@ export class Player {
     const S = this.S, inp = S.input, st = this.st; if (dt <= 0) return;
     this.inv = Math.max(0, this.inv - dt); this.bagPop = Math.max(0, this.bagPop - dt * 5); this.scared = Math.max(0, this.scared - dt);
     if (this.actionT > 0 && (this.actionT -= dt) <= 0) this.action = 'none';
+    const B = this.bump; B.tick(dt);
     if (this.grab) return this._struggle(dt);
     let mx = 0, mz = 0; const ctl = S.phase === 'play';
     if (ctl) { mx = inp.move.x; mz = -inp.move.y; }
-    if (this.held?.drive) { const v = this.held.drive(dt, mx, mz, ctl && inp.run && st.canRun && !this.no.size); if (typeof v === 'number') { this.speed = v; this._anim(dt); this._steps(dt); } return; } // 返回速度的，动作和脚步由这里管；推车自己全管
+    if (this.held?.drive) { const q = B.before(), v = this.held.drive(dt, mx, mz, ctl && inp.run && st.canRun && !this.no.size); B.shove(dt, q); if (typeof v === 'number') { this.speed = v; this._anim(dt); this._steps(dt); } return; } // 返回速度的，动作和脚步由这里管；推车自己全管
     if (this.busy?.lock) mx = mz = 0;
     const mag = Math.min(1, Math.hypot(mx, mz)), load = this.heft(), M = S.mult;
     // 体力
@@ -124,12 +126,14 @@ export class Player {
     if (gl) { if (mag) { this._gk = 0; k *= gl.brake ?? 1; } else k = this._gk ||= Math.max(0.35, this.speed / gl.m); } // 松手那一刻多快，就按“正好滑 m 米”去减速
     const ox = this.vx, oz = this.vz;
     this.vx = damp(this.vx, tx, k, dt); this.vz = damp(this.vz, tz, k, dt);
+    const R = (this.held?.kind === 'art' ? 0.6 : this.r) - B.slim, v0 = Math.hypot(this.vx, this.vz); if (mag > 0.1) B.charge(this.pos.x + this.vx * dt, this.pos.z + this.vz * dt, this.vx, this.vz, R);
     this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
-    const R = this.held?.kind === 'art' ? 0.6 : this.r;
-    if (S.grid.resolve(this.pos, R)) {
-      const nx = S.grid.nx, nz = S.grid.nz, vn = this.vx * nx + this.vz * nz;
-      if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; if (vn < -2.6) S.carry.bump(-vn, S.grid.hitTag); }
+    const hit = S.grid.resolve(this.pos, R) > 0; let vn = 0;
+    if (hit) {
+      const nx = S.grid.nx, nz = S.grid.nz; vn = this.vx * nx + this.vz * nz;
+      if (vn < 0) { this.vx -= vn * nx; this.vz -= vn * nz; if (vn < -2.6 && this.held?.kind === 'art') S.carry.bump(-vn, S.grid.hitTag); } // 画会磕掉成色；别的反应都在 bump.js
     }
+    B.touch(dt, hit, -vn, v0, mx, mz, mag, sp);
     this.pos.y = 0;
     const kk = 1 - Math.exp(-28 * dt); this.ax += ((this.vx - ox) / dt - this.ax) * kk; this.az += ((this.vz - oz) / dt - this.az) * kk;
     this.speed = Math.hypot(this.vx, this.vz);
@@ -149,8 +153,8 @@ export class Player {
   _anim(dt) {
     const h = this.held, carry = !h ? 'none' : h.pose || POSE[h.kind] || 'two';
     this.ch.root.rotation.y = this.yaw;
-    const lean = clamp((this.ax * Math.sin(this.yaw) + this.az * Math.cos(this.yaw)) * 0.006, -0.16, 0.2);
-    this.ch.animate(dt, { speed: this.speed, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean });
+    const X = this.bump.look(dt, carry), lean = clamp((this.ax * Math.sin(this.yaw) + this.az * Math.cos(this.yaw)) * 0.006, -0.16, 0.2);
+    this.ch.animate(dt, { speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt);
     const blink = this.inv > 0 && !this.grab && Math.sin(this.S.t * 34) > 0.2; this.ch.root.visible = !this.hidden && !blink;
   }
 
