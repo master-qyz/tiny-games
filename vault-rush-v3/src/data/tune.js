@@ -15,3 +15,4 @@ export * from './tune/models.js';   // PAPER_FIT PROP_FIT
 export * from './tune/face.js';     // FACE EXPRESSIONS CREST
 export * from './tune/van.js';      // VAN_FIT ROUND
 export * from './tune/quality.js';  // QUALITY TOUCH PACE
+export * from './tune/gags.js';     // GAG
