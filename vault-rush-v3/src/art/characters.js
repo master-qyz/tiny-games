@@ -7,7 +7,7 @@ import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter } from './characterParts.js';
 import { cast } from './characterCast.js';
 import { expression } from './characterFace.js';
-import { FACE } from '../data/tune/face.js';
+import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
 import { REST } from './characterKit.js';
 import { buildHero, gearPlan, pivots } from './characterGear.js';
 
@@ -101,7 +101,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   const v = { ph: seed * 1.7, t: seed * 3.1, sp: 0, act: 'none', at: 0, bag: 0, bagT: 0, bagV: 0, blink: 2 + (seed % 5), stunT: 0, handY: 0.72, handZ: 0.46, sway: 0, bell: 0, bellV: 0, turn: 0, bit: 0, gy: 0.5 };
   const base = kind === 'guard' ? 'light' : kind === 'swat' ? 'shield' : 'none';
   // 转轴随装备走：雷达在杆顶、钻头在肩上、钞票从包口冒出来
-  const repivot = () => { for (const [b, p] of pivots(plan)) { const q = REST[BONES[b][1]]; bones[b].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); skel.boneInverses[b].makeTranslation(-p[0], -p[1], -p[2]); } anchors.shoulder.position.y = 0.55 + plan.sack; };
+  const repivot = () => { for (const [b, p] of pivots(plan)) { const q = REST[BONES[b][1]]; bones[b].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); skel.boneInverses[b].makeTranslation(-p[0], -p[1], -p[2]); } anchors.shoulder.position.y = 0.55 + plan.sack; if (face) { anchors.shoulder.position.x = FIT.loadX; anchors.shoulder.position.z = FIT.loadZ; } };
   /** 换装：只重建变了的零件；fine：基地特写用，重装也不省面。返回 true 表示外形真的换了 */
   function setGear(levels, fine = false) {
     if (!hero) return false; const next = gearPlan(levels); next.fine = fine; const key = JSON.stringify(next.L); if (key === planKey) return false; plan = next; planKey = key;
@@ -116,13 +116,17 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     if (size) { if (size > FACE.near) closeUp(); else if (size < FACE.away && !plan?.fine) wear(far); size = 0; }
     const spd = st.speed || 0;
     v.t += dt; v.sp = damp(v.sp, Math.abs(spd), 12, dt);
-    const w = clamp(v.sp / 2.2, 0, 1), run = smooth(clamp((v.sp - 3.4) / 2.6, 0, 1));
+    // 地牛后轮就在脚尖前，推车时迈小碎步。步频仍按实际速度走。
+    const gait = face && plan && st.carry === 'push' ? Math.min(v.sp, FIT.step) : v.sp;
+    const w = clamp(gait / 2.2, 0, 1), run = smooth(clamp((gait - 3.4) / 2.6, 0, 1));
     v.ph += dt * Math.sign(spd || 1) * (v.sp < 0.05 ? 0 : (Math.PI * 2 * v.sp) / (0.85 + v.sp * 0.2));
     const act = st.action || 'none';
     if (act !== v.act) { v.act = act; v.at = 0; } else v.at += dt;
 
     // —— 目标姿势
     let pose = POSE[st.carry && st.carry !== 'none' ? st.carry : base] || POSE.none;
+    // 猫老板推地牛时两手扶着横把两头，给帽子和胸前的闪光弹留地方。
+    if (face && plan && pose === POSE.push) pose = FIT.push;
     if (st.sit) pose = POSE.sit;
     if (act === 'cheer') pose = POSE.cheer;
     if (st.scared) pose = POSE.scared;
@@ -153,8 +157,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
         T[8] = -footKick * 0.18; T[1] = T[5] = 0.6; T[3] = T[7] = 0; rate = 26;
       } else if (act === 'cheer') { hopAdd = Math.abs(Math.sin(t * 9)) * 0.14; T[0] += Math.sin(t * 9) * 0.25; T[4] -= Math.sin(t * 9) * 0.25; } else if (TRY[act]) { TRY[act](T, at); hopAdd = out[0]; chestY = out[1]; rate = 26; } else if (act === 'wave') { T[4] = 2.75; T[5] = 0.5 + Math.sin(t * 11) * 0.3; T[6] = 0.45; T[7] = 0; }
     }
-    // 空手扛袋时，手心往肩后兜住袋底。大手套沿用原本的余量。
-    if (face && plan && !plan.L.gloves && pose === POSE.shoulder && act === 'none') T[4] += FACE.sack;
+    // 扛袋时手掌从下方兜住袋底，拳套比空手厚。
+    if (face && plan && pose === POSE.shoulder && act === 'none') { T[5] = FIT.elbow; T[4] += plan.L.gloves ? FIT.reach : FACE.sack; }
     if (plan && !TRY[act]) { const k = plan.wide * (st.sit || st.pose ? 0.4 : SPREAD[st.carry] ?? 1); T[1] += k; T[5] += st.carry === 'shoulder' ? k * 0.2 : k; } // 手套大、腰上挂满东西：胳膊往外撇
     for (let i = 0; i < N; i++) cur[i] = damp(cur[i], T[i], rate, dt);
 
@@ -201,6 +205,11 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     v.bellV += (drive * 60 - v.bellV * 7) * dt; v.bell += v.bellV * dt; v.bell = clamp(v.bell, -0.5, 0.5);
     bones[B.ear].rotation.x = -v.bell * 0.5 - run * 0.28;
     const tl = bones[B.tail]; tl.rotation.set(-0.12 * w - run * 0.5 + v.bell * 0.35 + Math.sin(t * 1.3) * 0.05, Math.sin(t * 1.9) * 0.16 * idle - s * 0.3 * w, Math.sin(t * 2.6) * 0.07 * idle - v.turn * 0.06);
+    if (face && plan) {
+      const f = FIT.wag;
+      tl.rotation.x += w * f.walk + run * f.run; tl.rotation.y += w * (f.arc * s + (1 - s) * f.out); tl.rotation.z -= run * f.tilt;
+      tl.scale.set(1 + run * f.wide, 1, 1 + run * f.long); tl.position.z = REST[B.tail][2] - w * f.trail; tl.position.y = REST[B.tail][1] - REST[B.hips][1] + Math.min(0, lean) * f.lower;
+    }
     v.bagV += ((v.bagT - v.bag) * 160 - v.bagV * 13) * dt; v.bag += v.bagV * dt;
     const f = clamp(v.bag, -0.05, 1.25), bag = bones[B.bag];
     if (plan) {
@@ -210,7 +219,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
       if (plan.gyro) { const g = bones[B.gyro], up = st.carry === 'stack'; v.gy = damp(v.gy, up ? 0 : st.carry === 'two' || st.carry === 'push' || st.carry === 'pull' ? 1.5 : 0.5, 9, dt); g.rotation.set(-hips.rotation.x + (up ? 0 : 0.1 + v.bell * 0.2), v.gy - hips.rotation.y, 0); }
       if (plan.coat) bones[B.coat].rotation.set(w * 0.14 + run * 0.62 + sit * 1.2 - v.bell * 0.7 + Math.max(0, lean) * 0.4, 0, Math.sin(t * 1.7) * 0.03 * idle - v.turn * 0.03 + s * 0.06 * w);
     }
-    bag.rotation.x = v.bell * 0.16 * (1 + f); bag.rotation.z = -s * 0.05 * w * (1 + f);
+    if (face && plan) bag.position.z = REST[B.bag][2] - (plan.L.backpack ? 0 : FIT.smallBag);
+    bag.rotation.x = v.bell * (face && plan?.L.backpack ? FIT.sway : 0.16) * (1 + f); bag.rotation.z = -s * 0.05 * w * (1 + f);
     // 眨眼
     v.blink -= dt; if (v.blink < -0.12) v.blink = 1.6 + ((v.t * 7.3) % 3.4);
     bones[B.eyes].scale.y = st.stun ? 0.25 : v.blink < 0 ? 0.12 : st.scared ? 1.3 : 1;

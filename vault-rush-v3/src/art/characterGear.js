@@ -1,6 +1,8 @@
 // 主角按装备等级拼装：每件装备各自建模、各自缓存，换一件只重建那一件，再把顶点拷成一张蒙皮网格（仍是一次绘制）。
-// 零件见 characterOutfit.js（行头）与 characterTools.js（装备），哪一级换哪种样子见 data/stages.js。
+// 新模型拆在 characterCast.js（身体）与 characterWear.js（装备），旧开关走 characterOutfit.js 和 characterTools.js。外形节点见 data/stages.js。
 // 帽兜能单独换颜色（等级表里的 hood：'gold' 灯会全亮送的，'old' 玩过前两版送的，别的都是红的），换的只是帽兜、领子、尾巴的颜色，别的照旧。
+import { wearPart } from './characterWear.js';
+import { CAT_FIT as Fitting } from '../data/tune/face.js';
 import { cast, catPart } from './characterCast.js';
 import * as THREE from 'three';
 import { Kit, detail } from './kit.js';
@@ -28,7 +30,7 @@ const chunks = new Map(), KEEP = 140, F = Float32Array;
 /** 一件零件的顶点数据。q 为 DET 里的细分档 */
 function chunk(id, fn, arg, q) {
   const key = [q, id, ...Object.values(arg).map((v) => (typeof v === 'object' ? v.crest + v.pants + v.hood : v))].join('|'); let c = chunks.get(key); if (c) { chunks.delete(key); chunks.set(key, c); return c; }
-  const sculpted = fn === catPart, k = new PartKit(sculpted ? 0 : DET[q][1]); if (!sculpted) Object.assign(detail, DET[q][0]); try { fn(k, arg, q >> 1); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); }
+  const sculpted = fn === catPart || fn === wearPart, k = new PartKit(sculpted ? 0 : DET[q][1]); if (!sculpted) Object.assign(detail, DET[q][0]); try { fn(k, arg, q >> 1); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); }
   c = { n: k.pos.length / 3, pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint16Array(k.idx), runs: k.runs.map(([a, b]) => { let x = 0, y = 0, z = 0; for (let i = a * 3; i < b * 3; i += 3) { x += k.pos[i]; y += k.pos[i + 1]; z += k.pos[i + 2]; } const n = b - a; return [a, b, x / n, y / n, z / n]; }) }; chunks.set(key, c); if (chunks.size > KEEP) chunks.delete(chunks.keys().next().value); return c;
 }
 
@@ -52,9 +54,9 @@ export function gearPlan(levels) {
   if (L.pick) put('pick', pick, { lv: L.pick, st: st.pick, v: st.pick < 2 ? v : 0 }); if (L.cutter) put('cutter', cutter, { lv: L.cutter, st: st.cutter }); if (L.winch) put('winch', winch, { lv: L.winch, st: st.winch });
   if (L.drill) put('drill', drill, { lv: L.drill, st: st.drill, v: st.drill < 2 ? v : 0 }); if (L.flash) put('flash', flash, { lv: L.flash, v, hs: L.harness > 0 });
   // 腰上手上东西多了，胳膊就得往外撇
-  const wide = Math.max(st.exo > 1 ? 0.12 : 0, st.gloves > 2 ? 0.14 : st.gloves > 1 ? 0.07 : 0, L.winch ? 0.16 : 0, L.drill && st.drill < 2 ? 0.1 : 0, v > 1 ? 0.07 : 0, L.harness > 3 ? 0.06 : 0);
+  const wide = cast.on ? Math.max(Fitting.wide[st.gloves], L.drill ? Fitting.drill : 0) : Math.max(st.exo > 1 ? 0.12 : 0, st.gloves > 2 ? 0.14 : st.gloves > 1 ? 0.07 : 0, L.winch ? 0.16 : 0, L.drill && st.drill < 2 ? 0.1 : 0, v > 1 ? 0.07 : 0, L.harness > 3 ? 0.06 : 0);
   const heavy = st.exo + st.gloves + st.backpack + st.harness + (L.drill ? 1 : 0) + (L.winch ? 1 : 0) + (L.jammer ? 1 : 0) + (L.jack ? 1 : 0) + (v > 2 ? 1 : 0) > 6;
-  return { L, st, rank: R, P, side, list, heavy, fill: FILL[pk], cash: CASH_AT[pk], wide, coat: v > 1, gyro: L.harness > 7, dish: st.jammer > 2 ? [MAST, 1.4, M.back - 0.005] : null, bit: st.drill > 1 ? [0.46, 1.2, 0.13] : null, sack: (L.jack ? 0.1 : 0) + (st.exo > 1 ? 0.05 : 0) };
+  return { L, st, rank: R, P, side, list, heavy, fill: cast.on && pk ? Fitting.fill[pk] : FILL[pk], cash: cast.on && pk ? Fitting.cash[pk] : CASH_AT[pk], wide, coat: v > 1, gyro: L.harness > 7, dish: st.jammer > 2 ? cast.on ? Fitting.dish : [MAST, 1.4, M.back - 0.005] : null, bit: st.drill > 1 ? [0.46, 1.2, 0.13] : null, sack: cast.on ? Fitting.lift : (L.jack ? 0.1 : 0) + (st.exo > 1 ? 0.05 : 0) };
 }
 /** 哪块骨骼的转轴要按装备挪位置：[骨骼, 模型空间位置] */
 export const pivots = (p) => [[B.bagTop, p.cash], [B.dish, p.dish || REST[B.dish]], [B.bit, p.bit || REST[B.bit]]];
@@ -63,16 +65,28 @@ const tier = () => (toyTier.lod === 1 ? 2 : toyTier.lod > 0.6 ? 1 : 0);
 /** 拼成一张蒙皮几何体。userData.parts：id → [[起, 止, 中心 x, y, z]…]（每个零件的顶点范围），末尾带投影替身 */
 export function buildHero(plan, near = false) {
   const lod = tier(), q = lod * 2 + (plan.heavy && !plan.fine ? 1 : 0), { P, side } = plan;
-  const main = plan.list.map(([id, fn, arg, key]) => {
-    const fresh = id === 'head' || id === 'tail' || id === 'pants' && !plan.rank && !arg.boot || id === 'vest' && !arg.v || id === 'straps' && !arg.v && !arg.st || (id === 'backpack' || id === 'gloves' || id === 'shoes') && !arg.lv;
-    if (cast.on && fresh) return chunk('cast_' + key, catPart, { part: id, P, side, street: !!plan.street, near: near && id === 'head' }, plan.heavy && !plan.fine && lod < 2 && id === 'head' ? 0 : lod * 2);
-    return chunk(key, fn, arg, plan.heavy && !plan.fine && lod < 2 && FINE.has(id) ? 0 : q);
-  });
-  const shade = !lod ? [] : cast.on ? [chunk('cast_shade', catPart, { part: 'shade', side, street: !!plan.street }, DET.length - 1)] : plan.list.filter((p) => BULKY.has(p[0])).map(([, fn, arg, key]) => chunk(key, fn, arg, DET.length - 1)), all = [...main, ...shade];
+  const main = [], shade = [], ids = [], { st, L } = plan, pk = st.backpack, street = !!plan.street, shadows = lod || !street;
+  // 一件衣服的布料和铆钉可以来自两个模型，顶点相邻，都记在同一件名下。
+  const push = (id, c) => { ids.push(id); main.push(c); };
+  for (const [id, fn, arg, key] of plan.list) {
+    if (!cast.on) {
+      push(id, chunk(key, fn, arg, plan.heavy && !plan.fine && lod < 2 && FINE.has(id) ? 0 : q));
+      if (lod && BULKY.has(id)) shade.push(chunk(key, fn, arg, DET.length - 1));
+      continue;
+    }
+    const lv = L[id] || 0;
+    if (!lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && id === 'head' }, lod * 2));
+    if (!lv) continue;
+    const spec = { part: id, lv, st: st[id], pk: id === 'jack' ? L.backpack : 0, street };
+    push(id, chunk('wear_' + key, wearPart, spec, lod * 2));
+    if (shadows && BULKY.has(id)) shade.push(chunk('wear_' + key, wearPart, spec, DET.length - 1));
+  }
+  if (cast.on && shadows) shade.push(chunk('cast_shade', catPart, { part: 'shade', side, street, pk, boot: !!L.shoes }, DET.length - 1));
+  const all = [...main, ...shade];
   let nv = 0, ni = 0; for (const c of all) { nv += c.n; ni += c.idx.length; }
   const pos = new F(nv * 3), nor = new F(nv * 3), col = new F(nv * 3), pbr = new F(nv * 3), si = new Uint16Array(nv * 4), sw = new F(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), parts = {}; let v = 0, i = 0, n = 0;
-  all.forEach((c, j) => { pos.set(c.pos, v * 3); nor.set(c.nor, v * 3); col.set(c.col, v * 3); pbr.set(c.pbr, v * 3); si.set(c.si, v * 4); sw.set(c.sw, v * 4); for (let t = 0; t < c.idx.length; t++) idx[i + t] = c.idx[t] + v; if (j < main.length) { const P = (parts[plan.list[j][0]] ||= []); for (const [a, b, x, y, z] of c.runs) P.push([a + v, b + v, x, y, z]); } v += c.n; i += c.idx.length; if (j === main.length - 1) n = i; });
+  all.forEach((c, j) => { pos.set(c.pos, v * 3); nor.set(c.nor, v * 3); col.set(c.col, v * 3); pbr.set(c.pbr, v * 3); si.set(c.si, v * 4); sw.set(c.sw, v * 4); for (let t = 0; t < c.idx.length; t++) idx[i + t] = c.idx[t] + v; if (j < main.length) { const P = (parts[ids[j]] ||= []); for (const [a, b, x, y, z] of c.runs) P.push([a + v, b + v, x, y, z]); } v += c.n; i += c.idx.length; if (j === main.length - 1) n = i; });
   const g = new THREE.BufferGeometry(), A = (name, arr, s) => g.setAttribute(name, new THREE.BufferAttribute(arr, s));
   A('position', pos, 3); A('normal', nor, 3); A('color', col, 3); A('pbr', pbr, 3); A('skinIndex', si, 4); A('skinWeight', sw, 4); g.setIndex(new THREE.BufferAttribute(idx, 1));
-  if (lod) { g.setDrawRange(0, n); g.userData.shade = [n, ni - n]; } g.userData.parts = parts; return g;
+  if (shade.length) { g.setDrawRange(0, n); g.userData.shade = [n, ni - n]; } g.userData.parts = parts; return g;
 }

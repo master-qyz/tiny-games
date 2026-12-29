@@ -13,7 +13,7 @@ import guardS from './gpt/guardCastShadow.js';
 import { B, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
 import { cyl, taper } from './kit.js';
 import { clamp, smooth } from '../core/util.js';
-import { FACE as F, CREST } from '../data/tune/face.js';
+import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
 
 // 加 ?oldCast 重进就是旧版。比较台也能在造人之前临时切换。
 export const cast = { on: !new URLSearchParams(globalThis.location?.search).has('oldCast') };
@@ -75,14 +75,18 @@ function badge(k, P) {
     k.add(m, gold || P.crest === 1 ? GOLD : P.tip, gold ? 'gold' : 'brushed', { bone: B.head, y, z, rx });
   });
 }
-export function catPart(k, { part, P, side, street, near }, lod) {
+export function catPart(k, { part, P, side, street, lv, pk, boot, near }, lod) {
   const dyes = part === 'tail' ? { eb3c22: P.tail[0], '9e2218': P.tail[1], ffedc2: P.tail[2] } : part === 'head' || part === 'vest' ? { eb3c22: P.hood, d7301d: P.edge || P.dk, ffedc2: P.stripe, '57291b': P.tip, ffab64: P.inner } : {};
+  const cloth = part === 'vest' && CAT_FIT.cloth[lv];
+  if (cloth) dyes.eb3c22 = cloth[3];
+  if (part === 'straps' && pk) dyes['68391e'] = CAT_FIT.straps[pk];
   for (const [name, geo] of read(near && part === 'head' ? bust(cats, cat3, lod) : cats[lod], dyes)) {
+    if (part === 'shade' && (pk && name === 'bag' || boot && name === 'shoes')) continue;
     if (part !== 'shade' && (partOf[name] || 'head') !== part) continue;
     // 兜帽染色只落在兜、耳、领，运动服保留原色
     if (part === 'vest' && name !== 'collar') continue;
     add(k, name, geo, true, side, street);
   }
-  if (part === 'vest') for (const [name, geo] of read(cats[lod], {})) if (name === 'shirt' || name === 'arms') add(k, name, geo, true);
-  if (part === 'head') badge(k, P);
+  if (part === 'vest') for (const [name, geo] of read(cats[lod], cloth ? { eb3c22: cloth[0], ce311a: cloth[1], '9e2218': cloth[1], ffedc2: cloth[2] } : {})) if (name === 'shirt' || name === 'arms') add(k, name, geo, true);
+  if (part === 'head' && lod) badge(k, P);
 }
