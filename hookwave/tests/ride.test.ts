@@ -128,7 +128,7 @@ describe('抢鱼', () => {
     let n = 0; for (const seed of [2, 6, 11, 17]) { const g = start('mahi', seed), s = g.s, bot = new Bot({ react: 0.2, slip: 0, seed }); s.tally.fish = 3; g.due = 0; s.fish!.stamina = 0; g.gap = 0; let off = -1, now = 0; for (; now < 20; now += F) { g.tick(F, bot.play(s, F, now)); if (g.ev.some((e) => e.k === 'unhook')) off = s.t; if (off >= 0 && s.phase === 'air') expect(['reel', 'none']).toContain(s.line.mode); if (g.ev.some((e) => e.k === 'catch')) { expect(s.t - off).toBeGreaterThan(0.2); expect(s.t - off).toBeLessThan(0.5); n++; break; } if (g.ev.some((e) => e.k === 'steal')) break; } } expect(n).toBeGreaterThan(2);
   });
   it('扑空的大鱼要么不蹿，蹿起来就飞完再砸回水里，不在半空没了', () => {
-    let flew = 0; for (const sea of Object.keys(SEAS)) for (const seed of [2, 6, 11, 17]) { const { w, at } = SEAS[sea]!, g = new Ride(w, seed, at) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.2, slip: 0, seed }); g.lesson = []; s.tally.fish = 3; g.robbed = true; g.due = 0; g.bite('mahi', at.x, at.z - 10, 0.01); let on = false, y = 0; for (let now = 0; now < 40; now += F) { const was = on; y = s.air?.steal?.y ?? y; g.tick(F, bot.play(s, F, now)); on = s.phase === 'caught' && !!s.air?.steal; if (on && !was) flew++; if (was && !on) { expect(g.ev.some((e) => e.k === 'slam'), `${sea} ${seed}`).toBe(true); expect(y).toBeLessThan(1.6); break; } if (g.ev.some((e) => e.k === 'steal' || e.k === 'done')) break; } }
+    let flew = 0; for (const sea of Object.keys(SEAS)) for (const seed of [2, 6, 11, 17]) { const { w, at } = SEAS[sea]!, g = new Ride(w, seed, at) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.2, slip: 0, seed }); g.lesson = []; s.tally.fish = 3; g.robbed = true; g.due = 0; g.bite('mahi', at.x, at.z - 10, 0.01); let on = false, y = 0, slam = false, up = false; for (let now = 0; now < 40; now += F) { const was = on; y = s.air?.steal?.y ?? y; g.tick(F, bot.play(s, F, now)); on = s.phase === 'caught' && !!s.air?.steal; if (s.phase === 'caught') { up ||= g.ev.some((e) => e.k === 'lunge'); slam ||= g.ev.some((e) => e.k === 'slam'); } if (was && !on) { if (up) flew++; expect(slam, `${sea} ${seed}`).toBe(up); expect(y).toBeLessThan(-1); break; } if (g.ev.some((e) => e.k === 'steal' || e.k === 'done')) break; } }
     expect(flew).toBeGreaterThan(8);
   });
   it('让开不接就归它，抢在它前头就是虎口夺食', () => {
@@ -183,9 +183,29 @@ describe('镜头不晕', () => {
 
 describe('箭头不半路改口', () => {
   it('鱼闹一招，从头到尾只指一边：顺着推、反着推、推一下就松都一样', () => {
-    for (const id of ['mahi', 'whaleshark'] as const) for (const act of ['cut', 'run', 'charge'] as const) for (const side of [-1, 1]) for (const how of [0, 1, 2, 3]) { const g = start(id), way = new Set<number>(); g.act(act, side); let first = 0; for (let i = 0; i < 240 && g.s.phase === 'fight' && g.s.fish!.act === act; i++) { const w = g.s.want.steer; if (w) { first ||= w; way.add(w); } g.tick(F, { steer: how === 0 ? 0 : how === 1 ? first : how === 2 ? (i < 12 ? first : 0) : first * Math.min(1, i / 20), hold: true }); } expect([...way], `${id} ${act} ${side} ${how}`).toHaveLength(1); }
+    for (const id of ['mahi', 'whaleshark'] as const) for (const act of ['cut', 'run', 'charge'] as const) for (const side of [-1, 1]) for (const how of [0, 1, 2, 3, 4, 5]) { const g = start(id), way = new Set<number>(); g.act(act, side); let first = 0; for (let i = 0; i < 240 && g.s.phase === 'fight' && g.s.fish!.act === act; i++) { const w = g.s.want.steer; if (w) { first ||= w; way.add(w); } g.tick(F, { steer: how === 0 ? 0 : how === 1 ? first : how === 2 ? (i < 12 ? first : 0) : how === 4 ? -first : how === 5 ? (i % 40 < 20 ? 1 : -1) : first * Math.min(1, i / 20), hold: true }); } expect([...way], `${id} ${act} ${side} ${how}`).toHaveLength(1); }
   });
   it('鱼刚抛上天，头一眼说往哪边就是往哪边：手不碰，提示不变', () => {
     for (const id of ['sardine', 'mahi'] as const) for (let k = 0; k < 24; k++) { const g = start(id, k + 1), lean = ((k % 5) - 2) / 2; for (let i = 0; i < 40; i++) g.tick(F, { steer: lean, hold: true }); g.s.fish!.stamina = 0; until(g, () => g.s.phase === 'dizzy', { steer: lean, hold: true }); until(g, () => g.s.charge > 0.95, { steer: lean, hold: true }); until(g, () => g.s.phase === 'air', { steer: 0, hold: false }); const way: number[] = []; while (g.s.phase === 'air' && !g.s.air!.bounce && g.s.air!.dur - g.s.air!.t > 0.35) { g.tick(F, { steer: 0, hold: false }); const w = g.s.want.steer ?? 0; if (way.at(-1) !== w) way.push(w); } expect(way.length, `${id} ${k} ${way}`).toBeLessThanOrEqual(1); }
+  });
+});
+
+describe('鱼不瞬移', () => {
+  it('拉扯的、来抢的、海面上蹦的，每一帧都只挪一点点；换手时还在原地、还是那么大', () => {
+    const n = { steal: 0, snatch: 0, lure: 0 };
+    for (const [who, react] of [['接', 0.15], ['让', 0.2], ['乱', 0.5]] as const) for (const sea of ['开阔', '群岛', '浅滩']) for (let k = 0; k < 3; k++) {
+      const { w, at } = SEAS[sea]!, g = new Ride(w, k * 11 + 4, at) as unknown as Guts, s = g.s, bot = new Bot({ react, slip: who === '乱' ? 0.3 : 0, seed: k }); let f0 = { x: 0, y: 0, z: 0, id: '', draw: 0, on: false }, q0 = { ...f0 }; const near = new Map<object, { x: number; z: number; k: number }>();
+      for (let now = 0; now < 100; now += F) {
+        let i = bot.play(s, F, now); if (who === '让' && s.phase === 'air' && s.air?.steal) i = { steer: s.air.off > 0 ? -1 : 1, hold: false }; if (who === '乱' && s.phase === 'cruise' && s.cast.lock < 0 && s.pt > 0.4) i = { steer: 0, hold: true }; const b0 = { x: s.boat.x, z: s.boat.z }; if (who !== '乱') { g.robbed = true; g.due = 0; } /* 条条都有大鱼来抢：抢赢、被抢都要量到 */ g.tick(F, i); expect(Math.hypot(s.boat.x - b0.x, s.boat.z - b0.z), `${who} ${sea} ${k} 船`).toBeLessThan(0.6); const at_ = `${who} ${sea} ${k} ${s.t.toFixed(2)} ${s.phase}/${s.fish?.act}/${s.fish?.phase} ${g.ev.map((e) => e.k)}`;
+        const f = s.fish, q = s.air?.steal, took = g.ev.some((e) => e.k === 'steal'), bx = s.boat.x - b0.x, bz = s.boat.z - b0.z; if (took) n.steal++; if (g.ev.some((e) => e.k === 'snatch')) n.snatch++;
+        if (f && s.phase !== 'caught') { if (took) { expect(q0.on, at_).toBe(true); expect(Math.hypot(f.x - q0.x, f.y - q0.y, f.z - q0.z), at_).toBeLessThan(1.5); expect(f.draw / q0.draw, at_).toBeCloseTo(1, 3); } else if (f0.on && f0.id === f.id) expect(Math.hypot(f.x - f0.x - bx, f.y - f0.y, f.z - f0.z - bz), at_).toBeLessThan(1.35); }
+        if (q && q0.on) expect(Math.hypot(q.x - q0.x - bx, q.y - q0.y, q.z - q0.z - bz), `${at_} 抢`).toBeLessThan(1.9);
+        if (q0.on && !q && !took) expect(q0.y, `${at_} 抢的那条没了`).toBeLessThan(-1);
+        for (const h of s.shades) { const o = near.get(h); if (o) { expect(Math.hypot(h.x - o.x, h.z - o.z), `${at_} 鱼影`).toBeLessThan(0.4); expect(Math.abs(h.k - o.k), `${at_} 鱼影深浅`).toBeLessThan(0.12); } else { expect(h.k, `${at_} 鱼影冒出来`).toBeLessThan(0.15); if (s.phase === 'cast') n.lure++; } near.set(h, { x: h.x, z: h.z, k: h.k }); }
+        if (!g.ev.some((e) => e.k === 'bite')) for (const [h, o] of near) if (!s.shades.includes(h as never)) { expect(o.k, `${at_} 鱼影没了`).toBeLessThan(0.1); near.delete(h); } if (g.ev.some((e) => e.k === 'bite')) for (const h of [...near.keys()]) if (!s.shades.includes(h as never)) near.delete(h);
+        f0 = f && s.phase !== 'caught' ? { x: f.x, y: f.y, z: f.z, id: f.id, draw: f.draw, on: true } : { ...f0, on: false }; q0 = q ? { x: q.x, y: q.y, z: q.z, id: q.id, draw: q.draw, on: true } : { ...q0, on: false };
+      }
+    }
+    expect(n.steal).toBeGreaterThan(5); expect(n.snatch).toBeGreaterThan(3); expect(n.lure).toBeGreaterThan(3);
   });
 });

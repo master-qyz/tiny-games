@@ -112,7 +112,7 @@ export class Desk {
       case 'lunge': { const late = this.has('snatch'), a = s.air; this.bite0 = a?.t ?? 0; this.bite1 = (a?.bounce ? 0.32 : 0.17) * (a?.dur ?? 1); const z = clamp(Math.pow((s.air?.steal?.draw ?? 3.3) / 3.3, -0.25), 0.74, 1.25); this.say('leap.l', { v: late ? 0.7 : 1, t: late ? 0.14 : 0, rate: z, pan: this.side(e.x, e.z, s), pr: late ? 6 : 9 }); if (!late) this.say('water.bulge', { v: 0.8, rate: 1.3 * z }); break; }
       // 连环越长，这三声越高
       case 'steal': this.say('gulp', { pr: 9, rate: size }); this.say('sub', { pr: 9, v: 0.75, rate: 1.1 }); for (let i = 0; i < 3; i++) this.note('plk', 3 + 2 * i + Math.min(5, e.chain - 2), 0.6, 0.3 + 0.07 * i, 0.5); break;
-      case 'snatch': this.say('gulp', { t: 0.16, v: 0.7, rate: 1.2 }); this.say('judge.string', { t: 0.3, v: 0.9, pr: 9 }); break;
+      case 'snatch': this.say('gulp', { t: 0.8, v: 0.7, rate: 1.2 }); this.say('judge.string', { t: 0.3, v: 0.9, pr: 9 }); break;
       case 'catch': this.caught(e.id, e.grade, s, size); break;
       case 'overhead': this.say('pass', { pr: 9, wet: 0.3 }); this.say('whale.song', { t: 0.45, v: 1, rate: 0.85, pr: 9 }); break;
       case 'wave': this.say('water.wall', { t: 0.25, v: 1, pr: 9 }); break;

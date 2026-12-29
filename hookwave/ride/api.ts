@@ -56,11 +56,11 @@ export interface AirState {
   /** 船到落点的横向差（画面右为正，米）与能接住的半径 */ off: number; r: number;
   /** 弹过几次 */ bounce: number;
   /** 这一下甩得多狠 0..1，full 为满甩 */ power: number; full: boolean;
-  /** 水下等着抢的大鱼：k 0..1 浮上来的程度；go 已经蹿起来了；sure 这一口躲不掉（第二条沙丁那次，不指路）。有它在，钩子要到眼看就落进手里（最后约 0.3 秒）或被抢才脱 */ steal: { id: FishId; k: number; x: number; y: number; z: number; yaw: number; pitch: number; go: boolean; sure: boolean; draw: number } | null;
+  /** 水下等着抢的大鱼：k 0..1 浮上来的程度；go 已经蹿起来了；sure 这一口躲不掉（第二条沙丁那次，不指路）。有它在，钩子要到眼看就落进手里（最后约 0.3 秒）或被抢才脱 */ steal: { id: FishId; k: number; x: number; y: number; z: number; yaw: number; pitch: number; go: boolean; sure: boolean; draw: number; /** 船开到它头顶上了，它往下让几米 */ dip: number } | null;
   /** 巨物：接不住，从头顶飞过去 */ over: boolean;
 }
 /** 海里能钓的鱼影 */
-export interface Shade { id: FishId; x: number; z: number; yaw: number; r: number; /** 0..1 淡入 */ k: number }
+export interface Shade { id: FishId; x: number; z: number; yaw: number; r: number; /** 0..1 淡入 */ k: number; /** 正沉下去：不能再钓，沉没了就收走 */ away?: boolean }
 export interface CastState { /** 蓄了几成 0..1 */ k: number; /** 落点 */ x: number; z: number; /** 吸住的鱼影在 shades 里的下标，没有为 -1 */ lock: number; /** 箭头正指着的那群在 shades 里的下标，没有为 -1 */ aim: number; /** 饵飞行进度 0..1 */ fly: number }
 
 /** 狂奔时鱼身后那道尾流（从鱼尾沿 fish.yaw 的反方向拖出来）：off 中线离船多远（米，画面右为正，朝它压过去），r 半宽，|off|<r 就是钻进去了 */
