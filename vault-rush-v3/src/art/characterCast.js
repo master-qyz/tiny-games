@@ -1,4 +1,6 @@
 // 图纸的部件沿用 gpt 解码和 Kit 合批。这里只在出生、换装时跑，表情用的面也一次装好。
+import { Mesh, MeshBasicMaterial } from 'three';
+import { ToyMaterial } from './materials.js';
 import { into, decode } from './gpt/index.js';
 import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
@@ -49,6 +51,21 @@ import raccoonH1 from './gpt/raccoonHead1.js';
 import raccoonH2 from './gpt/raccoonHead2.js';
 import raccoonH3 from './gpt/raccoonHead3.js';
 import raccoonHShadow from './gpt/raccoonHeadShadow.js';
+import hackerH0 from './gpt/hackerHead0.js';
+import hackerH1 from './gpt/hackerHead1.js';
+import hackerH2 from './gpt/hackerHead2.js';
+import hackerH3 from './gpt/hackerHead3.js';
+import hackerHShadow from './gpt/hackerHeadShadow.js';
+import driverH0 from './gpt/driverHead0.js';
+import driverH1 from './gpt/driverHead1.js';
+import driverH2 from './gpt/driverHead2.js';
+import driverH3 from './gpt/driverHead3.js';
+import driverHShadow from './gpt/driverHeadShadow.js';
+import swatH0 from './gpt/swatHead0.js';
+import swatH1 from './gpt/swatHead1.js';
+import swatH2 from './gpt/swatHead2.js';
+import swatH3 from './gpt/swatHead3.js';
+import swatHShadow from './gpt/swatHeadShadow.js';
 import { B, REST, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
 import { cyl, taper } from './kit.js';
 import { clamp, smooth } from '../core/util.js';
@@ -67,14 +84,15 @@ Object.assign(rigid, { legs: limb(wLeg), arms: limb(wArm), shoes: side(B.footL, 
   neck: (x, y) => blend(B.chest, B.head, unit((y - 1) / F.chin)) });
 // 口腔和脸颊在唇缘共用一组权重，张嘴时内壁跟着边走。眼窝边留在头上。
 function cheek(p) {
-  const nose = p.nose ?? F.nose, cornerAt = p.corner ?? F.corner, cheekAt = p.cheek ?? F.cheek;
+  const nose = p.nose ?? F.nose, cornerAt = p.corner ?? F.corner, cheekAt = p.cheek ?? F.cheek, center = p.chin ? p.seamX : 0;
   return (x, y, z) => {
-    const a = Math.abs(x), front = unit((z - nose + F.fade) / F.fade), low = unit((p.lip + F.fade - y) / F.fade) * front;
-    const corner = low * unit(a / cornerAt) * unit((cheekAt + F.fade - a) / F.fade) * unit((y - p.hinge + F.chin) / F.chin);
+    const a = Math.abs(x - center), front = unit((z - nose + F.fade) / F.fade), low = unit((p.lip + F.fade - y) / F.fade) * front;
+    // 小嘴的嘴角离唇缝近，按唇缝的宽度收权重，别把长鼻子也拉着走。
+    const corner = p.chin ? unit((a / cornerAt) ** 2) * unit((cheekAt - a) / p.seam[5]) * unit(1 - Math.abs(y - p.seam[0]) / p.chin) * unit((z - p.back) / (nose - p.back)) : low * unit(a / cornerAt) * unit((cheekAt + F.fade - a) / F.fade) * unit((y - p.hinge + F.chin) / F.chin);
     let drop = unit((p.lip - y) / (p.lip - p.hinge));
     if (p.seam) { const [mid, sag, wide, bend, from, over] = x < 0 && p.leftSeam || p.seam; if (y < mid - sag * (Math.abs(x - (p.seamX || 0)) / wide) ** bend) drop = Math.max(drop, unit((from - a) / over)); } // 唇缝以下整片跟着下颌走
     const jaw = drop * (1 - corner) * unit((z - p.back) / (nose - p.back));
-    return [[B.head, 1 - corner - jaw], [B.jaw, jaw], [x > 0 ? B.lipL : B.lipR, corner]];
+    return [[B.head, 1 - corner - jaw], [B.jaw, jaw], [x > center ? B.lipL : B.lipR, corner]];
   };
 }
 const cheeks = [cheek(F.guard), cheek(F.cat)];
@@ -88,10 +106,18 @@ function read(d, dyes, body = 'face') {
   return parts;
 }
 function add(k, name, geo, cat, sidePack, street, head) {
+  const p = head?.profile;
   let bone = rigid[name] ?? (name === 'face' || name === 'mouth' ? head?.cheek ?? cheeks[+cat] : B.head);
+  if (p?.screen) bone = street ? B.head : screenBone(name, p);
+  else if (p?.slide) {
+    if (name === 'phones') bone = B.chest;
+    if (name === 'hat' || name === 'visor') bone = B.head;
+    if (name === 'frame' || name === 'lens') bone = B.ear;
+    if (name === 'tongue') bone = () => blend(B.head, B.jaw, p.lick);
+  }
   // 老街共用二十骨，闭眼仍用原来的眼骨，表情的备用色片和冒钞不进街坊批次
   if (street) {
-    if (['teeth', 'blush', 'spiral', 'money'].includes(name)) return;
+    if (['teeth', 'blush', 'spiral', 'crush', 'money'].includes(name)) return;
     if (bone === B.upper || bone === B.lower) bone = B.eyes;
     else if (name === 'brow' || name === 'tongue' || name === 'face' || name === 'mouth') bone = B.head;
   }
@@ -140,16 +166,20 @@ const suits = {
   muscle: ['11645c', bear0, bear1, bear2, bearS],
   runner: ['ffb011', rabbit0, rabbit1, rabbit2, rabbitS],
 };
-// 五个伙计和特警共用这张表。每行依次是远、中、近、特写和投影，没装的保留衣服里的圆头。
+// 五个伙计和特警共用这张表。每行依次是远、中、近、特写和投影，镜片也跟着头换档。
 const heads = {
+  swat: [swatH0, swatH1, swatH2, swatH3, swatHShadow],
+  driver: [driverH0, driverH1, driverH2, driverH3, driverHShadow],
+  hacker: [hackerH0, hackerH1, hackerH2, hackerH3, hackerHShadow],
   smith: [raccoonH0, raccoonH1, raccoonH2, raccoonH3, raccoonHShadow],
   muscle: [bearH0, bearH1, bearH2, bearH3, bearHShadow],
   runner: [rabbitH0, rabbitH1, rabbitH2, rabbitH3, rabbitHShadow],
 };
-// 六颗头配齐就默认切换。没配齐用 ?newCrew 预览，?oldCast 随时整套退回。
-const Q = new URLSearchParams(globalThis.location?.search);
-export const cast = { on: !Q.has('oldCast'), crew: Q.has('newCrew') || Object.keys(suits).every((kind) => heads[kind] && F[kind]) };
-export const hasSuit = (kind) => cast.crew && !!suits[kind];
+// 道具栏里的伙计名字和蒙皮模型名不同，坐车和探窗用同一张表。
+export const CREW_KIND = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith', hacker: 'hacker', driver: 'driver', swat: 'swat' };
+// 比较旧造型时用 ?oldCast，老板、保安和六套衣服一起切换。
+export const cast = { on: !new URLSearchParams(globalThis.location?.search).has('oldCast') };
+export const hasSuit = (kind) => !!suits[kind];
 export const suitFace = (kind) => cast.on && hasSuit(kind) && heads[kind] ? F[kind] : null;
 // 内侧缝线跟着胸骨转，外侧和肘部仍用原来的手臂权重。
 function sleeve(x, y) {
@@ -162,6 +192,45 @@ function trousers(x, y) {
   return blend(x > 0 ? B.thighL : B.thighR, B.hips, unit((y - TROUSERS.start) / TROUSERS.span));
 }
 const suitBones = { ...rigid, head: B.head, arms: sleeve, legs: trousers, badge: wTorso, plume: B.tail, shield: B.handL };
+// 侧看时，绿玻璃的反光盖住内屏和外片之间的空隙。沿用镜片这一次绘制。
+function visorGlass(p) {
+  const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: p.opacity });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlass = { value: p.glass }; sh.uniforms.uTint = { value: p.tint };
+    sh.vertexShader = 'uniform vec4 uGlass; uniform vec3 uTint; varying float vRim;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec3 view = normalize((isOrthographic ? vec3(0., 0., 1.) : -mvPosition.xyz) * normalMatrix);
+      float edge = smoothstep(uGlass.x, uGlass.y, dot(normal, view));
+      vRim = 1. - edge * smoothstep(uGlass.z, uGlass.w, view.z / max(length(view.xz), .001));
+      vColor.rgb += uTint * vRim;`);
+    sh.fragmentShader = 'varying float vRim;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a = mix(opacity, 1., vRim);');
+  };
+  return mat;
+}
+// 镜片和本体同一次解码。高、中档挂在镜架骨或头骨上，换档只切几何，不投影。
+const glass = new Map(), lenses = new Map();
+const headAt = (set, lod, near) => lod === 3 ? set[4] : near ? bust(set, set[3], lod) : set[lod];
+export function suitLens(kind, bones, lod) {
+  const p = suitFace(kind);
+  if (!p?.opacity || !lod) return null;
+  const s = SUIT_HEIGHT[kind] / KINDS[kind].scale, pivot = p.slide ? B.ear : B.head;
+  if (!glass.has(kind)) {
+    const mat = p.screen ? visorGlass(p) : new ToyMaterial({ transparent: true, depthWrite: false, opacity: p.opacity });
+    mat.userData.shared = true; glass.set(kind, mat);
+  }
+  const geo = (near) => lenses.get(headAt(heads[kind], lod, near)), sheet = new Mesh(geo(false), glass.get(kind));
+  sheet.scale.setScalar(s); sheet.position.y = REST[B.head][1] * s - REST[pivot][1]; bones[pivot].add(sheet);
+  return { sheet, wear(near) { sheet.geometry = geo(near); } };
+}
+// 特警的眼皮从内眼角到外眼角按二次曲线分权重，中间借用下颌骨。瞳孔借左右嘴角骨独立缩放。
+function screenBone(name, p) {
+  if (name === 'eyes') return lips;
+  if (name === 'crush') return B.ear;
+  if (name !== 'eye' && name !== 'upper' && name !== 'lower') return rigid[name] ?? B.head;
+  return (x) => {
+    const t = clamp(((Math.abs(x - p.center) - p.width) / p.radius + 1) / 2, 0, 1);
+    return [[B.upper, (1 - t) ** 2], [B.jaw, 2 * t * (1 - t)], [B.lower, t * t]];
+  };
+}
 export function buildSuit(k, kind, lod, color, near, street) {
   const p = suitFace(kind);
   const [dye, ...levels] = suits[kind], model = levels[lod], s = SUIT_HEIGHT[kind] / KINDS[kind].scale;
@@ -172,9 +241,24 @@ export function buildSuit(k, kind, lod, color, near, street) {
     into(k, null, { geo, bone, s });
   }
   if (p) {
-    const set = heads[kind], shadow = lod === 3, d = shadow ? set[4] : near ? bust(set, set[3], lod) : set[lod];
+    const shadow = lod === 3, body = k.idx.length;
     // 单独打包的头可以用源头骨为原点，也能直接沿用整人图纸的脚底原点。
-    const head = { scale: s, y: p.local ? REST[B.head][1] * s : 0, cheek: cheek(p), hide: p.hide, fixed: p.bandFixed, still: street && !p.ear, shadow };
-    for (const [name, geo] of read(d, {})) add(k, name, geo, false, false, street, head);
+    const head = { profile: p, scale: s, y: p.local ? REST[B.head][1] * s : 0, cheek: p.screen ? null : cheek(p), hide: p.hide, fixed: p.bandFixed, still: street && !p.ear, shadow };
+    const put = (d) => {
+      for (const [name, geo] of read(d, {}, p.screen ? 'helmet' : 'face')) {
+        // 老街和低档把墨镜并入本体，面罩直接露出实色内屏，以免盖住眼睛。
+        if (name === 'lens') {
+          if (!street && lod) { if (d !== heads[kind][0] && !lenses.has(d)) lenses.set(d, geo); continue; }
+          if (p.screen) continue;
+        }
+        add(k, name, geo, false, false, street, head);
+      }
+    };
+    put(headAt(heads[kind], lod, near));
+    // 银行地板倒影仍用原身，只把近景和特写头换成远景。这里一次存好索引，渲染时只切范围。
+    if (p.opacity && !street && !shadow && lod && (lod === 2 || near)) return () => {
+      for (let i = 0; i < body; i++) k.idx.push(k.idx[i]);
+      put(heads[kind][0]);
+    };
   }
 }

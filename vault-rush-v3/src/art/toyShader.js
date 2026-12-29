@@ -10,7 +10,7 @@ export const follow = { value: new THREE.Vector4() };
 /** 片元里算追光：n 为视空间法线，c 为本色 */
 export const FOLLOW = `uniform vec4 uFollow;\nvec3 followLit(vec3 n, vec3 c){ vec3 d = (viewMatrix * vec4(uFollow.xyz, 1.)).xyz + vViewPosition; float r = dot(d, d), f = max(0., 1. - r / 26.); return c * vec3(1., .95, .87) * uFollow.w * f * f * (.15 + .85 * saturate(dot(n, d) * inversesqrt(r + .001))); }\n`;
 /** 表面类别编号：写在顶点属性 pbr.z 里（取负）。木头分三个走向，Kit 会按零件最长边自动挑 */
-export const KIND = { cloth: 1, velvet: 2, woodX: 3, woodY: 4, woodZ: 5, rubber: 6, vinyl: 7, leather: 8, gem: 9, fur: 10 };
+export const KIND = { cloth: 1, velvet: 2, woodX: 3, woodY: 4, woodZ: 5, rubber: 6, vinyl: 7, leather: 8, gem: 9, fur: 10, smooth: 11 };
 
 let noise = null;
 /** 可平铺的 32³ 三维噪声：A = 数值，RGB = 梯度（当微法线用）。带 mipmap，远处自动抹平，不会闪 */
@@ -67,8 +67,9 @@ const FRAG_COLOR = `
   diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.)); // 抗锯齿边缘会把顶点色外推成负数，后面开方会得到 NaN
   tKind = vPbr.z < 0. ? floor(.5 - vPbr.z) : 0.; tMetal = metalness * vPbr.y;
   float tRough = roughness * vPbr.x, tRv = .3;
+  if (tKind == ${KIND.smooth}.) tKind = 0.; // 头盔的哑光漆不叠粗糙度噪声
   #ifdef TOY_HI
-  { vec3 ns = vec3(4.); float lum = .05;
+  else { vec3 ns = vec3(4.); float lum = .05;
     if (tMetal > .5) { ns = vec3(2.2, 5., 2.2); lum = .02; tRv = .2; tBump = .009; }
     else if (tKind < .5) tBump = .02;
     else if (tKind < 1.5) { ns = vec3(23.); lum = .12; tBump = .22; }

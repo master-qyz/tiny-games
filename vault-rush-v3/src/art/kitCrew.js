@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { box, cyl, lathe, soft, sphere, taper, torus, tube, cachedMesh, cachedGeo } from './kit.js';
 import { toyMat } from './materials.js';
+import { suitFace } from './characterCast.js';
+import { toyTier } from './toyShader.js';
 import { createCharacter } from './characters.js';
 import { gpt } from './kitGpt.js';
 import { geoOf, into } from './gpt/index.js';
@@ -36,19 +38,26 @@ export function waveRing() {
 }
 
 // ---------------------------------------------------------------- 路上
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _n = new THREE.Vector3(), CUT = 0.6;
-/** 半截身子：现成的人物摆好姿势，把蒙皮算死，腰以下的面不要，剩一张硬网格。原点在腰，面朝 +Z；一个 4～6 千面，一次绘制 */
+const glasses = new WeakMap(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _n = new THREE.Vector3(), CUT = 0.6;
+/** 半截身子：现成的人物摆好姿势，把蒙皮算死，腰以下的面不要，剩一张硬网格。原点在腰，面朝 +Z；一个 4～6 千面，透明镜片另画 */
 function bake(kind, pose) {
   const c = createCharacter({ kind, seed: 2 }); for (let i = 0; i < 24; i++) c.animate(0.08, { pose }); c.root.updateMatrixWorld(true); const m = c.mesh, G = m.geometry, P = G.attributes.position, N = G.attributes.normal, inv = c.root.matrixWorld.clone().invert().multiply(m.matrixWorld);
   const from = G.drawRange.start, n = Math.min(G.index.count - from, G.drawRange.count), map = new Map(), pos = [], nor = [], col = [], pbr = [], idx = [], C = G.attributes.color, Q = G.attributes.pbr;
   const at = (i, out, off = 0) => { out.fromBufferAttribute(P, i); if (off) out.addScaledVector(_n, off); return m.applyBoneTransform(i, out).applyMatrix4(inv); };
   const put = (i) => { let j = map.get(i); if (j !== undefined) return j; j = map.size; map.set(i, j); _n.fromBufferAttribute(N, i); at(i, _v); at(i, _w, 0.01); _w.sub(_v).normalize(); pos.push(_v.x, _v.y - CUT, _v.z); nor.push(_w.x, _w.y, _w.z); col.push(C.getX(i), C.getY(i), C.getZ(i)); pbr.push(Q.getX(i), Q.getY(i), Q.getZ(i)); return j; };
   for (let t = from; t < from + n; t += 3) { const a = G.index.getX(t), b = G.index.getX(t + 1), d = G.index.getX(t + 2); if (Math.max(at(a, _v).y, at(b, _v).y, at(d, _v).y) > CUT) idx.push(put(a), put(b), put(d)); }
-  const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', pos], ['normal', nor], ['color', col], ['pbr', pbr]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(idx); g.computeBoundingSphere(); m.skeleton.dispose(); return g;
+  const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', pos], ['normal', nor], ['color', col], ['pbr', pbr]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(idx); g.computeBoundingSphere();
+  // 只在摆好姿势时取一次镜片的变换，和上身一样把原点降到腰间。
+  if (c.lens) { const lens = c.lens.clone(); c.lens.matrixWorld.decompose(lens.position, lens.quaternion, lens.scale); lens.position.y -= CUT; glasses.set(g, lens); }
+  m.skeleton.dispose(); return g;
 }
 const POSE = { throw: { L: [0.75, 0.55, 1.5, 0], R: [2.75, 0.35, 0.55, 0], lean: 0.05 }, drive: { L: [2.2, 0.75, 1.5, 0], R: [1.0, 0.1, 0.8, 0], lean: 0 } };
 /** 从车窗探出来的半截伙计。kind 照 createCharacter；how：throw 举着手要扔 · drive 车神，胳膊肘搭在窗沿上比划 */
-export function bust(kind, how = 'throw') { const m = new THREE.Mesh(cachedGeo(`kc_bust_${kind}_${how}`, () => bake(kind, POSE[how])), toyMat); m.castShadow = false; m.receiveShadow = true; m.name = 'bust'; return m; }
+export function bust(kind, how = 'throw') {
+  const geo = cachedGeo(`kc_bust_${kind}_${how}_${toyTier.lod}_${+!!suitFace(kind)}`, () => bake(kind, POSE[how])), m = new THREE.Mesh(geo, toyMat);
+  const lens = glasses.get(geo); if (lens) m.add(lens.clone());
+  m.castShadow = false; m.receiveShadow = true; m.name = 'bust'; return m;
+}
 
 /** 人字拖 0.16×0.1×0.38 */
 export const slipper = () => part('slipper', (k) => { if (put(k, 'crew_meal', 'slipper', [['#ee606d', '#ff8fa3', 'rubber'], ['#fcd79c', CREAM, 'fabric']])) return; k.add(soft(0.16, 0.045, 0.38, 0.022), '#ff8fa3', 'rubber', { y: 0.022 }); k.add(box(0.13, 0.01, 0.33, 0), CREAM, 'fabric', { y: 0.048, ao: 0 }); k.both((q, s) => q.add(tube([[0, 0.05, 0.13], [0.05 * s, 0.1, 0.06], [0.075 * s, 0.04, -0.04]], 0.016, 7, 6), RED, 'rubber')); }, { cast: false });

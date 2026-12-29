@@ -7,10 +7,10 @@ const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setA
 globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
 globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
 const { PerspectiveCamera, Mesh } = await import('three');
-const { createCharacter } = await import('../src/art/characters.js'), { cast } = await import('../src/art/characterCast.js');
+const { createCharacter, primeFaces } = await import('../src/art/characters.js'), { cast } = await import('../src/art/characterCast.js');
 const { B, BONES, REST } = await import('../src/art/characterKit.js'), { toyTier } = await import('../src/art/toyShader.js');
 const { dataOf, dressPlayer } = await import('../src/street/people/looks.js');
-const { EXPRESSIONS } = await import('../src/data/tune/face.js');
+const { EXPRESSIONS, FACE } = await import('../src/data/tune/face.js');
 const draw = g => Math.min(g.drawRange.count, g.index.count) / 3;
 const run = (a, st) => { for (let i = 0; i < 24; i++) a.animate(1 / 60, st); a.root.updateMatrixWorld(true); };
 const setup = (kind, lod = 1, seed = 1) => { toyTier.lod = lod; return createCharacter({ kind, seed }); };
@@ -97,26 +97,127 @@ test('旧模型开关互不污染，同一种子复现同一肤色', () => {
 });
 
 test('伙计的四档头和投影各换一次，老街二十骨，表情只动骨骼', async () => {
-  const old = cast.crew; cast.crew = true;
-  try {
-    for (const [kind, key] of [['runner', 'rabbit'], ['muscle', 'bear'], ['smith', 'raccoon']]) {
-      const read = async (id) => (await import('../src/art/gpt/' + key + id + '.js')).default;
-      const body = (d) => d.tris - d.parts.find((p) => p.n === 'head').tris;
-      const shadow = body(await read('CastShadow')) + (await read('HeadShadow')).tris;
-      assert.ok(shadow <= 280, kind + ' 投影 ' + shadow);
-      for (const [i, lod] of [.5, .74, 1].entries()) {
-        const a = setup(kind, lod), m = a.mesh, g = m.geometry, base = body(await read('Cast' + i));
-        assert.equal(draw(g), base + (await read('Head' + i)).tris);
-        if (i) { m.onBeforeShadow(null, null, null, null, g); assert.equal(draw(g), shadow); m.onAfterShadow(null, null, null, null, g); }
-        const cam = new PerspectiveCamera(40, 1), look = (z) => { a.root.updateMatrixWorld(true); cam.position.z = z; cam.updateMatrixWorld(); m.onBeforeRender(null, null, cam); a.animate(1 / 60); };
-        look(2); const near = m.geometry; assert.equal(draw(near), base + (await read(i ? 'Head3' : 'Head1')).tris);
-        look(12); assert.equal(m.geometry, g); look(2); assert.equal(m.geometry, near);
-        const attr = [near.index, ...Object.values(near.attributes)], snap = attr.map((v) => [v.array, v.version, v.array.slice()]);
-        for (const face of Object.keys(EXPRESSIONS)) { run(a, { face }); assert.ok(m.skeleton.bones.every((o) => o.matrixWorld.elements.every(Number.isFinite))); }
-        run(a, { face: 'idle' }); assert.ok(m.skeleton.bones[B.eyes].scale.z > 0); run(a, { stun: true }); assert.ok(m.skeleton.bones[B.eyes].scale.z < 0);
-        [near.index, ...Object.values(near.attributes)].forEach((v, j) => { assert.equal(v.array, snap[j][0]); assert.equal(v.version, snap[j][1]); assert.deepEqual(v.array, snap[j][2]); });
-      }
-      for (const q of [0, 1]) assert.ok(dataOf(key, q).si.every((x) => x < 20));
+  assert.ok(cast.on);
+  for (const [kind, key] of [['runner', 'rabbit'], ['muscle', 'bear'], ['smith', 'raccoon']]) {
+    const read = async (id) => (await import('../src/art/gpt/' + key + id + '.js')).default;
+    const body = (d) => d.tris - d.parts.find((p) => p.n === 'head').tris;
+    const shadow = body(await read('CastShadow')) + (await read('HeadShadow')).tris;
+    assert.ok(shadow <= 280, kind + ' 投影 ' + shadow);
+    for (const [i, lod] of [.5, .74, 1].entries()) {
+      const a = setup(kind, lod), m = a.mesh, g = m.geometry, base = body(await read('Cast' + i));
+      assert.equal(draw(g), base + (await read('Head' + i)).tris);
+      if (i) { m.onBeforeShadow(null, null, null, null, g); assert.equal(draw(g), shadow); m.onAfterShadow(null, null, null, null, g); }
+      const cam = new PerspectiveCamera(40, 1), look = (z) => { a.root.updateMatrixWorld(true); cam.position.z = z; cam.updateMatrixWorld(); m.onBeforeRender(null, null, cam); a.animate(1 / 60); };
+      look(2); const near = m.geometry; assert.equal(draw(near), base + (await read(i ? 'Head3' : 'Head1')).tris);
+      look(12); assert.equal(m.geometry, g); look(2); assert.equal(m.geometry, near);
+      const attr = [near.index, ...Object.values(near.attributes)], snap = attr.map((v) => [v.array, v.version, v.array.slice()]);
+      for (const face of Object.keys(EXPRESSIONS)) { run(a, { face }); assert.ok(m.skeleton.bones.every((o) => o.matrixWorld.elements.every(Number.isFinite))); }
+      run(a, { face: 'idle' }); assert.ok(m.skeleton.bones[B.eyes].scale.z > 0); run(a, { stun: true }); assert.ok(m.skeleton.bones[B.eyes].scale.z < 0);
+      [near.index, ...Object.values(near.attributes)].forEach((v, j) => { assert.equal(v.array, snap[j][0]); assert.equal(v.version, snap[j][1]); assert.deepEqual(v.array, snap[j][2]); });
     }
-  } finally { cast.crew = old; }
+    for (const q of [0, 1]) assert.ok(dataOf(key, q).si.every((x) => x < 20));
+  }
+});
+
+const glasses = ['hacker', 'driver', 'swat'];
+test('镜片跟头换档，低档实色，老街和车窗不丢眼睛，倒影和投影只切范围', async () => {
+  const { bust } = await import('../src/art/kitCrew.js');
+  for (const kind of glasses) {
+    const read = async (id) => (await import('../src/art/gpt/' + kind + id + '.js')).default;
+    const body = (d) => d.tris - d.parts.find((p) => p.n === 'head').tris, shadow = body(await read('CastShadow')) + (await read('HeadShadow')).tris;
+    assert.ok(shadow <= 280);
+    for (const [i, lod] of [.55, .74, 1].entries()) {
+      const a = setup(kind, lod), m = a.mesh, far = m.geometry, low = a.lens?.geometry, b = m.skeleton.bones, base = body(await read('Cast' + i)), p = FACE[kind];
+      assert.equal(!!a.lens, !!i); assert.equal(bust(kind).children.some(o => o.material.transparent), !!i);
+      if (i) { assert.equal(a.lens.parent, b[p.screen ? B.head : B.ear]); assert.equal(a.lens.material.opacity, p.opacity); assert.ok(!a.lens.castShadow); }
+      for (const close of [false, true]) {
+        if (close) a.closeUp();
+        const g = m.geometry, d = await read('Head' + (close ? i ? 3 : 1 : i)), lens = d.parts.find(x => x.n === 'lens').tris;
+        assert.equal(draw(g), base + d.tris - (i || p.screen ? lens : 0));
+        if (i) {
+          assert.equal(draw(a.lens.geometry), lens);
+          m.onBeforeShadow(null, null, null, null, g); assert.equal(draw(g), shadow); m.onAfterShadow(null, null, null, null, g);
+          if (i === 2 || close) {
+            const cam = new PerspectiveCamera(), n = draw(g); cam.userData.cullKey = 'reflect';
+            m.onBeforeRender(null, null, cam, g); assert.ok(draw(g) > base && draw(g) < n);
+            m.onAfterRender(null, null, cam, g); assert.equal(draw(g), n); assert.equal(g.drawRange.start, 0);
+          }
+        }
+        const buffers = [g, a.lens?.geometry].filter(Boolean).flatMap(v => [v.index, ...Object.values(v.attributes)]), snapshot = buffers.map(v => [v.array, v.version, v.array.slice()]);
+        for (const face of Object.keys(p.poses)) { run(a, { face }); assert.ok(b.every(o => o.matrixWorld.elements.every(Number.isFinite))); }
+        buffers.forEach((v, j) => { assert.equal(v.array, snapshot[j][0]); assert.equal(v.version, snapshot[j][1]); assert.deepEqual(v.array, snapshot[j][2]); });
+      }
+      const cam = new PerspectiveCamera(40, 1); cam.position.z = 15; cam.updateMatrixWorld(); m.onBeforeRender(null, null, cam, m.geometry); a.animate(1 / 60);
+      assert.equal(m.geometry, far); assert.equal(a.lens?.geometry, low);
+    }
+    for (const q of [0, 1]) assert.ok(dataOf(kind, q).si.every(x => x < 20));
+  }
+});
+test('特警八种执勤表情，黑客露眼，车神推镜', () => {
+  const face = (st) => { const a = setup('swat'); run(a, st); return [B.ear, B.eyes, B.jaw, B.upper, B.lower, B.lipL, B.lipR, B.browL, B.browR].flatMap(i => a.mesh.skeleton.bones[i].matrix.elements); };
+  const seen = new Set();
+  for (const [duty, elapsed, name] of [['idle', 0, 'idle'], ['patrol', 1, 'scan'], ['windup', 0, 'wide'], ['alert', 0, 'scream'], ['stun', .1, 'splat'], ['stun', 1, 'dizzy'], ['enter', 0, 'grin'], ['lunge', 0, 'roar']]) {
+    const v = face({ duty, elapsed, stun: duty === 'stun' }); assert.deepEqual(v, face({ face: name })); seen.add(v.join());
+  }
+  assert.equal(seen.size, 8);
+  for (const [kind, action] of [['hacker', 'listen'], ['driver', 'wave']]) {
+    const a = setup(kind), anchor = a.lens.parent.position, [y, z] = FACE[kind].slide;
+    run(a, { action }); assert.ok(Math.abs(anchor.y - BONES[B.ear][3] - y) < .001 && Math.abs(anchor.z - z) < .001);
+  }
+});
+test('黑幕每种角色只预热一份，旧版整套回退', async () => {
+  const roles = ['runner', 'muscle', 'smith', ...glasses], group = new Mesh(), warmed = [];
+  for (const kind of [...roles, ...roles]) {
+    const a = setup(kind), p = a.mesh.userData.prime, start = p[1];
+    p[1] = () => { warmed.push(kind); return start(); }; group.add(a.root);
+  }
+  await primeFaces(group, async () => {}); assert.deepEqual(warmed, roles);
+  try {
+    cast.on = false;
+    for (const kind of [...roles, 'guard', 'player']) { const a = setup(kind); assert.ok(!a.lens && !a.mesh.userData.prime && !a.mesh.geometry.userData.cap); }
+  } finally { cast.on = true; }
+});
+test('副驾驶认得伙计名，浣熊坐下时礼帽不顶车顶', async () => {
+  const { createVan } = await import('../src/art/van.js'), { RoofSheet, vanSurf } = await import('../src/art/vanBody.js'), { Vector3 } = await import('three');
+  const { SUIT_HEIGHT } = await import('../src/data/tune/suit.js'), { KINDS } = await import('../src/art/characterKit.js');
+  toyTier.lod = 1;
+  const van = createVan(), roof = new RoofSheet(vanSurf(-2.5)), v = new Vector3(), at = new Vector3();
+  for (const [id, kind] of [['rabbit', 'runner'], ['bear', 'muscle'], ['raccoon', 'smith'], ...glasses.map(k => [k, k])]) {
+    van.seat(id); const riders = []; van.body.traverse(o => { if (o.isSkinnedMesh) riders.push(o); });
+    assert.deepEqual(riders.map(o => o.userData.prime?.[0]), [kind]);
+    if (kind !== 'smith') continue;
+    const m = riders[0], g = m.geometry, points = new Set(g.index.array.subarray(0, g.drawRange.count));
+    for (let t = 0; t <= 60; t++) {
+      if (t) van.animate(1 / 60);
+      if (t % 12) continue;
+      van.root.updateMatrixWorld(true); const local = van.body.matrixWorld.clone().invert().multiply(m.matrixWorld);
+      assert.ok(m.parent.scale.y * SUIT_HEIGHT[kind] / KINDS[kind].scale >= .76);
+      for (const i of points) {
+        m.applyBoneTransform(i, v.fromBufferAttribute(g.attributes.position, i)).applyMatrix4(local);
+        if (v.y > 1.7) assert.ok(v.y < roof.at(v.x, v.z, at).y);
+      }
+    }
+  }
+  van.seat(null);
+});
+test('探窗和扔东西时，手、耳朵和帽顶都能过侧窗上沿', async () => {
+  const { default: United } = await import('../src/escape/mods/road/united.js'), { default: Driver } = await import('../src/escape/mods/road/driver.js');
+  const { Group, Vector3 } = await import('three'), { vanSurf } = await import('../src/art/vanBody.js'), frame = vanSurf(-2.5), v = new Vector3();
+  // 侧窗上沿前低后高，取靠前的 1.93 米。只看穿过门板那一小段，伸出车外的可以更高。
+  const x = frame.at(frame.uz(1.4), 1.93, new Vector3()).x; toyTier.lod = 1;
+  for (const id of ['rabbit', 'bear', 'raccoon', ...glasses]) {
+    const E = { t: 0, run: { kit: { crew: [{ id }] } }, van: { model: { body: new Group() } }, dyn: { def: nop } };
+    const driver = id === 'driver', mod = driver ? new Driver(E) : new United(E); mod.build();
+    const seat = driver ? mod : mod.seats[0], m = seat.m, p = m.geometry.attributes.position;
+    assert.equal(m.children.length, +glasses.includes(id));
+    for (const swing of [0, .25, .5]) for (const t of [0, 1, 2]) {
+      E.t = t;
+      if (driver) { mod.up = swing; mod._sit(0); } else { seat.sw = swing; seat.up = 1; mod._sit(seat, 0); }
+      m.updateWorldMatrix(true, false);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+        if (Math.abs(Math.abs(v.x) - Math.abs(x)) < .02) assert.ok(v.y < 1.93, id + ' ' + v.y);
+      }
+    }
+  }
 });

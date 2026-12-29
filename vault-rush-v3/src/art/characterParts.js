@@ -146,13 +146,18 @@ const built = new Map(), KEEP = 24;
 export const LOD = [{ e: 0.01, k: 0.46, lite: 2 }, { e: 0.0058, k: 0.6, lite: 1 }, { e: 0.0025, k: 1, lite: 0 }], SHADE = { e: 0.016, k: 0.34, lite: 3 };
 /** 保安只有肤色、发色两处随机：按长相而不是按种子缓存 */
 const looks = (seed) => { const r = makeRng(seed * 7919 + 13), n = [0, 1, 2]; return r.pick(n) + '' + r.pick(n); };
+export const characterLOD = (lod) => lod === 1 ? 2 : lod > 0.6 ? 1 : 0;
 /** 同款角色只建一次模，再来就复制一份顶点数据（几十毫秒 → 不到一毫秒） */
 export function buildCharacter(kind, color, seed = 0, near = false, street = false, lod = toyTier.lod) {
-  if (kind === 'civ') kind = CAST[color] || kind; const key = MAKE[kind] ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), id = [lod, sculpted, near, street, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
+  if (kind === 'civ' && CAST[color]) { kind = CAST[color]; street = true; }
+  const key = MAKE[kind] ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), id = [lod, sculpted, near, street, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
   if (!g) {
     const k = new Kit({ ao: 0.22 }), run = (d) => { Object.assign(detail, d); try { MAKE[key](k, color, makeRng(seed * 7919 + 13)); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } }; k.si = []; k.sw = [];
-    const q = lod === 1 ? 2 : lod > 0.6 ? 1 : 0, make = (i) => !sculpted ? run(LOD[i] || SHADE) : key === 'guard' ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : buildSuit(k, key, i, CAST[color] === key ? null : color, near, street);
-    make(q); const n = k.idx.length; if (q) make(3); g = k.geometry(); if (sculpted) g.userData.cap = true; if (q) { g.setDrawRange(0, n); g.userData.shade = [n, k.idx.length - n]; } // 低档没有投影，省下替身
+    const q = characterLOD(lod), make = (i) => !sculpted ? run(LOD[i] || SHADE) : key === 'guard' ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : buildSuit(k, key, i, CAST[color] === key ? null : color, near, street);
+    const mirror = make(q), n = k.idx.length; if (q) make(3); // 低档没有投影，省下替身
+    const end = k.idx.length; mirror?.(); g = k.geometry(); if (sculpted) g.userData.cap = true;
+    if (q) { g.setDrawRange(0, n); g.userData.shade = [n, end - n]; }
+    if (mirror) g.userData.mirror = [end, k.idx.length - end];
     built.set(id, g); if (built.size > KEEP) built.delete(built.keys().next().value); }
   return g.clone();
 }

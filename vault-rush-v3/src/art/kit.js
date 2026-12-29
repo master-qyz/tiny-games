@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toyMat } from './materials.js';
 import { KIND } from './toyShader.js';
+import { SHELL_ROUGH } from '../data/tune/face.js';
 
 /**
  * 表面：[粗糙度, 金属度, 自发光 | 负数 = 类别（见 toyShader.js 的 KIND）]
@@ -12,7 +13,7 @@ import { KIND } from './toyShader.js';
  * leather 皮革 / rubber 橡胶 / wood 木头（纹路自动沿零件最长边） / polished 上过漆的木头 / brass gold chrome metal brushed 金属 / gem 切面宝石（几何体要用平直法线）
  */
 export const SURF = {
-  matte: [0.86, 0, 0], satin: [0.58, 0, 0], gloss: [0.3, 0, 0], paint: [0.22, 0, 0], rubber: [0.82, 0, -KIND.rubber], cloth: [1, 0, -KIND.cloth],
+  smooth: [SHELL_ROUGH, 0, -KIND.smooth], matte: [0.86, 0, 0], satin: [0.58, 0, 0], gloss: [0.3, 0, 0], paint: [0.22, 0, 0], rubber: [0.82, 0, -KIND.rubber], cloth: [1, 0, -KIND.cloth],
   fabric: [0.92, 0, -KIND.cloth], knit: [1, 0, -KIND.fur], fur: [0.95, 0, -KIND.fur], velvet: [0.96, 0, -KIND.velvet], vinyl: [0.46, 0, -KIND.vinyl], leather: [0.5, 0, -KIND.leather],
   wood: [0.68, 0, -KIND.woodX], polished: [0.33, 0, -KIND.woodX], gem: [0.05, 0, -KIND.gem],
   metal: [0.36, 1, 0], brushed: [0.5, 1, 0], chrome: [0.12, 1, 0], gold: [0.23, 1, 0], brass: [0.34, 1, 0], glassy: [0.06, 0, 0],

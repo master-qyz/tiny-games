@@ -38,7 +38,7 @@ export const LOOKS = {
   bean:   { scale: .62, bulk: .95, head: 1.16, belly: .05, skin: SKIN[0], top: { c: '#4aa0c8', short: true, collar: W }, legs: { c: '#c8854a', shorts: 'bare', boots: true, shoe: '#ffc81f' }, hair: { k: 'mop', c: '#4a2c1c' }, hat: [['boxears', '#d0a068']], wear: [['tapes']], face: { eye: .052, rosy: '#ff8a70' }, up: { hat: [['boxears', '#ffc83a', { gold: true }]] } },
 };
 /** 现成角色：[art/characterParts.js 里的种类, 颜色]。街上不背装备 */
-const STOCK = { rabbit: ['runner'], bear: ['muscle'], raccoon: ['smith'], hacker: ['hacker', '#5fae6b'], driver: ['driver', '#c98b4a'], player: ['player'] };
+const STOCK = { swat: ['swat'], rabbit: ['runner'], bear: ['muscle'], raccoon: ['smith'], hacker: ['hacker', '#5fae6b'], driver: ['driver', '#c98b4a'], player: ['player'] };
 /** 公用街坊：八种体型。每个颜色都给几样，按种子挑，肤色轮着来 */
 export const PUBLIC = {
   uncle:   { scale: .98, bulk: 1.06, belly: .08, top: { c: ['#f6f2e4', '#d8e4e0', '#e8d8b0'], sleeve: null, collar: null }, legs: { c: ['#5a5a68', '#6a5240', '#3f5a68'], shorts: 'bare', shoe: '#6a4a34' }, hair: { k: ['ring', 'short', 'bald'], c: [GREY, '#6a6064', '#3a2c28'] } },

@@ -12,8 +12,8 @@ export * from './tune/story.js';    // STORY BIG FINALE HOME LAMP WAR ROADLEN TI
 export * from './tune/input.js';    // LOOK PAD
 export * from './tune/toss.js';     // TOSS
 export * from './tune/models.js';   // PAPER_FIT PROP_FIT
-export * from './tune/face.js';     // FACE EXPRESSIONS CREST
+export * from './tune/face.js';     // FACE EXPRESSIONS CREST SHELL_ROUGH
 export * from './tune/van.js';      // VAN_FIT ROUND
 export * from './tune/quality.js';  // QUALITY TOUCH PACE
 export * from './tune/gags.js';     // GAG
-export * from './tune/suit.js';     // SLEEVE SUIT_POSE SHIELD_SWAY SUIT_HEIGHT TROUSERS
+export * from './tune/suit.js';     // SLEEVE SUIT_POSE VAN_WINDOW SHIELD_SWAY SUIT_HEIGHT TROUSERS

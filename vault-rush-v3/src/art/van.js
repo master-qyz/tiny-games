@@ -4,6 +4,7 @@ import { F, vanWells, suspend, radius } from './wheelFit.js';
 import * as THREE from 'three';
 import { Kit, box, cachedGeo, horn, withDetail } from './kit.js';
 import { toyMat, glassMat, cashMat, goldMat, textTex, fitText } from './materials.js';
+import { CREW_KIND, suitFace } from './characterCast.js';
 import { createCharacter } from './characters.js';
 import { FONT, fontsFor } from '../core/fonts.js';
 import { cashGeo, goldGeo } from './loot.js';
@@ -88,7 +89,7 @@ function straps(pts, down, half) {
  * hoop = {y, r}：车厢口投篮框的中心高（离车身零点）和半宽半高，装货动画、投篮判定、预览线都读它，不许另写高度。
  * roofLoad(mesh|null)：把一件东西绑上车顶，两道橙色绑带，跟着车身弹；换改装以后仍在；再叫一次换掉旧的，null 解下来。东西归调用的人，这里只管绑带。
  *   东西的底放在自己的 y = 0。要量车身盒子的（撤离）先量再绑。
- * seat(kind|null)：副驾驶坐进一个伙计（createCharacter 的 kind），隔着风挡看得见；null 请下车。
+ * seat(kind|null)：副驾驶坐进一个伙计（伙计名或模型名），隔着风挡看得见；null 请下车。
  * setLabel(text)：车身两侧各一块名字牌（512×96），空字符串摘掉。
  * shell：'van' 面包车；'roadster' 小跑车转给 art/roadster.js（在 SHELLS 里登记）。造的时候定，不能中途换，两种壳返回的字段一样。
  * setLights({head, beam, shadow, ground})：大灯光晕 0~1、光锥 0~1（缺省跟着 scene.userData.night 走）、车底阴影开关、车身离地高度（影子留在地上）
@@ -169,7 +170,16 @@ function buildVan({ level = 0, split = false, simpleShadow = false } = {}) {
     bed.position.set(0, Q.top + rack + up, -0.4); belt = mesh(straps(pts, rack + up, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
   }
   van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
-  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; } if (kind) { mate = createCharacter({ kind }); mate.root.position.set(-0.42, 0.72, 1.16); mate.animate(0.1, { sit: true }); mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root); } return van; };
+  van.seat = (kind) => {
+    if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; }
+    if (kind) {
+      mate = createCharacter({ kind: CREW_KIND[kind] || kind }); mate.root.position.set(-0.42, 0.72, 1.16);
+      // 浣熊戴着高礼帽，第一帧就得坐到底，不能从站姿慢慢落下来。
+      mate.animate(0.1, { sit: true, rate: mate.kind === 'smith' && suitFace(mate.kind) ? Infinity : undefined });
+      mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root);
+    }
+    return van;
+  };
   function tagOn() {
     if (tag) { tag.removeFromParent(); tag.geometry.dispose(); tag = null; } if (!said) return;
     const x = Q.as >= 2 ? 1.16 : 1.02, z = 0.06; tag = mesh(mergeDecals([1, -1].map((s) => flatDecal(s * x, 0.86, z, s * Math.PI / 2, ...TAG, [0, 0, 1, 1]))), tagMat, false); shell.add(tag);
