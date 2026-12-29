@@ -64,7 +64,7 @@ export class Crew {
     if (this.wasHop < 0.05 && b.vy > 1) { this.bob.v -= b.vy * 0.55; this.nose.v += b.vy * 0.34; } if (this.wasHop > 0.05 && b.hop <= 0.02) { const v = clamp(-this.wasVy / 9, 0.15, 1); this.bob.v -= 8.5 * v; this.sink.v -= 3.4 * v; this.nose.v -= 1.6 * v; } this.wasHop = b.hop; this.wasVy = b.vy;
     spring(this.bob, b.hop > 0.2 ? -0.3 : 0, 13, 0.42, dt); spring(this.sink, 0, 12, 0.4, dt); const hx = this.hang.x, up = b.hop > 0.05;
     spring(this.nose, 0.05 * smooth(9, 18, b.speed) + b.surge * 0.13 + s.charge * 0.1 - Math.max(0, this.yank) * 0.46 - Math.min(0, this.yank) * 0.15 + (up ? clamp(b.vy * 0.05, -0.2, 0.3) : 0), 11, 0.42, dt);
-    const heel = -hx * 0.585; st.float({ x: b.x, z: b.z, yaw: b.yaw + b.spin, speed: b.speed, roll: 0, steer: clamp(hx, -1, 1) }, dt, { throttle: 0.6 + 0.4 * b.surge, sail: 0, heel });
+    const heel = -hx * 0.585; st.float({ x: b.x, z: b.z, yaw: b.yaw + b.spin, speed: b.speed, roll: 0, steer: clamp(hx, -1, 1) }, dt, { throttle: 0.6 + 0.4 * b.surge, sail: 0, heel }); st.ride.wet = 0; /* 船头扎进浪里就溅一镜头水珠，是给慢船写的：这儿每压一道长浪就糊一脸，水珠只留给鲸鲨砸水那一下 */
     const p = st.pose, k = clamp(Math.abs(hx)); p.roll = (p.roll - heel) * (up ? 0.3 : 1 - 0.6 * k) + heel - Math.sign(b.spin) * this.spin * 0.3; p.pitch = p.pitch * (1 - 0.4 * k) + this.nose.x; p.y += b.hop + this.sink.x - 0.06 * s.charge; p.y += this.dry(dt, p.y);
     guardHull(this.m4.compose(_a.set(p.x, p.y, p.z), this.q0.setFromEuler(E.set(p.pitch, p.yaw, p.roll)), this.one)); this.water.frame(s, f, hx, this.spin); this.mast.update(st.boat.object, pull || ph === 'air' || ph === 'lost' || (ph === 'caught' && !!s.air?.over), dt);
   }

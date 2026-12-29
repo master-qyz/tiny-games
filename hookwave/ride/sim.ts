@@ -59,10 +59,11 @@ export class Ride {
     this.ev = []; const s = this.s;
     if (this.slowT > 0) { this.slowT -= rdt; s.slow = damp(s.slow, this.slowTo, 30, rdt); } else s.slow = damp(s.slow, this.airSlow(), this.snap, rdt); // 只是顿一下的，立刻弹回来，不拖成慢放
     const dt = Math.min(rdt, 0.1) * s.slow, n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), hold = input.hold;
-    this.released = this.wasHold && !hold && !input.cancel; this.tapped = hold && !this.wasHold; if (this.released) this.relT = s.t; if (input.cancel) { s.charge = 0; this.meter = 'up'; this.relT = -9; } if (hold && !this.wasHold && (s.phase === 'cruise' || (s.phase === 'caught' && s.pt > 0.8))) this.eager = true; this.look(dt);
+    this.released = this.wasHold && !hold && !input.cancel; this.tapped = hold && !this.wasHold; if (this.released) this.relT = s.t; if (input.cancel) { s.charge = 0; this.meter = 'up'; this.relT = -9; } if (hold && !this.wasHold) { this.tapGap = s.t - this.tapT; this.tapT = s.t; } if (hold && !this.wasHold && (s.phase === 'cruise' || (s.phase === 'caught' && s.pt > 0.8))) this.eager = true; this.look(dt);
     for (let i = 0; i < n; i++) { this.step(dt / n, clamp(input.steer, -1, 1), hold); this.released = this.tapped = false; }
     this.wasHold = hold; this.wants(); return dt;
   }
+  /** 上一回按下大键是什么时候、离再上一回隔了多久 */ private tapT = -9; private tapGap = 9;
   /** 大键按下过、饵还没甩出去：按早了也算数 */ private eager = false; /** 刚按过大键，还算在拉：一下一下点的人也拉得动 */ private grip = 0; /** 点着拉没有按住拉有劲（头两条不计较） */ private force = 1;
   private coin() { return this.rng.chance(0.5) ? 1 : -1; }
   private emit(e: RideEvent) { this.ev.push(e); }
@@ -130,12 +131,13 @@ export class Ride {
     const q0 = this.aim, near = q0 && b.lean ? smooth(0.3, 0.1, Math.abs(wrapPi(toward(b.x, b.z, q0.x, q0.z) - this.course))) : 0; // 船头快对准鱼影时自己收住：推久一点也不会转过头，箭头就不用反过来
     const free = s.calm > 0; this.course = wrapPi(this.course - b.lean * (free ? 0.26 : 0.7) * (1 - 0.6 * near) * dt); // 静海里随便推着玩：船横着滑过去压浪尖，画面几乎不跟着转，不然左一下右一下会晕
     if (Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(this.shy * 2, -0.9, 0.9) * dt); // 不碰方向时自己绕开岸
+    { const q = smooth(0.76, 0.86, Math.hypot(b.x, b.z) / this.w.radius); if (q > 0 && Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(wrapPi(toward(b.x, b.z, 0, 0) - this.course), -0.5, 0.5) * q * dt); } // 被鱼拖到大海边上了：自己慢慢往回拧。贴着边漂，船前头就刷不出鱼影，永远没鱼钓
     b.surge = damp(b.surge, 0, 2.5, dt); s.line.heat = Math.max(0, s.line.heat - dt); s.line.tension = damp(s.line.tension, 0, 6, dt);
     this.drive(dt, this.course, free ? 0.72 : 0.3, G.cruise, 2.6); { const top = free ? 0.3 : 0.7; this.turnV = damp(this.turnV, clamp(wrapPi(this.course - s.ref) * (free ? 1 : 1.8), -top, top), 5, dt); s.ref = wrapPi(s.ref + this.turnV * dt); }
     this.school(dt);
     if (s.phase === 'cruise' && s.calm > 0) { c.k = 0; c.lock = -1; if (this.lull(dt)) return; }
     // 按着不放也算甩，照顾一直按着的人；刚静过海就要等到了鱼影跟前才算，免得歇着歇着自己甩出去
-    if (s.phase === 'cruise') { c.k = 0; this.mark(); if ((this.eager && s.pt > 0.1) || (hold && s.pt > 0.5 && (!this.rested || c.lock >= 0))) this.throwBait(); return; }
+    if (s.phase === 'cruise') { c.k = 0; this.mark(); if ((this.eager && s.pt > 0.1) || (hold && s.pt > 0.5 && (!this.rested || c.lock >= 0 || s.pt > s.calm0 + 4))) this.throwBait(); return; } // 静完四秒还没碰上鱼影，按着就照旧甩到船前头，引一条过来
     // 饵在飞。锁住的鱼影会动，落点跟着它；空海面上甩的，落下去就有一条冲过来咬
     const q = s.shades[c.lock]; if (!q) { this.to('cruise'); return; } const land = c.fly < 1; if (!this.lure) { c.x = q.x; c.z = q.z; } c.fly = Math.min(1, c.fly + dt / 0.5);
     if (this.lure) { const dx = c.x - q.x, dz = c.z - q.z, d = Math.hypot(dx, dz), v = Math.min(d, 15 * dt); if (d > 1e-3) { q.x += (dx / d) * v; q.z += (dz / d) * v; q.yaw = toward(q.x, q.z, c.x, c.z); } }
@@ -145,7 +147,7 @@ export class Ride {
   // ───── 静海 ─────
   /** 打完一阵，海静下来：鱼影沉下去，提示全收，迎面推来一道道长浪，左手随便推着玩。新按一下大键就结束，当场甩竿。返回真表示还静着 */
   private lull(dt: number): boolean {
-    const s = this.s; s.calm = Math.max(0, s.calm - dt); if (this.eager) { if (s.pt > 0.7) { s.calm = 0; return false; } this.eager = false; }
+    const s = this.s; s.calm = Math.max(0, s.calm - dt); if (this.eager) { if (s.calm0 - s.calm < 3 && this.tapGap < 1) this.eager = false; /* 拉鱼时一下一下点惯了的，接着点的那几下不算「想跳过」 */ else if (s.pt > 0.7) { s.calm = 0; return false; } } // 头半秒里按的先记着，不丢
     this.rollT -= dt; if (this.rollT <= 0 && s.calm > 3.8) { this.rollT = this.swellUp() ? G.roll.every : 0.6; } return s.calm > 0;
   }
   private calmDown() { const s = this.s; this.busy = 0; this.rested = true; this.eager = false; this.rollT = 0.9; s.calm = s.calm0 = this.calms++ ? G.calm : G.calm0; this.spawnT = 0; this.emit({ k: 'calm' }); }
@@ -206,7 +208,7 @@ export class Ride {
     if (s.shades.reduce((n, q) => n + (q.away ? 0 : 1), 0) < 3 && this.spawnT <= 0 && s.calm < 3.5) {
       for (let n = 0; n < 10; n++) {
         const first = this.made === 0, wide = 0.55 + n * 0.12, a = this.course + (first && n < 3 ? 0.12 - n * 0.2 : this.rng.range(-wide, wide)), d = first ? 50 - n * 2 : this.rng.range(50, 72) * (n < 6 ? 1 : 0.7), x = b.x + fx(a) * d, z = b.z + fz(a) * d;
-        if (w.depth(x, z) < 2.8 || w.collide(x, z, 4) || Math.hypot(x, z) > w.radius * 0.88 || s.shades.some((q) => Math.hypot(q.x - x, q.z - z) < 16) || this.path(b.x, b.z, x, z, 1.5)) continue;
+        if (w.depth(x, z) < 2.8 || w.collide(x, z, 4) || Math.hypot(x, z) > w.radius * 0.9 || s.shades.some((q) => Math.hypot(q.x - x, q.z - z) < 16) || this.path(b.x, b.z, x, z, 1.5)) continue;
         const id = this.pick(); s.shades.push({ id, x, z, yaw: this.rng.range(-3, 3), r: SHADE[id], k: 0 }); break;
       }
       this.spawnT = 0.7;

@@ -60,15 +60,15 @@ export class RideView {
   private take(id: FishId, fine = id !== 'sardine'): Doll { let d = this.pool.find((x) => x.id === id && x.fine === fine && !x.busy); d ??= this.make(id, true, fine); d.busy = true; d.up = false; d.t = 0; d.m.live = false; d.m.p.set(0, 0, 0); d.m.r.identity(); d.m.s = 0; d.v.object.visible = true; for (const k of ['shadow', 'glow', 'gold'] as const) d.v.setFx(k, 0); this.tint(d, EDGE, 0, 1, 1); return d; }
   private free(d: Doll | null) { if (d) { d.busy = false; d.m.live = false; d.v.object.visible = false; } }
   /** 收场：不许凭空没了。sink 往下一沉；box 从手里落进船舱。沉没了、落稳了才真的收走 */
-  private leaving: { d: Doll; t: number; box: boolean; /** 被一口吞了：吸进大鱼嘴里 */ eat: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; L: number; q: THREE.Quaternion; from: THREE.Vector3; wet: boolean }[] = [];
-  private leave(d: Doll | null, box = false, eat = false) { if (!d) return; const m = d.m, b = this.st.pose, s = this.boatV; if (!m.live) { this.free(d); return; } this.leaving.push({ d, t: 0, box, eat, x: b.x + m.at.x, y: b.y + m.at.y, z: b.z + m.at.z, vx: s.x + m.v.x, vy: m.v.y, vz: s.z + m.v.z, L: m.L, q: m.q.clone(), from: m.at.clone(), wet: m.at.y + b.y < this.st.seaAt(b.x + m.at.x, b.z + m.at.z) }); }
+  private leaving: { d: Doll; t: number; box: boolean; /** 被一口吞了：吸进大鱼嘴里 */ eat: boolean; /** 不是能钓的鱼，不描边 */ plain: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; L: number; q: THREE.Quaternion; from: THREE.Vector3; wet: boolean }[] = [];
+  private leave(d: Doll | null, box = false, eat = false) { if (!d) return; const m = d.m, b = this.st.pose, s = this.boatV; if (!m.live) { this.free(d); return; } this.leaving.push({ d, t: 0, box, eat, plain: this.buddies.includes(d), x: b.x + m.at.x, y: b.y + m.at.y, z: b.z + m.at.z, vx: s.x + m.v.x, vy: m.v.y, vz: s.z + m.v.z, L: m.L, q: m.q.clone(), from: m.at.clone(), wet: m.at.y + b.y < this.st.seaAt(b.x + m.at.x, b.z + m.at.z) }); }
   private depart(f: FrameInfo) {
     const b = this.st.pose, L = this.leaving; for (let i = L.length - 1; i >= 0; i--) {
       const g = L[i]!, d = g.d; g.t += f.dt; let done = false;
       if (g.eat) { const k = clamp((g.t += this.dr - f.dt) / 0.2), e = k * k, m = this.mouth; this.put(d, lerp(b.x + g.from.x, m.x, e), lerp(b.y + g.from.y, m.y, e), lerp(b.z + g.from.z, m.z, e), 0, 0, 0, g.L * (1 - 0.9 * e), 1, g.q); done = k >= 1; }
       else if (g.box) { const k = clamp(g.t / 0.42), e = k * k * (3 - 2 * k), c = Math.cos(b.yaw), s = Math.sin(b.yaw), z = 0.55; this.put(d, b.x + lerp(g.from.x, z * s, e), b.y + lerp(g.from.y, 0.45, e) + 1.1 * k * (1 - k), b.z + lerp(g.from.z, z * c, e), 0, 0, 0, g.L * (1 - 0.88 * e * e), 1, g.q); done = k >= 1; }
       else { const h = this.st.seaAt(g.x, g.z), wet = g.y < h, k = Math.exp(-(wet ? 3 : 0.3) * f.dt); g.vx *= k; g.vz *= k; g.vy = wet ? damp(g.vy, -1.6 - 0.9 * g.L, 5, f.dt) : g.vy - 14 * f.dt; g.x += g.vx * f.dt; g.y += g.vy * f.dt; g.z += g.vz * f.dt; this.put(d, g.x, g.y, g.z, 0, 0, 0, g.L, 1, g.q); done = g.y < h - 0.4 - 0.55 * g.L || g.t > 3; }
-      if (!g.box && !g.eat && !g.wet && g.y < this.st.seaAt(g.x, g.z)) { g.wet = true; if (g.vy < -2) this.spray.hit(g.x, g.z, clamp(g.L * 0.4, 0.4, 3), { quiet: true, n: 8 }); } d.v.update(f, { speed: 4, turn: 0, jaw: 0.3, anim: g.box ? 'shake' : 'dash' }); d.skin.show(!done && (g.box || g.eat || g.y > this.st.seaAt(g.x, g.z) - 0.3 * g.L)); if (done) { L.splice(i, 1); this.free(d); }
+      if (!g.box && !g.eat && !g.wet && g.y < this.st.seaAt(g.x, g.z)) { g.wet = true; if (g.vy < -2) this.spray.hit(g.x, g.z, clamp(g.L * 0.4, 0.4, 3), { quiet: true, n: 8 }); } d.v.update(f, { speed: 4, turn: 0, jaw: 0.3, anim: g.box ? 'shake' : 'dash' }); d.skin.show(!done && !g.plain && (g.box || g.eat || g.y > this.st.seaAt(g.x, g.z) - 0.3 * g.L)); if (done) { L.splice(i, 1); this.free(d); }
     }
   }
   /** 船速（世界系）、这一帧世界走了多久、真实走了多久 */ private boatV = new THREE.Vector3(); private dw = 0; private dr = 0;
@@ -294,13 +294,14 @@ export class RideView {
     });
   }
   /** 海豚：静下来以后贴着两舷陪你跳一阵，要开打了就扎下去走掉 */
-  private buddies: Doll[] = []; private podT = -1;
+  private buddies: Doll[] = []; private podT = -1; private podYaw = 0; private podX = [0, 0, 0];
   private pod(s: RideState, f: FrameInfo) {
     const on = s.calm > 2 && s.calm0 - s.calm > 2; if (!on) { if (this.podT >= 0) for (const d of this.buddies) if (d.busy) { this.leave(d); d.busy = false; } this.podT = -1; return; } if (!this.buddies.length || !this.st) return;
     if (this.podT < 0) { this.podT = 0; for (const d of this.buddies) { this.leaving = this.leaving.filter((g) => g.d !== d); d.busy = true; d.up = false; d.m.live = false; d.v.object.visible = true; } } this.podT += f.dt; const st = this.st, b = s.boat, fx = -Math.sin(s.ref), fz = -Math.cos(s.ref), rx = Math.cos(s.ref), rz = -Math.sin(s.ref);
-    this.buddies.forEach((d, i) => {
-      const T = 1.75 + i * 0.13, u = ((this.podT + i * 0.62) / T) % 1, air = 0.56, k = u < air ? u / air : -1, e = smooth(0, 2.4, this.podT - i * 0.5), side = [-4.6, 5, -6.6][i]! + 0.5 * Math.sin(s.t * 0.7 + i), ahead = lerp(-15, [2.4, 0.6, -1.4][i]!, e) + 1.1 * Math.sin(s.t * 0.9 + i * 2), dn = k < 0 ? (u - air) / (1 - air) : 0, x = b.x + rx * side + fx * ahead, z = b.z + rz * side + fz * ahead, h = st.seaAt(x, z), y = h + (k >= 0 ? 4 * 1.5 * k * (1 - k) - 0.25 : -0.25 - 0.9 * Math.sin(Math.PI * dn)), pitch = k >= 0 ? (0.5 - k) * 1.9 : (dn - 0.5) * 1.9;
-      this.put(d, x, y, z, s.ref, pitch, 0.12 * Math.sin(s.t * 2 + i), d.len, 1, null, '伴'); d.v.update(f, { speed: 11, turn: 0, jaw: 0.1, anim: k >= 0 ? 'leap' : 'swim' }); this.tint(d, EDGE, 0, 1, 0.9); d.skin.show(false); /* 描边是能钓的鱼才有的 */ const up = k >= 0; if (up !== d.up) { d.up = up; if (this.podT > 0.6) { this.spray.hit(x, z, up ? 0.7 : 1, { quiet: true, n: up ? 6 : 10, vx: b.vx * 0.4, vz: b.vz * 0.4 }); st.ocean.foam(x, z, 1.1, 0.7); } }
+    { const go = Math.atan2(-b.vx, -b.vz); this.podYaw = this.podT < 0.05 ? go : dampAngle(this.podYaw, go, 3, f.dt); } const across = b.vx * rx + b.vz * rz; // 头朝着真正的去向；船横着滑时，它们各慢半拍才跟上来
+    this.buddies.forEach((d, i) => { const X = this.podX; X[i] = this.podT < 0.05 ? 0 : damp(X[i]!, -across * (0.28 + 0.1 * i), 3, f.dt);
+      const T = 1.75 + i * 0.13, u = ((this.podT + i * 0.62) / T) % 1, air = 0.56, k = u < air ? u / air : -1, e = smooth(0, 2.4, this.podT - i * 0.5), side = clamp([-4.6, 5, -6.6][i]! + X[i]! + 0.5 * Math.sin(s.t * 0.7 + i), i === 1 ? 3.4 : -10, i === 1 ? 10 : -3.4), ahead = lerp(-15, [2.4, 0.6, -1.4][i]!, e) + 1.1 * Math.sin(s.t * 0.9 + i * 2), dn = k < 0 ? (u - air) / (1 - air) : 0, x = b.x + rx * side + fx * ahead, z = b.z + rz * side + fz * ahead, h = st.seaAt(x, z), y = h + (k >= 0 ? 4 * 1.5 * k * (1 - k) - 0.25 : -0.25 - 0.9 * Math.sin(Math.PI * dn)), pitch = k >= 0 ? (0.5 - k) * 1.9 : (dn - 0.5) * 1.9;
+      this.put(d, x, y, z, this.podYaw, pitch, 0.12 * Math.sin(s.t * 2 + i), d.len, 1, null, '伴'); d.v.update(f, { speed: 11, turn: 0, jaw: 0.1, anim: k >= 0 ? 'leap' : 'swim' }); this.tint(d, EDGE, 0, 1, 0.9); d.skin.show(false); /* 描边是能钓的鱼才有的 */ const up = k >= 0; if (up !== d.up) { d.up = up; if (this.podT > 0.6) { this.spray.hit(x, z, up ? 0.7 : 1, { quiet: true, n: up ? 6 : 10, vx: b.vx * 0.4, vz: b.vz * 0.4 }); st.ocean.foam(x, z, 1.1, 0.7); } }
     });
   }
 
