@@ -2,18 +2,20 @@
 import { createBarricade, spikeStrip, ramp, cone, barrel } from '../art/vehicles.js';
 import { container } from '../art/city.js';
 import { crate } from '../art/props.js';
-import { once, tint } from '../art/retint.js';
+import { moved, once, tint } from '../art/retint.js';
 import * as SP from './setpieces.js';
 import { Body, OBS } from './hull.js';
 import { GOODS, Goods } from './goods.js';
 
 export const RAMP = { w: 4.4, h: 1.55, l: 7.6 };
 /** 换几处颜色再用（几何只做一次，存着）。规矩见 goods.js：坏东西一律红黄，好东西用自己牌子的颜色 */
-const paint = (o, L) => { o.traverse((m) => { if (m.isMesh) m.geometry = once('road_' + m.name, m.geometry, (g) => tint(g, L)); }); return o; };
+const paint = (o, L, fn) => { o.traverse((m) => { if (m.isMesh) m.geometry = once('road_' + m.name, m.geometry, (g) => (fn ? moved(tint(g, L), fn) : tint(g, L))); }); return o; };
 /** 路障本来是藏青条、蓝灯，远看跟氮气牌子一个颜色：换成红条、橙灯 */
 const redBarricade = () => paint(createBarricade(), [['#24508f', '#d8361c', 'gloss'], ['#1f5cff', '#ff8a14', 'warm', 0.995]]);
 /** 坡道上的黄箭头、黄边跟着牌子换成发亮的紫色 */
 const goodRamp = () => paint(ramp(RAMP), [['#ffc23a', GOODS.ramp.color, 'lit']]);
+/** 钉刺带本来是黑底米白细条，三十米外就融进路面，只剩黄牌在说有它：换成发亮的红底黄条，钉子高一截，前后铺到和碰撞一样宽（1.3 米）。算不算轧上照旧，看 spawn 里写死的半长 */
+const loudSpikes = () => paint(spikeStrip(6), [['#241a1a', '#e8301c', 'lit'], ['#fbecc9', '#ffc23a', 'lit'], ['#ffc23a', '#ffc23a', 'lit'], ['#e4eaea', '#fff1cf', 'lit']], (v) => { v.y *= 1.8; v.z *= 2.4; });
 // dmg 伤害 / loss 掉货比例 / slow 撞后保留速度 / fly 是否飞走 / solid 撞不开
 export const K = {
   cone: { make: cone, cap: 70, dmg: 0, loss: 0, slow: 0.992, fly: 1, spin: 12, y: 0.2 },
@@ -28,7 +30,7 @@ export const K = {
   fallrock: { make: () => SP.boulder(1), cap: 26, dmg: 13, loss: 0.03, slow: 0.6, fly: 1, spin: 5, y: 0.6, heavy: true, dust: '#c98a5c' },
   cont: { make: () => container(2), cap: 16, dmg: 20, loss: 0.045, slow: 0.4, solid: true, heavy: true },
   ramp: { make: goodRamp, cap: 5 },
-  spikes: { make: () => spikeStrip(6), cap: 10 },
+  spikes: { make: loudSpikes, cap: 10 },
   nitro: { make: SP.nitroBottle, cap: 8, pick: true },
   repair: { make: SP.repairKit, cap: 6, pick: true },
 };

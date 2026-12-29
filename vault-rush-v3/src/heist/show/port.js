@@ -12,6 +12,7 @@ import { makeRig } from '../../art/rigs.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { LEVEL, seaOf } from '../mods/place/portSea.js';
+import { peek } from '../breakin/props.js';
 import { sound } from '../mods/place/kit.js';
 
 /** 时间表在 data/tune/heist.js 的 SHOW.port */
@@ -29,7 +30,7 @@ export default class PortShow {
     if (!mode) { this.finish(true); return; }
     const d = v.door; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], [this.land.x, this.land.z]]; this.hold = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait]);
     if (mode === 'full') { this.sail = -99; const shore = [Q.shore - 1.3, this.road]; for (const [i, w] of [[0, [[f.x1 + 0.7, f.z - 1.5], [f.x1 + 3, this.road + 0.5], [shore[0] + 0.1, shore[1] + 0.7]]], [1, [[Q.shore - 8, this.road + 2.4], [shore[0] - 1.15, shore[1] + 0.55]]], [2, [[f.x0 - 0.9, f.z - 1.3], [f.x0 + 2, this.road + 1.5], [shore[0] - 2.4, shore[1] + 0.7]]]]) { const ch = createCharacter({ kind: i === 1 ? 'guard' : ['clerk', 0, 'courier'][i], seed: 41 + i }); ch.mesh.castShadow = false; /* 雨夜里看不出影子，三个人省下一半的画 */ S.scene.add(ch.root); S.rf.hide.push(ch.root); this.men.push({ ch, w, n: long(w), at: this.T.run + (i === 1 ? 0.75 : i * 0.12), yaw: i === 1 ? 0.4 : PI, x: w[0][0], z: w[0][1], card: this._card([10, 3, 10][i]) }); } }
-    S.audio.warmPlace?.('street'); S.audio.warmPlace?.('port'); S.ui.bannerEl.hidden = true; const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false; if (mode === 'short') S.door.open(1); else S.door.close();
+    S.audio.warmPlace?.('street'); S.audio.warmPlace?.('port'); S.ui.bannerEl.hidden = true; const P = S.player; peek(S, P.ch.root, S.van.root); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false; if (mode === 'short') S.door.open(1); else S.door.close();
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
     this._listen(true); S.hud.root.classList.add('show'); this._boat(0, 0); this._van(0, 0); this._shot(0);
   }

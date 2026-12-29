@@ -10,6 +10,7 @@ import { SAY } from '../../data/special.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
+import { peek } from '../breakin/props.js';
 import { say, sound } from '../mods/place/kit.js';
 
 addFurn({ stagetruck: { ...FURN.stagetruck, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
@@ -29,7 +30,7 @@ export default class CasinoShow {
     if (!mode) { this.finish(true); return; }
     // 走路的线：驾驶座旁下车 → 绕过车尾 → 进门
     const d = v.door, W = (this.walk = [[d.x, d.z], [v.x - 1.75, v.rear + 0.35], [this.land.x, this.land.z]]); this.legs = [Math.hypot(W[1][0] - W[0][0], W[1][1] - W[0][1]), Math.hypot(W[2][0] - W[1][0], W[2][1] - W[1][1])];
-    S.audio.warmPlace?.('street'); S.audio.warmPlace?.('casino'); S.ui.bannerEl.hidden = true; const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
+    S.audio.warmPlace?.('street'); S.audio.warmPlace?.('casino'); S.ui.bannerEl.hidden = true; const P = S.player; peek(S, P.ch.root, S.van.root); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
     if (mode === 'short') { this._crowd(); S.door.open(1); } else { S.door.close(); rig.open(0); rig.draw(0); this._guests(); }
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
     this.men = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait]); this._listen(true); S.hud.root.classList.add('show'); this._truck(0); this._van(0, 0); this._shot(0);

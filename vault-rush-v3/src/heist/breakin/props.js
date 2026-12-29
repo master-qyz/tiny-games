@@ -49,6 +49,9 @@ const MAKE = {
   tag: (k) => { k.add(box(.74, .74, .03, .01), '#fff3d8', 'gloss', {}); },
 };
 
+/** 演出开头藏着的人和车，黑幕里也先露一面：影子用的着色器要等它们第一次投影才编，不先画一次，车一露头就顿一下 */
+export const peek = (S, ...roots) => { for (const r of roots) { S.warm.push(r); r.traverse((o) => { if (o !== r && o.isMesh && o.visible && o.castShadow) S.warm.push(o); }); } };
+
 export class Props {
   constructor(S) { this.S = S; this.root = new THREE.Group(); this.root.name = 'bk-props'; S.scene.add(this.root); this.geo = []; this.men = []; this.mat = this.tex = null; }
   _own(m) { m.userData.solo = true; this.geo.push(m.geometry); return m; }

@@ -9,6 +9,7 @@ import { RIGS, makeRig } from '../../art/rigs.js';
 import { SAY } from '../../data/special.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
+import { peek } from '../breakin/props.js';
 import { say, sound } from '../mods/place/kit.js';
 
 /** 时间表在 data/tune/heist.js 的 SHOW.mansion */
@@ -29,7 +30,7 @@ export default class MansionShow {
     const d = v.door, L0 = this.land, gate = [f.x + 1.05, f.z + 1.15]; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], gate]; this.inn = [gate, [f.x + 0.4, f.z + 1.3], [L0.x, L0.z]]; const hall = Math.min(D.z - 5, f.z + 6.2);
     // 管家的几段路：门里 → 门口 → 让开 → 领进去（往餐厅那边拐）；短版从前厅往走廊里走
     this.meet = [[f.x - 1.1, f.z + 4], [f.x - 1.1, f.z + 1.15]]; this.lead = [[f.x - 1.1, f.z + 1.15], [f.x - 1.7, f.z + 3], [f.x + 2.2, hall]]; const w = this.M?.but?.way; this.off = w ? [[w[1].x, w[1].z - 4.2], [w[1].x, w[1].z]] : null; if (this.M) { this.M.quiet = this.M.lure = true; this.M.act = (g, dt) => this._butler(g, dt); }
-    S.audio.warmPlace?.('mansion'); S.ui.bannerEl.hidden = true; const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const q of S.crew.list) q.ch.root.visible = false; if (mode === 'short') { S.door.open(1); P.pos.set(L0.x, 0, L0.z); } else S.door.close();
+    S.audio.warmPlace?.('mansion'); S.ui.bannerEl.hidden = true; const P = S.player; peek(S, P.ch.root, S.van.root); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const q of S.crew.list) q.ch.root.visible = false; if (mode === 'short') { S.door.open(1); P.pos.set(L0.x, 0, L0.z); } else S.door.close();
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
     this._listen(true); S.hud.root.classList.add('show'); this._van(0, 0); this._shot(0);
   }

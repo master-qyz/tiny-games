@@ -12,7 +12,7 @@ import { L, tr } from '../i18n.js';
 import { BREAK } from '../data/tune/heist.js';
 import { ACTS, KICK, SHOUT, resetPoses } from './breakin/acts.js';
 import { actOf, slowmo, timeline } from './breakin/pick.js';
-import { Props, WRONG } from './breakin/props.js';
+import { Props, WRONG, peek } from './breakin/props.js';
 import { B } from '../art/characterKit.js';
 
 /** 落到俯视时头顶那句招呼：[头一次, 再来] */
@@ -39,7 +39,7 @@ export class BreakIn {
     this.t = 0; this.raw = 0; this.w = 0; this.q = -9; this.done = {}; this.st = {}; this.tail = 0; this.bell = 0; this.line = (LINE[run.skin] || LINE[0])[visits ? 1 : 0];
     const L = (this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }); S.grid.resolve(L, S.player.r); this.over = false; this.hit = f.z - 0.05 - v.rear; this.i0 = (S.door?.n || 4) / 2; this.lx = S.door ? S.door.leafX(this.i0) : f.x;
     if (!mode) { this.finish(true); return; }
-    const P = S.player; if (!this.calm) { S.door.close(); this.P = new Props(S); resetPoses(); this.act.warm?.(this); this._extras(); this._sky(); this._clear(true); } this._dom(); if (!this.calm) this._plan(); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(L.x, 0, L.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
+    const P = S.player; peek(S, P.ch.root, S.van.root); if (!this.calm) { S.door.close(); this.P = new Props(S); resetPoses(); this.act.warm?.(this); this._extras(); this._sky(); this._clear(true); } this._dom(); if (!this.calm) this._plan(); P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(L.x, 0, L.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
     this.men = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait, Math.hypot(g.x - f.x, g.z - f.z) < 15]); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; }; this._listen(true); S.hud.root.classList.add('show'); if (this.calm) this._still(); else this._shot(0);
   }
 

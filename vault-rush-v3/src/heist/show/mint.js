@@ -9,6 +9,7 @@ import { PRESS_AT } from '../../art/special/mint.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
+import { peek } from '../breakin/props.js';
 import { sound } from '../mods/place/kit.js';
 
 addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
@@ -26,7 +27,7 @@ export default class MintShow {
     // 花车走的线：街上拐进院子 → 对着正门 → 进厅里往左靠。车头 +X，停下来时车头朝里
     const y = f.z - 5.2, P = [[-14.5, y], [-8, y], [-2.6, y + 0.75], [-0.15, f.z - 1.7], [-0.35, f.z + 0.7], [-1.9, q.z - 2.6], [q.x, q.z - 0.7], [q.x, q.z]]; this.road = new THREE.CatmullRomCurve3(P.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.5); this.len = this.road.getLength();
     if (!mode) { this.finish(true); return; }
-    S.audio.warmPlace?.('street'); S.audio.warmPlace?.('mint'); S.ui.bannerEl.hidden = true; const H = S.player; H.hidden = true; H.silMat.visible = false; H.ch.root.visible = false; H.pos.set(this.land.x, 0, this.land.z); H.yaw = 0;
+    S.audio.warmPlace?.('street'); S.audio.warmPlace?.('mint'); S.ui.bannerEl.hidden = true; const H = S.player; peek(S, H.ch.root, S.van.root); H.hidden = true; H.silMat.visible = false; H.ch.root.visible = false; H.pos.set(this.land.x, 0, this.land.z); H.yaw = 0;
     this.men = S.guards.list.map((g) => [g, g.x, g.z, g.yaw, g.wi, g.wait]); if (mode === 'full') { S.door.close(); this._guard(); for (const w of S.crew.list) w.ch.root.visible = false; } else { S.door.open(1); this._hide(); }
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
     this._listen(true); S.hud.root.classList.add('show'); this._float(0, 0); if (mode === 'full') this._van(0, 0); this._shot(0);
