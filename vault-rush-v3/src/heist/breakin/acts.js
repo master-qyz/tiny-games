@@ -58,14 +58,14 @@ export const ACTS = {
 
   nap: {
     say: L('叫醒服务，不收钱！', 'Free wake-up call!'), at: .62,
-    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(.05, -.42, .4); },
+    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, face: 'sleep', rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(.05, -.42, .4); },
     act(D, t, q, dt) {
       const { drive, bang } = D.T, { m, s, at } = D.st, r = m.root; D.ram(t, drive, bang, dt); if (q > 0) D.flykick(q * (D.full ? .8 : 1.1) - (D.full ? .28 : .12), dt);
       if (q < 0) { if (D.once('snore', t > .1)) D.snd('snore', .9); if (D.once('snore2', t > 1.35)) D.snd('snore', .9, { rate: .9 }); const b = Math.sin(t * 3.1); P.doze.headX = .5 + b * .12; r.position.set(at.x, 0, at.z); r.rotation.set(-.07, 0, b * .05); m.animate(dt, s); if (D.once('zzz', t > .15)) D.bubble(L('呼噜……', 'Zzz…'), at, 1.75);
         // 鼻涕泡一呼一吸，一口比一口大；车快到了，“啵”地破掉，他睁开眼——晚了
-        const wake = bang - (D.full ? .52 : .24), z = D.st.z, up = t >= wake; z.visible = !up; z.scale.setScalar(.35 + lin(t, 0, wake) * 1.1 + (.5 - .5 * Math.cos(t * 3.1)) * .75); if (!up) return; s.pose = P.woke; s.rate = 30; m.animate(0, s); if (D.once('pop', true)) { D.snd('popup', .9, { rate: 1.6 }); D.hush(); D.bubble(L('……嗯？', '...Huh?'), at, 1.75); D.S.fx.emit('water', { x: at.x, y: 1.35, z: at.z + .4 }, 7, { speed: 1.2, up: 1.2, size: .09 }); } if (t > bang - .06) D.hush(); return; }
+        const wake = bang - (D.full ? .52 : .24), z = D.st.z, up = t >= wake; z.visible = !up; z.scale.setScalar(.35 + lin(t, 0, wake) * 1.1 + (.5 - .5 * Math.cos(t * 3.1)) * .75); if (!up) return; s.pose = P.woke; s.face = 'roar'; s.rate = 30; m.animate(0, s); if (D.once('pop', true)) { D.snd('popup', .9, { rate: 1.6 }); D.hush(); D.bubble(L('……嗯？', '...Huh?'), at, 1.75); D.S.fx.emit('water', { x: at.x, y: 1.35, z: at.z + .4 }, 7, { speed: 1.2, up: 1.2, size: .09 }); } if (t > bang - .06) D.hush(); return; }
       D.st.z.visible = false;
-      s.pose = P.splat; s.rate = 40; m.animate(dt, s); // 位置在 late 里贴着镜头算
+      s.pose = P.splat; s.face = 'splat'; s.rate = 40; m.animate(dt, s); // 位置在 late 里贴着镜头算
     },
     /** 镜头摆好以后再贴：门板一拍，整个人糊在屏幕上，停一拍，吱——滑下去 */
     late(D, t, q) {

@@ -140,7 +140,7 @@ export class Guards {
       else if (!air) pose = S.mods.first('drive', g, dt, d) || this._think(g, dt, d, this.base * g.speed * quick, live);
       if (g.state !== 'stun') for (let j = i + 1; j < this.list.length; j++) { const o = this.list[j], ex = o.x - g.x, ez = o.z - g.z, e = ex * ex + ez * ez; if (e < 0.72 && e > 1e-6) { const l = Math.sqrt(e), p = (0.85 - l) * 0.5; if (g.state !== 'sleep') { g.x -= (ex / l) * p; g.z -= (ez / l) * p; } if (o.state !== 'stun' && o.state !== 'sleep') { o.x += (ex / l) * p; o.z += (ez / l) * p; } } } // 互相推开
       const r = g.ch.root; r.position.set(g.x, g.y, g.z); r.rotation.y = g.yaw;
-      g.ch.animate(dt, { speed: g.state === 'stun' || g.state === 'pin' ? 0 : Math.hypot(g.vx, g.vz), carry: 'none', action: pose?.action || 'none', stun: g.state === 'stun', scared: false, lean: pose?.lean || 0 });
+      g.ch.animate(dt, { duty: g.state, elapsed: g.t, gaze: IDLE.has(g.state) ? 0 : Math.sin(Math.atan2(P.pos.x - g.x, P.pos.z - g.z) - g.yaw), speed: g.state === 'stun' || g.state === 'pin' ? 0 : Math.hypot(g.vx, g.vz), carry: 'none', action: pose?.action || 'none', stun: g.state === 'stun', scared: false, lean: pose?.lean || 0 });
     }
   }
   _stunned(g, dt) {

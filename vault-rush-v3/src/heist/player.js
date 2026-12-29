@@ -157,7 +157,7 @@ export class Player {
     const g = this.actionT > 0 && !this.busy && !this.grab && this.grip, r = this.ch.root.rotation;
     r.y = g ? dampAngle(r.y, Math.atan2(g.x - this.pos.x, g.z - this.pos.z), NOOK_POSE.grip.turn, dt) : this.yaw;
     const X = this.bump.look(dt, carry), lean = clamp((this.ax * Math.sin(this.yaw) + this.az * Math.cos(this.yaw)) * 0.006, -0.16, 0.2);
-    this.ch.animate(dt, { reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt);
+    this.ch.animate(dt, { grabbed: !!this.grab, bump: this.bump, scored: this.bagPop > 0, gaze: g ? Math.sin(Math.atan2(g.x - this.pos.x, g.z - this.pos.z) - r.y) : 0, reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: X.pose, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt);
     const blink = this.inv > 0 && !this.grab && Math.sin(this.S.t * 34) > 0.2; this.ch.root.visible = !this.hidden && !blink;
   }
 

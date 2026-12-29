@@ -5,6 +5,9 @@ import { extrude, starPts, cachedGeo } from './kit.js';
 import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter } from './characterParts.js';
+import { cast } from './characterCast.js';
+import { expression } from './characterFace.js';
+import { FACE } from '../data/tune/face.js';
 import { REST } from './characterKit.js';
 import { buildHero, gearPlan, pivots } from './characterGear.js';
 
@@ -68,6 +71,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   BONES.forEach(([, parent], i) => { if (parent >= 0) bones[parent].add(bones[i]); });
   // 不同体格：移动肩、胯关节
   bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk;
+  const face = cast.on && (hero || kind === 'guard') ? expression(bones, hero) : null;
   const mesh = new THREE.SkinnedMesh(geo, toySkin);
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
@@ -143,6 +147,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
         T[8] = -footKick * 0.18; T[1] = T[5] = 0.6; T[3] = T[7] = 0; rate = 26;
       } else if (act === 'cheer') { hopAdd = Math.abs(Math.sin(t * 9)) * 0.14; T[0] += Math.sin(t * 9) * 0.25; T[4] -= Math.sin(t * 9) * 0.25; } else if (TRY[act]) { TRY[act](T, at); hopAdd = out[0]; chestY = out[1]; rate = 26; } else if (act === 'wave') { T[4] = 2.75; T[5] = 0.5 + Math.sin(t * 11) * 0.3; T[6] = 0.45; T[7] = 0; }
     }
+    // 空手扛袋时，手心往肩后兜住袋底。大手套沿用原本的余量。
+    if (face && plan && !plan.L.gloves && pose === POSE.shoulder && act === 'none') T[4] += FACE.sack;
     if (plan && !TRY[act]) { const k = plan.wide * (st.sit || st.pose ? 0.4 : SPREAD[st.carry] ?? 1); T[1] += k; T[5] += st.carry === 'shoulder' ? k * 0.2 : k; } // 手套大、腰上挂满东西：胳膊往外撇
     for (let i = 0; i < N; i++) cur[i] = damp(cur[i], T[i], rate, dt);
 
@@ -174,6 +180,12 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     // 手臂
     const aL = bones[B.armL], aR = bones[B.armR], sw = 0.62 * w + run * 0.42;
     aL.rotation.set(-(cur[0] - s * sw * cur[3]), 0, cur[1] + breath * 3); aR.rotation.set(-(cur[4] + s * sw * cur[7]), 0, -cur[5] - breath * 3);
+    // 手举过肩时让出帽沿和耳朵。扛袋要保留原来抓袋的角度。
+    if (face && st.carry !== 'shoulder') {
+      const spread = FACE.spread + (plan?.wide || 0);
+      if (-aL.rotation.x > FACE.salute) aL.rotation.z = Math.max(aL.rotation.z, spread * smooth(clamp((-aL.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
+      if (-aR.rotation.x > FACE.salute) aR.rotation.z = Math.min(aR.rotation.z, -spread * smooth(clamp((-aR.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
+    }
     bones[B.foreL].rotation.x = -(cur[2] + run * 0.95 * cur[3] + Math.max(0, -s) * 0.25 * w * cur[3]); bones[B.foreR].rotation.x = -(cur[6] + run * 0.95 * cur[7] + Math.max(0, s) * 0.25 * w * cur[7]);
     bones[B.handL].rotation.set(0, 0, 0);
     // 手电始终指向前方
@@ -196,6 +208,11 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     // 眨眼
     v.blink -= dt; if (v.blink < -0.12) v.blink = 1.6 + ((v.t * 7.3) % 3.4);
     bones[B.eyes].scale.y = st.stun ? 0.25 : v.blink < 0 ? 0.12 : st.scared ? 1.3 : 1;
+    if (face) {
+      face(dt, st, t, v.blink < 0);
+      if (!hero) bones[B.ear].rotation.x = 0;
+      else bones[B.ear].rotation.x *= FACE.ear;
+    }
     // 整体倾斜、眩晕、发抖
     body.rotation.z = -v.turn * 0.03; body.position.x = 0;
     if (st.stun) { v.stunT += dt; hips.rotation.z += Math.sin(v.stunT * 5) * 0.12; chest.rotation.z += Math.sin(v.stunT * 5 + 0.8) * 0.14; head.rotation.z += Math.sin(v.stunT * 5 + 1.6) * 0.3; head.rotation.x += 0.22; stars.visible = true; stars.rotation.y = v.stunT * 5; stars.rotation.z = Math.sin(v.stunT * 3) * 0.16; const q = Math.min(1, v.stunT * 6); stars.scale.setScalar(q); } else { stars.visible = false; v.stunT = 0; }
@@ -203,7 +220,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     // 坐姿：把臀部降到座面，脚自然前伸
     if (sit > 0.01) hips.position.y -= sit * 0.02;
     // 怀抱锚点：保持水平，只跟随身体起伏
-    const hy = st.carry === 'two' ? 0.5 : 0.72; v.handY = damp(v.handY, hy, 10, dt); v.handZ = damp(v.handZ, st.carry === 'two' ? 0.6 : 0.46, 10, dt);
+    const hy = st.carry === 'two' ? 0.5 : 0.72; v.handY = damp(v.handY, hy, 10, dt); v.handZ = damp(v.handZ, st.carry === 'two' ? (face && plan && !plan.L.gloves ? FACE.hold : 0.6) : 0.46, 10, dt);
     anchors.hands.position.set(hips.position.x, v.handY + bob * 0.8 - cr + hopAdd, v.handZ);
   }
   animate(0.001, {});

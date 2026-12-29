@@ -96,7 +96,7 @@ function kitOf(key, q) {
 const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint32Array(k.idx) });
 /** 现成角色的顶点：主角按装备拼，伙计按种类拿。主角专用的那几块骨头并到胸口、胯上，嘴和地也不借给它们 */
 function stock(row, q) {
-  const [kind, color] = row.stock, lod = toyTier.lod; let g; toyTier.lod = q ? .74 : .5; try { g = kind === 'player' ? buildHero(gearPlan(gear?.levels || null)) : buildCharacter(kind, color); } finally { toyTier.lod = lod; }
+  const [kind, color] = row.stock, lod = toyTier.lod; let g; toyTier.lod = q ? .74 : .5; try { g = kind === 'player' ? buildHero({ ...gearPlan(gear?.levels || null), street: true }) : buildCharacter(kind, color); } finally { toyTier.lod = lod; }
   const A = g.attributes, sh = g.userData.shade, n = sh ? sh[0] : g.index.count, si = new Uint16Array(A.skinIndex.array); for (let i = 0; i < si.length; i++) si[i] = PARENT[si[i]] ?? (si[i] === 16 ? 1 : si[i]);
   const out = { pos: A.position.array, nor: A.normal.array, col: A.color.array, pbr: A.pbr.array, si, sw: A.skinWeight.array, idx: new Uint32Array(g.index.array.slice(0, n)), shade: sh ? g.index.array.slice(sh[0], sh[0] + sh[1]) : null }; g.dispose(); return out;
 }
