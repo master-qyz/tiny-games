@@ -1,7 +1,7 @@
 // 道具页：从上往下是一句话（有几格、怎么放）、一条腰带、选中那件的说明、拥有的道具和伙计、凑齐同一派的加成、怎么拿到下一件；打过三单以后最上面多三套搭配。
 // 点一下放进去，再点拿出来；不做拖拽，触屏容易误触。没有的东西不占地方，只在最下面说去哪家店拿。
 // 只管画和改 save.kit：改完叫 onChange(现在这套)，存盘、发事件、换车尾摆设由宿主做。onShop(店) 点了“下一件”里的哪家店；不给就只写字。
-// forbid：今晚带不了的（零号金库、借拖车那晚）→ 放不进去，已经在里头的盖上灰，写清楚；badge(id)：这件东西旁边要不要贴个小图标，返回图标名。news：{ is(id) 没看过的贴“新”, look(id) 看过了 }。
+// forbid：今晚带不了的（零号金库、借拖车那晚）→ 放不进去，已经在里头的盖上灰，写清楚；badge(id)：这件东西旁边要不要贴个小图标，返回图标名。news：{ is(id) 没看过的贴“新”, look(id) 看过了 }。onSay(字, 是不是坏消息)：说明卡里那句滚到屏幕外头了，宿主换个看得见的地方说。
 // 装在老街外壳里（embed）时跟着奶油纸面板一起滚，焦点归外壳管，返回的 keys、tabs、start 交给它；单独用时 root 多大就摆多大。
 import { h, fill, money } from '../../core/util.js';
 import { boxOf } from '../../core/screen.js';
@@ -52,7 +52,7 @@ const WHY = {
   tonight: () => L('今晚车后头要拖东西，这件用不了', "We're towing something tonight. That one stays home."),
 };
 
-export function mountKit(root, { save, card = null, onChange = () => {}, onClose = null, onNo = null, onShop = null, embed = false, forbid = [], badge = null, news = null }) {
+export function mountKit(root, { save, card = null, onChange = () => {}, onClose = null, onNo = null, onShop = null, embed = false, forbid = [], badge = null, news = null, onSay = null }) {
   const cur = () => save.kit.sets[save.kit.cur], dev = document.documentElement.dataset, nav = () => !!dev.nav || dev.dev === 'pad', at = (id) => focus.cur()?.dataset?.focus === id; let own, sel = null, naming = null, say = null, rest = false;
   const sets = h('div.kp-sets', { role: 'tablist', 'aria-label': L('三套配法', 'Three Loadouts') }, Array.from({ length: KIT.sets }, (_, i) => h('button.kp-set', { type: 'button', role: 'tab', 'data-focus': 'set' + i, onclick: () => turn(i) }, h('i.num', String(i + 1)), h('span')))), lead = h('p.kp-lead'), belt = h('div.kp-belt'), marks = h('div.kp-marks'), grid = h('div.kp-grid'), more = h('div.kp-more'), body = h('div.kp-body.scroll', grid, more), info = h('div.kp-info', { 'aria-live': 'polite' }), tips = h('div.kp-tips');
   const pen = h('button.kp-ib', { type: 'button', 'data-focus': 'pen', 'aria-label': L('改名', 'Rename'), onclick: () => rename() }, pic('kp_pen')), shut = onClose && h('button.kp-ib', { type: 'button', 'data-focus': 'shut', 'aria-label': L('返回', 'Back'), onclick: () => onClose() }, icon('close'));
@@ -63,11 +63,13 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
   function keys() { return [sets3() ? h('span', keyed(L('{x} 改名', '{x} Rename'))) : null, h('span', keyed(L('{y} 坐副驾驶', '{y} Front Seat'))), h('span', embed ? '' : keyed(L('{tabs} 换一套', '{tabs} Switch Set')))]; }
 
   // ---------- 改 ----------
+  /** 手机上点底下那几样道具时，说明卡早滚到屏幕外头去了，“格子不够”写在里头等于没写 */
+  const aloud = () => { const q = onSay && say && boxOf(info.lastElementChild), b = q && boxOf(el.closest('.p-body') || el); if (q && (q.top < b.top || q.bottom > b.bottom)) onSay(say.t, !!say.bad); };
   /** 存下来、告诉宿主、重画。keep 之后焦点还在原来那个格子上 */
-  function commit(next, note = null) { const lit = K.signs(cur()); K.saveKit(save, next); say = note; onChange(cur()); paint(); for (const c of K.signs(cur())) if (!lit.includes(c)) kick(marks.querySelector(`[data-focus="sch_${c}"]`), 'glow'); }
+  function commit(next, note = null) { const lit = K.signs(cur()); K.saveKit(save, next); say = note; onChange(cur()); paint(); aloud(); for (const c of K.signs(cur())) if (!lit.includes(c)) kick(marks.querySelector(`[data-focus="sch_${c}"]`), 'glow'); }
   /** 点了一派：说明卡换成它；亮着哪个就写哪个的名字 */
   const pickSchool = (c) => { show('sch_' + c); paintMarks(); };
-  const nope = (why, node) => { say = { t: WHY[why](), bad: true }; paintInfo(); kick(belt, 'no'); kick(node, 'no'); onNo?.(why); };
+  const nope = (why, node) => { say = { t: WHY[why](), bad: true }; paintInfo(); aloud(); kick(belt, 'no'); kick(node, 'no'); onNo?.(why); };
   function toggle(id, node) {
     const k = cur(); sel = id; look(id); if (k.items.includes(id) || k.crew.includes(id)) { const r = undo(save, k, id, forbid); return commit(r.kit, r.back.length ? { t: L(`${r.back.map(K.nameOf).join('、')}放回来了`, `Back in: ${r.back.map(K.nameOf).join(', ')}`) } : null); } if (k.seat === id) return nope('here', node); if (forbid.includes(id)) return nope('tonight', node);
     const r = K.canAdd(save, k, id); if (!r.ok) return nope(r.why || 'full', node);

@@ -26,13 +26,15 @@ export class Sheet {
     S.hud.slot('tr').append(this.el); // 选箱时屏幕下面那一行：怎么换、怎么吊、怎么退
     this.bar = h('div.pt-bar', { hidden: true }, h('span.mv', key('move'), L('选箱', 'Choose')), h('span.tc', L('推摇杆选箱', 'Push the stick to choose')), h('span.go', key('action'), L('吊这只', 'Lift it')), h('span', key('throw'), L('退出', 'Back')), (this.left = h('em'))); S.hud.slot('mid').append(this.bar);
   }
+  /** 手机屏幕小，展开就挡住半边天：牌子旁边就是落箱区，吊过一次以后走近牌子不再自己展开（点一下照样看），开箱和捡钱看得见 */
+  get small() { const { w, h: t } = this.S.engine; return t < 481 || (w < 561 && t > w); }
   /** 刚敲出一种轻重：舱单上对得上的几样闪一阵 */
   hint(w) { this.w = w; this.hintT = 5; this.hold = 5; }
   /** 开出来了：划掉 */
-  found(id) { this.gone.add(id); this.hold = Math.max(this.hold, 2); this.goods.find((q) => q.id === id)?.el.classList.add('out'); }
+  found(id) { this.gone.add(id); if (!this.small) this.hold = Math.max(this.hold, 2); this.goods.find((q) => q.id === id)?.el.classList.add('out'); }
   update(dt) {
     const M = this.M, S = this.S, P = S.player.pos, K = M.crane, f = M.focus, live = S.phase === 'play'; this.hintT = Math.max(0, this.hintT - dt); this.hold = Math.max(0, this.hold - dt);
-    const near = Math.hypot(P.x - M.board.x, P.z - M.board.z) < 4.2, want = K.on || near || (f && !S.player.held && K.left > 0); if (want) this.hold = Math.max(this.hold, 0.7); if (want !== this.want) { this.want = want; if (!want || K.on) this.pin = null; } // 手动收放只管到下一次走近、走开
+    const near = Math.hypot(P.x - M.board.x, P.z - M.board.z) < 4.2 && !(this.small && (K.busy || K.done.length)), want = K.on || near || (f && !S.player.held && K.left > 0 && !(this.small && (f.known || M.gap(f, P.x, P.z) > 1.5))); if (want) this.hold = Math.max(this.hold, 0.7); if (want !== this.want) { this.want = want; if (!want || K.on) this.pin = null; } // 手动收放只管到下一次走近、走开
     const open = this.pin ?? this.hold > 0, all = open && (K.on || near || this.pin === true), w = f?.known || (this.hintT > 0 ? this.w : 0), k = [open, all, live, K.on, K.sel, K.left, K.busy, f?.i, w, ...M.list.map((c) => c.st + c.known + (c.q > 0))].join(); if (k === this.k) return; this.k = k; this.open = open;
     const C = this.el.classList; C.toggle('full', open); C.toggle('clue', all); C.toggle('sel', K.on); C.toggle('lit', w > 0); this.cells.forEach((e, i) => e.classList.toggle('on', i < K.left)); this.cells[0].parentNode.setAttribute('aria-label', L(`吊车还能吊 ${K.left} 次`, `Lifts left: ${K.left}`));
     for (const { el, w: b, c } of this.boxes) {

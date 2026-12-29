@@ -81,7 +81,7 @@ export default class Port {
   }
   /** 听出来了：箱顶的几道杠从此一直亮着，舱单上对得上的那几样一起闪 */
   knock(c) {
-    if (!c || c.st !== 'yard' || c.known) return false; const S = this.S; c.known = c.w; c.k = 0; c.q = 0; c.t = 0; this.knocks++; S.bus.emit('port:knock', { no: c.no, w: c.w }); haptics.feel('pop'); S.audio.play('stepdone', { vol: 0.5, rate: 0.8 + c.w * 0.12 }); this.says(L(...HEARD[c.w]), c.x, c.z, 'gold', 1.25); this.sheet?.hint(c.w);
+    if (!c || c.st !== 'yard' || c.known) return false; const S = this.S; c.known = c.w; c.k = 0; c.q = 0; c.t = 0; this.knocks++; S.bus.emit('port:knock', { no: c.no, w: c.w }); haptics.feel('pop'); S.audio.play('stepdone', { vol: 0.5, rate: 0.8 + c.w * 0.12 }); if (!this.sheet?.small) this.says(L(...HEARD[c.w]), c.x, c.z, 'gold', 1.25); this.sheet?.hint(c.w); // 手机上这行字正好压在亮起来的舱单上：轻重看舱单
     if (this.first && this.knocks < 4) { // 头几次把这一步的推理替他说出来
       const open = new Set(this.crane.done.map((q) => q.id)), m = this.goods.filter((id) => weight(id) === c.w && !open.has(id)), en = (id) => CARGO[id].name[1].replace(/^./, (q) => q.toLowerCase());
       S.ui.toast(m.length > 1 ? L(`${c.no} 号箱不是${m.map((id) => CARGO[id].name[0]).join('，就是')}`, `Box ${c.no} holds ${m.map(en).join(' or ')}`) : L(`${c.no} 号箱就是${CARGO[m[0]].name[0]}`, `Box ${c.no} must be ${en(m[0])}`), 'gold', 3600);

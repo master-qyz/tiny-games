@@ -34,3 +34,7 @@
 @media (min-width: 1500px) and (min-height: 860px) { .pt-sheet { width: 276px; font-size: 16px; } .pt-b { height: 34px; } .pt-hd > b { font-size: 22px; } .hh-slot.tr:has(.pt-sheet) { max-width: 320px; } }
 /* 有提示票冒出来的时候，操作提示往上让一格 */
 .pt-bar { transition: transform .18s; } @media (min-height: 481px) and (min-width: 561px) { #ui:has(.toast) .pt-bar { transform: translateY(-56px); } }
+/* 手法卡（叠金、背画）平时冒在右上角，在码头正好整张压在舱单底下：挪到左边，第一晚的教学卡还在就排到它下面 */
+@media (min-width: 761px) and (min-height: 481px) {
+  .hh:not(.lk):has(.pt-sheet) .hh-card { right: auto; left: calc(16px + var(--sl)); } .hh:not(.lk):has(.pt-sheet):has(.hh-tut:not([hidden])) .hh-card { margin-top: 128px; }
+} @media (min-width: 1000px) and (min-height: 481px) { #ui#ui:has(.pt-sheet):has(.hh-card:not([hidden])) .banner { left: calc(390px + var(--sl)); right: calc(300px + var(--sr)); } }

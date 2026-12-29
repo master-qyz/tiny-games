@@ -18,6 +18,8 @@ import './war.css';
 
 const five = (s) => s.match(/.{1,5}/g) || [];
 const spent = (t) => { const m = Math.floor(t / 60), s = t % 60; return m && s ? L(`${m} 分 ${s} 秒`, mmss(t)) : m ? L(`${m} 分钟`, mmss(t)) : L(`${s} 秒`, mmss(t)); };
+/** 被抓几次。码里最多记到 3，穿了防刺背心的能被抓更多次，所以到顶了就说“以上” */
+const times = (n) => (n >= CODE.grabs ? L(`${n} 次以上`, `${n}+ times`) : L(`${n} 次`, plural(n, 'time')));
 const goods = (w) => { const m = MANIFESTS[w.manifest]; return L(m.zh[0], m.en[0]); };
 /** 发给朋友的那句话 */
 export const letter = (w, s = w.score, code = w.code) => { const m = money(cashOf(w, s)), p = placeOf(w.place).name; return L(`我在${p}一单搬了 ${m}，用时 ${spent(s.secs)}。你来：${code}`, `I cleared ${m} at ${p} in ${mmss(s.secs)}. Your turn: ${code}`); };
@@ -32,7 +34,7 @@ const row = (ic, a, b) => h('li', icon(ic), h('span', h('b', a), b && h('small',
 function sheet(w, who) {
   const p = placeOf(w.place), m = MANIFESTS[w.manifest], ev = EVENTS[w.ev], job = BOUNTIES[w.job], s = w.score;
   return h('article.wr-sheet', h('header', { style: { backgroundImage: `url(${bankImage(w.place, false, 520, 176)})` } }, h('b.wr-seal', L('战书', 'DARE')), h('h3', p.name)),
-    h('div.wr-score', h('small', who), h('b.num', money(cashOf(w))), h('span', h('i', icon('clock'), spent(s.secs)), h('i', icon('siren'), s.grabs ? L(`被抓住 ${s.grabs} 次`, `Grabbed ${plural(s.grabs, 'time')}`) : L('没被抓住过', 'Never grabbed')))),
+    h('div.wr-score', h('small', who), h('b.num', money(cashOf(w))), h('span', h('i', icon('clock'), spent(s.secs)), h('i', icon('siren'), s.grabs ? L(`被抓住 ${times(s.grabs)}`, `Grabbed ${times(s.grabs)}`) : L('没被抓住过', 'Never grabbed')))),
     h('ul.wr-cond', row(m.ic, goods(w), L(m.zh[1], m.en[1])), ev && row(ev.ic, L(...ev.name), L(...ev.may)), w.locks && row('rm_key', L('有门上了锁', 'Some doors are locked'), L('先找钥匙，或者带钻头', 'Find the key or bring a drill')), job && row(job.ic, L(...job.name), s.job ? L('这条做到了，你也试试', 'They pulled it off. Can you?') : L('这条没做到', "They didn't manage it"))));
 }
 
@@ -87,7 +89,7 @@ function takeSide(S, o, go) {
   }
   const olds = d.wars.slice().reverse().map((W) => ({ W, w: readWar(W.code).war, m: mineOf(W) })).filter((x) => x.w), list = olds.length ? h('div.wr-list', h('h4', L('接过的', 'Dares so far')), olds.map(({ W, w, m }) => { const [cls, t] = state(m, w); return strip(w, [L(`对方 ${money(cashOf(w))}`, `Theirs ${money(cashOf(w))}`), m && L(` · 我 ${money(cashOf(w, m))}`, ` · Mine ${money(cashOf(w, m))}`)], h('em.wr-tag' + cls, t), { 'data-focus': 'war-old-' + W.code, onclick: () => { audio.play('tab'); hold = null; box.value = W.code; toGo(); } }); })) : null;
   const root = h('div.wr-two.take', h('div.wr-in', h('h4', L('朋友发来的 25 个字', "Your friend's code")), box, cells, h('div.wr-under', say, paste)), paper, act, list); if (o.code) box.value = readWar(o.code).got; else show('');
-  const typing = () => box.contains(document.activeElement); return { el: root, start: () => act.querySelector('.wr-go') || (olds.length || !document.documentElement.dataset.nav ? paste : box.querySelector('.code-grid button')), back: () => { if (got || !inp.value || !typing()) return false; box.pop(); return true; }, keys: { MENU: toGo, X: () => typing() && box.pop() } };
+  const typing = () => box.contains(document.activeElement); return { el: root, text: () => inp.value, start: () => act.querySelector('.wr-go') || (olds.length || !document.documentElement.dataset.nav ? paste : box.querySelector('.code-grid button')), back: () => { if (got || !inp.value || !typing()) return false; box.pop(); return true; }, keys: { MENU: toGo, X: () => typing() && box.pop() } };
 }
 /** 还没有红纸看的时候：一张空白的，旁边一句说明 */
 const blank = (...say) => h('div.wr-blank', h('div.wr-ghost', { 'aria-hidden': 'true' }, h('b', L('战书', 'DARE'))), h('div', say.map((t, i) => h('p' + (i ? '.wr-fine' : ''), t))));
@@ -105,8 +107,8 @@ function writeSide(S) {
 export function openWar(S, { side = 'take', code = '' } = {}) {
   const { state: st, ui, audio } = S, host = h('div.wr-host'); let cur = null, shut = null;
   const go = (w, own) => { takeWar(st.d, w); st.touch(); st.save(); const r = warRun(w, st.d, own); shut(); S.depart(r.card, r.opt); };
-  const TABS = [['take', L('接战书', 'Take a Dare')], ['write', L('写战书', 'Write a Dare')]], tabs = TABS.map(([id, t]) => h('button.seg', { type: 'button', role: 'tab', 'data-focus': 'war-tab-' + id, onclick: () => { if (side === id) return; audio.play('tab'); side = id; paint(); focus.set(cur.start() || tabs.find((b) => b.getAttribute('aria-selected') === 'true')); } }, t));
-  const paint = () => { tabs.forEach((b, i) => { const on = TABS[i][0] === side; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); cur = side === 'take' ? takeSide(S, { code }, go) : writeSide(S); code = ''; fill(host, cur.el); };
+  const TABS = [['take', L('接战书', 'Take a Dare')], ['write', L('写战书', 'Write a Dare')]], tabs = TABS.map(([id, t]) => h('button.seg', { type: 'button', role: 'tab', 'data-focus': 'war-tab-' + id, onclick: () => { if (side === id) return; audio.play('tab'); if (cur.text) code = cur.text(); /* 输了一半去看看另一页，回来还在 */ side = id; paint(); focus.set(cur.start() || tabs.find((b) => b.getAttribute('aria-selected') === 'true')); } }, t));
+  const paint = () => { tabs.forEach((b, i) => { const on = TABS[i][0] === side; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); cur = side === 'take' ? takeSide(S, { code }, go) : writeSide(S); fill(host, cur.el); };
   paint(); audio.play('paperflip');
   return (shut = ui.modal({ title: L('战书', 'Dare'), cls: 'war', body: h('div.wr', h('div.segs.wr-tabs', { role: 'tablist' }, tabs), host), start: () => cur.start() || tabs[0], tabs: () => tabs, back: () => cur.back() || shut(), keys: { MENU: () => cur.keys.MENU?.(), X: () => cur.keys.X?.() }, buttons: [{ text: L('回街上', 'Back to the Street'), kind: 'ghost' }] }));
 }
@@ -118,7 +120,7 @@ const WANG = { 1: L('赢了？加个蛋。', 'You won? Extra egg.'), '-1': L('�
  * 两张红纸摊开比。end = game/war.js 的 endWar 返回的那份。→ Promise：null 回老街 | true / false 再打一次（用不用自己的口袋）
  */
 export function openWarCard(ctx, end) {
-  const { ui, audio } = ctx, { war: w, mine, win, best } = end, show = { cash: (s) => money(cashOf(w, s)), secs: (s) => (s.pts ? spent(s.secs) : '—'), grabs: (s) => L(`${s.grabs} 次`, plural(s.grabs, 'time')) };
+  const { ui, audio } = ctx, { war: w, mine, win, best } = end, show = { cash: (s) => money(cashOf(w, s)), secs: (s) => (s.pts ? spent(s.secs) : '—'), grabs: (s) => times(s.grabs) };
   return new Promise((res) => {
     let gone = false, shut = null; const leave = (v) => { if (gone) return; gone = true; audio.play(v === null ? 'click' : 'board'); const off = () => shut(); if (ui.instant) off(); else setTimeout(off, 430); res(v); }; // 多留一会儿，等黑幕合上再撤，不露出底下那一帧
     /** 一张红纸。side 1 是我、-1 是对方；比对方好的那行打勾 */
@@ -126,7 +128,8 @@ export function openWarCard(ctx, end) {
     const papers = h('div.wr-faces', face(mine, 1, L('我', 'You'), !mine.pts ? L('什么都没带出来', 'Got nothing out') : w.own ? L('带自己的口袋', 'Own loadout') : L('带对方的口袋', 'Their loadout')), h('b.wr-vs', { 'aria-hidden': 'true' }, 'VS'), face(w.score, -1, L('对方', 'Them'), w.std ? L('应战打出来的', 'Playing a dare') : L('用自己的装备', 'With their own gear')));
     const [reply, back] = answer(ctx, w, mine);
     const again = h('button.btn.gold', { type: 'button', 'data-focus': 'war-again', onclick: () => leave(!!w.own) }, L('再打一次', 'Try Again')), home = h('button.btn', { type: 'button', 'data-focus': 'war-home', onclick: () => leave(null) }, L('回老街', 'Back to Old Street'));
-    const body = h('div.wr-end' + (win > 0 ? '.win' : win < 0 ? '.lose' : ''), h('p.wr-where', placeOf(w.place).name, ' · ', goods(w), best ? null : h('small', L('上次打得更好，记着的还是那次', 'Your earlier try was better, so that one stays on record'))), papers, h('div.wr-wang', shopPic('noodle'), h('p', h('b', L('王婶', 'Auntie Wang')), WANG[win])), back, h('div.wr-btns', reply, again, home), h('p.wr-fine.wr-foot', SAME));
+    const J = BOUNTIES[w.job], both = [mine.job, w.score.job], job = J && L(`${J.name[0]}：${both[0] === both[1] ? (both[0] ? '你们俩都做到了' : '你们俩都没做到') : both[0] ? '你做到了，对方没有' : '对方做到了，你没有'}`, `${J.name[1]}: ${both[0] === both[1] ? (both[0] ? 'you both did it' : 'neither of you did it') : both[0] ? "you did it, they didn't" : "they did it, you didn't"}`); /* 红纸上问过“你也试试”，这里给个答复；不算进输赢 */
+    const body = h('div.wr-end' + (win > 0 ? '.win' : win < 0 ? '.lose' : ''), h('p.wr-where', placeOf(w.place).name, ' · ', goods(w), job && h('small.wr-job', job), best ? null : h('small', L('上次打得更好，记着的还是那次', 'Your earlier try was better, so that one stays on record'))), papers, h('div.wr-wang', shopPic('noodle'), h('p', h('b', L('王婶', 'Auntie Wang')), WANG[win])), back, h('div.wr-btns', reply, again, home), h('p.wr-fine.wr-foot', SAME));
     shut = ui.modal({ title: L('比一比', 'Side by Side'), cls: 'war.card', body, start: () => home, back: () => leave(null), onclose: null }); audio.music('result', win < 0 ? .35 : .6); /* 人已经开走了，银行里那支曲子到此为止 */ audio.play(win > 0 ? 'partycannon' : 'paperflip'); kick(papers, 'in');
   });
 }

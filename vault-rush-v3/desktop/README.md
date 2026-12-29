@@ -26,6 +26,8 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 | `win.cjs` | 窗口开多大、放哪（纯函数） |
 | `pack.mjs` `fonts.mjs` `icon.mjs` | 打包、裁字体、画图标（网页主屏幕用的三张也是 `icon.mjs` 画的） |
 | `smoke.cjs` | 冒烟 |
+| `steam/shots.mjs` | 商店图：开着真游戏拍，中英各一套；`node steam/shots.mjs list` 看有哪些 |
+| `steam/upload.mjs` | 查一遍包、填好上传单、印出要自己敲的命令。不登录、不上传 |
 | `licenses/` | 字体和 three.js 的许可证，跟着包走，不能删 |
 
 ## 存档在哪

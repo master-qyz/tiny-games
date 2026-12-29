@@ -1,6 +1,6 @@
 // 吞金印钞厂：按一下红钮就开印，越印越快，十六到三十秒之间一定卡纸。卡以前按停，这一卷的钱全归你；卡过一次，当晚印出来的都是花票，只值三成。
 //   机器：off ─按→ spin（1.5 秒）→ run ─按→ change（换纸 4 秒）→ off；run 到了卡纸那一秒 → jam（1.6 秒）→ limp（本卷剩下的，一秒最多一捆）→ change
-//         三卷用完 → empty。刚按下去还没转起来就再按：退回 off，不算用掉一卷。卡过以后再开也是 limp，不会再卡，也不再报信。
+//         三卷用完 → empty。刚按下去还没转起来、或者才印了一两秒就再按：退回 off，不算用掉一卷（手快连点不白扔）。卡过以后再开也是 limp，不会再卡，也不再报信。
 //   三步报信分得很开：抖（机身晃、指针乱跳、满屋哐哐响）→ 冒烟（烟囱白烟变黑）→ 变尖（指针进红区、红钮狂闪、机器声跳一档）。
 // 印好的砖走 belt.js 那条传送带，样子在 mintView.js，数字在 tune/special.js 的 PRESS。
 import * as THREE from 'three';
@@ -32,7 +32,7 @@ export class Press {
   /** 按一下红钮：start 开了　stop 停了　cancel 还没转起来就反悔　null 这会儿按不动 */
   press() {
     if (this.st === 'off') { this.go('spin'); this.t = 0; this.warn = 0; return 'start'; } if (this.st === 'spin') { this.go('off'); return 'cancel'; }
-    if (!this.running) return null; const good = this.st === 'run'; if (good) this.stops++; const e = { roll: this.roll, t: this.t, good }; this._done(); this.on('stop', e); return 'stop';
+    if (!this.running) return null; if (this.t < R.regret) { this.go('off'); return 'cancel'; } const good = this.st === 'run'; if (good) this.stops++; const e = { roll: this.roll, t: this.t, good }; this._done(); this.on('stop', e); return 'stop';
   }
   /** 这一卷到此为止 */
   _done() { this.warn = 0; this.roll++; this.go(this.roll >= R.rolls ? 'empty' : 'change'); if (this.st === 'empty') this.on('empty'); }
@@ -59,7 +59,7 @@ export default class Mint {
     const S = this.S, B = this.btn; this.belt.build(); this.man.build(); this.view = new MintView(this); this._button(); this._lever(); if (!this.first) return;
     const P = this.press, near = (o, r) => Math.hypot(S.player.pos.x - o.x, S.player.pos.z - o.z) < r; this.teach = new Teach(S, [
       { title: say(SAID.teach[0]), text: L('越印越快，印好的自己送到大门口', 'It gets faster. The belt takes the cash to the door'), when: () => near(B, 6), ok: () => P.running || P.roll > 0 },
-      { title: say(SAID.teach[1]), text: L('先抖，再冒烟，叫得刺耳就快卡了。卡过一次，今晚只值三成', 'Shaking, then smoke, then a shriek. One jam and tonight pays 30%'), when: () => P.warn > 0, ok: () => P.stops > 0 || P.jams > 0 },
+      { title: say(SAID.teach[1]), text: L('先抖，再冒烟，叫得刺耳就快卡了。卡过一次，往后印的只值三成', 'Shaking, then smoke, then a shriek. Jam it and later prints pay 30%'), when: () => P.warn > 0, ok: () => P.stops > 0 || P.jams > 0 },
       { title: say(SAID.teach[2]), text: L('工头把传送带倒过来了，钱在往回走', 'The foreman threw it in reverse. The cash is going back'), when: () => this.belt.dir < 0, ok: () => this.belt.dir > 0 },
     ]);
   }
@@ -95,7 +95,7 @@ export default class Mint {
   // ---------------------------------------------------------------- 机器出了什么事
   _brick(type) { const S = this.S; this.belt.add(type); sound(S, 'mt_brick', { vol: this._hear(0.3), rate: type === 'junk' ? 0.75 : 1 }); this.view?.spit(); }
   _sign(kind) {
-    const S = this.S, i = WARN.indexOf(kind); this.cry = 0; S.bus.emit('press:sign', { kind }); if (i < 2) this.talk.say(say(SAID[kind]), 5); if (i === 2) { this._cry(L('要卡了！', 'Stop it!'), 'bad', 1.5); haptics.feel('thud'); } S.engine.shake(0.08 + i * 0.06);
+    const S = this.S, i = WARN.indexOf(kind); this.cry = 0; S.bus.emit('press:sign', { kind }); this.talk.q.length = 0; this.talk.t = -1e9; this.talk.say(i < 2 ? say(SAID[kind]) : L('要卡了，快停！', 'Stop the presses!'), 2); /* 报信不排队：压着说就晚了 */ if (i === 2) { this._cry(L('要卡了！', 'Stop it!'), 'bad', 1.5); haptics.feel('thud'); } S.engine.shake(0.08 + i * 0.06);
   }
   _jam(e) {
     const S = this.S; S.bus.emit('press:jam', e); sound(S, 'mt_jam', { vol: this._hear(0.6) }); S.audio.cut?.('mt_shrill'); S.engine.shake(0.5); haptics.feel('slam'); this.talk.q.length = 0; this.talk.t = -1e9; this.talk.say(say(SAID.jam), 6); this.view?.burst();

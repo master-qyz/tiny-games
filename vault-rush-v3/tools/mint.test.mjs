@@ -31,6 +31,7 @@ test('卡过一次：后面全是花票，一秒最多一捆，不再报信也�
 });
 test('红钮：没转起来反悔不算一卷，换纸和卡住时按不动，用完三卷就没了', () => {
   const P = new Press(plan(20)); assert.equal(P.press(), 'start'); P.update(0.5); assert.equal(P.press(), 'cancel'); assert.equal(P.roll, 0); P.press(); for (let i = 0; i < 40; i++) P.update(0.1); assert.equal(P.press(), 'stop'); assert.equal(P.press(), null); assert.equal(P.st, 'change'); for (let i = 0; i < 41; i++) P.update(0.1); assert.equal(P.st, 'off'); P.press(); for (let i = 0; i < 218; i++) P.update(0.1); assert.equal(P.st, 'jam'); assert.equal(P.press(), null);
+  const Q = new Press(plan(20)); Q.press(); Q.update(PRESS.spin); Q.update(1); assert.equal(Q.st, 'run'); assert.equal(Q.press(), 'cancel', '才印了一秒，手快又按了一下'); assert.deepEqual([Q.roll, Q.st, Q.stops], [0, 'off', 0]); Q.press(); Q.update(PRESS.spin); Q.update(PRESS.regret + 0.5); assert.equal(Q.press(), 'stop'); assert.equal(Q.roll, 1);
 });
 test('几种停法的到手：冒烟就停 < 变尖再停；从不停的不如会停的', () => {
   let r = 11; const rng = () => (r = (r * 16807) % 2147483647) / 2147483647, N = 400, V = LOOT.brick.value, J = LOOT.junk.value, play = (f) => { let sum = 0; for (let n = 0; n < N; n++) { const q = [0, 1, 2].map(() => { const jam = PRESS.jam[0] + rng() * (PRESS.jam[1] - PRESS.jam[0]), o = { jam }; for (const k in PRESS.lead) { const [a, b] = PRESS.lead[k]; o[k] = jam - a - rng() * (b - a); } return o; }), P = new Press(q), log = run(P, 110, f, 0.05); sum += count(log, 'brick', 'brick') * V + count(log, 'brick', 'junk') * J; } return sum / N / V; };

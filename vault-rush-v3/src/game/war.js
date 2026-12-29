@@ -30,7 +30,7 @@ const BADS = ['', 'W', 'E', 'M', 'WE', 'WM', 'EM', 'WEM'].flatMap((b) => [null, 
 /** 每一格占几位 */
 const FORM = Object.entries({ ver: 4, spot: 6, seed: 28, card: 8, bad: 5, locks: 1, cut: 3, last: 2, items: 22, crew: 5, seat: 3, std: 1, pts: 14, secs: 10, grabs: 2, job: 1 });
 const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', MAX = Object.fromEntries(FORM.map(([k, n]) => [k, 2 ** n - 1]));
-export const CODE = { len: 25, abc: ABC };
+export const CODE = { len: 25, abc: ABC, grabs: MAX.grabs /* 被抓次数最多写到几，再多也是它：给人看时要说“以上” */ };
 
 // ---------- 25 个字 ↔ 一格一格的数 ----------
 /** 10 位校验（x¹⁰+x⁹+x⁵+x⁴+x+1）：连着错 10 位以内都认得出，正好是相邻两个字 */

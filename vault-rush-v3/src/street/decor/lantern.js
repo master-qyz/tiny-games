@@ -23,7 +23,7 @@ function dyed(g, col, cap) {
 }
 /** 一只灯笼：原点在顶上的挂钩，最低点 -.86，直径 .54。c 可以是块也可以是零件的 k */
 export function lampionGeo(k, col = '#d8260f', cap = GOLD) {
-  const g = geoOf('street_lantern'); if (g) return void into(k, null, { geo: dyed(g, col, cap) });
+  const g = geoOf('street_lantern'); if (g) return void into(k, null, { geo: dyed(g, col, cap) }); // 现在没有这个文件，画的是初稿：一串 28 只连绳子只给 4600 面，定稿一只 290 面放不下，要 148 面以内才装回来
   k.add(lathe([[.1, -.6], [.215, -.53], [.27, -.38], [.215, -.23], [.1, -.16]], 9, 0, { smooth: true }), col, [.6, 0, .62], { ao: 0 });
   for (const y of [-.14, -.61]) k.add(cyl(.115, .115, .05, 6, 0), cap, 'satin', { y, ao: 0 }); k.add(cyl(.012, .012, .13, 3, 0), INK, 'satin', { y: -.06, ao: 0 }); k.add(cyl(.05, .015, .24, 4, 0), '#ffb93a', 'cloth', { y: -.74, rx: Math.PI, ao: 0 });
 }

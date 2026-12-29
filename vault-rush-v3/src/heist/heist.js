@@ -46,7 +46,7 @@ import { install, words } from './modlist.js';
 const _v = new THREE.Vector3();
 const LEAVE = 1.7;
 /** 对讲机里的动静：[还剩几秒, 说什么] */
-const RADIO = [L('还有 30 秒到，看住出口！', '30 seconds out. Watch the doors!'), L('看到银行了，准备冲进去！', 'I see the bank. Get ready to go in!')];
+const RADIO = [L('还有 30 秒到，看住出口！', '30 seconds out. Watch the doors!'), L('看到银行了，准备冲进去！', 'I see the bank. Get ready to go in!')], NEAR = L('看到他们的车了，准备冲进去！', 'I see their van. Get ready to go in!'); // NEAR：赌场、豪宅、印钞厂、码头不是银行
 /** 换货提示里怎么数：[中文带量词, 英文单数]。没写的说“件” */
 const UNIT = { cash: ['捆钞票', 'cash'], gold: ['根金条', 'gold bar'], coin: ['袋硬币', 'coin sack'], painting: ['幅名画', 'painting'], pallet: ['垛钞票', 'cash pallet'], statue: ['尊金像', 'gold statue'], token: ['枚金虎币', 'Tiger Coin'] };
 const count = (t, k) => { const u = UNIT[t], n = LOOT[t].name; return u ? L(`${k} ${u[0]}`, plural(k, u[1], t === 'cash' ? 'cash' : undefined)) : L(`${k} 件${n}`, `${k} ${lower(n)}`); };
@@ -89,7 +89,7 @@ export class HeistScene {
   /** 底座自己听的几件事 */
   _listen() {
     const B = this.bus; B.on('loaded', (c, plan) => { this._swap(c, plan); if (!c.m.hoop) this.hud?.kick(this.hud.e.total, 'pop'); });
-    B.on('clock', (left) => { const k = TIME.radio.indexOf(left); if (k >= 0 && this.clockTalk && !this.alarm) this.hud.radio(RADIO[k]); });
+    B.on('clock', (left) => { const k = TIME.radio.indexOf(left); if (k >= 0 && this.clockTalk && !this.alarm) this.hud.radio(k === 1 && this.run.place.kind !== 'bank' ? NEAR : RADIO[k]); });
   }
 
   // ---------------------------------------------------------------- 小工具（子系统共用）

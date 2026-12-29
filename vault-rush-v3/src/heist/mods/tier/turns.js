@@ -20,15 +20,17 @@ export function gatesAt(t, { open, lap } = T) {
   const half = open - lap, turn = half * 2; return [0, 1].map((i) => { const u = (((t - i * half) % turn) + turn) % turn; return u < open ? { open: true, left: open - u } : { open: false, left: turn - u }; });
 }
 
-/** 升降栏杆：定稿两米一格（gpt/gate_bay、gate_box），没有就画初稿。fence 会动的那排（原点在地面，升足时底边贴地），slot 地上的槽，box 墙头的灯箱（原点在底面正中，灯孔在 lampAt） */
+/** 升降栏杆：定稿两米一格（gpt/gate_bay），墙头灯箱 gpt/gate_box，哪个没有哪个画初稿。fence 会动的那排（原点在地面，升足时底边贴地），slot 地上的槽，box 墙头的灯箱（原点在底面正中，灯孔在 lampAt） */
 export function turnGate(W) {
-  const f = new Kit({ ao: 0.1 }), s = new Kit({ ao: 0 }), b = new Kit({ ao: 0.1 }), n = Math.round(W / 0.4), m = Math.max(1, Math.round(W / 2)), done = () => ({ fence: f.mesh(), slot: s.mesh({ cast: false }), box: b.mesh() });
-  if (geoOf('gate_bay', 'fence') && into(b, 'gate_box')) { for (let i = 0; i < m; i++) { const o = { x: -W / 2 + (W * (i + 0.5)) / m, sx: W / m / 2 }; into(f, 'gate_bay', { node: 'fence', ...o }); into(s, 'gate_bay', o); } return done(); }
-  for (let i = 0; i <= n; i++) { const x = -W / 2 + 0.1 + ((W - 0.2) * i) / n, big = i % 5 === 0; f.add(cyl(big ? 0.075 : 0.042, big ? 0.075 : 0.042, H - 0.14, 6, 0), INK, 'metal', { x, y: (H - 0.14) / 2 }); f.add(big ? sphere(0.1, 8, 5) : taper(0.09, 0.16, 0.09, 0.012, 0.012, 0), '#ffc23a', 'gold', { x, y: H - (big ? 0.08 : 0.15) }); }
-  f.add(box(W - 0.1, 0.07, 0.09, 0), '#d99a2b', 'brass', { y: 0.86 }); const k = Math.round(W / 0.5); for (let i = 0; i < k; i++) f.add(box(W / k, 0.13, 0.13, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: -W / 2 + (W * (i + 0.5)) / k, y: 0.17, ao: 0 });
-  s.add(box(W, 0.018, 0.3, 0), '#1b1518', 'matte', { y: 0.006 }); for (const q of [-1, 1]) for (let i = 0; i < k; i++) s.add(box(W / k, 0.026, 0.09, 0), i & 1 ? INK : YEL, [0.5, 0, 0], { x: -W / 2 + (W * (i + 0.5)) / k, y: 0.008, z: q * 0.2, ao: 0 });
-  b.add(box(1.02, 0.3, 0.4, 0.05), '#3b3038', 'gloss', { y: 0.15 }); b.add(box(1.08, 0.05, 0.46, 0), '#d9a441', 'brass', { y: 0.03 }); b.add(box(1.08, 0.04, 0.46, 0), '#d9a441', 'brass', { y: 0.3 }); for (const x of lampAt) b.add(cyl(0.135, 0.12, 0.06, 10, 0), INK, 'metal', { x, y: 0.33 });
-  return done();
+  const f = new Kit({ ao: 0.1 }), s = new Kit({ ao: 0 }), b = new Kit({ ao: 0.1 }), n = Math.round(W / 0.4), m = Math.max(1, Math.round(W / 2)), k = Math.round(W / 0.5);
+  if (geoOf('gate_bay', 'fence')) for (let i = 0; i < m; i++) { const o = { x: -W / 2 + (W * (i + 0.5)) / m, sx: W / m / 2 }; into(f, 'gate_bay', { node: 'fence', ...o }); into(s, 'gate_bay', o); }
+  else {
+    for (let i = 0; i <= n; i++) { const x = -W / 2 + 0.1 + ((W - 0.2) * i) / n, big = i % 5 === 0; f.add(cyl(big ? 0.075 : 0.042, big ? 0.075 : 0.042, H - 0.14, 6, 0), INK, 'metal', { x, y: (H - 0.14) / 2 }); f.add(big ? sphere(0.1, 8, 5) : taper(0.09, 0.16, 0.09, 0.012, 0.012, 0), '#ffc23a', 'gold', { x, y: H - (big ? 0.08 : 0.15) }); }
+    f.add(box(W - 0.1, 0.07, 0.09, 0), '#d99a2b', 'brass', { y: 0.86 }); for (let i = 0; i < k; i++) f.add(box(W / k, 0.13, 0.13, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: -W / 2 + (W * (i + 0.5)) / k, y: 0.17, ao: 0 });
+    s.add(box(W, 0.018, 0.3, 0), '#1b1518', 'matte', { y: 0.006 }); for (const q of [-1, 1]) for (let i = 0; i < k; i++) s.add(box(W / k, 0.026, 0.09, 0), i & 1 ? INK : YEL, [0.5, 0, 0], { x: -W / 2 + (W * (i + 0.5)) / k, y: 0.008, z: q * 0.2, ao: 0 });
+  }
+  if (!into(b, 'gate_box')) { b.add(box(1.02, 0.3, 0.4, 0.05), '#3b3038', 'gloss', { y: 0.15 }); b.add(box(1.08, 0.05, 0.46, 0), '#d9a441', 'brass', { y: 0.03 }); b.add(box(1.08, 0.04, 0.46, 0), '#d9a441', 'brass', { y: 0.3 }); for (const x of lampAt) b.add(cyl(0.135, 0.12, 0.06, 10, 0), INK, 'metal', { x, y: 0.33 }); }
+  return { fence: f.mesh(), slot: s.mesh({ cast: false }), box: b.mesh() };
 }
 export const lampAt = [-0.32, 0, 0.32];
 

@@ -40,7 +40,7 @@ export const DOLL = {
   boss: { speed: 0.92, wake: 1.4, slip: 0.8, throwGap: 5, throwR: 6, slow: 0.6, slowT: 1, bare: 1.1, roll: 1.2, stretch: 2, fly: 8.5 }, // 董事长：速度是保安的几倍、坐起几秒、找拖鞋几秒、隔几秒甩一只、几米内甩、打中慢到几成、慢几秒、光脚快几倍、翻身几秒、天亮先伸几秒懒腰、拖鞋飞多快
 };
 export const PRESS = {
-  rolls: 3, roll: 30, change: 4, spin: 1.5, // 几卷纸、一卷几秒、换纸几秒、启动几秒
+  rolls: 3, roll: 30, change: 4, spin: 1.5, regret: 2, // 几卷纸、一卷几秒、换纸几秒、启动几秒、转起来几秒内再按算反悔（不费纸）
   base: 0.5, every: 6, cap: 8,              // 起步每秒几捆、几秒快一倍【案】、封顶
   jam: [16, 30], junk: 0.3, limp: 1,        // 第几到几秒卡、卡后值几成【案】、卡后每秒几捆
   lead: { shake: [8, 12], smoke: [5, 8], shrill: [1, 5] }, // 三步预告各提前几秒
