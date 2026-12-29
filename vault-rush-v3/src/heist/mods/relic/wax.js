@@ -23,7 +23,7 @@ export default class Wax extends Relic {
   /** 站在地上、而且是你搬来的：原来摆着的那会儿它就是个摆设 */
   get up() { const l = this.L; return this.state === 'down' && !!l?.rest && !l.gone; }
   tick(dt, held) {
-    const S = this.S; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.wax'] = S.run.no || 1; S.floatP(L('保安先抱住它，可摄像头看得更远', 'Guards grab it, not you. But cameras see it sooner'), 'info', 1.2); }
+    const S = this.S; if (held && this.tipT > 0 && (this.tipT -= dt) <= 0) { S.state.d.seen['rl.wax'] = S.run.no || 1; S.ui.toast(L('保安先抱住它，可摄像头看得更远', 'Guards grab it, not you. But cameras see it sooner'), 'info', 3200); /* 一整句话，飘字一秒就没了，读不完 */ }
     this.chip?.set(this.n ? L(`上当 ${this.n}`, `Fooled ${this.n}`) : ''); this._stare(dt); this._hold(dt); this._nod(dt, held); if (this.up) this._bait();
   }
   /** 追兵路过八米内都要来抱一次；巡逻的看见了站住瞪它 */

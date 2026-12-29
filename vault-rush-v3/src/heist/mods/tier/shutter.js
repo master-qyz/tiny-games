@@ -44,10 +44,10 @@ export default class CounterShutter {
     if (!this.told) { this.told = true; S.ui.floatAt(_v.set(this.x, 2.7, this.z), S.camera, L(`卷帘 ${T.warn} 秒后落下！`, `Shutter drops in ${T.warn}!`), 'bad', 1.4); }
     if (s !== this.beat) { this.beat = s; if (left > 0) S.audio.play('ticktock', { rate: 1.35 }); } this.p.lamp.visible = left % 0.5 > 0.22; if (left <= 0) this._drop();
   }
-  _drop() { const S = this.S; this.t = 0; this.p.lamp.visible = true; S.audio.play('pt_hook'); S.audio.play('whoosh', { rate: 0.7 }); }
+  _drop() { const S = this.S; this.t = 0; this.p.lamp.visible = true; S.audio.play('shutterfall'); /* 哗啦半秒，砸地那一下就在声音里，和 fall 对着 */ }
   _fall(dt) {
     if (this.down) return; const S = this.S; this.t += dt; this._put(clamp(this.t / FALL, 0, 1) ** 1.8); if (this.t < FALL) return;
-    this.down = true; this._clear(); this.solid.on = true; S.refreshPaths(); S.audio.play('doorbang', { vol: 0.75, rate: 1.15 }); S.engine.shake(0.3); for (let i = 0; i < 5; i++) S.fx.emit('dust', _v.set(this.q.x0 + ((this.q.x1 - this.q.x0) * (i + 0.5)) / 5, 0.15, this.z), 4, { speed: 1.8, up: 0.9 });
+    this.down = true; this._clear(); this.solid.on = true; S.refreshPaths(); S.engine.shake(0.3); for (let i = 0; i < 5; i++) S.fx.emit('dust', _v.set(this.q.x0 + ((this.q.x1 - this.q.x0) * (i + 0.5)) / 5, 0.15, this.z), 4, { speed: 1.8, up: 0.9 });
     const left = this.tills.reduce((a, t) => a + t.n, 0); if (left) S.ui.floatAt(_v.set(this.x, 2.6, this.z), S.camera, L('绕到柜台里面拿', 'Go round and grab it from inside'), 'info', 1.15); hit(S, this.first, 'shutter'); this._target();
   }
   /** 站在线上的人和东西让到近的那一边，免得卡进帘子里 */

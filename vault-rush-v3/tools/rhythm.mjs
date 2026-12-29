@@ -1,7 +1,8 @@
 // 节奏表：照界面上的“推荐”买东西、照“今晚去哪”第一张卡走的人，第几单出现什么新东西，最长连着几晚没有。
 // 和 pace.mjs 分工：那边看整局几小时、三种玩家；这边一晚一晚列出来，盯住“任意连着三晚里至少一晚有新东西”。
 // 抽卡、开单、结算、价格、推荐全是游戏里的真规则；这里只填“得没得手、搬了几成、老物件找没找到”。
-// 算新东西的只有六样：新店（带着它的新道具）、新今晚卡（坏牌、货单、突发、委托、手艺）、新规矩、新老物件（头一回听见、到家）、新地方、大活。
+// 算新东西的只有这几样：新店（带着它的新道具）、新今晚卡（坏牌、货单、突发、委托、手艺）、新规矩、新老物件（头一回听见、到家）、新地方、大活（零号金库同）。
+// 大活失手再来那晚也算：每失手一次规矩松一档、金库里多来一位街坊，不是老样子。摆设、街坊、买装备升级都不算。
 // 改过 data/chapters.js、data/tune/eco.js、data/street.js 以后重跑。
 // 用法：node tools/rhythm.mjs                 六个种子各打一局，列出每局最长空档
 //       node tools/rhythm.mjs --log=11        打一局逐单（MD=1 出表格）
@@ -50,7 +51,7 @@ export function rhythm(seed, { how = 'best', max = 160, who = WHO.普通 } = {})
     const lose = card.kind === 'big' ? who.key : card.kind === 'zero' ? who.fin * .6 ** tried : who.fail, heard = d.relics.heard[card.shadow] || 0;
     const run = playCard(d, card, { ok: r() >= lose, k: who.haul * (.8 + .4 * r()), relic: r() < who.find[Math.min(2, heard)] * who.carry }), p = run.plan, nov = [], more = [];
     if (p.beat && p.beat !== 'free' && !s0[p.beat]) nov.push('规矩 ' + p.beat); if (p.treat && d.story.seen[p.treat] && !s0[p.treat]) nov.push('今晚卡 ' + p.treat);
-    for (const [x, w] of [[p.big !== 'fakecat' && p.big, '大活 '], [p.mini, '小活 '], [p.act && 'act' + p.act, '零号金库 ']]) if (x) nov.push(...once(w + x, w + x));
+    for (const [x, w] of [[p.big !== 'fakecat' && p.big, '大活 '], [p.mini, '小活 '], [p.act && 'act' + p.act, '零号金库 ']]) if (x) nov.push(known.has(w + x) ? w + x + ' 再来' : once(w + x, w + x)[0]);
     if (p.mini) tries[p.mini] = (tries[p.mini] || 0) + 1; if (Object.keys(d.story.finale.friends).length > pals) nov.push('多一位街坊来帮忙'); // 零号金库失手一次，来一位店主帮着过关
     if (run.place.kind === 'special') nov.push(...once('去 ' + card.place, '新地方 ' + card.place));
     if (run.relic) { const id = run.relic.id, n = RELICS[id].name; nov.push(...once('hear ' + id, '听见 ' + n)); if (d.relics.home[id] && !h0[id]) nov.push('到家 ' + n); }

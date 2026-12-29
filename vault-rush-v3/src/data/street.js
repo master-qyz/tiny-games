@@ -7,14 +7,14 @@ import { ECO, SHOPUP } from './tune/eco.js';
  * 每家给什么道具、伙计在 data/kit.js 的 from 里
  */
 export const SHOPS = {
-  garage:  { id: 'garage',  name: L('快搬公司', 'Quick Movers Garage'),       open: 0, two: 3, price: [0, 120000],      relic: 'engine' },
-  noodle:  { id: 'noodle',  name: L('深夜面馆', 'Midnight Noodles'),          open: 1, two: 2, price: [6500, 70000],    relic: 'pot' }, // 第一单回来当场开张，不走工地
-  tea:     { id: 'tea',     name: L('老街茶馆', 'Old Street Teahouse'),       open: 1, two: 2, price: [25000, 70000],   relic: 'parrot' },
-  grocer:  { id: 'grocer',  name: L('百宝杂货', 'Odds & Ends'),               open: 1, two: 3, price: [25000, 120000],  relic: 'cannon' },
-  barber:  { id: 'barber',  name: L('阿强理发', "Ah Qiang's Barbershop"),     open: 2, two: 3, price: [42500, 120000],  relic: 'chair' },
-  laundry: { id: 'laundry', name: L('自助洗衣店', "Granny Sun's Laundry"),    open: 2, two: 4, price: [42500, 170000],  relic: 'fish' },
-  gallery: { id: 'gallery', name: L('地下画廊', 'The Basement Gallery'),      open: 3, two: 4, price: [65000, 170000],  relic: 'wax' },
-  club:    { id: 'club',    name: L('老街夜总会', 'Old Street Club'),         open: 4, two: 5, price: [100000, 275000], relic: 'jukebox' },
+  garage:  { id: 'garage',  name: L('快搬公司', 'Quick Movers Garage'),       open: 0, two: 3, price: [0, 100000],      relic: 'engine' },
+  noodle:  { id: 'noodle',  name: L('深夜面馆', 'Midnight Noodles'),          open: 1, two: 2, price: [6500, 65000],    relic: 'pot' }, // 第一单回来当场开张，不走工地
+  tea:     { id: 'tea',     name: L('老街茶馆', 'Old Street Teahouse'),       open: 1, two: 2, price: [20000, 65000],   relic: 'parrot' },
+  grocer:  { id: 'grocer',  name: L('百宝杂货', 'Odds & Ends'),               open: 1, two: 3, price: [20000, 100000],  relic: 'cannon' },
+  barber:  { id: 'barber',  name: L('阿强理发', "Ah Qiang's Barbershop"),     open: 2, two: 3, price: [32500, 100000],  relic: 'chair' },
+  laundry: { id: 'laundry', name: L('自助洗衣店', "Granny Sun's Laundry"),    open: 2, two: 4, price: [32500, 150000],  relic: 'fish' },
+  gallery: { id: 'gallery', name: L('地下画廊', 'The Basement Gallery'),      open: 3, two: 4, price: [55000, 150000],  relic: 'wax' },
+  club:    { id: 'club',    name: L('老街夜总会', 'Old Street Club'),         open: 4, two: 5, price: [80000, 250000],  relic: 'jukebox' },
 };
 export const SHOP_IDS = Object.keys(SHOPS);
 
@@ -42,16 +42,16 @@ export const DECOR = { tag: L('收入', 'Income'), say: (n) => L(`摆设 ${n} �
  * spots 有几个摆放位置（坐标在 data/town.js，存档只记第几个）；later = 上线以后才有，不算进 40 处
  */
 export const PLAZA = {
-  lamp:     { id: 'lamp',     name: L('路灯花坛', 'Lamps & Flowers'),               ch: 1, price: 30000,  spots: 3 },
-  chess:    { id: 'chess',    name: L('棋桌', 'Chess Table'),                       ch: 1, price: 30000,  spots: 3 },
-  grill:    { id: 'grill',    name: L('烤串车', 'Skewer Cart'),                     ch: 2, price: 47500,  spots: 2 },
-  line:     { id: 'line',     name: L('晾衣绳和鸽子屋', 'Laundry Line & Dovecote'), ch: 2, price: 47500,  spots: 2 },
-  lantern:  { id: 'lantern',  name: L('灯笼串', 'Lantern Strings'),                 ch: 3, price: 75000,  spots: 3 },
-  candy:    { id: 'candy',    name: L('糖葫芦车', 'Candied Fruit Cart'),            ch: 3, price: 75000,  spots: 2 },
-  toycar:   { id: 'toycar',   name: L('猫猫玩具车', 'Tin Cat Cart'),                 ch: 4, price: 120000, spots: 2 },
-  tree:     { id: 'tree',     name: L('大树圆凳', 'Big Tree Bench'),                ch: 4, price: 120000, spots: 2 },
-  teatable: { id: 'teatable', name: L('露天茶桌', 'Open-Air Tea'),                  ch: 5, price: 180000, spots: 2 },
-  dance:    { id: 'dance',    name: L('扇子舞音响', 'Fan-Dance Speaker'),           ch: 6, price: 300000, spots: 2 },
+  lamp:     { id: 'lamp',     name: L('路灯花坛', 'Lamps & Flowers'),               ch: 1, price: 22500,  spots: 3 },
+  chess:    { id: 'chess',    name: L('棋桌', 'Chess Table'),                       ch: 1, price: 22500,  spots: 3 },
+  grill:    { id: 'grill',    name: L('烤串车', 'Skewer Cart'),                     ch: 2, price: 40000,  spots: 2 },
+  line:     { id: 'line',     name: L('晾衣绳和鸽子屋', 'Laundry Line & Dovecote'), ch: 2, price: 40000,  spots: 2 },
+  lantern:  { id: 'lantern',  name: L('灯笼串', 'Lantern Strings'),                 ch: 3, price: 60000,  spots: 3 },
+  candy:    { id: 'candy',    name: L('糖葫芦车', 'Candied Fruit Cart'),            ch: 3, price: 60000,  spots: 2 },
+  toycar:   { id: 'toycar',   name: L('猫猫玩具车', 'Tin Cat Cart'),                 ch: 4, price: 95000,  spots: 2 },
+  tree:     { id: 'tree',     name: L('大树圆凳', 'Big Tree Bench'),                ch: 4, price: 95000,  spots: 2 },
+  teatable: { id: 'teatable', name: L('露天茶桌', 'Open-Air Tea'),                  ch: 5, price: 150000, spots: 2 },
+  dance:    { id: 'dance',    name: L('扇子舞音响', 'Fan-Dance Speaker'),           ch: 6, price: 225000, spots: 2 },
   tiger:    { id: 'tiger',    name: L('退休老虎', 'Retired Tiger'),                 gift: 'casino',   spots: 1 },
   bed:      { id: 'bed',      name: L('董事长的大床', "The Chairman's Bed"),        gift: 'mansion',  spots: 1 },
   piano:    { id: 'piano',    name: L('钢琴', 'The Piano'),                         relic: 'piano',   spots: 1 },

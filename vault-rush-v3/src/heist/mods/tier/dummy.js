@@ -68,7 +68,7 @@ export default class Dummy {
       const b = m.b, r = m.real.userData.room; if (b.fake && !b.done && far(S, b) < HUM && !r?.hid) { near = b; this._mark(m, Math.sin(S.t * 78) * 0.009); m.still = false; } else if (m.open !== b.open || !m.still || (r && !r.hid)) { this._mark(m); m.still = true; if (r && !r.hid) m.real.userData.room = m.shine.userData.room = null; }
     }
     const k = S.crack.lock; if (k?.b.fake && this.tapped !== k && S.run.kit.has.steth) { this.tapped = k; S.audio.play('hover', { vol: 0.6, rate: 0.6 }); S.floatP(L('听着是空的', 'Sounds empty'), 'info', 1.15); }
-    if (near && this.buzz <= 0 && S.phase === 'play') { this.buzz = 0.46; S.audio.play('tick', { vol: 0.5, rate: 0.55 }); haptics.feel('rumble', 0.6); }
+    if (near && this.buzz <= 0 && S.phase === 'play') { this.buzz = 0.46; S.audio.play('boxhum', { vol: 0.9 }); haptics.feel('rumble', 0.6); }
     if (this.pop) this._fist(dt);
   }
   /** 头一晚教他认：把记号写在提示上。以后只写几道锁 */

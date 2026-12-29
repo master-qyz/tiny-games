@@ -151,7 +151,7 @@ function fixtures(w, say) {
   for (const p of map.people) if (p.out && !'.:;,'.includes(G.floorAt(w.p(p.out).x, w.p(p.out).z))) say(`${p.role} 跑出去的位置 ${p.out} 不在地上`);
   map.cams.forEach((c, k) => { const { x, z } = w.p(c); if (!inside(G, x, z) || !G.wallNear(Math.round(c[0]), Math.round(c[1]))) say(`摄像头 ${k} 背后没有墙`); });
   for (const l of [...map.lasers, ...raw.rooms.map((r) => r.trap).filter(Boolean)]) for (const [p, q] of [[l.a, l.b], [l.b, l.a]]) { const a = w.p(p), b = w.p(q), t = 0.9 / Math.hypot(b.x - a.x, b.z - a.z); if (!inside(G, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) say(`激光端点 ${p} 不在室内`); }
-  if (!map.alarm || !inside(G, w.p(map.alarm).x, w.p(map.alarm).z)) say('没有报警钮');
+  if (map.alarm ? !inside(G, w.p(map.alarm).x, w.p(map.alarm).z) : !Object.values(special.MAPS).some((m) => m.rows === raw.rows || m === map)) say('没有报警钮'); // 特殊地点可以不写（印钞厂没人按报警钮）
   for (const r of raw.rooms) if (r.key) { const { x, z } = w.p(r.key); if (!G.solids.some((s) => s.tag === 'wall' && boxDist(s, x, z) < 0.3)) say(`${r.id} 钥匙没贴墙`); }
 }
 /** 空房里挂着钥匙：钥匙前面站得下人 */

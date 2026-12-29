@@ -1,11 +1,13 @@
 // 六家银行的海报式立面插画（canvas 2D）。行动面板的照片串、案卷大图与 3D 照片板共用。
 // 画法：天空与放射光 → 两层远景天际线 → 错开一版的橘色底影（套印错位）→ 建筑 → 街道 → 整张压一遍光与颗粒。
 // 光从右上的太阳来，建筑左侧背光。锁着的银行是夜里拍的：月光勾边、窗里只漏一点灯。
+// 赌场、豪宅、印钞厂、吞金港的楼和天色在 specialart.js；它用的零件也是这里导出去的。
 import { banks, placeOf } from '../data/places.js';
 import { makeRng } from '../core/util.js';
 import { L } from '../i18n.js';
+import { SPECIAL_ART } from './specialart.js';
 
-const INK = '#2a1d1a', GOLD = '#ffc23d', LIT = '#ffe6a6', LIT2 = '#f6b357', PAPER = '#fff8e6';
+export const INK = '#2a1d1a', GOLD = '#ffc23d', LIT = '#ffe6a6', LIT2 = '#f6b357', PAPER = '#fff8e6';
 //       天顶       天边       光芒       太阳       远景远     远景近     地面
 const SKY = [
   ['#ee8f3a', '#ffc978', '#ffd790', '#fff3cf', '#eda55c', '#cf7740', '#6d4338'],
@@ -16,25 +18,25 @@ const SKY = [
   ['#d9401f', '#ffb45c', '#fb9a50', '#fff0b8', '#dd6b3e', '#a93c28', '#561d19'],
 ];
 
-const box = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-const poly = (g, c, ...pt) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < pt.length; i += 2) g[i ? 'lineTo' : 'moveTo'](pt[i], pt[i + 1]); g.fill(); };
-const disc = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-const line = (g, c, w, ...pt) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < pt.length; i += 2) g[i ? 'lineTo' : 'moveTo'](pt[i], pt[i + 1]); g.stroke(); };
+export const box = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+export const poly = (g, c, ...pt) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < pt.length; i += 2) g[i ? 'lineTo' : 'moveTo'](pt[i], pt[i + 1]); g.fill(); };
+export const disc = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+export const line = (g, c, w, ...pt) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < pt.length; i += 2) g[i ? 'lineTo' : 'moveTo'](pt[i], pt[i + 1]); g.stroke(); };
 /** 竖向渐变 */
-const vg = (g, y0, y1, ...c) => { const k = g.createLinearGradient(0, y0, 0, y1); c.forEach((x, i) => k.addColorStop(i / (c.length - 1), x)); return k; };
-const shadeOf = (a) => `rgba(42,14,18,${a})`, lightOf = (a) => `rgba(255,246,214,${a})`;
+export const vg = (g, y0, y1, ...c) => { const k = g.createLinearGradient(0, y0, 0, y1); c.forEach((x, i) => k.addColorStop(i / (c.length - 1), x)); return k; };
+export const shadeOf = (a) => `rgba(42,14,18,${a})`, lightOf = (a) => `rgba(255,246,214,${a})`;
 
 /** 墙：左侧背光、右缘受光、底部压暗、细砖缝 */
-function wall(g, c, x, y, w, h, { brick = 6, dark = 0.3 } = {}) {
+export function wall(g, c, x, y, w, h, { brick = 6, dark = 0.3 } = {}) {
   box(g, c, x, y, w, h);
   g.fillStyle = shadeOf(0.085); if (brick) for (let i = brick; i < h - 1; i += brick) g.fillRect(x, y + i, w, 0.7);
   const k = g.createLinearGradient(x, 0, x + w, 0); k.addColorStop(0, shadeOf(0.36)); k.addColorStop(0.34, shadeOf(0.1)); k.addColorStop(0.7, lightOf(0)); k.addColorStop(1, lightOf(0.3)); box(g, k, x, y, w, h);
   box(g, vg(g, y, y + h, shadeOf(0), shadeOf(0), shadeOf(dark)), x, y, w, h);
 }
 /** 檐口：上缘亮线，下面一道投影 */
-function ledge(g, c, x, y, w, h, drop = 4) { box(g, c, x, y, w, h); box(g, lightOf(0.55), x, y, w, h * 0.22); box(g, shadeOf(0.16), x, y + h * 0.7, w, h * 0.3); box(g, shadeOf(0.3), x + 2, y + h, w - 4, drop); }
+export function ledge(g, c, x, y, w, h, drop = 4) { box(g, c, x, y, w, h); box(g, lightOf(0.55), x, y, w, h * 0.22); box(g, shadeOf(0.16), x, y + h * 0.7, w, h * 0.3); box(g, shadeOf(0.3), x + 2, y + h, w - 4, drop); }
 /** 亮着灯的窗 */
-function win(g, x, y, w, h, { bars = 1, rows = 1, arch = false, frame = INK, sill = null } = {}) {
+export function win(g, x, y, w, h, { bars = 1, rows = 1, arch = false, frame = INK, sill = null } = {}) {
   const f = Math.max(1.3, Math.min(2.4, w * 0.12)), shape = (e) => { g.beginPath(); if (arch) { g.moveTo(x - e, y + h + e); g.lineTo(x - e, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2 + e, Math.PI, 0); g.lineTo(x + w + e, y + h + e); } else g.rect(x - e, y - e, w + e * 2, h + e * 2); };
   g.fillStyle = frame; shape(f); g.fill(); g.fillStyle = vg(g, y, y + h, LIT, LIT2); shape(0); g.fill();
   g.save(); shape(0); g.clip(); poly(g, 'rgba(255,255,255,.4)', x, y, x + w * 0.5, y, x + w * 0.1, y + h, x, y + h); box(g, shadeOf(0.2), x, y, w, h * 0.13); g.restore();
@@ -48,19 +50,19 @@ function column(g, c, x, y, w, h) {
   for (const [yy, hh] of [[y, 5], [y + h - 5, 5]]) { box(g, c, x - 2.5, yy, w + 5, hh); box(g, lightOf(0.4), x - 2.5, yy, w + 5, 1.2); box(g, shadeOf(0.24), x - 2.5, yy + hh - 1, w + 5, 1); }
 }
 /** 金库门徽 */
-function vault(g, x, y, r) {
+export function vault(g, x, y, r) {
   disc(g, INK, x, y, r); const k = g.createRadialGradient(x + r * 0.3, y - r * 0.35, r * 0.05, x, y, r * 0.9); k.addColorStop(0, '#fff0b4'); k.addColorStop(0.5, GOLD); k.addColorStop(1, '#c47f10'); disc(g, k, x, y, r * 0.86);
   disc(g, INK, x, y, r * 0.58); g.lineCap = 'round'; for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3 + 0.3, c = Math.cos(a) * r * 0.46, s = Math.sin(a) * r * 0.46; line(g, GOLD, r * 0.13, x - c, y - s, x + c, y + s); } disc(g, '#fff0b4', x, y, r * 0.15);
   for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; disc(g, '#8a5606', x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, r * 0.05); }
 }
-function text(g, s, x, y, size, color) { g.fillStyle = color; g.font = `900 ${size}px "Noto Sans SC","PingFang SC","WenQuanYi Zen Hei",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }
+export function text(g, s, x, y, size, color) { g.fillStyle = color; g.font = `900 ${size}px "Noto Sans SC","PingFang SC","WenQuanYi Zen Hei",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }
 /** 雨棚：条纹 + 荷叶边 + 下面的投影 */
 function awning(g, x, y, w, h, n, a, b) {
   box(g, shadeOf(0.32), x - 1, y + h, w + 2, 6);
   for (let i = 0; i < n; i++) { const c = i % 2 ? b : a, x0 = x + (w * i) / n, x1 = x + (w * (i + 1)) / n, o = (t) => (t - x - w / 2) * 0.06; poly(g, c, x0, y, x1, y, x1 + o(x1), y + h, x0 + o(x0), y + h); g.beginPath(); g.arc((x0 + x1) / 2 + o((x0 + x1) / 2), y + h, (x1 - x0) * 0.53, 0, Math.PI); g.fill(); }
   poly(g, vg(g, y, y + h + 4, lightOf(0.34), shadeOf(0.2)), x, y, x + w, y, x + w * 1.03, y + h, x - w * 0.03, y + h);
 }
-function lamp(g, x, h = 54) { box(g, INK, x - 1.3, -h, 2.6, h); box(g, INK, x - 3.5, -3, 7, 3); const k = g.createRadialGradient(x, -h - 4, 1, x, -h - 4, 18); k.addColorStop(0, 'rgba(255,236,170,.85)'); k.addColorStop(1, 'rgba(255,220,140,0)'); disc(g, k, x, -h - 4, 18); disc(g, '#fff3c8', x, -h - 4, 5.5); box(g, INK, x - 4, -h - 11, 8, 2.4); }
+export function lamp(g, x, h = 54) { box(g, INK, x - 1.3, -h, 2.6, h); box(g, INK, x - 3.5, -3, 7, 3); const k = g.createRadialGradient(x, -h - 4, 1, x, -h - 4, 18); k.addColorStop(0, 'rgba(255,236,170,.85)'); k.addColorStop(1, 'rgba(255,220,140,0)'); disc(g, k, x, -h - 4, 18); disc(g, '#fff3c8', x, -h - 4, 5.5); box(g, INK, x - 4, -h - 11, 8, 2.4); }
 function tree(g, x, r, c = '#3f7d4f') { box(g, '#4a2c1e', x - 1.6, -r * 1.1, 3.2, r * 1.1); disc(g, c, x, -r * 1.7, r); disc(g, c, x - r * 0.75, -r * 1.25, r * 0.7); disc(g, c, x + r * 0.75, -r * 1.3, r * 0.72); disc(g, 'rgba(255,240,170,.24)', x + r * 0.3, -r * 1.95, r * 0.6); disc(g, shadeOf(0.2), x - r * 0.7, -r * 1.1, r * 0.55); }
 function flag(g, x, y, c, dir = 1) { box(g, INK, x - 1, y, 2, 48); disc(g, GOLD, x, y - 1, 2.4); g.fillStyle = c; g.beginPath(); g.moveTo(x + dir, y + 2); g.quadraticCurveTo(x + dir * 9, y - 3, x + dir * 16, y + 3); g.quadraticCurveTo(x + dir * 22, y + 8, x + dir * 29, y + 4); g.lineTo(x + dir * 29, y + 17); g.quadraticCurveTo(x + dir * 22, y + 21, x + dir * 16, y + 16); g.quadraticCurveTo(x + dir * 9, y + 10, x + dir, y + 16); g.fill(); }
 /** 停在街角的那辆送奶面包车 */
@@ -155,9 +157,9 @@ const layer = (w, h, fn) => { const c = document.createElement('canvas'); c.widt
 
 const TALL = [138, 188, 166, 172, 166, 188]; // 各家建筑连旗杆的高度，决定画面里能放多大
 
-/** 在 g 上画一张 w×h 的银行海报。locked: 夜里的剪影。横幅很宽时建筑偏右，把左边让给标题 */
+/** 在 g 上画一张 w×h 的银行海报。bank.art 是特殊地点自己的那份楼和天色，没有就按 bank.id 画六家银行。locked: 夜里的剪影。横幅很宽时建筑偏右，把左边让给标题 */
 export function drawBank(g, w, h, bank, { locked = false, rays = true } = {}) {
-  const p = bank.pal, sky = SKY[bank.id], wide = w / h > 2.6, ground = h * (wide ? 0.9 : 0.86), s = Math.min(w / 278, (ground * 0.965) / TALL[bank.id]), cx = w * (wide ? 0.61 : 0.5), R = Math.hypot(w, h);
+  const p = bank.pal, own = bank.art, sky = own ? own.sky : SKY[bank.id], wide = w / h > 2.6, ground = h * (wide ? 0.9 : 0.86), s = Math.min(w / 278, (ground * 0.965) / (own ? own.tall : TALL[bank.id])), cx = w * (wide ? 0.61 : 0.5), R = Math.hypot(w, h);
   const put = (q) => { q.translate(cx, ground); q.scale(s, s); };
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   const sx = cx + (wide ? 178 : 98) * s, sy = h * (wide ? 0.36 : 0.27); // 太阳 / 月亮
@@ -180,7 +182,7 @@ export function drawBank(g, w, h, bank, { locked = false, rays = true } = {}) {
   // —— 街道
   g.fillStyle = locked ? '#071c1c' : vg(g, ground, h, sky[6], '#1f1012'); g.fillRect(0, ground, w, h - ground + 1); g.fillStyle = locked ? 'rgba(160,220,200,.2)' : lightOf(0.55); g.fillRect(0, ground, w, 1.8 * s);
   // —— 建筑
-  const art = layer(w, h, (q) => { put(q); DRAW[bank.id](q, p); });
+  const art = layer(w, h, (q) => { put(q); (own ? own.draw : DRAW[bank.id])(q, p); });
   const flat = (c) => layer(w, h, (q) => { q.drawImage(art, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = c; q.fillRect(0, 0, w, h); });
   if (locked) {
     g.drawImage(flat('#a9d8c4'), 1.5 * s, -1.2 * s); g.drawImage(flat('#0a2625'), 0, 0); // 月光勾出右上缘
@@ -201,6 +203,6 @@ const cache = new Map();
 /** 带缓存的海报 dataURL。id 写地点 id，也认按解锁先后的序号 */
 export function bankImage(id, locked = false, w = 480, h = 240) {
   const k = id + '|' + locked + '|' + w + '|' + h;
-  if (!cache.has(k)) { const p = typeof id === 'number' ? banks()[id] : placeOf(id), c = layer(w, h, (g) => drawBank(g, w, h, { id: p.rank, pal: p.pal }, { locked })); cache.set(k, `${c.toDataURL('image/jpeg', 0.9)}`); }
+  if (!cache.has(k)) { const p = typeof id === 'number' ? banks()[id] : placeOf(id), c = layer(w, h, (g) => drawBank(g, w, h, { id: p.rank, pal: p.pal, art: SPECIAL_ART[p.id] }, { locked })); cache.set(k, `${c.toDataURL('image/jpeg', 0.9)}`); }
   return cache.get(k);
 }

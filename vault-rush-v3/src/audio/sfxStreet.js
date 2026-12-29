@@ -68,6 +68,7 @@ export function sfx(def, K) {
     const x = buf(1.7); for (let p = 0; p < 8; p++) { const step = 0.205 + r() * 0.05, g = 0.45 + r() * 0.55, a = r() * 0.16; for (let t = a; t < 1.3 + v * 0.1; t += step * (0.92 + r() * 0.16)) palm(x, t, r, g * (t > 1 ? 1 - (t - 1) * 1.6 : 1) * (0.6 + r() * 0.5)); } return fade(x, 0.002, 0.25);
   }, { n: 2, poly: 2, gap: 0.3, room: 1 });
   def('salutehat', -24, (r) => { const x = buf(0.42); whooshy(x, 0, 0.12, r, 400, 1300, 900, 0.8, 0.9); hiss(x, 0.11, 0.03, { f: 900, q: 0.8, env: perc(0.0008, 0.024), g: 0.9, rng: r }); thud(x, 0.11, r, { f: 170, d: 0.04, g: 0.4, nz: 0.6, nf: 600 }); thud(x, 0.2, r, { f: 120, d: 0.06, g: 0.6, nz: 0.5, nf: 500 }); shards(x, 0.13, 3, 0.05, 0.12, r); return fade(x, 0.002, 0.06); }, { poly: 1, gap: 0.2 }); // 抬手碰帽檐，脚跟一并
+  def('equip', -22, (r) => { const x = buf(0.5); whooshy(x, 0, 0.13, r, 500, 1700, 1000, 0.9, 0.8); hiss(x, 0.09, 0.08, { f: 1300, q: 0.6, env: hump(0.01, 0.02, 0.05), g: 0.8, rng: r, rough: 0.7, grain: 0.003 }); thud(x, 0.15, r, { f: 150, d: 0.06, g: 0.7, nz: 0.6, nf: 700 }); ring(x, 0.215, [[1560, 0.5, 0.03], [2480, 0.25, 0.02], [620, 0.4, 0.04]], 0.7, 0.0005); return fade(x, 0.002, 0.1); }, { poly: 2, gap: 0.12, jit: 0.02 }); // 帽兜往头上一套，扣子咔哒
 }
 
 /** 老街的环境声：场景按镜头离店的远近调音量，最多同时开四条 */
@@ -91,5 +92,5 @@ export const loops = (K) => ({
 /** 跟着同名音效一起震：[重, 轻, 毫秒]。纸声、铃铛、剪刀这些轻的不震 */
 export const HAPTIC = {
   clothpull: [0.15, 0.25, 120], polesfall: [0.45, 0.35, 220], lampon: [0, 0.2, 35], signbuzz: [0, 0.3, 120], mallet: [0.35, 0.2, 60], drumroll: [0.1, 0.3, 200], popup: [0, 0.22, 40], starup: [0.1, 0.35, 160],
-  shutter: [0, 0.25, 40], stampdown: [0.4, 0.2, 80], potgong: [0.6, 0.5, 220], gavel: [0.4, 0.3, 70], goose: [0, 0.2, 60], partycannon: [0.7, 0.6, 260], hollowcat: [0.2, 0.15, 60], endwhistle: [0.1, 0.35, 160], clap: [0, 0.12, 120], salutehat: [0, 0.15, 40],
+  shutter: [0, 0.25, 40], stampdown: [0.4, 0.2, 80], potgong: [0.6, 0.5, 220], gavel: [0.4, 0.3, 70], goose: [0, 0.2, 60], partycannon: [0.7, 0.6, 260], hollowcat: [0.2, 0.15, 60], endwhistle: [0.1, 0.35, 160], clap: [0, 0.12, 120], salutehat: [0, 0.15, 40], equip: [0, 0.2, 50],
 };

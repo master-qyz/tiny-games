@@ -24,7 +24,7 @@ export class Three extends Gate {
     this.real = this.cats[real]; const g = new THREE.CircleGeometry(ZERO.dolly + 1.1, 36).rotateX(-Math.PI / 2); this.glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffd36b', transparent: true, opacity: 0.4, depthWrite: false })); this.glow.position.set(this.real.x, 0.03, this.real.z); this.glow.visible = false; S.scene.add(this.glow); S.warm.push(this.glow); S.rf.hide.push(this.glow);
     haulOf(A).seat({ cat: this.real.cat, box: this.real.box, x: this.real.x, z: this.real.z }); this.flop = -1;
   }
-  hint() { return this.way === 'slow' && this.cats.some((q) => q.heard) ? L('“咚”是空的，“嗡”是真的', 'A thunk is hollow. A hum is the real one') : this.way === 'slow' ? L('只有一只是真金的，一只只敲', 'Only one is real gold. Knock on each') : null; }
+  hint() { return this.way === 'slow' && this.cats.some((q) => q.heard) ? L('“咚”是空的，“嗡”是真的', 'A thunk is hollow. A hum is the real one') : this.way === 'slow' ? L('只有一只是真金的，一只只敲', 'Only one is real gold. Knock on each') : this.way === 'friend' ? L('走到梅姨跟前，她认得哪只是真的', 'Get to Auntie Mei. She can tell') : null; }
   /** 笨办法只指还没敲过的，不替你说哪只是真的；三只都敲过了才指给你看 */
   goal() {
     if (this.way === 'friend') { const p = this.pt(this.cfg.friend); if (!(this.pointed > 0)) return { x: p.x, z: p.z, y: 2.4 }; } const P = this.S.player.pos, d = (q) => Math.hypot(q.x - P.x, q.z - P.z), q = this.way === 'slow' ? this.cats.filter((o) => !o.heard && !o.out).sort((a, b) => d(a) - d(b))[0] || this.real : this.real; if (this.way === 'slow' && this.real.heard) return { x: this.real.x, z: this.real.z, y: 3.7, ic: 'star' }; return { x: q.x, z: q.z, y: 3.7, ic: this.way === 'kit' ? 'loupe' : 'gloves' };

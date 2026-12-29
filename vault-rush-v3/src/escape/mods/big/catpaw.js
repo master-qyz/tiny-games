@@ -114,6 +114,7 @@ export default class CatPaw {
     this.cd = Math.max(0, this.cd - dt); this.popCd = Math.max(0, this.popCd - dt); if (this.call) { this.callT += dt; if (this.call.gone || this.call.mode === 'wreck') this.call = null; }
     const live = !E.over && !(E.fin.on && E.fin.leash() !== null); let near = false, any = false; if (live) for (const p of E.police.list) { if (p.mode === 'wreck' || p.mode === 'parked') continue; any ||= Math.abs(p.s - Z.s) < K.bell.range; near ||= this._in(p, p === this.call ? 1 : 0.95); }
     this.lone = live && any ? this.lone + dt : 0; if (this.lone > K.auto && !this.call && this.phase === 'rest' && !this.tight) { const p = this._pick(); if (p) { this.lone = 0; this._summon(p); cat.kick(1); E.audio.play('catbell', { vol: 0.6 }); } } // 半天没拍到：它自己晃晃铃铛招一辆来
+    const pk = E.engine.portrait - 1; if (pk > 0 && live && E.cam.mode === 'chase') E.cam.x += pk * 1.6 * Math.min(1, dt * 7); // 竖屏窄，镜头往右挪一点，不然拍下去那块地方在画面外头
     this._paw(dt, near, live); this._reach(dt); this._mood(dt); this._flying(dt); this._shot(dt); this._ui();
     const m = this.mark, up = this.phase === 'tell' ? 0.72 + Math.sin(this.t * 26) * 0.28 : this.phase === 'slap' || this.phase === 'stay' ? 1 : this.call ? 0.5 : 0.26; m.visible = live; if (live) { m.material.opacity = damp(m.material.opacity, up, 18, dt); E.track.place(m, Z.s, Z.x, E.ground(Z.s, Z.x) + 0.05, T.va); }
   }
@@ -123,7 +124,7 @@ export default class CatPaw {
     if (this.phase === 'rest') { const mine = this.call && this._in(this.call); if (live && (this.t > rest || near && this.t > P.early || mine && this.t > 0.15)) { go('tell'); this.combo = 0; this.done = false; E.audio.play('pawtell', { vol: near ? 1 : 0.35 }); this.cat.light('paw', 1.6); this._eyes(true); } }
     else if (this.phase === 'tell') { if (this.t > P.tell) go('slap'); }
     else if (this.phase === 'slap') { if (this.t > K.slap * 0.55) this._hit(live); if (this.t > K.slap) go('stay'); }
-    else if (this.phase === 'stay') { this._hit(live); if (this.t > K.stay) { go('back'); this.cat.light('paw', 0.25); if (this.combo > 1) { E.floatVan(L('双黄蛋！', 'Two for one!'), 'gold', 1.4); E.audio.play('coin', { vol: 0.8 }); } } }
+    else if (this.phase === 'stay') { this._hit(live); if (this.t > K.stay) { go('back'); this.cat.light('paw', 0.25); if (this.combo > 1) { E.floatVan(L('双黄蛋！', 'Two for one!'), 'gold', 1.4); E.audio.play('gold', { vol: 0.8 }); } } }
     else if (this.t > K.back) go('rest');
   }
   _hit(live) {

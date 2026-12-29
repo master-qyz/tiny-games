@@ -11,7 +11,9 @@ import { canAdd, fix, nameOf, owned, put, saveKit, sizeOf, take } from '../../ga
 import { icon } from '../../ui/icons.js';
 import { bankImage } from '../../ui/bankart.js';
 import { hueOf, pic } from '../../ui/kit/panel.js';
+import { swapped, undo } from '../../ui/kit/swap.js';
 import { kick } from '../../ui/widgets.js';
+import { backfill, looked, told } from './found.js';
 import { next } from './model.js';
 
 const mine = (d) => fix(d, d.kit.sets[d.kit.cur]), has = (k, id) => k.items.includes(id) || k.crew.includes(id) || k.seat === id;
@@ -32,14 +34,20 @@ export function gifts(d, unveils = []) {
 
 /** 店里送的那张。done 关掉以后叫 */
 export function giftCard(S, g, done) {
-  const { state, audio, ui } = S, d = state.d, s = SHOPS[g.shop], rows = g.ids.map(row); let close = null;
+  const { state, audio, ui } = S, d = state.d, s = SHOPS[g.shop], rows = g.ids.map(row); backfill(d, g.ids); told(d, g.ids); state.touch(); let close = null;
   function row(id) {
     const b = h('button.btn.gold', { type: 'button', 'data-focus': 'bring-' + id, onclick: () => tap() }), el = h('div.ul-row', { 'data-item': id, style: { '--hue': hueOf(id) } }, h('span.ul-pic', pic(id)), h('div.ul-main', h('div.ul-name', h('b', nameOf(id)), h('i', id in CREW ? L('来帮忙的伙计', 'Crew member') : L(`占 ${sizeOf(id)} 格`, sizeOf(id) === 1 ? '1 slot' : `${sizeOf(id)} slots`))), h('p', TEXT[id].does), TEXT[id].cost ? h('p.ul-cost', icon('minus'), TEXT[id].cost) : null), b);
     el.sync = () => { const k = mine(d), on = has(k, id), r = on ? null : bring(d, k, id); el.classList.toggle('on', on); b.classList.toggle('gold', !on); b.classList.toggle('ghost', on); b.disabled = !on && !r; fill(b, on ? [icon('check'), L('带上了', 'Packed')] : r?.drop.length ? h('span.two', L('带上它', 'Bring it'), h('small', L(`换下${r.drop.map(nameOf).join('、')}`, `Swaps out ${r.drop.map(nameOf).join(', ')}`))) : L('带上它', 'Bring it')); };
-    const tap = () => { const k = mine(d); if (has(k, id)) saveKit(d, take(k, id)); else { const r = bring(d, k, id); if (!r) return; saveKit(d, r.kit); audio.play('hook'); audio.play('stepdone', { delay: .1 }); kick(el, 'got'); } state.touch(); S.live.kit = JSON.parse(JSON.stringify(d.kit)); for (const x of rows) x.sync(); S.indoor?.sync(d); S.hud?.showKit(); };
+    const tap = () => { const k = mine(d); if (has(k, id)) saveKit(d, undo(d, k, id).kit); /* 反悔了：换下来的那样也回到原来那格 */ else { const r = bring(d, k, id); if (!r) return; swapped(d, k, id, r.drop); saveKit(d, r.kit); looked(d, id); audio.play('hook'); audio.play('stepdone', { delay: .1 }); kick(el, 'got'); } state.touch(); S.live.kit = JSON.parse(JSON.stringify(d.kit)); for (const x of rows) x.sync(); S.indoor?.sync(d); S.hud?.showKit(); };
     return el;
   }
   const boon = g.place ? null : next(d, 'shop:' + g.shop).say?.[0]; for (const r of rows) r.sync(); close = ui.modal({ title: g.place ? L(`${SPECIALS[g.place].name}，得手了`, `${SPECIALS[g.place].name}: cleaned out`) : g.from ? L(`${s.name}翻新好了`, `${s.name} got better`) : L(`${s.name}开张了`, `${s.name} is open`), cls: 'unlock', body: h('div', boon ? h('div.ul-boon', icon('up'), h('div', h('small', L('从今以后', 'From now on')), h('b', boon))) : null, rows.length ? h('p.ul-say', g.place ? L('从那儿带回来的，带上试试', 'You brought this back. Try it out') : L('街坊送你的新家伙，带上试试', 'New toys from the neighbors. Try them out')) : null, rows), start: () => rows[0]?.querySelector('.btn'), buttons: [{ text: L('好了', 'Done') }], onclose: done }); kick(ui.modals.lastChild?.firstChild, 'burst'); audio.play('unlock'); return close;
+}
+/** 手上多了几样道具、一直没跟他说过（多半是旧存档第一次打开新版）：列出来，说清各自干什么，带他去道具页。ids 最多列四样，多的说个数 */
+export function foundCard(S, ids, done) {
+  const { state, audio, ui } = S, few = ids.slice(0, 4), more = ids.length - few.length; told(state.d, ids); state.touch(); audio.play('unlock');
+  const shut = ui.modal({ title: L('你有新道具了', 'You have new gadgets'), cls: 'unlock', onclose: done, buttons: [{ text: L('去看看', 'Show me'), focus: true, act: () => { setTimeout(() => S.open('kit', { id: ids[0] }), 0); } }, { text: L('等会儿再说', 'Later'), kind: 'ghost' }],
+    body: h('div', h('p.ul-say', L('都放在道具页了。带上才用得上，随时能换，不花钱', "They're on the Gadgets page. Pack one to use it. Swap any time, free")), few.map((id) => h('div.ul-row.plain.toy', { style: { '--hue': hueOf(id) } }, h('span.ul-pic', pic(id)), h('div.ul-main', h('div.ul-name', h('b', nameOf(id))), h('p', TEXT[id].does)))), more > 0 ? h('p.ul-say', L(`还有 ${more} 样，道具页上标着“新”`, `${more} more, marked New on the page`)) : null) }); kick(ui.modals.lastChild?.firstChild, 'burst'); return shut;
 }
 /** 从上一版存档过来的：装备改成一级一级升了，退了多少钱、补了几点技能点。back 退的钱，pts 现在能用的点数 */
 export function upCard(S, { back = 0, pts = 0 }, done) {

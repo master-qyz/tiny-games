@@ -13,8 +13,8 @@ import { advise, canBuy, goal, jobsTo, next, pageOf, pickGear, pieces, runsText,
 import { prefs } from '../../core/prefs.js';
 import { kick } from '../../ui/widgets.js';
 
-/** trip 第一趟回来最多教几样、以后每趟几样；rest 买完让人看够，隔几秒再指下一样，show 换了新样、要看它演完；turn 翻页的动画走完再指；look 多久重新量一次位置；off 按了别的几个按钮就算过；quiet 手停下来几秒以后才许滚动列表；seat 刚指过去这几秒里，露一半的会滚到中间；kit 道具页那句停几秒 */
-const G = { trip: [3, 1], rest: 1.3, show: 2.9, turn: .4, look: .1, off: 2, quiet: .9, seat: .4, kit: 9 };
+/** trip 第一趟回来最多教几样、以后每趟几样；rest 买完让人看够，隔几秒再指下一样，show 换了新样、要看它演完；turn 翻页的动画走完再指；look 多久重新量一次位置；off 按了别的几个按钮就算过；quiet 手停下来几秒以后才许滚动列表；seat 刚指过去这几秒里，页面重排把它顶走了再摆一次；mid 离正中多远（占列表高度几成）就要滚；kit 道具页那句停几秒 */
+const G = { trip: [3, 1], rest: 1.3, show: 2.9, turn: .4, look: .1, off: 2, quiet: .9, seat: .8, mid: .2, kit: 9 };
 /** two 第一趟的第二件装备；more 钱还够买推荐的：只亮框、不压暗 */
 const K = (id) => 'guide:' + id, STEPS = ['buy', 'two', 'skill', 'shop', 'more', 'kit', 'go'], OLD = ['skill', 'buy'], FREE = ['two', 'more', 'go'];
 
@@ -94,19 +94,18 @@ export function mountGuide(S, U, bar) {
   const down = () => { held = true; idle = 0; }, up = (e) => { if (e.type === 'blur' && e.target !== globalThis) return; held = false; idle = 0; }, wheel = () => { idle = 0; };
   U.el.addEventListener('click', onclick, true); U.el.addEventListener('pointerdown', down, true); U.el.addEventListener('wheel', wheel, { passive: true, capture: true }); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, up, true);
 
-  /** 要按的那样只露一半（手机上道具格常在最底下）：把它滚到中间来 */
-  function seat(n) {
-    if (!U.body.contains(n)) return; let p = n.parentElement; while (p !== U.body && !(p.scrollHeight > p.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
-    const q = boxOf(n), b = boxOf(p), o = boxOf(U.body), top = Math.max(b.top, o.top), low = Math.min(b.bottom, o.bottom); if (q.top < top + 6 || q.bottom > low - 10) p.scrollTop += q.top + q.height / 2 - (top + low) / 2;
+  /** 要亮的那样离列表正中还差多少：露着又在中间附近是 0；已经滚到头、再也滚不动的也是 0。面板里头还有自己会滚的框，就认那个框 */
+  function away(n) {
+    if (!U.body.contains(n)) return null; let p = n.parentElement; while (p !== U.body && !(p.scrollHeight > p.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+    const q = boxOf(n), b = boxOf(p), o = boxOf(U.body), top = Math.max(b.top, o.top), low = Math.min(b.bottom, o.bottom), by = q.height > low - top ? q.top - top : (q.top + q.bottom - top - low) / 2; if (q.top >= top + 6 && q.bottom <= low - 10 && Math.abs(by) <= (low - top) * G.mid) return null; // 比列表还高的，对齐上边
+    const go = clamp(by, -p.scrollTop, p.scrollHeight - p.clientHeight - p.scrollTop); return Math.abs(go) > 1 ? () => { p.scrollTop += go; } : null;
   }
 
-  /** 这一行整个露在外面没有 */
-  const whole = (n) => { const q = boxOf(n), b = boxOf(U.body); return q.top >= b.top - 2 && q.bottom <= b.bottom + 2; };
   const rel = (n, o) => { const q = boxOf(n); return { x: q.left - o.left, y: q.top - o.top, w: q.width, h: q.height }; }, over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   /** 量位置：手从哪边伸过来、气泡摆哪儿。字压不到指着的那样东西；页签、“下一步”那条、写着要紧数字的地方（data-keep）也尽量让开 */
   function place(a) {
-    const o = boxOf(U.el), W = o.width, H = o.height, q = rel(a.n, o), r = a.area ? rel(a.area, o) : q, cx = q.x + q.w / 2, cy = q.y + q.h / 2, inner = U.body.contains(a.n) ? rel(U.body, o) : null, tall = W < H;
-    if (inner && (Math.min(cy, q.y + 40) < inner.y + 4 || Math.min(cy, q.y + 40) > inner.y + inner.h - 4)) return false; const pad = a.area ? 3 : 2, HL = 58; // 滚出去了就先不指
+    const o = boxOf(U.el), W = o.width, H = o.height, q = rel(a.n, o), r = a.area ? rel(a.area, o) : q, cx = q.x + q.w / 2, cy = q.y + q.h / 2, inner = U.body.contains(a.n) ? rel(U.body, o) : null, tall = W < H; if (q.x + q.w < 8 || q.x > W - 8 || q.y > H - 8) return false; // 面板还没滑进来：先不亮，免得手指在屏幕外头
+    if (inner && (Math.min(cy, q.y + 40) < inner.y + 4 || Math.min(cy, q.y + 40) > inner.y + inner.h - 4)) return false; if (inner && Math.min(r.y + r.h, inner.y + inner.h) - Math.max(r.y, inner.y) < Math.min(r.h, inner.h) * .6) return false; const pad = a.area ? 3 : 2, HL = 58; // 滚出去了、只露着一条边，就先不指
     Object.assign(dim.style, { left: r.x - pad + 'px', top: r.y - pad + 'px', width: r.w + pad * 2 + 'px', height: r.h + pad * 2 + 'px' });
     const nav = rel(U.tabs.job.parentElement, o), tab = Object.values(U.tabs).includes(a.n), right = W - (q.x + q.w), low = H - (q.y + q.h), dir = tab && tall ? 'down' : right > 330 ? 'left' : low > 96 ? 'up' : 'down', T = dir === 'left' ? [q.x + q.w - Math.min(18, q.w * .2), cy] : dir === 'up' ? [cx, q.y + q.h * .72] : [cx, q.y + q.h * .3]; hand.dataset.dir = dir; hand.style.transform = `translate(${T[0].toFixed(1)}px, ${T[1].toFixed(1)}px)`;
     const w = tip.offsetWidth, k = tip.offsetHeight, mid = clamp(cx - w / 2, 10, W - w - 10), hd = dir === 'left' ? { x: T[0], y: cy - 24, w: HL, h: 48 } : { x: cx - 24, y: dir === 'up' ? T[1] : T[1] - HL, w: 48, h: HL }, keep = [r, hd, ...(tab && !tall ? [] : [nav]), ...(bar.el.hidden ? [] : [rel(bar.el, o)]), ...[...U.el.querySelectorAll('[data-keep]')].map((n) => rel(n, o))];
@@ -117,8 +116,9 @@ export function mountGuide(S, U, bar) {
     idle += dt; if (!now) return; if (wait > 0) { wait -= dt; el.hidden = true; return; } if (S.going && (late += dt) < 4) { el.hidden = true; return; } if (bar.busy || S.ui.stack.length || S.game.switching || S.hudBusy) { el.hidden = true; return; } if (soft >= G.off && now.id === 'go') return;
     if (held) return; if (now.id === 'kit' && S.page === 'kit' && (kitT += dt) > G.kit) { pass(); return; } if ((tick -= dt) > 0) return; tick = G.look; const a = AIM[now.id](now); if (!a?.n || !a.n.isConnected) { el.hidden = true; return; }
     const s = [now.id, S.page, a.n.dataset.focus, a.t, a.s].join('|'); if (s !== sig) { sig = s; title.textContent = a.t; why.textContent = a.s || ''; why.hidden = !a.s; } el.classList.toggle('soft', soft > 0);
-    const to = now.id + now.key + S.page + (a.n.dataset.focus || ''); if (to !== aimed) { const off = a.area?.dataset.item && !whole(a.area); if (off && idle < G.quiet) { el.hidden = true; return; } aimed = to; still = G.seat; if (!soft || now.id === 'more') { if (off) U.reveal(a.area.dataset.item, false); S.focusTo(a.n); } } // 只滚这一次，看得全就不滚；手还在忙就等他停下来
-    if (!a.area && (still -= G.look) > -G.look) seat(a.n); spot = a; const was = el.hidden; if (was) el.classList.add('snap'); el.hidden = false; if (!place(a)) { el.hidden = true; return; } if (was) { el.classList.remove('in'); void el.offsetWidth; el.classList.remove('snap'); el.classList.add('in'); } // 刚露面直接出现在那儿，不从上一处飞过来
+    const to = now.id + now.key + S.page + (a.n.dataset.focus || ''), move = (!soft || now.id === 'more') && (to !== aimed || still > 0) ? away(a.area || a.n) : null; if (move && idle < G.quiet) { el.hidden = true; if (to === aimed) still = 0; return; } // 亮之前先把它滚到中间；手还在忙就等他停下来
+    if (to !== aimed) { aimed = to; still = G.seat; move?.(); if (!soft || now.id === 'more') S.focusTo(a.n); } else if (still > 0) { still -= G.look; move?.(); } // 一步只摆这一次，刚摆好的那一小会儿里页面又动了就补一下，之后手滚到哪儿都不拉回来
+    spot = a; const was = el.hidden; if (was) el.classList.add('snap'); el.hidden = false; if (!place(a)) { el.hidden = true; return; } if (was) { el.classList.remove('in'); void el.offsetWidth; el.classList.remove('snap'); el.classList.add('in'); } // 刚露面直接出现在那儿，不从上一处飞过来
   }
   return {
     sync, update, bought, get now() { return now; }, get on() { return !!now && !el.hidden; }, /** 出发了 */ gone() { if (now?.id === 'go') mark(state.d, 'go'); now = null; el.hidden = true; },

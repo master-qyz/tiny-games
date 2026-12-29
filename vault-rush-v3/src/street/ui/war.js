@@ -122,7 +122,7 @@ export function openWarCard(ctx, end) {
     const back = h('div.wr-back'), reply = mine.code && h('button.btn.ghost', { type: 'button', 'data-focus': 'war-reply', onclick: () => { audio.play('paperflip'); reply.remove(); fill(back, slip(ctx, letter(w, mine, mine.code), mine.code, L('复制回信', 'Copy the Reply'))); focus.set(back.querySelector('.wr-copy')); } }, L('把我的成绩写回去', 'Dare Them Back'));
     const again = h('button.btn.gold', { type: 'button', 'data-focus': 'war-again', onclick: () => leave(!!w.own) }, L('再打一次', 'Try Again')), home = h('button.btn', { type: 'button', 'data-focus': 'war-home', onclick: () => leave(null) }, L('回老街', 'Back to Old Street'));
     const body = h('div.wr-end' + (win > 0 ? '.win' : win < 0 ? '.lose' : ''), h('p.wr-where', placeOf(w.place).name, ' · ', goods(w), best ? null : h('small', L('上次打得更好，记着的还是那次', 'Your earlier try was better, so that one stays on record'))), papers, h('div.wr-wang', shopPic('noodle'), h('p', h('b', L('王婶', 'Auntie Wang')), WANG[win])), back, h('div.wr-btns', reply, again, home), h('p.wr-fine.wr-foot', SAME));
-    shut = ui.modal({ title: L('比一比', 'Side by Side'), cls: 'war.card', body, start: () => home, back: () => leave(null), onclose: null }); audio.play(win > 0 ? 'partycannon' : 'paperflip'); kick(papers, 'in');
+    shut = ui.modal({ title: L('比一比', 'Side by Side'), cls: 'war.card', body, start: () => home, back: () => leave(null), onclose: null }); audio.music('result', win < 0 ? .35 : .6); /* 人已经开走了，银行里那支曲子到此为止 */ audio.play(win > 0 ? 'partycannon' : 'paperflip'); kick(papers, 'in');
   });
 }
 

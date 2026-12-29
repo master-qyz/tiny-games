@@ -21,7 +21,7 @@ export default class Skates {
     this.gl.brake = mag > 0.3 && v > 1 && (P.vx * m.x - P.vz * m.y) / (v * mag) < -0.3 ? K.brake * 2 : K.brake; // 反方向推 = 刹车
     if (!drive && this.v - v > 2.4 && this.v > K.bump && this.cd <= 0) { this.cd = 0.6; this.n.bumps++; S.noise(1, L('撞墙', 'Bonk'), P.pos, 'slip'); S.audio.play('bump', { vol: 0.8 }); S.engine.shake(0.16); const h = P.held; if (h?.kind === 'stack') { const k = 1.1 / Math.max(1, this.v); h.vx += this.vx * k; h.vz += this.vz * k; } }
     const roll = this.on && !drive && v > 0.6 && S.phase === 'play'; S.audio.loop('skate', roll ? Math.min(1, v / 7) * (this.push ? 0.7 : 1) : 0, { rate: 0.6 + v * 0.1 });
-    if (this.slide && v > 1.2) { this.slid += v * dt; if (Math.floor(this.slid / 0.7) !== Math.floor((this.slid - v * dt) / 0.7)) S.puff(P.pos, 1); } else { if (this.slid > 2 && !this.push) S.audio.play('skid', { vol: 0.25, rate: 1.4 }); this.slid = 0; }
+    if (this.slide && v > 1.2) { this.slid += v * dt; if (Math.floor(this.slid / 0.7) !== Math.floor((this.slid - v * dt) / 0.7)) S.puff(P.pos, 1); } else { if (this.slid > 2 && !this.push) S.audio.play('scrape', { vol: 0.4, rate: 1.4 }); this.slid = 0; }
     this.v = v; this.vx = P.vx; this.vz = P.vz; this.last = v;
   }
   leave() { this.S.audio.loop('skate', 0); }

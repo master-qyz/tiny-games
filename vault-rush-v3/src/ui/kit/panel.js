@@ -1,7 +1,7 @@
 // 道具页：从上往下是一句话（有几格、怎么放）、一条腰带、选中那件的说明、拥有的道具和伙计、凑齐同一派的加成、怎么拿到下一件；打过三单以后最上面多三套搭配。
 // 点一下放进去，再点拿出来；不做拖拽，触屏容易误触。没有的东西不占地方，只在最下面说去哪家店拿。
 // 只管画和改 save.kit：改完叫 onChange(现在这套)，存盘、发事件、换车尾摆设由宿主做。onShop(店) 点了“下一件”里的哪家店；不给就只写字。
-// forbid：今晚带不了的（零号金库、借拖车那晚）→ 放不进去，已经在里头的盖上灰，写清楚；badge(id)：这件东西旁边要不要贴个小图标，返回图标名。
+// forbid：今晚带不了的（零号金库、借拖车那晚）→ 放不进去，已经在里头的盖上灰，写清楚；badge(id)：这件东西旁边要不要贴个小图标，返回图标名。news：{ is(id) 没看过的贴“新”, look(id) 看过了 }。
 // 装在老街外壳里（embed）时跟着奶油纸面板一起滚，焦点归外壳管，返回的 keys、tabs、start 交给它；单独用时 root 多大就摆多大。
 import { h, fill, money } from '../../core/util.js';
 import { boxOf } from '../../core/screen.js';
@@ -19,11 +19,14 @@ import { SHOPS } from '../../data/street.js';
 import { icon } from '../icons.js';
 import { nameInput } from '../nameInput.js';
 import { kick } from '../widgets.js';
+import { swapped, undo } from './swap.js';
 import './kit.css';
 
 /** 图标节点。cls 形如 '.big' */
 export const pic = (id, cls = '') => icon(id, cls.slice(1).replaceAll('.', ' '));
 export const colOf = (id) => (id in CREW ? 'crew' : ITEMS[id]?.col), hueOf = (id) => SCHOOLS[colOf(id)]?.hue || '#7d6a58';
+/** 腰带上格子窄，英文长名放不下时写短的（格子多宽由 kit.css 看） */
+const BRIEF = L(null, { jack: 'Jack', twin: 'Winch', vacuum: 'Vacuum', score: 'Score', tramp: 'Bounce', strap: 'Cord', skates: 'Skates', horn: 'Speaker', dyna: 'Pops', ticker: 'Watch', hoodie: 'Hoodie', steth: 'Steth', uniform: 'Butler', loupe: 'Loupe' }), brief = (id) => BRIEF && (BRIEF[id] || K.nameOf(id));
 const pockets = (n) => L(`占 ${n} 格`, n === 1 ? '1 slot' : `${n} slots`);
 /** 怎么用。说的是到银行里才按的键，触屏上投掷键固定画银行里那只手（刚开完车回来，按钮记着的还是氮气罐），道具键的图标就是这件东西自己 */
 const how = (id) => keyed(HOW[id].replaceAll('{throw}', '{throw:arm}').replaceAll('{action}', '{action:gloves}')).map((n) => { if (n.dataset?.k === 'tool' && document.documentElement.dataset.dev === 'touch') n.replaceChildren(pic(id)); return n; });
@@ -49,7 +52,7 @@ const WHY = {
   tonight: () => L('今晚车后头要拖东西，这件用不了', "We're towing something tonight. That one stays home."),
 };
 
-export function mountKit(root, { save, card = null, onChange = () => {}, onClose = null, onNo = null, onShop = null, embed = false, forbid = [], badge = null }) {
+export function mountKit(root, { save, card = null, onChange = () => {}, onClose = null, onNo = null, onShop = null, embed = false, forbid = [], badge = null, news = null }) {
   const cur = () => save.kit.sets[save.kit.cur], dev = document.documentElement.dataset, nav = () => !!dev.nav || dev.dev === 'pad', at = (id) => focus.cur()?.dataset?.focus === id; let own, sel = null, naming = null, say = null, rest = false;
   const sets = h('div.kp-sets', { role: 'tablist', 'aria-label': L('三套配法', 'Three Loadouts') }, Array.from({ length: KIT.sets }, (_, i) => h('button.kp-set', { type: 'button', role: 'tab', 'data-focus': 'set' + i, onclick: () => turn(i) }, h('i.num', String(i + 1)), h('span')))), lead = h('p.kp-lead'), belt = h('div.kp-belt'), marks = h('div.kp-marks'), grid = h('div.kp-grid'), more = h('div.kp-more'), body = h('div.kp-body.scroll', grid, more), info = h('div.kp-info', { 'aria-live': 'polite' }), tips = h('div.kp-tips');
   const pen = h('button.kp-ib', { type: 'button', 'data-focus': 'pen', 'aria-label': L('改名', 'Rename'), onclick: () => rename() }, pic('kp_pen')), shut = onClose && h('button.kp-ib', { type: 'button', 'data-focus': 'shut', 'aria-label': L('返回', 'Back'), onclick: () => onClose() }, icon('close'));
@@ -66,14 +69,16 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
   const pickSchool = (c) => { show('sch_' + c); paintMarks(); };
   const nope = (why, node) => { say = { t: WHY[why](), bad: true }; paintInfo(); kick(belt, 'no'); kick(node, 'no'); onNo?.(why); };
   function toggle(id, node) {
-    const k = cur(); sel = id; if (k.items.includes(id) || k.crew.includes(id)) return commit(K.take(k, id)); if (k.seat === id) return nope('here', node); if (forbid.includes(id)) return nope('tonight', node);
+    const k = cur(); sel = id; look(id); if (k.items.includes(id) || k.crew.includes(id)) { const r = undo(save, k, id, forbid); return commit(r.kit, r.back.length ? { t: L(`${r.back.map(K.nameOf).join('、')}放回来了`, `Back in: ${r.back.map(K.nameOf).join(', ')}`) } : null); } if (k.seat === id) return nope('here', node); if (forbid.includes(id)) return nope('tonight', node);
     const r = K.canAdd(save, k, id); if (!r.ok) return nope(r.why || 'full', node);
-    commit(K.put(k, id, save), r.drop.length ? { t: WHY[r.why](r.drop.map(K.nameOf).join(L('、', ', '))) } : null); kick(belt.querySelector(`[data-id="${id}"]`), 'in');
+    swapped(save, k, id, r.drop); commit(K.put(k, id, save), r.drop.length ? { t: WHY[r.why](r.drop.map(K.nameOf).join(L('、', ', '))) } : null); kick(belt.querySelector(`[data-id="${id}"]`), 'in');
   }
   const ride = (id) => { sel = id; const k = cur(); if (k.seat !== id && own.crew.includes(id)) commit(K.seat(k, id)); else paintInfo(); };
   /** 副驾驶那一格：点一下换下一位，格子里的伙计会和他换座 */
   const nextSeat = () => { const c = own.crew; ride(c[(c.indexOf(cur().seat) + 1) % c.length]); };
-  const show = (id) => { if (sel === id && !say) return; const was = sel; sel = id; say = null; paintInfo(); if ((was + id).includes('sch_')) paintMarks(); };
+  /** 点过、停上去过就算看过，“新”字拿掉 */
+  const look = (id) => { if (news?.look(id)) grid.querySelector(`[data-focus="${id}"] .kp-new`)?.remove(); };
+  const show = (id) => { look(id); if (sel === id && !say) return; const was = sel; sel = id; say = null; paintInfo(); if ((was + id).includes('sch_')) paintMarks(); };
   function turn(i) { if (i === save.kit.cur) return; K.saveKit(save, K.fix(save, K.useKit(save, i))); say = null; sel = null; onChange(cur()); paint(); }
   function rename() {
     if (naming) return; const was = cur().name; let v = was, ime = false;
@@ -95,7 +100,7 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
   function paintBelt() {
     const k = cur(), n = K.cells(save), free = n - K.used(k), all = [...k.items, ...k.crew]; belt.style.setProperty('--n', n); const left = own.items.some((id) => !k.items.includes(id) && !forbid.includes(id)) || own.crew.some((id) => id !== k.seat && !k.crew.includes(id));
     fill(lead, !own.items.length && own.crew.length < 2 ? L(`你有 ${n} 个道具格，修好老街的店就有东西放`, `You have ${n} gadget slots. Shops on the street will fill them`) : free > 0 && left ? L(`你有 ${n} 个道具格，还空着 ${free} 个。点下面的道具，放进去`, `${n} gadget slots, ${free} free. Tap a gadget below to pack it`) : L(`${n} 个道具格，${free > 0 ? `还空着 ${free} 个` : '装满了'}。点一下拿出来，再点一下放回去`, `${n} gadget slots, ${free > 0 ? free + ' free' : 'all full'}. Tap to take one out, tap again to put it back`));
-    const slots = all.map((id, i) => h('button.kp-slot' + (forbid.includes(id) ? '.off' : ''), { type: 'button', 'data-focus': 'slot' + i, 'data-id': id, 'aria-label': L(`${K.nameOf(id)}，点一下拿出来`, `${K.nameOf(id)}. Take it out`), style: { '--hue': hueOf(id), gridColumn: 'span ' + K.sizeOf(id) }, onfocus: () => show(id), onclick: () => toggle(id) }, pic(id), h('small', forbid.includes(id) ? L('今晚用不了', 'Not tonight') : K.nameOf(id))));
+    const slots = all.map((id, i) => h('button.kp-slot' + (forbid.includes(id) ? '.off' : ''), { type: 'button', 'data-focus': 'slot' + i, 'data-id': id, 'aria-label': L(`${K.nameOf(id)}，点一下拿出来`, `${K.nameOf(id)}. Take it out`), style: { '--hue': hueOf(id), gridColumn: 'span ' + K.sizeOf(id) }, onfocus: () => show(id), onclick: () => toggle(id) }, pic(id), h('small', { 'data-s': forbid.includes(id) ? L(null, 'Off') : brief(id) }, forbid.includes(id) ? L('今晚用不了', 'Not tonight') : K.nameOf(id))));
     for (let i = 0; i < free; i++) slots.push(h('button.kp-slot.gap', { type: 'button', 'data-focus': 'slot' + (all.length + i), 'aria-label': L('空格', 'Empty slot'), onclick: hint }, icon('plus')));
     fill(belt, h('div.kp-cells' + (n > 4 ? '.many' : ''), slots), h('button.kp-slot.kp-seat', { type: 'button', 'data-focus': 'seat', 'aria-label': L(`副驾驶：${K.nameOf(k.seat)}`, `Front seat: ${K.nameOf(k.seat)}`), onfocus: () => show(k.seat), onclick: nextSeat }, pic(k.seat), h('small', L('副驾驶', 'Front'))));
   }
@@ -123,7 +128,7 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
     const all = [...own.items, ...own.crew].map((id, i) => [id, rank(id) + i]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
     const have = COLS.filter((c) => own.items.some((id) => colOf(id) === c) || (c === 'crew' && own.crew.length > 1)), hid = COLS.length - have.length; rest = rest && hid > 0; // 手里一件都没有的派别先收起来
     fill(marks, (rest ? COLS : have).map((c) => h('button.kp-mark' + (have.includes(c) ? '' : '.none'), { type: 'button', 'data-focus': 'sch_' + c, style: { '--hue': SCHOOLS[c].hue }, onfocus: () => show('sch_' + c), onclick: () => pickSchool(c) }, h('i', pic('sch_' + c)), h('b', SCHOOLS[c].name), h('small.num'))), hid ? h('button.kp-mark.all', { type: 'button', 'data-focus': 'schools', onclick: () => { rest = !rest; refresh(); } }, h('i', h('em.num', rest ? '−' : '+' + hid)), h('b', rest ? L('收起来', 'Show less') : L('还没碰过的', 'Not found yet'))) : null);
-    fill(grid, all.map((id) => { const tag = badge?.(id), b = h('button.kp-tile' + (forbid.includes(id) ? '.off' : ''), { type: 'button', 'data-focus': id, style: { '--hue': hueOf(id) }, onfocus: () => show(id), onclick: () => toggle(id, b) }, pic(id), h('span', TEXT[id].name), h('em', id in CREW ? L('伙计', 'The crew') : colOf(id) ? pic('sch_' + colOf(id)) : ''), h('i.dots', Array.from({ length: K.sizeOf(id) }, () => h('i'))), tag ? h('i.kp-tag', icon(tag)) : null); return b; }));
+    fill(grid, all.map((id) => { const tag = badge?.(id), b = h('button.kp-tile' + (forbid.includes(id) ? '.off' : ''), { type: 'button', 'data-focus': id, 'data-item': id, style: { '--hue': hueOf(id) }, onfocus: () => show(id), onclick: () => toggle(id, b) }, pic(id), h('span', TEXT[id].name), h('em', id in CREW ? L('伙计', null) || pic('sch_crew') /* 英文两个词会压住头像，画成小图标，和别的派一样 */ : colOf(id) ? pic('sch_' + colOf(id)) : ''), h('i.dots', Array.from({ length: K.sizeOf(id) }, () => h('i'))), tag ? h('i.kp-tag', icon(tag)) : news?.is(id) ? h('i.kp-new', L('新', 'New')) : null); return b; }));
     paint(); body.scrollTop = top;
   }
   /** 凑齐同一派、怎么拿到下一件。每家店写它下一级会给什么，便宜的在前，最多三家 */
@@ -133,5 +138,7 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
       list.map((x) => h('button.kp-next', { type: 'button', 'data-focus': 'get-' + x.id, disabled: !onShop, onclick: () => onShop?.(x.id) }, h('span.kp-ics', x.n.gives.map((g) => h('i', { style: { '--hue': hueOf(g.id) } }, pic(g.id)))), h('span.kp-nt', h('b', x.n.gives.map((g) => g.name).join(L('、', ', '))), h('span', x.on ? L(`${x.n.name}正在盖，下一单回来就有`, `${x.n.name} opens after your next job`) : save.street.shops[x.id] ? L(`${x.n.name}升到 ${x.n.lv + 1} 级`, `${x.n.name}, level ${x.n.lv + 1}`) : L(`${x.n.name}开张`, `Open ${x.n.name}`))), x.on ? icon('check') : h('em.num', money(x.n.price)))));
   }
   refresh();
-  return { refresh, el, start, keys: hot, back: () => (naming ? (named(), true) : false), dispose() { if (naming) { naming.done(); naming = null; } off(); el.remove(); } };
+  /** 从别处点过来看某一件：说明卡换成它。还没点它，“新”字先留着 */
+  const pick = (id) => { if (!own.items.includes(id) && !own.crew.includes(id)) return; sel = id; say = null; paintInfo(); };
+  return { refresh, pick, el, start, keys: hot, back: () => (naming ? (named(), true) : false), dispose() { if (naming) { naming.done(); naming = null; } off(); el.remove(); } };
 }

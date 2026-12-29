@@ -55,6 +55,6 @@ export const fresh = (now = Date.now()) => ({
     near:0, jumps:0, trains:0, leaps:0, close:0, bestHaul:0,
     pay: [],                                                         // 最近 40 单 [章, 地点号, 档, 到手, 秒, 手气]，调经济只看这个。手气 = 到手相当于几把尺子、再除以当时的装备有多强，失手记 0；老存档没有这一格
   },
-  seen: {},           // 见过的教学与提示 { cover:1, 'kit:mitts':1 }，值是第几单
+  seen: {},           // 见过的教学与提示 { cover:1, 'kit:mitts':1 }，值是第几单。'got:<道具>' 另有意思：没有 = 到手了还没跟他说过，1 = 弹过卡，2 = 道具页上看过（street/ui/found.js 写，旧存档第一次回街补）
   look: { hood:'red', gift:0 },             // 帽兜颜色 red|old|gold；玩过前两版送的纪念帽兜：0 没有 1 该送 2 送过了
 });

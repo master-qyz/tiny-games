@@ -21,7 +21,7 @@ const shadeOn = (r, o, c, sc, g) => { const s = g.userData.shade; if (s) { g.dra
 export class Crowd {
   /** max 街上最多几个人（庙会 45 + 伙计 + 演出临时来的）；near 近身的几个名额 */
   constructor({ max = 60, near = 8 } = {}) {
-    this.max = max; this.group = new THREE.Group(); this.group.name = 'folk'; this.rig = new Rig(max); this.far = skinned(EMPTY, this.rig, 'folk_far'); this.far.frustumCulled = false; this.far.visible = false; this.group.add(this.far); this.keys = []; this.tris = 0;
+    this.max = max; this.group = new THREE.Group(); this.group.name = 'folk'; this.rig = new Rig(max); this.far = skinned(EMPTY, this.rig, 'folk_far'); this.far.frustumCulled = false; this.far.visible = false; this.far.onBeforeShadow = shadeOn; this.far.onAfterShadow = shadeOff; this.group.add(this.far); this.keys = []; this.tris = 0;
     this.near = Array.from({ length: near }, (_, i) => { const rig = new Rig(1), m = skinned(EMPTY, rig, 'folk_near' + i); m.visible = false; m.onBeforeShadow = shadeOn; m.onAfterShadow = shadeOff; this.group.add(m); return { m, rig, who: -1, key: '' }; });
   }
   /** 骨头矩阵写到哪：第 i 个人在大骨架里、第 slot 个近身名额 */
@@ -32,10 +32,13 @@ export class Crowd {
   /** 换一批人：list = [外形键, …]，第 i 个用第 i 段骨头。一样的不重拼。分步做，每一步最多建一个人的模型 */
   *build(list) {
     if (list.length > this.max) list = list.slice(0, this.max); if (list.join() === this.keys.join()) return; const D = []; for (const key of list) { const had = dataOf(key, 0, true); D.push(had || dataOf(key, 0)); if (!had) yield; }
-    let nv = 0, ni = 0; for (const d of D) { nv += d.pos.length / 3; ni += d.idx.length; }
-    const A = { position: new Float32Array(nv * 3), normal: new Float32Array(nv * 3), color: new Float32Array(nv * 3), pbr: new Float32Array(nv * 3), skinWeight: new Float32Array(nv * 4) }, si = new Uint16Array(nv * 4), idx = new Uint32Array(ni); let v = 0, k = 0;
-    D.forEach((d, i) => { A.position.set(d.pos, v * 3); A.normal.set(d.nor, v * 3); A.color.set(d.col, v * 3); A.pbr.set(d.pbr, v * 3); A.skinWeight.set(d.sw, v * 4); for (let q = 0, o = v * 4, b = i * NB; q < d.si.length; q++) si[o + q] = d.si[q] + b; for (let q = 0; q < d.idx.length; q++) idx[k++] = d.idx[q] + v; v += d.pos.length / 3; });
-    const g = new THREE.BufferGeometry(); for (const n in A) g.setAttribute(n, new THREE.BufferAttribute(A[n], n === 'skinWeight' ? 4 : 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    let nv = 0, ni = 0, ns = 0; for (const d of D) { nv += (d.pos.length + (d.cast?.pos.length || 0)) / 3; ni += d.idx.length; ns += d.shade?.length || 0; } // 投影用的粗替身接在后面：四五十个人，影子不用再照细的画一遍
+    const A = { position: new Float32Array(nv * 3), normal: new Float32Array(nv * 3), color: new Float32Array(nv * 3), pbr: new Float32Array(nv * 3), skinWeight: new Float32Array(nv * 4) }, si = new Uint16Array(nv * 4), idx = new Uint32Array(ni + ns); let v = 0, k = 0, s = ni;
+    D.forEach((d, i) => {
+      for (let q = 0; q < d.idx.length; q++) idx[k++] = d.idx[q] + v; if (d.shade) for (let q = 0; q < d.shade.length; q++) idx[s++] = d.shade[q] + v;
+      for (const x of d.cast ? [d, d.cast] : [d]) { A.position.set(x.pos, v * 3); A.normal.set(x.nor, v * 3); A.color.set(x.col, v * 3); A.pbr.set(x.pbr, v * 3); A.skinWeight.set(x.sw, v * 4); for (let q = 0, o = v * 4, b = i * NB; q < x.si.length; q++) si[o + q] = x.si[q] + b; v += x.pos.length / 3; }
+    });
+    const g = new THREE.BufferGeometry(); for (const n in A) g.setAttribute(n, new THREE.BufferAttribute(A[n], n === 'skinWeight' ? 4 : 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (ns) { g.setDrawRange(0, ni); g.userData.shade = [ni, ns]; }
     if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.far.geometry = g; this.far.visible = ni > 0; this.keys = [...list]; this.tris = ni / 3; for (let i = list.length; i < this.max; i++) this.hide(i);
   }
   /** 第 slot 个名额给第 who 个人（-1 = 空着） */

@@ -35,12 +35,12 @@ export default class Dog {
     if (n.lv > 0 && d < T.ear) this.twitch = 0.5; // 小响：耳朵动一下，不醒
   }
   _wake() {
-    const S = this.S, g = this.g; if (!this.asleep) return; this._to('yawn'); this.ear = 1; this.ran = 0; this.n.woke++; S.audio.play('gasp', { rate: 0.55 }); S.ui.floatAt(_v.set(g.x, 1.7, g.z), S.camera, L('啊——呜？', 'Yaaawn?'), 'bad', 1.3); hit(S, this.first, 'dog');
+    const S = this.S, g = this.g; if (!this.asleep) return; this._to('yawn'); this.ear = 1; this.ran = 0; this.n.woke++; S.audio.play('dogyawn'); S.ui.floatAt(_v.set(g.x, 1.7, g.z), S.camera, L('啊——呜？', 'Yaaawn?'), 'bad', 1.3); hit(S, this.first, 'dog');
   }
   _to(s) { const g = this.g; g.state = s; g.t = 0; g.think = 0; g.vx = g.vz = 0; }
   _say(text, kind = 'info', k = 1) { const g = this.g, S = this.S; S.ui.floatAt(_v.set(g.x, 1.6, g.z), S.camera, text, kind, k); }
   /** 汪。loud：真算一声（1 级响声，不扣钟） */
-  _woof(loud = false) { const S = this.S, g = this.g; this.bark = 1.5 + S.rng() * 0.8; this.dog.bark(); S.audio.play('guardshout', { rate: 1.75, vol: 0.7 }); S.audio.play('kick', { rate: 1.6, vol: 0.35 }); this._say(L('汪！', 'Woof!'), 'bad', 1.15); if (loud) { S.noise(0, '', g, 'woof'); } }
+  _woof(loud = false) { const S = this.S, g = this.g; this.bark = 1.5 + S.rng() * 0.8; this.dog.bark(); S.audio.play('dogbark', { vol: 0.9 }); this._say(L('汪！', 'Woof!'), 'bad', 1.15); if (loud) { S.noise(0, '', g, 'woof'); } }
 
   // ---------------------------------------------------------------- 脑子
   drive(g, dt, d) {
@@ -117,7 +117,7 @@ export default class Dog {
     if (this.bell >= 0 && (this.bell -= dt) < 0) return this._wake(); if (S.phase !== 'play') return; const d = Math.hypot(P.pos.x - g.x, P.pos.z - g.z); if (d < TOUCH) return this._wake();
     this.twitch = Math.max(0, (this.twitch || 0) - dt); this.ran = P.running && d < T.run ? (this.ran || 0) + dt : Math.max(0, (this.ran || 0) - dt * 0.3); this.ear = Math.max(this.ran / R.runSec, this.twitch); if (this.ran >= R.runSec) return this._wake();
     if (this.ran > 0.05 && !this.warned) { this.warned = true; this._say(L('？', '?'), 'bad', 1.7); S.audio.play('hover', { rate: 0.8 }); } else if (this.ran <= 0) this.warned = false;
-    if ((this.zz -= dt) <= 0) { this.zz = 1.7; if (d < 15) this._say(L('呼噜……', 'Zzz…'), 'info', 0.95); if (d < 9) S.audio.play('scrape', { vol: 0.16, rate: 0.45 }); }
+    if ((this.zz -= dt) <= 0) { this.zz = 1.7; if (d < 15) this._say(L('呼噜……', 'Zzz…'), 'info', 0.95); if (d < 9) S.audio.play('dogsnore', { vol: 1 - (d / 9) * 0.75 }); }
   }
   alarm() { this.first.end(); this.bell = 0.3; }
   leave() { this.first.end(); this._free(); }

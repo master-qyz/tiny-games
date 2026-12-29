@@ -4,8 +4,8 @@
 export const CHAPTERS = [
   { n:1, place:'corner',  name:['第一盏灯', 'First Light'],        need:4,  beats:['cover','alarm','relic','kick','tier2','tier3','big'] },
   { n:2, place:'savings', name:['有人气了', 'Signs of Life'],      need:8,  beats:['bank','cut','locks','tier2','tier3','big'] },
-  { n:3, place:'jewel',   name:['开张大吉', 'Open for Business'],  need:13, beats:['bank','free','tier2','free','tier3','big'] },
-  { n:4, place:'central', name:['八家到齐', 'Full House'],         need:18, beats:['bank','free','tier2','free','tier3','free','big'] },
+  { n:3, place:'jewel',   name:['开张大吉', 'Open for Business'],  need:12, beats:['bank','free','tier2','free','tier3','big'] },
+  { n:4, place:'central', name:['八家到齐', 'Full House'],         need:17, beats:['bank','free','tier2','free','tier3','free','big'] },
   { n:5, place:'museum',  name:['这只是假的', 'The Wrong Cat'],    need:22, beats:['bank','free','tier2','tier3','fakecat','big'] },
   { n:6, place:'reserve', name:['它在招手', "It's Waving"],        need:25, beats:['bank','free','tier2','free','tier3','free','big'] },
   { n:7, place:'zero',    name:['回家', 'Home'],                   need:0,  beats:['mini1','mini2','mini3','act1'], garage:2 },
@@ -23,9 +23,9 @@ export const TREATS = [
   // 第三章起
   { id:'bad.M', ch:3, not:['corner'] }, { id:'list.art', ch:3, at:['jewel','museum','reserve'] }, { id:'job.encore', ch:3 },
   { id:'ev.market', ch:3, not:['jewel','reserve'] }, { id:'skill.bank', ch:3 }, { id:'job.silent', ch:3 }, { id:'list.coin', ch:3, at:['corner','savings','central'] },
+  { id:'list.gold', ch:3 }, { id:'job.twotrips', ch:3 }, // 这两张从第四章提前来：第三章后段等修街，常有七八晚没新东西
   // 第四章起
-  { id:'ev.armored', ch:4, not:['corner'] }, { id:'list.gold', ch:4 }, { id:'skill.spree', ch:4 },
-  { id:'list.big', ch:4, at:['central','museum','reserve'] }, { id:'job.twotrips', ch:4 },
+  { id:'ev.armored', ch:4, not:['corner'] }, { id:'skill.spree', ch:4 }, { id:'list.big', ch:4, at:['central','museum','reserve'] },
   // 第五、六章起
   { id:'ev.sprinkler', ch:5 }, { id:'skill.ride', ch:5 }, { id:'job.twelve', ch:5, not:['corner'] }, { id:'ev.roadwork', ch:6 },
 ];

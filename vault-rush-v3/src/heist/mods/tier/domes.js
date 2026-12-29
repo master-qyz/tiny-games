@@ -62,9 +62,9 @@ export default class Domes {
   /** 镇店货的罩子落着才砸得动。锤子已经抡起来了就别收回：半路升上去也照样砸中 */
   _soft(m) { const I = this.S.interact; if (!m.up) m.t.break = m.brk; else if (m.t.break && I.spec?.t !== m.t && !this.ham?.fall) m.t.break = undefined; }
   _sound(m, name, rate, vol) { const v = m.show ? 1 - far(this.S, m) / 9 : 0; if (v > 0) this.S.audio.play(name, { rate, vol: v * vol }); }
-  _rise(m) { this._sound(m, 'whoosh', 1.5, 0.35); }
+  _rise(m) { this._sound(m, 'domeup', 1, 0.8); }
   _fall(m) {
-    const S = this.S, I = S.interact; m.tick = false; this._sound(m, 'clank', 1.7, 0.4); const mine = (I.active === m.t && m.t.prog > 0) || (I.spec?.t === m.t && I.spec.held >= TAP); if (!mine || S.player.grab) return;
+    const S = this.S, I = S.interact; m.tick = false; this._sound(m, 'domedown', 1, 0.8); const mine = (I.active === m.t && m.t.prog > 0) || (I.spec?.t === m.t && I.spec.held >= TAP); if (!mine || S.player.grab) return;
     I.active = I.spec = null; m.t.prog = 0; this.n.pinch++; const P = S.player, a = Math.atan2(m.x - P.pos.x, m.z - P.pos.z); S.cancelBusy(); this.busy = P.busy = { lock: true, stay: true, yaw: a, action: 'wave', left: T.pinch, cancel: () => { this.busy = null; } }; P.vx = P.vz = 0;
     S.audio.play('slap'); S.audio.play('clank', { rate: 1.3 }); S.engine.shake(0.3); S.hud.hurt(); S.fx.emit('star', _v.set((m.x + P.pos.x) / 2, 1.2, (m.z + P.pos.z) / 2), 10, { speed: 2.6, up: 2 }); S.noise(T.sec, L('夹住手了！', 'Pinched!'), m, 'dome'); hit(S, this.first, 'domes', { sec: T.sec });
   }

@@ -71,3 +71,7 @@ test('真结算出来的摘要接得上：得手、失手、空车、退出，�
 test('图注说的是带回来几件：没跑掉的那单不写“带走”', () => { const cap = (o) => words(pickHeadline(save(), snap({ pieces: 9, left: 4, ...o }))).cap; assert.match(cap({}), /带走 9 件，丢下 4 件/); for (const k in FAIL) assert.doesNotMatch(cap(FAIL[k]), /带走|\{/, k); });
 test('坏存档：认不出的旧报纸跳过，料不全也印得出来', () => { assert.equal(words({ id: '没有这条' }), null); assert.equal(words(null), null); const w = words({ id: 's.crew2' }); assert.ok(w.title && !/undefined|NaN/.test(Object.values(w).join())); });
 test('分寸：不出现抢劫、偷、贼这类字（鹦鹉那句除外），不骂人，不数日子', () => { const src = readFileSync(new URL('../src/data/headlines.js', import.meta.url), 'utf8').split('\n').filter((l) => !/^\/\/|r\.parrot/.test(l)).join('\n'); assert.ok(!/抢劫|偷|贼|笨|蠢|死|血|打折|限时/.test(src)); });
+test('没做成的委托不登“说到做到”；失手可也带回了钱的，图注不写两手空空', () => {
+  const E = HEAD.job, f = (job) => facts(save(), snap({ job })); assert.ok(E.on(f({ ok: true }))); assert.ok(!E.on(f({ ok: false }))); assert.ok(!E.on(f(null)));
+  const cap = (o) => words(pickHeadline(save(), snap(o))).cap, none = cap({ ...FAIL.empty, total: 0 }); assert.notEqual(cap({ ...FAIL.road, total: 1200 }), none); });
+test('突发没真发生就不登：铃早响了、没赶上的那趟，摘要里的 event 是空的', () => { for (const [on, want] of [[undefined, true], [true, true], [false, false]]) { const d = save(), r = createRun(d, { id: 't', place: 'savings', seed: 9, night: null }); r.night = { ...r.night, hits: 1, hint: 'armored' }; if (on !== undefined) r.evOn = on; r.ok = true; const s = settle(d, r); assert.equal(!!(s.snap || d.street.snap).event, want, String(on)); } });

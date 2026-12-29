@@ -28,11 +28,13 @@ const jobs = { shots: pick(SHOTS), art: pick(ART), small: [1] }[WHAT]; if (!jobs
 const freeze = () => { for (const a of document.getAnimations()) { const end = a.effect?.getComputedTiming().endTime; if (Number.isFinite(end) && a.playState !== 'finished') { a.pause(); a.currentTime = end * .4; } } };
 /** 往后走几秒。登记的画面走完都停着，接着推 */
 const more = (s) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) (globalThis.__one || (() => __vr.step(1 / 60)))(); };
+/** 冲击的闪白、虚边、抖动，平时每画一帧淡一点；这里只推规则不画，就跟着步子一起淡，不然拍到的永远是最白的那一下。算法同 src/core/engine.js 的 render */
+const fade = () => { const V = __vr, E = V.engine; if (E.__fade) return; E.__fade = true; const step = V.step.bind(V); V.step = (dt) => { step(dt); const d = Math.exp(-dt * 5.5); for (const k in E.kick) E.kick[k] = Math.max(E.hold[k], E.kick[k] * d); E.trauma = Math.max(0, E.trauma - dt * 1.7); }; };
 const pages = await registry('pages'), scenes = await registry('scenes');
 /** 把一张图要的那一刻摆好：scene 借 tools/scenes 登记过的，page 借 tools/pages 登记过的，run 自己写的 */
 async function stage(page, s) {
   const from = s.scene ? scenes.find((x) => x.id === s.scene) : null; if (s.scene && !from) throw new Error('tools/scenes 里没有 ' + s.scene);
-  if (s.page) await openPage(page, pages.find((x) => x.id === s.page)); else await openScene(page, { run: from ? from.run : s.run, arg: { ...from?.arg, ...s.arg } });
+  await page.evaluate(fade); if (s.page) await openPage(page, pages.find((x) => x.id === s.page)); else await openScene(page, { run: from ? from.run : s.run, arg: { ...from?.arg, ...s.arg } });
   if (s.after) await page.evaluate(s.after); if (s.wait) await page.evaluate(more, s.wait);
 }
 

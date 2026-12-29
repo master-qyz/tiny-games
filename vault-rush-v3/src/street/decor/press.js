@@ -2,9 +2,9 @@
 // 机器后头拉了一根绳，六张都晾在上面。poke：机器哆嗦两下，吐一张出来飘到半空给你看清楚，再慢慢落地。
 import { PRESS_OUT, SHEETS, pressBody } from '../../art/special/deco.js';
 import { CityKit } from '../../art/buildings.js';
-import { GOLD, H, INK, L, THREE, WOOD, aged, box, cyl, placard, quad } from '../kit.js';
+import { GOLD, H, INK, L, THREE, WOOD, aged, box, cyl, lines, quad } from '../kit.js';
 
-const NO = { ao: 0, cast: false }, [W, HT] = PRESS_OUT.sheet, KEY = (i) => 'presssheet' + i, OLD = 0.24, LINE = { y: 2.42, z: -1.02, w: 3.2 };
+const NO = { ao: 0, cast: false }, [W, HT] = PRESS_OUT.sheet, KEY = (i) => 'presssheet' + i, OLD = 0.24, LINE = { y: 2.42, z: -1.02, w: 3.2 }, SIGN = { x: -1.7, z: 0.78, w: 0.86, h: 0.38, y: 0.68 }; // 木牌的字小，自己刻一块清楚的
 /** 印一张的几个时刻（秒）：哆嗦完开始吐、吐完、飘到半空、开始落、落地收走 */
 const T = { shake: 0.45, out: 1, up: 1.5, fall: 3.5, end: 4.7 }, BIG = 2.1, hit = { t: 99, n: 0 }; let last = 0;
 const LINES = [['又是一张寻人启事。', 'Another missing poster.'], ['这张是我画的！', 'I drew that one!'], ['那鹅我见过，别惹它。', "Seen that goose. Don't."], ['它以前可印过真钱。', 'It used to print real money.']];
@@ -19,7 +19,8 @@ export default {
   build(c) {
     for (const s of [1, -1]) { c.add(cyl(0.035, 0.045, LINE.y + 0.1, 7, 0), WOOD, 'wood', { x: (s * LINE.w) / 2, y: (LINE.y + 0.1) / 2, z: LINE.z, cast: true }); c.add(cyl(0.16, 0.2, 0.16, 9, 0), '#6d645c', 'matte', { x: (s * LINE.w) / 2, y: 0.08, z: LINE.z, ...NO }); } c.add(box(LINE.w, 0.016, 0.016, 0), INK, 'matte', { y: LINE.y, z: LINE.z, ...NO });
     SHEETS.forEach((draw, i) => { const x = (i - 2.5) * 0.51, rz = ((i * 7) % 5 - 2) * 0.03; c.face(KEY(i), W, HT, draw, { x, y: LINE.y - HT / 2 + 0.01, z: LINE.z + 0.02, rz }, 0.14, 2.4); c.add(quad(W, HT), '#e9e0c6', 'matte', { x, y: LINE.y - HT / 2 + 0.01, z: LINE.z - 0.005, rz, ry: H * 2, ...NO }); c.add(box(0.03, 0.09, 0.04, 0), i & 1 ? GOLD : '#d8452c', 'satin', { x, y: LINE.y + 0.01, z: LINE.z, ...NO }); });
-    placard(c, -1.62, 0.72, 0.35, 'pressfree', L('随便印', 'PRINT ONE'), { w: 0.62, h: 0.28, y: 0.62, bg: '#f3dfae', fg: INK, size: 0.6 });
+    const { w, h, y } = SIGN; c.at({ x: SIGN.x, z: SIGN.z, ry: 0.35 }, () => { for (const s of [1, -1]) c.add(box(0.06, y + h / 2, 0.05, 0), WOOD, 'satin', { x: s * w * 0.36, y: (y + h / 2) / 2, z: -0.03 }); c.add(box(w, h, 0.06, 0.012), '#f3dfae', 'satin', { y });
+      c.face('pl_pressfree', w - 0.06, h - 0.06, (g, W, H2) => { g.fillStyle = '#f3dfae'; g.fillRect(0, 0, W, H2); lines(g, [L('随便印', 'PRINT ONE')], W / 2, H2 / 2 + 0.01, W - 0.1, H2 * 0.74, INK, 1); }, { y, z: 0.034 }, 0, 2.6); });
   },
   movers: () => [
     { key: 'pressbody', at: [0, 0, 0.05], cast: true, make: (k) => aged({ k }, () => pressBody(k), OLD), tick: (m, t) => { hit.t += Math.max(0, Math.min(0.1, t - last)); last = t; const q = shiver(hit.t); m.rotation.z = q; m.scale.y = 1 + Math.abs(q) * 1.4; } },

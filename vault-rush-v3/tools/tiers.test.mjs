@@ -27,6 +27,11 @@ test('十二条都有文件、有登记、钩子名字没写错', () => {
   for (const f of readdirSync(DIR)) { const src = readFileSync(new URL(f, DIR), 'utf8'); assert.ok(!/Math\.random/.test(src), f + ' 用了 Math.random'); }
 });
 test('每条都有头一晚的那句话，两种字都不长', () => { for (const p of MINE) for (const t of ['tier2', 'tier3']) { const [zh, en] = BEATS[`${p}.${t}`]; assert.ok(zh && zh.length <= 14, zh); assert.ok(en && en.length <= 44, en); } });
+test('铁锤的票签：升降栅栏说“砸开闸门”，押钞柜台的卷帘、断路的卷闸还是“砸开卷闸”；拿着货先提醒放下，放下了又说回自己那句', async () => {
+  const { default: Hammer } = await import('../src/heist/mods/kit/hammer.js'), H = Object.assign(Object.create(Hammer.prototype), { S: { player: { held: null }, run: { kit: { has: {} } }, api: {}, alarm: false } }), of = (C, self) => { let t = null; C.prototype._target.call({ S: { interact: { add: (o) => (t = o) } }, q: { x0: 0, x1: 1 }, ...self }, { at: '9', x: 0, z: 0, x0: 0, x1: 1 }); return t; };
+  const gate = of(mods.turns.default, {}), zh = '砸开闸门', en = 'Smash the gate', ok = (s) => assert.ok(s === zh || s === en, s); H.prompt(gate); ok(gate.verb); ok(H._plan(gate)[1]); H.S.player.held = { kind: 'bars' }; H.prompt(gate); assert.ok(!/闸/.test(gate.verb), gate.verb); ok(H._plan(gate)[1]); H.S.player.held = null; H.prompt(gate); ok(gate.verb);
+  const bar = { kind: 'bar', verb: '砸开卷闸' }; H.prompt(bar); assert.equal(H._plan(bar)[1], '砸开卷闸');
+});
 test('等级和秒数：假箱子、红地板、夹手、被看见都是 2 级，地秤 3 级', () => {
   for (const k of ['fakebox', 'tile', 'dome', 'spotted']) assert.equal(NOISE.lv[k], 2, k); assert.equal(NOISE.lv.scale, 3); assert.equal(TIER.domes.sec, 5); assert.equal(TIER.scale.sec, 6); assert.equal(TIER.dummy.sec, 5); assert.equal(TIER.tiles.sec, 5); assert.equal(RULE.clerk.sec, 2);
   assert.ok(TIER.clerk.pause >= RULE.gap, '背过身的时间够溜过去'); assert.ok(TIER.shutter.warn >= 3); assert.ok(TIER.dog.run < TIER.dog.ear && RULE.dog.give > TIER.dog.run, '打哈欠时跑得开');

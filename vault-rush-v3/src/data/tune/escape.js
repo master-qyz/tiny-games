@@ -17,8 +17,9 @@ export const ESCAPE = {
  * 风声：这一家被搬过几次、车改得多猛、惹了几颗星，警察就来得多凶（escape/wind.js 的 windOf）。
  *   win 搬得越多涨得越慢，最多 win[0] 级，win[1] 次左右涨到六成多　van 车改满多几级　star 比这家平时多惹的星，一颗多几级
  *   heat 一级折多少热度　pay 一级多给几成钱　hurt 一级挨撞多疼几成　max 最高几级
+ *   cool 连着失手 0、1、2、3 次以上，风声降几级：头一次只松一点，连输两次就松得多，得手一次照旧
  */
-export const WIND = { max: 5, win: [3.2, 3.6], van: 1.5, star: .6, heat: 1.15, pay: .03, hurt: .05 };
+export const WIND = { max: 5, win: [3.2, 3.6], van: 1.5, star: .6, heat: 1.15, pay: .03, hurt: .05, cool: [0, .5, 1.6, 2.6] };
 
 /** 路上的警车：该有几辆 = 路段系数 × (base + 热度 × heat)，最多 cap 辆；gap 隔几秒补一辆 [身边少于两辆, 平时]；kill 撞毁一辆以后歇几秒，brace 它撞过来时你正往它那边打方向：伤害只算这么多 */
 /*  rookie 教学那一单 [base, 最多几辆, 教完以后的 base, 第几秒算教完]　show 那一单贴上来的警车有几成绕到车头前面去，看得见　near 落后多少米以内才算“跟着”，lost 落后多少米就不要了　back 新来的从身后几米冒出来　catch 在镜头后面时多快几米每秒　front 有几成从前头插进来　blind 有几成司机只盯着面包车、不看前头的路障 */

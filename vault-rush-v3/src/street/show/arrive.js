@@ -19,7 +19,7 @@ import combine from './combine.js';
 export function rewind(save) {
   const d = clone(save), s = d.street; for (const it of [...save.street.show].reverse()) {
     if (it.k === 'shop') { s.shops[it.id] = it.from; if (it.id !== 'noodle' || it.from) if (it.from < 2) s.build.push({ k: 'shop', id: it.id, to: Math.min(2, it.to), on: 0 }); } else if (it.k === 'plaza') { if (PLAZA[it.id]?.price) s.build.push({ k: 'plaza', id: it.id, at: it.at, on: 0 }); delete s.plaza[it.id]; }
-    else if (it.k === 'relic') delete d.relics.home[it.id]; else if (it.k === 'box') d.stat.runs = 0; else if (it.k === 'part') { delete d.story.got[it.id]; d.story.staff = d.story.staff.filter((w) => w !== BIGJOBS[it.id].staff); } else if (it.k === 'lamp') { d.lamps = { ...d.lamps }; delete d.lamps[it.id]; }
+    else if (it.k === 'relic') delete d.relics.home[it.id]; else if (it.k === 'box') d.stat.runs = 0; else if (it.k === 'part') { delete d.story.got[it.id]; d.story.staff = d.story.staff.filter((w) => w !== BIGJOBS[it.id].staff); } else if (it.k === 'fake') { d.story.seen = { ...d.story.seen }; delete d.story.seen.fakecat; } /* 假金猫还没搬下车：石阶角上先别摆出来 */ else if (it.k === 'lamp') { d.lamps = { ...d.lamps }; delete d.lamps[it.id]; }
   }
   s.tier = Math.min(s.tier, d.story.ended ? 5 : PHASES.filter((p) => p.id < 5 && p.from <= sites(d)).at(-1).id); return d;
 }
@@ -79,7 +79,7 @@ export function boxCat({ pri = 21 } = {}) {
       const b = x.folk.find('bean'), P = x.town.plinth, c = (S.c = paperCat(0)); if (!b) return; c.root.scale.setScalar(.34); x.cam?.to('plinth', .5); x.folk.near(['bean', 'player']); x.folk.place(b, 5.4, 6.8, -2.6); b.carry(c.root, { up: .02, out: .06 }); await x.on(b.walk([2.75, 3.35], { speed: 4.6, act: 'hold', yaw: Math.PI }), 1.4);
       b.carry(null); x.scene.add(c.root); x.audio?.play('whoosh', { vol: .5 }); b.act('throw', .6); const [cx, cz] = FIXED.cat.at; await x.tween(.55, (k) => { c.root.position.set(lerp(2.75, cx, k), lerp(.9, 1.62, k) + Math.sin(k * Math.PI) * 1.5, lerp(3.2, cz + .1, k)); c.root.scale.setScalar(lerp(.34, 1, k)); c.root.rotation.y = .06; }, null);
       c.root.removeFromParent(); c.dispose?.(); S.c = null; advance(x.live, item, x.save()); const p = planOf(x.live); P.setCat(p.cat.kind, p.cat.parts); x.audio?.play('popup'); x.audio?.play('catbell', { vol: .4, delay: .1 }); x.fx?.emit('dust', { x: cx, y: 1.7, z: cz + 1 }, 10, { speed: 2, up: .7, size: .5 }); const r = P.cat?.root; if (r) x.tween(.4, (k) => { const q = Math.sin(k * Math.PI * 1.5) * .12 * (1 - k); r.scale.set(1 + q, 1 - q, 1 + q); }).catch(() => {});
-      b.walk([2.75, 4.5], { speed: 1.6, yaw: Math.PI }); x.talk?.line('box', null, 1.7); await x.wait(1.5);
+      b.walk([2.75, 4.5], { speed: 1.6, yaw: Math.PI }); x.talk?.line('box', null, 1.7); await x.wait(1);
     },
     settle(x) { if (S.c) { S.c.root.removeFromParent(); S.c.dispose?.(); } S = {}; advance(x.live, item, x.save()); const p = planOf(x.live), P = x.town.plinth; if (P.kind !== p.cat.kind) P.setCat(p.cat.kind, p.cat.parts); P.cat?.root.scale.setScalar(1); if (x.town.plan) x.town.plan.cat = p.cat; x.folk.settle(['bean'], !x.skipped); },
     calm(x) { x.talk?.line('box', null, 1.2); },

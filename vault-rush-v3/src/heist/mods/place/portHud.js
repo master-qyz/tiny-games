@@ -24,7 +24,7 @@ export class Sheet {
       h('div.pt-map', tag(L('靠街', 'Street')), ...B.slice(0, 3), tag(L('靠海', 'Sea')), ...B.slice(3), h('small'), tag(L('左', 'Left')), tag(L('中', 'Mid')), tag(L('右', 'Right'))),
       h('ul.pt-goods', ...this.goods.map((q) => q.el)), h('p.pt-k', bars(3), L('沉', 'Heavy'), bars(2), L('中等', 'Medium'), bars(1), L('轻', 'Light')), h('ul.pt-clues', ...M.clues.map((c) => h('li' + (c.tip ? '.tip' : ''), pic(c), h('span', clueText(c)), c.tip ? icon('hacker') : null))));
     S.hud.slot('tr').append(this.el); // 选箱时屏幕下面那一行：怎么换、怎么吊、怎么退
-    this.bar = h('div.pt-bar', { hidden: true }, h('span', key('move'), L('选箱', 'Choose')), h('span.go', key('action'), L('吊这只', 'Lift it')), h('span', key('throw'), L('退出', 'Back')), (this.left = h('em'))); S.hud.slot('mid').append(this.bar);
+    this.bar = h('div.pt-bar', { hidden: true }, h('span.mv', key('move'), L('选箱', 'Choose')), h('span.tc', L('推摇杆选箱', 'Push the stick to choose')), h('span.go', key('action'), L('吊这只', 'Lift it')), h('span', key('throw'), L('退出', 'Back')), (this.left = h('em'))); S.hud.slot('mid').append(this.bar);
   }
   /** 刚敲出一种轻重：舱单上对得上的几样闪一阵 */
   hint(w) { this.w = w; this.hintT = 5; this.hold = 5; }

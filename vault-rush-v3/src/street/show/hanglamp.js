@@ -18,8 +18,8 @@ export default function hanglamp(home, { pri = 35 } = {}) {
   const snap = home?.snap, done = home?.notes?.find?.((n) => n.k === 'lamp')?.id, id = done || (snap?.kind === 'lamp' ? snap.lamp : null), l = LAMPS[id]; if (!l) return null; let mesh = null;
   const lit = (x) => Object.keys(x.save().lamps), drop = () => { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; }, hung = (x) => { if (x.live) x.live.lamps = { ...x.save().lamps }; x.town.corner({ lamps: true, lit: lit(x) }); };
   if (!done) return { // 没亮：看一眼布告栏，说一声下次要几个
-    id: 'lampmiss', pri, secs: 3.2,
-    async run(x) { x.cam?.to('board', .6); await x.wait(.5); x.audio?.play('paperflip', { vol: .7 }); const dim = x.save().story.lampDim[id] | 0; x.ui?.caption?.(L(`${l.name}没亮，钱照拿。下次：${lampText(id, dim)}`, `No ${l.name} this time, but you keep the cash. Next time: ${lampText(id, dim)}`)); await x.at(3.2); },
+    id: 'lampmiss', pri, secs: 4.2,
+    async run(x) { x.cam?.to('board', .6); await x.wait(.5); x.audio?.play('paperflip', { vol: .7 }); const dim = x.save().story.lampDim[id] | 0; x.ui?.caption?.(L(`没亮，钱照拿。下次：${lampText(id, dim)}`, `Not lit, but the cash is yours. Next: ${lampText(id, dim)}`)); await x.at(4.2); },
     settle(x) { x.ui?.caption?.(null); }, calm(x) { x.ui?.caption?.(L(`${l.name}没亮，下次条件放宽`, `No ${l.name} this time. The rules get easier next time`)); },
   };
   const who = hanger(id);

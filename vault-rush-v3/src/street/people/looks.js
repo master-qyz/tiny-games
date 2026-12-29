@@ -70,7 +70,7 @@ export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
-const FAR = { e: .02, k: .3, lite: 2 }, PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, F = Float32Array;
+const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, F = Float32Array;
 let gear = null; const raw = new Map(), geos = new Map(), KEEP = 24, KEEP_RAW = 160;
 /** 主角穿成什么样：跟着底子等级走。换了装要叫一次 */
 export function dressPlayer(levels) { const k = JSON.stringify(levels || {}); if (gear?.k === k) return false; gear = { k, levels }; for (const m of [raw, geos]) for (const id of m.keys()) if (id.includes('player')) m.delete(id); return true; }
@@ -89,7 +89,7 @@ const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) 
 /** 一个人的顶点数据。q 0 远处 / 1 近处；peek 只看缓存里有没有 */
 export function dataOf(key, q = 0, peek = false) {
   const id = q + key, had = raw.get(id); if (had) { raw.delete(id); raw.set(id, had); return had; } if (peek) return null;
-  const row = rowOf(key); let d; if (row.stock && !row.ghost) { d = stock(row, q); d = join(d, pack(kitOf(key, q))); } else { d = pack(kitOf(key, q)); if (q && !row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; withDetail(SHADE, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
+  const row = rowOf(key); let d; if (row.stock && !row.ghost) { d = stock(row, q); d = join(d, pack(kitOf(key, q))); } else { d = pack(kitOf(key, q)); if (!row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; withDetail(q ? SHADE : BLOB, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
   raw.set(id, d); if (raw.size > KEEP_RAW) raw.delete(raw.keys().next().value); return d;
 }
 /** 近处用的几何（带投影替身），缓存共享，别 dispose。peek 只看建过没有 */

@@ -41,3 +41,12 @@ test('被哨子叫来搬一片：别人的活也搭把手，圈外的不去', ()
   assert.equal(pick(world({ shelves: [shelf('gold', m.r + 2)] }), mate('rabbit', { focus: F })), null); assert.equal(pick(world({ shelves: [shelf('gold', m.r - 1)] }), mate('rabbit', { focus: F })).s.type, 'gold');
 });
 test('手里和背上的一起算（换货按整批）', () => { const a = { type: 'gold' }, b = { type: 'watch' }; assert.deepEqual(rest(mate('bear', { hold: [{ it: a }], bag: [b] })), [a, b]); });
+// 人物贴图要画布：给个什么都接得住的假画布
+const nop = () => {}, ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : k === 'getImageData' || k === 'createImageData' ? (a, b, w, h) => ({ data: new Uint8ClampedArray(4 * (w || a) * (h || b)) }) : /Gradient|Pattern/.test(String(k)) ? () => ({ addColorStop: nop }) : nop), set: () => true });
+const el = () => ({ width: 1, height: 1, style: {}, dataset: {}, classList: { add: nop, remove: nop, toggle: nop }, append: nop, appendChild: nop, setAttribute: nop, addEventListener: nop, getContext: () => ctx }); globalThis.Node ||= class {}; globalThis.addEventListener ||= nop; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
+const { Crew } = await import('../src/heist/crew.js');
+test('几个伙计同时满载：同一句话一秒半里只说一次，不同的话照说', () => {
+  const said = [], S = { t: 10, camera: null, rng: () => 0, ui: { floatAt: (p, c, text) => said.push(text) } }, C = Object.assign(Object.create(Crew.prototype), { S }), men = [1, 2, 3].map(() => ({ id: 'rabbit', x: 0, z: 0, said: -9 }));
+  for (const w of men) C.fullUp(w); assert.equal(said.length, 1, said.join()); for (const w of men) C.float(w, '这趟满载！'); assert.equal(said.length, 2, '换一句照说'); S.t += 1.4; C.float(men[1], '这趟满载！'); assert.equal(said.length, 2); S.t += 0.2; C.float(men[1], '这趟满载！'); assert.equal(said.length, 3, '过了一秒半可以再说');
+  assert.equal(men[2].said, -9, '没说出口的不算刚说过');
+});

@@ -24,7 +24,7 @@ export class March extends Gate {
   }
   /** 圈上走了 s 米的那一点 */
   _at(s, o) { s = ((s % this.len) + this.len) % this.len; let i = 0; while (s > this.seg[i]) s -= this.seg[i++]; const a = this.loop[i], b = this.loop[(i + 1) % this.loop.length], k = s / this.seg[i]; o.x = a.x + (b.x - a.x) * k; o.z = a.z + (b.z - a.z) * k; o.yaw = Math.atan2(b.x - a.x, b.z - a.z); return o; }
-  hint() { return this.mad ? L('推开他们，拖出大门！', 'Shove them off and get out the door!') : this.way === 'kit' ? keyed(L('走近点，按 {tool} 抖红布', 'Get closer and press {tool}')) : this.way === 'slow' ? L('等队尾拐过柱子，拖着猫快走', 'Let the last man turn, then pull') : null; }
+  hint() { return this.mad ? L('推开他们，拖出大门！', 'Shove them off and get out the door!') : this.way === 'kit' ? keyed(L('走近点，按 {tool} 抖红布', 'Get closer and press {tool}')) : this.way === 'slow' ? L('等队尾拐过柱子，拖着猫快走', 'Let the last man turn, then pull') : this.mode === 'march' && this.way === 'friend' ? L('走到阿强跟前，他拦住那队人', 'Get to Ah Qiang. He can stop them') : L('拖出大门，绞上拖车', 'Out the front door, onto the flatbed'); }
   goal() {
     const j = haulOf(this.A).lead(3); if (j) return j; if (this.mode === 'march' && this.way === 'kit') { const g = this.men[1]; return { x: g.x, z: g.z, y: 2.9, ic: 'cape' }; } if (this.mode !== 'flee' && this.mode !== 'line' && this.way === 'friend') { const p = this.pt(this.cfg.friend); return { x: p.x, z: p.z, y: 2.4 }; } const T = haulOf(this.A).tow; return T.on ? { x: this.front.x, z: this.front.z, y: 1.9, ic: 'winch' } : { x: T.x, z: T.z, y: 3.6, ic: 'winch' };
   }
@@ -63,7 +63,7 @@ export class March extends Gate {
   /** 红布在前头飘 */
   _cloth(dt) { this.ft += dt; const c = this.cloth; if (!c.visible) return; const S = this.S, q = this.exit, dx = q.x + 1.2 - c.position.x, dz = q.z - c.position.z, d = Math.hypot(dx, dz) || 1, v = Math.min(d, 7.2 * dt); c.position.x += (dx / d) * v; c.position.z += (dz / d) * v; c.position.y = 1.5 + Math.sin(this.ft * 9) * 0.22; c.rotation.set(Math.sin(this.ft * 13) * 0.3, Math.atan2(dx, dz) + Math.sin(this.ft * 7) * 0.5, Math.sin(this.ft * 11) * 0.35); if (d < 0.5) c.visible = false; else if (S.rng() < dt * 8) S.fx.emit('dust', c.position, 1, { speed: 0.6 }); }
   /** 阿强：围布一抖，“下一位” */
-  help(u, dt, H) { const S = this.S; H.act = u < 0.45 ? 'throw' : 'wave'; H.face({ x: H.x + 3, z: H.z }, dt); if (!this.snap && u > 0.12) { this.snap = true; S.audio.play('capeflap'); } if (u > 0.25 && this.mode !== 'line') { this.mode = 'line'; this.fan.mesh.visible = false; for (const g of this.men) { if (g.state === 'gone') continue; g.stun = 0; g.y = g.vy = 0; g.state = 'line'; g.t = 0; g.lure = null; g.inCap = false; g.hug = false; } S.audio.play('rl_psst'); } }
+  help(u, dt, H) { const S = this.S; H.act = u < 0.45 ? 'throw' : 'wave'; H.face({ x: H.x + 3, z: H.z }, dt); if (!this.snap && u > 0.12) { this.snap = true; S.audio.play('capeflap'); } if (u > 0.25 && this.mode !== 'line') { this.mode = 'line'; this.fan.mesh.visible = false; this.A.card(); for (const g of this.men) { if (g.state === 'gone') continue; g.stun = 0; g.y = g.vy = 0; g.state = 'line'; g.t = 0; g.lure = null; g.inCap = false; g.hug = false; } S.audio.play('rl_psst'); } }
   leave() { this.S.audio.loop('zmarch', 0); }
   dispose() { const F = this.fan; this.leave(); if (F) { F.mesh.removeFromParent(); F.geo.dispose(); F.mat.dispose(); } this.dash?.geometry.dispose(); this.dash?.material.dispose(); this.dash?.dispose(); }
 }

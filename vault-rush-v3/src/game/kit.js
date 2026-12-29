@@ -4,6 +4,7 @@
 import { L, plural } from '../i18n.js';
 import { COLS, ITEMS, CREW, SCHOOLS, TEXT } from '../data/kit.js';
 import { placeOf } from '../data/places.js';
+import { SHOPS } from '../data/street.js';
 import { SAY } from '../data/special.js';
 import { ready } from '../data/ready.js';
 import { KIT, MATE, ROAD } from '../data/tune.js';
@@ -63,11 +64,22 @@ export function autoName(kit) { const c = colors(kit), top = signs(kit).sort((a,
 export const kitName = (save, i = save.kit.cur) => save.kit.sets[i]?.name || autoName(save.kit.sets[i] || EMPTY());
 
 const anyOf = (kit, ids) => ids.split(' ').some((id) => kit.items.includes(id) || kit.crew.includes(id) || kit.seat === id);
+const GUARD = 'uniform cape whistle dyna tramp';
+/** ids 里一样都还没有时，去哪家店最快弄到：{ id 哪样, shop, lv 店要到几级, on 正在盖 } | null。只算这一章就能动工、东西也放出来了的店；特殊地点带回来的、要老物件才升得上去的不算 */
+export function source(save, ids) {
+  const own = owned(save), list = ids.split(' ').map((id) => { const [shop, lv] = (ITEMS[id] || CREW[id]).from, s = SHOPS[shop], now = s ? shopLv(save, shop) : 0; return s && lv <= 2 && lv > now && ready('kit', id) && ready('shop', shop) && [s.open, s.two][lv - 1] <= save.story.ch ? { id, shop, lv, on: save.street.build.some((b) => b.id === shop && b.to >= lv), cost: s.price.slice(now, lv).reduce((a, b) => a + b, 0) } : null; }).filter(Boolean);
+  return ids.split(' ').some((id) => own.items.includes(id) || own.crew.includes(id)) ? null : list.sort((a, b) => b.on - a.on || a.cost - b.cost)[0] || null;
+}
 /** 缺什么，最多两句 [[中,英]…]，只说缺，不替玩家选。card = 选中的那张（接了委托要带 take:true），没选就不给 */
 export function advice(save, kit, card = null) {
   const out = [], say = (zh, en) => out.push([zh, en]), has = (ids) => anyOf(kit, ids), job = card?.take ? card.bounty : null, list = card?.kind === 'bank' || !card?.kind ? card?.manifest : null, at = card ? placeOf(card.place) : null, see = at?.features || [];
   for (const id of kit.items) if (at?.idle?.includes(id)) say(`${TEXT[id].name}：${SAY.useless[0]}`, `${TEXT[id].name}: ${SAY.useless[1].toLowerCase()}`);
-  if ((see.includes('camera') || see.includes('patrol')) && !has('uniform cape whistle dyna tramp')) say('这家有人巡逻，你没带对付的东西', 'Guards walk this one. You packed nothing for them.');
+  if ((see.includes('camera') || see.includes('patrol')) && !has(GUARD)) { // 手里有才说没带；一样都没有就说去哪家店弄；哪儿都还弄不到就不提
+    const own = owned(save), q = source(save, GUARD), s = q && SHOPS[q.shop].name, t = q && TEXT[q.id].name;
+    if (GUARD.split(' ').some((id) => own.items.includes(id))) say('这家有人巡逻，你没带对付的东西', 'Guards walk this one. You packed nothing for them.');
+    else if (q?.on) say(`这家有人巡逻。${s}快盖好了，会送你${t}`, `Guards walk this one. ${s} is almost done, and it comes with the ${t}.`); else if (q?.lv > 1) say(`这家有人巡逻。${s}升到 ${q.lv} 级，送你${t}对付他们`, `Guards walk this one. Get ${s} to level ${q.lv} for the ${t}.`);
+    else if (q) say(`这家有人巡逻。修好${s}，送你${t}对付他们`, `Guards walk this one. Fix up ${s} for the ${t}.`);
+  }
   if (has('whistle') && !has('rabbit bear raccoon')) say('带了哨子，没带能下车的伙计', 'You packed a whistle, and nobody to hear it.');
   if (list === 'box' && !has('hammer steth raccoon')) say('今晚全是箱子，只能一个个撬', 'It\'s box night, and all you\'ve got is lockpicks.');
   if (list === 'big' && has('roadster')) say('大件多，小跑车一样也放不下', 'Big stuff tonight, and the Roadster fits none of it.');

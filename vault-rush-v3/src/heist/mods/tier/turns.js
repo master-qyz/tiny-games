@@ -51,8 +51,8 @@ export default class Turns {
     for (const p of S.heavy.list) if (!p.loaded && on(p, p.r)) return true; for (const l of S.items.loose) if (l.y < 1 && on(l, l.r)) return true;
     for (const d of S.heavy.drag) if (on(d.s, 1.05) || over([d.s, ...d.path])) return true; const h = S.player.held; return h?.kind === 'hook' && over(h.path);
   }
-  _shut(g) { const S = this.S; g.shut = true; g.wait = false; g.solid.on = true; this.n.shut++; S.refreshPaths(); this._sound(g, 'clank', 0.75); S.fx.emit('dust', _v.set(g.x, 0.1, g.z), 6, { speed: 1.4, up: 0.6 }); }
-  _open(g) { const S = this.S; g.shut = g.wait = false; if (!g.solid.on) return; g.solid.on = false; S.refreshPaths(); this._sound(g, 'pt_hook', 1); }
+  _shut(g) { const S = this.S; g.shut = true; g.wait = false; g.solid.on = true; this.n.shut++; S.refreshPaths(); this._sound(g, 'gaterise', 1); S.fx.emit('dust', _v.set(g.x, 0.1, g.z), 6, { speed: 1.4, up: 0.6 }); }
+  _open(g) { const S = this.S; g.shut = g.wait = false; if (!g.solid.on) return; g.solid.on = false; S.refreshPaths(); this._sound(g, 'gatesink', 1); }
   /** 轮着响一晚上会烦：离得远就听不见 */
   _sound(g, name, rate) { const v = 1 - far(this.S, g) / 13; if (v > 0) this.S.audio.play(name, { vol: v * 0.55, rate }); }
   /** 两道一起沉下去，今晚不再升了 */

@@ -4,18 +4,9 @@
 // 永远不进这张表的：信用社、快搬公司现有的样子、副驾驶白带的那位兔子——没有它们连第一单都打不了。
 const list = (pre, ids) => ids.split(' ').filter(Boolean).map((id) => pre + id);
 export const SOON = new Set([
-  ...list('beat:central.', 'tier2 tier3'),
-  ...list('beat:museum.', 'tier2 tier3 fakecat'),
-  ...list('beat:reserve.', 'tier2 tier3'),
   ...list('beat:zero.', 'mini1 mini2 mini3 act1'),
-  ...list('treat:ev.', 'armored sprinkler roadwork'),
-  ...list('treat:skill.', 'spree ride'),
-  ...list('place:', 'central museum reserve zero mint port'),
-  ...list('big:', 'plaque fakecat whisker paw'),
-  ...list('relic:', 'jukebox engine piano tumbler dragon goose'),
-  ...list('plaza:', 'teatable dance press anchor'),
-  ...list('kit:', 'whistle twin'), // 双头绞盘只拖得动黄金巨像，巨像那两家银行开了再放
-  ...list('kit:', 'driver'),
+  ...list('place:', 'zero mint port'),
+  ...list('plaza:', 'press anchor'),
 ]);
 /** 做好了没有：ready('shop', 'tea')。规则函数一律走这一句 */
 export const ready = (kind, id) => !SOON.has(`${kind}:${id}`);

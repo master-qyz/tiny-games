@@ -28,7 +28,7 @@ const bare = () => { document.getElementById('ui').style.visibility = 'hidden'; 
 
 export const SHOTS = [
   { id: 'rain', what: '警车贴上来，打开后门撒钱，满街人扑上来抢', params: 'scene=escape&place=corner&tier=3&seed=11', run: drive, arg: { place: 'corner', throws: [0, 3.1], at: 4 } },
-  { id: 'bust', what: '面包车倒着撞进银行大门', params: 'intro=1&scene=heist&place=savings&ch=3&seed=5', run: bust, arg: { at: 2.1 } },
+  { id: 'bust', what: '面包车倒着撞进银行大门', params: 'intro=1&scene=heist&place=savings&ch=3&seed=5', run: bust, arg: { at: 2.65 } },
   { id: 'chase', what: '拿了镇店货，铃响了，抱着往车上跑', scene: 'bank.savings.chase' },
   { id: 'tiger', what: '把刚抢来的钱喂给铁皮老虎，吐回来六倍', run: tiger, arg: { i: 3, at: .7 } },
   { id: 'coin', what: '推着比人还高的金币跑，后面跟着一串保安', scene: 'big.coin.run' },

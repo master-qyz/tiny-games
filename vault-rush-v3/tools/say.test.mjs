@@ -22,7 +22,7 @@ test('红飘带亮着，黄牌等着', () => { const g = world(); g.say.ribbon('
 test('同一句再喊一遍：接着亮，不重新蹦', () => { const g = world(); g.say.sign('钉刺带', 'left', 2, 2); run(g, .5); g.say.sign('钉刺带', 'left', 2, 2); run(g, 4); assert.equal(g.say.log.length, 1); });
 test('刚说过话就说不上话，隔够了才行；结束时全收掉', () => { const g = world(); assert.ok(g.say.clear); g.say.sign('甲', 'up', 2, 2); assert.ok(!g.say.clear && g.say.busy); run(g, CUE.gap + .1); assert.ok(g.say.clear); g.say.end(); assert.ok(!g.say.busy); assert.equal(g.on.at(-1)[1], 'off'); });
 
-const pops = () => { const g = { engine: { w: 1280, h: 800 }, vanAt: () => ({ x: 640, y: 500 }) }, F = new Floats(g, el()); return { F, texts: (i) => F.col[i].kids.map((x) => x.textContent) }; };
+const POP = 1.22, pops = () => { const g = { engine: { w: 1280, h: 800 }, vanAt: () => ({ x: 640, y: 500 }) }, F = new Floats(g, el()); return { F, texts: (i) => F.col[i].kids.map((x) => x.textContent) }; };
 test('半秒里掉几笔钱：合成一个数；隔久了另起一行', () => {
   const { F, texts } = pops(), lost = (n) => F.say('-$' + n, 'bad', 1, { key: 'lost', n, join: FLOAT.join, fmt: (k) => '-$' + k }); lost(16); F.update(.3); lost(55); assert.deepEqual(texts(0), ['-$71']); F.update(FLOAT.join + .1); lost(9); assert.deepEqual(texts(0), ['-$71', '-$9']);
 });
@@ -30,5 +30,15 @@ test('“又糊住 1 辆”连着来五回：一行，写 5', () => { const { F,
 test('带钱的话不乱加；坏消息在左、好消息在右；一列最多 FLOAT.rows 行', () => {
   const { F, texts } = pops(); F.say('擦车 +$120', 'good'); F.say('擦车 +$130', 'good'); assert.deepEqual(texts(1), ['擦车 +$120', '擦车 +$130']); for (let i = 0; i < 9; i++) F.say('话' + '甲乙丙丁戊己庚辛壬'[i], 'good'); assert.equal(texts(1).length, FLOAT.rows); assert.equal(texts(0).length, 0);
   F.update(FLOAT.life + .1); assert.equal(texts(1).length, 0);
+});
+// 竖屏手机：一个字十五像素宽、一行二十五高
+const phone = (W = 390, H = 664) => { const mk = () => { const e = el(); Object.defineProperty(e, 'offsetWidth', { get: () => [...e.textContent].reduce((n, c) => n + (c > '\u2e7f' ? 22 : 13), 0) }); e.offsetHeight = 25; e.keys = []; e.animate = (k) => e.keys.push(k); return e; }, was = document.createElement; document.createElement = mk; const g = { engine: { w: W, h: H }, vanAt: () => ({ x: W / 2, y: 400 }) }, F = new Floats(g, el()); return { g, F, done: () => { document.createElement = was; } }; };
+/** 每行此刻占多宽多高（k = 放大几倍）；左列让下去的也算上 */
+const boxes = (F, k = 1) => [0, 1].flatMap((i) => { let y = F.y[i] - (i ? 0 : F.down); return F.rows[i].toReversed().map((r) => { const c = F.x[i] + r.dx, w = (r.el.offsetWidth / 2) * (k > 1 ? r.pop : 1), b = { i, t: r.text, x0: c - w, x1: c + w, y0: y, y1: y + 25 }; y += 28; return b; }); });
+test('竖屏手机：蹦到最大那一下也不出屏幕；左右撞上了左边整列往下让，谁也不压谁；左边空了再回原位', () => {
+  for (const W of [320, 390]) { const { g, F, done } = phone(W), clash = () => { const B = boxes(F); return B.some((a, i) => B.some((b, j) => j > i && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1)); };
+    F.say('撞了 -$7,100', 'bad', 1, { key: 'lost', n: 71, fmt: (n) => '-$' + n }); assert.equal(F.down, 0, '没撞上就不动'); F.say('人群堵住 2 辆警车', 'good'); assert.ok(!clash(), JSON.stringify(boxes(F))); assert.ok(F.down >= 25); F.say('-$9', 'bad'); assert.ok(!clash()); F.say('压线入库 +$993', 'gold', 1.2); assert.ok(!clash());
+    for (const b of boxes(F, POP)) assert.ok(b.x0 >= 0 && b.x1 <= W, `${W} 宽：${b.t} ${b.x0.toFixed(0)}–${b.x1.toFixed(0)}`); for (const r of F.rows.flat()) assert.ok(r.el.keys.every((k) => k.every((q) => (q.opacity ?? 1) < 1 || (q.scale ?? 1) <= r.pop + 1e-9)), r.text);
+    F.update(FLOAT.life + .1); F.say('-$5', 'bad'); assert.equal(F.down, 0, '左边空过一回，回到原位'); F.say('$12', 'good'); assert.ok(!clash()); g.over = true; F.settle(); assert.ok(!clash(), '结局横幅底下也不叠'); done(); }
 });
 test('头几单的折扣：第 2~4 单比平常轻，第 7 单以后比平常重，中间不倒着走', () => { for (const k of ['road', 'cop']) { const l = ESCAPE.fresh[k]; assert.equal(l[0], 1); for (let i = 1; i <= 3; i++) assert.ok(l[i] < 1); assert.ok(l.at(-1) > 1 && l[6] >= 1); for (let i = 2; i < l.length; i++) assert.ok(l[i] >= l[i - 1]); } });

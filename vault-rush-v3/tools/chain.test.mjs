@@ -13,6 +13,7 @@ import { colors, fix, owned, put, signs } from '../src/game/kit.js';
 import { createRun } from '../src/game/run.js';
 import { settle } from '../src/game/settle.js';
 import * as C from '../src/game/chain.js';
+import { planNight } from '../src/game/story.js';
 
 SOON.clear(); // 测规矩，当全部内容都做好了
 const IDS = Object.keys(ITEMS), BIG = Object.keys(BIGJOBS), order = banks().map((p) => p.id), clone = (o) => JSON.parse(JSON.stringify(o));
@@ -43,3 +44,7 @@ test('一路打满四站：每站当场进钱包、多给一笔；打完或失�
   const e = save(8); C.start(e); C.pick(e, 'horn'); go(e); const had = e.cash; assert.deepEqual(C.tempKit(e), ['horn']); C.pick(e, 'mitts'); go(e, { escaped: false, busted: true, how: 'busted' }); assert.equal(e.chain, null); assert.deepEqual(C.tempKit(e), []); assert.ok(e.cash >= had, '前面的钱还在'); const f = save(9); C.start(f); C.pick(f, 'horn'); const c0 = f.cash; C.done(f, false); assert.equal(f.chain, null); assert.equal(f.cash, c0, '回家不扣钱'); assert.deepEqual(fix(f, f.kit.sets[0]).items, []);
 });
 test('没做好的道具不出，坏存档不出事', () => { for (const id of ['whistle', 'loupe', 'roadster']) SOON.add('kit:' + id); const d = save(); C.start(d); for (let i = 0; i < 300; i++) for (const id of C.offers(d, makeRng(i + 1))) assert.ok(!SOON.has('kit:' + id)); for (const id of IDS) SOON.add('kit:' + id); assert.deepEqual(C.offers(d), []); SOON.clear(); d.street.snap = null; C.pick(d, 'nope'); assert.deepEqual(d.chain.temp, []); C.pick(fresh(0), 'horn'); C.done(fresh(0), true); assert.equal(fresh(0).chain, null); });
+test('轮到拖假金猫的那一晚不进卡：有大件的一晚接不了下一站', () => {
+  const d = save(5, 'reserve'); d.places.museum = { runs: 9, wins: 8, best: 1, jack: 1 }; Object.assign(d.story.seen, { relic: 1, 'museum.bank': 1, 'museum.free1': 1, 'museum.tier2': 1, 'museum.tier3': 1 }); delete d.story.seen.fakecat; C.start(d);
+  assert.equal(planNight(d, 'museum', 1).big, 'fakecat', '先摆成真的轮到了'); assert.ok(C.cards(d).length && C.cards(d).every((c) => c.place !== 'museum')); d.story.seen.fakecat = 1; assert.ok(!planNight(d, 'museum', 1).big); });
+test('空车开走、中途退出的那一站没进 stat.pay：最后一格另给，前面几家的不挪位', () => { const d = save(); d.stat.pay = [[1, 1, 1, 111], [2, 1, 1, 222], [3, 1, 1, 333]]; assert.deepEqual(C.tills(d, 3), [111, 222, 333]); assert.deepEqual(C.tills(d, 3, 0), [222, 333, 0]); assert.deepEqual(C.tills(d, 1, 0), [0]); });

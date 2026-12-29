@@ -5,10 +5,11 @@ import { clamp, h } from '../core/util.js';
 import { FLOAT as K } from '../data/tune.js';
 
 const ONE = /^([^\d$]*)(\d{1,2})([^\d$]*)$/; // 一句话里只有一个小数目、不带钱的，可以直接加起来
+const POP = 1.22, EDGE = 8, GAP = 3; // 刚蹦出来那下放大几倍；离屏幕边、离上一行至少几个像素
 
 export class Floats {
   /** put(列, el)：把一行放进哪一列；测试里换成空的 */
-  constructor(g, root = null) { this.g = g; this.t = 0; this.rows = [[], []]; this.x = [0, 0]; this.col = [0, 1].map((i) => { const el = h('div.eh-pop.' + (i ? 'r' : 'l'), { 'aria-hidden': 'true' }); root?.append(el); return el; }); }
+  constructor(g, root = null) { this.g = g; this.t = 0; this.rows = [[], []]; this.x = [0, 0]; this.y = [0, 0]; this.down = 0; /* x y 两列站在哪（离左边、离底边）；down 左边那列往下让了多少 */ this.col = [0, 1].map((i) => { const el = h('div.eh-pop.' + (i ? 'r' : 'l'), { 'aria-hidden': 'true' }); root?.append(el); return el; }); }
   /**
    * 冒一句。kind 同 ui.float：bad 在左，其余在右
    * @param o { key 同一件事的记号, n 这次多少, fmt(总数, 最近一次的字) 合起来怎么写, join 隔几秒以内才合（不给 = 上一行还亮着） }；不给 key 的自己认：同一句、或者只差一个小数目的算同一件
@@ -21,19 +22,26 @@ export class Floats {
     const r = { key, n, text, kind, k: size, t: this.t, el: h('div.eh-fl.' + kind) }; if (!R.length) this._place(i); R.push(r); this.col[i].append(r.el); this._draw(r, false); return r;
   }
   _draw(r, again) {
-    r.el.textContent = r.text; r.el.style.setProperty('--s', Math.min(1.3, r.k)); this._nudge(r);
-    r.el.animate?.(again ? [{ scale: 1.3 }, { scale: 1 }] : r.kind === 'bad' ? [{ scale: 1.7, opacity: 0 }, { scale: 1, opacity: 1 }] : [{ scale: 0.4, opacity: 0 }, { scale: 1.22, opacity: 1, offset: 0.55 }, { scale: 1 }], { duration: again ? 160 : 200, easing: 'ease-out' });
+    r.el.textContent = r.text; r.el.style.setProperty('--s', Math.min(1.3, r.k)); this._nudge(r); this._part(); const p = r.pop;
+    r.el.animate?.(again ? [{ scale: p }, { scale: 1 }] : r.kind === 'bad' ? [{ scale: 1 + (p - 1) * 3.2, opacity: 0 }, { scale: 1, opacity: 1 }] : [{ scale: 0.4, opacity: 0 }, { scale: p, opacity: 1, offset: 0.55 }, { scale: 1 }], { duration: again ? 160 : 200, easing: 'ease-out' });
   }
-  /** 长句子往屏幕里挪，别切掉半截 */
-  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = (r.el.offsetWidth || 0) / 2 + 10; r.el.style.translate = Math.round(clamp(x, Math.min(w, W / 2), Math.max(W - w, W / 2)) - x) + 'px 0'; }
+  /** 长句子往屏幕里挪，别切掉半截：按蹦到最大那一下的宽度算；长得放不下的就少蹦一点 */
+  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
+  /** 窄屏上右边的长句子会伸到左边来：碰上了，左边整列挪到右边那列底下去。挪下去就待着，等这一列空了再回来，免得字上下跳 */
+  _part() {
+    const box = (i) => { let y = this.y[i]; return [...this.rows[i]].reverse().map((r) => { const h = r.el.offsetHeight || 0, c = this.x[i] + r.dx, b = { x0: c - r.w, x1: c + r.w, y0: y, y1: y + h }; y += h + GAP; return b; }); }, L = box(0), R = box(1); if (!L.length) return;
+    if (this.down || L.some((a) => R.some((b) => a.x0 < b.x1 + EDGE && b.x0 < a.x1 + EDGE && a.y0 < b.y1 && b.y0 < a.y1))) this._sink(clamp(L.at(-1).y1 + GAP - this.y[1], 0, this.y[0] - EDGE));
+  }
+  _sink(n) { if (this.down === n) return; this.down = n; this.col[0].style.translate = `0 ${n}px`; }
   _drop(R, i) { R[i].el.remove(); R.splice(i, 1); }
   /** 这一列空了再冒的时候才挪位置：字冒出来以后就停在那儿，好读 */
   _place(i) {
-    if (this.g.over) { const { w, h: H } = this.g.engine; this.col[i].style.left = (this.x[i] = Math.round(w / 2)) + 'px'; this.col[i].style.bottom = Math.round(H * 0.25 - (i ? 0 : 38)) + 'px'; this.w = w; for (const r of this.rows[i]) this._nudge(r); return; } // 结局的大横幅占着上半边：飘字挪到它底下正中
+    if (!i) this._sink(0); const bottom = (y) => { this.col[i].style.bottom = (this.y[i] = Math.round(y)) + 'px'; };
+    if (this.g.over) { const { w, h: H } = this.g.engine; this.col[i].style.left = (this.x[i] = Math.round(w / 2)) + 'px'; bottom(H * 0.25); this.w = w; for (const r of this.rows[i]) this._nudge(r); return; } // 结局的大横幅占着上半边：飘字挪到它底下正中，掉钱的排在下面
     const g = this.g, p = g.vanAt(), W = g.engine.w, wide = W > 700, el = this.col[i], low = g.engine.h < 480;
-    el.style.left = (this.x[i] = Math.round(clamp(p.x + (i ? 1 : -1) * (low ? 190 : wide ? 165 : 84), 62, W - 62))) + 'px'; el.style.bottom = Math.round(Math.max(60, g.engine.h - p.y - (low ? 6 : 30))) + 'px'; this.w = W; for (const r of this.rows[i]) this._nudge(r);
+    el.style.left = (this.x[i] = Math.round(clamp(p.x + (i ? 1 : -1) * (low ? 190 : wide ? 165 : 84), 62, W - 62))) + 'px'; bottom(Math.max(60, g.engine.h - p.y - (low ? 6 : 30))); this.w = W; for (const r of this.rows[i]) this._nudge(r);
   }
   /** 结局定了：还亮着的几句重新摆一次 */
-  settle() { for (const i of [0, 1]) if (this.rows[i].length) this._place(i); }
+  settle() { for (const i of [0, 1]) if (this.rows[i].length) this._place(i); this._part(); }
   update(dt) { this.t += dt; if (this.w && this.w !== this.g.engine.w) this.settle(); /* 手机转了个方向 */ for (const R of this.rows) for (let i = R.length - 1; i >= 0; i--) { const a = this.t - R[i].t; if (a > K.life) this._drop(R, i); else if (a > K.life - 0.25 && !R[i].out) { R[i].out = true; R[i].el.classList.add('out'); } else if (a < 0.1 && R[i].out) { R[i].out = false; R[i].el.classList.remove('out'); } } }
 }

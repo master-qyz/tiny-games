@@ -26,7 +26,7 @@ import { trophyPic } from '../../../ui/portraits.js';
 import { bar, kick, stampMark, stars } from '../../../ui/widgets.js';
 
 const say = (t) => (Array.isArray(t) ? L(...t) : t || ''), url = (...a) => ({ style: { backgroundImage: `url(${bankImage(...a)})` } }), NO = L(['一', '二', '三', '四', '五', '六'], ['1', '2', '3', '4', '5', '6']);
-const SHORT = { corner: L('信用社', 'Corner'), savings: L('储蓄行', 'Savings'), jewel: L('珠宝行', 'Jewels'), central: L('商业行', 'Central'), museum: L('博物馆', 'Museum'), reserve: L('储备库', 'Reserve') };
+const SHORT = { corner: L('信用社', 'Corner'), savings: L('储蓄行', 'Savings'), jewel: L('珠宝行', 'Jewels'), central: L('商业行', 'Central'), museum: L('博物馆', 'Museum'), reserve: L('储备库', 'Reserve'), casino: L('乐宫', 'Casino'), mansion: L('豪宅', 'Mansion'), mint: L('印钞厂', 'Mint'), port: L('码头', 'Harbor'), zero: L('零号', 'Zero') };
 const FEATURE = { camera: L('摄像头', 'Cameras'), laser: L('激光', 'Lasers'), patrol: L('巡逻保安', 'Patrols'), gate: L('深库闸门', 'Vault gate') }, WHO = { guard: L('有保安', 'Guard inside'), laser: L('有激光', 'Lasers') };
 const cell = (label, value, cls = '') => h('div.tc' + cls, h('span', label), value), secs = (t) => h('b.num', String(Math.round(t)), h('small', L('秒', 's'))), tidy = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / p) * p; };
 const black = (n) => h('i.redact', { style: { '--n': n } }); // 还没打听到的内容涂黑
