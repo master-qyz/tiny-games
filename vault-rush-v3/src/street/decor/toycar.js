@@ -48,7 +48,7 @@ export default {
   id: 'toycar', h: 2.5, build: (c) => toycarGeo(c),
   movers: () => [
     { key: 'windup', at: [RING.x, 0, RING.z], make: windupGeo, cast: true, tick: (m, t) => walk(m, t, 0) },
-    { key: 'windkey', at: [RING.x, 0, RING.z], make: keyGeo, tick: (m, t) => { walk(m, t, geoOf('decor_toycar') ? .2 : .26); m.rotateY(t * 5); } },
+    { key: 'windkey', at: [RING.x, 0, RING.z], make: keyGeo, tick: (m, t) => { const own = !!geoOf('decor_toycar'); walk(m, t, own ? .2 : .26); if (own) m.translateZ(-.19); m.rotateY(t * 5); } },
     ...(geoOf('decor_toycar') ? [] : [{ key: 'toyvane', at: [0, 0, 0], n: 2, make: vaneGeo, tick: (o, t, i) => { const s = i ? 1 : -1; o.position.set(s * .89, 2.16, Z + .45); o.rotation.set(0, 0, t * (i ? 2.6 : -1.9) + Math.sin(t * .7 + i) * .8); } }]),
   ],
   glow: () => [{ x: 0, y: 1.8, z: Z + .4, color: '#ffc070', r: 1.3, pool: 2.0 }],

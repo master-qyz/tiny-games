@@ -130,3 +130,7 @@ test('远近切换：近身的最多 8 个（低画质 4 个以内），其余�
     assert.ok(F.doll.rig.boneMatrices.every(Number.isFinite)); for (const [p, x, z] of stay) if (!p.loop && !p.e.stops) assert.ok(Math.hypot(p.x - x, p.z - z) < .3, `${p.id} 自己走开了`); assert.ok(F.group.children.filter((m) => m.visible).length <= lim + 1); F.dispose();
   }
 });
+test('假金猫那段还没演：街上先倒回没有它的样子，演完（advance）才摆到石阶角上，真存档一个字没动', async () => {
+  const { advance } = await from('show/unveil.js'), d = fresh(1); d.stat.runs = 40; d.story.ch = 5; for (const b of ['coin', 'bell', 'eye', 'plaque']) d.story.got[b] = 9; d.story.seen.fakecat = 1; d.street.show = [{ k: 'fake' }]; const was = JSON.stringify(d), live = rewind(d);
+  assert.equal(planOf(d).cat.fake, true); assert.equal(planOf(live).cat.fake, false); assert.equal(planOf(advance(live, { k: 'fake' }, d)).cat.fake, true); assert.equal(JSON.stringify(d), was); d.street.show = []; assert.equal(planOf(rewind(d)).cat.fake, true, '看过以后一直在');
+});

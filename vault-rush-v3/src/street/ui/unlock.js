@@ -43,9 +43,9 @@ export function giftCard(S, g, done) {
   }
   const boon = g.place ? null : next(d, 'shop:' + g.shop).say?.[0]; for (const r of rows) r.sync(); close = ui.modal({ title: g.place ? L(`${SPECIALS[g.place].name}，得手了`, `${SPECIALS[g.place].name}: cleaned out`) : g.from ? L(`${s.name}翻新好了`, `${s.name} got better`) : L(`${s.name}开张了`, `${s.name} is open`), cls: 'unlock', body: h('div', boon ? h('div.ul-boon', icon('up'), h('div', h('small', L('从今以后', 'From now on')), h('b', boon))) : null, rows.length ? h('p.ul-say', g.place ? L('从那儿带回来的，带上试试', 'You brought this back. Try it out') : L('街坊送你的新家伙，带上试试', 'New toys from the neighbors. Try them out')) : null, rows), start: () => rows[0]?.querySelector('.btn'), buttons: [{ text: L('好了', 'Done') }], onclose: done }); kick(ui.modals.lastChild?.firstChild, 'burst'); audio.play('unlock'); return close;
 }
-/** 手上多了几样道具、一直没跟他说过（多半是旧存档第一次打开新版）：列出来，说清各自干什么，带他去道具页。ids 最多列四样，多的说个数 */
+/** 手上多了几样道具、一直没跟他说过（多半是旧存档第一次打开新版）：列出来，说清各自干什么，带他去道具页。ids 最多列四样（矮屏两样），多的说个数 */
 export function foundCard(S, ids, done) {
-  const { state, audio, ui } = S, few = ids.slice(0, 4), more = ids.length - few.length; told(state.d, ids); state.touch(); audio.play('unlock');
+  const { state, audio, ui } = S, few = ids.slice(0, innerHeight < 640 ? 2 : 4) /* 小屏四样一屏放不下，标题会被顶出去 */, more = ids.length - few.length; told(state.d, ids); state.touch(); audio.play('unlock');
   const shut = ui.modal({ title: L('你有新道具了', 'You have new gadgets'), cls: 'unlock', onclose: done, buttons: [{ text: L('去看看', 'Show me'), focus: true, act: () => { setTimeout(() => S.open('kit', { id: ids[0] }), 0); } }, { text: L('等会儿再说', 'Later'), kind: 'ghost' }],
     body: h('div', h('p.ul-say', L('都放在道具页了。带上才用得上，随时能换，不花钱', "They're on the Gadgets page. Pack one to use it. Swap any time, free")), few.map((id) => h('div.ul-row.plain.toy', { style: { '--hue': hueOf(id) } }, h('span.ul-pic', pic(id)), h('div.ul-main', h('div.ul-name', h('b', nameOf(id))), h('p', TEXT[id].does)))), more > 0 ? h('p.ul-say', L(`还有 ${more} 样，道具页上标着“新”`, `${more} more, marked New on the page`)) : null) }); kick(ui.modals.lastChild?.firstChild, 'burst'); return shut;
 }

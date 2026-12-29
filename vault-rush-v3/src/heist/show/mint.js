@@ -1,6 +1,6 @@
 // 吞金印钞厂的进场演出：花车自己开进去。它放着老歌、车顶钢琴自己在弹，保安招手让它停，它不停，把保安顶在车头上慢慢推进大厅。不撞门、没人按报警钮，安静时间从人能动那一刻算起。
-//   全套（第一次，5.8 秒）：花车拐进院子 → 保安拦车、被顶着走 → 穿过正门停在左边，保安滑下来坐在地上转圈 → 驾驶座是空的，你从钢琴里冒出来 → 镜头顺着传送带推到机器红钮，红钮一亮 → 拉回，人能动
-//   短的（以后，2 秒）：花车已经停在厅里，你从钢琴里跳下来。mode 为 null（调试）直接是演完的样子
+//   全套（第一次，5.8 秒）：花车拐进院子 → 保安拦车、被顶着走 → 穿过正门停在左边，保安滑下来坐在地上转圈 → 驾驶座是空的，你从车头的点唱机里冒出来 → 镜头顺着传送带推到机器红钮，红钮一亮 → 拉回，人能动
+//   短的（以后，2 秒）：花车已经停在厅里，你从点唱机里跳下来。mode 为 null（调试）直接是演完的样子
 // 花车是 art/rigs.js 的 makeRig('float')，停在地图写着 floatcar 的地方，一直响到铃响。所有位置和机位都由时间直接算；跳过和演完走同一个 _rest()，落在同一处。
 import * as THREE from 'three';
 import { clamp, lerp, smooth, easeInOut, easeOutBack, easeOutCubic, h } from '../../core/util.js';
@@ -14,7 +14,7 @@ addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞
 
 /** 时间表（秒）：bump 顶上保安，stop 停稳，van 运钞车进画面，park 停好，pop 你冒出来，pan 镜头顺着带子走，btn 到红钮，lit 红钮亮，back 往回拉，end 人能动，tail 横幅和黑边收完 */
 const FULL = { bump: 1.1, stop: 2.95, van: 2.85, park: 3.9, pop: 3.4, hop: 99, pan: 4.3, btn: 4.98, lit: 5.0, back: 5.36, end: 5.8, tail: 0.8 }, SHORT = { bump: -9, stop: -9, van: -9, park: -9, pop: 0.06, hop: 0.72, pan: 99, btn: 99, lit: 1.5, back: 1.12, end: 2, tail: 0.6 };
-const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
+const PI = Math.PI, DOWN = (52 * PI) / 180, NOSE = 2.62, HOP = 0.42, BOX = { z: 2, lo: 0.7, hi: 1.5 }, BARE = 0.75, WAVE = { L: [0.15, 0.08, 0.2, 0], R: [2.5, 0.15, 0.25, 0], lean: 0, headX: -0.08 }, SHOVE = { L: [1.45, 0.12, 0.15, 0], R: [1.45, 0.12, 0.15, 0], lean: 0.34, headX: -0.2 };
 const POSE = { action: 'none', lean: 0 }, _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = { speed: 0, pose: null, rate: 14, action: 'none', scared: false };
 
 export default class MintShow {
@@ -45,8 +45,8 @@ export default class MintShow {
   /** 机位表：[秒, x, y, z, 画面要装下几米宽, 俯角]；最后一段接到平时的俯视 */
   _keys() {
     const T = this.T, a = this.at, f = this.f, B = this.M?.btn || { x: f.x, z: f.z + 20 }, bx = this.M?.belt.x ?? f.x, tall = this.S.engine.w < this.S.engine.h, n = tall ? 0.72 : 1; // 竖屏装不下整辆车的长，凑近一点
-    this.keys = this.mode === 'short' ? [[0, a.x + 0.3, 1.5, a.z + 0.3, 9 * n, 0.72], [T.hop, a.x + 0.5, 1.4, a.z + 0.4, 8.4 * n, 0.74], [T.back, a.x + 1.2, 0.8, a.z + 0.8, 10 * n, 0.84]]
-      : [[0, -6, 0.8, f.z - 4.4, 15 * n, 0.72], [0.9, -2.8, 0.9, f.z - 4.2, 13 * n, 0.74], [1.75, -1, 0.9, f.z - 1.6, 12.5 * n, 0.78], [T.stop, a.x + 0.9, 1, a.z + 1.2, 12 * n, 0.74], [T.pop, a.x + 0.25, 1.5, a.z + 0.7, 8.6 * n, 0.66], [T.pan, a.x + 0.3, 1.6, a.z + 0.6, 8 * n, 0.68], [T.pan + 0.18, bx - 0.5, 0.3, a.z + 5.5, 12 * n, 0.86], [T.btn, B.x + 1.6, 0.9, B.z + 0.4, 11 * n, 0.84], [T.back, B.x + 1.4, 0.9, B.z + 0.5, 10.4 * n, 0.84]];
+    this.keys = this.mode === 'short' ? [[0, a.x + 0.4, 1.8, a.z + 1.4, 9 * n, 0.72], [T.hop, a.x + 0.7, 1.6, a.z + 1.3, 8.4 * n, 0.74], [T.back, a.x + 1.2, 0.8, a.z + 0.8, 10 * n, 0.84]]
+      : [[0, -6, 0.8, f.z - 4.4, 15 * n, 0.72], [0.9, -2.8, 0.9, f.z - 4.2, 13 * n, 0.74], [1.75, -1, 0.9, f.z - 1.6, 12.5 * n, 0.78], [T.stop, a.x + 0.9, 1, a.z + 1.2, 12 * n, 0.74], [T.pop, a.x + 0.3, 1.8, a.z + 1.5, 8.6 * n, 0.66], [T.pan, a.x + 0.3, 2, a.z + 1.6, 7.6 * n, 0.68], [T.pan + 0.18, bx - 0.5, 0.3, a.z + 5.5, 12 * n, 0.86], [T.btn, B.x + 1.6, 0.9, B.z + 0.4, 11 * n, 0.84], [T.back, B.x + 1.4, 0.9, B.z + 0.5, 10.4 * n, 0.84]];
   }
   /** 演完以后众人在哪：各自躲进角落，手里的东西搁在脚边 */
   _hide() {
@@ -80,10 +80,10 @@ export default class MintShow {
     const S = this.S, T = this.T, v = S.grid.van, r = S.van.root, q = 1 - easeOutCubic(clamp((t - T.van) / (T.park - T.van), 0, 1)), x = v.x + 7.5 * q * q, z = v.rear + S.van.van.rear - 8.5 * q, d = this.vx === undefined ? 0 : Math.hypot(x - this.vx, z - this.vz); this.vx = x; this.vz = z;
     r.visible = t >= T.van; r.position.x = x; r.position.z = z; r.rotation.y = Math.atan2(15 * q, -8.5); if (r.rotation.y < 0) r.rotation.y += PI * 2; S.van.speed = dt ? -d / dt : 0; const u = t - T.park; S.van.pitch = u > 0 ? 0.03 * Math.exp(-u * 6) * Math.cos(u * 15) : 0; const k = clamp((u - 0.05) / 0.28, 0, 1); S.van.door = easeOutBack(k); S.van.van.doors.open(clamp(S.van.door, 0, 1.12));
   }
-  /** 你：从钢琴里冒出来，举着胳膊；短的那一版接着跳下来 */
+  /** 你：从车头的点唱机里冒出来，举着胳膊；短的那一版接着跳下来 */
   _hero(t, dt) {
-    const S = this.S, T = this.T, P = S.player, c = P.ch.root, at = this.at, up = easeOutBack(clamp((t - T.pop) / 0.26, 0, 1)), on = t >= T.pop && t < T.pan + 0.2; c.visible = on || t >= T.back; P.pos.set(this.land.x, 0, this.land.z); if (!c.visible) return; let x = at.x + 0.08, z = at.z, y = lerp(0.55, 1.32, up), u = 0;
-    if (t >= T.hop) { u = clamp((t - T.hop) / HOP, 0, 1); x = lerp(x, this.land.x, u); z = lerp(z, this.land.z, u); y = lerp(1.32, 0, u * u) + Math.sin(u * PI) * 0.7; } else if (t >= T.back) { x = this.land.x; z = this.land.z; y = 0; } P.pos.set(x, y, z); /* 人的位置就是模型的位置，同一个 */ c.rotation.y = u >= 1 || t >= T.back ? 0 : t >= T.hop ? 1 : 0.25 * Math.sin((t - T.pop) * 5);
+    const S = this.S, T = this.T, P = S.player, c = P.ch.root, at = this.at, up = easeOutBack(clamp((t - T.pop) / 0.26, 0, 1)), on = t >= T.pop && t < T.pan + 0.2; c.visible = on || t >= T.back; P.pos.set(this.land.x, 0, this.land.z); if (!c.visible) return; let x = at.x, z = at.z + BOX.z, y = lerp(BOX.lo, BOX.hi, up), u = 0; // 点唱机在车头那一截
+    if (t >= T.hop) { u = clamp((t - T.hop) / HOP, 0, 1); x = lerp(x, this.land.x, u); z = lerp(z, this.land.z, u); y = lerp(BOX.hi, 0, u * u) + Math.sin(u * PI) * 0.7; } else if (t >= T.back) { x = this.land.x; z = this.land.z; y = 0; } P.pos.set(x, y, z); /* 人的位置就是模型的位置，同一个 */ c.rotation.y = u >= 1 || t >= T.back ? 0 : t >= T.hop ? 1 : 0.25 * Math.sin((t - T.pop) * 5);
     _q.action = t < T.hop && t < T.back ? 'cheer' : 'none'; P.ch.animate(dt, _q); if (this._once('hop', u >= 1 && T.hop < 9)) { S.audio.play('land', { vol: 0.6 }); S.fx.emit('dust', _a.set(x, 0.1, z), 8, { speed: 1.5, up: 0.7, size: 0.3 }); }
   }
   _crew(t, dt) {
@@ -106,10 +106,10 @@ export default class MintShow {
       if (this._once('stop', t >= T.stop)) { A.play('scrape', { vol: 0.5, rate: 1.4 }); A.play('stamp', { vol: 0.5 }); S.engine.shake(0.2); this._slide(); }
       if (this._once('park', t >= T.park)) A.play('board', { vol: 0.6 }); A.loop('engine', t < T.stop ? 0.42 : t >= T.van && t < T.park ? 0.4 : 0, { rate: t < T.stop ? 1.05 : 0.8 });
     }
-    if (this._once('pop', t >= T.pop)) { A.play('popup', { vol: 0.9 }); A.play('rl_plink', { vol: 0.8, delay: 0.05 }); S.fx.emit('confetti', _a.set(a.x, 2.3, a.z), 24, { speed: 2.6, up: 4 }); S.fx.emit('star', _a, 6, { speed: 2, up: 2 }); }
-    if (this._once('pan', t >= T.pan)) { A.play('whoosh', { vol: 0.5 }); this._bare(); } if (this._once('lit', t >= T.lit)) { this.M?.view?.flash(full ? 1.6 : 0.8); if (full) { sound(S, 'mt_start', { vol: 0.9 }); S.engine.shake(0.12); const m = this.M; if (m) S.fx.emit('smoke', _a.set(m.at.x + PRESS_AT.steam[0], PRESS_AT.steam[1], m.at.z), 5, { speed: 0.5, up: 1.6, size: 0.5, color: '#f2f0ea' }); } }
+    if (this._once('pop', t >= T.pop)) { A.play('popup', { vol: 0.9 }); A.play('rl_plink', { vol: 0.8, delay: 0.05 }); S.fx.emit('confetti', _a.set(a.x, 2.4, a.z + BOX.z), 24, { speed: 2.6, up: 4 }); S.fx.emit('star', _a, 6, { speed: 2, up: 2 }); }
+    if (this._once('pan', t >= T.pan)) A.play('whoosh', { vol: 0.5 }); if (this._once('bare', t >= T.pan - BARE)) this._bare(); if (this._once('lit', t >= T.lit)) { this.M?.view?.flash(full ? 1.6 : 0.8); if (full) { sound(S, 'mt_start', { vol: 0.9 }); S.engine.shake(0.12); const m = this.M; if (m) S.fx.emit('smoke', _a.set(m.at.x + PRESS_AT.steam[0], PRESS_AT.steam[1], m.at.z), 5, { speed: 0.5, up: 1.6, size: 0.5, color: '#f2f0ea' }); } }
   }
-  /** 头一回来：印刷间的盖板先翻开，不然镜头推到那儿看见的是一片蓝图 */
+  /** 头一回来：镜头还没到（早 BARE 秒），印刷间的盖板先一片片翻开，不然推到那儿看见的是一片蓝图 */
   _bare() { if (this.mode === 'full') this.S.api.rooms?.reveal?.('press', 'show'); }
   /** 保安从车头上滑下来，坐着转圈 */
   _slide() { const g = this.g, q = this.sit; if (!g) return; this._free(); g.x = q.x; g.z = q.z; this.S.guards.stunG(g, 9, 0, 1.6, 1.8); g.calm = true; this.S.fx.emit('star', _a.set(q.x, 1.4, q.z), 8, { speed: 2, up: 2 }); this.S.audio.play('rl_wobble', { vol: 0.6, delay: 0.1 }); }

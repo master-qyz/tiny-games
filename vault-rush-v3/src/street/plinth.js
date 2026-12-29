@@ -35,6 +35,8 @@ export function askGeo(c) {
   const t = L('猫呢？', "WHERE'S THE CAT?"); for (const s of [1, -1]) c.add(box(.07, 1.05, .06, 0), WOOD, 'satin', { x: s * .46, y: .52, z: -.04, d: LY.wood }); c.add(cyl(.62, .56, .1, 16, .02), '#a9987c', 'matte', { y: .05, d: LY.stucco });
   c.add(box(1.5, .78, .07, .02), WOOD2, 'satin', { y: 1.12, d: LY.wood }); c.face('ask', 1.42, .7, (g, w, h) => { g.fillStyle = '#e8c890'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(90,50,24,.18)'; for (let k = .12; k < h; k += .15) g.fillRect(0, k, w, .012); text(g, t, w / 2, h / 2 + .01, w - .16, h * .62, '#a8301c', { stroke: '#a8301c', sw: .012 }); }, { y: 1.12, z: .038 }, 0, 1.6);
 }
+/** 铃铛晃一下来回要碰好几次，只出头一声，隔 gap 秒才再响；真猫到家以后一直在招，三次里只响一次，别的那两次闷着 skip 秒 */
+const BELL = { gap: 2.2, skip: 2.8 };
 /** 空心纪念品猫：高 1.6 米，举着手。没有定稿时用铁皮的初稿，接缝看得见 */
 export function fakeGeo(c) {
   if (tinted(c, 'souvenir', { cast: true }, [(r, g, b, q) => r > .55 && g < r * .5 && g > r * .25 && b < .06, '#eebd3e', .84])) { // GPT 的：黄漆假金，底座前面那条白边写字
@@ -48,7 +50,7 @@ export function fakeGeo(c) {
 export class Plinth {
   /** town 管把块加进投影和灯光；onBell 铃铛响一下时叫（出声） */
   constructor({ atlas, root, onBell = null } = {}) {
-    this.root = root; this.onBell = onBell; this.box = this.gold = null; this.kind = 'none'; this.n = -1; this.t = 0; this.wait = 3; this.wave = 0; this.manual = false; this.rise = 1; this.shake = 0;
+    this.root = root; this.onBell = onBell; this.box = this.gold = null; this.kind = 'none'; this.n = -1; this.t = 0; this.wait = 3; this.wave = 0; this.hush = this.nth = 0; this.manual = false; this.rise = 1; this.shake = 0;
     const mk = (id, geo, at, y, size) => { const g = new Grp(atlas, { lv: 1, seed: 5, ao: .2 }); geo(g); const ch = new Chunk(id, g, { at, y, kind: 'plinth', size, front: size[2] }); root.add(ch.group); return ch; };
     this.base = mk('plinth', stepsGeo, [CX, CZ, 0], 0, [5.2, 5, 2.6]); this.ask = mk('ask', askGeo, [CX, CZ, .1], TOP, [1.5, 1.6, .3]); this.tin = mk('fake', fakeGeo, FAKE_AT, STEPS[0][1], [1, 1.6, .5]); this.tin.group.visible = false;
     this.base.glow = [0, 1, 2, 3].map((i) => ({ x: Math.sin(i * H + .8) * 2.6, y: .6, z: Math.cos(i * H + .8) * 2.6, color: '#ffc870', r: 1.1, pool: 1.9 }));
@@ -86,8 +88,8 @@ export class Plinth {
   bump(s = 1) { this.cat?.kick(s); this.shake = s; }
   update(dt) {
     this.t += dt; const C = this.cat, has = this.kind === 'gold' ? this.rise >= 1 : this.n === 6 || (Array.isArray(this.n) && this.n.includes('paw'));
-    if (C && !this.manual) { if (this.wave > 0) { this.wave = Math.max(0, this.wave - dt / 1.5); C.wave(1 - this.wave); } else if ((this.wait -= dt) < 0) { this.wait = (this.kind === 'gold' ? 1.1 : 5) + (Math.sin(this.t * 7.3) + 1) * (this.kind === 'gold' ? .6 : 1.2); /* 真猫回来以后一直在招 */ if (has || this.kind === 'box') this.wave = 1; } }
-    if (this.shake > .01) { this.shake *= Math.exp(-3.2 * dt); if (this.kind === 'box') this.box.root.rotation.z = Math.sin(this.t * 17) * .05 * this.shake; } if (C?.tick(dt)) this.onBell?.(); if (this.kind !== 'gold' && this.gold?.root.visible && this.gold.tick(dt)) this.onBell?.(); // 还躺在拖板上：一路颠，一路响
+    if (C && !this.manual) { if (this.wave > 0) { this.wave = Math.max(0, this.wave - dt / 1.5); C.wave(1 - this.wave); } else if ((this.wait -= dt) < 0) { this.wait = (this.kind === 'gold' ? 1.1 : 5) + (Math.sin(this.t * 7.3) + 1) * (this.kind === 'gold' ? .6 : 1.2); /* 真猫回来以后一直在招 */ if (has || this.kind === 'box') { this.wave = 1; if (this.kind === 'gold' && this.nth++ % 3) this.hush = BELL.skip; } } }
+    if (this.shake > .01) { this.shake *= Math.exp(-3.2 * dt); if (this.kind === 'box') this.box.root.rotation.z = Math.sin(this.t * 17) * .05 * this.shake; } this.hush = Math.max(0, this.hush - dt); let hit = !!C?.tick(dt); if (this.kind !== 'gold' && this.gold?.root.visible && this.gold.tick(dt)) hit = true; /* 还躺在拖板上：一路颠，一路响 */ if (hit && !this.hush) { this.hush = BELL.gap; this.onBell?.(); }
     if (this.kind === 'none') this.ask.group.rotation.z = Math.sin(this.t * 1.7) * .02 * (1 + 2 * Math.max(0, Math.sin(this.t * .31) - .7));
   }
   dispose() { for (const c of [this.base, this.ask, this.tin]) c.dispose(); this.box?.dispose(); this.gold?.dispose(); }

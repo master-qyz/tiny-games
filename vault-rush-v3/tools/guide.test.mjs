@@ -103,5 +103,5 @@ test('照着“推荐”买：第一家店四五单就修得起，七八单凑�
   }
 });
 test('第一次回街的头版停得比平时短，也还念得完：标题加一句三十来个字，留两秒以上', async () => {
-  const news = (await import('../src/street/show/news.js')).default, ed = { id: 'first', shot: 'noodle' }, a = news({ first: true, news: ed }).secs, b = news({ news: ed }).secs; assert.ok(b - a >= .8, `${a} ${b}`); assert.ok(a - 1.6 >= 2);
+  const news = (await import('../src/street/show/news.js')).default, ed = { id: 'first', shot: 'noodle' }, a = news({ first: true, news: ed }).secs, b = news({ news: ed }).secs; assert.ok(b - a >= .5, `${a} ${b}`); assert.ok(a - 1.6 >= 2.2);
 });

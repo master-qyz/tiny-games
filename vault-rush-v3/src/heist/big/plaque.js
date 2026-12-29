@@ -7,6 +7,8 @@ import { L } from '../../i18n.js';
 import { clamp, damp, dampAngle, easeOutBack, h, wrapAngle } from '../../core/util.js';
 import { cachedMesh, box, cyl, soft } from '../../art/kit.js';
 import { catPart, PART_FORM } from '../../art/goldcat.js';
+import { geoOf, into } from '../../art/gpt/index.js';
+import { moved } from '../../art/retint.js';
 import { moveAgent } from '../guards.js';
 import { BigJob } from './base.js';
 import './big.css';
@@ -18,14 +20,15 @@ const OVER = 1.98, FRONT = 0.44, SHIELD = 0.55, SEE = 7, KNOW = 4.5, BORED = 12,
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), POSE = { action: 'none', lean: 0 };
 const quat = (out, x, y, z = 0) => out.setFromEuler(_e.set(x, y, z, 'YXZ')), ease = (k) => k * k * (3 - 2 * k);
 
-// ---------------------------------------------------------------- 模型初稿：尺寸、原点已定，样子等 GPT 的（接口写在 progress/5C.md）
+// ---------------------------------------------------------------- 底板、螺丝：有定稿（gpt/plaque_rack、vase_kit 的 screw）用定稿，没有画初稿
 /** 钉牌子的底板：2.2 宽 0.5 深 1.3 高，原点在脚底正中，牌子贴在 +Z 那一面 */
 export function rackGeo(k) {
+  const g = geoOf('plaque_rack'); if (g) return void into(k, null, { geo: moved(g, (v) => { v.z = v.z > 0 ? v.z - 0.216 : v.z * 0.303 - 0.216; }) }); // 定稿的绒面太靠前，牌子会埋到它后头：往后挪到初稿那一面，后撑脚收短，占地不变
   k.at({ y: 0.02, rx: -RACK.back }, (q) => { q.add(soft(2.16, 1.04, 0.09, 0.04, 2), '#7a2c22', 'satin', { y: RACK.y, z: -0.02 }); q.add(box(2.24, 0.07, 0.12, 0.02), '#d9973a', 'brass', { y: RACK.y + 0.53, z: -0.02 }); q.add(box(2.24, 0.07, 0.12, 0.02), '#d9973a', 'brass', { y: RACK.y - 0.53, z: -0.02 }); for (const a of [1, -1]) for (const b of [1, -1]) q.add(cyl(0.05, 0.05, 0.03, 10), '#4a2016', 'satin', { x: a * HW, y: RACK.y + b * HH, z: 0.03, rx: PI / 2, ao: 0 }); });
   for (const s of [1, -1]) { k.add(box(0.12, 0.1, 0.62, 0.03), '#d9973a', 'brass', { x: s * 0.78, y: 0.05 }); k.add(box(0.09, 0.62, 0.09, 0.02), '#4a2016', 'satin', { x: s * 0.78, y: 0.36, z: -0.16, rx: 0.3 }); }
 }
 /** 掉在地上的一颗螺丝：0.14 长，躺着，沿 X */
-export function screwGeo(k) { k.add(cyl(0.055, 0.045, 0.03, 10), '#f0c46c', 'gold', { x: -0.05, rz: PI / 2, ao: 0 }); k.add(cyl(0.022, 0.012, 0.11, 8), '#d9973a', 'brass', { x: 0.02, rz: PI / 2, ao: 0 }); }
+export function screwGeo(k) { if (into(k, 'vase_kit', { node: 'screw', y: -0.055 })) return; k.add(cyl(0.055, 0.045, 0.03, 10), '#f0c46c', 'gold', { x: -0.05, rz: PI / 2, ao: 0 }); k.add(cyl(0.022, 0.012, 0.11, 8), '#d9973a', 'brass', { x: 0.02, rz: PI / 2, ao: 0 }); }
 
 export default class BigPlaque extends BigJob {
   static part = 'plaque'; static icon = 'fragile'; static push = false; static own = true;

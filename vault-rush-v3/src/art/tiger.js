@@ -144,6 +144,7 @@ function draftParts() {
 /** 招财金虎（初稿）：坐着举一只爪的小金虎，高 0.86 米，原点在底部正中，脸朝 +Z。抱得动，所以比老虎小一圈 */
 export function goldTiger() {
   const m = new THREE.Mesh(kitGeo('trophy', (k) => {
+    if (into(k, 'gold_tiger')) return; // 定稿：招手的小金虎
     const G = '#ffc02c', D = '#7a3a08', L0 = '#ffe08a'; k.add(cyl(0.3, 0.28, 0.07, 20, 0.015), '#8e1a20', 'paint', { y: 0.035 }); k.add(torus(0.29, 0.016, 4, 20), G, 'gold', { y: 0.06, rx: H });
     k.add(sphere(0.23, 18, 12), G, 'gold', { y: 0.28, sz: 0.88 }); k.add(sphere(0.16, 14, 9), L0, 'gold', { y: 0.27, z: 0.09, sz: 0.8 }); k.add(sphere(0.24, 20, 14), G, 'gold', { y: 0.6, sx: 1.08, sy: 0.9, sz: 0.92 });
     for (const q of [1, -1]) { k.add(sphere(0.12, 12, 8), G, 'gold', { x: q * 0.17, y: 0.13, z: 0.08, sz: 1.2 }); k.add(cyl(0.075, 0.075, 0.05, 12, 0.015), G, 'gold', { x: q * 0.17, y: 0.79, z: 0.02, rx: H }); k.add(sphere(0.05, 10, 7), '#fff6dc', 'gloss', { x: q * 0.095, y: 0.64, z: 0.2, sz: 0.4, ao: 0 }); k.add(sphere(0.026, 8, 6), '#1c1216', 'gloss', { x: q * 0.09, y: 0.64, z: 0.222, sz: 0.4, ao: 0 }); k.add(sphere(0.06, 10, 7), L0, 'gold', { x: q * 0.05, y: 0.54, z: 0.2, sy: 0.75 }); }

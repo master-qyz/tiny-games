@@ -7,6 +7,8 @@ import { HAZARD } from '../../data/tune.js';
 import { clamp, damp, easeOutBack, h, wrapAngle } from '../../core/util.js';
 import { cachedMesh, cyl, lathe } from '../../art/kit.js';
 import { catPart, PART_FORM } from '../../art/goldcat.js';
+import { geoOf, into } from '../../art/gpt/index.js';
+import { fine, tint } from '../../art/retint.js';
 import { isWall } from '../grid.js';
 import { BigJob } from './base.js';
 import './big.css';
@@ -18,9 +20,9 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _p = { x: 0, z: 0 };
 
 // ---------------------------------------------------------------- 模型初稿：尺寸、原点已定，样子等 GPT 的（接口写在 progress/5C.md）
 /** 细脚高几：0.4 宽 0.8 高，原点在脚底正中 */
-export function standGeo(k) { k.add(lathe([[0.19, 0], [0.2, 0.03], [0.07, 0.08], [0.045, 0.4], [0.07, 0.7], [0.17, 0.75], [0.17, 0.79]], 12, 0, { smooth: true }), '#7a2c22', 'satin'); k.add(cyl(0.175, 0.175, 0.02, 16), '#d9973a', 'brass', { y: 0.79, ao: 0 }); }
+export function standGeo(k) { if (into(k, 'vase_kit', { node: 'stand' })) return; k.add(lathe([[0.19, 0], [0.2, 0.03], [0.07, 0.08], [0.045, 0.4], [0.07, 0.7], [0.17, 0.75], [0.17, 0.79]], 12, 0, { smooth: true }), '#7a2c22', 'satin'); k.add(cyl(0.175, 0.175, 0.02, 16), '#d9973a', 'brass', { y: 0.79, ao: 0 }); }
 /** 青花瓶：0.34 宽 0.5 高，原点在瓶底正中 */
-export function vaseGeo(k) { k.add(lathe([[0, 0], [0.09, 0], [0.16, 0.12], [0.17, 0.22], [0.1, 0.36], [0.06, 0.41], [0.095, 0.49], [0.07, 0.49]], 16, 0, { smooth: true }), '#eef4f2', 'gloss'); for (const [y, r] of [[0.1, 0.153], [0.24, 0.17], [0.38, 0.085]]) k.add(cyl(r, r, 0.022, 16), '#2f62b5', 'gloss', { y, ao: 0 }); }
+export function vaseGeo(k) { const v = geoOf('vase_kit', 'vase'); if (v) return void into(k, null, { geo: fine(tint(v, [['#f0cfa6', '#eef4f2', 'gloss'], ['#3334a2', '#2f62b5', 'gloss']]), 0.003) }); /* 图上的瓷是米黄的，换回白瓷青花 */ k.add(lathe([[0, 0], [0.09, 0], [0.16, 0.12], [0.17, 0.22], [0.1, 0.36], [0.06, 0.41], [0.095, 0.49], [0.07, 0.49]], 16, 0, { smooth: true }), '#eef4f2', 'gloss'); for (const [y, r] of [[0.1, 0.153], [0.24, 0.17], [0.38, 0.085]]) k.add(cyl(r, r, 0.022, 16), '#2f62b5', 'gloss', { y, ao: 0 }); }
 
 export default class BigWhisker extends BigJob {
   static part = 'whisker'; static icon = 'arrow'; static push = false; static own = true;
@@ -98,7 +100,7 @@ export default class BigWhisker extends BigJob {
     }
   }
   act() { if (this.tail() < DOCK) { this.home(); return; } this._sweep(); }
-  keys() { const cd = this.cd > 0; return { action: this.tail() < DOCK ? [L('装上车', 'Load It'), 'tab_van'] : [L('抡一圈', 'Sweep'), 'combo', cd], throw: [L('抡 / 按住放下', 'Sweep / Hold: drop'), 'combo', cd] }; }
+  keys() { const cd = this.cd > 0; return { action: this.tail() < DOCK ? [L('装上车', 'Load It'), 'tab_van'] : [L('抡一圈', 'Sweep'), 'combo', cd], throw: [L('按住放下', 'Hold: Drop'), 'gloves'] }; } // 两颗都写“抡”会挤出圈外，也看不出哪颗是放下；点一下照样抡，下面那句提示里有
   hint() { return L('点 {throw} 抡一圈，按住放下', 'Tap {throw} to sweep, hold to drop'); }
   lay(how) { const S = this.S, P = S.player; this.st = 'set'; this.sweep = 0; this.spin = 0; this.lock = 0; this.from.copy(this.at); this.yaw0 = this.yaw; this.liftT = 1; this.pos.set(P.pos.x + Math.sin(P.yaw) * OUT, 0, P.pos.z + Math.cos(P.yaw) * OUT); this.yaw = P.yaw; S.audio.play('whiskting', { vol: how === 'put' ? 0.25 : 0.5, rate: 1.25 }); }
   /** 头一个扑上来的：弯成弓，把他弹出去四米 */

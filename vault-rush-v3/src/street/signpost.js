@@ -13,8 +13,8 @@ import { DAILY, between, dailyGeo } from './daily.js';
 import { drawLamp } from './lampart.js';
 import { hungLamp, lampGlow } from './lampgeo.js';
 import { frontOf } from './ui/paper.js';
-import { without } from './bits.js';
-import { aged, CREAM, DWOOD, EN, GOLD, H, INK, L, LY, PI, RED, STONE, TEAL, WOOD, WOOD2, bench, box, cyl, extrude, lantern, lathe, lines, shifted, shrouded, sphere, text, torus } from './kit.js';
+import { moved, once } from '../art/retint.js';
+import { aged, CREAM, DWOOD, EN, GOLD, H, INK, L, LY, PI, RED, STONE, TEAL, WOOD, WOOD2, bench, box, castBox, cyl, extrude, lantern, lathe, lines, shrouded, sphere, text, torus } from './kit.js';
 
 const NO = { ao: 0, cast: false }, arc = (x, y, r, a0, a1, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; });
 /** 老物件的剪影，框在 1×1 里，正中是原点。路牌上的空洞、今晚卡上的小图都用它 */
@@ -70,7 +70,7 @@ const festPaper = (lit) => (g, w, h) => {
 const slipAt = (st) => (st.lamps ? [0, 1.0] : [.28, .98]);
 /** 布告栏（初稿）。原点在两根柱脚中间，正面 +Z。左边头版（图集的 'front' 那一格），右边添置清单（结局以后换成灯会），上头一块小锤子；st.war 一张小纸条 */
 export function boardGeo(c, st) {
-  const gpt = into(c, 'noticeboard', { geo: without('noticeboard', 'body', 'pins', (b, n) => n === 18 && b[4] > .02 && b[5] < .16 && b[1] - b[0] < .24) }); if (gpt) for (const [x, y] of [[-.785, 2.125], [-.01, 2.15], [.77, 2.125], [-.795, 1.04], [.795, 1.04]]) c.add(sphere(.088, 12, 8), '#ea2f1c', 'gloss', { x, y, z: .085, sz: .6, ...NO }); /* 图钉换圆的 */ if (!gpt) {
+  const gpt = into(c, 'noticeboard'); if (!gpt) {
   for (const s of [1, -1]) c.add(cyl(.07, .06, 2.5, 7, .02), WOOD, 'satin', { x: s * .98, y: 1.25, d: LY.wood }); c.add(box(2.0, 1.36, .08, .02), '#b88a55', 'cloth', { y: 1.5 }); for (const y of [.8, 2.2]) c.add(box(2.12, .09, .13, .015), DWOOD, 'satin', { y, d: LY.wood });
   for (const s of [1, -1]) c.add(box(2.5, .06, .42, .01), s > 0 ? RED : '#c23a20', 'satin', { y: 2.5, z: s * .17, rx: s * .5, cast: s > 0 }); c.add(cyl(.05, .05, 2.5, 6, 0), GOLD, 'satin', { y: 2.6, rz: H, ...NO });
   }
@@ -80,13 +80,15 @@ export function boardGeo(c, st) {
   if (st.war) { const [x, y] = slipAt(st); c.face('war', .34, .24, (g, w, h) => { g.fillStyle = '#d8361f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd98a'; g.lineWidth = .008; g.strokeRect(.014, .014, w - .028, h - .028); text(g, L('战书', 'DARE'), w / 2, h / 2, w - .06, .14, '#fff3d8'); }, { x, y, z: .06, rz: -.1 }, 0, 2.4); pin(x + .01, y + .09, GOLD); }
 }
 /** 横匾上的字 */
-const ARCH = (old) => (g, w, h) => { g.fillStyle = old ? '#7c6b58' : '#8f2c1c'; g.fillRect(0, 0, w, h); text(g, L('老街', 'OLD STREET'), w / 2, h / 2 + .01, w - .3, .54, old ? '#c9b893' : '#ffd98a', { stroke: old ? '#c9b893' : '#ffd98a', sw: .014, sp: L(.7, .06) }); };
+const ARCH = (old) => (g, w, h) => { g.fillStyle = old ? '#7c6b58' : '#8f2c1c'; g.fillRect(0, 0, w, h); text(g, L('老街', 'OLD STREET'), w / 2, h / 2 + .01, w - .3, h * .84, old ? '#c9b893' : '#ffd98a', { stroke: old ? '#c9b893' : '#ffd98a', sw: .014, sp: L(.7, .06) }); };
+/** 定稿的柱子粗了快一倍，挡住半条街：横梁以下收到占地表（data/town.js 的 arch1、arch2）那么粗、站回那儿 */
+const slim = (v) => { if (v.y > 4.6 || Math.abs(v.x) < 2.2) return; const s = Math.sign(v.x); v.x = s * (2.6 + (Math.abs(v.x) - 2.82) * .68); v.z *= .68; };
 /** 街口牌坊（初稿）。原点在两根柱子正中的地面，正面 +Z；净宽 4.2，横梁底 4.5 米。st.tier：第 1 档横匾歪着，第 3 档起扶正亮灯 */
 export function archGeo(c, st) {
-  if (geoOf('archway')) { // GPT 的：柱子、瓦顶、横匾、灯座都有；第 1 档整个做旧、横匾歪着，字和灯这里补。瓦顶原样有一米厚，压扁三成
-    const old = st.tier < 2, fine = st.tier > 2, tilt = { y: old ? 5.1 : 5.22, z: .14, rz: old ? -.13 : 0, x: old ? .1 : 0 }, put = () => { c.at({ sx: .925 }, () => shifted(c, 'archway', 'body', (b) => b[2] > 5.5, (v) => { v.y = 5.52 + (v.y - 5.52) * .68; })); c.at(tilt, () => into(c, 'archway', { node: 'plaque' })); }; old ? aged(c, put) : put();
-    c.at(tilt, () => c.face(old ? 'arch0' : 'arch1', 3.54, .64, ARCH(old), { y: -.1, z: .392, s: .8 }, fine ? .5 : 0, 1.3));
-    if (!old) for (const s of [1, -1]) lantern(c, s * 1.95, 4, .02, 1.05, { e: fine ? 1.15 : .6 }); [-1.84, -1.1, -.36, .36, 1.1, 1.84].forEach((x, i) => { const on = fine || (!old && i % 3 !== 1); if (!old || i % 5 === 0 || i === 3) c.add(sphere(.075, 9, 6), on ? '#ffe2a0' : '#8d8577', on ? [.6, 0, fine ? 2.2 : 1.2] : 'gloss', { x: x * .925, y: 4.58, z: .5, ...NO }); }); return; // 灯泡：第 1 档只剩三只还是灭的，第 2 档修好四只，第 3 档全亮
+  if (geoOf('archway')) { // GPT 的：柱子、瓦顶、横匾、灯座都有；第 1 档整个做旧、横匾歪着，字和灯这里补
+    const old = st.tier < 2, fine = st.tier > 2, tilt = { y: old ? 5.1 : 5.22, z: .14, rz: old ? -.13 : 0, x: old ? .1 : 0 }, put = () => { c.at({ sx: .925 }, () => into(c, null, { geo: once('archway', geoOf('archway'), (g) => moved(g, slim)), cast: false })); c.at(tilt, () => into(c, 'archway', { node: 'plaque', sy: 1.3 })); }; old ? aged(c, put) : put(); for (const s of [1, -1]) castBox(c, s * 2.4 - .24, s * 2.4 + .24, 0, 4.7, -.24, .24); castBox(c, -3, 3, 4.7, 5.9, -.4, .4);
+    c.at(tilt, () => c.face(old ? 'arch0' : 'arch1', 3.26, .42, ARCH(old), { y: .012, z: .336 }, fine ? .5 : 0, 1.6));
+    if (!old) for (const s of [1, -1]) lantern(c, s * 1.836, 4.29, 0, .85, { e: fine ? 1.15 : .6 }); [-1.985, -1.19, -.4, .4, 1.19, 1.985].forEach((x, i) => { const on = fine || (!old && i % 3 !== 1); if (old ? i % 5 === 0 || i === 3 : i % 5) c.add(sphere(.075, 9, 6), on ? '#ffe2a0' : '#8d8577', on ? [.6, 0, fine ? 2.2 : 1.2] : 'gloss', { x: x * .925, y: 4.63, ...NO }); }); return; // 灯泡：第 1 档只剩三只还是灭的，第 2 档起两头的灯座改挂红灯笼，当中修好两只，第 3 档全亮
   }
   const old = st.tier < 2, fine = st.tier > 2, P = old ? '#8a6a58' : '#b8432c', T = old ? '#6c7a74' : '#2f7d73', x = 2.4;
   for (const s of [1, -1]) { c.add(cyl(.19, .17, 4.9, 12, .02), P, 'satin', { x: s * x, y: 2.55, cast: true }); c.add(lathe([[.3, 0], [.3, .12], [.24, .3], [.2, .36]], 12, 0), STONE, 'matte', { x: s * x, d: LY.stucco }); for (const y of [4.35, .55]) c.add(torus(.19, .03, 5, 14), GOLD, 'satin', { x: s * x, y, rx: H, k: old ? .6 : 1, ...NO }); }
@@ -111,7 +113,7 @@ const slipBox = (st) => { const [x, z, ry] = FIXED.board.at, [a, y] = slipAt(st)
 /** 街口这一块。picks：点得到的几样 [{ type, id, box }] */
 export function cornerChunk(atlas, st) {
   const c = new Grp(atlas, { lv: 3, seed: 9, ao: .2 }), put = (id, fn) => { const [x, z, ry] = FIXED[id]?.at || GATE; c.at({ x, z, ry }, () => fn(c, st)); }; put('sign', signGeo); put('board', boardGeo); put('gate', archGeo); if (st.pile >= 0) put('pile', pileGeo); put('bench', (k) => bench(k, 0, 0, 0, st.tier > 1 ? '#a8683c' : '#7d6c5c', st.tier < 2, FIXED.bench.box[0] - .1)); put('bench', (k) => between(k, st.seats)); dailyGeo(c, st.day); for (const id of st.lit) hungLamp(c, id);
-  const [gx, gz] = GATE, glow = [...(st.tier > 1 ? [1, -1].map((s) => ({ x: gx + s * 1.95, y: 4, z: gz + .1, color: '#ff8a4a', r: 1.1, k: st.tier > 2 ? 1 : .5 })) : []), ...(st.tier > 2 ? [{ x: gx, y: 5.2, z: gz + .4, color: '#ffc060', r: 2.2, k: .6, pool: 2.6 }] : [])], full = BOARDS.filter((b) => SETS[b.set].items.every((r) => st.home[r]));
+  const [gx, gz] = GATE, own = !!geoOf('archway'), glow = [...(st.tier > 1 ? [1, -1].map((s) => ({ x: gx + s * (own ? 1.836 : 1.95), y: own ? 4.29 : 4, z: gz + .1, color: '#ff8a4a', r: 1.1, k: st.tier > 2 ? 1 : .5 })) : []), ...(st.tier > 2 ? [{ x: gx, y: 5.2, z: gz + .4, color: '#ffc060', r: 2.2, k: .6, pool: 2.6 }] : [])], full = BOARDS.filter((b) => SETS[b.set].items.every((r) => st.home[r]));
   const ch = new Chunk('corner', c, { kind: 'corner', glow: [...glow, ...lampGlow(st.lit), ...full.map((b) => ({ x: FIXED.sign.at[0], y: b.y, z: FIXED.sign.at[1] + .3, color: '#ffd080', r: 1.3, k: .3 }))] }); if (full.length) ch.always = .8; ch.key = JSON.stringify({ ...st, paper: 0 });
   const box3 = (id, w, h, d) => { const [x, z] = FIXED[id].at; return new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h, z + d / 2)); }; ch.picks = [{ type: 'sign', id: 'sign', box: box3('sign', 2.2, 3, 1.2) }, { type: 'board', id: 'board', box: box3('board', 1.3, 2.9, 2.2) }, ...(st.war ? [{ type: 'war', id: 'war', box: slipBox(st) }] : []), ...(st.pile >= 0 ? [{ type: 'pile', id: 'pile', box: box3('pile', 1.4, 1.5, 1.4) }] : [])]; return ch;
 }

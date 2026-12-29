@@ -25,13 +25,13 @@ import { KITTEN, PAST_CAST, cardShot, frame, seats } from './photo.js';
 const [CX, CZ] = FIXED.cat.at, copy = (d) => JSON.parse(JSON.stringify(d)), hyp = Math.hypot, V = new THREE.Vector3(), CREW = ['rabbit', 'bear', 'raccoon', 'hacker', 'driver'];
 /** 街坊说的话 */
 const SAID = { back: ['倒，倒，倒……', 'Back... back... keep coming...'], here: ['真的回来了！', "You're really back!"], rest: ['你坐了这么久，该歇歇了。', "You've sat there long enough. Come on down."], wave: ['它招手了！', 'It waved!'], look: ['看这儿！一，二……', 'Look over here! One, two...'] };
-/** 一路上镜头照走了几成插着走 */
+/** 一路上镜头照走了几成插着走。竖屏窄，另外往后让一点：车和猫都要在画面里 */
 const WAY = [
-  [0, { yaw: .8, pitch: .13, fov: 34, look: [27, 1.9, 11], w: 17, h: 8, tall: { fov: 46, w: 9.5, h: 11 } }],
-  [.16, { yaw: .56, pitch: .19, fov: 32, look: [20, 2.5, 8.6], w: 27, h: 12.5, tall: { fov: 46, w: 13, h: 17 } }],
-  [.42, { yaw: .42, pitch: .21, fov: 32, look: [10.8, 2.6, 7.4], w: 28, h: 13.5, tall: { fov: 46, w: 13, h: 18 } }],
-  [.68, { yaw: .46, pitch: .22, fov: 32, look: [1.6, 2.5, 7], w: 28, h: 14, tall: { fov: 46, w: 14, h: 18 } }],
-  [.84, { yaw: .62, pitch: .24, fov: 32, look: [.8, 2.2, 6.6], w: 21, h: 11.5, tall: { fov: 46, w: 12, h: 15 } }],
+  [0, { yaw: .8, pitch: .13, fov: 34, look: [27, 1.9, 11], w: 17, h: 8, tall: { fov: 46, look: [31, 1.9, 11.2], w: 10.6, h: 12 } }],
+  [.16, { yaw: .56, pitch: .19, fov: 32, look: [20, 2.5, 8.6], w: 27, h: 12.5, tall: { fov: 46, look: [23.4, 2.5, 9], w: 13.4, h: 17 } }],
+  [.42, { yaw: .42, pitch: .21, fov: 32, look: [10.8, 2.6, 7.4], w: 28, h: 13.5, tall: { fov: 46, look: [14.4, 2.6, 8], w: 14, h: 18 } }],
+  [.68, { yaw: .46, pitch: .22, fov: 32, look: [1.6, 2.5, 7], w: 28, h: 14, tall: { fov: 46, look: [4.8, 2.5, 7.4], w: 14.4, h: 18 } }],
+  [.84, { yaw: .62, pitch: .24, fov: 32, look: [.8, 2.2, 6.6], w: 21, h: 11.5, tall: { fov: 46, look: [-.8, 2.2, 7.4], w: 12.6, h: 15 } }],
   [1, { yaw: .66, pitch: .2, fov: 32, look: [2.2, 2.6, 3.4], w: 15, h: 10, tall: { fov: 46, w: 9, h: 13 } }],
 ];
 /** 绞盘、落座、第一招、大厦 */
@@ -64,7 +64,7 @@ class Home {
   /** 暂停：整条街停住，声音压下去 */
   pause() {
     const { S } = this; if (this.held || this.over || !S.ui?.modal) return; this.held = true; let all = false; S.update = () => {}; S.audio?.duck?.(true); S._unlock?.();
-    S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'settings', body: h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons: [{ text: L('接着演', 'Keep Going'), focus: true }, { text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } }, { text: L('跳到最后', 'Skip to the End'), kind: 'ghost', act: () => { all = true; } }], onclose: () => { this.resume(); if (all) S.runner.skipAll(); } });
+    S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'pause', body: h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons: [{ text: L('接着演', 'Keep Going'), focus: true }, { text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } }, { text: L('跳到最后', 'Skip to the End'), kind: 'ghost', act: () => { all = true; } }], onclose: () => { this.resume(); if (all) S.runner.skipAll(); } });
   }
   resume() { if (!this.held) return; this.held = false; delete this.S.update; this.S.audio?.duck?.(false); if (this.S.mode === 'home' && this.now !== 'receipt') this.S._lock?.(); }
 

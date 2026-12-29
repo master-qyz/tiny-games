@@ -3,14 +3,14 @@ const LOOT_GLOW = { cash: [1.7, 0.42], gold: [1.7, 0.6], coin: [1.6, 0.4], box: 
 // 字段照 heist/looks.js 那六套；坐标是地图格子。数值是照图估的，进场截图以后可以自由调 k、lamp、look
 export const LOOK4 = {
   casino: { // 夜里的赌场：没有日光，全靠老虎肚子上的灯和门厅一大片夜晚色
-    sun: { dir: [-3.6, 13, 6], color: '#ffd9b0', k: 5.6 }, hemi: ['#a88ab8', '#7c3a34', 1.0], env: 0.4, dim: 0.4,
+    sun: { dir: [-3.6, 13, 6], color: '#ffd9b0', k: 5.6 }, hemi: ['#a88ab8', '#7c3a34', 1.0], env: 0.4, dim: 0.32,
     base: { yard: '#4c4e72', '.': '#74484a', ':': '#6a5c62', ';': '#4a6456', out: '#30324e' }, band: 0, lampsOn: true, yard: [[8, 2.6, 6, '#ffb45e', 0.55], [3.2, 1.6, 3.4, '#ff9ad0', 0.5]],
     win: [], loot: LOOT_GLOW, lootC: '#ffe0a8', cone: true,
     lamp: [[8, 6, 3.6, 'NIGHT', 0.6], [4.8, 9.6, 4.2, '#ffc070', 0.42], [11.2, 9.6, 4.2, '#ffc070', 0.42], [8, 12.4, 3, '#ff9a8a', 0.3], [2.5, 5.8, 2.6, '#a8e0c0', 0.28], [13.5, 5.8, 2.6, '#ffd0e8', 0.3], [5.5, 16, 3.6, '#ffd894', 0.3], [13.5, 16, 2.8, '#ffe2b8', 0.28]], tube: 'NIGHT', globe: '#ffcf6a',
     reflect: { key: 'hc', top: '#4a1a34', mid: '#c0583a', bottom: '#5c1a24', ground: '#240c14', k: 0.85, light: '#ffe0b0' },
     look: { exposure: 1.05, contrast: 1.09, saturation: 1.2, warmth: 0.05, shadow: '#3a1a4a', shadowAmt: 0.12, light: '#ffdca0', lightAmt: 0.07, vignette: 0.2, vignetteColor: '#14060c', ao: { color: '#2a0f14' } }, beam: 0.08, dust: '#ffd9a0' },
   mansion: { // 半夜：月光从落地窗斜进来，主卧门缝一条暖光
-    sun: { dir: [-8.5, 10.5, 6], color: '#b4ccff', k: 4.4 }, hemi: ['#8aa4e8', '#4a3a3e', 0.9], env: 0.32, dim: 0.42,
+    sun: { dir: [-8.5, 10.5, 6], color: '#b4ccff', k: 4.4 }, hemi: ['#8aa4e8', '#4a3a3e', 0.9], env: 0.32, dim: 0.34,
     base: { yard: '#3e5080', '.': '#50465a', ':': '#4a5062', ';': '#3e5450', out: '#26345a' }, band: 0, lampsOn: true, yard: [[8, 3, 4, '#ffc880', 0.4]],
     win: [[4, 6.4, 2.2, 5, 2, 4, 0.9, 'arch'], [12, 6.2, 1.9, 4.6, 2, 4, 0.85, 'arch'], [15.4, 6.2, 1.9, 4.6, 2, 4, 0.85, 'arch'], [5, 10.8, 1.5, 3, 2, 3, 0.7, 'arch'], [14, 10.8, 1.5, 3, 2, 3, 0.7, 'arch']],
     loot: LOOT_GLOW, lootC: '#ffe2b8',

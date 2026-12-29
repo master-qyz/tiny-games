@@ -119,7 +119,7 @@ export class StreetScene {
   }
   _rest() { const q = this.rest; this.rest = null; if (q?.length) { this._lock(); this.runner.push(q); } else if (this.mode === 'home') this._free(this.to); }
   /** 零号金库回家、灯会那种整段的（6D、6E 写在 street/show/ 里）；还没有这一段就照常逛 */
-  _big(id) { const make = SHOWS[id]; if (typeof make !== 'function') return false; const s = make(this); if (!s) return false; this._mode('home'); this._lock(); this.paid ??= true; this.to ||= {}; this.runner.push(s); return true; }
+  _big(id) { const make = SHOWS[id]; if (typeof make !== 'function') return false; const s = make(this); if (!s) return false; this._mode('home'); this._size(); this._lock(); this.paid ??= true; this.to ||= {}; this.runner.push(s); return true; }
   /** 灯会页上点“再看一遍”：先收起面板，演完回来接着逛 */
   replay(id) { if (this.mode !== 'free' || this.game.switching) return; this.close(true); this.home = null; this.to = {}; if (!this._big(id)) this._free(); }
   _idle() { if (this.mode !== 'home' || this.ticket) return; if (!this.paid) this._ticket(this.snap); else this._rest(); }

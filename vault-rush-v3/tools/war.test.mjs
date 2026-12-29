@@ -56,6 +56,13 @@ test('随手抄来的都认：小写、没横线、全角、O 和 0、I 和 L、
   ok(flat(code)); ok(code.toLowerCase()); ok(code.replaceAll('-', ' ')); ok(code.replaceAll('-', ' - ')); ok(code.replaceAll('-', '–')); ok(code.replaceAll('0', 'O')); ok(code.replaceAll('0', 'o').replaceAll('1', 'l')); ok(code.replaceAll('1', 'I')); ok('  ' + code + '\n'); ok([...code].map((c) => (c === '-' ? c : String.fromCharCode(c.charCodeAt(0) + 0xfee0))).join(''));
   ok(`我在储蓄银行一单搬了 $48 万，用时 3 分 53 秒。你来：${code}`); ok(`I cleared $480K at City Savings in 3:53. Your turn: ${code}`); ok(`I cleared $480K at City Savings in 3:53. Your turn: ${code} haha good luck`); ok(`你来：${flat(code).toLowerCase()}。快点`);
 });
+test('整句话贴进来、里面的码抄错了：填出来的还是那一段码，不是前面半句话', () => {
+  for (let i = 0; i < 400; i++) {
+    const w = one(i * 10), s = flat(w.code), p = i % 25, m = money(cashOf(w)), at = (x) => [`我在街角信用社一单搬了 ${m}，用时 8 分 ${i % 60} 秒。你来：${x}`, `I cleared ${m} at Central Commercial Bank in 8:0${i % 10}. Your turn: ${x}`], got = (x, y, err) => { for (const t of at(x)) { const r = readWar(t); assert.deepEqual([r.err, r.got], [err, y], t); } };
+    const typo = s.slice(0, p) + CODE.abc[(CODE.abc.indexOf(s[p]) + 1 + (i % 31)) % 32] + s.slice(p + 1), less = s.slice(0, p) + s.slice(p + 1), odd = s.slice(0, p) + 'U' + s.slice(p + 1); for (const t of at(w.code)) assert.equal(readWar(t).war?.code, w.code, t);
+    got(dash(typo), typo, 'sum'); if (p) got(less.match(/.{1,5}/g).join('-'), less, 'len'); got(dash(odd), odd, 'char');
+  }
+});
 test('认不出的时候说得清哪里不对', () => {
   const s = flat(CODES[3]); for (const t of ['', '   ', '你好', null, undefined]) assert.deepEqual([readWar(t).err, readWar(t).n], ['len', 0]); const few = readWar(s.slice(0, 22)); assert.deepEqual([few.err, few.n], ['len', 22]); const many = readWar(s + 'AB'); assert.deepEqual([many.err, many.n], ['len', 27]);
   const u = readWar(s.slice(0, 7) + 'U' + s.slice(8)); assert.deepEqual([u.err, u.bad], ['char', 'U']); for (const r of [few, u, readWar('0'.repeat(25)), readWar('Z'.repeat(25))]) { assert.equal(r.ok, false); assert.equal(r.war, null); }
@@ -83,8 +90,8 @@ test('不给钱、不算单数、不推进度：打完只多一条记录，out �
   for (const o of [{}, { bust: true }, { n: 0 }]) { const r = createRun(d, x.card, x.opt); depart(d, r); assert.ok(d.out); d.seen['bk.' + w.place] ??= r.no; d.seen['kit.fake'] = r.no; play(r, 4, o); assert.throws(() => settle(d, r)); const e = endWar(d, r, 2); closeOut(d); assert.equal(d.out, null); assert.equal(e.war.code, w.code); assert.equal(d.wars.length, 1); const now = clone(d); delete now.wars; assert.deepEqual(now, { ...was, seen: { ...was.seen } }); }
   assert.ok(d.wars[0].mine.pts > 0, '留着最好的一次'); const best = clone(d.wars[0].mine), q = createRun(d, x.card, x.opt); depart(d, q); q.quit = true; play(q, 4); q.quit = true; assert.equal(endWar(d, q, 3), null, '中途退出不记'); closeOut(d); assert.deepEqual(d.wars[0].mine, best); assert.equal(d.stat.runs, was.stat.runs); assert.equal(d.cash, was.cash);
 });
-test('打到一半关了网页：开机只清记号，单数、钱、今晚的牌都不动', () => {
-  const d = career(78, 20, () => {}), x = warRun(one(11), d); ensure(d); const was = clone(d), r = createRun(d, x.card, x.opt); depart(d, r); const e = clone(d), back = resumeOut(e); assert.deepEqual(back, { kind: 'war', sum: null }); assert.deepEqual(e, was);
+test('打到一半关了网页：开机只清记号，单数、钱、今晚的牌都不动；战书里头一回看的讲解也抹掉', () => {
+  const d = career(78, 20, () => {}), x = warRun(one(11), d); ensure(d); const was = clone(d), r = createRun(d, x.card, x.opt); depart(d, r); for (const id of ['bk.' + r.place.id, 'm_fake', 'kit.fake']) d.seen[id] ??= r.no; /* 开场演出一放完就存盘 */ const e = clone(d), back = resumeOut(e); assert.deepEqual(back, { kind: 'war', sum: null }); assert.deepEqual(e, was);
 });
 test('关掉网页再开，最近五单还能写；大活、特殊地点、老物件、头几单、没得手的都不进', () => {
   const box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) }, want = [], A = new State(store); let odd = 0; A.load();

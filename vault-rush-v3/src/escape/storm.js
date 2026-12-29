@@ -10,6 +10,7 @@ import { Grabbers } from './grab.js';
 import { LAMP_GAP } from './dress.js';
 import { CHUNK } from './routes.js';
 import { wiper } from './people.js';
+import { shout } from './floats.js';
 
 /** 按画质 [低 中 高 极高]：票子池子多大、一撒喷几张（二撒、三撒再乘 MORE） */
 const CAP = [900, 1200, 2000, 2400], COUNT = [300, 420, 680, 820], MORE = [1, 1.5, 1.8], BRICK = [4, 6, 9];
@@ -48,8 +49,8 @@ export class Storm {
     van.susV += 2.4; van.jvp += 0.95 + i * 0.25; g.engine.shake(0.24 + i * 0.1); g.cam.punch(5 + i * 2); g.engine.pulse?.('flash', 0.1 + i * 0.05);
     const folk = this.people.start(this.lv, g.crowd); if (stunned) this._cops(); this.cue = 0; this.folk = folk;
     const E = g.engine, o = E.project(g.track.pos(van.s - 3, van.x, 0.6 + van.h, _p), g.camera, (this._o ||= {})), size = (E.w > 700 ? 1.4 : 1.2) + i * 0.2, row = g.vanAt().y + (E.h < 480 ? 6 : 30); // 拟声字就蹦在喷钱的地方。row：车顶那几行飘字的底边（floats.js 的 _place），它往上飘一个多字高也不许压着
-    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'TOTAL CHAOS!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], half = Math.min(E.w / 2, [...say].reduce((m, c) => m + (c > '\u2e7f' ? 1 : 0.6), 0) * 28 * size * 0.65 + 6); // half：蹦到最大（play.css 的 rise 放到 1.3 倍）时半边多宽，竖屏上别冲出去
-    g.ui.float(clamp(o.x, Math.max(half, E.w * 0.3), Math.min(E.w - half, E.w * 0.7)), clamp(Math.max(o.y, row + 27 * size * 1.75), E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.7)), say, 'gold', size); return folk;
+    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'TOTAL CHAOS!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], [fit, half] = shout(say, size, E.w);
+    g.ui.float(clamp(o.x, Math.max(half, E.w * 0.3), Math.min(E.w - half, E.w * 0.7)), clamp(Math.max(o.y, row + 27 * size * 1.75), E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.7)), say, 'gold', fit); return folk;
   }
   // ---------- 钞票 ----------
   _bill(s, x, y, vs, vx, vy, ride, dec, rest) { this.bills.fly(s, x, y, vs, vx, vy, ride, dec, (0.4 + this.rng() * 0.26) * (this.g.engine.portrait > 1.2 ? 1.18 + 0.35 * clamp((this.g.van.v - 48) / 18, 0, 1) : 1), rest); }

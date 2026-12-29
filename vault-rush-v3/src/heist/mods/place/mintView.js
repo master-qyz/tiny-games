@@ -75,7 +75,7 @@ export class MintView {
     const beat = CALM ? 0 : w === 3 ? 0.12 * Math.abs(Math.sin(t * 12)) : k === 0 ? 0.07 * Math.max(0, Math.sin(t * 3.4)) : 0; this.mark.scale.setScalar(1 + beat); this.icon[k].scale.setScalar(w ? 1.1 : 1); this.next.visible = P.running; if (P.running) this.next.scale.x = clamp(P.acc / PRESS.brick, 0.02, 1);
   }
   /** 道杆头顶那块牌：带子倒着走的时候一跳一跳地招你过去 */
-  _pull() { const S = this.S, on = S.phase === 'play' && this.M.belt.dir < 0, g = this.lever; g.visible = on; if (on) { const u = CALM ? 0 : Math.abs(Math.sin(this.t * 4.6)); g.position.y = 2.1 + u * 0.22; g.scale.setScalar(1 + u * 0.08); } }
+  _pull() { const S = this.S, on = S.phase === 'play' && this.M.belt.dir < 0 && S.interact.cur?.kind !== 'lever', g = this.lever; /* 走到跟前就换成提示牌，两块别叠着 */ g.visible = on; if (on) { const u = CALM ? 0 : Math.abs(Math.sin(this.t * 4.6)); g.position.y = 2.1 + u * 0.22; g.scale.setScalar(1 + u * 0.08); } }
   dispose() { for (const m of this.own) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }
 }
 const _dark = new THREE.Color('#4a3c40'), _white = new THREE.Color('#fff3d8');

@@ -11,5 +11,5 @@ export function glide(cam, shot, dt, rate = 2.2) {
 /** 一串机位照进度插着走：list [[进度, 机位], …]，结果写进 out（同一个对象） */
 export function along(list, u, out) {
   let i = 0; while (i < list.length - 2 && u > list[i + 1][0]) i++; const [a, A] = list[i], [b, B] = list[i + 1], q = Math.min(1, Math.max(0, (u - a) / (b - a || 1))), k = q * q * (3 - 2 * q);
-  for (const n of ['yaw', 'pitch', 'fov', 'w', 'h']) out[n] = lerp(A[n], B[n], k); out.look ||= [0, 0, 0]; for (let j = 0; j < 3; j++) out.look[j] = lerp(A.look[j], B.look[j], k); if (A.tall && B.tall) { out.tall ||= {}; for (const n of ['fov', 'w', 'h']) out.tall[n] = lerp(A.tall[n], B.tall[n], k); } return out;
+  for (const n of ['yaw', 'pitch', 'fov', 'w', 'h']) out[n] = lerp(A[n], B[n], k); out.look ||= [0, 0, 0]; for (let j = 0; j < 3; j++) out.look[j] = lerp(A.look[j], B.look[j], k); if (A.tall && B.tall) { out.tall ||= {}; for (const n of ['fov', 'w', 'h']) out.tall[n] = lerp(A.tall[n], B.tall[n], k); const P = A.tall.look || A.look, Q = B.tall.look || B.look, o = (out.tall.look ||= [0, 0, 0]); for (let j = 0; j < 3; j++) o[j] = lerp(P[j], Q[j], k); } return out;
 }

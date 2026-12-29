@@ -22,7 +22,7 @@ export function buildWalls(G, pal, L, skin, tier) {
   const steel = mix('#8fa3a2', pal.wall, 0.14), steelD = mix('#46565a', pal.wall, 0.16), steelT = mix('#b9c6c4', pal.wall, 0.08), STEEL = [0.42, 0.55, 0], TUBE = dark ? [0.6, 0, 0] : 'glow', solid = (c) => c !== undefined && c !== ' ' && c !== '#' && c !== '%';
   lowWall(G); // 开了侧窗的图：侧窗和正门之间那段外墙压低，别挡住沿墙往车尾跑的人
   for (const w of G.walls) {
-    const H = w.dir === 'h', len = H ? w.x1 - w.x0 : w.z1 - w.z0, T = H ? w.z1 - w.z0 : w.x1 - w.x0, cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, e = H ? 0 : -0.004, h = w.h;
+    const H = w.dir === 'h', len = H ? w.x1 - w.x0 : w.z1 - w.z0, T = H ? w.z1 - w.z0 : w.x1 - w.x0, cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, e = (H ? 0 : -0.004) - (w.type === '%' ? 0.002 : 0), h = w.h; // e：横墙竖墙、普通墙钢墙的压顶各错开两毫米，接头处两种颜色不闪
     // 局部坐标：u 沿墙，v 垂直墙面（横墙 v>0 朝镜头）
     const at = (u, v) => [cx + (H ? u : v), cz + (H ? v : u)], B = (l, ht, t, c, s, u, y, v, b = 0.012, o = null) => { const [x, z] = at(u, v); C.at(x, z).add(box(H ? l : t, ht, H ? t : l, b), c, s, { x, y: y + e, z, ...o }); };
     const faces = H ? [1] : [1, -1], half = T / 2, segs = Math.max(1, Math.round(len / (w.type === '%' ? 2 : 1.12))), sl = len / segs;
@@ -36,7 +36,7 @@ export function buildWalls(G, pal, L, skin, tier) {
       continue;
     }
     const waist = w.tall ? 0.95 : h - 0.1;
-    B(len, waist, T, body, 'satin', 0, waist / 2, 0, 0.006); B(len + 0.06, 0.18, T + 0.1, deep, 'gloss', 0, 0.09, 0, 0.02); B(len + 0.02, 0.035, T + 0.05, BRASS, 'brass', 0, 0.2, 0, 0.008);
+    B(len, waist - 0.004, T, body, 'satin', 0, waist / 2 - 0.002, 0, 0.006); B(len + 0.06, 0.18, T + 0.1, deep, 'gloss', 0, 0.09, 0, 0.02); B(len + 0.02, 0.035, T + 0.05, BRASS, 'brass', 0, 0.2, 0, 0.008);
     for (const f of faces) for (let i = 0; i < segs; i++) { const u = -len / 2 + sl * (i + 0.5), ph = waist - 0.4; B(sl - 0.16, ph, 0.05, panel, 'satin', u, 0.27 + ph / 2, f * half, 0.018); if (fine) B(sl - 0.34, ph - 0.18, 0.02, mix(body, '#1a1210', 0.12), 'satin', u, 0.27 + ph / 2, f * (half + 0.018), 0.006); }
     B(len + 0.04, 0.06, T + 0.1, rail, 'gloss', 0, waist - 0.03, 0, 0.02);
     if (w.tall) {

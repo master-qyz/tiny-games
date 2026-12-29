@@ -82,7 +82,7 @@ export class HeistScene {
     const want = new URLSearchParams(location.search).get('intro'), seen = this.state.d.seen['bk.' + run.place.id]; this.phase = 'intro'; this._said = 0;
     this.ui.banner(run.place.name, run.place.sub, 'gold', 2300);
     const mode = want === '1' ? 'full' : want === 'short' ? 'short' : this.debug ? null : seen ? 'short' : 'full', Show = SHOWS[run.place.id] || BreakIn;
-    this.show = run.plan.act ? NOSHOW : new Show(this, mode, seen); if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay();
+    this.show = run.plan.act || run.plan.mini ? NOSHOW : new Show(this, mode, seen); if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay();
   }
   /** 藏着的东西（S.warm 里登记的）在黑幕里先露一面，跟着第一帧画出来，下一帧再藏回去：贴图和顶点提前进显存 */
   views() { this._peek = this.warm.map((o) => { const q = [o, o.visible, o.frustumCulled]; o.visible = true; o.frustumCulled = false; return q; }); return []; }

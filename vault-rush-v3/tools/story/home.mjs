@@ -1,5 +1,5 @@
 // 回家的剧本：自己开、什么都不碰、每段按住跳、暂停框里跳到最后，四种走法终点一样，都不超过三分钟；看到一半关网页，下回进街从头演；花钱办的庙会放两轮再散场。
-// 跑法：node tools/bot-story.mjs home --v（单写 home-push / home-idle / home-skip / home-end / home-shut / home-sound / home-fest）。home-shut 要 scene.js 那处接线（need/6D-1.patch）
+// 跑法：node tools/bot-story.mjs home --v（单写 home-push / home-idle / home-skip / home-end / home-shut / home-sound / home-fest）。
 const play = (c, way, how = 'keys') => c.page.evaluate(async ([way, how]) => { const H = globalThis.__home; H.how = how; await H.go(); const r = await H.play({ way }); r.end = H.end(); H.off(); return r; }, [way, how]);
 const same = {}; const check = (c, r, max = 180) => {
   const e = r.end; c.say(`${r.secs} 秒；${Object.entries(r.segs).map(([k, v]) => `${k} ${v}`).join('，')}`); c.ok(!r.bad.length, '一路没卡住 ' + r.bad.join('；')); c.ok(r.mode === 'free', `演完能随便逛（${r.mode}）`); c.ok(r.secs < max, `${r.secs} 秒，不到 ${max} 秒`); c.ok(e.ended && e.ch === 8 && e.tier.every((n) => n === 5), '记下回家了，街是第五档'); c.ok(e.cat === 'gold' && !e.loose.length && !e.ui && e.home === null && !e.pads && !e.out, '猫坐着，借来的东西都收走了 ' + JSON.stringify(e)); const k = JSON.stringify(e); same.k ??= k; c.ok(same.k === k, '终点和别的走法一样');
@@ -28,7 +28,8 @@ export default [
     } },
   {
     id: 'home-fest', bots: ['home'], run: async (c) => { // 花钱办的庙会：两轮，走一走，散场收干净
-      const r = await c.page.evaluate(async () => { const H = globalThis.__home, V = globalThis.__vr, P = await import('/tools/pages/home.js'), off = await P.fest(2), S = V.cur, n = S.street.children.length, G = V.engine.renderer.info.memory.geometries; await H.run(40); const p = S.folk.find('player'), a = [p.x, p.z]; H.how = 'keys'; H.hold('up', true); await H.run(1.2); H.hold('up', false); const walked = Math.hypot(p.x - a[0], p.z - a[1]); await H.run(40); const now = S.street.children.length, busy = S.runner.id; document.querySelector('.ff-end').click(); await H.run(.6); const e = H.end(), out = { n, now, busy, walked, mode: S.mode, e, G }; off(); return out; });
+      const r = await c.page.evaluate(async () => { const H = globalThis.__home, V = globalThis.__vr, P = await import('/tools/pages/home.js'), off = await P.fest(2), S = V.cur, R = S.cam.rect, full = R.x === 0 && R.y === 0 && R.w === S.cam.W && R.h === S.cam.H, n = S.street.children.length, G = V.engine.renderer.info.memory.geometries; await H.run(40); const p = S.folk.find('player'), a = [p.x, p.z]; H.how = 'keys'; H.hold('up', true); await H.run(1.2); H.hold('up', false); const walked = Math.hypot(p.x - a[0], p.z - a[1]); await H.run(40); const now = S.street.children.length, busy = S.runner.id; document.querySelector('.ff-end').click(); await H.run(.6); const e = H.end(), out = { n, now, busy, walked, mode: S.mode, e, G, full }; off(); return out; });
+      c.ok(r.full, '镜头占满整个屏幕，没给收掉的面板留地方');
       c.ok(r.busy === 'festival' && r.n === r.now, '放了两轮，没越攒越多'); c.ok(r.walked > 1, `能自己逛（走了 ${r.walked.toFixed(1)} 米）`); c.ok(r.mode === 'free' && !r.e.loose.length && !r.e.ui && !r.e.pads, '散场收干净 ' + JSON.stringify(r.e));
     } },
 ];

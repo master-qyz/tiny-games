@@ -15,8 +15,8 @@ const PICK = 40, CARD = 20; // 从今晚那颗种子岔开的编号，免得和�
 const OPEN = Object.keys(BIGJOBS)[parseInt(CHAIN.open.slice(3), 10) - 1]; // 'big4' = 第四次大活
 /** 刚抢完的那家：settle 把上一单写在 street.snap 里 */
 const last = (save) => save.street.snap?.place || null;
-/** 能去的银行：开了张、打赢过、不是刚抢的那家 */
-const targets = (save) => banks().filter((p) => p.chapter <= save.story.ch && (p.chapter === 1 || ready('place', p.id)) && save.places[p.id]?.wins > 0 && p.id !== last(save)).map((p) => p.id);
+/** 能去的银行：开了张、打赢过、不是刚抢的那家、今晚也没轮到拖假金猫（有大件的一晚接不了下一站）。问不问“不回家”和抽卡用同一张单子，不会问了又没卡 */
+const targets = (save) => banks().filter((p) => p.chapter <= save.story.ch && (p.chapter === 1 || ready('place', p.id)) && save.places[p.id]?.wins > 0 && p.id !== last(save) && !planNight(save, p.id, 1).big).map((p) => p.id);
 export const open = (save) => !!save.story.got[OPEN];
 /** 刚打完的这一单之后，能不能问“不回家”：第四次大活以后，得手的普通银行单；已经在连的，没到四站就还能连 */
 export function canStart(save, run) {
@@ -43,9 +43,9 @@ export function offers(save, rng = makeRng(seedOf(save, PICK + (save.chain?.n ||
 }
 /** 拿一张（id 为空 = 不要）：进临时口袋，轮到挑卡；刚抢完的那家记进去过的 */
 export function pick(save, id) { const c = save.chain; if (!c) return; if (id && ITEMS[id] && !c.temp.includes(id)) c.temp.push(id); const p = last(save); if (p && !c.used.includes(p)) c.used.push(p); c.step = 'cards'; }
-/** 下一站的两张卡：从打赢过的银行里抽，不含刚抢的那家，先出这一串没去过的。今晚轮到拖假金猫的那家不出（有大件的一晚接不了下一站）。没有老物件；重开游戏还是这两张 */
+/** 下一站的两张卡：从打赢过的银行里抽，不含刚抢的那家，先出这一串没去过的。没有老物件；重开游戏还是这两张 */
 export function cards(save) {
-  const r = makeRng(seedOf(save, CARD)), all = r.shuffle(targets(save)).filter((p) => !planNight(save, p, 1).big), seen = save.chain?.used || [], list = [...all.filter((p) => !seen.includes(p)), ...all.filter((p) => seen.includes(p))].slice(0, 2), n = save.chain?.n || 2, out = [];
+  const r = makeRng(seedOf(save, CARD)), all = r.shuffle(targets(save)), seen = save.chain?.used || [], list = [...all.filter((p) => !seen.includes(p)), ...all.filter((p) => seen.includes(p))].slice(0, 2), n = save.chain?.n || 2, out = [];
   for (const [i, place] of list.entries()) { const c = blank({ id: 'chain:' + place, place, tier: undefined, seed: seedOf(save, CARD + 1 + i), head: [`一晚第 ${n} 家，没回过家`, `STOP ${n}, STILL NOT HOME`] }); fillCard(save, c, { taken: out[0] }); c.shadow = null; out.push(c); }
   return out;
 }

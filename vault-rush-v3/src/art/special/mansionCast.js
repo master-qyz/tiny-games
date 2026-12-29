@@ -2,12 +2,12 @@
 // 胳膊、腿、手还是初稿那套（要弯），换上去的是头、上衣、眼罩、拖鞋、烛台。没有模型文件的都返回 false，mansionFolk.js 接着画初稿。
 import { B, wTorso } from '../characterKit.js';
 import { capsule } from '../kit.js';
-import { geoOf, has, into } from '../gpt/index.js';
+import { geoOf, into } from '../gpt/index.js';
 import { split } from '../soften.js';
-import { fine, moved, tint } from '../retint.js';
+import { fine, moved, ready, tint } from '../retint.js';
 
 const BOSS = 'folk_chairman', DUO = 'folk_butler_foreman', AU = '#ffc23a', SNOW = '#fdfaf2';
-export const hasBoss = () => has(BOSS), hasButler = () => has(DUO);
+export const hasBoss = () => ready(BOSS, 'head'), hasButler = () => ready(DUO, 'head1');
 const clip = (t) => Math.max(0, Math.min(1, t));
 
 // ---------------------------------------------------------------- 董事长

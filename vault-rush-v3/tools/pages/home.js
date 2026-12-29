@@ -7,7 +7,7 @@ export default [
   { id: 'home.photo', kind: 'page', open: async () => (await import('/tools/pages/home.js')).show('photo', 9) },
   { id: 'home.receipt', kind: 'page', open: async () => (await import('/tools/pages/home.js')).show('receipt', 8) },
   { id: 'home.pause', kind: 'modal', open: async () => (await import('/tools/pages/home.js')).pause() },
-  { id: 'home.fest', kind: 'page', open: async () => (await import('/tools/pages/home.js')).fest(6) },
+  { id: 'home.fest', kind: 'hud', open: async () => (await import('/tools/pages/home.js')).fest(6) },
 ];
 
 /** 刚打完零号金库第三幕：八家店开着、十二件老物件都到家、金猫六件齐了，一路拍飞 17 辆。thin 只有第一套、三家店还荒着 */
@@ -18,7 +18,7 @@ export const won = (thin = false) => (d) => {
 };
 const run = async (t, stop) => { const V = globalThis.__vr; for (let i = 0; i < t * 30; i++) { if (stop?.()) return true; V.step(1 / 30); if (i % 2 === 0) await new Promise((r) => setTimeout(r, 0)); } return !stop; };
 /** 从头放：回到街上、演起来。还的是收场的函数 */
-export async function start(thin = false) { const { dress } = await import('./street.js'), off = await dress(won(thin)), V = globalThis.__vr; await V.go('street', { show: 'homecoming' }); for (let i = 0; i < 200 && V.switching; i++) { V.step(1 / 30); await new Promise((r) => setTimeout(r, 20)); } return () => { delete V.cur.update; V.cur.runner?.skipAll(); off(); }; }
+export async function start(thin = false) { const { dress } = await import('./street.js'), off = await dress((d) => { won(thin)(d); d.story.finale.act = 3; return d; }), V = globalThis.__vr; V.state.d.story.finale.act = 4; /* 先当第三幕还没打：欠着这段的存档一进街就自己开演，再进一次等于演了两遍 */ await V.go('street', { show: 'homecoming' }); for (let i = 0; i < 200 && V.switching; i++) { V.step(1 / 30); await new Promise((r) => setTimeout(r, 20)); } return () => { delete V.cur.update; V.cur.runner?.skipAll(); off(); }; }
 /** 停在哪一段的第几秒。前面的段都跳过去 */
 export async function show(id, secs = 1, thin = false) { const off = await start(thin), S = globalThis.__vr.cur; await run(14, () => S.runner.id !== 'home:prep'); for (let i = 0; i < 12 && S.runner.id !== 'home:' + id; i++) { S.runner.skip(); await run(.1); } await run(secs); return off; }
 export async function pause() { const off = await show('drive', 3), S = globalThis.__vr.cur; S.el.querySelector('.hm-pause').click(); await run(.4); return () => { globalThis.__vr.ui.closeAll(); off(); }; }

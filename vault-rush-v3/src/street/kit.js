@@ -181,6 +181,10 @@ export function derelict(c, W, seed = 1) {
 /** 竹脚手架：宽 w 高 h，立在店面前；half 只搭 x 正的那半边（升二级时店照开） */
 export function scaffold(c, w, h, { half = false, z0 = 0.42, z1 = 1.05 } = {}) {
   const x0 = half ? w * 0.08 : -w / 2 + 0.05, x1 = w / 2 - 0.05, n = Math.max(2, Math.round((x1 - x0) / 1.5)), X = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n), L2 = x1 - x0, cx = (x0 + x1) / 2, S = 'satin'; const r = makeRng(3);
+  if (geoOf('street_scaffold')) { // 定稿：一格宽 2.36 高 3.9，照这面墙拉一拉拼起来。第一层的上板卡在 4.09 米：阿龙坐在那儿晃腿（data/cast.js 的 SEAT_H.scaffold）
+    const a = Math.max(1, Math.round(L2 / 2.36)), low = 4.157, b = h - low > 1.6 ? 1 : 0, sx = L2 / a / 2.36, sz = (z1 - z0) / 0.74; for (let i = 0; i < a; i++) for (let j = 0; j <= b; j++) into(c, 'street_scaffold', { x: x0 + (L2 * (i + 0.5)) / a, y: j * low, z: (z0 + z1) / 2, sx: i & 1 ? sx : -sx, sy: (j ? h - low : b ? low : h) / 3.9, sz, cast: false });
+    for (const x of X) for (const z of [z0, z1]) castBox(c, x - 0.05, x + 0.05, 0, h, z - 0.05, z + 0.05); return;
+  }
   for (const x of X) for (const z of [z0, z1]) c.add(cyl(0.05, 0.045, h, 6, 0), BAMBOO, S, { x, y: h / 2, z, rz: (r() - 0.5) * 0.015 }); const Y = []; for (let y = 2.1; y < h; y += 1.9) Y.push(y);
   for (const y of Y) { for (const z of [z0, z1]) c.add(cyl(0.045, 0.045, L2 + 0.4, 6, 0), BAMBOO, S, { x: cx, y, z, rz: H + (r() - 0.5) * 0.02, k: 0.94 }); for (const x of X) { c.add(cyl(0.04, 0.04, z1 - z0 + 0.3, 5, 0), BAMBOO, S, { x, y: y - 0.05, z: (z0 + z1) / 2, rx: H, ...NO }); for (const z of [z0, z1]) c.add(cyl(0.07, 0.07, 0.09, 6, 0), '#8f4a2e', 'cloth', { x, y, z, ...NO }); } }
   for (const y of Y.slice(0, 3)) for (const z of [z0 + 0.14, z0 + 0.38]) c.add(box(L2 - 0.1, 0.05, 0.22, 0), '#b98a52', S, { x: cx, y: y + 0.06, z, d: LY.wood, ao: 0, cast: true });

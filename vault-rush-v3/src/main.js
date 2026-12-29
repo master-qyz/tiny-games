@@ -106,6 +106,7 @@ class Game {
   finishHeist(run) {
     const bad = run.busted || run.quit;
     if (run.warOf) return this.warDone(run); if (run.plan.act) return this.finale(run, !bad); if (bad) return this.home(run);
+    if (run.plan.mini) return this.home(run); // 小活二、三只有屋里那一段，做没做成看 run.miniOk
     if (isEmpty(run)) { run.empty = true; return this.home(run); } // 空车开走：不算成功也不算失败
     if (run.plan.big && run.bigHome) run.keep = { ...run, cargo: run.cargo.map((c) => ({ ...c })), count: { ...run.count }, crewN: { ...run.crewN } }; // 出门这一刻的底稿，撤离失手能从路上再来一次
     return this.go('escape', { run });

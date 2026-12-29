@@ -8,7 +8,7 @@ import { soften, split } from './soften.js';
 
 /**
  * [模型, 哪一块, 摆法]。tol 鼓出去不到这么多米就不切：小件 2–3 毫米，远看的大一点；crease 超过多少度算硬边；pick 只要哪几壳（按外框 [x0, x1, y0, y1] 挑）
- * 滑轮鞋（tool_limbs/skate）、听诊器（tool_wear/steth）摆上去不如初稿，没列在这里，两样照旧画初稿；返工好了再加回来
+ * 滑轮鞋用返工后单独的一份（tool_skate，原点就是初稿的）；听诊器两回都不如初稿那根弯红胶管（tool_wear/steth、tool_steth），照旧画初稿
  * recol 换颜色 [模型里的, 换成, 表面]：图纸上的铬、钢都偏黄褐，搬进银行的灯底下发脏，换回全场统一的钢色
  */
 const STEEL = '#c9d4d8', CHROME = [['#bd977b', '#dfe6e8', 'chrome'], ['#7c706a', '#aeb8bb', 'chrome'], ['#ac896f', '#a69d92', 'fabric']], FIT = {
@@ -26,6 +26,7 @@ const STEEL = '#c9d4d8', CHROME = [['#bd977b', '#dfe6e8', 'chrome'], ['#7c706a',
   card: ['tool_vanroof', 'card1', { tol: Infinity, x: -.025 }], // 图上的牌子轴不在正中，挪回来，两张用同一张
   ticker: ['tool_wear', 'ticker', { tol: Infinity, crease: 40, y: -.2, z: .035 }],
   loupe: ['tool_wear', 'loupe', { tol: .002, x: .018, y: -.184, s: .92 }],
+  skate: ['tool_skate', 'body', { tol: .003, recol: [['#d1b187', STEEL, 'metal']] }],
   whistle: ['tool_wear', 'whistle', { tol: .003, y: -.1, z: .07 }],
   jack: ['tool_jack', 'body', { tol: .005 }],
   jackfork: ['tool_jack', 'fork', { tol: .004, y: .1, z: .35 }],

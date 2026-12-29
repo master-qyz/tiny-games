@@ -258,12 +258,15 @@ export const PAPER_AT = {
   coin: { b: 'root', x: 0.24, y: 0.47, z: 0.84, rx: -0.2, ry: 0.06, rz: -0.09, s: 0.9 }, bell: { b: 'bell', x: -0.36, y: 0.685, z: 0.74, s: 0.56 }, eye: { b: 'head', x: 0.262, y: 1.415, z: 0.435, ry: 0.04, s: 0.78 },
   plaque: { b: 'root', x: -0.08, y: 0.185, z: 1.3, rx: -0.9, ry: -0.05, s: 0.62 }, whisker: { b: 'head', x: 1.03, y: 1.33, z: 0.44, ry: -0.18, rz: 0.11, s: 0.82 }, paw: { b: 'arm', x: -0.8, y: 0.9, z: 0.24, rz: 0.13, ry: 0.12, s: 0.93 },
 };
+if (hasBox()) { // 定稿的脸、胸口比初稿靠前：眼睛、胡须跟着往前；金币坐在两只脚上，左爪从前头搭着
+  Object.assign(PAPER_AT.eye, { x: 0.29, z: 0.6 }); Object.assign(PAPER_AT.whisker, { z: 0.62 }); Object.assign(PAPER_AT.coin, { x: 0.16, y: 0.72, z: 0.7, rx: -0.1 });
+}
 const PAPER_BONES = [['root', null, 0, 0, 0], ['head', 'root', 0, 1.02, -0.05], ['bell', 'root', -0.36, 1.02, 0.6], ['tongue', 'bell', -0.36, 0.89, 0.74], ['arm', 'root', -0.6, 0.78, 0.12], ['wrist', 'arm', -0.875, 1.49, 0.27]], pb = (n) => PAPER_BONES.findIndex((b) => b[0] === n);
 const paperGeo = () => once('paper', () => {
   const k = new Cast(true), face = 0.425, own = hasBox();
   if (own) { // 定稿：身子、头、举着的胳膊、右边胡须一直在；左眼、左胡须、左爪、托金币的手各一段，真货来了就拿掉
-    k.span('base', () => { boxPart(k, 'body'); k.on(pb('head'), () => boxPart(k, 'head')); k.on(pb('arm'), () => boxPart(k, 'arm')); }); for (const n of ['hug', 'hang']) k.span(n, () => boxPart(k, 'foreL'));
-    k.span('lid', () => k.on(pb('head'), () => boxPart(k, 'lidL'))); k.span('strawL', () => k.on(pb('head'), () => boxPart(k, 'strawL'))); k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => boxPart(k, 'mitt'))));
+    k.span('base', () => { boxPart(k, 'body'); k.on(pb('head'), () => boxPart(k, 'head')); k.on(pb('arm'), () => boxPart(k, 'arm')); k.span('strawL', () => k.on(pb('head'), () => boxPart(k, 'strawL'))); }); for (const n of ['hug', 'hang']) k.span(n, () => boxPart(k, 'foreL'));
+    k.span('lid', () => k.on(pb('head'), () => boxPart(k, 'lidL'))); k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => boxPart(k, 'mitt'))));
   } else k.span('base', () => {
     carton(k, block(0, 0, 0, 1.28, 1.02, 0.98, { top: 0.97, dx: 0.02 }), { front: 'chest', left: 'stay', right: 'orange', back: 'back', top: 'kraft' }, { puff: 0.02 }); // 身子：正面自己画的，一边是搬家箱，一边是橙子箱
     for (const s of [1, -1]) { // 上面两片箱盖支棱着，像肩膀

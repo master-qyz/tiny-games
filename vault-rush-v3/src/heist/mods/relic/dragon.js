@@ -55,14 +55,14 @@ export default class Dragon extends Relic {
       if (this.fresh) a = back + (i + 1) * 0.5; else if (this.whip > 0) a = back - this.dir * (0.4 + k * Math.PI * 1.9 - i * 0.16); // 抡一圈：越往尾巴尖越落在后头
       else { const off = wrapAngle(a - back), most = i ? 0.95 : 1.15; if (Math.abs(off) > most) a = back + Math.sign(off) * most; } // 骨节只能弯这么多，别对折
       const lift = this.whip > 0 ? 0.75 + Math.sin(k * Math.PI) * 0.25 : top + (up ? Math.sin(this.S.t * 5 - i * 0.9) * 0.05 * Math.min(1, this.S.player.speed) : 0), ny = this.fresh ? lift : damp(q.y, lift, 9, dt), st = TAIL_LEN * (i ? 0.85 : 0.5), dy = clamp(ny - y, -st, st), flat = Math.sqrt(TAIL_LEN * TAIL_LEN - dy * dy); q.x = x + Math.sin(a) * flat; q.z = z + Math.cos(a) * flat; q.y = y + dy;
-      _p.set((x - wx) * c - (z - wz) * s, y - wy, (x - wx) * s + (z - wz) * c); _a.copy(_p).sub(B.position); if (B.rotation.x) _a.applyAxisAngle(XX, -B.rotation.x); q.m.position.copy(_a); q.m.rotation.set(Math.atan2(q.y - y, flat) - B.rotation.x, wrapAngle(a + Math.PI - yaw), 0, 'YXZ'); q.m.scale.setScalar(1 - i * 0.1); x = q.x; y = q.y; z = q.z; back = a; // 头一节别垂得太陡，不然和龙头后面的圆口接不上
+      _p.set((x - wx) * c - (z - wz) * s, y - wy, (x - wx) * s + (z - wz) * c); _a.copy(_p).sub(B.position); if (B.rotation.x) _a.applyAxisAngle(XX, -B.rotation.x); q.m.position.copy(_a); q.m.rotation.set(Math.atan2(q.y - y, flat) - B.rotation.x, wrapAngle(a + Math.PI - yaw), 0, 'YXZ'); q.m.scale.set(1 - i * 0.1, 1 - i * 0.1, 1); x = q.x; y = q.y; z = q.z; back = a; // 头一节别垂得太陡，不然和龙头后面的圆口接不上
     }
     this.fresh = false;
   }
   /** 下巴一张一合，弹簧须一颤一颤 */
   _jaw(dt, held) { const S = this.S, v = held ? Math.min(1, S.player.speed / 3) : 0.12; this.jawV = Math.max(0, this.jawV - dt * 1.6); this.jaw.rotation.x = 0.1 + Math.max(0, Math.sin(S.t * 6)) * 0.16 * v + this.jawV * 0.3; const w = Math.sin(S.t * 17) * 0.22 * v + this.jawV * Math.sin(S.t * 40) * 0.3; this.whiskerL.rotation.set(w, 0, w * 0.7); this.whiskerR.rotation.set(-w, 0, w * 0.7); }
   /** 上了车顶：尾巴顺着车顶往后捋直，搭在车尾 */
-  settle() { this.whip = 0; this.jaw.rotation.x = 0.1; this.body.rotation.x = 0; this.links.forEach((q, i) => { q.m.position.set(0, i ? 0.24 : 0.42, ROOT.z - i * TAIL_LEN * 0.96); q.m.rotation.set(i ? 0 : -0.44, 0, 0); q.m.scale.setScalar(1 - i * 0.1); }); }
+  settle() { this.whip = 0; this.jaw.rotation.x = 0.1; this.body.rotation.x = 0; this.links.forEach((q, i) => { q.m.position.set(0, i ? 0.24 : 0.42, ROOT.z - i * TAIL_LEN * 0.96); q.m.rotation.set(i ? 0 : -0.44, 0, 0); q.m.scale.set(1 - i * 0.1, 1 - i * 0.1, 1); }); } // 越往后越细，长短不变：也缩短的话节和节之间会断开十几厘米
   dispose() { this.pack?.dispose(); super.dispose(); }
 }
 const XX = new THREE.Vector3(1, 0, 0);

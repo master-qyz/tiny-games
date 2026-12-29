@@ -10,7 +10,7 @@ import { publish } from '../../game/news.js';
 import { darkroom } from '../press.js';
 import { PH, drawPaper, keep, readOut, small } from '../ui/paper.js';
 
-const STILL = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, LATE = new Set(['site', 'noodle']), STAY = 3, FIRST = 2.1; // 停几秒：标题和下面那句念得完；头一回那期字少、前面演得多，短一点
+const STILL = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, LATE = new Set(['site', 'noodle']), STAY = 3, FIRST = 2.4; // 停几秒：标题和下面那句念得完；头一回那期字少、前面演得多，短一点
 /** 布告栏上那格的正中和上沿（世界坐标） */
 const FRONT = (() => { const [x, z, y] = FIXED.board.at, c = Math.cos(y), s = Math.sin(y), at = (px, py, pz) => new THREE.Vector3(x + px * c + pz * s, py, z - px * s + pz * c); return { mid: at(-.47, 1.5, .06), top: at(-.47, 1.5 + 1.075 / 2, .06), side: at(-.47 + .43, 1.5, .06) }; })();
 const back = (k) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // 冲过一点再弹回来

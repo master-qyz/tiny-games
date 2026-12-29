@@ -62,7 +62,8 @@ function cloth(k, [L, W, low], top) {
 }
 const OWN = {
   /** 点唱机的三圈灯管亮起来的样子：n 圈 */
-  tubes: (n) => (k) => { for (let i = 0; i < n; i++) { const r = .47 - i * .085; k.add(torus(r, .026, 6, 20, PI), ['#ff5a4a', '#ffc23d', '#5fe0c8'][i], 'lit', { y: 1.08, z: .37, ao: 0 }); for (const s of [1, -1]) k.add(cyl(.026, .026, .5, 6, 0), ['#ff5a4a', '#ffc23d', '#5fe0c8'][i], 'lit', { x: s * r, y: .83, z: .37, ao: 0 }); } },
+  tubes: (n) => (k) => { const real = !!geoOf('jukebox'), C = real ? ['#fcc529', '#86c4ce', '#f77365'] : ['#ff5a4a', '#ffc23d', '#5fe0c8'], y = real ? 1.085 : 1.08; // 定稿的三圈灯管嵌在机身里，照它的位置贴
+    for (let i = 0; i < n; i++) { const [r, z] = real ? [[.44, .1], [.37, .155], [.305, .19]][i] : [.47 - i * .085, .37], w = real ? .03 : .026, L0 = real ? .9 : .5; k.add(torus(r, w, 6, 20, PI), C[i], 'lit', { y, z, ao: 0 }); for (const s of [1, -1]) k.add(cyl(w, w, L0, 6, 0), C[i], 'lit', { x: s * r, y: y - L0 / 2, z, ao: 0 }); } },
   /** 彩纸花边：三角形从车头排到车尾，露出多少靠 drawRange */
   garland(k) { for (let i = 0; i < 20; i++) { const x = 2.42 - i * .255; for (const s of [1, -1]) k.at({ x, y: .98 - (i & 1) * .07, z: s * (1.05 + Math.max(0, .5 - Math.abs(x) * .5) * .1), ry: s > 0 ? 0 : PI }, () => { k.add(extrude(starPts(.125, .075, 6), .04, .01), ['#ff6f61', GOLD, '#ff9ec2', '#5fc4b8', CREAM][i % 5], 'cloth', { ao: 0 }); k.add(box(.25, .05, .02, 0), CREAM, 'cloth', { x: s * -.12, y: -.05, rz: i & 1 ? .3 : -.3, ao: 0 }); }); } },
   floatcloth(k) { cloth(k, FEST.float.cloth, (x) => (x > 1.4 ? 2.62 : x > -1.4 ? 3.34 : 2.1)); },

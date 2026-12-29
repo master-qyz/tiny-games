@@ -1,5 +1,6 @@
 // 定稿模型搬进游戏前的三样小修：换颜色、挪点、磨圆。原件是大家共用的，这里每样都出一份新的，不动原来那份。
 import * as THREE from 'three';
+import { geoOf, has } from './gpt/index.js';
 import { SURF } from './kit.js';
 import { soften } from './soften.js';
 import { toyTier } from './toyShader.js';
@@ -10,6 +11,8 @@ export function tint(g, L) {
   const q = g.clone(), C = q.attributes.color, S = q.attributes.pbr, T = L.map(([a, b, s, near = 0.9997]) => { const f = lin(a), t = lin(b); return [f, t, SURF[s], long(f), near]; }); q.userData = {};
   for (let i = 0; i < C.count; i++) { const v = [C.getX(i), C.getY(i), C.getZ(i)], l = long(v); for (const [a, b, s, la, near] of T) { if (!l || (v[0] * a[0] + v[1] * a[1] + v[2] * a[2]) / l / la < near) continue; const k = l / la; C.setXYZ(i, b[0] * k, b[1] * k, b[2] * k); S.setXYZ(i, ...s); break; } } return q;
 }
+/** 定稿真的能用（文件在，而且解得开）。位置、挂点跟着换的地方要问这个，别只问 has：不然形状退回了初稿，位置还是定稿的 */
+export const ready = (id, node = 'body') => has(id) && !!geoOf(id, node);
 /** 逐点挪：fn(点) 直接改 */
 export const moved = (g, fn) => { const q = g.clone(), P = q.attributes.position, v = new THREE.Vector3(); q.userData = {}; for (let i = 0; i < P.count; i++) { fn(v.fromBufferAttribute(P, i)); P.setXYZ(i, v.x, v.y, v.z); } q.computeBoundingSphere(); q.computeBoundingBox(); return q; };
 /** 高画质磨圆，中低档用原样（面数正好在预算里）。方板子别磨，会鼓成枕头 */

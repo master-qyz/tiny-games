@@ -25,12 +25,12 @@ import { finish } from './night.js';
 import { count } from './skills.js';
 import { decor } from './stats.js';
 import { done as chainDone } from './chain.js';
-import { canWrite, writeWar } from './war.js';
+import { canWrite, forget, writeWar } from './war.js';
 
 /** 按夜晚的牌打的单：退出、重来认同一副牌的就是这三种 */
 const DECK = ['bank', 'special', 'big'], say = (h) => (Array.isArray(h) ? L(...h) : h || null), goods = (run) => run.cargo.filter((c) => !c.free);
 /** 出门：写 out。开机时它还在，就说明上一单中途关了网页 */
-export function depart(save, run, now = Date.now()) { const { take, ...card } = run.night; save.out = { no: run.no, card: { ...card, take }, chain: run.chainN > 0, at: now }; }
+export function depart(save, run, now = Date.now()) { const { take, ...card } = run.night; save.out = { no: run.no, card: { ...card, take }, chain: run.chainN > 0, at: now, ...(run.warOf?.had && { had: run.warOf.had }) /* 战书：出发前看过哪些讲解，中途关了网页照它抹回去 */ }; }
 /** 不走结算的结局（零号金库三幕、战书）自己清掉“出门了”的记号，别的什么都不动 */
 export const closeOut = (save) => { save.out = null; };
 /** 车上这些一共值多少：每件之和，再过整车加成（run.whole 是 tally 钩子写好的 { mul, bonus, lines }）。撤离掉货也按它算 */
@@ -128,7 +128,7 @@ export function settle(save, run) {
  * 连环劫还在：那一站算失手，到此为止。没有记号、连环劫还在 = 停在两站之间，由界面回到“不回家”那一页
  */
 export function resumeOut(save) {
-  const o = save.out; if (!o) return null; save.out = null; const { kind = 'bank', place } = o.card;
+  const o = save.out; if (!o) return null; save.out = null; forget(save, o.had); const { kind = 'bank', place } = o.card;
   if (!isPlace(place) || !['bank', 'special', 'big', 'mini', 'zero', 'lamp', 'war'].includes(kind)) return { kind, sum: null }; // 坏数据：不记、不罚
   const p = placeOf(place); if (!DECK.includes(kind) || (p.kind === 'bank' && p.chapter > save.story.ch)) { if (o.chain) save.chain = null; return { kind, sum: null }; }
   const run = createRun(save, o.card, { take: !!o.card.take, chain: !!o.chain && !!save.chain }); run.quit = true; run.how = 'quit'; return { kind, sum: settle(save, run) };

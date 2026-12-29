@@ -48,7 +48,7 @@ class Block {
   /** 沿街店面：壁柱 + 橱窗内景 + 门 + 招牌 + 雨棚；o.shut 为关着的卷帘门 */
   shop(W, h, z, sign, a, o = {}) {
     const { k, r } = this, S = this.night ? GLOWIN : [0.5, 0, 0.62], n = Math.max(2, Math.round(W / 3)), e = (W - 0.6) / n, door = r.int(0, n - 1), top = h - 1.25, i0 = r.int(0, 7);
-    k.add(box(W, h, 0.12, 0), o.base ?? INK, 'satin', { y: h / 2, z: z + 0.02 });
+    k.add(box(W - 0.02, h, 0.12, 0), o.base ?? INK, 'satin', { y: h / 2, z: z + 0.02 }); // 比两边的柱子窄一厘米，侧面不齐平
     for (let i = 0; i < n; i++) {
       const x = -W / 2 + 0.3 + e * (i + 0.5);
       if (i === door) { k.add(quad(1.5, top - 0.1), a, 'satin', { x, y: top / 2, z: z + 0.115 }); k.cell(CELL.lit(i0), 1.05, top - 1.1, '#ffdca6', S, { x, y: top / 2 + 0.35, z: z + 0.15 }); k.add(box(0.08, 0.4, 0.1, 0), GOLD, 'gold', { x: x + 0.6, y: 1.15, z: z + 0.16, ao: 0 }); if (e > 2.4) k.cell(CELL.post(r.int(0, 7)), 0.5, 0.75, '#fff', 'satin', { x: x + 1.05, y: 1.6, z: z + 0.12 }); }

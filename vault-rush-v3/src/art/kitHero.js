@@ -29,6 +29,7 @@ export const mitt = (side = 1) => part('mitt' + side, (k) => {
 });
 /** 滑轮鞋的轮架 0.24×0.09×0.34，挂 footL / footR，轮子在鞋底外侧。userData.wheels 无（轮子太小，不转） */
 export const skate = (side = 1) => part('skate' + side, (k) => {
+  if (gpt(k, 'skate', { side })) return;
   k.add(box(0.13, 0.025, 0.3, 0.008), TEAL, 'metal', { y: -0.072, z: 0.045 }); for (const z of [-0.065, 0.155]) for (const x of [-0.1, 0.1]) { k.add(cyl(0.042, 0.042, 0.036, 12), ORANGE, 'rubber', { x, y: -0.038, z, rz: PI / 2 }); k.add(cyl(0.017, 0.017, 0.042, 8), CREAM, 'metal', { x, y: -0.038, z, rz: PI / 2 }); }
   k.add(cyl(0.026, 0.03, 0.05, 8), RED, 'rubber', { y: -0.05, z: 0.215, rx: 0.5 });
 });

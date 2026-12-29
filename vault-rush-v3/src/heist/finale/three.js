@@ -10,6 +10,7 @@ import { clamp, smooth } from '../../core/util.js';
 import { goldCat } from '../../art/goldcat.js';
 import { dolly, ZERO } from '../../art/zeroSet.js';
 import { Gate, gate } from './base.js';
+import { disposeTree } from '../../core/engine.js';
 import { haulOf, neckSign } from './friends.js';
 
 const KNOCK = FINALE.slow.knock / 2, LOOK = 0.5, FLOP = 1.5, BACK = 0.95, _v = new THREE.Vector3(); // 敲满三下按几秒（另一半时间花在走过去）；照一眼几秒；仰倒到坐回来几秒；仰多少
@@ -17,7 +18,7 @@ const KNOCK = FINALE.slow.knock / 2, LOOK = 0.5, FLOP = 1.5, BACK = 0.95, _v = n
 export class Three extends Gate {
   build() {
     const { S, A, cfg } = this, real = Math.min(2, Math.floor(S.rng() * 3)); this.cats = cfg.cats.map((c, i) => {
-      const p = this.pt(c), box = new THREE.Group(), d = dolly(), cat = goldCat({ k: 0.6 }); box.position.set(p.x, 0, p.z); cat.root.position.y = d.cat.position.y; box.add(d.root, cat.root); S.scene.add(box); neckSign(cat); const q = { i, ...p, box, cat, y0: d.cat.position.y, real: i === real, k: 0, heard: false, out: false, c: null };
+      const p = this.pt(c), box = new THREE.Group(), d = dolly(), cat = goldCat({ k: 0.6 }); box.position.set(p.x, 0, p.z); cat.root.position.y = d.cat.position.y; box.add(d.root, cat.root); S.scene.add(box); const sign = neckSign(cat), q = { i, ...p, box, cat, sign, y0: d.cat.position.y, real: i === real, k: 0, heard: false, out: false, c: null };
       if (!q.real) { q.c = { x: p.x, z: p.z, r: ZERO.dolly, h: 1.2, on: true, tag: 'prop', id: 'fakecat' + i }; S.grid.circles.push(q.c); }
       q.tgt = S.interact.add({ x: p.x, z: p.z, y: 2, r: 1.5, kind: 'zcat', ic: 'loupe', near: (x, z) => Math.max(0, Math.hypot(x - p.x, z - p.z) - ZERO.dolly), ready: (t) => this._ready(t, q), down: () => { if (q.heard && this.way !== 'kit') this._pick(q); }, hold: (t, dt) => this._hold(t, q, dt), up: () => { q.k = q.heard ? 1 : Math.floor(q.k * 3) / 3; } }); return q;
     });
@@ -53,6 +54,7 @@ export class Three extends Gate {
   }
   /** 梅姨：端详三只，扇子一合，指 */
   help(u, dt, H) { const S = this.S, q = this.real; if (u < 0.45) { const o = this.cats[Math.min(2, Math.floor(u / 0.15))]; H.act = 'look'; H.face(o, dt); return; } H.act = 'point'; H.face(q, dt); if (!this.pointed) { this.pointed = 1; S.audio.play('whoosh', { vol: 0.5 }); S.audio.play('zreal'); this._star(); H.say(L('这只', 'This one.')); } }
-  dispose() { for (const q of this.cats || []) if (!q.real) q.cat.dispose(); this.glow?.geometry.dispose(); this.glow?.material.dispose(); }
+  /** 牌子的贴图自己收：真猫先被摘下场景，整场清理就够不着它脖子上的牌子了 */
+  dispose() { for (const q of this.cats || []) { disposeTree(q.sign); if (!q.real) q.cat.dispose(); } this.glow?.geometry.dispose(); this.glow?.material.dispose(); }
 }
 gate('three', Three);

@@ -7,6 +7,9 @@ import { FLOAT as K } from '../data/tune.js';
 const ONE = /^([^\d$]*)(\d{1,2})([^\d$]*)$/; // 一句话里只有一个小数目、不带钱的，可以直接加起来
 const POP = 1.22, EDGE = 8, GAP = 3; // 刚蹦出来那下放大几倍；离屏幕边、离上一行至少几个像素
 
+/** 拟声大字：蹦到最大（play.css 的 rise 放到 1.3 倍）也得整句留在 w 宽的屏幕里，装不下就写小点。返回 [字多大, 最大那一下半边多宽] */
+export const shout = (say, size, w) => { const n = [...say].reduce((m, c) => m + (c > '\u2e7f' || c === '—' ? 1 : 0.46), 0) * 27 * 1.3, fit = Math.min(size, (w - 14) / n); return [fit, Math.min(w / 2, (n * fit) / 2 + 7)]; };
+
 export class Floats {
   /** put(列, el)：把一行放进哪一列；测试里换成空的 */
   constructor(g, root = null) { this.g = g; this.t = 0; this.rows = [[], []]; this.x = [0, 0]; this.y = [0, 0]; this.down = 0; /* x y 两列站在哪（离左边、离底边）；down 左边那列往下让了多少 */ this.col = [0, 1].map((i) => { const el = h('div.eh-pop.' + (i ? 'r' : 'l'), { 'aria-hidden': 'true' }); root?.append(el); return el; }); }
@@ -30,7 +33,7 @@ export class Floats {
   /** 窄屏上右边的长句子会伸到左边来：碰上了，左边整列挪到右边那列底下去。挪下去就待着，等这一列空了再回来，免得字上下跳 */
   _part() {
     const box = (i) => { let y = this.y[i]; return [...this.rows[i]].reverse().map((r) => { const h = r.el.offsetHeight || 0, c = this.x[i] + r.dx, b = { x0: c - r.w, x1: c + r.w, y0: y, y1: y + h }; y += h + GAP; return b; }); }, L = box(0), R = box(1); if (!L.length) return;
-    if (this.down || L.some((a) => R.some((b) => a.x0 < b.x1 + EDGE && b.x0 < a.x1 + EDGE && a.y0 < b.y1 && b.y0 < a.y1))) this._sink(clamp(L.at(-1).y1 + GAP - this.y[1], 0, this.y[0] - EDGE));
+    if (this.down || L.some((a) => R.some((b) => a.x0 < b.x1 + EDGE && b.x0 < a.x1 + EDGE && a.y0 < b.y1 && b.y0 < a.y1))) this._sink(clamp(L.at(-1).y1 + GAP * 3 - this.y[1], 0, this.y[0] - EDGE)); // 多空两份：刚蹦出来放大那一下，字高也跟着长
   }
   _sink(n) { if (this.down === n) return; this.down = n; this.col[0].style.translate = `0 ${n}px`; }
   _drop(R, i) { R[i].el.remove(); R.splice(i, 1); }

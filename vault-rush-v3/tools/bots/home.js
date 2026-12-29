@@ -14,7 +14,7 @@ class Home {
   /** 按住 / 松开：act 动作，up 往前推 */
   hold(k, on) {
     if (this.held.has(k) === on) return; on ? this.held.add(k) : this.held.delete(k); if (this.how === 'pad') { if (k === 'up') __pad.stick('L', 0, on ? -1 : 0); else __pad.set(k === 'act' ? 'A' : 'MENU', on ? 1 : 0); return; }
-    if (this.how === 'tap' && k !== 'pause') { const c = V().engine.canvas, o = { bubbles: true, cancelable: true, clientX: innerWidth * .5, clientY: innerHeight * .35, button: 0, buttons: +on, pointerId: 1, isPrimary: true, pointerType: 'mouse' }; (on ? c : globalThis).dispatchEvent(new PointerEvent(on ? 'pointerdown' : 'pointerup', o)); return; } key(on ? 'keydown' : 'keyup', KEYS[k]);
+    if (this.how === 'tap' && k !== 'pause') { const c = V().engine.canvas, o = { bubbles: true, cancelable: true, clientX: innerWidth * .5, clientY: innerHeight * .35, button: 0, buttons: +on, pointerId: 1, isPrimary: true, pointerType: 'mouse' }; c.dispatchEvent(new PointerEvent(on ? 'pointerdown' : 'pointerup', o)); return; } key(on ? 'keydown' : 'keyup', KEYS[k]);
   }
   free() { for (const k of [...this.held]) this.hold(k, false); }
   async go(thin = false) { const P = await import('/tools/pages/home.js'); this.off = await P.start(thin); return this.seg; }

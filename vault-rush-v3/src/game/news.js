@@ -22,7 +22,7 @@ export function facts(save, snap) {
   };
 }
 /** 标题里的空填什么 */
-const stuff = (e, f) => ({ b: f.kitName || '', p: f.place || 'corner', n: e.n ? Math.round(f[e.n] || 0) : 0, m: Math.round(f.gross || 0), c: (e.c && f[e.c]) || f.top || 'rabbit', s: e.on === HEAD.plaza.on ? f.put : f.shop, out: f.ok ? f.pieces || 0 : 0, left: f.left || 0, ...(f.total > 0 && { some: 1 }) }); // some：没数件数，可也不是两手空空（失手留了六成、小活）
+const stuff = (e, f) => ({ b: f.kitName || '', p: f.place || 'corner', n: e.n ? Math.round(f[e.n] || 0) : 0, m: Math.round(f.gross || 0), c: (e.c && f[e.c]) || f.top || 'rabbit', s: e.on === HEAD.plaza.on ? f.put : f.shop, out: f.ok ? f.pieces || 0 : 0, left: f.left || 0, ...((f.total > 0 || f.part || f.fake) && { some: 1 }) }); // some：没数件数，可也不是两手空空（失手留了六成、小活、车顶绑着大件回来的）
 const fill = (pair, v) => L(...pair).replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
 /** 编号换成名字。店和地点改过名、删掉了也不出错 */
 function names(v = {}) {

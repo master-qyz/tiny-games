@@ -42,7 +42,7 @@ export class Twin extends Gate {
 
   // ---------------------------------------------------------------- 椅子
   _take() { const S = this.S; this.ch.on = false; S.player.act('grab', 0.25); this.carry({ kind: 'zchair', name: L('折叠椅', 'Folding chair'), icon: 'gloves', pose: 'two', heft: 6, onDrop: (how) => { if (how !== 'prop') this._down(); } }); this.A.card(); }
-  _down() { const S = this.S, P = S.player.pos; this.ch.on = !this.done; this.ch.x = P.x; this.ch.z = P.z; this.chair.position.set(P.x, 0, P.z); this.chair.rotation.set(0, S.player.yaw, 0); S.audio.play('zchair', { vol: 0.7 }); if (this.on) this.A.card(); }
+  _down() { const S = this.S, P = S.player.pos; this.ch.on = !this.done; this.ch.x = this.seat.x = P.x; this.ch.z = this.seat.z = P.z; /* 按键点跟着椅子走：挑目标是先看远近再问 ready 的 */ this.chair.position.set(P.x, 0, P.z); this.chair.rotation.set(0, S.player.yaw, 0); S.audio.play('zchair', { vol: 0.7 }); if (this.on) this.A.card(); }
 
   // ---------------------------------------------------------------- 吹哨
   /** 在走廊里按道具键，就是叫他们去按开关。平时那四种意思不管用 */

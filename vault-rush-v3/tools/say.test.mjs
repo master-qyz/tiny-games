@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { CUE, FLOAT, ESCAPE } from '../src/data/tune.js';
 
 const el = () => ({ style: { setProperty() {} }, classList: { add() {}, remove() {} }, kids: [], textContent: '', append(...k) { for (const x of k) { x.up = this; this.kids.push(x); } }, remove() { const i = this.up?.kids.indexOf(this); if (i >= 0) this.up.kids.splice(i, 1); }, setAttribute() {} });
-const { Say } = await import('../src/escape/say.js'), { Floats } = await import('../src/escape/floats.js');
+const { Say } = await import('../src/escape/say.js'), { Floats, shout } = await import('../src/escape/floats.js');
 globalThis.Node ??= class {}; globalThis.document = { createElement: el, createTextNode: (t) => ({ textContent: t }) }; // 装完模块再假装有页面：i18n.js 看见 document 会去读网址
 
 /** 假的一关：只有时间和会记账的牌子 */
@@ -40,5 +40,9 @@ test('竖屏手机：蹦到最大那一下也不出屏幕；左右撞上了左�
     F.say('撞了 -$7,100', 'bad', 1, { key: 'lost', n: 71, fmt: (n) => '-$' + n }); assert.equal(F.down, 0, '没撞上就不动'); F.say('人群堵住 2 辆警车', 'good'); assert.ok(!clash(), JSON.stringify(boxes(F))); assert.ok(F.down >= 25); F.say('-$9', 'bad'); assert.ok(!clash()); F.say('压线入库 +$993', 'gold', 1.2); assert.ok(!clash());
     for (const b of boxes(F, POP)) assert.ok(b.x0 >= 0 && b.x1 <= W, `${W} 宽：${b.t} ${b.x0.toFixed(0)}–${b.x1.toFixed(0)}`); for (const r of F.rows.flat()) assert.ok(r.el.keys.every((k) => k.every((q) => (q.opacity ?? 1) < 1 || (q.scale ?? 1) <= r.pop + 1e-9)), r.text);
     F.update(FLOAT.life + .1); F.say('-$5', 'bad'); assert.equal(F.down, 0, '左边空过一回，回到原位'); F.say('$12', 'good'); assert.ok(!clash()); g.over = true; F.settle(); assert.ok(!clash(), '结局横幅底下也不叠'); done(); }
+});
+test('撒钱的大字：蹦到最大（1.3 倍）也整句留在竖屏里；宽屏上不缩', () => {
+  for (const w of [320, 390]) for (const [t, n] of [['哗——哗——！！', 8], ['整条街都疯了！！！', 9]]) { const [k, half] = shout(t, 1.6, w); assert.ok(n * 27 * k * 1.3 <= w - 8, `${w} 宽：${t} ${(n * 27 * k * 1.3).toFixed(0)}`); assert.ok(k > 0.9 && half <= w / 2); }
+  assert.equal(shout('TOTAL CHAOS!!!', 1.6, 390)[0], 1.6); assert.equal(shout('整条街都疯了！！！', 1.8, 750)[0], 1.8);
 });
 test('头几单的折扣：第 2~4 单比平常轻，第 7 单以后比平常重，中间不倒着走', () => { for (const k of ['road', 'cop']) { const l = ESCAPE.fresh[k]; assert.equal(l[0], 1); for (let i = 1; i <= 3; i++) assert.ok(l[i] < 1); assert.ok(l.at(-1) > 1 && l[6] >= 1); for (let i = 2; i < l.length; i++) assert.ok(l[i] >= l[i - 1]); } });

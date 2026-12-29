@@ -57,7 +57,7 @@ export function coinPile() {
 export function depositWall() {
   const D = 0.5, X = [-0.43, 0.43], Y = [0.42, 1.03, 1.64], W = 0.8, H = 0.56;
   const g = grp('deposit', (k) => {
-    k.add(box(1.8, 0.1, D, 0.015), '#3c4a50', 'metal', { y: 0.05 }); k.add(box(1.86, 0.1, D + 0.05, 0.02), BRASS, 'brass', { y: 2.05 }); k.add(box(1.78, 2.0, 0.06, 0.005), '#3a4a50', 'satin', { y: 1.05, z: -D / 2 + 0.03 });
+    k.add(box(1.8, 0.1, D, 0.015), '#3c4a50', 'metal', { y: 0.05 }); k.add(box(1.86, 0.1, D + 0.05, 0.02), BRASS, 'brass', { y: 2.05 }); k.add(box(1.78, 2.0, 0.06, 0.005), '#3a4a50', 'satin', { y: 1.05, z: -D / 2 + 0.024 }); // 背板比立柱靠后 6 毫米，从背后看不闪
     for (const x of [-0.88, 0, 0.88]) k.add(box(x ? 0.06 : 0.07, 1.92, D, 0.01), '#8ea2a6', 'brushed', { x, y: 1.05 }); for (const y of [0.115, 0.725, 1.335, 1.95]) k.add(box(1.76, 0.055, D - 0.01, 0.008), '#7d9196', 'metal', { y });
     for (const x of X) for (const y of Y) { k.add(box(W - 0.02, H - 0.02, 0.02, 0), '#2a2226', 'matte', { x, y, z: -D / 2 + 0.08, ao: 0 }); k.add(box(W - 0.1, 0.02, D - 0.14, 0), '#7a2230', 'matte', { x, y: y - H / 2 + 0.02, z: -0.02 }); }
     for (let i = 0; i < 7; i++) k.add(sphere(0.018, 6, 4), CREAM, 'gloss', { x: -0.78 + i * 0.26, y: 2.05, z: D / 2 + 0.028 });

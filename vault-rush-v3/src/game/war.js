@@ -80,10 +80,15 @@ export const canWrite = (run) => !!run.ok && !run.warOf && run.night.kind === 'b
  * war = { code, place, ch, tier, seed, manifest, ev, job, bad, must, locks, cut, last, kit:{ items, crew, seat }, std 用的是标准装备, score:{ pts, secs, grabs, job } }
  */
 export function readWar(text) {
-  const all = String(text ?? '').normalize('NFKC').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1'), bits = all.split(/[^0-9A-Z]+/).filter(Boolean), no = (err, o) => ({ ok: false, err, old: false, n: CODE.len, bad: '', got: '', war: null, ...o }); let seen = '';
-  for (let i = 0; i < bits.length; i++) { let s = ''; for (let j = i; j < bits.length && s.length < CODE.len; j++) s += bits[j]; if (s.length !== CODE.len) continue; seen ||= s; const o = s.includes('U') ? null : unpack(s); if (o) return open(o, s, no); }
-  const run = seen || (all.match(/[0-9A-Z][0-9A-Z\s\-\u2010-\u2015]*/g) || ['']).map((s) => s.replace(/[^0-9A-Z]/g, '')).sort((a, b) => b.length - a.length)[0], bad = [...run].find((c) => !ABC.includes(c));
+  const all = String(text ?? '').normalize('NFKC').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1'), bits = all.split(/[^0-9A-Z]+/).filter(Boolean), no = (err, o) => ({ ok: false, err, old: false, n: CODE.len, bad: '', got: '', war: null, ...o }); let miss = null, whole = '';
+  for (let i = 0; i < bits.length; i++) { let s = ''; for (let j = i; j < bits.length && s.length < CODE.len; j++) s += bits[j]; if (s.length !== CODE.len) continue; whole = s; const o = s.includes('U') ? null : unpack(s), r = o && open(o, s, no); if (r?.ok) return r; if (r && r.err !== 'sum') miss ||= r; /* 前面那半句话碰巧对上校验：不算，接着往后找 */ }
+  const run = likely(all, whole), bad = [...run].find((c) => !ABC.includes(c)); if (miss?.got === run) return miss;
   return bad ? no('char', { bad, n: run.length, got: run }) : run.length !== CODE.len ? no('len', { n: run.length, got: run }) : no('sum', { got: run });
+}
+/** 没有一段对得上时，挑最像码的那段填给人看：先看横线连着的一长串，再看末尾正好凑够 25 个的几段（那句话里码在最后），都没有才拿最长的一段 */
+function likely(all, whole) {
+  const most = (re) => (all.match(re) || []).map((s) => s.replace(/[^0-9A-Z]/g, '')).sort((a, b) => b.length - a.length)[0] || '', dash = most(/[0-9A-Z]+(?:[-\u2010-\u2015][0-9A-Z]+)+/g);
+  return dash.length > CODE.len / 2 ? dash : whole || most(/[0-9A-Z][0-9A-Z\s\-\u2010-\u2015]*/g);
 }
 /** 校验过了的 → 一封战书 */
 function open(o, got, no0) {
@@ -124,7 +129,9 @@ export const warOpen = (save) => ready('page', 'war') && Object.keys(save.story.
 export function takeWar(save, war, now = Date.now()) { const old = save.wars.find((w) => w.code === war.code), W = { code: war.code, mine: mineOf(old), at: now }; save.wars = [...save.wars.filter((w) => w !== old), W].slice(-WAR.keep); return W; }
 /** 头一回才说的那些：破门、搬法、道具、老物件。战书里看过的不算，留到自己真碰上那天再说一遍 */
 const TOLD = /^(bk\.|kit\.|rl\.|m_)/;
+/** 把战书里头一回看的那些从存档里抹掉。had 是出发前就看过的。打完在 endWar 里叫，打到一半关了网页在 settle.resumeOut 里叫 */
+export function forget(save, had) { if (Array.isArray(had)) for (const k in save.seen) if (TOLD.test(k) && !had.includes(k)) delete save.seen[k]; }
 /** 打完了（main.warDone 叫）：留最好的一次。中途退出什么都不记，返回 null → { war, mine 这一次, best 是不是最好的一次, win, rows } */
 export function endWar(save, run, now = Date.now()) {
-  const war = run.warOf; for (const k in save.seen) if (TOLD.test(k) && !war.had.includes(k)) delete save.seen[k]; if (run.quit) return null; const s = scoreOf(run), mine = { ...s, own: !!war.own, code: s.pts > 0 ? writeWar(run) : '' }, W = takeWar(save, war, now), best = !W.mine || judge(mine, W.mine).win > 0; if (best) W.mine = mine; return { war, mine, best, ...judge(mine, war.score) };
+  const war = run.warOf; forget(save, war.had); if (run.quit) return null; const s = scoreOf(run), mine = { ...s, own: !!war.own, code: s.pts > 0 ? writeWar(run) : '' }, W = takeWar(save, war, now), best = !W.mine || judge(mine, W.mine).win > 0; if (best) W.mine = mine; return { war, mine, best, ...judge(mine, war.score) };
 }

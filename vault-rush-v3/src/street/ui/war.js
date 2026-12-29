@@ -49,6 +49,11 @@ function slip(S, text, code, label) {
   return h('div.wr-slip', big, btn, say);
 }
 
+/** “把我的成绩写回去”：按一下换成回信那张码。打完当场能写；先回了街、关过网页，在接过的那封上还能写。m 是我的成绩，没得手的没有回信 → [按钮, 放码的地方] */
+function answer(S, w, m) {
+  const back = h('div.wr-back'), btn = m?.code && readWar(m.code).ok && h('button.btn.ghost.wr-reply', { type: 'button', 'data-focus': 'war-reply', onclick: () => { S.audio.play('paperflip'); btn.remove(); fill(back, slip(S, letter(w, m, m.code), m.code, L('复制回信', 'Copy the Reply'))); focus.set(back.querySelector('.wr-copy')); } }, L('把我的成绩写回去', 'Dare Them Back')); return [btn || null, back];
+}
+
 // ---------- 接一封 ----------
 const WRONG = {
   len: (r) => (r.n > CODE.len ? L(`多了 ${r.n - CODE.len} 个字`, `${r.n - CODE.len} too many`) : L(`还差 ${CODE.len - r.n} 个字`, `${CODE.len - r.n} to go`)), char: (r) => L(`有个字不认识：${r.bad}`, `“${r.bad}” is never used in these codes`), sum: () => L('抄错了一个字？再对一遍', 'Check that again. One letter looks off'),
@@ -77,8 +82,8 @@ function takeSide(S, o, go) {
   }
   function draw() {
     root.classList.toggle('ok', !!got); if (!got) { fill(act); fill(paper, blank(L('朋友打完一单，会发来 25 个字。填进来，你就能打同一家、同一副牌、同一套条件，看谁搬得多。', "A friend's job fits in 25 characters. Enter them and you get the same bank, the same deal and the same rules. See who hauls more."))); return; }
-    const mine = fix(d, d.kit.sets[d.kit.cur]), opt = (v, t, k) => h('button.wr-kit', { type: 'button', role: 'radio', 'aria-checked': String(own === v), 'data-focus': v ? 'war-own' : 'war-his', onclick: () => { if (own === v) return; own = v; audio.play('tab'); [...kits.children].forEach((b, i) => b.setAttribute('aria-checked', String(own === !!i))); } }, h('b', t), bag(k)), kits = h('div.wr-kits', { role: 'radiogroup', 'aria-label': L('带谁的口袋', 'Whose loadout') }, opt(false, L('用对方的口袋', 'Their loadout'), got.kit), opt(true, L('用我自己的', 'My loadout'), mine));
-    fill(paper, sheet(got, L('对方的成绩', 'Their score')), h('p.wr-fine.wr-foot', SAME)); fill(act, kits, h('button.btn.wr-go', { type: 'button', 'data-focus': 'war-go', onclick: () => go(got, own) }, h('span', L('应战', 'Take It On')), icon('arrow')), h('p.wr-fine', L(`背包、货车按第 ${got.ch} 章的平均水平配，升没升级都一样。不赚钱，也不算单数。`, `Your gear is set to the chapter ${got.ch} average, whatever you own. No pay, and it doesn't count as a job.`))); kick(paper, 'in');
+    const mine = fix(d, d.kit.sets[d.kit.cur]), [reply, back] = answer(S, got, mineOf(d.wars.find((W) => W.code === got.code))), opt = (v, t, k) => h('button.wr-kit', { type: 'button', role: 'radio', 'aria-checked': String(own === v), 'data-focus': v ? 'war-own' : 'war-his', onclick: () => { if (own === v) return; own = v; audio.play('tab'); [...kits.children].forEach((b, i) => b.setAttribute('aria-checked', String(own === !!i))); } }, h('b', t), bag(k)), kits = h('div.wr-kits', { role: 'radiogroup', 'aria-label': L('带谁的口袋', 'Whose loadout') }, opt(false, L('用对方的口袋', 'Their loadout'), got.kit), opt(true, L('用我自己的', 'My loadout'), mine));
+    fill(paper, sheet(got, L('对方的成绩', 'Their score')), h('p.wr-fine.wr-foot', SAME)); fill(act, kits, h('button.btn.wr-go', { type: 'button', 'data-focus': 'war-go', onclick: () => go(got, own) }, h('span', L('应战', 'Take It On')), icon('arrow')), h('p.wr-fine', L(`背包、货车按第 ${got.ch} 章的平均水平配，升没升级都一样。不赚钱，也不算单数。`, `Your gear is set to the chapter ${got.ch} average, whatever you own. No pay, and it doesn't count as a job.`)), reply, back); kick(paper, 'in');
   }
   const olds = d.wars.slice().reverse().map((W) => ({ W, w: readWar(W.code).war, m: mineOf(W) })).filter((x) => x.w), list = olds.length ? h('div.wr-list', h('h4', L('接过的', 'Dares so far')), olds.map(({ W, w, m }) => { const [cls, t] = state(m, w); return strip(w, [L(`对方 ${money(cashOf(w))}`, `Theirs ${money(cashOf(w))}`), m && L(` · 我 ${money(cashOf(w, m))}`, ` · Mine ${money(cashOf(w, m))}`)], h('em.wr-tag' + cls, t), { 'data-focus': 'war-old-' + W.code, onclick: () => { audio.play('tab'); hold = null; box.value = W.code; toGo(); } }); })) : null;
   const root = h('div.wr-two.take', h('div.wr-in', h('h4', L('朋友发来的 25 个字', "Your friend's code")), box, cells, h('div.wr-under', say, paste)), paper, act, list); if (o.code) box.value = readWar(o.code).got; else show('');
@@ -89,11 +94,11 @@ const blank = (...say) => h('div.wr-blank', h('div.wr-ghost', { 'aria-hidden': '
 
 // ---------- 写一封 ----------
 function writeSide(S) {
-  const { state: st, audio } = S, all = st.d.recent.slice().reverse().map((c) => readWar(c).war).filter(Boolean), paper = h('div.wr-paper'), act = h('div.wr-act'); let sel = 0; const none = { back: () => false, keys: {} };
-  if (!all.length) return { el: blank(L('还没有能写的。得手一单平常的银行，回来就能把它抄成 25 个字。', 'Nothing to write yet. Pull off a regular bank job and it will turn into 25 characters here.'), L('大活、特殊地点、碰上老物件的那几晚写不成。', "The Big Job, special places and keepsake nights can't be written down.")), start: () => null, ...none };
+  const { state: st, audio } = S, all = st.d.recent.slice().reverse().map((c) => readWar(c).war).filter(Boolean), paper = h('div.wr-paper'), act = h('div.wr-act'); let sel = 0; const none = { back: () => false, keys: {} }, not = L('大活、特殊地点、碰上老物件的那几晚写不成。', "The Big Job, special places and keepsake nights can't be written down.");
+  if (!all.length) return { el: blank(L('还没有能写的。得手一单平常的银行，回来就能把它抄成 25 个字。', 'Nothing to write yet. Pull off a regular bank job and it will turn into 25 characters here.'), not), start: () => null, ...none };
   const btns = all.map((w, i) => strip(w, [goods(w), ' · ', spent(w.score.secs)], h('em.num', money(cashOf(w))), { 'data-focus': 'war-new-' + i, onclick: () => { if (sel === i) return; sel = i; audio.play('tab'); draw(); } }));
   const draw = () => { const w = all[sel]; btns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === sel))); fill(paper, sheet(w, L('我的成绩', 'My score'))); fill(act, slip(S, letter(w), w.code, L('复制这封战书', 'Copy This Dare')), h('p.wr-fine', L('码里只有牌面、带的道具和成绩，没有名字。', 'The code holds the deal, the gadgets and the score. No names.'))); kick(paper, 'in'); }; draw();
-  return { el: h('div.wr-two.write', h('div.wr-list', h('h4', L('最近得手的，挑一单', 'Pick one of your last jobs')), btns), paper, act), start: () => act.querySelector('.wr-copy'), ...none };
+  return { el: h('div.wr-two.write', h('div.wr-list', h('h4', L('最近得手的，挑一单', 'Pick one of your last jobs')), btns, h('p.wr-fine', not)), paper, act), start: () => act.querySelector('.wr-copy'), ...none };
 }
 
 /** 战书那一页。S 老街场景（state ui audio game depart）；side 'take' | 'write'；code 直接填好一封。返回关掉它的函数 */
@@ -119,7 +124,7 @@ export function openWarCard(ctx, end) {
     /** 一张红纸。side 1 是我、-1 是对方；比对方好的那行打勾 */
     const face = (s, side, who, by) => h('article.wr-face' + (win * side > 0 ? '.top' : ''), h('header', h('b', who), h('small', by)), h('dl', end.rows.map((r) => { const good = r.better * side > 0; return h('div.' + r.id + (good ? '.good' : ''), h('dt', icon(LINE[r.id][1]), LINE[r.id][0]), h('dd.num', show[r.id](s)), h('i.wr-tick', good && icon('check'))); })), win * side > 0 ? stampMark(L('赢家', 'WINNER')) : null);
     const papers = h('div.wr-faces', face(mine, 1, L('我', 'You'), !mine.pts ? L('什么都没带出来', 'Got nothing out') : w.own ? L('带自己的口袋', 'Own loadout') : L('带对方的口袋', 'Their loadout')), h('b.wr-vs', { 'aria-hidden': 'true' }, 'VS'), face(w.score, -1, L('对方', 'Them'), w.std ? L('应战打出来的', 'Playing a dare') : L('用自己的装备', 'With their own gear')));
-    const back = h('div.wr-back'), reply = mine.code && h('button.btn.ghost', { type: 'button', 'data-focus': 'war-reply', onclick: () => { audio.play('paperflip'); reply.remove(); fill(back, slip(ctx, letter(w, mine, mine.code), mine.code, L('复制回信', 'Copy the Reply'))); focus.set(back.querySelector('.wr-copy')); } }, L('把我的成绩写回去', 'Dare Them Back'));
+    const [reply, back] = answer(ctx, w, mine);
     const again = h('button.btn.gold', { type: 'button', 'data-focus': 'war-again', onclick: () => leave(!!w.own) }, L('再打一次', 'Try Again')), home = h('button.btn', { type: 'button', 'data-focus': 'war-home', onclick: () => leave(null) }, L('回老街', 'Back to Old Street'));
     const body = h('div.wr-end' + (win > 0 ? '.win' : win < 0 ? '.lose' : ''), h('p.wr-where', placeOf(w.place).name, ' · ', goods(w), best ? null : h('small', L('上次打得更好，记着的还是那次', 'Your earlier try was better, so that one stays on record'))), papers, h('div.wr-wang', shopPic('noodle'), h('p', h('b', L('王婶', 'Auntie Wang')), WANG[win])), back, h('div.wr-btns', reply, again, home), h('p.wr-fine.wr-foot', SAME));
     shut = ui.modal({ title: L('比一比', 'Side by Side'), cls: 'war.card', body, start: () => home, back: () => leave(null), onclose: null }); audio.music('result', win < 0 ? .35 : .6); /* 人已经开走了，银行里那支曲子到此为止 */ audio.play(win > 0 ? 'partycannon' : 'paperflip'); kick(papers, 'in');

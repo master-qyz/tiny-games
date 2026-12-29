@@ -143,7 +143,7 @@
 .hh-card .no { width: 62px; background: linear-gradient(160deg, var(--teal-2), var(--teal)); } .hh-card .no .ic { width: 36px; height: 36px; color: #ffe2a0; --i2: #ff9a5c; } .hh-card .tx small { display: block; font: 700 var(--fs-1)/1.2 var(--body); color: var(--red-d); letter-spacing: .06em; }
 
 /* 提示条：桌面放在底部状态条上方，都不压住角色。状态条上头挂着小牌（大活的铃铛、眼睛、还能挡几下）时再往上让出一块（--mid） */
-#ui:has(.hh-slot.mid > :not([hidden])):not(:has(.ck-cue:not([hidden]))) { --mid: 46px; } #ui:has(.hh) .toasts { bottom: calc(110px + var(--mid, 0px) + var(--sb)); top: auto; }
+#ui:has(.hh-slot.mid > :not([hidden])):not(:has(.ck-cue:not([hidden]))) { --mid: 26px; } #ui:has(.hh-slot.mid > .bell:not([hidden])):not(:has(.ck-cue:not([hidden]))) { --mid: 42px; } #ui:has(.hh) .toasts { bottom: calc(110px + var(--mid, 0px) + var(--sb)); top: auto; }
 .hh.tch .hh-keys, .hh.tch .hh-hold .hhint { display: none; }
 
 /* 窄屏（竖屏手机、小窗口）：手持状态收窄放到摇杆上方，把画面中下部让出来 */
@@ -184,7 +184,7 @@
   .hh.lk .hh-stat, .hh.lk .hh-tut, .hh.lk .hh-card { opacity: 0; }
   #ui:has(.hh) .toasts { left: calc(12px + var(--sl)); transform: none; bottom: auto; top: calc(62px + var(--st)); width: auto; max-width: 290px; justify-items: start; gap: 5px; } #ui:has(.hh) .toast { font-size: var(--fs-2); } #ui:has(.hh) .toast > span { padding: 5px 12px 6px 10px; }
   #ui:has(.hh-tut:not([hidden]), .hh-card:not([hidden])) .toasts { top: calc(154px + var(--st)); }
-  #ui:has(.banner:not([hidden])) :is(.hh-tut, .hh-card) { visibility: hidden; } #ui:has(.hh):has(.banner:not([hidden])) .toasts { top: calc(118px + var(--st)); } /* 横幅压着那一行：提示条先挪到它底下 */
+  #ui:has(.banner:not([hidden])) :is(.hh-tut, .hh-card) { visibility: hidden; } #ui:has(.hh):has(.hh-radio:not([hidden])) .toasts { top: calc(110px + var(--st)); } #ui:has(.hh):has(.banner:not([hidden])) .toasts { top: calc(118px + var(--st)); } /* 对讲机那行、横幅都会伸到左边来：提示条先挪到它们底下 */
   #ui:has(.hh) .banner:not([hidden]) { display: flex; justify-content: center; align-items: center; gap: 12px; top: calc(74px + var(--st)); padding: 6px 0 8px; } #ui:has(.hh) .banner b { font-size: 26px; white-space: nowrap; } #ui:has(.hh) .banner span { margin: 0; font-size: var(--fs-1); padding: 0; }
 }
 /* 平板与大显示器：离眼睛有一臂远，顶栏、票签、教学卡都放大一档（触屏按键不动） */

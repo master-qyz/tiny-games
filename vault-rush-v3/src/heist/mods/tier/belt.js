@@ -8,6 +8,8 @@ import { LOOT } from '../../../data/loot.js';
 import { RULE, TIER } from '../../../data/tune.js';
 import { TIERS } from '../../../data/spots.js';
 import { cachedMesh, box, cyl, sphere } from '../../../art/kit.js';
+import { geoOf, into } from '../../../art/gpt/index.js';
+import { tint } from '../../../art/retint.js';
 import { clamp, damp } from '../../../core/util.js';
 import { rectOf } from '../../rooms/areas.js';
 import { First, far, hit } from './first.js';
@@ -23,20 +25,25 @@ export const beltDir = (back) => (back > 0 ? -1 : 1);
 /** 到头停在口上、不往里掉的：不占车位的（老物件、金猫的零件）和镇店货 */
 export const staysPut = (it) => !!LOOT[it.type]?.free || it.type === 'trophy';
 
-/** 带子两边的护栏和里头那端的滚筒，初稿。原点在带子正中，+X 朝外 */
+/** 定稿的暗件偏紫、铬偏黄，换回全场统一的墨色和钢色 */
+const METAL = [['#673446', '#3f343d', 'metal'], ['#6e3c4b', '#44373f', 'satin'], ['#72424e', '#3a2f38', 'metal'], ['#dec7bc', '#b9c8cc', 'chrome']], piece = (id, node, L) => { const g = geoOf(id, node); return g && tint(g, L); };
+/** 带子两边的护栏和里头那端的滚筒。原点在带子正中，+X 朝外。定稿一段一米（gpt/belt_rail），排满、略收一点宽正好接上 */
 export const beltFrame = (w, d) => cachedMesh(`tier_belt_${w.toFixed(1)}`, (k) => {
+  const rail = piece('belt_rail', 'body', METAL); if (rail) { const m = Math.max(1, Math.round(w)); for (let i = 0; i < m; i++) into(k, null, { geo: rail, x: -w / 2 + (w * (i + 0.5)) / m, sx: w / m, sz: d / 1.4 }); into(k, null, { geo: piece('belt_rail', 'roller', METAL), x: -w / 2 + 0.03, y: 0.035, sz: d / 1.4 }); return; }
   const n = Math.round(w / 0.5); for (const s of [-1, 1]) { k.add(box(w, 0.07, 0.1, 0.015), '#3a2f38', 'metal', { y: 0.035, z: s * (d / 2 - 0.05) }); for (let i = 0; i < n; i += 2) k.add(box(w / n, 0.012, 0.06, 0), YEL, 'satin', { x: -w / 2 + (w * (i + 0.5)) / n, y: 0.073, z: s * (d / 2 - 0.05), ao: 0 }); }
   k.add(cyl(0.055, 0.055, d - 0.12, 12, 0.01), '#9fb0b4', 'chrome', { x: -w / 2 + 0.03, y: 0.03, rx: Math.PI / 2 });
 }, { cast: false });
 /** 回收口：平在地上的一个黑洞，黄黑边，里头两片橡皮帘 */
 export const beltHole = (d) => cachedMesh('tier_belthole', (k) => {
+  const own = into(k, 'belt_hole', { sz: (d - 0.16) / 1.24 }), slit = () => { for (const [x, z] of [[0, 0], [0, -0.22], [0, 0.22]]) k.add(box(0.2, 0.012, 0.05, 0), '#ff8a2a', 'glow', { x, z, y: TOP + 0.02, ao: 0 }); };
+  if (own) { k.add(box(HOLE - 0.2, 0.02, d - 0.36, 0), '#050304', 'matte', { y: TOP + 0.004, ao: 0 }); return slit(); } // 定稿的洞底比带面低，箭头会从洞里透出来：洞口盖上初稿那块黑的
   k.add(box(HOLE, 0.02, d - 0.18, 0), '#050304', 'matte', { y: TOP + 0.004, ao: 0 }); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) k.add(box(0.1, 0.03, (d - 0.18) / 6, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: s * (HOLE / 2 - 0.04), y: TOP + 0.015, z: -(d - 0.18) / 2 + ((d - 0.18) * (i + 0.5)) / 6, ao: 0 });
-  for (const s of [-1, 1]) k.add(box(HOLE - 0.18, 0.02, 0.2, 0), '#3b3036', 'rubber', { y: TOP + 0.014, z: s * (d / 2 - 0.24), ao: 0 }); for (const [x, z] of [[0, 0], [0, -0.22], [0, 0.22]]) k.add(box(0.2, 0.012, 0.05, 0), '#ff8a2a', 'glow', { x, z, y: TOP + 0.02, ao: 0 });
+  for (const s of [-1, 1]) k.add(box(HOLE - 0.18, 0.02, 0.2, 0), '#3b3036', 'rubber', { y: TOP + 0.014, z: s * (d / 2 - 0.24), ao: 0 }); slit();
 }, { cast: false });
 /** 扳手台：台座一件，把手一件（绕底下那根轴转），两盏灯各一件，亮哪盏显哪盏 */
 export const beltLever = () => ({
-  base: cachedMesh('tier_lever', (k) => { k.add(box(0.5, 0.1, 0.42, 0.02), '#3a2f38', 'metal', { y: 0.05 }); k.add(box(0.4, 0.62, 0.32, 0.04), '#c8452a', 'paint', { y: 0.4 }); k.add(box(0.44, 0.06, 0.36, 0.02), '#d9a441', 'brass', { y: 0.72 }); k.add(box(0.06, 0.012, 0.3, 0), INK, 'matte', { y: 0.755, ao: 0 }); for (const s of [-1, 1]) k.add(box(0.1, 0.06, 0.012, 0), YEL, 'glow', { x: s * 0.1, y: 0.42, z: 0.165, rz: s * -0.7, ao: 0 }); k.add(cyl(0.085, 0.095, 0.05, 14, 0.01), INK, 'metal', { x: 0.13, y: 0.77, z: -0.08 }); }),
-  arm: cachedMesh('tier_leverarm', (k) => { k.add(cyl(0.028, 0.028, 0.46, 10, 0.004), '#d9e2e4', 'chrome', { y: 0.23 }); k.add(sphere(0.085, 14, 9), '#e4261a', 'gloss', { y: 0.5 }); }), red: cachedMesh('tier_leverr', (k) => k.add(sphere(0.075, 12, 8), '#ff4a26', 'hot', { x: 0.13, y: 0.82, z: -0.08 }), { cast: false }), green: cachedMesh('tier_leverg', (k) => k.add(sphere(0.075, 12, 8), '#3dff86', 'hot', { x: 0.13, y: 0.82, z: -0.08 }), { cast: false }),
+  base: cachedMesh('tier_lever', (k) => { if (into(k, 'belt_lever')) return; k.add(box(0.5, 0.1, 0.42, 0.02), '#3a2f38', 'metal', { y: 0.05 }); k.add(box(0.4, 0.62, 0.32, 0.04), '#c8452a', 'paint', { y: 0.4 }); k.add(box(0.44, 0.06, 0.36, 0.02), '#d9a441', 'brass', { y: 0.72 }); k.add(box(0.06, 0.012, 0.3, 0), INK, 'matte', { y: 0.755, ao: 0 }); for (const s of [-1, 1]) k.add(box(0.1, 0.06, 0.012, 0), YEL, 'glow', { x: s * 0.1, y: 0.42, z: 0.165, rz: s * -0.7, ao: 0 }); k.add(cyl(0.085, 0.095, 0.05, 14, 0.01), INK, 'metal', { x: 0.13, y: 0.77, z: -0.08 }); }),
+  arm: cachedMesh('tier_leverarm', (k) => { const g = piece('belt_lever', 'arm', [['#d1a989', '#d9e2e4', 'chrome']]); if (g) return void into(k, null, { geo: g }); k.add(cyl(0.028, 0.028, 0.46, 10, 0.004), '#d9e2e4', 'chrome', { y: 0.23 }); k.add(sphere(0.085, 14, 9), '#e4261a', 'gloss', { y: 0.5 }); }), red: cachedMesh('tier_leverr', (k) => k.add(sphere(0.075, 12, 8), '#ff4a26', 'hot', { x: 0.13, y: 0.82, z: -0.08 }), { cast: false }), green: cachedMesh('tier_leverg', (k) => k.add(sphere(0.075, 12, 8), '#3dff86', 'hot', { x: 0.13, y: 0.82, z: -0.08 }), { cast: false }),
 });
 
 export default class Belt {

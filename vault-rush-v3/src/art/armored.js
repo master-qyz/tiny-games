@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { FONT } from '../core/fonts.js';
 import { cachedMesh, box, cyl, ring, soft, sphere, taper, torus } from './kit.js';
-import { has, model } from './gpt/index.js';
-import { once, tint } from './retint.js';
+import { model } from './gpt/index.js';
+import { once, ready, tint } from './retint.js';
 
 const STEEL = '#46587a', DEEP = '#2f3c57', EDGE = '#5d7197', GOLD = '#ffbf3a', INK = '#1b1a22', CREAM = '#ffeccb', PI2 = Math.PI / 2;
 export const WORDS = [L('吞金银行', 'GULP BANK')];
@@ -75,7 +75,7 @@ function sign(at, roof = 2.475, big = 1) {
 
 /** 现金在车厢里怎么码：两层架子，每层三排五摞，摞两捆高。车的坐标，先里后外、先下后上，从最外面最上面的开始拿 */
 export function cargoSlots() {
-  const [lo, hi, z, w] = has('armored') ? [1.05, 1.51, -1.6, 0.37] : [0.745, 1.365, -1.72, 0.4], out = []; for (let r = 0; r < 3; r++) for (let s = 0; s < 2; s++) for (let l = 0; l < 2; l++) for (let c = 0; c < 5; c++) out.push(new THREE.Vector3((c - 2) * w, (s ? hi : lo) + l * 0.122, z - r * 0.24)); return out;
+  const [lo, hi, z, w] = ready('armored') ? [1.05, 1.51, -1.6, 0.37] : [0.745, 1.365, -1.72, 0.4], out = []; for (let r = 0; r < 3; r++) for (let s = 0; s < 2; s++) for (let l = 0; l < 2; l++) for (let c = 0; c < 5; c++) out.push(new THREE.Vector3((c - 2) * w, (s ? hi : lo) + l * 0.122, z - r * 0.24)); return out;
 }
 
 /** 整辆车：{ root, final 是不是定稿, open(0..1) 开后门, roll(米) 轮子转, sockets, dispose } */

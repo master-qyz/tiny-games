@@ -7,7 +7,7 @@ const NO = { ao: 0, cast: false }, ID = 'decor_dance', Z = -1.12, BODY = '#3d243
 /** 每秒几拍：和扇子舞的动作一个快慢（street/people/acts.js 的 fandance，一开一合是一个来回） */
 const BEAT = 3 / PI;
 /** 大喇叭的轴心 */
-export const CONE = [0, .55, Z + .3];
+export const CONE = [0, .55, Z + (geoOf(ID) ? .33 : .3)];
 
 /** 音响（初稿）：宽 1.0 深 .7 高 1.95（连扇子），原点在占地圆的圆心，喇叭朝 +Z */
 export function speakerGeo(c) {
@@ -35,5 +35,5 @@ export default {
     { key: 'dancecone', at: CONE, make: coneGeo, tick: (m, t) => { const k = thump(t); m.position.z = CONE[2] + k * .045; m.scale.setScalar(1 + k * .05); } },
     ...(geoOf(ID) ? [] : [{ key: 'dancelamp', at: [0, .885, Z + .295], n: 5, make: (k) => k.add(sphere(.036, 6, 4), '#fff0d0', [.5, 0, 2.2], { ao: 0 }), tick: (o, t, i) => { const on = Math.floor(t * BEAT * 2) % 5 === i; o.position.set((i - 2) * .125, .885, Z + .295); o.scale.setScalar(on ? 1.5 : .85); } }]), // 五盏跑马灯
   ],
-  glow: () => [{ x: 0, y: .95, z: Z + .5, color: '#ff8ab0', r: 1.1, pool: 1.8 }, ...LAMPS.slice(0, 3).map((color, i) => ({ x: (i - 1) * .22, y: .885, z: Z + .36, color, r: .3 }))],
+  glow: () => [{ x: 0, y: .95, z: Z + .5, color: '#ff8ab0', r: 1.1, pool: 1.8 }, ...LAMPS.slice(0, 3).map((color, i) => ({ x: (i - 1) * .22, y: geoOf(ID) ? .98 : .885, z: Z + .36, color, r: .3 }))],
 };
