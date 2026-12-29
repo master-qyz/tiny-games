@@ -102,7 +102,7 @@ class Play {
   }
   /** 把靠近的路人沿着船到他的方向往外赶。前头是岸就挪到船的另一边去 */
   private shoo(x: number, z: number, dt: number) {
-    const acts = (this.st.fx.ambient as unknown as { acts: { k: string; x: number; z: number }[] }).acts; for (const a of acts) { const r = KEEP[a.k]; if (!r) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz); if (d >= r || d < 0.01) continue; const q = d < r * 0.8 ? r : lerp(d, r, 1 - Math.exp(-4 * dt)), nx = x + (dx / d) * q, nz = z + (dz / d) * q; if (this.world.depth(nx, nz) > 1) { a.x = nx; a.z = nz; } else { a.x = x - (dx / d) * r * 1.4; a.z = z - (dz / d) * r * 1.4; } }
+    (this.st.fx.ambient as unknown as { tFly: number }).tFly = 9; /* 成群的飞鱼红翅膀直挺挺的，像玩具飞机，又正好从要盯的鱼跟前过：这儿不放 */ const acts = (this.st.fx.ambient as unknown as { acts: { k: string; x: number; z: number }[] }).acts; for (const a of acts) { const r = KEEP[a.k]; if (!r) continue; const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz); if (d >= r || d < 0.01) continue; const q = d < r * 0.8 ? r : lerp(d, r, 1 - Math.exp(-4 * dt)), nx = x + (dx / d) * q, nz = z + (dz / d) * q; if (this.world.depth(nx, nz) > 1) { a.x = nx; a.z = nz; } else { a.x = x - (dx / d) * r * 1.4; a.z = z - (dz / d) * r * 1.4; } }
   }
   /** 告诉镜头：船、人、竿、鱼在哪儿，还有哪个次要的点也想照顾到 */
   private subject() {

@@ -66,11 +66,11 @@ export class Hud {
   event(e: RideEvent, s: RideState) {
     this.dir = s.phase === 'air' ? Math.sign(s.air?.off ?? 0) : s.want.steer ?? 0; const f = s.fish, HOT = '#4b1fff';
     switch (e.k) {
-      case 'win': if (e.id === 'charge') this.shout('闪过！', AQUA, '#1b7bff'); break;
+      case 'win': if (e.id === 'charge' && !f?.more) this.shout('闪过！', AQUA, '#1b7bff'); break;
       // 只有真做反了、做晚了才说为什么；差一点没够着的不念叨
       case 'miss': if (e.wrong && WHY[e.id]) this.shout(WHY[e.id]!, RED, HOT, 3); break;
       case 'whip': /* 往哪边抡：压着哪边就往哪边，没压就抡到鱼的对面，与规则那边一样 */ this.dir = Math.abs(s.boat.lean) > 0.35 ? Math.sign(s.boat.lean) : f && (f.x - s.boat.x) * Math.cos(s.ref) - (f.z - s.boat.z) * Math.sin(s.ref) > 0 ? -1 : 1; this.shout(e.sweet ? '完美！' : '漂亮！', GOLD, RED, 2, true, 0, 0.4, this.dir); break;
-      case 'toss': this.shout(e.full ? '满甩！' : '上天！', e.full ? GOLD : '#fff', e.full ? PINK : '#1b7bff', 3, true, 0, 0.55); break;
+      case 'toss': this.shout(e.full ? '满甩！' : '上天！', e.full ? GOLD : '#fff', e.full ? PINK : '#1b7bff', 3, true, 0.07, 0.55); break; // 晚一拍：等接鱼的箭头亮了再找空地方，免得叠在一起
       // 先让人看清那一口，再喊
       case 'steal': this.shout('被抢了！', PINK, HOT, 4, false, 0.3); break; case 'snatch': this.shout('抢赢了！', AQUA, PINK, 5); break; case 'over': this.shout('掀翻了！', RED, HOT, 3); break; case 'ram': this.shout('撞飞！', RED, HOT, 3); break; case 'snap': this.shout('线断了', RED, HOT, 4); break; case 'spit': this.shout('吐钩了', RED, HOT, 4); break;
       case 'pop': this.shout('嘭！', GOLD, RED, 2); break; case 'boost': this.shout('追上了！', AQUA, '#1b7bff', 2); break; case 'soar': if (e.peak) this.shout('飞起来！', AQUA, '#1b7bff', 1, true, 0, 0.5); break; case 'bounce': this.shout('没接着', '#fff', RED); break;
@@ -105,7 +105,7 @@ export class Hud {
     const st = c.dir, tone = !play || c.hold === null ? 'idle' : c.verb === 'release' ? 'go' : down ? 'down' : 'need', verb = c.verb === 'tap' ? '甩竿' : c.verb === 'release' ? (down ? '松手' : '按') : c.hold ? '按住' : s.calm > 0 ? '甩竿' : ''; this.teach(c);
     if (i.kind === 'touch') {
       this.set(this.key, `${play ? 'on' : ''} ${tone}`); if (this.cap.textContent !== verb) this.cap.textContent = verb; const rp = c.id === 'charge' || c.id === 'toss' ? c.k : 0, sc = rp > 0.02 ? `${(rp * 360).toFixed(0)}deg` : '0deg'; if (this.fill !== sc) { this.fill = sc; this.ring.style.setProperty('--k', sc); }
-      const k = i.stick; this.set(this.stick, `${play && (k || st || novice) ? 'on' : ''} ${k ? 'held' : ''} ${st < 0 ? 'nl' : st > 0 ? 'nr' : ''} ${st && c.ok ? 'ok' : ''}`); const x = k && !k.fixed ? `${clamp(k.x, 92, innerWidth - 92)}px` : '', y = k && !k.fixed ? `${clamp(k.y, 48, innerHeight - 48)}px` : ''; if (this.stick.style.left !== x) this.stick.style.left = x; if (this.stick.style.top !== y) this.stick.style.top = y; const tx = `${((k?.dx ?? 0) * 50).toFixed(0)}px`, kn = this.stick.children[1] as HTMLElement; if (kn.style.translate !== tx) kn.style.translate = tx;
+      const k = i.stick; this.set(this.stick, `${play && (k || st || novice || s.calm > 0) ? 'on' : ''} ${k ? 'held' : ''} ${st < 0 ? 'nl' : st > 0 ? 'nr' : ''} ${st && c.ok ? 'ok' : ''}`); const x = k && !k.fixed ? `${clamp(k.x, 92, innerWidth - 92)}px` : '', y = k && !k.fixed ? `${clamp(k.y, 48, innerHeight - 48)}px` : ''; if (this.stick.style.left !== x) this.stick.style.left = x; if (this.stick.style.top !== y) this.stick.style.top = y; const tx = `${((k?.dx ?? 0) * 50).toFixed(0)}px`, kn = this.stick.children[1] as HTMLElement; if (kn.style.translate !== tx) kn.style.translate = tx;
     } else {
       this.set(this.pad, play && (this.cardT <= 0 || s.phase === 'cruise') ? (s.tally.fish > 2 ? 'on sm' : 'on') : ''); const q = this.pad.children, sx = i.out.steer; if (i.kind === 'pad') { this.set(q[0] as HTMLElement, `st ${st ? (c.ok ? 'down' : 'need') : ''}`); const v = `${(sx * 9).toFixed(0)}px`, n = q[0]!.firstElementChild as HTMLElement; if (n.style.translate !== v) n.style.translate = v; } else { this.set(q[0] as HTMLElement, `l ${sx < -0.2 ? 'down' : st < 0 ? 'need' : ''}`); this.set(q[2] as HTMLElement, `r ${sx > 0.2 ? 'down' : st > 0 ? 'need' : ''}`); }
       const m = q[1] as HTMLElement, tag = m.lastElementChild as HTMLElement; if (tag.textContent !== verb) tag.textContent = verb; const base = i.kind === 'pad' ? 'o m' : ink.mouse ? 'ms m' : 'sp m'; this.set(m, `${base} ${tone}`);

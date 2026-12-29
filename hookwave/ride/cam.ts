@@ -45,13 +45,13 @@ export class RideCam {
 
     // 要紧的点投到「右、上、前」三条轴上：退到多远才装得下，是能直接算出来的
     const p = this.pitch.x - this.lift.x, yw = this.yaw.x, cp = Math.cos(p), sp = Math.sin(p); D.set(-Math.sin(yw) * cp, sp, -Math.cos(yw) * cp); R.set(Math.cos(yw), 0, -Math.sin(yw)); U.crossVectors(R, D);
-    const ty = Math.tan((this.fov * DEG) / 2), tx = ty * c.aspect, mx = tx * 0.93, up = ty * (hero ? 0.74 : flying ? 0.68 : 0.66), dn = ty * (hero ? 0.7 : this.touch ? 0.74 : 0.8); let L = -1e9, Rt = -1e9, T = -1e9, B = -1e9;
+    const ty = Math.tan((this.fov * DEG) / 2), tx = ty * c.aspect, mx = tx * 0.93, up = ty * (hero ? 0.74 : flying ? lerp(0.57, 0.67, tall) : 0.66), dn = ty * (hero ? 0.7 : this.touch ? 0.74 : 0.8); let L = -1e9, Rt = -1e9, T = -1e9, B = -1e9;
     const add = (q: THREE.Vector3, oy = 0, kk = 1) => { V.copy(q); V.y += oy; if (kk < 1) V.lerp(sub.head, 1 - kk); V.sub(this.piv); const x = V.dot(R), h = V.dot(U), z = V.dot(D); Rt = Math.max(Rt, x / mx - z); L = Math.max(L, -x / mx - z); T = Math.max(T, h / up - z); B = Math.max(B, -h / dn - z); };
     add(sub.head, 0.5); add(sub.boat, -0.3); if (!hero) { add(sub.bow); add(sub.stern); }
     if (sub.fish && !(s.phase === 'caught' && a?.over)) {
       const r = sub.nose.distanceTo(sub.tail) / 2; this.half = first ? r : damp(this.half, r, 5, dt); const h = this.half * 0.7; V.copy(sub.body).sub(sub.boat); const gone = smooth(26, 40, Math.hypot(V.x, V.z)); // 真跑远了就不硬追
       for (const i of [-1, 1]) { D2.copy(sub.body); D2.x += R.x * h * i; D2.z += R.z * h * i; add(D2, 0, 1 - gone); } add(sub.nose, 0, 1 - gone); add(sub.tail, 0, 1 - gone); add(sub.body, h, 1 - gone); if (flying) for (let i = 0; i < sub.extraN; i++) add(sub.extra[i]!, 0, 1 - gone);
-      if (f && !hero) { const q = 0.28 * s.slow; D2.copy(sub.body); D2.x += (f.vx - b.vx) * q; D2.z += (f.vz - b.vz) * q; D2.y += clamp(f.vy, -6, 12) * q; add(D2, 0, 1 - gone); if (s.phase === 'fight' && (f.act === 'cut' || f.act === 'charge') && f.phase !== 'win') for (const i of f.act === 'cut' ? [f.side] : [-1, 1]) { D2.copy(sub.body); D2.x += R.x * 2.2 * i; D2.z += R.z * 2.2 * i; add(D2, 0, 1 - gone); } } // 马上要到的地方也先留出来：它一露出要横冲、要撞船的苗头，就先让出那一边
+      if (f && !hero) { const q = f.phase === 'win' ? 0.4 * Math.max(s.slow, 0.6) : 0.28 * s.slow; D2.copy(sub.body); D2.x += (f.vx - b.vx) * q; D2.z += (f.vz - b.vz) * q; D2.y += clamp(f.vy, -6, 12) * q; add(D2, 0, 1 - gone); if (s.phase === 'fight' && (f.act === 'cut' || f.act === 'charge') && f.phase !== 'win') for (const i of f.act === 'cut' ? [f.side] : [-1, 1]) { D2.copy(sub.body); D2.x += R.x * 2.2 * i; D2.z += R.z * 2.2 * i; add(D2, 0, 1 - gone); } } // 马上要到的地方也先留出来：它一露出要横冲、要撞船的苗头，就先让出那一边
     }
     if (sub.auxK > 0.01) { const kk = smooth(0, 1, sub.auxK), r = sub.auxR || sub.ring * 0.8; for (const i of [-1, 1]) { D2.copy(sub.aux); D2.x += R.x * r * i; D2.z += R.z * r * i; add(D2, 0, kk); } if (sub.auxR) add(sub.aux, sub.auxR, kk); }
     // 左右、上下各自摆正（平移，不转头），再看要退多远

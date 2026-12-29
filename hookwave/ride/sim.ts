@@ -410,8 +410,10 @@ export class Ride {
     if (k) { this.plan.shift(); this.stuck = 0; this.act(q.id, q.id === 'run' ? this.outside(k) : k); f.nth = q.set && p.set.length > 1 ? q.set : 0; f.more = q.set ? p.set.length - q.set : 0; return; }
     if (++this.stuck > 4) { this.stuck = 0; this.plan.shift(); } this.gap = f.t + 0.35;
   }
-  /** 狂奔时那道尾流眼下在船的哪一侧。差得不多就随它 */
-  private outside(k: number): number { const f = this.s.fish!, b = this.s.boat, o = (f.x - b.x) * rx(this.home) + (f.z - b.z) * rz(this.home); return Math.abs(o) > 0.5 ? Math.sign(o) : k; }
+  /** 画面里鱼在船的哪一侧：右为正，几米 */
+  private seenAt() { const f = this.s.fish!, b = this.s.boat, r = this.s.ref; return (f.x - b.x) * rx(r) + (f.z - b.z) * rz(r); }
+  /** 追，永远朝着鱼追：画面里它在哪边，就往哪边蹿。差得不多就随它 */
+  private outside(k: number): number { const o = this.seenAt(); return Math.abs(o) > 0.7 ? Math.sign(o) : k; }
   /** 线热满：船被掀得打个转，三回跑鱼 */
   private tip() {
     const s = this.s, b = s.boat, f = s.fish!, l = s.line; l.tips++; l.heat = 0; b.stun = 1.15; b.spin = (b.lean > 0 ? -1 : 1) * TAU; this.jump(4.6); this.breath(0.06); this.emit({ k: 'over' }); this.hit(0.4, 0.2); f.flash = 0; if (!this.leap) this.rest();
@@ -563,7 +565,7 @@ export class Ride {
     } else if (s.phase === 'hook') w.hold = true;
     else if (s.phase === 'fight' && f) {
       w.hold = true; if (this.swing) return; if (f.flash > 0.12) { w.whip = true; w.hold = false; return; } if (f.phase === 'win' || b.stun > 0) return;
-      if (f.act === 'cut') w.steer = -f.side as -1 | 1; else if (f.act === 'run') w.steer = f.side as -1 | 1; else if (f.act === 'charge') { this.flee ||= Math.abs(b.lean) > 0.3 ? Math.sign(b.lean) : -f.side || 1; w.steer = this.flee as -1 | 1; } // 他往哪边躲都行：它一露苗头时他正推着哪边，就说哪边；说了就不改口
+      if (f.act === 'cut') w.steer = -f.side as -1 | 1; else if (f.act === 'run') w.steer = f.side as -1 | 1; else if (f.act === 'charge') { const o = this.seenAt(); this.flee ||= Math.abs(o) > 0.9 ? -Math.sign(o) : Math.abs(b.lean) > 0.3 ? Math.sign(b.lean) : -f.side || 1; w.steer = this.flee as -1 | 1; } // 躲，永远背着鱼躲：画面里它在左前方就往右。正对着船头时，他正推着哪边就说哪边。说了就不改口
     } else if (s.phase === 'dizzy') { w.whip = this.meter === 'top'; w.hold = !w.whip; }
     else if (s.phase === 'air' && s.air && !s.air.over && !s.air.steal?.sure) { const o = this.miss; this.parked = Math.abs(o) < s.air.r * (this.parked ? 0.92 : 0.66); w.steer = this.parked ? 0 : o > 0 ? 1 : -1; } // 站进圈里就别再指来指去，真冲出去了才指回来。躲不掉的那次不指路，免得照做了还被抢
   }
