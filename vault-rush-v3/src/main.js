@@ -3,6 +3,7 @@ import { FrameLog, nextFrame } from './core/performance.js';
 import { PACE } from './data/tune/quality.js';
 import { Engine, breathe } from './core/engine.js';
 import { primeFaces } from './art/characters.js';
+import { initMaterials } from './art/materials.js';
 import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
@@ -66,6 +67,7 @@ class Game {
     }
     try { hot?.snapshot?.(() => ({ save: JSON.stringify(this.state.d) })); this.state.hot = !!hot?.snapshot; } catch { /* 宿主不支持 */ }
     this.engine = new Engine(document.getElementById('gl'), { quality: Q.get('q') || prefs.quality, learned: prefs.tier, onlearn: (q) => setPref('tier', q) });
+    initMaterials(this.engine); // 要赶在第一个场景搭起来之前：以前进过一次银行才认画质档，低画质的机器在老街上一直跑着最贵的着色器和最细的人
     this.engine.shakeScale = prefs.shake; this.engine.renderer.debug.checkShaderErrors = debug; // 正式版不查着色器日志，省掉每次首用的同步等待
     this.input = new Input(document.getElementById('ui'));
     this.ui = new UI(document.getElementById('ui'), this.engine);
