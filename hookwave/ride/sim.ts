@@ -128,9 +128,10 @@ export class Ride {
   private cruise(dt: number, hold: boolean) {
     const s = this.s, b = s.boat, c = s.cast; if (!this.started) { this.started = true; this.course = b.yaw; }
     const q0 = this.aim, near = q0 && b.lean ? smooth(0.3, 0.1, Math.abs(wrapPi(toward(b.x, b.z, q0.x, q0.z) - this.course))) : 0; // 船头快对准鱼影时自己收住：推久一点也不会转过头，箭头就不用反过来
-    this.course = wrapPi(this.course - b.lean * 0.7 * (1 - 0.6 * near) * dt); if (Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(this.shy * 2, -0.9, 0.9) * dt); // 不碰方向时自己绕开岸
+    const free = s.calm > 0; this.course = wrapPi(this.course - b.lean * (free ? 0.26 : 0.7) * (1 - 0.6 * near) * dt); // 静海里随便推着玩：船横着滑过去压浪尖，画面几乎不跟着转，不然左一下右一下会晕
+    if (Math.abs(b.lean) < 0.5) this.course = wrapPi(this.course + clamp(this.shy * 2, -0.9, 0.9) * dt); // 不碰方向时自己绕开岸
     b.surge = damp(b.surge, 0, 2.5, dt); s.line.heat = Math.max(0, s.line.heat - dt); s.line.tension = damp(s.line.tension, 0, 6, dt);
-    this.drive(dt, this.course, 0.3, G.cruise, 2.6); { this.turnV = damp(this.turnV, clamp(wrapPi(this.course - s.ref) * 1.8, -0.7, 0.7), 5, dt); s.ref = wrapPi(s.ref + this.turnV * dt); }
+    this.drive(dt, this.course, free ? 0.72 : 0.3, G.cruise, 2.6); { const top = free ? 0.3 : 0.7; this.turnV = damp(this.turnV, clamp(wrapPi(this.course - s.ref) * (free ? 1 : 1.8), -top, top), 5, dt); s.ref = wrapPi(s.ref + this.turnV * dt); }
     this.school(dt);
     if (s.phase === 'cruise' && s.calm > 0) { c.k = 0; c.lock = -1; if (this.lull(dt)) return; }
     // 按着不放也算甩，照顾一直按着的人；刚静过海就要等到了鱼影跟前才算，免得歇着歇着自己甩出去
