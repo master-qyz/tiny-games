@@ -39,7 +39,8 @@ const gold = (c) => c && c.kind !== 'bank';
 function takeCell(S, d, c, kit) {
   const G = guess(d, c, kit), k = G.mid ? [G.lo / G.mid, G.hi / G.mid] : [1, 1], memo = (S.takeSeen ||= {}), from = Math.min(G.mid, memo[c.id] ?? G.was), up = tidy(G.mid - from), rise = up >= G.mid * .03, num = h('b.num'), plus = h('em.tix-up.num', { hidden: true }, `+${money(up)}`), gear = tidy(G.gear); memo[c.id] = G.mid;
   const put = (v) => { const t = `${money(tidy(v * k[0]))} – ${money(tidy(v * k[1])).slice(1)}`; num.textContent = t; num.classList.toggle('long', t.length > 12); }; let t = 0; put(rise ? from : G.mid);
-  const el = h('div.tc.main', h('span', L('预计收益', 'Expected take')), h('div.tix-n', num, plus), gear > 0 ? h('small.tix-g', L(`装备让你多拿约 ${money(gear)}`, `Your gear adds about ${money(gear)}`)) : null);
+  const big = c.kind === 'big'; // 大活的零件归老街，金额还是按平常能搬回多少货估的。
+  const el = h('div.tc.main', h('span', big ? L('按平常搬货估算', 'Usual haul estimate') : L('预计收益', 'Expected take')), h('div.tix-n', num, plus), big ? h('small.tix-g', L('金猫零件不卖，搬货才挣钱', 'Keep cat parts. Sell the loot')) : gear > 0 ? h('small.tix-g', L(`装备让你多拿约 ${money(gear)}`, `Your gear adds about ${money(gear)}`)) : null);
   return { el, update: rise ? (dt) => { if (t > 1.5) return; const was = t; t += dt; put(from + (G.mid - from) * easeOutCubic(clamp((t - .45) / .9, 0, 1))); if (was < 1.3 && t >= 1.3) { plus.hidden = false; kick(plus, 'pop'); S.audio.play('stepdone', { vol: .6 }); } } : null };
 }
 

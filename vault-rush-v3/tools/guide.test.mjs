@@ -24,8 +24,18 @@ test('兜里的钱够修店：买两件、学技能、修店，再出发', () =>
   const d = back(1, 60000); begin(d); const l = walk(d); assert.deepEqual(l.slice(0, 3), ['buy', 'two', 'skill'], l.join()); assert.ok(l.includes('shop')); assert.equal(l.at(-1), 'go');
   d.stat.runs = 2; d.seen['guide:go'] = 1; if (points(d)) assert.equal(lesson(d)?.id, 'skill');
 });
+test('第一点技能让预计收入涨了：先用完第二点，再带去买手套', () => {
+  const d = back(1, 8065, 83); d.stat.pay = [[1, 'corner', 1, 14565, 86, .38]]; begin(d); assert.ok(buy(d, 'gear:backpack').ok);
+  assert.equal(lesson(d).id, 'skill'); assert.ok(buy(d, 'tal:power').ok); assert.equal(points(d), 1); assert.equal(todo(d).id, 'skill'); assert.equal(lesson(d).id, 'skill');
+  assert.ok(buy(d, 'tal:power').ok); assert.equal(lesson(d).id, 'two'); assert.equal(lesson(d).key, todo(d).go.key);
+});
 test('第二单、第三单各补一样；教过的不再教', () => {
   const d = back(1, 8006); begin(d); walk(d); d.seen['guide:go'] = 1; d.stat.runs = 2; d.cash = 13000; d.xp = 200; const two = walk(d); assert.equal(two.length, 1, two.join()); assert.equal(two[0], 'kit'); d.stat.runs = 3; assert.ok(!walk(d).includes('kit')); d.stat.runs = 4; d.cash = 1e6; const four = walk(d); assert.ok(!four.includes('buy') && !four.includes('go'), four.join());
+});
+test('第二单就够修茶馆：先认出身上的道具，修店仍是下一步，没修就下次再教', () => {
+  const d = back(1, 8006); begin(d); walk(d); d.stat.runs = 2; d.cash = 23000; d.kit.sets[0].items = ['mitts', 'score'];
+  assert.ok(canBuy(d, 'shop:tea').ok); assert.deepEqual(walk(d), ['kit']); assert.equal(todo(d).go.key, 'shop:tea'); assert.deepEqual(d.kit.sets[0].items, ['mitts', 'score']);
+  d.stat.runs++; assert.deepEqual(walk(d), ['shop']); assert.equal(d.street.build[0].id, 'tea');
 });
 test('什么也买不起、没有技能点：直接指出发，不会卡住', () => { const d = back(1, 0, 0); begin(d); assert.equal(lesson(d)?.id, 'go'); });
 test('自己先买了，那一步就不演', () => { const d = back(1, 8006); assert.ok(buy(d, 'gear:backpack')); begin(d); assert.notEqual(lesson(d)?.id, 'buy'); });
