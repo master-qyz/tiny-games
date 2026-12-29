@@ -1,0 +1,647 @@
+diff --git a/hookwave/sea/fishes.ts b/hookwave/sea/fishes.ts
+index f8eb2b8..d2c71a3 100644
+--- a/hookwave/sea/fishes.ts
++++ b/hookwave/sea/fishes.ts
+@@ -37,7 +37,7 @@ interface Doll {
+ }
+ /** 潜水艇被从船底往上拽，拽上来几成 */
+ const hoist = (s: SeaState) => (s.tug.mode === 'take' ? clamp((s.tug.k - 0.6) / 0.4) : 0);
+-const ID = new THREE.Quaternion(), TA = new THREE.Vector3(), TQ = new THREE.Quaternion(), TR = new THREE.Quaternion(), V = new THREE.Vector3(), AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), R = row();
++const ID = new THREE.Quaternion(), TA = new THREE.Vector3(), TB = new THREE.Vector3(), TQ = new THREE.Quaternion(), TR = new THREE.Quaternion(), V = new THREE.Vector3(), AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), R = row();
+ 
+ export class FishesView {
+   /** 绳子尾巴该连到哪儿（世界坐标）：鱼嘴、饵的嘴、小船上那只手 */ readonly tail = new THREE.Vector3();
+@@ -286,7 +286,7 @@ export class FishesView {
+   private skiffHand(s: SeaState, out: THREE.Vector3) { if (this.mate && this.mate.lengthSq() > 1) return out.copy(this.mate); const k = s.skiff, a = 0.7; return out.set(k.x + Math.sin(k.yaw) * a, this.st.seaAt(k.x, k.z) + 1.3, k.z + Math.cos(k.yaw) * a); }
+   /** 绳尾连在哪儿。换了东西就从原处顺过去，绳子不会一下甩到别处 */
+   private end(s: SeaState) {
+-    const r = s.rope, key = r.tail === 'fish' && s.hooked ? 'f' + s.hooked.id : r.tail; if (key === 'none') { this.tailKey = key; this.slip.set(0, 0, 0); return; } if (key[0] === 'f' && s.hooked) { const d = this.cast(s.hooked), b = d.body; V.copy(d.mouth); if (d.under > 0.01) V.lerp(TA.set(b.x, Math.max(b.y, this.st.seaAt(b.x, b.z) - 1.3), b.z), smooth(0, 1, d.under)); } // 潜在水下时头朝哪儿都有，绳子只认身子正上方那一点，不跟着嘴甩
++    const r = s.rope, key = r.tail === 'fish' && s.hooked ? 'f' + s.hooked.id : r.tail; if (key === 'none') { this.tailKey = key; this.slip.set(0, 0, 0); return; } if (key[0] === 'f' && s.hooked) { const d = this.cast(s.hooked), b = d.body, L = d.m.L, tip = this.st.tip; TB.crossVectors(d.dir, TA.set(0, 1, 0)); if (TB.lengthSq() < 0.05) TB.set(this.st.engine.camera.matrixWorld.elements[0]!, 0, this.st.engine.camera.matrixWorld.elements[2]!); TB.normalize(); const e = clamp(((tip.x - b.x) * TB.x + (tip.z - b.z) * TB.z) / 2.5, -1, 1); V.copy(d.nose).addScaledVector(d.dir, -0.055 * L).lerp(d.mouth, 0.2).addScaledVector(TB, 0.03 * L * e); if (s.hooked.mood === 'hooked') V.y = Math.max(V.y, this.st.seaAt(V.x, V.z) + 0.04); /* 钩在嘴角、朝着竿这一侧，不压在眼睛和脸上 */ if (d.under > 0.01) V.lerp(TA.set(b.x, Math.max(b.y, this.st.seaAt(b.x, b.z) - 1.3), b.z), smooth(0, 1, d.under)); } // 潜在水下时头朝哪儿都有，绳子只认身子正上方那一点，不跟着嘴甩
+      else if (key === 'skiff') this.skiffHand(s, V); else V.copy(this.bait.mouth);
+     if (key !== this.tailKey) { if (this.tailKey === 'none') this.slip.set(0, 0, 0); else this.slip.copy(this.tailWas).addScaledVector(this.tailV, this.dw).sub(V); this.tailKey = key; } this.slip.multiplyScalar(Math.exp((key === 'skiff' ? -8 : -16) * this.dr)); this.tail.copy(V).add(this.slip); if (this.dw > 1e-5) this.tailV.copy(this.tail).sub(this.tailWas).divideScalar(this.dw).clampLength(0, 45); this.tailWas.copy(this.tail);
+   }
+diff --git a/hookwave/sea/hud.css b/hookwave/sea/hud.css
+index aa6f650..3bec0b8 100644
+--- a/hookwave/sea/hud.css
++++ b/hookwave/sea/hud.css
+@@ -76,7 +76,7 @@
+ .mark.hook.land{--h:#fff}.mark.hook.land u,.mark.hook.rise u{display:block}.mark.hook.belly{--h:var(--gold);--c:#7a4b00}.mark.hook.belly i{animation:reap .3s infinite alternate}.mark.hook.charge,.mark.hook.rise{--h:var(--red);--c:#5c0a1c}.mark.hook.charge i{animation:rush .16s infinite alternate}.mark.hook.rise u{border-color:var(--red)}
+ @keyframes reap{to{background:var(--gold);box-shadow:0 0 0 4px #fff,0 0 0 14px rgba(255,210,63,.6)}}@keyframes rush{to{box-shadow:0 0 0 5px var(--red),0 0 0 15px rgba(255,77,94,.45)}}
+ /* 船长的话 */
+-#say{position:absolute;left:0;top:0;width:max-content;max-width:min(76vw,420px);opacity:0;transition:opacity .16s}#say.on{opacity:1}#say.out{opacity:0}
++#say{position:absolute;left:0;top:0;width:max-content;max-width:min(76vw,420px);opacity:0;transition:opacity .16s}#say.on{opacity:1}#say.on.dim{opacity:.2;transition-duration:.05s}#say.out{opacity:0}
+ #say b{display:block;position:relative;z-index:1;padding:.42em .8em .5em;font-size:clamp(20px,3.3vmin,27px);line-height:1.25;text-align:center;white-space:pre;color:var(--ink);background:#fff;border-radius:.8em;box-shadow:0 0 0 3px var(--ink)}
+ #say i{position:absolute;left:50%;top:50%;width:0;height:0}#say i:before,#say i:after{content:"";position:absolute;border:solid transparent}#say i:before{left:-2px;top:-13px;border-width:13px 0 13px 22px;border-left-color:var(--ink)}#say i:after{left:-6px;top:-9px;z-index:2;border-width:9px 0 9px 20px;border-left-color:#fff}
+ #say.on b{animation:say .24s cubic-bezier(.2,1.6,.4,1)}#say.now b{background:var(--gold)}#say.now i:after{border-left-color:var(--gold)}#say.skiff b{background:var(--pink);color:#fff}#say.skiff i:after{border-left-color:var(--pink)}@keyframes say{0%{transform:scale(.55)}}
+diff --git a/hookwave/sea/hud.ts b/hookwave/sea/hud.ts
+index fd145b7..7c0d8d6 100644
+--- a/hookwave/sea/hud.ts
++++ b/hookwave/sea/hud.ts
+@@ -66,7 +66,7 @@ interface Tag { e: HTMLElement; dot: HTMLElement; word: HTMLElement; /** 盯着
+ export class Hud {
+   onStart: (() => void) | null = null; onSteady: ((v: boolean) => void) | null = null; onMute: ((v: boolean) => void) | null = null; onReset: (() => void) | null = null;
+   /** 这三样由主程序接上：换画质、调音量、现在跑成什么样 */ onLook: ((v: Look) => void) | null = null; onVolume: ((music: number, fx: number) => void) | null = null; stat: (() => Stat) | null = null; private looks: HTMLButtonElement[] = []; private vol: HTMLInputElement[] = []; private read!: HTMLElement; private readT = 0; private tugAs = 'none'; private tugT = 0; private face = '';
+-  readonly guide: Guide; private on = false; private r: HTMLElement; private start: HTMLElement; private box: HTMLElement; private num: Record<Kind, HTMLElement>; private base: HTMLElement; private stick: HTMLElement; private knob: HTMLElement; private keys: HTMLElement; private key: HTMLElement; private wheel: HTMLElement; private pull: SVGElement; private line: SVGElement; private cap: HTMLElement; private say: HTMLElement; private words: HTMLElement; private card: HTMLElement; private tag: HTMLElement; private pop: HTMLElement; private fly: HTMLElement[] = []; private menu!: HTMLElement; private skill!: HTMLElement; private sw: Record<string, HTMLElement> = {}; private ver!: HTMLElement; private sure!: HTMLElement;
++  /** 竿上几个点（世界坐标） */ rod: readonly { x: number; y: number; z: number }[] = []; readonly guide: Guide; private on = false; private r: HTMLElement; private start: HTMLElement; private box: HTMLElement; private num: Record<Kind, HTMLElement>; private base: HTMLElement; private stick: HTMLElement; private knob: HTMLElement; private keys: HTMLElement; private key: HTMLElement; private wheel: HTMLElement; private pull: SVGElement; private line: SVGElement; private cap: HTMLElement; private say: HTMLElement; private words: HTMLElement; private card: HTMLElement; private tag: HTMLElement; private pop: HTMLElement; private fly: HTMLElement[] = []; private menu!: HTMLElement; private skill!: HTMLElement; private sw: Record<string, HTMLElement> = {}; private ver!: HTMLElement; private sure!: HTMLElement;
+   private W = 1; private H = 1; private safe = { t: 0, r: 0, b: 0, l: 0 }; private zones: Box[] = []; private rest: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }; private rank = new Map<number, number>(); private cls = new Map<Element, string>(); private sty = new Map<Element, string>(); private px = 0; private py = 0; private cam!: PerspectiveCamera; private sea: (x: number, z: number) => number = () => 0; private bx = 0; private by = 0;
+   private marks = {} as Record<Mark, Tag>; private pick = 9; private alive: number[] = []; private shown: Record<Kind, number> = { sardine: -1, mahi: -1, mako: -1 }; private stepT = 0; private boxT = 0; private time = 0; private spin = 0; private turnTo = 0; private len = 0; private taut = -1; private roll = -1; private fray = -1; private steerT = 0; private flyN = 0; private known = -1;
+   private cardT = 0; private queue: { small: string; b: string; i: string; c: string }[] = []; private tagT = 0; private popT = 9; private popS = 1; private sayX = 0; private sayY = -1; private sayTo = 0; private sayFor: unknown = null; private sayW = 0; private sayH = 0; private obs: { x: number; y: number; r: number }[] = []; private popN = 0; private hx = 0; private hy = 0; private band: HTMLElement; private bandT = 0; private ring: HTMLElement; private disc: HTMLElement; private cue: Cue | '' = ''; private landMax = 1; private drawn = ''; private dex!: HTMLElement; private glow = false;
+@@ -232,10 +232,10 @@ export class Hud {
+   private bubble(s: SeaState, rdt: number, sea: (x: number, z: number) => number) {
+     const n = this.guide.now, e = this.say; if (!n) { if (this.sayFor) { this.sayFor = null; this.set(e, ''); } return; }
+     const b = s.boat, k = s.skiff, sk = n.skiff; if (sk) { if (!this.to(k.x, sea(k.x, k.z) + 2.6, k.z)) { this.px = this.W / 2; this.py = this.H; } const m = this.marks.skiff; if (this.px < 0 || this.px > this.W || this.py < 0 || this.py > this.H) { this.px = m.op > 0.3 ? m.x : clamp(this.px, 30, this.W - 30); this.py = m.op > 0.3 ? m.y - 18 : clamp(this.py, 80, this.H - 30); } } /* 人在画面外，就从边上那个圆标里喊 */ else this.to(b.x, Math.max(b.y, sea(b.x, b.z)) + 2.6, b.z); const hx = this.px, hy = this.py; const fresh = this.sayFor !== n; if (!fresh && Math.hypot(hx - this.hx, hy - this.hy) > 24) { this.sayX += this.hx - hx; this.sayY += this.hy - hy; } /* 换了个地方喊话：气泡留在原处慢慢挪过去 */ this.hx = hx; this.hy = hy; if (fresh) { this.sayFor = n; this.words.textContent = n.text; this.cls.delete(e); e.className = ''; this.sayW = e.offsetWidth; this.sayH = e.offsetHeight; }
+-    const w = this.sayW / 2, h = this.sayH / 2, W = this.W, H = this.H, S = this.safe, up = s.held && !sk ? 74 : 20, rain = !sk && (this.popT < 1.5 || s.schools.some((c) => c.spread > 0 && c.ball > 0.3 && Math.hypot(c.cx - b.x, c.cz - b.z) < 8)), room = w + (rain ? 120 : 46); let best = 1e9, bx = 0, by = 0, pick = 0; const obs = this.obs; obs.length = 0; const add = (x: number, y: number, z: number, r: number) => { if (this.to(x, sea(x, z) + y, z)) obs.push({ x: this.px, y: this.py, r }); }; for (const f of s.fish) if (f === s.hooked || f.mood === 'keen' || f.mood === 'strike') add(f.x, Math.max(0, f.y), f.z, 60); if (s.rope.tail === 'bait') add(s.bait.x, 0, s.bait.z, 24); if (this.cardT > 0) obs.push({ x: W, y: this.H * 0.26, r: 200 }); /* 沙丁正往船里蹦、手指按着摇杆、落点圈，都别盖住 */ if (rain) obs.push({ x: hx, y: hy + 10, r: 105 }); const kk = this.input.stick, hf = s.hooked; if (kk) obs.push({ x: kk.x, y: kk.y, r: 70 }); if (hf && (hf.mood === 'leap' || hf.mood === 'flip' || hf.deed === 'rise')) add(hf.landX, 0, hf.landZ, 60); if (this.marks.hook.op > 0.2) obs.push({ x: this.marks.hook.x, y: this.marks.hook.y, r: 50 });
++    const w = this.sayW / 2, h = this.sayH / 2, W = this.W, H = this.H, S = this.safe, up = s.held && !sk ? 74 : 20, rain = !sk && (this.popT < 1.5 || s.schools.some((c) => c.spread > 0 && c.ball > 0.3 && Math.hypot(c.cx - b.x, c.cz - b.z) < 8)), room = w + (rain ? 120 : 46); let best = 1e9, bx = 0, by = 0, pick = 0; const obs = this.obs; obs.length = 0; const add = (x: number, y: number, z: number, r: number) => { if (this.to(x, sea(x, z) + y, z)) obs.push({ x: this.px, y: this.py, r }); }; for (const f of s.fish) if (f === s.hooked || f.mood === 'keen' || f.mood === 'strike') add(f.x, Math.max(0, f.y), f.z, 60); if (s.rope.tail === 'bait') add(s.bait.x, 0, s.bait.z, 24); for (const q of this.rod) if (this.to(q.x, q.y, q.z)) obs.push({ x: this.px, y: this.py, r: 34 }); /* 竿弯了几成是最要紧的，气泡让开它 */ if (this.cardT > 0) obs.push({ x: W, y: this.H * 0.26, r: 200 }); /* 沙丁正往船里蹦、手指按着摇杆、落点圈，都别盖住 */ if (rain) obs.push({ x: hx, y: hy + 10, r: 105 }); const kk = this.input.stick, hf = s.hooked; if (kk) obs.push({ x: kk.x, y: kk.y, r: 70 }); if (hf && (hf.mood === 'leap' || hf.mood === 'flip' || hf.deed === 'rise')) add(hf.landX, 0, hf.landZ, 60); if (this.marks.hook.op > 0.2) obs.push({ x: this.marks.hook.x, y: this.marks.hook.y, r: 50 });
+     const at: [number, number][] = [[0, -h - up], [-room, -h * 0.4 - 6], [room, -h * 0.4 - 6], [-room * 0.8, -h - up - 24], [room * 0.8, -h - up - 24]]; at.forEach(([ox, oy], i) => { const x = clamp(hx + ox, S.l + w + 10, W - S.r - w - 10), y = clamp(hy + oy, S.t + h + 62, H - S.b - h - 10); let c = i * 9 + (i === this.sayTo && !fresh ? -40 : 0) + Math.hypot(x - hx - ox, y - hy - oy) * 1.2 + (Math.abs(x - hx) < w + 14 && y + h > hy - 8 ? 160 : 0); for (const o of obs) { const g = Math.hypot(Math.max(0, Math.abs(x - o.x) - w), Math.max(0, Math.abs(y - o.y) - h)) - o.r; if (g < 0) c -= g * 2.4; } if (c < best) { best = c; bx = x; by = y; pick = i; } }); this.sayTo = pick;
+-    if (fresh) { this.sayX = bx - hx; this.sayY = by - hy; } this.sayX = slide(this.sayX, bx - hx, 7, rdt); this.sayY = slide(this.sayY, by - hy, 7, rdt); this.css(e, 'transform', `translate(${(hx + this.sayX - w).toFixed(1)}px,${(hy + this.sayY - h).toFixed(1)}px)`);
++    if (fresh) { this.sayX = bx - hx; this.sayY = by - hy; } const block = this.rod.some((q) => this.to(q.x, q.y, q.z) && Math.abs(this.px - hx - this.sayX) < w + 8 && Math.abs(this.py - hy - this.sayY) < h + 8), go = block ? 18 : 7; /* 竿扫进气泡里了：立刻变淡、快快让开 */ this.sayX = slide(this.sayX, bx - hx, go, rdt); this.sayY = slide(this.sayY, by - hy, go, rdt); this.css(e, 'transform', `translate(${(hx + this.sayX - w).toFixed(1)}px,${(hy + this.sayY - h).toFixed(1)}px)`);
+     // 小尾巴指着他的头
+-    const tail = e.lastElementChild as HTMLElement, a = Math.atan2(-this.sayY, -this.sayX), kx = Math.abs(this.sayX) / w, ky = Math.abs(this.sayY) / h, side = kx > ky, tx = side ? -Math.sign(this.sayX) * w : clamp(-this.sayX, -w + 20, w - 20), ty = side ? clamp(-this.sayY, -h + 14, h - 14) : -Math.sign(this.sayY) * h; this.css(tail, 'transform', `translate(${tx.toFixed(0)}px,${ty.toFixed(0)}px) rotate(${((a * 180) / Math.PI).toFixed(0)}deg)`); this.set(e, `on${sk ? ' skiff' : ''}${n.p >= 3 ? ' now' : ''}${n.t > n.life - 0.18 ? ' out' : ''}`);
++    const tail = e.lastElementChild as HTMLElement, a = Math.atan2(-this.sayY, -this.sayX), kx = Math.abs(this.sayX) / w, ky = Math.abs(this.sayY) / h, side = kx > ky, tx = side ? -Math.sign(this.sayX) * w : clamp(-this.sayX, -w + 20, w - 20), ty = side ? clamp(-this.sayY, -h + 14, h - 14) : -Math.sign(this.sayY) * h; this.css(tail, 'transform', `translate(${tx.toFixed(0)}px,${ty.toFixed(0)}px) rotate(${((a * 180) / Math.PI).toFixed(0)}deg)`); this.set(e, `on${block ? ' dim' : ''}${sk ? ' skiff' : ''}${n.p >= 3 ? ' now' : ''}${n.t > n.life - 0.18 ? ' out' : ''}`);
+   }
+ }
+diff --git a/hookwave/sea/hull-chain.ts b/hookwave/sea/hull-chain.ts
+new file mode 100644
+index 0000000..95182cd
+--- /dev/null
++++ b/hookwave/sea/hull-chain.ts
+@@ -0,0 +1,82 @@
++// 松下来的那段线怎么垂、怎么漂：一串有分量的点，总长只认规则里真实放出去的那么多，这里一寸也不许添。
++// 多出来一米就真弯出一米：先从竿尖垂到水面，垂不完的搭在水上，跟着水慢慢漂开；一点不剩，它自己就成了直线。
++import { clamp, lerp } from '../src/core/math';
++
++export const NC = 27;
++/** 往下坠多快、空气与水各拖住多少、每步校几遍、对折的地方有多硬 */
++const GRAV = 8.5, AIR = 2.4, WATER = 7, ROUNDS = 12, STIFF = 0.1, PUSH = 0.02;
++/** 船壳（船身坐标，船头朝 -z）：一串圆套住整条船，各为离船心多远、多粗。船帮多高；船推开的水把线往外送多快 */
++const HULL = [[-2.05, 0.42], [-1.45, 0.66], [-0.75, 0.84], [0, 0.92], [0.8, 0.94], [1.6, 0.9], [2.1, 0.78]] as const, RAIL = 0.66, SHOVE = 3.2;
++/** 隔一个点的两点至少离多远（几截长）：真线打不出死弯，对折要占一小圈地方 */
++const OPEN = 1.62;
++/** 船身坐标里这一点（往外放宽 m 米）是不是还在船壳里 */
++export const afoul = (x: number, z: number, m: number) => HULL.some((c) => Math.hypot(x, z - c[0]) < c[1] + m);
++export interface Post { x: number; z: number; r: number }
++/** 船在哪、朝哪、甲板基准多高；on 为假（翻在天上时）就不挡 */
++export interface Hull { on: boolean; x: number; y: number; z: number; c: number; s: number }
++
++export class Chain {
++  readonly p = new Float32Array(NC * 3); /** 搭在水上几成 */ readonly wet = new Float32Array(NC);
++  private v = new Float32Array(NC * 3); private q = new Float32Array(NC * 3); private was = new Float32Array(NC * 3); private rest = new Float32Array(NC); private sum = new Float32Array(NC); private pa = new Int16Array(NC); private pb = new Int16Array(NC); private d2 = new Float32Array(NC * 3); private pins: Uint8Array = new Uint8Array(NC);
++  /** 抖它一下：从竿尖那头甩出去的一道波，v 约等于甩多高（米） */
++  kick(v: number, nx: number, nz: number) { for (let i = 1; i < NC - 1; i++) { const g = i / (NC - 1), a = v * Math.sin(Math.PI * Math.sqrt(g)), c = Math.sin(g * 14) * a * 3, o = i * 3; this.v[o]! += nx * c; this.v[o + 2]! += nz * c; this.v[o + 1]! += a * 4.5; } }
++  /** 船壳挡线。从上头落下来的搭在船帮上；在船帮以下的往外推，两点之间横穿船身的也推开 */
++  private board(H: Hull) {
++    const { p, q, pins: pin } = this, N = NC - 1, hit = (x: number, y: number, z: number): number => { if (y > RAIL) return -1; let best = -1, m = 0; for (let j = 0; j < HULL.length; j++) { const c = HULL[j]!, d = c[1] - Math.hypot(x, z - c[0]); if (d > m) { m = d; best = j; } } return best; };
++    for (let i = 1; i < N; i++) {
++      if (pin[i]) continue; const o = i * 3, dx = p[o]! - H.x, dz = p[o + 2]! - H.z, x = H.c * dx - H.s * dz, z = H.s * dx + H.c * dz, y = p[o + 1]! - H.y, j = hit(x, y, z); if (j < 0) continue;
++      if (q[o + 1]! - H.y > RAIL - 0.12 && y > RAIL - 0.5) { p[o + 1] = H.y + RAIL; continue; }
++      this.out(H, o, x, z, HULL[j]!, 1);
++    }
++    for (let i = 0; i < N; i++) { // 两点都在外头，中间那截却横穿过去：两头一起推，挨着船头就从船头绕，挨着船尾就从船尾绕
++      const o = i * 3, dx = (p[o]! + p[o + 3]!) / 2 - H.x, dz = (p[o + 2]! + p[o + 5]!) / 2 - H.z, x = H.c * dx - H.s * dz, z = H.s * dx + H.c * dz, y = (p[o + 1]! + p[o + 4]!) / 2 - H.y, j = hit(x, y, z); if (j < 0) continue;
++      if (i > 0 && !pin[i]) this.out(H, o, x, z, HULL[j]!, 0.6); if (i + 1 < N && !pin[i + 1]) this.out(H, o + 3, x, z, HULL[j]!, 0.6);
++    }
++  }
++  /** 把第 o 个点挪出圆外：(x, z) 是穿进去的那个位置，往离得近的那一头偏一点 */
++  private out(H: Hull, o: number, x: number, z: number, c: readonly [number, number], k: number) { const p = this.p; let nx = x, nz = z - c[0] + 0.35 * Math.sign(z) * Math.min(1, Math.abs(z)); const l = Math.hypot(nx, nz) || 1, d = (c[1] - Math.hypot(x, z - c[0])) * k; nx = (nx / l) * d; nz = (nz / l) * d; p[o]! += H.c * nx + H.s * nz; p[o + 2]! += -H.s * nx + H.c * nz; }
++  /**
++   * B 每个点在「绷直」时该在哪；pin 为 1 的点贴着柱子走，不归这里管；lo 每个点最低能到哪（水面）；
++   * k 真实长度 ÷ 绷直长度；posts 附近的石柱；wx wz 风往哪边吹（米每秒方），松着的线在空中就往那边鼓。fresh 从头摆起；
++   * taut 0..1 绷着几成：绷着就把每个点压回直线上，横着的速度也一起收掉，两三帧之内笔直；hull 船壳，松线搭在船帮上、不许穿过船身
++   */
++  step(dt: number, t: number, B: Float32Array, pin: Uint8Array, lo: Float32Array, k: number, posts: readonly Post[], wx: number, wz: number, fresh: boolean, taut: number, hull: Hull) {
++    const { p, v, q, was, rest, sum, pa, pb, wet, d2 } = this, N = NC - 1; this.pins = pin; if (fresh) { p.set(B); v.fill(0); was.set(B); wet.fill(0); }
++    // 两头一动，整条先跟着挪过去：在空中的全跟，搭在水上的只跟六成，剩下的让水拖住
++    for (let i = 0; i < NC; i++) { const o = i * 3, a = pin[i] || i === 0 || i === N ? 1 : 1 - 0.4 * wet[i]! * (1 - taut); for (let c = 0; c < 3; c++) { p[o + c]! += (B[o + c]! - was[o + c]!) * a; was[o + c] = B[o + c]!; } }
++    sum[0] = 0; let last = 0; for (let i = 0; i < N; i++) { const o = i * 3, l = Math.hypot(B[o + 3]! - B[o]!, B[o + 4]! - B[o + 1]!, B[o + 5]! - B[o + 2]!); rest[i] = pin[i] && pin[i + 1] ? l : l * k; sum[i + 1] = sum[i]! + rest[i]!; } for (let i = 0; i < NC; i++) { if (pin[i] || i === 0 || i === N) last = i; pa[i] = last; } last = N; for (let i = N; i >= 0; i--) { if (pin[i] || i === N || i === 0) last = i; pb[i] = last; }
++    const n = clamp(Math.ceil(dt * 100), 1, 6), h = dt / n; if (h <= 0) return;
++    for (let s = 0; s < n; s++) {
++      q.set(p); for (let i = 1; i < N; i++) {
++        const o = i * 3; if (pin[i]) { for (let c = 0; c < 3; c++) { p[o + c]! += (B[o + c]! - p[o + c]!) * (1 - Math.exp(-40 * h)); q[o + c] = p[o + c]!; v[o + c] = 0; } continue; }
++        const w = wet[i]!, x = p[o]!, z = p[o + 2]!, d = Math.exp(-(AIR + WATER * w) * h), f = (0.5 + 1.3 * w) * h * (1 - taut), g = (1 - w) * h * (1 - taut); // 水面上有自己的小水流：一片一片各漂各的，线就慢慢漂出大弯，不是一缕死直的
++        v[o] = v[o]! * d + g * wx + f * Math.sin(0.95 * z + 0.33 * t + 1.1 * Math.sin(0.4 * x)); v[o + 2] = v[o + 2]! * d + g * wz + f * Math.cos(0.9 * x - 0.27 * t + 1.3 * Math.sin(0.45 * z)); v[o + 1] = v[o + 1]! * d - GRAV * (1 - 0.8 * w) * h; if (hull.on && w > 0.05) { const dx = x - hull.x, dz = z - hull.z, l = Math.hypot(dx, dz) || 1, e = clamp((3 - l) / 1.2) * w * (1 - taut) * SHOVE * h, ex = p[N * 3]! - hull.x, ez = p[N * 3 + 2]! - hull.z, q2 = Math.hypot(ex, ez) || 1; v[o]! += ((dx / l) * 0.6 + (ex / q2) * 0.6) * e; v[o + 2]! += ((dz / l) * 0.6 + (ez / q2) * 0.6) * e; } // 船边的水往外涌：多出来的线摊到鱼那一侧去，不堆在船底
++        for (let c = 0; c < 3; c++) p[o + c]! += v[o + c]! * h;
++      }
++      p[0] = B[0]!; p[1] = B[1]!; p[2] = B[2]!; p[N * 3] = B[N * 3]!; p[N * 3 + 1] = B[N * 3 + 1]!; p[N * 3 + 2] = B[N * 3 + 2]!;
++      for (let r = 0; r < ROUNDS; r++) {
++        for (let j = 0; j < N; j++) { // 段长：抻长了硬拽回来；挤短了几乎不管，线本来就推不动
++          const i = r & 1 ? N - 1 - j : j, a = i * 3, b = a + 3, x = p[b]! - p[a]!, y = p[b + 1]! - p[a + 1]!, z = p[b + 2]! - p[a + 2]!, l = Math.hypot(x, y, z) || 1e-6, wa = i === 0 || pin[i] ? 0 : 1, wb = i + 1 === N || pin[i + 1] ? 0 : 1; if (!(wa + wb)) continue; const e = ((l - rest[i]!) / l / (wa + wb)) * (l > rest[i]! ? 1 : PUSH);
++          p[a]! += x * e * wa; p[a + 1]! += y * e * wa; p[a + 2]! += z * e * wa; p[b]! -= x * e * wb; p[b + 1]! -= y * e * wb; p[b + 2]! -= z * e * wb;
++        }
++        for (let i = 1; i < N; i++) { // 离两头各不超过那一截线的长度：一点不多时，这一条就把它拉成直线
++          if (pin[i]) continue; const o = i * 3; for (let e = 0; e < 2; e++) { const j = e ? pb[i]! : pa[i]!, a = j * 3, x = p[o]! - p[a]!, y = p[o + 1]! - p[a + 1]!, z = p[o + 2]! - p[a + 2]!, l = Math.hypot(x, y, z), m = Math.abs(sum[i]! - sum[j]!); if (l > m) { const g = m / l; p[o] = p[a]! + x * g; p[o + 1] = p[a + 1]! + y * g; p[o + 2] = p[a + 2]! + z * g; } }
++          for (const c of posts) { const x = p[o]! - c.x, z = p[o + 2]! - c.z, l = Math.hypot(x, z); if (l < c.r && l > 1e-3) { p[o] = c.x + (x / l) * c.r; p[o + 2] = c.z + (z / l) * c.r; } }
++          if (p[o + 1]! < lo[i]!) p[o + 1] = lo[i]!;
++        }
++        if (r & 1) for (let i = 1; i < N; i++) { // 折得太狠就把两边撑开；完全对折时没有方向可撑，先往旁边掰一点
++          if (pin[i]) continue; const a = i * 3 - 3, o = i * 3, b = o + 3, m = OPEN * (rest[i - 1]! + rest[i]!) * 0.5; let x = p[b]! - p[a]!, y = p[b + 1]! - p[a + 1]!, z = p[b + 2]! - p[a + 2]!, l = Math.hypot(x, y, z); if (l >= m) continue; if (l < 0.15 * m) { x += p[o + 2]! - p[a + 2]!; z -= p[o]! - p[a]!; l = Math.hypot(x, y, z) || 1; } const e = ((m - l) / l) * 0.3;
++          if (i > 1 && !pin[i - 1]) { p[a]! -= x * e; p[a + 1]! -= y * e; p[a + 2]! -= z * e; } if (i + 1 < N && !pin[i + 1]) { p[b]! += x * e; p[b + 1]! += y * e; p[b + 2]! += z * e; }
++        }
++        if (hull.on && r % 3 === 2) this.board(hull);
++      }
++      for (let i = 1; i < N; i++) { // 不许打折起疙瘩：每一步只抹掉一点点，抹多了线会自己硬挺着不往下垂
++        if (pin[i]) continue; const o = i * 3; for (let c = 0; c < 3; c++) d2[o + c] = (p[o - 3 + c]! + p[o + 3 + c]!) / 2 - p[o + c]!; }
++      for (let i = 1; i < N; i++) { if (pin[i]) continue; const o = i * 3; for (let c = 0; c < 3; c++) { const e = d2[o + c]! - (d2[o - 3 + c]! + d2[o + 3 + c]!) / 2; p[o + c]! += e * STIFF; } }
++      if (taut > 0) { const e = 1 - Math.exp(-90 * taut * h); for (let i = 1; i < N; i++) { if (pin[i]) continue; const o = i * 3; for (let c = 0; c < 3; c++) { const d = (B[o + c]! - p[o + c]!) * e; p[o + c]! += d; q[o + c]! += d; q[o + c] = lerp(q[o + c]!, p[o + c]!, e); } } } // 绷上了：压直，压过去的那一截不算速度
++      if (hull.on) this.board(hull);
++      const g = 1 / h; for (let i = 1; i < N; i++) { if (pin[i]) continue; const o = i * 3; for (let c = 0; c < 3; c++) v[o + c] = clamp((p[o + c]! - q[o + c]!) * g, -30, 30); const on = p[o + 1]! < lo[i]! + 0.04 ? 1 : 0; wet[i]! += (on - wet[i]!) * (1 - Math.exp(-14 * h)); }
++      const m = 1 - Math.exp(-22 * h); for (let i = 1; i < N; i++) { if (pin[i]) continue; const o = i * 3; for (let c = 0; c < 3; c++) v[o + c]! += ((v[o - 3 + c]! + v[o + 3 + c]!) / 2 - v[o + c]!) * m; }
++    }
++  }
++}
+diff --git a/hookwave/sea/hull-rope.ts b/hookwave/sea/hull-rope.ts
+index f6db4df..f3b9791 100644
+--- a/hookwave/sea/hull-rope.ts
++++ b/hookwave/sea/hull-rope.ts
+@@ -1,142 +1,199 @@
+-// 一根绳画到底：从轮子贴着竿到竿尖，绕过每根柱子，一直到鱼嘴、饵或小船，一次绘制，粗细颜色一个样。
+-// 绕着哪几根柱子听规则的；切点按真正的竿尖与鱼嘴重算，所以两头总是接着的。换了走法（绕上、松开、换了尾巴）旧形状用一根弹簧绷过去，不跳。
++// 鱼线与鱼竿。竿是主角，画在最上头；线是一根细细的、半透明的尼龙线，从竿的一侧过导环，出了竿尖才归它自己。
++// 线有多弯，只看规则里真实多出来的那段长度（len - span）：多了就真垂下来搭在水上，不多就是直的。怎么垂、怎么漂在 hull-chain.ts。
++// 先后永远是：线先弹直，竿才弯下去；竿还没弹回来之前，多出来的线先被它收走。鱼钻到船底也一样，规则没给拉力就松松垂着。
++// 颜色不报信：平时永远是线的本色，只有真的又紧、又快断了，才从竿尖那头往外发热。
++// 绕着哪几根柱子听规则的；切点按真正的竿尖与鱼嘴重算，所以两头总是接着的。影子、线、竿一次画完。
+ import * as THREE from 'three';
+ import { clamp, damp, lerp, smooth, wrapPi } from '../src/core/math';
+ import type { Stage } from '../src/game/stage';
+ import type { FrameInfo } from '../src/render/engine';
+ import { GLSL_CRISP, LAYER, U } from '../src/render/shared';
+ import type { Rock, SeaState } from './api';
+-import { K } from './map';
++import { Chain, NC, afoul, type Hull, type Post } from './hull-chain';
++import { FIRST, GRIP, GUIDES, ROD_R } from './rod';
++
++/** 竿上、线上、线的影子、嘴角的钩各多少个点；线离石面多远；绕在柱子上离水多高；海面隔几个点查一次 */
++const NR = 40, NM = 144, NS = 36, NH = 9, NV = NS + NM + NR + NR + NH, SKIN = 0.24, HUG = 1.2, SEA = 14, PI = Math.PI, L0 = NS, T0 = L0 + NM, R0 = T0 + NR, H0 = R0 + NR;
++/** 竿从最弯弹回笔直，竿尖往回让出多少米：这么多松线先被它收走；规则里的拉力是抹平过的，线松了它还要三帧才落下来，这三帧抵多少米 */
++const TAKE = 1.5, LATE = 0.35;
++/** 松出多少米起算不吃劲；拉力到多大算真紧、快断到几成，两样都够才发热 */
++const LAX = [0.02, 0.3] as const, HOT_T = [0.4, 0.62] as const, HOT_F = [0.55, 0.95] as const;
+ 
+-/** 竿上、竿尖以外各多少个点；绳子离石面多远；绕在柱子上离水多高 */
+-const NR = 48, NM = 112, N = NR + NM, SKIN = 0.24, HUG = 1.2, NS = 14, PI = Math.PI;
+ const VS = /* glsl */ `
+-attribute vec4 aT; attribute vec4 aU; uniform vec3 uCam; uniform vec2 uRes; uniform float uTime, uTen, uFray, uPluck, uHug, uMad, uGold, uRun, uRunP; varying vec4 vX; varying vec4 vK;
++attribute vec4 aT; attribute vec4 aU; attribute vec2 aK; uniform vec3 uCam; uniform vec2 uRes; uniform float uTime, uCss, uTaut, uBurn, uPluck; varying vec4 vX; varying vec4 vK; varying vec3 vS; varying vec3 vF; varying vec3 vT; varying vec3 vP;
+ void main() {
+-  vec3 f = uCam - position; float D = length(f); f /= D; vec3 S = normalize(cross(normalize(aT.xyz), f) + vec3(0.0, 1e-5, 0.0)); vec4 c = projectionMatrix * viewMatrix * vec4(position, 1.0);
+-  float hi = min(uRes.x, uRes.y) / 800.0, px = 2.0 * max(c.w, 0.05) / (projectionMatrix[1][1] * uRes.y), u = max(aU.x, 0.0), rod = smoothstep(0.0, -0.12, aU.x), t = min(uTen, 1.0), hug = max(aU.z, 0.0), L = aU.y;
+-  float core = hi * clamp(30.0 / D, 0.85, 1.5) * (1.05 + 0.75 * max(t, 0.8 * uGold) + uMad * (0.75 - 1.15 * uFray) + (0.7 + 1.6 * uHug) * hug) * (1.0 - 0.4 * rod), halo = hi * (3.0 + 6.0 * t + uMad * (5.0 + 5.0 * uFray) + 3.0 * uGold + 9.0 * uHug * hug) * (1.0 - 0.5 * rod);
+-  core *= 1.0 + 0.6 * uGold * pow(0.5 + 0.5 * sin(L * 1.9 + uRunP), 5.0) * (1.0 - 0.7 * rod); // 往回收时一节一节鼓起来，往轮子上卷；硬拽着时越磨越细
+-  // 绷直那一下像拨了琴弦；快断的时候整根发抖
+-  float s1 = sin(3.14159 * u), d = hi * (uPluck * 10.0 * (s1 * sin(uTime * 47.0) + 0.4 * sin(6.28318 * u) * sin(uTime * 81.0)) + uMad * (0.7 + 2.6 * uFray * uFray) * min(s1 * 4.0, 1.0) * sin(L * 9.0 + uTime * 83.0) * (0.6 + 0.4 * sin(L * 2.3 - uTime * 47.0))) * (1.0 - hug) * (1.0 - rod);
+-  float w = core + halo + abs(d) + 1.0; vX = vec4(aT.w * w, d, core, halo); vK = vec4(aU.x, L, aU.z, rod); vec3 p = position + S * aT.w * w * px; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+-  vec4 n = projectionMatrix * viewMatrix * vec4(p + f * aU.w, 1.0); gl_Position.z = n.z / n.w * gl_Position.w; // 往镜头这边让一点再比深浅：贴着柱子、贴着水的地方才不会一截有一截无
++  vec3 f = uCam - position, T = normalize(aT.xyz); float D = length(f); f /= D; vec3 S = normalize(cross(T, f) + vec3(0.0, 1e-5, 0.0)); vec4 c = projectionMatrix * viewMatrix * vec4(position, 1.0);
++  float px = 2.0 * max(c.w, 0.05) / (projectionMatrix[1][1] * uRes.y), far = clamp(pow(29.0 / D, 0.7), 0.58, 1.12), k = aK.x, core = uCss * aK.y * far, w, d = 0.0;
++  if (k > 3.5) { core = uCss * aK.y; w = core + 1.0; } // 嘴角那只小钩：屏上永远这么粗
++  else if (k > 2.5) { core = max(aK.y / px, uCss * mix(1.35, 0.85, aU.x)); w = core + 1.0; } // 竿：照真粗细，太远了也不许细得看不见
++  else if (k > 1.5) w = uCss * 1.6 + 1.0; else if (k < 0.5) w = core * 2.0 + 1.0; else {
++    float s1 = sin(3.14159 * aU.x), L = aU.y, e = min(s1 * 6.0, 1.0); // 绷直了才有的细颤：一个波两米多，看着是线在颤，不是线上长了疙瘩；猛地绷上那一下像拨了弦
++    d = uCss * (e * (0.26 * uTaut + 0.12 * uBurn) * sin(L * 2.6 + uTime * 83.0) + uPluck * 1.5 * s1 * sin(uTime * 61.0)); w = core + 1.0;
++  }
++  vX = vec4(aT.w * w, core, k, px); vK = aU; vS = S; vF = f; vT = T; vP = position + S * (aT.w * w + d) * px; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
++  vec4 n = projectionMatrix * viewMatrix * vec4(vP + f * aU.w, 1.0); gl_Position.z = n.z / n.w * gl_Position.w; // 往镜头这边让一点再比深浅：贴着柱子、贴着水的地方才不会一截有一截无
+ }`;
+ const FS = /* glsl */ `
+ ${GLSL_CRISP}
+-uniform float uTime, uTen, uFray, uMad, uGold, uRun, uRunP, uHug, uAl, uDive; varying vec4 vX; varying vec4 vK;
++uniform vec3 uSunDir, uSunCol, uSkyAmb; uniform float uTime, uCss, uBurn, uAl, uDive, uLen, uSpan; varying vec4 vX; varying vec4 vK; varying vec3 vS; varying vec3 vF; varying vec3 vT; varying vec3 vP;
++const float FIRST = ${FIRST.toFixed(4)}, GRIP = ${GRIP.toFixed(4)}, G[7] = float[7](${GUIDES.map((g) => g.toFixed(4)).join(', ')});
++float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); } float ns(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+ void main() {
+-  float ax = abs(vX.x - vX.y), core = vX.z, L = vK.y, hug = max(vK.z, 0.0), wet = max(-vK.z, 0.0) /* 在水下多深 */, rod = vK.w, t = clamp(uTen, 0.0, 1.0), a = 1.0 - smoothstep(core - 0.7, core + 0.7, ax);
+-  // 松着是一根素白的细绳；吃上劲转成亮青，越紧越亮；该收又收着的时候是金的；它使劲时还硬拽着就是红的，快断了红里闪白
+-  float k1 = smoothstep(0.08, 0.36, t), k2 = smoothstep(0.62, 1.0, t), k3 = uMad; vec3 c = mix(vec3(0.86, 0.93, 0.98), vec3(0.03, 0.96, 0.78), k1); c = mix(c, vec3(1.0, 0.62, 0.05), k2); c = mix(c, vec3(1.0, 0.66, 0.06), uGold); c = mix(c, vec3(1.0, 0.03, 0.05) + vec3(0.0, 0.75, 0.6) * smoothstep(0.55, 1.0, uFray) * (0.5 + 0.5 * sin(uTime * 46.0 + L * 0.6)), k3); k1 = max(k1, max(uGold, uMad)); c = mix(c, vec3(1.0, 0.86, 0.45), hug * uHug * 0.8); c = mix(c, vec3(0.05, 0.62, 0.72), 0.75 * smoothstep(0.0, 1.6, wet));
+-  float pw = 0.95 + 0.85 * k1 + 0.9 * k2 + 0.8 * k3 + 0.3 * uGold + 0.35 * hug * k1 + 1.4 * uHug * hug, hot = exp(-pow(ax / max(core * 0.62, 0.4), 2.0)) * (0.25 + 0.6 * k1);
+-  hot *= 1.0 - 0.75 * uMad; float run = pow(0.5 + 0.5 * sin(L * mix(2.6, 1.9, uGold) + uRunP), 7.0) * min(abs(uRun), 1.8) * (1.0 - 0.6 * rod); // 收线时一节节亮光往船这边跑，放线时往外跑
+-  float zp = clamp((abs(uRun) - 1.0) * 1.25, 0.0, 1.0), rn = min(run, 1.0); c *= 1.0 - 0.5 * zp * (1.0 - rn); hot = mix(hot, rn, 0.8 * zp); // 哗哗放线时：一节暗一节亮，看得出在往外飞
+-  float h = exp(-max(ax - core, 0.0) / max(vX.w * 0.3, 0.6)) * smoothstep(vX.w + core, core, ax) * (0.05 + 0.3 * k1 + 0.16 * k2 + (0.25 + 0.3 * uFray) * k3 + 0.12 * uGold + 0.5 * uHug * hug), ink = (1.0 - smoothstep(core + 0.3, core + 2.2, ax)) * (1.0 - a) * 0.34;
+-  vec3 col = (mix(c, vec3(1.0), hot) * pw + vec3(1.0) * run * 0.9) * a + c * h * (0.8 + 0.5 * run + 1.6 * zp * rn) * (1.0 - a); float al = max(a, ink * (1.0 - rod * 0.7)), v = crispVis(gl_FragCoord.z, 0.12) * uAl * exp(-0.3 * wet) * (1.0 - uDive * smoothstep(0.62, 1.0, vK.x)); if (v < 0.01) discard;
+-  gl_FragColor = vec4(col * v, al * v); if (al + dot(col, vec3(1.0)) < 0.004) discard;
++  float x = vX.x, ax = abs(x), core = vX.y, k = vX.z, c0 = max(core, 0.5), cov = clamp(c0 + 0.5 - ax, 0.0, 1.0) * min(1.0, core * 2.0), a; vec3 col, E = uSkyAmb + uSunCol * 0.2;
++  if (k < 0.5) { a = 0.15 * vK.z * exp(-1.8 * ax * ax / (core * core)) * uAl; col = vec3(0.0, 0.012, 0.05); } // 影子：只有贴着水的那一小段才有，看得出线在哪儿碰上水
++  else if (k < 1.5) {
++    float L = vK.y, u = vK.x, r = x / c0 * clamp(vS.y * 5.0, -1.0, 1.0); // 一根透亮的细圆棍：上沿接着天光，下沿发暗。比海亮、比白浪暗，两边都认得出；线快竖直时两边慢慢匀掉，不会一下翻面
++    float up = smoothstep(-0.6, 0.6, r); col = mix(vec3(0.05, 0.11, 0.17), vec3(0.45, 0.59, 0.67), up) * E; a = cov * (mix(0.72, 0.54, up) + 0.16 * (ns(L * 0.55 + uTime * 0.15) - 0.4));
++    // 闪光：线正好转到朝着太阳才有；整根线同时最多两处，各一米来长，两头慢慢淡没，不比线粗
++    float th = dot(normalize(vT), normalize(uSunDir + vF)), sp = smoothstep(0.80, 0.985, 1.0 - th * th), g = 0.0; for (int i = 0; i < 2; i++) { float q = fract(uTime * 0.045 + 0.5 * float(i) + dot(vP, vec3(0.012, 0.03, 0.010))), d = (u - q) * uSpan / 0.62; g = max(g, exp(-d * d) * smoothstep(0.0, 0.12, q) * smoothstep(1.0, 0.88, q)); }
++    g *= sp; col = mix(col, uSunCol * vec3(0.31, 0.31, 0.30) + E * 0.22, 0.85 * g); a = mix(a, 0.8 * clamp(c0 * 0.8 + 0.45 - ax, 0.0, 1.0), g);
++    // 快断了：竿尖最烫，往鱼那头淡回本色。只换颜色，宽窄一丝不动
++    float hot = uBurn * pow(1.0 - smoothstep(0.0, 0.3 + 0.55 * uBurn, u), 1.3) * (0.9 + 0.1 * sin(L * 1.3 - uTime * 9.0)); col = mix(col, mix(vec3(1.25, 0.50, 0.10), vec3(1.75, 0.30, 0.03), smoothstep(0.35, 0.9, hot)), min(1.0, hot * 1.25)); a = mix(a, 0.84 * clamp(c0 * 0.7 + 0.38 - ax, 0.0, 1.0), min(1.0, hot * 1.25)); // 颜色一亮看着就粗，边上收窄一点，量出来才和平时一样宽
++    float wet = max(-vK.z, 0.0); col = mix(col, vec3(0.05, 0.3, 0.42) * E, 0.8 * smoothstep(0.0, 1.4, wet)); a *= uAl * exp(-0.35 * wet) * (1.0 - uDive * smoothstep(0.62, 1.0, u));
++  } else if (k < 2.5) { // 竿上那一丝：几乎看不见，只在导环那儿亮一小点
++    float t = clamp(0.35 * uCss + 0.5 - ax, 0.0, 1.0) * 0.28, o = 0.0; for (int i = 0; i < 7; i++) { float d = (vK.x - G[i]) * uLen / vX.w; o = max(o, 1.0 - smoothstep(0.75 * uCss, 0.75 * uCss + 1.0, length(vec2(d, x)))); } col = mix(vec3(0.4, 0.52, 0.6), vec3(0.75, 0.8, 0.85), o) * E; a = max(t * uAl, 0.8 * o);
++  } else if (k > 3.5) { a = cov * uAl * (1.0 - uDive) * vK.z; col = mix(vec3(0.16, 0.20, 0.26), vec3(0.95, 0.97, 1.0), smoothstep(-0.7, 0.5, x / c0)) * E; // 小钩：钢色，一边亮
++  } else {
++    float s = vK.x, r = clamp(x / c0, -1.0, 1.0); vec3 n = normalize(vS * r + vF * sqrt(max(1.0 - r * r, 0.0))); // 圆的竿身：真太阳照着，一边亮一边暗
++    vec3 al = mix(vec3(0.95, 0.20, 0.015), vec3(1.0, 0.62, 0.03), smoothstep(0.18, 0.72, s)); al = mix(al, vec3(1.0, 0.93, 0.55), smoothstep(0.86, 0.97, s)); al = mix(vec3(0.035, 0.06, 0.13), al, smoothstep(GRIP - 0.004, GRIP + 0.004, s)); float b = 0.0, wpx = uLen / vX.w; for (int i = 0; i < 7; i++) b = max(b, 1.0 - smoothstep(1.0 * uCss, 1.0 * uCss + 1.0, abs(s - G[i]) * wpx)); b = max(b, 1.0 - smoothstep(0.8 * uCss, 0.8 * uCss + 1.0, abs(s - GRIP) * wpx)); al = mix(al, vec3(0.93, 0.95, 0.92), b * 0.9);
++    float dif = clamp(dot(n, uSunDir) * 0.75 + 0.25, 0.0, 1.0), sp = pow(max(dot(n, normalize(uSunDir + vF)), 0.0), 26.0); col = al * (uSkyAmb * 0.75 + uSunCol * 0.36 * dif) + uSunCol * 0.22 * sp; a = cov * clamp((s - FIRST) * wpx - abs(r) * 1.2, 0.0, 1.0);
++  }
++  a *= crispVis(gl_FragCoord.z, k > 2.5 && k < 3.5 ? 0.2 : 0.12); if (a < 0.004) discard; gl_FragColor = vec4(col * a, a);
+ }`;
+ 
+ /** 画面上绕着的一根柱子：a 船那头切点的角度，arc 顺着 side 贴了多少弧度 */
+-interface Via { rock: Rock; side: number; arc: number; a: number; ax: number; az: number; bx: number; bz: number }
+-/** 一截绳：arc 为 0 是直的（中间垂下 sag），否则贴着柱子走 */
+-interface Piece { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; cx: number; cz: number; r: number; a: number; side: number; arc: number; sag: number; len: number; /** 有多顺着镜头往里去 */ deep: number }
++interface Via { rock: Rock; side: number; arc: number; a: number; /** 规则里的切点角度（画面上自己补的没有） */ a0: number; ax: number; az: number; bx: number; bz: number }
++/** 一截线：arc 为 0 是直的，否则贴着柱子走 */
++interface Piece { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; cx: number; cz: number; r: number; a: number; side: number; arc: number; len: number }
+ const tangent = (px: number, pz: number, c: Rock, side: number, dir: number) => { const dx = px - c.x, dz = pz - c.z, d = Math.hypot(dx, dz), R = c.r + SKIN; return Math.atan2(dz, dx) + dir * side * Math.acos(Math.min(1, R / Math.max(R, d))); };
++const V = new THREE.Vector3(), W = new THREE.Vector3();
+ 
+ export class RopeView {
+-  /** 竿尖出去绳子先奔哪儿：竿往那边弯 */ readonly lead = new THREE.Vector3(); /** 这一帧绳子在不在（断了、收了以后还要飞快地缩回竿尖） */ on = false;
+-  /** 每根柱子上贴得最实的那一点（世界坐标），n 为有几根：溅水珠用 */ readonly touch = Array.from({ length: 8 }, () => ({ x: 0, y: 0, z: 0, ox: 0, oz: 0 })); touched = 0;
+-  /** 鱼在船底下时绳子直直扎进水里：dive 0..1，entry 是入水那一点。reel 为轮子在哪，zip 0..1 线正哗哗往外跑 */ readonly entry = new THREE.Vector3(); readonly reel = new THREE.Vector3(); dive = 0; zip = 0; /** 硬拽着几成、正往回收几成；收线一泵一泵的，这会儿卷得多快（人那边报过来） */ mad = 0; gold = 0; stroke = 1;
+-  readonly mesh: THREE.Mesh; private g = new THREE.BufferGeometry(); private u = { ...(U as unknown as Record<string, THREE.IUniform>), uTen: { value: 0 }, uFray: { value: 0 }, uPluck: { value: 0 }, uMad: { value: 0 }, uGold: { value: 0 }, uRun: { value: 0 }, uRunP: { value: 0 }, uDive: { value: 0 }, uHug: { value: 0 }, uAl: { value: 1 } };
+-  private pos: Float32Array; private tan: Float32Array; private inf: Float32Array; private p = new Float32Array(N * 3); private hug = new Float32Array(N); private bias = new Float32Array(N); private uu = new Float32Array(N);
+-  /** 上一帧的样子、还没消掉的错位与它的速度（只管竿尖以外） */ private last = new Float32Array(NM * 3); private off = new Float32Array(NM * 3); private vel = new Float32Array(NM * 3); private sea = new Float32Array(NS);
+-  private via: Via[] = []; private pool: Via[] = []; private pieces: Piece[] = []; private np = 0; private sig = -1; private k = 0; private had = false; private ten = 0; private slack = 0; private run = 0; private len0 = 0; private span0 = 0; private sunk = new THREE.Vector3(); private wild = 0; /** 猛地一松：绳子甩起一道波，过了多久、多大 */ private lashT = 9; private lash = 0; /** 嘣地绷直了：这一会儿不许它垂 */ private tight = 0; /** 松松垂着的那几米（规则里没有，画出来叫人看见它没绷着） */ private droop = 0; /** 刚松开、线正哗地吐出去：还剩几秒，这一会儿按着也不画红 */ free = 0; private snapT = 9; private slow = 1; private lit = 0; private string: THREE.Object3D[] = []; private rod: THREE.Mesh | null = null; private tip0 = new THREE.Vector3(); private idx = new Map<Rock, number>(); /** 每根柱子上此刻勒在多高：刚搭上时照原来的高度，再滑到 HUG */ private high = new Map<Rock, { y: number; seen: number }>(); private n = 0; private dt = 0;
++  /** 竿尖出去线先奔哪儿：竿往那边弯 */ readonly lead = new THREE.Vector3(); /** 这一帧线在不在（断了、收了以后还要飞快地缩回竿尖） */ on = false;
++  /** 每根柱子上贴得最实的那一点（世界坐标），touched 为有几根：溅水珠用 */ readonly touch = Array.from({ length: 8 }, () => ({ x: 0, y: 0, z: 0, ox: 0, oz: 0 })); touched = 0;
++  /** 鱼在船底下时线直直扎进水里：dive 0..1，entry 是入水那一点。reel 为轮子在哪，zip 0..1 线正哗哗往外跑 */ readonly entry = new THREE.Vector3(); readonly reel = new THREE.Vector3(); dive = 0; zip = 0;
++  /** 该绷着几成（规则里还多不多出线）；画面上真拉直了几成；两样都够，真实拉力才算数：竿弯多少、线颤不颤都看 load */ tight = 0; straight = 1; load = 0; /** 竿此刻还弯着几成（hull.ts 每帧填）：它弹回来的时候先把松线收走 */ flex = 0; /** 船在天上翻着：船壳先不挡线 */ aloft = false; /** 快断了、烫了几成 */ burn = 0; /** 刚松开、线正哗地吐出去：还剩几秒 */ free = 0;
++  /** 竿身中段、梢段、竿尖（世界坐标）：气泡别盖住它们 */ readonly marks = Array.from({ length: 5 }, () => new THREE.Vector3());
++  readonly mesh: THREE.Mesh; private g = new THREE.BufferGeometry(); private u = { ...(U as unknown as Record<string, THREE.IUniform>), uCss: { value: 1.5 }, uTaut: { value: 0 }, uBurn: { value: 0 }, uPluck: { value: 0 }, uDive: { value: 0 }, uAl: { value: 1 }, uLen: { value: 6 }, uSpan: { value: 8 } };
++  private pos: Float32Array; private tan: Float32Array; private inf: Float32Array; private kin: Float32Array; private p = new Float32Array(NV * 3); /** 影子各点多浓 */ private c = new Float32Array(NS); /** 线：在水下多深（负）、比深浅时让多少 */ private hug = new Float32Array(NM); private bias = new Float32Array(NM);
++  private chain = new Chain(); private base = new Float32Array(NC * 3); private pin = new Uint8Array(NC); private lo = new Float32Array(NC); private posts: Post[] = []; private sea = new Float32Array(SEA); /** 上一帧的样子（只管竿尖以外） */ private last = new Float32Array(NM * 3);
++  private via: Via[] = []; private pool: Via[] = []; private pieces: Piece[] = []; private np = 0; private k = 0; private had = false; private extra = 0; private len0 = 0; private span0 = 0; private sunk = new THREE.Vector3(); /** 鱼在船底时线从哪儿入水 */ private brim = new THREE.Vector3(); private off = { on: false, x: 0, z: 0 }; private hull: Hull = { on: true, x: 0, y: 0, z: 0, c: 1, s: 0 }; /** 真绷着、真有劲的程度：把线压直用 */ private snug = 0; private wild = 0; private wx = 0; private wz = 0; private slow = 1; private snapT = 9; private tip0 = new THREE.Vector3(); /** 每根柱子上此刻勒在多高：刚搭上时照原来的高度，再滑到 HUG */ private high = new Map<Rock, { y: number; seen: number }>(); private n = 0; private dt = 0; private string: THREE.Object3D[] = [];
+   constructor(private st: Stage) {
+-    const at = (n: string, s: number) => { const a = new THREE.BufferAttribute(new Float32Array(N * 2 * s), s).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(n, a); return a.array as Float32Array; }, ix: number[] = []; this.pos = at('position', 3); this.tan = at('aT', 4); this.inf = at('aU', 4); for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.g.setIndex(ix);
++    const at = (n: string, s: number) => { const a = new THREE.BufferAttribute(new Float32Array(NV * 2 * s), s).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(n, a); return a.array as Float32Array; }, ix: number[] = []; this.pos = at('position', 3); this.tan = at('aT', 4); this.inf = at('aU', 4); this.kin = at('aK', 2);
++    for (const [a, n] of [[0, NS], [L0, NM], [T0, NR], [R0, NR], [H0, NH]] as const) for (let i = a; i < a + n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.g.setIndex(ix); // 先影子，再线，再竿上那一丝，再是竿，末了是嘴角的小钩：后画的盖住先画的
+     const m = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+-    this.mesh = new THREE.Mesh(this.g, m); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.CRISP); this.mesh.renderOrder = 6; this.mesh.visible = false; st.engine.scene.add(this.mesh);
++    this.mesh = new THREE.Mesh(this.g, m); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.CRISP); this.mesh.renderOrder = 6; st.engine.scene.add(this.mesh);
+   }
+-  reset() { this.k = this.dive = this.zip = this.mad = this.gold = this.droop = this.free = 0; this.lashT = 9; this.had = this.on = false; this.sig = -1; this.off.fill(0); this.vel.fill(0); this.snapT = 9; this.lit = 0; }
++  reset() { this.k = this.dive = this.zip = this.free = this.tight = this.load = this.burn = this.extra = this.flex = 0; this.straight = 1; this.had = this.on = false; this.snapT = 9; }
+   /** 猛地绷直 */ pluck(v: number) { this.u.uPluck.value = Math.max(this.u.uPluck.value, v); }
+-  /** 刚绕上去：贴着柱子那一段亮一下 */ flash() { this.lit = 1; }
+-  /** 松了手，救回来了：红色一下褪掉，绳子软下来甩出一道波，线哗地往外吐 */ ease(v: number, hold = 0) { this.lash = v; this.lashT = 0; this.free = hold; }
+-  /** 落水那一下接住了劲：一下绷得笔直 */ catch() { this.tight = 1; this.pluck(1); }
++  /** 手一松：线抖出一道波，哗地往外吐 */ ease(v: number, hold = 0) { this.free = hold; const l = this.lead, a = l.x - this.tip0.x, b = l.z - this.tip0.z, d = Math.hypot(a, b) || 1; this.chain.kick(v, -b / d, a / d); }
+   /** 断了 */ snap() { this.snapT = 0; this.wild = 1; this.slow = 1; }
+   /** 那头松了手：没断，软软地甩着弹回来 */ loose() { this.wild = 1.3; this.slow = 0.55; }
+   /** 离竿尖 k 成处（0..1）那一点，水珠从这儿崩出来 */ point(k: number, o: THREE.Vector3) { const i = clamp(Math.round(k * (NM - 1)), 0, NM - 1) * 3; return o.set(this.last[i]!, this.last[i + 1]!, this.last[i + 2]!); }
+ 
+-  /** 船上原来那根弦：竿上那一段照抄它的走法，它自己不画 */
+-  private take(): number {
+-    if (!this.rod?.parent) { this.string = this.st.boat.object.children.filter((o) => ((o as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms?.uSweet); this.rod = (this.string.find((o) => o.layers.mask === 1 << LAYER.CRISP) as THREE.Mesh) ?? null; }
+-    for (const o of this.string) o.visible = false; if (!this.rod) return 0; const P = this.rod.geometry.getAttribute('position').array, W = this.rod.geometry.getAttribute('aU').array; let n = 0; for (; n < NR && W[n * 4]! < 0; n++) { this.p[n * 3] = P[n * 6]!; this.p[n * 3 + 1] = P[n * 6 + 1]!; this.p[n * 3 + 2] = P[n * 6 + 2]!; } if (n) this.reel.set(P[0]!, P[1]!, P[2]!); return n;
+-  }
+-  private hook(rock: Rock, side: number, arc: number) { const v = this.pool.pop() ?? ({} as Via); v.rock = rock; v.side = side; v.arc = arc; v.a = 0; v.ax = v.bx = rock.x; v.az = v.bz = rock.z; return v; }
++  /** 船上原来那根发光的弦不要了 */
++  private hush() { if (!this.string[0]?.parent) this.string = this.st.boat.object.children.filter((o) => ((o as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms?.uSweet); for (const o of this.string) o.visible = false; }
++  private hook(rock: Rock, side: number, arc: number, a0 = NaN) { const v = this.pool.pop() ?? ({} as Via); v.rock = rock; v.side = side; v.arc = arc; v.a = 0; v.a0 = a0; v.ax = v.bx = rock.x; v.az = v.bz = rock.z; return v; }
+   /** 该绕哪几根：规则说绕着的，加上竿尖伸出去、鱼嘴伸出去才会蹭到的 */
+   private around(s: SeaState, A: THREE.Vector3, B: THREE.Vector3) {
+-    const V = this.via, W = s.rope.wraps; while (V.length) this.pool.push(V.pop()!); for (const w of W) V.push(this.hook(w.rock, w.side, w.arc));
+-    this.settle(A, B); const b = s.boat, q = s.rope.tail === 'fish' && s.hooked ? s.hooked : s.rope.tail === 'skiff' ? s.skiff : s.bait;
++    const V = this.via, W = s.rope.wraps; while (V.length) this.pool.push(V.pop()!); for (const w of W) V.push(this.hook(w.rock, w.side, w.arc, w.a0));
++    this.settle(A, B); let skip: Rock | null = null; if (V.length && W[0]!.arc < 1.6 && V[0]!.arc > W[0]!.arc + 1) { skip = V[0]!.rock; this.pool.push(V.shift()!); this.settle(A, B); } /* 船贴着柱子时，长竿的竿尖已经伸到柱子另一边去了，照规则那边绕要多兜大半圈：这根就不绕 */ const b = s.boat, q = s.rope.tail === 'fish' && s.hooked ? s.hooked : s.rope.tail === 'skiff' ? s.skiff : s.bait;
+     for (let end = 0; end < 2; end++) {
+       if (end && !V.length) break; const i = end ? V.length : 0, p = V[i - 1], n = V[i], x0 = p ? p.bx : A.x, z0 = p ? p.bz : A.z, x1 = n ? n.ax : B.x, z1 = n ? n.az : B.z, dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz; if (l2 < 0.01) continue; const sx = p ? p.bx : b.x, sz = p ? p.bz : b.z, ex = n ? n.ax : q.x, ez = n ? n.az : q.z; // 从哪边过，照规则那根线（船心到鱼身）算
+-      for (const c of s.rocks) { if (!c.tall || c === p?.rock || c === n?.rock) continue; const t = ((c.x - x0) * dx + (c.z - z0) * dz) / l2; if (t <= 0.01 || t >= 0.99) continue; const ox = x0 + dx * t - c.x, oz = z0 + dz * t - c.z; if (ox * ox + oz * oz >= (c.r + SKIN) ** 2) continue; V.splice(i, 0, this.hook(c, (ex - sx) * (c.z - sz) - (ez - sz) * (c.x - sx) > 0 ? 1 : -1, 0)); this.settle(A, B); break; }
++      for (const c of s.rocks) { if (!c.tall || c === skip || c === p?.rock || c === n?.rock) continue; const t = ((c.x - x0) * dx + (c.z - z0) * dz) / l2; if (t <= 0.01 || t >= 0.99) continue; const ox = x0 + dx * t - c.x, oz = z0 + dz * t - c.z; if (ox * ox + oz * oz >= (c.r + SKIN) ** 2) continue; V.splice(i, 0, this.hook(c, (ex - sx) * (c.z - sz) - (ez - sz) * (c.x - sx) > 0 ? 1 : -1, 0)); this.settle(A, B); break; }
+     }
+     for (let i = V.length - 1; i >= 0; i--) if (V[i]!.arc <= 0) { this.pool.push(V[i]!); V.splice(i, 1); this.settle(A, B); }
+   }
+   private settle(A: THREE.Vector3, B: THREE.Vector3) {
+-    const V = this.via; for (let n = V.length > 1 ? 5 : 1; n > 0; n--) for (let i = 0; i < V.length; i++) { const v = V[i]!, p = V[i - 1], q = V[i + 1], c = v.rock, R = c.r + SKIN, a = tangent(p ? p.bx : A.x, p ? p.bz : A.z, c, v.side, 1), e = tangent(q ? q.ax : B.x, q ? q.az : B.z, c, v.side, -1); v.arc += wrapPi(v.side * (e - a) - v.arc); v.a = a; v.ax = c.x + Math.cos(a) * R; v.az = c.z + Math.sin(a) * R; v.bx = c.x + Math.cos(e) * R; v.bz = c.z + Math.sin(e) * R; }
++    const V = this.via; for (let n = V.length > 1 ? 5 : 1; n > 0; n--) for (let i = 0; i < V.length; i++) { const v = V[i]!, p = V[i - 1], q = V[i + 1], c = v.rock, R = c.r + SKIN, a = !p && Math.hypot(A.x - c.x, A.z - c.z) < R + 0.1 && !Number.isNaN(v.a0) ? v.a0 /* 船贴着柱子，长竿的竿尖伸到柱子上头去了：切点照规则的来 */ : tangent(p ? p.bx : A.x, p ? p.bz : A.z, c, v.side, 1), e = tangent(q ? q.ax : B.x, q ? q.az : B.z, c, v.side, -1); v.arc += wrapPi(v.side * (e - a) - v.arc); v.a = a; v.ax = c.x + Math.cos(a) * R; v.az = c.z + Math.sin(a) * R; v.bx = c.x + Math.cos(e) * R; v.bz = c.z + Math.sin(e) * R; }
+   }
+-  private piece(): Piece { return (this.pieces[this.np++] ??= { x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, cx: 0, cz: 0, r: 0, a: 0, side: 1, arc: 0, sag: 0, len: 0, deep: 0 }); }
+-  /** 把整条走法切成一截截，返回总长 */
++  private piece(): Piece { return (this.pieces[this.np++] ??= { x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, cx: 0, cz: 0, r: 0, a: 0, side: 1, arc: 0, len: 0 }); }
++  /** 把绷直时的走法切成一截截，返回总长 */
+   private lay(A: THREE.Vector3, B: THREE.Vector3): number {
+-    const V = this.via; this.np = 0; let x = A.x, y = A.y, z = A.z, L = 0, flat = 0; for (let i = 0; i <= V.length; i++) {
++    const V = this.via; this.np = 0; let x = A.x, y = A.y, z = A.z, L = 0; for (let i = 0; i <= V.length; i++) {
+       const v = V[i], d = v ? 0.024 * v.arc : 0, q = this.piece(); let hug = HUG; if (v) { let g = this.high.get(v.rock); if (!g) this.high.set(v.rock, (g = { y: HUG, seen: -9 })); if (g.seen < this.n - 1) { const n = V[i + 1], a = Math.hypot(v.ax - x, v.az - z), e = Math.hypot((n ? n.ax : B.x) - v.bx, (n ? n.az : B.z) - v.bz); g.y = clamp(lerp(y, n ? HUG : B.y, a / Math.max(0.1, a + e)), 0.5, 3.2); } else g.y = damp(g.y, HUG, 5, this.dt); g.seen = this.n; hug = g.y; }
+-      q.arc = 0; q.x0 = x; q.y0 = y; q.z0 = z; q.x1 = v ? v.ax : B.x; q.y1 = v ? hug + d : B.y; q.z1 = v ? v.az : B.z; q.len = Math.hypot(q.x1 - x, q.y1 - y, q.z1 - z); L += q.len; flat += q.len; if (!v) break;
+-      const c = this.piece(); c.cx = v.rock.x; c.cz = v.rock.z; c.r = v.rock.r + SKIN; c.a = v.a; c.side = v.side; c.arc = v.arc; c.y0 = hug + d; c.y1 = hug - d; c.len = c.r * v.arc; c.sag = 0; L += c.len; x = v.bx; z = v.bz; y = c.y1; // 绕上好几圈时一圈压着一圈往下走，不叠在一起
+-    }
+-    for (let i = 0; i < this.np; i++) { const q = this.pieces[i]!; if (q.arc) continue; const e = this.slack * (q.len / Math.max(0.1, flat)); q.sag = Math.min(q.len * 0.22, Math.sqrt(0.2 * q.len * Math.min(e, 3)) + q.len * 0.022 * (1 - smooth(0.05, 0.5, this.ten))); const c = Math.abs((q.x1 - q.x0) * Math.sin(K) + (q.z1 - q.z0) * Math.cos(K)) / Math.max(0.1, Math.hypot(q.x1 - q.x0, q.z1 - q.z0)); q.deep = smooth(0.45, 0.92, c); q.sag = lerp(q.sag, Math.min(q.sag, 0.055 * q.len), q.deep); } /* 顺着镜头往里去的绳子垂得太陡，画面上会自己绕成个疙瘩：少垂一点，改成左右弯 */ return L;
++      q.arc = 0; q.x0 = x; q.y0 = y; q.z0 = z; q.x1 = v ? v.ax : B.x; q.y1 = v ? hug + d : B.y; q.z1 = v ? v.az : B.z; q.len = Math.hypot(q.x1 - x, q.y1 - y, q.z1 - z); L += q.len; if (!v) break;
++      const c = this.piece(); c.cx = v.rock.x; c.cz = v.rock.z; c.r = v.rock.r + SKIN; c.a = v.a; c.side = v.side; c.arc = v.arc; c.y0 = hug + d; c.y1 = hug - d; c.len = c.r * v.arc; L += c.len; x = v.bx; z = v.bz; y = c.y1; // 绕上好几圈时一圈压着一圈往下走，不叠在一起
++    } return L;
++  }
++
++  /** 鱼在船底：从竿尖往鱼那边走，碰上船舷就停在舷边；碰不上就是鱼头顶上。慢慢挪，不跳 */
++  private brink(tip: THREE.Vector3, x: number, z: number, dt: number) {
++    const H = this.hull, at = (t: number) => { const dx = lerp(tip.x, x, t) - H.x, dz = lerp(tip.z, z, t) - H.z; return afoul(H.c * dx - H.s * dz, H.s * dx + H.c * dz, 0.45); }; let t = 1; for (let i = 1; i <= 24; i++) if (at(i / 24)) { t = (i - 1) / 24; break; } let bx = lerp(tip.x, x, t) - H.x, bz = lerp(tip.z, z, t) - H.z; if (at(0)) { const l = Math.hypot(bx, bz) || 1; bx *= 2.6 / l; bz *= 2.6 / l; }
++    const o = this.off, k = o.on ? 1 - Math.exp(-9 * dt) : 1; o.on = true; o.x += (bx - o.x) * k; o.z += (bz - o.z) * k; this.brim.set(H.x + o.x, 0, H.z + o.z);
+   }
+ 
+   /** 摆好船、人、竿之后叫：这时竿尖才是这一帧的 */
+   frame(s: SeaState, f: FrameInfo, tail: THREE.Vector3) {
+-    const dt = (this.dt = f.dt), r = s.rope, on = r.tail !== 'none', tip = this.st.tip, u = this.u; this.n++; let nr = this.take(); if (this.st.angler.rig && this.st.angler.rig.p.st! > 0.5) nr = 0; /* 竿插在架上时轮子不在手里，只画竿尖以外 */
+-    // 鱼在船底下：不等它的嘴真沉下去，规则说它在底下就让绳子往水里扎。猛地外窜时规则里的绳长是一节一节放的，画面照两头拉开得多快来
+-    const q = r.tail === 'fish' ? s.hooked : null, on2 = !!q && q.mood === 'hooked', deep = on2 && (q.deed === 'sink' || q.deed === 'lurk' || q.deed === 'rise'), tug = s.tug, give = tug.mode === 'give', take = tug.mode === 'take', held = r.reeling && !!q && s.boat.stun <= 0, loose = (this.free = Math.max(0, this.free - dt)) > 0 && !!q, zip = on2 && dt > 0 && (loose || (q.deed === 'burst' && (r.span - this.span0) / dt > 3) || (give && !held && (r.len - this.len0) / dt > 1.5)); this.span0 = r.span;
+-    const hard = loose ? 0 : give && held ? 1 : r.reeling && !take ? smooth(0.12, 0.7, r.fray) : 0; this.mad = damp(this.mad, hard, hard > this.mad ? 26 : 13, dt); this.gold = damp(this.gold, held && take && !loose ? 0.45 + 0.55 * tug.k : 0, 14, dt); this.droop = damp(this.droop, loose ? 2.4 * Math.min(1, this.lash) : !q || held ? 0 : q.mood === 'leap' ? 1.5 : take && !deep ? (tug.k > 0.6 ? 1.7 : 0.5) : 0, loose ? 11 : held ? 16 : 5, dt); this.lashT += dt;
++    const dt = (this.dt = f.dt), r = s.rope, on = r.tail !== 'none', tip = this.st.tip, u = this.u, q = r.tail === 'fish' ? s.hooked : null, tug = s.tug, boat = this.st.boat; this.n++; this.hush(); boat.reelAt(this.reel); u.uLen.value = boat.rodLen;
++    if (this.n % 30 === 1) { const c = this.st.engine.renderer.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; u.uCss.value = (c.width / w) * clamp(Math.sqrt(Math.min(w, h) / 820), 0.8, 1.25); } // 一个网页像素合几个真像素；屏幕小就跟着细一点
++    // 鱼在船底下：不等它的嘴真沉下去，规则说它在底下就让线往水里扎。zip：线真在哗哗往外跑
++    const live = !!q && q.mood === 'hooked', deep = live && (q!.deed === 'sink' || q!.deed === 'lurk' || q!.deed === 'rise'), held = r.reeling && s.boat.stun <= 0, zip = live && dt > 0 && ((this.free = Math.max(0, this.free - dt)) > 0 || (q!.deed === 'burst' && (r.span - this.span0) / dt > 3) || (tug.mode === 'give' && !held && (r.len - this.len0) / dt > 1.5)); this.span0 = r.span; this.len0 = r.len; this.zip = damp(this.zip, zip ? 1 : 0, zip ? 14 : 6, dt);
+     this.dive = damp(this.dive, q ? Math.max(deep ? smooth(0.8, 2.2, -q.y) : 0, smooth(0.9, 2, this.st.seaAt(tail.x, tail.z) - tail.y)) : 0, 12, dt); const dive = this.dive < 0.004 ? 0 : this.dive; u.uDive.value = dive;
+-    if (dive) tail = this.sunk.set(lerp(tail.x, tip.x + (tail.x - tip.x) * 0.16, dive), lerp(tail.y, Math.min(tail.y, this.st.seaAt(tip.x, tip.z) - 3), dive), lerp(tail.z, tip.z + (tail.z - tip.z) * 0.16, dive)); // 照着鱼嘴连，绳子会从船这边横到那边去：改成从竿尖底下扎进水里，越深越看不见
+-    const pull = on && dt > 0 ? (r.len - this.len0) / dt : 0; this.len0 = r.len; this.zip = damp(this.zip, zip ? 1 : 0, zip ? 14 : 6, dt); this.ten = damp(this.ten, !on ? 0.1 : q ? Math.min(0.58, Math.max(this.mad, take && !held ? 0.12 : r.tension, 0.5 * this.zip)) : r.tension, 13, dt); this.slack = damp(this.slack, on ? (Math.max(0, r.len - r.span) + this.droop) * (1 - Math.max(dive, loose ? 0 : this.zip, this.mad, this.tight)) : 0, this.tight > 0.5 ? 30 : dive || zip || held ? 12 : 7, dt); this.tight = Math.max(0, this.tight - 1.6 * dt);
+-    this.run = damp(this.run, !on ? 0 : q && held && take && !loose ? 1 + clamp(tug.gain / 9, 0, 0.7) : pull < -0.6 && r.reeling && !this.mad ? 1 : this.mad > 0.3 ? 0 : pull > 1.5 || zip ? -1 - 0.8 * this.zip : q && give && !held ? -0.7 : 0, 9, dt); u.uRunP.value = (u.uRunP.value + dt * (this.run > 0 && this.gold > 0.1 ? 4 + 17 * this.stroke : 15 * Math.sign(this.run) * (1 + 2.4 * this.zip))) % (2 * PI); u.uMad.value = this.snapT < 0.4 ? 1 : this.mad; u.uGold.value = this.gold * (1 - this.mad); this.snapT += dt; this.wild *= Math.exp(-5 * dt); this.lit = Math.max(0, this.lit - dt * 2.4);
+-    u.uTen.value = this.ten; u.uFray.value = damp(u.uFray.value as number, this.snapT < 0.4 ? 1 : on ? r.fray : 0, 16, dt); u.uPluck.value *= Math.exp(-6 * dt); u.uRun.value = this.run; u.uHug.value = this.lit * this.lit;
++    this.hull.on = !this.aloft; { const b = this.st.pose, H = this.hull; H.x = b.x; H.y = b.y; H.z = b.z; H.c = Math.cos(b.yaw); H.s = Math.sin(b.yaw); }
++    if (dive && q) { this.brink(tip, q.x, q.z, dt); const b = this.brim, w = this.st.seaAt(b.x, b.z) - 3; tail = this.sunk.set(lerp(tail.x, b.x, dive), lerp(tail.y, Math.min(tail.y, w), dive), lerp(tail.z, b.z, dive)); } else this.off.on = false; // 鱼在船底：线从竿尖斜着回到近这一侧的船舷边入水，不横穿船身。这里只管往哪儿扎，松紧照旧听规则的
++    // 真的松了多少、真的绷了几成。松着就是松着，按没按、该收该放、在不在船底都不算数
++    const spare = on ? Math.max(0, r.len - r.span) : 0, slack = Math.max(0, spare - TAKE * this.flex - LATE * smooth(0.12, 0.35, r.tension)); this.extra = slack <= 0 ? 0 : damp(this.extra, slack, slack < this.extra ? 30 : 9, dt); this.tight = damp(this.tight, on ? 1 - smooth(LAX[0], LAX[1], slack) : 0, 40, dt); this.snug = on && slack <= 0 ? smooth(0.06, 0.28, r.tension) : 0; this.load = this.tight * this.straight * r.tension;
++    this.burn = damp(this.burn, on && q ? this.tight * this.straight * smooth(HOT_T[0], HOT_T[1], r.tension) * smooth(HOT_F[0], HOT_F[1], tug.strain) : 0, 11, dt); this.snapT += dt; u.uBurn.value = this.snapT < 0.25 ? Math.max(this.burn, 0.6) : this.burn; u.uTaut.value = this.tight * this.straight * smooth(0.28, 0.6, r.tension); u.uPluck.value *= Math.exp(-9 * dt); this.wild *= Math.exp(-5 * dt);
+     // 有了就从竿尖甩出去，没了就飞快地缩回竿尖
+-    if (on && !this.had) { this.k = 0; this.sig = -1; } this.had = on; this.k = on ? Math.min(1, this.k + dt * 5) : Math.max(0, this.k - dt * 3.4 * this.slow); if (on) this.slow = 1; this.on = this.mesh.visible = this.k > 0.002; this.touched = 0; if (!this.on) { this.off.fill(0); this.vel.fill(0); return; }
+-    const p = this.p, last = this.last, ex = tip.x - this.tip0.x, ey = tip.y - this.tip0.y, ez = tip.z - this.tip0.z; this.tip0.copy(tip);
+-    if (on) {
+-      this.around(s, tip, tail); let sig = r.tail === 'bait' ? 1 : r.tail === 'fish' ? 2 + (s.hooked?.id ?? 0) : 99; for (const v of this.via) { let n = this.idx.get(v.rock); if (n === undefined) this.idx.set(v.rock, (n = this.idx.size)); sig = (sig * 67 + n * 2 + (v.side > 0 ? 1 : 0)) % 1e9; } const L = this.lay(tip, tail), fresh = this.sig < 0, swap = !fresh && sig !== this.sig; this.sig = sig;
+-      const way = this.slack > 0.2 ? Math.min(0.55, this.slack * 0.14) : 0; let j = 0, at = 0; for (let i = 0; i < NM; i++) {
+-        const g = i / (NM - 1), d = L * g; while (j < this.np - 1 && d > at + this.pieces[j]!.len) at += this.pieces[j++]!.len; const q = this.pieces[j]!, t = q.len > 1e-4 ? clamp((d - at) / q.len) : 0, o = (nr + i) * 3; let x: number, y: number, z: number;
+-        if (q.arc) { const a = q.a + q.side * q.arc * t; x = q.cx + Math.cos(a) * q.r; z = q.cz + Math.sin(a) * q.r; y = lerp(q.y0, q.y1, t); this.hug[nr + i] = 1; } else { const w = way * (1 + 1.4 * q.deep) * Math.sin(PI * t) * Math.sin(t * 8 + f.t * 1.5), l = Math.max(0.1, Math.hypot(q.x1 - q.x0, q.z1 - q.z0)); x = lerp(q.x0, q.x1, t) - ((q.z1 - q.z0) / l) * w; z = lerp(q.z0, q.z1, t) + ((q.x1 - q.x0) / l) * w; y = lerp(q.y0, q.y1, t) - q.sag * 4 * t * (1 - t); this.hug[nr + i] = 0; }
+-        p[o] = x; p[o + 1] = y; p[o + 2] = z; this.uu[nr + i] = g;
+-      }
+-      // 走法一变：旧样子与新样子差多少记下来，再用弹簧绷过去
+-      if (swap) for (let i = 0; i < NM; i++) { const o = (nr + i) * 3, h = i * 3, e = 1 - i / (NM - 1); this.off[h] = last[h]! + ex * e - p[o]!; this.off[h + 1] = last[h + 1]! + ey * e - p[o + 1]!; this.off[h + 2] = last[h + 2]! + ez * e - p[o + 2]!; } if (fresh) { this.off.fill(0); this.vel.fill(0); }
+-      const n = Math.max(1, Math.ceil(dt * 60)), h = dt / n; for (let c = 0; c < n; c++) for (let i = 0; i < NM * 3; i++) { const x = this.off[i]!, v = this.vel[i]! + (-x * 520 - this.vel[i]! * 30) * h; this.vel[i] = v; this.off[i] = x + v * h; }
+-      for (let i = 0; i < NM * 3; i++) p[nr * 3 + i]! += this.off[i]!;
+-      if (this.lashT < 1.4) { const e = this.lash * Math.min(1, this.lashT / 0.07) * Math.exp(-3.6 * this.lashT), l = Math.max(0.1, Math.hypot(tail.x - tip.x, tail.z - tip.z)), nx = -(tail.z - tip.z) / l, nz = (tail.x - tip.x) / l; for (let i = 0; i < NM; i++) { const g = i / (NM - 1), o = (nr + i) * 3, a = e * Math.sin(PI * g), c = Math.sin(g * 15 - this.lashT * 24) * a; p[o] += nx * c * 0.55; p[o + 2] += nz * c * 0.55; p[o + 1] += (c * 0.5 + 0.5 * a) * 0.9; } } // 猛地一松，一道波从竿尖甩到鱼嘴
+-      // 水面以上：海面隔几个点查一次；快到尾巴才许往水里去（鱼嘴在水下一点）
+-      let under = false; for (let i = 0; i < NS; i++) { const o = (nr + Math.round((i / (NS - 1)) * (NM - 1))) * 3; this.sea[i] = this.st.seaAt(p[o]!, p[o + 2]!); } for (let i = 0; i < NM; i++) { const g = (i / (NM - 1)) * (NS - 1), a = Math.min(NS - 2, g | 0), sea = lerp(this.sea[a]!, this.sea[a + 1]!, g - a), left = L * (1 - i / (NM - 1)), o = (nr + i) * 3 + 1, k = smooth(0, 1.3, left), lo = lerp(Math.min(tail.y, sea) - 0.05, sea + 0.07, k), raw = p[o]!, e = raw - lo; if (e < 0.6) p[o] = lerp(lo + 0.5 * (e + Math.sqrt(e * e + 0.05 * k)), raw, dive); /* 软着碰水，搭在水面上那一下不折成死角 */ this.bias[nr + i] = this.hug[nr + i] ? 0.55 : 0.3 + 0.45 * smooth(2.5, 0, left); const w = dive ? sea - p[o]! : 0; if (w > 0) { if (!under) { under = true; this.entry.set(p[o - 1]!, sea, p[o + 1]!); } this.hug[nr + i] = -w; this.bias[nr + i] = 0.6 + 2.6 * w; } }
+-      if (this.k < 1) { const e = smooth(0, 1, this.k); for (let i = 0; i < NM; i++) { const o = (nr + i) * 3; for (let c = 0; c < 3; c++) p[o + c] = lerp(tip.getComponent(c), p[o + c]!, e); } } // 整条往外伸
+-      for (let i = 0; i < this.np; i++) { const q = this.pieces[i]!; if (!q.arc || this.touched >= this.touch.length) continue; const m = this.touch[this.touched++]!, a = q.a + q.side * Math.min(q.arc, PI) * 0.5; m.ox = Math.cos(a); m.oz = Math.sin(a); m.x = q.cx + m.ox * q.r; m.z = q.cz + m.oz * q.r; m.y = (q.y0 + q.y1) / 2; }
+-      const f0 = this.pieces[0]!; this.lead.set(f0.x1, f0.y1, f0.z1);
+-      for (let i = 0; i < NM * 3; i++) last[i] = p[nr * 3 + i]!;
+-    } else { // 缩回去：样子留着，朝竿尖收，甩着一道波
+-      const e = Math.pow(this.k, 0.8), w = (0.25 + 1.5 * this.wild) * (1 - this.k); for (let i = 0; i < NM; i++) { const g = i / (NM - 1), h = i * 3, o = (nr + i) * 3, c = Math.sin(g * (this.slow < 1 ? 4.2 : 9) - f.t * (this.slow < 1 ? 17 : 26)) * w * g; last[h]! += ex; last[h + 1]! += ey; last[h + 2]! += ez; p[o] = lerp(tip.x, last[h]!, e) + c * 0.6; p[o + 1] = Math.max(lerp(tip.y, last[h + 1]!, e) + c + w * g * 0.8, 0.1); p[o + 2] = lerp(tip.z, last[h + 2]!, e) - c * 0.4; this.hug[nr + i] = 0; this.uu[nr + i] = g; this.bias[nr + i] = 0.4; } this.lead.set(p[(nr + NM - 1) * 3]!, p[(nr + NM - 1) * 3 + 1]!, p[(nr + NM - 1) * 3 + 2]!);
+-    }
+-    u.uAl.value = on ? 1 : smooth(0, 0.35, this.k); for (let i = 0; i < nr; i++) { this.uu[i] = (i - nr) / nr; this.hug[i] = 0; this.bias[i] = 0.06; } this.write(nr + NM);
++    const fresh = on && !this.had; if (fresh) this.k = 0; this.had = on; this.k = on ? Math.min(1, this.k + dt * 5) : Math.max(0, this.k - dt * 3.4 * this.slow); if (on) this.slow = 1; this.on = this.k > 0.002; this.touched = 0; u.uAl.value = !this.on ? 0 : on ? 1 : smooth(0, 0.35, this.k);
++    const p = this.p, last = this.last, ex = tip.x - this.tip0.x, ey = tip.y - this.tip0.y, ez = tip.z - this.tip0.z; this.tip0.copy(tip); this.rod();
++    if (on) this.line(s, f, tip, tail, dive, fresh);
++    else if (this.on) { // 缩回去：样子留着，朝竿尖收，甩着一道波
++      const e = Math.pow(this.k, 0.8), w = (0.25 + 1.5 * this.wild) * (1 - this.k); for (let i = 0; i < NM; i++) { const g = i / (NM - 1), h = i * 3, o = (L0 + i) * 3, c = Math.sin(g * (this.slow < 1 ? 4.2 : 9) - f.t * (this.slow < 1 ? 17 : 26)) * w * g; last[h]! += ex; last[h + 1]! += ey; last[h + 2]! += ez; p[o] = lerp(tip.x, last[h]!, e) + c * 0.6; p[o + 1] = Math.max(lerp(tip.y, last[h + 1]!, e) + c + w * g * 0.8, 0.1); p[o + 2] = lerp(tip.z, last[h + 2]!, e) - c * 0.4; this.hug[i] = 0; this.bias[i] = 0.4; } const o = (L0 + NM - 1) * 3; this.lead.set(p[o]!, p[o + 1]!, p[o + 2]!); for (let i = 0; i < SEA; i++) this.sea[i] = this.st.seaAt(tip.x, tip.z);
++    } else for (let i = 0; i < NM; i++) { const o = (L0 + i) * 3; p[o] = tip.x; p[o + 1] = tip.y; p[o + 2] = tip.z; this.hug[i] = this.bias[i] = 0; }
++    this.shade(); this.barb(); this.write(on && !!q && this.k > 0.98 ? 1 : 0);
++  }
++  /** 竿身从前手往前到竿尖；那一丝线从吃劲的那一侧贴着过去 */
++  private rod() {
++    const p = this.p, b = this.st.boat, L = b.rodLen, tip = this.st.tip; W.copy(this.lead).sub(tip); if (W.lengthSq() < 1e-4) W.set(0, -1, 0); W.normalize();
++    for (let i = 0; i < NR; i++) { const s = lerp(FIRST, 1, i / (NR - 1)), o = (R0 + i) * 3; b.rodAt(s * L, V); p[o] = V.x; p[o + 1] = V.y; p[o + 2] = V.z; }
++    this.marks.forEach((m, i) => { const o = (R0 + Math.round((NR - 1) * (0.2 + 0.2 * i))) * 3; m.set(p[o]!, p[o + 1]!, p[o + 2]!); });
++    for (let i = 0; i < NR; i++) { const o = (R0 + i) * 3, a = Math.max(0, i - 1), e = Math.min(NR - 1, i + 1), h = (R0 + a) * 3, k = (R0 + e) * 3; V.set(p[k]! - p[h]!, p[k + 1]! - p[h + 1]!, p[k + 2]! - p[h + 2]!).normalize(); const d = V.dot(W); V.multiplyScalar(-d).add(W); const l = V.length(), s = i / (NR - 1), w = l > 1e-3 ? ((ROD_R(lerp(FIRST, 1, s)) + 0.055 * (1 - 0.5 * s)) * (1 - smooth(0.93, 1, s))) / l : 0, t = (T0 + i) * 3; p[t] = p[o]! + V.x * w; p[t + 1] = p[o + 1]! + V.y * w; p[t + 2] = p[o + 2]! + V.z * w; }
+   }
+-  private write(n: number) {
+-    const p = this.p, P = this.pos, T = this.tan, W = this.inf; let l = 0; for (let i = 0; i < n; i++) {
+-      const o = i * 3, a = Math.max(0, i - 1) * 3, b = Math.min(n - 1, i + 1) * 3; let x = p[b]! - p[o]!, y = p[b + 1]! - p[o + 1]!, z = p[b + 2]! - p[o + 2]!; if (x * (p[o]! - p[a]!) + y * (p[o + 1]! - p[a + 1]!) + z * (p[o + 2]! - p[a + 2]!) >= 0) { x = p[b]! - p[a]!; y = p[b + 1]! - p[a + 1]!; z = p[b + 2]! - p[a + 2]!; } /* 折回去的死角（松绳从竿尖垂下来）只认后一截，不然那儿会横着凸出一块 */ if (i) l += Math.hypot(p[o]! - p[a]!, p[o + 1]! - p[a + 1]!, p[o + 2]! - p[a + 2]!); if (x * x + y * y + z * z < 1e-9) { x = 0; y = -1; z = 0; }
+-      for (let s = 0; s < 2; s++) { const v = i * 2 + s, j = v * 3, q = v * 4; P[j] = p[o]!; P[j + 1] = p[o + 1]!; P[j + 2] = p[o + 2]!; T[q] = x; T[q + 1] = y; T[q + 2] = z; T[q + 3] = s ? 1 : -1; W[q] = this.uu[i]!; W[q + 1] = l; W[q + 2] = this.hug[i]!; W[q + 3] = this.bias[i]!; }
++  /** 竿尖以外的线 */
++  private line(s: SeaState, f: FrameInfo, tip: THREE.Vector3, tail: THREE.Vector3, dive: number, fresh: boolean) {
++    const u = this.u, p = this.p, B = this.base, last = this.last; this.around(s, tip, tail); const L = this.lay(tip, tail); let j = 0, at = 0, flat = 0; for (let i = 0; i < this.np; i++) if (!this.pieces[i]!.arc) flat += this.pieces[i]!.len;
++    for (let i = 0; i < NC; i++) {
++      const d = (L * i) / (NC - 1); while (j < this.np - 1 && d > at + this.pieces[j]!.len) at += this.pieces[j++]!.len; const q = this.pieces[j]!, t = q.len > 1e-4 ? clamp((d - at) / q.len) : 0, o = i * 3;
++      if (q.arc) { const a = q.a + q.side * q.arc * t; B[o] = q.cx + Math.cos(a) * q.r; B[o + 2] = q.cz + Math.sin(a) * q.r; B[o + 1] = lerp(q.y0, q.y1, t); this.pin[i] = 1; } else { B[o] = lerp(q.x0, q.x1, t); B[o + 1] = lerp(q.y0, q.y1, t); B[o + 2] = lerp(q.z0, q.z1, t); this.pin[i] = 0; }
+     }
+-    this.g.setDrawRange(0, (n - 1) * 6); for (const k of ['position', 'aT', 'aU']) this.g.getAttribute(k).needsUpdate = true;
++    // 海面隔几个点查一次；快到尾巴才许往水里去（鱼嘴在水下一点）。鱼在船底下时，绷直了该在水面以上的那些点照样不许沉：松出来的线摊在水面上，到入水处才折下去
++    const C = this.chain.p, from = fresh ? B : C; for (let i = 0; i < SEA; i++) { const o = Math.round((i / (SEA - 1)) * (NC - 1)) * 3; this.sea[i] = this.st.seaAt(from[o]!, from[o + 2]!); } const seaTail = this.sea[SEA - 1]!; for (let i = 0; i < NC; i++) { const w = this.at(i / (NC - 1)) + 0.05, y = B[i * 3 + 1]!; this.lo[i] = lerp(lerp(Math.min(tail.y, seaTail) - 0.05, w, smooth(0, 1.3, L * (1 - i / (NC - 1)))), y > w ? w : y - 0.5, dive); }
++    this.posts.length = 0; const mx = (tip.x + tail.x) / 2, mz = (tip.z + tail.z) / 2; for (const c of s.rocks) if (c.tall && Math.hypot(c.x - mx, c.z - mz) < c.r + L * 0.5 + this.extra) this.posts.push({ x: c.x, z: c.z, r: c.r + SKIN * 0.9 });
++    { const w = U.uWind.value, a = tail.x - tip.x, b = tail.z - tip.z, d = Math.hypot(a, b) || 1, side = (w.x * -b + w.y * a) / d >= 0 ? 3.4 : -3.4; this.wx = damp(this.wx, (-b / d) * side, 2, this.dt); this.wz = damp(this.wz, (a / d) * side, 2, this.dt); u.uSpan.value = L; } // 风总把它往侧面吹：镜头顺着线看过去时，松着的那道弯也看得见
++    const own = L * 0.022 * (1 - smooth(0.05, 0.5, s.rope.tension)) /* 线自己的分量：绷着也有一点点垂，只合一两厘米 */, more = Math.min(this.extra, 1.5 + 0.55 * flat) + (8 * own * own) / (3 * Math.max(1, L)); this.chain.step(this.dt, f.t, B, this.pin, this.lo, 1 + more / Math.max(0.1, flat), this.posts, this.wx, this.wz, fresh, this.snug, this.hull);
++    { let d = 0; for (let i = 1; i < NC - 1; i++) { if (this.pin[i]) continue; const o = i * 3; V.set(B[o + 3]! - B[o - 3]!, B[o + 4]! - B[o - 2]!, B[o + 5]! - B[o - 1]!).normalize(); W.set(C[o]! - B[o]!, C[o + 1]! - B[o + 1]!, C[o + 2]! - B[o + 2]!); d = Math.max(d, W.addScaledVector(V, -W.dot(V)).lengthSq()); } this.straight = 1 - smooth(0.07, 0.32, Math.sqrt(d)); } // 画面上真的直了几成：线没直，竿就不许弯
++    // 物理点之间用三次样条连：不过每个点，但处处顺滑，折角和疙瘩都抹掉了
++    const at0 = (i: number, c: number) => (i < 0 ? 2 * C[c]! - C[3 + c]! : i >= NC ? 2 * C[(NC - 1) * 3 + c]! - C[(NC - 2) * 3 + c]! : C[i * 3 + c]!); let under = false;
++    for (let i = 0; i < NM; i++) {
++      const g = i / (NM - 1), x = g * (NC - 1), a = Math.min(NC - 2, x | 0), e = x - a, e2 = e * e, e3 = e2 * e, w0 = (1 - 3 * e + 3 * e2 - e3) / 6, w1 = (4 - 6 * e2 + 3 * e3) / 6, w2 = (1 + 3 * e + 3 * e2 - 3 * e3) / 6, w3 = e3 / 6, o = (L0 + i) * 3; for (let c = 0; c < 3; c++) p[o + c] = at0(a - 1, c) * w0 + at0(a, c) * w1 + at0(a + 1, c) * w2 + at0(a + 2, c) * w3;
++      const sea = this.at(g), left = L * (1 - g), n = Math.round(x); this.bias[i] = this.pin[n] ? 0.55 : 0.26 - 0.06 * smooth(1.8, 0.9, left) + 0.4 * smooth(0.4, 0.2, left); this.hug[i] = 0; const w = dive ? sea - p[o + 1]! : 0; if (w > 0) { if (!under) { under = true; this.entry.set(p[o]!, sea, p[o + 2]!); } this.hug[i] = -w; this.bias[i] = 0.3 + 2.3 * w; }
++    }
++    if (this.k < 1) { const e = smooth(0, 1, this.k); for (let i = 0; i < NM; i++) { const o = (L0 + i) * 3; p[o] = lerp(tip.x, p[o]!, e); p[o + 1] = lerp(tip.y, p[o + 1]!, e); p[o + 2] = lerp(tip.z, p[o + 2]!, e); } } // 整条往外伸
++    for (let i = 0; i < this.np; i++) { const q = this.pieces[i]!; if (!q.arc || this.touched >= this.touch.length) continue; const m = this.touch[this.touched++]!, a = q.a + q.side * Math.min(q.arc, PI) * 0.5; m.ox = Math.cos(a); m.oz = Math.sin(a); m.x = q.cx + m.ox * q.r; m.z = q.cz + m.oz * q.r; m.y = (q.y0 + q.y1) / 2; }
++    // 竿往哪边弯：绷着就奔着那一头去，松着就奔着线垂下去的方向
++    const f0 = this.pieces[0]!, o = 6 * 3; this.lead.set(lerp(C[o]!, f0.x1, this.tight), lerp(C[o + 1]!, f0.y1, this.tight), lerp(C[o + 2]!, f0.z1, this.tight)); for (let i = 0; i < NM * 3; i++) last[i] = p[L0 * 3 + i]!;
++  }
++  /** 线上 g 成处脚下的海面多高 */
++  private at(g: number) { const S = this.sea, x = g * (SEA - 1), a = Math.min(SEA - 2, x | 0), e = x - a, p = S[Math.max(0, a - 1)]!, q = S[a]!, r = S[a + 1]!, w = S[Math.min(SEA - 1, a + 2)]!, m = (r - p) / 2, n = (w - q) / 2, d = q - r; return q + e * (m + e * (-3 * d - 2 * m - n + e * (2 * d + m + n))); }
++  /** 影子：只留离水一米五以内的那一段，越高越淡。整根都画影子，看着就像还挂着第二根线 */
++  private shade() {
++    const p = this.p, c = this.c, d = U.uSunDir.value, y = Math.max(0.3, d.y); for (let i = 0; i < NS; i++) { const m = Math.round((i / (NS - 1)) * (NM - 1)), o = (L0 + m) * 3, sea = this.at(m / (NM - 1)), h = Math.max(0, p[o + 1]! - sea), k = h / y; p[i * 3] = p[o]! - d.x * k; p[i * 3 + 1] = sea + 0.04; p[i * 3 + 2] = p[o + 2]! - d.z * k; c[i] = this.hug[m]! < 0 ? 0 : smooth(0.06, 0.3, h) * Math.pow(1 - smooth(0.35, 1.5, h), 1.5); }
++  }
++  /** 嘴角上那只小钩：顺着线再伸一小截，弯回来。摆在正对镜头的平面上，几个像素也认得出 */
++  private barb() {
++    const p = this.p, e = this.st.engine.camera.matrixWorld.elements, n = (L0 + NM - 1) * 3, a = (L0 + NM - 9) * 3; V.set(p[n]! - p[a]!, p[n + 1]! - p[a + 1]!, p[n + 2]! - p[a + 2]!); let x = V.x * e[0]! + V.y * e[1]! + V.z * e[2]!, y = V.x * e[4]! + V.y * e[5]! + V.z * e[6]!; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const side = x >= 0 ? 1 : -1, sx = y * side, sy = -x * side;
++    for (let i = 0; i < NH; i++) { const t = i / (NH - 1), w = t < 0.35 ? 0 : ((t - 0.35) / 0.65) * 3.5, u = t < 0.35 ? (t / 0.35) * 0.13 : 0.13 + Math.sin(w) * 0.09, v = t < 0.35 ? 0 : (1 - Math.cos(w)) * 0.09, X = x * u + sx * v, Y = y * u + sy * v, o = (H0 + i) * 3; p[o] = p[n]! + e[0]! * X + e[4]! * Y; p[o + 1] = p[n + 1]! + e[1]! * X + e[5]! * Y; p[o + 2] = p[n + 2]! + e[2]! * X + e[6]! * Y; }
++  }
++  private write(hook: number) {
++    const p = this.p, P = this.pos, T = this.tan, I = this.inf, Q = this.kin, c = this.c, run = (from: number, n: number, k: number, u: (i: number) => number, w: (i: number) => number, z: (i: number) => number, bias: (i: number) => number) => {
++      let l = 0; for (let i = 0; i < n; i++) {
++        const o = (from + i) * 3, a = (from + Math.max(0, i - 1)) * 3, b = (from + Math.min(n - 1, i + 1)) * 3; let x = p[b]! - p[a]!, y = p[b + 1]! - p[a + 1]!, v = p[b + 2]! - p[a + 2]!; if (i) l += Math.hypot(p[o]! - p[a]!, p[o + 1]! - p[a + 1]!, p[o + 2]! - p[a + 2]!); if (x * x + y * y + v * v < 1e-9) { x = 0; y = -1; v = 0; }
++        for (let s = 0; s < 2; s++) { const h = (from + i) * 2 + s, j = h * 3, q = h * 4; P[j] = p[o]!; P[j + 1] = p[o + 1]!; P[j + 2] = p[o + 2]!; T[q] = x; T[q + 1] = y; T[q + 2] = v; T[q + 3] = s ? 1 : -1; I[q] = u(i); I[q + 1] = l; I[q + 2] = z(i); I[q + 3] = bias(i); Q[h * 2] = k; Q[h * 2 + 1] = w(i); }
++      }
++    }, on = (i: number) => lerp(FIRST, 1, i / (NR - 1));
++    run(0, NS, 0, (i) => i / (NS - 1), () => 0.8, (i) => c[i]!, () => 0.3); run(L0, NM, 1, (i) => i / (NM - 1), () => 0.65, (i) => this.hug[i]!, (i) => this.bias[i]!); run(T0, NR, 2, on, () => 0.3, () => 0, () => 0.1); run(R0, NR, 3, on, (i) => ROD_R(on(i)), () => 0, () => 0.14); run(H0, NH, 4, (i) => i / (NH - 1), () => 0.62, () => hook, () => 0.5);
++    for (const k of ['position', 'aT', 'aU', 'aK']) this.g.getAttribute(k).needsUpdate = true;
+   }
+ }
+diff --git a/hookwave/sea/hull.ts b/hookwave/sea/hull.ts
+index 1dadb9f..6a8d4c6 100644
+--- a/hookwave/sea/hull.ts
++++ b/hookwave/sea/hull.ts
+@@ -1,17 +1,18 @@
+ // 船、人、绳子。船与人借上一个样片的船员（ride/crew.ts）：每帧把这里的状态翻成它认的那几个字段。绳子在 hull-rope.ts，船掀起来的水在 hull-water.ts。只读规则。
+ import * as THREE from 'three';
+-import { clamp, damp, lerp, smooth, wrapPi } from '../src/core/math';
++import { clamp, damp, dampAngle, lerp, smooth, wrapPi } from '../src/core/math';
+ import type { Stage } from '../src/game/stage';
+ import type { FrameInfo } from '../src/render/engine';
+ import type { AirState, FishState as Prey, RideState } from '../ride/api';
+ import { Crew } from '../ride/crew';
+-import { AQUA, GOLD, HOT, KEEP, P, TOP, WHITE, rnd, rr, type Vee, type Veil } from '../ride/splash';
++import { AQUA, KEEP, P, WHITE, rnd, rr, type Vee, type Veil } from '../ride/splash';
+ import type { SeaEvent, SeaState } from './api';
+ import type { FishesView } from './fishes';
+ import type { Fx } from './fx';
+ import { RopeView } from './hull-rope';
+ import { HullWater } from './hull-water';
+ import { K } from './map';
++import { LEN } from './rod';
+ import { swellAt } from './swell';
+ 
+ const V = new THREE.Vector3(), /** 规则里被撞一下转 5.2 弧度，画面上转整一圈 */ WHOLE = (2 * Math.PI) / 5.2;
+@@ -22,16 +23,18 @@ const blank = (): RideState => ({
+   calm: 0, calm0: 0, rollers: [], slow: 1, caught: null, tally: { fish: 0, score: 0, high: 0, chain: 0, best: { sardine: 0, mahi: 0, mako: 0, whaleshark: 0 }, streak: 0, full: 0, snatch: 0 },
+ });
+ 
++const fight = (s: SeaState) => !!s.hooked && s.rope.tail === 'fish';
++
+ export class HullView {
+   /** 举着鱼的两手正中（世界坐标），holdK 为举起来的程度 0..1 */ readonly hold = new THREE.Vector3(); holdK = 0;
+   readonly crew: Crew; readonly rope: RopeView; private water: HullWater; private r = blank(); private prey = { id: 'mahi', x: 0, y: 0, z: 0 } as Prey; private sky: AirState = { t: 0, dur: 1, h: 0, lx: 0, lz: 0, off: 0, r: 0, bounce: 0, power: 1, full: true, steal: null, over: false };
+-  /** 两手离船心多远 */ private grip = new THREE.Vector3(); /** 刚咬上、刚甩出饵、刚断线各过了多久 */ private bit = 9; private cast = 9; private lost = 9; private jerk = 0; private bend = 0; private trail = 0; private s: SeaState | null = null; private tail: THREE.Vector3 | null = null; private mist = 0; /** 上回绷直崩水是什么时候 */ private shed = -9; private wasSpin = 0; private turned = 0; private carry = 0; private pull = 0; private aim = new THREE.Vector3(0, -1, 0); /** 鱼在船底下几成；人朝哪边探身；入水处隔多久一圈涟漪；轮子上的水雾 */ private deep = 0; private lean = 0; private drop = 0; private fizz = 0; /** 被从船底顶飞过了多久（负的为没有）、往哪边滚 */ private fling = -1; private roll = 1;
+-  /** 硬拽着几成、任它往外拖几成、一下一下往回泵几成；泵到哪一步、这会儿竿抬起几成；绳上崩的火星；竿子回弹（一根弹簧）；上一刻按没按着、绷到几成 */ private mad = 0; private out = 0; private gold = 0; private beat = 0; private up = 0; private ember = 0; private reb = { x: 0, v: 0 }; private held = false; private taut = 0;
++  /** 两手离船心多远 */ private grip = new THREE.Vector3(); /** 刚咬上、刚甩出饵、刚断线各过了多久 */ private bit = 9; private cast = 9; private lost = 9; private jerk = 0; private trail = 0; private s: SeaState | null = null; private tail: THREE.Vector3 | null = null; private mist = 0; /** 上回绷直崩水是什么时候 */ private shed = -9; private wasSpin = 0; private turned = 0; private carry = 0; private pull = 0; private aim = new THREE.Vector3(0, -1, 0); /** 鱼在船底下几成；人朝哪边探身；入水处隔多久一圈涟漪；轮子上的水雾 */ private deep = 0; private lean = 0; private drop = 0; private fizz = 0; /** 被从船底顶飞过了多久（负的为没有）、往哪边滚 */ private fling = -1; private roll = 1;
++  /** 硬拽着几成、任它往外拖几成、一下一下往回泵几成；泵到哪一步、这会儿竿抬起几成；绳上崩的火星；竿子回弹（一根弹簧）；上一刻按没按着、绷到几成 */ private mad = 0; private out = 0; private gold = 0; private beat = 0; private up = 0; private ember = 0; private reb = { x: 0, v: 0 }; private held = false; private taut = 0; /** 竿弯到哪一步，一根弹簧 */ private rod = { x: 0, v: 0 }; /** 鱼在天上飞了几成（负的为不在天上） */ private sky01 = -1; /** 人盯着的方位 */ private yawP = 0; private chase = false; /** 躲着石柱，竿至少竖多高 */ private dodge = 0;
+   constructor(private st: Stage, private fx: Fx) {
+     this.crew = new Crew(st); const w = (this.crew as unknown as { water: { veil: Veil; vee: Vee; frame: HullWater['frame'] } }).water; this.water = new HullWater(st, fx, w.veil, w.vee); w.frame = (s, f, hang, spin) => this.water.frame(s, f, hang, spin);
+-    this.rope = new RopeView(st); st.engine.addPre(-900, (f) => { if (this.s && this.tail) this.rope.frame(this.s, f, this.tail); }); // 等船、人、竿都摆好了，竿尖才是这一帧的
++    this.rope = new RopeView(st); st.engine.addPre(-900, (f) => { if (this.s && this.tail) { this.rope.aloft = this.fling >= 0; this.rope.frame(this.s, f, this.tail); } }); // 等船、人、竿都摆好了，竿尖才是这一帧的
+   }
+-  reset() { this.rope.reset(); this.water.reset(); this.bit = this.cast = this.lost = 9; this.holdK = 0; this.shed = -9; this.wasSpin = this.turned = this.carry = this.pull = this.deep = this.mad = this.out = this.gold = this.reb.x = this.reb.v = this.taut = 0; this.held = false; this.fling = -1; Object.assign(this.crew.tumble, { roll: 0, pitch: 0, hold: 0 }); this.r.phase = 'cruise'; this.r.pt = 0; }
++  reset() { this.rope.reset(); this.water.reset(); this.bit = this.cast = this.lost = 9; this.holdK = 0; this.shed = -9; this.wasSpin = this.turned = this.carry = this.pull = this.deep = this.mad = this.out = this.gold = this.reb.x = this.reb.v = this.taut = this.rod.x = this.rod.v = 0; this.sky01 = -1; this.held = false; this.fling = -1; Object.assign(this.crew.tumble, { roll: 0, pitch: 0, hold: 0 }); this.r.phase = 'cruise'; this.r.pt = 0; }
+ 
+   /** 此刻人在忙什么 */
+   private act(s: SeaState): RideState['phase'] {
+@@ -52,28 +55,37 @@ export class HullView {
+     if (r.fish && this.rope.touched && !s.held) { this.prey.x = this.rope.lead.x; this.prey.z = this.rope.lead.z; this.prey.y = Math.min(this.prey.y, 0.5); } // 绳子绕着柱子时，劲是从柱子那边来的：身子朝那边坐，眼睛还盯着鱼
+     // 鱼在船底下：身子探到船外往下看。它就在脚底下时方向乱转，记着刚才那一边
+     const under = !!q && q.mood === 'hooked' && (q.deed === 'sink' || q.deed === 'lurk' || q.deed === 'rise'); this.deep = damp(this.deep, under ? smooth(0.8, 2.6, -q!.y) : 0, 8, dt); if (q && under) { const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz); if (d > 2.6) this.lean = Math.atan2(-dx, -dz); if (this.deep > 0.05) { const D = Math.max(d, 2.6); this.prey.x = b.x - Math.sin(this.lean) * D; this.prey.z = b.z - Math.cos(this.lean) * D; } } else if (q) this.lean = Math.atan2(b.x - q.x, b.z - q.z);
++    if (q && !s.held) { const dx = this.prey.x - b.x, dz = this.prey.z - b.z, d = Math.hypot(dx, dz), a = Math.atan2(-dx, -dz); this.yawP = this.chase ? dampAngle(this.yawP, a, lerp(8, 20, smooth(4, 10, d)), dt) : a; this.chase = true; this.prey.x = b.x - Math.sin(this.yawP) * d; this.prey.z = b.z - Math.cos(this.yawP) * d; } else this.chase = false; // 鱼贴着船时方位一帧能转半圈：人和竿转得慢一些，竿尖不满屏乱抽
+     const L = r.line; L.mode = q || rope.tail === 'skiff' ? 'tight' : 'none'; this.pull = damp(this.pull, rope.tail === 'skiff' ? Math.min(1.15, rope.tension * 1.25) : q ? this.load(s) : 0, 13, dt); L.tension = this.pull; L.heat = rope.fray; r.want.hold = rope.reeling; r.cast.lock = rope.tail === 'bait' ? 0 : -1; r.cast.x = s.bait.x; r.cast.z = s.bait.z; r.cast.fly = clamp(this.cast / 0.42);
+     this.crew.boat(r, f); this.hold.copy(this.grip).add(this.st.pose as unknown as THREE.Vector3);
+   }
+-  /** 身上吃着多大劲：硬拽着时顶到头；放线时竿子一直压弯着；往回泵时随着抬竿一重一轻；它没劲又没去收，手上是空的 */
+-  private load(s: SeaState) { const g = s.tug, r = s.rope, on = r.reeling && s.boat.stun <= 0; if (this.rope.free > 0) return 0.12; return g.mode === 'give' ? (on ? 1.02 + 0.2 * g.strain : Math.max(0.68, Math.min(0.95, r.tension), 0.95 * this.rope.zip)) : g.mode === 'take' ? (on ? 0.4 + 0.42 * this.up + 0.4 * this.deep : 0.08) : Math.min(1.2, Math.max(r.tension, 0.95 * this.rope.zip)); }
++  /** 身上吃着多大劲：只认真实拉力（松着的线拽不动人），往回泵时随着抬竿一重一轻 */
++  private load(s: SeaState) { const g = s.tug, r = s.rope, on = r.reeling && s.boat.stun <= 0, T = this.rope.load, k = this.rope.tight * this.rope.straight; return Math.min(1.25, T * 1.5 + (on && g.mode === 'give' ? 0.2 * g.strain * k : 0) + (on && g.mode === 'take' ? (0.25 * this.up + 0.05) * k : 0)); }
++  /** 竿该弯到哪一步，0 笔直 .. 1 弯到握把前。跟着真实拉力一格一格走，不许早早弯到头：0.2 只动竿梢，0.4 弯到上半根，0.65 弯过中段，快断了竿尖低过手 */
++  private arch(s: SeaState) { const R = this.rope, k = R.tight * R.straight; return clamp(R.load + 0.3 * R.burn + (0.1 * this.up * smooth(0.02, 0.15, R.load) + (s.rope.tail === 'fish' ? 0.03 : 0)) * k, 0, 1); }
++  /** 弯到 x 步要多大的力（竿梢软、越往下越硬，所以力要成倍地加，弯出来才是匀的），翻成人那边认的刻度（rider.ts：F = 0.12 + 16·b^1.45） */
++  private static flexOf(x: number) { return Math.min(1.3, Math.pow(Math.max(0, 0.13 * Math.exp(5.05 * x) - 0.13) / 16, 1 / 1.45)); }
++  /** 竿自己的分量：吃上劲约 0.15 秒弯到位，松了劲约 0.4 秒弹回来，过头一点再回来 */
++  private sway(to: number, dt: number) { const f = this.rod, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { const up = to > f.x, w = up ? 18 : 6.8, z = up ? 0.85 : 0.46; f.v += ((to - f.x) * w * w - 2 * z * w * f.v) * h; f.x += f.v * h; } f.x = clamp(f.x, -0.25, 1.05); this.rope.flex = clamp(f.x); }
+   /** 拉扯时的身子与手。硬拽：往后坐到底、脚蹬着船帮，绷得越久越被一下一下往前扯；放线：两臂送出去，竿子压弯，轮子倒着飞转；收：抬竿、低头卷线，一下一下，快慢跟着收回来多少走 */
+   private tug(s: SeaState, dt: number) {
+     const a = this.st.angler, G = a.rig!, p = G.p, g = s.tug, r = s.rope, R = this.rope, q = s.hooked, fight = !!q && this.r.phase === 'fight', slip = R.free > 0, on = fight && r.reeling && s.boat.stun <= 0, give = g.mode === 'give' && q?.mood === 'hooked', take = g.mode === 'take', t = s.t;
+     if (q && on !== this.held && fight) { // 按下去、松开的那一下
+-      if (on) { this.reb.v += give ? -6.5 : 3.5; R.pluck(give ? 1 : 0.55); this.shake(give ? 3 : 1.5, give ? 3 : 2, s); if (take) { R.point(0.02, V); this.fx.pops.add({ x: V.x, y: V.y, z: V.z, kind: P.spark, r0: 0.3, r1: 0.8, life: 0.22, a: WHITE, b: GOLD, up: TOP, free: true }); } }
++      if (on) { this.reb.v += give ? -6.5 : 3.5; R.pluck(give ? 1 : 0.55); this.shake(give ? 3 : 1.5, give ? 3 : 2, s); }
+       else if (this.taut > 0.15 && this.mad > 0.2) this.spring(this.taut); }
+     this.held = on; this.taut = r.fray; this.mad = damp(this.mad, on && give && !slip ? 1 : 0, 15, dt); this.out = damp(this.out, fight && give && (!on || slip) ? 1 : 0, 10, dt); this.gold = damp(this.gold, on && take ? 1 : 0, 10, dt);
+-    this.beat = this.gold > 0.02 ? (this.beat + dt * clamp(0.85 + 0.11 * g.gain, 0.8, 2)) % 1 : 0; const b = this.beat, up = (this.up = this.gold * (b < 0.56 ? smooth(0, 0.56, b) : 1 - smooth(0.56, 1, b))), down = b > 0.52 ? Math.sin(Math.PI * clamp((b - 0.52) / 0.48)) : 0; R.stroke = (0.3 + 1.5 * down) * clamp(g.gain / 5, 0.5, 1.6);
++    this.beat = this.gold > 0.02 ? (this.beat + dt * clamp(0.85 + 0.11 * g.gain, 0.8, 2)) % 1 : 0; const b = this.beat, up = (this.up = this.gold * (b < 0.56 ? smooth(0, 0.56, b) : 1 - smooth(0.56, 1, b))), down = b > 0.52 ? Math.sin(Math.PI * clamp((b - 0.52) / 0.48)) : 0;
+     { const e = this.reb, n = Math.max(1, Math.ceil(dt * 60)), h = dt / n; for (let i = 0; i < n; i++) { e.v += (-e.x * 150 - e.v * 7.5) * h; e.x += e.v * h; } } const x = clamp(this.reb.x, -0.8, 1), m = this.mad, o = this.out, w = this.gold * (1 - 0.7 * this.deep); if (!fight) return;
+     const jolt = m * smooth(0.25, 0.95, g.strain) * Math.pow(Math.max(0, Math.sin(t * 8.5)), 5), buzz = m * (0.35 + 0.65 * g.strain); p.hp! += 0.32 * m - 0.44 * jolt - 0.08 * o + w * (0.24 * up - 0.06) + 0.26 * x; p.sp! += 0.36 * m - 0.52 * jolt + 0.03 * buzz * Math.sin(t * 37) - 0.14 * o + w * (0.36 * up - 0.24) + 0.3 * x; p.kp! += w * -0.25 * (1 - up);
+-    p.rp = lerp(p.rp!, 0.84 - 0.2 * g.strain, 0.75 * m) + 0.045 * buzz * Math.sin(t * 43) - 0.16 * o + w * (0.72 * up - 0.3) + 0.85 * x; p.gz! -= 0.1 * m + 0.13 * o - 0.1 * w * up; p.gy! += 0.05 * o + w * (0.2 * up - 0.06); G.hip.y -= 0.1 * m + w * 0.07 * up; G.sole = lerp(G.sole, 0.85, m);
++    const near = 1 - smooth(5, 13, (this.tail ?? R.lead).distanceTo(this.crew.head)); p.rp = lerp(p.rp!, 1.12 - 0.16 * g.strain, 0.75 * m) + 0.03 * buzz * Math.sin(t * 43) - 0.08 * o + w * (0.42 * up - 0.12) + 0.36 * near * (1 - 0.3 * clamp(this.rod.x)) * (1 - this.deep) + 0.6 * x; p.gz! -= 0.1 * m + 0.13 * o - 0.1 * w * up; p.gy! += 0.05 * o + w * (0.2 * up - 0.06); G.hip.y -= 0.1 * m + w * 0.07 * up; G.sole = lerp(G.sole, 0.85, m);
+     const f = wrapPi(a.face! - this.st.pose.yaw); G.hip.x += Math.sin(f) * 0.1 * m; G.hip.z += Math.cos(f) * 0.1 * m; const F = -Math.sin(f) * (G.footL.x - G.footR.x) - Math.cos(f) * (G.footL.z - G.footR.z) > 0 ? G.footL : G.footR; F.x -= Math.sin(f) * 0.14 * m; F.z -= Math.cos(f) * 0.14 * m; F.y += 0.17 * m; // 靠鱼那边的脚蹬上船帮
+-    if (o > 0.3) p.cr = 0; a.give = o > 0.3 && (R.zip > 0.2 || r.tension > 0.3); if (on && !slip) a.reel = take ? 0.4 + 2.6 * down * clamp(g.gain / 5, 0.5, 1.5) : 0.12; a.bend = Math.min(1.3, (a.bend ?? 0) + 0.2 * m + w * 0.2 * up);
+-    if (m > 0.35 && (this.ember += dt * (9 + 40 * g.strain * g.strain)) > 1) { this.ember = 0; R.point(rr(0.02, 0.92), V); const k = g.strain; this.fx.pops.add({ x: V.x, y: V.y, z: V.z, vx: rr(-2.4, 2.4), vy: rr(1.5, 3.5 + 2 * k), vz: rr(-2.4, 2.4), g: 11, kind: P.spark, r0: 0.22 + 0.42 * k, r1: 0.05, life: rr(0.22, 0.42), a: WHITE, b: rnd() < 0.3 ? GOLD : HOT, rot: rnd(), up: TOP, free: true }); this.fx.spray.drip(V.x, V.y, V.z, 0.7, s.boat.vx * 0.5, 1.6 + 2 * k, s.boat.vz * 0.5, 2, true); }
++    if (o > 0.3) p.cr = 0; a.give = o > 0.3 && (R.zip > 0.2 || r.tension > 0.3); if (on && !slip) a.reel = take ? 0.4 + 2.6 * down * clamp(g.gain / 5, 0.5, 1.5) : 0.12; 
++    const T = R.load; if (T > 0.3 && (this.ember += dt * (14 + 46 * smooth(0.3, 0.62, T))) > 1) { this.ember = 0; const k = rr(0.03, 0.9); R.point(k, V); this.mote(V, 0.6 + 0.9 * smooth(0.3, 0.62, T), s); } // 真绷直了：线在细细地颤，上头的水一粒一粒甩出去
+   }
++  /** 一粒细水珠，往线的两侧甩 */
++  private mote(p: THREE.Vector3, v: number, s: SeaState) { const l = this.rope.lead, t = this.st.tip, a = Math.atan2(l.x - t.x, t.z - l.z) + (rnd() < 0.5 ? 0 : Math.PI); this.fx.spray.toss(p.x, p.z, 2, { R: 0.03, out: 2.6 * v, up: 2 * v, r: 0.05, y: p.y, dir: a, arc: 0.9, vx: s.boat.vx * 0.4, vz: s.boat.vz * 0.4, long: 0.05, free: true }); }
+   /** 绳上挂着的水整条崩出来 */
+-  private shake(up: number, n: number, s: SeaState) { for (let i = 1; i < 8; i++) { this.rope.point(i / 8, V); this.fx.spray.drip(V.x, V.y, V.z, 1.3, s.boat.vx * 0.3, up, s.boat.vz * 0.3, n, true); } }
++  private shake(up: number, n: number, s: SeaState) { for (let i = 1; i < 14; i++) { this.rope.point(i / 14, V); this.fx.spray.drip(V.x, V.y, V.z, 0.5, s.boat.vx * 0.3, up, s.boat.vz * 0.3, Math.max(1, n - 1), true); } }
+   /** 松手救回来了：竿子猛地往上弹，绳子软下来，线哗地吐出去。k 刚才绷到几成 */
+   private spring(k: number) { this.reb.v += 3 + 6 * k; this.rope.ease(0.7 + 1.5 * k, 0.12 + 0.3 * k); const e = this.rope.reel; this.fx.spray.toss(e.x, e.z, 4 + 8 * k, { R: 0.12, out: 2.4, up: 3 + 2 * k, r: 0.1, y: e.y, free: true }); }
+   /** 人的动作与绳子。鱼嘴、饵的位置从 fish 拿 */
+@@ -82,12 +94,18 @@ export class HullView {
+     this.crew.man(this.r, f, s.held ? this.hold : fish.tail, this.rope.lead, s.held ? Math.max(0.001, s.held.t) : 0); this.holdK = this.crew.holdK; if (this.holdK > 0 && this.crew.hold.lengthSq() > 1) this.hold.copy(this.crew.hold); else { V.set(-Math.sin(st.pose.yaw) * 0.86 + st.pose.x, st.pose.y + 1.9, -Math.cos(st.pose.yaw) * 0.86 + st.pose.z); this.hold.copy(V); } this.grip.copy(this.hold).sub(st.pose as unknown as THREE.Vector3);
+     // 拖着饵：竿放平一些指着它，绳子微微吃着劲；按下收线那一下整个人往后一挺，把饵抖出水面
+     const p = a.rig!.p, J = this.jerk, w = (this.trail = damp(this.trail, bait && this.r.phase === 'cruise' ? 1 : 0, 10, dt)), sway = Math.sin(s.t * 2.1); p.rp = lerp(p.rp!, 0.62 + 0.05 * sway + 0.95 * J, w); p.ry = lerp(p.ry!, -0.12, w); p.gy! += w * (0.04 + 0.16 * J); p.sp! += w * 0.42 * J; p.hp! += w * 0.2 * J; if (bait && rope.reeling) { p.cr = Math.max(p.cr!, w); a.reel = 1; }
+-    this.bend = damp(this.bend, bait ? 0.2 + 0.3 * s.bait.swing + 0.45 * J : 0.04 + 0.86 * this.deep, 12, dt); if (bait || this.deep > 0.02) a.bend = Math.max(a.bend ?? 0, this.bend);
+-    this.tug(s, dt); const R = this.rope, Q = this.deep * (1 - 0.8 * this.gold); /* 往上硬拽时直起身来，不再探着看 */ if (Q > 0.01) { p.rp = lerp(p.rp!, 0.34, Q); p.ry = lerp(p.ry!, 0, Q); p.hp! -= 0.28 * Q; p.sp! -= 0.62 * Q; p.kp! -= 0.35 * Q; p.gy! -= 0.1 * Q; p.gz! -= 0.08 * Q; p.cr = lerp(p.cr!, 0, Q); if (!this.held) a.reel = 0; if (R.dive > 0.6 && (this.drop += dt) > 0.32) { this.drop = 0; const e = R.entry; this.fx.pops.add({ x: e.x, y: e.y + 0.06, z: e.z, kind: P.ring, flat: true, r0: 0.12, r1: 1.15, life: 0.75, a: WHITE, b: AQUA, al: 0.8, w: 0.1, up: 0.5, free: true }); this.fx.spray.toss(e.x, e.z, 2, { R: 0.05, out: 0.5, up: 1.2, r: 0.04, free: true }); } }
++    this.tug(s, dt); const R = this.rope, Q = this.deep * (1 - 0.8 * this.gold); /* 往上硬拽时直起身来，不再探着看 */ if (Q > 0.01) { p.rp = lerp(p.rp!, 1.25, Q); p.ry = lerp(p.ry!, 0, Q); p.hp! -= 0.28 * Q; p.sp! -= 0.62 * Q; p.kp! -= 0.35 * Q; p.gy! -= 0.1 * Q; p.gz! -= 0.08 * Q; p.cr = lerp(p.cr!, 0, Q); if (!this.held) a.reel = 0; if (R.dive > 0.6 && (this.drop += dt) > 0.32) { this.drop = 0; const e = R.entry; this.fx.pops.add({ x: e.x, y: e.y + 0.06, z: e.z, kind: P.ring, flat: true, r0: 0.12, r1: 1.15, life: 0.75, a: WHITE, b: AQUA, al: 0.8, w: 0.1, up: 0.5, free: true }); this.fx.spray.toss(e.x, e.z, 2, { R: 0.05, out: 0.5, up: 1.2, r: 0.04, free: true }); } }
++    if (this.r.phase === 'fight') p.rp = Math.max(p.rp!, lerp(0.7, 1.14, smooth(0.3, 0.6, this.rod.x)) - 0.1 * smooth(0.8, 1, this.rod.x)); // 越吃劲握把越要竖着顶住，弯才全落在竿身上；竿放平了，再大的劲也看不出弯
++    // 竿长了会戳进石柱里：前头有柱子就把竿竖起来，竿尖留在柱子这一边
++    { const h = this.crew.head, ux = -Math.sin(a.face!), uz = -Math.cos(a.face!); let need = 0; if (on && this.r.phase !== 'air') for (const c of s.rocks) { if (!c.tall) continue; const dx = c.x - h.x, dz = c.z - h.z, along = dx * ux + dz * uz, off = Math.abs(dx * uz - dz * ux), R = c.r + 0.6; if (along > 0 && off < R && along < LEN + R) need = Math.max(need, Math.acos(clamp((along - Math.sqrt(R * R - off * off)) / (LEN * 0.9), 0.05))); } this.dodge = damp(this.dodge, need, need > this.dodge ? 14 : 5, dt); if (this.dodge > 0.05) p.rp = Math.max(p.rp!, this.dodge); }
+     // 线哗哗往外跑：轮子上甩出一蓬水雾
+     if (R.zip > 0.25 && (this.fizz += dt * 15 * R.zip) > 1) { this.fizz = 0; const e = R.reel, vx = s.boat.vx * 0.6 + this.aim.x * 3, vz = s.boat.vz * 0.6 + this.aim.z * 3; this.fx.spray.toss(e.x, e.z, 5, { R: 0.12, out: 1.8, up: 3.4, r: 0.1, y: e.y, vx, vz, free: true }); this.fx.pops.add({ x: e.x, y: e.y, z: e.z, kind: P.soft, r0: 0.15, r1: 0.6, life: 0.3, a: WHITE, b: [0.7, 0.95, 1], al: 0.4, vx, vz, vy: 0.8, up: 1.2, free: true }); }
++    // 鱼被拽上天：起跳那一下竿狠狠弯向它，它往上走竿就慢慢弹回来，落水时再点一下头。竿一直指着鱼那边，不许背着它
++    const q = s.hooked, sky = this.r.phase === 'air' && !!q && on; let to = bait ? 0.18 + 0.27 * s.bait.swing + 0.5 * J : on ? this.arch(s) : 0;
++    if (sky) { const h = this.crew.head, u = (this.sky01 = q.t / Math.max(0.2, q.t + Math.max(0, q.landT))), e = Math.atan2(fish.tail.y - h.y, Math.max(1.5, Math.hypot(fish.tail.x - h.x, fish.tail.z - h.z))), w = smooth(0.2, 0.55, this.r.pt); p.rp = lerp(Math.min(p.rp!, 1.45), clamp(e + 0.6, 0.8, 1.35), w); p.ry = 0.05; to = Math.max(to, (0.2 + 0.78 * (1 - smooth(0.1, 0.78, u))) * R.tight * R.straight); } else if (this.sky01 >= 0) { this.sky01 = -1; if (fight(s)) { this.reb.v -= 5; this.rod.v += 7; } }
++    this.sway(to, dt); if (this.r.phase !== 'lost') a.bend = HullView.flexOf(this.rod.x) * (1 - 0.3 * this.reb.x);
+     // 竿往哪边弯：鱼远时照竿尖到绳子算，鱼贴到船边时改从人这儿算，不然竿尖一晃过鱼头方向就反过来，来回抽
+-    const lead = this.rope.lead, far = Math.max(this.deep, smooth(4, 9, lead.distanceTo(this.crew.head))), D = V.copy(this.crew.head).lerp(st.tip, far).sub(lead).negate(); if (D.lengthSq() > 0.04) this.aim.lerp(D.normalize(), 1 - Math.exp(-22 * dt)); if (this.aim.lengthSq() < 0.01) this.aim.set(0, -1, 0);
++    const lead = this.rope.lead, far = Math.max(this.deep, smooth(4, 9, lead.distanceTo(this.crew.head))), D = V.copy(this.crew.head).lerp(st.tip, far).sub(lead).negate(); if (D.lengthSq() > 0.04) this.aim.lerp(D.normalize(), 1 - Math.exp(-(sky ? 14 : 8) * dt)); if (this.aim.lengthSq() < 0.01) this.aim.set(0, -1, 0);
+     l.on = on || this.rope.on; l.end.copy(st.tip).addScaledVector(D.copy(this.aim).normalize(), 12); l.vib = 0; l.charge = l.heat = 0;
+     const c = this.crew; KEEP[0]!.set(c.head.x, c.head.y + 0.1, c.head.z, 0.36); KEEP[1]!.set(c.feet.x, c.feet.y, c.feet.z, 0.4);
+     // 绷紧了勒着石头：贴着的地方一直往外崩水珠
+@@ -97,16 +115,15 @@ export class HullView {
+   private saved(s: SeaState) {
+     this.spring(1); this.reb.v += 2; this.rope.ease(2.8, 0.85); this.shake(4, 4, s); const e = this.rope.reel, b = s.boat; this.fx.spray.toss(e.x, e.z, 16, { R: 0.15, out: 3.4, up: 5.5, r: 0.13, y: e.y, vx: b.vx, vz: b.vz, free: true });
+     this.fx.pops.add({ x: e.x, y: e.y, z: e.z, vx: b.vx, vz: b.vz, kind: P.rays, r0: 0.6, r1: 3, life: 0.45, a: WHITE, b: AQUA, w: 15, up: 1.5, free: true });
+-    for (let i = 0; i < 6; i++) { this.rope.point(0.1 + 0.15 * i, V); this.fx.pops.add({ x: V.x, y: V.y, z: V.z, t0: 0.035 * i, kind: P.spark, r0: 0.75 - 0.06 * i, r1: 0.15, life: 0.3, a: WHITE, b: AQUA, up: TOP, free: true }); } // 一串亮光顺着绳子往外跑
+   }
+   event(e: SeaEvent, s: SeaState) {
+     const { spray, pops } = this.fx, R = this.rope, b = s.boat; this.water.event(e, b);
+-    if (e.k === 'bite' || e.k === 'steal') { this.bit = 0; R.pluck(0.8); } else if (e.k === 'newbait') this.cast = 0; else if (e.k === 'hopbait') { this.jerk = 1; R.pluck(0.5); } else if (e.k === 'grab') { this.jerk = 0.6; R.pluck(0.7); } else if (e.k === 'jolt') R.pluck(0.4 + 0.5 * e.v); else if (e.k === 'burst') R.pluck(1); else if (e.k === 'surge') R.pluck(s.rope.reeling ? 1 : 0.35); else if (e.k === 'spare') this.saved(s); else if (e.k === 'loosen') { if (s.rope.reeling) { R.catch(); this.reb.v -= 4; this.shake(2.5, 3, s); } } else if (e.k === 'ram' && b.vy > 7) { this.fling = 0; this.roll = Math.sign(b.spin) || 1; }
++    if (e.k === 'bite' || e.k === 'steal') { this.bit = 0; R.pluck(0.8); } else if (e.k === 'newbait') this.cast = 0; else if (e.k === 'hopbait') { this.jerk = 1; R.pluck(0.5); } else if (e.k === 'grab') { this.jerk = 0.6; R.pluck(0.7); } else if (e.k === 'jolt') R.pluck(0.4 + 0.5 * e.v); else if (e.k === 'burst') R.pluck(1); else if (e.k === 'surge') R.pluck(s.rope.reeling ? 1 : 0.35); else if (e.k === 'spare') this.saved(s); else if (e.k === 'loosen') { if (s.rope.reeling) { R.pluck(1); this.reb.v -= 4; this.shake(2.5, 3, s); } } else if (e.k === 'ram' && b.vy > 7) { this.fling = 0; this.roll = Math.sign(b.spin) || 1; }
+     else if (e.k === 'letgo') { this.lost = 0; R.loose(); const k = s.skiff; pops.add({ x: k.x, y: 1.5, z: k.z, kind: P.soft, r0: 0.2, r1: 1, life: 0.3, a: WHITE, b: AQUA, up: 1.5, free: true }); for (let i = 5; i < 10; i++) { R.point(i / 10, V); spray.drip(V.x, V.y, V.z, 1.2, 0, 1.5, 0, 2, true); } } // 那头松了手，绳子甩着水弹回来，人往后坐个空
+-    else if (e.k === 'taut') { R.pluck(0.45 + 0.55 * e.v); if (s.t - this.shed < 0.5) return; this.shed = s.t; for (let i = 1; i < 8; i++) { R.point(i / 8, V); spray.drip(V.x, V.y, V.z, 1.4, b.vx * 0.3, 1.5 + 1.5 * e.v, b.vz * 0.3, 2 + Math.round(2 * e.v), true); } } // 猛地绷直，绳上挂着的水整条崩出来
++    else if (e.k === 'taut') { R.pluck(0.45 + 0.55 * e.v); if (s.t - this.shed < 0.5) return; this.shed = s.t; for (let i = 1; i < 8; i++) { R.point(i / 8, V); spray.drip(V.x, V.y, V.z, 0.6, b.vx * 0.3, 1.5 + 1.5 * e.v, b.vz * 0.3, 2 + Math.round(2 * e.v), true); } } // 猛地绷直，绳上挂着的水整条崩出来
+     else if (e.k === 'snap' || e.k === 'spit') { this.lost = 0; R.snap(); R.point(0.62, V); pops.add({ x: V.x, y: V.y + 0.2, z: V.z, kind: P.rays, r0: 0.5, r1: 3.2, life: 0.36, a: WHITE, b: [1, 0.2, 0.2], w: 13, up: 1.5, free: true }); spray.drip(V.x, V.y, V.z, 3, 0, 3, 0, 14, true); }
+     else if (e.k === 'wrap') { // 绳子搭上石头了：一圈短光、一蓬水珠，叫人看见它真能绕上去
+-      R.flash(); R.pluck(0.35); const w = s.rope.wraps.find((q) => q.rock.x === e.x && q.rock.z === e.z), r = w ? w.rock.r + 0.3 : 2, a = w ? w.a0 + w.side * w.arc * 0.5 : Math.atan2(b.z - e.z, b.x - e.x), x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, up = r * 2 + 1;
++      R.pluck(0.35); const w = s.rope.wraps.find((q) => q.rock.x === e.x && q.rock.z === e.z), r = w ? w.rock.r + 0.3 : 2, a = w ? w.a0 + w.side * w.arc * 0.5 : Math.atan2(b.z - e.z, b.x - e.x), x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, up = r * 2 + 1;
+       pops.add({ x: e.x, y: 1.2, z: e.z, kind: P.ring, flat: true, r0: r * 0.95, r1: r * 1.9, life: 0.42, a: WHITE, b: AQUA, w: 0.13, up, free: true }); pops.add({ x, y: 1.25, z, kind: P.spark, r0: 0.7, r1: 1.9, life: 0.34, a: WHITE, b: AQUA, up, free: true }); spray.toss(x, z, 18, { R: 0.15, out: 4.2, up: 4.6, r: 0.11, y: 1.2, dir: a, arc: 2.6, free: true });
+     }
+   }
+diff --git a/hookwave/sea/main.ts b/hookwave/sea/main.ts
+index 914a209..2662625 100644
+--- a/hookwave/sea/main.ts
++++ b/hookwave/sea/main.ts
+@@ -14,6 +14,7 @@ import { Input } from './input';
+ import type { Look } from './look';
+ import { BAY, at } from './map';
+ import { Pace, auto, type Stat } from './pace';
++import { SEA_ROD } from './rod';
+ import { SeaSet } from './set';
+ import { Sea } from './sim';
+ import { SeaSound } from './sound';
+@@ -44,8 +45,8 @@ class Play {
+     this.input = new Input($('game')); this.hud = new Hud($('game'), this.input);
+     let sw = 0, sh = 0, sr = 0; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = devicePixelRatio || 1; if (w < 2 || h < 2 || (w === sw && h === sh && r === sr)) return; sw = w; sh = h; sr = r; st.engine.resize(w, h); if (this.asp && Math.abs(Math.log(w / h / this.asp)) > 0.3) { this.cam.snap(); st.engine.cut(); } this.asp = w / h; };
+     size(); addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250)); new ResizeObserver(size).observe(canvas);
+-    { const g = st.engine.q, l = g.level; g.level = 'low'; try { await st.load('sunny', { ch2: 1, ch3: 1 }, 7, { day: 1, time: Number(Q.get('t') ?? 10) }, (k) => set(0.1 + 0.75 * k)); } finally { g.level = l; } } /* 岛和港口离得远，按低档建：省几十兆贴图、一半三角 */ st.setShip(SHIPS.skiff!, { rod: 'bamboo', reel: 'wood', line: 'silk' }, {}); st.fighting = true; if (this.lost) return false;
+-    this.world = { depth: (x, z) => -st.land.heightAt(x, z) }; this.fresh0(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1), Q.has('new') ? {} : mine); this.fx = new Fx(st); this.set = new SeaSet(st, this.fx); this.view = new SeaView(st, this.fx); this.view.fishes.mate = this.set.skiff.grip; this.view.warm(); st.warm(); this.stage(); set(0.95); await tick(); if (this.lost) return false;
++    { const g = st.engine.q, l = g.level; g.level = 'low'; try { await st.load('sunny', { ch2: 1, ch3: 1 }, 7, { day: 1, time: Number(Q.get('t') ?? 10) }, (k) => set(0.1 + 0.75 * k)); } finally { g.level = l; } } /* 岛和港口离得远，按低档建：省几十兆贴图、一半三角 */ st.setShip(SHIPS.skiff!, { rod: SEA_ROD, reel: 'wood', line: 'silk' }, {}); st.fighting = true; if (this.lost) return false;
++    this.world = { depth: (x, z) => -st.land.heightAt(x, z) }; this.fresh0(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1), Q.has('new') ? {} : mine); this.fx = new Fx(st); this.set = new SeaSet(st, this.fx); this.view = new SeaView(st, this.fx); this.view.fishes.mate = this.set.skiff.grip; this.hud.rod = this.view.hull.rope.marks; this.view.warm(); st.warm(); this.stage(); set(0.95); await tick(); if (this.lost) return false;
+     this.cam.steady = mine.steady ?? matchMedia('(prefers-reduced-motion: reduce)').matches; this.sound.mute(!!mine.mute); const music = mine.music ?? 1, fx = mine.fx ?? 1; this.sound.volume(music, fx); const set0 = { steady: this.cam.steady, mute: !!mine.mute, version: __V__, look, music, fx }; this.hud.settings(set0); Object.assign(this.hud, { onLook: (v: Look) => this.setLook(v), stat: () => this.look(), onVolume: (m: number, x: number) => { this.sound.volume(m, x); Save.write({ music: m, fx: x }); } }); /* 画质那一行：选了哪档、现在跑成什么样 */
+     this.hud.onSteady = (v) => { this.cam.steady = v; Save.write({ steady: v }); }; this.hud.onMute = (v) => { this.sound.mute(v); Save.write({ mute: v }); }; this.hud.onReset = () => this.reset(); this.hud.onStart = () => { this.live = true; }; this.input.onAny = () => { this.sound.unlock(); if (this.ready) this.hud.begin(); };
+     st.engine.addPre(-1000, (f) => this.frame(f)); st.sky.settle(); for (let i = 0; i < 3; i++) { this.step(1 / 30); await tick(); if (this.lost) return false; } this.ready = true;
+diff --git a/hookwave/sea/rod.ts b/hookwave/sea/rod.ts
+new file mode 100644
+index 0000000..23af020
+--- /dev/null
++++ b/hookwave/sea/rod.ts
+@@ -0,0 +1,12 @@
++// 这一页自己的鱼竿：比正式版的长一倍，镜头在三十米外也看得清它弯了几成。
++// 握把、线轮、受力弯曲都用原来那一套（src/render/boat/axe.ts），只多登记一种样子；看得见的竿身由 hull-rope.ts 照输出分辨率画在最上头，边缘才利落。
++import { RODS } from '../src/render/boat/axe';
++import { hex } from '../src/render/boat/geo';
++
++/** 竿长（米）；看得见的竿身从几成处开始（再往后是手和线轮）、深色握把到几成处；各导环在几成处 */
++export const LEN = 6.4, FIRST = 0.85 / LEN, GRIP = 1.3 / LEN, GUIDES = [1.36, 1.72, 2.06, 2.38, 2.67, 2.93, 3.16].map((s) => s / 3.35);
++/** 竿身半径（米），k 为 0 竿尾 .. 1 竿尖。画得比真竿粗，不然在这个镜头下只有一个像素 */
++export const ROD_R = (k: number) => 0.024 + 0.05 * Math.pow(Math.max(0, 1 - k), 1.05);
++export const SEA_ROD = 'sea';
++/** 网格里的竿梢藏在画出来的竿身底下，细一点就行；bendy 越大越软 */
++RODS[SEA_ROD] = { ...RODS.bamboo!, L: LEN, r: (s) => (s < 1.02 ? 0.02 : 0.008 + 0.014 * Math.max(0, 1 - (s - 1.02) / (LEN - 1.02))), blank: hex('#FF7A1F'), tip: hex('#FFD84A'), bendy: 1 };
+diff --git a/hookwave/src/render/boat/index.ts b/hookwave/src/render/boat/index.ts
+index 6da4559..7ddf110 100644
+--- a/hookwave/src/render/boat/index.ts
++++ b/hookwave/src/render/boat/index.ts
+@@ -48,6 +48,8 @@ export interface BoatExt extends BoatApi {
+   /** 船漆；null 用出厂涂装 */
+   setPaint(p: BoatPaint | null): void;
+   head(out: THREE.Vector3): THREE.Vector3;
++  /** 竿上离竿尾 s 米那一点（世界坐标，弯着就跟着弯）与竿有多长；线轮正中 */
++  rodAt(s: number, out: THREE.Vector3): THREE.Vector3; readonly rodLen: number; reelAt(out: THREE.Vector3): THREE.Vector3;
+   /** 左手掌心：mode='land' 末段举着弦，小鱼挂在这里 */
+   palm(out: THREE.Vector3): THREE.Vector3;
+   /** 弦总长与收放累计，供音画对齐 */
+@@ -94,7 +96,7 @@ export function createBoat(engine: Engine, shipId: string, opt: { look?: Look; p
+       const y = -rise, zs = [wl.bow + (wl.stern - wl.bow) * 0.08, 0, wl.stern - (wl.stern - wl.bow) * 0.06]; local(0, y, wl.bow, marks.bow); local(0, y, wl.stern, marks.stern); for (const s of [-1, 1] as const) { const P = s < 0 ? 'port' : 'star'; local(s * wl.x(zs[0]), y, zs[0], marks[`${P}Bow` as 'portBow']); local(s * wl.x(0), y, 0, marks[`${P}Mid` as 'portMid']); local(s * wl.x(zs[2]), y, zs[2], marks[`${P}Aft` as 'portAft']); }
+       const F = M.fix; local(F.gun[0], F.gun[1] + 0.8, F.gun[2] - 0.8, marks.gun); local(-F.tie[0], F.tie[1], F.tie[2], marks.tiePort); local(F.tie[0], F.tie[1], F.tie[2], marks.tieStar); local(...F.lamp, marks.lamp); if (api.light) { api.light.position.copy(marks.lamp); api.light.intensity = 0; }
+     },
+-    rodTip: (o) => rod.tip(o), head: (o) => rider.head(o), palm: (o) => rider.palm(o), setLure(k) { kind = k; bait.set(k); }, setLook(l) { look = { ...look, ...l }; rider.setLook(look); }, setPaint(p) { paint = p; },
++    rodTip: (o) => rod.tip(o), rodAt: (s, o) => rod.at(s, 0, 0, o), get rodLen() { return rod.style.L; }, reelAt: (o) => rod.at(ROD.reel, 0, -rod.reelR - 0.03, o), head: (o) => rider.head(o), palm: (o) => rider.palm(o), setLure(k) { kind = k; bait.set(k); }, setLook(l) { look = { ...look, ...l }; rider.setLook(look); }, setPaint(p) { paint = p; },
+     setShip(s) { if (s === id) return; id = s; seen = false; }, setGear(g) { gear = { ...g }; }, setMods(x) { mods = { ...x }; },
+     dispose() { if (dead) return; dead = true; off(); free(); engine.lights.remove(rim); object.removeFromParent(); },
+   };
