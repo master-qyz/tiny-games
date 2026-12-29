@@ -1,6 +1,7 @@
 // 金猫和真货的定稿模型（GPT 照图建的），倒进 goldcat.js 那个合并器：一只猫还是一张网格、一个材质、一次绘制。没有模型文件就返回 null，goldcat.js 用初稿。
 // 模型用的是普通玩具材质的写法，这里换成金猫材质的：金属面归“真货金光”那盏灯，眼珠归眼睛灯，肉垫归爪心灯；颜色跟初稿的金子对齐，不然在街上偏棕发暗
 import * as THREE from 'three';
+import { PAPER_FIT } from '../data/tune/models.js';
 import { geoOf, has, into, model, whole } from './gpt/index.js';
 import { soften, split } from './soften.js';
 
@@ -54,8 +55,8 @@ export function cartOf(k, W, wheel) {
 // ---------------------------------------------------------------- 纸箱猫：返工后的头、身子就在骨头的位置上，不用再挪
 const BOX_ID = 'papercat';
 export const hasBox = () => !!geoOf(BOX_ID) && !!geoOf(BOX_ID, 'head');
-/** 倒进纸箱猫的一块：n 哪一块，o 零件在模型里的原点 */
-export function boxPart(k, n) { const o = BOX_AT[n]; into(k, null, { geo: soften(geoOf(BOX_ID, n), { tol: .008, crease: 40 }), x: o[0], y: o[1], z: o[2] }); }
+/** 倒进纸箱猫的一块：抱金币和垂手用同一截纸筒，绕肘部转 */
+export function boxPart(k, n) { const hug = n === 'hug', node = hug ? 'foreL' : n, [x, y, z] = BOX_AT[node]; into(k, BOX_ID, { node, x, y, z, ...(hug && PAPER_FIT.hug) }); }
 const BOX_AT = { body: [0, 0, 0], head: [0, 1.02, -.05], arm: [-.6, .78, .12], mitt: [-.875, 1.49, .27], foreL: [.87, .56, .6], strawL: [.44, 1.27, .45], lidL: [.262, 1.415, .435] };
 
 // ---------------------------------------------------------------- 金猫：比初稿胖一圈，所以真货摆的位置、骨头的位置另有一份

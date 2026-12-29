@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { Kit, arcPts, box, cachedGeo, cachedMesh, cyl, deform, extrude, hexa, lathe, ring, rrect, sphere, taper, torus, tube, quad } from './kit.js';
 import { fitText, textTex, toyMat } from './materials.js';
-import { into, model } from './gpt/index.js';
+import { geoOf, into, model, whole } from './gpt/index.js';
 import { makeRng } from '../core/util.js';
+import { PROP_FIT } from '../data/tune/models.js';
 import { L } from '../i18n.js';
 
 const PI = Math.PI, H = PI / 2, STEEL = '#3a3634', STEEL2 = '#6e6a66', DARK = '#241d1b', GOLD = '#e0a23a', BRASS = '#d9973a', RED = '#d2362a', CREAM = '#fbf1dc', FOAM = '#fffaf0', HOLLOW = '#d3e6ee', YELLOW = '#ffc23d', BAMBOO = '#d8b25a', WOOD = '#b97a45', WOOD2 = '#8f5a34';
@@ -23,6 +24,10 @@ const spot = (up, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x
 const gpt = (id) => { const m = model(id); if (m) m.root.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return m; };
 /** 定稿里会转的零件，轴不一定正好在它自己的中心上：把轴挪过去（at 是在它盒子里的位置，0–1），返回真正该转的那一层 */
 const axle = (node, at = [0.5, 0.5, 0.5]) => { const b = new THREE.Box3(); node.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox); } }); const c = new THREE.Vector3(...at).multiply(b.getSize(new THREE.Vector3())).add(b.min), g = group(node.name + ':axle'); g.position.copy(node.position).add(c); node.parent.add(g); g.add(node); node.position.copy(c).negate(); return g; };
+/** 不动的小件：整件是一块网格（装不出来就是 null，用初稿） */
+const still = (g) => { if (!g) return null; const m = new THREE.Mesh(g, toyMat); m.castShadow = m.receiveShadow = true; return m; };
+/** 压板和踏板的定稿：r 米大，只压得动上面那块 */
+const pad = (id, r) => { const m = gpt(id); if (!m) return null; const top = m.nodes.top; m.root.scale.set(r / D.plate, 1, r / D.plate); const press = (u) => { top.position.y = 0.08 - u * 0.1; }; press(0); return { root: m.root, press, r, top }; };
 const lerp = (a, b, t) => a + (b - a) * t;
 /** 一圈黄黑斜条：沿 x 摆在前面那一面 */
 const hazard = (k, w, h, z, y, n) => { for (let i = 0; i < n; i++) { const x = -w / 2 + ((i + 0.5) * w) / n, a = w / n / 2, s = h * 0.42; k.add(hexa([[x - a, y - h / 2, z], [x, y - h / 2, z], [x - a + s, y + h / 2, z], [x + s, y + h / 2, z], [x - a, y - h / 2, z + 0.012], [x, y - h / 2, z + 0.012], [x - a + s, y + h / 2, z + 0.012], [x + s, y + h / 2, z + 0.012]], 0), DARK, 'rubber', { ao: 0 }); } };
@@ -52,24 +57,28 @@ export function foamPoolDraft() {
 /** 泡沫池。foam 起伏、duck 漂着，都由 bob(t) 管；nozzles 四只喷头 */
 export function foamPool() {
   const m = gpt('zero_pool'), [w, d] = D.pool, o = m ? { root: m.root, foam: m.nodes.foam, duck: null, nozzles: Object.values(m.sockets) } : foamPoolDraft(), y0 = o.foam.position.y; if (m?.nodes.bridge) m.nodes.bridge.visible = false; // 定稿里那段折桥朝向不对，桥用 foamBridge
+  if (m && geoOf('zero_bridge')) { // 泡沫池的鸭子连着池沿，恰好在新桥正中。只挪副本上的鸭子，泡沫最高处也留在桥板下。
+    const { body } = m.nodes, { duck, foam } = PROP_FIT.pool; body.geometry = cachedGeo('zero:sideDuck', () => deform(body.geometry.clone(), (v) => { if (Math.abs(v.x) < w / 4 && Math.abs(v.z) < d / 4) { v.z += duck.z; v.y += duck.y; } }, false)); o.foam.scale.y = foam;
+  }
   o.w = w; o.d = d; o.bob = (t) => { o.foam.position.y = y0 + Math.sin(t * 1.3) * 0.02; if (o.duck) { o.duck.position.set(1.2 + Math.sin(t * 0.31) * 0.7, 0.42 + Math.sin(t * 1.9) * 0.03, 2.1 + Math.cos(t * 0.23) * 0.8); o.duck.rotation.set(Math.sin(t * 1.6) * 0.1, t * 0.2, Math.sin(t * 2.1) * 0.12); } }; return o;
 }
 /** 折叠桥：从踏板那头一节一节伸过来，跨过 len 米。原点在踏板那一头，朝 −X 伸。set(0–1) */
 export function foamBridge(len = D.pool[0], n = 5) {
-  const root = group('zero:bridge'), one = len / n, parts = Array.from({ length: n }, (_, i) => { const m = mesh('span' + one.toFixed(2), (k) => { k.add(box(one + 0.12, 0.08, 1.9, 0.02), '#c9803e', 'wood', {}); for (let j = 0; j < 4; j++) k.add(box(0.06, 0.03, 1.84, 0.008), WOOD2, 'wood', { x: -one / 2 + ((j + 0.5) * one) / 4, y: 0.045 }); for (const s of [-1, 1]) { k.add(box(one + 0.12, 0.13, 0.09, 0.02), RED, 'paint', { z: s * 0.95, y: 0.03 }); k.add(cyl(0.035, 0.035, 0.34, 7), STEEL2, 'metal', { x: one * 0.36, y: -0.2, z: s * 0.8 }); } }); root.add(m); return m; });
-/* 没伸出来的时候一摞叠在踏板边上；伸的时候最远那节领头，一节一节留下来 */
+  const root = group('zero:bridge'), one = len / n, span = geoOf('zero_bridge'), parts = Array.from({ length: n }, (_, i) => { const m = span ? still(span) : mesh('span' + one.toFixed(2), (k) => { k.add(box(one + 0.12, 0.08, 1.9, 0.02), '#c9803e', 'wood', {}); for (let j = 0; j < 4; j++) k.add(box(0.06, 0.03, 1.84, 0.008), WOOD2, 'wood', { x: -one / 2 + ((j + 0.5) * one) / 4, y: 0.045 }); for (const s of [-1, 1]) { k.add(box(one + 0.12, 0.13, 0.09, 0.02), RED, 'paint', { z: s * 0.95, y: 0.03 }); k.add(cyl(0.035, 0.035, 0.34, 7), STEEL2, 'metal', { x: one * 0.36, y: -0.2, z: s * 0.8 }); } }); if (span) m.scale.x = (one + 0.12) / 1.58; root.add(m); return m; });
+  /* 没伸出来的时候一摞叠在踏板边上；伸的时候最远那节领头，一节一节留下来 */
   const set = (u) => parts.forEach((m, i) => { const out = Math.min(i + 0.5, 0.5 + u * (n - 1)); m.position.set(-out * one, D.deck - (n - 1 - i) * 0.004, 0); m.visible = i === 0 || u > 0.002; }); set(0); return { root, set, len, w: 1.9 };
 }
 /** 大红踏板：踩下去、砸下去都算。press(0–1) */
 export function footPlate(r = D.plate) {
+  const m = pad('zero_foot', r); if (m) return m;
   const root = group('zero:plate'), top = group('top'); root.add(mesh('plateBase', (k) => { k.add(cyl(r + 0.22, r + 0.16, 0.1, 28, 0.03), STEEL, 'metal', { y: 0.05 }); k.add(ring(r + 0.17, r + 0.05, 0.05, 28), YELLOW, 'paint', { y: 0.11 }); }), top); top.add(mesh('plateTop', (k) => { k.add(cyl(r, r - 0.03, 0.16, 28, 0.04), RED, 'paint', { y: 0.08 }); k.add(ring(r * 0.72, r * 0.6, 0.03, 26), '#ff8a6a', 'paint', { y: 0.165 }); k.add(extrude(rrect(0.16, 0.5, 0.05), 0.02, 0), CREAM, 'paint', { rx: -H, y: 0.17, z: -0.05 }); k.add(extrude([[-0.26, 0.05], [0.26, 0.05], [0, -0.3]], 0.02, 0), CREAM, 'paint', { rx: -H, y: 0.171, z: 0.1, ry: 0 }); }));
   const press = (u) => { top.position.y = 0.08 - u * 0.1; }; press(0); return { root, press, r, top };
 }
 const brickGeo = (k, o = {}, mark = true) => { k.add(taper(0.52, 0.2, 0.27, 0.42, 0.19, 0.03), GOLD, 'gold', o); if (mark) k.at(o, () => k.add(box(0.2, 0.012, 0.09, 0), '#b8781e', 'gold', { y: 0.1 })); };
 /** 一块拿得动、扔得出的大金砖 */
-export const goldBrick = () => mesh('brick', (k) => brickGeo(k));
+export const goldBrick = () => { const m = still(geoOf('zero_brick')); if (!m) return mesh('brick', (k) => brickGeo(k)); m.userData.grip = PROP_FIT.grip; return m; };
 /** 金砖堆：随便拿，拿不完 */
-export const brickPile = () => mesh('bricks', (k) => { const R = makeRng(9); k.add(box(1.5, 0.12, 0.95, 0.02), WOOD, 'wood', { y: 0.06 }); for (let y = 0; y < 4; y++) for (let i = 0; i < 4 - (y > 1 ? y - 1 : 0); i++) for (let j = 0; j < (y > 2 ? 2 : 3); j++) if (y > 1 || j !== 1 || i === 0 || i === 3) /* 埋在里头的几块看不见，不摆 */ brickGeo(k, { x: (y % 2 ? j - 1 : i - 1.5 + (y > 1 ? 0.5 * (y - 1) : 0)) * (y % 2 ? 0.46 : 0.34) + (R() - 0.5) * 0.03, y: 0.22 + y * 0.2, z: (y % 2 ? i - 1.5 + 0.5 * Math.max(0, y - 1) : j - 1) * (y % 2 ? 0.22 : 0.29), ry: (y % 2 ? 0 : H) + (R() - 0.5) * 0.12, s: 0.82 }, y === 3); });
+export const brickPile = () => still(whole('zero_bricks')) || mesh('bricks', (k) => { const R = makeRng(9); k.add(box(1.5, 0.12, 0.95, 0.02), WOOD, 'wood', { y: 0.06 }); for (let y = 0; y < 4; y++) for (let i = 0; i < 4 - (y > 1 ? y - 1 : 0); i++) for (let j = 0; j < (y > 2 ? 2 : 3); j++) if (y > 1 || j !== 1 || i === 0 || i === 3) /* 埋在里头的几块看不见，不摆 */ brickGeo(k, { x: (y % 2 ? j - 1 : i - 1.5 + (y > 1 ? 0.5 * (y - 1) : 0)) * (y % 2 ? 0.46 : 0.34) + (R() - 0.5) * 0.03, y: 0.22 + y * 0.2, z: (y % 2 ? i - 1.5 + 0.5 * Math.max(0, y - 1) : j - 1) * (y % 2 ? 0.22 : 0.29), ry: (y % 2 ? 0 : H) + (R() - 0.5) * 0.12, s: 0.82 }, y === 3); });
 /** 身上挂的一身泡泡 */
 export const suds = () => mesh('suds', (k) => { const R = makeRng(4); for (let i = 0; i < 26; i++) { const a = R() * 6.28, y = R() * 0.75, r = 0.26 - Math.abs(y - 0.35) * 0.1; k.add(sphere(0.05 + R() * 0.07, 7, 5), i % 4 ? FOAM : HOLLOW, 'gloss', { x: Math.cos(a) * r, y: y - 0.3, z: Math.sin(a) * r, ao: 0 }); } });
 
@@ -98,7 +107,8 @@ export function keyBoard() {
 // ---------------------------------------------------------------- 三关：排队栏杆、玻璃挡板
 /** 一段绒绳栏杆：沿 x 从 −len/2 到 len/2 */
 export function queueRail(len) {
-  const n = Math.max(1, Math.round(len / 2.2)), s = len / n; return mesh('rail' + len.toFixed(2), (k) => { for (let i = 0; i <= n; i++) { const x = -len / 2 + i * s; k.add(cyl(0.19, 0.16, 0.05, 14), BRASS, 'brass', { x, y: 0.025 }); k.add(cyl(0.035, 0.035, 0.92, 8), BRASS, 'brass', { x, y: 0.5 }); k.add(sphere(0.07, 8, 6), BRASS, 'brass', { x, y: 1 }); if (i < n) for (const [y, dip] of [[0.88, 0.17], [0.56, 0.13]]) k.add(tube([[x, y, 0], [x + s * 0.25, y - dip * 0.75, 0], [x + s * 0.5, y - dip, 0], [x + s * 0.75, y - dip * 0.75, 0], [x + s, y, 0]], 0.04, 8, 5), RED, 'velvet', { ao: 0 }); } });
+  const n = Math.max(1, Math.round(len / 2.2)), s = len / n; if (geoOf('zero_rail', 'post')) return mesh('railG' + len.toFixed(2), (k) => { for (let i = 0; i <= n; i++) { const x = -len / 2 + i * s; into(k, 'zero_rail', { node: 'post', x: x + PROP_FIT.post.dx, sx: PROP_FIT.post.sx }); if (i < n) into(k, 'zero_rail', { x: x + s / 2, sx: s / 2.2 }); } }); // 定稿：柱子一根根摆（图上的底座扁一点、偏一点，摆正），绳子按跨度拉
+  return mesh('rail' + len.toFixed(2), (k) => { for (let i = 0; i <= n; i++) { const x = -len / 2 + i * s; k.add(cyl(0.19, 0.16, 0.05, 14), BRASS, 'brass', { x, y: 0.025 }); k.add(cyl(0.035, 0.035, 0.92, 8), BRASS, 'brass', { x, y: 0.5 }); k.add(sphere(0.07, 8, 6), BRASS, 'brass', { x, y: 1 }); if (i < n) for (const [y, dip] of [[0.88, 0.17], [0.56, 0.13]]) k.add(tube([[x, y, 0], [x + s * 0.25, y - dip * 0.75, 0], [x + s * 0.5, y - dip, 0], [x + s * 0.75, y - dip * 0.75, 0], [x + s, y, 0]], 0.04, 8, 5), RED, 'velvet', { ao: 0 }); } });
 }
 /** 夹在栏杆中间的一块玻璃挡板，w 米宽。crack(0–1) 裂纹；shatter() 碎了只剩底座 */
 export function glassPane(w = 1.8) {
@@ -107,22 +117,30 @@ export function glassPane(w = 1.8) {
   return { root, glass, shatter() { glass.visible = cat.visible = false; }, dispose() { glass.material.dispose(); } };
 }
 /** 立在拐角的牌子：请耐心等候 */
-export function waitSign() { const g = group('zero:wait'), w = words(L('请耐心等候', 'PLEASE WAIT\nYOUR TURN'), 1.3, 0.6); w.position.y = 1.35; g.add(w, mesh('signleg', (k) => { k.add(cyl(0.24, 0.2, 0.06, 14), BRASS, 'brass', { y: 0.03 }); k.add(cyl(0.035, 0.035, 1.05, 8), BRASS, 'brass', { y: 0.55 }); })); return g; }
+const WAIT = PROP_FIT.sign;
+export function waitSign() { const m = gpt('zero_wait'), g = group('zero:wait'), w = words(L('请耐心等候', 'PLEASE WAIT\nYOUR TURN'), m ? WAIT.w : 1.3, m ? WAIT.h : 0.6); if (m) { const t = w.children[1]; t.position.set(0, 0, WAIT.lift); m.sockets.text.add(t); return m.root; } /* 定稿只要字，不要板 */ w.position.y = 1.35; g.add(w, mesh('signleg', (k) => { k.add(cyl(0.24, 0.2, 0.06, 14), BRASS, 'brass', { y: 0.03 }); k.add(cyl(0.035, 0.035, 1.05, 8), BRASS, 'brass', { y: 0.55 }); })); return g; }
 
 /** 半人高的礼花筒，筒口朝 +Z 斜上 */
 export const popper = () => mesh('popper', (k) => { k.at({ y: 0.42, rx: 0.95 }, () => { k.add(cyl(0.2, 0.16, 0.95, 16, 0.02), RED, 'paint', { y: 0.1 }); for (const y of [-0.28, 0.1, 0.5]) k.add(ring(0.225, 0.17, 0.06, 16), GOLD, 'gold', { y }); k.add(cyl(0.15, 0.15, 0.02, 14), '#ffb84a', 'matte', { y: 0.58 }); }); k.both((q, s) => q.add(cyl(0.22, 0.22, 0.07, 14), WOOD2, 'wood', { x: s * 0.24, y: 0.22, rz: H })); k.add(tube([[0, 0.3, -0.3], [0.1, 0.44, -0.45], [0.02, 0.5, -0.6]], 0.016, 6, 4), CREAM, 'fabric'); });
 
 // ---------------------------------------------------------------- 四关：毯子、躺椅
-/** 盖在坐着的人身上的毯子：原点在脚底，罩住胸口往下。c 颜色 */
-export const napBlanket = (i = 0) => mesh('blanket' + (i % 4), (k) => { const c = ['#e8604a', '#3a9a8a', '#ffb84a', '#7a6ab8'][i % 4]; k.add(deform(new THREE.SphereGeometry(0.56, 14, 8, 0, PI * 2, 0, H), (v) => { const a = Math.atan2(v.x, v.z); v.y = v.y * 1.75 + 0.12; const f = 1 + Math.sin(a * 7) * 0.05 * (1.2 - v.y); v.x *= f * 0.95; v.z = v.z * f * 1.05 + 0.12; }), (x, y) => (Math.floor(y * 7) % 2 ? c : CREAM), 'fabric', { ao: 0.2 }); });
+const DYE = ['#e8604a', '#3a9a8a', '#ffb84a', '#7a6ab8'];
+/** 定稿的毯子是一个形，条子单独一块：条子那块自己拷一份，留着原来的明暗，换成要的那种颜色 */
+const dyed = (k, i) => { const s = geoOf('zero_blanket', 'stripe'); if (!s) return false; const g = s.clone(), a = g.attributes.color, c = new THREE.Color(DYE[i]), lum = (v) => a.getX(v) + a.getY(v) + a.getZ(v); let top = 0; for (let v = 0; v < a.count; v++) top = Math.max(top, lum(v)); for (let v = 0; v < a.count; v++) { const f = lum(v) / top; a.setXYZ(v, c.r * f, c.g * f, c.b * f); } into(k, 'zero_blanket'); return into(k, 'zero_blanket', { geo: g, y: 0.12 }); };
+/** 盖在坐着的人身上的毯子：原点在脚底，罩住胸口往下。i 第几种颜色 */
+export const napBlanket = (i = 0) => mesh('quilt' + (i % 4), (k) => { if (dyed(k, i % 4)) return; const c = DYE[i % 4]; k.add(deform(new THREE.SphereGeometry(0.56, 14, 8, 0, PI * 2, 0, H), (v) => { const a = Math.atan2(v.x, v.z); v.y = v.y * 1.75 + 0.12; const f = 1 + Math.sin(a * 7) * 0.05 * (1.2 - v.y); v.x *= f * 0.95; v.z = v.z * f * 1.05 + 0.12; }), (x, y) => (Math.floor(y * 7) % 2 ? c : CREAM), 'fabric', { ao: 0.2 }); });
 /** 折叠椅：双开关那一关拿来顶住开关；值班室里也坐它 */
-export const foldChair = () => mesh('chair', (k) => { k.add(box(0.52, 0.06, 0.48, 0.02), RED, 'vinyl', { y: 0.46 }); k.add(box(0.52, 0.34, 0.06, 0.02), RED, 'vinyl', { y: 0.86, z: -0.25, rx: -0.12 }); k.both((q, s) => { q.add(tube([[s * 0.27, 0, 0.26], [s * 0.27, 0.46, -0.02], [s * 0.27, 1, -0.28]], 0.022, 8, 6), STEEL2, 'chrome'); q.add(tube([[s * 0.23, 0, -0.28], [s * 0.23, 0.46, 0.2]], 0.022, 4, 6), STEEL2, 'chrome'); }); });
+export const foldChair = () => still(whole('zero_chair')) || mesh('chair', (k) => { k.add(box(0.52, 0.06, 0.48, 0.02), RED, 'vinyl', { y: 0.46 }); k.add(box(0.52, 0.34, 0.06, 0.02), RED, 'vinyl', { y: 0.86, z: -0.25, rx: -0.12 }); k.both((q, s) => { q.add(tube([[s * 0.27, 0, 0.26], [s * 0.27, 0.46, -0.02], [s * 0.27, 1, -0.28]], 0.022, 8, 6), STEEL2, 'chrome'); q.add(tube([[s * 0.23, 0, -0.28], [s * 0.23, 0.46, 0.2]], 0.022, 4, 6), STEEL2, 'chrome'); }); });
 
 // ---------------------------------------------------------------- 一幕尽头：八米宽的猫头大门
 /** 六样真货在门脸上各是哪一块：[x, y, 多大]。按住动作一块块亮 */
 const BIGAT = { coin: [-2.6, 0.62, 0.36], bell: [0, 0.5, 0.34], eye: [1.55, 2.02, 0.5], plaque: [2.6, 0.62, 0.36], whisker: [2.75, 1.4, 0.34], paw: [-2.75, 1.4, 0.34] };
 /** 猫头大门：贴墙放，正面朝 +Z。light(i, k) 第几样亮几成；open(0–1) 下巴往下掉、上半张脸往上掀；eyes(k) */
 export function bigCatDoor() {
+  const m = gpt('zero_bigcat'); if (m) { // 定稿：六样真货各是一块单独的零件，各带一份会亮的材质；两只眼睛同一份
+    const { up, low } = m.nodes, lamps = ['coin', 'bell', 'plaque', 'whisker', 'paw', 'eyeL'].map((id) => { const q = m.nodes[id]; q.material = toyMat.clone(); q.material.userData = {}; q.material.glow.value = 0; q.userData.solo = true; q.name = 'zero:lamp:' + id; return q; }); m.nodes.eyeR.material = lamps[5].material; m.nodes.eyeR.userData.solo = true;
+    return { root: m.root, lamps, light: (i, k) => { lamps[i].material.glow.value = k; }, open: (u) => { up.position.y = u * 1.5; low.position.y = -u; low.visible = u < 0.98; }, tip: m.sockets.tip, dispose() { for (const q of lamps) q.material.dispose(); } };
+  }
   const [w, h] = D.bigcat, root = group('zero:bigcat'), up = group('up'), low = group('low'), lamps = []; root.add(mesh('catback', (k) => { k.add(box(w, h - 0.3, 0.12, 0.02), DARK, 'matte', { y: (h - 0.3) / 2, z: 0.06 }); k.both((q, s) => q.add(box(0.4, h - 0.1, 0.7, 0.08), GOLD, 'gold', { x: s * (w / 2 - 0.15), y: (h - 0.1) / 2, z: 0.35 })); k.add(box(w, 0.1, 0.9, 0.02), GOLD, 'gold', { y: 0.05, z: 0.45 }); }), up, low);
   const face = [[-3.6, 1.1], [3.6, 1.1], [3.62, 2.3], [3.35, 2.9], [3.05, 3.9], [1.75, 3.12], [-1.75, 3.12], [-3.05, 3.9], [-3.35, 2.9], [-3.62, 2.3]], jaw = [[-3.6, 0.1], [3.6, 0.1], [3.6, 1.04], [1.5, 1.04], [0, 0.9], [-1.5, 1.04], [-3.6, 1.04]];
   up.add(mesh('catup', (k) => { k.add(extrude(face, 0.5, 0.1), (x, y) => (y > 3.3 ? '#f0c46c' : BRASS), 'gold', { z: 0.4 }); k.both((q, s) => { q.add(extrude([[2.35 * s, 3.1], [3.02 * s, 3.12], [2.92 * s, 3.62]].sort((a, b) => a[0] - b[0]), 0.06, 0.01), '#7c4413', 'satin', { z: 0.66 }); q.add(sphere(0.62, 16, 10), '#f7dca0', 'gold', { x: s * 0.62, y: 1.28, z: 0.62, sz: 0.55, sy: 0.72 }); for (const y of [1.05, 1.4, 1.75]) q.add(cyl(0.045, 0.02, 1.35, 7), DARK, 'satin', { x: s * 2.45, y, z: 0.72, rz: s * -(H + (y - 1.4) * 0.35) }); q.add(torus(0.52, 0.07, 6, 22), '#7c4413', 'satin', { x: s * 1.55, y: 2.02, z: 0.66 }); }); k.add(extrude([[-0.26, 0.2], [0.26, 0.2], [0, -0.12]], 0.2, 0.05), '#c8372a', 'gloss', { y: 1.62, z: 0.86 }); for (const x of [-0.5, 0, 0.5]) k.add(box(0.16, 0.6, 0.05, 0.02), '#8a4a12', 'satin', { x, y: 2.72, z: 0.65 }); }));
@@ -135,6 +153,7 @@ export function bigCatDoor() {
 // ---------------------------------------------------------------- 二幕：吊闸、配重、压板、双开关
 /** 往上升的铁闸，w 米宽。set(0–1) 升到顶 */
 export function liftGate(w = 4, h = 2.7) {
+  const m = w === 4 && h === 2.7 ? gpt('zero_lift') : null; if (m) { const g = m.nodes.gate; return { root: m.root, gate: g, set: (u) => { g.position.y = u * (h - 0.25); } }; }
   const root = group('zero:lift'), g = group('gate'), key = w.toFixed(1) + 'x' + h; g.add(mesh('gate' + key, (k) => { for (let i = 0; i <= Math.round(w / 0.32); i++) { const x = -w / 2 + 0.08 + (i * (w - 0.16)) / Math.round(w / 0.32); k.add(cyl(0.045, 0.045, h - 0.2, 7), STEEL2, 'metal', { x, y: h / 2 }); k.add(taper(0.09, 0.14, 0.09, 0.02, 0.02, 0), STEEL2, 'metal', { x, y: 0.05, rx: PI }); } for (const y of [0.35, h * 0.55, h - 0.18]) k.add(box(w - 0.04, 0.13, 0.13, 0.025), STEEL, 'metal', { y }); hazard(k, w - 0.1, 0.12, 0.066, 0.35, Math.round(w * 2.2)); }));
   root.add(mesh('gateframe' + key, (k) => { k.both((q, s) => q.add(box(0.24, h + 0.15, 0.5, 0.04), GOLD, 'gold', { x: s * (w / 2 + 0.08), y: h / 2 })); k.add(box(w + 0.4, 0.3, 0.56, 0.05), GOLD, 'gold', { y: h + 0.05 }); }), g); return { root, gate: g, set: (u) => { g.position.y = u * (h - 0.25); } };
 }
@@ -142,7 +161,7 @@ export function weightDraft() { const r = D.block; return { root: mesh('weight',
 /** 两吨配重块，半边 .85 米 */
 export function counterweight() { const m = gpt('zero_weight'); return { root: m ? m.root : weightDraft().root, r: D.block }; }
 /** 配重要压上去的方踏板：press(0–1) */
-export function weighPlate(r = 1) { const root = group('zero:weigh'), top = mesh('weightop' + r, (k) => { k.add(box(r * 2, 0.12, r * 2, 0.03), RED, 'paint', { y: 0.06 }); k.add(extrude(rrect(0.24, 0.8, 0.06), 0.02, 0), CREAM, 'paint', { rx: -H, y: 0.125 }); }); root.add(mesh('weighbase' + r, (k) => { k.add(box(r * 2 + 0.34, 0.08, r * 2 + 0.34, 0.03), STEEL, 'metal', { y: 0.04 }); for (let i = 0; i < 4; i++) k.at({ ry: i * H }, () => k.add(box(r * 2 + 0.2, 0.05, 0.08, 0.01), YELLOW, 'paint', { y: 0.09, z: r + 0.08 })); }), top); return { root, r, press: (u) => { top.position.y = 0.08 - u * 0.1; } }; }
+export function weighPlate(r = 1) { const m = pad('zero_weigh', r); if (m) return { root: m.root, r, press: m.press }; const root = group('zero:weigh'), top = mesh('weightop' + r, (k) => { k.add(box(r * 2, 0.12, r * 2, 0.03), RED, 'paint', { y: 0.06 }); k.add(extrude(rrect(0.24, 0.8, 0.06), 0.02, 0), CREAM, 'paint', { rx: -H, y: 0.125 }); }); root.add(mesh('weighbase' + r, (k) => { k.add(box(r * 2 + 0.34, 0.08, r * 2 + 0.34, 0.03), STEEL, 'metal', { y: 0.04 }); for (let i = 0; i < 4; i++) k.at({ ry: i * H }, () => k.add(box(r * 2 + 0.2, 0.05, 0.08, 0.01), YELLOW, 'paint', { y: 0.09, z: r + 0.08 })); }), top); return { root, r, press: (u) => { top.position.y = 0.08 - u * 0.1; } }; }
 /** 墙上的大拉杆开关：lever(0–1) 往下掰，lamp(真) 绿灯。贴墙，正面 +Z */
 export function twinSwitch() {
   const m = gpt('zero_dolly'); if (!m) return twinSwitchDraft(); const root = group('zero:switch'), box0 = m.nodes.switch, arm = axle(m.nodes.lever, [0.5, 0.08, 0.3]); root.add(box0); box0.position.set(0, 0, 0.18);
@@ -155,7 +174,7 @@ export function twinSwitchDraft() {
   return { root, lever: (u) => { arm.rotation.x = 0.5 + u * 1.9; }, lamp: (v) => { on.visible = !!v; off.visible = !v; }, hand: spot(arm, 0, 0.64, 0) };
 }
 /** 双开关那道门：两扇往两边滑。set(0–1) */
-export function slideDoor(w = 4, h = 2.6) { const root = group('zero:slide'), a = group('a'), b = group('b'), leaf = mesh('slide', (k) => { k.add(box(w / 2, h, 0.22, 0.04), STEEL, 'metal', { y: h / 2 }); k.add(box(w / 2 - 0.3, h - 0.5, 0.27, 0.06), '#4a4542', 'metal', { y: h / 2 }); k.add(cyl(0.3, 0.3, 0.3, 16), BRASS, 'brass', { y: h / 2, rx: H }); }); a.add(leaf); b.add(leaf.clone()); root.add(a, b, mesh('slideframe', (k) => { k.both((q, s) => q.add(box(0.22, h + 0.1, 0.5, 0.04), GOLD, 'gold', { x: s * (w / 2 + 0.06), y: h / 2 })); k.add(box(w + 0.4, 0.26, 0.54, 0.04), GOLD, 'gold', { y: h + 0.02 }); })); return { root, set: (u) => { a.position.x = -w / 4 - u * (w / 2 - 0.06); b.position.x = w / 4 + u * (w / 2 - 0.06); a.visible = b.visible = u < 0.97; } }; }
+export function slideDoor(w = 4, h = 2.6) { const m = w === 4 && h === 2.6 ? gpt('zero_slide') : null; if (m) { const { a, b } = m.nodes; return { root: m.root, set: (u) => { a.position.x = -w / 4 - u * (w / 2 - 0.06); b.position.x = w / 4 + u * (w / 2 - 0.06); a.visible = b.visible = u < 0.97; } }; } const root = group('zero:slide'), a = group('a'), b = group('b'), leaf = mesh('slide', (k) => { k.add(box(w / 2, h, 0.22, 0.04), STEEL, 'metal', { y: h / 2 }); k.add(box(w / 2 - 0.3, h - 0.5, 0.27, 0.06), '#4a4542', 'metal', { y: h / 2 }); k.add(cyl(0.3, 0.3, 0.3, 16), BRASS, 'brass', { y: h / 2, rx: H }); }); a.add(leaf); b.add(leaf.clone()); root.add(a, b, mesh('slideframe', (k) => { k.both((q, s) => q.add(box(0.22, h + 0.1, 0.5, 0.04), GOLD, 'gold', { x: s * (w / 2 + 0.06), y: h / 2 })); k.add(box(w + 0.4, 0.26, 0.54, 0.04), GOLD, 'gold', { y: h + 0.02 }); })); return { root, set: (u) => { a.position.x = -w / 4 - u * (w / 2 - 0.06); b.position.x = w / 4 + u * (w / 2 - 0.06); a.visible = b.visible = u < 0.97; } }; }
 
 // ---------------------------------------------------------------- 板车、拖车、吊臂
 export function dollyDraft() {

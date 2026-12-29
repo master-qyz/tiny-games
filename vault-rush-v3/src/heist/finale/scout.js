@@ -3,6 +3,7 @@
 //   被巡逻看见、被摄像头盯久了就响铃：跑回车上就行。拍到的都留着，差几张下回补；被按住的那次，要是正好四张齐了，最后一张留在里面。
 // 布景用 FinaleAct 的 still：门都开着，桥搭着。拍到哪几处写进 run.tally.shots，存档由 game/story.js 收。
 import * as THREE from 'three';
+import { model } from '../../art/gpt/index.js';
 import { FINALE } from '../../data/tune/story.js';
 import { GATES, MINIS, SHOTS } from '../../data/finale.js';
 import { L } from '../../i18n.js';
@@ -18,11 +19,11 @@ const K = FINALE.mini2;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), SHOT = [264, 198]; // 照片像素
 
 /** 拖把：原点在握着的地方，拖把头朝下 */
-export const mopGeo = () => cachedMesh('scout_mop', (k) => { k.add(cyl(0.028, 0.028, 1.12, 8), '#c98b4e', 'wood', { y: -0.05 }); k.add(cyl(0.07, 0.11, 0.09, 10), '#ef4a2a', 'rubber', { y: -0.58 }); for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; k.add(taper(0.075, 0.24, 0.07, 0.115, 0.09, 0.02), i & 1 ? '#fff3d8' : '#e6d3ae', 'fabric', { x: Math.sin(a) * 0.105, z: Math.cos(a) * 0.105, y: -0.71, rx: Math.cos(a) * -0.5, rz: Math.sin(a) * 0.5 }); } });
+export const mopGeo = () => model('scout_mop')?.nodes.body || cachedMesh('scout_mop', (k) => { k.add(cyl(0.028, 0.028, 1.12, 8), '#c98b4e', 'wood', { y: -0.05 }); k.add(cyl(0.07, 0.11, 0.09, 10), '#ef4a2a', 'rubber', { y: -0.58 }); for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; k.add(taper(0.075, 0.24, 0.07, 0.115, 0.09, 0.02), i & 1 ? '#fff3d8' : '#e6d3ae', 'fabric', { x: Math.sin(a) * 0.105, z: Math.cos(a) * 0.105, y: -0.71, rx: Math.cos(a) * -0.5, rz: Math.sin(a) * 0.5 }); } });
 /** 围裙，挂 chest */
-export const apronGeo = () => cachedMesh('scout_apron', (k) => { k.add(taper(0.3, 0.44, 0.05, 0.36, 0.06, 0.02), '#58b9b0', 'fabric', { y: -0.2, z: 0.02 }); k.add(soft(0.18, 0.11, 0.03, 0.012), '#fff3d8', 'fabric', { y: -0.27, z: 0.065 }); k.both((q, s) => q.add(taper(0.035, 0.2, 0.02, 0.035, 0.02, 0.006), '#3d958d', 'fabric', { x: 0.1 * s, y: 0.06, rz: -0.12 * s })); });
+export const apronGeo = () => model('scout_apron')?.nodes.body || cachedMesh('scout_apron', (k) => { k.add(taper(0.3, 0.44, 0.05, 0.36, 0.06, 0.02), '#58b9b0', 'fabric', { y: -0.2, z: 0.02 }); k.add(soft(0.18, 0.11, 0.03, 0.012), '#fff3d8', 'fabric', { y: -0.27, z: 0.065 }); k.both((q, s) => q.add(taper(0.035, 0.2, 0.02, 0.035, 0.02, 0.006), '#3d958d', 'fabric', { x: 0.1 * s, y: 0.06, rz: -0.12 * s })); });
 /** 小相机，举在脸前 */
-export const cameraGeo = () => cachedMesh('scout_camera', (k) => { k.add(soft(0.26, 0.17, 0.1, 0.025), '#2f2a33', 'rubber'); k.add(soft(0.1, 0.05, 0.08, 0.012), '#ef4a2a', 'rubber', { y: 0.1 }); k.add(cyl(0.062, 0.062, 0.09, 16), '#4a434f', 'metal', { z: 0.08, rx: Math.PI / 2 }); k.add(torus(0.055, 0.012, 6, 16), '#ffc23a', 'gold', { z: 0.125 }); k.add(cyl(0.045, 0.045, 0.012, 16), '#9fd8e6', 'satin', { z: 0.122, rx: Math.PI / 2 }); });
+export const cameraGeo = () => model('scout_camera')?.nodes.body || cachedMesh('scout_camera', (k) => { k.add(soft(0.26, 0.17, 0.1, 0.025), '#2f2a33', 'rubber'); k.add(soft(0.1, 0.05, 0.08, 0.012), '#ef4a2a', 'rubber', { y: 0.1 }); k.add(cyl(0.062, 0.062, 0.09, 16), '#4a434f', 'metal', { z: 0.08, rx: Math.PI / 2 }); k.add(torus(0.055, 0.012, 6, 16), '#ffc23a', 'gold', { z: 0.125 }); k.add(cyl(0.045, 0.045, 0.012, 16), '#9fd8e6', 'satin', { z: 0.122, rx: Math.PI / 2 }); });
 
 /** 每处站在哪儿拍（cfg.at）、拍什么（格坐标、多高） */
 const LOOK = { plate: (c) => [...c.plate, 0.5], keys: (c) => [...c.lock, 1.5], queue: (c) => [6.5, 16.6, 0.8], nap: (c) => [7.8, 21.9, 0.7] };

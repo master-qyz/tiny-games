@@ -7,6 +7,7 @@ import { L, plural } from '../../../i18n.js';
 import { FINALE } from '../../../data/tune.js';
 import { keyed } from '../../../core/keys.js';
 import { clamp, damp, h, lerp, smooth } from '../../../core/util.js';
+import { model } from '../../../art/gpt/index.js';
 import { goldCat } from '../../../art/goldcat.js';
 import { flatbed } from '../../../art/zeroSet.js';
 import { textTex } from '../../../art/materials.js';
@@ -39,7 +40,7 @@ function zoneMark(ds, dx) {
   m.castShadow = m.receiveShadow = false; m.renderOrder = 2; m.layers.disable(REFLECT_LAYER); m.name = 'pawzone'; return m;
 }
 /** 陈伯的礼花筒里那一发，尖头朝 +Y */
-const popper = () => build((k) => { k.add(cyl(0.16, 0.16, 0.7, 10, 0.02), '#df4628', 'gloss', { y: 0.35 }); k.add(cyl(0.165, 0.165, 0.12, 10, 0), '#ffc23a', 'satin', { y: 0.55 }); k.add(cyl(0.02, 0.21, 0.32, 10, 0), '#ffc23a', 'gloss', { y: 0.85 }); for (const s of [-1, 1]) k.add(taper(0.05, 0.2, 0.03, 0.26, 0.03, 0), '#1f7a74', 'satin', { x: s * 0.2, y: 0.1 }); }, { cast: false });
+const popper = () => model('home_popper', { cast: false })?.nodes.body || build((k) => { k.add(cyl(0.16, 0.16, 0.7, 10, 0.02), '#df4628', 'gloss', { y: 0.35 }); k.add(cyl(0.165, 0.165, 0.12, 10, 0), '#ffc23a', 'satin', { y: 0.55 }); k.add(cyl(0.02, 0.21, 0.32, 10, 0), '#ffc23a', 'gloss', { y: 0.85 }); for (const s of [-1, 1]) k.add(taper(0.05, 0.2, 0.03, 0.26, 0.03, 0), '#1f7a74', 'satin', { x: s * 0.2, y: 0.1 }); }, { cast: false });
 
 /** 左上角的金猫小脸：眯着（平时）、睁开（抬爪、拍中） */
 const FACE = `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M8 7l14 9h16l14-9v24c0 14-9 23-22 23S8 45 8 31z" fill="#f2ab2e" stroke="#7a3208" stroke-width="3" stroke-linejoin="round"/><path d="M12 13l8 6-7 7zM48 13l-8 6 7 7z" fill="#e8603c"/><g fill="none" stroke="#4a1f0a" stroke-width="3.400" stroke-linecap="round"><path class="zz" d="M15 32c2.500 3.500 7 3.500 9 0M36 32c2.500 3.500 7 3.500 9 0"/><path d="M25 42c1.500 2.500 4 2.500 5 0 1 2.500 3.500 2.500 5 0"/><path d="M4 36l8 1.500M4 44l8-1.500M56 36l-8 1.500M56 44l-8-1.500" stroke-width="2.200"/></g><g class="op"><ellipse cx="19.500" cy="31" rx="5.600" ry="6.400" fill="#fff6dc" stroke="#4a1f0a" stroke-width="2"/><ellipse cx="40.500" cy="31" rx="5.600" ry="6.400" fill="#fff6dc" stroke="#4a1f0a" stroke-width="2"/><circle cx="21" cy="32" r="2.800" fill="#2b1208"/><circle cx="42" cy="32" r="2.800" fill="#2b1208"/></g><path d="M27 37h6l-3 3.500z" fill="#c8331c"/></svg>`;

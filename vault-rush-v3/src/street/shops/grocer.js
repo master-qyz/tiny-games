@@ -1,5 +1,6 @@
 // 百宝杂货：门口堆得满满当当。一级货架和秤；二级货摊摆到街上、水箱刷蓝白；三级屋顶架着大礼花筒，炮口冲着街。
 import { CELL, LY, box, cyl, extrude, sphere, lathe, ring, tube, H, INK, CREAM, WOOD, WOOD2, TEAL, STEEL, RED, GOLD, text, win, lights, pot, awning, shutter, nameBoard, ac, pipe, tank, crate, carton, basket, flat, shell, derelict, worksite, lantern, castBox, bulbs, flowerBox, quad, aged, tinted, L } from '../kit.js';
+import { PROP_FIT } from '../../data/tune/models.js';
 import { SHOP_AT } from '../../data/town.js';
 import { into, geoOf } from '../../art/gpt/index.js';
 import { without } from '../bits.js';
@@ -18,9 +19,12 @@ function greens(c, step) {
   c.at({ z: step ? -0.18 : 0 }, () => { for (const [x, y, z, r] of [[0.9, 0.58, 0.82, 0.19], [1.26, 0.57, 0.8, 0.185], [1.07, 0.6, 0.5, 0.19], [1.08, 0.79, 0.67, 0.18]]) { c.add(sphere(r, 11, 8), r > 0.187 ? '#a8c23c' : '#93b23a', 'gloss', { x, y, z, sy: 0.92, ...NO }); c.add(cyl(0.014, 0.02, 0.07, 5, 0), '#7a5428', 'satin', { x, y: y + r * 0.92 + 0.02, z, rz: 0.3, ...NO }); } });
 }
 function stall(c, step) {
-  into(c, 'shop_grocer', { geo: without('shop_grocer', 'lv2', 'tub', (b) => !TUB(b) || b[3] < 0.45), cast: false }); for (const [x, col] of [[-1.24, '#e8361c'], [-0.93, '#2f86c8']]) c.at({ x, y: 0.2, z: 1.1, rz: 0.35, rx: 0.2 }, () => { c.add(sphere(0.15, 14, 10), col, 'gloss', { cast: false }); c.add(cyl(0.152, 0.152, 0.05, 16, 0.012), '#fff3dc', 'gloss', NO); }); /* 两只皮球 */ into(c, 'shop_grocer', { geo: step ? without('shop_grocer', 'lv2', 'stall0', (b) => TUB(b) || FRUIT(b) || BROOM(b)) : without('shop_grocer', 'lv2', 'stall', (b, n) => TUB(b) || FRUIT(b) || (BROOM(b) && n < 60)), z: step ? 0.85 : 0, cast: false });
+  into(c, 'shop_grocer', { geo: without('shop_grocer', 'lv2', 'tub', (b) => !TUB(b) || b[3] < 0.45), cast: false }); for (const [x, col] of [[-1.24, '#e8361c'], [-0.93, '#2f86c8']]) c.at({ x, y: 0.2, z: 1.1, rz: 0.35, rx: 0.2 }, () => { c.add(sphere(0.15, 14, 10), col, 'gloss', { cast: false }); c.add(cyl(0.152, 0.152, 0.05, 16, 0.012), '#fff3dc', 'gloss', NO); }); /* 两只皮球 */
+  const { x, z } = PROP_FIT.stall, done = into(c, 'grocer_stall', { x, z: z + (step ? 0.85 : 0), cast: false });
+  if (done && !step) into(c, 'shop_grocer', { geo: without('shop_grocer', 'lv2', 'bucket', (b, n) => !BROOM(b) || n < 60), cast: false }); // 换菜摊，旁边那只扫把桶还要
+  if (!done) into(c, 'shop_grocer', { geo: step ? without('shop_grocer', 'lv2', 'stall0', (b) => TUB(b) || FRUIT(b) || BROOM(b)) : without('shop_grocer', 'lv2', 'stall', (b, n) => TUB(b) || FRUIT(b) || (BROOM(b) && n < 60)), z: step ? 0.85 : 0, cast: false });
   c.at({ z: step ? 0.85 : 0 }, () => {
-    for (const [x0, col] of [[-0.6, '#e8361c'], [0.3, '#ffc021']]) for (let j = 0; j < 3; j++) for (const i of [0, 1]) { const x = x0 + i * 0.195, y = 0.455 + j * 0.185, z = 0.95 - j * 0.227; c.add(sphere(0.112, 11, 8), col, 'gloss', { x, y, z, sy: x0 < 0 ? 0.9 : 1, sx: x0 < 0 ? 1 : 0.9, ...NO }); if (x0 < 0) c.add(cyl(0.032, 0.008, 0.02, 6, 0), '#4a8a34', 'satin', { x, y: y + 0.09, z: z + 0.045, rx: 0.5, ...NO }); }
+    if (!done) for (const [x0, col] of [[-0.6, '#e8361c'], [0.3, '#ffc021']]) for (let j = 0; j < 3; j++) for (const i of [0, 1]) { const x = x0 + i * 0.195, y = 0.455 + j * 0.185, z = 0.95 - j * 0.227; c.add(sphere(0.112, 11, 8), col, 'gloss', { x, y, z, sy: x0 < 0 ? 0.9 : 1, sx: x0 < 0 ? 1 : 0.9, ...NO }); if (x0 < 0) c.add(cyl(0.032, 0.008, 0.02, 6, 0), '#4a8a34', 'satin', { x, y: y + 0.09, z: z + 0.045, rx: 0.5, ...NO }); }
     if (!step) for (const [x, z, rz, rx] of [[1.66, 0.5, 0.34, -0.1], [1.78, 0.62, 0.02, 0.1], [1.86, 0.5, -0.32, -0.16]]) c.at({ x, y: 0.4, z, rz, rx }, () => { c.add(cyl(0.022, 0.022, 0.5, 6, 0), '#a8642c', 'satin', { y: 0.2, ...NO }); for (let i = 0; i < 12; i++) { const a = i * 2.4, u = i < 4 ? 0.35 : 1, X = Math.cos(a) * u, Z = Math.sin(a) * u; c.add(cyl(0.03, 0.03, 0.46 - (i % 3) * 0.035, 5, 0), ['#d9a03c', '#e8bc62', '#c98e30'][i % 3], 'cloth', { x: X * 0.085, y: 0.7 - (i % 3) * 0.017, z: Z * 0.085, rz: -X * 0.2, rx: Z * 0.2, ...NO }); } c.add(cyl(0.11, 0.05, 0.36, 9, 0), '#d9a03c', 'cloth', { y: 0.68, ...NO }); for (const y of [0.52, 0.6]) c.add(cyl(0.094 + (y - 0.52) * 0.22, 0.088 + (y - 0.52) * 0.22, 0.035, 10, 0.008), RED, 'satin', { y, ...NO }); });
   });
 }

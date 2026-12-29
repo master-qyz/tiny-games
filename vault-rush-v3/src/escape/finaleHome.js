@@ -7,7 +7,8 @@ import { box, cachedGeo, cyl, sphere, taper, tube } from '../art/kit.js';
 import { cityMesh } from '../art/buildings.js';
 import { D } from '../art/detail.js';
 import { textTex, fitText } from '../art/materials.js';
-import { model } from '../art/gpt/index.js';
+import { PROP_FIT } from '../data/tune/models.js';
+import { into, model } from '../art/gpt/index.js';
 import { makeRig } from '../art/rigs.js';
 import { clamp, damp, easeOutCubic, lerp, makeRng, smooth } from '../core/util.js';
 import { L } from '../i18n.js';
@@ -21,7 +22,7 @@ const HALF = 3.75, ROW = 9, STAND = 6, SHOW = 5.2; // 门洞半宽；花车那�
 const COL = ['#ee5f3c', '#ffc648', '#2f9f98', '#fff0d0', '#e8896a', '#5a86a8', '#c8566a'].map((c) => new THREE.Color(c)), NAVY = new THREE.Color('#33507f'), _g = new THREE.Vector3();
 
 /** 提着的灯笼：一根竹竿挑在头顶斜前方。原点在人脚底 */
-const pole = () => build((k) => { k.add(cyl(0.022, 0.028, 1.5, 5, 0), '#a5763c', 'satin', { x: 0.36, y: 2.1, z: 0.3, rz: -0.2, rx: 0.25 }); k.add(sphere(0.21, 9, 6), '#ff6a3a', 'glow', { x: 0.52, y: 2.55, z: 0.5, sy: 1.12 }); for (const y of [2.3, 2.79]) k.add(cyl(0.1, 0.1, 0.06, 8, 0), '#ffc23d', 'satin', { x: 0.52, y, z: 0.5 }); k.add(cyl(0.02, 0.045, 0.2, 5, 0), '#ffc23d', 'cloth', { x: 0.52, y: 2.17, z: 0.5 }); }, { cast: false });
+const pole = () => build((k) => { if (into(k, 'home_pole', PROP_FIT.pole)) return; k.add(cyl(0.022, 0.028, 1.5, 5, 0), '#a5763c', 'satin', { x: 0.36, y: 2.1, z: 0.3, rz: -0.2, rx: 0.25 }); k.add(sphere(0.21, 9, 6), '#ff6a3a', 'glow', { x: 0.52, y: 2.55, z: 0.5, sy: 1.12 }); for (const y of [2.3, 2.79]) k.add(cyl(0.1, 0.1, 0.06, 8, 0), '#ffc23d', 'satin', { x: 0.52, y, z: 0.5 }); k.add(cyl(0.02, 0.045, 0.2, 5, 0), '#ffc23d', 'cloth', { x: 0.52, y: 2.17, z: 0.5 }); }, { cast: false });
 /** 举手投降的警察（木偶人）：衣服留白，由实例色染成藏青 */
 const giveUp = () => build((k) => {
   const S = 'satin', W = '#ffffff', SK = '#eebb92'; for (const s of [-1, 1]) { k.add(tube([[s * 0.1, 0.8, 0], [s * 0.13, 0.42, 0.03], [s * 0.13, 0.08, 0]], 0.085, 2, 5), '#2b3a55', S); k.add(box(0.15, 0.1, 0.28, 0.03), '#201a1c', S, { x: s * 0.13, y: 0.05, z: 0.05 }); k.add(tube([[s * 0.21, 1.31, 0], [s * 0.42, 1.5, 0.04], [s * 0.36, 1.92, 0.06]], 0.06, 3, 5), W); k.add(sphere(0.085, 6, 4), SK, S, { x: s * 0.36, y: 1.98, z: 0.06 }); }

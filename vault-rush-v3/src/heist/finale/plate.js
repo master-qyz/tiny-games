@@ -52,7 +52,7 @@ export class Plate extends Gate {
   /** 泡沫里连点动作键：划两下 */
   press(t) { if (!this.wading || t) return false; if (this.boost > K.puff * 0.45) return true; this.boost = K.puff; const S = this.S; S.audio.play('zpaddle', { rate: 0.9 + S.rng() * 0.3 }); S.fx.emit('dust', _v.set(S.player.pos.x, 0.7, S.player.pos.z), 5, { speed: 1.8, up: 2 }); S.player.act('throw', 0.2); return true; }
   update(dt) {
-    const S = this.S, P = S.player, p = P.pos, h = this.mine; this.pool.bob(S.t); if (h) { P.hug(h.mesh.position, 0.6); h.mesh.position.y += 0.05; h.mesh.rotation.set(0, P.yaw, 0); }
+    const S = this.S, P = S.player, p = P.pos, h = this.mine; this.pool.bob(S.t); if (h) { P.hug(h.mesh.position, 0.6); h.mesh.position.y += 0.05; h.mesh.rotation.set(0, P.yaw, 0); const grip = h.mesh.userData.grip; if (grip) h.mesh.translateY(grip.y).translateZ(grip.z); } // 小金砖往掌心收，脱手后仍绕砖心转
     if (this.want && this.u < 1) { this.u = Math.min(1, this.u + dt / K.bridge); this.br.set(smooth(this.u)); if (this.u >= 1) { S.engine.shake(0.2); S.audio.play('land'); } } this.prs += ((this.want ? 1 : 0) - this.prs) * Math.min(1, dt * 16); this.pl.press(this.prs); if (this.A.still) { if (this._deck(p.x, p.z)) p.y = ZERO.deck + 0.05; return; }
     const deck = this.u > 0.6 && this._deck(p.x, p.z), wade = !deck && this._in(p.x, p.z) && S.phase === 'play'; if (deck) p.y = ZERO.deck + 0.05;
     if (wade) {

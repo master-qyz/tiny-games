@@ -5,6 +5,7 @@ import { box, cyl, ring, sphere, torus, tube, soft, taper, cachedMesh, detail } 
 import { B, HY } from './characterKit.js';
 import { Ball, skin } from './sculpt.js';
 import { toyTier } from './toyShader.js';
+import { into } from './gpt/index.js';
 import { gpt } from './kitGpt.js';
 
 const PI = Math.PI, INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23a', TEAL = '#1f6f6b', ORANGE = '#f2812a', TAN = '#b8693a', TAN2 = '#8f4a26';
@@ -59,6 +60,7 @@ export const pawShoe = () => part('paw', (k) => {
 });
 /** 挂在脖子上的听诊器 0.4×0.45×0.12，挂 chest。红胶管、亮铬听头 */
 export const stethoscope = () => part('steth', (k) => {
+  if (into(k, 'tool_steth')) return;
   k.add(tube([[-0.13, 0.02, -0.02], [-0.15, -0.1, 0.05], [-0.06, -0.22, 0.075], [0, -0.27, 0.08]], 0.017, 10, 6), RED, 'rubber'); k.add(tube([[0.13, 0.02, -0.02], [0.15, -0.1, 0.05], [0.06, -0.22, 0.075], [0, -0.27, 0.08]], 0.017, 10, 6), RED, 'rubber');
   k.add(tube([[0, -0.27, 0.08], [0.03, -0.32, 0.085], [0.02, -0.36, 0.085]], 0.018, 5, 6), RED, 'rubber'); k.add(cyl(0.062, 0.062, 0.03, 16, 0.006), '#e4ebe2', 'chrome', { x: 0.02, y: -0.4, z: 0.09, rx: PI / 2 }); k.add(cyl(0.03, 0.03, 0.02, 10), GOLD, 'brass', { x: 0.02, y: -0.4, z: 0.112, rx: PI / 2 });
 });

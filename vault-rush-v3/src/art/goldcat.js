@@ -6,6 +6,7 @@
 //   goldCat({ parts }) 真金猫
 // 三样都有：root 摆放用；light(名,k) 点亮；dispose()。两只猫另有 arm 骨头、pose(u) wave(t) 招手、tick(dt) 铃铛自己晃
 import * as THREE from 'three';
+import { PAPER_FIT } from '../data/tune/models.js';
 import { Kit, fromTris, box, cyl, sphere, lathe, extrude, tube, torus, horn, arcPts, rrect } from './kit.js';
 import { stud } from './sculpt.js';
 import { ToyMaterial } from './materials.js';
@@ -259,13 +260,13 @@ export const PAPER_AT = {
   plaque: { b: 'root', x: -0.08, y: 0.185, z: 1.3, rx: -0.9, ry: -0.05, s: 0.62 }, whisker: { b: 'head', x: 1.03, y: 1.33, z: 0.44, ry: -0.18, rz: 0.11, s: 0.82 }, paw: { b: 'arm', x: -0.8, y: 0.9, z: 0.24, rz: 0.13, ry: 0.12, s: 0.93 },
 };
 if (hasBox()) { // 定稿的脸、胸口比初稿靠前：眼睛、胡须跟着往前；金币坐在两只脚上，左爪从前头搭着
-  Object.assign(PAPER_AT.eye, { x: 0.29, z: 0.6 }); Object.assign(PAPER_AT.whisker, { z: 0.62 }); Object.assign(PAPER_AT.coin, { x: 0.16, y: 0.72, z: 0.7, rx: -0.1 });
+  for (const id of ['eye', 'whisker', 'coin', 'bell']) Object.assign(PAPER_AT[id], PAPER_FIT[id]);
 }
 const PAPER_BONES = [['root', null, 0, 0, 0], ['head', 'root', 0, 1.02, -0.05], ['bell', 'root', -0.36, 1.02, 0.6], ['tongue', 'bell', -0.36, 0.89, 0.74], ['arm', 'root', -0.6, 0.78, 0.12], ['wrist', 'arm', -0.875, 1.49, 0.27]], pb = (n) => PAPER_BONES.findIndex((b) => b[0] === n);
 const paperGeo = () => once('paper', () => {
   const k = new Cast(true), face = 0.425, own = hasBox();
   if (own) { // 定稿：身子、头、举着的胳膊、右边胡须一直在；左眼、左胡须、左爪、托金币的手各一段，真货来了就拿掉
-    k.span('base', () => { boxPart(k, 'body'); k.on(pb('head'), () => boxPart(k, 'head')); k.on(pb('arm'), () => boxPart(k, 'arm')); k.span('strawL', () => k.on(pb('head'), () => boxPart(k, 'strawL'))); }); for (const n of ['hug', 'hang']) k.span(n, () => boxPart(k, 'foreL'));
+    k.span('base', () => { boxPart(k, 'body'); k.on(pb('head'), () => boxPart(k, 'head')); k.on(pb('arm'), () => boxPart(k, 'arm')); k.span('strawL', () => k.on(pb('head'), () => boxPart(k, 'strawL'))); }); k.span('hang', () => boxPart(k, 'foreL')); k.span('hug', () => boxPart(k, 'hug'));
     k.span('lid', () => k.on(pb('head'), () => boxPart(k, 'lidL'))); k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => boxPart(k, 'mitt'))));
   } else k.span('base', () => {
     carton(k, block(0, 0, 0, 1.28, 1.02, 0.98, { top: 0.97, dx: 0.02 }), { front: 'chest', left: 'stay', right: 'orange', back: 'back', top: 'kraft' }, { puff: 0.02 }); // 身子：正面自己画的，一边是搬家箱，一边是橙子箱
@@ -299,10 +300,11 @@ const paperGeo = () => once('paper', () => {
   if (!own) k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => { k.at({ x: -0.875, y: 1.4, z: 0.28, rz: 0.12 }, () => { card(k, pawCard(1.12), 'kraft', { w: 0.4, y: 0.12 }); for (const [x, y, r] of [[-0.16, 0.27, 0.042], [-0.055, 0.345, 0.045], [0.06, 0.345, 0.045], [0.165, 0.265, 0.042], [0, 0.12, 0.095]]) k.add(new THREE.CircleGeometry(r, 9), '#e8604c', 'matte', { x, y, z: 0.018, sy: r > 0.09 ? 0.8 : 1.15, ao: 0 }); k.add(ribbon([[-0.17, -0.085, 0.02], [0, -0.075, 0.125], [0.17, -0.085, 0.02]], 0.1, [0, 1, 0]), TAN, TAPE, { ao: 0 }); }); })));
   // 真货
   for (const id of CAT_PARTS) k.span(id, () => { const m = PAPER_AT[id]; k.on(pb(m.b), () => k.at(m, () => (id === 'bell' ? put(id)(k, pb('tongue')) : id === 'paw' ? put(id)(k, pb('wrist')) : put(id)(k)))); });
+  const dz = own ? PAPER_FIT.tape : 0;
   k.span('bell', () => { // 红绳：脖子上绕一圈，前面垂下来吊着铃铛
-    const y = 1.035, R = [[-0.5, y, 0.38], [-0.54, y, 0], [-0.46, y, -0.36], [0, y, -0.42], [0.46, y, -0.36], [0.55, y, 0], [0.47, y, 0.4], [0.2, y - 0.02, 0.47], [-0.12, y - 0.03, 0.5], [-0.36, y - 0.04, 0.53]]; k.add(tube(R, 0.034, 22, 5, true), RED, 'fabric', { ao: 0 }); k.add(sphere(0.055, 8, 6), RED, 'fabric', { x: -0.36, y: y - 0.04, z: 0.55, ao: 0 }); k.on(pb('bell'), () => { for (const s of [1, -1]) k.add(tube([[-0.36, 1.0, 0.56], [-0.36 + s * 0.03, 0.98, 0.68], [-0.36, 0.975, 0.75]], 0.02, 6, 5), RED, 'fabric', { ao: 0 }); }); });
-  k.span('eye', () => k.on(pb('head'), () => k.add(ribbon([[0.44, 1.52, 0.44], [0.5, 1.535, 0.437], [0.535, 1.54, 0.4]].reverse(), 0.07, [0, 1, 0]), BLUE, TAPE, { ao: 0 })));
-  k.span('whisker', () => k.on(pb('head'), () => k.add(ribbon([[0.44, 1.18, 0.44], [0.46, 1.27, 0.472], [0.43, 1.36, 0.44]].reverse(), 0.11, [-1, 0, 0]), BLUE, TAPE, { ao: 0 })));
+    const y = 1.035, R = [[-0.5, y, 0.38], [-0.54, y, 0], [-0.46, y, -0.36], [0, y, -0.42], [0.46, y, -0.36], [0.55, y, 0], [0.47, y, 0.4], [0.2, y - 0.02, 0.47], [-0.12, y - 0.03, 0.5], [-0.36, y - 0.04, 0.53]]; if (own) R.forEach((p) => { if (p[2] > 0) p[2] += dz; }); k.add(tube(R, 0.034, 22, 5, true), RED, 'fabric', { ao: 0 }); k.add(sphere(0.055, 8, 6), RED, 'fabric', { x: -0.36, y: y - 0.04, z: 0.55 + dz, ao: 0 }); k.on(pb('bell'), () => { for (const s of [1, -1]) k.add(tube([[-0.36, 1.0, 0.56 + dz], [-0.36 + s * 0.03, 0.98, 0.68 + dz], [-0.36, 0.975, 0.75 + dz]], 0.02, 6, 5), RED, 'fabric', { ao: 0 }); }); });
+  k.span('eye', () => k.on(pb('head'), () => k.add(ribbon([[0.44, 1.52, 0.44], [0.5, 1.535, 0.437], [0.535, 1.54, 0.4]].reverse(), 0.07, [0, 1, 0]), BLUE, TAPE, { z: dz, ao: 0 })));
+  k.span('whisker', () => k.on(pb('head'), () => k.add(ribbon([[0.44, 1.18, 0.44], [0.46, 1.27, 0.472], [0.43, 1.36, 0.44]].reverse(), 0.11, [-1, 0, 0]), BLUE, TAPE, { z: dz, ao: 0 })));
   k.span('paw', () => k.on(pb('arm'), () => k.at({ x: -0.8, y: 0.93, z: 0.24, rz: 0.32, rx: 0.1 }, () => { for (const [y, r] of [[0.02, 0.262], [0.075, 0.256], [0.13, 0.248]]) k.add(torus(r, 0.028, 5, 14), '#e2c290', 'fabric', { y, rx: H, rz: y * 2, ao: 0 }); k.add(lathe([[0.15, -0.2], [0.235, -0.02], [0.24, 0.02]], 14, 0), TAN, TAPE, { ao: 0 }); }))); // 麻绳绑了三道
   return k.geometry();
 });
