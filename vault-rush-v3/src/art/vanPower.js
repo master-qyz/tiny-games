@@ -1,7 +1,8 @@
 import { F } from './wheelFit.js';
+import { ROUND } from '../data/tune/van.js';
 // 货车改装件（二）：引擎、氮气、轮胎，加上黑金档的车底霓虹。写法同 vanMods.js：k 收车身零件，r 收车顶零件（可整体隐藏）。
 import { Vector3 as V3 } from 'three';
-import { taper, ring, hexa, torus, capsule, extrude, horn, rrect } from './kit.js';
+import { taper, ring, hexa, torus, capsule, extrude, horn, rrect, withDetail, lathe as turn, cyl as drum } from './kit.js';
 import { bead, studs, flip2, lodKey } from './carkit.js';
 import { box, cyl, tube, lathe, sphere, FR, archLines } from './vanBody.js';
 import { C, NEON } from './vanPaint.js';
@@ -113,22 +114,24 @@ export function modTires(k, Q, S) {
   if (T >= 4) k.both((q, s) => { q.add(box(0.12, 0.05, 0.62, 0.012), BLK, 'rubber', { x: 1.06 * s, y: Q.as > 1 || Q.es > 2 ? 0.3 : 0.36, z: 0.42, ao: 0 }); });
 }
 /** 一只轮子，自己转自己的：只做朝外的一面。tier 对应 stage，T 为等级（细节） */
-export function vanWheel(k, ts, T, s, rank) {
-  const lk = lodKey(), seg = [12, 16, 26][lk], R = F.radius[ts], w = F.width[ts], h = w / 2, r = R * [0.64, 0.64, 0.58, 0.58][ts], Z = { rz: HPI, ao: 0 }, gold = rank === 4, CH = gold ? '#ffc647' : '#f2f3ee', cs = gold ? 'gold' : 'chrome', RUB = '#2b2627';
-  k.add(lathe([[r, -h + 0.04], [R - 0.06, -h], [R, -h + 0.06], [R, h - 0.06], [R - 0.06, h], [r + 0.01, h - 0.014]], seg, 0.006, { smooth: true }), RUB, 'rubber', Z);
+/** 轮子离镜头最近，又一直在转，棱角最显眼。车身省面归省面，圆要单独保住 */
+export const vanWheel = (k, ...o) => withDetail({ e: ROUND.e[lodKey()] }, () => tyre(k, ...o));
+function tyre(k, ts, T, s, rank) {
+  const lk = lodKey(), seg = ROUND.van[lk], R = F.radius[ts], w = F.width[ts], h = w / 2, r = R * [0.64, 0.64, 0.58, 0.58][ts], Z = { rz: HPI, ao: 0 }, gold = rank === 4, CH = gold ? '#ffc647' : '#f2f3ee', cs = gold ? 'gold' : 'chrome', RUB = '#2b2627';
+  k.add(turn([[r, -h + 0.04], [R - 0.06, -h], [R, -h + 0.06], [R, h - 0.06], [R - 0.06, h], [r + 0.01, h - 0.014]], seg, 0.006, { smooth: true }), RUB, 'rubber', Z);
   // 花纹块：越野胎两排大块，边上咬出来，侧面看是锯齿
   if (ts >= 2) { const n = lk ? 14 : 12; for (let i = 0; i < n; i++) for (const q of lk ? [1, -1] : [i & 1 ? 1 : -1]) { const a = ((i + (q > 0 ? 0 : 0.5)) / n) * PI * 2; k.add(box(w * (lk ? 0.5 : 0.62), lk ? 0.07 : 0.09, R * (lk ? 0.27 : 0.32), 0), '#1f1a1b', 'rubber', { x: q * (h - w * 0.19), y: Math.cos(a) * (R - (lk ? .04 : .052)), z: Math.sin(a) * (R - (lk ? .04 : .052)), rx: a, ao: 0 }); } }
-  else if (ts) for (const x of [-0.07, 0.07]) k.add(cyl(R + 0.0015, R + 0.0015, 0.018, seg, 0), '#161213', 'matte', { x, rz: HPI, ao: 0 });
+  else if (ts) for (const x of [-0.07, 0.07]) k.add(drum(R + 0.0015, R + 0.0015, 0.018, seg, 0), '#161213', 'matte', { x, rz: HPI, ao: 0 });
   k.at({ x: s * h, rz: -s * HPI }, (q) => {
-    if (ts < 2) q.add(lathe([[R - 0.062, 0.003], [R - 0.08, 0.01], [r + (T >= 2 ? 0.05 : 0.022), 0.01], [r + 0.012, 0.002]], seg, 0), ts ? (T >= 2 ? '#ffc23a' : '#f6ead0') : '#f6ead0', 'satin', { ao: 0 }); // 白边 / 黄边胎
-    q.add(lathe([[r + 0.014, -0.014], [r - 0.006, 0.014], [r - 0.028, 0.006], [r - 0.04, -0.07]], seg, 0, { smooth: true }), ts === 3 ? C.plate : CH, ts === 3 ? STEEL : cs, { ao: 0 });
-    if (ts < 2) { q.add(lathe([[r - 0.038, -0.05], [r * 0.72, -0.03], [r * 0.5, -0.005], [0, -0.005]], seg, 0), C.rim, 'gloss', { ao: 0 }); q.add(lathe([[r * 0.82, -0.034], [r * 0.72, -0.024], [r * 0.7, -0.028]], seg, 0), C.ring, 'gloss', { ao: 0 }); q.add(lathe([[r * 0.5, -0.006], [r * 0.46, 0.03], [r * 0.3, 0.055], [0, 0.066]], Math.min(seg, 16), 0, { smooth: true }), CH, cs, { ao: 0 }); return; }
+    if (ts < 2) q.add(turn([[R - 0.062, 0.003], [R - 0.08, 0.01], [r + (T >= 2 ? 0.05 : 0.022), 0.01], [r + 0.012, 0.002]], seg, 0), ts ? (T >= 2 ? '#ffc23a' : '#f6ead0') : '#f6ead0', 'satin', { ao: 0 }); // 白边 / 黄边胎
+    q.add(turn([[r + 0.014, -0.014], [r - 0.006, 0.014], [r - 0.028, 0.006], [r - 0.04, -0.07]], seg, 0, { smooth: true }), ts === 3 ? C.plate : CH, ts === 3 ? STEEL : cs, { ao: 0 });
+    if (ts < 2) { q.add(turn([[r - 0.038, -0.05], [r * 0.72, -0.03], [r * 0.5, -0.005], [0, -0.005]], seg, 0), C.rim, 'gloss', { ao: 0 }); q.add(turn([[r * 0.82, -0.034], [r * 0.72, -0.024], [r * 0.7, -0.028]], seg, 0), C.ring, 'gloss', { ao: 0 }); q.add(turn([[r * 0.5, -0.006], [r * 0.46, 0.03], [r * 0.3, 0.055], [0, 0.066]], Math.min(seg, 16), 0, { smooth: true }), CH, cs, { ao: 0 }); return; }
     if (ts === 2) { // 深盘六辐 + 锁圈
-      q.add(cyl(r - 0.036, r - 0.036, 0.02, seg, 0), '#241c1c', 'satin', { y: -0.07, ao: 0 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; q.add(taper(0.085, 0.06, r - 0.04, 0.06, r - 0.06, 0), C.ring, 'gloss', { x: Math.sin(a) * r * 0.5, y: -0.035, z: Math.cos(a) * r * 0.5, ry: a, ao: 0 }); }
-      q.add(lathe([[0.095, -0.04], [0.09, 0.02], [0.06, 0.05], [0, 0.056]], 12, 0, { smooth: true }), CH, cs, { ao: 0 }); if (T >= 4) q.add(lathe([[r + 0.05, -0.004], [r + 0.045, 0.022], [r - 0.012, 0.03], [r - 0.03, 0.004]], seg, 0), T >= 5 ? '#ffc23a' : C.stripe, 'gloss', { ao: 0 }); if (T >= 4 && lk) for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; q.add(cyl(0.022, 0.022, 0.03, 6, 0), T >= 5 ? BLK : '#e6ecec', 'metal', { x: Math.sin(a) * (r + 0.016), y: 0.026, z: Math.cos(a) * (r + 0.016), ao: 0 }); } return;
+      q.add(drum(r - 0.036, r - 0.036, 0.02, seg, 0), '#241c1c', 'satin', { y: -0.07, ao: 0 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; q.add(taper(0.085, 0.06, r - 0.04, 0.06, r - 0.06, 0), C.ring, 'gloss', { x: Math.sin(a) * r * 0.5, y: -0.035, z: Math.cos(a) * r * 0.5, ry: a, ao: 0 }); }
+      q.add(turn([[0.095, -0.04], [0.09, 0.02], [0.06, 0.05], [0, 0.056]], 12, 0, { smooth: true }), CH, cs, { ao: 0 }); if (T >= 4) q.add(turn([[r + 0.05, -0.004], [r + 0.045, 0.022], [r - 0.012, 0.03], [r - 0.03, 0.004]], seg, 0), T >= 5 ? '#ffc23a' : C.stripe, 'gloss', { ao: 0 }); if (T >= 4 && lk) for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; q.add(cyl(0.022, 0.022, 0.03, 6, 0), T >= 5 ? BLK : '#e6ecec', 'metal', { x: Math.sin(a) * (r + 0.016), y: 0.026, z: Math.cos(a) * (r + 0.016), ao: 0 }); } return;
     }
     // 装甲轮毂：整块锥形钢盘，螺栓一圈，中间一根尖刺
-    q.add(lathe([[r - 0.03, -0.01], [r * 0.86, 0.018], [r * 0.42, 0.045], [0, 0.045]], 8, 0.004), C.plate, STEEL, { ao: 0 }); q.add(lathe([[0.1, 0.03], [0.095, 0.056], [0.045, 0.075], [0, 0.125]], 10, 0.004), C.hz, 'metal', { ao: 0 }); for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * PI * 2; q.add(cyl(0.024, 0.018, 0.034, 6, 0), C.rivet, 'metal', { x: Math.sin(a) * r * 0.68, y: 0.042, z: Math.cos(a) * r * 0.68, ao: 0 }); }
+    q.add(turn([[r - 0.03, -0.01], [r * 0.86, 0.018], [r * 0.42, 0.045], [0, 0.045]], 8, 0.004), C.plate, STEEL, { ao: 0 }); q.add(turn([[0.1, 0.03], [0.095, 0.056], [0.045, 0.075], [0, 0.125]], 10, 0.004), C.hz, 'metal', { ao: 0 }); for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * PI * 2; q.add(cyl(0.024, 0.018, 0.034, 6, 0), C.rivet, 'metal', { x: Math.sin(a) * r * 0.68, y: 0.042, z: Math.cos(a) * r * 0.68, ao: 0 }); }
   });
 }
 /** 黑金档的车底霓虹：两侧裙边、车尾各一根灯管（地上的光由 carlights 画） */

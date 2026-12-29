@@ -33,7 +33,7 @@ export function plan(L) {
    
     rk0: Z0 + 0.66, rk1: 0.46, deck: cs >= 5 ? 2.72 : 2.335, sh: cs >= 5 ? 2.72 : 2.27, top: cs >= 5 ? 2.72 : cs >= 3 ? 2.67 + Math.min(2, L.cargo - 7) * 0.035 : 2.345 }; // 屋顶别再高了：追车时镜头要越过它看前面的路
 }
-const lean = (n) => (lodKey() ? n : (n + 1) >> 1); // 低画质弧线减半
+const lean = (n) => (lodKey() ? n : Math.ceil(n * .75)); // 低画质弧线少四分之一
 /** 轮拱开口：单桥是半圆，双桥两头半圆中间拉平 */
 const archOut = (S, Q, r) => (Q.ax.length > 1 ? [...arch2(S, Q.ax[1], AY, r, PI, HPI, lean(9)), ...arch2(S, Q.ax[0], AY, r, HPI, 0, lean(9))] : arch2(S, Q.ax[0], AY, r, PI, 0, lean(16)));
 /** 每个轮拱的轮眉走线（右侧），给宽轮眉用 */

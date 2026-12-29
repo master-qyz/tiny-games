@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { cyl, lathe, box, cachedGeo, withDetail } from './kit.js';
 import { toyTier } from './toyShader.js';
+import { ROUND } from '../data/tune/van.js';
 
 const V3 = THREE.Vector3, HPI = Math.PI / 2, PI = Math.PI;
 const _a = new V3(), _n = new V3(), _o = new V3(), _t = new V3();
@@ -91,7 +92,7 @@ export function round2(pts, r, n = 4) {
 export const rect2 = (u0, v0, u1, v1, r = 0, n = 4) => round2([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], r, n);
 export const circle2 = (u, v, r, n = 18, ry = r) => Array.from({ length: n }, (_, i) => { const a = (i / n) * PI * 2; return [u + Math.cos(a) * r, v + Math.sin(a) * ry]; });
 /** 轮拱弧（z, y 平面）映射到展开面：从车后侧绕到车前侧 */
-export const arch2 = (S, cz, cy, r, a0 = PI, a1 = 0, n0 = 14, side = 1, n = lean() ? Math.ceil(n0 * 0.6) : n0) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [side * S.uz(cz + Math.cos(a) * r), cy + Math.sin(a) * r]; });
+export const arch2 = (S, cz, cy, r, a0 = PI, a1 = 0, n0 = 14, side = 1, n = Math.ceil(n0 * ROUND.arch[lodKey()])) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [side * S.uz(cz + Math.cos(a) * r), cy + Math.sin(a) * r]; });
 export const flip2 = (pts) => pts.map(([u, v]) => [-u, v]);
 const area = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const [a, b] = P[i], [c, d] = P[(i + 1) % P.length]; s += a * d - c * b; } return s / 2; };
 

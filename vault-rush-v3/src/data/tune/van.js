@@ -8,3 +8,5 @@ export const VAN_FIT = {
   inner: .55, margin: .067, crown: .069,
   apron: .008, asphalt: .004, bankRoad: -.1, bankWalk: 2.4, disc: .055,
 };
+// 轮子一圈分几段，三个数是低、中、高画质。van 自己的货车，car 警车和近处的车，crowd 成群的路车。e 圆弧最多差几米
+export const ROUND = { van: [20, 26, 32], car: [16, 20, 24], crowd: [14, 16, 18], arch: [.7, .85, 1], e: [.0034, .0024, .0016] };

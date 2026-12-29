@@ -1,6 +1,7 @@
 // 警车与社会车辆的车身：下车身、座舱都是连续曲面，轮拱、车窗、车门缝真切出来。每款车合成一个网格，街上再多也是一次绘制。
 import * as THREE from 'three';
-import { box, taper, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, capsule, hexa } from './kit.js';
+import { box, taper, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, capsule, hexa, withDetail } from './kit.js';
+import { ROUND } from '../data/tune/van.js';
 import { Loaf, Sheet, curve, panel, bead, mount, studs, soil, splash, wheel, headlamp, lampDot, round2, rect2, arch2, flip2, roundness, lodKey } from './carkit.js';
 import { toyTier } from './toyShader.js';
 
@@ -73,7 +74,7 @@ export function saloon(k, p) {
 }
 
 /** 一根轴上的两个轮子，合成一件 */
-export function axlePair(k, W, r, { few = false, w = 0.22, rim = CREAM, ring: rc = null, white = false, cap = 'dish' } = {}) { const seg = few ? [10, 12, 14][lodKey()] : [12, 14, 20][lodKey()]; if (few) roundness(0.65); k.both((q, s) => q.at({ x: s * (W / 2 - w / 2 - 0.03) }, () => wheel(q, { R: r, w, rim, ring: rc, white, cap, sides: [s], seg, lite: true }))); roundness(1); }
+export function axlePair(k, W, r, { few = false, w = 0.22, rim = CREAM, ring: rc = null, white = false, cap = 'dish' } = {}) { const lk = lodKey(), seg = ROUND[few ? 'crowd' : 'car'][lk]; if (few) roundness(0.65); withDetail({ e: ROUND.e[lk] }, () => k.both((q, s) => q.at({ x: s * (W / 2 - w / 2 - 0.03) }, () => wheel(q, { R: r, w, rim, ring: rc, white, cap, sides: [s], seg, lite: true })))); roundness(1); }
 
 // ---------------------------------------------------------------- 各车型
 const lightbar = (k, y, z, w) => { // 老式双圆灯 + 中间的喇叭
