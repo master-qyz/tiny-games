@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Kit, detail, arcN, fine, box, soft, cyl, sphere, capsule, torus, tube, extrude, starPts, deform, fromTris } from './kit.js';
 import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop } from './sculpt.js';
 import { BONES, B, HY, KINDS, INK, CREAM, RED, GOLD, TEAL, PI, H, wTorso, legs, arms, torsoSurf, collar, eyes, blush, brush, mouth, noseTip } from './characterKit.js';
-import { cast, buildGuard } from './characterCast.js';
+import { cast, buildGuard, buildSuit, hasSuit } from './characterCast.js';
 import { COPS } from './characterCops.js';
 import { CREW } from './characterCrew.js';
 import { CIVS } from './characterCivs.js';
@@ -148,10 +148,10 @@ export const LOD = [{ e: 0.01, k: 0.46, lite: 2 }, { e: 0.0058, k: 0.6, lite: 1 
 const looks = (seed) => { const r = makeRng(seed * 7919 + 13), n = [0, 1, 2]; return r.pick(n) + '' + r.pick(n); };
 /** 同款角色只建一次模，再来就复制一份顶点数据（几十毫秒 → 不到一毫秒） */
 export function buildCharacter(kind, color, seed = 0, near = false) {
-  if (kind === 'civ') kind = CAST[color] || kind; const lod = toyTier.lod, key = MAKE[kind] ? kind : 'civ', sculpted = key === 'guard' && cast.on, id = [lod, sculpted, near, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
+  if (kind === 'civ') kind = CAST[color] || kind; const lod = toyTier.lod, key = MAKE[kind] ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), id = [lod, sculpted, near, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
   if (!g) {
     const k = new Kit({ ao: 0.22 }), run = (d) => { Object.assign(detail, d); try { MAKE[key](k, color, makeRng(seed * 7919 + 13)); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } }; k.si = []; k.sw = [];
-    const q = lod === 1 ? 2 : lod > 0.6 ? 1 : 0, make = (i) => sculpted ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : run(LOD[i] || SHADE);
+    const q = lod === 1 ? 2 : lod > 0.6 ? 1 : 0, make = (i) => !sculpted ? run(LOD[i] || SHADE) : key === 'guard' ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : buildSuit(k, key, i, CAST[color] === key ? null : color);
     make(q); const n = k.idx.length; if (q) make(3); g = k.geometry(); if (sculpted) g.userData.cap = true; if (q) { g.setDrawRange(0, n); g.userData.shade = [n, k.idx.length - n]; } // 低档没有投影，省下替身
     built.set(id, g); if (built.size > KEEP) built.delete(built.keys().next().value); }
   return g.clone();

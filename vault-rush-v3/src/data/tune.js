@@ -16,3 +16,4 @@ export * from './tune/face.js';     // FACE EXPRESSIONS CREST
 export * from './tune/van.js';      // VAN_FIT ROUND
 export * from './tune/quality.js';  // QUALITY TOUCH PACE
 export * from './tune/gags.js';     // GAG
+export * from './tune/suit.js';     // SLEEVE SUIT_POSE SHIELD_SWAY SUIT_HEIGHT TROUSERS

@@ -5,7 +5,8 @@ import { extrude, starPts, cachedGeo } from './kit.js';
 import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter } from './characterParts.js';
-import { cast } from './characterCast.js';
+import { cast, hasSuit } from './characterCast.js';
+import { SUIT_POSE, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
 import { expression } from './characterFace.js';
 import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
 import { REST } from './characterKit.js';
@@ -72,6 +73,9 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   BONES.forEach(([, parent], i) => { if (parent >= 0) bones[parent].add(bones[i]); });
   // 不同体格：移动肩、胯关节
   bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk;
+  const suit = cast.on && hasSuit(kind), lift = suit && SUIT_POSE[kind], shield = suit && kind === 'swat';
+  const seated = lift && lift.seated * K.scale / SUIT_HEIGHT[kind];
+  if (suit) bones[B.head].name = BONES[B.head][0];
   const face = cast.on && (hero || kind === 'guard') ? expression(bones, hero) : null;
   const mesh = new THREE.SkinnedMesh(geo, toySkin); let far = geo, near = null, size = 0; // near：镜头凑到脸前用的那份，头细得多，第一次凑近才拼
   mesh.add(bones[0]);
@@ -159,6 +163,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     }
     // 扛袋时手掌从下方兜住袋底，拳套比空手厚。
     if (face && plan && pose === POSE.shoulder && act === 'none') { T[5] = FIT.elbow; T[4] += plan.L.gloves ? FIT.reach : FACE.sack; }
+    if (lift && pose === POSE.shoulder && act === 'none') T.set(lift.sack, 4);
+    if (lift && pose === POSE.stack && act === 'none') { const a = lift.stack; T[0] = T[4] = a[0]; T[1] = T[5] = a[1]; T[2] = T[6] = a[2]; T[8] = a[3]; }
     if (plan && !TRY[act]) { const k = plan.wide * (st.sit || st.pose ? 0.4 : SPREAD[st.carry] ?? 1); T[1] += k; T[5] += st.carry === 'shoulder' ? k * 0.2 : k; } // 手套大、腰上挂满东西：胳膊往外撇
     for (let i = 0; i < N; i++) cur[i] = damp(cur[i], T[i], rate, dt);
 
@@ -191,13 +197,13 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     const aL = bones[B.armL], aR = bones[B.armR], sw = 0.62 * w + run * 0.42;
     aL.rotation.set(-(cur[0] - s * sw * cur[3]), 0, cur[1] + breath * 3); aR.rotation.set(-(cur[4] + s * sw * cur[7]), 0, -cur[5] - breath * 3);
     // 手举过肩时让出帽沿和耳朵。扛袋要保留原来抓袋的角度。
-    if (face && st.carry !== 'shoulder') {
-      const spread = FACE.spread + (plan?.wide || 0);
+    if ((face || lift) && st.carry !== 'shoulder') {
+      const spread = lift ? lift.spread : FACE.spread + (plan?.wide || 0);
       if (-aL.rotation.x > FACE.salute) aL.rotation.z = Math.max(aL.rotation.z, spread * smooth(clamp((-aL.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
       if (-aR.rotation.x > FACE.salute) aR.rotation.z = Math.min(aR.rotation.z, -spread * smooth(clamp((-aR.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
     }
     bones[B.foreL].rotation.x = -(cur[2] + run * 0.95 * cur[3] + Math.max(0, -s) * 0.25 * w * cur[3]); bones[B.foreR].rotation.x = -(cur[6] + run * 0.95 * cur[7] + Math.max(0, s) * 0.25 * w * cur[7]);
-    bones[B.handL].rotation.set(0, 0, 0);
+    bones[B.handL].rotation.set(shield && !st.stun ? -aL.rotation.x - bones[B.foreL].rotation.x - lean + v.bell * SHIELD_SWAY : 0, 0, 0);
     // 手电始终指向前方
     bones[B.handR].rotation.x = kind === 'guard' && !st.stun ? -aR.rotation.x - bones[B.foreR].rotation.x - lean : 0;
     // 耳朵/帽饰、背包的弹簧摆动
@@ -230,6 +236,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
       else bones[B.ear].rotation.x *= FACE.ear;
     }
     // 整体倾斜、眩晕、发抖
+    if (lift && sit) body.scale.setScalar(K.scale + (seated - K.scale) * sit);
     body.rotation.z = -v.turn * 0.03; body.position.x = 0;
     if (st.stun) { v.stunT += dt; hips.rotation.z += Math.sin(v.stunT * 5) * 0.12; chest.rotation.z += Math.sin(v.stunT * 5 + 0.8) * 0.14; head.rotation.z += Math.sin(v.stunT * 5 + 1.6) * 0.3; head.rotation.x += 0.22; stars.visible = true; stars.rotation.y = v.stunT * 5; stars.rotation.z = Math.sin(v.stunT * 3) * 0.16; const q = Math.min(1, v.stunT * 6); stars.scale.setScalar(q); } else { stars.visible = false; v.stunT = 0; }
     if (st.scared) body.position.x = Math.sin(t * 47) * 0.008;

@@ -10,13 +10,40 @@ import guard1 from './gpt/guardCast1.js';
 import guard2 from './gpt/guardCast2.js';
 import guard3 from './gpt/guardCast3.js';
 import guardS from './gpt/guardCastShadow.js';
-import { B, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
+import rabbit0 from './gpt/rabbitCast0.js';
+import rabbit1 from './gpt/rabbitCast1.js';
+import rabbit2 from './gpt/rabbitCast2.js';
+import rabbitS from './gpt/rabbitCastShadow.js';
+import bear0 from './gpt/bearCast0.js';
+import bear1 from './gpt/bearCast1.js';
+import bear2 from './gpt/bearCast2.js';
+import bearS from './gpt/bearCastShadow.js';
+import raccoon0 from './gpt/raccoonCast0.js';
+import raccoon1 from './gpt/raccoonCast1.js';
+import raccoon2 from './gpt/raccoonCast2.js';
+import raccoonS from './gpt/raccoonCastShadow.js';
+import hacker0 from './gpt/hackerCast0.js';
+import hacker1 from './gpt/hackerCast1.js';
+import hacker2 from './gpt/hackerCast2.js';
+import hackerS from './gpt/hackerCastShadow.js';
+import driver0 from './gpt/driverCast0.js';
+import driver1 from './gpt/driverCast1.js';
+import driver2 from './gpt/driverCast2.js';
+import driverS from './gpt/driverCastShadow.js';
+import swat0 from './gpt/swatCast0.js';
+import swat1 from './gpt/swatCast1.js';
+import swat2 from './gpt/swatCast2.js';
+import swatS from './gpt/swatCastShadow.js';
+import { B, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
 import { cyl, taper } from './kit.js';
 import { clamp, smooth } from '../core/util.js';
+import { SLEEVE, SUIT_HEIGHT, TROUSERS } from '../data/tune/suit.js';
 import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
 
 // 加 ?oldCast 重进就是旧版。比较台也能在造人之前临时切换。
-export const cast = { on: !new URLSearchParams(globalThis.location?.search).has('oldCast') };
+// crew 是五个伙计和特警：身体先装好了，头还是占位的圆球，做好之前默认用旧样子，加 ?newCrew 看新的。
+const Q = new URLSearchParams(globalThis.location?.search);
+export const cast = { on: !Q.has('oldCast'), crew: Q.has('newCrew') };
 const cats = [cat0, cat1, cat2, catS], guards = [guard0, guard1, guard2, guardS], opened = new Map();
 // 镜头凑到脸前用的头，只有头，身子还是平时那份。最低档的凑近也只升一级
 const bust = (set, top, lod) => (lod ? top : set[1]), HEAD = new Set(guard3.parts.map((p) => p.n || 'face'));
@@ -39,11 +66,11 @@ function cheek(p) {
   };
 }
 const cheeks = [cheek(F.guard), cheek(F.cat)];
-function read(d, dyes) {
+function read(d, dyes, body = 'face') {
   const key = d.id + JSON.stringify(dyes); let parts = opened.get(key);
   if (!parts) {
     const mats = d.mats.map((m) => { const [s, c] = m.split(' '); return dyes[c] ? s + ' ' + dyes[c].slice(1) : m; });
-    parts = decode({ ...d, mats }).map((g, i) => [d.parts[i].n || 'face', g]); opened.set(key, parts);
+    parts = decode({ ...d, mats }).map((g, i) => [d.parts[i].n || body, g]); opened.set(key, parts);
     if (opened.size > 24) opened.delete(opened.keys().next().value);
   }
   return parts;
@@ -89,4 +116,34 @@ export function catPart(k, { part, P, side, street, lv, pk, boot, near }, lod) {
   }
   if (part === 'vest') for (const [name, geo] of read(cats[lod], cloth ? { eb3c22: cloth[0], ce311a: cloth[1], '9e2218': cloth[1], ffedc2: cloth[2] } : {})) if (name === 'shirt' || name === 'arms') add(k, name, geo, true);
   if (part === 'head' && lod) badge(k, P);
+}
+
+// 新衣服的主体是上衣，圆头单列 N_head，替换头时不必动身体、投影或骨架。
+const suits = {
+  swat: ['394348', swat0, swat1, swat2, swatS],
+  driver: ['923e24', driver0, driver1, driver2, driverS],
+  hacker: ['85912d', hacker0, hacker1, hacker2, hackerS],
+  smith: ['941e19', raccoon0, raccoon1, raccoon2, raccoonS],
+  muscle: ['11645c', bear0, bear1, bear2, bearS],
+  runner: ['ffb011', rabbit0, rabbit1, rabbit2, rabbitS],
+};
+export const hasSuit = (kind) => cast.crew && !!suits[kind];
+// 内侧缝线跟着胸骨转，外侧和肘部仍用原来的手臂权重。
+function sleeve(x, y) {
+  if (y <= SLEEVE.start) return rigid.arms(x, y);
+  const a = unit((y - SLEEVE.start) / SLEEVE.span) * (1 - unit((Math.abs(x) - SLEEVE.inner) / SLEEVE.width));
+  return blend(x > 0 ? B.armL : B.armR, B.chest, a);
+}
+function trousers(x, y) {
+  if (y <= TROUSERS.start) return rigid.legs(x, y);
+  return blend(x > 0 ? B.thighL : B.thighR, B.hips, unit((y - TROUSERS.start) / TROUSERS.span));
+}
+const suitBones = { ...rigid, head: B.head, arms: sleeve, legs: trousers, badge: wTorso, plume: B.tail, shield: B.handL };
+export function buildSuit(k, kind, lod, color) {
+  const [dye, ...levels] = suits[kind], model = levels[lod], s = SUIT_HEIGHT[kind] / KINDS[kind].scale;
+  for (const [name, geo] of read(model, color && lod !== 3 ? { [dye]: color } : {}, 'shirt')) {
+    // 原稿整幅等比换算，权重仍在原曲面的位置采样。
+    const w = suitBones[name], bone = typeof w === 'function' ? (x, y, z) => w(x / s, y / s, z / s) : w;
+    into(k, null, { geo, bone, s });
+  }
 }
