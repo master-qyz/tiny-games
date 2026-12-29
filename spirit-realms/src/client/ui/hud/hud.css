@@ -201,3 +201,18 @@
 .hud .pad .state-ring{inset:-1px}.hud .pad .state-ring:before{transform:none;border-radius:50%;padding:3px}.hud .pad .state-ring b{font-size:12px;top:-4px;right:-3px}
 .hud .state-ring.ending{animation:state-end .34s ease-in-out infinite alternate}
 @keyframes state-end{to{opacity:.54}}
+.hud .change-style{background:var(--glass);color:white;box-shadow:var(--rim);border-radius:var(--rad);padding:.52em .85em;font:400 .94em/1 var(--label);white-space:nowrap;pointer-events:auto}
+.hud .change-style span{color:var(--sun);letter-spacing:.06em}.hud.touch .change-style{font-size:13px;padding:.62em .8em}
+.hud .core.art>i{inset:16%;background:var(--ink);color:var(--c);line-height:1;place-items:center;gap:1px}
+.hud .core.art>i svg{translate:0}.hud .art strong{font-size:17px;color:white}.hud.touch .art strong{font-size:11px}
+.hud .art .art-name{position:absolute;white-space:nowrap;bottom:-19%;font-size:17px;background:var(--ink);color:white;border:1.5px solid var(--c);border-radius:var(--rad-s);padding:.13em .45em;line-height:1.2;pointer-events:none}
+.hud .art-name em{color:var(--c)}.hud.touch .art .art-name{font-size:12px;right:105%;bottom:28%;padding:.15em .4em}
+.hud.touch.slab .art .art-name{right:auto;bottom:-30%}
+.hud .ring .art .art-name{font-size:20px;bottom:-29%}
+.hud .ring .art .key{bottom:6px;left:-15px}
+.hud .art.charged{animation:grab .45s var(--pop);box-shadow:0 0 0 2px white,0 0 0 5px var(--c)}
+.hud .art.charged>i,.hud .art.charged .art-name{background:var(--c);color:var(--ink)}
+.hud .art.charged :is(strong,em){color:var(--ink)}.hud .art.ending strong{color:var(--coral)}
+.art-card{padding:.7em .85em;border-radius:var(--rad);background:var(--paper2);color:white;margin:.6em 0}
+.art-card strong{color:var(--sun2)}.art-card small{display:inline-block;margin-left:.7em;color:var(--mint2)}
+.art-card p{margin:.35em 0 0;line-height:1.45;color:white}

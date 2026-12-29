@@ -28,6 +28,7 @@ export interface System {
 }
 interface Known { rev: number; mrev: number }
 export class World {
+  trialUlt?: boolean;
   follow?: import('./combat/follow').FollowRules;
   key: string; def: WorldDef; seed: number; game: Game; terrain: Terrain; rng: Rng;
   time = 0;                                   // 本实例运行秒数

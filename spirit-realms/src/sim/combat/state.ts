@@ -37,6 +37,8 @@ export const cs = (w: World): CombatState => (w.state.combat ??= { projs: [], zo
 export interface DashState { evadable?: boolean; x0: number; z0: number; dx: number; dz: number; dist: number; time: number; t: number; hits: Set<number>; step: (x: number, z: number) => void; end: () => void }
 /** 单位私有战斗状态 */
 export interface UnitState {
+  casts?: Map<string, { retired?: boolean }>;
+  art?: import('./ultimate').ArtState;
   wing?: import('./stance').Stance; armor?: import('./stance').Stance;
   follow?: import('./follow').Follow;
   landing?: { until: number; run: () => void };

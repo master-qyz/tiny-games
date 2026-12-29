@@ -36,7 +36,7 @@ export interface UnitBase extends EntBase {
 export interface PlayerEnt extends UnitBase {
   kind: 'player'; pid: string; save: PlayerSave; conn: Conn | null;
   sp: number; stamina: number; ult: number;
-  /** 变身中：剩余秒数与领头灵兽；rise=那套动作还要多久触地，触地之前剩余秒数不走 */ ultOn?: { left: number; sp: string; rise?: number; base: number; added: number; recent: { tick: number; sec: number }[] };
+  /** 变身中：剩余秒数与领头灵兽；rise=那套动作还要多久触地，触地之前剩余秒数不走 */ ultOn?: Partial<import('../shared/data/ult-styles').UltGauge> & { left: number; sp: string; rise?: number; base: number; added: number; recent: { tick: number; sec: number }[] };
   compiled: CompiledLoadout; ramp: Partial<Record<SkillKey, number>>; prism: number; comboStep: number; comboAt: number;
   downed?: number;             // 倒地剩余秒
   fell?: boolean;              // 坠入云海：没有尸身可救，等着醒来
@@ -95,6 +95,7 @@ export interface CastCtx {
   originalHits?: Set<number>;          // 同一记普攻各段共用，甲遁只补漏
   follow?: boolean;                    // 接招与其反应只打敌人，不引出追加
   /** 同一次施放衍生的投射物、区域和后续各段浅拷贝上下文，共用这一次续时机会 */
+  batch?: { retired?: boolean; marks?: Set<number> };
   extend?: { used: boolean }; periodic?: boolean;
   skillId?: string; species?: string; world?: number;   // world=生活作用倍率
   // —— 以下由战斗引擎维护 ——

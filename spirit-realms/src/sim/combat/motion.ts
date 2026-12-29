@@ -12,7 +12,7 @@ const impulse = (w: World, p: PlayerEnt, kind: 'dash' | 'launch' | 'knock' | 'bl
 export function push(w: World, u: Unit, dx: number, dz: number, lift = 0) {
   if (u.dead || u.hp <= 0 || hasStatus(u, 'invuln') || (u.kind === 'summon' && u.form === 'totem')) return;
   const k = isBoss(u) ? 0.12 : u.radius > 1.2 ? 0.6 : 1; dx *= k; dz *= k; lift = isBoss(u) ? 0 : Math.min(8, lift * k); if (Math.abs(dx) + Math.abs(dz) < 0.02 && lift < 0.05) return;
-  if (u.kind === 'player') { if (uc(u).dash) return; const { k } = ashore(w.terrain, w.cols, u.x, u.z, u.y, dx, dz); dx *= k; dz *= k; if (lift > 0.3) { const v = Math.sqrt(2 * GRAV * lift), t = 2 * v / GRAV; impulse(w, u, 'launch', dx / t, v, dz / t, t); } else impulse(w, u, 'knock', dx, 0, dz, 0.25); return; }
+  if (u.kind === 'player') { if (u.ultOn?.style || uc(u).dash) return; const { k } = ashore(w.terrain, w.cols, u.x, u.z, u.y, dx, dz); dx *= k; dz *= k; if (lift > 0.3) { const v = Math.sqrt(2 * GRAV * lift), t = 2 * v / GRAV; impulse(w, u, 'launch', dx / t, v, dz / t, t); } else impulse(w, u, 'knock', dx, 0, dz, 0.25); return; }
   // 水平速度按 drive/integrate 的阻尼(地面 e^-7t，空中 e^-1.2t)反解，使总位移 = 期望距离
   const vy = lift > 0.05 ? Math.sqrt(2 * GRAV * lift) : 0, air = vy > 0 ? 2 * vy / GRAV : 0, s = air ? (1 - Math.exp(-1.2 * air)) / 1.2 + Math.exp(-1.2 * air) / 5.9 : 1 / 5.9;
   u.vx = clamp(u.vx + dx / s, -45, 45); u.vz = clamp(u.vz + dz / s, -45, 45); if (vy > u.vy) u.vy = vy;

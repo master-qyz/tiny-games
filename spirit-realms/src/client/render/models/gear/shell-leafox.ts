@@ -87,7 +87,7 @@ const waist = (): [string, number][] => [['hips', .65], ['spine', .35]];
 /** 裙甲越往下越跟着大腿走 */
 const skirt = (k: number) => (p: P3): [string, number][] => { const w = cut((1.05 - p[1]) / .2) * k; return [['hips', 1 - w], ['legL', Math.max(.001, w)]]; };
 
-export function buildLeafox(loose = false): THREE.BufferGeometry {
+export function buildLeafox(loose = false, crest = true): THREE.BufferGeometry {
   const b = new ShellBuilder(), up = loose ? .02 : 0, wide = loose ? 1.05 : 1;
   /** 少年肩领高一截、胸围大一圈：骨头带不动的部分在这里补 */
   const B = (x: number, y: number, z: number): P3 => [x * wide, y + up * cut((y - 1.18) / .12), z * wide], piece = (id: string, o: PieceOpt, f: () => void) => b.piece(id, { clean: true, ...o }, () => {
@@ -99,7 +99,7 @@ export function buildLeafox(loose = false): THREE.BufferGeometry {
   piece('brow', { bone: 'head', at: .5, out: [0, .06, .14] }, () => {
     plate(b, map({ N: [0, 1.632, .140], M: [0, 1.615, .156], B: [0, 1.592, .152], L: [.040, 1.621, .138], T: [.080, 1.660, .100] }, H), ['N M T', 'M B L T'], { sym: true, band: 0, t: .006, core: H(0, 1.62, 0), fold: { 'N-M-B': 1, 'M-T': .5 }, grow: [H(0, 1.6, .15), H(.08, 1.66, .15)] });
   }).one();
-  piece('fin', { bone: 'head', at: .55, out: [.08, .1, 0], tip: .95 }, () => { // 扣在髻的正前方，根顺着头形斜下去，面朝前偏外；从身后看，髻压在它前面。少年的刘海往上翘，整片抬高往前让
+  if (crest) piece('fin', { bone: 'head', at: .55, out: [.08, .1, 0], tip: .95 }, () => { // 扣在髻的正前方，根顺着头形斜下去，面朝前偏外；从身后看，髻压在它前面。少年的刘海往上翘，整片抬高往前让
     const h = (x: number, y: number, z: number) => loose ? H(x - .004, y + .012, z + .004) : H(x, y, z);
     antenna(b, h(.152, 1.653, .000), h(.206, 1.870, -.026), h(.060, 1.716, .030), .011);
   }).both();

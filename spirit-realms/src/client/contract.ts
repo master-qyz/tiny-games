@@ -52,6 +52,7 @@ export interface HumanModel extends Model {
   morphIn(slot: ActiveSlot, el: Element, grand?: boolean): void;
   /** 只驱动画面，甲、遁、器在 0.19 秒内展开，招式结束后飞回；兵器增强后多留 1.2 秒，退回常驻光刃 */ reveal(slot: ActiveSlot, sec: number): void;
   /** 护身、增益这类持续效果撑着：on 期间一直显现 */ hold(slot: ActiveSlot, on: boolean): void;
+  setUltGauge(style: import('../shared/data/ult-styles').UltStyle, seg: number, pins?: number): void;
   /** 变身：四位常显、更亮、更外扩；sp=领头灵兽，null 结束 */ setMorph(sp: string | null): void;
   /** 灵装上的眼睛注视此点(世界坐标，引用保留)；null 看前方 */ focus?(p: THREE.Vector3 | null): void; /** 远处省去装备粒子与小件投影 */ far?(on: boolean): void;
   anchors: Record<'handR' | 'handL' | 'back' | 'head' | 'chest' | 'relic', THREE.Object3D>;
@@ -70,6 +71,7 @@ export interface EntityView {
 export interface FxView { event(e: FxEvent): void; update(dt: number): void; clear(): void; /** 供 UI/预览直接播放 */ burst(x: number, y: number, z: number, el: Element, shape?: FxShape, scale?: number): void }
 export interface AudioSys { unlock(): void; sfx(id: string, x?: number, y?: number, z?: number, vol?: number): void; music(id: string | null): void; ambience(world: WorldDef | null, weather: WeatherId, daylight: number): void; update(dt: number, listener: THREE.Vector3, yaw: number): void; fx(e: FxEvent): void; ui(id: 'click' | 'open' | 'close' | 'error' | 'ok' | 'hover' | 'equip' | 'levelup' | 'coin' | 'discover'): void }
 export interface Controller {
+  kick?(v: number): void;
   update(dt: number): void; aim(): Aim; yaw: number; pitch: number; dist: number;
   /** 有界面打开时释放鼠标并停止操作 */
   setUiOpen(open: boolean): void;

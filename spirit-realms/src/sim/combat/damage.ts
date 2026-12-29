@@ -1,3 +1,5 @@
+import { artHit, artKill } from './ultimate';
+import { ULT_RULE } from '../../shared/data/ult-styles';
 /** 伤害 / 治疗 / 触发器 / 死亡 */
 import type { Element, Payload, Proc, ProcEvent } from '../../shared/types';
 import { MORPH, QI, TICK_RATE, ULT_MAX } from '../../shared/constants';
@@ -87,6 +89,8 @@ interface DealOpt { src?: Unit | null; el?: Element; crit?: boolean; silent?: bo
 export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   if (tgt.hp <= 0 || tgt.dead || !(n > 0) || !Number.isFinite(n)) return 0; const src = o.src ?? null;
   if (hasStatus(tgt, 'invuln') && !(o.trueDmg && !src)) return 0;
+  const guard = tgt.kind === 'player' && tgt.ultOn?.style;
+  if (guard && !o.trueDmg) n *= ULT_RULE.taken;
   const st = uc(tgt), dream = tgt.buffs.find(b => b.id === 'dream');
   if (dream?.data && !o.trueDmg) { dream.data.acc = ((dream.data.acc as number) ?? 0) + n; dream.data.src = src; w.fx({ f: 'dmg', id: tgt.id, n: Math.ceil(n), crit: o.crit, el: o.el, src: src?.id, x: tgt.x, y: tgt.y + tgt.height, z: tgt.z }); return n; }
   if (!o.dot && !o.trueDmg && hasStatus(tgt, 'sleep')) clearStatus(w, tgt, 'sleep');
@@ -100,6 +104,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   if (tgt.kind === 'beast' && tgt.ai.mercy > w.time) n = Math.min(n, Math.max(0, tgt.hp - 1));   // 契符正飞向它、或刚挣脱：留一口气，免得误杀
   if (n > 0 && src?.kind === 'player' && src.ultOn && o.ctx && !o.dot && !o.echo && isFoe(src, o.ctx, tgt) && !(tgt.kind === 'beast' && tgt.sp === 'dummy')) {
     const c = o.ctx;
+    if (src.ultOn.style) artHit(w, src, tgt, c);
     if (c.key === 'basic' && !c.periodic && !c.skillId?.startsWith('tool:')) {
       if (!c.extend?.used) extendUlt(w, src, tgt, MORPH.extend.basic);
       if (c.extend) c.extend.used = true;
@@ -112,7 +117,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     if (p) { p.lastCombat = w.time; if (tgt !== p) tgt.dmgBy[p.id] = (tgt.dmgBy[p.id] ?? 0) + full; }
   }
   if (!o.silent) num(w, tgt, full, o.el, !!o.crit, src);
-  if (tgt.animLock <= 0 && !o.dot && full > tgt.stats.maxHp * 0.04) { tgt.anim = 'hurt'; tgt.animLock = 0.2; }
+  if (!guard && tgt.animLock <= 0 && !o.dot && full > tgt.stats.maxHp * 0.04) { tgt.anim = 'hurt'; tgt.animLock = 0.2; }
   w.game.bus.emit('damage', { w, src, tgt, n: full, lost: n, el: o.el, crit: !!o.crit, ctx: o.ctx });
   if (tgt.hp <= 0) {
     const rb = getStatus(tgt, 'rebirth');
@@ -136,7 +141,9 @@ function die(w: World, tgt: Unit, src: Unit | null, ctx?: CastCtx) {
   if (tgt.kind === 'summon') { summonDied(w, tgt as SummonEnt); return; }
   if (src && src !== tgt) {
     fireProcs(w, src, 'kill', { x: tgt.x, y: tgt.y, z: tgt.z }, ctx, tgt); const p = ownerPlayer(w, src);
-    if (p) { const boss = isBoss(tgt); extendUlt(w, p, tgt, boss ? MORPH.extend.boss : MORPH.extend.kill, true); addUlt(p, boss ? QI.boss : QI.kill); }
+    if (p) {
+      if (p.ultOn?.style && hostile(p, tgt) && !(tgt.kind === 'beast' && tgt.sp === 'dummy')) artKill(w, p);
+      const boss = isBoss(tgt); extendUlt(w, p, tgt, boss ? MORPH.extend.boss : MORPH.extend.kill, true); addUlt(p, boss ? QI.boss : QI.kill); }
   }
   svc.unitDied(w, tgt, src);
 }
@@ -178,6 +185,11 @@ export function hit(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: Cas
     if (froze && (el === 'rock' || pl.power >= 2.2)) { n *= 1.5; clearStatus(w, tgt, 'frozen'); w.fx({ f: 'magic', s: 'shatter', x: at.x, y: at.y, z: at.z, el: 'ice' }); }
     if (src?.kind === 'player' && tgt.kind === 'player') n *= 0.45;
     if (pl.execute && tgt.hp / tgt.stats.maxHp < pl.execute) { if (boss || tgt.kind === 'player') n *= 2; else { n = Math.max(n, tgt.hp + tgt.shield + 1); w.fx({ f: 'text', x: at.x, y: tgt.y + tgt.height + 0.5, z: at.z, text: '斩', color: '#ff5a5a' }); } }
+    if (src?.kind === 'player' && src.ultOn?.style) {
+      const art = uc(src).art!;
+      n *= ULT_RULE.base[art.gauge.style];
+      if (art.gauge.style === 'mark') n *= 1 + ULT_RULE.extra * Math.max(0, art.marks.size - 1);
+    }
     dealt = deal(w, tgt, n, { src, el, crit, ctx });
     if (dealt > 0 && ctx.key === 'basic') ctx.originalHits?.add(tgt.id);
     const lee = (pl.leech ?? 0) + (sm.leech ?? 0); if (src && lee > 0 && dealt > 0) heal(w, src, master(w, src), Math.min(dealt, tgt.stats.maxHp) * lee);

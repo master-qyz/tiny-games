@@ -13,7 +13,7 @@ import { compact } from '../local';
 
 /** 状态印：单字 + 颜色；bad=减益 */
 export const STATUS_SEAL: Record<StatusId, [ch: string, color: string, bad?: boolean]> = {
-  burn: ['燃', '#ff6b35', true], poison: ['毒', '#8fcf4b', true], bleed: ['血', '#e2483a', true], slow: ['缓', '#6fa8d8', true], root: ['缚', '#7ccf4b', true], stun: ['晕', '#e6bd63', true], frozen: ['冻', '#7fe3ff', true], sleep: ['眠', '#b58be8', true], shock: ['电', '#b98bff', true], blind: ['盲', '#7f8a8c', true], fear: ['惧', '#a06ad0', true], charm: ['惑', '#ff8fc0', true], float: ['浮', '#a9dcff', true], mark: ['绽', '#ff8f78', true], armorBreak: ['裂', '#d99a5b', true], weaken: ['弱', '#9aa79f', true], silence: ['封', '#8a8fb0', true],
+  ultmark: ['雷', '#ffdb62', true], burn: ['燃', '#ff6b35', true], poison: ['毒', '#8fcf4b', true], bleed: ['血', '#e2483a', true], slow: ['缓', '#6fa8d8', true], root: ['缚', '#7ccf4b', true], stun: ['晕', '#e6bd63', true], frozen: ['冻', '#7fe3ff', true], sleep: ['眠', '#b58be8', true], shock: ['电', '#b98bff', true], blind: ['盲', '#7f8a8c', true], fear: ['惧', '#a06ad0', true], charm: ['惑', '#ff8fc0', true], float: ['浮', '#a9dcff', true], mark: ['绽', '#ff8f78', true], armorBreak: ['裂', '#d99a5b', true], weaken: ['弱', '#9aa79f', true], silence: ['封', '#8a8fb0', true],
   haste: ['疾', '#5fe3b0'], regen: ['春', '#7fd37a'], might: ['力', '#ff8f5a'], fortify: ['守', '#e0a63c'], focus: ['凝', '#6fb8ff'], stealth: ['隐', '#a58bd8'], lucky: ['运', '#ffe27a'], warm: ['暖', '#ffb070'], cool: ['凉', '#8fe0ff'], feather: ['轻', '#d0fbe9'], invuln: ['护', '#ffd98a'], reflect: ['震', '#d8e8ff'], rebirth: ['槃', '#ff9a5a'], overclock: ['超', '#c7b299'], farsight: ['远', '#c8f0a0'], timestop: ['停', '#cfd6da', true], wounded: ['伤', '#e2614a', true],
 };
 /** 随行灵兽的光环以种名为名、持续刷新：只示其在，不计时 */

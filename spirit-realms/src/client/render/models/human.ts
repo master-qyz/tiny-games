@@ -11,7 +11,7 @@ import { getItem, getNpc, getSpecies } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { RISE } from '../../../shared/constants';
 import type { AnimState, CreateHuman, HumanModel } from '../../contract';
-import { createArm, createGearModel, type GearModel } from './gear';
+import { createArm, createGearModel, createWheel, type GearModel } from './gear';
 import { soulFx } from './gear/ghost';
 import { Lamp, beamColor, coreLight } from '../glow';
 import type { ShellMove } from './gear/shell';
@@ -90,7 +90,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   const I: AnimIn = { kind: null, tip: 1, two: null, hold: null, tool: null, swing: 0, twoT: null, wing: null, wingKind: null, npc };
   const each = (f: (i: { each(f: (u: MatU) => void): void }) => void) => { f(avatar ?? body); if (bust) f(bust); for (const s of ACTIVE_SLOTS) { const g = worn[s]?.g; g?.pieces.forEach(p => f(p.inst)); g?.shells.forEach(f); } if (hat) f(hat); if (held0) f(held0.i); };
   const edge = (el: Element) => new THREE.Color(ELEMENT_INFO[el].soft);
-  const attach = (w: Worn) => { const g = w.g, cs = casts(), bu = uniform(); for (const p of g.pieces) { (p.m === 'body' ? inner : g.wing?.style === 'board' ? A.board : A[p.m]).add(p.inst.root); p.inst.meshes.forEach(m => { if (!cs) m.castShadow = false; }); p.inst.each(u => { u.uTint.value.copy(bu.uTint.value); u.uFade.value = bu.uFade.value; }); } for (const h of g.shells) h.each(u => { u.uTint.value.copy(bu.uTint.value); u.uFade.value = bu.uFade.value; }); if (g.shell) (g.shellAt === 'body' ? inner : A[g.shellAt as 'handR']).add(g.shell.root); };
+  const attach = (w: Worn) => { const g = w.g, cs = casts(), bu = uniform(); for (const p of g.pieces) { (p.m === 'body' ? inner : g.wing?.style === 'board' ? A.board : A[p.m]).add(p.inst.root); p.inst.meshes.forEach(m => { if (!cs) m.castShadow = false; }); p.inst.each(u => { u.uTint.value.copy(bu.uTint.value); u.uFade.value = bu.uFade.value; }); } for (const h of g.shells) h.each(u => { u.uTint.value.copy(bu.uTint.value); u.uFade.value = bu.uFade.value; }); if (!g.shell && g.wheel) inner.add(g.wheel.root); if (g.shell) (g.shellAt === 'body' ? inner : A[g.shellAt as 'handR']).add(g.shell.root); };
   /** 换上某一位；make 给空表示卸下。换下的环绕小件直接收走；兵位换灵兽也立即撤旧网格，免得同一件实物画两遍 */
   const put = (slot: ActiveSlot, key: string, make: (() => GearModel) | null, play: boolean): boolean => {
     const cur = worn[slot]; if ((cur?.key ?? '') === key) return false; const old = cur?.g, beast = make && old?.sp; morphs = morphs.filter(m => { if (m.slot !== slot) return true; m.dispose(); return false; });
@@ -107,7 +107,9 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
     const w = worn.weapon?.g; I.kind = bare ? 'fist' : type; I.tip = w?.meta?.tip ?? 1; I.two = w?.meta?.two ?? null; soul0 = sp ? getSpecies(sp)!.element : undefined;
   };
   /** 甲、遁、器 */
-  const soulSlot = (slot: 'armor' | 'wing' | 'relic', g: GearView, play: boolean) => { const sp = g[slot], sh = isShiny(g.shiny, slot); return put(slot, sp ? `${sp}:${sh}` : '', sp ? () => createGearModel(slot, sp, sh, sk, av?.b === 'm') : null, play); };
+  const soulSlot = (slot: 'armor' | 'wing' | 'relic', g: GearView, play: boolean) => { const sp = g[slot], sh = isShiny(g.shiny, slot);
+    if (!sp && slot === 'armor' && lead) { const id = lead; return put(slot, id + ':wheel', () => createWheel(id, sk), false); }
+    return put(slot, sp ? `${sp}:${sh}` : '', sp ? () => createGearModel(slot, sp, sh, sk, av?.b === 'm') : null, play); };
   // 衣装：部件没载好就先穿着原来的，载好再换；帽子跟着头骨走
   let hat: Inst | null = null, dressing = 0; const hatHost = new THREE.Object3D(); hatHost.matrixAutoUpdate = false;
   /** 耳鳍让开帽子：笠檐宽，抬得多；冠只占头顶，不用让 */ const HATCAP: Record<string, number> = { li: 0.066, kui: 0.03, dai: 0.012, guan: 0 }, capFin = () => { const sh = worn.armor?.g.shell; if (sh) sh.cap = hat && garb ? HATCAP[HATS[Math.min(HATS.length - 1, garb.head)]] : 0; };
@@ -150,11 +152,11 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
     // 装备环境
     const m = root.matrixWorld, pit = Math.max(-0.6, Math.min(0.6, (s.pitch ?? 0.3) - 0.3)); env.t = T.value; env.dt = dt; env.vel.copy(an.vel); env.speed = s.speed; env.air = s.airborne ? 1 : 0; env.pulse = o.pulse; env.cast = o.cast; env.draw = o.draw; env.open = o.open; env.spread = o.spread; env.flap = o.flap; env.ground = m.elements[13] - (s.anim === 'swim' || env.air ? 9 : 0); env.aim.set(0, -Math.sin(pit), Math.cos(pit)).transformDirection(m); if (foc) env.look.copy(foc); else env.look.set((s.look ?? 0) * 3, 1.4 - pit * 5, 6).applyMatrix4(m);
     // 踏板遁：显现时飞落脚下
-    const wg = I.wing; if (wg?.style === 'board') { bd += ((o.board ? 1 : 0) - bd) * (1 - Math.exp(-dt * 11)); if (fresh) bd = o.board; const k = bd * bd * (3 - 2 * bd), at = wg.at ?? [0, 0, 0], wh = !!wg.wheel; v0.set(wh ? 0 : 0.02, wh ? 0.02 : 0.0, wh ? -0.26 : -0.21).applyQuaternion(W.chest).add(P.chest); q0.copy(W.chest).multiply(q1.setFromEuler(EB.set(wh ? 0 : -HP, wh ? HP : 0, wh ? 0 : 0.42, 'ZXY'))); v1.set(at[0], at[1] - 0.005, at[2]).applyQuaternion(W.root).add(P.root); A.board.position.lerpVectors(v0, v1, k); A.board.position.z -= Math.sin(k * Math.PI) * 0.35; A.board.quaternion.copy(q0).slerp(W.root, k); A.board.scale.setScalar(wh ? 0.3 + 0.7 * k : 0.62 + 0.38 * k); wheelOn = k; } void wheelOn;
+    const wg = I.wing; if (wg?.style === 'board') { const board = o.board || lead && worn.wing?.g.sp === 'swordspirit' ? 1 : 0; bd += (board - bd) * (1 - Math.exp(-dt * 11)); if (fresh) bd = board; const k = bd * bd * (3 - 2 * bd), at = wg.at ?? [0, 0, 0], wh = !!wg.wheel; v0.set(wh ? 0 : 0.02, wh ? 0.02 : 0.0, wh ? -0.26 : -0.21).applyQuaternion(W.chest).add(P.chest); q0.copy(W.chest).multiply(q1.setFromEuler(EB.set(wh ? 0 : -HP, wh ? HP : 0, wh ? 0 : 0.42, 'ZXY'))); v1.set(at[0], at[1] - 0.005, at[2]).applyQuaternion(W.root).add(P.root); A.board.position.lerpVectors(v0, v1, k); A.board.position.z -= Math.sin(k * Math.PI) * 0.35; A.board.quaternion.copy(q0).slerp(W.root, k); A.board.scale.setScalar(wh ? 0.3 + 0.7 * k : 0.62 + 0.38 * k); wheelOn = k; } void wheelOn;
     // 背翼与尾在地面收小，免得从身后把人和兵器全挡住；腾空才舒展到原尺寸
     ws = fresh ? o.spread : ws + (o.spread - ws) * (1 - Math.exp(-dt * 7)); { const k = Math.min(1, ws * 1.15); A.back.scale.setScalar(0.74 + 0.26 * k); A.hips.scale.setScalar(0.58 + 0.42 * k); }
     // 法器：随身漂浮，施法时移到身前
-    rs += dt; const f = Math.max(o.relicFwd, clk < rv.relic.until ? 1 : 0), lk = 1 - Math.exp(-dt * 6), hi = I.kind === 'bow' || I.kind === 'lute' ? 1 : 0, dn = s.anim === 'dead'; /* 器展开后在左，左手持弓抱琴时让到肩后 */ rt.set((0.47 + 0.05 * hi + (worn.armor?.g.shells[1] ? 0.6 * mo : 0) /* 身后张着刃轮，让到轮子外面 */) * (1 - f) + 0.12 * f, 1.42 + 0.34 * hi * (1 - f) + 0.06 * f + Math.sin(rs * 1.7) * 0.035, (-0.06 - 0.26 * hi) * (1 - f) + 0.66 * f); if (dn) rt.set(0.55, 0.2, 0.1); else if (s.anim === 'swim') rt.y = 1.5; else if (an.C[3] > 0.5) rt.set(0.8, 1.35 + Math.sin(rs * 1.7) * 0.04, 0.3); rt.addScaledVector(an.loc, -0.022); if (fresh) rp.copy(rt); else rp.lerp(rt, lk); A.relic.position.copy(rp); if (s.rise) A.relic.position.y += riseY(s.rise.t, s.anim === 'swim'); A.relic.rotation.y = Math.sin(rs * 0.6) * 0.3 * (1 - f); A.relic.rotation.z = Math.sin(rs * 0.9) * 0.05;
+    rs += dt; const f = Math.max(o.relicFwd, clk < rv.relic.until ? 1 : 0), lk = 1 - Math.exp(-dt * 6), hi = I.kind === 'bow' || I.kind === 'lute' ? 1 : 0, dn = s.anim === 'dead'; /* 器展开后在左，左手持弓抱琴时让到肩后 */ rt.set((0.47 + 0.05 * hi + (worn.armor?.g.wheel ? 0.6 * mo : 0) /* 身后张着刃轮，让到轮子外面 */) * (1 - f) + 0.12 * f, 1.42 + 0.34 * hi * (1 - f) + 0.06 * f + Math.sin(rs * 1.7) * 0.035, (-0.06 - 0.26 * hi) * (1 - f) + 0.66 * f); if (dn) rt.set(0.55, 0.2, 0.1); else if (s.anim === 'swim') rt.y = 1.5; else if (an.C[3] > 0.5) rt.set(0.8, 1.35 + Math.sin(rs * 1.7) * 0.04, 0.3); rt.addScaledVector(an.loc, -0.022); if (fresh) rp.copy(rt); else rp.lerp(rt, lk); A.relic.position.copy(rp); if (s.rise) A.relic.position.y += riseY(s.rise.t, s.anim === 'swim'); A.relic.rotation.y = Math.sin(rs * 0.6) * 0.3 * (1 - f); A.relic.rotation.z = Math.sin(rs * 0.9) * 0.05;
     // 兵器显隐：手持工具/游泳/采集时化光收起
     const w = worn.weapon; if (w) { const want = o.toolOn || o.stow ? 0 : 1; w.vis = fresh ? want : Math.min(1, Math.max(0, w.vis + (want ? dt : -dt) * 5)); } if (held0) { const want = o.toolOn && !(o.stow && !npc && s.anim !== 'work') ? 1 : 0; toolVis = fresh ? want : Math.min(1, Math.max(0, toolVis + (want ? dt : -dt) * 7)); held0.i.root.visible = toolVis > 0.03; held0.i.root.scale.setScalar(0.4 + 0.6 * toolVis); held0.act(env); }
     if (s.anim === 'eat') { if (!bun) { bun = new Inst(held('@bun')!.bp); A.handR.add(bun.root); } bun.root.visible = true; bun.root.scale.setScalar(1 - 0.12 * Math.floor((s.t * 1.1) % 4)); } else if (bun) bun.root.visible = false;
@@ -198,10 +200,10 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   /** 四位灵体的显隐：甲遁与器飞行并凝成，兵器只增强光刃；变身时全部常显、更亮、更外扩 */
   const veils = (dt: number, s: AnimState, pulse: number) => {
     clk += dt; const m1 = lead ? 1 : 0, R = s.rise && lead ? s.rise.t : null; if (R !== null) mo = Math.min(1, Math.max(0, (R - RISE.leap) / 0.14)); else mo = fresh ? m1 : lead ? Math.min(1, mo + dt / 0.2) : Math.max(0, mo - dt / 0.5); /* 光跟着动作走：兵器在转身那一圈最亮，刃尾弹开时整身最亮 */ const arm = R === null ? 1 : armLit(R), top = R === null ? 0 : burst(R), more = 1 + 0.35 * top; bang = 0.5 * top; charge = R === null ? 0 : coreLit(R); const rich = farOn || !soulFx.rich ? 0 : mo > 0.5 ? 2 : 1, still = s.anim === 'dead' || s.anim === 'sleep';
-    move.vx = an.loc.x; move.vy = s.airborne ? an.loc.y : 0; move.vz = an.loc.z; move.turn = an.turn; move.air = s.airborne || s.rise && riseY(s.rise.t) > 0.05 ? 1 : 0; move.hit = Math.max(pulse, s.hurt ?? 0);
+    move.ult = an.ult; move.vx = an.loc.x; move.vy = s.airborne ? an.loc.y : 0; move.vz = an.loc.z; move.turn = an.turn; move.air = s.airborne || s.rise && riseY(s.rise.t) > 0.05 ? 1 : 0; move.hit = Math.max(pulse, s.hurt ?? 0);
     for (const sl of ACTIVE_SLOTS) {
       const w = worn[sl], r = rv[sl]; r.f = Math.max(0, r.f - dt / 0.35); if (!w) { r.k = 0; r.up = false; continue; }
-      if (sl === 'relic' && (lead || clk < r.until || r.held || !r.k)) tucked = !!lead && !!worn.armor?.g.shells[1] && clk >= r.until;
+      if (sl === 'relic' && (lead || clk < r.until || r.held || !r.k)) tucked = !!lead && !!worn.armor?.g.wheel && clk >= r.until;
       const on = !!lead || r.held || clk < r.until || sl === 'wing' && s.anim === 'glide', solid = sl === 'weapon', up = on && !still, kr = R !== null || stg ? w.g.rise(up ? R : null) : 1;
       if (up && !r.up && r.k < .5) r.f = 1;
       r.up = up;
@@ -232,7 +234,15 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
     root, height: (av ? FIG[av.b].TALL : 1.72) * H, radius: 0.4, get anim() { return an; }, get bust() { return bust; }, get avatar() { return avatar; }, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
     recolor(l) { if (!avatar || gu) return false; if (avatarUse.preset) return true; const b = avatarOf(l); if (!avatar.recolor(dress(b, garb))) return false; base = b; return true; },
     setGear(g: GearView) { if (dead) return; last = g; arm(g, !fresh); for (const s of ['armor', 'wing', 'relic'] as const) soulSlot(s, g, !fresh); const n = garbOf(g.wear); if (!gu && JSON.stringify(n) !== JSON.stringify(garb)) { garb = n; clothe(); } },
-    reveal, hold(slot, on) { rv[slot].held = on; }, setMorph(sp) { if (sp && !lead) { for (const s of ACTIVE_SLOTS) rv[s].f = 1; rv.relic.until = 0; } lead = sp; },
+    setUltGauge(style, seg, pins = 0) {
+      const w = worn.armor?.g.wheel; if (!w) return;
+      w.gauge(Math.max(0, Math.min(9, seg | 0)));
+      w.pins = style === 'recall' ? Math.min(3, pins) : 0;
+    },
+    reveal, hold(slot, on) { rv[slot].held = on; }, setMorph(sp) { if (sp && !lead) { for (const s of ACTIVE_SLOTS) rv[s].f = 1; rv.relic.until = 0; } if (lead !== sp) {
+      an.ult = undefined; lead = sp; if (!last.armor) soulSlot('armor', last, false);
+      const w = worn.armor?.g.wheel; if (w) w.pins = 0;
+    } },
     alignOrbit, setHold: holdSet,
     morphIn(slot, _el, grand) { if (dead || fresh) return; const w = worn[slot]; if (grand) { for (const m of morphs) if (m.slot === slot) m.dispose(); morphs = morphs.filter(m => m.slot !== slot); } if (!w?.g.sp || morphs.some(m => m.slot === slot && !m.reverse)) return; const m = new Morph(slot, w.g.sp, false, grand ? 0.3 : 0, true, grand); morphs.push(m); inner.add(m.root); },
     settle() { for (const m of morphs) m.dispose(); morphs = []; worn.weapon?.g.dissolve(0); }, focus(p) { foc = p; }, far(on) { if (on === farOn) return; farOn = on; avatar?.thin(on); bust?.thin(on); for (const s of ACTIVE_SLOTS) { const g = worn[s]?.g; if (g) thin(g); } },

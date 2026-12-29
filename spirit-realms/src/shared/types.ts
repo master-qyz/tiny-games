@@ -75,7 +75,7 @@ export type StatusId =
   // 减益
   | 'burn' | 'poison' | 'bleed'                      // 持续伤害（stack 叠层）
   | 'slow' | 'root' | 'stun' | 'frozen' | 'sleep' | 'shock' | 'blind' | 'fear' | 'charm' | 'float'
-  | 'mark' | 'armorBreak' | 'weaken' | 'silence'
+  | 'ultmark' | 'mark' | 'armorBreak' | 'weaken' | 'silence'
   // 增益
   | 'haste' | 'regen' | 'might' | 'fortify' | 'focus' | 'stealth' | 'lucky' | 'warm' | 'cool'
   | 'feather'                                         // 轻身：缓降/可滑翔

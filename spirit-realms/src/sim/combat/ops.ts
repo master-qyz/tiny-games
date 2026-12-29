@@ -22,6 +22,7 @@ export function castOps(w: World, caster: Unit | null, ops: SkillOp[] | undefine
   for (const op of ops) if (op.delay && op.delay > 0) later(w, op.delay, () => exec(w, caster, op, ctx, true), ctx.nested ? null : caster); else exec(w, caster, op, ctx, false);
 }
 function exec(w: World, caster: Unit | null, op: SkillOp, ctx: CastCtx, late: boolean) {
+  if (ctx.batch?.retired && ['zone', 'summon', 'wall', 'trap', 'orbit', 'beam'].includes(op.op)) return;
   if (++cs(w).ops > MAX_OPS) return; if (late && !ctx.nested && caster && (!here(w, caster) || caster.hp <= 0)) return;
   if (ctx.follow && (op.op === 'platform' || op.op === 'buff' || op.op === 'special' && op.id !== 'magnet')) return;
   const bond = ctx.bond;

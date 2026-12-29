@@ -26,7 +26,7 @@ import { beatOf, gate, pop } from './human/rise';
 
 export interface Piece { m: Mount; inst: Inst; act: (e: GearEnv) => void }
 export interface GearModel {
-  root: THREE.Object3D; slot: ActiveSlot; /** 灵兽；素兵器为空串 */ sp: string; el?: Element; kind: string; pieces: Piece[]; /** 专属灵甲 */ shell?: ShellInst; /** 专属灵甲连同变身的主部件 */ shells: ShellInst[]; /** 发光画布强度，通用元素光只画网格外晕 */ readonly glow: number; /** 专属灵甲挂点 */ shellAt?: Mount; meta?: WMeta; wing?: WingMeta; /** 甲：旧设计里遮住的部位，陈列取景用 */ hide: string[];
+  root: THREE.Object3D; slot: ActiveSlot; /** 灵兽；素兵器为空串 */ sp: string; el?: Element; kind: string; pieces: Piece[]; /** 专属灵甲 */ shell?: ShellInst; wheel?: ShellInst; /** 专属灵甲连同变身的主部件 */ shells: ShellInst[]; /** 发光画布强度，通用元素光只画网格外晕 */ readonly glow: number; /** 专属灵甲挂点 */ shellAt?: Mount; meta?: WMeta; wing?: WingMeta; /** 甲：旧设计里遮住的部位，陈列取景用 */ hide: string[];
   /** 灵体垫底几成实：图标用，小图贴在浅色卡片上才认得出 */ plate(k: number): void;
   update(dt: number, s: AnimState, e?: GearEnv, m?: ShellMove): void; dissolve(k: number, edge?: THREE.Color): void;
   /** 灵体部分显现几成：k 0..1(0 整件不画)，gain 亮度，out 外扩(米)，rich 画几遍(0 手机 1 平时 2 变身)，lit 外发光是常亮的几倍，pop 刚凝成时白闪几成(专属灵甲逐片自己闪，只有兵器用得上) */ soul(k: number, gain?: number, out?: number, rich?: number, lit?: number, pop?: number): void; /** 光刃倍率，1 常驻全开 */ long(k: number): void; /** 变身的主部件(刃轮)展开或合拢，自己演过程；没有的灵兽不理会 */ grand(on: boolean): void; /** 变身那套动作到了 t 秒：各件按先后合到身上，返回整件此刻显现几成；null=交还平常的显隐 */ rise(t: number | null): number; /** 灵体此刻画着没有 */ readonly lit: boolean; dispose(): void;
@@ -66,7 +66,7 @@ function assemble(B: BP | null, o: Pick<GearModel, 'slot' | 'sp' | 'kind' | 'el'
     for (const m of pieces[0].inst.meshes) if (m.geometry === pieces[0].inst.bp.soul) m.frustumCulled = false;
   }
   const env = newEnv(), veiled = slot !== 'weapon' || !!o.bare; let dead = false, lit = true, glow = 0; const shells = [shell, big1].filter((x): x is ShellInst => !!x);
-  return { root, slot, sp, kind, el, pieces, shell, shells, get glow() { return glow; }, shellAt: o.shellAt, wing: B?.wing, hide: B?.hide ?? [], meta: slot === 'weapon' ? bigger(WMETA[kind as WeaponType], big) : undefined,
+  return { root, slot, sp, kind, el, pieces, shell, shells, wheel: big1, get glow() { return glow; }, shellAt: o.shellAt, wing: B?.wing, hide: B?.hide ?? [], meta: slot === 'weapon' ? bigger(WMETA[kind as WeaponType], big) : undefined,
     update(dt, s, e, m) { if (!e) { tick(); e = env; e.dt = dt; e.t = T.value; e.speed = s.speed; e.air = s.airborne ? 1 : 0; } for (const p of pieces) p.act(e); shell?.update(dt, m ?? REST); big1?.update(dt, m ?? REST); },
     grand(on) { big1?.show('grand', on ? 1 : 0); },
     rise(t) {
@@ -101,6 +101,12 @@ export function createGearModel(slot: ActiveSlot, sp: string, shiny = false, ske
     const gg = slot === 'armor' ? grandOf(sp) : null, big1 = gg ? new ShellInst(gg, on, shellPal(sp, shiny), 2.2, !!skel) : undefined; if (big1) shell.root.add(big1.root); // 画在甲后面，隔着刃尾还看得见甲
     return assemble(null, { slot, sp, kind, el: d.element, stand: !skel, worn: !!skel, own, shell, big1, shellAt: slot === 'relic' ? 'relic' : 'body', insts: [] }); }
   const B = blueprint(`${slot}:${sp}:${shiny ? 1 : 0}`, (b, mk) => { b.pal = palette(sp, shiny); if (slot === 'armor') b.hide = ARMOR(mk, b.pal); else if (slot === 'wing') b.wing = WING(mk, b.pal); else detail(0.9, () => RELIC(mk, b.pal!)); }), P = B.pal!;
-  return assemble(B, { slot, sp, kind, el: d.element, stand: !skel, worn: !!skel, own, insts: B.parts.map(({ m, bp }) => new Inst(bp, { glow: P.glow, main: P.main, skel: m === 'body' ? skel ?? own! : undefined, radius: m === 'body' ? 1.6 : undefined, noMotes: true, ghost: soulPal(sp, shiny), glyph: slot === 'armor' ? 0.3 : slot === 'relic' ? 0.16 : 0, worn: !!skel })) });
+  const gg = skel && slot === 'armor' && grandOf(sp), big1 = gg ? new ShellInst(gg, skel!, soulPal(sp, shiny), 2.2, true) : undefined;
+  return assemble(B, { slot, sp, kind, big1, el: d.element, stand: !skel, worn: !!skel, own, insts: B.parts.map(({ m, bp }) => new Inst(bp, { glow: P.glow, main: P.main, skel: m === 'body' ? skel ?? own! : undefined, radius: m === 'body' ? 1.6 : undefined, noMotes: true, ghost: soulPal(sp, shiny), glyph: slot === 'armor' ? 0.3 : slot === 'relic' ? 0.16 : 0, worn: !!skel })) });
+}
+/** 甲位空着只借领头灵兽的轮，不多穿一件甲，也不占兵位之外的发光画布。 */
+export function createWheel(sp: string, skel: Skel): GearModel {
+  const big1 = new ShellInst(grandOf(sp)!, skel, soulPal(sp), 2.2);
+  return assemble(null, { slot: 'armor', kind: 'wheel', el: getSpecies(sp)?.element, sp, big1, stand: false, insts: [] });
 }
 export const createGear: CreateGear = (slot, sp, shiny) => createGearModel(slot, sp, shiny);

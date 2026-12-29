@@ -49,7 +49,7 @@ vN = transformedNormal;
 #else
 vN = normalMatrix * normal;
 #endif
-transformed += normal * uOut; ${pass === 'blade' ? 'if ( vLayer == 1. ) transformed += ( position - vec3( 0., uBase, 0. ) ) * vec3( 1.55, .83, 1.55 ) * ( uOpen - 1. );' : ''} if ( uDis > 0. ) transformed += normal * uDis * uDis * ( .03 + .09 * fract( sin( dot( position, vec3( 91.7, 47.3, 63.1 ) ) ) * 437.5 ) );
+transformed += normal * uOut; ${pass === 'blade' ? 'if ( vLayer == 1. ) transformed += ( position - vec3( 0., uBase, 0. ) ) * vec3( 1.55, .83, 1.55 ) * ( uOpen - 1. + .24 * smoothstep( 1.18, 1.36, uOpen ) );' : ''} if ( uDis > 0. ) transformed += normal * uDis * uDis * ( .03 + .09 * fract( sin( dot( position, vec3( 91.7, 47.3, 63.1 ) ) ) * 437.5 ) );
 if ( aFx.y != 0. ) { float w = aFx.z * 6.28, sp = aFx.y < 0. ? 11. : 2.6, am = abs( aFx.y ); transformed += am * vec3( sin( uT * sp + w + position.y * 9. ), .45 * sin( uT * sp * 1.31 + w * 1.7 ), cos( uT * sp * .83 + w + position.y * 7. ) ); }`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 vV = -mvPosition.xyz;${pass === 'line' ? `

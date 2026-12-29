@@ -1,3 +1,4 @@
+import { ULT_RULE } from '../../shared/data/ult-styles';
 /** 状态、增益、护盾与面板刷新 */
 import type { Element, Loadout, Proc, StatMods, StatusApply, StatusId } from '../../shared/types';
 import { addMods } from '../../shared/formulas';
@@ -18,7 +19,7 @@ export const STATUS: Record<StatusId, StatusDef> = {
   slow: { max: 1, pow: 0.35, stats: p => ({ move: -Math.min(0.85, p) }) }, root: { max: 1, pow: 1, lock: true }, stun: { max: 1, pow: 1, hard: true, lock: true }, frozen: { max: 1, pow: 1, hard: true, lock: true },
   sleep: { max: 1, pow: 0.5, hard: true, lock: true }, float: { max: 1, pow: 1, hard: true, lock: true }, timestop: { max: 1, pow: 1, hard: true, lock: true },
   fear: { max: 1, pow: 1, hard: true }, charm: { max: 1, pow: 1, hard: true }, blind: { max: 1, pow: 0.5 }, silence: { max: 1, pow: 1 },
-  mark: { max: 5, pow: 0.12, stats: (p, n) => ({ dmgTaken: p * n }) }, armorBreak: { max: 3, pow: 0.2, stats: (p, n) => ({ def: -Math.min(0.8, p * n) }) }, weaken: { max: 3, pow: 0.15, stats: (p, n) => ({ atk: -Math.min(0.7, p * n), spi: -Math.min(0.5, p * n * 0.6) }) },
+  ultmark: { max: ULT_RULE.layers, pow: 0 }, mark: { max: 5, pow: 0.12, stats: (p, n) => ({ dmgTaken: p * n }) }, armorBreak: { max: 3, pow: 0.2, stats: (p, n) => ({ def: -Math.min(0.8, p * n) }) }, weaken: { max: 3, pow: 0.15, stats: (p, n) => ({ atk: -Math.min(0.7, p * n), spi: -Math.min(0.5, p * n * 0.6) }) },
   wounded: { max: 1, pow: 0.25, stats: p => ({ atk: -p, spi: -p, healing: -0.3 }) },
   haste: { max: 1, pow: 0.25, good: true, stats: p => ({ move: p }) }, regen: { max: 3, pow: 0.02, good: true, stats: (p, n) => ({ regen: p * n }) }, might: { max: 5, pow: 0.15, good: true, stats: (p, n) => ({ atk: p * n, spi: p * n * 0.5 }) },
   fortify: { max: 3, pow: 0.15, good: true, stats: (p, n) => ({ dmgTaken: -Math.min(0.6, p * n), def: p * n }) }, focus: { max: 3, pow: 0.15, good: true, stats: (p, n) => ({ crit: p * n, spRegen: 0.5 }) },
@@ -78,6 +79,7 @@ export function applyStatus(w: World, tgt: Unit, s: StatusApply, src?: Unit | nu
   if (d.hard || s.id === 'root') {
     const st = uc(tgt); if (w.time > st.ctrlUntil) st.ctrlN = 0;
     dur *= [1, 0.65, 0.4, 0.25][Math.min(3, st.ctrlN)] * (isBoss(tgt) ? 0.3 : tgt.kind === 'player' && src?.kind !== 'player' ? 0.6 : 1);
+    if (d.hard && tgt.kind === 'player' && tgt.ultOn?.style) dur *= ULT_RULE.hard;
     if (d.hard) { st.ctrlN++; st.ctrlUntil = w.time + dur + 9; } if (dur < 0.1) return;
   }
   const pow = d.dot ? (s.power ?? d.pow) * (atk ?? src?.stats.atk ?? 8) : s.power ?? d.pow, add = Math.max(1, Math.round(s.stack ?? 1));

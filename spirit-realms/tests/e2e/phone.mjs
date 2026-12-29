@@ -15,7 +15,8 @@ export class Phone extends Player {
   /** 抬起一指，其余仍按着：touchEnd 里只列抬起的那根 */
   async lift(id) { const p = this.pts.get(id); if (!p) return; this.pts.delete(id); await this.send('touchEnd', [[id, p]]); }
   async lay() { for (const id of [...this.pts.keys()]) await this.lift(id); }
-  async tapAt(x, y, ms = 60, id = 5) { await this.press(id, x, y); await sleep(ms); await this.lift(id); }
+  /** 手指不等画面回话：按下后照点数抬起。等回话再抬，画面慢时轻点会拖成长按 */
+  async tapAt(x, y, ms = 60, id = 5) { await this.lift(id); this.pts.set(id, [x, y]); const down = this.send('touchStart', [...this.pts]); await sleep(ms); await Promise.all([down, this.lift(id)]); }
   /** 元素中心点；被别的东西挡住、在屏幕外时抛错——手指点不到就是点不到 */
   async spot(sel, text, o = {}) {
     let l = this.p.locator(sel); if (text) l = l.filter({ hasText: text }); l = l.nth(o.nth ?? 0); await l.waitFor({ timeout: o.ms ?? 6000 }); if (!o.still) for (let i = 0; i < 3; i++) { await l.evaluate(e => { const b = e.getBoundingClientRect(), t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); if (!t || !(e === t || e.contains(t))) e.scrollIntoView({ block: 'center', inline: 'center' }); }); await sleep(80); }   // 名册条目滚进来才定高，多对一次

@@ -13,7 +13,7 @@ import { Allies, BuffRow, Vitals } from './vitals';
 import { guideOf } from './guide';
 import { fanOn } from './handy';
 import { Quick } from './quick';
-import { Formation, Hotbar, TouchPad } from './skills';
+import { SwitchStyle, Formation, Hotbar, TouchPad } from './skills';
 import { Minimap } from './minimap';
 import { Crosshair, Pins, Prompt } from './center';
 import { Chat, Discoveries, Loots, Slumber, Status, Toasts } from './feed';
@@ -54,7 +54,7 @@ export function Hud({ app }: { app: App }) {
     <Edges app={app} /><Pins app={app} />{!down && <Crosshair app={app} />}
     <div class="hud-layout" style={{ zoom }}>
       {!down && <Prompt app={app} />}<Leaving app={app} />
-      <div class="h-tl"><Vitals app={app} />{!app.trial && tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!tch && <Discoveries app={app} species />}</div>
+      <div class="h-tl"><Vitals app={app} />{app.trial && <SwitchStyle app={app} />}{!app.trial && tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!tch && <Discoveries app={app} species />}</div>
       <div class="h-tr"><Minimap app={app} />{!app.trial && !tch && <Tracker app={app} />}<Status app={app} /><RealmSide app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>
       {!busy && <Dock app={app} />}
       <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><EnemyBar app={app} /><LobbyBar app={app} /></div>

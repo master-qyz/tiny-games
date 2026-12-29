@@ -77,7 +77,7 @@ export function Pins({ app }: { app: App }) {
           v3.set(x, y + unitH(app, target), z).project(cam);
           if (v3.z < 1) {
             const side = Math.max(touch.value ? 78 : 104, Math.min(H * .39, (v3.y - base) * H * .94));
-            ring.style.width = side + 'px';
+            ring.style.width = (app.store.vit.peek()?.ultOn && !id ? side * .72 : side) + 'px';
             ring.style.transform = `translate(${(v3.x + 1) * W / 2}px,${(1 - (base + v3.y) / 2) * H / 2}px)`;
             on = true;
           }

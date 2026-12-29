@@ -1,3 +1,4 @@
+import type { UltStyle, UltGauge } from './data/ult-styles';
 /** 客户端 <-> 模拟层 消息协议。单机时经 Worker/本地直连，联机时经 WebSocket(JSON)。 */
 import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave, ItemStack, Loadout, LoadoutSlot, PlayerSave, SkillKey, SkillOpKind, StatusId, StatMods, Wear, WearSlot, WeatherId, WorldId, RealmId } from './types';
 
@@ -60,7 +61,7 @@ export interface EntView {
   look?: PlayerSave['look']; gear?: GearView; owner?: number; boss?: boolean; phase?: number; shiny?: boolean; mut?: string;
   st?: [StatusId, number][];          // 状态与层数
   au?: Element[];                     // 附着元素
-  shield?: number; ult?: string;      // 变身中：领头灵兽的 species（灵甲全显、光环取它的元素）
+  ultOn?: UltGauge; shield?: number; ult?: string;      // 变身中：领头灵兽的 species（灵甲全显、光环取它的元素）
   ride?: string; rideShiny?: boolean; // 骑着的灵兽 species
   downed?: boolean; hold?: string;    // 手持物品 id
   mood?: 'idle' | 'alert' | 'angry' | 'flee' | 'sleep' | 'happy' | 'work' | 'capture';
@@ -82,6 +83,9 @@ export type AnimName = (typeof ANIM_CODES)[number];
 export type FollowAction = 'attack' | 'jump' | 'dodge';
 export type FollowHand = 'sword' | 'hammer' | 'bow';
 export type FxEvent =
+  | { f: 'ultwave'; src: number; x: number; y: number; z: number; rot: number; w: number; len: number }
+  | { f: 'ultpin'; src: number; id: number; x: number; y: number; z: number }
+  | { f: 'ultburst'; src: number; style: UltStyle; x: number; y: number; z: number; rot: number; pts?: [number, number, number][]; n: number }
   | { f: 'follow'; form?: import('./data/forms').Step; src: number; slot: ActiveSlot; action: FollowAction; hand: FollowHand; el: Element; stage: 'start' | 'strike' | 'impact'; x: number; y: number; z: number; rot: number; reach: number; dy: number; dur: number }
   | { f: 'op'; op: SkillOpKind; id?: number; src: number; x: number; y: number; z: number; rot: number; el: Element; shape?: FxShape; p: Record<string, number | string | boolean | undefined> }
   | { f: 'projEnd'; id: number; x: number; y: number; z: number; hit: boolean }
@@ -104,6 +108,7 @@ export type FxEvent =
 
 /** 每 tick 自身状态 */
 export interface Vitals {
+  trialUlt?: boolean; ultOn?: UltGauge & { cuts?: number[] };
   forms?: { wing?: { left: number; total: number; form: import('./data/forms').Step; air: boolean }; armor?: { left: number; total: number }; sustain: boolean };
   follow?: { slot: ActiveSlot; left: number; used?: FollowAction; long?: boolean };
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;

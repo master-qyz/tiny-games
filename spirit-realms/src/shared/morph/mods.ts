@@ -5,7 +5,7 @@ import { clamp } from '../math';
 
 export const STATUS_NAME: Record<StatusId, string> = {
   burn: '灼烧', poison: '中毒', bleed: '流血', slow: '迟缓', root: '缠缚', stun: '眩晕', frozen: '冻结', sleep: '沉睡', shock: '感电', blind: '致盲', fear: '惊惧', charm: '迷惘', float: '浮空',
-  mark: '破绽', armorBreak: '破甲', weaken: '虚弱', silence: '封灵', haste: '疾行', regen: '回春', might: '神力', fortify: '坚守', focus: '凝神', stealth: '隐匿', lucky: '鸿运', warm: '暖身', cool: '清凉',
+  ultmark: '雷印', mark: '破绽', armorBreak: '破甲', weaken: '虚弱', silence: '封灵', haste: '疾行', regen: '回春', might: '神力', fortify: '坚守', focus: '凝神', stealth: '隐匿', lucky: '鸿运', warm: '暖身', cool: '清凉',
   feather: '轻身', invuln: '无敌', reflect: '反震', rebirth: '涅槃', overclock: '超频', farsight: '远目', timestop: '时停', wounded: '灵伤',
 };
 /** 增益类状态：作为「命中附加」时改为施放者自得 */

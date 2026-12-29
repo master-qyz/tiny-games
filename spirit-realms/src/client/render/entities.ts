@@ -154,7 +154,9 @@ export function createEntityView(c: Ctx): EntityView {
   let nearest: number[] = [];
   const unit = (r: Rec, dt: number, me: boolean) => {
     const e = r.e, m = r.m!, o = r.root!, v = e.v, s = r.s; o.position.set(e.x, e.y, e.z); if (r.mount) r.mount.place(e.x, e.y, e.z, e.rot, dt, slope(r)); else o.rotation.y = e.rot; if (v.k === 'player') ride(r, dt, me); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.32); const k = r.pop; o.scale.setScalar(k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * Math.cos(k * 5)); if (k >= 1) r.pop = 0; }
-    const forms = me && store.vit.peek()?.forms;
+    // 本人跟按键同读快照，钉剑与亮格要在骨架更新前一起交给模型。
+    const vit = me ? store.vit.peek() : null, forms = vit?.forms, gauge = me ? vit?.ultOn : v.ultOn;
+    if (gauge) r.human?.setUltGauge(gauge.style, gauge.seg, gauge.pins.length);
     if (forms && r.human) {
       r.human.hold('wing', !!forms.wing); r.human.hold('armor', !!forms.armor);
       const pulse = forms.sustain && forms.armor && forms.armor.left < 1.6 ? Math.floor(forms.armor.left * 3) : undefined;

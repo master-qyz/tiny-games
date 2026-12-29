@@ -1,3 +1,4 @@
+import { startArt, burst, waitTime, clearArt, tickArt, wave, replaceCast } from './ultimate';
 /** 玩家出招：普攻连段、四位幻技、合体技、变身、闪避、预输入与资源回复 */
 import type { ActiveSlot, CompiledSkill, SkillKey } from '../../shared/types';
 import { ACTIVE_SLOTS, ELEMENTS } from '../../shared/types';
@@ -56,9 +57,15 @@ export function futile(p: PlayerEnt, key: SkillKey | 'dodge'): boolean {
 // ───────── 幻技 / 合体技 ─────────
 export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): boolean {
   if (key === 'basic') return basicAttack(w, p, aim); if (!setAim(w, p, aim)) return false;
-  if (key === 'ult') return ascend(w, p); const s = uc(p), sk = key === 'combo' ? p.compiled.combo : p.compiled.skills[key];
+  if (key === 'ult') {
+    if (!uc(p).art || pinned(w, p)) return ascend(w, p);
+    if (burst(w, p, facing(p))) return true;
+    say(w, p, !able(p) || hasStatus(p, 'silence') ? '受控中，暂不能放绝技' :
+      p.ultOn?.style === 'mark' ? '再挂到三印就能引爆' : p.ultOn?.style === 'recall' ? '攒三格，先钉一剑' : '命中攒满九格再斩');
+    return false;
+  } const s = uc(p), sk = key === 'combo' ? p.compiled.combo : p.compiled.skills[key];
   if (!sk || !able(p) || (key !== 'combo' && !svc.slotUnlocked(p, key))) return false; if (hasStatus(p, 'silence')) { say(w, p, '灵力被封，无法施展幻技'); return false; }
-  const left = p.cds[key] ?? 0; if (left > 0) return left < QUEUE_SEC ? queue(w, p, key) : false;
+  const left = waitTime(w, p, key); if (left > 1e-6) return left < QUEUE_SEC ? queue(w, p, key) : false;
   if (s.busy > w.time && s.busyKey !== 'basic') return queue(w, p, key);
   if (p.sp < sk.cost) { say(w, p, shortOf(key, p.sp, sk.cost)); return false; }
   const hpCost = Math.min(p.hp - 1, (sk.hpCost ?? 0) * p.stats.maxHp); p.sp -= sk.cost; if (hpCost > 0) { p.hp -= hpCost; w.touch(p); }
@@ -77,6 +84,7 @@ function release(w: World, p: PlayerEnt, key: ActiveSlot | 'combo', sk: Compiled
   if (s.absorb && s.absorb.until > w.time) { mul *= s.absorb.mul; s.absorb = undefined; removeBuff(p, 'absorb'); }
   const prism = sk.prism ? ELEMENTS[p.prism++ % ELEMENTS.length] : undefined;
   const ctx = aimed(p, { key, element: sk.element, atk: sk.atk * pct(p, 'atk'), spi: sk.spi * pct(p, 'spi'), procs: sk.procs, mul, prism, skillId: `${sk.species ?? 'bond'}.${key}`, species: sk.species });
+  if (w.trialUlt && w.game.opts.solo) replaceCast(w, p, ctx);
   const rule = beginForm(w, p, key, ctx, cd);
   castOps(w, p, rule && ctx.bond ? armorOps(rule, sk.ops) : sk.ops, ctx); w.game.bus.emit('cast', { w, p, key, sp: sk.species }); fireProcs(w, p, 'cast', p, ctx);
   if (key !== 'combo' && !rule) ready(w, p, key, prism ?? sk.element);
@@ -92,9 +100,12 @@ export function basicAttack(w: World, p: PlayerEnt, aim: Aim): boolean {
   p.cds.basic = dur; p.comboAt = w.time + dur; s.busy = 0; s.busyKey = 'basic'; if (s.queue?.key === 'basic') s.queue = undefined;
   if (s.burrow) endBurrow(w, p); const k = pct(p, 'atk'), sp = p.compiled.skills.weapon?.species;
   const ctx = aimed(p, { key: 'basic', element: b.element, atk: (b.atk || heroBase(p.save.lv).atk) * k, spi: (p.compiled.skills.weapon?.spi ?? bodyOf(p.save.lv, p.save.wear).spi) * pct(p, 'spi'), procs: b.procs, skillId: bare ? 'hand' : `${sp}.basic`, species: sp, idle: true });
+  if (s.art) ctx.batch = {};
   const follow = followAttack(w, p, ctx, ops[0]?.delay ?? 0);
   holster(w, p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, Math.min(0.5, dur)); w.fx({ f: 'cast', src: p.id, key: 'attack', anim: follow?.anim ?? anim, dur, i: step }, p.x, p.z);
-  castOps(w, p, ops, ctx); follow?.run(); w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx, w.unit(ctx.target)); return true;
+  castOps(w, p, ops, ctx); follow?.run();
+  if (s.art) wave(w, p, ctx.rot, ops[0]?.delay ?? 0);
+  w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx, w.unit(ctx.target)); return true;
 }
 
 // ───────── 变身 ─────────
@@ -104,7 +115,7 @@ function ascend(w: World, p: PlayerEnt): boolean {
   if (hasStatus(p, 'silence')) { say(w, p, '灵力被封，无法变身'); return false; } if (p.ult < ULT_MAX) { say(w, p, shortOf('ult', p.ult, ULT_MAX)); return false; }
   // 事件要到本 tick 末尾才发出，各时刻都从那时算起，多留一个 tick
   const s = uc(p), at = p.airborne > 0.1 && p.moveAnim !== 'swim' ? RISE.leap : 0, left = clamp(u.dur + (p.stats.mods.ultDur ?? 0), 3, MORPH.extend.max), rise = RISE.land - at + DT; p.ult = 0; p.ultOn = { left, sp: u.lead, rise, base: left, added: 0, recent: [] }; s.ulting = u.lead; s.castId++; for (const k of [...ACTIVE_SLOTS, 'combo', 'basic']) delete p.cds[k];
-  clearForms(w, p); s.queue = undefined; s.busy = w.time + RISE.free - at + DT; s.busyKey = 'ult'; const d = s.dash; if (d) { s.dash = undefined; d.end(); } if (s.burrow) endBurrow(w, p); if (p.way) p.way.at = -1;
+  clearForms(w, p); startArt(w, p); s.queue = undefined; s.busy = w.time + RISE.free - at + DT; s.busyKey = 'ult'; const d = s.dash; if (d) { s.dash = undefined; d.end(); } if (s.burrow) endBurrow(w, p); if (p.way) p.way.at = -1;
   recompile(p); addBuff(w, p, { id: 'ult', name: '变身', dur: left + rise, stats: p.compiled.ult!.stats }); applyStatus(w, p, { id: 'invuln', dur: RISE.end - at + DT }, p); w.touch(p); holster(w, p); p.rot = facing(p); if (p.animLock > 0) { p.animLock = 0; p.anim = 'idle'; }
   w.fx({ f: 'ult', src: p.id, sp: u.lead, at: at || undefined }, p.x, p.z); w.fx({ f: 'cast', src: p.id, key: 'ult', anim: 'raise', dur: 0.2, name: u.name }, p.x, p.z); return true;
 }
@@ -115,10 +126,11 @@ function strike(w: World, p: PlayerEnt) {
   const ctx = aimed(p, { key: 'ult', element: mustSpecies(u.lead).element, atk: u.atk * pct(p, 'atk'), spi: u.spi * pct(p, 'spi'), skillId: `${u.lead}.ult`, species: u.lead });
   castOps(w, p, u.start, ctx); w.game.bus.emit('cast', { w, p, key: 'ult', sp: u.lead }); fireProcs(w, p, 'cast', p, ctx);
 }
-export function endUlt(w: World, p: PlayerEnt) { const s = uc(p); clearForms(w, p); p.ultOn = undefined; s.ulting = undefined; if (s.busyKey === 'ult') s.busy = 0; /* 动作做到一半收回的，人当场能动，与客户端一致 */ removeBuff(p, 'ult'); recompile(p); w.touch(p); w.fx({ f: 'ult', src: p.id, sp: null }, p.x, p.z); }
+export function endUlt(w: World, p: PlayerEnt) { const s = uc(p); clearForms(w, p); clearArt(w, p); p.ultOn = undefined; s.ulting = undefined; if (s.busyKey === 'ult') s.busy = 0; /* 动作做到一半收回的，人当场能动，与客户端一致 */ removeBuff(p, 'ult'); recompile(p); w.touch(p); w.fx({ f: 'ult', src: p.id, sp: null }, p.x, p.z); }
 /** 变身中换了阵：主位还有两只就接着变，领头的与加成跟着新阵走；不足两只当场散去 */
 function tickUlt(w: World, p: PlayerEnt, dt: number) {
   const o = p.ultOn!, u = p.compiled.ult; if (o.rise === undefined) o.left -= dt; if (o.left <= 1e-6 || p.hp <= 0 || !u) return endUlt(w, p);
+  if (uc(p).art) tickArt(w, p);
   if (o.sp !== u.lead) { o.sp = uc(p).ulting = u.lead; w.touch(p); } const b = p.buffs.find(x => x.id === 'ult'); if (b?.stats !== u.stats) { removeBuff(p, 'ult'); addBuff(w, p, { id: 'ult', name: '变身', dur: o.left + (o.rise ?? 0), stats: u.stats }); }
   if (o.rise !== undefined && (o.rise -= dt) <= 1e-6) { o.rise = undefined; strike(w, p); }
 }
@@ -135,10 +147,10 @@ export function dodge(w: World, p: PlayerEnt, rot: number): boolean {
 export function tickPlayer(w: World, p: PlayerEnt, dt: number) {
   const s = uc(p), m = p.stats.mods;
   if (p.animLock > 0 && (p.animLock -= dt) <= 0) { p.animLock = 0; if (p.hp > 0 && p.downed === undefined && (p.anim === 'attack' || p.anim === 'hurt' || p.anim === 'dodge' || p.anim === 'work')) p.anim = 'idle'; }
-  if (s.follow || s.landing || s.wing || s.armor) tickFollow(w, p);
+  if (s.follow || s.landing || s.wing || s.armor || s.art) tickFollow(w, p);
   if (p.ultOn) tickUlt(w, p, dt); else if (s.ulting) endUlt(w, p);
   if (p.hp <= 0) { s.queue = undefined; return; } const calm = w.time - Math.max(p.lastCombat, p.lastHurt) > 5;
   p.sp = clamp(p.sp + (3 + maxSp(p) * 0.02) * Math.max(0, 1 + (m.spRegen ?? 0)) * (calm ? 2.2 : 1) * dt, 0, maxSp(p));
   const st = maxStamina(p), moving = !p.ride && (p.moveAnim === 'run' || p.moveAnim === 'glide' || p.moveAnim === 'swim'); if (moving) s.stUsed = Math.max(s.stUsed, w.time - 0.5); if (w.time - s.stUsed > 0.8) p.stamina += 24 * dt; p.stamina = clamp(p.stamina, 0, st);
-  const q = s.queue; if (q) { if (w.time > q.until) s.queue = undefined; else if (!((p.cds[q.key] ?? 0) > 0) && !(s.busy > w.time && s.busyKey !== 'basic')) { s.queue = undefined; castSkill(w, p, q.key, q.aim); } }
+  const q = s.queue; if (q) { if (w.time > q.until) s.queue = undefined; else if (waitTime(w, p, q.key) <= 1e-6 && !(s.busy > w.time && s.busyKey !== 'basic')) { s.queue = undefined; castSkill(w, p, q.key, q.aim); } }
 }

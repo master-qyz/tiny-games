@@ -1,4 +1,5 @@
 /** 单位持续状态与附着元素的常驻表现（立即模式：每帧调用 drawStatus 即可，不创建对象、无需释放 GPU 资源）。 */
+import { drawUltMark } from './ult-style';
 import { inRise } from './surge';
 import type { StatusId } from '../../../shared/types';
 import type { EntView } from '../../../shared/protocol';
@@ -23,6 +24,7 @@ const STREAK = one(S.streak, [0.3, 0.5], [0.3, 0.5], { col: 's', add: 0.75, dir:
 const icon = (c: C, s: Spr, col: Col, a = 1, size = 0.42, dy = 0.5, add = 0.35) => c.k.g.draw(s, c.x, c.y + c.h + dy + sin(c.t * 3) * 0.04, c.z, size, col.s, a, add);
 const shell = (c: C, style: number, col: Col, a: number, s = 1.12) => { const r = max(c.r * 1.5, c.h * 0.42) * s, v = c.h * 0.6 * s; aimUp(c.t * 0.3 + c.id); c.k.s.draw('sph', style, c.x, c.y + c.h * 0.5, c.z, r, v, r, col, a, 0, c.id % 17); };
 export const ST: Partial<Record<StatusId, Fn>> = {
+  ultmark: c => drawUltMark(c.k, c.id, c.x, c.y + c.h, c.z, c.n),
   burn: c => { em(c, 13 + c.n * 3, FLAME, EC.fire); em(c, 7, EMB, EC.fire); c.k.g.draw(S.glow, c.x, c.y + c.h * 0.4, c.z, c.h * 1.5, EC.fire.m, 0.16 + 0.05 * sin(c.t * 13)); },
   poison: c => { em(c, 6 + c.n, POIS, EC.wood); em(c, 2.5, { ...GSMK }, EC.wood); },
   bleed: c => em(c, 5 + c.n * 1.5, BLOOD, RED, 0.45),

@@ -8,6 +8,8 @@ import { beamColor } from '../../glow';
 import { ghostPal, type GhostPal } from './ghost';
 import { pick, type ShellPal } from './shell';
 import { buildLeafox } from './shell-leafox';
+import { buildSigil } from './shell-sigil';
+import { getSpecies } from '../../../../shared/data';
 import { lightArmor } from './shell-light';
 import { buildLeafoxEdge } from './shell-leafox-blade';
 import { LEAFOX_PAL, buildLeafoxWheel } from './shell-leafox-wheel';
@@ -24,6 +26,8 @@ export interface ShellSet {
 const light = (sp: Parameters<typeof lightArmor>[0]): ShellSet => ({ get pal() { return ghostPal(sp); }, armor: loose => lightArmor(sp, loose) });
 export const SHELLS: Record<string, ShellSet> = {
   leafox: { pal: LEAFOX_PAL, armor: l => pick(buildLeafox(l), ['armor']), step: l => pick(buildLeafox(l), ['step']), grand: buildLeafoxWheel, blade: buildLeafoxEdge },
+  skyqilin: { pal: { beam: '#935aff' }, armor: l => pick(buildLeafox(l, false), ['armor']), grand: () => buildSigil('thunder') },
+  swordspirit: { pal: { beam: '#4aafff' }, armor: l => pick(buildLeafox(l, false), ['armor']), grand: () => buildSigil('sword') },
   phoenixling: light('phoenixling'), voltel: light('voltel'), gravebat: light('gravebat'),
 };
 const KEY: Record<ActiveSlot, 'armor' | 'step' | 'relic' | 'blade'> = { weapon: 'blade', armor: 'armor', wing: 'step', relic: 'relic' };
@@ -33,8 +37,14 @@ export function shellOf(slot: ActiveSlot, sp: string, o: { loose?: boolean; type
   const f = SHELLS[sp]?.[KEY[slot]]; if (!f) return null; const k = `${slot}:${sp}:${o.loose ? 1 : 0}:${o.type ?? ''}`, h = geos.get(k); if (h !== undefined) return h;
   const g = slot === 'weapon' ? SHELLS[sp].blade!(o.type!) : slot === 'relic' ? SHELLS[sp].relic!() : SHELLS[sp][slot === 'armor' ? 'armor' : 'step']!(!!o.loose); geos.set(k, g); return g;
 }
-/** 甲位灵兽变身时的主部件；没有就返回 null */
-export function grandOf(sp: string): Geo | null { const k = 'grand:' + sp, h = geos.get(k); if (h !== undefined) return h; const g = SHELLS[sp]?.grand?.() ?? null; geos.set(k, g); return g; }
+/** 通用光轮按兽纹共享几何，异色与元素只换实例光色。 */
+export function grandOf(sp: string): Geo | null {
+  const d = getSpecies(sp); if (!d) return null;
+  const f = SHELLS[sp]?.grand, mark = d.body.features.find(x => x.startsWith('mark:'))?.slice(5) ?? 'rune';
+  const k = f ? 'grand:' + sp : 'sigil:' + mark;
+  if (!geos.has(k)) geos.set(k, f ? f() : buildSigil(mark));
+  return geos.get(k)!;
+}
 export const shellPal = (sp: string, shiny: boolean): ShellPal => shiny ? ghostPal(sp, true) : SHELLS[sp].pal;
 /** 过渡画法的那几件取什么光色：这只灵兽有专属灵甲就跟着它，一身四件才是同一种光 */
 export const soulPal = (sp: string, shiny = false): GhostPal => shiny ? ghostPal(sp, true) : SHELLS[sp]?.pal ?? ghostPal(sp);

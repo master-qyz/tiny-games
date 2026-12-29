@@ -31,10 +31,11 @@ const CMDS = ['follow', 'attack', 'gather', 'stay'] as const;
 const typing = () => { const e = document.activeElement as HTMLElement | null; return !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable); };
 
 class Ctl implements Controller {
+  kick(v: number) { this.rig.kick(v); }
   rig; aimer; building: string | null = null; focus: Controller['focus'] = { ent: null, label: '', acts: [] };
   hud: CtlHud = { mode: signal('normal'), target: signal(0), lockId: signal(0), focus: signal(null), hold: signal(0), locked: signal(false), cursor: signal([innerWidth / 2, innerHeight / 2]), build: signal(null), odds: signal(null), cmd: signal('follow'), ride: signal({ on: false, why: '' }), act: signal<Act>({ do: 'atk', id: 0, label: '普攻' }) };
   private body: Body | null = null; private touch; private build_; private arc; private cell; private offs: (() => void)[] = [];
-  private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
+  private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private freeCursor = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
   /** 点按比一帧还短时（低帧率）也要算数：留到下一帧补上这一下 */ private tapped = false;
   private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0, k: '' };
@@ -58,7 +59,9 @@ class Ctl implements Controller {
   build(def: string | null) { if (def === this.building) return; this.build_.start(def); this.building = this.build_.active ? def : null; this.thr = null; this.arc.hide(); this.hud.build.value = null; this.touch.sync(this.open, !!this.building, def === 'demolish'); if (this.building && def !== 'demolish') this.c.store.hotSel.value = -1; }
   teleported() {
     const w = this.c.store.info; if (!w) return; const m = this.c.store.me, b = this.body = new Body(w.terrain, w.cols); b.set(m.x, m.y, m.z); b.rot = m.rot; this.build(null); this.rig.reset(); this.last.x = 1e9; this.pin = null; this.rig.endRise(); this.aimer.target = this.aimer.lock = null; this.fought.clear(); this.catcher.reset(); this.release(); this.noFocus();
-    this.rig.yaw = m.rot; this.rig.pitch = 0.3; const p = w.terrain.pois.filter(o => o.kind === 'npc' || o.kind === 'gate').sort((a, q) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(q.x - m.x, q.z - m.z))[0]; if (p && Math.hypot(p.x - m.x, p.z - m.z) > 3 && Math.hypot(p.x - m.x, p.z - m.z) < 60) this.rig.yaw = b.rot = m.rot = Math.atan2(p.x - m.x, p.z - m.z);
+    this.rig.pitch = 0.3;
+    if (this.c.trial && w.def.id === 'verdant') { this.rig.yaw = b.rot = m.rot = 0; return; }
+    this.rig.yaw = m.rot; const p = w.terrain.pois.filter(o => o.kind === 'npc' || o.kind === 'gate').sort((a, q) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(q.x - m.x, q.z - m.z))[0]; if (p && Math.hypot(p.x - m.x, p.z - m.z) > 3 && Math.hypot(p.x - m.x, p.z - m.z) < 60) this.rig.yaw = b.rot = m.rot = Math.atan2(p.x - m.x, p.z - m.z);
   }
   dispose() { for (const f of this.offs) f(); this.touch.dispose(); this.build_.dispose(); this.arc.dispose(); this.cell.dispose(); }
 
@@ -67,7 +70,7 @@ class Ctl implements Controller {
     const on = (t: EventTarget, k: string, f: (e: any) => void, o?: AddEventListenerOptions) => { t.addEventListener(k, f, o); this.offs.push(() => t.removeEventListener(k, f, o)); };
     on(window, 'keydown', e => this.key(e)); on(window, 'keyup', e => this.keyUp(e.code, e.timeStamp)); on(window, 'blur', () => this.release()); on(this.el, 'contextmenu', e => e.preventDefault());
     on(this.el, 'mousedown', e => this.down(e)); on(window, 'mouseup', e => this.up(e.button)); on(window, 'mousemove', e => this.move(e)); on(this.el, 'wheel', e => this.wheel(e), { passive: false }); on(this.el, 'auxclick', e => e.preventDefault());
-    on(document, 'pointerlockchange', () => { const l = document.pointerLockElement === this.el, was = this.hud.locked.value; this.hud.locked.value = l; if (l) { this.everLocked = true; if (this.open) { this.wantLock = true; document.exitPointerLock(); } return; } /* 关一个界面又紧接着开另一个（倒地 → 结算）时，锁定的答复会晚到：界面开着就立刻放开鼠标 */ this.release(); if (was && !this.open && this.c.store.info && document.hasFocus()) { if (this.build_.active) this.build(null); else this.c.ui.hotkey('Escape'); } });
+    on(document, 'pointerlockchange', () => { const l = document.pointerLockElement === this.el, was = this.hud.locked.value; this.hud.locked.value = l; if (l) { this.everLocked = true; if (this.open) { this.wantLock = true; document.exitPointerLock(); } return; } /* 关一个界面又紧接着开另一个（倒地 → 结算）时，锁定的答复会晚到：界面开着就立刻放开鼠标 */ this.release(); if (this.freeCursor) { this.freeCursor = false; return; } if (was && !this.open && this.c.store.info && document.hasFocus()) { if (this.build_.active) this.build(null); else this.c.ui.hotkey('Escape'); } });
     on(document, 'pointerlockerror', () => this.denied());
   }
   private denied() { if (this.everLocked || this.noLock) return; this.noLock = true; if (!this.c.settings.touch.value) this.c.ui.toast('当前环境无法锁定鼠标：按住右键拖动转视角，轻点右键施放兵技', 'info'); }
@@ -92,6 +95,9 @@ class Ctl implements Controller {
   private key(e: KeyboardEvent) {
     const k = e.code; this.typed = typing(); if (this.typed || e.isComposing || !this.c.store.info) return; if (e.ctrlKey && k !== 'ControlLeft' && k !== 'ControlRight' && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k) || e.metaKey) return;
     if (k === 'Tab' || k === 'Space' || k === 'F1' || k.startsWith('Arrow') || k.startsWith('Alt')) e.preventDefault(); if (e.repeat) return;
+    if (k.startsWith('Alt') && this.c.store.vit.value?.trialUlt && document.pointerLockElement === this.el) {
+      this.freeCursor = true; document.exitPointerLock(); return;
+    }
     if (this.open) { if (this.c.ui.hotkey(k)) e.preventDefault(); return; }
     if (this.build_.active) { const m: Record<string, string> = { KeyR: 'turn', KeyQ: 'down', KeyE: 'up', KeyX: 'toggle', KeyF: 'pick', Escape: 'exit' }; if (m[k]) { e.preventDefault(); this.buildKey(m[k], true); return; } if (k === 'KeyB') this.build(null); else if (k === 'KeyG' || k === 'KeyZ' || k === 'KeyV' || k === 'KeyT') return; }
     this.keys.add(k); if (k === 'Escape' && this.thr) { this.cancelThrow(); return; } if (UI_KEYS.has(k)) { if (this.c.ui.hotkey(k)) { e.preventDefault(); this.keys.delete(k); } return; }
@@ -128,6 +134,7 @@ class Ctl implements Controller {
   private hint(t: string) { const n = this.c.store.now(); if (n - this.hintT > 0.8) { this.hintT = n; this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); }
   cast(k: SkillKey) {
     if (k === 'weapon' && performance.now() - this.quitAt < 900) { this.quitAt = -1e9; return; }
+    if (k === 'ult' && this.c.store.vit.value?.ultOn && !this.able) return this.hint('受控中，暂不能放绝技');
     if (!this.able || this.afterSpot(() => this.cast(k))) return; const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => this.hint(t);
     if (k === 'ult' ? !c.ult : k === 'combo' ? !c.combo : !c.skills[k as ActiveSlot]) { say(k === 'combo' ? '尚未激活带合体技的羁绊' : k === 'ult' ? '变身要在兵、甲、遁、器四位放上至少两只灵兽' : `「${SLOT_INFO[k as ActiveSlot].name}」位尚未安放灵兽`); return; }
     if (cd && cd[0] > 0.4) { this.c.audio.ui('error'); return; } if (this.has(['silence'])) return say(k === 'ult' ? '灵力被封，无法变身' : '灵力被封，无法施展幻技');
@@ -142,7 +149,10 @@ class Ctl implements Controller {
   /** 每帧一次：面朝准星，隔一会儿报一次瞄准；到点放开 */
   private rising() {
     const p = this.pin; if (!p) return false; const now = performance.now(); if (now >= p.till || this.down_) { this.pin = null; if (p.dodge && !this.down_) this.dodge(); return false; }
-    const a = this.aim(); this.turnTo(a, 0.12); if (p.next && now >= p.next) { p.next = now + 180; this.c.send({ c: 'cast', key: 'ult', aim: a }); } return true;
+    const a = this.aim(); this.turnTo(a, 0.12);
+    // 准星复用变身命令。试玩落地后同一命令会放绝技，留两拍避免误触。
+    const stop = this.c.store.vit.peek()?.trialUlt ? p.till - (RISE.free - RISE.land) * 1000 - 100 : p.till;
+    if (p.next && now >= p.next && now < stop) { p.next = now + 180; this.c.send({ c: 'cast', key: 'ult', aim: a }); } return true;
   }
   // ── 骑乘 ──
   /** 骑着谁；seat=坐稳的时刻（现身后半秒）；off=本地先按下来了，等服务器答复到这一刻为止 */ private mount: { sp: string; seat: number } | null = null; private offTill = 0; private askT = 0;

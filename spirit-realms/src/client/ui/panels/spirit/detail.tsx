@@ -20,7 +20,7 @@ import { KIND } from './names';
 import { ToolSoul } from '../../toolkit';
 import { MORPH } from '../../../../shared/constants';
 import { BladeNote } from '../live/wear';
-import { GAIT, RideFacts, UltGain } from './info';
+import { ArtCard, GAIT, RideFacts, UltGain } from './info';
 
 const mul = (v: number) => '×' + (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 /** 生活作用量按「徒手一击」折算，分档显示 */
@@ -67,6 +67,7 @@ function Active({ m, s, b }: { m: Model; s: ActiveSlot; b: BeastInst }) {
         <span><Ico id="drop" />{was && was.cost !== k.cost && <s>{Math.round(was.cost)}</s>}{Math.round(k.cost)}</span>{!touch.value && <kbd>{SLOT_INFO[s].key}</kbd>}</div>
       <dl class="d-use"><dt>战</dt><dd>{F.skill.desc}</dd><dt class="life">生</dt><dd>{F.skill.life}</dd></dl>
     </div>
+    {s === 'armor' && <ArtCard sp={b.sp} />}
     <Lines m={m} s={s} k={k} was={was} />
     <Head>{KIND[s === 'weapon' ? armOf(wear) : F.kind] ?? F.kind} · {F.skill.name}<ElTag el={k.element} />{f.infuse.map(e => <ElTag key={e} el={e} />)}</Head>
     <Figures s={k} was={was} f={f} wf={wf} /><WorldChips w={f.world} was={wf?.world} />

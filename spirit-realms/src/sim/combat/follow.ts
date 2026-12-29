@@ -1,3 +1,4 @@
+import { ULT_RULE } from '../../shared/data/ult-styles';
 /** 幻技接招。是否可接、用掉哪一招、命中与落点均由所在世界裁定。 */
 import type { ActiveSlot, CastAnim, Element, WeaponType } from '../../shared/types';
 import type { Aim, FollowAction, FollowHand, Vitals } from '../../shared/protocol';
@@ -32,6 +33,14 @@ export function tickFollow(w: World, p: PlayerEnt) {
   if (f && !s.dash && f.until === undefined) f.until = w.time + 2;
   if (f?.until !== undefined && f.until <= w.time + 1e-6) s.follow = undefined;
   if (s.landing && s.landing.until < w.time) s.landing = undefined;
+  if (s.art && p.ultOn && p.ultOn.rise === undefined) {
+    for (const slot of ['wing', 'armor'] as const) {
+      const sk = p.compiled.skills[slot], rule = sk?.species && w.follow?.forms?.[sk.species];
+      if (sk && rule) s[slot] ??= { slot, el: sk.element, total: p.ultOn.base, until: Infinity, order: 0, form: slot === 'wing' ? rule.form : undefined };
+    }
+    if (s.wing && !p.airborne && p.moveAnim !== 'jump') s.wing.jumped = s.wing.airStep = false;
+    return;
+  }
   if (s.wing) {
     // 超频、变身中冷却流逝更快，不能续到下一次施法。
     s.wing.until = Math.min(s.wing.until, w.time + (p.cds.wing ?? 0) - DT);
@@ -52,6 +61,7 @@ function active(w: World, p: PlayerEnt, action: FollowAction) {
   const { follow, armor, wing } = uc(p);
   if (!enabled(w) || interrupted(p)) return;
   if (follow && !follow.used && (follow.until ?? Infinity) > w.time + 1e-6) return follow;
+  if (uc(p).art && action === 'attack') return;
   if (action === 'attack' && armor?.bond && armor.until > w.time && (!wing || armor.order > wing.order)) return armor;
   if (wing && wing.until > w.time) return wing;
 }
@@ -68,6 +78,11 @@ function take(w: World, p: PlayerEnt, action: FollowAction): Follow | undefined 
     const scale = f.bond!.power(p, (f.until - w.time) / f.total);
     s.armor = undefined; f.bond!.close(w, p);
     return { slot, el, blocked, used: action, scale };
+  }
+  if (s.art && action !== 'attack') {
+    if (w.time + 1e-6 < s.art[action] || w.isVoid(p.x, p.z)) return;
+    s.art[action] = w.time + ULT_RULE.stepGap;
+    return { slot, el, form, used: action };
   }
   if (action !== 'attack') f.until -= 1;
   if (action === 'attack' || f.until <= w.time) s.wing = undefined;

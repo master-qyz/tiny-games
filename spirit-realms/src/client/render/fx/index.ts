@@ -18,6 +18,7 @@ import { capture, cast, die, emote, hitNode, level, magic, mark, morph, reaction
 import { beam, blink, buff, chain, dash, launch, melee, orbit, platform, proj, summon, trap, wall } from './ops';
 import { drawForm, follow } from './follow';
 import { special } from './special';
+import { raiseNine, playUltBurst, playUltWave, playUltPin, updatePins } from './ult-style';
 import { drawStatus } from './status';
 import { drawRide, drawSurge, resetSurge, ult } from './surge';
 const OPS: Record<SkillOpKind, (k: Kit, o: Op) => void> = { melee, proj, beam, nova, zone, orbit, trap, dash, blink, launch, buff, chain, summon, wall, platform, special };
@@ -37,18 +38,21 @@ export function createFx(c: Ctx): FxSystem {
   const k = new Kit(c), num = new Numbers(k); cur = k; let dtS = 1 / 60; const v = new THREE.Vector3();
   const one = (e: FxEvent) => {
     switch (e.f) {
+      case 'ultwave': playUltWave(k, e); break;
+      case 'ultburst': playUltBurst(k, e); break;
+      case 'ultpin': playUltPin(k, e); break;
       case 'follow': within(mkCx(0, 2), () => follow(k, e)); break;
       case 'op': { const D = k.dist(e.x, e.y, e.z); if (D > 130 && !e.p.redir) return; op(k, e as OpEv); break; }
       case 'projEnd': { const q = k.ids.get(e.id) as { pr?: { x: number; y: number; z: number } } | undefined; if (q?.pr) { q.pr.x = e.x; q.pr.y = e.y; q.pr.z = e.z; } k.kill(e.id, e.hit); break; }
       case 'end': k.kill(e.id, false); break;
-      case 'cast': within(e.src === c.store.you ? { ...mkCx(0, 2), local: true } : k.side(e.src).foe ? mkCx(1) : BASE, () => cast(k, e)); break; case 'tele': within(!e.src || k.side(e.src).foe ? mkCx(1) : BASE, () => tele(k, e)); break; case 'dmg': num.hit(e); break; case 'reaction': reaction(k, num, e); break; case 'hitNode': hitNode(k, e); break; case 'capture': capture(k, e); break;
+      case 'cast': if (e.key === 'attack' && e.anim === 'raise') raiseNine(k, e.src); within(e.src === c.store.you ? { ...mkCx(0, 2), local: true } : k.side(e.src).foe ? mkCx(1) : BASE, () => cast(k, e)); break; case 'tele': within(!e.src || k.side(e.src).foe ? mkCx(1) : BASE, () => tele(k, e)); break; case 'dmg': num.hit(e); break; case 'reaction': reaction(k, num, e); break; case 'hitNode': hitNode(k, e); break; case 'capture': capture(k, e); break;
       case 'morph': morph(k, e); break; case 'ult': within(k.side(e.src).foe ? mkCx(1) : k.side(e.src).me ? mkCx(0, 2) : BASE, () => ult(k, e)); break; case 'die': die(k, e); break; case 'level': level(k, e); break; case 'text': text(k, num, e); break; case 'emote': emote(k, e); break; case 'mark': mark(k, e); break; case 'magic': magic(k, e); break;
       case 'sfx': break;
     }
   };
   return {
     kit: k, event(e) { k.cam.copy(c.engine.camera.position); try { one(e); } catch (x) { console.error('[fx]', e, x); } },
-    update(dt) { dtS = Math.min(0.1, dt); num.update(); drawForm(k); k.update(dtS); }, clear() { k.clear(); num.clear(); resetMagic(); resetSurge(); },
+    update(dt) { dtS = Math.min(0.1, dt); num.update(); drawForm(k); updatePins(k); k.update(dtS); }, clear() { k.clear(); num.clear(); resetMagic(); resetSurge(); },
     burst(x: number, y: number, z: number, el: Element, shape?: FxShape, scale = 1) { const col = EC[el], E = EL[el]; if (shape) nova(k, k.wrap({ f: 'op', op: 'nova', src: 0, x, y, z, rot: 0, el, shape, p: { radius: 2.4 * scale } })); else { k.hit(x, y, z, col, E, scale); k.fire(E.burst, x, y, z, col, 0.7 * scale, 0.6); k.p.fire(DUST, x, y, z, col, 0.5 * scale, 0.5); } },
     attachStatus(_id, m, e, ride) { const q = e.v; if (q.ult) within(k.side(e.id).foe ? mkCx(1) : BASE, () => drawSurge(k, e, m.height, dtS)); if (q.ride && ride) drawRide(k, e, ride, dtS); if (!q.st && !q.au && !q.shield) return; m.root.getWorldPosition(v); drawStatus(k, v.x, v.y, v.z, m.height, m.radius, e.v, dtS); },
     dispose() { if (cur === k) cur = null; k.dispose(); resetMagic(); resetSurge(); },

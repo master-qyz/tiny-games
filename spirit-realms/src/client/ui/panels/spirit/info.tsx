@@ -1,3 +1,4 @@
+import { ULT_STYLES, styleOf } from '../../../../shared/data/ult-styles';
 /** 灵兽资料的共用段落：四形态、灵纹、工种、牧养。灵兽囊与图鉴都用 */
 import type { App } from '../../../app';
 import { touch } from '../../local';
@@ -58,7 +59,11 @@ export function RideFacts({ sp }: { sp: string }) {
   return <div class="d-ride">{l.map(([icon, n, v, on]) => <div key={n} class={cx(on && 'on')}><Ico id={icon} /><span>{n}</span><b>{v}</b></div>)}</div>;
 }
 /** 灵兽囊与图鉴：变身时怎样、骑上去怎样 */
-export const UltCard = ({ d }: { d: SpeciesDef }) => <div class="d-morph"><h4>{d.ult.name}</h4><p>{d.ult.desc}</p><p class="mute">由它领头时先放这一下。放在主位上，变身那 {MORPH.sec} 秒还让你：</p><UltGain u={d.ult} /></div>;
+export function ArtCard({ sp }: { sp: string }) {
+  const u = ULT_STYLES[styleOf(sp)];
+  return <div class="art-card"><strong>{'★'.repeat(u.star)} {u.name}</strong><small>甲位 · 试玩世界可用</small><p>{u.line}</p></div>;
+}
+export const UltCard = ({ d }: { d: SpeciesDef }) => <div class="d-morph"><ArtCard sp={d.id} /><h4>{d.ult.name}</h4><p>{d.ult.desc}</p><p class="mute">由它领头时先放这一下。放在主位上，变身那 {MORPH.sec} 秒还让你：</p><UltGain u={d.ult} /></div>;
 export const RideCard = ({ d }: { d: SpeciesDef }) => <><p>走法「{GAIT_NAME[rideOf(d.id).gait]}」。{GAIT[rideOf(d.id).gait]}</p><RideFacts sp={d.id} /></>;
 /** 牧养：产物与口味 */
 export function Pasture({ d }: { d: SpeciesDef }) {

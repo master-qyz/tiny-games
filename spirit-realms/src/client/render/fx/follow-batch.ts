@@ -23,6 +23,14 @@ export class FollowBatch {
     float a=ink.a*min(1.,inside*(.44+.28*silk)+glow*1.32+.43*edge);
     vec3 c=mix(ink.rgb*(.55+silk*.65),ink.rgb*1.35,glow);
     c=mix(c,vec3(1.),edge*.97);
+    if(uvw.z>1.5){
+      float z=uvw.y+.69, l=clamp(1.-z*.72,0.,1.);
+      float fringe=exp2(-abs(z)*5.4), r=1.-smoothstep(.064,.135+aa*.52,abs(z));
+      float f=smoothstep(.0,.095,uvw.x)*smoothstep(.0,.095,1.-uvw.x);
+      glow=fringe;
+      a=ink.a*min(1.,fringe*1.3+step(0.,z)*pow(l,1.4)*(.46+.46*silk))*f;
+      c=mix(ink.rgb*(.55+.8*l),vec3(1.),r);
+    }
     a*=smoothstep(.65,2.5,1./gl_FragCoord.w)*(1.-vFog.x);
     a*=mix(1.,veil(gl_FragCoord.xy/uRes*2.-1.,1./gl_FragCoord.w),.68);
     gl_FragColor=vec4(c,1.);
@@ -43,7 +51,7 @@ export class FollowBatch {
     this.mesh.name = 'fx-follow'; this.mesh.frustumCulled = this.mesh.visible = false;
     this.mesh.renderOrder = 38; root.add(this.mesh);
   }
-  strip(steps: number, pair: (u: number) => [Pt, Pt], a = 1, gold = false, ray = false) {
+  strip(steps: number, pair: (u: number) => [Pt, Pt], a = 1, gold = false, ray: boolean | 2 = false) {
     if (this.n + 2 * (steps + 1) > N || a * this.alpha < .005) return;
     for (let i = 0; i <= steps; i++) {
       const u = i / steps, [l, r] = pair(u), j = this.n;

@@ -73,7 +73,7 @@ export function clearForms(w: World, p: PlayerEnt) {
 export const interrupted = (p: PlayerEnt) => p.hp <= 0 || p.downed !== undefined || !!p.ride || disabled(p) || locked(p);
 export function beginForm(w: World, p: PlayerEnt, slot: string, ctx: CastCtx, cd: number) {
   const rule = w.game.opts.solo && ctx.species && w.follow?.forms?.[ctx.species];
-  if (!rule || slot !== 'wing' && slot !== 'armor' || interrupted(p)) return;
+  if (p.ultOn?.style || !rule || slot !== 'wing' && slot !== 'armor' || interrupted(p)) return;
   const s = uc(p), total = slot === 'armor' ? rule.armor : Math.min(rule.wing, Math.max(.05, cd / (p.ultOn ? MORPH.flow : 1) - .1));
   const until = w.time + total, el = ctx.prism ?? ctx.element;
   if (slot === 'armor') s.armor?.bond?.close(w, p);
@@ -96,6 +96,6 @@ export function armorOps(rule: FormRule, ops: SkillOp[]): SkillOp[] {
 export function formHint(w: World, p: PlayerEnt): Vitals['forms'] {
   if (!w.game.opts.solo || !w.follow?.forms) return;
   const { wing, armor } = uc(p);
-  const clock = (f: Stance) => ({ left: f.until - w.time, total: f.total });
-  return { wing: wing?.form && wing.until > w.time ? { ...clock(wing), form: wing.form, air: !wing.airStep } : undefined, armor: armor && armor.until > w.time ? clock(armor) : undefined, sustain: !!armor?.bond };
+  const clock = (f: Stance) => p.ultOn?.style ? { left: p.ultOn.left, total: p.ultOn.base } : ({ left: f.until - w.time, total: f.total });
+  return { wing: wing?.form && wing.until > w.time ? { ...clock(wing), form: wing.form, air: !wing.airStep && (uc(p).art?.jump ?? 0) <= w.time + 1e-6 } : undefined, armor: armor && armor.until > w.time ? clock(armor) : undefined, sustain: !!armor?.bond || !!p.ultOn?.style };
 }

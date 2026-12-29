@@ -162,7 +162,7 @@ export function pick(geo: THREE.BufferGeometry, sets: string[]): THREE.BufferGeo
 /** 配色：beam 是光本身的颜色，光晕、棱线外裹的那层、面上越近边越浓的光、罩面的薄光都从它来；gold 给铭文、光核、拼接口与刃尖 */
 export interface ShellPal { beam: string; gold?: string }
 const GOLD = '#ffbb50';
-interface U { uRune?: { value: THREE.Texture }; /** 光色；uE=外发光多强，0 不发 */ uBeam: { value: THREE.Color }; uE: { value: number }; /** 每片：x 显现几成 y 抬臂让开几成 z 刚合上时白闪几成 w 纹路扫光余量 */ uP: { value: THREE.Vector4[] }; /** 夜色 0..1 */ uN: { value: number }; /** x 掠射提亮打几折 y 脚下地光 z 光膜几成浓(悬在身外的淡一半) w 垫底几成实(只给图标) */ uK: { value: THREE.Vector4 }; uGold: { value: THREE.Color }; uFlash: MatU['uFlash']; uTint: MatU['uTint']; uFade: MatU['uFade']; /** x=总浓淡 y=棱线亮度 w=外扩 */ uG: { value: THREE.Vector4 }; /** 各尾：xyz 根部位置 w 多硬(0 软鞭 1 整片转) / x 俯仰 y 偏摆 z 滚转(扇面内) w 大小 */ uTR: { value: THREE.Vector4[] }; uTB: { value: THREE.Vector4[] }; /** 会动的那几片绕根部再转这么多(四元数)，把髋部的扭动抵消掉 */ uHip: { value: THREE.Vector4 } }
+interface U { sigil?: boolean; uRune?: { value: THREE.Texture }; /** 光色；uE=外发光多强，0 不发 */ uBeam: { value: THREE.Color }; uE: { value: number }; /** 每片：x 显现几成 y 抬臂让开几成 z 刚合上时白闪几成 w 纹路扫光余量 */ uP: { value: THREE.Vector4[] }; /** 夜色 0..1 */ uN: { value: number }; /** x 掠射提亮打几折 y 脚下地光 z 光膜几成浓(悬在身外的淡一半) w 垫底几成实(只给图标) */ uK: { value: THREE.Vector4 }; uGold: { value: THREE.Color }; uFlash: MatU['uFlash']; uTint: MatU['uTint']; uFade: MatU['uFade']; /** x=总浓淡 y=棱线亮度 w=外扩 */ uG: { value: THREE.Vector4 }; /** 各尾：xyz 根部位置 w 多硬(0 软鞭 1 整片转) / x 俯仰 y 偏摆 z 滚转(扇面内) w 大小 */ uTR: { value: THREE.Vector4[] }; uTB: { value: THREE.Vector4[] }; /** 会动的那几片绕根部再转这么多(四元数)，把髋部的扭动抵消掉 */ uHip: { value: THREE.Vector4 } }
 const VERT = /* glsl */`
 #ifdef SH_RUNE
 varying vec3 vRune;
@@ -209,7 +209,14 @@ vec4 shFlow( float k ){
 /** 从根到尖长出来：棱线先到，面跟上 */
 float shGrow( float k ){ return smoothstep( 0., .16, k * 1.45 - vQ.z * .85 ); }
 vec4 shell( bool hid ){
-  float k = vQ.x; if ( k < .003 ) discard; if ( vG.y != 0. ) { if ( hid ) discard; return shFlow( k ); }
+  float k = vQ.x; if ( k < .003 ) discard;
+  // 未点亮只留一根细线，连深度和外发光都让给后景。
+  if ( vG.z < 0. ) {
+    if ( hid || vG.y != 0. ) discard;
+    vec4 d = ( 1. - smoothstep( vec4( .001 ), vec4( .003 ) + fwidth( vE ) * 1.28, vE ) ) * step( vec4( .75 ), abs( vS ) );
+    return vec4( mix( uBeam, vec3( 1. ), .64 ), .63 * max( max( d.x, d.y ), max( d.z, d.w ) ) * shGrow( k ) );
+  }
+   if ( vG.y != 0. ) { if ( hid ) discard; return shFlow( k ); }
   float gd = clamp( vG.x, 0., 1. ), hot = clamp( vG.x - 1., 0., 1. ); vec4 sE = max( vE, 0. ), S = abs( vS ), gS = step( vS, vec4( -.001 ) ); /* 多重采样会插到边外去，距离不能是负的 */ vec3 V = normalize( vV ), N = normalize( vN ), F = normalize( vNf ); float bk = step( dot( F, V ), 0. ); if ( bk > .5 ) { N = -N; F = -F; }
   // 到四条边各自的距离：白热的芯、裹着它的浓光、从边缘往里渐淡的一层，都取最强的一条
   vec4 px = max( fwidth( vE ), vec4( 1e-5 ) ), w4 = exp( -sE / mix( .022, .026, step( .9, uK.z ) ) ) * S; float fz = max( px.x, px.y ), lod = min( 1., .0038 / fz ), far = smoothstep( .0036, .0068, fz ), tiny = smoothstep( .0098, .0145, fz );
@@ -251,6 +258,15 @@ vec4 shell( bool hid ){
   vec3 amber = vec3( 1.22, .43, .01 ), mark = mix( amber, gW, .24 * wave + .09 * rune.r );
   c = mix( c, mix( tint, mark, smoothstep( .04, .68, rune.b ) ), strength );
   a = max( a, strength ); o = mix( o, .96, strength );
+  #ifdef SH_SIGIL
+  if ( vG.w < 9.5 ) {
+    float rim = 1. - smoothstep( .002, .005 + fz * .72, e );
+    float line = max( rim, rune.r ), metal = max( gd, rune.b );
+    c = mix( uBeam * vec3( .21, .28, .62 ), mix( amber, vec3( .72, .29, .026 ), rune.b ), metal );
+    c = mix( c, mix( shW(), gW, gd ), max( line, hot ) );
+    a = g1 * mix( .20 + .12 * hl, .98, max( line, metal ) ); o = 1.;
+  } else { c = shW(); a = .82 * g1; }
+  #else
   // 薄刃只有一层。轮廓与孔两侧留出饱和色，逆光时也能把白芯从背景分出来。
   if ( vG.w > .5 && vG.w < 9.5 ) {
     float gold = smoothstep( .54, .69, vQ.z ), edge = 1. - smoothstep( .002, .005 + fz * .72 + .003 * sweep, e );
@@ -271,6 +287,7 @@ vec4 shell( bool hid ){
   } else if ( gd > .9 && gly < .5 && hot < .25 ) {
     c = mix( amber, gW, .13 + .48 * L ); a = max( a, .95 * g1 );
   }
+  #endif
   float trace = max( max( ln, gly ), max( ink, light ) );
   float pulse = min( 1., .25 * wave * trace + sweep * max( trace, .66 * hl + light ) ) * g1;
   c = mix( c, vec3( 1.6, 1.8, 1.36 ), pulse ); if ( vG.w < 9.5 ) a = max( a, pulse );
@@ -284,7 +301,7 @@ vec4 shell( bool hid ){
 }
 /** 光料：只管往外发多少光，a 里另记金光占多少(金的光晕收得窄，见 glow.ts)。棱线与近边处最亮，面上薄薄一层；一格画布一个像素一厘米半，线要够宽才不闪 */
 vec4 beam(){
-  float k = vQ.x; if ( k < .003 || vG.y < -1.5 ) discard; float f = clamp( vG.x, 0., 1. ), hot = clamp( vG.x - 1., 0., 1. );
+  float k = vQ.x; if ( k < .003 || vG.z < 0. || vG.y < -1.5 ) discard; float f = clamp( vG.x, 0., 1. ), hot = clamp( vG.x - 1., 0., 1. );
   if ( vG.y != 0. ) { vec4 q = shFlow( k ); float a = min( 1., q.a ) * ( vG.y > 0. ? .5 : .8 ); return vec4( mix( uBeam, bmGold, f ) * a, f * a ); }
   vec4 sE = max( vE, 0. ), S = abs( vS ), gS = step( vS, vec4( -.001 ) ), l4 = exp( -sE / .016 ) * S * S, w4 = exp( -sE / .05 ) * S; float ln = max( max( l4.x, l4.y ), max( l4.z, l4.w ) ), wd = max( max( w4.x, w4.y ), max( w4.z, w4.w ) ), lg = clamp( dot( l4 * gS, vec4( 1. ) ) / max( ln, .02 ), 0., 1. ), gly = step( .95, vQ.y );
   float g = max( f, lg * .7 * ( 1. - gly ) ), I = mix( .26, .12, f ) + .34 * wd + .62 * ln + .9 * gly + .75 * hot + .5 * min( vQ.y, .8 );
@@ -294,7 +311,13 @@ vec4 beam(){
   I = I * ( 1. + min( glow, 0. ) * .66 ) + max( glow, 0. ) * .45 + .52 * rune.r + .56 * gold;
   g = max( g, gold );
   if ( vG.w > 9.5 && vG.w < 10.5 ) I *= .38;
-  if ( vG.w > .5 && vG.w < 9.5 ) { I *= .54; g = max( gold, smoothstep( .52, .69, vQ.z ) ); }
+  if ( vG.w > .5 && vG.w < 9.5 ) { I *= .54;
+    #ifndef SH_SIGIL
+    g = max( gold, smoothstep( .52, .69, vQ.z ) );
+    #else
+    g = f;
+    #endif
+   }
   I += .8 * shSweep() * max( max( rune.r, gold ), max( gly, ln ) );
   #endif
   return vec4( mix( uBeam, bmGold, g ), g ) * min( 1.1, I + vG.z * .3 * ln ) * shGrow( k );
@@ -302,7 +325,7 @@ vec4 beam(){
 `;
 const mat = (u: U, pass: 'halo' | 'hid' | 'depth' | 'front' | 'beam') => {
   const m = new THREE.MeshBasicMaterial({ transparent: true, side: pass === 'halo' ? THREE.FrontSide : THREE.DoubleSide, forceSinglePass: true, depthWrite: pass === 'depth', colorWrite: pass !== 'depth' }); m.premultipliedAlpha = true; if (pass === 'beam') beamMat(m);
-  const define = u.uRune && (pass === 'front' || pass === 'beam') ? '#define SH_RUNE\n' : '';
+  const define = u.uRune && (pass === 'front' || pass === 'beam') ? '#define SH_RUNE\n' + (u.sigil ? '#define SH_SIGIL\n' : '') : '';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uT: T });
     s.vertexShader = define + VERT + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -320,14 +343,14 @@ vN = transformedNormal; vNf = normalMatrix * shF; vV = -mvPosition.xyz; vE = aE;
     // 远处、没排上小画布的：法线外扩一圈，离轮廓越远越淡
     const halo = 'if ( vQ.x < .003 || vQ.y > .95 || vG.y != 0. ) discard; float hD = max( dot( normalize( vN ), normalize( vV ) ), 0. ); vec4 shC = vec4( mix( uBeam, gB, clamp( vG.x, 0., 1. ) ) * 1.05, smoothstep( 0., .75, hD ) * ( 1. - .85 * smoothstep( .6, 1., hD ) ) * .6 * min( 1., uG.x * uG.y ) * smoothstep( .3, 1., vQ.x ) ); shOver = mix( .85, .45, uN );';
     // 镜头贴近时点状镂空(与身体同一套)；隐身、分身照不透明度淡；受击闪白、冰冻染色也落到光上
-    s.fragmentShader = define + HDR_GLSL + FRAG + s.fragmentShader.replace('#include <opaque_fragment>', `${pass === 'halo' ? halo : `${pass === 'depth' ? 'if ( vG.y != 0. ) discard; ' : ''}vec4 shC = ${pass === 'beam' ? 'beam()' : `shell( ${pass === 'hid'} )`};`} ${pass === 'beam' ? 'shC *= mix( uE, min( uE, 1.1 ), clamp( shC.a / max( .001, max( shC.r, shC.g ) ), 0., 1. ) ) * uFade * diffuseColor.a * ( 1. - .55 * uFlash.a ) * ( 1. + min( vG.x, 0. ) );' : `${pass === 'depth' ? 'if ( uFade < .6 ) discard;' : 'shC.a *= uFade;'} shC.a *= 1. + min( vG.x, 0. ); if ( ${pass === 'depth' ? 'shC.a < .02' : 'shC.a < .004'} ) discard; shC.a *= diffuseColor.a;`}
+    s.fragmentShader = define + HDR_GLSL + FRAG + s.fragmentShader.replace('#include <opaque_fragment>', `${pass === 'halo' ? halo : `${pass === 'depth' ? 'if ( vG.z < 0. || vG.y != 0. ) discard; ' : ''}vec4 shC = ${pass === 'beam' ? 'beam()' : `shell( ${pass === 'hid'} )`};`} ${pass === 'beam' ? 'shC *= mix( uE, min( uE, 1.1 ), clamp( shC.a / max( .001, max( shC.r, shC.g ) ), 0., 1. ) ) * uFade * diffuseColor.a * ( 1. - .55 * uFlash.a ) * ( 1. + min( vG.x, 0. ) );' : `${pass === 'depth' ? 'if ( uFade < .6 ) discard;' : 'shC.a *= uFade;'} shC.a *= 1. + min( vG.x, 0. ); if ( ${pass === 'depth' ? 'shC.a < .02' : 'shC.a < .004'} ) discard; shC.a *= diffuseColor.a;`}
 if ( ! ( shC.r + shC.g + shC.b + shC.a + shOver < 1e4 ) ) discard; /* 尖角上法线为零会算出坏值，多重采样时留下黑点 */ shC.rgb = mix( shC.rgb, dot( shC.rgb, vec3( .3, .59, .11 ) ) * 1.4 * uTint.rgb, uTint.a ); shC.rgb = mix( shC.rgb, uFlash.rgb * ${pass === 'beam' ? 'shC.rgb' : '1.2'}, uFlash.a ); outgoingLight = shC.rgb; diffuseColor.a = shC.a;\n#include <opaque_fragment>`); if (pass !== 'beam') s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '#include <premultiplied_alpha_fragment>\ngl_FragColor.a *= shOver;');
   };
-  m.customProgramCacheKey = () => 'shell-' + pass + (define ? '-rune' : ''); return m;
+  m.customProgramCacheKey = () => 'shell-' + pass + (define ? u.sigil ? '-sigil' : '-rune' : ''); return m;
 };
 
 /** 随身动作：速度(人物局部，米/秒)、转身角速度、腾空、放招冲击 */
-export interface ShellMove { vx: number; vy: number; vz: number; turn: number; air: number; hit: number }
+export interface ShellMove { ult?: { style: string; t: number; n?: number }; vx: number; vy: number; vz: number; turn: number; air: number; hit: number }
 /** 尾的动作：每帧把各尾的 x 俯仰 y 偏摆 z 滚转 w 大小 写进 out；on=这一组显现了几成。挂在几何的 userData.motion 上，返回一份带状态的。髋部的扭动已经另外抵消，不用管 */
 export type TailMotion = (dt: number, m: ShellMove, out: THREE.Vector4[], on: number) => void;
 const Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), ease = (x: number) => { x = Math.min(1, Math.max(0, x)); return 1 - (1 - x) ** 3; };
@@ -346,7 +369,7 @@ export class ShellInst {
     if (this.ps.length > MAX_PIECE) throw new Error('甲片太多 ' + this.ps.length);
     const R = Array.from({ length: MAX_TAIL }, (_, i) => new THREE.Vector4(...(this.ps.find(p => p.tail === i + 1)?.root ?? [0, 0, 0]) as P3, geo.userData.stiff ?? 0)); this.aura = !!geo.userData.aura; this.motion = geo.userData.motion?.(); this.time = geo.userData.time ?? [.62, .42];
     this.u = { uP: { value: Array.from({ length: MAX_PIECE }, () => new THREE.Vector4(0, 0, 0, 0)) }, uN: env.night, uK: { value: new THREE.Vector4(geo.userData.rim ?? 1, 1, geo.userData.film ?? 1, 0) }, uBeam: { value: beamColor(pal.beam) }, uE: { value: 0 }, uGold: { value: new THREE.Color(pal.gold ?? GOLD) }, uFlash: this.mu.uFlash, uTint: this.mu.uTint, uFade: this.mu.uFade, uG: { value: new THREE.Vector4(1, 1, 1, 0) }, uTR: { value: R }, uTB: { value: R.map(() => new THREE.Vector4(0, 0, 0, 1)) }, uHip: { value: new THREE.Vector4(0, 0, 0, 1) } };
-    if (geo.userData.rune) this.u.uRune = runeUniform(geo.userData.rune);
+    if (geo.userData.rune) { this.u.uRune = runeUniform(geo.userData.rune); this.u.sigil = !!geo.userData.rune.paint; }
     (['halo', 'hid', 'depth', 'front'] as const).forEach((p, i) => { const m = new THREE.SkinnedMesh(geo, mat(this.u, p)); m.bind(this.sk, new THREE.Matrix4()); m.renderOrder = order + i * .01; m.frustumCulled = false; m.name = 'shell-' + p; this.meshes.push(m); this.root.add(m); }); if (worn) { this.beam = beamMesh(this.meshes[3], mat(this.u, 'beam')); this.beam.visible = false; this.root.add(this.beam); }
     this.passes(2); this.root.visible = false;
   }
@@ -384,12 +407,43 @@ export class ShellInst {
     // 每片合到位的那一刻白闪一下，零点二秒落稳；只在人身上(图标、单独陈列不闪)，一开始就在位的也不闪
     if (this.beam) this.ps.forEach((_, i) => { const v = this.u.uP.value[i], k = this.st ? staged[i] > 1.045 ? .5 : Math.min(1, staged[i]) : v.x, w = this.was[i] ?? k; this.was[i] = k; this.fl[i] = k > .82 && w <= .82 ? 1 : Math.max(0, (this.fl[i] ?? 0) - dt / .16); v.z = Math.max(this.pop, this.fl[i]); });
     this.air += ((m.air ? 0 : 1) - this.air) * Math.min(1, dt * 9); this.u.uK.value.y = this.air;
-    if (this.motion) { if (any <= .001) return; this.motion(dt, m, this.u.uTB.value, any); if (this.st) this.ps.forEach((p, i) => { const t = p.tail - 1, r = p.tail >> 1; if (t < 0 || t > 8) return; const b = this.u.uTB.value[t], e = staged[i]; b.z += (t === 0 ? 0 : t % 2 ? 1 : -1) * (1 - e) * r * .29; b.w *= .35 + .65 * e; });
+    if (this.motion) { if (any <= .001) return; this.motion(dt, m, this.u.uTB.value, any); this.charge(dt, m); if (this.st) this.ps.forEach((p, i) => { const t = p.tail - 1, r = p.tail >> 1; if (t < 0 || t > 8) return; const b = this.u.uTB.value[t], e = staged[i]; b.z += (t === 0 ? 0 : t % 2 ? 1 : -1) * (1 - e) * r * .29; b.w *= .35 + .65 * e; });
       // 髋部走跑时左右扭，每帧照原样反转回去(不过弹簧，跟得上步频)；翻滚、俯冲这种大动作就跟着身体走
       const a = 2 * Math.acos(Math.min(1, Math.abs(this.sk.bones[1]?.quaternion.w ?? 1))), k = .95 * (1 - THREE.MathUtils.smoothstep(a, .55, 1)), q = this.sk.bones[1] ? Q1.copy(Q0).slerp(this.sk.bones[1].quaternion, k) : Q0; this.u.uHip.value.set(-q.x, -q.y, -q.z, q.w); return; }
     const t = T.value; this.sp.forEach((s, i) => { // 尾巴：弹簧跟随，跑起来往后拖，转身往外甩
       const side = i % 2 ? 1 : -1, ta = this.pose[i][0] - Math.max(-.2, Math.min(.75, m.vz * .085)) + Math.max(-.5, Math.min(.5, m.vy * .06)) + Math.sin(t * 1.5 + i * 1.7) * .07 - m.hit * .35, tb = this.pose[i][1] - m.turn * .16 - m.vx * .05 + Math.sin(t * 1.15 + i * 2.3) * .09 + side * m.hit * .3; const h = Math.min(dt, .034);
       s.va += ((ta - s.a) * 46 - s.va * 9) * h; s.vb += ((tb - s.b) * 40 - s.vb * 7.5) * h; s.a += s.va * h; s.b += s.vb * h; this.u.uTB.value[i].set(s.a, s.b, 0, this.pose[i][2]);
+    });
+  }
+  private seg = 9; private pulse = 0;
+  gauge(seg: number) {
+    if (seg === this.seg) return;
+    if (seg > this.seg) this.ps.forEach((p, i) => {
+      if (p.tail > this.seg && p.tail <= seg) { this.fl[i] = 1; this.u.uP.value[i].w = 1; }
+    });
+    this.pulse = seg === 9 ? .38 : 0; this.seg = seg;
+  }
+  pins = 0;
+  private charge(dt: number, m: ShellMove) {
+    this.pulse = Math.max(0, this.pulse - dt);
+    const pulse = Math.sin(Math.PI * this.pulse / .38);
+    const t = m.ult?.t ?? 1, spin = m.ult?.style === 'mark', recall = m.ult?.style === 'recall';
+    const cast = t < .62, lost = recall && cast ? Math.max(this.pins, m.ult?.n ?? 0) : this.pins;
+    this.ps.forEach((p, i) => {
+      if (!p.tail) return;
+      const v = this.u.uP.value[i], b = this.u.uTB.value[p.tail - 1];
+      if (p.id.startsWith('seat')) {
+        const slot = Number(p.id.slice(4));
+        if (slot <= 9 - lost) v.x = 0;
+        if (slot > this.seg) v.z = -1;
+        return;
+      }
+      if (p.tail <= 9 && p.tail > 9 - lost || cast && !spin && !recall && t > .075) v.x = 0;
+      if (p.tail > this.seg && p.tail <= 9 && !(cast && spin)) v.z = -1;
+      else if (p.tail > 9 && this.seg < 9 && !cast) v.x = 0;
+      else v.z = Math.max(v.z, pulse);
+      b.w *= 1 + .095 * pulse;
+      if (spin) b.z += 4 * Math.PI * THREE.MathUtils.smoothstep(t, 0, .56);
     });
   }
   /** 往外发多强的光：0 不发 */
