@@ -1,7 +1,7 @@
 // 结算小票：一张热敏纸，逐行蹦数 → 掉的、扣的、加的 → 到手大数字、盖章 → 另外付出去的（第一晚点灯的钱）→ 经验条涨、升级 → 两条金色建议。
 // 第二版 hub/result.js 搬来的，数从 settle 的摘要（snap）来。右边是老街上刚停好的车、人和一车货。全部动画由 update(dt) 推进，点任意处跳过。
 // lines(snap) 是纯函数：把一单拆成要打的行，测试和页面用同一份。
-import { clamp, easeOutCubic, fill, fmt, h, mmss, money } from '../../core/util.js';
+import { clamp, easeOutCubic, fill, fmt, h, makeRng, mmss, money } from '../../core/util.js';
 import { focus } from '../../core/focus.js';
 import { boxOf } from '../../core/screen.js';
 import { watchFit } from '../../core/ui.js';
@@ -12,6 +12,7 @@ import { points } from '../../game/level.js';
 import { LOOT } from '../../data/loot.js';
 import { MINIS } from '../../data/finale.js';
 import { bar as xpBar } from '../../game/level.js';
+import { openStreetPause } from '../../ui/settings.js';
 import { icon } from '../../ui/icons.js';
 import { bar, kick, stampMark, stars } from '../../ui/widgets.js';
 import { goal, next, pageOf, tips } from './model.js';
@@ -50,15 +51,17 @@ const nb = (t) => h('span.nb', t);
  * done(to) 离开：to = {} 回老街 | { page, item } 直接去那一行 | { again:true } 再来一单。paid() 念到“到手”那一下，顶栏现金跟着跳
  */
 export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
-  const { audio } = S, d = S.state.d, s = snap, p = placeOf(s.place), bad = !s.ok && !s.empty && !s.quit, first = live && !!S.home?.first, [title, sub] = headline(s), tweens = [], queue = [], bill = s.bill || [], gift = (s.bonus || []).find((b) => b.id === 'gift');
+  const { audio } = S, d = S.state.d, s = snap, rng = makeRng(d.seed ^ s.no), p = placeOf(s.place), bad = !s.ok && !s.empty && !s.quit, first = live && !!S.home?.first, [title, sub] = headline(s), tweens = [], queue = [], bill = s.bill || [], gift = (s.bonus || []).find((b) => b.id === 'gift');
+  let paused = null;
+  function pause() { if (gone || paused) return; S.update = () => {}; audio.duck(true); paused = openStreetPause(S, () => { paused = null; delete S.update; audio.duck(false); }); }
   let wait = .35, tick = 0, over = false, gone = false, mute = false, raining = 0, grow = null, side = null, off = null;
   const list = h('div.r-lines'), totalN = h('b.num', '$0'), total = h('div.r-total', { hidden: true }, h('span', bad || s.quit ? L('保住', 'Kept') : L('到手', 'Take-home')), totalN), more = h('div.r-more'), foot = h('div.r-foot', { hidden: true }), adv = h('div.r-adv'), body = h('div.r-body', list, total, more), seal = h('div.r-seal'), skipB = h('button.r-skip', { type: 'button', tabindex: -1 }, L('跳过', 'Skip'), icon('arrow'));
   const paper = h('div.r-paper', h('div.r-head', h('div.r-kick', h('span', bad ? L('涉案财物清单', 'Evidence list') : L('赃款清点单', 'The count')), h('i.num', `No.${String(s.no || d.stat.runs).padStart(4, '0')}`)), h('h1', title), seal, h('p', h('b', p?.name || ''), h('span', sub)), s.empty ? null : h('div.r-stars', stars(s.stars), h('span.num', mmss(s.secs || 0)))), body, h('div.r-tail', h('i.r-code'), h('span', bad ? L('签字后移交证物室', 'Sign and hand over to evidence') : L('钱货两清　概不退换', 'All sales final. No refunds'))));
-  const el = h('div.result' + (bad ? '.bad' : ''), { 'aria-label': L('结算小票', 'Receipt'), onclick: (e) => { if (!e.target.closest('.r-foot, .r-adv')) skip(); } }, h('div.r-panel', paper, h('div.r-wait', skipB), foot)); S.el.append(el); watchFit(body); place();
+  const el = h('div.result' + (bad ? '.bad' : ''), { 'aria-label': L('结算小票', 'Receipt'), onclick: (e) => { if (!e.target.closest('.r-foot, .r-adv, .r-pause')) skip(); } }, h('div.r-panel', paper, h('div.r-wait', skipB), foot)); if (live) el.append(h('button.tb-gear.r-pause', { type: 'button', 'aria-label': L('暂停', 'Pause'), onclick: pause }, icon('pause'))); S.el.append(el); watchFit(body); place();
 
   function place() { const now = matchMedia(SIDE).matches; if (now === side) return; side = now; el.classList.toggle('side', side); if (side) { paper.after(total); more.after(adv); } else { more.before(total); foot.prepend(adv); } }
   const sfx = (n, vol = 1) => { if (!mute) audio.play(n, { vol }); }, scroll = () => { body.scrollTop = body.scrollHeight; }, at = (delay, fn) => queue.push({ delay, fn }), tween = (node, from, to, dur, end) => tweens.push({ node, from, to, dur, t: 0, end });
-  const put = (v) => (v < 0 ? '−' : '') + money(Math.abs(v)), rain = (n) => { if (!mute && S.fx) { const v = S.town.van.root.position; S.fx.emit('cash', { x: v.x + (Math.random() - .5) * 2.6, y: 4.6, z: v.z + (Math.random() - .5) * 2.6 }, n, { speed: 1, up: .2, size: .5 }); } };
+  const put = (v) => (v < 0 ? '−' : '') + money(Math.abs(v)), rain = (n) => { if (!mute && S.fx) { const v = S.town.van.root.position; S.fx.emit('cash', { x: v.x + (rng() - .5) * 2.6, y: 4.6, z: v.z + (rng() - .5) * 2.6 }, n, { speed: 1, up: .2, size: .5 }); } };
   function row(r, top) { const v = h('b.num', r.k === 'note' ? L('没成', 'Missed') : '$0'), em = r.k === 'star' ? h('em', s.firstJack ? L('首次到手，收进柜子', 'First time! Goes in the cabinet') : L('镇店货', 'The Showpiece')) : top ? h('em', L('最值钱', 'Top item')) : null; list.append(h('div.r-line' + ({ star: '.star', plus: '.plus', lost: '.minus', note: '.miss' }[r.k] || (top ? '.best' : '')), icon(ICON[r.ic] || r.ic), h('span.r-name', h('span', r.t), em), h('i.num', r.n > 0 ? `×${fmt(r.n)}` : ''), v)); if (r.v) tween(v, 0, r.v, .36); if (r.v > 0) rain(r.k === 'star' ? 6 : 2); if (r.k === 'star') sfx('achieve', .5); if (r.k === 'plus') sfx('stepdone', .6); if (r.k === 'lost') sfx('gold', .6); scroll(); }
   const stamp = () => { if (seal.firstChild) return; seal.append(stampMark(s.empty ? L('空车', 'EMPTY') : s.ok && !s.todo ? L('已入账', 'PAID') : s.quit || s.ok ? L('收工', 'DONE') : L('罚没', 'SEIZED'), '.in')); if (!mute) kick(paper, 'thud'); };
   /** 经验条涨，满了就升级 */
@@ -90,15 +93,15 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
   function flush() { for (const w of tweens.splice(0)) { w.node.textContent = put(w.to); w.end?.(); } grow?.(1e3); raining = 0; haul?.update(9); }
   function skip() { if (over) return; mute = true; let n = 0; while (queue.length && n++ < 60) { flush(); queue.shift().fn(); } flush(); mute = false; sfx('total', .8); }
   if (!live || S.runner?.still) skip();
-  off = focus.scope(el, { start: () => el.querySelector('[data-focus=back]') || skipB, back: () => (over ? leave({}) : skip()) });
+  off = focus.scope(el, { start: () => el.querySelector('[data-focus=back]') || skipB, keys: live ? { MENU: pause, ESC: pause } : null, back: () => (over ? leave({}) : skip()) });
   return {
     el, lines: R, get over() { return over; }, skip, leave, size: place,
     freeRect(W, H) { place(); const o = boxOf(S.el), b = boxOf(el.querySelector('.r-panel')), x = b.right - o.left; return b.width < W * .9 ? { x, y: 0, w: Math.max(80, W - x), h: H } : { x: 0, y: 0, w: W, h: Math.max(80, b.top - o.top) }; },
     update(dt) {
       haul?.update(dt);
       let busy = false; for (const w of [...tweens]) { w.t += dt; const k = clamp(w.t / w.dur, 0, 1); w.node.textContent = put(w.from + (w.to - w.from) * easeOutCubic(k)); busy = true; if (k >= 1) { tweens.splice(tweens.indexOf(w), 1); w.end?.(); } }
-      tick -= dt; if (busy && tick <= 0) { tick = .055; audio.play('count', { vol: .4, rate: .95 + Math.random() * .15 }); } if (raining && Math.random() < dt * 14 * raining) rain(1); grow?.(dt); if (!queue.length) return; wait -= dt; if (wait <= 0) { queue.shift().fn(); wait = queue[0]?.delay ?? 0; }
+      tick -= dt; if (busy && tick <= 0) { tick = .055; audio.play('count', { vol: .4, rate: .95 + rng() * .15 }); } if (raining && rng() < dt * 14 * raining) rain(1); grow?.(dt); if (!queue.length) return; wait -= dt; if (wait <= 0) { queue.shift().fn(); wait = queue[0]?.delay ?? 0; }
     },
-    dispose() { off?.(); haul?.dispose(); el.remove(); },
+    dispose() { paused?.(); off?.(); haul?.dispose(); el.remove(); },
   };
 }

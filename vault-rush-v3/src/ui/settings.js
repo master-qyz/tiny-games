@@ -138,6 +138,14 @@ function cost(ctx) {
   const k = (run?.stats.keep ?? stats(d).keep ?? LOSS.keep) * (run && !run.chainN ? LOSS.quit ** (d.night?.quits || 0) : 1), p = Math.round(k * 100) + '%', zh = k === .6 ? L('六成', p) : p;
   return L(`算失手：车上的货只留${zh}，下次还是同一副牌。`, `Counts as a bust. You keep ${p} of what's in the van, and the cards stay the same.`);
 }
+/** 回街时暂停：演出和签收单可以跳到结尾，普通小票只能继续和进设置 */
+export function openStreetPause(S, resume, end) {
+  let all = false;
+  const buttons = [{ text: end ? L('接着演', 'Keep Going') : L('继续', 'Resume'), focus: true }, { text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } }];
+  if (end) buttons.push({ text: L('跳到最后', 'Skip to the End'), kind: 'ghost', act: () => { all = true; } });
+  const close = S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'pause', body: h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons, keys: { MENU: () => close() }, onclose: () => { resume(); if (all) end(); } }); return close;
+}
+
 /** 暂停页。返回关闭函数；Esc、Menu 由主循环处理，这里不重复监听。B = 继续。不出现任何倒计时 */
 export function openPause(ctx, { onresume, onquit }) {
   const { ui, audio, input, game } = ctx, scene = game.name === 'escape' ? 'escape' : 'heist', box = h('div'); audio.play('open');

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { toySkin } from '../../art/materials.js';
 import { NB, vanish } from './bones.js';
-import { dataOf, geoOf } from './looks.js';
+import { dataOf, takeGeo, freeGeo } from './looks.js';
 
 /** 假骨架：矩阵由 bones.js 直接写，这里只管传给显卡 */
 class Rig {
@@ -42,11 +42,17 @@ export class Crowd {
     if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.far.geometry = g; this.far.visible = ni > 0; this.keys = [...list]; this.tris = ni / 3; for (let i = list.length; i < this.max; i++) this.hide(i);
   }
   /** 第 slot 个名额给第 who 个人（-1 = 空着） */
-  take(slot, who, key) { const n = this.near[slot]; n.who = who; if (who < 0) { n.m.visible = false; return; } if (n.key !== key) { n.m.geometry = geoOf(key, 1); n.key = key; } n.m.visible = true; }
+  take(slot, who, key) {
+    const n = this.near[slot]; n.who = who; n.m.visible = who >= 0;
+    if (who < 0 || n.key !== key) { const old = n.m.geometry; n.m.geometry = who < 0 ? EMPTY : takeGeo(key); n.key = who < 0 ? '' : key; freeGeo(old); }
+  }
   /** 近身的那个人站在哪：给视锥裁剪用 */
   sphere(slot, x, y, z) { this.near[slot].m.boundingSphere.center.set(x, y + .85, z); }
-  dispose() { if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.rig.dispose(); for (const n of this.near) n.rig.dispose(); this.group.removeFromParent(); }
+  dispose() { if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.rig.dispose(); this.near.forEach((n, i) => { this.take(i, -1); n.rig.dispose(); }); this.group.removeFromParent(); }
 }
 
 /** 单独一个人（银行里开门的店主、进场送行的）：{ root, animate(dt, st) }，由 folk.js 的 make() 包一层动作 */
-export class Solo { constructor(key) { this.rig = new Rig(1); this.mesh = skinned(geoOf(key, 1), this.rig, key); this.mesh.onBeforeShadow = shadeOn; this.mesh.onAfterShadow = shadeOff; this.root = new THREE.Group(); this.root.add(this.mesh); } dispose() { this.rig.dispose(); this.root.removeFromParent(); } }
+export class Solo {
+  constructor(key) { this.rig = new Rig(1); this.mesh = skinned(takeGeo(key), this.rig, key); this.mesh.onBeforeShadow = shadeOn; this.mesh.onAfterShadow = shadeOff; this.root = new THREE.Group(); this.root.add(this.mesh); }
+  dispose() { this.root.removeFromParent(); freeGeo(this.mesh.geometry); this.mesh.geometry = EMPTY; this.rig.dispose(); }
+}

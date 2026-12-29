@@ -155,6 +155,8 @@
   .hh-slot.tl { left: calc(11px + var(--sl)); top: calc(102px + var(--st)); max-width: 40vw; } .hh-slot.tr { right: calc(11px + var(--sr)); top: calc(128px + var(--st)); max-width: 40vw; } .hh-slot.mid { bottom: calc(92px + var(--sb)); width: 92vw; } .hh.tch .hh-slot.mid { bottom: calc(254px + var(--sb)); }
   .hh-right { right: calc(11px + var(--sr)); top: calc(8px + var(--st)); width: 124px; } .hh-total { font-size: 34px; }
   .hh-job { left: calc(11px + var(--sl)); top: calc(116px + var(--st)); font-size: var(--fs-1); max-width: calc(100vw - 148px); } .road { height: 18px; margin-top: 4px; --cw: 30px; --bw: 19px; } .hh-radio { top: max(100% + 50px, 144px); } .hh-greed { margin-left: 0; left: auto; right: calc(68px + var(--sr)); top: calc(82px + var(--st)); width: 56px; height: 56px; } .hh-greed b { font-size: 25px; }
+  /* 委托和灯会各占一行时，对讲机让到第二行下面 */
+  .hh:has(.hh-slot.tl > .jb:not([hidden]) ~ .jb:not([hidden])) .hh-radio { top: max(100% + 50px, 170px); }
   .hh-stat { width: 280px; padding: 5px 11px 8px 9px; } .hh-hold, .hh-load { gap: 7px; } .hh-hold b { font-size: 19px; min-width: 38px; } .hh-hold em { font-size: 19px; min-width: 44px; } .hh-load b { min-width: 48px; }
   .hh-tut, .hh-card { top: auto; bottom: calc(96px + var(--sb)); left: 10px; right: 10px; width: auto; } .hh-tut .tx, .hh-card .tx { padding: 6px 11px 8px 11px; } .hh-tut .tx b, .hh-card .tx b { font-size: 16px; } .hh-tut .tx > span, .hh-card .tx > span { font-size: var(--fs-1); line-height: 1.34; } .hh-tut .dots { margin-top: 5px; } .hh-card .tx small { display: inline; margin-right: 6px; } .hh-card .tx b { display: inline; } .hh-card .no { width: 54px; } .hh-card .no .ic { width: 32px; height: 32px; }
   .hh:has(.hh-card:not([hidden])) .hh-tut { visibility: hidden; }

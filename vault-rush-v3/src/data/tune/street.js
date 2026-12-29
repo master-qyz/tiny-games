@@ -6,6 +6,9 @@ export const STREET = {
   talkSec: 2.6,      // 气泡停留秒
   near: 8,           // 近处完整模型最多几个
   nearLow: 4,        // 低画质
+  keepNear: 24,      // 街坊细模型最多留几份，正在用的不能挤走
+  keepRaw: 160,      // 拼大网格用的顶点数据，没上显卡
+  keepParts: 24,     // 低画质拆街后留几件最近用过的摆件、布景和车零件
   goReady: 1.2,      // 回街后几秒“今晚”能按
   unveilSec: 3.5,    // 一场揭幕几秒
   unveilSolo: 2,     // 一次回来最多单独演几场，多的合成一个大景
@@ -45,6 +48,8 @@ export const OPEN = {
 /** 回家那三分钟（show/homecoming.js）：前进、倒车多快这些在 story.js 的 HOME */
 export const BACK = {
   dark: 2.4,         // 黑屏那句字最少停几秒
+  entry: { look: [31, 1.9, 11], w: 20, tall: { fov: 46, look: [31.3, 1.9, 11.2], w: 12.2, h: 12 } }, // 开场往拖板那头移，车和猫一起入镜
+  liftTall: { yaw: 1.18, fov: 46, look: [2.5, 3.6, 3.4], w: 11.2, h: 13 }, // 绞猫时绕到牌坊右边，留出从拖板到猫座这一段
   arrive: 4.2,       // 车灯从街口照进来几秒
   hold: 1,           // 按住动作键几秒跳过这一段
   auto: .5,          // 绞盘没人摇，几秒后街坊自己摇：快慢是你的几成

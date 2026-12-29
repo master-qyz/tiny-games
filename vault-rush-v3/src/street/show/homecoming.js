@@ -5,7 +5,8 @@
 // 车和吊臂 home/tow.js，街坊 home/crowd.js，盖在画面上的字 home/ui.js，庙会 festival.js，照片 photo.js。
 import * as THREE from 'three';
 import { focus } from '../../core/focus.js';
-import { clamp, damp, h, lerp } from '../../core/util.js';
+import { openStreetPause } from '../../ui/settings.js';
+import { clamp, damp, lerp } from '../../core/util.js';
 import { L } from '../../i18n.js';
 import { BACK, FAIR } from '../../data/tune/street.js';
 import { HOME } from '../../data/tune/story.js';
@@ -28,7 +29,7 @@ const [CX, CZ] = FIXED.cat.at, copy = (d) => JSON.parse(JSON.stringify(d)), hyp 
 const SAID = { back: ['倒，倒，倒……', 'Back... back... keep coming...'], here: ['真的回来了！', "You're really back!"], rest: ['你坐了这么久，该歇歇了。', "You've sat there long enough. Come on down."], wave: ['它招手了！', 'It waved!'], look: ['看这儿！一，二……', 'Look over here! One, two...'] };
 /** 一路上镜头照走了几成插着走。竖屏窄，另外往后让一点：车和猫都要在画面里 */
 const WAY = [
-  [0, { yaw: .8, pitch: .13, fov: 34, look: [27, 1.9, 11], w: 17, h: 8, tall: { fov: 46, look: [31, 1.9, 11.2], w: 10.6, h: 12 } }],
+  [0, { yaw: .8, pitch: .13, fov: 34, h: 8, ...BACK.entry }],
   [.16, { yaw: .56, pitch: .19, fov: 32, look: [20, 2.5, 8.6], w: 27, h: 12.5, tall: { fov: 46, look: [23.4, 2.5, 9], w: 13.4, h: 17 } }],
   [.42, { yaw: .42, pitch: .21, fov: 32, look: [10.8, 2.6, 7.4], w: 28, h: 13.5, tall: { fov: 46, look: [14.4, 2.6, 8], w: 14, h: 18 } }],
   [.68, { yaw: .46, pitch: .22, fov: 32, look: [1.6, 2.5, 7], w: 28, h: 14, tall: { fov: 46, look: [4.8, 2.5, 7.4], w: 14.4, h: 18 } }],
@@ -36,14 +37,14 @@ const WAY = [
   [1, { yaw: .66, pitch: .2, fov: 32, look: [2.2, 2.6, 3.4], w: 15, h: 10, tall: { fov: 46, w: 9, h: 13 } }],
 ];
 /** 绞盘、落座、第一招、大厦 */
-const LIFT = { yaw: .62, pitch: .17, fov: 32, look: [1.9, 3.8, 2], w: 13.5, h: 10.6, tall: { fov: 46, look: [1.2, 3.6, 2.4], w: 10.4, h: 13 } }, SEAT = { yaw: .46, pitch: .1, fov: 30, look: [CX, 3.4, CZ], w: 8.4, h: 7.6, tall: { fov: 42, w: 6, h: 9.5 } }, FACE = { yaw: .5, pitch: .05, fov: 28, look: [CX, 3.5, CZ], w: 6.2, h: 5.2, tall: { fov: 38, w: 4.8, h: 7 } }, WIDE = { yaw: .5, pitch: .25, fov: 32, look: [3.4, 3.2, .8], w: 33, h: 17, tall: { fov: 46, w: 16, h: 22 } }, TOWER = { ...SHOTS.tower, pitch: .165 }; // 大厦：镜头抬高一点，别让茶馆屋脊顶着招牌
+const LIFT = { yaw: .62, pitch: .17, fov: 32, look: [1.9, 3.8, 2], w: 13.5, h: 10.6, tall: BACK.liftTall }, SEAT = { yaw: .46, pitch: .1, fov: 30, look: [CX, 3.4, CZ], w: 8.4, h: 7.6, tall: { fov: 42, w: 6, h: 9.5 } }, FACE = { yaw: .5, pitch: .05, fov: 28, look: [CX, 3.5, CZ], w: 6.2, h: 5.2, tall: { fov: 38, w: 4.8, h: 7 } }, WIDE = { yaw: .5, pitch: .25, fov: 32, look: [3.4, 3.2, .8], w: 33, h: 17, tall: { fov: 46, w: 16, h: 22 } }, TOWER = { ...SHOTS.tower, pitch: .165 }; // 大厦：镜头抬高一点，别让茶馆屋脊顶着招牌
 
 /** 还没修的店门口挂的一盏纸灯笼（初稿）：原点在挂点 */
 export const lampGeo = () => { const k = new Kit({ ao: .1 }); k.add(cyl(.012, .012, .3, 5, 0), '#4a3a30', 'matte', { y: -.14, ao: 0 }); k.add(sphere(.2, 12, 9), '#ff9a3c', 'lit', { y: -.48, sy: .9, ao: 0 }); for (const y of [-.29, -.67]) k.add(cyl(.1, .1, .04, 10, 0), '#8c2a18', 'satin', { y, ao: 0 }); return k.geometry(); };
 
 class Home {
   constructor(S) {
-    this.S = S; this.ui = new HomeUi(S, { pause: () => this.pause() }); this.down = false; this.hold = 0; this.armed = false; this.idle = 0; this.v = 0; this.cam = {}; this.lit = new Set(); this.extra = []; this.offs = []; this.seen = !document.hidden; const hide = () => document.hidden && this.pause(); document.addEventListener?.('visibilitychange', hide); this.offs.push(() => document.removeEventListener?.('visibilitychange', hide)); S.offs?.push(() => this.close());
+    this.S = S; this.ui = new HomeUi(S, { pause: () => this.pause(), skip: () => S.runner.skip() }); this.down = false; this.hold = 0; this.armed = false; this.idle = 0; this.v = 0; this.cam = {}; this.lit = new Set(); this.extra = []; this.offs = []; this.seen = !document.hidden; const hide = () => document.hidden && this.pause(); document.addEventListener?.('visibilitychange', hide); this.offs.push(() => document.removeEventListener?.('visibilitychange', hide)); S.offs?.push(() => this.close());
   }
   /** 一段。skip 几秒以后能按住跳过（null 不能）；frame、settle、input 同放映员的；没搭起来就直接过 */
   seg(id, secs, run, { skip = 0, frame: f = null, settle = null, input = null } = {}) {
@@ -62,12 +63,12 @@ class Home {
     if (this.S.input?.btn?.('pause')?.pressed) { this.pause(); return; } const on = skip !== null && x.t >= skip, key = !!this.act?.down && !(this.now === 'drive' && this.down), held = key || (this.down && this.now !== 'drive'); if (!held) this.armed = true;
     if (!on) { this.ui.skip(null); return; } this.hold = held && this.armed ? this.hold + dt : 0; this.ui.skip(clamp(this.hold / BACK.hold, 0, 1)); if (this.hold >= BACK.hold) { this.hold = 0; this.armed = false; this.S.runner.skip(); }
   }
-  /** 触屏按钮：不写 action 就是“跳过”；move 这一段用不用摇杆，不用就藏起来，别挡着画面 */
-  pads(action, move = false) { const I = this.S.input; I?.setLayout?.('heist', { action: action || [L('跳过', 'Skip'), 'play'], throw: null, tool: null }); I?.el?.classList.toggle('still', !move); I?.el?.classList.add('stroll'); if (move) this.S.el.dataset.move = '1'; else delete this.S.el.dataset.move; }
+  /** 跳过用右上角的按钮。动作键留给绞盘和礼花，开车和逛庙会才用摇杆 */
+  pads(action, move = false) { const I = this.S.input; I?.setLayout?.('heist', { action: action || null, throw: null, tool: null }); I?.el?.classList.toggle('still', !move); I?.el?.classList.add('stroll'); if (move) this.S.el.dataset.move = '1'; else delete this.S.el.dataset.move; }
   /** 暂停：整条街停住，声音压下去 */
   pause() {
-    const { S } = this; if (this.held || this.over || !S.ui?.modal) return; this.held = true; let all = false; S.update = () => {}; S.audio?.duck?.(true); S._unlock?.();
-    S.ui.modal({ title: L('先别动', 'Hold It'), cls: 'pause', body: h('p', L('都停在这儿了，不着急。', "Everything's stopped. Take your time.")), buttons: [{ text: L('接着演', 'Keep Going'), focus: true }, { text: L('设置', 'Settings'), kind: 'ghost', act: () => { S.settings(); return false; } }, { text: L('跳到最后', 'Skip to the End'), kind: 'ghost', act: () => { all = true; } }], onclose: () => { this.resume(); if (all) S.runner.skipAll(); } });
+    const { S } = this; if (this.held || this.over || !S.ui?.modal) return; this.held = true; S.update = () => {}; S.audio?.duck?.(true); S._unlock?.();
+    openStreetPause(S, () => this.resume(), () => S.runner.skipAll());
   }
   resume() { if (!this.held) return; this.held = false; delete this.S.update; this.S.audio?.duck?.(false); if (this.S.mode === 'home' && !this.signed) this.lock(); }
 

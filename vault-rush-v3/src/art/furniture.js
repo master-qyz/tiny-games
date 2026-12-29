@@ -157,8 +157,9 @@ export const rope = (o = {}) => {
   g.add(ropeBand(), piece('ropeline', (k, L) => k.add(tube([[-0.82, W.y, 0], [-0.44, W.y - W.sag * 0.75, 0], [0, W.y - W.sag, 0], [0.44, W.y - W.sag * 0.75, 0], [0.82, W.y, 0]], W.r, [6, 10, 18][L], [5, 6, 8][L]), '#ff3a1c', 'velvet'))); return g;
 };
 /** 填单台 0.8×0.8：八边桌面、斜写字板、单据格、台灯 */
-export const stand = (o = {}) => { const S = styleOf(o); return piece('stand' + S.key, (k, L) => {
+export const stand = (o = {}) => { const S = styleOf(o); return piece((o.nook ? 'nightstand' : 'stand') + S.key, (k, L) => {
   k.add(cyl(0.3, 0.26, 0.07, 8, 0.012), ...S.kick, { y: 0.035 }); k.add(cyl(0.13, 0.11, 0.8, 8, 0), ...S.body, { y: 0.45 }); k.add(cyl(0.15, 0.15, 0.03, 8, 0), ...S.line, { y: 0.2 }); k.add(cyl(0.2, 0.36, 0.1, 8, 0), ...S.wood2, { y: 0.87, ry: PI / 8 }); k.add(cyl(0.4, 0.4, 0.05, 8, 0.012), ...S.top, { y: 0.945, ry: PI / 8 }); k.add(ring(0.405, 0.385, 0.03, 8, 0), ...S.line, { y: 0.93, ry: PI / 8 });
+  if (o.nook) return; // 豪宅床头留给八音盒，填单的立牌和纸笔会穿过盒盖
   for (let i = 0; i < 4; i++) k.at({ ry: (i * PI) / 2 }, () => { k.add(taper(0.3, 0.035, 0.2, 0.3, 0.2, 0.006), ...S.panel, { y: 0.99, z: 0.25, rx: 0.16 }); paper(k, L, { x: -0.03, y: 1.0085, z: 0.25, rx: 0.16, ry: 0.1 }, 'slip', 0.14); if (L) k.add(cyl(0.006, 0.007, 0.12, 5, 0), INK, 'gloss', { x: 0.1, y: 1.02, z: 0.25, rx: PI / 2 + 0.16, rz: 0.2 }); });
   k.add(box(0.17, 0.12, 0.17, 0.01), ...S.wood, { y: 1.03 }); k.add(cyl(0.016, 0.016, 0.26, 8, 0), ...S.line, { y: 1.18 }); k.add(box(0.36, 0.15, 0.035, 0.01), ...S.line, { y: 1.32 }); for (const s of [1, -1]) k.pic('form', 0.33, 0.12, { y: 1.32, z: 0.019 * s, ry: s > 0 ? 0 : PI });
 }, o); };

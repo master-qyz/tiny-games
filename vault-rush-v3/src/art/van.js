@@ -166,7 +166,7 @@ function buildVan({ level = 0, split = false } = {}) {
     bed.position.set(0, Q.top + rack + up, -0.4); belt = mesh(straps(pts, rack + up, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
   }
   van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
-  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.root.traverse((o) => o.skeleton?.dispose()); mate = null; } if (kind) { mate = createCharacter({ kind }); mate.root.position.set(-0.42, 0.72, 1.16); mate.animate(0.1, { sit: true }); mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root); } return van; };
+  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; } if (kind) { mate = createCharacter({ kind }); mate.root.position.set(-0.42, 0.72, 1.16); mate.animate(0.1, { sit: true }); mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root); } return van; };
   function tagOn() {
     if (tag) { tag.removeFromParent(); tag.geometry.dispose(); tag = null; } if (!said) return;
     const x = Q.as >= 2 ? 1.16 : 1.02, z = 0.06; tag = mesh(mergeDecals([1, -1].map((s) => flatDecal(s * x, 0.86, z, s * Math.PI / 2, ...TAG, [0, 0, 1, 1]))), tagMat, false); shell.add(tag);
@@ -182,7 +182,7 @@ function buildVan({ level = 0, split = false } = {}) {
   van.setLights = (o) => { Object.assign(lamp, o); return van; };
   van.setLevel(level);
   // —— 动画
-  const a = { t: 0, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0, y: 0, yv: 0, boost: 0, steer: 0, brake: 0 };
+  const bump = makeRng(root.id), a = { t: 0, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0, y: 0, yv: 0, boost: 0, steer: 0, brake: 0 };
   van.animate = (dt, { speed = 0, steer = 0, boost = false, brake = false, damage = 0 } = {}) => {
     dt = Math.min(dt, 0.1); a.t += dt;
     const acc = clamp((speed - a.sp) / Math.max(dt, 1e-3), -30, 30); a.sp = speed;
@@ -192,7 +192,7 @@ function buildVan({ level = 0, split = false } = {}) {
     mate?.animate(dt, { sit: true, look: Math.sin(a.t * 0.7) * 0.35 });
     // 弹簧悬挂
     const run = clamp(Math.abs(speed) / 20, 0, 1), tp = clamp(-acc * 0.0045, -0.07, 0.08) - (boost ? 0.03 : 0), tr = a.steer * clamp(speed / 22, -1, 1) * 0.075, ty = -0.1 * load;
-    a.pv += ((tp - a.pitch) * 130 - a.pv * 11) * dt; a.pitch += a.pv * dt; a.rv += ((tr - a.roll) * 120 - a.rv * 10) * dt; a.roll += a.rv * dt; a.yv += ((ty - a.y) * 150 - a.yv * 10 + (Math.random() - 0.5) * 26 * run) * dt; a.y += a.yv * dt;
+    a.pv += ((tp - a.pitch) * 130 - a.pv * 11) * dt; a.pitch += a.pv * dt; a.rv += ((tr - a.roll) * 120 - a.rv * 10) * dt; a.roll += a.rv * dt; a.yv += ((ty - a.y) * 150 - a.yv * 10 + (bump() - 0.5) * 26 * run) * dt; a.y += a.yv * dt;
     body.position.y = a.y + Q.lift + (van.hop || 0); body.rotation.x = a.pitch; body.rotation.z = a.roll + (damage > 0.5 ? (damage - 0.5) * 0.05 : 0);
     if (Math.abs(speed) < 0.1 && !boost) body.position.y += Math.sin(a.t * 38) * 0.0022; // 怠速抖动
     // 灯：刹车快亮慢灭；大灯在重伤后一闪一闪

@@ -39,7 +39,7 @@ const firstTrip = (d) => d.stat.runs === 1 && pieces(d) === 1;
  * 一样一样来，都做完了自己回到主目标——每次回来都有东西可买，也知道什么时候该停手攒钱
  */
 export function todo(d) {
-  const g = plan(d), p = points(d); if (g.id === 'first' || g.id === 'gear') return g; const a = p ? advise(d, 'tal')[0] : null, two = !d.seen['guide:two'] && firstTrip(d) && pickGear(d, g);
+  const g = plan(d), p = points(d); if (g.id === 'first' || g.id === 'gear' || g.id === 'lamps') return g; const a = p ? advise(d, 'tal')[0] : null, two = !d.seen['guide:two'] && firstTrip(d) && pickGear(d, g);
   if (a?.ok && !two) return { id: 'skill', text: L(`升级了，有 ${p} 点技能点可以用`, `You leveled up. ${plural(p, 'skill point')} to spend`), have: 0, need: 1, unit: 'n', go: { page: 'skill', key: a.key }, reward: a.gain, extra: true };
   const save = spare(d, g)[1], q = pickGear(d, g), site = saveFor(d, g); if (!q || (!two && site && g.go.page !== 'job' && canBuy(d, site).ok)) return g; const n = next(d, q.key), id = q.key.slice(5);
   return { id: 'up:' + id, lv: n.lv, text: save ? (n.lv ? L(`先升一级${n.name}，不耽误修店`, `Upgrade ${n.name} first. Shop stays on time`) : L(`先买${n.name}，不耽误修店`, `Get ${n.name} first. Shop stays on time`)) : n.lv ? L(`钱还够，${n.name}再升一级`, `You can still afford ${n.name}, one level up`) : L(`钱还够，再买${n.name}`, `You can still afford ${n.name}`), have: 0, need: 1, unit: 'n', go: { page: where(q.key), key: q.key }, reward: q.gain, extra: true };

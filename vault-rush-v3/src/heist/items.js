@@ -30,16 +30,17 @@ export class Items {
     this.fly = []; this.loose = []; this._id = 1;
     this.pool('cash'); this.pool('gold'); // 不变色 / 会变色两种着色器都赶在转场黑幕里编好
   }
-  pool(type) {
-    if (this.pools[type]) return this.pools[type]; const t = lootMesh(type, { skin: this.S.run.skin }); t.traverse((o) => { if (o.material === toyMat) o.material = lootMat; });
-    return (this.pools[type] = new InstPool(t, CAP[type], this.root, { order: FRONT, cull: true, tint: type === 'gold' }));
+  // 盒里露着的小件单独用一池，最多用中档模型，不再投一次影子；同种散货照旧
+  pool(type, lite = false) {
+    const key = lite ? 'nk_' + type : type; if (this.pools[key]) return this.pools[key]; const t = lootMesh(type, { skin: this.S.run.skin, lite }); t.traverse((o) => { if (o.material === toyMat) o.material = lootMat; });
+    return (this.pools[key] = new InstPool(t, CAP[type], this.root, { cast: !lite, order: FRONT, cull: true, tint: type === 'gold' }));
   }
   /** 值钱的小件自己发亮：1 = 平常，1.8 = 停电时那么亮。离场恢复 */
   rim(k = 1) { for (const [m, base] of GLOW) m.emissiveIntensity = base + (k - 1) * 0.42; }
 
   // ---------- 句柄：统一实例 / 网格 ----------
   make(type, opt = {}) {
-    if (CAP[type]) return { type, pool: this.pool(type), i: this.pool(type).alloc() };
+    if (CAP[type]) { const pool = this.pool(type, opt.lite); return { type, pool, i: pool.alloc() }; }
     const mesh = opt.look?.() || lootMesh(type, { skin: this.S.run.skin, seed: opt.seed ?? 0 }); // look：插件自己的样子
     this.root.add(mesh);
     return { type, mesh };

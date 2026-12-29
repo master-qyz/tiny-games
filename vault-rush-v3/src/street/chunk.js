@@ -11,8 +11,9 @@ import { makeRng } from '../core/util.js';
 const pool = new Map(), MATS = ['city', 'sign', 'toy', 'inst']; let signTex = null;
 /** 一块用的四种材质：city 墙和小件、sign 招牌图集、toy 会动的零件、inst 一批一批的零件。lamp(k) 设自发光倍率 */
 export function matsOf(id) {
-  let m = pool.get(id); if (m) return m; const one = (src) => { const c = src.clone(); c.userData.shared = true; return c; };
-  m = { city: one(cityMat()), sign: one(new ToyMaterial({ map: signTex, alphaTest: .4 })), toy: one(toyMat), inst: one(toyInst), lamp(k) { for (const n of MATS) this[n].glow.value = k; } }; pool.set(id, m); return m;
+  let m = pool.get(id); if (m) return m; const share = (m) => { m.userData.shared = true; return m; };
+  // 招牌本来就是新材质。再克隆一次，留在环境反射名单里的原件就会一直抓住旧图集。
+  m = { city: share(cityMat().clone()), sign: share(new ToyMaterial({ map: signTex, alphaTest: .4 })), toy: share(toyMat.clone()), inst: share(toyInst.clone()), lamp(k) { for (const n of MATS) this[n].glow.value = k; } }; pool.set(id, m); return m;
 }
 /** 图集换了一张、画质档变了以后，把克隆出去的材质对齐 */
 export function syncMats(tex = signTex) { signTex = tex; for (const m of pool.values()) { if (m.city.map !== cityMat().map) m.city.map = cityMat().map; m.sign.map = signTex; } }

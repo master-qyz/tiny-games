@@ -134,3 +134,63 @@ test('假金猫那段还没演：街上先倒回没有它的样子，演完（ad
   const { advance } = await from('show/unveil.js'), d = fresh(1); d.stat.runs = 40; d.story.ch = 5; for (const b of ['coin', 'bell', 'eye', 'plaque']) d.story.got[b] = 9; d.story.seen.fakecat = 1; d.street.show = [{ k: 'fake' }]; const was = JSON.stringify(d), live = rewind(d);
   assert.equal(planOf(d).cat.fake, true); assert.equal(planOf(live).cat.fake, false); assert.equal(planOf(advance(live, { k: 'fake' }, d)).cat.fake, true); assert.equal(JSON.stringify(d), was); d.street.show = []; assert.equal(planOf(rewind(d)).cat.fake, true, '看过以后一直在');
 });
+
+test('换装只清主角，街上的人和照片都用完才释放旧几何', async () => {
+  const { geoOf, dressPlayer, dropNear } = await from('people/looks.js'), { Crowd, Solo } = await from('people/doll.js');
+  dropNear(); dressPlayer({ backpack: 1 }); const crowd = new Crowd({ near: 1 }), shot = new Solo('player'), old = shot.mesh.geometry, other = geoOf('wang'), held = geoOf('player#broom');
+  let gone = 0, spare = 0; old.addEventListener('dispose', () => gone++); held.addEventListener('dispose', () => spare++);
+  crowd.take(0, 0, 'player'); assert.equal(crowd.near[0].m.geometry, old);
+  assert.equal(dressPlayer({ backpack: 1 }), false); assert.equal(geoOf('player'), old);
+  assert.equal(dressPlayer({ backpack: 1, tires: 3 }), false, '换轮胎不该重新做一只猫'); assert.equal(geoOf('player'), old);
+  dressPlayer({ backpack: 4 }); assert.equal(geoOf('wang'), other); assert.notEqual(geoOf('player'), old); assert.equal(spare, 1); assert.equal(gone, 0);
+  shot.dispose(); assert.equal(gone, 0); crowd.take(0, -1); assert.equal(gone, 1);
+  crowd.take(0, 0, 'player'); assert.equal(crowd.near[0].m.geometry, geoOf('player')); crowd.dispose(); dropNear(); assert.equal(gone, 1);
+});
+
+test('细模型缓存满了，正在拍照的街坊还能接着用原来那份', async () => {
+  const { geoOf, dropNear } = await from('people/looks.js'), { Solo } = await from('people/doll.js');
+  dropNear(); const shot = new Solo('wang'), g = shot.mesh.geometry, idle = geoOf('chen'); let gone = 0, freed = 0;
+  g.addEventListener('dispose', () => gone++); idle.addEventListener('dispose', () => freed++);
+  for (let i = 0; i < 30; i++) geoOf('n:auntie:' + i);
+  assert.equal(freed, 1); assert.equal(gone, 0); assert.equal(geoOf('wang'), g);
+  dropNear(); assert.equal(gone, 0); shot.dispose(); assert.equal(gone, 1);
+});
+
+for (const shell of ['van', 'roadster']) test(shell + ' 换副驾，旧乘客的几何和骨架都要收掉', async () => {
+  const { createVan } = await import('../src/art/van.js'), { disposeTree } = await import('../src/core/engine.js'), v = createVan({ shell });
+  const before = new Set(); v.root.traverse((m) => before.add(m)); v.seat('runner'); let ch; v.root.traverse((m) => { if (m.isSkinnedMesh && !before.has(m)) ch = m; }); assert.ok(ch);
+  let geo = 0, rig = 0; ch.geometry.addEventListener('dispose', () => geo++); ch.skeleton.dispose = () => rig++;
+  v.seat('muscle'); v.seat(null); disposeTree(v.root); assert.equal(geo, 1); assert.equal(rig, 1);
+});
+
+test('车库换掉的伙计跟着离场，留下的那位不动', async () => {
+  const { KitShow } = await import('../src/hub/kitShow.js'), { disposeTree } = await import('../src/core/engine.js'), d = fresh(1), scene = new THREE.Scene(), show = new KitShow({ d, scene });
+  d.street.shops.tea = 1; d.kit.sets[0].crew = ['bear']; show.focus('kit');
+  let gone = 0, kept = 0; show.crew.get('bear').ch.mesh.geometry.addEventListener('dispose', () => gone++); show.crew.get('rabbit').ch.mesh.geometry.addEventListener('dispose', () => kept++);
+  d.kit.sets[0].crew = []; show.sync(d); assert.equal(gone, 1); assert.equal(kept, 0); disposeTree(scene); assert.equal(kept, 1);
+});
+
+test('头版拍完收警车，灯和烟放掉，车身还给下一张用', async () => {
+  const { createPolice } = await import('../src/art/vehicles.js'), car = createPolice(), lights = car.root.getObjectByName('carlights'), smoke = car.root.getObjectByName('sprites');
+  let gone = 0, kept = 0; for (const x of [lights.geometry, lights.material, smoke.geometry]) x.addEventListener('dispose', () => gone++);
+  car.body.children[0].geometry.addEventListener('dispose', () => kept++); car.dispose(); assert.equal(gone, 3); assert.equal(kept, 0);
+});
+
+test('街上新摆一件东西，登记的招牌材质也要跟着换图集', async () => {
+  const { matsOf, syncMats } = await from('chunk.js'), { ToyMaterial } = await import('../src/art/materials.js'), old = new THREE.Texture(), next = new THREE.Texture(), made = [];
+  // 收下这次创建的材质，包括没挂上网格却登记了环境反射的那份。
+  const add = Set.prototype.add; syncMats(old);
+  try {
+    Set.prototype.add = function (m) { if (m instanceof ToyMaterial) made.push(m); return add.call(this, m); };
+    const { sign } = matsOf('test-sign'); assert.equal(sign.map, old); assert.ok(made.includes(sign));
+    syncMats(next); assert.equal(sign.map, next); assert.equal(made.filter((m) => m.map === old).length, 0);
+  } finally { Set.prototype.add = add; syncMats(null); old.dispose(); next.dispose(); }
+});
+
+test('收场只清指定的闲置零件，最近又用过的留下', async () => {
+  const { cachedGeo, trimGeos } = await import('../src/art/kit.js'), part = (id) => cachedGeo(id, () => new THREE.BoxGeometry()), a = part('old-a'), b = part('old-b'), c = part('busy');
+  const gone = []; for (const g of [a, b, c]) g.addEventListener('dispose', () => gone.push(g.id));
+  assert.equal(part('old-a'), a); trimGeos((k) => k.startsWith('old-'), 1); assert.deepEqual(gone, [b.id]);
+  assert.notEqual(part('old-b'), b); assert.equal(part('old-a'), a); assert.equal(part('busy'), c);
+  trimGeos((k) => k === 'busy' || k.startsWith('old-'), 0);
+});

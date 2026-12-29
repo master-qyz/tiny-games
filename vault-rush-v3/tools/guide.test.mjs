@@ -105,3 +105,10 @@ test('照着“推荐”买：第一家店四五单就修得起，七八单凑�
 test('第一次回街的头版停得比平时短，也还念得完：标题加一句三十来个字，留两秒以上', async () => {
   const news = (await import('../src/street/show/news.js')).default, ed = { id: 'first', shot: 'noodle' }, a = news({ first: true, news: ed }).secs, b = news({ news: ed }).secs; assert.ok(b - a >= .5, `${a} ${b}`); assert.ok(a - 1.6 >= 2.2);
 });
+
+test('结局后先点灯，手里有钱、有技能点、没买过装备也不插队；全亮后照常提示', async () => {
+  const { LAMP_IDS } = await import('../src/data/lamps.js'), d = back(80, 183000, 0); d.story.ended = true; d.story.ch = 8; d.street.shops.tea = 1;
+  for (const [lv, xp] of [[1, 0], [0, 0], [1, 300]]) { d.gear.backpack = lv; d.xp = xp; assert.equal(goal(d).id, 'lamps'); assert.equal(todo(d).go.page, 'lamps'); }
+  for (const id of LAMP_IDS) d.lamps[id] = 80; assert.equal(todo(d).id, 'skill'); d.xp = 0; assert.equal(todo(d).id, 'street');
+  for (const id of SHOP_IDS) d.street.shops[id] = 3; for (const id of (await import('../src/data/street.js')).PLAZA_BUY) d.street.plaza[id] = { at: 0, on: 1 }; assert.match(todo(d).id, /^up:/);
+});

@@ -1,5 +1,5 @@
 // 回家那三分钟盖在画面上的东西：黑幕和那句开场字、按键提示、暂停键、照片、签收单。全是现成字号和纸面，样式在 home.css。
-//   new HomeUi(S, { pause })；veil(字|null, 秒) dark(k) say(整句带 {action}) skip(0..1|null) photo(旧, 新) receipt(行) done() 收走
+//   new HomeUi(S, { pause, skip })；veil(字|null, 秒) dark(k) say(整句带 {action}) skip(0..1|null) photo(旧, 新) receipt(行) done() 收走
 import { h } from '../../../core/util.js';
 import { focus } from '../../../core/focus.js';
 import { keyed } from '../../../core/keys.js';
@@ -25,8 +25,8 @@ export function slip(f = {}) {
 const paw = () => h('div.hm-seal', { 'aria-label': L(...RECEIPT.seal), role: 'img' }, h('i'), h('i'), h('i'), h('i'), h('i'));
 
 export class HomeUi {
-  constructor(S, { pause }) {
-    this.S = S; this.word = h('p'); this.black = h('div.hm-veil', this.word); this.tip = h('div.hm-tip', { hidden: true }); this.bar = h('i'); this.jump = h('div.hm-skip', { hidden: true }, h('span'), this.bar); this.flash = h('div.hm-flash'); this.desk = h('div.hm-desk');
+  constructor(S, { pause, skip }) {
+    this.S = S; this.word = h('p'); this.black = h('div.hm-veil', this.word); this.tip = h('div.hm-tip', { hidden: true }); this.bar = h('i'); this.jump = h('button.hm-skip', { type: 'button', hidden: true, onclick: () => { if (!this.jump.hidden) skip(); } }, h('span.only-touch', L('跳过', 'Skip')), h('span.no-touch', keyed(L('按住 {action} 跳过', 'Hold {action} to skip'))), this.bar); this.flash = h('div.hm-flash'); this.desk = h('div.hm-desk');
     this.stop = h('button.hm-pause', { type: 'button', 'aria-label': L('暂停', 'Pause'), onclick: pause }, icon('pause')); this.el = h('div.hm', this.desk, this.flash, this.tip, this.jump, this.stop, this.black); S.el.append(this.el); S.el.dataset.home = '1'; this.k = 1; this.said = null;
   }
   /** 黑幕上的一句字 */
@@ -35,8 +35,8 @@ export class HomeUi {
   dark(k) { this.k = k; this.black.style.opacity = k; this.black.style.visibility = k > .004 ? 'visible' : 'hidden'; }
   /** 屏幕下面那条提示；null 收起来。一样的字不重画 */
   say(text) { if (text === this.said) return; this.said = text; this.tip.hidden = !text; if (text) { this.tip.replaceChildren(...keyed(text)); this.tip.classList.remove('in'); void this.tip.offsetWidth; this.tip.classList.add('in'); } }
-  /** 右下角“按住 … 跳过”：k 按了几成；null 这会儿跳不了 */
-  skip(k) { const on = k !== null; if (this.jump.hidden === on) { this.jump.hidden = !on; if (on) this.jump.firstChild.replaceChildren(...keyed(L('按住 {action} 跳过', 'Hold {action} to skip'))); } if (on) this.bar.style.transform = `scaleX(${k.toFixed(3)})`; }
+  /** 点一下跳过这一段。键盘和手柄按住动作键时，底边显示进度 */
+  skip(k) { const hide = k === null; if (this.jump.hidden !== hide) this.jump.hidden = hide; if (!hide) this.bar.style.transform = `scaleX(${k.toFixed(3)})`; }
   /** 咔嚓一下 */
   snap() { this.flash.classList.remove('go'); void this.flash.offsetWidth; this.flash.classList.add('go'); }
   /** 新照片盖在旧照片上，同一个角度；split() 以后两张并排（竖屏一上一下） */
@@ -47,8 +47,9 @@ export class HomeUi {
   /** 签收单。line(i) 打出第 i 行，seal() 盖爪印、露出按钮；done 按了按钮 */
   receipt(rows, done) {
     const list = rows.map((r) => h('li', h('span', r.k), h('b', r.v))), btn = h('button.btn.gold', { type: 'button', 'data-focus': 'homedone', disabled: true, onclick: done }, L('回到街上', 'Back to the Street')), box = h('div.hm-slip.paper', { role: 'dialog', 'aria-label': L(...RECEIPT.head) }, h('h2', L(...RECEIPT.head)), h('ul', list), paw());
-    this.slip = h('div.hm-slips', box, btn); this.desk.replaceChildren(this.slip); return { n: list.length, line: (i) => list[i]?.classList.add('in'), seal: () => { box.classList.add('sealed'); btn.disabled = false; btn.classList.add('in'); }, ready: () => { this.S._unlock?.(); focus.set(btn); } };
+    // 签收单独占焦点，不接老街的返回键，Esc 和手柄开始键交给演出的暂停处理。
+    this.off = focus.scope(this.el, { start: btn }); this.slip = h('div.hm-slips', box, btn); this.desk.replaceChildren(this.slip); return { n: list.length, line: (i) => list[i]?.classList.add('in'), seal: () => { box.classList.add('sealed'); btn.disabled = false; btn.classList.add('in'); }, ready: () => { this.S._unlock?.(); focus.set(btn); } };
   }
   clear() { this.desk.replaceChildren(); this.shots = this.slip = null; }
-  done() { this.el.remove(); delete this.S.el.dataset.home; }
+  done() { this.off?.(); this.el.remove(); delete this.S.el.dataset.home; }
 }

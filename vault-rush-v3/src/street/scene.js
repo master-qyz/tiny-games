@@ -7,6 +7,7 @@ import { L } from '../i18n.js';
 import { h } from '../core/util.js';
 import { focus } from '../core/focus.js';
 import { Particles } from '../art/fx.js';
+import { trimGeos } from '../art/kit.js';
 import { disposeTree } from '../core/engine.js';
 import { LOOP_NAMES } from '../audio/audio.js';
 import { openSettings } from '../ui/settings.js';
@@ -280,7 +281,11 @@ export class StreetScene {
     this.mode = 'gone'; focus.lock(false); this.close(true); this._closeTicket(); this.runner?.dispose(); this.pane?.dispose(); this.pane = null; for (const f of this.offs.splice(0)) f?.(); this.leaveGarage(); this.door?.remove(); this.door = null; this.talk?.dispose(); this.hud?.dispose(); this.holds.clear(); if (this.fx) this.fx.n = 0; this._caption(null);
     for (const [n] of HUM) if (LOOP_NAMES.includes(n)) this.audio.loop(n, 0); this.town?.unpreview(); this.scene = this.street; this.camera = this.lens; this.el?.remove(); this.state.touch();
   }
-  dispose() { this.job = null; this.garage?.dispose(); this.garage = null; this.folk?.dispose(); this.town?.dispose(); this.light?.dispose(); if (this.fx) disposeTree(this.fx.object); this.town = this.folk = this.light = this.cam = null; }
+  dispose() {
+    this.job = null; this.garage?.dispose(); this.garage = null; this.folk?.dispose(); this.town?.dispose(); this.light?.dispose(); if (this.fx) disposeTree(this.fx.object); this.town = this.folk = this.light = this.cam = null;
+    // 低画质离街的黑幕里，街、照相台和车库都已拆完，下一场的车还没造。常驻的街不能这样清。
+    if (this.game.cur === this && this.game.switching && !StreetScene.keep(this.engine)) trimGeos((key) => /^(st_|np_|van_wheel_|van_door_|cast_van\d)/.test(key), STREET.keepParts);
+  }
   /** 手柄 LB / RB、两边的小箭头：换一家店看 */
   slide(by) { const list = SHOP_IDS.map((id) => [SHOP_AT[id].at[0], id]).sort((a, b) => a[0] - b[0]), x = this.cam.pan.x, n = by > 0 ? list.find((s) => s[0] > x + 2) || list.at(-1) : list.filter((s) => s[0] < x - 2).at(-1) || list[0]; this.cam.peek(n[0], -2); return n[1]; }
 }

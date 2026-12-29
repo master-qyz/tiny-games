@@ -8,7 +8,6 @@ import { kindOf } from '../data/nooks.js';
 import { NOOK } from '../data/tune.js';
 import { money, easeOutBack } from '../core/util.js';
 import { nookModel } from '../art/nooks.js';
-import { toyTier } from '../art/toyShader.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 /** 打开那一下：[音效, 音量, 音高, 粒子, 几颗, 颜色] */
@@ -32,21 +31,15 @@ export class Nooks {
   }
   _put(S, V, n) {
     if (n.on && V.mine.has(n.on)) return; // 带着能推走它的道具：那件家具整件归插件
-    const m = nookModel(n.kind, { skin: S.run.skin, dark: S.light.L.dark }), src = V._src('nook', n.x, n.z, { nook: n.kind }), c = Math.cos(n.yaw), s = Math.sin(n.yaw); src.room = n.room ?? src.room;
+    const m = nookModel(n.kind, { host: n.on, skin: S.run.skin, dark: S.light.L.dark }), src = V._src('nook', n.x, n.z, { nook: n.kind }), c = Math.cos(n.yaw), s = Math.sin(n.yaw); src.room = n.room ?? src.room;
     m.o.position.set(n.x, n.y, n.z); m.o.rotation.y = n.yaw; V.root.add(m.o); S.areas?.own(m.o, n.x, n.z);
     const at = m.slots.map((q) => ({ x: n.x + q.x * c + q.z * s, y: n.y + q.y, z: n.z - q.x * s + q.z * c, yaw: n.yaw + q.yaw, pitch: q.pitch, s: q.s }));
     for (const [type, k] of n.items) V._add(type, k);
     const u = { ...n, K: kindOf(n.kind, n.as), m, src, at, items: [], k: 0, open: false, run: false, acc: 0, got: 0, ph: (this.list.length * .618) % 1, tick: -1, top: n.y + at.reduce((a, q) => Math.max(a, q.y - n.y), .2) };
     if (u.K.lie) { let i = 0; u.laid = []; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i++ % at.length]; u.laid.push(S.items.drop(S.take.lay(type, src), q.x, q.y, q.z, 0, 0, 0, { rest: true, hold: 0, yaw: q.yaw })); } u.lie = true; this.list.push(u); return; } // 本来就躺在地上的货：照平常的扛法拿
     // 看得见的先摆上；装不下的那几件等飞的时候再现身。贵的一处只露一件（一件一千多面，全摆出来一家要多四万面）
-    let i = 0, rich = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q && (type === 'cash' || !rich++) ? (type === 'cash' ? S.items.make(type) : this._lite(type)) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
+    let i = 0, rich = 0; for (const [type, k] of n.items) for (let j = 0; j < k; j++) { const q = at[i], h = q && (type === 'cash' || !rich++) ? S.items.make(type, { lite: type !== 'cash' }) : null; if (h) S.items.place(h, q.x, q.y, q.z, q.yaw, q.pitch, 0, q.s); u.items.push({ type, h, q: q || at[i % at.length] }); i++; }
     this.list.push(u);
-  }
-  /** 露在盒子、抽屉里的那一件值钱货：另开一池，用中档的面数、不投影子。一件一千多面还要在影子里再画一遍，一屏五六件就是三万面，缩在盒子里又看不出差别 */
-  _lite(type) {
-    const I = this.S.items, key = 'nk_' + type; let p = I.pools[key];
-    if (!p) { const was = I.pools[type], hi = toyTier.hi, lod = toyTier.lod; delete I.pools[type]; if (hi) Object.assign(toyTier, { hi: false, lod: .75 }); try { p = I.pools[key] = I.pool(type); } finally { Object.assign(toyTier, { hi, lod }); delete I.pools[type]; if (was) I.pools[type] = was; } for (const q of p.parts) q.im.castShadow = false; }
-    return { type, pool: p, i: p.alloc() };
   }
   /** 场上零碎里还剩几件（地上躺着的那几种归散货算） */
   left() { let n = 0; for (const u of this.list) n += u.items.length; return n; }

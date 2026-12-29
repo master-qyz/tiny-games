@@ -243,7 +243,13 @@ const geoCache = new Map();
 export function cachedGeo(key, build) {
   let g = geoCache.get(key);
   if (!g) { const k = new Kit(); const r = build(k); g = (r instanceof THREE.BufferGeometry ? r : k.geometry()); g.userData.shared = true; geoCache.set(key, g); }
+  else { geoCache.delete(key); geoCache.set(key, g); }
   return g;
+}
+/** 只在换场拆完旧景之后调用。由场景挑出已经没人用的一批，最久没用的先放。 */
+export function trimGeos(idle, keep) {
+  const keys = [...geoCache.keys()].filter(idle);
+  for (let i = 0; i < keys.length - keep; i++) { const key = keys[i], g = geoCache.get(key); geoCache.delete(key); g.dispose(); }
 }
 /** 缓存几何体 + toyMat 的网格 */
 export function cachedMesh(key, build, { material = toyMat, cast = true, receive = true } = {}) {

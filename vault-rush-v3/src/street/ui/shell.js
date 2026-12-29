@@ -39,7 +39,7 @@ export function mountShell(S) {
   const note = h('span.p-note', { hidden: true }), head = h('div.p-head'), body = h('div.p-body'), foot = h('div.p-foot'), panel = h('section.panel', { role: 'tabpanel' }, head, body, foot);
   const fold = btn('.fold', { 'data-focus': 'fold', onclick: () => (S.page ? S.close() : S.open(U.last)) }, icon('fold')), desk = h('div.desk', nav, panel, fold), pins = mountPins(S);
   // ---------- 演出时 ----------
-  const skip = h('div.sh-skip', { 'aria-hidden': 'true' }, h('span.only-touch', L('点一下跳过', 'Tap to skip')), h('span.only-kbm', L('点一下跳过，按住全跳', 'Click to skip. Hold to skip all')), h('span.only-pad', key('a'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
+  const skip = btn('.sh-skip', { hidden: true, onclick: () => { if (!S.runner.live) S.runner.skip(); } }, h('span.only-touch', L('跳过', 'Skip')), h('span.only-kbm', L('跳过', 'Skip')), h('span.only-pad', key('a'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
   const pow = h('i.sh-pow'), throwB = btn('.sh-throw', { 'data-focus': 'throw', 'data-focus-pass': '', hidden: true }, pow, h('span.sh-ti', icon('toss')), h('b')), lamp = h('div.sh-lamp', { hidden: true });
   const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let toss = { k: 0, gold: false }, page = null, dirty = true, kept = null, guide = null, next1 = null;
 
@@ -75,7 +75,7 @@ export function mountShell(S) {
     holdLevel(q) { kept = q && { ...q, xp: q.have }; U.top(); },
     top() { const { d } = state, q = kept || level(d); lvN.textContent = q.lv; badge.style.setProperty('--p', q.k.toFixed(3)); xpT.textContent = `${fmt(Math.floor(q.xp))} / ${fmt(q.need)}`; ptsN.textContent = q.points; pts.setAttribute('aria-label', L(`${q.points} 点技能`, `${q.points} skill points`)); pts.classList.toggle('hot', q.points > 0); pts.hidden = !q.points; },
     sync() { dirty = false; const { d } = state; U.top(); if (S.mode === 'free') roll.set(d.cash); const n = dots(d); for (const k in tabs) { const i = tabs[k].lastChild, v = n[k] || 0; i.hidden = !v; i.textContent = v > 9 ? '9+' : v || ''; tabs[k].setAttribute('aria-label', TABS.find((t) => t[0] === k)[1] + (v ? L(`，${v} 样能买`, `, ${v} to buy`) : '')); } rate.textContent = L('手头现金', 'Cash on hand'); if (page) { page.sync?.(); const t = page.note?.() || ''; note.textContent = t; note.hidden = !t; } pins.sync(); guide.sync(); next1.sync(); },
-    update(dt) { roll.update(dt); fx.update(dt, S.okDown()); if (dirty && S.mode === 'free') { think(); U.sync(); } pins.update(dt); page?.update?.(dt); next1.update(dt); guide.update(dt); },
+    update(dt) { const show = !!S.runner.id && !S.runner.live; if (skip.hidden === show) skip.hidden = !show; roll.update(dt); fx.update(dt, S.okDown()); if (dirty && S.mode === 'free') { think(); U.sync(); } pins.update(dt); page?.update?.(dt); next1.update(dt); guide.update(dt); },
     /** 开始逛了：第一次回来的挂上手把手的记号；出发了：收手 */
     begin() { begin(state.d); lay(); U.refresh(); }, leave() { guide.gone(); next1.el.hidden = true; },
     /** 露出 3D 的屏幕区域（像素），镜头据此构图。量的是摆好以后的位置：面板正滑着的时候量屏幕坐标会量到半路上 */

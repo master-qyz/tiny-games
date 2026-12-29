@@ -22,7 +22,7 @@
   .fold { place-items: center start; left: 100%; right: auto; top: 50%; bottom: auto; margin: -34px 0 0; padding: 0 0 0 2px; width: 44px; height: 68px; } .fold::before { inset: 0 auto 0 0; width: 26px; height: auto; border-radius: 0 13px 13px 0; background: linear-gradient(90deg, #ecdab1, #f6e9c8); box-shadow: inset -1.5px 0 0 #fffaf0, 5px 0 12px rgba(30, 12, 8, .26); } .fold .ic, .shut .fold .ic { transform: none; } .shut .fold .ic { transform: scaleX(-1); } .shut .fold { left: calc(var(--rail) + var(--sl) + 8px); bottom: auto; } .shut .fold::before { border-radius: 13px; background: linear-gradient(90deg, #0f4442, #1b625f); }
 }
 /* 演出时右下角那句 */
-.sh-skip { position: absolute; right: calc(18px + var(--sr)); bottom: calc(18px + var(--sb)); padding: 6px 14px; border-radius: 20px; color: var(--cream); background: rgba(7, 34, 33, .66); font-size: var(--fs-1); opacity: 0; } .st[data-mode=home][data-live="0"] .sh-skip { opacity: 1; animation: st-in .4s 1.2s both; } .sh-skip span { display: flex; align-items: center; gap: 6px; }
+.sh-skip { position: absolute; visibility: hidden; min-height: 44px; min-width: 76px; cursor: pointer; border: 0; right: calc(18px + var(--sr)); bottom: calc(18px + var(--sb)); padding: 6px 14px; border-radius: 20px; color: var(--cream); background: rgba(7, 34, 33, .66); font-size: var(--fs-1); opacity: 0; } .st:is([data-mode=home], [data-mode=depart])[data-live="0"]:not([data-home]) .sh-skip:not([hidden]) { visibility: visible; pointer-events: auto; opacity: 1; animation: st-in .4s both; } .sh-skip span { display: flex; align-items: center; gap: 6px; }
 
 /* 小提示放在露出 3D 的那块上面，不压面板里的价钱 */
 #ui:has(.hub) .toasts { bottom: auto; top: calc(76px + var(--st)); }

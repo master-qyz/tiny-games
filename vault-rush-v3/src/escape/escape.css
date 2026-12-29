@@ -86,12 +86,17 @@
 /* 矮横屏（手机横放）：表缩小，放在两手中间 */
 @media (max-height: 460px) { .eh-scrim { height: calc(92px + var(--st)); } .eh-dist { display: none; } .eh-prog { margin-right: 36px; } .eh-top { top: calc(7px + var(--st)); grid-template-columns: minmax(max-content, 1fr) minmax(180px, 340px) minmax(max-content, 1fr); } .eh-loot b { font-size: 34px; } .eh-mid { padding-top: 11px; }
   .eh-dash { bottom: calc(2px + var(--sb)); } .ds-arc { transform: scale(.61); } .ds-sp { top: 68px; } .ds-sp b { font-size: 62px; } .ds-sp small { font-size: 18px; } .ds-face .nu { display: none; } .ds-ic { width: 34px; height: 34px; } .ds-ic .ic { width: 34px; height: 34px; } .ds-ic.l { left: 13px; } .ds-ic.r { right: 13px; }
-  .eh-mirror { top: calc(50px + var(--st)); width: 246px; height: 58px; margin-left: -123px; } .eh-stack { --lock: -30px; top: calc(118px + var(--st)); gap: 5px; } .eh.fin-on .eh-stack, .eh-mirror[hidden] + .eh-stack { --lock: 18px; top: calc(60px + var(--st)); }
+  .eh-mirror { top: calc(50px + var(--st)); width: 246px; height: 58px; margin-left: -123px; } .eh .eh-stack, .eh.fin-on .eh-stack, .eh-mirror[hidden] + .eh-stack { --lock: 0px; top: calc(60px + var(--st)); gap: 5px; }
   .eh-lock { right: calc(50% + 138px + var(--pop, 0px)); min-width: 62px; padding: 4px 8px 7px; } .eh-lock span i { display: none; } .eh-fin .bd { padding: 6px 13px 6px; } .eh-fin.k-train { width: 318px; } .eh-fin.k-bridge { width: 320px; } .k-train .bd { gap: 4px; } .eh-fin strong { font-size: 22px; padding: 3px 12px 5px; } .eh-fin .now { font-size: 36px; }
   /* 连击字放到后视镜右边 */ .eh .eh-stack ~ .eh-combo { top: calc(72px + var(--st)); left: calc(50% + 142px); max-width: calc(50% - 150px - var(--sr)); flex-wrap: wrap; row-gap: 2px; transform: none; font-size: calc(23px * var(--k, 1)); gap: 8px; -webkit-text-stroke-width: 5px; }
-  /* 预警居中，大字条和提示靠左，全部排在同一行，把路面让出来 */
-  .eh-stack:has(> .eh-call:not([hidden])) > .eh-lock { display: none; } /* 飘带占着左边，探照灯那条先让开 */
-  .eh-warn, .eh-call, .eh-tip, .eh-note { grid-area: 1 / 1; } .eh-call, .eh-tip { justify-self: start; margin-left: calc(16px + var(--sl)); } .eh-fin { grid-area: 1 / 1; } .eh.fin-on .eh-call, .eh.fin-on .eh-warn, .eh.fin-on .eh-tip { grid-row: 2; } }
+  /* 后视镜左边放路牌和提示，右边报地名。远处的路留空，终点读数仍放在中间 */
+  .eh-stack > :is(.eh-warn, .eh-call, .eh-tip, .eh-note) { grid-area: 1 / 1; justify-self: start; margin-left: calc(16px + var(--sl)); max-width: calc(50vw - 152px - var(--sl)); white-space: normal; text-wrap: balance; }
+  .eh-stack .eh-call > div { flex-wrap: wrap; justify-content: center; gap: 3px 8px; } .eh-warn .sg { flex: none; }
+  .eh-stack:has(> :is(.eh-call, .eh-tip, .eh-note):not([hidden])) .eh-lock { top: calc(100% + 6px); }
+  .eh-fin { grid-area: 1 / 1; } .eh.fin-on .eh-stack > :is(.eh-warn, .eh-call, .eh-tip, .eh-note) { max-width: calc(50vw - 190px - var(--sl)); }
+  #ui:has(.eh:not(.over)) .banner.gold:has(span) { left: calc(50% + 136px); top: calc(60px + var(--st)); right: calc(12px + var(--sr)); padding: 8px 0; text-wrap: balance; }
+  #ui:has(.eh:not(.over)) .banner.gold:has(span) b { font-size: 25px; } #ui:has(.eh:not(.over)) .banner.gold span { font-size: 14px; margin-top: 2px; padding: 0 4px; }
+}
 /* 手机：大字条、预警、提示都压成一行高 */
 @media (max-height: 460px), (max-width: 640px) and (orientation: portrait) {
   .eh-warn { font-size: 22px; } .eh-warn > b { padding: 3px 14px 5px 26px; margin-left: -18px; } .eh-warn .sg { width: 40px; height: 40px; } .eh-warn .sg::before { inset: 5px; border-radius: 6px; } .eh-warn .ic { width: 20px; height: 20px; }

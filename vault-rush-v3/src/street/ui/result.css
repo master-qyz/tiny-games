@@ -1,5 +1,7 @@
 /* 结算：第二版那张小票，原样搬来（那边叫 hub/result.css）。一张刚从机器里吐出来的热敏纸，压在变暗的街上；操作在小票下面的暗处 */
 .result { position: absolute; inset: 0; isolation: isolate; pointer-events: auto; cursor: pointer; }
+.st:has(.r-pause) .topbar [data-focus=set] { visibility: hidden; }
+.r-pause { position: absolute; top: calc(7px + var(--st)); right: calc(10px + var(--sr)); }
 .result::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7, 34, 33, .96) 34%, rgba(7, 34, 33, .82) 66%, transparent 84%); animation: fade .3s; } .result.bad::before { background: linear-gradient(0deg, rgba(36, 14, 14, .96) 34%, rgba(36, 14, 14, .84) 66%, transparent 84%); }
 .r-panel { position: absolute; left: 0; right: 0; bottom: 0; top: 23%; display: flex; flex-direction: column; padding: 0 12px; }
 .r-paper { --pp: #fffcf2; position: relative; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-bottom: 9px; background: var(--grain), linear-gradient(90deg, rgba(74, 42, 20, .07), transparent 5% 95%, rgba(74, 42, 20, .07)), var(--pp); box-shadow: 0 2px 3px rgba(0, 0, 0, .3), 0 18px 44px rgba(0, 0, 0, .4); animation: r-feed .5s steps(9) both; } .bad .r-paper { --pp: #f3eee4; }

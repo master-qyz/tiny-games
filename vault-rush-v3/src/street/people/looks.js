@@ -7,6 +7,8 @@ import { toyTier } from '../../art/toyShader.js';
 import { KINDS } from '../../art/characterKit.js';
 import * as THREE from 'three';
 import { makeRng } from '../../core/util.js';
+import { STREET } from '../../data/tune/street.js';
+import { GEAR_IDS } from '../../data/stages.js';
 import { hold } from './props.js';
 import { person } from './model.js';
 import { carry, lipsOf } from './sewn.js';
@@ -71,9 +73,22 @@ export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
 const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, F = Float32Array;
-let gear = null; const raw = new Map(), geos = new Map(), KEEP = 24, KEEP_RAW = 160;
+let gear = null; const raw = new Map(), geos = new Map(), users = new WeakMap();
+// 失效后马上让出名字。街上和头版可能还在用同一份，等最后一个网格换下它再放显存。
+function forget(id, g) { geos.delete(id); if (!users.has(g)) g.dispose(); }
+function trim(fresh) {
+  if (geos.size <= STREET.keepNear) return;
+  for (const [id, g] of geos) if (g !== fresh && !users.has(g)) { forget(id, g); if (geos.size <= STREET.keepNear) break; }
+}
+export function takeGeo(key) { const g = geoOf(key), u = users.get(g); if (u) u.n++; else users.set(g, { id: 1 + key, n: 1 }); return g; }
+export function freeGeo(g) { const u = users.get(g); if (!u || --u.n) return; users.delete(g); if (geos.get(u.id) !== g) g.dispose(); else trim(); }
 /** 主角穿成什么样：跟着底子等级走。换了装要叫一次 */
-export function dressPlayer(levels) { const k = JSON.stringify(levels || {}); if (gear?.k === k) return false; gear = { k, levels }; for (const m of [raw, geos]) for (const id of m.keys()) if (id.includes('player')) m.delete(id); return true; }
+export function dressPlayer(levels) {
+  const k = JSON.stringify([levels?.hood, ...GEAR_IDS.map((id) => levels?.[id] | 0)]); if (gear?.k === k) return false; gear = { k, levels };
+  for (const id of raw.keys()) if (id.startsWith('player', 1)) raw.delete(id);
+  for (const [id, g] of geos) if (id.startsWith('player', 1)) forget(id, g);
+  return true;
+}
 function kitOf(key, q) {
   const { held, look } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
   if (row.ghost) return k; if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
@@ -90,14 +105,14 @@ const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) 
 export function dataOf(key, q = 0, peek = false) {
   const id = q + key, had = raw.get(id); if (had) { raw.delete(id); raw.set(id, had); return had; } if (peek) return null;
   const row = rowOf(key); let d; if (row.stock && !row.ghost) { d = stock(row, q); d = join(d, pack(kitOf(key, q))); } else { d = pack(kitOf(key, q)); if (!row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; withDetail(q ? SHADE : BLOB, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
-  raw.set(id, d); if (raw.size > KEEP_RAW) raw.delete(raw.keys().next().value); return d;
+  raw.set(id, d); if (raw.size > STREET.keepRaw) raw.delete(raw.keys().next().value); return d;
 }
 /** 近处用的几何（带投影替身），缓存共享，别 dispose。peek 只看建过没有 */
 export function geoOf(key, q = 1, peek = false) {
   const id = q + key; let g = geos.get(id); if (g) { geos.delete(id); geos.set(id, g); return g; } if (peek) return null; const d = dataOf(key, q); raw.delete(id); const v = d.cast ? [d, d.cast] : [d], cat = (n, T = F) => { const o = new T(v.reduce((s, x) => s + x[n].length, 0)); let k = 0; for (const x of v) { o.set(x[n], k); k += x[n].length; } return o; };
   g = new THREE.BufferGeometry(); for (const [n, a, s, T] of [['pos', 'position', 3], ['nor', 'normal', 3], ['col', 'color', 3], ['pbr', 'pbr', 3], ['si', 'skinIndex', 4, Uint16Array], ['sw', 'skinWeight', 4]]) g.setAttribute(a, new THREE.BufferAttribute(cat(n, T), s));
   const sh = d.shade || [], idx = new Uint32Array(d.idx.length + sh.length); idx.set(d.idx); idx.set(sh, d.idx.length); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (sh.length) { g.setDrawRange(0, d.idx.length); g.userData.shade = [d.idx.length, sh.length]; } g.userData.shared = true;
-  geos.set(id, g); if (geos.size > KEEP) { const [old, x] = geos.entries().next().value; geos.delete(old); x.dispose(); } return g;
+  geos.set(id, g); trim(g); return g;
 }
 /** 离开老街以后显存紧张时放掉近处的细模型 */
-export function dropNear() { for (const g of geos.values()) g.dispose(); geos.clear(); }
+export function dropNear() { for (const [id, g] of geos) forget(id, g); }

@@ -3,6 +3,9 @@
 // 几处、多远算贵、几秒拿完这些数在 data/tune/rooms.js 的 NOOK。
 import { L } from '../i18n.js';
 
+// 港口的没收箱、走私袋和蟹笼装成摞的钞票。越往船舱走，掏出来的越多。
+const PORT_CASH = { 2: 'cash20 cash24', 3: 'cash28 cash32', 4: 'cash36 cash40', 5: 'cash44 cash48' };
+
 /**
  * name 叫什么 | verb 提示上的动词 | touch 按钮上的字 | quip 拿空时飘的一句
  * act  'tap' 按一下就全到手（按住动作键走过去也算） | 'hold' 按住几秒
@@ -41,7 +44,7 @@ export const NOOKS = {
   wage:   { name: L('工资袋', 'Pay Packets'), verb: L('代领工资', "Collect everyone's pay"), touch: L('代领', 'Collect'), act: 'tap', lv: [1, 5], back: 1, free: 1, give: { 1: 'cash4', 2: 'cash7 cash8', 3: 'cash4+watch', 4: 'cash4+ledger', 5: 'cash4+ledger2' }, quip: L('全厂代打卡', 'Clocked in for everyone') },
   sheet:  { name: L('切坏的整版', 'Miscut Sheets'), verb: L('挑几张能花的', 'Pick the spendable ones'), touch: L('挑', 'Pick'), act: 'tap', lv: [1, 5], round: 1, free: 1, give: { 1: 'cash4 cash5', 2: 'cash8 bond', 3: 'bond2', 4: 'bond+ledger', 5: 'ledger2' }, quip: L('四舍五入都是真的', 'Close enough to real') },
   ring:   { name: L('救生圈', 'Life Ring'), verb: L('掀救生圈', 'Look behind the life ring'), touch: L('掀', 'Lift'), act: 'tap', lv: [1, 5], back: 1, free: 1, give: { 1: 'cash4', 2: 'cash7 bond', 3: 'watch bond2', 4: 'ledger watch2', 5: 'diamond ledger2' }, quip: L('它救了我的钱包', 'It saved my wallet') },
-  crab:   { name: L('蟹笼', 'Crab Pot'), verb: L('掏蟹笼', 'Reach into the crab pot'), touch: L('掏笼', 'Reach'), act: 'tap', lv: [2, 5], round: 1, free: 1, loud: L('夹到了！', 'Pinched!'), give: { 2: 'cash8 bond', 3: 'watch bond2', 4: 'watch2 ledger', 5: 'diamond ledger2' }, quip: L('它夹得有道理', 'It had a point') },
+  crab:   { name: L('蟹笼', 'Crab Pot'), verb: L('掏蟹笼', 'Reach into the crab pot'), touch: L('掏笼', 'Reach'), act: 'tap', lv: [2, 5], round: 1, free: 1, loud: L('夹到了！', 'Pinched!'), give: PORT_CASH, quip: L('它夹得有道理', 'It had a point') },
 };
 /** 同一样小件换个地方换个叫法（模型不变），级别、里头装什么也能另写：发牌时给它记上 as = 地点 id。没写的照 NOOKS */
 export const ALIAS = {
@@ -51,8 +54,10 @@ export const ALIAS = {
     bag:  { name: L('藏起来的布袋', 'Hidden Duffel'), quip: L('有人想提前退休', 'Someone planned to retire early') },
   },
   port: {
-    lost: { name: L('海关没收箱', 'Customs Box'), verb: L('替海关再没收一次', 'Seize it all again'), touch: L('没收', 'Seize'), quip: L('二次没收', 'Seized twice') },
-    bag:  { name: L('走私的布袋', "Smuggler's Duffel"), quip: L('报关单上写着土特产', 'Declared as souvenirs') },
+    lost: { give: PORT_CASH, name: L('海关没收箱', 'Customs Box'), verb: L('替海关再没收一次', 'Seize it all again'), touch: L('没收', 'Seize'), quip: L('二次没收', 'Seized twice') },
+    bag:  { give: PORT_CASH, name: L('走私的布袋', "Smuggler's Duffel"), quip: L('报关单上写着土特产', 'Declared as souvenirs') },
+    bin:  { give: { ...NOOKS.bin.give, 5: 'cash20+ledger cash24+watch' } },
+    frame: { give: { ...NOOKS.frame.give, 3: 'cash32 cash36' } },
   },
 };
 /** 一处零碎的字和规矩。as = 有别名的地点 */
@@ -79,14 +84,14 @@ export const HOST = {
   plant:     { k: ['pot'], x: .3, z: .42, y: 0 },
   planter:   { k: ['pot'], x: .4, z: .52, y: 0 },
   // 豪宅、印钞厂、码头的家具
-  dining:    { k: ['tip', 'tin'], x: 1.36, z: .34, y: .83 },
-  fireplace: { k: ['pig'], x: .78, z: 0, y: 1.33 },
+  dining:    { k: ['tip', 'tin'], x: 1.39, z: .2, y: 1.045 },
+  fireplace: { k: ['pig'], x: .842, z: -.04, y: .937 },
   wardrobe:  { k: ['drawer'], x: 0, z: .3, y: .12 },
-  mirror:    { k: ['jbox'], x: -.06, z: .02, y: .66 },
-  stand:     { k: ['jbox'], x: 0, z: 0, y: 1.05, ask: 1 },
-  barrel:    { k: ['heap', 'tin'], x: 0, z: 0, y: 1.05 },
-  inkvat:    { k: ['cool'], x: 0, z: .02, y: .77 },
-  drum:      { k: ['tin', 'heap'], x: 0, z: 0, y: 1.0 },
+  mirror:    { k: ['jbox'], x: -.06, z: .095, y: .735 },
+  stand:     { k: ['jbox'], x: 0, z: 0, y: .97, ask: 1 },
+  barrel:    { k: ['heap', 'tin'], x: 0, z: 0, y: 1.1 },
+  inkvat:    { k: ['cool'], x: .23, z: .02, y: .705 },
+  drum:      { k: ['tin', 'heap'], x: 0, z: 0, y: .977 },
   netpile:   { k: ['crab', 'bag'], x: .86, z: .16, y: 0 }, // 网堆正中趴着一只螃蟹，东西搁在它旁边
 };
 /** 单独摆、靠墙的几种：背面离正中几米（heist/plan.js 按它贴墙，模型也按它做） */

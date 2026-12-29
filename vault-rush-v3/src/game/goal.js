@@ -1,5 +1,5 @@
 // 现在该干什么：永远只有一个主目标，做完自动换下一个。老街顶上那条“下一步”、街坊脚边的箭头都读它。纯函数，只看存档。
-// 一条接一条：干第一单 → 买第一件装备 → 用掉技能点 → 修第一家店 → 再修几处 → 跑完这家银行的规矩 → 大活 → 去下一家 → … → 零号金库 → 回家 → 把街修满
+// 一条接一条：干第一单 → 买第一件装备 → 用掉技能点 → 修第一家店 → 再修几处 → 跑完这家银行的规矩 → 大活 → 去下一家 → … → 零号金库 → 回家 → 点灯 → 把街修满
 import { L } from '../i18n.js';
 import { GEAR, GEAR_IDS, ON_VAN } from '../data/gear.js';
 import { BIGJOBS } from '../data/bigjobs.js';
@@ -31,11 +31,12 @@ function mend(d, text, reward, have, need) {
 export function goal(d, skip = '') { const g = pick(d, skip); return { unit: 'n', ...g, have: Math.min(g.have, g.need) }; }
 function pick(d, skip) {
   const s = d.story, ch = Math.min(s.ch, 7), best = (kind) => advise(d, kind)[0], bought = GEAR_IDS.reduce((a, id) => a + d.gear[id], 0), pts = points(d), shops = SHOP_IDS.filter((id) => id !== 'garage' && id !== 'noodle' && (shopLv(d, id) || d.street.build.some((b) => b.id === id))).length;
+  if (s.ended) { const left = lampsLeft(d); if (left.length) return after(left); }
   if (!d.stat.runs) return { id: 'first', text: L('去信用社干第一单', 'Pull your first job at the credit union'), have: 0, need: 1, go: job('corner'), reward: L('回来就有钱买装备', 'Come back with money for gear') };
   if (!bought) { const b = best('gear'); return { id: 'gear', text: L('买第一件装备', 'Buy your first gear'), have: 0, need: 1, go: go(b.key), reward: L(`推荐${GEAR[b.key.slice(5)].name}，${b.gain}`, `Try ${GEAR[b.key.slice(5)].name}: ${b.gain}`) }; }
   if (pts && !spent(d) && skip !== 'skill') { const b = best('tal'); return { id: 'skill', text: L(`升级了，有 ${pts} 点技能点可以用`, `You leveled up. ${pts} skill points to spend`), have: 0, need: 1, go: go(b?.key || 'tal:apprais'), reward: b?.gain || '' }; }
   if (!shops && ready('shop', 'tea')) { const at = ['shop:tea', 'shop:grocer'].filter((k) => ready('shop', k.slice(5))).sort((a, b) => price(d, a) - price(d, b))[0]; return { id: 'shop', text: rich(d, at) ? L(`钱够了，去修第一家店：${nameOf(at)}`, `You can afford your first shop: ${nameOf(at)}`) : L(`攒钱修第一家店：${nameOf(at)}`, `Save up for your first shop: ${nameOf(at)}`), ...saving(d, at), go: go(at), reward: L('开张以后有新道具，还一直有加成', 'New gadgets, plus a bonus that never ends') }; }
-  if (s.ended || s.ch > 7) return after(d);
+  if (s.ended || s.ch > 7) return full(d);
   const big = bigReady(d), b = blocked(d), now = chapterOf(d), at = banks().find((p) => p.chapter === ch), been = at && d.places[at.id]?.runs > 0, open = at && (ch === 1 || ready('place', at.id));
   if (big) return { id: 'big', text: L(`今晚有大活：${L(...BIGJOBS[big].name)}`, `Big job tonight: ${L(...BIGJOBS[big].name)}`), have: 0, need: 1, go: job(BIGJOBS[big].place), reward: L('金猫又多一件，还开新银行', 'Another piece of the cat, and a new bank') };
   if (ch < 7 && !open) return full(d); // 下一家还没做好：先把街修满
@@ -59,7 +60,7 @@ function full(d) {
   return { id: 'free', text: L('再干一票', 'One more job'), have: 0, need: 1, go: job(), reward: L('刷新最好成绩', 'Beat your best haul') };
 }
 /** 结局以后：先把灯会那十盏点齐，再说印钞厂、吞金港后加的那两盏 */
-function after(d) {
-  const left = lampsLeft(d), ten = left.filter((id) => !LAMPS[id].extra).length, n = ten || left.length; if (!n) return full(d);
+function after(left) {
+  const ten = left.filter((id) => !LAMPS[id].extra).length, n = ten || left.length;
   return { id: 'lamps', text: ten ? L(`灯会还有 ${n} 盏灯没亮`, `${n} festival lamp${n > 1 ? 's' : ''} still dark`) : L(`后加的灯还有 ${n} 盏没亮`, `${n} extra lamp${n > 1 ? 's' : ''} still dark`), have: ten ? LAMP_TEN.length - ten : 0, need: ten ? LAMP_TEN.length : n, go: { page: 'lamps', key: null }, reward: ten ? L('点亮整条街', 'Light the whole street') : L('给老街再添一盏', 'One more for the street') };
 }

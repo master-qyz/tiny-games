@@ -110,4 +110,13 @@ function carton(o, key, c, inner) {
   return { parts: [a], pose: (k) => at(a, 0, k * .05, k * -.06, k * .42, 0, k * .1), slots: S([-.02, .24, .1, .3, -.3], [.12, .27, .04, -.5, -.2], [-.1, .33, .06, 1.1, -.2]) };
 }
 /** 造一件。返回 { o 外框, pose(k 打开了几成, t 秒), slots 货摆哪 } */
-export function nookModel(kind, opt = {}) { const m = (M[kind] || M.tin)(opt), o = new THREE.Group(); o.name = 'nook:' + kind; for (const p of m.parts) o.add(p); m.pose(0, 0); return { o, pose: m.pose, slots: m.slots, parts: m.parts }; }
+export function nookModel(kind, opt = {}) {
+  const m = (M[kind] || M.tin)(opt), o = new THREE.Group(); o.name = 'nook:' + kind; for (const p of m.parts) o.add(p);
+  // 壁炉上的猪得挤在烛台和边沿之间，连露在外头的钱一起缩小
+  if (opt.host === 'fireplace') { const f = .6; o.scale.setScalar(f); for (const q of m.slots) { q.x *= f; q.y *= f; q.z *= f; q.s *= f; } }
+  // 梳妆台铺绒垫，餐桌用高脚盘，酒桶上架个托盘，给盘子和酒具留下空当
+  if (opt.host === 'mirror') o.add(piece('nk_mat', (k) => { k.add(box(.5, .02, .35, 0), '#8c1c38', 'velvet', { y: -.01 }); k.both((q, s) => q.add(box(.44, .055, .025, 0), WOOD, 'wood', { y: -.0475, z: .14 * s })); }, opt));
+  if (opt.host === 'dining') o.add(piece('nk_plate', (k) => { k.add(cyl(.215, .2, .024, 14, 0), GOLD, 'gold', { y: -.012 }); k.add(cyl(.032, .048, .2, 8, 0), BRASS, 'brass', { y: -.124 }); }, opt));
+  if (opt.host === 'barrel') o.add(piece('nk_tray', (k) => { k.add(box(.7, .04, .5, .01), WOOD, 'wood', { y: -.02 }); k.both((q, s) => q.add(box(.03, .235, .11, 0), WOOD, 'wood', { x: .28 * s, y: -.1575, z: .06 })); }, opt));
+  m.pose(0, 0); return { o, pose: m.pose, slots: m.slots, parts: m.parts };
+}

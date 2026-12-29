@@ -69,3 +69,37 @@ test('模型：每种都有，两副样子不一样，露着的货有地方摆�
     m.pose(0, 0); const a = snap(), ta = tri(); m.pose(1, 0); const b = snap(), tb = tri(); if (!['heap', 'vend'].includes(k)) assert.notEqual(a, b, k + ' 拿空了看不出来'); assert.ok(Math.max(ta, tb) <= (['jbox', 'wage', 'sheet', 'ring', 'crab'].includes(k) ? 300 : 500), `${k} ${ta}/${tb} 面`);
   } } } finally { Object.assign(toyTier, was); }
 });
+test('豪宅、厂里和码头的零碎落在真台面上，挂墙的背后有墙', async () => {
+  const { register } = await import('../src/art/gpt/index.js'), { DEEP } = await import('../src/data/nooks.js'), { nookModel } = await import('../src/art/nooks.js'), { Box3, Raycaster, Vector3 } = await import('three');
+  for (const id of ['mansion_wall', 'mansion_dining', 'mansion_cellar', 'mint_paper', 'port_yard']) register((await import('../src/art/gpt/' + id + '.js')).default);
+  const make = {}; for (const id of ['casino', 'mansion', 'mint', 'port']) Object.assign(make, (await import('../src/art/special/' + id + '.js')).MAKE);
+  for (const id of ['stand', 'fireplace', 'dining', 'mirror', 'barrel', 'drum', 'inkvat']) {
+    const { x, y, z, k } = HOST[id], o = (make[id] || FURN[id].make)({ nook: 1, skin: 4 }); o.updateMatrixWorld(true);
+    const top = (a, b) => new Raycaster(new Vector3(x + a, 4, z + b), new Vector3(0, -1, 0)).intersectObject(o)[0]?.point.y;
+    const m = nookModel(k[0], { host: id }), base = new Box3(); m.o.updateMatrixWorld(true); m.o.traverseVisible((p) => { if (p.isMesh) base.union(new Box3().setFromObject(p, true)); }); // 算闭合时的底面，别把藏着的碎片算进来
+    const bottom = y + base.min.y + (id === 'inkvat' ? .018 : 0); // 涟漪的圆管一半浸在油墨里
+    const feet = { barrel: [[-.28, .06], [.28, .06]], mirror: [[0, -.14], [0, .14]], fireplace: [[-.06, -.054], [.054, .054]] };
+    for (const [a, b] of feet[id] || [[0, 0]]) assert.ok(Math.abs(top(a, b) - bottom) < .01, `${id} 台面 ${top(a, b)}，货底 ${bottom}`);
+    // 酒杯、餐具要能塞进托盘下面，烛台也不能从猪身上穿过去
+    if (id === 'barrel') for (const [a, b] of [[.05, -.2], [.2, -.2], [-.15, -.1]]) assert.ok(top(a, b) < y - .04);
+    if (id === 'dining') assert.ok(top(-.065, -.195) < y - .024);
+    if (id === 'mirror') assert.ok(top(.01, .01) < y - .02);
+    if (id === 'fireplace') assert.ok(top(base.min.x, 0) <= y + .001);
+  }
+  for (const id of ['mansion', 'mint', 'port']) for (const { G, P } of ALL[id]) for (const u of P.nooks) if (!u.on && DEEP[u.kind]) {
+    const x = u.x - Math.sin(u.yaw) * DEEP[u.kind], z = u.z - Math.cos(u.yaw) * DEEP[u.kind];
+    assert.ok(G.solids.some((b) => b.tag === 'wall' && x >= b.x0 - .02 && x <= b.x1 + .02 && z >= b.z0 - .02 && z <= b.z1 + .02), `${id} 的 ${u.kind} 没贴墙`);
+  }
+});
+test('盒里的贵货单独用中档，散货照旧，两池都能收回再用', async () => {
+  const { Items } = await import('../src/heist/items.js'), { Group } = await import('three'), { toyTier } = await import('../src/art/toyShader.js'), was = { ...toyTier };
+  try {
+    toyTier.hi = true; const I = new Items({ scene: new Group(), run: { skin: 4 } });
+    for (const type of ['watch', 'ledger', 'diamond', 'bond', 'jewel']) {
+      const a = I.make(type), b = I.make(type, { lite: true }), faces = (h) => h.pool.parts.reduce((n, p) => n + p.im.geometry.index.count / 3, 0);
+      assert.notEqual(a.pool, b.pool); assert.ok(a.pool.parts.some((p) => p.cull.casts)); assert.ok(b.pool.parts.every((p) => !p.im.castShadow && !p.cull.casts)); // 换镜头重筛实例也不应重新开投影
+      assert.ok(faces(b) <= faces(a), type); assert.equal(toyTier.hi, true);
+      for (const h of [a, b]) { I.kill(h); const next = I.make(type, { lite: h === b }); assert.equal(next.pool, h.pool); assert.equal(next.i, h.i); }
+    }
+  } finally { Object.assign(toyTier, was); }
+});

@@ -108,7 +108,7 @@ const extra = (k) => { const f = top()?.keys?.[k]; if (!f || locked) return fals
 /** 这一页自己接管了某个键没有（字母格拿 Menu 当“完成”，暂停就不该再听它） */
 export const takes = (k) => !host.input?.live && !!top()?.keys?.[k];
 
-/** 登记一页 → 注销函数。start 默认焦点（节点或函数）；back() 按 B / Esc；tabs 页签按钮；nodes() 虚拟节点；wrap 走到头绕回来；keys:{ X, Y, VIEW, MENU } 附加键；modal 由 ui.js 填 */
+/** 登记一页 → 注销函数。start 默认焦点（节点或函数）；back() 按 B / Esc；tabs 页签按钮；nodes() 虚拟节点；wrap 走到头绕回来；keys:{ X, Y, VIEW, MENU, ESC } 附加键；modal 由 ui.js 填 */
 export function scope(el, o = {}) {
   const s = { ...o, el, at: null, sig: null, fresh: true }; stack.push(s); held = null;
   return () => { const i = stack.indexOf(s); if (i < 0) return; stack.splice(i, 1); if (node && !list().some((n) => same(n, node))) { node.onblur?.(); node = null; paint(); } };
@@ -133,7 +133,7 @@ function onkey(e) {
     const c = cur(), native = c && !c.rect && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space'); if (native) return; // 真按钮上的回车、空格，浏览器自己会点
     eat(); if (!e.repeat) { markNav(true); okDown('k'); } return;
   }
-  if (e.code === 'Escape') { if (!s.modal && s.back && !e.repeat) { eat(); back(); } return; }                     // 弹窗的 Esc 由 ui.js 管
+  if (e.code === 'Escape') { if (!s.modal && !e.repeat && (s.back || s.keys?.ESC)) { eat(); if (!extra('ESC')) back(); } return; }                     // 弹窗的 Esc 由 ui.js 管
   if (e.code === 'Tab') { eat(); if (!s.modal) tab(e.shiftKey ? -1 : 1); return; }                                   // 弹窗里的 Tab 也由 ui.js 转过来
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') { if (turn(e.code === 'BracketLeft' ? -1 : 1)) eat(); return; }
   if (EXTRA[e.code] && !e.repeat && extra(EXTRA[e.code])) eat();

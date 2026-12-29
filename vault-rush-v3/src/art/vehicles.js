@@ -17,8 +17,8 @@ const PI = Math.PI, INK = '#241a1a', CREAM = '#fbecc9', CHR = '#eef2f2', GOLD = 
 const dual = (o, animate = () => {}, extra = {}) => { o.root = o; o.animate = animate; return Object.assign(o, extra); };
 
 /** 车辆通用动画：轮子、悬挂、损坏冒烟 */
-function rig(root, body, axles, r, { hood = 1, front = 1.6, smoky = false } = {}) {
-  const a = { t: Math.random() * 9, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0 }, smoke = smoky ? new Sprites(8) : null; if (smoke) root.add(smoke.mesh);
+function rig(root, body, axles, r, { hood = 1, front = 1.6, smoke = null } = {}) {
+  const a = { t: makeRng(root.id)() * 9, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0 }; if (smoke) root.add(smoke.mesh);
   return (dt, { speed = 0, steer = 0, damage = 0 } = {}) => {
     a.t += dt; const acc = clamp((speed - a.sp) / Math.max(dt, 1e-3), -30, 30); a.sp = speed;
     for (const w of axles) w.rotation.x += (speed * dt) / r;
@@ -76,8 +76,8 @@ export function createPolice({ kind = 'car' } = {}) {
   const shell = new THREE.Mesh(G.shell, toyMat); shell.castShadow = shell.receiveShadow = true; const decal = new THREE.Mesh(G.decal, polDecals()); decal.receiveShadow = true; body.add(shell, decal);
   const axles = P.axle.map((z) => { const m = cachedMesh('pol_axle' + kind + lodKey(), (k) => trimmed(() => { axlePair(k, P.W, P.r, { w: kind === 'car' ? 0.22 : 0.28, rim: kind === 'truck' ? '#5f7280' : CREAM, cap: kind === 'truck' ? 'dish' : 'moon' }); })); m.position.set(0, P.r, z); m.castShadow = !!toyTier.hi; root.add(m); return m; });
   const lights = policeLights(P, body), c = lights.userData.ch, L = lights.userData; root.add(lights);
-  const drive = rig(root, body, axles, P.r, { hood: P.hood, front: P.front, smoky: true }); let t = Math.random() * 3, on = 0;
-  return { root, body, size: P.size, kind, dispose() { lights.geometry.dispose(); } /* 车灯那块是每辆自己的，别的都是共用的 */, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
+  const smoke = new Sprites(8), drive = rig(root, body, axles, P.r, { hood: P.hood, front: P.front, smoke }); let t = makeRng(body.id)() * 3, on = 0;
+  return { root, body, size: P.size, kind, dispose() { lights.geometry.dispose(); lights.material.dispose(); smoke.dispose(); } /* 车灯和烟是每辆自己的 */, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
     drive(dt, st); const sr = +(st.siren ?? 0); t += dt * (sr > 1 ? 1.8 : 1); on += ((sr ? 1 : 0) - on) * Math.min(1, dt * 12); const w = t * 7, dead = (st.damage || 0) >= 1 ? 0 : 1;
     // 灯鼓在转：对着镜头的那一下最亮，红蓝错开半圈
     const pulse = (a) => 0.16 + 0.84 * Math.max(0, Math.sin(a)) ** 3; c[CH.red] = on * pulse(w); c[CH.blue] = on * pulse(w + PI); c[CH.siren] = on * (st.wash ?? 1); c[CH.on] = dead; L.head = dead; if (!dead) L.beam = 0; L.u.uT.value = t % 62.83;

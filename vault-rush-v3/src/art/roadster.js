@@ -105,8 +105,7 @@ export function buildRoadster({ level = 0, split = false } = {}) {
   }
   van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
   const sit = (kind, s) => { const c = createCharacter({ kind }); c.root.position.set(AT.seat[0] * s, AT.seat[1], AT.seat[2]); c.animate(0.1, { sit: true }); body.add(c.root); return c; };
-  const leave = (c) => { c.root.removeFromParent(); c.root.traverse((o) => o.skeleton?.dispose()); };
-  van.seat = (kind) => { if (mate) { leave(mate); mate = null; } if (kind) mate = sit(kind, -1); return van; };
+  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; } if (kind) mate = sit(kind, -1); return van; };
   const boss = sit('player', 1); boss.root.visible = false; // 敞篷车没人开着跑太怪：车一动，驾驶座上就是自己
   function tagOn() { if (tag) { tag.removeFromParent(); tag.geometry.dispose(); tag = null; } if (!said) return; const a = new THREE.PlaneGeometry(...LABEL), P = [], N = [], U = [], I = []; for (const s of [1, -1]) { const b = P.length / 3; for (let i = 0; i < 4; i++) { P.push(s * (AT.label ?? 0.9), 0.7 + a.attributes.position.getY(i), -0.2 - s * a.attributes.position.getX(i)); N.push(s, 0, 0); U.push(a.attributes.uv.getX(i), a.attributes.uv.getY(i)); } I.push(b, b + 2, b + 1, b + 2, b + 3, b + 1); } a.dispose(); const g = new THREE.BufferGeometry(); for (const [n, v, c] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(v, c)); g.setIndex(I); tag = mesh(g, tagMat, false); shell.add(tag); }
   van.setLabel = (text) => {
@@ -118,13 +117,13 @@ export function buildRoadster({ level = 0, split = false } = {}) {
   van.setLights = (o) => { Object.assign(lamp, o); return van; };
   van.setLevel(level);
   // —— 动画：弹簧悬挂比面包车硬，车身低
-  const a = { t: 0, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0, y: 0, yv: 0, boost: 0, steer: 0, brake: 0 };
+  const bump = makeRng(root.id), a = { t: 0, sp: 0, pitch: 0, pv: 0, roll: 0, rv: 0, y: 0, yv: 0, boost: 0, steer: 0, brake: 0 };
   van.animate = (dt, { speed = 0, steer = 0, boost = false, brake = false, damage = 0 } = {}) => {
     dt = Math.min(dt, 0.1); a.t += dt; const acc = clamp((speed - a.sp) / Math.max(dt, 1e-3), -30, 30); a.sp = speed; a.steer = damp(a.steer, clamp(steer, -1, 1), 12, dt);
     for (let i = 0; i < 4; i++) { wheels[i].rotation.x += (speed * dt) / RD.R; if (i < 2) wheels[i].rotation.y = a.steer * 0.46; } wheelMesh.rotation.z = -a.steer * 1.4;
     if (!bossed && speed > 0.6) { bossed = true; boss.root.visible = true; } if (bossed) boss.animate(dt, { sit: true, look: -a.steer * 0.4 }); mate?.animate(dt, { sit: true, look: Math.sin(a.t * 0.7) * 0.35 });
     const run = clamp(Math.abs(speed) / 20, 0, 1), tp = clamp(-acc * 0.0035, -0.055, 0.06) - (boost ? 0.025 : 0), tr = a.steer * clamp(speed / 22, -1, 1) * 0.05, ty = -0.05 * load;
-    a.pv += ((tp - a.pitch) * 170 - a.pv * 14) * dt; a.pitch += a.pv * dt; a.rv += ((tr - a.roll) * 160 - a.rv * 13) * dt; a.roll += a.rv * dt; a.yv += ((ty - a.y) * 190 - a.yv * 13 + (Math.random() - 0.5) * 20 * run) * dt; a.y += a.yv * dt; // 粒子一样的路面抖动，不进玩法
+    a.pv += ((tp - a.pitch) * 170 - a.pv * 14) * dt; a.pitch += a.pv * dt; a.rv += ((tr - a.roll) * 160 - a.rv * 13) * dt; a.roll += a.rv * dt; a.yv += ((ty - a.y) * 190 - a.yv * 13 + (bump() - 0.5) * 20 * run) * dt; a.y += a.yv * dt; // 粒子一样的路面抖动，不进玩法
     body.position.y = a.y + (van.hop || 0) + (Math.abs(speed) < 0.1 && !boost ? Math.sin(a.t * 38) * 0.0018 : 0); body.rotation.x = a.pitch; body.rotation.z = a.roll + (damage > 0.5 ? (damage - 0.5) * 0.04 : 0);
     const stop = brake || (speed < 0.2 && acc < -1); a.brake = damp(a.brake, stop ? 1 : 0, stop ? 30 : 9, dt); tail.material = tailMats()[a.brake > 0.5 ? 1 : 0]; a.boost = damp(a.boost, boost ? 1 : 0, boost ? 22 : 9, dt); flame.visible = a.boost > 0.03; flame.userData.u.uK.value = a.boost; flame.userData.u.uT.value = a.t % 60;
     const c = lights.userData.ch, bad = damage > 0.7 && Math.sin(a.t * 31) * Math.sin(a.t * 7.3) > 0.35 ? 0.25 : 1; c[CH.on] = 1; lights.userData.head = lamp.head * bad; lights.userData.beam = lamp.beam === null ? undefined : lamp.beam * bad; c[CH.brake] = a.brake; c[CH.red] = 0; c[CH.boost] = a.boost * (0.86 + 0.14 * Math.sin(a.t * 61) * Math.sin(a.t * 37)); lights.userData.u.uGround.value = lamp.ground; lights.geometry.setDrawRange(lamp.shadow ? 0 : lights.userData.first, Infinity);
