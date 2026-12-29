@@ -43,7 +43,7 @@ const HATS = 'folk_hats', HAT = { straw: ['strawhat', .1], fedora: ['flatcap', .
 
 const memo = new Map(), once = (k, f) => { let v = memo.get(k); if (v === undefined) memo.set(k, (v = f())); return v; };
 /** 近处磨圆、远处只把法线理顺；投影替身另有简单的 */
-const round = (g, flat) => soften(g, flat || detail.lite > 1 ? { tol: Infinity } : { tol: .0045 });
+const round = (g, flat, crease = 62) => soften(g, flat || detail.lite > 1 ? { tol: Infinity, crease } : { tol: .0045, crease });
 
 /** 改一份几何：fn(p, n) 直接改点和法线，recol 换颜色。原来那份不动 */
 function remake(g, fn, recol) {
@@ -120,7 +120,8 @@ function wear(k, S, p, c, m) {
 /** 公用街坊的帽子、卷发：有定稿就戴上，返回 true。c 换成的颜色（按种子来的）；under 外头还扣着帽子，上半截压扁 */
 export function hatted(k, id, c, under = false) {
   const h = HAT[id]; if (!h || !has(HATS)) return false; const g = geoOf(HATS, h[0]); if (!g) return false; if (detail.lite > 2) return false;
-  const from = { curls: '#cfa1b3', flatcap: '#e29655' }[h[0]], q = c && from ? once(id + c, () => tint(g, from, c)) : g; into(k, null, { geo: round(under ? once(id + c + 'under', () => remake(q, (p) => { const t = 1 - .3 * step(p.y, 0, .14); p.x *= t; p.z *= t; p.y = Math.min(p.y, .2); })) : q), y: HY + h[1], bone: B.head }); return true;
+  // 卷发是一团团小球，每团才三十来面，折角按 62 度算会留一身棱：整团磨圆
+  const from = { curls: '#cfa1b3', flatcap: '#e29655' }[h[0]], q = c && from ? once(id + c, () => tint(g, from, c)) : g; into(k, null, { geo: round(under ? once(id + c + 'under', () => remake(q, (p) => { const t = 1 - .3 * step(p.y, 0, .14); p.x *= t; p.z *= t; p.y = Math.min(p.y, .2); })) : q, false, h[0] === 'curls' ? 180 : 62), y: HY + h[1], bone: B.head }); return true;
 }
 /** 整件换个色调：明暗、花纹都留着 */
 const tint = (g, from, to) => { const a = lin(from), b = lin(to), q = remake(g), C = q.attributes.color; for (let i = 0; i < C.count; i++) C.setXYZ(i, Math.min(1, (C.getX(i) * b[0]) / a[0]), Math.min(1, (C.getY(i) * b[1]) / a[1]), Math.min(1, (C.getZ(i) * b[2]) / a[2])); return q; };

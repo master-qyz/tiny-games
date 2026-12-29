@@ -58,7 +58,7 @@ class Tiger {
     const yaw = this.a + clamp(wrapAngle(Math.atan2(S.player.pos.x - this.x, S.player.pos.z - this.z) - this.a), -0.7, 0.7) * 0.6; // 总往身前吐，稍微偏向人那边，免得落到虎背后
     G.coins.spit(this.mx, T.mouthH, this.mz, yaw, q.n, q.total, big ? 0.95 : 0.7, this.fx, this.fz); _a.set(this.mx, T.mouthH, this.mz); S.fx.emit('coin', _a, big ? 20 : 8, { speed: 3, up: 3 }); S.fx.emit('star', _a, big ? 18 : 6, { speed: 3, up: 3 });
     this.float(`×${mult}  +${money(q.total)}`, 'gold', big ? 1.5 : 1.15); if (big) { S.fx.emit('confetti', _a, 40, { speed: 5, up: 5 }); S.hitStop(0.12); S.engine.shake(0.4); G.push = 1; G.talk.say(say(SAID.six)); } else S.engine.shake(0.12);
-    G.paid += q.total; S.bus.emit('tiger:out', { i: this.i, mult, again: this.again, gold: this.r.gold, value: q.total });
+    G.paid += q.total; if (big) G.six = (G.six || 0) + 1; S.bus.emit('tiger:out', { i: this.i, mult, again: this.again, gold: this.r.gold, value: q.total });
   }
   _rest() { this.meal = null; this.r = null; if (this.o.asleep) { this.go('sleep'); sound(this.S, 'tg_sleep'); this.G.slept(this); } else this.go(this.dist() < T.far ? 'open' : 'far'); }
   /** 不吃的东西：呸，头一扭 */
@@ -180,7 +180,7 @@ export default class Casino {
     const S = this.S, left = this.list.filter((q) => q.st !== 'sleep').length; S.bus.emit('tiger:sleep', { i: tg.i, left }); if (left) return; S.light.dim(0.8); this.talk.say(say(SAID.full), 20);
   }
   alarm() { this.teach?.stop(); }
-  leave() { this.feeding = null; this.teach?.stop(); hum(this.S, 'tg_hall', 0); this.S.run.tiger = { fed: this.list.filter((q) => q.o.fed > 0).length, value: this.fedV, paid: this.paid, left: this.coins.left() }; }
+  leave() { this.feeding = null; this.teach?.stop(); hum(this.S, 'tg_hall', 0); this.S.run.tiger = { fed: this.list.filter((q) => q.o.fed > 0).length, value: this.fedV, paid: this.paid, six: this.six || 0, left: this.coins.left() }; }
   update(dt) {
     const S = this.S, live = S.phase === 'play'; if (this.feeding && S.interact.active !== this.feeding.target) this.feeding = null;
     for (let k = dt; k > 1e-6; k -= 0.1) { const h = Math.min(0.1, k); if (live) for (const q of this.list) q.update(h); this.coins.update(h); } // 切后台回来一步太长：拆成小步走

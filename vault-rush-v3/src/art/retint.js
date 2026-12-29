@@ -17,6 +17,8 @@ export const ready = (id, node = 'body') => has(id) && !!geoOf(id, node);
 export const moved = (g, fn) => { const q = g.clone(), P = q.attributes.position, v = new THREE.Vector3(); q.userData = {}; for (let i = 0; i < P.count; i++) { fn(v.fromBufferAttribute(P, i)); P.setXYZ(i, v.x, v.y, v.z); } q.computeBoundingSphere(); q.computeBoundingBox(); return q; };
 /** 高画质磨圆，中低档用原样（面数正好在预算里）。方板子别磨，会鼓成枕头 */
 export const fine = (g, tol = 0.005, crease = 50) => (toyTier.hi ? soften(g, { tol, crease }) : g);
+/** 只把挑中的那些小东西磨圆（果子、杯子），别的原样：pick 同 only 的 keep。中低档原样返回 */
+export const plump = (g, pick, tol = 0.002) => (toyTier.hi ? [only(g, (...a) => !pick(...a)), soften(only(g, pick), { tol, crease: 180 })] : [g]);
 /** 停电的晚上：自己发光的面全灭 */
 export function unlit(g) { const q = g.clone(), C = q.attributes.color, S = q.attributes.pbr; q.userData = {}; for (let i = 0; i < S.count; i++) if (S.getZ(i) > 0) { S.setXYZ(i, 0.58, 0, 0); C.setXYZ(i, C.getX(i) * 0.3, C.getY(i) * 0.3, C.getZ(i) * 0.34); } return q; }
 /** 按表面挑三角形：keep(颜色 [r,g,b] 线性, 表面 [糙, 金, 光], 三个点的平均位置) 为真的留下 */

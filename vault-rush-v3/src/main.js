@@ -8,6 +8,7 @@ import { haptics } from './core/haptics.js';
 import { State } from './game/state.js';
 import { createRun } from './game/run.js';
 import { isEmpty } from './game/settle.js';
+import { earn, earned } from './game/feats.js';
 import { actDone } from './game/story.js';
 import { blank } from './game/night.js';
 import { canStart } from './game/chain.js';
@@ -21,7 +22,7 @@ import { createScreen } from './core/screen.js';
 import { takeCarried } from './core/carry.js';
 import { holdOut, dropOut, outElsewhere } from './core/outlock.js';
 import { prefs, setPref } from './core/prefs.js';
-import { storage } from './core/platform.js';
+import { achieve, storage } from './core/platform.js';
 import { h } from './core/util.js';
 import { L } from './i18n.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
@@ -84,6 +85,7 @@ class Game {
     globalThis.__vr = this; if (debug) this.debug = { start: (o) => this.start(o) }; // 机器人唯一的进场口
 
     this.back = this.state.d.out && await outElsewhere() ? null : this.state.resumeOut(); // 上一单中途关了网页：先收尾，老街上飘一句。另一页正打着的那一单不碰
+    this.feats(null, true); this.state.bus.on('chapter', () => this.feats()); // 平台成就：以前记下的开机再报一遍；金猫到家不走结算，听换章
     await fonts;
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || 'corner';
     const opt = { ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
@@ -118,7 +120,9 @@ class Game {
     return this.home(run);
   }
   /** 回街：先落账、落盘，再转场，转场时关掉网页也不丢这一单。够条件再来一家、或者连环劫刚打完一站，先开“不回家”那一页 */
-  async home(run) { const sum = this.state.settle(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
+  async home(run) { const sum = this.state.settle(run); this.feats(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
+  /** 新达成的成就记进存档、告诉平台（网页版没人接）。all：把记着的全报一遍 */
+  feats(run = null, all = false) { const { d } = this.state, now = earn(d, run); if (now.length) this.state.touch(); for (const id of all ? earned(d) : now) achieve(id); }
   /** “不回家”那一页（ui/kit/chain.js）：挑好下一家就直接出发，返回 true。run 不给 = 停在两站之间关了网页，回来接着问 */
   async again(run = null) {
     const { d } = this.state; if (run ? !run.chainN && !canStart(d, run) : !d.chain) return false; const { openChain } = await import('./ui/kit/chain.js'), card = await openChain(this.ctx, { run }); if (!card) return false;

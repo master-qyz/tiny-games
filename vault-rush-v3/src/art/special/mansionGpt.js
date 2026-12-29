@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { geoOf, into } from '../gpt/index.js';
 import { lathe, sphere } from '../kit.js';
-import { fine, moved, tint } from '../retint.js';
+import { fine, moved, only, tint } from '../retint.js';
 import { split } from '../soften.js';
 
 const PI = Math.PI, BEDS = 'mansion_bed', NEST = 'mansion_nest', LOOTS = 'mansion_treasures';
@@ -31,7 +31,8 @@ const which = (b) => { const w = b[1] - b[0], h = b[3]; return h > 1.8 && h < 1.
  */
 export function bed(k, low) {
   const raw = geoOf(BEDS); if (!raw) return false; const m = split(raw, which), put = (n, round, fn) => { let g = tint(m.get(n), SHEET); if (fn) g = moved(g, fn); into(k, null, { geo: round ? fine(g, 0.004) : g, ...WIDE }); };
-  put('rest'); put('post', true); put('sheet', false, (p) => { p.y = 0.35 + (p.y - 0.35) * 0.64; }); put('pillow', true, (p) => { p.y -= 0.28; }); put('head', false, (p) => { p.z = Math.max(p.z, -1.32); if (p.y < 0.5) p.y = 0.12; else if (low && p.y > 0.6) p.y = 0.6 + (p.y - 0.6) * 0.42; });
+  for (const up of [true, false]) into(k, null, { geo: fine(only(tint(m.get('post'), SHEET), (_c, _s, p) => p[1] > 1.585 === up), 0.004, up ? 180 : 50), ...WIDE }); // 柱顶的金球整只磨圆，柱身的棱留着
+  put('rest'); put('sheet', false, (p) => { p.y = 0.35 + (p.y - 0.35) * 0.64; }); put('pillow', true, (p) => { p.y -= 0.28; }); put('head', false, (p) => { p.z = Math.max(p.z, -1.32); if (p.y < 0.5) p.y = 0.12; else if (low && p.y > 0.6) p.y = 0.6 + (p.y - 0.6) * 0.42; });
   if (!low) { put('ingot', true); put('board'); } return true;
 }
 /** 被子和床尾的红毯：原点在 BED.quilt。压扁，中间拱起来盖得住肚子 */

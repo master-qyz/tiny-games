@@ -3,7 +3,7 @@
 //   A 牌坊立在哪儿　A−70 起路往门洞收　A−90 起警车收队　A+ROW 花车那一排
 // 过牌坊之后车慢慢停在街里，镜头绕到侧前方往回看：猫、那一排车、牌坊、外头的警车都在一个画面里。看过几秒自己走，按动作键就不等。
 import * as THREE from 'three';
-import { box, cyl, sphere, taper, tube } from '../art/kit.js';
+import { box, cachedGeo, cyl, sphere, taper, tube } from '../art/kit.js';
 import { cityMesh } from '../art/buildings.js';
 import { D } from '../art/detail.js';
 import { textTex, fitText } from '../art/materials.js';
@@ -15,6 +15,7 @@ import { archGate, build, glowTexture, lanternLine, lightPool, pegMat } from './
 import { reacher, hatman, cook } from './people.js';
 import { Finale } from './finaleBase.js';
 import { REFLECT_LAYER } from './reflect.js';
+import { painted } from '../street/signpost.js';
 
 const HALF = 3.75, ROW = 9, STAND = 6, SHOW = 5.2; // 门洞半宽；花车那排离牌坊几米；警车停在牌坊外几米；这一段演几秒
 const COL = ['#ee5f3c', '#ffc648', '#2f9f98', '#fff0d0', '#e8896a', '#5a86a8', '#c8566a'].map((c) => new THREE.Color(c)), NAVY = new THREE.Color('#33507f'), _g = new THREE.Vector3();
@@ -32,7 +33,7 @@ export class HomeFinale extends Finale {
   constructor(g) {
     super(g); const T = g.track, A = (this.A = g.plan.total - 40), w = g.R.half; this.trig = A - 250; this.show = 0; this.passed = false; this.n = 0; this.shut = 0;
     const gate = new THREE.Group(), m = model('archway', { cast: true }); gate.name = 'homegate';
-    if (m) { m.root.scale.set(1.78, 1.5, 1.7); if (m.nodes.plaque) m.nodes.plaque.visible = true; gate.add(m.root); } else gate.add(archGate(HALF * 2 + 1.2, L('老街', 'OLD STREET')));
+    if (m) { m.root.traverse((o) => { if (o.geometry && o.name !== 'decal') { const q = o.geometry; o.geometry = cachedGeo('homearch:' + o.name, () => painted(q.clone())); }; }); m.root.scale.set(1.78, 1.5, 1.7); if (m.nodes.plaque) m.nodes.plaque.visible = true; gate.add(m.root); } else gate.add(archGate(HALF * 2 + 1.2, L('老街', 'OLD STREET')));
     if (m) { // 横匾上的字、两盏灯笼（街上那座是另外画的，路上这座大一号）
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.95, 0.87), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.55, map: textTex(640, 112, (c, W, H) => { c.fillStyle = '#7d1f14'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ffc23d'; c.lineWidth = 7; c.strokeRect(6, 6, W - 12, H - 12); fitText(c, L('老街', 'OLD STREET'), W / 2, H / 2 + 4, W - 60, 88, { color: '#ffd35a', spacing: L(60, 12) }); }) }));
       sg.material.emissiveMap = sg.material.map; sg.position.set(0, 7.68, 0.9); gate.add(sg); this.sign = sg;

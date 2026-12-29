@@ -39,6 +39,8 @@ export function onSpecialEnd(save, id, ok, n) {
 const two = (x) => Math.round(x * 100) / 100;
 /** 印钞机的一卷纸：第几秒卡，三步预告各在第几秒 */
 function roll(r) { const u = ([a, b]) => a + (b - a) * r(), jam = u(PRESS.jam); return { jam: two(jam), shake: two(jam - u(PRESS.lead.shake)), smoke: two(jam - u(PRESS.lead.smoke)), shrill: two(jam - u(PRESS.lead.shrill)) }; }
+/** 几格车厢时，一块钞砖值多少底价（花票再乘 PRESS.junk） */
+export const brickOf = (slots) => { const [lo, hi] = SPECIAL.stock, [a, b] = PRESS.price; return a + (b - a) * Math.min(1, Math.max(0, (slots - lo) / (hi - lo))); };
 /** 肥房、瘦房：盖着的、不是最深那间里各挑一间 */
 const rooms = (place, r) => { const a = r.shuffle((MAPS[place]?.rooms || []).filter((q) => !q.deep)); return a.length > 1 ? { fat: [a[0].id], thin: [a[1].id] } : { fat: [], thin: [] }; };
 /**

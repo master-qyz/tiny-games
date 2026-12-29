@@ -83,10 +83,12 @@ export function boardGeo(c, st) {
 const ARCH = (old) => (g, w, h) => { g.fillStyle = old ? '#7c6b58' : '#8f2c1c'; g.fillRect(0, 0, w, h); text(g, L('老街', 'OLD STREET'), w / 2, h / 2 + .01, w - .3, h * .84, old ? '#c9b893' : '#ffd98a', { stroke: old ? '#c9b893' : '#ffd98a', sw: .014, sp: L(.7, .06) }); };
 /** 定稿的柱子粗了快一倍，挡住半条街：横梁以下收到占地表（data/town.js 的 arch1、arch2）那么粗、站回那儿 */
 const slim = (v) => { if (v.y > 4.6 || Math.abs(v.x) < 2.2) return; const s = Math.sign(v.x); v.x = s * (2.6 + (Math.abs(v.x) - 2.82) * .68); v.z *= .68; };
+/** 柱脚那一截漆原来往下褪成石头色，只有上下两圈点，褪出来是一圈锯齿：整根刷成红的，靠近石墩的一圈暗一点 */
+export const painted = (g) => { const P = g.attributes.position, C = g.attributes.color, S = g.attributes.pbr; for (let i = 0; i < P.count; i++) if (S.getX(i) < .3 && P.getY(i) < 1) C.setXYZ(i, .42, .033, .007); return g; };
 /** 街口牌坊（初稿）。原点在两根柱子正中的地面，正面 +Z；净宽 4.2，横梁底 4.5 米。st.tier：第 1 档横匾歪着，第 3 档起扶正亮灯 */
 export function archGeo(c, st) {
   if (geoOf('archway')) { // GPT 的：柱子、瓦顶、横匾、灯座都有；第 1 档整个做旧、横匾歪着，字和灯这里补
-    const old = st.tier < 2, fine = st.tier > 2, tilt = { y: old ? 5.1 : 5.22, z: .14, rz: old ? -.13 : 0, x: old ? .1 : 0 }, put = () => { c.at({ sx: .925 }, () => into(c, null, { geo: once('archway', geoOf('archway'), (g) => moved(g, slim)), cast: false })); c.at(tilt, () => into(c, 'archway', { node: 'plaque', sy: 1.3 })); }; old ? aged(c, put) : put(); for (const s of [1, -1]) castBox(c, s * 2.4 - .24, s * 2.4 + .24, 0, 4.7, -.24, .24); castBox(c, -3, 3, 4.7, 5.9, -.4, .4);
+    const old = st.tier < 2, fine = st.tier > 2, tilt = { y: old ? 5.1 : 5.22, z: .14, rz: old ? -.13 : 0, x: old ? .1 : 0 }, put = () => { c.at({ sx: .925 }, () => into(c, null, { geo: once('archway', geoOf('archway'), (g) => painted(moved(g, slim))), cast: false })); c.at(tilt, () => into(c, 'archway', { node: 'plaque', sy: 1.3 })); }; old ? aged(c, put) : put(); for (const s of [1, -1]) castBox(c, s * 2.4 - .24, s * 2.4 + .24, 0, 4.7, -.24, .24); castBox(c, -3, 3, 4.7, 5.9, -.4, .4);
     c.at(tilt, () => c.face(old ? 'arch0' : 'arch1', 3.26, .42, ARCH(old), { y: .012, z: .336 }, fine ? .5 : 0, 1.6));
     if (!old) for (const s of [1, -1]) lantern(c, s * 1.836, 4.29, 0, .85, { e: fine ? 1.15 : .6 }); [-1.985, -1.19, -.4, .4, 1.19, 1.985].forEach((x, i) => { const on = fine || (!old && i % 3 !== 1); if (old ? i % 5 === 0 || i === 3 : i % 5) c.add(sphere(.075, 9, 6), on ? '#ffe2a0' : '#8d8577', on ? [.6, 0, fine ? 2.2 : 1.2] : 'gloss', { x: x * .925, y: 4.63, ...NO }); }); return; // 灯泡：第 1 档只剩三只还是灭的，第 2 档起两头的灯座改挂红灯笼，当中修好两只，第 3 档全亮
   }

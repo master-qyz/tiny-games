@@ -24,7 +24,7 @@ import { crack } from './draft.js';
 
 const DECO = { plant: P.plant, crate: P.crate, lamp: P.lamp, barrier: P.barrier };
 // 投影替身：方方正正的家具，中档以上只用一个藏在里面的方块投影，影子一样，省一半三角形。[宽, 高, 深, 颜色, 前后偏移]
-const SHADE = { counter: [1.9, 0.94, 0.42, '#3a2a22'], glass: [1.9, 0.94, 0.42, '#3a2a22'], planter: [1.8, 0.4, 0.4, '#2c4a30'], pillar: [0.5, 2, 0.5, '#e8dcc0'], kiosk: [1.2, 0.8, 0.4, '#3a2a22'], generator: [1.5, 1.15, 0.7, '#3a4a50'], cabinet: [0.76, 1.15, 0.36, '#3a4a50'], boss: [1.8, 0.6, 0.5, '#4a2a1c'], bookcase: [1.66, 1.76, 0.03, '#4a2a1c', -0.19], rack: [1.6, 0.64, 0.24, '#5a1f1a', -0.3], box: [1.76, 1.94, 0.04, '#3a4a50', -0.22], cash: [1.7, 1.48, 0.01, '#143f3d', -0.29] };
+const SHADE = { counter: [1.9, 0.94, 0.42, '#3a2a22'], glass: [1.9, 0.94, 0.42, '#3a2a22'], planter: [1.8, 0.4, 0.4, '#2c4a30'], pillar: [0.4, 2, 0.4, '#e8dcc0'], kiosk: [1.2, 0.8, 0.4, '#3a2a22'], generator: [1.5, 1.15, 0.7, '#3a4a50'], cabinet: [0.76, 1.1, 0.36, '#3a4a50'], boss: [1.8, 0.6, 0.5, '#4a2a1c'], bookcase: [1.66, 1.76, 0.03, '#4a2a1c', -0.19], rack: [1.6, 0.64, 0.24, '#5a1f1a', -0.3], box: [1.76, 1.94, 0.04, '#3a4a50', -0.22], cash: [1.7, 1.48, 0.01, '#143f3d', -0.29] };
 const shade = (o, id) => { const q = SHADE[id]; if (!q) return o; for (const m of o.children) if (m.isMesh) m.castShadow = false; const s = caster(new THREE.BoxGeometry(q[0], q[1], q[2]), q[3], 0); s.position.set(0, q[1] / 2 + 0.05, q[4] || 0); o.add(s); return o; };
 /** 倒影替身（高、极致档）：地上的倒影是糊的，另备一份低档面数的陈设和墙，只在镜子那一层（MIRROR）画；正本从镜子里藏起来 */
 const MIRROR = 1, rough = (fn, lv = 0.55) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = lv; setLite(lv < 0.6 ? 0 : 1); try { return fn(); } finally { toyTier.hi = hi; toyTier.lod = lod; setLite(hi ? 2 : 0); } };
