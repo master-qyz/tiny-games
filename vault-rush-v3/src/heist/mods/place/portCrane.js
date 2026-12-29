@@ -45,7 +45,7 @@ export class Crane {
   _choose(dt) {
     const S = this.S, I = S.input, m = I.move, c = this.M.list[this.sel], P = S.player; if (P.busy !== this.mine || P.grab) { this._off(); return; }
     const ax = Math.abs(m.x), ay = Math.abs(m.y), big = Math.max(ax, ay); this.rep -= dt; if (big < 0.4) { this.rep = 0; this.hot = false; } else if (!this.hot || this.rep <= 0) { this.rep = this.hot ? 0.24 : 0.42; this.hot = true; if (ax >= ay) this.move(Math.sign(m.x), 0); else this.move(0, -Math.sign(m.y)); }
-    S.cam.lx = c.x - P.pos.x; S.cam.lz = c.z - P.pos.z - (S.engine.w < S.engine.h ? 4.4 : 0); // 镜头挪到选中的那只头顶；竖屏往北多看一点，箱子落在舱单下面
+    S.cam.lx = c.x - P.pos.x + (S.engine.h < 481 ? 2.4 : 0); S.cam.lz = c.z - P.pos.z - (S.engine.w < S.engine.h ? 4.4 : 0); // 镜头挪到选中的那只头顶；舱单挡着的那边让开：竖屏箱子往下落，手机横着往左落
     if (I.btn('throw').pressed) { this.exit(); return; } if (I.btn('action').pressed) this.go(this.sel);
   }
 

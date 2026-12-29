@@ -136,7 +136,11 @@ export class Haul {
     this._ride(1 - 0.72 * smooth(clamp((t - 0.35) / 0.9, 0, 1)), _a); if (t > 0.35) { this.box.position.copy(_a); this.box.position.z += 0.6 * clamp((t - 0.35) / 0.9, 0, 1); } // 板车自己滑回坡下
     for (let i = 0; i < 4; i++) { const k = clamp((t - 0.95 - i * 0.28) / 0.22, 0, 1), m = this.straps[i]; if (k > 0 && !m.visible) { m.visible = true; S.audio.play('zstrap', { rate: 0.94 + i * 0.05 }); } if (k > 0) m.scale.set(1, q.k * (1 + (1 - easeOutBack(k)) * 0.8), 1); }
     if (t > 2.15 && !this.said.on) { this.said.on = true; this.bed.tail(0); S.audio.play('catbell'); S.light.burst(this.x, this.zr + 2.6, 1, 9, 9, 1.1, '#ffd890', 2.2); S.fx.emit('star', _a.set(this.x, 2.4, this.zb), 26, { speed: 4.6, up: 4 }); S.fx.emit('confetti', _a.set(this.x, 2.6, this.zb), 30, { speed: 4, up: 4 }); S.ui.banner(L('坐稳了', 'Hold on tight.'), this.bye(), 'gold', 2200); this.cat.light('gold', 0.9); this.cat.light('paw', 1.2); }
-    if (t > 2.15) this.cat.wave(clamp((t - 2.3) / 1.1, 0, 1)); if (t > TIED && !this.over) { this.over = true; S._finalize(true, 'act'); S._end(); }
+    this._aside(dt); if (t > 2.15) this.cat.wave(clamp((t - 2.3) / 1.1, 0, 1)); if (t > TIED && !this.over) { this.over = true; S._finalize(true, 'act'); S._end(); }
+  }
+  /** 躺平的时候人从坡脚绕到拖车边上：先往旁边让，再往前走到猫跟前。镜头跟着人，整只猫就进画面了 */
+  _aside(dt) {
+    const S = this.S, P = S.player, p = P.pos, s = (this.sd ||= p.x < this.x ? -1 : 1), x = this.x + s * 2.35, z = this.zb + 0.4, out = Math.abs(p.x - this.x) > 1.6, dx = x - p.x, dz = out ? z - p.z : 0, d = Math.hypot(dx, dz), v = Math.min(5, d / Math.max(dt, 1e-3)); if (d > 0.04) { P.vx = (dx / d) * v; P.vz = (dz / d) * v; p.x += P.vx * dt; p.z += P.vz * dt; P.yaw = dampAngle(P.yaw, Math.atan2(dx, dz), 12, dt); } else { P.vx = P.vz = 0; P.yaw = dampAngle(P.yaw, Math.atan2(this.x - p.x, -0.6), 10, dt); }
   }
   bye() { return ''; }
   /** 躺下以后摆在哪（拖车自己的坐标）、缩到几成；k 绑带高矮。第三幕的金猫也是这么躺的（escape/mods/big/catpaw.js） */
@@ -178,7 +182,7 @@ export class GoldHaul extends Haul {
     const S = this.S, A = this.A; A.hush = false; A.open('hall', 1); S.audio.play('zlift'); S.ring('big', { force: true }); this.cat.light('eye', 1.2); S.ui.banner(L('铃响了，拖着走！', "The bell's ringing. Pull!"), L('抱住猫脚的，走回去推开', 'Shove off anyone who hugs its feet'), 'bad', 2400);
     this.extra.forEach((m, i) => { const [who, zh, en] = PUSH[i]; m.root.visible = true; const q = this.join(who, this.tow.x - 1.6 + i * 1.6, this.tow.z + 2.6, { m }); S.puff(_a.set(q.x, 0, q.z), 8); this.speak(q, L(zh, en)); }); this.extra = [];
   }
-  onHome() { this.halo.visible = false; this.cat.pose(0); for (const g of this.S.guards.list) if (!DOWN.has(g.state) || g.state === 'enter') { g.state = 'watch'; g.vx = g.vz = 0; } } // 追不上了，站在原地看着
+  onHome() { this.halo.visible = false; this.cat.pose(0); for (const g of this.S.guards.list) if (!DOWN.has(g.state) || g.state === 'enter') { g.state = 'watch'; g.vx = g.vz = 0; } for (const g of this.S.guards.list) if (g.state !== 'gone' && Math.hypot(g.x - this.dock.x, g.z - this.dock.z) < 3.4) this.S.guards.down(g, 2.4, 'ram', (g.x < this.x ? -1 : 1) * 4, 6, 2.6); } // 追不上了，站在原地看着；挤在坡脚的那几个让拖车颠下来
 
   // ---------------------------------------------------------------- 保安
   /** 从哪儿进来：猫在里头三间，走那间的小门；推拉门一开，走正门 */
@@ -195,7 +199,7 @@ export class GoldHaul extends Haul {
   /** 离得最近的出口：不干了的往那儿走 */
   _exit(g) { const i = this.room(g.z), D = i > 2 || this.di < 0 ? this.front[0] : this.doors[i]; return D; }
   drive(g, dt) {
-    if (g.state === 'cling') return this.tow.hang(g); const S = this.S; if (g.state === 'watch') { g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(this.x - g.x, this.zb - g.z), 6, dt); return RUN; }
+    if (g.state === 'cling') return this.tow.hang(g); const S = this.S; if (this.st === 'tied' && !(g.stun > 0) && g.state !== 'watch' && !DOWN.has(g.state)) g.state = 'watch'; if (g.state === 'watch') { g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(this.x - g.x, this.zb - g.z), 6, dt); return RUN; }
     if (g.state === 'pant') { g.vx = g.vz = 0; PANT.lean = 0.5 + Math.sin(g.t * 7) * 0.07; if (g.t > K.pant) { g.state = 'chase'; g.t = 0; } return PANT; }
     if (g.state === 'quit') { const D = (g.out ||= this._exit(g)); if (Math.hypot(D.x - g.x, D.z - g.z) < 1 || g.t > 9) { g.state = 'gone'; this.quits.push(g); return RUN; } this._to(g, D, 2.6, dt, (D.f ||= {})); return RUN; }
     if (g.state !== 'chase' || !g.hug || g.lure || this.st !== 'haul' && this.st !== 'load') return null; const T = this.tow, l = Math.hypot(T.x - g.x, T.z - g.z); if (T.grips.length >= 3 && l < T.r + 2.2) { g.vx = damp(g.vx, 0, 10, dt); g.vz = damp(g.vz, 0, 10, dt); g.yaw = dampAngle(g.yaw, Math.atan2(T.x - g.x, T.z - g.z), 8, dt); return RUN; } /* 没位子了，在边上干着急 */ if (l < T.r + 0.75) { this.cling(g); return null; } this._to(g, T, S.guards.base * g.speed * S.mult.get('guardSpeed'), dt, this.fd ||= {}, true); return RUN;

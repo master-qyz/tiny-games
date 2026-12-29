@@ -8,7 +8,7 @@ export const isWall = (c) => WALLISH.includes(c);
 const isVoid = (c) => c === ' ';
 const THICK = { '#': 0.7, '%': 1.1 };
 export const STEP = 0.5, RES = CELL / STEP; // 寻路网格
-const FAR = 1e9, BUCK = Array.from({ length: 8 }, () => []);
+const FAR = 1e9, BUCK = Array.from({ length: 8 }, () => []), OUT = { out: true };
 
 export class Grid {
   constructor(map) {
@@ -179,10 +179,10 @@ export class Grid {
 
   // ---------- 视线 ----------
   /** 半径 r 的圆能否从 a 直线走到 b */
-  los(ax, az, bx, bz, r = 0.3, { skip = null, h = 0 } = {}) {
+  los(ax, az, bx, bz, r = 0.3, { skip = null, h = 0, out = false } = {}) { // out：起点自己陷在里头的那几块不算挡着
     const dx = bx - ax, dz = bz - az, x0 = Math.min(ax, bx) - r, x1 = Math.max(ax, bx) + r, z0 = Math.min(az, bz) - r, z1 = Math.max(az, bz) + r;
     for (const s of this.solids) {
-      if (!s.on || s.h < h || (skip && s.tag === skip) || s.x1 < x0 || s.x0 > x1 || s.z1 < z0 || s.z0 > z1) continue;
+      if (!s.on || s.h < h || (skip && s.tag === skip) || s.x1 < x0 || s.x0 > x1 || s.z1 < z0 || s.z0 > z1 || (out && ax > s.x0 && ax < s.x1 && az > s.z0 && az < s.z1)) continue;
       let t0 = 0, t1 = 1, ok = true;
       for (let k = 0; k < 2 && ok; k++) {
         const o = k ? az : ax, d = k ? dz : dx, lo = (k ? s.z0 : s.x0) - r, hi = (k ? s.z1 : s.x1) + r;
@@ -221,14 +221,14 @@ export class Grid {
   }
   nodeX(n, k) { return this.ox + (k % n.NW) * STEP; }
   nodeZ(n, k) { return this.oz + ((k / n.NW) | 0) * STEP; }
-  node(n, x, z) { // 最近的可走结点；挡在薄隔断另一侧的不算
+  node(n, x, z) { // 最近的可走结点；挡在薄隔断另一侧的不算。起点陷在家具里（东西贴着柜子放）的时候，那件家具自己不算隔断，不然身边几圈全被罚，反倒挑中柜子背面 2.5 米外的
     const i = clamp(Math.round((x - this.ox) / STEP), 0, n.NW - 1), j = clamp(Math.round((z - this.oz) / STEP), 0, n.NH - 1);
     if (n.free[j * n.NW + i]) return j * n.NW + i;
     let best = -1, bd = 1e9;
     for (let R = 1; R < 13 && (best < 0 || bd > (R - 0.5) ** 2 * STEP * STEP); R++) for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a += Math.abs(b) === R ? 1 : 2 * R) {
       const u = i + a, v = j + b;
       if (u < 0 || v < 0 || u >= n.NW || v >= n.NH || !n.free[v * n.NW + u]) continue;
-      const px = this.ox + u * STEP, pz = this.oz + v * STEP, d = (px - x) ** 2 + (pz - z) ** 2 + (R < 5 && !this.los(x, z, px, pz, 0) ? 9 : 0);
+      const px = this.ox + u * STEP, pz = this.oz + v * STEP, d = (px - x) ** 2 + (pz - z) ** 2 + (R < 5 && !this.los(x, z, px, pz, 0, OUT) ? 9 : 0);
       if (d < bd) { bd = d; best = v * n.NW + u; }
     }
     return best;

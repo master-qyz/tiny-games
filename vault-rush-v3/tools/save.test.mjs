@@ -10,6 +10,7 @@ import { landed, sites, sets, cat, queue } from '../src/game/progress.js';
 import { canBuy, newest } from '../src/game/eco.js';
 import { points } from '../src/game/level.js';
 import { GEAR } from '../src/data/gear.js';
+import { SHOPS, PLAZA } from '../src/data/street.js';
 import { stats } from '../src/game/stats.js';
 
 const V1 = 'vault-rush-save-v1', V2 = 'vault-rush-save-v2', DIR = new URL('./fixtures/', import.meta.url), clone = (o) => JSON.parse(JSON.stringify(o));
@@ -74,5 +75,5 @@ test('存档码：来回一致，换行空格不怕，少一截、改一个字�
 test('存档文件：来回一致，直接贴码也收', () => { const d = parse(file('save-1-early.json')), f = toFile(d, new Date(2026, 0, 2, 3, 4)); assert.equal(f.name, 'flat-broke-20260102-0304.json'); same(fromFile(f.text), d); same(fromFile(toCode(d)), d); assert.deepEqual(fromFile('{}'), { err: 'bad' }); assert.deepEqual(fromFile('not json'), { err: 'bad' }); });
 test('不认识的 id 删掉，对不上的工地拆掉退钱', () => {
   const o = clone(fresh()); o.cash = 100; o.gear.rocket = 9; o.gear.cargo = 99; o.street.shops.tea = 1; o.street.shops.casino = 2; o.street.build = [{ k: 'shop', id: 'tea', to: 1, at: 0, on: 1 }, { k: 'plaza', id: 'lamp', to: 1, at: 9, on: 1 }, { k: 'plaza', id: 'lamp', to: 1, at: 0, on: 1 }]; o.relics.home.ufo = 3; o.night.cards = [{ place: 'nowhere' }]; o.places.moon = { runs: 1 };
-  const d = parse(o); assert.equal(d.gear.rocket, undefined); assert.equal(d.gear.cargo, GEAR.cargo.max); assert.equal(d.street.shops.casino, undefined); assert.deepEqual(d.street.build, [{ k: 'plaza', id: 'lamp', to: 1, at: 2, on: 1 }]); assert.equal(d.cash, 100 + 25000 + 30000); assert.deepEqual(d.relics.home, {}); assert.equal(d.night.cards, null); assert.deepEqual(d.places, {});
+  const d = parse(o); assert.equal(d.gear.rocket, undefined); assert.equal(d.gear.cargo, GEAR.cargo.max); assert.equal(d.street.shops.casino, undefined); assert.deepEqual(d.street.build, [{ k: 'plaza', id: 'lamp', to: 1, at: 2, on: 1 }]); assert.equal(d.cash, 100 + SHOPS.tea.price[0] + PLAZA.lamp.price); assert.deepEqual(d.relics.home, {}); assert.equal(d.night.cards, null); assert.deepEqual(d.places, {});
 });

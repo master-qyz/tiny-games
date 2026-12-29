@@ -1,8 +1,3 @@
 {
- "src/art/facade.js": 43,
- "src/art/furnAtlas.js": 20,
- "src/art/heavy.js": 1,
- "src/art/materials.js": 1,
- "src/art/vehicles.js": 2,
- "src/ui/bankart.js": 2
+ "src/art/materials.js": 1
 }

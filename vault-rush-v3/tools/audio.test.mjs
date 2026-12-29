@@ -48,5 +48,5 @@ test('代码里叫到的名字都真的有：叫错一个就是哑的，控制�
     for (const m of t.matchAll(/\b(?:sfx|snd):\s*('[^']*')/g)) check(f, 'play', lit(m[1])[0]);
     for (const m of t.matchAll(/\b(?:SOUND|NOISE|CLANG|SFX) = ([{[].*?[}\]])[,;]/g)) for (const v of m[1].startsWith('{') ? [...m[1].matchAll(/:\s*\[?('[^']*')/g)].map((q) => q[1]) : m[1].match(/'[^']*'/g) || []) check(f, 'play', lit(v)[0]);
   }
-  assert.ok(seen > 600, '只扫到 ' + seen + ' 处，写法变了，这条要跟着改'); assert.deepEqual(bad.filter((q) => q !== "street/show/homecoming.js loop('crowd')"), []); // 那一处是把人声关掉，等 need/S3-1.patch 合进去就把这个例外删掉
+  assert.ok(seen > 600, '只扫到 ' + seen + ' 处，写法变了，这条要跟着改'); assert.deepEqual(bad, []);
 });

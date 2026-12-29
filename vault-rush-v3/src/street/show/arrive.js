@@ -76,10 +76,10 @@ export function boxCat({ pri = 21 } = {}) {
   return {
     id: 'box', pri, secs: 3, items: [item],
     async run(x) {
-      const b = x.folk.find('bean'), P = x.town.plinth, c = (S.c = paperCat(0)); if (!b) return; c.root.scale.setScalar(.34); x.cam?.to('plinth', .5); x.folk.near(['bean', 'player']); x.folk.place(b, 5.4, 6.8, -2.6); b.carry(c.root, { up: .02, out: .06 }); await x.on(b.walk([2.75, 3.35], { speed: 4.6, act: 'hold', yaw: Math.PI }), 1.4);
+      const b = x.folk.find('bean'), P = x.town.plinth, c = (S.c = paperCat(0)); if (!b) return; c.root.scale.setScalar(.34); x.cam?.to('plinth', .5); x.folk.near(['bean', 'player']); x.folk.place(b, 4.5, 5.6, -2.6); b.carry(c.root, { up: .02, out: .06 }); await x.on(b.walk([2.75, 3.35], { speed: 4.6, act: 'hold', yaw: Math.PI }), 1.4);
       b.carry(null); x.scene.add(c.root); x.audio?.play('whoosh', { vol: .5 }); b.act('throw', .6); const [cx, cz] = FIXED.cat.at; await x.tween(.55, (k) => { c.root.position.set(lerp(2.75, cx, k), lerp(.9, 1.62, k) + Math.sin(k * Math.PI) * 1.5, lerp(3.2, cz + .1, k)); c.root.scale.setScalar(lerp(.34, 1, k)); c.root.rotation.y = .06; }, null);
       c.root.removeFromParent(); c.dispose?.(); S.c = null; advance(x.live, item, x.save()); const p = planOf(x.live); P.setCat(p.cat.kind, p.cat.parts); x.audio?.play('popup'); x.audio?.play('catbell', { vol: .4, delay: .1 }); x.fx?.emit('dust', { x: cx, y: 1.7, z: cz + 1 }, 10, { speed: 2, up: .7, size: .5 }); const r = P.cat?.root; if (r) x.tween(.4, (k) => { const q = Math.sin(k * Math.PI * 1.5) * .12 * (1 - k); r.scale.set(1 + q, 1 - q, 1 + q); }).catch(() => {});
-      b.walk([2.75, 4.5], { speed: 1.6, yaw: Math.PI }); x.talk?.line('box', null, 1.7); await x.wait(1);
+      b.walk([2.75, 4.5], { speed: 1.6, yaw: Math.PI }); x.talk?.line('box', null, 1.7); await x.wait(.85);
     },
     settle(x) { if (S.c) { S.c.root.removeFromParent(); S.c.dispose?.(); } S = {}; advance(x.live, item, x.save()); const p = planOf(x.live), P = x.town.plinth; if (P.kind !== p.cat.kind) P.setCat(p.cat.kind, p.cat.parts); P.cat?.root.scale.setScalar(1); if (x.town.plan) x.town.plan.cat = p.cat; x.folk.settle(['bean'], !x.skipped); },
     calm(x) { x.talk?.line('box', null, 1.2); },

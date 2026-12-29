@@ -72,3 +72,8 @@ test(`新路最长 ${T.most} 米：博物馆断北门、秘宝室断大厅守正
   for (const q in lens) assert.ok(lens[q] <= T.most, `${q} ${lens[q].toFixed(0)} 米`); assert.equal(lens['museum-B-north'], undefined); assert.ok(lens['museum-B-front'] < 55 && lens['museum-D-front'] < 70);
   const { W, at } = night('museum', 5, { plan: { jackAt: 'B', cuts: true } }); for (const p of at) assert.equal(W.judge('north', p.x, p.z).ok, false);
 });
+test('起点陷在家具里：就近挑身边的结点，不会挑到柜子背面或隔壁屋（货贴着柜子放，伙计就是这么原地跑的）；站在空地上的不受影响', () => {
+  for (const id of ['corner', ...FIVE]) { const { G } = night(id, 3), n = G.nav(0.42), box = G.solids.filter((s) => s.on && s.tag !== 'wall'), wall = G.solids.filter((s) => s.on && s.tag === 'wall'); let far = 0; assert.ok(box.length > 20, id);
+    for (const s of box) for (const [u, v] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.12], [0.5, 0.88]]) { const x = s.x0 + (s.x1 - s.x0) * u, z = s.z0 + (s.z1 - s.z0) * v, k = G.node(n, x, z), X = G.nodeX(n, k), Z = G.nodeZ(n, k); assert.ok(k >= 0 && n.free[k], id); far = Math.max(far, hyp(X - x, Z - z)); for (const w of wall) assert.ok(!(x < w.x0 && X > w.x1 && Z > w.z0 && Z < w.z1 && z > w.z0 && z < w.z1), `${id} 挑到墙那边去了`); }
+    assert.ok(far < 1.9, `${id} 最远挑到 ${far.toFixed(2)} 米外`); }
+});

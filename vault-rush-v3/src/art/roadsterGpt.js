@@ -37,6 +37,6 @@ export function shell(K, { cargo = 0 } = {}) {
   const t = P.tail.clone(), C = t.attributes.color, S3 = t.attributes.pbr, q = new THREE.Color('#ff1404'); for (let i = 0; i < C.count; i++) { C.setXYZ(i, q.r, q.g, q.b); S3.setXYZ(i, 0.25, 0, 1); } put(K.tail, t);
   // 行李架不跟着后备箱盖走（上头还绑着箱子），四条腿撑在两边的翼子板上；堆了箱子就不画那两条空皮带
   put(K.cargo, P.rack, { y: 1, z: -1.5 }); if (!cargo) put(K.cargo, P.strap, { y: 1, z: -1.5 }); K.cargo.both((k, s) => { for (const [z, y] of [[-1.12, 1.0], [-1.8, 0.93]]) k.add(tube([[0.47 * s, 1.15, z], [0.6 * s, 1.14, z], [0.67 * s, y, z]], 0.02, 5, 6), CHR, 'chrome'); });
-  K.body.both((k, s) => k.add(cyl(0.05, 0.05, 0.02, 12), '#2a1d1a', 'gloss', { x: 0.6 * s, y: 0.76, z: 2.125, rx: Math.PI / 2 })); // 大灯是一双睁大的眼：点上眼珠
+  K.body.both((k, s) => k.add(cyl(0.05, 0.05, 0.03, 12), '#2a1d1a', 'gloss', { x: 0.59 * s, y: 0.75, z: 2.094, rx: Math.PI / 2 })); // 大灯是一双睁大的眼：点上眼珠
   K.body.add(box(0.46, 0.05, 0.012, 0), '#fbeccb', 'fabric', { x: 0.915, y: 0.79, z: -1.42, ry: Math.PI / 2, rz: 0.12 }); return true; // 擦痕上贴的胶布
 }

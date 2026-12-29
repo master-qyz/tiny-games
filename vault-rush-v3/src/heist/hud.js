@@ -273,14 +273,14 @@ export class Hud {
       for (const oy of OY) for (const ox of OX) {
         const px = x0 + ox, py = y0 + oy; if (ox || oy) if (px < pad - 6 || px > W - pad + 6 || py < top - 30 || py > H - bot + 24) continue;
         let c = Math.hypot(ox, oy) + Math.hypot(ox - el._px, oy - el._py) * 0.35; if (c > bs) continue;
-        const o = (r, k) => { c += over(r, px - 31, py - 31, 62, 78) * k; }; for (const r of this.placed) o(r, r === this.tipR ? 0.6 : 0.2); for (const r of this.rects) o(r, 0.06 * r[4]); if (!inside) o(this.body, 0.3);
+        const o = (r, k) => { c += over(r, px - 31, py - 31, 62, 78) * k; }; for (const r of this.placed) o(r, r === this.tipR ? 2 : 0.2); for (const r of this.rects) o(r, 0.06 * r[4]); if (!inside) o(this.body, 0.3);
         if (c < bs) { bs = c; bx = ox; by = oy; }
       }
       el._px = bx; el._py = by;
     }
     const quick = el._cv ? 24 : 12; el._ox = fresh ? el._px : damp(el._ox, el._px, quick, dt); el._oy = fresh ? el._py : damp(el._oy, el._py, quick, dt); const qx = x0 + el._px, qy = y0 + el._py; this.placed.push([qx - 31, qy - 31, qx + 31, qy + 47]);
     const sx = x0 + el._ox, sy = y0 + el._oy; if (fresh) { el.hidden = false; this.kick(el._pt, 'pop'); } el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
-    const cv = !!this.tipR && over(this.tipR, sx - 31, sy - 31, 62, 78) > 60; if (el._cv !== cv) { el._cv = cv; el.style.opacity = cv ? 0.22 : ''; } // 正往旁边让、还压着操作提示的那一小会儿，先透过去看得见字
+    const cv = !!this.tipR && over(this.tipR, sx - 31, sy - 31, 62, 78) > 60; if (el._cv !== cv) { el._cv = cv; el.style.opacity = cv ? 0 : ''; } // 正往旁边让、或者屏幕太小实在让不开：票签上的字要紧，箭头先不画，等它收了再露
     const a = (inside ? 1.5708 : _p.z > 1 ? Math.atan2(dy, dx) : Math.atan2(_p.y - sy, _p.x - sx)).toFixed(2); if (el._a !== a) { el._a = a; el._pt.style.transform = `rotate(${a - 0.7854}rad)`; } this.txt(lt, label); // 水滴的尖角本来朝右下 45 度
   }
   _edges(dt) {
@@ -299,7 +299,7 @@ export class Hud {
   /** 画面边缘的氛围：警报是左右交替的警灯，最后 15 秒随秒针收紧，被拍到泛黄 */
   _edgeFx() {
     const E = this.e, S = this.S, live = S.phase !== 'intro', m = S.alarm && live ? 'alarm' : this._seen ? 'cam' : S.phase === 'play' && S.time <= 15 && S.clockTalk ? 'hot' : ''; if (this.c.vg !== m) { this.c.vg = m; E.vig.dataset.m = m; }
-    S.engine.hold.vignette = m === 'alarm' ? 0.34 : m === 'hot' ? 0.12 + (1 - S.time / 15) * 0.2 : 0;
+    S.engine.hold.vignette = m === 'alarm' ? 0.12 : m === 'hot' ? 0.12 + (1 - S.time / 15) * 0.2 : 0;
   }
   // ---------- 事件反馈 ----------
   /** 手机上横幅和对讲机挤在同一行：横幅在，就等它走了再说 */

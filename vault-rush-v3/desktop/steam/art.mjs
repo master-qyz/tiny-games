@@ -39,10 +39,10 @@ const paint = async (a) => {
   if (a.cam) {
     const v = S.van, cam = S.camera, T = S.track, P = cam.position.clone(), at = (q, p) => T.pos(v.s + p[0], v.x + p[1], p[2], q), look = P.clone();
     if (a.hero && !S.__hero) {
-      const { createCharacter } = await import('/src/art/characters.js'), h = (S.__hero = createCharacter({ kind: 'player', gear: { backpack: 3, gloves: 2, shoes: 2 } })); h.setBag(1); v.model.root.add(h.root);
+      const { createCharacter } = await import('/src/art/characters.js'), h = (S.__hero = createCharacter({ kind: 'player', gear: { backpack: 3, gloves: 2, shoes: 2 } })); h.setBag(1); v.model.root.add(h.root); S.__eyes = (await import('/src/art/characterKit.js')).B.eyes;
     }
     if (S.__hero) S.__hero.root.visible = !!a.hero;
-    if (a.hero) { const h = S.__hero, box = v.model.tall || 0; h.root.position.set(0, (a.hero.y ?? 2.12) + box, a.hero.on); h.root.rotation.y = (a.hero.turn * Math.PI) / 180; for (let i = 0; i < (a.hero.n ?? 40); i++) h.animate(1 / 30, { action: a.hero.act }); }
+    if (a.hero) { const h = S.__hero, box = v.model.tall || 0; h.root.position.set(0, (a.hero.y ?? 2.12) + box, a.hero.on); h.root.rotation.y = (a.hero.turn * Math.PI) / 180; for (let i = 0; i < (a.hero.n ?? 40); i++) h.animate(1 / 30, { action: a.hero.act }); let eye = null; h.root.traverse((o) => { if (o.isSkinnedMesh) eye ||= o.skeleton.bones[S.__eyes]; }); for (let i = 0; eye && eye.scale.y < .9 && i < 12; i++) h.animate(1 / 30, { action: a.hero.act }); } // 正好在眨眼就等它睁开
     at(P, a.cam.eye); at(look, a.cam.look); cam.position.copy(P); cam.fov = a.cam.fov; cam.updateProjectionMatrix(); cam.lookAt(look); if (a.cam.roll) cam.rotateZ((a.cam.roll * Math.PI) / 180); cam.updateMatrixWorld(true); E.trauma = 0; S.sky.position.copy(cam.position);
     for (const k in E.kick) E.kick[k] = 0; for (const k in E.hold) E.hold[k] = 0; const shot = E.shot(S.scene, cam, a.w * over, a.h * over); if (a.blur) g.filter = `blur(${a.blur}px)`; g.drawImage(shot, -(a.blur || 0) * 2, -(a.blur || 0) * 2, a.w + (a.blur || 0) * 4, a.h + (a.blur || 0) * 4); g.filter = 'none';
   }
