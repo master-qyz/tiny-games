@@ -130,3 +130,25 @@ test('茶桌边称重的铁匠双脚踩地，站起来或切回旧版时保留�
     }
   }
 });
+
+test('同一张脸可轮流做街坊、蜡像、路人和理发店客人，切向随发卷转', async () => {
+  const { stillHead, carriedGeo } = await import('../src/art/neighbours.js'), { FINISH } = await import('../src/data/tune/surfaces.js');
+  const mat = (p, i) => Math.floor(.5 - p[i + 2]);
+  for (const at of ['road', 'wax', 'road', 'barber', 'wax']) {
+    const k = new Kit(); assert.ok(stillHead(k, at === 'barber' ? 'office' : 'uncle', at));
+    const flow = new Set(); let face = 0;
+    for (let i = 0; i < k.pos.length; i += 3) {
+      const id = mat(k.pbr, i); if (id === FINISH.skin[0]) face++;
+      if (id < FINISH.hair[0] || id > FINISH.hairZ[0]) continue;
+      const p = k.pbr[i], dir = [0, 8, 16].map((b) => ((p >> b) & 255) - 128);
+      flow.add(p); assert.ok(Math.abs(Math.hypot(...dir) - 127) < 1);
+      assert.ok(Math.abs(dir.reduce((s, v, j) => s + v * k.nor[i + j], 0)) < 1);
+    }
+    assert.equal(flow.size > 3, at !== 'wax'); assert.equal(face > 0, at !== 'wax');
+  }
+  for (const name of ['butler', 'foreman', 'granny', 'lady']) {
+    const p = carriedGeo(name).attributes.pbr;
+    assert.ok(p.array.some((v, i) => i % 3 === 1 && v === 1), name + ' 的金属');
+    if (name === 'granny' || name === 'lady') assert.ok(p.array.some((v, i) => !(i % 3) && mat(p.array, i) === FINISH.hide[0]));
+  }
+});

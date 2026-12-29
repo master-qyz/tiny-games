@@ -1,5 +1,6 @@
 // 街坊和银行平民共用的三档曲面。只在造人时拼进 Kit，沿用原来的合批、近景缓存和投影区间。
-import { Kit } from './kit.js';
+import { shadeCast } from './characterShade.js';
+import { Kit, cachedGeo, SURF } from './kit.js';
 import { Color } from 'three';
 import { has, geoOf, into } from './gpt/index.js';
 import { characterSurface } from './characterSurface.js';
@@ -8,6 +9,7 @@ import { B, REST, wArm, wLeg, wTorso } from './characterKit.js';
 import { clamp, smooth } from '../core/util.js';
 import { LIP_Y, HEM, NEW_DYES, UNIFORM, STREET_DYES, STILL, HAND_FIT, BOOT_CUFF } from '../data/tune/neighbours.js';
 
+export const dressedSurface = (d) => characterSurface(d, null, SURF);
 const oldQin = (name) => name === 'guard' || name === 'guard2';
 const idOf = (name) => 'folk_cast_' + (oldQin(name) ? 'uncle' : name);
 export const neighbour = (name) => cast.on && has(idOf(name));
@@ -41,7 +43,7 @@ function portrait(name, extra) {
   return idOf(name);
 }
 export function wearNeighbour(k, name, lod, row, held, bank) {
-  const start = k.col.length;
+  const start = k.col.length, tri = k.idx.length;
   const id = idOf(name), extra = row?.extra, face = lod === 2 ? id : portrait(name, extra), prefix = 'nfs'[lod];
   for (const [part, bone] of Object.entries(bones)) {
     if (part === 'straw' && extra !== 'straw' || part === 'flower' && extra !== 'dance' || part === 'apron' && extra !== 'chef' && extra !== 'apron') continue;
@@ -50,7 +52,7 @@ export function wearNeighbour(k, name, lod, row, held, bank) {
     const startPart = k.col.length;
     if (part === 'talk' && !row || part === 'upgrade' && !row?.lv3 || (part === 'left' || part === 'right') && held) continue;
     const useFace = bone === B.head || part === 'eyes' || part === 'medal' || name === 'guard2' && (part === 'arms' || part === 'collar');
-    const geo = geoOf(useFace ? face : id, prefix + part, characterSurface); if (geo) into(k, null, { geo, bone: part === 'eyes' ? eyelids(geo.boundingBox) : bone });
+    const geo = geoOf(useFace ? face : id, prefix + part, dressedSurface); if (geo) into(k, null, { geo, bone: part === 'eyes' ? eyelids(geo.boundingBox) : bone });
     // 只在装配时把袖子和手掌接到原握点，走路、举手仍由现成骨骼带动。
     if (held && HAND_FIT[name] && (part === 'arms' || part === 'hands')) {
       const [dx, dy, shoulder, wrist] = HAND_FIT[name];
@@ -76,6 +78,7 @@ export function wearNeighbour(k, name, lod, row, held, bank) {
     }
     if (row.extra === 'cap') for (const from of ['eaa34a', 'f3bb56']) paint(from, row.hat[0][1]);
   }
+  shadeCast(k, start, tri);
 }
 
 // 豪宅和印钞厂沿用平民骨架，手上能掉下的东西仍是独立网格。影子跟在本体后面，沿用角色的绘制区间切换。
@@ -85,18 +88,26 @@ export function specialBody(name, lod) {
   const g = k.geometry(); g.setDrawRange(0, n); g.userData.shade = [n, k.idx.length - n]; return g;
 }
 
-// 路边木偶和转椅上的客人没有骨架。按下巴和头顶对齐，仍然和原来的姿势、道具焊成一件。
+// 会脱手的物件单独成网格。也走一次 into，让原稿按色号分好的料真正写进顶点。
+export const carriedGeo = (name, node = 'nloose') => cachedGeo(idOf(name) + '.' + node, (k) => into(k, null, { geo: geoOf(idOf(name), node, dressedSurface) }));
+
+// 路边木偶和转椅上的客人没有骨架。蜡像明确用原稿，避免碰巧复用换过料的街坊。
+const wax = () => undefined;
 export function stillHead(k, name, at = 'road', hat, skin, hair, talk) {
   if (!neighbour(name)) return false;
   const id = portrait(hat === 'uniform' ? 'guard2' : name, hat), nodes = ['head', 'hair', 'hat', 'eyes'];
-  const box = geoOf(id, 'fhead').boundingBox.clone();
-  for (const n of nodes) { const g = geoOf(id, 'f' + n); if (g) box.union(g.boundingBox); }
-  const { min, max } = box, { h, y, z = 0 } = STILL[at], s = h / (max.y - min.y), start = k.col.length;
-  for (const n of [...nodes, talk && 'talk']) if (n) into(k, n === 'talk' ? idOf(name) : id, { node: 'f' + n, y: y - (max.y + min.y) * s / 2, z: z - (max.z + min.z) * s / 2, s });
-  dye(k.col, start, 'ffbb86', skin); dye(k.col, start, '462229', hair); return true;
+  const material = at === 'wax' ? wax : dressedSurface, parts = nodes.map((n) => geoOf(id, 'f' + n, material)).filter(Boolean);
+  const box = parts[0].boundingBox.clone(); for (const g of parts) box.union(g.boundingBox);
+  const { min, max } = box, { h, y, z = 0 } = STILL[at], s = h / (max.y - min.y), start = k.col.length, tri = k.idx.length;
+  const mouth = talk && geoOf(idOf(name), 'ftalk', material); if (mouth) parts.push(mouth);
+  for (const geo of parts) into(k, null, { geo, y: y - (max.y + min.y) * s / 2, z: z - (max.z + min.z) * s / 2, s });
+  dye(k.col, start, 'ffbb86', skin); dye(k.col, start, '462229', hair);
+  if (material !== wax) shadeCast(k, start, tri); return true;
 }
 export function waxSuit(k) {
-  for (const n of ['shirt', 'collar', 'arms', 'hands', 'legs', 'shoes']) into(k, idOf('butler'), { node: 'f' + n, ...STILL.suit });
+  for (const n of ['shirt', 'collar', 'arms', 'hands', 'legs', 'shoes']) {
+    const geo = geoOf(idOf('butler'), 'f' + n, wax); if (geo) into(k, null, { geo, ...STILL.suit });
+  }
 }
 export function waxShadow(k) {
   for (const n of ['head', 'shirt', 'arms', 'hands', 'legs', 'shoes']) into(k, idOf('butler'), { node: 's' + n, ...STILL.suit });

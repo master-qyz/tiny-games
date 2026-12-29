@@ -9,7 +9,7 @@ import { createCharacter } from '../characters.js';
 import { toyMat } from '../materials.js';
 import { toyTier } from '../toyShader.js';
 import { ingot } from './mansion.js';
-import { neighbour, specialBody } from '../neighbours.js';
+import { neighbour, specialBody, carriedGeo } from '../neighbours.js';
 import { geoOf } from '../gpt/index.js';
 import * as FIN from './mansionCast.js';
 
@@ -65,9 +65,9 @@ function bodyGeo(kind) {
 
 // ---------------------------------------------------------------- 挂在骨头上的几件（普通网格，跟着合批走）
 /** 绸眼罩，原点在脑门上：绕 x 转下来就盖住眼睛 */
-export const maskGeo = () => neighbour('chairman') ? geoOf('folk_cast_chairman', 'nmask') : cachedGeo('mf_mask', (k) => { if (FIN.mask(k)) return; for (const s of [1, -1]) k.add(deform(soft(0.2, 0.115, 0.04, 0.02, 2), (p) => { p.z -= p.x * p.x * 1.6; }), '#6a2a86', 'satin', { x: 0.1 * s, z: 0.31, ry: 0.32 * s }); k.add(torus(0.315, 0.014, 4, 22), AU, 'satin', { rx: H, sy: 0.93 }); });
+export const maskGeo = () => neighbour('chairman') ? carriedGeo('chairman', 'nmask') : cachedGeo('mf_mask', (k) => { if (FIN.mask(k)) return; for (const s of [1, -1]) k.add(deform(soft(0.2, 0.115, 0.04, 0.02, 2), (p) => { p.z -= p.x * p.x * 1.6; }), '#6a2a86', 'satin', { x: 0.1 * s, z: 0.31, ry: 0.32 * s }); k.add(torus(0.315, 0.014, 4, 22), AU, 'satin', { rx: H, sy: 0.93 }); });
 /** 兔子拖鞋，原点在脚底：长耳朵往后倒，红鼻头。飞出去也是它 */
-export const slipperGeo = (side = 1) => neighbour('chairman') ? geoOf('folk_cast_chairman', 'nslipper') : cachedGeo('mf_slipper' + side, (k) => {
+export const slipperGeo = (side = 1) => neighbour('chairman') ? carriedGeo('chairman', 'nslipper') : cachedGeo('mf_slipper' + side, (k) => {
   if (FIN.slipper(k, side)) return;
   k.add(soft(0.19, 0.05, 0.36, 0.024, 2), '#e8a6b4', 'rubber', { y: 0.025, z: 0.05 }); k.add(new THREE.SphereGeometry(0.115, 12, 8), SNOW, 'fur', { y: 0.075, z: 0.13, sy: 0.8, sz: 1.05 }); k.add(torus(0.075, 0.032, 6, 14), SNOW, 'fur', { y: 0.09, z: -0.02, rx: H, sy: 1.2 });
   for (const s of [1, -1]) { k.add(capsule(0.03, 0.15, 3, 7), SNOW, 'fur', { x: 0.05 * s, y: 0.2, z: 0.09, rx: -0.5, rz: -0.25 * s }); k.add(capsule(0.014, 0.11, 2, 6), '#ff9eac', 'velvet', { x: 0.052 * s, y: 0.205, z: 0.112, rx: -0.5, rz: -0.25 * s, ao: 0 }); k.add(sphere(0.016, 7, 5), INK, 'gloss', { x: 0.045 * s, y: 0.125, z: 0.225, ao: 0 }); } k.add(sphere(0.02, 7, 5), '#e8455a', 'gloss', { y: 0.09, z: 0.25, ao: 0 });
@@ -111,7 +111,7 @@ export function makeChairman() {
 }
 /** 老管家。bow 鞠躬几成 · fear 吓得抱头蹲下 · candle 烛台（一直竖着拿） */
 export function makeButler() {
-  const { ch, root, tilt, bones } = dress('butler', [1, 1.07, 1]), candle = hang(bones[B.handL], neighbour('butler') ? geoOf('folk_cast_butler', 'nloose') : candleGeo(), 0, -0.05, 0.05), hold = { L: [1.0, 0.16, 1.25, 0], R: [0.1, 0.05, 0.25, 0.6], lean: -0.04, headX: -0.08 };
+  const { ch, root, tilt, bones } = dress('butler', [1, 1.07, 1]), candle = hang(bones[B.handL], neighbour('butler') ? carriedGeo('butler', 'nloose') : candleGeo(), 0, -0.05, 0.05), hold = { L: [1.0, 0.16, 1.25, 0], R: [0.1, 0.05, 0.25, 0.6], lean: -0.04, headX: -0.08 };
   if (neighbour('butler')) candle.castShadow = false;
   const me = { ...ch, root, tilt, bones, candle, bow: 0, fear: false, height: 1.82,
     animate(dt, st) {

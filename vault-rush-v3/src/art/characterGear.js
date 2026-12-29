@@ -1,6 +1,7 @@
 // 主角按装备等级拼装：每件装备各自建模、各自缓存，换一件只重建那一件，再把顶点拷成一张蒙皮网格（仍是一次绘制）。
 // 新模型拆在 characterCast.js（身体）与 characterWear.js（装备），旧开关走 characterOutfit.js 和 characterTools.js。外形节点见 data/stages.js。
 // 帽兜能单独换颜色（等级表里的 hood：'gold' 灯会全亮送的，'old' 玩过前两版送的，别的都是红的），换的只是帽兜、领子、尾巴的颜色，别的照旧。
+import { shadeCast } from './characterShade.js';
 import { wearPart } from './characterWear.js';
 import { CAT_FIT as Fitting } from '../data/tune/face.js';
 import { cast, catPart } from './characterCast.js';
@@ -86,6 +87,7 @@ export function buildHero(plan, near = false) {
   let nv = 0, ni = 0; for (const c of all) { nv += c.n; ni += c.idx.length; }
   const pos = new F(nv * 3), nor = new F(nv * 3), col = new F(nv * 3), pbr = new F(nv * 3), si = new Uint16Array(nv * 4), sw = new F(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), parts = {}; let v = 0, i = 0, n = 0;
   all.forEach((c, j) => { pos.set(c.pos, v * 3); nor.set(c.nor, v * 3); col.set(c.col, v * 3); pbr.set(c.pbr, v * 3); si.set(c.si, v * 4); sw.set(c.sw, v * 4); for (let t = 0; t < c.idx.length; t++) idx[i + t] = c.idx[t] + v; if (j < main.length) { const P = (parts[ids[j]] ||= []); for (const [a, b, x, y, z] of c.runs) P.push([a + v, b + v, x, y, z]); } v += c.n; i += c.idx.length; if (j === main.length - 1) n = i; });
+  if (cast.on) shadeCast({ pos, nor, idx, col, pbr }, 0, 0, n, main.reduce((s, c) => s + c.n * 3, 0));
   const g = new THREE.BufferGeometry(), A = (name, arr, s) => g.setAttribute(name, new THREE.BufferAttribute(arr, s));
   A('position', pos, 3); A('normal', nor, 3); A('color', col, 3); A('pbr', pbr, 3); A('skinIndex', si, 4); A('skinWeight', sw, 4); g.setIndex(new THREE.BufferAttribute(idx, 1));
   if (shade.length) { g.setDrawRange(0, n); g.userData.shade = [n, ni - n]; } g.userData.parts = parts; return g;

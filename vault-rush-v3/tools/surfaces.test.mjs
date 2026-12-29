@@ -35,3 +35,16 @@ test('新街坊按通用部件名和颜色选料，同色鞋底按高度区分',
   check(d, 'nhead', d.mats[0], 'hair'); check(d, 'farms', d.mats[1], 'skin'); check(d, 'nlegs', d.mats[2], 'canvas');
   check(d, 'nshoes', d.mats[0], 'hide'); check(d, 'nshoes', d.mats[0], 'sole', 0, .03);
 });
+
+test('顶点遮蔽只算本体，遮挡越近越暗，换色后通道比例保持不变', async () => {
+  const { shadeCast } = await import('../src/art/characterShade.js');
+  const patch = (h, end, red) => {
+    const pos = [-.01, 0, 0, .01, 0, 0, 0, 0, .02, -.05, h, -.04, .05, h, -.04, 0, h, .07];
+    const col = Array.from({ length: 6 }, () => [red, .3, .2]).flat(), nor = [1, 1, 1, -1, -1, -1].flatMap((y) => [0, y, 0]);
+    const idx = [0, 2, 1, 3, 4, 5], pbr = [0, 1, 2, 3, 4, 5].flatMap(() => [.8, 0, -1]);
+    shadeCast({ pos, nor, col, idx, pbr }, 0, 0, end, end * 3);
+    assert.deepEqual(idx, [0, 2, 1, 3, 4, 5]); assert.ok(Math.abs(col[0] / col[1] - red / .3) < 1e-6); return col[0] / red;
+  };
+  const dim = patch(.06, 6, 1); assert.ok(dim > 0 && dim < patch(.14, 6, 1));
+  assert.equal(patch(.06, 3, 1), 1); assert.ok(Math.abs(patch(.06, 6, .42) - dim) < 1e-6);
+});

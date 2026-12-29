@@ -58,21 +58,30 @@ const VERT_NORMAL = `
   vPbr.x *= 1. + (toyRnd.y - .5) * uTilt * 5.;
 #endif`;
 const VERT_POS = `
+#ifdef TOY_CAST
+  if (pbr.x > 1. && pbr.z <= -${id('hair')} && pbr.z > -${id('cotton')}) vPbr.xy = vec2(${FINISH.hair[1]}, -${FINISH.hair[2]});
+#endif
 #ifdef TOY_HI
   vObj = position;
   #ifdef TOY_CAST
-  // 长轴已随材质存在顶点里，和头发一起转到视空间。丝绸沿衣襟垂下。
   vComb = vec3(0.);
   float strand = floor(.5 - pbr.z);
   if ((strand >= ${id('hair')} && strand <= ${id('hairZ')}) || strand == ${id('silk')}) {
-    vec3 comb = strand == ${id('hair')} ? vec3(1.,0.,0.) : strand == ${id('hairZ')} ? vec3(0.,0.,1.) : vec3(0.,1.,0.);
+    vec3 comb = vec3(0.,1.,0.);
+    if (strand != ${id('silk')}) {
+      comb = mod(floor(pbr.xxx / vec3(1.,256.,65536.)), 256.) - 128.;
+      vObj = vec3(pbr.y, position.y * ${T.comb}, (position.x + position.z) * ${T.comb});
+    }
     #ifdef USE_SKINNING
     comb = mat3(skinMatrix) * comb;
+    #endif
+    #ifdef USE_INSTANCING
+    comb = mat3(instanceMatrix) * comb;
     #endif
     vComb = normalize(normalMatrix * comb);
   }
   #endif
-  #ifdef USE_INSTANCING
+  #if defined(USE_INSTANCING) && !defined(TOY_CAST)
   vObj += toyRnd * 3.;
   #endif
 #endif`;
@@ -95,27 +104,29 @@ const DETAIL = `
     float pixel = max(footprint.x, max(footprint.y, footprint.z));
     float fade = 1. - smoothstep(${T.fade.join(',')}, pixel);
     if (fade > 0.) {
+      bool cloth = tKind == ${id('cotton')} || tKind == ${id('canvas')};
       vec3 grain = ${thread(T.skin)}, pos = vObj;
       if (tKind == ${id('flock')}) { grain = ${thread(T.flock)}; pos.y *= ${T.nap}; }
-      else if (${hair}) {
-        grain = ${thread(T.hair)};
-        if (tKind == ${id('hair')}) pos = pos.yxz;
-        else if (tKind == ${id('hairZ')}) pos = pos.xzy;
-        // 横截面稍微朝背面收，让发丝绕过弧顶。
-        pos.x += pos.z * ${T.sweep};
-        pos.y *= ${T.comb};
-      } else if (tKind == ${id('wool')}) grain = ${thread(T.wool)};
-      else if (tKind == ${id('cotton')} || tKind == ${id('canvas')}) {
+      else if (${hair}) grain = ${thread(T.hair)};
+      else if (tKind == ${id('wool')}) grain = ${thread(T.wool)};
+      else if (tKind == ${id('linen')}) grain = ${thread(T.linen)};
+      else if (cloth) grain = tKind == ${id('canvas')} ? ${thread(T.canvas)} : ${thread(T.cotton)};
+      else if (tKind == ${id('hide')} || tKind == ${id('boot')} || tKind == ${id('snout')}) grain = ${thread(T.hide)};
+      tNz = texture(tNoise, pos * grain.x, -${T.soft}) * 2. - 1.;
+      // 梯度里的短纤维没有大片底色起伏。浅色靠法线吃光，暗色多留一点丝头反光。
+      float pale = smoothstep(${T.pale.join(',')}, diffuseColor.g);
+      float fibre = (tNz.x - tNz.z) * fade;
+      if (cloth || tKind == ${id('linen')}) {
         bool heavy = tKind == ${id('canvas')};
-        grain = heavy ? ${thread(T.canvas)} : ${thread(T.cotton)};
         vec3 grid = heavy ? ${weave(1)} : ${weave(0)};
         vec2 uv = vec2(vObj.x + vObj.z, vObj.y);
         if (heavy) uv.x += uv.y * ${T.twill};
-        vec2 lines = sin(uv * grid.xy * PI2);
-        diffuseColor.rgb *= 1. + (lines.x + lines.y) * grid.z * (1. - smoothstep(${T.filter.join(',')}, max(fwidth(uv.x), fwidth(uv.y)) * grid.x));
-      } else if (tKind == ${id('hide')} || tKind == ${id('boot')} || tKind == ${id('snout')}) grain = ${thread(T.hide)};
-      tNz = texture(tNoise, pos * grain.x) * 2. - 1.;
-      diffuseColor.rgb *= 1. + tNz.a * grain.y * fade;
+        vec2 lines = sin(uv * grid.xy * PI2 + tNz.yz * ${T.jitter});
+        float yarn = heavy ? lines.x : tKind == ${id('linen')} ? lines.x * lines.y : sin(dot(lines, lines) * ${T.loop});
+        diffuseColor.rgb *= 1. + yarn * grid.z * (1. - smoothstep(${T.filter.join(',')}, pixel * grid.x));
+      }
+      diffuseColor.rgb *= 1. + fibre * grain.y * (1. - pale);
+      tBig = fibre;
       tBump = grain.z * fade;
     }
     #endif`;
@@ -127,6 +138,16 @@ const FRAG_COLOR = `
   #ifdef TOY_CAST
   if (${isCast}) {
     tMetal = 0.; tRv = 0.;
+    if (tKind == ${id('skin')} || tKind == ${id('thin')}) {
+      diffuseColor.rgb = mix(diffuseColor.rgb * ${thread(D.peach)}, diffuseColor.rrr, ${D.milk});
+      if (tKind == ${id('thin')}) diffuseColor.rgb *= ${thread(D.thin)};
+    }
+    if (tKind == ${id('flock')}) diffuseColor.rgb *= ${thread(T.lift)};
+    if (tKind == ${id('cotton')} || tKind == ${id('wool')}) {
+      diffuseColor.rgb *= mix(${thread(T.red)}, vec3(1.), smoothstep(${T.clothTint.join(',')}, diffuseColor.g));
+      if (tKind == ${id('wool')}) diffuseColor.rgb += ${thread(T.felt)};
+    }
+    if (${hair}) diffuseColor.rgb = diffuseColor.rgb * mix(${thread(D.brown)}, vec3(1.), smoothstep(${D.grey.join(',')},diffuseColor.g)) + ${thread(D.roots)};
     ${DETAIL}
     diffuseColor.rgb *= tKind == ${id('flock')} ? ${D.velvet} : tKind == ${id('sole')} ? ${D.rubber} : ${D.fill};
   }
@@ -171,16 +192,24 @@ const FRAG_NORMAL = `
 const DIRECT = `
   #ifdef TOY_HI
   { vec3 dc = max(material.diffuseContribution, vec3(0.)); dc /= max(max(dc.r, max(dc.g, dc.b)), .001);
+    #ifdef TOY_CAST
+    if (!(${isCast}))
+    #endif
     irradiance *= mix(mix(vec3(1.), dc * vec3(1.32, 1.14, 1.04), 1. - tMetal), vec3(1.), smoothstep(0., .5, dotNL));
     #ifdef TOY_CAST
     // 人物不叠清漆，借同一份临时量累加经过阴影衰减的透光、发丝和丝绸。
     if (tKind == ${id('skin')} || tKind == ${id('thin')}) {
       float wrap = saturate(1. - abs(dot(geometryNormal, directLight.direction)) / ${D.width});
       tCoatSpec += directLight.color * dc * vec3(${D.scatter.map(gl)}) * wrap * wrap * (tKind == ${id('thin')} ? ${D.wrap[1]} : ${D.wrap[0]});
+    } else if (tKind == ${id('hide')} || tKind == ${id('boot')}) {
+      float nh = saturate(dot(geometryNormal, normalize(directLight.direction + geometryViewDir)));
+      tCoatSpec += irradiance * ${thread(D.warmth)} * exp2(-${gl(D.polish)} * (1. - nh)) * (tKind == ${id('boot')} ? ${D.leather[1]} : ${D.leather[0]});
     } else if (${shine}) {
       vec3 halfDir = normalize(directLight.direction + geometryViewDir);
-      float nh = saturate(dot(geometryNormal, halfDir)), side = dot(cross(geometryNormal, vComb), halfDir);
-      float band = exp2(-${D.along} * (1. - nh * nh) - ${gl(D.across)} * side * side);
+      float nh = saturate(dot(geometryNormal, halfDir)), side = dot(vComb, halfDir) + tBig * ${D.split};
+      vec2 lobes = vec2(side + ${D.offset[0]}, side - ${D.offset[1]});
+      lobes = exp2(-${D.along} * (1. - nh * nh) - ${gl(D.across)} * lobes * lobes);
+      float band = dot(lobes, vec2(1., ${D.second})) * max(0., 1. + tBig * ${D.glints});
       tCoatSpec += irradiance * mix(dc, vec3(1.), ${D.bleach}) * band * (tKind == ${id('silk')} ? ${D.band[1]} : ${D.band[0]});
     }
     #endif
@@ -194,8 +223,13 @@ const FRAG_FINAL = `
     vec3 sky = irradiance * RECIPROCAL_PI; // 场景天光：半球光 + 环境反射的漫反射部分
     #ifdef TOY_CAST
     if (${isCast}) {
+      if (tKind == ${id('skin')} || tKind == ${id('thin')}) {
+        totalDiffuse += reflectedLight.directDiffuse.rgb * vec3(0., ${D.skinLight.join(',')}) * saturate(up);
+      }
+      totalDiffuse *= ${D.turn[0]} + up * ${D.turn[1]};
       float shine = -vPbr.y, rim = (-vPbr.z - tKind) * ${gl(RIM_UNIT)};
       #ifdef TOY_HI
+      rim *= max(0., 1. + ${T.edge} * tBig);
       if (${hair}) totalDiffuse *= 1. - ${D.root} * saturate(-up) - (1. - ${D.silver}) * dc.r;
       totalSpecular = totalSpecular * shine + tCoatSpec;
       vec3 light = sky * ${D.sky} + reflectedLight.directDiffuse / (dc + ${D.floor}) * ${D.sun};
@@ -203,7 +237,7 @@ const FRAG_FINAL = `
       totalSpecular *= ${hair} ? ${D.lowHair} : shine;
       vec3 light = sky;
       #endif
-      totalDiffuse += light * mix(dc, vec3(1.), ${D.rimTint}) * f1 * f1 * rim * (.55 + .45 * up);
+      totalDiffuse += light * mix(dc, vec3(1.), ${D.rimTint}) * f1 * mix(f1, 1., ${T.fuzz}) * rim * (.55 + .45 * up);
     } else
     #endif
     {
@@ -235,7 +269,7 @@ const FRAG_FINAL = `
 /** 改写标准材质的着色器 */
 export function patchToy(sh, hi) {
   // 人物用蒙皮，静态预览用普通顶点色。沿用 three 已经分好的程序，让楼房、招牌和实例不传发丝方向。
-  const cast = sh.skinning || sh.vertexColors && !sh.map && !sh.instancing;
+  const cast = sh.toyCast || sh.skinning || sh.vertexColors && !sh.map && !sh.instancing;
   const def = (hi ? '#define TOY_HI\n' : '') + (cast ? '#define TOY_CAST\n' : '');
   let v = sh.vertexShader, f = sh.fragmentShader;
   v = sub(v, '#include <common>', def + '#include <common>' + VERT_PARS);

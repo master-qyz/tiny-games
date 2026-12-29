@@ -1,6 +1,7 @@
 // 银行里的平民：柜员、大堂经理、老太太、看报的先生、快递员、贵妇、游客。都用 characterKit 的零件拼，每人只靠两三个大特征认出来。
 // 只在破门演出和之后蹲着发抖时出场，不参与玩法；姿势在 CIV_POSE，由 heist/people.js 播放。
-import { neighbour, wearNeighbour } from './neighbours.js';
+import { surfaces } from './characterSurface.js';
+import { neighbour, wearNeighbour, dressedSurface } from './neighbours.js';
 import { geoOf, into } from './gpt/index.js';
 import { PlaneGeometry } from 'three';
 import { box, cyl, sphere, capsule, torus, tube, soft, deform, extrude, starPts } from './kit.js';
@@ -133,7 +134,7 @@ export const CIV_POSE = {
 export function newspaper(k) {
   if (neighbour('reader')) {
     for (const s of [1, -1]) k.at({ x: .256 * s, ry: -.2 * s }, () => {
-      k.add(box(.518, .46, .012, 0), '#f3ead6', 'matte');
+      k.add(box(.518, .46, .012, 0), '#f3ead6', surfaces.paper);
       for (const z of [1, -1]) for (const [x, y, w, h] of [[0, .17, .44, .044], [-.12 * s, .048, .17, .148], [.1 * s, .08, .21, .016], [.1 * s, .03, .21, .016], [0, -.08, .44, .02], [0, -.14, .44, .02]]) k.add(new PlaneGeometry(w, h), y > .14 ? '#574239' : '#978277', 'matte', { x, y, z: z * .008, ry: z > 0 ? 0 : PI });
     });
     return;
@@ -142,12 +143,12 @@ export function newspaper(k) {
 }
 // 包仍是手里的独立物件，沿用原来的中心和扔包动画。
 export function purse(k) {
-  const geo = geoOf('folk_cast_lady', 'nloose'), b = geo.boundingBox, p = b.min.clone().lerp(b.max, .5);
+  const geo = geoOf('folk_cast_lady', 'nloose', dressedSurface), b = geo.boundingBox, p = b.min.clone().lerp(b.max, .5);
   into(k, null, { geo, x: -p.x * 1.52, y: -p.y * 1.2, z: -p.z - .04, sx: 1.52, sy: 1.2 });
   k.add(box(.53, .038, .044, 0), '#cf842a', 'metal', { y: .216, z: -.064 });
 }
 export function handbag(k) {
-  if (neighbour('granny')) return into(k, 'folk_cast_granny', { node: 'nloose' });
+  if (neighbour('granny')) return into(k, null, { geo: geoOf('folk_cast_granny', 'nloose', dressedSurface) });
   k.add(deform(soft(0.3, 0.2, 0.13, 0.045, 3), (p) => { p.x *= 1 - p.y * 0.5; p.z *= 1 - p.y * 1.1; }), '#a8322a', 'leather', {}); k.add(box(0.21, 0.028, 0.055, 0.01), GOLD, 'gold', { y: 0.1 }); k.both((q, s) => q.add(sphere(0.02, 8, 6), GOLD, 'gold', { x: 0.018 * s, y: 0.122 })); k.add(torus(0.095, 0.0125, 7, 18, PI), '#7a1f1a', 'leather', { y: 0.1 }); k.add(decalStrip(), '#7a1f1a', 'leather', { y: -0.005, z: 0.066 });
 }
 const decalStrip = () => box(0.27, 0.016, 0.008, 0.002);

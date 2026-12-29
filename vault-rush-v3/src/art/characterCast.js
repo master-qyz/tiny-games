@@ -1,4 +1,5 @@
 // 图纸的部件沿用 gpt 解码和 Kit 合批。这里只在出生、换装时跑，表情用的面也一次装好。
+import { shadeCast } from './characterShade.js';
 import { Mesh, MeshBasicMaterial } from 'three';
 import { ToyMaterial } from './materials.js';
 import { into, decode } from './gpt/index.js';
@@ -69,7 +70,7 @@ import swatH2 from './gpt/swatHead2.js';
 import swatH3 from './gpt/swatHead3.js';
 import swatHShadow from './gpt/swatHeadShadow.js';
 import { B, REST, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
-import { cyl, taper } from './kit.js';
+import { cyl, taper, SURF } from './kit.js';
 import { clamp, smooth } from '../core/util.js';
 import { SLEEVE, SUIT_HEIGHT, TROUSERS } from '../data/tune/suit.js';
 import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
@@ -102,7 +103,7 @@ function read(d, dyes, body = 'face') {
   const key = d.id + JSON.stringify(dyes); let parts = opened.get(key);
   if (!parts) {
     const mats = d.mats.map((m) => { const [s, c] = m.split(' '); return dyes[c] ? s + ' ' + dyes[c].slice(1) : m; });
-    parts = decode({ ...d, mats }, characterSurface(d, body)).map((g, i) => [d.parts[i].n || body, g]); opened.set(key, parts);
+    parts = decode({ ...d, mats }, characterSurface(d, body, SURF)).map((g, i) => [d.parts[i].n || body, g]); opened.set(key, parts);
     if (opened.size > 24) opened.delete(opened.keys().next().value);
   }
   return parts;
@@ -261,7 +262,8 @@ export function buildSuit(k, kind, lod, color, near, street) {
     // 银行地板倒影仍用原身，只把近景和特写头换成远景。这里一次存好索引，渲染时只切范围。
     if (p.opacity && !street && !shadow && lod && (lod === 2 || near)) return () => {
       for (let i = 0; i < body; i++) k.idx.push(k.idx[i]);
-      put(heads[kind][0]);
+      const start = k.pos.length, tri = k.idx.length;
+      put(heads[kind][0]); shadeCast(k, start, tri); // 倒影的小头也要梳理发丝，身体用上面已经算好的顶点。
     };
   }
 }

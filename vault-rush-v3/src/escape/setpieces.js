@@ -143,7 +143,7 @@ export const repairKit = () => build((k) => {
 }, { cast: false });
 /** 行人的衣服留白（灰阶），实例色只染这些地方；皮肤、头发、裤子保持本色 */
 class PegMaterial extends ToyMaterial {
-  onBeforeCompile(sh) { super.onBeforeCompile(sh); sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+  onBeforeCompile(sh) { sh.toyCast = true; super.onBeforeCompile(sh); sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
   #ifdef USE_INSTANCING_COLOR
   if (max(abs(color.r - color.g), abs(color.g - color.b)) > .012) vColor.rgb = color.rgb;
   #endif`); }

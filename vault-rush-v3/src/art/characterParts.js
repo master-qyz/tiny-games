@@ -1,4 +1,5 @@
 // 角色建模：把每种角色的零件合并成一个蒙皮几何体。这里是自己人（跑腿兔、大力熊、开锁獾），保安特警在 characterCops.js，主角按装备拼装，见 characterGear.js
+import { shadeCast } from './characterShade.js';
 import * as THREE from 'three';
 import { Kit, detail, arcN, fine, box, soft, cyl, sphere, capsule, torus, tube, extrude, starPts, deform, fromTris } from './kit.js';
 import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop } from './sculpt.js';
@@ -155,7 +156,7 @@ export function buildCharacter(kind, color, seed = 0, near = false, street = fal
   if (!g) {
     const k = new Kit({ ao: 0.22 }), run = (d) => { Object.assign(detail, d); try { MAKE[key](k, color, makeRng(seed * 7919 + 13)); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } }; k.si = []; k.sw = [];
     const q = characterLOD(lod), make = (i) => civil ? dressCivilian(k, key, i, color, makeRng(seed * 7919 + 13)) : !sculpted ? run(LOD[i] || SHADE) : key === 'guard' ? buildGuard(k, i, color, makeRng(seed * 7919 + 13), near && i < 3) : buildSuit(k, key, i, CAST[color] === key ? null : color, near, street);
-    const mirror = make(q), n = k.idx.length; if (q) make(3); // 低档没有投影，省下替身
+    const mirror = make(q), n = k.idx.length; if (sculpted) shadeCast(k); if (q) make(3); // 低档没有投影，省下替身
     const end = k.idx.length; mirror?.(); g = k.geometry(); if (sculpted) g.userData.cap = true;
     if (q) { g.setDrawRange(0, n); g.userData.shade = [n, end - n]; }
     if (mirror) g.userData.mirror = [end, k.idx.length - end];

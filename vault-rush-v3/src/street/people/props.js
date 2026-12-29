@@ -1,6 +1,7 @@
 // 手里的东西（初稿，等 GPT 定稿）：烘进这个人的几何里，不多一次绘制。每样写在“手心原点”里——按那个动作的基准姿势站好，手心是 (0,0,0)，
 // +X 他的左手边、+Y 上、+Z 前面，米（人是 1.68 米那么高时的米）。摆好以后自动换算、绑到手骨上，动起来跟着手走
 import * as THREE from 'three';
+import { surfaces } from '../../art/characterSurface.js';
 import { box, soft, cyl, sphere, torus, tube, taper, deform, ring, extrude, lathe, starPts } from '../../art/kit.js';
 import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
@@ -91,6 +92,14 @@ const light = {
 };
 
 const T = new Float32Array(N), M = new Float32Array(NB * 16), G = { ph: 0, t: 0, sp: 0, blink: 1, talk: 0 }, AT = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, vL = new THREE.Vector3(), vR = new THREE.Vector3(), inv = new THREE.Matrix4(), tr = new THREE.Matrix4();
+// 道具的简版和近景共用选料，扇骨、旗杆和纸面分开看。
+function heldFinish(name, s) {
+  if (s === 'wood' || s === 'metal' || s === 'gold') return s;
+  if (name === 'flag' || name === 'pigeonflag') return s === 'satin' ? 'wood' : surfaces.linen;
+  if (name === 'fans') return surfaces.silk;
+  if (name === 'fan' || name === 'foldfan' || name === 'carton' || name === 'cardboard' || name === 'newspaper') return surfaces.paper;
+  return s;
+}
 /** 把 name 这样东西加进 k：spec 是拿的人（胖的人手伸得远一点），look 是谁（有的人有自己的定稿家伙） */
 export function hold(k, name, spec, look = '') {
   const slim = neighbour(look.split(':')[1] || look), own = !slim && ownProp(look, name), h0 = HOLD[name], h = slim && light[name] ? [h0[0], h0[1], ...light[name]] : own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
@@ -100,7 +109,7 @@ export function hold(k, name, spec, look = '') {
       const left = bone === B.handL, s = left ? 1 : -1, [x, y, z] = (left ? PALM.L : PALM.R)(spec.bulk), g = FAN_GRIP;
       inv.makeRotationX(g.pitch).multiply(tr.makeRotationZ(-s * g.tilt)).setPosition(x + s * g.out, y + g.up, z + g.front);
     }
-    const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, s, { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
+    const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, heldFinish(name, s), { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
   if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); } if (h[4]) on(B.chest, null, h[4]);
 }
 export const HOLDS = Object.keys(HOLD);

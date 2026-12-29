@@ -7,7 +7,7 @@ import { skin } from '../sculpt.js';
 import { B, H, HY, PI, REST, arms, collar, eyes, humanHead, legs, torsoSurf, wTorso } from '../characterKit.js';
 import { createCharacter } from '../characters.js';
 import { geoOf, into } from '../gpt/index.js';
-import { neighbour, specialBody } from '../neighbours.js';
+import { neighbour, specialBody, carriedGeo } from '../neighbours.js';
 import { toyMat } from '../materials.js';
 import { toyTier } from '../toyShader.js';
 import { brick, junk } from '../bricks.js';
@@ -114,6 +114,6 @@ export function makeForeman() {
   const fresh = neighbour('foreman'), head = !fresh && geoOf('folk_butler_foreman', 'head2'), ch = createCharacter({ kind: 'civ' }), old = ch.mesh.geometry, g = fresh ? specialBody('foreman', toyTier.lod > 0.6) : manGeo(!head); ch.mesh.geometry = g; ch.mesh.traverse((o) => { if (o !== ch.mesh && o.geometry === old) o.geometry = g; }); g.addEventListener('dispose', () => ch.mesh.skeleton.dispose());
   ch.body.scale.set(1.06, 1, 1.06); const root = new THREE.Group(), bones = ch.mesh.skeleton.bones; root.name = 'foreman'; root.add(ch.root); const hang = (b, geo, x = 0, y = 0, z = 0) => { const m = mesh(geo); m.position.set(x, y, z); bones[b].add(m); return m; };
   if (head) { hang(B.head, moved('head', head, 0.86, -0.045, 1.07 - REST[B.head][1] + 0.11, -0.03)); hang(B.chest, moved('torso', geoOf('folk_butler_foreman', 'torso2'), 0.98, -0.1, 0.24, -0.09)); }
-  const tool = hang(B.handR, fresh ? geoOf('folk_cast_foreman', 'nloose') : geoOf('folk_butler_foreman', 'hand2') ? moved('hand', geoOf('folk_butler_foreman', 'hand2'), 1, 0.07, 0.12, 0.28) : cachedGeo('mint_spanner', spanner), 0, -0.05, 0.03); tool.rotation.x = 1.2; if (fresh) tool.castShadow = false;
+  const tool = hang(B.handR, fresh ? carriedGeo('foreman', 'nloose') : geoOf('folk_butler_foreman', 'hand2') ? moved('hand', geoOf('folk_butler_foreman', 'hand2'), 1, 0.07, 0.12, 0.28) : cachedGeo('mint_spanner', spanner), 0, -0.05, 0.03); tool.rotation.x = 1.2; if (fresh) tool.castShadow = false;
   const me = { ...ch, root, bones, pose: null, height: 1.78, animate(dt, st) { ch.animate(dt, st.stun || (st.action || 'none') !== 'none' ? st : { ...st, pose: me.pose || (st.speed > 0.4 ? null : FORE.hold), rate: 10 }); } }; me.animate(0.001, {}); return me;
 }

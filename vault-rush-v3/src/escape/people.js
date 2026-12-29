@@ -1,5 +1,6 @@
 // 抢钱的木偶人：几种一看就好笑的抢法，和路人（setpieces.js 的 pegPerson）同一套身材、同一份材质，衣服留白由实例色来染。
 // 都面朝 +Z、约 1.75 米。reach 双手高举嘴张得老大（往前一放平就是飞扑）　hat 摘了帽子倒过来接　apron 撑开围裙兜　balcony 阳台上探出身子，拿倒撑的雨伞接
+import { surfaces } from '../art/characterSurface.js';
 import { stillHead } from '../art/neighbours.js';
 import * as THREE from 'three';
 import { box, cyl, taper, sphere, tube, lathe } from '../art/kit.js';
@@ -22,7 +23,7 @@ const head = (k, skin, hair, top, back, name, hat) => k.at({ y: 1.55, rx: back }
 const shirt = (k, low = 0.92) => { k.add(taper(0.36, 0.62, 0.25, 0.46, 0.28, 0.08), W, 'cloth', { y: 1.07 }); k.add(box(0.34, 0.26, 0.28, 0.03), W, 'cloth', { y: low }); };
 const skirt = (k) => { k.add(cyl(0.36, 0.17, 0.56, 9, 0), W, 'cloth', { y: 0.78 }); k.add(taper(0.34, 0.42, 0.24, 0.4, 0.24, 0.07), W, 'cloth', { y: 1.17 }); };
 /** 倒过来的伞 / 帽子：碗口朝上 */
-const bowl = (k, r, h, c, o, n = 12) => k.add(lathe([[0, 0], [r * 0.55, h * 0.12], [r * 0.88, h * 0.5], [r, h], [r * 0.93, h], [r * 0.8, h * 0.52], [r * 0.5, h * 0.2], [0, h * 0.1]], n, 0), c, 'cloth', o);
+const bowl = (k, r, h, c, o, n = 12) => k.add(lathe([[0, 0], [r * 0.55, h * 0.12], [r * 0.88, h * 0.5], [r, h], [r * 0.93, h], [r * 0.8, h * 0.52], [r * 0.5, h * 0.2], [0, h * 0.1]], n, 0), c, surfaces.linen, o);
 
 export const reacher = (look = 0) => streetFigure((k) => {
   const SK = look ? '#f6cda6' : '#c08a5e';
@@ -54,7 +55,7 @@ export const balcony = () => streetFigure((k) => {
     k.add(cyl(0.34, 0.2, 0.7, 9, 0), W, 'cloth', { y: 0.7 }); k.add(taper(0.36, 0.44, 0.25, 0.42, 0.25, 0.07), W, 'cloth', { y: 1.17 }); arms(k, [[[-0.21, 1.33, 0], [-0.4, 1.3, 0.3], [-0.12, 1.42, 0.6]], [[0.21, 1.33, 0], [0.4, 1.34, 0.26], [0.1, 1.24, 0.6]]], '#f6cda6');
     head(k, '#f6cda6', '#d8d2c8', () => { k.add(sphere(0.12, 7, 5), '#d8d2c8', S, { y: 0.24, z: -0.06 }); for (const s of [-1, 1]) k.add(cyl(0.075, 0.075, 0.02, 9, 0), '#c8412a', S, { x: s * 0.08, y: 0.045, z: 0.2, rx: Math.PI / 2 }); }, -0.1, 'granny');
   });
-  k.at({ y: 1.42, z: 1.3, rx: 0.25 }, () => { limb(k, [[0, -0.42, 0], [0, 0.05, 0], [0, 0.5, 0]], 0.025, '#4a2c22', 2); bowl(k, 0.72, 0.42, '#ee5f3c', {}, 10); wad(k, 10, 0.42, 0.22, 0); });
+  k.at({ y: 1.42, z: 1.3, rx: 0.25 }, () => { k.add(tube([[0, -0.42, 0], [0, 0.05, 0], [0, 0.5, 0]], 0.025, 2, 5), '#4a2c22', 'wood'); bowl(k, 0.72, 0.42, '#ee5f3c', {}, 10); wad(k, 10, 0.42, 0.22, 0); });
 }, false);
 
 /** 从车窗伸出来的一条胳膊，举着倒过来的帽子。原点在窗沿，往 +X 伸，袖子和帽子留白 */
