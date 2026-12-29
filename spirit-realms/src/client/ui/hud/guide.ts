@@ -296,6 +296,7 @@ const rest = (a: App, g: Guide, prog: readonly number[]) => [...g.quest.goals.fl
 let memo: { at: number; key?: string; g: Guide | null } = { at: -1, g: null };
 /** 当前指引；没有追踪任务或身在秘境时为 null。0.25 秒内复用同一结果，进度一变立刻重算，免得目标打了勾还在说它 */
 export function guideOf(a: App): Guide | null {
+  if (a.trial) return null;
   const now = performance.now(), st = trackedQuest(a.store), key = st && `${st.id}:${st.prog}:${st.done}`; if (now - memo.at < 250 && key === memo.key) return memo.g; const q = st && getQuest(st.id); let g: Guide | null = null;
   if (q && st && a.store.info && !a.store.realm.value) {
     noteHomes(a); noteBeds(a);

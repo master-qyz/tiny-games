@@ -54,8 +54,8 @@ export function Hud({ app }: { app: App }) {
     <Edges app={app} /><Pins app={app} />{!down && <Crosshair app={app} />}
     <div class="hud-layout" style={{ zoom }}>
       {!down && <Prompt app={app} />}<Leaving app={app} />
-      <div class="h-tl"><Vitals app={app} />{tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!tch && <Discoveries app={app} species />}</div>
-      <div class="h-tr"><Minimap app={app} />{!tch && <Tracker app={app} />}<Status app={app} /><RealmSide app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>
+      <div class="h-tl"><Vitals app={app} />{!app.trial && tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!tch && <Discoveries app={app} species />}</div>
+      <div class="h-tr"><Minimap app={app} />{!app.trial && !tch && <Tracker app={app} />}<Status app={app} /><RealmSide app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>
       {!busy && <Dock app={app} />}
       <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><EnemyBar app={app} /><LobbyBar app={app} /></div>
       <div class="h-bl"><Chat app={app} /><Loots />{(!tch || !app.settings.quick.value) && <Hotbar app={app} />}</div>
@@ -64,7 +64,7 @@ export function Hud({ app }: { app: App }) {
       {!down && (tch ? <TouchPad app={app} /> : <Formation app={app} />)}
       <Discoveries app={app} species={tch ? undefined : false} />
     </div>
-    <Debut app={app} /><Slumber app={app} />
+    {!app.trial && <Debut app={app} />}<Slumber app={app} />
   </div>;
 }
 export { Toasts };

@@ -7,8 +7,8 @@ import type { RiftData } from '../../shared/protocol';
 import './frame.css';
 import { FullGuide, installFull } from './full';
 import { cancelAsk, ConfirmLayer, Dots, hideTip, Rays, TipLayer } from './kit';
-import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, sweep, titleView, toast, veil, vh, vw, type Route } from './local';
-import { flushFog } from './hud/mapdata';
+import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, sweep, titleView, toast, touch, veil, vh, vw, type Route } from './local';
+import { flushFog, leaveMap } from './hud/mapdata';
 import { installAutoHot } from './hud/autohot';
 import { installUnlock } from './hud/unlock';
 import { guideOpen, resetGuide } from './hud/guide';
@@ -100,17 +100,17 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   const send = app.send.bind(app); app.send = c => { if (c.c === 'interact') touched = performance.now(); send(c); };   // 主动交互后的裂门界面才弹出，集结期间的逐秒刷新只更新
   s.on('open', m => openMsg(m.ui, m.id ?? 0, m.data));
   s.on('dialog', m => { const r = route.peek(); if (r?.id === 'dialog' && r.eid === m.id) route.value = { ...r, data: m }; else { app.audio.ui('open'); go({ id: 'dialog', data: m, eid: m.id }); } });
-  s.on('toast', m => { if (/^灵阵解锁新位置/.test(m.text)) return; /* 有专门的横幅，见 hud/tips.tsx */ toast(m.text, m.kind); if (m.kind === 'bad') app.audio.ui('error'); }); s.on('loot', loot);
-  s.on('discover', d => { const q = discoveries.value; if (q.some(x => x.kind === d.kind && x.id === d.id)) return; discoveries.value = d.kind === 'world' && q.length > 1 ? [q[0], d, ...q.slice(1)] : [...q, d]; });   // 新世界开门排在成串的反应前面
+  s.on('toast', m => { if (trialHint || /^灵阵解锁新位置/.test(m.text)) return; /* 有专门的横幅，见 hud/tips.tsx */ toast(m.text, m.kind); if (m.kind === 'bad') app.audio.ui('error'); }); s.on('loot', loot);
+  s.on('discover', d => { if (app.trial) return; const q = discoveries.value; if (q.some(x => x.kind === d.kind && x.id === d.id)) return; discoveries.value = d.kind === 'world' && q.length > 1 ? [q[0], d, ...q.slice(1)] : [...q, d]; });   // 新世界开门排在成串的反应前面
   s.on('realmEnd', r => { result.value = r; lobby.value = null; go({ id: 'realmEnd', data: r }); });
   s.on('fx', e => { if (e.f === 'mark') marks.value = [...marks.value.filter(m => Math.hypot(m.x - e.x, m.z - e.z) > 1.5).slice(-11), { ...e, until: performance.now() + (e.dur ?? 9) * 1000, key: nextKey() }]; else if (e.f === 'level' && e.id === s.you) app.audio.ui('levelup'); });
-  let warned = false;
-  s.on('welcome', m => { stopRetry(); invite.value = ''; saveId.value = m.save.id; const n = net.peek(); if (n) { net.value = { ...n, code: m.save.id, name: m.save.name }; remember({ server: n.server, code: m.save.id, name: m.save.name }); } else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
+  let warned = false, trialHint = false;
+  s.on('welcome', m => { stopRetry(); invite.value = ''; trialHint = app.trial; if (app.trial) return; saveId.value = m.save.id; const n = net.peek(); if (n) { net.value = { ...n, code: m.save.id, name: m.save.name }; remember({ server: n.server, code: m.save.id, name: m.save.name }); } else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
   let veilT: ReturnType<typeof setTimeout> | undefined;
   s.on('world', w => {
-    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, 600);
+    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(function reveal() { if (trialHint && (app.world.loading || app.engine.veiled)) { veilT = setTimeout(reveal, 100); return; } veil.value = null; if (trialHint) { trialHint = false; toast(touch.peek() ? '点右边的变身键、骑乘键' : '按 V 变身，按 H 骑乘'); } }, 600);
   });
-  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
+  const goTitle = (why: string) => { trialHint = false; leftRoom(why, net.peek()); leaveMap(); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); clearTimeout(veilT); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);
   // 被 Esc 或系统手势退出了全屏：顺便打开菜单（单机即暂停）。同一下 Esc 已经关过界面、开过菜单时不重复
   installFull(app, () => { if (s.info && !route.peek() && !chatOpen.peek() && performance.now() - escAt > 700 && performance.now() - closedAt > 700) api.open('menu'); });

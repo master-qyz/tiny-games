@@ -6,7 +6,7 @@ export interface Session { kind: 'local' | 'remote'; send(c: Cmd): void; close()
 export type OnMsgs = (ms: SMsg[]) => void;
 
 /** 单机：在 Worker 内运行 Game */
-export async function openLocal(save: GameSave, onMsgs: OnMsgs, onSave: (s: GameSave) => void): Promise<Session> {
+export async function openLocal(save: GameSave | null, onMsgs: OnMsgs, onSave: (s: GameSave) => void): Promise<Session> {
   const recv = (o: HostOut) => { if (o.t === 'msgs') onMsgs(o.ms); else if (o.t === 'save') onSave(o.save); else if (o.t === 'err') console.error('[sim]', o.e); };
   try {
     const W = (await import('./sim.worker?worker&inline')).default; const w = new W();

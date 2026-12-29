@@ -124,7 +124,11 @@ describe('移动校验', () => {
   /** 按给定速度直着报位置，返回实际走了多远 */
   const dash = (e: ReturnType<typeof rider>, v: number, sec: number, y = 0) => { const { g, p, w } = e, x0 = p.x, z0 = p.z; let x = p.x; for (let k = 0; k < sec * 20; k++) { x = p.x + v / 20; g.cmd({ c: 'move', x, y: w.ground(x, p.z, p.y + 0.5) + y, z: p.z, rot: 1.57, a: 'run', seq: 9e4 + k }); g.game.tick(); } return Math.hypot(p.x - x0, p.z - z0); };
   it('没骑着按原上限；骑着按坐骑的上限；再快一样被打回', () => {
-    const top = PLAYER.sprint * 1.35, r = rideOf('mossbun'), a = rider('mossbun'); a.a.run(1); expect(dash(a, 20, 2) / 2, '徒步开快').toBeLessThan(top * 1.55); a.a.put(a.x, a.z); expect(a.on()).toBe(true); a.a.run(1); const v = PLAYER.sprint * r.speed; expect(dash(a, v, 1) / 1, '骑着正常跑').toBeGreaterThan(v * 0.95); a.a.put(a.x, a.z); a.a.run(1); expect(dash(a, 45, 2) / 2, '骑着开快').toBeLessThan(v * 1.35 * 1.55);
+    // 起步能花掉攒满的一秒预算，测两秒会让随机移速特性把均速顶过 1.55 倍。
+    const sec = 3, top = PLAYER.sprint * 1.35, r = rideOf('mossbun'), a = rider('mossbun');
+    a.a.run(1); expect(dash(a, 20, sec) / sec, '徒步开快').toBeLessThan(top * 1.55);
+    a.a.put(a.x, a.z); expect(a.on()).toBe(true); a.a.run(1); const v = PLAYER.sprint * r.speed; expect(dash(a, v, 1) / 1, '骑着正常跑').toBeGreaterThan(v * 0.95);
+    a.a.put(a.x, a.z); a.a.run(1); expect(dash(a, 45, sec) / sec, '骑着开快').toBeLessThan(v * 1.35 * 1.55);
   });
   it('上马前和下来一会儿之后都不放宽；悬着半米只有坐着会浮的才行', () => {
     const e = rider('cloudsheep'), { g, p, a, w } = e; g.cmd({ c: 'ride', on: true }); expect(riding(p)).toBeUndefined(); a.run(0.7); expect(riding(p)?.hover).toBe(0.5); a.run(3); expect(p.y - w.ground(p.x, p.z), '悬着').toBeCloseTo(0.5, 1); expect(p.airborne).toBe(0); g.cmd({ c: 'ride', on: false }); expect(riding(p)?.hover, '在途宽限').toBe(0.5); g.run(0.7); expect(riding(p)).toBeUndefined();

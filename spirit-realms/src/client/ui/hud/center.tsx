@@ -57,7 +57,7 @@ export function Pins({ app }: { app: App }) {
     const gather = (): Pin[] => {
       const s = app.store, w = s.info, out: Pin[] = []; if (!w) return out; const gy = (x: number, z: number) => Math.max(w.terrain.height(x, z), w.terrain.water ?? -1e9) + 2.6, me = s.me;
       // 任务卡收起时只由小地图和任务行指路，展开着才在场景里也立标记
-      const tq = trackedQuest(s), guiding = !!tq && ui.coach.value && !folded(tq.id), q = guiding && tq; if (q) for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
+      const tq = trackedQuest(s), guiding = !app.trial && !!tq && ui.coach.value && !folded(tq.id), q = guiding && tq; if (q) for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
       const gm = guiding && guideAim(app); if (gm) { const v = gm.e?.v, h = v?.k === 'plot' ? 0.9 : v?.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(v?.def ?? '')?.height ?? getBuilding(v?.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.x, y: gm.e ? gm.e.y + h : gy(gm.x, gm.z), z: gm.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }
       const wp = waypoint.value; if (wp && wp.key === w.key) { if (Math.hypot(wp.x - me.x, wp.z - me.z) < 5) waypoint.value = null; else out.push({ id: 'wp', x: wp.x, y: gy(wp.x, wp.z), z: wp.z, icon: 'pin', color: '#ff8f78', label: '路标', near: 5 }); }
       const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0, say: SAY.includes(m.kind) });

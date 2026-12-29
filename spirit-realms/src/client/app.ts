@@ -55,15 +55,16 @@ export class App implements Ctx {
   private lineup() { const p = this.store.presets.peek()[this.store.profile.peek()?.preset ?? 0], bs = this.store.beasts.peek(); return (['core', 'f1', 'f2'] as const).flatMap(k => bs.find(b => b.uid === p?.[k])?.sp ?? []); }
   private recv = (ms: SMsg[]) => this.store.recv(ms);
   private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; const { av, ...look } = id.look; /* 部件外观单列一栏：旧版服务器只认数字栏，见了会整条丢弃 */ s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look, av, room, password }); }
-  async startLocal(save: GameSave) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
-    this.leave(); const own = Object.keys(save.players)[0]; const s = await openLocal(save, this.recv, sv => { void putSave(sv); this.store.savedAt.value = Date.now(); }); this.session = s; const id = identity(); this.playing = true;
+  trial = false;
+  async startLocal(save: GameSave | null) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
+    this.leave(); const own = save ? Object.keys(save.players)[0] : undefined; const s = await openLocal(save, this.recv, sv => { if (!save) return; void putSave(sv); this.store.savedAt.value = Date.now(); }); this.trial = !save; this.session = s; const id = identity(); this.playing = true;
     s.send({ c: 'join', name: id.name || '无名灵师', pid: own ?? 'solo', look: id.look });
   }
   async joinRemote(server: string, room: string, password?: string) {
     this.leave(); const base = server || (location.protocol.startsWith('http') ? location.origin : 'http://localhost:8787'), url = base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
     const s = await openRemote(url, this.recv, why => this.leave(why), sec => { this.store.quiet.value = sec; }); this.store.quiet.value = 0; this.begin(s, room, password);
   }
-  leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; this.store.drop(); if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
+  leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; this.trial = false; this.store.drop(); if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
   private loop(t: number) {
     this.raf = requestAnimationFrame(this.loop); const dt = Math.min(0.1, (t - this.last) / 1000 || 0.016); this.last = t; this.fps += (1 / Math.max(dt, 1e-3) - this.fps) * 0.05; this.engine.time.value += dt;
     try {

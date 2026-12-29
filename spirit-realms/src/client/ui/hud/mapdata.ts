@@ -78,9 +78,11 @@ export interface Fog { key: string; n: number; half: number; bits: Uint8Array; p
 let fog: Fog | null = null, fogDirty = false, fogAt = 0; export const fogRev = signal(0);
 const storeKey = () => 'map.' + (saveId.value || 'x');
 export function fogOf(w: WorldInfo): Fog {
-  if (fog?.key === w.key) return fog; flushFog(); const n = Math.ceil(w.terrain.size / CELL), persist = !isRealm(w.def.id), all = persist ? getLocal<Record<string, string>>(storeKey(), {}) : {};
+  if (fog?.key === w.key) return fog; flushFog(); const n = Math.ceil(w.terrain.size / CELL), persist = !!saveId.value && !isRealm(w.def.id), all = persist ? getLocal<Record<string, string>>(storeKey(), {}) : {};
   fog = { key: w.key, n, half: w.terrain.half, persist, bits: fogBits(all[w.key], w.terrain) }; fogRev.value++; return fog;
 }
+/** 同一界在不同存档里地形不同，试玩也不能沿用上一局的探索记录。 */
+export function leaveMap() { flushFog(); fog = img = null; fogDirty = false; landKey = ''; job++; }
 export function flushFog() { if (!fogDirty || !fog?.persist) return; fogDirty = false; const all = getLocal<Record<string, string>>(storeKey(), {}); all[fog.key] = enc(fog.bits); setLocal(storeKey(), all); }
 export const seen = (f: Fog, x: number, z: number) => { const i = Math.floor((x + f.half) / CELL), j = Math.floor((z + f.half) / CELL); return i >= 0 && j >= 0 && i < f.n && j < f.n && !!f.bits[j * f.n + i]; };
 export function explore(w: WorldInfo, x: number, z: number, r = isRealm(w.def.id) ? 30 : 58) {

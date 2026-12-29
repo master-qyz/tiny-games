@@ -126,7 +126,7 @@ function AttackKey({ app }: { app: App }) {
   useEffect(() => () => sw.up(false), [slide]); const props = useMemo(() => slide ? swipeProps(sw) : hold(app, 'attack'), [slide]);
   return <div ref={el} role="button" class="tb atk on" {...props} aria-label="攻击" aria-description={[app.ctl.hud.act.value.label, slide && '往上滑跳跃，往左滑闪避'].filter(Boolean).join('；')}>
     <ActMark app={app} size={37} />
-    {slide && <><i class="fl u"><svg viewBox="0 0 16 8"><path d="M2 6.500 8 1.500l6 5" /></svg>跃</i><i class="fl l"><svg viewBox="0 0 8 16"><path d="M6.500 2 1.500 8l5 6" /></svg>闪</i><Demo app={app} /></>}
+    {slide && <><i class="fl u"><svg viewBox="0 0 16 8"><path d="M2 6.500 8 1.500l6 5" /></svg>跃</i><i class="fl l"><svg viewBox="0 0 8 16"><path d="M6.500 2 1.500 8l5 6" /></svg>闪</i>{!app.trial && <Demo app={app} />}</>}
   </div>;
 }
 export function TouchPad({ app }: { app: App }) {
