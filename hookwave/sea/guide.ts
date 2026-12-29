@@ -89,6 +89,8 @@ export class Guide {
       case 'recover': this.drop('belly', 'tired'); if (f?.id === e.id) this.say('recover', 0.3); break;
       case 'catch': this.learnt('leap', e.temper); this.drop(...FIGHT); this.drop('belly', 'tired', 'breach', 'crash', 'hook'); this.say(e.kind === 'mako' ? 'mako1' : 'mahi1', 1.6, 2.5); break;
       case 'snap': { const n = this.slip('snap'); this.over(); if (n < 3 && this.left('snap')) this.say('snap', 0.3, 2); else if (this.left('snap2')) this.say('snap2', 0.3, 2); else this.speak('', SIGH.snap[this.sigh++ % 3]!, 3); break; }
+      case 'spent': this.drop('give', 'fray', 'bow'); break;
+      case 'surge': this.drop('take', 'slack', 'lurk', 'pass2', 'chase'); break;
       case 'spare': this.drop('give', 'fray'); this.say('spare', 0.15, 2); break;
       case 'trick': if (e.id === 'reel') this.say('reel1', 0.6, 2); break;
       case 'spit': { this.over(); const l = SIGH[e.kind as 'mahi']; this.speak('', l[this.sigh++ % 3]!, 3); if (e.kind === 'mahi') this.either(2, 5, 'bow', 'midair'); break; }
