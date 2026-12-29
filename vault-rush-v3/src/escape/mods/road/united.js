@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { ROAD } from '../../../data/tune.js';
 import { clamp, damp } from '../../../core/util.js';
+import { suitFace } from '../../../art/characterCast.js';
 import { bust, noodles, pillow, slipper } from '../../../art/kitCrew.js';
 
 const K = ROAD.united, KIND = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith', hacker: 'hacker', driver: 'driver' };
@@ -23,7 +24,7 @@ export default class RoadUnited {
   get every() { return Math.max(K.min, K.every - K.per * (this.crew.length - 1)); }
   build() {
     const E = this.E; for (const o of STUFF) o.pool = E.dyn.def('road_' + o.id, o.make, 3); const at = E.run.kit.shell === 'roadster' ? SEAT.roadster : SEAT.van, who = this.crew.filter((c) => c.id !== 'driver').slice(0, this.crew.some((c) => c.id === 'driver') ? 1 : at.length);
-    if (who.length) E.van.model.window?.(true); this.pool = STUFF.map((o) => o.pool); who.forEach((c, i) => { const [x, y, z, lean] = at[i], o = new THREE.Group(), m = bust(KIND[c.id] || 'runner'); if (lean) m.scale.setScalar(.68); m.rotation.set(0, Math.PI, 0); o.add(m); o.position.set(x, y, z); E.van.model.body.add(o); this.seats.push({ o, m, x, y, lean, ph: i * 2.1, up: 0, sw: 0 }); this._sit(this.seats[i], 0); });
+    if (who.length) E.van.model.window?.(true); this.pool = STUFF.map((o) => o.pool); who.forEach((c, i) => { const [x, y, z, lean] = at[i], o = new THREE.Group(), kind = KIND[c.id] || 'runner', m = bust(kind); if (lean) m.scale.setScalar(suitFace(kind)?.window ?? .68); m.rotation.set(0, Math.PI, 0); o.add(m); o.position.set(x, y, z); E.van.model.body.add(o); this.seats.push({ o, m, x, y, lean, ph: i * 2.1, up: 0, sw: 0 }); this._sit(this.seats[i], 0); });
   }
   start() { if (this.crew.length) this.E.floatVan(L('伙计都探出头了！', 'The crew leans out!'), 'info', 0.95); }
   /** 身后够得着的、最近的、还没在打滑的那辆 */

@@ -23,11 +23,11 @@ function mood(st, hero) {
   if (hit?.holdK > F.alert || st.carry && st.carry !== 'none' && st.carry !== 'stack') return 'heave';
   return st.speed > F.run ? 'run' : 'idle';
 }
-export function expression(b, hero) {
-  const p = hero ? F.cat : F.guard, a = [...poses.idle], eye = b[B.eyes], up = b[B.upper], low = b[B.lower], jaw = b[B.jaw];
+export function expression(b, hero, profile) {
+  const p = profile || (hero ? F.cat : F.guard), a = [...poses.idle], eye = b[B.eyes], up = b[B.upper], low = b[B.lower], jaw = b[B.jaw];
   let gaze = 0, lift = 0;
   return function face(dt, st, t, blink) {
-    const name = mood(st, hero), q = poses[name] || poses.idle, dazed = name === 'dizzy', pant = name === 'pant', breath = pant ? Math.sin(t * F.breathe) : 0;
+    const name = mood(st, hero || profile && !profile.duty), q = p.poses?.[name] || poses[name] || poses.idle, dazed = name === 'dizzy', pant = name === 'pant', breath = pant ? Math.sin(t * F.breathe) : 0;
     for (let i = 0; i < a.length; i++) a[i] = damp(a[i], q[i], F.follow, dt);
     const open = blink && !dazed ? poses.sleep[3] : a[3], bite = a[9], push = a[8];
     for (let s = -1; s <= 1; s += 2) {
@@ -37,22 +37,24 @@ export function expression(b, hero) {
       const dx = s * (p.width - axis[2]), dy = p.brow - axis[3], sn = s * Math.sin(turn), cs = Math.cos(turn);
       brow.position.set(s * p.width - cs * dx + sn * dy, p.brow - sn * dx - cs * dy + Math.min(rise, p.raise), axis[4]);
       brow.rotation.z = s * turn;
-      lip.position.set(s * (F.corner + a[7]), BONES[B.lipL][3] + a[s > 0 ? 5 : 6] + push * F.stretch, BONES[B.lipL][4] + bite * F.tooth);
-      lip.scale.z = 1 - bite * F.squash;
+      lip.position.set(s * (F.corner + a[7] * (p.widen ?? 1)), BONES[B.lipL][3] + (a[s > 0 ? 5 : 6] + push * F.stretch) * (p.smile ?? 1), BONES[B.lipL][4] + bite * (p.tooth ?? F.tooth));
+      lip.scale.z = 1 - bite * (p.squash ?? F.squash);
     }
     jaw.position.y = BONES[B.jaw][3] + p.close - a[4] * (a[4] > 0 ? p.gape : 1) - breath * F.puff;
-    jaw.position.z = BONES[B.jaw][4] + push * F.tongue - (hero ? 0 : Math.max(0, p.close - a[4]));
-    jaw.scale.z = 1 - push * F.pout;
+    jaw.position.z = BONES[B.jaw][4] + push * (p.tongue ?? F.tongue) - (hero || profile ? 0 : Math.max(0, p.close - a[4]));
+    jaw.scale.z = 1 - push * (p.pout ?? F.pout);
     low.scale.y = open; up.scale.y = Math.max(open, F.shut);
     up.position.y = low.position.y = p.eye + (BONES[B.upper][3] - p.eye) * open;
     up.position.z = BONES[B.upper][4] + (1 - open) * F.lid;
+    const tuck = profile ? F.tuck * clamp(1 - open / F.shut, 0, 1) : 0;
+    if (profile) { up.position.y = p.eye + (BONES[B.upper][3] - p.eye) * up.scale.y; low.position.z = BONES[B.lower][4] - tuck; }
     gaze = damp(gaze, clamp(st.gaze ?? st.look ?? 0, -1, 1), F.follow, dt);
     lift = damp(lift, st.reachY == null ? 0 : clamp(st.reachY - p.lip, -1, 1), F.follow, dt);
     const phase = t * F.daze;
-    eye.position.x = dazed ? Math.cos(phase) * F.wobble : gaze * F.gaze;
+    eye.position.x = dazed ? Math.cos(phase) * F.wobble : gaze * (p.gaze ?? F.gaze);
     eye.position.y = p.eye + (BONES[B.eyes][3] - p.eye) * open + (dazed ? Math.sin(phase) * F.wobble : lift * F.down * open);
     // 只翻转深度，屏幕上三角形绕序不变。眼白留在原处。
     eye.scale.set(1, open, dazed ? -1 : 1);
-    eye.position.z = dazed ? p.turn - BONES[B.eyes][4] : BONES[B.eyes][4];
+    eye.position.z = dazed ? p.turn - BONES[B.eyes][4] : BONES[B.eyes][4] - tuck;
   };
 }

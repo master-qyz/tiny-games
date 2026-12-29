@@ -17,6 +17,21 @@ export const FACE = {
   run: 3.45, impact: .19, shout: 1.35, breathe: 9, puff: .016, follow: 18, gaze: .018, down: .012, daze: 11, wobble: .004,
   cat: { eye: .354, turn: .43, lip: 1.286, hinge: 1.223, close: 0, gape: 1.5, seam: [1.262, -.04, .088, 2, .095, .05], back: .142, width: .11, brow: .43, raise: .026, arch: 1 },
   guard: { eye: .312, turn: .32, lip: 1.255, hinge: 1.164, close: 0, gape: .8, seam: [1.263, .012, .088, 4, .1, .05], back: -.02, width: .073, brow: .358, raise: .003, arch: .76 },
+  // window 是车窗半身的缩放。united 是「一条心」绿头带的高度、三轴缩放和偏转，跟红头带或帽圈贴合。
+  tuck: .05,
+  // 伙计的 eye、brow 从头骨往上量，lip、hinge、seam 从脚底量。都用装配后、角色整体缩放前的米数。
+  runner: { local: true, window: .52, united: [.514, .476, .74, .45, { z: -.026, rx: -.33 }], eye: .418, turn: .14035, lip: 1.382, hinge: 1.28, close: 0, gape: .82, seam: [1.337, -.045, .123, 2, .13, .05], back: .031, width: .05, brow: .487, raise: .003, arch: .53,
+    nose: .137, corner: .12, cheek: .135, gaze: .008, ear: 1, bandFixed: true, widen: .38, smile: .5, hide: .11, tooth: -.061, squash: .75, tongue: .009, pout: .095,
+    // 侥幸得手，挑眉强笑
+    poses: { grin: [.01, -.014, .46, .74, .016, .034, -.008, .014, 0, 0] } },
+  muscle: { local: true, window: .55, united: [.508, .865, .76, .78, { z: -.03, rx: -.145 }], eye: .417, turn: .27207, lip: 1.326, hinge: 1.286, close: 0, gape: 1.38, seam: [1.325, -.023, .163, 9, .153, .052], leftSeam: [1.325, -.075, .161, 3.6, .143, .05], back: -.095, width: .096, brow: .461, raise: .01, arch: .64,
+    nose: .236, corner: .184, cheek: .183, gaze: .012, widen: .45, smile: .7, hide: .105, tooth: .094, squash: .01, tongue: .059, pout: 0,
+    // 一边眉毛压住眼睛，歪着嘴笑
+    poses: { splat: [-.022, -.022, -.15, .055, -.003, -.023, -.018, -.024, 0, 0], grin: [.01, -.019, -.12, .71, .025, -.008, .049, .019, 0, 0], run: [-.004, -.004, .07, .82, .022, .014, .009, .008, 0, 1], heave: [-.012, -.012, .09, .6, .028, -.021, -.03, .007, 1, 1] } },
+  smith: { local: true, window: .51, united: [.631, .737, .81, .761, { x: -.017, z: -.02, rx: -.098, rz: .218 }], eye: .254, turn: .34482, lip: 1.181, hinge: 1.127, close: 0, gape: 1.28, seamX: .023, seam: [1.1775, -.045, .111, 2.64, .14, .055], back: .018, width: .121, brow: .346, raise: .024, arch: .75,
+    nose: .28, corner: .132, cheek: .164, gaze: .009, widen: .5, smile: .72, hide: .085, tooth: .082, squash: .08, tongue: .067, pout: .24,
+    // 镜片后眯着眼，抬起另一边眉毛
+    poses: { grin: [.024, -.011, -.13, .58, .014, .042, .006, .02, 0, 0], run: [-.007, -.005, .08, .81, .021, .017, .012, .01, 0, 1], heave: [-.011, -.008, .16, .56, .029, -.034, -.029, .007, 1, 1], splat: [-.025, -.022, -.1, .07, -.004, -.013, -.009, -.025, 0, 0] } },
   // 猫平时就咧着嘴，按高低分上下唇；保安平时抿着，seam 是唇缝：正中多高、两头垂多少（负数往上翘）、嘴有多宽、弯得多急、从哪起往外多宽收掉；back 是下颌往后动到多深
   // turn 晕眼转圈藏在头里的深度，gape 张嘴幅度的倍数
   // 头在画面上有多高（占画面高的几成）就换细模，退到多小换回来。头约六十厘米

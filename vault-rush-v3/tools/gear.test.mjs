@@ -95,3 +95,28 @@ test('旧模型开关互不污染，同一种子复现同一肤色', () => {
   }
   assert.notDeepEqual(setup('guard', 1, 2).mesh.geometry.attributes.color.array, setup('guard', 1, 6).mesh.geometry.attributes.color.array);
 });
+
+test('伙计的四档头和投影各换一次，老街二十骨，表情只动骨骼', async () => {
+  const old = cast.crew; cast.crew = true;
+  try {
+    for (const [kind, key] of [['runner', 'rabbit'], ['muscle', 'bear'], ['smith', 'raccoon']]) {
+      const read = async (id) => (await import('../src/art/gpt/' + key + id + '.js')).default;
+      const body = (d) => d.tris - d.parts.find((p) => p.n === 'head').tris;
+      const shadow = body(await read('CastShadow')) + (await read('HeadShadow')).tris;
+      assert.ok(shadow <= 280, kind + ' 投影 ' + shadow);
+      for (const [i, lod] of [.5, .74, 1].entries()) {
+        const a = setup(kind, lod), m = a.mesh, g = m.geometry, base = body(await read('Cast' + i));
+        assert.equal(draw(g), base + (await read('Head' + i)).tris);
+        if (i) { m.onBeforeShadow(null, null, null, null, g); assert.equal(draw(g), shadow); m.onAfterShadow(null, null, null, null, g); }
+        const cam = new PerspectiveCamera(40, 1), look = (z) => { a.root.updateMatrixWorld(true); cam.position.z = z; cam.updateMatrixWorld(); m.onBeforeRender(null, null, cam); a.animate(1 / 60); };
+        look(2); const near = m.geometry; assert.equal(draw(near), base + (await read(i ? 'Head3' : 'Head1')).tris);
+        look(12); assert.equal(m.geometry, g); look(2); assert.equal(m.geometry, near);
+        const attr = [near.index, ...Object.values(near.attributes)], snap = attr.map((v) => [v.array, v.version, v.array.slice()]);
+        for (const face of Object.keys(EXPRESSIONS)) { run(a, { face }); assert.ok(m.skeleton.bones.every((o) => o.matrixWorld.elements.every(Number.isFinite))); }
+        run(a, { face: 'idle' }); assert.ok(m.skeleton.bones[B.eyes].scale.z > 0); run(a, { stun: true }); assert.ok(m.skeleton.bones[B.eyes].scale.z < 0);
+        [near.index, ...Object.values(near.attributes)].forEach((v, j) => { assert.equal(v.array, snap[j][0]); assert.equal(v.version, snap[j][1]); assert.deepEqual(v.array, snap[j][2]); });
+      }
+      for (const q of [0, 1]) assert.ok(dataOf(key, q).si.every((x) => x < 20));
+    }
+  } finally { cast.crew = old; }
+});

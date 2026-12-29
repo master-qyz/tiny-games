@@ -34,16 +34,27 @@ import swat0 from './gpt/swatCast0.js';
 import swat1 from './gpt/swatCast1.js';
 import swat2 from './gpt/swatCast2.js';
 import swatS from './gpt/swatCastShadow.js';
-import { B, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
+import rabbitH0 from './gpt/rabbitHead0.js';
+import rabbitH1 from './gpt/rabbitHead1.js';
+import rabbitH2 from './gpt/rabbitHead2.js';
+import rabbitH3 from './gpt/rabbitHead3.js';
+import rabbitHShadow from './gpt/rabbitHeadShadow.js';
+import bearH0 from './gpt/bearHead0.js';
+import bearH1 from './gpt/bearHead1.js';
+import bearH2 from './gpt/bearHead2.js';
+import bearH3 from './gpt/bearHead3.js';
+import bearHShadow from './gpt/bearHeadShadow.js';
+import raccoonH0 from './gpt/raccoonHead0.js';
+import raccoonH1 from './gpt/raccoonHead1.js';
+import raccoonH2 from './gpt/raccoonHead2.js';
+import raccoonH3 from './gpt/raccoonHead3.js';
+import raccoonHShadow from './gpt/raccoonHeadShadow.js';
+import { B, REST, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
 import { cyl, taper } from './kit.js';
 import { clamp, smooth } from '../core/util.js';
 import { SLEEVE, SUIT_HEIGHT, TROUSERS } from '../data/tune/suit.js';
 import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
 
-// 加 ?oldCast 重进就是旧版。比较台也能在造人之前临时切换。
-// crew 是五个伙计和特警：身体先装好了，头还是占位的圆球，做好之前默认用旧样子，加 ?newCrew 看新的。
-const Q = new URLSearchParams(globalThis.location?.search);
-export const cast = { on: !Q.has('oldCast'), crew: Q.has('newCrew') };
 const cats = [cat0, cat1, cat2, catS], guards = [guard0, guard1, guard2, guardS], opened = new Map();
 // 镜头凑到脸前用的头，只有头，身子还是平时那份。最低档的凑近也只升一级
 const bust = (set, top, lod) => (lod ? top : set[1]), HEAD = new Set(guard3.parts.map((p) => p.n || 'face'));
@@ -56,12 +67,13 @@ Object.assign(rigid, { legs: limb(wLeg), arms: limb(wArm), shoes: side(B.footL, 
   neck: (x, y) => blend(B.chest, B.head, unit((y - 1) / F.chin)) });
 // 口腔和脸颊在唇缘共用一组权重，张嘴时内壁跟着边走。眼窝边留在头上。
 function cheek(p) {
+  const nose = p.nose ?? F.nose, cornerAt = p.corner ?? F.corner, cheekAt = p.cheek ?? F.cheek;
   return (x, y, z) => {
-    const a = Math.abs(x), front = unit((z - F.nose + F.fade) / F.fade), low = unit((p.lip + F.fade - y) / F.fade) * front;
-    const corner = low * unit(a / F.corner) * unit((F.cheek + F.fade - a) / F.fade) * unit((y - p.hinge + F.chin) / F.chin);
+    const a = Math.abs(x), front = unit((z - nose + F.fade) / F.fade), low = unit((p.lip + F.fade - y) / F.fade) * front;
+    const corner = low * unit(a / cornerAt) * unit((cheekAt + F.fade - a) / F.fade) * unit((y - p.hinge + F.chin) / F.chin);
     let drop = unit((p.lip - y) / (p.lip - p.hinge));
-    if (p.seam) { const [mid, sag, wide, bend, from, over] = p.seam; if (y < mid - sag * (a / wide) ** bend) drop = Math.max(drop, unit((from - a) / over)); } // 唇缝以下整片跟着下颌走
-    const jaw = drop * (1 - corner) * unit((z - p.back) / (F.nose - p.back));
+    if (p.seam) { const [mid, sag, wide, bend, from, over] = x < 0 && p.leftSeam || p.seam; if (y < mid - sag * (Math.abs(x - (p.seamX || 0)) / wide) ** bend) drop = Math.max(drop, unit((from - a) / over)); } // 唇缝以下整片跟着下颌走
+    const jaw = drop * (1 - corner) * unit((z - p.back) / (nose - p.back));
     return [[B.head, 1 - corner - jaw], [B.jaw, jaw], [x > 0 ? B.lipL : B.lipR, corner]];
   };
 }
@@ -75,8 +87,8 @@ function read(d, dyes, body = 'face') {
   }
   return parts;
 }
-function add(k, name, geo, cat, sidePack, street) {
-  let bone = rigid[name] ?? (name === 'face' || name === 'mouth' ? cheeks[+cat] : B.head);
+function add(k, name, geo, cat, sidePack, street, head) {
+  let bone = rigid[name] ?? (name === 'face' || name === 'mouth' ? head?.cheek ?? cheeks[+cat] : B.head);
   // 老街共用二十骨，闭眼仍用原来的眼骨，表情的备用色片和冒钞不进街坊批次
   if (street) {
     if (['teeth', 'blush', 'spiral', 'money'].includes(name)) return;
@@ -85,7 +97,8 @@ function add(k, name, geo, cat, sidePack, street) {
   }
   const o = { geo, bone };
   if (sidePack && name === 'tail') o.sx = F.tail;
-  if (name === 'teeth') o.z = -F.hide;
+  if (head) { o.s = head.scale; o.y = head.y; if (head.fixed && name === 'band' || head.shadow && name !== 'ears' || head.still && bone === B.ear) o.bone = B.head; }
+  if (name === 'teeth') o.z = -(head?.hide ?? F.hide);
   into(k, null, o);
 }
 export function buildGuard(k, lod, C, rng, near) {
@@ -127,7 +140,17 @@ const suits = {
   muscle: ['11645c', bear0, bear1, bear2, bearS],
   runner: ['ffb011', rabbit0, rabbit1, rabbit2, rabbitS],
 };
+// 五个伙计和特警共用这张表。每行依次是远、中、近、特写和投影，没装的保留衣服里的圆头。
+const heads = {
+  smith: [raccoonH0, raccoonH1, raccoonH2, raccoonH3, raccoonHShadow],
+  muscle: [bearH0, bearH1, bearH2, bearH3, bearHShadow],
+  runner: [rabbitH0, rabbitH1, rabbitH2, rabbitH3, rabbitHShadow],
+};
+// 六颗头配齐就默认切换。没配齐用 ?newCrew 预览，?oldCast 随时整套退回。
+const Q = new URLSearchParams(globalThis.location?.search);
+export const cast = { on: !Q.has('oldCast'), crew: Q.has('newCrew') || Object.keys(suits).every((kind) => heads[kind] && F[kind]) };
 export const hasSuit = (kind) => cast.crew && !!suits[kind];
+export const suitFace = (kind) => cast.on && hasSuit(kind) && heads[kind] ? F[kind] : null;
 // 内侧缝线跟着胸骨转，外侧和肘部仍用原来的手臂权重。
 function sleeve(x, y) {
   if (y <= SLEEVE.start) return rigid.arms(x, y);
@@ -139,11 +162,19 @@ function trousers(x, y) {
   return blend(x > 0 ? B.thighL : B.thighR, B.hips, unit((y - TROUSERS.start) / TROUSERS.span));
 }
 const suitBones = { ...rigid, head: B.head, arms: sleeve, legs: trousers, badge: wTorso, plume: B.tail, shield: B.handL };
-export function buildSuit(k, kind, lod, color) {
+export function buildSuit(k, kind, lod, color, near, street) {
+  const p = suitFace(kind);
   const [dye, ...levels] = suits[kind], model = levels[lod], s = SUIT_HEIGHT[kind] / KINDS[kind].scale;
   for (const [name, geo] of read(model, color && lod !== 3 ? { [dye]: color } : {}, 'shirt')) {
+    if (p && name === 'head') continue;
     // 原稿整幅等比换算，权重仍在原曲面的位置采样。
     const w = suitBones[name], bone = typeof w === 'function' ? (x, y, z) => w(x / s, y / s, z / s) : w;
     into(k, null, { geo, bone, s });
+  }
+  if (p) {
+    const set = heads[kind], shadow = lod === 3, d = shadow ? set[4] : near ? bust(set, set[3], lod) : set[lod];
+    // 单独打包的头可以用源头骨为原点，也能直接沿用整人图纸的脚底原点。
+    const head = { scale: s, y: p.local ? REST[B.head][1] * s : 0, cheek: cheek(p), hide: p.hide, fixed: p.bandFixed, still: street && !p.ear, shadow };
+    for (const [name, geo] of read(d, {})) add(k, name, geo, false, false, street, head);
   }
 }

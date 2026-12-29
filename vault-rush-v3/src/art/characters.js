@@ -5,11 +5,12 @@ import { extrude, starPts, cachedGeo } from './kit.js';
 import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter } from './characterParts.js';
-import { cast, hasSuit } from './characterCast.js';
+import { cast, hasSuit, suitFace } from './characterCast.js';
 import { SUIT_POSE, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
 import { expression } from './characterFace.js';
 import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
 import { REST } from './characterKit.js';
+import { toyTier } from './toyShader.js';
 import { buildHero, gearPlan, pivots } from './characterGear.js';
 
 // 手臂姿势：[肩前后, 肩外展, 肘, 摆臂幅度]，左右各一；角度为正 = 向前抬 / 向外 / 向上弯
@@ -68,7 +69,7 @@ const starGeo = () => cachedGeo('ch_stars', (k) => { for (let i = 0; i < 4; i++)
 export function createCharacter({ kind = 'player', color, seed = 0, gear = null } = {}) {
   const K = KINDS[kind] || KINDS.civ;
   const hero = kind === 'player'; let plan = hero ? gearPlan(gear) : null, planKey = hero ? JSON.stringify(plan.L) : '';
-  const geo = hero ? buildHero(plan) : buildCharacter(kind, color, seed);
+  const lod = toyTier.lod, geo = hero ? buildHero(plan) : buildCharacter(kind, color, seed);
   const bones = BONES.map(([, , x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; });
   BONES.forEach(([, parent], i) => { if (parent >= 0) bones[parent].add(bones[i]); });
   // 不同体格：移动肩、胯关节
@@ -76,7 +77,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   const suit = cast.on && hasSuit(kind), lift = suit && SUIT_POSE[kind], shield = suit && kind === 'swat';
   const seated = lift && lift.seated * K.scale / SUIT_HEIGHT[kind];
   if (suit) bones[B.head].name = BONES[B.head][0];
-  const face = cast.on && (hero || kind === 'guard') ? expression(bones, hero) : null;
+  const profile = suitFace(kind), face = cast.on && (hero || kind === 'guard' || profile) ? expression(bones, hero, profile) : null;
   const mesh = new THREE.SkinnedMesh(geo, toySkin); let far = geo, near = null, size = 0; // near：镜头凑到脸前用的那份，头细得多，第一次凑近才拼
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
@@ -87,15 +88,15 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   mesh.onBeforeShadow = shadeOn; mesh.onAfterShadow = shadeOff;
   const free = () => { skel.dispose(); for (const g of [far, near]) if (g && g !== mesh.geometry) { g.removeEventListener('dispose', free); g.dispose(); } }; geo.addEventListener('dispose', free);
   const wear = (g) => { const old = mesh.geometry; if (g === old) return; mesh.geometry = g; mesh.traverse((o) => { if (o !== mesh && o.geometry === old) o.geometry = g; }); }; // 剪影等子网格共用同一份几何体，一起换
-  const prime = () => { if (!near) { near = hero ? buildHero(plan, true) : buildCharacter(kind, color, seed, true); near.addEventListener('dispose', free); } return near; }, closeUp = () => wear(prime());
-  if (face) mesh.userData.prime = [hero, prime]; // 黑幕里先拼好，免得镜头推过去时顿一下
+  const prime = () => { if (!near) { near = hero ? buildHero(plan, true) : buildCharacter(kind, color, seed, true, false, profile ? lod : toyTier.lod); near.addEventListener('dispose', free); } return near; }, closeUp = () => wear(prime());
+  if (face) mesh.userData.prime = [kind, prime]; // 黑幕里先拼好，免得镜头推过去时顿一下
   if (face) mesh.onBeforeRender = (r, s, cam) => { if (cam.isPerspectiveCamera) size = Math.max(size, FACE.tall * cam.projectionMatrix.elements[5] / (2 * Math.max(.1, _at.setFromMatrixPosition(bones[B.head].matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * -1))); };
   const root = new THREE.Group(), body = new THREE.Group();
   body.scale.setScalar(K.scale); body.add(mesh); root.add(body);
   const anchor = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
   const anchors = {
     hands: anchor(body, 0, 0.72, 0.37), back: anchor(bones[B.chest], 0, 0.12, -0.3),
-    shoulder: anchor(bones[B.chest], -0.37 * K.bulk, 0.55, -0.4), head: anchor(bones[B.head], 0, 0.68, 0),
+    shoulder: anchor(bones[B.chest], -0.37 * K.bulk, 0.55, lift?.sackZ ?? -0.4), head: anchor(bones[B.head], 0, 0.68, 0),
     light: anchor(bones[B.handR], 0, -0.06, 0.2),
   };
   anchors.shoulder.rotation.x = 1.42;
@@ -163,7 +164,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     }
     // 扛袋时手掌从下方兜住袋底，拳套比空手厚。
     if (face && plan && pose === POSE.shoulder && act === 'none') { T[5] = FIT.elbow; T[4] += plan.L.gloves ? FIT.reach : FACE.sack; }
-    if (lift && pose === POSE.shoulder && act === 'none') T.set(lift.sack, 4);
+    if (lift && pose === POSE.shoulder && act === 'none') { T.set(lift.sack, 4); T[10] = lift.sackTilt ?? T[10]; }
     if (lift && pose === POSE.stack && act === 'none') { const a = lift.stack; T[0] = T[4] = a[0]; T[1] = T[5] = a[1]; T[2] = T[6] = a[2]; T[8] = a[3]; }
     if (plan && !TRY[act]) { const k = plan.wide * (st.sit || st.pose ? 0.4 : SPREAD[st.carry] ?? 1); T[1] += k; T[5] += st.carry === 'shoulder' ? k * 0.2 : k; } // 手套大、腰上挂满东西：胳膊往外撇
     for (let i = 0; i < N; i++) cur[i] = damp(cur[i], T[i], rate, dt);
@@ -232,8 +233,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     bones[B.eyes].scale.y = st.stun ? 0.25 : v.blink < 0 ? 0.12 : st.scared ? 1.3 : 1;
     if (face) {
       face(dt, st, t, v.blink < 0);
-      if (!hero) bones[B.ear].rotation.x = 0;
-      else bones[B.ear].rotation.x *= FACE.ear;
+      bones[B.ear].rotation.x *= hero ? FACE.ear : profile?.ear ?? 0;
     }
     // 整体倾斜、眩晕、发抖
     if (lift && sit) body.scale.setScalar(K.scale + (seated - K.scale) * sit);
@@ -249,8 +249,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   animate(0.001, {});
   return { root, body, mesh, anchors, animate, closeUp, setBag(f) { v.bagT = clamp(f, 0, 1); }, setGear, get plan() { return plan; }, kind, height: K.scale * 1.7 };
 }
-/** 黑幕里先拼好主角和头一位保安的细头，一份一歇；其余的真凑近了再拼 */
+/** 黑幕里每种角色先拼一份细头，一份一歇；同种的其余人真凑近了再拼 */
 export async function primeFaces(scene, rest) {
-  const all = []; scene.traverse((o) => { const p = o.userData.prime; if (typeof p?.[1] === 'function') all.push(p); });
-  for (const p of [all.find((q) => q[0]), all.find((q) => !q[0])]) if (p) { await rest(); p[1](); }
+  const all = new Map(); scene.traverse((o) => { const p = o.userData.prime; if (typeof p?.[1] === 'function' && !all.has(p[0])) all.set(p[0], p[1]); });
+  for (const prime of all.values()) { await rest(); prime(); }
 }

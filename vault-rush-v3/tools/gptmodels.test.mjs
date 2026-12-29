@@ -13,7 +13,8 @@ globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: ''
 const G = await import('../src/art/gpt/index.js'), { Kit, SURF, cachedGeo } = await import('../src/art/kit.js'), { toyMat } = await import('../src/art/materials.js'), { disposeTree } = await import('../src/core/engine.js');
 const DIR = new URL('../src/art/gpt/', import.meta.url), FILES = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.js') && f !== 'index.js').sort() : [];
 /** 上限：单个 5000 面，两位主演的细档放宽到 5800，只在镜头凑到脸前才用的那颗头 11000；三千面 25 KB、按面数摊，小件 3 KB 起；全部加起来 3.5 MB */
-const TRIS = (id) => (/Cast3$/.test(id) ? 11000 : /Cast2$/.test(id) ? 5800 : 5000), SUM = 3.5 * 1048576, bytes = (n) => Math.max(3000, Math.round(25600 * n / 3000));
+const HEAD = { 0: 1000, 1: 1850, 2: 3800, 3: 10000, Shadow: 280 };
+const TRIS = (id) => HEAD[/Head([0-3]|Shadow)$/.exec(id)?.[1]] ?? (/Cast3$/.test(id) ? 11000 : /Cast2$/.test(id) ? 5800 : 5000), SUM = 3.5 * 1048576, bytes = (n) => Math.max(3000, Math.round(25600 * n / 3000));
 const NAME = /^[a-z][A-Za-z0-9_]*$/, KB = (n) => (n / 1024).toFixed(1) + ' KB';
 const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"step":0.0002,"ao":0.14,"mats":["wood b07a48 *","gold e6af33 *","paint d3301c"],"parts":[{"n":"","tris":72},{"n":"lid","tris":44,"at":["",0,0.2,-0.1]}],"sockets":[{"n":"top","at":["lid",0,0.04,0.1],"q":[0,0.70711,0,0.70711]}],"d":"AEhtBbtlwxSqzM7kYJvHrjpblC2J7a+1fCq8+f1ctVTe/EsVQk14vLxkvlXM4Rph6GcoR0GZg6ezYTJNP++JO8A21wRgZuuBa2uJRVbhF8f8bu3AB6b428hCjEjv5Zg3jitCZFUOmIqAppRFaHy2pzonIVmI+DbGrQWYVAXCyLvbwbgF6QB14y4XqWA7mUDKevtPHXxP1q9c7Lm7Y9tEJyCunTkICMu+NQ+yWUCf6aHWpLDJ6jX1ShbWnFdw9jJnc7RH57xeQfS0W////w=="};
 
