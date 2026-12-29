@@ -8,7 +8,7 @@ import { ready } from '../data/ready.js';
 import { CHAIN, KIT } from '../data/tune.js';
 import { makeRng } from './deal.js';
 import { colors, fix, owned } from './kit.js';
-import { blank, fillCard, seedOf } from './night.js';
+import { blank, fillCard, seedOf, variety } from './night.js';
 import { planNight } from './story.js';
 
 const PICK = 40, CARD = 20; // 从今晚那颗种子岔开的编号，免得和今晚卡撞
@@ -45,9 +45,12 @@ export function offers(save, rng = makeRng(seedOf(save, PICK + (save.chain?.n ||
 export function pick(save, id) { const c = save.chain; if (!c) return; if (id && ITEMS[id] && !c.temp.includes(id)) c.temp.push(id); const p = last(save); if (p && !c.used.includes(p)) c.used.push(p); c.step = 'cards'; }
 /** 下一站的两张卡：从打赢过的银行里抽，不含刚抢的那家，先出这一串没去过的。没有老物件；重开游戏还是这两张 */
 export function cards(save) {
-  const r = makeRng(seedOf(save, CARD)), all = r.shuffle(targets(save)), seen = save.chain?.used || [], list = [...all.filter((p) => !seen.includes(p)), ...all.filter((p) => seen.includes(p))].slice(0, 2), n = save.chain?.n || 2, out = [];
-  for (const [i, place] of list.entries()) { const c = blank({ id: 'chain:' + place, place, tier: undefined, seed: seedOf(save, CARD + 1 + i), head: [`一晚第 ${n} 家，没回过家`, `STOP ${n}, STILL NOT HOME`] }); fillCard(save, c, { taken: out[0] }); c.shadow = null; out.push(c); }
-  return out;
+  const all = makeRng(seedOf(save, CARD)).shuffle(targets(save)), seen = save.chain?.used || [], n = save.chain?.n || 2;
+  const deal = (place, taken) => { const c = blank({ id: 'chain:' + place, place, tier: undefined, seed: seedOf(save, CARD + (taken ? 2 : 1)), head: [`一晚第 ${n} 家，没回过家`, `STOP ${n}, STILL NOT HOME`] }); fillCard(save, c, { taken }); c.shadow = null; return c; };
+  // 先看这串没去过的银行。新委托有时在一家凑不够货，换家真能做成的。两张都用原来的种子，第二张照旧避开第一张的货单与委托。
+  const choices = all.map((place) => { const c = deal(place); return { c, seen: seen.includes(place), rank: variety(save, c) }; });
+  choices.sort((a, b) => a.seen - b.seen || b.rank - a.rank);
+  const [a, b] = choices; return b ? [a.c, deal(b.c.place, a.c)] : a ? [a.c] : [];
 }
 /** 一站打完：得手就往下数，到头或失手就散，临时道具清空。只有 settle 叫；点“回家”的也走这里（ok 给 false） */
 export const done = (save, ok) => { const c = save.chain; if (c) { if (ok && c.n < CHAIN.max) { c.n++; c.step = 'pick'; } else save.chain = null; } };

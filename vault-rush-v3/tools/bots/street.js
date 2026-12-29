@@ -83,7 +83,20 @@ class Street {
     } return got;
   }
   /** 开道具页，装得下的都带上 */
-  async pockets() { const r = await this.tab('kit'); if (r !== true) return r; const tried = new Set(); for (let i = 0; i < 10; i++) { const b = [...document.querySelectorAll('.kp .kp-tile[aria-pressed=false]')].find((x) => !tried.has(x.dataset.focus)); if (!b) break; tried.add(b.dataset.focus); await this.press(b); } const { d } = V().state; return d.kit.sets[d.kit.cur]; }
+  // 按指定搭配逐件点，换走一个道具时界面可能把上次替下的放回来。
+  async pack(ids) {
+    const tile = (id) => document.querySelector('.kp-tile[data-item="' + id + '"]');
+    for (;;) { const b = [...document.querySelectorAll('.kp-tile[aria-pressed=true]')].find((x) => !ids.includes(x.dataset.item) && x.dataset.item !== V().state.d.kit.sets[V().state.d.kit.cur].seat); if (!b) break; await this.press(b); if (tile(b.dataset.item)?.getAttribute('aria-pressed') === 'true') throw Error('没能取下 ' + b.dataset.item); }
+    for (const id of ids) { const b = tile(id); if (b?.getAttribute('aria-pressed') === 'false') await this.press(b); }
+    const { d } = V().state; return d.kit.sets[d.kit.cur];
+  }
+  async pockets() {
+    const r = await this.tab('kit'); if (r !== true) return r; const { d } = V().state;
+    // 储备库要留车位装金条和大件。记分牌、捆货绳都不用换车，也不改跑速和闪光键。
+    if (d.story.ended) return d.kit.sets[d.kit.cur];
+    if (d.story.ch === 6) return this.pack(['score', 'strap']);
+    const tried = new Set(); for (let i = 0; i < 10; i++) { const b = [...document.querySelectorAll('.kp .kp-tile[aria-pressed=false]')].find((x) => !tried.has(x.dataset.focus)); if (!b) break; tried.add(b.dataset.focus); await this.press(b); } return d.kit.sets[d.kit.cur];
+  }
   /** 行动页：挑第 i 张、出发。→ 进了哪儿 */
   async depart(i = 0) {
     let r = await this.tab('job'); if (r !== true) return r; const n = V().state.d.night.cards?.length || 0; if (n > 1 && i < n && S().pick !== i) { r = await this.press(`.strip [data-card="${i}"]`) ; if (r !== true || S().pick !== i) { const place = V().state.d.night.cards[i].place; if (S().pick !== i) r = await this.press(`[data-focus="bank-${place}"]`); await this.run(.2); if (r === true && S().pick !== i) r = await this.press(`[data-focus="card${i}"]`); } if (r !== true) return r; await this.run(.2); }

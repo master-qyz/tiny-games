@@ -96,7 +96,7 @@ function straps(pts, down, half) {
 export const SHELLS = { van: buildVan, roadster: buildRoadster };
 export const createVan = ({ shell = 'van', ...o } = {}) => (SHELLS[shell] || buildVan)(o);
 
-function buildVan({ level = 0, split = false } = {}) {
+function buildVan({ level = 0, split = false, simpleShadow = false } = {}) {
   const root = new THREE.Group(), rig = new THREE.Group(), body = new THREE.Group(), shell = new THREE.Group(); root.add(rig); rig.add(body); body.add(shell); root.name = 'van';
   const cargo = new THREE.Object3D(), cargoSize = { x: 1.7, y: 1.32, z: 3.0 }; body.add(cargo);
   const wheels = Array.from({ length: 6 }, () => { const w = new THREE.Mesh(NIL, toyMat); w.castShadow = w.receiveShadow = true; w.rotation.order = 'YXZ'; rig.add(w); return w; });
@@ -150,7 +150,7 @@ function buildVan({ level = 0, split = false } = {}) {
     van.decals.push(own(put(gd, vanDecals(rank), false))); if (gd2) van.decals.push(own(put(gd2, vanDecals(rank), false, shell, true)));
     dmg = own(put(gm, toyMat, false)); dmgN = dmg.geometry.index.count; dmg.visible = false;
     plume = null; if (tips.length) { plume = put(plumeGeo(tips), toyMat, false, split ? van.parts.engine : shell); plume.position.y = tips[0][1]; plume.visible = false; }
-    hull?.removeFromParent(); hull = caster('van' + [Q.ext.toFixed(2), Q.cs > 2 ? Q.cs : 0], { w: Q.truck ? 1.08 : 0.92, y0: 0.42, y1: Q.truck ? 2.7 : 2.28, zf: 2.42, zft: Q.truck ? 0.8 : 1.75, zb: Z0 + 0.04 }, Q.cs === 3 || Q.cs === 4 ? { w: 0.72, y0: 2.28, y1: Q.top, zf: 0.5, zb: Q.rk0 } : null, true); shell.add(hull); hullHi = null; // 中低画质由它顶替车身投影（车尾敞着，光照得进车厢）
+    hull?.removeFromParent(); hull = caster('van' + [Q.ext.toFixed(2), Q.cs > 2 ? Q.cs : 0], { w: Q.truck ? 1.08 : 0.92, y0: 0.42, y1: Q.truck ? 2.7 : 2.28, zf: 2.42, zft: Q.truck ? 0.8 : 1.75, zb: Z0 + 0.04 }, Q.cs === 3 || Q.cs === 4 ? { w: 0.72, y0: 2.28, y1: Q.top, zf: 0.5, zb: Q.rk0 } : null, true); shell.add(hull); hullHi = null; // 老街和中低画质由它顶替车身投影（车尾敞着，光照得进车厢）
     // 街上换装时只换灯和喷口的形状。同一辆车沿用原来的着色器和参数表。
     lights = buildLights(body, Q, J, lights?.material); rig.add(lights); olds.push(lights); flame = nitroFlame(J, flame?.material); body.add(flame); olds.push(flame);
     const gate = Q.as >= 3; hinges.forEach((h, i) => { const s = i ? -1 : 1; h.position.set(s * 0.95, 1.17, Z0 - 0.02); h.children[0].geometry = cached(['van_door', s, rank, gate, lodKey()].join('_'), (q) => { usePaint(rank); buildDoor(q, s, gate); }); h.children[1].material = vanDecals(rank); });
@@ -189,7 +189,7 @@ function buildVan({ level = 0, split = false } = {}) {
     const acc = clamp((speed - a.sp) / Math.max(dt, 1e-3), -30, 30); a.sp = speed;
     a.steer = damp(a.steer, clamp(steer, -1, 1), 12, dt);
     for (let i = 0; i < 6; i++) { wheels[i].rotation.x += (speed * dt) / Q.R; if (i < 2) wheels[i].rotation.y = a.steer * 0.42; }
-    if (hullHi !== toyTier.hi) { hullHi = toyTier.hi; hull.visible = !hullHi; for (const m of casts) m.castShadow = hullHi; for (const w of wheels) w.castShadow = hullHi; }
+    const detail = !simpleShadow && toyTier.hi; if (hullHi !== detail) { hullHi = detail; hull.visible = !hullHi; for (const m of casts) m.castShadow = hullHi; for (const w of wheels) w.castShadow = hullHi; }
     mate?.animate(dt, { sit: true, look: Math.sin(a.t * 0.7) * 0.35 });
     // 弹簧悬挂
     const run = clamp(Math.abs(speed) / 20, 0, 1), tp = clamp(-acc * 0.0045, -0.07, 0.08) - (boost ? 0.03 : 0), tr = a.steer * clamp(speed / 22, -1, 1) * 0.075, ty = -0.1 * load;

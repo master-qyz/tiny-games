@@ -4,6 +4,7 @@ import { L, plural } from '../../i18n.js';
 import { GEAR_IDS, ON_VAN } from '../../data/gear.js';
 import { PLAZA_BUY, SHOP_IDS } from '../../data/street.js';
 import { TALENT_IDS } from '../../data/talents.js';
+import { ADVISE } from '../../data/tune.js';
 import { ready } from '../../data/ready.js';
 import { canBuy, cheapSite, newest, next, price } from '../../game/eco.js';
 import { guess } from '../../game/guess.js';
@@ -25,6 +26,8 @@ const saveFor = (d, g) => { const key = g.go.page !== 'job' ? g.go.key : g.id ==
 /** 主目标要攒钱时，现在能先花掉多少、攒够那天一点不晚。→ [能花多少, 是不是在给哪一处攒钱]。修得起了就先去修，修完还剩的才算能花的 */
 function spare(d, g) {
   const key = saveFor(d, g); if (!key) return [d.cash, false]; if (g.go.page !== 'job' && canBuy(d, key).ok) return [d.cash - price(d, key), false];
+  // 商业行这一章连着修几处大工程。只提前花下一单的余钱，别每晚都把第二单也算进去。
+  if (d.story.ch === 4) return [Math.max(0, d.cash + income(d) * ADVISE.centralSave - price(d, key)), true];
   const lack = price(d, key) - d.cash, left = (k) => d.cash + Math.max(1, Math.ceil(lack / (income(d) * k))) * income(d) * k - price(d, key), one = !Object.keys(d.street.bought || {}).some((k) => k.startsWith('gear')) || firstTrip(d);
   return [Math.min(d.cash, Math.max(left(SURE), one ? left(1) : 0)), true]; // 每次回来的头一样，按平常的收成算就行：不让人空着手出门
 }

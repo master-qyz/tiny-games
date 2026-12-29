@@ -5,6 +5,7 @@ export const STORY = {
   oldTier3: 0.5,                             // 老银行那晚是三档的机会
   oldRelic: 0.75,                            // 老银行那张卡：有几成机会专挑还有老物件没搬完的那家
   first: { quiet: 110, guards: 1 },          // 第一单：安静几秒、铃响后来几个
+  variety: { first: 5, lesson: 4, relic: 3, job: 2, list: 1 }, // 换地方时先去没去成的特殊地点，再看新规矩、老物件、委托或特殊地点、不同货单
   repeat: 2,                                 // 连跑几单同一家，就把别的去处往前排
   pickFrom: 2,                               // 打完几单以后，只有一家银行也给两张货不一样的卡挑
   roadRetry: 1,                              // 大活装上车后撤离失手，当场重开几次
@@ -36,7 +37,11 @@ export const FINALE = {
   mini2: { quiet:160, guards:1, every:14, max:3, speed:.92, still:.25, cam:1.1, snap:.6, near:9, hello:3.2 }, // 踩点：安静几秒、响铃后几个保安/几秒一个/最多几个/多快、站住几秒算在擦地、摄像头盯几秒露馅、按几秒拍一张、多近提醒、多近搭话
 };
 export const HOME = { v:1.8, back:1.2, crawl:1, idle:4, hoist:6, hush:2, fair:28, skipAfter:6 }; // 回家：往前开多快、倒车多快、没人动时多快、几秒没动就自己走、绞几秒、安静几秒、庙会几秒、几秒后能跳
-export const LAMP = { dims: 2 };             // 一盏灯最多降几档（每档的数在 lamps.js）
+export const LAMP = {
+  dims: 2, issue: 3,                        // 一盏灯最多降几档；正灯每亮几盏出一期号外
+  intro: 2,                                // 开头这几盏第一次没亮，换一家再回来试放宽的条件
+  order: ['casino', 'crew', 'high', 'heavy', 'fly', 'loud', 'mansion', 'fine', 'hush', 'risk', 'mint', 'port'], // 先练一件事，再做同时限件数、限时间的。最后两盏另算
+};
 export const WAR = { ver: 2, keep: 20, close: .01, tal: [0, 1, 1, 2, 2, 3] }; // 短码版本、最多留几封、差多少算平手看用时、接战书那晚第 1–6 章每样技能给几级（照 tools/sim/grow.mjs 普通人的等级摊平）
 export const ROADLEN = { trim: .82, chain: .65 };    // 撤离正文段缩到几成；连环劫里几成
 export const TIER = {                        // 二、三档的规矩（2.8 节）
@@ -46,7 +51,7 @@ export const TIER = {                        // 二、三档的规矩（2.8 节�
   dog: { run:4, ear:8, v:6.2, slow:.5, shake:3, fetch:4 },     // 几米内跑动会醒、几米内听得见 2 级响声、跑多快、咬住你慢几成、甩几下、捡东西几秒
   fakeart: { part:.34, min:1, k:.05 },                         // 几成是假的、至少几幅、值几成
   tiles: { sec:5, cd:1.5 },                                    // 响几秒、同一片隔几秒再算
-  duo: { gap:1.5 },                                            // 第二个离前一个几米
+  duo: { gap:1.5, patrol:2.1 },                                            // 第二个离前一个几米、第四章双岗巡逻每秒几米
   belt: { v:1.1, flip:15, back:20 },                           // 带子多快、反转几秒、掉进回收口几秒后吐回来
   dark: { dim:.35, range:9, half:.3, glow:3 },                 // 暗到几成、手电多远多窄、你身边几米看得见
   domes: { up:3.2, down:2.4, warn:.6, sec:5, pinch:.6 },       // 升几秒、落几秒、提前闪、夹到响几秒、夹住几秒

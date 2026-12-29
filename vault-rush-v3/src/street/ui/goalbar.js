@@ -24,6 +24,7 @@ export function mountGoal(S, U) {
   }
   /** 按下去去哪。买不起、工匠忙着：先带去看一眼，已经在那一页了就叫人去干活；该干的都站在跟前了，就把那个键晃一下，不来回绕 */
   function to() {
+    if (g.id === 'lamps') return { text: L('看灯墙', 'Lamps'), run: () => S.open('lamps', { id: g.go.key }) };
     const { page, key } = g.go, shop = page !== 'job', wait = shop && key && !canBuy(S.state.d, key).ok, nudge = (n) => () => { if (n) { kick(n, 'nudge'); S.focusTo(n); } };
     if (S.page === 'job' && (wait || (!shop && (!key || S.pane?.card?.place === key)))) return { text: '', run: () => nudge(U.foot.querySelector('.go-btn'))() };
     if (S.page === page && !key && shop) return { text: '', run: () => {} };
@@ -32,7 +33,7 @@ export function mountGoal(S, U) {
     return { text: L('去看看', 'Show me'), run: () => { S.open(page, key ? { id: tail(key) } : {}); } };
   }
   /** 数个数的目标（再修几处），眼下这一处钱还不够：把还差多少说出来 */
-  const lack = (x) => { const k = x.unit !== 'cash' && x.go.page !== 'job' && x.go.key, r = k && canBuy(S.state.d, k); return r && r.why === 'cash' ? L(`这一处还差 ${money(r.cost - S.state.d.cash)}`, `${money(r.cost - S.state.d.cash)} short for the next one`) : ''; };
+  const lack = (x) => { const k = x.id !== 'lamps' && x.unit !== 'cash' && x.go.page !== 'job' && x.go.key, r = k && canBuy(S.state.d, k); return r && r.why === 'cash' ? L(`这一处还差 ${money(r.cost - S.state.d.cash)}`, `${money(r.cost - S.state.d.cash)} short for the next one`) : ''; };
   function label() { const s = to().text; if (s === shown) return; shown = s; go.textContent = s; go.hidden = !s; }
   /** 放不下就整样收起来，不留半截：平时收好处那句；写着“还差多少”的时候收进度条，数字和差多少留下 */
   function snug() { if (el.hidden) return; const c = el.classList, over = () => gain.scrollWidth > gain.clientWidth + 1; c.remove('snug', 'slim'); if (!over()) return; if (c.contains('lack')) { c.add('slim'); if (!over()) return; c.remove('slim'); } c.add('snug'); }

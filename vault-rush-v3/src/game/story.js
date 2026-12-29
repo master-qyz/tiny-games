@@ -11,9 +11,9 @@ import { OK, EVENTS, BOUNTIES, NOT_AT, NOT_WITH } from '../data/deals.js';
 import { RELICS, RELIC_IDS } from '../data/street.js';
 import { SPECIALS } from '../data/special.js';
 import { ready } from '../data/ready.js';
-import { STORY } from '../data/tune.js';
+import { KIT, LAMP, STORY } from '../data/tune.js';
 import { build, makeRng, nightsOf } from './deal.js';
-import { owned } from './kit.js';
+import { colors, owned } from './kit.js';
 import { shopLv, sites } from './progress.js';
 import { ready as mastered, learn } from './skills.js';
 export { script } from './storyScript.js';
@@ -90,7 +90,8 @@ const oldTier = (save, place) => Math.min(tierCap(place), dice(save, 1 + placeOf
 /** 小活、零号金库不走 night.finish，做完一样，今晚的卡要重抽，不然还是那几张旧的。第几副牌不变，老银行那张还是它 */
 const redeal = (save) => { save.night.cards = null; };
 /** 这样小新鲜今晚真的碰上了没有：卡上没写、牌里没发到的不算，下回再来 */
-const met = (run, id) => { const [pre, x] = id.split('.'), c = run.night || {}; return pre === 'list' ? c.manifest === x : pre === 'ev' ? c.hint === x && !!c.hits : pre === 'job' ? c.bounty === x : pre === 'bad' ? !!run.hand?.rooms?.some((r) => r.card === x) : true; };
+export const onCard = (c, id) => { const [pre, x] = id.split('.'); return pre === 'list' ? c.manifest === x : pre === 'ev' ? c.hint === x && !!c.hits : pre === 'job' ? c.bounty === x : true; };
+const met = (run, id) => id.startsWith('bad.') ? !!run.hand?.rooms?.some((r) => r.card === id.slice(4)) : onCard(run.night || {}, id);
 /** 结算时调一次：教过的记进 seen；大活到手就进下一章。→ { chapterDone, bigDone, opened:[地点 id], next:[中,英] } */
 export function afterNight(save, run) {
   const s = save.story, out = { chapterDone: false, bigDone: false, opened: [], next: null }, p = run.plan, big = p.big, mark = (id) => { s.seen[id] ??= run.no; }; if (run.quit) return out;
@@ -179,6 +180,13 @@ export function gateState(save, kit) {
 const reach = (save, id) => { const p = placeOf(LAMPS[id].place); return p.kind === 'special' ? !!SPECIALS[p.id].live && ready('place', p.id) && !!save.special.done[p.id] : opened(p.id); };
 /** 灯会还有哪几盏没亮：[id]。结局以后才有；以后才开的两处，去成过才多出那一盏 */
 export const lampsLeft = (save) => (!save.story.ended ? [] : LAMP_IDS.filter((id) => !save.lamps[id] && (!LAMPS[id].extra || reach(save, id))));
+// 布告栏和“下一步”用同一张单子。按上手难度排，刚没点亮先换一家。入门灯放宽后再试一次，别的等新题试完再来。
+export function lampOrder(d) {
+  const own = owned(d), have = colors({ ...own, crew: own.crew.slice(1) }), last = d.street.snap?.place;
+  const rank = (id, i) => { const l = LAMPS[id], dim = d.story.lampDim[id] || 0; return [!!l.extra, !!d.lamps[id], !reach(d, id), !!l.school && !(have[l.school] >= KIT.signAt), l.place === last, i < LAMP.intro && dim === 1 ? 0 : dim]; };
+  const list = LAMP.order.map((id, i) => ({ id, r: rank(id, i) }));
+  return list.sort((a, b) => { for (let i = 0; i < a.r.length; i++) if (a.r[i] !== b.r[i]) return a.r[i] - b.r[i]; return 0; }).map((x) => x.id);
+}
 /** 点这盏灯那晚的固定卡（script:{ lamp:id }）。那地方还没去成过 → null */
 export function lampRun(save, id) {
   const l = LAMPS[id]; if (!l || !reach(save, id)) return null; const seed = Math.floor(makeRng((save.seed ^ Math.imul(LAMP_IDS.indexOf(id) + 1, 0x85ebca6b)) >>> 0)() * 2 ** 26) * 4 + 4; // 低两位留 0：特殊地点把它读作“上次没去过”，赌场那晚就一定是平常夜

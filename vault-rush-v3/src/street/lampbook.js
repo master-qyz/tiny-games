@@ -2,15 +2,15 @@
 // 布告栏那一页（ui/lamps.js）、挂灯和灯会那晚的演出（show/hanglamp.js show/lanterns.js）、车库换帽兜（ui/hood.js）都读这里。
 import { L, plural } from '../i18n.js';
 import { SCHOOLS } from '../data/kit.js';
-import { LAMPS, LAMP_IDS, LAMP_TEN, lampGoal, lampText } from '../data/lamps.js';
+import { LAMPS, LAMP_TEN, lampGoal, lampText } from '../data/lamps.js';
 import { placeOf } from '../data/places.js';
 import { SETS } from '../data/street.js';
 import { KIT } from '../data/tune.js';
 import { colors, fix } from '../game/kit.js';
-import { lampRun, lampsLeft } from '../game/story.js';
+import { lampOrder, lampRun, lampsLeft } from '../game/story.js';
 
 /** 布告栏上摆哪几盏：十盏总在；印钞厂、吞金港那两盏，去成过才多出来 */
-export const shownLamps = (d) => { const left = lampsLeft(d); return LAMP_IDS.filter((id) => !LAMPS[id].extra || d.lamps[id] || left.includes(id)); };
+export const shownLamps = (d) => { const left = lampsLeft(d); return lampOrder(d).filter((id) => !LAMPS[id].extra || d.lamps[id] || left.includes(id)); };
 /** 十盏里亮了几盏 */
 export const litCount = (d) => LAMP_TEN.filter((id) => d.lamps[id]).length;
 /** 十盏都亮了、那场灯会还没放过。中途关了网页，下次回街还算没放过 */

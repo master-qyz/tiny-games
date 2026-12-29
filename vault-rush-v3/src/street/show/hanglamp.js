@@ -30,7 +30,7 @@ export default function hanglamp(home, { pri = 35 } = {}) {
       x.cam?.to(shot(id), .6); if (man) { folk.near([who, 'player']); folk.place(man, ux + .5, uz, Math.atan2(-.5, .3)); folk.wield(who, null); man.act('hang', null); man.look({ x: p.x, z: p.z }); } await x.wait(.7); audio?.play('ropetake', { vol: .7 });
       await x.tween(1.5, (k) => { const e = easeInOut(k); mesh.position.set(lerp(ux, p.x, e), lerp(1.2, p.y, e), lerp(uz + .3, p.z, clamp((k - .45) / .55, 0, 1))); mesh.rotation.z = Math.sin(k * 14) * .16 * (1 - k); mesh.scale.setScalar(lerp(.6, 1, e)); }, null);
       drop(); hung(x); audio?.play('lampon'); audio?.play('achieve', { vol: .7 }); fx?.emit('star', p, 20, { speed: 2.4, up: 2, color: LAMPART[id].hue }); fx?.emit('confetti', { x: p.x, y: p.y + .3, z: p.z + .4 }, 22, { speed: 2.2, up: 2 }); man?.act('cheer', 1.6); const c = x.town.chunks?.get('corner')?.group; if (c && x.light) x.tween(.35, (k) => x.light.setLit('corner', 1.1 + easeOutBack(k) * .5), null).then(() => x.light.setLit('corner', null), () => {});
-      folk.crowd('clap', { where: [ux, uz], radius: 8, secs: 1.6, but: [who] }); x.ui?.caption?.(L(`${l.name}亮了`, `The ${l.name} is lit`)); await x.at(5.2);
+      folk.crowd('clap', { where: [ux, uz], radius: 8, secs: 1.6, but: [who] }); x.ui?.caption?.(l.extra ? L(`${l.name}亮了，额外灯不计入十盏`, `${l.name} is lit. Extra lamps are outside the ten.`) : L(`${l.name}亮了`, `The ${l.name} is lit`)); await x.at(5.2);
     },
     settle(x) { drop(); hung(x); x.light?.setLit?.('corner', null); x.ui?.caption?.(null); x.folk.settle([who, 'player'], !x.skipped); },
   };

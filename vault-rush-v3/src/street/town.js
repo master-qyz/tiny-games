@@ -84,7 +84,7 @@ export class Town {
   }
   /** 一口气搭完（工具用） */
   async load(plan) { for (const k of this.build(plan)) { void k; await NAP(); } return this; }
-  _van({ levels, name }) { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = this.engine.tier > 0 ? .74 : .55; try { this.van ||= createVan(); this.van.setLevel(0, levels); this.van.setLabel?.(name); } finally { toyTier.hi = hi; toyTier.lod = lod; } const [x, z, r] = FIXED.van.at; this.van.root.position.set(x, 0, z); this.van.root.rotation.y = r; this.root.add(this.van.root); }
+  _van({ levels, name }) { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = this.engine.tier > 0 ? .74 : .55; try { this.van ||= createVan({ simpleShadow: true }); this.van.setLevel(0, levels); this.van.setLabel?.(name); } finally { toyTier.hi = hi; toyTier.lod = lod; } const [x, z, r] = FIXED.van.at; this.van.root.position.set(x, 0, z); this.van.root.rotation.y = r; this.root.add(this.van.root); }
   _windows(tier) { this.far.lit(Math.min(this.far.windows, Math.round(this.far.windows * WINDOWS[tier]) + (this.plan?.visit || 0))); }
 
   // ---------- 换 ----------

@@ -26,7 +26,14 @@ globalThis.__bots.register('port', {
   /** 刚按下就看见闪电：松手等雷过去 */
   react(S, mem, dt, body) { const o = cfg(body), M = plug(S); if (o.rush || S.run.kit.has.steth || !S.api.port.thunder || S.interact.active?.kind !== 'cbox') return null; mem.ducked = (mem.ducked || 0) + 1; return M ? { move: { x: 0, y: 0 } } : null; },
   tasks(S, mem, body) {
-    const o = cfg(body), A = S.api.port, M = plug(S), K = M.crane, P = S.player, out = [], loot = !K.on && body.bank && spoils(S, body); if (loot) out.push({ id: 'spoils', score: 1.5e5, play: wary(grab) }); if (P.held) return out; const used = CRANE.lifts - K.left; mem.log ??= [];
+    const o = cfg(body), A = S.api.port, M = plug(S), K = M.crane, P = S.player, out = [];
+    // 港里拿镇店货会断路。已装上货就给湿滑的回程留足时间，别到车尾又折回去摸镇店货。
+    if (body.bank && body.o.leave === 'auto' && !K.on && !S.run.chase.took && S.run.cargo.length) {
+      const b = body.bank, d = S.grid.van.door;
+      if (S.van.ratio >= 1 || body.left() <= b.o.take + b.vd(P.pos) / 4) mem.back = true;
+      if (mem.back) return [{ id: 'portBack', score: 1e7, at: { x: d.x - .2, z: d.z }, r: .8, do: 'hold', sec: 4, until: () => S.phase !== 'play' }];
+    }
+    const loot = !K.on && body.bank && spoils(S, body); if (loot) out.push({ id: 'spoils', score: 1.5e5, play: wary(grab) }); if (P.held) return out; const used = CRANE.lifts - K.left; mem.log ??= [];
     const desk = (no, score) => out.push({ id: 'lift' + no, score, play: wary((s, dt, b2) => lift(s, dt, b2, mem, no)) }); if (K.on) { const no = mem.no || A.boxes.find((b) => b.st === 'yard')?.no; if (no) desk(no, 1e7); return out; }
     if (o.pick) { const no = o.pick[used]; if (no && used < o.lifts && !K.busy) desk(no, 1e5); return out; }
     const T = think(S, o), can = used < o.lifts && !K.busy, sure = T.boxes.filter((b) => b.sure > 0.999).sort((a, b) => b.v - a.v)[0], more = M.knocks < o.knocks, soft = T.boxes.filter((b) => !b.known && b.kinds > 1).sort((a, b) => after(T.all, a.no) - after(T.all, b.no) || body.dist(a.x, a.z + 1.8) - body.dist(b.x, b.z + 1.8))[0]; mem.T = T;

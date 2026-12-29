@@ -155,7 +155,7 @@ export class StreetScene {
   // ---------------------------------------------------------------- 面板
   /** 开一页（ui/shell.js 的七页，旧页名也认）。o.id 停在哪一行；已经在这页就只换那一行 */
   open(name, o = {}) {
-    if (name === 'lamps') { if (this.mode === 'free' && !this.page) this.open('job', { quiet: true }); return this.mode === 'free' ? this._fest() : null; } if (name === 'war') return this.mode === 'free' && warOpen(this.state.d) ? openWar(this, o) : null; const k = ALIAS[name] || name; if (this.mode !== 'free' || !PAGES.includes(k) || (this.game.switching && !o.quiet)) return null; /* quiet：街自己开的第一页，那会儿转场还没收尾 */ if (this.page === k && o.id && this.pane?.pick) { this.pane.pick(o.id); return this.pane; } if (this.page === k && !o.id) return this.pane;
+    if (name === 'lamps') { if (this.mode === 'free' && !this.page) this.open('job', { quiet: true }); return this.mode === 'free' ? this._fest(o.id) : null; } if (name === 'war') return this.mode === 'free' && warOpen(this.state.d) ? openWar(this, o) : null; const k = ALIAS[name] || name; if (this.mode !== 'free' || !PAGES.includes(k) || (this.game.switching && !o.quiet)) return null; /* quiet：街自己开的第一页，那会儿转场还没收尾 */ if (this.page === k && o.id && this.pane?.pick) { this.pane.pick(o.id); return this.pane; } if (this.page === k && !o.id) return this.pane;
     const was = this.page, room = INDOOR.includes(k), had = INDOOR.includes(was); this.talk.hush(); this.page = k; this.el.dataset.page = k; if (!o.quiet && !was) this.audio.play('open'); this.town.unpreview(); this.light.focus(null); this.folk.focus(0, 0, true);
     this.pane = this.hud.show(k, o); if (room) { if (this.indoor) this.indoor.look(this._nook(), this._part()); else this.enterGarage(); } else if (had) this._cut(() => this.leaveGarage());
     if (!o.id) this._face(k); this._size(); this.focusTo(this.hud.night); return this.pane;
@@ -178,7 +178,7 @@ export class StreetScene {
   papers() {
     const { d } = this.state, news = d.street.news.length ? () => this._papers() : null, fest = d.story.ended ? () => this._fest() : null; if (warOpen(d)) return openBoard(this, { news, fest }); return fest ? fest() : news ? news() : this.open('street');
   }
-  _fest() { return openLamps(this, { papers: this.state.d.street.news.length ? () => this._papers() : null }); }
+  _fest(at = null) { return openLamps(this, { at, papers: this.state.d.street.news.length ? () => this._papers() : null }); }
   _papers() {
     const { engine, street, town, light, folk } = this;
     return openPapers(this, { shoot: (ed) => new Promise((ok) => { const f = () => { this.holds.delete(f); ok(this.indoor ? null : shootNow({ engine, scene: street, town, light, folk }, ed)); }; this.holds.add(f); }) });

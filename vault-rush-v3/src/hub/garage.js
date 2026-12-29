@@ -87,7 +87,7 @@ export class Garage {
     const s = (this.scene = new THREE.Scene()); this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 120); this.rig = new Rig(this.camera); s.background = new THREE.Color('#120d0c');
     this.mood = new Mood(s, E); this.set = set; this.mood.room = set.room; s.add(set.group); s.userData.reflect = set.room.rf; E.env = was; E.onEnv?.(was);
     const [px, , pz] = SPOT.pile; this.cash = new Pile(cashGeo, cashMat, heap(9, 12, 9, 0.37, 0.122, 0.21, 0.012, 3).slice(0, CASH_MAX), [px, 0.15, pz]); this.gold = new Pile(goldGeo, goldMat, heap(4, 7, 8, 0.44, 0.132, 0.215, 0.006, 9).slice(0, GOLD_MAX), [px - 0.75, 0.005, pz + 2.25], 0.12); s.add(this.cash.mesh, this.gold.mesh);
-    this.van = createVan({ split: true }); this.van.root.position.set(...SPOT.van); s.add(this.van.root); this.vanKick = 0; // 停车角度归 vanShow 的转盘管
+    this.van = createVan({ split: true, simpleShadow: true }); this.van.root.position.set(...SPOT.van); s.add(this.van.root); this.vanKick = 0; // 停车角度归 vanShow 的转盘管
     this.fx = new Particles(260); s.add(this.fx.object); set.room.rf.hide.push(this.fx.object); this.player = new Walker('left'); s.add(this.player.root);
     this.jacks = []; this.key = ''; this.tab = 'van'; this.t = 0; this.vanShow = new VanShow(this); this.gearShow = new GearShow(this); this.kitShow = new KitShow(this); this.pose = 0;
   }
@@ -129,5 +129,5 @@ export class Garage {
     for (const [i, j] of this.jacks.entries()) if (j.own) j.m.rotation.y = Math.sin(this.t * 0.6 + i) * 0.5;
     this.set.room.tick(this.t, this.ctx.engine.ph || 720); this.rig.update(dt); this.mood.update(dt, this.rig.cur.d); if (this.rig.rate > 50) this.rig.rate = 3.4;
   }
-  dispose() { this.leave(); this.set.off(); this.set.room.rf.dispose(); disposeTree(this.scene); }
+  dispose() { this.leave(); this.set.room.rf.dispose(); disposeTree(this.scene); }
 }

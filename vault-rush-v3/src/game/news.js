@@ -2,6 +2,8 @@
 // 一期报纸（存进 street.news，只留最近 8 期）：{ id 哪条标题, no 第几单, v 填标题用的料, ad 第几条小广告, also 同一晚的另一件大事 }
 // v 里存的是编号和数，不是写好的句子：换了语言，旧报纸跟着换
 import { ADS, HEAD, HEADLINES, MAST } from '../data/headlines.js';
+import { LAMP_TEN } from '../data/lamps.js';
+import { LAMP } from '../data/tune/story.js';
 import { TEXT } from '../data/kit.js';
 import { isPlace, placeOf } from '../data/places.js';
 import { PLAZA, SHOPS } from '../data/street.js';
@@ -33,7 +35,9 @@ const wide = (s) => [...s].reduce((a, c) => a + (c > '\u2e80' ? 1 : .5), 0);
 /** 一期报纸 → 要印的字：{ title, sub, cap, ad, also, no, shot }。认不出是哪条的（以后删了标题）返回 null */
 export function words(ed) {
   const e = HEAD[ed?.id]; if (!e) return null; const v = ed.v || {}, n = names(v), k = HEAD[ed.also], out = v.out || 0;
-  return { title: fill(e.t, n), sub: fill(e.sub, n), also: k ? fill(k.t, n) : '', no: L(...MAST.no).replace('{n}', Math.max(1, ed.no || 1)), shot: e.shot, ad: L(...(ADS[ed.ad] || ADS[0]).t), cap: fill(out ? MAST.cap : e.shot === 'street' || v.some ? MAST.plain : MAST.none, { ...n, n: out, k: v.left || 0 }) };
+  // 灯会号外复用挂灯照片，存数字，切换语言后往期头版也能重排。
+  const lamps = e.id === 'lamp' && v.n;
+  return { title: lamps ? L(`老街亮了 ${v.n} 盏，路灯申请休假`, `${v.n} Lamps Lit. Streetlights Request Leave`) : fill(e.t, n), sub: lamps ? L('猫老板批了，白天休。', 'The boss approved it. Daylight hours only.') : fill(e.sub, n), also: k ? fill(k.t, n) : '', no: L(...MAST.no).replace('{n}', Math.max(1, ed.no || 1)), shot: e.shot, ad: L(...(ADS[ed.ad] || ADS[0]).t), cap: fill(out ? MAST.cap : e.shot === 'street' || v.some ? MAST.plain : MAST.none, { ...n, n: out, k: v.left || 0 }) };
 }
 
 /**
@@ -46,7 +50,9 @@ export function pickHeadline(d, snap, rng = makeRng(((snap?.seed | 0) ^ Math.imu
   let e = null, also = null; if (must.length) { const top = must.filter((x) => x.w === must.reduce((a, y) => Math.max(a, y.w), 0)); e = rng.pick(top); also = must.filter((x) => x !== e).sort((a, b) => b.w - a.w)[0] || null; } // 大事
   for (const w of e ? [] : [...new Set(rest.map((x) => x.w))].sort((a, b) => b - a)) { const all = rest.filter((x) => x.w === w && !old.includes(x.id)), fit = all.filter(short); if (all.length) { e = rng.pick(fit.length ? fit : all); break; } }
   e ||= rest.sort((a, b) => old.lastIndexOf(a.id) - old.lastIndexOf(b.id))[0]; if (!e) return null;
-  const no = snap.no || d.stat.runs || 1, ads = ADS.map((_, i) => i).filter((i) => (ADS[i].tier || 1) <= d.street.tier); return { id: e.id, no, v: stuff(e, f), shot: e.shot, ad: ads[no % ads.length], ...(also && { also: also.id }) };
+  const n = f.lamp && LAMP_TEN.includes(snap.lamp) && d.lamps[snap.lamp] === snap.no && LAMP_TEN.filter((id) => d.lamps[id]).length;
+  const issue = n && !(n % LAMP.issue); if (issue) { if (big(e)) also = e; e = HEAD.lamp; }
+  const no = snap.no || d.stat.runs || 1, ads = ADS.map((_, i) => i).filter((i) => (ADS[i].tier || 1) <= d.street.tier); return { id: e.id, no, v: issue ? { ...stuff(e, f), n } : stuff(e, f), shot: e.shot, ad: ads[no % ads.length], ...(also && { also: also.id }) };
 }
 
 const printed = new WeakSet(); // 哪几张已经印过了：演到一半跳过、重进街，都只记一次

@@ -96,6 +96,7 @@ export const XP = {
 };
 /** 买什么最值（game/advise.js）：base 没有特别理由时的底分；下面几条是上一单撞上了就按它算；分 × (ref / 价钱) 的 price 次方 */
 export const ADVISE = {
+  centralSave: .58,  // 第四章攒修街款，下一单只按估价的几成预支
   base: { backpack: 2, gloves: 1.9, exo: 1.4, shoes: 1.6, jammer: 1.5, flash: .8, vest: .8, cargo: 1.9, engine: 1.4, armor: 1.2, tires: 1, nitro: 1, power: 2, combo: 1.4, arm: 1.1, apprais: 1.8, calm: .9, stall: 1.1, luck: 1, escape: 1.2, drift: 1.1, near: .9, outlaw: 1.3, insure: 1 },
   bag: 3, van: 3.4, stack: 2.6, slow: 2.4, grab: 2.8, road: 2.6, star: 2,   // 背包趟趟满、车塞满、金条叠到顶、没搬完、被抓、车撞坏、撑到几颗星
   leftMin: 12, dentLow: .5, dentBad: .4, wreck: 4.6,                         // 剩下多过几样才算没搬完；车况低于几成算快散架；低于几成（或者撞报废了）先劝钢板，几分（买过一级就回到 road 那档）

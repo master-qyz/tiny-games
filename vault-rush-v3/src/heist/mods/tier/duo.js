@@ -25,6 +25,7 @@ export default class Duo {
   constructor(S) { this.S = S; this.lead = this.mate = null; this.trail = []; this.wi = 1; this.at = { x: 0, z: 0 }; this.back = { x: 0, z: 0, who: this.at, f: null, ft: 0, ver: -1 }; this.help = null; this.was = 0; this.n = { seen: 0, turn: 0, help: 0 }; this.first = new First(S, 'duo', { ic: 'rm_guard', near: 6.5, sec: 1.4, at: () => this.lead && { x: (this.lead.x + this.mate.x) / 2, z: (this.lead.z + this.mate.z) / 2, y: 2.75 } }); }
   build() {
     const D = this.S.guards, a = D.list.find((g) => g.state === 'patrol' && g.way.length > 1); if (!a) return; const [p, q] = a.way, l = Math.hypot(q.x - p.x, q.z - p.z) || 1, x = a.x - ((q.x - p.x) / l) * GAP, z = a.z - ((q.z - p.z) / l) * GAP;
+    if (this.S.run.ch === 4 && this.S.run.night.kind === 'bank') D.plan.patrol = TIER.duo.patrol;
     a.yaw = Math.atan2(q.x - p.x, q.z - p.z); this.lead = a; this.mate = D.spawn('guard', x, z, { state: 'patrol', way: a.way, range: a.range, half: a.fan.half, yaw: a.yaw + Math.PI }); this.trail = [{ x, z }, { x: a.x, z: a.z }];
     for (const g of [a, this.mate]) { const st = {}, raw = g.ch.animate.bind(g.ch); g.ch.animate = (dt, s) => { Object.assign(st, s); if (g.state === 'patrol' && g.vx * Math.sin(g.yaw) + g.vz * Math.cos(g.yaw) < -0.2) st.speed = -s.speed; return raw(dt, st); }; } // 脸朝后走的，步子也倒着迈
   }

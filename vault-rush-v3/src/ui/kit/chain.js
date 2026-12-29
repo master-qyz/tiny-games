@@ -5,7 +5,10 @@
 import { clamp, easeOutCubic, fill, h, money } from '../../core/util.js';
 import { focus } from '../../core/focus.js';
 import { L } from '../../i18n.js';
-import { CHAIN } from '../../data/tune.js';
+import { CHAIN, STORY } from '../../data/tune.js';
+import { BIGJOBS } from '../../data/bigjobs.js';
+import { bigReady } from '../../game/story.js';
+import { variety } from '../../game/night.js';
 import { BOUNTIES, EVENTS, MANIFESTS } from '../../data/deals.js';
 import { TEXT } from '../../data/kit.js';
 import { placeOf } from '../../data/places.js';
@@ -44,10 +47,14 @@ export function openChain(ctx, { run = null } = {}) {
     function ask() {
       const n = d.chain?.n || 2, got = tills(d, n - 1), dent = d.street.snap?.dent ?? 1, now = mend(dent), b = bar('.fat.cj-hp'), old = bar('.cj-was'), [sum, roll] = purse(got, L('今晚赚的，都在钱包里了', "Tonight's take, safe in your wallet"));
       const go = h('button.btn.cj-go', { type: 'button', 'data-focus': 'more', 'data-coach': 'more', onclick: () => { audio.play('board'); start(d); state.touch(); choose(); } }, h('span', L('再来一家', 'One more job')), h('small', L(`第 ${n} 家，多给 ${pct(CHAIN.bonus[n - 1])}`, `Stop ${n}, +${pct(CHAIN.bonus[n - 1])}`)), icon('arrow'));
+      // 车库交工，或下一站就是已能接大活的那家、又没新规矩，建议先回街。续单照样能选。
+      const garage = d.story.ch === 7 && d.street.show.some((x) => x.k === 'shop' && x.id === 'garage'), big = bigReady(d), first = big && cards(d)[0];
+      const why = garage ? L('回街看新车库', 'See the new garage') : first && first.place === BIGJOBS[big].place && variety(d, first) < STORY.variety.lesson ? L('回街接大活', 'Back for the big job') : null;
+      const homeBtn = why ? back(why, '.gold') : back(); if (why) homeBtn.dataset.recommend = 'home';
       show('ask', L('不回家，再来一家？', 'Skip home, hit another?'), [road(got, n), sum, h('p.cj-say', L('每一家的钱当场进钱包。后面就算失手，前面的一分也不少。', "Every job pays into your wallet right away. Get caught later and you still keep it all.")),
         h('div.cj-two', h('div.cj-memo', icon('backpack'), h('div', h('b', L('先白拿一样道具', 'Take a free item first')), h('span', L('三样里挑，今晚借着用，不占格子', 'Pick 1 of 3 for tonight. Takes no slot.')))),
           h('div.cj-memo', icon('tab_van'), h('div', h('b', dent > .97 ? L('车好好的', 'The van is fine') : L(`车修了修，${pct(dent)} → ${pct(now)}`, `Van patched up, ${pct(dent)} → ${pct(now)}`)), h('div.cj-bars', b, old))))
-        , bag(), h('div.cj-btns', go, back())], () => go);
+        , bag(), h('div.cj-btns', go, homeBtn)], () => why ? homeBtn : go);
       old.set(dent); b.set(dent); setTimeout(() => b.set(now), ui.instant ? 0 : 650); roll(); audio.music('result', .5);
     }
 

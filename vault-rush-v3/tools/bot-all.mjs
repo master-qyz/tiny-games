@@ -56,9 +56,9 @@ const PAGE = ({ keep, sim, seed, policy, skill, lang }) => {
     },
     /** 零号金库每幕前配道具：能带的都带上，走 */
     async pack(leg) { leg.pack = [...document.querySelectorAll('.zk-gate')].map((b) => b.dataset.way).join(' ') || '没有关口'; A.scan(); await A.press('.zk-page [data-focus=go]'); await A.till(() => !Q('.zk-page') && !G().switching && A.at(), '配完道具出发'); },
-    /** 不回家：隔一次应一次。每一步都是页面上的钮 */
+    /** 不回家：三次应一次，交工或有大活时听回街建议。每一步都是页面上的钮 */
     async chain(leg) {
-      const step = Q('.modal.cj-page').dataset.step, was = Q('.cj'); A.scan(); if (step === 'ask') { const go = (A.asked = (A.asked || 0) + 1) % 3 === 1; leg.chain = go ? '再来一家' : '回家'; await A.press(`.cj [data-focus=${go ? 'more' : 'home'}]`); }
+      const step = Q('.modal.cj-page').dataset.step, was = Q('.cj'); A.scan(); if (step === 'ask') { const go = (A.asked = (A.asked || 0) + 1) % 3 === 1 && !Q('.cj [data-recommend=home]'); leg.chain = go ? '再来一家' : '回家'; await A.press(`.cj [data-focus=${go ? 'more' : 'home'}]`); }
       else if (step === 'pick') await A.press('.p3-card'); else if (step === 'cards') await A.press('.cj [data-focus=go0]'); else { leg.chain = step; await A.press('.cj [data-focus=home]'); } void was; await A.till(() => { const m = Q('.modal.cj-page'); return m ? m.dataset.step !== step : A.at(); }, '不回家那页往下走');
     },
     async ask(leg) { const m = [...document.querySelectorAll('.modal')].at(-1), t = m?.querySelector('h2')?.textContent || '?', b = m && [...m.querySelectorAll('.modal-btns .btn')]; if (b && !b.length) b.push(...m.querySelectorAll('.btn')); (leg.asks ||= []).push(t); A.scan(); if (!b?.length) throw new Error('这个弹窗没有按钮：' + t); const n = G().ui.stack.length; await A.press(b[0]); await A.till(() => G().switching || G().ui.stack.length < n || G().name === 'street', '关掉弹窗 ' + t, 20); await A.till(() => A.at(), '弹窗关了以后', 90); },
@@ -86,9 +86,9 @@ const PAGE = ({ keep, sim, seed, policy, skill, lang }) => {
       const g = G(), d = () => g.state.d, was = d().cash, buy = U.buy; U.bad = []; U.buy = async function (it) { const a = d().cash, r = await buy.call(U, it), paid = a - d().cash, want = it.kind === 'tal' ? 0 : it.cost; if (r === true && paid !== want) A.bad.push(`${it.key} 写着 ${want}，付了 ${paid}`); if (r === true && it.kind !== 'gear' && it.kind !== 'tal') { if (A.buys.includes(it.key + '>' + (d().street.build.find((b) => b.id === it.id)?.to ?? 1))) A.bad.push('重复付钱 ' + it.key); A.buys.push(it.key + '>' + (d().street.build.find((b) => b.id === it.id)?.to ?? 1)); } return r; };
       const got = await U.shop({ policy, max: 14 }); got.push(...(await U.points())); U.buy = buy; for (const b of U.bad) A.bad.push('买东西：' + b); const kit = await U.pockets(); A.spent = was - d().cash; A.scan(); return { got, kit: typeof kit === 'string' ? kit : kit.items.join(' '), spent: A.spent };
     },
-    /** 挑卡：大活 → 小活 → 零号金库 → 没去成过的特殊地点 → 头一张（新银行）；去成过的特殊地点每三单去一回。→ 今晚有哪几张、挑了哪张 */
+    /** 挑卡：第二章照行动页走；有换地方的推荐就先换，其余按大活 → 小活 → 零号金库 → 没去成过的特殊地点 → 头一张（新银行）；前三章去成过的特殊地点每三单去一回，后期留着换口味。→ 今晚有哪几张、挑了哪张 */
     async go() {
-      const g = G(), d = g.state.d; await U.tab('job'); await U.run(.2); A.scan(); const C = d.night.cards || [], f = (k) => C.findIndex(k), i = Math.max(0, [f((c) => c.kind === 'big'), f((c) => c.kind === 'mini'), f((c) => c.kind === 'zero'), f((c) => c.kind === 'special' && !d.special.done[c.place]), d.stat.runs % 3 ? -1 : f((c) => c.kind === 'special'), 0].find((x) => x >= 0)), S = g.cur;
+      const g = G(), d = g.state.d; await U.tab('job'); await U.run(.2); A.scan(); const C = d.night.cards || [], f = (k) => C.findIndex(k), i = d.story.ch === 2 || (d.story.ch >= 3 && (await import('/src/game/night.js')).detour(d, C)) ? 0 : Math.max(0, [f((c) => c.kind === 'big'), f((c) => c.kind === 'mini'), f((c) => c.kind === 'zero'), f((c) => c.kind === 'special' && !d.special.done[c.place]), d.stat.runs % 3 || d.story.ch >= 4 ? -1 : f((c) => c.kind === 'special'), 0].find((x) => x >= 0)), S = g.cur;
       const cards = C.map((c) => [c.place, c.kind, c.tier, c.bounty || c.script?.mini || ''].filter(Boolean).join(':')); if (C.length > 1 && S.pick !== i) { await U.press(`.strip [data-card="${i}"]`); if (S.pick !== i) await U.press(`[data-focus="bank-${C[i].place}"]`); await U.run(.2); if (S.pick !== i) await U.press(`[data-focus="card${i}"]`); await U.run(.2); if (S.pick !== i) A.bad.push(`选不中第 ${i + 1} 张卡 ${cards[i]}`); }
       await A.press('.panel .go-btn'); await A.till(() => g.name !== 'street' || Q('.zk-page') || g.switching, '出发', 30); await A.till(() => !g.switching && A.at(), '进场'); return { cards, pick: cards[S.pick ?? i] };
     },

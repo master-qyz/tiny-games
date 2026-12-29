@@ -26,7 +26,7 @@ const DOORS = new Set(['w5', 'w3', 'w1', 'n2', 'n3', 'n5', 'n8']);
 export class Folk {
   /** low 低画质：近身名额少几个。audio 可省（扔报纸、面馆喊号这些小声） */
   constructor({ low = false, audio = null } = {}) {
-    this.near0 = low ? STREET.nearLow : STREET.near; this.low = low; this.audio = audio; this.doll = new Crowd({ near: STREET.near }); this.group = this.doll.group; this.paths = new Paths(); this.people = []; this.by = new Map(); this.t = 0; this.odd = 0; this.want = null; this.at = { x: 4.2, z: 0 }; this.over = true; this.rota = []; this.wait = []; this.men = []; this.save = null; this.frozen = false;
+    this.near0 = low ? STREET.nearLow : STREET.near; this.low = low; this.audio = audio; this.doll = new Crowd({ near: STREET.near }); this.doll.far.castShadow = false; /* 只有近景街坊投影 */ this.group = this.doll.group; this.paths = new Paths(); this.people = []; this.by = new Map(); this.t = 0; this.odd = 0; this.want = null; this.at = { x: 4.2, z: 0 }; this.over = true; this.rota = []; this.wait = []; this.men = []; this.save = null; this.frozen = false;
   }
 
   // ---------------------------------------------------------------- 排班

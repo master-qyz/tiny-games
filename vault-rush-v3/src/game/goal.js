@@ -1,18 +1,19 @@
 // 现在该干什么：永远只有一个主目标，做完自动换下一个。老街顶上那条“下一步”、街坊脚边的箭头都读它。纯函数，只看存档。
 // 一条接一条：干第一单 → 买第一件装备 → 用掉技能点 → 修第一家店 → 再修几处 → 跑完这家银行的规矩 → 大活 → 去下一家 → … → 零号金库 → 回家 → 点灯 → 把街修满
 import { L } from '../i18n.js';
+import { STORY } from '../data/tune.js';
 import { GEAR, GEAR_IDS, ON_VAN } from '../data/gear.js';
 import { BIGJOBS } from '../data/bigjobs.js';
-import { LAMPS, LAMP_TEN } from '../data/lamps.js';
+import { LAMPS, LAMP_TEN, lampText } from '../data/lamps.js';
 import { banks, placeOf } from '../data/places.js';
 import { PLAZA, PLAZA_BUY, SHOPS, SHOP_IDS } from '../data/street.js';
 import { ready } from '../data/ready.js';
 import { advise } from './advise.js';
 import { canBuy, cheapSite, price } from './eco.js';
-import { detour, newRoom } from './night.js';
+import { detour, newRoom, variety } from './night.js';
 import { points, spent } from './level.js';
 import { queue, shopLv, sites } from './progress.js';
-import { bigReady, blocked, chapterOf, lampsLeft } from './story.js';
+import { bigReady, blocked, chapterOf, lampOrder, lampsLeft } from './story.js';
 
 /** 'gear:cargo' 在哪一页：gear 装备 | van 货车 | skill 技能 | street 老街。job = 今晚去哪 */
 export const pageOf = (key) => { const [kind, id] = String(key || '').split(':'); return kind === 'gear' ? (ON_VAN.includes(id) ? 'van' : 'gear') : kind === 'tal' ? 'skill' : kind === 'shop' || kind === 'plaza' ? 'street' : 'job'; };
@@ -31,6 +32,12 @@ function mend(d, text, reward, have, need) {
 /** skip = 'skill'：不提技能点（手指正指着“出发”的时候）。→ { id, text 一句话, have, need 进度, unit 'n' 个数 | 'cash' 钱, go:{ page, key } 按“去看看”去哪, reward 做完有什么 } */
 export function goal(d, skip = '') {
   const g = pick(d, skip), c = g.go.page === 'job' && detour(d);
+  // 储备库连劫回来还差最后一单，或换家也没新规矩，顺手给广场添件摆设。揭幕不挡大活，也不多跑一趟。
+  const last = g.id === 'case' && g.need === 1 && d.street.snap?.kind === 'chain' && d.street.snap.place === g.go.key;
+  if (d.story.ch === 6 && !d.street.build.length && (last || c?.kind === 'bank' && variety(d, c) < STORY.variety.lesson)) {
+    const at = PLAZA_BUY.map((id) => 'plaza:' + id).filter((key) => rich(d, key)).sort((a, b) => price(d, a) - price(d, b))[0];
+    if (at) return { id: 'plaza', unit: 'n', text: L(`给老街添个${nameOf(at)}，回来揭幕`, `Add ${nameOf(at)}. See it when you get back`), have: 0, need: 1, go: go(at), reward: g.text };
+  }
   if (c && c.kind !== 'big') {
     const name = placeOf(c.place).name, text = c.bounty ? L(`去${name}看看委托`, `Check the bounty at ${name}`) : c.shadow ? L(`去${name}找老物件`, `Hunt for a keepsake at ${name}`) : newRoom(d, c) ? L(`去${name}探探新房间`, `Scout a new room at ${name}`) : L(`换个地方，去${name}`, `Try ${name} tonight`);
     return { id: g.id === 'open' ? 'open' : 'detour', unit: 'n', text, have: 0, need: 1, go: job(c.place), reward: g.id === 'big' || g.id === 'open' ? g.text : L('原来的活还在', 'Your usual job is still there') };
@@ -39,7 +46,7 @@ export function goal(d, skip = '') {
 }
 function pick(d, skip) {
   const s = d.story, ch = Math.min(s.ch, 7), best = (kind) => advise(d, kind)[0], bought = GEAR_IDS.reduce((a, id) => a + d.gear[id], 0), pts = points(d), shops = SHOP_IDS.filter((id) => id !== 'garage' && id !== 'noodle' && (shopLv(d, id) || d.street.build.some((b) => b.id === id))).length;
-  if (s.ended) { const left = lampsLeft(d); if (left.length) return after(left); }
+  if (s.ended) { const left = lampsLeft(d); if (left.length) return after(d, left); }
   if (!d.stat.runs) return { id: 'first', text: L('去信用社干第一单', 'Pull your first job at the credit union'), have: 0, need: 1, go: job('corner'), reward: L('回来就有钱买装备', 'Come back with money for gear') };
   if (!bought) { const b = best('gear'); return { id: 'gear', text: L('买第一件装备', 'Buy your first gear'), have: 0, need: 1, go: go(b.key), reward: L(`推荐${GEAR[b.key.slice(5)].name}，${b.gain}`, `Try ${GEAR[b.key.slice(5)].name}: ${b.gain}`) }; }
   if (pts && !spent(d) && skip !== 'skill') { const b = best('tal'); return { id: 'skill', text: L(`升级了，有 ${pts} 点技能点可以用`, `You leveled up. ${pts} skill points to spend`), have: 0, need: 1, go: go(b?.key || 'tal:apprais'), reward: b?.gain || '' }; }
@@ -68,7 +75,9 @@ function full(d) {
   return { id: 'free', text: L('再干一票', 'One more job'), have: 0, need: 1, go: job(), reward: L('刷新最好成绩', 'Beat your best haul') };
 }
 /** 结局以后：先把灯会那十盏点齐，再说印钞厂、吞金港后加的那两盏 */
-function after(left) {
-  const ten = left.filter((id) => !LAMPS[id].extra).length, n = ten || left.length;
-  return { id: 'lamps', text: ten ? L(`灯会还有 ${n} 盏灯没亮`, `${n} festival lamp${n > 1 ? 's' : ''} still dark`) : L(`后加的灯还有 ${n} 盏没亮`, `${n} extra lamp${n > 1 ? 's' : ''} still dark`), have: ten ? LAMP_TEN.length - ten : 0, need: ten ? LAMP_TEN.length : n, go: { page: 'lamps', key: null }, reward: ten ? L('点亮整条街', 'Light the whole street') : L('给老街再添一盏', 'One more for the street') };
+function after(d, left) {
+  const id = lampOrder(d).find((k) => left.includes(k)), l = LAMPS[id], place = placeOf(l.place).name, want = lampText(id, d.story.lampDim[id]), need = l.extra ? Object.values(LAMPS).filter((x) => x.extra).length : LAMP_TEN.length;
+  const have = Object.keys(d.lamps).filter((k) => LAMPS[k] && !!LAMPS[k].extra === !!l.extra).length;
+  const text = l.extra ? L(`额外灯 · ${l.name}　${place}，${want}`, `Extra · ${l.name} at ${place} · ${want}`) : L(`十盏灯 · ${l.name}　${place}，${want}`, `${l.name} at ${place} · ${want}`);
+  return { id: 'lamps', text, have, need, go: { page: 'lamps', key: id }, reward: l.extra ? L('不计入十盏', 'Outside the ten') : L('十盏全亮拿金色帽兜', 'Light all ten for the Golden Hood') };
 }

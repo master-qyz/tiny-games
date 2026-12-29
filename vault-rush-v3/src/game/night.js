@@ -10,7 +10,7 @@ import { mult, par, round } from './eco.js';
 import { crewList } from './kit.js';
 import { tonight } from './relics.js';
 import { previewHand } from './run.js';
-import { firstCard, offer, planNight } from './story.js';
+import { firstCard, offer, onCard, planNight } from './story.js';
 
 const hash = (a, b, c = 0) => { let h = (a ^ Math.imul(b + 1, 0x9e3779b1) ^ Math.imul(c + 1, 0x85ebca6b)) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0; h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
 const KIND = { new: 'bank', old: 'bank' };
@@ -77,12 +77,21 @@ export function draw(save) {
 export const ensure = (save) => (save.night.cards ||= draw(save));
 // 必出一间没教过的房间，才把探图写进下一步。
 export const newRoom = (d, c) => c.kind === 'bank' && !!planNight(d, c.place, c.seed, { card: c }).must;
+// 换地方或续站时，先找能教新招、出新委托的银行，才看熟悉的货单。只读玩家已经拿到的牌。
+export function variety(d, c) {
+  const v = STORY.variety; if (c.kind === 'special') return d.special.done[c.place] ? v.job : v.first;
+  if (c.kind !== 'bank') return 0;
+  const p = planNight(d, c.place, c.seed, { card: c });
+  // 两张卡不能有同一条委托。计划中有、实际被挤掉的那条，不算这张卡有新玩法。
+  return (p.treat && onCard(c, p.treat)) || (p.beat && p.beat !== 'free') ? v.lesson : c.shadow ? v.relic : c.bounty && c.bounty !== d.street.snap?.job?.id ? v.job : c.manifest !== d.night.hist[0] ? v.list : 0;
+}
 // 只排推荐，不动抽牌、种子和主线进度。先看还没去成的地方，再挑能带东西回来或有委托的那张。
 export function detour(d, cards = d.night.cards) {
   const last = d.stat.pay.slice(-STORY.repeat), id = last[0]?.[1]; if (last.length < STORY.repeat || !last.every((x) => x[1] === id)) return null;
   cards ||= draw(d); const here = (c) => placeNo(c.place) === id;
   if (!cards.some(here) || cards.some((c) => c.kind === 'mini' || c.kind === 'zero')) return null;
   const other = cards.filter((c) => !here(c));
+  if (d.story.ch >= 4 && other.length) return other.sort((a, b) => variety(d, b) - variety(d, a))[0];
   return other.find((c) => c.kind === 'special' && !d.special.done[c.place]) || other.find((c) => c.shadow || c.bounty || newRoom(d, c)) || other.find((c) => c.kind === 'bank') || other[0] || (!cards.some((c) => c.kind === 'big') && cards.find((c) => c.bounty || c.shadow || newRoom(d, c))) || null;
 }
 export function lineup(d) {

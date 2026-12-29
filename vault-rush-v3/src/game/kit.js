@@ -73,6 +73,7 @@ export function source(save, ids) {
 /** 缺什么，最多两句 [[中,英]…]，只说缺，不替玩家选。card = 选中的那张（接了委托要带 take:true），没选就不给 */
 export function advice(save, kit, card = null) {
   const out = [], say = (zh, en) => out.push([zh, en]), has = (ids) => anyOf(kit, ids), job = card?.take ? card.bounty : null, list = card?.kind === 'bank' || !card?.kind ? card?.manifest : null, at = card ? placeOf(card.place) : null, see = at?.features || [];
+  if (at?.id === 'reserve' && list && list !== 'big' && has('roadster')) say(`小跑车只剩约 ${Math.round(KIT.roadster.slots * 100)}% 车位，大件装不下。搬金子建议换回货车`, `The Roadster has about ${Math.round(KIT.roadster.slots * 100)}% cargo space and can't take big items. Try the van for gold.`);
   for (const id of kit.items) if (at?.idle?.includes(id)) say(`${TEXT[id].name}：${SAY.useless[0]}`, `${TEXT[id].name}: ${SAY.useless[1].toLowerCase()}`);
   if ((see.includes('camera') || see.includes('patrol')) && !has(GUARD)) { // 手里有才说没带；一样都没有就说去哪家店弄；哪儿都还弄不到就不提
     const own = owned(save), q = source(save, GUARD), s = q && SHOPS[q.shop].name, t = q && TEXT[q.id].name;

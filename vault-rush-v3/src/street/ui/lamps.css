@@ -24,6 +24,12 @@
 .lp-card .lp-go { scroll-margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; font: 400 25px/1.05 var(--display); letter-spacing: .03em; } .lp-go .ic { width: 23px; height: 23px; } .modal .lp-safe { font-size: 14px; line-height: 1.35; color: var(--ink-2); text-align: center; text-wrap: balance; }
 .modal .lp-done { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-radius: var(--r2); background: var(--green-soft); color: var(--green-d); font-weight: 700; line-height: 1.35; } .lp-done .ic { width: 24px; height: 24px; }
 
+.lp-extra { text-align: center; font-size: 15px; color: var(--teal-2); }
+.lamps .btn:has(.lp-fair) { flex-basis: 42%; padding: 9px 12px; }
+.lp-fair { display: grid; gap: 4px; line-height: 1.2; text-wrap: balance; }
+.lp-fair small { font: 600 14px/1.25 var(--body); color: var(--ink-2); }
+@media (max-width: 720px) { .lamps .btn:has(.lp-fair) { flex-basis: 100%; } .lamps .modal-btns { gap: 8px; margin-top: 12px; } .lp-card .lp-go { gap: 6px; font-size: 20px; } }
+
 /* 换帽兜的一小条：车库里也用 */
 .lp-hoods { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .lp-hoods > b { margin-right: 2px; font-size: 15px; }
 .lp-hood { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 15px 5px 8px; border-radius: 99px; background: linear-gradient(#fffef9, #f8ebcb); box-shadow: 0 0 0 1px rgba(74, 42, 20, .14), var(--sh-1); font-weight: 700; font-size: 15px; } .lp-hood i { width: 28px; height: 28px; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .6), transparent 46%), var(--hue); box-shadow: inset 0 0 0 2px rgba(60, 24, 10, .22); } .lp-hood.on { background: var(--gold-soft); box-shadow: inset 0 0 0 2.5px var(--gold-d), var(--sh-1); }

@@ -24,7 +24,8 @@ globalThis.__bots.register('casino', {
     return null;
   },
   tasks(S, mem, body) {
-    const o = cfg(body), P = S.player, T = S.api.tiger, out = [], I = S.interact.list, held = P.held, near = (x, z) => body.dist(x, z), sack = held?.kind === 'sack' ? held.h.length : 0; mem.meals ??= 0;
+    // 点老虎灯要挨个喂，别盯着一只反复喂。每只喂一口，沿路捡币。
+    const lamp = S.run.plan.lamp === 'casino', o = lamp ? { ...cfg(body), bites: 1, least: 1, home: false } : cfg(body), P = S.player, T = S.api.tiger, out = [], I = S.interact.list, held = P.held, near = (x, z) => body.dist(x, z), sack = held?.kind === 'sack' ? held.h.length : 0; mem.meals ??= 0;
     // 到点撤：和银行司机一起上场时，走不走归它管，可它分数最低，永远轮不到，结果夜夜被抓；所以这里自己走。正嚼着也不等
     // 头回有货就能领老虎，回访是来挣钱的，争取带回半单货款，或者到点就撤。
     if (body.o.leave !== 'never') { const d = S.grid.van.door, far = near(d.x - 0.2, d.z), need = +body.o.leave || (isFinite(far) ? far / 3.6 : 8) + 5; if (body.left() <= need || (P.hearts === 0 && S.run.cargo.length && (T.first || S.van.value >= S.run.par / 2))) mem.out = true; if (mem.out) {
@@ -44,7 +45,7 @@ globalThis.__bots.register('casino', {
     // 喂
     const food = sack || Math.floor(cash(P) / TIGER.mouth.cash); mem.meals = T.list.reduce((n, q) => n + q.fed, 0);
     if (mem.meals < o.meals && food >= Math.min(o.bites, sack ? 1 : 9)) for (const q of T.list) {
-      if ((q.st !== 'far' && q.st !== 'open') || (o.only && !o.only.includes(q.i))) continue; const n = q.lamps ? q.lamps.filter(Boolean).length : 6; if (!n || n < o.least) continue; // 没走近的当它六盏
+      if ((lamp && q.fed) || (q.st !== 'far' && q.st !== 'open') || (o.only && !o.only.includes(q.i))) continue; const n = q.lamps ? q.lamps.filter(Boolean).length : 6; if (!n || n < o.least) continue; // 没走近的当它六盏
       const a = at(q), d = near(a.x, a.z), f0 = q.fed; if (!isFinite(d)) continue; let b = 0;
       out.push({ id: `feed#${q.i}`, score: (n * n * 60) / (d + 4), at: a, r: 0.45, aim: q, do: 'hold', sec: TIGER.bite * (Math.min(o.bites, food) - 1) + 0.2, limit: 30, gone: () => { b++; return q.fed > f0 || q.st === 'chew'; } });
     }

@@ -10,6 +10,9 @@
 .goal-ok { position: absolute; right: 16px; top: 50%; display: grid; place-items: center; width: 40px; height: 40px; margin-top: -20px; border-radius: 50%; background: linear-gradient(#46b06a, var(--green-d)); color: #fff8e6; box-shadow: 0 2px 6px rgba(20, 60, 20, .4); opacity: 0; transform: scale(2.2) rotate(-24deg); } .goal-ok .ic { width: 25px; height: 25px; }
 .goal.done .goal-ok { opacity: 1; transform: none; transition: transform .26s .12s var(--ease-pop), opacity .1s .12s; } .goal.done .goal-t { color: var(--green-d); } .goal.done .goal-m { padding-right: 54px; } .goal.done { background: linear-gradient(#fffefa, #e6f3d2); animation: goal-hit .3s .16s; } @keyframes goal-hit { 40% { transform: scale(.975) translateY(2px); } } .goal.fly { transform: translateY(-64px) scale(.86) rotate(-3deg); opacity: 0; animation: none; }
 .st:not([data-mode=free]) .goal { display: none; } .hub .nudge { animation: nudge-b .5s var(--ease-pop); } @keyframes nudge-b { 20% { transform: translateX(-7px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
+/* 灯名、地点和条件都得看全，窄屏多排两行。 */
+.goal[data-goal=lamps] .goal-t { display: block; text-wrap: pretty; }
+@media (max-width: 480px), (max-height: 480px) { .goal[data-goal=lamps] .goal-t { font-size: 14px; } }
 /* 提示条让到“下一步”下面 */
 #ui:has(.goal:not([hidden])) .toasts { top: calc(153px + var(--st)); }
 @media (max-width: 480px) { .goal { --gh: 48px; top: calc(var(--bar) + 13px); left: 9px; right: 9px; padding: 5px 6px 5px 7px; gap: 9px; grid-template-columns: 36px minmax(0, 1fr) auto; } .goal-ic { width: 36px; height: 36px; } .goal-ic .ic { width: 23px; height: 23px; } .goal-t { font-size: 15px; } .goal-go { min-height: 38px; padding: 0 12px 2px; font-size: 15px; } .goal-s .bar { flex-basis: 110px; height: 9px; } .goal:not(.lack) .goal-s:has(.num:not([hidden])) small { display: none; } .goal-k { font-size: 11px; left: 6px; top: -7px; padding: 1px 6px 2px; } }
