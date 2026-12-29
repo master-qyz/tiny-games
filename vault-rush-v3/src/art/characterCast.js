@@ -6,6 +6,7 @@ import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
 import cat2 from './gpt/catCast2.js';
 import cat3 from './gpt/catCast3.js';
+import catCollar from './gpt/catCollar.js';
 import catS from './gpt/catCastShadow.js';
 import guard0 from './gpt/guardCast0.js';
 import guard1 from './gpt/guardCast1.js';
@@ -75,7 +76,7 @@ import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
 const cats = [cat0, cat1, cat2, catS], guards = [guard0, guard1, guard2, guardS], opened = new Map();
 // 镜头凑到脸前用的头，只有头，身子还是平时那份。最低档的凑近也只升一级
 const bust = (set, top, lod) => (lod ? top : set[1]), HEAD = new Set(guard3.parts.map((p) => p.n || 'face'));
-const partOf = { shirt: 'vest', arms: 'vest', collar: 'vest', neck: 'head', legs: 'pants', hips: 'pants', hands: 'gloves', shoes: 'shoes', tail: 'tail', straps: 'straps', bag: 'backpack', money: 'backpack' };
+const partOf = { shirt: 'vest', arms: 'vest', collar: 'vest', neck: 'vest', legs: 'pants', hips: 'pants', hands: 'gloves', shoes: 'shoes', tail: 'tail', straps: 'straps', bag: 'backpack', money: 'backpack' };
 const rigid = { collar: B.chest, hips: B.hips, money: B.bagTop, bag: B.bag, tail: B.tail, ears: B.ear, hat: B.ear, band: B.ear, visor: B.ear, star: B.ear, light: B.handR, upper: B.upper, lower: B.lower, eye: B.lower, eyes: B.eyes, spiral: B.eyes, tongue: () => blend(B.head, B.jaw, F.lick), tuft: B.head, shirt: wTorso, straps: wTorso };
 const side = (a, b) => (x) => [[x > 0 ? a : b, 1]], blend = (a, b, k) => [[a, 1 - k], [b, k]], unit = (a) => smooth(clamp(a, 0, 1));
 const limb = (fn) => { const l = fn(1), r = fn(-1); return (x, y) => (x > 0 ? l : r)(x, y); };
@@ -149,8 +150,9 @@ export function catPart(k, { part, P, side, street, lv, pk, boot, near }, lod) {
   for (const [name, geo] of read(near && part === 'head' ? bust(cats, cat3, lod) : cats[lod], dyes)) {
     if (part === 'shade' && (pk && name === 'bag' || boot && name === 'shoes')) continue;
     if (part !== 'shade' && (partOf[name] || 'head') !== part) continue;
-    // 兜帽染色只落在兜、耳、领，运动服保留原色
-    if (part === 'vest' && name !== 'collar') continue;
+    // 换特写头时仍从身体取脖子。兜帽染色只落在兜、耳、领，运动服保留原色
+    if (part === 'vest' && name !== 'collar' && name !== 'neck') continue;
+    if (near && name === 'collar') { into(k, null, { geo: read(catCollar, dyes)[0][1], bone: B.chest, y: REST[B.head][1] }); continue; }
     add(k, name, geo, true, side, street);
   }
   if (part === 'vest') for (const [name, geo] of read(cats[lod], cloth ? { eb3c22: cloth[0], ce311a: cloth[1], '9e2218': cloth[1], ffedc2: cloth[2] } : {})) if (name === 'shirt' || name === 'arms') add(k, name, geo, true);

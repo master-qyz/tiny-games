@@ -75,7 +75,7 @@ export function buildHero(plan, near = false) {
       continue;
     }
     const lv = L[id] || 0;
-    if (!lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && id === 'head' }, lod * 2));
+    if (!lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && (id === 'head' || id === 'vest' && lod === 2) }, lod * 2));
     if (!lv) continue;
     const spec = { part: id, lv, st: st[id], pk: id === 'jack' ? L.backpack : 0, street };
     push(id, chunk('wear_' + key, wearPart, spec, lod * 2));
