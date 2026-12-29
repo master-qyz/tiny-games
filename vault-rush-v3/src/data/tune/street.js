@@ -14,6 +14,7 @@ export const STREET = {
   unveilSolo: 2,     // 一次回来最多单独演几场，多的合成一个大景
   combineSec: 10,    // 拼装
   boardSec: 1.6,     // 伙计爬车
+  newsLater: 3,      // 一趟挤了几件新东西，就把头版留给下趟看
   newsKeep: 8,       // 留几期报纸
   reactOnce: 1,      // 街坊学你上一单：一次回街最多演几件
   reactRest: 8,      // 演过的那件，隔几次回街才许再演

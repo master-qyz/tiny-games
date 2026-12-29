@@ -67,3 +67,22 @@ test('近几晚只记普通银行夜；黑客翻几张跟着店级', () => {
   const d = save(); N.finish(d, { ok: true, card: { kind: 'special', manifest: 'plain' } }); assert.deepEqual(d.night.hist, []); for (const m of ['gold', 'box', 'art', 'coin']) N.finish(d, { ok: false, card: { kind: 'bank', manifest: m } }); assert.deepEqual(d.night.hist, ['coin', 'art', 'box']); assert.equal(d.night.no, 5); N.finish(d); assert.equal(d.night.no, 6);
   const k = (crew, seat = 'rabbit') => ({ items: [], crew, seat }); assert.equal(N.flips(k([]), d), 0); assert.equal(N.flips(k(['hacker']), d), MATE.hacker.flips[0]); d.street.shops.gallery = 3; assert.equal(N.flips(k([], 'hacker'), d), MATE.hacker.flips[2]);
 });
+
+test('前两趟都跑储蓄行，下一步和行动页一起换地方，不重抽。只剩一家时看看委托', async () => {
+  const { goal } = await import('../src/game/goal.js'), d = fresh(0);
+  d.story.ch = 2; d.stat.runs = 12; d.gear.cargo = 1; d.street.shops.tea = d.street.shops.grocer = d.street.shops.noodle = 1; d.street.shops.garage = 2; d.street.shops.barber = 1; d.street.plaza.lamp = d.street.plaza.chess = { on: 5, at: 0 };
+  d.places.savings = { runs: 3, wins: 2 }; d.story.seen['savings.bank'] = 8; d.stat.pay = [[2, 1], [2, 1]];
+  const a = N.blank({ place: 'savings', seed: 3 }), b = N.blank({ place: 'corner', seed: 8 }), c = N.blank({ place: 'casino', kind: 'special', seed: 91 });
+  d.night.cards = [a, b, c]; assert.equal(N.lineup(d)[0], c); assert.equal(goal(d).go.key, c.place); assert.deepEqual(N.lineup(d), [c, a, b]);
+  d.special.done.casino = 1; assert.equal(N.lineup(d)[0], b); assert.equal(goal(d).go.key, b.place);
+  d.night.cards = [a, { ...a, bounty: 'forty' }]; assert.equal(N.lineup(d)[0].bounty, 'forty'); assert.match(goal(d).text, /委托/);
+  d.stat.pay[0][1] = 0; assert.equal(N.detour(d), null);
+});
+
+test('只有信用社时真有新房间才叫人去探，照旧给在盖的店留钱', async () => {
+  const { goal } = await import('../src/game/goal.js'), d = fresh(0); d.seed = 1; d.stat.runs = 7; d.gear.cargo = 1;
+  Object.assign(d.street.shops, { garage: 1, noodle: 1, tea: 1 }); d.street.build = [{ k: 'shop', id: 'grocer', to: 1 }]; d.places.corner = { runs: 7, wins: 3 }; d.stat.pay = [[1, 0], [1, 0]];
+  d.story.seen = { cover: 1, 'new.jack': 1, alarm: 2, 'new.mitts': 2, 'new.score': 2, relic: 3, kick: 4, 'corner.tier2': 5, 'new.tray': 5, 'new.strap': 5, 'new.bear': 5, 'corner.tier3': 6, 'list.payday': 7 };
+  d.night.cards = [N.blank({ place: 'corner', seed: 15190521 })]; assert.equal(N.detour(d), d.night.cards[0]); assert.match(goal(d).text, /探探新房间/); assert.equal(goal(d).id, 'open');
+  d.story.seen['bad.W'] = 8; assert.equal(N.detour(d), null);
+});

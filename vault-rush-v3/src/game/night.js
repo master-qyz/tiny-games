@@ -1,10 +1,10 @@
 // 今晚卡：回到老街那一刻抽好（ensure），存进 save.night.cards；打完一单（得手、被抓）才换新牌，中途退出还是这一副。
 // 有几张、去哪、第几档、能出哪几种货单突发委托，全听 game/story.js（offer / planNight）；这里只管抽、不许重样、相克的不碰头、委托一定做得到。
 // card = { id, place, kind:'bank'|'special'|'big'|'mini'|'zero'|'lamp'|'war', tier, manifest, seed, hint 今晚可能, hits 真发生, bounty, pay, shadow 今晚有哪件老物件, badge 'big'|'special'|null, script, head }；种子 28 位以内
-import { placeOf } from '../data/places.js';
+import { placeOf, placeNo } from '../data/places.js';
 import { MANIFESTS, OK, EVENTS, BOUNTIES, CLASH, NOT_AT, NOT_WITH } from '../data/deals.js';
 import { LOOT } from '../data/loot.js';
-import { DEAL, MATE } from '../data/tune.js';
+import { DEAL, MATE, STORY } from '../data/tune.js';
 import { makeRng, nightsOf } from './deal.js';
 import { mult, par, round } from './eco.js';
 import { crewList } from './kit.js';
@@ -75,6 +75,19 @@ export function draw(save) {
 }
 /** 今晚的卡还没抽就抽，抽过就是那几张 */
 export const ensure = (save) => (save.night.cards ||= draw(save));
+// 必出一间没教过的房间，才把探图写进下一步。
+export const newRoom = (d, c) => c.kind === 'bank' && !!planNight(d, c.place, c.seed, { card: c }).must;
+// 只排推荐，不动抽牌、种子和主线进度。先看还没去成的地方，再挑能带东西回来或有委托的那张。
+export function detour(d, cards = d.night.cards) {
+  const last = d.stat.pay.slice(-STORY.repeat), id = last[0]?.[1]; if (last.length < STORY.repeat || !last.every((x) => x[1] === id)) return null;
+  cards ||= draw(d); const here = (c) => placeNo(c.place) === id;
+  if (!cards.some(here) || cards.some((c) => c.kind === 'mini' || c.kind === 'zero')) return null;
+  const other = cards.filter((c) => !here(c));
+  return other.find((c) => c.kind === 'special' && !d.special.done[c.place]) || other.find((c) => c.shadow || c.bounty || newRoom(d, c)) || other.find((c) => c.kind === 'bank') || other[0] || (!cards.some((c) => c.kind === 'big') && cards.find((c) => c.bounty || c.shadow || newRoom(d, c))) || null;
+}
+export function lineup(d) {
+  const cards = ensure(d), i = cards.indexOf(detour(d, cards)); if (i > 0) cards.unshift(...cards.splice(i, 1)); return cards;
+}
 /** 打完一单（得手或被抓；中途退出不叫）：换新牌。card = 刚打完的那张，货单记进近几晚；只有普通银行夜才算“出过” */
 export function finish(save, { ok, card = null } = {}) { void ok; const n = save.night; n.no++; n.quits = 0; n.cards = null; if (card && (card.kind || 'bank') === 'bank') n.hist = [card.manifest || 'plain', ...n.hist].slice(0, 3); }
 /** 黑客能先翻几张房间牌；没带黑客是 0 */

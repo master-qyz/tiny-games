@@ -4,7 +4,7 @@ import { PLAZA, PLAZA_BUY, SHOPS, SHOP_IDS } from '../data/street.js';
 import { PHASES } from '../data/town.js';
 import { STREET } from '../data/tune/street.js';
 import { canBuy } from './eco.js';
-import { pickHeadline } from './news.js';
+import { pickHeadline, publish } from './news.js';
 import { shopLv, sites } from './progress.js';
 
 /** 修好 n 处算第几档。第 5 档只看结局，不看处数 */
@@ -39,10 +39,17 @@ const reacts = (d, s) => { const at = (k) => d.seen['react.' + k] || 0, can = RE
 export function homecoming(d, snap) {
   const q = d.street.show, of = (k) => q.find((x) => x.k === k) || null, unveils = q.filter((x) => (x.k === 'shop' && SHOPS[x.id]) || (x.k === 'plaza' && PLAZA[x.id])), box = !!of('box');
   const more = unveils.reduce((a, x) => a + (x.k === 'shop' ? x.to - x.from : PLAZA[x.id].later ? 0 : 1), 0), was = d.story.ended ? 5 : Math.min(d.street.tier, phase(sites(d) - more)), now = tier(d), s = snap || {};
-  return { snap: s, first: box, unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: snap ? pickHeadline(d, snap) : null, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
+  // 新店照常营业，伙计也马上能上车。挤在一起就推迟看报，刊号、照片素材和存档里的出版顺序不变。
+  const issue = snap ? pickHeadline(d, snap) : null, prev = d.street.news.at(-1), pending = prev && d.seen['news:later'] === prev.no && issue && prev.no !== issue.no;
+  const later = issue && unveils.length + q.filter((x) => ['part', 'box', 'relic'].includes(x.k)).length + 1 >= STREET.newsLater;
+  return { issue, later, snap: s, first: box, unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: pending ? prev : later ? null : issue, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
 }
 /** 进街记账：第几次回街、第几档、街坊这回学了哪件。先记下再演——演出靠倒回去的副本，演到一半关网页也不差结果。back = 是打完一单回来的；home = homecoming 的结果 */
-export function visit(state, back = true, home = null) { const d = state.d ?? state; if (back) d.street.visit++; for (const k of home?.reacts || []) d.seen['react.' + k] = d.street.visit; d.street.tier = tier(d); return d.street.tier; }
+export function visit(state, back = true, home = null) { const d = state.d ?? state; if (back) d.street.visit++;
+  if (back && home?.issue && home.issue !== home.news) {
+    publish(d, home.issue); if (home.later) d.seen['news:later'] = home.issue.no; else delete d.seen['news:later'];
+  }
+  for (const k of home?.reacts || []) d.seen['react.' + k] = d.street.visit; d.street.tier = tier(d); return d.street.tier; }
 /** 演完一条：从队列里删掉。item 可以是队列里的那个对象，也可以是长得一样的一份。返回删了没有 */
 export function shown(state, item) {
   const s = (state.d ?? state).street, i = s.show.includes(item) ? s.show.indexOf(item) : s.show.findIndex((x) => x.k === item.k && x.id === item.id && (item.to === undefined || x.to === item.to)); if (i >= 0) s.show.splice(i, 1); return i >= 0;

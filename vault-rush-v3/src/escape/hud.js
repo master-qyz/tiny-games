@@ -75,6 +75,7 @@ export class Hud {
     else if (b.kind === 'ribbon') { this.text(this.callT, b.text); this.text(this.callS, b.sub); this.show(this.callA, !!b.dir); if (b.dir) { aim(this.callA, b.dir); play(this.callA, 'sign'); } this.cls(C, 'rt', b.dir === 'right'); play(C, 'call'); }
     else { this.set(N, 'p', b.pic || '', (v) => { N.firstChild.replaceWith(icon(v || 'siren')); N.className = 'eh-note ' + v; }); this.text(this.noteT, b.text); play(N, 'pop'); if (this.wind && !b.pic) play(this.wind, 'gust'); }
   }
+  repeat(text) { this.text(this.warnT, text); } // 同一块牌只改次数，不重播入场
   hush() { this.show(this.warnEl, false); this.show(this.callEl, false); this.show(this.noteEl, false); }
   /** 警车准备侧撞：对应屏幕边缘闪红，箭头往里推 */
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }

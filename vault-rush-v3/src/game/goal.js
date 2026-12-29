@@ -4,11 +4,12 @@ import { L } from '../i18n.js';
 import { GEAR, GEAR_IDS, ON_VAN } from '../data/gear.js';
 import { BIGJOBS } from '../data/bigjobs.js';
 import { LAMPS, LAMP_TEN } from '../data/lamps.js';
-import { banks } from '../data/places.js';
+import { banks, placeOf } from '../data/places.js';
 import { PLAZA, PLAZA_BUY, SHOPS, SHOP_IDS } from '../data/street.js';
 import { ready } from '../data/ready.js';
 import { advise } from './advise.js';
 import { canBuy, cheapSite, price } from './eco.js';
+import { detour, newRoom } from './night.js';
 import { points, spent } from './level.js';
 import { queue, shopLv, sites } from './progress.js';
 import { bigReady, blocked, chapterOf, lampsLeft } from './story.js';
@@ -28,7 +29,14 @@ function mend(d, text, reward, have, need) {
   return { id: 'street', text, have, need, go: go(at || 'shop:tea', 'street'), reward };
 }
 /** skip = 'skill'：不提技能点（手指正指着“出发”的时候）。→ { id, text 一句话, have, need 进度, unit 'n' 个数 | 'cash' 钱, go:{ page, key } 按“去看看”去哪, reward 做完有什么 } */
-export function goal(d, skip = '') { const g = pick(d, skip); return { unit: 'n', ...g, have: Math.min(g.have, g.need) }; }
+export function goal(d, skip = '') {
+  const g = pick(d, skip), c = g.go.page === 'job' && detour(d);
+  if (c && c.kind !== 'big') {
+    const name = placeOf(c.place).name, text = c.bounty ? L(`去${name}看看委托`, `Check the bounty at ${name}`) : c.shadow ? L(`去${name}找老物件`, `Hunt for a keepsake at ${name}`) : newRoom(d, c) ? L(`去${name}探探新房间`, `Scout a new room at ${name}`) : L(`换个地方，去${name}`, `Try ${name} tonight`);
+    return { id: g.id === 'open' ? 'open' : 'detour', unit: 'n', text, have: 0, need: 1, go: job(c.place), reward: g.id === 'big' || g.id === 'open' ? g.text : L('原来的活还在', 'Your usual job is still there') };
+  }
+  return { unit: 'n', ...g, have: Math.min(g.have, g.need) };
+}
 function pick(d, skip) {
   const s = d.story, ch = Math.min(s.ch, 7), best = (kind) => advise(d, kind)[0], bought = GEAR_IDS.reduce((a, id) => a + d.gear[id], 0), pts = points(d), shops = SHOP_IDS.filter((id) => id !== 'garage' && id !== 'noodle' && (shopLv(d, id) || d.street.build.some((b) => b.id === id))).length;
   if (s.ended) { const left = lampsLeft(d); if (left.length) return after(left); }

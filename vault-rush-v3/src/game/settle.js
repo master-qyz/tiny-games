@@ -14,7 +14,7 @@ import { lampOk } from '../data/lamps.js';
 import { ready } from '../data/ready.js';
 import { ART, CHAIN, ECO, FINALE, LAMP, LOSS, SHOPUP, TAL } from '../data/tune.js';
 import { createRun } from './run.js';
-import { canBuy, cheapSite, newly } from './eco.js';
+import { canBuy, cheapSite, newly, photoPay } from './eco.js';
 import { luckOf } from './guess.js';
 import { addXp, gain } from './level.js';
 import { landed, sets, shopLv } from './progress.js';
@@ -65,6 +65,7 @@ export function settle(save, run) {
   const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
   for (const x of perks(d, run, net, ok)) over(x.label, x.v, x.id);
   if (ok && run.chainN > 1) over(L(`连环劫第 ${run.chainN} 站`, `Heist Spree, Stop ${run.chainN}`), Math.round((CHAIN.bonus[run.chainN - 1] || 0) * run.par));
+  if (ok && run.bigHome && BIGJOBS[plan.big] && !d.story.got[plan.big]) over(L('报馆买断独家照', 'Exclusive photo rights'), photoPay(BIGJOBS[plan.big].ch), 'photo');
   if (ok && plan.mini) over(L('街坊们凑的', 'From the Neighbors'), Math.round(FINALE.miniPay * run.par));
   const open = !quit && !st.shops.noodle && ready('shop', 'noodle'), noodle = SHOPS.noodle.price[0], plus = () => net + near.v + stunt.v + job.v + extra.reduce((a, x) => a + (x.over ? x.v : 0), 0); // open：王婶的面馆今晚开张
   if (first && !quit) over(L('街坊们凑的红包', 'A little something from the neighbors'), Math.ceil(Math.max(0, ECO.gift[ok ? 0 : 1] + (open ? noodle : 0) - d.cash - plus()) / 100) * 100, 'gift'); // 第一单回来一定买得起两三样
@@ -96,7 +97,7 @@ export function settle(save, run) {
   // —— 5. 统计
   const S = d.stat; if (quit) S.quits++; else { S.runs++; if (ok) S.wins++; else if (lost0) S.busts++; } S.secs += secs; S.bestStack = Math.max(S.bestStack, run.bestStack); S.hoops += run.hoops; S.boxes += run.boxes; S.near += run.nearMiss; S.jumps += run.jumped ? 1 : 0; S.trains += run.beatTrain ? 1 : 0; S.leaps += run.how === 'leap' ? 1 : 0; S.close += run.chase.close ? 1 : 0;
   if (ok) { for (const c of load) S.loot[c.type] = (S.loot[c.type] || 0) + (c.n || 1); S.art += run.perfectArt; S.jack += jack ? 1 : 0; S.bestHaul = Math.max(S.bestHaul, total); }
-  if (fresh && !plan.mini) S.pay = [...S.pay, [ch, placeNo(place.id), tier, total, secs, ok ? luckOf(run, total - job.v - extra.reduce((a, x) => a + (x.id === 'gift' ? x.v : 0), 0)) : 0]].slice(-40); // 最后一格是手气，失手记 0（game/guess.js 估下一单用）
+  if (fresh && !plan.mini) S.pay = [...S.pay, [ch, placeNo(place.id), tier, total, secs, ok ? luckOf(run, total - job.v - extra.reduce((a, x) => a + (x.id === 'gift' || x.id === 'photo' ? x.v : 0), 0)) : 0]].slice(-40); // 最后一格是手气，失手记 0（game/guess.js 估下一单用）
 
   // —— 6. 换新牌、手艺、连环劫、灯会、战书
   if (quit && (night || plan.lamp)) d.night.quits++; if (fresh && night) { finish(d, { ok, card: run.night }); d.night.quits = 0; }

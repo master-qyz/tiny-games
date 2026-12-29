@@ -17,6 +17,8 @@ export { round };
 const six = (ch) => Math.min(Math.max(ch | 0, 1), 6), at0 = (n, len) => (Number.isInteger(n) && n > 0 && n < len ? n : 0);
 
 // ---------- 一单值多少 ----------
+/** 报馆只买照片。小票和行动卡用同一个价 */
+export const photoPay = (ch) => Math.round(ECO.ruler[six(ch) - 1] * ECO.photo);
 /** 第几档的加成。已经含在 par / mult 里，别再乘一次 */
 export const scale = (tier = 1) => ECO.tier[tier - 1] ?? 1;
 const spot = (place) => (typeof place === 'object' ? place : placeOf(place));

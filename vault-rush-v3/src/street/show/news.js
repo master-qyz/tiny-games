@@ -21,7 +21,7 @@ export default function news(home) {
   const put = (px, py, sx, sy, r, dim) => { if (!S.c) return; S.c.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0) scale(${sx.toFixed(4)},${sy.toFixed(4)}) rotate(${r.toFixed(3)}turn)`; S.el.style.setProperty('--k', dim.toFixed(3)); };
   /** 布告栏那格在屏幕上：离正中几像素、多大 */
   const spot = (cam, W, H) => { const f = (v) => { const p = v.clone().project(cam); return [p.x * W / 2, -p.y * H / 2]; }, m = f(FRONT.mid), t = f(FRONT.top), s = f(FRONT.side); return { x: m[0], y: m[1], h: Math.hypot(t[0] - m[0], t[1] - m[1]) * 2, w: Math.hypot(s[0] - m[0], s[1] - m[1]) * 2 }; };
-  const pin = (x) => { publish(x.save(), ed); if (S.pinned) return; S.pinned = true; x.town?.paper?.(S.page || drawPaper(ed, S.photo || null, 1)); };
+  const pin = (x) => { if (!home.issue || home.issue === ed) publish(x.save(), ed); if (S.pinned) return; S.pinned = true; x.town?.paper?.(S.page || drawPaper(ed, S.photo || null, 1)); };
   return {
     id: 'news', pri: home.first || LATE.has(ed.shot || HEAD[ed.id]?.shot) ? 40 : 5, secs: stay + 1.6, items: [], live: STILL, // 减少动态效果：不转不飞，静静停够时间
     async run(x) {

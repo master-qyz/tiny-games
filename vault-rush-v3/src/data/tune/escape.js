@@ -39,7 +39,11 @@ export const BEAT = { plan: [4.6, 3.5], live: 3.4, lead: 1.7, from: 5.5, rookie:
 export const BITE = [.2, .9, .4, 1.1];
 
 /** 路上的提示（escape/say.js）：gap 一块至少亮几秒才换下一块，ribbon 红飘带至少亮几秒，secs 黄牌平常亮几秒，eta 没说几秒后碰面的按几秒算，late 只剩这么多秒就不说了，soon 下一件还有这么多秒以上就不抢着换 */
-export const CUE = { gap: 1, ribbon: 1.6, secs: 2.1, eta: 2.3, late: .5, soon: 1.7 };
+export const CUE = {
+  gap: 2, ribbon: 2, secs: 2.1, eta: 2.3, late: .35, soon: 1.7,
+  minute: 12, burst: 3, refill: 6, join: 3, note: 2, // 每分钟上限、最多连报几条、隔几秒补一个名额、同类合并秒数、小字过期秒数
+  flow: { gap: 1, ribbon: 1.6, late: .5 },          // 警车和临时路况仍按原来的间隔进场
+};
 /** 车顶飘字（escape/floats.js）：life 一行亮几秒，join 几秒内的几笔掉钱合成一行，rows 一列最多几行 */
 export const FLOAT = { life: 1.25, join: .6, rows: 4 };
 /**

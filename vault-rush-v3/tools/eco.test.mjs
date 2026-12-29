@@ -37,7 +37,7 @@ test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给
   for (const id in OLD) for (const k in OLD[id]) assert.deepEqual(GEAR[id].at.map((lv) => +effAt(id, lv)[k].toFixed(3)), OLD[id][k], `${id}.${k}`);
 });
 test('倍率表：六家照新图的收获重算，老银行跟着涨、永远值新银行的八成', () => {
-  const T = { corner: [0.55, 0.55, 0.67, 0.85, 1.15, 1.62], savings: [0, 0.45, 0.43, 0.51, 0.69, 0.95], jewel: [0, 0, 0.51, 0.5, 0.68, 0.94], central: [0, 0, 0, 0.56, 0.57, 0.77], museum: [0, 0, 0, 0, 0.42, 0.48], reserve: [0, 0, 0, 0, 0, 0.56] };
+  const T = { corner: [0.55, 0.55, 0.62, 0.78, 1.05, 1.48], savings: [0, 0.45, 0.40, 0.47, 0.63, 0.87], jewel: [0, 0, 0.47, 0.46, 0.62, 0.85], central: [0, 0, 0, 0.52, 0.52, 0.70], museum: [0, 0, 0, 0, 0.39, 0.44], reserve: [0, 0, 0, 0, 0, 0.52] };
   for (const id in T) T[id].forEach((v, i) => v && near(mult(id, 1, i + 1), v));
   near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), Math.round(18000 / ECO.grow[0])); assert.equal(par('corner', 1, 8), Math.round(180000 * .8 / ECO.grow[5])); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
   for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m > .3 && m < 4, `${p.id} 第 ${ch} 章倍率 ${m}`); near(mult(p, 3, ch) / m, scale(3), .01); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }
@@ -97,4 +97,7 @@ test('整局推演 200 局：四种买法都到结局；照着“下一步”修
     const slow = style === 'van' || style === 'cheap'; assert.ok(jobs >= 55 && jobs <= (slow ? 85 : 70), `${style} 中位 ${jobs} 单`); assert.ok(one <= (slow ? 14 : 12), `${style} 第一章 ${one} 单`); if (!slow) assert.ok(dry <= 9, `${style} 最久 ${dry} 单没买`); // 只买装备的到后面全买满了，没东西可买，不查
   }
 });
-test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check } = await import(new URL('./sim/grow.mjs', import.meta.url)); assert.deepEqual(check(Array.from({ length: 50 }, (_, i) => play('普通', i + 1))), []); });
+test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check } = await import(new URL('./sim/grow.mjs', import.meta.url)); const runs = Array.from({ length: 50 }, (_, i) => play('普通', i + 1)); assert.deepEqual(check(runs), []);
+  // 同一批空档打到结局，旧版普通人每局平均到手 3,874,332.18，报馆买照以后 3,977,147.36。货款和奖金都进账。
+  const mean = runs.flat().reduce((a, x) => a + x.total, 0) / runs.length;
+  assert.ok(mean <= 3874332.18 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 3977147.36); });

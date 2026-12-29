@@ -111,3 +111,17 @@ test('关网页：连环劫路上关了那一站算没成、到此为止；两�
   const d = save(6); d.chain = { n: 3, temp: ['horn'], used: ['corner'], step: 'cards' }; const cash = d.cash; away(d, card('savings'), { chain: true }); assert.equal(d.out.chain, true); const r = resumeOut(d); assert.equal(r.sum.quit, true); assert.equal(d.chain, null); assert.equal(d.cash, cash); assert.equal(d.night.quits, 0); const e = save(6); e.chain = { n: 3, temp: [], used: [], step: 'pick' }; assert.equal(resumeOut(e), null); assert.equal(e.chain.n, 3);
 });
 test('关网页：坏的 out 不罚也不抛错', () => { for (const c of [{}, { place: 'moon' }, { place: 'reserve', kind: 'bank' }, { place: 'corner', kind: 'wat' }, { place: 'corner', kind: 'bank' }]) { const d = save(2); d.out = { no: 5, card: c, at: 1 }; const r = resumeOut(d); assert.ok(r); assert.equal(d.out, null); assert.equal(d.cash, 1000); assert.equal(d.stat.busts, 0); if (c.place === 'reserve') assert.equal(r.sum, null); } });
+
+test('报馆买断：六件真货每件一笔，没交件、翻车、退出、假猫都拿不到，货和手气另算', () => {
+  for (const [big, { ch, place }] of Object.entries(BIGJOBS)) {
+    const fee = Math.round(ECO.ruler[ch - 1] * ECO.photo); assert.ok(ECO.photo >= .7 && ECO.photo <= .9);
+    const d = save(ch), opts = { c: card(place, { kind: 'big' }), plan: { big }, bigHome: true }, r = job(d, opts), s = settle(d, r);
+    assert.equal(s.gross, 10000); assert.equal(s.total, s.gross + fee); assert.equal(d.cash, 1000 + s.total); assert.equal(d.earned, s.total);
+    assert.deepEqual(s.snap.bonus.filter((x) => x.id === 'photo').map((x) => [x.v, x.over]), [[fee, true]]);
+    assert.equal(settle(d, r), s); assert.equal(d.earned, s.total);
+    const none = save(ch); assert.equal(go(none, { ...opts, bigHome: false }).total, 10000); assert.equal(none.stat.pay.at(-1)[5], d.stat.pay.at(-1)[5]);
+    assert.equal(go(save(ch), { ...opts, n: 0 }).total, fee);
+    for (const end of ['bust', 'road', 'quit']) assert.ok(!go(save(ch), { ...opts, end }).extra.some((x) => x.id === 'photo'));
+  }
+  assert.equal(go(save(5), { plan: { big: 'fakecat' }, bigHome: true }).total, 10000);
+});

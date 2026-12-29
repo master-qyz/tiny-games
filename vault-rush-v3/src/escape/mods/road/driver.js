@@ -15,7 +15,7 @@ export default class RoadDriver {
     const o = (this.o = new THREE.Group()), m = (this.m = bust('driver', 'drive')); o.add(m); o.position.set(0.86, 1.22, 1.44); M.body.add(o); this._sit(0);
   }
   start() { this.E.floatVan(L('车神：坐稳了。', 'Wheels: Buckle up.'), 'info', 1); }
-  near() { this.n++; this.up = 1; if (this.cd > 0 || this.E.over) return; this.cd = EVERY; this.E.floatVan(SAY[this.k++ % SAY.length], 'info', 0.95); }
+  near() { this.n++; this.up = 1; if (this.cd > 0 || this.E.over) return; this.cd = EVERY; if (!this.E.say.screen.busy) this.E.floatVan(SAY[this.k++ % SAY.length], 'info', 0.95); }
   update(dt) { this.cd -= dt; this.up = Math.max(0, this.up - dt / 0.9); if (this.o) this._sit(dt); }
   /** 平时半个身子在窗里，擦过车就探出来往后看一眼、挥一下 */
   _sit(dt) {

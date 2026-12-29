@@ -62,7 +62,7 @@ export class Hud {
       (E.stat = h('div.hh-stat', (E.hold = h('div.hh-hold')),
         (E.load = h('div.hh-load', { title: L('车位', 'Van space') }, icon('tab_van'), (E.ldL = h('span')), (E.ldA = h('div.trk.cl', (E.ldG = h('i.g')), (E.ldF = h('i.f')), (E.ldR = h('i.r')), (E.ldT = h('i.t')))), (E.ldB = h('div.trk.cl.tw', { hidden: true }, (E.ldH = h('i.g')), (E.ldE = h('i.f')))), (E.ldN = h('b.num')))))),
       (E.sta = h('div.hh-sta', { title: L('体力（奔跑消耗）', 'Stamina (running uses it)'), html: '<svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="15"/><circle class="v" cx="20" cy="20" r="15" pathLength="100"/></svg>' }, icon('shoes'))),
-      (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
+      (E.mash = h('div.hh-mash', { hidden: true, role: 'alert' })), (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
       (E.goal = h('div.hh-edge.aim', { hidden: true } /* 不叫 goal：老街“下一步”那条票就叫 .goal，重名的话它的样式会漏进银行，把提示条撑成半屏大黑框 */, h('i.hpt'), (E.goalI = h('span.gi')), (E.goalT = h('b.num')))),
       (E.arrow = h('div.hh-edge.van', { hidden: true }, h('i.hpt'), icon('tab_van'), (E.arrowT = h('b.num')))),
       (E.mark = h('div.hh-edge.mark', { hidden: true }, h('i.hpt'), icon('winch'), (E.markT = h('b')))),
@@ -177,7 +177,15 @@ export class Hud {
   _tip(dt) {
     const S = this.S, E = this.e, t = S.interact.cur, el = E.tip, P = S.player, H0 = P.held, I = S.input, A = S.interact.alt; this.tipR = null;
     const q = t && !t.plug ? S.interact.offer : null, tap = q && !t.dim && (t.mode === 'dual' ? t.tap : t.mode === 'tap' ? t.verb : null); // 插件要“按住”：点按还有用的写两行，没用的只写按住那行
-    const show = t && !t.quiet && S.phase === 'play' && !(t.busy && !q && (P.speed > 1.2 && this._force < S.t)); // “手里占着”只在停下来或按了键时提示，路过不打扰
+    const grab = S.phase === 'play' && P.grab;
+    if (grab) {
+      if (E.mash.hidden || this._touchMash !== I.touch) {
+        this._touchMash = I.touch; E.mash.hidden = false;
+        E.mash.replaceChildren(I.touch ? L('连点右下角的', 'Keep tapping') : L('连按', 'Keep pressing'), key('action', { ic: 'power' }), I.touch ? L('「挣脱」！', 'Wriggle free!') : L('甩开保安！', 'to wriggle free!'), (E.free = h('i')));
+      }
+      E.free.style.transform = `scaleX(${Math.min(1, grab.t / grab.dur)})`;
+    } else if (!E.mash.hidden) E.mash.hidden = true;
+    const show = !grab && t && !t.quiet && S.phase === 'play' && !(t.busy && !q && (P.speed > 1.2 && this._force < S.t)); // “手里占着”只在停下来或按了键时提示，路过不打扰
     if (S.phase === 'play' || S.phase === 'intro') this._labels(dt, t && !t.dim ? t : q ? this._offer(q, t) : null, H0);
     if (!show) { if (!el.hidden) el.hidden = true; this._tk = null; return; }
     const k = t.verb + '|' + (t.sub || '') + '|' + (t.tap || '') + '|' + t.val + (t.q || '') + t.mode + t.dim + I.touch + (t.busy ? H0?.kind : '') + '|' + (A?.verb || '') + '|' + (q?.verb || '');
@@ -214,8 +222,8 @@ export class Hud {
     const S = this.S, I = S.input, M = S.mods, lk = S.crack.lock, g = S.player.grab, A = S.interact.alt, drive = !!H?.drive;
     if ((this._lbT -= dt) <= 0) { this._lbT = 0.1; for (const n of ['action', 'throw', 'tool']) this.lb[n] = lk || g ? null : M.first('label', n) || null; }
     const put = (n, b) => { I.setLabel(n, b.n === undefined ? b.text : `${b.text}\n${b.n}`, b.ic); I.setMood(n, b.busy ? 'idle' : 'hot'); }, { action: a, throw: b, tool: c } = this.lb;
-    if (a) put('action', a);
-    else { I.setLabel('action', lk ? L('撬！', 'Pick!') : g ? L('狂点！', 'Mash!') : t ? t.touch : drive ? L('松手', 'Let go') : L('动作', 'Use'), lk ? 'pick' : g ? 'power' : t ? t.ic : 'gloves'); I.setMood('action', lk || g || (t && !(t.prog > 0)) ? 'hot' : t || drive ? '' : 'idle'); }
+    if (a && !g) put('action', a);
+    else { I.setLabel('action', lk ? L('撬！', 'Pick!') : g ? L('挣脱', 'wriggle free') : t ? t.touch : drive ? L('松手', 'Let go') : L('动作', 'Use'), lk ? 'pick' : g ? 'power' : t ? t.ic : 'gloves'); I.setMood('action', lk || g || (t && !(t.prog > 0)) ? 'hot' : t || drive ? '' : 'idle'); }
     I.setRing('action', g ? g.t / g.dur : t && t.prog > 0 ? t.prog : null);
     if (A) { I.setLabel('throw', A.touch || A.verb, A.ic || 'arm'); I.setMood('throw', 'hot'); } else if (b) put('throw', b); else if (!H || drive) I.setLabel('throw', null); else if (H.kind === 'sack') I.setLabel('throw', L('抛', 'Throw'), 'arm'); else I.setLabel('throw', L('放下', 'Drop'), 'down');
     if (c) put('tool', { text: L('闪光', 'Flash'), ic: 'flash', ...c }); /* 插件只报数量的，字和图标用自己的 */ else I.setLabel('tool', S.haz.flashes > 0 ? L('闪光', 'Flash') + '\n' + S.haz.flashes : null, 'flash');
@@ -317,7 +325,7 @@ export class Hud {
   white() { this.S.engine.pulse('flash', 0.96); }
   /** 掉了几秒：钟抖一下。飘字由场景的 noise / hurry 管 */
   lost() { this.kick(this.e.clock, 'loss'); this.S.engine.pulse('chroma', 0.45); }
-  onGrab(left) { this.hurt(); this.kick(this.e.hearts, 'star'); this.S.ui.banner(L('被抓住了！', 'Caught!'), this.S.input.touch ? L(`狂点按钮挣脱 · 还剩 ${left} 次`, `Mash the button to wriggle free · ${left} left`) : keyedText(L(`狂按 {action} 挣脱 · 还剩 ${left} 次`, `Mash {action} to wriggle free · ${left} left`)), 'bad', 1300); }
+  onGrab() { this.hurt(); this.kick(this.e.hearts, 'star'); }
   alert(kind, text) { this.S.ui.toast(text, 'bad', 2400); }
   toastGood(t) { this.S.ui.toast(t, 'good', 2000); }
   // ---------- 引导 ----------

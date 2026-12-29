@@ -12,10 +12,10 @@ import { PLAZA } from '../../../data/street.js';
 import { SPECIAL } from '../../../data/tune/special.js';
 import { FINALE } from '../../../data/tune/story.js';
 import { peekRooms } from '../../../game/deal.js';
-import { par } from '../../../game/eco.js';
+import { par, photoPay } from '../../../game/eco.js';
 import { advice, fix, kitName, signs } from '../../../game/kit.js';
 import { guess } from '../../../game/guess.js';
-import { ensure, flips } from '../../../game/night.js';
+import { detour, ensure, flips } from '../../../game/night.js';
 import { sites } from '../../../game/progress.js';
 import { createRun, previewHand } from '../../../game/run.js';
 import { hackHint, specialCard } from '../../../game/special.js';
@@ -37,10 +37,10 @@ const gold = (c) => c && c.kind !== 'bank';
 
 /** 预计收益那一格。数字全读 game/guess.js（照现在的装备、技能、店、带的道具估）；上回看到的数比现在小，就从旧数滚上来，旁边盖一个“+$1,500” */
 function takeCell(S, d, c, kit) {
+  if (c.kind === 'big') return { el: h('div.tc.main', h('span', L('报馆买断独家照', 'Exclusive photo rights')), h('div.tix-n', h('b.num', money(photoPay(placeOf(c.place).chapter)))), h('small.tix-g', L('交回零件就付，货款另算', 'Bring the part. Loot pays extra'))) };
   const G = guess(d, c, kit), k = G.mid ? [G.lo / G.mid, G.hi / G.mid] : [1, 1], memo = (S.takeSeen ||= {}), from = Math.min(G.mid, memo[c.id] ?? G.was), up = tidy(G.mid - from), rise = up >= G.mid * .03, num = h('b.num'), plus = h('em.tix-up.num', { hidden: true }, `+${money(up)}`), gear = tidy(G.gear); memo[c.id] = G.mid;
   const put = (v) => { const t = `${money(tidy(v * k[0]))} – ${money(tidy(v * k[1])).slice(1)}`; num.textContent = t; num.classList.toggle('long', t.length > 12); }; let t = 0; put(rise ? from : G.mid);
-  const big = c.kind === 'big'; // 大活的零件归老街，金额还是按平常能搬回多少货估的。
-  const el = h('div.tc.main', h('span', big ? L('按平常搬货估算', 'Usual haul estimate') : L('预计收益', 'Expected take')), h('div.tix-n', num, plus), big ? h('small.tix-g', L('金猫零件不卖，搬货才挣钱', 'Keep cat parts. Sell the loot')) : gear > 0 ? h('small.tix-g', L(`装备让你多拿约 ${money(gear)}`, `Your gear adds about ${money(gear)}`)) : null);
+  const el = h('div.tc.main', h('span', L('预计收益', 'Expected take')), h('div.tix-n', num, plus), gear > 0 ? h('small.tix-g', L(`装备让你多拿约 ${money(gear)}`, `Your gear adds about ${money(gear)}`)) : null);
   return { el, update: rise ? (dt) => { if (t > 1.5) return; const was = t; t += dt; put(from + (G.mid - from) * easeOutCubic(clamp((t - .45) / .9, 0, 1))); if (was < 1.3 && t >= 1.3) { plus.hidden = false; kick(plus, 'pop'); S.audio.play('stepdone', { vol: .6 }); } } : null };
 }
 
@@ -49,6 +49,8 @@ export function jobPage(U, o = {}) {
   /** 一格照片：{ place, cards:[第几张], open } */
   const list = [...six.map((b) => ({ p: b, at: cards.map((c, i) => (c.place === b.id ? i : -1)).filter((i) => i >= 0), open: b.chapter <= Math.min(d0.story.ch, 6) && (b.chapter === 1 || ready('place', b.id)) })), ...extra.map(({ c, i }) => ({ p: placeOf(c.place), at: [i], open: true, extra: true }))];
   while (list.length > 6 && !list[5].open && list[5] !== list.find((x) => !x.open)) list.splice(5, 1); // 特殊地点挤进来：一排只放得下六张，最远那张问号先收起来
+  const lead = detour(d0, cards), index = lead ? list.findIndex((x) => x.p.id === lead.place) : -1;
+  if (index > 0) list.unshift(...list.splice(index, 1));
   let sel = Math.max(0, list.findIndex((x) => (o.id ? x.p.id === o.id : x.at.includes(Math.min(S.pick || 0, cards.length - 1))))), sync = () => {}, tick = null; if (o.id && list[sel].at.length) S.pick = list[sel].at[0];
   const stamps = list.map((x, i) => {
     const wins = d0.places[x.p.id]?.wins || 0, c = cards[x.at[0]], g = x.at.some((k) => gold(cards[k])), near = !x.open && i === list.findIndex((y) => !y.open);
@@ -112,7 +114,7 @@ function idle(U, x, cards, detail, foot, back) {
 }
 /** 还没开张的那几家：条件一条一条列出来 */
 function locked(U, x, list, detail, foot) {
-  const { d } = U.state, b = x.p, at = list.indexOf(x), prev = list[at - 1]?.p, reach = prev && list[at - 1].open, ch = chapterOf(d), big = Object.values(BIGJOBS).find((j) => j.ch === b.chapter - 1), have = sites(d), pb = bar('.fat'), soon = b.chapter <= d.story.ch && !ready('place', b.id), mark = (ok, text, right) => h('li.req' + (ok ? '.ok' : ''), h('i.req-i', ok ? icon('check') : null), h('span', text), h('em.num', right));
+  const { d } = U.state, b = x.p, at = list.indexOf(x), prev = banks().find((q) => q.chapter === b.chapter - 1), reach = prev && list.find((q) => q.p === prev)?.open, ch = chapterOf(d), big = Object.values(BIGJOBS).find((j) => j.ch === b.chapter - 1), have = sites(d), pb = bar('.fat'), soon = b.chapter <= d.story.ch && !ready('place', b.id), mark = (ok, text, right) => h('li.req' + (ok ? '.ok' : ''), h('i.req-i', ok ? icon('check') : null), h('span', text), h('em.num', right));
   const reqs = soon ? [h('li.req', h('i.req-i'), h('span', L('图纸还没到手，过阵子开', 'No blueprints yet. It opens later')))] : reach ? [mark(ch.streetLeft <= 0, L('把老街修起来', 'Fix up the street'), [h('b', String(Math.min(have, ch.need))), ` / ${ch.need}`]), mark(ch.beatsLeft <= 0, L(`在「${prev.name}」把门道摸熟`, `Learn the ropes at ${prev.name}`), ch.beatsLeft > 0 ? L(`还差 ${ch.beatsLeft} 单`, `${plural(ch.beatsLeft, 'job')} left`) : L('办妥', 'Done')), mark(false, L(`做成大活「${big ? say(big.name) : ''}」`, `Pull off the big job: ${big ? say(big.name) : ''}`), L('未完成', 'To do'))] : [mark(false, L(`先攻下「${prev?.name || ''}」`, `Crack ${prev?.name || ''} first`), L('未完成', 'To do'))]; pb.set(reach && ch.need ? have / ch.need : 0);
   fill(detail, h('div.file.locked', { 'data-no': L(`案卷 ${NO[b.rank]}`, `File ${NO[b.rank]}`) }, h('div.photo', url(b.id, true, 1120, 240), h('i.beam'), h('i.beam.two'), h('div.photo-t', title(reach ? b.name : '？？？'), h('p', reach ? b.sub : L('线人还没松口', 'No word on this one yet'))), h('div.photo-lock', icon('lock')), stampMark(reach ? L('尚未立案', 'NOT YET') : L('绝密', 'SECRET'))),
     h('div.tix', h('div.tc.main', h('span', L('一单大约', 'About')), reach ? h('b.num', money(tidy(par(b, 1, b.chapter)))) : black(4)), cell(L('安保到达', 'Guards in'), reach ? secs(b.time) : black(3)), cell(L('通缉', 'Wanted'), reach ? stars(b.stars) : black(5)), cell(L('撤离', 'Getaway'), reach ? h('b', b.route.name) : black(4)))),

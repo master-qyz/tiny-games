@@ -46,3 +46,15 @@ test('撒钱的大字：蹦到最大（1.3 倍）也整句留在竖屏里；宽�
   assert.equal(shout('TOTAL CHAOS!!!', 1.6, 390)[0], 1.6); assert.equal(shout('整条街都疯了！！！', 1.8, 750)[0], 1.8);
 });
 test('头几单的折扣：第 2~4 单比平常轻，第 7 单以后比平常重，中间不倒着走', () => { for (const k of ['road', 'cop']) { const l = ESCAPE.fresh[k]; assert.equal(l[0], 1); for (let i = 1; i <= 3; i++) assert.ok(l[i] < 1); assert.ok(l.at(-1) > 1 && l[6] >= 1); for (let i = 2; i < l.length; i++) assert.ok(l[i] >= l[i - 1]); } });
+
+test('同帧优先报方向，横穿同向合报，方向变了不合并，急事再多人也读得完', () => {
+  const g = world(), S = g.say; S.sign('不打方向', 'up', 2, 2); for (let i = 0; i < 3; i++) S.sign('路口横穿', 'left', 2, 2 + i / 2);
+  S.sign('路口横穿', 'right', 2, 4); run(g, 5);
+  assert.deepEqual(S.log.map((x) => [x[2], x[3]]), [['连着3个路口', 'left'], ['路口横穿', 'right']]);
+  let i = 0; run(g, 150, () => { if (++i % 30 === 0) S.sign('险情' + i, i % 60 ? 'left' : 'right'); });
+  assert.ok(S.log.length > 20);
+  for (let k = 1; k < S.log.length; k++) { assert.ok(S.log[k][0] - S.log[k - 1][0] >= 2 - 1e-6); if (k >= 12) assert.ok(S.log[k][0] - S.log[k - 12][0] >= 60 - 1e-6); }
+});
+test('警车看原来的时钟，不等字牌读完才出场', () => {
+  const g = world(); g.say.sign('路口', 'left'); run(g, 1.1); assert.equal(g.say.clear, true); g.say.sign('后车', 'right'); assert.equal(g.say.log.length, 1); run(g, 1.1); assert.equal(g.say.log.length, 2);
+});

@@ -357,7 +357,7 @@ export class EscapeScene {
     if (this.over === 'lose') return; // 车毁后残骸滑过机关不算特技
     const cash = Math.round(this.nearPay * k); this.run.nearCash += cash; if (cash) { this.run.stunts++; this.run.stuntCash += cash; }
     this.van.nitro = Math.min(this.van.nitroMax, this.van.nitro + 0.05 * k + 0.04);
-    this.floatVan(cash ? `${text} +${money(cash)}` : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
+    if (cash || !this.say.screen.busy) this.floatVan(cash ? `${text} +${money(cash)}` : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
   }
   /** 眼前这辆警车报废（报废的每一辆都在 police.kill 里叫过插件的 wreck） */
   onWreck(p, why, parked) {

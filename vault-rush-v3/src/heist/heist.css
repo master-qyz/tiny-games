@@ -215,3 +215,8 @@
   .hh-total { font-size: 44px; } .hh-greed { margin-left: 0; left: auto; right: calc(76px + var(--sr)); top: calc(72px + var(--st)); width: 55px; height: 55px; } .hh-greed b { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) { .hh *, .hh *::before, .hh *::after { animation: none !important; } .hh-vig[data-m=alarm]::before, .hh-vig[data-m=alarm]::after { opacity: .5; } }
+
+/* 被抓时只看这一块，动作键和触屏按钮用同一个图，底边亮满就脱身 */
+.hh-mash { position: absolute; z-index: 5; top: 34%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; padding: 8px 16px 12px; border: 2px solid #fff2c7; border-radius: 13px; color: #fff9e6; background: #b52e19; font: 900 clamp(17px, 4vw, 23px)/1.2 var(--body); box-shadow: var(--sh-hud); }
+.hh-mash[hidden] { display: none; } .hh-mash .kc { --kh: 34px; } .hh-mash > i { position: absolute; bottom: 0; left: 0; width: 100%; height: 5px; background: #ffde58; transform-origin: left; }
+.hh:has(.hh-mash:not([hidden])) :is(.hh-tut, .hh-radio, .hh-card) { visibility: hidden; }

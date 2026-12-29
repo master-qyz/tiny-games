@@ -61,3 +61,11 @@ test('挪摆设：不花钱，号越界回到第一个，正在盖的也能挪�
   d.street.plaza.piano = { at: 0, on: 1 }; assert.ok(!move(d, 'piano', 0)); assert.ok(!move(d, 'tree', 0));
 });
 test('只看不改：offers、homecoming、tier 不动存档', () => { const d = save(); buy(d, 'shop:tea'); go(d, 'win'); const was = clone(d); offers(d); homecoming(d, d.street.snap); tier(d); assert.deepEqual(clone(d), was); });
+
+test('开店、老物件和头版撞在一起，下单再看这期，期间存档也不漏登', () => {
+  const d = save(); d.street.show = [{ k: 'shop', id: 'tea', from: 0, to: 1 }, { k: 'relic', id: 'pot' }];
+  const a = homecoming(d, { no: 5, place: 'corner', ok: true, relic: 'pot' });
+  assert.equal(a.news, null); assert.ok(a.issue); visit(d, true, a); play(d, a);
+  const x = clone(d), b = homecoming(x, { no: 6, place: 'corner', ok: true }); assert.equal(b.news.no, 5);
+  visit(x, true, b); assert.deepEqual(x.street.news.map((z) => z.no), [5, 6]); assert.equal(homecoming(x, { no: 7, place: 'corner', ok: true }).news.no, 7);
+});
