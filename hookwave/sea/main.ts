@@ -9,8 +9,6 @@ import type { SeaInput, SeaState, World } from './api';
 import { SeaBot } from './bot';
 import { SeaCam } from './cam';
 import { Fx } from './fx';
-import { Haul } from './haul';
-import { HaulHud } from './haul-hud';
 import { Hud } from './hud';
 import { Input } from './input';
 import type { Look } from './look';
@@ -22,36 +20,35 @@ import { Sea } from './sim';
 import { SeaSound } from './sound';
 import { SeaView } from './view';
 import './hud.css';
-declare const __V__: string; /** 单独打包的「搏鱼手感试玩」：换一套规则和界面，别的都一样 */ declare const __TRIAL__: boolean;
-const TRIAL = typeof __TRIAL__ !== 'undefined' && __TRIAL__;
+declare const __V__: string;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, Q = new URLSearchParams(location.search), tick = () => new Promise<void>((r) => setTimeout(r));
 /** 显卡断过之后重开一页：断得太勤就降画质，再断就不自己刷了 */
 const Lost = {
-  key: TRIAL ? 'haul.lost' : 'sea.lost',
+  key: 'sea.lost',
   read(): { n: number; at: number } { const f = (t: string | null) => { try { const o = JSON.parse(t ?? '') as { n?: number; at?: number } | null; return o && typeof o.n === 'number' && typeof o.at === 'number' ? (o as { n: number; at: number }) : null; } catch { return null; } }; let t: string | null = null; try { t = sessionStorage.getItem(this.key); } catch { /* 读不了就看 window.name */ } return f(t) ?? f(window.name.startsWith(this.key) ? window.name.slice(this.key.length) : '') ?? { n: 0, at: 0 }; },
   write(v: object) { const t = JSON.stringify(v); try { sessionStorage.setItem(this.key, t); } catch { window.name = this.key + t; } },
 };
 interface Saved { steady?: boolean; mute?: boolean; look?: Look; tally?: SeaState['tally']; baits?: number; /** 音乐、音效各开多大 0..1 */ music?: number; fx?: number }
 /** 设置与收获记在本机：下回再来，救过的小船还停在内湾，水道还是通的 */
-const Save = { key: TRIAL ? 'haul.save' : 'sea.save', read(): Saved { try { return (JSON.parse(localStorage.getItem(this.key) ?? '{}') as Saved | null) ?? {}; } catch { return {}; } }, write(v: Saved) { try { localStorage.setItem(this.key, JSON.stringify({ ...this.read(), ...v })); } catch { /* 存不了就只管这一回 */ } } };
+const Save = { key: 'sea.save', read(): Saved { try { return (JSON.parse(localStorage.getItem(this.key) ?? '{}') as Saved | null) ?? {}; } catch { return {}; } }, write(v: Saved) { try { localStorage.setItem(this.key, JSON.stringify({ ...this.read(), ...v })); } catch { /* 存不了就只管这一回 */ } } };
 /** 海上的路人至少离船这么远：他们会挡住要看的东西 */
 const KEEP: Record<string, number> = { kite: 90, party: 80, sail: 70, dolphin: 30 }, IN = at(BAY.u, BAY.v);
 
 class Play {
-  st!: Stage; sea!: Sea; view!: SeaView; set!: SeaSet; fx!: Fx; cam = new SeaCam(); hud!: Hud | HaulHud; input!: Input; sound = new SeaSound(); pace!: Pace; bot: SeaBot | null = null; live = false; /** 由脚本推帧 */ manual = Q.has('manual'); rdt = 0; world!: World; ready = false; inp: SeaInput = { x: 0, y: 0, reel: false };
+  st!: Stage; sea!: Sea; view!: SeaView; set!: SeaSet; fx!: Fx; cam = new SeaCam(); hud!: Hud; input!: Input; sound = new SeaSound(); pace!: Pace; bot: SeaBot | null = null; live = false; /** 由脚本推帧 */ manual = Q.has('manual'); rdt = 0; world!: World; ready = false; inp: SeaInput = { x: 0, y: 0, reel: false };
   private last = 0; private lost = false; private asp = 0; private away = 0; private saveT = 0;
   /** 返回假：载入途中显卡就断了，已经在重开，别再往下走 */
   async start(set: (k: number) => void): Promise<boolean> {
     const canvas = $<HTMLCanvasElement>('gl'); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.drop(); });
     const touch = matchMedia('(pointer: coarse)').matches, past = Lost.read(), mine = Save.read(), ask = (Q.get('q') ?? (past.n > 1 && Date.now() - past.at < 3e5 ? 'low' : mine.look)) as Look | undefined, look: Look = ask && ['low', 'mid', 'high'].includes(ask) ? ask : 'auto'; await tick(); const st = (this.st = new Stage(canvas, look === 'auto' ? auto(touch) : look)); this.pace = new Pace(st.engine); this.pace.look = look; this.pace.onTier = () => { st.warm(); if (!this.ready) return; this.show = true; for (let i = 0; i < 2; i++) { st.engine.render(1e-3); this.encore(); } }; /* 走台那一帧什么都露着，紧跟着再画一帧正常的盖掉，屏上看不见 */ this.pace.quiet = () => this.idle(); this.pace.spray = (k) => { st.fx.kit.mulN = k; }; set(0.1); await tick(); if (this.lost) return false;
-    this.input = new Input($('game')); this.hud = TRIAL ? new HaulHud($('game'), this.input) : new Hud($('game'), this.input);
+    this.input = new Input($('game')); this.hud = new Hud($('game'), this.input);
     let sw = 0, sh = 0, sr = 0; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = devicePixelRatio || 1; if (w < 2 || h < 2 || (w === sw && h === sh && r === sr)) return; sw = w; sh = h; sr = r; st.engine.resize(w, h); if (this.asp && Math.abs(Math.log(w / h / this.asp)) > 0.3) { this.cam.snap(); st.engine.cut(); } this.asp = w / h; };
     size(); addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250)); new ResizeObserver(size).observe(canvas);
     { const g = st.engine.q, l = g.level; g.level = 'low'; try { await st.load('sunny', { ch2: 1, ch3: 1 }, 7, { day: 1, time: Number(Q.get('t') ?? 10) }, (k) => set(0.1 + 0.75 * k)); } finally { g.level = l; } } /* 岛和港口离得远，按低档建：省几十兆贴图、一半三角 */ st.setShip(SHIPS.skiff!, { rod: SEA_ROD, reel: 'wood', line: 'silk' }, {}); st.fighting = true; if (this.lost) return false;
     this.world = { depth: (x, z) => -st.land.heightAt(x, z) }; this.fresh0(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1), Q.has('new') ? {} : mine); this.fx = new Fx(st); this.set = new SeaSet(st, this.fx); this.view = new SeaView(st, this.fx); this.view.fishes.mate = this.set.skiff.grip; this.hud.rod = this.view.hull.rope.marks; this.view.warm(); st.warm(); this.stage(); set(0.95); await tick(); if (this.lost) return false;
     this.cam.steady = mine.steady ?? matchMedia('(prefers-reduced-motion: reduce)').matches; this.sound.mute(!!mine.mute); const music = mine.music ?? 1, fx = mine.fx ?? 1; this.sound.volume(music, fx); const set0 = { steady: this.cam.steady, mute: !!mine.mute, version: __V__, look, music, fx }; this.hud.settings(set0); Object.assign(this.hud, { onLook: (v: Look) => this.setLook(v), stat: () => this.look(), onVolume: (m: number, x: number) => { this.sound.volume(m, x); Save.write({ music: m, fx: x }); } }); /* 画质那一行：选了哪档、现在跑成什么样 */
-    this.hud.onSteady = (v) => { this.cam.steady = v; Save.write({ steady: v }); }; this.hud.onMute = (v) => { this.sound.mute(v); Save.write({ mute: v }); }; this.hud.onReset = () => this.reset(); this.hud.onStart = () => { this.live = true; this.more(); }; if (this.hud instanceof HaulHud) this.hud.onAgain = () => { this.live = true; this.more(); }; this.input.onAny = () => { this.sound.unlock(); if (this.ready) this.hud.begin(); };
+    this.hud.onSteady = (v) => { this.cam.steady = v; Save.write({ steady: v }); }; this.hud.onMute = (v) => { this.sound.mute(v); Save.write({ mute: v }); }; this.hud.onReset = () => this.reset(); this.hud.onStart = () => { this.live = true; }; this.input.onAny = () => { this.sound.unlock(); if (this.ready) this.hud.begin(); };
     st.engine.addPre(-1000, (f) => this.frame(f)); st.sky.settle(); for (let i = 0; i < 3; i++) { this.step(1 / 30); await tick(); if (this.lost) return false; } this.ready = true;
     const back = () => { this.last = performance.now(); this.pace.rest(2); void this.fresh(); }; void this.fresh(); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.away = Date.now(); this.keep(); } else back(); }); addEventListener('pageshow', back); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); return true;
   }
@@ -68,10 +65,10 @@ class Play {
   /** 平板切回标签页时常常原样恢复旧页面，新版上线了他也看不见。停在开始页、或离开了一分钟以上刚回来时问一声版本号，变了就重开 */
   private async fresh() {
     const at = performance.now(), long = Date.now() - this.away > 6e4; if (this.manual) return;
-    try { const r = await fetch('./v.txt', { cache: 'no-store', signal: AbortSignal.timeout(4000) }), v = r.ok ? (await r.text()).trim() : ''; if (!/^\d{4}-\d{4}/.test(v) || v === __V__ || sessionStorage.getItem(TRIAL ? 'haul.v' : 'sea.v') === v || (this.live && !(this.away && long && performance.now() - at < 4000 && this.idle()))) return; sessionStorage.setItem(TRIAL ? 'haul.v' : 'sea.v', v); this.keep(); location.reload(); } catch { /* 问不到就算了 */ }
+    try { const r = await fetch('./v.txt', { cache: 'no-store', signal: AbortSignal.timeout(4000) }), v = r.ok ? (await r.text()).trim() : ''; if (!/^\d{4}-\d{4}/.test(v) || v === __V__ || sessionStorage.getItem('sea.v') === v || (this.live && !(this.away && long && performance.now() - at < 4000 && this.idle()))) return; sessionStorage.setItem('sea.v', v); this.keep(); location.reload(); } catch { /* 问不到就算了 */ }
   }
   private kept = '';
-  private keep() { if (this.ready && !this.manual && !TRIAL) this.write({ tally: this.sea.s.tally, baits: this.sea.s.baits + (this.sea.s.rope.tail === 'bait' ? 1 : 0) }); }
+  private keep() { if (this.ready && !this.manual) this.write({ tally: this.sea.s.tally, baits: this.sea.s.baits + (this.sea.s.rope.tail === 'bait' ? 1 : 0) }); }
   /** 没变就不写：存档是同步写盘，写着写着会顿 */
   private write(v: Saved) { const t = JSON.stringify(v); if (t === this.kept) return; this.kept = t; Save.write(v); }
   get down() { return this.lost; }
@@ -80,8 +77,7 @@ class Play {
     if (this.lost) return; this.lost = true; this.keep(); const o = Lost.read(), n = Date.now() - o.at < 3e5 ? o.n + 1 : 1, over = n > 3; Lost.write({ n, at: Date.now() }); const say = over ? '画面老是断，关掉别的页面，再点一下重来' : '画面断了一下，马上回来'; let d = document.getElementById('boot'); if (d && !this.ready) { d.classList.add('bad'); d.querySelector('span')!.textContent = say; } else { d?.remove(); d = document.createElement('div'); d.id = 'boot'; d.innerHTML = `<span>${say}</span>`; $('game').append(d); } if (over) d.addEventListener('pointerdown', () => location.reload()); else setTimeout(() => location.reload(), 700);
   }
   /** 试玩：再来一条 */
-  private more() { const g = this.sea as unknown; if (g instanceof Haul) { g.again(); this.hud.reset(); } }
-  private fresh0(seed: number, m: Saved) { if (TRIAL) { this.sea = new Haul(this.world, seed) as unknown as Sea; return; } this.sea = new Sea(this.world, seed, m.tally ? { tally: m.tally } : {}); if (m.tally) this.sea.s.baits = clamp(Math.floor(m.baits ?? 4), 3, 20); }
+  private fresh0(seed: number, m: Saved) { this.sea = new Sea(this.world, seed, m.tally ? { tally: m.tally } : {}); if (m.tally) this.sea.s.baits = clamp(Math.floor(m.baits ?? 4), 3, 20); }
   /** 从头来过：收获清掉，小船又卡在水道里 */
   reset(seed = (Date.now() % 1e6) + 1) { if (!this.manual) Save.write({ tally: undefined, baits: undefined }); this.fresh0(seed, {}); this.cam.snap(); if (this.ready) this.st.engine.cut(); this.view.reset(); this.set.reset(); this.hud.reset(); this.sound.reset(); }
   private loop = (ms: number) => { requestAnimationFrame(this.loop); const d = ms - this.last; this.last = ms; if (this.manual || this.lost || document.hidden) return; const dt = this.pace.beat(d); if (!dt) return; const t = performance.now(); this.step(clamp(dt, 0.001, 0.1)); this.pace.done(performance.now() - t); };

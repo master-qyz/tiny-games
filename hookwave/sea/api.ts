@@ -35,9 +35,9 @@ export interface RopeState {
   /** 0..1 绷得太狠太久，到 1 就断 */ fray: number;
   /** 从船到尾巴依次绕过的柱子 */ wraps: Wrap[];
 }
-/** 拉扯：此刻该收还是该松。give 它正使劲，松手让线放出去，硬按着线会断；take 它没劲、刚冲过头站不稳、或者正朝你来而线松了，按住往回收；none 都无所谓（它正朝你冲、在天上翻、绳上没鱼）。
- * k 0..1 这个状态有多强；strain 0..1 硬拽着快断的程度（就是 rope.fray）；gain 每秒净收回几米（负数是在往外放） */
-export interface TugState { mode: 'none' | 'give' | 'take'; k: number; strain: number; gain: number }
+/** 线此刻的松紧，全从真实拉力和真实余线来：heat 拉力到了几成（0.85 以上就是太紧）；red 真的太紧了；strain 0..1 太紧撑了多久，到 1 就断（就是 rope.fray）；
+ * slack 多出来几米线；lax 真的太松了；shake 0..1 太松撑了多久，到 1 它最后甩一下头就脱钩（就是 f.loose）；gain 每秒净收回几米（负数是在往外放）；lift 0..1 躲在船底下的那条被往上拽，拽上来几成 */
+export interface TugState { lift: number; heat: number; red: boolean; strain: number; slack: number; lax: boolean; shake: number; gain: number }
 
 /** 饵：一条活沙丁，真的拖在绳子尾巴上 */
 export interface BaitState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 在水面上方飞着 */ air: boolean; /** 冒着白沫滑水 0..1 */ skim: number; /** 横着甩出去的劲头 0..1，鲨鱼认这个 */ swing: number }
@@ -60,7 +60,7 @@ export interface FishState {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; /** 可以累加好几圈 */ roll: number;
   mood: Mood; deed: Deed; /** 本状态已过、总长（没有定数的为 0） */ t: number; dur: number;
   /** 0..1 被横着拽得有多歪，到 1 就翻。画面让它侧过身来：玩家看得见「这么拽有用」 */ tilt: number;
-  /** 0..1 累 */ tired: number; /** 钩着时一阵一阵的：true 正使劲猛冲，false 没劲了、在喘 */ surge: boolean; /** 0..1 正憋着劲，马上要冲：喘的最后半秒从 0 涨到 1，画面让它弓身、摆尾、水花骤起 */ brew: number; /** 0..1 鲯鳅嘴里的钩子松了几成：每落回水里一次就松一点，到 1 甩钩跑掉 */ loose: number; /** 连着来的还剩几下：打水漂的蹦（skip）、回马枪回头再冲（double） */ hops: number;
+  /** 0..1 体力用掉几成，到 1 就翻肚皮 */ tired: number; /** 钩着时一阵一阵的：true 正使劲猛冲，false 没劲了、在喘 */ surge: boolean; /** 0..1 正憋着劲，马上要冲：喘的最后半秒从 0 涨到 1，画面让它弓身、摆尾、水花骤起 */ brew: number; /** 0..1 嘴里的钩子松了几成：线太松、落回水里时线没跟上，就越来越松，到 1 甩钩跑掉；收紧了又挂牢 */ loose: number; /** 连着来的还剩几下：打水漂的蹦（skip）、回马枪回头再冲（double） */ hops: number;
   /** 离饵多近算进嘴、跟着饵时的兴头 0..1，画面用来张嘴、立鳍 */ appetite: number;
   /** 在天上：预计落点与还要多久 */ landX: number; landZ: number; landT: number;
   /** 0..1 现身程度（淡入淡出） */ show: number;
@@ -89,8 +89,8 @@ export type SeaEvent =
   | { k: 'bite'; id: number; kind: Kind; x: number; z: number } | { k: 'steal'; id: number; kind: Kind; from: Kind; x: number; z: number } /** 大鱼一口吞了钩上的小鱼 */
   | { k: 'turn'; id: number } /** 鲨鱼掉头瞪着你 */ | { k: 'charge'; id: number } | { k: 'pass'; id: number; near: number } /** 从船边擦过去，差多少米 */ | { k: 'ram'; x: number; z: number; v: number } /** 撞上船了 */
   | { k: 'feint'; id: number } /** 冲到一半一拐，刚才是假的 */ | { k: 'sink'; id: number } /** 往船底下潜 */ | { k: 'rise'; id: number; x: number; z: number } /** 认准这儿往上顶，约 0.8 秒后破水 */ | { k: 'burst'; id: number } /** 贴着船时猛地往外窜，收着线也拉不住 */
-  | { k: 'surge'; id: number } /** 它开始猛冲：该松手了 */ | { k: 'spent'; id: number } /** 它没劲了：该收了 */ | { k: 'spare' } /** 头一条鲨鱼头一回拉过头：线轮打滑、吐出几米线，这次不断 */
-  | { k: 'loosen'; id: number; v: number } /** 鲯鳅落回水里，钩子又松了些，v 为松了几成 */ | { k: 'frenzy'; x: number; z: number } /** 一把捞得太多，血腥味把附近的大鱼全招来了 */ | { k: 'bigwave' } /** 大浪从画面下边推过来了 */
+  | { k: 'surge'; id: number } /** 喘完了，又使上劲 */ | { k: 'spent'; id: number } /** 一口劲用完，喘上了 */ | { k: 'red' } /** 线太紧了 */ | { k: 'lax' } /** 线太松了 */ | { k: 'shake'; id: number } /** 最后甩一下头，再不收紧就脱钩 */ | { k: 'hoist'; id: number } /** 一竿子把它挑出水面 */
+  | { k: 'loosen'; id: number; v: number } /** 落回水里时线没跟上，钩子又松了些，v 为松了几成 */ | { k: 'frenzy'; x: number; z: number } /** 一把捞得太多，血腥味把附近的大鱼全招来了 */ | { k: 'bigwave' } /** 大浪从画面下边推过来了 */
   | { k: 'leap'; id: number; kind: Kind; x: number; z: number; size: number } | { k: 'flip'; id: number; kind: Kind; x: number; z: number; how: Trick; size: number } /** 被拽翻了 */ | { k: 'belly'; id: number; kind: Kind; x: number; z: number; size: number } /** 翻着肚皮砸在水面上 */ | { k: 'recover'; id: number; kind: Kind }
   | { k: 'catch'; id: number; kind: Kind; temper: Temper; big: boolean; len: number; air: boolean; best: boolean; x: number; z: number } | { k: 'scoop'; n: number; total: number; x: number; z: number } /** 蹦进船里的沙丁，total 是这一把一共 */ | { k: 'haul'; n: number } /** 这一把捞完了 */
   | { k: 'snap' } /** 绳断了 */ | { k: 'spit'; kind: Kind } /** 鱼吐钩跑了 */ | { k: 'wrap'; x: number; z: number } | { k: 'unwrap' } | { k: 'taut'; v: number } /** 绳子猛地绷直，v 0..1 */

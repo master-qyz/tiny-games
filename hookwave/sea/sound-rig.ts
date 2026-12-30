@@ -13,7 +13,7 @@ export interface Ear {
   /** 它在船底下：勒得多紧，0 不在底下 */ deep: number; /** 正憋着劲，马上又要冲：半秒里从 0 涨到 1 */ brew: number; /** 危险有多近 0..1：弦乐长音跟着它 */ dread: number;
   /** 抢食的水面多闹、哪边 */ boil: number; boilPan: number; /** 大浪：多响、哪边、还差几米到（负的是过去了） */ big: number; bigPan: number; bigGo: number;
   /** 天上那条 */ fly: FishState | null; flyPan: number; /** 浪：多近、哪边 */ surf: number; surfPan: number; tailPan: number;
-  /** 拉扯：give 它使劲，take 它没劲；强弱、多快断、按没按着；pay 线往外跑多快（米每秒） */ mode: 'none' | 'give' | 'take'; k: number; strain: number; hold: boolean; pay: number;
+  /** 线上：give 它使劲，take 它没劲；拉力到几成、多快断、按没按着；pay 线往外跑多快（米每秒） */ mode: 'none' | 'give' | 'take'; k: number; strain: number; hold: boolean; pay: number;
 }
 export const EAR = (): Ear => ({ fry: 0, fryPan: 0, fear: 0, near: 0, nearPan: 0, rush: 0, who: 'plain', deep: 0, brew: 0, dread: 0, boil: 0, boilPan: 0, big: 0, bigPan: 0, bigGo: 99, fly: null, flyPan: 0, surf: 0, surfPan: 0, tailPan: 0, mode: 'none', k: 0, strain: 0, hold: false, pay: 0 });
 /** 水墙各有各的样子：多亮、忽大忽小多深、多慢。愣头青平着推过来，回马枪又尖又急，滑头飘忽不定，潜水艇又低又沉 */
@@ -61,9 +61,9 @@ export class Rig {
     const f = e.fly, y = f ? Math.max(0, f.y) : 0, big = f?.mood === 'flip', base = 560 * Math.pow(clamp((f?.draw ?? 3) / 3.3, 0.3, 4), -0.45), hz = base * Math.pow(2, (big ? 2.1 : 1.5) * clamp(y / 4.6, 0, 1.2)) * (0.86 + 0.14 * s.slow), blow = smooth(0.3, 1.2, y) * (big ? 1 : 0.35); P.hf!.to(hz, 0.035, now); P.of!.to(hz, 0.035, now); P.hg!.to(blow * 0.95, 0.05, now); P.og!.to(blow * 0.055, 0.05, now); P.hp!.to(e.flyPan * 0.8, 0.08, now);
     if (big && y > 0.8 && (this.dripT -= dt * s.slow) <= 0) { this.dripT = 0.07 + 0.14 * r.uni(); this.bit('drip', 0.12 + 0.24 * r.uni() * r.uni(), 0.8 + 1.1 * r.uni(), 0.8 * r.bi(), 0.5); }
     // 绳子。它使劲你还按着：吱响从主音一路拧到高八度，越拧越亮，底下线轮打着滑；松开手就只剩一道顺顺的唰
-    const held = s.rope.tail === 'fish' || s.rope.tail === 'skiff', fight = e.mode === 'give' && e.hold, hot = held ? e.strain : 0, sing = Math.max(fight ? 0.22 + 0.2 * e.k : 0, smooth(0.08, 0.7, hot)); P.sr!.to(Math.pow(2, (M.key.tonic - 57 + 12 * smooth(0, 1, hot)) / 12), 0.07, now); P.sl!.to(1100 + 2600 * hot, 0.08, now); P.sg!.to((0.14 + 0.38 * hot) * sing, fight ? 0.09 : 0.06, now); P.sp!.to(e.tailPan * 0.4, 0.1, now);
-    P.xg!.to(fight ? 0.12 + 0.1 * e.k + 0.12 * hot : 0, fight ? 0.05 : 0.04, now); P.xr!.to(0.85 + 0.55 * hot, 0.08, now);
-    const run = !held ? 0 : !e.hold ? smooth(0.8, 9, e.pay) : e.mode === 'none' ? smooth(0.6, 4.5, e.pay) : 0; /* 按着也咬不住：线轮尖叫 */ P.yg!.to(run > 0 ? 0.08 + 0.34 * run : 0, run > 0 ? 0.07 : 0.12, now); P.yr!.to(0.72 + 0.5 * run, 0.1, now);
+    const held = s.rope.tail === 'fish' || s.rope.tail === 'skiff', fight = e.mode === 'give' && e.hold, hot = held ? e.strain : 0, sing = Math.max(fight ? 0.42 * smooth(0.45, 0.95, e.k) : 0, smooth(0.08, 0.7, hot)); P.sr!.to(Math.pow(2, (M.key.tonic - 57 + 12 * smooth(0, 1, hot)) / 12), 0.07, now); P.sl!.to(1100 + 2600 * hot, 0.08, now); P.sg!.to((0.14 + 0.38 * hot) * sing, fight ? 0.09 : 0.06, now); P.sp!.to(e.tailPan * 0.4, 0.1, now);
+    P.xg!.to(fight ? 0.24 * smooth(0.4, 0.95, e.k) + 0.12 * hot : 0, fight ? 0.05 : 0.04, now); P.xr!.to(0.85 + 0.55 * hot, 0.08, now);
+    const run = !held ? 0 : !e.hold ? smooth(0.8, 9, e.pay) : 0.8 * smooth(0.8, 5, e.pay); /* 按着也咬不住：线轮尖叫 */ P.yg!.to(run > 0 ? 0.08 + 0.34 * run : 0, run > 0 ? 0.07 : 0.12, now); P.yr!.to(0.72 + 0.5 * run, 0.1, now);
     // 小船卡着时木头吱嘎，拽得越狠越密
     const T = s.rope.tail === 'skiff' ? s.rope.tension : 0; if (T > 0.6 && (this.creakT -= dt) <= 0) { this.creakT = lerp(1.3, 0.55, smooth(0.6, 1.2, T)) * (0.75 + 0.5 * r.uni()); const k = g.bank.one('creakA'); if (k) g.start(k, { v: 0.12 + 0.2 * clamp(T - 0.4), rate: 1 + 0.5 * clamp(T - 0.4) + 0.1 * r.bi(), pan: e.tailPan * 0.5, pr: 3, tag: 'bit', dur: 0.5, rel: 0.1 }); }
     P.pg!.to(0.55 * e.fry, 0.12, now); P.pr!.to((0.86 + 0.42 * e.fear) * thick, 0.1, now); P.pp!.to(e.fryPan * 0.8, 0.12, now);

@@ -8,21 +8,21 @@ import { BAY, EDGE, O, uv } from './map';
 interface Word { t: string; /** 一辈子说几回 */ n: number; /** 1 闲话，2 正用得上，3 眼下就要用、能打断别的，4 一眨眼就过去，立刻说 */ p: 1 | 2 | 3 | 4; /** 搁浅小船上的人说的 */ skiff?: boolean }
 const W = {
   // 开船与活饵
-  go: { t: '', n: 99, p: 2 }, bait: { t: '后头拖着条活沙丁', n: 1, p: 2 }, reel: { t: '收线那一下，饵会蹦', n: 2, p: 1 }, mark: { t: '圆标那头有东西，去瞧瞧', n: 2, p: 1 }, nobait: { t: '没饵了，先捞点沙丁', n: 2, p: 2 },
+  go: { t: '', n: 99, p: 2 }, bait: { t: '船停下来等，鱼自己会来', n: 2, p: 2 }, bait2: { t: '有的爱静静泡着的饵\n有的爱追着跑的', n: 1, p: 2 }, circle: { t: '嘘，它绕着饵转呢', n: 2, p: 2 }, reel: { t: '收线那一下，饵会蹦', n: 2, p: 1 }, mark: { t: '圆标那头有东西，去瞧瞧', n: 2, p: 1 }, nobait: { t: '活饵用光了，先挂假的\n捞点沙丁，来得更快', n: 2, p: 2 },
   // 沙丁
   shoal: { t: '沙丁怕船，会挤到一块儿', n: 1, p: 2 }, rush: { t: '冲太急，全散了\n绕着它们转转看', n: 2, p: 2 }, ball: { t: '挤成一团，没处躲了', n: 2, p: 2 }, herd: { t: '慢慢兜圈，挤紧了再冲', n: 2, p: 2 }, rain: { t: '哈哈，下鱼雨了！', n: 1, p: 1 }, frenzy: { t: '血腥味把大家伙全招来了！', n: 2, p: 3 },
   // 鲯鳅
-  mahi: { t: '鲯鳅爱扑跳出水面的东西', n: 2, p: 2 }, mahi2: { t: '点一下收线，饵会蹦\n鲯鳅就认这个', n: 3, p: 3 }, leap: { t: '它落哪儿，船就去哪儿', n: 2, p: 3 }, leap2: { t: '水上那个圈，就是它落的地方', n: 3, p: 3 }, skip: { t: '它贴着水连蹦三下', n: 2, p: 3 }, skip2: { t: '等它三下蹦完，按住收', n: 3, p: 3 }, hook: { t: '钩子要松了，这下得接住！', n: 3, p: 3 }, midair: { t: '趁它在天上接住，就跑不掉', n: 2, p: 2 },
+  mahi: { t: '鲯鳅爱扑跳出水面的东西', n: 2, p: 2 }, mahi2: { t: '点一下收线，饵会蹦\n鲯鳅最爱这个', n: 3, p: 3 }, leap: { t: '它落哪儿，船就去哪儿', n: 2, p: 3 }, leap2: { t: '水上那个圈，就是它落的地方', n: 3, p: 3 }, skip: { t: '它贴着水连蹦三下', n: 2, p: 3 }, skip2: { t: '并排跟着它跑，线就稳了', n: 3, p: 3 }, hook: { t: '它落水那下线松着\n钩子豁开了！', n: 3, p: 3 }, midair: { t: '趁它在天上接住，就跑不掉', n: 2, p: 2 },
   tired: { t: '累翻了，这下好收', n: 1, p: 2 }, thief: { t: '有鲨鱼盯上它了……', n: 2, p: 3 }, steal: { t: '小的换大的，值！', n: 1, p: 2 }, big: { t: '那条金的，大得吓人', n: 1, p: 2 }, mahi1: { t: '好鱼！晚饭有了', n: 1, p: 1 },
   // 鲨鱼
-  mako: { t: '鲨鱼最受不了横着甩的饵', n: 2, p: 2 }, mako2: { t: '来回急转弯，饵就甩开了', n: 2, p: 2 }, run: { t: '好家伙，拖着船跑！', n: 1, p: 2 }, burst: { t: '它先窜开，好回头冲你', n: 1, p: 2 }, turn: { t: '它要撞过来了！', n: 2, p: 3 }, ram: { t: '它冲起来拐不了弯', n: 1, p: 3 }, ram2: { t: '它一冲过来，就往旁边打满', n: 2, p: 3 }, ram3: { t: '等它到跟前，就来不及拐了', n: 2, p: 3 },
-  // 拉扯：按错了才说，按对了就不啰嗦
-  give: { t: '它正使劲，松手！', n: 6, p: 3 }, take: { t: '它没劲了，按住收！', n: 6, p: 3 }, spare: { t: '好险！\n一松手，绳子就缓过来', n: 1, p: 4 }, slack: { t: '线松了，赶紧收紧！', n: 3, p: 3 }, chase: { t: '顺着它追，绳子绷得轻', n: 1, p: 2 }, reel1: { t: '这就叫遛鱼！', n: 1, p: 2 }, lurk: { t: '趁它歇在底下\n按住，硬拽上来！', n: 3, p: 3 }, bow: { t: '它在天上时松手\n落水就按住', n: 3, p: 3 },
-  pass: { t: '它冲过头，刹不住了', n: 1, p: 3 }, pass2: { t: '冲过头了，按住拽！', n: 4, p: 3 }, belly: { t: '翻肚皮了，趁现在收线', n: 2, p: 3 }, recover: { t: '又缓过来了，劲小多了', n: 1, p: 2 }, crash: { t: '自己撞晕了！', n: 1, p: 3 }, mako1: { t: '这一条，够吹一年', n: 1, p: 1 },
+  mako: { t: '来回甩着饵，鲨鱼忍不住', n: 2, p: 2 }, mako2: { t: '来回急转弯，饵就甩开了', n: 2, p: 2 }, run: { t: '好家伙，拖着船跑！', n: 1, p: 2 }, burst: { t: '它先窜开，好回头冲你', n: 1, p: 2 }, turn: { t: '它要撞过来了！', n: 2, p: 3 }, ram: { t: '它冲起来拐不了弯', n: 1, p: 3 }, ram2: { t: '它一冲过来，就往旁边打满', n: 2, p: 3 }, ram3: { t: '等它到跟前，就来不及拐了', n: 2, p: 3 },
+  // 线的松紧：他只说看见的。撑过一小会儿没反应才开口
+  tight: { t: '线绷红了，松一松！', n: 4, p: 4 }, loose: { t: '线太松了，钩子要掉！', n: 4, p: 4 }, rest: { t: '它喘上了，正好收线！', n: 4, p: 3 }, mad: { t: '越拽它越疯\n松一松，它才消气', n: 2, p: 3 }, chase: { t: '跟着它开，线就没那么紧', n: 2, p: 3 }, side: { t: '往旁边带，它就跟着拐', n: 2, p: 2 }, reel1: { t: '这就叫遛鱼！', n: 1, p: 2 }, lurk: { t: '趁它歇在底下\n按住，硬拽上来！', n: 3, p: 3 },
+  pass: { t: '它冲过头，刹不住了', n: 1, p: 3 }, pass2: { t: '冲过头了，按住拽！', n: 4, p: 3 }, belly: { t: '翻肚皮了，趁现在收线', n: 2, p: 3 }, recover: { t: '又缓过来了，劲小多了', n: 1, p: 2 }, shake: { t: '它在甩钩子，快收紧！', n: 3, p: 4 }, crash: { t: '自己撞晕了！', n: 1, p: 3 }, mako1: { t: '这一条，够吹一年', n: 1, p: 1 },
   // 鲨鱼各有各的脾气：头一回碰上点破它，栽过两回才说怎么办
-  double: { t: '这条会杀回马枪，躲一下还有一下', n: 2, p: 3 }, double2: { t: '它来得密，快松快收', n: 3, p: 3 }, feint: { t: '它虚晃一枪，绕到旁边去了', n: 2, p: 3 }, feint2: { t: '它会装没劲，留神突然一蹿', n: 3, p: 3 }, sink: { t: '它钻到船底下去了', n: 2, p: 3 }, rise: { t: '别停在那个圈里！', n: 3, p: 4 }, dive2: { t: '圈一冒出来就拐，它准顶个空', n: 2, p: 3 }, breach: { t: '顶空了，自己翻过来了！', n: 1, p: 3 },
+  double: { t: '这条会杀回马枪，躲一下还有一下', n: 2, p: 3 }, double2: { t: '它连着来三下\n一擦过去就收线', n: 3, p: 3 }, feint: { t: '它虚晃一枪，绕到旁边去了', n: 2, p: 3 }, feint2: { t: '头一下是假的\n等它拐过来再让', n: 3, p: 3 }, sink: { t: '它钻到船底下去了', n: 2, p: 3 }, rise: { t: '别停在那个圈里！', n: 3, p: 4 }, dive2: { t: '圈一冒出来就拐，它准顶个空', n: 2, p: 3 }, breach: { t: '顶空了，自己翻过来了！', n: 1, p: 3 },
   // 绳子
-  wrap: { t: '绳子绕上去了，能借力', n: 2, p: 2 }, fray: { t: '快松手，要断了！', n: 4, p: 4 }, snap: { t: '它使劲时硬拽，绳子就断', n: 2, p: 3 }, snap2: { t: '看那个轮子：红了就松手', n: 3, p: 3 },
+  wrap: { t: '线绕上去了，能借力', n: 2, p: 2 }, snap: { t: '线绷得太久，断了', n: 2, p: 3 }, snap2: { t: '看那根线：红到头就断', n: 3, p: 3 }, slip: { t: '线松太久，钩子掉了', n: 2, p: 3 }, slip2: { t: '它朝你来的时候\n线松得最快，赶紧收', n: 3, p: 3 },
   // 搁浅的小船
   help: { t: '喂——拉我一把！', n: 2, p: 2, skiff: true }, skiff: { t: '把绳子给他，往外拽', n: 1, p: 2 }, grab: { t: '抓牢了，往外拽！', n: 1, p: 3, skiff: true }, jolt: { t: '动了！猛一下最管用', n: 1, p: 2 }, tug: { t: '往后退退，再猛冲出去', n: 2, p: 2 }, letgo: { t: '哎，别走啊——', n: 3, p: 3, skiff: true }, letgo2: { t: '往右边外头拽，他才出得来', n: 2, p: 2 }, thanks: { t: '谢啦！送你五条活饵', n: 1, p: 3, skiff: true }, moor: { t: '水道通了，里头有大的', n: 1, p: 2 },
   // 浪与浅礁
@@ -30,16 +30,16 @@ const W = {
 } satisfies Record<string, Word>;
 export type Id = keyof typeof W;
 /** 跟钩上那条斗着的时候才有意思的话：它一翻、一跑、一上船，就全收掉 */
-const FIGHT: Id[] = ['run', 'burst', 'turn', 'ram', 'ram2', 'ram3', 'give', 'take', 'slack', 'chase', 'lurk', 'bow', 'pass', 'pass2', 'double', 'double2', 'feint', 'feint2', 'sink', 'rise', 'dive2', 'fray', 'wrap', 'sky', 'recover', 'leap', 'leap2', 'skip', 'skip2', 'hook', 'thief'];
+const FIGHT: Id[] = ['run', 'burst', 'turn', 'ram', 'ram2', 'ram3', 'tight', 'loose', 'rest', 'mad', 'chase', 'side', 'shake', 'lurk', 'pass', 'pass2', 'double', 'double2', 'feint', 'feint2', 'sink', 'rise', 'dive2', 'wrap', 'sky', 'recover', 'leap', 'leap2', 'skip', 'skip2', 'hook', 'thief'];
 /** 钩着鱼时只许说这些，别的都是闲话 */
 const BUSY = new Set<Id>([...FIGHT, 'belly', 'tired', 'crash', 'breach', 'steal', 'bigwave', 'bigwave2', 'frenzy']);
 /** 同一句至少隔这么久；没写的隔 40 秒 */
-const GAP: Partial<Record<Id, number>> = { go: 12, turn: 12, rise: 5, sink: 20, hook: 12, give: 4.5, take: 4.5, slack: 8, pass2: 9, lurk: 9, bow: 12, fray: 7, double: 20, double2: 14, feint: 20, skip: 20, mahi2: 14, mako2: 20 };
+const GAP: Partial<Record<Id, number>> = { go: 12, turn: 12, rise: 5, sink: 20, hook: 12, tight: 6, loose: 6, rest: 7, mad: 14, chase: 12, side: 25, shake: 6, circle: 25, pass2: 9, lurk: 9, double: 20, double2: 14, feint: 20, skip: 20, mahi2: 14, mako2: 20 };
 /** 栽了几回。学会了就清零 */
-type Slip = 'ram' | 'pass' | 'snap' | 'rush' | 'leap' | 'ground' | 'mahi' | 'mako' | Temper;
+type Slip = 'ram' | 'pass' | 'snap' | 'slip' | 'tight' | 'loose' | 'thumbUp' | 'thumbDown' | 'rush' | 'leap' | 'ground' | 'mahi' | 'mako' | Temper;
 /** 断线、吐钩总得有个交代：教的话说完了，就只叹一声 */
-const SIGH = { snap: ['断了……', '又断了！', '唉，绳子没了'], mako: ['它甩钩跑了', '跑了，下回再来', '行，算你厉害'], mahi: ['钩子蹦松了，跑了……', '又让它蹦跑了', '唉，就差一接'] };
-const KEY = 'sea.said3', ON = !/[?&](manual|new)\b/.test(location.search);
+const SIGH = { snap: ['断了……', '又断了！', '唉，线没了'], mako: ['它甩钩跑了', '跑了，下回再来', '行，算你厉害'], mahi: ['钩子掉了，跑了……', '又让它跑了', '唉，就差一点'] };
+const KEY = 'sea.said4', ON = !/[?&](manual|new)\b/.test(location.search);
 interface Memo { w: Partial<Record<Id, number>>; s: Partial<Record<Slip, number>> }
 const load = (): Memo => { try { const o = ON ? (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Memo> | null) : null; return { w: o?.w ?? {}, s: o?.s ?? {} }; } catch { return { w: {}, s: {} }; } };
 
@@ -49,9 +49,10 @@ export class Guide {
   private m = load(); private wait: { id: Id; t: number; keep: number }[] = []; private quiet = 9; private tick0 = 0; private live = 0; private drove = 0; private reeled = false; private lost = 0; private sigh = 0;
   /** 每句上回是什么时候说的：同一句隔得远一点 */ private last: Partial<Record<Id, number>> = {};
   /** 船从鱼群里穿过去：进没进、捞着没有 */ private through = -1; private scooped = false; private eager = { mahi: 0, mako: 0 }; /** 在内湾里头待了多久 */ private inT = 0; private tugT = 0; private fast = 0;
-  /** 最近几秒里按着收线的时候占几成；它起冲时离船多近；上回擦身是什么时候 */ private hold = 0; private wrong = 0; private wrongAs = ''; private passAt = -9;
+  /** 最近几秒里按着收线的时候占几成；它起冲时离船多近；上回擦身是什么时候 */ private hold = 0; private passAt = -9; /** 红着还按、松着不收、它喘着却闲着、一直没横着带过它，各多久了 */ private hotT = 0; private laxT = 0; private idleT = 0; private sideT = 0; private hots = 0;
+  /** 线轮上方那只拇指：同一种毛病连着两回没反应，才示范一次，一辈子各一次 */ thumb: '' | 'up' | 'down' = ''; private thumbT = 0;
   constructor(private input: Input) {}
-  reset() { this.m = { w: {}, s: {} }; this.save(); this.now = null; this.wait.length = 0; this.quiet = 9; this.live = this.drove = this.lost = this.tugT = this.hold = 0; this.reeled = false; this.wrong = 0; this.through = -1; this.passAt = -9; this.eager = { mahi: 0, mako: 0 }; this.last = {}; }
+  reset() { this.m = { w: {}, s: {} }; this.save(); this.now = null; this.wait.length = 0; this.quiet = 9; this.live = this.drove = this.lost = this.tugT = this.hold = 0; this.reeled = false; this.hotT = this.laxT = this.idleT = this.sideT = this.hots = this.thumbT = 0; this.thumb = ''; this.through = -1; this.passAt = -9; this.eager = { mahi: 0, mako: 0 }; this.last = {}; }
   /** 站着不动好一会儿了：摇杆底座自己示范一下 */
   get lazy() { return this.live > 3 && this.drove < 0.4; }
   private save() { if (ON) try { localStorage.setItem(KEY, JSON.stringify(this.m)); } catch { /* 存不了就只管这一回 */ } }
@@ -88,12 +89,12 @@ export class Guide {
       case 'belly': if (f?.id === e.id) { this.drop('breach', 'crash'); this.drop(...FIGHT); this.say(e.kind === 'mako' ? 'belly' : 'tired', 0.1, 1.5); } break;
       case 'recover': this.drop('belly', 'tired'); if (f?.id === e.id) this.say('recover', 0.3); break;
       case 'catch': this.learnt('leap', e.temper); this.drop(...FIGHT); this.drop('belly', 'tired', 'breach', 'crash', 'hook'); this.say(e.kind === 'mako' ? 'mako1' : 'mahi1', 1.6, 2.5); break;
-      case 'snap': { const n = this.slip('snap'); this.over(); if (n < 3 && this.left('snap')) this.say('snap', 0.3, 2); else if (this.left('snap2')) this.say('snap2', 0.3, 2); else this.speak('', SIGH.snap[this.sigh++ % 3]!, 3); break; }
-      case 'spent': this.drop('give', 'fray', 'bow'); break;
-      case 'surge': this.drop('take', 'slack', 'lurk', 'pass2', 'chase'); break;
-      case 'spare': this.drop('give', 'fray'); this.say('spare', 0.15, 2); break;
+      case 'shake': this.say('shake', 0, 0.4); break;
+      case 'snap': { this.miss('tight'); const n = this.slip('snap'); this.over(); if (n < 3 && this.left('snap')) this.say('snap', 0.3, 2); else if (this.left('snap2')) this.say('snap2', 0.3, 2); else this.speak('', SIGH.snap[this.sigh++ % 3]!, 3); break; }
+      case 'spent': this.drop('mad', 'chase', 'side'); break;
+      case 'surge': this.drop('rest', 'lurk', 'pass2'); break;
       case 'trick': if (e.id === 'reel') this.say('reel1', 0.6, 2); break;
-      case 'spit': { this.over(); const l = SIGH[e.kind as 'mahi']; this.speak('', l[this.sigh++ % 3]!, 3); if (e.kind === 'mahi') this.either(2, 5, 'bow', 'midair'); break; }
+      case 'spit': { const loose = this.laxT > 1.5; if (loose) this.miss('loose'); this.over(); const l = SIGH[e.kind as 'mahi']; if (!(loose && this.say(this.slip('slip') > 1 && this.left('slip2') ? 'slip2' : 'slip', 0.3, 2))) this.speak('', l[this.sigh++ % 3]!, 3); if (e.kind === 'mahi') this.say('midair', 2, 5); break; }
       case 'wrap': if (s.rope.tail === 'fish' || this.live > 40) this.say('wrap', 0.2); break;
       case 'unwrap': this.drop('wrap'); break;
       case 'jump': if (f) { if (f.kind === 'mako' && f.mood === 'hooked') this.say('sky', 0.1, 0.8); } else this.say('jump', 0.15); this.drop('bigwave'); break;
@@ -108,16 +109,21 @@ export class Guide {
       case 'moor': this.say('moor', 0.3, 6); break;
     }
   }
-  /** 右手按反了才开口：它使劲还按着、它没劲却松着，过一小会儿就提醒 */
+  /** 线太紧、太松，撑过一小会儿还没反应才开口；它喘着却闲着手，提一句。做对了就不啰嗦 */
   private hand(s: SeaState, rdt: number) {
-    const f = s.hooked, m = s.tug.mode; if (!f || m === 'none' || (m === 'give') !== s.rope.reeling) { this.wrong = 0; return; } if (this.wrongAs !== m) { this.wrongAs = m; this.wrong = 0; } this.wrong += rdt;
-    if (f.kind === 'mahi') { if (this.wrong > 0.5 && m === 'give' && f.mood === 'leap') this.say('bow', 0, 0.6); else if (this.wrong > 0.45 && m === 'take' && f.mood !== 'belly') this.say('take', 0, 0.4); return; }
-    if (m === 'give' && this.wrong > 0.3) this.say(s.rope.fray > 0.55 ? 'fray' : 'give', 0, 0.4); else if (m === 'take' && this.wrong > 0.6 && f.mood === 'hooked') { if (f.deed === 'charge' || f.deed === 'turn') { if (f.temper === 'double' || this.wrong > 1) this.say('slack', 0, 0.4); } else this.say(f.deed === 'lurk' ? 'lurk' : 'take', 0, 0.4); }
+    const f = s.hooked, g = s.tug, on = s.rope.reeling, K = 0.4; if (this.thumb && ((this.thumbT -= rdt) <= 0 || (this.thumb === 'up' ? !on && !g.red : on && !g.lax))) this.thumb = '';
+    if (!f || (f.mood !== 'hooked' && f.mood !== 'leap')) { this.hotT = this.laxT = this.idleT = this.sideT = 0; return; }
+    if (g.red && on) { this.hotT += rdt; if (this.hotT > 0.55) { if (this.hots++ % 3 === 1 && s.boat.gas < 0.2) this.say('chase', 0, K); else if (this.hots > 3 && f.surge) this.say('mad', 0, K); this.say('tight', 0, K); this.hotT = -1.2; this.miss('tight'); } } else if (!g.red) { if (this.hotT > 0) this.learnt('tight'); this.hotT = 0; this.drop('tight'); }
+    if (g.lax && !on) { this.laxT += rdt; if (this.laxT > 0.8) this.say('loose', 0, K); if (this.laxT > 1.6 && this.laxT - rdt <= 1.6) this.miss('loose'); } else if (!g.lax) { if (this.laxT > 0 && this.laxT < 1.4) this.learnt('loose'); this.laxT = 0; this.drop('loose', 'shake'); }
+    const rest = f.mood === 'hooked' && !f.surge && (f.deed === 'flee' || f.deed === 'dart'); this.idleT = rest && !on ? this.idleT + rdt : 0; if (this.idleT > 0.6) this.say('rest', 0, K); if (f.deed === 'lurk' && !on && f.t > 0.7) this.say('lurk', 0, K);
+    this.sideT = f.surge && f.deed === 'flee' && s.boat.gas < 0.2 ? this.sideT + rdt : this.sideT * Math.exp(-rdt); if (this.sideT > 1.6 && !g.red) this.say('side', 0, K);
   }
+  /** 同一种毛病又犯了一回：连着两回，就在线轮上头示范一次拇指怎么动 */
+  private miss(k: 'tight' | 'loose') { const n = this.slip(k), id: Slip = k === 'tight' ? 'thumbUp' : 'thumbDown'; if (n < 2 || this.m.s[id] || this.thumb) return; this.slip(id); this.thumb = k === 'tight' ? 'up' : 'down'; this.thumbT = 3.4; }
   /** 事情已经过去：排着的不说了，正说着的马上收掉 */
   private drop(...id: Id[]) { this.wait = this.wait.filter((q) => !id.includes(q.id)); const n = this.now; if (n?.id && id.includes(n.id) && !n.cut) { n.life = Math.min(n.life, Math.max(n.t, 0.25) + 0.16); n.cut = true; } }
   /** 鱼没了：关于它的话一句都不留 */
-  private over() { this.drop(...FIGHT, 'belly', 'tired', 'crash', 'breach'); this.wait.length = 0; }
+  private over() { this.laxT = this.hotT = 0; this.drop(...FIGHT, 'belly', 'tired', 'crash', 'breach'); this.wait.length = 0; }
   /** 冲散了鱼群：头两回说看到的，还这样就直说 */
   private scatter() { const n = this.slip('rush'); if (!this.say(n > 2 && !this.left('rush') ? 'herd' : 'rush', 0.3, 2.5)) this.say('herd', 0.3, 2.5); }
 
@@ -132,16 +138,17 @@ export class Guide {
   /** 每秒看五回四周 */
   private look(s: SeaState, dt: number) {
     const b = s.boat, r = s.rope, near = (x: number, z: number) => Math.hypot(x - b.x, z - b.z), K = 0.35; const calm = !s.hooked && r.tail !== 'skiff'; let busy = !calm; // 手上正忙着就不说别的
-    if (this.live > 4 && this.drove < 0.4) this.say('go', 0, K); this.surge(s); if (this.drove < 1.2) return; if (r.tail === 'bait') this.say('bait', 0, K); if (this.live > 22 && !this.reeled && r.tail === 'bait') this.say('reel', 0, K);
+    if (this.live > 4 && this.drove < 0.4) this.say('go', 0, K); this.surge(s); if (this.drove < 1.2) return; if (r.tail === 'bait' && calm) { this.say('bait', 0, K); if (this.live > 40 && s.tally.mahi + s.tally.mako > 0) this.say('bait2', 0, K); } if (this.live > 22 && !this.reeled && r.tail === 'bait') this.say('reel', 0, K);
     // 沙丁：先看见它们怕船；贴着穿过去却没捞着，就是冲急了
     let shoal = 1e9; for (const c of s.schools) { if (c.spread <= 0) continue; const d = near(c.cx, c.cz); shoal = Math.min(shoal, d); if (calm && d < 23) { this.say('shoal', 0, K); if (c.ball > 0.72 && d > 7) this.say('ball', 0, K); } if (d < 4.5 && b.speed > 7 && this.through < 0) { this.through = c.id; this.scooped = false; } else if (this.through === c.id && d > 13) { this.through = -1; if (!this.scooped && !busy) this.scatter(); } }
     // 有大鱼跟在饵后头，却总不下嘴：看得见它的时候，叫着名字说它认什么。鲯鳅贴到饵边上了，马上说
+    const here0 = (f: { x: number; z: number }) => Math.hypot(f.x - s.bait.x, f.z - s.bait.z) < 9;
     for (const f of s.fish) {
       if (f.mood === 'gone') continue; const k = f.kind as 'mahi' | 'mako', d = near(f.x, f.z), here = d < 25 || this.see(f.x, f.z); if (calm && f.big && d < 26 && f.mood === 'roam') this.say('big', 0, K);
-      if (f.mood === 'keen' && r.tail === 'bait') { busy = true; const e = (this.eager[k] += dt); if (e > 0.6 && here && f.appetite < 0.7 && s.tally[k] < 3) { if (k === 'mako') this.either(0, 3, ...(e > 5 ? (['mako2', 'mako'] as const) : (['mako'] as const))); else this.either(0, 3, ...(e > 5 || Math.hypot(f.x - s.bait.x, f.z - s.bait.z) < 9 ? (['mahi2', 'mahi'] as const) : (['mahi'] as const))); } }
+      if (f.mood === 'keen' && r.tail === 'bait') { busy = true; if (b.speed < 1.5 && here0(f)) this.say('circle', 0, K); const e = (this.eager[k] += dt); if (e > 0.6 && here && f.appetite < 0.7 && s.tally[k] < 3) { if (k === 'mako') this.either(0, 3, ...(e > 5 ? (['mako2', 'mako'] as const) : (['mako'] as const))); else this.either(0, 3, ...(e > 5 || Math.hypot(f.x - s.bait.x, f.z - s.bait.z) < 9 ? (['mahi2', 'mahi'] as const) : (['mahi'] as const))); } }
       if (k === 'mako' && f.mood === 'keen' && here && s.hooked?.kind === 'mahi') this.say('thief', 0, K);
     }
-    if (r.fray > 0.42) this.say('fray', 0, K); if (busy || shoal < 34) this.lost = 0; else if ((this.lost += dt) > 14) { if (this.say('mark', 0, K)) this.lost = -20; }
+    if (busy || shoal < 34) this.lost = 0; else if ((this.lost += dt) > 14) { if (this.say('mark', 0, K)) this.lost = -20; }
     const k = s.skiff; if (k.mood === 'stuck') { const d = near(k.x, k.z), p = uv(b.x, b.z), inner = Math.hypot(p.u - BAY.u, p.v - BAY.v) < BAY.r - 3; this.inT = inner ? this.inT + dt : 0; if (inner && calm && this.inT > 22 && this.say('out', 0, K)) this.inT = 0; if (inner && r.tail !== 'skiff') return; if (r.tail === 'skiff') { this.tugT += dt; if (this.tugT > 9 && k.loose < 0.4) { if (this.say('tug', 0, K)) this.tugT = -6; } } else if (calm && d < 17) this.say('skiff', 0, K); else if (calm && d < 40) this.say('help', 0, K); }
     if (calm && clamp(Math.hypot(b.x - O.x, b.z - O.z) - EDGE, 0, 9) > 1) this.say('edge', 0, K);
   }

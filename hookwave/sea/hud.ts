@@ -11,7 +11,7 @@ import type { Look } from './look';
 import type { Stat } from './pace';
 import { Panel, type Set0 } from './panel';
 import { Reel } from './reel';
-import { NAME, NICK } from './spec';
+import { G, NAME, NICK } from './spec';
 
 /** 鱼的插画，头都朝右，颜色跟海里那条对得上。s- 开头的是计数用的小图 */
 const fish = (k: Kind, t?: Temper, big = false) => img(k === 'sardine' ? 'f-sardine' : big ? 'f-big' : `f-${t ?? (k === 'mahi' ? 'high' : 'plain')}`, k), mini = (k: Kind) => img(k === 'sardine' ? 's-sardine' : k === 'mahi' ? 's-high' : 's-plain', k);
@@ -27,7 +27,7 @@ const SAY: Record<Mark, string> = { hook: '', skiff: '有人求救', sardine: '�
 type Cue = 'far' | 'land' | 'belly' | 'charge' | 'rise';
 const CUE: Record<Cue, string> = { far: '', land: '落点', belly: '快收', charge: '来了！', rise: '顶上来了' };
 /** 头一回用出某招：名字，和刚才是怎么成的 */
-const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['硬拽上来', '趁它歇着，按住不放'], reel: ['一收一放', '把它遛到了船边'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '绳子绕着柱子一绷'], wave: ['借浪拔起', '船在天上，把它拎出水'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条成了活饵'], hop: ['飞过浅礁', '浪把船送了过去'] };
+const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['硬拽上来', '趁它歇着，按住不放'], reel: ['一收一放', '把它遛得没了力气'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '线绕着柱子一绷'], wave: ['借浪拔起', '船在天上，把它拎出水'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条成了活饵'], hop: ['飞过浅礁', '浪把船送了过去'] };
 const TRICKS = Object.keys(TRICK) as Trick[];
 const HAUL: [number, string][] = [[30, '下鱼雨啦！'], [15, '好大一把！'], [8, '满满一兜'], [4, '不赖']];
 /** 开始页：操作说明就写在真的摇杆和收线键旁边，只说两只手各管什么 */
@@ -44,7 +44,7 @@ const cross = (ax: number, ay: number, bx: number, by: number, x0: number, y0: n
 interface Tag { e: HTMLElement; dot: HTMLElement; word: HTMLElement; /** 盯着哪一个，换了就先淡出再挪 */ id: number; next: number; x: number; y: number; a: number; tx: number; ty: number; ta: number; op: number; on: boolean; seen: number; /** 认得了：在画面里的远处就不再标，只标画面外的 */ hov: number; at: string; wx: number; wz: number; /** 占多大一圈 */ r: number; /** 从每个键的哪一边让开的 */ out: number[]; /** 要去的地方太远：先淡掉，到那边再出来 */ hop: boolean }
 export class Hud {
   onStart: (() => void) | null = null; onSteady: ((v: boolean) => void) | null = null; onMute: ((v: boolean) => void) | null = null; onReset: (() => void) | null = null;
-  /** 这三样由主程序接上：换画质、调音量、现在跑成什么样 */ onLook: ((v: Look) => void) | null = null; onVolume: ((music: number, fx: number) => void) | null = null; stat: (() => Stat) | null = null; private tugAs = 'none'; private tugT = 0; private panel: Panel; private reel: Reel; private tick: HTMLElement; private far = -1;
+  /** 这三样由主程序接上：换画质、调音量、现在跑成什么样 */ onLook: ((v: Look) => void) | null = null; onVolume: ((music: number, fx: number) => void) | null = null; stat: (() => Stat) | null = null; private vim: HTMLElement; private vigor: HTMLElement; private thumb: HTMLElement; private vx = 0; private vy = -1; private vk = -1; private panel: Panel; private reel: Reel; private tick: HTMLElement; private far = -1;
   /** 竿上几个点（世界坐标） */ rod: readonly { x: number; y: number; z: number }[] = []; readonly guide: Guide; private on = false; private r: HTMLElement; private start: HTMLElement; private box: HTMLElement; private num: Record<Kind, HTMLElement>; private base: HTMLElement; private stick: HTMLElement; private knob: HTMLElement; private keys: HTMLElement; private key: HTMLElement; private say: HTMLElement; private words: HTMLElement; private card: HTMLElement; private tag: HTMLElement; private pop: HTMLElement; private fly: HTMLElement[] = [];
   private W = 1; private H = 1; private safe = { t: 0, r: 0, b: 0, l: 0 }; private zones: Box[] = []; private pad = 76; private rest: Box = { x0: 0, y0: 0, x1: 0, y1: 0 }; private rank = new Map<number, number>(); private cls = new Map<Element, string>(); private sty = new Map<Element, string>(); private px = 0; private py = 0; private cam!: PerspectiveCamera; private sea: (x: number, z: number) => number = () => 0; private bx = 0; private by = 0;
   private marks = {} as Record<Mark, Tag>; private pick = 9; private alive: number[] = []; private shown: Record<Kind, number> = { sardine: -1, mahi: -1, mako: -1 }; private stepT = 0; private boxT = 0; private time = 0; private spin = 0; private turnTo = 0; private len = 0; private fray = -1; private steerT = 0; private flyN = 0; private known = -1;
@@ -55,7 +55,7 @@ export class Hud {
     for (const k of MARKS) { const e = el(r, 'div', '', `<s></s>${k === 'hook' ? '<u></u>' : ''}<i>${ICON[k]}</i><b>${SAY[k]}</b>`); e.className = `mark ${k}`; this.marks[k] = { e, dot: e.firstElementChild as HTMLElement, word: e.lastElementChild as HTMLElement, id: -1, next: -1, x: 0, y: 0, a: 0, tx: 0, ty: 0, ta: 0, op: 0, on: false, seen: 0, hov: 0, at: '', wx: 0, wz: 0, r: 37, out: [], hop: false }; } this.ring = this.marks.hook.e.querySelector('u')!; this.disc = this.marks.hook.e.querySelector('i')!;
     this.pop = el(r, 'div', 'pop', '<b></b><i></i>'); this.box = el(r, 'div', 'box', (['sardine', 'mahi', 'mako'] as Kind[]).map((k) => `<div class="${k}">${mini(k)}<b>0</b><small>${k === 'sardine' ? '活饵' : k === 'mako' ? '鲨鱼' : NAME[k]}</small></div>`).join('')); const nb = this.box.querySelectorAll('b'); this.num = { sardine: nb[0]!, mahi: nb[1]!, mako: nb[2]! };
     this.base = el(r, 'div', 'base', '<b>开船</b><i></i>'); this.base.className = 'demo'; this.stick = el(r, 'div', 'stick', '<u></u><i></i>'); this.knob = this.stick.lastElementChild as HTMLElement; this.keys = el(r, 'div', 'keys', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>开船</b>');
-    this.reel = new Reel(r); this.key = this.reel.e; this.key.className = 'demo'; this.tick = el(r, 'div', 'left', '<b>0</b> 米');
+    this.reel = new Reel(r); this.key = this.reel.e; this.key.className = 'demo'; this.tick = el(r, 'div', 'left', '<b>0</b> 米'); this.vim = el(r, 'div', 'vim', '<i></i>'); this.vigor = this.vim.firstElementChild as HTMLElement; this.thumb = el(r, 'div', 'thumb', img('i-thumb'));
     this.card = el(r, 'div', 'card'); this.tag = el(r, 'div', 'tag'); this.say = el(r, 'div', 'say', '<b></b><i></i>'); this.words = this.say.firstElementChild as HTMLElement; for (let i = 0; i < 10; i++) { const e = el(r, 'div', '', mini('sardine')); e.className = 'fly'; this.fly.push(e); }
     this.panel = new Panel(r, this, true); this.start = el(r, 'div', 'start'); r.classList.add('idle'); this.kind(); input.onKind = () => this.kind(); const size = () => this.size(); size(); addEventListener('resize', size); new ResizeObserver(size).observe(r);
   }
@@ -112,7 +112,7 @@ export class Hud {
   frame(s: SeaState, rdt: number, i: SeaInput, cam: PerspectiveCamera, sea: (x: number, z: number) => number) {
     this.rolling(s);
     this.cam = cam; this.sea = sea; this.time += rdt; const b = s.boat, on = this.on; this.to(b.x, Math.max(b.y, sea(b.x, b.z)) + 0.8, b.z); this.bx = this.px; this.by = this.py; this.guide.frame(s, rdt, on); if (!on) return;
-    this.controls(s, rdt, i); this.boxes(s, rdt); this.marking(s, rdt, sea); this.bubble(s, rdt, sea);
+    this.controls(s, rdt, i); this.breath(s, rdt, sea); this.boxes(s, rdt); this.marking(s, rdt, sea); this.bubble(s, rdt, sea);
     if (this.popT < 9) { this.popT += rdt; const k = clamp((this.popT - this.popS) / 0.25), x = clamp(this.bx + 74, 20, this.W - (this.popN >= 8 ? 250 : 150)), y = clamp(this.by - 66, 70 + this.safe.t, this.H - 60); this.css(this.pop, 'transform', `translate(${x.toFixed(0)}px,${(y - k * 26).toFixed(0)}px)`); this.css(this.pop, 'opacity', (1 - k).toFixed(2)); if (k >= 1) { this.popT = 9; this.set(this.pop, ''); } }
     if (this.bandT > 0 && (this.bandT -= rdt) <= 0) this.set(this.band, ''); if (this.cardT > 0) this.cardT -= rdt; this.set(this.card, `${this.cardT > 0 ? 'on' : ''}${this.glow ? ' new' : ''}`); if (this.tagT > 0) this.tagT -= rdt; if (this.tagT <= (this.queue.length ? 0.45 : 0) && this.queue.length) { const q = this.queue.shift()!; this.tag.innerHTML = `<small>${q.small}</small><b>${q.b}</b><i>${q.i}</i>`; this.cls.delete(this.tag); this.tag.className = ''; void this.tag.offsetWidth; this.tagT = 2; this.tag.dataset.c = q.c; } this.set(this.tag, this.tagT > 0.18 ? 'on' : '');
   }
@@ -124,10 +124,16 @@ export class Hud {
     else { this.set(this.base, (k ? 'off' : '') + known); this.set(this.stick, k ? 'on' : ''); if (k) { const R = this.input.reach, d = Math.hypot(k.dx, k.dy), m = d > R ? R / d : 1; this.css(this.stick, 'transform', `translate(${k.x.toFixed(0)}px,${k.y.toFixed(0)}px)`); this.css(this.knob, 'transform', `translate(${(k.dx * m).toFixed(0)}px,${(k.dy * m).toFixed(0)}px)`); this.css(this.stick.firstElementChild as HTMLElement, 'rotate', d > 8 ? `${((Math.atan2(k.dy, k.dx) * 180) / Math.PI).toFixed(0)}deg` : '0deg'); this.stick.firstElementChild!.classList.toggle('go', d > 8); } }
     // 收线键：盘子跟着绳子的长短转，绳子收不动它就不转
     const d = r.len - this.len; this.len = r.len; if (Math.abs(d) < 1.2) this.turnTo -= d * 0.62; this.spin = damp(this.spin, this.turnTo, 22, rdt); this.reel.turn(this.spin - 0.78);
-    this.reel.load(r.tail === 'fish' || r.tail === 'skiff' ? r.tension : 0); this.reel.left(1 - r.len / 30); const out = r.tail === 'fish' ? Math.round(r.len) : -1; if (out !== this.far) { if (out >= 0) this.tick.firstElementChild!.textContent = String(out); if (out < 0 !== this.far < 0) this.set(this.tick, out < 0 ? '' : 'on'); this.far = out; }
-    const won = s.hooked?.mood === 'flip' || s.hooked?.mood === 'belly', f = r.fray > (s.tug.mode === 'take' ? 0.85 : i.reel ? 0.12 : 0.35) && !won /* 该收的时候不许红着脸抖：绳子正在缓 */ ? Math.max(0.05, Math.round(r.fray * 20) / 20) : 0; if (f !== this.fray) { this.fray = f; this.key.style.setProperty('--f', String(f)); } const q = f * 7; this.css(this.key, 'translate', f ? `${(q * Math.sin(this.time * 61)).toFixed(1)}px ${(q * 0.7 * Math.sin(this.time * 47 + 1)).toFixed(1)}px` : '0px 0px'); // 该收还是该松，轮心换个颜色。换得太快就先稳一下，别闪
-    const mode = r.tail === 'fish' ? s.tug.mode : 'none'; this.tugT += rdt; if (mode !== this.tugAs && this.tugT > 0.1) { this.tugAs = mode; this.tugT = 0; } const c = this.tugAs; this.reel.face(c === 'take' ? '收' : c === 'give' ? '松' : '收线');
-    const brew = c === 'take' && (s.hooked?.brew ?? 0) > 0.15; this.set(this.key, `${i.reel ? 'down' : ''} ${c === 'none' ? '' : c}${c === 'take' && s.tug.k < 0.6 ? ' soft' : ''}${brew ? ' brew' : ''}${f ? (f > 0.25 ? ' fray snap' : ' fray') : ''}${hint === 'mahi2' || hint === 'reel' ? ' nudge' : ''}`);
+    this.reel.load(r.tail === 'fish' ? s.tug.heat : r.tail === 'skiff' ? r.tension : 0); this.reel.left(1 - r.len / G.line.max); const out = r.tail === 'fish' ? Math.round(r.len) : -1; if (out !== this.far) { if (out >= 0) this.tick.firstElementChild!.textContent = String(out); if (out < 0 !== this.far < 0) this.set(this.tick, out < 0 ? '' : 'on'); this.far = out; }
+    // 键上只有「收线」两个字，不告诉他该按还是该松。线太紧，键跟着线一起发抖；线太松，盘上的线松松地晃
+    const g = s.tug, fight = r.tail === 'fish', f = fight && (g.red || r.fray > 0.06) ? Math.max(0.05, Math.round(r.fray * 20) / 20) : 0; if (f !== this.fray) { this.fray = f; this.key.style.setProperty('--f', String(f)); } const q = 1.2 * +(f > 0) + f * 6; this.css(this.key, 'translate', f ? `${(q * Math.sin(this.time * 61)).toFixed(1)}px ${(q * 0.7 * Math.sin(this.time * 47 + 1)).toFixed(1)}px` : '0px 0px');
+    this.set(this.key, `${i.reel ? 'down' : ''}${fight && g.red ? ' snap' : fight && g.heat > 0.68 ? ' fray' : ''}${fight && g.lax ? ' lax' : ''}${hint === 'mahi2' || hint === 'reel' ? ' nudge' : ''}`); this.set(this.thumb, this.guide.thumb ? `on ${this.guide.thumb}` : '');
+  }
+  /** 鱼身上头那道细细的体力条：耗光了它就翻肚皮。喘着的时候发亮 */
+  private breath(s: SeaState, rdt: number, sea: (x: number, z: number) => number) {
+    const f = s.hooked, live = !!f && f.mood === 'hooked' && f.deed !== 'lurk' && f.deed !== 'rise' && f.show > 0.5; let on = false;
+    if (live && this.to(f.x, Math.max(f.y, sea(f.x, f.z)) + 0.9 + f.draw * 0.2, f.z) && this.px > 20 && this.px < this.W - 20 && this.py > 30 && this.py < this.H - 20) { on = true; const y = this.py - 16; if (this.vy < 0) { this.vx = this.px; this.vy = y; } this.vx = damp(this.vx, this.px, 24, rdt); this.vy = damp(this.vy, y, 24, rdt); this.css(this.vim, 'transform', `translate(${this.vx.toFixed(1)}px,${this.vy.toFixed(1)}px)`); const k = Math.round((1 - f.tired) * 50) / 50; if (k !== this.vk) { this.vk = k; this.vigor.style.transform = `scaleX(${k})`; } }
+    if (!on) this.vy = -1; this.set(this.vim, on ? `on${!f!.surge ? ' rest' : ''}${f!.tired > 0.7 ? ' low' : ''}` : '');
   }
   /** 鱼箱：数字一个一个跳上去；刚开始、刚变过时带着名字 */
   private boxes(s: SeaState, rdt: number) {

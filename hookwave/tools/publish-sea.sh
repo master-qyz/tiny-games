@@ -2,7 +2,7 @@
 # 把样片单独发布到 GitHub Pages 的 docs/hookwave-sea/，正式版、上一个样片和别的游戏都不碰。
 # 用法：bash tools/publish-sea.sh "提交说明"          只打包、摆好、列出改动，不推
 #       bash tools/publish-sea.sh "提交说明" --push   再推上去（公开可见，先问过用户）
-#       前面加 DIR=hookwave-haul MODE=trial            发搏鱼手感试玩版；再加 OUT=目录 就直接用那里打好的包
+#       前面加 OUT=目录 就直接用那里打好的包
 set -euo pipefail; DIR=${DIR:-hookwave-sea} MODE=${MODE:-production} OUT=${OUT:-}
 cd "$(dirname "$0")/.."; B=claude/festive-wozniak-c154ue; W=$(mktemp -d); trap 'git worktree remove --force "$W/site" 2>/dev/null || true; rm -rf "$W"' EXIT
 git fetch -q origin "$B"; if [ -z "$OUT" ]; then npx tsc --noEmit; OUT="$W/out"; npx vite build --config sea/vite.config.ts --mode "$MODE" --outDir "$OUT" --emptyOutDir | tail -1; fi

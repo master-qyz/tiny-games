@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """样片界面的字体：从思源黑体（Noto Sans SC 可变字体，SIL OFL 1.1）取界面用得到的字，定成最粗的 900，横向收到 88%，改名 HW Shout，写到 sea/shout.woff2。
-用法：改了 sea/ 里 hud.ts、haul-hud.ts、panel.ts、guide.ts、hud.css、spec.ts 等的文案就跑一次 python3 tools/sea-font.py。需要 pip install fonttools brotli（头一回从 google/fonts 下载，缓存在 node_modules/.fonts）。
+用法：改了 sea/ 里 hud.ts、panel.ts、guide.ts、hud.css、spec.ts 等的文案就跑一次 python3 tools/sea-font.py。需要 pip install fonttools brotli（头一回从 google/fonts 下载，缓存在 node_modules/.fonts）。
 原字体放在别处时：NOTO=/路径/NotoSansSC[wght].ttf python3 tools/sea-font.py"""
 import os, re, urllib.request
 from fontTools import subset
@@ -29,7 +29,7 @@ def squeeze(f, k):
 
 def words():
     """界面源码里出现过的汉字（注释不算），再加一批常用的：往后小改文案不至于漏字"""
-    read = lambda f: open(os.path.join(SEA, f), encoding='utf8').read(); t = ''.join(re.sub(r'/\*.*?\*/', '', re.sub(r'(?m)(^|\s)//.*$', '', read(f)), flags=re.S) for f in ('hud.ts', 'haul-hud.ts', 'panel.ts', 'reel.ts', 'art.ts', 'look.ts', 'guide.ts', 'hud.css', 'spec.ts'))
+    read = lambda f: open(os.path.join(SEA, f), encoding='utf8').read(); t = ''.join(re.sub(r'/\*.*?\*/', '', re.sub(r'(?m)(^|\s)//.*$', '', read(f)), flags=re.S) for f in ('hud.ts', 'panel.ts', 'reel.ts', 'art.ts', 'look.ts', 'guide.ts', 'hud.css', 'spec.ts'))
     more = '甩满飞起来天接住抢了翻掀船撞断线嘭闪过冲虎口夺食吐钩新纪录最大高长重米厘公斤条连环分得稳漂亮好棒完美按住松手拉压左右往开进圈里近远前头后头底下钻从它的浪尾流借超过跳顶到就快躲慢急沙丁鱼鲯鳅鲸鲨旗飞蝠鲼鲨章河豚海出点击任意键屏幕设置静音镜头声音震动暂停继续重再试一二三四五六七八九十次回局吃咬钩饵影看着见别放丢跑累没劲晕打水漂转弯靠岸礁石危险小心注意加速油门漂移甩尾落水弹溅太准差点可惜赢输第名场时间秒速度每正在放水准备吧啦呀哦嘿'
     return set(re.findall(r'[\u4e00-\u9fff]', t + more)) | {chr(c) for c in range(0x20, 0x7F)} | set('！？。，、：；…—·（）“”《》×÷←→')
 

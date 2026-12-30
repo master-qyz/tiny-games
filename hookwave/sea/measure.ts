@@ -44,3 +44,10 @@ export const spin = (T: number, on = 1) => (s: SeaState): SeaInput => ({ x: Math
 /** 指定脾气的一条，刚咬上钩（当作已经钓过几条，不再让着新手） */
 export function tempered(temper: Temper, seed: number, u = 0, v = -20): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v); g.s.hooked!.temper = temper; g.s.tally.mahi = g.s.tally.mako = 1; return g; }
 export const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1]! : NaN; };
+/** 摆好：鱼在正前方往外逃（surge 为假就是在喘），线已绷直，船跟着走。自己不拐弯，好量人的手有多大用处 */
+export function pose(seed: number, temper: Temper = 'plain', d = 11, surge = true): { g: Guts; a: number } {
+  const g = tempered(temper, seed), s = g.s, f = s.hooked!, b = s.boat, m = (g as unknown as { mind: Map<number, { course: number; wantT: number; puff: number; passed: number }> }).mind.get(f.id)!, a = seed * 1.7, v = surge ? 13 : 2;
+  f.x = b.x + fx(a) * d; f.z = b.z + fz(a) * d; f.yaw = m.course = a; f.vx = fx(a) * v; f.vz = fz(a) * v; b.yaw = a; b.vx = f.vx * 0.6; b.vz = f.vz * 0.6; m.wantT = 3; m.puff = 3; m.passed = 9; f.deed = f.kind === 'mako' ? 'flee' : 'dart'; f.t = 0; f.dur = surge ? 99 : 5; f.surge = surge; s.rope.len = d - 0.8; s.rope.span = d; g.lastT = 8; return { g, a };
+}
+/** 相对鱼的方向推摇杆：ahead 朝着它、side 横着 */
+export const push = (s: SeaState, ahead: number, side: number, reel: boolean): SeaInput => { const f = s.hooked!, b = s.boat, dx = f.x - b.x, dz = f.z - b.z; return { ...SeaBot.go(s, b.x + dx * ahead - dz * side, b.z + dz * ahead + dx * side), reel }; };

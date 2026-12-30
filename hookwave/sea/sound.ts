@@ -16,6 +16,7 @@ import type { FishState, SeaEvent, SeaState, Temper } from './api';
 import { K } from './map';
 import { Shop, type Mine } from './sound-bank';
 import { EAR, Rig, type Ear } from './sound-rig';
+import { feel } from './feel';
 import { G } from './spec';
 export { Shop } from './sound-bank';
 
@@ -91,8 +92,8 @@ export class Desk {
 
   /** 拉扯：该收还是该松，闭着眼也听得出来 */
   private pull(s: SeaState, now: number, dt: number) {
-    const e = this.ear, r = s.rope, u = (s as { tug?: SeaState['tug'] }).tug, fish = r.tail === 'fish', held = fish || r.tail === 'skiff', v = r.tail === 'none' ? 0 : clamp((this.len - r.len) / Math.max(0.004, dt), -20, 20); this.len = r.len; this.rate = Math.abs(v) > 19.9 ? this.rate : damp(this.rate, v, 14, dt);
-    const gain = fish && u ? u.gain : this.rate, mode = fish && u ? u.mode : 'none'; e.mode = mode; e.k = u?.k ?? 0; e.strain = Math.max(r.fray, fish ? (u?.strain ?? 0) : 0); e.hold = r.reeling; e.pay = r.tail === 'bait' ? 0 : Math.max(0, -gain);
+    const e = this.ear, r = s.rope, u = s.tug, fl = feel(s), fish = r.tail === 'fish', held = fish || r.tail === 'skiff', v = r.tail === 'none' ? 0 : clamp((this.len - r.len) / Math.max(0.004, dt), -20, 20); this.len = r.len; this.rate = Math.abs(v) > 19.9 ? this.rate : damp(this.rate, v, 14, dt);
+    const gain = fish ? u.gain : this.rate, mode = fl.mode; e.mode = mode; e.k = fish ? u.heat : 0; e.strain = Math.max(r.fray, fish ? 0.45 * smooth(0.62, 1, u.heat) : 0); /* 还没红就先轻轻吱起来，越紧越尖 */ e.hold = r.reeling; e.pay = r.tail === 'bait' ? 0 : Math.max(0, -gain);
     // 弦鸣：吃着劲才唱，越紧越高，快拽翻时再往上拧一把。只停在这会儿和弦的音上，换音时滑过去；乱滑的一根低音跟歌是打架的
     const M = this.core.music, T = r.tension, on = held && T > 0.05, up = (mode === 'take' ? 1.5 : 3) * Math.min(1.3, T) + 2 * (s.hooked?.mood === 'hooked' ? s.hooked.tilt : 0); if (Math.abs(up - this.humK - 0.5) > 0.7) this.humK = Math.floor(up); const n = this.rungs(this.humK, now, 50) - M.key.line; this.core.setLine(on, on ? { note: n + (n % 12 === 5 ? 0.16 : 0) /* 弦那边会往五声音阶上靠，四度得先垫一点才准 */, tension: clamp(T * (mode === 'take' ? 0.5 : 0.75) + 0.3 * e.strain, 0, 1.2), vib: clamp(0.06 + 0.8 * smooth(0.2, 0.95, e.strain)), pan: e.tailPan, reel: 0 } : undefined);
     if (mode !== this.side) { const was = this.side; this.side = mode; if (was === 'take') this.tookT = now; if (mode === 'take' && (was === 'give' || now - this.tookT > 1.2)) this.ease(was === 'give' ? 1 : 0.7); /* 掉头那会儿一会儿算一会儿不算，别跟着叮叮叮 */ else if (mode === 'give' && was === 'take') this.brace(s); }
@@ -172,7 +173,10 @@ export class Desk {
       case 'rise': h?.hush(0.5, 0.75); this.surge = this.say('upsurge', { v: 0.9, pan: pan * 0.5, pr: 9, wet: 0.12, tag: 'rise', rate: 0.8 / G.mako.rise }); break;
       case 'burst': this.say('gush', { v: 0.5, rate: 1.4, pan: pan * 0.6, pr: 6, gap: 0.8 }); break;
       case 'surge': case 'spent': break; // 松紧的提示看状态走（pull），这里不再响一遍
-      case 'spare': this.say('zip', { v: 0.75, rate: 1.1, pan: this.ear.tailPan * 0.4, pr: 9 }); this.raw('flyline', { v: 0.5, t: 0.1, pan: this.ear.tailPan * 0.4, pr: 9 }); break; // 线轮打滑，吐出几米线
+      case 'red': this.raw('creakL', { v: 0.7, rate: 1.35, pan: this.ear.tailPan * 0.4, pr: 9, gap: 0.8 }); break; // 太紧了：竿子嘎地一声
+      case 'lax': this.raw('flyline', { v: 0.32, pan: this.ear.tailPan * 0.4, pr: 7, gap: 1 }); break; // 太松了：线软软地甩了一下
+      case 'shake': this.say('rusty', { v: 0.9, rate: 1.3, pan: pan * 0.6, pr: 9 }); this.say('flop', { v: 0.7, rate: 1.1, pan, pr: 8 }); break; // 最后甩那下头
+      case 'hoist': this.say('lash', { v: 0.6, rate: 1.15 * size, pan: pan * 0.4, pr: 8 }); this.raw('leapS', { v: 0.5, rate: size, pan, t: 0.05, pr: 7 }); break; // 一竿子挑出水
       case 'pass': { this.again = f?.temper === 'double' && f.deed === 'burst' ? this.again + 1 : 0; this.faked = false; const k = smooth(8, 1.6, e.near); this.say('swish', { v: 0.5 + 0.6 * k, rate: 0.95 + 0.12 * k, pan, pr: 9, wet: 0.22 }); if (k > 0.5) this.note('bel', 12, 0.2 * k, 0.05, 0.5, 0.5, -pan); break; }
       case 'ram': this.again = 0; this.faked = false; h?.choke(0.8); if (this.surge) { this.openT = now + 0.16; this.say('breach', { v: 0.9, pr: 9 }); this.dip(0.5, 0.45); } else this.hit('knock', 0.75 + 0.25 * e.v, { rate: 1.02 - 0.1 * e.v, pan: pan * 0.4 }, 0.5); this.core.sfx.play('status.drunk', { delay: 0.5, v: 0.55 }); break;
       // 甩上天：抽一鞭，哨音跟着它往上爬；砸下来时一大片水
@@ -194,7 +198,7 @@ export class Desk {
       case 'spit': this.party = 0; if (!mako) { this.dip(0.6, 0.5); this.say('sigh', { v: 0.8, pr: 9 }); this.note('mar', 4, 0.32, 0.3); this.note('mar', 1, 0.32, 0.48, 0.5); break; } this.core.sfx.play('bite.gone', { delay: 0.05 }); this.core.music.tape(); break;
       case 'wrap': this.say('zip', { v: 0.4 + 0.5 * clamp(s.rope.tension), rate: 0.95 + 0.25 * clamp(s.rope.tension), pan, pr: 8, gap: 0.5 }); break;
       case 'unwrap': break;
-      case 'taut': this.say('pluck', { v: 0.18 + 0.4 * e.v, rate: Math.pow(2, (this.core.music.tone(e.v > 0.5 ? 0 : 2) - 57) / 12), pr: 5, gap: 1.2, pan: this.ear.tailPan * 0.4 }); break;
+      case 'taut': this.say('pluck', { v: 0.3 + 0.5 * e.v, rate: Math.pow(2, (this.core.music.tone(e.v > 0.5 ? 0 : 2) - 57) / 12), pr: 7, gap: 0.3, pan: this.ear.tailPan * 0.4 }); break;
       // 船和浪
       case 'jump': if (!this.has('ram')) this.raw('whoosh', { v: 0.35 + 0.35 * e.v, rate: 1.05 - 0.25 * e.v, gap: 0.4 }); break;
       case 'land': h?.thud(e.v); this.hit('flat', 0.2 + 0.6 * e.v, { rate: 1.15 - 0.25 * e.v }); break;

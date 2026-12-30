@@ -17,7 +17,7 @@ const NR = 40, NM = 144, NS = 36, NH = 9, NV = NS + NM + NR + NR + NH, SKIN = 0.
 /** 竿从最弯弹回笔直，竿尖往回让出多少米：这么多松线先被它收走；规则里的拉力是抹平过的，线松了它还要三帧才落下来，这三帧抵多少米 */
 const TAKE = 1.5, LATE = 0.35;
 /** 松出多少米起算不吃劲；拉力到多大算真紧、快断到几成，两样都够才发热 */
-const LAX = [0.02, 0.3] as const, HOT_T = [0.18, 0.34] as const, HOT_F = [0.12, 0.8] as const;
+const LAX = [0.02, 0.3] as const, /** 拉到几成开始发橙、几成全橙 */ HOT_T = [0.66, 0.88] as const;
 
 const VS = /* glsl */ `
 attribute vec4 aT; attribute vec4 aU; attribute vec2 aK; uniform vec3 uCam; uniform vec2 uRes; uniform float uTime, uCss, uTaut, uBurn, uPluck; varying vec4 vX; varying vec4 vK; varying vec3 vS; varying vec3 vF; varying vec3 vT; varying vec3 vP;
@@ -28,7 +28,7 @@ void main() {
   else if (k > 2.5) { core = max(aK.y / px, uCss * mix(1.35, 0.85, aU.x)); w = core + 1.0; } // 竿：照真粗细，太远了也不许细得看不见
   else if (k > 1.5) w = uCss * 1.6 + 1.0; else if (k < 0.5) w = core * 2.0 + 1.0; else {
     float s1 = sin(3.14159 * aU.x), L = aU.y, e = min(s1 * 6.0, 1.0); // 绷直了才有的细颤：一个波两米多，看着是线在颤，不是线上长了疙瘩；猛地绷上那一下像拨了弦
-    d = uCss * (e * (0.26 * uTaut + 0.12 * uBurn) * sin(L * 2.6 + uTime * 83.0) + uPluck * 1.5 * s1 * sin(uTime * 61.0)); w = core + 1.0;
+    d = uCss * (e * (0.26 * uTaut + 0.12 * uBurn) * sin(L * 2.6 + uTime * 83.0) + uPluck * 1.5 * s1 * sin(uTime * 61.0)); w = core + 1.0 + uCss * 5.0 * smoothstep(0.05, 0.4, uBurn); // 烧红了，四周多一圈光
   }
   vX = vec4(aT.w * w, core, k, px); vK = aU; vS = S; vF = f; vT = T; vP = position + S * (aT.w * w + d) * px; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
   vec4 n = projectionMatrix * viewMatrix * vec4(vP + f * aU.w, 1.0); gl_Position.z = n.z / n.w * gl_Position.w; // 往镜头这边让一点再比深浅：贴着柱子、贴着水的地方才不会一截有一截无
@@ -47,15 +47,15 @@ void main() {
     // 闪光：线正好转到朝着太阳才有；整根线同时最多两处，各一米来长，两头慢慢淡没，不比线粗
     float th = dot(normalize(vT), normalize(uSunDir + vF)), sp = smoothstep(0.80, 0.985, 1.0 - th * th), g = 0.0; for (int i = 0; i < 2; i++) { float q = fract(uTime * 0.045 + 0.5 * float(i) + dot(vP, vec3(0.012, 0.03, 0.010))), d = (u - q) * uSpan / 0.62; g = max(g, exp(-d * d) * smoothstep(0.0, 0.12, q) * smoothstep(1.0, 0.88, q)); }
     g *= sp; col = mix(col, uSunCol * vec3(0.31, 0.31, 0.30) + E * 0.22, 0.85 * g); a = mix(a, 0.8 * clamp(c0 * 0.8 + 0.45 - ax, 0.0, 1.0), g);
-    // 快断了：竿尖最烫，往鱼那头淡回本色。只换颜色，宽窄一丝不动
-    float hot = uBurn * pow(1.0 - smoothstep(0.0, 0.3 + 0.55 * uBurn, u), 1.3) * (0.9 + 0.1 * sin(L * 1.3 - uTime * 9.0)); col = mix(col, mix(vec3(1.25, 0.50, 0.10), vec3(1.75, 0.30, 0.03), smoothstep(0.35, 0.9, hot)), min(1.0, hot * 1.25)); a = mix(a, 0.84 * clamp(c0 * 0.7 + 0.38 - ax, 0.0, 1.0), min(1.0, hot * 1.25)); // 颜色一亮看着就粗，边上收窄一点，量出来才和平时一样宽
+    // 太紧了：红从竿尖顺着线往鱼嘴爬，爬到头就断。线芯只粗一点点，外头裹一圈细细的红光，压在白浪上也认得出
+    float reach = 0.18 + 0.9 * uBurn, hot = smoothstep(0.03, 0.3, uBurn) * (1.0 - smoothstep(reach - 0.16, reach, u)) * (0.92 + 0.08 * sin(L * 1.3 - uTime * 9.0)), deepR = smoothstep(0.38, 0.62, uBurn); vec3 fire = mix(vec3(1.35, 0.50, 0.03), vec3(1.75, 0.04, 0.01), deepR); float line = clamp(c0 + 0.5 + 0.35 * uCss * deepR - ax, 0.0, 1.0), halo = 0.6 * exp(-ax * ax / (5.2 * uCss * uCss)); col = mix(col, mix(fire, vec3(2.0, 0.45, 0.22), 0.25 * line * deepR), hot); a = mix(a, max(0.95 * line, halo * (0.55 + 0.45 * deepR)), hot);
     float wet = max(-vK.z, 0.0); col = mix(col, vec3(0.05, 0.3, 0.42) * E, 0.8 * smoothstep(0.0, 1.4, wet)); a *= uAl * exp(-0.35 * wet) * (1.0 - uDive * smoothstep(0.62, 1.0, u));
   } else if (k < 2.5) { // 竿上那一丝：几乎看不见，只在导环那儿亮一小点
     float t = clamp(0.35 * uCss + 0.5 - ax, 0.0, 1.0) * 0.28, o = 0.0; for (int i = 0; i < 7; i++) { float d = (vK.x - G[i]) * uLen / vX.w; o = max(o, 1.0 - smoothstep(0.75 * uCss, 0.75 * uCss + 1.0, length(vec2(d, x)))); } col = mix(vec3(0.4, 0.52, 0.6), vec3(0.75, 0.8, 0.85), o) * E; a = max(t * uAl, 0.8 * o);
   } else if (k > 3.5) { a = cov * uAl * (1.0 - uDive) * vK.z; col = mix(vec3(0.16, 0.20, 0.26), vec3(0.95, 0.97, 1.0), smoothstep(-0.7, 0.5, x / c0)) * E; // 小钩：钢色，一边亮
   } else {
     float s = vK.x, r = clamp(x / c0, -1.0, 1.0); vec3 n = normalize(vS * r + vF * sqrt(max(1.0 - r * r, 0.0))); // 圆的竿身：真太阳照着，一边亮一边暗
-    vec3 al = mix(vec3(0.95, 0.20, 0.015), vec3(1.0, 0.62, 0.03), smoothstep(0.18, 0.72, s)); al = mix(al, vec3(1.0, 0.93, 0.55), smoothstep(0.86, 0.97, s)); al = mix(vec3(0.035, 0.06, 0.13), al, smoothstep(GRIP - 0.004, GRIP + 0.004, s)); float b = 0.0, wpx = uLen / vX.w; for (int i = 0; i < 7; i++) b = max(b, 1.0 - smoothstep(1.0 * uCss, 1.0 * uCss + 1.0, abs(s - G[i]) * wpx)); b = max(b, 1.0 - smoothstep(0.8 * uCss, 0.8 * uCss + 1.0, abs(s - GRIP) * wpx)); al = mix(al, vec3(0.93, 0.95, 0.92), b * 0.9);
+    vec3 al = mix(vec3(0.95, 0.20, 0.015), vec3(1.0, 0.62, 0.03), smoothstep(0.18, 0.72, s)); al = mix(al, vec3(1.0, 0.93, 0.55), smoothstep(0.86, 0.97, s)); al = mix(vec3(0.035, 0.06, 0.13), al, smoothstep(GRIP - 0.004, GRIP + 0.004, s)); float b = 0.0, wpx = uLen / vX.w; for (int i = 0; i < 7; i++) b = max(b, 1.0 - smoothstep(1.0 * uCss, 1.0 * uCss + 1.0, abs(s - G[i]) * wpx)); b = max(b, 1.0 - smoothstep(0.8 * uCss, 0.8 * uCss + 1.0, abs(s - GRIP) * wpx)); al = mix(al, vec3(0.93, 0.95, 0.92), b * 0.9); al = mix(al, vec3(1.6, 0.10, 0.03), 0.9 * smoothstep(0.35, 0.8, uBurn) * smoothstep(0.98 - 0.5 * uBurn, 1.0, s)); // 竿梢跟着烧红
     float dif = clamp(dot(n, uSunDir) * 0.75 + 0.25, 0.0, 1.0), sp = pow(max(dot(n, normalize(uSunDir + vF)), 0.0), 26.0); col = al * (uSkyAmb * 0.75 + uSunCol * 0.36 * dif) + uSunCol * 0.22 * sp; a = cov * clamp((s - FIRST) * wpx - abs(r) * 1.2, 0.0, 1.0);
   }
   a *= crispVis(gl_FragCoord.z, k > 2.5 && k < 3.5 ? 0.2 : 0.12); if (a < 0.004) discard; gl_FragColor = vec4(col * a, a);
@@ -128,13 +128,13 @@ export class RopeView {
     const dt = (this.dt = f.dt), r = s.rope, on = r.tail !== 'none', tip = this.st.tip, u = this.u, q = r.tail === 'fish' ? s.hooked : null, tug = s.tug, boat = this.st.boat; this.n++; this.hush(); boat.reelAt(this.reel); u.uLen.value = boat.rodLen;
     if (this.n % 30 === 1) { const c = this.st.engine.renderer.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; u.uCss.value = (c.width / w) * clamp(Math.sqrt(Math.min(w, h) / 820), 0.8, 1.25); } // 一个网页像素合几个真像素；屏幕小就跟着细一点
     // 鱼在船底下：不等它的嘴真沉下去，规则说它在底下就让线往水里扎。zip：线真在哗哗往外跑
-    const live = !!q && q.mood === 'hooked', deep = live && (q!.deed === 'sink' || q!.deed === 'lurk' || q!.deed === 'rise'), held = r.reeling && s.boat.stun <= 0, zip = live && dt > 0 && ((this.free = Math.max(0, this.free - dt)) > 0 || (q!.deed === 'burst' && (r.span - this.span0) / dt > 3) || (tug.mode === 'give' && !held && (r.len - this.len0) / dt > 1.5) || (tug.mode === 'none' && (r.len - this.len0) / dt > 1.2)); this.span0 = r.span; this.len0 = r.len; this.zip = damp(this.zip, zip ? 1 : 0, zip ? 14 : 6, dt);
+    const live = !!q && q.mood === 'hooked', deep = live && (q!.deed === 'sink' || q!.deed === 'lurk' || q!.deed === 'rise'), held = r.reeling && s.boat.stun <= 0, zip = live && dt > 0 && ((this.free = Math.max(0, this.free - dt)) > 0 || (q!.deed === 'burst' && (r.span - this.span0) / dt > 3) || (r.len - this.len0) / dt > (held ? 1.2 : 1.5)); this.span0 = r.span; this.len0 = r.len; this.zip = damp(this.zip, zip ? 1 : 0, zip ? 14 : 6, dt);
     this.dive = damp(this.dive, q ? Math.max(deep ? smooth(0.8, 2.2, -q.y) : 0, smooth(0.9, 2, this.st.seaAt(tail.x, tail.z) - tail.y)) : 0, 12, dt); const dive = this.dive < 0.004 ? 0 : this.dive; u.uDive.value = dive;
     this.hull.on = !this.aloft; { const b = this.st.pose, H = this.hull; H.x = b.x; H.y = b.y; H.z = b.z; H.c = Math.cos(b.yaw); H.s = Math.sin(b.yaw); }
     if (dive && q) { this.brink(tip, q.x, q.z, dt); const b = this.brim, w = this.st.seaAt(b.x, b.z) - 3; tail = this.sunk.set(lerp(tail.x, b.x, dive), lerp(tail.y, Math.min(tail.y, w), dive), lerp(tail.z, b.z, dive)); } else this.off.on = false; // 鱼在船底：线从竿尖斜着回到近这一侧的船舷边入水，不横穿船身。这里只管往哪儿扎，松紧照旧听规则的
     // 真的松了多少、真的绷了几成。松着就是松着，按没按、该收该放、在不在船底都不算数
     const spare = on ? Math.max(0, r.len - r.span) : 0, slack = Math.max(0, spare - TAKE * this.flex - LATE * smooth(0.12, 0.35, r.tension)); this.extra = slack <= 0 ? 0 : damp(this.extra, slack, slack < this.extra ? 30 : 9, dt); this.tight = damp(this.tight, on ? 1 - smooth(LAX[0], LAX[1], slack) : 0, 40, dt); this.snug = on && slack <= 0 ? smooth(0.06, 0.28, r.tension) : 0; this.load = this.tight * this.straight * r.tension;
-    this.burn = damp(this.burn, on && q ? this.tight * this.straight * smooth(HOT_T[0], HOT_T[1], r.tension) * smooth(HOT_F[0], HOT_F[1], tug.strain) : 0, 11, dt); this.snapT += dt; u.uBurn.value = this.snapT < 0.25 ? Math.max(this.burn, 0.6) : this.burn; u.uTaut.value = this.tight * this.straight * smooth(0.28, 0.6, r.tension); u.uPluck.value *= Math.exp(-9 * dt); this.wild *= Math.exp(-5 * dt);
+    this.burn = damp(this.burn, on && q ? this.tight * this.straight * Math.max(0.38 * smooth(HOT_T[0], HOT_T[1], r.tension), tug.red || tug.strain > 0.02 ? 0.5 + 0.5 * tug.strain : 0) : 0, 14, dt) /* 先是竿尖那一截发橙；真太紧了，红就顺着线往鱼嘴爬，爬到头就断 */; this.snapT += dt; u.uBurn.value = this.snapT < 0.25 ? Math.max(this.burn, 0.6) : this.burn; u.uTaut.value = this.tight * this.straight * smooth(0.4, 0.95, r.tension); u.uPluck.value *= Math.exp(-9 * dt); this.wild *= Math.exp(-5 * dt);
     // 有了就从竿尖甩出去，没了就飞快地缩回竿尖
     const fresh = on && !this.had; if (fresh) this.k = 0; this.had = on; this.k = on ? Math.min(1, this.k + dt * 5) : Math.max(0, this.k - dt * 3.4 * this.slow); if (on) this.slow = 1; this.on = this.k > 0.002; this.touched = 0; u.uAl.value = !this.on ? 0 : on ? 1 : smooth(0, 0.35, this.k);
     const p = this.p, last = this.last, ex = tip.x - this.tip0.x, ey = tip.y - this.tip0.y, ez = tip.z - this.tip0.z; this.tip0.copy(tip); this.rod();
