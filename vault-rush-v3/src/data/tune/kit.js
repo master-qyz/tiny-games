@@ -8,7 +8,20 @@ export const KIT = {
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
   wok:{ ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:3, right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
     cost:1.5, hear:12, chase:6, kick:.8, foot:1.08, topple:.38, toss:7, cone:.38, lip:1.47, spring:.62, rebound:.53, puff:.13,
-    fly:.6, per:.03, gap:.075, arc:8, rise:.25, trail:.27, cam:1.2, pan:8, look:.55, catMax:1.5, catCam:.64, glint:.055, curl:.18, roll:.29, tail:1.65, stop:.055, shake:.32, dip:2.7, bounce:.32, reject:.46, scatter:2.2 }, // 架锅、下锅、满汉全席；响声和踢锅；出锅的弧线和落地
+    fly:.6, per:.03, gap:.07, landGap:.075, arc:8, rise:.25, trail:.15, reject:.46, scatter:2.2,
+    // 入锅散成扇面，末件落下才压到底。大件多坐一拍
+    scoop:.19, scatterX:.83, heap:.29, stackY:.096, scoopArc:1.55, lift:1.28, small:.84, heavyScale:.85, turn:2.4, fold:.075,
+    stop:.06, shake:.32, full:14, jumpY:.78, extra:1.65, sway:.43, flutter:.19, crush:.13, springMin:.065, launch:.58,
+    airScale:1.7, turns:1.82, heavySpin:.26, bow:3.4, streak:.21, shade:.32, floor:.047, shadowAlpha:.34,
+    // 镜头只借用一次偏移，不改玩家的前瞻。屏幕边沿按相机视锥留空
+    cam:.18, farCam:.075, fadeZ:3, push:.25, back:.4, roomX:.72, roomZ:.57, frameTop:.67, pan:.78,
+    receipt:.85, echo:.43, echoX:106, echoY:126, echoBow:58, stamp:.19, pop:.22, bigPop:.42, dip:.98, release:.18, bounce:.3, settle:2.1,
+    curl:.12, catMax:.6, dive:3, catCam:.68, glint:.055, tail:1.65, roll:.32, ears:.32, twitch:.66, curlScale:.76, leap:1.18, paw:33, spread:1.1, peek:.7,
+    guardLook:8, glance:.74, shoutY:3, kickAt:.63, boot:.18, tipAngle:1.83, overshoot:.56, flipY:.65, flipX:.76, flipHop:.62, tossUp:1.36,
+    bubble:1.05, steamSize:.43, steamUp:1.56, steamSpeed:.3, heat:.7, red:.14, hiss:12, bubbleVol:.55, ping:.82, chime:.048, rattle:.45,
+  },
+  mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25, jewels:3, again:1.2, wall:.5, spread:1.2, stunBag:3, stunCash:1.5 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力；一包最多几件小件；接住后隔几秒才能再抛；落点离墙多远；整包没进散多开；砸晕保安：袋子和金条、钞票包
+  score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
   tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
   tray:{
     reach:1.1, sight:1.25, rate:36, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
@@ -19,11 +32,31 @@ export const KIT = {
     // 转向时留下旧速度，起步轻，急停、掉头重。过线以后给半秒追到重心底下
     drag:3.1, start:.21, inertia:.079, gain:.044, max:.25, save:1.7, pushStick:.24, brace:.22, warn:.62, lean:.56, lag:12,
     hop:.23, arc:.68, tip:.33, bounce:.82, wait:.52, shake:.28, stop:.075, pin:.32, pitch:.74, rise:.047, limit:2.25,
+    // 花色货往外探，纸钞错开半捆。层高的换算只给画面用
+    stagger:.17, scatterSeed:17.4, reachOut:.28, twist:.68, twistStep:2.4, spread:.11, ripple:.12, turn:.24, accent:1.24, fan:.48,
+    jumpTime:.28, arch:.22, archY:.22, hopY:1.23, swell:.44, squash:.19, spring:.14, settle:.12,
+    stepAt:15, every:5, feet:[1,1.24,1.5,1.96], toes:[0,.085,.043,.052], stride:[1,.72,.61,.42], face:['grin','scream','heave','splat'],
+    effort:.14, tiltHead:.36, grab:23, strain:.79, slow:.75, flare:32, thump:.12, shock:.3, scatterY:.86, scatterX:.46, scatterT:.39,
+    cheer:10, louder:1.65, word:.46, wordScale:.28, wordX:142, wordY:56,
+    slide:.42, draw:.86, pull:1.3, pluck:.04, sag:.085, unloadStart:.13, unloadEnd:.036, speedUp:.84, ding:.84, unloadRise:1.3,
   },
   skates:{ speed:1.35, glide:6, sway:1.35, bump:5, brake:.55 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
-  hammer:{ wind:.45, down:.12, numb:.5, sec:8, r:5, ahead:1.75, snap:1.25, stun:3, push:8, lift:4, stop:.075, shake:.65, scrape:.12, loss:1, // 举锤、落锤、手麻、扣钟；半径、落点、吸附柜心；眩晕、击退、腾空、顿帧、震动、擦火间隔、掉秒牌亮多久
+  hammer:{ wind:.45, down:.12, numb:.5, sec:8, r:5, ahead:1.75, snap:1.25, stun:3, push:8, lift:4, stop:.08, shake:.96, scrape:.12, loss:1, // 举锤、落锤、手麻、扣钟；半径、落点、吸附柜心；眩晕、击退、腾空、顿帧、震动、擦火间隔、掉秒牌亮多久
     pick:.9, line:.46, gap:.5, row:9, front:.68, air:.47, arc:1.6, roll:.85, double:.32, charges:3, stick:1.6, fuseR:4, // 收货距离、第一件离脚多远、间距、每排最多几件、横排往前挪几米、飞多久、多高、滚速；双击间隔、爆竹上限、贴多远、波及半径
-    wind3:1.2, range:14, width:1, assist:.42, recoil:2, kick:.23 }, // 礼花筒蓄力、射程、半宽、朝车尾校正的弧度、后坐距离和时间
+    wind3:1.2, range:14, width:1, assist:.42, recoil:2, kick:.23, // 礼花筒蓄力、射程、半宽、朝车尾校正的弧度、后坐距离和时间
+    pose:{ toe:.14, heel:.56, lean:.65, stretch:.16, crouch:.09, reach:1.95, swing:2.05, side:.36, turn:.65, back:.24, bury:.45, pull:.33, glint:.14, flash:.39, breath:.2, puff:.045, fuse:.24, burn:.055,
+      hop:.52, jump:.34, wait:.06, travel:.17, rattle:.052, tremor:56, door:.13, step:.038, fold:.48, hang:1.5, sway:13, bent:.32, spin:.48, hatSide:.29, hat:7.6, stars:1.55, blast:.07 },
+    loot:{ cap:24, stacks:10, beat:.036, size:1.78, land:1.27, high:2.84, low:2.22, spread:2.17, wide:3.8, out:1.26, fan:2.45, turns:1.45, bounce:.19, spring:.31, roll:.27, hop:.083, pitch:.78, rise:.084, loud:.66,
+      collect:.29, pull:.055, faster:.91, pause:.52, tip:.68, reach:1.28, up:.12, limit:2.27, bass:.78, gain:.095, fade:.72, pitchMax:2.25, lift:8, offset:9, stagger:.035, drift:.28 },
+    burst:{ scars:6, blocks:152, gems:18, crack:.12, radius:3.12, travel:.32, wave:.47, ground:.063, flashY:.65, beat:.08, light:5, scale:.8,
+      smoke:24, dustLow:12, speed:14, start:.68, dust:{ size:.65, speed:1.1, up:.66, life:.52, alpha:1.5 }, sparks:34, sparksLow:14, spark:{ size:.18, speed:7, up:4.5 },
+      flare:.31, rays:15, raysLow:8, ray:.74, long:.99, thick:.082, glow:5.1, stones:6, small:3, near:.59, far:1.22, pearl:.1, gem:.257, shine:1.45,
+      stars:7, top:.4, thump:{ rate:1.22, vol:.65 }, glint:{ speed:1.8, up:1.75, size:.59, life:.36 }, glass:14, glassLow:6, pane:{ speed:6, up:4.9, size:.49, spread:1, life:.95, color:'#96f4ff' }, bills:9, billsLow:4, notes:{ speed:8.2, up:5.65, size:.74, life:1.65, spread:1 },
+      debris:1.46, bricks:31, bricksLow:16, chunk:.57, crumble:.89, drop:.43, fly:.67, edge:.97, scatter:3.5, fall:.52, throw:3.8, height:1.77, brick:.31, crumb:.126, powder:{ speed:3.3, up:1.7, size:.5 }, split:{ vol:.6, rate:.76 },
+      jet:28, ribbon:81, ribbonLow:42, muzzle:1.52, stride:.42, paper:6, paperLow:3, stream:{ size:.4, up:3, speed:5, spread:.85, life:1.48 }, burn:{ speed:2, up:1.6, size:.18, life:.28 },
+      tail:14, linger:.77, twist:2.2, whirl:14, coil:.86, tape:.34, strip:1.25, satin:2.75, fume:.94, puff:.061, hat:1.82, soot:{ speed:.41, up:1.47, size:.57, life:.84, color:'#544d60' },
+      boom:{ vol:.78 }, bang2:{ rate:1.45, vol:.9 }, bang3:{ rate:1.1, vol:1 }, fuse:{ rate:1.22, vol:.6 }, gulp:{ vol:.82, rate:.81 }, gleam:{ rate:1.5, vol:.7 } },
+  },
   horn:{ place:.5, live:15, pick:1.2, uses:2, cd:1.1 }, // 空地按几秒、管多久、捡回距离、最多放几次、最短喊话间隔
   cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2, dash:7.5, near:.95, rush:1.4, carry:1 }, // 多远的都引；举多久；定住多久；冷却；冲过头摔几秒；红布点离人多远；冲多快、离布多近算冲过、最多冲几秒；抱着货一晚能甩几次
   hoodie:{ sec:6, run:5.2, tripR:1, tripT:2.2 },   // 引几秒；跑多快；多近被绊一跤、多久才会再绊

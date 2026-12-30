@@ -6,6 +6,7 @@ import { KIT } from '../../../data/tune.js';
 import { BTN, TEXT } from '../../../data/kit.js';
 import { keyedText } from '../../../core/keys.js';
 import { h, clamp, wrapAngle } from '../../../core/util.js';
+import { HammerScene } from './hammerScene.js';
 import { HammerArt } from './hammerArt.js';
 import { HammerWalls, clear, entry } from './hammerWalls.js';
 import { Once, toolHint } from './teach.js';
@@ -30,7 +31,7 @@ export default class Hammer {
   build() {
     const S = this.S, plan = S.run.plan; this.walls = new HammerWalls(S);
     this.bank = S.run.place.kind === 'bank' && !plan.act && !plan.mini && !plan.big; this.walls.prepare(this.bank && this.lv >= 3);
-    this.art = new HammerArt(S, this.lv, this.walls.cracks.length); this.list = Array.from({ length: this.art.marks.count }, () => ({}));
+    this.art = new HammerArt(S, this.lv, this.walls.cracks.length); this.show = new HammerScene(this, inside); S.level.afterPose((dt) => this.show.after(dt)); this.list = Array.from({ length: this.art.marks.count }, () => ({}));
     this.teach = new Once(S, { key: 'hammer', ic: 'hammer', title: TEXT.hammer.name, text: L(`空手按住 {tool} ${K.wind} 秒，松手砸。每锤扣 ${K.sec} 秒，跑过就收货。`, `With free paws hold {tool} for ${K.wind}s, then release. Each swing costs ${K.sec}s. Run over the loot.`), at: () => this._goal(), ok: () => this.success, say: L('陈伯说了，保修不保墙。', 'Uncle Chen guarantees the hammer. Walls sold separately.') });
   }
   start() {
@@ -46,7 +47,7 @@ export default class Hammer {
     }
     if (!best) return null; this.tip.x = best.x; this.tip.z = best.z; return this.tip;
   }
-  hud() { this.loss = h('b.kt-hammer-loss.num', L(`−${K.sec} 秒`, `−${K.sec}s`)); this.loss.hidden = true; this.S.hud.e.clock.append(this.loss); }
+  hud(root) { this.show.goods.hud(root); this.loss = h('b.kt-hammer-loss.num', L(`−${K.sec} 秒`, `−${K.sec}s`)); this.loss.hidden = true; this.S.hud.e.clock.append(this.loss); }
   prefer(t) { return this.back || this.raising || this.fall ? null : t; }
   press() { return !!(this.back || this.raising || this.fall); }
   _plan(t) { return t.kind === 'bar' ? (t.smashPlan ||= ['break', t.verb]) : null; }
@@ -120,8 +121,7 @@ export default class Hammer {
   _hit() {
     const S = this.S, P = S.player, f = this.f, n = this.n; this._scan(); this.success ||= this.count > 0; if (this.count && S.run.usedKit) S.run.usedKit.hammer = 1; n.swings++; this.back = K.numb;
     if (f.gun) { this.fired = true; n.shots++; this.kick = K.kick; }
-    for (const b of this.live) { b.o.visible = false; S.light.burst(b.x, b.z, 1, 4.5, 6, 1, '#ffb060'); S.fx.emit('smoke', _a.set(b.x, .7, b.z), 13, { speed: 3.4, up: 1.6 }); S.fx.emit('spark', _a, 26, { speed: 7, up: 5 }); n.crackers++; }
-    if (this.live.length) S.audio.play('explode', { vol: .8 }); this.live.length = 0;
+    this.show.hit(); n.crackers += this.live.length; this.live.length = 0;
     const before = n.walls, broken = n.cases;
     for (let i = 0; i < this.count; i++) {
       const { kind, o, src } = this.list[i];
@@ -131,22 +131,20 @@ export default class Hammer {
       if (kind === 'glass') o.break?.('hammer');
       if (kind === 'guard') {
         const dx = o.x - src.x, dz = o.z - src.z, r = Math.hypot(dx, dz);
-        if (S.guards.down(o, K.stun, 'hammer', K.push * (r ? dx / r : f.dx), K.push * (r ? dz / r : f.dz), K.lift)) { n.stunned++; o.stun = Math.max(K.stun, o.stun); }
+        if (S.guards.down(o, K.stun, 'hammer', K.push * (r ? dx / r : f.dx), K.push * (r ? dz / r : f.dz), K.lift)) { n.stunned++; o.stun = Math.max(K.stun, o.stun); this.show.down(o); }
       }
     }
     if (n.walls > before) { S.refreshPaths(); S.api.route?.reroute(); }
     f.row = null;
     for (let i = 0; i < this.count; i++) {
-      const { kind, o, src } = this.list[i]; this.source = src;
-      if (kind === 'case' && S.crack._shatter(o, 'hammer', this.pop)) n.cases++;
-      if (kind === 'box' && !o.done && !o.claim) { S.crack.reveal(o, this.pop, HIT); n.boxes++; }
+      const { kind, o, src, delay } = this.list[i]; this.source = src; this.delay = delay;
+      if (kind === 'case' && S.crack._shatter(o, 'hammer', this.pop)) { n.cases++; this.show.shatter(o, delay); }
+      if (kind === 'box' && !o.done && !o.claim) { S.crack.reveal(o, this.pop, HIT); this.show.door(o, delay + (src.row?.i || 0) * K.pose.step); n.boxes++; }
       if (kind === 'gold') while (o.n > (o.res || 0)) { const j = --o.n; this.pop(S.take.make('gold', { ...o.src, how: 'hammer' }), o.h[j], o.slots[j]); n.gold++; }
     }
     if (n.cases > broken) S.bus.emit('smash', { kind: 'case', n: n.cases - broken, how: 'hammer' });
     S.audio.play('hammer'); S.audio.play('doorbang', { rate: .74, vol: .7 }); S.engine.shake(K.shake); S.hitStop(K.stop);
-    S.fx.emit('spark', _a.set(f.x, .38, f.z), 36, { speed: 6, up: 4 }); S.fx.emit('dust', _a, 20, { speed: 4, up: 2 });
-    if (f.gun) { S.audio.play('partycannon'); const paper = { up: 5, speed: 4, size: .26, spread: 1.6 };
-      for (let i = 0; i < f.len; i++) S.fx.emit('confetti', _a.set(f.x + f.dx * i, 1.3, f.z + f.dz * i), i < 3 ? 24 : 9, paper); }
+    if (f.gun) S.audio.play('partycannon');
     S.noise(K.sec, f.gun ? L('礼花开道！', 'Make way!') : L('轰！', 'Boom!'), _a.set(f.x, 0, f.z), 'hammer'); P.act('smash', .2);
   }
   // 先找整条空地。正前方摆不开就沿柜台一字排，隔着墙响的爆竹在当地排。
@@ -166,9 +164,9 @@ export default class Hammer {
   pop = (it, h, from) => {
     const S = this.S, b = this.source, row = b.row ||= this._row(b), { dx, dz } = row, i = row.i++;
     const d = K.line + (i % (row.n || 1)) * K.gap, tx = row.x + dx * d, tz = row.z + dz * d;
-    const to = new THREE.Vector3(tx, .08, tz); it.m.hammer = true;
-    S.items.launch(h, from, to, { dur: K.air + (i % 4) * .035, arc: K.arc + (i % 3) * .28, s0: 1.35, s1: 1.05, done: (q) => {
-      const l = S.items.drop(it, tx, .08, tz, dx * K.roll, .65, dz * K.roll, { h: q, hold: 0 }); l.hammer = true;
+    const to = new THREE.Vector3(tx, .08, tz), flight = this.show?.goods.add(it, h, from, to, b, i, this.delay); it.m.hammer = true;
+    S.items.launch(h, from, to, { dur: K.air + (i % 4) * K.loot.stagger, arc: K.arc + (i % 3) * .28, s0: 1.35, s1: 1.05, done: (q) => {
+      const l = S.items.drop(it, tx, .08, tz, dx * K.roll, .65, dz * K.roll, { h: q, hold: 0 }); l.hammer = true; if (flight) flight.l = l;
     } });
   };
   noise(n) {
@@ -176,7 +174,8 @@ export default class Hammer {
     n.sec = K.sec;
     if (!this.S.alarm && this.loss) { this.loss.hidden = false; this.until = this.S.t + K.loss; this.S.hud.kick(this.loss, 'drop'); }
   }
-  update(dt) {
+  update(dt, raw = dt) {
+    this.raw = raw;
     const S = this.S, P = S.player, f = this.f; this.art.marks.count = 0; this.teach.update(dt);
     if (this.until && S.t >= this.until) { this.loss.hidden = true; this.until = 0; }
     this.back = Math.max(0, this.back - dt); this.tap = Math.max(0, this.tap - dt);
@@ -203,5 +202,5 @@ export default class Hammer {
     const b = this.btn; b.text = this.back ? WAIT : this.up + 1e-8 < K.wind ? BTN.hammer : this.f.gun ? FIRE : READY; b.busy = !!this.back || !free(this.S.player); return b;
   }
   alarm() { this.teach.shut(); }
-  leave() { this.teach.shut(); if (this.raising) this.cancel(); }
+  leave() { if (this.art.burning) this.S.audio.loop('fuse', 0); this.teach.shut(); if (this.raising) this.cancel(); }
 }

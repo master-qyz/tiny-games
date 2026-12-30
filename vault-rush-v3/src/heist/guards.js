@@ -141,6 +141,7 @@ export class Guards {
       if (g.state !== 'stun' && !pose?.seat) for (let j = i + 1; j < this.list.length; j++) { const o = this.list[j]; if (o.by?.pose?.seat) continue; const ex = o.x - g.x, ez = o.z - g.z, e = ex * ex + ez * ez; if (e < 0.72 && e > 1e-6) { const l = Math.sqrt(e), p = (0.85 - l) * 0.5; if (g.state !== 'sleep') { g.x -= (ex / l) * p; g.z -= (ez / l) * p; } if (o.state !== 'stun' && o.state !== 'sleep') { o.x += (ex / l) * p; o.z += (ez / l) * p; } } } // 互相推开
       const r = g.ch.root; if (pose?.seat) r.position.copy(pose.seat); else r.position.set(g.x, g.y, g.z); r.rotation.y = g.yaw;
       if (S.poseDt !== 0) g.ch.animate(S.poseDt ?? dt, { duty: g.state, sit: !!pose?.seat, elapsed: g.t, gaze: IDLE.has(g.state) ? 0 : Math.sin(Math.atan2(P.pos.x - g.x, P.pos.z - g.z) - g.yaw), speed: g.state === 'stun' || g.state === 'pin' ? 0 : Math.hypot(g.vx, g.vz), carry: 'none', action: pose?.action || 'none', stun: g.state === 'stun', scared: false, lean: pose?.lean || 0 });
+      if (S.poseDt !== 0 && g.lookUp) g.ch.anchors.head.parent.rotation.x -= g.lookUp; // 只仰头，不改巡逻和视线
     }
   }
   _stunned(g, dt) {

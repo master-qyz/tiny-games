@@ -24,7 +24,7 @@ export function wokTrail(path, mouth) {
   const n = 96, gold = new THREE.Color(0xffae24), hot = new THREE.Color(0xfffd9a);
   for (let i=0; i<=n; i++) {
     path(v.set(0,mouth.y,1),a,i/n);
-    for (const x of [-.14,-.11,-.055,.055,.11,.14]) { pts.push(x,v.y,v.z); (Math.abs(x)<.1 ? hot : gold).toArray(rgb,rgb.length); }
+    for (const x of [-.14,-.11,-.055,.055,.11,.14]) { pts.push(v.x+x*K.streak/.14,v.y,v.z); (Math.abs(x)<.1 ? hot : gold).toArray(rgb,rgb.length); }
     if (i) for (let j=6*i-6; j<6*i; j+=2) ids.push(j,j+1,j+6,j+1,j+7,j+6);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3)); g.setIndex(ids);
@@ -37,4 +37,12 @@ export function wokTrail(path, mouth) {
     g.setDrawRange(l*18,(r-l)*18);
   };
   return o;
+}
+
+// 每片只有十六个三角，借同一份圆面；动 transform，不改几何体。
+export function wokShadows(S) {
+  const K = KIT.wok, geo = new THREE.CircleGeometry(1,16), mat = new THREE.MeshBasicMaterial({color:0x340f0a,transparent:true,opacity:K.shadowAlpha,depthWrite:false});
+  const o = new THREE.Group(); geo.rotateX(-Math.PI/2);
+  for (let i=0; i<K.show; i++) { const dot = new THREE.Mesh(geo,mat); dot.visible = false; o.add(dot); }
+  S.scene.add(o); S.warm.push(o); S.rf?.hide.push(o); return o.children;
 }

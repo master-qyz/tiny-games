@@ -63,13 +63,39 @@ export function parabola(to, a, k) {
   const t = clamp((k-K.rise)/(1-2*K.rise),0,1), u = t*t*(3-2*t);
   return to.set(lerp(a.x,to.x,u),lerp(a.y,to.y,k) + 4*k*(1-k)*K.arc,lerp(a.z,to.z,u));
 }
+export const flight = (dur,i) => dur+i*(K.landGap-K.gap);
 export const seconds = (x,z,m) => K.fly + Math.hypot(x-m.x,z-m.rear)*K.per;
-export function gather(S, list, x, z) {
-  const I = S.items, to = new THREE.Vector3(x,K.lip-K.spring,z);
-  for (let i = 0; i < list.length; i++) {
-    const q = list[i]; if (i >= K.show) { if (q.h) I.kill(q.h); q.h = null; continue; }
-    q.h ||= I.make(q.it.type,q.it); I.launch(q.h,_a.set(q.x,q.y,q.z),to,{ dur:K.pour,arc:1.1,spin:.35,s1:q.heavy ? .85 : .42, done: () => {} });
+// 只按比例抽画面上的代表，保留头尾。
+export const sample = (i,len,n) => i >= n ? len : Math.round(i*(len-1)/Math.max(1,n-1));
+const restInPot = () => {};
+function scoop(I,f,k,x,y,z,s) {
+  const u = Math.sin(k*Math.PI);
+  I.place(f.h,x+Math.sin(f.yaw)*u*K.scatterX,y,z+Math.cos(f.yaw)*u*K.scatterX,f.yaw+u,f.spin*u,0,s);
+}
+export function gather(S,list,x,z) {
+  const I = S.items, n = Math.min(K.show,list.length);
+  for (let i=0; i<n; i++) {
+    const j = sample(i,list.length,n), q = list[j], a = i*K.turn, d = q.heavy ? 0 : K.heap;
+    for (let l=j+1; l<sample(i+1,list.length,n); l++) { const e = list[l]; if (e.h) I.kill(e.h); e.h = null; }
+    const delay = (K.pour-K.scoop-K.fold)*i/Math.max(1,n-1), to = new THREE.Vector3(x+d*Math.cos(a),K.lip-K.spring+i*K.stackY,z+d*Math.sin(a));
+    q.h ||= I.make(q.it.type,q.it);
+    I.place(q.h,q.x,q.y,q.z,a);
+    I.launch(q.h,_a.set(q.x,q.y,q.z),to,{ delay,dur:K.scoop,arc:K.scoopArc,spin:K.turn,yaw:a,s0:K.lift,s1:q.heavy ? K.heavyScale : K.small,draw:scoop,done:restInPot });
   }
+}
+// 中段向外挑。曲线和金线共用同一条弧，末端始终跟着车尾。
+export function arc(to,a,k) {
+  const dx = to.x-a.x, dz = to.z-a.z, u = K.bow*Math.sin(Math.PI*k)/Math.max(1,Math.hypot(dx,dz));
+  parabola(to,a,k); to.x += dz*u; to.z -= dx*u; return to;
+}
+function fling(I,f,k,x,y,z) {
+  const u = Math.min(1,k/K.trail,(1-k)/K.trail), scale = lerp(K.small,f.s0,u);
+  I.place(f.h,x,y,z,f.yaw+k*Math.PI,f.spin*k*2*Math.PI,Math.sin(k*Math.PI)*f.spin,scale);
+}
+function spill(I,l) {
+  const u = Math.min(1,l.t/K.topple), a = Math.sin(Math.PI*u);
+  I.place(l.h,l.x,l.y+K.tossUp*a,l.z,l.yaw,l.pitch+a*K.turn,l.roll,1+a*K.flutter);
+  if (u>=1) l.draw = null;
 }
 /** 原来的模型和价签一起落地。被弹回的重货仍能推，不能当一捆散钞来捡。 */
 function drop(S,q,x,y,z,i,back) {
@@ -84,34 +110,37 @@ function drop(S,q,x,y,z,i,back) {
     } else land();
     return;
   }
-  S.items.drop(q.it,x,y,z,Math.cos(a)*d,d,back ? d + Math.abs(Math.sin(a))*d : Math.sin(a)*d,{ h,hold:K.reject });
+  const loose = S.items.drop(q.it,x,y,z,Math.cos(a)*d,d,back ? d + Math.abs(Math.sin(a))*d : Math.sin(a)*d,{ h,hold:K.reject });
+  if (!back) loose.draw = spill;
 }
 export function spillWok(S,list,x,z) { for (let i=0; i<list.length; i++) drop(S,list[i],x,K.lip,z,i,false); }
 
 /** 整锅起飞就装车，按同一趟的余货换货。车开走、锅被收走或踢翻，都不影响这笔账。 */
 export function rear(V) { return V.speed ? V.root.position.z - V.van.rear : V.mouth.rear; }
-export function serve(S,list,by,x,z,hit) {
+export function serve(S,list,by,x,z,hit,land) {
   const V = S.van, I = S.items, m = V.mouth, n = Math.min(K.show,list.length), dur = seconds(x,z,m), rest = list.map(q => q.it);
   let net = 0, refused = 0;
   for (const q of list) {
     rest.shift(); const r = V.load(q.it,{ by,rest,selfFly:true,kit:'wok' });
-    if (r) { net += r.net; q.c = r.c; } else refused++;
+    if (r) { net += r.net; q.net = r.net; q.c = r.c; } else refused++;
   }
   // 一锅里，后来的好货也能挤掉先装的便宜货。它还在天上，照拒收处理。
   for (const q of list) if (q.c && !S.run.cargo.includes(q.c)) { V.flying?.delete(q.c); q.c = null; refused++; }
   const mouth = (o) => { const v = V.mouth; o.set(v.x,v.y,rear(V)); };
   for (let i=0; i<n; i++) {
-    const q = list[i]; I.unfly(q.h); q.h.above = true;
-    I.launch(q.h,_a.set(x,K.lip,z),mouth,{ dur,delay:i*K.gap,path:parabola,spin:q.heavy ? .26 : .72,s0:q.heavy ? .91 : q.it.type === 'cash' || q.it.type === 'gold' ? 2.3 : 1.5,s1:.84,
+    // 出锅间隔只管画面。按原来的顺序和时点摆车、退货，以免改变后续的换货和随机数。
+    const q = list[sample(i,list.length,n)], model = q.h; I.unfly(model); model.above = true; q.h = null;
+    I.launch(model,_a.set(x,K.lip,z),mouth,{ dur:flight(dur,i),delay:i*K.gap,path:arc,draw:fling,spin:q.heavy ? K.heavySpin : K.turns,s0:q.heavy ? K.heavyScale : K.airScale,yaw:i*K.turn,
       done: (h,o) => {
-        const v = V.mouth;
+        const v = V.mouth; let count = 0, gain = 0;
+        if (q===list[i]) q.h = h; else I.kill(h);
         for (let j=i; j<list.length; j+=n) {
-          const e = list[j];
+          const e = list[j]; gain += e.net || 0;
           if (!e.c) drop(S,e,v.x,v.y,rear(V),j,true);
-          else { if (e.h) I.kill(e.h); V.flying?.delete(e.c); if (S.run.cargo.includes(e.c)) { if (e.c.roof) V.tieRoof(e.c); else v.stack.put(e.c,v.stack.spot(e.it.type)); } }
+          else { if (e.h) I.kill(e.h); V.flying?.delete(e.c); if (S.run.cargo.includes(e.c)) { if (e.c.roof) V.tieRoof(e.c); else v.stack.put(e.c,v.stack.spot(e.it.type,true)); count += e.c.n; } else gain -= e.c.value; }
         }
-        if (!i) hit(net,refused); if (i === n-1) S.audio.play('total');
+        land?.(i,count,gain,i===n-1); if (!i) hit(net,refused); if (i === n-1) S.audio.play('total');
       } });
   }
-  return dur + (n-1)*K.gap;
+  return dur + (n-1)*K.landGap;
 }

@@ -114,3 +114,15 @@ test('普通抛按塔高，墙挡住就留在这边，三级短按不耗喊声',
   assert.ok(!t.used); assert.ok(t.fall.len > 0 && t.fall.len < 1.5); t._land(); assert.ok(S.items.loose.every((l) => l.z < 1.5));
   const u = table(); u.fill(15); u._key(.01, { pressed: true, down: true }); assert.equal(u.fall.len, u.height);
 });
+test('长塔抽样不漏中间的画，未显示的钞票仍在原来的位置上',()=>{
+  const t = table(); t.fill(20,'cash'); t.fill(1,'painting'); t.fill(60,'cash');
+  assert.equal(t.visible.length,K.layers); assert.ok(t.visible.includes(t.list[20]));
+  assert.equal(t.list[20].it.type,'painting'); assert.equal(t.list[21].it.type,'cash');
+  assert.ok(Math.abs(t.height-80*K.size.cash[0]-K.size.painting[0])<1e-6);
+});
+test('要倒时慢到四分之三，放下立刻还原，不抹掉追逐的慢动作',()=>{
+  const t = table(), game = t.S.game = {timeScale:1};
+  t._slow(true); assert.equal(game.timeScale,.75); t._park(); assert.equal(game.timeScale,1);
+  t._lift(); t._slow(true); game.timeScale=.35; t._slow(false); assert.equal(game.timeScale,.35);
+  t._slow(true); assert.equal(game.timeScale,.35);
+});

@@ -123,7 +123,7 @@ export class VanDock {
     if (!(this.nextTie > S.t)) { S.audio.play('hitch'); S.engine.shake(OVER.shake); this.nextTie = S.t + OVER.shake; }
   }
   _show(c, opt) {
-    const S = this.S, q = c.box ? this.trailer : this.mouth, st = q.stack, from = opt.from ? _v.copy(opt.from) : _v.set(q.x, 1, q.rear + 1.5), heft = LOOT[c.type].heft, sp = c.free || c.roof ? null : st.spot(c.type), o = { delay: opt.delay, dur: opt.dur ?? 0.38, arc: opt.arc ?? 0.7, spin: opt.spin ?? 1, s1: sp?.s ?? 1 };
+    const S = this.S, q = c.box ? this.trailer : this.mouth, st = q.stack, from = opt.from ? _v.copy(opt.from) : _v.set(q.x, 1, q.rear + 1.5), heft = LOOT[c.type].heft, sp = c.free || c.roof ? null : st.spot(c.type), o = { draw: opt.draw, delay: opt.delay, dur: opt.dur ?? 0.38, arc: opt.arc ?? 0.7, spin: opt.spin ?? 1, s1: sp?.s ?? 1 };
     if (c.free) { const h = opt.h || S.items.make(c.type, c.item); this.root.updateMatrixWorld(true); S.items.launch(h, from, _w.set(this.at.x, 2.2 + this.van.tall, this.at.rear - 1).clone(), { ...o, spin: 0, arc: 1.2, done: (k) => { if (k.mesh) { k.mesh.position.set(0, 0, 0); k.mesh.rotation.set(0, 0, 0); /* 飞过来用的是场景坐标 */ this.mount(k.mesh); } else S.items.kill(k); this.dipV += 0.5; opt.landed?.(c); } }); return; } // 老物件、金猫的零件：绑车顶
     st.root.updateWorldMatrix(true, false); const to = _w.set(sp?.x ?? 0, sp?.y ?? st.size.y * 0.6, sp?.z ?? 0).applyMatrix4(st.root.matrixWorld).clone();
     if (this.roof) this.flying.add(c);

@@ -84,7 +84,9 @@ export class HammerWalls extends Breach {
   }
   breach(c) {
     if (c.open) return;
-    this._breach(c);
+    // 先让碰撞和寻路一次过账，射到这段时再撤下墙板。暂时摘掉引用，免得炸药底座提前释放槽位。
+    const panel = c.panel; c.panel = null; this._breach(c); c.panel = panel; c.waiting = !!panel;
+    if (c.mesh && panel) c.mesh.visible = true;
     const G = this.S.grid; G.floor[c.at[1] * G.W + c.at[0]] = this.S.level.map.rows[c.at[1] + (c.H ? 1 : 0)][c.at[0] + (c.H ? 0 : 1)];
   }
 }

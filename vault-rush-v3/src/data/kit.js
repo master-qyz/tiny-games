@@ -12,7 +12,7 @@ export const ITEMS = {
   tramp:    { col:'fly',   size:1, from:['noodle',2],  uses:'tool',   plug:1, key:1 },
   tray:     { col:'high',  size:2, from:['tea',1],     uses:'tool',   plug:1, key:1 },
   skates:   { col:'high',  size:1, from:['tea',2],     uses:'auto',   plug:1 },
-  hammer:   { col:'loud',  size:2, from:['grocer',1],  uses:'tool',   plug:1, key:1 },
+  hammer:   { col:'loud',  size:2, from:['grocer',1],  uses:'tool',   plug:1, key:1, jostle:['plant','planter','armchair','bench','sofa','barrier','nap'] },
   horn:     { col:'loud',  size:1, from:['grocer',2],  uses:'action', plug:1 },
   cape:     { col:'risk',  size:2, from:['barber',1],  uses:'tool',   plug:1, key:1 },
   ticker:   { col:'risk',  size:1, from:['barber',2],  uses:'auto',   plug:1 },   // 赌徒怀表。不叫 watch：LOOT 里已有 watch（名表）
@@ -78,7 +78,7 @@ export const TEXT = {
 export const HOW = {
   jack:    L('站在大件旁按 {action} 推走，再按一下松手','Press {action} by big stuff to push it. Press again to let go'),
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
-  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，空手长按 {action} 弹回车旁','{tool} sets up or packs the wok. {action} sends loot. Hold with empty paws to fly back.'),
+  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，空手长按 {action} 弹回车旁','{tool} sets up or packs the wok. {action} sends loot. With empty paws, hold {action} to fly back.'),
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
   tray:    L('按 {tool} 放下或端起，按 {throw} 朝前倒，三级按住直送车尾','Press {tool} to set down or lift. {throw} tips it forward. Hold at Lv. 3 to aim for the van.'),
   hammer:  L('空手按住 {tool}，金圈亮了松手砸','With free paws, hold {tool} and release when the ring lights up'),

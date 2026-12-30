@@ -18,7 +18,7 @@ export class Breach {
   _breach(c) {
     const S = this.S, G = S.grid, w = c.w, o = { tag: 'wall', h: w.h }; c.open = true; w.solid.on = false; for (const p of this.cracks) if (p.w === w) for (const s of p.stubs || []) s.on = false;
     const H = c.H, k0 = H ? 'x0' : 'z0', k1 = H ? 'x1' : 'z1', holes = this.cracks.filter((p) => p.w === w && p.open).sort((p, q) => p[k0] - q[k0]); let at = w[k0]; c.stubs = []; const seg = (a, b) => { if (b - a > 0.05) c.stubs.push(H ? G.solidBox(a, w.z0, b, w.z1, o) : G.solidBox(w.x0, a, w.x1, b, o)); }; for (const h of holes) { seg(at, h[k0]); at = h[k1]; } seg(at, w[k1]);
-    if (c.mesh) c.mesh.visible = false; c.panel.release(c.slot);
+    if (c.mesh) c.mesh.visible = false; c.panel?.release(c.slot);
     _a.set(c.x, 0.8, c.z); S.fx.emit('dust', _a, 30, { speed: 4, up: 3 }); S.audio.play('doorbang', { vol: 0.7 });
     const M = S.api.rooms; if (c.rooms) { for (const id of c.rooms) if (id) M?.reveal(id, 'blast'); } else if (M?.crack) M.crack(c.id); else if (c.room && M && !M.isOpen(c.room)) M.reveal(c.room, 'blast'); S.bus.emit('door:open', { id: c.id, room: c.room ?? null, how: 'blast' });
   }

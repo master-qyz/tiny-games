@@ -7,8 +7,8 @@ import { KIT } from '../../../data/tune.js';
 import { TEXT, BTN } from '../../../data/kit.js';
 import { LOOT } from '../../../data/loot.js';
 import { Once, toolHint } from './teach.js';
-import { balance, steady, frame, layers, under } from './trayMotion.js';
-import { TrayView } from './trayView.js';
+import { balance, catching, steady, frame, layers, under } from './trayMotion.js';
+import { TrayView, scatter, pluck } from './trayView.js';
 
 const K = KIT.tray, LOW = { h: K.sight }, _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const up = { text: BTN.trayUp, ic: 'tray' }, park = { text: BTN.tray, ic: 'tray' }, tip = { text: BTN.trayTip, ic: 'down' };
@@ -24,7 +24,7 @@ export default class Tray {
   constructor(S) {
     this.S = S; const r = S.run, p = r.plan; this.lv = r.kit.lv?.tray ?? 1;
     this.idle = r.place.kind !== 'bank' || p.big || p.mini || p.act;
-    this.list = []; this.visible = []; this.doors = []; this.height = this.drawH = this.saved = this.charge = this.duck = this.cool = this.acc = this.pulse = 0;
+    this.list = []; this.visible = []; this.doors = []; this.height = this.drawH = this.saved = this.charge = this.duck = this.cool = this.acc = this.pulse = this.unloaded = this.chime = this.sink = 0;
     this.n = { peak: 0, picked: 0, fell: 0, clipped: 0, tips: 0, rides: 0, hit: 0, loaded: 0 }; this.glide = { m: K.glide };
     this.counter = { value: 0, fill: 0, tip: BTN.trayTip }; this.at = new THREE.Vector3(); this.pose = { seat: new THREE.Vector3(), lean: 0 }; this.goal = { x: 0, z: 0, y: 2, ic: 'tray' };
     this.hand = { kind: 'tray', pose: 'stack', name: TEXT.tray.name, icon: 'tray', empty: true, counter: this.counter, h: this.list, tower: this.list,
@@ -44,6 +44,7 @@ export default class Tray {
       text: L('贴着货架跑，货自己上盘。往歪的方向跑能救，按 {throw} 朝前倒！', 'Skim a shelf to stack up. Run into the lean to save it or press {throw} to tip it forward!'),
       at: () => this._goal(), ok: () => this.n.picked > 0, say: L('上茶喽！', 'Tea is served!') });
   }
+  hud(root) { this.view?.hud(root); }
   start() {
     const S = this.S;
     if (this.idle) { S.ui.toast(L('今晚办正事，大茶盘留在车上。', 'Serious business tonight. The tea tray stays in the van.'), 'info', 3200); return; }
@@ -80,7 +81,7 @@ export default class Tray {
   _park() {
     const S = this.S, P = S.player; this._cancel(); this.at.copy(P.pos); this.at.y = this.lv > 1 ? K.wheelY : K.ground;
     if (P.glide === this.glide) { P.glide = null; P._gk = 0; } if (this.held) P.held = null;
-    this.duck = 0; steady(this, P); this.hand.posture = null; S.mult.clear('cam', 'tray');
+    this._slow(false); this.duck = 0; steady(this, P); this.hand.posture = null; S.mult.clear('cam', 'tray');
   }
 
   // ------------------------------------------------------------ 收货
@@ -90,10 +91,11 @@ export default class Tray {
   }
   _add(it, h, pos) {
     const S = this.S, a = this.list, size = K.size[it.type];
-    a.push({ it, h, dy: size[0], size: size[1], x: pos.x, y: pos.y, z: pos.z, from: pos.clone(), t: 0, j: Math.sin(it.id * 17.4), angle: it.id * 2.4 });
-    this.pulse = 1; this.counter.value += S.take.worth(it); this.n.picked++; this.n.peak = Math.max(this.n.peak, a.length);
+    const bright = it.type==='gold' || it.type==='coin' || it.type==='painting', side = a.length%2 ? 1 : -1;
+    a.push({ it, h, bright, side, order:a.length+1, dy: size[0], size: size[1], x: pos.x, y: pos.y, z: pos.z, from: pos.clone(), t: 0, j: Math.sin(it.id * K.scatterSeed), angle: it.id * K.twistStep });
+    this.counter.value += S.take.worth(it); this.n.picked++; this.n.peak = Math.max(this.n.peak, a.length);
     if (a.length === 1) S.bus.emit('tower:start'); S.take.got(it, 'me'); S.hud.pop();
-    S.audio.play('teaclink', { rate: K.pitch + K.limit * (1 - Math.exp(-a.length * K.rise / K.limit)) });
+    S.audio.play('teaclink', { vol:a.length%K.cheer===0 && a.length<=K.cheer*3 ? K.louder : 1, rate: K.pitch + K.limit * (1 - Math.exp(-a.length * K.rise / K.limit)) });
   }
   _one(bag) {
     const S = this.S, p = S.player.pos; let best = null, dist = K.reach;
@@ -131,7 +133,8 @@ export default class Tray {
   }
   _drop(q, x, z, vx, vz, y) {
     const S = this.S; S.take.returning.add(q.it);
-    S.carry._drop(q.it, 'topple', x, y, z, vx, K.bounce, vz, { h: q.h, yaw: q.angle, hold: K.wait, spin: q.j * 5 });
+    const l = S.carry._drop(q.it, 'topple', x, y, z, vx, K.bounce, vz, { h: q.h, yaw: q.angle, hold: K.wait, spin: q.j * 5 });
+    if (y===K.ground) { l.draw = scatter; l.side = q.side; l.size = q.size; l.j = q.j; }
   }
 
   // ------------------------------------------------------------ 装车
@@ -140,9 +143,13 @@ export default class Tray {
     for (let i = 0; i < a.length; i++) {
       const q = a[i], rest = C._rest(q.it, true);
       if (!S.van.accepts(q.it, rest, box)) continue;
-      const r = S.van.load(q.it, { kit: 'tray', box, rest, from: _a.set(q.x, q.y, q.z), h: q.h, dur: K.tip + lag / K.dock, arc: K.arc });
+      const r = S.van.load(q.it, { kit: 'tray', box, rest, from: _a.set(q.x, q.y, q.z), h: q.h, dur: K.tip + lag / K.dock, arc: K.arc, draw:pluck });
       if (!r) continue; this.n.loaded++; a.splice(i, 1); this.counter.value -= S.take.worth(q.it); layers(this); this.pulse = 1;
-      S.audio.play('unload', { rate: 1 + this.n.loaded % K.dock / K.dock }); C.cashFloat += r.net; C.cashT = K.hop; return r;
+      // 卸货仍按每秒二十五件记账，只把鼓点从隔几件一响加速到件件响。
+      this.sink += q.dy*Math.min(1,K.tall/(this.drawH+q.dy));
+      const u = Math.min(1,++this.unloaded/(K.dock*K.speedUp));
+      if (this.chime<=0 || !a.length) { this.chime = K.unloadStart+(K.unloadEnd-K.unloadStart)*u; S.audio.play('unload',{rate:K.ding+u*K.unloadRise}); }
+      C.cashFloat += r.net; C.cashT = K.hop; return r;
     }
     this.blocked = true; S.refuse(); return null;
   }
@@ -202,6 +209,7 @@ export default class Tray {
       for (let i = 0; i < 7; i++) { const m = (hi + lo) / 2; if (S.grid.los(p.x, p.z, p.x + dx * m, p.z + dz * m, 0, LOW)) lo = m; else hi = m; }
       len = Math.max(0, lo - K.pinch);
     }
+    this._slow(false);
     const f = this.fall = { x: p.x, z: p.z, dx, dz, len, t: 0, mouth, y: this.at.y, ax: this.at.x, az: this.at.z, manual };
     this._cancel(); if (manual) this.n.tips++; else { this.n.fell++; S.run.stackFell += this.list.length; S.bus.emit('tower:drop', { n: this.list.length }); }
     S.audio.play(manual ? 'whoosh' : 'goldfall'); if (this.held) S.player.act('throw', K.tip);
@@ -228,7 +236,7 @@ export default class Tray {
     this._off(f);
     for (const q of this.list) if (!q.in) this._drop(q, q.lx, q.lz, q.j * f.dz, -q.j * f.dx, K.ground);
     this.list.length = 0; layers(this); this.fall = null; this.cool = K.wait; this.counter.value = 0; steady(this, S.player);
-    S.engine.shake(K.shake * (hit ? 2 : 1)); S.hitStop(K.stop); S.audio.play('land'); this.n.hit += hit;
+    S.engine.shake(K.shake * (hit ? 2 : 1)); S.hitStop(hit ? K.thump : K.stop); S.audio.play('land'); this.n.hit += hit;
     _b.set(f.x + f.dx * f.len, K.ground, f.z + f.dz * f.len);
     S.fx.emit(hit ? 'star' : 'dust', _b, hit ? 20 : 9, { speed: 3, up: 3 });
     if (hit) { S.audio.play('boing'); S.ui.floatAt(_b.setY(1.6), S.camera, L('客官，趁热！', 'Served piping hot!'), 'gold', 1.3); }
@@ -259,11 +267,18 @@ export default class Tray {
       } else if (!g.stun && g.state !== 'sleep' && g.state !== 'nap' && range(p, g) <= K.push && clear(S, p, g.x, g.z)) { this._tip(p.x - g.x, p.z - g.z); return; }
     }
   }
+  // 追逐扑空和失手有自己的慢动作，不能在收盘时一并解掉。
+  _slow(on) {
+    const game = this.S.game; if (!game) return;
+    if (on && game.timeScale===1) { game.timeScale = K.slow; this.slow = true; }
+    if (!on && this.slow) { if (game.timeScale===K.slow) game.timeScale = 1; this.slow = false; }
+  }
   update(dt) {
     const S = this.S, P = S.player; if (this.idle || S.phase !== 'play') return;
     this.teach.update(dt); this.cool -= dt;
     if (this.fall && (this.fall.t += dt) >= K.tip) this._land();
     const zone = this.held && S.van.zone(P.pos.x, P.pos.z);
+    this.chime -= dt; if (!zone || zone!==this.zone) this.chime = this.unloaded = 0;
     if (!zone || zone !== this.zone || this.full !== S.van.full || this.count !== this.list.length) { this.blocked = false; if (!zone || zone !== this.zone) this.tick = 1 / K.dock; }
     this.zone = zone; this.full = S.van.full; this.count = this.list.length;
     if (!this.fall && this.held && !P.grab && !P.busy?.lock) {
@@ -271,14 +286,15 @@ export default class Tray {
       if (this.list.length && !zone) {
         const warn = this.warn; if (balance(this, P, dt)) this._tip(this.tx, this.tz);
         else if (!warn && this.warn) { S.audio.play('goldwobble'); S.floatP(L('往歪的方向跑！', 'Run into the lean!'), 'bad', .9); }
-        else if (warn && !this.warn) S.audio.play('catchpaw');
+        else if (warn && !this.warn) { S.audio.play('catchpaw'); this.view.say(L('好险！','Phew!')); }
       } else steady(this, P);
       if (!this.fall && this.cool <= 0 && !zone) this._scoop(dt);
     }
     if (!this.fall) this._guards(zone);
     const c = this.counter; c.warn = !!this.warn; c.fill = this.warn ? 1 - this.warn / K.grace : Math.hypot(this.tx, this.tz);
-    this.view.draw(dt);
+    // 红影亮起先给一步反应，方向对了就全速追，别让慢动作拖住救塔的脚。
+    this._slow(this.held && this.warn>dt && !this.fall && !P.grab && !catching(this,S.input.move)); this.view.draw(dt);
   }
-  leave() { this.teach?.shut(); if (this.fall) this._land(); this._off(); if (this.held) this._park(); if (this.view) this.view.hide(); }
-  dispose() { this._off(); if (this.held) this._park(); }
+  leave() { this._slow(false); this.teach?.shut(); if (this.fall) this._land(); this._off(); if (this.held) this._park(); if (this.view) this.view.hide(); }
+  dispose() { this._slow(false); this._off(); if (this.held) this._park(); }
 }

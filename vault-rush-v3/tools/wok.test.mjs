@@ -104,3 +104,50 @@ test('锅热时倒数向上取整。亮起的护宝提示挡住整包货，放�
   S.player.held = {kind:'relic',item:S.take.make('relic',{})}; assert.equal(W._ready(t),2); assert.ok(t.sub && S.player.bag.length===1); S.player.held = null;
   assert.equal(W._ready(t),1); W._down(t); assert.equal(W.cook.list.length,1); assert.ok(!S.player.bag.length);
 });
+test('十四根只画十根，抽样保留头尾。红标按落地批次累计，末件和真车对齐',()=>{
+  for (const cap of [3,20]) {
+    const S = hall(cap), I = S.items, list = Array.from({length:14},()=>({it:S.take.make('gold',{}),x:1,y:1,z:2}));
+    gather(S,list,1,2); assert.equal(I.fly.length,10); assert.ok(list[0].h && list.at(-1).h);
+    assert.equal(new Set(I.fly.map(f=>f.t)).size,10); I.update(K.pour);
+    const log = []; let total = 0, hits = 0;
+    serve(S,list,'me',1,2,()=>hits++,(i,count,net,last)=>{log.push([i,count,last]);total+=net;});
+    assert.equal(log.length,0); assert.equal(I.fly.length,10);
+    for (let i=0;i<10;i++) assert.ok(Math.abs(I.fly[i].t+i*.07)<1e-6);
+    for (let j=0;j<180;j++) I.update(1/60);
+    assert.equal(hits,1); assert.equal(log.length,10); assert.ok(log.at(-1)[2]); assert.equal(log.filter(r=>r[2]).length,1);
+    assert.equal(total,S.van.value); assert.equal(log.reduce((n,r)=>n+r[1],0),S.run.cargo.length);
+    assert.equal(S.placed.length,S.run.cargo.length); assert.equal(I.loose.length+S.placed.length,14);
+  }
+});
+test('弹猫从离地到松手不超过六成秒，出锅推镜头最多一成八',()=>{
+  assert.ok(K.catMax<=.6 && K.curl<K.catMax); assert.ok(K.cam<=.18);
+});
+test('飞过深库，六成秒能起步。后半程跟着脚下走，翻滚完站回原来的高度和大小',()=>{
+  for (const hz of [30,60,120]) {
+    const S = hall(), W = new Wok(S), P = S.player, root = new THREE.Group(), dt = 1/hz;
+    P.ch = { root,mesh:{skeleton:{bones:Array.from({length:40},()=>new THREE.Bone())}} }; P.inv = P.speed = P.yaw = 0; P.r = .35;
+    S.interact = {}; S.fx = {emit:nop}; S.guards = {list:[]}; S.input = {btn:()=>({pressed:false})};
+    W.x = P.pos.x; W.z = P.pos.z; W.st = 'down'; W._fire = nop; W._range = ()=>0; S.van.mouth.rear = -24;
+    W._jump(); assert.ok(P.busy.lock);
+    for (let i=0;i<hz*.6;i++) W._ride(dt);
+    assert.equal(P.busy,null); assert.ok(root.position.y>6.2); P.speed = 3; P.pos.x += .5; const target = P.pos.clone();
+    for (let i=0;i<hz*2;i++) W._ride(dt);
+    assert.equal(P.airPose,null); assert.equal(P.pos,root.position); assert.ok(P.pos.distanceTo(target)<1e-6);
+    assert.equal(root.scale.x,1); assert.equal(root.rotation.x,0);
+  }
+});
+test('横竖屏推镜头时脚底留在画面内，能同框的车尾也在。金线只切范围，不重传顶点',async()=>{
+  const { WokView } = await import('../src/heist/mods/kit/wokView.js'), { CamRig } = await import('../src/heist/cam.js');
+  const S = hall(); S.scene = new THREE.Scene(); S.warm = []; S.player.pos.set(0,0,0);
+  const A = new WokView(S), C = new CamRig(S), v = S.van.mouth, g = A.trail.geometry;
+  A.q = {t:.3,end:1}; const idx = g.index, pos = g.attributes.position;
+  for (const asp of [.55,1,1.6,2.1]) for (const z of [-6,-12,-24]) for (const x of [-16,0,4,24]) {
+    C.cam.aspect = asp; C.cam.updateProjectionMatrix(); C.t.set(0,0,.6); C.d = 21; v.x=x; v.rear=z;
+    A.compose(C,52*Math.PI/180); C._put(C.t.x,.6,C.t.z,C.d); C.cam.updateMatrixWorld();
+    const foot = new THREE.Vector3().project(C.cam), mouth = new THREE.Vector3(x,v.y,z).project(C.cam);
+    assert.ok(Math.abs(foot.x)<1 && Math.abs(foot.y)<1 && C.d<=21*1.18);
+    if (Math.abs(x)<=4 && z>=-12) assert.ok(Math.abs(mouth.x)<1 && Math.abs(mouth.y)<1);
+    A.trail.userData.draw(0,0,x,z,.85,.4); assert.ok(g.drawRange.start>0 && g.drawRange.count<idx.count);
+    assert.equal(g.index,idx); assert.equal(g.attributes.position,pos); assert.equal(idx.version+pos.version,0);
+  }
+});

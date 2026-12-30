@@ -22,13 +22,18 @@ export class Stack {
     for (const { im } of p.parts) { im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.size.y / 2, 0), this.size.z / 2 + 1.2); im.frustumCulled = true; } return p; // 货都在车厢里：车不在画面里就整批不画
   }
   /** 给这种货找个位置，占住。返回车厢坐标 { x, y, z, yaw, tilt?, s }，塞不下返回 null（账照记，只是看不见） */
-  spot(type) { return type === 'painting' ? this._lean() : this._floor(type); }
+  spot(type, rear = false) {
+    if (type === 'painting') return this._lean();
+    // 第一件从天而降就从车尾开始码。只镜像显示位置，不改占格、找位和取随机数的顺序。
+    this.rear ??= rear;
+    const p = this._floor(type); if (p && this.rear) p.z = -p.z; return p;
+  }
   _floor(type) {
     const R = this.S.rng, [fw, fd, fh, s] = FOOT[type] || [2, 2, 0.15, 1], { nx, nz, hf } = this; let best = null, bs = 1e9; const tries = fw > 4 ? 20 : 26;
     for (let t = 0; t < tries; t++) {
       const rot = fw > 4 ? 0 : R() < 0.5, w = Math.min(nx, rot ? fd : fw), d = Math.min(nz, rot ? fw : fd), x = Math.floor(R() * (nx - w + 1)), z = Math.floor(R() * (nz - d + 1));
       let h = 0; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) h = Math.max(h, hf[(z + j) * nx + x + i]);
-      const k = h + (1 - z / nz) * 0.3 + R() * 0.05; // 车头侧(+z)先堆高，向车尾倾斜
+      const k = h + (1 - z / nz) * 0.3 + R() * 0.05;
       if (h + fh <= this.size.y + 0.02 && k < bs) { bs = k; best = { x, z, w, d, h, rot }; }
     }
     if (!best) return null;

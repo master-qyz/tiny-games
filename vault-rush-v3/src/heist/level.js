@@ -62,7 +62,7 @@ export class Level {
     const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
     this.root.add(this.floor.group, still, buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan), this.street.group, ...rooms);
     this.ceiling = buildCeiling(this.grid, S.light.L, S.run.skin); this.root.add(this.ceiling);
-    this.doorBatch?.build(); if (this.twins) this._mirror([...statics, ...this.whole], [still, ...rooms], W.group);
+    this.doorBatch?.build(); if (this.twins) this._mirror([...statics, ...this.whole, ...(this.jostle || [])], [still, ...rooms], W.group);
   }
   /** 倒影里换上替身：一样的位置、低档面数、不投影 */
   _mirror(statics, still, walls) {
@@ -115,6 +115,12 @@ export class Level {
   }
   setEntry(e, t) { for (const { piv, q } of e.leaf) piv.rotation.y = q * e.s * t * 1.75; }
 
+  // 要蹦起来的家具交给全场动态合批，仍由原房间管显隐，倒影保留原来的低面替身。碰撞不跟着动。
+  _furniture(out, o, id) {
+    const S = this.S;
+    if (!S.run.kit.items.some((key) => ITEMS[key]?.jostle?.includes(id))) { out.push(o); return; }
+    this.root.add(o); S.areas.own(o); (this.jostle ||= []).push(o); if (this.twins) S.rf.hide.push(o);
+  }
   // ---------- 陈设与货物 ----------
   /** 按 plan 建模并登记可拿的东西；碰撞盒在 planLevel 里已经加好 */
   _props(out) {
@@ -140,7 +146,7 @@ export class Level {
       coins: (it) => { const base = put(P.coinPile(), it); this._twin(base, P.coinPile); out.push(base); const sl = base.userData.slots; for (let i = 0; i < it.n; i++) { const v = sl[i % sl.length]; sack(it.x + v.x, Math.max(0.1, v.y), it.z + v.z); } },
       sack: (it) => sack(it.x, 0, it.z), case: (it) => this._case(it, put, out), art: (it) => this._painting(it, out, put),
       tower: (it) => this._tower(it, out, put), relic: () => {}, // 老物件由它自己的插件摆
-      nap: (it) => { const make = () => FURN.armchair.make({ pal: this.pal, skin, seed: 0, dark: S.light.L.dark }), o = put(make(), it); this._twin(o, make); out.push(o); }, // 值班椅；坐着打瞌睡的人由 rooms 插件派
+      nap: (it) => { const make = () => FURN.armchair.make({ pal: this.pal, skin, seed: 0, dark: S.light.L.dark }), o = put(make(), it); this._twin(o, make); this._furniture(out, o, it.kind); }, // 值班椅；坐着打瞌睡的人由 rooms 插件派
       trophy: (it) => { const ped = put(P.pedestal(), it); this._twin(ped, P.pedestal); const top = ped.userData.top.clone().applyMatrix4(ped.matrixWorld), mesh = lootMesh('trophy', { skin }); out.push(ped); mesh.position.copy(top); this.root.add(mesh); S.areas?.own(mesh, it.x, it.z); this.trophy = { x: it.x, z: it.z, top, mesh, base: ped, taken: false, src: this._src('trophy', it.x, it.z) }; this._add('trophy'); },
     };
     const sack = (x, y, z) => { S.items.drop(S.take.lay('coin', this._src('sack', x, z)), x, y, z, 0, 0, 0, { rest: true, hold: 0 }); this._add('coin'); }; // 钱袋：直接就是地上的可搬物，头一次扛起来才锁价
@@ -149,7 +155,7 @@ export class Level {
     for (const [seed, p] of this.plan.props.entries()) {
       if (p.mod || this.mine.has(p.id)) { (this.slots[p.id] ||= []).push({ x: p.x, z: p.z, yaw: p.yaw, solid: p.solid, o: p.o }); continue; }
       const make = () => (DECO[p.id] || FURN[p.id].make)({ pal: this.pal, skin, seed, dark: S.light.L.dark, arts: p.id === 'panel' && hung(p, this.plan.loot), ...p.o }), o = make(); if (p.o.k) o.scale.x = p.o.k;
-      out.push(put(o, { x: p.x, z: p.z, yaw: p.yaw + (p.o.a || 0) })); this._twin(o, make); if (S.engine.tier > 0) shade(o, p.id); // o.a：看起来稍微歪一点（弧度），碰撞盒不变
+      this._furniture(out, put(o, { x: p.x, z: p.z, yaw: p.yaw + (p.o.a || 0) }), p.id); this._twin(o, make); if (S.engine.tier > 0) shade(o, p.id); // o.a：看起来稍微歪一点（弧度），碰撞盒不变
     }
   }
   _case(it, put, out) {
@@ -212,9 +218,12 @@ export class Level {
   }
 
   // ---------- 状态推进 ----------
+  // 货和人都摆好以后再补动作，不碰碰撞和记账。
+  afterPose(f) { (this.finishes ||= []).push(f); }
   openBox(b) { b.done = true; b.anim = 0; }
   update(dt) {
     this.nooks.update(dt);
+    if (this.finishes) for (const f of this.finishes) f(dt);
     for (const b of this.boxes) if (b.done && b.open < 1) { b.open = Math.min(1, b.open + dt * 3.2); b.door.open(easeOutBack(b.open)); this.doorBatch.refresh(b.door.mesh); }
     for (const e of this.entries) {
       if (Math.abs(e.want - e.open) > 0.001) { e.open += (e.want - e.open) * (1 - Math.exp(-(e.want ? 16 : 5) * dt)); this.setEntry(e, e.open); }

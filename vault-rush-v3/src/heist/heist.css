@@ -224,3 +224,16 @@
 .hh-load.roof { gap: 5px; } .hh-load.roof > .ic { display: none; } .hh-load.roof b { min-width: 0; font-size: 1em; } .hh-load.roof .top { color: #63f6e1; }
 .hh-load.roof .tw { margin-left: 0; --hc: #63f6e1; } .hh-load.roof .tw .f { background: linear-gradient(#8affec,#25bfa9); }
 .hh-load.roof.full .tw { box-shadow: 0 0 0 2px #ff5729; } .hh-load.roof.full .top { color: #ffac76; }
+/* 车在外面时，仍用原来的红水滴接货。数字贴靠场内的一侧，触控区不变。 */
+.hh-edge.receiving { z-index: 2; opacity: 1 !important; }
+.hh-edge.received > b { visibility: hidden; }
+.hh-edge.receiving .hpt { box-shadow: 0 0 0 3px #fff5cc, 0 0 0 6px #ffb324, 0 3px 10px 4px #49230c99; }
+.hh-edge .cargo-bill { position: absolute; margin: 0 12px; padding: 4px 9px; border-radius: 7px; background: #3d180ef5; box-shadow: 0 2px 0 #8c3816, inset 0 0 0 2px #ffbf37; color: #ffda55; font-size: clamp(13px, 2vw, 19px); line-height: 1.25; white-space: nowrap; }
+.hh-edge .cargo-fly { position: absolute; width: 26px; height: 26px; color: #ffd347; --i2: #fff4b1; filter: drop-shadow(0 2px 1px #602100) drop-shadow(0 0 3px #ff9100); }
+.hh-edge .cargo-fly .ic { display: block; width: 100%; height: 100%; }
+.hh .tray-cheer { position: absolute; top: 0; left: 0; pointer-events: none; font-size: clamp(24px, 4.3vw, 48px); line-height: 1; white-space: nowrap; color: #fff275; paint-order: stroke fill; -webkit-text-stroke: 6px #732209; text-shadow: 0 5px #c13f0c, 0 7px 3px #48130499; }
+.hh .cargo-tally { position: absolute; top: 0; left: 0; color: #ffec7e; font-size: 23px; line-height: 1; text-shadow: var(--halo); }
+.hh-edge .cargo-fly svg { stroke: #904319; stroke-width: 1.8; }
+@media(max-width: 540px) {
+  .hh-edge .cargo-bill { max-width: 7em; text-align: center; white-space: normal; margin: 0 8px; }
+}

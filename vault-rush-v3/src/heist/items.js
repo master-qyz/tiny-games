@@ -57,8 +57,8 @@ export class Items {
 
   // ---------- 飞行 ----------
   /** from: Vector3；to: Vector3 | (out)=>void（目标可移动）；done(h) 决定去留 */
-  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, spinSign = null, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false, path = null } = {}) {
-    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (spinSign ?? (this.S.rng() < 0.5 ? -1 : 1)), s0, s1, yaw, t: -delay, done, ease, mouth, out, path });
+  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, spinSign = null, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false, path = null, draw = null } = {}) {
+    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (spinSign ?? (this.S.rng() < 0.5 ? -1 : 1)), s0, s1, yaw, t: -delay, done, ease, mouth, out, path, draw });
     if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
   }
 
@@ -94,7 +94,8 @@ export class Items {
         z = lerp(lerp(a.z,m.rear + Math.min(1.55,Math.max(.35,a.z - m.rear)),j),m.rear - .48,clamp((u - .5) / .3,0,1)); z = lerp(z,b.z,l);
         s *= 1 - .58 * j * (1 - l);
       }
-      this.place(f.h, x, y, z, f.yaw + f.spin * k * 3.1, f.spin * k * 5.2 * (1 - k * 0.3), f.spin * k * 2, s);
+      if (f.draw) f.draw(this, f, k, x, y, z, s); // 只接管摆模型，时长、落点、到达回调照旧
+      else this.place(f.h, x, y, z, f.yaw + f.spin * k * 3.1, f.spin * k * 5.2 * (1 - k * 0.3), f.spin * k * 2, s);
       if (k >= 1) { this.fly[i] = this.fly[this.fly.length - 1]; this.fly.pop(); if (f.done) f.done(f.h, _w); else this.kill(f.h); }
     }
     // 散落
@@ -126,7 +127,7 @@ export class Items {
         if (Math.hypot(L.vx, L.vz) < 0.12 && L.t > 0.3) { L.pitch = L.roll = 0; this._settle(L); }
       } else { L.pitch += L.sp * dt; L.yaw += L.sp * 0.4 * dt; }
       if (L.type === 'coin') L.pitch *= L.y <= 0 ? 1 - Math.min(1, dt * 8) : 1;
-      this.place(L.h, L.x, L.y, L.z, L.yaw, L.pitch, L.roll);
+      if (L.draw) L.draw(this, L); else this.place(L.h, L.x, L.y, L.z, L.yaw, L.pitch, L.roll);
     }
     S.carry.toss.juice.late(dt); // 保安这会儿都动完了：拖尾、帽子、坐地上抱钱袋
   }

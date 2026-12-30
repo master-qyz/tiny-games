@@ -93,6 +93,8 @@ test('三级同屏模型预算，三颗爆竹、全部墙板和预告标记一�
     // 用整面原墙当基线，连切出去省下的也不扣。画面只数真的入场的模型。
     m._recut = (put) => put(S.scene, m.cracks.map((c) => [c, c.w])); m.prepare(true);
     const a = new HammerArt(S, 3, m.cracks.length);
+    // 把四个新池全填满再数。墙板按实际分到各材质的数量算。
+    for (const o of [a.burst.scar, a.burst.wave, a.burst.blocks, a.burst.gems]) o.count = o.instanceMatrix.count;
     for (const gun of [true, false]) {
       let tris = 0, calls = 0;
       S.scene.traverse((o) => {
@@ -101,5 +103,71 @@ test('三级同屏模型预算，三颗爆竹、全部墙板和预告标记一�
       });
       assert.ok(tris <= 15000 && calls <= 12, [id, tris, calls].join(' '));
     }
+  }
+});
+
+test('裂纹只留最近六锤，五米尘浪低档也在，爆竹从第一响到第三响相隔两拍', async () => {
+  const { HammerBurst } = await import('../src/heist/mods/kit/hammerBurst.js');
+  for (const tier of [0, 2]) {
+    const sounds = [], S = { engine: { tier }, t: 0, fx: { emit: nop }, audio: { play: (name, o) => sounds.push(o.delay || 0) }, light: { burst: nop } };
+    const b = new HammerBurst(S, (o) => o), live = [1, 2, 3].map((x) => ({ x, z: 0, o: { visible: true } })), f = { yaw: 0, dx: 0, dz: 1, x: 0, z: 0 };
+    for (let i = 0; i < 8; i++) {
+      f.x = i; b.strike({ f, live: i === 0 ? live : [] });
+      for (let j = 0; j < 100; j++) {
+        b.begin(.01); b.finish(); S.t += .01;
+        if (!i && [3, 10, 20].includes(j)) assert.equal(live.filter((q) => q.o.visible).length, j === 3 ? 2 : j === 10 ? 1 : 0);
+        if (j === 33) { assert.ok(b.wave.visible); assert.ok(Math.abs(b.wave.instanceMatrix.array[0] * .94 - K.r) < .001); }
+      }
+    }
+    assert.deepEqual(sounds, [0, .08, .16]); assert.equal(b.scar.count, 6);
+    assert.deepEqual(b.stamps.map((p) => p.x).sort(), [2,3,4,5,6,7]);
+  }
+});
+
+test('金条重叠先画一堆，领头的被取走下一根补位。台面上再多也只画二十四件', async () => {
+  const { HammerLoot } = await import('../src/heist/mods/kit/hammerLoot.js');
+  const S = floor(), goods = new HammerLoot(S, {}), src = { row: { n: 9, x: 0, z: 0, i: 40 }, yaw: 0 }, a = new Vector3(0, 1, 0), list = [];
+  S.items.place = (h, x, y, z, yaw, pitch, roll, size) => { h.y = y; h.size = size; };
+  S.fx = { emit: nop }; S.t = 1;
+  for (let i = 0; i < 40; i++) {
+    const it = S.take.make('gold', { kind: 'gold', how: 'hammer' }), h = { type: it.type }, q = goods.add(it, h, a, new Vector3(i >> 1, 0, 2), src, i, 0); list.push(q);
+  }
+  goods.update(.23); assert.equal(goods.heads.length, 20); assert.ok(list[0].h.y >= 2 && list[0].h.y <= 3); assert.ok(list[0].h.size > 1.6); assert.equal(list[1].h.size, 0);
+  list[0].h.dead = true; goods.update(.03); assert.ok(list[1].h.size > 0);
+  for (let i = 0; i < list.length; i++) list[i].to.x = i;
+  goods.update(.12); assert.equal(goods.heads.length, 24); assert.equal(goods.active.length, 39); assert.equal(S.take.no, 40);
+  for (const q of goods.active) { q.l = q.to; q.t = 2; }
+  const fresh = goods.add(S.take.make('gold', { kind: 'gold' }), {}, a, new Vector3(100, 0, 0), src, 0, 0);
+  goods.update(.25); assert.ok(goods.heads.includes(fresh)); assert.equal(goods.heads.length, 24);
+});
+
+test('收货不改背包原件，连续跳进包越飞越快，累计的是锁过的价', async () => {
+  const { HammerLoot } = await import('../src/heist/mods/kit/hammerLoot.js');
+  const S = floor(), g = new HammerLoot(S, {}), src = { row: { n: 2, x: 0, z: 0, i: 2 } }, p = S.player.pos; S.t = 2;
+  const a = ['gold', 'bond'].map((type) => {
+    const it = S.take.make(type, { kind: 'box', how: 'hammer' }); it.m.hammer = true;
+    const q = g.add(it, {}, p, p, src, 0, 0); q.t = 1; S.player.stow(it); g.collect(q, { t: 0 }); g.credit(q); return q;
+  });
+  assert.ok(a[1].time < a[0].time && a[1].rate > a[0].rate && a[1].wait > a[0].wait);
+  assert.deepEqual(S.player.bag, a.map((q) => q.it)); assert.equal(g.gain, S.player.bagValue());
+});
+
+test('窄过道五根金条分开飞，落在两处就画两堆', async () => {
+  const { HammerLoot } = await import('../src/heist/mods/kit/hammerLoot.js');
+  const S = floor(), goods = new HammerLoot(S, {}), src = { row: { n: 2, i: 5, x: 1, z: 1 } }, from = new Vector3(0, 1, 0);
+  S.fx = { emit: nop }; S.items.place = (h, x, y, z) => { assert.ok(Number.isFinite(x + y + z)); h.y = y; };
+  for (let i = 0; i < 5; i++) goods.add(S.take.make('gold', { kind: 'gold' }), {}, from, new Vector3(i % 2, 0, 0), src, i, 0);
+  goods.update(.25); assert.equal(goods.heads.length, 5); assert.ok(goods.heads.every((q) => q.h.y > 1));
+  goods.update(1); assert.equal(goods.heads.length, 2); assert.equal(goods.active.length, 5);
+});
+
+test('三颗引线不被命中时的顿帧拖慢', async () => {
+  const { HammerBurst } = await import('../src/heist/mods/kit/hammerBurst.js');
+  const S = { engine: { tier: 0 }, t: 0, fx: { emit: nop }, audio: { play: nop }, light: { burst: nop } };
+  const b = new HammerBurst(S, (o) => o), live = [1, 2, 3].map((x) => ({ x, z: 1, o: { visible: true } }));
+  b.strike({ f: { x: 0, z: 0, yaw: 0 }, live });
+  for (let i = 0; i < 17; i++) {
+    const dt = i < 8 ? .0005 : .01; b.begin(dt, .01); S.t += dt;
+    assert.equal(b.wave.count, 2 + Math.floor(i / 8));
   }
 });

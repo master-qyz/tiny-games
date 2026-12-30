@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { box, cyl, lathe, sphere, cachedMesh } from '../../../art/kit.js';
 import { KIT } from '../../../data/tune.js';
+import { B } from '../../../art/characterKit.js';
+import { HammerBurst } from './hammerBurst.js';
 import { pose } from '../../pool.js';
 
-const K = KIT.hammer, PI = Math.PI, GOLD = '#ffb62d', BRIGHT = '#ffde70', RED = '#db301e', IRON = '#45404a', SILVER = '#b9bec8', _v = new THREE.Vector3(), SCRAPE = { speed: 1.9, up: 1.35 };
+const K = KIT.hammer, J = K.pose, A = K.burst, PI = Math.PI, GOLD = '#ffb62d', BRIGHT = '#ffde70', RED = '#db301e', IRON = '#45404a', SILVER = '#b9bec8', _v = new THREE.Vector3(), SCRAPE = { speed: 1.9, up: 1.35 };
 const CLEAR = { out: true }, part = (id, fn) => cachedMesh('chen_' + id, fn, { cast: false });
 const mallet = () => part('hammer', (k) => {
   k.add(cyl(.082, .07, 1.91, 10), '#a8582d', 'wood', { z: .7, rx: PI / 2 });
@@ -41,6 +43,7 @@ export class HammerArt {
   constructor(S, lv, panels) {
     this.S = S; this.scrape = 0;
     const put = (m) => { m.visible = false; S.scene.add(m); S.warm.push(m); S.rf.hide.push(m); return m; };
+    this.burst = new HammerBurst(S, put); this.flash = this.fuse = this.smoke = this.floor = 0;
     this.o = put(mallet()); this.gun = lv >= 3 && put(cannon()); this.charges = lv >= 2 ? Array.from({ length: K.charges }, () => put(firework())) : [];
     this.ring = put(new THREE.Mesh(new THREE.RingGeometry(.981, 1, 96), flat('#ffdb77'))); this.ring.rotation.x = -PI / 2;
     this.ray = put(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), flat('#ffcc55')));
@@ -56,25 +59,67 @@ export class HammerArt {
     const { ring, ray, marks } = this, ready = up + 1e-8 >= K.wind, flash = back / K.numb, a = this.S.t * 14;
     if (this.dirty) { marks.instanceMatrix.needsUpdate = true; this.dirty = false; }
     marks.visible = !!marks.count; if (marks.visible) { marks.material.opacity = .84 + .16 * Math.cos(a); marks.material.color.setRGB(1, .68 + .24 * Math.sin(a), .1); }
-    ring.visible = !f.gun && (up > 0 || fall > 0 || flash > .4); ray.visible = f.gun && (up > 0 || fall > 0 || flash > .4);
+    ring.visible = !f.gun && (up > 0 || fall > 0); ray.visible = f.gun && (up > 0 || fall > 0 || flash > .4);
     if (ring.visible) {
-      ring.position.set(f.x, .055, f.z); ring.scale.setScalar(K.r * (back ? 1.05 - flash * .82 : 1)); ring.material.opacity = back ? flash : ready ? .9 + Math.sin(a) * .1 : .35;
-      ring.material.color.set(ready || back ? '#ffdd70' : '#fff2c2');
+      ring.position.set(f.x, .055, f.z); ring.scale.setScalar(K.r); ring.material.opacity = ready ? .9 + Math.sin(a) * .1 : .35;
+      ring.material.color.set(ready ? '#ffdd70' : '#fff2c2');
     }
     if (ray.visible) { ray.scale.set(K.width * 2, 1, f.len); ray.rotation.y = f.yaw; ray.position.set(f.x + f.dx * f.len / 2, .04, f.z + f.dz * f.len / 2); ray.material.opacity = back ? flash : .34 + Math.sin(a) * .08; }
   }
+  // 脚尖撑住最后一点重量，腰和胳膊一起往后倒。只动骨头，不挪玩家脚下的坐标。
+  brace(P, k, hit) {
+    const b = P.ch.mesh.skeleton.bones, hip = b[B.hips], bend = J.lean * k;
+    hip.position.y += J.toe * k - J.crouch * hit; hip.rotation.x -= bend / 2;
+    b[B.chest].rotation.x += hit * J.back - bend / 2; b[B.head].rotation.x += bend * .5;
+    b[B.footL].rotation.x += k * J.heel; b[B.footR].rotation.x += k * J.heel;
+    b[B.thighL].rotation.z += hit * J.heel; b[B.thighR].rotation.z -= hit * J.heel;
+    const l = b[B.armL].rotation, r = b[B.armR].rotation; l.x += (-J.reach - l.x) * k; r.x += (-J.reach - r.x) * k;
+  }
+  light(dt, h) {
+    const S = this.S; this.flash = Math.max(0, this.flash - dt);
+    if (h.up && h.up - dt < K.wind - 1e-8 && h.up >= K.wind - 1e-8) { this.flash = J.glint; S.audio.play('whiskting', A.gleam); }
+    if (h.f.gun && h.up && h.up - dt < K.wind3 - 1e-8) S.audio.play('gasp', A.gulp);
+    const burn = h.live.length && (h.fall || h.up > K.wind - J.fuse);
+    if (!!burn !== !!this.burning) { S.audio.loop('fuse', burn ? A.fuse.vol : 0, A.fuse); this.burning = !!burn; }
+    if (burn && (this.fuse -= dt) <= 0) {
+      this.fuse = J.burn;
+      for (const b of h.live) S.fx.emit('spark', b.o.localToWorld(_v.set(.08, .38, 0)), 3, A.burn);
+    }
+  }
   draw(dt, h) {
     const S = this.S, P = S.player, f = h.f, { o, gun } = this, active = h.up > 0 || h.fall > 0 || h.back > 0, tilt = Math.min(1, h.up / K.wind), swing = h.fall / K.down, back = h.back / K.numb;
+    this.light(dt, h);
     o.visible = S.phase === 'play' && !P.held && !P.grab && !P.hidden && !P.busy;
-    if (gun) { gun.visible = o.visible && active && f.gun; if (gun.visible) { o.visible = false; gun.rotation.set(-.08 - back * .28, f.yaw, 0, 'YXZ'); gun.position.set(P.pos.x + f.dz * .42, 1.29, P.pos.z - f.dx * .42); } }
+    if (gun) {
+      gun.visible = o.visible && active && f.gun;
+      if (gun.visible) {
+        const inhale = h.fall ? 1 : Math.min(1, Math.max(0, (h.up - K.wind3) / J.breath)), k = Math.max(back, inhale);
+        this.brace(P, k * J.back, 0); o.visible = false; gun.rotation.set(-.08 - back * .28, f.yaw, 0, 'YXZ');
+        gun.position.set(P.pos.x + f.dz * .42 - f.dx * J.puff * k, 1.29, P.pos.z - f.dx * .42 - f.dz * J.puff * k);
+        gun.scale.set(1 + k * J.stretch, 1 + k * J.stretch, 1 - k * J.stretch);
+        if (!h.back && (this.smoke -= dt) <= 0) { this.smoke = J.puff; S.fx.emit('spark', gun.localToWorld(_v.set(0, 0, 1.36)), 4, A.burn); }
+      }
+    }
     if (!o.visible) return;
-    const raised = h.fall ? swing : tilt, side = h.tap > 0 ? Math.sin(PI * h.tap / K.down) : 0;
+    const side = h.tap > 0 ? Math.sin(PI * h.tap / K.down) : 0;
     if (active) {
-      const a = f.yaw, hit = h.fall || back, k = hit ? swing : raised;
-      P.hands(o.position); o.position.y = .79 + k * .61 + side * .2; o.position.x += Math.cos(a) * k * .42; o.position.z -= Math.sin(a) * k * .42;
-      const drop = back ? Math.max(0, 1 - back * 1.6) : 0, turn = hit ? drop : 1 - tilt;
-      o.rotation.set(-1.31 * k - Math.sin(drop * PI) * .77, a + .53 * k + (PI - .39 - (this.turn || 0) * 1.2) * turn, -.42 * k, 'YXZ');
-      o.scale.set(1 + .2 * back, 1 - .16 * back, 1 + .1 * raised);
+      const k = h.fall ? Math.sqrt(swing) : tilt, a = f.yaw, lift = back ? Math.max(0, 1 - h.back / J.pull) : 0, buried = back ? 1 - lift : 0;
+      this.brace(P, k, buried);
+      P.hands(o.position); o.position.y = .79 + k * .61;
+      o.position.x += Math.cos(a) * k * J.side; o.position.z -= Math.sin(a) * k * J.side;
+      const turn = h.fall || back ? lift : 1 - tilt;
+      o.rotation.set(-J.swing * k - Math.sin(lift * PI) * .77, a - J.turn * k + (PI - .39 - (this.turn || 0) * 1.2) * turn, -.42 * k, 'YXZ');
+      o.scale.set(1 + J.bury * buried, 1 + J.stretch * buried, 1 + J.stretch * (k + buried));
+      // 钉在圈心，吸到柜子时锤面停在柜台上。松手后照常能走。
+      if (buried) {
+        const r = 1.57 * o.scale.z, u = 1 - lift ** 2;
+        o.position.x += (f.x - f.dx * r - o.position.x) * u; o.position.z += (f.z - f.dz * r - o.position.z) * u;
+        o.position.y += (this.floor + J.bury - o.position.y) * u;
+      }
+      if (this.flash === J.glint) {
+        const p = o.localToWorld(_v.set(.42, 0, 1.96));
+        S.light.pop(p.x, p.y, p.z, 0, 1, '#fff9ba', J.glint); S.fx.emit('star', p, 5, A.glint);
+      }
     } else {
       const a = P.yaw, dx = Math.sin(a), dz = Math.cos(a);
       o.position.set(P.pos.x + dz * .39, .83, P.pos.z - dx * .39);

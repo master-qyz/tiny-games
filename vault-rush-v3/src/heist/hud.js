@@ -253,6 +253,11 @@ export class Hud {
   _measure(dt) {
     const S = this.S, E = this.e, P = S.player, b = this.body, H = P.held, top = H?.kind === 'stack' ? Math.max(1.8, 1.3 + H.bars.length * 0.13) : Math.max(1.8, H?.counter?.top || 0);
     S.engine.project(_v.set(P.pos.x, 0, P.pos.z), S.camera, _p); const x = _p.x, y1 = _p.y; S.engine.project(_v.setY(top), S.camera, _p); const y0 = _p.y, w = 0.45 * (y1 - y0) * (1.8 / top); b[0] = x - w; b[1] = y0 - 2; b[2] = x + w; b[3] = y1 + 6;
+    // 脚边有道具在动时，把它一起圈进人物的避让框。票签照常显示和接收按键。
+    if (this.subject) {
+      const q = this.subject; S.engine.project(_v.set(q.x,q.y,q.z),S.camera,_p);
+      b[0] = Math.min(b[0],_p.x-2*w); b[1] = Math.min(b[1],_p.y-2*w); b[2] = Math.max(b[2],_p.x+2*w); b[3] = Math.max(b[3],_p.y+2*w);
+    }
     if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
     const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
     for (const el of [E.clock, E.radio, E.greed, E.left, E.right, E.pause, E.stat, ...S.ui.toasts.children, ...(this.slots.mid?.children || [])]) add(el);
@@ -308,6 +313,7 @@ export class Hud {
     const quick = el._cv ? 24 : 12; el._ox = fresh ? el._px : damp(el._ox, el._px, quick, dt); el._oy = fresh ? el._py : damp(el._oy, el._py, quick, dt); const qx = x0 + el._px, qy = y0 + el._py; this.placed.push([qx - 31, qy - 31, qx + 31, qy + 47]);
     const sx = x0 + el._ox, sy = y0 + el._oy; if (fresh) { el.hidden = false; this.kick(el._pt, 'pop'); } el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
     const cv = !!this.tipR && over(this.tipR, sx - 31, sy - 31, 62, 78) > 60; if (el._cv !== cv) { el._cv = cv; el.style.opacity = cv ? 0 : ''; } // 正往旁边让、或者屏幕太小实在让不开：票签上的字要紧，箭头先不画，等它收了再露
+    if (el === this.e.arrow && this.delivery) this.delivery.draw(sx, sy, W);
     const a = (inside ? 1.5708 : _p.z > 1 ? Math.atan2(dy, dx) : Math.atan2(_p.y - sy, _p.x - sx)).toFixed(2); if (el._a !== a) { el._a = a; el._pt.style.transform = `rotate(${a - 0.7854}rad)`; } this.txt(lt, label); // 水滴的尖角本来朝右下 45 度
   }
   _edges(dt) {
@@ -317,7 +323,8 @@ export class Hud {
     // 引导目标优先：在画面外时给一个金色指针
     const g = S.tut.goal, load = !!(P.held && !P.held.empty || P.bag.length); if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else E.goal.hidden = true;
     // 面包车：手里有货指车尾，空手（或已经在车旁）指驾驶座
-    if (g && (!load || g.ic === 'tab_van')) E.arrow.hidden = true;
+    if (this.delivery) this._edge(E.arrow, v.x, v.rear, S.van.mouth.y, D(v.x,v.rear), E.arrowT, dt);
+    else if (g && (!load || g.ic === 'tab_van')) E.arrow.hidden = true;
     else { const dr = v.door, seat = !load || Math.hypot(dr.x - p.x, dr.z - p.z) < 3.4, x = seat ? dr.x : v.x, z = seat ? dr.z : v.rear + 1.5; this._edge(E.arrow, x, z, 0, D(x, z), E.arrowT, dt); }
     const d = S.heavy.drag.find((q) => q.s.state === 'jam') || S.heavy.drag[0];
     if (d) this._edge(E.mark, d.s.x, d.s.z, 3, d.s.state === 'jam' ? L('卡住！踹它', 'Stuck! Kick it') : `${Math.round((d.done / d.len) * 100)}%`, E.markT, dt, true); else E.mark.hidden = true;
