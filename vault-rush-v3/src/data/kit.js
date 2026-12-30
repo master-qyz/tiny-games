@@ -7,8 +7,9 @@ export const ITEMS = {
   trailer:  { col:'heavy', size:2, from:['garage',2],  uses:'auto',   plug:1, ban:['roadster'] },
   twin:     { col:'heavy', size:1, from:['garage',2],  uses:'action', plug:1 },
   vacuum:   { col:null,    size:1, from:['casino',1],  uses:'auto',   plug:1 },
-  mitts:    { col:'fly',   size:2, from:['noodle',1],  uses:'throw',  plug:1 },
-  score:    { col:'fly',   size:1, from:['noodle',1],  uses:'auto',   plug:1 },
+  wok:      { col:'fly',   size:2, from:['noodle',1],  uses:'tool',   plug:1, key:1, moves:['atm','safe'], moveLv:2 },
+  mitts:    { col:'fly',   size:2, from:['noodle',2],  retired:true, uses:'throw',  plug:1 },
+  score:    { col:'fly',   size:1, from:['noodle',2],  retired:true, uses:'auto',   plug:1 },
   tramp:    { col:'fly',   size:1, from:['noodle',2],  uses:'tool',   plug:1, key:1 },
   tray:     { col:'high',  size:2, from:['tea',1],     uses:'tool',   plug:1, key:1 },
   strap:    { col:'high',  size:1, from:['tea',1],     uses:'action', plug:1 },
@@ -54,6 +55,7 @@ export const TEXT = {
   trailer:  T(L('拖斗','The Trailer'), L('车位翻倍，多一个装货点；车要报废时替你挡最后一下','Double the space, a second loading spot, and it takes the last hit for you.'), L('多挨两成撞；它一挡，里面的货就没了','Bumps hurt 20% more. If it takes that hit, its cargo is gone.')),
   twin:     T(L('双头绞盘','Twin Winch'), L('同时拖两尊金像，你去干别的','Reels in two statues while you do something else.'), L('缆绳横过大厅，保安会割','Guards can cut the cables.')),
   vacuum:   T(L('老式吸尘器','Grandma\'s Vacuum'), L('跑过钞票架不用停，压成真空砖，只占一半地方','Run past the cash and it hops in. Bricks take half the space.'), L('每吸一处，安保早到 1 秒','Every shelf brings security 1 second closer.')),
+  wok:      T(L('王婶的大铜锅','Auntie Wang’s Wok'), L('连人带货分锅弹回车旁。二级能弹重货，三级能搬一屋','Send loot or yourself back. Level 2 adds heavy loads, level 3 clears a room.'), L('锅响招保安，当心他一脚踹翻','Guards hear the clang and kick it over.')),
   mitts:    T(L('隔热大手套','Oven Mitts'), L('钱袋、整包钞票、金条都能扔，最远 9 米；镇店货能往前抛 4 米','Throw sacks, cash packs and gold up to 9\u00a0m. Toss the Showpiece 4\u00a0m ahead.'), L('拿货慢 15%，画不能扔','Grabbing is 15% slower. Please don\'t throw paintings.')),
   score:    T(L('记分牌','Scoreboard'), L('连着投进车，一个比一个值钱，最多加三成','Every shot in a row pays more, up to +30%.'), L('投偏一次清零','Miss once and it\'s back to zero.')),
   tramp:    T(L('蹦床','Trampoline'), L('货弹进车算两次连中，保安踩上去也弹开','Bounce shots count twice. Guards bounce too.'), L('占道具键，一趟一张','Uses the gadget button. One per job.')),
@@ -83,6 +85,7 @@ export const TEXT = {
 export const HOW = {
   jack:    L('站在大件旁按 {action} 推走，再按一下松手','Press {action} by big stuff to push it. Press again to let go'),
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
+  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，空手按住弹回车旁','{tool} sets up or packs the wok. {action} sends loot. Hold with empty paws to fly back.'),
   mitts:   L('按住 {throw}，金圈套住了就松手','Hold {throw}, let go when the gold ring is on'),
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
   tray:    L('按 {tool} 放下或端起，按 {throw} 朝前倒，三级按住直送车尾','Press {tool} to set down or lift. {throw} tips it forward. Hold at Lv. 3 to aim for the van.'),
@@ -97,6 +100,7 @@ export const HOW = {
 };
 /** 触屏按钮上的字：中文不超过 4 个字，英文不超过 6 个字母 */
 export const BTN = {
+  wok: L('架锅','Set wok'), wokOff: L('收锅','Pack'), wokIn: L('下锅','Launch'), wokFly: L('弹回车','Fly'), wokUp: L('扶正','Fix'), wokAll: L('满汉全席','Feast'),
   jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), mitts: L('抛','Throw'), tramp: L('蹦床','Bounce'), trampOff: L('收回','Pack'),
   tray: L('放茶盘','Park'), trayUp: L('端茶盘','Lift'), trayTip: L('倒！','Tip!'),
   strap: L('捆上去','Strap'), hammer: L('按住·砸','Smash'), dyna: L('炸药','Charge'), cape: L('红布','Cape'), paws: L('换沙袋','Swap'), steth: L('按住·听','Listen'), whistle: L('吹哨','Blow'), flash: L('闪光','Flash'),

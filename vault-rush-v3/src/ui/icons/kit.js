@@ -1,4 +1,4 @@
-// 口袋这一块的图标：22 件道具、5 个伙计（用自己的 id）、八派圆章 sch_*、突发 ev_*、委托 jb_*、平常夜 ls_plain、今晚有老物件 rl_any、改名 kp_pen、房间牌上的货 crown art safe gem cat atm relic。画法和约定见 base.js 头上
+// 口袋这一块的图标：23 件道具、5 个伙计（用自己的 id）、八派圆章 sch_*、突发 ev_*、委托 jb_*、平常夜 ls_plain、今晚有老物件 rl_any、改名 kp_pen、房间牌上的货 crown art safe gem cat atm relic。画法和约定见 base.js 头上
 const wheel = (x, y, r = 3) => `<circle cx="${x}" cy="${y}" r="${r}"/><circle class="b" cx="${x}" cy="${y}" r="${(r * .4).toFixed(1)}"/>`;
 /** 一张脸：耳朵画在前面，眼睛、鼻子一样 */
 const face = (ears, extra = '', eyes = '<circle class="b" cx="12" cy="17" r="2"/><circle class="b" cx="20" cy="17" r="2"/>') => `${ears}<ellipse cx="16" cy="19" rx="11" ry="10"/>${extra}${eyes}<path class="b" d="M14 21.500h4l-2 2.500z"/>`;
@@ -12,6 +12,7 @@ export const ICONS = {
   // —— 无色
   vacuum: '<path class="s" d="M12 10C12 2 27 1 27 10v13" stroke-width="3.400"/><path d="M22 22h9l1 7h-9z"/><rect x="2" y="9" width="17" height="17" rx="7"/><circle class="b" cx="10.500" cy="16" r="4"/><path class="sb" d="M5.500 22.500h10" stroke-width="2"/>' + wheel(6, 27, 2.6) + wheel(15, 27, 2.6),
   // —— 飞
+  wok: '<path d="M5 9h22c0 8-4 11-11 11S5 17 5 9Z"/><ellipse class="b" cx="16" cy="8" rx="11" ry="4"/><path class="s" d="M5 9C0 6 0 15 6 14M27 9c5-3 5 6-1 5M12 21l9-1-10 4 10-1-9 4M7 29h18" stroke-width="2.4"/>',
   mitts: '<path d="M9 3h9a6 6 0 0 1 6 6v3c3-3 7-1.500 6 1.500-.8 3-4 6.500-6 7.500H8L6 9a5 5 0 0 1 3-6z"/><path class="b" d="M8 21.500h16V29H8z"/><path class="s" d="M8 21.500h16V29H8z" stroke-width="2"/><path class="sb" d="M10.500 7.500l8 8M18.500 7.500l-8 8" stroke-width="2"/>',
   score: '<path d="M2 5h28v18H2z"/><path class="b" d="M5 8h10v12H5zM17 8h10v12H17z"/><path class="s" d="M8 11h4v3.200H8.500M12 14.200V17H8M20 11h4v6h-4z" stroke-width="2"/><path d="M7 23h3v6H7zM22 23h3v6h-3z"/>',
   tramp: '<path class="s" d="M4 18l-1 10M28 18l1 10M11 20l-1.500 8M21 20l1.500 8" stroke-width="2.600"/><ellipse cx="16" cy="17" rx="15" ry="5"/><ellipse class="b" cx="16" cy="16.500" rx="10" ry="2.600"/><circle cx="16" cy="6.500" r="4"/><path class="s" d="M9 9.500 7 6.500M23 9.500l2-3" stroke-width="2.200"/>',

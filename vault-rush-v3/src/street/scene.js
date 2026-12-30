@@ -122,7 +122,7 @@ export class StreetScene {
   }
   /** 回街：先演停车，停稳了打小票；看完小票选去哪，再接着演揭幕、投篮、头版那几段 */
   _homecoming() {
-    this._mode('home'); this._lock(); const list = playlist(this.home, SHOWS).filter((s) => s.id !== 'gift' || ready('kit', 'mitts')), sum = this.sum; if (sum) { const q = this.snap?.xp; this.hud.roll.set(sum.cash?.before ?? this.state.d.cash, true); if (q?.n) this.hud.holdLevel({ ...xpBar(q.from), points: Math.max(0, points(this.state.d) - q.ups * 2) }); /* 小票上的经验条还没涨，顶栏先不剧透 */ } this.earned = false; this.lit = list.some((s) => s.id === 'lightup');
+    this._mode('home'); this._lock(); const list = playlist(this.home, SHOWS).filter((s) => s.id !== 'gift' || ready('kit', 'wok')), sum = this.sum; if (sum) { const q = this.snap?.xp; this.hud.roll.set(sum.cash?.before ?? this.state.d.cash, true); if (q?.n) this.hud.holdLevel({ ...xpBar(q.from), points: Math.max(0, points(this.state.d) - q.ups * 2) }); /* 小票上的经验条还没涨，顶栏先不剧透 */ } this.earned = false; this.lit = list.some((s) => s.id === 'lightup');
     this.rest = list.filter((s) => s.id !== 'arrive'); this.paid = !sum; this.to = {}; if (sum) this.runner.push(list.filter((s) => s.id === 'arrive')); else this._rest();
   }
   _rest() { const q = this.rest; this.rest = null; if (q?.length) { this._lock(); this.runner.push(q); } else if (this.mode === 'home') this._free(this.to); }
@@ -218,7 +218,7 @@ export class StreetScene {
 
   // ---------------------------------------------------------------- 小票、开场字幕
   /** 王婶给的那两样：直接放进口袋，第二单就能用 */
-  _gift() { const { d } = this.state; if (this.state.d !== this.mine) return; let k = fix(d, d.kit.sets[d.kit.cur]); for (const id of ['mitts', 'score']) if (canAdd(d, k, id).ok && !k.items.includes(id)) k = put(k, id, d); saveKit(d, k); this.state.touch(); this.hud.showKit(); }
+  _gift() { const { d } = this.state; if (this.state.d !== this.mine) return; const k = fix(d, d.kit.sets[d.kit.cur]); saveKit(d, canAdd(d, k, 'wok').ok ? put(k, 'wok', d) : k); this.state.touch(); this.hud.showKit(); }
   /** 小票念完，现金跳上去。第一晚先跳到没付面馆的数，点了灯再减下来——不然看着像白干一晚 */
   _cashIn() { if (this.earned || this.mode !== 'home') return; const { d } = this.state; this.hud.roll.set(this.lit && this.runner.id !== 'gift' ? Math.max(d.cash, d.cash + SHOPS.noodle.price[0] - (d.street.owe || 0)) : d.cash); }
   /** 小票：停稳了打出来，玩家看完自己选去哪 */

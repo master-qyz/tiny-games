@@ -6,6 +6,9 @@ export const KIT = {
   trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5, back:8, dmg:3, slow:.35 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨；脱钩砸身后几米内的警车、几点伤；慢动作几秒
   twin:{ lines:2, cutR:.8, cutT:1.2, see:5, again:4 },   // 几根缆；保安离缆多近、割多久会断（米、秒）；多远的缆绳会被盯上；割断以后几秒内不再去割
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
+  wok:{ ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:3, right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
+    cost:1.5, hear:12, chase:6, kick:.8, foot:1.08, topple:.38, toss:7, cone:.38, lip:1.47, spring:.62, rebound:.53, puff:.13,
+    fly:.6, per:.03, gap:.075, arc:8, rise:.25, trail:.27, cam:1.2, pan:8, look:.55, catMax:1.5, catCam:.64, glint:.055, curl:.18, roll:.29, tail:1.65, stop:.055, shake:.32, dip:2.7, bounce:.32, reject:.46, scatter:2.2 }, // 架锅、下锅、满汉全席；响声和踢锅；出锅的弧线和落地
   mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25, jewels:3, again:1.2, wall:.5, spread:1.2, stunBag:3, stunCash:1.5 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力；一包最多几件小件；接住后隔几秒才能再抛；落点离墙多远；整包没进散多开；砸晕保安：袋子和金条、钞票包
   score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
   tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远

@@ -48,7 +48,7 @@ export class Items {
   }
   /** 摆一件。那间房还盖着时，位姿先交给 S.areas 记下，画成零；翻开时由 rooms 插件照记下的放回去 */
   place(h, x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1, sy = s) {
-    const A = this.S.areas; if (A?.under(x, z)) { if (!A.gate(h, [x, y, z, yaw, pitch, roll, s, sy])) s = sy = 0; } else if (h.fa) h.fa = null;
+    const A = this.S.areas; if (!h.above && A?.under(x, z)) { if (!A.gate(h, [x, y, z, yaw, pitch, roll, s, sy])) s = sy = 0; } else if (h.fa) h.fa = null;
     if (h.pool) h.pool.set(h.i, pose(x, y, z, yaw, pitch, roll, s, sy));
     else { h.mesh.position.set(x, y, z); h.mesh.rotation.set(pitch, yaw, roll, 'YXZ'); h.mesh.scale.set(s, sy, s); }
   }
@@ -57,8 +57,8 @@ export class Items {
 
   // ---------- 飞行 ----------
   /** from: Vector3；to: Vector3 | (out)=>void（目标可移动）；done(h) 决定去留 */
-  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, spinSign = null, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false } = {}) {
-    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (spinSign ?? (this.S.rng() < 0.5 ? -1 : 1)), s0, s1, yaw, t: -delay, done, ease, mouth, out });
+  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, spinSign = null, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1, mouth = null, out = false, path = null } = {}) {
+    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (spinSign ?? (this.S.rng() < 0.5 ? -1 : 1)), s0, s1, yaw, t: -delay, done, ease, mouth, out, path });
     if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
   }
 
@@ -87,6 +87,7 @@ export class Items {
       if (typeof f.to === 'function') f.to(_w); else _w.copy(f.to);
       let x = lerp(f.a.x, _w.x, e), z = lerp(f.a.z, _w.z, e), y = lerp(f.a.y, _w.y, e) + Math.sin(k * Math.PI) * f.arc;
       let s = lerp(f.s0, f.s1, k) * (1 + Math.sin(k * Math.PI) * 0.12);
+      if (f.path) { f.path(_w, f.a, k); x = _w.x; y = _w.y; z = _w.z; } // 越墙的弧线，终点仍然每帧取
       if (f.mouth) { // 无论飞进还是飞出，过门时沿中线，进厢后再落在货位
         const m = f.mouth, a = f.out ? _w : f.a, b = f.out ? f.a : _w, u = f.out ? 1 - e : e, j = Math.min(1,u / .5), l = clamp((u - .8) / .2,0,1);
         x = lerp(lerp(a.x,m.x,j),b.x,l); y = lerp(lerp(a.y,m.y,j) + Math.sin(j * Math.PI) * f.arc,b.y,l);

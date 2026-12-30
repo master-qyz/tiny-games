@@ -270,7 +270,7 @@ export const NAMED = 'wang bard chen qiang sun mei long teller guard sales clerk
 
 /** 演出里固定说的，不进上面的池子。[谁, 中, 英]；谁 = 'owner' 就是那家店的店主 */
 export const SAY = {
-  glove:  ['wang', '拿着，往车里扔。', 'Here. Throw one in the van.'],
+  glove:  ['wang', '锅送你，先扔袋面。', 'Keep the wok. Toss a sack of flour first.'],
   hit:    ['wang', '哎哟，真准。', 'Well, look at that arm.'],
   miss:   ['wang', '捡起来，再来。', 'Pick it up. Again.'],
   owe:    ['wang', '先欠着，不算息。', 'Pay me later. No interest.'],

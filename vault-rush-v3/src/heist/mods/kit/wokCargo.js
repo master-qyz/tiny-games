@@ -1,0 +1,117 @@
+// 锅里的清单。拿走的是原件，h 是借来的模型。十件以外连模型也不留，到车口时再一同入厢或落地。
+import * as THREE from 'three';
+import { KIT } from '../../../data/tune.js';
+import { LOOT } from '../../../data/loot.js';
+import { clamp, lerp } from '../../../core/util.js';
+
+const K = KIT.wok, _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const push = new Set(['pallet','atm','safe']);
+export const edible = (it) => !!it && it.type !== 'trophy' && !LOOT[it.type]?.free && !it.m?.big && !it.from?.big && !!LOOT[it.type] && !push.has(it.type) && LOOT[it.type].carry !== 'push' && LOOT[it.type].carry !== 'winch';
+export const bulky = (h) => h?.kind === 'push' && push.has(h.p.type) && !h.p.free && !h.p.onDock && !h.p.seat;
+export function allowed(P, lv) {
+  const h = P.held;
+  if (h && !(h.kind === 'sack' || h.kind === 'stack' && (!h.top || edible(h.top.item)) || h.kind === 'art' && edible(h.item) || lv >= 2 && bulky(h))) return false;
+  return P.bag.every(edible);
+}
+const part = (it, h, x, y, z, heavy = null) => ({ it, h, x, y, z, heavy });
+export function emptyPaws(S, w) {
+  const list = [], P = w || S.player, h = P.held, p = w || P.pos, x = p.x, z = p.z;
+  const lift = (q) => { S.items.tint(q.h, null); list.push(part(q.it, q.h, x, 1.4, z)); };
+  if (w) {
+    for (const q of w.hold) lift(q); w.hold.length = 0; w.ch.setBag(0); w.state = 'idle'; w.path = null; w.t = K.pour;
+  } else {
+    S.carry.toss.cancel();
+    if (h?.kind === 'stack') {
+      if (h.top) list.push(part(h.top.item,h.top.h,x,2,z));
+      for (const q of h.air || []) { S.items.unfly(q.h); S.take.got(q.it); lift(q); }
+      for (const q of h.bars) lift(q);
+    } else if (h?.kind === 'sack') { for (const q of h.h) lift(q); }
+    else if (bulky(h)) { const b = h.p; S.heavy.remove(b); list.push(part(b.it,{ type:b.type, mesh:b.mesh },b.x,.1,b.z,b)); }
+    else if (h?.item) list.push(part(h.item,{ type:h.item.type, mesh:h.mesh },x,1,z));
+    P.held = null; P.act('throw', K.pour);
+  }
+  for (const it of w ? w.bag : P.emptyBag()) list.push(part(it,null,x,1,z));
+  if (w) w.bag.length = 0;
+  return list;
+}
+
+/** 已弹开的箱子只认现成的那件（亮相中的、已落地的）。不再开一遍门，也不碰伙计预留的份。 */
+export function feast(S, x, z) {
+  const list = [], A = S.areas, room = A.at(x,z), I = S.items, V = S.level;
+  const near = (a) => !A.under(a.x,a.z) && (room ? A.at(a.x,a.z) === room : !A.at(a.x,a.z) && Math.hypot(a.x-x,a.z-z) <= K.room);
+  const take = (it,h,p) => { S.take.lock(it); S.take.got(it); list.push(part(it,h,p.x,p.y || 0,p.z)); };
+  for (let i = S.crack.hovers.length-1; i >= 0 && list.length < K.max; i--) {
+    const o = S.crack.hovers[i]; if (o.it.by !== 'me' || !edible(o.it) || !near(o.p)) continue;
+    S.crack.hovers.splice(i,1); take(o.it,o.h,o.p);
+  }
+  for (let i = I.loose.length-1; i >= 0 && list.length < K.max; i--) {
+    const l = I.loose[i]; if (l.claim || l.gone || l.hop || !l.rest && l.thrown || !edible(l.it) || !near(l)) continue;
+    I.remove(l,true); take(l.it,l.h,l);
+  }
+  for (const u of V.nooks?.list || []) if (u.open && near(u)) {
+    while (u.items.length && list.length < K.max) { const q = u.items.shift(); take(S.take.make(q.type,u.src),q.h,u.grip || u); }
+    if (!u.items.length) u.run = false;
+  }
+  for (const sh of V.shelves) if (near(sh)) while (sh.n > (sh.res || 0) && list.length < K.max) {
+    const i = --sh.n; take(S.take.make(sh.type,sh.src),sh.h[i],sh.slots[i]);
+  }
+  return list;
+}
+
+/** 离锅先直上，最后对准车口再落。横着过墙的整段都在吊灯上面。 */
+export function parabola(to, a, k) {
+  const t = clamp((k-K.rise)/(1-2*K.rise),0,1), u = t*t*(3-2*t);
+  return to.set(lerp(a.x,to.x,u),lerp(a.y,to.y,k) + 4*k*(1-k)*K.arc,lerp(a.z,to.z,u));
+}
+export const seconds = (x,z,m) => K.fly + Math.hypot(x-m.x,z-m.rear)*K.per;
+export function gather(S, list, x, z) {
+  const I = S.items, to = new THREE.Vector3(x,K.lip-K.spring,z);
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i]; if (i >= K.show) { if (q.h) I.kill(q.h); q.h = null; continue; }
+    q.h ||= I.make(q.it.type,q.it); I.launch(q.h,_a.set(q.x,q.y,q.z),to,{ dur:K.pour,arc:1.1,spin:.35,s1:q.heavy ? .85 : .42, done: () => {} });
+  }
+}
+/** 原来的模型和价签一起落地。被弹回的重货仍能推，不能当一捆散钞来捡。 */
+function drop(S,q,x,y,z,i,back) {
+  const a = i*2.4, h = q.h, d = K.scatter;
+  S.take.returning.add(q.it);
+  if (h) { h.above = false; S.items.unfly(h); }
+  if (q.heavy) {
+    const p = q.heavy, G = S.grid; _a.set(x,0,z+(back ? K.tail : 0)); G.resolve(_a,p.r);
+    const land = () => { p.mesh.scale.setScalar(1); S.heavy.add({ ...p,x:_a.x,z:_a.z,onGrab:null }); };
+    if (back) {
+      const target = _a.clone(); S.items.launch(h,_b.set(x,y,z),target,{ dur:K.reject,arc:1,spin:0,done:() => { _a.copy(target); land(); } });
+    } else land();
+    return;
+  }
+  S.items.drop(q.it,x,y,z,Math.cos(a)*d,d,back ? d + Math.abs(Math.sin(a))*d : Math.sin(a)*d,{ h,hold:K.reject });
+}
+export function spillWok(S,list,x,z) { for (let i=0; i<list.length; i++) drop(S,list[i],x,K.lip,z,i,false); }
+
+/** 整锅起飞就装车，按同一趟的余货换货。车开走、锅被收走或踢翻，都不影响这笔账。 */
+export function rear(V) { return V.speed ? V.root.position.z - V.van.rear : V.mouth.rear; }
+export function serve(S,list,by,x,z,hit) {
+  const V = S.van, I = S.items, m = V.mouth, n = Math.min(K.show,list.length), dur = seconds(x,z,m), rest = list.map(q => q.it);
+  let net = 0, refused = 0;
+  for (const q of list) {
+    rest.shift(); const r = V.load(q.it,{ by,rest,selfFly:true });
+    if (r) { net += r.net; q.c = r.c; } else refused++;
+  }
+  // 一锅里，后来的好货也能挤掉先装的便宜货。它还在天上，照拒收处理。
+  for (const q of list) if (q.c && !S.run.cargo.includes(q.c)) { q.c = null; refused++; }
+  const mouth = (o) => { const v = V.mouth; o.set(v.x,v.y,rear(V)); };
+  for (let i=0; i<n; i++) {
+    const q = list[i]; I.unfly(q.h); q.h.above = true;
+    I.launch(q.h,_a.set(x,K.lip,z),mouth,{ dur,delay:i*K.gap,path:parabola,spin:q.heavy ? .26 : .72,s0:q.heavy ? .91 : q.it.type === 'cash' || q.it.type === 'gold' ? 2.3 : 1.5,s1:.84,
+      done: (h,o) => {
+        const v = V.mouth;
+        for (let j=i; j<list.length; j+=n) {
+          const e = list[j];
+          if (!e.c) drop(S,e,v.x,v.y,rear(V),j,true);
+          else { if (e.h) I.kill(e.h); if (S.run.cargo.includes(e.c)) v.stack.put(e.c,v.stack.spot(e.it.type)); }
+        }
+        if (!i) hit(net,refused); if (i === n-1) S.audio.play('total');
+      } });
+  }
+  return dur + (n-1)*K.gap;
+}

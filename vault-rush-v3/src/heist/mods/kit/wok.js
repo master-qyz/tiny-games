@@ -1,0 +1,294 @@
+// 王婶的大铜锅。端着、架好、被踢翻是锅的状态，冷却和已出锅的货都不跟着收锅重置。
+import * as THREE from 'three';
+import { L } from '../../../i18n.js';
+import { keyedText, keyText } from '../../../core/keys.js';
+import { money, wrapAngle } from '../../../core/util.js';
+import { KIT } from '../../../data/tune.js';
+import { BTN, TEXT } from '../../../data/kit.js';
+import { springWok, wokTrail } from '../../../art/wok.js';
+import { wear } from '../../../art/kitHero.js';
+import Jack from './jack.js';
+import { Once } from './teach.js';
+import { allowed, bulky, edible, emptyPaws, feast, gather, parabola, rear, seconds, serve, spillWok } from './wokCargo.js';
+
+const K = KIT.wok, _a = new THREE.Vector3(), PI = Math.PI;
+const BALL = { L:[1.45,.1,1.86,0],R:[1.45,.1,1.86,0],lean:.63,headX:.38,crouch:.33 }, GLINT = { size:.16,speed:.32,up:.48 };
+const WIND = { action:'grab', lean:-.34 }, KICK = { action:'kick', lean:-.24 }, STEAM = { color:'#ffffff', size:.32, speed:.24, up:1.3 };
+const BAN = L('王婶交代了，传家宝不能炖！','Auntie said no heirloom stew!'), HOT = L('烫爪！','Hot!'), NO = L('这儿架不稳，换块空地','No room here. Try clear ground.');
+const X = L('这单不生火，王婶只接银行的外卖','Kitchen closed. Bank deliveries only.');
+const crewFood = (q) => edible(q.it);
+const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const doorway = (d,x,z) => x >= d.x0 && x <= d.x1 && Math.abs(z-d.z) <= K.r || d.nx && z >= d.z0 && z <= d.z1 && Math.abs(x-d.x) <= K.r;
+export function space(S,x,z) {
+  const G = S.grid, p = S.player.pos;
+  if (!G.free(x,z,K.r) || !G.los(p.x,p.z,x,z,0) || S.van.inZone(x,z,K.r) || doorway(G.front,x,z) || S.areas.under(x,z)) return false;
+  for (const r of S.areas.rooms) for (const d of r.doors) if (doorway(d,x,z)) return false;
+  return true;
+}
+
+export default class Wok {
+  static order = 425;
+  constructor(S) {
+    this.S = S; this.lv = S.run.kit.lv?.wok ?? 1; const r = S.run;
+    this.closed = !!(r.plan.big || r.plan.act || r.plan.mini || r.place.kind !== 'bank');
+    this.st = 'pack'; this.x = this.z = this.t = this.cool = this.bounce = this.steam = this.pressT = this.roll = this.dip = 0;
+    this.n = { pots:0, mine:0, items:0, cats:0, kicks:0, fixes:0, tossed:0, feast:0, heavy:0, crew:0 };
+    this.goal = { x:0,y:K.lip,z:0 }; this.mark = { x:0,y:2,z:0,ic:'wok' }; this.hat = { y:.68,z:-.1,rx:-.12,s:.61 };
+    this.icon = { text:BTN.wok,ic:'wok' }; this.dim = { text:'',ic:'wok',busy:true };
+  }
+  build() {
+    const S = this.S;
+    if (this.closed) return;
+    this.o = springWok(); this._wear(); S.warm.push(this.o); this.trail = wokTrail(parabola,S.van.mouth); S.scene.add(this.trail); S.warm.push(this.trail);
+    if (this.lv >= 2 && !S.run.kit.has.jack) { this.jack = new Jack(S); this.jack.movers(['atm']); }
+    this.target = S.interact.add({ x:0,z:0,y:2,r:K.near,pri:12,kind:'wok',ic:'wok',mode:'tap',gone:true,
+      near:() => this._range(), ready:(t) => this._ready(t), down:(t) => this._down(t),
+      hold:(t,dt,held) => { if (this.jumping && t.mode === 'hold') { t.prog = Math.min(1,held/K.jump); if (t.prog >= 1) this._jump(); } },
+      up:(t) => { t.prog = 0; this.jumping = false; }, denied:(t) => S.floatP(t.sub || HOT,'info') });
+    this.teach = new Once(S,{ key:'wok',ic:'wok',title:TEXT.wok.name,text:L('先拿货，转向空地按 {tool} 架锅。按 {action} 下锅，货自己回车！','Grab loot and face clear ground. Set the wok with {tool}, then launch with {action}!'),at:() => this._goal(),ok:() => this.n.mine > 0,say:L('出锅！','Order up!') });
+  }
+  start() { if (this.closed) this.S.ui.toast(X,'info'); }
+  _goal() {
+    const S = this.S, P = S.player, p = P.pos, m = this.mark; let b = null, d = Infinity;
+    if (this.st !== 'pack') b = this;
+    else if (P.held || P.bag.length) { m.x = p.x + Math.sin(P.yaw)*K.ahead; m.z = p.z + Math.cos(P.yaw)*K.ahead; return m; }
+    else {
+      for (const l of S.items.loose) if (l.type === 'coin' && !l.claim && dist(l,p)<d && !S.areas.under(l.x,l.z)) { b = l; d = dist(l,p); }
+      for (const s of S.level.shelves) if (s.n && dist(s,p)<d && !S.areas.under(s.x,s.z)) { b = s; d = dist(s,p); }
+    }
+    if (!b) return null; m.x = b.x; m.z = b.z; return m;
+  }
+  _wear() { wear(this.S.player.ch,'head',this.o,this.hat); }
+  get near() { const S = this.S, p = S.player.pos; return dist(p,this)<=K.pick && S.grid.los(p.x,p.z,this.x,this.z,0); }
+  get full() { return this.lv >= 3 && !this.n.feast; }
+  get ready() { return this.st === 'down' && !this.cook && !this.cool && !this.cat; }
+  _range() {
+    const P = this.S.player, h = P.held, p = this.lv >= 2 && bulky(h) ? h.p : P.pos, d = dist(p,this);
+    return d > K.near || !this.S.grid.los(p.x,p.z,this.x,this.z,0) ? Infinity : d;
+  }
+  _no(s) { this.S.audio.play('deny'); this.S.floatP(s,'info'); return false; }
+  tool(key = 'tool') {
+    const S = this.S, P = S.player;
+    if (this.closed) return this._no(X);
+    if (P.busy || P.grab || P.held?.drive || this.cook || this.st === 'place' || this.st === 'fix') return this._no(L('腾出手再来','Free your paws first'));
+    if (this.st !== 'pack') {
+      if (!this.near) return this._no(L('走近了才收得回','Get closer to pack it'));
+      if (this.st === 'tip') return this._no(L('先扶正，汤要洒了','Right it first. Mind the soup!'));
+      if (this.full && !this.cool) { this.key = S.input.btn(key); this.pressT = 0; return true; }
+      this._pack(); return true;
+    }
+    const x = P.pos.x + Math.sin(P.yaw)*K.ahead, z = P.pos.z + Math.cos(P.yaw)*K.ahead;
+    if (!space(S,x,z)) return this._no(NO);
+    this.target.x = this.goal.x = this.x = x; this.target.z = this.goal.z = this.z = z; this.st = 'place'; this.t = 0;
+    this.from = this.o.getWorldPosition(new THREE.Vector3()); S.scene.add(this.o); this.o.rotation.set(0,0,0); P.act('grab',K.place); S.audio.play('whoosh'); return true;
+  }
+  _pack() {
+    this.st = 'pack'; this.target.gone = true; this._clear(); this._wear(); this.S.audio.play('pickup'); this.S.player.act('grab'); this.bounce = 0;
+  }
+  _long(dt) {
+    if (!this.key) return;
+    const S = this.S, P = S.player;
+    if (!this.ready || !this.near || P.grab || P.busy || S.phase !== 'play') { this.key = null; return; }
+    if (!this.key.down) { this.key = null; this._pack(); return; }
+    this.pressT += dt;
+    if (this.pressT < K.feast) return;
+    this.key = null;
+    if (!allowed(P,this.lv)) return this._no(BAN);
+    const list = feast(S,this.x,this.z);
+    if (!list.length) return this._no(L('锅里只剩空气了','Nothing but air on the menu'));
+    this.n.feast++; S.floatP(BTN.wokAll,'gold',1.35); this._cook(list);
+  }
+  prompt(t) { this.jack?.prompt(t); }
+  _ready(t) {
+    const S = this.S, P = S.player, h = P.held;
+    if (S.interact.active === t && !this.jumping) return 1; // 按下已交货，松手前别顺便扫身旁的货架
+    if (this.key) { t.verb = BTN.wokAll; t.touch = BTN.wokAll; t.sub = this.hint; t.prog = this.pressT/K.feast; return 2; }
+    t.val = 0; t.sub = ''; if (!this.jumping) t.prog = 0;
+    if (this.st === 'tip') { t.verb = t.touch = BTN.wokUp; return 1; }
+    if (this.st !== 'down' || this.cook || this.cat || h?.kind === 'hook' || h?.drive && !bulky(h) && h.kind !== 'cart') return 0;
+    if (!allowed(P,this.lv)) {
+      if (h?.drive) return 0;
+      t.verb = t.touch = L('不能炖','No stew'); t.sub = BAN; return 2;
+    }
+    if (this.cool > 0) {
+      const s = Math.ceil(this.cool);
+      if (this.last !== s) { this.last = s; this.wait = L('再等'+s+'秒',s+'s left'); }
+      t.verb = t.touch = this.wait; t.sub = HOT; return 2;
+    }
+    if (this.full) {
+      const key = keyText('tool');
+      if (this.device !== key) { this.device = key; this.hint = keyedText(L('按住 {tool} 摆满汉全席','Hold {tool} for a feast')); }
+      t.sub = this.hint;
+    }
+    if (!h && !P.bag.length) { t.mode = 'hold'; t.touch = BTN.wokFly; t.verb = L('跳进锅里弹回车尾','Hop in and fly back'); }
+    else t.verb = t.touch = BTN.wokIn;
+    return 1;
+  }
+  _down(t) {
+    const S = this.S;
+    if (this.st === 'tip') { this.st = 'fix'; this.t = 0; S.player.act('grab',K.right); S.audio.play('flip'); return; }
+    if (t.mode === 'hold') { this.jumping = true; return; }
+    if (this.ready) this._cook(emptyPaws(S));
+  }
+  label(k) {
+    if (k === 'action' && this.target && this.S.interact.cur === this.target && this.target.dim) { this.dim.text = this.target.touch; return this.dim; }
+    if (k !== 'tool') return null;
+    const b = this.icon; b.text = this.st === 'pack' ? BTN.wok : this.key ? BTN.wokAll : BTN.wokOff;
+    b.busy = this.closed || this.st !== 'pack' && (!this.near || this.st !== 'down'); return b;
+  }
+
+  // ------------------------------------------------ 接抛袋和路过的伙计
+  lock(x,z,yaw,range) {
+    if (!this.ready || this.S.player.held?.kind !== 'sack') return null;
+    const d = Math.hypot(this.x-x,this.z-z);
+    return d <= Math.min(range,K.toss) && Math.abs(wrapAngle(Math.atan2(this.x-x,this.z-z)-yaw)) < K.cone && this.S.grid.los(x,z,this.x,this.z,0) ? this.goal : null;
+  }
+  flying(l) {
+    if (!this.ready || l.it.type !== 'coin' || l.vy >= 0 || l.y > K.lip || l.y < K.lip-K.spring || dist(l,this) > K.r) return false;
+    this.S.items.remove(l,true); this.n.tossed++; this._cook([{ it:this.S.take.lock(l.it),h:l.h,x:l.x,y:l.y,z:l.z }],l.by); return true;
+  }
+  _crew() {
+    const S = this.S;
+    for (const w of S.crew.list) if (w.state === 'home' && w.hold.length+w.bag.length && dist(w,this) <= K.near && S.grid.los(w.x,w.z,this.x,this.z,0) && w.bag.every(edible) && w.hold.every(crewFood)) {
+      this.n.crew++; this._cook(emptyPaws(S,w),w.by); break;
+    }
+  }
+  _cook(list,by='me') {
+    if (!list.length) return;
+    const S = this.S, heavy = !!list[0].heavy;
+    this.cook = { list,by,heavy,t:0 }; this.key = null;
+    if (by === 'me' && S.cam && this.near) { this.look = K.look + K.pour; S.mult.set('cam','wok',K.cam); }
+    gather(S,list,this.x,this.z); S.audio.play(heavy ? 'hammerup' : 'sack');
+  }
+  _fire() {
+    const S = this.S, batch = this.cook; this.cook = null; this.bounce = K.rebound; this.cool = K.cool;
+    S.noise(K.cost,L('出锅！','Order up!'),this,'wok'); S.audio.play('potgong'); S.audio.play('boing',{ rate:batch?.heavy ? .64 : 1.2 }); S.engine.shake(K.shake); S.hitStop(K.stop);
+    S.fx.emit('star',_a.set(this.x,K.lip,this.z),14,{ speed:3,up:4 }); this._call();
+    if (!batch) return;
+    this.n.pots++; if (batch.by === 'me') this.n.mine++; this.n.items += batch.list.length; if (batch.heavy) this.n.heavy++;
+    this.line = { x:this.x,z:this.z,t:0,dur:seconds(this.x,this.z,S.van.mouth),delay:(Math.min(batch.list.length,K.show)-1)*K.gap };
+    serve(S,batch.list,batch.by,this.x,this.z,(net,refused) => {
+      S.van.dipV += K.dip; this.dip = K.bounce; S.audio.play('land'); S.fx.emit('star',S.van.hoop(_a),12,{ speed:2,up:3 });
+      if (net > 0) S.floatV('+'+money(net),'gold',1.2); if (refused) S.refuse();
+    });
+    if (this.teach?.on && batch.by === 'me') { if (S.alarm) { S.state.d.seen['kit.wok'] = S.run.no || 1; this.teach.on = false; } else this.teach.update(0); }
+  }
+
+  _trail(dt) {
+    const S = this.S, m = S.van.mouth, q = this.line;
+    if (this.look > 0) {
+      const p = S.player.pos, dx = m.x-p.x, dz = m.rear-p.z, d = Math.max(1,Math.hypot(dx,dz));
+      S.cam.lx += K.pan*dt*dx/d; S.cam.lz += K.pan*dt*dz/d;
+      if ((this.look -= dt) <= 0) S.mult.clear('cam','wok');
+    }
+    if (!q) return;
+    q.t += dt; const end = (q.t-q.delay)/q.dur - K.trail;
+    this.trail.userData.draw(q.x,q.z,m.x-q.x,rear(S.van)-q.z,q.t/q.dur,end);
+    if (end >= 1) this.line = null;
+  }
+
+  // ------------------------------------------------ 保安和锅
+  _call() {
+    const S = this.S;
+    for (const g of S.guards.list) if (g.lure?.who !== this) g.wokT = 0;
+    S.guards.lure({ who:this,sec:K.chase,r:K.hear,filter:(g) => g.state !== 'gone' && g.state !== 'nap' && g.kind !== 'dog' && !g.pin && S.grid.los(g.x,g.z,this.x,this.z,.1) });
+  }
+  _clear() { for (const g of this.S.guards.list) if (g.lure?.who === this) { g.lure = null; g.think = 0; g.wokT = 0; } }
+  guard(g,what) { if (what === 'down' && g.lure?.who === this) { g.lure = null; g.wokT = 0; } }
+  drive(g,dt) {
+    if (g.lure?.who !== this || this.st !== 'down') return null;
+    if (dist(g,this) > K.foot || !this.S.grid.los(g.x,g.z,this.x,this.z,0)) { g.wokT = 0; return null; }
+    g.vx = g.vz = 0; g.yaw = Math.atan2(this.x-g.x,this.z-g.z);
+    if (!g.wokT) { this.S.audio.play('signhuh'); this.S.ui.floatAt(_a.set(g.x,2.3,g.z),this.S.camera,L('查封厨房！','Kitchen closed!'),'bad'); }
+    g.wokT = (g.wokT || 0)+dt;
+    if (g.wokT >= K.kick) this._tip(g);
+    return g.wokT < K.kick*.67 ? WIND : KICK;
+  }
+  _tip(g) {
+    const S = this.S; this.side = g.x < this.x ? -1 : 1; this.st = 'tip'; this.t = 0; this.n.kicks++; this._clear(); this.key = null;
+    if (this.cat && !this.cat.up) {
+      const P = S.player, r = P.ch.root; r.scale.copy(this.cat.size); r.position.copy(P.pos); P.pos = r.position; P.busy = null; this.cat = null;
+    }
+    if (this.cook) { spillWok(S,this.cook.list,this.x,this.z); this.cook = null; }
+    S.audio.play('kick'); S.audio.play('rl_pot_on'); S.engine.shake(K.shake); S.puff(this,8);
+  }
+
+  // ------------------------------------------------ 本店也送老板
+  _landing(out) {
+    const S = this.S, m = S.van.mouth, G = S.grid, r = S.player.r;
+    for (let i=0; i<5; i++) for (let j=0; j<7; j++) {
+      const x = m.x + (j%2 ? -1 : 1)*Math.ceil(j/2)*r*2, z = m.rear + K.tail + i*r;
+      if (G.free(x,z,r)) return out.set(x,0,z);
+    }
+    out.set(m.x,0,m.rear+K.tail); G.resolve(out,r); return out;
+  }
+  _jump() {
+    const S = this.S, P = S.player;
+    if (!this.ready || P.held || P.bag.length || this._range()>K.near) return;
+    const dur = Math.min(K.catMax-K.curl,seconds(this.x,this.z,S.van.mouth)), root = P.ch.root;
+    this.cat = { t:0,dur,from:P.pos.clone(),size:root.scale.clone(),start:new THREE.Vector3(this.x,K.lip,this.z),air:true,lock:true,stay:true,action:'none',pose:BALL,zoom:K.catCam,glint:0 };
+    // 人飞在房顶上，脚底的触发器留在原处，别替玩家开门、踩激光。
+    P.pos = P.pos.clone(); P.vx = P.vz = P.speed = 0; P.busy = this.cat; P.inv = Math.max(P.inv,K.curl+dur); S.interact.got = true;
+    S.audio.play('wokmeow'); this.n.cats++; this.jumping = false;
+  }
+  _ride(dt) {
+    const S = this.S, P = S.player, r = P.ch.root, c = this.cat;
+    if (!c) {
+      if (this.roll > 0) {
+        this.roll = Math.max(0,this.roll-dt); const k = 1-this.roll/K.roll;
+        r.rotation.x = -2*PI*k; r.scale.copy(this.size).multiplyScalar(.72+.28*k); r.position.y = Math.sin(PI*k)*.67;
+        if (!this.roll) r.rotation.x = 0;
+      }
+      return;
+    }
+    c.t += dt; r.visible = true;
+    if (c.t < K.curl) {
+      const k = c.t/K.curl; r.position.lerpVectors(c.from,c.start,k); r.position.y += Math.sin(k*PI)*.6; r.scale.copy(c.size).multiplyScalar(1-k*.44); return;
+    }
+    if (!c.up) { c.up = true; this._fire(); }
+    const k = Math.min(1,(c.t-K.curl)/c.dur);
+    r.position.copy(parabola(this._landing(_a),c.start,k)); r.rotation.x = -4*PI*k; r.scale.copy(c.size).multiplyScalar(.56+.16*k);
+    if ((c.glint -= dt) <= 0) { c.glint = K.glint; S.fx.emit('star',r.position,2,GLINT); }
+    if (k < 1) return;
+    this.size = c.size; this.cat = null; this.roll = K.roll; r.rotation.x = 0; P.pos = r.position; if (P.busy === c) P.busy = null;
+    S.puff(P.pos,9); S.audio.play('land'); S.engine.shake(K.shake);
+  }
+  _pose(dt) {
+    const S = this.S, o = this.o, { pot,coil } = o.userData, c = this.cook;
+    const k = this.bounce/K.rebound, wave = Math.sin((1-k)*4*PI)*k;
+    const press = c ? Math.min(1,c.t/K.pour)**2 * (c.heavy ? 1 : .84) : this.cat && !this.cat.up ? this.cat.t/K.curl : 0;
+    coil.scale.y = Math.max(.09,1-press + wave*.72); pot.position.y = coil.position.y + (K.spring-coil.position.y)*coil.scale.y;
+    pot.rotation.z = wave*.32; pot.scale.y = pot.scale.x*(1+wave*.19-press*.12); pot.material.emissiveIntensity = Math.min(1,this.cool)*(.7+.14*Math.sin(S.t*12));
+    if (this.st === 'pack') return;
+    this.t += dt;
+    if (this.st === 'place') {
+      const u = Math.min(1,this.t/K.place); o.position.lerpVectors(this.from,_a.set(this.x,0,this.z),u); o.position.y += Math.sin(u*PI)*.48;
+      o.scale.setScalar(this.hat.s+(1-this.hat.s)*u); o.rotation.z = Math.sin(u*PI)*.38;
+      if (u >= 1) { this.st = 'down'; this.target.gone = false; this.bounce = K.rebound; S.puff(this,6); S.audio.play('land'); S.audio.play('rl_pot_on'); }
+      return;
+    }
+    if (this.st === 'tip' || this.st === 'fix') {
+      const f = this.st === 'fix', a = Math.min(1,this.t/(f ? K.right : K.topple)), u = f ? 1-a : a;
+      o.rotation.z = this.side*(u*1.83+.26*Math.sin(PI*u)); o.position.set(this.x-this.side*.76*u,.65*u+.29*Math.sin(PI*u),this.z);
+      if (f && a >= 1) { this.st = 'down'; this.n.fixes++; this.bounce = K.rebound; S.audio.play('land'); }
+    }
+    if (this.cool > 0 && (this.steam -= dt) <= 0) { this.steam = K.puff; pot.getWorldPosition(_a); _a.y += .83; S.fx.emit('smoke',_a,2,STEAM); }
+  }
+  update(dt,rawDt=dt) {
+    if (this.closed) return;
+    const S = this.S;
+    this.cool = Math.max(0,this.cool-dt); this.bounce = Math.max(0,this.bounce-dt);
+    if (this.dip > 0 && (this.dip -= dt) <= 0) S.van.dipV += K.dip*.55;
+    this._ride(this.cat ? rawDt : dt); this._long(dt);
+    if (this.cook) {
+      const c = this.cook; c.t += dt;
+      if (c.t >= K.pour + (c.heavy ? K.heavyPause : 0)) this._fire();
+    }
+    this._pose(dt); this._trail(dt);
+    if (S.phase !== 'play') return;
+    if (this.ready && !this.key && !this.jumping && !S.input.btn('action').down && (!this.near || !S.player.held && !S.player.bag.length)) this._crew();
+    this.teach.update(dt);
+  }
+  alarm() { this.teach?.shut(); }
+  leave() { this.teach?.shut(); this._clear(); }
+}

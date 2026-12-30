@@ -16,7 +16,7 @@ import { ensure } from '../src/game/night.js';
 import { createRun } from '../src/game/run.js';
 import { closeOut, depart, grossOf, resumeOut, settle } from '../src/game/settle.js';
 import { State } from '../src/game/state.js';
-import { BAG, BANKS, CODE, EVS, JOBS, LISTS, MATES, canWrite, cashOf, endWar, judge, readWar, scoreOf, takeWar, warOpen, warRun, writeWar } from '../src/game/war.js';
+import { BAG, SEAT_ITEM, BANKS, CODE, EVS, JOBS, LISTS, MATES, canWrite, cashOf, endWar, judge, readWar, scoreOf, takeWar, warOpen, warRun, writeWar } from '../src/game/war.js';
 
 const ITEM_IDS = Object.keys(ITEMS), CREW_IDS = Object.keys(CREW), LIVE = [...SOON]; SOON.clear(); // 测规矩，当全部内容都做好了；用真名单的那一条自己换回去
 const PARTS = ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw'], clone = (o) => JSON.parse(JSON.stringify(o)), flat = (s) => s.replaceAll('-', ''), dash = (s) => s.match(/.{5}/g).join('-');
@@ -34,7 +34,7 @@ const RUNS = []; for (let s = 1; RUNS.length < 4000; s++) career(s * 7919, 40, (
 const one = (i = 0) => readWar(CODES[i]).war;
 
 test('短码里的号对得上现在的内容：道具、伙计、货单、委托一个不漏，超过位数会当场发现', () => {
-  assert.deepEqual([...BAG].sort(), [...ITEM_IDS].sort()); assert.deepEqual([...MATES].sort(), [...CREW_IDS].sort()); assert.ok(BAG.length <= 22 && MATES.length <= 5); assert.deepEqual([...LISTS].sort(), Object.keys(MANIFESTS).sort()); assert.ok(LISTS.length * 24 <= 256);
+  assert.equal(SEAT_ITEM, 'wok'); assert.deepEqual([...BAG, SEAT_ITEM].sort(), [...ITEM_IDS].sort()); assert.deepEqual([...MATES].sort(), [...CREW_IDS].sort()); assert.ok(BAG.length <= 22 && MATES.length <= 5); assert.deepEqual([...LISTS].sort(), Object.keys(MANIFESTS).sort()); assert.ok(LISTS.length * 24 <= 256);
   for (const p of BANKS) { assert.ok(MAPS[p].rooms.filter((r) => r.jack).length <= 3, p); assert.ok(MAPS[p].cuts.length <= 7, p); } assert.equal(EVS.length, 3); assert.equal(JOBS.length, 5); assert.equal(WAR.tal.length, 6); for (const n of WAR.tal) assert.ok(n <= Math.min(...Object.values(TAL).map((t) => t.max ?? 5)));
 });
 test('4000 封真打过的单子来回无错：25 个字，每一格都原样回来', () => {

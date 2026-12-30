@@ -4,6 +4,7 @@
 // 都在页面里跑：await import('/tools/bots/kit.js')
 import { register } from './core.js';
 import { trayScripts } from './tray.js';
+import { wokScripts } from './wok.js';
 
 const V = () => globalThis.__vr, hyp = Math.hypot, r2 = (v) => Math.round(v * 100) / 100;
 
@@ -38,6 +39,7 @@ export class Hand {
 /** 一段：opt 开局，go(T, S) 返回 { ok:[[说明, 真假]…], …数 } */
 export const scripts = {
   ...trayScripts,
+  ...wokScripts,
   'mitts-toss': { opt: { place: 'savings', kit: 'mitts' }, go(T, S) {
     T.begin(); T.at(0, S.van.at.rear + 8, 0); T.bag('cash', 8); const h0 = S.run.hoops, lit = T.shoot(8.2), c = T.mine(), P = S.player; T.tower(6); T.shoot(5); const gold = S.run.cargo.filter((q) => q.type === 'gold' && q.m.hoop).length; S.carry.release(); T.sec(1); T.at(0, 0, 0); const it = T.prize(), q0 = it?.q, z = S.van.at.rear + 9; T.at(S.van.at.x, z, 0); const T0 = S.t; T.sec(0.3, { throw: true }); T.step(); const air = !P.held, x0 = P.pos.z; T.sec(1.4, { move: { x: 0, y: -1 }, run: true }, () => !!P.held);
     return { cash: c.length, hoops: S.run.hoops - h0, gold, air: r2(S.t - T0), ran: r2(P.pos.z - x0), q: it && r2(it.q), ok: [['金圈亮了', lit], ['一包 8 捆全进', c.length === 8 && c.every((k) => k.m.hoop && k.m.far)], ['整包只算一投、金条一次四根', S.run.hoops - h0 === 2 && gold === 4], ['镇店货离手', air], ['跑过去接住', P.held?.item === it && it.q === q0], ['有接住的声', !!T.sfx.catchpaw]] };
@@ -240,9 +242,10 @@ Object.assign(scripts, {
     const used = r2(S.van.used), it = T.prize(); T.at(S.van.at.x, S.van.at.rear + 1.4, Math.PI); T.sec(3, { move: { x: 0, y: 0.3 } }, () => !S.player.held); T.sec(0.6); return { cap, base: st.vanSlots, used, no, shell: S.run.kit.shell, trophy: S.run.cargo.some((c) => c.trophy), ok: [['少装四成左右', cap < 30], ['金像装不下', !s || (no[0] === 2 && /装不下|Won't fit|纹丝/.test(no[1]))], ['满了镇店货照样上', !!it && S.run.cargo.some((c) => c.trophy)], ['没有拖斗', !T.plug('kit/trailer')]] };
   } },
   'jack-atm': { opt: { place: 'central', kit: 'jack,trailer', plan: { cells: 5 } }, go(T, S) {
-    T.begin(); far(S); const m = T.plug('kit/jack'), a = S.van.at, V0 = S.van, u0 = V0.used, z = a.rear + 6.5; const p = m._add('atm', { x: a.x, z, yaw: 0 }, { src: S.level._src('atm', a.x, z) }); T.at(a.x, z + 1.6, Math.PI); T.tap('action'); const held = S.player.held?.p === p; T.sec(8, { move: { x: 0, y: 1 } }, () => p.loaded); T.sec(1.2); const c = T.mine().find((q) => q.type === 'atm'), want = 9000 * S.run.mult * 1.4, k = c?.item?.k ?? 0;
+    // 中线上的出生点卡在大堂经理台里，动作键会去掏零钱。整条推行路线往旁边平移，推行距离不变。
+    T.begin(); far(S); const m = T.plug('kit/jack'), a = S.van.at, V0 = S.van, u0 = V0.used, x = a.x + 1.46, z = a.rear + 6.5; const p = m._add('atm', { x, z, yaw: 0 }, { src: S.level._src('atm', x, z) }), clear = S.grid.free(x, z + 1.6, S.player.r); T.at(x, z + 1.6, Math.PI); T.tap('action'); const held = S.player.held?.p === p; T.sec(8, { move: { x: 0, y: 1 } }, () => p.loaded); T.sec(1.2); const c = T.mine().find((q) => q.type === 'atm'), want = 9000 * S.run.mult * 1.4, k = c?.item?.k ?? 0;
     const it = T.prize(); let t = null; T.at(a.x, a.rear + 10, Math.PI); T.sec(0.6); if (it) t = T.sec(1, { action: true }, () => S.player.held?.kind === 'cart'); T.step(); const cart = S.player.held?.kind === 'cart';  T.tap('action'); const hug = S.player.held?.kind === 'art';
-    return { held, slots: c?.slots, used: r2(V0.used - u0), value: c?.value, want: Math.round(want), k: r2(k), through: c?.m.through, t: r2(t), n: m.n, ok: [['推起来了', held], ['装车占六格', c?.slots === 6 && Math.abs(V0.used - u0 - 6) < 0.01], ['多卖四成', !!c && c.m.through === true && Math.abs(c.value / (want * (k || 1)) - 1) < 0.06], ['喊连机器一起搬', T.said.some((s) => /连机器|whole machine/.test(s))], ['0.35 秒搁上推车', cart && t < 0.6], ['抱得回来', hug]] };
+    return { held, slots: c?.slots, used: r2(V0.used - u0), value: c?.value, want: Math.round(want), k: r2(k), through: c?.m.through, t: r2(t), n: m.n, ok: [['起点能站人', clear], ['推起来了', held], ['装车占六格', c?.slots === 6 && Math.abs(V0.used - u0 - 6) < 0.01], ['多卖四成', !!c && c.m.through === true && Math.abs(c.value / (want * (k || 1)) - 1) < 0.06], ['喊连机器一起搬', T.said.some((s) => /连机器|whole machine/.test(s))], ['0.35 秒搁上推车', cart && t < 0.6], ['抱得回来', hug]] };
   } },
   'jack-safe': { opt: { place: 'jewel', kit: 'jack' }, go(T, S) {
     T.begin(); const m = T.plug('kit/jack'), a = S.van.at, P = S.player; if (!S.level.safes?.length) return { skip: '小保险柜还焊在静态批里（4C-1 第 2 条）' }; for (const r of S.areas.rooms) S.api.rooms?.open(r.id); T.sec(1.5); const p = m.safes[0], b = p.boxes[0], at = m.home, solid = S.level.safes[0].solid, unit = p.boxes.reduce((q, o) => q + S.take.unit(o.type), 0); void at; T.at(b.x + Math.sin(b.yaw) * 0.6, b.z + Math.cos(b.yaw) * 0.6, b.yaw + Math.PI); T.step({}, 3);

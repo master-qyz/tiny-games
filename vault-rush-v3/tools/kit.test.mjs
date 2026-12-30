@@ -21,14 +21,14 @@ const kit = (items = [], crew = [], seat = 'rabbit') => ({ name: '', items, crew
 /** 合不合法：格数、一件要按的、不互斥、不重复、副驾驶不在格子里 */
 const legal = (d, k, n = K.cells(d)) => K.used(k) <= n && k.items.filter((id) => ITEMS[id].key).length <= 1 && !(k.items.includes('roadster') && k.items.includes('trailer')) && new Set([...k.items, ...k.crew, k.seat]).size === k.items.length + k.crew.length + 1 && k.items.every((id) => ITEMS[id]) && k.crew.every((id) => CREW[id]);
 
-test('底表：22 件道具、5 个伙计，颜色、来源、互斥都对得上', () => {
-  assert.equal(IDS.length, 22); assert.equal(MATES.length, 5); assert.equal(COLS.length, 8);
+test('底表：23 件道具、5 个伙计，颜色、来源、互斥都对得上', () => {
+  assert.equal(IDS.length, 23); assert.equal(MATES.length, 5); assert.equal(COLS.length, 8);
   for (const id of IDS) { const t = ITEMS[id], [from, lv] = t.from; assert.ok(t.col === null || COLS.includes(t.col), id); assert.ok([1, 2].includes(t.size), id); assert.ok(['auto', 'action', 'throw', 'tool'].includes(t.uses), id); assert.equal(!!t.key, t.uses === 'tool', id + ' 道具键'); assert.ok(from in SHOPS ? [1, 2].includes(lv) : from in SPECIALS && lv === 1, id); for (const b of t.ban || []) assert.ok(ITEMS[b].ban.includes(id), `${id} 和 ${b} 要互相写`); }
   for (const id of MATES) { assert.ok(CREW[id].shop in SHOPS); assert.ok(CREW[id].from[0] in SHOPS); } for (const c of COLS) assert.ok(IDS.filter((id) => ITEMS[id].col === c).reduce((a, id) => a + ITEMS[id].size, 0) + (c === 'crew' ? MATES.length : 0) >= KIT.signAt, c + ' 凑得出招牌'); assert.equal(new Set(COLS.map((c) => SCHOOLS[c].sign)).size, 8);
 });
 test('有哪些：跟着店几级、特殊地点去成过没有；没做好的不出现', () => {
-  const d = save(1); assert.deepEqual(K.owned(d), { items: ['jack'], crew: ['rabbit'] }); d.street.shops.noodle = 1; assert.deepEqual(K.owned(d).items, ['jack', 'mitts', 'score']); d.street.shops.noodle = 2; assert.ok(K.owned(d).items.includes('tramp')); d.street.shops.tea = 1; assert.deepEqual(K.owned(d).crew, ['rabbit', 'bear']);
-  assert.ok(!K.owned(d).items.includes('vacuum')); d.special.done.casino = 1; assert.ok(K.owned(d).items.includes('vacuum')); const all = K.owned(rich()); assert.equal(all.items.length, 22); assert.equal(all.crew.length, 5);
+  const d = save(1); assert.deepEqual(K.owned(d), { items: ['jack'], crew: ['rabbit'] }); d.street.shops.noodle = 1; assert.deepEqual(K.owned(d).items, ['jack', 'wok']); d.street.shops.noodle = 2; assert.ok(K.owned(d).items.includes('tramp')); d.street.shops.tea = 1; assert.deepEqual(K.owned(d).crew, ['rabbit', 'bear']);
+  assert.ok(!K.owned(d).items.includes('vacuum')); d.special.done.casino = 1; assert.ok(K.owned(d).items.includes('vacuum')); const all = K.owned(rich()); assert.equal(all.items.length, 21); assert.equal(all.crew.length, 5);
   for (const x of NOW) SOON.add(x); const none = K.owned(rich()); for (const id of [...none.items, ...none.crew]) assert.ok(id === 'rabbit' || !NOW.has('kit:' + id)); assert.ok(none.crew.includes('rabbit'), '兔子永远在'); SOON.clear();
 });
 test('格数：开局 3，储蓄 4，珠宝 5，车库二级再加 1，封顶 6', () => { assert.deepEqual([1, 2, 3, 4, 6, 8].map((ch) => K.cells(save(ch))), [3, 4, 5, 5, 5, 5]); assert.equal(K.cells(save(1, { garage: 2 })), 4); assert.equal(K.cells(save(6, { garage: 1 })), 5); assert.equal(K.cells(save(6, { garage: 3 })), 6); });
@@ -46,7 +46,7 @@ test('3–6 格随便放两万次：每一步都合法，招牌最多两块，�
 });
 test('归一化：再乱的口袋出来都合法，没有的、今晚不许的、放不下的都丢掉', () => {
   const r = makeRng(21), all = [...IDS, ...MATES, 'nope', 'vault', 'cash']; for (let g = 0; g < 4000; g++) { const d = g % 2 ? rich(1 + (g % 6)) : save(1 + (g % 6), { noodle: g % 3, tea: g % 2, garage: 1 + (g % 2) }), pick = () => Array.from({ length: Math.floor(r() * 9) }, () => r.pick(all)), force = r() < .3, forbid = r() < .3 ? ['trailer', 'roadster', 'rabbit'] : [], n = r() < .3 ? 4 : undefined, k = K.fix(d, { items: pick(), crew: pick(), seat: r.pick(all) }, { force, forbid, cells: n }), own = K.owned(d); assert.ok(legal(d, k, n), JSON.stringify(k)); if (!force) for (const id of [...k.items, ...k.crew]) assert.ok(own.items.includes(id) || own.crew.includes(id)); for (const id of [...k.items, ...k.crew]) assert.ok(!forbid.includes(id)); }
-  for (const x of [null, undefined, {}, { items: null, crew: null }]) assert.deepEqual(K.fix(save(), x), { name: '', items: [], crew: [], seat: 'rabbit', skills: [] }); assert.deepEqual(K.fix(rich(1), kit(['hammer', 'mitts', 'score'], ['bear']), { cells: 4 }), { ...kit(['hammer', 'mitts']), skills: [] }, '从最后一件往外丢');
+  for (const x of [null, undefined, {}, { items: null, crew: null }]) assert.deepEqual(K.fix(save(), x), { name: '', items: [], crew: [], seat: 'rabbit', skills: [] }); assert.deepEqual(K.fix(rich(1), kit(['hammer', 'wok', 'horn'], ['bear']), { cells: 4 }), { ...kit(['hammer', 'wok']), skills: [] }, '从最后一件往外丢');
 });
 test('招牌、道具键、车壳、伙计几级', () => {
   assert.deepEqual(K.signs(kit(['cape', 'ticker', 'mitts', 'score'])), ['fly', 'risk'], '按 COLS 的次序'); assert.deepEqual(K.signs(kit(['mitts'])), []); assert.equal(K.toolOf(kit()), 'flash'); assert.equal(K.toolOf(kit(['mitts', 'whistle'])), 'whistle'); assert.equal(K.toolOf(kit(['cape', 'score', 'dyna'])), 'dyna', '连环劫：键给最后抽到的那件'); assert.equal(K.shellOf(kit(['roadster'])), 'roadster'); assert.equal(K.shellOf(kit(['trailer'])), 'van');
@@ -59,7 +59,7 @@ test('改属性：C 稿 6.4 那张表一行一行对；空口袋一个数都不�
   assert.deepEqual(diff(st(['cape', 'ticker'])), { nearBonus: 2 }); assert.equal(st(['roadster', 'loupe']).nitroCap, b.nitroCap + 1); for (const id of ['score', 'strap', 'skates', 'hammer', 'horn', 'dyna', 'hoodie', 'uniform', 'loupe', 'whistle', 'twin', 'vacuum', 'tramp']) assert.deepEqual(diff(st([id])), {}, id + ' 只在插件里做'); assert.equal(K.applyKit(b, null, d), b);
 });
 test('插件名单：只列有插件文件的，招牌两边都有，拖斗和车神上路也装，会的手艺带上', () => {
-  const d = rich(); d.skill.has = ['ride', 'slide', 'nope']; assert.deepEqual(K.modList(K.fix(d, kit(['mitts', 'score', 'trailer'], [], 'driver'))), { heist: ['kit/mitts', 'kit/score', 'kit/trailer', 'sign/net', 'skill/slide', 'skill/ride'], escape: ['road/net', 'road/trailer', 'road/driver'] }); assert.deepEqual(K.modList(kit(['tray', 'ticker', 'roadster'])), { heist: ['kit/tray', 'kit/ticker'], escape: [] });
+  const d = rich(); d.skill.has = ['ride', 'slide', 'nope']; assert.deepEqual(K.modList(K.fix(d, kit(['mitts', 'score', 'trailer'], [], 'driver'), { force:true })), { heist: ['kit/mitts', 'kit/score', 'kit/trailer', 'sign/net', 'skill/slide', 'skill/ride'], escape: ['road/net', 'road/trailer', 'road/driver'] }); assert.deepEqual(K.modList(kit(['tray', 'ticker', 'roadster'])), { heist: ['kit/tray', 'kit/ticker'], escape: [] });
   for (const id of IDS) assert.equal(K.modList(kit([id])).heist.includes('kit/' + id), !!ITEMS[id].plug, id);
 });
 test('缺什么：按表里的次序，最多两句，只在真有东西可放的时候才提空格', () => {
@@ -77,7 +77,7 @@ test('叫什么：自己起的 → 招牌 → 杂牌军；起名去掉脏东西�
 
 // ---------- 字 ----------
 const DUMP = "import('./src/data/kit.js').then(m=>console.log(JSON.stringify({TEXT:m.TEXT,HOW:m.HOW,BTN:m.BTN,NAMES:m.NAMES,S:m.SCHOOLS})))", dump = (lang) => JSON.parse(execFileSync(process.execPath, ['-e', DUMP], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, VR_LANG: lang }, encoding: 'utf8' }));
-test('文字：22 + 5 + 闪光弹，中英都有、不超长、没有写死的按键', () => {
+test('文字：23 + 5 + 闪光弹，中英都有、不超长、没有写死的按键', () => {
   const zh = dump('zh'), en = dump('en'), ids = [...IDS, ...MATES, 'flash'], han = /[\u4e00-\u9fff]/; assert.deepEqual(Object.keys(TEXT).sort(), ids.slice().sort());
   for (const id of ids) for (const k of ['name', 'does', 'cost']) { const a = zh.TEXT[id][k], b = en.TEXT[id][k]; assert.ok(han.test(a), `${id}.${k} 中文`); assert.ok(b && !han.test(b), `${id}.${k} 英文`); assert.ok([...a].length <= 34, `${id}.${k} ${[...a].length} 个字`); assert.ok(b.length <= 92, `${id}.${k} ${b.length}`); assert.ok(!/treasure/i.test(b), id); }
   assert.ok([...Object.values(zh.TEXT)].every((t) => [...t.name].length <= 6)); assert.ok([...Object.values(en.TEXT)].every((t) => t.name.length <= 20)); for (const k in zh.BTN) { assert.ok([...zh.BTN[k]].length <= 4, zh.BTN[k]); assert.ok(en.BTN[k].length <= 7, en.BTN[k]); assert.ok(!han.test(en.BTN[k])); }

@@ -72,7 +72,8 @@ export class VanDock {
     run.cargo.push(c); if (t) t.used += c.slots; else this.used += c.slots; this.value += c.value; this.base += c.base;
     run.count[c.type] = (run.count[c.type] || 0) + c.n; if (c.m.hoop) run.hoops++; if (c.m.perfect) run.perfectArt++; if (BIG.has(D.carry)) run.heavyN++; if (c.trophy) run.swapped += p.pick.length; if (this.full > this.total - 1 / 16) run.vanFull = true;
     if (c.by === 'me') this._trip(); else { const w = c.by.split(':')[1] || c.by; run.crewN[w] = (run.crewN[w] || 0) + 1; }
-    this._show(c, opt); if (out) this._evictFx(out); run.clear = S.clearRatio();
+    // 自己演飞行的整批货：起飞时就入账，落到车口再摆上货位。
+    if (!opt.selfFly) this._show(c, opt); if (out) this._evictFx(out); run.clear = S.clearRatio();
     S.bus.emit('loaded', c, p); if (out) for (const o of p.pick) S.bus.emit('evicted', o); return { c, value: c.value, net: c.value - p.lose, evicted: p.pick };
   }
   /** 往车里送第几趟：离开过车尾再回来算新的一趟；站在远处连着扔的，隔得久了才算下一趟 */

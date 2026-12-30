@@ -22,6 +22,8 @@ export const LISTS = words('plain payday gold coin box art big');
 export const EVS = words('blackout sprinkler armored');                  // 只比银行这一段，路上的突发不用抄
 export const JOBS = words('forty encore silent twotrips twelve');
 export const BAG = words('jack trailer twin vacuum mitts score tramp tray strap skates hammer horn dyna cape ticker hoodie paws steth uniform roadster loupe whistle');
+// 旧码的道具位已满。副驾驶不会再占伙计格，借他自己那一位记铜锅，旧码这里一定是零。
+export const SEAT_ITEM = 'wok';
 export const MATES = words('rabbit bear raccoon hacker driver');
 /** [地点, 第几章, 第几档] 一共 63 种：老银行跟着你涨价，抄上第几章，两边看到的钱才是同一个数 */
 const SPOTS = BANKS.flatMap((p, i) => [1, 2, 3, 4, 5, 6].filter((ch) => ch > i).flatMap((ch) => [1, 2, 3].map((t) => [p, ch, t])));
@@ -68,7 +70,7 @@ export function writeWar(run) {
   const w = copy(run); if (!w) return ''; const s = scoreOf(run), K = run.kit, crew = K.crew.filter((c) => !c.seat).map((c) => c.id), seat = K.crew.find((c) => c.seat)?.id || 'rabbit';
   return pack({
     ver: WAR.ver, spot: SPOTS.findIndex(([a, b, t]) => a === w.place && b === w.ch && t === w.tier), seed: w.seed, card: LISTS.indexOf(w.manifest) * 24 + (EVS.indexOf(w.ev) + 1) * 6 + JOBS.indexOf(w.job) + 1,
-    bad: BADS.findIndex(([b, m]) => b === w.bad && m === w.must), locks: +w.locks, cut: w.cut, last: jacks(MAPS[w.place]).indexOf(w.last) + 1, items: mask(K.items, BAG), crew: mask(crew, MATES), seat: MATES.indexOf(seat), std: +!!run.warOf, pts: s.pts, secs: s.secs, grabs: s.grabs, job: +s.job,
+    bad: BADS.findIndex(([b, m]) => b === w.bad && m === w.must), locks: +w.locks, cut: w.cut, last: jacks(MAPS[w.place]).indexOf(w.last) + 1, items: mask(K.items, BAG), crew: mask(K.items.includes(SEAT_ITEM) ? [...crew, seat] : crew, MATES), seat: MATES.indexOf(seat), std: +!!run.warOf, pts: s.pts, secs: s.secs, grabs: s.grabs, job: +s.job,
   });
 }
 /** 这一单能不能写成战书：得手的普通银行夜，照短码重发一遍逐件相同。结算时为真才把短码推进 save.recent */
@@ -94,7 +96,7 @@ function likely(all, whole) {
 function open(o, got, no0) {
   const no = (err) => no0(err, { got }), code = five(got).join('-'); if (o.ver > WAR.ver) return no('new'); const [place, ch, tier] = SPOTS[o.spot] || [], [bad, must] = BADS[o.bad] || [], list = Math.floor(o.card / 24), ev = Math.floor((o.card % 24) / 6), job = o.card % 6, J = place ? jacks(MAPS[place]) : [];
   if (!place || bad === undefined || !LISTS[list] || !MATES[o.seat] || !o.seed || o.last > J.length || o.cut > cutsOf(place).length) return no('sum'); /* 不是我们写的 */ if (!ready('place', place)) return no('soon');
-  const seat = MATES[o.seat]; return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', got, war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items: unmask(o.items, BAG), crew: unmask(o.crew, MATES).filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
+  const seat = MATES[o.seat], items = unmask(o.items, BAG), team = unmask(o.crew, MATES); if (team.includes(seat)) items.push(SEAT_ITEM); return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', got, war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items, crew: team.filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
 }
 
 // ---------- 接战书那一晚 ----------

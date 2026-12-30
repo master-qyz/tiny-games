@@ -1,4 +1,4 @@
-// 第一单回来：王婶把大手套和记分牌递过来，“拿着，往车里扔。”镜头换到猫背后，脚边三袋面粉，只有抛键。
+// 第一单回来：王婶把锅递过来，“拿着，往车里扔。”镜头换到猫背后，脚边三袋面粉，只有抛键。
 // 手感和银行里同一套（heist/toss.js）：按住蓄力、力度来回摆、松手出去；对准车厢口时预览变金色。投中一袋或者扔完三袋就结束，跳过也行。
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
@@ -6,6 +6,7 @@ import { clamp, easeOutBack, lerp } from '../../core/util.js';
 import { KIT } from '../../data/tune/kit.js';
 import { Kit, box, cyl, deform, soft } from '../../art/kit.js';
 import { toyMat } from '../../art/materials.js';
+import { springWok } from '../../art/wok.js';
 import { PARK, park } from './arrive.js';
 
 /** 投的时候车停哪、猫站哪、王婶站哪、镜头：车尾朝东，猫隔着六米（力度条一半多一点正好进） */
@@ -19,7 +20,7 @@ const digitGeo = (n) => { const k = new Kit({ ao: 0 }); for (const s of SEG[n]) 
 
 export default function gift(home, { pri = 20 } = {}) { // home 现在用不着，留着和别的几段一个样
   let S = null;
-  const clean = () => { if (!S) return; S.root.removeFromParent(); S.root.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== toyMat) o.material.dispose(); }); S.dots.dispose(); S = null; };
+  const clean = () => { if (!S) return; if (S.wok) { S.wok.removeFromParent(); S.wok.userData.pot.material.dispose(); S.wok.userData.pot.removeFromParent(); S.root.add(S.wok); } S.root.removeFromParent(); S.root.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== toyMat) o.material.dispose(); }); S.dots.dispose(); S = null; };
   return {
     id: 'gift', pri, secs: 14, live: true, items: [{ k: 'gift', id: 'old' }],
     async run(x) {
@@ -28,9 +29,9 @@ export default function gift(home, { pri = 20 } = {}) { // home 现在用不着�
       const board = mk(boardGeo()), digit = [0, 1].map((n) => { const m = mk(digitGeo(n)); m.position.set(0, 1.2, .068); m.visible = !n; m.castShadow = false; board.add(m); return m; }); board.position.set(LANE.board[0], 0, LANE.board[1]); board.rotation.y = .9; board.scale.setScalar(.001); root.add(board, dots, ring);
       const sacks = [0, 1, 2].map((i) => { const m = mk(sackGeo()); m.position.set(LANE.cat[0] - .1 + (i - 1) * .1, i === 2 ? .3 : 0, LANE.cat[1] + .75 + (i === 1 ? .3 : 0)); m.rotation.y = i * 1.1; root.add(m); return m; });
       S = { root, dots, ring, board, digit, sacks, state: 'talk', charge: 0, dir: 1, hits: 0, i: 0, fly: null, down: false, v: [0, 0, 0], T: 1, lock: false };
-      const me = folk.find('player'), wang = folk.find('wang'), v0 = van ? [van.root.position.x, van.root.position.z, van.root.rotation.y] : null, [vx, vz, va] = LANE.van; folk.near(['player', 'wang', 'bean']); if (me) { folk.place(me, ...LANE.cat, -Math.PI / 2); me.act('idle', null); } if (wang) { folk.place(wang, LANE.aunt[0] + 1, LANE.aunt[1] - 1.5, 0); folk.wield('wang', 'gloves'); }
+      const me = folk.find('player'), wang = folk.find('wang'), v0 = van ? [van.root.position.x, van.root.position.z, van.root.rotation.y] : null, [vx, vz, va] = LANE.van; folk.near(['player', 'wang', 'bean']); if (me) { folk.place(me, ...LANE.cat, -Math.PI / 2); me.act('idle', null); } if (wang) { folk.place(wang, LANE.aunt[0] + 1, LANE.aunt[1] - 1.5, 0); const wok = S.wok = springWok(); wok.scale.setScalar(.32); wang.carry(wok, { up: -.275, out: .04 }); }
       van?.doors.open(1.05); x.cam?.to(LANE.shot, .7); audio?.play('engineStart', { vol: .3 }); if (v0) x.tween(.7, (k) => { van.root.position.set(lerp(v0[0], vx, k), 0, lerp(v0[1], vz, k)); van.root.rotation.y = lerp(v0[2], va, k); }).catch(() => {}); if (wang) await x.on(wang.walk(LANE.aunt, { speed: 2.4, act: 'hold', yaw: 1.2 }), 1.6); else await x.wait(.8);
-      me?.face(...LANE.aunt); wang?.act('give', 1.6); await x.wait(.2); audio?.play('popup'); await x.on(talk?.line('glove', null, 1.4), 1.4); folk.wield('wang'); wang?.rest(); x.tween(.35, (k) => board.scale.setScalar(Math.max(.001, easeOutBack(k))), null).catch(() => {}); audio?.play('stampdown', { vol: .6 }); me?.face(LANE.van[0], LANE.van[1]);
+      me?.face(...LANE.aunt); wang?.act('give', 1.6); await x.wait(.2); audio?.play('popup'); await x.on(talk?.line('glove', null, 1.4), 1.4); wang?.carry(null); wang?.rest(); x.tween(.35, (k) => board.scale.setScalar(Math.max(.001, easeOutBack(k))), null).catch(() => {}); audio?.play('stampdown', { vol: .6 }); me?.face(LANE.van[0], LANE.van[1]);
       x.ui?.throwKey?.(true, L('按住再松手', 'Hold, then let go')); wang?.look({ x: vx, z: vz }); this.pick(x); while (S && S.state !== 'done') await x.wait(.1); x.ui?.throwKey?.(false); wang?.act('clap', 1.4); me?.act(S.hits ? 'cheer' : 'shrug', 1.2); await x.wait(.4); if (van) await x.tween(.45, (k) => { van.root.position.set(lerp(vx, PARK[0], k), 0, lerp(vz, PARK[1], k)); van.root.rotation.y = lerp(va, PARK[2], k); });
     },
     /** 拿起下一袋 */

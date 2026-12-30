@@ -111,6 +111,7 @@ export class Player {
     if (this.grab) return this._struggle(dt);
     let mx = 0, mz = 0; const ctl = S.phase === 'play';
     if (ctl) { mx = inp.move.x; mz = -inp.move.y; }
+    if (this.busy?.air) { this._anim(dt); return; } // 在墙顶上飞：别按脚下的墙推人
     if (this.held?.drive) { const q = B.before(), v = this.held.drive(dt, mx, mz, ctl && inp.run && st.canRun && !this.no.size); B.shove(dt, q); if (typeof v === 'number') { this.speed = v; this._anim(dt); this._steps(dt); } return; } // 返回速度的，动作和脚步由这里管；推车自己全管
     if (this.busy?.lock) mx = mz = 0;
     const mag = Math.min(1, Math.hypot(mx, mz)), load = this.heft(), M = S.mult;
@@ -158,7 +159,7 @@ export class Player {
     const g = this.actionT > 0 && !this.busy && !this.grab && this.grip, r = this.ch.root.rotation;
     r.y = g ? dampAngle(r.y, Math.atan2(g.x - this.pos.x, g.z - this.pos.z), NOOK_POSE.grip.turn, dt) : this.yaw;
     const X = this.bump.look(dt, carry), lean = clamp((this.ax * Math.sin(this.yaw) + this.az * Math.cos(this.yaw)) * 0.006, -0.16, 0.2);
-    this.ch.animate(dt, { face: this.bump.flinch.face, grabbed: !!this.grab, bump: this.bump, scored: this.bagPop > 0, gaze: g ? Math.sin(Math.atan2(g.x - this.pos.x, g.z - this.pos.z) - r.y) : 0, reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: X.pose || h?.posture, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt); this.bump.flinch.pose();
+    this.ch.animate(dt, { face: this.bump.flinch.face, grabbed: !!this.grab, bump: this.bump, scored: this.bagPop > 0, gaze: g ? Math.sin(Math.atan2(g.x - this.pos.x, g.z - this.pos.z) - r.y) : 0, reachY: g ? g.y : undefined, speed: X.speed ?? this.speed, pose: this.busy?.air ? this.busy.pose : X.pose || h?.posture, rate: X.rate, carry, action: this.actionT > 0 || this.busy ? (this.busy?.action || this.action) : 'none', stun: !!this.grab, scared: this.scared > 0 && !!this.busy, lean }); this.bump.pose(dt); this.bump.flinch.pose();
     const blink = this.inv > 0 && !this.grab && Math.sin(this.S.t * 34) > 0.2; this.ch.root.visible = !this.hidden && !blink;
   }
 

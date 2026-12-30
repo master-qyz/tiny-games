@@ -45,7 +45,7 @@ export class Level {
     /** bulk：等着 heavy.js 来建的大件；slots[家具 id]：只放了碰撞盒的家具在哪，模型由插件自己建；walls：保管箱一共几面墙 */
     this.bulk = []; this.slots = {}; this.walls = 0;
     /** 带的道具推得走的摆设（底表的 moves）：不焊进场景。家具进 slots；柜子进 safes = [{ o, x, z, yaw, solid, boxes }]，都由道具的插件摆 */
-    this.mine = new Set(S.run.kit.items.flatMap((id) => ITEMS[id]?.moves || [])); this.safes = [];
+    this.mine = new Set(S.run.kit.items.flatMap((id) => !ITEMS[id]?.moveLv || (S.run.kit.lv?.[id] >= ITEMS[id].moveLv && !S.run.plan.big && !S.run.plan.act && !S.run.plan.mini && S.run.place.kind === 'bank') ? ITEMS[id]?.moves || [] : [])); this.safes = [];
     this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
   }
   // 转场里分开搭墙、摆货、搭街景和合批，别一口气占着主线程。

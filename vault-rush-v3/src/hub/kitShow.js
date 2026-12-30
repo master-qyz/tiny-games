@@ -2,6 +2,7 @@
 // 换一件，台上当场换一件（弹一下、冒星星）；换伙计，沙发上的人跟着换。由 garage.js 调用。
 import * as THREE from 'three';
 import { clamp, easeOutBack } from '../core/util.js';
+import { springWok } from '../art/wok.js';
 import { Kit, box, cyl } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
 import { createCharacter } from '../art/characters.js';
@@ -15,6 +16,7 @@ const pair = (f, gap = 0.16, turn = 0.2) => () => { const g = new THREE.Group();
 const both = (...fs) => () => { const g = new THREE.Group(); for (const f of fs) g.add(f()); return g; };
 /** 每件怎么摆：[造一个, 摆多大（最长边几米）, 转多少（绕竖轴）] */
 const PROP = {
+  wok: [springWok, .65, .3],
   jack: [powerJack, .62, -.7], trailer: [trailerProp, .66, -.9], twin: [twinDrums, .5, .3], vacuum: [() => vacuumProp().root, .56, .5], mitts: [pair(mitt, .17), .58, 0], score: [scoreboard, .56, .1], tramp: [trampoline, .62, 0], tray: [towerTray, .56, .3], strap: [bungeeCords, .5, .2],
   skates: [pair(skate, .13, -.5), .5, .5], hammer: [hammerProp, .7, .9], horn: [roofHorn, .56, -.6], dyna: [dynamite, .46, .2], cape: [capeCorner, .52, .2], ticker: [tickerWatch, .4, 0], hoodie: [both(redHoodie, redHood), .56, .25], paws: [pair(pawShoe, .14, .3), .46, .2], steth: [stethoscope, .5, .1], uniform: [both(butlerFront, coatTails), .56, .2], loupe: [monocle, .38, .2],
 };
