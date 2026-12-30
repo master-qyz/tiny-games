@@ -89,7 +89,7 @@ void main() {
   const float L = 7.2; float c = uT / L + iS.x, k = floor(c), t = c - k, b = uT - t * L; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vU = vec2(0.0); vC = vL = vec3(0.0); vFog = vec4(0.0); vR = vec2(0.0); if (b > uOff || b < uOn) return;
   float r1 = fract(iS.y + k * 0.618), r2 = fract(iS.z + k * 0.377), a = r1 * 6.283 + t * 2.4, w = 0.12 + 1.15 * t; vec3 p = uTip + vec3(cos(a) * w * 0.55, 13.2 * (1.0 - pow(1.0 - t, 1.55)), sin(a) * w * 0.55) + vec3(3.4, 0.0, 1.6) * t * t; // 往画面左、里歪：别挡着水道口外头
   float s = mix(0.3, 1.75 + 0.5 * r2, pow(t, 0.62)); vec3 X = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Y = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vec3 q = p + (X * position.x + Y * position.y) * s;
-  vU = position.xy; vC = vec3(t, smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.62, 1.0, t)), r2); vR = vec2(cos(r1 * 6.283 + t), sin(r1 * 6.283 + t)); vL = fxLight(p, 0.5); vFog = fxFog(p); gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
+  vU = position.xy; vC = vec3(t, smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.62, 1.0, t)) * smoothstep(10.0, 22.0, distance(p, cameraPosition)) /* 飘到镜头跟前的就散掉，别糊住画面 */, r2); vR = vec2(cos(r1 * 6.283 + t), sin(r1 * 6.283 + t)); vL = fxLight(p, 0.5); vFog = fxFog(p); gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
 }`, SMOKE_F = /* glsl */ `
 precision highp float; precision mediump sampler2DArray; in vec2 vU; in vec3 vC; in vec3 vL; in vec4 vFog; flat in vec2 vR; uniform sampler2DArray uAtlas; uniform vec3 uSunDir;
 void main() {

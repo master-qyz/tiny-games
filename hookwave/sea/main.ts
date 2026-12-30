@@ -89,8 +89,14 @@ class Play {
   step(rdt: number, inp?: SeaInput) {
     this.rdt = rdt; const real = this.input.poll(), o = inp ?? (!this.live ? null : this.bot ? this.bot.play(this.sea.s) : real); this.inp.x = o?.x ?? 0; this.inp.y = o?.y ?? 0; this.inp.reel = !!o?.reel;
     const hold = this.hud.paused /* 设置开着：海面停住，不推规则 */, dt = hold ? 1e-3 : this.sea.tick(rdt, this.inp), s = this.sea.s; if (!hold) for (const e of this.sea.ev) { this.view.event(e, s); this.set.event(e, s); this.hud.event(e, s); this.sound.event(e, s); const k = ({ ram: 0.85, flip: 0.45, catch: 0.35, land: 0.3, bump: 0.4, snap: 0.3, freed: 0.4 } as Record<string, number>)[e.k]; if (k) this.cam.kick(k * ('v' in e ? 0.4 + 0.6 * e.v : 1)); }
-    this.st.engine.render(dt); this.encore(); this.hud.frame(s, rdt, this.inp, this.st.engine.camera, this.st.seaAt); this.sound.frame(s, rdt); if ((this.saveT += rdt) > 5) { this.saveT = 0; this.keep(); }
+    this.glide(true); this.st.engine.render(dt); this.encore(); this.hud.lead = this.view.fishes.star; this.hud.frame(s, rdt, this.inp, this.st.engine.camera, this.st.seaAt); this.glide(false); this.sound.frame(s, rdt); if ((this.saveT += rdt) > 5) { this.saveT = 0; this.keep(); }
   }
+  /** 规则按 1/120 秒一格走，慢动作里会有几帧一格都没走到。画之前照各自的速度把那点零头补上，画完放回去：规则一点不受影响 */
+  private glide(on: boolean) {
+    const s = this.sea.s, k = this.sea.ahead, L = this.held0; if (!on) { for (let i = 0; i < L.length; i += 4) { const o = L[i] as { x: number; y: number; z: number }; o.x = L[i + 1] as number; o.y = L[i + 2] as number; o.z = L[i + 3] as number; } L.length = 0; return; } if (k < 1e-4 || this.hud.paused) return;
+    const go = (o: { x: number; y: number; z: number; vx: number; vz: number; vy: number }, up: boolean) => { L.push(o, o.x, o.y, o.z); o.x += o.vx * k; o.z += o.vz * k; if (up) o.y += o.vy * k; }; go(s.boat, s.boat.air); if (s.rope.tail === 'bait') go(s.bait, s.bait.air); for (const f of s.fish) if (f.mood !== 'gone') go(f, f.mood === 'flip' || f.mood === 'leap');
+  }
+  private held0: (number | object)[] = [];
   private frame(f: FrameInfo) {
     const st = this.st, s = this.sea.s, b = s.boat, e = st.env.s, b4 = this.sound.bands(); if (b4) U.uBeat.value.set(b4[0]!, b4[1]!, b4[2]!, b4[3]!); this.shoo(b.x, b.z, f.dt); this.shoo(IN.x, IN.z, f.dt, 50); st.world(e, f, this.rdt); this.fx.begin(s, f); this.set.place(s, f); this.view.place(s, f); st.crew(f); this.fx.end(f);
     this.cam.apply(st.engine.camera, s, this.rdt); st.fx.setUnit(clamp(s.hooked?.draw ?? 1.5, 0.8, 6)); st.fx.update(f); st.engine.setShadowFocus(b.x, 2, b.z, 46);

@@ -49,7 +49,7 @@ export class Guide {
   private m = load(); private wait: { id: Id; t: number; keep: number }[] = []; private quiet = 9; private tick0 = 0; private live = 0; private drove = 0; private reeled = false; private lost = 0; private sigh = 0;
   /** 每句上回是什么时候说的：同一句隔得远一点 */ private last: Partial<Record<Id, number>> = {};
   /** 船从鱼群里穿过去：进没进、捞着没有 */ private through = -1; private scooped = false; private eager = { mahi: 0, mako: 0 }; /** 在内湾里头待了多久 */ private inT = 0; private tugT = 0; private fast = 0;
-  /** 最近几秒里按着收线的时候占几成；它起冲时离船多近；上回擦身是什么时候 */ private hold = 0; private passAt = -9; /** 红着还按、松着不收、它喘着却闲着、一直没横着带过它，各多久了 */ private hotT = 0; private laxT = 0; private idleT = 0; private sideT = 0; private hots = 0;
+  /** 最近几秒里按着收线的时候占几成；它起冲时离船多近；上回擦身是什么时候 */ private hold = 0; private passAt = -9; /** 红着还按、松着不收、它喘着却闲着、一直没横着带过它，各多久了 */ private hotT = 0; private laxT = 0; private idleT = 0; private sideT = 0; private hots = 0; private endT = 0;
   /** 线轮上方那只拇指：同一种毛病连着两回没反应，才示范一次，一辈子各一次 */ thumb: '' | 'up' | 'down' = ''; private thumbT = 0;
   constructor(private input: Input) {}
   reset() { this.m = { w: {}, s: {} }; this.save(); this.now = null; this.wait.length = 0; this.quiet = 9; this.live = this.drove = this.lost = this.tugT = this.hold = 0; this.reeled = false; this.hotT = this.laxT = this.idleT = this.sideT = this.hots = this.thumbT = 0; this.thumb = ''; this.through = -1; this.passAt = -9; this.eager = { mahi: 0, mako: 0 }; this.last = {}; }
@@ -76,7 +76,7 @@ export class Guide {
       case 'bite': case 'steal': { this.eager[e.kind as 'mahi'] = 0; this.learnt(e.kind as 'mahi'); this.drop('mahi', 'mahi2', 'mako', 'mako2'); this.drop(...FIGHT); const n = this.now; if (n?.id && !n.skiff && !BUSY.has(n.id)) this.drop(n.id); if (e.k === 'steal') this.say('steal', 0.7); else if (e.kind === 'mako') this.say('run', 0.9, 2); break; }
       case 'whiff': this.drop('thief'); if (e.kind === 'mahi') this.eager.mahi += 4; break;
       case 'leap': if (f?.temper !== 'skip') this.say(this.slip('leap') >= 4 ? 'leap2' : 'leap', 0.1, 0.5); else if (f.hops === 2) this.either(0.05, 0.8, ...(this.slip('skip') >= 3 ? (['skip2', 'skip'] as const) : (['skip'] as const))); break;
-      case 'loosen': if (e.v > 0.55 && e.v < 1 && s.tally.mahi > 0) this.say('hook', 0.05, 1); break;
+      case 'loosen': if (e.v > 0.25 && e.v < 1) this.say('hook', 0.05, 1); break;
       case 'burst': this.say('burst', 0.1, 1); break;
       case 'turn': this.say('turn', 0, 0.6); break;
       case 'feint': this.drop('turn', 'burst'); this.say('feint', 0, 0.8); break;
@@ -90,11 +90,11 @@ export class Guide {
       case 'recover': this.drop('belly', 'tired'); if (f?.id === e.id) this.say('recover', 0.3); break;
       case 'catch': this.learnt('leap', e.temper); this.drop(...FIGHT); this.drop('belly', 'tired', 'breach', 'crash', 'hook'); this.say(e.kind === 'mako' ? 'mako1' : 'mahi1', 1.6, 2.5); break;
       case 'shake': this.say('shake', 0, 0.4); break;
-      case 'snap': { this.miss('tight'); const n = this.slip('snap'); this.over(); if (n < 3 && this.left('snap')) this.say('snap', 0.3, 2); else if (this.left('snap2')) this.say('snap2', 0.3, 2); else this.speak('', SIGH.snap[this.sigh++ % 3]!, 3); break; }
+      case 'snap': { this.slip('tight'); this.again('tight', 'mad'); const n = this.slip('snap'); this.over(); if (n < 3 && this.left('snap')) this.say('snap', 0.3, 2); else if (this.left('snap2')) this.say('snap2', 0.3, 2); else this.speak('', SIGH.snap[this.sigh++ % 3]!, 3); break; }
       case 'spent': this.drop('mad', 'chase', 'side'); break;
       case 'surge': this.drop('rest', 'lurk', 'pass2'); break;
       case 'trick': if (e.id === 'reel') this.say('reel1', 0.6, 2); break;
-      case 'spit': { const loose = this.laxT > 1.5; if (loose) this.miss('loose'); this.over(); const l = SIGH[e.kind as 'mahi']; if (!(loose && this.say(this.slip('slip') > 1 && this.left('slip2') ? 'slip2' : 'slip', 0.3, 2))) this.speak('', l[this.sigh++ % 3]!, 3); if (e.kind === 'mahi') this.say('midair', 2, 5); break; }
+      case 'spit': { const loose = this.laxT > 1.5; if (loose) { this.slip('loose'); this.again('loose', 'shake'); } this.over(); const l = SIGH[e.kind as 'mahi']; if (!(loose && this.say(this.slip('slip') > 1 && this.left('slip2') ? 'slip2' : 'slip', 0.3, 2))) this.speak('', l[this.sigh++ % 3]!, 3); if (e.kind === 'mahi') this.say('midair', 2, 5); break; }
       case 'wrap': if (s.rope.tail === 'fish' || this.live > 40) this.say('wrap', 0.2); break;
       case 'unwrap': this.drop('wrap'); break;
       case 'jump': if (f) { if (f.kind === 'mako' && f.mood === 'hooked') this.say('sky', 0.1, 0.8); } else this.say('jump', 0.15); this.drop('bigwave'); break;
@@ -111,15 +111,18 @@ export class Guide {
   }
   /** 线太紧、太松，撑过一小会儿还没反应才开口；它喘着却闲着手，提一句。做对了就不啰嗦 */
   private hand(s: SeaState, rdt: number) {
-    const f = s.hooked, g = s.tug, on = s.rope.reeling, K = 0.4; if (this.thumb && ((this.thumbT -= rdt) <= 0 || (this.thumb === 'up' ? !on && !g.red : on && !g.lax))) this.thumb = '';
+    const f = s.hooked, g = s.tug, on = s.rope.reeling, K = 0.4; if (this.thumb) { this.thumbT += rdt; if (this.thumbT > 1) { const id: Slip = this.thumb === 'up' ? 'thumbUp' : 'thumbDown'; if (!this.m.s[id]) this.slip(id); } /* 看见满一秒才算教过 */ if (!f || this.thumbT > 3.4 || (this.thumb === 'up' ? !on : on)) this.thumb = ''; }
     if (!f || (f.mood !== 'hooked' && f.mood !== 'leap')) { this.hotT = this.laxT = this.idleT = this.sideT = 0; return; }
-    if (g.red && on) { this.hotT += rdt; if (this.hotT > 0.55) { if (this.hots++ % 3 === 1 && s.boat.gas < 0.2) this.say('chase', 0, K); else if (this.hots > 3 && f.surge) this.say('mad', 0, K); this.say('tight', 0, K); this.hotT = -1.2; this.miss('tight'); } } else if (!g.red) { if (this.hotT > 0) this.learnt('tight'); this.hotT = 0; this.drop('tight'); }
-    if (g.lax && !on) { this.laxT += rdt; if (this.laxT > 0.8) this.say('loose', 0, K); if (this.laxT > 1.6 && this.laxT - rdt <= 1.6) this.miss('loose'); } else if (!g.lax) { if (this.laxT > 0 && this.laxT < 1.4) this.learnt('loose'); this.laxT = 0; this.drop('loose', 'shake'); }
+    if (g.red && on) { this.hotT += rdt; if (this.hotT > 0.55) { if (this.hots++ % 3 === 1 && s.boat.gas < 0.2) this.say('chase', 0, K); else if (this.hots > 3 && f.surge) this.say('mad', 0, K); this.say('tight', 0, K); this.hotT = -1.2; this.slip('tight'); } if (this.hotT > 0.3 || this.hotT < 0) this.show('up'); } else if (!g.red) { if (this.hotT > 0) this.learnt('tight'); this.hotT = 0; this.drop('tight'); }
+    if (g.lax && !on) { this.laxT += rdt; if (this.laxT > 0.8) this.say('loose', 0, K); if (this.laxT > 0.6) this.show('down'); if (this.laxT > 1.6 && this.laxT - rdt <= 1.6) this.slip('loose'); } else if (!g.lax) { if (this.laxT > 0 && this.laxT < 1.4) this.learnt('loose'); this.laxT = 0; this.drop('loose', 'shake'); }
     const rest = f.mood === 'hooked' && !f.surge && (f.deed === 'flee' || f.deed === 'dart'); this.idleT = rest && !on ? this.idleT + rdt : 0; if (this.idleT > 0.6) this.say('rest', 0, K); if (f.deed === 'lurk' && !on && f.t > 0.7) this.say('lurk', 0, K);
+    this.endT = !on && s.rope.len > 29 && g.heat > 0.7 ? this.endT + rdt : 0; if (this.endT > 0.3) this.say('chase', 0, K); // 线放到头了还绷着：该开船追
     this.sideT = f.surge && f.deed === 'flee' && s.boat.gas < 0.2 ? this.sideT + rdt : this.sideT * Math.exp(-rdt); if (this.sideT > 1.6 && !g.red) this.say('side', 0, K);
   }
-  /** 同一种毛病又犯了一回：连着两回，就在线轮上头示范一次拇指怎么动 */
-  private miss(k: 'tight' | 'loose') { const n = this.slip(k), id: Slip = k === 'tight' ? 'thumbUp' : 'thumbDown'; if (n < 2 || this.m.s[id] || this.thumb) return; this.slip(id); this.thumb = k === 'tight' ? 'up' : 'down'; this.thumbT = 3.4; }
+  /** 同一种毛病犯过两回以上还没学会，这会儿又正犯着：线轮上头示范一次拇指怎么动，一辈子各一次 */
+  private show(k: 'up' | 'down') { if (this.thumb || this.m.s[k === 'up' ? 'thumbUp' : 'thumbDown'] || (this.m.s[k === 'up' ? 'tight' : 'loose'] ?? 0) < 2) return; this.thumb = k; this.thumbT = 0; }
+  /** 为这个丢了鱼：那句话再给他一回，别说完了就再也不提醒 */
+  private again(...ids: Id[]) { for (const id of ids) if ((this.m.w[id] ?? 0) > 0) this.m.w[id]!--; this.save(); }
   /** 事情已经过去：排着的不说了，正说着的马上收掉 */
   private drop(...id: Id[]) { this.wait = this.wait.filter((q) => !id.includes(q.id)); const n = this.now; if (n?.id && id.includes(n.id) && !n.cut) { n.life = Math.min(n.life, Math.max(n.t, 0.25) + 0.16); n.cut = true; } }
   /** 鱼没了：关于它的话一句都不留 */

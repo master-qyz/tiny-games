@@ -45,6 +45,7 @@ export class FishesView {
   /** 小船上那人两手正中（世界坐标）：主控把 set.skiff.grip 接过来，绳子就正好拴在他手里；没接时按规则位置估一个 */ mate: THREE.Vector3 | null = null;
   private dolls: Doll[] = []; private bait!: Doll; private marks: Marks; private shoal: Shoal; private boil: Boil; private vee: Vee; private g = gait();
   /** 世界走了多久、真实走了多久 */ private dw = 0; private dr = 0; /** 绳尾换了东西时，还差多少没顺过去 */ private slip = new THREE.Vector3(); private tailKey = 'none'; private tailWas = new THREE.Vector3(); private tailV = new THREE.Vector3();
+  /** 此刻的主角（钩上那条、扑上来那条）：界面拿它画出来的鼻尖尾梢摆体力条 */ get star() { return this.lead; }
   /** 举在手里的是哪条、手离船心多远、举了多久 */ private held: Doll | null = null; private heldT = 0; /** 举着时头朝画面哪边：到手那一刻它朝哪边就哪边 */ private side = 1; private grip = new THREE.Vector3(0, 2.2, 0); /** 鱼认的那只手：手一帧之内换了地方，鱼也得慢慢跟过去 */ private grab = new THREE.Vector3(0, 2.2, 0); private hookId = 0; private eater: Doll | null = null; private lead: Doll | null = null; /** 饵收走时往哪儿去 */ private baitTo: Doll | 'hand' | null = null; private baitOut = 9; private baitWas = false;
   constructor(private st: Stage, private fx: Fx) { this.marks = new Marks(st.engine); this.shoal = new Shoal(st, fx, this.marks); this.boil = new Boil(st, fx, this.marks); this.vee = new Vee(st.engine.scene, st.seaAt); }
   /** 先把鱼都做好，玩的时候不卡 */
@@ -164,7 +165,7 @@ export class FishesView {
   /** 尾迹：主角游过的地方留一条带颜色的光，拐了弯就看得出那道弧 */
   private path = Array.from({ length: 30 }, () => ({ x: 0, z: 0, yaw: 0, t: -9, k: 0, w: 1, tint: 0 })); private pathN = 0; private pathX = 0; private pathZ = 0;
   private trace(d: Doll | null, q: FishState | null | undefined, sp: number, on: boolean, hot: boolean) {
-    if (d && q && on) { const x = d.body.x - d.dir.x * d.m.L * 0.2, z = d.body.z - d.dir.z * d.m.L * 0.2, e = Math.hypot(x - this.pathX, z - this.pathZ); if (e > 1.15) { if (e < 4) { const n = this.path[(this.pathN = (this.pathN + 1) % this.path.length)]!; n.x = (x + this.pathX) / 2; n.z = (z + this.pathZ) / 2; n.yaw = Math.atan2(this.pathX - x, this.pathZ - z); n.t = clock.now; n.k = (hot ? 0.95 : 0.5) * smooth(4, 10, sp); n.w = 0.3 + d.m.L * (hot ? 0.16 : 0.11); n.tint = TINT.indexOf(q.temper) + 1; } this.pathX = x; this.pathZ = z; } }
+    if (d && q && on) { const x = d.body.x - d.dir.x * d.m.L * 0.2, z = d.body.z - d.dir.z * d.m.L * 0.2, e = Math.hypot(x - this.pathX, z - this.pathZ); if (e > 1.15) { if (e < 4) { const n = this.path[(this.pathN = (this.pathN + 1) % this.path.length)]!; n.x = (x + this.pathX) / 2; n.z = (z + this.pathZ) / 2; n.yaw = Math.atan2(this.pathX - x, this.pathZ - z); n.t = clock.now; n.k = (hot ? (q.temper === 'plain' ? 0.6 : 0.95) : 0.5) * smooth(4, 10, sp); n.w = 0.3 + d.m.L * (hot ? 0.16 : 0.11); n.tint = TINT.indexOf(q.temper) + 1; } this.pathX = x; this.pathZ = z; } }
     for (const n of this.path) { const u = (clock.now - n.t) / 1.7; if (u < 0 || u >= 1 || n.k < 0.03) continue; this.marks.add(M.trail, n.x, n.z, n.w * (0.8 + 1.3 * u), 2.3, n.yaw, n.k * Math.pow(1 - u, 1.4) * Math.min(1, u * 14), 0, 0, 0, 0.25, n.tint); }
   }
   /** 主角身后那道真的留在水上的 V 形浪 */

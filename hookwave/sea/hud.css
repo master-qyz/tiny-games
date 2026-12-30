@@ -89,7 +89,7 @@
 .mark.hook b{font-size:max(20px,calc(var(--u)*27))}.mark.hook.r b{left:calc(var(--m)/2 + 28px)}.mark.hook.l b{right:calc(var(--m)/2 + 28px)}
 .mark.hook.land u,.mark.hook.rise u{display:block}.mark.hook.belly{--h:var(--gold)}.mark.hook.belly i{animation:want .3s infinite alternate}.mark.hook.charge,.mark.hook.rise{--h:var(--coral)}.mark.hook.charge i{animation:want .2s infinite alternate}.mark.hook.rise u{border-color:var(--coral)}
 /* 船长的话 */
-#say{position:absolute;left:0;top:0;width:max-content;max-width:min(76vw,440px);opacity:0;transition:opacity .16s;--p:#fafcfe}#say.on{opacity:1}#say.on.dim{opacity:.2;transition-duration:.05s}#say.out{opacity:0}
+#say{position:absolute;left:0;top:0;width:max-content;max-width:min(76vw,440px);opacity:0;transition:opacity .16s;--p:#fafcfe}#say.on{opacity:1}#say.on.dim{opacity:.5;transition-duration:.05s}#say.out{opacity:0}
 #say b{display:block;position:relative;z-index:1;padding:.5em .85em .55em;font-size:max(18px,calc(var(--u)*24));line-height:1.25;text-align:center;white-space:pre;color:var(--ink);background:var(--a-paper) 0 0/96px var(--p);background-blend-mode:multiply;border-radius:.75em;box-shadow:inset 0 -3px 0 #a9e3e4,0 6px 13px rgba(6,38,104,.4)}
 #say i{position:absolute;left:50%;top:50%;width:0;height:0}#say i:after{content:"";position:absolute;left:-7px;top:-10px;z-index:2;border:solid transparent;border-width:10px 0 10px 21px;border-left-color:var(--p)}
 #say.on b{animation:say .24s cubic-bezier(.2,1.6,.4,1)}#say.now{--p:#ffd93f}#say.now b{box-shadow:inset 0 -3px 0 #f5a800,0 6px 13px rgba(6,38,104,.4)}#say.skiff{--p:#ff6f61}#say.skiff b{color:#fff;box-shadow:inset 0 -3px 0 #d93c37,0 6px 13px rgba(6,38,104,.4)}@keyframes say{0%{transform:scale(.55)}}

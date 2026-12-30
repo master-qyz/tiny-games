@@ -79,7 +79,7 @@ export class Marks {
   private a = new Float32Array(CAP * F); private n = 0; private buf: THREE.InstancedInterleavedBuffer; private geo = new THREE.InstancedBufferGeometry(); private mesh: THREE.Mesh;
   constructor(e: Engine) {
     const p = new THREE.PlaneGeometry(2, 2, SEG, SEG), g = this.geo; g.index = p.index; g.setAttribute('position', p.getAttribute('position')); this.buf = new THREE.InstancedInterleavedBuffer(this.a, F); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 3; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
-    const mat = (c: number) => fxMaterial(false, false, VERT(c), FRAG, { ...SURF_UNIFORMS, uT: T, uTint: { value: [new THREE.Vector3(1, 1, 1), ...TINT.map((t) => new THREE.Vector3(...HUE[t]))] } } as Record<string, THREE.IUniform>), casc = () => Math.max(2, e.q.cascades);
+    const mat = (c: number) => fxMaterial(false, false, VERT(c), FRAG, { ...SURF_UNIFORMS, uT: T, uTint: { value: [new THREE.Vector3(1, 1, 1), ...TINT.map((t) => new THREE.Vector3(...(t === 'plain' ? ([1, 0.74, 0.5] as const) /* 愣头青的尾迹不用红：红只留给快断的线 */ : HUE[t])))] } } as Record<string, THREE.IUniform>), casc = () => Math.max(2, e.q.cascades);
     this.mesh = new THREE.Mesh(g, mat(casc())); this.mesh.frustumCulled = false; this.mesh.renderOrder = 43; this.mesh.layers.set(LAYER.FX); e.scene.add(this.mesh); let was = casc(); e.onQuality(() => { if (casc() === was) return; was = casc(); (this.mesh.material as THREE.Material).dispose(); this.mesh.material = mat(was); });
   }
   /** 这一帧要它在，每帧都得叫。sx sy 半宽半长（米），rot 朝向，up 往镜头方向提几米免得被浪尖切掉；tint 0 白，其余是 TINT 里第几种脾气加一 */

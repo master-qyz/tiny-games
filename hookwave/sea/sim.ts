@@ -14,14 +14,14 @@ import { swellAt } from './swell';
 const TIP = 0.22;
 const STEP = 1 / 120, fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a), face = (x: number, z: number) => Math.atan2(-x, -z);
 /** 规则记着、画面用不着的那些 */
-interface Mind { home: { x: number; z: number }; /** 想去的方向，闲逛用 */ want: number; wantT: number; /** 横拽攒了多少 */ push: number; /** 撞过几回 */ rams: number; /** 上回擦身过去多久了 */ passed: number; /** 冲锋时离船最近多少 */ near: number; /** 刚撞完，缓一缓：这阵子拽不翻 */ calm: number; /** 贴身冲锋前先蜷多久 */ coil: number; /** 第几个回合（逃一次算一回） */ round: number; /** 这一回合已经擦过去几下、假动作做过没有 */ combo: number; faked: boolean; /** 绕着船兜的方向 */ side: number; /** 翻过几回 */ flips: number; /** 刚才游得多快（记半秒） */ fast: number; /** 翻着肚皮被石头挡住多久了（负数是正从石头上滑过去） */ stuck: number; /** 冲过来时哪一刻锁死了方向 */ sure: number; /** 一口劲还剩几成 */ puff: number; /** 被死死拽着，疯到几成 */ rage: number; /** 认准了往哪边跑；被扳过去就改认那边 */ course: number; /** 从船底往上拽，拽上来几成 */ hoist: number; /** 正被一竿子挑上船 */ lift: boolean; /** 体力耗光才翻的 */ spent: boolean; /** 正闻着饵味赶过来，还有几秒 */ scent: number; bay: boolean; from: Trick; slack: number; seen: number }
+interface Mind { home: { x: number; z: number }; /** 想去的方向，闲逛用 */ want: number; wantT: number; /** 横拽攒了多少 */ push: number; /** 撞过几回 */ rams: number; /** 上回擦身过去多久了 */ passed: number; /** 冲锋时离船最近多少 */ near: number; /** 刚撞完，缓一缓：这阵子拽不翻 */ calm: number; /** 贴身冲锋前先蜷多久 */ coil: number; /** 第几个回合（逃一次算一回） */ round: number; /** 这一回合已经擦过去几下、假动作做过没有 */ combo: number; faked: boolean; /** 绕着船兜的方向 */ side: number; /** 翻过几回 */ flips: number; /** 刚才游得多快（记半秒） */ fast: number; /** 翻着肚皮被石头挡住多久了（负数是正从石头上滑过去） */ stuck: number; /** 冲过来时哪一刻锁死了方向 */ sure: number; /** 一口劲还剩几成 */ puff: number; /** 被死死拽着，疯到几成 */ rage: number; /** 认准了往哪边跑；被扳过去就改认那边 */ course: number; /** 从船底往上拽，拽上来几成 */ hoist: number; /** 正被一竿子挑上船 */ lift: boolean; /** 体力耗光才翻的 */ spent: boolean; /** 正闻着饵味赶过来，还有几秒 */ scent: number; /** 馋到头了多久 */ full: number; /** 没人收，自己又缓过来几回 */ woke: number; bay: boolean; from: Trick; slack: number; seen: number }
 
 export class Sea {
   readonly s: SeaState; ev: SeaEvent[] = []; readonly rng: Rng;
   private mind = new Map<number, Mind>(); private rest = 0; private swellT = 0; private swellN = 0; private hopCool = 0; private was = false; private rebait = 0.6; private slowT = 0; private slowK = 1;
   private pullA: End = { x: 0, y: 0, z: 0 }; private pullB: End = { x: 0, y: 0, z: 0 }; private haulN = 0; private haulT = 0; private skimmed = 0; private bumpT = 0; private homeLeg = 0; private back: { kind: 'mahi' | 'mako'; big: boolean; t: number; id: number }[] = []; private lastT = 0; private reefT = 9; private tautAt = -9; private flying = false;
   private bigT: number = G.swell.first; private shyT = 0; private tieT = 0; private lastTemper: Temper | '' = '';
-  /** 这一刻手上真按着（没被撞懵）、压到几成、轮子转多快、红线连着越了多久、最后甩头甩了多久、线刚才几时还松着、多久没鱼搭理 */ private grip = false; private press = 0; private reel = 0; private hot = 0; private last = 0; private slackAt = -9; private idleT = 0; /** 竿尖往两边压出去几米（世界坐标），横着使了几成劲 */ private tipX = 0; private tipZ = 0; private side = 0;
+  /** 这一刻手上真按着（没被撞懵）、压到几成、轮子转多快、红线连着越了多久、最后甩头甩了多久、线刚才几时还松着、多久没鱼搭理 */ private grip = false; private press = 0; private offT = 9; private reel = 0; private hot = 0; private last = 0; private slackAt = -9; private idleT = 0; /** 竿尖往两边压出去几米（世界坐标），横着使了几成劲 */ private tipX = 0; private tipZ = 0; private side = 0;
   constructor(private w: World, seed = 1, o: { freed?: boolean; /** 上回存下的收获：钓过的多了，来的鱼就更刁 */ tally?: Partial<Tally> } = {}) {
     this.rng = new Rng(seed); const p = at(START.u, START.v), g = at(GATE.u, GATE.v), m = at(MOOR.u, MOOR.v), free = !!(o.freed || o.tally?.freed);
     this.s = {
@@ -40,7 +40,7 @@ export class Sea {
   private spawn(kind: 'mahi' | 'mako', u: number, v: number, big = false, id = this.s.fish.length + 1): FishState {
     const d = FISH[kind], n = kind === 'mako' ? this.old() : 0; for (let i = 0; i < 20 && !big; i++) { const q = at(u, v); if (this.w.depth(q.x, q.z) > 4 && this.s.rocks.every((c) => Math.hypot(q.x - c.x, q.z - c.z) > c.r + 3)) break; u += this.rng.range(-6, 6); v += this.rng.range(-6, 6); } const p = at(u, v), len = big ? 2.1 : this.rng.range(d.len[0] + 0.4 * n, d.len[1] - 0.4 + 1.1 * n), f: FishState = { id, kind, len, draw: len * d.big, big, x: p.x, y: -0.3, z: p.z, vx: 0, vy: 0, vz: 0, yaw: this.rng.range(0, TAU), pitch: 0, roll: 0, temper: this.temper(kind, big), loose: 0, hops: 0, mood: 'roam', deed: 'flee', t: 0, dur: 0, tilt: 0, tired: 0, surge: false, brew: 0, appetite: 0, landX: 0, landZ: 0, landT: 0, show: 0 };
     const i = this.s.fish.findIndex((q) => q.id === id); if (i >= 0) this.s.fish[i] = f; else this.s.fish.push(f);
-    this.mind.set(id, { home: p, want: f.yaw, wantT: 0, push: 0, rams: 0, passed: 9, near: 9, calm: 0, coil: 0, round: 0, combo: 0, faked: false, side: 1, flips: 0, fast: 0, stuck: 0, sure: 0, puff: 1, rage: 0, course: 0, hoist: 0, lift: false, spent: false, scent: 0, bay: big, from: 'turn', slack: 0, seen: 0 }); return f;
+    this.mind.set(id, { home: p, want: f.yaw, wantT: 0, push: 0, rams: 0, passed: 9, near: 9, calm: 0, coil: 0, round: 0, combo: 0, faked: false, side: 1, flips: 0, fast: 0, stuck: 0, sure: 0, puff: 1, rage: 0, course: 0, hoist: 0, lift: false, spent: false, scent: 0, full: 0, woke: 0, bay: big, from: 'turn', slack: 0, seen: 0 }); return f;
   }
   /** 0..1 鲨鱼钓得越多，来的越大、掉头越快、冲得越猛 */
   private old() { return clamp((this.s.tally.mako - 1) / 11); }
@@ -55,6 +55,7 @@ export class Sea {
     const j = this.s.schools.findIndex((s) => s.id === i); if (j >= 0) this.s.schools[j] = q; else this.s.schools.push(q);
   }
   private swell(age = 0, big = false) { const S = big ? BIGWAVE : SURF, W = G.swell, sp = big ? W.v2 : W.v, v = S.v0 + sp * age, p = at(S.u, v); this.s.swells.push({ id: this.swellN++, big, v0: S.v0, v1: S.v1, top: big ? W.h2 : W.h, x: p.x, z: p.z, yaw: SURF.yaw, half: S.half, w: big ? W.w2 : W.w, h: 0, speed: sp }); if (big) this.emit({ k: 'bigwave' }); }
+  /** 还没推完的零头（秒）：画面照速度往前挪这么一点，慢动作里才不一顿一顿 */ get ahead() { return this.rest; }
   private emit(e: SeaEvent) { this.ev.push(e); }
   private slowly(k: number, t: number) { if (this.slowT <= 0 || k <= this.slowK) { this.slowK = k; this.slowT = Math.max(this.slowT, t); } }
 
@@ -139,18 +140,18 @@ export class Sea {
   private load(x: number) { const R = G.line.rod; return x <= 0 ? 0 : R.k * x + R.k3 * x * x * x; }
   private bent(T: number) { const R = G.line.rod; if (T <= 0) return 0; let x = Math.cbrt(T / R.k3); for (let n = 0; n < 5; n++) x -= (this.load(x) - T) / (R.k + 3 * R.k3 * x * x); return Math.max(0, x); }
   /** 线上没鱼：松紧清掉 */
-  private idle(dt: number) { const o = this.s.tug; o.red = o.lax = false; o.heat = damp(o.heat, 0, 8, dt); o.strain = o.shake = o.slack = o.lift = 0; o.gain = damp(o.gain, 0, 8, dt); this.press = this.reel = this.hot = this.last = 0; this.grip = false; }
+  private idle(dt: number) { const o = this.s.tug; o.red = o.lax = false; o.heat = damp(o.heat, 0, 8, dt); o.strain = o.shake = o.slack = o.lift = 0; o.gain = damp(o.gain, 0, 8, dt); this.press = this.reel = this.hot = this.last = 0; this.grip = false; if (this.s.rope.tail !== 'skiff') this.s.boat.tow = damp(this.s.boat.tow, 0, 6, dt); }
   /** 头一条（鲨鱼、鲯鳅各算各的）让着新手 */
   private green(f: FishState) { return f.kind === 'mako' ? !this.s.tally.mako : !this.s.tally.mahi; }
   private rope(dt: number, i: SeaInput) {
     const s = this.s, r = s.rope, b = s.boat, L = G.line, o = s.tug, f = s.hooked; r.reeling = i.reel;
     if (r.tail === 'none') { r.tension = damp(r.tension, 0, 8, dt); r.span = r.len = G.bait.near; this.lastT = 0; r.fray = 0; this.idle(dt); return; } if (r.tail === 'bait') { this.idle(dt); return; } if (r.tail === 'skiff') { this.idle(dt); this.hawser(dt, i); return; } if (!f) { r.tail = 'none'; return; }
-    const m = this.mind.get(f.id)!, held = (this.grip = i.reel && b.stun <= 0), air = f.mood === 'leap' || f.mood === 'flip', under = f.mood === 'hooked' && (f.deed === 'sink' || f.deed === 'lurk' || f.deed === 'rise'), belly = f.mood === 'belly', q = f.big ? 0.85 : f.kind === 'mahi' ? 0.6 : 1, full = f.big ? L.full.big : L.full[f.kind as 'mahi'], low = f.mood === 'hooked' ? 1.4 + f.draw * 0.55 : G.rope.min, was = r.span, len0 = r.len, T0 = this.lastT;
-    this.lay(); const rate = clamp((r.span - was) / dt, -30, 30), hug = Math.exp(-G.rope.hug * turns(r));
+    const m = this.mind.get(f.id)!, held = (this.grip = i.reel && b.stun <= 0), air = f.mood === 'leap' || f.mood === 'flip', under = f.mood === 'hooked' && (f.deed === 'sink' || f.deed === 'lurk' || f.deed === 'rise'), belly = f.mood === 'belly', q = f.big ? 0.85 : f.kind === 'mahi' ? 0.6 : 1, full = f.big ? L.full.big : L.full[f.kind as 'mahi'], was = r.span, len0 = r.len, T0 = this.lastT;
+    this.lay(); const rate = clamp((r.span - was) / dt, -30, 30), hug = Math.exp(-G.rope.hug * turns(r)), low = f.mood === 'hooked' ? Math.max(G.rope.min, Math.min(1.4 + f.draw * 0.55, r.span + 0.1)) /* 它贴到船边来了，线也跟着收得这么短：按着就不许算松 */ : G.rope.min;
     // 竿：摇杆横着推，竿就往那边压，竿尖探出去好几米，鱼嘴立刻就觉着了
     { const u = b.stun > 0 ? 0 : Math.min(1, Math.hypot(i.x, i.y)), wx = Math.cos(K) * i.x - Math.sin(K) * i.y, wz = -Math.sin(K) * i.x - Math.cos(K) * i.y, A0 = this.pullA, l = Math.hypot(A0.x, A0.z) || 1, k = (wx * A0.z - wz * A0.x) / l, px = (A0.z / l) * k, pz = (-A0.x / l) * k; this.tipX = damp(this.tipX, px * L.reach, 7, dt); this.tipZ = damp(this.tipZ, pz * L.reach, 7, dt); const v = Math.abs(b.vx * A0.z - b.vz * A0.x) / l; this.side = damp(this.side, clamp(Math.max(Math.abs(k) * (u > 0.05 ? 1 : 0), (v - 2) / 7)), 9, dt); }
     // 手：按着就越压越紧，一松开闸就开
-    this.press = held && T0 > 1.5 ? Math.min(1, this.press + dt / L.grip) : Math.max(0, this.press - dt / (held ? 0.35 : L.recall));
+    this.offT = held ? 0 : this.offT + dt; this.press = held && T0 > 1.5 ? Math.min(1, this.press + dt / L.grip) : !held && this.offT < L.linger ? this.press : Math.max(0, this.press - dt / (held ? 0.35 : L.recall));
     // 摇轮子：线空着摇得飞快，吃上劲就沉，劲大到头就摇不动；手要先使一会儿劲才摇得起来
     const go = held ? (r.len > r.span + 0.3 ? L.slack : belly ? L.haul * clamp(1.6 - T0 / (L.stall * q), 0.6, 1) : L.wind * clamp(1 - T0 / (L.stall * q))) : 0; this.reel = damp(this.reel, go, go > this.reel ? 1 / L.ramp : 16, dt); r.len = Math.max(low, r.len - this.reel * dt);
     // 线不会伸长：两头多出来的那截全靠竿弯。劲比闸咬得住的大，线就往外滑，越猛滑得越快
@@ -158,7 +159,7 @@ export class Sea {
     const most = belly ? this.bent(full * 0.7) : f.deed === 'rise' && under ? this.bent(6) /* 它自己往上拱，线不吃劲 */ : !held && r.len < L.max ? Math.min(L.rod.max, this.bent(lim * 1.7)) /* 松着手：来多大劲都顺着放出去，不会绷 */ : L.rod.max; if (x > most) { r.len = r.span - most; x = most; } else if (r.len > L.max) r.len = Math.max(L.max, r.len - 20 * dt); // 竿弯到底，硬的也得往外滑
     const T = x > 0 ? clamp(this.load(x) + L.rod.c * rate * clamp(x) * (rate > 0 ? 1 : 0.5), 0, 80) : 0; this.lastT = T; r.tension = damp(r.tension, Math.min(1.3, T / full), 16, dt); if (T <= 0 && r.tension < 0.02) r.tension = 0; b.tow = damp(b.tow, clamp((T * hug - 7) / 16), 6, dt); o.gain = damp(o.gain, (len0 - r.len) / dt, 7, dt);
     // 由松变紧，两头又正猛地分开：啪的一下
-    if (r.len > r.span + 0.2) this.slackAt = s.t; if (T > 2 && s.t - this.slackAt < 0.18 && rate > 2.5 && s.t - this.tautAt > 0.35) { this.tautAt = s.t; this.emit({ k: 'taut', v: clamp((rate - 2) / 15) }); }
+    if (r.len > r.span + 0.05) this.slackAt = s.t; if (T > 2 && s.t - this.slackAt < 0.2 && rate > 3 && s.t - this.tautAt > 0.35) { this.tautAt = s.t; this.emit({ k: 'taut', v: clamp((rate - 2) / 15) }); }
     if (this.judge(f, m, T / full, Math.max(0, r.len - r.span), air, belly, dt)) return;
     // 两头受力
     const A = this.pullA, B = this.pullB, back = ((air ? Math.min(T, 7) : T) * hug * (belly ? 0.3 : f.kind === 'mahi' ? 0.7 : 1)) / L.hull; /* 翻了肚皮的是它漂过来，不是船被拽过去 */ b.vx += A.x * back * dt; b.vz += A.z * back * dt; if (b.air) b.vy += Math.max(-6, A.y * back * 0.35) * dt;
@@ -171,7 +172,7 @@ export class Sea {
   private judge(f: FishState, m: Mind, H: number, slack: number, air: boolean, belly: boolean, dt: number): boolean {
     const s = this.s, r = s.rope, o = s.tug, L = G.line, g = this.green(f) ? 0 : 1; o.heat = damp(o.heat, H, 18, dt); if (H <= 0 && o.heat < 0.01) o.heat = 0; o.slack = slack;
     if (!this.grip || belly || f.mood === 'flip') { o.red = false; this.hot = 0; } else if (!o.red) { this.hot = H > L.red ? this.hot + dt : 0; if (this.hot > L.blink) { o.red = true; this.emit({ k: 'red' }); } } else if (H < L.cool) { o.red = false; this.hot = 0; }
-    r.fray = clamp(r.fray + (o.red && H > 0 ? (dt / L.snap[g]!) * (1 + L.over * clamp(H - L.red, 0, 0.6)) : -(dt / L.ease) * (H <= 0 ? 2 : 1))); o.strain = r.fray; if (r.fray >= 1) { this.emit({ k: 'snap' }); this.drop(); return true; }
+    r.fray = clamp(r.fray + (o.red && H > 0 ? (dt / L.snap[g]!) * (1 + L.over * clamp(H - L.red, 0, 0.6)) : H < L.quiet ? -(dt / L.ease) * (H <= 0.05 ? 2 : 1) : 0)); /* 真松下来了才算缓过来，绷着不红也不会自己好 */ o.strain = r.fray; if (r.fray >= 1) { this.emit({ k: 'snap' }); this.drop(); return true; }
     if (!o.lax) { if (slack > L.lax && !belly && !air) { o.lax = true; this.emit({ k: 'lax' }); } } else if (slack < L.snug || belly || m.lift) o.lax = false;
     const slip = o.lax && f.mood === 'hooked'; f.loose = clamp(f.loose + (slip ? (dt / L.shake[g]!) * (1 + 0.6 * clamp((slack - 2.5) / 5)) * (f.deed === 'lurk' || f.deed === 'rise' || f.deed === 'sink' ? 0.5 : 1) : o.lax ? 0 : -dt / L.calm)); o.shake = f.loose;
     if (f.loose < 1 || !slip) { this.last = 0; return false; } if (this.last <= 0) this.emit({ k: 'shake', id: f.id }); this.last += dt; if (this.last < L.last[g]!) return false; this.emit({ k: 'spit', kind: f.kind }); this.drop(); return true;
@@ -189,12 +190,12 @@ export class Sea {
   /** 横着拽、往上提，都能让它歪。攒够了就翻 */
   private strain(f: FishState, T: number, m: number, dt: number) {
     const d = FISH[f.kind as 'mahi'], q = this.mind.get(f.id)!, b = this.s.boat; if (f.mood !== 'hooked') { f.tilt = damp(f.tilt, 0, 3, dt); q.push = 0; return; } const B = this.pullB, sp = Math.hypot(f.vx, f.vz), lat = Math.abs(B.x * -fz(f.yaw) + B.z * fx(f.yaw)), lift = b.air && b.stun <= 0 && b.y > 1 ? clamp(B.y * 5) : 0;
-    if (q.calm > 0 || q.lift) { q.push = 0; f.tilt = damp(f.tilt, 0, 5, dt); return; } q.fast = Math.max(sp, damp(q.fast, sp, 2.5, dt)); const back = Math.max(0, -(B.x * fx(f.yaw) + B.z * fz(f.yaw))), a = (T / m) * lat * clamp((sp - 3) / 9), up = (T / m) * lift * 1.5, round = this.s.rope.wraps.length > 0, plain = f.kind === 'mako' && f.deed === 'flee' && q.passed > 2.2 && !round, /* 它一门心思往外逃的时候站得最稳，得等它冲过来、擦过去，或者绕上柱子、借着浪 */ trip = plain ? 0 : ((T / m) * back - d.trip * (round ? 0.85 : 1)) * clamp((q.fast - 6) / 6); /* 跑得正快，绳子被柱子死死别住：一头栽倒 */ const guard = plain ? G.mako.firm : f.kind === 'mako' && ((f.temper === 'double' && q.combo < G.mako.again) || (f.temper === 'feint' && !q.faked)) ? G.mako.guard : 1, firm = d.firm * (1 - 0.5 * f.tired) * (f.big ? 1.3 : 1) * (f.kind === 'mako' && q.passed < 2.2 ? 0.52 : 1); /* 刚冲过头，脚底下没根：这会儿横着一拽最容易翻 */ q.push += Math.min(firm / TIP, Math.max(0, a - d.give * guard, up - d.give * 0.4, trip)) * dt; q.push *= Math.exp(-0.9 * dt); f.tilt = clamp(q.push / firm); if (q.push < firm) return;
+    if (q.calm > 0 || q.lift) { q.push = 0; f.tilt = damp(f.tilt, 0, 5, dt); return; } q.fast = Math.max(sp, damp(q.fast, sp, 2.5, dt)); const back = Math.max(0, -(B.x * fx(f.yaw) + B.z * fz(f.yaw))), a = (T / m) * lat * clamp((sp - 3) / 9), up = (T / m) * lift * 1.5, round = this.s.rope.wraps.length > 0, plain = f.kind === 'mako' && f.deed === 'flee' && q.passed > 2.2 && !round, /* 它一门心思往外逃的时候站得最稳，得等它冲过来、擦过去，或者绕上柱子、借着浪 */ trip = plain ? 0 : ((T / m) * back - d.trip * (round ? 0.85 : 1)) * clamp((q.fast - 6) / 6); /* 跑得正快，绳子被柱子死死别住：一头栽倒 */ const guard = plain ? G.mako.firm : f.kind === 'mako' && ((f.temper === 'double' && q.combo < G.mako.again) || (f.temper === 'feint' && !q.faked)) ? G.mako.guard : 1, firm = d.firm * (1 - 0.5 * f.tired) * (f.big ? 1.3 : 1) * (f.kind === 'mako' && q.passed < 2.2 ? 0.8 : 1); /* 刚冲过头，脚底下没根：这会儿横着一拽最容易翻 */ q.push += Math.min(firm / TIP, Math.max(0, a - d.give * guard, up - d.give * 0.4, trip)) * dt; q.push *= Math.exp(-0.9 * dt); f.tilt = clamp(q.push / firm); if (q.push < firm) return;
     this.flip(f, this.s.rope.wraps.length ? 'pillar' : up > a ? 'wave' : f.kind === 'mako' && (q.passed < 2.2 || f.deed === 'charge') ? 'turn' : 'yank');
   }
   /** 失衡：翻出水面，打着滚飞起来 */
   private flip(f: FishState, how: Trick) {
-    const q = this.mind.get(f.id)!, B = this.pullB, hooked = this.s.hooked === f; this.mood(f, 'flip'); q.push = 0; q.from = how; q.flips++; f.tilt = 1; const charging = f.deed !== 'flee' && f.deed !== 'burst'; f.tired = clamp(f.tired + 0.28); q.hoist = 0; q.puff = 0; const up = how === 'crash' ? 5 : how === 'breach' ? 11.5 : 9.2; f.vy = up; f.y = Math.max(f.y, this.wave(f.x, f.z) - 0.35); const l = Math.hypot(B.x, B.z) || 1; f.vx *= how === 'crash' ? 0.3 : 0.35; f.vz *= how === 'crash' ? 0.3 : 0.35; if (hooked && how !== 'crash' && how !== 'breach') { f.vx += (B.x / l) * 5; f.vz += (B.z / l) * 5; } this.aim(f); this.emit({ k: 'flip', id: f.id, kind: f.kind, x: f.x, z: f.z, how, size: f.draw }); if (how !== 'crash' || charging) this.trick(how); this.slowly(0.3, 0.32); if (hooked) this.s.rope.len = Math.max(this.s.rope.len, this.s.rope.span);
+    const q = this.mind.get(f.id)!, B = this.pullB, hooked = this.s.hooked === f; this.mood(f, 'flip'); q.push = 0; q.from = how; q.flips++; f.tilt = 1; const charging = f.deed !== 'flee' && f.deed !== 'burst'; f.tired = clamp(f.tired + 0.28); q.hoist = 0; q.puff = 0; if (hooked && this.s.rope.wraps.length) q.spent = true; /* 线还绕着柱子，得一圈圈退出来：你按着它就一直躺着 */ const up = how === 'crash' ? 5 : how === 'breach' ? 11.5 : 9.2; f.vy = up; f.y = Math.max(f.y, Math.min(f.y + 0.3, this.wave(f.x, f.z) - 0.35)); const l = Math.hypot(B.x, B.z) || 1; f.vx *= how === 'crash' ? 0.3 : 0.35; f.vz *= how === 'crash' ? 0.3 : 0.35; if (hooked && how !== 'crash' && how !== 'breach') { f.vx += (B.x / l) * 5; f.vz += (B.z / l) * 5; } this.aim(f); this.emit({ k: 'flip', id: f.id, kind: f.kind, x: f.x, z: f.z, how, size: f.draw }); if (how !== 'crash' || charging) this.trick(how); this.slowly(0.3, 0.32); if (hooked) this.s.rope.len = Math.max(this.s.rope.len, this.s.rope.span);
   }
   private aim(f: FishState) { const t = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 2 * G.g * Math.max(0, f.y - 0.6)))) / G.g; f.landT = t; f.landX = f.x + f.vx * t; f.landZ = f.z + f.vz * t; }
   private trick(id: Trick) { const n = (this.s.tally.tricks[id] ?? 0) + 1; this.s.tally.tricks[id] = n; if (n === 1) this.emit({ k: 'trick', id }); }
@@ -241,8 +242,8 @@ export class Sea {
   }
   /** 撞上礁石、浅礁：冲得快就撞晕 */
   private bang(f: FishState, top: number, dt: number) {
-    const s = this.s; void dt; for (const c of s.rocks) { const dx = f.x - c.x, dz = f.z - c.z, d = Math.hypot(dx, dz), m = c.r + 0.5 + f.draw * 0.12; if (d >= m || d < 1e-4) continue; const nx = dx / d, nz = dz / d, vn = f.vx * nx + f.vz * nz; f.x += nx * (m - d); f.z += nz * (m - d); if (vn < 0) { f.vx -= nx * vn; f.vz -= nz * vn; if (f.kind === 'mako' && vn < -0.62 * top && f.t > 0.2 && (f.mood === 'strike' || (f.mood === 'hooked' && (f.deed === 'flee' || f.deed === 'burst' || f.deed === 'charge' || f.deed === 'veer')))) { this.emit({ k: 'bump', x: c.x + nx * c.r, z: c.z + nz * c.r, v: 1 }); f.vx = nx * 14 - nz * 6; f.vz = nz * 14 + nx * 6; this.flip(f, 'crash'); return; } } }
-    for (const q of s.reefs) { const [d, nx, nz] = seg(f.x, f.z, q.x0, q.z0, q.x1, q.z1), m = q.r + 0.4; if (d < m) { f.x += nx * (m - d); f.z += nz * (m - d); const vn = f.vx * nx + f.vz * nz; if (vn < 0) { f.vx -= nx * vn; f.vz -= nz * vn; } } }
+    const s = this.s; void dt; for (const c of s.rocks) { const dx = f.x - c.x, dz = f.z - c.z, d = Math.hypot(dx, dz), m = c.r + 0.5 + f.draw * 0.12; if (d >= m || d < 1e-4) continue; const nx = dx / d, nz = dz / d, vn = f.vx * nx + f.vz * nz, o = Math.min(m - d, 0.09); /* 慢慢挤出来，不许一下弹开几米 */ f.x += nx * o; f.z += nz * o; if (vn < 0) { f.vx -= nx * vn; f.vz -= nz * vn; if (f.kind === 'mako' && vn < -0.62 * top && f.t > 0.2 && (f.mood === 'strike' || (f.mood === 'hooked' && (f.deed === 'flee' || f.deed === 'burst' || f.deed === 'charge' || f.deed === 'veer')))) { this.emit({ k: 'bump', x: c.x + nx * c.r, z: c.z + nz * c.r, v: 1 }); f.vx = nx * 14 - nz * 6; f.vz = nz * 14 + nx * 6; this.flip(f, 'crash'); return; } } }
+    for (const q of s.reefs) { const [d, nx, nz] = seg(f.x, f.z, q.x0, q.z0, q.x1, q.z1), m = q.r + 0.4; if (d < m) { const o = Math.min(m - d, 0.09); f.x += nx * o; f.z += nz * o; const vn = f.vx * nx + f.vz * nz; if (vn < 0) { f.vx -= nx * vn; f.vz -= nz * vn; } } }
   }
   /** 鱼身子不许长在船上：贴上了就擦着船帮让开。真冲过来、从船底顶上来的不算 */
   private rub(f: FishState, m: Mind) {
@@ -262,7 +263,7 @@ export class Sea {
     if (z && dist < 24 && pv > 2) f.appetite = clamp(f.appetite + 0.5 * dt); // 抢食的时候，什么都想咬一口
     if (f.mood !== 'strike') {
       if (f.mood !== 'keen') { this.mood(f, 'keen'); this.emit({ k: 'keen', id: f.id, kind: f.kind }); }
-      if (calm && f.appetite >= 1 && Math.abs(wrapPi(face(dx, dz) - f.yaw)) > 0.45) return [face(dx, dz), 4, 5, true]; // 静饵：先转正了再张嘴
+      m.full = calm && f.appetite >= 1 ? m.full + dt : 0; if (calm && f.appetite >= 1 && m.full < 0.8 && Math.abs(wrapPi(face(dx, dz) - f.yaw)) > 0.45) return [face(dx, dz), 4, 5, false]; // 静饵：先转正了再张嘴，转不正也别一直打转
       const go = dist < (f.kind === 'mako' ? 17 : 15) && (f.appetite >= 1 || (f.kind === 'mako' ? f.appetite > 0.3 && !live && q.swing > 0.42 : f.appetite > 0.5 && !live && q.air && q.vy > -2)); if (go && prey.y < 2.4) { this.mood(f, 'strike', 1.5); this.emit({ k: 'strike', id: f.id, kind: f.kind }); f.yaw += clamp(wrapPi(face(dx, dz) - f.yaw), -0.7, 0.7); }
       else if (calm) { // 饵静静泡着：在底下绕着它打转，越绕越近
         const R = lerp(6.5, 2.8, f.appetite) + f.draw * 0.15, a = Math.atan2(f.x - q.x, f.z - q.z) + (f.id % 2 ? 1 : -1) * 0.75, tx = q.x + Math.sin(a) * R, tz = q.z + Math.cos(a) * R; return [face(tx - f.x, tz - f.z), dist > R + 5 ? clamp((dist - R) * 1.5, 5, d.keen) : 4.4, 3.2, true]; }
@@ -270,7 +271,7 @@ export class Sea {
     }
     // 扑：朝它马上要到的地方去，拐弯不灵
     const lead = clamp(dist / (d.dash + 2), 0, 0.7), air = !live && q.air ? clamp((q.vy + Math.sqrt(Math.max(0, q.vy * q.vy + 2 * G.g * Math.max(0, q.y)))) / G.g) : 0, tt = f.kind === 'mahi' ? Math.max(lead, air) : lead, tx = prey.x + prey.vx * tt, tz = prey.z + prey.vz * tt;
-    if (near < 1.15 + (f.kind === 'mahi' ? 0.45 : 0.15) + (live ? 0.7 : 0) && prey.y < (f.kind === 'mahi' ? 2 : 0.5)) { this.bite(f, live); return [f.yaw, d.dash, d.turn, false]; }
+    if (near < 1.15 + (f.kind === 'mahi' ? 0.45 : 0.15) + (live ? 0.7 : 0) + (!live && s.reefs.some((w) => seg(prey.x, prey.z, w.x0, w.z0, w.x1, w.z1)[0] < w.r + 0.6) ? 2.6 : 0) /* 饵横在浅礁上：鱼进不去，探头够得着就算 */ && prey.y < (f.kind === 'mahi' ? 2 : 0.5)) { this.bite(f, live); return [f.yaw, d.dash, d.turn, false]; }
     if (f.t > f.dur || (f.t > 0.35 && dx * fx(f.yaw) + dz * fz(f.yaw) < -1.5)) { this.emit({ k: 'whiff', id: f.id, kind: f.kind, x: mx, z: mz }); f.appetite = calm ? 0.75 : 0.35; this.mood(f, 'miss', f.kind === 'mako' ? 1.5 : 0.8); return [f.yaw, d.dash, 0.8, false]; }
     return [face(tx - f.x, tz - f.z), calm ? 11 : d.dash, calm ? 5 : d.lunge, false];
   }
@@ -283,7 +284,7 @@ export class Sea {
   private inBay(x: number, z: number) { const p = uv(x, z); return Math.hypot(p.u - BAY.u, p.v - BAY.v) < BAY.r - 1.5 && !(p.u > GATE.u - 6 && p.v < 47); }
   private bite(f: FishState, steal: boolean) {
     const s = this.s, r = s.rope, m = this.mind.get(f.id)!, old = s.hooked; if (steal && old) { this.emit({ k: 'steal', id: f.id, kind: f.kind, from: old.kind, x: old.x, z: old.z }); this.trick('steal'); this.away(old, true); this.slowly(0.35, 0.3); } else this.emit({ k: 'bite', id: f.id, kind: f.kind, x: s.bait.x, z: s.bait.z });
-    s.hooked = f; r.tail = 'fish'; r.fray = 0; m.push = 0; m.rams = 0; m.passed = 9; m.slack = 0; m.calm = 1.6; m.round = 0; m.combo = 0; m.faked = false; m.flips = 0; f.loose = 0; f.hops = 0; /* 刚咬住，劲头正足：先被它拖着跑一段，不会一口就翻 */ f.tilt = 0; f.tired = 0; f.appetite = 0; f.surge = true; f.brew = 0; m.puff = 1.15; m.rage = m.hoist = 0; m.lift = m.spent = false; m.course = face(f.x - s.boat.x, f.z - s.boat.z); this.press = this.reel = this.hot = this.last = 0; s.tug.red = s.tug.lax = false; this.idleT = 0; this.mood(f, 'hooked'); f.deed = f.kind === 'mako' ? 'flee' : 'dart'; f.dur = f.kind === 'mako' ? this.rng.range(...G.mako.flee) : 0.7; this.lay(); r.len = Math.max(r.span, 4); this.slowly(0.45, 0.12);
+    s.hooked = f; r.tail = 'fish'; r.fray = 0; m.push = 0; m.rams = 0; m.passed = 9; m.slack = 0; m.calm = 1.6; m.round = 0; m.combo = 0; m.faked = false; m.flips = 0; f.loose = 0; f.hops = 0; /* 刚咬住，劲头正足：先被它拖着跑一段，不会一口就翻 */ f.tilt = 0; f.tired = 0; f.appetite = 0; f.surge = true; f.brew = 0; m.puff = 1.15; m.rage = m.hoist = 0; m.lift = m.spent = false; m.woke = 0; m.course = face(f.x - s.boat.x, f.z - s.boat.z); this.press = this.reel = this.hot = this.last = 0; s.tug.red = s.tug.lax = false; this.idleT = 0; this.mood(f, 'hooked'); f.deed = f.kind === 'mako' ? 'flee' : 'dart'; f.dur = f.kind === 'mako' ? this.rng.range(...G.mako.flee) : 0.7; this.lay(); r.len = Math.max(r.span, 4); this.slowly(0.45, 0.12);
   }
   /** 上了钩的各有各的脾气。使劲、被拽着、被扳着都费一口劲，用完就得喘；体力是整场的，用光就翻肚皮 */
   private fight(f: FishState, d: (typeof FISH)['mako'], m: Mind, dt: number): [number, number, number, boolean] {
@@ -298,7 +299,7 @@ export class Sea {
   private dance(f: FishState, d: (typeof FISH)['mako'], m: Mind, dt: number, away: number): [number, number, number, boolean] {
     if (f.t > f.dur) {
       const J = G.mahi, skip = f.temper === 'skip', going = skip && f.hops > 0, k = 1 - 0.3 * f.tired, up = (skip ? J.up2 : J.up * (f.big ? 1.1 : 1)) * k, v = (skip ? J.go2 : J.go) * (f.big ? 1.15 : 1), want = going ? f.yaw : m.course + clamp(wrapPi(away - m.course), -1, 1) * 0.35 + this.rng.pick([-1, 1]) * this.rng.range(0.4, 1.2); /* 斜着往旁边蹿，跟在屁股后头追不上 */
-      f.hops = going ? f.hops - 1 : skip ? 2 : 0; const [a, sp] = this.clearing(f, want, v, up, m.bay); this.mood(f, 'leap'); f.vy = up; f.y = Math.max(f.y, 0.1); f.yaw = a; f.vx = fx(a) * sp; f.vz = fz(a) * sp; f.tired = clamp(f.tired + G.wind.tire.leap * (going ? 0.4 : 1)); m.puff -= G.wind.puff.leap * (going ? 0.4 : 1); this.aim(f); this.emit({ k: 'leap', id: f.id, kind: f.kind, x: f.x, z: f.z, size: f.draw }); if (!going) this.slowly(0.6, 0.1); return [a, sp, 1, false];
+      const near = f.yaw + clamp(wrapPi(want - f.yaw), -1.2, 1.2), [a, sp] = this.clearing(f, near, v, up, m.bay); if (Math.abs(wrapPi(a - f.yaw)) > 1.35 && f.t < f.dur + 0.5) return [a, 5, 6, false]; /* 要跳的那边在身后：先转过去再跳，不许空中一下掉头 */ f.hops = going ? f.hops - 1 : skip ? 2 : 0; this.mood(f, 'leap'); f.vy = up; f.y = Math.max(f.y, 0.1); f.yaw = a; f.vx = fx(a) * sp; f.vz = fz(a) * sp; f.tired = clamp(f.tired + G.wind.tire.leap * (going ? 0.4 : 1)); m.puff -= G.wind.puff.leap * (going ? 0.4 : 1); this.aim(f); this.emit({ k: 'leap', id: f.id, kind: f.kind, x: f.x, z: f.z, size: f.draw }); if (!going) this.slowly(0.6, 0.1); return [a, sp, 1, false];
     }
     if ((m.wantT -= dt) <= 0) { m.wantT = this.rng.range(0.35, 0.7); m.course += clamp(wrapPi(away - m.course), -0.6, 0.6) * 0.5 + this.rng.range(-0.9, 0.9); } return [m.course, d.top * (1 - 0.2 * f.tired), d.turn, true];
   }
@@ -343,13 +344,13 @@ export class Sea {
   private fly(f: FishState, dt: number) {
     const s = this.s, b = s.boat, d = FISH[f.kind as 'mahi'], m = this.mind.get(f.id)!, flip = f.mood === 'flip'; f.vy -= G.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; this.graze(f); this.aim(f); f.tilt = flip ? 1 : 0; const sp = Math.hypot(f.vx, f.vz);
     if (flip) { f.roll += 9 * dt; f.pitch = damp(f.pitch, clamp(f.vy / 9, -1, 1), 7, dt); } else { f.yaw = dampAngle(f.yaw, face(f.vx, f.vz), 8, dt); f.pitch = damp(f.pitch, Math.atan2(f.vy, Math.max(5, sp)), 9, dt); f.roll = damp(f.roll, 0.5 * Math.sin(f.t * 7), 8, dt); }
-    if (m.lift) { const left = Math.max(0.04, 0.62 - f.t); f.vx = (b.x - f.x) / left; f.vz = (b.z - f.z) / left; if (f.t >= 0.6) { m.lift = false; this.land(f, false); } return; } // 一竿子挑起来的，稳稳落进船里
+    if (m.lift) { const left = Math.max(0.04, 0.62 - f.t); f.vx = b.vx + (b.x - f.x) / left; f.vz = b.vz + (b.z - f.z) / left; if (f.t >= 0.6) { m.lift = false; this.land(f, false); } return; } // 一竿子挑起来的，稳稳落进船里
     // 落网：往下掉的时候，船正好在底下
     const h = this.wave(f.x, f.z), over = Math.hypot(f.x - b.x, f.z - b.z); if (f.vy < 0 && over < (f.temper === 'high' && !flip ? G.net.high : G.net.r) + f.draw * 0.12 && f.y - b.y < G.net.top && f.y - b.y > -0.6 && f.t > 0.35 && b.stun <= 0) { this.land(f, true); return; }
     if (f.y > h || f.vy > 0) return; this.emit({ k: 'plop', x: f.x, z: f.z, v: clamp(f.draw / 6) });
     if (flip) { const Y = G.mako.belly; this.mood(f, 'belly', f.kind === 'mako' ? lerp(Y[0], Y[1], clamp((f.len - 2.4) / 1.2)) + Y[2] * (m.flips - 1) + 0.6 : d.belly); f.hops = 0; f.vx *= 0.35; f.vz *= 0.35; f.vy = 0; f.y = h; this.emit({ k: 'belly', id: f.id, kind: f.kind, x: f.x, z: f.z, size: f.draw }); } else {
       const J = G.mahi, more = f.temper === 'skip' && f.hops > 0; this.mood(f, 'hooked', more ? J.gap : this.rng.range(...J.dart)); f.surge = true; f.deed = 'dart'; m.course = f.yaw; f.vy = 0; m.wantT = 0; if (this.s.hooked !== f) { this.mood(f, 'miss', 1); return; } if (more) return;
-      if (s.rope.len > s.rope.span + 1.2) { f.loose = Math.min(0.97, f.loose + (f.temper === 'skip' ? 0.2 : 0.3)); this.emit({ k: 'loosen', id: f.id, v: f.loose }); } // 落水那一下线松着，钩子就豁一截
+      if (s.rope.len > s.rope.span + J.lag) { f.loose = Math.min(0.97, f.loose + J.slip[f.temper === 'skip' ? 1 : 0]!); this.emit({ k: 'loosen', id: f.id, v: f.loose }); } // 落水那一下线松着，钩子就豁一截
     }
   }
   /** 在天上也不许钻石头：碰上就擦着石面滑开，落点跟着改 */
@@ -359,7 +360,7 @@ export class Sea {
   private belly(f: FishState, dt: number) {
     const s = this.s, b = s.boat, m = this.mind.get(f.id)!, e = Math.exp(-0.9 * dt) * Math.min(1, 20 / (Math.hypot(f.vx, f.vz) || 1)); /* 拽得再猛也是漂过来的 */ f.vx *= e; f.vz *= e; f.x += f.vx * dt; f.z += f.vz * dt; f.y = damp(f.y, this.wave(f.x, f.z) + 0.05, 7, dt); f.pitch = damp(f.pitch, 0, 5, dt); const flat = Math.round(f.roll / TAU) * TAU + Math.PI; f.roll = damp(f.roll, flat, 5, dt); f.yaw = wrapPi(f.yaw + 0.3 * dt); f.tilt = 1; if (m.stuck < 0) { m.stuck = Math.min(0, m.stuck + dt); f.y += 1.5 * Math.sin((-m.stuck / 0.9) * Math.PI) * dt * 6; const B = this.pullB; f.vx = B.x * 8; f.vz = B.z * 8; } else { this.bang(f, 99, dt); m.stuck = this.grip && this.lastT > 14 && Math.hypot(f.vx, f.vz) < 2 && f.t > 0.4 ? m.stuck + dt : 0; if (m.stuck > 0.55) { m.stuck = -0.9; s.rope.wraps.length = 0; } } /* 卡在石头上拽不动：一使劲，从石头上滑过来 */
     if (Math.hypot(f.x - b.x, f.z - b.z) < G.board && f.t > 0.3 && b.stun <= 0) { m.lift = true; this.mood(f, 'flip'); f.vy = Math.max(3.6, 0.31 * G.g + (b.y + 0.5 - f.y) / 0.62); this.emit({ k: 'hoist', id: f.id }); this.slowly(0.55, 0.18); return; }
-    if (f.t > f.dur) { f.tilt = 0; f.roll = wrapPi(f.roll); f.tired = Math.min(f.tired, 0.8); f.loose = 0; f.surge = true; f.brew = 0; m.puff = 0.8; m.spent = false; m.course = face(f.x - b.x, f.z - b.z); if (s.hooked === f) { const mako = f.kind === 'mako'; this.mood(f, 'hooked', mako ? this.rng.range(...G.mako.flee) : 0.8); f.deed = mako ? 'flee' : 'dart'; m.push = 0; } else this.mood(f, 'miss', 1.5); this.emit({ k: 'recover', id: f.id, kind: f.kind }); }
+    if (f.t > f.dur) { if (s.hooked === f && m.spent && ++m.woke > 1) { this.emit({ k: 'spit', kind: f.kind }); this.drop(); return; } /* 躺了两回都没人收，自己走了 */ f.tilt = 0; f.roll = wrapPi(f.roll); f.tired = Math.min(f.tired, 0.8); f.loose = 0; f.surge = true; f.brew = 0; m.puff = 0.8; m.spent = false; m.course = face(f.x - b.x, f.z - b.z); if (s.hooked === f) { const mako = f.kind === 'mako'; this.mood(f, 'hooked', mako ? this.rng.range(...G.mako.flee) : 0.8); f.deed = mako ? 'flee' : 'dart'; m.push = 0; } else this.mood(f, 'miss', 1.5); this.emit({ k: 'recover', id: f.id, kind: f.kind }); }
   }
   /** 上船 */
   private land(f: FishState, air: boolean) {
