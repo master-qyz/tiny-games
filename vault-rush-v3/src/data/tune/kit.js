@@ -9,7 +9,17 @@ export const KIT = {
   mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25, jewels:3, again:1.2, wall:.5, spread:1.2, stunBag:3, stunCash:1.5 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力；一包最多几件小件；接住后隔几秒才能再抛；落点离墙多远；整包没进散多开；砸晕保安：袋子和金条、钞票包
   score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
   tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
-  tray:{ stack:2.2, sway:.7, tall:20, cam:1.08 }, strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
+  tray:{
+    reach:1.1, sight:1.25, rate:36, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
+    // 层高（米）、横向放大，塔从盘面量起。门高从地面量，过一次只刮一把
+    layers:36, cam:.15, tall:5.4, base:.83, door:2.2, scrape:3, duck:1.05, pinch:.32, clear:.55, ground:.17, wheelY:.24,
+    raw:{ cash:.12, gold:.13, coin:.56, painting:.94, bond:.06, watch:.06, ledger:.1, diamond:.25, jewel:.26 },
+    size:{ cash:[.158,1.7], gold:[.18,1.55], coin:[.47,1.14], painting:[.63,.72], bond:[.14,1.65], ledger:[.18,1.65], watch:[.15,1.85], diamond:[.36,1.45], jewel:[.38,1.5], brick:[.26,1.2], junk:[.26,1.2] },
+    // 转向时留下旧速度，起步轻，急停、掉头重。过线以后给半秒追到重心底下
+    drag:3.1, start:.21, inertia:.079, gain:.044, max:.25, save:1.7, pushStick:.24, brace:.22, warn:.62, lean:.56, lag:12,
+    hop:.23, arc:.68, tip:.33, bounce:.82, wait:.52, shake:.28, stop:.075, pin:.32, pitch:.74, rise:.047, limit:2.25,
+  },
+  strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
   skates:{ speed:1.35, glide:6, sway:1.35, bump:5, brake:.55 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
   hammer:{ wind:.45, sec:5, cut:.65, doors:6, caseR:2.5 }, dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3, hole:2, hurtR:2.5, fall:.8 }, // 举锤几秒；一锤扣几秒；一锤开几格箱子；展柜多近一起碎 | 几发；引信；扣几秒；贴墙多近算贴上；晕多远几秒；洞宽；多近会把自己人掀翻、趴几秒
   cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2, dash:7.5, near:.95, rush:1.4, carry:1 }, // 多远的都引；举多久；定住多久；冷却；冲过头摔几秒；红布点离人多远；冲多快、离布多近算冲过、最多冲几秒；抱着货一晚能甩几次

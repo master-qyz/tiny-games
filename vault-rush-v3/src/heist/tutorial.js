@@ -15,7 +15,7 @@ const LATE = 20; // 还剩这么多秒时，不管教到第几步都改教「上
 export class Tutorial {
   constructor(S) {
     this.S = S; const d = S.state.d; this.seen = d.seen; this.i = -1; this.doneT = 0; this.thrown = 0; this.goal = null; S.bus.on('hoop', () => this.thrown++); S.bus.on('miss', () => this.thrown++);
-    this.on = S.run.place.id === 'corner' && !d.seen.heist && !d.places.corner?.wins;
+    this.on = S.run.place.id === 'corner' && !S.run.kit.has.tray && !d.seen.heist && !d.places.corner?.wins;
     this._marker(); if (this.on) this.steps = this._steps();
   }
   _marker() {

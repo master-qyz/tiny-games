@@ -10,7 +10,7 @@ export const ITEMS = {
   mitts:    { col:'fly',   size:2, from:['noodle',1],  uses:'throw',  plug:1 },
   score:    { col:'fly',   size:1, from:['noodle',1],  uses:'auto',   plug:1 },
   tramp:    { col:'fly',   size:1, from:['noodle',2],  uses:'tool',   plug:1, key:1 },
-  tray:     { col:'high',  size:2, from:['tea',1],     uses:'auto',   plug:0 },
+  tray:     { col:'high',  size:2, from:['tea',1],     uses:'tool',   plug:1, key:1 },
   strap:    { col:'high',  size:1, from:['tea',1],     uses:'action', plug:1 },
   skates:   { col:'high',  size:1, from:['tea',2],     uses:'auto',   plug:1 },
   hammer:   { col:'loud',  size:2, from:['grocer',1],  uses:'action', plug:1 },
@@ -57,7 +57,7 @@ export const TEXT = {
   mitts:    T(L('隔热大手套','Oven Mitts'), L('钱袋、整包钞票、金条都能扔，最远 9 米；镇店货能往前抛 4 米','Throw sacks, cash packs and gold up to 9\u00a0m. Toss the Showpiece 4\u00a0m ahead.'), L('拿货慢 15%，画不能扔','Grabbing is 15% slower. Please don\'t throw paintings.')),
   score:    T(L('记分牌','Scoreboard'), L('连着投进车，一个比一个值钱，最多加三成','Every shot in a row pays more, up to +30%.'), L('投偏一次清零','Miss once and it\'s back to zero.')),
   tramp:    T(L('蹦床','Trampoline'), L('货弹进车算两次连中，保安踩上去也弹开','Bounce shots count twice. Guards bounce too.'), L('占道具键，一趟一张','Uses the gadget button. One per job.')),
-  tray:     T(L('加高托盘','Tall Tray'), L('能摞的层数翻一倍多，塔稳三成','Stack more than twice as high, 30% steadier.'), L('急停急转还是会塌','Slam on the brakes and it still comes down.')),
+  tray:     T(L('大茶盘','Tea Tray'), L('路过就往上摞，到车尾自动卸。二级滑行过门，三级一晚直送一次','Stack on the move. Auto-unload at the van. Lv. 2 rolls and ducks. Lv. 3 aims once a night.'), L('急转会倒，朝歪的方向跑。先放盘再开锁、搬大件','Run into the lean to save it. Set it down to pick locks or move big cargo.')),
   strap:    T(L('捆货绳','Bungee Cord'), L('塔顶再捆一件，撞上东西少掉货','Strap one more item on top. Spill less on impact.'), L('塔一倒，捆着的一起摔','When the tower goes, so does the passenger.')),
   skates:   T(L('滑轮鞋','Roller Skates'), L('快三成半，松手还能滑 6 米','35% faster, and you keep rolling for 6 m.'), L('刹不住，塔更晃；抱着镇店货时不加速','No brakes, wobblier tower. No boost with the Showpiece.')),
   hammer:   T(L('大铁锤','Big Hammer'), L('一锤砸开箱墙、展柜、锁着的门、卷闸','One swing opens box walls, cases, locked doors and shutters.'), L('砸出来的货少值三成半；每锤安保早到约 5 秒','Smashed goods lose 35%. Each swing costs about 5 seconds.')),
@@ -85,6 +85,7 @@ export const HOW = {
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
   mitts:   L('按住 {throw}，金圈套住了就松手','Hold {throw}, let go when the gold ring is on'),
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
+  tray:    L('按 {tool} 放下或端起，按 {throw} 朝前倒，三级按住直送车尾','Press {tool} to set down or lift. {throw} tips it forward. Hold at Lv. 3 to aim for the van.'),
   strap:   L('抱着金塔，走到货旁按住 {action}','Tower in paws, hold {action} next to the goods'),
   hammer:  L('两手空着，按住 {action} 抡一锤','Empty paws, hold {action} to swing'),
   dyna:    L('按 {tool} 贴在裂缝墙上，走开','Press {tool} at a cracked wall, then walk away'),
@@ -97,6 +98,7 @@ export const HOW = {
 /** 触屏按钮上的字：中文不超过 4 个字，英文不超过 6 个字母 */
 export const BTN = {
   jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), mitts: L('抛','Throw'), tramp: L('蹦床','Bounce'), trampOff: L('收回','Pack'),
+  tray: L('放茶盘','Park'), trayUp: L('端茶盘','Lift'), trayTip: L('倒！','Tip!'),
   strap: L('捆上去','Strap'), hammer: L('按住·砸','Smash'), dyna: L('炸药','Charge'), cape: L('红布','Cape'), paws: L('换沙袋','Swap'), steth: L('按住·听','Listen'), whistle: L('吹哨','Blow'), flash: L('闪光','Flash'),
 };
 /** 两件放一起会互相拆台的，面板提一句。[道具, 道具, 中, 英] */

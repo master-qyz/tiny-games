@@ -4,6 +4,7 @@
 // 永远不进这张表的：信用社、快搬公司现有的样子、副驾驶白带的那位兔子——没有它们连第一单都打不了。
 const list = (pre, ids) => ids.split(' ').filter(Boolean).map((id) => pre + id);
 export const SOON = new Set([
+  'kit:strap', // 捆货绳退役，留着数据给旧剧本
 ]);
 /** 做好了没有：ready('shop', 'tea')。规则函数一律走这一句 */
 export const ready = (kind, id) => !SOON.has(`${kind}:${id}`);

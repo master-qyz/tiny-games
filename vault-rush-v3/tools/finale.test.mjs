@@ -59,7 +59,7 @@ test('每幕单独记：过一幕进一格，关网页回来还是这一幕，�
 test('三幕、借拖车那单带不了小跑车和拖斗，别的照带；存档里那一套不改', () => {
   const d = late(1); for (const k in d.street.shops) d.street.shops[k] = 3; d.special.done = { casino: 1, mansion: 1 }; d.kit.sets[0] = { name: '', items: ['trailer', 'mitts'], crew: [], seat: 'rabbit' }; const was = JSON.stringify(d.kit);
   for (const act of [1, 2, 3]) { d.story.finale.act = act; const p = planNight(d, 'zero', 5); assert.deepEqual(p.forbid, ['roadster', 'trailer']); const run = createRun(d, card()); assert.deepEqual(run.kit.items, ['mitts']); assert.ok(!run.mods.escape.includes('road/trailer')); }
-  assert.deepEqual(fix(d, { items: ['roadster', 'strap'] }, { forbid: ['roadster', 'trailer'] }).items, ['strap']); assert.equal(JSON.stringify(d.kit), was); void CREW;
+  assert.deepEqual(fix(d, { items: ['roadster', 'strap', 'tray', 'skates'] }, { forbid: ['roadster', 'trailer'] }).items, ['tray', 'skates']); assert.equal(JSON.stringify(d.kit), was); void CREW;
 });
 
 test('道具页要的八个图标齐全；关口和拖猫用到的声音、数字都有', () => {

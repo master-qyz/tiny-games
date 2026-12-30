@@ -150,6 +150,7 @@ export class Hud {
       const cells = (n) => o.trk.style.setProperty('--n', n > 24 ? n / 2 : n), name = H?.name || LOOT[H?.item?.type || H?.p?.type]?.name || '';
       const put = (...k) => { E.hold.className = 'hh-hold k-' + kind; E.hold.replaceChildren(...k); };
       if (kind === 'bag') { put(icon('backpack'), (o.n = h('b.num')), bar('.hpp'), (o.v = h('em.num'))); cells(P.bagCap); }
+      else if (H.counter) put(icon(H.icon), h('div.col', h('div.ln', N(name), (o.n = h('b.num')), (o.v = h('em.num'))), bar('.hpp.au')), h('span.hhint', key('throw'), H.counter.tip));
       else if (kind === 'stack') { put(h('div.lvl', h('i.z'), (o.nd = h('i.bb'))), h('div.col', h('div.ln', N(L('金条', 'Gold bar')), (o.n = h('b.num')), (o.v = h('em.num'))), bar('.hpp.au')), h('span.hhint', key('throw'), L('放下', 'Drop'))); cells(P.st.stackMax); }
       else if (kind === 'sack') put(icon('toss'), (o.t = N('')), bar('.pow'));
       else if (kind === 'hook') put(icon('winch'), N(L('走到金像旁，挂上钢索', 'Hook the cable to a statue')));
@@ -161,6 +162,7 @@ export class Hud {
     const o = this.o, S = this.S, touch = S.input.touch; let ring = null, lock = false;
     const fill = (v) => { v = Math.round(clamp(v, 0, 1) * 200) / 200; if (o.q !== v) { o.q = v; o.f.style.transform = `scaleX(${v})`; } }, z = (el, v) => { if (el._z !== v) el.dataset.z = el._z = v; };
     if (kind === 'bag') { const f = P.bagSlots / P.bagCap; if (this.txt(o.n, `${Math.round(P.bagSlots * BAG)}/${Math.round(P.bagCap * BAG)}`) || o.len !== P.bag.length) { o.len = P.bag.length; this.txt(o.v, P.bag.length ? money(P.bagValue()) : ''); z(E.hold, f >= 0.999 ? 'full' : ''); } fill(f); }
+    else if (H.counter) { const c = H.counter; this.txt(o.n, '×' + H.h.length); this.txt(o.v, c.value ? money(c.value) : ''); fill(c.fill); z(E.hold, c.warn ? 2 : 0); ring = c.charge || null; }
     else if (kind === 'stack') { // 水平仪：气泡往哪边跑，塔就往哪边倒
       if (this.txt(o.n, `${H.bars.length}/${P.st.stackMax}`)) { let v = 0; for (const b of H.bars) v += S.take.worth(b.it); this.txt(o.v, money(v)); } fill(H.bars.length / P.st.stackMax);
       const m = clamp(H.danger / 1.28, 0, 1), k = 19 / 1.28; o.nd.style.transform = `translate(${clamp(H.tx * k, -19, 19).toFixed(1)}px,${clamp(H.tz * k, -19, 19).toFixed(1)}px)`; z(E.hold, m > 0.66 ? 2 : m > 0.45 ? 1 : 0);
@@ -235,7 +237,7 @@ export class Hud {
   // ---------- 避让 ----------
   /** 量一遍 HUD 各块和玩家占的屏幕位置，供气泡与指针避让 */
   _measure(dt) {
-    const S = this.S, E = this.e, P = S.player, b = this.body, H = P.held, top = H?.kind === 'stack' ? Math.max(1.8, 1.3 + H.bars.length * 0.13) : 1.8;
+    const S = this.S, E = this.e, P = S.player, b = this.body, H = P.held, top = H?.kind === 'stack' ? Math.max(1.8, 1.3 + H.bars.length * 0.13) : Math.max(1.8, H?.counter?.top || 0);
     S.engine.project(_v.set(P.pos.x, 0, P.pos.z), S.camera, _p); const x = _p.x, y1 = _p.y; S.engine.project(_v.setY(top), S.camera, _p); const y0 = _p.y, w = 0.45 * (y1 - y0) * (1.8 / top); b[0] = x - w; b[1] = y0 - 2; b[2] = x + w; b[3] = y1 + 6;
     if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
     const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
@@ -299,7 +301,7 @@ export class Hud {
     if (S.phase !== 'play' || P.grab) { E.arrow.hidden = E.mark.hidden = E.goal.hidden = true; return; }
     this.placed = this.tipR ? [this.tipR] : [];
     // 引导目标优先：在画面外时给一个金色指针
-    const g = S.tut.goal, load = !!(P.held || P.bag.length); if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else E.goal.hidden = true;
+    const g = S.tut.goal, load = !!(P.held && !P.held.empty || P.bag.length); if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else E.goal.hidden = true;
     // 面包车：手里有货指车尾，空手（或已经在车旁）指驾驶座
     if (g && (!load || g.ic === 'tab_van')) E.arrow.hidden = true;
     else { const dr = v.door, seat = !load || Math.hypot(dr.x - p.x, dr.z - p.z) < 3.4, x = seat ? dr.x : v.x, z = seat ? dr.z : v.rear + 1.5; this._edge(E.arrow, x, z, 0, D(x, z), E.arrowT, dt); }

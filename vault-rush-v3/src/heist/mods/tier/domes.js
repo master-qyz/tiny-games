@@ -42,7 +42,7 @@ export default class Domes {
     const S = this.S, V = S.level, T0 = V.trophy, all = V.cases.map((c) => ({ c, x: c.x, z: c.z, y: c.top.y - 0.02 })); if (T0) all.push({ trophy: T0, x: T0.x, z: T0.z, y: T0.top.y }); const n = all.length; if (!n) return;
     this.list = all.map((o, i) => ({ ...o, i, at: LAP * ((i + S.rng() * 0.4) / n), up: true, left: 9, k: 1, glow: 0, show: 1, room: S.areas.under(o.x, o.z), broke: false, over: false, t: null })); // 相位匀着错开：站在屋里，总有一只正升着
     for (const m of this.list) if (m.c) { const u = m.c.obj; for (const o of u.children.slice(0, 3)) o.visible = false; } // 柜子自己的框、玻璃、反光
-    for (const t of S.interact.list) { const m = this.list.find((q) => (t.kind === 'case' && t.c === q.c && q.c) || (t.kind === 'trophy' && q.trophy)); if (m) { m.t = t; this.by.set(t, m); if (m.trophy) m.brk = () => this._hack(m); } }
+    for (const t of S.interact.list) { const m = this.list.find((q) => (t.kind === 'case' && t.c === q.c && q.c) || (t.kind === 'trophy' && q.trophy)); if (m) { m.t = t; if (m.c) t.liftOpen = () => this._take(m); this.by.set(t, m); if (m.trophy) m.brk = () => this._hack(m); } }
     this.frame = new THREE.InstancedMesh(domeFrame(), toyInst, n); const g = paneGeo(); this.aS = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aS', this.aS);
     this.glass = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }), n); this.glass.renderOrder = 3; for (const o of [this.frame, this.glass]) { o.frustumCulled = false; o.userData.solo = true; o.name = 'tier:domes'; S.scene.add(o); } this.frame.castShadow = true; for (const m of this.list) this._put(m);
   }
@@ -53,7 +53,7 @@ export default class Domes {
     const S = this.S; this.first.update(dt); if (this.busy) this._numb(dt); if (S.phase === 'play' && !this.park) this.t += dt;
     for (const m of this.list) {
       if (m.broke) continue; const was = m.up, q = domeAt(this.t, m.at); if (!m.over && (m.c ? m.c.done : m.trophy.taken)) this._gone(m); if (m.broke) continue;
-      m.up = m.over || this.park || q.up; m.left = m.over || this.park ? 9 : q.left; if (was && !m.up) this._fall(m); else if (!was && m.up) this._rise(m);
+      m.up = m.over || this.park || q.up; if (m.t) m.t.shut = !m.up; m.left = m.over || this.park ? 9 : q.left; if (was && !m.up) this._fall(m); else if (!was && m.up) this._rise(m);
       const show = m.room?.hid && !m.room.go ? 0 : Math.min(1, m.show + dt / POP), k = clamp(m.k + (m.up ? dt / 0.28 : -dt / FALL), 0, 1), glow = m.up && m.left < T.warn ? (m.left % 0.2 > 0.1 ? 1 : 0.15) : damp(m.glow, 0, 9, dt); if (m.trophy) this._soft(m);
       if (show !== m.show || k !== m.k || glow !== m.glow || was !== m.up) { m.show = show; m.k = k; m.glow = glow < 0.01 ? 0 : glow; this._put(m); }
       if (m.up && m.left < T.warn && !m.tick) { m.tick = true; this._sound(m, 'tick', 1.5, 1); }

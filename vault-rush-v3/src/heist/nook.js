@@ -58,7 +58,7 @@ export class Nooks {
   }
   _ready(u, t, busy) {
     const S = this.S, P = S.player, V = this.V; if (!u.items.length) { t.gone = !u.run; return 0; }
-    let v = 0; for (const q of u.items) v += V.val(q.type); if (P.held && !u.hand) return busy(t, v);
+    let v = 0; for (const q of u.items) v += V.val(q.type); if (P.held && !P.held.pack && !u.hand) return busy(t, v);
     t.busy = false; t.val = v; if (!u.hand && !u.run && !P.canStow(u.items[0].type)) { t.verb = L('背包满了', 'Bag full'); t.sub = L('送回车上', 'Take it to the van'); return 2; }
     t.verb = u.open ? L('拿剩下的', 'Grab the rest') : u.K.verb; t.sub = this._what(u); return 1;
   }
@@ -87,7 +87,7 @@ export class Nooks {
     while (u.items.length) {
       const q = u.items[0], gap = q.type === 'cash' ? NOOK.each : NOOK.dear; if (u.acc < gap) return; u.acc -= gap; _a.set(q.q.x, q.q.y, q.q.z);
       if (u.hand) { u.items.shift(); const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw); if (q.h) S.items.kill(q.h); S.items.drop(S.take.lay(q.type, u.src), u.x + fx * .3, .55, u.z + fz * .3, fx * 1.8, 1.6, fz * 1.8, { hold: .3 }); S.audio.play('drop', { vol: .6 }); continue; }
-      if (P.held || !(q.type === 'cash' ? P.room('cash') : P.canStow(q.type))) { u.run = false; if (!P.held) { S.audio.play('bagfull'); S.floatP(L('背包满了！', 'Bag full!'), 'info', .95); } this._sum(u); return; }
+      if ((P.held && !P.held.pack) || !(q.type === 'cash' ? P.room('cash') : P.canStow(q.type))) { u.run = false; if (!P.held) { S.audio.play('bagfull'); S.floatP(L('背包满了！', 'Bag full!'), 'info', .95); } this._sum(u); return; }
       u.items.shift(); const it = S.take.make(q.type, u.src), h = q.h || S.items.make(q.type), dear = q.type !== 'cash'; u.got += S.take.worth(it);
       S.items.launch(h, _a, (o) => P.back(o), { dur: dear ? .42 : .3, arc: (dear ? .9 : .55) + S.rng() * .3, s0: q.q.s, s1: .65, yaw: q.q.yaw, done: (g) => { S.items.kill(g); P.bagPop = 1; } });
       P.stow(it); S.take.got(it); S.hud.pop(); if (dear) { S.audio.play('pickup', { vol: .7, rate: 1.05 }); S.fx.emit('star', _a, 5, { speed: 1.4, up: 2 }); } else { S.carry.comboT = .75; S.carry.combo++; S.audio.play('cash', { rate: 1 + Math.min(1.1, S.carry.combo * .022), vol: .75 }); }

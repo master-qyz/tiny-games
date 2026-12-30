@@ -99,7 +99,6 @@ export function applyKit(st, kit, save) {
   if (has('trailer')) { st.vanSlots *= KIT.trailer.slots; st.hitMult *= KIT.trailer.hurt; }
   if (has('roadster')) { st.vanSlots = Math.round(st.vanSlots * KIT.roadster.slots); st.topSpeed *= KIT.roadster.top; st.hitMult *= KIT.roadster.hurt; st.noBig = true; }
   if (has('mitts')) { st.throwRange = Math.max(st.throwRange, KIT.mitts.range); st.grabRate *= KIT.mitts.slow; st.stackRate *= KIT.mitts.slow; st.holdRate *= KIT.mitts.slow; }
-  if (has('tray')) { st.stackMax = Math.round(st.stackMax * KIT.tray.stack); st.sway *= KIT.tray.sway; }
   if (has('steth')) st.lockPins = Math.max(1, st.lockPins - KIT.steth.pins);
   if (has('jack')) { st.jackSpeed *= KIT.jack.speed; st.bigOK = true; }
   if (has('paws')) st.canRun = false;

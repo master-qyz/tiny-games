@@ -74,6 +74,7 @@ export class Crack {
   /** 开出来的归我：进背包，装不下掉在跟前 */
   _mine(b, it, h, from) {
     const S = this.S, P = S.player;
+    if (P.held?.receive?.(it, h, from)) return;
     if (P.canStow(it)) { P.stow(it); S.items.launch(h, from, (o) => P.back(o), { dur: 0.4, arc: 0.5, s0: 1.7, s1: 0.8, done: (q) => { S.items.kill(q); P.bagPop = 1; S.audio.play('pickup', { vol: 0.6 }); } }); }
     else { S.items.drop(it, from.x, from.y, from.z, Math.sin(b.yaw) * 2, 2, Math.cos(b.yaw) * 2, { h, hold: 0.8 }); S.floatP(L('背包满了，掉在地上', 'Bag full. It fell on the floor'), 'info', 0.8); }
     S.take.got(it);
@@ -116,6 +117,7 @@ export class Crack {
   smashNear(x, z, r, { how = 'smash' } = {}) { let n = 0; for (const c of this.S.level.cases) if (!c.done && Math.hypot(c.x - x, c.z - z) <= r && this._shatter(c, how)) n++; if (n) this.S.bus.emit('smash', { kind: 'case', n, how }); return n; }
   _grab(c, delay, how) {
     const S = this.S, P = S.player, it = S.take.make('jewel', { ...c.src, how }); c.done = true; P.faceYaw = undefined; const near = Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 4;
+    if (P.held?.receive?.(it, c.h, c.top)) return;
     if (near && P.stow(it)) S.items.launch(c.h, c.top, (o) => P.back(o), { dur: 0.42, arc: 0.8, s1: 0.8, delay, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
     else S.items.drop(it, c.top.x, c.top.y, c.top.z, 0, 2, 1.5, { h: c.h });
     S.audio.play('pickup'); S.fx.emit('star', c.top, 10, { speed: 2, up: 2.4, color: '#ff8fa0' }); S.ui.floatAt(_a.set(c.x, 2.3, c.z), S.camera, `${LOOT.jewel.name} ${money(S.take.worth(it))}`, 'gold', 1.05); S.take.got(it);

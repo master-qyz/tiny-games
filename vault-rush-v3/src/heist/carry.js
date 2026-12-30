@@ -48,7 +48,7 @@ export class Carry {
       if (sh.type === 'cash') I.add({
         x: sh.x, z: sh.z, y: 2.15, r: 1.45, near, auto: true, kind: sh.src.kind, sh, ic: 'bag', touch: L('扫钞', 'Scoop'),
         ready: (t) => {
-          if (!sh.n) { t.gone = true; return 0; } if (P().held) return busy(t, V.val('cash')); t.busy = false;
+          if (!sh.n) { t.gone = true; return 0; } if (P().held && !P().held.pack) return busy(t, V.val('cash')); t.busy = false;
           t.val = V.val('cash'); if (!P().room('cash')) { t.verb = L('背包满了', 'Bag full'); t.sub = L('送回车上', 'Take it to the van'); return 2; }
           t.verb = L('扫进背包', 'Scoop it up'); t.sub = L(`还剩 ${sh.n} 捆`, `${sh.n} left`); return 1;
         },
@@ -282,7 +282,7 @@ export class Carry {
   leftToss() { const S = this.S, I = S.input; return S.player.held?.kind === 'sack' && I.aimBy === 'mouse' && !!I.left; }
   /** 抛键：扛着钱袋按下就蓄力，没按的时候先把靶圈亮出来；别的东西点按 = 放下，按住先问插件能不能扔，没人要才放下（空手是倒空背包） */
   _throwKey(dt, btn) {
-    const S = this.S, P = S.player, h = P.held, M = S.mods; if (this.toss.on) return this.toss.update(dt, btn);
+    const S = this.S, P = S.player, h = P.held, M = S.mods; if (h?.throwKey) { this.asked = 0; return h.throwKey(dt, btn); } if (this.toss.on) return this.toss.update(dt, btn);
     if (h?.kind === 'sack') { this.asked = 0; if (h.lift) this.toss.cancel(); else if (btn.pressed) this.toss.begin((M.has('aim') && M.first('aim', h)) || this.sack); else this.toss.ready(dt, this.sack); return; } this.toss.cancel();
     if (h?.kind === 'push') return; // 推着大件时抛键空着，留给插件（跳上车头滑一段）
     if (btn.pressed) { this.keyT = 0; this.asked = 1; this.was = h; if (h && !M.has('aim')) { this.asked = 0; return this.release(); } }
@@ -293,7 +293,7 @@ export class Carry {
     if (this.asked === 2 && P.bag.length && this.keyT > DUMP) { this.asked = 0; this._dump(); }
   }
   /** 抛键按到一半作废：不扔、不放下、不倒背包 */
-  hush() { this.toss.cancel(); this.asked = 0; }
+  hush() { this.S.player.held?.hush?.(); this.toss.cancel(); this.asked = 0; }
   _dump() { const S = this.S, P = S.player; for (const b of P.emptyBag()) { const a = S.rng() * 6.28; this._drop(b, 'dump', P.pos.x, 0.8, P.pos.z, Math.cos(a) * 1.3 + Math.sin(P.yaw) * 1.5, 1.5, Math.sin(a) * 1.3 + Math.cos(P.yaw) * 1.5, { hold: 3 }); } S.audio.play('drop'); S.floatP(L('倒空背包', 'Bag emptied'), 'info', 0.9); }
   /** 小件靠近自动捡 */
   _pickup() {
@@ -310,7 +310,7 @@ export class Carry {
           S.items.remove(l, true); const tower = P.held ||= stack(); tower.live = true; tower.bars.push({ h: l.h, it: l.item, j: 0, pop: 1 }); S.take.got(l.item); S.audio.play('gold'); continue;
         }
       }
-      if (!SMALL.has(l.type)) continue; S.take.lock(l.item); if (!P.canStow(l.item)) continue;
+      if (!SMALL.has(l.type) || (P.held?.pack && !P.held.pack(l))) continue; S.take.lock(l.item); if (!P.canStow(l.item)) continue;
       // 特殊地点捡回散货，按物件号定翻转方向。多捡一次不能把后面的随机数都挤掉一位。
       const spinSign = l.spill && S.run.place.kind === 'special' ? (l.item.id & 1 ? 1 : -1) : null;
       S.items.remove(l, true); P.stow(l.item); S.take.got(l.item); S.items.launch(l.h, _a.set(l.x, l.y, l.z), (o) => P.back(o), { dur: 0.24, arc: 0.5, s1: 0.65, spinSign, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
@@ -320,7 +320,7 @@ export class Carry {
   /** 同一趟还没卸的货：换货按整批算账。skip：手上正要卸的那件；now：只算这一刻真卸得下来的（背包已经卸不动、钱袋刚上肩或正要扔，都不算） */
   _rest(skip, now = false) {
     const S = this.S, P = S.player, h = P.held, out = this._r; out.length = 0; if (!now || !this.zoneFull) for (const b of P.bag) if (b !== skip) out.push(b);
-    if (h?.kind === 'stack') { for (const b of h.bars) if (b.it !== skip) out.push(b.it); if (h.top && h.top.item !== skip) out.push(h.top.item); } else if (h?.kind === 'sack' && !(now && (h.lift || S.input.btn('throw').down))) for (const q of h.h) if (q.it !== skip) out.push(q.it); return out;
+    if (h?.rest) h.rest(out, skip); else if (h?.kind === 'stack') { for (const b of h.bars) if (b.it !== skip) out.push(b.it); if (h.top && h.top.item !== skip) out.push(h.top.item); } else if (h?.kind === 'sack' && !(now && (h.lift || S.input.btn('throw').down))) for (const q of h.h) if (q.it !== skip) out.push(q.it); return out;
   }
   /** 车尾自动卸货：连珠炮，越卸越快 */
   _dock(dt) {
@@ -340,6 +340,7 @@ export class Carry {
     const rate = () => 1 + Math.min(1.2, (this.unN || 0) * 0.03);
     const step = () => { this.unT = this.unRate; this.unRate = Math.max(0.026, this.unRate * 0.93); this.unN = (this.unN || 0) + 1; };
     const load = (it, o) => V.load(it, { box, rest: this._rest(it, true), ...o, dur: (o.dur ?? 0.38) + late }), refuse = () => { this._refused(); return null; };
+    if (h?.unload) { const r = h.unload(box, lag); if (r) return r; } // 自带货单的手持物，装不下的留下，背包照卸
     if (h?.kind === 'stack' && h.top) { // 塔顶捆着的先卸
       if (S.mods.first('untop', h, 'dock')) return null; const t = h.top; this._barPos(h, h.bars.length, _a); const r = load(t.item, { from: _a, h: t.h, arc: 0.6, dur: 0.4 }); if (!r) return refuse(); h.top = null; snd('unload'); this._gain(r, '+', 1); step(); this.unT = 0.18; return r;
     }
@@ -369,7 +370,7 @@ export class Carry {
   boardAll(opt = {}) {
     const S = this.S, P = S.player, h = P.held; let sum = 0; this.toss.cancel();
     const put = (it, o) => { const r = S.van.load(it, { dur: 0.36, arc: 0.5, spin: 0.5, rest: this._rest(it), ...opt, ...o }); if (r) sum += r.net; else if (o.h) S.items.kill(o.h); };
-    if (h?.release) h.release('board');
+    if (h?.board) h.board(put); else if (h?.release) h.release('board');
     else if (h?.kind === 'stack') { for (const q of h.air?.splice(0) || []) { S.items.unfly(q.h); h.pend--; h.bars.push({ h: q.h, it: q.it, j: 0, pop: 0 }); S.take.got(q.it); } /* 还在往怀里飞的那根也算抱着的 */ if (h.top && !S.mods.first('untop', h, 'dock')) { const t = h.top; h.top = null; P.hands(_a); put(t.item, { from: _a, h: t.h }); } while (h.bars.length) { this._barPos(h, h.bars.length - 1, _a); const b = h.bars.pop(); S.items.tint(b.h, null); put(b.it, { from: _a, h: b.h }); } }
     else if (h?.kind === 'sack') { P.ch.anchors.shoulder.getWorldPosition(_a); while (h.h.length) { const q = h.h.pop(); put(q.it, { from: _a, h: q.h }); } }
     else if (h?.item) put(h.item, { from: h.mesh.position, h: { type: h.item.type, mesh: h.mesh }, spin: 0 });

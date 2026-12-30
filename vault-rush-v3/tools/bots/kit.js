@@ -3,6 +3,7 @@
 //   二、剧本 scripts：一件道具一段，先把人摆到该站的地方，再照人那样按键，最后对数。由 tools/bot-kit.mjs 逐段开新的一单来跑。
 // 都在页面里跑：await import('/tools/bots/kit.js')
 import { register } from './core.js';
+import { trayScripts } from './tray.js';
 
 const V = () => globalThis.__vr, hyp = Math.hypot, r2 = (v) => Math.round(v * 100) / 100;
 
@@ -36,6 +37,7 @@ export class Hand {
 
 /** 一段：opt 开局，go(T, S) 返回 { ok:[[说明, 真假]…], …数 } */
 export const scripts = {
+  ...trayScripts,
   'mitts-toss': { opt: { place: 'savings', kit: 'mitts' }, go(T, S) {
     T.begin(); T.at(0, S.van.at.rear + 8, 0); T.bag('cash', 8); const h0 = S.run.hoops, lit = T.shoot(8.2), c = T.mine(), P = S.player; T.tower(6); T.shoot(5); const gold = S.run.cargo.filter((q) => q.type === 'gold' && q.m.hoop).length; S.carry.release(); T.sec(1); T.at(0, 0, 0); const it = T.prize(), q0 = it?.q, z = S.van.at.rear + 9; T.at(S.van.at.x, z, 0); const T0 = S.t; T.sec(0.3, { throw: true }); T.step(); const air = !P.held, x0 = P.pos.z; T.sec(1.4, { move: { x: 0, y: -1 }, run: true }, () => !!P.held);
     return { cash: c.length, hoops: S.run.hoops - h0, gold, air: r2(S.t - T0), ran: r2(P.pos.z - x0), q: it && r2(it.q), ok: [['金圈亮了', lit], ['一包 8 捆全进', c.length === 8 && c.every((k) => k.m.hoop && k.m.far)], ['整包只算一投、金条一次四根', S.run.hoops - h0 === 2 && gold === 4], ['镇店货离手', air], ['跑过去接住', P.held?.item === it && it.q === q0], ['有接住的声', !!T.sfx.catchpaw]] };
@@ -98,8 +100,13 @@ export const scripts = {
     T.begin(); const c = S.level.cases[0]; T.at(c.x + 1.3, c.z + 1.0, 0); T.tap('tool'); const g = T.guard(c.x + 2.2, c.z + 1.6); T.sec(2.3, { }); T.tower(6); T.sec(0.4, {}, () => T.sfx.explode); const down = S.player.busy?.lock; const st = g?.stun; T.sec(1.2); return { st, down, done: S.level.cases.filter((q) => q.done).length, bars: S.player.held?.bars?.length, ok: [['保安躺三秒', st > 2.5], ['展柜碎了', c.done], ['离太近自己也倒', !!down && (T.ev['tower:drop'] || []).length > 0], ['还能再动', !S.player.busy]] };
   } },
   flash: { opt: { place: 'savings', kit: '' }, go(T, S) { T.begin(); const p = S.player.pos, g = T.guard(p.x + 2, p.z); const n0 = S.haz.flashes; T.tap('tool'); T.sec(0.5); const st = g?.stun, n = S.haz.flashes; for (let i = 0; i < n; i++) { T.tap('tool'); T.sec(0.5); } const d = T.sfx.deny || 0, z = S.haz.flashes; T.tap('tool'); T.sec(0.5); return { st, n0, n, z, ok: [['震晕四秒', st > 3.4], ['扔一次少一颗', n === n0 - 1 && z === 0], ['扔光了按不动', S.haz.flashes === 0 && T.sfx.deny > d]] }; } }, // 带几颗看装备那一栏升到几级
-  'breath-tower': { opt: { place: 'savings', kit: 'tray,strap,skates', plan: { cells: 5 } }, go(T, S) {
-    T.begin(); const m = T.plug('sign/breath'), a = S.van.at, n = T.mine().length; if (!m) return { ok: [['招牌亮', false]] }; T.at(a.x, a.rear + 5, Math.PI); T.tower(20); T.sec(6, { move: { x: 0, y: 0.45 } }, () => !S.player.held); T.sec(0.4); const c = T.mine(n), all = c.filter((q) => q.m.breath).length; T.at(a.x, a.rear + 5, Math.PI); T.tower(10); S.bus.emit('tower:drop', { n: 1 }); T.sec(5, { move: { x: 0, y: 0.6 } }, () => !S.player.held); const bad = S.run.cargo.filter((q) => q.m.breath).length - all; return { all, bad, st: S.run.stats.stackMax, ok: [['20 根全算一口气', all === 20], ['塌过的不算', bad === 0], ['彩纸和欢呼', !!T.sfx.crowd], ['托盘抬高上限', S.run.stats.stackMax >= 17]] };
+  'breath-tower': { opt: { place: 'savings', kit: 'tray,skates', plan: { cells: 5 } }, go(T, S) {
+    T.begin(); const m = T.plug('sign/breath'), M = T.plug('kit/tray'), a = S.van.at; if (!m || !M) return { ok: [['招牌亮', false]] };
+    T.at(a.x, a.rear + 1); T.sec(.6); const begin = T.mine().length; // 开场脚边也可能有散货，先送走
+    const stack = (n) => { T.at(a.x, a.rear + 4, Math.PI); for (let i = 0; i < n; i++) { const { it, h } = T.make('gold', 'gold'); S.items.drop(it, a.x, 0, a.rear + 4, 0, 0, 0, { h, hold: 0, rest: true }); } T.sec(1); };
+    const dock = () => { T.sec(6, { move: { x: 0, y: .45 } }, () => !M.list.length); T.sec(.4); };
+    stack(20); const high = M.list.length; dock(); const all = T.mine(begin).filter((q) => q.m.breath).length; stack(10); S.bus.emit('tower:drop', { n: 1 }); dock();
+    const c = T.mine(begin + 20); return { all, high, second: c.length, st: S.run.stats.stackMax, ok: [['20 根全算一口气', all === 20], ['塌过的不算', c.length === 10 && !c.some((q) => q.m.breath)], ['彩纸和欢呼', !!T.sfx.crowd], ['茶盘真能超过徒手上限', high === 20 && high > S.run.stats.stackMax]] };
   } },
   'net-slots': { opt: { place: 'savings', kit: 'mitts,score,tramp', plan: { cells: 5 } }, go(T, S) { T.begin(); const m = T.plug('sign/net'); if (!m) return { ok: [['招牌亮', false]] }; const u = S.van.used; T.sack(1); const bare = S.van._cargo(S.player.held.h[0].it, {}, true).slots; T.shoot(5.2); const c = T.mine()[0]; return { slots: c?.slots, used: r2(S.van.used - u), ok: [['六成车位', !!c && c.m.hoop && Math.abs(c.slots / bare - 0.6) < 0.01]] }; } },
   'chaos-act': { opt: { place: 'savings', kit: 'hammer,horn,dyna', plan: { cells: 5 } }, go(T, S) { T.begin(); const m = T.plug('sign/chaos'); if (!m) return { ok: [['招牌亮', false]] }; const a0 = S.mult.get('act'); S.noise(6, 'x', S.player.pos, 'glass'); T.step(); const a1 = S.mult.get('act'); T.sec(4); S.noise(6, 'x', S.player.pos, 'glass'); T.sec(5); const a2 = S.mult.get('act'); T.sec(3.3); return { a0, a1, a2, a3: S.mult.get('act'), ok: [['快三成', Math.abs(a1 / a0 - 1.3) < 1e-6], ['再响重新数、不叠', a2 === a1], ['八秒后没了', S.mult.get('act') === a0]] }; } },

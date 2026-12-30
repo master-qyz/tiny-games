@@ -154,7 +154,7 @@ export class HeistScene {
 
   /** 从驾驶座开走会丢下什么：说清是手里的还是背包里的、值多少钱；什么都不丢返回 '' */
   _behind() {
-    const P = this.player, H = P.held, T = this.take, bag = P.bag.length > 0; if (!H && !bag) return ''; let v = 0; const add = (it) => { if (it && !LOOT[it.type].free) v += T.worth(it); };
+    const P = this.player, H = P.held?.empty ? null : P.held, T = this.take, bag = P.bag.length > 0; if (!H && !bag) return ''; let v = 0; const add = (it) => { if (it && !LOOT[it.type].free) v += T.worth(it); };
     P.bag.forEach(add); if (H?.bars) { for (const b of H.bars) add(b.it); add(H.top?.item); } else if (Array.isArray(H?.h)) for (const q of H.h) add(q.it); else add(H?.item);
     const m = v ? money(v) : ''; return !bag ? L(`手里的带不走 ${m}`, `You'd lose what you're holding ${m}`) : H ? L(`手里和背包里的带不走 ${m}`, `You'd lose your bag and what you're holding ${m}`) : L(`背包里的带不走 ${m}`, `You'd lose what's in your bag ${m}`);
   }

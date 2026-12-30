@@ -92,11 +92,14 @@ export function holeRim({ h = 1.3, t = 0.34 } = {}) {
 /** 洞口地上的碎砖 2.2×0.16×1.3 */
 export const rubble = () => part('rubble', (k) => { for (let i = 0; i < 16; i++) { const a = i * 2.399, r = 0.25 + ((i * 37) % 11) * 0.075, s = 0.5 + ((i * 13) % 7) * 0.11; k.add(box(0.2 * s, 0.1 * s, 0.13 * s, 0.012), ['#c98a5e', '#b5714a', '#d8b48c'][i % 3], 'matte', { x: Math.cos(a) * r * 1.2, y: 0.045 * s, z: Math.sin(a) * r * 0.7, ry: a * 1.7, rx: ((i % 3) - 1) * 0.3 }); } });
 
-/** 塔底的木托盘 0.66×0.66×0.1，原点在底面正中 */
-export const towerTray = () => part('tray', (k) => {
-  if (gpt(k, 'tray')) return;
-  for (let i = 0; i < 5; i++) k.add(box(0.12, 0.026, 0.66, 0.006), i % 2 ? WOOD : '#c08a52', 'wood', { x: -0.27 + i * 0.135, y: 0.08 }); for (const z of [-0.26, 0, 0.26]) k.add(box(0.64, 0.05, 0.08, 0.008), WOOD2, 'wood', { y: 0.035, z });
-  for (const x of [-0.31, 0.31]) for (const z of [-0.31, 0.31]) { k.add(box(0.045, 0.14, 0.045, 0.01), RED, 'paint', { x, y: 0.12, z }); k.add(sphere(0.03, 8, 6), GOLD, 'brass', { x, y: 0.2, z }); }
+/** 朱漆茶盘，薄金口、深红外壁。原点在盘心接货处，轮子和轴也在同一张网格里 */
+export const towerTray = (wheels = false) => part('tea' + +wheels, (k) => {
+  k.add(lathe([[0, -.11], [.44, -.11], [.53, -.085], [.59, -.02], [.6, .048], [.55, .05], [.51, .006], [0, .006]], 32, 0), '#bc1623', 'paint');
+  k.add(torus(.578, .029, 6, 32), GOLD, 'gold', { y: .048, rx: PI / 2 }); k.add(ring(.51, .465, .012, 28, 0), '#ffa832', 'brass', { y: -.094 });
+  k.add(cyl(.49, .49, .012, 32, 0), '#e62c25', 'paint', { y: .01 }); k.add(ring(.36, .345, .006, 24, 0), GOLD, 'gold', { y: .019 });
+  if (wheels) for (const z of [-.25, .25]) { k.add(cyl(.035, .035, .76, 8), STEEL, 'metal', { y: -.116, z, rz: PI / 2 }); for (const x of [-.34, .34]) {
+    k.add(cyl(.11, .11, .09, 12, 0), DARK, 'rubber', { x, y: -.126, z, rz: PI / 2 }); k.add(cyl(.06, .06, .105, 10, 0), GOLD, 'gold', { x, y: -.126, z, rz: PI / 2 });
+  } }
 });
 /** 捆货绳：包住 1×1×1 单位盒的两道交叉绳，中心在原点；用的人按货的宽高深缩放。userData 无 */
 export const bungeeCords = () => part('bungee', (k) => {
