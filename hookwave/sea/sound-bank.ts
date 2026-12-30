@@ -83,6 +83,15 @@ const SHOT = {
   rusty() { const o = buf(0.3, R); let t = 0.004; while (t < 0.2) { const u = t / 0.2, hi = u > 0.38; modes(o, R, t, hi ? [[1500 + 700 * u, 1, 0.016], [2950 + 900 * u, 0.7, 0.01], [4700, 0.3, 0.006]] : [[840, 1, 0.02], [1480, 0.8, 0.014], [2300, 0.35, 0.01]], hi ? 0.9 : 0.65); t += 1 / (hi ? 230 + 160 * u : 120); } return one(o, -16, 0.08, 400); },
   /** 泄了气：嘘——呜 */
   sigh() { const o = buf(0.75, R); burst(o, R, { dur: 0.7, f0: 2600, f1: 520, q: 1.2, amp: 1, a: 0.1, k: 2.8, seed: 71, curve: 0.7 }); glide(o, 0.03, 0.66, (u) => 540 * Math.pow(0.4, u) * (1 + 0.05 * Math.sin(TAU * 15 * u)), (u) => 0.5 * Math.min(1, u * 9) * (1 - 0.7 * u), 0.45); return one(o, -16); },
+  /** 又磨掉它一截：咚，结结实实一下，像槌子敲在厚木头上。A3，不带闷低音 */
+  dun() { const o = buf(0.42, R); modes(o, R, 0, [[220, 0.9, 0.21], [441, 1, 0.15], [663, 0.5, 0.08], [874, 0.5, 0.055], [1530, 0.28, 0.02]]); burst(o, R, { dur: 0.014, f0: 2400, f1: 1100, q: 0.6, kind: 'lp', amp: 1.1, a: 0.02, k: 5, seed: 111 }); return one(o, -12.5, 0.08, 165); },
+  /** 船背着它使劲：船帮闷闷地哼一声，呣—— */
+  groan() { const o = buf(0.95, R), v = new Svf(R), w = new Svf(R), r = new Rand(112), n = Math.floor(0.9 * R); let p = 0; for (let i = 0; i < n; i++) { const u = i / n, hz = 172 - 34 * smooth(0, 1, u) + 5 * Math.sin(TAU * 7 * u); if ((i & 31) === 0) { v.set(390 + 150 * Math.sin(Math.PI * u), 3.2); w.set(880, 2.2); } p = (p + hz / R) % 1; const x = (2 * p - 1) * (0.75 + 0.25 * r.uni()) + 0.16 * r.bi(); v.p(x); w.p(x); o[i] = (v.bp + 0.3 * w.bp) * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.02)), 0.8); } return one(o, -16, 0.15, 170); },
+  // ── 深浅 ──
+  /** 它往下潜：咕噜，咕噜噜，一串比一串低 */
+  glug() { const o = buf(1.1, R), r = new Rand(113); [[0, 520], [0.11, 455], [0.27, 420], [0.36, 372], [0.45, 335], [0.63, 300], [0.72, 268]].forEach(([t, f], i) => glide(o, t! + 0.012 * r.bi(), 0.085, (u) => f! * (0.72 + 0.75 * u * u), (u) => (1 - 0.07 * i) * Math.exp(-2.2 * u), 0.3)); burst(o, R, { dur: 0.95, f0: 900, f1: 380, q: 0.8, amp: 0.34, a: 0.12, k: 2.6, seed: 114 }); bubbles(o, R, { t: 0.05, dur: 0.95, n: 22, f: [320, 1000], amp: 0.34, seed: 115, early: 1, rise: 0.6 }); return one(o, -15, 0.12, 200); },
+  /** 从深处拽出水面：哗—— */
+  wash() { const o = buf(1.05, R); burst(o, R, { dur: 1, f0: 620, f1: 2700, q: 0.55, amp: 1.4, a: 0.17, k: 3.2, seed: 116, curve: 0.6 }); burst(o, R, { t: 0.1, dur: 0.85, f0: 2600, f1: 4200, q: 0.6, amp: 0.5, a: 0.2, k: 3.2, seed: 117 }); bubbles(o, R, { t: 0.22, dur: 0.75, n: 46, f: [900, 3900], amp: 0.45, seed: 118, early: 0.9 }); return one(o, -13.5, 0.15, 240); },
   // ── 甩竿 ──
   /** 竿往后一沉：咔，竿身跟着吱地弯过去 */
   cock() { const o = buf(0.3, R); modes(o, R, 0, [[610, 1, 0.034], [1180, 0.8, 0.022], [2350, 0.5, 0.012], [4100, 0.3, 0.006]]); burst(o, R, { dur: 0.006, f0: 4200, amp: 0.8, kind: 'hp', k: 3, seed: 81 }); modes(o, R, 0.034, [[930, 0.55, 0.022], [1900, 0.4, 0.012], [3600, 0.2, 0.006]]); let t = 0.06; while (t < 0.24) { const u = (t - 0.06) / 0.18; modes(o, R, t, [[430 + 260 * u, 0.3, 0.018], [980 + 420 * u, 0.24, 0.011]], Math.sin(Math.PI * Math.min(1, u * 1.1 + 0.08)) * 0.7); t += 1 / (88 + 60 * u); } return one(o, -15, 0.05, 260); },
@@ -106,6 +115,8 @@ const SHOT = {
   crack() { const o = buf(0.3, R); burst(o, R, { dur: 0.022, f0: 5600, f1: 2400, q: 0.6, amp: 2.2, a: 0.01, k: 5, seed: 95 }); glide(o, 0.002, 0.16, (u) => 1500 * Math.pow(0.36, Math.pow(u, 0.5)), (u) => 0.8 * Math.exp(-4.2 * u), 0.7); bubbles(o, R, { t: 0.03, dur: 0.22, n: 16, f: [1500, 4600], amp: 0.5, seed: 96 }); return one(o, -12.5, 0.05, 360); },
   /** 破水：嘭！底下一大口闷气顶开水面，水柱跟着往上蹿 */
   gout() { const o = buf(0.8, R); burst(o, R, { dur: 0.09, f0: 2600, f1: 900, q: 0.6, kind: 'lp', amp: 2, a: 0.04, k: 4, seed: 97 }); glide(o, 0, 0.17, (u) => 236 + 210 * u, (u) => 1.3 * Math.exp(-2.6 * u), 0.6); burst(o, R, { t: 0.02, dur: 0.72, f0: 1000, f1: 3800, q: 0.6, amp: 1.25, a: 0.1, k: 3.4, seed: 98, curve: 0.7 }); bubbles(o, R, { t: 0.14, dur: 0.6, n: 40, f: [900, 4000], amp: 0.5, seed: 99, early: 0.9 }); return one(o, -11, 0.14, 210); },
+  /** 挣脱：绷得死紧的线一下弹开，嘣——噔噔，抖着松下来 */
+  sproing() { const o = buf(0.62, R); burst(o, R, { dur: 0.016, f0: 5200, f1: 2600, q: 0.6, amp: 1.7, a: 0.01, k: 5, seed: 119 }); glide(o, 0, 0.56, (u) => 980 * Math.pow(0.3, Math.pow(u, 0.42)) * (1 + 0.07 * Math.sin(TAU * 15 * u) * (1 - u)), (u) => (0.55 + 0.45 * Math.cos(TAU * 8 * u)) * Math.exp(-3.4 * u), 0.75); return one(o, -13, 0.07, 240); },
   // ── 揭晓 ──
   /** 亮开之前：往里吸的一口亮气，半秒里越收越紧，到头一下断掉 */
   draw() { const o = buf(0.5, R), r = new Rand(101); burst(o, R, { dur: 0.5, f0: 900, f1: 5200, q: 1, amp: 0.7, a: 0.95, k: 30, seed: 100, curve: 1.4 }); for (let i = 0; i < 26; i++) { const u = Math.pow((i + r.uni()) / 26, 0.62); modes(o, R, u * 0.47, [[3100 + 3400 * r.uni(), 1, 0.045], [6200 + 3000 * r.uni(), 0.4, 0.03]], 0.08 + 0.34 * u * u); } for (let i = 0; i < o.length; i++) o[i]! *= Math.pow(i / o.length, 1.3); return one(o, -16, 0.1, 420); },

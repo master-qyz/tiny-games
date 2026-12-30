@@ -19,12 +19,12 @@ const tatter = (v: Veil) => patch(v, [
 ]);
 /** 水花往外推的那一圈：咬成几段弧，不许是整圈（整圈只留给落点圈） */
 export const ragged = (p: Pops) => patch(p, [['* (1.0 - smoothstep(0.93, 1.0, r)); m = 1.0; occ = 1.0; }', '* (1.0 - smoothstep(0.93, 1.0, r)) * smoothstep(0.4, 0.56, texture(uAtlas, vec3(vec2(cos(th), sin(th)) * 0.17 + fract(vM.z) * 7.3, 5.0)).b + 0.12 * f); m = 1.0; occ = 1.0; }']]);
-const E = new THREE.Euler(0, 0, 0, 'YXZ');
+const E = new THREE.Euler(0, 0, 0, 'YXZ'), PALE: [number, number, number] = [0.86, 0.97, 1];
 export class HullWater {
-  /** 被拽着跑的劲头 0..1 */ tow = 0; private r: Row = row(); private q = new THREE.Quaternion(); private at = new THREE.Vector3(); private slap = 0; private wall = [0, 0]; private run = 0; private bead = [0, 0]; private leak = 0; private wet = 0;
+  /** 被拽着跑的劲头 0..1 */ tow = 0; /** 背着鱼硬开几成：螺旋桨在船尾翻出一大片白水；站着收、船扎在水里几成 */ churn = 0; dig = 0; private boilT = 0; private boilN = 0; private digT = 0; private r: Row = row(); private q = new THREE.Quaternion(); private at = new THREE.Vector3(); private slap = 0; private wall = [0, 0]; private run = 0; private bead = [0, 0]; private leak = 0; private wet = 0;
   constructor(private st: Stage, private fx: Fx, private veil: Veil, private vee: Vee) { tatter(veil); tatter(fx.veil); }
   /** 从头来过，船一下子回到起点：水帘与 V 形浪在老地方收尾，不许拉出一条长带子 */
-  reset() { const p = this.st.pose; this.vee.step(false, p.x, p.z, 0, -1, 0, 0.58); for (const k of ['p', 's', 'p2', 's2']) this.veil.cut(k); this.tow = this.slap = this.wall[0] = this.wall[1] = 0; }
+  reset() { const p = this.st.pose; this.vee.step(false, p.x, p.z, 0, -1, 0, 0.58); for (const k of ['p', 's', 'p2', 's2']) this.veil.cut(k); this.fx.veil.cut('桨'); this.churn = this.dig = this.tow = this.slap = this.wall[0] = this.wall[1] = 0; }
   frame(s: RideState, f: FrameInfo, hang: number, spin: number) {
     const st = this.st, b = s.boat, p = st.pose, dt = f.dt, r = this.r, wet = b.hop < 0.3, eye = f.camera.position, el = Math.hypot(eye.x - p.x, eye.z - p.z) || 1; if ((st.ride.slam ?? 0) > 0.3) st.ride.slam = 0.3; /* 再大就往镜头上溅水珠，镜头离得老远，溅不到 */ if (wet) st.wakes(dt); this.slap *= Math.exp(-6 * dt);
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), go = smooth(4, 12.5, b.speed), tow = this.tow; this.q.setFromEuler(E.set(p.pitch, p.yaw, p.roll)); let most = 0;
@@ -39,6 +39,15 @@ export class HullWater {
     this.veil.update(); this.vee.step(wet && b.speed > 2.5, p.x + fx * 1.2, p.z + fz * 1.2, b.vx / (b.speed || 1), b.vz / (b.speed || 1), 0.45 + 0.6 * go + 0.35 * most + 0.3 * tow, 0.58);
     // 横着滑、被拽着跑的地方犁出一条宽白沫，航迹因此是弯的、看得出刚才怎么拐的
     const cut = Math.max(most, tow * 0.8); if (wet && (this.run += b.speed * dt) > 0.6) { this.run = 0; const vx = b.vx / (b.speed || 1), vz = b.vz / (b.speed || 1), x = p.x + vx * 0.5 * most - fx * 1.7, z = p.z + vz * 0.5 * most - fz * 1.7; st.ocean.foam(x, z, 0.85 + 0.95 * cut, Math.min(1, 0.72 * go + 0.4 * cut)); if (cut > 0.3) st.ocean.disturb(x, z, 0.9, 0.45 * cut * go); }
+    // 背着鱼硬开：桨咬着水往后翻，船尾一大片白水滚出去；船几乎不走，白水就越堆越厚
+    const c = wet ? this.churn : 0; if (c > 0.06) {
+      const j = Math.sin(f.t * 19) * 0.12, ox = p.x - fx * 2.25, oz = p.z - fz * 2.25; r.ox = ox; r.oz = oz; r.oy = st.seaAt(ox, oz) - 0.12; r.sx = -fz * 0.8; r.sz = fx * 0.8; r.sy = 0; r.vx = b.vx * 0.4 - fx * (3.4 + 3.2 * c) - fz * j * 3; r.vz = b.vz * 0.4 - fz * (3.4 + 3.2 * c) + fx * j * 3; r.vy = 1.6 + c; r.wx = -fx * 1.7; r.wz = -fz * 1.7; r.wy = 1.7 + 2.5 * c; r.k = clamp(0.35 + 0.65 * c); this.fx.veil.add('桨', r, 0.72, { white: 0.95, g: 10, step: 0.03 });
+      if (dt > 0 && (this.boilT += dt * 34 * c) > 1) { // 白水从船尾板底下翻出来，往后越铺越宽；上头滚着大团水珠
+        this.boilT %= 1; const n = ++this.boilN, d = 0.2 + 4.4 * ((n * 0.618) % 1), e = (((n * 0.755) % 1) * 2 - 1) * (0.45 + 0.3 * d), x = ox - fx * d - fz * e, z = oz - fz * d + fx * e; st.ocean.foam(x, z, 0.9 + 0.16 * d, (0.95 - 0.1 * d) * c); if (n % 3 === 0) st.ocean.disturb(ox - fx * 0.5, oz - fz * 0.5, 0.8, 0.45 * c);
+        this.fx.spray.toss(ox - fx * 0.3, oz - fz * 0.3, 5, { R: 0.55, out: 4.6, up: 2.4 + 2.2 * c, r: 0.2, vx: -fx * 2.6, vz: -fz * 2.6, dir: Math.atan2(-fz, -fx), arc: 1.9, long: 0.03 }); if (n % 2) this.fx.pops.add({ x: ox - fx * 0.5 - fz * e * 0.5, y: r.oy + 0.3, z: oz - fz * 0.5 + fx * e * 0.5, vx: -fx * 3.4, vz: -fz * 3.4, vy: 0.9, g: 3, kind: P.soft, r0: 0.3, r1: 0.85, life: 0.42, a: WHITE, b: PALE, al: 0.5, up: 0.3 }); }
+    } else this.fx.veil.cut('桨');
+    // 站着收：船扎在那儿顶着，船帮周围一圈细碎的白沫
+    if (wet && this.dig > 0.12 && dt > 0 && (this.digT += dt * 7 * this.dig) > 1) { this.digT = 0; const a = (Math.random() - 0.5) * 3.6, e = hang >= 0 ? 1 : -1, s1 = Math.random() < 0.7 ? e : -e; st.ocean.foam(p.x + fx * a - fz * 0.95 * s1, p.z + fz * a + fx * 0.95 * s1, 0.5 + 0.3 * Math.random(), 0.55 * this.dig); }
     // 飞在天上：船底往下滴水
     if (!wet) { this.wet = Math.max(0, this.wet - dt); if (this.wet > 0 && (this.leak += dt * 34) > 1) { const n = Math.floor(this.leak); this.leak -= n; this.fx.spray.drip(p.x, p.y + 0.1, p.z, 2.6, b.vx, 0, b.vz, n); } } else this.wet = 0.55;
   }

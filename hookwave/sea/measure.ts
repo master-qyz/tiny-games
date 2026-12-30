@@ -8,7 +8,7 @@ export const OPEN: World = { depth: () => 20 }, F = 1 / 60;
 /** 测试直接摆局面要碰的口子 */
 export interface Guts { s: SeaState; ev: SeaEvent[]; tick(dt: number, i: SeaInput): number; bite(f: FishState, steal: boolean, grade?: 0 | 1 | 2): void; wave(x: number, z: number): number; lastT: number; mind: Map<number, Mind>; draw(): Coat; stream(dt: number): void; swellT: number }
 /** 规则心里记着的那些里，测试要看、要摆的几样 */
-export interface Mind { course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; zone: number; gold: number; fought: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number }
+export interface Mind { course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; gold: number; close: number; deep: number; slips: number; doomed: boolean; loosed: boolean; beat: number; spent: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number }
 export const NONE: SeaInput = { x: 0, y: 0, reel: false }, fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a);
 export const sea = (seed: number, u?: number, v?: number) => { const g = new Sea(OPEN, seed) as unknown as Guts; if (u !== undefined) { const p = at(u, v!), b = g.s.boat; b.x = p.x; b.z = p.z; } return g; };
 /** 别的鱼都清走，只留一条，刚咬上钩 */
@@ -47,9 +47,18 @@ export const spin = (T: number, on = 1) => (s: SeaState): SeaInput => ({ x: Math
 export function tempered(temper: Temper, seed: number, u = 0, v = -20): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v); g.s.hooked!.temper = temper; g.s.tally.mahi = g.s.tally.mako = 1; return g; }
 export const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1]! : NaN; };
 /** 摆好：鱼在正前方往外逃（surge 为假就是在喘），线已绷直，船跟着走。自己不拐弯，好量人的手有多大用处 */
-export function pose(seed: number, temper: Temper = 'plain', d = 11, surge = true): { g: Guts; a: number } {
-  const g = tempered(temper, seed), s = g.s, f = s.hooked!, b = s.boat, m = g.mind.get(f.id)!, a = seed * 1.7, v = surge ? 13 : 2;
+export function pose(seed: number, temper: Temper = 'plain', d = 11, surge = true, u = 0, v0 = -20): { g: Guts; a: number } {
+  const g = tempered(temper, seed, u, v0), s = g.s, f = s.hooked!, b = s.boat, m = g.mind.get(f.id)!, a = seed * 1.7, v = surge ? 13 : 2;
   f.x = b.x + fx(a) * d; f.z = b.z + fz(a) * d; f.yaw = m.course = a; f.vx = fx(a) * v; f.vz = fz(a) * v; b.yaw = a; b.vx = f.vx * 0.6; b.vz = f.vz * 0.6; m.wantT = 3; m.puff = 3; m.passed = 9; f.deed = f.kind === 'mako' ? 'flee' : 'dart'; f.t = 0; f.dur = surge ? 99 : 5; f.surge = surge; s.rope.len = d - 0.8; s.rope.span = d; g.lastT = 8; return { g, a };
+}
+/** 它喘着的这一口气里怎么开船。站着收、踩满油门追着收、只追不收、踩满油门往反方向开着收、一样可是快红了就停一停、什么都不按 */
+export type Way = 'stand' | 'chase' | 'only' | 'pull' | 'ease' | 'none';
+/** 近 = 每秒拉近几米（负数是反倒远了）；out 它往外游得最慢的一刻，每秒几米；heat 平均绷几成；wear 磨掉几成；y0 → y1 从多深到多深；five 头一回近到五米内是第几秒 */
+export interface Breath { d0: number; d1: number; near: number; out: number; heat: number; worst: number; red: number; wear: number; y0: number; y1: number; five: number; secs: number }
+export function breath(temper: Temper, seed: number, way: Way, tired: number, o: { secs?: number; d?: number; deep?: number } = {}): Breath {
+  const secs = o.secs ?? 3.5, { g } = pose(seed, temper, o.d ?? 14, false, 0, -62), s = g.s, b = s.boat, f = s.hooked!, m = g.mind.get(f.id)!, r: Breath = { d0: 0, d1: 0, near: 0, out: 99, heat: 0, worst: 0, red: 0, wear: 0, y0: 0, y1: 0, five: 99, secs: 0 }, dist = () => Math.hypot(f.x - b.x, f.z - b.z); b.vx = b.vz = 0; f.tired = tired; m.beat = 9; m.deep = o.deep ?? 1.5; f.y = -m.deep; f.dur = secs + 1; r.d0 = dist(); r.y0 = -f.y; let n = 0;
+  for (; n < secs / F && s.hooked === f && f.mood === 'hooked' && !f.surge; n++) { const k = way === 'stand' || way === 'none' ? 0 : way === 'pull' ? -1 : way === 'ease' ? (s.tug.heat > 0.72 ? 0 : -1) : 1; g.tick(F, { ...(k ? push(s, k, 0, false) : NONE), reel: way !== 'only' && way !== 'none' && !(way === 'ease' && (s.tug.heat > 0.82 || s.tug.strain > 0.12)) }); const d = dist(); if (n * F > 0.4) r.out = Math.min(r.out, (f.vx * (f.x - b.x) + f.vz * (f.z - b.z)) / d); r.heat += s.tug.heat; r.worst = Math.max(r.worst, s.tug.heat); if (s.tug.red) r.red += F; if (r.five > 90 && d < 5) r.five = n * F; }
+  r.secs = n * F; r.d1 = dist(); r.near = (r.d0 - r.d1) / r.secs; r.heat /= n; r.wear = f.tired - tired; r.y1 = -f.y; return r;
 }
 /** 相对鱼的方向推摇杆：ahead 朝着它、side 横着 */
 export const push = (s: SeaState, ahead: number, side: number, reel: boolean): SeaInput => { const f = s.hooked!, b = s.boat, dx = f.x - b.x, dz = f.z - b.z; return { ...SeaBot.go(s, b.x + dx * ahead - dz * side, b.z + dz * ahead + dx * side), reel }; };

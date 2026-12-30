@@ -8,10 +8,10 @@ import { LAYER } from '../src/render/shared';
 import { clock, type C3 } from '../ride/splash';
 import { COAT_HUE, TINT } from './fishes-coat';
 
-/** shadow 天上那条鱼的影子（a 离水几成高）；ring 落点圈（a 从边上往中间填满几成，b 半径，c 锁定几成）；shoal 鱼群（a 慌，b 抱团）；
+/** shadow 天上那条鱼的影子（a 离水几成高，b 再浓几成：挑起来的那条要看得见）；ring 落点圈（a 从边上往中间填满几成，b 半径，c 锁定几成）；shoal 鱼群（a 慌，b 抱团）；
  * shade 水下一条鱼的影子（a 有多深、边有多虚，b 摆尾的相位，再加 10 × SHAPE，c 身子往哪边弯，tint 摆多大）；gleam 揭晓时映在海面上的光（a 星光几成，b 种子）；ripple 一圈圈朴素的白水纹（c 相位）；
- * whirl 沉下去时水面拧成的漩（a 已过几成）；trail 尾迹；boil 开了锅的水（a 多凶，b 底下那团黑影多大）；fin 立着的背鳍（sx 半长，sy 多高）；spout 冲天的水柱（a 过了几成，sx 半宽，sy 多高） */
-export const M = { shadow: 0, ring: 1, shoal: 2, shade: 3, gleam: 4, ripple: 5, whirl: 6, trail: 9, boil: 10, fin: 11, spout: 12 } as const;
+ * whirl 沉下去时水面拧成的漩（a 已过几成）；dim 鱼在深处时正上方那一小片微微发暗的水（a 多深，b 种子）；trail 尾迹；boil 开了锅的水（a 多凶，b 底下那团黑影多大）；fin 立着的背鳍（sx 半长，sy 多高）；spout 冲天的水柱（a 过了几成，sx 半宽，sy 多高） */
+export const M = { shadow: 0, ring: 1, shoal: 2, shade: 3, gleam: 4, ripple: 5, whirl: 6, dim: 7, trail: 9, boil: 10, fin: 11, spout: 12 } as const;
 /** 搏斗里身后的浪、爆点用的颜色：0 白，其余见 fishes-coat 的 tintOf。金、黄、橙的换成它身上别的冷色或近白：金色只留给「能提了」，红只留给快断的线 */
 const COOL: Partial<Record<string, C3>> = { plain0: [1, 0.86, 0.8], plain2: [1, 0.72, 0.66], feint0: [0.9, 0.95, 1], feint3: [0.78, 0.66, 1], high0: [0.36, 0.62, 1], skip1: [0.2, 0.8, 0.92] };
 export const HUE: C3[] = [[1, 1, 1], ...TINT.flatMap((t) => COAT_HUE[t].map((c, i) => COOL[t + i] ?? c))], TRAIL = HUE.map((c) => new THREE.Vector3(...c));
@@ -35,7 +35,7 @@ void main() {
   float k = vA.y, al = vA.z, a = 0.0; vec3 c = vec3(1.0); vec2 q = vQ; float occ = 1.0;
   if (k < 0.5) { // 鱼影：身子、尾叉、两片胸鳍；离水越高边越虚、越淡
     float s = 0.05 + 0.2 * vB.x, y = q.y, t = clamp((y + 0.72) / 1.62, 0.0, 1.0), w = 0.27 * pow(max(sin(3.1416 * pow(t, 0.78)), 0.0), 0.75) + 0.03, body = 1.0 - smoothstep(w - s * 0.5, w + s, abs(q.x)); body *= smoothstep(-0.8, -0.7, y) * (1.0 - smoothstep(0.88, 0.96, y));
-    float e = abs(q.x), tail = 1.0 - smoothstep(-s * 0.4, s, max(max(-0.95 - y + e * 0.1, y + 0.62 + e * 0.5), e - 0.42)), fin = 1.0 - smoothstep(-s * 0.3, s * 0.8, max(max(y - 0.36 + e * 0.75, 0.12 - y - e * 0.5), e - 0.6)); a = max(body, max(tail * 0.95, fin * 0.8)) * mix(0.32, 0.2, vB.x); c = vec3(0.0, 0.035, 0.12); } // 影子要淡：醒目的只有落点圈
+    float e = abs(q.x), tail = 1.0 - smoothstep(-s * 0.4, s, max(max(-0.95 - y + e * 0.1, y + 0.62 + e * 0.5), e - 0.42)), fin = 1.0 - smoothstep(-s * 0.3, s * 0.8, max(max(y - 0.36 + e * 0.75, 0.12 - y - e * 0.5), e - 0.6)); a = max(body, max(tail * 0.95, fin * 0.8)) * mix(0.32, 0.2, vB.x) * (1.0 + vB.y); c = vec3(0.0, 0.035, 0.12); } // 影子要淡：醒目的只有落点圈
   else if (k < 1.5) { // 落点：一个实边的白圈，画多大接多大；白从边上往中间填，填满就是落水。锁定了变金
     float R = length(q) * vB.w, r = vB.y, px = fwidth(R) * 1.1, w = 0.13 + 0.03 * vB.z, in_ = 1.0 - smoothstep(r - px, r + px, R), f = in_ * smoothstep(r * (1.0 - vB.x) - 0.12 - px, r * (1.0 - vB.x) + 0.12 + px, R), ln = 1.0 - smoothstep(w - px, w + px, abs(R - r + w));
     c = mix(vec3(1.0), vec3(1.0, 0.72, 0.08), vB.z) * (1.15 + 0.2 * vB.z); a = max(max(ln, f * (0.46 + 0.12 * vB.z)), in_ * 0.07); }
@@ -58,6 +58,7 @@ void main() {
   else if (k < 6.5) { // 漩：三股白沫往里拧，中间一个黑窝
     float R = length(q), th = atan(q.y, q.x), n = texture(uAtlas, vec3(vW.xz * 0.3, 5.0)).r, sw = 0.5 + 0.5 * sin(3.0 * th + 7.0 * log(R + 0.08) + uT * 11.0), arm = smoothstep(0.45, 0.85, sw * (0.6 + 0.8 * n)) * smoothstep(0.1, 0.3, R) * (1.0 - smoothstep(0.72, 1.0, R)), hole = 1.0 - smoothstep(0.1, 0.62, R);
     c = mix(vec3(0.0, 0.05, 0.13), mix(vec3(1.0), vT, 0.3), arm); a = max(arm * 0.95, hole * 0.75) * smoothstep(0.0, 0.12, vB.x) * (1.0 - smoothstep(0.6, 1.0, vB.x)); }
+  else if (k < 7.5) { float n = texture(uAtlas, vec3(vW.xz * 0.11 + uT * 0.02 + vB.y, 5.0)).b, m = max(1.0 - length(q) * (0.9 + 0.35 * n) - 0.12 * n, 0.0); a = m * m * (3.0 - 2.0 * m); c = vec3(0.0, 0.05, 0.11); } // 只是水色一深，没有边
   else if (k < 9.5) { float n = texture(uAtlas, vec3(vW.xz * 0.24, 5.0)).r, e = 1.0 - q.x * q.x, m = e * e * (1.0 - abs(q.y)) * 0.75; c = mix(vT * 1.3, vec3(1.0), smoothstep(0.5, 0.95, n * e) * 0.5); a = m * (0.55 + 0.6 * n); } // 尾迹：一截一截带颜色的光，连成它游过的那条弧
   else if (k < 10.5) { // 开锅：一个个泡鼓起来又破掉，碎白翻来翻去；b > 0 时底下有个大家伙要顶上来，中间的水先黑下去，越黑越大
     float R = length(q), m = 1.0 - smoothstep(0.35, 1.0, R + 0.25 * (texture(uAtlas, vec3(vW.xz * 0.05, 5.0)).b - 0.5)), b = 0.0; vec4 f = texture(uAtlas, vec3(vW.xz * 0.13 + vec2(uT * 0.05, uT * 0.03), 5.0)), g = texture(uAtlas, vec3(vW.xz * 0.21 - vec2(uT * 0.07, -uT * 0.04), 5.0));

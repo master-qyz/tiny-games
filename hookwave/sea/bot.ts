@@ -16,7 +16,7 @@ export class SeaBot {
   /** 反应慢多少秒 */ react = 0.22; /** 斗牛：还差几秒撞上时急转 */ late = 1.3; private q: { t: number; i: SeaInput }[] = []; private side = 1; private run = 0; private out: SeaInput = off();
   /** 瞄着哪条影子；几时起手里空着、饵几时下的水、金光几时亮的、几时起想把这一竿收了 */ private mark = 0; private idle = -1; private wet = 0; private glow = -1; private quit = -1;
   /** want 只挑这种脾气；rest 为假：它喘的时候偏不收；lift 为假：金光亮了也不提；hook 为假：漂沉下去也不按；ring 为假：不去落点圈 */
-  constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; lift?: boolean; hook?: boolean; ring?: boolean } = {}) { if (o.react !== undefined) this.react = o.react; }
+  constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; /** 它喘的时候：away 背着它使劲、线快红了就停一停（默认），stand 站着收，chase 追着收 */ work?: 'away' | 'stand' | 'chase'; /** 够得着就提，不管它累没累 */ eager?: boolean; lift?: boolean; hook?: boolean; ring?: boolean } = {}) { if (o.react !== undefined) this.react = o.react; }
   play(s: SeaState): SeaInput {
     const i = this.think(s); this.q.push({ t: s.t, i }); while (this.q.length > 1 && this.q[1]!.t <= s.t - this.react) this.q.shift(); this.out = this.q[0]!.t <= s.t - this.react ? this.q[0]!.i : this.out; return this.out;
   }
@@ -27,7 +27,8 @@ export class SeaBot {
   static go(s: SeaState, x: number, z: number, k = 1) { return dir(x - s.boat.x, z - s.boat.z, k); }
   /** 遛钩上的那条。金光一亮就松开再按：提 */
   fight(s: SeaState, f: FishState): SeaInput {
-    const i = f.kind === 'mako' ? this.shark(s, f) : this.mahi(s, f); if (this.o.rest === false && f.mood === 'hooked' && !f.surge) i.reel = false; if (!s.tug.gold) { this.glow = -1; return i; }
+    const i = f.kind === 'mako' ? this.shark(s, f) : this.mahi(s, f); const calm = f.mood === 'hooked' && !f.surge, F = this.o.fight; if (this.o.rest === false && calm) i.reel = false; else if (calm && F !== 'idle' && F !== 'pull' && F !== 'follow') { const b = s.boat, dx = f.x - b.x, dz = f.z - b.z, W = F === 'still' ? 'stand' : (this.o.work ?? 'away'), ease = s.tug.heat > 0.74; i.reel = SeaBot.hand(s); if (W === 'stand') i.x = i.y = 0; else if (W === 'chase' || f.tired > 0.8) Object.assign(i, dir(dx, dz)); else Object.assign(i, this.clear(s, dir(-dx, -dz, ease ? 0 : 0.8))); }
+    if (!s.tug.gold) { this.glow = -1; const was = this.out.reel; if (s.tug.grab) { if (this.o.eager) { const w = s.t % 0.7; i.reel = w > 0.2; } else if (i.reel && !was) i.reel = false; } return i; } /* 够近了还没累垮：先别松手再按，免得提早了被它挣脱 */
     if (this.glow < 0) this.glow = s.t; if (this.o.lift !== false && this.o.fight !== 'idle') { const w = (s.t - this.glow) % 0.5; i.reel = w > 0.1 && w < 0.42; } return i;
   }
   /** 从手里空着，到漂沉下去按那一下 */

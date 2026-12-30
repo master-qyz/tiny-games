@@ -40,9 +40,9 @@ export class Wakes {
     this.buf.addUpdateRange((k * N + (i % N)) * COL * F, COL * F); this.buf.needsUpdate = true;
   }
   /** 这条鱼这一帧在水面上犁着：身子在哪、往哪去、多快、劲头 0..1、半身宽。每帧都得叫，不叫就收尾，旧的自己散 */
-  step(id: number, x: number, z: number, vx: number, vz: number, k: number, half: number, tint = 0) {
+  step(id: number, x: number, z: number, vx: number, vz: number, k: number, half: number, tint = 0, /** 往两边散多快；不给就按游多快算 */ wide = -1) {
     let i = this.s.findIndex((q) => q.id === id); if (i < 0) { i = 0; for (let j = 1; j < SLOTS; j++) if (this.s[j]!.seen < this.s[i]!.seen) i = j; this.s[i]!.id = id; this.s[i]!.on = false; } const s = this.s[i]!, now = clock.now, sp = Math.hypot(vx, vz) || 1, d = Math.hypot(x - s.x, z - s.z); if (s.on && d > 6) s.on = false; // 换了地方：重新起头，不拉一道横线过去
-    const e = s.on ? 1 - Math.exp(-d * 0.8) : 1; s.dx += (vx / sp - s.dx) * e; s.dz += (vz / sp - s.dz) * e; const l = Math.hypot(s.dx, s.dz) || 1, nx = -s.dz / l, nz = s.dx / l, out = 0.5 + 0.21 * sp; s.seen = this.frame; this.until = now + LIFE;
+    const e = s.on ? 1 - Math.exp(-d * 0.8) : 1; s.dx += (vx / sp - s.dx) * e; s.dz += (vz / sp - s.dz) * e; const l = Math.hypot(s.dx, s.dz) || 1, nx = -s.dz / l, nz = s.dx / l, out = wide >= 0 ? wide : 0.5 + 0.21 * sp; s.seen = this.frame; this.until = now + LIFE;
     if (!s.on) { s.on = true; s.n += 3; /* 隔开上回收尾的那两格：不从旧地方拉一条直线过来 */ this.write(i, s.n, x, z, nx, nz, now, 0, half, out, s.run, tint); s.n++; s.x = x; s.z = z; } else if (d > Math.max(0.6, sp * 0.075)) { this.write(i, s.n, x, z, nx, nz, now, k, half, out, s.run + d, tint); s.run = (s.run + d) % 1000; s.n++; s.x = x; s.z = z; }
     this.write(i, s.n, x, z, nx, nz, now, k, half, out, s.run + Math.hypot(x - s.x, z - s.z), tint); this.write(i, s.n + 1, x, z, nx, nz, now, 0, 0, 0, s.run, tint); this.write(i, s.n + 2, x, z, nx, nz, -99, 0, 0, 0, s.run, tint); // 最前头那一点时刻跟着鱼；它前面两格收成一个点，不跟最旧的那头连上
   }

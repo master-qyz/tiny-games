@@ -1,6 +1,6 @@
 // 样片：规则在 sim，这里只把它接到海、船、镜头、界面与声音上。
 import * as THREE from 'three';
-import { clamp, lerp } from '../src/core/math';
+import { clamp, lerp, wrapPi } from '../src/core/math';
 import { SHIPS } from '../src/data/ids';
 import { Stage } from '../src/game/stage';
 import { U } from '../src/render/shared';
@@ -30,6 +30,7 @@ const Lost = {
   read(): { n: number; at: number } { const f = (t: string | null) => { try { const o = JSON.parse(t ?? '') as { n?: number; at?: number } | null; return o && typeof o.n === 'number' && typeof o.at === 'number' ? (o as { n: number; at: number }) : null; } catch { return null; } }; let t: string | null = null; try { t = sessionStorage.getItem(this.key); } catch { /* 读不了就看 window.name */ } return f(t) ?? f(window.name.startsWith(this.key) ? window.name.slice(this.key.length) : '') ?? { n: 0, at: 0 }; },
   write(v: object) { const t = JSON.stringify(v); try { sessionStorage.setItem(this.key, t); } catch { window.name = this.key + t; } },
 };
+interface Glided { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; t?: number }
 interface Saved { steady?: boolean; mute?: boolean; look?: Look; tally?: SeaState['tally']; baits?: number; /** 音乐、音效各开多大 0..1 */ music?: number; fx?: number }
 /** 设置与收获记在本机：下回再来，救过的小船还停在内湾，水道还是通的 */
 const Save = { key: 'sea.save', read(): Saved { try { return (JSON.parse(localStorage.getItem(this.key) ?? '{}') as Saved | null) ?? {}; } catch { return {}; } }, write(v: Saved) { try { localStorage.setItem(this.key, JSON.stringify({ ...this.read(), ...v })); } catch { /* 存不了就只管这一回 */ } } };
@@ -90,21 +91,28 @@ class Play {
   /** 推进一帧，脚本也用它。inp 省略时读键鼠或机器人 */
   step(rdt: number, inp?: SeaInput) {
     this.rdt = rdt; const real = this.input.poll(), o = inp ?? (!this.live ? null : this.bot ? this.bot.play(this.sea.s) : real); this.inp.x = o?.x ?? 0; this.inp.y = o?.y ?? 0; this.inp.reel = !!o?.reel; this.inp.cancel = !!o?.cancel;
-    const hold = this.hud.paused; /* 设置开着：海面停住，不推规则 */ if (hold && !this.shut) this.input.drop(); /* 蓄着力翻开面板：这一竿作废，合上时不会自己甩出去 */ this.shut = hold; const dt = hold ? 1e-3 : this.sea.tick(rdt, this.inp), s = this.sea.s; if (!hold) for (const e of this.sea.ev) { this.view.event(e, s); this.set.event(e, s); this.hud.event(e, s); this.sound.event(e, s); const k = e.k === 'set' ? 0.25 * e.grade : ({ ram: 0.85, flip: 0.45, catch: 0.35, land: 0.3, bump: 0.4, snap: 0.3, freed: 0.4 } as Record<string, number>)[e.k]; if (k) this.cam.kick(k * ('v' in e ? 0.4 + 0.6 * e.v : 1)); }
+    const hold = this.hud.paused; /* 设置开着：海面停住，不推规则 */ if (hold && !this.shut) this.input.drop(); /* 蓄着力翻开面板：这一竿作废，合上时不会自己甩出去 */ this.shut = hold; const t0 = this.sea.s.t, dt = hold ? 1e-3 : this.sea.tick(rdt, this.inp), s = this.sea.s; if (!hold) this.spins(s.t - t0); if (!hold) for (const e of this.sea.ev) { this.view.event(e, s); this.set.event(e, s); this.hud.event(e, s); this.sound.event(e, s); const k = e.k === 'set' ? 0.25 * e.grade : ({ ram: 0.85, flip: 0.45, catch: 0.35, land: 0.3, bump: 0.4, snap: 0.3, freed: 0.4 } as Record<string, number>)[e.k]; if (k) this.cam.kick(k * ('v' in e ? 0.4 + 0.6 * e.v : 1)); }
     if (++this.drawn === 45) this.st.engine.cut(); this.glide(true); if (!hold && s.cast.phase !== 'charge') this.input.idle(); this.st.engine.render(dt); this.encore(); this.hud.lead = this.view.fishes.star; this.hud.frame(s, rdt, this.inp, this.st.engine.camera, this.st.seaAt); this.glide(false); this.hush(s, rdt, hold); if ((this.saveT += rdt) > 5) { this.saveT = 0; this.keep(); }
   }
   /** 海停住的时候，棘轮、蓄力的弦颤、水声也得停：给声音看一份「什么都没在动」的样子，只留音乐，好调音量 */
   private hush(s: SeaState, rdt: number, hold: boolean) {
     if (!hold) { this.sound.frame(s, rdt); return; } const r = s.rope, was = { rope: s.rope, tug: s.tug, cast: s.cast, boat: s.boat, hooked: s.hooked, fish: s.fish }; s.rope = { ...r, tail: r.tail === 'fish' ? 'none' : r.tail, reeling: false, tension: 0, fray: 0 }; s.tug = { ...s.tug, heat: 0, red: false, strain: 0, gain: 0, gold: false }; s.cast = { ...s.cast, phase: 'idle', k: 0 }; s.boat = { ...s.boat, speed: 0, vx: 0, vz: 0, gas: 0, tow: 0 }; s.hooked = null; s.fish = []; this.sound.frame(s, rdt); Object.assign(s, was);
   }
-  /** 规则按 1/120 秒一格走，慢动作里会有几帧一格都没走到。画之前照各自的速度把那点零头补上，画完放回去：规则一点不受影响 */
+  /** 船和每条鱼此刻转得多快（弧度每秒）：规则只给朝向，这里照走过的那几格自己量。一帧里拧过半弧度的是换了一条、被撞飞，不算转弯。
+   * 鱼被挑在半空时位置是照弧线摆的，规则里那份速度一格大一格小，不能拿来往前补：走得多快也自己量 */
+  private turnW = new Float64Array(64); private yaw0 = new Float64Array(64); private was = new Float64Array(64 * 3); private went = new Float64Array(64 * 3);
+  private spins(dt: number) { const s = this.sea.s, W = this.turnW, Y = this.yaw0; for (let i = 0; i <= s.fish.length && i < 64; i++) { const y = i ? s.fish[i - 1]!.yaw : s.boat.yaw, d = wrapPi(y - Y[i]!); if (dt > 1e-6) { W[i] = Math.abs(d) > 0.5 ? 0 : d / dt; Y[i] = y; const o = i ? s.fish[i - 1]! : s.boat, j = i * 3, A = this.was, G = this.went; G[j] = (o.x - A[j]!) / dt; G[j + 1] = (o.y - A[j + 1]!) / dt; G[j + 2] = (o.z - A[j + 2]!) / dt; A[j] = o.x; A[j + 1] = o.y; A[j + 2] = o.z; } } }
+  /** 规则按 1/120 秒一格走，屏幕的一帧却不是整格：慢动作里有几帧一格都没走到，平板的帧又长短不一。画之前照各自的速度和转速把那点零头补上，画完放回去：规则一点不受影响 */
   private glide(on: boolean) {
-    const s = this.sea.s, k = this.sea.ahead, L = this.held0; if (!on) { for (let i = 0; i < L.length; i += 4) { const o = L[i] as { x: number; y: number; z: number }; o.x = L[i + 1] as number; o.y = L[i + 2] as number; o.z = L[i + 3] as number; } L.length = 0; return; } if (k < 1e-4 || this.hud.paused) return;
-    const go = (o: { x: number; y: number; z: number; vx: number; vz: number; vy: number }, up: boolean) => { L.push(o, o.x, o.y, o.z); o.x += o.vx * k; o.z += o.vz * k; if (up) o.y += o.vy * k; }; go(s.boat, s.boat.air); if (s.rope.tail === 'bait') { const c = s.cast, q = s.bait, vy = q.vy; if (c.phase === 'fly') q.vy = this.climb(); go(q, q.air); q.vy = vy; } for (const f of s.fish) if (f.mood !== 'gone') go(f, f.mood === 'flip' || f.mood === 'leap');
+    const s = this.sea.s, k = this.sea.ahead, L = this.held0, B = this.back0; if (!on) { for (let i = 0; i < L.length; i++) { const o = L[i]!, j = i * 5; o.x = B[j]!; o.y = B[j + 1]!; o.z = B[j + 2]!; o.yaw = B[j + 3]!; if (o.t !== undefined) o.t = B[j + 4]!; } L.length = 0; return; } if (k < 1e-4 || this.hud.paused) return;
+    this.lead(s.boat, s.boat.air, 0, k); if (s.rope.tail === 'bait') { const c = s.cast, q = s.bait, vy = q.vy; if (c.phase === 'fly') q.vy = this.climb(); this.lead(q, q.air, -1, k); q.vy = vy; } for (let i = 0; i < s.fish.length; i++) { const f = s.fish[i]!; if (f.mood !== 'gone') this.lead(f, f.mood === 'flip' || f.mood === 'leap', i + 1, k, (f.mood === 'flip' && f.dur > 0) || (!!s.ring?.lock && f === s.hooked)); }
   }
+  private lead(o: Glided, up: boolean, i: number, k: number, own = false) { const L = this.held0, B = this.back0, j = L.length * 5; if (j + 5 > B.length) return; L.push(o); B[j] = o.x; B[j + 1] = o.y; B[j + 2] = o.z; B[j + 3] = o.yaw; if (own && i < 64) { const G = this.went, g = i * 3; o.x += G[g]! * k; o.y += G[g + 1]! * k; o.z += G[g + 2]! * k; } else { o.x += o.vx * k; o.z += o.vz * k; if (up) o.y += o.vy * k; } if (i >= 0 && i < 64) o.yaw += this.turnW[i]! * k; if (o.t !== undefined) { B[j + 4] = o.t; if (up && !this.pinned(o)) o.t += k; } }
+  /** 挑在最高点、钟停着的那一会儿（等花色亮全、它在乱甩）：别往前补，不然一前一后地抖 */
+  private pinned(o: Glided) { const f = this.sea.s.hooked, i = this.sea.s.fish.indexOf(f!); return o === f && f.mood === 'flip' && f.dur > 0 && Math.abs(this.went[i * 3 + 4]!) < 1.2 && o.y > 4; }
   /** 饵在天上飞时规则直接给位置、不给竖直速度：照那道弧算出这一刻往上还是往下多快 */
   private climb() { const c = this.sea.s.cast, C = RULE.cast, T = lerp(C.fly[0], C.fly[1], clamp((c.far - C.near) / (C.far - C.near))); return (4 * (2.5 + c.far * 0.17) * (1 - 2 * c.t) - (this.sea.s.boat.y + 2.2)) / T; }
-  private held0: (number | object)[] = [];
+  private held0: Glided[] = []; private back0 = new Float64Array(5 * 80);
   private frame(f: FrameInfo) {
     const st = this.st, s = this.sea.s, b = s.boat, e = st.env.s, b4 = this.sound.bands(); if (b4) U.uBeat.value.set(b4[0]!, b4[1]!, b4[2]!, b4[3]!); this.shoo(b.x, b.z, f.dt); this.shoo(IN.x, IN.z, f.dt, 50); st.world(e, f, this.rdt); this.fx.begin(s, f); this.set.place(s, f); this.view.place(s, f); st.crew(f); this.fx.end(f); this.expo ||= st.engine.final.exposure; st.engine.final.exposure = this.expo * (1 - 0.34 * this.view.fishes.dusk); // 星辰亮出来那一小会儿天暗一暗
     this.cam.apply(st.engine.camera, s, this.rdt, this.inp); st.fx.setUnit(clamp(s.hooked?.draw ?? 1.5, 0.8, 6)); st.fx.update(f); st.engine.setShadowFocus(b.x, 2, b.z, 46);

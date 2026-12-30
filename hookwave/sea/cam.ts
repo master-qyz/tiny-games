@@ -17,7 +17,7 @@ interface Room { x: number; lo: number; hi: number; pad: number }
 const MARK: Room = { x: 0.8, lo: -0.42, hi: 0.66, pad: 0 }, BOAT: Room = { x: 0.86, lo: -0.27, hi: 0.68, pad: 3 }, FISH: Room = { x: 0.8, lo: -0.5, hi: 0.7, pad: 0 }, FIGHT: Room = { x: 0.8, lo: -0.32, hi: 0.7, pad: 0 };
 export class SeaCam {
   /** 稳镜头：碰撞时也不晃，走得更慢 */ steady = false; private u = 0; private v = 0; /** 离船多远（画面方向）、往后退几倍；各走多快 */ private w = { u: 0, v: 0, z: 1 }; private s = { u: 0, v: 0, z: 0 }; private to = { u: 0, v: 0, z: 1 }; private first = true; private shake = 0; private t = 0;
-  /** 弹簧多快；推着摇杆几成；刚上钩那阵子还剩几成 */ private om = 3.4; private go = 0; private calm = 0; private had = false; /** 落点正往旁边扫多快（弧度每秒）、上一刻朝哪 */ private turn = 0; private yaw0 = 0; private aimed = false;
+  /** 弹簧多快；推着摇杆几成；刚上钩那阵子还剩几成 */ private om = 3.4; private go = 0; private calm = 0; private had = false; /** 鱼正被高高挑起来几成：镜头跟着略略一仰、往前凑一点 */ private hoist = 0; /** 落点正往旁边扫多快（弧度每秒）、上一刻朝哪 */ private turn = 0; private yaw0 = 0; private aimed = false;
   /** 竖着拿的时候横向窄，站远一些。只跟屏幕形状有关，玩的过程里不变 */
   static shape(aspect: number) { const tall = clamp((1.3 - aspect) / 0.7), wide = clamp((aspect - 1.5) / 0.7); return { dist: lerp(lerp(31, 45, tall), 28, wide), fov: lerp(lerp(56, 60, tall), 50, wide), pitch: lerp(lerp(-27, -33, tall), -24.5, wide) }; }
   snap() { this.first = true; }
@@ -39,13 +39,15 @@ export class SeaCam {
     const D = D0 * z, v = this.level(D, wv, a, A, b, B), hb = Math.max(0, this.half(D, b.v) * B.x - B.pad), ha = Math.max(0, this.half(D, a.v) * A.x - A.pad); let u = clamp(wu, b.u - hb, b.u + hb); u = clamp(u, a.u - ha, a.u + ha); o.u = u - boat.u; o.v = v - boat.v; o.z = z;
   }
   /** 落点眼看要跑出画面：越靠边，镜头被它拽得越快。拽的是速度，不是一下挪过去，所以不顿 */
-  private leash(m: P2, D: number, dt: number) { const back = D * Math.cos(this.o.pitch * DEG) - 2.2, v = clamp(this.v, m.v + back - this.reach(D, 0.74), m.v + back - this.reach(D, -0.36)) - this.v; this.cv = this.v; const h = this.half(D, m.v) * 0.8, u = clamp(this.u, m.u - h, m.u + h) - this.u; this.s.v += clamp(v * 190, -420, 420) * dt; this.s.u += clamp(u * 190, -420, 420) * dt; }
+  private leash(m: P2, D: number, dt: number, side = 0.8, lo = -0.36, hi = 0.74, k = 190) { const back = D * Math.cos(this.o.pitch * DEG) - 2.2, v = clamp(this.v, m.v + back - this.reach(D, hi), m.v + back - this.reach(D, lo)) - this.v; this.cv = this.v; const h = this.half(D, m.v) * side, u = clamp(this.u, m.u - h, m.u + h) - this.u; this.s.v += clamp(v * k, -2.2 * k, 2.2 * k) * dt; this.s.u += clamp(u * k, -2.2 * k, 2.2 * k) * dt; }
+  /** 钩着的鱼马上要到哪儿：镜头总慢半拍，照它再冲一小会儿的地方去看，从船边擦过去、直奔画面下方时才不出画 */
+  private soon(f: { x: number; z: number; vx: number; vz: number }, b: { vx: number; vz: number }) { const vx = f.vx - b.vx, vz = f.vz - b.vz, k = Math.min(0.34, 7 / (Math.hypot(vx, vz) || 1)); return uv(this.ps, f.x + vx * k, f.z + vz * k); }
   apply(c: THREE.PerspectiveCamera, s: SeaState, rdt: number, inp?: SeaInput) {
     const b = uv(this.pb, s.boat.x, s.boat.z), o = (this.o = SeaCam.shape(c.aspect)), r = s.rope, f = s.hooked, C = s.cast, bait = r.tail === 'bait', aim = C.phase !== 'idle', q = f ? uv(this.pq, f.x, f.z) : r.tail === 'skiff' ? uv(this.pq, s.skiff.x, s.skiff.z) : bait ? uv(this.pq, s.bait.x, s.bait.z) : b, T = this.to; this.tn = Math.tan((o.fov * DEG) / 2); this.asp = c.aspect; { const k = clamp((c.aspect - 1.5) / 0.7); BOAT.lo = lerp(-0.27, -0.1, k); MARK.lo = lerp(-0.42, -0.3, k); FIGHT.lo = lerp(-0.32, -0.16, k); } /* 手机矮，两个键占掉的高度就多：都再抬高些 */
     const stick = inp ? Math.hypot(inp.x, inp.y) : 0; this.go = damp(this.go, !aim && stick > 0.25 ? 1 : 0, stick > 0.25 ? 7 : 1.6, rdt); if (!!f !== this.had) { this.had = !!f; this.calm = f ? 1 : 0; } this.calm = Math.max(0, this.calm - rdt / 2.6); const tall = clamp((1.3 - c.aspect) / 0.55), most = aim ? lerp(1.8, 3, tall) : 1.55, /* 竖着拿、分屏时画面窄，横着甩远得退得更多才装得下船和落点 */ slow = this.steady ? 0.78 : 1; let om = 3.4;
     // 跟船的样子：往前多看一点，船往哪开那边就多露一些；钩着鱼时几乎不看前头，先把鱼留在画里。画面下边看得最近，鱼在下边时多让一些。
     // 鱼自己跳上天时看它的落点；一竿子提起来的、落点圈接住的反正要到手里，镜头不动
-    const got = !!f && ((f.mood === 'flip' && f.dur > 0) || !!s.ring?.lock), air = !!f && !got && (f.mood === 'leap' || f.mood === 'flip'), z = air ? uv(this.pz, f!.landX, f!.landZ) : q, k = f ? 0.42 : 0.2, a = f ? 0.25 : 1, d = uv(this.pd, s.boat.vx + O.x, s.boat.vz + O.z) /* 船速，换成画面方向 */, side = Math.min(10.5, 0.44 * o.dist * this.tn * c.aspect);
+    const got = !!f && ((f.mood === 'flip' && f.dur > 0) || !!s.ring?.lock), air = !!f && !got && (f.mood === 'leap' || f.mood === 'flip'), z = air ? uv(this.pz, f!.landX, f!.landZ) : f && !got && f.mood === 'hooked' ? this.soon(f, s.boat) : q, k = f ? 0.42 : 0.2, a = f ? 0.25 : 1, d = uv(this.pd, s.boat.vx + O.x, s.boat.vz + O.z) /* 船速，换成画面方向 */, side = Math.min(10.5, 0.44 * o.dist * this.tn * c.aspect);
     let wu = clamp(clamp((z.u - b.u) * k, -9, 9) + clamp(d.u * 0.42, -6, 6) * a, -side, side), wv = clamp((z.v - b.v) * (f && z.v < b.v ? 0.5 : k), f ? -13 : -8, 8) + clamp(d.v * 0.34, -5, 5) * a; T.z = 1;
     if (aim) { // 蓄力、飞着：落点说了算，船尽量也留着。越远镜头越往前探、略退一点；飞起来就往漂那边再靠一些
       // 弹簧总要慢半拍，落点却一秒跑三十多米：照它再过一会儿会到的地方去，正好抵掉这半拍；摇杆指着哪边，也先往哪边看
@@ -58,10 +60,11 @@ export class SeaCam {
       T.u = wu; T.v = wv; if (f && !got) { this.fit(T, b.u + wu, b.v + wv, z, FISH, b, FIGHT, most, b); om = lerp(air ? 5 : 3.4, 2.4, smooth(0, 0.4, this.calm) * smooth(20, 28, dist)); } // 隔得老远刚上钩：它正朝船猛窜，镜头慢慢收回来，不追着甩
     }
     this.om = damp(this.om, om, 5, rdt); const w = this.w, S = this.s; if (this.first) { w.u = T.u; w.v = T.v; w.z = T.z; S.u = S.v = S.z = 0; this.om = om; } else for (const n of AX) { const x = this.om * slow * (n === 'z' ? 0.85 : 1), e = Math.exp(-x * rdt), g = w[n] - T[n], h = (S[n] + x * g) * rdt; S[n] = (S[n] - x * h) * e; w[n] = T[n] + (g + h) * e; }
-    const g = 1 - Math.exp(-9 * rdt); if (this.first) { this.u = b.u + w.u; this.v = b.v + w.v; this.first = false; } this.u += (b.u + w.u - this.u) * g; this.v += (b.v + w.v - this.v) * g; if (C.phase === 'charge') this.leash(this.pz, o.dist * w.z, rdt);
+    const g = 1 - Math.exp(-9 * rdt); if (this.first) { this.u = b.u + w.u; this.v = b.v + w.v; this.first = false; } this.u += (b.u + w.u - this.u) * g; this.v += (b.v + w.v - this.v) * g; if (C.phase === 'charge') this.leash(this.pz, o.dist * w.z, rdt); else if (f && f.mood === 'hooked') this.leash(q, o.dist * w.z, rdt, 0.86, -0.7, 0.8, this.steady ? 60 : 95);
+    { const up = f && f.mood === 'flip' && f.dur > 0 ? Math.sin(Math.PI * clamp(f.t / f.dur)) : 0; this.hoist = damp(this.hoist, up * up * (this.steady ? 0.4 : 1), 5, rdt); }
     this.t += rdt; this.shake = Math.max(0, this.shake - rdt * 2.6); const h = this.shake * this.shake * 0.55, jx = h * Math.sin(this.t * 41), jy = h * Math.sin(this.t * 53 + 1);
-    const p = o.pitch * DEG, D = o.dist * w.z, back = D * Math.cos(p) - 2.2, pu = this.u + jx, pv = this.v - back; /* 立足点略低于画面正中，上面多留给远处与跳起来的鱼 */ if (c.fov !== o.fov) { c.fov = o.fov; c.updateProjectionMatrix(); } c.rotation.set(p, K, 0, 'YXZ'); c.position.set(O.x + CK * pu - SK * pv, 0.6 - D * Math.sin(p) + jy, O.z - SK * pu - CK * pv); c.updateMatrixWorld();
+    const p0 = o.pitch * DEG, p = p0 + 1.7 * DEG * this.hoist, D = o.dist * w.z * (1 - 0.07 * this.hoist), back = D * Math.cos(p0) - 2.2, pu = this.u + jx, pv = this.v - back; /* 立足点略低于画面正中，上面多留给远处与跳起来的鱼 */ if (c.fov !== o.fov) { c.fov = o.fov; c.updateProjectionMatrix(); } c.rotation.set(p, K, 0, 'YXZ'); c.position.set(O.x + CK * pu - SK * pv, 0.6 - D * Math.sin(p0) + jy, O.z - SK * pu - CK * pv); c.updateMatrixWorld();
   }
-  private pb: P2 = { u: 0, v: 0 }; private pq: P2 = { u: 0, v: 0 }; private pz: P2 = { u: 0, v: 0 }; private pd: P2 = { u: 0, v: 0 }; private pa: P2 = { u: 0, v: 0 }; private wait = { u: 0, v: 0, z: 1 }; private edge: Room = { ...BOAT }; private near: Room = { ...MARK };
+  private pb: P2 = { u: 0, v: 0 }; private ps = { u: 0, v: 0 }; private pq: P2 = { u: 0, v: 0 }; private pz: P2 = { u: 0, v: 0 }; private pd: P2 = { u: 0, v: 0 }; private pa: P2 = { u: 0, v: 0 }; private wait = { u: 0, v: 0, z: 1 }; private edge: Room = { ...BOAT }; private near: Room = { ...MARK };
 }
 const AX = ['u', 'v', 'z'] as const;

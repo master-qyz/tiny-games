@@ -77,7 +77,7 @@ const flat = (c: Skel) => new Float32Array([...c.back, ...c.side, ...c.belly, ..
 const AT = { hot: 18, edge: 21, neb: 24, bar: 27, glow: 30, pat: 33, misc: 37, cut: 42 } as const;
 
 const PARS = /* glsl */ `
-uniform vec3 uPa[7], uP0[4], uHotB; uniform vec4 uPw, uPx, uPy, uPz, uVe, uVf, uVg; // uPw 四种花纹；uPx 细点、翻亮肚皮、烧、泛金；uPy 背侧腹分界；uPz 鳍大小、使劲时花纹亮、没劲时暗
+uniform vec3 uPa[7], uP0[4], uHotB; uniform float uDp; uniform vec4 uPw, uPx, uPy, uPz, uVe, uVf, uVg; // uPw 四种花纹；uPx 细点、翻亮肚皮、烧、泛金；uPy 背侧腹分界；uPz 鳍大小、使劲时花纹亮、没劲时暗
 // uVe 花色亮到身长的几成（1.5 以上是全亮了）、亮光走到的那一线、刚亮的那一截闪多亮、星点先亮几成；uVf 花纹流光、星空、轮廓星光、冷白鳞光；uVg 刚亮的那一截从哪儿起、鳞光走到哪儿、剪影的深浅、天暗下来时自己的光补亮几成
 float gY = 0.0, gQ = 0.0; vec3 gE = vec3(0.0); // 自背到腹、左还是右；花纹自己发的光（鱼皮那边后头会把 fEmit 整个重写，得另记一份）
 float ph1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -107,12 +107,13 @@ const BURN = /* glsl */ `{ float r_ = 1.0 - clamp(abs(dot(normalize(vNormal), no
   if (uPx.z + uPx.w + uPz.z > 0.0) { float l_ = dot(outgoingLight, vec3(0.3, 0.5, 0.2)), f_ = pow(0.5 + 0.5 * sin(vFade.y * 13.0 - uTime * 19.0 + 2.0 * sin(vFade.y * 5.0 + uTime * 6.0)), 2.0);
     outgoingLight = mix(outgoingLight, (outgoingLight * 0.24 + l_ * vec3(0.42, 0.52, 0.66)), uPz.z * 0.85); outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.02, 0.8, 0.2), uPx.w); outgoingLight = mix(outgoingLight, uHotB * (0.02 + 1.35 * l_), uPx.z * 0.38) * (1.0 + 0.3 * uPx.z) + uHotB * uPx.z * (f_ * (0.06 + 0.75 * l_) + 0.75 * r_ * r_ * (0.4 + 0.6 * f_)); } // 花纹还在，亮的地方更亮，一道道火从头窜到尾，轮廓上烧得最凶
   if (uVf.z > 0.01) outgoingLight += uVf.z * mix(vec3(0.6, 0.85, 1.0), uPa[5], 0.45) * d_ * pow(r_, 2.2) * (isFin ? 0.3 : 1.0) * (0.55 + 1.5 * pow(0.5 + 0.5 * sin(vFade.y * 19.0 - uTime * 3.4), 6.0)); // 轮廓上的星光
-  if (uVe.x < 1.5) { // 还没揭晓：深海蓝的剪影，只看得出身形、哪边是背哪边是肚；亮光从头往尾走，走过的地方露出真花色
-    float s_ = vFade.y + 0.02 * sin(gY * 11.0 + uTime * 3.0), k_ = smoothstep(uVe.x - 0.035, uVe.x + 0.015, s_), u_ = (vec4(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), 0.0) * viewMatrix).y; vec3 c_ = d_ * uVg.z * (mix(vec3(0.004, 0.022, 0.075), vec3(0.014, 0.075, 0.18), smoothstep(-0.3, 1.0, u_)) + vec3(0.02, 0.1, 0.17) * smoothstep(0.58, 0.86, gY) + vec3(0.06, 0.3, 0.44) * pow(r_, 2.6) * (isFin ? 0.25 : 1.0));
+  if (uVe.x < 1.5) { // 还没揭晓：深海蓝的剪影，只看得出身形、哪边是背哪边是肚；累了歪过来，肚皮就一点点泛白；亮光从头往尾走，走过的地方露出真花色
+    float s_ = vFade.y + 0.02 * sin(gY * 11.0 + uTime * 3.0), k_ = smoothstep(uVe.x - 0.035, uVe.x + 0.015, s_), u_ = (vec4(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), 0.0) * viewMatrix).y; vec3 c_ = d_ * uVg.z * (mix(vec3(0.004, 0.022, 0.075), vec3(0.014, 0.075, 0.18), smoothstep(-0.3, 1.0, u_)) + vec3(0.02, 0.1, 0.17) * smoothstep(0.58, 0.86, gY) + vec3(0.06, 0.3, 0.44) * pow(r_, 2.6) * (isFin ? 0.25 : 1.0) + vec3(0.34, 0.6, 0.68) * uPx.y * (isFin ? 0.0 : smoothstep(uPy.z - 0.12, uPy.w - 0.08, gY)));
     if (uVe.w > 0.01) c_ += vec3(0.86, 0.95, 1.0) * sky_(s_, gY, gQ, 1.0 - 0.6 * uVe.w) * 3.2 * (1.0 + uVg.w) * (isFin ? 0.0 : 1.0); // 星点先在黑里一颗颗亮
     if (uVf.w > 0.01) { float g_ = exp(-pow((s_ - uVg.y) / 0.085, 2.0)); c_ += uVf.w * g_ * d_ * vec3(0.75, 0.95, 1.1) * (0.5 + 2.4 * smoothstep(0.35, 0.9, fTl.a)); } // 冷白的鳞光，一闪而过
     outgoingLight = mix(outgoingLight * (1.0 + 0.7 * uVe.z * step(uVg.x, s_)) + uPa[5] * d_ * uVe.z * (0.05 + 0.5 * r_ * r_) * step(uVg.x, s_), c_, k_) + mix(vec3(0.85, 0.97, 1.0), uPa[5], 0.5) * uVe.y * 1.7 * exp(-pow((s_ - uVe.x + 0.012) / 0.024, 2.0)) * (isFin ? 0.4 : 1.0); }
-  else if (uVe.z > 0.0) outgoingLight = outgoingLight * (1.0 + 0.25 * uVe.z) + uPa[5] * d_ * uVe.z * 0.7 * r_ * r_; } // 刚亮全的余光
+  else if (uVe.z > 0.0) outgoingLight = outgoingLight * (1.0 + 0.25 * uVe.z) + uPa[5] * d_ * uVe.z * 0.7 * r_ * r_; // 刚亮全的余光
+  if (uDp > 0.0) outgoingLight = mix(outgoingLight, d_ * (vec3(0.003, 0.026, 0.06) + vec3(0.01, 0.05, 0.08) * r_), min(1.0, uDp * (isFin ? 2.4 : 1.15))); } // 潜在深处：什么颜色都给海水吃掉，只剩一条深蓝的身子；鳍颜色艳，先暗下去
  outgoingLight = rideWet(`;
 
 /** 一条鱼身上的皮。cur 是此刻的颜色，慢慢变到该有的那套 */
@@ -121,7 +122,7 @@ export class Hide {
   /** ne、neC 为频谱条那组参数（第三格是浓淡）与颜色，glow 为它发的光（第四格是亮度） */
   constructor(m: THREE.Material, line: THREE.Mesh | null, kind: 'mahi' | 'mako', private ne: THREE.Vector4 | null, private neC: THREE.Vector4 | null, private glow: THREE.Vector4 | null) {
     this.lum = kind === 'mako' ? (glow?.w ?? 0) : 0; if (glow) { this.g0.set(glow.x, glow.y, glow.z); this.spot = glow.w; }
-    const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), u = { uPa: { value: this.pa }, uP0: { value: BASE[kind].map((c) => new THREE.Vector3(...c)) }, uHotB: { value: this.hot }, uPw: { value: this.pw }, uPx: { value: this.px }, uPy: { value: this.py }, uPz: { value: this.pz }, uVe: { value: this.ve }, uVf: { value: this.vf }, uVg: { value: this.vg } }, FIN = 'p = aB.xyz + d * vec3(1.0, 1.0, 1.0);', big = (v: string) => swap(v, FIN, 'p = aB.xyz + d * uPz.x;'), tell = 'aD.x + aD.y > 1e-5 ? 1.0 : 0.0'; /* 告诉片元这一点是不是鳍、在鳍上多靠外 */ m.customProgramCacheKey = () => key + '|hide';
+    const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), u = { uPa: { value: this.pa }, uP0: { value: BASE[kind].map((c) => new THREE.Vector3(...c)) }, uHotB: { value: this.hot }, uPw: { value: this.pw }, uPx: { value: this.px }, uPy: { value: this.py }, uPz: { value: this.pz }, uVe: { value: this.ve }, uVf: { value: this.vf }, uVg: { value: this.vg }, uDp: this.dp }, FIN = 'p = aB.xyz + d * vec3(1.0, 1.0, 1.0);', big = (v: string) => swap(v, FIN, 'p = aB.xyz + d * uPz.x;'), tell = 'aD.x + aD.y > 1e-5 ? 1.0 : 0.0'; /* 告诉片元这一点是不是鳍、在鳍上多靠外 */ m.customProgramCacheKey = () => key + '|hide';
     m.onBeforeCompile = (s, r) => { prev.call(m, s, r); Object.assign(s.uniforms, u); s.vertexShader = 'uniform vec4 uPz;\n' + big(swap(s.vertexShader, tell, 'aD.x + aD.y > 1e-5 ? 1.0 : aA.y > 0.5 && aA.y < 2.5 ? -0.05 - aA.z : 0.0')); s.fragmentShader = swap(swap(swap(s.fragmentShader, 'void main() {', PARS + '\nvoid main() {'), 'if (uBig.x > 0.0 && !isFin', PAINT + 'if (uBig.x > 0.0 && !isFin'), 'outgoingLight = rideWet(', BURN); };
     if (line) { const q = line.material as THREE.ShaderMaterial; q.uniforms.uPz = u.uPz; q.vertexShader = 'uniform vec4 uPz;\n' + big(q.vertexShader); }
   }
@@ -131,6 +132,7 @@ export class Hide {
     const bar = a[AT.misc + 1]!, lit = 1 + 0.6 * this.lamp - 0.85 * this.dull * (1 - 0.6 * Math.max(this.vf.x, this.vf.y)); if (this.ne) this.ne.z = bar * lit; if (this.neC) { this.neC.x = a[AT.bar]!; this.neC.y = a[AT.bar + 1]!; this.neC.z = a[AT.bar + 2]!; } if (this.glow) { if (this.lum) this.glow.w = ((this.lum * bar) / 0.7) * lit * (1 + 0.25 * this.vf.x); else this.glow.w = this.spot * (1 - 0.8 * this.vf.y - 0.45 * this.vf.x) * (c ? 1 - 0.75 * this.pw.w : 1); const g = c ? this.pa[this.lum ? 5 : 4]! : this.g0; this.glow.x = g.x; this.glow.y = g.y; this.glow.z = g.z; } this.pz.x = a[AT.misc + 2]!; this.py.fromArray(a, AT.cut);
   }
   /** 天暗下来几成：身上自己发的光补回去，暗里只有它亮着 */ set dusk(k: number) { this.vg.w = k; }
+  /** 潜得多深几成：颜色一点点被海水吃掉 */ private dp = { value: 0 }; set deep(k: number) { this.dp.value = k; }
   /** 身子多粗 */ get fat() { return this.cur[AT.misc + 3] || 1; }
   /** 肚皮亮几成、烧几成、泛金几成；使着劲时花纹亮几成、没劲时暗几成 */
   mood(belly: number, burn: number, gild: number, lamp = 0, dull = 0) { this.pz.y = this.lamp = lamp; this.pz.z = this.dull = dull * (1 - 0.7 * Math.max(this.vf.x, this.vf.y)); this.px.y = belly; this.px.z = burn * (1 - 0.7 * this.vf.y); /* 星辰冲起来身子也还是黑的，只烧轮廓 */ this.px.w = gild * (this.cur[AT.misc + 4] ?? 1); }
