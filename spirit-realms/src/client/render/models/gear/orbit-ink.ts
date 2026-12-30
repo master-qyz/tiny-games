@@ -53,6 +53,134 @@ function engrave(c: Pen, g: Drawn) {
     line([-46, 34, 46, 34, 40, 47, -40, 47], 3, edge, '#c00000'); line([-34, 41, 34, 41], 3, gold); gem(0, -50, 9); mark(0, 4, .58);
     return;
   }
+  if (g.sp === 'pebblehog') {
+    const mountain = () => {
+      line([-45,17,-18,-13,-9,-2,6,-26,45,17],7,gold);
+      line([-11,21,6,4,24,21],4,gold);
+    };
+    if (g.slot === 'armor') {
+      line([-46,-51,46,-51,65,12,41,54,0,72,-41,54,-65,12],5,edge,film);
+      pair(() => {
+        line([29,-46,46,-67,70,-57,86,-28,76,-18,44,-24],4,edge,film);
+        line([51,-14,79,-8,84,9,58,7],4,edge,film);
+      });
+      mountain();
+    } else if (g.slot === 'wing') pair(s => {
+      c.translate(42,20*s); c.scale(.77,.86);
+      line([-48,-25,-27,-43,27,-43,48,-25,48,25,29,43,-29,43,-48,25],5,edge,film);
+      line([-48,7,-29,25,29,25,48,7],5,gold);
+      c.translate(0,-11); c.scale(.69,.69); mountain();
+    });
+    else {
+      line([-60,-32,60,-32,71,51,-71,51],5,edge,film);
+      line([-74,48,74,48,74,69,-74,69],5,gold,film);
+      line([-29,-33,-34,-52,-13,-76,13,-76,34,-52,29,-33],5,edge,film);
+      c.translate(0,10); mountain();
+    }
+    return;
+  }
+  if (g.sp === 'mossbun') {
+    const petal = (a: number, h: number) => {
+      c.save(); c.rotate(a); c.beginPath(); c.moveTo(0,0);
+      c.bezierCurveTo(-36,-h*.24,-29,-h*.81,0,-h);
+      c.bezierCurveTo(29,-h*.81,36,-h*.24,0,0);
+      c.fillStyle = film; c.fill(); c.strokeStyle = edge; c.lineWidth = 4; c.stroke(); c.restore();
+    };
+    const moon = () => {
+      line([-7,-28,6,-20,10,-6,3,7,-14,12,-29,7,-20,21,-5,27,12,24,22,13,25,-3,17,-20,-7,-28],3,gold,gold);
+      line([1,37,35,-22],6,gold); gem(35,-22,6);
+    };
+    if (g.slot === 'armor') {
+      for (const i of [-2,-1,0,1,2]) petal(i*.67,82);
+      c.translate(0,17); c.beginPath(); c.arc(0,0,51,0,Math.PI*2);
+      c.fillStyle = film; c.fill(); c.strokeStyle = edge; c.lineWidth = 5; c.stroke(); moon();
+    } else if (g.slot === 'wing') {
+      c.translate(0,32);
+      for (const i of [0,-1,1,-2,2]) petal(i*.55,104-Math.abs(i)*7);
+      line([-58,36,0,57,58,36],5,gold); gem(0,26,12);
+    } else {
+      line([4,-13,38,-81,59,-70,28,-13],5,gold,film);
+      line([-74,-17,74,-17,60,36,29,66,-29,66,-60,36],5,edge,film);
+      line([-78,-24,78,-24],5,gold); c.translate(0,19); c.scale(.88,.88); moon();
+    }
+    return;
+  }
+  if (g.sp === 'dewmoth') {
+    const banners = () => pair(() => {
+      line([-14,32,18,-36],5,gold);
+      line([14,-29,43,-11,30,-5,36,11,6,-9],5,gold);
+    });
+    if (g.slot === 'armor') {
+      line([0,-48,52,-77,71,-18,53,39,0,77,-53,39,-71,-18,-52,-77],5,edge,film);
+      pair(() => line([51,-52,86,-61,67,-30,51,-26],4,gold,film));
+      banners();
+    } else if (g.slot === 'wing') pair(() => {
+      line([12,-32,39,-19,87,38,56,28,64,56,20,26],5,edge,film);
+      line([14,-71,35,-41,14,-12,0,-41,14,-71],4,gold,film);
+      line([24,-13,56,28],3,gold);
+    });
+    else {
+      line([-11,-74,11,-74,14,-59,37,-43,39,-21,22,-6,51,21,54,46,32,73,-32,73,-54,46,-51,21,-22,-6,-39,-21,-37,-43,-14,-59],5,edge,film);
+      line([-23,-73,23,-73],6,gold);
+      pair(() => line([0,-8,48,-16,81,7,62,2,68,19,31,-3],4,gold,film));
+      c.translate(0,35); c.scale(.8,.8); banners();
+    }
+    return;
+  }
+  if (g.sp === 'verdantstag') {
+    const parapet = () => line([-72,-19,-72,-51,-42,-51,-42,-32,-14,-32,-14,-55,14,-55,14,-32,42,-32,42,-51,72,-51,72,-19],5,edge,film);
+    if (g.slot === 'armor') {
+      line([-58,-21,58,-21,58,53,0,78,-58,53],5,edge,film);
+      parapet();
+      line([0,53,-28,34,-25,12,-15,19,0,-12,12,21,26,10,31,31,11,51,12,33,-3,20],4,gold,gold);
+    } else if (g.slot === 'wing') {
+      pair(() => line([43,26,21,-5,27,-32,37,-19,47,-74,72,-25,62,-4,78,-14,72,17],5,gold,film));
+      c.translate(0,64); parapet(); line([-72,-17,-72,7,72,7,72,-17],5,edge,film);
+    } else {
+      line([-49,0,-49,-71,49,-71,49,6,37,61,-35,61],5,edge,film);
+      line([-56,-52,56,-52],7,gold);
+      for (const r of [51,36,19]) {
+        c.beginPath(); c.arc(0,24,r,0,Math.PI*2); c.fillStyle = film; c.fill(); c.strokeStyle = r === 51 ? edge : gold; c.lineWidth = 5; c.stroke();
+      }
+    }
+    return;
+  }
+  if (g.sp === 'pearlclam') {
+    const fan = () => {
+      line([0,55,-72,2,-68,-28,-47,-39,-31,-59,-13,-59,0,-72,13,-59,31,-59,47,-39,68,-28,72,2],5,edge,film);
+      pair(() => line([47,-37,0,50,15,-57],5,gold));
+    };
+    if (g.slot === 'armor') { fan(); gem(0,51,18); }
+    else if (g.slot === 'wing') pair(s => {
+      c.translate(42,22*s);
+      line([-38,-30,38,-30,38,28,-38,28],5,edge,film);
+      c.beginPath(); c.ellipse(0,-30,38,16,0,0,Math.PI*2); c.stroke();
+      for (const x of [-23,0,23]) gem(x,6,7);
+    });
+    else {
+      line([-8,16,8,16,10,81,-10,81],5,gold,film);
+      c.beginPath(); c.arc(0,-21,59,0,Math.PI*2); c.fillStyle = film; c.fill(); c.strokeStyle = edge; c.lineWidth = 6; c.stroke();
+      c.translate(0,-14); c.scale(.62,.62); fan();
+    }
+    return;
+  }
+  if (g.sp === 'inkoct') {
+    if (g.slot === 'armor') {
+      line([-80,26,-69,-33,-17,-74,17,-42,70,-50,46,-24,84,-8,43,12,10,74,-36,54],5,edge,film);
+      c.beginPath(); c.moveTo(-56,26); c.bezierCurveTo(-49,-54,47,-32,25,12); c.bezierCurveTo(9,45,-36,18,-12,-1);
+      c.strokeStyle = gold; c.lineWidth = 8; c.stroke();
+    } else if (g.slot === 'wing') pair(s => {
+      c.translate(0,17*s);
+      line([9,51,42,23,52,-13,29,-63,72,-26,81,3,67,30,44,47],5,edge,film);
+      line([26,42,60,17,68,-10],4,gold);
+    });
+    else {
+      line([5,11,50,-75,70,-65,28,22],5,edge,film);
+      line([6,2,35,19,18,50,-53,76,-24,41,-11,13],5,gold,film);
+      line([7,-8,42,11],6,gold);
+    }
+    return;
+  }
   if (g.sp === 'skyqilin') {
     const wheel = (r: number) => {
       for (const k of [1, .8]) {

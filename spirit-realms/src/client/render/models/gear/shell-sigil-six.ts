@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { ULT_BEASTS } from '../../../../shared/data/ult-beasts';
 import type { SixStyle } from '../../../../shared/data/ult-styles';
+import { isCrest } from './shell-crest';
 import { ShellBuilder, type P3, type TailMotion } from './shell';
 
 interface Crest { style: SixStyle; color: string; pattern: string; path: string }
 const paths: Record<string, string> = {
-  mossbun: 'M60 16A34 34 0 1 0 87 65Q42 75 60 16M75 23L52 52',
-  pebblehog: 'M12 66L30 35L39 50L53 18L87 76H13M52 53V76',
-  dewmoth: 'M50 68L15 76V22L50 45L85 22V76ZM50 30V70',
+  mossbun: 'M78 19A31 31 0 1 0 94 64Q53 82 61 42Q62 29 78 19M12 20L44 82',
+  pebblehog: 'M7 77L33 38L41 51L55 18L73 50L78 42L94 75M30 77L55 51L74 73',
+  dewmoth: 'M44 49L15 22V63ZM56 49L85 22V63ZM50 38V65M18 82L42 58M82 82L58 58',
   verdantstag: 'M50 85V52M12 40L50 61L88 40M31 51V17M69 51V17',
   cindercub: 'M29 79L15 47L36 55L52 13L80 52L69 79H44L50 56',
   glassscarab: 'M11 47L32 19H68L89 47L50 83ZM15 47H85M32 19L50 80L68 19',
@@ -18,8 +19,8 @@ const paths: Record<string, string> = {
   yetimp: 'M50 10V90M15 30L85 70M15 70L85 30M50 28L69 39V61L50 72L31 61V39Z',
   bubblefin: 'M50 9V24A26 26 0 1 0 76 50H91M18 77L31 65M55 44L70 21',
   coralturtle: 'M50 84V17M16 26V48L50 68L84 48V26M50 43L70 25',
-  inkoct: 'M50 84A34 34 0 1 1 84 50Q84 70 59 70T38 44L56 37L61 51',
-  pearlclam: 'M50 82L12 47L28 24L50 15L72 24L88 47ZM28 24L50 82L72 24',
+  inkoct: 'M61 86C-14 87 6 0 62 19C111 35 73 88 44 63C21 44 56 31 59 48',
+  pearlclam: 'M50 84Q43 60 14 54Q4 38 22 33Q21 13 39 18Q50 2 61 18Q79 13 78 33Q96 38 86 54Q57 60 50 84M22 33Q44 47 50 84Q56 47 78 33M39 18L50 84L61 18',
   cloudsheep: 'M50 85V51Q50 13 18 26V51H33M50 51Q50 13 82 26V51H67',
   windkoi: 'M12 27Q50 70 88 27M12 56Q50 99 88 56M50 13V45',
   starbeetle: 'M50 10L60 40L90 50L60 60L50 90L40 60L10 50L40 40Z',
@@ -72,11 +73,12 @@ export function paintCrests() {
   g.fillStyle = '#008000'; g.fillRect(0, 0, 1024, 1024);
   keys.forEach((key, i) => {
     g.save(); g.translate(i % 8 * 128 + 14, (i >> 3) * 128 + 14);
-    if (crests[key]?.style === 'bloom') { g.translate(20, 20); g.scale(.6, .6); }
+    if (key === 'mossbun') { g.translate(24.5, 14); g.scale(.51, .51); }
+    else if (crests[key]?.style === 'bloom') { g.translate(20, 20); g.scale(.6, .6); }
     g.lineJoin = 'round'; g.lineCap = 'round';
     const p = new Path2D(paths[key]);
-    g.strokeStyle = '#00caff'; g.lineWidth = 13; g.stroke(p);
-    g.strokeStyle = '#ffff60'; g.lineWidth = 7; g.stroke(p); g.restore();
+    g.strokeStyle = '#00caff'; g.lineWidth = key === 'pearlclam' ? 7 : key === 'mossbun' ? 11 : 13; g.stroke(p);
+    g.strokeStyle = '#ffff60'; g.lineWidth = key === 'dewmoth' || key === 'pearlclam' ? 4 : key === 'mossbun' ? 5 : 7; g.stroke(p); g.restore();
   });
   atlas = new THREE.CanvasTexture(c); atlas.flipY = false; return atlas;
 }
@@ -98,13 +100,18 @@ type Row = [y: number, half: number, v: number, gold?: number, offset?: number];
 export function buildSix(sp: string) {
   const b = new ShellBuilder(), { style, color } = crests[sp], tile = keys.indexOf(sp);
   const wheel = style === 'field' || style === 'beat', root: P3 = [0, style === 'beat' ? 1.83 : wheel ? 1.65 : 1.51, -.32];
+  // 越肩时钟口、外瓣最接近准星。绕原挂点收小整件，九片的枢轴和开度仍共用。
+  const scale = sp === 'pebblehog' ? .91 : sp === 'mossbun' ? .715 : 1;
+  const height = sp === 'pebblehog' ? .79 : sp === 'dewmoth' ? .85 : scale;
+  // 钟口降到肩线，瓦片贴背，起势仍绕原枢轴展开。
+  const bell = sp === 'pebblehog';
   for (let i = 0; i < (style === 'beat' ? 10 : 9); i++) {
     const j = (i + 1) >> 1, side = i % 2 ? j : -j;
     b.piece(style + i, { bone: 'hips', set: 'grand', tail: i === 9 ? 12 : i + 1, root, clean: true, at: i * .09 }, () => {
       const uv: [number, number][] = [];
       let x = 0, y = 0, z = 0, a = 0;
       const pt = (dx: number, dy: number, dz = 0): P3 => [
-        x + dx * cos(a) + dy * sin(a), root[1] + y + dy * cos(a) - dx * sin(a), root[2] + z + dz,
+        scale * (x + dx * cos(a) + dy * sin(a)), root[1] + height * (y + dy * cos(a) - dx * sin(a)), root[2] + scale * (z + dz),
       ];
       const v = (dx: number, dy: number, g = 0, u = 0, t = -1, dz = 0, reach = dy * .72 + .25) => {
         const id = b.v(pt(dx, dy, dz), Math.max(.02, Math.min(1, reach)), g);
@@ -133,7 +140,7 @@ export function buildSix(sp: string) {
       switch (style) {
         case 'brace': {
           const r = i / 3 | 0, s = [0, 1, -1][i % 3];
-          x = s * (.318 + r * .091); y = .887 - r * .323 - .064 * Math.abs(s); z = s ? .055 : -.07;
+          x = s * (.318 + r * .091); y = (bell ? .405 : .887) - r * .323 - .064 * Math.abs(s); z = (s ? .055 : -.07) + (bell ? .084 : 0);
           a = -s * (.33 + r * .07);
           const w = .15 + r * .041;
           sheet([[0, w, 0, r === 2 ? 1.1 : 0], [.035, w * .94, .05], [.219, w * .77, .9], [.276, w * (r ? .75 : .52), 1, .32]], .014, -.022 * s);
@@ -218,5 +225,6 @@ export function buildSix(sp: string) {
   }
   const geo = b.build(undefined, { full: '', half: '', paint: paintCrests });
   Object.assign(geo.userData, { motion: () => motion(style), stiff: 1, film: .55, time: [.68, .32], color, style });
+  if (isCrest(sp)) geo.userData.crest = sp;
   return geo;
 }

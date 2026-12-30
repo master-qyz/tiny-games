@@ -26,7 +26,7 @@ it('34只甲位各有主色与独立铭纹，九片同批', () => {
   }
 });
 
-for (const sp of ['pebblehog', 'mossbun', 'dewmoth', 'verdantstag', 'cindercub', 'inkoct']) {
+for (const sp of ['pebblehog', 'mossbun', 'dewmoth', 'verdantstag', 'cindercub', 'pearlclam', 'inkoct']) {
   const { style } = crests[sp];
   it(style + ' 逐格、满闪、动作收势和退场', async () => {
     const h = createHuman({ hue: 0, hair: 0, skin: 0, robe: 0 }) as HumanExt;

@@ -12,6 +12,10 @@ import { buildLeafox } from './shell-leafox';
 import { forgeArmor } from './shell-forge-armor';
 import { forgeStep, forgeRelic } from './shell-forge-kit';
 import { forgeEdge } from './shell-forge-edge';
+import type { CrestId } from './shell-crest';
+import { crestArmor } from './shell-crest-armor';
+import { crestStep, crestRelic } from './shell-crest-kit';
+import { crestEdge } from './shell-crest-edge';
 import type { WingMeta } from './wing';
 import { buildSigil } from './shell-sigil';
 import { ULT_BEASTS } from '../../../../shared/data/ult-beasts';
@@ -30,10 +34,16 @@ export interface ShellSet {
   /** 刃：握把为原点、+y 朝刃尖，只跟一根叫 blade 的骨头；不会化的兵器种类返回 null */ blade?(type: WeaponType): Geo | null;
 }
 const light = (sp: Parameters<typeof lightArmor>[0]): ShellSet => ({ get pal() { return ghostPal(sp); }, armor: loose => lightArmor(sp, loose) });
+const crest = (sp: CrestId, beam: string, gold: string): ShellSet => ({
+  pal: { beam, gold }, wing: { style: 'feet' },
+  armor: l => crestArmor(sp, l), step: l => crestStep(sp, l), relic: () => crestRelic(sp), blade: t => crestEdge(sp, t),
+});
 export const SHELLS: Record<string, ShellSet> = {
   leafox: { pal: LEAFOX_PAL, armor: l => pick(buildLeafox(l), ['armor']), step: l => pick(buildLeafox(l), ['step']), grand: buildLeafoxWheel, blade: buildLeafoxEdge },
   skyqilin: { pal: { beam: '#935aff' }, wing: { style: 'feet' }, armor: l => forgeArmor(true, l), step: l => forgeStep(true, l), relic: () => forgeRelic(true), blade: t => forgeEdge(true, t), grand: () => buildSigil('thunder', true, 'skyqilin') },
   swordspirit: { pal: { beam: '#4aafff', gold: '#d89539' }, wing: { style: 'board', mounted: true, stand: [.092, -.014], lift: .115 }, armor: l => forgeArmor(false, l), step: l => forgeStep(false, l), relic: () => forgeRelic(false), blade: t => forgeEdge(false, t), grand: () => buildSigil('sword', true, 'swordspirit') },
+  pebblehog: crest('pebblehog', '#fa8d32', '#ffda70'), mossbun: crest('mossbun', '#89d17b', '#ffe1a0'), dewmoth: crest('dewmoth', '#6096ff', '#ff902f'),
+  verdantstag: crest('verdantstag', '#ff5724', '#ffc354'), pearlclam: crest('pearlclam', '#d476ff', '#ffe3a2'), inkoct: crest('inkoct', '#9353f5', '#ffda89'),
   phoenixling: light('phoenixling'), voltel: light('voltel'), gravebat: light('gravebat'),
 };
 const KEY: Record<ActiveSlot, 'armor' | 'step' | 'relic' | 'blade'> = { weapon: 'blade', armor: 'armor', wing: 'step', relic: 'relic' };
