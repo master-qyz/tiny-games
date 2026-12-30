@@ -7,6 +7,7 @@ import { clamp, smooth } from '../../core/util.js';
 import { createCharacter } from '../../art/characters.js';
 import { LOOT } from '../../data/loot.js';
 import { gearLevels } from '../../data/stages.js';
+import { OVER } from '../../data/tune/kit.js';
 import { GAG as K } from '../../data/tune/gags.js';
 import { pickGag } from '../../game/gags.js';
 import { still } from './props.js';
@@ -79,8 +80,9 @@ export class Bit {
     if(this.out) { packed(this,t); if(t>0) S.van.update(dt); } else { S.player.ch.root.visible=false; playBit(this,u); }
     const wide=this.id==='round'||this.id==='box'||this.id==='belt'||this.id==='stamp'||this.id==='ring', away=this.out?smooth(clamp((t-K.van.tight)/(this.secs-K.van.tight),0,1)):0;
     const C=K.shot, shot=this.out?C.van:wide?C.wide:C.pair, r=S.engine.w/S.engine.h, p=this.root.position;
-    const d=Math.max(shot[0]/r,shot[1])*.5/Math.tan(K.lens*Math.PI/360)*(1-K.push*smooth(u)*Math.min(S.engine.shakeScale,1));
-    aim.set(p.x,shot[2],p.z);
+    const load=this.out ? S.van.roof?.stack?.height || 0 : 0;
+    const d=(1+load*OVER.outZoom)*Math.max(shot[0]/r,shot[1])*.5/Math.tan(K.lens*Math.PI/360)*(1-K.push*smooth(u)*Math.min(S.engine.shakeScale,1));
+    aim.set(p.x,shot[2]+load*OVER.outAim,p.z);
     from.set(p.x+(this.out?C.truck:C.side)*d,aim.y+(this.out?C.lift:K.pitch)*d,p.z+d+away*C.zoom);
     S.cam.shot(from,aim,K.lens);
   }

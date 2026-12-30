@@ -1,5 +1,6 @@
 // 启动、主循环、场景切换、一单从出发到回街的分流
 import { FrameLog, nextFrame } from './core/performance.js';
+import { OVER } from './data/tune/kit.js';
 import { PACE } from './data/tune/quality.js';
 import { Engine, breathe } from './core/engine.js';
 import { primeFaces } from './art/characters.js';
@@ -96,9 +97,9 @@ class Game {
     this.feats(null, true); this.state.bus.on('chapter', () => this.feats()); // 平台成就：以前记下的开机再报一遍；金猫到家不走结算，听换章
     await fonts;
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || 'corner';
-    const opt = { ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
+    const opt = { over: Q.has('over') ? !!n('over') : undefined, ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
     if (start === 'heist') await this.start({ place, ...opt });
-    else if (start === 'escape') await this.go('escape', { run: this.fakeRun(place, opt) });
+    else if (start === 'escape') await this.go('escape', { run: this.fakeRun(place, { ...opt, load:n('load') }) });
     else if (pick) this.pickOne(); // 开机那块牌子照样收，选关页自己把街转出来
     else await this.go('street', { mode: Q.get('mode') || 'title' });
     const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
@@ -277,18 +278,18 @@ class Game {
   // ---------- 调试 ----------
   /** 网址参数和机器人的写法 → createRun 的 [卡, opt]。place 地点 id；gear 不给就用打这一家该有的底子，'save' 用存档里的，'cargo:2,shoes:1' 或 { cargo:2 } 改几样；kit 'mitts,bear' 或整个口袋，不问拥没拥有；
    *  night 特殊地点今晚什么样，银行则是货单或突发的名字；first 第一次来（信用社 = 那一单固定牌）；relic 今晚的老物件：id、{ id, night } 或 null 没有；其余原样 */
-  _force({ place = 'corner', tier, ch, kit, gear = 'fair', night, seed = 1, plan, first, relic }) {
+  _force({ place = 'corner', tier, ch, kit, gear = 'fair', night, seed = 1, plan, first, relic, over }) {
     const p = placeOf(place), bank = p.kind === 'bank', ids = typeof kit === 'string' ? kit.split(',').filter(Boolean) : null, bag = ids ? { items: ids.filter((i) => ITEMS[i]), crew: ids.filter((i) => CREW[i]) } : kit || null;
     if (/:/.test(gear)) gear = Object.fromEntries(gear.split(',').map((x) => x.split(':')).map(([k, v]) => [k, +v]));
     const card = blank({ place: p.id, kind: plan?.big ? 'big' : plan?.mini ? 'mini' : p.kind === 'finale' ? 'zero' : p.kind, tier: tier || 1, seed: (seed >>> 0) % 2 ** 28 || 1, ...(bank && night && (EVENTS[night] ? { hint: night, hits: true } : { manifest: night })), ...(first && p.id === 'corner' && { id: 'first' }) });
-    const force = { ...(tier && { tier }), ...(ch && { ch }), ...(gear !== 'save' && { gear }), ...(plan && { plan }), ...(bag && { kit: true }), ...(!bank && night && { night }), ...(first !== undefined && { first }), ...(relic !== undefined && { relic }) }; return [card, { ...(bag && { kit: bag }), force }];
+    const force = { over, ...(tier && { tier }), ...(ch && { ch }), ...(gear !== 'save' && { gear }), ...(plan && { plan }), ...(bag && { kit: true }), ...(!bank && night && { night }), ...(first !== undefined && { first }), ...(relic !== undefined && { relic }) }; return [card, { ...(bag && { kit: bag }), force }];
   }
-  /** __vr.debug.start({ place, tier, ch, kit, gear, night, seed, plan, save, first, relic })。save 可以给一整份存档，先换上再出发 */
+  /** __vr.debug.start({ place, tier, ch, kit, gear, night, seed, plan, save, first, relic, over })。save 可以给一整份存档，先换上再出发 */
   start({ save, ...o } = {}) { if (save) this.state.load(save); return this.startRun(...this._force(o)); }
   /** 直达撤离用的假行动：按格子塞钞票、金条、硬币，塞到车厢的 load 成。o 除了 load、stars 都和 start 的一样 */
   fakeRun(place, { load = 0.7, stars, ...o } = {}) {
-    const run = createRun(this.state.d, ...this._force({ place, ...o })), cap = run.stats.vanSlots * load; let w = 0, i = 0;
-    while (w < cap && i < 900) { const type = i % 9 === 0 ? ['gold', 'coin'][(i / 9) % 2] : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value * run.mult), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; i++; }
+    const run = createRun(this.state.d, ...this._force({ place, ...o })), bay = run.stats.vanSlots, cap = bay * (run.over ? Math.min(1+OVER.slots,load) : load); let w = 0, i = 0;
+    while (w < cap && i < 900) { const type = i % 9 === 0 ? ['gold', 'coin'][(i / 9) % 2] : 'cash', roof = run.over && w >= bay, id = run.over && w + LOOT[type].slots > (roof ? bay*(1+OVER.slots) : bay) ? 'cash' : type, t = LOOT[id]; run.cargo.push({ ...(roof && { roof, tie:i }), type:id, name: t.name, n: 1, value: Math.round(t.value * run.mult), slots: t.slots }); run.count[id] = (run.count[id] || 0) + 1; w += t.slots; i++; }
     run.stars = stars || run.stars0; run.clear = 0.5; run.loadRatio = w / run.stats.vanSlots; run.how = 'door'; return run;
   }
 }

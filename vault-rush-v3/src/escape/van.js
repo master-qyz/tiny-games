@@ -7,7 +7,11 @@ import { REFLECT_LAYER } from './reflect.js';
 import { cashGeo, goldGeo, cashMat, goldMat, lootMesh } from '../art/loot.js';
 import { clamp, damp, lerp, makeRng } from '../core/util.js';
 import { Body, VAN } from './hull.js';
-import { BITE } from '../data/tune.js';
+import { Roof } from '../heist/stack.js';
+import { weight, dropTop } from '../game/slots.js';
+import { bundle } from '../art/roof.js';
+import { L } from '../i18n.js';
+import { BITE, OVER } from '../data/tune.js';
 import { thinVan, thick } from './lod.js';
 
 const G = 24;              // 街机重力
@@ -20,7 +24,7 @@ export class Van extends Body {
     this.model = createVan({ level: up.engine, shell: g.run.kit.shell });
     this.model.setLevel?.(up.engine, up); this.model.setShift?.((this.model.length - 5) / 2); // 加长的货厢前后各分一半，盒子还在正中
     this.root = this.model.root; g.scene.add(this.root);
-    this.load = clamp(g.run.loadRatio, 0, 1);
+    this.load = weight(g.run.loadRatio,g.run.over);
     this.boostK = 1 + (st.topSpeed - 1) * 0.62;             // 引擎加成（世界速度里略收敛，表盘按足额显示）
     this.dispK = (3.6 * 1.32 * st.topSpeed) / this.boostK;  // m/s → 表盘 km/h
     this.top0 = g.R.speed * this.boostK * (1 - st.loadPenalty * this.load);
@@ -34,6 +38,11 @@ export class Van extends Body {
     this.yaw = 0; this.pitch = 0; this.roll = 0; this.sus = 0; this.susV = 0; this.wob = 0;
     this.tumble = null; this.push = 0; this.speedMul = 1; this.latA = 0; this.acc = 0; this.lift = 0;
     this.jy = this.jr = this.jp = this.jvy = this.jvr = this.jvp = 0; this.braking = false; // 挨撞时车身一歪：偏航、侧倾、点头三根小弹簧
+    if (g.run.over && g.run.cargo.some(c => c.roof)) {
+      this.roof = new Roof(this.model,st.vanSlots*OVER.slots); this.roof.rebuild(g.run.cargo);
+      this.rolling = b => g.police.rollOver(b); this.tilt = 0; this.turning = false; this.pools = {};
+      for (const c of g.run.cargo) if (c.roof && !this.pools[c.type]) this.pools[c.type] = g.dyn.def('spill_'+c.type,() => bundle(c.type),OVER.fly.cap,{ cast: false });
+    }
     this._cargo();
     this.model.doors?.open?.(0.8);
   }
@@ -54,7 +63,7 @@ export class Van extends Body {
     this.jvr += -H.nx * 3.4 * k; this.jvy += (-H.nx * lever * 2.6 + H.ns * clamp(H.x - this.x, -1, 1) * 1.1) * k; this.jvp += -H.ns * 2.3 * k; this.susV += 1.6 * k * Math.abs(H.ns);
   }
   /** 满载惩罚随掉货减轻 */
-  get penal() { return this.g.run.stats.loadPenalty * this.load * this.g.remain; }
+  get penal() { return this.g.run.stats.loadPenalty * this.load * this.g.bayRemain; }
   get top() { return this.g.R.speed * this.boostK * (1 - this.penal) * (this.flat > 0 ? 0.76 : 1) * this.speedMul * this.g.mult.get('speed'); }
   get handling() { return this.g.run.stats.handling * (1 - this.penal * 0.6) * (this.flat > 0 ? 0.6 : 1) * this.g.mult.get('turn'); }
   get kmh() { return this.v * this.dispK; }
@@ -111,6 +120,11 @@ export class Van extends Body {
       this.scrape = 1;
       if (!this.air) { this.v -= this.v * 0.34 * dt; g.scraping(sd, dt); }
     } else if (Math.abs(this.x) > w - this.hw + 0.35 && !this.air) this.wob = Math.max(this.wob, 0.35);
+    if (this.roof?.fill && !this.air && !g.guard && g.t > g.introT) {
+      const turn = Math.abs(this.latA - k*this.v*this.v);
+      if (!this.turning && turn > OVER.turn) { this.turning = true; this.spill(turn > OVER.turn*OVER.hard,Math.sign(this.latA-k*this.v*this.v)); }
+      if (turn < OVER.turn*OVER.reset) this.turning = false;
+    }
     this._vertical(dt);
     this.braking = brake; this._yaw(dt); this.fit(); // 碰撞结算完再摆模型，见 pose()
   }
@@ -165,6 +179,10 @@ export class Van extends Body {
     } else if (this.air) T.place(this.root,this.s,this.x,this.h,this.yaw + this.jy,this.pitch + this.jp,lean);
     else { const yaw = this.yaw + this.jy; T.place(this.root,this.s,this.x,this.h,yaw,slope * Math.cos(yaw),slope * Math.sin(yaw)); }
     this.model.animate(dt, { speed: this.v, steer: -this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) }); if (on) plantRoad(this.model,g,this.s); if (this.thin !== thick()) { this.thin = thick(); thinVan(this); }
+    if (this.roof?.fill) {
+      this.tilt = damp(this.tilt,clamp((this.latA-T.at(this.s).k*this.v*this.v)/OVER.turn,-1,1),OVER.spring,dt);
+      this.roof.pose(this.tilt,clamp(this.sus*OVER.spring,-1,1));
+    }
     this.doorT = (this.doorT || 0) + dt * (4 + this.v * 0.2);
     this.model.doors?.open?.(clamp(0.8 + Math.sin(this.doorT) * 0.07 + Math.abs(this.sus) * 0.8 + clamp(-this.acc, 0, 20) * 0.006, 0.4, 1) + (g.storm?.door || 0));
     // 车灯与影子
@@ -192,7 +210,7 @@ export class Van extends Body {
   _cargo() {
     const run = this.g.run, C = this.model.cargo, S = this.model.cargoSize || { x: 1.6, y: 1, z: 2.6 };
     if (!C) return;
-    const n = {}; for (const c of run.cargo) n[c.type] = (n[c.type] || 0) + (c.n || 1); // 一摞算几捆就画几捆
+    const n = {}; for (const c of run.cargo) if (!c.roof) n[c.type] = (n[c.type] || 0) + (c.n || 1); // 一摞算几捆就画几捆
     const grp = new THREE.Group(); C.add(grp);
     // 大件靠前壁（+Z），小件从前往后码，尾门附近也铺一层，追车视角看得见
     let zf = S.z / 2; const zb = -S.z / 2;
@@ -221,6 +239,19 @@ export class Van extends Body {
     if (n.trophy) { const m = lootMesh('trophy', { skin: run.skin }); m.position.set(0, 0.42, zb + 0.75); grp.add(m); }
     grp.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.userData.loot = true; } }); // 车厢里的货：不单独投影，也不进倒影
     this.model.setLoad?.(this.load);
+  }
+  /** 从最上面飞出去，按货物原件扣一次。车厢的损失另算。 */
+  spill(heavy, side) {
+    const g = this.g, r = this.roof; if (!r?.fill || g.over || g.guard) return;
+    const { out, lost } = dropTop(g.run,heavy ? OVER.heavy : OVER.light), k = OVER.fly;
+    for (let i=0; i<out.length; i++) {
+      const c = out[i], p = r.vis.get(c), dir = i ? (i%2 ? -1 : 1) : -side;
+      g.bodies.add(this.pools[c.type],this.s + r.root.position.z + (p?.z || 0),this.x - (p?.x || 0),this.h+r.root.position.y+(p?.y ?? r.height),{
+        vs: this.v*k.speed, vx: dir*k.spread, vy: k.lift+i, spin: k.spin, scale: p?.s || 1, lift: (p?.h || k.touch)/2, bounce: k.bounce, life: k.life, onstep: this.rolling });
+      g.run.loadRatio -= c.slots / g.run.stats.vanSlots;
+    }
+    this.load = weight(g.run.loadRatio,true); r.rebuild(g.run.cargo); g.roofCash -= lost;
+    this.susV += OVER.kick; g.hud.lose(); g._minus(lost,L('车顶','Roof'),1); g.audio.play('drop'); g.engine.shake(OVER.shake);
   }
   /** 按剩余价值比例减少可见的货 */
   setRemain(r) { for (const it of this.items || []) it.m.count = Math.max(r > 0.02 ? 2 : 0, Math.round(it.n * r)); }

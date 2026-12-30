@@ -8,7 +8,7 @@ import { LOOT, BOX_DROPS } from '../../src/data/loot.js';
 import { SAFE_DROPS } from '../../src/data/rooms.js';
 import { GEAR } from '../../src/data/gear.js';
 import { banks, placeOf } from '../../src/data/places.js';
-import { ECO } from '../../src/data/tune.js';
+import { ECO, OVER as ROOF } from '../../src/data/tune.js';
 import { fairGear } from '../../src/game/eco.js';
 
 /** furn.js 会带进建模代码，模块加载时要摸一下 document：给个什么都接得住的假货 */
@@ -57,7 +57,7 @@ const SKILL = .62, OVER = 22, TROPHY = .75, DETOUR = 1;                         
 /** 两处之间大概走几米：同一间直着走，隔着墙得从门绕（最多绕回车那儿） */
 const pair = (a, b) => { const e = Math.hypot(a.x - b.x, a.z - b.z) * 1.2; return a.room === b.room ? e : Math.min(e + 5, (a.d ?? 20) + (b.d ?? 20)); };
 /** list = 一副牌的货；g = 装备级数 { backpack:2, … }。返回 { value 底价, slots 收获几格, cap 车位, ratio, spots 摸了几处, pieces 搬了几件 } */
-export function haul(place, list, g) {
+export function haul(place, list, g, over = false) {
   const p = placeOf(place), cap = eff('cargo', 'vanSlots', g.cargo), pack = eff('backpack', 'bagCap', g.backpack), arms = eff('exo', 'stackMax', g.exo), v = eff('shoes', 'moveSpeed', g.shoes) * 1.12, ls = eff('exo', 'loadSlow', g.exo), grab = eff('gloves', 'grabRate', g.gloves), stack = eff('gloves', 'stackRate', g.gloves), lock = lockT(eff('gloves', 'lockZone', g.gloves));
   const slow = (kg) => 1 / (1 + kg * .0105 * ls), todo = list.filter((u) => u.type !== 'trophy').map((u) => ({ ...u, left: u.n })), got = [];
   const trip = (u) => { // 这一趟拿几件、花几秒
@@ -90,7 +90,14 @@ export function haul(place, list, g) {
   // 装车：先放镇店货，再按每格价钱从高到低
   const T = TROPHY, jack = LOOT.trophy, all = got.reduce((a, x) => a + x[1], 0) + jack.slots * T;
   let room = cap - jack.slots * T, value = jack.value * p.trophyMul * T; got.sort((a, b) => b[0] / b[1] - a[0] / a[1]); for (const [w, s] of got) if (s <= room + 1e-9) { room -= s; value += w; }
-  return { value, slots: all, cap, ratio: all / cap, spots: seen.size, pieces };
+  const result = { value, slots: all, cap, ratio: all / cap, spots: seen.size, pieces };
+  if (over) {
+    // 同一手货多一层空间。差额按安稳驾驶保住的份额算，收入表里车厢原本就扣过 ROAD。
+    let left = cap * (1+ROOF.slots) - jack.slots*T, full = jack.value * p.trophyMul*T;
+    for (const [w,s] of got) if (s<=left) { left -= s; full += w; }
+    result.more = value + (full-value)*ROOF.keep/ROAD;
+  }
+  return result;
 }
 
 /** 特殊地点的地形不像银行绕，实战系数取 1；豪宅看天色，平均走快三成，又没有镇店货，那三格按钞票算。f 跑的时候换上这套数，跑完还回去；银行原样跑 */

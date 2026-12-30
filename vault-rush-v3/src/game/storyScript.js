@@ -8,6 +8,7 @@ import { fresh } from './fresh.js';
 import { buy, canBuy, fairGear, price } from './eco.js';
 import { ensure } from './night.js';
 import { sites } from './progress.js';
+import { roofGain } from './guess.js';
 import { createRun } from './run.js';
 import { settle } from './settle.js';
 import { windOf } from '../escape/wind.js';
@@ -21,12 +22,12 @@ export function strength(d) {
 }
 /**
  * 打一单：真的开一单，把结果填上，真的结算。零号金库不结算，记 actDone，三幕都过就回家
- * o = { ok 得手, k 搬回来是平时的几成, relic 老物件装上车了, chain 连环劫的一站, take 接委托, tally 灯会的数 } → run（run.sum 是小票；零号金库没有）
+ * o = { ok 得手, k 搬回来是平时的几成, roof 另估车顶的增收（默认按给定的货款结算）, relic 老物件装上车了, chain 连环劫的一站, take 接委托, tally 灯会的数 } → run（run.sum 是小票；零号金库没有）
  */
-export function playCard(d, card, { ok = true, k = 1, relic = true, chain = false, take = false, tally = null } = {}) {
+export function playCard(d, card, { ok = true, k = 1, relic = true, chain = false, take = false, tally = null, roof = false } = {}) {
   const run = createRun(d, card, { chain, take }), p = run.plan;
   if (p.act) { actDone(d, p.act, ok); if (d.story.finale.act > 3) cameHome(d); return run; }
-  if (!p.mini) run.cargo.push({ type: 'cash', n: 60, value: Math.round(run.par * k * strength(d)) });
+  if (!p.mini) run.cargo.push({ type: 'cash', n: 60, value: Math.round(run.par * k * strength(d) * (roof && run.over ? roofGain(run.place,run.ch) : 1)) });
   Object.assign(run, { escaped: ok, busted: !ok, how: ok ? 'door' : 'bust', miniOk: ok, jobOk: ok && take, bigHome: ok && !!p.big, alarmAt: 60, used: 90, roadSecs: 60, clear: .4, stars: p.act ? 0 : 2, moves: { ...MOVES }, tally }); if (!p.mini) run.wind = windOf(d, run.place.id); run.rooms.opened = Math.max(3, run.hand.rooms.length - 1); if (run.relic && relic && ok) run.relic.state = 'van';
   settle(d, run); return run;
 }

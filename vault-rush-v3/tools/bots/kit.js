@@ -41,6 +41,13 @@ export class Hand {
 export const scripts = {
   ...trayScripts,
   ...wokScripts,
+  'over-roof': { opt: { place: 'savings', kit: '', ch: 2, over: true, relic: null }, go(T,S) {
+    const V = S.van, cap = V.cap; T.begin(); V.cap = cap;
+    for (let i = 0; i < cap; i++) V.load(S.take.make('coin',{ kind: 'sack' }));
+    T.sec(1); T.bag('cash',8); T.at(V.at.x,V.at.rear+1); T.sec(2);
+    const top = S.run.cargo.filter(c => c.roof), it = S.take.make('trophy',{kind:'art'}), p = V.load(it); T.sec(1);
+    return { cap, roof: V.roof.used, ok: [['满厢接着卸',top.length === 8], ['镇店货优先进厢',p && !p.c.roof && !p.evicted.length], ['腾出四格',V.used === cap && V.roof.used === 5], ['看到捆好的货',V.roof.stack?.vis.size === 12 && !!T.sfx.hitch]] };
+  } },
   'mitts-toss': { opt: { place: 'savings', kit: 'mitts' }, go(T, S) {
     T.begin(); T.at(0, S.van.at.rear + 8, 0); T.bag('cash', 8); const h0 = S.run.hoops, lit = T.shoot(8.2), c = T.mine(), P = S.player; T.tower(6); T.shoot(5); const gold = S.run.cargo.filter((q) => q.type === 'gold' && q.m.hoop).length; S.carry.release(); T.sec(1); T.at(0, 0, 0); const it = T.prize(), q0 = it?.q, z = S.van.at.rear + 9; T.at(S.van.at.x, z, 0); const T0 = S.t; T.sec(0.3, { throw: true }); T.step(); const air = !P.held, x0 = P.pos.z; T.sec(1.4, { move: { x: 0, y: -1 }, run: true }, () => !!P.held);
     return { cash: c.length, hoops: S.run.hoops - h0, gold, air: r2(S.t - T0), ran: r2(P.pos.z - x0), q: it && r2(it.q), ok: [['金圈亮了', lit], ['一包 8 捆全进', c.length === 8 && c.every((k) => k.m.hoop && k.m.far)], ['整包只算一投、金条一次四根', S.run.hoops - h0 === 2 && gold === 4], ['镇店货离手', air], ['跑过去接住', P.held?.item === it && it.q === q0], ['有接住的声', !!T.sfx.catchpaw]] };

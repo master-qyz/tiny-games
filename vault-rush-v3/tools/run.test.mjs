@@ -21,7 +21,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o)), save = (ch = 1, o = {}) => {
 const card = (place, o = {}) => ({ id: 'bank:' + place, place, kind: placeOf(place).kind === 'special' ? 'special' : placeOf(place).kind === 'finale' ? 'zero' : 'bank', tier: 1, manifest: 'plain', seed: 4242, hint: null, hits: false, bounty: null, pay: 0, shadow: null, badge: null, script: null, ...o });
 /** 施工总图 1.3 的字段名单。场景和插件只许写这里有的 */
 const FIELDS = `no seed place map rank skin route ch tier plan mult par night sp hand kit relic mods stats time quiet0 stars0
-  cargo count seized overT alarmAt alarmBy stars grabs hearts boxes smashed hoops bestStack perfectArt trips loud afterBell moves rooms drills clear left used chase tally jobOk miniOk
+  over cargo spilled count seized overT alarmAt alarmBy stars grabs hearts boxes smashed hoops bestStack perfectArt trips loud afterBell moves rooms drills clear left used chase tally jobOk miniOk
   stackFell swish dodges downs heavyN crewN quietMax vanFull swapped decoy rolled whole stuck busted quit empty how
   chainN armor0 warOf bigHome keep settled ok sum lost nearMiss nearCash wrecks armorLeft jumped beatTrain escaped roadSecs`.split(/\s+/);
 

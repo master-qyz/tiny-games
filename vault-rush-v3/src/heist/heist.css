@@ -220,3 +220,7 @@
 .hh-mash { position: absolute; z-index: 5; top: 34%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; padding: 8px 16px 12px; border: 2px solid #fff2c7; border-radius: 13px; color: #fff9e6; background: #b52e19; font: 900 clamp(17px, 4vw, 23px)/1.2 var(--body); box-shadow: var(--sh-hud); }
 .hh-mash[hidden] { display: none; } .hh-mash .kc { --kh: 34px; } .hh-mash > i { position: absolute; bottom: 0; left: 0; width: 100%; height: 5px; background: #ffde58; transform-origin: left; }
 .hh:has(.hh-mash:not([hidden])) :is(.hh-tut, .hh-radio, .hh-card) { visibility: hidden; }
+
+.hh-load.roof { gap: 5px; } .hh-load.roof > .ic { display: none; } .hh-load.roof b { min-width: 0; font-size: 1em; } .hh-load.roof .top { color: #63f6e1; }
+.hh-load.roof .tw { margin-left: 0; --hc: #63f6e1; } .hh-load.roof .tw .f { background: linear-gradient(#8affec,#25bfa9); }
+.hh-load.roof.full .tw { box-shadow: 0 0 0 2px #ff5729; } .hh-load.roof.full .top { color: #ffac76; }

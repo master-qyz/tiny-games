@@ -1,21 +1,23 @@
 // 预计收益：照现在的装备、技能、店、带的道具，估下一单能到手多少。行动页只读它。纯函数，不改存档，数字在 tune/eco.js 的 GUESS。
 // 做法：每单得手时把“这个人的手气”记下来（到手 ÷ 尺子 ÷ 当时的装备有多强），下一单 = 尺子 × 现在的装备有多强 × 手气。
 // 所以买了东西数字当场就涨；失手的单不算；换了一章、换了一家，按那一章该有的装备去比。
-import { GUESS as G } from '../data/tune.js';
+import { canOver } from './slots.js';
+import { OVER, GUESS as G } from '../data/tune.js';
 import { placeOf } from '../data/places.js';
 import { fairGear, par } from './eco.js';
 import { stats } from './stats.js';
 
 /** 这套属性在这家能搬回多少，只有大小没有单位 */
-function reach(st, place) {
-  let k = ((place.time + st.timeBonus + G.over) / (place.time + G.over)) ** G.time; for (const id in G.exp) k *= st[id] ** G.exp[id];
+function reach(st, place, roof) {
+  let k = ((place.time + st.timeBonus + G.over) / (place.time + G.over)) ** G.time; for (const id in G.exp) k *= st[id] ** (roof && id === 'vanSlots' ? OVER.exp : G.exp[id]);
   return k * (1 + st.sell + st.art * G.art + place.stars * st.starPay) * (1 + G.exp.grabRate * (st.comboRate - 1)); // 连扫越快也算手快
 }
 const bare = { gear: {}, tal: {}, story: { ch: 1 }, street: { shops: {}, plaza: {} } }, memo = {};
 /** 那一章的普通人（只有装备）有多强：比它强几成，就多赚几成 */
-const norm = (ch, place) => (memo[ch + place.id] ||= reach(stats({ ...bare, gear: fairGear(Math.min(Math.max(ch, 1), 6)) }), place));
+const norm = (ch, place, roof) => (memo[ch + place.id + roof] ||= reach(stats({ ...bare, gear: fairGear(Math.min(Math.max(ch, 1), 6)) }), place, roof));
 /** 这套属性比那一章的普通人强多少倍 */
-export const edge = (st, place, ch) => reach(st, place) / norm(ch, place);
+export const roofGain = (place, ch) => OVER.gain[place.id]?.[Math.min(ch,6)-OVER.chapter] ?? 1;
+export const edge = (st, place, ch, roof = false) => reach(st, place, roof) / norm(ch, place, roof) * (roof ? roofGain(place,ch) : 1);
 
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 /** 手气：最近几单得手的，最后一单占一半。老存档的记录里没有“手气”，就用那几单的到手除以尺子和现在的装备 */
@@ -24,7 +26,7 @@ function luck(d, now) {
   const last = all.at(-1); return Math.min(G.clamp[1], Math.max(G.clamp[0], last, avg(all) * (1 - G.last) + last * G.last)); // 不低于最近那一单：东西都还在，没有理由越干越少
 }
 /** 结算时叫：这一单的手气。take 真正靠自己赚到的（不算街坊的红包、委托奖金） */
-export const luckOf = (run, take) => (run.par > 0 && take > 0 ? +(take / run.par / edge(run.stats, run.place, run.ch)).toFixed(3) : 0);
+export const luckOf = (run, take) => (run.par > 0 && take > 0 ? +(take / run.par / edge(run.stats, run.place, run.ch, run.over)).toFixed(3) : 0);
 
 /** 上一单以后买的装备、技能退回去是什么样：用来说“买完以后多了多少” */
 function before(d) { const gear = { ...d.gear }, tal = { ...d.tal }; for (const [key, lv] of Object.entries(d.street.bought || {})) { const [kind, id] = key.split(':'); if (kind === 'gear') gear[id] = lv; else if (kind === 'tal') tal[id] = lv; } return { ...d, gear, tal }; }
@@ -33,6 +35,6 @@ function before(d) { const gear = { ...d.gear }, tal = { ...d.tal }; for (const 
  * → { mid 中间数, lo, hi 写给人看的范围, was 上一单以后没买东西的话是多少, gear 装备让你多拿多少 }
  */
 export function guess(d, card, kit = null) {
-  const p = placeOf(card.place), ch = d.story.ch, now = edge(stats(d, kit), p, ch), k = luck(d, now), base = par(p, card.tier, ch), at = (x) => base * (k ? x * k : G.first * x / edge(stats({ ...bare, story: d.story }), p, ch)), mid = at(now);
-  return { mid, lo: mid * G.lo, hi: mid * (G.more[p.id] || G.hi), was: at(edge(stats(before(d), kit), p, ch)), gear: Math.max(0, mid - at(edge(stats({ ...d, gear: {} }, kit), p, ch))) };
+  const p = placeOf(card.place), ch = d.story.ch, roof = canOver(ch,p,kit?.items || [],card,card.script?.plan), estimate = save => edge(stats(save,kit),p,ch,roof), now = estimate(d), k = luck(d, now), base = par(p, card.tier, ch), at = (x) => base * (k ? x * k : G.first * x / edge(stats({ ...bare, story: d.story }), p, ch)), mid = at(now);
+  return { mid, lo: mid * G.lo, hi: mid * (G.more[p.id] || G.hi), was: at(estimate(before(d))), gear: Math.max(0, mid - at(estimate({ ...d, gear: {} }))) };
 }

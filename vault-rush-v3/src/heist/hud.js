@@ -68,6 +68,9 @@ export class Hud {
       (E.mark = h('div.hh-edge.mark', { hidden: true }, h('i.hpt'), icon('winch'), (E.markT = h('b')))),
       (E.keys = h('div.hh-keys')));
     E.staV = E.sta.querySelector('.v'); for (const k of ['goal', 'arrow', 'mark']) E[k]._pt = E[k].firstChild;
+    if (S.van.roof) {
+      E.load.classList.add('roof'); E.ldB.before(E.ldN, h('span.top', L('车顶','Roof'))); E.load.append(E.top = h('b.num.top'));
+    } else if (S.run.sp || S.run.plan.big || S.run.plan.act || S.run.plan.mini || S.run.warOf || S.run.plan.lamp) this.onlyBay = L('只装车厢', 'Cargo bay only');
     S.ui.hud.append(this.root);
     this._buildLock(); this._holdKey = null; this._keys();
   }
@@ -129,12 +132,16 @@ export class Hud {
   _mine(P) { const H = P.held; let n = P.bagSlots; if (!H) return n; if (H.bars) for (const b of H.bars) n += slotsOf(b.it); else if (Array.isArray(H.h)) for (const b of H.h) n += slotsOf(b.it); else if (H.item) n += LOOT[H.item.type].free ? 0 : slotsOf(H.item); else if (H.p) n += H.p.slots ?? LOOT[H.p.type].slots; else n += H.slots || 0; return n; }
   /** 车厢这一行：一格一个车位。实心 = 已装，斜纹 = 手里和背上的，红边 = 要换下来的旧货，金框 = 镇店货；拖斗单独一小段。合成一个字符串，变了才重画 */
   _load(P) {
-    const E = this.e, V = this.S.van, W = V.trailer, mine = this._mine(P), gem = this.S.run.cargo.find((c) => c.trophy)?.slots || 0, full = V.full > V.total - 1 / 16, s = `${V.used}|${V.cap}|${mine}|${gem}|${W ? W.used + '/' + W.cap : ''}`; if (this.c.load === s) return; this.c.load = s;
+    const E = this.e, V = this.S.van, W = V.trailer || V.roof, mine = this._mine(P), gem = this.S.run.cargo.find((c) => c.trophy)?.slots || 0, full = V.full > V.total - 1 / 16, s = `${V.used}|${V.cap}|${mine}|${gem}|${W ? W.used + '/' + W.cap : ''}`; if (this.c.load === s) return; this.c.load = s;
     const unit = V.total > 48 ? 4 : V.total > 24 ? 2 : 1, fit = Math.min(mine, V.cap - V.used), over = Math.max(0, mine - fit - (W ? W.cap - W.used : 0));
     E.ldA.style.setProperty('--n', V.cap / unit); E.ldA.style.flexGrow = V.cap; this.bar('lf', E.ldF, V.used / V.cap); this.clip('lg', E.ldG, (V.used + fit) / V.cap);
     const o = Math.min(over, V.used); E.ldR.hidden = !(o > 0); if (o > 0) { E.ldR.style.left = `${((V.used - o) / V.cap) * 100}%`; E.ldR.style.width = `${(o / V.cap) * 100}%`; } E.ldT.hidden = !gem; if (gem) E.ldT.style.width = `${(gem / V.cap) * 100}%`;
     if (E.ldB.hidden === !!W) E.ldB.hidden = !W; if (W) { E.ldB.style.setProperty('--n', W.cap / unit); E.ldB.style.flexGrow = W.cap; this.bar('le', E.ldE, W.used / W.cap); this.clip('lh', E.ldH, (W.used + Math.min(mine - fit, W.cap - W.used)) / W.cap); }
-    this.cls('lu', E.load, 'full', full); if (this.set('ll', E.ldL, full ? L('车满了，换贵的', 'Full. Trade up') : L('车位', 'Van space')) && full) this.kick(E.load, 'shake'); this.set('ln', E.ldN, V.label());
+    if (V.roof) {
+      this.cls('lu', E.load, 'full', full); this.set('ll',E.ldL,L('车厢','Cargo Bay')); this.set('ln',E.ldN, `${+V.used.toFixed(1)}/${V.cap}`);
+      if (this.set('top',E.top,`${+W.used.toFixed(1)}/${W.cap}`) && W.used) this.kick(E.top,full ? 'shake' : 'pop'); return;
+    }
+    this.cls('lu', E.load, 'full', full); if (this.set('ll', E.ldL, full ? L('车满了，换贵的', 'Full. Trade up') : this.onlyBay || L('车位', 'Van space')) && full) this.kick(E.load, 'shake'); this.set('ln', E.ldN, V.label());
   }
   /** 体力环：跟在角色旁边，满了就淡出 */
   _stamina(P) {

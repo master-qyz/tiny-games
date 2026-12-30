@@ -4,7 +4,7 @@ import { createPolice } from '../art/vehicles.js';
 import { thinCop, isNear } from './lod.js';
 import { clamp, damp, makeRng } from '../core/util.js';
 import { L } from '../i18n.js';
-import { CHASER as C } from '../data/tune.js';
+import { OVER, CHASER as C } from '../data/tune.js';
 import { Squad } from './squad.js';
 import { Mirror } from './mirror.js';
 import { mirrored } from './reflect.js';
@@ -316,11 +316,20 @@ export class Police {
 
   // ---------- 撒钱、逼停 ----------
   /** 撒钱：身后 40 米内的警车被人群和钞票挡住 */
+  _blind(p) { p.slip = 4; p.cash = true; p.hold = 0; p.mode = 'tail'; p.t = 0; }
+  // 掉下的货只糊碾到它的那一辆。碰过一次就撤掉这个刚体的判定。
+  rollOver(b) {
+    const g = this.g, k = OVER.fly; if (b.y > b.lift+k.touch || g.over) return;
+    for (const p of this.list) {
+      if (p.gone || p.slip > 0 || p.mode === 'wreck' || p.mode === 'parked' || p.s >= g.van.s || Math.abs(p.s-b.s)>p.hl+k.radius || Math.abs(p.x-b.x)>p.hw+k.radius) continue;
+      this._blind(p); g.storm._cops(); g.audio.play('policespin'); b.onstep = null; b.life = b.t; break;
+    }
+  }
   cashStun() {
     const g = this.g; let n = 0;
     for (const p of this.list) if (p.mode !== 'wreck' && p.mode !== 'parked') {
       const gap = g.van.s - p.s;
-      if (gap > 1 && gap < 42) { p.slip = 4; p.cash = true; p.hold = 0; p.mode = 'tail'; p.t = 0; n++; }
+      if (gap > 1 && gap < 42) { this._blind(p); n++; }
       else if (gap <= 1 && gap > -3) { p.vx = Math.sign(p.x - g.van.x) * 7; this._set(p, 'tail'); }
     }
     if (n) g.audio.play('policespin', { vol: 0.6 });

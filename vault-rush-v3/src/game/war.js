@@ -63,7 +63,8 @@ function copy(run) {
   for (const last of [null, ...jacks(map)]) if (face(deal({ ...w, last })) === want) return { ...w, last }; return null;
 }
 /** 这一单的成绩，只看银行那一段：总价是这家“一般人一单”的千分之几、几秒开走、被抓几次、委托做成没有。被抓走、空车都是 0 */
-export function scoreOf(run) { const out = run.busted || run.quit || !(run.par > 0) ? 0 : Math.round((grossOf(run) / run.par) * 1000); return { pts: clamp(out, 0, MAX.pts), secs: clamp(Math.round(run.used), 0, MAX.secs), grabs: clamp(run.grabs | 0, 0, MAX.grabs), job: !!(run.night.take && run.jobOk) }; }
+// 战书只能在银行比，出题的人也只算车厢里的货。
+export function scoreOf(run) { const out = run.busted || run.quit || !(run.par > 0) ? 0 : Math.round((grossOf(run.over ? { ...run, cargo:run.cargo.filter(c => !c.roof), spilled:null } : run) / run.par) * 1000); return { pts: clamp(out, 0, MAX.pts), secs: clamp(Math.round(run.used), 0, MAX.secs), grabs: clamp(run.grabs | 0, 0, MAX.grabs), job: !!(run.night.take && run.jobOk) }; }
 
 /** 这一单写成短码：'268PX-TRWM7-…'；写不成返回 ''。只读 run，不碰存档 */
 export function writeWar(run) {

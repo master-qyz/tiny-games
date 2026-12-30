@@ -2,7 +2,7 @@
 // 切换机位时以"相对车的位置"做插值，车再快也不会拖镜。
 import * as THREE from 'three';
 import { clamp, damp, lerp, easeInOut } from '../core/util.js';
-import { LOOK } from '../data/tune.js';
+import { LOOK, OVER } from '../data/tune.js';
 
 const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
@@ -24,7 +24,7 @@ export class Cam {
   punch(a) { this.kick = clamp(this.kick + a, -8, 9); }
 
   _chase(dt, pk) {
-    const g = this.g, van = g.van, T = g.track, sp = clamp(van.v / (van.top0 * 1.35), 0, 1.15), boost = van.boosting ? 1 : 0, tall = van.model.tall || 0; // 车改高改长了，镜头跟着抬高退远，车尾和路面都看得见
+    const g = this.g, van = g.van, T = g.track, sp = clamp(van.v / (van.top0 * 1.35), 0, 1.15), boost = van.boosting ? 1 : 0, tall = (van.model.tall || 0) + (van.roof?.height || 0) * OVER.cam; // 车改高改长了，镜头跟着抬高退远，车尾和路面都看得见
     this.d = damp(this.d, (8.1 + tall * 1.4 + ((van.model.length || 5) - 5) * 0.4 + van.tail * 0.55 + g.pressure * 1.5 + boost * 1.2 + (van.air ? 1.6 : 0)) * (1 + pk * 0.42), 2.6, dt);
     this.x = damp(this.x, van.x * 0.86 + van.vx * 0.05, 7, dt);
     this.h = damp(this.h, van.h, van.air ? 5 : 9, dt);

@@ -9,6 +9,7 @@ import { TIER_RULES } from '../data/chapters.js';
 import { KIT, STORY } from '../data/tune.js';
 import { fair, fairGear, mult, par } from './eco.js';
 import { fix, crewList, signs, toolOf, kitName, shellOf, modList } from './kit.js';
+import { canOver } from './slots.js';
 import { stats } from './stats.js';
 import { build } from './deal.js';
 import { tonight } from './relics.js';
@@ -52,7 +53,7 @@ export function createRun(save, card0, opt = {}) {
     no: save.stat.runs + 1, seed: card.seed, place, map, rank: place.kind === 'special' ? Math.min(Math.max(ch - 1, place.rank), 5) : place.rank, skin: place.skin, route: plan.mini === 'mini1' ? BORROW : place.route,
     ch, tier, plan, mult: plan.mult ?? mult(place, tier, ch), par: plan.mini ? par(last, 1, ch) : par(place, tier, ch), night: { ...card, take: !!card.bounty && (!!opt.take || card.kind === 'lamp') }, sp, hand, kit, relic, mods: null, stats: st, time, quiet0: time, stars0: Math.min(5, place.stars),
     // —— 银行里记
-    cargo: [], count: {}, seized: 0, overT: 0, alarmAt: null, alarmBy: null, stars: 0,
+    over: !opt.force?.war && canOver(ch, place, kit.items, card, plan, opt.force?.over), cargo: [], spilled: [], count: {}, seized: 0, overT: 0, alarmAt: null, alarmBy: null, stars: 0,
     grabs: 0, hearts: 0, boxes: 0, smashed: 0, hoops: 0, bestStack: 0, perfectArt: 0, trips: 0, loud: 0, afterBell: 0,
     moves: { scoop: 0, stack: 0, hoop: 0, box: 0, push: 0 },
     rooms: { opened: 0, by: {}, locks: 0, drilled: 0, keyUsed: 0, kicked: 0 }, drills: 1, clear: 0, left: 0, used: 0, tally: null, jobOk: null, miniOk: null,

@@ -77,3 +77,14 @@ export const DEAL = {
   armored:{ at:.40, cash:.18, max:60, r:5, chase:8, noise:3 },   // 现金占正常收入几成、最多几捆；押运员看几米、追几秒
 };
 export const CHAIN = { max:4, open:'big4', repair:.7, bonus:[0,.1,.2,.3], cards:3 };   // 不回家连环劫：最多几站；第几次大活以后开（BIGJOBS 的次序）；两站之间修几成；第几站多给几成；三选一
+
+// 超载。格数按车厢算，满顶时的减速和转向惩罚最多是满厢的 slow 倍。
+export const OVER = {
+  chapter: 2, slots: 1, slow: 1.35, keep: .85, tip: 3200,
+  // tools/sim/over.mjs：同样的牌只改车位，车位指数；各行第 2–6 章 fair 装备收入比（没列的约等于一）。
+  exp: .10, gain: { savings:[1.067,1.064,1.012,1.002,1], jewel:[1.004,1,1,1,1], central:[1.425,1.327,1.117,1.065,1.017], museum:[1.164,1.128,1.011,1.002,1], reserve:[1.368,1.266,1.119,1.091,1.027] },
+  light: 1, heavy: 3, turn: 32, land: 10, hard: 1.32, reset: .6, hit: 3, // 轻重各掉几件；急转的横加速度、落地速度、重摔倍数、回正后再判、撞击门槛
+  tire: .115, sink: .062, kick: 1.5, shake: .12, lean: .25, bump: .09, spring: 9, cam: 1.55, outAim: .29, outZoom: .095, dock: -2.4, near: 3, far: 6,
+  fly: { speed: .81, lift: 2.5, spread: 3.2, spin: 7, life: 2.5, bounce: .58, touch: .38, radius: .32, cap: 12 },
+  pile: { high: 2.05, min: .48, width: 1.98, depth: 2.7, gap: .035, cord: .043, scale: 1.8, show: 32, stretch: 1.7, row: .36, twist: 23, yaw: .16, pitch: .24, roll: .08 },
+};

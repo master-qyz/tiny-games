@@ -1,4 +1,5 @@
 // 成长推演：普通玩家从新档打到结局，每次回街能买几样、有没有连着几单什么都买不起、等级走多快、店和技能一共多赚几成。
+// 加 --roof 时按同一手货的车顶增收估算。默认沿用给定货款，方便和旧账对比。
 // 抽卡、开单、结算、经验、价格全是真规则，只有“银行里搬了多少”是填的（同 tools/pace.mjs 的三种人）。
 // 改过 tune/eco.js 的 GROW、XP、SHOPUP、TAL 就跑一次。
 // 用法：node tools/sim/grow.mjs [局数]      三种人各跑几局（默认 40）；不合格的列红字、退出码 1
@@ -24,7 +25,7 @@ const KEYS = [...GEAR_IDS.map((x) => 'gear:' + x), ...SHOP_IDS.map((x) => 'shop:
 export function play(who = '普通', seed = 1, { style = 'even', max = 200 } = {}) {
   const c = CASES[who], r = makeRng(seed * 104729 + 7), d = fresh(0), rows = []; d.seed = Math.floor(r() * 2 ** 28) || 1;
   while (!d.story.ended && rows.length < max) {
-    const card = ensure(d).slice().sort((a, b) => novelty(d, b) - novelty(d, a))[0], ch = d.story.ch, ok = r() >= (card.kind === 'big' ? c.key * .7 : card.kind === 'zero' ? c.fin * .6 : c.fail), before = d.cash, run = playCard(d, card, { ok, k: c.haul * (.8 + .4 * r()), relic: r() < c.carry, take: !!card.bounty && r() < .6 }), s = run.sum;
+    const card = ensure(d).slice().sort((a, b) => novelty(d, b) - novelty(d, a))[0], ch = d.story.ch, ok = r() >= (card.kind === 'big' ? c.key * .7 : card.kind === 'zero' ? c.fin * .6 : c.fail), before = d.cash, run = playCard(d, card, { roof: process.argv.includes('--roof'), ok, k: c.haul * (.8 + .4 * r()), relic: r() < c.carry, take: !!card.bounty && r() < .6 }), s = run.sum;
     const got = d.cash, afford = KEYS.filter((k) => canBuy(d, k).ok).length, g = goal(d).id, n = s ? shopping(d, style) : 0, left = KEYS.filter((k) => price(d, k) > 0 && ['cash', 'queue', 'here', null].includes(canBuy(d, k).why)).length;
     rows.push({ paid: !!s?.total, ch, place: card.place, ok, total: s?.total ?? 0, gross: s?.gross ?? 0, net: s?.net ?? 0, k: s?.net ? 1 + s.extra.reduce((a, x) => a + (PERKS.includes(x.id) ? x.v : 0), 0) / s.net : 0, afford, n, left, before, spent: got - d.cash, cash: d.cash, lv: levelOf(d.xp), gear: GEAR_IDS.reduce((a, id) => a + d.gear[id], 0), street: sites(d), goal: g });
   } return rows;

@@ -33,8 +33,10 @@ const DECK = ['bank', 'special', 'big'], say = (h) => (Array.isArray(h) ? L(...h
 export function depart(save, run, now = Date.now()) { const { take, ...card } = run.night; save.out = { no: run.no, card: { ...card, take }, chain: run.chainN > 0, at: now, ...(run.warOf?.had && { had: run.warOf.had }) /* 战书：出发前看过哪些讲解，中途关了网页照它抹回去 */ }; }
 /** 不走结算的结局（零号金库三幕、战书）自己清掉“出门了”的记号，别的什么都不动 */
 export const closeOut = (save) => { save.out = null; };
+// 小票先列出发时的整批货，再列路损。收藏、卖价加成和带回件数只看幸存的。
+const manifest = run => run.spilled?.length ? goods(run).concat(run.spilled) : goods(run);
 /** 车上这些一共值多少：每件之和，再过整车加成（run.whole 是 tally 钩子写好的 { mul, bonus, lines }）。撤离掉货也按它算 */
-export const grossOf = (run) => { const w = run.whole; return Math.round(goods(run).reduce((a, c) => a + c.value, 0) * (w?.mul ?? 1) + (w?.bonus ?? 0)); };
+export const grossOf = (run) => { const w = run.whole; return Math.round(manifest(run).reduce((a, c) => a + c.value, 0) * (w?.mul ?? 1) + (w?.bonus ?? 0)); };
 /** 空车：一件值钱的都没有，也没绑着老物件、大活那件。小活本来就不搬货，不算 */
 export const isEmpty = (run) => !goods(run).length && !run.bigHome && run.relic?.state !== 'van' && !run.plan.mini;
 /** 这一单成没成。小活二、三只有银行那一段，做没做成听插件写的 run.miniOk */
@@ -59,7 +61,7 @@ export function settle(save, run) {
   run.settled = true; run.ok = ok; run.empty = empty; const from = st.show.length, load = goods(run), first = d.stat.runs === 0, last = st.snap, used = newly(d), SAVE = run.stats.keep ?? LOSS.keep;
 
   // —— 1. 钱。失手留六成（洗衣店、狡兔三窟再多保几成）；同一副牌中途退出，每多退一次再打一次对折
-  const groups = {}; for (const c of load) { const g = (groups[c.type] ||= { type: c.type, name: c.name || LOOT[c.type]?.name || '', n: 0, value: 0 }); g.n += c.n || 1; g.value += c.value; }
+  const groups = {}; for (const c of manifest(run)) { const g = (groups[c.type] ||= { type: c.type, name: c.name || LOOT[c.type]?.name || '', n: 0, value: 0 }); g.n += c.n || 1; g.value += c.value; }
   const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && (night || plan.lamp) ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
   const tricks = ok ? Math.min(Math.round(run.nearCash), Math.round(run.stuntCash || 0)) : 0, near = { n: run.nearMiss, v: ok ? Math.round(run.nearCash) - tricks : 0 }, stunt = { n: tricks ? run.stunts || 0 : 0, v: tricks }, B = BOUNTIES[run.night.bounty], job = { id: run.night.take ? run.night.bounty : null, ok: ok && run.night.take && !!run.jobOk, v: 0, text: run.night.take ? say(B?.name) || run.night.bounty : '' }; if (job.ok) job.v = run.night.pay;
   const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
@@ -108,11 +110,12 @@ export function settle(save, run) {
 
   // —— 7. 摘要。小票、头版、街坊反应全读它，少一个字段不报错，只是少一条标题，所以 settle.test 逐个查
   const crew = Object.entries(run.crewN).sort((a, b) => b[1] - a[1]), K = run.kit, lines = Object.values(groups).sort((a, b) => b.value - a.value);
+  const saved = load.filter(c => c.roof).length, dropped = run.spilled?.length || 0;
   const snap = st.snap = {
     no, place: place.id, ch, tier, kind: kindOf(run), lamp: plan.lamp || null, seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
     lines, bonus: extra, job, lost, net, gross, kept, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
     bill, xp, used, folk, full: limits(run), grabs: run.grabs, prev: last && !last.quit ? { pieces: last.pieces, total: last.total, lost: Math.round(last.lost || 0) } : null,
-    pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,
+    ...(run.over && (saved || dropped) && { roof: { saved, dropped } }), pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,
     carryMax: run.bestStack, fell: run.stackFell, swish: run.swish, sink: run.hoops, dodges: run.dodges, downs: run.downs, dive: run.how === 'leap', smashed: run.smashed, loud: run.loud, quietMax: run.quietMax,
     heavy: run.heavyN, crewItems: crew.reduce((a, c) => a + c[1], 0), crewTop: crew[0]?.[0] || null, jack: { got: jack, swapped: run.swapped, decoy: !!run.decoy },
     rolled: run.rolled, afterBell: run.afterBell, near: run.nearMiss, nearCash: near.v, stunts: stunt.n, stuntCash: stunt.v, firstJack, wrecks: run.wrecks, dent: run.armorLeft,

@@ -1,5 +1,6 @@
 // 俯视跟随镜头：速度前探、装车拉近、安保到了以后更高更抖；进场演出的机位由 breakin.js 给
 import * as THREE from 'three';
+import { OVER } from '../data/tune.js';
 import { clamp, damp } from '../core/util.js';
 
 const PITCH = (52 * Math.PI) / 180;
@@ -38,6 +39,9 @@ export class CamRig {
    */
   _bias(dt) {
     const S = this.S, P = S.player, L = LOOK[this.lay], u = P.pos.z - S.grid.front.z, k = L[3] * ramp(-7, -4, u) * (1 - ramp(1.5, 7, u)) * (P.held || P.bag.length ? 0.45 : 1);
-    return L[2] + (this.b = dt && this.b !== null ? damp(this.b, k, 2.4, dt) : k);
+    // 车顶别顶到倒计时下面。只在卸货区让一点镜头，离开时平滑回到原位。
+    const v = S.van, near = v?.roof?.used ? ramp(OVER.far, OVER.near, Math.hypot(P.pos.x-v.at.x,P.pos.z-v.at.rear)) : 0;
+    const bias = k + near*(OVER.dock-L[2]-k);
+    return L[2] + (this.b = dt && this.b !== null ? damp(this.b,bias,2.4,dt) : bias);
   }
 }

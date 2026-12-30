@@ -1,5 +1,7 @@
 // 车厢里的实物堆：每件货真的摆在车厢（或拖斗）里，车头先堆高、向车尾倾斜；换货太多以后重新码一次，不留悬空的
 import * as THREE from 'three';
+import { bundle, ropes } from '../art/roof.js';
+import { OVER } from '../data/tune.js';
 import { lootMesh } from '../art/loot.js';
 import { InstPool, pose } from './pool.js';
 
@@ -55,5 +57,59 @@ export class Stack {
   tidy() {
     if (this.dirty <= 12) return; const list = [...this.vis.keys()]; for (const c of list) this._kill(this.vis.get(c)); this.vis.clear(); this.hf.fill(0); this.arts = 0;
     for (const c of list) this.put(c, this.spot(c.type)); this.dirty = 0;
+  }
+}
+
+// 车顶和公路用同一份摆法。只在货落稳、挪位、掉下时重排，颠簸和过弯只转整堆。
+const K = OVER.pile, cells = { piano: [3,2], pallet: [3,2], statue: [2,2], safe: [2,2], atm: [2,2], painting: [3,1] };
+const one = [1,1], middle = [1,0,2], rear = [1,2,0,3], wide = [0,2,1];
+export class Roof {
+  constructor(model, cap) {
+    this.model = model; this.cap = cap; this.root = new THREE.Group(); this.root.name = 'roof'; this.vis = new Map(); this.pools = {}; this.height = 0; this.fill = 0;
+    const q = model.plan, rack = q.cs === 1 || q.cs === 2 ? (q.L.cargo >= 6 ? .5 : .36) : 0;
+    this.root.position.set(0, q.top + rack, q.Z0 + K.depth / 2 + .15); model.body.add(this.root);
+    this.tie = ropes(); this.tie.userData.loot = true; this.root.add(this.tie); this.root.visible = false;
+  }
+  pool(type) {
+    if (this.pools[type]) return this.pools[type];
+    const m = bundle(type), p = new InstPool(m, K.show, this.root, { cast: false }), geo = m.geometry;
+    geo.computeBoundingBox(); p.size = geo.boundingBox.getSize(new THREE.Vector3());
+    for (const { im } of p.parts) { im.userData.loot = true; im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,K.high/2,0),K.depth); im.frustumCulled = true; }
+    return this.pools[type] = p;
+  }
+  rebuild(cargo, flying) {
+    const all = cargo.filter(c => c.roof && !flying?.has(c)).sort((a,b) => a.tie - b.tie);
+    this.fill = all.reduce((v,c) => v+c.slots,0) / this.cap; this.root.visible = !!all.length; this.vis.clear();
+    for (const id in this.pools) { const p = this.pools[id]; p.hi = 0; p.parts[0].im.count = 0; }
+    // 小包太多时只摆最上面一批。按每个位置的实高垫上去，琴上放画不会让旁边的钱袋跟着悬空。
+    const list = all.slice(-K.show), base = new Float32Array(12), thin = list.every(c => c.type === 'cash' || c.type === 'gold');
+    let top = 0, lo = 0, hi = 0, back = 0, front = 0;
+    for (const c of list) {
+      const [w,d] = cells[c.type] || one, p = this.pool(c.type), a = p.size;
+      let x, z, y = Infinity;
+      for (const row of d>1 ? wide : rear) for (const col of middle) {
+        if (col+w>3 || row+d>4 || (thin && (row===0 || row===3))) continue;
+        let h = 0;
+        for (let i=0;i<w;i++) for (let j=0;j<d;j++) h = Math.max(h,base[(row+j)*3+col+i]);
+        if (h < y) { x=col; z=row; y=h; }
+      }
+      const s = Math.min((K.width*w/3-K.gap)/a.x,(K.depth*d/4-K.gap)/a.z,K.scale), i = p.alloc(), dx = (x+w/2-1.5)*K.width/3, dz = (z+d/2-2)*(thin ? K.row : K.depth/4);
+      const h = a.y*s, sp = { x: dx, y, z: dz, h, s, p, i };
+      for (let u=0;u<w;u++) for (let j=0;j<d;j++) base[(z+j)*3+x+u] = y+h;
+      this.vis.set(c,sp); top = Math.max(top,y+h); lo = Math.min(lo,dx-s*a.x/2); hi = Math.max(hi,dx+s*a.x/2); back = Math.min(back,dz-s*a.z/2); front = Math.max(front,dz+s*a.z/2);
+    }
+    const sy = top ? Math.min(K.stretch,(K.min+(K.high-K.min)*Math.sqrt(this.fill))/top) : 1;
+    this.height = top*sy; this.tie.position.set((lo+hi)/2,0,(back+front)/2); this.tie.scale.set((hi-lo)/2,this.height,(front-back)/K.depth);
+    for (const [c,sp] of this.vis) {
+      const { x, z, s, p, i } = sp, twist = Math.sin(c.tie*K.twist);
+      sp.y *= sy; sp.h *= sy; p.set(i, pose(x,sp.y,z,twist*K.yaw,c.type === 'painting' ? K.pitch : 0,twist*K.roll,s,s*sy));
+    }
+    this.model.raiseBed?.(this.height);
+    for (const w of this.model.wheels) w.scale.set(1+OVER.tire*this.fill,1-OVER.tire*this.fill,1-OVER.tire*this.fill);
+  }
+  at(c, v) { const p = this.vis.get(c); v.set(p?.x || 0, p?.y ?? this.height, p?.z || 0); return this.root.localToWorld(v); }
+  pose(lean, bump) {
+    this.model.body.position.y -= OVER.sink * this.fill;
+    this.root.rotation.z = -lean * OVER.lean; this.root.scale.y = 1 + bump * OVER.bump;
   }
 }

@@ -167,8 +167,11 @@ function buildVan({ level = 0, split = false, simpleShadow = false } = {}) {
     belt?.removeFromParent(); belt?.geometry.dispose(); belt = null; bed.visible = !!roofed; if (!roofed) return; roofed.removeFromParent(); roofed.updateMatrixWorld(true);
     const pts = [], rack = Q.cs === 1 || Q.cs === 2 ? (Q.L.cargo >= 6 ? 0.5 : 0.36) : 0; roofed.traverse((o) => { const p = o.isMesh && o.visible && o.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
     const box3 = new THREE.Box3().setFromPoints(pts), up = Q.cs || box3.max.y - box3.min.y > 0.35 ? 0 : Math.max(0, 2.455 - Q.top - box3.min.y); // 没改装的车顶上有两只通风帽：平躺的扁东西（牌匾、胡须）垫到帽子上头，不然帽子从中间戳出来
-    bed.position.set(0, Q.top + rack + up, -0.4); belt = mesh(straps(pts, rack + up, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
+    bed.position.set(0, Q.top + rack + up + raised, -0.4); belt = mesh(straps(pts, rack + up, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
   }
+  // 老物件另有自己的绑带。普通货堆在下头，不能把老物件顶掉或埋住。
+  let raised = 0;
+  van.raiseBed = h => { bed.position.y += h - raised; raised = h; };
   van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
   van.seat = (kind) => {
     if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; }

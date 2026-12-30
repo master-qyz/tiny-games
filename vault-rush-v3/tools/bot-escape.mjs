@@ -2,7 +2,7 @@
 //   node tools/bot-escape.mjs                          验收：六条路的时长和逃脱率、十二条路线、插件钩子、同种子重现、警察早晚到、连环劫。有一条没过退出码就是 1
 //   node tools/bot-escape.mjs --only=hooks,seed        只验这几样：roads routes hooks seed lead chain bare
 //   node tools/bot-escape.mjs --only=roads --banks=corner,savings  六条路太久，分几次验
-//   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=mitts,bear] [--ch=7] [--first]     只打表，不验收
+//   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=mitts,bear] [--ch=7] [--first] [--roof=1 --load=1.5]     只打表，不验收
 //     stars 0 = 这家原来几颗；skill 见 bots/road.js（good normal casual lazy slow newbie none）；first 从没成功撤离过的新存档（第 1 家有新手保护）
 import { cli, isMain, launch, loadBots } from './drive.mjs';
 
@@ -71,7 +71,7 @@ if (isMain(import.meta.url)) {
     async bare() { const x = await run({ place: 'zero', plan: { act: 3 }, skill: 'normal', seed: 5 }), v = await g.page.evaluate(() => ({ bare: __vr.cur.bare, loot: getComputedStyle(document.querySelector('.eh-loot')).display, lost: __vr.cur.run.lost || 0, cash: __vr.cur.run.nearCash || 0 })); say(v.bare && v.loot === 'none' && !v.lost && !v.cash && x.done, `空车上路：没有赃款那一栏，掉货 ${v.lost}，擦车钱 ${v.cash}`); },
   };
   try {
-    if (a.table || a.place || a.gear || a.stars) { const split = (v, d) => String(v ?? d).split(','); for (const place of split(a.place, BANKS)) for (const gear of split(a.gear, 'fair')) for (const st of split(a.stars, '0')) for (const skill of split(a.skill, 'normal')) row([place, gear, +st ? st + '星' : '', skill, a.kit || ''].filter(Boolean).join(' '), await many({ place, gear: gear === 'cargo' ? undefined : gear, stars: +st, skill, first: !!a.first, ...(a.kit && { kit: a.kit }), ...(a.ch && { ch: +a.ch }) }, +a.seeds || 6)); }
+    if (a.table || a.place || a.gear || a.stars) { const split = (v, d) => String(v ?? d).split(','); for (const place of split(a.place, BANKS)) for (const gear of split(a.gear, 'fair')) for (const st of split(a.stars, '0')) for (const skill of split(a.skill, 'normal')) row([place, gear, +st ? st + '星' : '', skill, a.kit || ''].filter(Boolean).join(' '), await many({ place, gear: gear === 'cargo' ? undefined : gear, stars: +st, skill, first: !!a.first, ...(a.kit && { kit: a.kit }), ...(a.ch && { ch: +a.ch }), ...(a.roof != null && { over: !!+a.roof }), ...(a.load != null && { load: +a.load }) }, +a.seeds || 6)); }
     else for (const k of a.only ? a.only.split(',') : Object.keys(CHECK)) { const t = Date.now(); await CHECK[k](); console.log(`     —— ${k} 用了 ${((Date.now() - t) / 1000).toFixed(0)} 秒`); }
   } catch (e) { red.push('异常 ' + e.message.slice(0, 900)); }
   if (g.errors.length) red.push('页面报错 ' + g.errors[0]); await g.close();

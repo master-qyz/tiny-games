@@ -1,4 +1,5 @@
 // 节奏推演：三种玩家从新档打到结局、再打到全部做完，要几单、几小时，中间有没有连着几单没新东西。
+// 加 --roof 时按同一手货的车顶增收估算。默认沿用给定货款，方便和旧账对比。
 // 抽卡、教什么、开单、结算、价格、老物件、特殊地点、连环劫全用游戏里的真规则；这里只有“人”：每单几分钟、失手几成、挑哪张卡、怎么花钱。
 // 改过 data/chapters.js、价格、货量以后重跑。普通玩家看到结局不在 4.9–6.2 小时，或者最长空档的中间值超过 2 单，就报红。
 // 用法：node tools/pace.mjs [局数]          三种玩家各跑几局（默认 200）
@@ -44,7 +45,7 @@ export function sim(who, seed = 1, { style = 'even', all = false } = {}) {
   const once = (id, text) => (known.has(id) ? [] : (known.add(id), [text]));
   /** 打一张卡，记下碰上了什么新的 */
   const play = (card, { chain = false, m = 1, k = 1, f = c.fail, tally = null } = {}) => {
-    const s0 = structuredClone({ seen: d.story.seen, home: d.relics.home, sets: d.special.open }), ch = d.story.ch, ok = r() >= f, run = playCard(d, card, { ok, k: c.haul * k * (.8 + .4 * r()), chain, take: !!card.bounty && r() < .6, tally, relic: r() < c.find[Math.min(2, (d.relics.heard[card.shadow] || 0))] * c.carry }), p = run.plan, nov = [], st = [];
+    const s0 = structuredClone({ seen: d.story.seen, home: d.relics.home, sets: d.special.open }), ch = d.story.ch, ok = r() >= f, run = playCard(d, card, { roof: process.argv.includes('--roof'), ok, k: c.haul * k * (.8 + .4 * r()), chain, take: !!card.bounty && r() < .6, tally, relic: r() < c.find[Math.min(2, (d.relics.heard[card.shadow] || 0))] * c.carry }), p = run.plan, nov = [], st = [];
     if (props.length) nov.push('新道具 ' + props.shift()); if (chain) nov.push(...once('chain', '连环劫'));
     if (p.beat && p.beat !== 'free' && !s0.seen[p.beat]) nov.push(p.beat); if (p.treat && d.story.seen[p.treat] && !s0.seen[p.treat]) nov.push(p.treat); for (const [x, w] of [[p.big !== 'fakecat' && p.big, '大活 '], [p.mini, '小活 '], [p.act && 'act' + p.act, '零号金库 '], [p.lamp, '灯 ']]) if (x) nov.push(...once(w + x, w + x));
     if (run.place.kind === 'special') { const n = (d.special.done[card.place] || 0); if (n <= 3) nov.push(...once(card.place + n, `${card.place} 第 ${n} 次`)); } if (run.relic) { const id = run.relic.id; nov.push(...once('hear ' + id, '听见 ' + RELICS[id].name)); if (d.relics.home[id] && !s0.home[id]) nov.push('到家 ' + RELICS[id].name); }
@@ -69,7 +70,7 @@ export function sim(who, seed = 1, { style = 'even', all = false } = {}) {
 export function pace(seed, { style = 'even' } = {}) { const open = [...SOON]; SOON.clear(); try { const s = sim('普通', seed, { style }); return { ended: !!s.end, jobs: s.end?.job ?? s.job, dry: s.dry, hours: s.end?.t ?? s.t }; } finally { open.forEach((x) => SOON.add(x)); } }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  SOON.clear(); const E = process.env, N = +(process.argv[2] || 200), q = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))], tri = (a, n = 0) => [.1, .5, .9].map((p) => q(a, p).toFixed(n)).join(' / '), line = (x) => `| ${x.job} | ${x.ch} | ${x.t.toFixed(2)} | ${x.place}${x.ok ? '' : '（失手）'} | ${x.nov.join('；') || '—'} | ${x.st.join('；') || '—'} | ${x.street} |`;
+  SOON.clear(); const E = process.env, N = +(process.argv.slice(2).find(a=>/^\d+$/.test(a)) || 200), q = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))], tri = (a, n = 0) => [.1, .5, .9].map((p) => q(a, p).toFixed(n)).join(' / '), line = (x) => `| ${x.job} | ${x.ch} | ${x.t.toFixed(2)} | ${x.place}${x.ok ? '' : '（失手）'} | ${x.nov.join('；') || '—'} | ${x.st.join('；') || '—'} | ${x.street} |`;
   if (E.MD) for (const x of script()) console.log(`| ${x.no} | ${x.ch} | ${x.place} ${x.tier} | ${[x.beat, x.treat, x.big, x.mini, x.act && 'act' + x.act].filter(Boolean).join('；') || '—'} |`);
   else if (E.LOG) { const s = sim(E.LOG, +(E.SEED || 5)); console.log(s.log.map(line).join('\n')); console.log(s.end, '最长空档', s.gap, '最久没买', s.dry); }
   else {
