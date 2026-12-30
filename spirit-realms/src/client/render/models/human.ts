@@ -177,7 +177,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
       if (!orbit) { orbit = new Orbit(gear); inner.add(orbit.root); }
       A.head.getWorldPosition(v1); inner.worldToLocal(v1);
       orbit.update(dt, s, v1, gear, rv, flightAt, lead ? s.rise?.t ?? RISE.end : null, uniform().uFade.value);
-    } else if (orbit) orbit.root.visible = false;
+    } else orbit?.reset();
     if (orbit?.root.visible && worn.relic && !rv.relic.k && !lead) A.relic.position.copy(orbit.flights[2].p);
   };
   const tc = new THREE.Color();
@@ -243,7 +243,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
       an.ult = undefined; lead = sp; if (!last.armor) soulSlot('armor', last, false);
       const w = worn.armor?.g.wheel; if (w) w.pins = 0;
     } },
-    alignOrbit, setHold: holdSet,
+    alignOrbit, resetOrbit: () => orbit?.reset(), setHold: holdSet,
     morphIn(slot, _el, grand) { if (dead || fresh) return; const w = worn[slot]; if (grand) { for (const m of morphs) if (m.slot === slot) m.dispose(); morphs = morphs.filter(m => m.slot !== slot); } if (!w?.g.sp || morphs.some(m => m.slot === slot && !m.reverse)) return; const m = new Morph(slot, w.g.sp, false, grand ? 0.3 : 0, true, grand); morphs.push(m); inner.add(m.root); },
     settle() { for (const m of morphs) m.dispose(); morphs = []; worn.weapon?.g.dissolve(0); }, focus(p) { foc = p; }, far(on) { if (on === farOn) return; farOn = on; avatar?.thin(on); bust?.thin(on); for (const s of ACTIVE_SLOTS) { const g = worn[s]?.g; if (g) thin(g); } },
     flash(c, d) { tc.set(c); flT = flD = Math.max(0.06, d); each(i => i.each(u => u.uFlash.value.set(tc.r, tc.g, tc.b, 0.8))); },

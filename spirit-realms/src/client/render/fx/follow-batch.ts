@@ -51,8 +51,49 @@ export class FollowBatch {
     this.mesh.name = 'fx-follow'; this.mesh.frustumCulled = this.mesh.visible = false;
     this.mesh.renderOrder = 38; root.add(this.mesh);
   }
+  private grip?: Pt; private tip?: Pt;
+  // 四段横向削角的光膜是锤头，前一笔是柄。踏击的四段膜沿地面横向展开，没有上下厚度。
+  private hammer(pair: (u: number) => [Pt, Pt]) {
+    const [a, b] = pair(.5), [l] = pair(0), [r] = pair(1);
+    if (!this.grip || !this.tip || a[1] - b[1] < .5 || Math.abs(l[1] - r[1]) > .01) return false;
+    const base = this.grip, dx = r[0] - l[0], dz = r[2] - l[2], span = Math.hypot(dx, dz);
+    if (span < 2) return false;
+    const x = dx / span, z = dz / span, cx = (a[0] + b[0]) * .5, cy = (a[1] + b[1]) * .5, cz = (a[2] + b[2]) * .5;
+    if (Math.hypot(cx - this.tip[0], cy - this.tip[1], cz - this.tip[2]) > .001) return false;
+    const side = Math.sign((cz - base[2]) * x - (cx - base[0]) * z), down = THREE.MathUtils.smoothstep(base[1] - cy, -3.2, .3);
+    const at = (w: number, h: number, d: number): Pt => [cx + x * w - side * z * d, cy + h, cz + z * w + side * x * d];
+    const k = .68 + .73 * down, head = (w: number, h: number, d = 0) => at(w * k, h * k + .46 * down, (d + .28 * h) * k);
+    const edge = (u: number, s: number, d = 0) => head((u - .5) * 3.75, s * (.58 + .32 * Math.min(1, 6 * u, 6 * (1 - u))), d);
+    this.strip(6, u => [edge(u, 1), edge(u, -1)], .95);
+    for (const s of [-1, 1]) {
+      this.strip(6, u => [edge(u, s), edge(u, s, .72)], .74);
+      this.strip(1, u => [head(1.87 * s, u ? .58 : -.58), head(1.87 * s, u ? .58 : -.58, .72)], .76);
+      this.line(head(s * 1.87, -.58), head(s * 1.87, .58), .095, .095);
+      this.line(head(s * 1.31, -.9), head(s * 1.31, .9), .12, .12, 1, true);
+      this.line(head(0, s * .62), head(.67, 0), .082, .07, 1, true);
+      this.line(head(0, s * .62), head(-.67, 0), .082, .07, 1, true);
+    }
+    const f = THREE.MathUtils.smoothstep(base[1] - cy, -1.1, .15);
+    if (f > 0) {
+      // 从握柄沿出招方向劈开，主缝两边的碎光依次掀起。
+      const ground = (w: number, d: number, h = 0): Pt => [base[0] + x * (w - .45) - side * z * d, base[1] - .69 + h, base[2] + z * (w - .45) + side * x * d];
+      for (let i = 0; i < 8; i++) {
+        const t = Math.min(1, f * 9 - i); if (t <= 0) break;
+        const d = .28 + i * .77, s = i % 2 ? 1 : -1, w = .12 * s;
+        const from = ground(w, d), to = ground(w * (1 - 2 * t), d + .77 * t);
+        this.line(from, to, .61, .54, .95); this.line(from, to, .22, .16, 1, true);
+        const lip = ground(s * (1 + i * .17) * t, d + .42 * t);
+        this.line(from, lip, .33, .09, .96, true);
+        this.line(lip, ground(s * (1.4 + i * .23) * t, d + 1.2 * t), .13, 0);
+        this.strip(1, u => u ? [lip, lip] : [from, ground(w + s * .6, d + .23, t * (.54 + .14 * (i % 3)))], .93);
+      }
+    }
+    return true;
+  }
   strip(steps: number, pair: (u: number) => [Pt, Pt], a = 1, gold = false, ray: boolean | 2 = false) {
     if (this.n + 2 * (steps + 1) > N || a * this.alpha < .005) return;
+    if (steps === 4 && !ray && this.hammer(pair)) return;
+    this.grip = this.tip = undefined;
     for (let i = 0; i <= steps; i++) {
       const u = i / steps, [l, r] = pair(u), j = this.n;
       if (i) {
@@ -74,6 +115,7 @@ export class FollowBatch {
       const p = u ? r : l, k = u ? end : width, x = v.x * k, y = v.y * k, z = v.z * k;
       return [[p[0] - x, p[1] - y, p[2] - z], [p[0] + x, p[1] + y, p[2] + z]];
     }, a, gold, true);
+    if (gold && end > width) { this.grip = l; this.tip = r; }
   }
   /** 器用随身模型的合并几何，残影共用人物的省面网格与骨架。两种都只借用，不释放原件。 */
   image(m: HumanExt, p: Pt, yaw: number, span: number, a: number, echo = false, tilt = 0) {
@@ -136,7 +178,7 @@ export class FollowBatch {
       b.clearUpdateRanges(); b.addUpdateRange(0, n); b.needsUpdate = true;
     }
     for (let i = this.used; i < this.images.length; i++) this.images[i].visible = false;
-    this.used = this.n = this.count = 0;
+    this.grip = this.tip = undefined; this.used = this.n = this.count = 0;
   }
   clear() { this.used = this.n = this.count = 0; this.flush(); for (const o of this.images) { o.removeFromParent(); o.material.dispose(); } this.images.length = 0; }
   dispose() { this.clear(); this.geo.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }

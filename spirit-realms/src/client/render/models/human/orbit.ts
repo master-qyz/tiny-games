@@ -21,9 +21,24 @@ export function orbitMode(s: AnimState): Mode {
 }
 
 // 人物面朝 +z，背后看时 +x 在屏幕左侧。收敛也留在原来那一侧。
-const HOME = [[.86, 1.44, -.04], [-1.08, 1.91, -.04], [-1.01, .94, -.04]];
+const HOME = [[.86, 1.44, -.18], [-1.08, 1.91, -.18], [-1.01, .94, -.18]];
 const REST = [[.82, 1.91, -.44], [-1.33, 1.89, -.43], [-.78, 1.66, -.38]];
+// 帧内目标不变时临界阻尼的解析解。速度决定落后距离，回家的时间可独立调。
+class Spring {
+  x = 0; v = 0;
+  step(goal: number, dt: number, w: number, reset: boolean) {
+    if (reset) return this.x = this.v = 0;
+    const e = Math.exp(-w * dt), d = this.x - goal, b = (this.v + w * d) * dt;
+    this.v = (this.v - w * b) * e;
+    return this.x = goal + (d + b) * e;
+  }
+}
+const speed = new V(), delta = new V(), from = new V(), to = new V();
+const RHYTHM = [1.12, .91, 1.29];
 class Flight {
+  private sx = new Spring(); private sy = new Spring(); private sz = new Spring(); private turn = new Spring();
+  private last = new V();
+  tail = new V(); silk = 0; tilt = 0;
   p = new V(); color = new THREE.Color();
   cold = false; flash = 0; t = 0; size = 1; light = 1;
   constructor(readonly i: number) {}
@@ -32,7 +47,45 @@ class Flight {
     this.size = (cd ? .68 : 1 + .23 * this.flash) * (1 - .4 * quiet);
     this.light = (cd ? .38 : 1 + this.flash) * (1 - .6 * quiet);
     const i = this.i, a = HOME[i], b = REST[i], t = this.t += dt * (cd ? .32 : 1);
-    this.p.set(lerp(a[0], b[0], quiet), lift + lerp(a[1], b[1], quiet) + .021 * Math.sin(t * .93 + i * 2), lerp(a[2], b[2], quiet));
+    const u = t * RHYTHM[i] + i * 2.17, f = 1 - .85 * quiet, sway = f * .079 * Math.sin(2 * u);
+    this.tilt = f * .16 * Math.sin(u + .6);
+    this.p.set(lerp(a[0], b[0], quiet) + sway,
+      lift + lerp(a[1], b[1], quiet) + f * (.115 + .009 * i) * Math.sin(u),
+      lerp(a[2], b[2], quiet) + sway * a[2] / a[0]);
+  }
+  follow(dt: number, yaw: number, rate: number, x: number, z: number, scale: number, quiet: number, land: number, reset: boolean, height: number) {
+    const i = this.i, p = this.p, side = Math.sign(p.x), w = 14 - i * 1.4, f = 1 - .86 * quiet;
+    const k = -Math.min(.05 + .004 * i, .99 / Math.max(.1, Math.hypot(speed.x, speed.z))) * f;
+    const dx = this.sx.step(speed.x * k, dt, w, reset), dz = this.sz.step(speed.z * k, dt, w, reset);
+    const dy = this.sy.step(clamp(-speed.y * .038, -.29, .29) * f, dt, w + 3, reset);
+    const c = Math.cos(yaw), s = Math.sin(yaw), l = (dx * c - dz * s) / scale, d = (dz * c + dx * s) / scale;
+    // 只追镜头的短角差。向前的一侧提前收住，向后的一侧多留一点弧长。
+    const a = this.turn.step(clamp(rate * .083 * f, -.44, .44), dt, w + 2, reset);
+    const angle = side * a > 0 ? .115 * Math.tanh(a / .115) : a, ca = Math.cos(angle), sa = Math.sin(angle);
+    const left = side * Math.max(.54, side * (ca * p.x - sa * p.z + l));
+    p.set(left, p.y + dy / scale - .12 * land * Math.exp(-land), sa * p.x + ca * p.z + d);
+    // 换向、落地和收敛共用视图中的速度预算，纵深按透视缩短量计。
+    if (!reset) {
+      delta.subVectors(p, this.last); const dist = Math.hypot(delta.x, delta.y, .48 * delta.z);
+      const limit = 1.65 * dt;
+      if (dist > limit) p.copy(this.last).addScaledVector(delta, limit / dist);
+      // 同一镜头下对比两帧，消掉人物本身的移动。近景和顿帧还要按实际透视限幅。
+      if (height) {
+        const a = this.last;
+        from.set(x * a.x - z * a.z, a.y, z * a.x + x * a.z).applyMatrix4(view);
+        to.set(x * p.x - z * p.z, p.y, z * p.x + x * p.z).applyMatrix4(view);
+        if (from.z < -.1 && to.z < -.1) {
+          const span = Math.hypot(from.x / from.z - to.x / to.z, from.y / from.z - to.y / to.z);
+          const cap = .039 * height;
+          if (span > cap) p.lerp(a, (span - cap) * to.z / (cap * from.z + (span - cap) * to.z));
+        }
+      }
+    }
+    this.last.copy(p);
+    this.silk = smooth(Math.hypot(dx, dz), .31, .45) * .52 * f;
+    const trail = side * Math.max(.35 - side * p.x, side * l * 1.5);
+    this.tail.set(x * trail - z * d * 1.6, -.105 + .045 * Math.sin(this.t * 2), z * trail + x * d * 1.6);
+    p.set(x * p.x - z * p.z, p.y, z * p.x + x * p.z);
   }
 }
 
@@ -81,6 +134,8 @@ export class Orbit {
   private geo = new THREE.BufferGeometry();
   private aim = { value: new V() }; private face = { value: new V() };
   private tex: THREE.Texture;
+  private origin = new V(); private yaw = 0; private air = false; private land = 0; private fresh = true;
+  reset() { this.root.visible = false; this.fresh = true; }
   private quiet = 0; private n = 0; private light = 1; private col = new THREE.Color();
   constructor(gear: (sl: Charm) => GearModel | undefined) {
     const geo = this.geo, idx = [];
@@ -100,7 +155,7 @@ export class Orbit {
     b[n++] = u; b[n++] = v; b[n++] = c.r; b[n++] = c.g; b[n++] = c.b; b[n++] = k * this.light; this.n = n;
   }
   private halo(q: Flight, r: number, k: number) {
-    const a = .08 * Math.sin(q.t * .64 + q.i) + (q.i === 2 ? .57 : .1), c = Math.cos(a), s = Math.sin(a);
+    const a = q.tilt + (q.i === 2 ? .57 : .1), c = Math.cos(a), s = Math.sin(a);
     const point = (j: number, w: number, dy = 0, gold = false) => {
       const t = j * Math.PI / 16 + q.t * .19, x = Math.cos(t) * (r + w) - Math.sin(t) * dy, y = Math.sin(t) * (r + w) * .69 + Math.cos(t) * dy;
       this.vertex(q.p, x * c - y * s, x * s + y * c, Math.sin(t) * r * .6, gold ? .875 : .625, .625, k * (gold ? 1 : .42 + .44 * Math.cos(j * .59)));
@@ -113,7 +168,15 @@ export class Orbit {
     }
   }
   private draw(q: Flight, k: number, returning: boolean) {
-    const r = .121 * q.size, i = q.i, tilt = .055 * Math.sin(q.t * .78 + i);
+    const r = .121 * q.size, i = q.i, tilt = q.tilt;
+    if (!k && q.silk) {
+      const thread = (j: number, side: number) => {
+        const t = j / 6, h = (1 - t) * .017 * side;
+        pt.copy(q.p).addScaledVector(q.tail, t);
+        this.vertex(pt, h * .75, h + .04 * Math.sin(t * Math.PI), 0, .625, .625, q.silk * (1 - t));
+      };
+      for (let j = 0; j < 6; j++) { thread(j, -1); thread(j, 1); thread(j + 1, 1); thread(j + 1, -1); }
+    }
     if (k < .45) this.halo(q, r * 1.29, 1 - k / .45);
     for (let j = 0; j < 4; j++) {
       const sx = (j & 1) * 2 - 1, sy = j < 2 ? 1 : -1, t = clamp((k - j * .056) * 1.21, 0, 1);
@@ -142,22 +205,35 @@ export class Orbit {
     const focal = cam?.projectionMatrix.elements[5] ?? 0, aim = this.aim.value.set(0, 0, focal);
     if (o?.cursor) { aim.x = (2 * o.cursor[0] - innerWidth) / innerHeight; aim.y = 1 - 2 * o.cursor[1] / innerHeight; }
     // 发光用的是裁剪过的投影矩阵，避让坐标须以主镜头的半屏高为单位。
+    const parent = this.root.parent!;
+    parent.updateWorldMatrix(true, false);
     if (cam) {
-      this.root.parent!.updateWorldMatrix(true, false);
-      view.multiplyMatrices(cam.matrixWorldInverse, this.root.parent!.matrixWorld);
+      view.multiplyMatrices(cam.matrixWorldInverse, parent.matrixWorld);
       head.copy(face).applyMatrix4(view);
       const f = focal / Math.max(.1, -head.z);
       this.face.value.set(head.x * f - aim.x, head.y * f - aim.y, .18 * f);
     }
+    const v = view.elements, h = v[14] + 1.7 * v[6];
+    const height = o?.local && cam && h < -.1 && v[14] < -.1 ? Math.abs((v[13] + 1.7 * v[5]) / h - v[13] / v[14]) : 0;
     const far = cam ? smooth(-head.z, 2.8, 4.6) : 0;
-    // 镜头水平右轴在人物局部的投影。直接抵消本帧转向，跨 ±π 也无需追角度。
-    const m = view.elements, len = o?.local && cam ? Math.hypot(m[0], m[8]) : 0;
-    const x = len ? -m[0] / len : 1, z = len ? -m[8] / len : 0;
+    const m = parent.matrixWorld.elements, local = o?.local && cam;
+    const yaw = local ? Math.atan2(cam.matrixWorld.elements[2], -cam.matrixWorld.elements[0]) : Math.atan2(-m[2], m[0]);
+    const angle = Math.atan2(-m[2], m[0]) - yaw, x = Math.cos(angle), z = Math.sin(angle);
+    const scale = Math.max(.01, Math.hypot(m[0], m[2]));
+    speed.setFromMatrixPosition(parent.matrixWorld).sub(this.origin);
+    const reset = this.fresh || speed.length() > Math.max(1.1, 28 * dt);
+    const rate = dt ? Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt : 0;
+    speed.multiplyScalar(reset || !dt ? 0 : 1 / dt);
+    this.origin.setFromMatrixPosition(parent.matrixWorld); this.yaw = yaw; this.fresh = false;
+    const air = !!s.airborne || s.anim === 'jump' || s.anim === 'fall';
+    if (reset || air) this.land = 0;
+    else if (this.air || this.land) this.land = Math.min(20, this.land + dt * 7);
+    this.air = air;
     for (const q of this.flights) {
       const sl = charms[q.i], g = gear(sl); if (!g) continue;
       q.advance(dt, (o?.cd?.[sl]?.[0] ?? 0) > 0, this.quiet, rise === null ? 0 : riseY(rise));
-      const p = q.p, side = Math.sign(p.x);
-      p.set(x * p.x - z * p.z, p.y, z * p.x + x * p.z);
+      const side = Math.sign(q.p.x);
+      q.follow(dt, yaw, rate, x, z, scale, this.quiet, this.land, reset, height);
       if (mode === 'off' || mode === 'relic' && sl !== 'relic') continue;
       let k = levels[sl].k;
       if (rise !== null && rise < BEATS[3] + FLY) {

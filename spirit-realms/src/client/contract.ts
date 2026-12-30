@@ -46,7 +46,8 @@ export interface Model { root: THREE.Object3D; height: number; radius: number; u
 export interface BeastModel extends Model { sp: string }
 export interface HumanModel extends Model {
   recolor?(look: PlayerSave['look']): boolean;
-  alignOrbit?(s: AnimState): void;                        // 角色冻住时镜头仍能转
+  resetOrbit?(): void;
+  alignOrbit?(s: AnimState, dt: number): void;                        // 角色冻住时镜头仍能转
   setGear(g: GearView): void;                             // 与旧值比较，只更新变化的部位；wear=自己的装备(兵器底子、帽衣鞋腕)
   setHold(item: string | null): void;                     // 手持工具
   morphIn(slot: ActiveSlot, el: Element, grand?: boolean): void;

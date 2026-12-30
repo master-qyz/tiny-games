@@ -79,31 +79,71 @@ describe('环绕', () => {
     }
     o.dispose(); h.dispose();
   });
-  it('同帧跟人，转镜头、横跑、急停、跳和闪避时三件不换边，低帧率也不甩出', () => {
+  it.each([30, 60, 120])('%i 帧下原地画小八字，走跑落后、闪避限距，急停稳住', fps => {
     const h = human(); h.setGear(full);
-    const camera = new THREE.PerspectiveCamera(62, 844 / 390), v = new THREE.Vector3(), start: THREE.Vector2[] = [], prev: THREE.Vector2[] = [];
+    const gear = (sl: keyof typeof full) => h.gear(sl) ?? undefined, level = { k: 0, up: false };
+    const moving = new Orbit(gear), still = new Orbit(gear), dt = 1 / fps, face = new THREE.Vector3(0, 1.6, 0);
+    h.root.add(moving.root); new THREE.Group().add(still.root);
+    const hi = [-9, -9, -9], lo = [9, 9, 9], peak = [0, 0, 0];
+    for (let j = 0; j <= 9 * fps; j++) {
+      const t = j * dt;
+      h.root.position.z = 5 * Math.min(t, 2) + 8.2 * THREE.MathUtils.clamp(t - 2, 0, 2) + 5 * THREE.MathUtils.clamp((t - 5) / .28, 0, 1);
+      for (const o of [moving, still]) o.update(dt, idle, face, gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
+      moving.flights.forEach((q, i) => {
+        const p = still.flights[i].p, lag = p.z - q.p.z;
+        hi[i] = Math.max(hi[i], p.y); lo[i] = Math.min(lo[i], p.y);
+        peak[i] = Math.max(peak[i], lag);
+        if (t === 2) { expect(lag).toBeGreaterThan(.2); expect(lag).toBeLessThan(.3); expect(q.silk).toBe(0); }
+        if (t === 4) { expect(lag).toBeGreaterThan(.4); expect(lag).toBeLessThan(.6); expect(q.silk).toBeGreaterThan(0); }
+        if (t === 4.5 || t === 6) expect(q.p.distanceTo(p)).toBeLessThan(.02);
+        if (j === 0) expect(q.p.distanceTo(p)).toBe(0);
+        expect(lag).toBeGreaterThanOrEqual(-.00001);
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      expect(hi[i] - lo[i]).toBeGreaterThan(.2); expect(hi[i] - lo[i]).toBeLessThan(.3);
+      expect(peak[i]).toBeGreaterThan(.7); expect(peak[i]).toBeLessThanOrEqual(1);
+    }
+    moving.dispose(); still.dispose(); h.dispose();
+  });
+  it('转一圈走后侧短弧，横跑、换向、跳和闪避都在各自一侧，顿帧不甩出', () => {
+    const h = human(); h.setGear(full);
+    const camera = new THREE.PerspectiveCamera(62, 844 / 390), v = new THREE.Vector3();
+    const gear = (sl: keyof typeof full) => h.gear(sl) ?? undefined, o = new Orbit(gear), level = { k: 0, up: false };
+    h.root.add(o.root);
+    const prev: THREE.Vector2[] = [], angle = [0, 0, 0], arc = [0, 0, 0], lag = [0, 0, 0];
     for (let i = 0; i <= 240; i++) {
       const yaw = Math.min(i, 90) * Math.PI / 45, x = i < 90 ? 0 : i < 150 ? 4 * Math.sin((i - 90) * Math.PI / 30) : i < 210 ? 0 : Math.min(5, (i - 210) * .6);
       const y = i < 150 || i >= 210 ? 0 : 1.3 * Math.abs(Math.sin(i * Math.PI / 30));
       h.root.position.set(x, y, 0); h.root.rotation.y = i < 90 ? 0 : x > 0 ? -1.57 : 1.57;
       camera.position.set(x - 6 * Math.sin(yaw), y + 3, -6 * Math.cos(yaw)); camera.lookAt(x, y + 1.5, 0); camera.updateMatrixWorld();
-      h.update(i % 17 ? 1 / 30 : .25, { ...idle, anim: i < 90 ? 'idle' : i < 150 ? 'run' : i === 150 ? 'idle' : i < 210 ? 'jump' : 'dodge', speed: i < 90 || i === 150 ? 0 : 8, orbit: { mode: 'all', camera, local: true } });
-      const root = h.root.getObjectByName('orbit')!, geo = (root.children[0] as THREE.Mesh).geometry;
-      expect(geo.drawRange.count).toBe(3 * 40 * 6);
-      root.updateWorldMatrix(true, false);
-      const screen = () => { v.applyMatrix4(root.matrixWorld).project(camera); return new THREE.Vector2(v.x * 422, v.y * 195); };
+      const dt = i % 17 ? 1 / 30 : .25;
+      o.update(dt, { ...idle, anim: i < 90 ? 'idle' : i < 150 ? 'run' : i === 150 ? 'idle' : i < 210 ? 'jump' : 'dodge', speed: i < 90 || i === 150 ? 0 : 8, orbit: { mode: 'all', camera, local: true } },
+        new THREE.Vector3(0, 1.6, 0), gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
+      const geo = (o.root.children[0] as THREE.Mesh).geometry;
+      expect(geo.drawRange.count).toBe(o.flights.reduce((n, q) => n + (q.silk ? 46 : 40) * 6, 0));
+      o.root.updateWorldMatrix(true, false);
+      const screen = () => { v.applyMatrix4(o.root.matrixWorld).project(camera); return new THREE.Vector2(v.x * 422, v.y * 195); };
       v.set(0, 0, 0); const foot = screen(); v.set(0, 1.7, 0); const height = screen().distanceTo(foot);
-      for (let j = 0; j < 3; j++) {
-        // 未起飞时每件 40 个四边形，着色器加偏移之前的 position 就是中心。
-        v.fromBufferAttribute(geo.attributes.position, j * 160);
+      o.flights.forEach((q, j) => {
+        v.copy(q.p);
         expect(Math.hypot(v.x, v.z)).toBeGreaterThan(.479);
-        const p = screen().sub(foot).divideScalar(height); start[j] ??= p;
-        expect(p.x * (j ? 1 : -1)).toBeGreaterThan(.36);
-        expect(p.distanceTo(start[j])).toBeLessThanOrEqual(.08);
-        expect(p.distanceTo(prev[j] ?? p)).toBeLessThanOrEqual(.015); prev[j] = p;
-      }
+        if (i <= 90) {
+          const a = Math.atan2(-v.z, v.x) + h.root.rotation.y;
+          const diff = Math.atan2(Math.sin(a - angle[j]), Math.cos(a - angle[j]));
+          if (i) { arc[j] += diff; expect(Math.abs(diff) / dt).toBeLessThan(4); }
+          angle[j] = a;
+          const back = -Math.sin(yaw - h.root.rotation.y) * v.x - Math.cos(yaw - h.root.rotation.y) * v.z;
+          expect(back).toBeGreaterThan(0); lag[j] = Math.max(lag[j], back);
+        }
+        const p = screen().sub(foot).divideScalar(height);
+        expect(p.x * (j ? 1 : -1)).toBeGreaterThan(.28);
+        expect(p.distanceTo(prev[j] ?? p)).toBeLessThanOrEqual(.04); prev[j] = p;
+      });
     }
-    h.dispose();
+    for (const a of arc) { expect(a).toBeGreaterThan(5.6); expect(a).toBeLessThanOrEqual(2 * Math.PI); }
+    expect(Math.max(...lag)).toBeGreaterThan(.3);
+    o.dispose(); h.dispose();
   });
   it('旁人的法器用人物朝向，观察者绕过去不会带动它', () => {
     const h = human(); h.setGear(full); const camera = new THREE.PerspectiveCamera(62);
@@ -115,10 +155,16 @@ describe('环绕', () => {
       // 侧面与脸重叠的那件会被裁去，不能用裁剪后的顶点序号辨认它。
       return o.flights.map(q => q.p.clone());
     };
-    const a = pos(0);
-    for (const yaw of [1, 2, 3, 4, 5, 6]) pos(yaw).forEach((p, i) => {
-      expect(p.x).toBe(a[i].x); expect(p.z).toBe(a[i].z); expect(Math.abs(p.y - a[i].y)).toBeLessThan(.043);
-    });
+    const ref = new Orbit(gear); h.root.add(ref.root);
+    for (const yaw of [0, 1, 2, 3, 4, 5, 6]) {
+      ref.update(.1, idle, new THREE.Vector3(0, 1.6, 0), gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
+      pos(yaw).forEach((p, i) => expect(p.distanceTo(ref.flights[i].p)).toBe(0));
+    }
+    h.root.position.z = .8; pos(0);
+    expect(o.flights.every(q => q.p.z < -.28)).toBe(true);
+    h.root.position.z = 12; pos(0);
+    for (const q of o.flights) { expect(q.silk).toBe(0); expect(q.p.z).toBeGreaterThan(-.22); }
+    ref.dispose();
     o.dispose(); h.dispose();
   });
   it('一位换下后不遗留环绕；重新装回能继续施法，变身收起的器能展开', () => {

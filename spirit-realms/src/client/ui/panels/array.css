@@ -58,7 +58,7 @@
 .pc .a-side{position:absolute;inset:0 0 70px auto;width:466px;background:var(--lav);clip-path:polygon(26px 0,100% 0,100% 100%,0 100%);padding-bottom:24px}
 .pc .a-acts{margin:14px 40px 0 44px}
 /* 平板用电脑排法，整页按比例缩过；手指要点的都按 --tap(实际约 41px)留足 */
-.touch .p-array.pc :is(.a-x,.a-pre button,.sr-nav .f-nav,.a-view,.a-lh button,.d-who button,.d-lines button,.a-combo button,.a-guide){min-height:var(--tap)}.touch .p-array.pc :is(.a-x,.sr-nav .f-nav,.a-lh button,.a-pre button,.d-lines button){min-width:var(--tap)}
+.touch .p-array.pc :is(.a-x,.a-pre button,.sr-nav .f-nav,.a-view,.a-lh button,.d-who button,.d-lines button,.a-combo button,.a-guide,.wr-note .btn){min-height:var(--tap)}.touch .p-array.pc :is(.a-x,.sr-nav .f-nav,.a-lh button,.a-pre button,.d-lines button){min-width:var(--tap)}
 .touch .p-array.pc .a-lh{height:var(--tap)}.touch .p-array.pc .a-elements{gap:0;margin:4px -8px}.touch .p-array.pc .a-elements button{height:var(--tap);padding:7px 6px}
 .touch .p-array.pc .a-filters{top:calc(var(--tap) + 12px);max-height:calc(100% - var(--tap) - 16px)}
 .touch .p-array.pc :is(.a-filters :is(.f-pick,.f-lnk,.f-sort button),.a-filters>button,.a-tools button,.a-foot button){min-height:var(--tap)}.a-detail{flex:1;min-height:0}
