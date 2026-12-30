@@ -25,8 +25,8 @@ def Bb():
     C=bez([e,(e[0]+30,150),(e[0]+300,20),(1200,70),(1480,215)],140); T=tp(C,lambda t:3.5+13*t**2)
     M=unary_union(L); ring=Point(e).buffer(20).difference(Point(e).buffer(10)); tr=spark(*C[-1],96,.17)
     b=low(T,3)+P(T,'url(#cs)')+low(M)+low(unary_union([G,ring]))+P(M,'url(#wt)')+P(G,'url(#gd)')+P(ring,'url(#gd)')+P(st,'#fff')+P(tr,'#fff')+P(spark(1330,90,20),'#fff')+drops([(e[0]-44,e[1]-10,12,-40),(e[0]-62,e[1]+26,8,-60)])
-    cx=165; bd=Polygon(taper([(cx,270+i*5.1) for i in range(91)],lambda t:14+64*math.sin(math.pi*min(1,.04+.93*t))**.55)).buffer(6).buffer(0); top=bd.intersection(bx(0,0,400,368)); mid=bd.intersection(bx(0,368,400,382)); bot=bd.intersection(bx(0,664,400,900)); an=LineString([(cx,120),(cx,270)]).buffer(6); tail=LineString([(cx,725),(cx,778)]).buffer(5)
-    b+=low(unary_union([bd,an,tail]),7)+P(unary_union([an,tail]),GOLD)+P(Point(cx,116).buffer(15),CORAL)+P(bd,'#fff')+P(top,CORAL)+P(mid,GOLD)+P(bot,TEAL)+P(vert(S_,'钓鱼佬',cx,392,82,7),NV); SH2(30,0,.97);out('稿2',b)
+    cx=175; bd=Polygon(taper([(cx,236+i*5.9) for i in range(91)],lambda t:8+58*math.sin(math.pi*min(1,.0+1.0*t**.93))**.8)).buffer(2).buffer(0); g3=lambda y0,y1:bd.intersection(bx(0,y0,400,y1)); an=LineString([(cx,96),(cx,250)]).buffer(4.5); tail=LineString([(cx,755),(cx,800)]).buffer(4)
+    b+=low(unary_union([bd,an,tail]),7)+P(unary_union([an,tail]),GOLD)+P(LineString([(cx,90),(cx,132)]).buffer(8),CORAL)+P(bd,'#fff')+P(g3(0,366),CORAL)+P(g3(366,376),GOLD)+P(g3(664,900),TEAL)+P(vert(S_,'钓鱼佬',cx,392,80,8),NV); SH2(30,0,.97);out('稿2',b)
 # 3 船上的人：名字漆在小黄船上，人站着甩竿，线从大字头上飞过去
 def Cc():
     v,h=134,84; B=bones(v,h,ro=3); L=[]; x=386
@@ -34,10 +34,10 @@ def Cc():
     M=unary_union(L); b=''
     R=bez([(236,470),(258,380),(330,250),(452,212)],60); C=bez([(452,212),(640,150),(1060,150),(1510,60)],140)
     b+=low(tp(C,lambda t:2+14*t**1.8),4)+P(tp(C,lambda t:2+14*t**1.8),'url(#cs)')+low(M)+P(M,'url(#wt)')
-    hull=Polygon(spline([(8,590),(100,622),(230,622),(374,568)],14)+[(346,690),(318,744),(64,744),(30,690)]); 
+    hull=Polygon([(18,600)]+spline([(18,600),(150,622),(270,612),(398,556)],14)+spline([(398,556),(372,650),(318,744)],10)+[(52,744)]).buffer(-4).buffer(4)
     sea=Polygon(spline([(4,756),(60,730),(130,756),(200,730),(270,756),(340,728),(400,748)],12)+spline([(400,756),(300,792),(200,784),(100,794),(4,764)],12))
     man=unary_union([Point(176,446).buffer(23),Polygon([(150,432),(222,436),(224,446),(150,444)]),S([(170,470),(158,560)],54,0,44),S([(152,552),(134,632)],23,0,18),S([(172,552),(200,632)],23,0,18),S([(178,484),(214,502),(240,466)],18,1,14)])
-    b+=low(tp(R,lambda t:8-5.5*t),4)+P(tp(R,lambda t:8-5.5*t),GOLD)+low(unary_union([hull,man]),6)+P(man,'#fff')+P(man.intersection(bx(0,482,215,560)),CORAL)+P(hull,GOLD)+P(hull.intersection(bx(0,718,600,800)),CORAL)+P(sea,TEAL)+P(small(AL,'钓鱼佬',74,638,70,8,1.0),NV)
+    b+=low(tp(R,lambda t:8-5.5*t),4)+P(tp(R,lambda t:8-5.5*t),GOLD)+low(unary_union([hull,man]),6)+P(man,'#fff')+P(man.intersection(bx(0,482,215,560)),CORAL)+P(hull,GOLD)+P(hull.intersection(bx(0,718,600,800)),CORAL)+P(sea,TEAL)+P(small(AL,'钓鱼佬',70,640,74,10,1.0),NV)
     b+=P(spark(1505,62,100,.16),'#fff')+P(spark(1330,58,20),'#fff'); SH2(20,60,.95);out('稿3',b)
 # 4 一撇成线：「穿」的那一撇就是甩出去的线
 def Dd():
@@ -46,5 +46,5 @@ def Dd():
     C=spline([(30,850),(270,826),f(80,985),f(430,850),f(640,680),f(850,430),f(985,170),f(1090,-160),f(1185,-640)],30)
     tl=lambda q:cut(q,C,22,24); L=[L[0],tl(L[1]),tl(L[2]),L[3]]; M=unary_union(L); T=tp(C,lambda t:2+19*math.sin(math.pi*min(1,t*1.15+.0))**1.1+7*t)
     b=low(M)+P(M,'url(#wt)')+P(T,'url(#cs)')+P(spark(*C[-1],112,.15),GOLD)+P(spark(*C[-1],56,.24),'#fff')+P(spark(1240,170,26),'#fff')+P(spark(1370,250,15),'#fff')+P(spark(930,130,15),'#fff')
-    n=unary_union([small('dyh',c,268+i*128,176,96,0) for i,c in enumerate('钓鱼佬')]); b+=low(n,5)+P(n,GOLD); SH2(40,55,.93);out('稿4',b)
+    tg=Polygon([(300,150),(728,150),(692,284),(266,284)]).buffer(5); n=unary_union([small('dyh',c,322+i*122,168,100,0) for i,c in enumerate('钓鱼佬')]); b+=low(tg,6)+P(tg,CORAL)+P(n,'#fff'); SH2(40,55,.93);out('稿4',b)
 for q in(A,Bb,Cc,Dd): q()
