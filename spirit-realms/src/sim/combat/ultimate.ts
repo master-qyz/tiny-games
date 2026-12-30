@@ -1,31 +1,31 @@
-/** 试玩变身。客户端只拿格数、剑位和预判，充能、冷却和命中都由当前世界判。 */
-import { ULT_RULE as R, canBurst, styleOf, type UltGauge, type UltPin } from '../../shared/data/ult-styles';
+/** 变身。客户端只拿格数、剑位和预判，充能、冷却和命中都由当前世界判。 */
+import { ULT_RULE as R, ULT_STYLES as A, markBonus, canBurst, styleOf, type UltGauge, type UltPin } from '../../shared/data/ult-styles';
 import { ACTIVE_SLOTS } from '../../shared/types';
 import { DT, MORPH } from '../../shared/constants';
-import { damage } from '../../shared/formulas';
+import { damage, masteryRank } from '../../shared/formulas';
 import type { CastCtx, PlayerEnt, Unit } from '../ents';
 import type { World } from '../world';
 import { cs, here, hyp, later, uc } from './state';
 import { around, clip, isFoe, los, mid, segUnit, type Pt } from './geom';
 import { applyStatus, clearStatus, disabled, getStatus, hasStatus } from './status';
-import { deal, makeCtx } from './damage';
+import { deal, exposedMul, makeCtx } from './damage';
 
 export interface ArtState {
   gauge: UltGauge; marks: Set<Unit>; next: number; cut: number; kill: number; jump: number; dodge: number;
-  pending: Pt[]; floor: Record<string, number>; winding?: boolean;
+  awakened: number; recent: number[]; pending: Pt[]; floor: Record<string, number>; winding?: boolean;
 }
 const pos = ({ x, y, z }: Pt) => ({ x, y, z });
 const point = (u: Pt): [number, number, number] => [u.x, u.y, u.z];
 export function startArt(w: World, p: PlayerEnt) {
   const o = p.ultOn;
-  if (!w.game.opts.solo || !w.trialUlt || !o) return;
+  if (!o) return;
   const style = styleOf(p.compiled.skills.armor?.species ?? o.sp);
   const gauge = Object.assign(o, { style, seg: 0, pins: [] as UltPin[] });
-  uc(p).art = { gauge, marks: new Set(), pending: [], next: 0, cut: 0, kill: 0, jump: 0, dodge: 0, floor: {} };
+  uc(p).art = { gauge, marks: new Set(), awakened: 1, recent: [], pending: [], next: 0, cut: 0, kill: 0, jump: 0, dodge: 0, floor: {} };
 }
 export function clearArt(w: World, p: PlayerEnt) {
   const s = uc(p), a = s.art; if (!a) return;
-  for (const u of a.marks) clearStatus(w, u, 'ultmark');
+  for (const u of a.marks) clearStatus(w, u, 'ultmark', p.id);
   s.art = undefined;
   if (p.ultOn) { delete p.ultOn.style; delete p.ultOn.seg; delete p.ultOn.pins; }
 }
@@ -36,24 +36,24 @@ export function gaugeView(p: PlayerEnt) {
 function countMarks(w: World, p: PlayerEnt, a: ArtState) {
   let sum = 0;
   for (const u of a.marks) {
-    const mark = getStatus(u, 'ultmark');
+    const mark = getStatus(u, 'ultmark', p.id);
     if (!here(w, u) || !mark || !isFoe(p, makeCtx(p, 'thunder'), u)) {
-      if (mark) clearStatus(w, u, 'ultmark');
+      if (mark) clearStatus(w, u, 'ultmark', p.id);
       a.marks.delete(u);
     } else sum += mark.stack;
   }
-  if (a.gauge.seg !== Math.min(9, sum)) { a.gauge.seg = Math.min(9, sum); w.touch(p); }
+  if (a.gauge.seg !== Math.min(9, sum)) { a.gauge.seg = Math.min(9, sum); p.mrev++; }
 }
 function charge(w: World, p: PlayerEnt, a: ArtState) {
   if (a.next > w.time + 1e-6 || !a.pending.length) return;
   const t = a.pending.shift()!, g = a.gauge;
-  a.next = w.time + R.hitGap; g.seg++; w.touch(p);
-  if (g.style !== 'recall' || g.seg % 3) return;
+  a.next = w.time + R.hitGap; g.seg++; p.mrev++;
+  if (g.style !== 'recall' || g.seg % A.recall.perPin) return;
   const rot = Math.atan2(t.x - p.x, t.z - p.z), dx = Math.sin(rot), dz = Math.cos(rot);
-  const d = clip(w, { ...t, y: t.y + .8 }, dx, 0, dz, R.behind, p.team);
+  const d = clip(w, { ...t, y: t.y + .8 }, dx, 0, dz, A.recall.behind, p.team);
   const x = t.x + dx * d, z = t.z + dz * d;
   const pin = { id: w.game.nextId(), x, z, y: w.isVoid(x, z) ? t.y : w.ground(x, z, t.y + 1) };
-  g.pins.push(pin); w.fx({ f: 'ultpin', src: p.id, ...pin });
+  g.pins.push(pin); w.touch(p); w.fx({ f: 'ultpin', src: p.id, ...pin });
 }
 export function tickArt(w: World, p: PlayerEnt) {
   const a = uc(p).art; if (!a) return;
@@ -73,7 +73,7 @@ export function artHit(w: World, p: PlayerEnt, u: Unit, ctx: CastCtx) {
     const marked = ctx.batch && (ctx.batch.marks ??= new Set());
     if (marked?.has(u.id)) return;
     marked?.add(u.id);
-    applyStatus(w, u, { id: 'ultmark', dur: R.life }, p);
+    applyStatus(w, u, { id: 'ultmark', dur: A.mark.life }, p);
     a.marks.add(u); countMarks(w, p, a); return;
   }
   // 幻技只认第一次，第二格留到下一拍。普攻扫中多只仍只占一拍。
@@ -104,6 +104,9 @@ export function replaceCast(w: World, p: PlayerEnt, ctx: CastCtx) {
   casts.set(key, ctx.batch = {});
   if (!a) return;
   if (prev) prev.retired = true;
+  // 返还、刷新叠加时仍能接着放，连续两轮以后的杀伤按衰减算。
+  if (a.recent.length > R.chainLimit) a.recent.shift();
+  a.recent.push(w.time);
   a.floor[ctx.key] = w.time + R.minCd;
   const st = cs(w), old = (c: CastCtx) => {
     if (c.skillId !== ctx.skillId) return false;
@@ -132,7 +135,7 @@ function forward(w: World, p: PlayerEnt, rot: number, length: number, width: num
   return { len, foes: foes.sort((a, b) => depth(a) - depth(b)) };
 }
 function direct(w: World, p: PlayerEnt, u: Unit, power: number) {
-  const n = damage(p.stats.atk, power, u.stats.def, 1) * Math.max(.1, 1 + (u.stats.mods.dmgTaken ?? 0));
+  const n = damage(p.stats.atk, power, u.stats.def, 1) * exposedMul(p, u);
   deal(w, u, n, { src: p, echo: true, ctx: makeCtx(p, 'wood', { follow: true, skillId: 'ult.direct' }) });
 }
 export function wave(w: World, p: PlayerEnt, rot: number, delay: number) {
@@ -149,9 +152,9 @@ export function wave(w: World, p: PlayerEnt, rot: number, delay: number) {
 function paths(w: World, p: PlayerEnt, pins: UltPin[]) {
   const ctx = makeCtx(p, 'rock');
   return pins.map(q => {
-    const r = hyp(q.x - p.x, q.z - p.z) + R.line;
+    const r = hyp(q.x - p.x, q.z - p.z) + A.recall.width;
     return around(w, p.x, p.y, p.z, r, u => isFoe(p, ctx, u) && !hasStatus(u, 'invuln')
-      && segUnit(q.x, q.y + .8, q.z, p.x, p.y + .8, p.z, u, R.line / 2) >= 0, Math.abs(p.y - q.y) + 3);
+      && segUnit(q.x, q.y + .8, q.z, p.x, p.y + .8, p.z, u, A.recall.width / 2) >= 0, Math.abs(p.y - q.y) + 3);
   });
 }
 export function preview(w: World, p: PlayerEnt) {
@@ -165,30 +168,33 @@ export function burst(w: World, p: PlayerEnt, rot: number) {
   const g = a.gauge, { style, pins, seg } = g;
   if (disabled(p) || hasStatus(p, 'silence')) return false;
   if (!canBurst(g)) return false;
-  g.seg = 0; g.pins = []; a.pending.length = 0; w.touch(p);
+  g.seg = 0; g.pins = []; a.pending.length = 0; if (pins.length) w.touch(p); else p.mrev++;
+  const lo = p.save.presets[p.save.preset];
+  const awake = ACTIVE_SLOTS.filter(k => p.compiled.skills[k] && masteryRank(p.save.beasts.find(b => b.uid === lo?.[k])?.mastery ?? 0) >= 2);
+  const power = a.awakened = 1 + awake.length * R.awakened;
   const fx = (pts?: [number, number, number][]) => w.fx({ f: 'ultburst', src: p.id, style, rot, ...pos(p), n: pts?.length ?? seg, pts });
   if (style === 'nine') {
     a.winding = true; p.rot = rot;
-    applyStatus(w, p, { id: 'invuln', dur: R.wind + DT }, p);
-    w.fx({ f: 'cast', src: p.id, key: 'attack', anim: 'raise', dur: R.wind });
-    later(w, R.wind - 1e-6, () => {
+    applyStatus(w, p, { id: 'invuln', dur: A.nine.wind + DT }, p);
+    w.fx({ f: 'cast', src: p.id, key: 'attack', anim: 'raise', dur: A.nine.wind });
+    later(w, A.nine.wind - 1e-6, () => {
       if (uc(p).art !== a || !p.hp) return;
       a.winding = false; fx();
-      for (const u of forward(w, p, rot, R.reach, R.span).foes) direct(w, p, u, R.nine);
+      for (const u of forward(w, p, rot, A.nine.reach, A.nine.span).foes) direct(w, p, u, power * A.nine.power);
     }, p);
   } else if (style === 'mark') {
-    const enemies = [...a.marks], mult = R.mark * (1 + (enemies.length - 1) * R.extra);
+    const enemies = [...a.marks], mult = power * A.mark.power * markBonus(enemies.length);
     a.marks.clear(); fx(enemies.map(point));
     for (const u of enemies) {
-      const n = getStatus(u, 'ultmark')?.stack ?? 0;
-      clearStatus(w, u, 'ultmark'); if (n) direct(w, p, u, mult * n);
+      const n = getStatus(u, 'ultmark', p.id)?.stack ?? 0;
+      clearStatus(w, u, 'ultmark', p.id); if (n) direct(w, p, u, mult * n);
     }
-  } else {
+  } else if (style === 'recall') {
     fx(pins.map(point));
     const times = new Map<Unit, number>();
     for (const line of paths(w, p, pins)) for (const u of line) {
       const n = times.get(u) ?? 0; times.set(u, n + 1);
-      direct(w, p, u, R.recall * (1 + n * R.overlap));
+      direct(w, p, u, power * A.recall.power * (1 + n * A.recall.overlap));
     }
   }
   return true;

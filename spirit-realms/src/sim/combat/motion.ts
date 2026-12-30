@@ -7,7 +7,16 @@ import { cs, GRAV, here, hyp, uc } from './state';
 import { applyStatus, hasStatus, isBoss } from './status';
 import { clip, floorAt, type Pt } from './geom';
 
-const impulse = (w: World, p: PlayerEnt, kind: 'dash' | 'launch' | 'knock' | 'blink', x: number, y: number, z: number, time: number, glide?: number, hop?: boolean) => { p.impulseUntil = Math.max(p.impulseUntil, w.time + time + 0.8); w.game.send(p, { m: 'impulse', kind, x, y, z, time, glide, hop: hop || undefined }); };
+const impulse = (w: World, p: PlayerEnt, kind: 'dash' | 'launch' | 'knock' | 'blink', x: number, y: number, z: number, time: number, glide?: number, hop?: boolean) => {
+  if (kind === 'dash') {
+    // 服务器同时在走冲刺路径，按客户端连续两包的位移扣账，不能把网络延迟当成反向冲刺。
+    const s = uc(p), prev = s.travel && s.travel.until > w.time ? s.travel : undefined, d = hyp(x, z);
+    const dx = x / (d || 1), dz = z / (d || 1);
+    const carry = prev ? prev.left * Math.max(0, prev.dx * dx + prev.dz * dz) : 0;
+    s.travel = { x: prev?.x ?? p.x, z: prev?.z ?? p.z, dx, dz, left: d + carry, until: w.time + time + .8, hop: !!hop };
+  } else p.impulseUntil = Math.max(p.impulseUntil, w.time + time + .8);
+  w.game.send(p, { m: 'impulse', kind, x, y, z, time, glide, hop: hop || undefined });
+};
 /** 推动：(dx,dz)=水平位移向量(m)，lift=击飞高度(m)。谁也不会被推下岛：在岛缘截停（野兽一侧由 ai/move.drive 与 integrate 截） */
 export function push(w: World, u: Unit, dx: number, dz: number, lift = 0) {
   if (u.dead || u.hp <= 0 || hasStatus(u, 'invuln') || (u.kind === 'summon' && u.form === 'totem')) return;

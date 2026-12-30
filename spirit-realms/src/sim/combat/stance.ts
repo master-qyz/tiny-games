@@ -68,11 +68,13 @@ export class ArmorBond {
 export function clearForms(w: World, p: PlayerEnt) {
   const s = uc(p);
   s.armor?.bond?.close(w, p);
+  if (s.wing || s.armor) w.touch(p);
+  s.flow = undefined;
   s.wing = s.armor = s.follow = s.landing = undefined;
 }
 export const interrupted = (p: PlayerEnt) => p.hp <= 0 || p.downed !== undefined || !!p.ride || disabled(p) || locked(p);
 export function beginForm(w: World, p: PlayerEnt, slot: string, ctx: CastCtx, cd: number) {
-  const rule = w.game.opts.solo && ctx.species && w.follow?.forms?.[ctx.species];
+  const rule = ctx.species && w.follow.forms?.[ctx.species];
   if (p.ultOn?.style || !rule || slot !== 'wing' && slot !== 'armor' || interrupted(p)) return;
   const s = uc(p), total = slot === 'armor' ? rule.armor : Math.min(rule.wing, Math.max(.05, cd / (p.ultOn ? MORPH.flow : 1) - .1));
   const until = w.time + total, el = ctx.prism ?? ctx.element;
@@ -81,7 +83,7 @@ export function beginForm(w: World, p: PlayerEnt, slot: string, ctx: CastCtx, cd
   const stance: Stance = { slot, el, total, until, order: s.castId };
   if (slot === 'wing') stance.form = rule.form;
   else if (rule.kind === 'sustain') ctx.bond = stance.bond = new ArmorBond();
-  s[slot] = stance;
+  s[slot] = stance; w.touch(p);
   return rule;
 }
 /** 只延长原有的护持，不再施放一次。短暂无敌、环境耐性和自伤仍照原拍。 */
@@ -94,7 +96,7 @@ export function armorOps(rule: FormRule, ops: SkillOp[]): SkillOp[] {
   });
 }
 export function formHint(w: World, p: PlayerEnt): Vitals['forms'] {
-  if (!w.game.opts.solo || !w.follow?.forms) return;
+  if (!w.follow.forms) return;
   const { wing, armor } = uc(p);
   const clock = (f: Stance) => p.ultOn?.style ? { left: p.ultOn.left, total: p.ultOn.base } : ({ left: f.until - w.time, total: f.total });
   return { wing: wing?.form && wing.until > w.time ? { ...clock(wing), form: wing.form, air: !wing.airStep && (uc(p).art?.jump ?? 0) <= w.time + 1e-6 } : undefined, armor: armor && armor.until > w.time ? clock(armor) : undefined, sustain: !!armor?.bond || !!p.ultOn?.style };

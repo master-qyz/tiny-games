@@ -38,8 +38,14 @@ chapter('聊天、表情与标记', async () => {
 });
 chapter('换装与灵兽', async () => {
   await a.cheat('lv 40', 'beast all 40'); await c.cheat('lv 40', 'beast all 40'); await a.panel('KeyK', 'array'); await a.close(); const put = (g, m) => g.ev(m => { const A = window.__app; for (const [slot, sp] of Object.entries(m)) A.send({ c: 'loadout', slot, uid: A.store.beasts.value.find(x => x.sp === sp).uid }); }, m); await takeFx(c);
-  await put(a, { weapon: 'leafox', wing: 'galehawk', relic: 'voltel', armor: 'pebblehog', r1: 'cindercub', f1: 'yetimp' }); await until(async () => (await sees(c))['甲'].gear.weapon === 'leafox', '乙看到甲的兵'); const fx = await takeFx(c, { f: 'morph' }); ok(fx.length >= 4, '乙没收到幻化演出');
-  await put(c, { weapon: 'emberfox', armor: 'pebblehog' }).catch(() => put(c, { weapon: 'cindercub', armor: 'pebblehog' })); await until(async () => (await sees(a))['乙'].gear.weapon, '甲看到乙的兵'); ok((await c.near({ k: 'beast', sp: 'yetimp' })).length, '乙看不到甲的随行'); await c.shot('联机-换装');
+  await put(a, { weapon: 'leafox', wing: 'galehawk', relic: 'voltel', armor: 'pebblehog', r1: 'cindercub', f1: 'yetimp' }); await until(async () => (await sees(c))['甲'].gear.weapon === 'leafox', '乙看到甲的兵'); // 六条换装命令有时跨帧，第一条到达时其余位置还没上身。
+  await until(async () => {
+    const gear = (await sees(c))['甲'].gear;
+    return gear.wing === 'galehawk' && gear.relic === 'voltel' && gear.armor === 'pebblehog' && await c.ev(() => window.__fx.filter(e => e.f === 'morph').length >= 4);
+  }, '乙看到甲的四位幻化');
+  const fx = await takeFx(c, { f: 'morph' }); ok(fx.length >= 4, '乙没收到幻化演出');
+  await put(c, { weapon: 'cindercub', armor: 'pebblehog' });
+  await until(async () => { const g = (await sees(a))['乙'].gear; return g.weapon === 'cindercub' && g.armor === 'pebblehog'; }, '甲看到乙的兵甲'); ok((await c.near({ k: 'beast', sp: 'yetimp' })).length, '乙看不到甲的随行'); await c.shot('联机-换装');
 });
 chapter('幻技、伤害与共享经验', async () => {
   await gather2(); await a.cheat('kill 60'); const x0 = await c.ev(() => window.__app.store.profile.value.xp); await a.grab(); await a.cheat('spawn pebblehog 25 2'); await a.until(() => [...window.__app.store.ents.values()].some(e => e.v.sp === 'pebblehog' && e.v.data?.mode === 'wild'), null, 8000, '野兽现身'); const [f] = await a.near({ k: 'beast', sp: 'pebblehog', wild: true }); await takeFx(c);
@@ -47,13 +53,44 @@ chapter('幻技、伤害与共享经验', async () => {
   const hp = g => g.ev(id => window.__app.store.ents.get(id)?.hpr ?? 0, f.id); ok(Math.abs(await hp(a) - await hp(c)) < 0.35, '两边血量差得太多'); await a.shot('联机-战斗'); const left = () => a.near({ k: 'beast', sp: 'pebblehog', wild: true, alive: true, r: 25 });
   for (let i = 0; i < 24; i++) { const [t] = await left(); if (!t) break; await a.aimAt(t.id, 0.5, 30); await a.hold(1200, async () => !(await a.near({ id: t.id, alive: true })).length); } ok(!(await left()).length, '没打死'); await until(async () => await c.ev(() => window.__app.store.profile.value.xp) > x0, '旁观的乙分到经验'); const d = await a.near({ k: 'drop', r: 15 }); return `地上 ${d.length} 份掉落，谁走近谁拾取`;
 });
+chapter('两人绝技互见', async () => {
+  await gather2(1.5); const pair = [a, c];
+  await Promise.all(pair.map(async g => {
+    await g.cheat('heal'); await takeFx(g);
+    await g.until(() => window.__app.store.vit.value.ult >= 100 && !!window.__app.store.loadout.value.compiled.ult, null, 5000, '四主位至少两只且真气满');
+  }));
+  for (const g of pair) { await g.grab(); await g.key('KeyV'); }
+  await Promise.all(pair.map(g => g.until(() => window.__app.store.vit.value.ultOn?.style === 'nine', null, 6000, '九刃合一')));
+  await a.cheat('spawn pebblehog 60 4');
+  // 同一批野兽，分别锁最近的一只，用正常攻击攒够两人的九格。
+  const full = async g => g.ev(() => {
+    const a = window.__app, s = a.store, p = s.me, v = s.vit.value;
+    if (v.ultOn?.seg === 9) return true;
+    const d = u => Math.hypot(u.x - p.x, u.z - p.z);
+    const e = [...s.ents.values()].filter(u => u.v.sp === 'pebblehog' && u.v.data?.mode === 'wild' && u.hpr > 0).sort((x, y) => d(x) - d(y))[0];
+    if (e) {
+      const aim = { x: e.x, y: e.y + .7, z: e.z, rot: Math.atan2(e.x - p.x, e.z - p.z), pitch: 0, target: e.id };
+      if (!v.cd.weapon) a.send({ c: 'cast', key: 'weapon', aim });
+      a.send({ c: 'attack', aim });
+    }
+    return false;
+  });
+  await until(async () => (await Promise.all(pair.map(full))).every(Boolean), '两人各攒九格', 19000);
+  for (const g of pair) { ok(await g.p.locator('.core.art.charged').count(), '绝技键未亮'); await g.key('KeyV'); }
+  for (const [g, name] of [[a, '乙'], [c, '甲']]) {
+    const id = (await sees(g))[name].id;
+    await g.until(id => window.__fx.some(e => e.f === 'ultburst' && e.src === id && e.style === 'nine' && e.n === 9), id, 7000, '看到' + name + '的九刃');
+    ok(await g.ev(() => !!window.__app.store.vit.value.ultOn), '绝技后退出变身');
+  }
+  await a.cheat('kill 60'); return '两人各放一次，双方收到对方的九刃';
+});
 chapter('倒地与救起', async () => {
   await a.cheat('kill 60'); await gather2(); await c.cheat('god', 'kill me'); await c.until(() => window.__app.ui.current === 'death', null, 8000, '乙的倒地界面'); await sleep(400); await c.shot('联机-倒地'); ok((await c.text('.death')).includes('甲'), '倒地界面没说谁在附近'); await until(async () => (await sees(a))['乙'].down, '甲看到乙倒地');
   const q = (await sees(a))['乙']; await a.walk(q.x, q.z, { r: 1.7, ms: 15000 }); await a.until(() => window.__app.ctl.hud.focus.value?.acts[0]?.label === '救起', null, 5000, '救起提示'); await a.shot('联机-救人'); await a.key('KeyF'); await until(async () => !(await sees(a))['乙'].down, '乙被救起', 9000); await c.until(() => window.__app.ui.current !== 'death', null, 3000, '乙的倒地界面关上'); const m = await c.me(); await c.cheat('god', 'heal'); return `起身 ${m.hp}/${m.maxHp}`;
 });
 chapter('箱子同开', async () => {
   await a.cheat('kill 80', 'give wood 60', 'give stone 40'); await gather2(); const m = await a.me(); let id = 0; for (const [dx, dz] of [[1.8, 1.8], [-1.8, 1.8], [2.4, -1.8], [-2.4, -1.8], [0, 3.6], [4, 0]]) { await send(a, { c: 'build', bld: 'chest_wood', x: m.x + dx, y: m.y, z: m.z + dz, rot: 0 }); await sleep(500); id = (await a.near({ k: 'bld', def: 'chest_wood', r: 9 }))[0]?.id; if (id) break; } ok(id, '箱子没放下');
-  const e = (await a.near({ id }))[0]; for (const [g, s] of [[a, 1], [c, -1]]) { await g.walk(e.x + s * 1.1, e.z, { r: 0.7, ms: 12000 }); await g.face(e.x, e.z); await g.until(id => window.__app.ctl.hud.focus.value?.id === id, id, 6000, '箱子提示'); await g.key('KeyF'); await g.until(() => window.__app.ui.current === 'chest', null, 6000, '箱子界面'); }
+  const e = (await a.near({ id }))[0]; for (const [g, s] of [[a, 1], [c, -1]]) { await g.walk(e.x + s * 1.1, e.z, { r: 0.7, ms: 12000 }); await g.face(e.x, e.z, e.y + .45); await g.until(id => window.__app.ctl.hud.focus.value?.id === id, id, 6000, '箱子提示'); await g.key('KeyF'); await g.until(() => window.__app.ui.current === 'chest', null, 6000, '箱子界面'); }
   const wood = await count(a, 'wood'), cell = (g, z, n) => g.p.locator(`[data-dz^="${z}:"]`).nth(n), slot = await a.ev(() => window.__app.store.bag.value.findIndex(s => s?.id === 'wood')), n0 = await a.ev(i => window.__app.store.bag.value[i].n, slot); await a.shot('联机-箱子'); await cell(a, 'b', slot).click(); await until(async () => /木材|\d/.test(await cell(c, 'c', 0).innerText()), '乙的箱子界面同步出木材'); ok(await count(a, 'wood') === wood - n0, '甲的木材没扣');
   const w1 = await count(c, 'wood'); await Promise.all([cell(a, 'c', 0).click(), cell(c, 'c', 0).click()]); await sleep(900); const sum = await count(a, 'wood') - (wood - n0) + await count(c, 'wood') - w1; ok(sum === n0, `两人同时取，总数应为 ${n0}，实为 ${sum}`); await a.close(); await c.close(); return `一叠 ${n0} 只被取走一次`;
 });

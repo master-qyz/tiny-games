@@ -1,27 +1,15 @@
 import { addHate, provoke } from '../../sim/systems/ai/threat';
 import { LOADOUT_SLOTS } from '../../shared/types';
-import { ULT_STYLES, styleOf } from '../../shared/data/ult-styles';
+import { ULT_STYLES, STYLES, styleOf } from '../../shared/data/ult-styles';
 import { commit } from '../../sim/systems/ai/loadout';
 import { endUlt, maxSp } from '../../sim/combat/player';
 import { uc } from '../../sim/combat/state';
-/** 只由单机宿主创建。试玩的规则不进存档、命令或共享系统表。 */
-import { FORMS } from '../../shared/data/forms';
-import type { FollowRules } from '../../sim/combat/follow';
 import { ULT_MAX } from '../../shared/constants';
 import { playerBase } from '../../shared/formulas';
 import { armId, garbOf, tierAt } from '../../shared/wear';
 import { Game, newSave } from '../../sim/game';
 import { svc } from '../../sim/services';
 import { put } from '../../sim/systems/progress/bag';
-
-// 额外直伤倍率，遁和攻击甲只补漏，持续甲另按余力反震。
-export const TRIAL_FOLLOW: FollowRules = {
-  forms: FORMS,
-  wing:   { attack: 0.8, jump: 0.3, dodge: 0.35 },
-  armor:  { attack: 0.9, jump: 1.1, dodge: 0.8 },
-  weapon: { attack: 2.75, jump: 2.65, dodge: 2.15 },
-  relic:  { attack: 2.65, jump: 2.5, dodge: 2.35 },
-};
 
 export function trialGame() {
   const save = newSave('trial', '试玩变身', 42);
@@ -39,7 +27,7 @@ export function trialGame() {
     for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'auroray', 'coralturtle', 'voltel', 'cloudsheep', 'galehawk', 'soulcat', 'gearmouse', 'swordspirit', 'voidmantis']) add(sp);
     svc.recompile(p); p.hp = p.stats.maxHp; p.sp = playerBase(lv).sp * (1 + (p.stats.mods.sp ?? 0)); p.ult = ULT_MAX;
 
-    const field = game.worldOf(p); field.follow = TRIAL_FOLLOW; field.trialUlt = true;
+    const field = game.worldOf(p); field.practice = true;
     const targets = ['pebblehog', 'pebblehog', 'pebblehog', 'cindercub', 'cindercub', 'cindercub', 'pebblehog'].map((sp, i) => {
       const big = i === 6, cx = p.x + (big ? -12 : i < 3 ? 0 : 7), cz = p.z + (big ? 34 : i < 3 ? 12 : 23);
       const x = cx + (big ? 0 : (i % 3 - 1) * 1.8), z = cz - (!big && i % 3 === 1 ? 1 : 0);
@@ -79,10 +67,10 @@ export function trialGame() {
 export function switchStyle(game: Game) {
   const p = game.players.get('solo');
   if (!p || !game.opts.solo || !p.hp || p.downed !== undefined) return;
-  const w = game.worldOf(p); if (!w.trialUlt) return;
+  const w = game.worldOf(p); if (!w.practice) return;
   const lo = p.save.presets[p.save.preset], before = { ...lo };
   const now = styleOf(p.compiled.skills.armor?.species ?? p.compiled.ult?.lead);
-  const sp = { nine: 'skyqilin', mark: 'swordspirit', recall: 'leafox' }[now];
+  const sp = ULT_STYLES[STYLES[(STYLES.indexOf(now) + 1) % STYLES.length]].sp;
   const uid = p.save.beasts.find(b => b.sp === sp)?.uid; if (!uid) return;
   if (p.ultOn) endUlt(w, p);
   const from = LOADOUT_SLOTS.find(s => lo[s] === uid);

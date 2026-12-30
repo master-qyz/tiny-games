@@ -94,7 +94,7 @@ export class Store {
   }
   private collide(e: CEnt) { this.info?.cols.set(e.id, collidersFor(e.v)); }
   private push(e: CEnt, x: number, y: number, z: number, rot: number) { const t = this.at, l = e.buf[e.buf.length - 1]; if (l && (l.t >= t || Math.hypot(l.x - x, l.z - z) > 14)) e.buf = []; else if (l && t - l.t > DT * 2.5) e.buf.push({ ...l, t: t - DT }); /* 静止时不来位置：起步从上一拍算起，不是一下子跳过去 */ e.buf.push({ t, x, y, z, rot }); if (e.buf.length > 12) e.buf.shift(); }
-  private move(u: MoveSnap) { const e = this.ents.get(u[0]); if (!e) return; this.push(e, u[1], u[2], u[3], u[4]); e.anim = ANIM_CODES[u[5]] ?? 'idle'; e.hpr = u[6]; }
+  private move(u: MoveSnap) { const e = this.ents.get(u[0]); if (!e) return; this.push(e, u[1], u[2], u[3], u[4]); e.anim = ANIM_CODES[u[5]] ?? 'idle'; e.hpr = u[6]; if (u[7] !== undefined && e.v.ultOn) e.v.ultOn.seg = u[7]; }
   /** 每帧推进插值 */
   interpolate(dt: number) {
     const t = this.now() - DELAY;

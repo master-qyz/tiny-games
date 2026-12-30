@@ -93,7 +93,6 @@ export function createEntityView(c: Ctx): EntityView {
     if (r.dist > 60 || !store.info || (!unit && k !== 'drop' && k !== 'bld')) return kill(r); const caught = r.dead < 0, dying = !caught && (r.dead > 0 && now - r.dead < 6 || (unit && e.hpr <= 0)), sofar = r.dead > 0 ? now - r.dead : 0;
     if (r.mats) fade(r, 1); leaves.push({ r, t: dying ? Math.min(0.55, sofar) : 0, dur: caught ? 0.4 : dying ? 1.15 : k === 'drop' ? 0.16 : k === 'bld' ? 0.22 : 0.3, kind: caught ? 'catch' : dying ? 'die' : 'fade', x: e.x, y: e.y, z: e.z });
   });
-  store.on('impulse', e => { if (e.kind === 'blink') recs.get(store.you)?.human?.resetOrbit?.(); });
   store.on('fx', e => {
     switch (e.f) {
       case 'ult': { const r = recs.get(e.src), at = e.at ?? 0; if (r?.human && e.sp) { r.rise = { ts: at, at, ahead: r.rise?.wait && r.s.rise ? Math.max(0, r.s.rise.t - at) : 0 }; r.s.cast = undefined; if (!r.s.rise) r.s.rise = { t: at, at }; } break; }
@@ -158,6 +157,9 @@ export function createEntityView(c: Ctx): EntityView {
     // 本人跟按键同读快照，钉剑与亮格要在骨架更新前一起交给模型。
     const vit = me ? store.vit.peek() : null, forms = vit?.forms, gauge = me ? vit?.ultOn : v.ultOn;
     if (gauge) r.human?.setUltGauge(gauge.style, gauge.seg, gauge.pins.length);
+    if (!me && v.k === 'player' && r.human) {
+      r.human.hold('wing', !!((v.stance ?? 0) & 1)); r.human.hold('armor', !!((v.stance ?? 0) & 2));
+    }
     if (forms && r.human) {
       r.human.hold('wing', !!forms.wing); r.human.hold('armor', !!forms.armor);
       const pulse = forms.sustain && forms.armor && forms.armor.left < 1.6 ? Math.floor(forms.armor.left * 3) : undefined;
@@ -176,7 +178,7 @@ export function createEntityView(c: Ctx): EntityView {
       s.orbit = { local: me, camera: c.engine.camera, cursor: c.ctl.hud?.cursor.peek(), mode: st(e, ['stealth']) ? 'off' : me ? mode : orbitLimit(mode, nearest, e.id, Math.hypot(e.x - store.me.x, e.y - store.me.y, e.z - store.me.z)),
         quiet: me && (!!c.ui.current || work), cd: me ? store.vit.peek()?.cd : undefined };
     }
-    if (mt) { mt.step(d, s); s.ride = mt.pose; } m.update(d, s); mt?.seat(o, e.x, e.y, e.z);
+    if (mt) { mt.step(d, s); s.ride = mt.pose; } m.update(d, s); mt?.seat(o, e.x, e.y, e.z); if (mt) r.human?.alignOrbit?.(s, d);
   };
   /** 手持物：挥工具时服务端写进 hold，停手片刻清掉；自己与旁人看到的一样 */
   const holdOf = (r: Rec, me: boolean) => { let h = r.e.v.hold ?? null; if (me && c.ctl.hud?.mode.value === 'throw') h = null; /* 出手的消息先到、同步字段后到：挥着的时候以出手为准 */ if (r.s.cast && r.hold && r.s.cast.tool === r.hold) h = r.hold; if (h !== r.hold) { r.hold = h; r.human!.setHold(h); } };

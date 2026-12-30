@@ -70,6 +70,7 @@ export class Rover extends Player {
         const s = await this.me(), e = await this.one(id); if (s.down || s.hp <= 0) return 'dead'; if (!e) return (await this.score(id)).died ? 'done' : 'gone'; if (e.hpr <= 0 || (o.done && await o.done(e, s))) return 'done'; if (s.panel) { if (process.env.E2E_VERBOSE) this.say('界面', s.panel); await hold(false); await this.up(); await this.key('Escape'); await sleep(150); await this.grab(); continue; }
         if (e.d > 14) { if (process.env.E2E_VERBOSE) this.say('追', e.d.toFixed(0), s.x.toFixed(0), s.z.toFixed(0)); await hold(false); await this.up('KeyW'); if (++far > 14) return 'gone'; await this.go(e.x, e.z, { r: 7, ms: 6000 }); continue; }
         const q = rad(s.fov), dy = wrap(Math.atan2(e.x - s.x, e.z - s.z) - s.yaw); await this.look(-dy / q, ((o.pitch ?? 0.3) - s.pitch) / q); if (e.d > (o.reach ?? 2.4)) await this.down('KeyW'); else await this.up('KeyW'); await hold(true);
+        if ((o.morph ?? (!o.stopAt && keys.includes('right'))) && await this.ev(() => !!document.querySelector('.core.full,.core.art.charged'))) await this.key('KeyV', 40);
         if (++k % 5 === 0) { const c = keys[(k / 5 | 0) % keys.length]; if (c === 'right') await this.p.mouse.click(this.mx, this.my, { button: 'right' }); else if (c) await this.key(c, 40); } await sleep(80);
       }
       return 'timeout';

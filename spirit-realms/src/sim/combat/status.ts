@@ -1,4 +1,4 @@
-import { ULT_RULE } from '../../shared/data/ult-styles';
+import { ULT_RULE, ULT_STYLES } from '../../shared/data/ult-styles';
 /** 状态、增益、护盾与面板刷新 */
 import type { Element, Loadout, Proc, StatMods, StatusApply, StatusId } from '../../shared/types';
 import { addMods } from '../../shared/formulas';
@@ -19,7 +19,7 @@ export const STATUS: Record<StatusId, StatusDef> = {
   slow: { max: 1, pow: 0.35, stats: p => ({ move: -Math.min(0.85, p) }) }, root: { max: 1, pow: 1, lock: true }, stun: { max: 1, pow: 1, hard: true, lock: true }, frozen: { max: 1, pow: 1, hard: true, lock: true },
   sleep: { max: 1, pow: 0.5, hard: true, lock: true }, float: { max: 1, pow: 1, hard: true, lock: true }, timestop: { max: 1, pow: 1, hard: true, lock: true },
   fear: { max: 1, pow: 1, hard: true }, charm: { max: 1, pow: 1, hard: true }, blind: { max: 1, pow: 0.5 }, silence: { max: 1, pow: 1 },
-  ultmark: { max: ULT_RULE.layers, pow: 0 }, mark: { max: 5, pow: 0.12, stats: (p, n) => ({ dmgTaken: p * n }) }, armorBreak: { max: 3, pow: 0.2, stats: (p, n) => ({ def: -Math.min(0.8, p * n) }) }, weaken: { max: 3, pow: 0.15, stats: (p, n) => ({ atk: -Math.min(0.7, p * n), spi: -Math.min(0.5, p * n * 0.6) }) },
+  ultmark: { max: ULT_STYLES.mark.layers, pow: 0 }, mark: { max: 5, pow: 0.12, stats: (p, n) => ({ dmgTaken: p * n }) }, armorBreak: { max: 3, pow: 0.2, stats: (p, n) => ({ def: -Math.min(0.8, p * n) }) }, weaken: { max: 3, pow: 0.15, stats: (p, n) => ({ atk: -Math.min(0.7, p * n), spi: -Math.min(0.5, p * n * 0.6) }) },
   wounded: { max: 1, pow: 0.25, stats: p => ({ atk: -p, spi: -p, healing: -0.3 }) },
   haste: { max: 1, pow: 0.25, good: true, stats: p => ({ move: p }) }, regen: { max: 3, pow: 0.02, good: true, stats: (p, n) => ({ regen: p * n }) }, might: { max: 5, pow: 0.15, good: true, stats: (p, n) => ({ atk: p * n, spi: p * n * 0.5 }) },
   fortify: { max: 3, pow: 0.15, good: true, stats: (p, n) => ({ dmgTaken: -Math.min(0.6, p * n), def: p * n }) }, focus: { max: 3, pow: 0.15, good: true, stats: (p, n) => ({ crit: p * n, spRegen: 0.5 }) },
@@ -27,7 +27,7 @@ export const STATUS: Record<StatusId, StatusDef> = {
   feather: { max: 1, pow: 1, good: true }, invuln: { max: 1, pow: 1, good: true }, reflect: { max: 1, pow: 0.3, good: true }, rebirth: { max: 1, pow: 0.3, good: true }, overclock: { max: 1, pow: 0.6, good: true }, farsight: { max: 1, pow: 0.25, good: true },
 };
 const NO_ACT: StatusId[] = ['stun', 'frozen', 'sleep', 'float', 'timestop', 'fear', 'charm'];
-export const getStatus = (u: Unit, id: StatusId): StatusInst | undefined => { for (const s of u.statuses) if (s.id === id && s.left > 0) return s; return undefined; };
+export const getStatus = (u: Unit, id: StatusId, owner?: number): StatusInst | undefined => { for (const s of u.statuses) if (s.id === id && (owner === undefined || owner === s.src) && s.left > 0) return s; return undefined; };
 export const hasStatus = (u: Unit, id: StatusId) => getStatus(u, id) !== undefined;
 /** 不能出招 */
 export const disabled = (u: Unit) => { for (const s of u.statuses) if (s.left > 0 && NO_ACT.includes(s.id)) return true; return false; };
@@ -42,6 +42,10 @@ export function tempGains(u: Unit): TempGain[] {
   for (const x of u.buffs) if (x.stats) l.push({ k: x.id.startsWith('aura:') ? 'aura' : 'buff', n: x.name, s: x.stats });
   for (const s of u.statuses) { const d = STATUS[s.id]; if (d?.stats || d?.lock) l.push({ k: 'status', n: s.id, s: d.stats?.(s.power, s.stack) ?? {}, ...(d.lock && s.left > 0 && { lock: true }) }); }
   if (u.kind === 'player') for (const x of u.save.buffs) l.push({ k: x.food ? 'food' : 'potion', n: x.name, s: x.stats });
+  if (u.kind === 'player' && u.ultOn) {
+    const excess = l.reduce((n, x) => n + (x.s.atk ?? 0), 0) - ULT_RULE.tempAtk;
+    if (excess > 0) l.push({ k: 'buff', n: '变身临时攻击上限', s: { atk: -excess } });
+  }
   return l;
 }
 /** 上次发给本人的临时加成：光环每两秒续一次，内容没变就不重发 */
@@ -83,14 +87,14 @@ export function applyStatus(w: World, tgt: Unit, s: StatusApply, src?: Unit | nu
     if (d.hard) { st.ctrlN++; st.ctrlUntil = w.time + dur + 9; } if (dur < 0.1) return;
   }
   const pow = d.dot ? (s.power ?? d.pow) * (atk ?? src?.stats.atk ?? 8) : s.power ?? d.pow, add = Math.max(1, Math.round(s.stack ?? 1));
-  const o = tgt.statuses.find(x => x.id === s.id);
+  const o = tgt.statuses.find(x => x.id === s.id && (s.id !== 'ultmark' || x.src === src?.id));
   if (o) { const n = Math.min(d.max, o.stack + add), ch = n !== o.stack || pow > o.power; o.left = Math.max(o.left, dur); o.stack = n; o.power = Math.max(o.power, pow); o.src = src?.id ?? o.src; if (!ch) return; }
   else tgt.statuses.push({ id: s.id, left: dur, stack: Math.min(d.max, add), power: pow, src: src?.id });
   if (d.hard && tgt.kind === 'player') { const st = uc(tgt); st.castId++; st.queue = undefined; }
   if (d.stats || d.lock) refreshStats(tgt); w.touch(tgt);
 }
-export function clearStatus(w: World, tgt: Unit, id: StatusId) {
-  const i = tgt.statuses.findIndex(s => s.id === id); if (i < 0) return; tgt.statuses.splice(i, 1);
+export function clearStatus(w: World, tgt: Unit, id: StatusId, owner?: number) {
+  const i = tgt.statuses.findIndex(s => s.id === id && (owner === undefined || owner === s.src)); if (i < 0) return; tgt.statuses.splice(i, 1);
   if (id === 'rebirth') uc(tgt).rebirth = undefined; refreshStats(tgt); w.touch(tgt);
 }
 /** 清除全部减益，返回清除数 */

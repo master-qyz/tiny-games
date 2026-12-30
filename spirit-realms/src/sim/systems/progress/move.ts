@@ -32,7 +32,7 @@ export function support(w: World, x: number, z: number, y: number) { const t = w
 const correct = (w: World, p: PlayerEnt, force = false) => { const v = priv(p), t = gameOf(p).save.played; if (!force && t - v.corrAt < 0.2) return; v.corrAt = t; gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'correct' }); };
 /** 位移技能开始时一次性放宽预算 */
 function impulse(w: World, p: PlayerEnt) { const v = priv(p); if (p.impulseUntil > v.lastImp + 1e-6) { v.lastImp = p.impulseUntil; v.freeUntil = p.impulseUntil + 1.5; v.budget = Math.max(v.budget, IMPULSE_CAP); v.airT = 0; v.airN = 0; } return w.time < v.freeUntil; }
-export function resetMove(p: PlayerEnt) { const v = priv(p); v.lastImp = 0; v.freeUntil = 0; v.budget = 10; v.groundY = p.y; settle(v, p.y); v.fallT = 0; p.airborne = 0; }
+export function resetMove(p: PlayerEnt) { const v = priv(p); uc(p).travel = uc(p).boost = undefined; v.lastImp = 0; v.freeUntil = 0; v.budget = 10; v.groundY = p.y; settle(v, p.y); v.fallT = 0; p.airborne = 0; }
 const settle = (v: Priv, y: number) => { v.airT = v.airN = 0; v.rose = false; v.airY = v.fallY = y; };
 
 /** 服务器强制位移（复活、传送石、调试传送） */
@@ -43,25 +43,35 @@ export function place(w: World, p: PlayerEnt, x: number, z: number, y?: number) 
 }
 export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }) {
   if (p.hp <= 0 || p.downed !== undefined) return; if (![c.x, c.y, c.z, c.rot].every(Number.isFinite)) return;
-  const wing = w.follow && uc(p).wing, airStep = !!wing?.jumped || p.airborne >= .15;
+  const s = uc(p), wing = s.wing, airStep = !!wing?.jumped || p.airborne >= .15;
   const canStep = wing && !wing.airStep && (wing.form === 'wings' || wing.form === 'boots' || p.statuses.some(s => s.id === 'feather'));
   const jumped = c.jump && c.seq > p.lastSeq && c.y > p.y && (!airStep || canStep || !wing && p.statuses.some(s => s.id === 'feather'));
   if (c.seq > p.lastSeq) p.lastSeq = c.seq; p.rot = Math.atan2(Math.sin(c.rot), Math.cos(c.rot));
-  const v = priv(p), free = impulse(w, p), r = riding(p), up = 0.35 + (r?.hover ?? 0), d = Math.hypot(c.x - p.x, c.z - p.z), lim = w.terrain.half + EDGE;
+  const v = priv(p), free = impulse(w, p), r = riding(p), up = 0.35 + (r?.hover ?? 0), lim = w.terrain.half + EDGE;
+  const dash = s.travel && s.travel.until > w.time ? s.travel : undefined;
+  const dx = c.x - (dash?.x ?? p.x), dz = c.z - (dash?.z ?? p.z);
+  const used = dash ? Math.min(dash.left, Math.max(0, dx * dash.dx + dz * dash.dz)) : 0;
+  const d = Math.hypot(dx - used * (dash?.dx ?? 0), dz - used * (dash?.dz ?? 0));
+  if ((s.boost || dash && !dash.hop) && w.terrain.void !== null && !w.isVoid(p.x, p.z)) {
+    const n = Math.ceil(Math.hypot(dx, dz) * 2);
+    if (n > 128) return correct(w, p);
+    for (let i = 0; i < n; i++) if (w.isVoid(c.x - dx * i / n, c.z - dz * i / n)) return correct(w, p);
+  }
   if (d > v.budget + SLACK || Math.abs(c.x) > lim * 1.2 || Math.abs(c.z) > lim * 1.2) return correct(w, p);
   // 高度：钻地拉回地面；离地过高且无位移技能支撑则拒绝
   const g = support(w, c.x, c.z, c.y); let y = c.y;
+  if (y > g + up && !free && y > Math.max(v.groundY + jumpCap(r), s.boost?.top ?? -Infinity)) return correct(w, p);
+  if (dash) { dash.left -= used; dash.x = c.x; dash.z = c.z; }
   if (y < g) { if (y < g - 1.5 && !w.isVoid(c.x, c.z)) { p.x = c.x; p.z = c.z; p.y = g; w.reindex(p); v.budget -= d; return correct(w, p); } y = g; }
   const air = y > g + up; if (free) v.groundY = Math.max(v.groundY, y); else if (!air) v.groundY = y;
-  if (air && !free && y > v.groundY + jumpCap(r)) return correct(w, p);
   v.budget -= d; v.dist += d; if (v.sleeping && Math.hypot(c.x - v.sleeping.x, c.z - v.sleeping.z) > 0.4) v.sleeping = undefined;   // 走上床时按下就寝，收步的那点滑动不算起身
   p.x = c.x; p.y = y; p.z = c.z; p.moveAnim = ANIMS.has(c.a) ? c.a : 'idle'; if (!air) p.airborne = 0; else if (!p.airborne) p.airborne = 1e-3;
-  if (w.follow) {
-    const s = uc(p);
+  {
     if (jumped && c.jump && c.a === 'jump' && !s.dash && !pinned(w, p)) {
       if (wing) { wing.jumped = true; if (airStep) wing.airStep = true; }
       followJump(w, p, c.jump);
     }
+    if (!air && c.a !== 'jump' && c.a !== 'dodge') s.boost = undefined;
     if (wing && !air && c.a !== 'jump' && c.a !== 'dodge') wing.airStep = wing.jumped = false;
     if (s.landing && !air && (c.a === 'idle' || c.a === 'walk' || c.a === 'run' || c.a === 'swim')) { const land = s.landing; s.landing = undefined; land.run(); }
   }
@@ -84,7 +94,7 @@ export function tickMove(w: World, p: PlayerEnt, dt: number) {
   } else {
     p.airborne += dt;
     // 滑翔也必须持续下降：2 秒内比基准低不到 0.5m 视为悬空作弊。头一个窗口的基准是到过的最高点（起跳先升后降，坐骑能升两米半），之后是上个窗口末的高度；轻身踏云能再升一次，照头一个窗口重来
-    if (free) { v.airT = v.airN = 0; v.airY = p.y; }
+    if (free || (uc(p).boost?.until ?? 0) > w.time) { v.airT = v.airN = 0; v.airY = p.y; }
     else {
       if (v.airN && !v.rose && p.y > v.airY + 0.3 && p.statuses.some(s => s.id === 'feather')) { v.airT = v.airN = 0; v.rose = true; } if (!v.airN) v.airY = Math.max(v.airY, p.y);
       if ((v.airT += dt) >= HOVER_SEC) { if (v.airY - p.y < 0.5) { if (sea) return void unhook(w, p); p.y = Math.max(g, t.water ?? g); v.groundY = p.y; settle(v, p.y); correct(w, p, true); } else { v.airT = 0; v.airN++; v.airY = p.y; } }   // 按回脚下；水上按回水面，不是海底

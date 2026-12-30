@@ -1,7 +1,7 @@
 /** 绝技的宽面、折线、光剑和火星都写进同一批，顺序在敌方预警之下。 */
 import { Vector3 } from 'three';
 import type { FxEvent } from '../../../shared/protocol';
-import { ULT_RULE, type UltGauge, type UltPin } from '../../../shared/data/ult-styles';
+import { ULT_STYLES, type UltGauge, type UltPin } from '../../../shared/data/ult-styles';
 import type { CEnt } from '../../state';
 import type { HumanExt } from '../models/human';
 import { beamOf } from '../models/gear/shells';
@@ -73,7 +73,7 @@ export function playUltWave(k: Kit, e: Wave) {
       if (hammer) p[1] = k.floor(p[0], e.y, p[2]) + .21 + trail * .26;
       return p;
     };
-    b.strip(24, u => [path(u, 0), path(u, 1)], 1, false, 2);
+    b.strip(me ? 24 : Math.hypot(k.cam.x - e.x, k.cam.z - e.z) > 24 ? 5 : 12, u => [path(u, 0), path(u, 1)], 1, false, 2);
     if (!me) return;
     b.strip(24, u => {
       const p = path(u, 0), h = (.32 + .09 * q) * sin(u * PI);
@@ -345,7 +345,7 @@ export function raiseNine(k: Kit, src: number) {
   a.raising = true;
   if (h?.anim) h.anim.ult = { style: 'nine', t: 0, n: 9 };
   if (me) k.ctx.audio?.sfx('ultnine');
-  k.add(ULT_RULE.wind, (_, q) => {
+  k.add(ULT_STYLES.nine.wind, (_, q) => {
     if (!a.raising || !active(k, src, a)) return;
     nine(k, batch(k, '#0bffac', me ? 1 : .23), { f: 'ultburst', src, style: 'nine', x: u.x, y: u.y, z: u.z, rot: u.v.rot ?? u.rot, n: 9 }, .425 * q, me);
   });
@@ -354,7 +354,7 @@ export function playUltBurst(k: Kit, e: Burst) {
   const me = e.src === k.ctx.store.you, pts = e.pts ?? [], h = model(k, e.src);
   const u = k.ent(e.src), a = u && art(u), raised = e.style === 'nine' && a?.raising;
   if (a) { a.raising = false; a.landing.clear(); a.wave = undefined; a.fade = k.time + .065; }
-  if (h?.anim) h.anim.ult = { style: e.style, t: e.style === 'nine' ? ULT_RULE.wind : 0, n: e.n };
+  if (h?.anim) h.anim.ult = { style: e.style, t: e.style === 'nine' ? ULT_STYLES.nine.wind : 0, n: e.n };
   const ns = e.style === 'mark' ? pts.map(p => layers(k, p)) : [];
   const cuts = me && e.style === 'recall' ? pts.map(p => crossings(k, e, p)) : [];
   const color = e.style === 'mark' ? VOLT : e.style === 'recall' ? ICE : '#0bffac';

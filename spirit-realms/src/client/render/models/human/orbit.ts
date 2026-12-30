@@ -1,13 +1,25 @@
+/**
+ * 绕身的四件小法器：甲、遁、器，还有坐骑令。
+ * 每件在世界里自己飘(drift.ts)，家是一圈绕着人慢慢转的环；人走了它们慢一拍追过来，不跟人的朝向、骨架走。
+ * 用到哪件，哪件拖着光飞进身体、闪一下化开；用完从身体里闪一下飞出来，再被弹簧接回环上。
+ * 网格挂在人物底下(外发光按人取景)，但顶点全是世界坐标：root 的世界矩阵锁成单位阵。
+ */
 import * as THREE from 'three';
+import { getSpecies } from '../../../../shared/data';
+import { ELEMENT_INFO } from '../../../../shared/data/elements';
 import type { AnimState, OrbitView } from '../../../contract';
 import type { GearModel } from '../gear';
 import { beamColor, beamMat, beamMesh, BEAM_GOLD } from '../../glow';
-import { atlas, charms, type Charm } from '../gear/orbit-ink';
+import { atlas, charms, EDGE_UV, GOLD_UV, inkUv, type Charm } from '../gear/orbit-ink';
+import { Drift, TRAIL } from './drift';
 import { BEATS, beatOf, FLY, riseY } from './rise';
+import flashUrl from './orbit-flash.png';
 
 const V = THREE.Vector3, { smoothstep: smooth, clamp, lerp } = THREE.MathUtils;
 type Vec = THREE.Vector3;
 type Mode = OrbitView['mode'];
+export interface Level { k: number; up: boolean }
+export type Levels = Record<Exclude<Charm, 'core'>, Level>;
 export function orbitLimit(mode: Mode, nearest: number[], id: number, distance: number): Mode {
   return distance > 30 ? 'off' : mode === 'all' && !nearest.includes(id) ? 'relic' : mode;
 }
@@ -20,251 +32,215 @@ export function orbitMode(s: AnimState): Mode {
   return !s.orbit || s.downed || s.anim === 'swim' || s.anim === 'dead' || s.anim === 'sleep' ? 'off' : s.orbit.mode;
 }
 
-// 人物面朝 +z，背后看时 +x 在屏幕左侧。收敛也留在原来那一侧。
-const HOME = [[.86, 1.44, -.18], [-1.08, 1.91, -.18], [-1.01, .94, -.18]];
-const REST = [[.82, 1.91, -.44], [-1.33, 1.89, -.43], [-.78, 1.66, -.38]];
-// 帧内目标不变时临界阻尼的解析解。速度决定落后距离，回家的时间可独立调。
-class Spring {
-  x = 0; v = 0;
-  step(goal: number, dt: number, w: number, reset: boolean) {
-    if (reset) return this.x = this.v = 0;
-    const e = Math.exp(-w * dt), d = this.x - goal, b = (this.v + w * d) * dt;
-    this.v = (this.v - w * b) * e;
-    return this.x = goal + (d + b) * e;
-  }
-}
-const speed = new V(), delta = new V(), from = new V(), to = new V();
-const RHYTHM = [1.12, .91, 1.29];
-class Flight {
-  private sx = new Spring(); private sy = new Spring(); private sz = new Spring(); private turn = new Spring();
-  private last = new V();
-  tail = new V(); silk = 0; tilt = 0;
-  p = new V(); color = new THREE.Color();
-  cold = false; flash = 0; t = 0; size = 1; light = 1;
-  constructor(readonly i: number) {}
-  advance(dt: number, cd: boolean, quiet: number, lift: number) {
-    this.flash = this.cold && !cd ? 1 : Math.max(0, this.flash - dt * 3.8); this.cold = cd;
-    this.size = (cd ? .68 : 1 + .23 * this.flash) * (1 - .4 * quiet);
-    this.light = (cd ? .38 : 1 + this.flash) * (1 - .6 * quiet);
-    const i = this.i, a = HOME[i], b = REST[i], t = this.t += dt * (cd ? .32 : 1);
-    const u = t * RHYTHM[i] + i * 2.17, f = 1 - .85 * quiet, sway = f * .079 * Math.sin(2 * u);
-    this.tilt = f * .16 * Math.sin(u + .6);
-    this.p.set(lerp(a[0], b[0], quiet) + sway,
-      lift + lerp(a[1], b[1], quiet) + f * (.115 + .009 * i) * Math.sin(u),
-      lerp(a[2], b[2], quiet) + sway * a[2] / a[0]);
-  }
-  follow(dt: number, yaw: number, rate: number, x: number, z: number, scale: number, quiet: number, land: number, reset: boolean, height: number) {
-    const i = this.i, p = this.p, side = Math.sign(p.x), w = 14 - i * 1.4, f = 1 - .86 * quiet;
-    const k = -Math.min(.05 + .004 * i, .99 / Math.max(.1, Math.hypot(speed.x, speed.z))) * f;
-    const dx = this.sx.step(speed.x * k, dt, w, reset), dz = this.sz.step(speed.z * k, dt, w, reset);
-    const dy = this.sy.step(clamp(-speed.y * .038, -.29, .29) * f, dt, w + 3, reset);
-    const c = Math.cos(yaw), s = Math.sin(yaw), l = (dx * c - dz * s) / scale, d = (dz * c + dx * s) / scale;
-    // 只追镜头的短角差。向前的一侧提前收住，向后的一侧多留一点弧长。
-    const a = this.turn.step(clamp(rate * .083 * f, -.44, .44), dt, w + 2, reset);
-    const angle = side * a > 0 ? .115 * Math.tanh(a / .115) : a, ca = Math.cos(angle), sa = Math.sin(angle);
-    const left = side * Math.max(.54, side * (ca * p.x - sa * p.z + l));
-    p.set(left, p.y + dy / scale - .12 * land * Math.exp(-land), sa * p.x + ca * p.z + d);
-    // 换向、落地和收敛共用视图中的速度预算，纵深按透视缩短量计。
-    if (!reset) {
-      delta.subVectors(p, this.last); const dist = Math.hypot(delta.x, delta.y, .48 * delta.z);
-      const limit = 1.65 * dt;
-      if (dist > limit) p.copy(this.last).addScaledVector(delta, limit / dist);
-      // 同一镜头下对比两帧，消掉人物本身的移动。近景和顿帧还要按实际透视限幅。
-      if (height) {
-        const a = this.last;
-        from.set(x * a.x - z * a.z, a.y, z * a.x + x * a.z).applyMatrix4(view);
-        to.set(x * p.x - z * p.z, p.y, z * p.x + x * p.z).applyMatrix4(view);
-        if (from.z < -.1 && to.z < -.1) {
-          const span = Math.hypot(from.x / from.z - to.x / to.z, from.y / from.z - to.y / to.z);
-          const cap = .039 * height;
-          if (span > cap) p.lerp(a, (span - cap) * to.z / (cap * from.z + (span - cap) * to.z));
-        }
-      }
-    }
-    this.last.copy(p);
-    this.silk = smooth(Math.hypot(dx, dz), .31, .45) * .52 * f;
-    const trail = side * Math.max(.35 - side * p.x, side * l * 1.5);
-    this.tail.set(x * trail - z * d * 1.6, -.105 + .045 * Math.sin(this.t * 2), z * trail + x * d * 1.6);
-    p.set(x * p.x - z * p.z, p.y, z * p.x + x * p.z);
+/** 环：转一圈约 14 秒；离人中轴多远；各件平时多高 */
+const TURN = .45, RADIUS = 1.12, HIGH = [1.55, 1.3, 1.42, 1.26];
+/** 环朝镜头一侧压低、背镜头一侧抬高：转到人和镜头之间时从胯边过，不盖住后背和头 */
+const TILT = .34;
+/** 立绘里不转，分在人两边 */
+const POSE = [[1, 1.52], [-1.02, 1.6], [-.98, .92], [.98, .86]];
+/** 凝甲的进度走到几成时法器正好飞到：先飞进身体、闪一下，甲才从光里化开(human.ts 照它错开) */
+export const ARRIVE = .66;
+/** 飞进身体要多久(坐骑令自己计时)；飞出来那一段拖尾亮多久 */
+const FUSE = .3, BURST = .7;
+
+interface Flash { t: number; dur: number; kind: 'in' | 'out' | 'pop'; at: Vec; /** 跟着身上哪儿走；空着就留在原地 */ on?: Charm; size: number; spin: number; col: THREE.Color }
+/** 一件法器：飘着、正飞进去、在身上 */
+class Item extends Drift {
+  state: 'free' | 'in' | 'body' = 'free'; t = 9; k = 0; from = new V(); push = new V();
+  color = new THREE.Color(); cold = false; flash = 0; size = 1; light = 1; clock: number; /** 这回闪多大：四件一起变身时只有甲闪得大，免得叠成一片白 */ big = 1; home = new V(); last = new V(); fresh = true; /** 上回是从身体里甩出来的 */ thrown = false;
+  constructor(readonly i: number) { super([1, .84, 1.12, .74][i]); this.clock = i * 2.3; }
+  /** 冷却时缩小变暗，好了闪一下 */
+  mood(dt: number, cd: boolean, quiet: number) {
+    this.clock += dt * (cd ? .4 : 1); this.t += dt; this.flash = this.cold && !cd ? 1 : Math.max(0, this.flash - dt * 3.8); this.cold = cd;
+    this.size = (cd ? .7 : 1 + .23 * this.flash) * (1 - .35 * quiet); this.light = (cd ? .4 : 1 + this.flash) * (1 - .5 * quiet);
   }
 }
 
 const vertexShader = `
-attribute vec3 aOffset; attribute vec4 aLight; varying vec2 vUv; varying vec4 vLight; varying vec2 vAim;
-uniform vec3 uAim, uHead;
+attribute vec3 aOffset; attribute vec4 aLight; varying vec2 vUv; varying vec4 vLight; varying float vNear;
+uniform vec3 uMid;
 void main(){
   vec4 p = modelViewMatrix * vec4(position, 1.);
-  p.xyz += aOffset * length(modelMatrix[0].xyz);
+  p.xyz += aOffset;
   vLight = aLight; vLight.a *= smoothstep(.72, 1.45, -p.z);
-  vUv = uv; vAim = p.xy * uAim.z / max(.1, -p.z) - uAim.xy;
+  vUv = uv;
+  vNear = 1. - smoothstep(1.2, 1.75, distance(position, uMid));
   gl_Position = projectionMatrix * p;
 }`;
-const material = (tex: THREE.Texture, beam: boolean, aim: { value: Vec }, face: { value: Vec }) => new THREE.ShaderMaterial({
-  uniforms: { uTex: { value: tex }, uAim: aim, uHead: face }, vertexShader, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false,
-  fragmentShader: `
-uniform sampler2D uTex; uniform vec3 uAim, uHead; varying vec2 vUv, vAim; varying vec4 vLight;
+/** uv.x：0~1 图集里的法器；1~2 闪光贴图；2~3 拖尾；3~4 软光斑 */
+const fragment = (beam: boolean) => `
+uniform sampler2D uTex, uFlash; varying vec2 vUv; varying vec4 vLight; varying float vNear;
 void main(){
-  vec3 ink = texture2D(uTex, vUv).rgb;
-  float k = vLight.a * (uAim.z > 0. ? smoothstep(.068, .11, length(vAim)) * smoothstep(uHead.z, uHead.z * 1.23, distance(uHead.xy, vAim)) : 1.);
-  float small = smoothstep(.005, .024, length(fwidth(vUv)));
-  vec2 d = .68 * fwidth(vUv);
-  float edge = max(max(texture2D(uTex, vUv + vec2(d.x, 0.)).g, texture2D(uTex, vUv - vec2(d.x, 0.)).g),
-                   max(texture2D(uTex, vUv + vec2(0., d.y)).g, texture2D(uTex, vUv - vec2(0., d.y)).g));
-  ink.g = max(ink.g, edge * small * .72);
-  float rim = min(1., mix(1.15, 2.85, small) * ink.g), gold = min(1., mix(1.15, 2.4, small) * ink.b);
-  float a = max(mix(.55, 1.1, small) * ink.r, max(rim, gold));
+  vec2 w = fwidth(vUv), q = fract(vUv); vec3 ink = texture2D(uTex, vUv).rgb; float spark = texture2D(uFlash, q).r, kind = floor(vUv.x + .0001), k = vLight.a, small = 0.;
+  if(kind < 1.){
+    small = smoothstep(.005, .024, length(w)); vec2 d = .68 * w;
+    float edge = max(max(texture2D(uTex, vUv + vec2(d.x, 0.)).g, texture2D(uTex, vUv - vec2(d.x, 0.)).g), max(texture2D(uTex, vUv + vec2(0., d.y)).g, texture2D(uTex, vUv - vec2(0., d.y)).g));
+    ink.g = max(ink.g, edge * small * .72);
+  } else if(kind < 2.) ink = vec3(spark * .85, smoothstep(.45, .95, spark), 0.);
+  else if(kind < 3.){ float y = abs(q.y * 2. - 1.), f = 1. - q.x; ink = vec3(exp(-y * y * 4.5) * (1. - smoothstep(.75, 1., y)) * .95, exp(-y * y * 46.) * f, 0.); }
+  else { float r = length(q * 2. - 1.); ink = vec3(pow(max(0., 1. - r), 2.2) * .8, 0., 0.); }
+  float rim = min(1., mix(1.15, 2.85, small) * ink.g), gold = kind < 1. ? min(1., mix(1.15, 2.4, small) * ink.b) : 0.;
+  float a = max(mix(kind < 1. ? .55 : 1., 1.1, small) * ink.r, max(rim, gold));
   if(a * k < .008) discard;
-  ${beam ? `float b = k * (.175 * ink.r + .64 * ink.g + ink.b);
+  ${beam ? `float b = k * vNear * ((kind < 1. ? .175 : .3) * ink.r + .64 * ink.g + ink.b);
+  if(b < .004) discard;
   gl_FragColor = vec4(mix(vLight.rgb, ${BEAM_GOLD}, gold) * b, gold * b);` : `
-  vec3 c = mix(vLight.rgb * mix(.64, .31, small), vec3(1.36), .76 * rim);
+  vec3 c = mix(vLight.rgb * mix(kind < 1. ? .64 : 1.05, .31, small), vec3(1.36), (kind < 1. ? .76 : .92) * rim);
   c = mix(c, vec3(1.42, .79, .18), gold);
   gl_FragColor = vec4(c * min(1.6, .5 + .62 * k), min(1., a * k));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`}
-}`,
-});
+}`;
+/** 闪光贴图四格：星芒、光环、向心旋流、四散碎光。全场共用一张 */
+const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+let burst: THREE.Texture | null = null;
+const flashTex = { get value() {
+  if (!burst) { burst = blank; if (typeof Image !== 'undefined') new THREE.TextureLoader().load(flashUrl, t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; burst = t; }); }
+  return burst;
+} };
+const CELLS = { star: [0, 0], ring: [1, 0], swirl: [0, 1], bits: [1, 1] };
 
-// 光膜分四瓣，各带一条弧线。主画面和外发光共用顶点、索引和图集。
-const MAX = 3 * (32 + 4 + 4 + 4 * 9), D = 12;
-const target = new V(), start = new V(), pt = new V(), eye = new V(), head = new V(), view = new THREE.Matrix4();
+const MAX = 760, D = 12;
+const foot = new V(), foot0 = new V(), mid = new V(), pt = new V(), pq = new V(), eye = new V(), head = new V(), body = new V(), dir = new V(), home0 = new V(), away = new V(), tint = new THREE.Color();
 export class Orbit {
-  readonly flights = charms.map((_, i) => new Flight(i));
+  readonly items = charms.map((_, i) => new Item(i));
   readonly root = new THREE.Group();
+  /** 刚融进去、刚飞出来时身上亮几成，什么颜色：外发光与身体受光照它走 */ flare = 0; readonly tint = new THREE.Color(1, 1, 1);
+  /** 有一件融进身体了，k=身上亮几成 */ onFuse?: (c: THREE.Color, k: number) => void;
   private data = new THREE.InterleavedBuffer(new Float32Array(MAX * 4 * D), D).setUsage(THREE.DynamicDrawUsage);
-  private geo = new THREE.BufferGeometry();
-  private aim = { value: new V() }; private face = { value: new V() };
-  private tex: THREE.Texture;
-  private origin = new V(); private yaw = 0; private air = false; private land = 0; private fresh = true;
-  reset() { this.root.visible = false; this.fresh = true; }
-  private quiet = 0; private n = 0; private light = 1; private col = new THREE.Color();
-  constructor(gear: (sl: Charm) => GearModel | undefined) {
+  private geo = new THREE.BufferGeometry(); private tex = { value: blank as THREE.Texture };
+  private mid = { value: new V() };
+  private flashes: Flash[] = []; private origin = new V(); private vel = new V(); private spin = Math.random() * 6.28; private quiet = 0; private known = false; private rode = 9; private sit = 0; private mount?: string;
+  private n = 0; private light = 1; private col = new THREE.Color(); private size = 1;
+  constructor() {
     const geo = this.geo, idx = [];
     for (let i = 0; i < MAX * 4; i += 4) idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
     geo.setIndex(idx);
     for (const [k, size, offset] of [['position', 3, 0], ['aOffset', 3, 3], ['uv', 2, 6], ['aLight', 4, 8]] as const) geo.setAttribute(k, new THREE.InterleavedBufferAttribute(this.data, size, offset));
-    const tex = this.tex = atlas(gear), m = new THREE.Mesh(geo, material(tex, false, this.aim, this.face));
-    m.frustumCulled = false; m.renderOrder = 2.4; this.root.name = 'orbit'; this.root.add(m, beamMesh(m, beamMat(material(tex, true, this.aim, this.face))));
-    for (const q of this.flights) {
-      const g = gear(charms[q.i]), color = g?.shell?.u.uBeam.value ?? g?.pieces[0]?.inst.soul?.uBeam.value;
-      q.color.copy(color ?? beamColor('#ffbf55'));
-    }
+    const mat = (beam: boolean) => new THREE.ShaderMaterial({ uniforms: { uTex: this.tex, uFlash: flashTex, uMid: this.mid }, vertexShader, fragmentShader: fragment(beam), transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
+    const m = new THREE.Mesh(geo, mat(false)); m.frustumCulled = false; m.renderOrder = 2.4;
+    this.root.name = 'orbit'; this.root.userData.orbit = this; this.root.add(m, beamMesh(m, beamMat(mat(true)))); this.root.matrixWorldAutoUpdate = false; this.root.visible = false;
   }
+  /** 换了灵兽：重画图集、改颜色，飘着的位置不动 */
+  dress(gear: (sl: Charm) => GearModel | undefined, mount?: string) {
+    if (this.tex.value !== blank) this.tex.value.dispose(); this.mount = mount && getSpecies(mount) ? mount : undefined; this.tex.value = atlas(gear, this.mount);
+    for (const q of this.items) { const g = gear(charms[q.i]), c = g?.shell?.u.uBeam.value ?? g?.pieces[0]?.inst.soul?.uBeam.value; q.color.copy(c ?? beamColor(this.mount && q.i === 3 ? ELEMENT_INFO[getSpecies(this.mount)!.element].color : '#ffbf55')); }
+  }
+  /** 人不见了(隐身、下水、倒地)：收走，再出现时直接就位 */
+  reset() { this.root.visible = false; this.known = false; this.flashes.length = 0; this.flare = 0; }
+
+  // ───────── 画 ─────────
   private vertex(p: Vec, x: number, y: number, z: number, u: number, v: number, k: number) {
-    const b = this.data.array, c = this.col; let n = this.n;
+    if (this.n >= MAX * 4 * D) return; const b = this.data.array, c = this.col; let n = this.n;
     b[n++] = p.x; b[n++] = p.y; b[n++] = p.z; b[n++] = x; b[n++] = y; b[n++] = z;
     b[n++] = u; b[n++] = v; b[n++] = c.r; b[n++] = c.g; b[n++] = c.b; b[n++] = k * this.light; this.n = n;
   }
-  private halo(q: Flight, r: number, k: number) {
-    const a = q.tilt + (q.i === 2 ? .57 : .1), c = Math.cos(a), s = Math.sin(a);
-    const point = (j: number, w: number, dy = 0, gold = false) => {
-      const t = j * Math.PI / 16 + q.t * .19, x = Math.cos(t) * (r + w) - Math.sin(t) * dy, y = Math.sin(t) * (r + w) * .69 + Math.cos(t) * dy;
-      this.vertex(q.p, x * c - y * s, x * s + y * c, Math.sin(t) * r * .6, gold ? .875 : .625, .625, k * (gold ? 1 : .42 + .44 * Math.cos(j * .59)));
-    };
-    for (let j = 0; j < 32; j++) {
-      point(j, -.002); point(j, .002); point(j + 1, .002); point(j + 1, -.002);
-      if (!(j % 8)) {
-        const h = .068 * r; point(j, -h, 0, true); point(j, 0, h * 1.4, true); point(j, h, 0, true); point(j, 0, -h * 1.4, true);
-      }
+  /** 对着镜头的方片。a=转角；z=往镜头挪多少；u0、v0、w=在贴图里的位置 */
+  private card(p: Vec, rx: number, ry: number, a: number, z: number, u0: number, v0: number, w: number, k: number) {
+    const c = Math.cos(a), s = Math.sin(a);
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.vertex(p, x * rx * c - y * ry * s, x * rx * s + y * ry * c, z, u0 + (x + 1) / 2 * w, v0 + (1 - y) / 2 * w, k);
+  }
+  /** 法器本体：四瓣合成一片，带一圈细光环 */
+  private emblem(q: Item, r: number, tilt: number, k: number) {
+    const uv = (x: number, y: number) => inkUv(q.i, x * .97, y * .97), c = Math.cos(tilt), s = Math.sin(tilt);
+    this.card(q.p, r * 1.9, r * 1.9, 0, -.02, 3, 0, 1, .42 * k);
+    for (const sx of [-1, 1]) for (const [x, y] of [[0, -1], [sx, -1], [sx, 1], [0, 1]]) { const [u, v] = uv(x, y), X = x * r, Y = y * r; this.vertex(q.p, X * c - Y * s, X * s + Y * c, -.16 * Math.abs(X), u, v, k); }
+    const R = r * 1.27, a = tilt * .6 + .12, ca = Math.cos(a), sa = Math.sin(a), ring = (j: number, w: number, dy: number, uv: readonly number[], g: number) => {
+      const t = j * Math.PI / 14 + q.clock * .22, x = Math.cos(t) * (R + w) - Math.sin(t) * dy, y = Math.sin(t) * (R + w) * .7 + Math.cos(t) * dy; this.vertex(q.p, x * ca - y * sa, x * sa + y * ca, Math.sin(t) * R * .6, uv[0], uv[1], k * g); };
+    for (let j = 0; j < 28; j++) { const g = (n: number) => .36 + .4 * Math.cos(n * .67); ring(j, -.0022 * this.size, 0, EDGE_UV, g(j)); ring(j, .0022 * this.size, 0, EDGE_UV, g(j)); ring(j + 1, .0022 * this.size, 0, EDGE_UV, g(j + 1)); ring(j + 1, -.0022 * this.size, 0, EDGE_UV, g(j + 1)); if (!(j % 7)) { const h = .07 * R; ring(j, -h, 0, GOLD_UV, 1); ring(j, 0, h * 1.4, GOLD_UV, 1); ring(j, h, 0, GOLD_UV, 1); ring(j, 0, -h * 1.4, GOLD_UV, 1); } }
+  }
+  /** 拖尾：照着走过的路铺一条光带，头宽尾尖 */
+  private ribbon(q: Item, view: THREE.Matrix4, wide: number, k: number, len: number) {
+    const N = Math.min(TRAIL - 1, len), P = q.path; let px = 0, py = 1; pt.copy(q.p); eye.copy(pt).applyMatrix4(view);
+    for (let j = 0; j < N; j++) {
+      pq.fromArray(P, j * 3); dir.copy(pq).applyMatrix4(view); let dx = eye.x - dir.x, dy = eye.y - dir.y; const l = Math.hypot(dx, dy); let sx = px, sy = py; if (l > 1e-4) { sx = -dy / l; sy = dx / l; if (sx * px + sy * py < 0) { sx = -sx; sy = -sy; } }
+      const f0 = j / N, f1 = (j + 1) / N, w0 = wide * (1 - f0) ** .8, w1 = wide * (1 - f1) ** .8, a0 = k * (1 - f0) ** 1.4, a1 = k * (1 - f1) ** 1.4;
+      this.vertex(pt, -px * w0, -py * w0, 0, 2 + f0 * .998, 0, a0); this.vertex(pt, px * w0, py * w0, 0, 2 + f0 * .998, 1, a0); this.vertex(pq, sx * w1, sy * w1, 0, 2 + f1 * .998, 1, a1); this.vertex(pq, -sx * w1, -sy * w1, 0, 2 + f1 * .998, 0, a1);
+      px = sx; py = sy; pt.copy(pq); eye.copy(dir);
     }
   }
-  private draw(q: Flight, k: number, returning: boolean) {
-    const r = .121 * q.size, i = q.i, tilt = q.tilt;
-    if (!k && q.silk) {
-      const thread = (j: number, side: number) => {
-        const t = j / 6, h = (1 - t) * .017 * side;
-        pt.copy(q.p).addScaledVector(q.tail, t);
-        this.vertex(pt, h * .75, h + .04 * Math.sin(t * Math.PI), 0, .625, .625, q.silk * (1 - t));
-      };
-      for (let j = 0; j < 6; j++) { thread(j, -1); thread(j, 1); thread(j + 1, 1); thread(j + 1, -1); }
-    }
-    if (k < .45) this.halo(q, r * 1.29, 1 - k / .45);
-    for (let j = 0; j < 4; j++) {
-      const sx = (j & 1) * 2 - 1, sy = j < 2 ? 1 : -1, t = clamp((k - j * .056) * 1.21, 0, 1);
-      if (t >= 1) continue;
-      const curve = Math.sin(t * Math.PI), split = curve * smooth(t, 0, .77), dx = sx * split * .076, dy = sy * split * .084, a = tilt + sx * split * .48;
-      const at = (v: number) => pt.lerpVectors(q.p, target, v).addScaledVector(start, Math.sin(v * Math.PI));
-      start.set(0, returning ? 0 : .036 + sy * .032, 0);
-      if (t > 0) {
-        const trail = (l: number, side: number) => {
-          const f = l / 9, u = returning ? lerp(t, 1, f) : t * (1 - f), b = Math.sin(u * Math.PI) * smooth(u, 0, .77);
-          this.vertex(at(u), sx * b * .076 + side * (i === 1 ? .009 - .007 * f : 0), sy * b * .084 + side * (.009 - .007 * f), 0, j === 1 ? .875 : .625, .625, (1 - f) * curve);
-        };
-        for (let l = 0; l < 9; l++) { trail(l, -1); trail(l, 1); trail(l + 1, 1); trail(l + 1, -1); }
-      }
-      const corner = (u: number, v: number) => {
-        const x = sx * u * r * (1 - .42 * t), y = sy * v * r * (1 - .18 * t), c = Math.cos(a), s = Math.sin(a);
-        this.vertex(pt, dx + x * c - y * s, dy + x * s + y * c, -.18 * Math.abs(x), (i % 2 + .5 + .5 * sx * u) * .5, ((i >> 1) + .5 - .5 * sy * v) * .5, 1 - smooth(t, .68, 1));
-      };
-      at(t); corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 1);
-    }
+  private blaze(f: Flash) {
+    const u = f.t / f.dur, R = f.size * this.size, out = 1 - (1 - u) ** 3, cell = (c: number[], r: number, a: number, k: number) => k > .01 && this.card(f.at, r, r, a, .42 * this.size, 1 + c[0] * .5, c[1] * .5, .4999, k);
+    this.col.copy(f.col); this.light = 1; const gold = tint.setRGB(1, .8, .36);
+    // 星芒一下打到最亮，三成时间里就退；吸进去的向里旋着收，飞出来的往外散
+    cell(CELLS.star, R * (.42 + .6 * out), f.spin, 1.35 * (1 - smooth(u, .08, .5)));
+    if (f.kind === 'in') cell(CELLS.swirl, R * (1.25 - .95 * smooth(u, 0, .7)), f.spin - 2.6 * u, 1.3 * (1 - smooth(u, .4, .8)));
+    else cell(CELLS.bits, R * (.35 + 1.15 * out), f.spin * .5, 1.3 * (1 - smooth(u, .35, 1)));
+    this.col.lerp(gold, .75); cell(CELLS.ring, R * (.35 + (f.kind === 'in' ? .8 : 1) * out), f.spin * 2, 1.15 * (1 - smooth(u, .3, 1)));
   }
-  update(dt: number, s: AnimState, face: Vec, gear: (sl: Charm) => GearModel | undefined, levels: Record<Charm, { k: number; up: boolean }>, anchor: (s: Charm, v: Vec) => Vec, rise: number | null, fade: number) {
-    const mode = orbitMode(s), o = s.orbit, cam = o?.camera;
-    this.n = 0;
-    this.quiet += (+(!!o?.quiet || !!s.ride || s.anim === 'work' || !!s.cast?.tool) - this.quiet) * (1 - Math.exp(-dt * 15));
-    const focal = cam?.projectionMatrix.elements[5] ?? 0, aim = this.aim.value.set(0, 0, focal);
-    if (o?.cursor) { aim.x = (2 * o.cursor[0] - innerWidth) / innerHeight; aim.y = 1 - 2 * o.cursor[1] / innerHeight; }
-    // 发光用的是裁剪过的投影矩阵，避让坐标须以主镜头的半屏高为单位。
-    const parent = this.root.parent!;
-    parent.updateWorldMatrix(true, false);
-    if (cam) {
-      view.multiplyMatrices(cam.matrixWorldInverse, parent.matrixWorld);
-      head.copy(face).applyMatrix4(view);
-      const f = focal / Math.max(.1, -head.z);
-      this.face.value.set(head.x * f - aim.x, head.y * f - aim.y, .18 * f);
-    }
-    const v = view.elements, h = v[14] + 1.7 * v[6];
-    const height = o?.local && cam && h < -.1 && v[14] < -.1 ? Math.abs((v[13] + 1.7 * v[5]) / h - v[13] / v[14]) : 0;
-    const far = cam ? smooth(-head.z, 2.8, 4.6) : 0;
-    const m = parent.matrixWorld.elements, local = o?.local && cam;
-    const yaw = local ? Math.atan2(cam.matrixWorld.elements[2], -cam.matrixWorld.elements[0]) : Math.atan2(-m[2], m[0]);
-    const angle = Math.atan2(-m[2], m[0]) - yaw, x = Math.cos(angle), z = Math.sin(angle);
-    const scale = Math.max(.01, Math.hypot(m[0], m[2]));
-    speed.setFromMatrixPosition(parent.matrixWorld).sub(this.origin);
-    const reset = this.fresh || speed.length() > Math.max(1.1, 28 * dt);
-    const rate = dt ? Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt : 0;
-    speed.multiplyScalar(reset || !dt ? 0 : 1 / dt);
-    this.origin.setFromMatrixPosition(parent.matrixWorld); this.yaw = yaw; this.fresh = false;
-    const air = !!s.airborne || s.anim === 'jump' || s.anim === 'fall';
-    if (reset || air) this.land = 0;
-    else if (this.air || this.land) this.land = Math.min(20, this.land + dt * 7);
-    this.air = air;
-    for (const q of this.flights) {
-      const sl = charms[q.i], g = gear(sl); if (!g) continue;
-      q.advance(dt, (o?.cd?.[sl]?.[0] ?? 0) > 0, this.quiet, rise === null ? 0 : riseY(rise));
-      const side = Math.sign(q.p.x);
-      q.follow(dt, yaw, rate, x, z, scale, this.quiet, this.land, reset, height);
+
+  // ───────── 每帧 ─────────
+  private spark(kind: Flash['kind'], at: Vec, on: Charm | undefined, size: number, col: THREE.Color) {
+    this.flashes.push({ t: 0, dur: kind === 'in' ? .42 : .46, kind, at: at.clone(), on, size, spin: Math.random() * 6.28, col: col.clone() }); if (this.flashes.length > 8) this.flashes.shift();
+    if (kind !== 'pop') { this.flare = 1; this.tint.copy(col); if (kind === 'in') this.onFuse?.(col, size < .8 ? .12 : .34); }
+  }
+  /**
+   * anchor 给出某一位融进身体的落点(世界坐标)。rise 是变身动作的秒数(没在变身给 null)。
+   * 骑着、刚下来：人快得法器追不上，不飞，原地闪一下、身上闪一下就到位。
+   */
+  update(dt: number, s: AnimState, face: Vec, gear: (sl: Charm) => GearModel | undefined, levels: Levels, anchor: (s: Charm, v: Vec) => Vec, rise: number | null, fade: number) {
+    const mode = orbitMode(s), o = s.orbit, cam = o?.camera, parent = this.root.parent!, riding = !!s.ride; this.n = 0;
+    parent.updateWorldMatrix(true, false); const m = parent.matrixWorld.elements, scale = this.size = Math.max(.01, Math.hypot(m[0], m[1], m[2]));
+    this.rode = riding ? 0 : this.rode + dt; this.quiet += (+(!!o?.quiet || s.anim === 'work' || !!s.cast?.tool) - this.quiet) * (1 - Math.exp(-dt * 6));
+    foot.setFromMatrixPosition(parent.matrixWorld); const jump = !this.known || foot.distanceTo(this.origin) > 24; if (jump) this.origin.copy(foot); foot0.copy(this.origin); this.origin.copy(foot);
+    if (dt > 0) this.vel.subVectors(foot, foot0).divideScalar(dt); mid.copy(foot); mid.y += 1.05 * scale; this.mid.value.copy(mid); const quick = this.rode < .6;
+    // 准星与脸：法器转到它们前面就整件淡下去，不挖缺口
+    const focal = cam?.projectionMatrix.elements[5] ?? 0; head.copy(face);
+    let aimX = 0, aimY = 0; if (o?.cursor) { aimX = (2 * o.cursor[0] - innerWidth) / innerHeight; aimY = 1 - 2 * o.cursor[1] / innerHeight; }
+    const view = cam?.matrixWorldInverse; let depth = 1, far = 0; if (cam && view) { head.applyMatrix4(view); depth = Math.max(.1, -head.z); far = smooth(depth, 2.8, 4.6); }
+    // 环朝镜头那侧是哪边
+    let tx = 0, tz = 0; if (cam) { const e = cam.matrixWorld.elements; tx = e[12] - foot.x; tz = e[14] - foot.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; this.spin += TURN * dt; }
+    const air = rise === null ? 0 : riseY(rise), /* 骑着时环放大、降到坐骑身侧 */ sit = this.sit += (+riding - this.sit) * (1 - Math.exp(-dt * 4)), R = RADIUS * scale * (1 - .16 * this.quiet + .45 * sit), low = .72 * sit * scale;
+    for (const q of this.items) {
+      const sl = charms[q.i], g = gear(sl), have = sl === 'core' ? !!this.mount : !!g; if (!have) { q.fresh = true; continue; }
+      q.mood(dt, sl !== 'core' && (o?.cd?.[sl]?.[0] ?? 0) > 0, this.quiet);
+      // 家：环上的一点，自己再悠悠地浮
+      const t = q.clock, i = q.i; if (cam) { const a = this.spin + i * Math.PI / 2 + .16 * Math.sin(t * .43 + i), r = R * (1 + .1 * Math.sin(t * .37 + i * 1.7)), cx = Math.cos(a), cz = Math.sin(a), near = cx * tx + cz * tz; q.home.set(foot.x + cx * r, foot.y + scale * (HIGH[i] + (1 - this.quiet) * .11 * Math.sin(t * (.9 + .13 * i)) + .25 * this.quiet - TILT * near) + .5 * air - low, foot.z + cz * r); }
+      else q.home.set(foot.x + POSE[i][0] * scale, foot.y + scale * (POSE[i][1] + .05 * Math.sin(t * 1.1)), foot.z - .12 * scale);
+      const anew = jump || q.fresh; if (anew) { q.last.copy(q.home); q.place(q.home); q.state = 'free'; q.t = 9; q.fresh = false; } home0.copy(q.last); q.last.copy(q.home);
+      // 该不该在身上
+      const lv = sl === 'core' ? null : levels[sl], want = rise !== null || (lv ? lv.up : riding); let k = lv?.k ?? 0;
+      if (rise !== null && rise < BEATS[3] + FLY) { const beat = sl === 'armor' ? 1 : sl === 'relic' || sl === 'core' ? 3 : beatOf(g!.wing ? ({ back: 1.4, head: 1.7, hips: .95, board: 0, feet: 0 })[g!.wing.style] : 0); k = smooth(rise, BEATS[0] - .16, BEATS[beat] + FLY * .62); } else if (rise !== null) k = 1; else if (lv) k = Math.min(1, k / ARRIVE);
+      else if (sl === 'core') k = q.state === 'in' ? Math.min(1, q.t / FUSE) : +(q.state === 'body');
+      const to = sl === 'relic' ? 'armor' : sl, seat = () => sl === 'core' && riding ? body.copy(foot).setY(foot.y - .1 * scale) : anchor(to, body);
+      if (want && q.state === 'free') q.big = sl === 'core' && riding ? 1.7 : rise !== null ? sl === 'armor' ? 1.15 : .62 : 1;
+      if (want && q.state === 'free') {
+        if (anew) { q.state = 'body'; q.t = 9; q.place(seat()); }
+        else if (quick || sl === 'core' && riding) { this.spark('pop', q.p, undefined, .55, q.color); q.state = 'body'; q.t = 9; q.place(seat()); this.spark('in', q.p, to, q.big, q.color); }
+        else if (k < 1 || dt === 0) { q.state = 'in'; q.t = 0; q.from.copy(q.p); q.push.copy(q.v); }
+        else { q.state = 'body'; q.t = 0; seat(); q.p.copy(body); this.spark('in', body, to, q.big, q.color); }
+      } else if (!want && q.state !== 'free') {
+        // 从身体里弹出来：带着人的速度，往画面左右、离家近的那侧斜着往上甩(往深处飞看不见拖尾)，冲过了环再被弹簧收回来，划一道弧
+        if (q.state === 'body') { seat(); this.spark('out', body, to, q.big, q.color); q.place(body); q.thrown = true; away.subVectors(q.home, body); away.y = 0; away.multiplyScalar(2.5 / (away.length() || 1));
+          if (cam) { const side = away.x * tz - away.z * tx || i - 1.5, k = 8.5 * Math.sign(side); away.x += tz * k; away.z -= tx * k; } else away.multiplyScalar(3);
+          q.v.copy(this.vel).addScaledVector(away, scale); q.v.y += 3 * scale; q.t = 0; }
+        q.state = 'free';
+      }
+      if (q.state === 'free') q.chase(dt, home0, q.home, foot0, foot, scale, q.thrown ? lerp(.22, 1, smooth(q.t, .06, .5)) : 1);
+      else {
+        pt.copy(q.p); seat();
+        if (q.state === 'in') {
+          // 先顺着原来的势头滑一点，再越来越快地扎进来，路上带一点弧
+          const e = k ** 2.1, slip = k * (1 - k) ** 2 * FUSE * 1.6, bow = Math.sin(Math.PI * k) * (1 - .45 * k) * .85; away.subVectors(body, q.from); const l = Math.min(1.4, away.length());
+          q.p.lerpVectors(q.from, body, e).addScaledVector(q.push, slip); const w = bow * .5 * Math.max(1, 1.25 * scale / (away.length() || 1)) * (i & 1 ? 1 : -1); q.p.x -= away.z * w; q.p.z += away.x * w; q.p.y += bow * .42 * l;
+          if (dt > 0) q.v.subVectors(q.p, pt).divideScalar(dt); if (k >= 1) { q.state = 'body'; q.t = 0; q.p.copy(body); this.spark('in', body, to, q.big, q.color); /* 器在身前展开的地方也亮一下 */ if (sl === 'relic' && rise === null) this.spark('pop', anchor(sl, pt), undefined, .5, q.color); }
+        } else { q.p.copy(body); q.v.copy(this.vel); }
+        q.mark(dt, pt);
+      }
       if (mode === 'off' || mode === 'relic' && sl !== 'relic') continue;
-      let k = levels[sl].k;
-      if (rise !== null && rise < BEATS[3] + FLY) {
-        const beat = sl === 'armor' ? 1 : sl === 'relic' ? 3 : beatOf(g.wing ? ({ back: 1.4, head: 1.7, hips: .95, board: 0, feet: 0 })[g.wing.style] : 0);
-        k = smooth(rise, BEATS[0] - .09, BEATS[beat] + FLY * .62);
-      }
-      if (k >= 1) continue;
-      this.light = fade * lerp(q.light, 1.42, Math.sin(Math.PI * k)); this.col.copy(q.color);
-      if (cam) {
-        eye.copy(q.p).applyMatrix4(view);
-        const depth = -eye.z;
-        // 图案占图格约八成，按人物深度补偿透视差。
-        q.size *= lerp(1, 1.94 * clamp(depth / Math.max(.1, -head.z), .76, 1.24), far);
-        const f = eye.z / Math.min(-.1, head.z);
-        this.light *= smooth(Math.hypot(eye.x - head.x * f, eye.y - head.y * f), .16 + .12 * f, .27 + .16 * f);
-      }
-      if (this.light < .01) continue;
-      const returning = !levels[sl].up && rise === null;
-      if (k > 0) {
-        const to = sl === 'relic' && rise !== null ? 'armor' : sl;
-        anchor(to, target);
-        if (returning) {
-          // 只沿本件所在侧直返，尾迹也不穿过背心。
-          const shift = side * .38 - (x * target.x + z * target.z);
-          target.x += x * shift; target.z += z * shift;
-        } else if (to === 'armor') target.z -= .15;
-      }
-      this.draw(q, k, returning);
+      // ── 画这一件 ──
+      this.col.copy(q.color); this.light = fade; const speed = q.v.length(), fly = q.state === 'in' ? smooth(q.t, 0, .05) : q.state === 'body' ? 1 - smooth(q.t, .02, .24) : 1 - smooth(q.t, .3, BURST), cruise = q.state === 'free' ? .8 * smooth(speed, 1.4, 6) * (1 - .6 * this.quiet) : 0;
+      if (view && Math.max(fly, cruise) > .01) this.ribbon(q, view, scale * lerp(.07, .17, fly), Math.max(1.35 * fly, cruise), fly > .05 ? TRAIL : 13);
+      if (q.state === 'body') continue;
+      const grow = q.state === 'in' ? lerp(1, .62, k * k) : smooth(q.t, 0, .16); let r = .121 * q.size * scale * grow; this.light = fade * q.light * (q.state === 'in' ? 1 + .6 * k : 1);
+      if (view) { eye.copy(q.p).applyMatrix4(view); const z = -eye.z; r *= lerp(1, 1.94 * clamp(z / depth, .7, 1.24), far); /* 从人身前挡过去时让一让 */ if (z < depth && q.state === 'free') { const f = z / depth; this.light *= lerp(.35, 1, smooth(Math.hypot(eye.x - head.x * f, (eye.y - head.y * f) * .8), .2 * scale, .42 * scale)); } if (z > .1 && q.state === 'free') this.light *= lerp(.16, 1, smooth(Math.hypot(eye.x * focal / z - aimX, eye.y * focal / z - aimY), .06, .17)); }
+      if (this.light > .01 && r > .002) this.emblem(q, r, .15 * Math.sin(t * .8 + i) + clamp((q.v.x * tz - q.v.z * tx) * .045, -.5, .5), 1);
     }
+    // 闪光
+    this.known = true; this.flare = Math.max(0, this.flare - dt / .38);
+    for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; if (f.t >= f.dur) { this.flashes.splice(i, 1); continue; } if (f.on) { if (f.on === 'core') { if (riding) f.at.copy(foot).setY(foot.y - .1 * scale); else anchor('core', f.at); } else anchor(f.on, f.at); } if (mode !== 'off') this.blaze(f); f.t += dt; }
     this.root.visible = !!this.n; this.geo.setDrawRange(0, this.n / D * 1.5);
     if (this.n) { this.data.clearUpdateRanges(); this.data.addUpdateRange(0, this.n); this.data.needsUpdate = true; }
   }
-  dispose() { this.root.removeFromParent(); this.geo.dispose(); this.tex.dispose(); for (const m of this.root.children) ((m as THREE.Mesh).material as THREE.Material).dispose(); }
+  dispose() { this.root.removeFromParent(); this.geo.dispose(); if (this.tex.value !== blank) this.tex.value.dispose(); for (const m of this.root.children) ((m as THREE.Mesh).material as THREE.Material).dispose(); }
 }

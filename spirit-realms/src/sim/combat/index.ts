@@ -1,4 +1,4 @@
-import { clearArt } from './ultimate';
+import { clearArt, startArt } from './ultimate';
 /** 战斗/技能引擎入口：注册服务与命令，按固定次序推进一切持续效果 */
 import { clearForms } from './stance';
 import type { Element } from '../../shared/types';
@@ -73,6 +73,7 @@ export const combatSystem: System = {
     g.on('attack', (p, c, w) => { basicAttack(w, p, c.aim); });
     g.on('cast', (p, c, w) => { castSkill(w, p, c.key, c.aim); });
     g.on('dodge', (p, c, w) => { dodge(w, p, c.rot); });
+    g.bus.on('enterWorld', ({ p, w }) => { if (p.ultOn && !uc(p).art) startArt(w, p); });
     g.bus.on('leaveWorld', ({ p, w }) => leave(w, p));
     // 工具/徒手的采集同样触发灵阵的「采尽/收割」被动并积攒真气（幻技命中时引擎已自行处理）
     const worked = (w: World, p: PlayerEnt | null | undefined, at: Pt) => {

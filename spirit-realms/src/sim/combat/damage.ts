@@ -1,5 +1,6 @@
+import { LINK_FLOW } from './rules';
 import { artHit, artKill } from './ultimate';
-import { ULT_RULE } from '../../shared/data/ult-styles';
+import { ULT_RULE, ULT_STYLES, markBonus } from '../../shared/data/ult-styles';
 /** 伤害 / 治疗 / 触发器 / 死亡 */
 import type { Element, Payload, Proc, ProcEvent } from '../../shared/types';
 import { MORPH, QI, TICK_RATE, ULT_MAX } from '../../shared/constants';
@@ -84,11 +85,14 @@ function num(w: World, t: Unit, n: number, el: Element | undefined, crit: boolea
   const m = cs(w).nums, k = `${t.id}|${el}|${crit}|${src?.id}`, old = m?.get(k); if (old) { old.n += Math.max(1, Math.ceil(n)); return; }
   const e = { f: 'dmg' as const, id: t.id, n: Math.max(1, Math.ceil(n)), crit: crit || undefined, el, src: src?.id, x: t.x, y: t.y + t.height, z: t.z }; m?.set(k, e); w.fx(e);
 }
+// 神力与破绽各自都能叠层，幻技刷新后两边常驻，合乘的部分共用上限。
+export const exposedMul = (p: PlayerEnt, u: Unit) => Math.min(Math.max(.1, 1 + (u.stats.mods.dmgTaken ?? 0)), ULT_RULE.stacked * p.base.atk / Math.max(p.base.atk, p.stats.atk));
 interface DealOpt { src?: Unit | null; el?: Element; crit?: boolean; silent?: boolean; trueDmg?: boolean; ctx?: CastCtx; dot?: boolean; echo?: boolean }
 /** 扣血核心：无敌 → 梦境延伤 → 灵链分担 → 护盾 → 涅槃 → 死亡 */
 export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   if (tgt.hp <= 0 || tgt.dead || !(n > 0) || !Number.isFinite(n)) return 0; const src = o.src ?? null;
   if (hasStatus(tgt, 'invuln') && !(o.trueDmg && !src)) return 0;
+  if (src?.kind === 'player' && !src.ultOn && (uc(src).flow ?? 0) > w.time && !o.trueDmg) n *= 1 + LINK_FLOW;
   const guard = tgt.kind === 'player' && tgt.ultOn?.style;
   if (guard && !o.trueDmg) n *= ULT_RULE.taken;
   const st = uc(tgt), dream = tgt.buffs.find(b => b.id === 'dream');
@@ -97,6 +101,17 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   if (st.link && !o.echo && !o.trueDmg) {
     const g = st.link.until > w.time ? st.link.group.filter(x => x !== tgt && here(w, x) && x.hp > 0 && hyp(x.x - tgt.x, x.z - tgt.z) < 40) : [];
     if (g.length) { const part = n * 0.5 / g.length; for (const x of g) deal(w, x, Math.min(part, Math.max(0, x.hp - 1)), { el: o.el, src, echo: true }); n *= 0.5; }
+  }
+  // 界主每位挑战者独立消化爆发，留出起手余量。越级回访逐渐解除减免。
+  if (tgt.kind === 'beast' && tgt.mode === 'boss' && !w.tier && !o.trueDmg && src) {
+    const p = ownerPlayer(w, src);
+    if (p && p.lv < tgt.lv + 12) {
+      const hp = tgt.stats.maxHp, key = 'burst:' + p.id, rate = hp * .014;
+      const credit = Math.min(hp * .065, (w.time - (st.icd.get(key) ?? -99)) * rate);
+      const over = Math.max(0, n - credit);
+      st.icd.set(key, w.time - Math.max(0, credit - n) / rate);
+      n -= over * .95 * clamp((tgt.lv + 12 - p.lv) / 10, 0, 1);
+    }
   }
   const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
   if (st.armor && n < full) st.armor.blocked = true;
@@ -187,8 +202,11 @@ export function hit(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: Cas
     if (pl.execute && tgt.hp / tgt.stats.maxHp < pl.execute) { if (boss || tgt.kind === 'player') n *= 2; else { n = Math.max(n, tgt.hp + tgt.shield + 1); w.fx({ f: 'text', x: at.x, y: tgt.y + tgt.height + 0.5, z: at.z, text: '斩', color: '#ff5a5a' }); } }
     if (src?.kind === 'player' && src.ultOn?.style) {
       const art = uc(src).art!;
-      n *= ULT_RULE.base[art.gauge.style];
-      if (art.gauge.style === 'mark') n *= 1 + ULT_RULE.extra * Math.max(0, art.marks.size - 1);
+      const exposed = tm.dmgTaken ?? 0;
+      if (exposed > 0) n *= exposedMul(src, tgt) / (1 + exposed);
+      n *= ULT_STYLES[art.gauge.style].base * art.awakened;
+      if (art.recent.length > ULT_RULE.chainLimit && art.recent[0] > w.time - ULT_RULE.chainWindow && (ctx.key !== 'basic' || ctx.follow)) n *= ULT_RULE.chainPower;
+      if (art.gauge.style === 'mark') n *= markBonus(art.marks.size);
     }
     dealt = deal(w, tgt, n, { src, el, crit, ctx });
     if (dealt > 0 && ctx.key === 'basic') ctx.originalHits?.add(tgt.id);

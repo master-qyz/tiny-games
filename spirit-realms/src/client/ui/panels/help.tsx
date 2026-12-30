@@ -1,5 +1,6 @@
 /** 玩法与按键：标题画面与游戏内共用 */
 import { useState } from 'preact/hooks';
+import { ULT_STYLES } from '../../../shared/data/ult-styles';
 import { MORPH } from '../../../shared/constants';
 import type { App } from '../../app';
 import type { Element } from '../../../shared/types';
@@ -37,7 +38,7 @@ export function HelpPanel({ app, close }: { app: App; data?: any; close: () => v
     <div class="help" key={tab}>
     {tab === 'keys' && (touch.value ? <Keys l={TOUCH(app.settings.swipe.value, app.settings.quick.value, fanOn(app))} /> : <div class="two"><Keys l={ACT} /><Keys l={UI} /></div>)}
     {tab === 'array' && <><p>结契的灵兽不只是随从。把它放进灵阵，你就能用它的本事；同一只放在不同位置，是四样完全不同的本事。</p>
-      <dl class="defs"><dt>隐</dt><dd>灵甲平时看不见，只有兵刃微微发亮。放哪个位置的幻技，哪只灵兽就显形，招一收便散去；留下的护身、增益没过，它也陪到最后。</dd><dt>兵</dt><dd>给左键带上元素，再给一道攻伐幻技。它化得出你手里那种兵器的刃，普攻还能再强一成。</dd><dt>甲</dt><dd>护身与反制，也决定你能否耐热耐寒。</dd><dt>遁</dt><dd>疾行、升空、瞬移、滑翔一类的身法。</dd><dt>器</dt><dd>法器与场域：召唤、结界、聚怪、增益。</dd><dt>变</dt><dd><Keyed text={`兵、甲、遁、器里至少有两只灵兽，打斗攒满真气，${touch.value ? '点变身键' : '按 V '}变身：灵甲全部上身 ${MORPH.sec} 秒，命中和击倒敌人能续时，最多 ${MORPH.extend.max} 秒，幻技好得快、灵力省三成。`} />腾空亮相，落地那一下是开场一击，由兵位灵兽来放。</dd><dt>纹</dt><dd>四枚灵纹嵌在两个位置之间，同时改写相邻两道幻技：变多、变大、分裂、留痕、换元素……</dd><dt>随</dt><dd>两只随行灵兽以本相同行，助战、采集。</dd></dl>
+      <dl class="defs"><dt>隐</dt><dd>兵位光刃常亮，另三件化作小法器，放幻技时展开。</dd><dt>接</dt><dd>兵、器放完两秒内再{touch.value && app.settings.swipe.value ? '点攻击键、上滑跳或左滑闪' : '接攻击、跳跃或闪避'}，触发不同接招。</dd><dt>兵</dt><dd>给左键带上元素，再给一道攻伐幻技。它化得出你手里那种兵器的刃，普攻还能再强一成。</dd><dt>甲</dt><dd>10 级解锁。攻击甲收招后两秒内能接招，持续甲留身护持，攻击消耗余力反震，跳闪不扣时。</dd><dt>遁</dt><dd>3 级解锁遁 · 身法。翼、靴、轮、板留身几秒，跳闪各借一秒，攻击把遁打出去。</dd><dt>器</dt><dd>法器与场域：召唤、结界、聚怪、增益。</dd><dt>变</dt><dd><Keyed text={`兵、甲、遁、器里至少有两只灵兽，打斗攒满真气，${touch.value ? '点变身键' : '按 V '}变身：灵甲全部上身 ${MORPH.sec} 秒，命中和击倒敌人能续时，最多 ${MORPH.extend.max} 秒，幻技好得快、灵力省三成。`} />腾空亮相，落地那一下是开场一击，优先由兵位灵兽来放。普攻带光浪，命中加速幻技，遁甲常开。</dd><dt>绝</dt><dd>甲位决定打法，空着看领头灵兽。命中攒格，键亮后{touch.value ? '再点变身键' : '再按 V'}放绝技，放完继续攒。首次放绝技后，每个觉醒主位让绝技和招式增伤 6.5%，持续到退变。变身中 8 秒内连放超过 8 次幻技，幻技和接招伤害会暂时降低。{Object.values(ULT_STYLES).map(u => <p key={u.name}>{'★'.repeat(u.star)} {u.name} · {u.line}</p>)}</dd><dt>纹</dt><dd>四枚灵纹嵌在两个位置之间，同时改写相邻两道幻技：变多、变大、分裂、留痕、换元素……</dd><dt>随</dt><dd>两只随行灵兽以本相同行，助战、采集。</dd></dl>
       <p>同元素、同族群、特定搭档都会引发羁绊共鸣，有些还附带合体技。没有哪只灵兽是没用的：弱小者往往有最好的灵纹。</p></>}
     {tab === 'gear' && <><p>兵器和衣裳是你自己的，一直穿在身上，不占灵阵，也不会磨坏。换兵器不用重摆灵阵，换灵兽也不用换衣裳。</p>
       <dl class="defs"><dt>兵</dt><dd>左键怎么打看手里的兵器：剑快，锤重，枪刺得远，弓远远放箭。空着手就用拳头。</dd><dt>衣</dt><dd>帽冠、衣袍、鞋履、护腕，各添一些生命、防御和小特长。</dd><dt>造</dt><dd>在「制作」里自己打；到了新世界，用那里的金属能打更好的一代。商人也卖，秘境里也捡得到。</dd><dt>换</dt><dd>在行囊里选中就能换上，换下来的回到行囊。不想衣裳盖住捏好的样子，角色界面里可以选「照捏脸的来」。</dd></dl>

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { switchStyle, trialGame, TRIAL_FOLLOW } from '../src/client/net/trial';
-import { ULT_RULE as R, styleOf } from '../src/shared/data/ult-styles';
+import { switchStyle, trialGame } from '../src/client/net/trial';
+import { ULT_STYLES as R, styleOf } from '../src/shared/data/ult-styles';
 import { ACTIVE_SLOTS } from '../src/shared/types';
 import { damage } from '../src/shared/formulas';
 import { svc } from '../src/sim/services';
@@ -14,9 +14,8 @@ import { push } from '../src/sim/combat/motion';
 import { FakeConn } from './helpers';
 import { lab } from './lab';
 
-function arena(armor = 'leafox', solo = true, enabled = true) {
+function arena(armor = 'leafox', solo = true) {
   const L = lab(solo ? 1 : 2), { p, w, run } = L;
-  w.trialUlt = enabled; w.follow = TRIAL_FOLLOW;
   p.save.lv = 20;
   for (const [key, sp] of Object.entries({ weapon: 'cindercub', armor, wing: 'starbeetle', relic: 'frostowl' })) {
     if (!sp) continue;
@@ -43,7 +42,7 @@ it('狐每次施放只计两格，分拍充能，举刃无敌、正前方一击�
     const hp = t.hp, outside = out.hp;
     expect(ult()).toBe(true); expect(ult()).toBe(false); expect(v().ultOn?.seg).toBe(0);
     run(.3); expect(t.hp).toBe(hp); expect(deal(w, p, 12)).toBe(0); run(.05);
-    expect(hp - t.hp).toBeCloseTo(damage(p.stats.atk, R.nine, 10, 1)); expect(out.hp).toBe(outside);
+    expect(hp - t.hp).toBeCloseTo(damage(p.stats.atk, R.nine.power, 10, 1)); expect(out.hp).toBe(outside);
     expect(p.ultOn).toBe(o);
   }
   expect(fx.filter(e => e.f === 'ultburst')).toHaveLength(2);
@@ -63,7 +62,7 @@ it('三格钉一剑，走位改变命中名单，三剑叠切，收剑后仍在�
   fill(2); expect(ult()).toBe(false); fill(1); expect(v().ultOn?.pins[0].z).toBeCloseTo(t.z + 2);
   fill(7); expect(fx.filter(e => e.f === 'ultpin')).toHaveLength(3); expect(v().ultOn?.cuts).toHaveLength(2);
   p.z += 8; expect(v().ultOn?.cuts).toHaveLength(0); p.z -= 8;
-  const hp = b.hp; expect(ult()).toBe(true); expect(hp - b.hp).toBeCloseTo(damage(p.stats.atk, R.recall * 4.05, 10, 1));
+  const hp = b.hp; expect(ult()).toBe(true); expect(hp - b.hp).toBeCloseTo(damage(p.stats.atk, R.recall.power * 4.05, 10, 1));
   expect(v().ultOn).toMatchObject({ seg: 0, pins: [] }); fill(3); expect(ult()).toBe(true);
 });
 it('光浪最多伤三敌，不附着、不充能、不续时', () => {
@@ -109,13 +108,13 @@ it('遁甲全程在身，跳跃限频，攻击不收，减伤抗推仍会受控'
   run(.1); expect(svc.basicAttack(w, p, aim)).toBe(false);
   run(.6); expect(v().forms?.wing).toBeDefined(); expect(v().forms?.armor).toBeDefined();
 });
-it('甲位空取领头，普通世界和联机沿用原规则', () => {
+it('甲位空取领头，普通世界和联机均有绝技、减伤与光浪', () => {
   const { p } = arena(''); expect(p.ultOn?.style).toBe(styleOf(p.ultOn?.sp));
   for (const solo of [false, true]) {
-    const { p, w, v, aim, fx } = arena('leafox', solo, !solo);
-    expect(v().ultOn).toBeUndefined(); expect(uc(p).art).toBeUndefined();
-    expect(deal(w, p, 100)).toBe(100); svc.basicAttack(w, p, aim);
-    expect(fx.some(e => e.f === 'ultwave')).toBe(false);
+    const { p, w, v, aim, fx, run } = arena('leafox', solo);
+    expect(v().ultOn?.style).toBe('nine'); expect(uc(p).art).toBeDefined();
+    expect(deal(w, p, 100)).toBe(75); svc.basicAttack(w, p, aim); run(.5);
+    expect(fx.some(e => e.f === 'ultwave')).toBe(true);
   }
 });
 it('试玩轮换甲位不重复上阵，变身中先退出并清空剑、印、冷却', () => {

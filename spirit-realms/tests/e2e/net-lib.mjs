@@ -12,10 +12,10 @@ const freePort = () => new Promise(ok => { const s = createServer().listen(0, '1
  * 联机服务器：与 npm run build:server 同一条命令构建，放进独立临时目录运行，不碰项目里的 dist 与 saves。
  * stop() 后可再 start()，端口与存档不变；close() 连临时目录一起清掉。
  */
-export async function gameServer({ web, cheats = true, port } = {}) {
+export async function gameServer({ web, cheats = true, port, profile = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'spirit-srv-')), js = join(dir, 'dist-server/server.mjs'); mkdirSync(join(dir, 'dist-server')); cpSync(web ?? dist(), join(dir, 'dist'), { recursive: true });
   const banner = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts['build:server'].match(/"(--banner:js=[^"]+)"/)[1];
-  execFileSync(join(ROOT, 'node_modules/.bin/esbuild'), ['src/server/main.ts', '--bundle', '--platform=node', '--format=esm', '--target=node20', `--outfile=${js}`, banner, '--log-level=warning'], { cwd: ROOT, stdio: 'inherit' });
+  execFileSync(join(ROOT, 'node_modules/.bin/esbuild'), [profile ? 'tests/e2e/tick-server.ts' : 'src/server/main.ts', '--bundle', '--platform=node', '--format=esm', '--target=node20', `--outfile=${js}`, banner, '--log-level=warning'], { cwd: ROOT, stdio: 'inherit' });
   port ??= await freePort(); const url = `http://127.0.0.1:${port}/`; let proc = null, text = '';
   const s = { url, port, dir, saves: join(dir, 'saves'), log: () => text, get pid() { return proc?.pid; },
     async start() { proc = spawn(process.execPath, [js], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', SAVES: s.saves, CHEATS: cheats ? '1' : '' }, stdio: ['ignore', 'pipe', 'pipe'] }); for (const o of [proc.stdout, proc.stderr]) o.on('data', d => { text += d; }); for (let i = 0; i < 100; i++) { try { await fetch(url + 'api/rooms'); return; } catch { await sleep(100); } } throw new Error('服务器没有启动：' + text); },

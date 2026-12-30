@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { svc } from '../src/sim/services';
 import { Body } from '../src/client/input/body';
-import { trialGame, TRIAL_FOLLOW } from '../src/client/net/trial';
+import { trialGame } from '../src/client/net/trial';
 import { DODGE_COST, PLAYER } from '../src/shared/constants';
 import { SPECIES } from '../src/shared/data';
 import { FORMS } from '../src/shared/data/forms';
@@ -98,11 +98,11 @@ for (const event of ['控', '倒', '换界', '换阵', '骑乘', '变身']) it(e
   run(1); expect(vit().forms?.wing).toBeUndefined(); expect(vit().forms?.armor).toBeUndefined();
   expect(p.buffs.some(b => b.id === 'leafox_thorn')).toBe(false);
 });
-it('普通存档和联机不接受遁甲状态', () => {
+it('普通存档和联机都能同时保持遁甲', () => {
   for (const n of [1, 2]) {
-    const { game, p, w } = boot(n); if (n === 2) w().follow = TRIAL_FOLLOW;
-    for (const key of ['armor', 'wing']) expect(beginForm(w(), p, key, makeCtx(p, 'wood', { species: 'leafox' }), 9)).toBeUndefined();
-    expect(game.vitals(p).forms).toBeUndefined();
+    const { game, p, w } = boot(n);
+    for (const key of ['armor', 'wing']) expect(beginForm(w(), p, key, makeCtx(p, 'wood', { species: 'leafox' }), 9)).toBeDefined();
+    expect(game.vitals(p).forms).toMatchObject({ wing: { left: 6 }, armor: { left: 9 }, sustain: true });
   }
 });
 it('有状态提示时仍可分别选中两个随行位', () => {
@@ -147,7 +147,6 @@ it('甲技续同名状态时，提前收甲保留原来的剩余时间', () => {
 });
 it('四种遁向岛外连闪，追加段也停在岸上', () => {
   const g = boot(1, 7), a = new Walker(g), w = a.w, p = a.p;
-  w.follow = TRIAL_FOLLOW;
   for (const r of rims(w.terrain, 2, 2)) for (const species of ['dewmoth', 'leafox', 'gearmouse', 'pebblehog']) {
     a.put(r.x, r.z); p.stamina = 100; p.cds.wing = 10;
     beginForm(w, p, 'wing', makeCtx(p, 'wood', { species }), 10);

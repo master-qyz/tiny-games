@@ -13,7 +13,7 @@ export const isFollow = (s: LoadoutSlot): s is 'f1' | 'f2' => s === 'f1' || s ==
 export const GLYPH: Record<LoadoutSlot, string> = { weapon: '兵', wing: '遁', relic: '器', armor: '甲', core: '骑', r1: '纹', r2: '纹', r3: '纹', r4: '纹', f1: '随', f2: '随' };
 /** 各阵位的一句话职责，用于空位与未解锁时的说明 */
 export const SLOT_ROLE: Record<'weapon' | 'wing' | 'relic' | 'armor' | 'rune' | 'core' | 'follow', string> = {
-  weapon: '给手里的兵器化刃，再带来一式主攻幻技。左键怎么打由你手里的兵器定。', wing: '一式身法：位移、腾空、铺路，赶路与脱身都靠它。', relic: '一式法器：召唤、领域与各种奇门功用。', armor: '一式防身：护盾、反制与增益，也能御寒耐热。',
+  weapon: '给手里的兵器化刃，再带来一式主攻幻技。左键怎么打由你手里的兵器定。', wing: '遁 · 身法留身几秒，跳闪借力，攻击把它打出去。', relic: '法器能召唤或铺场，放完两秒内接攻击、跳跃或闪避。', armor: '攻击甲收招后可接招，持续甲可用攻击反震，甲位还决定变身绝技。',
   rune: '此位不出招，而是把灵兽的灵纹同时刻进相邻两式幻技：多重、连锁、回响、灌注……任意相合。', core: '放在这里的就是坐骑：按骑乘键骑上去，跑得更快，有的能掠水滑翔。', follow: '灵兽以本相随行，自行迎敌或采集，并为你带来光环。',
 };
 export const roleOf = (s: LoadoutSlot) => SLOT_ROLE[isActive(s) ? s : isRune(s) ? 'rune' : s === 'core' ? 'core' : 'follow'];

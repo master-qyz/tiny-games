@@ -15,7 +15,7 @@ interface State { next: number; bossAt: number; boss?: number; fill: Set<number>
 const st = (w: World): State => (w.state.spawn ??= { next: 0, bossAt: 0, fill: new Set() });
 
 /** 界主体魄随等级增厚：反应与共鸣让满编灵阵的输出远超面板成长，需以此保证每位界主都打得有来有回（无失误约一分半） */
-const bossHp = (lv: number) => 2 + Math.max(0, lv - 14) * 0.078;
+const bossHp = (lv: number) => 1.15 * (2 + Math.max(0, lv - 14) * 0.078);
 /** 个别调整：首位界主迎战的多是六七只初成的灵兽；沧溟鲲常在水上，近身机会少 */
 const BOSS_HP: Record<string, number> = { verdantstag: 0.72, leviakun: 0.5 };
 /** 落在岛外的（牧场、界主召援绕圈撒点时）往自己的地盘退，退到踩得着地为止 */
@@ -26,7 +26,7 @@ function inland(w: World, x: number, z: number, h: { x: number; z: number }): [n
 function spawnBeast(w: World, sp: string, lv: number, x: number, z: number, o: Parameters<typeof svc.spawnBeast>[5] = {}): BeastEnt {
   const d = getSpecies(sp); if (!d) throw new Error('未知灵兽 ' + sp); const mode = o.mode ?? 'wild', wild = mode === 'wild' || mode === 'boss' || (mode === 'summon' && o.owner === undefined); lv = clamp(Math.round(lv) || 1, 1, 70); [x, z] = inland(w, x, z, o.home && !w.isVoid(o.home.x, o.home.z) ? o.home : { x: 0, z: 0 });
   const n = wild && mode !== 'boss' ? 1 + 0.4 * Math.max(0, w.units.size ? [...w.players.values()].filter(p => Math.hypot(p.x - x, p.z - z) < 90).length - 1 : 0) : 1;
-  const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, S = mode === 'wild' ? seasoned(lv) : { hp: 1, atk: 1 }, hpK = T.hp * S.hp * (wild && !w.tier ? softHp(lv) : 1) * (o.elite ? 2.2 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? bossHp(lv) * (BOSS_HP[sp] ?? 1) : 4 + 3.2 * bossHp(lv) : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * S.atk * (wild && !w.tier ? softAtk(lv) : 1) * (o.elite ? 1.35 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
+  const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, S = mode === 'wild' ? seasoned(lv) : { hp: 1, atk: 1 }, hpK = T.hp * S.hp * (wild && !w.tier ? softHp(lv) : 1) * (o.elite ? 2.55 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? bossHp(lv) * (BOSS_HP[sp] ?? 1) : 4 + 3.2 * bossHp(lv) : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * S.atk * (wild && !w.tier ? softAtk(lv) : 1) * (o.elite ? 1.35 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
   const base = unitStats({ hp: s.hp * hpK, atk: s.atk * atkK, def: s.def, spi: s.spi }, wild ? traitStats({}, undefined, o.mut) : {}), scale = o.scale ?? (o.elite ? 1.3 : mode === 'boss' && !d.boss ? 1.7 : 1), size = d.body.size * scale;
   const e = w.add<BeastEnt>({
     kind: 'beast', sp, inst: o.inst, owner: o.owner, mode, shiny: o.shiny ?? o.inst?.shiny ?? (mode === 'wild' && w.rng.chance(SPAWN.shiny)), mut: o.mut, scale, phase: 1, home: o.home ?? { x, z, r: mode === 'boss' ? 26 : 14 }, ai: newBrain(w), atkMul: 1, tame: 0,

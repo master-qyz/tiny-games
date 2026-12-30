@@ -8,193 +8,92 @@ import type { HumanExt } from '../src/client/render/models/human';
 const pen: unknown = new Proxy(() => {}, { get: () => pen, apply: () => pen, set: () => true });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => pen }) };
 (globalThis as { Path2D?: unknown }).Path2D ??= function () { return pen; };
+(globalThis as { innerWidth?: number }).innerWidth ??= 844; (globalThis as { innerHeight?: number }).innerHeight ??= 390;
 const { createHuman } = await import('../src/client/render/models/human');
-const { Orbit, nearestThree, orbitLimit } = await import('../src/client/render/models/human/orbit');
-const { soulFx } = await import('../src/client/render/models/gear/ghost');
-const human = () => createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt;
-const idle: AnimState = { anim: 'idle', speed: 0, t: 0, orbit: { mode: 'all' } };
-const full = { armor: 'leafox', wing: 'leafox', relic: 'leafox' };
-const draw = (h: HumanExt) => {
-  const root = h.root.getObjectByName('orbit'); let calls = 0, tris = 0;
-  root?.traverseVisible(o => { if (o instanceof THREE.Mesh) { calls++; tris += o.geometry.drawRange.count / 3; } });
-  return { calls, tris };
-};
+const { nearestThree, orbitLimit } = await import('../src/client/render/models/human/orbit');
+type Orbit = import('../src/client/render/models/human/orbit').Orbit;
+const { Drift } = await import('../src/client/render/models/human/drift');
+const V = THREE.Vector3, full = { armor: 'leafox', wing: 'leafox', relic: 'leafox', core: 'mossbun' };
+const camera = new THREE.PerspectiveCamera(62, 844 / 390, .1, 200);
+const idle: AnimState = { anim: 'idle', speed: 0, t: 0, orbit: { mode: 'all', camera, local: true } };
+/** 一个人站在场景里，镜头在身后；go(步数, 每步位移) 让人走起来 */
+function stand(gear: Record<string, string> = full) {
+  const scene = new THREE.Scene(), h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, { bust: '' }) as HumanExt; scene.add(h.root); h.setGear(gear); h.settle();
+  const look = () => { const p = h.root.position; camera.position.set(p.x, p.y + 3, p.z - 6); camera.lookAt(p.x, p.y + 1.5, p.z); camera.updateMatrixWorld(); };
+  const go = (n: number, dt = 1 / 60, move?: (i: number) => void, s: Partial<AnimState> = {}) => { for (let i = 0; i < n; i++) { move?.(i); look(); h.update(dt, { ...idle, ...s }); if (s.ride) h.alignOrbit!({ ...idle, ...s }, dt); } };
+  const orbit = () => h.root.getObjectByName('orbit')?.userData.orbit as Orbit; look();
+  return { h, go, orbit, it: (k: number) => orbit().items[k], draw: () => { let calls = 0, tris = 0; h.root.getObjectByName('orbit')?.traverseVisible(o => { if (o instanceof THREE.Mesh) { calls++; tris += o.geometry.drawRange.count / 3; } }); return { calls, tris }; } };
+}
+
+describe('弹簧跟随', () => {
+  const run = (fps: number, speed: number, sec = 4) => {
+    const d = new Drift(), dt = 1 / fps, a0 = new V(), a1 = new V(), g0 = new V(), g1 = new V(), off = new V(1.1, 1.3, 0), log: number[] = []; d.place(off); g1.copy(off);
+    for (let i = 1; i <= sec * fps; i++) { a0.copy(a1); g0.copy(g1); a1.z = speed * Math.min(2, i * dt); g1.copy(a1).add(off); d.chase(dt, g0, g1, a0, a1); log.push(g1.z - d.p.z); } return log;
+  };
+  it('人越快甩得越开，跑步甩开一米以上；停下后一秒内追上，不来回冲过头', () => {
+    const walk = run(60, 5), sprint = run(60, 8.2), ride = run(60, 13), at = (a: number[]) => a[2 * 60 - 1];
+    expect(at(walk)).toBeGreaterThan(.8); expect(at(sprint)).toBeGreaterThan(at(walk) + .3); expect(at(ride)).toBeGreaterThan(at(sprint) + .3); expect(at(ride)).toBeLessThan(3);
+    for (const a of [walk, sprint, ride]) { expect(Math.abs(a[3 * 60])).toBeLessThan(.12); expect(Math.min(...a)).toBeGreaterThan(-.12); }
+  });
+  it('离得远追得快，近了慢下来', () => {
+    const a = run(60, 8.2).slice(2 * 60 - 1), v = a.slice(1).map((x, i) => a[i] - x), top = v.indexOf(Math.max(...v));
+    expect(top).toBeLessThan(12); for (let i = top + 4; i < 36; i++) expect(v[i]).toBeLessThanOrEqual(v[i - 1] + 1e-6);
+  });
+  it.each([20, 30, 144])('%i 帧与 60 帧走的是同一条路', fps => { const a = run(60, 8.2), b = run(fps, 8.2); for (const t of [1, 2, 2.25, 3]) expect(b[Math.round(t * fps) - 1]).toBeCloseTo(a[Math.round(t * 60) - 1], 1); });
+  it('人迎面冲过来时从身边绕开，不穿过身体', () => {
+    const d = new Drift(), a0 = new V(), a1 = new V(), g0 = new V(), g1 = new V(0, 1.3, 1.1); d.place(g1); let near = 9;
+    for (let i = 0; i < 90; i++) { a0.copy(a1); g0.copy(g1); a1.z += 8.2 / 60; g1.set(0, 1.3, a1.z + 1.1); d.chase(1 / 60, g0, g1, a0, a1); near = Math.min(near, Math.hypot(d.p.x - a1.x, d.p.z - a1.z)); }
+    expect(near).toBeGreaterThan(.38); expect(Math.abs(d.p.z - a1.z - 1.1)).toBeLessThan(2.2);
+  });
+});
 
 describe('环绕', () => {
-  it.each(['armor', 'wing'] as const)('%s 零前摇的幻技当场结算，合甲在随后 0.2 秒内完成', slot => {
+  it('四件绕着人慢慢转，彼此隔开，离人始终一米上下，没有一步跳动', () => {
+    const w = stand(); w.go(30); const ang = (k: number) => Math.atan2(w.it(k).p.x, w.it(k).p.z), a0 = [0, 1, 2, 3].map(ang), last = [0, 1, 2, 3].map(k => w.it(k).p.clone()); let hop = 0;
+    for (let n = 0; n < 300; n++) { w.go(1); for (let k = 0; k < 4; k++) { const p = w.it(k).p; hop = Math.max(hop, p.distanceTo(last[k])); last[k].copy(p); const r = Math.hypot(p.x, p.z); expect(r).toBeGreaterThan(.75); expect(r).toBeLessThan(1.5); for (let j = 0; j < k; j++) expect(p.distanceTo(w.it(j).p)).toBeGreaterThan(.7); } }
+    expect(hop).toBeLessThan(.02); for (let k = 0; k < 4; k++) { const d = Math.atan2(Math.sin(ang(k) - a0[k]), Math.cos(ang(k) - a0[k])); expect(Math.abs(d)).toBeGreaterThan(1.6); expect(Math.abs(d)).toBeLessThan(2.9); } w.h.dispose();
+  });
+  it('只认世界坐标：人原地转身，法器不跟着扫；人走了，法器先留在原处', () => {
+    const w = stand(); w.go(60); const a = w.it(0).p.clone(); w.go(12, 1 / 60, i => { w.h.root.rotation.y = i * .5; }); expect(w.it(0).p.distanceTo(a)).toBeLessThan(.16);
+    const b = w.it(0).p.clone(); w.go(6, 1 / 60, () => { w.h.root.position.z += 8.2 / 60; }); expect(w.it(0).p.z - b.z).toBeLessThan(.82 * .4); w.go(60, 1 / 60, () => { w.h.root.position.z += 8.2 / 60; }); const behind = [0, 1, 2, 3].map(k => w.h.root.position.z - w.it(k).p.z); expect(behind.reduce((x, y) => x + y) / 4).toBeGreaterThan(1); w.h.dispose();
+  });
+  it('换世界、传送直接就位，闪现则自己追过来', () => {
+    const w = stand(); w.go(30); w.h.root.position.x = 90; w.go(1); expect(Math.hypot(w.it(1).p.x - 90, w.it(1).p.z)).toBeLessThan(1.6);
+    w.h.root.position.x = 98; w.go(1); expect(98 - w.it(1).p.x).toBeGreaterThan(4); w.go(60); expect(Math.hypot(w.it(1).p.x - 98, w.it(1).p.z)).toBeLessThan(1.8); w.h.dispose();
+  });
+  it('没放灵兽的位置没有法器，坐骑令跟着坐骑位；设置与倒地、下水各自生效', () => {
+    const w = stand({ weapon: 'leafox' }); w.go(2); expect(w.draw().calls).toBe(0); w.h.setGear({ core: 'mossbun' }); w.go(2); const one = w.draw().tris; expect(one).toBeGreaterThan(0);
+    w.h.setGear(full); w.h.settle(); w.go(2); expect(w.draw().tris).toBeGreaterThan(one * 3); expect(w.draw().calls).toBe(2);
+    w.go(1, 1 / 60, undefined, { orbit: { mode: 'relic', camera } }); expect(w.draw().tris).toBeLessThan(one * 1.6);
+    for (const s of [{ anim: 'swim' }, { anim: 'dead' }, { downed: true }, { orbit: { mode: 'off' } }] as const) { w.go(1, 1 / 60, undefined, s as Partial<AnimState>); expect(w.draw().calls).toBe(0); } w.h.dispose();
+  });
+  it('冷却的那件变小变暗，好了闪一下', () => {
+    const w = stand(), cd = (n: number) => ({ orbit: { ...idle.orbit!, cd: { armor: [n, 10] } as never } }); w.go(20, 1 / 60, undefined, cd(5)); expect(w.it(0).light).toBeLessThan(w.it(1).light); expect(w.it(0).size).toBeLessThan(w.it(1).size); w.go(1, 1 / 60, undefined, cd(0)); expect(w.it(0).light).toBeGreaterThan(1.5); w.h.dispose();
+  });
+});
+
+describe('飞入与飞出', () => {
+  it.each(['armor', 'wing'] as const)('%s 幻技当场结算；法器先飞进身体、闪一下，甲才化开，用完从身体里飞出来', slot => {
     const { p, w, fx } = lab(), b = svc.newInst('leafox', 20, {}); p.save.lv = 20; p.save.beasts = [b]; p.save.presets[0] = { [slot]: b.uid }; p.save.preset = 0; svc.recompile(p); p.sp = 100;
-    const sk = p.compiled.skills[slot]!;
-    p.compiled.skills[slot] = { ...sk, cast: 0, ops: [{ op: 'buff', who: 'self', dur: 1, name: '试甲', stats: { atk: .1 } }] };
-    const h = human(); h.setGear({ [slot]: 'leafox' }); h.update(.01, idle);
-    expect(svc.castSkill(w, p, slot, { x: p.x, y: p.y, z: p.z + 2, rot: 0, pitch: 0 })).toBe(true);
-    expect(fx.some(f => f.f === 'cast' && f.key === slot)).toBe(true);
-    expect(p.buffs.some(b => b.name === '试甲')).toBe(true);
-    h.reveal(slot, 0); h.update(.08, idle); expect(draw(h).tris).toBeGreaterThan(0); h.update(.12, idle);
-    expect(draw(h).tris).toBe(0); expect(h.gear(slot)!.shell!.level(slot === 'armor' ? 'armor' : 'step')).toBe(1);
-    for (let i = 0; i < 8; i++) h.update(.1, idle);
-    expect(draw(h).tris).toBeGreaterThan(0); h.dispose();
+    const sk = p.compiled.skills[slot]!; p.compiled.skills[slot] = { ...sk, cast: 0, ops: [{ op: 'buff', who: 'self', dur: 1, name: '试甲', stats: { atk: .1 } }] };
+    expect(svc.castSkill(w, p, slot, { x: p.x, y: p.y, z: p.z + 2, rot: 0, pitch: 0 })).toBe(true); expect(fx.some(f => f.f === 'cast' && f.key === slot)).toBe(true); expect(p.buffs.some(b => b.name === '试甲')).toBe(true);
+    const s = stand(), k = slot === 'armor' ? 0 : 1, shell = () => s.h.gear(slot)!.shell!.level(slot === 'armor' ? 'armor' : 'step'), mid = () => s.it(k).p.distanceTo(s.h.root.position.clone().setY(slot === 'armor' ? 1.2 : .1)); s.go(30);
+    s.h.reveal(slot, .5); s.go(8); expect(s.it(k).state).toBe('in'); expect(shell()).toBe(0); const flare = () => s.orbit().flare; expect(flare()).toBe(0);
+    let hit = 0; for (let i = 0; i < 20 && !hit; i++) { s.go(1); if (s.it(k).state === 'body') hit = i; } expect(hit).toBeGreaterThan(0); expect(mid()).toBeLessThan(.5); expect(flare()).toBeGreaterThan(.9); s.go(12); expect(shell()).toBe(1);
+    let out = 0; for (let i = 0; i < 80 && !out; i++) { s.go(1); if (s.it(k).state === 'free') out = 1; } expect(out).toBe(1); expect(mid()).toBeLessThan(.7); expect(flare()).toBeGreaterThan(.9); expect(s.it(k).v.length()).toBeGreaterThan(3); s.go(60); expect(Math.hypot(s.it(k).p.x, s.it(k).p.z)).toBeGreaterThan(.75); expect(shell()).toBe(0); s.h.dispose();
   });
-  it('空位与兵不环绕，设置只留器和收起各自生效', () => {
-    const h = human(); h.setGear({ weapon: 'leafox' }); h.update(.01, idle); expect(draw(h).calls).toBe(0);
-    h.setGear(full); h.settle(); h.update(.01, idle); const all = draw(h).tris;
-    h.update(.01, { ...idle, orbit: { mode: 'relic' } }); expect(draw(h).tris * 3).toBe(all);
-    for (const s of [{ anim: 'swim' }, { anim: 'dead' }, { downed: true }, { orbit: { mode: 'off' } }] as const) { h.update(.01, { ...idle, ...s }); expect(draw(h).calls).toBe(0); }
-    h.setGear({}); h.update(.01, idle); expect(draw(h).calls).toBe(0); h.dispose();
+  it('跑着放也追得上：飞入的落点一直贴着人', () => {
+    const s = stand(), step = () => { s.h.root.position.z += 8.2 / 60; }; s.go(90, 1 / 60, step); s.h.reveal('armor', .6); s.go(30, 1 / 60, step); expect(s.it(0).state).toBe('body'); expect(s.it(0).p.distanceTo(s.h.root.position.clone().setY(1.2))).toBeLessThan(.5); s.h.dispose();
   });
-  it('仅冷却的那件变小变暗减速，恢复时闪一次，工作时收敛', () => {
-    const h = human(); h.setGear(full); const o = new Orbit(s => h.gear(s) ?? undefined), [a, b] = o.flights;
-    a.advance(.1, true, 0, 0); b.advance(.1, false, 0, 0);
-    expect(a.light).toBeLessThan(b.light); expect(a.size).toBeLessThan(b.size); expect(a.t).toBeLessThan(b.t);
-    a.advance(.01, false, 0, 0); expect(a.light).toBeGreaterThan(1);
-    for (let i = 0; i < 5; i++) a.advance(.1, false, 0, 0);
-    expect(a.light).toBe(1); a.advance(.1, false, 1, 0);
-    expect(a.size).toBeCloseTo(.6); expect(a.light).toBeCloseTo(.4); expect(a.p.z).toBeLessThan(0);
-    o.dispose(); h.dispose();
+  it('骑上、骑着放：不飞，闪一下就到位；下来时坐骑令飞出来', () => {
+    const s = stand(), ride = { ride: { seat: 'astride' as const, w: 1, bob: 0, lean: 0, go: 0 } }; s.go(30); s.go(1, 1 / 60, undefined, ride); expect(s.it(3).state).toBe('body'); expect(s.orbit().flare).toBeGreaterThan(.9);
+    s.h.reveal('armor', .6); s.go(1, 1 / 60, undefined, ride); expect(s.it(0).state).toBe('body'); s.go(3, 1 / 60, undefined, ride); expect(s.h.gear('armor')!.shell!.level('armor')).toBeGreaterThan(.5);
+    s.go(1); expect(s.it(3).state).toBe('free'); expect(s.it(3).v.length()).toBeGreaterThan(3); s.h.dispose();
   });
-  it('跟随镜头补偿远近，近景原尺寸，收敛停在肩外上方', () => {
-    const h = human(); h.setGear(full);
-    const gear = (sl: keyof typeof full) => h.gear(sl) ?? undefined, o = new Orbit(gear), camera = new THREE.PerspectiveCamera(62);
-    h.root.add(o.root);
-    const face = new THREE.Vector3(0, 1.6, 0), level = { k: 0, up: false };
-    const step = (d: number, quiet = false) => {
-      camera.position.set(0, 1.6, -d); camera.lookAt(face); camera.updateMatrixWorld();
-      o.update(.1, { ...idle, orbit: { mode: 'all', camera, quiet } }, face, gear, { armor: level, wing: level, relic: level }, (_, p) => p.set(0, 1.2, 0), null, 1);
-    };
-    step(2); for (const q of o.flights) expect(q.size).toBe(1);
-    step(6.2);
-    for (const q of o.flights) {
-      const ratio = .19 * q.size * 6.2 / (6.2 + q.p.z) / 1.7;
-      expect(ratio).toBeGreaterThan(.2); expect(ratio).toBeLessThan(.25);
-    }
-    // 锚点刻意放在背心，检查回程的四瓣和尾迹都从侧边出来。
-    level.k = .6; step(6.2);
-    const geo = (o.root.children[0] as THREE.Mesh).geometry;
-    const xs = Array.from({ length: geo.drawRange.count / 1.5 }, (_, i) => Math.abs(geo.attributes.position.getX(i)));
-    expect(xs.length).toBeGreaterThan(0); expect(Math.min(...xs)).toBeGreaterThan(.34);
-    level.k = 0;
-    for (let j = 0; j < 6; j++) step(6.2, true);
-    for (const q of o.flights) {
-      expect(Math.abs(q.p.x)).toBeGreaterThan(.7); expect(q.p.z).toBeLessThan(-.25);
-      expect(q.p.y).toBeGreaterThan(1.55); expect(q.light).toBeCloseTo(.4);
-    }
-    o.dispose(); h.dispose();
-  });
-  it.each([30, 60, 120])('%i 帧下原地画小八字，走跑落后、闪避限距，急停稳住', fps => {
-    const h = human(); h.setGear(full);
-    const gear = (sl: keyof typeof full) => h.gear(sl) ?? undefined, level = { k: 0, up: false };
-    const moving = new Orbit(gear), still = new Orbit(gear), dt = 1 / fps, face = new THREE.Vector3(0, 1.6, 0);
-    h.root.add(moving.root); new THREE.Group().add(still.root);
-    const hi = [-9, -9, -9], lo = [9, 9, 9], peak = [0, 0, 0];
-    for (let j = 0; j <= 9 * fps; j++) {
-      const t = j * dt;
-      h.root.position.z = 5 * Math.min(t, 2) + 8.2 * THREE.MathUtils.clamp(t - 2, 0, 2) + 5 * THREE.MathUtils.clamp((t - 5) / .28, 0, 1);
-      for (const o of [moving, still]) o.update(dt, idle, face, gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
-      moving.flights.forEach((q, i) => {
-        const p = still.flights[i].p, lag = p.z - q.p.z;
-        hi[i] = Math.max(hi[i], p.y); lo[i] = Math.min(lo[i], p.y);
-        peak[i] = Math.max(peak[i], lag);
-        if (t === 2) { expect(lag).toBeGreaterThan(.2); expect(lag).toBeLessThan(.3); expect(q.silk).toBe(0); }
-        if (t === 4) { expect(lag).toBeGreaterThan(.4); expect(lag).toBeLessThan(.6); expect(q.silk).toBeGreaterThan(0); }
-        if (t === 4.5 || t === 6) expect(q.p.distanceTo(p)).toBeLessThan(.02);
-        if (j === 0) expect(q.p.distanceTo(p)).toBe(0);
-        expect(lag).toBeGreaterThanOrEqual(-.00001);
-      });
-    }
-    for (let i = 0; i < 3; i++) {
-      expect(hi[i] - lo[i]).toBeGreaterThan(.2); expect(hi[i] - lo[i]).toBeLessThan(.3);
-      expect(peak[i]).toBeGreaterThan(.7); expect(peak[i]).toBeLessThanOrEqual(1);
-    }
-    moving.dispose(); still.dispose(); h.dispose();
-  });
-  it('转一圈走后侧短弧，横跑、换向、跳和闪避都在各自一侧，顿帧不甩出', () => {
-    const h = human(); h.setGear(full);
-    const camera = new THREE.PerspectiveCamera(62, 844 / 390), v = new THREE.Vector3();
-    const gear = (sl: keyof typeof full) => h.gear(sl) ?? undefined, o = new Orbit(gear), level = { k: 0, up: false };
-    h.root.add(o.root);
-    const prev: THREE.Vector2[] = [], angle = [0, 0, 0], arc = [0, 0, 0], lag = [0, 0, 0];
-    for (let i = 0; i <= 240; i++) {
-      const yaw = Math.min(i, 90) * Math.PI / 45, x = i < 90 ? 0 : i < 150 ? 4 * Math.sin((i - 90) * Math.PI / 30) : i < 210 ? 0 : Math.min(5, (i - 210) * .6);
-      const y = i < 150 || i >= 210 ? 0 : 1.3 * Math.abs(Math.sin(i * Math.PI / 30));
-      h.root.position.set(x, y, 0); h.root.rotation.y = i < 90 ? 0 : x > 0 ? -1.57 : 1.57;
-      camera.position.set(x - 6 * Math.sin(yaw), y + 3, -6 * Math.cos(yaw)); camera.lookAt(x, y + 1.5, 0); camera.updateMatrixWorld();
-      const dt = i % 17 ? 1 / 30 : .25;
-      o.update(dt, { ...idle, anim: i < 90 ? 'idle' : i < 150 ? 'run' : i === 150 ? 'idle' : i < 210 ? 'jump' : 'dodge', speed: i < 90 || i === 150 ? 0 : 8, orbit: { mode: 'all', camera, local: true } },
-        new THREE.Vector3(0, 1.6, 0), gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
-      const geo = (o.root.children[0] as THREE.Mesh).geometry;
-      expect(geo.drawRange.count).toBe(o.flights.reduce((n, q) => n + (q.silk ? 46 : 40) * 6, 0));
-      o.root.updateWorldMatrix(true, false);
-      const screen = () => { v.applyMatrix4(o.root.matrixWorld).project(camera); return new THREE.Vector2(v.x * 422, v.y * 195); };
-      v.set(0, 0, 0); const foot = screen(); v.set(0, 1.7, 0); const height = screen().distanceTo(foot);
-      o.flights.forEach((q, j) => {
-        v.copy(q.p);
-        expect(Math.hypot(v.x, v.z)).toBeGreaterThan(.479);
-        if (i <= 90) {
-          const a = Math.atan2(-v.z, v.x) + h.root.rotation.y;
-          const diff = Math.atan2(Math.sin(a - angle[j]), Math.cos(a - angle[j]));
-          if (i) { arc[j] += diff; expect(Math.abs(diff) / dt).toBeLessThan(4); }
-          angle[j] = a;
-          const back = -Math.sin(yaw - h.root.rotation.y) * v.x - Math.cos(yaw - h.root.rotation.y) * v.z;
-          expect(back).toBeGreaterThan(0); lag[j] = Math.max(lag[j], back);
-        }
-        const p = screen().sub(foot).divideScalar(height);
-        expect(p.x * (j ? 1 : -1)).toBeGreaterThan(.28);
-        expect(p.distanceTo(prev[j] ?? p)).toBeLessThanOrEqual(.04); prev[j] = p;
-      });
-    }
-    for (const a of arc) { expect(a).toBeGreaterThan(5.6); expect(a).toBeLessThanOrEqual(2 * Math.PI); }
-    expect(Math.max(...lag)).toBeGreaterThan(.3);
-    o.dispose(); h.dispose();
-  });
-  it('旁人的法器用人物朝向，观察者绕过去不会带动它', () => {
-    const h = human(); h.setGear(full); const camera = new THREE.PerspectiveCamera(62);
-    const gear = (sl: keyof typeof full) => h.gear(sl) ?? undefined, o = new Orbit(gear), level = { k: 0, up: false };
-    h.root.add(o.root);
-    const pos = (yaw: number) => {
-      camera.position.set(Math.sin(yaw) * 6, 2, Math.cos(yaw) * 6); camera.lookAt(0, 1, 0); camera.updateMatrixWorld();
-      o.update(.1, { ...idle, orbit: { mode: 'all', camera, local: false } }, new THREE.Vector3(0, 1.6, 0), gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
-      // 侧面与脸重叠的那件会被裁去，不能用裁剪后的顶点序号辨认它。
-      return o.flights.map(q => q.p.clone());
-    };
-    const ref = new Orbit(gear); h.root.add(ref.root);
-    for (const yaw of [0, 1, 2, 3, 4, 5, 6]) {
-      ref.update(.1, idle, new THREE.Vector3(0, 1.6, 0), gear, { armor: level, wing: level, relic: level }, (_, p) => p, null, 1);
-      pos(yaw).forEach((p, i) => expect(p.distanceTo(ref.flights[i].p)).toBe(0));
-    }
-    h.root.position.z = .8; pos(0);
-    expect(o.flights.every(q => q.p.z < -.28)).toBe(true);
-    h.root.position.z = 12; pos(0);
-    for (const q of o.flights) { expect(q.silk).toBe(0); expect(q.p.z).toBeGreaterThan(-.22); }
-    ref.dispose();
-    o.dispose(); h.dispose();
-  });
-  it('一位换下后不遗留环绕；重新装回能继续施法，变身收起的器能展开', () => {
-    const h = human(); h.setGear(full); h.update(.05, idle);
-    const count = draw(h).tris;
-    h.setGear({ ...full, wing: undefined }); h.update(.05, idle); expect(draw(h).tris).toBe(count * 2 / 3);
-    h.setGear(full); h.settle(); h.setMorph('leafox'); h.update(.2, idle);
-    expect(h.gear('relic')!.lit).toBe(false); h.reveal('relic', .4); h.update(.2, idle);
-    expect(h.gear('relic')!.lit).toBe(true); expect(h.anchors.relic.position.z).toBeGreaterThan(.2);
-    expect(draw(h).calls).toBe(0); h.dispose();
-  });
-  it('三十米内只取最近三名，等距按编号，关和只留器优先', () => {
-    const players = [30, 3, 31, 2, 3, 1].map((d, id) => ({ d, id })), near = nearestThree(players);
-    expect(near).toEqual([5, 3, 1]);
-    expect(players.map(p => orbitLimit('all', near, p.id, p.d))).toEqual(['relic', 'all', 'off', 'all', 'relic', 'all']);
-    expect(orbitLimit('off', near, 5, 1)).toBe('off'); expect(orbitLimit('relic', near, 3, 2)).toBe('relic');
-  });
-  it.each([false, true])('高档细节 %s，含发光和三件同时飞行仍然两绘制、至多 1200 三角，变身不重复悬浮', rich => {
-    const h = human(), prev = soulFx.rich; soulFx.rich = rich;
-    try {
-      h.setGear(full); h.update(.05, idle); expect(draw(h).calls).toBe(2);
-      h.setMorph('leafox'); let peak = 0;
-      for (let i = 0; i < 75; i++) {
-        h.update(1 / 60, { ...idle, rise: { at: 0, t: i / 60 } });
-        const d = draw(h); expect(d.calls).toBeLessThanOrEqual(2); peak = Math.max(peak, d.tris);
-      }
-      expect(peak).toBeGreaterThan(0); expect(peak).toBeLessThanOrEqual(1200);
-      h.update(.1, idle); expect(draw(h).calls).toBe(0);
-      h.setMorph(null); for (let i = 0; i < 3; i++) h.update(.25, idle); expect(draw(h).calls).toBe(2);
-      expect(h.gear('armor')!.shells.every(x => !x.root.visible)).toBe(true);
-    } finally { h.dispose(); soulFx.rich = prev; }
-  });
+  it('变身时四件一起上身，结束一起飞出', () => { const s = stand(); s.go(10); s.h.setMorph('leafox'); s.go(4); for (let k = 0; k < 4; k++) expect(s.it(k).state).toBe('body'); s.h.setMorph(null); s.go(2); for (let k = 0; k < 4; k++) expect(s.it(k).state).toBe('free'); s.h.dispose(); });
+});
+
+it('别人只画最近三个的全套，其余只留器，三十米外不画', () => {
+  const near = nearestThree([{ id: 1, d: 9 }, { id: 2, d: 3 }, { id: 3, d: 31 }, { id: 4, d: 5 }, { id: 5, d: 12 }]); expect(near).toEqual([2, 4, 1]);
+  expect(orbitLimit('all', near, 2, 3)).toBe('all'); expect(orbitLimit('all', near, 5, 12)).toBe('relic'); expect(orbitLimit('all', near, 2, 31)).toBe('off'); expect(orbitLimit('off', near, 2, 3)).toBe('off');
 });

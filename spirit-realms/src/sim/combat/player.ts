@@ -19,7 +19,8 @@ import { fireProcs, makeCtx } from './damage';
 import { castOps } from './ops';
 import { dash } from './motion';
 import { armorOps, beginForm, clearForms } from './stance';
-import { enabled, followAttack, followDodge, ready, tickFollow } from './follow';
+import { ULT_STYLES } from '../../shared/data/ult-styles';
+import { followAttack, followDodge, ready, tickFollow } from './follow';
 import { endBurrow } from './special';
 
 export { DODGE_COST };
@@ -61,7 +62,7 @@ export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): bool
     if (!uc(p).art || pinned(w, p)) return ascend(w, p);
     if (burst(w, p, facing(p))) return true;
     say(w, p, !able(p) || hasStatus(p, 'silence') ? '受控中，暂不能放绝技' :
-      p.ultOn?.style === 'mark' ? '再挂到三印就能引爆' : p.ultOn?.style === 'recall' ? '攒三格，先钉一剑' : '命中攒满九格再斩');
+      ULT_STYLES[uc(p).art!.gauge.style].hint);
     return false;
   } const s = uc(p), sk = key === 'combo' ? p.compiled.combo : p.compiled.skills[key];
   if (!sk || !able(p) || (key !== 'combo' && !svc.slotUnlocked(p, key))) return false; if (hasStatus(p, 'silence')) { say(w, p, '灵力被封，无法施展幻技'); return false; }
@@ -69,7 +70,7 @@ export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): bool
   if (s.busy > w.time && s.busyKey !== 'basic') return queue(w, p, key);
   if (p.sp < sk.cost) { say(w, p, shortOf(key, p.sp, sk.cost)); return false; }
   const hpCost = Math.min(p.hp - 1, (sk.hpCost ?? 0) * p.stats.maxHp); p.sp -= sk.cost; if (hpCost > 0) { p.hp -= hpCost; w.touch(p); }
-  const cd = sk.cd * (1 - clamp(p.stats.mods.cdr ?? 0, -1, CDR_CAP)); p.cds[key] = cd; const front = key !== 'combo' && enabled(w) ? 0 : clamp(sk.cast, 0, 3), id = ++s.castId;
+  const cd = sk.cd * (1 - clamp(p.stats.mods.cdr ?? 0, -1, CDR_CAP)); p.cds[key] = cd; const front = key !== 'combo' && sk.species ? 0 : clamp(sk.cast, 0, 3), id = ++s.castId;
   s.busy = w.time + front + 0.12; s.busyKey = key; s.queue = undefined; holster(w, p); p.rot = facing(p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, front + 0.25);
   w.fx({ f: 'cast', src: p.id, key, anim: sk.anim, dur: front, name: sk.name }, p.x, p.z);
   const go = () => {
@@ -84,10 +85,10 @@ function release(w: World, p: PlayerEnt, key: ActiveSlot | 'combo', sk: Compiled
   if (s.absorb && s.absorb.until > w.time) { mul *= s.absorb.mul; s.absorb = undefined; removeBuff(p, 'absorb'); }
   const prism = sk.prism ? ELEMENTS[p.prism++ % ELEMENTS.length] : undefined;
   const ctx = aimed(p, { key, element: sk.element, atk: sk.atk * pct(p, 'atk'), spi: sk.spi * pct(p, 'spi'), procs: sk.procs, mul, prism, skillId: `${sk.species ?? 'bond'}.${key}`, species: sk.species });
-  if (w.trialUlt && w.game.opts.solo) replaceCast(w, p, ctx);
+  replaceCast(w, p, ctx);
   const rule = beginForm(w, p, key, ctx, cd);
   castOps(w, p, rule && ctx.bond ? armorOps(rule, sk.ops) : sk.ops, ctx); w.game.bus.emit('cast', { w, p, key, sp: sk.species }); fireProcs(w, p, 'cast', p, ctx);
-  if (key !== 'combo' && !rule) ready(w, p, key, prism ?? sk.element);
+  if (key !== 'combo' && sk.species && !rule) ready(w, p, key, prism ?? sk.element);
   if (sk.refund && w.rng.chance(sk.refund)) { p.cds[key] = Math.min(p.cds[key] ?? 0, 0.3); p.sp = Math.min(maxSp(p), p.sp + sk.cost); w.fx({ f: 'text', x: p.x, y: p.y + 2.1, z: p.z, text: '返还', color: '#9ff0ff' }); }
 }
 

@@ -49,7 +49,10 @@ export interface UnitState {
   burrow?: { until: number; ops: SkillOp[]; ctx: CastCtx };
   absorb?: { n: number; mul: number; until: number };
   link?: { group: Unit[]; until: number };
+  flow?: number;
   dash?: DashState;
+  travel?: { x: number; z: number; dx: number; dz: number; left: number; until: number; hop: boolean };
+  boost?: { top: number; until: number };
   rvx: number; rvy: number; rvz: number;             // 上一 tick 末的外力速度：AI 未推进时由引擎代为积分
   ctrlN: number; ctrlUntil: number;                  // 控制递减
   busy: number; busyKey?: string; queue?: { key: SkillKey; aim: Aim; until: number };   // 出招占用与预输入

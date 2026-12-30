@@ -3,13 +3,18 @@ import * as THREE from 'three';
 import { getSpecies } from '../../../../shared/data';
 import type { GearModel } from '../gear';
 
-export type Charm = 'armor' | 'wing' | 'relic';
-export const charms: Charm[] = ['armor', 'wing', 'relic'];
+export type Charm = 'armor' | 'wing' | 'relic' | 'core';
+export const charms: Charm[] = ['armor', 'wing', 'relic', 'core'];
+/** 图集三列两行：前四格是四件法器，最后一格是纯色块(左亮棱、右金纹) */
+const COLS = 3, ROWS = 2, CELL = 192;
+export const inkUv = (i: number, x: number, y: number): [number, number] => [(i % COLS + .5 + .5 * x) / COLS, ((i / COLS | 0) + .5 - .5 * y) / ROWS];
+export const EDGE_UV = inkUv(5, -.5, 0), GOLD_UV = inkUv(5, .5, 0);
 export const foldOf = (g: GearModel) => g.wing?.wheel ? 'wheel' : g.wing?.style === 'board' ? 'board' : g.shell || g.wing?.style === 'feet' ? 'boots' : 'wings';
 
 const edge = '#0f0', gold = '#00f', film = '#950000';
 type Pen = CanvasRenderingContext2D;
-function engrave(c: Pen, g: GearModel) {
+type Drawn = Pick<GearModel, 'sp' | 'kind'> & Partial<Omit<GearModel, 'slot'>> & { slot: GearModel['slot'] | 'core' };
+function engrave(c: Pen, g: Drawn) {
   const d = getSpecies(g.sp)!, n = d.no, fox = g.sp === 'leafox';
   const line = (p: number[], w = 4, ink = edge, fill = '') => {
     c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
@@ -39,6 +44,15 @@ function engrave(c: Pen, g: GearModel) {
     gem(0, -22, fox ? 7 : 5 + n % 6); c.restore();
   };
   c.lineJoin = 'bevel'; c.lineCap = 'square';
+  if (g.slot === 'core') {
+    // 坐骑令：一枚圆令，当中一只马镫，镫里是这只灵兽的印
+    const ring = (r: number, w: number, ink: string, fill = '') => { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = ink; c.lineWidth = w; c.stroke(); };
+    ring(74, 5, edge, film); ring(62, 2.5, gold);
+    for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * Math.PI / 4); gem(0, -68, 5); c.restore(); }
+    c.beginPath(); c.moveTo(-37, 34); c.bezierCurveTo(-46, -8, -28, -44, 0, -46); c.bezierCurveTo(28, -44, 46, -8, 37, 34); c.strokeStyle = edge; c.lineWidth = 7; c.stroke();
+    line([-46, 34, 46, 34, 40, 47, -40, 47], 3, edge, '#c00000'); line([-34, 41, 34, 41], 3, gold); gem(0, -50, 9); mark(0, 4, .58);
+    return;
+  }
   if (g.sp === 'skyqilin') {
     const wheel = (r: number) => {
       for (const k of [1, .8]) {
@@ -111,7 +125,7 @@ function engrave(c: Pen, g: GearModel) {
     });
     mark(0, -5, high ? .91 : 1.02); gem(0, 52, 6);
   } else if (g.slot === 'wing') {
-    const kind = foldOf(g);
+    const kind = foldOf(g as GearModel);
     if (kind === 'board') {
       c.rotate(-.36); c.scale(1, .72);
       line([-82, -14, -62, -30, 64, -30, 88, -14, 62, 34, -63, 34, -82, 16], 5, edge, film);
@@ -168,7 +182,7 @@ function engrave(c: Pen, g: GearModel) {
     line([42, 38, 35, 51, 22, 56, 33, 43], 2, gold, gold);
   } else {
     // 器位保留原模型的投影，沿深度跳变勾出外轮廓和叠在前面的小件。
-    const geo = g.pieces[0]?.inst.bp.ghost;
+    const geo = g.pieces?.[0]?.inst.bp.ghost;
     if (geo) silhouette(c, geo);
     mark(0, 0, .61);
   }
@@ -196,16 +210,17 @@ function silhouette(c: Pen, geo: THREE.BufferGeometry) {
     }
     stamps.set(geo, stamp);
   }
-  c.putImageData(stamp, 16, 208);
+  c.putImageData(stamp, CELL * 2 + 16, 16);
 }
 
-export function atlas(gear: (sl: Charm) => GearModel | undefined) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 384;
+/** mount=坐骑位上的灵兽 */
+export function atlas(gear: (sl: Charm) => GearModel | undefined, mount?: string) {
+  const cv = document.createElement('canvas'); cv.width = CELL * COLS; cv.height = CELL * ROWS;
   const c = cv.getContext('2d')!;
   charms.forEach((sl, i) => {
-    const g = gear(sl); if (!g) return;
-    c.save(); c.translate(96 + 192 * (i % 2), i === 2 ? 288 : 96); engrave(c, g); c.restore();
+    const g: Drawn | undefined = sl === 'core' ? mount && getSpecies(mount) ? { sp: mount, slot: 'core', kind: '' as GearModel['kind'] } : undefined : gear(sl); if (!g) return;
+    c.save(); c.translate(CELL * (i % COLS + .5), CELL * ((i / COLS | 0) + .5)); engrave(c, g); c.restore();
   });
-  c.fillStyle = edge; c.fillRect(224, 224, 32, 32); c.fillStyle = gold; c.fillRect(320, 224, 32, 32);
+  const x = CELL * 2, y = CELL; c.fillStyle = edge; c.fillRect(x + 32, y + 80, 32, 32); c.fillStyle = gold; c.fillRect(x + 128, y + 80, 32, 32);
   const t = new THREE.CanvasTexture(cv); t.flipY = false; return t;
 }

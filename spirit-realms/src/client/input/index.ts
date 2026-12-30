@@ -95,7 +95,7 @@ class Ctl implements Controller {
   private key(e: KeyboardEvent) {
     const k = e.code; this.typed = typing(); if (this.typed || e.isComposing || !this.c.store.info) return; if (e.ctrlKey && k !== 'ControlLeft' && k !== 'ControlRight' && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k) || e.metaKey) return;
     if (k === 'Tab' || k === 'Space' || k === 'F1' || k.startsWith('Arrow') || k.startsWith('Alt')) e.preventDefault(); if (e.repeat) return;
-    if (k.startsWith('Alt') && this.c.store.vit.value?.trialUlt && document.pointerLockElement === this.el) {
+    if (k.startsWith('Alt') && this.c.store.vit.value?.practice && document.pointerLockElement === this.el) {
       this.freeCursor = true; document.exitPointerLock(); return;
     }
     if (this.open) { if (this.c.ui.hotkey(k)) e.preventDefault(); return; }
@@ -150,8 +150,8 @@ class Ctl implements Controller {
   private rising() {
     const p = this.pin; if (!p) return false; const now = performance.now(); if (now >= p.till || this.down_) { this.pin = null; if (p.dodge && !this.down_) this.dodge(); return false; }
     const a = this.aim(); this.turnTo(a, 0.12);
-    // 准星复用变身命令。试玩落地后同一命令会放绝技，留两拍避免误触。
-    const stop = this.c.store.vit.peek()?.trialUlt ? p.till - (RISE.free - RISE.land) * 1000 - 100 : p.till;
+    // 准星复用变身命令。变身落地后同一命令会放绝技，留两拍避免误触。
+    const stop = p.till - (RISE.free - RISE.land) * 1000 - 100;
     if (p.next && now >= p.next && now < stop) { p.next = now + 180; this.c.send({ c: 'cast', key: 'ult', aim: a }); } return true;
   }
   // ── 骑乘 ──
@@ -324,7 +324,7 @@ class Ctl implements Controller {
     if (!a.plot || a.x === undefined) return this.cell.hide(); const e = a.id ? s.ents.get(a.id) : undefined; if (e) return this.cell.show(e.x, e.y, e.z, !a.stuck); const x = tillCell(a.x), z = tillCell(a.z!); this.cell.show(x, s.info!.terrain.height(x, z), z, !a.stuck);
   }
   private report(dt: number, b: Body) {
-    const jump = this.c.trial && b.jumped;
+    const jump = b.jumped;
     this.sendT += dt; this.beat += dt; if (this.sendT < 0.05 && !jump) return; this.sendT = clamp(this.sendT - 0.05, 0, 0.05); const l = this.last, mv = Math.abs(l.x - b.x) + Math.abs(l.y - b.y) + Math.abs(l.z - b.z) > 0.004 || Math.abs(angDiff(l.rot, b.rot)) > 0.02 || l.a !== b.anim; if (!mv && this.beat < 1) return; if (this.down_ && !mv) return;
     this.beat = 0; l.x = b.x; l.y = b.y; l.z = b.z; l.rot = b.rot; l.a = b.anim; const cmd: Cmd = { c: 'move', x: r3(b.x), y: r3(b.y), z: r3(b.z), rot: r3(b.rot), a: b.anim, seq: ++this.seq };
     if (jump) cmd.jump = this.aim(); this.c.send(cmd);

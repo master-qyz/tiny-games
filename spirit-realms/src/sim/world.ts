@@ -8,6 +8,7 @@ import { ColliderSet, collidersFor, collidersForSolids, groundAt } from '../shar
 import type { Terrain } from '../shared/terrain';
 import type { Ent, PlayerEnt, Unit } from './ents';
 import { isUnit } from './ents';
+import { FOLLOW } from './combat/rules';
 import { viewOf } from './views';
 import type { Game } from './game';
 
@@ -28,8 +29,8 @@ export interface System {
 }
 interface Known { rev: number; mrev: number }
 export class World {
-  trialUlt?: boolean;
-  follow?: import('./combat/follow').FollowRules;
+  practice?: boolean;
+  follow = FOLLOW;
   key: string; def: WorldDef; seed: number; game: Game; terrain: Terrain; rng: Rng;
   time = 0;                                   // 本实例运行秒数
   weather: WeatherId = 'clear';
@@ -114,26 +115,41 @@ export class World {
     if (this.tickN % 200 === 0) for (const id of this.lastMove.keys()) if (!this.units.has(id)) this.lastMove.delete(id);
     // 同一次同步内多名玩家看到的是同一份视图，只生成一次
     const fxq = this.fxq, views = new Map<number, EntView>(), moves = new Map<number, MoveSnap>(); this.fxq = [];
-    const view = (e: Ent) => { let v = views.get(e.id); if (!v) views.set(e.id, v = viewOf(e)); return v; };
-    const move = (e: Unit) => { let v = moves.get(e.id); if (!v) moves.set(e.id, v = [e.id, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, ANIM_CODES.indexOf(e.anim)), e.hp > 0 ? Math.max(0.001, Math.round(e.hp / e.stats.maxHp * 1000) / 1000) : 0]); return v; };
+    const view = (e: Ent, viewer: number) => {
+      let v = views.get(e.id); if (!v) views.set(e.id, v = viewOf(e));
+      // 雷印的层数只给施印者看，齐爆特效仍广播给所有人。
+      if (!isUnit(e) || !e.statuses.some(s => s.id === 'ultmark')) return v;
+      return { ...v, st: v.st?.filter(([id], i) => id !== 'ultmark' || e.statuses[i].src === viewer) };
+    };
+    const move = (e: Unit) => {
+      const old = moves.get(e.id); if (old) return old;
+      const v: MoveSnap = [e.id, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, ANIM_CODES.indexOf(e.anim)), e.hp > 0 ? Math.max(0.001, Math.round(e.hp / e.stats.maxHp * 1000) / 1000) : 0];
+      // 攒格只捎一个数字，钉剑增减才重发带剑位的完整外观。
+      if (e.kind === 'player' && e.ultOn?.style) v.push(e.ultOn.seg!);
+      moves.set(e.id, v); return v;
+    };
     for (const p of this.players.values()) {
       if (!p.conn) continue; if (p.conn.busy?.()) { this.behind.add(p.id); continue; } let kn = this.known.get(p.id); if (!kn) this.known.set(p.id, kn = new Map());
       const first = kn.size === 0, at = this.seenAt.get(p.id), full = this.behind.delete(p.id) || (this.tickN + p.id) % 10 === 0 || !at || (at.x - p.x) ** 2 + (at.z - p.z) ** 2 > 144, add: EntView[] = [], upd: EntView[] = [], del: number[] = [], u: MoveSnap[] = [];
       if (full) this.seenAt.set(p.id, { x: p.x, z: p.z });
       const visit = (e: Ent) => {
         const k = kn!.get(e.id);
-        if (!k) { kn!.set(e.id, { rev: e.rev, mrev: e.mrev }); add.push(view(e)); return; }
-        if (k.rev !== e.rev) { k.rev = e.rev; k.mrev = e.mrev; upd.push(view(e)); }
+        if (!k) { kn!.set(e.id, { rev: e.rev, mrev: e.mrev }); add.push(view(e, p.id)); return; }
+        if (k.rev !== e.rev) { k.rev = e.rev; k.mrev = e.mrev; upd.push(view(e, p.id)); }
         else if (isUnit(e) && k.mrev !== e.mrev && e.id !== p.id) { k.mrev = e.mrev; u.push(move(e)); }
       };
-      for (const e of this.units.values()) if (e.id === p.id || (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < VIEW_UNIT * VIEW_UNIT) visit(e);
+      for (const e of this.units.values()) {
+        const d = (e.x - p.x) ** 2 + (e.z - p.z) ** 2;
+        // 已知玩家到移除边界才离场，否则快骑经过缓冲带时会在旁人眼里停在原地。
+        if (e.id === p.id || d < VIEW_UNIT ** 2 || e.kind === 'player' && d <= (VIEW_UNIT + 15) ** 2 && kn.has(e.id)) visit(e);
+      }
       if (full || first) this.eachStatic(p.x, p.z, VIEW_STATIC, visit);
       else for (const id of this.dirtyStatic) { const e = this.ents.get(id); if (e && (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < VIEW_STATIC * VIEW_STATIC) visit(e); }
       if (full) for (const id of kn.keys()) { const e = this.ents.get(id); if (e) { if (e.id === p.id) continue; const lim = (isUnit(e) ? VIEW_UNIT : VIEW_STATIC) + 15; if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 <= lim * lim) continue; } kn.delete(id); del.push(id); }
       else for (const id of this.gone) if (!this.ents.has(id) && kn.delete(id)) del.push(id);
       if (add.length || upd.length || del.length) this.game.send(p, { m: 'ents', add: add.length ? add : undefined, upd: upd.length ? upd : undefined, del: del.length ? del : undefined });
       this.game.send(p, { m: 'snap', t: r2(this.time), u, v: this.game.vitals(p), time: Math.round(this.game.save.time * 1e4) / 1e4 });
-      const fx: FxEvent[] = []; for (const f of fxq) { if (f.to !== undefined ? f.to === p.id : Number.isNaN(f.x) || (f.x - p.x) ** 2 + (f.z - p.z) ** 2 < 110 * 110) fx.push(f.e); }
+      const fx: FxEvent[] = []; for (const f of fxq) { if (f.to !== undefined ? f.to === p.id : Number.isNaN(f.x) || (f.x - p.x) ** 2 + (f.z - p.z) ** 2 < (f.e.f === 'ultwave' ? 48 * 48 : 110 * 110)) fx.push(f.e); }
       if (fx.length) this.game.send(p, { m: 'fx', e: fx });
     }
     this.dirtyStatic.clear(); this.gone.length = 0;

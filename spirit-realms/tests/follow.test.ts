@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { trialGame, TRIAL_FOLLOW } from '../src/client/net/trial';
+import { trialGame } from '../src/client/net/trial';
 import { Body } from '../src/client/input/body';
 import { ACTIVE_SLOTS, type ActiveSlot } from '../src/shared/types';
 import { DODGE_COST, PLAYER } from '../src/shared/constants';
@@ -13,7 +13,7 @@ import { boot, FakeConn } from './helpers';
 function start(classic = false) {
   const g = trialGame(), c = new FakeConn('local'), p = g.join(c, { c: 'join', pid: 'solo', name: '灵师', look: { hue: 80, skin: 1, robe: 0, hair: 2 } })!, w = g.worldOf(p);
   // 两秒三选一仍是没有配置遁甲分型的世界规则，单独保留回归用例。
-  if (classic) w.follow = { ...TRIAL_FOLLOW, forms: undefined };
+  if (classic) w.follow = { ...w.follow, forms: undefined };
   const aim = { x: p.x, y: p.y + 0.8, z: p.z + 2, rot: 0, pitch: 0 };
   const run = (n: number) => { for (let i = 0; i < n; i++) g.tick(); };
   const cast = (key: ActiveSlot | 'ult') => g.handle(c, { c: 'cast', key, aim });
@@ -51,10 +51,10 @@ it('两秒到期，失败不刷新，新招覆盖，变身清空', () => {
   cast('weapon'); expect(hint()?.slot).toBe('weapon'); run(39); expect(hint()?.left).toBeCloseTo(0.05);
   run(1); attack(); expect(hint()).toBeUndefined(); cast('relic'); expect(hint()).toBeDefined(); cast('ult'); expect(hint()).toBeUndefined();
 });
-it('普通单机与联机都不开，联机连误配的表也不认', () => {
+it('普通单机与联机均有两秒接招窗', () => {
   for (const n of [1, 2]) {
-    const { w, p, game } = boot(n); if (n === 2) w().follow = TRIAL_FOLLOW;
-    ready(w(), p, 'armor', 'wood'); expect(game.vitals(p).follow).toBeUndefined(); expect(uc(p).follow).toBeUndefined();
+    const { w, p, game } = boot(n);
+    ready(w(), p, 'armor', 'wood'); expect(game.vitals(p).follow).toMatchObject({ left: 2, slot: 'armor' }); expect(uc(p).follow?.el).toBe('wood');
   }
 });
 it('高跃不截断水平速度，松手也能滑翔', () => {

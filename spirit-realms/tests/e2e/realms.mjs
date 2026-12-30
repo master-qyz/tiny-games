@@ -21,7 +21,7 @@ const threat = g => g.near({ alive: true, r: 16 }).then(l => l.filter(e => (e.k 
 /** 结算页：点一下画面全部揭示，再点「收好行囊」 */
 async function collect(g) { const t = Date.now(); await g.p.getByRole('button', { name: '收好行囊' }).click({ timeout: 25000 }); if (Date.now() - t > 6000) g.say(`「收好行囊」等了 ${((Date.now() - t) / 1000).toFixed(0)} 秒才点到`); }
 /** 打一个并按真实战果记账：自己命中过才算交手，倒下才算打倒 */
-async function duel(g, e, note, ms) { const r = await g.fight(e.id, { ms }), h = await g.score(e.id), name = e.name ?? e.sp ?? '夺宝者'; note.push(`${name} ${h.died ? '打倒' : r === 'dead' ? '败给它' : '没打完'} 我中 ${h.mine}/${h.all}`); if (h.mine) note.met = (note.met ?? 0) + 1; if (h.mine && h.died) note.won = (note.won ?? 0) + 1; if (r === 'dead') throw new Error('倒在秘境里'); }
+async function duel(g, e, note, ms) { const r = await g.fight(e.id, { ms, morph: true }), h = await g.score(e.id), name = e.name ?? e.sp ?? '夺宝者'; note.push(`${name} ${h.died ? '打倒' : r === 'dead' ? '败给它' : '没打完'} 我中 ${h.mine}/${h.all}`); if (h.mine) note.met = (note.met ?? 0) + 1; if (h.mine && h.died) note.won = (note.won ?? 0) + 1; if (r === 'dead') throw new Error('倒在秘境里'); }
 /** 附近有敌人就先解决；返回交手次数 */
 async function clear(g, note, max = 4) { let n = 0; for (; n < max; n++) { const l = await threat(g); if (!l.length) break; await duel(g, l[0], note, 30000); } return n; }
 /** 赶路，途中遇袭就停下来打 */

@@ -61,7 +61,7 @@ export interface EntView {
   look?: PlayerSave['look']; gear?: GearView; owner?: number; boss?: boolean; phase?: number; shiny?: boolean; mut?: string;
   st?: [StatusId, number][];          // 状态与层数
   au?: Element[];                     // 附着元素
-  ultOn?: UltGauge; shield?: number; ult?: string;      // 变身中：领头灵兽的 species（灵甲全显、光环取它的元素）
+  stance?: number; ultOn?: UltGauge; shield?: number; ult?: string;      // 变身中：领头灵兽的 species（灵甲全显、光环取它的元素）
   ride?: string; rideShiny?: boolean; // 骑着的灵兽 species
   downed?: boolean; hold?: string;    // 手持物品 id
   mood?: 'idle' | 'alert' | 'angry' | 'flee' | 'sleep' | 'happy' | 'work' | 'capture';
@@ -75,7 +75,7 @@ export interface EntView {
 }
 export type Faction = 'player' | 'wild' | 'raider' | 'neutral';
 /** 移动实体的紧凑快照：[id, x, y, z, rot, animCode, hpRatio(0..1)] */
-export type MoveSnap = [number, number, number, number, number, number, number];
+export type MoveSnap = [number, number, number, number, number, number, number, number?];
 export const ANIM_CODES = ['idle', 'walk', 'run', 'jump', 'fall', 'glide', 'swim', 'dodge', 'windup', 'attack', 'hurt', 'dead', 'sleep', 'eat', 'work', 'fly'] as const;
 export type AnimName = (typeof ANIM_CODES)[number];
 
@@ -108,7 +108,7 @@ export type FxEvent =
 
 /** 每 tick 自身状态 */
 export interface Vitals {
-  trialUlt?: boolean; ultOn?: UltGauge & { cuts?: number[] };
+  practice?: boolean; ultOn?: UltGauge & { cuts?: number[] };
   forms?: { wing?: { left: number; total: number; form: import('./data/forms').Step; air: boolean }; armor?: { left: number; total: number }; sustain: boolean };
   follow?: { slot: ActiveSlot; left: number; used?: FollowAction; long?: boolean };
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;

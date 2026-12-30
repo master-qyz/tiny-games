@@ -11,11 +11,14 @@ import { bot, ease, gameServer, host, newPage, ok } from './net-lib.mjs';
 
 const SETS = [['leafox', 'galehawk', 'voltel', 'pebblehog', 'cindercub', 'frostowl', 'inkoct', 'windkoi', 'magmadon', 'yetimp', 'sandviper'], ['cindercub', 'windkoi', 'frostowl', 'yetimp', 'leafox', 'voltel', 'galehawk', 'sandviper', 'magmadon', 'pebblehog', 'inkoct'], ['voltel', 'inkoct', 'windkoi', 'sandviper', 'galehawk', 'pebblehog', 'cindercub', 'leafox', 'magmadon', 'frostowl', 'yetimp']];
 const SLOTS = ['weapon', 'wing', 'relic', 'armor', 'r1', 'r2', 'r3', 'r4', 'core', 'f1', 'f2'], cpu = pid => { const l = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+l[11] + +l[12]) * 10; };
-const srv = await gameServer({ web: dist() }), b = await launch(), g = await newPage(b, srv.url, '房主', { w: 960, h: 540 }), bots = [];
+const srv = await gameServer({ web: dist(), profile: true }), b = await launch(), g = await newPage(b, srv.url, '房主', { w: 960, h: 540 }), bots = [];
 await g.step('开房', async () => { const code = g.code = await host(g, { name: '十人' }); await g.cheat('god', 'lv 40', 'beast all 40', 'time 10', 'weather clear'); return code; }, true);
 await g.ev(() => {
   const a = window.__app, M = window.__m = { on: false, frame: [], msg: [], long: [], bytes: 0, r: 0 }, R = a.engine.render; a.engine.render = dt => { const t = performance.now(); R(dt); M.r += performance.now() - t; };
-  const L = a.loop; a.loop = t => { const s = performance.now(); M.r = 0; L(t); if (M.on) M.frame.push(performance.now() - s - M.r); }; const V = a.store.recv.bind(a.store); a.store.recv = ms => { const s = performance.now(); V(ms); if (M.on) M.msg.push(performance.now() - s); };
+  const L = a.loop; a.loop = t => { const s = performance.now(); M.r = 0; L(t); if (M.on) {
+    M.frame.push(performance.now() - s - M.r);
+    if (M.group) M.min = Math.min(M.min, [...a.store.ents.values()].filter(e => e.v.k === 'player' && e.v.ultOn).length);
+  } }; const V = a.store.recv.bind(a.store); a.store.recv = ms => { const s = performance.now(); V(ms); if (M.on) M.msg.push(performance.now() - s); };
   new PerformanceObserver(l => { if (M.on) for (const e of l.getEntries()) M.long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] });
 });
 /** 主线程各项累计秒数，按线程实际占用的处理器时间计，机器忙不忙都一样 */
@@ -25,8 +28,15 @@ const main = async () => Object.fromEntries((await cdp.send('Performance.getMetr
 const traffic = () => [bots.reduce((n, x) => n + x.ws._socket.bytesRead, 0), bots.reduce((n, x) => n + x.bytes, 0)];
 /** 量 ms 毫秒；期间不画画面（软件渲染会占满主线程，连收包都排队），量完再补一张截图 */
 async function measure(name, ms, limit) {
-  await ease(g, 1e9); await sleep(1500); const c0 = cpu(srv.pid), n0 = traffic(), p0 = await main(); await g.ev(() => { const M = window.__m; M.frame = []; M.msg = []; M.long = []; M.on = true; }); const t0 = Date.now(); await sleep(ms); const dt = Date.now() - t0, p1 = await main(), pc = k => +((p1[k] - p0[k]) / dt * 1e5).toFixed(1), load = cpu(srv.pid) - c0, net = traffic().map((v, i) => ((v - n0[i]) / Math.max(1, bots.length) / dt).toFixed(1));
-  const r = await g.ev(() => { const M = window.__m, a = window.__app, s = [...M.frame].sort((x, y) => x - y), q = k => +(s[Math.floor(s.length * k)] ?? 0).toFixed(1), i = a.engine.renderer.info; M.on = false; return { 帧数: s.length, 每帧平均: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), 九五: q(0.95), 收包平均: +(M.msg.reduce((x, y) => x + y, 0) / Math.max(1, M.msg.length)).toFixed(2), 实体: a.store.ents.size, 延迟: a.store.ping.value }; });
+  await ease(g, 1e9); await sleep(1500); const start = srv.log().length, c0 = cpu(srv.pid), n0 = traffic(), p0 = await main(); await g.ev(group => { const M = window.__m; M.group = group; M.min = 10; M.frame = []; M.msg = []; M.long = []; M.on = true; }, name === '十人同时变身'); const t0 = Date.now(); await sleep(ms); const dt = Date.now() - t0, p1 = await main(), pc = k => +((p1[k] - p0[k]) / dt * 1e5).toFixed(1), load = cpu(srv.pid) - c0, net = traffic().map((v, i) => ((v - n0[i]) / Math.max(1, bots.length) / dt).toFixed(1));
+  const r = await g.ev(() => { const M = window.__m, a = window.__app, s = [...M.frame].sort((x, y) => x - y), q = k => +(s[Math.floor(s.length * k)] ?? 0).toFixed(1), i = a.engine.renderer.info; M.on = false; return { 同变最少: M.group ? M.min : undefined, 帧数: s.length, 每帧平均: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), 九五: q(0.95), 收包平均: +(M.msg.reduce((x, y) => x + y, 0) / Math.max(1, M.msg.length)).toFixed(2), 实体: a.store.ents.size, 延迟: a.store.ping.value }; });
+  const ticks = [...srv.log().slice(start).matchAll(/ticks (\[[^\n]+\])/g)].flatMap(m => JSON.parse(m[1])).sort((a, b) => a - b);
+  ok(ticks.length > 0, '服务器没有计时');
+  Object.assign(r, { 模拟帧: ticks.length, 模拟平均: +(ticks.reduce((a, b) => a + b, 0) / ticks.length).toFixed(2), 模拟九五: +ticks[Math.floor(ticks.length * .95)].toFixed(2) });
+  if (name === '十人同时变身') {
+    ok(r.帧数 > 0 && r.同变最少 === 10, '采样期间有人退出变身');
+    ok(bots.every(x => x.vit.ultOn), '采样结束有客人退出变身');
+  }
   await g.shot(name); Object.assign(r, await g.ev(() => { const i = window.__app.engine.renderer.info.render; return { 绘制: i.calls, 三角形: i.triangles }; }), { 主线程占用: pc('TaskDuration') + '%', 脚本: pc('ScriptDuration') + '%', 样式布局: +(pc('RecalcStyleDuration') + pc('LayoutDuration')).toFixed(1) + '%', 服务器占核: (load / dt * 100).toFixed(0) + '%', 每人流量: bots.length ? `${net[0]} KB/s（解压后 ${net[1]}）` : '—' }); await ease(g, 1200);
   console.log(`  ${name}`, JSON.stringify(r)); const cpuMs = +((p1.ScriptDuration - p0.ScriptDuration) * 1000 / r.帧数).toFixed(2); ok(pc('ScriptDuration') < limit, `脚本占主线程 ${r.脚本}，超过 ${limit}%`); return `脚本占主线程 ${r.脚本}（每帧摊 ${cpuMs} 毫秒），绘制 ${r.绘制} 次，服务器 ${r.服务器占核}，每人 ${r.每人流量}`;
 }
@@ -37,6 +47,35 @@ await g.step('九人入房', async () => {
   const seen = await g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player').map(e => [e.v.name, Object.keys(e.v.gear ?? {}).length])); ok(seen.length === 10, `只看到 ${seen.length} 人`); ok(seen.filter(s => s[1] >= 4).length >= 9, '有人的幻化没显示：' + JSON.stringify(seen)); return `${bots.length} 人`;
 }, true);
 await g.step('十人站着', () => measure('十人站着', 8000, 40));
+await g.step('十人同时变身', async () => {
+  await ease(g, 1e9);
+  const p = await g.me();
+  bots.forEach((x, i) => {
+    const d = 4 + 2 * Math.floor(i / 3), u = (i % 3 - 1) * 2.1;
+    x.cheat(`tp ${p.x + Math.sin(p.yaw) * d + Math.cos(p.yaw) * u} ${p.z + Math.cos(p.yaw) * d - Math.sin(p.yaw) * u}`);
+  }); await sleep(500);
+  await g.ev(() => {
+    const a = window.__app;
+    for (const [slot, sp] of Object.entries({ weapon: 'leafox', armor: 'skyqilin', wing: 'galehawk', relic: 'voltel' }))
+      a.send({ c: 'loadout', slot, uid: a.store.beasts.value.find(b => b.sp === sp).uid });
+  });
+  await g.cheat('heal'); await g.until(() => !!window.__app.store.loadout.value.compiled.ult, null, 5000, '房主两主位');
+  await g.grab();
+  for (const x of bots) { x.cheat('heal'); x.send({ c: 'cast', key: 'ult', aim: x.aim(x) }); }
+  await g.key('KeyV');
+  const ten = () => g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player' && e.v.ultOn).length);
+  await g.until(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player' && e.v.ultOn).length === 10, null, 8000, '十人都在变身');
+  await g.cheat('spawn pebblehog 60 6');
+  const t = setInterval(() => {
+    for (const x of bots) {
+      const u = [...x.ents.values()].find(e => e.sp === 'pebblehog' && e.hp > 0) ?? x, aim = x.aim(u, u.id);
+      if (x.vit.ultOn?.seg >= 9) x.send({ c: 'cast', key: 'ult', aim });
+      x.send({ c: 'attack', aim });
+    }
+  }, 380);
+  try { const note = await measure('十人同时变身', 6000, 70); ok(await ten() === 10, '测量结束有人退出变身'); return note; }
+  finally { clearInterval(t); }
+});
 await g.step('十人混战', async () => {
   await g.cheat('spawn sandviper 40 5', 'spawn yetimp 40 5', 'spawn cindercub 40 5'); let k = 0; const home = bots.map(x => [x.x, x.z]), keys = ['weapon', 'wing', 'relic', 'armor', 'combo', 'ult'];
   const t = setInterval(() => { k++; bots.forEach((x, i) => { const foe = [...x.ents.values()].filter(e => e.k === 'beast' && e.data?.mode === 'wild' && Math.hypot(e.x - x.x, e.z - x.z) < 18)[0] ?? { x: x.x + 3, y: x.y, z: x.z }; const a = k * 0.1 + i; x.move(home[i][0] + Math.sin(a) * 2, home[i][1] + Math.cos(a) * 2, 'run'); if (k % 5 === i % 5) x.send({ c: 'attack', aim: x.aim(foe, foe.id) }); if (k % 14 === i) x.send({ c: 'cast', key: keys[(k / 14 | 0) % 6], aim: x.aim(foe, foe.id) }); if (k % 40 === 0) x.cheat('heal'); }); if (k % 60 === 0) bots[0].cheat('spawn sandviper 40 6'); }, 100);

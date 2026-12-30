@@ -13,6 +13,7 @@ import { beat, chatOpen, discoveries, route, touch } from '../local';
 import { GLYPH, isRune, roleOf, slotColor } from '../panels/spirit/calc';
 import { calm, staging } from './debut';
 import { finer, firsts, openIt, use } from './guide';
+import { canBurst, ULT_STYLES } from '../../../shared/data/ult-styles';
 import { getItem } from '../../../shared/data';
 import { quickOn } from './handy';
 import { learnt } from './swipe';
@@ -21,7 +22,6 @@ import { due, idle, seatName, told } from './unlock';
 
 export interface Tip { id: string; icon: string; /** 要命的事，用红签 */ warn?: boolean; when: (a: App) => boolean; text: (a: App) => string; /** 隔多少秒可以再说；缺省只说一次 */ again?: number }
 const vit = (a: App) => a.store.vit.value, tk = (a: App) => a.settings.touch.value;
-/** 跳与闪并在攻击键上（触屏的默认排法） */
 /** 怎么吃：随手键上有吃的就点它，没有就先弄一口 */
 const eatHow = (a: App, how: string) => { const bag = a.store.realm.value?.bag ?? a.store.bag.value, any = bag.some(b => b && getItem(b.id)?.food?.hunger); return !any ? '身上没吃的了，先采些灵莓，或猎兽烤肉' : quickOn(a) ? '点右下亮起来的食物键' : `${openIt(a, 'bag')}，${how}`; };
 export const slides = (a: App) => tk(a) && !!a.settings.swipe?.value;
@@ -34,6 +34,8 @@ export const TIPS: Tip[] = [
   { id: 'hungry', icon: 'food', when: a => (vit(a)?.hunger ?? 99) < 25, text: a => `肚子快空了：${eatHow(a, '选中食物吃下去')}。` },
   { id: 'hot', icon: 'temp', warn: true, when: a => (vit(a)?.temp ?? 20) > 33, text: () => '太热了，会一直掉血：喝冰饮、躲到水边，或换上水系、冰系灵兽。' },
   { id: 'cold', icon: 'temp', warn: true, when: a => (vit(a)?.temp ?? 20) < 9, text: () => '太冷了，会一直掉血：靠近火堆、喝碗热汤，或换上焰系灵兽。' },
+  { id: 'burst', icon: 'morph', when: a => { const g = vit(a)?.ultOn; return !!g && canBurst(g); }, text: a => `绝技就绪，${tk(a) ? '再点变身键' : '再按 V '}放「${ULT_STYLES[vit(a)?.ultOn?.style ?? 'nine'].name}」，放完还能继续攒。` },
+  { id: 'link', icon: 'sword', when: a => !!vit(a)?.follow && !vit(a)?.ultOn, text: a => slides(a) ? '放完幻技，点攻击键接招，上滑接跳、左滑接闪。' : '放完幻技，马上接攻击、跳跃或闪避，招式会变。' },
   { id: 'weak', icon: 'flag', when: weak, text: a => `它快没力气了，可以收服：${tk(a) ? '点攻击键旁带百分数的圆键' : '轻点 T '}，契符会自己飞过去。` },
   { id: 'combo', icon: 'party', when: a => !!a.store.loadout.value?.compiled.combo, text: a => `学会了合体技「${a.store.loadout.value?.compiled.combo?.name ?? ''}」：${tk(a) ? '点画着闪电的圆键' : '按 Z '}放出来。` },
   { id: 'ult', icon: 'flag', when: a => (vit(a)?.ult ?? 0) >= 100 && !!a.store.loadout.value?.compiled.ult, text: firsts.ult },
@@ -61,27 +63,34 @@ interface News { l: LoadoutSlot[]; back: boolean; free: number }
 function Nova({ app, n, done }: { app: App; n: News; done: () => void }) {
   const { l, back, free } = n, one = l.length === 1, go = () => { done(); app.ui.open('array', { slot: l[0], fresh: l, pick: free > 0 }); };
   const names = l.length > 3 ? `${l.slice(0, 3).map(seatName).join('、')}等 ${l.length} 个位置` : l.map(seatName).join('、');
-  const why = one ? roleOf(l[0]) : back ? '放上灵兽就能多出幻技、灵纹与帮手，空着可惜。' : [...new Set(l.map(roleOf))].slice(0, 2).map(t => t.replace(/[：，].*$/, '')).join('；') + '。';
+  const lesson = (s: LoadoutSlot) => s === 'armor' ? roleOf(s) : s === 'core' ? `放入坐骑，${touch.value ? '点骑乘键' : '按 H '}上下马，出招会自动下来。` : s === 'wing' ? roleOf(s) : s === 'relic' ? roleOf(s) : '';
+  const why = !back && l.some(lesson) ? l.map(lesson).filter(Boolean).join('') : one ? roleOf(l[0]) : back ? '放上灵兽就能多出幻技、灵纹与帮手，空着可惜。' : [...new Set(l.map(roleOf))].slice(0, 2).map(t => t.replace(/[：，].*$/, '')).join('；') + '。';
   return <div class="nova note-card on" role="alert" style={{ '--c': slotColor(l[0]) }}><i class="clip"><Burst color="var(--sun2)" count={16} /></i><i class="gl">{l.slice(0, 3).map(k => <b key={k} style={{ '--c': slotColor(k), color: isRune(k) ? 'white' : undefined }}>{GLYPH[k]}</b>)}</i>
     <div><em>{back ? '灵阵里有空位' : '灵阵开了新位置'}</em><h3>{names}</h3></div><button class="page-x x on" aria-label="知道了" onClick={done}><Ico id="close" size={15} /></button>
     <p><Keyed text={why} /><span>{free ? `手头有 ${free} 只灵兽闲着。` : '再收服一只就能放上来。'}</span></p><button class="btn pri go on" onClick={go}>去上阵</button></div>;
 }
 export function Tips({ app }: { app: App }) {
+  const waiting = useRef(new Map<Tip, string>()), v = app.store.vit.value;
   const [cur, set] = useState<{ t: Tip; text: string } | null>(null), [nova, setNova] = useState<News | null>(null), at = useRef(-1e9), fought = useRef(-1e9), born = useRef(0), b = beat.value, d = discoveries.value[0], now = performance.now();
   // 界面、大横幅、化形特写当前都让位；不在世界里也不说
   const busy = !app.store.info || !!route.value || staging.value || chatOpen.value || !!d && (touch.value || d.kind !== 'species') || app.store.vit.value?.downed !== undefined, news = due.value;
   const rode = app.ctl.hud.ride.value.on; useEffect(() => { if (rode) know('ride'); }, [rode]);   // 自己已经骑上去了，就不必再教
   useEffect(() => {
-    if (!app.store.info) { born.current = now; if (nova) setNova(null); return; } if (b % 2 === 0 && (news.l.length || nova) && fighting(app)) fought.current = now;
+    if (!app.store.info) { waiting.current.clear(); born.current = now; if (nova) setNova(null); return; } if (b % 2 === 0 && (news.l.length || nova) && fighting(app)) fought.current = now;
+    // 接招窗比两条提示的间隔短，先记下这次的打法，等当前提示结束再讲。
+    for (const t of TIPS) if ((t.id === 'link' || t.id === 'ult' || t.id === 'burst') && !said.has(t.id) && !waiting.current.has(t) && t.when(app))
+      waiting.current.set(t, t.text(app));
     if (nova) { const on = now - at.current, hit = now - fought.current < 300; if (busy || hit && on > 900 || on > NOVA) { if (!(hit && on < HELD)) told(nova.l); at.current = now; setNova(null); } return; }
     if (cur) { const on = now - at.current; if (busy || on > SHOW || on > MIN && !cur.t.when(app)) { at.current = now; set(null); } return; }
     if (busy || b % 4 || now - at.current < GAP) return;
     if (news.l.length && !app.store.realm.value && !app.ctl.hud.build.value && now - born.current > 3000) {
       if (now - fought.current > QUIET) { at.current = now; setNova({ l: news.l, back: news.back, free: idle(app) }); app.audio.ui('discover'); return; }
     }
-    const t = pickTip(app, now); if (!t) return;
-    at.current = now; last.set(t.id, now); if (!t.again) know(t.id); set({ t, text: t.text(app) }); app.audio.ui('open');
-  }, [b, cur, busy, nova]);
+    const next = pickTip(app, now), t = next?.warn ? next : waiting.current.keys().next().value ?? next;
+    if (!t) return;
+    const text = waiting.current.get(t) ?? t.text(app); waiting.current.delete(t);
+    at.current = now; last.set(t.id, now); if (!t.again) know(t.id); set({ t, text }); app.audio.ui('open');
+  }, [b, cur, busy, nova, v]);
   if (nova && !busy) return <Nova app={app} n={nova} done={() => { told(nova.l); at.current = performance.now(); setNova(null); }} />;
   return cur && !busy ? <button class={cx('tip on', cur.t.warn && 'warn')} onClick={() => { at.current = performance.now(); set(null); }} aria-label="知道了"><i><Ico id={cur.t.icon} size={18} /></i><span><Keyed text={cur.text} /></span></button> : null;
 }

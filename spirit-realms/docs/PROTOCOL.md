@@ -14,7 +14,7 @@
 1. 发 `join`。成功：`welcome` → `world` → 全部 `self` 分区 → `ents.add`。失败：`kick{why}`（房间不存在 / 密码错误 / 房间已满）。`welcome.you` 与 `world.you` 都是自己的实体 id。
 2. 收到 `world` 就清空全部实体并按 `def + seed` 重建地形。`worldId` 主世界为 `<def>`，秘境为 `realm:<id>:<阶>:<序号>`，且带 `realm:{tier,seed}`。**可能连续收到两条 `world`**（重连时先入主世界再回秘境，或房间关闭后回到入境处），以最后一条为准。
 3. 自己的位置**从不出现在 `snap.u`**。客户端要自行把 id=`you` 的实体视图维护在预测位置，否则本地的 `canPlace` / `envFromViews` 会拿旧位置判断，与服务器不一致（「有人挡在这里」）。
-4. `ents.add` 为完整视图；`ents.upd` 也是**完整视图**，直接替换；`snap.u` 只改 位置/朝向/动作/生命比。`hpp` 与生命比只有真正归零才会是 0，可据此判定已毁或采尽。
+4. `ents.add` 为完整视图；`ents.upd` 也是**完整视图**，直接替换；`snap.u` 更新位置、朝向、动作、生命比，第八项可选，表示旁人变身时的当前格数（含清零）。`hpp` 与生命比只有真正归零才会是 0，可据此判定已毁或采尽。
 5. 掉落物、资源点等一律等服务器的 `del`，客户端不要自行删除。
 
 ## 1. 命令（客户端 → 模拟）
@@ -24,7 +24,7 @@
 | join | name pid look room? password? | 联机 room 必填（5 位房间码）。同一 pid 再次登录会顶掉旧连接 |
 | setLook | look | 仅更改自己的外观。每秒至多一次，按 cleanLook 校验后保存，通过 self.profile、ents 和 party 同步 |
 | ping | t | 立即回 `pong{t}` |
-| move | x y z rot a seq | 预测位置上报；越界或过快回 `move{why:'correct'}` |
+| move | x y z rot a seq jump? | 预测位置上报；越界或过快回 `move{why:'correct'}` |
 | attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult（变身：四主位至少两只灵兽且真气满；动作没做完时再发一次只当更新瞄准） |
 | ride | on | 骑上或下来，骑的是当前阵谱 core 位那只。骑不成时回 toast 说原因（`rideWhy`，与客户端同一个函数）。骑着时发 attack cast dodge tool interact build demolish way travel reviveAlly realm，或 useItem 契符、种子、肥料，服务器先让人下来再办那件事，不必另发 ride（名单是 `shared/ride.ts` 的 `dismounts`）。出招或闪避做不成时（真气、灵力、体力不够，冷却中，被沉默）只回提示，人不下来；客户端先用同一个 `shortOf` 查一遍，明知不成就不发 |
 | dodge | rot | 位移由 `impulse dash` 下发 |
@@ -126,7 +126,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 
 **其他实体**
 - plot：`def`=作物 id（无=空地），data `{g 长势0..1, w 水分0..1, q 品质, bed?}`。按外观分档同步（长势 1/25、水分 1/5、品质 0.5 为一档），档内的细微变化不下发。
-- player：`ult`=变身中（值为放开场一击的灵兽，领头的换了会跟着变），`ride`=骑着的灵兽 species，`rideShiny`=异色。`ride` 在上马那 0.5 秒开头就有。骑着时人的 `y` **已含** `rideOf(ride).hover`（飞与浮离地约半米），画的时候别再加。
+- player：`stance` 的低两位分别表示遁态和甲态。`ultOn` 含打法、格数及剑位，旁人雷印层数不并入自己的状态栏。`ult`=变身中（值为放开场一击的灵兽，领头的换了会跟着变），`ride`=骑着的灵兽 species，`rideShiny`=异色。`ride` 在上马那 0.5 秒开头就有。骑着时人的 `y` **已含** `rideOf(ride).hover`（飞与浮离地约半米），画的时候别再加。
 - drop：`item n q`。node：`def hpp scale`。npc：`def`。
 - chest：`def`=容器 id，`el`=封印元素（同元素幻技可击破），data `{open, sr 已搜格数}`。
 - beast：`sp scale owner? boss? phase? shiny? mut?`，data `{mode, tame?, uid?, rare?, pity?, bond?}`（后三项供界面算准成功率：rare 精英，pity 臣服后已失败次数，bond 身上的结契加成；公式见 formulas.ts 的 bondOdds）；mode：wild boss follow ranch summon；`uid` 对应主人 `beasts` 分区。
@@ -138,7 +138,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 - extract：`def`=open/timed/tribute，`r`=4，data `{name, state: open|locked|timed, note, prog 0..1}`，每秒刷新。
 
 ## 5. 其他消息
-- `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。`downed` 是倒地剩余秒数，同时带 `fell` 的是坠入云海：没人能救，`downed` 走完或发 `respawn` 就在床或星门醒来。`way {name,left,total}` 是传送石的引导进度。`ult` 真气 0~100，`ultLeft` 变身剩余秒数；`thrown` 从坐骑上摔下来后还要几秒才能再骑，没有即无限制。
+- `snap.v`（Vitals）：`forms` 为遁甲状态与时长，`follow` 为可接的招，`ultOn` 含本人的攒格和回剑预判。`practice` 只表示试玩便利功能。`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。`downed` 是倒地剩余秒数，同时带 `fell` 的是坠入云海：没人能救，`downed` 走完或发 `respawn` 就在床或星门醒来。`way {name,left,total}` 是传送石的引导进度。`ult` 真气 0~100，`ultLeft` 变身剩余秒数；`thrown` 从坐骑上摔下来后还要几秒才能再骑，没有即无限制。
 - `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
 - `self.sheet`：角色界面用的此刻面板。`stats` 同 `loadout.stats`，但状态、料理、光环一变就更新（`loadout` 只在换阵时发）；`temp` 逐条列出临时加成 `TempGain{ k:'food'|'potion'|'buff'|'aura'|'status', n, s, lock? }`，状态的 `n` 是 StatusId，`lock` 表示被定住。只续时长不重发，剩余时间看 `snap.v.buffs`。
 - `self.ways {world, lit}`：所在世界亮着的传送石（poi id），全房间共享；进世界时与每次有新的点亮时下发。秘境里 `lit` 为空。

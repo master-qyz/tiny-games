@@ -1,3 +1,4 @@
+import { LINK_POWER } from './rules';
 import { ULT_RULE } from '../../shared/data/ult-styles';
 /** 幻技接招。是否可接、用掉哪一招、命中与落点均由所在世界裁定。 */
 import type { ActiveSlot, CastAnim, Element, WeaponType } from '../../shared/types';
@@ -6,7 +7,7 @@ import { angDiff, clamp } from '../../shared/math';
 import { DT } from '../../shared/constants';
 import type { CastCtx, PlayerEnt, Unit } from '../ents';
 import type { World } from '../world';
-import { here, hyp, later, uc } from './state';
+import { GRAV, here, hyp, later, uc } from './state';
 import { around, clip, isFoe, los, mid, segUnit, type Pt } from './geom';
 import { hit, makeCtx } from './damage';
 import { dash } from './motion';
@@ -22,20 +23,19 @@ const HAND: Record<WeaponType, FollowHand> = {
   hammer: 'hammer', greatsword: 'hammer',
   bow: 'bow', gun: 'bow', staff: 'bow', cannon: 'bow', lute: 'bow', ring: 'bow', fan: 'bow',
 };
-export const enabled = (w: World) => w.game.opts.solo && !!w.follow;
 export function ready(w: World, p: PlayerEnt, slot: ActiveSlot, el: Element) {
   const s = uc(p);
-  if (enabled(w) && p.hp > 0) s.follow = { slot, el, until: s.dash ? undefined : w.time + 2 };
+  if (p.hp > 0) s.follow = { slot, el, until: s.dash ? undefined : w.time + 2 };
 }
 export function tickFollow(w: World, p: PlayerEnt) {
   const s = uc(p), f = s.follow;
-  if (!enabled(w) || interrupted(p)) return clearForms(w, p);
+  if (interrupted(p)) return clearForms(w, p);
   if (f && !s.dash && f.until === undefined) f.until = w.time + 2;
   if (f?.until !== undefined && f.until <= w.time + 1e-6) s.follow = undefined;
   if (s.landing && s.landing.until < w.time) s.landing = undefined;
   if (s.art && p.ultOn && p.ultOn.rise === undefined) {
     for (const slot of ['wing', 'armor'] as const) {
-      const sk = p.compiled.skills[slot], rule = sk?.species && w.follow?.forms?.[sk.species];
+      const sk = p.compiled.skills[slot], rule = sk?.species && w.follow.forms?.[sk.species];
       if (sk && rule) s[slot] ??= { slot, el: sk.element, total: p.ultOn.base, until: Infinity, order: 0, form: slot === 'wing' ? rule.form : undefined };
     }
     if (s.wing && !p.airborne && p.moveAnim !== 'jump') s.wing.jumped = s.wing.airStep = false;
@@ -44,12 +44,12 @@ export function tickFollow(w: World, p: PlayerEnt) {
   if (s.wing) {
     // 超频、变身中冷却流逝更快，不能续到下一次施法。
     s.wing.until = Math.min(s.wing.until, w.time + (p.cds.wing ?? 0) - DT);
-    if (s.wing.until <= w.time + 1e-6) s.wing = undefined;
+    if (s.wing.until <= w.time + 1e-6) { s.wing = undefined; w.touch(p); }
     else if (!p.airborne && p.moveAnim !== 'jump') s.wing.jumped = s.wing.airStep = false;
   }
   const a = s.armor;
   if (a && a.until <= w.time + 1e-6) {
-    s.armor = undefined;
+    s.armor = undefined; w.touch(p);
     if (a.bond) a.bond.close(w, p, true);
     else if (!s.follow && (!s.wing || a.order > s.wing.order)) {
       s.follow = { slot: 'armor', el: a.el, blocked: a.blocked, until: w.time + 2 };
@@ -59,7 +59,7 @@ export function tickFollow(w: World, p: PlayerEnt) {
 // 新放的短招先接一次。两件共存时后放的先化招，位移仍交给遁。
 function active(w: World, p: PlayerEnt, action: FollowAction) {
   const { follow, armor, wing } = uc(p);
-  if (!enabled(w) || interrupted(p)) return;
+  if (interrupted(p)) return;
   if (follow && !follow.used && (follow.until ?? Infinity) > w.time + 1e-6) return follow;
   if (uc(p).art && action === 'attack') return;
   if (action === 'attack' && armor?.bond && armor.until > w.time && (!wing || armor.order > wing.order)) return armor;
@@ -67,7 +67,7 @@ function active(w: World, p: PlayerEnt, action: FollowAction) {
 }
 export function followHint(w: World, p: PlayerEnt): Vitals['follow'] {
   const f = active(w, p, 'attack') ?? uc(p).follow;
-  if (f?.until && f.until > w.time && enabled(w)) return { slot: f.slot, left: f.until - w.time, ...('total' in f ? { long: true } : { used: f.used }) };
+  if (f?.until && f.until > w.time) return { slot: f.slot, left: f.until - w.time, ...('total' in f ? { long: true } : { used: f.used }) };
 }
 function take(w: World, p: PlayerEnt, action: FollowAction): Follow | undefined {
   const f = active(w, p, action);
@@ -76,7 +76,7 @@ function take(w: World, p: PlayerEnt, action: FollowAction): Follow | undefined 
   const s = uc(p), { slot, el, form, blocked } = f;
   if (slot === 'armor') {
     const scale = f.bond!.power(p, (f.until - w.time) / f.total);
-    s.armor = undefined; f.bond!.close(w, p);
+    s.armor = undefined; w.touch(p); f.bond!.close(w, p);
     return { slot, el, blocked, used: action, scale };
   }
   if (s.art && action !== 'attack') {
@@ -85,14 +85,14 @@ function take(w: World, p: PlayerEnt, action: FollowAction): Follow | undefined 
     return { slot, el, form, used: action };
   }
   if (action !== 'attack') f.until -= 1;
-  if (action === 'attack' || f.until <= w.time) s.wing = undefined;
+  if (action === 'attack' || f.until <= w.time) { s.wing = undefined; w.touch(p); }
   return { slot, el, form, used: action };
 }
 const pos = ({ x, y, z }: Pt) => ({ x, y, z });
 function move(w: World, p: PlayerEnt, f: Follow, rot: number, basic?: CastCtx) {
   const { slot, el } = f, action = f.used!, hand = basic ? HAND[p.compiled.basic.type] : 'sword';
   const ctx = makeCtx(p, el, { key: 'basic', rot, follow: true, species: p.compiled.skills[slot]?.species, extend: basic?.extend ?? { used: false }, skillId: 'follow.' + slot });
-  const power = w.follow![slot][action] * (f.scale ?? 1), seen = new Set<number>(), origin = pos(p);
+  const power = w.follow[slot][action] * (f.scale ?? 1) * (uc(p).art ? 1 : LINK_POWER), seen = new Set<number>(), origin = pos(p);
   const valid = () => here(w, p) && p.hp > 0 && p.downed === undefined;
   const fx = (stage: 'start' | 'strike' | 'impact', pt: Pt, reach = 0, dur = 0, dy = 0) =>
     w.fx({ f: 'follow', form: f.form, src: p.id, slot, action, hand, el, stage, ...pos(pt), rot, reach, dur, dy });
@@ -149,6 +149,11 @@ function move(w: World, p: PlayerEnt, f: Follow, rot: number, basic?: CastCtx) {
 /** 在原普攻执行前认领，结算留到原招之后，蓄力箭也按出手一刻判时。 */
 export function followAttack(w: World, p: PlayerEnt, basic: CastCtx, delay: number) {
   const f = take(w, p, 'attack'); if (!f) return;
+  const s = uc(p);
+  if (!s.art) {
+    basic.mul *= LINK_POWER;
+    s.flow = w.time + 5;
+  }
   basic.originalHits = new Set(); basic.extend = { used: false };
   const { slot } = f, { fly, sweep, hand, origin, valid } = move(w, p, f, basic.rot, basic);
   const bow = hand === 'bow', heavy = hand === 'hammer';
@@ -175,6 +180,11 @@ export function followAttack(w: World, p: PlayerEnt, basic: CastCtx, delay: numb
   return { anim, run: () => delay > 0 ? later(w, delay, strike, p) : strike() };
 }
 
+function boost(w: World, p: PlayerEnt, y: number, glide: number) {
+  // 回包抵达前客户端还在沿本来的抛物线上升，保留普通跳或踏空的上升余量。
+  uc(p).boost = { top: p.y + 2 + y * y / (2 * GRAV), until: w.time + 1 + y / GRAV + glide };
+  w.game.send(p, { m: 'impulse', kind: 'boost', x: 0, y, z: 0, time: 0, glide });
+}
 export function followJump(w: World, p: PlayerEnt, aim: Aim) {
   if (disabled(p) || locked(p) || ![aim.x, aim.z, aim.rot].every(Number.isFinite)) return;
   const state = uc(p).wing;
@@ -185,19 +195,17 @@ export function followJump(w: World, p: PlayerEnt, aim: Aim) {
   if (f.form) {
     const wing = f.form === 'wings', wheel = f.form === 'wheel', board = f.form === 'board';
     const y = wing ? 11 : wheel ? 10 : board ? 13 : 15;
-    p.impulseUntil = Math.max(p.impulseUntil, w.time + 2);
     if (wheel || board) {
       dash(w, p, rot, wheel ? 4.5 : 2.7, .27);
       uc(p).dash!.evadable = true;
     }
-    w.game.send(p, { m: 'impulse', kind: 'boost', x: 0, y, z: 0, time: 0, glide: wing ? 1.65 : 0 });
+    boost(w, p, y, wing ? 1.65 : 0);
     if (wheel) uc(p).landing = { until: w.time + 5, run: () => sweep(pos(p), 3.5) };
     return;
   }
   if (f.slot === 'wing' || f.slot === 'relic') {
     const high = f.slot === 'wing';
-    p.impulseUntil = Math.max(p.impulseUntil, w.time + 3);
-    w.game.send(p, { m: 'impulse', kind: 'boost', x: 0, y: high ? 14 : 11, z: 0, time: 0, glide: high ? 1.9 : 0 });
+    boost(w, p, high ? 14 : 11, high ? 1.9 : 0);
     if (!high) later(w, 0.4, () => {
       if (!valid()) return;
       const d = clamp(hyp(aim.x - p.x, aim.z - p.z), 0, 9);

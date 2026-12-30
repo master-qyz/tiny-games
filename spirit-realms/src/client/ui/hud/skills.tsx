@@ -86,7 +86,7 @@ function Renewal({ added }: { added: number }) {
 /** 变身键：一圈真气环，满了整枚亮起来跳一下；变身中整枚翻成亮色，环往回走、写着还剩几秒。底色是领头那只的元素色 */
 export function SwitchStyle({ app }: { app: App }) {
   const s = app.store, c = s.loadout.value?.compiled;
-  if (!s.vit.value?.trialUlt || !c) return null;
+  if (!s.vit.value?.practice || !c) return null;
   const sp = c.skills.armor?.species ?? c.ult?.lead, style = ULT_STYLES[styleOf(sp)];
   return <button class="on change-style" onClick={() => app.session?.switchStyle?.()}>换打法 · {getSpecies(sp ?? '')?.name ?? '未上阵'} <span>{'★'.repeat(style.star)}</span>{app.ctl.hud.locked.value && <small>　Alt 显示鼠标</small>}</button>;
 }
@@ -102,7 +102,7 @@ function Morph({ app, tk }: { app: App; tk?: boolean }) {
   if (g && on) {
     const { style, seg } = g, ready = canBurst(g), { name, line } = ULT_STYLES[style];
     const cut = style === 'recall' ? `切${g.cuts?.length ?? 0}只` : '';
-    const color = { nine: 'var(--mint)', mark: 'var(--r4)', recall: 'var(--sun)' }[style];
+    const { color, icon } = ULT_STYLES[style];
     return <div role="button" aria-label={`${name} ${seg}/9 ${cut} ${ready ? '可释放' : '蓄力中'} 变身剩余${Math.ceil(on)}秒`}
       class={cx('core on art', ready && 'charged', on <= MORPH.extend.warn && 'ending')} style={{ '--c': color }}
       {...hold(app, 'ult')} {...(!tk && tipProps(() => <div><h4>{name} · {seg}/9</h4>{line}</div>))}>
@@ -110,12 +110,12 @@ function Morph({ app, tk }: { app: App; tk?: boolean }) {
         <circle cx="50" cy="50" r="48" stroke="white" stroke-width="3" stroke-dasharray={302 * Math.min(1, on / total) + ' 310'} transform="rotate(-90 50 50)" />
         {Array.from({ length: 9 }, (_, i) => <path key={i} transform={`rotate(${i * 40} 50 50)`} d="M52 9 A41 41 0 0 1 74.6 17.2" stroke={i < seg ? color : 'var(--paper2)'} stroke-width="7" />)}
       </svg>
-      <i><Ico id={style === 'mark' ? 'bolt' : style === 'nine' ? 'sword' : 'morph'} size={tk ? 17 : 30} /><strong class="num">{Math.ceil(on)}秒</strong></i>
+      <i><Ico id={icon} size={tk ? 17 : 30} /><strong class="num">{Math.ceil(on)}秒</strong></i>
       <span class="art-name">{name}{cut && <em> · {cut}</em>}</span>
       <Renewal added={v.ultAdded ?? 0} />{!tk && <Keycap k="V" />}
     </div>;
   }
-  return <div role="button" aria-label={on ? `变身中，还有 ${Math.ceil(on)} 秒` : full ? '变身，真气已满' : `变身，真气 ${Math.floor(k * 100)}`} class={cx('core on', full && 'full', !!on && 'live', !!on && on <= MORPH.extend.warn && 'ending')} style={{ '--c': ELEMENT_INFO[lead?.element ?? 'wood'].color }} {...(tk || v?.trialUlt ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>变身</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　基础 {total} 秒，命中可续至 {MORPH.extend.max} 秒</div>灵甲全部上身：幻技冷却快 {MORPH.flow} 倍，灵力省三成。<div style={{ marginTop: 3 }}>{lead?.name}开场「{ult.name}」：{ult.desc}</div></div>) })}>
+  return <div role="button" aria-label={on ? `变身中，还有 ${Math.ceil(on)} 秒` : full ? '变身，真气已满' : `变身，真气 ${Math.floor(k * 100)}`} class={cx('core on', full && 'full', !!on && 'live', !!on && on <= MORPH.extend.warn && 'ending')} style={{ '--c': ELEMENT_INFO[lead?.element ?? 'wood'].color }} {...(tk || v?.practice ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>变身</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　基础 {total} 秒，命中可续至 {MORPH.extend.max} 秒</div>灵甲全部上身：幻技冷却快 {MORPH.flow} 倍，灵力省三成。<div style={{ marginTop: 3 }}>{lead?.name}开场「{ult.name}」：{ult.desc}</div></div>) })}>
     {full && <Burst color="var(--sun)" />}
     <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--sun)" stroke-width="9" stroke-dasharray={276.46 * (on ? Math.min(1, on / total) : k) + ' 300'} transform="rotate(-90 50 50)" /></svg>
     {!!on && <Renewal added={v?.ultAdded ?? 0} />}
