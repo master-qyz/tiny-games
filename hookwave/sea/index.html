@@ -2,28 +2,32 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>一片海 · 开船钓鱼样片</title>
-<meta name="claude:search" content="样片：一片海，自己开船。拖着活饵引大鱼，每种鱼打法不同；也可以救小船、冲浪飞过礁石。">
+<title>钓鱼佬钓穿星辰</title>
+<meta name="claude:search" content="钓鱼佬钓穿星辰：开条小船出海，左手开船、右手收线，跟比船还猛的大鱼较劲；每种鱼脾气都不一样。">
+<meta property="og:title" content="钓鱼佬钓穿星辰">
+<meta name="apple-mobile-web-app-title" content="钓穿星辰">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#071427">
+<meta name="theme-color" content="#1b6fc0">
 <style>
-html,body{touch-action:none;margin:0;height:100%;overflow:hidden;background:#071427;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{touch-action:none;margin:0;height:100%;overflow:hidden;background:#1b6fc0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #game{position:fixed;inset:0;overflow:hidden;touch-action:none}
 #gl,#ink{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ink{pointer-events:none}
-#boot{position:absolute;inset:0;z-index:9;display:grid;place-content:center;gap:18px;background:#071427;color:#fff;font:800 22px/1.4 system-ui,sans-serif;text-align:center;transition:opacity .5s}
-#boot.gone{opacity:0;pointer-events:none}
-#boot div{width:min(56vw,420px);height:8px;background:#16335a;transform:skewX(-20deg);overflow:hidden}
-#boot i{display:block;height:100%;background:#ffd23f;transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
-#boot svg{width:min(56vw,420px);height:auto;display:block;overflow:visible}
-#boot .sea{animation:bootSea 1.2s linear infinite}#boot .rock{transform-box:fill-box;transform-origin:50% 90%;animation:bootRock 1.2s ease-in-out infinite}
-@keyframes bootSea{to{transform:translateX(-60px)}}@keyframes bootRock{0%,100%{transform:translateY(3px) rotate(-7deg)}50%{transform:translateY(-5px) rotate(7deg)}}
-#boot.bad div,#boot.bad svg{display:none}
+/* 载入：天亮着，小船在浪上晃 */
+#boot{position:absolute;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:14px;overflow:hidden;background:linear-gradient(#7fd6f0,#c5f1f4);color:#fff;font:900 21px/1.4 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;text-align:center;text-shadow:0 2px 6px rgba(7,56,111,.55);transition:opacity .5s}
+#boot.gone{opacity:0;pointer-events:none}#boot>*{position:relative}
+#boot em{font-style:normal;text-shadow:0 2px 0 #1b86cc,0 4px 12px rgba(7,56,111,.45);font-size:min(9.4vmin,64px);line-height:1.05;letter-spacing:.02em}#boot em small{display:block;font-size:.42em;letter-spacing:.3em;text-indent:.3em;color:#ffcf26}
+#boot p{margin:6px 0 calc(min(46vmin,360px)*-.02);width:min(46vmin,360px)}#boot p:after{content:"";position:absolute;left:50%;top:80%;width:200vw;height:120vh;margin-left:-100vw;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='30'%3E%3Cpath d='M0 14Q30-8 60 14T120 14V30H0Z' fill='%23fff'/%3E%3Cpath d='M0 20Q30-2 60 20T120 20V30H0Z' fill='%2329b3cf'/%3E%3C/svg%3E") 0 0/120px 30px repeat-x,linear-gradient(#29b3cf,#1b7fc6 34%,#1558a8) 0 29px no-repeat;animation:sea 3s linear infinite}#boot img{width:100%;height:auto;display:block;transform-origin:50% 88%;animation:rock 2.4s ease-in-out infinite}
+#boot span{margin-top:18px}#boot div{width:min(56vw,380px);height:16px;padding:4px;box-sizing:border-box;border-radius:9px;background:#fff;box-shadow:0 5px 0 #0fa9b4,0 10px 16px rgba(6,38,104,.35);overflow:hidden}
+#boot i{display:block;height:100%;border-radius:5px;background:#ffd126;transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
+@keyframes sea{to{transform:translateX(120px)}}@keyframes rock{0%,100%{transform:translateY(4px) rotate(-3.5deg)}50%{transform:translateY(-6px) rotate(3.5deg)}}
+#boot.bad div,#boot.bad p{display:none}#boot.bad span{margin:0;padding:0 24px}#boot.bad{background:#1b7fc6}
+@media (max-height:480px){#boot{gap:8px;font-size:17px}#boot p{width:42vmin}}
 </style>
 </head>
 <body>
 <div id="game"><canvas id="gl"></canvas><canvas id="ink"></canvas></div>
-<div id="boot"><svg viewBox="0 0 240 76" aria-hidden="true"><defs><clipPath id="bootCut"><path d="M0 0H240V76H0Z"/></clipPath></defs><g clip-path="url(#bootCut)"><g class="rock"><path d="M131 34 168 6" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/><path d="M168 6Q176 30 196 52" fill="none" stroke="#fff" stroke-width="2"/><circle cx="121" cy="14" r="8" fill="#fff"/><path d="M112 42 118 24H128L134 42Z" fill="#ff3d8b"/><path d="M74 40H160L146 60H88Z" fill="#fff"/><path d="M79 47H155L151 53H83Z" fill="#35f0ff"/></g><path class="sea" d="M0 56Q15 46 30 56T60 56 90 56 120 56 150 56 180 56 210 56 240 56 270 56 300 56V76H0Z" fill="#16335a"/></g></svg><span>正在放水……</span><div><i></i></div></div>
+<div id="boot"><em><small>钓鱼佬</small>钓穿星辰</em><p><img src="./art/boot.webp" alt=""></p><span>正在放水……</span><div><i></i></div></div>
 <script>addEventListener("error",function(e){var b=document.getElementById("boot");if(b&&!window.__ready&&e.message&&/syntax|unexpected/i.test(e.message)){b.className="bad";b.querySelector("span").textContent="这台设备的系统太旧了，升级到 iPadOS 16 以上再试"}})</script>
 <script type="module" src="./main.ts"></script>
 </body>

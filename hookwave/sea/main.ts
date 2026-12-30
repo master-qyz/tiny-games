@@ -1,4 +1,4 @@
-// 「一片海」样片：规则在 sim，这里只把它接到海、船、镜头、界面与声音上。
+// 样片：规则在 sim，这里只把它接到海、船、镜头、界面与声音上。
 import * as THREE from 'three';
 import { clamp, lerp } from '../src/core/math';
 import { SHIPS } from '../src/data/ids';
@@ -92,7 +92,7 @@ class Play {
   /** 推进一帧，脚本也用它。inp 省略时读键鼠或机器人 */
   step(rdt: number, inp?: SeaInput) {
     this.rdt = rdt; const real = this.input.poll(), o = inp ?? (!this.live ? null : this.bot ? this.bot.play(this.sea.s) : real); this.inp.x = o?.x ?? 0; this.inp.y = o?.y ?? 0; this.inp.reel = !!o?.reel;
-    const dt = this.sea.tick(rdt, this.inp), s = this.sea.s; for (const e of this.sea.ev) { this.view.event(e, s); this.set.event(e, s); this.hud.event(e, s); this.sound.event(e, s); const k = ({ ram: 0.85, flip: 0.45, catch: 0.35, land: 0.3, bump: 0.4, snap: 0.3, freed: 0.4 } as Record<string, number>)[e.k]; if (k) this.cam.kick(k * ('v' in e ? 0.4 + 0.6 * e.v : 1)); }
+    const hold = this.hud.paused /* 设置开着：海面停住，不推规则 */, dt = hold ? 1e-3 : this.sea.tick(rdt, this.inp), s = this.sea.s; if (!hold) for (const e of this.sea.ev) { this.view.event(e, s); this.set.event(e, s); this.hud.event(e, s); this.sound.event(e, s); const k = ({ ram: 0.85, flip: 0.45, catch: 0.35, land: 0.3, bump: 0.4, snap: 0.3, freed: 0.4 } as Record<string, number>)[e.k]; if (k) this.cam.kick(k * ('v' in e ? 0.4 + 0.6 * e.v : 1)); }
     this.st.engine.render(dt); this.encore(); this.hud.frame(s, rdt, this.inp, this.st.engine.camera, this.st.seaAt); this.sound.frame(s, rdt); if ((this.saveT += rdt) > 5) { this.saveT = 0; this.keep(); }
   }
   private frame(f: FrameInfo) {

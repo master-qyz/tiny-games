@@ -66,7 +66,9 @@ export class Pace {
     return { look: this.look, tier: this.tier, cut: this.cut, inner: Math.round(inn), outer: cv.width, res: Math.round((inn / css) * 100), fps: s ? Math.round((n * 10000) / s) / 10 : 0, worst: Math.round(w), cpu: n ? Math.round((c / n) * 10) / 10 : 0, goal: Math.round(1000 / (this.gears[this.gear]! * this.base)), gpu: gpuName().replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 48) };
   }
 }
-/** 设置里那行小字：玩家截图发来，就知道真机跑成什么样 */
+/** 设置里那行小字：清晰度和帧数 */
+export const brief = (s: Stat) => `清晰度 ${s.res}%${s.fps ? `，${s.fps.toFixed(0)} 帧` : ''}`;
+/** 点一下版本号才露出来的整行：玩家截图发来，就知道真机跑成什么样 */
 export const line = (s: Stat) => `${LOOK_NAME[s.look]}${s.look === 'auto' ? `（${LOOK_NAME[s.tier]}）` : ''} ${s.res}% ${s.inner}→${s.outer}，${s.fps.toFixed(0)}/${s.goal} 帧，最长 ${s.worst} 毫秒，处理器 ${s.cpu.toFixed(0)}${s.cut ? `，收 ${s.cut}` : ''}，${s.gpu}`;
 const BLOOM: Partial<Record<string, boolean>> = Object.fromEntries(Object.entries(QUALITY).map(([k, q]) => [k, q.bloom]));
 /** 自动档从哪一档起步：平板一律均衡 */

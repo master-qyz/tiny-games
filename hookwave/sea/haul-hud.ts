@@ -1,37 +1,34 @@
 // 搏鱼手感试玩的界面：摇杆、收线键、还剩多少米线、再来一条、设置。没有任何「该收 / 该松」的提示，劲多大看竿和线。
 import { Vector3, type PerspectiveCamera } from 'three';
 import { clamp, damp } from '../src/core/math';
+import { dress, img, logo } from './art';
 import type { SeaEvent, SeaInput, SeaState } from './api';
 import { H } from './haul';
-import { GEAR, WHEEL, el, howto, svg } from './hud';
+import { btn, el } from './dom';
+import { howto } from './hud';
 import type { Input } from './input';
-import { LOOKS, LOOK_NAME, type Look } from './look';
-import { line as readout, type Stat } from './pace';
+import type { Look } from './look';
+import type { Stat } from './pace';
+import { Panel, type Set0 } from './panel';
+import { Reel } from './reel';
 import './haul.css';
 
-const V = new Vector3(), AGAIN = svg('0 0 24 24', '<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M18 2.500v4.500h-4.500"/>'), FAR = svg('0 0 40 40', '<path fill="currentColor" d="M20 3 33 31 20 25 7 31Z"/>');
+const V = new Vector3(), FAR = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 31Q20 24 7 31Z"/></svg>';
 export class HaulHud {
   onStart: (() => void) | null = null; onSteady: ((v: boolean) => void) | null = null; onMute: ((v: boolean) => void) | null = null; onReset: (() => void) | null = null; /** 按了「再来一条」 */ onAgain: (() => void) | null = null;
   onLook: ((v: Look) => void) | null = null; onVolume: ((music: number, fx: number) => void) | null = null; stat: (() => Stat) | null = null; /** 竿在画面哪儿：这里用不着 */ rod: unknown = null; on = false;
-  private r: HTMLElement; private start: HTMLElement; private base: HTMLElement; private stick: HTMLElement; private knob: HTMLElement; private keys: HTMLElement; private key: HTMLElement; private wheel: HTMLElement; private pull: SVGElement; private line: SVGElement; private cap: HTMLElement; private left: HTMLElement; private num: HTMLElement; private end: HTMLElement; private way: HTMLElement; private menu!: HTMLElement; private read!: HTMLElement; private ver!: HTMLElement; private looks: HTMLButtonElement[] = []; private vol: HTMLInputElement[] = []; private sw: Record<string, HTMLButtonElement> = {};
-  private len = 0; private turnTo = 0; private spin = 0; private steerT = 0; private readT = 0; private endT = 0; private t0 = 0; private was: Record<string, string> = {}; private low = 0;
+  private r: HTMLElement; private start: HTMLElement; private base: HTMLElement; private stick: HTMLElement; private knob: HTMLElement; private keys: HTMLElement; private key: HTMLElement; private reel: Reel; private panel: Panel; private left: HTMLElement; private num: HTMLElement; private end: HTMLElement; private way: HTMLElement;
+  private len = 0; private turnTo = 0; private spin = 0; private steerT = 0; private endT = 0; private t0 = 0; private was: Record<string, string> = {}; private low = 0;
   constructor(root: HTMLElement, private input: Input) {
-    const r = (this.r = el(root, 'div', 'hud')); r.classList.add('haul', 'idle'); this.base = el(r, 'div', 'base', '<u></u><b>开船</b><i></i>'); this.stick = el(r, 'div', 'stick', '<u></u><i></i>'); this.knob = this.stick.lastElementChild as HTMLElement; this.keys = el(r, 'div', 'keys', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>开船</b>');
-    this.key = el(r, 'div', 'key', WHEEL); for (const e of this.key.querySelectorAll('.cue')) e.remove(); this.key.querySelector('b')!.textContent = '收线'; this.wheel = this.key.querySelector('i')!; this.pull = this.key.querySelector('.pull')!; this.line = this.key.querySelector('.line')!; this.cap = this.key.querySelector('em')!; this.left = el(r, 'div', 'left', '线还剩 <b>0</b> 米'); this.num = this.left.querySelector('b')!; this.way = el(r, 'div', 'way', FAR);
-    const again = (id: string) => { const b = el<HTMLButtonElement>(id === 'more' ? r : this.end, 'button', id, `${AGAIN}<span>再来一条</span>`); b.type = 'button'; b.dataset.ui = ''; b.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && !e.isPrimary) b.click(); }); b.onclick = () => { b.blur(); this.endT = 0; this.set(this.end, 'end', ''); this.onAgain?.(); }; return b; }; this.end = el(r, 'div', 'end', '<p></p><small></small>'); again('more'); again('next');
-    this.tools(); this.start = el(r, 'div', 'start'); this.kind(); input.onKind = () => this.kind(); window.addEventListener('keydown', (e) => { if (this.on && e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey) this.onAgain?.(); });
+    const r = (this.r = el(root, 'div', 'hud')); dress(r); r.classList.add('haul', 'idle'); this.base = el(r, 'div', 'base', '<b>开船</b><i></i>'); this.base.className = 'demo'; this.stick = el(r, 'div', 'stick', '<u></u><i></i>'); this.knob = this.stick.lastElementChild as HTMLElement; this.keys = el(r, 'div', 'keys', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>开船</b>');
+    this.reel = new Reel(r); this.key = this.reel.e; this.key.className = 'demo'; this.left = el(r, 'div', 'left', '线还剩 <b>0</b> 米'); this.num = this.left.querySelector('b')!; this.way = el(r, 'div', 'way', FAR);
+    const again = (id: string) => { const p = id === 'more' ? r : this.end; p.insertAdjacentHTML('beforeend', btn('再来一条', id === 'more' ? '' : 'y', img('i-again'))); const b = p.lastElementChild as HTMLButtonElement; b.id = id; b.dataset.ui = ''; b.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && !e.isPrimary) b.click(); }); b.onclick = () => { b.blur(); this.endT = 0; this.set(this.end, 'end', ''); this.onAgain?.(); }; return b; }; this.end = el(r, 'div', 'end', '<p></p><small></small>'); again('more'); again('next');
+    this.panel = new Panel(r, this, false); this.start = el(r, 'div', 'start'); this.kind(); input.onKind = () => this.kind(); window.addEventListener('keydown', (e) => { if (this.on && e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey) this.onAgain?.(); });
   }
-  private tools() {
-    const t = el(this.r, 'div', 'tools', `<button type="button" id="gear" aria-label="设置" aria-expanded="false">${GEAR}</button><div id="menu"></div>`), m = (this.menu = t.lastElementChild as HTMLElement), gear = t.firstElementChild as HTMLButtonElement; t.dataset.ui = ''; const open = (v: boolean) => { t.classList.toggle('open', v); gear.setAttribute('aria-expanded', String(v)); }; gear.onclick = () => { open(!t.classList.contains('open')); gear.blur(); };
-    const sw = (k: string, name: string, f: (v: boolean) => void) => { const b = el<HTMLButtonElement>(m, 'button', '', `${name}<i></i>`); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', 'false'); b.onclick = () => { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(v)); f(v); b.blur(); }; this.sw[k] = b; }; sw('steady', '稳镜头', (v) => this.onSteady?.(v)); sw('mute', '静音', (v) => this.onMute?.(v));
-    const row = el(m, 'div', '', '<p>画质</p>'); row.className = 'look'; for (const k of LOOKS) { const b = el<HTMLButtonElement>(row, 'button', '', LOOK_NAME[k]); b.type = 'button'; b.dataset.k = k; b.onclick = () => { this.pick(k); this.onLook?.(k); this.readT = 0; b.blur(); }; this.looks.push(b); } this.read = el(row, 'small', '');
-    for (const k of ['音乐', '音效']) { const e = el<HTMLLabelElement>(m, 'label', '', `${k}<input type="range" min="0" max="100" step="1" value="100">`); e.className = 'vol'; const q = e.lastElementChild as HTMLInputElement; q.oninput = () => { q.style.setProperty('--v', q.value + '%'); this.onVolume?.(+this.vol[0]!.value / 100, +this.vol[1]!.value / 100); }; this.vol.push(q); }
-    this.ver = el(m, 'small', ''); t.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && !e.isPrimary) (e.target as HTMLElement).closest('button')?.click(); }); window.addEventListener('pointerdown', (e) => { if (!t.contains(e.target as Node)) open(false); }, true); window.addEventListener('keydown', (e) => { if (e.code === 'Escape') open(!t.classList.contains('open')); });
-  }
-  private pick(k: Look) { for (const b of this.looks) b.setAttribute('aria-pressed', String(b.dataset.k === k)); }
-  settings(o: { steady: boolean; mute: boolean; version: string; look?: Look; music?: number; fx?: number }) { this.pick(o.look ?? 'auto'); [o.music ?? 1, o.fx ?? 1].forEach((v, i) => { const q = this.vol[i]!; q.value = String(Math.round(v * 100)); q.style.setProperty('--v', q.value + '%'); }); this.sw.steady!.setAttribute('aria-checked', String(o.steady)); this.sw.mute!.setAttribute('aria-checked', String(o.mute)); this.ver.textContent = `版本 ${o.version}`; }
-  private kind() { const k = this.input.kind, c = this.r.classList; for (const q of ['touch', 'key', 'pad']) c.toggle(q, q === k); this.cap.textContent = k === 'pad' ? 'A' : '空格'; if (this.on) return; this.start.innerHTML = `<h1>搏鱼手感试玩</h1>${howto(k)}<ol><li>从正后方硬拽没用。把船开到它<b>侧面</b>再收，鱼头就转过来</li><li>转不动了、线往外跑了，就<b>松一口气</b>，换个位置再来</li><li>只有线拖光了还硬拽，才会断</li></ol><p class="go">开始</p>`; }
-  begin() { if (this.on) return; this.on = true; this.start.classList.add('gone'); this.r.classList.remove('idle'); setTimeout(() => this.start.remove(), 500); this.onStart?.(); }
+  get paused() { return this.on && this.panel.open; }
+  settings(o: Set0) { this.panel.settings(o); }
+  private kind() { const k = this.input.kind, c = this.r.classList; for (const q of ['touch', 'key', 'pad']) c.toggle(q, q === k); this.reel.hint(k === 'pad' ? 'A' : '空格'); if (this.on) return; this.start.innerHTML = `${logo()}${howto(k)}<ol><li>从正后方硬拽没用。把船开到它<b>侧面</b>再收，鱼头就转过来</li><li>转不动了、线往外跑了，就<b>松一口气</b>，换个位置再来</li><li>只有线拖光了还硬拽，才会断</li></ol><p class="go"><b>出海</b></p>`; }
+  begin() { if (this.on) return; this.on = true; this.set(this.base, 'base', ''); this.set(this.key, 'key', ''); this.start.classList.add('gone'); this.r.classList.remove('idle'); setTimeout(() => this.start.remove(), 500); this.onStart?.(); }
   reset() { this.endT = 0; this.set(this.end, 'end', ''); }
   private set(e: HTMLElement, k: string, c: string) { if (this.was[k] !== c) { this.was[k] = c; e.className = c; } }
   private css(e: HTMLElement, k: string, v: string) { const id = `${e.id || e.tagName}.${k}`; if (this.was[id] !== v) { this.was[id] = v; e.style.setProperty(k, v); } }
@@ -40,12 +37,12 @@ export class HaulHud {
     if (e.k === 'catch') say('上船了！', `鲭鲨 ${e.len.toFixed(2)} 米，用了 ${Math.round(s.t - this.t0)} 秒`, 'won', 0.7); else if (e.k === 'snap') say('线拖光，断了', '下回别从正后方硬拽，松一口气换到它侧面', 'lost', 0.5); else if (e.k === 'strike') { this.endT = 0; this.set(this.end, 'end', ''); }
   }
   frame(s: SeaState, rdt: number, i: SeaInput, cam: PerspectiveCamera, sea: (x: number, z: number) => number) {
-    if ((this.readT -= rdt) <= 0 && this.stat) { this.readT = 0.5; if (this.menu.parentElement!.classList.contains('open')) this.read.textContent = readout(this.stat()); }
+    this.panel.tick(rdt); if (!this.on) return;
     const k = this.input.stick, kind = this.input.kind, r = s.rope, fish = r.tail === 'fish'; if (Math.hypot(i.x, i.y) > 0.3) this.steerT += rdt; const known = this.steerT > 5 ? 'known' : '';
     if (kind === 'key') { const c = this.keys.children, dn = [i.y > 0.2, i.x < -0.2, i.y < -0.2, i.x > 0.2]; for (let n = 0; n < 4; n++) c[n]!.classList.toggle('down', dn[n]); this.set(this.keys, 'keys', known); }
     else { this.set(this.base, 'base', `${k ? 'off' : ''}${known}`); this.set(this.stick, 'stick', k ? 'on' : ''); if (k) { const R = this.input.reach, d = Math.hypot(k.dx, k.dy), m = d > R ? R / d : 1; this.css(this.stick, 'transform', `translate(${k.x.toFixed(0)}px,${k.y.toFixed(0)}px)`); this.knob.style.transform = `translate(${(k.dx * m).toFixed(0)}px,${(k.dy * m).toFixed(0)}px)`; const u = this.stick.firstElementChild as HTMLElement; u.style.rotate = d > 8 ? `${((Math.atan2(k.dy, k.dx) * 180) / Math.PI).toFixed(0)}deg` : '0deg'; u.classList.toggle('go', d > 8); } }
     // 线轮：盘子跟着线的长短转，盘上剩多厚就是还剩多少线；外圈是线上真吃着多大劲
-    const d = r.len - this.len; this.len = r.len; if (Math.abs(d) < 1.2) this.turnTo -= d * 0.62; this.spin = damp(this.spin, this.turnTo, 22, rdt); this.css(this.wheel, 'rotate', `${((this.spin * 180) / Math.PI).toFixed(0)}deg`); const load = fish ? Math.round(clamp(r.tension / 0.7) * 50) * 2 : 0, left = fish ? Math.max(0, H.spool - r.len) : H.spool; this.css(this.pull as unknown as HTMLElement, 'stroke-dasharray', `${load} 100`); this.css(this.line as unknown as HTMLElement, 'stroke-width', String(4 + Math.round((clamp(left / H.spool) * 20)) ));
+    const d = r.len - this.len; this.len = r.len; if (Math.abs(d) < 1.2) this.turnTo -= d * 0.62; this.spin = damp(this.spin, this.turnTo, 22, rdt); this.reel.turn(this.spin - 0.78); const left = fish ? Math.max(0, H.spool - r.len) : H.spool; this.reel.load(fish ? r.tension / 0.7 : 0); this.reel.left(left / H.spool);
     const n = String(Math.round(left)); if (this.num.textContent !== n) this.num.textContent = n; this.low = fish && left < (this.low ? 8 : 6.5) ? 1 : 0; this.set(this.left, 'left', `${fish ? 'on' : ''}${this.low ? ' low' : ''}`); this.set(this.key, 'key', `${i.reel ? 'down' : ''}${this.low ? ' low' : ''}`);
     if (this.endT > 0 && (this.endT -= rdt) <= 0) this.set(this.end, 'end', this.was.end!.replace('wait', 'on'));
     // 鱼跑出画面了：边上一个箭头指着它
