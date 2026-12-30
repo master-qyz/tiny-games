@@ -37,6 +37,8 @@ const F_OLD = 'else if (b.x == 3.0) { float v', F_NEW = /* glsl */ `else if (b.x
       } }
     ${F_OLD}`;
 const B_OLD = 'float bs = dist < 120.0 ? nearShadow', B_NEW = `{ float by_ = 1.0 - smoothstep(uSetBay.z * 0.8, uSetBay.z * 1.1, distance(p0, uSetBay.xy)); body *= mix(vec3(1.0), vec3(0.74, 1.24, 0.9), by_); if (dist < 100.0 && uShK.x > 0.5) body *= 0.62 + 0.38 * farShadow(vP, vec3(0.0, 1.0, 0.0)); } // 礁柱的影子也落到水上\n  ${B_OLD}`;
+/** 海面上不画云影：一团一团的暗斑会被认成水下的鱼影。风吹出来的深浅只留一半 */
+const C_OLD = 'float cs = cloudShade(vP);', C_NEW = 'float cs = 0.5;', T_OLD = '(1.0 + 0.16 * patchK + 0.12 * (gm.b - 0.5))', T_NEW = '(1.0 + 0.07 * patchK + 0.05 * (gm.b - 0.5))';
 const swap = (s: string, a: string, b: string) => { if (!s.includes(a)) { console.warn('海面着色器改过了，这一段接不上：' + a); return s; } return s.replace(a, b); };
 
 const V = /* glsl */ `
@@ -87,7 +89,7 @@ export class Surf {
   }
   /** 给海面的着色器接上几段。认得出来的才接 */
   private wet() {
-    for (const c of this.st.engine.scene.children) { const m = (c as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (!m?.isShaderMaterial || !m.uniforms?.uShal || !m.fragmentShader.includes(F_OLD) || m.uniforms.uSetReef) continue; m.vertexShader = swap(m.vertexShader, H_OLD, H_NEW); m.fragmentShader = swap(swap(swap(swap(m.fragmentShader, H_OLD, H_NEW), 'void main() {', PARS), F_OLD, F_NEW), B_OLD, B_NEW); Object.assign(m.uniforms, WET); m.needsUpdate = true; }
+    for (const c of this.st.engine.scene.children) { const m = (c as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (!m?.isShaderMaterial || !m.uniforms?.uShal || !m.fragmentShader.includes(F_OLD) || m.uniforms.uSetReef) continue; m.vertexShader = swap(m.vertexShader, H_OLD, H_NEW); m.fragmentShader = swap(swap(swap(swap(swap(swap(m.fragmentShader, C_OLD, C_NEW), T_OLD, T_NEW), H_OLD, H_NEW), 'void main() {', PARS), F_OLD, F_NEW), B_OLD, B_NEW); Object.assign(m.uniforms, WET); m.needsUpdate = true; }
   }
   place(s: SeaState, dt: number) {
     const o = this.st.ocean, b = s.boat; this.uT.value += dt; for (let i = 0; i < 4; i++) this.sw[i]!.w = 0; this.crest.visible = false; this.big.uBoat.value.set(b.x, b.z);

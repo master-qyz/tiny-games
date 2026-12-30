@@ -2,9 +2,8 @@
 import { TAU, clamp, smooth } from '../src/core/math';
 import type { Stage } from '../src/game/stage';
 import type { FrameInfo } from '../src/render/engine';
-import { P, WHITE, rnd, rr } from '../ride/splash';
+import { AQUA, P, WHITE, rnd, rr } from '../ride/splash';
 import type { SeaState } from './api';
-import { HUE } from './fishes-coat';
 import { M, type Marks } from './fishes-marks';
 import type { Wakes } from './wakes';
 import type { Fx } from './fx';
@@ -28,7 +27,7 @@ export class Boil {
       const p = this.fins[i]!; if (p.t >= p.T) { if (!q || q.t < 1.5 || (p.wait -= f.dt) > 0 || i > 5 * k + 0.6) continue; const a = rnd() * TAU, r = rr(16, 22), x = this.x + Math.cos(a) * r, z = this.z + Math.sin(a) * r; p.wait = 0.15; if (Math.hypot(x - b.x, z - b.z) < 6 || s.rocks.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 6 || Math.hypot(c.x - (x + this.x) / 2, c.z - (z + this.z) / 2) < c.r + 5)) continue; p.x = x; p.z = z; p.yaw = Math.atan2(Math.cos(a), Math.sin(a)) + rr(-0.25, 0.25); p.v = rr(8.5, 12); p.t = 0; p.T = (r - 2) / p.v; p.h = rr(0.85, 1.35); p.wait = rr(0.3, 0.9) + (1 - k) * 1.6; }
       p.t += f.dt; const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), u = p.t / p.T, al = smooth(0, 0.18, u) * (1 - smooth(0.86, 1, u)), w = 0.12 * Math.sin(p.t * 9 + i); p.x += (fx - fz * w) * p.v * f.dt; p.z += (fz + fx * w) * p.v * f.dt; if (al > 0.03) this.wakes.step(-20 - i, p.x, p.z, (fx - fz * w) * p.v, (fz + fx * w) * p.v, al, 0.3); this.marks.add(M.fin, p.x, p.z, 0.8 * p.h, 1.5 * p.h * al, p.yaw + w, clamp(al * 1.5), 0, 0, 0, 0.15);
       if (rnd() < f.dt * 14) { this.fx.spray.drip(p.x, st.seaAt(p.x, p.z) + 0.2, p.z, 1, fx * p.v * 0.7, 2.6, fz * p.v * 0.7, 2); st.ocean.foam(p.x - fx * 0.8, p.z - fz * 0.8, 0.6, 0.4); }
-      if (p.t >= p.T) { this.fx.spray.toss(p.x, p.z, 9, { R: 0.3, out: 3.5, up: 5.5, r: 0.15 }); this.fx.pops.add({ x: p.x, y: st.seaAt(p.x, p.z) + 0.5, z: p.z, kind: P.spark, r0: 0.9, r1: 0.1, life: 0.3, a: WHITE, b: HUE.plain, up: 1 }); }
+      if (p.t >= p.T) { this.fx.spray.toss(p.x, p.z, 9, { R: 0.3, out: 3.5, up: 5.5, r: 0.15 }); this.fx.pops.add({ x: p.x, y: st.seaAt(p.x, p.z) + 0.5, z: p.z, kind: P.spark, r0: 0.9, r1: 0.1, life: 0.3, a: WHITE, b: AQUA, up: 1 }); }
     }
   }
 }

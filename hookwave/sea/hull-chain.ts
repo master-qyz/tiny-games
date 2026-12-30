@@ -20,6 +20,11 @@ export class Chain {
   private v = new Float32Array(NC * 3); private q = new Float32Array(NC * 3); private was = new Float32Array(NC * 3); private rest = new Float32Array(NC); private sum = new Float32Array(NC); private pa = new Int16Array(NC); private pb = new Int16Array(NC); private d2 = new Float32Array(NC * 3); private pins: Uint8Array = new Uint8Array(NC);
   /** 抖它一下：从竿尖那头甩出去的一道波，v 约等于甩多高（米） */
   kick(v: number, nx: number, nz: number) { for (let i = 1; i < NC - 1; i++) { const g = i / (NC - 1), a = v * Math.sin(Math.PI * Math.sqrt(g)), c = Math.sin(g * 14) * a * 3, o = i * 3; this.v[o]! += nx * c; this.v[o + 2]! += nz * c; this.v[o + 1]! += a * 4.5; } }
+  /** 正往下落的这条线比平时沉几成：甩出去的长弧要一口气落下来，不许在天上飘着 */ heavy = 0;
+  /** 甩竿时线跟着漂在天上：两头之间鼓起一道高 h 米的弧，出手那一下抖着一道浪。自己不算力，只记着每个点多快，落水以后接着往下掉 */
+  loft(dt: number, B: Float32Array, h: number, wave: number, nx: number, nz: number) {
+    const { p, v, was, wet } = this, N = NC - 1, g = dt > 1e-5 ? 1 / dt : 0; for (let i = 0; i < NC; i++) { const o = i * 3, u = i / N, a = 4 * u * (1 - u), w = wave * a * Math.sin(u * 15 - wave * 9), x = B[o]! + nx * w, y = B[o + 1]! + h * a * (1.12 - 0.24 * u) + w * 0.6, z = B[o + 2]! + nz * w; v[o] = clamp((x - p[o]!) * g, -9, 9); v[o + 1] = clamp((y - p[o + 1]!) * g, -9, 9); v[o + 2] = clamp((z - p[o + 2]!) * g, -9, 9); p[o] = x; p[o + 1] = y; p[o + 2] = z; was[o] = B[o]!; was[o + 1] = B[o + 1]!; was[o + 2] = B[o + 2]!; wet[i] = 0; }
+  }
   /** 船壳挡线。从上头落下来的搭在船帮上；在船帮以下的往外推，两点之间横穿船身的也推开 */
   private board(H: Hull) {
     const { p, q, pins: pin } = this, N = NC - 1, hit = (x: number, y: number, z: number): number => { if (y > RAIL) return -1; let best = -1, m = 0; for (let j = 0; j < HULL.length; j++) { const c = HULL[j]!, d = c[1] - Math.hypot(x, z - c[0]); if (d > m) { m = d; best = j; } } return best; };
@@ -49,8 +54,8 @@ export class Chain {
     for (let s = 0; s < n; s++) {
       q.set(p); for (let i = 1; i < N; i++) {
         const o = i * 3; if (pin[i]) { for (let c = 0; c < 3; c++) { p[o + c]! += (B[o + c]! - p[o + c]!) * (1 - Math.exp(-40 * h)); q[o + c] = p[o + c]!; v[o + c] = 0; } continue; }
-        const w = wet[i]!, x = p[o]!, z = p[o + 2]!, d = Math.exp(-(AIR + WATER * w) * h), f = (0.5 + 1.3 * w) * h * (1 - taut), g = (1 - w) * h * (1 - taut); // 水面上有自己的小水流：一片一片各漂各的，线就慢慢漂出大弯，不是一缕死直的
-        v[o] = v[o]! * d + g * wx + f * Math.sin(0.95 * z + 0.33 * t + 1.1 * Math.sin(0.4 * x)); v[o + 2] = v[o + 2]! * d + g * wz + f * Math.cos(0.9 * x - 0.27 * t + 1.3 * Math.sin(0.45 * z)); v[o + 1] = v[o + 1]! * d - GRAV * (1 - 0.8 * w) * h; if (hull.on && w > 0.05) { const dx = x - hull.x, dz = z - hull.z, l = Math.hypot(dx, dz) || 1, e = clamp((3 - l) / 1.2) * w * (1 - taut) * SHOVE * h, ex = p[N * 3]! - hull.x, ez = p[N * 3 + 2]! - hull.z, q2 = Math.hypot(ex, ez) || 1; v[o]! += ((dx / l) * 0.6 + (ex / q2) * 0.6) * e; v[o + 2]! += ((dz / l) * 0.6 + (ez / q2) * 0.6) * e; } // 船边的水往外涌：多出来的线摊到鱼那一侧去，不堆在船底
+        const w = wet[i]!, x = p[o]!, z = p[o + 2]!, d = Math.exp(-(AIR * (1 - 0.5 * this.heavy) + WATER * w) * h), f = (0.5 + 1.3 * w) * h * (1 - taut), g = (1 - w) * h * (1 - taut); // 水面上有自己的小水流：一片一片各漂各的，线就慢慢漂出大弯，不是一缕死直的
+        v[o] = v[o]! * d + g * wx + f * Math.sin(0.95 * z + 0.33 * t + 1.1 * Math.sin(0.4 * x)); v[o + 2] = v[o + 2]! * d + g * wz + f * Math.cos(0.9 * x - 0.27 * t + 1.3 * Math.sin(0.45 * z)); v[o + 1] = v[o + 1]! * d - GRAV * (1 + this.heavy) * (1 - 0.8 * w) * h; if (hull.on && w > 0.05) { const dx = x - hull.x, dz = z - hull.z, l = Math.hypot(dx, dz) || 1, e = clamp((3 - l) / 1.2) * w * (1 - taut) * SHOVE * h, ex = p[N * 3]! - hull.x, ez = p[N * 3 + 2]! - hull.z, q2 = Math.hypot(ex, ez) || 1; v[o]! += ((dx / l) * 0.6 + (ex / q2) * 0.6) * e; v[o + 2]! += ((dz / l) * 0.6 + (ez / q2) * 0.6) * e; } // 船边的水往外涌：多出来的线摊到鱼那一侧去，不堆在船底
         for (let c = 0; c < 3; c++) p[o + c]! += v[o + c]! * h;
       }
       p[0] = B[0]!; p[1] = B[1]!; p[2] = B[2]!; p[N * 3] = B[N * 3]!; p[N * 3 + 1] = B[N * 3 + 1]!; p[N * 3 + 2] = B[N * 3 + 2]!;

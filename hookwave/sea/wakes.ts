@@ -9,9 +9,9 @@ import { clock } from '../ride/splash';
 
 /** 同时几条鱼、每条留几个点、一个点几列、每个顶点几个数、留在水上几秒 */
 const SLOTS = 12, N = 28, COL = 3, F = 11, LIFE = 1.9;
-const VERT = (casc: number) => /* glsl */ `
+const VERT = (casc: number, tints: number) => /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2DArray;
-in vec4 aP, aQ; in vec3 aR; uniform float uNow; uniform vec3 uTint[7]; out vec4 vD; out vec3 vW; out vec3 vL; out vec4 vFog; out vec3 vT;
+in vec4 aP, aQ; in vec3 aR; uniform float uNow; uniform vec3 uTint[${tints}]; out vec4 vD; out vec3 vW; out vec3 vL; out vec4 vFog; out vec3 vT;
 ${GLSL_LIGHT}
 ${surfGlsl(casc)}
 void main() {
@@ -32,7 +32,7 @@ export class Wakes {
     const g = new THREE.BufferGeometry(), idx: number[] = []; this.a.fill(0); for (let i = 0; i < this.a.length; i += F) this.a[i + 5] = -99; this.buf = new THREE.InterleavedBuffer(this.a, F); this.buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', new THREE.InterleavedBufferAttribute(this.buf, 4, 0)); g.setAttribute('aQ', new THREE.InterleavedBufferAttribute(this.buf, 4, 4)); g.setAttribute('aR', new THREE.InterleavedBufferAttribute(this.buf, 3, 8));
     // 每条带子首尾相接成一圈：添新点时从最旧的那格写起。最新与最旧之间那一格靠淡没的头尾遮住
     for (let k = 0; k < SLOTS; k++) for (let i = 0; i < N; i++) { const o = (k * N + i) * COL, q = (k * N + ((i + 1) % N)) * COL; for (let j = 0; j < COL - 1; j++) idx.push(o + j, o + j + 1, q + j, o + j + 1, q + j + 1, q + j); } g.setIndex(idx);
-    const mat = (c: number) => fxMaterial(false, false, VERT(c), FRAG, { ...SURF_UNIFORMS, uNow: NOW, uTint: { value: tint } } as Record<string, THREE.IUniform>), casc = () => Math.max(2, e.q.cascades); this.mesh = new THREE.Mesh(g, mat(casc())); this.mesh.frustumCulled = false; this.mesh.renderOrder = 43; this.mesh.layers.set(LAYER.FX); e.scene.add(this.mesh); let was = casc(); e.onQuality(() => { if (casc() === was) return; was = casc(); (this.mesh.material as THREE.Material).dispose(); this.mesh.material = mat(was); });
+    const mat = (c: number) => fxMaterial(false, false, VERT(c, tint.length), FRAG, { ...SURF_UNIFORMS, uNow: NOW, uTint: { value: tint } } as Record<string, THREE.IUniform>), casc = () => Math.max(2, e.q.cascades); this.mesh = new THREE.Mesh(g, mat(casc())); this.mesh.frustumCulled = false; this.mesh.renderOrder = 43; this.mesh.layers.set(LAYER.FX); e.scene.add(this.mesh); let was = casc(); e.onQuality(() => { if (casc() === was) return; was = casc(); (this.mesh.material as THREE.Material).dispose(); this.mesh.material = mat(was); });
   }
   /** 写第 i 个点：三列顶点，左右两边由显卡按年纪往外推 */
   private write(k: number, i: number, x: number, z: number, nx: number, nz: number, t: number, str: number, half: number, out: number, run: number, tint: number) {
@@ -43,7 +43,7 @@ export class Wakes {
   step(id: number, x: number, z: number, vx: number, vz: number, k: number, half: number, tint = 0) {
     let i = this.s.findIndex((q) => q.id === id); if (i < 0) { i = 0; for (let j = 1; j < SLOTS; j++) if (this.s[j]!.seen < this.s[i]!.seen) i = j; this.s[i]!.id = id; this.s[i]!.on = false; } const s = this.s[i]!, now = clock.now, sp = Math.hypot(vx, vz) || 1, d = Math.hypot(x - s.x, z - s.z); if (s.on && d > 6) s.on = false; // 换了地方：重新起头，不拉一道横线过去
     const e = s.on ? 1 - Math.exp(-d * 0.8) : 1; s.dx += (vx / sp - s.dx) * e; s.dz += (vz / sp - s.dz) * e; const l = Math.hypot(s.dx, s.dz) || 1, nx = -s.dz / l, nz = s.dx / l, out = 0.5 + 0.21 * sp; s.seen = this.frame; this.until = now + LIFE;
-    if (!s.on) { s.on = true; s.n++; this.write(i, s.n, x, z, nx, nz, now, 0, half, out, s.run, tint); s.n++; s.x = x; s.z = z; } else if (d > Math.max(0.6, sp * 0.075)) { this.write(i, s.n, x, z, nx, nz, now, k, half, out, s.run + d, tint); s.run = (s.run + d) % 1000; s.n++; s.x = x; s.z = z; }
+    if (!s.on) { s.on = true; s.n += 3; /* 隔开上回收尾的那两格：不从旧地方拉一条直线过来 */ this.write(i, s.n, x, z, nx, nz, now, 0, half, out, s.run, tint); s.n++; s.x = x; s.z = z; } else if (d > Math.max(0.6, sp * 0.075)) { this.write(i, s.n, x, z, nx, nz, now, k, half, out, s.run + d, tint); s.run = (s.run + d) % 1000; s.n++; s.x = x; s.z = z; }
     this.write(i, s.n, x, z, nx, nz, now, k, half, out, s.run + Math.hypot(x - s.x, z - s.z), tint); this.write(i, s.n + 1, x, z, nx, nz, now, 0, 0, 0, s.run, tint); this.write(i, s.n + 2, x, z, nx, nz, -99, 0, 0, 0, s.run, tint); // 最前头那一点时刻跟着鱼；它前面两格收成一个点，不跟最旧的那头连上
   }
   /** 清干净 */

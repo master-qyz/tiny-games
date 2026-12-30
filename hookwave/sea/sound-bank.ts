@@ -1,5 +1,6 @@
 // 声音的原料：这片海自己做的采样。都不带低频——闷鼓似的那一截全切掉，平板小喇叭也不轰头。
-// 撞击只有五件（撞船、撞礁、船落水、大鱼砸水、鱼上船），各是一整声，不靠几样叠出来；鱼的动静一律是水声、呼啸、气声。
+// 撞击只有五件（撞船、撞礁、船落水、大鱼砸水、鱼到手），各是一整声，不靠几样叠出来；鱼的动静一律是水声、呼啸、气声。
+// 甩竿、咬钩、提鱼、揭晓各有自己的几件，都短，一下就完，把地方让给歌里的音。
 import { lerp, smooth } from '../src/core/math';
 import type { Buf } from '../src/audio/bank';
 import { Biquad, Rand, Svf, TAU, bubbles, buf, burst, drive, fades, filt, grains, level, modes, wrap } from '../src/audio/dsp/core';
@@ -22,6 +23,8 @@ const LOOP = {
   boil() { const n = Math.floor(R * 2.4), o = new Float32Array(n + 5400), r = new Rand(44), v = new Svf(R); bubbles(o, R, { dur: 2.6, n: 190, f: [520, 2800], amp: 0.7, seed: 45, early: 1, rise: 0.5 }); let a = 0; for (let i = 0; i < o.length; i++) { if ((i & 63) === 0) { const w = TAU * i / n; v.set(1150 + 320 * Math.sin(w * 5), 0.7); a = 0.2 * (1 + 0.35 * Math.sin(w * 3 + Math.sin(w * 2))); } v.p(r.bi()); o[i]! += v.bp * a; } const x = wrap(o, n); filt(x, 'hp', 320, R); level([x], R, -20, 0.95, 1); return x; },
   /** 弦乐长音：几把琴拉同一个 A（220 赫兹），差一点点，四秒转一圈。危险近了靠它，不靠鼓 */
   bow() { const n = R * 4, o = new Float32Array(n), r = new Rand(17), z = new Float32Array(n + 4800), v = new Svf(R); for (const [f, a] of [[219.25, 0.7], [219.75, 1], [220.25, 1], [220.75, 0.7], [440.5, 0.3], [110, 0.35]] as const) { let p = r.uni(); const d = f / R; for (let i = 0; i < n; i++) { p += d; if (p >= 1) p -= 1; let y = 2 * p - 1; if (p < d) { const q = p / d; y -= q + q - q * q - 1; } else if (p > 1 - d) { const q = (p - 1) / d; y -= q * q + q + q + 1; } o[i]! += y * a; } } const l = new Biquad('lp', 2600, R, 0.6), b = new Biquad('pk', 900, R, 1.2, 4); for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { const y = b.p(l.p(o[i]!)); if (k) o[i] = y; } for (let i = 0; i < z.length; i++) { if ((i & 63) === 0) v.set(1700, 1.1); v.p(r.bi()); z[i] = v.bp * 0.18; } const w = wrap(z, n); for (let i = 0; i < n; i++) o[i]! += w[i]!; level([o], R, -20, 0.9, 1); return o; },
+  /** 金光亮着：高高的一层玻璃音，A5。几个八度叠着，各自慢慢地一明一暗 */
+  glow() { const n = R * 2, o = new Float32Array(n); for (const [f, a, w] of [[880, 1, 1], [880.5, 0.8, 0], [1760, 0.55, 2], [1761, 0.45, 1], [2640.5, 0.22, 3], [3520.5, 0.2, 2]] as const) for (let i = 0; i < n; i++) o[i]! += a * (1 + 0.4 * Math.sin(TAU * w * i / n + f)) * Math.sin(TAU * f * i / R + f); level([o], R, -20, 0.9, 1); return o; },
   /** 放线：顺顺溜溜的「唰——」，底下一丝线轮的轻哨 */
   pay() { const n = R * 2, o = new Float32Array(n + 4800), r = new Rand(51), v = new Svf(R), w = new Svf(R); for (let i = 0; i < o.length; i++) { const q = TAU * i / n; if ((i & 63) === 0) { v.set(2500 + 260 * Math.sin(q * 3), 0.9); w.set(5200, 0.7); } const x = r.bi(); v.p(x); w.p(x); o[i] = v.bp + 0.4 * w.bp + (0.06 * Math.sin(q * 1240 + 0.6 * Math.sin(q * 60)) + 0.025 * Math.sin(q * 2480)) * (1 + 0.2 * Math.sin(q * 5)); } const x = wrap(o, n); filt(x, 'hp', 500, R); level([x], R, -20, 0.95, 1); return x; },
   /** 线轮打滑：按着不放又收不动，沙沙啦啦地磨 */
@@ -37,8 +40,8 @@ const SHOT = {
   flat() { const o = buf(0.95, R); burst(o, R, { dur: 0.09, f0: 3400, f1: 1500, q: 0.6, kind: 'lp', amp: 1.1, a: 0.12, k: 4, seed: 9 }); burst(o, R, { t: 0.02, dur: 0.9, f0: 1500, f1: 700, q: 0.5, amp: 1.2, a: 0.09, k: 3.6, seed: 10 }); burst(o, R, { t: 0.05, dur: 0.6, f0: 3600, f1: 2200, q: 0.6, amp: 0.3, a: 0.12, k: 4, seed: 11 }); bubbles(o, R, { t: 0.15, dur: 0.65, n: 30, f: [600, 2600], amp: 0.35, seed: 12 }); return one(o, -13.5, 0.15, 220); },
   /** 大鱼翻身砸在水上：先是一大片肉拍开水面，再哗啦啦落一阵 */
   belly() { const o = buf(1.5, R); burst(o, R, { dur: 0.12, f0: 3000, f1: 1100, q: 0.6, kind: 'lp', amp: 2, a: 0.04, k: 4, seed: 13 }); burst(o, R, { t: 0.01, dur: 1, f0: 1200, f1: 560, q: 0.5, amp: 1.5, a: 0.06, k: 3.4, seed: 14 }); burst(o, R, { t: 0.12, dur: 1.3, f0: 2600, f1: 3400, q: 0.5, amp: 0.6, a: 0.2, k: 2.8, seed: 15 }); bubbles(o, R, { t: 0.25, dur: 1.1, n: 60, f: [600, 3400], amp: 0.5, seed: 16, early: 0.9 }); return one(o, -11.5, 0.2, 200); },
-  /** 鱼上船：湿漉漉的一大条搁在木板上，啪嗒 */
-  deck() { const o = buf(0.5, R); burst(o, R, { dur: 0.07, f0: 2100, f1: 900, q: 0.6, kind: 'lp', amp: 1.5, a: 0.03, k: 5, seed: 17 }); modes(o, R, 0.002, [[342, 0.5, 0.06], [610, 0.55, 0.05], [1050, 0.3, 0.03]]); burst(o, R, { t: 0.02, dur: 0.42, f0: 2600, f1: 1300, q: 0.7, amp: 0.45, a: 0.06, k: 5, seed: 18 }); bubbles(o, R, { t: 0.05, dur: 0.3, n: 12, f: [800, 2600], amp: 0.3, seed: 19 }); return one(o, -14, 0.1, 200); },
+  /** 鱼到手：湿漉漉的一大条拍在掌心里，啪 */
+  pat() { const o = buf(0.42, R); burst(o, R, { dur: 0.034, f0: 4200, f1: 1500, q: 0.6, kind: 'lp', amp: 2.2, a: 0.02, k: 5, seed: 17 }); modes(o, R, 0.001, [[392, 0.5, 0.075], [690, 0.6, 0.05], [1240, 0.4, 0.028], [2300, 0.25, 0.014]]); burst(o, R, { t: 0.012, dur: 0.34, f0: 3000, f1: 1500, q: 0.7, amp: 0.42, a: 0.05, k: 5.5, seed: 18 }); bubbles(o, R, { t: 0.04, dur: 0.24, n: 12, f: [900, 3000], amp: 0.3, seed: 19 }); return one(o, -12, 0.08, 220); },
   // ── 鱼：水声、呼啸、气声 ──
   /** 别的鱼在旁边闹：很轻的一小捧水，两个样子换着用 */
   ripA() { const o = buf(0.42, R); burst(o, R, { dur: 0.36, f0: 1500, f1: 2500, q: 0.7, amp: 0.8, a: 0.22, k: 4, seed: 21 }); bubbles(o, R, { t: 0.05, dur: 0.3, n: 14, f: [900, 3600], amp: 0.5, seed: 22 }); return one(o, -17, 0.1, 500); },
@@ -80,6 +83,32 @@ const SHOT = {
   rusty() { const o = buf(0.3, R); let t = 0.004; while (t < 0.2) { const u = t / 0.2, hi = u > 0.38; modes(o, R, t, hi ? [[1500 + 700 * u, 1, 0.016], [2950 + 900 * u, 0.7, 0.01], [4700, 0.3, 0.006]] : [[840, 1, 0.02], [1480, 0.8, 0.014], [2300, 0.35, 0.01]], hi ? 0.9 : 0.65); t += 1 / (hi ? 230 + 160 * u : 120); } return one(o, -16, 0.08, 400); },
   /** 泄了气：嘘——呜 */
   sigh() { const o = buf(0.75, R); burst(o, R, { dur: 0.7, f0: 2600, f1: 520, q: 1.2, amp: 1, a: 0.1, k: 2.8, seed: 71, curve: 0.7 }); glide(o, 0.03, 0.66, (u) => 540 * Math.pow(0.4, u) * (1 + 0.05 * Math.sin(TAU * 15 * u)), (u) => 0.5 * Math.min(1, u * 9) * (1 - 0.7 * u), 0.45); return one(o, -16); },
+  // ── 甩竿 ──
+  /** 竿往后一沉：咔，竿身跟着吱地弯过去 */
+  cock() { const o = buf(0.3, R); modes(o, R, 0, [[610, 1, 0.034], [1180, 0.8, 0.022], [2350, 0.5, 0.012], [4100, 0.3, 0.006]]); burst(o, R, { dur: 0.006, f0: 4200, amp: 0.8, kind: 'hp', k: 3, seed: 81 }); modes(o, R, 0.034, [[930, 0.55, 0.022], [1900, 0.4, 0.012], [3600, 0.2, 0.006]]); let t = 0.06; while (t < 0.24) { const u = (t - 0.06) / 0.18; modes(o, R, t, [[430 + 260 * u, 0.3, 0.018], [980 + 420 * u, 0.24, 0.011]], Math.sin(Math.PI * Math.min(1, u * 1.1 + 0.08)) * 0.7); t += 1 / (88 + 60 * u); } return one(o, -15, 0.05, 260); },
+  /** 蓄力走过十米：木头的一声嗒，A5。按和弦变调 */
+  tok() { const o = buf(0.1, R); modes(o, R, 0, [[880, 1, 0.05], [1762, 0.4, 0.028], [2430, 0.3, 0.014], [4650, 0.16, 0.006]]); burst(o, R, { dur: 0.003, f0: 4800, amp: 0.5, kind: 'hp', k: 3, seed: 82 }); fades(o, R, 0.0004, 0.02); level([o], R, -18, 0.9, 0.04); return o; },
+  /** 竿抽出去：嗖！起得快，收得利落，尾巴跟着线跑远 */
+  fling() { const o = buf(0.62, R); burst(o, R, { dur: 0.17, f0: 520, f1: 3600, q: 1.1, amp: 1.5, a: 0.62, k: 5, seed: 83, curve: 0.8 }); burst(o, R, { t: 0.09, dur: 0.2, f0: 4600, f1: 2200, q: 0.8, amp: 0.7, a: 0.12, k: 4.5, seed: 84 }); burst(o, R, { t: 0.12, dur: 0.48, f0: 2900, f1: 1300, q: 2.2, amp: 0.5, a: 0.06, k: 3.8, seed: 85 }); return one(o, -12.5, 0.1, 320); },
+  /** 饵带着漂落水：噗，通 */
+  dunk() { const o = buf(0.5, R); burst(o, R, { dur: 0.05, f0: 1900, f1: 800, q: 0.7, kind: 'lp', amp: 1.3, a: 0.1, k: 5, seed: 86 }); glide(o, 0.035, 0.13, (u) => 290 + 420 * u * u, (u) => 1.1 * Math.exp(-2.4 * u), 0.35); glide(o, 0.12, 0.07, (u) => 560 + 620 * u, (u) => 0.4 * (1 - u), 0.2); burst(o, R, { t: 0.03, dur: 0.38, f0: 2600, f1: 1500, q: 0.6, amp: 0.34, a: 0.12, k: 4.6, seed: 87 }); bubbles(o, R, { t: 0.1, dur: 0.34, n: 16, f: [800, 3200], amp: 0.4, seed: 88 }); return one(o, -13.5, 0.1, 210); },
+  /** 线轮卡住：咔哒 */
+  clack() { const o = buf(0.16, R); modes(o, R, 0, [[1420, 0.8, 0.02], [2680, 0.7, 0.013], [4400, 0.4, 0.007]]); burst(o, R, { dur: 0.004, f0: 5000, amp: 0.6, kind: 'hp', k: 3, seed: 89 }); modes(o, R, 0.05, [[1040, 1, 0.032], [2090, 0.7, 0.02], [3700, 0.35, 0.008], [620, 0.4, 0.03]]); burst(o, R, { t: 0.05, dur: 0.006, f0: 3800, amp: 0.7, kind: 'hp', k: 3, seed: 90 }); return one(o, -15.5, 0.05, 320); },
+  // ── 咬钩 ──
+  /** 漂点了一下：指尖碰一碰那么轻 */
+  nib() { const o = buf(0.16, R); modes(o, R, 0, [[1310, 1, 0.034], [2640, 0.35, 0.016], [3900, 0.15, 0.008]]); glide(o, 0.03, 0.05, (u) => 780 + 700 * u, (u) => 0.55 * (1 - u), 0.1); return one(o, -17, 0.05, 420); },
+  /** 整个沉下去：水面在它头顶合上，低低一声「咕」。起得快，好卡着点按 */
+  sunk() { const o = buf(0.42, R); glide(o, 0, 0.26, (u) => 410 * Math.pow(0.5, Math.pow(u, 0.6)), (u) => Math.exp(-2.2 * u), 0.55); burst(o, R, { dur: 0.05, f0: 1500, f1: 600, q: 0.7, kind: 'lp', amp: 1.1, a: 0.04, k: 5, seed: 91 }); bubbles(o, R, { t: 0.09, dur: 0.26, n: 9, f: [380, 1100], amp: 0.5, seed: 92, rise: 0.6 }); return one(o, -12, 0.1, 190); },
+  /** 刺中：一记脆的砸在实处，跟着往上一蹿。像车轮咬住地面那一下 */
+  launch() { const o = buf(0.44, R); burst(o, R, { dur: 0.04, f0: 5200, f1: 1800, q: 0.6, kind: 'lp', amp: 1.9, a: 0.015, k: 5, seed: 93 }); modes(o, R, 0, [[330, 1, 0.09], [523, 0.7, 0.06], [990, 0.5, 0.035], [2050, 0.3, 0.014]]); burst(o, R, { t: 0.02, dur: 0.3, f0: 900, f1: 5200, q: 1.2, amp: 0.95, a: 0.45, k: 5, seed: 94, curve: 0.8 }); glide(o, 0.03, 0.2, (u) => 440 * Math.pow(4, u), (u) => 0.34 * (1 - u * 0.6), 0.5); return one(o, -11, 0.1, 240); },
+  // ── 提鱼 ──
+  /** 线一崩：叭！像弹断一根琴弦，水珠甩了一路 */
+  crack() { const o = buf(0.3, R); burst(o, R, { dur: 0.022, f0: 5600, f1: 2400, q: 0.6, amp: 2.2, a: 0.01, k: 5, seed: 95 }); glide(o, 0.002, 0.16, (u) => 1500 * Math.pow(0.36, Math.pow(u, 0.5)), (u) => 0.8 * Math.exp(-4.2 * u), 0.7); bubbles(o, R, { t: 0.03, dur: 0.22, n: 16, f: [1500, 4600], amp: 0.5, seed: 96 }); return one(o, -12.5, 0.05, 360); },
+  /** 破水：嘭！底下一大口闷气顶开水面，水柱跟着往上蹿 */
+  gout() { const o = buf(0.8, R); burst(o, R, { dur: 0.09, f0: 2600, f1: 900, q: 0.6, kind: 'lp', amp: 2, a: 0.04, k: 4, seed: 97 }); glide(o, 0, 0.17, (u) => 236 + 210 * u, (u) => 1.3 * Math.exp(-2.6 * u), 0.6); burst(o, R, { t: 0.02, dur: 0.72, f0: 1000, f1: 3800, q: 0.6, amp: 1.25, a: 0.1, k: 3.4, seed: 98, curve: 0.7 }); bubbles(o, R, { t: 0.14, dur: 0.6, n: 40, f: [900, 4000], amp: 0.5, seed: 99, early: 0.9 }); return one(o, -11, 0.14, 210); },
+  // ── 揭晓 ──
+  /** 亮开之前：往里吸的一口亮气，半秒里越收越紧，到头一下断掉 */
+  draw() { const o = buf(0.5, R), r = new Rand(101); burst(o, R, { dur: 0.5, f0: 900, f1: 5200, q: 1, amp: 0.7, a: 0.95, k: 30, seed: 100, curve: 1.4 }); for (let i = 0; i < 26; i++) { const u = Math.pow((i + r.uni()) / 26, 0.62); modes(o, R, u * 0.47, [[3100 + 3400 * r.uni(), 1, 0.045], [6200 + 3000 * r.uni(), 0.4, 0.03]], 0.08 + 0.34 * u * u); } for (let i = 0; i < o.length; i++) o[i]! *= Math.pow(i / o.length, 1.3); return one(o, -16, 0.1, 420); },
   // ── 人与船 ──
   /** 有人喊：嘿！ */
   hey() { const o = buf(0.5, R); voice(o, 0, 0.44, [[0, 190, 620, 1750, 2600, 0, 1], [0.1, 200, 620, 1750, 2600, 0.7, 0.95], [0.2, 262, 640, 1800, 2650, 1, 0.12], [0.55, 292, 520, 2000, 2750, 0.95, 0.1], [0.8, 236, 380, 2200, 2850, 0.6, 0.14], [1, 196, 350, 2200, 2850, 0, 0.3]]); return one(o, -14); },
