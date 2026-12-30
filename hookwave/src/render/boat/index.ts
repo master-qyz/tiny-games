@@ -48,6 +48,8 @@ export interface BoatExt extends BoatApi {
   /** 船漆；null 用出厂涂装 */
   setPaint(p: BoatPaint | null): void;
   head(out: THREE.Vector3): THREE.Vector3;
+  /** 竿上离竿尾 s 米那一点（世界坐标，弯着就跟着弯）与竿有多长；线轮正中 */
+  rodAt(s: number, out: THREE.Vector3): THREE.Vector3; readonly rodLen: number; reelAt(out: THREE.Vector3): THREE.Vector3;
   /** 左手掌心：mode='land' 末段举着弦，小鱼挂在这里 */
   palm(out: THREE.Vector3): THREE.Vector3;
   /** 弦总长与收放累计，供音画对齐 */
@@ -94,7 +96,7 @@ export function createBoat(engine: Engine, shipId: string, opt: { look?: Look; p
       const y = -rise, zs = [wl.bow + (wl.stern - wl.bow) * 0.08, 0, wl.stern - (wl.stern - wl.bow) * 0.06]; local(0, y, wl.bow, marks.bow); local(0, y, wl.stern, marks.stern); for (const s of [-1, 1] as const) { const P = s < 0 ? 'port' : 'star'; local(s * wl.x(zs[0]), y, zs[0], marks[`${P}Bow` as 'portBow']); local(s * wl.x(0), y, 0, marks[`${P}Mid` as 'portMid']); local(s * wl.x(zs[2]), y, zs[2], marks[`${P}Aft` as 'portAft']); }
       const F = M.fix; local(F.gun[0], F.gun[1] + 0.8, F.gun[2] - 0.8, marks.gun); local(-F.tie[0], F.tie[1], F.tie[2], marks.tiePort); local(F.tie[0], F.tie[1], F.tie[2], marks.tieStar); local(...F.lamp, marks.lamp); if (api.light) { api.light.position.copy(marks.lamp); api.light.intensity = 0; }
     },
-    rodTip: (o) => rod.tip(o), head: (o) => rider.head(o), palm: (o) => rider.palm(o), setLure(k) { kind = k; bait.set(k); }, setLook(l) { look = { ...look, ...l }; rider.setLook(look); }, setPaint(p) { paint = p; },
+    rodTip: (o) => rod.tip(o), rodAt: (s, o) => rod.at(s, 0, 0, o), get rodLen() { return rod.style.L; }, reelAt: (o) => rod.at(ROD.reel, 0, -rod.reelR - 0.03, o), head: (o) => rider.head(o), palm: (o) => rider.palm(o), setLure(k) { kind = k; bait.set(k); }, setLook(l) { look = { ...look, ...l }; rider.setLook(look); }, setPaint(p) { paint = p; },
     setShip(s) { if (s === id) return; id = s; seen = false; }, setGear(g) { gear = { ...g }; }, setMods(x) { mods = { ...x }; },
     dispose() { if (dead) return; dead = true; off(); free(); engine.lights.remove(rim); object.removeFromParent(); },
   };

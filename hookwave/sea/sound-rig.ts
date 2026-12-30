@@ -63,7 +63,7 @@ export class Rig {
     // 绳子。它使劲你还按着：吱响从主音一路拧到高八度，越拧越亮，底下线轮打着滑；松开手就只剩一道顺顺的唰
     const held = s.rope.tail === 'fish' || s.rope.tail === 'skiff', fight = e.mode === 'give' && e.hold, hot = held ? e.strain : 0, sing = Math.max(fight ? 0.22 + 0.2 * e.k : 0, smooth(0.08, 0.7, hot)); P.sr!.to(Math.pow(2, (M.key.tonic - 57 + 12 * smooth(0, 1, hot)) / 12), 0.07, now); P.sl!.to(1100 + 2600 * hot, 0.08, now); P.sg!.to((0.14 + 0.38 * hot) * sing, fight ? 0.09 : 0.06, now); P.sp!.to(e.tailPan * 0.4, 0.1, now);
     P.xg!.to(fight ? 0.12 + 0.1 * e.k + 0.12 * hot : 0, fight ? 0.05 : 0.04, now); P.xr!.to(0.85 + 0.55 * hot, 0.08, now);
-    const run = held && !e.hold ? smooth(0.8, 9, e.pay) : 0; P.yg!.to(run > 0 ? 0.08 + 0.34 * run : 0, run > 0 ? 0.07 : 0.12, now); P.yr!.to(0.72 + 0.5 * run, 0.1, now);
+    const run = !held ? 0 : !e.hold ? smooth(0.8, 9, e.pay) : e.mode === 'none' ? smooth(0.6, 4.5, e.pay) : 0; /* 按着也咬不住：线轮尖叫 */ P.yg!.to(run > 0 ? 0.08 + 0.34 * run : 0, run > 0 ? 0.07 : 0.12, now); P.yr!.to(0.72 + 0.5 * run, 0.1, now);
     // 小船卡着时木头吱嘎，拽得越狠越密
     const T = s.rope.tail === 'skiff' ? s.rope.tension : 0; if (T > 0.6 && (this.creakT -= dt) <= 0) { this.creakT = lerp(1.3, 0.55, smooth(0.6, 1.2, T)) * (0.75 + 0.5 * r.uni()); const k = g.bank.one('creakA'); if (k) g.start(k, { v: 0.12 + 0.2 * clamp(T - 0.4), rate: 1 + 0.5 * clamp(T - 0.4) + 0.1 * r.bi(), pan: e.tailPan * 0.5, pr: 3, tag: 'bit', dur: 0.5, rel: 0.1 }); }
     P.pg!.to(0.55 * e.fry, 0.12, now); P.pr!.to((0.86 + 0.42 * e.fear) * thick, 0.1, now); P.pp!.to(e.fryPan * 0.8, 0.12, now);

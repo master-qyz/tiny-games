@@ -37,7 +37,7 @@ interface Doll {
 }
 /** 潜水艇被从船底往上拽，拽上来几成 */
 const hoist = (s: SeaState) => (s.tug.mode === 'take' ? clamp((s.tug.k - 0.6) / 0.4) : 0);
-const ID = new THREE.Quaternion(), TA = new THREE.Vector3(), TQ = new THREE.Quaternion(), TR = new THREE.Quaternion(), V = new THREE.Vector3(), AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), R = row();
+const ID = new THREE.Quaternion(), TA = new THREE.Vector3(), TB = new THREE.Vector3(), TQ = new THREE.Quaternion(), TR = new THREE.Quaternion(), V = new THREE.Vector3(), AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), R = row();
 
 export class FishesView {
   /** 绳子尾巴该连到哪儿（世界坐标）：鱼嘴、饵的嘴、小船上那只手 */ readonly tail = new THREE.Vector3();
@@ -286,7 +286,7 @@ export class FishesView {
   private skiffHand(s: SeaState, out: THREE.Vector3) { if (this.mate && this.mate.lengthSq() > 1) return out.copy(this.mate); const k = s.skiff, a = 0.7; return out.set(k.x + Math.sin(k.yaw) * a, this.st.seaAt(k.x, k.z) + 1.3, k.z + Math.cos(k.yaw) * a); }
   /** 绳尾连在哪儿。换了东西就从原处顺过去，绳子不会一下甩到别处 */
   private end(s: SeaState) {
-    const r = s.rope, key = r.tail === 'fish' && s.hooked ? 'f' + s.hooked.id : r.tail; if (key === 'none') { this.tailKey = key; this.slip.set(0, 0, 0); return; } if (key[0] === 'f' && s.hooked) { const d = this.cast(s.hooked), b = d.body; V.copy(d.mouth); if (d.under > 0.01) V.lerp(TA.set(b.x, Math.max(b.y, this.st.seaAt(b.x, b.z) - 1.3), b.z), smooth(0, 1, d.under)); } // 潜在水下时头朝哪儿都有，绳子只认身子正上方那一点，不跟着嘴甩
+    const r = s.rope, key = r.tail === 'fish' && s.hooked ? 'f' + s.hooked.id : r.tail; if (key === 'none') { this.tailKey = key; this.slip.set(0, 0, 0); return; } if (key[0] === 'f' && s.hooked) { const d = this.cast(s.hooked), b = d.body, L = d.m.L, tip = this.st.tip; TB.crossVectors(d.dir, TA.set(0, 1, 0)); if (TB.lengthSq() < 0.05) TB.set(this.st.engine.camera.matrixWorld.elements[0]!, 0, this.st.engine.camera.matrixWorld.elements[2]!); TB.normalize(); const e = clamp(((tip.x - b.x) * TB.x + (tip.z - b.z) * TB.z) / 2.5, -1, 1); V.copy(d.nose).addScaledVector(d.dir, -0.055 * L).lerp(d.mouth, 0.2).addScaledVector(TB, 0.03 * L * e); if (s.hooked.mood === 'hooked') V.y = Math.max(V.y, this.st.seaAt(V.x, V.z) + 0.04); /* 钩在嘴角、朝着竿这一侧，不压在眼睛和脸上 */ if (d.under > 0.01) V.lerp(TA.set(b.x, Math.max(b.y, this.st.seaAt(b.x, b.z) - 1.3), b.z), smooth(0, 1, d.under)); } // 潜在水下时头朝哪儿都有，绳子只认身子正上方那一点，不跟着嘴甩
      else if (key === 'skiff') this.skiffHand(s, V); else V.copy(this.bait.mouth);
     if (key !== this.tailKey) { if (this.tailKey === 'none') this.slip.set(0, 0, 0); else this.slip.copy(this.tailWas).addScaledVector(this.tailV, this.dw).sub(V); this.tailKey = key; } this.slip.multiplyScalar(Math.exp((key === 'skiff' ? -8 : -16) * this.dr)); this.tail.copy(V).add(this.slip); if (this.dw > 1e-5) this.tailV.copy(this.tail).sub(this.tailWas).divideScalar(this.dw).clampLength(0, 45); this.tailWas.copy(this.tail);
   }
