@@ -1,3 +1,4 @@
+import { clearOwnEffects } from '../../combat/ult-effects';
 import { endUlt } from '../../combat/player';
 /** 灵阵装配：槽位解锁、上阵/换位/卸下、阵谱切换、灵伤与驻守的离阵与归位 */
 import { clearForms } from '../../combat/stance';
@@ -33,6 +34,7 @@ function swapReady(p: PlayerEnt, w: World): boolean {
 }
 /** 阵容变化后的统一收尾：重编译、随行、外观、特效、事件 */
 export function commit(p: PlayerEnt, w: World | undefined, before: Loadout, announce: boolean) {
+  if (w) clearOwnEffects(w, p);
   if (w && p.ultOn?.style) endUlt(w, p); else if (w) clearForms(w, p);
   const g = gameOf(p), now = current(p); svc.recompile(p); svc.refreshCompanions(p); g.dirty(p, 'presets', 'loadout', 'beasts', 'profile'); if (!w) return; w.touch(p);
   for (const s of LOADOUT_SLOTS) {

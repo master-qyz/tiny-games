@@ -1,6 +1,6 @@
 import { LINK_FLOW } from './rules';
-import { artHit, artKill } from './ultimate';
-import { ULT_RULE, ULT_STYLES, markBonus } from '../../shared/data/ult-styles';
+import { artHit, artKill, braceHurt } from './ultimate';
+import { ULT_RULE, ULT_STYLES, markBonus, spiritCount } from '../../shared/data/ult-styles';
 /** 伤害 / 治疗 / 触发器 / 死亡 */
 import type { Element, Payload, Proc, ProcEvent } from '../../shared/types';
 import { MORPH, QI, TICK_RATE, ULT_MAX } from '../../shared/constants';
@@ -93,8 +93,11 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   if (tgt.hp <= 0 || tgt.dead || !(n > 0) || !Number.isFinite(n)) return 0; const src = o.src ?? null;
   if (hasStatus(tgt, 'invuln') && !(o.trueDmg && !src)) return 0;
   if (src?.kind === 'player' && !src.ultOn && (uc(src).flow ?? 0) > w.time && !o.trueDmg) n *= 1 + LINK_FLOW;
-  const guard = tgt.kind === 'player' && tgt.ultOn?.style;
-  if (guard && !o.trueDmg) n *= ULT_RULE.taken;
+  const guard = tgt.kind === 'player' && tgt.ultOn?.style ? tgt.ultOn : undefined;
+  if (guard && !o.trueDmg) {
+    n *= ULT_RULE.taken;
+    if (guard.style === 'pack') n *= 1 - spiritCount(guard.seg ?? 0) * ULT_STYLES.pack.resistEach;
+  }
   const st = uc(tgt), dream = tgt.buffs.find(b => b.id === 'dream');
   if (dream?.data && !o.trueDmg) { dream.data.acc = ((dream.data.acc as number) ?? 0) + n; dream.data.src = src; w.fx({ f: 'dmg', id: tgt.id, n: Math.ceil(n), crit: o.crit, el: o.el, src: src?.id, x: tgt.x, y: tgt.y + tgt.height, z: tgt.z }); return n; }
   if (!o.dot && !o.trueDmg && hasStatus(tgt, 'sleep')) clearStatus(w, tgt, 'sleep');
@@ -114,6 +117,9 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     }
   }
   const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
+  // 盾全挡住也算接招，灵链分伤、反射、场域跳伤和环境伤不算。
+  if (guard?.style === 'brace' && tgt.kind === 'player' && src && hostile(src, tgt) && here(w, src)
+    && !o.echo && !o.dot && !o.trueDmg && !o.ctx?.periodic && o.ctx?.key !== 'reaction') braceHurt(w, tgt);
   if (st.armor && n < full) st.armor.blocked = true;
   if (st.follow?.slot === 'armor' && n < full) st.follow.blocked = true;
   if (tgt.kind === 'beast' && tgt.ai.mercy > w.time) n = Math.min(n, Math.max(0, tgt.hp - 1));   // 契符正飞向它、或刚挣脱：留一口气，免得误杀

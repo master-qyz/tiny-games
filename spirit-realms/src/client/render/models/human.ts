@@ -125,11 +125,11 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   /** 换了骨架：蒙在身上的甲与靴重造一份 */
   const refit = () => { for (const s of ['armor', 'wing'] as const) if (worn[s]) { worn[s]!.key = ''; soulSlot(s, last, false); } wear([]); clothe(); };
   // 实体根节点的可见性由视锥管理。只隐藏内层，武器和人物一起出现；网慢时先露出旧模型，不让人凭空消失。
-  let shy: ReturnType<typeof setTimeout> | undefined;
-  if (av && !avatar) { inner.visible = false; shy = setTimeout(() => { inner.visible = true; }, 2000); }
+  let shy: ReturnType<typeof setTimeout> | undefined, waiting = !!av && !avatar;
+  if (av && !avatar) { inner.visible = false; shy = setTimeout(() => { waiting = false; inner.visible = true; }, 2000); }
   if (av && !avatar) void waitAvatar(look0()).then(data => {
     clearTimeout(shy); if (dead) return;
-    inner.visible = true;
+    waiting = false; inner.visible = true;
     if (!data) return;
     const u = uniform(), cs = casts(), next = build(data); if (!next) return;
     opt.beforeSwap?.();
@@ -147,6 +147,8 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
 
   const upd = (dt: number, s: AnimState) => {
     if (dead) return; tick(); dt = Math.min(dt, 0.25); an.update(dt, s, I, root); const o = an.out, W = an.W, P = an.P; A.handR.rotation.y = o.roll[0]; A.handL.rotation.y = o.roll[1];
+    // 回影落点已经同步到实体，飞行期间只显示墨身，保留骨架更新供残影使用。
+    inner.visible = !waiting && !(an.ult?.style === 'shadow' && an.ult.t >= .15 && an.ult.t < .63);
     if (o.face !== cf) { cf = o.face; if (avatar) avatar.face(cf); else { faceOffset(cf, face); for (const m of body.mats) m.u.uFrame.value.copy(face); bust?.face(cf); } } bust?.update(dt);
     if (flT > 0) { flT = Math.max(0, flT - dt); const a = flA * Math.min(1, (flT / flD) * 1.5); each(i => i.each(u => { u.uFlash.value.w = a; })); }
     // 装备环境

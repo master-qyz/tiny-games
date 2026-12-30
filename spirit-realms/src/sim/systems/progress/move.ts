@@ -32,7 +32,7 @@ export function support(w: World, x: number, z: number, y: number) { const t = w
 const correct = (w: World, p: PlayerEnt, force = false) => { const v = priv(p), t = gameOf(p).save.played; if (!force && t - v.corrAt < 0.2) return; v.corrAt = t; gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'correct' }); };
 /** 位移技能开始时一次性放宽预算 */
 function impulse(w: World, p: PlayerEnt) { const v = priv(p); if (p.impulseUntil > v.lastImp + 1e-6) { v.lastImp = p.impulseUntil; v.freeUntil = p.impulseUntil + 1.5; v.budget = Math.max(v.budget, IMPULSE_CAP); v.airT = 0; v.airN = 0; } return w.time < v.freeUntil; }
-export function resetMove(p: PlayerEnt) { const v = priv(p); uc(p).travel = uc(p).boost = undefined; v.lastImp = 0; v.freeUntil = 0; v.budget = 10; v.groundY = p.y; settle(v, p.y); v.fallT = 0; p.airborne = 0; }
+export function resetMove(p: PlayerEnt) { const v = priv(p); uc(p).travel = uc(p).boost = undefined; v.warp = undefined; v.lastImp = 0; v.freeUntil = 0; v.budget = 10; v.groundY = p.y; settle(v, p.y); v.fallT = 0; p.airborne = 0; }
 const settle = (v: Priv, y: number) => { v.airT = v.airN = 0; v.rose = false; v.airY = v.fallY = y; };
 
 /** 服务器强制位移（复活、传送石、调试传送） */
@@ -41,8 +41,19 @@ export function place(w: World, p: PlayerEnt, x: number, z: number, y?: number) 
   p.x = x; p.z = z; p.y = y ?? w.ground(x, z); p.vx = p.vy = p.vz = 0; p.impulseUntil = w.time + 0.5; w.reindex(p); resetMove(p); if (!w.isVoid(x, z)) p.safePos = [p.x, p.y, p.z];
   gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'tp' });
 }
-export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }) {
+// 回影按绝对坐标同步。客户端确认前，路上还有起点发来的移动包，不可把它们当成新的行走。
+export function returnShadow(w: World, p: PlayerEnt, x: number, y: number, z: number) {
+  const id = w.game.nextId(), v = priv(p), budget = v.budget;
+  uc(p).dash = undefined; p.impulseUntil = 0;
+  p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; p.safePos = [x, y, z];
+  w.reindex(p); resetMove(p); v.budget = Math.min(2, budget); v.warp = { id, until: w.time + 2 };
+  w.game.send(p, { m: 'move', why: 'tp', x, y, z, warp: id });
+}
+export function onMove(w: World, p: PlayerEnt, c: { warp?: number; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }) {
   if (p.hp <= 0 || p.downed !== undefined) return; if (![c.x, c.y, c.z, c.rot].every(Number.isFinite)) return;
+  const state = priv(p);
+  if (state.warp && state.warp.id !== c.warp && state.warp.until > w.time) return;
+  state.warp = undefined;
   const s = uc(p), wing = s.wing, airStep = !!wing?.jumped || p.airborne >= .15;
   const canStep = wing && !wing.airStep && (wing.form === 'wings' || wing.form === 'boots' || p.statuses.some(s => s.id === 'feather'));
   const jumped = c.jump && c.seq > p.lastSeq && c.y > p.y && (!airStep || canStep || !wing && p.statuses.some(s => s.id === 'feather'));

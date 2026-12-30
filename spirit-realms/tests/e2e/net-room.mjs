@@ -59,8 +59,12 @@ chapter('两人绝技互见', async () => {
     await g.cheat('heal'); await takeFx(g);
     await g.until(() => window.__app.store.vit.value.ult >= 100 && !!window.__app.store.loadout.value.compiled.ult, null, 5000, '四主位至少两只且真气满');
   }));
+  // 打法跟着甲位灵兽走：甲换成青叶狐放九刃，乙留着石甲豚放金钟，一次看两种
+  await a.ev(() => { const s = window.__app.store; window.__app.send({ c: 'loadout', slot: 'armor', uid: s.beasts.value.find(b => b.sp === 'leafox').uid }); }); await c.ev(() => { const s = window.__app.store; window.__app.send({ c: 'loadout', slot: 'armor', uid: s.beasts.value.find(b => b.sp === 'pebblehog').uid }); }); await sleep(800);
+  await Promise.all(pair.map(g => g.until(() => !!window.__app.store.loadout.value.compiled.ult && window.__app.store.vit.value.ult >= 100, null, 5000, '换甲后仍能变身')));
+  const style = { 甲: 'nine', 乙: 'brace' };
   for (const g of pair) { await g.grab(); await g.key('KeyV'); }
-  await Promise.all(pair.map(g => g.until(() => window.__app.store.vit.value.ultOn?.style === 'nine', null, 6000, '九刃合一')));
+  for (const [g, who] of [[a, '甲'], [c, '乙']]) await g.until(k => window.__app.store.vit.value.ultOn?.style === k, style[who], 6000, who + '变身成 ' + style[who]);
   await a.cheat('spawn pebblehog 60 4');
   // 同一批野兽，分别锁最近的一只，用正常攻击攒够两人的九格。
   const full = async g => g.ev(() => {
@@ -79,10 +83,10 @@ chapter('两人绝技互见', async () => {
   for (const g of pair) { ok(await g.p.locator('.core.art.charged').count(), '绝技键未亮'); await g.key('KeyV'); }
   for (const [g, name] of [[a, '乙'], [c, '甲']]) {
     const id = (await sees(g))[name].id;
-    await g.until(id => window.__fx.some(e => e.f === 'ultburst' && e.src === id && e.style === 'nine' && e.n === 9), id, 7000, '看到' + name + '的九刃');
+    await g.until(([id, k]) => window.__fx.some(e => e.f === 'ultburst' && e.src === id && e.style === k && e.n === 9), [id, style[name]], 7000, '看到' + name + '的绝技');
     ok(await g.ev(() => !!window.__app.store.vit.value.ultOn), '绝技后退出变身');
   }
-  await a.cheat('kill 60'); return '两人各放一次，双方收到对方的九刃';
+  await a.cheat('kill 60'); return '两人各放一次，甲看到乙的金钟，乙看到甲的九刃';
 });
 chapter('倒地与救起', async () => {
   await a.cheat('kill 60'); await gather2(); await c.cheat('god', 'kill me'); await c.until(() => window.__app.ui.current === 'death', null, 8000, '乙的倒地界面'); await sleep(400); await c.shot('联机-倒地'); ok((await c.text('.death')).includes('甲'), '倒地界面没说谁在附近'); await until(async () => (await sees(a))['乙'].down, '甲看到乙倒地');

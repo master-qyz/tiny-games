@@ -1,3 +1,4 @@
+import { buildSix, crests } from './shell-sigil-six';
 /**
  * 专属灵甲登记表：灵兽 → 甲/遁/器/刃各自的构建函数。登记了就用专属的，没登记的先用 ghost.ts 把现有模型画成灵体。
  * 青叶狐是样例：外形定稿后只换 shell-leafox.ts 一个文件，这里不用动。
@@ -13,6 +14,7 @@ import { forgeStep, forgeRelic } from './shell-forge-kit';
 import { forgeEdge } from './shell-forge-edge';
 import type { WingMeta } from './wing';
 import { buildSigil } from './shell-sigil';
+import { ULT_BEASTS } from '../../../../shared/data/ult-beasts';
 import { getSpecies } from '../../../../shared/data';
 import { lightArmor } from './shell-light';
 import { buildLeafoxEdge } from './shell-leafox-blade';
@@ -30,8 +32,8 @@ export interface ShellSet {
 const light = (sp: Parameters<typeof lightArmor>[0]): ShellSet => ({ get pal() { return ghostPal(sp); }, armor: loose => lightArmor(sp, loose) });
 export const SHELLS: Record<string, ShellSet> = {
   leafox: { pal: LEAFOX_PAL, armor: l => pick(buildLeafox(l), ['armor']), step: l => pick(buildLeafox(l), ['step']), grand: buildLeafoxWheel, blade: buildLeafoxEdge },
-  skyqilin: { pal: { beam: '#935aff' }, wing: { style: 'feet' }, armor: l => forgeArmor(true, l), step: l => forgeStep(true, l), relic: () => forgeRelic(true), blade: t => forgeEdge(true, t), grand: () => buildSigil('thunder', true) },
-  swordspirit: { pal: { beam: '#4aafff', gold: '#d89539' }, wing: { style: 'board', mounted: true, stand: [.092, -.014], lift: .115 }, armor: l => forgeArmor(false, l), step: l => forgeStep(false, l), relic: () => forgeRelic(false), blade: t => forgeEdge(false, t), grand: () => buildSigil('sword', true) },
+  skyqilin: { pal: { beam: '#935aff' }, wing: { style: 'feet' }, armor: l => forgeArmor(true, l), step: l => forgeStep(true, l), relic: () => forgeRelic(true), blade: t => forgeEdge(true, t), grand: () => buildSigil('thunder', true, 'skyqilin') },
+  swordspirit: { pal: { beam: '#4aafff', gold: '#d89539' }, wing: { style: 'board', mounted: true, stand: [.092, -.014], lift: .115 }, armor: l => forgeArmor(false, l), step: l => forgeStep(false, l), relic: () => forgeRelic(false), blade: t => forgeEdge(false, t), grand: () => buildSigil('sword', true, 'swordspirit') },
   phoenixling: light('phoenixling'), voltel: light('voltel'), gravebat: light('gravebat'),
 };
 const KEY: Record<ActiveSlot, 'armor' | 'step' | 'relic' | 'blade'> = { weapon: 'blade', armor: 'armor', wing: 'step', relic: 'relic' };
@@ -41,12 +43,17 @@ export function shellOf(slot: ActiveSlot, sp: string, o: { loose?: boolean; type
   const f = SHELLS[sp]?.[KEY[slot]]; if (!f) return null; const k = `${slot}:${sp}:${o.loose ? 1 : 0}:${o.type ?? ''}`, h = geos.get(k); if (h !== undefined) return h;
   const g = slot === 'weapon' ? SHELLS[sp].blade!(o.type!) : slot === 'relic' ? SHELLS[sp].relic!() : SHELLS[sp][slot === 'armor' ? 'armor' : 'step']!(!!o.loose); geos.set(k, g); return g;
 }
-/** 通用光轮按兽纹共享几何，异色与元素只换实例光色。 */
+/** 变身主件按物种缓存，格数和出手动画仍由各自的穿戴实例维护。 */
 export function grandOf(sp: string): Geo | null {
   const d = getSpecies(sp); if (!d) return null;
-  const f = SHELLS[sp]?.grand, mark = d.body.features.find(x => x.startsWith('mark:'))?.slice(5) ?? 'rune';
-  const k = f ? 'grand:' + sp : 'sigil:' + mark;
-  if (!geos.has(k)) geos.set(k, f ? f() : buildSigil(mark));
+  const k = 'grand:' + sp;
+  if (!geos.has(k)) {
+    const b = ULT_BEASTS[sp], mark = b?.style === 'recall' ? 'sword' : b?.style === 'mark' ? 'thunder'
+      : b?.style === 'nine' ? 'blade' : d.body.features.find(x => x.startsWith('mark:'))?.slice(5) ?? 'rune';
+    const g = crests[sp] ? buildSix(sp) : SHELLS[sp]?.grand?.() ?? buildSigil(mark, false, sp);
+    if (b) Object.assign(g.userData, { color: b.color, pattern: b.pattern, style: b.style });
+    geos.set(k, g);
+  }
   return geos.get(k)!;
 }
 export const shellPal = (sp: string, shiny: boolean): ShellPal => shiny ? ghostPal(sp, true) : SHELLS[sp].pal;

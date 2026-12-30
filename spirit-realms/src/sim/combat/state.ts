@@ -43,7 +43,10 @@ export interface UnitState {
   follow?: import('./follow').Follow;
   landing?: { until: number; run: () => void };
   icd: Map<Proc | string, number>;
-  shields: { n: number; until: number }[];
+  shields: { n: number; until: number; art?: 'brace' | 'variant'; src?: number }[];
+  flowers?: { until: number; ratio: number; src: number }[];
+  petals?: { next: number; until: number; ratio: number; src: number };
+  revealedUntil?: number;
   parry?: { until: number; n: number; ops: SkillOp[]; ctx: CastCtx };
   rebirth?: { ops: SkillOp[]; ctx: CastCtx };
   burrow?: { until: number; ops: SkillOp[]; ctx: CastCtx };

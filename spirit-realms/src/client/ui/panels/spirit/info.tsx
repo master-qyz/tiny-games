@@ -1,4 +1,5 @@
 import { FORMS, STEP } from '../../../../shared/data/forms';
+import { ULT_BEASTS } from '../../../../shared/data/ult-beasts';
 import { ULT_STYLES, styleOf } from '../../../../shared/data/ult-styles';
 /** 灵兽资料的共用段落：四形态、灵纹、工种、牧养。灵兽囊与图鉴都用 */
 import type { App } from '../../../app';
@@ -68,8 +69,8 @@ export function FormNote({ sp, slot }: { sp: string; slot: ActiveSlot }) {
     : '施放后两秒内可接攻击、跳跃或闪避。'}</p>;
 }
 export function ArtCard({ sp }: { sp: string }) {
-  const u = ULT_STYLES[styleOf(sp)];
-  return <div class="art-card"><strong>{'★'.repeat(u.star)} {u.name}</strong><small>甲位 · 变身绝技</small><p>{u.line}</p></div>;
+  const u = ULT_STYLES[styleOf(sp)], b = ULT_BEASTS[sp];
+  return <div class="art-card"><strong>{'★'.repeat(u.star)} {u.name}</strong><small>甲位 · 变身绝技</small><p>{u.line}</p>{b && <p><strong>{b.motif}</strong> · {b.change}</p>}</div>;
 }
 export const UltCard = ({ d }: { d: SpeciesDef }) => <div class="d-morph"><FormNote sp={d.id} slot="wing" /><FormNote sp={d.id} slot="armor" /><ArtCard sp={d.id} /><h4>{d.ult.name}</h4><p>{d.ult.desc}</p><p class="mute">由它领头时先放这一下。放在主位上，变身那 {MORPH.sec} 秒还让你：</p><UltGain u={d.ult} /></div>;
 export const RideCard = ({ d }: { d: SpeciesDef }) => <><p>走法「{GAIT_NAME[rideOf(d.id).gait]}」。{GAIT[rideOf(d.id).gait]}</p><RideFacts sp={d.id} /></>;

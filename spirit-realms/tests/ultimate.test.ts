@@ -120,7 +120,7 @@ it('甲位空取领头，普通世界和联机均有绝技、减伤与光浪', (
 it('试玩轮换甲位不重复上阵，变身中先退出并清空剑、印、冷却', () => {
   const g = trialGame(), c = new FakeConn('local');
   const p = g.join(c, { c: 'join', pid: 'solo', name: '灵师', look: { hue: 0, hair: 0, skin: 0, robe: 0 } })!, w = g.worldOf(p);
-  for (const sp of ['skyqilin', 'swordspirit', 'leafox']) {
+  for (const sp of ['skyqilin', 'swordspirit', 'pebblehog', 'mossbun', 'dewmoth', 'verdantstag', 'pearlclam', 'inkoct', 'leafox']) {
     expect(svc.castSkill(w, p, 'ult', p.aim)).toBe(true); p.cds.wing = 10; switchStyle(g);
     expect(p.compiled.skills.armor?.species).toBe(sp); expect(p.ult).toBe(100); expect(p.ultOn).toBeUndefined(); expect(p.cds).toEqual({});
     const ids = Object.values(p.save.presets[0]); expect(new Set(ids).size).toBe(ids.length);
@@ -141,4 +141,15 @@ it('倒地清雷印，换阵取消在途的光浪和已钉的剑', async () => {
   [lo.armor, lo.weapon] = [lo.weapon, lo.armor]; commit(b.p, b.w, old, false); b.run(.3);
   expect(b.v().ultOn).toBeUndefined(); expect(uc(b.p).art).toBeUndefined();
   expect(b.fx.some(e => e.f === 'ultwave')).toBe(false);
+});
+
+it('试玩能从九式直接选择，首次说明，重复选择不重置战斗', () => {
+  const g = trialGame(), c = new FakeConn('local');
+  const p = g.join(c, { c: 'join', pid: 'solo', name: '灵师', look: { hue: 0, hair: 0, skin: 0, robe: 0 } })!;
+  for (const k of ['shadow','beat','field','pack','bloom','brace','recall','mark','nine'] as const) {
+    switchStyle(g, k); expect(styleOf(p.compiled.skills.armor?.species)).toBe(k);
+    p.ult = 1; switchStyle(g, k); expect(p.ult).toBe(1);
+  }
+  switchStyle(g, 'beat'); g.tick();
+  expect(c.of('toast').filter(q => q.text.includes('踏鼓三连'))).toHaveLength(1);
 });

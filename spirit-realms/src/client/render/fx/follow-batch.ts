@@ -23,7 +23,9 @@ export class FollowBatch {
     float a=ink.a*min(1.,inside*(.44+.28*silk)+glow*1.32+.43*edge);
     vec3 c=mix(ink.rgb*(.55+silk*.65),ink.rgb*1.35,glow);
     c=mix(c,vec3(1.),edge*.97);
-    if(uvw.z>1.5){
+    if(uvw.z>2.5){
+      a=ink.a*(1.-smoothstep(.61,.72+aa,x));c=ink.rgb;glow=0.;
+    }else if(uvw.z>1.5){
       float z=uvw.y+.69, l=clamp(1.-z*.72,0.,1.);
       float fringe=exp2(-abs(z)*5.4), r=1.-smoothstep(.064,.135+aa*.52,abs(z));
       float f=smoothstep(.0,.095,uvw.x)*smoothstep(.0,.095,1.-uvw.x);
@@ -90,7 +92,7 @@ export class FollowBatch {
     }
     return true;
   }
-  strip(steps: number, pair: (u: number) => [Pt, Pt], a = 1, gold = false, ray: boolean | 2 = false) {
+  strip(steps: number, pair: (u: number) => [Pt, Pt], a = 1, gold = false, ray: boolean | 2 | 3 = false) {
     if (this.n + 2 * (steps + 1) > N || a * this.alpha < .005) return;
     if (steps === 4 && !ray && this.hammer(pair)) return;
     this.grip = this.tip = undefined;

@@ -1,6 +1,8 @@
 /** 倒地、救援、坠海、复活、就寝 */
 import type { PlayerEnt, Unit } from '../../ents';
 import type { World } from '../../world';
+import { clearArt } from '../../combat/ultimate';
+import { uc } from '../../combat/state';
 import { DAY_LEN } from '../../../shared/constants';
 import { playerBase } from '../../../shared/formulas';
 import { gameOf, svc } from '../../services';
@@ -12,7 +14,10 @@ const say = (p: PlayerEnt, text: string) => gameOf(p).all({ m: 'chat', from: '�
 const mates = (w: World, p: PlayerEnt) => [...w.players.values()].filter(o => o !== p && o.conn && alive(o) && (!p.realm || o.realm?.squad === p.realm.squad));
 
 function downPlayer(w: World, p: PlayerEnt, killer: Unit | null) {
-  if (p.downed !== undefined) return; const v = priv(p); p.hp = 0; p.shield = 0; p.ultOn = undefined;
+  if (p.downed !== undefined) return;
+  clearArt(w, p);
+  const s = uc(p); s.flowers = s.petals = undefined; s.shields.length = 0; s.revealedUntil = undefined;
+  const v = priv(p); v.warp = undefined; p.hp = 0; p.shield = 0; p.ultOn = undefined;
   if (v.god) { p.hp = p.stats.maxHp; return; }
   const t = w.terrain; p.fell = t.void !== null && support(w, p.x, p.z, p.y) <= t.void || undefined;   // 在岛外倒下的，谁也够不着
   p.downed = !p.fell && mates(w, p).length ? DOWN_TEAM : DOWN_SOLO; v.downAt = clock(p); v.killer = killer?.id; v.revive = undefined; v.sleeping = undefined;

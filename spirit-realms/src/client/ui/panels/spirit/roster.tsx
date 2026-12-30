@@ -11,6 +11,7 @@ import { BeastPic, beastName, cx } from '../../kit';
 import { vh, vw } from '../../local';
 import { Ico } from '../../icons';
 import { isActive, isRune, slotOf, unfit } from './calc';
+import { ULT_STYLES, styleOf } from '../../../../shared/data/ult-styles';
 import { Filters, sift } from './filter';
 import { choose, drag, filter, filtering, focusSet, grab, hover, overlay, page, pinned, resetPreview, sel, type Model } from './model';
 import { GAIT, Memo, SpiritNav } from './info';
@@ -43,7 +44,7 @@ export function Roster({ m, pc, children }: { m: Model; pc: boolean; children: C
   });
   return <aside class={cx('a-roster', dg?.from && dg.out && 'drop')}>
     <div class="a-lh">{pick ? <>给<Mark s={s} />换灵兽</> : <>灵兽<b>{count}</b></>}
-      <button class={cx('a-filter', (show || f.fam || f.sig || f.work || f.st) && 'act')} aria-expanded={show} onClick={() => { filtering.value = !show; if (!show) focusSet.value = null; }}><Ico id="sort" />筛选</button>
+      <button class={cx('a-filter', (show || f.art || f.star || f.fam || f.sig || f.work || f.st) && 'act')} aria-expanded={show} onClick={() => { filtering.value = !show; if (!show) focusSet.value = null; }}><Ico id="sort" />筛选</button>
       {!pc && <button onClick={() => choose(s)} aria-label={pick ? '取消' : '收起'}>{pick ? '取消' : <Ico id="close" />}</button>}</div>
     {(!small || show) && <div class="a-elements" role="group" aria-label="元素">{(['', ...Object.keys(paint)] as (Element | '')[]).map(e =>
       <button key={e} aria-label={e ? ELEMENT_INFO[e].name : '全'} aria-pressed={e === f.el} style={{ '--k':e ? paint[e] : 'white' }} onClick={() => { filter.value = { ...f,el:f.el === e ? '' : e }; }}><span>{e ? <Ico id={e} /> : '全'}</span></button>)}</div>}
@@ -64,6 +65,7 @@ const rest = (uid: string | null, ms = 45) => {
 };
 function Item({ b,s,on,act,bad,lift,pick,pc }: { b: BeastInst; s: LoadoutSlot; on?: LoadoutSlot; act: boolean; bad: string; lift: boolean; pick: boolean; pc: boolean }) {
   const d = getSpecies(b.sp)!, [t,sub] = asSlot(b,s), own = d.signature === s, rank = masteryRank(b.mastery);
+  const art = ULT_STYLES[styleOf(b.sp)];
   const click = () => {
     rest(null,0);
     if (!pick && on) return choose(on);
@@ -77,7 +79,7 @@ function Item({ b,s,on,act,bad,lift,pick,pc }: { b: BeastInst; s: LoadoutSlot; o
     <button title={`${beastName(b)} ${b.lv}级 ${b.shiny ? '异色' : ''}${rank > 1 ? rank === 3 ? '三阶' : '二阶' : ''} ${t} · ${sub}`}
       onPointerDown={e => { if (!bad) grab(e,b.uid,undefined,t2 => { if (t2) live.equip(t2,b.uid); }); }} onClick={click}>
       <span class="a-face"><BeastPic sp={b.sp} shiny={b.shiny} size={100} />{!pick && <b>{b.lv}</b>}</span>
-      <span class="a-label">{beastName(b)}{pick && <small>{t}</small>}</span>
+      <span class="a-label">{beastName(b)}{pick && <small>{s === 'armor' ? '★'.repeat(art.star) + ' ' + art.name : t}</small>}</span>
       {pick && act && !pc && <span class="a-desc" title="再点细看">{isActive(s) ? d.forms[s].skill.desc : s === 'core' ? `${sub}。${GAIT[rideOf(d.id).gait]}` : sub}</span>}
       {pick && own && <i class="a-tag">本命</i>}{on && <Mark s={on} />}{bad && <i class="a-bad">{bad}</i>}
     </button></div>;

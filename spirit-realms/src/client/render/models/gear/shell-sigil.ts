@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crestTile, paintCrests } from './shell-sigil-six';
 import { ShellBuilder, type P3, type TailMotion } from './shell';
 
 /** 一张线刻图集。红通道白芯，蓝通道金，绿通道控外晕。 */
@@ -39,10 +40,11 @@ const motion = (): TailMotion => {
 };
 
 /** 九剑按扇面展开，雷片与通用铭牌的下两格给后腰留缺口，避免和腰甲叠住。 */
-export function buildSigil(mark: string, fitted = false) {
-  const b = new ShellBuilder(), sword = mark === 'sword', thunder = mark === 'thunder';
-  const root: P3 = [0, fitted ? (sword ? 1.19 : 1.58) : sword ? 1.105 : 1.42, -.32], tile = marks.includes(mark) ? marks.indexOf(mark) : 2;
-  const angle = sword ? .342 : fitted ? .54 : .636;
+export function buildSigil(mark: string, fitted = false, sp?: string) {
+  const crest = sp ? crestTile(sp) : -1;
+  const b = new ShellBuilder(), sword = mark === 'sword', blade = mark === 'blade', thunder = mark === 'thunder';
+  const root: P3 = [0, fitted ? (sword ? 1.19 : 1.58) : sword || blade ? 1.105 : 1.42, -.32], tile = marks.includes(mark) ? marks.indexOf(mark) : 2;
+  const angle = blade ? .39 : sword ? .342 : fitted ? .54 : .636;
   for (let i = 0; i < 9; i++) {
     const j = (i + 1) >> 1, a = (i % 2 ? 1 : -1) * j * angle, u = sin(a), v = cos(a);
     b.piece(mark + i, { bone: 'hips', set: 'grand', tail: i + 1, root, clean: true, at: j * .19 }, () => {
@@ -52,8 +54,18 @@ export function buildSigil(mark: string, fitted = false) {
         const id = b.v(point(x, y, z), Math.max(0, Math.min(1, (y - .34) * (sword ? 1 : 1.45))), g);
         ids[id] = uv ?? [510 / 512, 510 / 512]; return id;
       };
-      const st = (x: number, y: number): [number, number] => [(64 + tile % 4 * 128 + x) / 512, (64 + (tile >> 2) * 128 - y) / 512];
-      if (sword) {
+      const st = (x: number, y: number): [number, number] => crest >= 0
+        ? [((crest % 8) * 128 + 64 + x) / 1024, ((crest >> 3) * 128 + 64 - y) / 1024]
+        : [(64 + tile % 4 * 128 + x) / 512, (64 + (tile >> 2) * 128 - y) / 512];
+      if (blade) {
+        const sign = i % 2 ? 1 : -1, len = 1.37 - j * .066;
+        let last: number[] = [];
+        for (const [h, w, off, t] of [[.23, .01, 0, -62], [.58, .08, 0, -59], [.8, .137, .02, 12], [.91, .082, .059, 59], [1, .001, .15, 62]]) {
+          const row = [-1, 0, 1].map(q => vert(q * w + off * sign, h * len, q ? 0 : -.035, h > .95 ? 1.4 : 0, st(q * 58, t)));
+          if (last.length) for (const k of [0, 1]) b.f([last[k], row[k], row[k + 1], last[k + 1]], .25, 0, [k ? 0 : 1, 0, k ? 1 : 0, 0]);
+          last = row;
+        }
+      } else if (sword) {
         const h = .702 - j * .036, l = .665 - j * .021;
         const ring = (y: number, x: number, z: number, g: number) => [[0, y + x * 1.35], [x, y], [0, y - x * 1.35], [-x, y]].map(([dx, dy]) => vert(dx, dy, z, g));
         const a = ring(h, .076, -.016, 1.06), c = ring(h, .051, -.032, 1.35);
@@ -87,7 +99,7 @@ export function buildSigil(mark: string, fitted = false) {
   b.piece('arc', { bone: 'hips', set: 'grand', tail: 10, root, clean: true, at: .6 }, () => {
     for (const r of sword ? [.84, 1.09] : [.493, .787]) {
       let prev: number[] = [];
-      const n = 72, span = sword ? 1.48 : fitted ? 2.32 : PI;
+      const n = 72, span = blade ? 1.65 : sword ? 1.48 : fitted ? 2.32 : PI;
       for (let i = 0; i <= n; i++) {
         const a = span * (i / n * 2 - 1), jag = thunder && r > .6, d = r + (jag ? .049 * sin(34 * a) : 0);
         const row = [-1, 1].map(q => {
@@ -100,6 +112,6 @@ export function buildSigil(mark: string, fitted = false) {
     }
     b.mapUV(() => [.995, .995]);
   }).one();
-  const geo = b.build(undefined, { full: '', half: '', paint: sigilMap });
+  const geo = b.build(undefined, { full: '', half: '', paint: crest >= 0 ? paintCrests : sigilMap });
   Object.assign(geo.userData, { motion, stiff: 1, film: .55, time: [.68, .32] }); return geo;
 }

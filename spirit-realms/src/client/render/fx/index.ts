@@ -45,7 +45,7 @@ export function createFx(c: Ctx): FxSystem {
       case 'op': { const D = k.dist(e.x, e.y, e.z); if (D > 130 && !e.p.redir) return; op(k, e as OpEv); break; }
       case 'projEnd': { const q = k.ids.get(e.id) as { pr?: { x: number; y: number; z: number } } | undefined; if (q?.pr) { q.pr.x = e.x; q.pr.y = e.y; q.pr.z = e.z; } k.kill(e.id, e.hit); break; }
       case 'end': k.kill(e.id, false); break;
-      case 'cast': if (e.key === 'attack' && e.anim === 'raise') raiseNine(k, e.src); within(e.src === c.store.you ? { ...mkCx(0, 2), local: true } : k.side(e.src).foe ? mkCx(1) : BASE, () => cast(k, e)); break; case 'tele': within(!e.src || k.side(e.src).foe ? mkCx(1) : BASE, () => tele(k, e)); break; case 'dmg': num.hit(e); break; case 'reaction': reaction(k, num, e); break; case 'hitNode': hitNode(k, e); break; case 'capture': capture(k, e); break;
+      case 'cast': if (e.key === 'attack' && e.anim === 'raise') raiseNine(k, e.src, e.dur); within(e.src === c.store.you ? { ...mkCx(0, 2), local: true } : k.side(e.src).foe ? mkCx(1) : BASE, () => cast(k, e)); break; case 'tele': within(!e.src || k.side(e.src).foe ? mkCx(1) : BASE, () => tele(k, e)); break; case 'dmg': num.hit(e); break; case 'reaction': reaction(k, num, e); break; case 'hitNode': hitNode(k, e); break; case 'capture': capture(k, e); break;
       case 'morph': morph(k, e); break; case 'ult': within(k.side(e.src).foe ? mkCx(1) : k.side(e.src).me ? mkCx(0, 2) : BASE, () => ult(k, e)); break; case 'die': die(k, e); break; case 'level': level(k, e); break; case 'text': text(k, num, e); break; case 'emote': emote(k, e); break; case 'mark': mark(k, e); break; case 'magic': magic(k, e); break;
       case 'sfx': break;
     }

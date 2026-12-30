@@ -1,6 +1,6 @@
 import { addHate, provoke } from '../../sim/systems/ai/threat';
 import { LOADOUT_SLOTS } from '../../shared/types';
-import { ULT_STYLES, STYLES, styleOf } from '../../shared/data/ult-styles';
+import { STYLES, ULT_STYLES, styleOf, type UltStyle } from '../../shared/data/ult-styles';
 import { commit } from '../../sim/systems/ai/loadout';
 import { endUlt, maxSp } from '../../sim/combat/player';
 import { uc } from '../../sim/combat/state';
@@ -24,7 +24,7 @@ export function trialGame() {
       s.beasts.push(b); s.codex[sp] = { seen: true, caught: 1, forms: [] }; return b.uid;
     };
     s.presets[0] = { armor: add('leafox'), weapon: add('cindercub'), wing: add('starbeetle'), relic: add('frostowl'), core: add('skyqilin') };
-    for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'auroray', 'coralturtle', 'voltel', 'cloudsheep', 'galehawk', 'soulcat', 'gearmouse', 'swordspirit', 'voidmantis']) add(sp);
+    for (const sp of ['mossbun', 'pebblehog', 'dewmoth', 'magmole', 'sandviper', 'snowpaw', 'pearlclam', 'coralturtle', 'verdantstag', 'cloudsheep', 'galehawk', 'inkoct', 'gearmouse', 'swordspirit', 'voidmantis']) add(sp);
     svc.recompile(p); p.hp = p.stats.maxHp; p.sp = playerBase(lv).sp * (1 + (p.stats.mods.sp ?? 0)); p.ult = ULT_MAX;
 
     const field = game.worldOf(p); field.practice = true;
@@ -64,14 +64,17 @@ export function trialGame() {
   return game;
 }
 
-export function switchStyle(game: Game) {
+const tried = new WeakMap<Game, Set<UltStyle>>();
+export function switchStyle(game: Game, choice?: UltStyle) {
   const p = game.players.get('solo');
   if (!p || !game.opts.solo || !p.hp || p.downed !== undefined) return;
   const w = game.worldOf(p); if (!w.practice) return;
   const lo = p.save.presets[p.save.preset], before = { ...lo };
   const now = styleOf(p.compiled.skills.armor?.species ?? p.compiled.ult?.lead);
-  const sp = ULT_STYLES[STYLES[(STYLES.indexOf(now) + 1) % STYLES.length]].sp;
-  const uid = p.save.beasts.find(b => b.sp === sp)?.uid; if (!uid) return;
+  const next = choice ?? STYLES[(STYLES.indexOf(now) + 1) % STYLES.length];
+  if (!STYLES.includes(next)) return;
+  const style = ULT_STYLES[next], sp = style.sp;
+  const uid = p.save.beasts.find(b => b.sp === sp)?.uid; if (!uid || uid === lo.armor) return;
   if (p.ultOn) endUlt(w, p);
   const from = LOADOUT_SLOTS.find(s => lo[s] === uid);
   if (from) lo[from] = lo.armor;
@@ -79,5 +82,7 @@ export function switchStyle(game: Game) {
   commit(p, w, before, false);
   const s = uc(p); s.queue = undefined; s.busy = 0; s.castId++;
   p.cds = {}; p.ult = ULT_MAX; p.sp = maxSp(p); p.hp = p.stats.maxHp;
-  const style = ULT_STYLES[styleOf(sp)]; svc.toast(p, style.name + ' · ' + style.line);
+  const seen = tried.get(game) ?? new Set<UltStyle>(['nine']);
+  if (!seen.has(next)) svc.toast(p, style.name + ' · ' + style.line);
+  seen.add(next); tried.set(game, seen);
 }

@@ -1,4 +1,5 @@
-import { startArt, burst, waitTime, clearArt, tickArt, wave, replaceCast } from './ultimate';
+import { tickFlowers } from './ult-effects';
+import { startArt, burst, preview, waitTime, clearArt, tickArt, wave, replaceCast } from './ultimate';
 /** 玩家出招：普攻连段、四位幻技、合体技、变身、闪避、预输入与资源回复 */
 import type { ActiveSlot, CompiledSkill, SkillKey } from '../../shared/types';
 import { ACTIVE_SLOTS, ELEMENTS } from '../../shared/types';
@@ -56,13 +57,13 @@ export function futile(p: PlayerEnt, key: SkillKey | 'dodge'): boolean {
 }
 
 // ───────── 幻技 / 合体技 ─────────
-export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): boolean {
+export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim, keyDown?: import('./ult-beat').Press): boolean {
   if (key === 'basic') return basicAttack(w, p, aim); if (!setAim(w, p, aim)) return false;
   if (key === 'ult') {
     if (!uc(p).art || pinned(w, p)) return ascend(w, p);
-    if (burst(w, p, facing(p))) return true;
-    say(w, p, !able(p) || hasStatus(p, 'silence') ? '受控中，暂不能放绝技' :
-      ULT_STYLES[uc(p).art!.gauge.style].hint);
+    if (burst(w, p, facing(p), keyDown)) return true;
+    const g = preview(w, p)!;
+    say(w, p, g.blocked ?? (g.style === 'pack' && g.seg >= 3 ? '十二米内没有可见敌人' : ULT_STYLES[g.style].hint));
     return false;
   } const s = uc(p), sk = key === 'combo' ? p.compiled.combo : p.compiled.skills[key];
   if (!sk || !able(p) || (key !== 'combo' && !svc.slotUnlocked(p, key))) return false; if (hasStatus(p, 'silence')) { say(w, p, '灵力被封，无法施展幻技'); return false; }
@@ -148,6 +149,7 @@ export function dodge(w: World, p: PlayerEnt, rot: number): boolean {
 export function tickPlayer(w: World, p: PlayerEnt, dt: number) {
   const s = uc(p), m = p.stats.mods;
   if (p.animLock > 0 && (p.animLock -= dt) <= 0) { p.animLock = 0; if (p.hp > 0 && p.downed === undefined && (p.anim === 'attack' || p.anim === 'hurt' || p.anim === 'dodge' || p.anim === 'work')) p.anim = 'idle'; }
+  if (s.flowers || s.petals) tickFlowers(w, p);
   if (s.follow || s.landing || s.wing || s.armor || s.art) tickFollow(w, p);
   if (p.ultOn) tickUlt(w, p, dt); else if (s.ulting) endUlt(w, p);
   if (p.hp <= 0) { s.queue = undefined; return; } const calm = w.time - Math.max(p.lastCombat, p.lastHurt) > 5;

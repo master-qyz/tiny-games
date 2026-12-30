@@ -39,8 +39,10 @@ export const goodStatus = (id: StatusId) => !!STATUS[id]?.good;
 /** 此刻全部临时加成，一条一个来源。refreshStats 用它求和，sheet 分区原样发给本人，角色界面据此列出来源 */
 export function tempGains(u: Unit): TempGain[] {
   const l: TempGain[] = [];
+  // 不同阵的减速独立撤销，与普通减速只取最强的一份。
+  const slow = u.statuses.reduce<StatusInst | undefined>((best, s) => s.id === 'slow' && (!best || s.power > best.power) ? s : best, undefined);
   for (const x of u.buffs) if (x.stats) l.push({ k: x.id.startsWith('aura:') ? 'aura' : 'buff', n: x.name, s: x.stats });
-  for (const s of u.statuses) { const d = STATUS[s.id]; if (d?.stats || d?.lock) l.push({ k: 'status', n: s.id, s: d.stats?.(s.power, s.stack) ?? {}, ...(d.lock && s.left > 0 && { lock: true }) }); }
+  for (const s of u.statuses) { if (s.id === 'slow' && s !== slow) continue; const d = STATUS[s.id]; if (d?.stats || d?.lock) l.push({ k: 'status', n: s.id, s: d.stats?.(s.power, s.stack) ?? {}, ...(d.lock && s.left > 0 && { lock: true }) }); }
   if (u.kind === 'player') for (const x of u.save.buffs) l.push({ k: x.food ? 'food' : 'potion', n: x.name, s: x.stats });
   if (u.kind === 'player' && u.ultOn) {
     const excess = l.reduce((n, x) => n + (x.s.atk ?? 0), 0) - ULT_RULE.tempAtk;
@@ -75,8 +77,9 @@ export function recompile(p: PlayerEnt) {
   if (g && [...g.worlds.values()].some(w => w.players.has(p.id))) for (const r of c.resonances) if (!prev.has(r.id)) gameOf(p).bus.emit('resonance', { p, id: r.id });
 }
 
-export function applyStatus(w: World, tgt: Unit, s: StatusApply, src?: Unit | null, atk?: number) {
+export function applyStatus(w: World, tgt: Unit, s: StatusApply & { art?: boolean; field?: boolean }, src?: Unit | null, atk?: number) {
   const d = STATUS[s.id]; if (!d || tgt.hp <= 0 || tgt.dead || !(s.dur > 0)) return;
+  if (s.id === 'stealth' && (uc(tgt).revealedUntil ?? 0) > w.time) return;
   if (s.chance !== undefined && !w.rng.chance(s.chance)) return;
   if (!d.good && s.id !== 'wounded' && hasStatus(tgt, 'invuln')) return;
   let dur = s.dur;
@@ -87,14 +90,14 @@ export function applyStatus(w: World, tgt: Unit, s: StatusApply, src?: Unit | nu
     if (d.hard) { st.ctrlN++; st.ctrlUntil = w.time + dur + 9; } if (dur < 0.1) return;
   }
   const pow = d.dot ? (s.power ?? d.pow) * (atk ?? src?.stats.atk ?? 8) : s.power ?? d.pow, add = Math.max(1, Math.round(s.stack ?? 1));
-  const o = tgt.statuses.find(x => x.id === s.id && (s.id !== 'ultmark' || x.src === src?.id));
-  if (o) { const n = Math.min(d.max, o.stack + add), ch = n !== o.stack || pow > o.power; o.left = Math.max(o.left, dur); o.stack = n; o.power = Math.max(o.power, pow); o.src = src?.id ?? o.src; if (!ch) return; }
-  else tgt.statuses.push({ id: s.id, left: dur, stack: Math.min(d.max, add), power: pow, src: src?.id });
+  const o = tgt.statuses.find(x => x.id === s.id && !!s.field === !!x.field && (s.id !== 'ultmark' && !s.field || x.src === src?.id));
+  if (o) { const n = Math.min(d.max, o.stack + add), ch = n !== o.stack || pow > o.power; o.left = Math.max(o.left, dur); o.stack = n; o.power = Math.max(o.power, pow); o.src = src?.id ?? o.src; if (!s.art) delete o.art; if (!ch) return; }
+  else tgt.statuses.push({ id: s.id, left: dur, stack: Math.min(d.max, add), power: pow, src: src?.id, art: s.art, field: s.field });
   if (d.hard && tgt.kind === 'player') { const st = uc(tgt); st.castId++; st.queue = undefined; }
   if (d.stats || d.lock) refreshStats(tgt); w.touch(tgt);
 }
-export function clearStatus(w: World, tgt: Unit, id: StatusId, owner?: number) {
-  const i = tgt.statuses.findIndex(s => s.id === id && (owner === undefined || owner === s.src)); if (i < 0) return; tgt.statuses.splice(i, 1);
+export function clearStatus(w: World, tgt: Unit, id: StatusId, owner?: number, field?: boolean) {
+  const i = tgt.statuses.findIndex(s => s.id === id && (field === undefined || field === s.field) && (owner === undefined || owner === s.src)); if (i < 0) return; tgt.statuses.splice(i, 1);
   if (id === 'rebirth') uc(tgt).rebirth = undefined; refreshStats(tgt); w.touch(tgt);
 }
 /** 清除全部减益，返回清除数 */
@@ -109,9 +112,16 @@ export function addBuff(w: World, tgt: Unit, b: { id: string; name: string; dur:
 export function removeBuff(tgt: Unit, id: string) { const i = tgt.buffs.findIndex(b => b.id === id); if (i >= 0) { tgt.buffs.splice(i, 1); refreshStats(tgt); } }
 
 export const syncShield = (w: World, u: Unit) => { const o = u.shield; u.shield = uc(u).shields.reduce((a, s) => a + s.n, 0); if (Math.ceil(o) !== Math.ceil(u.shield)) w.touch(u); };
-export function addShield(w: World, tgt: Unit, n: number, dur = 8) {
-  if (tgt.hp <= 0 || tgt.dead || !(n > 0) || !Number.isFinite(n)) return; const s = uc(tgt), room = tgt.stats.maxHp * 1.2 - tgt.shield; if (room <= 0) return;
-  s.shields.push({ n: Math.min(n, room), until: w.time + dur }); s.shields.sort((a, b) => a.until - b.until); syncShield(w, tgt);
+export function addShield(w: World, tgt: Unit, n: number, dur = 8, art?: 'brace' | 'variant', src?: number) {
+  if (tgt.hp <= 0 || tgt.dead || !(n > 0) || !Number.isFinite(n)) return;
+  const s = uc(tgt), room = tgt.stats.maxHp * 1.2 - tgt.shield;
+  const old = art && s.shields.find(v => v.art === art && v.until > w.time);
+  if (old) {
+    if (n >= old.n) { old.n = Math.min(n, old.n + Math.max(0, room)); old.src = src; }
+    old.until = Math.max(old.until, w.time + dur);
+  } else if (room > 0) s.shields.push({ n: Math.min(n, room), until: w.time + dur, art, src });
+  else return;
+  s.shields.sort((a, b) => a.until - b.until); syncShield(w, tgt);
 }
 /** 护盾吸收，返回剩余伤害 */
 export function soak(w: World, tgt: Unit, n: number): number {

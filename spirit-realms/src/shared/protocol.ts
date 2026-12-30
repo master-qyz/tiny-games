@@ -9,9 +9,9 @@ export type Cmd =
   | { c: 'join'; name: string; pid: string; look: PlayerSave['look']; av?: PlayerSave['look']['av']; room?: string; password?: string }
   | { c: 'ping'; t: number }
   // 移动：客户端预测并上报；服务器校验
-  | { c: 'move'; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }
+  | { c: 'move'; warp?: number; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }
   | { c: 'attack'; aim: Aim }                               // 按住左键每次出招都发
-  | { c: 'cast'; key: SkillKey; aim: Aim }
+  | { c: 'cast'; press?: number; at?: number; queued?: number; key: SkillKey; aim: Aim }
   | { c: 'dodge'; rot: number }
   | { c: 'interact'; id: number; act?: string; arg?: string | number }   // act 见各实体交互表
   | { c: 'useItem'; slot: number; aim: Aim }                // 使用背包格 slot 的物品（吃/投掷契符/播种/工具挥动/施肥）
@@ -85,7 +85,7 @@ export type FollowHand = 'sword' | 'hammer' | 'bow';
 export type FxEvent =
   | { f: 'ultwave'; src: number; x: number; y: number; z: number; rot: number; w: number; len: number }
   | { f: 'ultpin'; src: number; id: number; x: number; y: number; z: number }
-  | { f: 'ultburst'; src: number; style: UltStyle; x: number; y: number; z: number; rot: number; pts?: [number, number, number][]; n: number }
+  | { f: 'ultburst'; src: number; style: UltStyle; x: number; y: number; z: number; rot: number; pts?: [number, number, number][]; n: number; radius?: number; allies?: number[]; split?: boolean; ok?: boolean }
   | { f: 'follow'; form?: import('./data/forms').Step; src: number; slot: ActiveSlot; action: FollowAction; hand: FollowHand; el: Element; stage: 'start' | 'strike' | 'impact'; x: number; y: number; z: number; rot: number; reach: number; dy: number; dur: number }
   | { f: 'op'; op: SkillOpKind; id?: number; src: number; x: number; y: number; z: number; rot: number; el: Element; shape?: FxShape; p: Record<string, number | string | boolean | undefined> }
   | { f: 'projEnd'; id: number; x: number; y: number; z: number; hit: boolean }
@@ -152,7 +152,7 @@ export type SMsg =
   | { m: 'snap'; t: number; u: MoveSnap[]; v: Vitals; time: number }
   | { m: 'fx'; e: FxEvent[] }
   | { m: 'self'; s: Partial<SelfSections> }
-  | { m: 'move'; x: number; y: number; z: number; why: 'correct' | 'tp' }                            // 强制位移
+  | { m: 'move'; warp?: number; x: number; y: number; z: number; why: 'correct' | 'tp' }                            // 强制位移
   | { m: 'impulse'; kind: 'boost' | 'dash' | 'launch' | 'knock' | 'blink'; x: number; y: number; z: number; time: number; glide?: number; /** 位移技越过缺口落到对岸；没有则遇岛缘即停 */ hop?: boolean } // x,y,z = 位移向量(dash/blink/knock) 或 速度(launch)
   | { m: 'env'; time: number; day: number; weather: WeatherId }
   | { m: 'toast'; text: string; kind?: 'info' | 'good' | 'bad' | 'epic'; icon?: string }

@@ -3,7 +3,7 @@ import type { Cmd } from '../shared/protocol';
 const T: Record<Cmd['c'], Record<string, string>> = {
   setLook: { look: 'o' },
   join: { name: 's', pid: 's', look: 'o', room: 's?', password: 's?' }, ping: { t: 'n' },
-  move: { x: 'n', y: 'n', z: 'n', rot: 'n', a: 's', seq: 'i', jump: 'a?' }, attack: { aim: 'a' }, cast: { key: 's', aim: 'a' }, dodge: { rot: 'n' },
+  move: { warp: 'i?', x: 'n', y: 'n', z: 'n', rot: 'n', a: 's', seq: 'i', jump: 'a?' }, attack: { aim: 'a' }, cast: { press: 'i?', at: 'n?', queued: 'n?', key: 's', aim: 'a' }, dodge: { rot: 'n' },
   interact: { id: 'i', act: 's?', arg: 'v?' }, useItem: { slot: 'i', aim: 'a' }, tool: { item: 's', aim: 'a' },
   inv: { op: 's', a: 'i', b: 'i?', n: 'i?' }, hot: { i: 'i', item: 's0' }, chest: { id: 'i', op: 's', slot: 'i?', n: 'i?' }, craft: { recipe: 's', n: 'i', station: 'i?' },
   build: { bld: 's', x: 'n', y: 'n', z: 'n', rot: 'i' }, demolish: { id: 'i' },

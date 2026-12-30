@@ -6,7 +6,7 @@ import { gameOf } from '../../services';
 
 export interface Priv {
   // 移动校验
-  budget: number; lastImp: number; freeUntil: number; groundY: number; airT: number; airY: number; /** 离开支撑后过了几个悬空窗口；踏云重来一次记在 rose */ airN: number; rose: boolean; corrAt: number; dist: number; exhausted: boolean; /** 离岸时的高度、在虚空上方往下掉了多久 */ fallY: number; fallT: number;
+  warp?: { id: number; until: number }; budget: number; lastImp: number; freeUntil: number; groundY: number; airT: number; airY: number; /** 离开支撑后过了几个悬空窗口；踏云重来一次记在 rose */ airN: number; rose: boolean; corrAt: number; dist: number; exhausted: boolean; /** 离岸时的高度、在虚空上方往下掉了多久 */ fallY: number; fallT: number;
   /** 刚从什么坐骑上下来：在途的位置还照骑乘的上限放行到 until（clock） */ rode?: { sp: string; until: number };
   // 节流时间戳（均为 clock(p)，跨世界单调递增）
   at: Record<string, number>;

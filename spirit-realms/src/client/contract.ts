@@ -84,7 +84,7 @@ export interface Controller {
   /** 特写主角 dur 秒；back=从侧后方看（看背翼）。玩家一有操作就提前收，返回是否已开始 */
   spot?(dur: number, back?: boolean): boolean; readonly spotting?: boolean; readonly working?: boolean;
   /** 触屏：战斗/幻技/跳闪/交互按钮由 HUD 绘制并调用 press(按下/松开)；输入模块只负责左侧摇杆与拖动镜头。未实现时 HUD 退回直接发命令 */
-  press?(k: PressKey, down: boolean): void;
+  press?(k: PressKey, down: boolean, at?: number): void;
   /** 给 HUD 的实时状态信号（内容变化时才更新，直接订阅） */
   hud: CtlHud;
   /** 执行 focus.acts[i]（点击交互提示时用） */

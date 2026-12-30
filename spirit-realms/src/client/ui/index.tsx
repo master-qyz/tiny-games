@@ -1,4 +1,5 @@
 /** 界面总装：路由表、热键、模拟层消息到界面的分发、标题与游戏的切换。 */
+import { styleOf, ULT_STYLES } from '../../shared/data/ult-styles';
 import { render, type ComponentType } from 'preact';
 import { batch, effect } from '@preact/signals';
 import type { App } from '../app';
@@ -108,7 +109,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('welcome', m => { stopRetry(); invite.value = ''; trialHint = app.trial; if (app.trial) return; saveId.value = m.save.id; const n = net.peek(); if (n) { net.value = { ...n, code: m.save.id, name: m.save.name }; remember({ server: n.server, code: m.save.id, name: m.save.name }); } else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
   let veilT: ReturnType<typeof setTimeout> | undefined;
   s.on('world', w => {
-    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(function reveal() { if (trialHint && (app.world.loading || app.engine.veiled)) { veilT = setTimeout(reveal, 100); return; } veil.value = null; if (trialHint) { trialHint = false; toast(touch.peek() ? '点右侧变身键，靠近怪群长按攻击' : '按 V 变身，靠近怪群按住左键攻击'); toast('命中攒满九格，再按变身键放九刃合一'); toast('绝技能反复放，左上角可换打法'); } }, 600);
+    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(function reveal() { if (trialHint && (app.world.loading || app.engine.veiled)) { veilT = setTimeout(reveal, 100); return; } veil.value = null; if (trialHint) { trialHint = false; toast(touch.peek() ? '点右侧变身键，靠近怪群长按攻击' : '按 V 变身，靠近怪群按住左键攻击'); const art = ULT_STYLES[styleOf(s.loadout.peek()?.compiled.skills.armor?.species)]; toast(art.name + ' · ' + art.line); toast('绝技能反复放，左上角点按轮换，长按选打法'); } }, 600);
   });
   const goTitle = (why: string) => { trialHint = false; leftRoom(why, net.peek()); leaveMap(); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); clearTimeout(veilT); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);

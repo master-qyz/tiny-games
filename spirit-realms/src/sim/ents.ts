@@ -12,7 +12,7 @@ export interface EntBase {
   onExpire?: () => void;
   persist?: boolean;           // 由所属系统负责存档
 }
-export interface StatusInst { id: StatusId; left: number; stack: number; power: number; src?: number; tick?: number }
+export interface StatusInst { id: StatusId; left: number; stack: number; power: number; src?: number; tick?: number; field?: boolean; art?: boolean }
 export interface BuffInst { id: string; name: string; left: number; stats?: StatMods; procs?: Proc[]; src?: number; data?: Record<string, unknown> }
 export interface UnitBase extends EntBase {
   name: string; lv: number; faction: Faction;
@@ -95,7 +95,7 @@ export interface CastCtx {
   originalHits?: Set<number>;          // 同一记普攻各段共用，甲遁只补漏
   follow?: boolean;                    // 接招与其反应只打敌人，不引出追加
   /** 同一次施放衍生的投射物、区域和后续各段浅拷贝上下文，共用这一次续时机会 */
-  batch?: { retired?: boolean; marks?: Set<number> };
+  batch?: { retired?: boolean; marks?: Set<number>; ordered?: boolean };
   extend?: { used: boolean }; periodic?: boolean;
   skillId?: string; species?: string; world?: number;   // world=生活作用倍率
   // —— 以下由战斗引擎维护 ——

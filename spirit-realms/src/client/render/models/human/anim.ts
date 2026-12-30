@@ -50,6 +50,18 @@ interface Sp { b: THREE.Bone; par: () => THREE.Quaternion; rest: THREE.Vector3; 
 
 // 每手一对目标，握点仍由身材和持械手镜像，最后交给原来的双臂 IK。
 const BURST: Record<UltStyle, [AP, AP, AP, AP]> = {
+  brace: [[[-.39, 1.8, .26], [-.8, .3, .54], [0, -1, 0]], [[-.43, .89, .36], [-.7, -.32, .7], [0, -1, 0]],
+    [[-.39, 1.8, .26], [-1, 0, 0], [0, -1, 0]], [[-.43, .89, .36], [-1, 0, 0], [0, -1, 0]]],
+  bloom: [[[-.23, 1.12, .32], [-.9, -.4, 0], [0, -1, 0]], [[-.48, 1.13, -.21], [-.7, .22, -.68], [0, -1, 0]],
+    [[-.09, .94, .42], [-1, 0, 0], [0, 1, 0]], [[-.34, 1.85, .35], [-1, 0, 0], [0, 1, 0]]],
+  pack: [[[-.47, 1.52, -.17], [-.3, .81, .5], [0, -.4, .9]], [[-.16, 1.37, .68], [0, .055, 1], [0, -1, 0]],
+    [[-.18, 1.36, .39], [1, 0, 0], [0, -1, 0]], [[-.51, 1.18, -.32], [-1, 0, 0], [0, -1, 0]]],
+  field: [[[-.75, 1.46, .04], [-.8, .6, 0], [0, 0, 1]], [[-.16, 1.03, .34], [-.71, .71, 0], [0, 0, 1]],
+    [[-.75, 1.46, .04], [-1, 0, 0], [0, 0, 1]], [[-.12, 1.21, .35], [0, 1, 0], [0, 0, 1]]],
+  beat: [[[-.42, 1.8, .14], [-.7, .62, .36], [0, -1, 0]], [[-.55, .99, .24], [-.87, -.4, .23], [0, -1, 0]],
+    [[-.52, 1.12, .32], [1, 0, 0], [0, -1, 0]], [[-.46, 1.49, -.2], [1, 0, 0], [0, -1, 0]]],
+  shadow: [[[-.44, 1.27, .25], [-.64, .24, .75], [0, -1, 0]], [[.26, 1.14, .13], [.57, .13, -.81], [0, -1, 0]],
+    [[-.33, 1.36, .33], [1, 0, 0], [0, -1, 0]], [[-.55, 1.25, -.28], [1, 0, 0], [0, -1, 0]]],
   nine: [[[-.055, 1.96, .16], [0, .76, .65], [0, -.65, .76]], [[-.055, 1.02, .64], [0, -.16, 1], [0, -1, -.16]],
     [[-.044, 1.87, .11], [0, .76, .65], [0, -.65, .76]], [[-.052, 1.04, .53], [0, -.16, 1], [0, -1, -.16]]],
   mark: [[[-.52, 1.2, -.23], [-.6, .08, -.85], [0, -1, 0]], [[-.54, .98, -.08], [-.7, -.32, -.62], [0, -1, 0]],
@@ -64,6 +76,19 @@ export class Animator {
     const a = this.ult; if (!a) return;
     if (!up || (a.t += dt) >= .84) { this.ult = undefined; return; }
     const { t, style } = a, nine = style === 'nine', recall = style === 'recall';
+    if (!nine && !recall && style !== 'mark') {
+      const C = this.C, stomp = style === 'beat', ink = style === 'shadow', lift = style === 'bloom';
+      const cut = sm((t - (stomp || ink ? .105 : .15)) / (lift ? .33 : stomp || ink ? .105 : .19));
+      const w = sm(t / .108) * (1 - sm((t - .49) / .35));
+      const twist = ink ? 1.39 : style === 'pack' ? .86 : lift ? -.42 : .13;
+      const yaw = w * twist * (cut * 1.42 - .52) * (HOLD[this.hk].left ? -1 : 1);
+      C[HRY] += .44 * yaw; C[SY] += .56 * yaw; C[NY] -= .59 * yaw;
+      C[HY] -= w * (lift ? .12 - .18 * cut : (stomp ? .26 : .15) * cut);
+      C[SX] += w * (lift ? -.23 * cut : -.13 + .51 * cut); C[NX] -= .21 * w * cut;
+      C[FL] += w * .17; C[FR] -= w * .18; C[FL + 2] += w * .28; C[FR + 2] -= w * .23;
+      if (stomp) { C[FL + 1] += .45 * w * (1 - cut); C[FR + 3] += .28 * w; }
+      return { w, cut, arms: BURST[style] };
+    }
     const cut = nine ? sm((t - .20) / .15) : recall ? sm((t - .32) / .26) : sm(t / .13);
     const w = sm(t / .125) * (1 - sm((t - .58) / .26)), C = this.C, mirror = HOLD[this.hk].left ? -1 : 1;
     const leap = nine ? sm((t - .035) / .16) * (1 - sm((t - .235) / .15)) : 0;
@@ -191,7 +216,7 @@ export class Animator {
       tA.copy(this.arm(ult.arms[i], h)).mix(this.arm(ult.arms[i + 1], h), ult.cut);
       this.place(tA, this.W.root, 0); this.fin[h].mix(tA, ult.w);
     }
-    for (const h of [0, 1] as const) this.solveArm(h, C, this.rw1 > .5 && h !== pr && !H.dual && this.K !== 'fist' ? .1 : (h === pr && armed && this.fr[h] < 0.6) || (two && this.K !== 'lute') || (this.act && this.act.c.off === 'two') || (H.dual && this.fr[h] < 0.6) || this.K === 'fist' ? 1 : 0.35);
+    for (const h of [0, 1] as const) this.solveArm(h, C, ult && this.ult?.style === 'field' ? .35 + .65 * ult.cut : this.rw1 > .5 && h !== pr && !H.dual && this.K !== 'fist' ? .1 : (h === pr && armed && this.fr[h] < 0.6) || (two && this.K !== 'lute') || (this.act && this.act.c.off === 'two') || (H.dual && this.fr[h] < 0.6) || this.K === 'fist' ? 1 : 0.35);
     this.sway(dt, brd); this.look(s, mode, dt); o.board = brd; o.stow = mode === 'sit' || mode === 'ride' || mode === 'swim' || mode === 'sleep' || mode === 'eat' || mode === 'work' || mode === 'downed'; o.open = this.rw1 > 0 && this.K === 'umbrella' ? 0 : this.act?.c.open ?? (this.act && this.K === 'umbrella' ? 0 : M.open ?? (this.K === 'umbrella' ? 0 : 0.75)); if (I.wingKind === 'jet' && mode === 'glide') o.flap = 0.75; this.first = false;
   }
   /** 变身那套动作盖上来：进场很快接住，站着的做到收势才让回，还悬在半空或水里的到下砸就让回，砸不着地 */

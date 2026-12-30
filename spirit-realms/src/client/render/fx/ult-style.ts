@@ -1,11 +1,12 @@
 /** 绝技的宽面、折线、光剑和火星都写进同一批，顺序在敌方预警之下。 */
 import { Vector3 } from 'three';
 import type { FxEvent } from '../../../shared/protocol';
-import { ULT_STYLES, type UltGauge, type UltPin } from '../../../shared/data/ult-styles';
+import { ULT_STYLES, ruleOf, type UltGauge, type UltPin } from '../../../shared/data/ult-styles';
 import type { CEnt } from '../../state';
 import type { HumanExt } from '../models/human';
 import { beamOf } from '../models/gear/shells';
 import { FollowBatch, type Pt } from './follow-batch';
+import { burstSix, sustainSix } from './ult-six';
 import type { Kit } from './kit';
 
 type Wave = Extract<FxEvent, { f: 'ultwave' }>;
@@ -40,7 +41,7 @@ function star(b: FollowBatch, at: At, r: number) {
 }
 
 // 按实体隔离，退出后同一编号的下一局不会继承旧剑或音效。
-interface Art { seg: number; pins?: number; wave?: Wave; fade: number; landing: Set<number>; raising?: boolean }
+interface Art { seg: number; beat?: number; sampled?: number; pins?: number; wave?: Wave; fade: number; landing: Set<number>; raising?: boolean }
 const arts = new WeakMap<CEnt, Art>();
 function art(u: CEnt) {
   let a = arts.get(u);
@@ -137,6 +138,7 @@ export function playUltPin(k: Kit, e: Spike) {
 }
 export function updatePins(k: Kit) {
   const s = k.ctx.store, g = s.vit.peek()?.ultOn, e = k.ent(s.you);
+  if (e && g) syncPins(k, e, g);
   if (!s.solo) for (const other of s.ents.values()) {
     if (other !== e && other.v.ultOn) syncPins(k, other, other.v.ultOn);
   }
@@ -145,7 +147,6 @@ export function updatePins(k: Kit) {
     if (arts.delete(e)) k.focus = 0;
     return;
   }
-  syncPins(k, e, g);
   if (g.style === 'recall') for (const id of g.cuts ?? []) {
     const u = k.ent(id); if (!u) continue;
     const b = batch(k, ICE, .84);
@@ -157,6 +158,12 @@ function syncPins(k: Kit, e: CEnt, g: UltGauge) {
   const a = art(e);
   if (me && g.seg > a.seg) k.ctx.audio?.sfx('ultseg');
   a.seg = g.seg;
+  // 快照之间让细圈按渲染帧连续收缩，每次服务器报时重新对齐。
+  const start = me && g.style === 'beat' ? g.beatStart ?? k.ctx.store.drumAt?.peek() : undefined;
+  if (start !== undefined) g = { ...g, beatTime: Math.max(0, performance.now() / 1000 - start) };
+  if (a.beat !== g.beatTime) { a.beat = g.beatTime; a.sampled = k.time; }
+  if (g.style === 'pack' && g.seg >= 3 || g.anchor || g.beatTime !== undefined)
+    sustainSix(k, batch(k, ICE, me ? 1 : .23), e, g, me, k.time - (a.sampled ?? k.time));
   if (g.style === 'recall' && a.pins !== g.pins.length) {
     const wheel = model(k, e.id)?.gear?.('armor')?.wheel;
     if (wheel) wheel.pins = a.pins = min(3, g.pins.length);
@@ -339,13 +346,13 @@ function recall(k: Kit, b: FollowBatch, e: Burst, pts: Pt[], cuts: ReturnType<ty
   }
 }
 // 举刃用起手包，落点用伤害同拍的出手包，慢帧下也不再多等一次前摇。
-export function raiseNine(k: Kit, src: number) {
-  const u = k.ent(src); if (u?.v.ultOn?.style !== 'nine') return;
+export function raiseNine(k: Kit, src: number, wind: number = ULT_STYLES.nine.wind) {
+  const u = k.ent(src); if (!u?.v.ultOn || ruleOf(u.v.ultOn.style) !== 'nine') return;
   const a = art(u), h = model(k, src), me = k.ctx.store.you === src;
   a.raising = true;
   if (h?.anim) h.anim.ult = { style: 'nine', t: 0, n: 9 };
   if (me) k.ctx.audio?.sfx('ultnine');
-  k.add(ULT_STYLES.nine.wind, (_, q) => {
+  k.add(wind, (_, q) => {
     if (!a.raising || !active(k, src, a)) return;
     nine(k, batch(k, '#0bffac', me ? 1 : .23), { f: 'ultburst', src, style: 'nine', x: u.x, y: u.y, z: u.z, rot: u.v.rot ?? u.rot, n: 9 }, .425 * q, me);
   });
@@ -354,21 +361,22 @@ export function playUltBurst(k: Kit, e: Burst) {
   const me = e.src === k.ctx.store.you, pts = e.pts ?? [], h = model(k, e.src);
   const u = k.ent(e.src), a = u && art(u), raised = e.style === 'nine' && a?.raising;
   if (a) { a.raising = false; a.landing.clear(); a.wave = undefined; a.fade = k.time + .065; }
-  if (h?.anim) h.anim.ult = { style: e.style, t: e.style === 'nine' ? ULT_STYLES.nine.wind : 0, n: e.n };
+  if (h?.anim && e.ok !== false) h.anim.ult = { style: e.style, t: e.style === 'nine' ? ULT_STYLES.nine.wind : 0, n: e.n };
   const ns = e.style === 'mark' ? pts.map(p => layers(k, p)) : [];
   const cuts = me && e.style === 'recall' ? pts.map(p => crossings(k, e, p)) : [];
   const color = e.style === 'mark' ? VOLT : e.style === 'recall' ? ICE : '#0bffac';
-  if (me) {
+  if (me && e.ok !== false) {
     if (!raised) k.ctx.audio?.sfx('ult' + e.style);
     k.ctx.ctl?.kick?.(-2.8); k.focus = k.time + .48;
     k.shake?.(.32, e.x, e.z);
   }
-  const dur = e.style === 'nine' ? .45 : .84;
+  const dur = e.style === 'nine' ? .45 : e.style === 'beat' ? .53 : .84;
   k.add(dur, (_, q) => {
     if (!active(k, e.src, a)) return;
     const t = q * dur, b = batch(k, color, (me ? 1 : .23) * sat((1 - q) * 4));
     if (e.style === 'nine') nine(k, b, e, .426 + t, me);
     else if (e.style === 'mark') thunder(k, b, pts, ns, t, me);
-    else recall(k, b, e, pts, cuts, t, me);
+    else if (e.style === 'recall') recall(k, b, e, pts, cuts, t, me);
+    else burstSix(k, b, e, q, me);
   });
 }

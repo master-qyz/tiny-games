@@ -1,4 +1,4 @@
-import { canBurst, styleOf, ULT_STYLES } from '../../../shared/data/ult-styles';
+import { canBurst, styleOf, STYLES, ULT_STYLES, type UltGauge } from '../../../shared/data/ult-styles';
 /** 四位幻技、变身、骑乘、合体技、快捷栏和触屏按键。 */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { App } from '../../app';
@@ -16,14 +16,14 @@ import { Burst, Dots, Keycap, BeastPic, cx, ElTag, GearPic, ItemIcon, ItemTip, t
 import { Ico, Key } from '../icons';
 import { route, toast, touch } from '../local';
 import { lockText, roleOf } from '../panels/spirit/calc';
-import { holdProps, tapProps } from '../press';
+import { holdProps, released, tapProps } from '../press';
 import { SnareKey } from './snare';
 import { staging } from './debut';
 import { learn, learnt, Swiper, swipeProps, urged } from './swipe';
 import { idle, popped, seatName } from './unlock';
 
 export const press = (app: App, k: PressKey, down: boolean) => app.ctl.press?.(k, down);
-const hold = (app: App, k: PressKey) => holdProps(d => press(app, k, d));
+const hold = (app: App, k: PressKey) => holdProps((d, e) => app.ctl.press?.(k, d, e?.timeStamp));
 /** 当前阵谱：槽位 -> 灵兽 */
 export function lineup(app: App): Partial<Record<LoadoutSlot, { sp: string; shiny: boolean }>> {
   const s = app.store, lo = s.presets.value[s.profile.value?.preset ?? 0] ?? {}, by = new Map(s.beasts.value.map(b => [b.uid, b])), out: ReturnType<typeof lineup> = {};
@@ -85,10 +85,59 @@ function Renewal({ added }: { added: number }) {
 }
 /** 变身键：一圈真气环，满了整枚亮起来跳一下；变身中整枚翻成亮色，环往回走、写着还剩几秒。底色是领头那只的元素色 */
 export function SwitchStyle({ app }: { app: App }) {
-  const s = app.store, c = s.loadout.value?.compiled;
+  const s = app.store, c = s.loadout.value?.compiled, [open, show] = useState(false);
+  const timer = useRef(0), held = useRef(false), panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: PointerEvent) => { if (!panel.current?.contains(e.target as Node)) show(false); };
+    window.addEventListener('pointerdown', close, true);
+    return () => { clearTimeout(timer.current); window.removeEventListener('pointerdown', close, true); };
+  }, []);
   if (!s.vit.value?.practice || !c) return null;
-  const sp = c.skills.armor?.species ?? c.ult?.lead, style = ULT_STYLES[styleOf(sp)];
-  return <button class="on change-style" onClick={() => app.session?.switchStyle?.()}>换打法 · {getSpecies(sp ?? '')?.name ?? '未上阵'} <span>{'★'.repeat(style.star)}</span>{app.ctl.hud.locked.value && <small>　Alt 显示鼠标</small>}</button>;
+  const sp = c.skills.armor?.species ?? c.ult?.lead, key = styleOf(sp), style = ULT_STYLES[key];
+  const cycle = holdProps((down, e) => {
+    if (down) {
+      held.current = false;
+      timer.current = window.setTimeout(() => { held.current = true; show(true); }, 430);
+    } else {
+      clearTimeout(timer.current);
+      if (released(e) && !held.current) { show(false); app.session?.switchStyle?.(); }
+    }
+  });
+  return <div class="style-pick" ref={panel}>
+    <button class="on change-style" {...cycle} title="点按轮换，长按选择" onClick={e => { if (!e.detail) app.session?.switchStyle?.(); }}>换打法 · {style.name} <span>{'★'.repeat(style.star)}</span>{app.ctl.hud.locked.value && <small>　Alt 显示鼠标</small>}</button>
+    <button class="on style-more" aria-label="选择打法" aria-expanded={open} onClick={() => show(!open)}>▾</button>
+    {open && <div class="style-list">{STYLES.map(k => {
+      const a = ULT_STYLES[k];
+      return <button key={k} class="on" aria-pressed={key === k} data-style={k} onClick={() => { show(false); app.session?.switchStyle?.(k); }}>
+        <Ico id={a.icon} /><b>{a.name}</b><span>{'★'.repeat(a.star)}</span><small>{getSpecies(a.sp)?.name}</small>
+      </button>;
+    })}</div>}
+  </div>;
+}
+function artLabel(g: UltGauge & { cuts?: number[] }) {
+  switch (g.style) {
+    case 'recall': return `切${g.cuts?.length ?? 0}只`;
+    case 'pack': return !g.order ? '靠近敌人' : g.order === 'split' ? '分扑' : '集火';
+    case 'shadow': return g.distance === undefined ? '待留影' : `${Math.floor(g.distance * 10) / 10}米${g.blocked ? ' ×' : ''}`;
+    case 'field': return g.embers ? `${Math.min(9, g.embers.reduce((n, [, v]) => n + v, 0))}火` : '';
+    case 'bloom': return g.seg === 9 ? '盛放' : g.seg >= 6 ? '急救' : '';
+    default: return '';
+  }
+}
+function Rhythm({ start, mask = 0, tolerance = ULT_STYLES.beat.tolerance }: { start: number; mask?: number; tolerance?: number }) {
+  const [now, set] = useState(performance.now() / 1000);
+  useEffect(() => {
+    let frame = 0;
+    const tick = () => { set(performance.now() / 1000); frame = requestAnimationFrame(tick); };
+    tick(); return () => cancelAnimationFrame(frame);
+  }, []);
+  const { period, beats } = ULT_STYLES.beat, t = now - start;
+  const n = Math.max(1, Math.floor((t - tolerance) / period) + 1), left = n * period - t;
+  if (n > beats) return <b>收鼓</b>;
+  return <b class={cx('pulse-beat', Math.abs(left) <= tolerance && 'hit')}>
+    <span style={{ transform: 'scale(' + (1 + Math.max(0, left) / period) + ')' }} />
+    {mask & 1 << n ? '已判' : left <= tolerance ? '点！' : '第' + '一二三'[n - 1] + '拍'}
+  </b>;
 }
 function Morph({ app, tk }: { app: App; tk?: boolean }) {
   const s = app.store, v = s.vit.value, ult = s.loadout.value?.compiled.ult; if (!s.loadout.value) return null;
@@ -101,16 +150,16 @@ function Morph({ app, tk }: { app: App; tk?: boolean }) {
   const g = v?.ultOn;
   if (g && on) {
     const { style, seg } = g, ready = canBurst(g), { name, line } = ULT_STYLES[style];
-    const cut = style === 'recall' ? `切${g.cuts?.length ?? 0}只` : '';
+    const cut = artLabel(g), start = style === 'beat' ? g.beatStart ?? s.drumAt.value : undefined;
     const { color, icon } = ULT_STYLES[style];
     return <div role="button" aria-label={`${name} ${seg}/9 ${cut} ${ready ? '可释放' : '蓄力中'} 变身剩余${Math.ceil(on)}秒`}
       class={cx('core on art', ready && 'charged', on <= MORPH.extend.warn && 'ending')} style={{ '--c': color }}
-      {...hold(app, 'ult')} {...(!tk && tipProps(() => <div><h4>{name} · {seg}/9</h4>{line}</div>))}>
+      {...hold(app, 'ult')} {...(!tk && tipProps(() => <div><h4>{name} · {seg}/9</h4>{ready ? line : (g.blocked ?? ULT_STYLES[style].hint)}</div>))}>
       <svg viewBox="0 0 100 100" fill="none">
         <circle cx="50" cy="50" r="48" stroke="white" stroke-width="3" stroke-dasharray={302 * Math.min(1, on / total) + ' 310'} transform="rotate(-90 50 50)" />
         {Array.from({ length: 9 }, (_, i) => <path key={i} transform={`rotate(${i * 40} 50 50)`} d="M52 9 A41 41 0 0 1 74.6 17.2" stroke={i < seg ? color : 'var(--paper2)'} stroke-width="7" />)}
       </svg>
-      <i><Ico id={icon} size={tk ? 17 : 30} /><strong class="num">{Math.ceil(on)}秒</strong></i>
+      <i>{start === undefined ? <Ico id={icon} size={tk ? 17 : 30} /> : <Rhythm start={start} mask={g.beatMask} tolerance={g.tolerance} />}<strong class="num">{Math.ceil(on)}秒</strong></i>
       <span class="art-name">{name}{cut && <em> · {cut}</em>}</span>
       <Renewal added={v.ultAdded ?? 0} />{!tk && <Keycap k="V" />}
     </div>;

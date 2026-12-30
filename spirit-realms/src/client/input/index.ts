@@ -38,13 +38,13 @@ class Ctl implements Controller {
   private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private freeCursor = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
   /** 点按比一帧还短时（低帧率）也要算数：留到下一帧补上这一下 */ private tapped = false;
-  private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0, k: '' };
+  private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private warp?: number; private pressId = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0, k: '' };
   /** 这一按认准的活计；松手即清 */ private grip: Grip | null = null; /** 工具歇手到这一刻（真实时刻，连点不能更快） */ private swingAt = 0; /** 近来交过手的单位 -> 记到几时 */ private fought = new Map<number, number>(); private reach = { of: null as unknown, r: 3 };
   private catcher: Catcher; /** 出手后自己的普攻歇到这一刻 */ private truce = 0; private thr: { item: ItemDef; slot: number; key: string; /** 按下的时刻：T 键短按是一键收服，按住才是手动瞄准 */ at: number; /** 瞄准画面亮起的时刻 */ seen?: number } | null = null; private tired = false; private syncT = 0; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
   constructor(private c: Ctx, private el: HTMLCanvasElement) {
     this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c); this.catcher = new Catcher(c, this.aimer, () => this.bag()); this.hud.snare = this.catcher.view;
     this.touch = new TouchLayer(c, el, { rotate: (x, y) => { this.look.x += x; this.look.y += y; }, zoom: k => this.rig.zoom(k), press: (k, d) => this.press(k, d), tap: (x, y) => this.tap(x, y), buildKey: (k, d) => this.buildKey(k, d) });
-    const s = c.store; this.offs.push(s.on('move', m => { const b = this.body; if (!b) return; const far = Math.hypot(m.x - b.x, m.z - b.z) > 6 || m.why === 'tp'; b.set(m.x, m.y, m.z, !far); if (far) { this.rig.reset(); this.sync(); } this.last.x = 1e9; }));
+    const s = c.store; this.offs.push(s.on('move', m => { this.warp = m.warp; const b = this.body; if (!b) return; const far = Math.hypot(m.x - b.x, m.z - b.z) > 6 || m.why === 'tp'; b.set(m.x, m.y, m.z, !far); if (far) { this.rig.reset(); this.sync(); } this.last.x = 1e9; }));
     this.offs.push(s.on('impulse', m => { const b = this.body; if (!b) return; if (m.kind === 'blink') { b.impulse('blink', m.x, m.y, m.z, 0); this.rig.kick(6); this.last.x = 1e9; return; } if (this.pinned && (m.kind === 'dash' || m.kind === 'knock')) return; /* 变身站定之前发出的冲刺，到得晚了 */ b.gravity = PLAYER.gravity; b.impulse(m.kind, m.x, m.y, m.z, m.time, m.glide ?? 0, m.hop); this.rig.kick(m.kind === 'dash' ? 7 : m.kind === 'launch' ? 5 : -3); }));
     this.offs.push(s.on('fx', e => { this.catcher.event(e); if (e.f === 'dmg' && !e.heal && e.src && (e.src === s.you) !== (e.id === s.you)) this.fought.set(e.src === s.you ? e.id : e.src, s.now() + 5); if (e.f === 'dmg' && e.id === s.you && !e.heal && e.n > 0) this.rig.kick(-Math.min(5, 1.5 + e.n / Math.max(1, s.vit.value?.maxHp ?? 100) * 14)); else if (e.f === 'cast' && e.src === s.you) { if (e.key !== 'ult') this.rig.kick(e.key === 'attack' ? -0.8 : -3); } else if (e.f === 'ult' && e.src === s.you) this.risen(e); }));
     this.offs.push(s.on('toast', m => { if (this.pin?.ask && m.kind === 'bad') { this.pin = null; this.c.ents.rise?.(s.you, null); } }));   // 服务器说变不了：当场放开
@@ -58,6 +58,7 @@ class Ctl implements Controller {
   setUiOpen(open: boolean) { if (open === this.open) return; this.open = open; this.release(); if (open) { this.wantLock = document.pointerLockElement === this.el; if (this.wantLock) document.exitPointerLock(); } else if (this.wantLock) { this.wantLock = false; this.lock(); } this.touch.sync(open, this.build_.active, this.build_.demolish); }
   build(def: string | null) { if (def === this.building) return; this.build_.start(def); this.building = this.build_.active ? def : null; this.thr = null; this.arc.hide(); this.hud.build.value = null; this.touch.sync(this.open, !!this.building, def === 'demolish'); if (this.building && def !== 'demolish') this.c.store.hotSel.value = -1; }
   teleported() {
+    this.warp = undefined;
     const w = this.c.store.info; if (!w) return; const m = this.c.store.me, b = this.body = new Body(w.terrain, w.cols); b.set(m.x, m.y, m.z); b.rot = m.rot; this.build(null); this.rig.reset(); this.last.x = 1e9; this.pin = null; this.rig.endRise(); this.aimer.target = this.aimer.lock = null; this.fought.clear(); this.catcher.reset(); this.release(); this.noFocus();
     this.rig.pitch = 0.3;
     if (this.c.trial && w.def.id === 'verdant') { this.rig.yaw = b.rot = m.rot = 0; return; }
@@ -101,15 +102,15 @@ class Ctl implements Controller {
     if (this.open) { if (this.c.ui.hotkey(k)) e.preventDefault(); return; }
     if (this.build_.active) { const m: Record<string, string> = { KeyR: 'turn', KeyQ: 'down', KeyE: 'up', KeyX: 'toggle', KeyF: 'pick', Escape: 'exit' }; if (m[k]) { e.preventDefault(); this.buildKey(m[k], true); return; } if (k === 'KeyB') this.build(null); else if (k === 'KeyG' || k === 'KeyZ' || k === 'KeyV' || k === 'KeyT') return; }
     this.keys.add(k); if (k === 'Escape' && this.thr) { this.cancelThrow(); return; } if (UI_KEYS.has(k)) { if (this.c.ui.hotkey(k)) { e.preventDefault(); this.keys.delete(k); } return; }
-    if (k === 'Space') { this.jumpHeld = true; this.hop(); } else if (k === 'ShiftLeft' || k === 'ShiftRight') this.shiftAt = performance.now(); else if (SKILL_KEYS[k]) this.cast(SKILL_KEYS[k]); else if (k === 'KeyF') this.press('interact', true);
+    if (k === 'Space') { this.jumpHeld = true; this.hop(); } else if (k === 'ShiftLeft' || k === 'ShiftRight') this.shiftAt = performance.now(); else if (SKILL_KEYS[k]) this.cast(SKILL_KEYS[k], e.timeStamp); else if (k === 'KeyF') this.press('interact', true);
     else if (k === 'KeyX') this.nextPreset(); else if (k === 'KeyH') this.press('ride', true); else if (k === 'KeyG') this.nextCmd(); else if (k === 'KeyT') this.aimThrow(e.timeStamp); else if (/^Digit[1-9]$/.test(k)) this.selectHot(+k[5] - 1); else if (k === 'CapsLock') return; else this.c.ui.hotkey(k);
   }
   private keyUp(k: string, at: number) {
     if (!this.keys.delete(k)) return; if (k === 'Space') this.jumpHeld = false; else if (k.startsWith('Shift')) { if (this.shiftAt > 0 && performance.now() - this.shiftAt < 220) this.dodge(); this.shiftAt = -1; } else if (k === 'KeyF') this.press('interact', false); else if (k === 'KeyT' && this.thr?.key === 'T') { if (!this.thr.seen || at - this.thr.seen < SNARE.look) { this.cancelThrow(); this.snap(true); } else this.throwNow(); }
   }
   /** 触屏/HUD 按键 */
-  press(k: PressKey, d: boolean) {
-    if (d && !this.live) return; if (k === 'attack') { this.lmb = d; this.primary(d); } else if (k === 'rest') { this.lmb = this.tapped = false; if (this.thr?.key === 'L') this.cancelThrow(); } else if (k === 'jump') { this.touchJump = d; if (d) this.hop(); } else if (k === 'dodge') { if (d) this.dodge(); } else if (k === 'lock') { if (d) this.toggleLock(); } else if (k === 'interact') { if (d) this.useStart(); else this.useEnd(); } else if (k === 'snare') { if (d) this.snap(false); } else if (k === 'ride') { if (d) this.saddle(); } else if (d) this.cast(k);
+  press(k: PressKey, d: boolean, at?: number) {
+    if (d && !this.live) return; if (k === 'attack') { this.lmb = d; this.primary(d); } else if (k === 'rest') { this.lmb = this.tapped = false; if (this.thr?.key === 'L') this.cancelThrow(); } else if (k === 'jump') { this.touchJump = d; if (d) this.hop(); } else if (k === 'dodge') { if (d) this.dodge(); } else if (k === 'lock') { if (d) this.toggleLock(); } else if (k === 'interact') { if (d) this.useStart(); else this.useEnd(); } else if (k === 'snare') { if (d) this.snap(false); } else if (k === 'ride') { if (d) this.saddle(); } else if (d) this.cast(k, at);
   }
   private tap(x: number, y: number) {
     if (!this.live || this.build_.active) return; const r = this.c.ents.aimRay(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 40), e = r.ent; if (!e) return; if (hostile(this.c, e)) { this.aimer.lock = this.aimer.lock === e ? null : e; this.c.audio.ui('click'); return; }
@@ -132,14 +133,17 @@ class Ctl implements Controller {
   /** 设施落成、自动退出放置的时刻：紧跟着的右键多半还是想「收手」，别当成放幻技 */ private quitAt = -1e9;
   /** 做不成时的提示：连按不刷屏 */
   private hint(t: string) { const n = this.c.store.now(); if (n - this.hintT > 0.8) { this.hintT = n; this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); }
-  cast(k: SkillKey) {
+  cast(k: SkillKey, at = performance.now()) {
     if (k === 'weapon' && performance.now() - this.quitAt < 900) { this.quitAt = -1e9; return; }
     if (k === 'ult' && this.c.store.vit.value?.ultOn && !this.able) return this.hint('受控中，暂不能放绝技');
     if (!this.able || this.afterSpot(() => this.cast(k))) return; const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => this.hint(t);
     if (k === 'ult' ? !c.ult : k === 'combo' ? !c.combo : !c.skills[k as ActiveSlot]) { say(k === 'combo' ? '尚未激活带合体技的羁绊' : k === 'ult' ? '变身要在兵、甲、遁、器四位放上至少两只灵兽' : `「${SLOT_INFO[k as ActiveSlot].name}」位尚未安放灵兽`); return; }
     if (cd && cd[0] > 0.4) { this.c.audio.ui('error'); return; } if (this.has(['silence'])) return say(k === 'ult' ? '灵力被封，无法变身' : '灵力被封，无法施展幻技');
     const v = s.vit.value, why = !v ? '' : k === 'ult' ? v.ultLeft ? '' : shortOf('ult', v.ult, ULT_MAX) : shortOf(k, v.sp, (k === 'combo' ? c.combo! : c.skills[k as ActiveSlot]!).cost); if (why) return say(why);   // 注定放不出来的只提示，不发命令，骑着的也不必下来
-    const a = this.aim(), go = k === 'ult' && !v?.ultLeft && !!v; this.turnTo(a, 0.7); this.act_({ c: 'cast', key: k, aim: a }); if (go && !this.pinned) { const b = this.body!, at = !b.grounded && !b.swimming && b.airT > 0.1 ? RISE.leap : 0; b.halt(); this.pin = { till: performance.now() + 1000, next: 0, ask: true }; this.c.ents.rise?.(s.you, at); }
+    const a = this.aim(), go = k === 'ult' && !v?.ultLeft && !!v; this.turnTo(a, 0.7);
+    const g = v?.ultOn;
+    if (k === 'ult' && g?.style === 'beat' && g.seg === 9 && g.beatTime === undefined && s.drumAt.peek() === undefined) s.drumAt.value = at / 1000;
+    this.act_({ c: 'cast', key: k, aim: a, ...(k === 'ult' && { press: ++this.pressId, at: at / 1000, queued: s.solo ? Math.max(0, performance.now() - at) / 1000 : undefined }) }); if (go && !this.pinned) { const b = this.body!, at = !b.grounded && !b.swimming && b.airT > 0.1 ? RISE.leap : 0; b.halt(); this.pin = { till: performance.now() + 1000, next: 0, ask: true }; this.c.ents.rise?.(s.you, at); }
   }
   // ── 变身那套动作 ──
   /** 动作里人走不动：按下那一刻本地先站定，等到服务器的答复再照时间轴算到几时能动；一秒没答复、或服务器说变不了就放开。next=下次把准星报给服务器的时刻(开场一击按触地那一刻的瞄准放)；dodge=快能动时按下的闪避，留着接上 */
@@ -326,7 +330,7 @@ class Ctl implements Controller {
   private report(dt: number, b: Body) {
     const jump = b.jumped;
     this.sendT += dt; this.beat += dt; if (this.sendT < 0.05 && !jump) return; this.sendT = clamp(this.sendT - 0.05, 0, 0.05); const l = this.last, mv = Math.abs(l.x - b.x) + Math.abs(l.y - b.y) + Math.abs(l.z - b.z) > 0.004 || Math.abs(angDiff(l.rot, b.rot)) > 0.02 || l.a !== b.anim; if (!mv && this.beat < 1) return; if (this.down_ && !mv) return;
-    this.beat = 0; l.x = b.x; l.y = b.y; l.z = b.z; l.rot = b.rot; l.a = b.anim; const cmd: Cmd = { c: 'move', x: r3(b.x), y: r3(b.y), z: r3(b.z), rot: r3(b.rot), a: b.anim, seq: ++this.seq };
+    this.beat = 0; l.x = b.x; l.y = b.y; l.z = b.z; l.rot = b.rot; l.a = b.anim; const cmd: Cmd = { c: 'move', warp: this.warp, x: r3(b.x), y: r3(b.y), z: r3(b.z), rot: r3(b.rot), a: b.anim, seq: ++this.seq };
     if (jump) cmd.jump = this.aim(); this.c.send(cmd);
   }
 }
