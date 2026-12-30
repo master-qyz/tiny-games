@@ -2,13 +2,13 @@
 // 换一件，台上当场换一件（弹一下、冒星星）；换伙计，沙发上的人跟着换。由 garage.js 调用。
 import * as THREE from 'three';
 import { clamp, easeOutBack } from '../core/util.js';
+import { toyMat } from '../art/materials.js';
 import { springWok } from '../art/wok.js';
 import { Kit, box, cyl } from '../art/kit.js';
-import { toyMat } from '../art/materials.js';
 import { createCharacter } from '../art/characters.js';
 import { crewList, fix } from '../game/kit.js';
-import { bungeeCords, dynamite, hammerProp, powerJack, roofHorn, scoreboard, towerTray, trailerProp, trampoline, twinDrums, vacuumProp } from '../art/kitWorld.js';
-import { butlerFront, capeCorner, coatTails, mitt, monocle, pawShoe, redHood, redHoodie, skate, stethoscope, tickerWatch } from '../art/kitHero.js';
+import { hammerProp, powerJack, roofHorn, towerTray, trailerProp, trampoline, twinDrums, vacuumProp } from '../art/kitWorld.js';
+import { butlerFront, capeCorner, coatTails, monocle, pawShoe, redHood, redHoodie, skate, stethoscope, tickerWatch } from '../art/kitHero.js';
 
 /** 工作台在哪、朝哪、台面多长多高 */
 export const DESK = { at: [-4.75, 0, 4.55], yaw: 0.72, len: 3.0, deep: 0.78, top: 0.78 };
@@ -17,13 +17,19 @@ const both = (...fs) => () => { const g = new THREE.Group(); for (const f of fs)
 /** 每件怎么摆：[造一个, 摆多大（最长边几米）, 转多少（绕竖轴）] */
 const PROP = {
   wok: [springWok, .65, .3],
-  jack: [powerJack, .62, -.7], trailer: [trailerProp, .66, -.9], twin: [twinDrums, .5, .3], vacuum: [() => vacuumProp().root, .56, .5], mitts: [pair(mitt, .17), .58, 0], score: [scoreboard, .56, .1], tramp: [trampoline, .62, 0], tray: [towerTray, .56, .3], strap: [bungeeCords, .5, .2],
-  skates: [pair(skate, .13, -.5), .5, .5], hammer: [hammerProp, .7, .9], horn: [roofHorn, .56, -.6], dyna: [dynamite, .46, .2], cape: [capeCorner, .52, .2], ticker: [tickerWatch, .4, 0], hoodie: [both(redHoodie, redHood), .56, .25], paws: [pair(pawShoe, .14, .3), .46, .2], steth: [stethoscope, .5, .1], uniform: [both(butlerFront, coatTails), .56, .2], loupe: [monocle, .38, .2],
+  jack: [powerJack, .62, -.7], trailer: [trailerProp, .66, -.9], twin: [twinDrums, .5, .3], vacuum: [() => vacuumProp().root, .56, .5], tramp: [trampoline, .62, 0], tray: [towerTray, .56, .3],
+  skates: [pair(skate, .13, -.5), .5, .5], hammer: [hammerProp, .7, .9], horn: [roofHorn, .56, -.6], cape: [capeCorner, .52, .2], ticker: [tickerWatch, .4, 0], hoodie: [both(redHoodie, redHood), .56, .25], paws: [pair(pawShoe, .14, .3), .46, .2], steth: [stethoscope, .5, .1], uniform: [both(butlerFront, coatTails), .56, .2], loupe: [monocle, .38, .2],
 };
 /** 伙计 → 人物模型；坐哪儿 */
 const BODY = { rabbit: ['runner'], bear: ['muscle'], raccoon: ['smith'], hacker: ['hacker', '#5fae6b'], driver: ['driver', '#c98b4a'] };
 const SEAT = [{ at: [-7.95, 4.35], yaw: 1.57, sit: true }, { at: [-7.95, 2.6], yaw: 1.57, sit: true }, { at: [-6.35, 1.35], yaw: .55 }, { at: [-5.2, 1.0], yaw: .5 }];
 const _b = new THREE.Box3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
+
+// 门口和车库用同一个模型，按底面放在地上。
+export function kitProp(id) {
+  const P = PROP[id]; if (!P) return null; const m = P[0](), g = new THREE.Group(), hold = new THREE.Group(); m.rotation.y = P[2]; m.updateMatrixWorld(true); _b.setFromObject(m); _b.getSize(_s); const k = P[1] / Math.max(.01, _s.x, _s.y, _s.z * .8);
+    m.position.set(m.position.x - (_b.min.x + _b.max.x) / 2, m.position.y - _b.min.y, m.position.z - (_b.min.z + _b.max.z) / 2); g.add(m); g.scale.setScalar(k); hold.add(g); hold.userData.h = _s.y * k; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isLight) o.visible = false; }); return hold;
+}
 
 export class KitShow {
   constructor(g) { this.g = g; this.on = false; this.made = new Map(); this.crew = new Map(); this.list = []; this.t = 0; this.root = new THREE.Group(); this.root.position.set(...DESK.at); this.root.rotation.y = DESK.yaw; this.root.visible = false; g.scene.add(this.root); }
@@ -35,8 +41,7 @@ export class KitShow {
   }
   /** 一件道具的样子（造过的留着），缩放到台上正合适、底贴台面 */
   _prop(id) {
-    if (this.made.has(id)) return this.made.get(id); const P = PROP[id]; if (!P) return null; const m = P[0](), g = new THREE.Group(), hold = new THREE.Group(); m.rotation.y = P[2]; m.updateMatrixWorld(true); _b.setFromObject(m); _b.getSize(_s); const k = P[1] / Math.max(.01, _s.x, _s.y, _s.z * .8);
-    m.position.set(m.position.x - (_b.min.x + _b.max.x) / 2, m.position.y - _b.min.y, m.position.z - (_b.min.z + _b.max.z) / 2); g.add(m); g.scale.setScalar(k); hold.add(g); hold.userData.h = _s.y * k; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isLight) o.visible = false; }); this.made.set(id, hold); return hold;
+    if (this.made.has(id)) return this.made.get(id); const hold = kitProp(id); if (!hold) return null; this.made.set(id, hold); return hold;
   }
   focus(tab) { this.on = tab === 'kit'; this.root.visible = this.on; for (const c of this.crew.values()) c.ch.root.visible = this.on; if (this.on) this.sync(this.g.d, true); }
   /** 照着现在这一套摆。now：不弹，直接摆好 */

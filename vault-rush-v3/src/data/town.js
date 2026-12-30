@@ -12,13 +12,13 @@ const H = Math.PI / 2;
  */
 export const SHOP_AT = {
   garage:  { at: [-9, 6.35, H],  w: 8.2, h: 5.2, deep: 6.2, who: 'rabbit', door: [-7.6, 4.6],   step: [-8.35, 3.75, H], foot: [2.6, .9, -.5],    sign: L('快搬公司', 'QUICK MOVERS'), note: null }, // 开局就开着
-  noodle:  { at: [-.64, -8, 0],  w: 4.8, h: 5.7, deep: 5.6, who: 'wang',   door: [-1.52, -7.2],  step: [1.35, -7.4, 0],  foot: [-1.3, .8, -.5],   sign: L('面馆', 'NOODLES'),          note: L('面煮好了就回来。', "Back when the soup's ready.") },
-  tea:     { at: [-5.9, -8, 0],  w: 5.6, h: 7.6, deep: 5.6, who: 'bard',   door: [-5.85, -7.2], step: [-5.15, -7.05, 0], foot: [2.5, 2.1, 1.3],    sign: L('茶馆', 'TEAHOUSE'),         note: L('且听下回。', 'To be continued.') },
-  grocer:  { at: [-9, 0, H],     w: 4.4, h: 6.9, deep: 5.6, who: 'chen',   door: [-7.5, 1.15],  step: [-8.4, -1, 0],    foot: [0, 6.9, -1.2],    sign: L('百宝杂货', 'ODDS & ENDS'),  note: L('去找眼镜了。', 'Out looking for my glasses.') },
-  barber:  { at: [3.62, -8, 0],  w: 3.6, h: 7.7, deep: 5.6, who: 'qiang',  door: [3.3, -7.3],   step: [4.9, -7.4, 0],   foot: [.5, 0, -1.2],     sign: L('阿强理发', "AH QIANG'S"),   note: L('剪到一半，抱歉。', 'Sorry, mid-haircut.') },
-  laundry: { at: [-9, -4.6, H],  w: 4.6, h: 5.8, deep: 5.6, who: 'sun',    door: [-7.9, -4.4],  step: [-8.35, -6.5, H], foot: [-1.2, 1.9, .05],  sign: L('洗衣店', "GRANNY SUN'S"),   note: L('阿婆在扫街。', "Granny's out sweeping.") },
-  gallery: { at: [7.88, -8, 0],  w: 4.8, h: 6.4, deep: 5.6, who: 'mei',    door: [7, -7.2],     step: [6.3, -7.1, 0],   foot: [-1.6, 0, .9],     sign: L('地下画廊', 'GALLERY'),      note: L('画还没干。', 'Paint still wet.') },
-  club:    { at: [13.54, -8, 0], w: 6.4, h: 8.2, deep: 5.6, who: 'long',   door: [12.1, -6.9],  step: [15.6, -7.2, 0],  foot: [1.7, 0, -.7],     sign: L('夜总会', 'THE CLUB'),       note: L('龙在睡觉。', 'Dragon asleep.') },
+  noodle:  { at: [-.64, -8, 0],  w: 4.8, h: 5.7, deep: 5.6, who: 'wang',   door: [-1.52, -7.2],  step: [1.35, -7.4, 0],  foot: [-1.3, .8, -.5],   sign: L('面馆', 'NOODLES'),          note: L('锅丢了。干吃面粉？', 'Pot missing. Raw flour?') },
+  tea:     { at: [-5.9, -8, 0],  w: 5.6, h: 7.6, deep: 5.6, who: 'bard',   door: [-5.85, -7.2], step: [-5.15, -7.05, 0], foot: [2.5, 2.1, 1.3],    sign: L('茶馆', 'TEAHOUSE'),         note: L('鹦鹉丢了，街上真静。', 'Parrot gone. Too quiet.') },
+  grocer:  { at: [-9, 0, H],     w: 4.4, h: 6.9, deep: 5.6, who: 'chen',   door: [-7.5, 1.15],  step: [-8.4, -1, 0],    foot: [0, 6.9, -1.2],    sign: L('百宝杂货', 'ODDS & ENDS'),  note: L('礼花筒丢了，手动鼓掌。', 'Cannon lost. Please clap.') },
+  barber:  { at: [3.62, -8, 0],  w: 3.6, h: 7.7, deep: 5.6, who: 'qiang',  door: [3.3, -7.3],   step: [4.9, -7.4, 0],   foot: [.5, 0, -1.2],     sign: L('阿强理发', "AH QIANG'S"),   note: L('转椅丢了，请自己转。', 'Chair lost. Spin yourself.') },
+  laundry: { at: [-9, -4.6, H],  w: 4.6, h: 5.8, deep: 5.6, who: 'sun',    door: [-7.9, -4.4],  step: [-8.35, -6.5, H], foot: [-1.2, 1.9, .05],  sign: L('洗衣店', "GRANNY SUN'S"),   note: L('金鱼缸丢了，鱼寄洗衣机。', 'Bowl lost. Fish in washer.') },
+  gallery: { at: [7.88, -8, 0],  w: 4.8, h: 6.4, deep: 5.6, who: 'mei',    door: [7, -7.2],     step: [6.3, -7.1, 0],   foot: [-1.6, 0, .9],     sign: L('地下画廊', 'GALLERY'),      note: L('蜡像丢了，我先站着。', 'Wax figure lost. I pose.') },
+  club:    { at: [13.54, -8, 0], w: 6.4, h: 8.2, deep: 5.6, who: 'long',   door: [12.1, -6.9],  step: [15.6, -7.2, 0],  foot: [1.7, 0, -.7],     sign: L('夜总会', 'THE CLUB'),       note: L('点唱机丢了，先哼着。', 'Jukebox lost. Please hum.') },
 };
 /** 荒着的卷帘门上刷的红漆大字 */
 export const TORN = L('拆', 'TEAR DOWN');

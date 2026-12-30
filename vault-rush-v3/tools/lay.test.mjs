@@ -35,8 +35,8 @@ test('id 对得上：八家店、买的十样和位置数、送的搬回来的�
 });
 test('五档和七章对得上：每章花钱修得到要求的处数，第一章修完还在荒街', () => {
   assert.equal(SITES, 40); assert.deepEqual(PHASES.map((p) => p.id), [1, 2, 3, 4, 5]); for (let i = 1; i < 5; i++) { assert.ok(PHASES[i].from > PHASES[i - 1].from); assert.ok(PHASES[i].folk >= PHASES[i - 1].folk && PHASES[i].low >= PHASES[i - 1].low); } for (const p of PHASES) assert.ok(p.name && p.low <= p.folk);
-  const upto = (ch) => 1 + SHOP_IDS.reduce((a, id) => a + (SHOPS[id].open > 0 && SHOPS[id].open <= ch) + (SHOPS[id].two <= ch), 0) + PLAZA_BUY.filter((id) => PLAZA[id].ch <= ch).length; assert.deepEqual([1, 2, 3, 4, 5, 6].map(upto), [6, 12, 18, 23, 25, 26]); for (const c of CHAPTERS.slice(0, 6)) assert.ok(upto(c.n) >= c.need, `第 ${c.n} 章`);
-  assert.ok(CHAPTERS[0].need < PHASES[1].from); assert.ok(PHASES[3].from <= upto(6), '不找老物件也到得了热闹'); assert.ok(STREET.near < PHASES[1].folk && STREET.nearLow <= STREET.near);
+  const upto = (ch) => 1 + SHOP_IDS.reduce((a, id) => a + (SHOPS[id].open > 0 && SHOPS[id].open <= ch) + (SHOPS[id].two <= ch), 0) + PLAZA_BUY.filter((id) => PLAZA[id].ch <= ch).length; assert.deepEqual([1, 2, 3, 4, 5, 6].map(upto), [3, 11, 17, 23, 25, 26]); for (const c of CHAPTERS.slice(0, 6)) assert.ok(upto(c.n) >= c.need, `第 ${c.n} 章`);
+  assert.ok(CHAPTERS[0].need < PHASES[1].from); assert.ok(PHASES[3].from <= upto(6), '不升三级也到得了热闹'); assert.ok(STREET.near < PHASES[1].folk && STREET.nearLow <= STREET.near);
 });
 test('任意两样的任意两个位置都不相碰，也不出界', () => {
   const bad = []; ALL.forEach((a, i) => ALL.slice(i + 1).forEach((b) => { if (a.id === b.id && a.i !== b.i) return; const d = hyp(a.c[0] - b.c[0], a.c[1] - b.c[1]) - a.c[2] - b.c[2]; if (d < GAP) bad.push(`${a.tag} ${b.tag} ${r2(d)}`); })); none(bad, '相碰');

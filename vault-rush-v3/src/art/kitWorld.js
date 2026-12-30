@@ -1,8 +1,8 @@
-// 口袋道具里摆在场景里的那些：蹦床、铁锤、车顶喇叭、车顶记分牌、炸药、墙上的裂缝和炸开的洞、塔底托盘、捆货绳，
+// 摆在场景里的道具，蹦床、大铁锤、车顶喇叭和大茶盘。
 // 还有后四派的：万能地牛、拖斗、双头绞盘、沙袋、真品光圈、红布。
 // 全是一张网格（顶点色），进得了全场合批；会动的部分单独一张，挂在 userData 上。正面朝 +Z，单位米。
 import * as THREE from 'three';
-import { SURF, box, cyl, ring, sphere, torus, tube, taper, extrude, lathe, cachedGeo, cachedMesh, detail } from './kit.js';
+import { SURF, box, cyl, ring, sphere, torus, tube, taper, lathe, cachedGeo, cachedMesh, detail } from './kit.js';
 import { toyTier } from './toyShader.js';
 import { toyMat } from './materials.js';
 import { into, model } from './gpt/index.js';
@@ -51,47 +51,6 @@ export function roofHorn() {
   horn.position.y = 0.2; const g = group(base, horn); g.userData.horn = horn; return g;
 }
 
-/** 七段数字，一张薄片。n = 0~9 */
-const SEG = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f], AT = [[0, 0.15, 0], [0.085, 0.075, 1], [0.085, -0.075, 1], [0, -0.15, 0], [-0.085, -0.075, 1], [-0.085, 0.075, 1], [0, 0, 0]];
-export const scoreDigit = (n) => part('digit' + n, (k) => { if (!gpt(k, 'card')) k.add(box(0.3, 0.44, 0.03, 0.01), INK, 'satin'); AT.forEach(([x, y, v], i) => { if ((SEG[n] >> i) & 1) k.add(box(v ? 0.045 : 0.15, v ? 0.12 : 0.045, 0.014, 0), GOLD, 'lit', { x, y, z: 0.02, ao: 0 }); }); }).geometry;
-/** 车顶记分牌 1.2×0.62×0.12，底在 y = 0，字朝 +Z。userData.cards = [十位, 个位]：set(n) 换数字，翻牌 = 转 rotation.x */
-export function scoreboard() {
-  const fine = drawn('score');
-  const body = part('score', (k) => {
-    if (gpt(k, 'score')) return;
-    k.add(box(1.2, 0.56, 0.08, 0.02), TEAL, 'paint', { y: 0.34 }); k.add(box(1.24, 0.06, 0.12, 0.014), GOLD, 'brass', { y: 0.63 }); k.add(box(1.24, 0.05, 0.12, 0.014), GOLD, 'brass', { y: 0.075 }); k.both((q, s) => q.add(box(0.05, 0.1, 0.1, 0.01), INK, 'satin', { x: 0.45 * s, y: 0.03 }));
-    k.at({ x: -0.4, y: 0.35, z: 0.045 }, (q) => { q.add(torus(0.1, 0.014, 6, 16), RED, 'paint'); q.add(sphere(0.05, 10, 8), ORANGE, 'rubber', { y: 0.02, z: 0.03, sz: 0.6 }); for (const x of [-0.06, 0, 0.06]) q.add(box(0.008, 0.13, 0.008, 0), CREAM, 'fabric', { x: x * 0.8, y: -0.09, rz: x * 2, ao: 0 }); });
-  });
-  const cards = [0, 1].map((i) => { const m = new THREE.Mesh(scoreDigit(0), body.material); m.castShadow = false; m.receiveShadow = true; m.position.set(...(fine ? [i ? 0.235 : -0.225, 0.34, 0.075] : [0.04 + i * 0.34, 0.35, 0.05])); return m; });
-  const g = group(body, ...cards); g.userData.cards = cards; g.userData.set = (n) => { n = Math.min(99, n | 0); cards[0].geometry = scoreDigit((n / 10) | 0); cards[1].geometry = scoreDigit(n % 10); }; return g;
-}
-
-/** 炸药 0.3×0.34×0.2，底在 y = 0。userData.lamp 一闪一闪的小灯，userData.fuse 引信头的位置 */
-export function dynamite() {
-  const m = part('dyna', (k) => {
-    if (gpt(k, 'dyna')) return;
-    for (const x of [-0.095, 0, 0.095]) { k.add(cyl(0.046, 0.046, 0.28, 10), RED, 'paint', { x, y: 0.15, z: x ? 0 : 0.03 }); k.add(cyl(0.047, 0.047, 0.012, 10), CREAM, 'matte', { x, y: 0.292, z: x ? 0 : 0.03 }); }
-    k.add(box(0.31, 0.035, 0.14, 0.01), INK, 'rubber', { y: 0.09, z: 0.008 }); k.add(box(0.31, 0.035, 0.14, 0.01), INK, 'rubber', { y: 0.21, z: 0.008 }); k.add(box(0.13, 0.12, 0.04, 0.01), CREAM, 'satin', { y: 0.15, z: 0.09 }); k.add(tube([[0, 0.29, 0.03], [0.02, 0.34, 0.02], [0.08, 0.35, 0]], 0.008, 6, 5), INK, 'fabric');
-  });
-  const lamp = part('dynalamp', (k) => k.add(sphere(0.024, 8, 6), '#ff5a2a', 'glow')); const fine = drawn('dyna'); lamp.position.set(...(fine ? [0, 0.205, 0.07] : [0, 0.17, 0.118])); lamp.castShadow = false;
-  const g = group(m, lamp); g.userData.lamp = lamp; g.userData.fuse = fine ? [0.08, 0.34, -0.05] : [0.08, 0.35, 0]; return g;
-}
-
-/** 折线裂纹：一条主缝往两边分叉，薄薄贴在墙上 */
-const CRACK = [[[-0.05, -0.5], [0.08, -0.28], [-0.07, -0.05], [0.1, 0.2], [0, 0.5]], [[-0.07, -0.05], [-0.35, 0.08], [-0.5, 0.3], [-0.76, 0.34]], [[0.08, -0.28], [0.36, -0.2], [0.5, -0.34], [0.78, -0.3]], [[0.1, 0.2], [0.34, 0.26], [0.46, 0.44]], [[-0.35, 0.08], [-0.48, -0.12], [-0.6, -0.2]]];
-function cracks(k, w, col, surf, z) { for (const L of CRACK) for (let i = 1; i < L.length; i++) { const [x0, y0] = L[i - 1], [x1, y1] = L[i], l = Math.hypot(x1 - x0, y1 - y0), t = w * (1 - (i - 1) / L.length); k.add(box(l + t * 0.6, t, 0.012, 0), col, surf, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z, rz: Math.atan2(y1 - y0, x1 - x0), ao: 0 }); } }
-/** 带着炸药时裂缝上亮起的暖光 1.6×1.0，中心在原点，贴着墙面朝 +Z（裂缝本身是 heist/draft.js 的 crack） */
-export const crackGlow = () => part('crackglow', (k) => cracks(k, 0.1, '#ffb24a', 'warm', 0.003), { cast: false });
-/** 炸开的洞的边：宽 2、墙厚 0.3，盖住两边的断口，中间是空的；原点在地面、墙的正中，顺着 X 开 */
-export function holeRim({ h = 1.3, t = 0.34 } = {}) {
-  return part('hole' + h.toFixed(2) + t.toFixed(2), (k) => k.both((q, s) => {
-    for (let i = 0; i < 6; i++) { const y = (i + 0.5) * (h / 6), w = 0.16 + ((i * 7) % 5) * 0.035; q.add(taper(w, h / 6 + 0.01, t, w * 0.9, t * 0.96, 0.02), i % 2 ? '#c98a5e' : '#b5714a', 'matte', { x: (1.02 - w / 2 + 0.04) * s, y }); }
-    q.add(box(0.12, 0.05, t + 0.02, 0.01), CREAM, 'matte', { x: 1.0 * s, y: h });
-  }));
-}
-/** 洞口地上的碎砖 2.2×0.16×1.3 */
-export const rubble = () => part('rubble', (k) => { for (let i = 0; i < 16; i++) { const a = i * 2.399, r = 0.25 + ((i * 37) % 11) * 0.075, s = 0.5 + ((i * 13) % 7) * 0.11; k.add(box(0.2 * s, 0.1 * s, 0.13 * s, 0.012), ['#c98a5e', '#b5714a', '#d8b48c'][i % 3], 'matte', { x: Math.cos(a) * r * 1.2, y: 0.045 * s, z: Math.sin(a) * r * 0.7, ry: a * 1.7, rx: ((i % 3) - 1) * 0.3 }); } });
-
 /** 朱漆茶盘，薄金口、深红外壁。原点在盘心接货处，轮子和轴也在同一张网格里 */
 export const towerTray = (wheels = false) => part('tea' + +wheels, (k) => {
   k.add(lathe([[0, -.11], [.44, -.11], [.53, -.085], [.59, -.02], [.6, .048], [.55, .05], [.51, .006], [0, .006]], 32, 0), '#bc1623', 'paint');
@@ -101,12 +60,6 @@ export const towerTray = (wheels = false) => part('tea' + +wheels, (k) => {
     k.add(cyl(.11, .11, .09, 12, 0), DARK, 'rubber', { x, y: -.126, z, rz: PI / 2 }); k.add(cyl(.06, .06, .105, 10, 0), GOLD, 'gold', { x, y: -.126, z, rz: PI / 2 });
   } }
 });
-/** 捆货绳：包住 1×1×1 单位盒的两道交叉绳，中心在原点；用的人按货的宽高深缩放。userData 无 */
-export const bungeeCords = () => part('bungee', (k) => {
-  const c = 0.515, w = 0.05; for (const [ry, col] of [[0, ORANGE], [PI / 2, '#ffd23f']]) k.at({ ry }, (q) => { q.add(box(w, 1.03, w * 0.7, 0), col, 'fabric', { z: c }); q.add(box(w, 1.03, w * 0.7, 0), col, 'fabric', { z: -c }); q.add(box(w, w * 0.7, 1.03, 0), col, 'fabric', { y: c }); q.add(box(w, w * 0.7, 1.03, 0), col, 'fabric', { y: -c }); });
-  k.add(extrude([[-0.06, -0.04], [0.06, -0.04], [0.06, 0.04], [-0.06, 0.04]], 0.05, 0.01), STEEL, 'metal', { y: 0.1, z: 0.54 });
-});
-
 // ---------------------------------------------------------------- 后四派。下面几件是初稿：尺寸、挂点、会动的节点照任务表（gpt/jobs.json 的 tool_jack tool_trailer tool_twin）定死了，样子等 GPT 的
 const wheel = (k, r, w, o, col = INK) => k.at(o, (q) => { q.add(cyl(r, r, w, 14, r * 0.12), col, 'rubber', { rz: PI / 2 }); q.add(cyl(r * 0.5, r * 0.5, w + 0.02, 10), GOLD, 'paint', { rz: PI / 2 }); });
 /** 万能地牛 0.95×1.25×1.7，叉子朝 +Z，原点在脚底正中。userData：fork 两根叉子（抬起 = position.y 到 .12）、handle 推把（往后压 = rotation.x）、wheels 后轮、lamp 电池上的绿灯。影子只有车架投，省几次绘制 */

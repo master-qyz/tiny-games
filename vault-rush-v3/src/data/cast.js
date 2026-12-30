@@ -1,7 +1,8 @@
+import { ITEMS } from './kit.js';
 // 今晚谁在街上：从上往下排，条件成立就上岗，坑满为止；走来走去的路人填剩下的。纯函数，同一个存档排出来永远一样。
 // 坐标是米（世界系），岗位的点以 data/town.js 的 POSTS、SHOP_AT、SPOTS 为准；动作名见 street/people/acts.js，外形名见 looks.js，台词见 folk.js。
 import { EDGES, FIXED, NODES, PHASES, POSTS, SHOP_AT, SPOTS, discs, shopPoint } from './town.js';
-import { PLAZA, PART_IDS, RELICS } from './street.js';
+import { SHOPS, PLAZA, PART_IDS, RELICS } from './street.js';
 
 const PI = Math.PI, H = PI / 2, hyp = Math.hypot;
 /** 朝着一个点站：从 [x, z] 看 [a, b] 的朝向 */
@@ -56,7 +57,7 @@ export function onGround(save) {
  * max 最多几个人，不给就按当前档。both 街刚亮了一档：陈伯梅姨都在长椅上。店主、来投奔的员工一定在，最多多出两个；last 上一单摘要
  */
 export function cast(save, last = save.street.snap, max = null, { both = false } = {}) {
-  const st = save.street, s = save.story, tier = Math.min(5, Math.max(1, st.tier || 1)), cap = max ?? PHASES[tier - 1].folk, lv = (id) => st.shops[id] || 0, own = (id) => st.plaza[id], v = st.visit || 0, has = (id) => s.staff.includes(id), late = tier > 1;
+  const st = save.street, s = save.story, tier = Math.min(5, Math.max(1, st.tier || 1)), cap = max ?? PHASES[tier - 1].folk, lv = (id) => st.shops[id] || +(!!save.relics?.home?.[SHOPS[id]?.relic] && (tier > 1 || st.returned[id] || ITEMS[st.loan]?.from[0] === id || st.show.some((x) => x.k === 'opening' && x.id === id))), own = (id) => st.plaza[id], v = st.visit || 0, has = (id) => s.staff.includes(id), late = tier > 1;
   const list = [], ground = onGround(save), n = { folk: 0 }, posts = [...Object.values(POSTS).flat(), ...Object.values(SHOP_AT).map((a) => a.door)];
   const clear = (x, z, gap = .24) => ground.every(({ c }) => !c[3] || hyp(c[0] - x, c[1] - z) > c[3] + gap) && ROADS.every(([a, b]) => segD(x, z, a, b) > .42) && x > -8.2 && x < 19.6 && z > -7.4 && z < 10.2;
   /** 从附近哪个路口能直直地走到这儿，不然就是个死角 */
@@ -72,7 +73,7 @@ export function cast(save, last = save.street.snap, max = null, { both = false }
 
   // —— 不算人数的：你、伙计、鹦鹉、白鹅
   if (last?.busted) { const a = .2; add('player', { free: true, act: 'blanket', x: T('cat')[0] + Math.sin(a) * 2.24, z: T('cat')[1] + Math.cos(a) * 2.24, yaw: a, seat: SEAT_H.step }); } else add('player', { free: true, act: 'idle', ...at(POSTS.hero[0], .75) });
-  const met = (id) => (save.kit?.sets?.[save.kit.cur]?.crew || []).includes(id) || id === 'rabbit' || { bear: lv('tea') >= 1, raccoon: lv('grocer') >= 1, hacker: lv('gallery') >= 2, driver: lv('club') >= 2 }[id]; // 伙计跟着那家店来，和 data/kit.js 的 from 一样
+  const met = (id) => save.kit?.sets?.[save.kit.cur]?.seat === id || id === 'rabbit' || { bear: lv('tea') >= 2, raccoon: lv('grocer') >= 2, hacker: lv('gallery') >= 2, driver: lv('club') >= 2 }[id]; // 伙计跟着那家店来，和 data/kit.js 的 from 一样
   if (met('rabbit')) { if (late) add('rabbit', { free: true, act: 'paperboy', loop: ['w5', 'w4', 'w3', 'w2', 'w1', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9'], stop: 'throw', walk: 2.3 }); else add('rabbit', { free: true, act: 'polish', ...at(local(FIXED.van.at, 1.45, .7), FIXED.van.at[2] - H) }); }
   if (met('bear')) { const b = st.build[0], sp = b && (b.k === 'shop' ? SHOP_AT[b.id].door : discs(b.id, b.at)[0]); if (sp) add('bear', { free: true, act: 'plank', loop: ['w5', 'w4', 'w3', 'w2', 'w1', 'n1', 'n2', 'n3'], walk: 1.1, stop: 'idle' }); else if (lv('noodle')) add('bear', { free: true, act: 'eat', ...sit('noodle', T('noodle1'), 2) }); else add('bear', { free: true, act: 'idle', ...at([-6.95, 5.2], .9) }); }
   if (met('raccoon')) add('raccoon', { free: true, act: 'pick', ...at(POSTS.raccoon[0], -H) }); if (met('hacker')) add('hacker', { free: true, act: 'coffee', ...at(POSTS.hacker[0], .25) }); if (met('driver')) add('driver', { free: true, act: 'polish', ...at(POSTS.driver[0], toward(...POSTS.driver[0], -4.7, 7.45)) });

@@ -12,18 +12,14 @@ export const ICONS = {
   // —— 无色
   vacuum: '<path class="s" d="M12 10C12 2 27 1 27 10v13" stroke-width="3.400"/><path d="M22 22h9l1 7h-9z"/><rect x="2" y="9" width="17" height="17" rx="7"/><circle class="b" cx="10.500" cy="16" r="4"/><path class="sb" d="M5.500 22.500h10" stroke-width="2"/>' + wheel(6, 27, 2.6) + wheel(15, 27, 2.6),
   // —— 飞
-  wok: '<path d="M5 9h22c0 8-4 11-11 11S5 17 5 9Z"/><ellipse class="b" cx="16" cy="8" rx="11" ry="4"/><path class="s" d="M5 9C0 6 0 15 6 14M27 9c5-3 5 6-1 5M12 21l9-1-10 4 10-1-9 4M7 29h18" stroke-width="2.4"/>',
-  mitts: '<path d="M9 3h9a6 6 0 0 1 6 6v3c3-3 7-1.500 6 1.500-.8 3-4 6.500-6 7.500H8L6 9a5 5 0 0 1 3-6z"/><path class="b" d="M8 21.500h16V29H8z"/><path class="s" d="M8 21.500h16V29H8z" stroke-width="2"/><path class="sb" d="M10.500 7.500l8 8M18.500 7.500l-8 8" stroke-width="2"/>',
-  score: '<path d="M2 5h28v18H2z"/><path class="b" d="M5 8h10v12H5zM17 8h10v12H17z"/><path class="s" d="M8 11h4v3.200H8.500M12 14.200V17H8M20 11h4v6h-4z" stroke-width="2"/><path d="M7 23h3v6H7zM22 23h3v6h-3z"/>',
+  wok: '<path class="s" d="M2 11h28M8 7l2-4m6 4 2-4m5 4 2-4M10 21l12 3-12 3 12 2" stroke-width="2.5"/><path d="M4 11h24c0 13-24 13-24 0"/>',
   tramp: '<path class="s" d="M4 18l-1 10M28 18l1 10M11 20l-1.500 8M21 20l1.500 8" stroke-width="2.600"/><ellipse cx="16" cy="17" rx="15" ry="5"/><ellipse class="b" cx="16" cy="16.500" rx="10" ry="2.600"/><circle cx="16" cy="6.500" r="4"/><path class="s" d="M9 9.500 7 6.500M23 9.500l2-3" stroke-width="2.200"/>',
   // —— 高
   tray: '<path d="M10 2h12v5H10zM8 8h16v5H8zM10 14h12v5H10z"/><path class="sb" d="M12.500 4.500h7M11 10.500h10M12.500 16.500h7" stroke-width="1.600"/><path d="M2 21h28v4H2zM5 25h4v5H5zM23 25h4v5h-4z"/>',
-  strap: '<rect x="4" y="7" width="24" height="21" rx="2.500"/><path class="sb" d="M4 9l24 17M28 9 4 26" stroke-width="3"/><circle class="b" cx="16" cy="17.500" r="4"/><circle cx="16" cy="17.500" r="2"/><path class="s" d="M9 7c0-6 14-6 14 0" stroke-width="2.600"/>',
   skates: '<path d="M8 3h10v8l8 3.500c2.500 1 3 3 3 5.500H8z"/><path class="b" d="M10 7h6v2.500h-6z"/><path d="M6 21h24v3H6z"/>' + wheel(9.500, 27, 3) + wheel(17.500, 27, 3) + wheel(25.500, 27, 3),
   // —— 响
   hammer: '<path d="m12.500 13 4-4 13 14.500-4.500 4.500z"/><path class="b" d="m15 14.500 2.500-2.500 3 3.300-2.500 2.500z"/><path d="M2 11 13 1.500l7 7L9 18.500z"/><path class="sb" d="m5.500 11 5.500 5.500" stroke-width="2"/>',
   horn: '<path d="M3 12h6L24 4v23L9 19H3z"/><path class="b" d="M9 12h3v7H9z"/><path d="M8 19h5l2 9h-5z"/><path class="s" d="M27.500 11c1.800 2.500 1.800 6.500 0 9" stroke-width="2.800"/>',
-  dyna: '<path d="M4 11h6v18H4zM12 9h6v20h-6zM20 11h6v18h-6z"/><path class="b" d="M3 16h24v6H3z"/><circle cx="15" cy="19" r="4.500"/><path class="sb" d="M15 16.500V19l2 1.300" stroke-width="1.600"/><path class="s" d="M15 9c0-5 5-6 8-4" stroke-width="2"/><path d="m27 1 .9 2.300 2.400.8-2.400.9L27 7.300 26.100 5l-2.400-.9 2.400-.8z"/>',
   // —— 险
   cape: '<path class="s" d="M3 4h26" stroke-width="3.600"/><path d="M6 6h20c-1 6 2 10 4 14-3-1-4 2-6 6-2-3-4-3-6 1-1.500-4-4-4-6-1-1-4-3-5-6-4 1-5 2-9 0-16z"/><path class="sb" d="M12 9c1 5 0 9-1 13M20 9c-.5 5 0 9 2 12" stroke-width="2"/>',
   ticker: '<path class="s" d="M16 9V6M12.500 3.500h7" stroke-width="3"/><path class="s" d="M20 5c5-3 9-1 10 3" stroke-width="2"/><circle cx="16" cy="19" r="11"/><circle class="b" cx="16" cy="19" r="7.600"/><path class="s" d="M16 14v5l3.500 2.500" stroke-width="2.400"/>',

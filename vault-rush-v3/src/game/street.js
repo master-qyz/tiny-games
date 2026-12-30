@@ -19,11 +19,11 @@ export const tier = (d) => (d.story.home ? 5 : Math.max(d.street.tier, phase(sit
  */
 export function offers(d) {
   const out = [], put = (kind, id, to) => { const key = `${kind}:${id}`, r = canBuy(d, key), state = { cash: 'poor', queue: 'queue', here: 'here' }[r.why] || (r.ok ? 'can' : null); if (state) out.push({ kind, id, key, to, cost: r.cost, state }); };
-  for (const id of SHOP_IDS) { const lv = shopLv(d, id); if (lv < 2 && (lv || id !== 'noodle')) put('shop', id, lv + 1); }
+  for (const id of SHOP_IDS) { const lv = shopLv(d, id); if (lv < 3) put('shop', id, lv + 1); }
   for (const id of PLAZA_BUY) put('plaza', id, 1); return out;
 }
 /** 三级还差哪件老物件；已经三级、还没到二级都是 null */
-export const wants = (d, id) => (shopLv(d, id) === 2 ? SHOPS[id].relic : null);
+export const wants = (d, id) => (!shopLv(d,id) && !d.relics.home[SHOPS[id].relic] ? SHOPS[id].relic : null);
 
 /** 队列里哪几种不单独演：头版、路牌、横幅上提一句就划掉 */
 export const TALK = ['gift', 'chapter', 'tier', 'special', 'lamp'];
@@ -42,7 +42,7 @@ export function homecoming(d, snap) {
   // 新店照常营业，伙计也马上能上车。挤在一起就推迟看报，刊号、照片素材和存档里的出版顺序不变。
   const issue = snap ? pickHeadline(d, snap) : null, prev = d.street.news.at(-1), pending = prev && d.seen['news:later'] === prev.no && issue && prev.no !== issue.no;
   const later = issue && unveils.length + q.filter((x) => ['part', 'box', 'relic'].includes(x.k)).length + 1 >= STREET.newsLater;
-  return { issue, later, snap: s, first: box, unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: pending ? prev : later ? null : issue, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
+  return { issue, later, snap: s, first: box, opening: of('opening'), unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: pending ? prev : later ? null : issue, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
 }
 /** 进街记账：第几次回街、第几档、街坊这回学了哪件。先记下再演——演出靠倒回去的副本，演到一半关网页也不差结果。back = 是打完一单回来的；home = homecoming 的结果 */
 export function visit(state, back = true, home = null) { const d = state.d ?? state; if (back) d.street.visit++;

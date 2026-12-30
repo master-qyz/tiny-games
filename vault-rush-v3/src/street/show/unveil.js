@@ -4,19 +4,22 @@ import { GAG } from '../../data/tune/gags.js';
 import { chosen, snip } from './tricks.js';
 import * as THREE from 'three';
 import { clamp, easeOutCubic, makeRng } from '../../core/util.js';
-import { PLAZA, SHOPS } from '../../data/street.js';
+import { L } from '../../i18n.js';
+import { bigOf } from '../../game/kit.js';
+import { TEXT } from '../../data/kit.js';
+import { PLAZA, SHOPS, COUNTER } from '../../data/street.js';
 import { BIGJOBS } from '../../data/bigjobs.js';
 import { SHOP_AT, SHOTS, shopPoint } from '../../data/town.js';
 import { STREET } from '../../data/tune/street.js';
 import { cast } from '../../data/cast.js';
 import { planOf } from '../town.js';
-import { Kit, cyl, soft, deform } from '../../art/kit.js';
+import { Kit, box, cyl, soft, deform } from '../../art/kit.js';
 import { toyInst, toyMat, toyMat2 } from '../../art/materials.js';
 
 const clone = (d) => ({ ...d, street: structuredClone(d.street), relics: { ...d.relics, home: { ...d.relics.home } }, story: { ...d.story, got: { ...d.story.got }, staff: [...d.story.staff] }, stat: { ...d.stat } });
 /** 街上现在摆着的样子（live）往前推一条：item 是 street.show 里的，save 是真存档。同一条推两次没事 */
 export function advance(live, item, save) {
-  const s = live.street, { k, id } = item; if (k === 'shop') { s.shops[id] = Math.max(s.shops[id] || 0, item.to); s.build = s.build.filter((b) => !(b.k === 'shop' && b.id === id && b.to <= item.to)); } else if (k === 'plaza') { s.plaza[id] = { ...(save?.street.plaza[id] || { at: item.at, on: 0 }) }; s.build = s.build.filter((b) => !(b.k === 'plaza' && b.id === id)); }
+  const s = live.street, { k, id } = item; if (k === 'opening') live.relics.home[SHOPS[id].relic] = save.relics.home[SHOPS[id].relic]; else if (k === 'shop') { s.shops[id] = Math.max(s.shops[id] || 0, item.to); s.build = s.build.filter((b) => !(b.k === 'shop' && b.id === id && b.to <= item.to)); } else if (k === 'plaza') { s.plaza[id] = { ...(save?.street.plaza[id] || { at: item.at, on: 0 }) }; s.build = s.build.filter((b) => !(b.k === 'plaza' && b.id === id)); }
   else if (k === 'relic') live.relics.home[id] = save?.relics.home[id] || 1; else if (k === 'box') live.stat.runs = save?.stat.runs || 1; else if (k === 'part') { live.story.got[id] = save?.story.got[id] || 1; const w = BIGJOBS[id].staff; if (!live.story.staff.includes(w)) live.story.staff.push(w); } else if (k === 'fake') live.story.seen = { ...live.story.seen, fakecat: save?.story.seen.fakecat || 1 }; else if (k === 'chapter') live.story.ch = item.ch; return live;
 }
 export { clone };
@@ -87,7 +90,28 @@ async function lamps(x, id, n = 4, each = .13) { for (let i = 1; i <= n; i++) { 
 
 /** 一处揭幕。店 3.5 秒，广场上的 1.8 秒 */
 export default function unveil(item, { pri = 10 } = {}) {
+  if (item.k === 'opening') return opening(item,pri);
   return SHOPS[item.id] ? shop(item, pri) : plaza(item, pri);
+}
+// 归位以后，卷帘推到门楣，街坊拉灯，递家伙。只挪整扇门，不改几何体。
+function opening(item,pri) {
+  const { id } = item, at = SHOP_AT[id], who = at.who, q = TRICK[id]?.[1] || TRICK[id]?.[2], name = TEXT[bigOf(id)].name;
+  let root;
+  return { id:'opening:' + id, pri, secs:STREET.unveilSec, items:[item],
+    async run(x) {
+      const ready = prepare(x,item).then(() => true); x.cam?.to(shotOf(id),.4); x.light?.setLit(id,0);
+      if (id !== 'garage') {
+        const k = new Kit({ ao:0 }), w = at.w * .86;
+        for (let i = 0; i < 12; i++) k.add(box(w,.218,.08,0),i ? '#839194' : '#465858','satin',{ y:-2.52+i*.23 });
+        const [a,b] = shopPoint(id,0,.55); root = new THREE.Mesh(k.geometry(),toyMat); root.position.set(a,2.78,b); root.rotation.y = at.at[2]; x.scene.add(root);
+      }
+      await x.on(ready,1); advance(x.live,item,x.save()); put(x,id); x.audio?.play('polesfall');
+      if (root) await x.tween(.52,(v) => { root.scale.y = 1 - easeOutCubic(v) * .98; });
+      const p = call(x,id); x.folk.near([who]); p?.face(...shopPoint(id,0,5)); p?.act(q?.act || 'wave',1.5); x.audio?.play(q?.sfx || 'popup'); await lamps(x,id);
+      x.ui?.caption?.(COUNTER[id].line + L(' '+name+'，先拿去用一晚！',' Take the '+name+' for a night!')); x.ui?.fly?.({ loan:id },new THREE.Vector3(at.door[0],1.6,at.door[1])); await x.wait(2);
+    },
+    settle(x) { if (root) { root.removeFromParent(); root.geometry.dispose(); root = null; } advance(x.live,item,x.save()); put(x,id); x.light?.setLit(id,null); x.ui?.caption?.(''); if (!x.folk.find(who)) call(x,id); x.folk.settle([who],!x.skipped); },
+  };
 }
 function shop(item, pri) {
   const { id, to } = item, at = SHOP_AT[id], who = at.who; let S = {};

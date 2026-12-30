@@ -1,9 +1,9 @@
-// 裂口沿用炸药的切墙、补碰撞和揭房。礼花筒多备一层内墙板，只在进场分一次，按材质各画一批。
+// 裂口共用切墙、补碰撞和揭房。礼花筒多备一层内墙板，只在进场分一次，按材质各画一批。
 import { Kit, box } from '../../../art/kit.js';
 import { KIT } from '../../../data/tune.js';
 import { spanOf } from '../../rooms/areas.js';
 import { InstPool, pose } from '../../pool.js';
-import Dyna from './dyna.js';
+import { Breach } from './breach.js';
 
 const K = KIT.hammer, floor = (c) => '.:;'.includes(c);
 /** 射线和墙盒相交时，返回碰到近面的距离。平行且贴边的不算穿墙。 */
@@ -55,7 +55,7 @@ function panel(pal, t, h, steel) {
   return k.mesh({ cast: false });
 }
 
-export class HammerWalls extends Dyna {
+export class HammerWalls extends Breach {
   prepare(cannon) {
     const S = this.S; this.cracks = panels(S, cannon);
     if (this.cracks.length) this._recut((host, one) => {
@@ -84,7 +84,7 @@ export class HammerWalls extends Dyna {
   }
   breach(c) {
     if (c.open) return;
-    this._breach(c, true);
+    this._breach(c);
     const G = this.S.grid; G.floor[c.at[1] * G.W + c.at[0]] = this.S.level.map.rows[c.at[1] + (c.H ? 1 : 0)][c.at[0] + (c.H ? 0 : 1)];
   }
 }

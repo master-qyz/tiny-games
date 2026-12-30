@@ -5,6 +5,7 @@ import { GEAR } from '../data/gear.js';
 import { TALENTS } from '../data/talents.js';
 import { SHOPS, PLAZA, RELICS, PARTS } from '../data/street.js';
 import { SPECIALS } from '../data/special.js';
+import { fix } from './kit.js';
 import { ITEMS, CREW } from '../data/kit.js';
 import { isPlace } from '../data/places.js';
 import { XP } from '../data/tune.js';
@@ -20,6 +21,21 @@ const WAS = {
 };
 /** 从第 n 版升到 n+1 版：MIGRATE[n](d) 直接改 d（盘上那份，和空档一样的字段没写）。一级一级升，不跳级 */
 const MIGRATE = {
+  2: (d) => {
+    const replace = { mitts:'wok', score:'wok', strap:'tray', dyna:'hammer' };
+    for (const k of Array.isArray(d.kit?.sets) ? d.kit.sets : []) if (Array.isArray(k?.items)) k.items = [...new Set(k.items.map((id) => Object.hasOwn(replace, id) ? replace[id] : id))];
+    if (plain(d.night)) d.night.cards = null; // 重排未出的牌，保留已开店、级数和在建工程
+    if (plain(d.street)) for (const id in SHOPS) if (d.relics?.home?.[SHOPS[id].relic]) {
+      if (!plain(d.street.returned)) d.street.returned = {};
+      const when = d.street.returned[id] = int(d.relics.home[SHOPS[id].relic]); if (!when) continue;
+      // 旧档里已经送到店的失物，以前没有借用回合，不能再卡在等借用上。
+      if (id === 'noodle' || id === 'tea') {
+        if (!plain(d.story)) d.story = {}; if (!plain(d.story.seen)) d.story.seen = {};
+        const seen = d.story.seen, item = id === 'noodle' ? 'wok' : 'tray';
+        seen['corner.' + item] ||= when; seen['new.' + item] ||= when; seen[id === 'noodle' ? 'relic' : 'corner.call'] ||= when;
+      }
+    }
+  },
   // 装备从大级换成小级：外形、属性对到一样的那一级；按新价钱算亏了的退钱。轮胎当年跟着引擎走、钉刺带归钢板管，照着补上。打过的单补发经验
   1: (d) => {
     const g = plain(d.gear) ? d.gear : {}, n = (id) => int(g[id], 0, WAS[id][0].length), out = {}; let back = 0;
@@ -64,11 +80,11 @@ function clamp(d) {
   d.cash = num(d.cash); d.earned = num(d.earned); d.rev = int(d.rev);
   for (const id of Object.keys(d.gear)) if (Object.hasOwn(GEAR, id)) d.gear[id] = int(d.gear[id], 0, GEAR[id].max); else delete d.gear[id];
   d.xp = int(d.xp); for (const id of Object.keys(d.tal)) if (Object.hasOwn(TALENTS, id)) d.tal[id] = int(d.tal[id], 0, TALENTS[id].max); else delete d.tal[id]; if (spent(d) > (levelOf(d.xp) - 1) * XP.points) for (const id in d.tal) d.tal[id] = 0; // 点数对不上的（改坏了、改了经验表）全退回来重点
-  const st = d.street; for (const id of Object.keys(st.shops)) if (Object.hasOwn(SHOPS, id)) st.shops[id] = int(st.shops[id], id === 'garage' ? 1 : 0, 3); else delete st.shops[id];
+  const st = d.street; nums(st.returned, has(SHOPS)); if (ITEMS[st.loan]?.size !== 2) st.loan = null; for (const id of Object.keys(st.shops)) if (Object.hasOwn(SHOPS, id)) st.shops[id] = int(st.shops[id], id === 'garage' ? 1 : 0, 3); else delete st.shops[id];
   for (const id of Object.keys(st.plaza)) { const p = st.plaza[id]; if (!Object.hasOwn(PLAZA, id) || !plain(p)) delete st.plaza[id]; else { p.at = int(p.at, 0, PLAZA[id].spots - 1); p.on = int(p.on); } }
   const seen = new Set(); st.build = objs(st.build, (b) => { // 工地对不上的（店不是“现在 +1”、摆设已经有了、重复的）拆掉退钱
     const shop = b.k === 'shop' && Object.hasOwn(SHOPS, b.id), T = shop ? SHOPS : b.k === 'plaza' && Object.hasOwn(PLAZA, b.id) ? PLAZA : null; if (!T) return false;
-    const key = b.k + b.id, ok = !seen.has(key) && (shop ? b.to === st.shops[b.id] + 1 && b.to <= 2 : !st.plaza[b.id] && !!PLAZA[b.id].price); seen.add(key);
+    const key = b.k + b.id, ok = !seen.has(key) && (shop ? b.to === st.shops[b.id] + 1 && b.to <= 3 : !st.plaza[b.id] && !!PLAZA[b.id].price); seen.add(key);
     if (ok) { b.at = shop ? 0 : int(b.at, 0, PLAZA[b.id].spots - 1); b.on = int(b.on); if (!shop) b.to = 1; } else d.cash += (shop ? T[b.id].price[b.to - 1] : T[b.id].price) || 0; return ok;
   });
   st.show = objs(st.show, (x) => typeof x.k === 'string').slice(0, 40); if (!plain(st.snap)) st.snap = null; st.owe = num(st.owe); st.idle = int(st.idle); st.tier = int(st.tier, 1, 5); st.visit = int(st.visit); st.fest = int(st.fest); st.once = strs(st.once); st.news = st.news.filter((x) => x !== null).slice(-8);
@@ -80,6 +96,7 @@ function clamp(d) {
   d.wars = objs(d.wars).slice(-20); d.recent = strs(d.recent).slice(-5);
   const sp = d.special; sp.open = strs(sp.open, has(SPECIALS)); nums(sp.done, has(SPECIALS)); for (const k of ['card', 'kept']) if (typeof sp[k] !== 'string' || !Object.hasOwn(SPECIALS, sp[k])) sp[k] = null; sp.n = num(sp.n); if (typeof sp.last !== 'string') sp.last = null;
   const k = d.kit; k.sets = [0, 1, 2].map((i) => setOf(k.sets[i])); k.sets[0] ||= setOf({}); k.cur = int(k.cur, 0, 2); if (!k.sets[k.cur]) k.cur = 0;
+  for (const set of k.sets) if (set) { const a = fix(d,set,{ force:true }); set.items = a.items; set.crew = []; }
   for (const m of Object.keys(d.skill.n)) d.skill.n[m] = num(d.skill.n[m]); d.skill.has = strs(d.skill.has);
   d.night.no = int(d.night.no); d.night.quits = int(d.night.quits); if (!Array.isArray(d.night.cards)) d.night.cards = null; else { d.night.cards = objs(d.night.cards, (c) => isPlace(c.place)); if (!d.night.cards.length) d.night.cards = null; }
   if (!plain(d.chain) || !Number.isFinite(d.chain.n)) d.chain = null; else for (const k2 of ['temp', 'used']) if (!Array.isArray(d.chain[k2])) d.chain[k2] = [];

@@ -8,6 +8,7 @@ import { h, clamp, money, damp } from '../core/util.js';
 import { icon } from '../ui/icons.js';
 import { key, keyedText, MOUSECAP } from '../core/keys.js';
 import { LOOT, METHODS } from '../data/loot.js';
+import { BTN, TEXT } from '../data/kit.js';
 import { BAG } from '../data/gear.js';
 import { TIME } from '../data/tune/heist.js';
 import { PRICE } from '../data/tune/kit.js';
@@ -85,8 +86,9 @@ export class Hud {
   kick(el, name) { if (FX[name]) play(el, name); }
 
   _keys() {
-    const k = (n, t, mouse) => h('span', key(n, { mouse }), t);
-    this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true), k('tool', L('道具', 'Gadget')));
+    this.toolText = {}; const k = (n, t, mouse) => h('span', key(n, { mouse }), n === 'tool' || n === 'tool2' ? (this.toolText[n] = document.createTextNode(t)) : t);
+    this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true), k('tool', BTN[this.S.run.kit.tool] || L('道具','Gadget')));
+    const a = this.S.run.kit; if (a.tool2) this.e.keys.append(k('tool2', BTN[a.tool2] || TEXT[a.tool2].name));
   }
 
   // ---------------------------------------------------------------- 给插件用的
@@ -227,16 +229,21 @@ export class Hud {
   }
   /** 灰着的目标被插件接过去按住：触屏按钮上写插件的字 */
   _offer(q, t) { const o = (this._q ||= { prog: 0 }); o.touch = q.touch || q.verb; o.ic = q.ic || t.ic; return o; }
-  /** 三个触屏按钮上的字和图标。插件的 label 每 0.1 秒问一遍，没人要才用自己的 */
+  /** 触屏按钮和按键栏上的字和图标。插件的 label 每 0.1 秒问一遍，没人要才用自己的 */
   _labels(dt, t, H) {
     const S = this.S, I = S.input, M = S.mods, lk = S.crack.lock, g = S.player.grab, A = S.interact.alt, drive = !!H?.drive;
-    if ((this._lbT -= dt) <= 0) { this._lbT = 0.1; for (const n of ['action', 'throw', 'tool']) this.lb[n] = lk || g ? null : M.first('label', n) || null; }
+    if ((this._lbT -= dt) <= 0) { this._lbT = 0.1; for (const n of ['action','throw']) this.lb[n] = lk || g ? null : M.first('label',n) || null;
+      for (const n of ['tool','tool2']) { const id = S.run.kit[n]; this.lb[n] = !id || lk || g ? null : { text:BTN[id], ic:id, ...M.gadget(id,'label',n) };
+        const text = this.toolText[n], next = this.lb[n]?.text; if (text && next && text.data !== next) text.data = next;
+      }
+    }
     const put = (n, b) => { I.setLabel(n, b.n === undefined ? b.text : `${b.text}\n${b.n}`, b.ic); I.setMood(n, b.busy ? 'idle' : 'hot'); }, { action: a, throw: b, tool: c } = this.lb;
     if (a && !g) put('action', a);
     else { I.setLabel('action', lk ? L('撬！', 'Pick!') : g ? L('挣脱', 'wriggle free') : t ? t.touch : drive ? L('松手', 'Let go') : L('动作', 'Use'), lk ? 'pick' : g ? 'power' : t ? t.ic : 'gloves'); I.setMood('action', lk || g || (t && !(t.prog > 0)) ? 'hot' : t || drive ? '' : 'idle'); }
     I.setRing('action', g ? g.t / g.dur : t && t.prog > 0 ? t.prog : null);
     if (A) { I.setLabel('throw', A.touch || A.verb, A.ic || 'arm'); I.setMood('throw', 'hot'); } else if (b) put('throw', b); else if (!H || drive) I.setLabel('throw', null); else if (H.kind === 'sack') I.setLabel('throw', L('抛', 'Throw'), 'arm'); else I.setLabel('throw', L('放下', 'Drop'), 'down');
-    if (c) put('tool', { text: L('闪光', 'Flash'), ic: 'flash', ...c }); /* 插件只报数量的，字和图标用自己的 */ else I.setLabel('tool', S.haz.flashes > 0 ? L('闪光', 'Flash') + '\n' + S.haz.flashes : null, 'flash');
+    if (c) put('tool',c); else I.setLabel('tool',null);
+    if (this.lb.tool2) put('tool2',this.lb.tool2); else I.setLabel('tool2',null);
   }
   nudge() { this._force = this.S.t + 1.4; this.kick(this.e.tip, 'no'); }
   /** 点了一下就松手：晃一晃票签，闪亮「按住」 */

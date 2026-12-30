@@ -1,3 +1,4 @@
+import { tabs } from '../../../game/progress.js';
 // 行动：上面一排照片（六家银行，今晚有活的挂红牌，特殊地点是金边），中间一份案卷：照片、预计收益、安保几秒到、几颗星、往哪逃；
 // 下面接今晚的货单、委托、突发、带的道具，最底下一整条红色“出发”。版式照第二版 hub/job.js。今晚哪几张卡由 game/night.js 抽好，这里只读。
 import { clamp, easeOutCubic, fill, h, money } from '../../../core/util.js';
@@ -13,7 +14,7 @@ import { SPECIAL } from '../../../data/tune/special.js';
 import { FINALE } from '../../../data/tune/story.js';
 import { peekRooms } from '../../../game/deal.js';
 import { par, photoPay } from '../../../game/eco.js';
-import { advice, fix, kitName, signs } from '../../../game/kit.js';
+import { advice, fix, kitName } from '../../../game/kit.js';
 import { guess } from '../../../game/guess.js';
 import { detour, ensure, flips } from '../../../game/night.js';
 import { sites } from '../../../game/progress.js';
@@ -101,8 +102,8 @@ function special(d, place) {
 function heat(d, c) { const w = c.kind === 'chain' ? CALM : windOf(d, c.place); if (!w.lv) return null; return h('div.sec.heat', icon('siren'), h('div.sec-l', h('b', L('风声', 'Heat'), h('small', w.name)), h('span', w.tip)), h('div.heat-r', h('i.heat-lv', { role: 'img', 'aria-label': `${w.lv}/${w.max}` }, Array.from({ length: w.max }, (_, i) => h('i' + (i < w.lv ? '.on' : '')))), h('small.heat-why', w.why.map((x) => x.text).join(L('，', '. '))))); }
 /** 今晚带的道具：一条，点了去道具页；缺什么在下面说 */
 function bag(U, kit, card, road) {
-  const { d } = U.state, lit = signs(kit), miss = road ? [] : advice(d, kit, card), ids = [...kit.items, ...kit.crew, kit.seat]; if (!d.stat.runs) return null;
-  return h('button.sec.bagline.sh-kit', { type: 'button', 'data-focus': 'kit', onclick: () => U.S.open('kit') }, h('div.sec-l', h('b', L('带上的道具', 'Packed gadgets'), h('small', kitName(d))), miss.length ? miss.map((t) => h('span.miss', L(...t))) : h('span', lit.length ? L(`${lit.map((k) => SCHOOLS[k].name).join('、')}招牌亮着`, `${lit.map((k) => SCHOOLS[k].name).join(', ')} bonus on`) : L('点这里换', 'Tap to change'))), h('span.bag-ics', ids.map((id) => h('i', icon(id)))), icon('arrow'));
+  const { d } = U.state, loan = d.street.loan, open = tabs(d).includes('kit'), ids = [...kit.items,kit.seat], miss = road ? [] : advice(d,kit,card); if (!open && !loan) return null;
+  return h('button.sec.bagline.sh-kit', { type:'button', 'data-focus':'kit', onclick:() => U.S.open(open ? 'kit' : 'street',{ id:loan && ITEMS[loan].from[0] }) }, h('div.sec-l',h('b',loan ? L('借的 · ','Borrowed · ') + TEXT[loan].name : L('带上的道具','Packed gadgets'),h('small',kitName(d))),miss.length ? miss.map((t) => h('span.miss',L(...t))) : h('span',open ? L('点这里换','Tap to change') : L('自动带上，先用一晚','Packed for you. Try it tonight.'))),h('span.bag-ics',ids.map((id) => h('i',icon(id)))),icon('arrow'));
 }
 const prize = (b, own) => (b.trophy ? h('div.memo.tro' + (own ? '.own' : ''), trophyPic(b.skin, true), h('div', h('span', own ? L('镇店货，已收进柜子', 'The Showpiece, in your cabinet') : L('镇店货', 'The Showpiece')), h('b', b.trophy.name)), h('em', own ? '' : L('还没拿到', 'Not yours yet'))) : null);
 

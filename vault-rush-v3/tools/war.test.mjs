@@ -16,7 +16,7 @@ import { ensure } from '../src/game/night.js';
 import { createRun } from '../src/game/run.js';
 import { closeOut, depart, grossOf, resumeOut, settle } from '../src/game/settle.js';
 import { State } from '../src/game/state.js';
-import { BAG, SEAT_ITEM, BANKS, CODE, EVS, JOBS, LISTS, MATES, canWrite, cashOf, endWar, judge, readWar, scoreOf, takeWar, warOpen, warRun, writeWar } from '../src/game/war.js';
+import { BAG, BANKS, CODE, EVS, JOBS, LISTS, MATES, canWrite, cashOf, endWar, judge, readWar, scoreOf, takeWar, warOpen, warRun, writeWar } from '../src/game/war.js';
 
 const ITEM_IDS = Object.keys(ITEMS), CREW_IDS = Object.keys(CREW), LIVE = [...SOON]; SOON.clear(); // 测规矩，当全部内容都做好了；用真名单的那一条自己换回去
 const PARTS = ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw'], clone = (o) => JSON.parse(JSON.stringify(o)), flat = (s) => s.replaceAll('-', ''), dash = (s) => s.match(/.{5}/g).join('-');
@@ -28,13 +28,13 @@ function play(r, k, { bust = false, n = 6 + (k % 11) } = {}) {
 /** 一个人真打几十单：每单选卡、发牌、结算。fn(run, 存档, 第几单)；from 从第几章打起，前面几章当打过了 */
 function career(seed, nights, fn, from = 1) {
   const d = fresh(0), rng = makeRng(seed); d.seed = seed; if (from > 1) { d.stat.runs = d.stat.wins = from * 9; d.story.ch = from; PARTS.slice(0, from - 1).forEach((k, i) => { d.story.got[k] = i * 9 + 9; }); for (const t of TREATS) if (t.ch < from) d.story.seen[t.id] = 3; for (const id of RELIC_IDS) if (rng.chance(.6)) d.relics.home[id] = 5; } d.kit.sets[0].name = '王小明的口袋';
-  for (let i = 0; i < nights; i++) { const all = ensure(d), c = all[(i * 7 + seed) % all.length], set = d.kit.sets[0]; if (i % 4 === 0) { set.items = rng.shuffle([...ITEM_IDS]).slice(0, rng.int(0, 3)); set.crew = rng.chance(.4) ? ['bear'] : []; d.street.shops.gallery = 1; } const r = play(createRun(d, c, { take: !!c.bounty && i % 2 === 0, force: { kit: true } }), i + seed); settle(d, r); fn(r, d, i); } return d;
+  for (let i = 0; i < nights; i++) { const all = ensure(d), c = all[(i * 7 + seed) % all.length], set = d.kit.sets[0]; if (i % 4 === 0) { set.items = rng.shuffle([...ITEM_IDS]).slice(0, rng.int(0, KIT.big + KIT.small)); set.crew = rng.chance(.4) ? ['bear'] : []; d.street.shops.gallery = 1; } const r = play(createRun(d, c, { take: !!c.bounty && i % 2 === 0, force: d.street.loan ? null : { kit: true } }), i + seed); if (r.kit.loan) r.kitUse[r.kit.loan] = { n:1, value:0 }; settle(d, r); fn(r, d, i); } return d;
 }
 const RUNS = []; for (let s = 1; RUNS.length < 4000; s++) career(s * 7919, 40, (r) => { if (canWrite(r)) RUNS.push(r); }, 1 + (s % 6)); RUNS.length = 4000; const CODES = RUNS.map(writeWar);
 const one = (i = 0) => readWar(CODES[i]).war;
 
 test('短码里的号对得上现在的内容：道具、伙计、货单、委托一个不漏，超过位数会当场发现', () => {
-  assert.equal(SEAT_ITEM, 'wok'); assert.deepEqual([...BAG, SEAT_ITEM].sort(), [...ITEM_IDS].sort()); assert.deepEqual([...MATES].sort(), [...CREW_IDS].sort()); assert.ok(BAG.length <= 22 && MATES.length <= 5); assert.deepEqual([...LISTS].sort(), Object.keys(MANIFESTS).sort()); assert.ok(LISTS.length * 24 <= 256);
+  assert.ok(BAG.includes('wok')); assert.deepEqual([...BAG].sort(), [...ITEM_IDS].sort()); assert.deepEqual([...MATES].sort(), [...CREW_IDS].sort()); assert.ok(BAG.length <= 22 && MATES.length <= 5); assert.deepEqual([...LISTS].sort(), Object.keys(MANIFESTS).sort()); assert.ok(LISTS.length * 24 <= 256);
   for (const p of BANKS) { assert.ok(MAPS[p].rooms.filter((r) => r.jack).length <= 3, p); assert.ok(MAPS[p].cuts.length <= 7, p); } assert.equal(EVS.length, 3); assert.equal(JOBS.length, 5); assert.equal(WAR.tal.length, 6); for (const n of WAR.tal) assert.ok(n <= Math.min(...Object.values(TAL).map((t) => t.max ?? 5)));
 });
 test('4000 封真打过的单子来回无错：25 个字，每一格都原样回来', () => {
@@ -73,17 +73,17 @@ test('旧版写的照样能打，新版写的请人更新，没开的地方说�
   const far = CODES.find((c) => readWar(c).war.place === 'reserve'); SOON.add('place:reserve'); try { assert.equal(readWar(far).err, 'soon'); } finally { SOON.delete('place:reserve'); } assert.equal(readWar(far).ok, true);
 });
 test('真 run 来回一次：发牌逐件相同，条件、金额也相同，不管接的人玩到哪了', () => {
-  const late = fresh(0); Object.assign(late, { cash: 9e6, xp: 1e6 }); late.story.ch = 8; late.story.ended = true; late.gear = fairGear(6, 1); for (const k in late.tal) late.tal[k] = 5; for (const k in late.street.shops) late.street.shops[k] = 3; late.hand = { last: { corner: 'B', savings: 'C', jewel: 'D' }, cut: { corner: 'x', savings: 'west', jewel: 'front' } }; late.stat.runs = 90; late.kit.sets[0] = { name: '我的', items: ['mitts'], crew: [], seat: 'bear' };
+  const late = fresh(0); Object.assign(late, { cash: 9e6, xp: 1e6 }); late.story.ch = 8; late.story.ended = true; late.gear = fairGear(6, 1); for (const k in late.tal) late.tal[k] = 5; for (const k in late.street.shops) late.street.shops[k] = 3; late.hand = { last: { corner: 'B', savings: 'C', jewel: 'D' }, cut: { corner: 'x', savings: 'west', jewel: 'front' } }; late.stat.runs = 90; late.kit.sets[0] = { name: '我的', items: ['wok'], crew: [], seat: 'bear' };
   for (let i = 0; i < 4000; i += 5) {
     const r = RUNS[i], w = one(i), run = [fresh(0), late].map((d) => { const was = JSON.stringify(d), x = warRun(w, d), q = createRun(d, x.card, x.opt); assert.equal(JSON.stringify(d), was, '开局不写存档'); return q; });
     for (const q of run) { assert.deepEqual(q.hand, r.hand, CODES[i]); assert.equal(q.par, r.par); assert.equal(q.tier, r.tier); assert.equal(q.relic, null); assert.deepEqual([...q.kit.items].sort(), [...r.kit.items].sort()); assert.equal(q.plan.locks > 0, r.plan.locks > 0); assert.deepEqual(q.mods.heist.filter((m) => /^(tier|night)\//.test(m)), r.mods.heist.filter((m) => /^(tier|night)\//.test(m))); assert.equal(q.warOf.code, w.code); }
     assert.deepEqual(run[0].stats, run[1].stats, '两个人的底子一模一样'); assert.deepEqual(run[0].mods, run[1].mods); assert.equal(run[0].time, run[1].time); assert.deepEqual(run[0].kit, run[1].kit);
   }
 });
-test('底子按写战书那一章的普通人配；六格的口袋不会被裁；也能用自己的口袋', () => {
-  const at = RUNS.findIndex((r) => used({ items: r.kit.items, crew: r.kit.crew.filter((c) => !c.seat).map((c) => c.id) }) >= 5); assert.ok(at >= 0); const x = warRun(one(at), fresh(0)), q = createRun(fresh(0), x.card, x.opt); assert.deepEqual([...q.kit.items].sort(), [...RUNS[at].kit.items].sort()); assert.ok(used(one(at).kit) <= KIT.max);
+test('底子按写战书那一章的普通人配；两件大家伙两件小零件的搭配不会被裁；也能用自己的口袋', () => {
+  const at = RUNS.findIndex((r) => used({ items: r.kit.items, crew: r.kit.crew.filter((c) => !c.seat).map((c) => c.id) }) === KIT.big + KIT.small); assert.ok(at >= 0); const x = warRun(one(at), fresh(0)), q = createRun(fresh(0), x.card, x.opt); assert.deepEqual([...q.kit.items].sort(), [...RUNS[at].kit.items].sort()); assert.equal(used(one(at).kit), KIT.big + KIT.small);
   const a = CODES.findIndex((c) => readWar(c).war.ch === 2), b = CODES.findIndex((c) => readWar(c).war.ch === 6), st = (i) => { const y = warRun({ ...readWar(CODES[i]).war, kit: { items: [], crew: [], seat: 'rabbit' } }, fresh(0)); return createRun(fresh(0), y.card, y.opt).stats; }; assert.ok(st(b).vanSlots > st(a).vanSlots); assert.ok(st(b).moveSpeed > st(a).moveSpeed);
-  const me = fresh(0); me.story.ch = 3; me.street.shops.tea = 1; me.kit.sets[0] = { name: '老三样', items: ['mitts'], crew: [], seat: 'rabbit' }; const y = warRun(one(at), me, true), o = createRun(me, y.card, y.opt); assert.deepEqual(o.hand, q.hand, '换口袋不换牌'); assert.deepEqual(o.kit.items, y.opt.force.war.use.items); assert.equal(o.warOf.own, true); assert.equal(o.kit.name, '老三样');
+  const me = fresh(0); me.story.ch = 3; me.street.shops.noodle = 1; me.kit.sets[0] = { name: '老三样', items: ['wok'], crew: [], seat: 'rabbit' }; const y = warRun(one(at), me, true), o = createRun(me, y.card, y.opt); assert.deepEqual(o.hand, q.hand, '换口袋不换牌'); assert.deepEqual(o.kit.items, y.opt.force.war.use.items); assert.equal(o.warOf.own, true); assert.equal(o.kit.name, '老三样');
 });
 test('不给钱、不算单数、不推进度：打完只多一条记录，out 清掉；settle 不收这一单', () => {
   const d = career(77, 25, () => {}), w = one(9), x = warRun(w, d); takeWar(d, w, 1); const was = clone(d); delete was.wars;
@@ -95,7 +95,7 @@ test('打到一半关了网页：开机只清记号，单数、钱、今晚的�
 });
 test('关掉网页再开，最近五单还能写；大活、特殊地点、老物件、头几单、没得手的都不进', () => {
   const box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) }, want = [], A = new State(store); let odd = 0; A.load();
-  A.d = career(4242, 48, (r) => { const plain = r.night.kind === 'bank' && !r.relic && !r.plan.fixed && !r.plan.jackAt; assert.equal(canWrite(r), plain, `${r.night.kind} ${r.place.id}`); if (plain) want.push(writeWar(r)); else odd++; }); assert.ok(odd > 3); A.touch(); A.save();
+  A.d = career(4242, 48, (r) => { const plain = r.night.kind === 'bank' && !r.relic && !r.plan.fixed && !r.plan.jackAt && (r.ch === 1 || r.plan.on.includes('kick')); assert.equal(canWrite(r), plain, `${r.night.kind} ${r.place.id}`); if (plain) want.push(writeWar(r)); else odd++; }); assert.ok(odd > 3); A.touch(); A.save();
   const B = new State(store); B.load(); assert.deepEqual(B.d.recent, want.slice(-5)); assert.equal(B.d.recent.length, 5); for (const c of B.d.recent) assert.equal(readWar(c).ok, true); const n = B.d.recent.length, r = play(createRun(B.d, null, { force: { relic: null, tier: 1 } }), 3, { bust: true }); settle(B.d, r); assert.equal(canWrite(r), false); assert.equal(B.d.recent.length, n);
 });
 test('短码里没有名字、没有任何个人信息：换名字、换钱、换存档种子，码一个字不变', () => {

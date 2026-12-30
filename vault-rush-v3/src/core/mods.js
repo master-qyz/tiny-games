@@ -15,6 +15,10 @@ export class Mods {
   call(k, a, b, c, d) { const L = this.on[k]; for (let i = 0; i < L.length; i++) try { L[i][k](a, b, c, d); } catch (e) { this._bad(L[i], k, e); } }
   /** 按次序问，第一个给出真值的说了算（拦截） */
   first(k, a, b, c, d) { const L = this.on[k]; for (let i = 0; i < L.length; i++) try { const r = L[i][k](a, b, c, d); if (r) return r; } catch (e) { this._bad(L[i], k, e); } return undefined; }
+  /** 同时带两件主动道具，按键和按钮文字只问指定的那一件，保留其他插件对按键的拦截。 */
+  gadget(id,k,key = 'tool') {
+    const list = this.on[k]; for (let i = 0; i < list.length; i++) { const m = list[i]; const own = m.id === 'kit/' + id; if (!own && m.id.startsWith('kit/')) continue; try { const r = m[k](own && k === 'label' ? 'tool' : key); if (r) return r; } catch (e) { this._bad(m,k,e); } }
+  }
   /** 一个值传一圈，返回 undefined = 不改 */
   fold(k, v, a, b, c) { const L = this.on[k]; for (let i = 0; i < L.length; i++) try { const r = L[i][k](v, a, b, c); if (r !== undefined) v = r; } catch (e) { this._bad(L[i], k, e); } return v; }
   has(k) { return this.on[k].length > 0; }

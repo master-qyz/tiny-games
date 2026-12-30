@@ -1,14 +1,9 @@
-// 口袋道具共用的几个动作（没有默认导出，不算插件）。sink 等：大手套的一整包、蹦床弹进来的都走这里，样子和 toss.js 里扛着钱袋投篮的一样；onRoof：记分牌、喇叭装上车顶。
+// 蹦床、飞砖和打板共用的投篮、落点和弹回动作。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { money } from '../../../core/util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
-/** 一包货在空中、在车里怎么摆：第 i 件离中心多少 [右, 上, 前]（米） */
-export const spotOf = (type, i) => (type === 'gold' ? [((i & 1) - 0.5) * 0.24, (i >> 1) * 0.13, 0] : type === 'cash' || type === 'brick' ? [((i % 2) - 0.5) * 0.34, (i >> 2) * 0.12, (((i >> 1) & 1) - 0.5) * 0.22] : [(i % 2 ? 0.16 : -0.16) * (i ? 1 : 0), (i >> 1) * 0.14, 0]);
-/** 把一包里的其余几件摆在 L 旁边 */
-export function follow(S, L, rest) { const c = Math.cos(L.yaw), s = Math.sin(L.yaw); rest.forEach((q, i) => { const [x, y, z] = spotOf(q.it.type, i + 1); S.items.place(q.h, L.x + x * c + z * s, L.y + y, L.z - x * s + z * c, L.yaw, L.pitch * 0.4, 0); }); }
-
 /**
  * 飞到车厢口的一包装车，按一次投篮算。q = S.van.enter(L)；list = [{ it, h }]，第一件就是 L；bounce 蹦床弹进来的
  * 返回真 = 至少装上了一件（装不下的几件掉在车尾）；一件都装不下 = 弹回去，由叫的人接着处理
@@ -27,9 +22,6 @@ export function sink(S, L_, list, q, { bounce = false } = {}) {
 }
 /** 装不下：从车厢口弹回来，只喊一次 */
 export function bounceOff(S, L_) { L_.vz = Math.abs(L_.vz) * 0.5 + 0.6; L_.z = Math.max(L_.z, S.van.at.rear + 0.62); L_.aimed = false; S.refuse(); }
-
-/** 把一件东西装上车顶，朝银行那边。x 往左右、z 从车尾往车头量（米）；换了车壳也贴着顶 */
-export function onRoof(S, o, x, z) { const V = S.van.van, Q = V.plan, rack = Q.cs === 1 || Q.cs === 2 ? (Q.L.cargo >= 6 ? 0.5 : 0.36) : 0; o.position.set(x, Q.top + Q.lift + rack - 0.02, V.rear + z); o.rotation.y = Math.PI; V.root.add(o); }
 
 const LOBS = [[1, -0.35], [1.25, -0.35], [1.55, 0.25], [1.9, 0.25], [2.4, 0.25]], G = 16; // 越往后抛得越高，和 toss.js 的那几种一样
 /** 从 (x, y, z) 弹进车厢口：返回 { vx, vy, vz }；离车尾超过 far 米、怎么弹都会撞墙，返回 null */

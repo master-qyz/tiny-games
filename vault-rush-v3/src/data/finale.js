@@ -18,11 +18,11 @@ export const MINI_IDS = Object.keys(MINIS);
  * name 关口叫什么；help 店主来了说的话；tip 提示票签上三种过法各一句
  */
 export const GATES = {
-  plate: { id: 'plate', act: 1, sect: 'fly',   any: ['mitts'],          shop: 'noodle',  slow: 19, name: ['踏板', 'The Pressure Plate'], help: ['这锅跟我三十年了', 'Thirty years, this pot.'],
+  plate: { id: 'plate', act: 1, sect: 'fly',   any: ['wok'],          shop: 'noodle',  slow: 19, name: ['踏板', 'The Pressure Plate'], help: ['这锅跟我三十年了', 'Thirty years, this pot.'],
     tip: { kit: ['扔块砖过去压住', 'Throw a brick onto it'], friend: ['王婶抡锅', 'Auntie Wang has a pot'], slow: ['自己趟过去', 'Wade across'] } },
-  keys:  { id: 'keys',  act: 1, sect: 'high',  any: ['tray', 'strap'],  shop: 'tea',     slow: 24, name: ['六把锁', 'Six Locks'], help: ['客官让一让，小心烫', 'Mind your backs. Hot tea.'],
+  keys:  { id: 'keys',  act: 1, sect: 'high',  any: ['tray'],  shop: 'tea',     slow: 24, name: ['六把锁', 'Six Locks'], help: ['客官让一让，小心烫', 'Mind your backs. Hot tea.'],
     tip: { kit: ['六把摞一摞，一趟端走', 'Stack all six. One trip'], friend: ['说书先生一手三只', 'The Storyteller takes three a hand'], slow: ['一次抱一把', 'One key at a time'] } },
-  queue: { id: 'queue', act: 1, sect: 'loud',  any: ['dyna', 'hammer'], shop: 'grocer',  slow: 20, name: ['排队栏杆', 'The Queue Ropes'], help: ['你说啥？', 'What? Speak up!'],
+  queue: { id: 'queue', act: 1, sect: 'loud',  any: ['hammer'], shop: 'grocer',  slow: 20, name: ['排队栏杆', 'The Queue Ropes'], help: ['你说啥？', 'What? Speak up!'],
     tip: { kit: ['直接开条路', 'Make your own way'], friend: ['陈伯点了礼花筒', 'Uncle Chen lit the cannon'], slow: ['老老实实排队', 'Wait your turn'] } },
   nap:   { id: 'nap',   act: 1, sect: 'hush',  any: ['paws'],           shop: 'laundry', slow: 21, name: ['值班室', 'The Break Room'], help: ['小点声，刚睡着', 'Hush. They just nodded off.'],
     tip: { kit: ['软垫踩着，直接走', 'Soft paws. Walk right through'], friend: ['孙阿婆给他们盖毯子', 'Granny Sun is tucking them in'], slow: ['呼噜响的时候走', 'Walk when they snore'] } },

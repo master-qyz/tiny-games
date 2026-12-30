@@ -52,7 +52,7 @@ export function openChain(ctx, { run = null } = {}) {
       const why = garage ? L('回街看新车库', 'See the new garage') : first && first.place === BIGJOBS[big].place && variety(d, first) < STORY.variety.lesson ? L('回街接大活', 'Back for the big job') : null;
       const homeBtn = why ? back(why, '.gold') : back(); if (why) homeBtn.dataset.recommend = 'home';
       show('ask', L('不回家，再来一家？', 'Skip home, hit another?'), [road(got, n), sum, h('p.cj-say', L('每一家的钱当场进钱包。后面就算失手，前面的一分也不少。', "Every job pays into your wallet right away. Get caught later and you still keep it all.")),
-        h('div.cj-two', h('div.cj-memo', icon('backpack'), h('div', h('b', L('先白拿一样道具', 'Take a free item first')), h('span', L('三样里挑，今晚借着用，不占格子', 'Pick 1 of 3 for tonight. Takes no slot.')))),
+        h('div.cj-two', h('div.cj-memo', icon('backpack'), h('div', h('b', L('先白拿一样道具', 'Take a free item first')), h('span', L('三选一，先带新借的，原来的搭配不动', 'Pick one to pack first. Your saved set stays intact.')))),
           h('div.cj-memo', icon('tab_van'), h('div', h('b', dent > .97 ? L('车好好的', 'The van is fine') : L(`车修了修，${pct(dent)} → ${pct(now)}`, `Van patched up, ${pct(dent)} → ${pct(now)}`)), h('div.cj-bars', b, old))))
         , bag(), h('div.cj-btns', go, homeBtn)], () => why ? homeBtn : go);
       old.set(dent); b.set(dent); setTimeout(() => b.set(now), ui.instant ? 0 : 650); roll(); audio.music('result', .5);

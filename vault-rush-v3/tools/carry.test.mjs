@@ -41,14 +41,14 @@ test('撞掉的每一件都能扫回来，锁价、记号、报警后拿取和�
   for (const b of before) assert.equal(P.bag.find((it) => it.m.tag === b.m.tag), b);
   assert.equal(S.sounds.filter((s) => s === 'paperflip').length, 4); S.t += SPILL.gap; assert.equal(spill(C, 0, 1, 1), 4);
 });
-test('件数、占格都不超过一成半（包里有三件起至少掉一件），手套、捆货绳和第一单能护住货', () => {
+test('件数、占格都不超过一成半（包里有三件起至少掉一件），手套和第一单能护住货', () => {
   for (const n of [0, 1, 2, 3, 6, 7, 12, 16, 25, 32]) {
     const S = room(n), cap = S.player.bagSlots, k = spill(S.carry, 0, 1, 1);
     assert.equal(k, Math.min(4, Math.max(n < SPILL.few ? 0 : 1, Math.floor(n * .15)))); assert.ok(S.items.loose.reduce((s, l) => s + bagOf(l.item), 0) <= Math.max(1, cap * .15));
   }
-  for (const gear of ['gloves', 'strap', 'first']) {
-    const S = room(); if (gear === 'gloves') S.player.st.grabRate *= 1.5; else if (gear === 'strap') S.run.kit.has.strap = true; else S.api.coach = {};
-    const n = spill(S.carry, 1, 0, 1); assert.ok(n > 0 && n < 4); if (gear === 'first') { assert.equal(n, 1); assert.ok(S.carry.nextSpill > S.t + SPILL.gap); }
+  for (const gear of ['gloves', 'bare', 'first']) {
+    const S = room(); if (gear === 'gloves') S.player.st.grabRate *= 1.5; else if (gear === 'first') S.api.coach = {};
+    const n = spill(S.carry, 1, 0, 1); if (gear === 'bare') assert.equal(n, 4); else assert.ok(n > 0 && n < 4); if (gear === 'first') { assert.equal(n, 1); assert.ok(S.carry.nextSpill > S.t + SPILL.gap); }
   }
 });
 test('柜台、门线和外院不落货，没有落脚地就留在包里', () => {

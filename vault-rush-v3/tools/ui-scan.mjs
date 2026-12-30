@@ -12,7 +12,7 @@ const scan = () => {
 };
 /** 进银行走几秒 */
 const visit = async ({ place, ch }) => {
-  const V = globalThis.__vr, I = V.input; await V.debug.start({ place, ch, gear: 'fair', kit: ['mitts', 'tramp', 'steth'], take: true, seed: 7 }); I.bot = { move: { x: 0, y: 1 }, run: false, action: false, throw: false, tool: false };
+  const V = globalThis.__vr, I = V.input; await V.debug.start({ place, ch, gear: 'fair', kit: 'wok,tramp,steth', take: true, seed: 7 }); I.bot = { move: { x: 0, y: 1 }, run: false, action: false, throw: false, tool: false };
   V.fast(14, (i) => { I.bot.move.x = Math.sin(i / 40); I.bot.action = i % 60 < 30; }); I.bot = null;
 };
 const road = async (place) => { const V = globalThis.__vr; await V.go('escape', { run: V.fakeRun(place, { hold: true }) }); V.input.bot = { move: { x: 0, y: 1 }, run: false, action: false, throw: false, tool: false }; V.fast(9); V.input.bot = null; };

@@ -3,14 +3,14 @@
 import { L } from '../i18n.js';
 import { GEAR, GEAR_IDS, LADDER, round } from '../data/gear.js';
 import { TALENTS } from '../data/talents.js';
-import { BOONS, DECOR, SHOPS, SHOP_IDS, PLAZA, PLAZA_BUY, RELICS } from '../data/street.js';
+import { COUNTER, DECOR, SHOPS, SHOP_IDS, PLAZA, PLAZA_BUY, RELICS } from '../data/street.js';
 import { ITEMS, CREW, TEXT } from '../data/kit.js';
 import { banks, placeOf } from '../data/places.js';
 import { ready } from '../data/ready.js';
-import { ECO } from '../data/tune.js';
-import { cells } from './kit.js';
+import { ECO, FINALE } from '../data/tune.js';
+import { bigOf, fix, saveKit } from './kit.js';
 import { points } from './level.js';
-import { queue } from './progress.js';
+import { queue, repairLevel, delivery } from './progress.js';
 import { decor, stats } from './stats.js';
 export { round };
 
@@ -47,7 +47,7 @@ function look(d, key) {
   const t = Object.hasOwn(TABLE, kind) && Object.hasOwn(TABLE[kind], id) ? TABLE[kind][id] : null; if (!t) return null;
   if (kind === 'gear') { const lv = d.gear[id] || 0; return { kind, id, lv, max: t.max, price: t.price[lv] || 0, ch: 0 }; } // 装备、货车不按章锁，钱就是门槛
   if (kind === 'tal') return { kind, id, lv: d.tal[id] || 0, max: t.max, price: 1, ch: 0 };
-  if (kind === 'shop') { const lv = d.street.shops[id] || 0; return { kind, id, lv, max: 2, price: t.price[lv] || 0, ch: [t.open, t.two][lv] || 0 }; } // 三级不卖：二级 + 老物件到家自动成
+  if (kind === 'shop') { const lv = d.street.shops[id] || 0; return { kind, id, lv, max: 3, price: lv === 2 ? (d.story.ch === 7 ? Math.round(FINALE.miniPay * par('reserve',1,7)) : ECO.ruler[six(d.story.ch) - 1]) * ECO.cost.three : t.price[lv] || 0, ch: [t.open, t.two][lv] || 0 }; }
   return { kind, id, lv: d.street.plaza[id] ? 1 : 0, max: t.price ? 1 : 0, price: t.price || 0, ch: t.ch || 0 };                               // 送的、搬回来的 max = 0，永远买不了
 }
 /** 下一级多少钱；满了、不卖的返回 0 */
@@ -59,19 +59,30 @@ export function canBuy(d, key) {
   if (t.lv >= t.max) return no('max');
   if (d.street.build.some((x) => x.k === t.kind && x.id === t.id)) return no('here', t.price);
   if (t.kind === 'fest' ? !d.story.ended : t.ch > d.story.ch) return no('chapter', t.price);
+  if (t.kind === 'shop' && t.lv < repairLevel(t.id)) {
+    if (!d.relics.home[SHOPS[t.id].relic]) return no('missing',t.price);
+    if (!d.street.returned[t.id]) return no('loan',t.price);
+  }
+  if (t.kind === 'shop' && t.lv === 1 && (delivery(d) || d.street.loan)) return no('queue',t.price);
   if (town && !queue(d).free) return no('queue', t.price);
   if (t.kind === 'tal') return points(d) < t.price ? no('point', t.price) : { ok: true, why: null, cost: t.price };
   return d.cash < t.price ? no('cash', t.price) : { ok: true, why: null, cost: t.price };
 }
+const priority = (d,key) => { const [k,id] = split(key); return +(k === 'shop' && d.street.shops[id] < repairLevel(id)); };
 /** 现在能动工的里面最便宜的一处，付不付得起都算；店排在摆设前面。没有就是 null */
-export function cheapSite(d) { return [...SHOP_IDS.map((id) => 'shop:' + id), ...PLAZA_BUY.map((id) => 'plaza:' + id)].filter((k) => ['cash', null].includes(canBuy(d, k).why)).sort((a, b) => price(d, a) - price(d, b) || a.startsWith('plaza') - b.startsWith('plaza'))[0] || null; }
+export function cheapSite(d) { return [...SHOP_IDS.map((id) => 'shop:' + id), ...PLAZA_BUY.map((id) => 'plaza:' + id)].filter((k) => ['cash', null].includes(canBuy(d, k).why)).sort((a, b) => priority(d,b) - priority(d,a) || price(d, a) - price(d, b) || a.startsWith('plaza') - b.startsWith('plaza'))[0] || null; }
 /** 付钱（技能付点数）。装备和技能当场生效；店和广场搭脚手架，下一单回来揭幕。state 收 State 也收存档本身；事件由 State 发，这里只改数据。lv = 买成了第几级 */
 export function buy(state, key, at = 0) {
   const d = state.d ?? state, r = canBuy(d, key); if (!r.ok) return r;
   const t = look(d, key), to = t.lv + 1; if (t.kind !== 'tal') d.cash -= r.cost; if (t.kind !== 'fest') d.street.bought[key] ??= t.lv;
   if (t.kind === 'gear') d.gear[t.id] = to; else if (t.kind === 'tal') d.tal[t.id] = to;
   else if (t.kind === 'fest') d.street.fest++;
-  else d.street.build.push({ k: t.kind, id: t.id, to, at: t.kind === 'plaza' ? at0(at, PLAZA[t.id].spots) : 0, on: d.stat.runs + 1 });
+  else if (t.kind === 'shop' && to === 1) {
+    d.street.shops[t.id] = to; d.night.cards = null; const item = bigOf(t.id), k = d.kit.sets[d.kit.cur];
+    if (d.street.loan === item) d.street.loan = null;
+    saveKit(d,fix(d,{ ...k, items:[...k.items,item] }));
+  }
+  else { if (t.kind === 'shop' && to === 2) d.night.cards = null; d.street.build.push({ k: t.kind, id: t.id, to, at: t.kind === 'plaza' ? at0(at, PLAZA[t.id].spots) : 0, on: d.stat.runs + 1 }); }
   return { ...r, lv: to };
 }
 
@@ -81,10 +92,6 @@ function real(d, id, lv) {
   const a = Math.floor(Math.min(Math.max(lv, 0), GEAR[id].max)), k = lv - a, of = (n) => stats({ ...d, gear: { ...d.gear, [id]: n } }), A = of(a), B = k > 0 && a < GEAR[id].max ? of(a + 1) : A;
   return Object.fromEntries(Object.keys(GEAR[id].eff).map((n) => [n, typeof A[n] === 'number' ? A[n] + (B[n] - A[n]) * Math.max(0, k) : A[n]]));
 }
-/** 口袋里几格：这家店升到第 lv 级，口袋是不是跟着多一格。现算，规则在 kit.js 的 cells */
-const pocket = (d, id, lv) => { const at = (n) => cells({ ...d, street: { ...d.street, shops: { ...d.street.shops, [id]: n } } }); return at(lv) - at(0); };
-/** 店第 lv 级的长期好处，一句话 */
-function boon(d, id, lv) { if (!lv) return L('还没有', 'None yet'); const n = pocket(d, id, lv), one = L(`道具格 +${n}`, `Gadget slots +${n}`); return !n ? (id === 'garage' && lv < 2 ? L('没有加成', 'No bonus yet') : BOONS[id].say(lv)) : BOONS[id].say(lv) + L('，', ', ') + one; }
 /** 这家店第 lv 级开始卖、开始来的：道具和伙计 */
 const gives = (id, lv) => Object.entries({ ...ITEMS, ...CREW }).filter(([k, t]) => t.from?.[0] === id && t.from[1] === lv && ready('kit', k)).map(([k, t]) => ({ id: k, name: TEXT[k].name, crew: k in CREW }));
 const same = (x) => [x, x];
@@ -103,8 +110,8 @@ export function next(d, key) {
   }
   if (kind === 'tal') { const x = TALENTS[id], say = (n) => (n ? x.say(n) : L('还没学', 'Not learned')); return { ...base, unit: 'pt', name: x.name, say: [say(lv), say(up)], gain: base.full ? '' : x.more(lv, up), branch: x.branch, roll: (k) => say(k < 1 ? lv : up) }; }
   if (kind === 'plaza') { const n = decor(d), has = !!t.lv, say = [DECOR.say(n), DECOR.say(has ? n : n + 1)]; return { ...base, max: 1, full: has, name: PLAZA[id].name, tag: DECOR.tag, say, gain: has ? '' : DECOR.more(), roll: (k) => say[k < 1 ? 0 : 1] }; }
-  const to = Math.min(lv + 1, 3), say = [boon(d, id, lv), boon(d, id, to)], n = pocket(d, id, to) - pocket(d, id, lv), more = BOONS[id].more(lv, to), s = SHOPS[id], one = L(`道具格多 ${n} 个`, `${n} more gadget slot${n === 1 ? '' : 's'}`);
-  return { ...base, max: 3, full: lv >= 3, name: s.name, tag: BOONS[id].tag, say, gain: lv >= 3 ? '' : n > 0 ? one + L('，', ', ') + more : more, gives: lv < 3 ? gives(id, to) : [], relic: lv === 2 ? { id: s.relic, name: RELICS[s.relic].name } : null, roll: (k) => say[k < 1 ? 0 : 1] };
+  const a = COUNTER[id], lines = [L('还没修好','Needs repairs'),id === 'garage' ? L('升级装备和货车','Upgrade gear and van') : a.rule,a.two,L('一晚一次，','Once a night, ') + a.three], say = [lines[lv],lines[up]];
+  return { ...base, name:SHOPS[id].name, tag:TEXT[bigOf(id)].name, say, gain:base.full ? '' : say[1], gives:base.full ? [] : gives(id,up), roll:(k) => say[k < 1 ? 0 : 1] };
 }
 /** 上一单以后买的、下一单第一次用上的：[{ key, name, from, to, text '背包 24 格' }]，出门和进场时报“新背包：背包 24 格”。list 默认是现在这份存档的 */
 export const newly = (d, list = d.street.bought) => Object.keys(list).map((key) => { const n = next(d, key); return n && (n.kind === 'gear' || n.kind === 'tal') && n.lv > list[key] ? { key, icon: n.icon, name: n.name, from: list[key], to: n.lv, text: n.say[0] } : null; }).filter(Boolean);

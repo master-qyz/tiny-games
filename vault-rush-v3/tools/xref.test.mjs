@@ -74,7 +74,7 @@ test('道具、伙计的来源：店开着、级数对，每家一级送两样�
 });
 test('八派：招牌、教室、关口、灯，一派一样不缺', () => {
   const c = list(); c.same(keys(SCHOOLS), COLS, 'SCHOOLS'); c.ok(new Set(COLS.map((k) => SCHOOLS[k].sign)).size === 8, '招牌重名'); c.same(keys(GATES).map((g) => GATES[g].sect), COLS, '八处关口的派'); c.same(keys(LAMPS).map((l) => LAMPS[l].school).filter(Boolean), COLS, '八盏灯的派');
-  for (const k of COLS) c.ok(keys(ITEMS).filter((id) => ITEMS[id].col === k).reduce((a, id) => a + ITEMS[id].size, 0) + (k === 'crew' ? keys(CREW).length : 0) >= TUNE.KIT.signAt, k + ' 派凑不满一块招牌'); c.end();
+  for (const k of COLS) c.ok(keys(ITEMS).filter((id) => ITEMS[id].col === k && ITEMS[id].size === 2).length === 1, k + ' 派应当正好有一件大家伙'); c.end();
 });
 test('道具的文字、按键说明、调的数，都认得道具', () => {
   const all = [...keys(ITEMS), ...keys(CREW), 'flash'], c = list(); c.same(keys(TEXT), all, 'TEXT'); for (const k in HOW) c.ok(all.includes(k), 'HOW.' + k); for (const k in ITEMS) if (['action', 'throw', 'tool'].includes(ITEMS[k].uses)) c.ok(has(HOW, k), k + ' 要按键却没写怎么用');
@@ -87,7 +87,8 @@ test('装备：换样的级数、属性、买在车上还是身上', () => { con
 // ---------- 主线 ----------
 test('七章：地点、步子、规矩、开场那一句', () => {
   const c = list(), ONCE = ['cover', 'alarm', 'relic', 'kick', 'cut', 'locks', 'fakecat'], used = [];
-  for (const h of CHAPTERS) { c.ok(isPlace(h.place) && chapterOfPlace(h.place) === h.n, `第 ${h.n} 章去 ${h.place}`); for (const b of h.beats) { if (b === 'big') c.ok(keys(BIGJOBS).some((k) => BIGJOBS[k].ch === h.n), `第 ${h.n} 章没有大活`); else if (h.n === 7) c.ok(has(MINIS, b) || b === 'act1', '第七章的 ' + b); else if (b !== 'free') used.push(ONCE.includes(b) ? b : `${h.place}.${b}`); } }
+  for (const h of CHAPTERS) { c.ok(isPlace(h.place) && chapterOfPlace(h.place) === h.n, `第 ${h.n} 章去 ${h.place}`); for (const b of h.beats) { if (b === 'big') c.ok(keys(BIGJOBS).some((k) => BIGJOBS[k].ch === h.n), `第 ${h.n} 章没有大活`); else if (h.n === 7) c.ok(has(MINIS, b) || b === 'act1', '第七章的 ' + b); else if (has(RELICS,b)) c.ok(RELICS[b].from === h.place && SHOPS[RELICS[b].home]?.relic === b,'失物归属 ' + b); else if (['wok','tray'].includes(b)) c.ok(h.n === 1 && ITEMS[b].size === 2 && h.beats[h.beats.indexOf(b)-1] === SHOPS[ITEMS[b].from[0]].relic,'借用次序 ' + b); else if (b !== 'free') used.push(ONCE.includes(b) ? b : `${h.place}.${b}`); } }
+  c.ok(!CHAPTERS[0].beats.includes('tier3'),'第一章没有三档'); used.push('corner.tier3'); // 第二章回信用社时教
   c.same(keys(BEATS), used, 'BEATS 和各章的步子'); c.same(keys(TIER_RULES), BANK, 'TIER_RULES'); for (const b of BANK) { c.ok(TIER_RULES[b].length === 2, b + ' 不是两条档位规矩'); c.same(keys(TIERS[b]), TIER_RULES[b], `${b} 规矩的点位`); for (const r of TIER_RULES[b]) c.ok(has(TUNE.TIER, r), `规矩 ${r} 在 tune 里没有数`); } c.same(keys(TUNE.TIER), RULES, 'tune 的 TIER');
   for (const k in TUNE.CHASE.place) c.ok(BANK.includes(k), 'CHASE.place.' + k); c.ok(BANK.every((b) => has(TUNE.CHASE.place, b)), 'CHASE.place 少一家'); c.end();
 });
@@ -173,7 +174,7 @@ test('插件文件名都在名单里：不会有一个写错名字、永远装�
   const road = COLS.map((k) => 'road/' + SCHOOLS[k].sign), H = new Set([...keys(ITEMS).filter((k) => ITEMS[k].plug).map((k) => 'kit/' + k), 'kit/flash', ...COLS.map((k) => 'sign/' + SCHOOLS[k].sign), ...keys(SKILLS).map((k) => 'skill/' + k), 'skill/count', 'rooms', 'chase', 'big/base', ...SPEC.map((p) => 'place/' + p), ...RULES.map((r) => 'tier/' + r), ...keys(EVENTS).filter((e) => EVENTS[e].at === 'heist').map((e) => 'night/' + e), 'night/bounty', ...keys(RELICS).map((r) => 'relic/' + r), 'relic/any', ...keys(BIGJOBS).map((b) => 'big/' + b), 'big/fakecat', 'coach/first', 'finale/base', 'finale/scout', 'finale/drill', 'finale/tally']);
   const E = new Set([...road, 'road/trailer', 'road/driver', 'road/relic', ...keys(EVENTS).filter((e) => EVENTS[e].at === 'escape').map((e) => 'night/' + e), 'big/onroof', 'big/borrow', 'big/catpaw']), c = list();
   // 真开几百单，名单里出现的每一个 id 都得在上面这两张单子里
-  for (const ch of [1, 4, 8]) for (const p of PLACES) for (const tier of [1, 3]) for (const items of [['mitts', 'tramp', 'trailer'], ['paws', 'steth', 'hammer', 'dyna'], ['cape', 'whistle', 'loupe', 'skates']]) for (const plan of [{}, { big: 'bell' }, { lamp: 'fly' }, { act: 1 }, { act: 3 }, { mini: 'mini1', act: 0 }, { mini: 'mini3', act: 0 }]) {
+  for (const ch of [1, 4, 8]) for (const p of PLACES) for (const tier of [1, 3]) for (const items of [['wok', 'tramp', 'trailer'], ['paws', 'steth', 'hammer', 'horn'], ['wok','tray'], ['cape', 'whistle', 'loupe', 'skates']]) for (const plan of [{}, { big: 'bell' }, { lamp: 'fly' }, { act: 1 }, { act: 3 }, { mini: 'mini1', act: 0 }, { mini: 'mini3', act: 0 }]) {
     const d = fresh(0); d.stat.runs = 3; d.story.ch = ch; d.gear = fairGear(ch); const card = { id: 'x', place: p.id, kind: p.kind === 'special' ? 'special' : p.kind === 'finale' ? 'zero' : 'bank', tier, manifest: 'plain', seed: 9, hint: keys(EVENTS)[ch % 6], hits: true, bounty: 'silent', pay: 5, shadow: null, badge: null, script: null }, r = createRun(d, card, { take: true, kit: { items, crew: ['driver'], seat: 'driver' }, force: { kit: true, tier, plan, relic: 'pot' } });
     for (const id of r.mods.heist) c.ok(H.has(id), `银行插件 ${id}`); for (const id of r.mods.escape) c.ok(E.has(id), `路上插件 ${id}`);
   }

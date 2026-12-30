@@ -15,7 +15,7 @@ export default [
 export function demo(d, k = 1) {
   for (const { id, ch } of TREATS) if (ch <= 5) d.story.seen[id] = 1; // 打到第五章的人，该见过的都见过：卡上才会有货单、突发、外快
   Object.assign(d.stat, { runs: 40, wins: 36, pay: [[5, 1, 1, 38200, 160], [5, 2, 1, 51800, 171], [5, 3, 1, 88400, 182], [5, 3, 1, 96300, 190]].slice(0, Math.max(1, k)) }); d.seed = 21; d.cash = 412000; d.story.ch = 5; for (const b of ['coin', 'bell', 'eye', 'plaque']) d.story.got[b] = 9; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum']) d.places[p] = { runs: 4, wins: 3, best: 90000, jack: 1 };
-  Object.assign(d.street, { tier: 3, snap: { place: 'central', ch: 5, tier: 1, ok: true, total: 96300, rich: 1.2, dent: 0.46 } }); Object.assign(d.street.shops, { noodle: 2, tea: 2, grocer: 1, barber: 1, laundry: 1 }); Object.assign(d.gear, { cargo: 8, engine: 6, armor: 6 }); Object.assign(d.kit.sets[0], { items: ['mitts', 'score'], crew: [], seat: 'rabbit' }); return d;
+  Object.assign(d.street, { tier: 3, snap: { place: 'central', ch: 5, tier: 1, ok: true, total: 96300, rich: 1.2, dent: 0.46 } }); Object.assign(d.street.shops, { noodle: 2, tea: 2, grocer: 1, barber: 1, laundry: 1 }); Object.assign(d.gear, { cargo: 8, engine: 6, armor: 6 }); Object.assign(d.kit.sets[0], { items: ['wok', 'tramp'], crew: [], seat: 'rabbit' }); return d;
 }
 /** 开到哪一步：first 头一回问 | ask 打完两家再问 | pick 三选一 | cards 两张卡 | full 走满四家 | over 第三家没成 */
 export async function show(step = 'first', edit = null) {

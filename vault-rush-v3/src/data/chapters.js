@@ -2,12 +2,12 @@
 // beats 里的名字：cover alarm relic kick cut locks fakecat 全游戏只教一次；bank tier2 tier3 每家各教一次；free 没有新规矩的一晚；big 大活（没到手就一直在）
 // name 老街那块进度上写的章名 [中, 英]；need 街修到几处大活才来；garage 另外要车库几级
 export const CHAPTERS = [
-  { n:1, place:'corner',  name:['第一盏灯', 'First Light'],        need:4,  beats:['cover','alarm','relic','kick','tier2','tier3','big'] },
-  { n:2, place:'savings', name:['有人气了', 'Signs of Life'],      need:8,  beats:['bank','cut','locks','tier2','tier3','big'] },
-  { n:3, place:'jewel',   name:['开张大吉', 'Open for Business'],  need:12, beats:['bank','free','tier2','free','tier3','big'] },
-  { n:4, place:'central', name:['八家到齐', 'Full House'],         need:17, beats:['bank','free','tier2','free','tier3','free','big'] },
-  { n:5, place:'museum',  name:['这只是假的', 'The Wrong Cat'],    need:22, beats:['bank','free','tier2','tier3','fakecat','big'] },
-  { n:6, place:'reserve', name:['它在招手', "It's Waving"],        need:25, beats:['bank','free','tier2','free','tier3','free','big'] },
+  { n:1, place:'corner',  name:['第一盏灯', 'First Light'],        need:3,  beats:['cover','alarm','relic','pot','wok','tier2','call','parrot','tray','big'] },
+  { n:2, place:'savings', name:['有人气了', 'Signs of Life'],      need:7,  beats:['bank','cannon','kick','cut','chair','locks','tier2','tier3','big'] },
+  { n:3, place:'jewel',   name:['开张大吉', 'Open for Business'],  need:11, beats:['bank','fish','tier2','wax','tier3','big'] },
+  { n:4, place:'central', name:['八家到齐', 'Full House'],         need:16, beats:['bank','jukebox','tier2','engine','tier3','big'] },
+  { n:5, place:'museum',  name:['这只是假的', 'The Wrong Cat'],    need:20, beats:['bank','tier2','tier3','fakecat','big'] },
+  { n:6, place:'reserve', name:['它在招手', "It's Waving"],        need:24, beats:['bank','tier2','tier3','big'] },
   { n:7, place:'zero',    name:['回家', 'Home'],                   need:0,  beats:['mini1','mini2','mini3','act1'], garage:2 },
 ];
 /**
@@ -15,8 +15,8 @@ export const CHAPTERS = [
  * ch 最早第几章；at 只在这几家第一次出；not 不在这几家出；after 要先教过哪条规矩。和 data/deals.js 的 OK / NOT_AT / CLASH 对过
  */
 export const TREATS = [
-  // 第一章起
-  { id:'bad.W', ch:1 }, { id:'list.payday', ch:1, not:['museum'] }, { id:'skill.slide', ch:1 }, { id:'ev.rain', ch:1, not:['museum'] },
+  // 信用社第一次教完以后，第二章再发
+  { id:'list.payday', ch:2, not:['museum'] }, { id:'skill.slide', ch:2 }, { id:'bad.W', ch:2 }, { id:'ev.rain', ch:2, not:['museum'] },
   // 第二章起
   { id:'bad.E', ch:2, after:'locks', not:['corner'] }, { id:'job.forty', ch:2 }, { id:'ev.blackout', ch:2, not:['corner'] },
   { id:'list.box', ch:2, not:['corner'] }, { id:'skill.brick', ch:2 },
@@ -31,13 +31,14 @@ export const TREATS = [
 ];
 /** 这样小新鲜能不能在这家第一次出；坏牌、突发以后每次出也按它 */
 export const fits = (treat, place) => (!treat.at || treat.at.includes(place)) && !treat.not?.includes(place);
-export const QUOTA = [3, 9, 15, 20, 23, 25];   // 到各章末尾至少放完几样
+export const QUOTA = [0, 9, 15, 20, 23, 25];   // 到各章末尾至少放完几样
 export const TIER_RULES = { corner:['clerk','shutter'], savings:['dummy','dog'], jewel:['fakeart','tiles'], central:['duo','belt'], museum:['dark','domes'], reserve:['turns','scale'] };
 /** 新规矩开场那一句，对讲机里说一次。键就是 plan.beat：全游戏只教一次的用原名，每家各教一次的是“地点.名字” */
 export const BEATS = {
   cover: ['房间都盖着，走近就翻开', 'Rooms are covered. Walk up and peek.'],
   alarm: ['镇店货一拿就响，扑上车尾！', 'Grab the big one and the bell rings. Dive for the van!'],
-  relic: ['听，里面有咱街上的旧东西', 'Hear that? Something from our street is in here.'],
+  relic: ['咣当！里屋那口锅，听着像王婶的。','Clang! That sounds like Auntie Wang’s pot in the back.'],
+  'corner.call': ['谁在骂人？茶馆的鹦鹉！','Who’s swearing in there? The teahouse parrot!'],
   kick:  ['门关着？一脚踢开', "Door's shut? Kick it."],
   cut:   ['他们会落卷闸，跟着脚印走', 'They drop gates now. Follow the paw prints.'],
   locks: ['两扇门锁着，钻头就一只', 'Two locked doors. One drill bit.'],

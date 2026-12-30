@@ -43,13 +43,13 @@ test('每亮三盏登头版，额外灯不抢号外，重跑也不改最初的�
   settle(d, r); assert.equal(d.lamps.fly, old); assert.ok(!d.street.show.some((x) => x.k === 'lamp'));
 });
 test('储备库只提醒跑车少了车位，玩家的口袋保持不变', () => {
-  const d = home(), k = d.kit.sets[d.kit.cur]; k.items = ['roadster', 'strap']; const before = structuredClone(k);
+  const d = home(), k = d.kit.sets[d.kit.cur]; k.items = ['roadster', 'tray']; const before = structuredClone(k);
   const [hint] = advice(d, k, { kind: 'bank', place: 'reserve', manifest: 'gold' }); assert.match(hint[0], /车位/); assert.match(hint[1], /Roadster/); assert.deepEqual(k, before);
 });
 test('储备库续站结束，钱够才提醒广场揭幕，没买也照常开大活', () => {
   const d = home(); Object.assign(d.story, { ch: 6, ended: false }); d.gear.gloves = 1; d.places.reserve = { runs: 5, wins: 5 }; d.street.plaza.lamp = 1;
-  for (const k of ['bank', 'tier2', 'tier3', 'free1', 'free2']) d.story.seen['reserve.' + k] = 1;
+  for (const k of ['bank', 'tier2']) d.story.seen['reserve.' + k] = 1;
   d.street.snap = { kind: 'chain', place: 'reserve' }; d.cash = 0; assert.equal(goal(d).id, 'case');
-  d.cash = 300000; assert.match(goal(d).go.key, /^plaza:/); d.story.seen['reserve.free3'] = 1;
+  d.cash = 300000; assert.match(goal(d).go.key, /^plaza:/); d.story.seen['reserve.tier3'] = 1;
   assert.equal(goal(d).id, 'big'); assert.equal(goal(d).go.key, 'reserve');
 });

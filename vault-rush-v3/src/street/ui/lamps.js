@@ -3,7 +3,7 @@
 import { fill, h, money } from '../../core/util.js';
 import { boxOf } from '../../core/screen.js';
 import { canBuy } from '../../game/eco.js';
-import { L, plural } from '../../i18n.js';
+import { L } from '../../i18n.js';
 import { focus } from '../../core/focus.js';
 import { SCHOOLS } from '../../data/kit.js';
 import { LAMP } from '../../data/tune.js';
@@ -41,7 +41,7 @@ export function openLamps(S, { at = null, papers = null } = {}) {
       c.state === 'lit' ? h('p.lp-done', icon('check'), L(`第 ${c.at} 单点亮的，挂在街上了`, `Lit on job ${c.at}. It hangs over the street now`))
         : [h('div.lp-want', h('small', L('要做到', 'What it takes')), h('b', c.want), c.eased && h('em', c.eased)),
           h('p.lp-why', icon('siren'), h('span', c.why)),
-          s && h('p.lp-sign' + (c.lack ? '.no' : '.ok'), h('i', { style: { '--hue': s.hue } }, pic('sch_' + c.school)), h('span', h('b', c.lack ? c.say : L(`${s.name}的道具带够了`, `Enough ${s.name} gadgets packed`)), h('small', L(`同一派带满 ${c.need} 格才出发`, `Needs ${plural(c.need, 'slot')} of one school`)))),
+          s && h('p.lp-sign' + (c.lack ? '.no' : '.ok'), h('i', { style: { '--hue': s.hue } }, pic('sch_' + c.school)), h('span', h('b', c.lack ? c.say : L(`${s.name}的大家伙带上了`, `${s.name} gadget packed`)), h('small', L('看大家伙是哪一派，小零件随便带','Only the big gadget matters. Pick any parts.')))),
           c.state === 'shut' && h('p.lp-sign.no', h('i.lock', icon('lock')), h('span', h('b', c.say)))],
       LAMPS[sel].extra && h('b.lp-extra', L('额外灯，不计入十盏', 'Extra lamp · outside the ten')),
       go || kit || null, !go && !kit ? null : h('p.lp-safe', c.dim >= LAMP.dims ? L('还得带货逃回老街。条件已放到最宽。', 'Escape with loot. This is the easiest level.') : L('还得带货逃回老街。没点亮照常结账，下次放宽。', 'Escape with loot. Miss the goal? Normal pay, easier next try.')));

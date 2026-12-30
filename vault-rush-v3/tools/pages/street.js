@@ -20,7 +20,7 @@ export default [
 export function demo(d) {
   d.stat.runs = 14; d.stat.wins = 12; d.cash = 96000; d.story.ch = 3; Object.assign(d.street, { tier: 2, plaza: { lamp: { at: 0 }, chess: { at: 0 } }, build: [{ k: 'shop', id: 'laundry', to: 1, on: 15, at: 0 }] }); Object.assign(d.street.shops, { noodle: 2, tea: 1, grocer: 1, barber: 1 });
   Object.assign(d.gear, { backpack: 2, gloves: 1, cargo: 1, engine: 1 }); d.relics.home = { pot: 9 }; d.relics.heard = { parrot: 1 }; for (const p of ['corner', 'savings', 'jewel']) d.places[p] = { runs: 3, wins: 3, best: 1, jack: p === 'corner' ? 1 : 0 };
-  Object.assign(d.kit.sets[0], { items: ['mitts', 'score'], crew: [], seat: 'rabbit' });
+  Object.assign(d.kit.sets[0], { items: ['wok', 'tramp'], crew: [], seat: 'rabbit' });
   d.street.snap = { place: 'savings', ch: 2, tier: 1, ok: true, secs: 143, lines: [{ type: 'cash', n: 24, value: 8200 }, { type: 'gold', n: 6, value: 9400 }, { type: 'painting', n: 2, value: 5100 }], bonus: [], job: null, lost: 900, net: 21800, gross: 22700, total: 22440, nearCash: 640, near: 4, stars: 2, best: true, rich: 1.7 }; return d;
 }
 /** 换上演示存档进街。→ 收场的函数：存档、“没做好”的名单都还回去 */

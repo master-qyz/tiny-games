@@ -32,7 +32,10 @@ test('删掉任意一个字段都能补回来', () => {
   const full = parse(file('save-2-late.json')), walk = (o, path = []) => { for (const k of Object.keys(o)) { const x = clone(full); let p = x; for (const q of path) p = p[q]; delete p[k]; if (k !== 'app' || path.length) { const y = parse(x); assert.ok(y, [...path, k].join('.')); clean(y); same(Object.keys(y).sort(), Object.keys(fresh()).sort()); stats(y); } if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) walk(o[k], [...path, k]); } }; walk(full);
 });
 test('每份样本都读得进、一个字段不丢、来回一致', () => {
-  assert.ok(FIX.length >= 4); for (const n of FIX) { const o = file(n), d = parse(o); assert.ok(d, n); clean(d); if (o.v === SCHEMA) inside(o, d, n); else { const { v, gear, cash, ...rest } = o; assert.ok(v < SCHEMA); inside(rest, d, n); assert.equal(d.v, SCHEMA); assert.ok(d.cash >= cash, n + ' 升级以后钱少了'); } same(parse(d), d, n + ' 再校验一次不该变'); same(fromCode(toCode(d)), d, n); const s = mem({ [KEY]: JSON.stringify(o) }); same(read(s).d, d); assert.ok(write(s, d)); same(read(s).d, d); }
+  assert.ok(FIX.length >= 4); for (const n of FIX) { const o = file(n), d = parse(o); assert.ok(d, n); clean(d); if (o.v === SCHEMA) inside(o, d, n); else { const { v, gear, cash, ...rest } = o; assert.ok(v < SCHEMA);
+    if (rest.night) rest.night.cards = null;
+    for (const set of rest.kit?.sets || []) if (set) { set.items = [...new Set(set.items.map((id) => ({ mitts:'wok',score:'wok',strap:'tray',dyna:'hammer' })[id] || id))]; set.crew = []; }
+    inside(rest, d, n); assert.equal(d.v, SCHEMA); assert.ok(d.cash >= cash, n + ' 升级以后钱少了'); } same(parse(d), d, n + ' 再校验一次不该变'); same(fromCode(toCode(d)), d, n); const s = mem({ [KEY]: JSON.stringify(o) }); same(read(s).d, d); assert.ok(write(s, d)); same(read(s).d, d); }
 });
 test('空档的默认值没有悄悄变（发布以后一个字都不许改，要加字段先 SCHEMA+1）', () => {
   const now = { ...fresh(0), seed: 0 }, was = file(`fresh-${SCHEMA}.json`); same(now, was, '默认值和 tools/fixtures/fresh-*.json 对不上：还没发布就一起改样本；发布以后要升 SCHEMA、写 MIGRATE、加一份新样本');

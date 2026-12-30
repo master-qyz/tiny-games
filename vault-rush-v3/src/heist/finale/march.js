@@ -31,7 +31,7 @@ export class March extends Gate {
 
   // ---------------------------------------------------------------- 红布
   /** 按道具键：手里拉着绳子就先松开，剩下的归红布自己 */
-  tool() { const H = haulOf(this.A); if (this.on && this.S.run.kit.tool === 'cape' && H.tow?.on && this.men.some((g) => Math.hypot(g.x - this.S.player.pos.x, g.z - this.S.player.pos.z) < 11)) H.let(true); return false; }
+  tool(key = 'tool') { const H = haulOf(this.A); if (this.on && this.S.run.kit[key] === 'cape' && H.tow?.on && this.men.some((g) => Math.hypot(g.x - this.S.player.pos.x, g.z - this.S.player.pos.z) < 11)) H.let(true); return false; }
   /** 有一个上钩就全上钩：红布自己飞起来，领着他们冲出侧门 */
   _flee() {
     const S = this.S, a = this.men.find((g) => g.state === 'cape') || this.men[0]; this.mode = 'flee'; this.ft = 0; this.fan.mesh.visible = false; this.cloth.visible = true; this.cloth.position.set(a.x, 1.5, a.z); this.fly = { x: a.x, z: a.z, f: S.grid.distField(this.exit.x, this.exit.z, 0.42, null, true) }; for (const g of this.men) if (!(g.stun > 0) && g.state !== 'gone') { g.state = 'flee'; g.t = 0; g.lure = null; } S.audio.play('oleho'); S.audio.play('guardshout'); this.say(a.x, 2.8, a.z, L('追！', 'After it!'), 'bad', 1.6); this.open = 1; if (this.on) this.pass('kit');

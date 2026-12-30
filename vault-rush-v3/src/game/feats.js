@@ -7,7 +7,7 @@ import { L } from '../i18n.js';
 import { COLS } from '../data/kit.js';
 import { PART_IDS, RELIC_IDS } from '../data/street.js';
 import { LAMPS, LAMP_IDS } from '../data/lamps.js';
-import { sets, shopLv, sites } from './progress.js';
+import { sets, litLevel, sites } from './progress.js';
 
 /** 成就里的几个目标数。不是平衡数字，改了等于改成就，上架以后不能动 */
 const N = { tower: 15, swish: 10, jam: 6, layers: 5, sites: 40 };
@@ -16,7 +16,7 @@ const FEAT = 'feat:', SIGN = 'sign:', has = (run, type) => run.cargo.some((c) =>
 const f = (id, name, say, ok, hide = false) => ({ id, name, say, ok, hide });
 export const FEATS = [
   f('first',    L('开门第一单', 'House Call'),              L('第一次得手', 'Pull off your first job'),                                               (d) => d.stat.wins > 0),
-  f('noodles',  L('先吃碗面', 'Noodles First'),            L('深夜面馆开张', 'Reopen Midnight Noodles'),                                             (d) => shopLv(d, 'noodle') > 0),
+  f('noodles',  L('先吃碗面', 'Noodles First'),            L('深夜面馆开张', 'Reopen Midnight Noodles'),                                             (d) => litLevel(d, 'noodle') > 0),
   f('dive',     L('差点没赶上', 'So Close!'),              L('扑上车尾，逃出银行', 'Escape by diving into the back of the van'),                     (d) => d.stat.leaps > 0),
   f('kick',     L('慢走不送', 'Mind the Door'),            L('踢上门，把保安关在外面', 'Kick a door shut in a guard\'s face'),                        (d, run) => run?.rooms.kicked > 0),
   f('coin',     L('第一件', 'One Down'),                   L('把开市金币带回老街', 'Bring the Opening-Day Coin home'),                               (d) => !!d.story.got.coin),
@@ -28,7 +28,7 @@ export const FEATS = [
   f('tower',    L('别喘气', 'Don\'t Breathe'),             L(`一次抱起 ${N.tower} 根金条，整晚没塌过`, `Carry ${N.tower} gold bars at once and never drop a stack`), (d, run) => !!run && !run.quit && run.bestStack >= N.tower && !run.stackFell),
   f('swish',    L('百发百中', 'Nothing But Net'),          L(`一单往车厢里投进 ${N.swish} 袋`, `Toss ${N.swish} sacks into the van in one job`),   (d, run) => !!run && !run.quit && run.hoops >= N.swish),
   f('never',    L('没来过', 'Never Here'),                 L('做成委托“不出一声大响”', 'Finish the job "Not a Peep"'),                               (d, run) => !!run && job(run, 'silent')),
-  f('signs',    L('八派都会', 'Jack of All Crews'),        L('八派的加成都生效过一次', 'Switch on every school bonus at least once'),            (d, run) => COLS.every((c) => d.seen[SIGN + c] || lit(run).includes(c))),
+  f('signs',    L('八派都会', 'Jack of All Crews'),        L('八派的大家伙都带过一次', 'Take a big gadget from every school on a job'),            (d, run) => COLS.every((c) => d.seen[SIGN + c] || lit(run).includes(c))),
   f('twotrips', L('两趟搬完', 'Two and Done'),             L('做成委托“就跑两趟”', 'Finish the job "Two Trips Only"'),                               (d, run) => !!run && job(run, 'twotrips')),
   f('jam',      L('交通堵塞', 'Traffic Jam'),              L(`一次撤离掀翻 ${N.jam} 辆警车`, `Wreck ${N.jam} police cars in one getaway`),          (d, run) => run?.wrecks >= N.jam),
   f('gulp',     L('灯全灭了', 'Lights Out'),               L('把金猫的六件都拿回来', 'Win back all six pieces of the golden cat'),                    (d) => PART_IDS.every((id) => d.story.got[id]), true),
@@ -37,8 +37,8 @@ export const FEATS = [
   f('lanterns', L('十盏灯', 'Ten Lanterns'),               L('灯会的十盏灯都点亮', 'Light all ten festival lanterns'),                               (d) => LAMP_IDS.every((id) => LAMPS[id].extra || d.lamps[id]), true),
 ];
 export const FEAT_IDS = FEATS.map((x) => x.id);
-/** 这一单亮着哪几块招牌。中途退出的不算 */
-const lit = (run) => (run && !run.quit ? run.kit.signs : []);
+/** 这一单带了哪几派的大家伙。中途退出的不算 */
+const lit = (run) => (run && !run.quit ? run.kit.road || run.kit.signs : []);
 
 /** 已经达成的，按上面的次序：以前记下的，加上现在看得出来的 */
 export const feats = (save, lastRun = null) => FEATS.filter((x) => save.seen[FEAT + x.id] || x.ok(save, lastRun)).map((x) => x.id);

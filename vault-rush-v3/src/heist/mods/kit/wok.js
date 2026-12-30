@@ -8,7 +8,7 @@ import { BTN, TEXT } from '../../../data/kit.js';
 import { springWok, wokTrail } from '../../../art/wok.js';
 import { wear } from '../../../art/kitHero.js';
 import Jack from './jack.js';
-import { Once } from './teach.js';
+import { Once, toolHint } from './teach.js';
 import { allowed, bulky, edible, emptyPaws, feast, gather, parabola, rear, seconds, serve, spillWok } from './wokCargo.js';
 
 const K = KIT.wok, _a = new THREE.Vector3(), PI = Math.PI;
@@ -100,6 +100,7 @@ export default class Wok {
   }
   prompt(t) { this.jack?.prompt(t); }
   _ready(t) {
+    t.quiet = false;
     const S = this.S, P = S.player, h = P.held;
     if (S.interact.active === t && !this.jumping) return 1; // 按下已交货，松手前别顺便扫身旁的货架
     if (this.key) { t.verb = BTN.wokAll; t.touch = BTN.wokAll; t.sub = this.hint; t.prog = this.pressT/K.feast; return 2; }
@@ -113,11 +114,12 @@ export default class Wok {
     if (this.cool > 0) {
       const s = Math.ceil(this.cool);
       if (this.last !== s) { this.last = s; this.wait = L('再等'+s+'秒',s+'s left'); }
-      t.verb = t.touch = this.wait; t.sub = HOT; return 2;
+      t.quiet = !!this.line; t.verb = t.touch = this.wait; t.sub = HOT; // 货飞出时留出锅口，触屏键照常报秒
+      return 2;
     }
     if (this.full) {
-      const key = keyText('tool');
-      if (this.device !== key) { this.device = key; this.hint = keyedText(L('按住 {tool} 摆满汉全席','Hold {tool} for a feast')); }
+      const key = keyText(this.S.run.kit.tool2 === 'wok' ? 'tool2' : 'tool');
+      if (this.device !== key) { this.device = key; this.hint = keyedText(toolHint(this.S,'wok',L('按住 {tool} 摆满汉全席','Hold {tool} for a feast'))); }
       t.sub = this.hint;
     }
     if (!h && !P.bag.length) { t.mode = 'hold'; t.touch = BTN.wokFly; t.verb = L('跳进锅里弹回车尾','Hop in and fly back'); }
@@ -165,7 +167,7 @@ export default class Wok {
     S.noise(K.cost,L('出锅！','Order up!'),this,'wok'); S.audio.play('potgong'); S.audio.play('boing',{ rate:batch?.heavy ? .64 : 1.2 }); S.engine.shake(K.shake); S.hitStop(K.stop);
     S.fx.emit('star',_a.set(this.x,K.lip,this.z),14,{ speed:3,up:4 }); this._call();
     if (!batch) return;
-    this.n.pots++; if (batch.by === 'me') this.n.mine++; this.n.items += batch.list.length; if (batch.heavy) this.n.heavy++;
+    if (S.run.usedKit) S.run.usedKit.wok = 1; this.n.pots++; if (batch.by === 'me') this.n.mine++; this.n.items += batch.list.length; if (batch.heavy) this.n.heavy++;
     this.line = { x:this.x,z:this.z,t:0,dur:seconds(this.x,this.z,S.van.mouth),delay:(Math.min(batch.list.length,K.show)-1)*K.gap };
     serve(S,batch.list,batch.by,this.x,this.z,(net,refused) => {
       S.van.dipV += K.dip; this.dip = K.bounce; S.audio.play('land'); S.fx.emit('star',S.van.hoop(_a),12,{ speed:2,up:3 });

@@ -7,7 +7,8 @@ import { cityMat } from '../art/buildings.js';
 import { catMat } from '../art/goldcat.js';
 import { VAN_FIT } from '../data/tune/van.js';
 import { createVan } from '../art/van.js';
-import { RELIC_SHAPE } from '../art/relics.js';
+import { kitProp } from '../hub/kitShow.js';
+import { bigOf } from '../game/kit.js';
 import { toyTier } from '../art/toyShader.js';
 import { toyInst, toyMat, toyMat2, toySkin } from '../art/materials.js';
 import { disposeTree } from '../core/engine.js';
@@ -15,7 +16,7 @@ import { easeOutBack } from '../core/util.js';
 import { PART_IDS, PLAZA, SHOPS, SHOP_IDS } from '../data/street.js';
 import { FIXED, GATE, IN_WAY, HOME_PATH, SHOP_AT, SPOTS, TOWER, discs, shopPoint } from '../data/town.js';
 import { vanLevels } from '../data/stages.js';
-import { cat } from '../game/progress.js';
+import { cat, litLevel, repairLevel } from '../game/progress.js';
 import { Atlas } from './atlas.js';
 import { backdrop } from './backdrop.js';
 import { Chunk, Grp, Shade, recompile, streetLook, syncMats } from './chunk.js';
@@ -36,7 +37,7 @@ const WINDOWS = [0, .04, .16, .32, .6, .85], NAP = () => new Promise((ok) => set
 /** 存档 → 街现在该是什么样。演出只要改这份计划的副本，不碰存档 */
 export function planOf(d) {
   const { street: st, story, relics } = d, c = cat(d), home = relics.home, site = (k, id) => st.build.find((b) => b.k === k && b.id === id), shops = {}, plaza = {};
-  for (const id of SHOP_IDS) { const lv = st.shops[id] || 0; shops[id] = { lv, wreck: !!site('shop', id), step: lv < 3 && !!home[SHOPS[id].relic] }; }
+  for (const id of SHOP_IDS) { const lv = litLevel(d,id); shops[id] = { lv, wreck: !!site('shop', id), step: st.shops[id] < repairLevel(id) && !!st.returned?.[id] && !!home[SHOPS[id].relic] }; }
   for (const id in st.plaza) if (PLAZA[id] && !FIXED[id]?.later) plaza[id] = { at: st.plaza[id].at || 0, wreck: false }; for (const b of st.build) if (b.k === 'plaza' && !plaza[b.id]) plaza[b.id] = { at: b.at || 0, wreck: true };
   return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!(story.seen.fakecat || story.got.whisker) && !c.home }, tower: Math.min(story.ended ? 6 : 5, PART_IDS.filter((id) => story.got[id]).length), /* 最后一个字留到回家那晚庙会上再灭 */ war: Object.keys(story.got).length > 0, lamps: !!story.ended, card: d.special.card, lit: Object.keys(d.lamps || {}), news: st.news?.at(-1) || null, van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
 }
@@ -66,8 +67,8 @@ export class Town {
   // ---------- 搭 ----------
   _grp(id, o) { return new Grp(this.atlas, { seed: seed(id), lite: this.lite, ...o }); }
   _shop(id, { lv = 0, wreck = false, step = false }) {
-    const a = SHOP_AT[id], A = SHOP_ART[id], c = this._grp(id, { lv, wreck }), visit = this.plan?.visit || 0; A.build(c, lv, { wreck, step, visit }); if (step) { const [x, z] = inShop(id, a.step[0], a.step[1]); shrouded(c, x, z, a.step[2] - a.at[2], RELIC_SHAPE[SHOPS[id].relic]?.size || [.9, .95, .9]); }
-    const ch = new Chunk(id, c, { at: a.at, glow: A.glow?.(lv), movers: A.movers?.(lv, { visit }), door: a.door, size: [a.w, a.h, a.deep], lv }); ch.key = this._key(id, { lv, wreck, step }); return ch;
+    const a = SHOP_AT[id], A = SHOP_ART[id], c = this._grp(id, { lv, wreck }), visit = this.plan?.visit || 0; A.build(c, lv, { wreck, step, visit });
+    const ch = new Chunk(id, c, { at: a.at, glow: A.glow?.(lv), movers: A.movers?.(lv, { visit }), door: a.door, size: [a.w, a.h, a.deep], lv }); if (step) { const m = kitProp(bigOf(id)), [x,z] = inShop(id,a.step[0],a.step[1]); if (m) { m.position.set(x,0,z); m.rotation.y = a.step[2] - a.at[2]; ch.group.add(m); } } ch.key = this._key(id, { lv, wreck, step }); return ch;
   }
   /** 一家店现在该是什么样，写成一串：级、是不是工地、门口有没有搁着老物件、同一级里会变的 */
   _key(id, { lv, wreck, step }) { return [lv, +!!wreck, +!!step, SHOP_ART[id].look?.(lv, this.plan?.visit || 0) || ''].join(); }

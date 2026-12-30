@@ -94,11 +94,11 @@ export function serve(S,list,by,x,z,hit) {
   const V = S.van, I = S.items, m = V.mouth, n = Math.min(K.show,list.length), dur = seconds(x,z,m), rest = list.map(q => q.it);
   let net = 0, refused = 0;
   for (const q of list) {
-    rest.shift(); const r = V.load(q.it,{ by,rest,selfFly:true });
+    rest.shift(); const r = V.load(q.it,{ by,rest,selfFly:true,kit:'wok' });
     if (r) { net += r.net; q.c = r.c; } else refused++;
   }
   // 一锅里，后来的好货也能挤掉先装的便宜货。它还在天上，照拒收处理。
-  for (const q of list) if (q.c && !S.run.cargo.includes(q.c)) { q.c = null; refused++; }
+  for (const q of list) if (q.c && !S.run.cargo.includes(q.c)) { V.flying?.delete(q.c); q.c = null; refused++; }
   const mouth = (o) => { const v = V.mouth; o.set(v.x,v.y,rear(V)); };
   for (let i=0; i<n; i++) {
     const q = list[i]; I.unfly(q.h); q.h.above = true;
@@ -108,7 +108,7 @@ export function serve(S,list,by,x,z,hit) {
         for (let j=i; j<list.length; j+=n) {
           const e = list[j];
           if (!e.c) drop(S,e,v.x,v.y,rear(V),j,true);
-          else { if (e.h) I.kill(e.h); if (S.run.cargo.includes(e.c)) v.stack.put(e.c,v.stack.spot(e.it.type)); }
+          else { if (e.h) I.kill(e.h); V.flying?.delete(e.c); if (S.run.cargo.includes(e.c)) { if (e.c.roof) V.tieRoof(e.c); else v.stack.put(e.c,v.stack.spot(e.it.type)); } }
         }
         if (!i) hit(net,refused); if (i === n-1) S.audio.play('total');
       } });

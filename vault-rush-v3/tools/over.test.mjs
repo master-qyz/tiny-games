@@ -118,3 +118,17 @@ test('一顶钞票、金条或钱袋只摆最上面一批，模型预算和车�
   }
   roof.rebuild([]); assert.equal(model.wheels[0].scale.y,1); assert.equal(roof.root.visible,false);
 });
+test('第一章借货也开车顶，普通货只记给最后把它送上车的那一件', () => {
+  for (const id of ['wok','tray','hammer']) {
+    const d = fresh(0); d.stat.runs = 4; d.street.loan = id;
+    const r = createRun(d,{ ...card,place:'corner' }); assert.equal(r.kit.loan,id); assert.equal(r.over,true); assert.equal(r.kit.lv[id],1);
+  }
+  const { r,v,make } = dock(2); r.usedKit = {}; const log = {};
+  for (const id of ['wok','tray','hammer','tray']) {
+    const it = make('cash',{ how:'hammer',slots:1 }); assert.ok(v.accepts(it)); assert.deepEqual(r.kitUse,log);
+    const { c } = v.load(it,id === 'hammer' ? {} : { kit:id }); assert.equal(c.kit,id); assert.equal(r.usedKit[id],1);
+    const u = (log[id] ||= { n:0,value:0 }); u.n++; u.value += c.value; assert.deepEqual(r.kitUse,log);
+  }
+  assert.equal(r.cargo.filter(c=>c.roof).length,2); assert.equal(v.load(make('cash',{slots:1}),{kit:'tray'}),null); assert.deepEqual(r.kitUse,log);
+  const w = r.cargo[0]; v.reprice(w,812); assert.equal(r.kitUse.wok.value,812); v._evict([w]); delete log.wok; assert.deepEqual(r.kitUse,log);
+});

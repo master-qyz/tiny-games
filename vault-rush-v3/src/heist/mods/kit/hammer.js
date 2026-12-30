@@ -8,7 +8,7 @@ import { keyedText } from '../../../core/keys.js';
 import { h, clamp, wrapAngle } from '../../../core/util.js';
 import { HammerArt } from './hammerArt.js';
 import { HammerWalls, clear, entry } from './hammerWalls.js';
-import { Once } from './teach.js';
+import { Once, toolHint } from './teach.js';
 
 const K = KIT.hammer, _a = new THREE.Vector3(), FIRST = L('先放下货', 'Put it down first'), HIT = { how: 'hammer', quiet: true, pop: true };
 const READY = L('松手砸', 'Smash'), FIRE = L('松手轰', 'Fire'), WAIT = L('手麻了', 'Numb');
@@ -36,7 +36,7 @@ export default class Hammer {
   start() {
     const S = this.S;
     if (!this.bank) S.ui.toast(L('能砸柜子和裂墙，机关和剧情墙别碰。', 'Cases and cracks are fair game. Story walls and mechanisms are protected.'), 'info');
-    else if (this.lv >= 2) S.ui.toast(keyedText(this.lv >= 3 ? L(`双击 {tool} 贴爆竹，按住 ${K.wind3} 秒扛礼花筒`, `Double-tap {tool} to plant. Hold for ${K.wind3}s for the cannon.`) : L(`柜边墙边双击 {tool}，最多贴 ${K.charges} 颗，下一锤一起响`, `Double-tap {tool} by a wall or case. Up to ${K.charges} go off with your next swing.`)), 'info', 3600);
+    else if (this.lv >= 2) S.ui.toast(keyedText(toolHint(this.S,'hammer',this.lv >= 3 ? L(`双击 {tool} 贴爆竹，按住 ${K.wind3} 秒扛礼花筒`, `Double-tap {tool} to plant. Hold for ${K.wind3}s for the cannon.`) : L(`柜边墙边双击 {tool}，最多贴 ${K.charges} 颗，下一锤一起响`, `Double-tap {tool} by a wall or case. Up to ${K.charges} go off with your next swing.`))), 'info', 3600);
   }
   _goal() {
     const S = this.S, p = S.player.pos; let best = null, bd = Infinity;
@@ -52,7 +52,7 @@ export default class Hammer {
   _plan(t) { return t.kind === 'bar' ? (t.smashPlan ||= ['break', t.verb]) : null; }
   prompt(t) {
     const plan = this._plan(t); if (!plan) return;
-    t.rd = 2; t.verb = this.S.player.held ? FIRST : plan[1]; t.sub = this.S.player.held ? '' : keyedText(L('按住 {tool} 再松手', 'Hold {tool}, then release')); t.denied ||= () => this.S.floatP(this.S.player.held ? FIRST : t.sub, 'info', .9);
+    t.rd = 2; t.verb = this.S.player.held ? FIRST : plan[1]; t.sub = this.S.player.held ? '' : keyedText(toolHint(this.S,'hammer',L('按住 {tool} 再松手', 'Hold {tool}, then release'))); t.denied ||= () => this.S.floatP(this.S.player.held ? FIRST : t.sub, 'info', .9);
   }
   tool(key) {
     const S = this.S, P = S.player; if (!key && S.run.kit.tool !== 'hammer') return false;
@@ -118,7 +118,7 @@ export default class Hammer {
     for (const g of S.guards.list) if (g.state !== 'gone' && g.state !== 'sleep' && !g.pin) this._test('guard', g, g.x, g.z, 2.5);
   }
   _hit() {
-    const S = this.S, P = S.player, f = this.f, n = this.n; this._scan(); this.success ||= this.count > 0; n.swings++; this.back = K.numb;
+    const S = this.S, P = S.player, f = this.f, n = this.n; this._scan(); this.success ||= this.count > 0; if (this.count && S.run.usedKit) S.run.usedKit.hammer = 1; n.swings++; this.back = K.numb;
     if (f.gun) { this.fired = true; n.shots++; this.kick = K.kick; }
     for (const b of this.live) { b.o.visible = false; S.light.burst(b.x, b.z, 1, 4.5, 6, 1, '#ffb060'); S.fx.emit('smoke', _a.set(b.x, .7, b.z), 13, { speed: 3.4, up: 1.6 }); S.fx.emit('spark', _a, 26, { speed: 7, up: 5 }); n.crackers++; }
     if (this.live.length) S.audio.play('explode', { vol: .8 }); this.live.length = 0;
@@ -199,7 +199,7 @@ export default class Hammer {
   }
   cancel() { this.raising = false; this.up = 0; this.S.player.faceYaw = undefined; this.S.input.setRing(this.key, null); }
   label(k) {
-    if (k !== 'tool' || this.S.run.kit.tool !== 'hammer') return null;
+    if (k !== 'tool') return null;
     const b = this.btn; b.text = this.back ? WAIT : this.up + 1e-8 < K.wind ? BTN.hammer : this.f.gun ? FIRE : READY; b.busy = !!this.back || !free(this.S.player); return b;
   }
   alarm() { this.teach.shut(); }

@@ -13,17 +13,13 @@ import { soften, split } from './soften.js';
  */
 const STEEL = '#c9d4d8', CHROME = [['#bd977b', '#dfe6e8', 'chrome'], ['#7c706a', '#aeb8bb', 'chrome'], ['#ac896f', '#a69d92', 'fabric']], FIT = {
   hammer: ['tool_loud', 'hammer', { tol: .004, recol: [['#cdaa7d', STEEL, 'metal']] }],
-  dyna: ['tool_loud', 'dyna', { tol: .004 }],
   tray: ['tool_loud', 'tray', { tol: .005 }],
-  mitt: ['tool_limbs', 'mitt', { tol: .003 }],
   paw: ['tool_limbs', 'paw', { tol: .003 }],
   sandbag: ['tool_limbs', 'sandbag', { tol: .004 }],
   tramp: ['tool_tramp', 'body', { tol: .006, recol: [['#bd9c79', STEEL, 'metal'], ['#e4bd87', STEEL, 'metal']] }],
   trampcloth: ['tool_tramp', 'cloth', { tol: .004 }],
   hornbase: ['tool_vanroof', 'horn', { tol: .006, pick: (b) => b[3] < .08 }],
   horn: ['tool_vanroof', 'horn', { tol: .006, y: -.2, pick: (b) => b[3] >= .08 }], // 抖的时候绕脖子抖，底座不动
-  score: ['tool_vanroof', 'score', { tol: Infinity, crease: 30 }], // 方板子：磨了会鼓成桶，盖住牌子
-  card: ['tool_vanroof', 'card1', { tol: Infinity, x: -.025 }], // 图上的牌子轴不在正中，挪回来，两张用同一张
   ticker: ['tool_wear', 'ticker', { tol: Infinity, crease: 40, y: -.2, z: .035 }],
   loupe: ['tool_wear', 'loupe', { tol: .002, x: .018, y: -.184, s: .92 }],
   skate: ['tool_skate', 'body', { tol: .003, recol: [['#d1b187', STEEL, 'metal']] }],

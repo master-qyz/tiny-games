@@ -4,7 +4,7 @@ import { owned } from '../../game/kit.js';
 
 const K = (id) => 'got:' + id, TOLD = 1, LOOKED = 2;
 /** 加这个记号以前就能拿到的。旧存档里有它们不算新到手。冻住，以后放出新道具不用往里加 */
-const BEFORE = 'mitts score tramp tray strap skates hammer horn dyna bear raccoon'.split(' ');
+const BEFORE = 'tramp tray skates hammer horn bear raccoon'.split(' ');
 const mine = (d) => { const o = owned(d); return [...o.items, ...o.crew].filter((id) => id !== 'rabbit'); };
 /** 哪一套里装着的，那就是会用了 */
 const packed = (d, id) => d.kit.sets.some((s) => s && (s.items.includes(id) || s.crew.includes(id) || s.seat === id));

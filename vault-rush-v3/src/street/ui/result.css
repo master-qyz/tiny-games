@@ -69,3 +69,16 @@
 .side .r-foot { grid-column: 2; grid-row: 3; margin: 0; padding: 8px 14px max(8px, var(--sb)) 4px; border-top: 2px dashed var(--line); background: rgba(74, 42, 20, .05); color: var(--ink); } .side .r-btns { gap: 8px; } .side .r-btns .btn { flex: none; min-height: 48px; min-width: 96px; font-size: 21px; padding: 4px 12px 7px; letter-spacing: 0; }
 .side .r-tip:not(.hot) { background: var(--teal-soft); box-shadow: none; color: var(--ink); } .side .r-tip:not(.hot) .ic { color: var(--teal-2); } .side .r-tip:not(.hot) small { color: var(--ink-2); } .side .r-goal i { color: var(--red-d); } .side .r-goal .bar { background: rgba(74, 42, 20, .15); }
 @media (max-width: 760px) { .side .r-btns .btn { min-width: 78px; padding: 4px 9px 6px; font-size: 17px; } .side .r-total { padding-right: 2px; padding-left: 13px; } .side .r-total b { font-size: 31px; } }
+/* 车顶与送货明细挨着排，货值已经算过，不再加一次。 */
+.r-lines .r-work, .r-lines .r-roof { padding: 4px 10px; gap: 9px; grid-template-columns: 25px 1fr; }
+.r-lines :is(.r-work,.r-roof) .ic { width: 24px; height: 24px; }
+.r-work > div { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.r-lines .r-work span:not(.ic) { font-weight: 700; font-size: 1em; white-space: nowrap; }
+.r-work + .r-work { margin-top: 2px; }
+@media (max-width:480px) {
+  .r-lines .r-work, .r-lines .r-roof { padding: 2px 5px; grid-template-columns: 19px 1fr; gap: 6px; font-size: 14px; }
+  .r-lines :is(.r-roof,.r-work) .ic { width: 19px; height: 19px; }
+  .r-lines:has(.r-work) + .r-total { margin: 3px 0 6px; padding: 4px 2px; }
+  .r-lines:has(.r-work) + .r-total b { font-size: 36px; }
+  .r-paper:has(.r-work) .r-head { padding-block: 8px; }
+}

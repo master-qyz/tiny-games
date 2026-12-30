@@ -2,7 +2,7 @@
 // 用的是一份只活在内存里的存档，玩家自己的进度一个字也不动。装备按“刚解锁这一家时该有的”给，所以手感和正常玩到那里差不多。
 import { h, money } from '../core/util.js';
 import { L } from '../i18n.js';
-import { CREW, ITEMS, SCHOOLS } from '../data/kit.js';
+import { ITEMS, SCHOOLS } from '../data/kit.js';
 import { KIT } from '../data/tune.js';
 import { banks, placeOf, specials } from '../data/places.js';
 import { BIGJOBS } from '../data/bigjobs.js';
@@ -21,13 +21,13 @@ export function endSave(d, step) {
   const f = d.story.finale; Object.assign(d.stat, { runs: 78, wins: 70 }); d.cash = 183000; d.xp = 9000; d.story.ch = 7; Object.assign(d.street, { tier: 4, visit: 66 }); d.gear = { ...d.gear, backpack: 8, gloves: 6, shoes: 6, cargo: 10, engine: 6, armor: 6, tires: 4 };
   for (const id in d.street.shops) d.street.shops[id] = 3; for (const p of banks()) d.places[p.id] = { runs: 9, wins: 8, best: 52000, jack: 1 }; for (const id of ['lamp', 'chess', 'grill', 'line', 'lantern', 'candy', 'toycar', 'tree']) d.street.plaza[id] = { at: 0, on: 1 };
   for (const p of ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw']) d.story.got[p] = 40; for (const r of ['pot', 'parrot', 'cannon', 'chair', 'fish', 'wax', 'jukebox', 'engine', 'piano', 'tumbler', 'dragon', 'goose']) d.relics.home[r] = 30; d.story.staff = ['teller', 'guard', 'sales', 'clerk', 'guide', 'smith'];
-  f.minis = ['mini1', 'mini2', 'mini3']; f.act = +step || 4; Object.assign(d.kit.sets[0], { items: ['mitts', 'score'], crew: [], seat: 'rabbit' });
+  f.minis = ['mini1', 'mini2', 'mini3']; f.act = +step || 4; Object.assign(d.kit.sets[0], { items: ['wok', 'tray'], crew: [], seat: 'rabbit' });
   if (step === 'lamps') { d.story.ch = 8; d.story.home = 60; d.story.ended = true; d.street.tier = 5; d.look.gift = 2; LAMP_TEN.forEach((id, i) => { d.lamps[id] = 70 + i * 2; }); } return d;
 }
-/** 一派的道具装满六格，剩下的格子叫伙计 */
+/** 选一派，把这一派的大家伙和小零件带上 */
 function bagOf(col) {
-  const items = []; let left = KIT.max; for (const [id, x] of Object.entries(ITEMS)) if (x.col === col && x.size <= left) { items.push(id); left -= x.size; }
-  const crew = Object.keys(CREW).filter((id) => id !== 'rabbit' && ready('kit', id)).slice(0, col === 'crew' ? left : 0); return { items, crew };
+  const from = (size) => Object.keys(ITEMS).filter((id) => ITEMS[id].col === col && ITEMS[id].size === size && ready('kit',id));
+  return { items:[...from(2).slice(0,KIT.big),...from(1).slice(0,KIT.small)],crew:[],seat:col === 'crew' ? 'driver' : 'rabbit' };
 }
 /** 选好的四样 → __vr.start 的写法 */
 export function pickOf(w, seed) {

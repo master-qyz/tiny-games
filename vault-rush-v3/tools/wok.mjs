@@ -1,8 +1,8 @@
-// 同副牌，原银行司机来回各一晚。只改送货那一段的按键。--shots 连拍第一次出锅，--deep 专跑二号库，--extra-only 补拍弹猫和送锅。
+// 同副牌，原银行司机来回各一晚。只改送货那一段的按键。--shots 连拍第一次出锅，--deep 专跑二号库，--extra-only 补拍弹猫。
 import { openGame } from './bot-heist.mjs';
 import assert from 'node:assert/strict';
 
-const onlyDeep = process.argv.includes('--deep'), extra = process.argv.includes('--extra-only'), gift = process.argv.includes('--gift-only'), shots = gift || extra || process.argv.includes('--shots'), seed = +(process.argv.find(x=>x.startsWith('--seed='))?.slice(7) || 1);
+const onlyDeep = process.argv.includes('--deep'), extra = process.argv.includes('--extra-only'), shots = extra || process.argv.includes('--shots'), seed = +(process.argv.find(x=>x.startsWith('--seed='))?.slice(7) || 1);
 const g = await openGame({ params:'debug&fresh&noloop&'+(shots ? 'q=high' : 'q=low&norender'),w:960,h:600 });
 async function begin({place,ch,wok,seed,deep}) {
   const V = __vr, { Bot } = await import('/tools/bots/bank.js'), { space } = await import('/src/heist/mods/kit/wok.js'), { fresh } = await import('/src/game/fresh.js');
@@ -104,21 +104,8 @@ async function extras() {
   }
   await g.page.evaluate(()=>hand.undo());
 }
-async function present() {
-  await g.page.evaluate(async()=>{
-    const V = __vr, {fresh}=await import('/src/game/fresh.js'), d=fresh(7);
-    d.stat.runs=1; d.street.shops.noodle=1; d.street.show.push({k:'box'}); V.input.bot=null; V.state._swap(d); await V.go('street',{mode:'home'}); const S=V.cur;
-    for (let i=0;i<450 && S.runner.id!=='gift';i++) { V.step(1/30); await Promise.resolve(); }
-    for (let i=0;i<42;i++) { V.step(1/30); await Promise.resolve(); }
-    if (S.runner.id!=='gift' || S.door) throw Error('没到王婶送锅');
-  });
-  for (const on of [false,true]) {
-    await g.page.evaluate(on=>{const S=__vr.cur; S.folk.find('wang').item.obj.visible=on; S.light.sun.light.shadow.needsUpdate=true;},on);
-    await frame('gift-'+Number(on),on);
-  }
-}
 try {
-  for (const deep of gift ? [] : onlyDeep ? [true] : shots ? [false] : [true,false]) for (const [place,ch] of [['corner',1],['savings',2],['central',4]]) {
+  for (const deep of onlyDeep ? [true] : shots ? [false] : [true,false]) for (const [place,ch] of [['corner',1],['savings',2],['central',4]]) {
     if ((deep || extra) && place!=='central') continue;
     if (process.argv.some(x=>x.startsWith('--place=')) && !process.argv.includes('--place='+place)) continue;
     let hand;
@@ -132,6 +119,6 @@ try {
       }
     }
   }
-  if (extra || shots && process.argv.includes('--extras')) { await extras(); await present(); } else if (gift) await present();
+  if (extra || shots && process.argv.includes('--extras')) await extras();
   assert.deepEqual(g.errors,[]);
 } finally { await g.close(); }

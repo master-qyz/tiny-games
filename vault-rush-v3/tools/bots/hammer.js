@@ -22,7 +22,9 @@ export const hammerScripts = {
   } },
   'hammer-case': { opt: { place: 'jewel', kit: 'hammer' }, go(T, S) {
     T.begin(); const c = S.level.cases[2]; T.at(c.x, c.z - 2, 0); const g = T.guard(c.x + 3, c.z); swing(T); const st = g.stun, air = S.items.fly.filter((q) => q.h.type === 'jewel').length; T.sec(.55);
-    const done = S.level.cases.filter((o) => o.done).length, loot = count(S, 'jewel'); return { done, air, st, n: loot.length, got: S.player.bag.length, ok: [['三柜齐飞', done === 3 && air === 3], ['保安飞出去', st > 2.7], ['三包不同的货', new Set(loot).size === 3], ['自动捡', S.player.bag.some((q) => q.type === 'jewel')]] };
+    const done = S.level.cases.filter((o) => o.done).length, loot = count(S, 'jewel'), bag = S.player.bag.slice(), before = S.run.kitUse.hammer; T.at(S.van.at.x,S.van.at.rear+1.4); T.sec(2);
+    const on = T.mine().filter(c => loot.includes(c.item)), u = S.run.kitUse.hammer;
+    return { done, air, st, n: loot.length, got: bag.length, ok: [['上车才报数',!before && on.length > 0 && u?.n === on.length && u.value === on.reduce((v,c) => v+c.value,0)],['三柜齐飞', done === 3 && air === 3], ['保安飞出去', st > 2.7], ['三包不同的货', new Set(loot).size === 3], ['自动捡', bag.some((q) => q.type === 'jewel')]] };
   } },
   'hammer-chain': { opt: { place: 'savings', kit: kit(2) }, go(T, S) {
     T.begin(); const m = T.plug('kit/hammer'), c = m.walls.cracks[0]; T.at(c.x, c.z + 1.2, Math.PI);

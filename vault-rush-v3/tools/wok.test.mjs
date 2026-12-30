@@ -24,7 +24,7 @@ function hall(cap=20) {
 }
 test('一级送锅，二级仍有蹦床，退役物不进店。剧本可单独指定等级',()=>{
   const d = fresh(0), c = {place:'corner',kind:'bank',seed:1}, kit = {items:['wok'],lv:{wok:3}};
-  assert.ok(!owned(d).items.includes('wok')); assert.ok(ITEMS.mitts.retired && ITEMS.score.retired);
+  assert.ok(!owned(d).items.includes('wok')); assert.ok(!ITEMS.mitts && !ITEMS.score);
   for (const lv of [1,2,3]) {
     d.street.shops.noodle = lv; const ids = owned(d).items;
     assert.ok(ids.includes('wok') && !ids.includes('mitts') && !ids.includes('score')); assert.equal(ids.includes('tramp'),lv>=2);

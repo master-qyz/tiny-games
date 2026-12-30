@@ -11,7 +11,7 @@ export default [
 /** 打完结局的存档，亮着前 n 盏；豪宅还没去过，灌篮灯没成过一次 */
 export const ended = (n) => (d) => {
   d.stat.runs = 92; d.stat.wins = 84; d.cash = 183000; d.story.ch = 8; d.story.home = 60; d.story.ended = true; d.street.tier = 5; d.street.visit = 80; d.look.gift = 2; for (const id in d.street.shops) d.street.shops[id] = 3; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve']) d.places[p] = { runs: 9, wins: 8, best: 52000, jack: 1 };
-  for (const p of ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw']) d.story.got[p] = 40; for (const r of ['pot', 'parrot', 'cannon', 'chair', 'fish', 'wax', 'jukebox', 'engine', 'piano', 'tumbler', 'dragon', 'goose']) d.relics.home[r] = 30; d.special.done = { casino: 2, ...(n > 9 && { mansion: 1 }) }; Object.assign(d.kit.sets[0], { items: ['mitts', 'score'], crew: [], seat: 'rabbit' });
+  for (const p of ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw']) d.story.got[p] = 40; for (const r of ['pot', 'parrot', 'cannon', 'chair', 'fish', 'wax', 'jukebox', 'engine', 'piano', 'tumbler', 'dragon', 'goose']) d.relics.home[r] = 30; d.special.done = { casino: 2, ...(n > 9 && { mansion: 1 }) }; Object.assign(d.kit.sets[0], { items: ['wok', 'tramp'], crew: [], seat: 'rabbit' });
   if (n < 1) d.story.lampDim.fly = 1; ['fly', 'high', 'loud', 'risk', 'hush', 'fine', 'heavy', 'crew', 'casino', 'mansion'].slice(0, n).forEach((id, i) => { d.lamps[id] = 70 + i * 2; }); if (n > 9) { d.seen['lamp:all'] = 1; d.look.hood = 'gold'; } return d;
 };
 /** 翻开灯会：亮着 n 盏，停在 at 那盏 */

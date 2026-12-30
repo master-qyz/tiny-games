@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { KIT, PRICE } from '../src/data/tune.js';
+import { PRICE } from '../src/data/tune.js';
 import { EXEMPT, explain, few, itemValue, loadK, lockTake, nowK, pieces, vanK } from '../src/game/price.js';
 
 const item = (m = {}, o = {}) => ({ type: 'cash', n: 1, q: 1, k: 0, m: { ...m }, ...o }), F = (o = {}) => ({ over: null, ticker: false, quiet: 0, belled: false, ghost: false, loupe: false, cheer: false, ...o });
@@ -27,7 +27,7 @@ test('时间：钟没走完是 1，怀表要少收；走完以后一格一格涨
 });
 test('没来过：每 10 秒涨 6%，最多六成；铃一响清零；没亮招牌不算', () => { assert.deepEqual([0, 9, 10, 55, 100, 500].map((quiet) => +take({ ghost: true, quiet }).toFixed(2)), [1, 1, 1.06, 1.3, 1.6, 1.6]); assert.equal(take({ ghost: true, quiet: 100, belled: true }), 1); assert.equal(take({ quiet: 100 }), 1); });
 test('拿起那一刻锁死：再锁一次、换了时辰都不变', () => { const it = item(), k = lockTake(it, F({ over: 30 })); assert.equal(it.k, k); assert.equal(lockTake(it, F({ over: 90, ticker: true, cheer: true })), k); assert.equal(it.k, k); assert.equal(it.m.cheer, undefined); const v = itemValue(1000, it, {}, null); assert.equal(itemValue(1000, it, {}, null), v); });
-test('投篮、连中、打板：组内相加；连中要投进才算，第六次满', () => { const k = (m) => +loadK(item(), m).toFixed(2); assert.deepEqual([1, 2, 3, 6, 9].map((chain) => k({ hoop: true, chain })), [1.25, 1.31, 1.37, 1.55, 1.55]); assert.equal(k({ chain: 6 }), 1); assert.equal(k({ hoop: true, board: true }), 1.5); assert.equal(k({ hoop: true, breath: true }), 1.85); assert.equal(k({ hoop: true, breath: true, through: true, perfect: true }), 1.9); assert.equal(k(null), 1); near(KIT.score.max, .3); });
+test('投篮、连中、打板：组内相加；连中要投进才算，第六次满', () => { const k = (m) => +loadK(item(), m).toFixed(2); assert.deepEqual([1, 2, 3, 6, 9].map((chain) => k({ hoop: true, chain })), [1.25, 1.31, 1.37, 1.55, 1.55]); assert.equal(k({ chain: 6 }), 1); assert.equal(k({ hoop: true, board: true }), 1.5); assert.equal(k({ hoop: true, breath: true }), 1.85); assert.equal(k({ hoop: true, breath: true, through: true, perfect: true }), 1.9); assert.equal(k(null), 1); near(PRICE.chain.max, .3); });
 test('穷举所有开关：一件不超过 4 倍，带上小跑车和少而精不超过 4.76', () => {
   let one = 0, all = 0; const B = [false, true];
   for (const over of [null, 0, 30, 60, 999]) for (const ticker of B) for (const quiet of [0, 50, 999]) for (const ghost of B) for (const cheer of B) for (const real of B) for (const smash of B) { const base = item({ real, smash }); lockTake(base, F({ over, ticker, quiet, ghost, cheer, loupe: real }));

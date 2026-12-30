@@ -1,39 +1,33 @@
 // 老街：八家店、广场上的东西、老物件、金猫的六件。只管 id、名字、价钱、几章能买；长什么样、站在哪在 data/town.js。
 import { L } from '../i18n.js';
-import { ECO, SHOPUP } from './tune/eco.js';
+import { ECO } from './tune/eco.js';
 
-/**
- * 店。open / two 第几章能动工（0 = 开局就开着）；price [一级, 二级]；relic 三级要哪件老物件：三级 = 二级 + 它到家，不要钱、自动成立
- * 每家给什么道具、伙计在 data/kit.js 的 from 里
- */
+// open、two 是修好和升二级的章。三级按购买时所在章计价。
 export const SHOPS = {
-  garage:  { id: 'garage',  name: L('快搬公司', 'Quick Movers Garage'),       open: 0, two: 3, price: [0, 100000],      relic: 'engine' },
-  noodle:  { id: 'noodle',  name: L('深夜面馆', 'Midnight Noodles'),          open: 1, two: 2, price: [6500, 65000],    relic: 'pot' }, // 第一单回来当场开张，不走工地
+  garage:  { id: 'garage',  name: L('快搬公司', 'Quick Movers Garage'),       open: 0, two: 4, price: [0, 150000],      relic: 'engine' },
+  noodle:  { id: 'noodle',  name: L('深夜面馆', 'Midnight Noodles'),          open: 1, two: 2, price: [6500, 65000],    relic: 'pot' },
   tea:     { id: 'tea',     name: L('老街茶馆', 'Old Street Teahouse'),       open: 1, two: 2, price: [20000, 65000],   relic: 'parrot' },
-  grocer:  { id: 'grocer',  name: L('百宝杂货', 'Odds & Ends'),               open: 1, two: 3, price: [20000, 100000],  relic: 'cannon' },
+  grocer:  { id: 'grocer',  name: L('百宝杂货', 'Odds & Ends'),               open: 2, two: 3, price: [32500, 100000],  relic: 'cannon' },
   barber:  { id: 'barber',  name: L('阿强理发', "Ah Qiang's Barbershop"),     open: 2, two: 3, price: [32500, 100000],  relic: 'chair' },
-  laundry: { id: 'laundry', name: L('自助洗衣店', "Granny Sun's Laundry"),    open: 2, two: 4, price: [32500, 150000],  relic: 'fish' },
+  laundry: { id: 'laundry', name: L('自助洗衣店', "Granny Sun's Laundry"),    open: 3, two: 4, price: [55000, 150000],  relic: 'fish' },
   gallery: { id: 'gallery', name: L('地下画廊', 'The Basement Gallery'),      open: 3, two: 4, price: [55000, 150000],  relic: 'wax' },
   club:    { id: 'club',    name: L('老街夜总会', 'Old Street Club'),         open: 4, two: 5, price: [80000, 250000],  relic: 'jukebox' },
 };
 export const SHOP_IDS = Object.keys(SHOPS);
 
-/**
- * 每家店的长期好处，一直有，每升一级都涨（数在 tune/eco.js 的 SHOPUP，game/stats.js 叠到属性上）。车库二级另外多的那格口袋由 game/eco.js 接在后面说
- * tag 两三个字的名目；say(lv) 这一级是什么样；more(a, b) 从 a 级到 b 级多了什么
- */
-const at = (id, k, lv) => SHOPUP[id][k][Math.min(Math.max(lv, 0), 3)], P = (k) => `${Math.round(k * 100)}%`;
-const boon = (id, k, tag, say, more) => [id, { tag, say: (lv) => say(at(id, k, lv)), more: (a, b) => more(at(id, k, b) - at(id, k, a)) }];
-export const BOONS = Object.fromEntries([
-  boon('garage', 'vanSlots', L('装货', 'Van room'), (v) => L(`车位 +${v} 格`, `Van slots +${v}`), (n) => L(`车上多 ${n} 格`, `${n} more van slots`)),
-  boon('noodle', 'stamina', L('体力', 'Stamina'), (v) => L(`体力 +${P(v)}`, `Stamina +${P(v)}`), (n) => L(`多跑 ${P(n)} 的路`, `Run ${P(n)} longer`)),
-  boon('tea', 'timeBonus', L('安静时间', 'Quiet time'), (v) => L(`安保晚到 +${v} 秒`, `Security +${v}s later`), (n) => L(`安保再晚到 ${n} 秒`, `${n} more quiet seconds`)),
-  boon('grocer', 'sell', L('卖价', 'Prices'), (v) => L(`所有货多卖 ${P(v)}`, `All loot sells for +${P(v)}`), (n) => L(`每单多赚 ${P(n)}`, `Earn ${P(n)} more every job`)),
-  boon('barber', 'xpRate', L('经验', 'XP'), (v) => L(`经验 +${P(v)}`, `XP +${P(v)}`), (n) => L(`升级快 ${P(n)}`, `Level up ${P(n)} faster`)),
-  boon('laundry', 'keep', L('保本', 'Insurance'), (v) => L(`失手多保住 ${P(v)}`, `Keep +${P(v)} on a bust`), (n) => L(`失手多保住 ${P(n)}`, `Keep ${P(n)} more on a bust`)),
-  boon('gallery', 'art', L('珠宝名画', 'Art and jewels'), (v) => L(`珠宝名画多卖 ${P(v)}`, `Art and jewels +${P(v)}`), (n) => L(`珠宝名画再贵 ${P(n)}`, `Art and jewels ${P(n)} dearer`)),
-  boon('club', 'crewRate', L('伙计手脚', 'Crew speed'), (v) => L(`伙计手脚快 +${P(v)}`, `Crew speed +${P(v)}`), (n) => L(`伙计再快 ${P(n)}`, `Crew ${P(n)} faster`)),
-]);
+// 门口借东西时说的那句话、示意图、三个级别的动作。后五家用现有大家伙，别提前许诺还没做的功能。
+const shop = (pic, line, rule, two, three) => ({ pic, line, rule, two, three });
+export const COUNTER = {
+  noodle: shop(1,L('我这口锅不粘锅，粘车。','Nonstick. Except to vans.'),L('货自己飞回车上','Send loot flying straight into the van'),L('钞票垛和提款机也能进锅','Launch pallets and ATMs too'),L('把全屋开过的货一起打出去','Launch all exposed loot in the room')),
+  tea: shop(2,L('茶钱免了，摔盘子另算。','Tea is free. Broken china costs extra.'),L('路过的货自己跳上盘子','Loot jumps onto the tray as you pass'),L('松手能滑，过门低头','Coast and duck under doors'),L('整座塔一倒，正好进车','Tip the whole tower into the van')),
+  grocer: shop(3,L('万能钥匙，略沉。','A master key. A bit heavy.'),L('抡一锤，锁和柜子一起开','One swing opens cases and locks'),L('三处一起炸，只响一声','Set off three charges in one bang'),L('一炮打通回车的路','Blast a path straight to the van')),
+  barber: shop(4,L('剪头排队，摔跤不用。','Queue for haircuts. Trips are free.'),L('红布一抖，保安冲过来摔跤','Wave the cape to trip charging guards'),L('换上同款帽衫脱身','Escape in a matching hoodie'),L('转椅扫全场','Sweep the room with the chair')),
+  laundry: shop(5,L('洗钱不接，洗脚印行。','We wash footprints, not money.'),L('垫上猫爪，走路没声音','Padded paws silence your steps'),L('隔门听动静','Listen through closed doors'),L('让整楼打瞌睡','Put the building to sleep')),
+  gallery: shop(6,L('艺术要留白，车厢也是。','Art needs space. So does the trunk.'),L('换小跑车，只挑值钱的带','Take a roadster and cherry-pick loot'),L('用放大镜验真品','Check for originals with the loupe'),L('一张全景收走整面墙','Take a whole wall in one photo')),
+  club: shop(8,L('指挥可以，点歌加钱。','Conduct for free. Requests cost extra.'),L('一吹哨，伙计照你指的搬','Whistle to direct your crew'),L('车神接手护车','Put the ace driver on protection'),L('保安也来帮忙搬','Recruit guards to haul loot')),
+  garage: shop(7,L('发动机醒了，邻居也醒了。','Engine awake. Neighbors too.'),L('拖斗多一个装货口，还能挡撞','Load a second bay and block a crash'),L('地牛推大件，双钩一起拖','Wheel out big loot and tow two at once'),L('撞穿钢墙进金库','Ram through steel into the vault')),
+};
+const P = (k) => String(Math.round(k * 100)) + '%';
 /** 摆设：每样让全部收入多一点点。n = 现在摆着几样 */
 export const DECOR = { tag: L('收入', 'Income'), say: (n) => L(`摆设 ${n} 样，收入 +${P(n * ECO.site)}`, `${n} decoration${n === 1 ? '' : 's'}, income +${P(n * ECO.site)}`), more: () => L(`每单多赚 ${P(ECO.site)}`, `Earn ${P(ECO.site)} more every job`) };
 
@@ -42,8 +36,8 @@ export const DECOR = { tag: L('收入', 'Income'), say: (n) => L(`摆设 ${n} �
  * spots 有几个摆放位置（坐标在 data/town.js，存档只记第几个）；later = 上线以后才有，不算进 40 处
  */
 export const PLAZA = {
-  lamp:     { id: 'lamp',     name: L('路灯花坛', 'Lamps & Flowers'),               ch: 1, price: 22500,  spots: 3 },
-  chess:    { id: 'chess',    name: L('棋桌', 'Chess Table'),                       ch: 1, price: 22500,  spots: 3 },
+  lamp:     { id: 'lamp',     name: L('路灯花坛', 'Lamps & Flowers'),               ch: 2, price: 40000,  spots: 3 },
+  chess:    { id: 'chess',    name: L('棋桌', 'Chess Table'),                       ch: 2, price: 40000,  spots: 3 },
   grill:    { id: 'grill',    name: L('烤串车', 'Skewer Cart'),                     ch: 2, price: 40000,  spots: 2 },
   line:     { id: 'line',     name: L('晾衣绳和鸽子屋', 'Laundry Line & Dovecote'), ch: 2, price: 40000,  spots: 2 },
   lantern:  { id: 'lantern',  name: L('灯笼串', 'Lantern Strings'),                 ch: 3, price: 60000,  spots: 3 },

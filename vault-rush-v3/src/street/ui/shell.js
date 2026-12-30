@@ -1,3 +1,5 @@
+import { ECO } from '../../data/tune.js';
+import { tabs as pages } from '../../game/progress.js';
 // 老街的外壳：顶栏（现金、等级、全屏、设置）、左边一排页签、奶油纸面板、店门上的价牌，加上演出时要的三样（跳过、抛键、点灯）。
 // 版式和手感整套来自第二版 hub/base.js；七个页面各在 pages/*.js，返回 { title, sub, body, foot, note(), sync(), … }，由这里装进面板。
 // 开哪一页归 scene.js（S.page）说了算，这里只管画。右边露出来的那块 3D：老街看街，别的六页看车库里各自的角落。
@@ -40,17 +42,16 @@ export function mountShell(S) {
   const fold = btn('.fold', { 'data-focus': 'fold', onclick: () => (S.page ? S.close() : S.open(U.last)) }, icon('fold')), desk = h('div.desk', nav, panel, fold), pins = mountPins(S);
   // ---------- 演出时 ----------
   const skip = btn('.sh-skip', { hidden: true, onclick: () => { if (!S.runner.live) S.runner.skip(); } }, h('span.only-touch', L('跳过', 'Skip')), h('span.only-kbm', L('跳过', 'Skip')), h('span.only-pad', key('ok'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
-  const pow = h('i.sh-pow'), throwB = btn('.sh-throw', { 'data-focus': 'throw', 'data-focus-pass': '', hidden: true }, pow, h('span.sh-ti', icon('toss')), h('b')), lamp = h('div.sh-lamp', { hidden: true });
-  const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let toss = { k: 0, gold: false }, page = null, dirty = true, kept = null, guide = null, next1 = null;
+  const lamp = h('div.sh-lamp', { hidden: true });
+  const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, lamp); S.el.append(el); watchFit(body); let page = null, dirty = true, kept = null, guide = null, next1 = null;
 
-  const press = (on) => { if (throwB.hidden) return; throwB.classList.toggle('on', on); on ? S.runner.press() : S.runner.release(); };
-  throwB.addEventListener('pointerdown', (e) => { e.preventDefault(); try { throwB.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } press(true); }); for (const n of ['pointerup', 'pointercancel']) throwB.addEventListener(n, () => press(false));
 
   const U = {
-    S, el, body, foot, head, tabs, state, audio, ui, roll, press, cash, last: 'job', best: null, bestTal: null, item: null, get page() { return page; }, get night() { return start(); },
+    S, el, body, foot, head, tabs, state, audio, ui, roll, cash, last: 'job', best: null, bestTal: null, item: null, get page() { return page; }, get night() { return start(); },
     // ---------- 换页 ----------
     /** 把某一页装进面板。o.id 停在哪一行，o.flash 让它亮一下 */
     show(k, o = {}) {
+      if (!o.quiet) { state.d.seen['tab:' + k] = 1; if (page) state.d.seen['tab:' + page.tab] = 1; }
       if (page) { scrolls[page.tab] = body.scrollTop; page.dispose?.(); } const fresh = page?.tab !== k; U.last = k; U.item = o.id || null; el.classList.remove('shut'); el.dataset.tab = k; paintTabs(k); think(); page = MAKE[k](U, o); page.tab = k;
       fill(head, h('div', h('h1.mis', page.title), h('p', page.sub), note), stripes()); fill(body, page.body); fill(foot, page.foot || []); foot.hidden = !page.foot; body.className = ('p-body' + (page.cls || '')).replaceAll('.', ' '); body.scrollTop = o.id ? 0 : scrolls[k] || 0; if (fresh) kick(body, 'enter'); U.sync(); if (o.id && !page.keep) U.reveal(o.id, o.flash !== false); fold.setAttribute('aria-label', L('收起面板，看整条街', 'Fold the panel, see the street')); lay(); return page;
     },
@@ -73,8 +74,11 @@ export function mountShell(S) {
     // ---------- 刷新 ----------
     get fx() { return fx; }, get goal() { return next1; }, get guide() { return guide; }, refresh() { dirty = true; }, /** 小票上的经验条还没涨完：顶栏先停在旧的等级上。q = { lv, have, need, k, points }，null 放开 */
     holdLevel(q) { kept = q && { ...q, xp: q.have }; U.top(); },
-    top() { const { d } = state, q = kept || level(d); lvN.textContent = q.lv; badge.style.setProperty('--p', q.k.toFixed(3)); xpT.textContent = `${fmt(Math.floor(q.xp))} / ${fmt(q.need)}`; ptsN.textContent = q.points; pts.setAttribute('aria-label', L(`${q.points} 点技能`, `${q.points} skill points`)); pts.classList.toggle('hot', q.points > 0); pts.hidden = !q.points; },
-    sync() { dirty = false; const { d } = state; U.top(); if (S.mode === 'free') roll.set(d.cash); const n = dots(d); for (const k in tabs) { const i = tabs[k].lastChild, v = n[k] || 0; i.hidden = !v; i.textContent = v > 9 ? '9+' : v || ''; tabs[k].setAttribute('aria-label', TABS.find((t) => t[0] === k)[1] + (v ? L(`，${v} 样能买`, `, ${v} to buy`) : '')); } rate.textContent = L('手头现金', 'Cash on hand'); if (page) { page.sync?.(); const t = page.note?.() || ''; note.textContent = t; note.hidden = !t; } pins.sync(); guide.sync(); next1.sync(); },
+    top() { const { d } = state, q = kept || level(d); lvN.textContent = q.lv; badge.style.setProperty('--p', q.k.toFixed(3)); xpT.textContent = `${fmt(Math.floor(q.xp))} / ${fmt(q.need)}`; ptsN.textContent = q.points; pts.setAttribute('aria-label', L(`${q.points} 点技能`, `${q.points} skill points`)); pts.classList.toggle('hot', q.points > 0); pts.hidden = !q.points || !pages(d).includes('skill'); },
+    sync() { dirty = false; const { d } = state; U.top(); if (S.mode === 'free') roll.set(d.cash); const n = dots(d), open = pages(d), unlock = { van:ECO.vanAt, skill:ECO.skillAt, street:d.relics.home.pot, kit:d.story.seen['new.wok'], trophy:d.seen.finds || d.story.got.coin }; for (const k in tabs) {
+      const b = tabs[k]; b.hidden = !open.includes(k);
+      if (!b.hidden && unlock[k] === d.stat.runs && !d.seen['tab:' + k]) { if (!b.dataset.new) kick(b,'pop'); b.dataset.new = L('新','New'); } else delete b.dataset.new;
+       const i = tabs[k].lastChild, v = n[k] || 0; i.hidden = !v; i.textContent = v > 9 ? '9+' : v || ''; tabs[k].setAttribute('aria-label', TABS.find((t) => t[0] === k)[1] + (v ? L(`，${v} 样能买`, `, ${v} to buy`) : '')); } rate.textContent = L('手头现金', 'Cash on hand'); if (page) { page.sync?.(); const t = page.note?.() || ''; note.textContent = t; note.hidden = !t; } pins.sync(); guide.sync(); next1.sync(); },
     update(dt) { const show = !!S.runner.id && !S.runner.live; if (skip.hidden === show) skip.hidden = !show; roll.update(dt); fx.update(dt, S.okDown()); if (dirty && S.mode === 'free') { think(); U.sync(); } pins.update(dt); page?.update?.(dt); next1.update(dt); guide.update(dt); },
     /** 开始逛了：第一次回来的挂上手把手的记号；出发了：收手 */
     begin() { begin(state.d); lay(); U.refresh(); }, leave() { guide.gone(); next1.el.hidden = true; },
@@ -87,8 +91,6 @@ export function mountShell(S) {
     ready() {}, showKit() { dirty = true; kick(tabs.kit, 'pop'); }, kick(n) { if (tabs[n]) kick(tabs[n], 'pop'); },
     /** 抛键露出来：字写在按钮底下 */
     /* 第一次扔钱袋：按钮摆在人的左手边，不挡着给手套的王婶；掉在地上就说是按久了还是按短了 */
-    throwKey(on) { throwB.hidden = !on; toss = { k: 0, gold: false }; throwB.lastChild.textContent = L('圈变金色就松手', 'Let go when the ring turns gold'); const p = on && S.spot('player'); if (p) { const w = innerWidth < 600 || innerHeight < 480 ? 104 : 128; Object.assign(throwB.style, { right: 'auto', bottom: 'auto', left: clamp(p.x - w * 1.9, 14, innerWidth - w - 14) + 'px', top: clamp(p.y - w * .5, 70, innerHeight - w - 18) + 'px' }); } throwB.classList.remove('on', 'lock'); pow.style.setProperty('--p', 0); el.classList.toggle('throwing', on); if (on) S.focusTo(throwB); },
-    power(k, lock) { if (k > 0) toss = { k, gold: toss.gold || lock, lock }; else if (toss.k) { if (!toss.lock) throwB.lastChild.textContent = toss.gold ? L('按太久了，变金就松手', 'Held too long. Let go on gold') : L('按太短了，等它变金', 'Too short. Wait for gold'); toss = { k: 0, gold: false }; } pow.style.setProperty('--p', clamp(k, 0, 1).toFixed(3)); throwB.classList.toggle('lock', !!lock); },
     /** 第一晚：把灯点上。点了才兑现 */
     lamp(owe, cost) { return new Promise((ok) => { const b = btn('.btn.gold', { 'data-focus': 'lamp', 'data-focus-pass': '', 'data-lamp': '', onclick: () => { lamp.hidden = true; lamp.replaceChildren(); audio.play('buy'); ok(true); } }, owe > 0 ? L('先点上，算我的', "Light it up. It's on me") : h('span', L('把灯点上', 'Light it up'), ' · ', h('span.num', money(cost)))), boon = next({ ...state.d, street: { ...state.d.street, shops: { ...state.d.street.shops, noodle: 0 } } }, 'shop:noodle').say[1]; b.append(h('small.lamp-b', L(`以后${boon}`, `From now on: ${boon}`))); fill(lamp, owe > 0 ? h('p', L('王婶：钱不够？下一单再说。', 'Auntie Wang: Short on cash? Pay me after the next job.')) : null, b); lamp.hidden = false; S.focusTo(b); }); },
     lampOff() { lamp.hidden = true; lamp.replaceChildren(); },

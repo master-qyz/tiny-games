@@ -128,7 +128,7 @@ export function openSettings(ctx) {
 // ---------- 暂停 ----------
 /** 操作表：[按键名, 说明]。触屏没有的（推镜头）、路上没有哪件道具用得上时的道具键，整行不出 */
 const KEYS = {
-  heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('扔钱袋，按住更猛；抱着别的点一下放下', 'Toss a sack, hold for power. Drops anything else')], ['tool', L('用道具', 'Use your gadget')], ['look', L('看远处', 'Look ahead')]],
+  heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('扔钱袋，按住更猛；抱着别的点一下放下', 'Toss a sack, hold for power. Drops anything else')], ['tool', L('第一件道具', 'First gadget')], ['tool2', L('第二件道具','Second gadget')], ['look', L('看远处', 'Look ahead')]],
   escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('用道具', 'Use your gadget')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
 };
 const table = (ctx, scene) => {

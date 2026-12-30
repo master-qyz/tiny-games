@@ -5,9 +5,9 @@ import { ITEMS } from '../data/kit.js';
 import { BIGJOBS } from '../data/bigjobs.js';
 import { banks } from '../data/places.js';
 import { ready } from '../data/ready.js';
-import { CHAIN, KIT } from '../data/tune.js';
+import { CHAIN } from '../data/tune.js';
 import { makeRng } from './deal.js';
-import { colors, fix, owned } from './kit.js';
+import { fix, owned } from './kit.js';
 import { blank, fillCard, seedOf, variety } from './night.js';
 import { planNight } from './story.js';
 
@@ -28,16 +28,16 @@ export const start = (save) => (save.chain ||= { n: 2, temp: [], used: [last(sav
 /** 三选一抽到的，不占格 */
 export const tempKit = (save) => save.chain?.temp.slice() || [];
 /** 现在身上的一整包：自己的口袋 + 这一串抽到的 */
-const bagOf = (save) => { const k = fix(save, save.kit.sets[save.kit.cur]); return { ...k, items: [...k.items, ...tempKit(save).filter((id) => !k.items.includes(id))] }; };
+const bagOf = (save) => { const k = fix(save, save.kit.sets[save.kit.cur]); return { ...k, items:[...tempKit(save),...k.items] }; };
 const three = (a) => { const out = []; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) for (let k = j + 1; k < a.length; k++) out.push([a[i], a[j], a[k]]); return out; };
 /**
  * 三选一 → [id, id, id]。已经带着的、这一串抽过的、和身上互斥的不出。
- * 三张颜色各不相同；至少一张还没拥有过（有的话）；至少一张放进去就能亮招牌，没有这样的就给一张同色的（有的话）
+ * 三张玩法各不相同，有没拥有过的就给一张。临时换下的东西也别发第二遍。
  */
 export function offers(save, rng = makeRng(seedOf(save, PICK + (save.chain?.n || 0)))) {
-  const bag = bagOf(save), c = colors(bag), own = owned(save).items, pool = Object.keys(ITEMS).filter((id) => ready('kit', id) && !bag.items.includes(id) && !bag.items.some((x) => ITEMS[x].ban?.includes(id) || ITEMS[id].ban?.includes(x)));
-  const near = (id) => c[ITEMS[id].col] || 0, lights = (id) => near(id) < KIT.signAt && near(id) > 0 && near(id) + ITEMS[id].size >= KIT.signAt, fits = pool.some(lights) ? lights : near;
-  const score = (t) => (t.some((id) => !own.includes(id)) ? 2 : 0) + (t.some(fits) ? 1 : 0); let best = -1, list = [];
+  const bag = bagOf(save), own = owned(save).items, pool = Object.keys(ITEMS).filter((id) => ready('kit', id) && !bag.items.includes(id) && !bag.items.some((x) => ITEMS[x].ban?.includes(id) || ITEMS[id].ban?.includes(x)));
+
+  const score = (t) => (t.some((id) => !own.includes(id)) ? 2 : 0); let best = -1, list = [];
   for (const t of three(pool)) if (new Set(t.map((id) => ITEMS[id].col || id)).size === 3) { const s = score(t); if (s > best) { best = s; list = []; } if (s === best) list.push(t); }
   return rng.shuffle(list.length ? rng.pick(list) : pool).slice(0, CHAIN.cards); // 凑不出三种颜色（道具还没做齐）就有几张给几张
 }

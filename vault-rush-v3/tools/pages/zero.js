@@ -10,7 +10,7 @@ export default [
 /** 刚进第七章的样子：六件金猫到手，几家店两级，面馆三级（王婶会来） */
 export function late(d) {
   d.stat.runs = 58; d.stat.wins = 50; d.seed = 9; d.cash = 260000; d.story.ch = 7; for (const b of ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw']) d.story.got[b] = 9; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve']) d.places[p] = { runs: 6, wins: 5, best: 90000, jack: 1 };
-  for (const k in d.street.shops) d.street.shops[k] = 2; d.street.shops.laundry = 3; d.special.done = { casino: 2, mansion: 1 }; d.street.tier = 4; Object.assign(d.kit.sets[0], { name: '', items: ['strap', 'jack'], crew: [], seat: 'rabbit' }); return d;
+  for (const k in d.street.shops) d.street.shops[k] = 2; d.street.shops.laundry = 3; d.special.done = { casino: 2, mansion: 1 }; d.street.tier = 4; Object.assign(d.kit.sets[0], { name: '', items: ['tray', 'jack'], crew: [], seat: 'rabbit' }); return d;
 }
 /** first 第一次来 | fail 第一幕没成，陈伯下回来 | two 第一幕过了 | road 前两幕都过了，第三幕失手过一次 */
 export async function show(step = 'first', edit = null) {

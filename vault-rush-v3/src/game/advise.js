@@ -1,10 +1,10 @@
 // 买什么最值：看上一单真的卡在哪（street.snap），再看价钱。纯函数，不改存档。页面上的“推荐”角标和那句大白话都从这里来。
 // 每样东西先有一个底分（谁都用得上的高一点），上一单撞上了哪条规矩就按那条的分和说法来；再除以价钱的影响，买得起的排前面。
 import { L } from '../i18n.js';
-import { GEAR_IDS } from '../data/gear.js';
+import { GEAR_IDS, ON_VAN } from '../data/gear.js';
 import { TALENT_IDS } from '../data/talents.js';
 import { PLAZA_BUY, SHOP_IDS } from '../data/street.js';
-import { ADVISE as A } from '../data/tune.js';
+import { ECO, ADVISE as A } from '../data/tune.js';
 import { canBuy, next } from './eco.js';
 
 /** 没有特别的理由时说什么 */
@@ -34,9 +34,9 @@ function facts(s, bought = {}) {
  */
 export function advise(d, kind = null) {
   const F = facts(d.street.snap, d.street.bought), out = [], add = (key, w, why) => { const r = canBuy(d, key); if (!r.ok && r.why !== 'cash') return; const n = next(d, key), cost = n.unit === 'pt' ? 0 : r.cost, cheap = cost ? (A.ref[Math.min(d.story.ch, 6) - 1] / cost) ** A.price : A.point; out.push({ key, why, gain: n.gain, ok: r.ok, score: +(w * cheap).toFixed(3) }); };
-  if (!kind || kind === 'gear') for (const id of GEAR_IDS) add('gear:' + id, F[id]?.[0] ?? A.base[id], F[id]?.[1] ?? PLAIN[id]);
-  if (!kind || kind === 'tal') for (const id of TALENT_IDS) add('tal:' + id, F[id]?.[0] ?? A.base[id], F[id]?.[1] ?? PLAIN[id]);
-  if (!kind || kind === 'shop') for (const id of SHOP_IDS) { const n = next(d, 'shop:' + id), g = n.gives?.[0]; add('shop:' + id, A.shop + (g ? A.gives : 0), n.lv ? L('翻新以后好处更大', 'Fix it up for a bigger bonus') : g ? L(`开张以后${g.crew ? '来个伙计' : '能拿到'}：${g.name}`, `Opens up: ${g.name}`) : L('开张以后一直有好处', 'A permanent bonus once it opens')); }
+  if (!kind || kind === 'gear') for (const id of GEAR_IDS) if (d.stat.runs >= ECO.vanAt || !ON_VAN.includes(id)) add('gear:' + id, F[id]?.[0] ?? A.base[id], F[id]?.[1] ?? PLAIN[id]);
+  if (d.stat.runs >= ECO.skillAt && (!kind || kind === 'tal')) for (const id of TALENT_IDS) add('tal:' + id, F[id]?.[0] ?? A.base[id], F[id]?.[1] ?? PLAIN[id]);
+  if (!kind || kind === 'shop') for (const id of SHOP_IDS) { const n = next(d,'shop:' + id); add(n.key,A.shop + (n.gives?.length ? A.gives : 0),n.gain); }
   if (!kind || kind === 'plaza') for (const id of PLAZA_BUY) add('plaza:' + id, A.plaza, L('老街热闹一点，每单多赚一点', 'A livelier street pays a little more'));
   return out.sort((a, b) => b.ok - a.ok || b.score - a.score);
 }

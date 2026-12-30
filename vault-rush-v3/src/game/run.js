@@ -2,13 +2,12 @@
 // 次序写死：地点 → 第几章 → planNight → 底子 → 口袋 → 倍率 → 特殊地点今晚什么样 → 老物件 → 发牌 → 插件名单 → 时间 → 起始星。
 // 场景和插件只许往标着“记”的字段里写，或者写自己申请的字段。
 import { placeOf, banks, BORROW } from '../data/places.js';
-import { shopLv } from './progress.js';
 import { ITEMS, SCHOOLS } from '../data/kit.js';
 import { EVENTS } from '../data/deals.js';
 import { TIER_RULES } from '../data/chapters.js';
-import { KIT, STORY } from '../data/tune.js';
+import { STORY } from '../data/tune.js';
 import { fair, fairGear, mult, par } from './eco.js';
-import { fix, crewList, signs, toolOf, kitName, shellOf, modList } from './kit.js';
+import { fix, crewList, signs, schools, toolOf, kitName, shellOf, modList } from './kit.js';
 import { canOver } from './slots.js';
 import { stats } from './stats.js';
 import { build } from './deal.js';
@@ -29,12 +28,12 @@ const shadow = (d, f, p) => { if (f.war?.place) return warBase(f.war); const ch 
 function front(save, card0, { kit = null, chain = false, force = null } = {}) {
   const f = force || {}, card = { ...CARD, ...(card0 || firstCard(save)) }, place = placeOf(card.place), d = force ? shadow(save, f, place) : save, sc = card.script || {};
   const ch = d.story.ch, plan = { ...planNight(d, place.id, card.seed, { card, tier: f.tier }), ...sc.plan, ...f.plan }, tier = plan.tier;
-  const base = fix(d, kit || d.kit.sets[d.kit.cur], { forbid: plan.forbid || [], force: !!f.kit, ...(f.war && { cells: KIT.max }) /* 他带六格就给六格 */ }), temp = chain ? tempKit(d).filter((id) => !base.items.includes(id)) : [], bag = { ...base, items: [...base.items, ...temp] }, learn = lesson(d, plan); if (learn) bag.skills = [...bag.skills, learn]; // 三选一抽到的不占格，排在后面；今晚开场说“学会了”的那招，当晚就能用，存档等结算时写
+  const base = fix(d, kit || d.kit.sets[d.kit.cur], { forbid: plan.forbid || [], force: !!f.kit }), temp = chain ? tempKit(d).filter((id) => !base.items.includes(id)) : [], bag = temp.length ? fix(d, { ...base, items: [...temp.slice().reverse(), ...base.items] }, { force:true, forbid:plan.forbid }) : base, learn = lesson(d, plan); if (learn) bag.skills = [...bag.skills, learn]; // 三选一新抽到的优先带上，原来的三套不动；今晚开场说“学会了”的那招，当晚就能用，存档等结算时写
   const st = stats(d, bag);
   const sp = place.kind === 'special' ? nightOf(place.id, d, card.seed, f.night || f.butler || f.first !== undefined ? { ...(f.night && { night: f.night }), ...(f.butler && { butler: true }), ...(f.first !== undefined && { first: f.first }) } : null) : null;
   if (sp) { plan.fat = sp.fat || []; plan.thin = sp.thin || []; plan.spot = sp.spot; } // spot：今晚镇店货摆哪
   const r = f.relic ? { night: 1, ...(typeof f.relic === 'string' ? { id: f.relic } : f.relic) } : f.relic === null ? null : tonight(d, place, plan, { chain }), map = mapOf(place, plan);
-  const hand = build(map, { plan, seed: card.seed, night: card.manifest || 'plain', last: d.hand.last[place.id] ?? null, lastCut: d.hand.cut[place.id] ?? null, relic: r?.id ?? null, tier, slots: st.vanSlots });
+  const hand = build(map, { plan, seed: card.seed, night: card.manifest || 'plain', last: d.hand.last[place.id] ?? null, lastCut: d.hand.cut[place.id] ?? null, relic: r?.hint ? null : r?.id ?? null, tier, slots: st.vanSlots });
   return { d, card, place, ch, tier, plan, bag, temp, st, sp, relic: r && { ...r, state: 'hint' }, map, hand };
 }
 /** 今晚这张卡发出来是什么牌：黑客翻牌、看委托做不做得到、战书用。opt 和 createRun 的一样 */
@@ -47,13 +46,14 @@ export const previewHand = (save, card, opt) => front(save, card, opt).hand;
  */
 export function createRun(save, card0, opt = {}) {
   const { d, card, place, ch, tier, plan, bag, temp, st, sp, relic, map, hand } = front(save, card0, opt), last = banks()[Math.min(ch, 6) - 1], chainN = opt.chain ? d.chain?.n || 2 : 0, dent = d.street.snap?.dent ?? 1;
-  const kit = { items: bag.items, lv: Object.fromEntries(bag.items.map((id) => [id, (opt.force?.kit && (opt.kit?.lv?.[id] ?? opt.force?.lv?.[id])) || shopLv(d, ITEMS[id].from[0]) || 1])), crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
+  const kit = { items: bag.items, crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), tool2: toolOf(bag,1), road: schools(bag), loan: bag.items.includes(d.street.loan) ? d.street.loan : null,
+    lv: Object.fromEntries(bag.items.map((id) => [id,opt.force?.lv?.[id] ?? (opt.force?.kit ? opt.kit?.lv?.[id] : null) ?? (d.street.shops[ITEMS[id].from[0]] || 1)])), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
   const time = plan.time ?? place.time + st.timeBonus + (plan.ease || 0) * STORY.easeQuiet;
   const run = {
     no: save.stat.runs + 1, seed: card.seed, place, map, rank: place.kind === 'special' ? Math.min(Math.max(ch - 1, place.rank), 5) : place.rank, skin: place.skin, route: plan.mini === 'mini1' ? BORROW : place.route,
     ch, tier, plan, mult: plan.mult ?? mult(place, tier, ch), par: plan.mini ? par(last, 1, ch) : par(place, tier, ch), night: { ...card, take: !!card.bounty && (!!opt.take || card.kind === 'lamp') }, sp, hand, kit, relic, mods: null, stats: st, time, quiet0: time, stars0: Math.min(5, place.stars),
     // —— 银行里记
-    over: !opt.force?.war && canOver(ch, place, kit.items, card, plan, opt.force?.over), cargo: [], spilled: [], count: {}, seized: 0, overT: 0, alarmAt: null, alarmBy: null, stars: 0,
+    over: !opt.force?.war && canOver(ch, place, kit.items, card, plan, opt.force?.over), kitUse: {}, cargo: [], spilled: [], count: {}, seized: 0, overT: 0, alarmAt: null, alarmBy: null, stars: 0,
     grabs: 0, hearts: 0, boxes: 0, smashed: 0, hoops: 0, bestStack: 0, perfectArt: 0, trips: 0, loud: 0, afterBell: 0,
     moves: { scoop: 0, stack: 0, hoop: 0, box: 0, push: 0 },
     rooms: { opened: 0, by: {}, locks: 0, drilled: 0, keyUsed: 0, kicked: 0 }, drills: 1, clear: 0, left: 0, used: 0, tally: null, jobOk: null, miniOk: null,
@@ -69,7 +69,7 @@ export function createRun(save, card0, opt = {}) {
 
 /** 这一单要装哪些插件。list = 口袋给的 { heist, escape }。没写文件的由 modlist.js 处理：老物件退到 relic/any，别的跳过（调试时控制台提一句） */
 export function modIds(run, list = { heist: [], escape: [] }) {
-  const { plan, place, night, relic } = run, ev = night.hint && night.hits ? night.hint : null, road = [...new Set(run.kit.signs.map((c) => 'road/' + SCHOOLS[c].sign))], h = ['skill/count', 'kit/flash', ...list.heist], e = [];
+  const { plan, place, night, relic } = run, ev = night.hint && night.hits ? night.hint : null, road = [...new Set((run.kit.road || []).map((c) => 'road/' + SCHOOLS[c].sign))], h = ['skill/count', 'kit/flash', ...list.heist], e = [];
   if (plan.act || plan.mini) { // 零号金库、小活：不装探图、追逐、突发、委托
     if (plan.act === 3) e.push(...road, 'big/catpaw'); else if (plan.mini === 'mini1') e.push(...road, 'big/borrow');
     const own = plan.act === 1 || plan.act === 2 ? 'finale/base' : { mini2: 'finale/scout', mini3: 'finale/drill' }[plan.mini]; return { heist: own ? [...new Set([own, ...h])] : [], escape: e };
@@ -78,7 +78,7 @@ export function modIds(run, list = { heist: [], escape: [] }) {
   if (place.kind === 'special') h.push('place/' + place.id);
   else h.push(...plan.on.filter((id) => (TIER_RULES[place.id] || []).includes(id)).map((id) => 'tier/' + id));
   if (ev && EVENTS[ev]?.at === 'heist') h.push('night/' + ev); if (night.take) h.push('night/bounty');
-  if (relic) { h.push('relic/' + relic.id); e.push('road/relic'); } if (plan.big) h.push('big/' + plan.big); if (plan.fixed === 'first') h.push('coach/first'); if (plan.lamp) h.push('finale/tally');
+  if (relic && !relic.hint) { h.push('relic/' + relic.id); e.push('road/relic'); } if (plan.big) h.push('big/' + plan.big); if (plan.fixed === 'first') h.push('coach/first'); if (plan.lamp) h.push('finale/tally');
   e.push(...list.escape); if (ev && EVENTS[ev]?.at === 'escape') e.push('night/' + ev); if (plan.big) e.push('big/onroof'); // 车顶一次只绑一件：老物件和大活不同晚
   return { heist: [...new Set(h)], escape: [...new Set(e)] };
 }

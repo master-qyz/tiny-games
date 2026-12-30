@@ -36,8 +36,8 @@ t('撤离钩子表：和施工总图 1.12 一致', () => {
 });
 t('事件、倍率、接口、目标种类的名字不重', () => { for (const L of [EVENTS, MULTS, APIS, KINDS, ROADMULTS]) a.equal(new Set(L).size, L.length); });
 t('自动登记：路径换成 id，没有默认导出的跳过', () => {
-  class A {} const T = table({ './mods/kit/mitts.js': { default: A }, './mods/relic/base.js': { tow() {} }, './rooms/index.js': { default: A }, './big/coin.js': { default: A }, './finale/base.js': { default: A } });
-  a.deepEqual(Object.keys(T), ['kit/mitts', 'rooms', 'big/coin', 'finale/base']);
+  class A {} const T = table({ './mods/kit/wok.js': { default: A }, './mods/relic/base.js': { tow() {} }, './rooms/index.js': { default: A }, './big/coin.js': { default: A }, './finale/base.js': { default: A } });
+  a.deepEqual(Object.keys(T), ['kit/wok', 'rooms', 'big/coin', 'finale/base']);
 });
 t('缺文件：老物件退到通用的，别的跳过，调试时一个 id 只说一次', () => {
   class Any {} class A {} const T = { 'relic/any': Any, a: A }, w = console.warn; let n = 0; console.warn = () => n++;
@@ -90,7 +90,7 @@ async function scene() {
 
   // 机器人不一定碰得到的几件事：砸箱、砸柜、换货、塔塌、没投中
   S = await start({ place: 'jewel', ch: 3 }); { const P = S.player, x = S.grid.van.x, z = S.grid.van.rear + 5.5, stay = () => { P.pos.x = x; P.pos.z = z; P.yaw = 0; }, src = { kind: 'rack', how: 'hand', x, z }; for (const e of ['box', 'smash', 'evicted', 'tower:drop', 'miss']) ev[e] = 0;
-    const b = S.level.boxes.find((q) => !q.done), c = S.level.cases.find((q) => !q.done); if (b) S.crack.force(b, { how: 'hammer' }); S.crack.smashNear(c.x, c.z, 1.5, { how: 'hammer' }); while (S.van.used < S.van.cap - .01) S.van.load(S.take.make('cash', src)); const r = S.van.load(S.take.make('jewel', src)); out.swap = [r.evicted.length, r.net === r.value - r.evicted.reduce((a, q) => a + q.value, 0), S.van.used <= S.van.cap, S.run.cargo.length === S.van.cap * 8 - 7];
+    const b = S.level.boxes.find((q) => !q.done), c = S.level.cases.find((q) => !q.done); if (b) S.crack.force(b, { how: 'hammer' }); S.crack.smashNear(c.x, c.z, 1.5, { how: 'hammer' }); while (S.van.full < S.van.total - .01) S.van.load(S.take.make('cash', src)); const r = S.van.load(S.take.make('jewel', src)); out.swap = [r.evicted.length, r.net === r.value - r.evicted.reduce((a, q) => a + q.value, 0), S.van.used <= S.van.cap, S.run.cargo.length === S.van.total * 8 - 7];
     P.held = { kind: 'stack', bars: Array.from({ length: 6 }, () => ({ h: S.items.make('gold'), it: S.take.make('gold', src), j: 0, pop: 0 })), pend: 0, top: null, tx: 3, tz: 0, vx: 0, vz: 0, creak: 0, danger: 0, live: true }; run(.5, {}, stay); P.held = null;
     S.items.drop(S.take.make('coin', src), x, .6, z + .4, 0, 0, 0); run(1.2, {}, stay); run(.4, (i) => ({ action: i < 3 }), stay); out.sack = P.held?.kind; run(.9, {}, stay); run(.7, { throw: true }, stay); S.items.drop(S.take.make('coin', src), x, 2, z + 1, 0, 0, 0).aimed = true; run(2.5, {}, stay);
     // 被扑住、连按挣脱：专门摆一个保安来抓。机器人那两单会不会失手看当天的数，别人一调保安的快慢就变，不能指望它

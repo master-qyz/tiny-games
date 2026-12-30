@@ -25,8 +25,8 @@ test('页面里写死的图标名都画过，没有一个空白格子', async ()
 test('小票：每一行加起来就是到手的数，得手、失手、没逃掉、提前收工、掉了货、擦车、开了店都一样', () => {
   near(bill()); near(bill({ end: 'bust' })); near(bill({ end: 'road', lost: 3000 })); near(bill({ end: 'quit' })); near(bill({ lost: 4200, nearMiss: 5, nearCash: 900 })); near(bill({ stars: 4, shops: { grocer: 3, gallery: 2, apprais: 2, laundry: 2 } })); near(bill({ stars: 4, end: 'road', lost: 2000, nearMiss: 3, nearCash: 500, shops: { grocer: 3, laundry: 3 } }));
 });
-test('第一单：到手不是 0，点亮面馆的钱另算一行，不混在到手里', () => {
-  const s = bill({ runs: 0, noodle: 0, value: 7400, ch: 1, place: 'corner' }); near(s); assert.ok(s.total > 0, `到手 ${s.total}`); assert.ok(s.bill?.length === 1 && s.bill[0].v < 0, JSON.stringify(s.bill)); assert.ok(!lines(s).some((x) => x.v === s.bill[0].v)); assert.ok(s.cash.after >= 0);
+test('第一单：到手不是 0，面馆还未开门，不预扣修店钱', () => {
+  const s = bill({ runs: 0, noodle: 0, value: 7400, ch: 1, place: 'corner' }); near(s); assert.ok(s.total > 0, `到手 ${s.total}`); assert.deepEqual(s.bill,[]); assert.equal(s.cash.after, s.cash.before + s.total);
 });
 test('每样买得到的东西都落在七页里的一页，目标点了也到得了', () => {
   for (const k of [...GEAR_IDS.map((x) => 'gear:' + x), ...TALENT_IDS.map((x) => 'tal:' + x), ...SHOP_IDS.map((x) => 'shop:' + x), ...PLAZA_BUY.map((x) => 'plaza:' + x)]) { const w = M.pageOf(k); assert.ok(PAGES.includes(w.page), `${k} → ${w.page}`); assert.ok(w.item, k); const d = fresh(0), n = M.next(d, k); assert.ok(n.say.length === 2 && n.say.every((x) => typeof x === 'string'), `${k} 没写现在、以后`); assert.ok(n.max > 0 && n.name, k); }

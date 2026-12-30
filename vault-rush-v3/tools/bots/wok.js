@@ -21,7 +21,7 @@ export const wokScripts = {
   } },
   'wok-shot': { opt:{ place:'savings',kit:kit(1) },go(T,S) {
     T.begin(); const W = T.plug('kit/wok'), p = spot(S,7); T.at(p.x+p.dx*6,p.z+p.dz*6,p.a); T.tap('tool'); T.sec(.4); T.at(p.x,p.z,p.a); T.sack(); T.sec(.5); T.tap('throw'); T.sec(2.6);
-    return { d:Math.hypot(W.x-p.x,W.z-p.z),st:W.st,n:W.n,ok:[['七米抛袋',W.n.tossed===1 && T.mine().length===1],['没记投篮',!S.run.hoops]] };
+    return { d:Math.hypot(W.x-p.x,W.z-p.z),st:W.st,n:W.n,ok:[['七米抛袋',W.n.tossed===1 && T.mine().length===1],['没记投篮',!S.run.hoops],['整锅只报一次',S.run.kitUse.wok?.n===1 && S.run.kitUse.wok.value===T.mine()[0].value]] };
   } },
   'wok-kick': { opt:{ place:'central',kit:kit(1) },go(T,S) {
     T.begin(); const W = T.plug('kit/wok'), p = spot(S); T.at(p.x,p.z); T.tap('tool'); T.sec(.45); T.sack(); const sack = S.player.held.h[0].it; T.guard(W.x,W.z+.5); T.tap('action'); T.sec(1.5);

@@ -3,7 +3,7 @@
 //   拿起倍率 = min(3.2, 时间 × 没来过 × 真品 × 砸 × 喝彩)，货第一次离开原位时锁进 item.k，之后掉地上、换手、扔出去都不变
 //   装车倍率 = 1 + min(0.90, 投篮 + 连中 + 一口气 + 让一让 + 完好)，组内相加不相乘
 import { L } from '../i18n.js';
-import { KIT, PRICE } from '../data/tune.js';
+import { PRICE } from '../data/tune.js';
 
 /** 不吃加价的：镇店货、金虎币、老物件、小活带回的零件、金猫的东西 */
 export const EXEMPT = new Set(['trophy', 'token', 'relic', 'part', 'cat']);
@@ -26,7 +26,7 @@ export function lockTake(item, f) {
   return (item.k = top(m.time * m.quiet * (m.real ? PRICE.real : m.rest ? PRICE.rest : 1) * (m.smash ? PRICE.smash : 1) * (m.cheer ? PRICE.cheer : 1), PRICE.takeCap));
 }
 /** 装车时加的几份，没有的是 0。m.chain = 连着投进的第几次（含这一次） */
-const adds = (m) => ({ hoop: m.hoop ? PRICE.hoop * (m.board ? PRICE.bankShot : 1) : 0, chain: m.hoop && m.chain > 1 ? top(KIT.score.step * (m.chain - 1), KIT.score.max) : 0, breath: m.breath ? PRICE.breath : 0, through: m.through ? PRICE.through : 0, perfect: m.perfect ? PRICE.perfect : 0 });
+const adds = (m) => ({ hoop: m.hoop ? PRICE.hoop * (m.board ? PRICE.bankShot : 1) : 0, chain: m.hoop && m.chain > 1 ? top(PRICE.chain.step * (m.chain - 1), PRICE.chain.max) : 0, breath: m.breath ? PRICE.breath : 0, through: m.through ? PRICE.through : 0, perfect: m.perfect ? PRICE.perfect : 0 });
 /** 装车倍率。m = { hoop 投进的, board 打板, chain, breath 一口气, through 让一让, perfect 完好 } */
 export function loadK(item, m) { if (EXEMPT.has(item.type) || item.m?.fake) return 1; let s = 0; const a = adds(m || {}); for (const k in a) s += a[k]; return 1 + top(s, PRICE.loadCap); }
 /** 装上车的价钱（整数）。base 已含地点倍率和件数；van 只问是不是小跑车；镇店货“差一点”才上车的 m.close 多半成 */

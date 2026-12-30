@@ -2,7 +2,7 @@
 //   node tools/bot-escape.mjs                          验收：六条路的时长和逃脱率、十二条路线、插件钩子、同种子重现、警察早晚到、连环劫。有一条没过退出码就是 1
 //   node tools/bot-escape.mjs --only=hooks,seed        只验这几样：roads routes hooks seed lead chain bare
 //   node tools/bot-escape.mjs --only=roads --banks=corner,savings  六条路太久，分几次验
-//   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=mitts,bear] [--ch=7] [--first] [--roof=1 --load=1.5]     只打表，不验收
+//   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=wok,bear] [--ch=7] [--first] [--roof=1 --load=1.5]     只打表，不验收
 //     stars 0 = 这家原来几颗；skill 见 bots/road.js（good normal casual lazy slow newbie none）；first 从没成功撤离过的新存档（第 1 家有新手保护）
 import { cli, isMain, launch, loadBots } from './drive.mjs';
 

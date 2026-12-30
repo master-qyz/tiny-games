@@ -16,9 +16,9 @@ export { KEYCAP, MOUSECAP } from './keys.js';
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'run', ShiftRight: 'run',
-  KeyE: 'action', KeyJ: 'action', Enter: 'action', Space: 'throw', KeyK: 'throw', KeyQ: 'tool', KeyL: 'tool', Escape: 'pause', KeyP: 'pause',
+  KeyE: 'action', KeyJ: 'action', Enter: 'action', Space: 'throw', KeyK: 'throw', KeyQ: 'tool', KeyR: 'tool2', KeyL: 'tool', Escape: 'pause', KeyP: 'pause',
 };
-const NAMES = ['up', 'down', 'left', 'right', 'run', 'action', 'throw', 'tool', 'pause'];
+const NAMES = ['up', 'down', 'left', 'right', 'run', 'action', 'throw', 'tool', 'tool2', 'pause'];
 const HOLD = new Set(['up', 'down', 'left', 'right', 'run']); // 按住型：暂停 / 转场结束后按物理状态重新套用
 
 const R = 56;            // 摇杆半径：推到这里就是全速走
@@ -102,11 +102,11 @@ export class Input {
   releaseAll() { for (const n of NAMES) { const b = this.b[n]; if (b.down) b._r = true; b._p = false; b._src.clear(); b.down = false; } const s = this.stick; s.x = s.y = 0; s.active = s.run = false; }
   /** 手柄按钮 → 三个主键。菜单开着时一个都不进游戏，归 focus.js */
   _pad(P) {
-    if (!P.on) { if (this._padLive) for (const n of ['action', 'throw', 'tool', 'run']) this._set(n, false, 'pad'); this._padLive = false; return; }
+    if (!P.on) { if (this._padLive) for (const n of ['action', 'throw', 'tool', 'tool2', 'run']) this._set(n, false, 'pad'); this._padLive = false; return; }
     const live = this.live, D = P.now, drive = this.layout === 'escape'; if (live && !this._padLive) this._eat = D.slice(); this._padLive = live;
     const E = this._eat; if (E) for (let i = 0; i < 16; i++) if (!D[i]) E[i] = 0;                     // 关掉菜单的那一下 A 还按着：松开以前不算
     const one = (i) => D[i] && !E?.[i], on = (a, b, c) => live && !!(one(a) || one(b) || one(c));
-    this._set('action', on(STD.A), 'pad'); this._set('throw', on(STD.X, STD.RT, STD.B), 'pad'); this._set('tool', on(STD.Y, STD.RB), 'pad'); // B 也算抛：抱着东西想放下的人本能会按它
+    this._set('action', on(STD.A), 'pad'); this._set('throw', on(STD.X, STD.RT, STD.B), 'pad'); this._set('tool', on(STD.Y), 'pad'); this._set('tool2', on(STD.RB), 'pad'); // B 也算抛：抱着东西想放下的人本能会按它
     if (live && P.hit(STD.LS)) this._ls = !this._ls; if (!P.x && !P.y) this._ls = false;              // 按下左摇杆切换跑，松摇杆自动关
     this._set('run', live && !drive && !!(D[STD.LT] || D[STD.LB] || this._ls || (prefs.fullRun && Math.hypot(P.x, P.y) >= PAD.full)), 'pad');
     if (P.hit(STD.MENU) && !focus.takes('MENU')) this.b.pause._p = true;                            // 只看按下那一瞬：暂停时会 releaseAll，按住当“又按了一次”就马上弹回去了
@@ -155,7 +155,7 @@ export class Input {
     const live = this.live;
     if (live && !this._live) this._resume();
     this._live = live;
-    if (this.bot) for (const n of ['action', 'throw', 'tool']) this._set(n, !!this.bot[n], 'bot');
+    if (this.bot) for (const n of ['action', 'throw', 'tool', 'tool2']) this._set(n, !!this.bot[n], 'bot');
     this._tapHold(live);
     for (const n of NAMES) {
       const b = this.b[n];
@@ -202,7 +202,7 @@ export class Input {
       (this.zone = h('div.t-zone', { 'data-raw': '' }, (this.base = h('div.t-base', { 'data-t': L('跑', 'Run') }, h('i.t-pad', { html: DISH }), (this.dir = h('i.t-dir')), (this.knob = h('div.t-knob')))))),
       (this.btns = h('div.t-btns')));
     this.tb = {};
-    for (const n of ['tool', 'throw', 'action']) {
+    for (const n of ['tool2', 'tool', 'throw', 'action']) {
       const el = (this.tb[n] = h('button.t-btn.t-' + n, { 'data-raw': '' }, h('i.t-ring', { html: RING }), h('span.t-ic'), h('b'), h('em.num')));
       el._ring = el.querySelector('.fl'); this.btns.append(el);
     }

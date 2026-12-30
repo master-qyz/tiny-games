@@ -1,11 +1,10 @@
 // 灯会的账，只算不画：每盏灯现在点得了没有、差什么；十盏亮齐了那场演出放没放过；帽兜手上有哪几顶。
 // 布告栏那一页（ui/lamps.js）、挂灯和灯会那晚的演出（show/hanglamp.js show/lanterns.js）、车库换帽兜（ui/hood.js）都读这里。
-import { L, plural } from '../i18n.js';
+import { L } from '../i18n.js';
 import { SCHOOLS } from '../data/kit.js';
 import { LAMPS, LAMP_TEN, lampGoal, lampText } from '../data/lamps.js';
 import { placeOf } from '../data/places.js';
 import { SETS } from '../data/street.js';
-import { KIT } from '../data/tune.js';
 import { colors, fix } from '../game/kit.js';
 import { lampOrder, lampRun, lampsLeft } from '../game/story.js';
 
@@ -25,15 +24,15 @@ function door(d, place) {
 /**
  * 一盏灯现在怎么样：
  * state 'lit' 亮了 | 'go' 能出发 | 'sign' 道具没带够 | 'shut' 那地方还没去成过；at 第几单点亮的；want 今天的目标；
- * eased 降过档的写明从几降到几；why 为什么难；place 去哪；school lack 要哪一派、还差几格；say 点不了的原因；card 出发用的那张卡
+ * eased 降过档的写明从几降到几；why 为什么难；place 去哪；school lack 要哪一派、带了没有；say 点不了的原因；card 出发用的那张卡
  */
 export function lampCard(d, id) {
-  const l = LAMPS[id], dim = Math.min(2, d.story.lampDim?.[id] | 0), p = placeOf(l.place), at = d.lamps[id] | 0, card = lampRun(d, id), kit = fix(d, d.kit.sets[d.kit.cur]), have = l.school ? colors(kit)[l.school] || 0 : 0, lack = l.school ? Math.max(0, KIT.signAt - have) : 0;
+  const l = LAMPS[id], dim = Math.min(2, d.story.lampDim?.[id] | 0), p = placeOf(l.place), at = d.lamps[id] | 0, card = lampRun(d, id), kit = fix(d, d.kit.sets[d.kit.cur]), have = l.school ? colors(kit)[l.school] || 0 : 0, lack = +(!!l.school && !have);
   const state = at ? 'lit' : !card ? 'shut' : lack ? 'sign' : 'go', sch = l.school ? SCHOOLS[l.school].name : '', was = num(l, 0), now = num(l, dim);
   return {
-    id, state, at, dim, name: l.name, place: p, want: lampText(id, dim), why: L(...l.why), school: l.school, need: KIT.signAt, have, lack, card: state === 'go' || state === 'sign' ? card : null,
+    id, state, at, dim, name: l.name, place: p, want: lampText(id, dim), why: L(...l.why), school: l.school, need: 1, have, lack, card: state === 'go' || state === 'sign' ? card : null,
     eased: at || !dim ? '' : was === now ? L('上次没成，这回条件放宽了', "Didn't work last time, so the rules are looser now") : L(`上次没成，从 ${was} 改成了 ${now}`, `Didn't work last time, so it went from ${was} to ${now}`),
-    say: state === 'sign' ? L(`还差 ${lack} 格${sch}的道具`, `Pack ${plural(lack, 'more slot')} of ${sch.replace(/^The /, '')} gadgets`) : state === 'shut' ? door(d, l.place) : '',
+    say: state === 'sign' ? L(`带上${sch}的大家伙`, `Bring a big gadget from ${sch}`) : state === 'shut' ? door(d, l.place) : '',
   };
 }
 

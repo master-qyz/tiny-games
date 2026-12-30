@@ -4,9 +4,9 @@ import { BODY, SPILL as K } from '../data/tune.js';
 import { clamp, lerp } from '../core/util.js';
 import { bagOf } from './take.js';
 
-/** 负重、手套和捆货绳一起算。包里只有几件也掉一件，走过去就能捡回来。金塔和肩上的钱袋另算。 */
-export function amount(P, force, first, strap) {
-  const h = P.held, bars = h?.kind === 'stack' ? h.bars.length : 0, full = Math.max(P.bagSlots / P.bagCap, bars / P.st.stackMax), grip = Math.min(1, BODY.grabRate / P.st.grabRate) * (strap ? K.strap : 1);
+/** 负重和手套一起算。包里只有几件也掉一件，走过去就能捡回来。金塔和肩上的钱袋另算。 */
+export function amount(P, force, first) {
+  const h = P.held, bars = h?.kind === 'stack' ? h.bars.length : 0, full = Math.max(P.bagSlots / P.bagCap, bars / P.st.stackMax), grip = Math.min(1, BODY.grabRate / P.st.grabRate);
   return first ? 1 : clamp(Math.round(K.max * full * force * grip), 1, K.max);
 }
 export function impact(P, vn, v, first) {
@@ -60,7 +60,7 @@ export function spill(C, nx, nz, force) {
   // 这一下已经按撞击算过了，别再把同一帧的急停当作金塔失衡。
   if (force && bar && canSpill(S.run.place)) h.brace = S.t + K.catch;
   if (!force || S.phase !== 'play' || C.nextSpill > S.t || !canSpill(S.run.place) || P.grab || h?.drive || big && force < K.heavy) return 0;
-  const n = big ? 1 : amount(P, force, first, S.run.kit.has.strap), used = [], a = Math.atan2(nx, nz);
+  const n = big ? 1 : amount(P, force, first), used = [], a = Math.atan2(nx, nz);
   const few = P.bag.length >= K.few ? 1 : 0; let room = Math.max(few, P.bagSlots * K.share), left = Math.max(few, Math.floor(P.bag.length * K.share)), gold = bar ? Math.min(h.bars.length, Math.ceil(h.bars.length * K.share)) : 0;
   // 特殊地点常要在机器、箱门旁停手。单件优先落在一步内，免得为捡一件又误踩开关。成把撒时照原来的扇形。
   const close = big || n === 1 && S.run.place.kind === 'special';

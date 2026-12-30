@@ -13,31 +13,17 @@ import { advise, canBuy, goal, jobsTo, next, pageOf, pickGear, pieces, runsText,
 import { prefs } from '../../core/prefs.js';
 import { kick } from '../../ui/widgets.js';
 
-/** trip 第一趟回来最多教几样、以后每趟几样；rest 买完让人看够，隔几秒再指下一样，show 换了新样、要看它演完；turn 翻页的动画走完再指；look 多久重新量一次位置；off 按了别的几个按钮就算过；quiet 手停下来几秒以后才许滚动列表；seat 刚指过去这几秒里，页面重排把它顶走了再摆一次；mid 离正中多远（占列表高度几成）就要滚；kit 道具页那句停几秒 */
-const G = { trip: [3, 1], rest: 1.3, show: 2.9, turn: .4, look: .1, off: 2, quiet: .9, seat: .8, mid: .2, kit: 9 };
-/** two 第一趟的第二件装备；more 钱还够买推荐的：只亮框、不压暗 */
-// 第二次回街刚拿到新道具，先教怎么看。修得起店时，小票和看完道具后的“下一步”仍会指去修店。
-const K = (id) => 'guide:' + id, STEPS = ['buy', 'two', 'skill', 'kit', 'shop', 'more', 'go'], OLD = ['skill', 'buy'], FREE = ['two', 'more', 'go'];
-
-/** 第一家店：开了、正在盖的都算 */
-const shopped = (d) => SHOP_IDS.some((id) => id !== 'garage' && id !== 'noodle' && (shopLv(d, id) || d.street.build.some((b) => b.id === id)));
-/** 自己已经会了的，不用再教 */
-const known = { buy: (d) => pieces(d) >= (d.seen[K('old')] || 1), two: (d) => d.stat.runs > 1 || pieces(d) > 1, shop: shopped, skill: (d) => spent(d) > 0 && !points(d), more: (d) => d.stat.runs > 1, kit: () => false, go: (d) => d.stat.runs > 1 };
-/** “下一步”正写着再买哪一件 */
-const upgrade = (d) => { const t = todo(d); return t.extra && t.id.startsWith('up:') ? { key: t.go.key, why: t.reward } : null; };
-/** 现在教得了吗。教得了就说清楚：教哪一样、在哪一页 */
-const can = {
-  buy: (d) => { const a = d.seen[K('old')] ? pickGear(d) : advise(d, 'gear')[0]; return a?.ok ? a : null; },
-  two: (d) => (pieces(d) === 1 ? upgrade(d) : null), more: upgrade,
-  shop: (d) => { const a = advise(d, 'shop').find((x) => x.ok && !['shop:garage', 'shop:noodle'].includes(x.key)); return a || null; },
-  skill: (d) => { const a = points(d) ? advise(d, 'tal')[0] : null; return a?.ok ? a : null; },
-  kit: (d) => (d.stat.runs > 1 && owned(d).items.length ? { key: 'kit:', why: '' } : null),
-  go: (d) => (d.stat.runs === 1 ? { key: 'job:', why: '' } : null),
-};
-/** 该教哪一样：{ id, key, why } | null。纯函数，只看存档。钱还够买推荐的，就先指着它，买不动了再叫人出发 */
+const G = { rest:1.3, show:2.9, turn:.4, look:.1, off:2, quiet:.9, seat:.8, mid:.2, kit:9 }, K = (id) => 'guide:' + id;
+const known = { buy:(d) => pieces(d) >= (d.seen[K('old')] || 1), van:(d) => Object.keys(d.gear).some((id) => d.gear[id] && pageOf('gear:' + id).page === 'van'), skill:(d) => spent(d) > 0, kit:() => false, shop:(d) => !!shopLv(d,'noodle'), tea:(d) => !!shopLv(d,'tea') };
+/** 只指本晚刚用上的一件事，没跟着点也不在下一晚补课。 */
 export function lesson(d) {
-  const s = d.seen, no = d.stat.runs; if (!s[K('on')]) return null; const list = s[K('old')] ? OLD : STEPS, left = list.filter((id) => !s[K(id)] && !known[id](d)), full = list.filter((id) => !FREE.includes(id) && s[K(id)] === no).length >= G.trip[no > 1 && !s[K('old')] ? 1 : 0];
-  for (const id of left) { if (full && !FREE.includes(id)) continue; const a = can[id](d); if (a) return { id, key: a.key, why: a.why }; } return null;
+  const no = d.stat.runs, back = Object.keys(d.street.returned).find((id) => d.street.returned[id] === no);
+  const id = back ? (back === 'noodle' ? 'shop' : back === 'tea' ? 'tea' : null) : [null,'buy','van','skill'][no] || (d.street.shops.noodle && !d.street.loan && no === d.street.returned.noodle + 1 ? 'kit' : null);
+  if (!id || !d.seen[K('on')] || d.seen[K(id)] || known[id](d)) return null;
+  if (id === 'kit') return { id, key:'kit:', why:'' };
+  if (back) return canBuy(d,'shop:' + back).ok ? { id,key:'shop:' + back,why:'' } : null;
+  const q = advise(d,id === 'skill' ? 'tal' : 'gear').find((x) => x.ok && (id !== 'van' || pageOf(x.key).page === 'van'));
+  return q ? { id,key:q.key,why:q.why } : null;
 }
 /** 回街开始逛的时候叫：第一次回来挂上记号；旧版升上来的也挂 */
 export function begin(d) { const s = d.seen; if (s['up:new'] && !s[K('on')]) { s[K('on')] = 1; s[K('old')] = pieces(d) + 1; } if (d.stat.runs === 1 && !s[K('on')]) s[K('on')] = 1; }
@@ -62,20 +48,16 @@ export function mountGuide(S, U, bar) {
   const again = (l) => gear(l, (n) => L(`钱还够，再买个${n.name}`, `You can still afford ${n.name}`), (n, q) => q?.gain || '', (n) => (n.lv ? L(`钱还够，${n.name}再升一级`, `Still enough cash. Upgrade ${n.name}`) : L(`钱还够，再买个${n.name}`, `Still enough cash. Get ${n.name}`)));
   /** 这一步现在该指哪个按钮 */
   const AIM = {
-    buy: (l) => (state.d.seen[K('old')] ? again(l) : gear(l, () => L('赚到了！先去买件装备', 'You got paid! Go buy some gear'), () => l.why, (n) => L(`赚到了！先买${n.name}`, `You got paid! Buy the ${n.name}`))), two: again, more: again,
-    shop(l) { const id = l.key.slice(5), b = S.page === 'street' && on(U.body, `[data-focus="s-${id}"]`); return b ? say(b, L(`修好${SHOPS[id].name}，街坊会帮你`, `Fix up ${SHOPS[id].name}. The neighbors will help you`), press(b, L('干完下一单回来就开张', 'It opens after your next job')), b.closest('.row')) : say(tabOf('street'), L('钱够修一家店了', 'You can afford a shop'), L('修一家店，街坊会帮你', 'Fix up a shop and the neighbors will help')); },
+    buy: (l) => (state.d.seen[K('old')] ? again(l) : gear(l, () => L('赚到了！先去买件装备', 'You got paid! Go buy some gear'), () => l.why, (n) => L(`赚到了！先买${n.name}`, `You got paid! Buy the ${n.name}`))), van: again,
+    shop(l) { const id = l.key.slice(5), b = S.page === 'street' && on(U.body, `[data-focus="s-${id}"]`); return b ? say(b, L(`修好${SHOPS[id].name}，街坊会帮你`, `Fix up ${SHOPS[id].name}. The neighbors will help you`), press(b, L('值不值？修好就归你', 'Worth it? Fix it to keep it.')), b.closest('.row')) : say(tabOf('street'), L('钱够修一家店了', 'You can afford a shop'), L('修一家店，街坊会帮你', 'Fix up a shop and the neighbors will help')); },
     skill(l) { const id = l.key.slice(4), n = next(state.d, l.key), b = S.page === 'skill' && on(U.body, `[data-focus="t-${id}"]`), p = points(state.d); return b ? say(b, n.lv ? L(`再点一次，${n.name}升到 ${n.lv + 1} 级`, `Tap again for ${n.name} Lv. ${n.lv + 1}`) : L(`点一下，学会${n.name}`, `Tap to learn ${n.name}`), n.lv ? n.gain : l.why, b.closest('.row')) : say(tabOf('skill'), L(`升级了！有 ${p} 点技能点`, `Level up! ${p} skill points to spend`), L('点技能旁的加号，花技能点，不花钱', 'Use the plus button. It costs skill points, no cash')); },
     /** 不教“放下”：唯一的一件照着按就没带上，白跑一趟。有放得下、还没带的就教带上；没有就指着说明卡，讲这是什么、到银行里怎么用 */
     kit() {
       const { d } = state, k = fix(d, d.kit.sets[d.kit.cur]); if (S.page !== 'kit') return say(tabOf('kit'), k.items.length ? L('看看出门带了什么', 'Check your loadout') : L('你有新道具了', 'You have new gadgets'), L('来看看怎么用', 'See how they work'));
-      const spare = [...U.body.querySelectorAll('.kp-tile[aria-pressed="false"]')].find((b) => { const r = canAdd(d, k, b.dataset.focus); return r.ok && !r.drop.length; }); if (spare) return say(spare, L('按一下，带上它', 'Tap to pack it'), L('道具格有限，随时能换，不花钱', 'Slots are limited. Swap any time, for free'));
-      const card = on(U.body, '.kp-info'); return card && say(card, L('金色底的道具已经带上了', 'Gold tiles mean packed'), L('用法写在这儿。想换就先点一下取出来', 'Read how it works here. Tap a packed gadget to take it out'), card);
+      const spare = [...U.body.querySelectorAll('.kp-tile[aria-pressed="false"]')].find((b) => { const r = canAdd(d, k, b.dataset.focus); return r.ok && !r.drop.length; }); if (spare) return say(spare, L('按一下，带上它', 'Tap to pack it'), L('两件大家伙，两件小零件，随时换', 'Two big gadgets and two parts. Swap any time'));
+      const card = on(U.body, '.kp-tile[aria-pressed="true"]'); return card && say(card, L('金色底的道具已经带上了', 'Gold tiles mean packed'), L('用法写在这儿。想换就先点一下取出来', 'Read how it works here. Tap a packed gadget to take it out'), card);
     },
-    go() {
-      const { d } = state, g = goal(d, 'skill'), key = g.go.key, lack = g.need - g.have, short = g.unit === 'cash' && lack > 0, b = S.page === 'job' && on(U.foot, '.go-btn'), up = d.street.build[0], open = up && next(d, `${up.k}:${up.id}`)?.name;
-      const s = upgrade(d) ? L('钱还够，出发前也可以再买一样', 'You still have cash. One more buy before you go?') : open ? (up.k === 'shop' && up.to === 1 ? L(`回来的时候，${open}就开张了`, `${open} opens when you get back`) : L(`回来的时候，${open}就修好了`, `${open} will be done when you get back`)) : short ? L(`再攒 ${money(lack)} 就能修${next(d, key)?.name || '店'}，${runsText(jobsTo(d, lack))}`, `${money(lack)} more to fix ${next(d, key)?.name || 'a shop'}. ${runsText(jobsTo(d, lack))}`) : L('钱多了，能买的就更多', 'More money, more to buy');
-      return b ? say(b, L('准备好了，出发！', 'All set. Head out!'), s) : say(tabOf('job'), L('再去干一单', 'Go do another job'), s);
-    },
+    tea(l) { return AIM.shop(l); },
   };
 
   /** 换步、换页以后重新认一次该教什么 */

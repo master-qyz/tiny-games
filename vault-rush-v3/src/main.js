@@ -276,10 +276,10 @@ class Game {
     return secs;
   }
   // ---------- 调试 ----------
-  /** 网址参数和机器人的写法 → createRun 的 [卡, opt]。place 地点 id；gear 不给就用打这一家该有的底子，'save' 用存档里的，'cargo:2,shoes:1' 或 { cargo:2 } 改几样；kit 'mitts,bear' 或整个口袋，不问拥没拥有；
+  /** 网址参数和机器人的写法 → createRun 的 [卡, opt]。place 地点 id；gear 不给就用打这一家该有的底子，'save' 用存档里的，'cargo:2,shoes:1' 或 { cargo:2 } 改几样；kit 'wok,bear' 或整个口袋，不问拥没拥有；
    *  night 特殊地点今晚什么样，银行则是货单或突发的名字；first 第一次来（信用社 = 那一单固定牌）；relic 今晚的老物件：id、{ id, night } 或 null 没有；其余原样 */
   _force({ place = 'corner', tier, ch, kit, gear = 'fair', night, seed = 1, plan, first, relic, over }) {
-    const p = placeOf(place), bank = p.kind === 'bank', ids = typeof kit === 'string' ? kit.split(',').filter(Boolean) : null, bag = ids ? { items: ids.filter((i) => ITEMS[i]), crew: ids.filter((i) => CREW[i]) } : kit || null;
+    const p = placeOf(place), bank = p.kind === 'bank', ids = typeof kit === 'string' ? kit.split(',').filter(Boolean) : null, bag = ids ? { items: ids.filter((i) => ITEMS[i]), seat: ids.find((i) => CREW[i]) } : kit || null;
     if (/:/.test(gear)) gear = Object.fromEntries(gear.split(',').map((x) => x.split(':')).map(([k, v]) => [k, +v]));
     const card = blank({ place: p.id, kind: plan?.big ? 'big' : plan?.mini ? 'mini' : p.kind === 'finale' ? 'zero' : p.kind, tier: tier || 1, seed: (seed >>> 0) % 2 ** 28 || 1, ...(bank && night && (EVENTS[night] ? { hint: night, hits: true } : { manifest: night })), ...(first && p.id === 'corner' && { id: 'first' }) });
     const force = { over, ...(tier && { tier }), ...(ch && { ch }), ...(gear !== 'save' && { gear }), ...(plan && { plan }), ...(bag && { kit: true }), ...(!bank && night && { night }), ...(first !== undefined && { first }), ...(relic !== undefined && { relic }) }; return [card, { ...(bag && { kit: bag }), force }];

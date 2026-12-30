@@ -9,13 +9,12 @@ import { STREET } from '../data/tune/street.js';
 import { SHOP_AT } from '../data/town.js';
 import { L } from '../i18n.js';
 
-const OK = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE', 'KeyJ']), V = new THREE.Vector3(), P = {};
+const V = new THREE.Vector3(), P = {};
 
 export function bind(S) {
-  const { engine, input, runner } = S, cv = engine.canvas, ptr = new Map(), keys = new Set(), off = []; let pinch = 0, last = 0, showing = false;
+  const { engine, input, runner } = S, cv = engine.canvas, ptr = new Map(), off = []; let pinch = 0, last = 0, showing = false;
   const on = (t, n, f, o) => { t.addEventListener(n, f, o); off.push(() => t.removeEventListener(n, f, o)); };
-  S.keys = () => keys.size > 0 || !!(input.pad?.on && input.pad.now[STD.A]);
-  on(window, 'keydown', (e) => { if (OK.has(e.code)) keys.add(e.code); }, true); on(window, 'keyup', (e) => keys.delete(e.code), true); on(window, 'blur', () => { keys.clear(); ptr.clear(); if (showing) { showing = false; S.hud?.press(false); } });
+  on(window, 'blur', () => { ptr.clear(); showing = false; });
 
   // ---------- 手指、鼠标 ----------
   const span = () => { const [a, b] = [...ptr.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -49,10 +48,9 @@ export function bind(S) {
   };
   S.nodes = list; const free = (f) => () => S.mode === 'free' && f(); // 页签、翻页、附加键都跟着外壳走；页面自己的键（道具页改名、行动页接委托）先给它
   off.push(focus.scope(S.el, { start: () => (S.mode === 'title' ? S.el.querySelector('[data-start]') : S.hud?.night), back: free(() => S.pane?.back?.() || (S.page && S.close())), nodes: list, tabs: () => (S.mode === 'free' && S.hud ? Object.values(S.hud.tabs) : []), keys: { X: free(() => (S.pane?.keys?.X || (() => S.open('gear')))()), Y: free(() => (S.pane?.keys?.Y || (() => S.open('kit')))()), VIEW: free(() => S.open('trophy')) } }));
-  /** 每帧：右摇杆拖街，按下去放大一半；抛键那一段空格、E、手柄 A / X 都是抛 */
-  let hold = false; S.poll = (dt) => {
+  /** 每帧：右摇杆拖街，按下去放大一半 */
+  S.poll = (dt) => {
     if (S.mode === 'free' && !S.indoor && S.cam.over && input.device === 'pad' && input.pad?.on) { const v = STREET.panKey; S.cam.nudge(input.look.x * v, -input.look.y * v, dt); if (input.pad.hit(STD.RS)) S.cam.zoom(S.cam.pan.zoom > 1.2 ? .01 : 1.5); }
-    if (runner.live && runner.id === 'gift') { const d = S.keys(); if (d !== hold && !showing) { hold = d; S.hud.press(d); } } else hold = false;
   };
-  return () => { for (const f of off.splice(0)) f(); S.keys = S.poll = null; S.nodes = () => []; };
+  return () => { for (const f of off.splice(0)) f(); S.poll = null; S.nodes = () => []; };
 }

@@ -161,7 +161,7 @@ export class HeistScene {
 
   // ---------------------------------------------------------------- 流程
   _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this._t0 = this.t; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); this.mods.call('start');
-    const p = this.run.plan; if (p.say && !p.big && !p.mini && !p.act && !/\.tier\d$/.test(p.beat)) this.ui.toast(L(...p.say), 'info', 4000); // 今晚第一次碰上的规矩，开场说一句。档位规矩、大活各有自己的插件说
+    const p = this.run.plan; if (p.hint) this.audio.play(p.hint === 'pot' ? 'potgong' : 'squawk'); if (p.say && !p.big && !p.mini && !p.act && !/\.tier\d$/.test(p.beat)) this.ui.toast(L(...p.say), 'info', 4000); // 今晚第一次碰上的规矩，开场说一句。档位规矩、大活各有自己的插件说
   }
   /**
    * 拉铃，重复叫没事。cause：'clock' = 钟自己走完；别的（trophy beam tiger …）都是提前响，钟照走。
@@ -207,7 +207,11 @@ export class HeistScene {
     this.poseDt = full ? this.paint : 0;
     this.t += dt; const P = this.player, inp = this.input, live = this.phase !== 'intro'; this.show.update(dt, rawDt);
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
-    if (this.phase === 'play' && inp.btn('tool').pressed) { if (this.mods.first('tool')) this.bus.emit('tool', this.run.kit.tool); else this.haz.tool(); }
+    if (this.phase === 'play') {
+      const k = this.run.kit;
+      if (inp.btn('tool').pressed && this.mods.gadget(k.tool,'tool')) this.bus.emit('tool', k.tool);
+      if (k.tool2 && inp.btn('tool2').pressed && this.mods.gadget(k.tool2,'tool','tool2')) this.bus.emit('tool', k.tool2);
+    }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;
     this.interact.update(dt); this.carry.update(dt); this.crack.update(dt); this.heavy.update(dt); this.haz.update(dt); this.guards.update(dt); if (live) this.crew.update(dt); else this.show.veil(); this.door.update(dt); this.people.update(dt);
     if (this.bit) { this.bit.frame(0,rawDt); return; }

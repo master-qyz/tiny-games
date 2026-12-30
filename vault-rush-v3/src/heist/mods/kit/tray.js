@@ -6,7 +6,7 @@ import { keyedText } from '../../../core/keys.js';
 import { KIT } from '../../../data/tune.js';
 import { TEXT, BTN } from '../../../data/kit.js';
 import { LOOT } from '../../../data/loot.js';
-import { Once } from './teach.js';
+import { Once, toolHint } from './teach.js';
 import { balance, steady, frame, layers, under } from './trayMotion.js';
 import { TrayView } from './trayView.js';
 
@@ -60,7 +60,7 @@ export default class Tray {
     if (!this.held || !t.rd) return;
     if (t.sh?.type === 'gold' || t.art || t.liftOpen && t.shut === false || (t.loose && allowed(t.L?.type))) { t.rd = 0; return; }
     if (t.busy || t.kind === 'door' && t.rd === 1 || t.kind === 'heavy' || t.kind === 'statue') {
-      t.rd = 2; t.verb = keyedText(L('先按 {tool} 放下茶盘', 'Press {tool} to set down the tray')); t.sub = ''; t.val = 0;
+      t.rd = 2; t.verb = keyedText(toolHint(this.S,'tray',L('先按 {tool} 放下茶盘', 'Press {tool} to set down the tray'))); t.sub = ''; t.val = 0;
     }
   }
   tool() {
@@ -140,7 +140,7 @@ export default class Tray {
     for (let i = 0; i < a.length; i++) {
       const q = a[i], rest = C._rest(q.it, true);
       if (!S.van.accepts(q.it, rest, box)) continue;
-      const r = S.van.load(q.it, { box, rest, from: _a.set(q.x, q.y, q.z), h: q.h, dur: K.tip + lag / K.dock, arc: K.arc });
+      const r = S.van.load(q.it, { kit: 'tray', box, rest, from: _a.set(q.x, q.y, q.z), h: q.h, dur: K.tip + lag / K.dock, arc: K.arc });
       if (!r) continue; this.n.loaded++; a.splice(i, 1); this.counter.value -= S.take.worth(q.it); layers(this); this.pulse = 1;
       S.audio.play('unload', { rate: 1 + this.n.loaded % K.dock / K.dock }); C.cashFloat += r.net; C.cashT = K.hop; return r;
     }
@@ -157,7 +157,7 @@ export default class Tray {
   }
   _board(put) {
     if (this.fall) this._land();
-    while (this.list.length) { const q = this.list.shift(); put(q.it, { from: _a.set(q.x, q.y, q.z), h: q.h }); }
+    while (this.list.length) { const q = this.list.shift(); put(q.it, { kit: 'tray', from: _a.set(q.x, q.y, q.z), h: q.h }); }
     layers(this); this.counter.value = 0; this._off(); this._park(); this.view.disk.visible = false;
   }
 
@@ -214,7 +214,7 @@ export default class Tray {
     for (let i = 0; i < this.list.length; i++) {
       const q = this.list[i]; if (!q.box) continue; rest.length = 0;
       for (let j = i + 1; j < this.list.length; j++) if (this.list[j].box === q.box) rest.push(this.list[j].it);
-      const r = S.van.load(q.it, { box: q.box, rest, from: _a.set(q.lx, K.ground, q.lz), h: q.h, delay: K.tip, arc: K.arc, dur: K.tip });
+      const r = S.van.load(q.it, { kit: 'tray', box: q.box, rest, from: _a.set(q.lx, K.ground, q.lz), h: q.h, delay: K.tip, arc: K.arc, dur: K.tip });
       if (r) { q.in = true; this.n.loaded++; net += r.net; } else if (mouth) { q.lx = mouth.x; q.lz = mouth.rear + K.reach; }
     }
     if (net) { S.carry.cashFloat += net; S.carry.cashT = K.tip; }

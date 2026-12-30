@@ -15,23 +15,25 @@ import { closeNight, tonight } from '../src/game/relics.js';
 const SOON0 = [...SOON]; SOON.clear(); // 测规矩，当全部内容都做好了
 const rich = (ch = 7) => { const d = fresh(0); d.cash = 1e9; d.story.ch = ch; return d; };
 /** 打完一单回街 */
+const returned = (d,...ids) => { for(const id of ids) { d.relics.home[SHOPS[id].relic] = 1; d.street.returned[id] = 1; } };
 const back = (d) => { d.stat.runs++; return landed(d, d.stat.runs); };
 
 test('街上正好 40 处，开局 1 处，只增不减，买完送完搬完是 40', () => {
   const d = rich(); assert.equal(SITES, 40); assert.equal(sites(d), 1); let n = 1; const step = () => { back(d); assert.ok(sites(d) >= n); n = sites(d); };
-  const keys = [...SHOP_IDS.flatMap((id) => (id === 'garage' ? ['shop:garage'] : ['shop:' + id, 'shop:' + id])), ...PLAZA_BUY.map((id) => 'plaza:' + id)]; let guard = 200; while (keys.length && guard--) { for (const k of keys.slice()) if (buy(d, k).ok) keys.splice(keys.indexOf(k), 1); step(); }
-  assert.equal(keys.length, 0); assert.equal(n, 1 + 1 + 14 + 10); for (const id of RELIC_IDS) { d.relics.home[id] = 1; step(); } assert.equal(n, 26 + 8 + 4); for (const id in SPECIALS) { d.special.done[id] = 1; step(); } assert.equal(n, SITES); for (const id of SHOP_IDS) assert.equal(shopLv(d, id), 3); assert.equal(Object.keys(d.street.plaza).length, Object.keys(PLAZA).length);
+  returned(d,...SHOP_IDS); const keys = [...SHOP_IDS.flatMap((id) => (id === 'garage' ? ['shop:garage'] : ['shop:' + id, 'shop:' + id])), ...PLAZA_BUY.map((id) => 'plaza:' + id)]; let guard = 200; while (keys.length && guard--) { for (const k of keys.slice()) if (buy(d, k).ok) keys.splice(keys.indexOf(k), 1); step(); }
+  assert.equal(keys.length, 0); assert.equal(n, 1 + 1 + 14 + 10); for (const id of SHOP_IDS) { assert.ok(buy(d,'shop:'+id).ok); step(); } assert.equal(n,34); for (const id of RELIC_IDS) { d.relics.home[id] = 1; step(); } assert.equal(n, 26 + 8 + 4); for (const id in SPECIALS) { d.special.done[id] = 1; step(); } assert.equal(n, SITES); for (const id of SHOP_IDS) assert.equal(shopLv(d, id), 3); assert.equal(Object.keys(d.street.plaza).length, Object.keys(PLAZA).length);
 });
 test('脚手架：一晚最多两处，结局后放宽，底子不占', () => {
-  const d = rich(); assert.deepEqual([queue(d).max, queue(d).free], [STREET.siteMax, STREET.siteMax]); assert.ok(buy(d, 'shop:tea').ok); assert.ok(buy(d, 'plaza:lamp', 1).ok); assert.equal(queue(d).free, 0); assert.equal(canBuy(d, 'shop:grocer').why, 'queue'); assert.ok(buy(d, 'gear:cargo').ok); back(d); assert.equal(queue(d).free, STREET.siteMax); assert.deepEqual(d.street.plaza.lamp, { at: 1, on: 1 }); d.story.ended = true; assert.equal(queue(d).max, STREET.siteMaxAfter); assert.ok(STREET.siteMaxAfter > STREET.siteMax);
+  const d = rich(); d.street.shops.tea = d.street.shops.grocer = 1; assert.deepEqual([queue(d).max, queue(d).free], [STREET.siteMax, STREET.siteMax]); assert.ok(buy(d, 'shop:tea').ok); assert.ok(buy(d, 'plaza:lamp', 1).ok); assert.equal(queue(d).free, 0); assert.equal(canBuy(d, 'shop:grocer').why, 'queue'); assert.ok(buy(d, 'gear:cargo').ok); back(d); assert.equal(queue(d).free, STREET.siteMax); assert.deepEqual(d.street.plaza.lamp, { at: 1, on: 1 }); d.story.ended = true; assert.equal(queue(d).max, STREET.siteMaxAfter); assert.ok(STREET.siteMaxAfter > STREET.siteMax);
 });
-test('三级店：先修二级、先搬老物件、同一晚一起到，都升三级', () => {
-  const A = rich(); A.street.shops.tea = 1; buy(A, 'shop:tea'); assert.deepEqual(back(A), [{ k: 'shop', id: 'tea', from: 1, to: 2 }]); A.relics.home.parrot = 2; assert.deepEqual(back(A), [{ k: 'shop', id: 'tea', from: 2, to: 3 }]);
-  const B = rich(); B.street.shops.tea = 1; B.relics.home.parrot = 1; assert.deepEqual(back(B), []); assert.equal(shopLv(B, 'tea'), 1); buy(B, 'shop:tea'); assert.deepEqual(back(B), [{ k: 'shop', id: 'tea', from: 1, to: 3 }]);
-  const C = rich(); C.street.shops.tea = 1; buy(C, 'shop:tea'); C.relics.home.parrot = 1; assert.deepEqual(back(C), [{ k: 'shop', id: 'tea', from: 1, to: 3 }]); for (const d of [A, B, C]) { assert.equal(shopLv(d, 'tea'), 3); assert.equal(canBuy(d, 'shop:tea').why, 'max'); }
+test('三级店：先找回老物件、试过借货，修店立刻开张，二、三级各付一次钱隔晚揭幕', () => {
+  const d = rich(), key = 'shop:tea'; assert.equal(canBuy(d,key).why,'missing'); d.relics.home.parrot = 1; assert.equal(canBuy(d,key).why,'loan'); returned(d,'tea');
+  assert.ok(buy(d,key).ok); assert.equal(shopLv(d,'tea'),1); assert.deepEqual(back(d),[]);
+  for (const from of [1,2]) { const cash = d.cash, price = canBuy(d,key).cost; assert.ok(price > 0 && buy(d,key).ok); assert.equal(cash-d.cash,price); assert.equal(shopLv(d,'tea'),from); assert.deepEqual(back(d),[{ k:'shop',id:'tea',from,to:from+1 }]); assert.deepEqual(back(d),[]); }
+  assert.equal(shopLv(d,'tea'),3); assert.equal(canBuy(d,key).why,'max');
 });
 test('揭幕叫两次只推一次；没到点的工地不动', () => {
-  const d = rich(); buy(d, 'shop:tea'); buy(d, 'plaza:chess'); d.special.done.casino = 1; d.relics.home.piano = 1; assert.equal(landed(d, 0).length, 2); assert.equal(d.street.build.length, 2); d.stat.runs = 1; const first = landed(d, 1); assert.deepEqual(first.map((x) => x.k + ':' + x.id).sort(), ['plaza:chess', 'shop:tea']); assert.deepEqual(landed(d, 1), []); assert.equal(d.street.show.length, 4);
+  const d = rich(); d.street.shops.tea = 1; buy(d, 'shop:tea'); buy(d, 'plaza:chess'); d.special.done.casino = 1; d.relics.home.piano = 1; assert.equal(landed(d, 0).length, 2); assert.equal(d.street.build.length, 2); d.stat.runs = 1; const first = landed(d, 1); assert.deepEqual(first.map((x) => x.k + ':' + x.id).sort(), ['plaza:chess', 'shop:tea']); assert.deepEqual(landed(d, 1), []); assert.equal(d.street.show.length, 4);
 });
 test('没做好的摆设先不摆，做好以后下一单自动补上', () => { const d = rich(); d.special.done.casino = 1; SOON.add('plaza:tiger'); assert.deepEqual(back(d), []); SOON.clear(); assert.deepEqual(back(d), [{ k: 'plaza', id: 'tiger', at: 0 }]); });
 test('四套十二件一件不多一件不少，凑齐才算', () => {

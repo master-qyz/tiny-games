@@ -3,7 +3,7 @@
 //   how  'tap' 手指 / 鼠标（先看那个点上是不是真是它）　'keys' 只用方向键和 E　'pad' 只用十字键和 A / B（要 drive.mjs 开页时带 pad）
 //   see()                 现在在哪、开着哪块、演到哪段、钱、焦点停在哪
 //   press(选择器, 按多久, 到什么时候)  走到那个按钮上按下去，按够秒数（或者第三个函数说可以了）再松；→ true / 说不行的原因
-//   title() home({ skip }) 从标题到第一单门口；把回街的演出看完（点灯、抛袋子、新解锁的大卡都自己来），skip 'one' 每段跳、'all' 全跳
+//   title() home({ skip }) 从标题到第一单门口；把回街的演出看完（点灯、开门借货、新解锁的大卡都自己来），skip 'one' 每段跳、'all' 全跳
 //   shop({ policy, keep }) 该买的买，→ 买了哪些。policy plain 先街后装备 | saver 先装备 | street 只修街 | best 照界面上的“推荐”买 | random；keep 兜里至少留多少
 //   points() pockets() depart(i)  点技能；开道具页把装得下的都带上；开行动页挑第 i 张出发
 const V = () => globalThis.__vr, NAP = () => new Promise((r) => setTimeout(r, 0)), ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }, PADKEY = { up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT' };
@@ -14,7 +14,7 @@ class Street {
   constructor() { this.how = 'tap'; this.log = []; this.keysMax = 0; this.n = 7; }
   rnd() { this.n = (this.n * 1103515245 + 12345) & 0x7fffffff; return this.n / 0x7fffffff; }
   async run(secs, f = null) { const n = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < n; i++) { V().step(1 / 30); if (i % 6 === 5) await NAP(); if (f?.()) return true; } await NAP(); return !!f?.(); }
-  see() { const s = S(), q = (x) => { const e = document.querySelector(x); return !!e && e.checkVisibility({ checkVisibilityCSS: true }); }; return { at: V().name, going: !!V().switching, mode: s?.mode, page: s?.page || null, show: s?.runner?.id || null, lamp: q('[data-lamp]'), toss: q('.sh-throw'), cash: V().state.d.cash, shown: document.querySelector('.tb-cash')?.textContent, bill: q('.result'), runs: V().state.d.stat.runs }; }
+  see() { const s = S(), q = (x) => { const e = document.querySelector(x); return !!e && e.checkVisibility({ checkVisibilityCSS: true }); }; return { at: V().name, going: !!V().switching, mode: s?.mode, page: s?.page || null, show: s?.runner?.id || null, lamp: q('[data-lamp]'), cash: V().state.d.cash, shown: document.querySelector('.tb-cash')?.textContent, bill: q('.result'), runs: V().state.d.stat.runs }; }
 
   // ---------- 三种按法 ----------
   /** 走焦点：一步步按方向键走到 n 上。先在图上找最短的路，走丢了重找 */
@@ -48,7 +48,7 @@ class Street {
     const out = { secs: 0, shows: [], taps: 0, bad: [] }; for (const end = Date.now() + 6e4; Date.now() < end && (V().switching || V().name !== 'street');) { /* 机器忙的时候换场景要好几秒，按钟等，别按次数 */ await this.run(.05); await new Promise((x) => setTimeout(x, 15)); }
     while (out.secs < max && S().mode === 'home') {
       if (document.querySelector('.st > .result')) { await this.receipt(out, skip); continue; }
-      const s = this.see(); if (s.show && s.show !== out.shows.at(-1)) out.shows.push(s.show); if (s.lamp) { const r = await this.press('[data-lamp]'); r === true ? out.taps++ : out.bad.push(r); } else if (s.toss) { const r = await this.press('.sh-throw', 1.4, () => !!document.querySelector('.sh-throw.lock')); r === true ? out.taps++ : out.bad.push(r); await this.run(1.2); out.secs += 1.7; /* 圈变金色就松手，和人一样 */ } else if (skip) await this.poke(skip === 'all' ? .5 : .05); if (out.bad.length > 4) break; await this.run(.2); out.secs += .2;
+      const s = this.see(); if (s.show && s.show !== out.shows.at(-1)) out.shows.push(s.show); if (s.lamp) { const r = await this.press('[data-lamp]'); r === true ? out.taps++ : out.bad.push(r); } else if (skip) await this.poke(skip === 'all' ? .5 : .05); if (out.bad.length > 4) break; await this.run(.2); out.secs += .2;
     } await this.run(.3); out.secs = +out.secs.toFixed(1); out.mode = S().mode; if (out.mode === 'free') out.cards = await this.cards(out.bad); return out;
   }
   /** 新解锁的大卡：能带的先带上，再关掉。→ 弹过哪几张 */
@@ -92,9 +92,9 @@ class Street {
   }
   async pockets() {
     const r = await this.tab('kit'); if (r !== true) return r; const { d } = V().state;
-    // 储备库要留车位装金条和大件。记分牌、捆货绳都不用换车，也不改跑速和闪光键。
+    // 储备库要留车位装金条和大件。听诊器、喇叭都不用换车，也不改跑速和闪光键。
     if (d.story.ended) return d.kit.sets[d.kit.cur];
-    if (d.story.ch === 6) return this.pack(['score', 'strap']);
+    if (d.story.ch === 6) return this.pack(['steth', 'horn']);
     const tried = new Set(); for (let i = 0; i < 10; i++) { const b = [...document.querySelectorAll('.kp .kp-tile[aria-pressed=false]')].find((x) => !tried.has(x.dataset.focus)); if (!b) break; tried.add(b.dataset.focus); await this.press(b); } return d.kit.sets[d.kit.cur];
   }
   /** 行动页：挑第 i 张、出发。→ 进了哪儿 */

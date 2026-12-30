@@ -1,5 +1,5 @@
 // 口袋道具逐件剧本：摆好位置、照人那样按键、最后对数。剧本写在 tools/bots/kit.js 的 scripts 里。
-//   node tools/bot-kit.mjs [mitts-toss,hammer-wall|mitts|all] [--place=jewel] [--seed=7] [--lang=en] [--json]
+//   node tools/bot-kit.mjs [wok-shot,hammer-wall|tray|all] [--place=jewel] [--seed=7] [--lang=en] [--json]
 // 退出码 0 = 全过。skip = 这件事要等别的包（锁门、盖板）才试得了，不算失败
 import { openGame } from './bot-heist.mjs';
 

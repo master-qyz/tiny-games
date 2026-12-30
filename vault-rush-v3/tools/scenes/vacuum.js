@@ -12,6 +12,6 @@ const tiger = async () => {
   V.state._swap(d); await V.go('street', { mode: 'free' }); const S = V.cur; S.close(true); S.cam.to(plazaShot(S, 'tiger', 7.4, 5.6), 0); V.fast(1.2); if (had) SOON.add('plaza:tiger');
 };
 export default [
-  { id: 'kit.vacuum', kind: 'peak', run: peak, arg: { kit: 'vacuum,mitts,score,rabbit,bear' } },
+  { id: 'kit.vacuum', kind: 'peak', run: peak, arg: { kit: 'vacuum,wok,rabbit' } },
   { id: 'street.tiger', kind: 'peak', run: tiger },
 ];

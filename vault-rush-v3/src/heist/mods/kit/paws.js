@@ -19,7 +19,7 @@ export default class Paws {
   }
   // ---------------------------------------------------------------- 盖住响声
   noise(n) {
-    if (n.mute || !(n.sec > 0) || !LIST.has(n.kind)) return; const S = this.S; n.mute = true; this.n.hush++; this.n.saved += n.sec; if (this.cd > 0) return; this.cd = 0.4;
+    if (n.mute || !(n.sec > 0) || !LIST.has(n.kind)) return; const S = this.S; n.mute = true; if (S.run.usedKit) S.run.usedKit.paws = 1; this.n.hush++; this.n.saved += n.sec; if (this.cd > 0) return; this.cd = 0.4;
     S.audio.play('hushpuff'); S.ui.floatAt(_v.set(n.x, 2.1, n.z), S.camera, L('……', '…'), 'info', 0.85); S.fx.emit('dust', _v.set(n.x, 0.3, n.z), 3, { speed: 0.8, up: 0.8 });
   }
 
@@ -33,7 +33,7 @@ export default class Paws {
   /** 从底座上按满了拿走的才算换；捆到塔顶那种一把抄走的不算 */
   took(it, by) { if (it.type === 'trophy' && by === 'me' && !this.S.alarm && this.left > 0 && this.S.t - this.armT < 0.12) this.prize = it; }
   _swap() {
-    const S = this.S, T = S.level.trophy; this.left--; this.n.swaps++; S.run.decoy = (S.run.decoy || 0) + 1; this.bag.position.copy(T.top); this.bag.rotation.set(0.1, 0.5, 0.12); this.bag.visible = true; S.audio.play('hushpuff', { rate: 0.8 });
+    const S = this.S, T = S.level.trophy; this.left--; this.n.swaps++; if (S.run.usedKit) S.run.usedKit.paws = 1; S.run.decoy = (S.run.decoy || 0) + 1; this.bag.position.copy(T.top); this.bag.rotation.set(0.1, 0.5, 0.12); this.bag.visible = true; S.audio.play('hushpuff', { rate: 0.8 });
     if (S.api.chase.delay(K.delay - CHASE.hush)) { this.soft = true; this.until = S.t + K.delay; }
   }
   /** 底座撑不住了：自己拉那声闷的 */

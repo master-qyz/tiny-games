@@ -34,7 +34,7 @@ export default class Whistle {
   }
   build() {
     const S = this.S; this.o = wear(S.player.ch, 'chest', whistleProp(), { x: CHEST[0], y: CHEST[1], z: CHEST[2] }); this.wave = waveRing(); this.wave.visible = false; S.scene.add(this.wave); S.warm.push(this.wave);
-    if (S.api.crew.list.length) this.teach = new Once(S, { key: 'whistle', ic: 'whistle', title: TEXT.whistle.name, text: L('站到货旁边按 {tool}，伙计全来帮你搬', 'Stand by the loot and press {tool}. The whole crew comes running'), at: () => this._goal(), ok: () => this.n.pile > 0, say: L('对着门吹是探路，被追时吹是抱大腿', 'At a door it sends a scout. When you\'re chased, it\'s a leg hug.') });
+    if (S.api.crew.list.length) this.teach = new Once(S, { key: 'whistle', ic: 'whistle', title: TEXT.whistle.name, text: L('站到货旁边按 {tool}，伙计全来帮你搬', 'Stand by the loot and press {tool}. The whole crew comes running').replace('{tool}',S.run.kit.tool2 === 'whistle' ? '{tool2}' : '{tool}'), at: () => this._goal(), ok: () => this.n.pile > 0, say: L('对着门吹是探路，被追时吹是抱大腿', 'At a door it sends a scout. When you\'re chased, it\'s a leg hug.') });
   }
 
   // ---------------------------------------------------------------- 现在吹是什么意思
@@ -85,7 +85,7 @@ export default class Whistle {
   /** 头一回能抱大腿：喊一声该按哪个键 */
   _hint() {
     if (!this.S.alarm || this.used || this.told) return; if ((this.look = (this.look || 0) - 1) > 0) return; this.look = 12; const S = this.S, seen = S.state.d.seen; if (seen['kit.hug']) { this.told = true; return; }
-    if (this.what() !== 'hug' || this.hot[0].far > 6) return; this.told = true; seen['kit.hug'] = S.run.no || 1; S.floatP(L(`按 ${keyText('tool')}，叫伙计抱住他！`, `${keyText('tool')}: get your crew on him!`), 'gold', 1.1); S.audio.play('tick');
+    if (this.what() !== 'hug' || this.hot[0].far > 6) return; this.told = true; seen['kit.hug'] = S.run.no || 1; S.floatP(L(`按 ${keyText(S.run.kit.tool2 === 'whistle' ? 'tool2' : 'tool')}，叫伙计抱住他！`, `${keyText(S.run.kit.tool2 === 'whistle' ? 'tool2' : 'tool')}: get your crew on him!`), 'gold', 1.1); S.audio.play('tick');
   }
   label(k) {
     if (k !== 'tool') return null; const q = this.lb, w = this.what(), n = Math.ceil(this.cd); q.text = w === 'shut' ? L('锁着呢', 'Locked') : DO[w].btn; q.n = n > 0 ? n : undefined; q.busy = n > 0 || w === 'shut' || w === 'none' || w === 'away'; return q;

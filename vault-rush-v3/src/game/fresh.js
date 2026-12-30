@@ -1,7 +1,7 @@
 // 空档长什么样。读：所有人。写：只有 src/game/* 里的函数，写完由 State 发 state.bus 事件。
 // 加字段：先写需求单，由值守改这里和 save.test 的样本；已经发布以后还要 SCHEMA+1，并在 save.js 的 MIGRATE 里写怎么升。
 // 发布以后这里的默认值也不许改：存盘时会丢掉和默认一样的字段（save.js 的 slim），默认值一变，老玩家没动过的东西会悄悄跟着变。
-export const SCHEMA = 2;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
+export const SCHEMA = 3;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
 export const fresh = (now = Date.now()) => ({
   app: 'vault-rush-3', v: SCHEMA, rev: 0,   // rev：每存一次 +1，用来认出“别的标签页存得更新”
   seed: Math.imul(now ^ (now / 2 ** 32 | 0), 0x9e3779b1) & 0x7fffffff,      // 整个存档的总种子：今晚卡、发牌、街上每天的小变化都由它派生
@@ -13,6 +13,7 @@ export const fresh = (now = Date.now()) => ({
   tal: { power:0, combo:0, arm:0, apprais:0, calm:0, stall:0, luck:0, escape:0, drift:0, near:0, outlaw:0, insure:0 },       // 十二样技能各几级
 
   street: {
+    loan: null, returned: {}, // 正借着的大家伙，哪一晚还给了哪家店
     shops: { garage:1, noodle:0, tea:0, grocer:0, barber:0, laundry:0, gallery:0, club:0 },        // 0 没开，1–3 级
     plaza: {},        // 摆出来的：{ lamp:{ at:0, on:12 } }  at 选了第几个位置，on 第几单回来揭的幕。特殊地点送的、搬回来的也记这里
     build: [],        // 付了钱、等下一单回来揭幕：[{ k:'shop'|'plaza', id:'tea', to:1, at:0, on:7 }]
@@ -55,6 +56,6 @@ export const fresh = (now = Date.now()) => ({
     near:0, jumps:0, trains:0, leaps:0, close:0, bestHaul:0,
     pay: [],                                                         // 最近 40 单 [章, 地点号, 档, 到手, 秒, 手气]，调经济只看这个。手气 = 到手相当于几把尺子、再除以当时的装备有多强，失手记 0；老存档没有这一格
   },
-  seen: {},           // 见过的教学与提示 { cover:1, 'kit:mitts':1 }，值是第几单。'got:<道具>' 另有意思：没有 = 到手了还没跟他说过，1 = 弹过卡，2 = 道具页上看过（street/ui/found.js 写，旧存档第一次回街补）
+  seen: {},           // 见过的教学与提示 { cover:1, 'kit:wok':1 }，值是第几单。'got:<道具>' 另有意思：没有 = 到手了还没跟他说过，1 = 弹过卡，2 = 道具页上看过（street/ui/found.js 写，旧存档第一次回街补）
   look: { hood:'red', gift:0 },             // 帽兜颜色 red|old|gold；玩过前两版送的纪念帽兜：0 没有 1 该送 2 送过了
 });

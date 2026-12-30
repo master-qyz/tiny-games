@@ -31,7 +31,7 @@ test('外形：等级表直接就是存档的级数，换样那几级和铭牌�
 });
 test('建议：照上一单说话，最值的在前，买满的、买不了的不出现', () => {
   open(); try {
-    const d = fresh(); d.cash = 30000; const S = { ok: true, left: 0, full: {}, dent: 1, grabs: 0, stars: 1, lost: 0, fell: 0 }, top = (snap, kind = 'gear') => { d.street.snap = snap && { ...S, ...snap }; return advise(d, kind); };
+    const d = fresh(); d.stat.runs = ECO.skillAt; d.cash = 30000; const S = { ok: true, left: 0, full: {}, dent: 1, grabs: 0, stars: 1, lost: 0, fell: 0 }, top = (snap, kind = 'gear') => { d.street.snap = snap && { ...S, ...snap }; return advise(d, kind); };
     assert.equal(top({ full: { van: true }, left: 6 })[0].key, 'gear:cargo'); assert.match(top({ full: { van: true }, left: 6 })[0].why, /6/); assert.equal(top({ full: { bag: true } })[0].key, 'gear:backpack'); assert.equal(top({ full: { stack: true }, carryMax: 8 })[0].key, 'gear:exo');
     assert.ok(top({ roadBust: true, ok: false }).findIndex((x) => x.key === 'gear:armor') < 2); assert.ok(top({ grabs: 3 }).slice(0, 5).some((x) => x.key === 'gear:vest')); assert.ok(top(null).length === GEAR_IDS.length); assert.ok(top(null).every((x) => x.why && x.gain && x.ok === canBuy(d, x.key).ok));
     d.gear.cargo = GEAR.cargo.max; assert.ok(!top({ full: { van: true } }).some((x) => x.key === 'gear:cargo')); assert.deepEqual(top({}, 'tal'), [], '没有点数就不提技能'); d.xp = 1e4; const t = top({ busted: true, ok: false, grabs: 4 }, 'tal'); assert.equal(t.length, 12); assert.equal(t[0].key, 'tal:escape');
@@ -47,7 +47,7 @@ for (const [name, on] of [['现在开放的内容', false], ['全部内容', tru
   } finally { shut(); }
 });
 test('下一步：第一单 → 第一件装备 → 技能点 → 第一家店，点“去看看”去对的页', () => {
-  const d = fresh(0); d.seed = 3; assert.deepEqual([goal(d).id, goal(d).go.page], ['first', 'job']); playCard(d, ensure(d)[0]); const g = goal(d); assert.equal(g.id, 'gear'); assert.equal(g.go.page, pageOf(g.go.key)); assert.ok(buy(d, g.go.key).ok, '叫人买的一定买得起'); const t = goal(d); assert.equal(t.id, 'skill'); assert.equal(t.go.page, 'skill'); assert.ok(buy(d, t.go.key).ok);
-  const s = goal(d); assert.equal(s.id, 'shop'); assert.deepEqual([s.go.page, s.unit, s.need], ['street', 'cash', canBuy(d, s.go.key).cost]); d.cash = 1e6; assert.ok(buy(d, s.go.key).ok); assert.notEqual(goal(d).id, 'shop'); assert.equal(ECO.gift.length, 2);
+  const d = fresh(0); d.seed = 3; assert.deepEqual([goal(d).id, goal(d).go.page], ['first', 'job']); playCard(d, ensure(d)[0]); const g = goal(d); assert.equal(g.id, 'gear'); assert.equal(g.go.page, pageOf(g.go.key)); assert.ok(buy(d, g.go.key).ok, '叫人买的一定买得起'); assert.equal(goal(d).id,'search'); playCard(d,ensure(d)[0]); assert.ok(buy(d,'gear:cargo').ok); playCard(d,ensure(d)[0]); const t = goal(d); assert.equal(t.id, 'skill'); assert.equal(t.go.page, 'skill'); assert.ok(buy(d, t.go.key).ok);
+  playCard(d,ensure(d)[0]); assert.equal(d.street.loan,'wok'); playCard(d,ensure(d)[0]); const s = goal(d); assert.equal(s.id, 'shop'); assert.deepEqual([s.go.page, s.unit, s.need], ['street', 'cash', canBuy(d, s.go.key).cost]); d.cash = 1e6; assert.ok(buy(d, s.go.key).ok); assert.notEqual(goal(d).id, 'shop'); assert.equal(ECO.gift.length, 2);
 });
 test('看建议、看下一步都不改存档', () => { const d = fresh(0); d.cash = 1e5; const was = JSON.stringify(d); advise(d); goal(d); assert.equal(JSON.stringify(d), was); });

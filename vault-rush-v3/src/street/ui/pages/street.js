@@ -1,23 +1,21 @@
-// 老街：八家店、十样摆设，一行一处。每行写清三件事：长期好处现在 → 以后、升这一级送什么、多少钱。
-// 从上往下：现在买得起的（店和摆设混着排，便宜的在前）、正在盖的、还要攒钱的、已经弄好的；后面几章才开放的收成一行，点一下才展开。
-// 点一行，镜头推到那一处；点街上的店，也会打开这一页停在它那行。摆设选中以后在行里挑位置，街上当场先摆出来给你看。
+// 刚开张或刚还东西的铺子放在最上头，其余按修缮进度排。
+import { again, repairLevel } from '../../../game/progress.js';
+import { bigOf, borrow } from '../../../game/kit.js';
+import { TEXT } from '../../../data/kit.js';
 import { fill, h, money } from '../../../core/util.js';
 import { L } from '../../../i18n.js';
-import { PLAZA, RELICS, SHOPS } from '../../../data/street.js';
+import { PLAZA, RELICS, SHOPS, COUNTER } from '../../../data/street.js';
 import { SHOTS } from '../../../data/town.js';
 import { move } from '../../../game/street.js';
 import { chapterOf } from '../../../game/story.js';
 import { icon } from '../../../ui/icons.js';
-import { bar, kick, pips, setPips } from '../../../ui/widgets.js';
+import { bar, kick } from '../../../ui/widgets.js';
 import { canBuy, next, plazas, shops, whyNot } from '../model.js';
 import { placePic } from '../pics.js';
 import { effSay, priceButton, stampRow } from '../rows.js';
 import { group } from './gear.js';
 
-const ABC = ['A', 'B', 'C'], LINE = {
-  garage: L('咱家的车库', 'Home base'), noodle: L('王婶的汤，凌晨三点还热着', "Auntie Wang's soup, hot at 3 a.m."), tea: L('说书先生什么都知道', 'The storyteller knows every bank'), grocer: L('陈伯什么都卖', 'Uncle Chen sells everything'), barber: L('阿强手比剪子快', "Ah Qiang's paws beat his scissors"),
-  laundry: L('孙阿婆什么都洗得干净', 'Granny Sun gets anything clean'), gallery: L('梅姨一眼看出真假', 'Auntie Mei can spot a fake'), club: L('阿龙把着门', "Long's on the door"),
-}, WHAT = {
+const ABC = ['A', 'B', 'C'], WHAT = {
   lamp: L('三盏路灯，两丛花', 'Three lamps, two flower beds'), chess: L('两位大爷，一盘下不完的棋', 'Two grandpas, one endless game'), grill: L('香味能飘到街口', 'You can smell it from the corner'), line: L('床单和鸽子，风一吹就动', 'Sheets, pigeons and a breeze'), lantern: L('天一黑，整条街都是暖的', 'Warm light over the whole street'),
   candy: L('红亮亮插满一把，小孩排队', 'A whole bundle of them. Kids will queue'), toycar: L('发条铁皮猫，只会倒着走', 'Wind-up tin cats. They only walk backwards'), tree: L('树底下坐一圈人', 'A ring of neighbours in the shade'), teatable: L('一壶茶坐一下午', 'One pot, all afternoon'), dance: L('音响一响，阿姨们就来', 'Hit play and the aunties appear'),
 };
@@ -28,15 +26,16 @@ export function streetPage(U, o = {}) {
     if (sel === id && move) return; const was = sel; sel = id; U.item = id; if (was && was !== id) S.town.unpreview(); for (const [k, r] of rows) r.classList.toggle('sel', k === id); rows.get(was)?.sync(); rows.get(id)?.sync(); if (!id) return;
     if (SHOPS[id]) { if (move) S.cam.to(SHOTS[id] ? id : 'over', .6); S.light.focus(S.town.chunks.get(id) || null); const p = S.town.spot(id); S.folk.focus(p.x, p.z, false); } else { S.light.focus(null); if (move) S.cam.to('over', .5); rows.get(id).look?.(); }
   };
-  const K = (id) => (SHOPS[id] ? 'shop:' : 'plaza:') + id, state0 = (id) => { const { ok, why } = canBuy(state.d, K(id)); return ok ? 'can' : why === 'here' ? 'here' : why === 'cash' || why === 'queue' ? 'save' : why === 'chapter' || why === 'soon' ? 'later' : 'done'; };
-  /* 开着页的时候不再换位置：分组和次序只在打开那一刻排 */ const box = { can: [], here: [], save: [], done: [], later: [] }; for (const id of [...shops(), ...plazas()]) box[state0(id)].push([next(state.d, K(id)).price || 0, id]); for (const k of ['can', 'save']) box[k].sort((a, b) => a[0] - b[0]);
+  const K = (id) => (SHOPS[id] ? 'shop:' : 'plaza:') + id, state0 = (id) => { const { d } = state; if (SHOPS[id] && (d.street.loan === bigOf(id) || d.street.returned[id] === d.stat.runs && d.street.shops[id] < repairLevel(id))) return 'desk';
+    const { ok, why } = canBuy(d, K(id)); return ok ? 'can' : why === 'missing' || why === 'loan' ? 'closed' : why === 'here' ? 'here' : why === 'cash' || why === 'queue' ? 'save' : why === 'chapter' || why === 'soon' ? 'later' : 'done'; };
+  /* 开着页的时候不再换位置：分组和次序只在打开那一刻排 */ const box = { desk:[], closed:[], can: [], here: [], save: [], done: [], later: [] }; for (const id of [...shops(), ...(state.d.story.ch > 1 ? plazas() : [])]) box[state0(id)].push([next(state.d, K(id)).price || 0, id]); for (const k of ['can', 'save']) box[k].sort((a, b) => a[0] - b[0]);
   const make = ([, id]) => { const r = SHOPS[id] ? shopRow(U, id, focusOn) : plazaRow(U, id, focusOn, () => sel === id); rows.set(id, r); return r; }, part = (k, title, note) => (box[k].length ? group(title, note, h('div.rows', box[k].map(make))) : null);
   const far = box.later.filter(([, id]) => SHOPS[id]), farBox = h('div.rows', { hidden: true }, far.map(make)), wait = h('button.later', { type: 'button', 'data-focus': 'later', 'aria-expanded': 'false', onclick: () => { U.audio.play('click'); unfold(farBox.hidden); } }, icon('lock'), h('div', h('b', L(`还有 ${box.later.length} 处，后面几章开放`, `${box.later.length} more open in later chapters`)), h('span', box.later.map(([, id]) => (SHOPS[id] || PLAZA[id]).name).join(L('、', ', ')))), far.length ? icon('arrow') : null);
   const unfold = (on) => { if (!far.length) return; farBox.hidden = !on; wait.classList.toggle('open', on); wait.setAttribute('aria-expanded', String(on)); };
   const page = {
-    title: L('老街', 'Street'), sub: L('修好一处，好处一直都在', 'Every repair pays off for good'), keep: !!o.id, cls: '.p-town',
+    title: L('老街', 'Street'), sub: L('先用一晚，修好就归你','Try it tonight. Fix it to keep it.'), keep: !!o.id, cls: '.p-town',
     body: [h('div.chbar', h('div', pn, pt), num, pb),
-      part('can', L('现在买得起', 'You can afford these'), L('动工以后，下一单回来就开张', 'Work starts now and it opens after your next job')), part('here', L('正在盖', 'Under way'), L('下一单回来开张', 'Opens after your next job')), part('save', L('攒够钱就能修', 'Save up for these'), L('票根上写着还差多少', 'The ticket says how much is missing')), part('done', L('弄好了的', 'Done'), L('好处一直都在', 'The bonus stays on')), box.later.length ? wait : null, farBox],
+      part('desk', L('店主有话说','A word from the owner'), ''), part('can', L('现在买得起', 'You can afford these'), ''), part('here', L('正在盖', 'Under way'), L('下一单回来开张', 'Opens after your next job')), part('save', L('攒够钱就能修', 'Save up for these'), L('票根上写着还差多少', 'The ticket says how much is missing')), part('done', L('弄好了的', 'Done'), ''), part('closed',L('还没开张','Still closed'),''), box.later.length ? wait : null, farBox],
     note: () => { const n = [...rows].filter(([id]) => canBuy(state.d, K(id)).ok).length; return n ? L(`${n} 样买得起`, `${n} you can afford`) : ''; },
     start: () => (sel && rows.get(sel)?.btn) || [...rows.values()].find((r) => r.btn?.classList.contains('can'))?.btn || rows.values().next().value.btn,
     /** 街上点了哪家：停到那一行 */
@@ -47,18 +46,20 @@ export function streetPage(U, o = {}) {
   if (o.id && rows.has(o.id)) queueMicrotask(() => { if (S.pane === page) page.pick(o.id, o.flash !== false); }); return page;
 }
 
-function shopRow(U, id, pick) {
-  const { state } = U, k = 'shop:' + id, s = SHOPS[id], lvl = h('span.row-lv.num'), tag = h('span.tag.best', { hidden: true }, L('推荐', 'Best buy')), pip = pips(0, 3), eff = h('div.row-effs'), gift = h('div.row-gift'), btn = priceButton((b) => { pick(id); U.buy(k, b); }, { 'data-focus': 's-' + id }, U);
-  const el = h('div.row.haspic', { 'data-item': id, onclick: (e) => { if (!e.target.closest('.pb')) { U.audio.play('tab'); pick(id); } } }, h('div.row-pic', placePic(id)), h('div.row-main', h('div.row-name', s.name, lvl, tag), h('div.row-desc', LINE[id]), eff, gift, pip), btn); let was = null;
+function shopRow(U,id,pick) {
+  const { state } = U, k = 'shop:' + id, s = SHOPS[id], c = COUNTER[id], item = bigOf(id), name = TEXT[item].name, level = h('span.row-lv.num'), note = h('strong'), btn = priceButton((b) => { pick(id); U.buy(k,b); },{ 'data-focus':'s-' + id },U);
+  const el = h('div.row.shop-card',{ 'data-item':id,onclick:(e) => { if (!e.target.closest('button')) pick(id); } });
+  if (!state.d.relics.home[s.relic] && state.d.street.shops[id] < repairLevel(id)) {
+    el.append(h('div.row-main',h('div.row-name',s.name),h('div.row-desc',L('还没找到他丢的东西','Still looking for the missing heirloom')))); el.sync = () => {}; return el;
+  }
+  const loan = h('button.btn.teal.small',{ type:'button','data-focus':'lend-' + id, onclick:() => { if (!borrow(state.d,id)) return; state.touch(); U.sync(); } },L('再借一晚','Borrow again'));
+  el.append(h('img',{ src:import.meta.env.BASE_URL + 'shops/' + c.pic + '.webp',alt:c.rule }),h('div.row-main',h('div.row-name',s.name,level),h('b',name + L(' · ',' · ') + c.rule),note,h('div',L('二级 · ','Lv 2 · ') + c.two),h('div',L('三级 · 每晚一次 · ','Lv 3 · Once a night · ') + c.three),loan),btn);
   el.sync = () => {
-    const { d } = state, n = next(d, k), r = canBuy(d, k), b = d.street.build.find((x) => x.k === 'shop' && x.id === id), full = n.full, relic = n.relic, sig = [n.lv, !!b].join();
-    if (sig !== was) {
-      if (was != null) { kick(el, 'bump'); if (b) stampRow(el, L('动工', 'STARTED')); } was = sig; lvl.textContent = b ? L('正在盖', 'Under way') : n.lv ? L(`${n.lv} 级`, `Lv. ${n.lv}`) : L('没开张', 'Closed'); setPips(pip, n.lv, !!b); el.classList.toggle('owned', n.lv > 0); el.classList.toggle('maxed', full); el.classList.toggle('building', !!b);
-      fill(eff, effSay([n.lv ? n.say[0] : '', n.say[1]], { lv: n.lv, max: full }));
-      const g = full ? [] : n.gives || []; fill(gift, relic && !b ? h('span.gift.need', icon('rl_' + relic.id), h('span', L(`三级要等「${relic.name}」搬回家`, `Level 3 needs ${relic.name}`))) : g.map((x) => h('span.gift', icon(x.id), h('span', x.crew ? L(`来个伙计：${x.name}`, `Crew: ${x.name}`) : L(`送道具：${x.name}`, `Gadget: ${x.name}`))))); gift.hidden = !gift.firstChild;
-    }
-    const soon = r.why === 'chapter' ? L('下一章开放', 'Next chapter') : r.why === 'soon' ? L('还在画图纸', 'Coming later') : ''; btn.sync({ cost: relic || soon || b ? 0 : r.cost || n.price, have: d.cash, max: full, owned: L('修满了', 'Complete'), name: s.name, label: n.lv ? L('升级', 'Upgrade') : L('开张', 'Open'), runs: r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0, wait: full ? '' : b ? L('正在盖，下一单回来开张', 'Opens after your next job') : relic ? L('找老物件', 'Find it') : soon || (r.why === 'cash' || r.ok ? '' : whyNot(r)) });
-    btn.disabled = !!relic; tag.hidden = U.best !== k || full; el.classList.toggle('pick', !tag.hidden);
+    const { d } = state, n = next(d,k), r = canBuy(d,k), borrowed = d.street.loan === item, first = n.lv < repairLevel(id), wait = r.why === 'chapter' ? L('下一章','Next chapter') : r.why === 'here' ? L('正在盖','Under way') : r.ok || r.why === 'cash' ? '' : whyNot(r);
+    level.textContent = first ? '' : L('级别 ','Lv ') + n.lv;
+    note.textContent = borrowed ? L('借的 · 今晚自动带上','Borrowed · Packed for tonight') : first ? L('值不值？修好就归你。','Worth it? Fix it to keep it.') : '';
+    loan.hidden = !again(d,id); el.classList.toggle('owned',!first);
+    btn.sync({ cost:r.cost || n.price,have:d.cash,max:n.full,owned:L('修满了','Complete'),name:s.name,label:first ? L('修好它','Fix it') : L('升级','Upgrade'),runs:r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0,wait:n.full ? '' : borrowed && !d.street.returned[id] ? L('先用一晚','Try it first') : wait });
   }; el.btn = btn; return el;
 }
 

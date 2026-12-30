@@ -4,35 +4,31 @@ import { L } from '../i18n.js';
 import { KIT } from './tune/kit.js';
 export const COLS = ['fly','high','loud','risk','hush','fine','heavy','crew'];
 export const ITEMS = {
-  jack:     { col:'heavy', size:1, from:['garage',1],  uses:'action', plug:1, moves:['atm','piano','safe'] },   // moves：带着它，场上这几样摆设不焊死，交给插件推
+  jack:     { col:'heavy', size:1, from:['garage',2],  uses:'action', plug:1, moves:['atm','piano','safe'] },   // moves：带着它，场上这几样摆设不焊死，交给插件推
   trailer:  { col:'heavy', size:2, from:['garage',2],  uses:'auto',   plug:1, ban:['roadster'] },
   twin:     { col:'heavy', size:1, from:['garage',2],  uses:'action', plug:1 },
   vacuum:   { col:null,    size:1, from:['casino',1],  uses:'auto',   plug:1 },
   wok:      { col:'fly',   size:2, from:['noodle',1],  uses:'tool',   plug:1, key:1, moves:['atm','safe'], moveLv:2 },
-  mitts:    { col:'fly',   size:2, from:['noodle',2],  retired:true, uses:'throw',  plug:1 },
-  score:    { col:'fly',   size:1, from:['noodle',2],  retired:true, uses:'auto',   plug:1 },
   tramp:    { col:'fly',   size:1, from:['noodle',2],  uses:'tool',   plug:1, key:1 },
   tray:     { col:'high',  size:2, from:['tea',1],     uses:'tool',   plug:1, key:1 },
-  strap:    { col:'high',  size:1, from:['tea',1],     uses:'action', plug:1 },
   skates:   { col:'high',  size:1, from:['tea',2],     uses:'auto',   plug:1 },
   hammer:   { col:'loud',  size:2, from:['grocer',1],  uses:'tool',   plug:1, key:1 },
-  horn:     { col:'loud',  size:1, from:['grocer',1],  uses:'action', plug:1 },
-  dyna:     { col:'loud',  size:1, from:['grocer',2],  uses:'tool',   plug:1, key:1 },
+  horn:     { col:'loud',  size:1, from:['grocer',2],  uses:'action', plug:1 },
   cape:     { col:'risk',  size:2, from:['barber',1],  uses:'tool',   plug:1, key:1 },
-  ticker:   { col:'risk',  size:1, from:['barber',1],  uses:'auto',   plug:1 },   // 赌徒怀表。不叫 watch：LOOT 里已有 watch（名表）
+  ticker:   { col:'risk',  size:1, from:['barber',2],  uses:'auto',   plug:1 },   // 赌徒怀表。不叫 watch：LOOT 里已有 watch（名表）
   hoodie:   { col:'risk',  size:1, from:['barber',2],  uses:'auto',   plug:1 },
   paws:     { col:'hush',  size:2, from:['laundry',1], uses:'action', plug:1 },
-  steth:    { col:'hush',  size:1, from:['laundry',1], uses:'action', plug:1 },
+  steth:    { col:'hush',  size:1, from:['laundry',2], uses:'action', plug:1 },
   uniform:  { col:'hush',  size:1, from:['mansion',1], uses:'auto',   plug:1 },
   roadster: { col:'fine',  size:2, from:['gallery',1], uses:'auto',   plug:0, ban:['trailer'] },
-  loupe:    { col:'fine',  size:1, from:['gallery',1], uses:'auto',   plug:1 },
+  loupe:    { col:'fine',  size:1, from:['gallery',2], uses:'auto',   plug:1 },
   whistle:  { col:'crew',  size:2, from:['club',1],    uses:'tool',   plug:1, key:1 },
 };
 /** 伙计。walks 能不能下车走路；shop 归哪家店定级 */
 export const CREW = {
   rabbit:  { size:1, from:['garage',1], shop:'garage', walks:1 },
-  bear:    { size:1, from:['tea',1],    shop:'tea',    walks:1 },
-  raccoon: { size:1, from:['grocer',1], shop:'grocer', walks:1 },
+  bear:    { size:1, from:['tea',2],    shop:'tea',    walks:1 },
+  raccoon: { size:1, from:['grocer',2], shop:'grocer', walks:1 },
   hacker:  { size:1, from:['gallery',2],shop:'gallery',walks:0 },
   driver:  { size:1, from:['club',2],   shop:'club',   walks:0 },
 };
@@ -56,16 +52,12 @@ export const TEXT = {
   trailer:  T(L('拖斗','The Trailer'), L('车位翻倍，多一个装货点；车要报废时替你挡最后一下','Double the space, a second loading spot, and it takes the last hit for you.'), L('多挨两成撞；它一挡，里面的货就没了','Bumps hurt 20% more. If it takes that hit, its cargo is gone.')),
   twin:     T(L('双头绞盘','Twin Winch'), L('同时拖两尊金像，你去干别的','Reels in two statues while you do something else.'), L('缆绳横过大厅，保安会割','Guards can cut the cables.')),
   vacuum:   T(L('老式吸尘器','Grandma\'s Vacuum'), L('跑过钞票架不用停，压成真空砖，只占一半地方','Run past the cash and it hops in. Bricks take half the space.'), L('每吸一处，安保早到 1 秒','Every shelf brings security 1 second closer.')),
-  wok:      T(L('王婶的大铜锅','Auntie Wang’s Wok'), L('连人带货分锅弹回车旁。二级能弹重货，三级能搬一屋','Send loot or yourself back. Level 2 adds heavy loads, level 3 clears a room.'), L('锅响招保安，当心他一脚踹翻','Guards hear the clang and kick it over.')),
-  mitts:    T(L('隔热大手套','Oven Mitts'), L('钱袋、整包钞票、金条都能扔，最远 9 米；镇店货能往前抛 4 米','Throw sacks, cash packs and gold up to 9\u00a0m. Toss the Showpiece 4\u00a0m ahead.'), L('拿货慢 15%，画不能扔','Grabbing is 15% slower. Please don\'t throw paintings.')),
-  score:    T(L('记分牌','Scoreboard'), L('连着投进车，一个比一个值钱，最多加三成','Every shot in a row pays more, up to +30%.'), L('投偏一次清零','Miss once and it\'s back to zero.')),
-  tramp:    T(L('蹦床','Trampoline'), L('货弹进车算两次连中，保安踩上去也弹开','Bounce shots count twice. Guards bounce too.'), L('占道具键，一趟一张','Uses the gadget button. One per job.')),
-  tray:     T(L('大茶盘','Tea Tray'), L('路过就往上摞，到车尾自动卸。二级滑行过门，三级一晚直送一次','Stack on the move. Auto-unload at the van. Lv. 2 rolls and ducks. Lv. 3 aims once a night.'), L('急转会倒，朝歪的方向跑。先放盘再开锁、搬大件','Run into the lean to save it. Set it down to pick locks or move big cargo.')),
-  strap:    T(L('捆货绳','Bungee Cord'), L('塔顶再捆一件，撞上东西少掉货','Strap one more item on top. Spill less on impact.'), L('塔一倒，捆着的一起摔','When the tower goes, so does the passenger.')),
+  wok:      T(L('弹簧锅','Spring Wok'), L('把货放进锅里，货自己飞回车上','Launch a whole load straight into the van.'), L('锅要晾一晾','Let the wok cool between loads.')),
+  tramp:    T(L('蹦床','Trampoline'), L('货能弹进车，保安也能弹开','Bounce loot into the van and guards out of the way.'), L('占道具键，一趟一张','Uses the gadget button. One per job.')),
+  tray:     T(L('大茶盘','Tea Tray'), L('路过的货自己摞上盘，到车尾从底下卸','Stack loot as you walk and unload from the bottom at the van.'), L('急转会倒，朝歪的方向跑。先放盘再开锁、搬大件','Run into the lean to save it. Set it down to pick locks or move big cargo.')),
   skates:   T(L('滑轮鞋','Roller Skates'), L('快三成半，松手还能滑 6 米','35% faster, and you keep rolling for 6 m.'), L('刹不住，塔更晃；抱着镇店货时不加速','No brakes, wobblier tower. No boost with the Showpiece.')),
   hammer:   T(L('大铁锤','Big Hammer'), L(`一锤开${KIT.hammer.r}米内的柜、锁、闸和裂墙，跑过就收货`,`Break cases, locks, shutters and cracked walls within ${KIT.hammer.r}m. Run over loot to collect.`), L(`每锤扣${KIT.hammer.sec}秒，铃响后催下一波保安`,`Costs ${KIT.hammer.sec}s per swing. After the bell, the next wave arrives sooner.`)),
   horn:     T(L('大喇叭','Loudspeaker'), L(`放下后${KIT.horn.live}秒，保安听见动静就往喇叭跑`,`For ${KIT.horn.live}s, every noise draws guards to the speaker.`), L('照样扣秒，捡回来还能再放一次','Noise still costs time. Pick it up for one more use.')),
-  dyna:     T(L('定向炸药','Pop Charges'), L('每趟两发，把裂缝墙炸成近路','Two per job. Turns cracked walls into shortcuts.'), L('占道具键；每炸一次安保早到约 9 秒','Uses the gadget button. Each blast costs about 9 seconds.')),
   cape:     T(L('斗牛红布','Red Cape'), L('抖一下，附近的保安全冲过来摔一跤','One flick and every guard nearby charges, then trips.'), L('占道具键；抱着货时一晚只能抖一次','Uses the gadget button. Only once a night with your paws full.')),
   ticker:   T(L('赌徒怀表','Gambler\'s Watch'), L('钟走完以后拿的货多值四成，每多撑 10 秒再加两成','Take it after the clock runs out: +40%, then +20% every 10 seconds.'), L('钟走完以前拿的少收 12%','Take it earlier and it pays 12% less.')),
   hoodie:   T(L('同款红帽衫','Matching Hoodie'), L('副驾驶穿得和你一样，每来一波保安先追他 6 秒','Your passenger dresses like you. Every wave chases him first, for 6 seconds.'), L('他会扔下货，抱头乱跑','He drops everything and runs in circles.')),
@@ -86,14 +78,11 @@ export const TEXT = {
 export const HOW = {
   jack:    L('站在大件旁按 {action} 推走，再按一下松手','Press {action} by big stuff to push it. Press again to let go'),
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
-  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，空手按住弹回车旁','{tool} sets up or packs the wok. {action} sends loot. Hold with empty paws to fly back.'),
-  mitts:   L('按住 {throw}，金圈套住了就松手','Hold {throw}, let go when the gold ring is on'),
+  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，空手长按 {action} 弹回车旁','{tool} sets up or packs the wok. {action} sends loot. Hold with empty paws to fly back.'),
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
   tray:    L('按 {tool} 放下或端起，按 {throw} 朝前倒，三级按住直送车尾','Press {tool} to set down or lift. {throw} tips it forward. Hold at Lv. 3 to aim for the van.'),
-  strap:   L('抱着金塔，走到货旁按住 {action}','Tower in paws, hold {action} next to the goods'),
   hammer:  L('空手按住 {tool}，金圈亮了松手砸','With free paws, hold {tool} and release when the ring lights up'),
   horn:    L('空手在空地按住 {action} 放下，回到旁边按 {action} 捡回','Hold {action} on open ground to plant it. Press {action} nearby to retrieve it'),
-  dyna:    L('按 {tool} 贴在裂缝墙上，走开','Press {tool} at a cracked wall, then walk away'),
   cape:    L('按 {tool} 抖一下','Press {tool} for a flick'),
   paws:    L('镇店货旁多按一会儿 {action}，换上沙袋','Hold {action} a bit longer to swap in a sandbag'),
   steth:   L('盖着的门边按住 {action} 听一秒','Hold {action} by a closed door for a second'),
@@ -103,9 +92,8 @@ export const HOW = {
 /** 触屏按钮上的字：中文不超过 4 个字，英文不超过 6 个字母 */
 export const BTN = {
   wok: L('架锅','Set wok'), wokOff: L('收锅','Pack'), wokIn: L('下锅','Launch'), wokFly: L('弹回车','Fly'), wokUp: L('扶正','Fix'), wokAll: L('满汉全席','Feast'),
-  jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), mitts: L('抛','Throw'), tramp: L('蹦床','Bounce'), trampOff: L('收回','Pack'),
+  jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), tramp: L('蹦床','Bounce'), trampOff: L('收回','Pack'),
   tray: L('放茶盘','Park'), trayUp: L('端茶盘','Lift'), trayTip: L('倒！','Tip!'),
-  strap: L('捆上去','Strap'), hammer: L('按住·砸','Smash'), dyna: L('炸药','Charge'), cape: L('红布','Cape'), paws: L('换沙袋','Swap'), steth: L('按住·听','Listen'), whistle: L('吹哨','Blow'), flash: L('闪光','Flash'),
 };
 /** 两件放一起会互相拆台的，面板提一句。[道具, 道具, 中, 英] */
 export const ODD = [['hammer','paws','软垫盖不住铁锤的声音','The paws can\'t hush the hammer']];

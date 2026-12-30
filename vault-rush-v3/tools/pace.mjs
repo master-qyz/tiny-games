@@ -46,10 +46,10 @@ export function sim(who, seed = 1, { style = 'even', all = false } = {}) {
   /** 打一张卡，记下碰上了什么新的 */
   const play = (card, { chain = false, m = 1, k = 1, f = c.fail, tally = null } = {}) => {
     const s0 = structuredClone({ seen: d.story.seen, home: d.relics.home, sets: d.special.open }), ch = d.story.ch, ok = r() >= f, run = playCard(d, card, { roof: process.argv.includes('--roof'), ok, k: c.haul * k * (.8 + .4 * r()), chain, take: !!card.bounty && r() < .6, tally, relic: r() < c.find[Math.min(2, (d.relics.heard[card.shadow] || 0))] * c.carry }), p = run.plan, nov = [], st = [];
-    if (props.length) nov.push('新道具 ' + props.shift()); if (chain) nov.push(...once('chain', '连环劫'));
+    if (run.kit.loan) nov.push(...once('loan.' + run.kit.loan, '借用 ' + run.kit.loan)); if (chain) nov.push(...once('chain', '连环劫'));
     if (p.beat && p.beat !== 'free' && !s0.seen[p.beat]) nov.push(p.beat); if (p.treat && d.story.seen[p.treat] && !s0.seen[p.treat]) nov.push(p.treat); for (const [x, w] of [[p.big !== 'fakecat' && p.big, '大活 '], [p.mini, '小活 '], [p.act && 'act' + p.act, '零号金库 '], [p.lamp, '灯 ']]) if (x) nov.push(...once(w + x, w + x));
     if (run.place.kind === 'special') { const n = (d.special.done[card.place] || 0); if (n <= 3) nov.push(...once(card.place + n, `${card.place} 第 ${n} 次`)); } if (run.relic) { const id = run.relic.id; nov.push(...once('hear ' + id, '听见 ' + RELICS[id].name)); if (d.relics.home[id] && !s0.home[id]) nov.push('到家 ' + RELICS[id].name); }
-    for (const x of run.sum?.show || []) { if (x.k === 'shop') { st.push(`${SHOPS[x.id].name} ${x.to} 级`); if (x.to < 3) props.push(`${SHOPS[x.id].name} ${x.to} 级给的`); } else if (['plaza', 'set', 'part', 'fake'].includes(x.k)) st.push(x.k === 'set' ? SETS[x.id].name : x.id || x.k); }
+    for (const x of run.sum?.show || []) { if (x.k === 'opening') st.push(SHOPS[x.id].name); if (x.k === 'shop') { st.push(`${SHOPS[x.id].name} ${x.to} 级`); if (x.to < 3) nov.push(`${SHOPS[x.id].name} ${x.to} 级给的`); } else if (['plaza', 'set', 'part', 'fake'].includes(x.k)) st.push(x.k === 'set' ? SETS[x.id].name : x.id || x.k); }
     t += c.min * m * (ok ? 1 : .72) + (st.length ? c.look : 0); const n = p.act ? 0 : shopping(d, style); bought += n; t += Math.min(3, n) * c.look * .4; idle = n ? 0 : idle + 1; if (!end) dry = Math.max(dry, idle);
     log.push({ job: log.length + 1, t: t / 60, ch, place: card.place, ok, nov, st, chain, street: sites(d) }); return run;
   };

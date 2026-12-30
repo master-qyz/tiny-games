@@ -96,26 +96,24 @@ async function street(save) {
 /** 上一单带回来各种东西的存档 → [存档, homecoming] */
 function returns(kind) {
   const d = fresh(1), s = d.street; d.stat.runs = 6; d.story.ch = 3; s.shops.noodle = 1; s.shops.tea = 1; s.plaza.chess = { at: 0, on: 2 }; const h = { snap: { pieces: 9, rich: 1 }, first: false, unveils: [], relic: null, kit: null, box: false, part: null, fake: false, tierUp: null, news: null, reacts: [] }, show = (it) => { s.show.push(it); return it; };
-  if (kind === '第一单') { d.stat.runs = 1; d.story.ch = 1; s.shops.tea = 0; delete s.plaza.chess; h.first = h.box = true; h.unveils = [show({ k: 'shop', id: 'noodle', from: 0, to: 1 })]; show({ k: 'box' }); show({ k: 'gift', id: 'old' }); }
+  if (kind === '第一单') { d.stat.runs = 1; d.story.ch = 1; s.shops.noodle = s.shops.tea = 0; delete s.plaza.chess; h.first = h.box = true; show({ k: 'box' }); }
   if (kind === '一家店加一样摆设') { s.shops.barber = 1; s.plaza.lamp = { at: 1, on: 6 }; h.unveils = [show({ k: 'shop', id: 'barber', from: 0, to: 1 }), show({ k: 'plaza', id: 'lamp', at: 1 })]; }
   if (kind === '被抓，四处一起') { h.snap = { busted: true, pieces: 2 }; s.shops.noodle = 2; s.shops.grocer = 1; s.plaza.grill = { at: 0, on: 6 }; s.plaza.line = { at: 1, on: 6 }; h.unveils = [show({ k: 'shop', id: 'noodle', from: 1, to: 2 }), show({ k: 'shop', id: 'grocer', from: 0, to: 1 }), show({ k: 'plaza', id: 'grill', at: 0 }), show({ k: 'plaza', id: 'line', at: 1 })]; }
   if (kind === '老物件凑齐一套') { d.relics.home = { pot: 2, parrot: 3, cannon: 6 }; s.shops.tea = 3; s.shops.noodle = 3; s.shops.grocer = 3; h.relic = { id: 'cannon', at: 'shop' }; h.kit = 'band'; show({ k: 'relic', id: 'cannon' }); show({ k: 'set', id: 'band' }); h.unveils = [show({ k: 'shop', id: 'grocer', from: 2, to: 3 })]; h.tierUp = 3; }
   s.tier = PHASES.filter((p) => p.id < 5 && p.from <= sites(d)).at(-1).id; return [d, h];
 }
 const shows = (h) => playlist({ ...h, kit: null }).concat(h.kit ? [combine(h.kit, { art: band, items: [{ k: 'set', id: h.kit }] })] : []);
-/** 第一单那段要玩家动手：点灯、按住抛 */
-const hands = (S) => { let down = 0; S.env.ui.lamp = () => new Promise((ok) => setImmediate(ok)); return () => { if (S.R.id !== 'gift') return; if (++down % 40 === 5) S.R.press(); if (down % 40 === 16) S.R.release(); }; };
 /** 一样：数差不过 0.15（人站到位有一点点差、角度差一整圈都算一样），别的一个字不差 */
 const same = (a, b, why) => { if (typeof b === 'number') { const d = Math.abs(a - b); assert.ok(d < .15 || Math.abs(d - Math.PI * 2) < .15, `${why}：${a} 和 ${b}`); } else if (b && typeof b === 'object') { assert.deepEqual(Object.keys(a), Object.keys(b), why); for (const k in b) same(a[k], b[k], `${why}.${Array.isArray(b[k]) && typeof b[k][0] === 'string' ? b[k][0] : k}`); } else assert.equal(a, b, why); };
 const say = console.warn; for (const kind of ['第一单', '一家店加一样摆设', '被抓，四处一起', '老物件凑齐一套']) test(`回街「${kind}」：看完、每段第 1.2 秒跳、一口气全跳、减少动态效果，终点都一样`, async () => {
   const warn = []; console.warn = (...a) => warn.push(a.map((x) => x?.stack || x).join(' ')); const ends = {}; for (const how of ['看完', '1.2 秒跳', '马上全跳', '减少动态']) {
-    const [d, h] = returns(kind), S = await street(d), L0 = shows(h), hand = hands(S); if (how === '减少动态') S.R.still = true; let done = false; S.R.push(L0).then(() => { done = true; }); if (how === '马上全跳') { await S.run(.4); S.R.skipAll(); } let secs = 0; for (; !done && secs < 80; secs += 1) await S.run(1, 1 / 30, () => { hand(); if (how === '1.2 秒跳' && S.R.now?.x.t >= 1.2) S.R.skip(); }); assert.ok(done, `${kind} ${how} 80 秒还没完`); await S.run(26); ends[how] = S.state();
+    const [d, h] = returns(kind), S = await street(d), L0 = shows(h); if (how === '减少动态') S.R.still = true; let done = false; S.R.push(L0).then(() => { done = true; }); if (how === '马上全跳') { await S.run(.4); S.R.skipAll(); } let secs = 0; for (; !done && secs < 80; secs += 1) await S.run(1, 1 / 30, () => { if (how === '1.2 秒跳' && S.R.now?.x.t >= 1.2) S.R.skip(); }); assert.ok(done, `${kind} ${how} 80 秒还没完`); await S.run(26); ends[how] = S.state();
     if (how === '看完') assert.ok(secs < (kind === '第一单' ? 42 : 40), `${kind} 要 ${secs} 秒`); assert.deepEqual(S.state().town.map((x) => x.split(':').slice(0, 2).join(':')), Object.entries(planOf(d).shops).map(([id, p]) => id + ':' + S.env.town.key(id, p)).concat(Object.entries(planOf(d).plaza).map(([id, p]) => id + ':' + S.env.town.key(id, p))).sort()); S.env.folk.dispose();
   }
   console.warn = say; assert.deepEqual(warn, []); assert.deepEqual(ends['看完'].show, 0); assert.deepEqual(ends['看完'].left, 0); assert.deepEqual(ends['看完'].lit, []); for (const how in ends) same(ends[how], ends['看完'], `${kind} ${how}`);
 });
-test('回街：从停好车到能挑下一单不超过 1.7 秒，一次也不用点；第一单回来一共点两下（点灯、抛一袋）', async () => {
-  for (const kind of ['一家店加一样摆设', '第一单']) { const [d, h] = returns(kind), S = await street(d); let ready = null, taps = 0, t = 0; S.env.ui = { ready: () => { ready ??= t; }, lamp: () => { taps++; return Promise.resolve(); } }; S.R.push(shows(h)); let n = 0; while (S.R.busy && t < 60) { t += 1 / 30; await S.run(1 / 30); if (S.R.id === 'gift' && ++n > 150 && !S.did) { if (n === 151) S.R.press(); if (n === 162) { S.R.release(); taps++; S.did = 1; } } } assert.ok(ready <= 1.7, `${ready}`); assert.equal(taps, kind === '第一单' ? 2 : 0); assert.ok(!S.R.busy); S.env.folk.dispose(); }
+test('回街：从停好车到能挑下一单不超过 1.7 秒，一次也不用点；第一单也不提前开店或投袋', async () => {
+  for (const kind of ['一家店加一样摆设', '第一单']) { const [d, h] = returns(kind), S = await street(d); let ready = null, taps = 0, t = 0; S.env.ui = { ready: () => { ready ??= t; }, lamp: () => { taps++; return Promise.resolve(); } }; S.R.push(shows(h)); while (S.R.busy && t < 60) { t += 1 / 30; assert.notEqual(S.R.id,'gift'); await S.run(1 / 30); } assert.ok(ready <= 1.7, `${ready}`); assert.equal(taps, 0); assert.ok(!S.R.busy); S.env.folk.dispose(); }
 });
 test('出发：1.6 秒演完；跳过也一样——车开出去了，伙计和猫都在车里，再回来又都站好', async () => {
   const ends = []; for (const cut of [false, true]) { const [d] = returns('一家店加一样摆设'); d.street.show = []; const S = await street(d); let t = 0, done = false; S.R.push(depart({ crew: ['rabbit', 'bear', 'raccoon'], seat: 'runner' })).then(() => { done = true; }); while (!done && t < 5) { t += 1 / 60; await S.run(1 / 60, 1 / 60); if (cut && t > .5) S.R.skip(); } assert.ok(t <= 1.9, `${t}`); await S.run(1); const p = ['rabbit', 'player', 'bear'].map((id) => S.env.folk.find(id)); assert.ok(p.every((q) => !q || q.s < .05)); const q = S.state(); ends.push({ van: q.van, left: q.left }); for (const _ of S.env.folk.cast(d)) void _; assert.ok(S.env.folk.people.every((x) => x.s === 1), '回来以后有人没露面'); S.env.folk.dispose(); } assert.deepEqual(ends[0], ends[1]);
@@ -124,10 +122,15 @@ test('拼装短版 4 秒；演出里报错、卡住都不会把玩家关在里�
   const warn = []; console.warn = (...a) => warn.push(a); const [d] = returns('老物件凑齐一套'); d.street.show = []; const S = await street(d); let done = false, t = 0; S.R.push(combine('band', { short: true, art: band })).then(() => { done = true; }); while (!done && t < 9) { t += 1 / 30; await S.run(1 / 30); } assert.ok(done && t < 5, `${t}`); assert.equal(warn.length, 0); assert.equal(S.state().left, 0);
   let set = 0; const bad = [{ id: '坏一', secs: 1, run() { throw new Error('x'); }, settle() { set++; } }, { id: '坏二', secs: 1, async run(x) { await x.wait(.2); null.x; }, settle() { set++; } }, { id: '坏三', secs: 1, run: () => new Promise(() => {}), settle() { set++; } }, { id: '坏四', secs: 1, async run(x) { await x.wait(.1); }, settle() { set++; throw new Error('y'); } }]; done = false; S.R.push(bad).then(() => { done = true; }); await S.run(12); assert.ok(done); assert.equal(set, 4); console.warn = say; assert.throws(() => S.R.push({ id: '没收尾', run() {} }), /settle/); S.env.folk.dispose();
 });
-test('远近切换：近身的最多 8 个（低画质 4 个以内），其余都在一张网格里；走两分钟没有坏数、不叠人，站着的人不挪窝', () => {
+test('远近切换：近身的最多 8 个（低画质 4 个以内），其余都在一张网格里；走两分钟没有坏数、不叠人，站着的人不挪窝', async () => {
   const d = SAVES.reduce((a, s) => (cast(s).length > cast(a).length ? s : a)); for (const low of [false, true]) {
-    const F = new Folk({ low }); for (const _ of F.cast(d)) void _; const lim = low ? 4 : 8, stay = F.people.filter((p) => !p.loop).map((p) => [p, p.x, p.z]); assert.ok(F.people.length >= 25); for (let i = 0; i < 2400; i++) { if (i % 160 === 0) F.focus(-8 + (i / 160) * 1.4, 2, i % 320 === 0); F.update(1 / 20); if (i % 20) continue; const near = F.people.filter((p) => p.slot >= 0); assert.ok(near.length <= lim, `近身 ${near.length} 个`); assert.equal(new Set(near.map((p) => p.slot)).size, near.length); for (const p of F.people) assert.ok(Number.isFinite(p.x + p.z + p.yaw), p.id); }
-    assert.ok(F.doll.rig.boneMatrices.every(Number.isFinite)); for (const [p, x, z] of stay) if (!p.loop && !p.e.stops) assert.ok(Math.hypot(p.x - x, p.z - z) < .3, `${p.id} 自己走开了`); assert.ok(F.group.children.filter((m) => m.visible).length <= lim + 1); F.dispose();
+    const F = new Folk({ low }); for (const _ of F.cast(d)) void _; const lim = low ? 4 : 8, stay = F.people.filter((p) => !p.loop).map((p) => [p, p.x, p.z]); assert.ok(F.people.length >= 25); for (let i = 0; i < 2400; i++) { if (i % 160 === 0) F.focus(-8 + (i / 160) * 1.4, 2, i % 320 === 0); F.update(1 / 20); await Promise.resolve(); if (i % 20) continue; const near = F.people.filter((p) => p.slot >= 0); assert.ok(near.length <= lim, `近身 ${near.length} 个`); assert.equal(new Set(near.map((p) => p.slot)).size, near.length); for (const p of F.people) assert.ok(Number.isFinite(p.x + p.z + p.yaw), p.id); }
+    for (const r of F.rota) r.left = Infinity; // 停止新一轮换位，等正在走的人到岗
+    for (let i = 0; i < 240 && F.rota.some((r) => r.list.some((p) => !p.home0 || p.temp || p.go)); i++) { F.update(1 / 20); await Promise.resolve(); }
+    assert.ok(F.doll.rig.boneMatrices.every(Number.isFinite)); for (const [p, x, z] of stay) if (!p.loop && !p.e.stops) {
+      const rota = F.rota.find((r) => r.list.includes(p)), post = rota ? rota.posts[rota.list.indexOf(p)] : { x,z }; // 排队、骑虎按轮班后的岗位验
+      assert.ok(Math.hypot(p.x - post.x, p.z - post.z) < .3, `${p.id} 自己走开了`);
+    } assert.ok(F.group.children.filter((m) => m.visible).length <= lim + 1); F.dispose();
   }
 });
 test('假金猫那段还没演：街上先倒回没有它的样子，演完（advance）才摆到石阶角上，真存档一个字没动', async () => {
@@ -174,9 +177,9 @@ for (const shell of ['van', 'roadster']) test(shell + ' 换副驾，旧乘客的
 
 test('车库换掉的伙计跟着离场，留下的那位不动', async () => {
   const { KitShow } = await import('../src/hub/kitShow.js'), { disposeTree } = await import('../src/core/engine.js'), d = fresh(1), scene = new THREE.Scene(), show = new KitShow({ d, scene });
-  d.street.shops.tea = 1; d.kit.sets[0].crew = ['bear']; show.focus('kit');
-  let gone = 0, kept = 0; show.crew.get('bear').ch.mesh.geometry.addEventListener('dispose', () => gone++); show.crew.get('rabbit').ch.mesh.geometry.addEventListener('dispose', () => kept++);
-  d.kit.sets[0].crew = []; show.sync(d); assert.equal(gone, 1); assert.equal(kept, 0); disposeTree(scene); assert.equal(kept, 1);
+  d.street.shops.tea = 2; d.kit.sets[0].seat = 'bear'; show.focus('kit');
+  let gone = 0, kept = 0; show.crew.get('bear').ch.mesh.geometry.addEventListener('dispose', () => gone++); assert.equal(show.crew.size,1);
+  d.kit.sets[0].seat = 'rabbit'; show.sync(d); assert.equal(gone, 1); show.crew.get('rabbit').ch.mesh.geometry.addEventListener('dispose', () => kept++); show.sync(d); assert.equal(kept, 0); disposeTree(scene); assert.equal(kept, 1);
 });
 
 test('头版拍完收警车，灯和烟放掉，车身还给下一张用', async () => {

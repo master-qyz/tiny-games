@@ -11,7 +11,7 @@ export const trayScripts = {
     const { M, list, v } = stock(T, S, ['gold', 'cash', 'coin', 'painting', 'diamond', ...Array(37).fill('cash')]), n = M.list.length, shown = M.visible.length, first = M.list[0]?.it;
     T.tap('tool'); T.sec(.3); const parked = !S.player.held && M.list.length === n; T.tap('tool'); const lifted = M.held && M.list.length === n;
     T.at(v.x, v.rear + 1.5); T.sec(1); const rate = T.mine().length; T.sec(1.2); const set = new Set(T.mine().map((c) => c.item));
-    return { n, shown, rate, ok: [['混货不限件', n === list.length && shown === 36], ['能搁能端', parked && lifted], ['底下先走', first === T.mine()[0]?.item], ['一秒二十五', Math.abs(rate - 25) <= 1], ['原件一次上账', T.mine().length === list.length && list.every((it) => set.has(it))]] };
+    return { n, shown, rate, ok: [['卸完才报数', S.run.kitUse.tray?.n === n && S.run.kitUse.tray.value === T.mine().reduce((v,c) => v+c.value,0)], ['混货不限件', n === list.length && shown === 36], ['能搁能端', parked && lifted], ['底下先走', first === T.mine()[0]?.item], ['一秒二十五', Math.abs(rate - 25) <= 1], ['原件一次上账', T.mine().length === list.length && list.every((it) => set.has(it))]] };
   } },
   'tray-strike': { opt: opt(), go(T, S) {
     const { M, p, v, list } = stock(T, S, Array(26).fill('gold'), 6), g = T.guard(p.x, p.z - 2.4), off = T.guard(p.x + 2.3, p.z - 2);
