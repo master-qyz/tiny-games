@@ -1,0 +1,12 @@
+from 画 import *
+big=word(A,'钓穿星辰',150,330,330,gap=10,sx=.86,sk=9); W=unary_union(big); x0,y0,x1,y1=W.bounds; sm=unary_union(word(A,'钓鱼佬',214,170,132,gap=9,sx=.92,sk=9))
+C=bez([(30,830),(380,700),(880,600),(1190,370),(1420,90)],150)
+cut=Polygon(taper(C,lambda t:2+30*max(0,t-.06)**1.2)).buffer(0); up=Polygon(C+[(1700,-300),(-200,-300),(-200,830)]).buffer(0)
+top=W.intersection(up).difference(cut); bot=W.difference(up).difference(cut)
+top=warp(top,lambda x,y:(x+20*max(0,(x-x0)/(x1-x0)),y-18*max(0,(x-x0)/(x1-x0)))); L=unary_union([top,bot,sm])
+R=Polygon(taper(C,lambda t:3+50*max(0,t-.2)**1.5)).buffer(0); e=C[-1]; R=unary_union([R,Polygon([(e[0]+104*math.cos(i*math.pi/20),e[1]+104*math.sin(i*math.pi/20)) for i in range(40)]).intersection(Polygon(taper(C[-30:],lambda t:130)).buffer(0).union(Polygon([(e[0]+108*math.cos(i*math.pi/20),e[1]+108*math.sin(i*math.pi/20)) for i in range(40)])))])
+b=P(extr(L,8,20),INK)+f'<g clip-path="url(#c)"><rect width="1600" height="900" fill="url(#nt)"/>{stars(4,210,(300,-10,1560,760),1.4,4)}</g>'+P(R,'none','stroke="#ffe27a" stroke-width="5"')+P(L,'url(#wt)')+ln(C[:-14],6,'url(#ln)')
+b+=''.join(ln([(e[0]+math.cos(a)*88,e[1]+math.sin(a)*88),(e[0]+math.cos(a)*(128 if i%2 else 150),e[1]+math.sin(a)*(128 if i%2 else 150))],9,GOLD) for i,a in enumerate([-2.3,-1.75,-1.2,-.65,-.1,.45,1.0]))
+b+=P(star(e[0]+8,e[1]+2,80,.47,-70,5,7),GOLD)+lure(C[-15][0],C[-15][1],tan(C,-15),1.35)
+for x,y,r in[(1250,150,20),(1470,330,16),(1080,240,12)]: b+=P(spark(x,y,r),'#fff')
+SH[0]='translate(36,66) scale(.94)'; shoot('稿1',wrap_svg(b,f'<clipPath id="c"><path d="{gd(R)}"/></clipPath>'),bg=BG)
