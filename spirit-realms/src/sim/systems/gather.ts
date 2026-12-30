@@ -9,6 +9,8 @@ import { onInteract, onWorldHit } from '../registry';
 import { svc } from '../services';
 import { alive, bump, every, playerOf } from './progress/priv';
 import { GROVE_SLOT, OUTER_SLOT, groveStamp, layout, outerStamp, wilds } from './progress/nodes';
+import { clearMark } from '../combat/react';
+import { drawDrop, produced } from './array';
 import { swing } from './progress/use';
 
 /** 槽位号：0~4999 全图撒点、5000~9999 出生区资源地（各自布置变化即作废），≥10000 由其他系统指定，20000~29999 未指定时按生成顺序自动分配，≥30000 扩岛新添的野外（同样自成一段） */
@@ -48,7 +50,9 @@ function mulOf(p: PlayerEnt | null, src: Unit | null, d: NodeDef, ctx?: CastCtx)
 function drop(w: World, e: NodeEnt, p: PlayerEnt | null, id: string, n: number, ctx?: CastCtx) {
   if (!(n > 0) || !getItem(id)) return; const s: ItemStack = { id, n }; if (ctx?.sink) return ctx.sink(s);
   const a = p ? Math.atan2(p.x - e.x, p.z - e.z) + (w.rng.next() - 0.5) * 1.6 : w.rng.next() * Math.PI * 2, r = e.def.kind === 'fish' ? 0.4 : e.def.radius * e.scale + 0.5;
-  svc.spawnDrop(w, e.x + Math.sin(a) * r, e.y + 0.6, e.z + Math.cos(a) * r, s, p?.pid);
+  const d = svc.spawnDrop(w, e.x + Math.sin(a) * r, e.y + 0.6, e.z + Math.cos(a) * r, s, ctx?.array?.owner ?? p?.pid);
+  if (w.game.opts.attach) produced(w, e, id, ctx?.array, d);
+  if (d && ctx?.array?.pull) drawDrop(w, d, ctx.array, ctx.array.pull);
 }
 function strike(w: World, src: Unit | null, e: NodeEnt, fx: WorldFx, ctx?: CastCtx): boolean {
   if (e.dead || e.hp <= 0) return false; const d = e.def, lock = d.kind === 'lock'; if (ctx?.idle && !lock) return false; let amt = 0; for (const k of d.need) amt += Math.max(0, fx[k] ?? 0) * (UNIT[k] ?? 1); if (!(amt > 0)) return false;
@@ -68,6 +72,7 @@ function shatter(w: World, e: NodeEnt, p: PlayerEnt | null, mul: number, conv: (
   if (e.temp) e.dead = true; else { e.respawnAt = w.tier ? Infinity : w.time + d.respawn * haste(w, e) * w.rng.range(0.85, 1.15); st.gone.add(e); }
   for (const f of d.drops) if (w.rng.chance(f.chance >= 1 ? 1 : f.chance * luck)) drop(w, e, d.kind === 'lock' ? null : p, conv(f.item), w.rng.int(f.n[0], f.n[1]) * (d.kind === 'lock' ? 1 : mul), ctx);
   if (d.kind === 'lock') unlock(w, e, p); else if (p) svc.addXp(p, 3 + w.def.lv[0] * 0.6 + d.tier * 3);
+  if (w.game.opts.attach) clearMark(w, e);
   w.game.bus.emit('nodeBroken', { w, p, e, def: d.id });
 }
 /** 元素机关：宝藏全房间共享；首次开启额外给在场所有人经验与悟性 */

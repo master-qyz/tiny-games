@@ -18,6 +18,7 @@ import { formHint } from './combat/stance';
 import { followHint } from './combat/follow';
 import { tempGains } from './combat/status';
 import { World, type System } from './world';
+import { attachSystem, attachView, fighting } from './systems/attach';
 import { SYSTEMS } from './systems';
 import { interacts } from './registry';
 import { validCmd } from './validate';
@@ -26,7 +27,7 @@ import { salvage } from './systems/home/salvage';
 import { repairSave } from './repair';
 
 type Handler<C extends Cmd['c']> = (p: PlayerEnt, cmd: Extract<Cmd, { c: C }>, w: World) => void;
-export interface GameOpts { solo: boolean; onSave?: (s: GameSave) => void; cheats?: boolean; log?: (s: string) => void;
+export interface GameOpts { attach?: boolean; solo: boolean; onSave?: (s: GameSave) => void; cheats?: boolean; log?: (s: string) => void;
   /** 宿主会不时调用 warm()：地形提前分帧生成，不在开门的那一刻卡住全房 */ warm?: boolean }
 
 export const emptyCompiled = (): CompiledLoadout => ({ basic: { type: 'fist', element: 'wood', combo: [], atk: 0, procs: [] }, skills: {}, resonances: [], stats: {}, procs: [], flat: { hp: 0, atk: 0, def: 0, spi: 0 } });
@@ -66,6 +67,7 @@ export class Game {
       if (Math.hypot(e.x - p.x, e.z - p.z) > REACH + e.radius + 2.5) return;
       (interacts.get(e.kind === 'bld' ? 'bld:' + e.def.func.t : e.kind) ?? interacts.get(e.kind))?.(w, p, e, c.act, c.arg);
     });
+    if (opts.attach) this.systems = [...SYSTEMS, attachSystem];
     for (const s of this.systems) s.register?.(this);
   }
   nextId() { return this.idc++; }
@@ -188,11 +190,12 @@ export class Game {
       const left = art ? waitTime(w, p, k) : p.cds[k];
       if (left > 1e-6) cd[k as 'weapon'] = [r(left), r((p.compiled.skills as any)[k]?.cd ?? (k === 'combo' ? p.compiled.combo?.cd : 0) ?? 0)];
     }
-    return { practice: w.practice, ultOn: preview(w, p), forms: formHint(w, p), follow: followHint(w, p), hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, ultBase: p.ultOn?.base, ultAdded: p.ultOn && r(p.ultOn.added), downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, thrown: (p.rideBan ?? 0) > this.save.played ? r(p.rideBan! - this.save.played) : undefined, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
+    return { ...(p.attach && { attach: attachView(p.attach, fighting(w, p)) }), practice: w.practice, ultOn: preview(w, p), forms: formHint(w, p), follow: followHint(w, p), hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, ultBase: p.ultOn?.base, ultAdded: p.ultOn && r(p.ultOn.added), downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, thrown: (p.rideBan ?? 0) > this.save.played ? r(p.rideBan! - this.save.played) : undefined, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
   }
   // ───── 存档 ─────
   storePlayer(p: PlayerEnt) { const s = p.save; s.hp = p.hp / p.stats.maxHp; if (!p.realm) { s.x = p.x; s.y = p.y; s.z = p.z; } }
   saveNow() {
+    if (this.opts.attach) return;
     this.savedAt = this.save.played; this.saveAt = Math.max(this.saveAt, this.savedAt - 1) + 1;
     for (const p of this.players.values()) this.storePlayer(p);
     for (const w of this.worlds.values()) if (!w.tier) { for (const s of this.systems) try { const d = s.save?.(w); if (d !== undefined) this.save.worldState[`${w.key}:${s.id}`] = d; } catch (e) { console.error(`[存档] ${w.key}:${s.id} 写入失败，沿用上次内容`, e); } this.save.worldState[`${w.key}:_left`] = w.players.size ? this.save.played : w.leftAt || this.save.played; }

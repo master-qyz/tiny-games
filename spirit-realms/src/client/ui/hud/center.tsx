@@ -9,6 +9,9 @@ import { unitH, hostile } from '../../input/aim';
 import { cx } from '../kit';
 import { Ico, icoSvg, Key } from '../icons';
 import { marks, portrait, route, touch, waypoint, ui } from '../local';
+import { HousePrompt } from './attach';
+import { chest } from '../../input/array';
+import { perch } from '../../input/attach';
 import { guideAim } from './guide';
 import { questTargets, trackedQuest } from './mapdata';
 import { folded } from './quest';
@@ -38,9 +41,15 @@ const words = (t: string) => (t.match(/\S{2}(?!\S(?:\s|$))|\S+|\s/g) ?? []).flat
 export function Prompt({ app }: { app: App }) {
   const H = app.ctl.hud, f = H.focus.value, b = H.build.value, tch = touch.value; if (route.value) return null;
   if (b) { const wreck = b.def === 'demolish', d = getBuilding(b.def); return <div class={cx('prompt build', !b.ok && 'no')}><b>{wreck ? '拆除' : d?.name ?? '营造'}</b>{!b.ok && b.why && <span class="why">{b.why}</span>}{!tch && <><span><Key k="左键" sm />{wreck ? '拆下' : '放置'}</span>{!wreck && <><span><Key k="R" sm />旋转</span><span><Key k="Q" sm /><Key k="E" sm />升降{b.lift ? ` ${b.lift > 0 ? '+' : ''}${b.lift}` : ''}</span></>}<span><Key k="X" sm />{wreck ? '营造' : '拆除'}</span><span><Key k="右键" sm />退出</span></>}</div>; }
+  const a = app.store.attaching.value ? app.store.vit.value?.attach : undefined;
+  if (a && app.store.carried.value !== undefined) return <HousePrompt app={app} />;
   if (!f) return null; const hold = H.hold.value, no = H.act.value.warn && H.act.value.id === f.id && 'why';
+  const v = app.store.ents.get(f.id)?.v;
+  // 焦点每 0.1 秒更新一次，受击那帧直接收起旧提示。
+  if (a?.fighting && !v?.data?.gong) return null;
+  if (a && v && (perch(v) || chest(v))) return <HousePrompt app={app} />;
   // 触屏：以攻击键为原点，主动作压在它左下，次动作与名字叠在外侧（位置都在 phone.css）
-  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => { const t = (i === 0 && a.key !== 'F' ? '按住' : '') + a.label; return <button key={i} class={cx('on', t.length > 4 && 'long')} {...holdProps((d, e) => { if (i === 0) press(app, 'interact', d); else if (released(e)) app.ctl.doAct(i); })}>{i === 0 && <Ico id="hand" size={22} />}<span>{words(t)}</span>{i === 0 && hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</button>; })}<b>{words(f.label)}{f.note && <small class={no || undefined}>{f.note}</small>}</b></div>;
+  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => { const t = (i === 0 && a.key !== 'F' ? '按住' : '') + a.label; return <button key={i} class={cx('on', t.length > 4 && 'long')} {...holdProps((d, e) => { if (i === 0) press(app, 'interact', d); else if (released(e)) app.ctl.doAct(i); })}>{i === 0 && <Ico id="hand" size={22} />}<span>{words(t)}</span>{i === 0 && hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</button>; })}{!(a && v?.data?.gong) && <b>{words(f.label)}{f.note && <small class={no || undefined}>{f.note}</small>}</b>}</div>;
   return <div class="prompt"><b>{f.label}</b>{f.note && <span class={cx('note', no)}>{f.note}</span>}{f.acts.map((a, i) => <span key={i}><Key k={a.key} sm />{a.label}</span>)}{hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</div>;
 }
 // ───── 世界标记 ─────
@@ -56,6 +65,11 @@ export function Pins({ app }: { app: App }) {
     const nodes = new Map<string, HTMLDivElement>(); let raf = 0, list: Pin[] = [], n = 0, card: DOMRect | undefined;
     const gather = (): Pin[] => {
       const s = app.store, w = s.info, out: Pin[] = []; if (!w) return out; const gy = (x: number, z: number) => Math.max(w.terrain.height(x, z), w.terrain.water ?? -1e9) + 2.6, me = s.me;
+      const a = s.vit.peek()?.attach;
+      if (a && !a.aim) for (const { v } of s.ents.values()) {
+        const gong = v.data?.gong, well = v.def === 'well' && !v.hosts?.length;
+        if (gong || well) out.push({ id: 'yard' + v.id, x: v.x, y: v.y + (gong ? 1.7 : 2.8), z: v.z, icon: 'down', color: gong ? '#ffd98a' : '#8ff0c4', label: gong ? '敲锣换对手' : '青石灵井', near: 3.4 });
+      }
       // 任务卡收起时只由小地图和任务行指路，展开着才在场景里也立标记
       const tq = trackedQuest(s), guiding = !app.trial && !!tq && ui.coach.value && !folded(tq.id), q = guiding && tq; if (q) for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
       const gm = guiding && guideAim(app); if (gm) { const v = gm.e?.v, h = v?.k === 'plot' ? 0.9 : v?.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(v?.def ?? '')?.height ?? getBuilding(v?.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.x, y: gm.e ? gm.e.y + h : gy(gm.x, gm.z), z: gm.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }

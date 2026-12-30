@@ -39,7 +39,7 @@ export function Title({ app }: { app: App }) {
   const reload = () => listSaves().then(l => setSaves(l.sort((a, b) => b.at - a.at)), () => setSaves([])); useEffect(() => { void reload(); app.audio.music('title'); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && view !== 'home') { e.preventDefault(); invite.value = ''; go(view === 'new' ? 'saves' : 'home'); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [view]);
   const lastId = getLocal('last', { id: '' }).id, last = saves?.find(s => s.id === lastId) ?? saves?.[0], resume = async (id: string) => { const s = await getSave(id); if (s) await play(app, s); else toast('存档读取失败', 'bad'); }, click = (v: View) => () => { app.audio.unlock(); app.audio.ui('click'); go(v); }, home = () => { app.audio.ui('close'); go('home'); void reload(); };
-  const Item = ({ children, sub, onClick, main, icon }: { icon: string; children: ComponentChildren; sub?: ComponentChildren; onClick: () => void; main?: boolean }) => <button class={cx('mi', main && 'main', icon === 'morph' && 'trial')} onClick={onClick}><Ico id={icon} /><b>{children}</b>{sub && <span>{sub}</span>}</button>;
+  const Item = ({ children, sub, onClick, main, icon }: { icon: string; children: ComponentChildren; sub?: ComponentChildren; onClick: () => void; main?: boolean }) => <button class={cx('mi', main && 'main', (icon === 'morph' || icon === 'paw') && 'trial')} onClick={onClick}><Ico id={icon} /><b>{children}</b>{sub && <span>{sub}</span>}</button>;
   return <div class={cx('title fw on', small && 'small', tall && 'tall', view !== 'home' && 'sub', own && 'own')} onPointerDownCapture={() => { if (performance.now() - dropAt > 3000) stopRetry(); }}>
     {view === 'home' && <>
       <div class="sh-cover"><Dots /><Rays count={24} /><CoverArt own={own} /></div>
@@ -49,7 +49,8 @@ export function Title({ app }: { app: App }) {
     {view === 'home' && <nav>
       {last && <Item icon="play" main sub={`${last.name}　第 ${last.day} 日　Lv.${last.lv}`} onClick={() => void resume(last.id)}>继续</Item>}
       <Item icon={last ? 'save' : 'play'} main={!last} onClick={click(saves?.length ? 'saves' : 'new')} sub={saves?.length ? `${saves.length} 份存档` : undefined}>{saves?.length ? '存档' : '开始游戏'}</Item>
-      <Item icon="morph" sub="高等级、灵兽和真气都备好，不存档" onClick={() => { app.audio.unlock(); void enter('试玩变身', '灵阵已备好', () => app.startLocal(null)); }}>试玩变身</Item>
+      <Item icon="morph" sub="真气回满 · 不存档" onClick={() => { app.audio.unlock(); void enter('试玩变身', '灵阵已备好', () => app.startLocal(null)); }}>试玩变身</Item>
+      <Item icon="paw" sub="夺灵入招 · 不存档" onClick={() => { app.audio.unlock(); void enter('试玩附身', '去夺宝者身上打下一只', () => app.startLocal(null, 'attach')); }}>试玩附身</Item>
       <Item icon="party" onClick={click('online')}>联机</Item><Item icon="settings" onClick={click('settings')}>设置</Item><Item icon="book" onClick={click('help')}>玩法与按键</Item>
     </nav>}
     {view === 'home' && !own && <Show />}

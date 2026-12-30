@@ -1,3 +1,4 @@
+import { ATTACH } from '../../shared/data/attach';
 import { LINK_FLOW } from './rules';
 import { artHit, artKill, braceHurt } from './ultimate';
 import { ULT_RULE, ULT_STYLES, markBonus, spiritCount } from '../../shared/data/ult-styles';
@@ -23,6 +24,7 @@ export function makeCtx(c: Unit | null, el: Element, o: Partial<CastCtx> = {}): 
   const r: CastCtx = { key: 'proc', atk: c ? c.stats.atk * (c.kind === 'beast' ? c.atkMul || 1 : 1) : 10, spi: c?.stats.spi ?? 10, element: el, ax: x + Math.sin(rot) * 6, ay: y, az: z + Math.cos(rot) * 6, procs: [], depth: 0, mul: 1, ox: x, oy: y, oz: z, rot };
   for (const k in o) { const v = o[k as keyof CastCtx]; if (v !== undefined) (r as unknown as Record<string, unknown>)[k] = v; }
   if (c?.kind === 'player' && ['weapon', 'armor', 'wing', 'relic', 'combo'].includes(r.key)) r.extend ??= { used: false };
+  if (c?.kind === 'player' && c.attach) r.round ??= { crack: 0, seen: new Set() };
   if (r.key === 'facility') r.fac = true; return r;
 }
 /** 归属的玩家实体（自己/随行主人/召唤者） */
@@ -38,7 +40,7 @@ export function addUlt(p: PlayerEnt, n: number) {
   p.ult = clamp(p.ult + n * (1 + (p.stats.mods.ultGain ?? 0)), 0, ULT_MAX); if (p.ult >= ULT_MAX) games.get(p)?.send(p, { m: 'fx', e: [{ f: 'sfx', s: 'ult_ready' }] });
 }
 export function gainUlt(w: World, u: Unit | null, n: number) {
-  const p = ownerPlayer(w, u); if (!p) return; const s = uc(p); s.ultBudget = Math.min(QI.rate * QI.burst, s.ultBudget + (w.time - s.ultT) * QI.rate); s.ultT = w.time;
+  const p = ownerPlayer(w, u); if (!p || p.attach) return; const s = uc(p); s.ultBudget = Math.min(QI.rate * QI.burst, s.ultBudget + (w.time - s.ultT) * QI.rate); s.ultT = w.time;
   const k = Math.min(n * (u === p ? 1 : 0.4), s.ultBudget); if (k > 0) { s.ultBudget -= k; addUlt(p, k); }
 }
 
@@ -65,19 +67,20 @@ const works = (p: Proc) => { let k = WORKS.get(p); if (k === undefined) WORKS.se
  */
 export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit, stroke = false, tool = false) {
   if (!u0 || ctx?.follow || (ctx && ctx.depth >= MAX_DEPTH)) return; const u = master(w, u0); if (u.hp <= 0 || u.dead) return;
-  const run = (list: CastCtx['procs'] | undefined, passive: boolean, bond?: CastCtx['bond']) => {
+  const run = (list: CastCtx['procs'] | undefined, passive: boolean, source: string, bond?: CastCtx['bond']) => {
     if (list) for (const p of list) {
       if (p.on !== ev || (stroke && !p.stroke) || (tool && !works(p)) || ctx?.chain?.includes(p)) continue;
-      const icd = uc(u).icd, last = icd.get(p) ?? -99; if (w.time - last < (p.icd ?? (ev === 'hit' || ev === 'crit' ? 0.2 : 0))) continue;
-      const ch = (p.chance ?? 1) * (ctx && ctx.depth > 0 ? 0.6 ** ctx.depth : 1); if (ch < 1 && !w.rng.chance(ch)) continue; icd.set(p, w.time);
-      const comp = (u as PlayerEnt | RaiderEnt).compiled, b = ctx && !passive ? ctx : makeCtx(u, ctx?.element ?? comp?.basic.element ?? u.element ?? 'wood', { world: ctx?.world, ax: ctx?.ax, ay: ctx?.ay, az: ctx?.az, rot: ctx?.rot, prism: undefined, fac: ctx?.fac, idle: ctx?.idle, skillId: ctx?.skillId, species: ctx?.species });
+      const key = w.game.opts.attach ? `proc:${source}:${p.on}:${p.desc || list.indexOf(p)}` : p;
+      const icd = uc(u).icd, last = icd.get(key) ?? -99; if (w.time - last < (p.icd ?? (ev === 'hit' || ev === 'crit' ? 0.2 : 0))) continue;
+      const ch = (p.chance ?? 1) * (ctx && ctx.depth > 0 ? 0.6 ** ctx.depth : 1); if (ch < 1 && !w.rng.chance(ch)) continue; icd.set(key, w.time);
+      const comp = (u as PlayerEnt | RaiderEnt).compiled, b = ctx && !passive ? ctx : makeCtx(u, ctx?.element ?? comp?.basic.element ?? u.element ?? 'wood', { round: ctx?.round, world: ctx?.world, ax: ctx?.ax, ay: ctx?.ay, az: ctx?.az, rot: ctx?.rot, prism: undefined, fac: ctx?.fac, idle: ctx?.idle, skillId: ctx?.skillId, species: ctx?.species });
       const c: CastCtx = { ...b, bond, key: 'proc', nested: true, ox: at.x, oy: at.y, oz: at.z, depth: (ctx?.depth ?? 0) + 1, chain: [...(ctx?.chain ?? []), p], target: tgt?.id ?? b.target };
       if (tgt) { c.ax = tgt.x; c.ay = tgt.y; c.az = tgt.z; if (hyp(tgt.x - u.x, tgt.z - u.z) > 0.3) c.rot = Math.atan2(tgt.x - u.x, tgt.z - u.z); }
       castOps(w, u, p.ops, c);
     }
   };
-  if (!tool) { run(ctx?.procs, false); run((u as PlayerEnt | RaiderEnt).compiled?.procs, true); }
-  for (const b of [...u.buffs]) if (b.procs) { const a = uc(u).armor?.bond; run(b.procs, true, a?.owns(b) ? a : undefined); }
+  if (!tool) { run(ctx?.procs, false, ctx?.skillId ?? 'skill'); run((u as PlayerEnt | RaiderEnt).compiled?.procs, true, 'passive'); }
+  for (const b of [...u.buffs]) if (b.procs) { const a = uc(u).armor?.bond; run(b.procs, true, b.id, a?.owns(b) ? a : undefined); }
 }
 
 /** 伤害数字：同一 tick 内对同一目标的同元素伤害合并成一个数字 */
@@ -116,7 +119,15 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
       n -= over * .95 * clamp((tgt.lv + 12 - p.lv) / 10, 0, 1);
     }
   }
-  const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
+  let full = n; if (!o.trueDmg) n = soak(w, tgt, n);
+  if (tgt.kind === 'player' && tgt.attach && src && !o.trueDmg && hostile(src, tgt)) {
+    const hp = tgt.stats.maxHp, rate = ATTACH.rate * hp;
+    const credit = Math.min(ATTACH.burst * hp, (w.time - (st.icd.get('guard') ?? -99)) * rate);
+    const raw = n; n = Math.min(n, credit); st.icd.set('guard', w.time - (credit - n) / rate);
+    // 低血量仍给新手回旋余地，但不能永远只扣剩余气血的几分之一。
+    n *= clamp(tgt.hp / (hp * ATTACH.mercy), .25, 1);
+    full -= raw - n;
+  }
   // 盾全挡住也算接招，灵链分伤、反射、场域跳伤和环境伤不算。
   if (guard?.style === 'brace' && tgt.kind === 'player' && src && hostile(src, tgt) && here(w, src)
     && !o.echo && !o.dot && !o.trueDmg && !o.ctx?.periodic && o.ctx?.key !== 'reaction') braceHurt(w, tgt);
@@ -132,6 +143,8 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     }
     else if (c.extend && !c.extend.used && c.key !== 'proc') { c.extend.used = true; extendUlt(w, src, tgt, MORPH.extend.skill); }
   }
+  // 不能靠一次超额伤害绕开敲裂上限，保留最后一口气，敲裂仍按完整伤害算。
+  if (tgt.kind === 'raider' && tgt.guard && tgt.guard.parts.length > 1) n = Math.min(n, Math.max(0, tgt.hp - 1));
   tgt.hp -= n; tgt.lastHurt = w.time;
   if (src) {
     tgt.lastHurtBy = src.id; tgt.lastCombat = w.time; src.lastCombat = w.time; const p = ownerPlayer(w, src);
@@ -152,7 +165,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   if (tgt.kind === 'player') gainUlt(w, tgt, QI.hurt);
   if (src && !o.dot && !o.echo && src !== tgt) {
     const rf = getStatus(tgt, 'reflect'); if (rf && here(w, src)) deal(w, src, full * rf.power, { src: tgt, el: o.el, echo: true });
-    if (!tgt.dead && tgt.hp > 0) fireProcs(w, tgt, 'hurt', tgt, o.ctx && o.ctx.depth > 0 ? makeCtx(tgt, tgt.element ?? 'wood', { depth: o.ctx.depth, chain: o.ctx.chain }) : undefined, src);
+    if (!tgt.dead && tgt.hp > 0) fireProcs(w, tgt, 'hurt', tgt, o.ctx && o.ctx.depth > 0 ? makeCtx(tgt, tgt.element ?? 'wood', { depth: o.ctx.depth, chain: o.ctx.chain, round: o.ctx.round }) : undefined, src);
   }
   return full;
 }
@@ -221,7 +234,7 @@ export function hit(w: World, src: Unit | null, tgt: Unit, pl: Payload, ctx: Cas
   }
   if (tgt.hp <= 0 || tgt.dead) return dealt;
   if (pl.knock || pl.lift) { let dx = tgt.x - ctx.ox, dz = tgt.z - ctx.oz; const d = hyp(dx, dz); if (d < 0.05) { dx = Math.sin(ctx.rot); dz = Math.cos(ctx.rot); } else { dx /= d; dz /= d; } let k = pl.knock ?? 0; if (k < 0) k = -Math.min(-k, Math.max(0, d - 0.6)); push(w, tgt, dx * k, dz * k, pl.lift ?? 0); }
-  for (const s of pl.status ?? []) if (!STATUS[s.id]?.good) applyStatus(w, tgt, s, src, ctx.atk * ctx.mul);
+  for (const s of pl.status ?? []) if (!STATUS[s.id]?.good) applyStatus(w, tgt, s, src, ctx.atk * ctx.mul, ctx);
   if (pl.world?.lure && tgt.kind === 'beast' && tgt.mode === 'wild' && playerSide(src, ctx)) {
     const v = pl.world.lure * (ctx.world ?? 1) * ctx.mul; addBuff(w, tgt, { id: 'lure', name: '迷醉', dur: 8, stats: { capture: Math.min(0.25, 0.08 * v) } }); if (!(pl.power > 0)) tgt.tame = Math.min(100, tgt.tame + v * 2);
   }

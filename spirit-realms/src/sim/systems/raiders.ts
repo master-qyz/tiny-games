@@ -14,6 +14,8 @@ import { alivePlayer, brain, cloneStats, newBrain } from './ai/common';
 import { addHate } from './ai/threat';
 import { onPlayerCast, say, tickRaider } from './ai/raider';
 import { solidAt } from './ai/nav';
+import { guardKit } from './attach';
+import { ATTACH } from '../../shared/data/attach';
 import { isNight } from './ai/wild';
 
 const NAMES = ['顺手牵羊阿柒', '贾仁义', '吴良心', '白拿', '胡来', '甄有钱', '毛手', '韩三筷', '风紧扯呼', '见好就收', '摸金小七', '柳不回头', '铁算盘', '鬼手阿九', '墓里看花', '石不闻', '钱多多', '不二摸', '夜来香客', '赖皮张', '半两月光', '借光一用', '苟得住', '花不完', '李代桃僵', '脚底抹油', '黄雀在后', '三更摸灯', '捡漏王老五', '空手不归', '温酒卖刀', '谢谢老板'];
@@ -37,12 +39,14 @@ export function outfit(w: World, lv: number): { insts: BeastInst[]; lo: Loadout;
   return { insts, lo, gear };
 }
 function spawnRaider(w: World, squad: string, lv: number, x: number, z: number): RaiderEnt {
-  lv = clamp(Math.round(lv) || 1, 1, 65); const { insts, lo, gear } = outfit(w, lv), c = compileLoadout(insts, lo, { playerLv: lv }), b = playerBase(lv), k = (v?: number) => Math.max(0.3, 1 + (v ?? 0)), diff = w.game.save.rules.difficulty, sp = getSpecies(gear.weapon), used = new Set([...w.units.values()].map(u => u.name));
+  lv = clamp(Math.round(lv) || 1, 1, 65); const trial = w.game.opts.attach ? guardKit(w, lv) : undefined, { insts, lo, gear } = trial ?? outfit(w, lv), c = compileLoadout(insts, lo, { playerLv: lv }), b = playerBase(lv), k = (v?: number) => Math.max(0.3, 1 + (v ?? 0)), diff = w.game.save.rules.difficulty, sp = getSpecies(gear.weapon), used = new Set([...w.units.values()].map(u => u.name));
   const base = { maxHp: Math.round((b.hp + c.flat.hp) * k(c.stats.hp) * (1.05 + diff * 0.2)), atk: (b.atk + c.flat.atk) * k(c.stats.atk), def: (b.def + c.flat.def) * k(c.stats.def), spi: (b.spi + c.flat.spi) * k(c.stats.spi), mods: { ...c.stats } }, free = NAMES.filter(n => !used.has(n)), rows = insts.map(i => i.sp);
+  if (trial) { base.maxHp = trial.first ? ATTACH.introHp : ATTACH.guardHp; base.def = ATTACH.guardDef; base.mods = {}; }
   const u = w.add<RaiderEnt>({
     kind: 'raider', squad, gear, compiled: c, loot: [], ai: newBrain(w), look: { hue: w.rng.int(0, 359), hair: w.rng.int(0, 5), skin: w.rng.int(0, 3), robe: w.rng.int(0, 5) }, x, y: w.ground(x, z), z, rot: w.rng.range(-3, 3), radius: 0.42, height: 1.7, name: w.rng.pick(free.length ? free : NAMES), lv, faction: 'raider', team: squad,
     hp: base.maxHp, base, stats: cloneStats(base), shield: 0, element: sp?.element, gauges: {}, statuses: [], buffs: [], anim: 'idle', animLock: 0, vx: 0, vy: 0, vz: 0, cds: {}, lastHurt: -99, lastCombat: -99, dmgBy: {},
   });
+  if (trial) { u.guard = { parts: trial.parts, until: 0 }; u.element = undefined; }
   const a = brain(u); a.lead = ![...w.units.values()].some(e => e.kind === 'raider' && e !== u && e.squad === squad && e.ai.lead); if (w.tier) { const s = svc.rollLoot(w, w.tier, 0); if (s) u.loot.push(s); }
   a.kit = { insts, lo }; a.gearDrops = () => gearDrops(w, u, rows, w.tier ? 0.08 + w.tier * 0.04 : 0.3); svc.refreshStats(u); return u;
 }
@@ -78,7 +82,7 @@ export const raiderSystem: System = {
       if (u.kind !== 'raider' || u.dead || u.hp <= 0) continue; const b = brain(u); let q = 1e9; for (const p of w.players.values()) q = Math.min(q, (p.x - u.x) ** 2 + (p.z - u.z) ** 2);
       const lod = q > 6400 && !b.hate.size ? 5 : 1; b.lodDt += dt; if (lod > 1 && (n + b.seed) % lod) continue; const s = b.lodDt; b.lodDt = 0; tickRaider(w, u, Math.min(s, 0.4));
     }
-    if (w.tier || n % 600) return;   // 每 30 秒判定一次偶遇
+    if (w.tier || n % 600 || w.game.opts.attach) return;   // 每 30 秒判定一次偶遇
     const l = [...w.players.values()].filter(p => alivePlayer(p) && p.save.lv >= 10 && w.time - p.lastCombat > 20); if (!l.length || !isNight(w) || !w.rng.chance(0.07) || [...w.units.values()].some(u => u.kind === 'raider')) return; spawnMaster(w, w.rng.pick(l));
   },
 };

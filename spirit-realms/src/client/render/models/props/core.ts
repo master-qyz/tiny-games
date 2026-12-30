@@ -30,9 +30,14 @@ function patch(m: THREE.Material, key: string) {
     if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // 叶片背面按正面受光（透光感）
     Object.assign(s.uniforms, { uT: env.t, uNight: env.night, uWind: env.wind, uSnow: env.snow, uWet: env.wet, uPaint: paint, uLeaf: atlas, ...SEE });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 fx;uniform float uT,uWind;varying vec2 vFx;varying float vSw;varying vec3 vBr;
+varying vec2 vYard;attribute vec3 fx;uniform float uT,uWind;varying vec2 vFx;varying float vSw;varying vec3 vBr;
 #ifdef LEAF
 attribute vec2 cuv;varying vec3 vUvc;
+#endif`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+vYard=vec2(0.);
+#ifdef USE_INSTANCING_COLOR
+if(instanceColor.r<0.){vYard=instanceColor.gb;vColor.rgb=color.rgb;}
 #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vFx=vec2(fx.x,max(0.,fx.z));vSw=fx.y;
@@ -51,7 +56,7 @@ transformed+=transpose(iR)*(R*q.x+U*q.y)/length(iM[0].xyz);}
 #endif
 if(fx.y!=0.){float a=uT*1.7+ip.x*.45+ip.z*.35;transformed+=fx.y*uWind*vec3(sin(a)+.45*sin(a*2.3+ip.y),.25*sin(a*1.4+ip.y*2.),.7*cos(a*.85+ip.y*.6));}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uNight,uSnow,uWet;uniform sampler2D uPaint;varying vec2 vFx;varying float vSw;varying vec3 vBr;
+varying vec2 vYard;uniform float uNight,uSnow,uWet;uniform sampler2D uPaint;varying vec2 vFx;varying float vSw;varying vec3 vBr;
 #ifdef LEAF
 uniform sampler2D uLeaf;varying vec3 vUvc;
 #endif
@@ -72,6 +77,9 @@ float gl=vFx.x>=0.?vFx.x*(.75+.75*uNight):-vFx.x*smoothstep(.12,.7,uNight)*1.7;t
 {vec3 V=normalize(vViewPosition),N=normalize(normal);float fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
 float hs=smoothstep(.62,.97,dot(N,normalize(vec3(-.32,.72,.62))));
 outgoingLight+=(diffuseColor.rgb*.85+.03)*fr*(.2+vFx.y*.6)*(1.-.55*uNight)+mix(vec3(1.),diffuseColor.rgb,.6)*hs*vFx.y*.42*(1.-.5*uNight);
+if(vYard.x>0.)outgoingLight=mix(outgoingLight,outgoingLight*vec3(.48,.8,1.)+vec3(.19,.64,1.)*(.09+fr*.62+hs*hs*.51),vYard.x*.72);
+if(vYard.x<0.)outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.3,.42,.22)+vec3(.76,.046,.006)*(.49+fr),-vYard.x);
+if(vYard.y>0.)outgoingLight+=vec3(1.,.8,.38)*(.05+smoothstep(.16,.55,fr)*1.28);
 #ifdef USE_COLOR_ALPHA
 diffuseColor.a=min(1.,diffuseColor.a+fr*.35+hs*vFx.y*.3);
 #endif

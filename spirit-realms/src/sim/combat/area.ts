@@ -20,7 +20,10 @@ export function spawnZone(w: World, c: Unit | null, op: ZoneOp, ctx: CastCtx, at
   emit(w, c, op, el, z, rot, { radius: r2(op.radius), dur: r2(dur), tick: r2(tick), follow: op.follow, drift: op.drift, pull: op.pull, heal: helps(op.payload) || undefined }, z.id); return z;
 }
 /** 拖尾小区域（位移/投射路径） */
-export const trailZone = (w: World, c: Unit | null, t: { radius: number; dur: number; tick: number; payload: Payload }, ctx: CastCtx, at: Pt, shape?: FxShape, element?: Element) => { const z = spawnZone(w, c, { op: 'zone', radius: t.radius, dur: t.dur, tick: t.tick, payload: t.payload, shape, element }, { ...ctx, nested: true }, at); z.reactAt = w.time + 0.5; };
+export const trailZone = (w: World, c: Unit | null, t: { radius: number; dur: number; tick: number; payload: Payload }, ctx: CastCtx, at: Pt, shape?: FxShape, element?: Element) => {
+  if (ctx.round && t.payload.element) shape = t.payload.element === 'fire' ? 'flame' : t.payload.element === 'water' ? 'drop' : shape;
+  const z = spawnZone(w, c, { op: 'zone', radius: t.radius, dur: t.dur, tick: t.tick, payload: t.payload, shape, element }, { ...ctx, nested: true }, at); z.reactAt = w.time + 0.5;
+};
 function endZone(w: World, z: Zone, ops: boolean) { if (z.dead) return; z.dead = true; if (w.time < z.until - 0.05) w.fx({ f: 'end', id: z.id }, z.x, z.z); if (ops && z.op.onEnd) castOps(w, z.caster, z.op.onEnd, nest(z.ctx, z, z.ctx.rot)); }
 export function tickZones(w: World, dt: number) {
   const st = cs(w); if (!st.zones.length) return;

@@ -1,5 +1,6 @@
 /** 非 op 事件：元素反应、伤害数字、预警、捕捉、幻化、出招、标记、表情与生活类 magic。 */
 import * as THREE from 'three';
+import { yardReaction } from '../../input/array';
 import { ELEMENTS, type Element } from '../../../shared/types';
 import { getItem, getReaction, getSpecies } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
@@ -70,6 +71,7 @@ export const RX: Record<string, Rx> = {
 export function reaction(k: Kit, num: Numbers, e: Ev<'reaction'>) {
   const d = getReaction(e.r), c = colOf(d?.color ?? '#ffffff'), [a, b] = d?.pair ?? (['light', 'light'] as [Element, Element]), { x, z } = e, y = k.floor(x, e.y, z), D = k.dist(x, y, z); if (D > 110) return;
   const r = max(2.2, min(4.5, e.radius ?? 3)), yc = y + 1, w = k.clarity.nova('rx', x, z, r), rep = !num.once('rx' + e.r + Math.round(x / 6) + ',' + Math.round(z / 6), 1.2); if (D < 45) num.reaction(e.r, d?.name ?? e.r, new THREE.Color(d?.color ?? '#fff').lerp(WHITE, 0.2), x, y, z);
+  if (yardReaction(k.ctx.store, e)) return;
   if (rep || D > 60 || w < 0.2) { k.p.fire(RINGP, x, yc, z, c, 1.2, 1, 0.8); k.fire(EL[a].hit, x, yc, z, c, 0.8, 0.4); return; }
   const cx = G.cx; G.cx = { ...mkCx(), a: 0.5 + 0.5 * w, q: 0.35 + 0.65 * w };
   // 前奏：两股元素旋入相撞

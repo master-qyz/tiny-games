@@ -24,7 +24,7 @@ const M = {
   world: index<WorldDef>([...WORLDS, ...REALMS]), container: index(CONTAINERS), mutator: index(MUTATORS), node: index(NODES), trait: index(TRAITS), reaction: index(REACTIONS), resonance: index(RESONANCES),
 };
 /** 必定存在的查询用 mustXxx，会抛错；可空查询用 getXxx */
-export const getSpecies = (id: string): SpeciesDef | undefined => M.species.get(id);
+export const getSpecies = (id: string | undefined): SpeciesDef | undefined => id === undefined ? undefined : M.species.get(id);
 export const mustSpecies = (id: string): SpeciesDef => { const d = M.species.get(id); if (!d) throw new Error('未知灵兽 ' + id); return d; };
 const seals = new Map<string, ItemDef>();
 export const getItem = (id: string): ItemDef | undefined => {

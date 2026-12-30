@@ -5,6 +5,7 @@ import type { World } from './world';
 
 export interface EntBase {
   id: number; kind: EntKind; x: number; y: number; z: number; rot: number; radius: number; height: number;
+  wet?: Element; carried?: number;
   rev: number;                 // 视图版本（touch 递增）
   mrev: number;                // 位移快照版本（单位专用，world 自动维护）
   dead?: boolean;              // 标记后于本 tick 末移除
@@ -12,7 +13,7 @@ export interface EntBase {
   onExpire?: () => void;
   persist?: boolean;           // 由所属系统负责存档
 }
-export interface StatusInst { id: StatusId; left: number; stack: number; power: number; src?: number; tick?: number; field?: boolean; art?: boolean }
+export interface StatusInst { cast?: CastCtx; id: StatusId; left: number; stack: number; power: number; src?: number; tick?: number; field?: boolean; art?: boolean }
 export interface BuffInst { id: string; name: string; left: number; stats?: StatMods; procs?: Proc[]; src?: number; data?: Record<string, unknown> }
 export interface UnitBase extends EntBase {
   name: string; lv: number; faction: Faction;
@@ -34,6 +35,7 @@ export interface UnitBase extends EntBase {
   trail?: { t: number; x: number; y: number; z: number; hp: number }[];
 }
 export interface PlayerEnt extends UnitBase {
+  attach?: import('./systems/attach').AttachState;
   kind: 'player'; pid: string; save: PlayerSave; conn: Conn | null;
   sp: number; stamina: number; ult: number;
   /** 变身中：剩余秒数与领头灵兽；rise=那套动作还要多久触地，触地之前剩余秒数不走 */ ultOn?: Partial<import('../shared/data/ult-styles').UltGauge> & { left: number; sp: string; rise?: number; base: number; added: number; recent: { tick: number; sec: number }[] };
@@ -63,14 +65,18 @@ export interface BeastEnt extends UnitBase {
   atkMul: number;
   tame: number;                // 投喂亲和 0..100
 }
-export interface RaiderEnt extends UnitBase { kind: 'raider'; squad: string; gear: { weapon: string; armor?: string; wing?: string; relic?: string }; compiled: CompiledLoadout; ultOn?: { left: number; sp: string; rise?: number }; loot: ItemStack[]; ai: Record<string, any>; look: PlayerSave['look'] }
+export interface RaiderEnt extends UnitBase {
+  guard?: import('./systems/attach').Guard;
+  kind: 'raider'; squad: string; gear: { weapon?: string; armor?: string; wing?: string; relic?: string }; compiled: CompiledLoadout; ultOn?: { left: number; sp: string; rise?: number }; loot: ItemStack[]; ai: Record<string, any>; look: PlayerSave['look'] }
 /** 召唤物：图腾/灵体/分身/幻象 */
 export interface SummonEnt extends UnitBase { kind: 'summon'; form: 'totem' | 'spirit' | 'beast' | 'clone' | 'decoy'; shape: string; owner: number; interval: number; next: number; reach: number; ops: SkillOp[]; ctx: any; taunt?: boolean; sp?: string; scale: number; look?: PlayerSave['look']; gear?: any }
 export interface NodeEnt extends EntBase { kind: 'node'; def: NodeDef; hp: number; scale: number; respawnAt: number; slot: number; temp?: boolean; /** 重生用时倍率（出生区的资源地长得快），缺省 1 */ quick?: number }
 /** magnet=正飞向的实体 id；owner 在 ownUntil(world.time) 前独占；from=丢弃者 pid（走开前不会被自己吸回） */
 export interface DropEnt extends EntBase { kind: 'drop'; stack: ItemStack; owner?: string; vx: number; vz: number; magnet?: number; ownUntil?: number; from?: string }
 export interface BldEnt extends EntBase { kind: 'bld'; def: BuildingDef; hp: number; owner: string; core?: { inst: BeastInst; owner: string }; data: Record<string, any> }
-export interface PlotEnt extends EntBase { kind: 'plot'; crop?: string; growth: number; water: number; quality: number; boost: Partial<Record<Element, number>>; owner: string; bld?: number; dry: number }
+export interface PlotEnt extends EntBase {
+  data?: import('./systems/attach-home').PlotData;
+  kind: 'plot'; crop?: string; growth: number; water: number; quality: number; boost: Partial<Record<Element, number>>; owner: string; bld?: number; dry: number }
 export interface ChestEnt extends EntBase { kind: 'chest'; def: string; opened: boolean; items: (ItemStack | null)[]; lock?: Element; searched: number; poi?: string }
 export interface NpcEnt extends EntBase { kind: 'npc'; def: string }
 export interface MiscEnt extends EntBase { kind: 'portal' | 'platform' | 'wall' | 'extract' | 'grave'; def?: string; r: number; h?: number; el?: Element; owner?: number; team?: string; data: Record<string, any> }
@@ -82,6 +88,8 @@ export interface Conn { id: string; send(msgs: unknown[]): void; close(why?: str
 
 /** 一次施放的上下文，贯穿 op 递归执行 */
 export interface CastCtx {
+  array?: import('./systems/array').ArraySource;
+  round?: { crack: number; seen: Set<number> };
   bond?: import('./combat/stance').ArmorBond;
   key: SkillKey | 'proc' | 'reaction' | 'ai' | 'facility';
   atk: number; spi: number; element: Element;

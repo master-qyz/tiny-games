@@ -3,6 +3,8 @@ import type { Element } from '../../shared/types';
 import type { FxEvent } from '../../shared/protocol';
 import type { Ctx } from '../contract';
 import type { CEnt } from '../state';
+import { ATTACH_BEASTS, type Verb } from '../../shared/data/attach';
+import { yardReaction } from '../input/array';
 import { getNode, getSpecies } from '../../shared/data';
 import { groundAt } from '../../shared/physics';
 import { clamp } from '../../shared/math';
@@ -10,6 +12,9 @@ import { RISE } from '../../shared/constants';
 import type { PlayOpt, Sfx } from './sfx';
 import { NODE_OF, SHAPE_OF, SPECIAL, STEP_OF, SWING_OF } from './recipes';
 
+const knockSound: Record<Verb, string> = {
+  rain: 'water', zap: 'elhit:thunder', heat: 'elhit:fire', slam: 'elhit:rock', reap: 'harvest', pull: 'dodge',
+};
 type Op = Extract<FxEvent, { f: 'op' }>;
 const num = (v: unknown, d = 0) => (typeof v === 'number' ? v : d);
 interface Seen { sp?: string; k: string; at: number }
@@ -42,6 +47,11 @@ export class Events {
         else if (e.stage === 'start' && e.slot === 'wing' && e.action === 'jump') this.at('dodge', e.x, e.y, e.z, 1.2);
         else this.at('swing:blade', e.x, e.y, e.z, 0.85);
         return;
+      case 'knock': {
+        const verb = ATTACH_BEASTS[e.sp]?.verb;
+        if (verb) this.at(knockSound[verb], e.x, e.y, e.z, e.n === 0 ? .73 : .39, { gap: .16 });
+        return;
+      }
       case 'op': return this.op(e);
       case 'projEnd': { const p = this.proj.get(e.id); this.proj.delete(e.id); if (e.hit) this.at(`op:projhit:${p?.el ?? 'rock'}:${p?.z ?? 0}`, e.x, e.y, e.z, p ? 0.85 : 0.4); return; }
       case 'end': return this.s.stopTag(e.id);
@@ -58,7 +68,7 @@ export class Events {
         if (!e.n) { this.at('miss', e.x, e.y, e.z, k, o); return; } if (self) { const mx = st.vit.value?.maxHp ?? 100; this.at('hurt', e.x, e.y, e.z, clamp(0.45 + e.n / mx * 3, 0.45, 1.15), { prio: 2 }); this.hot(0.2); return; }
         if (mine || t?.v.owner === me) this.hot(e.crit ? 0.14 : 0.09); if (e.crit) this.at('crit', e.x, e.y, e.z, k, o); else this.at('hit', e.x, e.y, e.z, k * 0.9, o); if (e.el) this.at('elhit:' + e.el, e.x, e.y, e.z, k * (e.crit ? 0.8 : 0.55), o); if (t?.v.k === 'beast' && Math.random() < 0.13) this.cry(t, 'hurt', 0.8, 2.2); return;
       }
-      case 'reaction': this.at('reaction:' + e.r, e.x, e.y, e.z, 1, { prio: 1 }); return;
+      case 'reaction': if (yardReaction(st, e)) { this.at('land', e.x, e.y, e.z, 1.45, { prio: 2 }); return; } this.at('reaction:' + e.r, e.x, e.y, e.z, 1, { prio: 1 }); return;
       case 'hitNode': { const t = st.ents.get(e.id); if (!t) return; const kind = t.v.k === 'bld' ? 'tree' : NODE_OF[getNode(t.v.def ?? '')?.kind ?? 'rock'] ?? 'rock'; this.at('node:' + kind, t.x, t.y, t.z, 0.9, { prio: 0.5 }); if (e.el) this.at('elhit:' + e.el, t.x, t.y, t.z, 0.3); if (t.v.k === 'node') { this.hitN.set(e.id, { k: kind, at: st.now() }); if (this.hitN.size > 60) this.hitN.delete(this.hitN.keys().next().value!); } return; }
       case 'capture': {
         const o: PlayOpt = { prio: e.src === me ? 2 : 0.5 }, v = e.src === me ? 1 : 0.6, sp = this.sp(e.id); if (e.stage === 'throw') return this.at('cap_throw', e.x, e.y, e.z, v, o); if (e.stage === 'shake') return this.at('shake:' + clamp(num(e.n, 1), 0, 4), e.x, e.y, e.z, v, o);

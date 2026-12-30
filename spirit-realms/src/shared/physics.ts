@@ -71,7 +71,8 @@ export function pushOut(cs: ColliderSet, x: number, z: number, y: number, r: num
   return { x, z, hit };
 }
 /** 根据实体视图生成碰撞体（建筑/资源点/宝箱/召唤墙/平台）。sim 与 client 必须用同一函数 */
-export function collidersFor(v: { id: number; k: string; def?: string; x: number; y: number; z: number; rot: number; r?: number; h?: number; hpp?: number; scale?: number; data?: Record<string, unknown> }): Col[] {
+export function collidersFor(v: { carried?: number; id: number; k: string; def?: string; x: number; y: number; z: number; rot: number; r?: number; h?: number; hpp?: number; scale?: number; data?: Record<string, unknown> }): Col[] {
+  if (v.carried !== undefined) return [];
   switch (v.k) {
     case 'bld': {
       const d = getBuilding(v.def!); if (!d || !d.solid) return [];

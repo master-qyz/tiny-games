@@ -127,4 +127,6 @@ const LOCKS: NodeDef[] = [
   L('primal', 7, 'tree', 'worldseed 1-1 dewdrop 5-8 herb 5-8 fert3 2-3 talisman4 1-1'),
   L('primal', 7, 'hidden', 'relic_crown 1-1:0.4 dragonvein 2-3 stardust 4-6 talisman4 1-2 revive 1-1'),
 ];
-export const NODES: NodeDef[] = [...RESOURCES, ...LOCKS];
+// 试玩院子的矿脉沿用本界物产，不加入野外分布。
+const trial = (base: string, id: string, name: string): NodeDef => ({ ...RESOURCES.find(n => n.id === base)!, id, name });
+export const NODES: NodeDef[] = [...RESOURCES, ...LOCKS, trial('ore_iron', 'ore_darkiron', '玄铁矿脉'), trial('rock_wind', 'rock_blue', '青石堆')];

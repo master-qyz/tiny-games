@@ -39,6 +39,7 @@ export function plotProp(v: EntView): PropApi {
     const d = (n.data ?? {}) as { g?: number; w?: number; bed?: boolean }, c = n.def ? getCrop(n.def) : undefined, g = d.g ?? 0, s = c ? stage(g) : -1, w = Math.round((d.w ?? 0) * 8) / 8;
     if (!d.bed && !base) base = p.part(soil, [0, 0, 0], [0, n.rot ?? 0, 0]); if (base && w !== wet) { wet = w; base.tint('#6b5148', w * 0.95); }
     const k = c ? c.id + s : ''; if (k !== key) { const had = key !== ''; p.drop(plant ?? undefined); plant = c ? p.part(cropKit(c, s)) : null; if (em) { p.ems.splice(p.ems.indexOf(em), 1); p.set?.sprites.remove([em]); em = null; } if (s === 3 && c) { em = p.emit('star', { p: [0, 0.12, 0], c: mix('#ffe88a', lite(c.look.c2, 0.2), 0.4), n: 3, size: 0.16, rise: c.look.h + 0.25, speed: 0.42, spread: 0.36, a: 0.9 }); } if (key && !c) p.set?.chip(p, [0, 0.35, 0], ['#8fce6a', '#c9e89a', SOIL], 7, 1.6, 0.07); key = k; if (had && c) { pop = 0.35; p.tick = dt => { pop = Math.min(1, pop + dt * 2.6); put(); if (pop >= 1) p.tick = undefined; }; } p.height = c ? Math.max(0.4, c.look.h * (s === 3 ? 1 : 0.7)) : 0.3; }
+    plant?.show(!n.hosts?.length);
     if (c) { const t = Math.min(1, (g - LO[s]) / (HI[s] - LO[s])); sz = s === 3 ? 1 : 0.84 + 0.24 * t; put(); }
   };
   refresh(v);

@@ -32,7 +32,7 @@ export function Vitals({ app }: { app: App }) {
   const hot = v.temp > 32, cold = v.temp < 10;
   const info = `${p.name}　${p.lv}级　经验 ${p.lv >= MAX_LV ? '已满' : p.xp + '/' + xpToNext(p.lv)}　生命 ${v.hp}/${v.maxHp}　灵力 ${v.sp}/${v.maxSp}　体力 ${v.st}/${v.maxSt}　饱食 ${v.hunger}　${Math.round(v.temp)}℃`;
   return <div class={cx('vitals', v.hp < .3 * v.maxHp && 'low')}>
-    <button class="face on" onClick={() => app.ui.open('role')} aria-label="角色" aria-description={info} {...tipProps(() => info)}>
+    <button class="face on" disabled={!!v.attach} onClick={() => app.ui.open('role')} aria-label="角色" aria-description={info} {...tipProps(() => info)}>
       <i>{face ? <Sticker src={face} size={70} /> : p.name[0]}</i><b class="lv num">{p.lv}</b>
     </button>
     <div class="bars">

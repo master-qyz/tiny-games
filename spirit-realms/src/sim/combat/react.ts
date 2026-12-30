@@ -8,7 +8,9 @@ import { cs, hyp, MAX_DEPTH, playerSide, REACT_BURST, REACT_RATE, REACT_TICK, uc
 import type { Pt } from './geom';
 import { fireProcs, gainUlt, master } from './damage';
 import { castOps } from './ops';
-import { lifeArea } from './life';
+import { lifeArea, lifeFx } from './life';
+import { special } from './special';
+import { forget, reacted, remember, type ArraySource } from '../systems/array';
 
 const PAIRS = new Map<string, ReactionDef>();
 for (const r of REACTIONS) { PAIRS.set(r.pair[0] + r.pair[1], r); PAIRS.set(r.pair[1] + r.pair[0], r); }
@@ -29,6 +31,7 @@ export function trigger(w: World, r: ReactionDef, at: Pt, src0: Unit | null, ctx
   if (ctx.depth >= MAX_DEPTH) return; const src = src0 ? master(w, src0) : null, k = ctx.spi * Math.max(0.2, 1 + (src?.stats.mods.reaction ?? 0));
   w.fx({ f: 'reaction', r: r.id, x: at.x, y: at.y, z: at.z, radius: r.worldRadius ?? 3 });
   const c: CastCtx = { key: 'reaction', follow: ctx.follow, skillId: r.id, species: ctx.species, atk: k, spi: k, element: r.pair[0], ax: at.x, ay: at.y, az: at.z, rot: ctx.rot, target: tgt?.id, ox: at.x, oy: at.y, oz: at.z, procs: [], depth: ctx.depth + 1, chain: ctx.chain, mul: Math.max(0.4, Math.min(1.5, ctx.mul)) * decay(w, src, r.id), world: ctx.world, nested: true, fac: ctx.fac };
+  if (ctx.round) c.round = ctx.round;
   w.game.bus.emit('reaction', { w, id: r.id, src, x: at.x, z: at.z, ctx: c });
   castOps(w, src, r.ops, c);
   if (r.world && playerSide(src, c)) lifeArea(w, src, at.x, at.y, at.z, r.worldRadius ?? 4, r.world, c, r.pair[0]);
@@ -51,13 +54,82 @@ export function applyElement(w: World, tgt: Unit, el: Element, gauge: number, sr
 }
 
 /** 资源点/作物/建筑也会挂元素：先浇水再催木=繁生。每实体 1 秒内置冷却，每 tick 限量 */
-interface Mark { el: Element; until: number; icd: number }
+interface Mark { el: Element; until: number; icd: number; by?: ArraySource }
 const marks = new WeakMap<Ent, Mark>();
-export function markLife(w: World, src: Unit | null, e: Ent, el: Element, ctx: CastCtx) {
-  const m = marks.get(e); if (m && m.until > w.time && m.el !== el) {
-    const r = reactionOf(m.el, el), c = cs(w); if (r && w.time >= m.icd && c.lifeReact < 4 && ctx.depth < 2 && allow(w, src)) { c.lifeReact++; m.until = 0; m.icd = w.time + 1; trigger(w, r, { x: e.x, y: e.y + 0.3, z: e.z }, src, ctx); return; }
+function expose(w: World, e: Ent, el?: Element) {
+  if (!w.game.opts.attach || e.wet === el) return;
+  e.wet = el; w.touch(e);
+  const set: Set<Ent> = w.state.marked ??= new Set();
+  if (el) set.add(e); else set.delete(e);
+}
+export function clearMark(w: World, e: Ent) {
+  marks.delete(e); forget(e); expose(w, e);
+}
+export function fadeMarks(w: World) {
+  const set: Set<Ent> | undefined = w.state.marked;
+  if (set) for (const e of set) {
+    if (e.dead) set.delete(e);
+    else if ((marks.get(e)?.until ?? 0) <= w.time + 1e-6) expose(w, e);
   }
-  if (m) { m.el = el; m.until = w.time + 8; } else marks.set(e, { el, until: w.time + 8, icd: 0 });
+}
+
+/** 同一轮先给每株定下变种，再结算范围收割；同名范围重叠的地方只吃一次力道。 */
+export interface Pulse { after: (() => void)[]; areas: Map<string, Set<number>>; nodes: Map<number, CastCtx> }
+function homeReaction(w: World, r: ReactionDef, e: Ent, by: ArraySource, ctx: CastCtx, pulse?: Pulse) {
+  remember(e, by.steps, r.pair);
+  const { x, z } = e, y = e.y + .3, radius = r.worldRadius ?? 4;
+  const run = () => {
+    const first = !pulse?.areas.has(r.id), seen = pulse?.areas.get(r.id) ?? new Set<number>();
+    if (first) pulse?.areas.set(r.id, seen);
+    const c: CastCtx = { ...ctx, key: 'reaction', skillId: r.id, element: r.pair[0], depth: ctx.depth + 1,
+      ax: x, ay: y, az: z, ox: x, oy: y, oz: z, fac: true, array: by, round: undefined, procs: [], nested: true };
+    if (first) {
+      reacted(w, by, r.id);
+      w.fx({ f: 'reaction', r: r.id, x, y, z, radius });
+      w.game.bus.emit('reaction', { w, id: r.id, src: null, x, z, ctx: c });
+    }
+    if (r.world) {
+      const fx = lifeFx(null, { power: 0, world: r.world }, c, c.element);
+      lifeArea(w, null, x, y, z, radius, fx, c, c.element, first, t => {
+        if (seen.has(t.id) || t.carried !== undefined) return false;
+        if (t.kind === 'node') pulse?.nodes.set(t.id, c);
+        seen.add(t.id); return true;
+      });
+    }
+    // 磁力的采矿与吸附写在 special 里，只走生活部分。
+    if (first) for (const op of r.ops) if (op.op === 'special' && op.id === 'magnet') special(w, null, op, c);
+  };
+  if (pulse) pulse.after.push(run); else run();
+}
+function allowHome(w: World) {
+  const a = w.state.arrayBudget;
+  if (!a || a.tick !== w.time) w.state.arrayBudget = { tick: w.time, left: 96 };
+  return w.state.arrayBudget.left-- > 0;
+}
+export function markLife(w: World, src: Unit | null, e: Ent, el: Element, ctx: CastCtx, pulse?: Pulse) {
+  const m = marks.get(e);
+  if (m && m.until > w.time + (w.game.opts.attach ? 1e-6 : 0) && m.el !== el && w.time >= m.icd && ctx.depth < 2) {
+    const r = reactionOf(m.el, el), by = ctx.array ?? m.by;
+    if (r && (by ? allowHome(w) : cs(w).lifeReact < 4 && allow(w, src))) {
+      m.until = 0; m.icd = w.time + 1; expose(w, e);
+      if (by) {
+        const steps = [...(m.by?.steps ?? []), ...(ctx.array?.steps ?? [])];
+        homeReaction(w, r, e, { ...by, steps }, ctx, pulse);
+      } else {
+        cs(w).lifeReact++;
+        if (w.game.opts.attach) {
+          remember(e, [], r.pair);
+          const p = src && master(w, src);
+          if (p?.kind === 'player') reacted(w, { owner: p.pid, x: e.x, z: e.z, steps: [] }, r.id);
+        }
+        trigger(w, r, { x: e.x, y: e.y + .3, z: e.z }, src, ctx);
+      }
+      return;
+    }
+  }
+  marks.set(e, { el, until: w.time + 8, icd: m?.icd ?? 0, by: ctx.array });
+  if (ctx.array) remember(e, ctx.array.steps);
+  expose(w, e, el);
 }
 
 /** 地面自带元素：水面/熔岩/雨中 */

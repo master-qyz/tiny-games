@@ -1,5 +1,7 @@
 /** 掠夺者 AI：巡行→搜容器→撤离；遇敌走位放技、闪避、撤退疗伤。游方幻灵师使用同一套战斗，但点到为止 */
 import type { ActiveSlot, CompiledSkill, SkillOp } from '../../../shared/types';
+import { ATTACH } from '../../../shared/data/attach';
+import { beginBout, lightPart } from '../attach';
 import { ACTIVE_SLOTS } from '../../../shared/types';
 import { DT, MORPH, RISE, ULT_MAX } from '../../../shared/constants';
 import { mustSpecies } from '../../../shared/data';
@@ -31,16 +33,21 @@ const uses = new WeakMap<CompiledSkill, Use>(); const use = (s: CompiledSkill) =
 function castSkill(w: World, u: RaiderEnt, key: ActiveSlot, t: { x: number; y: number; z: number; id?: number }, quick = false) {
   const sk = u.compiled.skills[key]!, b = brain(u), g = w.game.save.rules.difficulty, rot = Math.atan2(t.x - u.x, t.z - u.z), dist = Math.hypot(t.x - u.x, t.z - u.z), us = use(sk);
   b.cd[key] = w.time + Math.max(3, sk.cd * 1.25) / (u.ultOn ? MORPH.flow : 1); const wind = quick ? 0.12 : Math.max(0.45, sk.cast); b.next = w.time + wind + w.rng.range(0.7, 1.3);
-  w.fx({ f: 'cast', src: u.id, key, anim: sk.anim, dur: wind, name: sk.name }, u.x, u.z); const tele = us.kind === 'hit' ? teleOf(sk.ops, us.reach) : null;
+  const guard = u.guard, uid = guard?.parts.find(q => q.sp === sk.species)?.uid;
+  w.fx({ f: 'cast', src: u.id, key, anim: sk.anim, dur: wind, name: sk.name }, u.x, u.z); const tele = guard ? teleOf(sk.ops, us.reach) ?? { at: 'self' as const, kind: 'circle' as const, size: 3 } : us.kind === 'hit' ? teleOf(sk.ops, us.reach) : null;
   windup(w, u, wind, tele && { ...tele, size: Math.min(tele.size, 14) }, t.x, t.y, t.z, rot, () => {
-    svc.castOps(w, u, sk.ops, svc.makeCtx(u, sk.element, { key, atk: sk.atk, spi: sk.spi, procs: sk.procs, mul: RAIDER.mul[g] ?? 0.55, skillId: `${sk.species ?? 'raider'}.${key}`, species: sk.species, ax: t.x, ay: t.y, az: t.z, rot, target: t.id, ox: u.x, oy: u.y, oz: u.z }));
+    if (guard && uid) {
+      if (!guard.parts.some(q => q.uid === uid)) { guard.beat = w.time; return; }
+      lightPart(w, u, uid);
+    }
+    svc.castOps(w, u, sk.ops, svc.makeCtx(u, sk.element, { key, atk: sk.atk, spi: sk.spi, procs: sk.procs, mul: guard ? ATTACH.skillMul : RAIDER.mul[g] ?? 0.55, skillId: `${sk.species ?? 'raider'}.${key}`, species: sk.species, ax: t.x, ay: t.y, az: t.z, rot, target: t.id, ox: u.x, oy: u.y, oz: u.z }));
     if (sk.hpCost) u.hp = Math.max(1, u.hp * (1 - sk.hpCost * 0.5));
   }, holdOf(sk.ops));
 }
 function basic(w: World, u: RaiderEnt, t: Unit) {
   const c = u.compiled.basic, b = brain(u), i = (b.combo = ((b.combo ?? -1) + 1) % c.combo.length), step = c.combo[i], rot = Math.atan2(t.x - u.x, t.z - u.z), g = w.game.save.rules.difficulty;
   b.basicAt = w.time + step.dur * 1.35 + (i === c.combo.length - 1 ? 0.7 : 0.15); w.fx({ f: 'cast', src: u.id, key: 'attack', anim: step.anim ?? animOf(step.ops), dur: step.dur, i }, u.x, u.z);
-  windup(w, u, Math.max(0.16, step.dur * 0.4), null, t.x, t.y, t.z, rot, () => { svc.castOps(w, u, step.ops, svc.makeCtx(u, c.element, { key: 'basic', atk: c.atk, spi: u.stats.spi, procs: c.procs, mul: RAIDER.mul[g] ?? 0.55, ax: t.x, ay: t.y, az: t.z, rot, target: t.id, ox: u.x, oy: u.y, oz: u.z })); });
+  windup(w, u, Math.max(0.16, step.dur * 0.4), null, t.x, t.y, t.z, rot, () => { svc.castOps(w, u, step.ops, svc.makeCtx(u, c.element, { key: 'basic', atk: c.atk, spi: u.stats.spi, procs: c.procs, mul: u.guard ? ATTACH.basicMul : RAIDER.mul[g] ?? 0.55, ax: t.x, ay: t.y, az: t.z, rot, target: t.id, ox: u.x, oy: u.y, oz: u.z })); });
 }
 /** 变身：与玩家同一套规矩、同一套动作。真气只在缠斗里攒，四主位不足两只的攒了也用不上；切磋点到为止，不变 */
 function ascend(w: World, u: RaiderEnt, t: Unit): boolean {
@@ -64,7 +71,7 @@ function dodge(w: World, u: RaiderEnt, rot: number) {
 /** 玩家施法时预判闪避（由 cast 事件触发） */
 export function onPlayerCast(w: World, p: PlayerEnt) {
   w.each(p.x, p.z, 18, e => {
-    if (e.kind !== 'raider' || e.hp <= 0) return; const b = brain(e); if (w.time < (b.dodgeAt ?? 0) || b.dodge || !svc.hostile(e, p)) return; const a = Math.atan2(e.x - p.x, e.z - p.z), off = Math.abs(((p.aim.rot - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI), near = Math.hypot(p.aim.x - e.x, p.aim.z - e.z) < 5;
+    if (e.kind !== 'raider' || e.hp <= 0 || e.guard) return; const b = brain(e); if (w.time < (b.dodgeAt ?? 0) || b.dodge || !svc.hostile(e, p)) return; const a = Math.atan2(e.x - p.x, e.z - p.z), off = Math.abs(((p.aim.rot - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI), near = Math.hypot(p.aim.x - e.x, p.aim.z - e.z) < 5;
     if ((off < 0.5 || near) && w.rng.chance(clamp(0.28 + e.lv * 0.009, 0.28, 0.72))) b.dodge = { at: w.time + w.rng.range(0.08, 0.22), rot: a + (w.rng.chance(0.5) ? 1.5 : -1.5) };
   });
 }
@@ -130,7 +137,33 @@ function errand(w: World, u: RaiderEnt, dt: number, spd: number) {
   if (b.gx !== undefined && goTo(w, u, dt, b.gx, b.gz!, walk, 1.5)) { b.gx = undefined; b.roamAt = w.time + w.rng.range(1, 4); }
 }
 
+// 节拍优先于普通攻击的收招。只剩辅助或位移也要轮到，不能等受伤、拉远才放。
+function guardBattle(w: World, u: RaiderEnt, dt: number) {
+  const g = u.guard!, b = brain(u);
+  if (g.lit && w.time >= g.until - 1e-6) { g.lit = undefined; w.touch(u); }
+  const p = [...w.players.values()].find(q => alivePlayer(q) && (d2(q, u) < (g.beat === undefined ? 8 : 21) || w.time - u.lastHurt < 5));
+  if (!p) { g.beat = undefined; b.cast = undefined; setMood(w, u, undefined); stand(w, u, dt); return; }
+  beginBout(w, p, u); setMood(w, u, 'angry'); b.tgt = p.id;
+  g.beat ??= w.time + .8;
+  if (w.time >= g.beat - 1e-6) {
+    const n = g.parts.length, keys = ACTIVE_SLOTS.filter(k => u.compiled.skills[k]);
+    const fresh = keys.filter(k => u.compiled.skills[k]!.species !== g.previous);
+    const ready = (fresh.length ? fresh : keys).filter(k => w.time >= (b.cd[k] ?? 0));
+    const k = w.rng.pick(ready.length ? ready : fresh.length ? fresh : keys);
+    g.previous = u.compiled.skills[k]!.species;
+    castSkill(w, u, k, { id: p.id, x: p.x, y: p.y, z: p.z });
+    b.cd[k] = w.time + u.compiled.skills[k]!.cd * n / 4;
+    g.beat = w.time + ATTACH.beat[3 - n]; return;
+  }
+  if (tickCast(w, u, dt)) return;
+  const d = d2(p, u), face = Math.atan2(p.x - u.x, p.z - u.z);
+  if (d > 2.2 && !rooted(u)) goTo(w, u, dt, p.x, p.z, 4.8, 1.7);
+  else if (d < basicReach(u) + p.radius && w.time >= (b.basicAt ?? 0) && g.beat - w.time > .55) basic(w, u, p);
+  else stand(w, u, dt, face);
+}
+
 export function tickRaider(w: World, u: RaiderEnt, dt: number) {
+  if (u.guard) return guardBattle(w, u, dt);
   const b = brain(u), spd = (b.spd ??= 5.2 + Math.min(1.4, u.lv * 0.025));
   if (u.ultOn?.rise !== undefined) return rising(w, u, dt); if (u.ultOn && (u.ultOn.left -= dt) <= 0) calm(w, u);
   if (held(w, u, dt)) { b.dodge = undefined; return; }

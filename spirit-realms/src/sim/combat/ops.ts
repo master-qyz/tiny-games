@@ -186,5 +186,8 @@ function chain(w: World, c: Unit | null, op: ChainOp, ctx: CastCtx) {
     seen.add(t.id); prev = t; cur = { x: t.x, y: t.y, z: t.z }; k *= fall;
   }
   if (pts.length === 1) { if (ctx.nested) return; const p = pointOf(w, c, { ...op, at: 'aim', range }, ctx, 'aim'); pts.push({ x: p.x, y: p.y + 0.3, z: p.z }); lifeArea(w, c, p.x, p.y, p.z, 1.2, fx, ctx, el); }
-  emit(w, c, op, el, pts[0], ctx.rot, { n: pts.length, pts: pts.map(p => `${r2(p.x)},${r2(p.y)},${r2(p.z)}`).join(';') });
+  // 雷鳗单靶回跳的点几乎重合。只抬高特效起点，命中和元素反应仍用原招。
+  const bolt = ctx.round && op.shape === 'spark';
+  if (bolt && pts.every(t => hyp(t.x - s.x, t.z - s.z) < .5)) pts[0].y += 4;
+  emit(w, c, op, bolt ? 'thunder' : el, pts[0], ctx.rot, { n: pts.length, pts: pts.map(p => `${r2(p.x)},${r2(p.y)},${r2(p.z)}`).join(';') });
 }

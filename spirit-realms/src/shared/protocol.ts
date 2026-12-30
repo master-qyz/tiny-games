@@ -1,4 +1,5 @@
 import type { UltStyle, UltGauge } from './data/ult-styles';
+import type { ArrayView, AttachView, BoutView, PartView, Rider } from './data/attach';
 /** 客户端 <-> 模拟层 消息协议。单机时经 Worker/本地直连，联机时经 WebSocket(JSON)。 */
 import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave, ItemStack, Loadout, LoadoutSlot, PlayerSave, SkillKey, SkillOpKind, StatusId, StatMods, Wear, WearSlot, WeatherId, WorldId, RealmId } from './types';
 
@@ -26,6 +27,14 @@ export type Cmd =
   | { c: 'loadout'; slot: LoadoutSlot; uid: string | null }
   | { c: 'wear'; slot: WearSlot; /** 从行囊第几格穿上；null=脱下 */ from: number | null } | { c: 'wearLook'; plain: boolean }
   | { c: 'ride'; on: boolean }                                            // 骑上 / 下来（坐骑位的灵兽）
+  // 附身（规矩见 docs/ATTACH.md）
+  | { c: 'attach'; /** 附到这件家什或这块地上；不写就附给下一个放出去的幻技，再发一次是反悔 */ to?: number }
+  | { c: 'palm'; uid: string }                                            // 换手上托着的
+  | { c: 'detach'; from: number | ActiveSlot; uid?: string }              // 叫回来：从家什(实体 id)或某位幻技上；不写 uid 就叫最后附上的那只
+  | { c: 'knock'; id: number }                                            // 敲一下，连着干完一轮
+  | { c: 'carry'; id: number }                                            // 把家什或箱子搬起来，灵兽跟着
+  | { c: 'place'; /** 放到这儿；不写=放回原处 */ x?: number; z?: number }
+  | { c: 'part'; id: number; uid: string | null }                         // 对准敌人身上的哪一只；null=交还自动
   | { c: 'preset'; i: number }                                            // 切换阵谱
   | { c: 'combo'; id: string }                                            // 多个羁绊同时激活时，指定 Z 键使用哪一个合体技（id=羁绊 id，候选见 availableCombos）
   | { c: 'beast'; op: 'rename' | 'release' | 'feed' | 'pet' | 'seal' | 'heal'; uid: string; arg?: string }
@@ -72,6 +81,10 @@ export interface EntView {
   core?: string;                      // 驻守灵兽 species
   data?: Record<string, unknown>;     // 设施/地块状态：见 docs/PROTOCOL.md
   r?: number; dur?: number; el?: Element; h?: number;
+  /** 夺宝者身上附着的；lit=刚放完招、正亮着的那只的 uid */ parts?: PartView[]; lit?: string;
+  /** 住在这件家什、这块地里的，先来的在前 */ hosts?: Rider[];
+  /** 正被这个人搬着 */ carried?: number;
+  /** 身上还沾着哪种元素(家里的东西、地块、矿、树、箱子)，约八秒退 */ wet?: Element;
 }
 export type Faction = 'player' | 'wild' | 'raider' | 'neutral';
 /** 移动实体的紧凑快照：[id, x, y, z, rot, animCode, hpRatio(0..1)] */
@@ -83,6 +96,14 @@ export type AnimName = (typeof ANIM_CODES)[number];
 export type FollowAction = 'attack' | 'jump' | 'dodge';
 export type FollowHand = 'sword' | 'hammer' | 'bow';
 export type FxEvent =
+  /** 从敌人身上打下来，飞到 to 手上 */
+  | { f: 'snatch'; id: number; uid: string; sp: string; slot: ActiveSlot; to: number; x: number; y: number; z: number }
+  /** 附上去：slot=招；id=家什或地块。back=叫回来 */
+  | { f: 'attach'; src: number; sp: string; slot?: ActiveSlot; id?: number; back?: boolean; x: number; y: number; z: number }
+  /** 一件家什动了一轮；n=这一串里的第几件，0 是亲手敲的，-1 是平时自己干活 */
+  | { f: 'knock'; id: number; sp: string; n: number; x: number; y: number; z: number; /** 碰到了哪些东西，接着动的在内 */ hit?: number[] }
+  /** 敌人身上这一只亮了 */
+  | { f: 'lit'; id: number; uid: string; dur: number }
   | { f: 'ultwave'; src: number; x: number; y: number; z: number; rot: number; w: number; len: number }
   | { f: 'ultpin'; src: number; id: number; x: number; y: number; z: number }
   | { f: 'ultburst'; src: number; style: UltStyle; x: number; y: number; z: number; rot: number; pts?: [number, number, number][]; n: number; radius?: number; allies?: number[]; split?: boolean; ok?: boolean }
@@ -108,6 +129,7 @@ export type FxEvent =
 
 /** 每 tick 自身状态 */
 export interface Vitals {
+  attach?: AttachView;
   practice?: boolean; ultOn?: UltGauge & { cuts?: number[] };
   forms?: { wing?: { left: number; total: number; form: import('./data/forms').Step; air: boolean }; armor?: { left: number; total: number }; sustain: boolean };
   follow?: { slot: ActiveSlot; left: number; used?: FollowAction; long?: boolean };
@@ -164,6 +186,8 @@ export type SMsg =
   | { m: 'party'; p: { id: number; look?: PlayerSave['look']; pid: string; name: string; lv: number; hp: number; world: string; x: number; z: number; downed?: boolean; ping?: number }[] }
   | { m: 'realmEnd'; r: RealmResult }
   | { m: 'discover'; kind: 'reaction' | 'resonance' | 'species' | 'world' | 'combo'; id: string; name: string; desc: string }
+  | { m: 'array'; a: ArrayView }                                                                      // 附身试玩：家里头一回摆出这个
+  | { m: 'bout'; b: BoutView }                                                                        // 附身试玩：打完一个的小结
   | { m: 'saved'; save?: GameSave }                                                                   // 单机：把存档交给前端持久化
   | { m: 'pong'; t: number }
   | { m: 'kick'; why: string };

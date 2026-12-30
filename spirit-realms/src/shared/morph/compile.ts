@@ -12,6 +12,7 @@
 import type { ActiveSlot, BeastInst, CastAnim, CompiledLoadout, CompiledSkill, Loadout, LoadoutSlot, Proc, ResonanceDef, RuneSlot, SkillDef, SkillKey, SkillMod, SkillOp, SkillOpKind, SkillTag, SpeciesDef, StatKey, StatMods, WeaponType, Wear, WorldFx } from '../types';
 import { ACTIVE_SLOTS, ELEMENTS, LOADOUT_SLOTS, RUNE_LINKS, RUNE_SLOTS } from '../types';
 import { getSpecies, getTrait, mustSpecies, RESONANCES } from '../data';
+import { ATTACH, ATTACH_BEASTS, ATTACH_POWER, type Rider } from '../data/attach';
 import { ELEMENT_WORLD } from '../data/elements';
 import { RUNE_AMP } from '../data/traits';
 import { WEAPONS } from '../data/weapons';
@@ -26,6 +27,7 @@ import { adaptNote, describeMod, ease, gather, scaleMod } from './mods';
 export { adaptNote, describeMod, describeMods, describeProc, describeStats, describeStatus, describeWorld, STATUS_NAME, WORLD_NAME } from './mods';
 export interface CompileOpts {
   playerLv: number;
+  guests?: Partial<Record<ActiveSlot, readonly (Rider | string)[]>>;
   /** 玩家身上的装备。给了它：底子用 heroBase，普攻的打法由手里的兵器定（空手为拳套），各件的点数与加成一并计入。不给（夺宝者、旧调用）：底子用 playerBase，兵形沿用灵兽本来的 */
   wear?: Wear;
   /** 指定使用哪一组羁绊的合体技（羁绊 id 或 'combo.<id>'）；缺省取稀有度最高者 */
@@ -200,7 +202,25 @@ export function compileLoadout(beasts: BeastInst[], loadout: Loadout, o: Compile
   // 四主位
   for (const slot of ACTIVE_SLOTS) {
     const p = at.get(slot); if (!p) continue; const b = panel.get(slot)!;
-    skills[slot] = build(p.sp.forms[slot].skill, [...skillSources(p.inst, p.sp, slot), ...adjacentRunes(slot).flatMap(r => runes.get(r)!), ...resonant(slot), ...ascend(slot)], { key: slot, atk: base.atk + b.atk, spi: base.spi + b.spi, species: p.sp.id });
+    const guests = o.guests?.[slot]?.slice(0, ATTACH.host).flatMap(r => {
+      const sp = typeof r === 'string' ? r : r.sp, d = ATTACH_BEASTS[sp];
+      return d?.mods ? [{ from: '附身·' + mustSpecies(sp).name, mods: d.mods, power: ATTACH_POWER[sp]?.[slot] ?? 1 }] : [];
+    });
+    const sk = skills[slot] = build(p.sp.forms[slot].skill, [...skillSources(p.inst, p.sp, slot), ...adjacentRunes(slot).flatMap(r => runes.get(r)!), ...resonant(slot), ...ascend(slot), ...guests ?? []], { key: slot, atk: base.atk + b.atk, spi: base.spi + b.spi, species: p.sp.id });
+    if (guests?.length) {
+      if (slot === 'weapon') sk.baseSpi = sk.spi;
+      for (const { power } of guests) {
+        const [atk, spi] = typeof power === 'number' ? [power, power] : power;
+        sk.atk *= atk; sk.spi *= spi;
+      }
+      // 原招已有风廊或冰道，默认锻造只叠数值。把合并后的痕迹换成来客的元素。
+      const mods = guests.flatMap(d => d.mods), trail = mods.find(m => m.k === 'trail'), bolt = mods.some(m => m.k === 'chain');
+      const mark = (ops: SkillOp[]) => walk(ops, op => {
+        if (trail && op.trail) op.trail.payload.element = trail.element;
+        if (bolt && op.op === 'chain') op.shape = 'spark';
+      });
+      if (trail || bolt) { mark(sk.ops); for (const p of sk.procs) mark(p.ops); }
+    }
   }
   // 普攻
   const w = at.get('weapon'), sign: Source[] = w?.sp.signature === 'weapon' ? [{ from: '本命', mods: [{ k: 'power', mul: SIGNATURE_MUL }] }] : [];

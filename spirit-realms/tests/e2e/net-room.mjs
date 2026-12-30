@@ -49,7 +49,9 @@ chapter('换装与灵兽', async () => {
 });
 chapter('幻技、伤害与共享经验', async () => {
   await gather2(); await a.cheat('kill 60'); const x0 = await c.ev(() => window.__app.store.profile.value.xp); await a.grab(); await a.cheat('spawn pebblehog 25 2'); await a.until(() => [...window.__app.store.ents.values()].some(e => e.v.sp === 'pebblehog' && e.v.data?.mode === 'wild'), null, 8000, '野兽现身'); const [f] = await a.near({ k: 'beast', sp: 'pebblehog', wild: true }); await takeFx(c);
-  await a.aimAt(f.id); const v = a.p.viewportSize(); await a.p.mouse.click(v.width / 2, v.height / 2, { button: 'right' }); const l = await until(async () => { const l = await c.ev(() => window.__fx.slice()); return l.some(e => e.f === 'cast' && e.key === 'weapon') && l.some(e => e.f === 'dmg') && l; }, '乙看到甲的幻技与伤害'); const you = await a.ev(() => window.__app.store.you); ok(l.some(e => e.f === 'cast' && e.src === you), '施法者不对');
+  const v = a.p.viewportSize(); let l;
+  // 野兽会挪步，一发可能打空：落空就重新对准再放，三发都没有才算没看到
+  for (let i = 0; !l && i < 3; i++) { await a.until(() => !window.__app.store.vit.value.cd.weapon?.[0], null, 20000, '兵器幻技就绪'); const [t] = i ? await a.near({ k: 'beast', sp: 'pebblehog', wild: true, alive: true }) : [f]; await a.aimAt((t ?? f).id); await a.p.mouse.click(v.width / 2, v.height / 2, { button: 'right' }); l = await until(async () => { const l = await c.ev(() => window.__fx.slice()); return l.some(e => e.f === 'cast' && e.key === 'weapon') && l.some(e => e.f === 'dmg') && l; }, '乙看到甲的幻技与伤害', 6000).catch(e => { if (i === 2) throw e; }); } const you = await a.ev(() => window.__app.store.you); ok(l.some(e => e.f === 'cast' && e.src === you), '施法者不对');
   const hp = g => g.ev(id => window.__app.store.ents.get(id)?.hpr ?? 0, f.id); ok(Math.abs(await hp(a) - await hp(c)) < 0.35, '两边血量差得太多'); await a.shot('联机-战斗'); const left = () => a.near({ k: 'beast', sp: 'pebblehog', wild: true, alive: true, r: 25 });
   for (let i = 0; i < 24; i++) { const [t] = await left(); if (!t) break; await a.aimAt(t.id, 0.5, 30); await a.hold(1200, async () => !(await a.near({ id: t.id, alive: true })).length); } ok(!(await left()).length, '没打死'); await until(async () => await c.ev(() => window.__app.store.profile.value.xp) > x0, '旁观的乙分到经验'); const d = await a.near({ k: 'drop', r: 15 }); return `地上 ${d.length} 份掉落，谁走近谁拾取`;
 });
@@ -121,7 +123,10 @@ chapter('服务器重启后续玩', async () => {
   await a.cheat('give crystal 7'); await sleep(500); const n = await count(a, 'crystal'); await srv.stop(); await a.until(() => /自动重连/.test(document.querySelector('.notice')?.innerText ?? ''), null, 8000, '重连提示'); await sleep(1500); await srv.start(); for (const g of [a, c]) { await g.until(() => window.__app.store.info && window.__app.store.vit.value, null, 70000, g.tag + '自动回到房间'); await g.ready(); } ok(await count(a, 'crystal') === n, '背包没续上'); ok((await sees(a))['乙'], '两人没有重聚');
 });
 chapter('房主离开，其他人继续', async () => {
-  await a.close(); await a.key('Escape'); await a.until(() => window.__app.ui.current === 'menu', null, 6000, '菜单'); await a.click('离开房间'); await a.p.locator('.card p + .row, .card .row').getByRole('button', { name: '离开' }).click(); await a.until(() => !window.__app.store.info, null, 8000, '甲回到标题'); ok(!await a.p.locator('.notice').count(), '主动离开不该弹断线提示');
+  await a.close(); await a.key('Escape'); await a.until(() => window.__app.ui.current === 'menu', null, 6000, '菜单'); 
+  // 单机开菜单会暂停，联机不会：菜单跟着每秒二十次的状态重画过，按钮一直换新，按下去就落空
+  const line = await a.p.locator('.menu .ln', { hasText: '离开房间' }).elementHandle(); await sleep(1300); ok(await line.evaluate(e => e.isConnected), '菜单按钮被换掉了');
+  await a.click('离开房间', '#ui', { timeout: 15000 }); await a.p.locator('.card p + .row, .card .row').getByRole('button', { name: '离开' }).click(); await a.until(() => !window.__app.store.info, null, 8000, '甲回到标题'); ok(!await a.p.locator('.notice').count(), '主动离开不该弹断线提示');
   const p0 = await c.me(); await c.grab(); await c.down('KeyW'); await sleep(1200); await c.up(); const p1 = await c.me(); ok(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1, '乙动不了了'); const t = p1.time; await sleep(2500); ok((await c.me()).time > t, '世界停了'); await joinRoom(a, code, 'moon'); await a.ready(); ok((await sees(c))['甲'], '甲回来后乙看不到');
 });
 chapter('满员与第十一人', async () => {

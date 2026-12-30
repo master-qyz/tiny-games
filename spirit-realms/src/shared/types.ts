@@ -406,6 +406,7 @@ export interface CompiledSkill {
   procs: Proc[];
   atk: number;                // 该技能使用的攻击力（玩家基础 + 幻化灵兽）
   spi: number;
+  baseSpi?: number;          // 普攻借用兵位灵力，不能把附身对幻技的修正也借走
   hpCost?: number; refund?: number; ramp?: { per: number; max: number }; prism?: boolean;
   /** UI 说明：[来源, 描述] */
   lines: { from: string; text: string }[];

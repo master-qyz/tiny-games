@@ -30,6 +30,7 @@ export class CameraRig {
   endSpot() { if (this.sp) this.sp.dur = Math.min(this.sp.dur, this.sp.t); }
   reset() { this.fresh = true; }
   zoom(d: number) { this.want = clamp(this.want * Math.exp(d * 0.13), MIN_DIST, MAX_DIST); }
+  get distance() { return this.want; }
   setDist(d: number) { this.want = clamp(d, MIN_DIST, MAX_DIST); }
   rotate(dx: number, dy: number) { this.yaw = angDiff(0, this.yaw - dx); this.pitch = clamp(this.pitch + dy, -0.95, 1.4); }
   /** 缓慢把镜头转向某方向（锁定目标） */

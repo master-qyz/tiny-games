@@ -7,17 +7,18 @@ export interface Session { kind: 'local' | 'remote'; send(c: Cmd): void; close()
 export type OnMsgs = (ms: SMsg[]) => void;
 
 /** 单机：在 Worker 内运行 Game */
-export async function openLocal(save: GameSave | null, onMsgs: OnMsgs, onSave: (s: GameSave) => void): Promise<Session> {
+export async function openLocal(save: GameSave | null, onMsgs: OnMsgs, onSave: (s: GameSave) => void, mode?: 'attach'): Promise<Session> {
+  const start: HostIn = { t: 'start', save, ...(mode && { mode }) };
   const recv = (o: HostOut) => { if (o.t === 'msgs') onMsgs(o.ms); else if (o.t === 'save') onSave(o.save); else if (o.t === 'err') console.error('[sim]', o.e); };
   try {
     const W = (await import('./sim.worker?worker&inline')).default; const w = new W();
     await new Promise<void>((ok, no) => { const tm = setTimeout(() => no(new Error('worker 超时')), 8000); w.onerror = e => { clearTimeout(tm); no(new Error(e.message || 'worker 启动失败')); }; w.onmessage = e => { if ((e.data as HostOut).t === 'ready') { clearTimeout(tm); ok(); } }; });
     w.onerror = e => console.error('[sim worker]', e.message); w.onmessage = e => recv(e.data as HostOut);
-    const post = (m: HostIn) => w.postMessage(m); post({ t: 'start', save });
+    const post = (m: HostIn) => w.postMessage(m); post(start);
     return { kind: 'local', send: c => post({ t: 'cmd', c }), switchStyle: choice => post({ t: 'style', choice }), pause: on => post({ t: 'pause', on }), close: () => { post({ t: 'stop' }); setTimeout(() => w.terminate(), 400); } };
   } catch (e) {
     console.warn('Worker 不可用，改为主线程模拟', e); const { SimHost } = await import('./host'); const h = new SimHost(recv);
-    h.recv({ t: 'start', save }); return { kind: 'local', send: c => h.recv({ t: 'cmd', c }), switchStyle: choice => h.recv({ t: 'style', choice }), pause: on => h.recv({ t: 'pause', on }), close: () => h.recv({ t: 'stop' }) };
+    h.recv(start); return { kind: 'local', send: c => h.recv({ t: 'cmd', c }), switchStyle: choice => h.recv({ t: 'style', choice }), pause: on => h.recv({ t: 'pause', on }), close: () => h.recv({ t: 'stop' }) };
   }
 }
 /** 多少秒收不到任何消息就当连接已死。服务器每秒推送二十次；拔网线、换 Wi-Fi 时浏览器自己往往要几分钟才发觉 */

@@ -24,6 +24,8 @@ import { Dismount, Mount, Stray } from './ents/mount';
 import { veilMat } from './warm';
 import { RISE } from '../../shared/constants';
 import { nearestThree, orbitLimit } from './models/human/orbit';
+import { yardReaction } from '../input/array';
+import { AttachStage } from './attach';
 import { riseY } from './models/human/rise';
 
 type Prop = ReturnType<CreateProp>;
@@ -44,6 +46,8 @@ const isSlot = (k: string): k is ActiveSlot => (ACTIVE_SLOTS as readonly string[
 
 export function createEntityView(c: Ctx): EntityView {
   const store = c.store, scene = c.engine.scene, group = new THREE.Group(), recs = new Map<number, Rec>(), queue = new Set<Rec>(), leaves: Leave[] = [], strays: Stray[] = []; group.name = 'ents'; scene.add(group); bindProps(c);
+  let stage: AttachStage | undefined;
+  const arena = () => stage ??= new AttachStage(c, recs);
   const labels = new Labels(c, c.engine.renderer.domElement), blobs = new Blobs(scene), tgtRing = new Ring(scene), focRing = new Ring(scene); let tgtId = 0, focId = 0, worldAt = 0, frame = 0, low = false;
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), camP = new THREE.Vector3(), tmp = new THREE.Vector3(), q3 = new THREE.Vector3();
 
@@ -89,12 +93,14 @@ export function createEntityView(c: Ctx): EntityView {
     if (r.human && r.sig[0] !== 'n') { if (e.v.gear) r.human.setGear(e.v.gear); r.human.setMorph(e.v.ult ?? null); ward(r); } else if (r.prop) { r.prop.refresh?.(e.v); if (!r.move) place(r); }
   });
   store.on('del', e => {
-    const r = recs.get(e.id); if (!r || r.e !== e) return; recs.delete(e.id); queue.delete(r); labels.hot.delete(e.id); if (!r.root) return; const now = store.now(), k = e.v.k, unit = UNIT.has(k) && k !== 'npc';
+    const r = recs.get(e.id); if (!r || r.e !== e) return; stage?.forget(r); recs.delete(e.id); queue.delete(r); labels.hot.delete(e.id); if (!r.root) return; const now = store.now(), k = e.v.k, unit = UNIT.has(k) && k !== 'npc';
     if (r.dist > 60 || !store.info || (!unit && k !== 'drop' && k !== 'bld')) return kill(r); const caught = r.dead < 0, dying = !caught && (r.dead > 0 && now - r.dead < 6 || (unit && e.hpr <= 0)), sofar = r.dead > 0 ? now - r.dead : 0;
     if (r.mats) fade(r, 1); leaves.push({ r, t: dying ? Math.min(0.55, sofar) : 0, dur: caught ? 0.4 : dying ? 1.15 : k === 'drop' ? 0.16 : k === 'bld' ? 0.22 : 0.3, kind: caught ? 'catch' : dying ? 'die' : 'fade', x: e.x, y: e.y, z: e.z });
   });
   store.on('fx', e => {
     switch (e.f) {
+      case 'reaction': if (yardReaction(store, e)) arena().event(e); break;
+      case 'snatch': case 'attach': case 'lit': case 'knock': arena().event(e); break;
       case 'ult': { const r = recs.get(e.src), at = e.at ?? 0; if (r?.human && e.sp) { r.rise = { ts: at, at, ahead: r.rise?.wait && r.s.rise ? Math.max(0, r.s.rise.t - at) : 0 }; r.s.cast = undefined; if (!r.s.rise) r.s.rise = { t: at, at }; } break; }
       case 'follow': {
         const r = recs.get(e.src); if (!r?.human || e.stage === 'impact') break;
@@ -111,7 +117,8 @@ export function createEntityView(c: Ctx): EntityView {
         r.s.cast = { anim, t: 0, dur: follow === 'lift' ? .65 : .48, follow };
         break;
       }
-      case 'cast': { const r = recs.get(e.src); if (!r?.m || e.key === 'ult' && r.human) return; r.rise = undefined;   // 变身有自己的一套动作；收势时出招就让给新招
+      case 'cast': { if (e.src === store.you && store.vit.peek()?.attach && isSlot(e.key)) arena().cast(e.key);
+        const r = recs.get(e.src); if (!r?.m || e.key === 'ult' && r.human) return; r.rise = undefined;   // 变身有自己的一套动作；收势时出招就让给新招
         const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; const tool = e.name && getItem(e.name)?.tool ? e.name : undefined; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i, tool }; if (r.human) show(r, e.key, e.dur); if (tool && r.human && r.hold !== tool) r.human.setHold(r.hold = tool); break; }
       case 'op': { if (e.op !== 'buff' && e.op !== 'orbit') break; const r = recs.get(e.src), d = Number(e.p.dur) || 0; if (r?.human && r.last && !(managed(r) && (r.last === 'wing' || r.last === 'armor')) && r.last !== 'weapon' && d > 0.5 && store.now() - (r.lastAt ?? -9) < 2.5) r.human.reveal(r.last, d); break; }   // 增益、环绕：撑着它的那一位一直在
       case 'morph': { const r = recs.get(e.src); if (e.sp && r?.human && isSlot(e.slot)) r.human.morphIn(e.slot, getSpecies(e.sp)?.element ?? 'light', e.grand); break; }
@@ -121,7 +128,7 @@ export function createEntityView(c: Ctx): EntityView {
       case 'capture': { if (e.stage === 'throw') { const p = recs.get(e.src); if (p?.human && (!p.s.cast || p.s.cast.combo !== undefined)) p.s.cast = { anim: 'throw', t: 0, dur: 0.5 }; /* 扬手投符；普攻挥到一半也能接 */ break; } const r = recs.get(e.id); if (r && e.stage === 'ok') r.dead = -1; else if (r?.m && e.stage === 'shake') r.m.flash?.('#fff2c4', 0.2); break; }
     }
   });
-  const clear = () => { for (const r of recs.values()) kill(r); recs.clear(); queue.clear(); for (const l of leaves) kill(l.r); leaves.length = 0; for (const x of strays) x.mt.dispose(); strays.length = 0; labels.clear(); tgtRing.hide(); focRing.hide(); tgtId = focId = 0; worldAt = store.now(); };
+  const clear = () => { stage?.dispose(); stage = undefined; for (const r of recs.values()) kill(r); recs.clear(); queue.clear(); for (const l of leaves) kill(l.r); leaves.length = 0; for (const x of strays) x.mt.dispose(); strays.length = 0; labels.clear(); tgtRing.hide(); focRing.hide(); tgtId = focId = 0; worldAt = store.now(); };
 
   // ── 每帧 ──
   const visible = (r: Rec) => { sph.center.set(r.e.x, r.e.y + height(r) * 0.5, r.e.z); sph.radius = Math.max(1.2, height(r) * 0.8 + radius(r)) + 1; return fr.intersectsSphere(sph); };
@@ -156,6 +163,12 @@ export function createEntityView(c: Ctx): EntityView {
     const e = r.e, m = r.m!, o = r.root!, v = e.v, s = r.s; o.position.set(e.x, e.y, e.z); if (r.mount) r.mount.place(e.x, e.y, e.z, e.rot, dt, slope(r)); else o.rotation.y = e.rot; if (v.k === 'player') ride(r, dt, me); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.32); const k = r.pop; o.scale.setScalar(k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * Math.cos(k * 5)); if (k >= 1) r.pop = 0; }
     // 本人跟按键同读快照，钉剑与亮格要在骨架更新前一起交给模型。
     const vit = me ? store.vit.peek() : null, forms = vit?.forms, gauge = me ? vit?.ultOn : v.ultOn;
+    if ((v.parts || s.parts) && r.human) {
+      s.parts = !!v.parts?.length;
+      for (const k of ACTIVE_SLOTS) r.human.hold(k, !!v.parts?.some(p => p.slot === k || p.last));
+      s.lit = v.parts?.find(p => p.uid === v.lit)?.slot;
+    }
+    s.palm = !!vit?.attach?.palm || me && store.carried.peek() !== undefined;
     if (gauge) r.human?.setUltGauge(gauge.style, gauge.seg, gauge.pins.length);
     if (!me && v.k === 'player' && r.human) {
       r.human.hold('wing', !!((v.stance ?? 0) & 1)); r.human.hold('armor', !!((v.stance ?? 0) & 2));
@@ -173,10 +186,10 @@ export function createEntityView(c: Ctx): EntityView {
     if (r.rise || s.rise) rising(r, d); s.downed = !!v.downed && r.dead <= 0; s.anim = r.dead > 0 || (v.maxHp && e.hpr <= 0 && v.k !== 'npc' && !v.downed) ? 'dead' : st(e, ['sleep']) || (v.k === 'beast' && v.mood === 'sleep' && e.speed < 0.3) ? 'sleep' : e.anim; s.speed = e.speed; s.t += d; s.airborne = s.anim === 'jump' || s.anim === 'fall' || s.anim === 'glide' || s.anim === 'fly';
     if (me) s.pitch = c.ctl.pitch; if (v.k === 'npc' || (v.k === 'player' && !me)) { const dx = store.me.x - e.x, dz = store.me.z - e.z, dd = dx * dx + dz * dz; let a = Math.atan2(dx, dz) - e.rot; a = Math.atan2(Math.sin(a), Math.cos(a)); s.look = dd < 36 && Math.abs(a) < 1.5 ? a : 0; }
     if (r.human && v.k === 'player') {
-      const mode = c.settings.orbit.peek(), hud = c.ctl.hud, action = hud?.mode.peek();
+      const mode = me && vit?.attach ? 'relic' : c.settings.orbit.peek(), hud = c.ctl.hud, action = hud?.mode.peek();
       const work = action === 'build' || action === 'demolish' || c.ctl.working || hud?.hold.peek() > 0;
       s.orbit = { local: me, camera: c.engine.camera, cursor: c.ctl.hud?.cursor.peek(), mode: st(e, ['stealth']) ? 'off' : me ? mode : orbitLimit(mode, nearest, e.id, Math.hypot(e.x - store.me.x, e.y - store.me.y, e.z - store.me.z)),
-        quiet: me && (!!c.ui.current || work), cd: me ? store.vit.peek()?.cd : undefined };
+        quiet: me && (!!c.ui.current || work || !!s.palm), cd: me ? store.vit.peek()?.cd : undefined };
     }
     if (mt) { mt.step(d, s); s.ride = mt.pose; } m.update(d, s); mt?.seat(o, e.x, e.y, e.z); if (mt) r.human?.alignOrbit?.(s, d);
   };
@@ -212,6 +225,7 @@ export function createEntityView(c: Ctx): EntityView {
         if (r.m) { const me = e.id === you; if (r.human && (frame + e.id) % 6 === 0 && r.sig[0] === 'h') holdOf(r, me); if (e.v.k === 'beast' && !e.v.boss && !swaps && (r.swap || (frame + e.id) % 20 === 0)) { const want = r.dist > (r.lod ? 38 : 46) ? 1 : 0; if (want !== r.lod || r.swap) { swaps++; if (want === r.lod) r.swap = false; else if (shaped(r, want, performance.now() + 2)) { r.swap = false; r.lod = want; make(r); } else r.swap = true; } } unit(r, dt, me); if (!me) clearView(r, dt); const a = isClone(e.v) ? 0.55 : st(e, ['stealth']) ? 0.42 : 1; if (a !== r.alpha) fade(r, a); if (r.vis && (e.v.st || e.v.au || e.v.shield || e.v.ult || r.mount)) status.attachStatus?.(e.id, r.m!, e, r.mount?.radius); }
         else { if (r.move) place(r); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.36); const k = r.pop; r.root.scale.setScalar(k >= 1 ? 1 : Math.max(0.01, 1 - Math.pow(1 - k, 3) * Math.cos(k * 6))); if (k >= 1) r.pop = 0; } r.vis = r.dist < 60 && visible(r); if (r.prop?.update && r.dist < 80) r.prop.update(dt, e.v); if (r.prop?.mark && (frame + e.id) % 12 === 0) { const W = store.want, id = e.v.def ?? '', R = W?.ids.includes(id) ? 55 : W?.also?.includes(id) ? 22 : 0; r.prop.mark(r.marked = r.dist < R * (r.marked ? 1.13 : 1)); } }
       }
+      if (store.vit.peek()?.attach || stage) arena().update(dt);
       blobs.end(); for (let i = leaves.length; i--;) if (!leave(leaves[i], dt)) { kill(leaves[i].r); leaves.splice(i, 1); } for (let i = strays.length; i--;) if (!strays[i].update(dt)) strays.splice(i, 1); rings(dt); labels.update(dt, headOf, seen);
     },
     model: id => recs.get(id)?.m ?? undefined, clear,

@@ -39,7 +39,7 @@ export interface WorldView {
 }
 /** 模型动画输入 */
 export interface OrbitView { local?: boolean; mode: Settings['orbit']['value']; camera?: THREE.PerspectiveCamera; cursor?: [number, number]; quiet?: boolean; cd?: import('../shared/protocol').Vitals['cd'] }
-export interface AnimState { orbit?: OrbitView; anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; follow?: 'lift' | 'chop' | 'sweep' | 'dash' | 'retreat' | 'strike'; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean; /** 骑乘：骑姿与坐骑的步态。人物根节点由 entities.ts 摆在鞍上，这里只管姿势 */ ride?: RidePose; /** 正做着变身那套动作：t 是时间轴上的秒数，at 是从哪一秒接起的(见 constants 的 RISE)；撤掉就地让给别的动作 */ rise?: { t: number; at: number } }
+export interface AnimState { palm?: boolean; parts?: boolean; lit?: ActiveSlot; orbit?: OrbitView; anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; follow?: 'lift' | 'chop' | 'sweep' | 'dash' | 'retreat' | 'strike'; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean; /** 骑乘：骑姿与坐骑的步态。人物根节点由 entities.ts 摆在鞍上，这里只管姿势 */ ride?: RidePose; /** 正做着变身那套动作：t 是时间轴上的秒数，at 是从哪一秒接起的(见 constants 的 RISE)；撤掉就地让给别的动作 */ rise?: { t: number; at: number } }
 /** seat：跨坐/侧坐/垂腿坐在肩上/盘坐/站着踩；w=鞍处身子的半宽(米)，两腿按它分开；bob=鞍往上顶时身子的滞后(米，正为压低)；lean=转向时往里侧倾(弧度)；go=跑多快 0..1，越快越伏低 */
 export interface RidePose { seat: 'astride' | 'side' | 'perch' | 'lotus' | 'stand'; w: number; bob: number; lean: number; go: number }
 export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }
@@ -48,6 +48,7 @@ export interface HumanModel extends Model {
   recolor?(look: PlayerSave['look']): boolean;
   resetOrbit?(): void;
   alignOrbit?(s: AnimState, dt: number): void;                        // 角色冻住时镜头仍能转
+  slotPoint?(slot: ActiveSlot, out: THREE.Vector3): THREE.Vector3;
   setGear(g: GearView): void;                             // 与旧值比较，只更新变化的部位；wear=自己的装备(兵器底子、帽衣鞋腕)
   setHold(item: string | null): void;                     // 手持工具
   morphIn(slot: ActiveSlot, el: Element, grand?: boolean): void;
@@ -84,9 +85,12 @@ export interface Controller {
   /** 特写主角 dur 秒；back=从侧后方看（看背翼）。玩家一有操作就提前收，返回是否已开始 */
   spot?(dur: number, back?: boolean): boolean; readonly spotting?: boolean; readonly working?: boolean;
   /** 触屏：战斗/幻技/跳闪/交互按钮由 HUD 绘制并调用 press(按下/松开)；输入模块只负责左侧摇杆与拖动镜头。未实现时 HUD 退回直接发命令 */
+  carry?(id: number): void; place?(cancel?: boolean): void;
+  cancelInteract?(): void;
   press?(k: PressKey, down: boolean, at?: number): void;
   /** 给 HUD 的实时状态信号（内容变化时才更新，直接订阅） */
   hud: CtlHud;
+  palm?: import('./input/attach').PalmPress;
   /** 执行 focus.acts[i]（点击交互提示时用） */
   doAct(i: number): void;
 }
@@ -110,10 +114,10 @@ export interface CtlHud {
 /** 一键收服的现况。state：ready=可投；busy=契符已出手或正在摇动；none=没有契符；full=灵兽囊满了 */
 export interface SnareView { id: number; name: string; state: 'ready' | 'busy' | 'none' | 'full'; odds: number; /** 将要用的契符与它的余量 */ item: string | null; n: number; /** 摇动到第几下 */ step: number }
 /** rest：收手，停下普攻，瞄着要投的也放下不投 */
-export type PressKey = 'attack' | 'rest' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult' | 'snare' | 'ride';
+export type PressKey = 'attach' | 'attack' | 'rest' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult' | 'snare' | 'ride';
 export interface UiApi {
   open(panel: PanelId, data?: unknown): void; close(): void; readonly current: PanelId | null;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'epic'): void; hotkey(code: string): boolean; loot(items: ItemStack[]): void;
 }
-export type PanelId = 'array' | 'role' | 'beasts' | 'codex' | 'bag' | 'craft' | 'build' | 'tech' | 'quests' | 'map' | 'menu' | 'settings' | 'help' | 'party'
+export type PanelId = 'finds' | 'array' | 'role' | 'beasts' | 'codex' | 'bag' | 'craft' | 'build' | 'tech' | 'quests' | 'map' | 'menu' | 'settings' | 'help' | 'party'
   | 'chest' | 'station' | 'pillar' | 'runepillar' | 'ranch' | 'nest' | 'gate' | 'altar' | 'rift' | 'market' | 'healer' | 'search' | 'dialog' | 'realmEnd' | 'sign' | 'trough' | 'research' | 'death';

@@ -23,14 +23,14 @@ const aimPlot = (w: World, p: PlayerEnt, a: Aim, f: (e: Plot) => boolean) => { c
 
 // ───── 开垦 ─────
 onGroundFx((w, src, x, z, r, fx, ctx) => {
-  if (!(fx.till! > 0) || w.tier > 0 || ctx?.idle) return; const p = playerOf(w, src); if (!p) return;
+  if (!(fx.till! > 0) || w.tier > 0 || ctx?.idle) return; const p = playerOf(w, src), owner = ctx?.array?.owner ?? p?.pid; if (!owner) return;
   // 岩系幻技在战斗中不翻地，免得野外遍地田垄；用锄头或脱战施放才开垦。随行灵兽只在田边顺手翻土
-  if (!byHand(ctx) && w.time - Math.max(p.lastCombat, p.lastHurt, src?.lastCombat ?? -99, src?.lastHurt ?? -99) < 4) return;
+  if (p && !byHand(ctx) && w.time - Math.max(p.lastCombat, p.lastHurt, src?.lastCombat ?? -99, src?.lastHurt ?? -99) < 4) return;
   if (src?.kind === 'beast' && !plotsIn(w, x, z, r + 2).length) return;
   // 砸在树木矿石上的力道被它们承受，不翻动周围土地
   if (!byHand(ctx)) { let node = false; w.each(x, z, r + 1.2, e => { if (e.kind === 'node' && e.hp > 0 && e.def.kind !== 'bush' && e.def.kind !== 'herb' && e.def.kind !== 'fish') node = true; }); if (node) return; }
-  const why: { s?: string } = {}, n = till(w, x, z, r, Math.max(1, Math.round(fx.till! * 3)), p.pid, why);
-  if (!n && why.s && byHand(ctx) && every(p, 'till', 2)) svc.toast(p, why.s, 'bad');
+  const why: { s?: string } = {}, n = till(w, x, z, r, Math.max(1, Math.round(fx.till! * 3)), owner, why);
+  if (p && !n && why.s && byHand(ctx) && every(p, 'till', 2)) svc.toast(p, why.s, 'bad');
 });
 // ───── 播种 / 施肥 ─────
 onItemUse('plant', (w, p, item, _slot, aim) => {
@@ -69,7 +69,7 @@ onWorldHit('plot', (w, src, e: Plot, fx, ctx?: CastCtx) => {
     }
     if (fx.chill! > 0 && ctx?.element !== 'water') { chillHit(e, c, fx.chill!); ok = true; }
     if (ctx && !byHand(ctx)) { addBoost(w, e, ctx.prism ?? ctx.element, clamp(ctx.world ?? 1, 0.5, 2)); ok = true; }
-    if (fx.reap! >= 0.3 && !ctx?.idle && ripe(e) && harvest(w, e, { p, sink: ctx?.sink })) return true;
+    if (fx.reap! >= 0.3 && !ctx?.idle && ripe(e) && harvest(w, e, { p, sink: ctx?.sink, array: ctx?.array, quiet: !!ctx?.array })) return true;
   }
   if (ok) show(w, e); return ok;
 });
@@ -80,12 +80,13 @@ function replant(w: World, p: PlayerEnt | null, e: Plot, crop: string) {
   let d: DropEnt | undefined; w.each(e.x, e.z, 8, k => { if (!d && k.kind === 'drop' && getItem(k.stack.id)?.seed) d = k; });
   if (d) { if (sow(w, e, getItem(d.stack.id)!.seed!.crop, p?.pid)) { if (--d.stack.n <= 0) w.remove(d); else w.touch(d); } } else if (p) sowArea(w, p, e.x, e.z, 0.6);
 }
-function onReaction(w: World, id: string, x: number, z: number, p: PlayerEnt | null) {
+function onReaction(w: World, id: string, x: number, z: number, p: PlayerEnt | null, ctx?: CastCtx) {
+  const k = ctx?.array ? ctx.mul : 1;
   const d = getReaction(id); if (!d || w.tier > 0) return; const pair = d.pair.slice().sort().join('+'), r = d.worldRadius ?? 5;
-  if (pair === 'wind+wood') for (const e of plotsIn(w, x, z, r)) { const crop = e.crop; if (ripe(e) && harvest(w, e, { p })) replant(w, p, e, crop!); else if (!crop && p) sowArea(w, p, e.x, e.z, 0.6); }                 // 飞花：收割并补种
+  if (pair === 'wind+wood') for (const e of plotsIn(w, x, z, r)) { const crop = e.crop; if (ripe(e) && harvest(w, e, { p, array: ctx?.array })) replant(w, p, e, crop!); else if (!crop && p) sowArea(w, p, e.x, e.z, 0.6); }                 // 飞花：收割并补种
   else if (pair === 'light+water') for (const e of plotsIn(w, x, z, r)) { if (e.crop && !e.rainbow) { e.rainbow = true; e.quality += 1; show(w, e, true); magic(w, 'upgrade', e, 0.5); } }                                      // 虹霓：品质 +1（每茬一次）
   else if (pair === 'light+wood') for (const e of plotsIn(w, x, z, r)) { if (e.crop) { e.lit = Math.min(900, (e.lit ?? 0) + 300); boostGrow(e, 15); show(w, e); } }                                                            // 光合：夜间照长
-  else if (pair === 'water+wood') for (const e of plotsIn(w, x, z, r)) { const c = e.crop && getCrop(e.crop); if (c) { e.water = Math.min(1, e.water + 0.3); boostGrow(e, c.grow * 0.12); show(w, e); } }                          // 繁生：大幅催熟
+  else if (pair === 'water+wood') for (const e of plotsIn(w, x, z, r)) { const c = e.crop && getCrop(e.crop); if (c) { e.water = Math.min(1, e.water + 0.3 * k); boostGrow(e, c.grow * 0.12 * k); show(w, e); } }                          // 繁生：大幅催熟
 }
 
 // ───── 徒手交互 ─────
@@ -124,7 +125,7 @@ type Saved = [x: number, y: number, z: number, owner: string, crop: string | 0, 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const farmSystem: System = {
   id: 'farm',
-  register(g) { g.bus.on('reaction', ev => onReaction(ev.w, ev.id, ev.x, ev.z, playerOf(ev.w, ev.src))); },
+  register(g) { g.bus.on('reaction', ev => onReaction(ev.w, ev.id, ev.x, ev.z, playerOf(ev.w, ev.src), ev.ctx)); },
   tick(w, dt) { if (w.tier > 0 || !home(w).plots.size) return; if (pulse(w, 'lamp', dt, 3)) refreshLamps(w); advanceFarm(w, dt * SLICES, undefined, home(w).turn); if (pulse(w, 'nibble', dt, 15)) nibble(w); },
   save(w) {
     const uid = new Map([...home(w).all].map(e => [e.id, e.data.uid as string]));

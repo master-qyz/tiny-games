@@ -66,7 +66,7 @@ export function pile(l: ItemStack[], id: string, n: number, q: number | undefine
 }
 const changed = (w: World, e: BldEnt) => { let n = 0; for (const s of e.data._items as Bag) if (s) n++; e.data.n = n; w.touch(e); };
 export function chestsNear(w: World, x: number, z: number, r = STORE_REACH): BldEnt[] {
-  const o: [BldEnt, number][] = []; for (const e of ofType(w, 'chest')) { if (e.dead || !e.data._items) continue; const d = Math.hypot(e.x - x, e.z - z); if (d <= r) o.push([e, d]); }
+  const o: [BldEnt, number][] = []; for (const e of ofType(w, 'chest')) { if (e.dead || e.carried !== undefined || !e.data._items) continue; const d = Math.hypot(e.x - x, e.z - z); if (d <= r) o.push([e, d]); }
   return o.sort((a, b) => a[1] - b[1]).map(v => v[0]);
 }
 /** 送入最近箱子：优先已有同类的箱子；返回放不下的数量 */
@@ -88,7 +88,9 @@ export function fieldAt(w: World, kind: Field['kind'], x: number, z: number): nu
 export const running = (e: BldEnt) => !((e.def.power ?? 0) > 0) || !!e.data.on;
 /** 是否被灯火/灵光照亮（夜间作物继续生长） */
 export function litAt(w: World, x: number, z: number): boolean {
-  for (const e of ofType(w, 'light')) { const f = e.def.func as Extract<BuildFunc, { t: 'light' }>; if (running(e) && (e.x - x) ** 2 + (e.z - z) ** 2 <= f.radius * f.radius) return true; }
+  for (const e of ofType(w, 'light')) {
+    if (e.carried !== undefined || w.game.opts.attach && !e.data.lit) continue;
+    const f = e.def.func as Extract<BuildFunc, { t: 'light' }>; if (running(e) && (e.x - x) ** 2 + (e.z - z) ** 2 <= f.radius * f.radius) return true; }
   for (const e of home(w).hearths) if (e.def.glow && running(e) && (e.x - x) ** 2 + (e.z - z) ** 2 <= e.def.glow ** 2) return true;
   return fieldAt(w, 'light', x, z) > 0;
 }

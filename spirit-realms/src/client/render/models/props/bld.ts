@@ -49,7 +49,7 @@ export function bldProp(v: EntView): PropApi {
 
 // ───── 建造预览 ─────
 const GH = (() => { const u = { uC: { value: new THREE.Color('#5fe8a0') }, uT: env.t }; return u; })();
-export interface Ghost { root: THREE.Object3D; /** 可否放置：绿/红 */ set(ok: boolean): void; dispose(): void }
+export interface Ghost { root: THREE.Object3D; /** 可否放置：绿/红 */ set(ok: boolean, lift?: number): void; dispose(): void }
 /** 半透明预览体；调用方设置 root.position / rotation.y */
 export function createGhost(id: string): Ghost {
   const d = getBuilding(id) ?? getBuilding('workbench')!, root = new THREE.Group(), c = new THREE.Color('#5fe8a0'), layers = bldKit(d.id).layers(false).slice(), extra: { l: ReturnType<Kit['layers']>; p: [number, number, number]; s?: [number, number, number] }[] = [];
@@ -58,5 +58,5 @@ export function createGhost(id: string): Ghost {
   const put = (l: ReturnType<Kit['layers']>, p?: [number, number, number], s?: [number, number, number]) => { for (const x of l) { const q = new THREE.Mesh(x.geo, m); if (p) q.position.set(...p); if (s) q.scale.set(...s); q.renderOrder = 6; q.raycast = () => {}; root.add(q); } }; put(layers); for (const e of extra) put(e.l, e.p, e.s);
   // 占地框与朝向箭头（+z 为正面）
   const [w, , l] = d.size, fg = new THREE.BufferGeometry(), a = Math.max(0.3, w / 2), z = Math.max(0.3, l / 2), y = 0.04, t = 0.05, v: number[] = [], R = (x0: number, z0: number, x1: number, z1: number) => v.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0); R(-a, -z - t, a, -z); R(-a, z, a, z + t); R(-a - t, -z - t, -a, z + t); R(a, -z - t, a + t, z + t); v.push(-0.22, y, z + 0.14, 0, y, z + 0.46, 0.22, y, z + 0.14); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); const fm = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), fr = new THREE.Mesh(fg, fm); fr.renderOrder = 7; fr.raycast = () => {}; root.add(fr);
-  return { root, set(ok) { c.set(ok ? '#4fe89a' : '#ff5a4a'); fm.color.copy(c); }, dispose() { root.removeFromParent(); m.dispose(); fm.dispose(); fg.dispose(); } };
+  return { root, set(ok, lift = 0) { fr.position.y = -lift; c.set(ok ? lift ? '#ffda86' : '#4fe89a' : '#ff5a4a'); fm.color.copy(c); }, dispose() { root.removeFromParent(); m.dispose(); fm.dispose(); fg.dispose(); } };
 }

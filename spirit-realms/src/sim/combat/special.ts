@@ -26,7 +26,7 @@ const DEF: Partial<Record<SpecialId, [number, number, number]>> = {
 
 export function special(w: World, c: Unit | null, op: SpecialOp, ctx: CastCtx) {
   const d = DEF[op.id] ?? [5, 5, 1], r = clamp(op.radius ?? d[0], 0, 80), dur = clamp(op.dur ?? d[1], 0, 600), pow = op.power ?? d[2], p = pointOf(w, c, op, ctx, 'aim'), el = op.element ?? ctx.prism ?? ctx.element, fn = FN[op.id]; if (!fn) return;
-  emit(w, c, op, el, p, ctx.rot, { id: op.id, radius: r2(r), dur: r2(dur), power: pow, count: op.count, arg: op.arg });
+  if (!ctx.array) emit(w, c, op, el, p, ctx.rot, { id: op.id, radius: r2(r), dur: r2(dur), power: pow, count: op.count, arg: op.arg });
   const a: A = { w, c, op, ctx, p, r, dur, pow, el, foes: (q = r) => around(w, p.x, p.y, p.z, q, u => isFoe(c, ctx, u)), allies: (q = r) => around(w, p.x, p.y, p.z, q, u => isAlly(c, ctx, u)) };
   if (!fn(a) && op.ops) castOps(w, c, op.ops, nest(ctx, p));
 }
@@ -77,8 +77,13 @@ const FN: Record<SpecialId, Fn> = {
     if (playerSide(c, ctx)) for (const e of lifes(a, Math.max(4, a.r), e => e.kind === 'drop').slice(0, 20)) lifeHit(w, c, e, { gust: 6 }, ctx, 'wind');
   },
   magnet(a) {
-    const { w, c, ctx } = a, r = a.r; for (const u of a.foes()) { const dx = a.p.x - u.x, dz = a.p.z - u.z, d = hyp(dx, dz), k = Math.min(Math.max(0, d - 1.2), 7 * Math.max(0.4, a.pow)); if (d > 1.2) push(w, u, dx / d * k, dz / d * k); }
-    if (playerSide(c, ctx)) { for (const e of lifes(a, r, e => e.kind === 'drop').slice(0, 60)) lifeHit(w, c, e, { gust: 10 }, ctx, 'wind'); for (const e of lifes(a, r, e => e.kind === 'node' && e.hp > 0 && (e.def.kind === 'ore' || e.def.kind === 'rock' || e.def.kind === 'crystal')).slice(0, 8)) lifeHit(w, c, e, { mine: 2.5 * a.pow }, ctx, a.el); }
+    const { w, c, ctx } = a, r = a.r; if (!ctx.array) for (const u of a.foes()) { const dx = a.p.x - u.x, dz = a.p.z - u.z, d = hyp(dx, dz), k = Math.min(Math.max(0, d - 1.2), 7 * Math.max(0.4, a.pow)); if (d > 1.2) push(w, u, dx / d * k, dz / d * k); }
+    if (playerSide(c, ctx)) {
+      for (const e of lifes(a, r, e => e.kind === 'drop').slice(0, 60)) lifeHit(w, c, e, { gust: 10 }, ctx, 'wind');
+      const mine = ctx.array ? { ...ctx, array: { ...ctx.array, pull: ctx.mul } } : ctx;
+      for (const e of lifes(a, r, e => e.kind === 'node' && e.hp > 0 && (e.def.kind === 'ore' || e.def.kind === 'rock' || e.def.kind === 'crystal')).slice(0, 8))
+        lifeHit(w, c, e, { mine: 2.5 * a.pow * (ctx.array ? ctx.mul : 1) }, mine, a.el);
+    }
   },
   soulreap(a) {
     const { w, c, ctx } = a, id = c?.id ?? 0, l = cs(w).deaths.filter(d => w.time - d.t <= a.dur && !d.by.has(id) && hyp(d.x - a.p.x, d.z - a.p.z) <= a.r).slice(-10); for (const d of l) d.by.add(id);
@@ -100,13 +105,13 @@ const FN: Record<SpecialId, Fn> = {
   cleanse(a) { const { w, c } = a; for (const u of a.allies()) { const n = cleanse(w, u); if (n) w.fx({ f: 'magic', s: 'cleanse', x: u.x, y: u.y, z: u.z, el: 'light', n }); if (a.pow > 0 && c) heal(w, c, u, a.ctx.spi * 0.25 * a.pow); } if (playerSide(c, a.ctx)) for (const e of lifes(a, a.r, e => (e.kind === 'node' && e.def.kind === 'lock' && e.hp > 0) || e.kind === 'chest').slice(0, 6)) lifeHit(w, c, e, { light: 3, reveal: 2 }, a.ctx, 'light'); },
   reset(a) { const c = a.c; if (!c) return; let n = 0; for (const k in c.cds) if (k !== a.ctx.key && k !== 'basic' && k !== 'dodge' && c.cds[k] > 0) { if (a.w.rng.chance(a.pow)) { c.cds[k] = 0; n++; } else c.cds[k] *= 1 - a.pow * 0.3; } if (n) a.w.fx({ f: 'magic', s: 'reset', x: c.x, y: c.y, z: c.z, el: a.el, n }); },
   taunt(a) { if (!live(a)) return; for (const u of a.foes()) { svc.taunt(a.w, u, a.c, a.dur); if (u.kind === 'player') applyStatus(a.w, u, { id: 'weaken', dur: a.dur }, a.c); } },
-  scan(a) { const p = player(a.c) ?? player(a.w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (p) svc.reveal(a.w, p, a.r, a.dur); for (const u of a.foes(Math.min(a.r, 30))) { const s = getStatus(u, 'stealth'); if (s) s.left = 0; applyStatus(a.w, u, { id: 'mark', dur: a.dur }, a.c); } if (p) for (const e of lifes(a, Math.min(a.r, 20), e => e.kind === 'node' && e.def.kind === 'lock' && e.def.need.includes('reveal')).slice(0, 4)) lifeHit(a.w, a.c, e, { reveal: 4 }, a.ctx, 'light'); },
+  scan(a) { const p = player(a.c) ?? player(a.w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (p && !a.w.game.opts.attach) svc.reveal(a.w, p, a.r, a.dur); for (const u of a.foes(Math.min(a.r, 30))) { const s = getStatus(u, 'stealth'); if (s) s.left = 0; applyStatus(a.w, u, { id: 'mark', dur: a.dur }, a.c); } if (p) for (const e of lifes(a, Math.min(a.r, 20), e => e.kind === 'node' && e.def.kind === 'lock' && e.def.need.includes('reveal')).slice(0, 4)) lifeHit(a.w, a.c, e, { reveal: 4 }, a.ctx, 'light'); },
   sow(a) { const p = player(a.c) ?? player(a.w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (p) svc.sowArea(a.w, p, a.p.x, a.p.z, a.r); },
   revive(a) {
     const { w, c } = a; let n = 0; w.each(a.p.x, a.p.z, a.r, e => { if (e.kind !== 'player' || e.hp > 0 || e.downed === undefined || e.fell || (c && !friendly(c, e))) return; svc.raise(e, clamp(a.pow, 0.05, 1)); n++; });
     if (!n && c) for (const u of a.allies()) heal(w, c, u, a.ctx.spi * 1.5 * a.pow);
   },
-  sprout(a) { if (!a.op.arg || !playerSide(a.c, a.ctx)) return; let n = clamp(Math.round(a.op.count ?? 1), 1, 12); if (a.op.regrow) n -= svc.regrowNodes(a.w, a.p.x, a.p.z, a.r, n, ['tree', 'bush', 'herb']); const a0 = a.w.rng.next() * TAU; for (let i = 0; i < n; i++) { const an = a0 + i / n * TAU, q = n === 1 ? 0 : Math.max(1.2, a.r) * (0.6 + 0.4 * (i % 2)), x = a.p.x + Math.sin(an) * q, z = a.p.z + Math.cos(an) * q; if (!a.w.isVoid(x, z)) svc.spawnNode(a.w, a.op.arg, x, z, { temp: Math.max(5, a.dur), scale: 0.7 }); } },
+  sprout(a) { if (a.w.game.opts.attach && a.op.arg === 'meteor_star') return; if (!a.op.arg || !playerSide(a.c, a.ctx)) return; let n = clamp(Math.round(a.op.count ?? 1), 1, 12); if (a.op.regrow) n -= svc.regrowNodes(a.w, a.p.x, a.p.z, a.r, n, ['tree', 'bush', 'herb']); const a0 = a.w.rng.next() * TAU; for (let i = 0; i < n; i++) { const an = a0 + i / n * TAU, q = n === 1 ? 0 : Math.max(1.2, a.r) * (0.6 + 0.4 * (i % 2)), x = a.p.x + Math.sin(an) * q, z = a.p.z + Math.cos(an) * q; if (!a.w.isVoid(x, z)) svc.spawnNode(a.w, a.op.arg, x, z, { temp: Math.max(5, a.dur), scale: 0.7 }); } },
   weather(a) { if (a.op.arg && playerSide(a.c, a.ctx)) svc.setWeather(a.w, a.op.arg, Math.max(5, a.dur)); },
   capture(a) {
     const { w } = a, p = player(a.c) ?? player(w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (!p) return; let b: BeastEnt | undefined, bs = 1e9;

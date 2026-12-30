@@ -37,7 +37,7 @@ function tickDots(w: World, u: Unit) {
   for (const s of [...u.statuses]) {
     const d = STATUS[s.id]?.dot; if (!d || s.left <= 0) continue; const el = d === 'phys' ? undefined : d as Element, m = u.stats.mods, src = w.unit(s.src) ?? null;
     if (s.id === 'shock' && w.rng.chance(0.1 * s.stack)) applyStatus(w, u, { id: 'stun', dur: 0.35 }, src);
-    deal(w, u, s.power * s.stack * DOT_EVERY * Math.max(0.1, 1 + (m.dmgTaken ?? 0)) * (el ? clamp(1 - (m[`res_${el}`] ?? 0), 0.1, 2) * elemMul(el, u.element, u.element2) : 1) * (src?.kind === 'player' && u.kind === 'player' ? 0.45 : 1), { src: src && here(w, src) && src !== u ? src : null, el, dot: true }); if (u.hp <= 0) return;
+    deal(w, u, s.power * s.stack * DOT_EVERY * Math.max(0.1, 1 + (m.dmgTaken ?? 0)) * (el ? clamp(1 - (m[`res_${el}`] ?? 0), 0.1, 2) * elemMul(el, u.element, u.element2) : 1) * (src?.kind === 'player' && u.kind === 'player' ? 0.45 : 1), { src: src && here(w, src) && src !== u ? src : null, el, dot: true, ctx: s.cast }); if (u.hp <= 0) return;
   }
 }
 function tickUnit(w: World, u: Unit, dt: number) {

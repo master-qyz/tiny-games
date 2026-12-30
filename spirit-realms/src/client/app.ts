@@ -56,8 +56,8 @@ export class App implements Ctx {
   private recv = (ms: SMsg[]) => this.store.recv(ms);
   private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; const { av, ...look } = id.look; /* 部件外观单列一栏：旧版服务器只认数字栏，见了会整条丢弃 */ s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look, av, room, password }); }
   trial = false;
-  async startLocal(save: GameSave | null) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
-    this.leave(); const own = save ? Object.keys(save.players)[0] : undefined; const s = await openLocal(save, this.recv, sv => { if (!save) return; void putSave(sv); this.store.savedAt.value = Date.now(); }); this.trial = !save; this.session = s; const id = identity(); this.playing = true;
+  async startLocal(save: GameSave | null, mode?: 'attach') { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
+    this.leave(); const own = save ? Object.keys(save.players)[0] : undefined; const s = await openLocal(save, this.recv, sv => { if (!save) return; void putSave(sv); this.store.savedAt.value = Date.now(); }, mode); this.trial = !save; this.session = s; const id = identity(); this.playing = true;
     s.send({ c: 'join', name: id.name || '无名灵师', pid: own ?? 'solo', look: id.look });
   }
   async joinRemote(server: string, room: string, password?: string) {

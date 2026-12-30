@@ -58,7 +58,7 @@ export interface UnitState {
   boost?: { top: number; until: number };
   rvx: number; rvy: number; rvz: number;             // 上一 tick 末的外力速度：AI 未推进时由引擎代为积分
   ctrlN: number; ctrlUntil: number;                  // 控制递减
-  busy: number; busyKey?: string; queue?: { key: SkillKey; aim: Aim; until: number };   // 出招占用与预输入
+  busy: number; busyKey?: string; queue?: { key: SkillKey; aim: Aim; until: number; palm?: string };   // 出招占用与预输入
   castId: number; ulting?: string; stUsed: number; rampAt: number; ultT: number; ultBudget: number; riftAt: number; sampleAt: number; dotAt: number; reactN: number; reactT: number;
   /** 同名反应的热度：短时间内反复触发时伤害递减 */
   heat: Map<string, { n: number; t: number }>;

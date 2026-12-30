@@ -26,6 +26,7 @@ import { BagPanel } from './panels/bag';
 import { CraftPanel } from './panels/craft';
 import { BuildPanel } from './panels/build';
 import { TechPanel } from './panels/tech';
+import { Finds } from './hud/attach';
 import { QuestsPanel } from './panels/quests';
 import { ChestPanel } from './panels/chest';
 import { StationPanel } from './panels/station';
@@ -51,7 +52,7 @@ import { RolePanel } from './panels/role';
 
 export interface PanelProps { app: App; data?: any; id?: number; close: () => void }
 const PANELS: Record<PanelId, ComponentType<any>> = {   // 各面板对 id/data 的必填约定不同，由打开方保证
-  array: ArrayPanel, role: RolePanel, beasts: BeastsPanel, codex: CodexPanel, bag: BagPanel, craft: CraftPanel, build: BuildPanel, tech: TechPanel, quests: QuestsPanel, chest: ChestPanel, station: StationPanel, research: StationPanel, pillar: PillarPanel, runepillar: RunePillarPanel, ranch: RanchPanel, trough: TroughPanel, nest: NestPanel, gate: GatePanel, altar: AltarPanel, rift: RiftPanel, market: MarketPanel, healer: HealerPanel, search: SearchPanel,
+  finds: Finds, array: ArrayPanel, role: RolePanel, beasts: BeastsPanel, codex: CodexPanel, bag: BagPanel, craft: CraftPanel, build: BuildPanel, tech: TechPanel, quests: QuestsPanel, chest: ChestPanel, station: StationPanel, research: StationPanel, pillar: PillarPanel, runepillar: RunePillarPanel, ranch: RanchPanel, trough: TroughPanel, nest: NestPanel, gate: GatePanel, altar: AltarPanel, rift: RiftPanel, market: MarketPanel, healer: HealerPanel, search: SearchPanel,
   map: MapPanel, menu: MenuPanel, settings: SettingsPanel, help: HelpPanel, party: PartyPanel, dialog: DialogPanel, realmEnd: RealmEndPanel, death: DeathPanel, sign: SignPanel,
 };
 /** 热键 → 面板；再按一次关闭，按别的键直接切换 */
@@ -62,7 +63,7 @@ const OWN = new Set<string>(['map', 'menu', 'settings', 'help', 'party', 'dialog
 function Veil() { const v = veil.value; return v && <div key={v.k} class={'sh-veil veil' + (v.busy ? ' busy' : '')}><div class="ink" /><Rays /><Dots /><h1>{v.name}</h1><p>{v.title}</p></div>; }
 function Root({ app }: { app: App }) {
   const w = app.store.world.value, r = route.value, P = r && PANELS[r.id];
-  return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts app={app} /><TipLayer /><ConfirmLayer /><FullGuide app={app} /></>;
+  return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts app={w && !app.trial ? app : undefined} /><TipLayer /><ConfirmLayer /><FullGuide app={app} /></>;
 }
 
 export function createUi(app: App, root: HTMLElement): UiApi {
@@ -86,7 +87,8 @@ export function createUi(app: App, root: HTMLElement): UiApi {
     if (chatOpen.peek()) return false; if (r?.id === 'death') return false;
     if (code === 'Enter' || code === 'NumpadEnter') { if (r) return false; chatOpen.value = true; return true; }
     if (code === 'KeyY') { if (r) return false; markAim(app); return true; } if (code === 'KeyU') { if (r) return false; emoteOpen.value = !emoteOpen.value; return true; }
-    const p = KEYS[code]; if (!p) return r?.id === 'dialog' || r?.id === 'realmEnd' ? false : !!r && code === 'KeyF' ? (api.close(), true) : false; if (r?.id === p) api.close(); else api.open(p); return true;
+    if (s.vit.peek()?.attach && KEYS[code] && code !== 'KeyJ') return true;
+    const p = code === 'KeyJ' && s.vit.peek()?.attach ? 'finds' : KEYS[code]; if (!p) return r?.id === 'dialog' || r?.id === 'realmEnd' ? false : !!r && code === 'KeyF' ? (api.close(), true) : false; if (r?.id === p) api.close(); else api.open(p); return true;
   }
   // ───── 模拟层消息 ─────
   let lobbyT: ReturnType<typeof setTimeout> | undefined;
@@ -109,7 +111,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('welcome', m => { stopRetry(); invite.value = ''; trialHint = app.trial; if (app.trial) return; saveId.value = m.save.id; const n = net.peek(); if (n) { net.value = { ...n, code: m.save.id, name: m.save.name }; remember({ server: n.server, code: m.save.id, name: m.save.name }); } else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
   let veilT: ReturnType<typeof setTimeout> | undefined;
   s.on('world', w => {
-    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(function reveal() { if (trialHint && (app.world.loading || app.engine.veiled)) { veilT = setTimeout(reveal, 100); return; } veil.value = null; if (trialHint) { trialHint = false; toast(touch.peek() ? '点右侧变身键，靠近怪群长按攻击' : '按 V 变身，靠近怪群按住左键攻击'); const art = ULT_STYLES[styleOf(s.loadout.peek()?.compiled.skills.armor?.species)]; toast(art.name + ' · ' + art.line); toast('绝技能反复放，左上角点按轮换，长按选打法'); } }, 600);
+    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(function reveal() { if (trialHint && (app.world.loading || app.engine.veiled)) { veilT = setTimeout(reveal, 100); return; } veil.value = null; if (trialHint) { trialHint = false; if (s.vit.peek()?.attach) return; toast(touch.peek() ? '点右侧变身键，靠近怪群长按攻击' : '按 V 变身，靠近怪群按住左键攻击'); const art = ULT_STYLES[styleOf(s.loadout.peek()?.compiled.skills.armor?.species)]; toast(art.name + ' · ' + art.line); toast('绝技能反复放，左上角点按轮换，长按选打法'); } }, 600);
   });
   const goTitle = (why: string) => { trialHint = false; leftRoom(why, net.peek()); leaveMap(); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); clearTimeout(veilT); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);

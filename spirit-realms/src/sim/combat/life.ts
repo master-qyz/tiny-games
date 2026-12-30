@@ -7,6 +7,7 @@ import { svc } from '../services';
 import type { World } from '../world';
 import { cs, playerSide } from './state';
 import { fireProcs, gainUlt } from './damage';
+import { touchHost } from '../systems/attach-home';
 import { markLife } from './react';
 
 export const isLife = (e: Ent) => e.kind === 'node' || e.kind === 'plot' || e.kind === 'bld' || e.kind === 'drop' || e.kind === 'chest';
@@ -35,10 +36,14 @@ const ripe = (e: Ent) => e.kind === 'node' ? e.hp > 0 : e.kind === 'plot' ? e.gr
 
 /** 作用于单个实体。返回是否生效 */
 export function lifeHit(w: World, src: Unit | null, e: Ent, fx: WorldFx, ctx: CastCtx, el: Element): boolean {
-  if (e.dead) return false; const c = cs(w), was = ripe(e); c.inLife++; let ok = false;
+  if (e.dead || e.carried !== undefined) return false; const c = cs(w), was = ripe(e); let ok = false;
+  if (w.game.opts.attach && !ctx.array && ctx.key !== 'reaction') markLife(w, src, e, el, ctx);
+  c.inLife++;
   try { ok = svc.worldHit(w, src, e, fx, ctx.element === el ? ctx : { ...ctx, element: el }); } finally { c.inLife--; }
+  if (ctx.array) return ok;
+  if (ctx.round && !ctx.idle && (e.kind === 'bld' || e.kind === 'plot')) touchHost(w, e.id, ctx);
   if (ok) { gainUlt(w, src, QI.touch); if (was && (e.dead || !ripe(e))) { gainUlt(w, src, QI.work); fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx); } else if (was && e.kind === 'node') fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx, undefined, true); }
-  if (e.kind !== 'drop' && !e.dead && ctx.key !== 'reaction') markLife(w, src, e, el, ctx); return ok;
+  if (!w.game.opts.attach && e.kind !== 'drop' && !e.dead && ctx.key !== 'reaction') markLife(w, src, e, el, ctx); return ok;
 }
 /** 圆形范围内全部生活目标 + 地面。返回命中实体（最多 90 个） */
 export function lifeArea(w: World, src: Unit | null, x: number, y: number, z: number, r: number, fx: WorldFx | null, ctx: CastCtx, el: Element, ground = true, filter?: (e: Ent) => boolean): Ent[] {

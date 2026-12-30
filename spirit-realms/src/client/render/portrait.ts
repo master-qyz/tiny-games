@@ -47,11 +47,13 @@ const fitted = (b: Bench, floor?: number) => {
   P.premultiply(fitM.makeTranslation(-cx, -cy, 0)).premultiply(fitM.makeScale(k, k, 1));
   return floor === undefined ? 1 : Math.min(1, (1 - (1 - low / PEEK * 2 - cy) * k) / 2);   // 裁线落在成图的哪一行(0..1)
 };
-export const snapshot = (obj: THREE.Object3D, el: Element, aim: (cam: THREE.PerspectiveCamera) => void, shade?: boolean, deep = 0, cutout = false, floor?: number): string => {
-  const b = open(); b.rim.color.set(ELEMENT_INFO[el].soft); b.scene.add(obj); try { aim(b.cam); b.cam.updateProjectionMatrix(); b.cam.updateMatrixWorld(); const end = cutout ? fitted(b, floor) : 1; b.r.render(b.scene, b.cam); keep(b.r);
+export const snapshot = (obj: THREE.Object3D, el: Element, aim: (cam: THREE.PerspectiveCamera) => void, shade?: boolean, deep = 0, cutout: boolean | 'face' = false, floor?: number): string => {
+  const b = open(); b.rim.color.set(ELEMENT_INFO[el].soft); b.scene.add(obj); try { aim(b.cam); b.cam.updateProjectionMatrix(); b.cam.updateMatrixWorld(); const end = cutout === true ? fitted(b, floor) : 1; b.r.render(b.scene, b.cam); keep(b.r);
     // 贴纸只留透明通道里的主体，尺寸也大一档，放大到详情栏仍清楚。
     if (cutout) {
-      const cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = cv.height = CUT; g.imageSmoothingQuality = 'high'; g.drawImage(b.r.domElement, 0, 0, CUT, CUT); if (end < 1) g.clearRect(0, end * CUT, CUT, CUT);
+      const cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = cv.height = cutout === 'face' ? 64 : CUT; g.scale(cv.width / CUT, cv.height / CUT); g.imageSmoothingQuality = 'high';
+      if (cutout === 'face') { g.beginPath(); g.arc(CUT / 2, CUT / 2, CUT * .48, 0, Math.PI * 2); g.clip(); }
+      g.drawImage(b.r.domElement, 0, 0, CUT, CUT); if (end < 1) g.clearRect(0, end * CUT, CUT, CUT);
       if (shade) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#17153b'; g.fillRect(0, 0, CUT, CUT); }
       return cv.toDataURL();
     }
@@ -68,14 +70,19 @@ export const queueShot = (key: string, job: () => string | Promise<string>): Pro
 };
 
 const c = new THREE.Vector3(), d = new THREE.Vector3(), bx = new THREE.Box3(), v = new THREE.Vector3();
-export const beastPortrait = async (sp: string, shiny?: boolean, shade?: boolean): Promise<string> => {
-  const def = getSpecies(sp); if (!def) return ''; return queueShot(`b:${sp}:${shade ? 'd' : shiny ? 1 : 0}`, async () => {
+export const beastPortrait = async (sp: string, shiny?: boolean, shade?: boolean, face = false): Promise<string> => {
+  const def = getSpecies(sp); if (!def) return ''; return queueShot(`${face ? 'face' : 'b'}:${sp}:${shade ? 'd' : shiny ? 1 : 0}`, async () => {
     while (preloadBeasts([sp], 8).length) await rest(); await rest();   // 捏模型与摆姿势出图分两次做，免得连成一长段
     const m = createBeast(sp, { shiny }) as ReturnType<typeof createBeast> & { T: Template; an: Animator }, T = m.T, o = T.st.pic ?? {}, S = { anim: 'idle' as const, speed: 0, t: 0 };
     try {
       m.root.rotation.y = 0; m.root.updateMatrixWorld(true); m.an.seed(o.ph ?? 1.35); for (let i = 0; i < 14; i++) { m.update(.05, S); m.an.seed(o.ph ?? 1.35); } m.root.traverse(x => { if ((x as THREE.Points).isPoints) x.visible = false; }); m.root.updateMatrixWorld(true); await warmShot(m.root);
       // 取景：以头为主，体型越圆越趋近全身
       const F = T.face, H = m.height, R0 = bx.copy(T.box).getSize(v).length() * .5, k = Math.min(1, F.r * 2.5 / R0), half = Math.min(R0 * .8, Math.max(F.r * 2.15, H * .3)) / (o.k ?? 1) * (shade ? 1.45 : 1); bx.getCenter(c); c.y = Math.max(c.y, H * .5); d.fromArray(F.c); c.lerp(d, 1 - k * k * .55); c.y += F.r * (o.dy ?? -.12); const yaw = o.yaw ?? .62, pitch = o.pitch ?? .13;
+      if (face) return snapshot(m.root, def.element, cam => {
+        const r = F.r, D = r * 1.49 / Math.tan(cam.fov * Math.PI / 360);
+        d.y += r * .14; cam.near = .15 * D; cam.far = D * 4;
+        cam.position.copy(d).addScaledVector(v.set(.24, .08, 1).normalize(), D); cam.lookAt(d);
+      }, false, 0, 'face');
       return snapshot(m.root, def.element, cam => { const D = half / Math.tan(cam.fov * Math.PI / 360); cam.near = D * .2; cam.far = D * 4; v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); cam.position.copy(c).addScaledVector(v, D); cam.lookAt(c); if (o.dx) cam.translateX(-o.dx * F.r); }, shade, 0, true);
     } finally { m.dispose(); }
   });

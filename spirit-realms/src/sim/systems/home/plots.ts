@@ -6,6 +6,8 @@ import { footprint, quarterOf, tillBlock, tillCell } from '../../../shared/build
 import { getCrop } from '../../../shared/data';
 import { clamp } from '../../../shared/math';
 import { svc } from '../../services';
+import { clearMark } from '../../combat/react';
+import { produced, traceOf, type ArraySource } from '../array';
 import { home, magic, stackOf, type Plot } from './common';
 
 export const MAX_PLOTS = 700, IDLE_LIFE = 1800;
@@ -78,19 +80,38 @@ export function addBoost(w: World, e: Plot, el: Element, n: number) {
 // ───── 播种与收割 ─────
 export function sow(w: World, e: Plot, crop: string, owner?: string): boolean {
   const c = getCrop(crop); if (!c || e.crop || e.dead) return false;
+  if (w.game.opts.attach) clearMark(w, e);
   e.crop = crop; e.growth = 0; e.dry = 0; e.boost = {}; e.liked = 0; e.care = e.rainbow = false; if (owner) e.owner = owner; if (c.climate?.includes(w.def.id as never)) e.quality += 0.2;
   show(w, e, true); magic(w, 'plant', e, 0.2); return true;
 }
-export interface HarvestOpt { p?: PlayerEnt | null; sink?: (s: ItemStack) => void; /** 设施收割：留种自动补种 */ replant?: boolean; dbl?: number; quiet?: boolean }
+export interface HarvestOpt { array?: ArraySource; p?: PlayerEnt | null; sink?: (s: ItemStack) => void; /** 设施收割：留种自动补种 */ replant?: boolean; dbl?: number; quiet?: boolean }
 export function harvest(w: World, e: Plot, o: HarvestOpt = {}): { crop: string; n: number; q: number } | null {
   const c = e.crop ? getCrop(e.crop) : undefined; if (!c || e.growth < 1 || e.dead) return null; const r = w.rng, p = o.p ?? null, mods = p?.stats.mods ?? {};
-  let out = c; for (const m of c.mutate ?? []) { const b = e.boost[m.element] ?? 0, into = b >= 1 ? getCrop(m.into) : undefined; if (into && r.chance(m.chance * clamp(b / 3, 0.34, 2))) { out = into; break; } }
+  const rider = w.game.opts.attach && c.id === 'pumpkin' ? e.data?.hosts?.[0]?.sp : undefined;
+  const into = traceOf(e)?.into;
+  let out = into ? getCrop(into) ?? c : c;
+  if (!into) for (const m of c.mutate ?? []) { const b = e.boost[m.element] ?? 0, into = b >= 1 ? getCrop(m.into) : undefined; if (into && r.chance(m.chance * clamp(b / 3, 0.34, 2))) { out = into; break; } }
   const mutated = out !== c, Q = clamp(e.quality + (mods.luck ?? 0) * 0.5 + (e.cold ? 0.4 : 0), 1, 5), q = Math.min(5, Math.floor(Q) + (r.chance(Q % 1) ? 1 : 0));
-  const want = r.int(out.out.n[0], out.out.n[1]) * (1 + Math.max(-0.5, mods.farm ?? 0) + (q - 1) * 0.08), n = Math.max(1, Math.floor(want) + (r.chance(want % 1) ? 1 : 0)) * (o.dbl && r.chance(o.dbl) ? 2 : 1);
-  const emit = o.sink ?? ((s: ItemStack) => { if (p) svc.giveOrDrop(p, s.id, s.n, s.q); else svc.spawnDrop(w, e.x, e.y + 0.4, e.z, s); });
-  emit(stackOf(out.out.id, n, q)); if (mutated) emit({ id: out.seed, n: r.chance(0.4) ? 2 : 1 }); else if (!o.replant && !c.regrow && r.chance(0.35 + Math.min(0.3, mods.luck ?? 0))) emit({ id: c.seed, n: 1 });
+  const want = r.int(out.out.n[0], out.out.n[1]) * (1 + Math.max(-0.5, mods.farm ?? 0) + (q - 1) * 0.08), count = Math.max(1, Math.floor(want) + (r.chance(want % 1) ? 1 : 0)) * (o.dbl && r.chance(o.dbl) ? 2 : 1);
+  const emit = (s: ItemStack, dx?: number, dz = 0) => {
+    let d;
+    if (dx !== undefined) d = svc.spawnDrop(w, e.x + dx, e.y, e.z + dz, s, o.array?.owner);
+    else if (o.sink) o.sink(s);
+    else if (p) svc.giveOrDrop(p, s.id, s.n, s.q);
+    else d = svc.spawnDrop(w, e.x, e.y + .4, e.z, s, o.array?.owner);
+    if (w.game.opts.attach) produced(w, e, s.id, o.array, d);
+  };
+  const n = rider === 'leafox' ? 3 : rider === 'pebblehog' ? 8 : rider === 'voltel' ? 6 : count;
+  const item = !mutated && rider === 'cindercub' ? 'lanternpumpkin' : out.out.id;
+  if (rider === 'voltel') {
+    for (let i = 0; i < n; i++) emit({ id: item, n: 1 }, 2 * Math.sin(i), 2 * Math.cos(i));
+  } else emit(stackOf(item, n, q));
+  if (rider === 'dewmoth') emit({ id: 'dewdrop', n: 2 });
+  if (rider === 'magnetoad') emit({ id: 'windstone', n: 1 });
+  if (mutated) emit({ id: out.seed, n: r.chance(0.4) ? 2 : 1 }); else if (!o.replant && !c.regrow && r.chance(0.35 + Math.min(0.3, mods.luck ?? 0))) emit({ id: c.seed, n: 1 });
+  if (w.game.opts.attach) clearMark(w, e);
   e.boost = {}; e.liked = 0; e.fert = e.care = e.rainbow = false; e.quality = 1; e.dry = 0; e.cold = 0;
-  if (c.regrow) e.growth = clamp(c.regrow, 0, 0.95); else { e.crop = undefined; e.growth = 0; if (o.replant) sow(w, e, c.id); }
+  if (c.regrow) e.growth = clamp(c.regrow, 0, 0.95); else { e.crop = undefined; e.growth = 0; if (o.replant || e.data?._seed) sow(w, e, c.id); }
   show(w, e, true); if (!o.quiet) { magic(w, 'harvest', e, 0.4); if (mutated) w.fx({ f: 'text', x: e.x, y: e.y + 1.2, z: e.z, text: `异变·${out.name}`, color: '#ffcf3c' }); }
   w.game.bus.emit('harvest', { p, w, crop: out.id, n }); if (p) svc.addXp(p, 2 + Math.round(out.grow / 90) + (mutated ? 10 : 0)); return { crop: out.id, n, q };
 }

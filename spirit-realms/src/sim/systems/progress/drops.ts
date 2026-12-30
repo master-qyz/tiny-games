@@ -7,6 +7,7 @@ import { pushOut } from '../../../shared/physics';
 import { gameOf, svc } from '../../services';
 import { onGroundFx, onInteract, onWorldHit } from '../../registry';
 import { bagDirty, bagOf, fits, precious, put, sameStack } from './bag';
+import { catchDrop, drawDrop } from '../array';
 import { absorb } from './kit';
 import { alive, every, playerOf } from './priv';
 
@@ -57,13 +58,17 @@ export function tickDrops(w: World, dt: number) {
     if (d.magnet === undefined) continue;
     const t = w.unit(d.magnet), dx = t ? t.x - d.x : 0, dz = t ? t.z - d.z : 0, dist = Math.hypot(dx, dz);
     if (!t || t.hp <= 0 || dist > LEASH || (t.kind === 'player' && !fits(t, d.stack.id, d.stack.q))) { d.magnet = undefined; const at = rest(w, d.x, d.y, d.z) ?? ashoreOf(w, d.x, d.z, t?.kind === 'player' ? t : undefined); if (at) [d.x, d.y, d.z] = at; w.reindex(d); w.touch(d); continue; }
-    if (dist < 0.9) { if (t.kind === 'player') collect(w, t, d); else { d.magnet = undefined; w.touch(d); } continue; }
-    const k = Math.min(1, FLY * dt / dist); d.x += dx * k; d.z += dz * k; d.y += (t.y + 0.8 - d.y) * k; w.reindex(d); if (w.game.tickN % 2 === 0) w.touch(d);
+    if (dist < 0.9) { if (w.game.opts.attach && catchDrop(w, d)) continue; if (t.kind === 'player') collect(w, t, d); else { d.magnet = undefined; w.touch(d); } continue; }
+    const { x, z } = d, k = Math.min(1, FLY * dt / dist); d.x += dx * k; d.z += dz * k; d.y += (t.y + 0.8 - d.y) * k; w.reindex(d); if (w.game.opts.attach && catchDrop(w, d, undefined, x, z)) continue; if (w.game.tickN % 2 === 0) w.touch(d);
   }
 }
 /** 气流：把掉落物吹向施法者 */
 const blow = (w: World, src: Unit | null, d: DropEnt) => { const p = playerOf(w, src); if (!p || !alive(p) || d.magnet !== undefined || !free(w, d, p) || Math.hypot(d.x - p.x, d.z - p.z) > LEASH || !fits(p, d.stack.id, d.stack.q)) return false; d.magnet = p.id; if (d.from === p.pid) d.from = '·'; return true; };
-onWorldHit('drop', (w, src, e: DropEnt, fx) => (fx.gust ?? 0) > 0 && blow(w, src, e));
+onWorldHit('drop', (w, src, e: DropEnt, fx, ctx) => {
+  if (!(fx.gust! > 0)) return false;
+  if (!ctx?.array) return blow(w, src, e);
+  drawDrop(w, e, ctx.array, ctx.mul); return true;
+});
 onGroundFx((w: World, src: Unit | null, x: number, z: number, r: number, fx: WorldFx) => { if ((fx.gust ?? 0) > 0 && src) w.each(x, z, r, e => { if (e.kind === 'drop') blow(w, src, e); }); });
 onInteract('drop', (w, p, e: DropEnt) => { if (free(w, e, p)) collect(w, p, e); else svc.toast(p, '这件物品暂时属于别人', 'bad'); });
 Object.assign(svc, { spawnDrop });

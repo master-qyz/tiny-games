@@ -70,7 +70,9 @@ async function net(b) {
       while (Date.now() - t0 < 9000) { await g.down('KeyW'); await g.down('ShiftLeft'); await sleep(900); if (++k % 2) await g.key('Space', 500); await g.look(500, 0); } await g.up();
       // 腾空时松键仍有惯性。先确认本机收步，再给末包原来的传播时间。
       await until(async () => (await st(g)).v < .1, '松键后坐骑收步');
-      await sleep(900); const s = await st(g), e = w.ents.get(await me()); ok(s.v < .1, '收步后又在移动'); ok(s.bad === n0, `被拉回 ${s.bad - n0} 次`); ok(Math.hypot(e.x - s.x, e.z - s.z) < 1, `两边位置不一致，相差 ${Math.hypot(e.x - s.x, e.z - s.z).toFixed(2)} 米`); await mount(g, false); await until(async () => !await saw(), '旁人看到下来'); return `骑了九秒，拉回 0 次${sp === 'galehawk' ? '，异色 ' + !!e.rideShiny : ''}`;
+      await sleep(900); const s = await st(g), id = await me();
+      // 飞九秒能出去一百一十多米，常在同步范围外：看客先跟过去，再核对两边位置
+      w.cheat(`tp ${s.x + 3} ${s.z}`); const e = await until(async () => { const e = w.ents.get(id); return e && Math.hypot(w.x - s.x, w.z - s.z) < 12 && Math.hypot(e.x - s.x, e.z - s.z) < 1 && e; }, '旁人跟上后两边位置一致', 6000); ok(s.v < .1, '收步后又在移动'); ok(s.bad === n0, `被拉回 ${s.bad - n0} 次`); ok(Math.hypot(e.x - s.x, e.z - s.z) < 1, `两边位置不一致，相差 ${Math.hypot(e.x - s.x, e.z - s.z).toFixed(2)} 米`); await mount(g, false); await until(async () => !await saw(), '旁人看到下来'); return `骑了九秒，拉回 0 次${sp === 'galehawk' ? '，异色 ' + !!e.rideShiny : ''}`;
     });
     await g.step('一上一下连着按不会错乱', async () => { for (let i = 0; i < 7; i++) { await g.key('KeyH', 40); await sleep(120); } await sleep(1200); const s = await st(g); ok(s.ride.on === !!s.mine && !!await saw() === s.ride.on, `本地 ${s.ride.on} 服务器 ${s.mine} 旁人 ${await saw()}`); return s.ride.on ? '停在骑着' : '停在地上'; });
   } finally { w?.close(); link.close(); } const bad = g.report(); await g.p.context().close(); await srv.close(); return bad;

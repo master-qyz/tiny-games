@@ -91,7 +91,7 @@ function take(w: World, p: PlayerEnt, action: FollowAction): Follow | undefined 
 const pos = ({ x, y, z }: Pt) => ({ x, y, z });
 function move(w: World, p: PlayerEnt, f: Follow, rot: number, basic?: CastCtx) {
   const { slot, el } = f, action = f.used!, hand = basic ? HAND[p.compiled.basic.type] : 'sword';
-  const ctx = makeCtx(p, el, { key: 'basic', rot, follow: true, species: p.compiled.skills[slot]?.species, extend: basic?.extend ?? { used: false }, skillId: 'follow.' + slot });
+  const ctx = makeCtx(p, el, { key: 'basic', rot, follow: true, round: basic?.round, species: p.compiled.skills[slot]?.species, extend: basic?.extend ?? { used: false }, skillId: 'follow.' + slot });
   const power = w.follow[slot][action] * (f.scale ?? 1) * (uc(p).art ? 1 : LINK_POWER), seen = new Set<number>(), origin = pos(p);
   const valid = () => here(w, p) && p.hp > 0 && p.downed === undefined;
   const fx = (stage: 'start' | 'strike' | 'impact', pt: Pt, reach = 0, dur = 0, dy = 0) =>

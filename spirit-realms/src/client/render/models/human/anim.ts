@@ -30,6 +30,7 @@ const AIR: Record<'jump' | 'jumpB' | 'fall' | 'swimL' | 'swimU' | 'tuck' | 'dead
   tuck: [[-0.12, 0.9, 0.3], [0.9, 0.2, 0.3], [0, -0.7, 0.7]], dead: [[-0.42, 0.98, -0.02], [-0.3, -0.3, 0.8], [-0.4, -0.9, 0]], sleep: [[-0.05, 1.02, 0.17], [0.7, 0.4, 0.5], [0.7, -0.6, 0]], eat: [[-0.045, 1.42, 0.27], [0.55, 0.8, 0.1], [0.3, 0.1, -0.9], [-0.7, -1, 0.3]], work: [[-0.1, 0.86, 0.42], [0.3, 0.2, 0.9], [0.1, -0.9, 0.4]],
   kneelR: [[-0.2, 0.68, 0.34], [0.3, 0.1, 0.95], [0, -1, 0.1]], kneelL: [[-0.02, 1.02, 0.17], [0.8, 0.3, 0.4], [0.6, -0.7, 0]], fly: [[-0.44, 1.12, -0.1], [-0.3, -0.3, 0.8], [-0.6, -0.7, -0.3], [-0.2, -0.3, -1]], hang: [[-0.36, 1.02, 0.1], [-0.2, 0.1, 0.95], [-0.5, -0.8, 0]], board: [[-0.42, 1.2, 0.14], [-0.2, 0.2, 0.9], [-0.8, -0.4, 0], [0, -1, -0.4]], boardB: [[-0.44, 1.14, -0.06], [-0.2, 0.2, 0.9], [-0.8, -0.4, 0], [0, -1, -0.4]], trail: [[-0.41, 1.0, -0.02], [-0.12, -0.97, -0.2], [-0.95, 0, 0.1], [-0.3, -0.2, -1]],
 };
+const PALM: AP = [[-.53, 1.23, .31], [-.84, .2, .45], [.25, 1, .2], [-.8, -.85, -.4]];
 const SIT: AP = [[-.135, .865, .265], [.6, .1, .6], [0, -1, .2], [-.4, -.3, -.9]];
 /** 骑乘的手：扶颈、盘坐按膝、侧坐撑鞍与搭膝、站着前后张开、坐肩上扶头 */
 const RIDE: Record<'rein' | 'knee' | 'prop' | 'lap' | 'front' | 'rear' | 'head', AP> = {
@@ -193,6 +194,7 @@ export class Animator {
       // 灵甲显着时整条手臂绕肩往外张 9.5 度(跑起来减半)，护臂、剑柄才不蹭裙甲；双手兵器只挪手、不斜杆
       if (this.wd > .002) { const { SHOULDER } = this.d; qX.setFromAxisAngle(ZA, (h ? 1 : -1) * this.wd * .166); v0.set(SHOULDER[0] * (h ? 1 : -1), SHOULDER[1], SHOULDER[2]); X.p.sub(v0).applyQuaternion(qX).add(v0); X.o.applyQuaternion(qX); if (!this.two || free > .5) X.q.premultiply(qX); }
       if (this.sk > 0.01) this.stroke(h, X, this.sk); if (mode === 'work') { const c = Math.sin(this.t * 5.2 + h * PI); X.p.y += c * 0.05; X.p.z += c * 0.03; } if (mode === 'eat' && h === 0) X.p.y += Math.sin(this.t * 7) * 0.015; if (mode === 'fall') { const c = Math.sin(this.t * 13 + h * 1.4); X.p.y += c * 0.05; X.p.z += Math.cos(this.t * 11 + h) * 0.05; }
+      if (s.palm && h !== pr && !H.dual && !two && !I.hold && mode !== 'swim' && mode !== 'dead') X.mix(this.arm(PALM, h), .95);
       X.p.sub(this.chest).applyQuaternion(this.W.chest).add(this.P.chest); X.q.premultiply(qF.copy(this.W.chest).slerp(this.W.root, this.rw * hw * 0.85)); X.o.applyQuaternion(this.W.chest);
     }
     // 双手握持：副手跟随主手兵刃

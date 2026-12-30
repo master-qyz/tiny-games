@@ -42,6 +42,7 @@ Object.assign(svc, {
     }
     u.hp = 0; u.dead = true; w.fx({ f: 'die', id: u.id, x: u.x, y: u.y, z: u.z });
     const ps = participants(w, u, killer); if (u.kind === 'beast' && u.owner !== undefined && w.players.has(u.owner)) return;
+    if (u.kind === 'raider' && u.guard) { w.game.bus.emit('kill', { w, killer, victim: u, players: ps }); return; }
     if (ps.length) awardXp(ps, killXp(u), u.lv);
     if (u.kind === 'beast') { if (u.mode !== 'summon' && (ps.length || u.mode === 'boss')) scatter(w, u, rollDrops(w, u, ps, u.mode === 'boss' ? 2 : 1)); for (const p of ps) { seen(p, w, u.sp); if (brain(u).elite) svc.addJade(p, 5 + u.lv * 2); } }
     else raiderDrops(w, u, ps);

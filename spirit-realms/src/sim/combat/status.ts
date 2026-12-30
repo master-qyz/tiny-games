@@ -67,7 +67,8 @@ const comboPref = (p: PlayerEnt, lo: Loadout) => { if (!Object.keys(p.save.stats
 /** 重新编译灵阵并写入 base；合体技偏好取当前可用者中 save.stats['combo:<羁绊id>'] 数值最大的（由 combo 命令写入） */
 export function recompile(p: PlayerEnt) {
   const lv = p.save.lv, lo = p.save.presets[p.save.preset] ?? {}, prev = new Set(p.compiled.resonances.map(r => r.id));
-  p.compiled = compileLoadout(p.save.beasts, lo, { playerLv: lv, wear: p.save.wear ?? {}, combo: comboPref(p, lo), ult: !!p.ultOn });
+  p.compiled = compileLoadout(p.save.beasts, lo, { playerLv: lv, wear: p.save.wear ?? {}, combo: comboPref(p, lo), ult: !!p.ultOn, guests: p.attach?.on });
+  if (p.attach) delete p.compiled.ult;
   const c = p.compiled, b = heroBase(lv), mods = addMods({}, c.stats), g = games.get(p);
   if (g) for (const id of g.save.tech) addMods(mods, getTech(id)?.unlock?.stats);
   const k = (v?: number) => Math.max(0.1, 1 + (v ?? 0));
@@ -77,7 +78,7 @@ export function recompile(p: PlayerEnt) {
   if (g && [...g.worlds.values()].some(w => w.players.has(p.id))) for (const r of c.resonances) if (!prev.has(r.id)) gameOf(p).bus.emit('resonance', { p, id: r.id });
 }
 
-export function applyStatus(w: World, tgt: Unit, s: StatusApply & { art?: boolean; field?: boolean }, src?: Unit | null, atk?: number) {
+export function applyStatus(w: World, tgt: Unit, s: StatusApply & { art?: boolean; field?: boolean }, src?: Unit | null, atk?: number, cast?: import('../ents').CastCtx) {
   const d = STATUS[s.id]; if (!d || tgt.hp <= 0 || tgt.dead || !(s.dur > 0)) return;
   if (s.id === 'stealth' && (uc(tgt).revealedUntil ?? 0) > w.time) return;
   if (s.chance !== undefined && !w.rng.chance(s.chance)) return;
@@ -91,9 +92,9 @@ export function applyStatus(w: World, tgt: Unit, s: StatusApply & { art?: boolea
   }
   const pow = d.dot ? (s.power ?? d.pow) * (atk ?? src?.stats.atk ?? 8) : s.power ?? d.pow, add = Math.max(1, Math.round(s.stack ?? 1));
   const o = tgt.statuses.find(x => x.id === s.id && !!s.field === !!x.field && (s.id !== 'ultmark' && !s.field || x.src === src?.id));
-  if (o) { const n = Math.min(d.max, o.stack + add), ch = n !== o.stack || pow > o.power; o.left = Math.max(o.left, dur); o.stack = n; o.power = Math.max(o.power, pow); o.src = src?.id ?? o.src; if (!s.art) delete o.art; if (!ch) return; }
-  else tgt.statuses.push({ id: s.id, left: dur, stack: Math.min(d.max, add), power: pow, src: src?.id, art: s.art, field: s.field });
-  if (d.hard && tgt.kind === 'player') { const st = uc(tgt); st.castId++; st.queue = undefined; }
+  if (o) { if (d.dot && cast?.round) o.cast = cast; const n = Math.min(d.max, o.stack + add), ch = n !== o.stack || pow > o.power; o.left = Math.max(o.left, dur); o.stack = n; o.power = Math.max(o.power, pow); o.src = src?.id ?? o.src; if (!s.art) delete o.art; if (!ch) return; }
+  else tgt.statuses.push({ ...(d.dot && cast?.round && { cast }), id: s.id, left: dur, stack: Math.min(d.max, add), power: pow, src: src?.id, art: s.art, field: s.field });
+  if (d.hard && tgt.kind === 'player') { const st = uc(tgt); st.castId++; if (!st.queue?.palm) st.queue = undefined; }
   if (d.stats || d.lock) refreshStats(tgt); w.touch(tgt);
 }
 export function clearStatus(w: World, tgt: Unit, id: StatusId, owner?: number, field?: boolean) {

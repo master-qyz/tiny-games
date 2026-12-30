@@ -49,6 +49,7 @@ export class Prop {
   mw = new THREE.Matrix4(); dirty = true; vis = true; lod = 0; shake = 0; flash = 0; dist = 0; cull = 170; lodAt = 60;
   /** 每帧回调（仅可见时），返回 false 则停用 */
   tick?: (dt: number, t: number) => void; onDispose?: () => void; gone = false;
+  private sheen = 0; private rim = false;
   private lx = NaN; private ly = 0; private lz = 0; private lr = 0; private ls = 0;
   constructor(public id: number) {
     this.root.matrixAutoUpdate = true; this.root.addEventListener('added', () => { const p = this.root.parent; if (p && !this.gone) BatchSet.of(p).add(this); }); this.root.addEventListener('removed', () => this.detach());
@@ -64,6 +65,8 @@ export class Prop {
   /** 变换是否改变；写入 mw */
   sync(dt: number): boolean {
     const o = this.root, p = o.position; let ch = false;
+    const sheen = o.userData.sheen ?? 0, rim = !!o.userData.rim;
+    if (sheen !== this.sheen || rim !== this.rim) { this.sheen = sheen; this.rim = rim; ch = true; }
     if (p.x !== this.lx || p.y !== this.ly || p.z !== this.lz || o.rotation.y !== this.lr || o.scale.x !== this.ls || this.shake > 0) { this.lx = p.x; this.ly = p.y; this.lz = p.z; this.lr = o.rotation.y; this.ls = o.scale.x; this.mw.compose(p, o.quaternion, o.scale); ch = true; }
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const k = this.shake * this.shake * 0.55, a = env.t.value * 46 + this.id; S.makeRotationFromEuler(eu.set(Math.sin(a) * k, 0, Math.cos(a * 0.83) * k)); this.mw.multiply(S); }
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 6); this.dirty = true; }
@@ -81,7 +84,15 @@ class Batch {
     this.dirty = false; let n = 0; for (const p of this.parts) if (p.on && p.prop.vis && (p.prop.lod === this.lod || !p.kit.hasLo)) n++;
     if (n > this.cap || (!this.meshes.length && n)) { this.free(); this.cap = Math.max(4, Math.ceil(n * 1.5)); for (const l of this.kit.layers(!!this.lod)) { const m = new THREE.InstancedMesh(l.geo, l.mat, this.cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = l.cast && shadow; m.receiveShadow = l.order === 0; m.renderOrder = l.order; m.matrixAutoUpdate = false; m.name = 'prop:' + this.kit.id; m.matrixWorldNeedsUpdate = true; m.raycast = () => {}; this.meshes.push(m); this.grp.add(m); } }
     const m0 = this.meshes[0]; if (!m0) return; let i = 0;
-    for (const p of this.parts) if (p.on && p.prop.vis && (p.prop.lod === this.lod || !p.kit.hasLo)) { M.multiplyMatrices(p.prop.mw, p.m); const f = p.prop.flash; tmpC.copy(p.col); if (f > 0) tmpC.multiplyScalar(1 + f * 0.9); for (const m of this.meshes) { m.setMatrixAt(i, M); m.setColorAt(i, tmpC); } i++; }
+    for (const p of this.parts) if (p.on && p.prop.vis && (p.prop.lod === this.lod || !p.kit.hasLo)) { M.multiplyMatrices(p.prop.mw, p.m); const f = p.prop.flash; tmpC.copy(p.col); if (f > 0) tmpC.multiplyScalar(1 + f * 0.9); for (const m of this.meshes) {
+        m.setMatrixAt(i, M);
+        const { sheen, rim } = p.prop.root.userData;
+        // 实例色本来非负。摆阵时负红通道标记水光、热度与瞄准边，避免为每种状态拆批次。
+        if ((sheen || rim) && (m.material === MAT.o || m.material === MAT.d)) m.instanceColor!.setXYZ(i, -1, sheen ?? 0, rim ? 1 : 0);
+        else m.setColorAt(i, tmpC);
+      }
+      i++;
+    }
     for (const m of this.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
   free() { for (const m of this.meshes) { m.removeFromParent(); m.dispose(); } this.meshes = []; this.cap = 0; }

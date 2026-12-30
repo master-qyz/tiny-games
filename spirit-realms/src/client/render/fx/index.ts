@@ -28,6 +28,8 @@ const AREA: Partial<Record<SkillOpKind, number>> = { zone: 1, orbit: 1, wall: 1,
 function op(k: Kit, e: OpEv) {
   const f = OPS[e.op]; if (!f) return; const { foe, me } = k.side(e.src), cx = mkCx(foe, foe ? 0 : me ? 2 : 1);
   cx.local = e.src === k.ctx.store.you;
+  // 预警单独绘制，只压低爆发和持续区域，领域重叠时仍按原规则合并。
+  if (foe && k.ctx.store.vit.peek()?.attach && (AREA[e.op] || e.op === 'nova')) cx.fade = .45;
   within(cx, () => {
     const o = k.wrap(e); if (!foe) { const r = o.n('radius', e.op === 'orbit' ? 2 : 3), key = e.op + ':' + e.el + ':' + (e.shape ?? '') + (me ? '' : '~'); if (AREA[e.op]) { cx.rim = r > 2.2; if (!o.b('redir')) k.clarity.area(cx, key, e.x, e.y, e.z, r, o.n('dur', 4)); } else if (e.op === 'nova') { const w = k.clarity.nova(key, e.x, e.z, r); cx.a = 0.45 + 0.55 * w; o.q *= w; } } else if (e.op === 'zone' && !o.b('redir')) k.clarity.foeArea(cx, e.el + ':' + (e.shape ?? ''), e.x, e.y, e.z, o.n('radius', 3), o.n('dur', 4)); else if (e.op === 'nova') { const w = k.clarity.nova(e.el + ':' + (e.shape ?? ''), e.x, e.z, o.n('radius', 3), 1); cx.a = 0.6 + 0.4 * w; o.q *= 0.4 + 0.6 * w; } /* 敌方的震波已经打完，只是余波 */
     f(k, o);

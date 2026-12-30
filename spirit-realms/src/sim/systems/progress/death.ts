@@ -30,7 +30,7 @@ export function plunge(w: World, p: PlayerEnt) { if (!alive(p)) return; if (priv
 function perish(w: World, p: PlayerEnt) {
   const v = priv(p); p.downed = p.fell = undefined;
   if (p.realm) { svc.realmPlayerDied(w, p, w.unit(v.killer) ?? null); if (p.hp <= 0 && !p.realm) svc.respawn(p); return; }
-  const lost = Math.floor(p.save.jade * 0.1); if (lost > 0) { svc.addJade(p, -lost); svc.toast(p, `遗落了 ${lost} 灵玉`, 'bad'); }
+  const lost = p.attach ? 0 : Math.floor(p.save.jade * 0.1); if (lost > 0) { svc.addJade(p, -lost); svc.toast(p, `遗落了 ${lost} 灵玉`, 'bad'); }
   svc.respawn(p);
 }
 function raise(p: PlayerEnt, hp: number) {
@@ -41,6 +41,9 @@ function raise(p: PlayerEnt, hp: number) {
 /** 床（仍存在）或所在世界的出生点；都没有则青岚界出生点 */
 export function homeOf(p: PlayerEnt): { key: string; x: number; z: number; y?: number } {
   const g = gameOf(p), s = p.save, open = (k?: string) => !!k && (g.save.worlds as string[]).includes(k);
+  // 试玩的原星门就在敌人脚边，倒地后从院内重新出发。
+  const yard = g.opts.attach && g.worldOf(p).state.yard;
+  if (yard) return { key: 'verdant', x: yard.x - 4, z: yard.z - 3.5 };
   const w = s.bed && open(s.bedWorld) ? g.world(s.bedWorld!) : undefined;   // 头一回载入这一界时可能连床带屋一起退了料，所以先载入再看床还在不在
   if (w && s.bed) {
     const [x, y, z] = s.bed; let ok = false; w.each(x, z, 2.5, e => { if (e.kind === 'bld' && e.def.func.t === 'bed' && Math.abs(e.y - y) < 2) ok = true; });

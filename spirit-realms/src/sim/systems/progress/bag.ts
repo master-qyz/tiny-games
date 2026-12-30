@@ -42,7 +42,7 @@ export const uint = (n: unknown, max = 9999) => typeof n === 'number' && Number.
 /** 12m 内可取用的储物箱（秘境中不可用） */
 export function nearChests(p: PlayerEnt): BldEnt[] {
   if (p.realm) return []; const o: BldEnt[] = [], w = gameOf(p).worldOf(p);
-  w.each(p.x, p.z, NEAR_CHEST, e => { if (e.kind === 'bld' && e.def.func.t === 'chest' && e.data._items) o.push(e); }); return o;
+  w.each(p.x, p.z, NEAR_CHEST, e => { if (e.kind === 'bld' && e.carried === undefined && e.def.func.t === 'chest' && e.data._items) o.push(e); }); return o;
 }
 export const storeChanged = (p: PlayerEnt, e: BldEnt) => { e.data.n = (e.data._items as Bag).reduce((n, s) => n + (s ? 1 : 0), 0); gameOf(p).worldOf(p).touch(e); };
 
