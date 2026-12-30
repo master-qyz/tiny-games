@@ -1,0 +1,11 @@
+Use the image generation tool. You are a master type designer making the English wordmark of a sunny, witty sea-fishing game.
+ATTACHED: image 1 is the finished Chinese wordmark of the same game. Image 2 is the start screen where it will sit. Image 3 shows the colours and patterns of the game.
+JOB: the English twin of image 1: same letter style, weight, colours, pattern and the same single idea, re-thought for Latin letters. No Chinese characters.
+TEXT: exactly one word, HOOKWAVE, spelled H-O-O-K-W-A-V-E, eight letters, once, plainly readable; capitals or lower case as suits the style. No other text.
+THIS IS A SIMPLE WORDMARK. Only lettering, plus ONE pattern or ONE tiny idea named in the direction. No scene, no people, no fish character, no big boat, no fishing rod, no wave strip under the word, no badge, no background shape, no scattered splashes. If in doubt, leave it out. Its beauty comes from excellent letter shapes, spacing, proportion and colour, like the identity of a loved contemporary indie game (the calm confidence of A Short Hike, Alba, Dorfromantik, Dredge, Venba; never copy them).
+LETTERS: custom drawn, one consistent family, strong and well spaced, with the specific style named in the direction. Flat colour, crisp vector-clean edges. Two or three colours at most, from the game: sunny yellow, coral red, turquoise, white, deep navy.
+It sits on a mid-blue sea with bright scenery: fills must be light or warm; a thin offset navy shadow or a slim navy edge may be used for separation only when needed. Readable at 300 pixels wide.
+BANNED: 3D blocks, bevel, metal, glass, gloss, glow, gradients that look like a mobile ad, stars, sparkles, gold swoosh, thick outlines, sticker border, slanted action lettering, web-game look, Chinese ink, calligraphy, seal or ancient style, babyish look, photorealism, pink, magenta, purple.
+FORMAT: landscape canvas, wordmark about 2.5 to 3 times as wide as tall unless the direction says otherwise, centred with a comfortable margin, nothing cut off. BACKGROUND: one perfectly flat solid magenta #FF00FF everywhere outside the letters and in open counters, no shadow, glow or texture on it.
+
+DIRECTION OF THE CHINESE WORDMARK (adapt the idea to a fitting Latin letter):
