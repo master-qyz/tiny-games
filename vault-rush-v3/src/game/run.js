@@ -6,7 +6,7 @@ import { ITEMS, SCHOOLS } from '../data/kit.js';
 import { EVENTS } from '../data/deals.js';
 import { TIER_RULES } from '../data/chapters.js';
 import { STORY } from '../data/tune.js';
-import { fair, fairGear, mult, par } from './eco.js';
+import { fair, fairGear, mult, openingPay, par } from './eco.js';
 import { fix, crewList, signs, schools, toolOf, kitName, shellOf, modList } from './kit.js';
 import { canOver } from './slots.js';
 import { stats } from './stats.js';
@@ -48,10 +48,11 @@ export function createRun(save, card0, opt = {}) {
   const { d, card, place, ch, tier, plan, bag, temp, st, sp, relic, map, hand } = front(save, card0, opt), last = banks()[Math.min(ch, 6) - 1], chainN = opt.chain ? d.chain?.n || 2 : 0, dent = d.street.snap?.dent ?? 1;
   const kit = { items: bag.items, crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), tool2: toolOf(bag,1), road: schools(bag), loan: bag.items.includes(d.street.loan) ? d.street.loan : null,
     lv: Object.fromEntries(bag.items.map((id) => [id,opt.force?.lv?.[id] ?? (opt.force?.kit ? opt.kit?.lv?.[id] : null) ?? (d.street.shops[ITEMS[id].from[0]] || 1)])), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
+  const start = opt.force?.tier || opt.force?.war ? 0 : openingPay(d,place);
   const time = plan.time ?? place.time + st.timeBonus + (plan.ease || 0) * STORY.easeQuiet;
   const run = {
     no: save.stat.runs + 1, seed: card.seed, place, map, rank: place.kind === 'special' ? Math.min(Math.max(ch - 1, place.rank), 5) : place.rank, skin: place.skin, route: plan.mini === 'mini1' ? BORROW : place.route,
-    ch, tier, plan, mult: plan.mult ?? mult(place, tier, ch), par: plan.mini ? par(last, 1, ch) : par(place, tier, ch), night: { ...card, take: !!card.bounty && (!!opt.take || card.kind === 'lamp') }, sp, hand, kit, relic, mods: null, stats: st, time, quiet0: time, stars0: Math.min(5, place.stars),
+    ch, tier, plan, mult: plan.mult ?? mult(place, tier, ch, start), par: plan.mini ? par(last, 1, ch) : start || par(place, tier, ch), night: { ...card, take: !!card.bounty && (!!opt.take || card.kind === 'lamp') }, sp, hand, kit, relic, mods: null, stats: st, time, quiet0: time, stars0: Math.min(5, place.stars),
     // —— 银行里记
     over: !opt.force?.war && canOver(ch, place, kit.items, card, plan, opt.force?.over), kitUse: {}, cargo: [], spilled: [], count: {}, seized: 0, overT: 0, alarmAt: null, alarmBy: null, stars: 0,
     grabs: 0, hearts: 0, boxes: 0, smashed: 0, hoops: 0, bestStack: 0, perfectArt: 0, trips: 0, loud: 0, afterBell: 0,

@@ -10,7 +10,7 @@ import { LOOT } from '../src/data/loot.js';
 import * as TUNE from '../src/data/tune.js';
 import { SOON } from '../src/data/ready.js';
 import { fresh } from '../src/game/fresh.js';
-import { round, price, canBuy, buy, par, mult, scale, fair, fairGear, newest, newly, next } from '../src/game/eco.js';
+import { round, price, canBuy, buy, par, mult, openingPay, scale, fair, fairGear, newest, newly, next } from '../src/game/eco.js';
 import { need } from '../src/game/level.js';
 import { stats } from '../src/game/stats.js';
 import { baseRow } from './sim/haul.mjs';
@@ -37,12 +37,35 @@ test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给
   for (const id in OLD) for (const k in OLD[id]) assert.deepEqual(GEAR[id].at.map((lv) => +effAt(id, lv)[k].toFixed(3)), OLD[id][k], `${id}.${k}`);
 });
 test('倍率表：六家照新图的收获重算，老银行跟着涨、永远值新银行的八成', () => {
-  const T = { corner: [0.55,0.45,0.49,0.60,0.84,1.18], savings: [0,0.37,0.32,0.36,0.50,0.69], jewel: [0,0,0.38,0.36,0.49,0.69], central: [0,0,0,0.40,0.42,0.56], museum: [0,0,0,0,0.31,0.35], reserve: [0,0,0,0,0,0.41] };
-  for (const id in T) T[id].forEach((v, i) => v && near(mult(id, 1, i + 1), v));
+  // 同一副牌，普通配法含车顶。基价、物价都不变，核到游戏实际用的千分位。
+  const T = { corner:[.427,.385,.473,.599,.943,1.311], savings:[0,.316,.303,.360,.560,.769], jewel:[0,0,.360,.357,.553,.758], central:[0,0,0,.396,.470,.619], museum:[0,0,0,0,.347,.388], reserve:[0,0,0,0,0,.458] };
+  for (const id in T) T[id].forEach((v,i) => v && assert.equal(mult(id,1,i+1),v,id));
   near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), Math.round(18000 / ECO.grow[0])); assert.equal(par('corner', 1, 8), Math.round(180000 * .8 / ECO.grow[5])); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
   for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m > .3 && m < 4, `${p.id} 第 ${ch} 章倍率 ${m}`); near(mult(p, 3, ch) / m, scale(3), .01); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }
   for (const p of specials()) for (let ch = 1; ch <= 8; ch++) { assert.ok(mult(p, 1, ch) > 0, p.id); near(par(p, 1, ch) * ECO.grow[Math.min(ch, 6) - 1] / ECO.ruler[Math.min(ch, 6) - 1], .9, .001); }
   for (const p of PLACES) if (p.kind !== 'finale') { assert.equal(ECO.base[p.id]?.length, 6, p.id); assert.ok(ECO.base[p.id].every((v) => v > 0)); }
+});
+test('前四单没拿到锅，空手按开局表算；拿到锅以后同章带和不带共用货价', async () => {
+  const { createRun } = await import('../src/game/run.js'), d = fresh(5), p = banks()[0], card = { kind:'bank',place:p.id,tier:1,seed:5 };
+  for (const [n,v] of [4900,5100,5300,5500].entries()) {
+    d.stat.runs = n; const r = createRun(d,card); assert.equal(r.par,v); near(r.mult,v/ECO.base.corner[0],.00051); assert.equal(openingPay(d,banks()[1]),0);
+  }
+  d.relics.home.pot = 4; d.street.shops.noodle = 1;
+  for (const items of [[],['wok']]) { const r = createRun(d,card,{ kit:{ items } }); assert.equal(r.mult,mult(p,1,1)); assert.equal(r.par,par(p)); }
+  delete d.relics.home.pot; d.stat.runs = 4; assert.equal(openingPay(d,p),0);
+});
+test('预计收益罩住八组同牌实打的中位数，第二章两种搭配都算', async () => {
+  // tools/kit/pay.mjs 的 5、22 … 124，普通司机，失手也算。空手也按当章规矩开车顶。
+  const { guess } = await import('../src/game/guess.js'), pair = [17618.0,28270.0,40734.0,47236.5,64728.5,91407.0], bare = [12208.0,22385.0,28888.5,31569.5,46116.5,60296.5];
+  for (const [i,p] of banks().entries()) {
+    const d = fresh(5), ch = i + 1; d.story.ch = ch; d.gear = fairGear(ch); d.stat.runs = d.stat.wins = 1; d.relics.home.pot = 1;
+    const card = { kind:'bank',place:p.id,tier:1 }, check = (items,n) => {
+      const { lo,mid,hi } = guess(d,card,{ items,seat:'rabbit',crew:[] });
+      assert.ok(lo <= n && n <= hi, p.id+' '+items+' '+lo+'～'+hi+' 没罩住 '+n); return mid;
+    };
+    assert.ok(check(['wok',i ? 'hammer' : 'tray'],pair[i]) > check([],bare[i]));
+    if (ch === 2) check(['wok','tray'],25571.5);
+  }
 });
 test('基准收获和搬运模型现算的差不过 15%（红了就跑 node tools/sim/haul.mjs --write）', async () => {
   for (const p of banks()) { const now = await baseRow(p.id, 12); now.forEach((v, i) => assert.ok(Math.abs(v / ECO.base[p.id][i] - 1) <= .15, `${p.id} 第 ${i + 1} 章：表 ${ECO.base[p.id][i]}，现算 ${v}`)); }
@@ -100,6 +123,6 @@ test('整局推演 200 局：四种买法都到结局；照着“下一步”修
   }
 });
 test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check } = await import(new URL('./sim/grow.mjs', import.meta.url)); const runs = Array.from({ length: 50 }, (_, i) => play('普通', i + 1)); assert.deepEqual(check(runs), []);
-  // 同一批空档打到结局，旧版普通人每局平均到手 3,874,332.18，报馆买照以后 3,977,147.36。货款和奖金都进账。
+  // 同一批空档打到结局，旧版普通人每局平均到手 3,874,332.18，报馆买照以后 3,977,147.36。货款和奖金都进账。上一版 3,776,217.34；本版头四单按空手定，前期升级变少，后续装备和技能的进度也跟着变。
   const mean = runs.flat().reduce((a, x) => a + x.total, 0) / runs.length;
-  assert.ok(mean <= 3874332.18 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 3776217.34); });
+  assert.ok(mean <= 3874332.18 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 3477418.44); });

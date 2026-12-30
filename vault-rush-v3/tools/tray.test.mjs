@@ -51,10 +51,10 @@ for (const hz of [30, 60, 120]) test(hz + ' 帧，直线冲刺、缓转、急停
 test('房间没翻开、有锁、隔着墙、玻璃没开、伙伴预订、超过半径都跳过，剧情件不上盘', () => {
   const t = table(), S = t.S;
   for (const k of ['trophy', 'relic', 'part', 'atm', 'statue', 'pallet', 'safe', 'piano']) t.stock(k);
-  t.stock('cash', 1.101); t.stock('gold').claim = true; t.stock('coin').hold = .1;
+  assert.equal(K.reach,1.3); t.stock('cash', K.reach + .001); t.stock('gold').claim = true; t.stock('coin').hold = .1;
   t.sources.push({ c: {}, x: 0, z: 0 }, { x: 0, z: 0, shut: true, c: {}, liftOpen: assert.fail }, { sh: { type: 'gold', n: 1, res: 1 }, x: 0, z: 0 });
   assert.equal(t._one(false), false);
-  const l = t.stock('watch', 1.1); S.areas = { under: () => ({}), at: () => ({ locked: true }) };
+  const l = t.stock('watch', K.reach); S.areas = { under: () => ({}), at: () => ({ locked: true }) };
   assert.equal(t._one(false), false); S.areas.under = () => null; assert.equal(t._one(false), false);
   S.areas = null; S.grid.los = () => false; assert.equal(t._one(false), false); S.grid.los = () => true;
   assert.equal(t._one(true), false); assert.ok(t._one(false)); assert.equal(t.list[0].it, l.it);

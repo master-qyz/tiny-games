@@ -80,7 +80,7 @@ export function rhythm(seed, { how = 'best', max = 160, who = WHO.普通 } = {})
     // 方案表中同一步带出的入口只能是指定页签。任何多出来的页签单独计数。
     const add = tabs(d).filter((x) => !pages.includes(x)), paired = p.beat === 'alarm' ? 'van' : p.hint === 'pot' ? 'skill' : p.find === 'pot' ? 'street' : loan === 'wok' ? 'kit' : p.big === 'coin' ? 'trophy' : '';
     for (const k of add) (k === paired && nov.length ? more : nov).push('页签 ' + k);
-    dry = nov.length ? 0 : dry + 1; log.push({ no: log.length + 1, ch, place: card.place, ok: run.ok ?? true, big: !!p.big && p.big !== 'fakecat', nov, more, street: sites(d) }); if (dry > gap) { gap = dry; at = log.length; } spend(d, how);
+    dry = nov.length ? 0 : dry + 1; log.push({ no: log.length + 1, ch, place: card.place, ok: run.ok ?? true, big: !!p.big && p.big !== 'fakecat', nov, more, street: sites(d) }); if (dry > gap) { gap = dry; at = log.length; } const x = log.at(-1); x.take = run.sum?.total || 0; x.back = d.cash; x.buy = spend(d, how); x.cash = d.cash;
     // 车库修发动机直接升二级，配件就在还拖斗的这晚给，别算到下一单。
     for (const id of all()) if (!known.has('kit ' + id)) { known.add('kit ' + id); if (loan && ITEMS[loan].from[0] === (ITEMS[id] || CREW[id]).from[0]) more.push(TEXT[id].name); else nov.push('新道具 ' + TEXT[id].name); }
   }
@@ -92,7 +92,7 @@ export function live(soon, fn) { const keep = [...SOON]; if (!soon) SOON.clear()
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const o = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('='))), how = o.how || 'best', who = WHO[o.who || '普通'], max = +(o.max || ('soon' in o ? 70 : 160));
   live('soon' in o, () => {
-    if (o.log) { const s = rhythm(+o.log, { how, max, who }); if (s.crowded.length) process.exitCode = 1; for (const x of s.log) console.log(process.env.MD ? `| ${x.no} | ${x.ch} | ${x.place}${x.big ? ' 大活' : ''}${x.ok ? '' : '（失手）'} | ${x.nov.join('；') || '—'} | ${x.more.join('；') || '—'} | ${x.street} |` : `${String(x.no).padStart(3)} 章${x.ch} ${x.place}${x.big ? ' 大活' : ''}${x.ok ? '' : ' 失手'}  ${x.nov.join('；') || '—'}${x.more.length ? '  （' + x.more.join('；') + '）' : ''}  街 ${x.street}`); console.log(`最长空档 ${s.gap} 晚（到第 ${s.at} 单），第一次大活第 ${s.first} 单`); return; }
+    if (o.log) { const s = rhythm(+o.log, { how, max, who }); if (s.crowded.length) process.exitCode = 1; for (const x of s.log) console.log(process.env.MD ? `| ${x.no} | ${x.ch} | ${x.place}${x.big ? ' 大活' : ''}${x.ok ? '' : '（失手）'} | ${x.nov.join('；') || '—'} | ${x.more.join('；') || '—'} | ${x.street} |` : `${String(x.no).padStart(3)} 章${x.ch} ${x.place}${x.big ? ' 大活' : ''}${x.ok ? '' : ' 失手'}  ${x.nov.join('；') || '—'}${x.more.length ? '  （' + x.more.join('；') + '）' : ''}  街 ${x.street}  到手 ${x.take}  买 ${x.buy} 样剩 ${x.cash}`); console.log(`最长空档 ${s.gap} 晚（到第 ${s.at} 单），第一次大活第 ${s.first} 单`); return; }
     const S = o.many ? Array.from({ length: +o.many }, (_, i) => i + 1) : SEEDS, R = S.map((s) => [s, rhythm(s, { how, max, who })]), bad = R.filter(([, x]) => x.gap > 2 || x.crowded.length), big = R.map(([, x]) => x.first), q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)];
     if (!o.many) for (const [s, x] of R) console.log(`种子 ${s}：${x.log.length} 单${x.ended ? '到结局' : ''}，最长空档 ${x.gap} 晚（到第 ${x.at} 单），第一次大活第 ${x.first} 单，各章从第几单 ${[1, 2, 3, 4, 5, 6, 7].map((n) => x.log.find((y) => y.ch === n)?.no ?? '-').join(' ')}`);
     const many = R.flatMap(([seed,x]) => x.crowded.map((y) => [seed,y.no,y.nov])); console.log('同晚多项',many.length,JSON.stringify(many.slice(0,5)));

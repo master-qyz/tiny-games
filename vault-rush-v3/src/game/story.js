@@ -2,7 +2,7 @@
 // 规矩按“见过”往下走，不按“赢过”：失手也算教过，下一单教下一条；中途退出、空车走不算。大活例外，没到手就一直在。
 // save.story.seen 的键：规矩用 plan.beat 原样（'cover' 'corner.tier2' 'savings.bank'）；自由夜 '地点.free1'；小新鲜 'ev.rain'；第一次能用的道具 'new.wok'。值是第几单
 import { L } from '../i18n.js';
-import { banks, placeOf } from '../data/places.js';
+import { banks, placeOf, placeNo } from '../data/places.js';
 import { CHAPTERS, TREATS, QUOTA, TIER_RULES, BEATS, AGAIN, fits } from '../data/chapters.js';
 import { BIGJOBS } from '../data/bigjobs.js';
 import { MINIS, MINI_IDS, GATES, GATE_IDS } from '../data/finale.js';
@@ -143,7 +143,9 @@ function oldBank(save, list) {
  * 第一章只有信用社，货单出来以前就一张卡，不摆没得选的选择；大活就绪时占“新银行”那张；结局以后两张从六家里抽
  */
 export function offer(save) {
-  const s = save.story, open = banks().filter((p) => p.chapter <= Math.min(s.ch, 6) && opened(p.id)), now = open.at(-1), out = [], sp = save.special.card, extra = !debut(save) && (!save.special.done[sp] || !left(save).length || s.ch >= 7) && (sp !== 'casino' || save.special.done.casino || (save.relics.home.chair && save.relics.home.cannon && !save.street.loan)) && SPECIALS[sp]?.live && ready('place', sp) ? { place: sp, kind: 'special', tier: 1, seed: save.special.seed } : null;
+  // 首访连着失手，留着原卡和种子，先插一晚主线。零号金库的小活不记在 pay 里。
+  const last = save.stat.pay.slice(-STORY.repeat), rest = save.story.ch < 7 && save.special.card && !save.special.done[save.special.card] && last.length === STORY.repeat && last.every((x) => x[1] === placeNo(save.special.card));
+  const s = save.story, open = banks().filter((p) => p.chapter <= Math.min(s.ch, 6) && opened(p.id)), now = open.at(-1), out = [], sp = save.special.card, extra = !rest && !debut(save) && (!save.special.done[sp] || !left(save).length || s.ch >= 7) && (sp !== 'casino' || save.special.done.casino || (save.relics.home.chair && save.relics.home.cannon && !save.street.loan)) && SPECIALS[sp]?.live && ready('place', sp) ? { place: sp, kind: 'special', tier: 1, seed: save.special.seed } : null;
   const card = (id, kind) => ({ place: id, kind, tier: planNight(save, id, 1, { card: { kind: 'bank' } }).tier });
   if (delivery(save)) return [card(now.id,'new')];
   if (s.ended || s.ch > 7) { const pool = dice(save, 0).shuffle(open.map((p) => p.id)), missing = RELIC_IDS.find((id) => !save.relics.home[id] && ready('relic',id) && pool.includes(RELICS[id].from)), a = missing ? RELICS[missing].from : pool[0], b = pool.find((p) => p !== a) || a; out.push(card(a, 'old')); if (b !== a) out.push(card(b, 'old')); return extra ? [...out, extra] : out; }

@@ -1,7 +1,7 @@
 // 节奏推演：三种玩家从新档打到结局、再打到全部做完，要几单、几小时，中间有没有连着几单没新东西。
 // 加 --roof 时按同一手货的车顶增收估算。默认沿用给定货款，方便和旧账对比。
 // 抽卡、教什么、开单、结算、价格、老物件、特殊地点、连环劫全用游戏里的真规则；这里只有“人”：每单几分钟、失手几成、挑哪张卡、怎么花钱。
-// 改过 data/chapters.js、价格、货量以后重跑。普通玩家看到结局不在 4.9–6.2 小时，或者最长空档的中间值超过 2 单，就报红。
+// 改过 data/chapters.js、价格、货量以后重跑。普通玩家看到结局不在 6–6.5 小时、全部做完不在 8.5–9.5 小时，或者最长空档的中间值超过 2 单，就报红。
 // 用法：node tools/pace.mjs [局数]          三种玩家各跑几局（默认 200）
 //       LOG=普通 SEED=5 node tools/pace.mjs   打一局逐单
 //       EAGER=1 node tools/pace.mjs           换成一有特殊地点的卡就爱去的人（只看，不作合格线）
@@ -32,7 +32,7 @@ export const CASES = {
   慢手: { min: 5.9, haul: .8, fail: .2, key: .5, fin: .7, chain: .1, look: .8, old: .35, find: [.4, .65, 1], carry: .72 },
 };
 const EAGER = !!process.env.EAGER; // 看看“一有卡就想去”的人会怎样：每晚都有六成去，不等想换口味
-const GOAL = { hours: [4.9, 6.2], dry: 2 }, OLD_RULE = .15, AGAIN = .6, OUTRO = 2.5, MAX = 900; // 有新规矩那晚也去老银行的机会；想换换口味那晚，手里有特殊地点的卡就去它的机会；回家那段几分钟
+const GOAL = { hours: [6, 6.5], full: [8.5, 9.5], dry: 2 }, OLD_RULE = .15, AGAIN = .6, OUTRO = 2.5, MAX = 900; // 有新规矩那晚也去老银行的机会；想换换口味那晚，手里有特殊地点的卡就去它的机会；回家那段几分钟
 /** 灯会那晚正好做到（或者差得远）的数 */
 const tallyOf = (id, dim, ok) => { const l = LAMPS[id], t = { leave: 30, big3: 0, pcs: 1, side: 0 }; for (const k of l.yes || []) t[k] = 1; t[l.key] = ok ? l.goal[Math.min(dim, 2)] : l.most ? 99 : 0; return t; };
 
@@ -80,7 +80,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
       console.log(`  最长几单没新玩法 ${tri(e.map((s) => s.gap))}，≥3 单的局 ${(e.filter((s) => s.gap > 2).length / e.length * 100).toFixed(0)}%；最久几单没买东西 ${tri(e.map((s) => s.dry))}`);
       console.log(`  第一次大活 ${tri(at((x) => x.nov.includes('大活 coin')), 2)}，赌场 ${tri(at((x) => x.place === 'casino'), 2)}，第二次大活 ${tri(at((x) => x.nov.includes('大活 bell')), 2)}，豪宅 ${tri(at((x) => x.place === 'mansion'), 2)} 小时`);
       console.log('  各章几单 ' + [1, 2, 3, 4, 5, 6, 7].map((n) => q(e.map((s) => s.log.slice(0, s.end.job).filter((x) => x.ch === n).length), .5)).join(' ') + '；章末街修好几处 ' + [1, 2, 3, 4, 5, 6, 7].map((n) => q(e.map((s) => s.log.slice(0, s.end.job).findLast((x) => x.ch === n)?.street || 0), .5)).join(' '));
-      if (who === '普通') { const h = q(e.map((s) => s.end.t), .5), g = q(e.map((s) => s.gap), .5); if (h < GOAL.hours[0] || h > GOAL.hours[1]) { bad++; console.log(`  红：结局 ${h.toFixed(2)} 小时，要在 ${GOAL.hours.join('–')}`); } if (g > GOAL.dry) { bad++; console.log(`  红：最长空档 ${g} 单，不能超过 ${GOAL.dry}`); } }
+      if (who === '普通') { const h = q(e.map((s) => s.end.t), .5), g = q(e.map((s) => s.gap), .5); if (h < GOAL.hours[0] || h > GOAL.hours[1]) { bad++; console.log(`  红：结局 ${h.toFixed(2)} 小时，要在 ${GOAL.hours.join('–')}`); } const full = q(e.map((s) => s.t), .5); if (full < GOAL.full[0] || full > GOAL.full[1]) { bad++; console.log(`  红：全部做完 ${full.toFixed(2)} 小时，要在 ${GOAL.full.join('–')}`); } if (g > GOAL.dry) { bad++; console.log(`  红：最长空档 ${g} 单，不能超过 ${GOAL.dry}`); } }
     } console.log(bad ? `不合格 ${bad} 处` : '合格'); process.exitCode = bad ? 1 : 0;
   }
 }

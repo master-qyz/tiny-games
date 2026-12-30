@@ -30,8 +30,8 @@ ctx = { game, engine, input, ui, audio, state, debug }
 场景类：constructor(ctx); async enter(params); update(dt, rawDt); exit(); quit() 暂停页退出这一单; 属性 scene, camera；static keep(engine) 为真 = 离开时留在显存里（老街）
 game.startRun(card, opt) 出发 / finishHeist(run) / finishEscape(run) / go('street'|'heist'|'escape', params) / prefetch(名字, 地点) 先取代码、先合成声音 / ask({title,text,yes,no}) / timeScale
 engine.shake(0..1) / engine.project(vec3,camera) / engine.portrait(竖屏≥1，相机拉远倍率) / engine.shot(scene,camera,w,h) 拍一张画布 / engine.tier / engine.bloom / engine.env / engine.cfg
-input.move{x,y} input.run input.look 推镜头 input.btn('action'|'throw'|'tool'|'pause') → {down,pressed,released,held}
-input.setLayout('heist'|'escape'|null, {action,throw,tool}) / setLabel(名字, 字|null, 图标id) / input.touch
+input.move{x,y} input.run input.look 推镜头 input.btn('action'|'throw'|'tool'|'tool2'|'pause') → {down,pressed,released,held}
+input.setLayout('heist'|'escape'|null, {action,throw,tool,tool2}) / setLabel(名字, 字|null, 图标id) / input.touch
   按键图标：key('action')、keyed(L('按住 {action} …','Hold {action} …'))（core/keys.js），换设备时自己重画。触屏：摇杆推满是走，拖出虚线外圈才是跑
   有弹窗、暂停、转场时按键不进游戏（input.blocked）；恢复时自动接回仍按着的方向键和手指
 focus（core/focus.js）：页面用 focus.scope(el, { … }) 登记，返回关闭函数；键盘方向键、手柄、Tab 走同一套
@@ -45,7 +45,7 @@ state.d 存档；state.depart(run) 记“出门了”；settle(run) 结算；buy
 ### 加东西不用改公共名单
 | 加什么 | 放哪 |
 |---|---|
-| 银行里的规矩、道具、突发、老物件 | `src/heist/mods/{place,kit,sign,skill,night,relic,coach}/*.js`，默认导出 class，写钩子（总表在 `src/heist/mods.js` 文件头） |
+| 银行里的规矩、道具、突发、老物件 | `src/heist/mods/{place,kit,skill,night,relic,coach}/*.js`，默认导出 class，写钩子（总表在 `src/heist/mods.js` 文件头） |
 | 撤离里的 | `src/escape/mods/{road,night,big}/*.js`（总表在 `src/escape/mods.js`） |
 | 音效、循环声、曲子 | `src/audio/sfx{Kit,Street,Story,Relic,Special}.js`、`src/audio/tracks/*.js` |
 | 图标、词表 | `src/ui/icons/*.js`、`tools/glossary/*.json` |
@@ -56,7 +56,7 @@ state.d 存档；state.depart(run) 记“出门了”；settle(run) 结算；buy
 
 ### 测试方法
 `tools/drive.mjs` 的 `launch()`。URL 参数：`debug`（跳过转场动画）、`fresh`（不读档）、`q=low|mid|high|ultra`、`lang=zh|en`、`noloop`（不自动跑循环，用 `__vr.fast()` 推进）、`norender`；`scene=heist|escape` 直接进一单，配 `place=corner`、`ch`、`tier`、`seed`、`gear`、`kit`、`night`、`plan={json}`；`mode=title`。页面里用 `__vr.start({ place, ch, seed, gear, kit, plan, first })`。
-`__vr.input.bot = {move:{x,y}, run, action, throw, tool}` 模拟操作；`launch({ pad:'xbox'|'ps'|'deck' })` 插一只假手柄。机器人的公用身体在 `tools/bots/core.js`，教它一件新活就 `register(名字, { tasks, react })`，用 `__bots.run({ skill, only, leave })` 跑。
+`__vr.input.bot = {move:{x,y}, run, action, throw, tool, tool2}` 模拟操作；`launch({ pad:'xbox'|'ps'|'deck' })` 插一只假手柄。机器人的公用身体在 `tools/bots/core.js`，教它一件新活就 `register(名字, { tasks, react })`，用 `__bots.run({ skill, only, leave })` 跑。
 软件渲染很慢：逻辑验证用 `fast()`，只在需要看画面时 `shot()`。浏览器同一时刻最多开一个，计时的测试单独跑。临时脚本放 scratchpad，截图存 `.shots/`（已被 git 忽略）。
 
 ## 1. 目录
@@ -130,6 +130,7 @@ state.d 存档；state.depart(run) 记“出门了”；settle(run) 结算；buy
 动作键 = 就近的可交互物（`interact.js`），头顶票签写动词和价钱。扫钞、叠金（八根以上会塌，塔用弹簧摆）、抛袋（金圈 = 一定进）、开锁转盘、破柜（按住安静切 / 点一下砸）、抱画（奔跑、撞墙掉成色）、推钞票垛、绞金像。`carry.js` `crack.js` `toss.js` `heavy.js`。
 **一件货从头到尾一个对象**，只有 `take.js` 能造；**价钱在第一次离开原位时锁死**，掉地上、换手都不变。
 **车位按格算**（`van.js` + `game/slots.js`）：钞票 8 捆一格、金条 2 根、硬币 1 袋、珠宝 1 包、画和镇店货 4、钞票垛 8、金像 12。满了整批比每格值多少，换完净赚才把最便宜的踢下车；镇店货永远装得下。
+普通银行从第二章起，或第一章带大家伙时，车顶再放一车厢。先比全车货值，再分车厢和车顶。金像和柜里的贵货优先进厢，只有腾位置的货总价更低才往上挪。拖车、小跑车、战书、大活、小活、特殊地点、零号金库和灯会都不堆顶。
 
 ### 给插件的东西
 - 事件 `S.bus`：`took loaded evicted dropped hoop miss box smash tower:start tower:drop trip tool leave noise clock alarm cut wave guard:down grabbed freed room:open door:open exit:guard`。只通知，想改结果用钩子。
@@ -147,7 +148,7 @@ state.d 存档；state.depart(run) 记“出门了”；settle(run) 结算；buy
 - 自动油门；左右转向；上 / 下 = 加速 / 刹车；抛键 = 氮气；动作键 = 撒钱；道具键空着留给插件。装得越满越重（`run.loadRatio`）。
 - 十二条路线在 `routes.js`，长度按 55–62 秒对过；段落编排在 `director.js`：甩尾冲出 → 车流 → 警车 → 路障、钉刺、坡道 → 探照灯 → 隧道 / 窄巷 → 终局（道口抢火车、吊桥、进车库）。第 1 家要让新手稳过但刺激。
 - 警车从后方追上、侧撞、堵截；会被路障、车流、撒钱、反撞搞翻。撒钱扔掉约 4%，后面的车被挡住。擦车加钱、回氮气。
-- 受撞扣车况、掉钱（只累加 `run.lost`，不动货单）；车况归零、或被两辆以上贴住停下 3 秒 → 失手。
+- 受撞扣车况、掉钱。车顶的货在急转、碰撞或落地时会甩掉，按实际掉落的货记损失；车况归零、或被两辆以上贴住停下 3 秒 → 失手。
 - `E.lead`（正 = 警察早到）、`E.mult`、`van.tail`、`van.hw / hl` 给插件调。结束写 `run.escaped`、`run.armorLeft` → `game.finishEscape(run)`。
 - 验收：`node tools/bot-escape.mjs`（六条路的时长和逃脱率、十二条路线、插件钩子、同种子重现）。
 
@@ -156,8 +157,10 @@ state.d 存档；state.depart(run) 记“出门了”；settle(run) 结算；buy
 `scene.js`（`index.js` 转出）。`enter({ mode:'title'|'home', sum })`：标题就是老街本身；`sum` 是上一单的结算。mode：`title opening home free depart`。
 - 街是常驻的，再进来只换变了的那几块（一家店一块 `chunk.js`）；低画质下离开才整个放掉。
 - 回街的次序由 `game/street.js` 的 `homecoming()` 给，一段一段在 `show/`：停车数钱 → 点灯 → 送东西 → 老物件归位 → 揭幕 → 收拾。结果在进街那一刻就记好了，演到一半关网页也不差。
-- 面板在 `ui/`：今晚页、工地、底子、老物件、口袋。买什么都走 `state.buy()`。
-- 车库内景是 `src/hub/garage.js`：37 级底子（`data/gear.js`）每级都有看得见的变化。
+- `ui/` 下有今晚、装备、货车、技能、口袋、修街和收藏。买东西走 `state.buy()`。修车铺开局就在。老物件归位后借用一晚，归还后可以买一级，当场解锁。二、三级下一单回来揭幕。店铺给道具、伙计和新招，广场摆设按件给收入加成。
+- `game/kit.js` 管三套口袋。每套两大两小，另有一个副驾。临时借用优先占位，原有按键道具仍排在前面，最多分配 `tool` 和 `tool2` 两键。大家伙所属的流派给公路本事，银行不装招牌插件，旧招牌字段保留给战报和成就。
+- 面馆的弹簧锅架好后把货弹回车，茶馆的茶盘自动收货、转弯要稳住，杂货店的大铁锤空手蓄力松手砸。进场的 `run.kit.lv` 记录店级。镇店货、老物件和剧情大件要亲自搬。
+- 车库内景是 `src/hub/garage.js`：装备和货车共 109 级（`data/gear.js`），换样等级在 `data/stages.js`。
 
 ## 6. 音频模块 `src/audio/audio.js` 导出 `AudioMan`
 

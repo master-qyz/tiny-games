@@ -1,11 +1,11 @@
-// 组合局：一派三件一起带，机器人整单打完，看收入。
-//   node tools/kit/net.mjs [--place=savings,jewel,central] [--runs=5] [--kit=…] [--nobare] [--ch=6] [--v]        ch 不给就是这家开张那一章
+// 组合局：按行装带道具和副驾，机器人整单打完，看收入。
+//   node tools/kit/through.mjs [--place=savings,jewel,central] [--runs=5] [--kit=…] [--nobare] [--ch=6] [--v]        ch 不给就是这家开张那一章
 // 打两遍同样的种子：先空口袋（bot-heist 那个熟手），再带上这一派。印两个数：
 //   绝对 = 收入 ÷ par，设计稿的通过线是 .85～1.45；相对 = 带 ÷ 不带。判过没过看绝对；地图、par 还在调的时候空口袋自己就不在 1 上，对照着相对那个看
 // 打法分两层：搬货、躲保安、回车还是 bot-heist；这里的 pilot 在它按键之后再改一手，把这一派的招用出来。超了改 src/data/tune/kit.js。
 import { openGame, playHeist } from '../bot-heist.mjs';
 
-/** 口袋几格也照那一章：储蓄 4 格刚好一派，珠宝以后 5 格再带一个伙计。信用社只有 3 格，摆不齐一派，不测 */
+/** 默认在这三家对照，锅、茶盘、锤的六章对照用 pay.mjs */
 export const PLACES = ['savings', 'jewel', 'central'];
 const mid = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1], inside = (k) => k >= 0.85 && k <= 1.45;
 

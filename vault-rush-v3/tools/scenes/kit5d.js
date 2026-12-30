@@ -1,9 +1,8 @@
 // 人派和夜总会最糟的一刻。
-//   kit.crew  和 scenes/kit4c.js 同一家同一个站位：哨子刚吹响，白圈正传出去，三个伙计都系着绿头带往这边跑。减 kit.base（一样两个伙计）；一单道具的上限多 14 次绘制、4.5 万三角
-//   road.crew 车窗探出两个半身，后面有警车，刚扔出去一只拖鞋；road.driver 是车神在驾驶座。都减 road.alone：同一段路、同一辆贴上来的警车，只是没亮“一条心”
+//   kit.crew 吹响工头哨子，副驾赶来。road.crew 和 road.driver 量同一段路，分别带棕熊和车神。
 //   street.club 四档街：夜总会三级、茶桌、扇子舞音响都在，红毯上有人跳。和 street.4 比
 const peak = async ({ kit }) => {
-  const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.debug.start({ place: 'central', tier: 1, ch: 7, gear: 'max', kit, plan: { cells: 5 }, seed: 5 }); V.fast(4); const S = V.cur, P = S.player, X = S.grid.X(7), Z = S.grid.Z(10), key = (k) => { V.input.bot = { move: { x: 0, y: 0 }, [k]: true }; V.step(1 / 30); V.input.bot = null; };
+  const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.debug.start({ place: 'central', tier: 1, ch: 7, gear: 'max', kit, seed: 5 }); V.fast(4); const S = V.cur, P = S.player, X = S.grid.X(7), Z = S.grid.Z(10), key = (k) => { V.input.bot = { move: { x: 0, y: 0 }, [k]: true }; V.step(1 / 30); V.input.bot = null; };
   S.time = .05; V.fast(20, () => { P.inv = 1; P.hearts = 99; }); P.pos.x = X; P.pos.z = Z; P.busy = null; key('tool'); V.fast(.25); for (const [i, w] of S.crew.list.entries()) { w.x = X - 1.6 + i * 1.5; w.z = Z + 1.6; } P.pos.x = X; P.pos.z = Z; P.inv = 9; V.fast(.1); P.pos.x = X; P.pos.z = Z; for (let i = 0; i < 40; i++) S.cam.update(1 / 30); P.ch.root.visible = true;
 };
 const road = async ({ kit, secs }) => {
@@ -21,7 +20,7 @@ const street = async ({ shot, lv = 3, tier = 4, build = [], visit = 48, at: spot
   scene.onBeforeRender = () => { light.sun.light.shadow.needsUpdate = true; }; V.ui.hud.replaceChildren(); V.ui.screen.replaceChildren(); V.cur.exit?.(); V.cur = cur; cur.update(.0001); await E.warm(scene, camera); E.shadows?.(scene); V.warming = false; V.fast(1.5); globalThis.__frame?.(2);
 };
 export default [
-  { id: 'kit.crew', kind: 'peak', run: peak, arg: { kit: 'whistle,rabbit,bear,raccoon' } },
-  { id: 'road.alone', kind: 'escape', run: road, arg: { kit: 'bear', secs: 14 } }, { id: 'road.crew', kind: 'escape', run: road, arg: { kit: 'bear,raccoon,hacker', secs: 14 } }, { id: 'road.driver', kind: 'escape', run: road, arg: { kit: 'bear,raccoon,driver', secs: 14 } },
+  { id: 'kit.crew', kind: 'peak', run: peak, arg: { kit: 'whistle,bear' } },
+  { id: 'road.alone', kind: 'escape', run: road, arg: { kit: 'bear', secs: 14 } }, { id: 'road.crew', kind: 'escape', run: road, arg: { kit: 'whistle,bear', secs: 14 } }, { id: 'road.driver', kind: 'escape', run: road, arg: { kit: 'whistle,driver', secs: 14 } },
   { id: 'street.club', kind: 'street', run: street, arg: { shot: 'club' } }, { id: 'street.tea', kind: 'street', run: street, arg: { shot: 'over' } },
 ];

@@ -14,6 +14,7 @@ import { PLAZA_BUY, SHOP_IDS, RELICS } from '../src/data/street.js';
 import { SKILLS } from '../src/data/skills.js';
 import { SOON, ready } from '../src/data/ready.js';
 import { STORY } from '../src/data/tune.js';
+import { placeNo } from '../src/data/places.js';
 import { makeRng, nightsOf } from '../src/game/deal.js';
 import { fresh } from '../src/game/fresh.js';
 import { crewList } from '../src/game/kit.js';
@@ -108,6 +109,12 @@ test('第一章先只给一张，后续新银行、交货和找物各自让路�
   const d = save(); for (let i = 0; i < 9; i++) { const c = ensure(d); assert.equal(c.length,1); assert.equal(c[0].manifest,'plain'); playCard(d,c[0]); }
   for (let ch = 2; ch <= 6; ch++) { const e = at(ch); assert.equal(offer(e).length,1); if (ch === 2) { e.special.card = 'casino'; assert.ok(!offer(e).some((x) => x.kind === 'special')); e.special.card = null; } Object.assign(e.story,at(ch+1).story); e.story.ch = ch; delete e.story.got[Object.keys(BIGJOBS)[ch-1]]; e.relics.home = at(ch+1).relics.home; for (let k = 0; k < 60; k++) { e.night.no = k; const o = offer(e); assert.equal(o.length, 2); assert.equal(o[0].place, CHAPTERS[ch - 1].place); assert.equal(o[0].kind, 'new'); assert.notEqual(o[1].place, o[0].place); assert.equal(o[1].kind, 'old'); } e.special.card = 'casino'; e.special.seed = 44; const o = offer(e); assert.equal(o.length, 3); assert.deepEqual([o[2].place, o[2].kind, o[2].seed], ['casino', 'special', 44]); assert.equal(ensure(e)[2].seed, 44); }
   const f = at(6); f.story.ch = 5; delete f.story.got.whisker; f.street.snap = { place: 'central' }; const seen = new Set(); for (let k = 0; k < 200; k++) { f.night.no = k; const o = offer(f)[1]; assert.notEqual(o.place, 'central'); seen.add(o.place); } assert.deepEqual([...seen].sort(), ['corner', 'jewel', 'savings']);
+});
+test('首访连着失手两晚，原卡隔一晚再来，地点和种子都不换', () => {
+  const d = at(5); d.story.ch = 4; delete d.story.got.plaque; d.special.card = 'mansion'; d.special.seed = 44;
+  const sp = () => offer(d).find(x => x.kind === 'special'), miss = [4,placeNo('mansion'),1,12000,80,0];
+  d.stat.pay.push(miss); const a = sp(); assert.equal(a.seed,44); d.stat.pay.push(miss); assert.equal(sp(),undefined); assert.equal(d.special.card,'mansion');
+  d.stat.pay.push([4,placeNo('central'),1,30000,95,1]); assert.deepEqual(sp(),a);
 });
 test('第七章：车库没到二级先给平常的卡；三单小活随便挑；做齐了才有零号金库', () => {
   const d = at(7); d.street.shops.garage = 1; assert.equal(blocked(d).garage, 1); assert.match(chapterOf(d).say[1], /Garage level 2/); assert.deepEqual(offer(d).map((o) => o.kind), ['new', 'old']); d.street.shops.garage = 2; assert.deepEqual(offer(d).map((o) => o.script?.mini), MINI_IDS);

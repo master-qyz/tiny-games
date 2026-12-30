@@ -53,6 +53,13 @@ test('镇店货留在厢内，便宜货按原件挪动，老物件和成包的�
   assert.ok(!c.roof && !gold.roof && !relic.roof && cheap.roof); assert.equal(cheap.value,price);
   assert.deepEqual(dropTop(r,3).out,[cheap,pair]); assert.equal(r.count.cash,0); assert.deepEqual(r.cargo,[gold,relic,c]);
 });
+test('金像和柜里的货优先入厢，只有挪出去的一批更便宜才换位，试装不挪', () => {
+  const { v,r,make,put } = dock(), a = put('pallet').c, gold = Array.from({length:8}, () => put('gold').c);
+  assert.ok(v.accepts(make('statue'))); assert.ok(r.cargo.every(q => !q.roof));
+  const x = put('statue'); assert.ok(!x.c.roof && a.roof && gold.every(q => q.roof)); assert.equal(x.evicted.length,0); assert.equal(v.full,24);
+  const b = dock(1), j = b.put('jewel').c; assert.ok(b.put('watch').c.roof); assert.ok(!j.roof);
+  const c = dock(1), bar = c.put('gold').c; c.put('gold'); assert.ok(!c.put('diamond').c.roof); assert.ok(bar.roof);
+});
 test('大件卡在两处空隙时先重排，件数委托照旧', () => {
   const a = [{slots:8,value:50},{slots:2,value:3},{slots:6,value:99,roof:true},{slots:2,value:8,roof:true}];
   const p = planOver(a,12,10,8,{slots:6,value:1}); assert.deepEqual(p,{ pick:[],lose:0,roof:true,up:[],down:[a[3]] });
@@ -81,7 +88,7 @@ test('按件扣整车倍率，剩下的车厢另按比例扣。小票、收藏�
   const s=settle(d,r); assert.equal(s.net,gross-Math.round(cabin*.1+q.lost)); assert.deepEqual(s.snap.roof,{saved:1,dropped:1}); assert.equal(s.snap.pieces,2); assert.ok(!d.stat.loot.cash); assert.equal(settle(d,r),s);
 });
 test('车顶加重有上限，空顶恢复；车位指数跟着开关', () => {
-  assert.equal(weight(2,false),1); assert.equal(weight(1,true),1); assert.ok(weight(1.5,true)>1); assert.equal(weight(3,true),1.35);
+  assert.equal(weight(2,false),1); assert.equal(weight(1,true),1); assert.equal(weight(1.5,true),1.04375); assert.equal(weight(3,true),1.35);
   const { r,d } = job(), base = r.stats, big = { ...base,vanSlots:2*base.vanSlots };
   for (const on of [true,false]) assert.ok(Math.abs(edge(big,r.place,2,on)/edge(base,r.place,2,on)-2**(on?OVER.exp:GUESS.exp.vanSlots))<1e-9);
   assert.ok(guess(d,card).mid>0);

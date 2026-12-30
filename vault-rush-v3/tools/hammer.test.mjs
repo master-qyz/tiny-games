@@ -82,7 +82,7 @@ test('收货落点在同一条线上，空地上朝正前方排', () => {
 test('响声不打折。喇叭改声源，巡逻和援兵都去，十五秒后不再接管', () => {
   const gs = [{ state: 'patrol', stun: 0 }, { state: 'chase', stun: 0 }], S = { t: 1, guards: { list: gs, _led: (g, t) => g.lure = t }, audio: { play: nop }, ui: { floatAt: nop } };
   const m = new Hammer(S), h = Object.assign(new Horn(S), { down: true, end: 16, pick: { x: 2, z: 3 } }), n = { lv: 3, kind: 'hammer', sec: 4 };
-  m.noise(n); h.noise(n); assert.deepEqual([n.x, n.z, n.sec], [2, 3, 8]); assert.ok(gs.every((g) => g.lure === h.call)); S.t = 16;
+  m.noise(n); h.noise(n); assert.deepEqual([n.x, n.z, n.sec], [2, 3, 2]); assert.ok(gs.every((g) => g.lure === h.call)); S.t = 16;
   const q = { x: 0, z: 0, lv: 1, sec: 1 }; h.noise(q); assert.equal(q.x, 0); assert.equal(q.sec, 1);
 });
 test('三级同屏模型预算，三颗爆竹、全部墙板和预告标记一起算', async () => {

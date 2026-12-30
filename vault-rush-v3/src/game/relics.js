@@ -1,6 +1,7 @@
 // 老物件：今晚哪一件、第几晚、打完算不算到家。三晚保底：第一晚只听见声，第二晚有人指方向，第三晚店主自己开门送出来，一定到家。
 import { RELICS, RELIC_IDS } from '../data/street.js';
 import { placeOf } from '../data/places.js';
+import { ECO } from '../data/tune.js';
 import { ready } from '../data/ready.js';
 import { delivery } from './progress.js';
 import { heardOf } from './deal.js';
@@ -11,6 +12,8 @@ export function tonight(d, place, plan, { chain = false } = {}) {
   if (plan.hint) return { id:plan.hint, night:1, hint:true };
   if ('find' in plan && !plan.find && p.chapter >= d.story.ch) return null;
   if ('find' in plan && !plan.find && (plan.treat || plan.beat || d.street.loan)) return null;
+  // 锅已经多找了一晚，茶馆的店主就跟着线索来接，两个铺子合计最多顺延一晚。
+  if (plan.find === 'parrot' && d.relics.home.pot > ECO.start.length) return { id:plan.find, night:3 };
   const id = plan.find || RELIC_IDS.find((k) => RELICS[k].from === p.id && !d.relics.home[k] && ready('relic', k)); return id ? { id, night: Math.min(3, (d.relics.heard[id] || (plan.find ? 1 : 0)) + 1) } : null;
 }
 /** 打完这一单怎么算 → 'home' 到家 | 'heard' 又听见一晚 | null 不算。ok = 装着货逃回来了；empty = 空车走的。中途退出什么都不算 */

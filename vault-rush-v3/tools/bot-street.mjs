@@ -35,9 +35,11 @@ const JOB = async ({ bust = false, lose = false } = {}) => {
   }
   out.cargo = run.cargo.length; out.used = +run.used.toFixed(0); if (bust) { run.busted = true; run.escaped = false; run.how = 'busted'; } if (V.name === 'heist' && !V.switching && (out.own || S.phase === 'play')) V.finishHeist(run); /* 机器人把收尾拦下了，这里真的收 */ await wait(() => V.name !== 'heist' && !V.switching); if (V.name === 'escape') {
     if (lose) { const E = V.cur; run.busted = true; run.escaped = false; E._finish(); } else out.err.push(...__bots.run({ skill:'good', max:240 }).errors); out.road = +(run.roadSecs || 0).toFixed(0); if (!lose && V.name === 'escape' && !V.switching) V.finishEscape(V.cur.run); /* 路上的收尾也被机器人拦下了，这里真的收 */ const yes = () => document.querySelector('.modal .modal-btns .btn'); await wait(() => V.name !== 'escape' || (run.keep && yes()), 200);
-    if (V.name === 'escape' && run.keep && yes()) { out.again = true; const E = V.cur; yes().click(); await wait(() => V.cur !== E && V.name === 'escape' && !V.switching); out.err.push(...__bots.run({ skill:'good', max:240 }).errors); if (V.name === 'escape' && !V.switching) V.finishEscape(V.cur.run); await wait(() => V.name !== 'escape', 200); } // 大活在路上失手，会问要不要从路上再来一次
+    if (V.name === 'escape' && run.keep && yes()) { // 撤离场景会复用，等底稿装好就接手，别让空车自己跑完整条路。
+      const again = run.keep; yes().click(); if (!await wait(() => V.name === 'escape' && V.cur.run === again && !V.switching)) throw Error('没有从路上重新出发');
+      out.again = true; out.err.push(...__bots.run({ skill:'good', max:240 }).errors); out.escaped = again.escaped; out.road = Math.round(again.roadSecs); if (V.name === 'escape' && !V.switching) V.finishEscape(V.cur.run); await wait(() => V.name !== 'escape', 200); } // 大活在路上失手，会问要不要从路上再来一次
   }
-  await wait(() => V.name === 'street' && !V.switching); return { ...out, escaped: run.escaped, at: V.name, mode: V.cur.mode, runs: V.state.d.stat.runs };
+  await wait(() => V.name === 'street' && !V.switching); return { ...out, escaped: out.escaped ?? run.escaped, at: V.name, mode: V.cur.mode, runs: V.state.d.stat.runs };
 };
 
 const snaps = [1,2,3,4,5,9], file = (n) => resolve(ROOT,'../shots/ten-' + n + '.json');
@@ -59,7 +61,7 @@ const P = {
       const r = await c.st(async (n) => {
         const u = __street, id = ({ 1:'backpack',2:'cargo',5:'noodle',6:'armor',7:'engine',9:'tea' })[n], kind = n === 5 || n === 9 ? 'shop' : 'gear';
         const buy = id ? await u.buy({ kind,id,key:kind + ':' + id }) : n === 3 ? (await u.points()).length > 0 : true;
-        if (n === 6) for (const part of ['armor','armor','armor','armor','armor','engine','nitro']) {
+        for (const part of ({ 2:['armor'],3:['armor'],4:['engine'],6:['nitro'],7:['armor'],8:['armor'] })[n] || []) {
           const q = await u.buy({ kind:'gear',id:part,key:'gear:' + part }); if (q !== true) return { buy:q };
         }
         await u.tab('job'); const cards = __vr.state.d.night.cards;
@@ -116,6 +118,7 @@ const P = {
         if (tabs(state()).includes('van') && state().stat.runs >= 5) for (const id of ['armor','armor','engine','nitro']) await pay('gear',id);
         buy.push(...await u.shop({ policy:u.policy || 'best',max:1 })); if (tabs(state()).includes('skill')) buy.push(...await u.points());
         const bag = tabs(state()).includes('kit') ? await u.pockets() : null, d = state(); return { cash:d.cash, buy, bad:bad.concat(u.bad), bag,ch:d.story.ch,got:Object.keys(d.story.got),say:m.chapterOf(d).say[0],big:m.bigReady(d),cards:d.night.cards?.length }; });
+      if (c.args?.lose && j.big) c.ok(j.again && !j.err.length, '大活在公路失手后从路上再开一次',j);
       log.push(`第 ${n + 1} 单 ${j.place}${j.big ? ' 大活' + j.big : ''} 搬 ${j.cargo} 样 ${j.used} 秒 路 ${j.road ?? '-'} 秒 ${j.again ? '路上失手，再来一次，' : ''}${j.escaped ? '逃掉' : '被抓'} 演 ${h.shows.join('、')} 买 ${s.buy.join(' ')} 剩 ${s.cash} 口袋 ${JSON.stringify(s.bag)} ${s.say}`); c.say(log.at(-1));
       if (j.err.length || h.bad.length || s.bad.length) c.ok(false, '出错', { j, h, bad: s.bad }); if (h.mode !== 'free') { c.ok(false, '回街没演完', h); break; }
       if (s.got.length && !got) { got = true; c.ok(s.ch === 2, `第 ${n + 1} 单拿到 ${s.got}，进了第 ${s.ch} 章`); await c.shot('saga-coin'); } if (got) after++;

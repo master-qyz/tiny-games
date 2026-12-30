@@ -2,7 +2,7 @@
 //   node tools/bot-escape.mjs                          验收：六条路的时长和逃脱率、十二条路线、插件钩子、同种子重现、警察早晚到、连环劫。有一条没过退出码就是 1
 //   node tools/bot-escape.mjs --only=hooks,seed        只验这几样：roads routes hooks seed lead chain bare
 //   node tools/bot-escape.mjs --only=roads --banks=corner,savings  六条路太久，分几次验
-//   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=wok,bear] [--ch=7] [--first] [--roof=1 --load=1.5]     只打表，不验收
+//   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=wok,bear] [--ch=7] [--first] [--roof=1 --load=1.5]     只打表，不验收。加 --sim 用模拟页面
 //     stars 0 = 这家原来几颗；skill 见 bots/road.js（good normal casual lazy slow newbie none）；first 从没成功撤离过的新存档（第 1 家有新手保护）
 import { cli, isMain, launch, loadBots } from './drive.mjs';
 
@@ -52,7 +52,7 @@ export const play = new Function('o', `return (async () => { globalThis.__enter 
   return (${drive})({ place: ${JSON.stringify(BANKS)}[o.bank], gear: { low: 'bare', high: 'max' }[o.tier] || 'fair', stars: o.star === 'hi' ? 5 : 0, skill: o.skill, first: o.first, seed: o.seed * 7919 + o.bank * 131 }); })()`);
 
 if (isMain(import.meta.url)) {
-  const a = cli(), t0 = Date.now(), g = await launch({ params: 'debug&fresh&q=low&noloop&norender', w: 320, h: 200 }), run = (o) => g.page.evaluate(drive, o), red = [], pct = (v) => (v * 100).toFixed(0), avg = (R, k) => R.reduce((s, r) => s + r[k], 0) / R.length;
+  const a = cli(), t0 = Date.now(), g = await (a.sim ? (await import('./sim/page.mjs')).launch : launch)({ params: 'debug&fresh&q=low&noloop&norender', w: 320, h: 200 }), run = (o) => g.page.evaluate(drive, o), red = [], pct = (v) => (v * 100).toFixed(0), avg = (R, k) => R.reduce((s, r) => s + r[k], 0) / R.length;
   await loadBots(g.page, ['road']); await g.page.evaluate(`globalThis.__enter = ${enter}`);
   const row = (name, R) => { const ok = R.filter((r) => r.ok), T = ok.map((r) => r.T).sort((x, y) => x - y); console.log(`${name.padEnd(24)} 逃脱 ${ok.length}/${R.length}  时长 ${T.length ? `${T[0].toFixed(0)}–${T.at(-1).toFixed(0)}（中 ${T[T.length >> 1].toFixed(0)}）` : '—'}  掉货 ${pct(avg(R, 'lost'))}%  剩车况 ${ok.length ? pct(avg(ok, 'hp')) : '—'}%  擦车 ${avg(R, 'nm').toFixed(1)}（${pct(avg(R, 'near'))}%）  翻警车 ${avg(R, 'kills').toFixed(1)}  受撞 ${avg(R, 'hits').toFixed(1)}  侧撞 ${avg(R, 'rams').toFixed(1)}  撒钱 ${avg(R, 'throws').toFixed(1)}  收场 ${Object.entries(R.reduce((m, r) => { const k = r.why || r.fin || '到家'; m[k] = (m[k] || 0) + 1; return m; }, {})).map(([k, v]) => k + '×' + v).join(' ')}`); const e = R.flatMap((r) => r.errors); if (e.length) { red.push(`${name} 报错：${e[0]}`); } const un = R.filter((r) => !r.done).length; if (un) red.push(`${name} 有 ${un} 趟没开完`); return { rate: ok.length / R.length, mid: T[T.length >> 1] || 0 }; };
   const many = async (o, n) => { const R = []; for (let s = 1; s <= n; s++) R.push(await run({ ...o, seed: s * 7919 })); return R; };

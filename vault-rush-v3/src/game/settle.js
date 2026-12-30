@@ -17,7 +17,7 @@ import { ITEMS } from '../data/kit.js';
 import { bigOf } from './kit.js';
 import { repairLevel, tabs } from './progress.js';
 import { createRun } from './run.js';
-import { canBuy, cheapSite, newly, photoPay } from './eco.js';
+import { canBuy, cheapSite, newly, openingPay, photoPay } from './eco.js';
 import { luckOf } from './guess.js';
 import { addXp, gain } from './level.js';
 import { landed, sets, shopLv } from './progress.js';
@@ -46,7 +46,7 @@ export const isEmpty = (run) => !goods(run).length && !run.bigHome && run.relic?
 const won = (run) => !run.quit && !run.busted && (run.plan.mini === 'mini2' || run.plan.mini === 'mini3' ? run.miniOk ?? run.how === 'door' : run.escaped);
 const kindOf = (run) => { const p = run.plan; return p.big ? 'big' : p.mini ? 'mini' : p.lamp ? 'lamp' : p.act ? 'finale' : run.chainN ? 'chain' : run.place.kind; };
 
-/** 店、技能、摆设、通缉星让这一单多卖的钱，一样一行：[{ id, label, v }]。net 到手的货款，stars 失手了就没有 */
+/** 技能、摆设、风声、通缉星让这一单多卖的钱，一样一行：[{ id, label, v }]。net 到手的货款，stars 失手了就没有 */
 function perks(d, run, net, ok) {
   const st = run.stats, t = d.tal.apprais || 0, n = decor(d), row = (id, k, label) => ({ id, label, v: Math.round(net * k) });
   return [
@@ -74,7 +74,8 @@ export function settle(save, run) {
   if (ok && plan.mini) over(L('街坊们凑的', 'From the Neighbors'), Math.round(FINALE.miniPay * run.par));
   const loan = run.kit.loan, returned = !quit && loan && (run.kitUse?.[loan]?.n > 0 || run.usedKit?.[loan]) ? ITEMS[loan].from[0] : null;
   const plus = () => net + near.v + stunt.v + job.v + extra.reduce((a, x) => a + (x.over ? x.v : 0), 0);
-  if (first && !quit) over(L('街坊们凑的红包', 'A little something from the neighbors'), Math.ceil(Math.max(0, ECO.gift[ok ? 0 : 1] - d.cash - plus()) / 100) * 100, 'gift'); // 第一单回来一定买得起两三样
+  const floor = first ? ECO.gift[ok ? 0 : 1] : !empty && !st.owe && openingPay(d,place) ? ECO.pocket : 0;
+  if (floor && !quit) over(L('街坊们凑的红包', 'A little something from the neighbors'), Math.ceil(Math.max(0, floor - d.cash - plus()) / 100) * 100, 'gift');
   // 头一回还茶盘时，街坊把修两家店还差的钱凑齐。钱交给玩家，修不修仍由他选。
   if (ch === 1 && returned === 'tea' && !st.returned.tea) {
     const need = ['noodle','tea'].reduce((v,id) => v + (shopLv(d,id) || st.build.some((x) => x.id === id) ? 0 : SHOPS[id].price[0]),0);

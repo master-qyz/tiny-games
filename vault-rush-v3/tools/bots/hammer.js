@@ -11,14 +11,14 @@ export const hammerScripts = {
   'hammer-alarm': { opt: { place: 'museum', kit: 'hammer' }, go(T, S) {
     T.begin(); const m = T.plug('kit/hammer'), c = m.walls.cracks[0]; T.at(c.x, c.z + 1.1, Math.PI);
     S.ring('trophy', { force: true }); T.sec(.2); S.guards.waveT = 20; const t = S.t; swing(T); const advance = 20 - S.guards.waveT - (S.t - t);
-    return { advance, ok: [['铃后照样开墙', c.open], ['下一波提前八秒', Math.abs(advance - 8) < .1]] };
+    return { advance, ok: [['铃后照样开墙', c.open], ['下一波提前两秒', Math.abs(advance - 2) < .1]] };
   } },
   'hammer-wall': { opt: { place: 'savings', kit: 'hammer' }, go(T, S) {
     T.begin(); for (const c of S.haz.cams) c.blind = 5; const b = S.level.boxes[0], wall = S.level.boxes.filter((q) => q.wall === b.wall), m = T.plug('kit/hammer');
     T.at(b.x + Math.sin(b.yaw), b.z + Math.cos(b.yaw), b.yaw + Math.PI); T.tap('tool'); T.sec(.4);
     const tap = m.n.swings, t = S.t, time = S.time; T.sec(.55, { tool: true }); const marks = m.art.marks.count, held = m.n.swings; T.step(); T.sec(1);
     const junk = count(S), lost = time - S.time - (S.t - t), open = wall.filter((q) => q.done).length;
-    return { open, lost, marks, k: junk.map((i) => i.k), ok: [['短按没砸，长按等松手', !tap && !held], ['先亮后砸', marks >= 6], ['箱墙开六格', open === 6], ['原价出货', junk.length >= 6 && junk.every((i) => i.k === 1 && !i.m.smash)], ['只扣八秒', Math.abs(lost - 8) < .1], ['锤声', !!T.sfx.hammer]] };
+    return { open, lost, marks, k: junk.map((i) => i.k), ok: [['短按没砸，长按等松手', !tap && !held], ['先亮后砸', marks >= 6], ['箱墙开六格', open === 6], ['原价出货', junk.length >= 6 && junk.every((i) => i.k === 1 && !i.m.smash)], ['只扣两秒', Math.abs(lost - 2) < .1], ['锤声', !!T.sfx.hammer]] };
   } },
   'hammer-case': { opt: { place: 'jewel', kit: 'hammer' }, go(T, S) {
     T.begin(); const c = S.level.cases[2]; T.at(c.x, c.z - 2, 0); const g = T.guard(c.x + 3, c.z); swing(T); const st = g.stun, air = S.items.fly.filter((q) => q.h.type === 'jewel').length; T.sec(.55);
@@ -30,7 +30,7 @@ export const hammerScripts = {
     T.begin(); const m = T.plug('kit/hammer'), c = m.walls.cracks[0]; T.at(c.x, c.z + 1.2, Math.PI);
     for (let i = 0; i < 4; i++) { T.tap('tool'); T.tap('tool'); T.sec(.4); }
     const charges = m.live.length; T.at(S.grid.van.x, S.grid.van.rear + 4, 0); const t = S.t, time = S.time; swing(T); const lost = time - S.time - (S.t - t);
-    return { charges, lost, n: m.n, ok: [['最多三颗', charges === 3], ['遥爆开路', c.open && S.grid.los(c.x, c.z - 1.2, c.x, c.z + 1.2, .42)], ['揭房', S.api.rooms.isOpen(c.room)], ['一声响', Math.abs(lost - 8) < .1 && m.n.swings === 1 && T.sfx.explode === 1]] };
+    return { charges, lost, n: m.n, ok: [['最多三颗', charges === 3], ['遥爆开路', c.open && S.grid.los(c.x, c.z - 1.2, c.x, c.z + 1.2, .42)], ['揭房', S.api.rooms.isOpen(c.room)], ['一声响', Math.abs(lost - 2) < .1 && m.n.swings === 1 && T.sfx.explode === 1]] };
   } },
   'hammer-cannon': { opt: { place: 'savings', kit: kit(3) }, go(T, S) {
     T.begin(); const m = T.plug('kit/hammer'), c = m.walls.cracks.find((q) => !q.mesh && q.H && q.z === S.grid.Z(9)); T.at(c.x, c.z + 1.3, Math.PI);

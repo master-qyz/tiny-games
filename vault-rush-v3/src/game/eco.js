@@ -24,10 +24,12 @@ export const scale = (tier = 1) => ECO.tier[tier - 1] ?? 1;
 const spot = (place) => (typeof place === 'object' ? place : placeOf(place));
 /** 这一单值几把尺子：当章的银行 1，去过的老银行 .8，特殊地点 .9，零号金库 0 */
 const share = (p, ch) => (p.kind === 'special' ? ECO.share.special : p.kind === 'finale' ? ECO.share.zero : p.chapter < six(ch) ? ECO.share.old : ECO.share.now);
-/** “这一单普通配法，货大约卖多少”：奖金、擦车、突发、委托的门槛都拿它量。店、技能、通缉加成另外多赚的（ECO.grow）不在里面，加上才是尺子那么多 */
+/** “这一单普通配法，货大约卖多少”：奖金、擦车、突发、委托的门槛都拿它量。摆设、技能、通缉加成另外多赚的（ECO.grow）不在里面，加上才是尺子那么多 */
 export const par = (place, tier = 1, ch = 1) => { const p = spot(place), k = six(ch) - 1; return Math.round((share(p, ch) * ECO.ruler[k] * scale(tier)) / ECO.grow[k]); };
+/** 借锅前的教学单，按空手能搬多少单独定货款。开店后再空手回来也用全章统一的倍率。 */
+export const openingPay = (d, p) => d.story.ch === 1 && p.id === 'corner' && !d.relics.home.pot ? ECO.start[d.stat.runs] || 0 : 0;
 /** 乘在每件底价上的倍率，写进 run.mult。老银行跟着你一起涨价，所以按现在第几章查，不按那家是第几章 */
-export const mult = (place, tier = 1, ch = 1) => { const p = spot(place), k = six(ch) - 1, b = ECO.base[p.id]?.[k]; return b ? +(par(p, tier, ch) / (b * ECO.kit[k])).toFixed(3) : 0; };
+export const mult = (place, tier = 1, ch = 1, start = 0) => { const p = spot(place), k = six(ch) - 1, b = ECO.base[p.id]?.[k]; return b ? +((start || par(p, tier, ch) / ECO.kit[k]) / b).toFixed(3) : 0; };
 /** 某一章普通人的装备：以前几章该买的都买了，这一章的从便宜到贵买了 f 成 */
 export function fairGear(ch, f = .5) {
   const g = Object.fromEntries(GEAR_IDS.map((id) => [id, 0])), now = LADDER.filter((x) => x.ch === ch);
@@ -87,7 +89,7 @@ export function buy(state, key, at = 0) {
 }
 
 // ---------- 一样东西的下一级 ----------
-/** 这样装备第 lv 级时，它管的那几项一共是多少：技能、店给的也算进去，和银行里看到的数一样（不算今晚带的道具）。lv 可以是小数，滚数字用 */
+/** 这样装备第 lv 级时，它管的那几项一共是多少：技能、摆设给的也算进去，和银行里看到的数一样（不算今晚带的道具）。lv 可以是小数，滚数字用 */
 function real(d, id, lv) {
   const a = Math.floor(Math.min(Math.max(lv, 0), GEAR[id].max)), k = lv - a, of = (n) => stats({ ...d, gear: { ...d.gear, [id]: n } }), A = of(a), B = k > 0 && a < GEAR[id].max ? of(a + 1) : A;
   return Object.fromEntries(Object.keys(GEAR[id].eff).map((n) => [n, typeof A[n] === 'number' ? A[n] + (B[n] - A[n]) * Math.max(0, k) : A[n]]));
@@ -99,7 +101,7 @@ const same = (x) => [x, x];
  * 一样东西的下一级，所有页面都只读它，不自己拼数字。没这样东西返回 null
  *   lv 现在几级（店也是 0–3）  max 最多几级  full 到顶了  price 下一级多少  unit 'cash' 钱 | 'pt' 技能点  say [现在什么样, 买了以后什么样]  gain 这一级多了什么，一句话
  *   name desc icon（ui/icons 里的名字）  newLookIn 再升几级换新样（1 = 就是这一级，null = 没有了）  newLook 新样子叫什么  roll(k) 数字从旧滚到新时第 k（0–1）刻念什么
- *   店另有：tag 好处的名目  gives [{ id, name, crew }] 这一级开始卖的道具、来的伙计  relic { id, name } 二级升三级不要钱，要等这件老物件到家
+ *   店另有：tag 好处的名目  gives [{ id, name, crew }] 这一级开始卖的道具、来的伙计  relic { id, name } 开门要找回这件老物件
  */
 export function next(d, key) {
   const t = look(d, key); if (!t) return null; const { kind, id, lv, price } = t, base = { key, kind, id, lv, max: t.max, full: lv >= t.max, price: lv >= t.max ? 0 : price, unit: 'cash', icon: id, newLookIn: null, newLook: '', gain: '', desc: '' }, up = base.full ? lv : lv + 1;

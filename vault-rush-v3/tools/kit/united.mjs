@@ -1,9 +1,9 @@
-// 一条心（工头哨子，再带三个伙计）：手一空就跑到最近的那架金条跟前吹一声，三个人都来搬金条，自己接着搬别的；路过没探的门就吹，派人进去翻开；铃响以后被人追就吹，抱大腿。
-// 四格的店（储蓄）只装得下哨子、棕熊、浣熊。哨子喊一回管二十秒，正搬着就不重复喊；金条搬光了，身边哪堆多就喊哪堆。
+// 工头哨子，棕熊坐副驾：手一空就跑到最近的那架金条跟前吹一声，让棕熊来搬金条，自己接着搬别的；路过没探的门就吹，派人进去翻开；铃响以后被人追就吹，抱大腿。
+// 哨子喊一回管二十秒，正搬着就不重复喊；金条搬光了，身边哪堆多就喊哪堆。
 import { combo } from './lib.mjs';
 
 combo('united', {
-  kit: { items: ['whistle'], crew: ['bear', 'raccoon', 'hacker'], seat: 'rabbit' },
+  kit: { items: ['whistle'], crew: [], seat: 'bear' },
   pilot: (S, b, m, dt) => {
     const P = S.player, bot = globalThis.__bot, W = S.mods.list.find((q) => q.id === 'kit/whistle'); if (!W || P.grab || P.hidden || (m.wait = (m.wait || 0) - dt) > 0) return;
     const p = P.pos, k = W.cd > 0 ? '' : W.what(), busy = S.api.crew.list.some((w) => w.focus && S.t < w.focus.end), idle = !P.held && P.bagSlots < P.bagCap * 0.4 && !S.crack.lock && !S.interact.active, blow = () => { b.tool = true; b.action = b.throw = false; m.wait = 0.4; m.to = null; };

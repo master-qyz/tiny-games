@@ -65,7 +65,7 @@ test('零号金库、小活用哪张图', () => { const m = (plan, place = 'zero
 
 // ---------- 属性表 ----------
 /** 施工总图 1.4 的名单 */
-const STATS = 'bagCap grabRate stackRate lockZone stackMax loadSlow moveSpeed staminaDrain timeBonus vanSlots topSpeed loadPenalty handling armorHP spikeProof nitroCap hearts sprint stamina regen throwRange lockPins cutTime drillTime sway fragile holdRate sackMax comboRate noise guardSpeed waveGap stun camOff hitMult nitroGain nearBonus jackSpeed winchSpeed hasJack hasWinch canRun noBig bigOK flashN crewRate xpRate keep sell art starPay'.split(' ');
+const STATS = 'bagCap grabRate stackRate lockZone stackMax loadSlow moveSpeed staminaDrain timeBonus vanSlots topSpeed loadPenalty handling armorHP spikeProof nitroCap hearts sprint stamina regen throwRange lockPins cutTime drillTime sway fragile holdRate sackMax comboRate noise guardSpeed waveGap stun camOff hitMult nitroGain nearBonus jackSpeed winchSpeed hasJack hasWinch canRun noBig bigOK flashN keep sell starPay'.split(' ');
 test('属性表：名字和总图一致，装备、技能、店一级一级只往好里走，第五章送绞盘', () => {
   assert.deepEqual([...STAT_IDS].sort(), [...STATS].sort()); assert.deepEqual(stats(save(1, { gear: fresh().gear })), { ...BODY, ...PERK }); const LOW = new Set(['loadSlow', 'staminaDrain', 'loadPenalty', 'noise', 'guardSpeed', 'stun', 'lockPins']); const d = save(1, { gear: fresh().gear });
   const climb = (at, set, max) => { for (let lv = 0, a = stats(d); lv < max; lv++) { set(lv + 1); const b = stats(d); for (const k of STATS) assert.ok(LOW.has(k) ? b[k] <= a[k] : b[k] >= a[k], `${at} ${lv + 1} 级 ${k}`); a = b; } };

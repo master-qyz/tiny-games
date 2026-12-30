@@ -1,4 +1,4 @@
-// 成长推演：普通玩家从新档打到结局，每次回街能买几样、有没有连着几单什么都买不起、等级走多快、店和技能一共多赚几成。
+// 成长推演：普通玩家从新档打到结局，每次回街能买几样、有没有连着几单什么都买不起、等级走多快、摆设和技能一共多赚几成。
 // 加 --roof 时按同一手货的车顶增收估算。默认沿用给定货款，方便和旧账对比。
 // 抽卡、开单、结算、经验、价格全是真规则，只有“银行里搬了多少”是填的（同 tools/pace.mjs 的三种人）。
 // 改过 tune/eco.js 的 GROW、XP、TAL 就跑一次。
@@ -20,8 +20,8 @@ import { sites } from '../../src/game/progress.js';
 import { novelty, playCard, shopping } from '../../src/game/storyScript.js';
 import { CASES } from '../pace.mjs';
 
-const KEYS = [...GEAR_IDS.map((x) => 'gear:' + x), ...SHOP_IDS.map((x) => 'shop:' + x), ...PLAZA_BUY.map((x) => 'plaza:' + x)], PERKS = ['star', 'wind', 'grocer', 'gallery', 'apprais', 'plaza'], ALL = GEAR_IDS.reduce((a, id) => a + GEAR[id].max, 0);
-/** 打一局 → 每单一行 { ch, ok, total, gross, k 店、技能、通缉加成让货款多几倍, afford 回来时买得起几样, n 买了几样, spent, cash 剩, lv 等级, gear 几级装备, street, goal } */
+const KEYS = [...GEAR_IDS.map((x) => 'gear:' + x), ...SHOP_IDS.map((x) => 'shop:' + x), ...PLAZA_BUY.map((x) => 'plaza:' + x)], PERKS = ['star', 'wind', 'apprais', 'plaza'], ALL = GEAR_IDS.reduce((a, id) => a + GEAR[id].max, 0);
+/** 打一局 → 每单一行 { ch, ok, total, gross, k 摆设、技能、通缉加成让货款多几倍, afford 回来时买得起几样, n 买了几样, spent, cash 剩, lv 等级, gear 几级装备, street, goal } */
 export function play(who = '普通', seed = 1, { style = 'even', max = 200 } = {}) {
   const c = CASES[who], r = makeRng(seed * 104729 + 7), d = fresh(0), rows = []; d.seed = Math.floor(r() * 2 ** 28) || 1;
   while (!d.story.ended && rows.length < max) {

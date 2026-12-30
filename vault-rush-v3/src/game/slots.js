@@ -38,11 +38,14 @@ export function planOver(cargo, cap, used, roof, c, opt = {}) {
   if (!p || c.free) return p;
   for (const q of p.pick) if (q.roof) roof -= q.slots; else used -= q.slots;
   if (used + c.slots <= cap + EPS) return p;
-  if (!c.trophy && roof + c.slots <= top + EPS) return { ...p, roof: true };
+  // 预览只问放不放得下。真装车时，金像和柜里的贵货优先放车厢，车顶放便宜货。
+  const fitsTop = !c.trophy && roof + c.slots <= top + EPS;
+  if (fitsTop && (opt.preview || !OVER.inside.includes(c.type))) return { ...p, roof: true };
 
   // 大件不能劈开。先试只往上搬便宜货，必要时全车重排。每格八捆，按能凑到的格数记下最后一件。
   const left = cargo.filter(q => !fixed(q) && !p.pick.includes(q)), inside = left.filter(q => !q.roof).sort(cheap);
   const need = used + c.slots - cap, up = fit(inside, need, top - roof);
+  if (fitsTop && (!up || up.reduce((a,q) => a + q.value,0) >= c.value)) return { ...p, roof: true };
   if (up) return { ...p, up };
   const above = left.filter(q => q.roof);
   const load = fit([...above, ...(c.trophy ? [] : [c]), ...inside], need + roof, top);
@@ -72,7 +75,7 @@ function fit(list, need, room) {
 
 // 车顶按件赔，整车倍率跟着这件走。按剩货的整车价做差，最后一件掉完也不会差一块钱。
 export const roofValue = run => Math.round(run.cargo.reduce((s,c) => s + (c.roof ? c.value : 0), 0) * (run.whole?.mul ?? 1));
-export const weight = (ratio, over) => Math.min(1, ratio) + (over ? Math.min(1, Math.max(0, ratio - 1) / OVER.slots) * (OVER.slow - 1) : 0);
+export const weight = (ratio, over) => Math.min(1, ratio) + (over ? Math.min(1, Math.max(0, ratio - 1) / OVER.slots) ** OVER.curve * (OVER.slow - 1) : 0);
 export function dropTop(run, n) {
   const before = roofValue(run), out = [], a = run.cargo;
   while (n-- > 0) {

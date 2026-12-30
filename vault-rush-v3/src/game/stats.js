@@ -1,11 +1,11 @@
-// 属性表：BODY 打底 → 装备、货车盖上去 → 技能 → 店和摆设 → 第五章起送绞盘 → 口袋（applyKit）改。
+// 属性表：BODY 打底 → 装备、货车盖上去 → 技能 → 摆设 → 第五章起送绞盘 → 口袋（applyKit）改。
 // 出发那一刻算一次放进 run.stats，这一单不再变；要临时改快慢用 S.mult，别改这里。读的人只许用 STAT_IDS 里有的名字。
 import { BODY, ECO, PERK, TAL } from '../data/tune.js';
 import { GEAR, GEAR_IDS } from '../data/gear.js';
 import { PLAZA } from '../data/street.js';
 import { applyKit } from './kit.js';
 
-/** 没有任何升级的样子：身体和车的底（tune/body.js），加上卖价、经验这些成长才有的几样（tune/eco.js 的 PERK） */
+/** 没有任何升级的样子：身体和车的底（tune/body.js），加上卖价、保底这些成长才有的几样（tune/eco.js 的 PERK） */
 export const BASE = { ...BODY, ...PERK };
 export const STAT_IDS = Object.keys(BASE);
 /** 广场上几样摆设在给钱 */

@@ -24,11 +24,13 @@ const PLAY = {
     if (H && !(kit && g.count('peg') && d(S, g.brd.x, g.brd.z + 0.9) < 1.6)) { use(S, body, b, g.lk.x, g.lk.z, g.door.x, g.door.z); return b; }
     if (kit) use(S, body, b, g.brd.x, g.brd.z + 0.9, g.brd.x, g.brd.z); else if (d(S, g.brd.x, g.brd.z + 0.95) > 0.6) to(body, b, g.brd.x, g.brd.z + 0.95); else { body.face(b, g.brd.x, g.brd.z); body.beat(b, 'action'); } return b;
   },
-  queue(S, g, way, body, m) {
-    const b = B(), it = S.run.kit.items; if (way === 'friend') { const p = g.panes[0]; to(body, b, p.x - 1.6, p.z - 1.6); return b; }
-    if (way === 'slow') { to(body, b, g.panes[2].x, g.end + 1); return b; }
-    if (it.includes('hammer')) { const p = g.panes.find((o) => !o.gone); if (p) use(S, body, b, p.x, p.z - 0.75, p.x, p.z, 0.7); else to(body, b, g.panes[2].x, g.end + 1); return b; }
-    const p = g.panes[0]; if (!m.lit) { if (to(body, b, p.x, p.z - 0.8)) { b.tool = true; m.lit = 1; } return b; } to(body, b, p.x + 4, p.z - 1); return b; // 搁好就往边上躲
+  queue(S, g, way, body) {
+    const b = B(), p = g.panes.find((o) => !o.gone);
+    if (way === 'friend') { to(body, b, g.panes[0].x - 1.6, g.panes[0].z - 1.6); return b; }
+    if (way === 'slow' || !p) { to(body, b, g.panes[2].x, g.end + 1); return b; }
+    use(S, body, b, p.x, p.z - .75, p.x, p.z, .7);
+    if (b.action) { const h = S.mods.list.find(m => m.id === 'kit/hammer'); b.action = false; b[S.run.kit.tool2 === 'hammer' ? 'tool2' : 'tool'] = !h.raising || h.up < .5; }
+    return b;
   },
   nap(S, g, way, body) {
     const b = B(), z = S.grid.Z(21.9), x = g.x1 + 1.4; if (way === 'friend' && !g.covered()) { to(body, b, g.x0 - 1.4, z); return b; }

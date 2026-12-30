@@ -61,9 +61,9 @@ export class VanDock {
   }
   /** 同一趟还没卸的货：换货算账时一起算 */
   _rest(list) { const S = this.S; return list.map((it) => ({ slots: slotsOf(it), value: itemValue(S.take.base(it) * it.n, it, null, this) })); }
-  _plan(c, rest) { if (this.S.run.stats.noBig && BIG.has(LOOT[c.type].carry)) return null; const opt = { rest: rest && this._rest(rest), max: this.maxPieces, force: c.trophy }; return this.roof ? planOver(this.S.run.cargo, this.cap, this.used, this.roof.used, c, opt) : plan(this._list(c.box), this._room(c.box), c, opt); }
+  _plan(c, rest, preview = false) { if (this.S.run.stats.noBig && BIG.has(LOOT[c.type].carry)) return null; const opt = { preview, rest: rest && this._rest(rest), max: this.maxPieces, force: c.trophy }; return this.roof ? planOver(this.S.run.cargo, this.cap, this.used, this.roof.used, c, opt) : plan(this._list(c.box), this._room(c.box), c, opt); }
   /** 装得下吗（含换货）。只问，不动车。rest：同一趟的别的货 */
-  accepts(item, rest = null, box = null) { return !!this._plan(this._cargo(item, { box }, true), rest); }
+  accepts(item, rest = null, box = null) { return !!this._plan(this._cargo(item, { box }, true), rest, true); }
   /**
    * 装一件。opt：{ hoop, far, board, by, box:'van'|'trailer', rest:[item…], from, h, dur, arc, spin, landed }
    * 返回 { c, value, net 扣掉换下货物后的净增值, evicted } ；装不下又不划算返回 null

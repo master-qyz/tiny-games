@@ -31,6 +31,10 @@ export class Delivery extends Bot {
     if (W && !W.closed && W.st !== 'pack') {
       if (W.st === 'place' || W.st === 'fix' || W.cook) return b;
       if (!W.near) { this.goto(b,W.x,W.z,{near:.6}); return b; }
+      // 三级锅一晚只能摆一次满汉全席，等到能连架上的金条一起弹回车再按住。
+      if (W.full && W.ready && !S.alarm && (W.key || S.level.shelves.some(q => q.type === 'gold' && q.n >= 6 && Math.hypot(q.x-W.x,q.z-W.z)<7 && !S.areas.under(q.x,q.z)))) {
+        const k = S.run.kit.tool2 === 'wok' ? 'tool2' : 'tool'; if (!S.input.btn(k).down) this.keys[k]++; b[k] = true; return b;
+      }
       if (W.st === 'tip' || W.ready && (P.bag.length || h)) { b.action = !S.input.btn('action').down; return b; }
       return this.key(b,'wok');
     }

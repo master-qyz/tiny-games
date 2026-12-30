@@ -11,10 +11,10 @@ export const levelOf = (xp) => bar(xp).lv;
 export const spent = (d) => TALENT_IDS.reduce((a, id) => a + (d.tal[id] || 0), 0);
 /** 手里还有几点没用 */
 export const points = (d) => Math.max(0, (levelOf(d.xp) - 1) * XP.points - spent(d));
-/** 这一单得多少经验。结算叫一次：run.ok 已经定了；理发店的加成在 run.stats.xpRate 里 */
+/** 这一单得多少经验。结算叫一次：run.ok 已经定了 */
 export function gain(run) {
   if (run.quit || run.empty) return 0; const p = run.plan, n = XP.job + (run.rank || 0) * XP.rank + (run.clear || 0) * XP.clear + (run.stars || 0) * XP.star + (run.tier - 1) * XP.tier + (run.night?.take && run.jobOk ? XP.bounty : 0) + (p.big && run.bigHome ? XP.big : 0);
-  return Math.round(n * (run.ok ? 1 : XP.fail) * (run.stats.xpRate || 1));
+  return Math.round(n * (run.ok ? 1 : XP.fail));
 }
 /** 加经验 → { n 得了多少, from, to 两头的经验, lv0, lv1 从几级到几级, ups 升了几级, pts 给了几点, bar0, bar1 两头的经验条 } */
 export function addXp(d, n) { const from = d.xp, bar0 = bar(from); d.xp = from + n; const bar1 = bar(d.xp), ups = bar1.lv - bar0.lv; return { n, from, to: d.xp, lv0: bar0.lv, lv1: bar1.lv, ups, pts: ups * XP.points, bar0, bar1 }; }

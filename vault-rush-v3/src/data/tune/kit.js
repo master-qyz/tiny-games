@@ -20,11 +20,9 @@ export const KIT = {
     guardLook:8, glance:.74, shoutY:3, kickAt:.63, boot:.18, tipAngle:1.83, overshoot:.56, flipY:.65, flipX:.76, flipHop:.62, tossUp:1.36,
     bubble:1.05, steamSize:.43, steamUp:1.56, steamSpeed:.3, heat:.7, red:.14, hiss:12, bubbleVol:.55, ping:.82, chime:.048, rattle:.45,
   },
-  mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25, jewels:3, again:1.2, wall:.5, spread:1.2, stunBag:3, stunCash:1.5 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力；一包最多几件小件；接住后隔几秒才能再抛；落点离墙多远；整包没进散多开；砸晕保安：袋子和金条、钞票包
-  score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
   tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
   tray:{
-    reach:1.1, sight:1.25, rate:36, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
+    reach:1.3, sight:1.25, rate:36, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
     // 层高（米）、横向放大，塔从盘面量起。门高从地面量，过一次只刮一把
     layers:36, cam:.15, tall:5.4, base:.83, door:2.2, scrape:3, duck:1.05, pinch:.32, clear:.55, ground:.17, wheelY:.24,
     raw:{ cash:.12, gold:.13, coin:.56, painting:.94, bond:.06, watch:.06, ledger:.1, diamond:.25, jewel:.26 },
@@ -41,7 +39,7 @@ export const KIT = {
     slide:.42, draw:.86, pull:1.3, pluck:.04, sag:.085, unloadStart:.13, unloadEnd:.036, speedUp:.84, ding:.84, unloadRise:1.3,
   },
   skates:{ speed:1.35, glide:6, sway:1.35, bump:5, brake:.55 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
-  hammer:{ wind:.45, down:.12, numb:.5, sec:8, r:5, ahead:1.75, snap:1.25, stun:3, push:8, lift:4, stop:.08, shake:.96, scrape:.12, loss:1, // 举锤、落锤、手麻、扣钟；半径、落点、吸附柜心；眩晕、击退、腾空、顿帧、震动、擦火间隔、掉秒牌亮多久
+  hammer:{ wind:.45, down:.12, numb:.5, sec:5, r:5, ahead:1.75, snap:1.25, stun:3, push:8, lift:4, stop:.08, shake:.96, scrape:.12, loss:1, // 举锤、落锤、手麻、扣钟；半径、落点、吸附柜心；眩晕、击退、腾空、顿帧、震动、擦火间隔、掉秒牌亮多久
     pick:.9, line:.46, gap:.5, row:9, front:.68, air:.47, arc:1.6, roll:.85, double:.32, charges:3, stick:1.6, fuseR:4, // 收货距离、第一件离脚多远、间距、每排最多几件、横排往前挪几米、飞多久、多高、滚速；双击间隔、爆竹上限、贴多远、波及半径
     wind3:1.2, range:14, width:1, assist:.42, recoil:2, kick:.23, // 礼花筒蓄力、射程、半宽、朝车尾校正的弧度、后坐距离和时间
     pose:{ toe:.14, heel:.56, lean:.65, stretch:.16, crouch:.09, reach:1.95, swing:2.05, side:.36, turn:.65, back:.24, bury:.45, pull:.33, glint:.14, flash:.39, breath:.2, puff:.045, fuse:.24, burn:.055,
@@ -108,9 +106,10 @@ export const DEAL = {
 };
 export const CHAIN = { max:4, open:'big4', repair:.7, bonus:[0,.1,.2,.3], cards:3 };   // 不回家连环劫：最多几站；第几次大活以后开（BIGJOBS 的次序）；两站之间修几成；第几站多给几成；三选一
 
-// 超载。格数按车厢算，满顶时的减速和转向惩罚最多是满厢的 slow 倍。
+// 超载。格数按车厢算，堆得越高越沉（车顶占比的 curve 次方），满顶时的减速和转向惩罚最多是满厢的 slow 倍。
 export const OVER = {
-  chapter: 2, slots: 1, slow: 1.35, keep: .85, tip: 3200,
+  inside: ['statue','jewel','watch','ledger','diamond','bond'], // 金像和柜里的货先放车厢，往上挪的那一批得比它便宜
+  chapter: 2, slots: 1, slow: 1.35, curve: 3, keep: .85, tip: 3200,
   // tools/sim/over.mjs：同样的牌只改车位，车位指数；各行第 2–6 章 fair 装备收入比（没列的约等于一）。
   exp: .10, gain: { savings:[1.067,1.064,1.012,1.002,1], jewel:[1.004,1,1,1,1], central:[1.425,1.327,1.117,1.065,1.017], museum:[1.164,1.128,1.011,1.002,1], reserve:[1.368,1.266,1.119,1.091,1.027] },
   light: 1, heavy: 3, turn: 32, land: 10, hard: 1.32, reset: .6, hit: 3, // 轻重各掉几件；急转的横加速度、落地速度、重摔倍数、回正后再判、撞击门槛

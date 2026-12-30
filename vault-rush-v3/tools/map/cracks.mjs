@@ -1,4 +1,4 @@
-// 裂缝墙（铁锤或定向炸药能打开的那一格）：炸开以后走不走得通、两边有没有东西碍事、断路时能省多少路。用法：node tools/map/cracks.mjs [地点,…] [--n=每家几副牌] [--routes 同起点量近路]
+// 裂缝墙（铁锤或爆竹能打开的那一格）：炸开以后走不走得通、两边有没有东西碍事、断路时能省多少路。用法：node tools/map/cracks.mjs [地点,…] [--n=每家几副牌] [--routes 同起点量近路]
 // 炸开 = 那一格墙变成地面。六家银行按真发出来的牌查，四处特殊地点按地图写的查。洞两边各留 1.2 米：炸的人要站，抱着货要拐弯。
 import { pathToFileURL } from 'node:url';
 import { MAPS, BANKS, SPECIALS, world, deal, clearBoth, plen, judge, stands, spanOf, T } from './audit.mjs';
@@ -17,7 +17,7 @@ export function auditCracks(id, n = 60) {
       const plan = bank ? { locks: id === 'corner' ? 0 : 2 } : { spot: raw.spots[i] }, hand = deal.build(id, { map: raw, seed: i * 7919 + 3, night: nights[i % nights.length], relic: bank ? 'x' : null, tier: 2, slots: 20, plan });
       const w = world(blown(raw, c), hand, { open: true, locks: [] }), hit = clearBoth(w, c, SIDE); if (hit.length) bad.add(`两边 ${SIDE}m 有 ${hit}`);
       const s = spanOf(w.G, c), [x, z] = c.dir === 'v' ? [STEP, 0] : [0, STEP]; cross.push(plen(w.path({ x: s.x - x, z: s.z - z }, { x: s.x + x, z: s.z + z }, T.carry)));
-      if (i < 20 && raw.cuts.length) { // 断路那一刻手里有炸药：新路能短多少
+      if (i < 20 && raw.cuts.length) { // 断路那一刻手里有铁锤：新路能短多少
         const t = w.plan.loot.find((l) => l.kind === 'trophy'); if (!t) continue; const old = world(raw, hand, { open: true, locks: [] }), [p] = stands(old, t); if (!p) continue;
         const j = raw.cuts.flatMap((k) => judge(old, k, p)).find((v) => v.ok); if (!j) continue; w.set(j.cut, true); if (j.post !== 'window' && w.bars[j.post]) w.set(j.post, true); save.push(Math.max(0, j.len - plen(w.path(p, w.dock, T.carry))));
       }
