@@ -1,4 +1,4 @@
-import { writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 // 老街的自动试玩：照人那样点，一段一段对数。司机在 tools/bots/street.js。
 //   node tools/bot-street.mjs [ten,views,line,pay,cap,resume,skip,gear,guide,talk|all] [--how=tap|keys|pad] [--lang=en] [--view=deck|ipadl|ip13] [--shots=目录] [--soon] [--v]
 //   line    新存档整条线：标题 → 开场（点掉）→ 第一单 → 撤离 → 小票 → 看指引 → 行动页 → 第二单进门
@@ -42,7 +42,7 @@ const JOB = async ({ bust = false, lose = false } = {}) => {
   await wait(() => V.name === 'street' && !V.switching); return { ...out, escaped: out.escaped ?? run.escaped, at: V.name, mode: V.cur.mode, runs: V.state.d.stat.runs };
 };
 
-const snaps = [1,2,3,4,5,9], file = (n) => resolve(ROOT,'../shots/ten-' + n + '.json');
+const snaps = [1,2,3,4,5,9], file = (n) => resolve(ROOT,'.shots/ten-' + n + '.json'); mkdirSync(resolve(ROOT,'.shots'), { recursive: true });
 const P = {
   async ten(c) {
     await c.fresh(); await c.st(() => __street.title({ watch:false }));
