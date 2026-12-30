@@ -52,7 +52,7 @@ export type Mood = 'roam' | 'keen' | 'strike' | 'miss' | 'hooked' | 'leap' | 'fl
  * sink 往下潜；lurk 躲在船底下跟着，只看得见影子；rise 认准一处往上顶（landX/landZ 是它要顶出来的地方，landT 还有几秒）；dart 乱窜（鲯鳅） */
 export type Deed = 'flee' | 'burst' | 'turn' | 'charge' | 'veer' | 'sink' | 'lurk' | 'rise' | 'dart';
 /** 每条鱼生来的脾气，不会变，老远就该认得出来（颜色花纹各不同）。
- * 鲨鱼：plain 愣头青，直直冲一回；double 回马枪，擦过去马上回头再来两下，头两下站得稳拽不翻；feint 滑头，冲到一半是假的，绕到旁边才真冲；dive 潜水艇，沉到船底下往上顶，顶空了自己翻肚皮。
+ * 鲨鱼：plain 愣头青，直直冲一回；double 回马枪，擦过去马上回头再来两下，头两下站得稳拽不翻；feint 滑头，冲到一半是假的，绕到旁边才真冲；dive 潜水艇，沉到船底下往上顶，头一回顶空摔得直喘，再顶空就翻肚皮。
  * 鲯鳅：high 蹦得高、一下一下跳；skip 打水漂，贴着水面连蹦三下 */
 export type Temper = 'plain' | 'double' | 'feint' | 'dive' | 'high' | 'skip';
 /** 花色四档：常见、少见、稀有、星辰 */
@@ -66,14 +66,14 @@ export interface FishState {
   /** 离饵多近算进嘴、跟着饵时的兴头 0..1，画面用来张嘴、立鳍 */ appetite: number;
   /** 在天上：预计落点与还要多久 */ landX: number; landZ: number; landT: number;
   /** 0..1 现身程度（淡入淡出） */ show: number;
-  /** 平时在水下多深（米）；四档花色：0 常见 1 少见 2 稀有 3 星辰，咬钩那一刻定；0..1 花色已经亮出来几成；亮全了没有。没亮全之前画面里只有深色剪影 */ depth: number; coat: Coat; seen: number; bared: boolean;
+  /** 平时在水下多深（米）；四档花色：0 常见 1 少见 2 稀有 3 星辰，咬钩那一刻定（亮过又跑掉的，再钓上来还是那一档）；0..1 花色已经亮出来几成；亮全了没有。没亮全之前画面里只有深色剪影 */ depth: number; coat: Coat; seen: number; bared: boolean;
 }
 
 /** 甩竿：idle 没在甩；charge 按着蓄力，落点越走越远；fly 饵正在天上飞。k 蓄了几成；x z 会落在哪，far 离船多远，yaw 朝哪甩；t 飞了几成 */
 export interface CastState { phase: 'idle' | 'charge' | 'fly'; k: number; x: number; z: number; far: number; yaw: number; t: number }
 /** 漂：dip 0..1 被拖下去几成（点一下、又弹回来）；sunk 整个沉下去了：这时新按一下就是刺中，left 还剩几秒 */
 export interface FloatState { dip: number; sunk: boolean; left: number }
-/** 落点圈：只在鲯鳅自己跳、而且够得着时才有。船碰到就 lock，必接。k 离落水还剩几成 */
+/** 落点圈：只在鲯鳅自己跳、从第三跳起、而且够得着时才有。船碰到就 lock，必接。k 离落水还剩几成 */
 export interface RingState { x: number; z: number; r: number; k: number; lock: boolean }
 /** 哪种场面里亮的花色：face 直起身瞪你；pass 擦身三回亮全；breach 从船底飞上天；jump 跳到最高点；skip 三连蹦亮全；trick 滑头：先装成普通货再露真身；hoist 提上来到最高点 */
 export type RevealHow = 'face' | 'pass' | 'breach' | 'jump' | 'skip' | 'trick' | 'hoist';

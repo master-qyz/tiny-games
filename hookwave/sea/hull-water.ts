@@ -5,14 +5,24 @@ import { clamp, damp, lerp, smooth } from '../src/core/math';
 import type { Stage } from '../src/game/stage';
 import type { FrameInfo } from '../src/render/engine';
 import type { RideState } from '../ride/api';
-import { AQUA, P, WHITE, row, type Row, type Vee, type Veil } from '../ride/splash';
+import { AQUA, P, WHITE, row, type Pops, type Row, type Vee, type Veil } from '../ride/splash';
 import type { SeaEvent } from './api';
 import type { Fx } from './fx';
 
+/** 借来的零件不动源码，只在着色器外面改几个字（还没编过，改了就算） */
+const patch = (o: object, L: [string, string][]) => { const m = (o as { mesh: THREE.Mesh }).mesh.material as THREE.ShaderMaterial; for (const [a, b] of L) { if (m.fragmentShader.includes(b)) continue; if (!m.fragmentShader.includes(a)) console.warn('水花接不上了，那边改过这一句：' + a); m.fragmentShader = m.fragmentShader.replace(a, () => b); } };
+/** 水帘老了以后原来是顺着竖纹裂开，剩下一排等宽的白条，像栅栏：改成一团一团地烂开，收尾时整片一起淡掉 */
+const tatter = (v: Veil) => patch(v, [
+  ['float th = 0.5 * a.r + 0.34 * b.b + 0.22 * a.b, ', 'vec4 n_ = texture(uAtlas, vec3(vU.x * 0.19 + 0.17, v * 0.8 - vK.y * 0.1 + 0.4, 5.0)), n2_ = texture(uAtlas, vec3(vU.x * 0.083 + v * 0.31, v * 0.45 - vU.x * 0.06 + 0.7, 5.0)); float th = mix(0.5 * a.r + 0.34 * b.b + 0.22 * a.b, 0.14 + 0.5 * n_.r + 0.4 * n2_.b, vK.z > 0.5 ? 0.0 : 0.5 + 0.4 * smoothstep(0.03, 0.3, x)), '],
+  ['vec3(s * 2.9 + 0.2, 0.6 + vK.y * 0.08, 5.0)', 'vec3(vU.x * 0.16 + v * 0.35 + 0.2, v * 0.7 + 0.6 + vK.y * 0.08, 5.0)'], // 根部断开的地方也得是一团一团的，不许顺着竖纹断成梳齿
+  ['(1.0 - smoothstep(0.75, 1.0, x))', '(1.0 - smoothstep(vK.z > 0.5 ? 0.75 : 0.4, vK.z > 0.5 ? 1.0 : 0.88, x))'],
+]);
+/** 水花往外推的那一圈：咬成几段弧，不许是整圈（整圈只留给落点圈） */
+export const ragged = (p: Pops) => patch(p, [['* (1.0 - smoothstep(0.93, 1.0, r)); m = 1.0; occ = 1.0; }', '* (1.0 - smoothstep(0.93, 1.0, r)) * smoothstep(0.4, 0.56, texture(uAtlas, vec3(vec2(cos(th), sin(th)) * 0.17 + fract(vM.z) * 7.3, 5.0)).b + 0.12 * f); m = 1.0; occ = 1.0; }']]);
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
 export class HullWater {
   /** 被拽着跑的劲头 0..1 */ tow = 0; private r: Row = row(); private q = new THREE.Quaternion(); private at = new THREE.Vector3(); private slap = 0; private wall = [0, 0]; private run = 0; private bead = [0, 0]; private leak = 0; private wet = 0;
-  constructor(private st: Stage, private fx: Fx, private veil: Veil, private vee: Vee) {}
+  constructor(private st: Stage, private fx: Fx, private veil: Veil, private vee: Vee) { tatter(veil); tatter(fx.veil); }
   /** 从头来过，船一下子回到起点：水帘与 V 形浪在老地方收尾，不许拉出一条长带子 */
   reset() { const p = this.st.pose; this.vee.step(false, p.x, p.z, 0, -1, 0, 0.58); for (const k of ['p', 's', 'p2', 's2']) this.veil.cut(k); this.tow = this.slap = this.wall[0] = this.wall[1] = 0; }
   frame(s: RideState, f: FrameInfo, hang: number, spin: number) {
@@ -33,11 +43,11 @@ export class HullWater {
     if (!wet) { this.wet = Math.max(0, this.wet - dt); if (this.wet > 0 && (this.leak += dt * 34) > 1) { const n = Math.floor(this.leak); this.leak -= n; this.fx.spray.drip(p.x, p.y + 0.1, p.z, 2.6, b.vx, 0, b.vz, n); } } else this.wet = 0.55;
   }
   event(e: SeaEvent, b: { x: number; z: number; vx: number; vz: number }) {
-    const { spray, pops, swells } = this.fx, st = this.st, sea = (x: number, z: number) => st.seaAt(x, z), shock = (x: number, z: number, r: number, life: number) => pops.add({ x, y: sea(x, z) + 0.12, z, kind: P.shock, flat: true, r0: r * 0.35, r1: r, life, a: WHITE, b: AQUA, al: 0.85, w: 0.16, up: 0.1 });
+    const { spray, pops, swells } = this.fx, st = this.st, sea = (x: number, z: number) => st.seaAt(x, z), shock = (x: number, z: number, r: number, life: number) => { r = Math.min(r, 3.1); pops.add({ x, y: sea(x, z) + 0.12, z, kind: P.shock, flat: true, r0: r * 0.35, r1: r, life: Math.min(life, 0.4), a: WHITE, b: AQUA, al: 0.7, w: 0.16, up: 0.1 }); };
     if (e.k === 'jump') { this.slap = Math.max(this.slap, 0.5 + 0.4 * e.v); spray.toss(b.x, b.z, 12 + 14 * e.v, { R: 1.1, out: 2.6, up: 4 + 4 * e.v, r: 0.12, vx: b.vx * 0.55, vz: b.vz * 0.55 }); shock(b.x, b.z, 3.4, 0.55); }
-    else if (e.k === 'land') { const v = e.v; this.slap = Math.max(this.slap, 0.5 + 0.9 * v); spray.hit(b.x + b.vx * 0.06, b.z + b.vz * 0.06, 1.6 + 3 * v, { vx: b.vx * 0.5, vz: b.vz * 0.5, tall: 0.9, n: 14 + 16 * v }); shock(b.x, b.z, 4 + 4 * v, 0.6 + 0.2 * v); if (v > 0.35) swells.ring(b.x, b.z, 0.2 + 0.28 * v, 6, 1.1); }
-    else if (e.k === 'ram') { this.slap = 1.1; spray.hit(e.x, e.z, 3 + 3 * e.v, { tall: 1.1, n: 34, vx: b.vx * 0.35, vz: b.vz * 0.35 }); shock(e.x, e.z, 7, 0.75); swells.ring(e.x, e.z, 0.45, 7, 1.2); pops.add({ x: e.x, y: sea(e.x, e.z) + 1, z: e.z, kind: P.bang, r0: 0.7, r1: 2.6, life: 0.24, a: WHITE, b: [1, 0.42, 0.12], w: 11, up: 2.5, free: true }); pops.add({ x: e.x, y: sea(e.x, e.z) + 1, z: e.z, kind: P.rays, r0: 1.5, r1: 5.5, life: 0.42, a: WHITE, b: [1, 0.72, 0.2], w: 17, up: 2.4, free: true }); }
-    else if (e.k === 'bump') { if (Math.hypot(e.x - b.x, e.z - b.z) > 3.5) return; /* 是鱼撞的 */ spray.hit(e.x, e.z, 1 + 2.4 * e.v, { tall: 1.25, n: 10 + 18 * e.v }); pops.add({ x: e.x, y: sea(e.x, e.z) + 0.8, z: e.z, kind: P.rays, r0: 0.6, r1: 1.8 + 2.4 * e.v, life: 0.3, a: WHITE, b: [1, 0.9, 0.6], w: 11, up: 2, free: true }); }
+    else if (e.k === 'land') { const v = e.v; this.slap = Math.max(this.slap, 0.5 + 0.9 * v); spray.hit(b.x + b.vx * 0.06, b.z + b.vz * 0.06, 1.6 + 3 * v, { vx: b.vx * 0.5, vz: b.vz * 0.5, tall: 0.9, n: 14 + 16 * v }); shock(b.x, b.z, 4 + 4 * v, 0.6 + 0.2 * v); if (v > 0.35) swells.ring(b.x, b.z, 0.2 + 0.24 * v, 5, 0.7); }
+    else if (e.k === 'ram') { this.slap = 1.1; spray.hit(e.x, e.z, 3 + 3 * e.v, { tall: 1.1, n: 34, vx: b.vx * 0.35, vz: b.vz * 0.35 }); shock(e.x, e.z, 7, 0.75); swells.ring(e.x, e.z, 0.4, 6, 0.75); pops.add({ x: e.x, y: sea(e.x, e.z) + 1, z: e.z, kind: P.bang, r0: 0.7, r1: 2.6, life: 0.24, a: WHITE, b: [0.2, 0.75, 1], w: 11, up: 2.5, free: true }); pops.add({ x: e.x, y: sea(e.x, e.z) + 1, z: e.z, kind: P.rays, r0: 1.5, r1: 5.5, life: 0.42, a: WHITE, b: [0.6, 0.92, 1], w: 17, up: 2.4, free: true }); }
+    else if (e.k === 'bump') { if (Math.hypot(e.x - b.x, e.z - b.z) > 3.5) return; /* 是鱼撞的 */ spray.hit(e.x, e.z, 1 + 2.4 * e.v, { tall: 1.25, n: 10 + 18 * e.v }); pops.add({ x: e.x, y: sea(e.x, e.z) + 0.8, z: e.z, kind: P.rays, r0: 0.6, r1: 1.8 + 2.4 * e.v, life: 0.3, a: WHITE, b: [0.7, 0.95, 1], w: 11, up: 2, free: true }); }
     else if (e.k === 'ground') { spray.toss(e.x, e.z, 22, { R: 0.7, out: 3.4, up: 4.6, r: 0.11 }); for (let i = -1; i < 2; i++) st.ocean.foam(e.x + i * 0.9, e.z, 1.4, 0.9); shock(e.x, e.z, 3, 0.6); }
     else if (e.k === 'overreef') { this.wet = 0.9; spray.toss(b.x, b.z, 18, { R: 1, out: 1.6, up: 2.4, r: 0.1, vx: b.vx * 0.7, vz: b.vz * 0.7, y: st.pose.y, free: true }); }
   }

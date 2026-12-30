@@ -27,10 +27,10 @@ const TUNE: Record<Temper, [i: 'mar' | 'bel' | 'plk' | 'brs', n: number[], gap: 
 const HIT = { knock: 0.7, stone: 0.7, flat: 0.55, belly: 0.5, pat: 0.3 };
 /** 就算不是正听着的那条，也得听见的事 */
 const OWN = new Set<SeaEvent['k']>(['catch', 'bite', 'steal', 'spook', 'nibble', 'gulp', 'set', 'gold', 'stand', 'hoist', 'glint', 'bare', 'reveal', 'lock']);
-/** 星辰亮开前的一粒粒星点：第几秒、往上第几级、哪边。先稀后密，越来越高 */
-const STARS: readonly (readonly [number, number, number])[] = [[0.55, 1, -0.5], [0.65, 3, 0.55], [0.72, 0, -0.1], [0.79, 2, 0.75], [0.85, 4, -0.7], [0.91, 3, 0.2], [0.96, 5, 0.6], [1.01, 4, -0.35], [1.06, 6, 0]];
-/** 亮开之前静几秒：稀有、星辰 */
-const HUSH = { 2: 0.5, 3: 1.14 } as const;
+/** 星辰亮开前的一粒粒星点，跟鱼身上那几颗一起亮：第几秒、往上第几级、哪边。先稀后密，越来越高 */
+const STARS: readonly (readonly [number, number, number])[] = [[0.47, 1, -0.5], [0.57, 3, 0.55], [0.64, 0, -0.1], [0.71, 2, 0.75], [0.77, 4, -0.7], [0.83, 3, 0.2], [0.88, 5, 0.6], [0.93, 4, -0.35], [0.98, 6, 0]];
+/** 亮开之前静几秒：稀有、星辰。跟海里那条走同一张表：花色刚从头上亮起来、还没铺到尾巴，声音就铺开 */
+const HUSH = { 2: G.show.open[2] - 0.33, 3: G.show.open[3] - 0.1 } as const;
 /** 棘轮从头爬到变金一共几级；和弦里的一三五，一路往上数；棘轮多踩一个七，台阶密一些 */
 const TOP = 10, CHORD: readonly number[] = [0, 1, 2, 5, 6, 7, 10, 11, 12, 15, 16, 17, 20, 21, 22], STAIR: readonly number[] = [0, 1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 20];
 /** 采样 ting 原来的音：D7 */
@@ -140,7 +140,7 @@ export class Desk {
   // ───── 揭晓 ─────
   /** 亮出真身。常见一声清亮的；少见一串往上；稀有先把音乐压下去半秒，再亮开；星辰全静下来，一粒一粒撒星点，再铺开一大片。滑头先照普通货响一声，顿一下，才露真的 */
   private reveal(c: Coat, how: RevealHow, pan: number, now: number) {
-    this.calm(); const trick = how === 'trick', wait = trick && c ? 0.3 : 0; if (!c || trick) { this.note('bel', 10, 0.42, 0, 0.3, 0.35, pan * 0.5); this.note('mar', 10, 0.36, 0, 0.2, 0.3, pan * 0.5); } this.lit = now + (c ? 0.85 + wait : 0.2); if (!c) return; if (c > 1) { this.show = { c: c as 2 | 3, t: now + (trick ? 0.12 : 0), n: -1, sly: trick }; this.lit = now + 3; return; }
+    this.calm(); const trick = how === 'trick', wait = trick && c ? G.show.fool : 0; if (!c || trick) { this.note('bel', 10, 0.42, 0, 0.3, 0.35, pan * 0.5); this.note('mar', 10, 0.36, 0, 0.2, 0.3, pan * 0.5); } this.lit = now + (c ? 1.1 + wait : 0.2); if (!c) return; if (c > 1) { this.show = { c: c as 2 | 3, t: now + wait, n: -1, sly: trick }; this.lit = now + 3; return; }
     const n = how === 'skip' || how === 'pass' ? [7, 10, 11, 12, 15] /* 一截一截亮过来的，接着往上走 */ : [5, 7, 10, 11, 12]; this.run('bel', n, 0.27, 0.07, wait, 0.25, 0.4, 0.25, 0.02); this.run('plk', n, 0.3, 0.07, wait, 0.12, 0.25, 0.25);
   }
   /** 揭晓还没亮开的这一段，看着钟走：先静，再撒星点，到点亮开。到手比亮开早一点的，手一接住就亮 */

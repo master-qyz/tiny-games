@@ -1,4 +1,5 @@
 // 整局：连着玩十分钟，也往坏里玩。守的是：总有鱼钓、不卡死、没有坏数、谁都不瞬移；帧率不同玩起来一样；旧存档照样能接着玩。
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SeaInput, SeaState, Tally } from '../sea/api';
 import { SeaBot } from '../sea/bot';
@@ -8,6 +9,10 @@ import { Sea } from '../sea/sim';
 
 const fresh = (seed: number, tally: Partial<Tally> = { mako: 4, mahi: 4 }) => new Sea(OPEN, seed, { tally }) as unknown as Guts, won = (l: Log) => l.fights.filter((f) => f.end === 'ring' || f.end === 'hoist'), bot = (o: ConstructorParameters<typeof SeaBot>[0] = {}) => { const b = new SeaBot({ react: 0.25, ...o }); return (s: SeaState) => b.play(s); };
 const sane = (g: Guts) => { const s = g.s, b = s.boat; if (!Number.isFinite(b.x + b.y + b.z + b.vx + b.vz + s.rope.len + s.rope.span + s.rope.tension + s.tug.heat + s.bait.x + s.bait.y + s.bait.z + s.cast.far) || s.fish.some((f) => !Number.isFinite(f.x + f.y + f.z + f.yaw + f.roll + f.pitch + f.tired))) throw new Error(`坏数 第 ${s.t.toFixed(1)} 秒`); };
+
+describe('代码本身', () => {
+  it('行里的 // 不许把后头的代码一起吞掉（合并时丢过换行，竿子从此不弯）', () => { const bad: string[] = [], dir = new URL('../sea/', import.meta.url); for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts'))) readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((l, i) => { if (/(^|[\s;}])\/\/ .*(\bthis\.\w+(\.\w+)* [-+*/]?= .*;|\} (else )?\{)/.test(l)) bad.push(`${f}:${i + 1}`); }); expect(bad).toEqual([]); });
+});
 
 describe('连着玩', () => {
   it('十分钟不断有鱼：每分钟两条上下，空档不过一分半，上来的条条揭晓过，谁也不瞬移', () => {
@@ -33,6 +38,7 @@ describe('往坏里玩', () => {
 });
 
 describe('旧存档', () => {
+  it('存档坏了一块（空的、缺的、不成样子的）照样开得起来，还能接着钓', () => { for (const [i, o] of ([{ mako: 3, mahi: 3, tempers: null, coats: null, tricks: null }, { tempers: null }, { mako: null, mahi: null, dry: null }, null] as unknown as Partial<Tally>[]).entries()) { const g = new Sea(OPEN, 40 + i, { tally: o }) as unknown as Guts, l = match(g, bot(), 70, 60, sane); expect(won(l).length, String(i)).toBeGreaterThan(0); expect(Object.keys(g.s.tally.coats).length).toBeGreaterThan(0); } });
   it('老版本存的收获没有图鉴、保底、完美这些：接着玩，数目都对得上', () => {
     const olds = [{ sardine: 12, mahi: 3, mako: 2, bestMako: 3.1, bestMahi: 1.2, haul: 9, freed: true, tricks: { turn: 1 }, tempers: { plain: 2 } }, { mako: 1 }, { sardine: 3, mahi: 1, mako: 0, bestMako: 0, bestMahi: 1, haul: 3, freed: false, tricks: {} }, {}] as unknown as Partial<Tally>[];
     for (const [i, o] of olds.entries()) { const keep = JSON.stringify(o), g = fresh(20 + i, o), T = g.s.tally, n0 = T.mako + T.mahi; for (const k of ['sardine', 'mahi', 'mako', 'dry', 'dryStar', 'perfect', 'bestMako'] as const) expect(Number.isFinite(T[k]), k).toBe(true); const l = match(g, bot(), 90, 60, sane); expect(won(l).length).toBeGreaterThan(0); expect(T.mako + T.mahi - n0).toBe(won(l).length); expect(Object.keys(T.coats).length).toBeGreaterThan(0); expect(JSON.stringify(o), '传进来的存档不许被改').toBe(keep); expect(g.s.skiff.mood).toBe(o.freed ? 'moor' : 'stuck'); const again = new Sea(OPEN, 5, { tally: JSON.parse(JSON.stringify(T)) as Tally }); expect(again.s.tally).toEqual(T); }
