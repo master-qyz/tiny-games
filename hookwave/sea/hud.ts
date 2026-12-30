@@ -84,7 +84,6 @@ export class Hud {
       case 'haul': { this.popS = e.n >= 15 ? 1.5 : 0.8; const w = HAUL.find((q) => e.n >= q[0]); this.popT = 0; if (w) { const i = this.pop.lastElementChild as HTMLElement; i.textContent = w[1]; i.animate([{ transform: 'translateX(-16px) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,1.5,.4,1)' }); } if (e.n >= 30) for (let i = 0; i < 10; i++) this.launch(i, true); break; }
       case 'trick': this.queue.push({ small: '新招', b: TRICK[e.id][0], i: TRICK[e.id][1], c: '' }); break;
       case 'freed': this.queue.push({ small: '救人', b: '拖出来了！', i: '水道跟着就通了', c: 'help' }); break;
-      case 'nobait': this.boxT = 4; break;
       case 'frenzy': this.sweep('food'); break;
     }
   }

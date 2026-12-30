@@ -155,8 +155,8 @@ export class Desk {
       // 饵
       case 'hopbait': this.raw('splash0', { v: 0.36, rate: 1.3, pan, pr: 4, gap: 0.15 }); break;
       case 'plop': if (this.has('belly') || this.has('catch')) break; { const h0 = s.hooked, own = Math.hypot(x - s.bait.x, z - s.bait.z) < 1.5 || (h0 && Math.hypot(x - h0.x, z - h0.z) < 3); if (!own) this.ripple(x, z, 0.6 + 0.6 * e.v, s); else this.raw(e.v < 0.35 ? 'splash0' : e.v < 0.75 ? 'splash1' : 'splash2', { v: (0.3 + 0.35 * e.v) * far, rate: 1.15 - 0.15 * e.v, pan, pr: 5, gap: 0.2 }); } break;
-      case 'newbait': this.say('drip', { v: 0.6, pr: 4 }); this.note('blp', 5, 0.2, 0.05, 0.1); this.note('blp', 9, 0.2, 0.13, 0.12); break;
-      case 'nobait': this.note('mar', 4, 0.38, 0.3); this.note('mar', 2, 0.38, 0.46); this.note('mar', 0, 0.38, 0.66, 0.6); break;
+      case 'splash': this.say('drip', { v: 0.6, pr: 4 }); break;
+      case 'ready': case 'gold': case 'stand': case 'charge0': case 'cast': case 'reeled': case 'spook': case 'nibble': case 'gulp': case 'set': case 'glint': case 'bare': case 'reveal': case 'lock': break;
       // 盯上、扑、咬
       case 'keen': if (mako) this.say('lunge', { v: 0.3 * far, rate: 0.72, pan, pr: 5, gap: 2 }); else this.note('blp', 9, 0.22, 0, 0.16, 0.35, pan); break;
       case 'strike': this.say('lunge', { v: (mako ? 0.85 : 0.5) * far, rate: mako ? 0.95 : 1.3, pan, pr: 7, gap: 0.3 }); break;

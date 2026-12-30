@@ -72,7 +72,6 @@ export class Guide {
       case 'scoop': this.scooped = true; this.drop('ball', 'shoal', 'herd', 'rush'); break;
       case 'haul': if (e.n >= 15) { this.learnt('rush'); if (e.n >= 25) this.say('rain'); } else if (e.n >= 8) this.say('more', 0.4, 3); else if (e.n <= 3 && this.fast > 8) this.scatter(); break;
       case 'frenzy': this.drop('rain'); this.say('frenzy', 0.5, 5); break;
-      case 'nobait': this.say('nobait', 1.2, 4); break;
       case 'bite': case 'steal': { this.eager[e.kind as 'mahi'] = 0; this.learnt(e.kind as 'mahi'); this.drop('mahi', 'mahi2', 'mako', 'mako2'); this.drop(...FIGHT); const n = this.now; if (n?.id && !n.skiff && !BUSY.has(n.id)) this.drop(n.id); if (e.k === 'steal') this.say('steal', 0.7); else if (e.kind === 'mako') this.say('run', 0.9, 2); break; }
       case 'whiff': this.drop('thief'); if (e.kind === 'mahi') this.eager.mahi += 4; break;
       case 'leap': if (f?.temper !== 'skip') this.say(this.slip('leap') >= 4 ? 'leap2' : 'leap', 0.1, 0.5); else if (f.hops === 2) this.either(0.05, 0.8, ...(this.slip('skip') >= 3 ? (['skip2', 'skip'] as const) : (['skip'] as const))); break;
