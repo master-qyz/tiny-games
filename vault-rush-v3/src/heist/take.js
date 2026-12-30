@@ -32,6 +32,6 @@ export class Take {
 }
 /** 占几格车位；占几格背包（进不了背包的是 0） */
 export const slotsOf = (it) => it.slots ?? LOOT[it.type].slots;
-export const bagOf = (it) => (it.rolled ? LOOT[it.type].roll : LOOT[it.type].bag ? it.slots ?? LOOT[it.type].bag : 0);
+export const bagOf = (it) => (it.type === 'gold' && it.m?.hammer ? slotsOf(it) : it.rolled ? LOOT[it.type].roll : LOOT[it.type].bag ? it.slots ?? LOOT[it.type].bag : 0);
 /** 货名写进英文句子里用小写（ATM 这种缩写不动）；中文原样 */
 export const lower = (s) => s.replace(/\b[A-Z][a-z]/g, (m) => m.toLowerCase());

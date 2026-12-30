@@ -6,7 +6,7 @@ import { clamp, damp, lerp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
-import { ESCAPE, FLOAT, ROAD, ROADLEN, WIND } from '../data/tune.js';
+import { ESCAPE, FLOAT, ROADLEN, WIND } from '../data/tune.js';
 import { LOOT } from '../data/loot.js';
 import { grossOf } from '../game/settle.js';
 import { install } from './modlist.js';
@@ -86,7 +86,7 @@ export class EscapeScene {
     run.wrecks = 0; run.jumped = run.beatTrain = run.escaped = false; run.armorLeft = 1;
     this.count = { hits: 0, rams: 0, throws: 0 }; this._H = { what: '', v: 0, side: 0, o: null };
     // 插件（口袋的路上本事、突发、大活）。lead：警察早到几秒，负数 = 晚到
-    this.mult = new Mult(); this.lead = run.kit.has.horn ? ROAD.horn.lead : 0; install(this, this.debug);
+    this.mult = new Mult(); this.lead = 0; install(this, this.debug);
 
     // —— 光与天空
     const pal = (this.pal = palette(this.route.time, this.route.key)), time = this.route.time;

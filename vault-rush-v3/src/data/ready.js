@@ -6,6 +6,7 @@ import { ITEMS } from './kit.js';
 const list = (pre, ids) => ids.split(' ').filter(Boolean).map((id) => pre + id);
 export const SOON = new Set([
   'kit:strap', // 捆货绳退役，留着数据给旧剧本
+  'kit:dyna', // 退役：杂货铺不再发，保留旧编号和剧本
 ]);
 /** 做好了没有：ready('shop', 'tea')。规则函数一律走这一句 */
 export const ready = (kind, id) => !(kind === 'kit' && ITEMS[id]?.retired) && !SOON.has(`${kind}:${id}`);

@@ -24,7 +24,11 @@ export const KIT = {
   },
   strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
   skates:{ speed:1.35, glide:6, sway:1.35, bump:5, brake:.55 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
-  hammer:{ wind:.45, sec:5, cut:.65, doors:6, caseR:2.5 }, dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3, hole:2, hurtR:2.5, fall:.8 }, // 举锤几秒；一锤扣几秒；一锤开几格箱子；展柜多近一起碎 | 几发；引信；扣几秒；贴墙多近算贴上；晕多远几秒；洞宽；多近会把自己人掀翻、趴几秒
+  hammer:{ wind:.45, down:.12, numb:.5, sec:8, r:5, ahead:1.75, snap:1.25, stun:3, push:8, lift:4, stop:.075, shake:.65, scrape:.12, loss:1, // 举锤、落锤、手麻、扣钟；半径、落点、吸附柜心；眩晕、击退、腾空、顿帧、震动、擦火间隔、掉秒牌亮多久
+    pick:.9, line:.46, gap:.5, row:9, front:.68, air:.47, arc:1.6, roll:.85, double:.32, charges:3, stick:1.6, fuseR:4, // 收货距离、第一件离脚多远、间距、每排最多几件、横排往前挪几米、飞多久、多高、滚速；双击间隔、爆竹上限、贴多远、波及半径
+    wind3:1.2, range:14, width:1, assist:.42, recoil:2, kick:.23 }, // 礼花筒蓄力、射程、半宽、朝车尾校正的弧度、后坐距离和时间
+  horn:{ place:.5, live:15, pick:1.2, uses:2, cd:1.1 }, // 空地按几秒、管多久、捡回距离、最多放几次、最短喊话间隔
+  dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3, hole:2, hurtR:2.5, fall:.8 }, // 旧存档的定向炸药
   cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2, dash:7.5, near:.95, rush:1.4, carry:1 }, // 多远的都引；举多久；定住多久；冷却；冲过头摔几秒；红布点离人多远；冲多快、离布多近算冲过、最多冲几秒；抱着货一晚能甩几次
   hoodie:{ sec:6, run:5.2, tripR:1, tripT:2.2 },   // 引几秒；跑多快；多近被绊一跤、多久才会再绊
   paws:{ swap:1.6, delay:4, n:1, step:.15 }, steth:{ listen:1, pins:1, icons:3, r:8, reach:1.9, hear:2.6, duck:.4 }, uniform:{ blown:10, near:1.2 }, // 换货几秒、垫子撑几秒、几只沙袋、脚步几成响 | 听几秒、少几个销、几样、多近的响声听不清、离门多远能听；停下来几秒内还记得听到哪；听的时候场里几成响
@@ -44,8 +48,8 @@ export const PRICE = {
 };
 export const NOISE = { big:5, loud:2,                           // 原始秒数到多少算巨响 / 大声
   lv:{ slip:1, drop:0, bump:2, glass:3, hammer:3, blast:3, vacuum:1, laser:3, spotted:2, ride:2, ram:1, fakebox:2, tile:2, dome:2, scale:3, wake:2, relic:0 }, // 0 = 按秒数算
-  paws:['slip','drop','bump','glass','ride','ram','relic'],             // 软垫盖得住的
-  horn:['slip','drop','bump','glass','hammer','blast','vacuum','ride','ram','relic'] }; // 喇叭盖得住的
+  paws:['slip','drop','bump','glass','ride','ram','relic'],         // 软垫盖得住的
+  horn:[] }; // 喇叭只改声源，没有任何响声能免扣秒
 export const MATE = {
   rabbit:{ cap:[5,7,9], step:.13, speed:3.9 }, bear:{ gold:[2,3,3], sack:[1,1,2], step:.40, speed:3.3 },
   raccoon:{ cap:[4,4,5], sec:[9,7.5,6.2], speed:3.7 }, hacker:{ flips:[2,2,3] },
@@ -60,7 +64,7 @@ export const SKILL = { slide:{ need:400, n:10, r:2.6, v:4, t:.45, up:.5 }, brick
 export const ROAD = {
   net:{ cloud:5, slip:6 }, breath:{ lat:17, hold:.5, cd:6, lose:.004, dmg:2, back:[4,25] }, chaos:{ back:20, dx:3, dmg:1, every:.5 },
   ole:{ near:2, gap:1.8 }, ghost:{ delay:8 }, few:{ hw:.12, hl:.2, cans:1 }, through:{ dmg:2, self:.5, mass:3.4, slow:.12, gap:2.5 },
-  united:{ every:6, per:.8, min:3, slip:2.5, range:[6,24] }, horn:{ lead:10 },          // 一个伙计几秒扔一样、每多一个快几秒、最快几秒；打滑几秒；砸身后几米到几米的
+  united:{ every:6, per:.8, min:3, slip:2.5, range:[6,24] },          // 一个伙计几秒扔一样、每多一个快几秒、最快几秒；打滑几秒；砸身后几米到几米的
   rain:{ grip:.86, slipP:.25 }, market:{ share:.14 }, roadwork:{ share:.14, lose:.03, dmg:6 } };
 export const DEAL = {
   chance:.5, again:.4, recent:.7, maxRow:2, tries:8, warn:3,      // 突发真发生的机会；同上一单、近两单的减权；最多连几单同货单；委托撞上相克的重抽几次；预告几秒

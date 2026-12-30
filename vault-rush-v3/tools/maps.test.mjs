@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Group, Mesh } from 'three';
 import { MAPS, BANKS, SPECIALS, auditBank, auditSpecial, truckSpot, world, deal, boxDist, Areas, Grid, rectOf, spanOf } from './map/audit.mjs';
 import { auditCat } from './map/catdoors.mjs';
-import { auditCracks } from './map/cracks.mjs';
+import { auditCracks, shortcut } from './map/cracks.mjs';
 import { auditTiers } from './map/tiers.mjs';
 import { auditZero, ZERO } from './map/zero.mjs';
 import { fillMap } from '../src/data/maps/index.js';
@@ -48,7 +48,15 @@ test('门、断点、侧窗、裂缝都开在该开的格子上', () => {
     }
   }
 });
-test('裂缝墙的位置照总图 1.21 第 13 条', () => { assert.deepEqual(BANKS.map((b) => MAPS[b].cracks.map((c) => `${c.at}${c.dir}`).join()), ['1,9h', '3,9h', '4,10h', '1,13h', '11,4h', '10,9h']); assert.equal(MAPS.port.cracks.length, 0); });
+test('铁锤内墙和港口的裂缝位置', () => { assert.deepEqual(BANKS.map((b) => MAPS[b].cracks.map((c) => `${c.at}${c.dir}`).join()), ['1,9h,7,9h,8,9h', '2,9h,4,9h', '1,10h,8,6v', '3,13h,13,13h', '9,10h', '13,12h']); assert.equal(MAPS.port.cracks.length, 0); });
+test('每个裂口都在内墙，库内搬货或断路后同起点到车至少省六米', () => {
+  const hands = { corner: [1, 0, 0], savings: [2, 2], jewel: [2, 1], central: [4, 1], museum: [0], reserve: [1] };
+  for (const id of BANKS) for (const [k, c] of MAPS[id].cracks.entries()) {
+    const [x, z] = c.at, h = c.dir === 'h';
+    for (const d of [-1, 1]) assert.ok('.:;'.includes(MAPS[id].rows[z + (h ? d : 0)][x + (h ? 0 : d)]), id + c.at);
+    const a = shortcut(id, c, hands[id][k]); assert.ok(a?.save >= 6, id + c.at + ' ' + JSON.stringify(a));
+  }
+});
 test('新家具都写了占地，地图里用到的家具都认得', () => { for (const [k, f] of Object.entries(NEW_FURN)) assert.ok(f.w > 0 && f.d > 0 && f.h > 0, k); for (const id of ALL) assert.doesNotThrow(() => world(MAPS[id]), id); });
 test('档位规矩的点位：十二条都有份', () => { for (const b of BANKS) for (const k of Object.keys(TIERS[b])) assert.ok(JSON.stringify(TIER_RULES[b]).includes(k), `${b} 的 ${k} 不在规矩表里`); assert.equal(Object.values(TIERS).flatMap((t) => Object.keys(t)).length, 12); });
 

@@ -46,7 +46,7 @@ export const previewHand = (save, card, opt) => front(save, card, opt).hand;
  */
 export function createRun(save, card0, opt = {}) {
   const { d, card, place, ch, tier, plan, bag, temp, st, sp, relic, map, hand } = front(save, card0, opt), last = banks()[Math.min(ch, 6) - 1], chainN = opt.chain ? d.chain?.n || 2 : 0, dent = d.street.snap?.dent ?? 1;
-  const kit = { items: bag.items, lv: Object.fromEntries(bag.items.map((id) => [id, (opt.force?.kit && opt.kit?.lv?.[id]) || shopLv(d, ITEMS[id].from[0]) || 1])), crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
+  const kit = { items: bag.items, lv: Object.fromEntries(bag.items.map((id) => [id, (opt.force?.kit && (opt.kit?.lv?.[id] ?? opt.force?.lv?.[id])) || shopLv(d, ITEMS[id].from[0]) || 1])), crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
   const time = plan.time ?? place.time + st.timeBonus + (plan.ease || 0) * STORY.easeQuiet;
   const run = {
     no: save.stat.runs + 1, seed: card.seed, place, map, rank: place.kind === 'special' ? Math.min(Math.max(ch - 1, place.rank), 5) : place.rank, skin: place.skin, route: plan.mini === 'mini1' ? BORROW : place.route,

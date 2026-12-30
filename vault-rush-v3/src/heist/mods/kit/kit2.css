@@ -3,3 +3,5 @@
 .kt-tag::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; padding: 4px; background: conic-gradient(#ff5a3c calc(var(--k, 0) * 360deg), rgba(0, 0, 0, .4) 0); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 /* 赌徒怀表：钟旁那枚“现在拿”换成圆表盘，外圈走满就涨一格 */
 .hh-greed.kt-dial, .hh-greed.kt-dial::after { background: none; } .hh-greed.kt-dial::before { inset: -8px; border-radius: 50%; transform: none; background: radial-gradient(closest-side, #fff3d6 0 87%, transparent 88%), conic-gradient(#ef4a2a calc(var(--k, 0) * 360deg), #d9a441 0); }
+/* 砸下去，钟边上掉一张红牌 */
+.kt-hammer-loss { position: absolute; top: 39%; left: calc(100% - 4px); rotate: 7deg; border-radius: 6px; padding: 1px 10px 3px; background: #cb3320; border: 2px solid #ffca65; box-shadow: 0 3px 0 #631d13; color: #ffefc5; font-size: calc(var(--fh) * .48); white-space: nowrap; }

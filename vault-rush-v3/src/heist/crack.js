@@ -85,11 +85,12 @@ export class Crack {
    * 门弹开、战利品跃出并亮相，然后交给 give(货, 模型, 位置)。门开的那一刻就算离开原位、锁价。
    * o：{ perfect, quiet 不抢镜, by, how }
    */
-  reveal(b, give, { perfect = false, quiet = false, by = 'me', how = 'hand' } = {}) {
+  reveal(b, give, { perfect = false, quiet = false, by = 'me', how = 'hand', pop = false } = {}) {
     const S = this.S; if (b.fake) { S.level.openBox(b); S.run.boxes++; S.audio.play('lockopen', { vol: 0.6 }); S.bus.emit('box', { b, by, perfect }); return; } // 假箱子：不出货，弹什么出来由插件管
-    const t = b.type, [kind, n, size] = RARE[t] || PLAIN, it = S.take.make(t, { ...b.src, how }, by), h = S.items.make(t), gem = t === 'diamond'; S.level.openBox(b); S.run.boxes++;
+    const t = b.type, [kind, n, size] = RARE[t] || PLAIN, it = S.take.make(t, { ...b.src, how }, by), h = S.items.make(t, pop ? { lite: true } : undefined), gem = t === 'diamond'; S.level.openBox(b); S.run.boxes++;
     S.light.pop(b.x - Math.sin(b.yaw) * 0.12, b.y + 0.1, b.z - Math.cos(b.yaw) * 0.12, b.yaw, quiet ? 0.5 : 1.7, gem ? '#8fd8ff' : '#ffb84a', quiet ? 0.7 : 1.2); // 箱门一弹开，里面的光泼到地上
     _a.set(b.x, b.y, b.z); _b.set(b.x + Math.sin(b.yaw) * 0.35, 2.1, b.z + Math.cos(b.yaw) * 0.35);
+    if (pop) { give(it, h, _a); S.bus.emit('box', { b, by, perfect }); return; } // 锤击的飞行由锤子接手，走过才算拿到
     const top = _b.clone();
     S.items.launch(h, _a, top, { dur: 0.26, arc: 0.35, s1: 1.7, done: (q) => this.hovers.push({ h: q, it, p: top, t: 0, dur: quiet ? 0.15 : 0.28 + Math.max(0, TIER.indexOf(t)) * 0.13, give }) });
     S.audio.play('lockopen', { vol: quiet ? 0.4 : 1 }); if (t === 'ledger' || gem) S.audio.play('rare', { rate: gem ? 1.12 : 0.95, vol: quiet ? 0.4 : 1 });
@@ -109,14 +110,15 @@ export class Crack {
     this.pending.push({ c, t: 0.13 });
   }
   /** 一片玻璃真的碎掉。出多大声由动手的人说 */
-  _shatter(c, how) {
+  _shatter(c, how, pop) {
     const S = this.S; if (c.done) return false; c.obj.userData.shatter?.(); S.audio.play('smash'); S.audio.play('glass'); S.engine.shake(0.45); S.hitStop(0.06); S.fx.emit('glass', _a.set(c.x, c.top.y + 0.4, c.z), 34, { speed: 5, up: 4 }); // 粒子
-    S.run.smashed++; this._grab(c, 0.08, how); return true;
+    S.run.smashed++; this._grab(c, 0.08, how, pop); return true;
   }
   /** (x, z) 周围 r 米的柜子全砸开，返回几个。smash 事件这里发，声音、扣钟归叫的人 */
   smashNear(x, z, r, { how = 'smash' } = {}) { let n = 0; for (const c of this.S.level.cases) if (!c.done && Math.hypot(c.x - x, c.z - z) <= r && this._shatter(c, how)) n++; if (n) this.S.bus.emit('smash', { kind: 'case', n, how }); return n; }
-  _grab(c, delay, how) {
+  _grab(c, delay, how, pop) {
     const S = this.S, P = S.player, it = S.take.make('jewel', { ...c.src, how }); c.done = true; P.faceYaw = undefined; const near = Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 4;
+    if (pop) { pop(it, c.h, c.top); return; }
     if (P.held?.receive?.(it, c.h, c.top)) return;
     if (near && P.stow(it)) S.items.launch(c.h, c.top, (o) => P.back(o), { dur: 0.42, arc: 0.8, s1: 0.8, delay, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
     else S.items.drop(it, c.top.x, c.top.y, c.top.z, 0, 2, 1.5, { h: c.h });

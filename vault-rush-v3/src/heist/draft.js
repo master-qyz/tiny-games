@@ -32,9 +32,9 @@ export const crate = (id, f) => () => piece('draft_' + id, (k) => crateGeo(k, f)
  * 一道裂缝。len 沿墙多长、t 墙厚、h 墙高：两面各一道折线，在墙头接上，越往上越宽。
  * 裂缝两边的墙皮掉了，露出里面的砖（钢墙里是水泥），裂缝开在露出来的那片上：只画一道深色折线，远看像画面上多了条黑线。
  */
-export function crackGeo(k, { len = 2, t = 0.7, h = 1.25, seed = 1 }) {
-  const r = makeRng(seed * 97 + 5), n = 7, pts = Array.from({ length: n + 1 }, (_, i) => [(r() - 0.5) * 0.34 + (i % 2 ? 0.13 : -0.13), (i / n) * h]), gap = '#5a3324', core = t > 0.9 ? ['#b3a48e', '#a89a85'] : ['#c27a50', '#b56d46'], side = t / 2 + 0.056;
-  const quad = (p, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); k.add(g, c, 'matte', { ao: 0 }); };
+export function crackGeo(k, { len = 2, t = 0.7, h = 1.25, bright = false, seed = 1 }) {
+  const r = makeRng(seed * 97 + 5), n = 7, pts = Array.from({ length: n + 1 }, (_, i) => [(r() - 0.5) * 0.34 + (i % 2 ? 0.13 : -0.13), (i / n) * h]), gap = bright ? '#fff395' : '#5a3324', core = bright ? ['#ff9839', '#ffbc3c'] : t > 0.9 ? ['#b3a48e', '#a89a85'] : ['#c27a50', '#b56d46'], side = t / 2 + 0.056;
+  const quad = (p, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); k.add(g, c, bright && c === gap ? 'glow' : 'matte', { ao: 0 }); };
   const strip = (x0, y0, x1, y1, w0, w1, z, s, c = gap, v0 = w0, v1 = w1) => { const a = [x0 - w0, y0, z], b = [x0 + v0, y0, z], d = [x1 + v1, y1, z], e = [x1 - w1, y1, z]; quad(s > 0 ? [a, b, d, e] : [b, a, e, d], c); };
   const W = (i) => 0.012 + (i / n) * 0.03, bare = pts.map(([x], i) => [Math.max(0.2 + (i / n) * 0.08 + r() * 0.13 + x, 0.07), Math.max(0.2 + (i / n) * 0.08 + r() * 0.13 - x, 0.07)]); // bare 露出来的那片往左、往右到哪儿：绕着中线，不跟着折线拐
   for (const s of [1, -1]) {

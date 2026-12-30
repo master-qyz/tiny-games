@@ -1,6 +1,7 @@
 // 道具、伙计、八派的底表和全部文字。col 流派色 size 格数 key 占道具键 from [店或地点, 几级] uses 借用哪个键 ban 不能同带 plug 有没有插件文件
 // 只有数据：放不放得下、有没有，都在 game/kit.js 现算；数字（几米、几秒、几成）在 tune/kit.js
 import { L } from '../i18n.js';
+import { KIT } from './tune/kit.js';
 export const COLS = ['fly','high','loud','risk','hush','fine','heavy','crew'];
 export const ITEMS = {
   jack:     { col:'heavy', size:1, from:['garage',1],  uses:'action', plug:1, moves:['atm','piano','safe'] },   // moves：带着它，场上这几样摆设不焊死，交给插件推
@@ -14,8 +15,8 @@ export const ITEMS = {
   tray:     { col:'high',  size:2, from:['tea',1],     uses:'tool',   plug:1, key:1 },
   strap:    { col:'high',  size:1, from:['tea',1],     uses:'action', plug:1 },
   skates:   { col:'high',  size:1, from:['tea',2],     uses:'auto',   plug:1 },
-  hammer:   { col:'loud',  size:2, from:['grocer',1],  uses:'action', plug:1 },
-  horn:     { col:'loud',  size:1, from:['grocer',1],  uses:'auto',   plug:1 },
+  hammer:   { col:'loud',  size:2, from:['grocer',1],  uses:'tool',   plug:1, key:1 },
+  horn:     { col:'loud',  size:1, from:['grocer',1],  uses:'action', plug:1 },
   dyna:     { col:'loud',  size:1, from:['grocer',2],  uses:'tool',   plug:1, key:1 },
   cape:     { col:'risk',  size:2, from:['barber',1],  uses:'tool',   plug:1, key:1 },
   ticker:   { col:'risk',  size:1, from:['barber',1],  uses:'auto',   plug:1 },   // 赌徒怀表。不叫 watch：LOOT 里已有 watch（名表）
@@ -62,8 +63,8 @@ export const TEXT = {
   tray:     T(L('大茶盘','Tea Tray'), L('路过就往上摞，到车尾自动卸。二级滑行过门，三级一晚直送一次','Stack on the move. Auto-unload at the van. Lv. 2 rolls and ducks. Lv. 3 aims once a night.'), L('急转会倒，朝歪的方向跑。先放盘再开锁、搬大件','Run into the lean to save it. Set it down to pick locks or move big cargo.')),
   strap:    T(L('捆货绳','Bungee Cord'), L('塔顶再捆一件，撞上东西少掉货','Strap one more item on top. Spill less on impact.'), L('塔一倒，捆着的一起摔','When the tower goes, so does the passenger.')),
   skates:   T(L('滑轮鞋','Roller Skates'), L('快三成半，松手还能滑 6 米','35% faster, and you keep rolling for 6 m.'), L('刹不住，塔更晃；抱着镇店货时不加速','No brakes, wobblier tower. No boost with the Showpiece.')),
-  hammer:   T(L('大铁锤','Big Hammer'), L('一锤砸开箱墙、展柜、锁着的门、卷闸','One swing opens box walls, cases, locked doors and shutters.'), L('砸出来的货少值三成半；每锤安保早到约 5 秒','Smashed goods lose 35%. Each swing costs about 5 seconds.')),
-  horn:     T(L('大喇叭','Loudspeaker'), L('你弄出多大动静，安保都不会提前到','Make all the noise you want. Security won\'t rush.'), L('上了路，警察早到 10 秒','The police will: 10 seconds sooner.')),
+  hammer:   T(L('大铁锤','Big Hammer'), L(`一锤开${KIT.hammer.r}米内的柜、锁、闸和裂墙，跑过就收货`,`Break cases, locks, shutters and cracked walls within ${KIT.hammer.r}m. Run over loot to collect.`), L(`每锤扣${KIT.hammer.sec}秒，铃响后催下一波保安`,`Costs ${KIT.hammer.sec}s per swing. After the bell, the next wave arrives sooner.`)),
+  horn:     T(L('大喇叭','Loudspeaker'), L(`放下后${KIT.horn.live}秒，保安听见动静就往喇叭跑`,`For ${KIT.horn.live}s, every noise draws guards to the speaker.`), L('照样扣秒，捡回来还能再放一次','Noise still costs time. Pick it up for one more use.')),
   dyna:     T(L('定向炸药','Pop Charges'), L('每趟两发，把裂缝墙炸成近路','Two per job. Turns cracked walls into shortcuts.'), L('占道具键；每炸一次安保早到约 9 秒','Uses the gadget button. Each blast costs about 9 seconds.')),
   cape:     T(L('斗牛红布','Red Cape'), L('抖一下，附近的保安全冲过来摔一跤','One flick and every guard nearby charges, then trips.'), L('占道具键；抱着货时一晚只能抖一次','Uses the gadget button. Only once a night with your paws full.')),
   ticker:   T(L('赌徒怀表','Gambler\'s Watch'), L('钟走完以后拿的货多值四成，每多撑 10 秒再加两成','Take it after the clock runs out: +40%, then +20% every 10 seconds.'), L('钟走完以前拿的少收 12%','Take it earlier and it pays 12% less.')),
@@ -90,7 +91,8 @@ export const HOW = {
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
   tray:    L('按 {tool} 放下或端起，按 {throw} 朝前倒，三级按住直送车尾','Press {tool} to set down or lift. {throw} tips it forward. Hold at Lv. 3 to aim for the van.'),
   strap:   L('抱着金塔，走到货旁按住 {action}','Tower in paws, hold {action} next to the goods'),
-  hammer:  L('两手空着，按住 {action} 抡一锤','Empty paws, hold {action} to swing'),
+  hammer:  L('空手按住 {tool}，金圈亮了松手砸','With free paws, hold {tool} and release when the ring lights up'),
+  horn:    L('空手在空地按住 {action} 放下，回到旁边按 {action} 捡回','Hold {action} on open ground to plant it. Press {action} nearby to retrieve it'),
   dyna:    L('按 {tool} 贴在裂缝墙上，走开','Press {tool} at a cracked wall, then walk away'),
   cape:    L('按 {tool} 抖一下','Press {tool} for a flick'),
   paws:    L('镇店货旁多按一会儿 {action}，换上沙袋','Hold {action} a bit longer to swap in a sandbag'),

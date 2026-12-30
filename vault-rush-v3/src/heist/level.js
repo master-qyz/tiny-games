@@ -208,7 +208,7 @@ export class Level {
   /** 裂缝墙：能炸开的那几段先看得见。炸开由道具和 rooms 插件管 */
   _cracks() {
     const G = this.grid; this.cracks = {};
-    for (const [i, c] of (this.map.cracks || []).entries()) { const q = spanOf(G, c), w = G.walls.find((o) => o.dir === c.dir && q.x >= o.x0 && q.x <= o.x1 && q.z >= o.z0 && q.z <= o.z1), m = crack({ len: c.n * CELL, t: w?.type === '%' ? 1.1 : 0.7, h: w?.h ?? 1.25, seed: this.S.run.skin * 3 + i + 1 }); m.position.set(q.x, 0, q.z); if (c.dir === 'v') m.rotation.y = Math.PI / 2; this.root.add(m); this.cracks[c.id] = { ...c, ...q, mesh: m, wall: w }; }
+    for (const [i, c] of (this.map.cracks || []).entries()) { const q = spanOf(G, c), w = G.walls.find((o) => o.dir === c.dir && q.x >= o.x0 && q.x <= o.x1 && q.z >= o.z0 && q.z <= o.z1), m = crack({ bright: this.S.run.kit.has.hammer, len: c.n * CELL, t: w?.type === '%' ? 1.1 : 0.7, h: w?.h ?? 1.25, seed: this.S.run.skin * 3 + i + 1 }); m.position.set(q.x, 0, q.z); if (c.dir === 'v') m.rotation.y = Math.PI / 2; this.root.add(m); this.cracks[c.id] = { ...c, ...q, mesh: m, wall: w }; }
   }
 
   // ---------- 状态推进 ----------

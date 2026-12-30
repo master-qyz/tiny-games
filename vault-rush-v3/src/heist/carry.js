@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { keyedText } from '../core/keys.js';
 import { LOOT } from '../data/loot.js';
-import { FEEL, HAZARD, SPILL } from '../data/tune.js';
+import { FEEL, HAZARD, KIT, SPILL } from '../data/tune.js';
 import { clamp, money } from '../core/util.js';
 import { SMALL, FRONT } from './items.js';
 import { lower, slotsOf } from './take.js';
@@ -299,7 +299,16 @@ export class Carry {
   _pickup() {
     const S = this.S, P = S.player; if (P.inv > 1.2) return;
     for (let i = S.items.loose.length - 1; i >= 0; i--) {
-      const l = S.items.loose[i]; if (l.hold > 0 || l.y > 0.8 || (l.x - P.pos.x) ** 2 + (l.z - P.pos.z) ** 2 > (l.spill ? SPILL.reach ** 2 : 1.35)) continue;
+      const l = S.items.loose[i]; if (l.hold > 0 || l.y > 0.8 || (l.x - P.pos.x) ** 2 + (l.z - P.pos.z) ** 2 > (l.hammer ? KIT.hammer.pick ** 2 : l.spill ? SPILL.reach ** 2 : 1.35)) continue;
+      if (l.hammer) {
+        if (l.claim || !S.grid.los(P.pos.x, P.pos.z, l.x, l.z, 0)) continue;
+        if (l.type === 'gold' && !P.canStow(l.item, false)) {
+          const h = P.held; if (P.busy || (h && (h.kind !== 'stack' || h.top || h.bars.length + h.pend >= P.st.stackMax))) continue;
+          S.items.remove(l, true); const tower = P.held ||= stack(); tower.bars.push({ h: l.h, it: l.item, j: 0, pop: 1 });
+          if (!tower.live) { tower.live = true; S.bus.emit('tower:start'); } S.run.bestStack = Math.max(S.run.bestStack, tower.bars.length); S.take.got(l.item); S.audio.play('gold'); continue;
+        }
+        if (!P.canStow(l.item, false)) continue;
+      }
       if (l.spill) {
         if (!l.rest || !S.grid.los(P.pos.x, P.pos.z, l.x, l.z, 0)) continue;
         const h = P.held;
@@ -310,7 +319,7 @@ export class Carry {
           S.items.remove(l, true); const tower = P.held ||= stack(); tower.live = true; tower.bars.push({ h: l.h, it: l.item, j: 0, pop: 1 }); S.take.got(l.item); S.audio.play('gold'); continue;
         }
       }
-      if (!SMALL.has(l.type) || (P.held?.pack && !P.held.pack(l))) continue; S.take.lock(l.item); if (!P.canStow(l.item)) continue;
+      if ((!l.hammer && !SMALL.has(l.type)) || (P.held?.pack && !P.held.pack(l))) continue; S.take.lock(l.item); if (!P.canStow(l.item)) continue;
       // 特殊地点捡回散货，按物件号定翻转方向。多捡一次不能把后面的随机数都挤掉一位。
       const spinSign = l.spill && S.run.place.kind === 'special' ? (l.item.id & 1 ? 1 : -1) : null;
       S.items.remove(l, true); P.stow(l.item); S.take.got(l.item); S.items.launch(l.h, _a.set(l.x, l.y, l.z), (o) => P.back(o), { dur: 0.24, arc: 0.5, s1: 0.65, spinSign, done: (q) => { S.items.kill(q); P.bagPop = 1; } });

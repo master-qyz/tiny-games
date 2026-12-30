@@ -1,21 +1,49 @@
-// 大喇叭：你弄出多大动静，安保都不会提前到。级别照算（委托的“安静活”该算犯规还算），只是不扣钟；铃后也一样，下一波不会因此早到。
-// 上了路警察早到 10 秒，那一半在撤离场景的底座里（E.lead 读 run.kit.has.horn）。
+// 街道施工通知。响声照常扣钟，只把声源挪到喇叭。空地才给放置键，绝不截住开锁、拿货和上车。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
-import { NOISE } from '../../../data/tune.js';
+import { KIT } from '../../../data/tune.js';
+import { HOW, TEXT } from '../../../data/kit.js';
 import { roofHorn } from '../../../art/kitWorld.js';
-import { onRoof } from './shot.js';
+import { Once } from './teach.js';
 
-const _a = new THREE.Vector3(), LIST = new Set(NOISE.horn);
-const SAY = [L('街道施工，请绕行！', 'Road works, folks!'), L('刚才是打雷！', 'That was thunder!'), L('大减价，最后一天！', 'Everything must go!'), L('没事没事，接着睡！', 'Go back to sleep!')];
+const K = KIT.horn, _a = new THREE.Vector3();
+const SAY = [L('街道施工，请绕行！', 'Road works, folks!'), L('刚才是打雷！', 'That was thunder!'), L('大减价，最后一天！', 'Everything must go!')];
 
 export default class Horn {
-  static order = 410; // 赶在听诊器、铁锤前面把响声改掉
-  constructor(S) { this.S = S; this.i = 0; this.cd = 0; this.shake = 0; this.n = 0; this.saved = 0; }
-  build() { onRoof(this.S, (this.o = roofHorn()), -0.68, 0.55); } // 喇叭口朝着银行
-  noise(n) {
-    if (n.mute || !(n.sec > 0) || !LIST.has(n.kind)) return; this.saved += n.sec; n.sec = 0; this.n++; if (this.cd > 0) return; const S = this.S;
-    this.cd = 1.1; this.shake = 0.5; S.audio.play('megaphone'); this.o.getWorldPosition(_a); _a.y += 0.7; S.ui.floatAt(_a, S.camera, SAY[this.i++ % SAY.length], 'info', 0.9);
+  static order = 410;
+  constructor(S) { this.S = S; this.i = this.n = this.uses = this.end = this.cd = this.shake = 0; this.down = false; }
+  build() {
+    const S = this.S, v = S.grid.van; this.o = roofHorn(); this.o.visible = false; this.o.scale.setScalar(1.6); S.scene.add(this.o); S.warm.push(this.o);
+    this.hint = { x: v.x, z: v.rear + 3, y: 1, ic: 'horn' };
+    this.teach = new Once(S, { key: 'horn', ic: 'horn', title: TEXT.horn.name, text: HOW.horn, at: () => this.hint, ok: () => this.uses, say: TEXT.horn.does });
+    this.label0 = { text: L('放喇叭', 'Set'), ic: 'horn' };
+    this.set = { mode: 'hold', kind: 'horn', ic: 'horn', verb: L('放下喇叭', 'Set the speaker'), touch: this.label0.text, sub: TEXT.horn.does, val: 0, r: 1, y: 2, prog: 0, ready: () => this.free() ? 1 : 0,
+      hold: (t, dt, held) => { t.prog = Math.min(1, held / K.place); S.player.act('grab', .1); if (t.prog >= 1) { S.interact.got = true; this.plant(); } }, up: (t) => { t.prog = 0; } };
+    this.pick = S.interact.add({ x: 0, z: 0, r: K.pick, y: 1, mode: 'tap', kind: 'horn', ic: 'horn', touch: L('捡回','Get'), verb: L('捡回喇叭', 'Retrieve speaker'), sub: '', val: 0,
+      ready: () => this.down && this.uses < K.uses && !S.player.held && S.grid.los(this.pick.x, this.pick.z, S.player.pos.x, S.player.pos.z, 0) ? 1 : 0,
+      down: () => { this.stop(); S.audio.play('pickup'); S.floatP(L('还能放一次', 'One more use'), 'good'); } });
   }
-  update(dt) { this.cd -= dt; if (this.shake <= 0) return; this.shake = Math.max(0, this.shake - dt); const q = this.o.userData.horn; q.rotation.z = Math.sin(this.S.t * 70) * 0.16 * this.shake; q.scale.setScalar(1 + this.shake * 0.35); }
+  free() { const S = this.S, P = S.player; return !this.down && this.uses < K.uses && !P.held && !P.busy && !P.grab && !P.hidden && !S.van.inZone(P.pos.x, P.pos.z); }
+  prefer(t) { const S = this.S; if (t || !this.free() || !S.input.btn('action').pressed) return t; this.set.x = S.player.pos.x; this.set.z = S.player.pos.z; return this.set; }
+  label(k) { return k === 'action' && !this.S.interact.cur && this.free() ? this.label0 : null; }
+  plant() {
+    const S = this.S, p = S.player.pos; this.pick.x = p.x; this.pick.z = p.z; this.o.position.set(p.x, 0, p.z); this.o.rotation.y = S.player.yaw; this.down = this.o.visible = true; this.uses++; this.end = S.t + K.live;
+    S.audio.play('click'); S.floatP(L(`喇叭接班 ${K.live} 秒`, `On speaker for ${K.live}s`), 'good', 1);
+  }
+  stop() { this.down = this.o.visible = false; this.end = 0; if (this.call) this.call.end = this.S.t; this.call = null; }
+  noise(n) {
+    const S = this.S; if (!this.down || S.t >= this.end || n.mute || !n.lv) return;
+    n.x = this.pick.x; n.z = this.pick.z; this.n++; this.shake = .5;
+    this.call = { x: n.x, z: n.z, end: this.end, who: null, f: null, ft: 0 }; this.draw();
+    if (S.t < this.cd) return; this.cd = S.t + K.cd; S.audio.play('megaphone'); S.ui.floatAt(_a.set(n.x, 1.6, n.z), S.camera, SAY[this.i++ % SAY.length], 'info', .9);
+  }
+  // 后进门和刚醒的也能听到上一声。钉住的、睡着的照旧。
+  draw() { const G = this.S.guards; for (const g of G.list) if (g.lure !== this.call && g.stun <= 0 && !g.pin && g.state !== 'gone' && g.state !== 'sleep') G._led(g, this.call); }
+  update(dt) {
+    const S = this.S; this.teach.update(dt); if (!this.down) return;
+    if (S.t >= this.end) { if (this.call || this.end) { this.end = 0; this.call = null; S.audio.play('deny', { vol: .4 }); S.ui.floatAt(_a.copy(this.o.position).setY(1.3), S.camera, this.uses < K.uses ? L('下班，等捡回', 'Off duty. Pick me up!') : L('收工！', 'Off duty!'), 'info'); if (this.uses >= K.uses) this.stop(); } return; }
+    if (this.call) this.draw(); this.shake = Math.max(0, this.shake - dt); const q = this.o.userData.horn; q.rotation.z = Math.sin(S.t * 70) * .16 * this.shake; q.scale.setScalar(1 + this.shake * .35 + .05 * Math.sin(S.t * 7));
+  }
+  alarm() { this.teach.shut(); }
+  leave() { this.teach.shut(); this.stop(); }
 }

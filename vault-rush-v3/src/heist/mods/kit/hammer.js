@@ -1,75 +1,207 @@
-// 大铁锤：两手空着，按住动作键 0.45 秒抡一下，5 秒巨响。
-//   箱墙一面开六格、2.5 米内的展柜一起碎（砸出来的货打六五折）；锁着的门、老闸门、落下的卷闸一锤就开；猫头门、运钞车门、压力踏板砸不动。
-// 目标自己带 break(how) 的，锤子就叫它；带 hard 的叮一声弹回来。点按还是原来那一下。
+// 陈伯的大铁锤：按住道具键举锤，松手才砸。圈心吸在面前的柜子上，预告和落锤共用一份命中表。
+// 爆竹是额外的圆心。先查完整面墙、所有柜子，再统一拆，免得第一处破洞让后面的冲击波穿墙。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { KIT } from '../../../data/tune.js';
-import { BTN } from '../../../data/kit.js';
-import { hammerProp } from '../../../art/kitWorld.js';
-import { wear } from '../../../art/kitHero.js';
+import { BTN, TEXT } from '../../../data/kit.js';
+import { keyedText } from '../../../core/keys.js';
+import { h, clamp, wrapAngle } from '../../../core/util.js';
+import { HammerArt } from './hammerArt.js';
+import { HammerWalls, clear, entry } from './hammerWalls.js';
+import { Once } from './teach.js';
 
-const K = KIT.hammer, _a = new THREE.Vector3(), HARD = new Set(['catdoor', 'truckdoor', 'plate']), BACK = { x: 0.24, y: -0.2, z: -0.36, rz: 0.95, rx: 0 };
-const DOWN = 0.12, FIRST = L('先放下货', 'Put it down first'), NOPE = L('这个不行', 'Nope');
+const K = KIT.hammer, _a = new THREE.Vector3(), FIRST = L('先放下货', 'Put it down first'), HIT = { how: 'hammer', quiet: true, pop: true };
+const READY = L('松手砸', 'Smash'), FIRE = L('松手轰', 'Fire'), WAIT = L('手麻了', 'Numb');
+const free = (P) => !P.held && !P.busy && !P.hidden && !P.grab;
+export function inside(G, f, x, z, wall = false) {
+  const a = x - f.x, b = z - f.z;
+  if (f.gun) { const d = a * f.dx + b * f.dz; return d >= 0 && d <= f.len && Math.abs(a * f.dz - b * f.dx) <= K.width; }
+  return a * a + b * b <= f.r * f.r && clear(G, f.x, f.z, x, z, wall);
+}
 
 export default class Hammer {
   static order = 420;
-  constructor(S) { this.S = S; this.up = 0; this.held = false; this.fall = null; this.back = 0; this.queue = []; this.n = { swings: 0, boxes: 0, cases: 0, doors: 0, bars: 0 }; }
-  build() { this.o = hammerProp(); this._sling(); }
-  _sling() { wear(this.S.player.ch, 'chest', this.o, BACK); this.held = false; }
-  _grip(k) { const S = this.S; if (!this.held) { wear(S.player.ch, 'handR', this.o); this.held = true; } this.o.position.set(0, -0.08, -0.06); this.o.rotation.set(1.5 - k, 0, 0); }
-
-  /** 面前这个目标，锤子怎么对付：[怎么砸, 票签上写什么]，不归锤子管的返回 null */
-  _plan(t) {
-    if (!t || t.gone || t.done) return null; if (t.hard || HARD.has(t.kind)) return ['hard', L('砸一锤', 'Give it a whack')];
-    switch (t.kind) {
-      case 'box': return ['box', t.b.safe ? L('砸开小保险柜', 'Smash the safe') : L(`一锤开 ${K.doors} 格`, `Smash ${K.doors} boxes`)];
-      case 'case': return ['case', L('一锤全碎', 'Smash the lot')];
-      case 'gate': return ['gate', L('砸开闸门', 'Smash the gate')];
-      case 'bar': return ['break', t.verb0 || L('砸开卷闸', 'Smash the shutter')];
-      case 'door': { const d = t.door ?? t.d; return d?.state === 'locked' && this.S.api.rooms?.unlock ? ['door', L('砸开这扇门', 'Smash the door')] : null; }
-      default: return t.break ? ['break', L('砸一锤', 'Give it a whack')] : null;
+  constructor(S) {
+    this.S = S; this.live = []; this.up = this.fall = this.back = this.tap = this.kick = this.seq = 0; this.last = -Infinity; this.raising = this.fired = false;
+    this.f = { r: K.r, gun: false, yaw: 0 }; this.list = []; this.n = { swings: 0, boxes: 0, cases: 0, doors: 0, bars: 0, walls: 0, gold: 0, stunned: 0, crackers: 0, shots: 0 };
+    this.btn = { text: BTN.hammer, ic: 'hammer', busy: false }; this.tip = { x: 0, z: 0, y: 2, ic: 'hammer' };
+  }
+  get lv() { return this.S.run.kit.lv?.hammer ?? 1; }
+  build() {
+    const S = this.S, plan = S.run.plan; this.walls = new HammerWalls(S);
+    this.bank = S.run.place.kind === 'bank' && !plan.act && !plan.mini && !plan.big; this.walls.prepare(this.bank && this.lv >= 3);
+    this.art = new HammerArt(S, this.lv, this.walls.cracks.length); this.list = Array.from({ length: this.art.marks.count }, () => ({}));
+    this.teach = new Once(S, { key: 'hammer', ic: 'hammer', title: TEXT.hammer.name, text: L(`空手按住 {tool} ${K.wind} 秒，松手砸。每锤扣 ${K.sec} 秒，跑过就收货。`, `With free paws hold {tool} for ${K.wind}s, then release. Each swing costs ${K.sec}s. Run over the loot.`), at: () => this._goal(), ok: () => this.success, say: L('陈伯说了，保修不保墙。', 'Uncle Chen guarantees the hammer. Walls sold separately.') });
+  }
+  start() {
+    const S = this.S;
+    if (!this.bank) S.ui.toast(L('能砸柜子和裂墙，机关和剧情墙别碰。', 'Cases and cracks are fair game. Story walls and mechanisms are protected.'), 'info');
+    else if (this.lv >= 2) S.ui.toast(keyedText(this.lv >= 3 ? L(`双击 {tool} 贴爆竹，按住 ${K.wind3} 秒扛礼花筒`, `Double-tap {tool} to plant. Hold for ${K.wind3}s for the cannon.`) : L(`柜边墙边双击 {tool}，最多贴 ${K.charges} 颗，下一锤一起响`, `Double-tap {tool} by a wall or case. Up to ${K.charges} go off with your next swing.`)), 'info', 3600);
+  }
+  _goal() {
+    const S = this.S, p = S.player.pos; let best = null, bd = Infinity;
+    for (const a of this.goals ||= [...S.level.cases, ...S.level.boxes, ...this.walls.cracks.filter((c) => c.mesh), ...S.level.shelves.filter((q) => q.type === 'gold')]) {
+      if (a.done || a.open || a.n === 0 || a.claim || S.areas.under(a.x, a.z)) continue;
+      const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < bd) { best = a; bd = d; }
+    }
+    if (!best) return null; this.tip.x = best.x; this.tip.z = best.z; return this.tip;
+  }
+  hud() { this.loss = h('b.kt-hammer-loss.num', L(`−${K.sec} 秒`, `−${K.sec}s`)); this.loss.hidden = true; this.S.hud.e.clock.append(this.loss); }
+  prefer(t) { return this.back || this.raising || this.fall ? null : t; }
+  press() { return !!(this.back || this.raising || this.fall); }
+  _plan(t) { return t.kind === 'bar' ? (t.smashPlan ||= ['break', t.verb]) : null; }
+  prompt(t) {
+    const plan = this._plan(t); if (!plan) return;
+    t.rd = 2; t.verb = this.S.player.held ? FIRST : plan[1]; t.sub = this.S.player.held ? '' : keyedText(L('按住 {tool} 再松手', 'Hold {tool}, then release')); t.denied ||= () => this.S.floatP(this.S.player.held ? FIRST : t.sub, 'info', .9);
+  }
+  tool(key) {
+    const S = this.S, P = S.player; if (!key && S.run.kit.tool !== 'hammer') return false;
+    if (!free(P) || this.back || this.fall || S.api.chase?.carrying) { S.audio.play('deny'); if (P.held) S.floatP(FIRST, 'info', .9); return true; }
+    this.key = typeof key === 'string' ? key : 'tool'; this.tap = 0;
+    if (this.lv >= 2 && S.t - this.last <= K.double) { this.last = -Infinity; this._plant(); return true; }
+    S.interact.reset(); this.up = 0; this.raising = true; this.f.gun = false; S.audio.play('hammerup'); return true;
+  }
+  _plant() {
+    const S = this.S, p = S.player.pos, o = this.art.charges[this.live.length]; let x, z, d = K.stick;
+    if (!o) { S.floatP(L('爆竹贴满了', 'All charges set'), 'info'); return; }
+    for (const q of S.grid.solids) {
+      if (!q.on || !(q.tag === 'wall' || q.tag === 'lock' || q.id === 'box' || q.id === 'case' || q.id === 'safe' || q.id === 'gold')) continue;
+      const a = clamp(p.x, q.x0, q.x1), b = clamp(p.z, q.z0, q.z1), r = Math.hypot(a - p.x, b - p.z); if (!r || r > d || !clear(S.grid, p.x, p.z, a, b, true)) continue;
+      d = r; x = a + (p.x - a) * .14 / r; z = b + (p.z - b) * .14 / r;
+    }
+    if (x == null) { S.audio.play('deny'); S.floatP(L('再靠近墙或柜子', 'Closer to a wall or case'), 'info'); return; }
+    o.visible = true; o.position.set(x, .7, z); o.rotation.y = Math.atan2(p.x - x, p.z - z);
+    this.live.push({ x, z, r: K.fuseR, o }); S.player.act('grab'); S.audio.play('lockhit'); S.floatP(L(`贴好 ${this.live.length}/${K.charges}`, `Planted ${this.live.length}/${K.charges}`), 'gold');
+  }
+  // 抛物已有一套键鼠、触摸和摇杆的方向选择，只借方向。朝车尾偏一点点就扶正。
+  _aim(dt) {
+    const S = this.S, P = S.player, p = P.pos, f = this.f, A = S.carry.toss.aim, w = A.steer(dt, false);
+    let a = w.yaw; if (f.gun) { const v = S.grid.van, rear = Math.atan2(v.x - p.x, v.rear - p.z); if (Math.abs(wrapAngle(rear - a)) < K.assist) a = rear; }
+    f.yaw = a; f.dx = Math.sin(a); f.dz = Math.cos(a); f.px = p.x; f.pz = p.z; f.x = p.x; f.z = p.z;
+    P.faceYaw = a; if (f.gun) { f.seq = ++this.seq; this.walls.trace(f); return; }
+    let r = K.ahead;
+    for (const s of S.grid.solids) if (s.on && s.tag === 'wall') r = Math.min(r, Math.max(0, entry(s, p.x, p.z, f.dx, f.dz) - .03));
+    f.x += r * f.dx; f.z += r * f.dz; let best = K.snap, x = f.x, z = f.z;
+    for (const c of S.level.cases) {
+      const d = Math.hypot(c.x - x, c.z - z); if (!c.done && d < best && clear(S.grid, p.x, p.z, c.x, c.z)) { f.x = c.x; f.z = c.z; best = d; }
     }
   }
-  /** 卷闸、锁门平时不吭声，带着锤子才亮出来；手里有货先提醒放下 */
-  prompt(t) {
-    if (t.kind !== 'bar') return; t.verb0 ??= t.verb; /* 轮流开关的那两道写的是“闸门”，用它自己的字 */ const full = !!this.S.player.held; t.rd = full ? 2 : 1; t.mode = 'hold'; t.verb = full ? FIRST : t.verb0; t.sub = full ? '' : this._cost(); t.denied = () => this.S.floatP(FIRST, 'info', 0.9);
+  _test(kind, o, x, z, y) {
+    const f = this.f, G = this.S.grid, wall = kind === 'wall'; let source;
+    if (wall && f.gun ? o.hit === f.seq && o.dist < f.len : inside(G, f, x, z, wall)) source = f;
+    if (!source && (!wall || o.mesh)) for (const b of this.live) if (inside(G, b, x, z, wall)) { source = b; break; }
+    if (!source) return;
+    const i = this.count++, q = this.list[i]; q.kind = kind; q.o = o; q.src = source;
+    if (!this.fall && this.up + 1e-8 >= K.wind) this.art.mark(x, y, z);
   }
-  _cost() { const S = this.S; return S.run.kit.has.horn ? '' : S.alarm ? L('很吵', 'Very loud') : L(`会早到 ${K.sec} 秒`, `Costs ${K.sec}s`); }
-  hold(t) {
-    const S = this.S, P = S.player; if (P.held || P.grab || this.fall || S.api.chase?.carrying || t?.kind === 'tiger') return null; /* 老虎的“按住”是喂它：不让，带着锤子就喂不成，一按就白响 5 秒 */ const p = this._plan(t); if (!p || (p[0] === 'hard' && t.mode === 'hold' && !t.dim)) return null; // 砸不动的东西本来就有自己的“按住”（猫头门插钥匙）：别抢
-    return { sec: K.wind, verb: p[1], sub: this._cost(), ic: 'hammer', touch: BTN.hammer, tick: (dt) => this._raise(dt), done: () => { this.fall = { t: DOWN, how: p[0], tg: t, x: t.x, z: t.z }; P.act('smash', 0.34); } };
+  _scan() {
+    const S = this.S, f = this.f; this.count = 0;
+    for (const c of this.walls.cracks) if (!c.open && (c.mesh || f.gun)) this._test('wall', c, c.x, c.z, 1.75);
+    for (const b of S.level.boxes) if (!b.done && !b.claim && b !== S.crack.lock?.b) this._test('box', b, b.x, b.z, b.y + .18);
+    for (const c of S.level.cases) if (!c.done && !c.claim) this._test('case', c, c.x, c.z, c.top.y + .74);
+    for (const s of S.level.shelves) if (s.type === 'gold' && s.n > (s.res || 0) && s.kind === 'gold') this._test('gold', s, s.x, s.z, 1.62);
+    for (const r of S.areas.rooms) if (r.locked) for (const d of r.doors) if (d.state === 'locked' && !(d.kind === 'round' && f.gun)) this._test('door', d, clamp(f.x, d.x0, d.x1), clamp(f.z, d.z0, d.z1), 1.95);
+    for (const t of S.interact.list) {
+      if (t.gone || t.hard) continue;
+      if (t.kind === 'bar') {
+        if (t.near?.(f.x, f.z) >= 1e8) continue;
+        // 斜着开炮，取射线实际穿过的闸片。爆竹也从各自的圆心找最近的一片。
+        if (f.gun && t.near) {
+          const d = t.z !== f.z && f.dz ? (t.z - f.z) / f.dz : f.dx ? (t.x - f.x) / f.dx : 0;
+          if (d > 0) t.near(f.x + f.dx * d, f.z + f.dz * d);
+        }
+        const n = this.count; this._test('bar', t, t.x, t.z, 2.1);
+        for (const b of this.live) { if (n !== this.count) break; t.near?.(b.x, b.z); this._test('bar', t, t.x, t.z, 2.1); }
+      }
+      if ((t.kind === 'zglass' && t.ready(t)) || (t.kind === 'trophy' && t.break && !t.trophy.taken)) this._test('glass', t, t.x, t.z, 2);
+    }
+    for (const g of S.guards.list) if (g.state !== 'gone' && g.state !== 'sleep' && !g.pin) this._test('guard', g, g.x, g.z, 2.5);
   }
-  _raise(dt) { if (!this.up) this.S.audio.play('hammerup'); this.up = Math.min(1, this.up + (dt / K.wind) * this.S.mult.get('act')); this.back = 0.1; this._grip(-0.5 + this.up * 1.5); }
-
-  // ---------------------------------------------------------------- 落锤
-  _hit(f) {
-    const S = this.S, P = S.player, t = f.tg, at = _a.set(f.x, 1.1, f.z); this.n.swings++; this.back = 0.35; const ok = this[`_${f.how}`](t);
-    if (!ok) { S.audio.play('deny'); S.audio.play('kick', { rate: 1.9, vol: 0.5 }); S.floatP(NOPE, 'info', 1); S.fx.emit('spark', at, 8, { speed: 3, up: 2 }); P.vx -= Math.sin(P.yaw) * 2.5; P.vz -= Math.cos(P.yaw) * 2.5; return; } // 砸不动的只叮一声，不算响
-    S.audio.play('hammer'); S.engine.shake(0.45); S.hitStop(0.06); S.fx.emit('spark', at, 18, { speed: 5, up: 3 }); S.fx.emit('dust', at.setY(0.4), 12, { speed: 2.4, up: 1.5 });
-    S.noise(K.sec, L('一锤！', 'Smash!'), { x: f.x, y: 2, z: f.z }, 'hammer'); for (const g of S.guards.list) { const dx = g.x - f.x, dz = g.z - f.z, d = Math.hypot(dx, dz) || 1; if (d < 2.4 && !(g.stun > 0) && g.state !== 'gone') { g.vx += (dx / d) * 6; g.vz += (dz / d) * 6; g.vy = Math.max(g.vy, 2); g.y = Math.max(g.y, 0.01); } } // 不伤人：离得近的往后跳一步
+  _hit() {
+    const S = this.S, P = S.player, f = this.f, n = this.n; this._scan(); this.success ||= this.count > 0; n.swings++; this.back = K.numb;
+    if (f.gun) { this.fired = true; n.shots++; this.kick = K.kick; }
+    for (const b of this.live) { b.o.visible = false; S.light.burst(b.x, b.z, 1, 4.5, 6, 1, '#ffb060'); S.fx.emit('smoke', _a.set(b.x, .7, b.z), 13, { speed: 3.4, up: 1.6 }); S.fx.emit('spark', _a, 26, { speed: 7, up: 5 }); n.crackers++; }
+    if (this.live.length) S.audio.play('explode', { vol: .8 }); this.live.length = 0;
+    const before = n.walls, broken = n.cases;
+    for (let i = 0; i < this.count; i++) {
+      const { kind, o, src } = this.list[i];
+      if (kind === 'wall') { this.walls.breach(o); n.walls++; }
+      if (kind === 'door' && o.room.locked && S.api.rooms?.unlock(o.room.id, 'hammer')) n.doors++;
+      if (kind === 'bar' && o.break('hammer')) n.bars++;
+      if (kind === 'glass') o.break?.('hammer');
+      if (kind === 'guard') {
+        const dx = o.x - src.x, dz = o.z - src.z, r = Math.hypot(dx, dz);
+        if (S.guards.down(o, K.stun, 'hammer', K.push * (r ? dx / r : f.dx), K.push * (r ? dz / r : f.dz), K.lift)) { n.stunned++; o.stun = Math.max(K.stun, o.stun); }
+      }
+    }
+    if (n.walls > before) { S.refreshPaths(); S.api.route?.reroute(); }
+    f.row = null;
+    for (let i = 0; i < this.count; i++) {
+      const { kind, o, src } = this.list[i]; this.source = src;
+      if (kind === 'case' && S.crack._shatter(o, 'hammer', this.pop)) n.cases++;
+      if (kind === 'box' && !o.done && !o.claim) { S.crack.reveal(o, this.pop, HIT); n.boxes++; }
+      if (kind === 'gold') while (o.n > (o.res || 0)) { const j = --o.n; this.pop(S.take.make('gold', { ...o.src, how: 'hammer' }), o.h[j], o.slots[j]); n.gold++; }
+    }
+    if (n.cases > broken) S.bus.emit('smash', { kind: 'case', n: n.cases - broken, how: 'hammer' });
+    S.audio.play('hammer'); S.audio.play('doorbang', { rate: .74, vol: .7 }); S.engine.shake(K.shake); S.hitStop(K.stop);
+    S.fx.emit('spark', _a.set(f.x, .38, f.z), 36, { speed: 6, up: 4 }); S.fx.emit('dust', _a, 20, { speed: 4, up: 2 });
+    if (f.gun) { S.audio.play('partycannon'); const paper = { up: 5, speed: 4, size: .26, spread: 1.6 };
+      for (let i = 0; i < f.len; i++) S.fx.emit('confetti', _a.set(f.x + f.dx * i, 1.3, f.z + f.dz * i), i < 3 ? 24 : 9, paper); }
+    S.noise(K.sec, f.gun ? L('礼花开道！', 'Make way!') : L('轰！', 'Boom!'), _a.set(f.x, 0, f.z), 'hammer'); P.act('smash', .2);
   }
-  _hard() { return false; }
-  /** 同一面箱墙，离得最近的几格依次弹开，货蹦到脚前 */
-  _box(t) {
-    const S = this.S, P = S.player.pos, me = t.b, list = me.safe ? [me] : S.level.boxes.filter((b) => !b.done && !b.claim && !b.safe && b.wall === me.wall).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) + Math.abs(a.y - 1.2) * 0.3 - Math.hypot(b.x - P.x, b.z - P.z) - Math.abs(b.y - 1.2) * 0.3).slice(0, K.doors);
-    list.forEach((b, i) => { b.claim = this; this.queue.push({ b, t: i * 0.05 }); }); this.n.boxes += list.length; return list.length > 0;
+  // 先找整条空地。正前方摆不开就沿柜台一字排，隔着墙响的爆竹在当地排。
+  _row(b) {
+    const f = this.f, G = this.S.grid, p = _a.set(b === f ? f.px : b.x, 0, b === f ? f.pz : b.z); G.resolve(p, .4);
+    const x = p.x, z = p.z, a = b === f ? f.yaw : Math.atan2(f.px - x, f.pz - z), row = { x, z, dx: 0, dz: 0, n: 0, i: 0 };
+    for (let j = 0; j < 5; j++) {
+      const angle = a + (j === 0 ? 0 : j % 2 ? 1 : -1) * Math.PI / 2, dx = Math.sin(angle), dz = Math.cos(angle);
+      const ahead = j === 1 || j === 2 ? K.front : 0, ox = x + Math.sin(a) * ahead, oz = z + Math.cos(a) * ahead;
+      let n = 0;
+      for (; n < K.row; n++) { const d = K.line + n * K.gap, u = ox + dx * d, v = oz + dz * d; if (!G.free(u, v, .29) || !G.los(x, z, u, v, .16)) break; }
+      if (n > row.n) { row.x = ox; row.z = oz; row.dx = dx; row.dz = dz; row.n = n; } if (row.n >= Math.min(K.row, this.count)) break;
+    }
+    return row;
   }
-  _spill(b) {
-    const S = this.S, R = S.rng; b.claim = null; S.crack.reveal(b, (it, h, from) => { const a = b.yaw + (R() - 0.5) * 1.6, v = 1.5 + R() * 1.6; S.items.drop(S.take.lock(it, 'me'), from.x, from.y, from.z, Math.sin(a) * v, 1.6, Math.cos(a) * v, { h, hold: 0.5 }); S.take.got(it); }, { how: 'smash', quiet: true });
+  // 原件在离架时锁价。飞、滚、捡用同一个句柄，没装下的留在地上。
+  pop = (it, h, from) => {
+    const S = this.S, b = this.source, row = b.row ||= this._row(b), { dx, dz } = row, i = row.i++;
+    const d = K.line + (i % (row.n || 1)) * K.gap, tx = row.x + dx * d, tz = row.z + dz * d;
+    const to = new THREE.Vector3(tx, .08, tz); it.m.hammer = true;
+    S.items.launch(h, from, to, { dur: K.air + (i % 4) * .035, arc: K.arc + (i % 3) * .28, s0: 1.35, s1: 1.05, done: (q) => {
+      const l = S.items.drop(it, tx, .08, tz, dx * K.roll, .65, dz * K.roll, { h: q, hold: 0 }); l.hammer = true;
+    } });
+  };
+  noise(n) {
+    if (n.kind !== 'hammer' || n.sec <= 0) return;
+    n.sec = K.sec;
+    if (!this.S.alarm && this.loss) { this.loss.hidden = false; this.until = this.S.t + K.loss; this.S.hud.kick(this.loss, 'drop'); }
   }
-  _case(t) { const n = this.S.crack.smashNear(t.x, t.z, K.caseR); this.n.cases += n; return n > 0; }
-  _gate(t) {
-    const S = this.S, g = S.level.gates.find((q) => q.state === 'shut' && Math.abs(q.x - t.x) < 0.1 && Math.abs(q.z - t.z) < 0.1); if (!g) return false; g.state = 'open'; g.solid.on = false; g.side = Math.sign(S.player.pos.z - g.z) || -1; S.refreshPaths();
-    S.audio.play('doorbang'); S.light.burst(g.x, g.z, g.side, 3.4, 6, 0.6, '#ffb060'); this.n.doors++; S.bus.emit('door:open', { id: 'gate', room: null, how: 'hammer' }); this._saved(); return true;
-  }
-  _door(t) { const ok = this.S.api.rooms.unlock(t.door ?? t.d, 'hammer') !== false; if (ok) { this.n.doors++; this._saved(); } return ok; }
-  _saved() { this.S.floatP(L('门开了，省一只钻头', 'No drill needed'), 'good', 1); }
-  _break(t) { const ok = t.break('hammer') !== false; if (ok && t.kind === 'bar') this.n.bars++; return ok; }
-
-  took(it, by, src) { if (src?.how === 'smash') it.m.smash = true; }
   update(dt) {
-    const S = this.S, f = this.fall; if (f && (f.t -= dt) <= 0) { this.fall = null; this._hit(f); } if (f) this._grip(1 - (1 - Math.max(0, f.t) / DOWN) * 2.4);
-    for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) <= 0) { this.queue.splice(i, 1); this._spill(q.b); } }
-    if (this.held && !this.fall && (this.back -= dt) <= 0) { this.up = 0; this._sling(); } else if (!this.held) this.up = 0; if (S.player.grab && this.queue.length) for (const q of this.queue) q.t = 0;
+    const S = this.S, P = S.player, f = this.f; this.art.marks.count = 0; this.teach.update(dt);
+    if (this.until && S.t >= this.until) { this.loss.hidden = true; this.until = 0; }
+    this.back = Math.max(0, this.back - dt); this.tap = Math.max(0, this.tap - dt);
+    if (this.kick) { const d = Math.min(dt, this.kick); this.kick -= d; P.pos.x -= f.dx * K.recoil * d / K.kick; P.pos.z -= f.dz * K.recoil * d / K.kick; S.grid.resolve(P.pos, P.r); }
+    if (this.fall && (this.fall -= dt) <= 0) { if (free(P) && S.phase === 'play') this._hit(); this.fall = 0; }
+    if (this.raising) {
+      if (!free(P) || S.phase !== 'play') this.cancel();
+      else if (S.input.btn(this.key).down) {
+        if (this.up + 1e-8 < K.wind && this.up + dt + 1e-8 >= K.wind) S.audio.play('ms_grunt', { rate: 1.55, vol: .64 });
+        this.up += dt; f.gun = this.lv >= 3 && !this.fired && this.up + 1e-8 >= K.wind3;
+        this._aim(dt); if (this.up + 1e-8 >= K.wind) this._scan(); P.act('aim', .12);
+        S.input.setRing(this.key, Math.min(1, this.up / K.wind));
+      } else {
+        if (this.up + 1e-8 >= K.wind) { this.fall = K.down; P.act('smash', K.down); S.audio.play('whoosh'); }
+        else { this.tap = K.down; this.last = S.t; S.audio.play('whoosh', { rate: 1.35, vol: .5 }); P.act('grab', K.down); }
+        this.cancel();
+      }
+    }
+    this.art.preview(f, this.up, this.fall, this.back); this.art.draw(dt, this);
   }
+  cancel() { this.raising = false; this.up = 0; this.S.player.faceYaw = undefined; this.S.input.setRing(this.key, null); }
+  label(k) {
+    if (k !== 'tool' || this.S.run.kit.tool !== 'hammer') return null;
+    const b = this.btn; b.text = this.back ? WAIT : this.up + 1e-8 < K.wind ? BTN.hammer : this.f.gun ? FIRE : READY; b.busy = !!this.back || !free(this.S.player); return b;
+  }
+  alarm() { this.teach.shut(); }
+  leave() { this.teach.shut(); if (this.raising) this.cancel(); }
 }
