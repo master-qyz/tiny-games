@@ -382,7 +382,11 @@ export class ShellInst {
   /** 整件一起白闪几成：兵器出招、凝成那一下，由外面给 */ pop = 0; private fl: number[] = []; private was: number[] = [];
   private st: ((p: { id: string; set: string; y: number; r: number }) => number) | null = null; private ys: number[] = [];
   /** 画几遍：0=只有表面(手机) 1=加上被挡住的棱 2=再加外晕(变身) */
-  passes(n: number) { this.meshes[0].visible = n > 1 && !this.aura; this.meshes[1].visible = n > 0; }
+  passes(n: number) {
+    const halo = n > 1 && !this.aura;
+    // 有灵纹的甲片在画布满员时把暗线那一遍让给几何外晕，每件仍最多画三遍。
+    this.meshes[0].visible = halo; this.meshes[1].visible = n > 0 && !(halo && this.u.uRune && !this.u.sigil);
+  }
   /** 常驻期间再放幻技没有显隐边沿，单独起一遍扫光。 */
   sweep() { if (this.u.uRune && this.root.visible) for (const v of this.u.uP.value) if (v.x > .82 && v.w < .9) v.w = 1; }
   /** 戴着帽子时，头侧的耳鳍沿自己的朝向往外让多少米 */ cap = 0;

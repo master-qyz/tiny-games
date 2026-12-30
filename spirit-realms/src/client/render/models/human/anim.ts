@@ -117,7 +117,7 @@ export class Animator {
     this.action(dt, s, I); const TL = !!I.hold && !(this.act && !this.act.tool); o.toolOn = TL; this.K = TL ? null : I.kind; this.hk = TL ? I.hold! : I.kind ?? 'none'; this.two = TL ? I.twoT : I.two ?? (s.cast?.follow === 'lift' || s.cast?.follow === 'chop' ? [0, -.086, 0] : null); const T = this.T; T.fill(0); T.set(STAND, FL); const ready = this.combat > 0 && !I.npc ? 1 : 0; this.combat = Math.max(0, this.combat - dt); this.rd = this.first ? ready : lerp(this.rd, ready, Math.min(1, dt * 6));
     let fa: AP | null = null, fb: AP | null = null, force = false; const sp = this.spd; o.spread = 0; o.flap = 0.1; let brd = 0;
     // ── 基底姿态 ──
-    const H = HOLD[this.hk], armed = this.hk !== 'none', air = mode === 'jump' || mode === 'fall' || mode === 'glide', bStyle = I.wing?.style === 'board' && (air || (mode === 'ground' && sp > 5.9));
+    const H = HOLD[this.hk], armed = this.hk !== 'none', air = mode === 'jump' || mode === 'fall' || mode === 'glide', bStyle = I.wing?.style === 'board' && (air || (mode === 'ground' && (I.wing.mounted || sp > 5.9)));
     if (bStyle) { brd = 1; this.board(T, I.wing!, sp, dt); if (!I.wing!.wheel) { fa = AIR.boardB; fb = AIR.board; } }
     else switch (mode) {
       case 'ground': this.ground(T, dt, I.tall ?? 1); o.spread = 0.2 + this.mv * clamp((sp - 5.5) / 2.5) * 0.32; o.flap = 0.08 + o.spread * 0.3; break;

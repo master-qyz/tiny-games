@@ -8,6 +8,10 @@ import { beamColor } from '../../glow';
 import { ghostPal, type GhostPal } from './ghost';
 import { pick, type ShellPal } from './shell';
 import { buildLeafox } from './shell-leafox';
+import { forgeArmor } from './shell-forge-armor';
+import { forgeStep, forgeRelic } from './shell-forge-kit';
+import { forgeEdge } from './shell-forge-edge';
+import type { WingMeta } from './wing';
 import { buildSigil } from './shell-sigil';
 import { getSpecies } from '../../../../shared/data';
 import { lightArmor } from './shell-light';
@@ -16,7 +20,7 @@ import { LEAFOX_PAL, buildLeafoxWheel } from './shell-leafox-wheel';
 
 type Geo = THREE.BufferGeometry;
 export interface ShellSet {
-  pal: ShellPal;
+  pal: ShellPal; wing?: WingMeta;
   /** 甲：骨架坐标(脚底 y=0)；loose=裤腿宽松的少年身材 */ armor?(loose: boolean): Geo;
   /** 遁：同上，蒙在腿脚或背上 */ step?(loose: boolean): Geo;
   /** 全身唯一一处夸张的主部件：只在变身时显现，只取甲位那只灵兽的；骨架坐标，自己带动作(userData.motion) */ grand?(): Geo;
@@ -26,8 +30,8 @@ export interface ShellSet {
 const light = (sp: Parameters<typeof lightArmor>[0]): ShellSet => ({ get pal() { return ghostPal(sp); }, armor: loose => lightArmor(sp, loose) });
 export const SHELLS: Record<string, ShellSet> = {
   leafox: { pal: LEAFOX_PAL, armor: l => pick(buildLeafox(l), ['armor']), step: l => pick(buildLeafox(l), ['step']), grand: buildLeafoxWheel, blade: buildLeafoxEdge },
-  skyqilin: { pal: { beam: '#935aff' }, armor: l => pick(buildLeafox(l, false), ['armor']), grand: () => buildSigil('thunder') },
-  swordspirit: { pal: { beam: '#4aafff' }, armor: l => pick(buildLeafox(l, false), ['armor']), grand: () => buildSigil('sword') },
+  skyqilin: { pal: { beam: '#935aff' }, wing: { style: 'feet' }, armor: l => forgeArmor(true, l), step: l => forgeStep(true, l), relic: () => forgeRelic(true), blade: t => forgeEdge(true, t), grand: () => buildSigil('thunder', true) },
+  swordspirit: { pal: { beam: '#4aafff', gold: '#d89539' }, wing: { style: 'board', mounted: true, stand: [.092, -.014], lift: .115 }, armor: l => forgeArmor(false, l), step: l => forgeStep(false, l), relic: () => forgeRelic(false), blade: t => forgeEdge(false, t), grand: () => buildSigil('sword', true) },
   phoenixling: light('phoenixling'), voltel: light('voltel'), gravebat: light('gravebat'),
 };
 const KEY: Record<ActiveSlot, 'armor' | 'step' | 'relic' | 'blade'> = { weapon: 'blade', armor: 'armor', wing: 'step', relic: 'relic' };

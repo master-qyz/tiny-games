@@ -18,7 +18,7 @@ import { WING, type WingMeta } from './gear/wing';
 import { RELIC } from './gear/relic';
 import { newEnv, rigAnims, type GearEnv } from './gear/anim';
 import { ShellInst, type ShellMove } from './gear/shell';
-import { grandOf, shellOf, shellPal, soulPal } from './gear/shells';
+import { SHELLS, grandOf, shellOf, shellPal, soulPal } from './gear/shells';
 import { Skel } from './human/rig';
 import { SUIT_BONES } from './human/old';
 import { RISE } from '../../../shared/constants';
@@ -66,7 +66,7 @@ function assemble(B: BP | null, o: Pick<GearModel, 'slot' | 'sp' | 'kind' | 'el'
     for (const m of pieces[0].inst.meshes) if (m.geometry === pieces[0].inst.bp.soul) m.frustumCulled = false;
   }
   const env = newEnv(), veiled = slot !== 'weapon' || !!o.bare; let dead = false, lit = true, glow = 0; const shells = [shell, big1].filter((x): x is ShellInst => !!x);
-  return { root, slot, sp, kind, el, pieces, shell, shells, wheel: big1, get glow() { return glow; }, shellAt: o.shellAt, wing: B?.wing, hide: B?.hide ?? [], meta: slot === 'weapon' ? bigger(WMETA[kind as WeaponType], big) : undefined,
+  return { root, slot, sp, kind, el, pieces, shell, shells, wheel: big1, get glow() { return glow; }, shellAt: o.shellAt, wing: B?.wing ?? (slot === 'wing' ? SHELLS[sp]?.wing : undefined), hide: B?.hide ?? [], meta: slot === 'weapon' ? bigger(WMETA[kind as WeaponType], big) : undefined,
     update(dt, s, e, m) { if (!e) { tick(); e = env; e.dt = dt; e.t = T.value; e.speed = s.speed; e.air = s.airborne ? 1 : 0; } for (const p of pieces) p.act(e); shell?.update(dt, m ?? REST); big1?.update(dt, m ?? REST); },
     grand(on) { big1?.show('grand', on ? 1 : 0); },
     rise(t) {

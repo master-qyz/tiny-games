@@ -39,10 +39,10 @@ const motion = (): TailMotion => {
 };
 
 /** 九剑按扇面展开，雷片与通用铭牌的下两格给后腰留缺口，避免和腰甲叠住。 */
-export function buildSigil(mark: string) {
+export function buildSigil(mark: string, fitted = false) {
   const b = new ShellBuilder(), sword = mark === 'sword', thunder = mark === 'thunder';
-  const root: P3 = [0, sword ? 1.105 : 1.42, -.32], tile = marks.includes(mark) ? marks.indexOf(mark) : 2;
-  const angle = sword ? .342 : .636;
+  const root: P3 = [0, fitted ? (sword ? 1.19 : 1.58) : sword ? 1.105 : 1.42, -.32], tile = marks.includes(mark) ? marks.indexOf(mark) : 2;
+  const angle = sword ? .342 : fitted ? .54 : .636;
   for (let i = 0; i < 9; i++) {
     const j = (i + 1) >> 1, a = (i % 2 ? 1 : -1) * j * angle, u = sin(a), v = cos(a);
     b.piece(mark + i, { bone: 'hips', set: 'grand', tail: i + 1, root, clean: true, at: j * .19 }, () => {
@@ -58,8 +58,8 @@ export function buildSigil(mark: string) {
         const ring = (y: number, x: number, z: number, g: number) => [[0, y + x * 1.35], [x, y], [0, y - x * 1.35], [-x, y]].map(([dx, dy]) => vert(dx, dy, z, g));
         const a = ring(h, .076, -.016, 1.06), c = ring(h, .051, -.032, 1.35);
         for (let k = 0; k < 4; k++) b.f([a[k], a[(k + 1) % 4], c[(k + 1) % 4], c[k]], .5, 0, [-1, 0, 1, 0]);
-        b.f([vert(0, h - .34), vert(-.026, h - .13), a[2], vert(.026, h - .13)], .18);
-        b.f(ring(h - .14, .024, -.021, 1.23), .55);
+        b.f([vert(0, h - (fitted ? .17 : .34)), vert(-.026, h - .13), a[2], vert(.026, h - .13)], .18);
+        b.f(ring(h - (fitted ? .124 : .14), .024, -.021, 1.23), .55);
         let last: number[] = [];
         for (const [f, w, ty] of [[.08, .065, -58], [.23, .05, -42], [.79, .044, 53], [1, 0, 60]]) {
           const row = [-1, 0, 1].map(q => vert(q * w, h + f * l, q ? 0 : -.019, 0, st(q * 57, ty)));
@@ -87,7 +87,7 @@ export function buildSigil(mark: string) {
   b.piece('arc', { bone: 'hips', set: 'grand', tail: 10, root, clean: true, at: .6 }, () => {
     for (const r of sword ? [.84, 1.09] : [.493, .787]) {
       let prev: number[] = [];
-      const n = 72, span = sword ? 1.48 : PI;
+      const n = 72, span = sword ? 1.48 : fitted ? 2.32 : PI;
       for (let i = 0; i <= n; i++) {
         const a = span * (i / n * 2 - 1), jag = thunder && r > .6, d = r + (jag ? .049 * sin(34 * a) : 0);
         const row = [-1, 1].map(q => {

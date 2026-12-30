@@ -39,6 +39,52 @@ function engrave(c: Pen, g: GearModel) {
     gem(0, -22, fox ? 7 : 5 + n % 6); c.restore();
   };
   c.lineJoin = 'bevel'; c.lineCap = 'square';
+  if (g.sp === 'skyqilin') {
+    const wheel = (r: number) => {
+      for (const k of [1, .8]) {
+        c.beginPath(); c.arc(0, 0, k*r, 0, Math.PI*2); c.lineWidth = k === 1 ? 4 : 3; c.strokeStyle = k === 1 ? edge : gold; c.stroke();
+      }
+      c.scale(r/50, r/50); line([12,-29,-17,3,16,-3,-10,28], 8, gold);
+    };
+    if (g.slot === 'armor') {
+      pair(() => {
+        line([0,-54,67,-67,82,-31,56,36,0,78],4,edge,film);
+        line([53,-4,72,-41,43,-41,46,-23,57,-23],4,gold);
+        line([23,51,60,29,47,55,0,78],3);
+      });
+      wheel(43);
+    } else if (g.slot === 'wing') pair(s => { c.translate(43, s*21); wheel(41); });
+    else {
+      line([-55,-34,55,-34,65,51,-65,51],5,edge,film);
+      line([-68,52,68,52,70,69,-70,69],4,gold,film);
+      line([-26,-34,-36,-56,0,-79,36,-56,26,-34],4,edge,film);
+      gem(0,-54,12); c.translate(0,7); wheel(36);
+    }
+    return;
+  }
+  if (g.sp === 'swordspirit') {
+    if (g.slot === 'armor') {
+      pair(() => {
+        line([0,-57,54,-41,41,24,0,76],4,edge,film);
+        for (let j=0; j<3; j++) line([34,-31+j*17,86,-69+j*31,52,-17+j*16],3,edge,film);
+        line([8,-26,29,-33,23,6,7,34],3,gold);
+      });
+      line([0,-57,0,76],4); gem(0,-42,17);
+    } else if (g.slot === 'wing') {
+      c.rotate(-.48);
+      line([-46,-15,49,-13,92,0,49,13,-46,15],4,edge,film);
+      line([-89,-6,-46,-6,-46,6,-89,6],3,edge,film);
+      line([-58,-34,-25,0,-58,34,-47,0],4,gold,film);
+      line([-24,0,80,0],3); gem(34,0,10);
+    } else {
+      c.rotate(-.25);
+      for (let j=-3;j<=3;j++) line([j*9,-18,j*16,-85+Math.abs(j)*10],4);
+      line([-38,-29,38,-29,31,76,-31,76],4,edge,film);
+      for (const y of [-19,61]) line([-36,y,36,y],6,gold);
+      line([0,-15,0,60],3); gem(0,22,17);
+    }
+    return;
+  }
   if (g.slot === 'armor') {
     const cut = fox ? 0 : (n % 4) * 5, top = fox ? 0 : Math.floor(n / 4) % 4 * 5;
     const hard = ['plate', 'shell', 'exo'].includes(g.kind), high = g.kind === 'robe' || g.kind === 'crystal';
