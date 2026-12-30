@@ -196,7 +196,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-=== Font: Smiley Sans (subset, renamed) ===
+=== Font: Noto Sans SC Black (subset, narrowed, renamed) ===
 
-Copyright (c) 2022-2024 atelierAnchor. All rights reserved.
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source".
 Licensed under the SIL Open Font License, Version 1.1 (full text above).
