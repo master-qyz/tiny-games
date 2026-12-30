@@ -5,21 +5,23 @@ R=lambda x0,y0,x1,y1:bx(min(x0,x1),min(y0,y1),max(x0,x1),max(y0,y1))
 def L_(p,w,j=2): return LineString(p).buffer(w/2,cap_style=2,join_style=j,mitre_limit=4)
 def C_(p,w,w1=None): return Polygon(taper(spline(p,18),lambda t:(w+((w1 or w)-w)*t)/2)).buffer(0)
 def rnd(g,r=7): return g.buffer(2.5,join_style=1).buffer(-2.5-r,join_style=1).buffer(r,join_style=1)
+def cor(g,x,y,r): # 右下角磨成大圆角
+    return g.difference(R(x-r,y-r,x+1,y+1).difference(Point(x-r,y-r).buffer(r,32)))
 def cheng(w,h):
-    v,t=74,46; return unary_union([L_([(w*.12,h*.085),(w*.88,h*.045)],t+4),R(w*.01,h*.215,w*.99,h*.215+t),R(w*.5-v/2,h*.06,w*.5+v/2,h*1.05),
-        R(w*.235,h*.385,w*.235+56,h*.705),R(w*.03,h*.43,w*.25,h*.43+38),L_([(w*.01,h*.665),(w*.27,h*.605)],40),
+    v,t=74,46; return unary_union([L_([(w*.12,h*.085),(w*.88,h*.045)],t+4),R(w*.01,h*.215,w*.99,h*.215+t),R(w*.5-v/2,h*.06,w*.5+v/2,h*1.12),
+        R(w*.235,h*.385,w*.235+56,h*.69),R(w*.03,h*.43,w*.25,h*.43+38),L_([(w*.01,h*.665),(w*.27,h*.605)],40),
         R(w*.645,h*.385,w*.645+56,h*.68),L_([(w*.74,h*.525),(w*.97,h*.43)],40),R(w*.645,h*.60,w*.985,h*.60+40),R(w*.985-46,h*.535,w*.985,h*.64),
-        C_([(w*.49,h*.66),(w*.35,h*.85),(w*.0,h*1.02)],60,84),C_([(w*.51,h*.66),(w*.65,h*.85),(w*1.0,h*1.02)],60,84)])
+        C_([(w*.485,h*.70),(w*.40,h*.82),(w*.24,h*.915),(w*.0,h*.99)],56,90),C_([(w*.515,h*.70),(w*.60,h*.82),(w*.76,h*.915),(w*1.0,h*.99)],56,90)])
 def zhou(w,h):
-    v,t=74,48; return unary_union([L_([(w*.555,-h*.03),(w*.47,h*.15)],66),R(w*.18,h*.125,w*.82,h*.125+t),R(w*.82-v,h*.125,w*.82,h*1.05),C_([(w*.18+v/2,h*.125),(w*.18+v/2,h*.55),(w*.145+v/2,h*.82),(w*.02+v/2,h*1.06)],v,v),
-        R(w*.0,h*.505,w*1.0,h*.505+t),L_([(w*.45,h*.318),(w*.55,h*.436)],42),L_([(w*.45,h*.70),(w*.55,h*.835)],44),R(w*.61,h*.945,w*.82,h*1.05)])
+    v,t=74,48; return unary_union([L_([(w*.555,-h*.03),(w*.47,h*.15)],66),R(w*.18,h*.125,w*.82,h*.125+t),R(w*.82-v,h*.125,w*.82,h*1.12),C_([(w*.18+v/2,h*.125),(w*.18+v/2,h*.52),(w*.165+v/2,h*.74),(w*.105+v/2,h*.94),(w*.0+v/2,h*1.12)],v,v),
+        R(w*.0,h*.505,w*1.0,h*.505+t),L_([(w*.45,h*.318),(w*.55,h*.436)],42),L_([(w*.45,h*.70),(w*.55,h*.835)],44),Polygon([(w*.585,h*.885),(w*.82,h*.885),(w*.82,h*1.12),(w*.66,h*1.12)])])
 def diao(w,h):
-    v,t=74,46; return unary_union([L_([(w*.275,-h*.03),(w*.035,h*.275)],60),R(w*.17,h*.125,w*.445,h*.125+t),R(w*.06,h*.36,w*.435,h*.36+t),R(w*.0,h*.565,w*.445,h*.565+t),R(w*.175,h*.36,w*.175+v,h*.9),Polygon([(w*.175,h*.85),(w*.175+v,h*.835),(w*.44,h*.755),(w*.475,h*.88),(w*.24,h*.985),(w*.175,h*.985)]),
-        L_([(w*.665,-h*.03),(w*.515,h*.39)],66),R(w*.60,h*.135,w*.985,h*.135+t+4),R(w*.985-v,h*.135,w*.985,h*.985),R(w*.625,h*.865,w*.985,h*.985),L_([(w*.625,h*.43),(w*.745,h*.665)],62)])
+    v,t=74,46; return cor(unary_union([L_([(w*.285,-h*.09),(w*.035,h*.275)],60),R(w*.17,h*.125,w*.445,h*.125+t),R(w*.06,h*.36,w*.435,h*.36+t),R(w*.0,h*.565,w*.445,h*.565+t),R(w*.175,h*.36,w*.175+v,h*.9),Polygon([(w*.175,h*.85),(w*.175+v,h*.835),(w*.44,h*.755),(w*.475,h*.88),(w*.24,h*.985),(w*.175,h*.985)]),
+        L_([(w*.695,-h*.11),(w*.515,h*.39)],66),R(w*.60,h*.135,w*.985,h*.135+t+4),R(w*.985-v,h*.135,w*.985,h*.985),Polygon([(w*.60,h*.862),(w*.985,h*.862),(w*.985,h*.985),(w*.645,h*.985)]),L_([(w*.63,h*.435),(w*.745,h*.655)],62)]),w*.985,h*.985,44)
 def lang(w,h):
-    v,t=74,42; return unary_union([L_([(w*.05,h*.03),(w*.225,h*.175)],64),L_([(w*.0,h*.315),(w*.18,h*.455)],64),L_([(w*.225,h*.555),(w*.055,h*1.0)],68),
-        R(w*.575,-h*.05,w*.575+72,h*.14),R(w*.335,h*.105,w*.91,h*.105+t),R(w*.335,h*.305,w*.91,h*.305+t-4),R(w*.335,h*.50,w*.91,h*.50+t),R(w*.91-v,h*.105,w*.91,h*.56),R(w*.335,h*.105,w*.335+v,h*.9),Polygon([(w*.335,h*.86),(w*.335+v,h*.845),(w*.57,h*.785),(w*.615,h*.90),(w*.41,h*.985),(w*.335,h*.985)]),
-        L_([(w*.985,h*.655),(w*.745,h*.79)],52),C_([(w*.555,h*.56),(w*.66,h*.78),(w*.985,h*.985)],70,80)])
+    v,t=74,42; return unary_union([L_([(w*.03,h*.01),(w*.225,h*.175)],64),L_([(w*.0,h*.315),(w*.18,h*.455)],64),L_([(w*.225,h*.555),(w*.055,h*1.0)],68),
+        R(w*.565,-h*.10,w*.565+78,h*.14),R(w*.335,h*.105,w*.91,h*.105+t),R(w*.335,h*.305,w*.91,h*.305+t-4),R(w*.335,h*.50,w*.91,h*.50+t),R(w*.91-v,h*.105,w*.91,h*.56),R(w*.335,h*.105,w*.335+v,h*.9),Polygon([(w*.335,h*.86),(w*.335+v,h*.845),(w*.545,h*.79),(w*.575,h*.905),(w*.40,h*.985),(w*.335,h*.985)]),
+        L_([(w*.985,h*.655),(w*.745,h*.79)],52),C_([(w*.555,h*.54),(w*.61,h*.68),(w*.74,h*.84),(w*.985,h*.985)],70,82)])
 def lat(c,w,h):
     v,t=min(92,w*.40),72
     if c=='H': return unary_union([R(0,0,v,h),R(w-v,0,w,h),R(0,h*.40,w,h*.40+t)])
@@ -32,5 +34,15 @@ def lat(c,w,h):
 def glyphs(z):
     if z=='中': w,h,g=486,384,28; A=[cheng(w,h),zhou(w,h)]; B=[diao(w,h),lang(w,h)]; top=[affinity.translate(q,i*(w+g),0) for i,q in enumerate(A)]; bot=[affinity.translate(q,i*(w+g),h+30) for i,q in enumerate(B)]; W,Hh,S0=2*w+g,2*h+30,h+15
     else:
-        h,g=262,16; row=lambda T,ws:[affinity.translate(lat(c,w,h),sum(ws[:i])+g*i,0) for i,(c,w) in enumerate(zip(T,ws))]; top=row('HOOK',[240,240,240,232]); bot=[affinity.translate(q,0,h+30) for q in row('WAVE',[310,240,228,174])]; W,Hh,S0=1000,2*h+30,h+15
+        h,g=276,15
+        def row(T,ws):
+            o=[]; 
+            for c,w in zip(T,ws): # 按最近距离排，不按方框排
+                q=lat(c,w,h); x=(o[-1].bounds[2] if o else 0)-90
+                if o:
+                    q=affinity.translate(q,x,0)
+                    while q.distance(o[-1])<g: q=affinity.translate(q,1,0)
+                o.append(q)
+            k=1000/o[-1].bounds[2]; return [affinity.scale(q,k,1,origin=(0,0)) for q in o]
+        top=[affinity.scale(q,1,1.10,origin=(0,0)) for q in row('HOOK',[240,238,238,236])]; bot=[affinity.translate(affinity.scale(q,1,1.10,origin=(0,h)),0,h+30) for q in row('WAVE',[322,268,246,184])]; W,Hh,S0=1000,2*h+30,h+15
     return rnd(unary_union(top)),rnd(unary_union(bot)),W,Hh,S0
