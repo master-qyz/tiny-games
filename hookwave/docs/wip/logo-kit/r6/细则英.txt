@@ -1,0 +1,10 @@
+Use the image generation tool. You are a world-class title designer finishing the logo of a sunny, funny arcade sea-fishing game: a small open motor boat goes out and fishes the waves themselves.
+ATTACHED: image 1 is the finished Chinese logo. Image 2 shows the boats and the look of the game.
+JOB: make its ENGLISH twin. Keep the same boat, person, rod, line, water, colours, light and arrangement as image 1; replace only the lettering, fitted to the same space with the same energy and drawing style. No Chinese characters.
+TEXT: exactly one word: HOOKWAVE, spelled H-O-O-K-W-A-V-E, eight letters, all plain and readable, no hooks or curls growing inside the letters that could look like extra letters. No other text.
+FINISH: final production quality. Smooth confident gouache with clean crisp edges and soft, controlled shading; absolutely no scratchy hatching, no streaks, no noise. One sun from the upper left: clear light side, clean cool shadow side, a few deliberate highlights. Pure clean whites, no cream. Disciplined palette: sunny yellow, coral red, turquoise, white, deep navy. Every edge deliberate, nothing messy, nothing cropped, a safe margin all round. Must separate clearly from a mid-blue sea and stay readable at 300 pixels wide.
+FOR ANIMATION the logo will later be cut into layers (boat, person, rod, line, letters, waves, splashes): keep these parts clearly separated in drawing, with clean overlaps.
+BANNED: metal, chrome, bevel, glass; gradients that look like a mobile ad; stars and sparkles; standard bold typefaces; Chinese ink or oriental style; black outlines; an even white sticker outline; sails; capes, headbands, logos on clothes; babyish look; photorealism; pink, magenta or purple.
+BACKGROUND: one perfectly flat solid magenta #FF00FF everywhere outside the logo and in open holes, no shadow or glow on it. Landscape canvas, logo about twice as wide as tall.
+
+DIRECTION OF THE CHINESE LOGO, FOR REFERENCE:
