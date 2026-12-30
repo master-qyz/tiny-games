@@ -1,4 +1,4 @@
-// 贴在水面上的记号：天上那条鱼的影子、落点圈、V 形浪、沙丁群的暗影、鱼嘴引到饵前的一串泡、船底下的大黑影、要顶上来的警告圈、尾迹、开锅的水。一次绘制画完。
+// 贴在水面上的记号：天上那条鱼的影子、落点圈、沙丁群的暗影、鱼嘴引到饵前的一串泡、船底下的大黑影、要顶上来的警告圈、尾迹、开锅的水。一次绘制画完。
 // 顶点直接用海面自己的公式贴着浪走，不在 CPU 上查海面高度。
 import * as THREE from 'three';
 import type { Engine } from '../src/render/engine';
@@ -8,9 +8,11 @@ import { LAYER } from '../src/render/shared';
 import { clock } from '../ride/splash';
 import { HUE, TINT } from './fishes-coat';
 
-/** shadow 鱼影（a 离水几成高）；land 落点（a 还剩几成时间 1..0，b 接得住的半径，c 鱼身半长）；shoal 鱼群（a 慌，b 抱团）；vee V 形浪（a 弯，b 劲头）；bubbles 一串泡（a 兴头，b 多远）；call 一圈圈漾开，招呼人来收；b > 0 时改成从鱼身上起、朝 +y 那头越收越小地漾过去（b 为半长，a 多强）；a < 0 时往里收；
+/** shadow 鱼影（a 离水几成高）；land 落点（a 还剩几成时间 1..0，b 接得住的半径，c 鱼身半长）；shoal 鱼群（a 慌，b 抱团）；bubbles 一串泡（a 兴头，b 多远）；call 一圈圈漾开，招呼人来收；b > 0 时改成从鱼身上起、朝 +y 那头越收越小地漾过去（b 为半长，a 多强）；a < 0 时往里收；
  * whirl 沉下去时水面拧成的漩（a 已过几成）；lurk 船底下那团大黑影（a 有多浓，b 尾巴摆到哪）；warn 它要从这儿顶上来（a 还剩几成时间 1..0，b 顶出来的半径）；trail 带颜色的尾迹；boil 开了锅的水（a 多凶）；fin 立着的背鳍（sx 半长，sy 多高）；spout 冲天的水柱（a 过了几成，sx 半宽，sy 多高） */
-export const M = { shadow: 0, land: 1, shoal: 2, vee: 3, bubbles: 4, call: 5, whirl: 6, lurk: 7, warn: 8, trail: 9, boil: 10, fin: 11, spout: 12 } as const;
+export const M = { shadow: 0, land: 1, shoal: 2, bubbles: 4, call: 5, whirl: 6, lurk: 7, warn: 8, trail: 9, boil: 10, fin: 11, spout: 12 } as const;
+/** 尾迹的颜色：0 白，其余是 TINT 里第几种脾气加一。愣头青的不用红：红只留给快断的线 */
+export const TRAIL = [new THREE.Vector3(1, 1, 1), ...TINT.map((t) => new THREE.Vector3(...(t === 'plain' ? ([1, 0.74, 0.5] as const) : HUE[t])))];
 const CAP = 120, F = 12, SEG = 10;
 const VERT = (casc: number) => /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2DArray;
@@ -18,7 +20,7 @@ in vec4 a0, a1, a2; out vec2 vQ; out vec3 vW; out vec3 vL; out vec4 vFog; flat o
 ${GLSL_LIGHT}
 ${surfGlsl(casc)}
 void main() {
-  vec2 q = position.xy, f = vec2(-sin(a1.x), -cos(a1.x)), r = vec2(cos(a1.x), -sin(a1.x)), l = q * a0.zw; if (a1.y > 10.5) l = vec2(0.0); if (a1.y > 2.5 && a1.y < 3.5) { float b = (1.0 - q.y) * a0.w; l.x += a2.x * b * b; } // V 形浪顺着它来的路弯
+  vec2 q = position.xy, f = vec2(-sin(a1.x), -cos(a1.x)), r = vec2(cos(a1.x), -sin(a1.x)), l = q * a0.zw; if (a1.y > 10.5) l = vec2(0.0);
   vec2 p = a0.xy + r * l.x + f * l.y, m, sh; float A; vec3 d = surfDisp(p, 0.4, m, A, sh); d = surfDisp(p - d.xz, 0.4, m, A, sh); vec3 w = vec3(p.x, d.y, p.y); if (a1.y > 10.5) w += (a1.y > 11.5 ? normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])) : vec3(f.x, 0.0, f.y)) * (q.x * a0.z) + vec3(0.0, (q.y * 0.5 + 0.5) * a0.w - (a1.y > 11.5 ? 0.5 : 0.12), 0.0); vW = w; vec3 to = uCam - w; float D = length(to); w += to / D * min(a1.w, D * 0.2);
   vQ = q; vL = fxLight(vW, 0.6); vFog = fxFog(vW); vA = a1; vB = vec4(a2.xyz, a0.z); vT = uTint[int(a2.w + 0.5)]; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`, FRAG = /* glsl */ `
@@ -37,9 +39,6 @@ void main() {
   else if (k < 2.5) { // 鱼群：一团软软的暗影，里头碎银子似的亮点淌来淌去；越慌越亮越碎
     vec4 n = texture(uAtlas, vec3(vW.xz * 0.05 + uT * 0.012, 5.0)); float R = length(q) + (n.b - 0.5) * 0.45, m = 1.0 - smoothstep(0.15, 0.95, R); vec2 g = vW.xz * 1.15 + vec2(sin(uT * 0.7 + vW.z * 0.4), cos(uT * 0.6 + vW.x * 0.4)) * 0.8, i = floor(g), f = fract(g) - 0.5; float h = h1(i.x * 7.0 + i.y * 31.0), t = pow(max(sin(uT * (2.2 + 3.5 * vB.x) + h * 40.0), 0.0), 6.0) * step(0.62 - 0.3 * vB.x, h), a_ = h * 6.28; f = vec2(f.x * cos(a_) - f.y * sin(a_), f.x * sin(a_) + f.y * cos(a_));
     float tw = (1.0 - smoothstep(0.6, 1.0, length(f / vec2(0.36, 0.1)))) * t * m; c = mix(vec3(0.0, 0.06, 0.19), vec3(0.8, 1.0, 1.0), tw); a = max(m * mix(0.4, 0.58, vB.y), tw * 0.9); }
-  else if (k < 3.5) { // V 形浪：两道白边，中间一道道横纹
-    float s = (1.0 - q.y) * 0.5, e = abs(q.x), arm = 0.07 + 0.8 * pow(s, 0.85), w = 0.035 + 0.07 * s, d = (e - arm) / w; vec4 f = texture(uAtlas, vec3(vW.xz * 0.34, 5.0)); float cr = d > 0.0 ? exp(-d * d * 1.6) : exp(d * 0.75), in_ = smoothstep(arm, arm * 0.4, e), rip = 0.5 + 0.5 * sin((s * 9.0 - e * e * 5.0 - uT * 0.9) * 6.2831853);
-    a = smoothstep(0.42, 0.85, cr * (0.55 + 0.75 * f.r) + 0.2 * f.b) + in_ * rip * 0.13 * (1.0 - s) + exp(-e * 14.0) * f.r * (1.0 - s) * 0.5; a *= smoothstep(0.0, 0.06, s) * pow(1.0 - s, 0.8) * vB.y; float tn = step(0.02, 3.0 - vT.r - vT.g - vT.b); c = mix(mix(vec3(0.6, 0.92, 0.97), vT * 1.25, 0.85 * tn), vec3(1.0), clamp(cr - 0.25 * tn, 0.0, 1.0)); a = max(a, tn * in_ * vB.y * 0.62 * smoothstep(0.0, 0.1, s) * pow(1.0 - s, 1.3)); }
   else if (k < 4.5) { // 一串泡：从鱼嘴往饵那边冒，离得越近剩得越短，兴头越高泡越大越急
     float D = vB.y, m = (q.y * 0.5 + 0.5) * D, x = q.x * vB.w, L = 0.74, u = m / L - uT * (1.6 + 2.6 * vB.x), px = fwidth(m) * 0.9;
     for (int j = -1; j <= 1; j++) { float i = floor(u) + float(j), h = h1(i), o = (i + 0.5 + (h1(i + 31.0) - 0.5) * 0.5 - u) * L, R = mix(0.11, 0.2, vB.x) * (0.55 + 0.75 * h), cx = (h1(i + 57.0) - 0.5) * 0.5; float d = length(vec2(x - cx, o)); float rim = 1.0 - smoothstep(px, px * 2.0 + 0.02, abs(d - R * 0.86)), in_ = 1.0 - smoothstep(R * 0.8, R, d), hi = 1.0 - smoothstep(R * 0.14, R * 0.3, length(vec2(x - cx + R * 0.35, o - R * 0.35))); a = max(a, max(rim, max(in_ * 0.3, hi))); }
@@ -79,7 +78,7 @@ export class Marks {
   private a = new Float32Array(CAP * F); private n = 0; private buf: THREE.InstancedInterleavedBuffer; private geo = new THREE.InstancedBufferGeometry(); private mesh: THREE.Mesh;
   constructor(e: Engine) {
     const p = new THREE.PlaneGeometry(2, 2, SEG, SEG), g = this.geo; g.index = p.index; g.setAttribute('position', p.getAttribute('position')); this.buf = new THREE.InstancedInterleavedBuffer(this.a, F); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 3; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
-    const mat = (c: number) => fxMaterial(false, false, VERT(c), FRAG, { ...SURF_UNIFORMS, uT: T, uTint: { value: [new THREE.Vector3(1, 1, 1), ...TINT.map((t) => new THREE.Vector3(...(t === 'plain' ? ([1, 0.74, 0.5] as const) /* 愣头青的尾迹不用红：红只留给快断的线 */ : HUE[t])))] } } as Record<string, THREE.IUniform>), casc = () => Math.max(2, e.q.cascades);
+    const mat = (c: number) => fxMaterial(false, false, VERT(c), FRAG, { ...SURF_UNIFORMS, uT: T, uTint: { value: TRAIL } } as Record<string, THREE.IUniform>), casc = () => Math.max(2, e.q.cascades);
     this.mesh = new THREE.Mesh(g, mat(casc())); this.mesh.frustumCulled = false; this.mesh.renderOrder = 43; this.mesh.layers.set(LAYER.FX); e.scene.add(this.mesh); let was = casc(); e.onQuality(() => { if (casc() === was) return; was = casc(); (this.mesh.material as THREE.Material).dispose(); this.mesh.material = mat(was); });
   }
   /** 这一帧要它在，每帧都得叫。sx sy 半宽半长（米），rot 朝向，up 往镜头方向提几米免得被浪尖切掉；tint 0 白，其余是 TINT 里第几种脾气加一 */
