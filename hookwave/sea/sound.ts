@@ -213,6 +213,7 @@ export class Desk {
       case 'jink': this.say('thrash', { v: 0.72, rate: size, pan, pr: 9, wet: 0.12, gap: 0.5 }); break;
       // 浪：推过来，呼——哗，从它来的那边；骑上去了，唰地滑起来
       case 'shove': { const b = s.boat, l = Math.hypot(b.shoveX, b.shoveZ) || 1; this.say('heave', { v: 0.32 + 0.36 * e.v, rate: 1.08 - 0.14 * e.v, pan: -0.5 * (b.shoveX * this.rx + b.shoveZ * this.rz) / l, pr: 7, gap: 1.5 }); break; }
+      case 'stage': break; // 声音那路接：大家伙进下一段
       case 'surf': this.say('mount', { v: 0.62, pr: 7, gap: 1 }); break;
       // 又磨掉它一截
       case 'drain': this.grind(e.v, e.calm, pan); break;
