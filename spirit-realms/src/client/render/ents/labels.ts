@@ -54,6 +54,8 @@ export class Labels {
   private select(seen: (e: CEnt) => boolean) {
     const c = this.c, s = c.store, me = s.me, now = s.now(), tgt = c.ctl.hud?.target.value ?? 0, thr = c.ctl.hud?.mode.value === 'throw', foc = c.ctl.focus.ent?.id ?? 0, sn = c.ctl.hud?.snare?.value?.id ?? 0, W = this.want; W.length = 0; for (const [id, t] of this.hot) if (t < now) this.hot.delete(id);
     for (const e of s.ents.values()) {
+      if (e.v.parts && s.attaching.peek()) continue;
+      if ((e.v.k === 'node' || e.v.k === 'drop') && s.tour.peek() && s.tour.peek() !== 'free') continue;
       const v = e.v; if (e.id === s.you || (v.boss && v.mood !== 'sleep')) continue; const d = Math.hypot(e.x - me.x, e.z - me.z), hot = this.hot.has(e.id), tag = e.id === tgt; let q = -1, bar = false;
       switch (v.k) {
         case 'player': if (d < 70) { q = 12 - d * 0.1; bar = true; } break;

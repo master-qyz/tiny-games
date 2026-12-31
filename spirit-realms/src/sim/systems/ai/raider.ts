@@ -1,7 +1,7 @@
 /** 掠夺者 AI：巡行→搜容器→撤离；遇敌走位放技、闪避、撤退疗伤。游方幻灵师使用同一套战斗，但点到为止 */
 import type { ActiveSlot, CompiledSkill, SkillOp } from '../../../shared/types';
 import { ATTACH } from '../../../shared/data/attach';
-import { beginBout, lightPart } from '../attach';
+import { aimGuard, lightPart } from '../attach';
 import { ACTIVE_SLOTS } from '../../../shared/types';
 import { DT, MORPH, RISE, ULT_MAX } from '../../../shared/constants';
 import { mustSpecies } from '../../../shared/data';
@@ -143,7 +143,8 @@ function guardBattle(w: World, u: RaiderEnt, dt: number) {
   if (g.lit && w.time >= g.until - 1e-6) { g.lit = undefined; w.touch(u); }
   const p = [...w.players.values()].find(q => alivePlayer(q) && (d2(q, u) < (g.beat === undefined ? 8 : 21) || w.time - u.lastHurt < 5));
   if (!p) { g.beat = undefined; b.cast = undefined; setMood(w, u, undefined); stand(w, u, dt); return; }
-  beginBout(w, p, u); setMood(w, u, 'angry'); b.tgt = p.id;
+  if (p.attach?.tour === 'robHit' || p.attach?.tour === 'robUse') { stand(w, u, dt, Math.atan2(p.x - u.x, p.z - u.z)); return; }
+  aimGuard(p, u); setMood(w, u, 'angry'); b.tgt = p.id;
   g.beat ??= w.time + .8;
   if (w.time >= g.beat - 1e-6) {
     const n = g.parts.length, keys = ACTIVE_SLOTS.filter(k => u.compiled.skills[k]);

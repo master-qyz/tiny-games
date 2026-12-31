@@ -36,6 +36,8 @@ const ripe = (e: Ent) => e.kind === 'node' ? e.hp > 0 : e.kind === 'plot' ? e.gr
 
 /** 作用于单个实体。返回是否生效 */
 export function lifeHit(w: World, src: Unit | null, e: Ent, fx: WorldFx, ctx: CastCtx, el: Element): boolean {
+  // 教学田先让人看清前两次收成，靶场的箭和夺宝者的招都不能顺便替它干活。
+  if (w.game.opts.attach && (e.kind === 'plot' || e.kind === 'bld') && e.data?._lesson && !ctx.array) return false;
   if (e.dead || e.carried !== undefined) return false; const c = cs(w), was = ripe(e); let ok = false;
   if (w.game.opts.attach && !ctx.array && ctx.key !== 'reaction') markLife(w, src, e, el, ctx);
   c.inLife++;

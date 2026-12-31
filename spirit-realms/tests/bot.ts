@@ -22,7 +22,7 @@ export class Bot {
   get conn(): FakeConn { return this.b.conns[this.i]; }
   get p() { return this.b.game.players.get('p' + this.i)!; }
   get w() { return this.b.game.worldOf(this.p); }
-  send(c: Cmd) { this.b.game.handle(this.conn, JSON.parse(JSON.stringify(c)) as Cmd); }
+  send(c: Cmd) { this.b.game.handle(this.conn, this.conn.dress(JSON.parse(JSON.stringify(c)) as Cmd)); }
   cheat(cmd: string) { this.send({ c: 'cheat', cmd }); }
   drain() {
     const l = JSON.parse(JSON.stringify(this.conn.msgs)) as SMsg[]; this.conn.clear();

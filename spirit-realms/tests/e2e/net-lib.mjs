@@ -62,13 +62,13 @@ export async function bot(server, room, name, { password, token = `bot-${name}-$
   const { WebSocket } = await import(pathToFileURL(join(ROOT, 'node_modules/ws/wrapper.mjs')).href), ws = new WebSocket(server.replace(/^http/, 'ws') + 'ws'), got = [], ents = new Map();
   const b = { ws, name, token, got, ents, you: 0, x: 0, y: 0, z: 0, world: '', closed: '', vit: null, self: {}, party: [], seq: 0, bytes: 0,
     send: c => { if (ws.readyState === 1) ws.send(JSON.stringify(c)); }, cheat: (...l) => { for (const cmd of l) b.send({ c: 'cheat', cmd }); },
-    move(x, z, a = 'run', y = b.y) { const rot = Math.atan2(x - b.x, z - b.z); b.x = x; b.z = z; b.y = y; b.send({ c: 'move', x, y, z, rot, a, seq: ++b.seq }); },
+    move(x, z, a = 'run', y = b.y) { const rot = Math.atan2(x - b.x, z - b.z); b.x = x; b.z = z; b.y = y; b.send({ c: 'move', warp: b.warp, x, y, z, rot, a, seq: ++b.seq }); },
     aim: (e, target) => ({ x: e.x, y: e.y + 0.8, z: e.z, rot: Math.atan2(e.x - b.x, e.z - b.z), pitch: 0, target }), of: m => got.filter(x => x.m === m), close: () => ws.close(),
     async until(f, ms = 15000) { const t = Date.now(); while (!f(b)) { if (Date.now() - t > ms) throw new Error(`机器人 ${name} 等不到：${f}`); await sleep(40); } } };
   ws.on('message', raw => { b.bytes += raw.length; for (const m of JSON.parse(String(raw))) {
     if (m.m !== 'snap' && m.m !== 'ents') { got.push(m); if (got.length > 800) got.shift(); }
     if (m.m === 'world') { ents.clear(); b.you = m.you; b.x = m.x; b.y = m.y; b.z = m.z; b.world = m.worldId; } else if (m.m === 'ents') { for (const v of [...(m.add ?? []), ...(m.upd ?? [])]) ents.set(v.id, v); for (const i of m.del ?? []) ents.delete(i); }
-    else if (m.m === 'snap') { b.vit = m.v; for (const u of m.u) { const e = ents.get(u[0]); if (e) { e.x = u[1]; e.y = u[2]; e.z = u[3]; e.anim = u[5]; } } } else if (m.m === 'move') { b.x = m.x; b.y = m.y; b.z = m.z; } else if (m.m === 'self') Object.assign(b.self, m.s); else if (m.m === 'party') b.party = m.p; else if (m.m === 'kick') b.closed ||= m.why;
+    else if (m.m === 'snap') { b.vit = m.v; for (const u of m.u) { const e = ents.get(u[0]); if (e) { e.x = u[1]; e.y = u[2]; e.z = u[3]; e.anim = u[5]; } } } else if (m.m === 'move') { b.x = m.x; b.y = m.y; b.z = m.z; b.warp = m.warp; } else if (m.m === 'self') Object.assign(b.self, m.s); else if (m.m === 'party') b.party = m.p; else if (m.m === 'kick') b.closed ||= m.why;
   } });
   ws.on('close', (_, why) => { b.closed ||= String(why) || '断开'; }); ws.on('error', e => { b.closed ||= e.message; });
   await new Promise((ok, no) => { ws.once('open', ok); ws.once('error', no); }); b.send({ c: 'join', name, pid: token, look: { hue: Math.floor(Math.random() * 360), hair: 0, skin: 1, robe: 0 }, room, password }); return b;

@@ -237,7 +237,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
     const W = worn.wing?.g, show = rv.wing.k > ARRIVE - .08; I.wide = worn.armor?.g.shell ? rv.armor.k : 0; I.wing = show ? W?.wing ?? null : null; I.wingKind = show ? W?.kind ?? null : null;
   };
   const M: HumanExt = {
-    root, height: (av ? FIG[av.b].TALL : 1.72) * H, radius: 0.4, get anim() { return an; }, get bust() { return bust; }, get avatar() { return avatar; }, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
+    root, height: (av ? FIG[av.b].TALL : 1.72) * H, radius: 0.4, get anim() { return an; }, get falls() { return an.falls; }, get palmSide() { return an.palmSide; }, get palmAnchor() { return an.palmAnchor; }, get bust() { return bust; }, get avatar() { return avatar; }, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
     recolor(l) { if (!avatar || gu) return false; if (avatarUse.preset) return true; const b = avatarOf(l); if (!avatar.recolor(dress(b, garb))) return false; base = b; return true; },
     slotPoint(slot, out) {
       if (slot === 'weapon' && worn.weapon) {

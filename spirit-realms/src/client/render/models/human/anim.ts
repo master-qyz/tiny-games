@@ -30,7 +30,7 @@ const AIR: Record<'jump' | 'jumpB' | 'fall' | 'swimL' | 'swimU' | 'tuck' | 'dead
   tuck: [[-0.12, 0.9, 0.3], [0.9, 0.2, 0.3], [0, -0.7, 0.7]], dead: [[-0.42, 0.98, -0.02], [-0.3, -0.3, 0.8], [-0.4, -0.9, 0]], sleep: [[-0.05, 1.02, 0.17], [0.7, 0.4, 0.5], [0.7, -0.6, 0]], eat: [[-0.045, 1.42, 0.27], [0.55, 0.8, 0.1], [0.3, 0.1, -0.9], [-0.7, -1, 0.3]], work: [[-0.1, 0.86, 0.42], [0.3, 0.2, 0.9], [0.1, -0.9, 0.4]],
   kneelR: [[-0.2, 0.68, 0.34], [0.3, 0.1, 0.95], [0, -1, 0.1]], kneelL: [[-0.02, 1.02, 0.17], [0.8, 0.3, 0.4], [0.6, -0.7, 0]], fly: [[-0.44, 1.12, -0.1], [-0.3, -0.3, 0.8], [-0.6, -0.7, -0.3], [-0.2, -0.3, -1]], hang: [[-0.36, 1.02, 0.1], [-0.2, 0.1, 0.95], [-0.5, -0.8, 0]], board: [[-0.42, 1.2, 0.14], [-0.2, 0.2, 0.9], [-0.8, -0.4, 0], [0, -1, -0.4]], boardB: [[-0.44, 1.14, -0.06], [-0.2, 0.2, 0.9], [-0.8, -0.4, 0], [0, -1, -0.4]], trail: [[-0.41, 1.0, -0.02], [-0.12, -0.97, -0.2], [-0.95, 0, 0.1], [-0.3, -0.2, -1]],
 };
-const PALM: AP = [[-.53, 1.23, .31], [-.84, .2, .45], [.25, 1, .2], [-.8, -.85, -.4]];
+const PALM: AP = [[-.56, 1.16, .32], [-.55, 0, -.83], [-.83, .07, .55], [-.62, -.88, -.62]];
 const SIT: AP = [[-.135, .865, .265], [.6, .1, .6], [0, -1, .2], [-.4, -.3, -.9]];
 /** 骑乘的手：扶颈、盘坐按膝、侧坐撑鞍与搭膝、站着前后张开、坐肩上扶头 */
 const RIDE: Record<'rein' | 'knee' | 'prop' | 'lap' | 'front' | 'rear' | 'head', AP> = {
@@ -72,6 +72,8 @@ const BURST: Record<UltStyle, [AP, AP, AP, AP]> = {
 };
 
 export class Animator {
+  palmSide = 1;
+  palmAnchor?: 'handL' | 'handR';
   ult?: { style: UltStyle; t: number; n: number };
   private ultBody(dt: number, up: number) {
     const a = this.ult; if (!a) return;
@@ -105,6 +107,7 @@ export class Animator {
   /** 步态参数与量：左脚前摆为正的摆动相 S，倒走权重 bk，胯随行进方向的拧转 tw，起步急停的惯性 acc，跑姿权重 rw */ private readonly gait: Gait; private S = 0; private bk = 0; private back = false; private tw = 0; private slow = 0; private acc = 0; private mw = 0; private rn = false; private rw = 0; /** 肩上有没有扛东西 */ private ld = 0; private sw = [0, 0]; /** 叠加前的基底姿态 */ private B = new Float32Array(N);
   /** 世界速度 / 局部速度 */ vel = new V(); loc = new V(); combat = 0; /** 转身角速度 */ get turn() { return this.yawRate; }
   private T = new Float32Array(N); readonly C = new Float32Array(N); private F = new Float32Array(N); private xf = 0; private xr = 6; private st = ''; private stT = 0; private ph = Math.random(); private first = true;
+  /** 踩实了几步 */ falls = 0;
   private last = new V(); private lastYaw = 0; private yawRate = 0; private lean = 0; private rd = 0; private mv = 0; private land = 0; private landV = 0; private airV = 0; private t = Math.random() * 20; private blink = 2; private blinkT = -1; private spd = 0; private psi = 0; private lk = 0; private gest = 0;
   private hs = [new Arm(), new Arm()]; /** 换持握姿势：起点、进度、目标 */ private a0 = [new Arm(), new Arm()]; private hp = [1, 1]; private tg: (AP | null)[] = [null, null]; /** 前臂扭转 */ private fw = [0, 0]; private sk = 0; private gw = 1; private fr = [1, 1]; private act: { c: Clip & { flip?: boolean }; t: number; dur: number; T0: number; hand: 0 | 1; k0: NonNullable<AnimState['cast']>; w: number; left: boolean; tool: boolean } | null = null; private ax = 0; private axr = 16; private fz = [new Arm(), new Arm()]; private fin = [new Arm(), new Arm()]; private ov = new Float32Array(9); private ovF = new Float32Array(9);
   W = { root: new Q(), hips: new Q(), chest: new Q(), head: new Q(), foreL: new Q(), foreR: new Q() }; P = { root: new V(), hips: new V(), chest: new V(), head: new V() }; private th = [new V(), new V()]; private shn = [new V(), new V()]; private springs: Sp[] = []; /** 当前裙片下节关节的外伸与高度 */ private skJ = [0, 0]; private bn: Record<string, THREE.Bone> = {};
@@ -185,6 +188,9 @@ export class Animator {
     this.torso(C); this.legs(C);
     // ── 双臂 ──
     const M: HoldPose = this.pickHold(H, mode, sp), first = this.first; this.gw = first ? +(mode === 'ground') : damp(this.gw, mode === 'ground' ? 1 : 0, 9, dt); this.sk = first ? +(mode === 'swim') : damp(this.sk, mode === 'swim' ? 1 : 0, 9, dt); this.rw = damp(this.rw, M === H.run && mode !== 'glide' && !brd ? 1 : 0, first ? 1e3 : 9, dt); const pr: 0 | 1 = H.left ? 1 : 0; let two = false; this.wd = damp(this.wd, brd ? 0 : (I.wide ?? 0) * (mode === 'ground' ? 1 - .5 * this.rw : mode === 'jump' || mode === 'fall' ? .7 : 0), 7, first ? 1e3 : dt);
+    this.palmSide = pr ? -1 : 1;
+    this.palmAnchor = s.palm && !H.dual && M.l !== 'two' && !I.hold && !this.act && !force && mode !== 'dead'
+      ? pr ? 'handR' : 'handL' : undefined;
     for (const h of [pr, (1 - pr) as 0 | 1]) {
       const raw = mode === 'glide' && C[RP] > 0.5 && armed && !brd && this.K !== 'cannon' && this.K !== 'lute' && (h === pr || H.dual) ? (this.K === 'gun' || this.K === 'fist' ? AIR.fly : AIR.trail) : h === pr ? M.r : M.l === 'mir' ? M.r : M.l === 'two' ? (two = true, null) : M.l && (H.left ? M.l : mirrorOnce(M.l)), fly = h === 0 ? fa : fb, A = this.hs[h], tgt: AP | null = fly && (force || !raw || (raw && h !== pr && !H.dual)) ? fly : raw, rate = mode === 'dodge' ? 14 : 5.6;   // 换姿势走缓入缓出，起手不突跳
       if (tgt !== this.tg[h]) { this.a0[h].copy(A); this.hp[h] = first || this.fr[h] > 0.99 ? 1 : 0; this.tg[h] = tgt; } if (tgt) { this.hp[h] = Math.min(1, this.hp[h] + dt * rate); A.copy(this.a0[h]).mix(this.arm(tgt, h), sm(this.hp[h])); } { const w = tgt && tgt === raw && (h === pr || H.dual) ? (raw === M.r ? M.roll ?? 0 : this.K === 'scythe' ? PI / 2 : 0) * (h ? -1 : 1) * (1 - (this.act?.w ?? 0)) : 0; o.roll[h] = first ? w : damp(o.roll[h], w, this.act ? 30 : 11, dt); } const want = tgt ? 0 : 1; this.fr[h] = first ? want : clamp(this.fr[h] + (want ? dt : -dt) * rate); const free = sm(this.fr[h]);
@@ -194,7 +200,7 @@ export class Animator {
       // 灵甲显着时整条手臂绕肩往外张 9.5 度(跑起来减半)，护臂、剑柄才不蹭裙甲；双手兵器只挪手、不斜杆
       if (this.wd > .002) { const { SHOULDER } = this.d; qX.setFromAxisAngle(ZA, (h ? 1 : -1) * this.wd * .166); v0.set(SHOULDER[0] * (h ? 1 : -1), SHOULDER[1], SHOULDER[2]); X.p.sub(v0).applyQuaternion(qX).add(v0); X.o.applyQuaternion(qX); if (!this.two || free > .5) X.q.premultiply(qX); }
       if (this.sk > 0.01) this.stroke(h, X, this.sk); if (mode === 'work') { const c = Math.sin(this.t * 5.2 + h * PI); X.p.y += c * 0.05; X.p.z += c * 0.03; } if (mode === 'eat' && h === 0) X.p.y += Math.sin(this.t * 7) * 0.015; if (mode === 'fall') { const c = Math.sin(this.t * 13 + h * 1.4); X.p.y += c * 0.05; X.p.z += Math.cos(this.t * 11 + h) * 0.05; }
-      if (s.palm && h !== pr && !H.dual && !two && !I.hold && mode !== 'swim' && mode !== 'dead') X.mix(this.arm(PALM, h), .95);
+      if (this.palmAnchor && h !== pr) X.copy(this.arm(PALM, h));
       X.p.sub(this.chest).applyQuaternion(this.W.chest).add(this.P.chest); X.q.premultiply(qF.copy(this.W.chest).slerp(this.W.root, this.rw * hw * 0.85)); X.o.applyQuaternion(this.W.chest);
     }
     // 双手握持：副手跟随主手兵刃
@@ -218,7 +224,7 @@ export class Animator {
       tA.copy(this.arm(ult.arms[i], h)).mix(this.arm(ult.arms[i + 1], h), ult.cut);
       this.place(tA, this.W.root, 0); this.fin[h].mix(tA, ult.w);
     }
-    for (const h of [0, 1] as const) this.solveArm(h, C, ult && this.ult?.style === 'field' ? .35 + .65 * ult.cut : this.rw1 > .5 && h !== pr && !H.dual && this.K !== 'fist' ? .1 : (h === pr && armed && this.fr[h] < 0.6) || (two && this.K !== 'lute') || (this.act && this.act.c.off === 'two') || (H.dual && this.fr[h] < 0.6) || this.K === 'fist' ? 1 : 0.35);
+    for (const h of [0, 1] as const) this.solveArm(h, C, this.palmAnchor && h !== pr ? .1 : ult && this.ult?.style === 'field' ? .35 + .65 * ult.cut : this.rw1 > .5 && h !== pr && !H.dual && this.K !== 'fist' ? .1 : (h === pr && armed && this.fr[h] < 0.6) || (two && this.K !== 'lute') || (this.act && this.act.c.off === 'two') || (H.dual && this.fr[h] < 0.6) || this.K === 'fist' ? 1 : 0.35);
     this.sway(dt, brd); this.look(s, mode, dt); o.board = brd; o.stow = mode === 'sit' || mode === 'ride' || mode === 'swim' || mode === 'sleep' || mode === 'eat' || mode === 'work' || mode === 'downed'; o.open = this.rw1 > 0 && this.K === 'umbrella' ? 0 : this.act?.c.open ?? (this.act && this.K === 'umbrella' ? 0 : M.open ?? (this.K === 'umbrella' ? 0 : 0.75)); if (I.wingKind === 'jet' && mode === 'glide') o.flap = 0.75; this.first = false;
   }
   /** 变身那套动作盖上来：进场很快接住，站着的做到收势才让回，还悬在半空或水里的到下砸就让回，砸不着地 */
@@ -273,7 +279,8 @@ export class Animator {
     if (r > 0.001) for (let i = 0; i < 10; i++) T[FL + i] = lerp(STAND[i], READY[i], r); const flip = HOLD[this.hk].left ? -1 : 1; T[HY] = -0.05 * r + Math.sin(t * 1.7) * 0.003; T[HX] = Math.sin(t * 0.55) * 0.012 * (1 - r) * (1 - m); T[HRZ] = -Math.sin(t * 0.55) * 0.02 * (1 - m); T[SX] = 0.02 * Math.sin(t * 1.7) + 0.07 * r - 0.01; T[HRY] = -0.3 * r * flip; T[NY] = 0.26 * r * flip; T[SZ] = Math.sin(t * 0.55) * 0.02 * (1 - m); T[NX] = -0.03 * r + Math.sin(t * 1.7 + 0.8) * 0.012;
     { const l = +((HOLD[this.hk].run.sw ?? 1) <= 0.1); this.ld = this.first ? l : damp(this.ld, l, 6, dt); }   // 肩上扛着重家伙时收着肩转，不然家伙会往脑袋上蹭
     if (m < 0.001) { this.ph = STEP; this.tw = 0; return; }   // 每次都从左脚迈出第一步
-    G.set(v); this.ph = (this.ph + dt / G.per) % 1; const ph = this.ph, run = clamp((v - 2) / 3), fast = clamp((v - 5) / 3.2), bk = sm(this.bk), ps = this.psi, sn = Math.sin(ps), cs = Math.cos(ps), wave = (p: number) => (p - G.cross) * TAU;
+    G.set(v); const half = this.ph >= .5; this.ph = (this.ph + dt / G.per) % 1; const ph = this.ph; if (half !== ph >= .5 && m > .3) this.falls++;   // 相位 0 左脚着地、0.5 右脚着地，倒走也一样
+    const run = clamp((v - 2) / 3), fast = clamp((v - 5) / 3.2), bk = sm(this.bk), ps = this.psi, sn = Math.sin(ps), cs = Math.cos(ps), wave = (p: number) => (p - G.cross) * TAU;
     // 倒走是把正走的一步倒着放；两种走法按权重混合，转身时脚不会跳
     const fwd = wave(ph), rev = wave(G.b - ph), S = this.S = lerp(Math.sin(fwd), Math.sin(rev), bk), K = lerp(Math.cos(fwd), Math.cos(rev), bk), c = lerp(Math.cos((ph - G.low) * TAU * 2), Math.cos((G.b - ph - G.low) * TAU * 2), bk), dir = 1 - 2 * bk, ln = G.lean * lerp(1, 0.35, bk), aside = Math.abs(sn);
     this.tw = damp(this.tw, wrap(this.back ? ps + PI : ps), 10, dt); const tw = this.tw, bank = this.lean, arc = clamp(this.yawRate / (2 * Math.max(this.spd, 1.5)), -0.3, 0.3);

@@ -72,7 +72,7 @@ export class Elements {
       if (into) this.crops.set(v.id, { id: into, g, base: v.def });
     }
   }
-  update(dt: number, time: number, recs: ReadonlyMap<number, Display>) {
+  update(dt: number, time: number, recs: ReadonlyMap<number, Display>, showpiece?: string) {
     const ink = this.ink;
     ink.distant = this.waves.length > 4;
     for (const w of this.waves) {
@@ -93,6 +93,7 @@ export class Elements {
       const p = root.position, t = time + v.id * .72;
       ink.distant = dist > 15 || ink.room < 3300;
       if (v.k === 'drop' && v.item && root.visible) {
+        if (v.item === showpiece) { root.visible = false; continue; }
         const age = (this.falling.get(v.id) ?? 0) + dt;
         this.falling.set(v.id, age);
         const u = sat(age * 1.45), bar = v.item.endsWith('bar');
@@ -113,7 +114,7 @@ export class Elements {
         const crop = this.crops.get(v.id), g = Number(v.data?.g);
         if (crop && (crop.base !== v.def || g < crop.g)) this.crops.delete(v.id);
         else if (crop) crop.g = g;
-        const id = this.crops.get(v.id)?.id ?? v.def;
+        const id = v.data?.wheat === 'purple' ? 'thunderwheat' : v.data?.wheat === 'green' ? 'greenwheat' : this.crops.get(v.id)?.id ?? v.def;
         if (id === 'lanternpumpkin' && !v.hosts?.length) {
           const q = plus(p, 0, .44);
           goods(ink, this.m, id, q, 1.12, t * .06);
@@ -137,7 +138,7 @@ export class Elements {
         }
       }
       if (el && mark && (v.hpp ?? 1) > 0) {
-        const f = sat(1 - mark.age / 8);
+        const f = sat(1 - mark.age / 8) * (v.data?.wheat === 'green' ? .14 : 1);
         if (el === 'water' || el === 'fire') root.userData.sheen = (el === 'water' ? 1 : -1) * f;
         this.coat(v, p, el, t, f);
       }

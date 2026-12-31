@@ -213,7 +213,14 @@ const SHAPE: Record<string, F> = {
 export const SHAPE_OF: Record<string, string> = { sword: 'metal', blade: 'metal', scythe: 'metal', spear: 'metal', needle: 'metal', bullet: 'gun', missile: 'gun', arrow: 'bow', note: 'lute', coin: 'coin', soul: 'ghost', skull: 'ghost', bat: 'ghost', gear: 'gear', drone: 'gear', bubble: 'bubble', lantern: 'bell', sun: 'bell', star: 'bell', moon: 'bell', clock: 'clock', wolf: 'beast', dragon: 'beast', claw: 'beast', fang: 'beast', meteor: 'fall' };
 /** 脚步：地表质感 */
 const STEP: Record<string, F> = {
-  grass: s => { s.many(5, 0, 0.09, x => s.noise(x, s.rr(0.02, 0.04), s.rr(0.3, 0.7), s.rr(1700, 3800), 1800, { col: 'w', a: 0.006 })); s.tone(0, 0.07, 130, 70, 0.5); },
+  // 脚跟轻轻压实，草叶弯下去、脚尖再蹭出来：两阵沙沙首尾相接。不用正弦（会咚）、不用分开的短粒（会嚓嚓响）
+  grass: s => {
+    const k = s.rr(0.88, 1.14), leaf = s.gate(0, 0.34, 240, 0.55), b = s.rr(0.03, 0.05);
+    s.noise(0, 0.1, 0.34, 520 * k, 240, { type: 'lowpass', q: 0.4, a: 0.014 });
+    s.noise(0.004, 0.2, 0.62, 1500 * k, 900 * k, { q: 0.45, a: 0.02, hold: 0.025, to: leaf });
+    s.noise(b, 0.27, s.rr(0.6, 0.8), 2400 * k, 1300 * k, { q: 0.45, a: 0.035, hold: 0.03, to: leaf });
+    s.noise(b, 0.2, 0.06, 4600, 4000, { type: 'highpass', col: 'w', q: 0.4, a: 0.035, hold: 0.02, to: leaf });
+  },
   sand: s => { s.noise(0, 0.15, 0.9, 1500, 700, { a: 0.03, q: 0.8 }); s.tone(0, 0.08, 100, 60, 0.35); },
   rock: s => { s.smp('log', s.rr(60, 65), 0, 0.5); s.noise(0, 0.04, 0.6, 1900, 1100, { a: 0.001 }); s.grit(0.04, 1500, 0.3); s.tone(0, 0.06, 170, 85, 0.5); },
   snow: s => { s.many(9, 0, 0.13, x => s.grit(x, s.rr(1300, 2900), s.rr(0.35, 0.8), s.rr(0.01, 0.02))); s.noise(0, 0.13, 0.45, 800, 500, { a: 0.02 }); },
@@ -264,7 +271,7 @@ export function resolve(key: string): Recipe | null {
     case 'op': { const z = Math.min(2, Math.max(0, +(c ?? 0) || 0)); return isEl(b) && Object.hasOwn(OPS, a) ? OPS[a](b, K[z], z) : null; }
     case 'reaction': return a ? reaction(a) : null;
     case 'cry': case 'beast': { const m = b || 'call', d = m === 'roar' ? 2.8 : m === 'call' || m === 'die' ? 2.4 : 1.5; return a ? X(d, m === 'roar' ? 1.35 : m === 'hurt' ? 0.55 : m === 'idle' ? 0.55 : 0.8, m === 'roar' ? 0.5 : 0.22, s => beastCall(s, a, m), m === 'idle' || m === 'hurt' ? 2 : 1) : null; }
-    case 'step': return Object.hasOwn(STEP, a) ? X(0.26, 0.36, 0.03, STEP[a], 4) : null;
+    case 'step': return Object.hasOwn(STEP, a) ? a === 'grass' ? X(0.38, 0.22, 0.02, STEP[a], 8) : X(0.26, 0.36, 0.03, STEP[a], 4) : null;
     case 'stomp': return X(0.8, 1, 0.2, s => { s.tone(0, 0.35, 88, 30, 1); s.noise(0, 0.2, 0.7, 600, 90, { type: 'lowpass' }); STEP[Object.hasOwn(STEP, a) ? a : 'rock'](s); }, 2);
     case 'node': return Object.hasOwn(NODE, a) ? X(0.55, 0.8, 0.12, NODE[a], 4) : null;
     case 'break': return Object.hasOwn(NODE, a) ? X(1.2, 0.9, 0.2, s => { NODE[a](s); NAMED.demolish.f(s); if (a === 'crystal') s.many(8, 0.05, 0.5, x => s.smp('glass', s.rr(80, 98), x, 0.2, 0.3)); }, 2) : null;

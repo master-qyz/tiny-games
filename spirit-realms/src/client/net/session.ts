@@ -13,9 +13,9 @@ export async function openLocal(save: GameSave | null, onMsgs: OnMsgs, onSave: (
   try {
     const W = (await import('./sim.worker?worker&inline')).default; const w = new W();
     await new Promise<void>((ok, no) => { const tm = setTimeout(() => no(new Error('worker 超时')), 8000); w.onerror = e => { clearTimeout(tm); no(new Error(e.message || 'worker 启动失败')); }; w.onmessage = e => { if ((e.data as HostOut).t === 'ready') { clearTimeout(tm); ok(); } }; });
-    w.onerror = e => console.error('[sim worker]', e.message); w.onmessage = e => recv(e.data as HostOut);
+    w.onerror = e => console.error('[sim worker]', e.message); w.onmessage = e => { if ((e.data as HostOut).t === 'bye') w.terminate(); else recv(e.data as HostOut); };
     const post = (m: HostIn) => w.postMessage(m); post(start);
-    return { kind: 'local', send: c => post({ t: 'cmd', c }), switchStyle: choice => post({ t: 'style', choice }), pause: on => post({ t: 'pause', on }), close: () => { post({ t: 'stop' }); setTimeout(() => w.terminate(), 400); } };
+    return { kind: 'local', send: c => post({ t: 'cmd', c }), switchStyle: choice => post({ t: 'style', choice }), pause: on => post({ t: 'pause', on }), /* 等它存完回话再关：卡的时候一次存档能拖过半秒，到点硬关会丢掉上回自动存档之后的东西 */ close: () => { post({ t: 'stop' }); setTimeout(() => w.terminate(), 15000); } };
   } catch (e) {
     console.warn('Worker 不可用，改为主线程模拟', e); const { SimHost } = await import('./host'); const h = new SimHost(recv);
     h.recv(start); return { kind: 'local', send: c => h.recv({ t: 'cmd', c }), switchStyle: choice => h.recv({ t: 'style', choice }), pause: on => h.recv({ t: 'pause', on }), close: () => h.recv({ t: 'stop' }) };

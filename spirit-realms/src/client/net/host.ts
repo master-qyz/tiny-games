@@ -7,7 +7,7 @@ import type { Cmd, SMsg } from '../../shared/protocol';
 import type { GameSave } from '../../shared/types';
 import { DT } from '../../shared/constants';
 export type HostIn = { t: 'style'; choice?: UltStyle } | { t: 'start'; save: GameSave | null; mode?: 'attach' } | { t: 'cmd'; c: Cmd } | { t: 'pause'; on: boolean } | { t: 'stop' };
-export type HostOut = { t: 'ready' } | { t: 'msgs'; ms: SMsg[] } | { t: 'save'; save: GameSave } | { t: 'err'; e: string };
+export type HostOut = { t: 'ready' } | { t: 'msgs'; ms: SMsg[] } | { t: 'save'; save: GameSave } | { t: 'err'; e: string } | { t: 'bye' };
 export class SimHost {
   private game?: Game; private timer?: ReturnType<typeof setInterval>; private acc = 0; private last = 0; private paused = false; private errText = ''; private errAt = 0;
   private conn = { id: 'local', remote: false, send: (ms: unknown[]) => this.out({ t: 'msgs', ms: ms as SMsg[] }), close: () => {} };
@@ -21,6 +21,7 @@ export class SimHost {
       else if (m.t === 'pause') { this.paused = m.on; this.last = performance.now(); }
       else if (m.t === 'stop') { clearInterval(this.timer); this.game?.saveNow(); this.game = undefined; }
     } catch (e) { this.out({ t: 'err', e: String((e as Error).stack ?? e) }); }
+    if (m.t === 'stop') this.out({ t: 'bye' });
   }
   private step() {
     const n = performance.now(); if (this.paused || !this.game) { this.last = n; return; }

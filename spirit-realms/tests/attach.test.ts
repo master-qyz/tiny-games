@@ -11,6 +11,7 @@ import { markLife, reactionOf, trigger } from '../src/sim/combat/react';
 import { lifeHit } from '../src/sim/combat/life';
 import { applyStatus } from '../src/sim/combat/status';
 import { cs, uc } from '../src/sim/combat/state';
+import { platform } from '../src/sim/combat/summon';
 import { svc } from '../src/sim/services';
 import { viewOf } from '../src/sim/views';
 import { beforeSkill, lightPart, trialInst } from '../src/sim/systems/attach';
@@ -20,27 +21,169 @@ import { getItem } from '../src/shared/data';
 import { nearChests } from '../src/sim/systems/progress/bag';
 import { REACTIONS } from '../src/shared/data/reactions';
 import { collidersFor } from '../src/shared/physics';
-import type { Ent, NodeEnt } from '../src/sim/ents';
-import { harvest } from '../src/sim/systems/home/plots';
+import type { BldEnt, Ent, NodeEnt } from '../src/sim/ents';
+import { addPlot, sow, harvest } from '../src/sim/systems/home/plots';
 
 const join = { c: 'join', pid: 'solo', name: '试招', look: { hue: 0, hair: 0, robe: 0, skin: 0 } } as const;
 const rider = (sp: string): Rider => ({ uid: sp, sp, loose: true });
-function trial() {
-  const g = attachTrial(42), msgs: SMsg[] = [], fx: FxEvent[] = [];
+function enter(seed = 42) {
+  const g = attachTrial(seed), msgs: SMsg[] = [], fx: FxEvent[] = [];
   const conn = { id: 'solo', remote: false, close() {}, send(ms: unknown[]) {
     for (const m of ms as SMsg[]) { msgs.push(m); if (m.m === 'fx') fx.push(...m.e); }
   } };
-  const p = g.join(conn, join)!, w = g.worldOf(p), a = p.attach!, u = [...w.units.values()].find(q => q.kind === 'raider')!, guard = u.guard!;
+  const p = g.join(conn, join)!, w = g.worldOf(p), a = p.attach!;
   const send = (c: Cmd) => g.handle(conn, c), tick = (n = 1) => { for (let i = 0; i < n; i++) g.tick(); };
   const go = (e: { x: number; y: number; z: number }, dx = 0) => { p.x = e.x + dx; p.y = e.y; p.z = e.z; w.reindex(p); };
   const bld = (id: string) => [...home(w).all].find(e => e.def.id === id)!;
-  const plots = [...home(w).plots], melons = plots.filter(q => q.crop === 'pumpkin');
+  return { g, w, p, a, send, tick, go, bld, fx, msgs };
+}
+// 作业单测用旧场的间距与二十格麦田，避免近处多一件家什改变点选次序。
+function trial() {
+  const { g, w, p, a, send, tick, go, bld, fx, msgs } = enter();
+  send({ c: 'tourSkip' }); tick(30); a.point = undefined;
+  send({ c: 'palm', uid: a.hand.find(r => r.sp === 'dewmoth')!.uid });
+  const { x, z } = w.state.yard;
+  const move = (e: Ent, i: number, j: number) => { e.x = x + i; e.z = z + j; e.y = w.ground(e.x, e.z); w.reindex(e); };
+  const sites: Record<string, number[][]> = {
+    well: [[-6.6, 0]], scarecrow: [[-1.05, 7.6], [3.05, 7.6]], lamp_stone: [[12.1, 7.6], [12.1, -1.6]],
+    lamp_paper: [[-9.2, 7.7], [-9.2, -7.7]], chest_wood: [[-.5, 1]], brazier: [[-6, 11]],
+    ore_copper: [[-1, -6.9]], ore_darkiron: [[-1, -5.3]], rock_blue: [[.2, -6.2]], tree_green: [[-1.4, 3.5], [4, 2.9]],
+  };
+  for (const e of w.ents.values()) if (e.kind === 'node' || e.kind === 'bld') {
+    const [i, j] = sites[e.def.id].shift()!; move(e, i, j);
+  }
+  for (let i = 6; i < 20; i++) {
+    const q = addPlot(w, x + i, p.y, z - 20, p.pid); q.data = { _seed: 'wheat' }; sow(w, q, 'wheat');
+  }
+  for (const [c, dx, dz, width] of [['wheat', 0, -4, 4], ['rice', 1.7, -7.2, 3], ['pumpkin', .3, 1.3, 3]] as const) {
+    [...home(w).plots].filter(q => q.crop === c).forEach((q, i) => { move(q, dx + i % width, dz + Math.floor(i / width)); q.growth = i % 2 ? .52 : 1; q.water = .45; });
+  }
+  const gong = bld('brazier'); go(gong); send({ c: 'interact', id: gong.id });
+  const u = [...w.units.values()].find(q => q.kind === 'raider')!, guard = u.guard!;
+  move(u, -4, 13.5); move(p, -4, -3.5); svc.recompile(p); p.hp = p.stats.maxHp; fx.length = msgs.length = 0;
+  const plots = [...home(w).plots].sort((r, s) => +(s.crop === 'wheat') - +(r.crop === 'wheat')), melons = plots.filter(q => q.crop === 'pumpkin');
   const aim = { x: u.x, y: u.y + .8, z: u.z, rot: 0, pitch: 0, target: u.id };
   const loose = (sp: string) => { const r = rider(sp); a.hand.unshift(r); send({ c: 'palm', uid: r.uid }); return r; };
   const use = (e: Host, ...sps: string[]) => { go(e); for (const sp of sps) { loose(sp); send({ c: 'attach', to: e.id }); } };
   const beat = (n: number, ctx = makeCtx(p, 'ice')) => deal(w, u, u.stats.maxHp * A.crack * n, { src: p, ctx });
   return { g, w, p, a, u, guard, send, tick, go, bld, plots, melons, aim, fx, msgs, loose, use, beat };
 }
+
+describe('小院五幕', () => {
+  it.each([0, 420])('等 %i 拍再放灯，六格都变色，单箭变三箭，夺宝保护到结算', wait => {
+    const { a, w, p, go, tick, bld, send, fx, msgs } = enter();
+    const well = bld('well'), field = [...home(w).plots];
+    expect(home(w).all.size).toBe(1); expect(field).toHaveLength(6);
+    expect(Math.hypot(p.x - well.x, p.z - well.z)).toBeLessThan(2);
+    expect(field.every(q => q.data?.wheat === 'dry' && !q.water)).toBe(true);
+    send({ c: 'attach' }); tick(9); expect(a.palm).toBeUndefined();
+    expect(fx.some(e => e.f === 'knock' && e.sp === 'dewmoth')).toBe(true);
+    tick(10); expect(field.every(q => q.water && q.data?.wheat === 'green')).toBe(true);
+    expect(bld('lamp_paper')).toBeUndefined(); tick(62);
+    const lamp = bld('lamp_paper'); expect(a.tour).toBe('lampPut');
+    tick(wait); go(lamp, -1); send({ c: 'attach' }); tick(22);
+    expect(a.tour).toBe('lampLook');
+    expect(fx.flatMap(e => e.f === 'knock' ? [e.sp] : [])).toEqual(['dewmoth', 'voltel', 'dewmoth']);
+    expect(field.every(q => q.data?.wheat === 'purple' && q.growth === 1)).toBe(true);
+    expect(bld('dummy')).toBeUndefined(); tick(69);
+    expect(a.tour).toBe('shotPlain'); expect(a.palm).toBeUndefined();
+    const dummy = bld('dummy');
+    expect(Math.hypot(p.x - dummy.x, p.z - dummy.z)).toBeCloseTo(6.5);
+    expect(field.every(q => Math.hypot(q.x - p.x, q.z - p.z) > 4)).toBe(true);
+    send({ c: 'cast', key: 'weapon', aim: p.aim }); tick();
+    expect(a.tour).toBe('shotPut'); expect(a.hand.find(b => b.uid === a.palm)?.sp).toBe('leafox');
+    send({ c: 'attach' }); tick(8); expect(a.tour).toBe('shotLook');
+    expect(fx.flatMap(e => e.f === 'cast' && e.arrows ? [e.arrows] : [])).toEqual([1, 3]);
+    expect(field.every(q => !harvest(w, q) && q.data?.wheat === 'purple')).toBe(true);
+    tick(60); expect(a.tour).toBe('robHit');
+    const u = w.get(a.point!);
+    if (u?.kind !== 'raider') throw Error('缺夺宝者');
+    expect(u.name).toBe('夺宝者'); expect(u.guard!.parts).toHaveLength(3);
+    p.hp = 1; deal(w, p, 500, { src: u }); expect(p.hp).toBe(1); expect(p.downed).toBeUndefined();
+    const hit = () => deal(w, u, 600, { src: p, ctx: makeCtx(p, 'ice') });
+    hit(); hit(); tick(); expect(a.tour).toBe('robUse');
+    expect(a.hand.find(b => b.uid === a.palm)?.sp).toBe('cindercub');
+    send({ c: 'attach' }); tick(8); expect(a.tour).toBe('robRest');
+    const yard = w.state.yard!;
+    platform(w, p, { op: 'platform', kind: 'ice', radius: 2, dur: 10 }, 'ice', yard.x + 1, p.y + 1, yard.z + 5, 10, makeCtx(p, 'ice'));
+    const ice = cs(w).platforms[0]; expect(w.get(ice)?.kind).toBe('platform');
+    for (let i = 0; i < 7 && u.hp > 0; i++) hit();
+    tick(2); expect(a.tour).toBe('ownPut'); expect(a.hand).toHaveLength(6);
+    expect(a.aim).toBeUndefined(); expect(fx.filter(e => e.f === 'snatch')).toHaveLength(3);
+    expect(a.hand.find(b => b.uid === a.palm)?.sp).toBe('pebblehog');
+    expect(bld('brazier')).toBeUndefined();
+    const straw = bld('scarecrow'), stone = bld('lamp_stone');
+    const node = [...w.ents.values()].filter(e => e.kind === 'node');
+    expect(node).toHaveLength(1);
+    send({ c: 'attach' }); send({ c: 'attach' }); tick(16); expect(a.tour).toBe('ownPick');
+    expect(hosts(straw)).toHaveLength(1);
+    expect(node[0]).toMatchObject({ hp: 4, wet: 'rock' }); expect(hosts(straw)[0].sp).toBe('pebblehog');
+    tick(wait); send({ c: 'palm', uid: a.hand.find(r => r.sp === 'cindercub')!.uid }); tick();
+    expect(a.tour).toBe('ownFire'); expect(a.on.weapon?.map(r => r.sp)).toEqual(['leafox']);
+    send({ c: 'attach' }); tick(15); expect(a.tour).toBe('ownLook'); expect(node[0].hp).toBe(0);
+    tick(80); expect(a.tour).toBe('moveUp'); expect(a.point).toBe(stone.id);
+    send({ c: 'carry', id: stone.id }); tick(2); expect(a.tour).toBe('moveDown');
+    send({ c: 'place', x: 0, z: 0 }); tick(); expect(a.carrying).toBe(stone.id);
+    go(a.site!); tick(2); expect(a.inRing).toBe(true);
+    send({ c: 'place' }); tick(8); expect(a.tour).toBe('moveLook'); expect(a.carrying).toBeUndefined();
+    expect(stone.x).toBeCloseTo(yard.x - 7.95); expect(hosts(stone)[0].sp).toBe('cindercub');
+    tick(80); expect(a.tour).toBe('free');
+    // 头一样照着卡做：烬尾狸从灯里回到手上，箭头指着稻边的草人，两只都放进去才收走
+    expect(a.hand.find(r => r.uid === a.palm)?.sp).toBe('cindercub'); expect(hosts(stone)).toHaveLength(0); expect(w.get<BldEnt>(a.point!)!.def.id).toBe('scarecrow'); expect(a.point).not.toBe(straw.id);
+    const got = msgs.flatMap(m => m.m === 'array' && m.a.item ? [m.a] : []);
+    expect(got.map(a => a.item)).toEqual(expect.arrayContaining(['thunderwheat', 'copperbar', 'coal']));
+    expect(got.find(a => a.item === 'copperbar')?.steps.map(s => s.sp)).toEqual(['pebblehog', 'cindercub']);
+    expect(bld('brazier').data.gong).toBe(true); expect(w.get(ice)).toBeUndefined(); expect(cs(w).platforms).toHaveLength(0);
+    tick(650);
+    expect(a.earned).toEqual(['thunderwheat', 'copperbar', 'coal']);
+    const crow = [...home(w).all].find(e => e.def.id === 'scarecrow' && e !== straw)!;
+    const melon = [...home(w).plots].find(q => q.crop === 'pumpkin')!;
+    for (const target of [crow, melon]) {
+      go(target, -.8);
+      for (const sp of ['cindercub', 'dewmoth']) {
+        send({ c: 'palm', uid: a.hand.find(r => r.sp === sp)!.uid }); tick();
+        expect(a.hand.find(r => r.uid === a.palm)?.sp).toBe(sp);
+        send({ c: 'attach', to: target.id }); tick(19);
+      }
+      expect(a.earned?.at(-1)).toBe(target === crow ? 'firerice' : 'lanternpumpkin');
+      expect(a.point).toBeUndefined();
+    }
+    expect(a.earned).toHaveLength(5);
+    send({ c: 'attach' }); tick(10); expect(a.primed).toBe(false);
+    expect(a.on.weapon?.map(r => r.sp)).toEqual(['leafox']);
+  });
+  it.each([7, 42, 153])('只照台词按住普攻，首场一分钟内结束，六只不被后来的挤掉 · %i', seed => {
+    const { a, w, p, go, tick, bld, send } = enter(seed);
+    send({ c: 'attach' }); tick(81);
+    go(bld('lamp_paper'), -1.8); send({ c: 'attach' }); tick(91);
+    send({ c: 'cast', key: 'weapon', aim: p.aim }); tick(); send({ c: 'attach' }); tick(67);
+    expect(a.tour).toBe('robHit');
+    for (let i = 0; i < 1200 && a.tour !== 'ownPut'; i++) {
+      if (a.tour === 'robUse') { if (!a.primed) send({ c: 'attach' }); }
+      else if (!(i % 2)) send({ c: 'attack', aim: p.aim });
+      tick();
+    }
+    expect(a.tour).toBe('ownPut'); expect(p.downed).toBeUndefined();
+    const ids = a.hand.map(b => b.uid);
+    expect(new Set(ids).size).toBe(6); expect(a.hand.some(b => b.loose)).toBe(false);
+    send({ c: 'tourSkip' }); tick(30); expect(a.tour).toBe('free');
+    go(bld('brazier')); send({ c: 'interact', id: bld('brazier').id });
+    for (const id of ids) expect(p.save.beasts.filter(b => b.uid === id)).toHaveLength(1);
+  });
+  it('六只各住一处，换回后旧住处空出来', () => {
+    const { a, w, go, send, tick } = enter();
+    send({ c: 'tourSkip' }); tick(30);
+    const homes = [...home(w).all].filter(e => getHost(w, e.id)).slice(0, 6);
+    for (const e of homes) {
+      const uid = a.palm; go(e, 1); send({ c: 'attach', to: e.id });
+      expect(hosts(e)[0].uid).toBe(uid); expect(a.palm).not.toBe(uid);
+    }
+    expect(a.palm).toBeUndefined(); expect(Object.keys(a.home)).toHaveLength(6);
+    const uid = hosts(homes[0])[0].uid;
+    send({ c: 'palm', uid }); expect(hosts(homes[0])).toHaveLength(0);
+    expect(a.palm).toBe(uid); expect(a.home[uid]).toBeUndefined();
+  });
+});
 
 describe('附身与出招', () => {
   it('单机宿主按 mode 开场，收到附身快照，退出不发存档', () => {
@@ -52,24 +195,28 @@ describe('附身与出招', () => {
     } finally { host.recv({ t: 'stop' }); vi.useRealTimers(); }
     expect(out.filter(m => m.t === 'err' || m.t === 'save')).toEqual([]);
     const snap = out.flatMap(m => m.t === 'msgs' ? m.ms : []).find(m => m.m === 'snap');
-    expect(snap?.v.attach?.hand.map(r => r.sp)).toEqual(['dewmoth', 'cindercub', 'magnetoad']);
+    expect(snap?.v.attach?.hand.map(r => r.sp)).toEqual(['dewmoth']);
+    expect(snap?.v.attach?.tour).toBe('wellPut');
   });
-  it('开场三只，家养不进招，远处不能安家，交战时强制取最新一只', () => {
-    const { p, a, w, send, bld, go, tick, msgs } = trial(), well = bld('well');
-    expect(a.hand.map(x => x.sp)).toEqual(['dewmoth', 'cindercub', 'magnetoad']);
+  it('六只都能上招，远处不能安家，兵器冷却时自动出下一招', () => {
+    const { p, a, w, send, bld, go, tick, fx } = trial(), well = bld('well');
+    expect(a.hand.map(x => x.sp)).toEqual(['dewmoth', 'voltel', 'cindercub', 'pebblehog', 'leafox', 'magnetoad']);
     expect(p.lv).toBe(20); expect(p.compiled.ult).toBeUndefined();
     send({ c: 'attach', to: well.id }); expect(hosts(well)).toHaveLength(0);
-    send({ c: 'attach' }); tick(); expect(msgs).toContainEqual(expect.objectContaining({ m: 'toast', text: '先打下来一只' }));
-    go(well); p.lastHurt = w.time; a.hand.unshift(rider('voltel'), rider('cindercub'));
-    send({ c: 'attach', to: well.id }); expect(a.palm).toBe('voltel'); expect(a.primed).toBe(true);
-    send({ c: 'attach' }); expect(a.primed).toBe(false);
+    send({ c: 'attach' }); tick(10); expect(a.on.weapon?.[0].sp).toBe('dewmoth');
+    expect(a.palm).toBe(a.hand[1].uid); expect(a.primed).toBe(false);
+    go(well); p.lastHurt = w.time; send({ c: 'attach' }); tick(10);
+    expect(hosts(well)).toHaveLength(0); expect(a.on.wing?.[0].sp).toBe('voltel');
+    expect(fx.filter(e => e.f === 'cast' && e.src === p.id)).toHaveLength(2);
   });
   it('普攻、冷却和失败不消耗预备，第一发就是三矢，叫回不换阵', () => {
     const { p, a, loose, aim, send, tick, fx } = trial();
+    for (const k of ACTIVE_SLOTS) p.cds[k] = 2;
     loose('leafox'); send({ c: 'attach' }); send({ c: 'attack', aim });
-    p.cds.weapon = 2; send({ c: 'cast', key: 'weapon', aim }); expect(a.primed).toBe(true);
-    tick(45); fx.length = 0;
-    send({ c: 'cast', key: 'weapon', aim }); tick();
+    expect(a.primed).toBe(true); expect(a.autoCast).toBeUndefined();
+    send({ c: 'cast', key: 'weapon', aim }); expect(a.primed).toBe(true);
+    tick(38); expect(a.primed).toBe(true); expect(a.on.weapon).toBeUndefined(); fx.length = 0;
+    tick(4);
     expect(fx.filter(e => e.f === 'op' && e.op === 'proj' && e.src === p.id)).toHaveLength(3);
     expect(a.on.weapon?.[0].uid).toBe('leafox'); expect(a.primed).toBe(false);
     const cd = p.cds.weapon; send({ c: 'detach', from: 'weapon' });
@@ -97,9 +244,9 @@ describe('附身与出招', () => {
       const sk = p.compiled.skills.weapon!;
       fireProcs(w, p, 'hit', u, makeCtx(p, sk.element, { skillId: 'galehawk.weapon', procs: sk.procs }), u);
     };
-    fire(); const key = [...uc(p).icd.keys()].find(k => String(k).startsWith('proc:galehawk.weapon:'))!;
-    expect(uc(p).icd.get(key)).toBe(0); send({ c: 'detach', from: 'weapon' });
-    w.time = 1; fire(); expect(uc(p).icd.get(key)).toBe(0);
+    const start = w.time; fire(); const key = [...uc(p).icd.keys()].find(k => String(k).startsWith('proc:galehawk.weapon:'))!;
+    expect(uc(p).icd.get(key)).toBe(start); send({ c: 'detach', from: 'weapon' });
+    w.time += 1; fire(); expect(uc(p).icd.get(key)).toBe(start);
   });
   it('关闭开关与缺省的逐条消息、随机数和编阵一致', () => {
     function play(attach?: boolean) {
@@ -160,11 +307,12 @@ describe('守卫', () => {
     const normal = svc.spawnRaider(game.world('verdant'), 'guard', 20, u.x, u.z);
     expect(normal.guard).toBeUndefined(); expect(normal.stats.maxHp).not.toBe(A.introHp);
   });
-  it('交手五秒内客户端与服务端都只认招，场内扫描不标红、落星不留矿', () => {
+  it('交手和停战都能直接放进井里，场内扫描不标红、落星不留矿', () => {
     const { g, w, p, bld, go, send, fx, tick } = trial(), well = bld('well');
     go(well); p.lastHurt = w.time;
     tick(99); expect(g.vitals(p).attach?.fighting).toBe(true);
-    send({ c: 'attach', to: well.id }); expect(hosts(well)).toHaveLength(0);
+    send({ c: 'attach', to: well.id }); expect(hosts(well).map(b => b.sp)).toEqual(['dewmoth']);
+    send({ c: 'detach', from: well.id }); expect(hosts(well)).toHaveLength(0);
     tick(2); expect(g.vitals(p).attach?.fighting).toBeFalsy();
     send({ c: 'attach', to: well.id }); expect(hosts(well)).toHaveLength(1);
     svc.castOps(w, p, [{ op: 'special', id: 'scan' }, { op: 'special', id: 'sprout', arg: 'meteor_star', count: 2 }], makeCtx(p, 'rock'));
@@ -173,7 +321,7 @@ describe('守卫', () => {
   });
   it('亮着加成，锁定不跳，单发共享上限，补位重编，最后一只四分身随敌倒下', () => {
     const { w, p, a, u, beat, guard, send, tick, fx, msgs } = trial(), [q, r] = guard.parts;
-    expect(guard.parts.map(x => x.sp).sort()).toEqual(['leafox', 'pebblehog', 'voltel']);
+    expect(guard.parts.map(x => x.sp).sort()).toEqual(['cindercub', 'magnetoad', 'pebblehog']);
     expect(new Set(guard.parts.map(x => x.sp)).size).toBe(3); expect(Object.keys(u.compiled.skills)).toHaveLength(3);
     lightPart(w, u, r.uid); expect(a.aim?.uid).toBe(r.uid);
     beat(.05); expect(r.crack).toBeCloseTo(.05 * A.litMul);
@@ -192,7 +340,8 @@ describe('守卫', () => {
     for (const k of ACTIVE_SLOTS) expect(u.compiled.skills[k]?.species).toBe(guard.parts[0].sp);
     beat(.1); expect(guard.parts).toHaveLength(1); beat(10); tick();
     expect(fx.filter(e => e.f === 'snatch')).toHaveLength(3);
-    expect(msgs.find(m => m.m === 'bout')?.b).toMatchObject({ attached: 1, best: 0, mid: 0 });
+    expect(a.aim).toBeUndefined(); expect(a.on.wing?.[0].uid).toBe(q.uid);
+    expect(fx.filter(e => e.f === 'attach' && !e.back && e.sp === q.sp && e.slot === 'wing')).toHaveLength(1);
     expect(a.hand.filter(r => r.loose)).toHaveLength(3);
   });
   it('一招致死也不越过裂纹上限，临时第五只顶掉最早的并解除附着', () => {
@@ -204,7 +353,7 @@ describe('守卫', () => {
     expect(hosts(well)).toHaveLength(0); expect(a.home.voltel).toBeUndefined();
     const gong = bld('brazier'); go(gong); send({ c: 'knock', id: gong.id });
     expect(w.get(u.id)).toBeUndefined(); expect(a.hand.filter(r => r.loose)).toHaveLength(A.loose);
-    expect(p.save.beasts).toHaveLength(7);
+    expect(p.save.beasts).toHaveLength(10);
   });
   it('预警中部位被摘，马上重新起手，不放消失的招也不空等一拍', () => {
     const { u, guard, send, beat, go, tick, fx } = trial(); go(u, 6); tick(18);
@@ -372,7 +521,7 @@ describe('四招六客', () => {
 });
 
 describe('摆阵 · 落点、反应与归属', () => {
-  it('开场的院子，散摆且独立生长', () => {
+  it('二十格试验田，散摆且独立生长', () => {
     const { w, plots, bld, tick, p, a, guard } = trial();
     const all = [...home(w).all], sites = all.filter(e => types.some(t => t === e.def.id));
     expect(types.map(t => all.filter(e => e.def.id === t).length)).toEqual([1, 2, 2, 2]);
@@ -585,7 +734,7 @@ describe('摆阵 · 搬动、传递与入箱', () => {
     const { w, p, go, bld, send, tick, msgs, fx, a } = trial(), { x, z } = w.state.yard;
     for (const [i, id] of ['well', 'scarecrow'].entries()) {
       const e = bld(id);
-      go(e, 2); send({ c: 'palm', uid: a.hand[i].uid }); send({ c: 'attach', to: e.id });
+      go(e, 2); send({ c: 'palm', uid: a.hand.find(r => r.sp === (i ? 'cindercub' : 'dewmoth'))!.uid }); send({ c: 'attach', to: e.id });
       send({ c: 'carry', id: e.id }); send({ c: 'place', x: x - 6 + i * 3, z: z - 2 });
       expect(e.x).toBe(x - 6 + i * 3); expect(e.z).toBe(z - 2);
     }

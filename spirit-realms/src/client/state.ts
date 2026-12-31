@@ -14,12 +14,14 @@ import { angDiff, lerp } from '../shared/math';
 export interface CEnt { id: number; v: EntView; x: number; y: number; z: number; rot: number; anim: AnimName; hpr: number; speed: number; buf: { t: number; x: number; y: number; z: number; rot: number }[]; born: number; rev: number }
 export interface WorldInfo { key: string; def: WorldDef; seed: number; tier: number; terrain: Terrain; cols: ColliderSet; weather: WeatherId }
 type Ev = {
-  bout: Extract<SMsg, { m: 'bout' }>['b'];
   world: WorldInfo; add: CEnt; upd: CEnt; del: CEnt; fx: FxEvent; move: Extract<SMsg, { m: 'move' }>; impulse: Extract<SMsg, { m: 'impulse' }>; toast: Extract<SMsg, { m: 'toast' }>; loot: ItemStack[];
   open: Extract<SMsg, { m: 'open' }>; dialog: Extract<SMsg, { m: 'dialog' }>; realmEnd: RealmResult; discover: Extract<SMsg, { m: 'discover' }>; kick: string; welcome: Extract<SMsg, { m: 'welcome' }>; chat: Extract<SMsg, { m: 'chat' }>; seek: Extract<SMsg, { m: 'seek' }>;
 };
 const DELAY = 0.1, LATE = 0.04;
 export class Store {
+  partScreen = new Map<string, { x: number; y: number }>();
+  palmScreen?: { x: number; y: number; air?: boolean };
+  goalCrop?: string;
   yard?: { x: number; z: number };
   placeWhy?: { at: number; reason: string };
   arrays = signal<ArrayView[]>([]);
@@ -32,6 +34,15 @@ export class Store {
   drumAt = signal<number | undefined>(undefined);
   vit: Signal<Vitals | null> = signal(null);
   /** 在附身试玩场里。角色状态每秒来二十次，界面只问在不在场时读这个，免得跟着重画 */ attaching = computed(() => !!this.vit.value?.attach);
+  private lastTrial?: Vitals['attach'];
+  trial = computed(() => {
+    const a = this.vit.value?.attach;
+    if (a && JSON.stringify(a) === JSON.stringify(this.lastTrial)) return this.lastTrial;
+    return this.lastTrial = a;
+  });
+  tour = computed(() => this.vit.value?.attach?.tour);
+  primed = computed(() => !!this.trial.value?.primed && !this.trial.value.flying);
+  downed = computed(() => this.vit.value?.downed !== undefined);
   time = signal(0.3); day = signal(1); weather: Signal<WeatherId> = signal('clear');
   profile: Signal<SelfSections['profile'] | null> = signal(null);
   bag: Signal<SelfSections['bag']> = signal([]); hot: Signal<SelfSections['hot']> = signal([]);
@@ -70,7 +81,7 @@ export class Store {
   /** 推进地形生成约 ms 毫秒，完成后进入新世界并补放积压消息 */
   pump(ms: number) { const h = this.held; if (!h) return; const t = stepTerrain(mustWorld(h.m.def), h.m.seed, h.m.realm?.tier, ms); if (!t) return; this.held = null; this.loading.value = false; this.enter(h.m, t); this.recv(h.rest); }
   /** 离开对局：丢弃未完成的切换 */
-  drop() { this.arrays.value = []; this.placeWhy = undefined; this.carried.value = undefined; this.held = null; this.loading.value = false; this.quiet.value = 0; }
+  drop() { this.arrays.value = []; this.goalCrop = undefined; this.placeWhy = undefined; this.carried.value = undefined; this.held = null; this.loading.value = false; this.quiet.value = 0; }
   private enter(m: Extract<SMsg, { m: 'world' }>, terrain: Terrain) {
     for (const e of this.ents.values()) this.emit('del', e); this.ents.clear(); this.carried.value = undefined;
     // world 先于试玩传送到达，院心以原出生平地取整后前移十米。
@@ -102,7 +113,6 @@ export class Store {
         if (!list.some(b => a.item ? b.item === a.item : b.react === a.react)) this.arrays.value = [...list, a];
         break;
       }
-      case 'bout': this.emit('bout', m.b); break;
       case 'fx': for (const e of m.e) this.emit('fx', e); break;
       case 'self': { const s = m.s; if (s.profile) this.profile.value = s.profile; if (s.bag) this.bag.value = [...s.bag]; if (s.hot) this.hot.value = [...s.hot]; if (s.beasts) this.beasts.value = [...s.beasts]; if (s.presets) this.presets.value = [...s.presets]; if (s.loadout) this.loadout.value = s.loadout; if (s.sheet) this.sheet.value = s.sheet; if (s.quests) this.quests.value = { ...s.quests }; if (s.codex) this.codex.value = { ...s.codex }; if (s.progress) this.progress.value = { ...s.progress }; if (s.ways) this.ways.value = s.ways; if (s.realm !== undefined) this.realm.value = s.realm; break; }
       case 'env': this.time.value = m.time; this.day.value = m.day; this.weather.value = m.weather; if (this.info) this.info.weather = m.weather; break;

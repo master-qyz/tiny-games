@@ -17,7 +17,7 @@ export class Yard {
   private actions: Actions;
   private preview: Arrange;
   elements: Elements;
-  constructor(private ink: Ink, private models: Shapes, c: Ctx) {
+  constructor(private ink: Ink, private models: Shapes, private c: Ctx) {
     this.actions = new Actions(ink, models); this.preview = new Arrange(c, ink); this.elements = new Elements(ink, models);
   }
   dispose() { this.preview.dispose(); }
@@ -25,6 +25,15 @@ export class Yard {
     if (!r) return fallback;
     const k = perch(r.e.v);
     return k ? origin(at(r), k, r.e.rot) : plus(at(r), 0, r.e.v.k === 'drop' ? .37 : .62);
+  }
+  embers(p: Point, t: number, age: number) {
+    const fade = sat((3.7 - age) * 1.6);
+    if (!fade) return;
+    for (let i = 0; i < 11; i++) {
+      const b = i * 2.4, q = plus(p, sin(b) * .43, .19, cos(b) * .39);
+      this.actions.flame(q, (.65 + .22 * sin(i * 5 + t * 11)) * fade, t + i, fade);
+      this.ink.star(plus(q, 0, .48 + (i * .33 + t * .68) % .73), .062, gold, fade);
+    }
   }
   forget(r: Display, recs: ReadonlyMap<number, Display>) {
     this.elements.forget(r.e.id);
@@ -52,7 +61,9 @@ export class Yard {
       if (e.v.def === 'scarecrow') { root.rotation.y = e.rot; root.position.y = e.y; }
     }
     const held = this.preview.update(recs, time);
-    this.actions.update(dt, recs); this.elements.update(dt, time, recs);
+    this.actions.update(dt, recs);
+    const beat = this.c.store.tour.peek();
+    this.elements.update(dt, time, recs, beat === 'ownLook' ? 'copperbar' : beat === 'moveLook' ? 'coal' : undefined);
     for (const r of recs.values()) {
       const v = r.e.v, hosts = v.hosts;
       if (!hosts?.length || !r.root || r.dist > 40 && held?.id !== v.id) continue;
@@ -101,7 +112,7 @@ export class Yard {
         const bColor = hue[b.sp];
         this.ink.sprite(plus(perch, 0, .26 * w), 1.53 * w * scale, bColor, .39);
         this.ink.ring(perch, w * .28 * scale, .023, bColor, .86);
-        this.models.guest(b.sp, perch, w * scale, rot + (b.sp === 'leafox' || b.sp === 'pebblehog' ? -.39 : 0) + .27 * cos(v.id) + .17 * sin(t * 1.8), sin(t * 3 + i));
+        this.models.guest(b.sp, perch, w * scale, Math.PI + rot + (b.sp === 'leafox' || b.sp === 'pebblehog' ? -.39 : 0) + .27 * cos(v.id) + .17 * sin(t * 1.8), sin(t * 3 + i));
         for (let j = 0; j < 4; j++) this.ink.star(around(perch, t + j * 1.57, w * .43, (.3 + .26 * sin(j + t * 2)) * w), .038 * w, bColor, .78);
       }
     }

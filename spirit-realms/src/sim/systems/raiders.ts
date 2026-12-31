@@ -46,7 +46,7 @@ function spawnRaider(w: World, squad: string, lv: number, x: number, z: number):
     kind: 'raider', squad, gear, compiled: c, loot: [], ai: newBrain(w), look: { hue: w.rng.int(0, 359), hair: w.rng.int(0, 5), skin: w.rng.int(0, 3), robe: w.rng.int(0, 5) }, x, y: w.ground(x, z), z, rot: w.rng.range(-3, 3), radius: 0.42, height: 1.7, name: w.rng.pick(free.length ? free : NAMES), lv, faction: 'raider', team: squad,
     hp: base.maxHp, base, stats: cloneStats(base), shield: 0, element: sp?.element, gauges: {}, statuses: [], buffs: [], anim: 'idle', animLock: 0, vx: 0, vy: 0, vz: 0, cds: {}, lastHurt: -99, lastCombat: -99, dmgBy: {},
   });
-  if (trial) { u.guard = { parts: trial.parts, until: 0 }; u.element = undefined; }
+  if (trial) { u.name = '夺宝者'; u.guard = { parts: trial.parts, until: 0 }; u.element = undefined; }
   const a = brain(u); a.lead = ![...w.units.values()].some(e => e.kind === 'raider' && e !== u && e.squad === squad && e.ai.lead); if (w.tier) { const s = svc.rollLoot(w, w.tier, 0); if (s) u.loot.push(s); }
   a.kit = { insts, lo }; a.gearDrops = () => gearDrops(w, u, rows, w.tier ? 0.08 + w.tier * 0.04 : 0.3); svc.refreshStats(u); return u;
 }

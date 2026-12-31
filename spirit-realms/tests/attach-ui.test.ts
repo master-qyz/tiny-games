@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cellAt, choices, houseFocus, PalmPress, partCmd, tray } from '../src/client/input/attach';
+import { pickFocus } from '../src/client/input/focus';
+import type { Ctx } from '../src/client/contract';
+import type { CEnt } from '../src/client/state';
 import type { AttachView } from '../src/shared/data/attach';
 import type { EntView } from '../src/shared/protocol';
 
@@ -9,6 +12,25 @@ const a: AttachView = { hand, palm: '0', home: {}, on: { wing: [{ ...hand[0], ui
 const v: EntView = { id: 7, k: 'bld', def: 'well', x: 1, y: 0, z: 0, rot: 0 };
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe('仅在附身场', () => {
+  it('踩在灯脚边，转身也不会把再来一次切成放进瓜里', () => {
+    const ent = (v: EntView): CEnt => ({ ...v, v, anim: 'idle', hpr: 1, speed: 0, buf: [], born: 0, rev: 1 });
+    const lamp = ent({ ...v, def: 'lamp_paper', hosts: [hand[0]] });
+    const melon = ent({ ...v, id: 8, x: 2.8, z: .1, k: 'plot', def: 'pumpkin', data: { g: 1 } });
+    const ctx = { store: { now: () => 0, ents: new Map([[7, lamp], [8, melon]]), vit: { value: { attach: a } } } } as unknown as Ctx;
+    expect(pickFocus(ctx, 1.04, 0, .08, 0, 1, .7, lamp, null)).toBe(lamp);
+    expect(pickFocus(ctx, 2.4, 0, .08, 1, 0, 1.57, lamp, null)).toBe(melon);
+    lamp.v.hosts = [];
+    expect(pickFocus(ctx, 1.62, .01, .04, -.12, .99, 1.5, lamp, null)).toBe(lamp);
+    expect(pickFocus(ctx, 2.4, 0, .08, 1, 0, 1.57, lamp, null)).toBe(melon);
+  });
+  it('小院只用灵兽条换兽，按住附身键也只触发一次放入', () => {
+    vi.useFakeTimers(); vi.stubGlobal('window', globalThis); vi.stubGlobal('innerWidth', 844); vi.stubGlobal('innerHeight', 390);
+    const state = { ...a, tour: 'free' as const }, tap = vi.fn(), send = vi.fn(), p = new PalmPress(() => state, send, tap);
+    p.begin(performance.now(), 770, 210, false); vi.advanceTimersByTime(800);
+    expect(p.menu.value).toBeNull(); p.end(performance.now(), false);
+    expect(tap).toHaveBeenCalledTimes(1); expect(send).not.toHaveBeenCalled();
+    expect(houseFocus({ ...v, hosts: [hand[0]] }, state)?.acts.map(q => q.act)).toEqual(['knock']);
+  });
   it('轻点一次，220 毫秒弹出，滑动松手只换兽或叫回，取消不出手', () => {
     vi.useFakeTimers(); vi.stubGlobal('window', globalThis); vi.stubGlobal('innerWidth', 360); vi.stubGlobal('innerHeight', 720);
     const send = vi.fn(), tap = vi.fn(), press = new PalmPress(() => a, send, tap);
@@ -59,7 +81,7 @@ describe('仅在附身场', () => {
     expect(partCmd({ ...e, parts: [{ ...e.parts![0], last: true }] }, a)).toBeUndefined();
   });
   it('井边预告取掌心，住进去后取屋主，熟瓜地可敲', () => {
-    expect(houseFocus(v, a)).toMatchObject({ label: '附身 · 甘霖井', note: '井上聚起一朵云，把旁边的地都浇透', acts: [] });
+    expect(houseFocus(v, a)).toMatchObject({ label: '甘霖井', note: '井上聚起一朵云，把旁边的地都浇透', acts: [] });
     expect(houseFocus({ ...v, hosts: [hand[1]] }, a)).toMatchObject({ label: '旋叶井', acts: [{ act: 'knock' }, { act: 'detach', hold: true }] });
     expect(houseFocus({ ...v, k: 'plot', def: 'pumpkin', hosts: [hand[2]] }, a)?.label).toBe('山君瓜');
   });

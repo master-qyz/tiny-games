@@ -11,7 +11,7 @@ export const ATTACH = {
   /** 吃掉夺宝者几成血量的伤害才掉一只；一次施放最多敲掉一只的几成(招式能打几十下，不封顶就一招清空) */ crack: .22, castCap: .5,
   /** 剩三只、两只、一只时，隔几秒必放一招 */ beat: [2.6, 3.2, 4],
   /** 试玩守卫共用底子，免得随机到三只甲厚的拖慢整局 */
-  introHp: 5200, guardHp: 13300, guardDef: 65, skillMul: .7, basicMul: 1,
+  introHp: 1750, guardHp: 13300, guardDef: 65, skillMul: .7, basicMul: 1,
   /** 雷火连环命中沿用界主的爆发保护，按最大气血计算 */
   burst: .065, rate: .019, mercy: .42,
   /** 最后一只的攻守补偿。多段雷火、治疗和厚甲按实战折算 */
@@ -135,19 +135,19 @@ export const ATTACH_POWER: Record<string, Partial<Record<ActiveSlot, number | [a
 export const attachable = (sp?: string) => !!sp && sp in ATTACH_BEASTS;
 
 // ───────── 给界面看的状态 ─────────
-export interface Rider { uid: string; sp: string; /** 打下来的，只有它能附在招上 */ loose?: boolean }
+export interface Rider { uid: string; sp: string; /** 未结算的战利品 */ loose?: boolean }
 export interface AttachView {
-  /** 交战后五秒内只可附招 */ fighting?: boolean;
+  tour?: import('./attach-tour').BeatId; point?: number; /** 领着做头一样时，该拿哪只放到 point 上 */ need?: keyof typeof import('./attach-tour').RICE; site?: { x: number; y: number; z: number }; inRing?: boolean; flying?: ActiveSlot;
+  /** 摆出目标时立即点亮，发现册还要等收割、入箱 */ earned?: string[];
+  /** 交战后五秒内延后弹发现卡 */ fighting?: boolean;
   /** 手上托着的那只 */ palm?: string;
   /** 能拿到手上的：打下来的在前，家里养的在后 */ hand: Rider[];
-  /** 已经按过附身键，等着附给下一个放出去的幻技 */ primed?: boolean;
+  /** 等待可用招式或玩家指定冷却中的招式 */ primed?: boolean;
   /** 附在四位幻技上的 */ on: Partial<Record<ActiveSlot, Rider[]>>;
   /** 住在家什里的：uid -> 实体 id */ home: Record<string, number>;
   /** 眼下对准的敌人与部位；auto=没点过，跟着亮的走 */ aim?: { id: number; uid: string; auto: boolean };
 }
 /** 敌人身上附着的一只。crack=裂到几成；last=最后一只，打不下来，跟它一起倒 */
 export interface PartView { uid: string; sp: string; slot: ActiveSlot; crack: number; last?: boolean }
-/** 打完一个的小结 */
-export interface BoutView { sec: number; got: string[]; attached: number; /** 从打下来到附上去，最快与通常几秒 */ best?: number; mid?: number }
 /** 家里头一回起某种反应、出某种产物。steps 按实际先后：谁先沾上、谁后沾上、谁收下、谁送走，没有的不写 */
 export interface ArrayView { steps: { sp: string; perch: Perch }[]; /** 反应 id */ react?: string; /** 产物的物品 id */ item?: string }

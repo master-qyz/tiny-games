@@ -39,6 +39,13 @@ describe('走跑', () => {
     expect(slip.reduce((a, b) => a + b, 0) / slip.length / v).toBeLessThan(.03); expect(Math.max(...slip) / v).toBeLessThan(.08);
     if (v > 4) expect(air / 180).toBeGreaterThan(.2); else if (v < 2) expect(air).toBe(0);
   });
+  it('脚步声的拍子就是落脚的拍子：起步、走、跑、倒退都在脚踩实的那一两帧里响', () => {
+    for (const [v, dir] of [[1.6, 0], [3, 0], [5, 0], [8.2, 0], [4, Math.PI]] as const) {
+      const d = new Doll('f').run(1, 0), dt = 1 / 60, high: number[] = [0, 0]; let n = d.an.falls, hits = 0; const low = (k: string) => Math.min(d.at(k, 0, -.08, -.075).y, d.at(k, 0, -.08, .15).y);
+      for (let i = 0; i < 300; i++) { d.step(dt, v, {}, dir); const y = [low('footL'), low('footR')]; if (d.an.falls !== n) { expect(d.an.falls).toBe(n + 1); n++; hits++; expect(Math.min(...y), `${v} 第 ${i} 帧`).toBeLessThan(.012); expect(Math.max(...high), '落下前是抬着的').toBeGreaterThan(.012); high.fill(0); } y.forEach((q, k) => { high[k] = Math.max(high[k], q); }); }
+      expect(Math.abs(hits - 5 / d.g.per * 2)).toBeLessThan(2.5);
+    }
+  });
   it('面朝目标侧走、后退，绕圈跑：脚都不打滑，后退不会迈成向前跑', () => {
     for (const [name, go, face, spin] of [['右侧', 1.57, 0, 0], ['斜退', 2.4, 0, 0], ['倒退', Math.PI, 0, 0], ['绕圈', 0, 0, 1.5]] as const) {
       const d = new Doll('f'), v = 5, dt = 1 / 60, slip: number[] = [], prev: (number[] | null)[] = [null, null]; let r = 0;

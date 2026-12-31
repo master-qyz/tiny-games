@@ -9,8 +9,9 @@ export const perch = (v: EntView) => v.k === 'bld' ? perchOf(v.def) : v.k === 'p
 export function houseFocus(v: EntView, a: AttachView): Focus | null {
   const k = perch(v); if (!k) return null;
   const host = v.hosts?.[0], sp = host ?? a.hand.find(r => r.uid === a.palm), art = sp && ATTACH_BEASTS[sp.sp]?.on[k];
-  if (host) return { label: art?.name ?? PERCHES[k], acts: [{ key: 'F', label: '敲一下', act: 'knock' }, { key: '长按F', label: '叫回', act: 'detach', hold: true }] };
-  return { label: '附身 · ' + (art?.name ?? PERCHES[k]), note: art?.hint ?? '按住附身，挑一只灵兽', acts: [] };
+  if (host && a.tour) return { label: art?.name ?? PERCHES[k], acts: [{ key: 'F', label: '再来一次', act: 'knock' }] };
+  if (host) return { label: art?.name ?? PERCHES[k], acts: [{ key: 'F', label: '再来一次', act: 'knock' }, { key: '长按F', label: '叫回', act: 'detach', hold: true }] };
+  return { label: art?.name ?? PERCHES[k], note: art?.hint ?? '点下方头像换灵兽', acts: [] };
 }
 export function partCmd(v: EntView, a: AttachView, pick?: string): Cmd | undefined {
   const parts = v.parts; if (!parts?.length || parts[0].last) return;
@@ -59,6 +60,7 @@ export class PalmPress {
     const open = () => {
       if (this.panel.peek()) return;
       const a = this.state(); if (!a) return;
+      if (a.tour) return;
       const t = tray(choices(a), innerWidth, innerHeight, x, y);
       if (key && document.pointerLockElement) {
         const i = Math.max(0, t.list.findIndex(b => b.uid === a.palm));
@@ -84,7 +86,7 @@ export class PalmPress {
     const h = this.held; if (!h || h.key !== key) return;
     this.advance(at); const t = this.panel.peek();
     this.cancel(); if (!this.state()) return;
-    if (at - h.at < HOLD) return this.tap();
+    if (!t || at - h.at < HOLD) return this.tap();
     const b = t?.list[t.over]; if (b) this.send(b.from ? { c: 'detach', uid: b.uid, from: b.from } : { c: 'palm', uid: b.uid });
   }
   cancel() { clearTimeout(this.held?.timer); this.held = undefined; this.panel.value = null; }

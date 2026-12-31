@@ -45,6 +45,7 @@ export interface RidePose { seat: 'astride' | 'side' | 'perch' | 'lotus' | 'stan
 export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }
 export interface BeastModel extends Model { sp: string }
 export interface HumanModel extends Model {
+  /** 踩实了几步：每落一脚加一，脚步声跟着它响 */ readonly falls: number;
   recolor?(look: PlayerSave['look']): boolean;
   resetOrbit?(): void;
   alignOrbit?(s: AnimState, dt: number): void;                        // 角色冻住时镜头仍能转
@@ -57,6 +58,8 @@ export interface HumanModel extends Model {
   setUltGauge(style: import('../shared/data/ult-styles').UltStyle, seg: number, pins?: number): void;
   /** 变身：四位常显、更亮、更外扩；sp=领头灵兽，null 结束 */ setMorph(sp: string | null): void;
   /** 灵装上的眼睛注视此点(世界坐标，引用保留)；null 看前方 */ focus?(p: THREE.Vector3 | null): void; /** 远处省去装备粒子与小件投影 */ far?(on: boolean): void;
+  readonly palmSide?: number;
+  readonly palmAnchor?: 'handL' | 'handR';
   anchors: Record<'handR' | 'handL' | 'back' | 'head' | 'chest' | 'relic', THREE.Object3D>;
 }
 export type CreateBeast = (sp: string, o?: { shiny?: boolean; mut?: string; scale?: number; boss?: boolean; lod?: 0 | 1 }) => BeastModel;

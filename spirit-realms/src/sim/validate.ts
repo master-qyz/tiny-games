@@ -4,7 +4,7 @@ const T: Record<Cmd['c'], Record<string, string>> = {
   setLook: { look: 'o' },
   join: { name: 's', pid: 's', look: 'o', room: 's?', password: 's?' }, ping: { t: 'n' },
   move: { warp: 'i?', x: 'n', y: 'n', z: 'n', rot: 'n', a: 's', seq: 'i', jump: 'a?' }, attack: { aim: 'a' }, cast: { press: 'i?', at: 'n?', queued: 'n?', key: 's', aim: 'a' }, dodge: { rot: 'n' },
-  attach: { to: 'i?' }, palm: { uid: 's' }, detach: { from: 'v', uid: 's?' }, knock: { id: 'i' }, carry: { id: 'i' }, place: { x: 'n?', z: 'n?' }, part: { id: 'i', uid: 's0' },
+  attach: { to: 'i?', aim: 'a?' }, tourSkip: {}, palm: { uid: 's' }, detach: { from: 'v', uid: 's?' }, knock: { id: 'i' }, carry: { id: 'i' }, place: { x: 'n?', z: 'n?' }, part: { id: 'i', uid: 's0' },
   interact: { id: 'i', act: 's?', arg: 'v?' }, useItem: { slot: 'i', aim: 'a' }, tool: { item: 's', aim: 'a' },
   inv: { op: 's', a: 'i', b: 'i?', n: 'i?' }, hot: { i: 'i', item: 's0' }, chest: { id: 'i', op: 's', slot: 'i?', n: 'i?' }, craft: { recipe: 's', n: 'i', station: 'i?' },
   build: { bld: 's', x: 'n', y: 'n', z: 'n', rot: 'i' }, demolish: { id: 'i' },

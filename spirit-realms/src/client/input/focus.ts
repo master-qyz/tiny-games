@@ -22,9 +22,9 @@ export const isNight = (t: number) => t < 0.25 || t >= 0.75;
 export function actsOf(c: Ctx, e: CEnt): Focus | null {
   const v = e.v, s = c.store, d = (v.data ?? {}) as Record<string, any>;
   const a = s.vit.value?.attach; if (a) {
-    if (d.gong) return one('铜锣', '换对手');
-    if (a.fighting) return null;
+    if (d.gong) return one('铜锣', '再来一个对手');
     const h = houseFocus(v, a); if (h) return h;
+    if (a.fighting) return null;
   }
   switch (v.k) {
     case 'player': return v.id !== s.you && v.downed ? one(v.name ?? '同伴', '救起', { act: 'revive' }, '靠近并保持站位') : null;
@@ -99,7 +99,9 @@ export function pickFocus(c: Ctx, x: number, y: number, z: number, fx: number, f
     let s = d + (1 - cam) * 1.1 + (1 - body) * 0.7 + (BIAS[v.k] ?? 0) - (e === cur ? 0.5 : 0);
     if (v.k === 'node') { const k = getNode(v.def ?? '')?.kind; if (k === 'tree' || k === 'rock' || k === 'ore') s += 0.8; } else if (v.k === 'beast' && v.owner !== undefined) s += 1.8; else if (v.k === 'bld' && v.def?.startsWith('door')) s -= 0.6;
     else if (v.k === 'plot') s += !v.def ? (sow ? 0 : 0.5) : +(v.data?.g ?? 0) >= 1 ? -0.7 : 0;   // 手边有熟了的，先收，不让更近的空地挡住收割
-    if (host) s -= 1; if (s >= bs) continue; const f = actsOf(c, e); if (!f || (!f.acts.length && !f.note)) continue; if (!host && !f.acts.length) s += 0.6; if (s < bs) { bs = s; best = e; }
+    // 竹灯能穿过，走过灯心几厘米朝向分就会反号，从灯里叫回灵兽时别跳到旁边的瓜。
+    if (host) s = l < (e === cur ? .85 : .6) ? d - 5 : s - 4;
+    if (s >= bs) continue; const f = actsOf(c, e); if (!f || (!f.acts.length && !f.note)) continue; if (!host && !f.acts.length) s += 0.6; if (s < bs) { bs = s; best = e; }
   }
   return best;
 }

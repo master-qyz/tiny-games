@@ -80,12 +80,13 @@ export function addBoost(w: World, e: Plot, el: Element, n: number) {
 // ───── 播种与收割 ─────
 export function sow(w: World, e: Plot, crop: string, owner?: string): boolean {
   const c = getCrop(crop); if (!c || e.crop || e.dead) return false;
-  if (w.game.opts.attach) clearMark(w, e);
+  if (w.game.opts.attach) { clearMark(w, e); if (e.data) delete e.data.wheat; }
   e.crop = crop; e.growth = 0; e.dry = 0; e.boost = {}; e.liked = 0; e.care = e.rainbow = false; if (owner) e.owner = owner; if (c.climate?.includes(w.def.id as never)) e.quality += 0.2;
   show(w, e, true); magic(w, 'plant', e, 0.2); return true;
 }
 export interface HarvestOpt { array?: ArraySource; p?: PlayerEnt | null; sink?: (s: ItemStack) => void; /** 设施收割：留种自动补种 */ replant?: boolean; dbl?: number; quiet?: boolean }
 export function harvest(w: World, e: Plot, o: HarvestOpt = {}): { crop: string; n: number; q: number } | null {
+  if (w.game.opts.attach && e.data?._lesson) return null;
   const c = e.crop ? getCrop(e.crop) : undefined; if (!c || e.growth < 1 || e.dead) return null; const r = w.rng, p = o.p ?? null, mods = p?.stats.mods ?? {};
   const rider = w.game.opts.attach && c.id === 'pumpkin' ? e.data?.hosts?.[0]?.sp : undefined;
   const into = traceOf(e)?.into;
@@ -109,7 +110,7 @@ export function harvest(w: World, e: Plot, o: HarvestOpt = {}): { crop: string; 
   if (rider === 'dewmoth') emit({ id: 'dewdrop', n: 2 });
   if (rider === 'magnetoad') emit({ id: 'windstone', n: 1 });
   if (mutated) emit({ id: out.seed, n: r.chance(0.4) ? 2 : 1 }); else if (!o.replant && !c.regrow && r.chance(0.35 + Math.min(0.3, mods.luck ?? 0))) emit({ id: c.seed, n: 1 });
-  if (w.game.opts.attach) clearMark(w, e);
+  if (w.game.opts.attach) { clearMark(w, e); if (e.data) delete e.data.wheat; }
   e.boost = {}; e.liked = 0; e.fert = e.care = e.rainbow = false; e.quality = 1; e.dry = 0; e.cold = 0;
   if (c.regrow) e.growth = clamp(c.regrow, 0, 0.95); else { e.crop = undefined; e.growth = 0; if (o.replant || e.data?._seed) sow(w, e, c.id); }
   show(w, e, true); if (!o.quiet) { magic(w, 'harvest', e, 0.4); if (mutated) w.fx({ f: 'text', x: e.x, y: e.y + 1.2, z: e.z, text: `异变·${out.name}`, color: '#ffcf3c' }); }

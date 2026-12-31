@@ -17,7 +17,8 @@ export class Arrange {
     if (this.id !== id) this.dispose();
     const r = recs.get(id ?? this.c.ctl.focus.ent?.id ?? -1), v = r?.e.v, terrain = s.info?.terrain;
     if (!v || !movable(v) || !s.vit.peek()?.attach || !terrain) return;
-    const { x, z } = moving ? ahead(s.me, this.c.ctl.yaw) : v;
+    const lesson = s.tour.peek() === 'moveDown';
+    const { x, z } = moving ? ahead(s.me, this.c.ctl.yaw + (lesson ? -1.55 : 0)) : v;
     const p = new V(x, terrain.height(x, z) + .095, z), c = hue[v.hosts?.[0]?.sp ?? ''] ?? 0xffcf53;
     const lift = plus(p, 0, .35 + .09 * Math.sin(time * 3));
     if (moving) {
@@ -26,7 +27,7 @@ export class Arrange {
         this.c.engine.scene.add(this.ghost.root);
       }
       if (r?.root) r.root.visible = false;
-      this.ghost.set(!obstruction(v, p, s), lift.y - p.y);
+      this.ghost.set(lesson || !obstruction(v, p, s), lift.y - p.y);
       this.ghost.root.position.copy(lift); this.ghost.root.rotation.y = v.rot;
       const hand = recs.get(s.you)?.human?.anchors.handL.getWorldPosition(new V()), k = perch(v);
       if (hand) {
@@ -42,6 +43,7 @@ export class Arrange {
       ink.ring(p, .48, .12, c); ink.ring(p, .34, .059, W);
       ink.pool(p, 1.58, c, .9);
     }
+    if (lesson) return { id, lift };
     const { r: radius, focus, pick, centers, hits } = preview(v, p, Array.from(s.ents.values(), e => e.v));
     const alpha = moving ? 1 : .32;
     const circle = (o: Point, radius: number, f: number) => {

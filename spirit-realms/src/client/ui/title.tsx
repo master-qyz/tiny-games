@@ -23,7 +23,7 @@ import { showcase } from '../render/world/title';
 import { getSpecies } from '../../shared/data';
 import { ELEMENT_INFO, SLOT_INFO } from '../../shared/data/elements';
 
-type View = 'home' | 'saves' | 'new' | 'online' | 'settings' | 'help' | 'look';
+type View = 'home' | 'saves' | 'new' | 'online' | 'settings' | 'help' | 'look' | 'tour';
 const ago = (t: number) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : m < 1440 ? `${Math.floor(m / 60)} 小时前` : m < 43200 ? `${Math.floor(m / 1440)} 天前` : new Date(t).toLocaleDateString('zh-CN'); };
 const played = (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} 分钟` : `${(s / 3600).toFixed(1)} 小时`;
 /** 载入帷幕：等第一帧世界数据到来 */
@@ -34,12 +34,20 @@ async function enter(name: string, title: string, f: () => Promise<void>) {
 const play = (app: App, save: GameSave) => { app.audio.unlock(); return enter(save.name, '灵息流转，天地初开', async () => { setLocal('last', { id: save.id }); await app.startLocal(save); }); };
 const LOGIN_WAIT = 12000;
 
+const Item = ({ children, sub, onClick, main, icon }: { icon: string; children: ComponentChildren; sub?: ComponentChildren; onClick: () => void; main?: boolean }) => <button class={cx('mi', main && 'main', (icon === 'morph' || icon === 'paw') && 'trial')} onClick={onClick}><Ico id={icon} /><b>{children}</b>{sub && <span>{sub}</span>}</button>;
+
 export function Title({ app }: { app: App }) {
   const [view, go] = useState<View>(titleView.peek()), [saves, setSaves] = useState<SaveMeta[] | null>(null), own = !app.world.showTitle, small = compact.value, tall = portrait.value;
   const reload = () => listSaves().then(l => setSaves(l.sort((a, b) => b.at - a.at)), () => setSaves([])); useEffect(() => { void reload(); app.audio.music('title'); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && view !== 'home') { e.preventDefault(); invite.value = ''; go(view === 'new' ? 'saves' : 'home'); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [view]);
   const lastId = getLocal('last', { id: '' }).id, last = saves?.find(s => s.id === lastId) ?? saves?.[0], resume = async (id: string) => { const s = await getSave(id); if (s) await play(app, s); else toast('存档读取失败', 'bad'); }, click = (v: View) => () => { app.audio.unlock(); app.audio.ui('click'); go(v); }, home = () => { app.audio.ui('close'); go('home'); void reload(); };
-  const Item = ({ children, sub, onClick, main, icon }: { icon: string; children: ComponentChildren; sub?: ComponentChildren; onClick: () => void; main?: boolean }) => <button class={cx('mi', main && 'main', (icon === 'morph' || icon === 'paw') && 'trial')} onClick={onClick}><Ico id={icon} /><b>{children}</b>{sub && <span>{sub}</span>}</button>;
+  const trial = (direct: boolean) => {
+    app.audio.unlock();
+    void enter('灵兽小院', direct ? '随便摆，看能碰出什么' : '把会下雨的露光蛾放进井里', async () => {
+      await app.startLocal(null, 'attach');
+      if (direct) app.send({ c: 'tourSkip' });
+    });
+  };
   return <div class={cx('title fw on', small && 'small', tall && 'tall', view !== 'home' && 'sub', own && 'own')} onPointerDownCapture={() => { if (performance.now() - dropAt > 3000) stopRetry(); }}>
     {view === 'home' && <>
       <div class="sh-cover"><Dots /><Rays count={24} /><CoverArt own={own} /></div>
@@ -50,9 +58,12 @@ export function Title({ app }: { app: App }) {
       {last && <Item icon="play" main sub={`${last.name}　第 ${last.day} 日　Lv.${last.lv}`} onClick={() => void resume(last.id)}>继续</Item>}
       <Item icon={last ? 'save' : 'play'} main={!last} onClick={click(saves?.length ? 'saves' : 'new')} sub={saves?.length ? `${saves.length} 份存档` : undefined}>{saves?.length ? '存档' : '开始游戏'}</Item>
       <Item icon="morph" sub="真气回满 · 不存档" onClick={() => { app.audio.unlock(); void enter('试玩变身', '灵阵已备好', () => app.startLocal(null)); }}>试玩变身</Item>
-      <Item icon="paw" sub="夺灵入招 · 不存档" onClick={() => { app.audio.unlock(); void enter('试玩附身', '去夺宝者身上打下一只', () => app.startLocal(null, 'attach')); }}>试玩附身</Item>
+      <Item icon="paw" sub="灵兽的本事 · 不存档" onClick={() => getLocal('tour', { done: false }).done ? go('tour') : trial(false)}>试玩附身</Item>
       <Item icon="party" onClick={click('online')}>联机</Item><Item icon="settings" onClick={click('settings')}>设置</Item><Item icon="book" onClick={click('help')}>玩法与按键</Item>
     </nav>}
+    {view === 'tour' && <Panel title="灵兽小院" width={440} onClose={home}>
+      <div class="row"><Btn kind="pri" onClick={() => trial(true)}>直接玩</Btn><Btn onClick={() => trial(false)}>再看一遍</Btn></div>
+    </Panel>}
     {view === 'home' && !own && <Show />}
     {view === 'home' && <FullBtn app={app} class="fsb" />}
     {notice.value && <div class="notice" role="alert"><span>{notice.value}{retry.value > 0 && <b>　正在自动重连（第 {retry.value} 次）……</b>}</span>{lost.value && <Btn sm onClick={() => { const l = lost.value!; notice.value = ''; if (l.ask) promptAsk(`「${l.name || l.code}」需要口令`, '', v => joinRoom(app, l.server, l.code, v, l.name)); else joinRoom(app, l.server, l.code, l.pw, l.name); }}>{lost.value.ask ? '重输口令' : '重新加入'}</Btn>}<button class="x" aria-label="知道了" onClick={() => { notice.value = ''; lost.value = null; }}><Ico id="close" size={16} /></button></div>}

@@ -10,7 +10,7 @@ import { fireProcs, gainUlt, master } from './damage';
 import { castOps } from './ops';
 import { lifeArea, lifeFx } from './life';
 import { special } from './special';
-import { forget, reacted, remember, type ArraySource } from '../systems/array';
+import { forget, reacted, recordGoal, remember, type ArraySource } from '../systems/array';
 
 const PAIRS = new Map<string, ReactionDef>();
 for (const r of REACTIONS) { PAIRS.set(r.pair[0] + r.pair[1], r); PAIRS.set(r.pair[1] + r.pair[0], r); }
@@ -76,7 +76,8 @@ export function fadeMarks(w: World) {
 /** 同一轮先给每株定下变种，再结算范围收割；同名范围重叠的地方只吃一次力道。 */
 export interface Pulse { after: (() => void)[]; areas: Map<string, Set<number>>; nodes: Map<number, CastCtx> }
 function homeReaction(w: World, r: ReactionDef, e: Ent, by: ArraySource, ctx: CastCtx, pulse?: Pulse) {
-  remember(e, by.steps, r.pair);
+  const into = remember(e, by.steps, r.pair);
+  if (into) recordGoal(w, by.owner, into);
   const { x, z } = e, y = e.y + .3, radius = r.worldRadius ?? 4;
   const run = () => {
     const first = !pulse?.areas.has(r.id), seen = pulse?.areas.get(r.id) ?? new Set<number>();

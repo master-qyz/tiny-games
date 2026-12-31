@@ -145,6 +145,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
   }
   // 不能靠一次超额伤害绕开敲裂上限，保留最后一口气，敲裂仍按完整伤害算。
   if (tgt.kind === 'raider' && tgt.guard && tgt.guard.parts.length > 1) n = Math.min(n, Math.max(0, tgt.hp - 1));
+  if (tgt.kind === 'player' && tgt.attach?.tour?.startsWith('rob')) n = Math.min(n, Math.max(0, tgt.hp - 1));
   tgt.hp -= n; tgt.lastHurt = w.time;
   if (src) {
     tgt.lastHurtBy = src.id; tgt.lastCombat = w.time; src.lastCombat = w.time; const p = ownerPlayer(w, src);

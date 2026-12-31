@@ -1,5 +1,5 @@
 import type { UltStyle, UltGauge } from './data/ult-styles';
-import type { ArrayView, AttachView, BoutView, PartView, Rider } from './data/attach';
+import type { ArrayView, AttachView, PartView, Rider } from './data/attach';
 /** 客户端 <-> 模拟层 消息协议。单机时经 Worker/本地直连，联机时经 WebSocket(JSON)。 */
 import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave, ItemStack, Loadout, LoadoutSlot, PlayerSave, SkillKey, SkillOpKind, StatusId, StatMods, Wear, WearSlot, WeatherId, WorldId, RealmId } from './types';
 
@@ -28,7 +28,8 @@ export type Cmd =
   | { c: 'wear'; slot: WearSlot; /** 从行囊第几格穿上；null=脱下 */ from: number | null } | { c: 'wearLook'; plain: boolean }
   | { c: 'ride'; on: boolean }                                            // 骑上 / 下来（坐骑位的灵兽）
   // 附身（规矩见 docs/ATTACH.md）
-  | { c: 'attach'; /** 附到这件家什或这块地上；不写就附给下一个放出去的幻技，再发一次是反悔 */ to?: number }
+  | { c: 'attach'; to?: number; aim?: Aim }
+  | { c: 'tourSkip' }
   | { c: 'palm'; uid: string }                                            // 换手上托着的
   | { c: 'detach'; from: number | ActiveSlot; uid?: string }              // 叫回来：从家什(实体 id)或某位幻技上；不写 uid 就叫最后附上的那只
   | { c: 'knock'; id: number }                                            // 敲一下，连着干完一轮
@@ -111,7 +112,7 @@ export type FxEvent =
   | { f: 'op'; op: SkillOpKind; id?: number; src: number; x: number; y: number; z: number; rot: number; el: Element; shape?: FxShape; p: Record<string, number | string | boolean | undefined> }
   | { f: 'projEnd'; id: number; x: number; y: number; z: number; hit: boolean }
   | { f: 'end'; id: number }                                                // 提前结束的区域/环绕/光束
-  | { f: 'cast'; src: number; key: SkillKey | 'attack'; anim: CastAnim; dur: number; name?: string; i?: number }
+  | { f: 'cast'; arrows?: number; src: number; key: SkillKey | 'attack'; anim: CastAnim; dur: number; name?: string; i?: number }
   | { f: 'tele'; src: number; kind: 'circle' | 'cone' | 'line'; x: number; y: number; z: number; rot: number; size: number; angle?: number; dur: number }
   | { f: 'dmg'; id: number; n: number; crit?: boolean; el?: Element; heal?: boolean; src?: number; x: number; y: number; z: number }
   | { f: 'reaction'; r: string; x: number; y: number; z: number; radius?: number }
@@ -187,7 +188,6 @@ export type SMsg =
   | { m: 'realmEnd'; r: RealmResult }
   | { m: 'discover'; kind: 'reaction' | 'resonance' | 'species' | 'world' | 'combo'; id: string; name: string; desc: string }
   | { m: 'array'; a: ArrayView }                                                                      // 附身试玩：家里头一回摆出这个
-  | { m: 'bout'; b: BoutView }                                                                        // 附身试玩：打完一个的小结
   | { m: 'saved'; save?: GameSave }                                                                   // 单机：把存档交给前端持久化
   | { m: 'pong'; t: number }
   | { m: 'kick'; why: string };

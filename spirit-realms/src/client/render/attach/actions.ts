@@ -128,7 +128,7 @@ export class Actions {
     else ink.ring(p, .18 * size, .045, c, .96, true, t * 6, PI * 1.7);
     ink.sprite(p, size * .72, c, .76);
   }
-  private flame(p: Point, h: number, t: number, f: number) {
+  flame(p: Point, h: number, t: number, f: number) {
     const ink = this.ink, q = plus(p, .21 * h * sin(t * 17 + p.x), h);
     ink.sprite(plus(p, 0, h * .39), h * 1.62, 0xff4012, .83 * f);
     let last = p;

@@ -29,7 +29,7 @@ const jumpCap = (r: RideDef | undefined) => r ? JUMP_CAP + HOP_H * Math.max(0, r
 const HOP_H = PLAYER.jump * PLAYER.jump / 2 / PLAYER.gravity;
 /** 脚下支撑高度：可站立面，或水面（游泳算有支撑）；岛外什么也托不住，返回虚空线 */
 export function support(w: World, x: number, z: number, y: number) { const t = w.terrain, g = w.ground(x, z, y + 0.1), wt = t.water; if (t.void !== null && g <= t.void) return t.void; return wt !== null && g < wt && y <= wt + 0.6 ? Math.max(g, Math.min(y, wt)) : g; }
-const correct = (w: World, p: PlayerEnt, force = false) => { const v = priv(p), t = gameOf(p).save.played; if (!force && t - v.corrAt < 0.2) return; v.corrAt = t; gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'correct' }); };
+const correct = (w: World, p: PlayerEnt, force = false) => { const v = priv(p), t = gameOf(p).save.played; if (!force && t - v.corrAt < 0.2) return; v.corrAt = t; gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'correct', ...(v.warp && { warp: v.warp.id }) }); };   // 客户端总拿最后一条的编号回话：瞬移还没确认时漏带，后面两秒的移动就全不算了
 /** 位移技能开始时一次性放宽预算 */
 function impulse(w: World, p: PlayerEnt) { const v = priv(p); if (p.impulseUntil > v.lastImp + 1e-6) { v.lastImp = p.impulseUntil; v.freeUntil = p.impulseUntil + 1.5; v.budget = Math.max(v.budget, IMPULSE_CAP); v.airT = 0; v.airN = 0; } return w.time < v.freeUntil; }
 export function resetMove(p: PlayerEnt) { const v = priv(p); uc(p).travel = uc(p).boost = undefined; v.warp = undefined; v.lastImp = 0; v.freeUntil = 0; v.budget = 10; v.groundY = p.y; settle(v, p.y); v.fallT = 0; p.airborne = 0; }
@@ -39,15 +39,16 @@ const settle = (v: Priv, y: number) => { v.airT = v.airN = 0; v.rose = false; v.
 export function place(w: World, p: PlayerEnt, x: number, z: number, y?: number) {
   uc(p).dash = undefined;   // 没走完的冲刺按起点推进，不掐掉下一帧就会把人拽回原路
   p.x = x; p.z = z; p.y = y ?? w.ground(x, z); p.vx = p.vy = p.vz = 0; p.impulseUntil = w.time + 0.5; w.reindex(p); resetMove(p); if (!w.isVoid(x, z)) p.safePos = [p.x, p.y, p.z];
-  gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'tp' });
+  gameOf(p).send(p, { m: 'move', x: p.x, y: p.y, z: p.z, why: 'tp', warp: fence(w, p) });
 }
-// 回影按绝对坐标同步。客户端确认前，路上还有起点发来的移动包，不可把它们当成新的行走。
+/** 瞬移后客户端确认之前，路上还有老地方发来的移动包：预算放得宽时会被当成走回去，倒在家门口的人就醒在原地。带着这次编号的才算数，两秒没确认也照常收 */
+function fence(w: World, p: PlayerEnt) { const id = w.game.nextId(); priv(p).warp = { id, until: w.time + 2 }; return id; }
 export function returnShadow(w: World, p: PlayerEnt, x: number, y: number, z: number) {
-  const id = w.game.nextId(), v = priv(p), budget = v.budget;
+  const v = priv(p), budget = v.budget;
   uc(p).dash = undefined; p.impulseUntil = 0;
   p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; p.safePos = [x, y, z];
-  w.reindex(p); resetMove(p); v.budget = Math.min(2, budget); v.warp = { id, until: w.time + 2 };
-  w.game.send(p, { m: 'move', why: 'tp', x, y, z, warp: id });
+  w.reindex(p); resetMove(p); v.budget = Math.min(2, budget);
+  w.game.send(p, { m: 'move', why: 'tp', x, y, z, warp: fence(w, p) });
 }
 export function onMove(w: World, p: PlayerEnt, c: { warp?: number; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number; jump?: Aim }) {
   if (p.hp <= 0 || p.downed !== undefined) return; if (![c.x, c.y, c.z, c.rot].every(Number.isFinite)) return;

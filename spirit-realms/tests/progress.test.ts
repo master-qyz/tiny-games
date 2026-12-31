@@ -213,4 +213,16 @@ describe('联机与存档', () => {
     const g = boot(10), w = calm(g), ids = ['player', 'gather', 'items', 'quests', 'misc'], sys = g.game.systems.filter(s => ids.includes(s.id)); while (nodes(w).length < 1500) if (!svc.spawnNode(w, 'tree_green', (w.rng.next() - 0.5) * 300, (w.rng.next() - 0.5) * 300)) break;
     for (let i = 0; i < 20; i++) g.game.tick(); const t = performance.now(); for (let i = 0; i < 200; i++) { for (const p of g.ps) { p.x += 0.05; w.reindex(p); } for (const s of sys) s.tick?.(w, DT); w.time += DT; g.game.tickN++; } const ms = (performance.now() - t) / 200; console.log(`进程模块 tick ${ms.toFixed(3)}ms，静态实体 ${nodes(w).length}`); expect(ms).toBeLessThan(3);
   });
+  it('瞬移没确认时又被拉回一次：两条带同一个编号，不会把后面的移动全挡掉', () => {
+    const g = boot(), p = g.p, w = calm(g); g.run(.5); g.conn.clear(); place(w, p, p.x + 20, p.z); p.y += 6; p.airborne = 1; priv(p).airT = 9; priv(p).freeUntil = 0; p.impulseUntil = 0; g.run(.3);
+    const l = g.conn.of('move'), ids = new Set(l.map(m => m.warp)); expect(l.length).toBeGreaterThan(1); expect(l.some(m => m.why === 'correct')).toBe(true); expect(ids.size).toBe(1); expect([...ids][0]).toBeDefined();
+    const x = p.x + .2; g.cmd({ c: 'move', x, y: w.ground(x, p.z), z: p.z, rot: 0, a: 'walk', seq: p.lastSeq + 1 }); expect(p.x).toBeCloseTo(x);
+  });
+  it('倒在家门口也醒在家里：路上那条老地方的移动包不算数，带着编号的才算', () => {
+    const g = boot(), p = g.p, w = calm(g), x = p.x, z = p.z; priv(p).god = false; g.cmd({ c: 'cheat', cmd: 'kill 80' });
+    place(w, p, x + 22, z + 8); g.run(3); const old = { x: p.x, y: p.y, z: p.z }; g.cmd({ c: 'cheat', cmd: 'kill me' }); g.run(1.2); expect(p.hp).toBe(0);
+    g.cmd({ c: 'respawn' }); for (let i = 0; i < 200 && p.hp <= 0; i++) g.run(.05); expect(p.hp).toBeGreaterThan(0); const home = { x: p.x, z: p.z }; expect(Math.hypot(home.x - old.x, home.z - old.z)).toBeGreaterThan(8);
+    g.game.handle(g.conn, { c: 'move', ...old, rot: 0, a: 'idle', seq: p.lastSeq + 1 }); expect(p.x).toBe(home.x); expect(p.z).toBe(home.z); g.run(.1);
+    g.cmd({ c: 'move', x: home.x + .2, y: w.ground(home.x + .2, home.z), z: home.z, rot: 0, a: 'walk', seq: p.lastSeq + 1 }); expect(p.x).toBeCloseTo(home.x + .2);
+  });
 });

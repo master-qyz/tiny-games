@@ -17,7 +17,7 @@ import { Ico, Key } from '../icons';
 import { route, toast, touch } from '../local';
 import { lockText, roleOf } from '../panels/spirit/calc';
 import { holdProps, released, tapProps } from '../press';
-import { PalmKey, Parts, Guests } from './attach';
+import { PalmKey, Guests } from './attach';
 import { SnareKey } from './snare';
 import { staging } from './debut';
 import { learn, learnt, Swiper, swipeProps, urged } from './swipe';
@@ -65,7 +65,7 @@ function StateRing({ app, slot }: { app: App; slot: ActiveSlot }) {
 function Node({ app, slot, tk }: { app: App; slot: ActiveSlot; tk?: boolean }) {
   const s = app.store, c = s.loadout.value?.compiled.skills[slot], who = lineup(app)[slot], info = SLOT_INFO[slot];
   if (!s.loadout.value) return null; if (!c || !s.loadout.value.slots.includes(slot)) return <Seat app={app} slot={slot} tk={tk} />;
-  return <div role="button" aria-label={info.name + c.name} class={cx('node on', 'n-' + slot)} {...(tk ? hold(app, slot) : { onClick: () => s.vit.peek()?.attach ? press(app, slot, true) : app.ui.open('array'), ...tipProps(() => <><SkillTip s={c} k={slot} /><FormTip app={app} slot={slot} sp={who?.sp} /></>) })}>
+  return <div role="button" aria-label={info.name + c.name} class={cx('node on', 'n-' + slot)} {...(tk ? hold(app, slot) : { onClick: () => s.attaching.peek() ? press(app, slot, true) : app.ui.open('array'), ...tipProps(() => <><SkillTip s={c} k={slot} /><FormTip app={app} slot={slot} sp={who?.sp} /></>) })}>
     <div class="chip-art"><i><Dots /></i>{who ? <GearPic {...who} slot={slot} size={tk ? 40 : 67} wear={s.profile.value?.wear ?? {}} /> : info.name}<Shade app={app} k={slot} cost={c.cost} /></div>
     <Guests app={app} slot={slot} /><StateRing app={app} slot={slot} />{!tk && <Keycap k={info.key} />}
   </div>;
@@ -194,6 +194,7 @@ const FOLLOW = {
   weapon: ['重斩', '跳劈', '退斩'], relic: ['令击', '天降', '诱爆'],
 };
 function Follow({ app, tk }: { app: App; tk?: boolean }) {
+  if (app.store.tour.value?.startsWith('rob')) return null;
   const v = app.store.vit.value, f = v?.follow; if (!f) return null;
   const wing = v?.forms?.wing, step = wing && STEP[wing.form];
   const names = f.long ? [f.slot === 'wing' ? step?.[0] : '反震', step?.[1] ?? '跳跃', step?.[2] ?? '闪避'] : FOLLOW[f.slot];
@@ -209,7 +210,7 @@ export function Formation({ app }: { app: App }) {
   const s = app.store, who = lineup(app), p = s.profile.value;
   usePopped(); if (!s.loadout.value || !p) return null;
   if (s.attaching.value) return <div class="ring" data-raw>
-    <Main app={app} />{ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<PalmKey app={app} /><Parts app={app} /><Follow app={app} />
+    <Main app={app} />{ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<PalmKey app={app} /><Follow app={app} />
   </div>;
   return <><div class="ring">
     <Ride app={app} />{ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Morph app={app} /><Combo app={app} /><Main app={app} /><Follow app={app} />
@@ -251,7 +252,7 @@ function AttackKey({ app }: { app: App }) {
 export function TouchPad({ app }: { app: App }) {
   const attach = app.store.attaching.value; usePopped(); return <div class="pad" data-touch-keys data-raw>
     <AttackKey app={app} />
-    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}{attach ? <><PalmKey app={app} /><Parts app={app} /></> : <><Morph app={app} tk /><Ride app={app} tk /><Combo app={app} tk /></>}
+    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}{attach ? <><PalmKey app={app} /></> : <><Morph app={app} tk /><Ride app={app} tk /><Combo app={app} tk /></>}
     {!app.settings.swipe.value && <><div role="button" class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={31} /></div>
     <div role="button" class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={33} /></div></>}{!attach && <SnareKey app={app} />}
   </div>;

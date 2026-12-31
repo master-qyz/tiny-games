@@ -14,6 +14,7 @@ import { boostGrow, ripe, show, sow } from './home/plots';
 
 export type Host = BldEnt | Plot;
 export interface PlotData {
+  _lesson?: boolean; _target?: number; wheat?: 'dry' | 'green' | 'purple';
   _seed?: string; _root?: number; _idle?: number; _ready?: number; hosts?: Rider[];
   _move?: number; lit?: boolean; floating?: boolean; _heat?: Field; _until?: number;
 }
@@ -106,6 +107,10 @@ function spread(w: World, e: Host, v: Verb, size: number, extra: number) {
     near.set(t, Math.min(d, near.get(t) ?? Infinity));
   });
   const order = [...near.keys()].sort((a, b) => priority(a, v) - priority(b, v) || near.get(a)! - near.get(b)! || a.id - b.id);
+  // 石灯本来会对准最近的人或掉落。教学时固定落点，别让走近看的人挡掉这一束火。
+  if (e.data?._target) return order.filter(t => t.id === e.data!._target);
+  // 教学田六格同一畦，第一道电沿湿土传遍整畦，另一束接井。之后恢复竹灯的三次点选。
+  if (e.data?._lesson && v === 'zap') return order.filter(t => t.kind === 'plot' || t.kind === 'bld' && t.def.id === 'well');
   if (s.pick) return order.slice(0, s.pick + extra);
   if (!s.focus) return order.filter(t => near.get(t)! <= r || extra-- > 0);
   const hit = new Set<Ent>(), splash = s.focus.r * size;
@@ -221,9 +226,9 @@ export function tickHome(w: World) {
     if (q.kind === 'plot' && d._seed) {
       if (d.lit) q.lit = Math.max(1, q.lit ?? 0);
       if (!q.crop) sow(w, q, d._seed);
-      if (!ripe(q)) { boostGrow(q, (getCrop(d._seed)?.grow ?? 300) / 64); show(w, q); }
+      if (!d.wheat && !ripe(q)) { boostGrow(q, (getCrop(d._seed)?.grow ?? 300) / 64); show(w, q); }
     }
-    if (!d.hosts?.length || d._root && d._root !== q.id || w.time < (d._idle ?? Infinity) - 1e-6) continue;
+    if (d._lesson || !d.hosts?.length || d._root && d._root !== q.id || w.time < (d._idle ?? Infinity) - 1e-6) continue;
     d._idle = w.time + A.idle; run(w, q);
   }
 }

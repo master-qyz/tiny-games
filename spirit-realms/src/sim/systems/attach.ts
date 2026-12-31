@@ -1,6 +1,8 @@
 import { ATTACH as A, ATTACH_BEASTS, attachable, type AttachView, type PartView, type Rider } from '../../shared/data/attach';
 import { ACTIVE_SLOTS, type ActiveSlot, type BeastInst, type Loadout } from '../../shared/types';
 import { compileLoadout } from '../../shared/morph/compile';
+import type { Aim } from '../../shared/protocol';
+import { later } from '../combat/state';
 import type { PlayerEnt, RaiderEnt } from '../ents';
 import type { System, World } from '../world';
 import { svc } from '../services';
@@ -9,13 +11,13 @@ import { carry, getHost, hosts, knock, putDown, setHosts, tickHome, type Host } 
 
 type Place = ActiveSlot | number;
 export interface AttachState extends AttachView {
+  autoCast?: { at: number; key: ActiveSlot; aim: Aim; uid: string };
   carrying?: number; builds: number[]; dirty?: boolean;
-  bout?: { start: number; got: string[]; at: Map<string, number>; times: number[]; attached: number };
 }
 export interface Guard { parts: PartView[]; lit?: string; until: number; beat?: number; previous?: string }
 export const fighting = (w: World, p: PlayerEnt) => w.time - Math.max(p.lastCombat, p.lastHurt) < 5;
-export const attachView = ({ palm, primed, hand, on, home, aim }: AttachState, hot = false): AttachView =>
-  ({ fighting: hot || undefined, palm, primed, hand: [...hand], on: { ...on }, home: { ...home }, aim });
+export const attachView = ({ tour, point, need, site, inRing, earned, autoCast, palm, primed, hand, on, home, aim }: AttachState, hot = false): AttachView =>
+  ({ tour, point, need, site, inRing, earned, flying: primed ? autoCast?.key : undefined, fighting: hot || undefined, palm, primed, hand: [...hand], on: { ...on }, home: { ...home }, aim });
 
 const close = (p: PlayerEnt, e: Pick<Host, 'x' | 'y' | 'z'>) => Math.hypot(p.x - e.x, p.z - e.z, p.y - e.y) <= A.reach;
 const where = (a: AttachState, uid: string) => Object.hasOwn(a.home, uid) ? a.home[uid] : ACTIVE_SLOTS.find(k => a.on[k]?.some(r => r.uid === uid));
@@ -43,8 +45,7 @@ function place(w: World, p: PlayerEnt, to: Place, r: Rider) {
     const last = l[l.length - 1]; change(w, p, to, last, true); a.palm = last.uid;
   }
   change(w, p, to, r);
-  const b = a.bout, t = b?.at.get(r.uid);
-  if (b && t !== undefined) { b.attached++; b.times.push(w.time - t); b.at.delete(r.uid); }
+  if (a.palm === r.uid) a.palm = a.hand.find(x => where(a, x.uid) === undefined)?.uid;
 }
 function refresh(w: World, p: PlayerEnt) {
   const a = p.attach!;
@@ -56,9 +57,9 @@ function refresh(w: World, p: PlayerEnt) {
 export function beforeSkill(w: World, p: PlayerEnt, key: ActiveSlot) {
   const a = p.attach!;
   if (a.primed) {
-    const r = a.hand.find(x => x.uid === a.palm && x.loose);
+    const r = a.hand.find(x => x.uid === a.palm);
     if (r && where(a, r.uid) !== key && a.builds.length >= 2 && w.time - a.builds[0] < 1 - 1e-6) return false;
-    a.primed = false; if (r) place(w, p, key, r);
+    a.primed = false; a.autoCast = undefined; if (r) place(w, p, key, r);
   }
   refresh(w, p); return !a.dirty;
 }
@@ -72,24 +73,26 @@ function snatch(w: World, p: PlayerEnt, u: RaiderEnt, q: PartView) {
   a.hand.unshift({ uid, sp, loose: true });
   // 多段招可能在选好附身和按下一招之间又打落一只，不能偷换已经选好的灵兽。
   if (!a.primed || !a.hand.some(b => b.uid === a.palm)) a.palm = uid;
-  a.bout?.got.push(sp); a.bout?.at.set(uid, w.time);
   w.fx({ f: 'snatch', id: u.id, uid, sp, slot, to: p.id, x: u.x, y: u.y, z: u.z }); refresh(w, p);
 }
 export function settle(w: World, p: PlayerEnt) {
   const a = p.attach!;
-  a.primed = false; a.aim = a.bout = undefined;
+  a.primed = false; a.aim = undefined;
   // 只有附在招上的随锣声回家。其余保留临时身份，第五只挤掉最早的一只。
   const pets: Rider[] = [];
   for (const k of ACTIVE_SLOTS) for (const r of a.on[k] ?? []) {
     change(w, p, k, r, true);
     const pet = { uid: r.uid, sp: r.sp };
-    pets.push(pet); p.save.beasts.push({ ...trialInst(r.sp, p.lv), ...pet });
+    pets.push(pet);
+    if (p.save.beasts.some(b => b.uid === pet.uid)) continue;
+    p.save.beasts.push({ ...trialInst(r.sp, p.lv), ...pet });
     const c = p.save.codex[r.sp] ??= { seen: true, caught: 0, forms: [] }; c.seen = true; c.caught++;
   }
   if (pets.length) {
     a.hand = [...a.hand.filter(r => !pets.some(x => x.uid === r.uid)), ...pets];
     w.game.dirty(p, 'beasts', 'codex');
   }
+  a.palm ??= a.hand.find(r => where(a, r.uid) === undefined)?.uid;
   refresh(w, p);
 }
 
@@ -104,7 +107,7 @@ function kitOf(parts: PartView[], insts: BeastInst[]) {
   return { insts, lo, gear };
 }
 export function guardKit(w: World, lv: number) {
-  const first = !w.state.lastTrio, pool = w.rng.shuffle(Object.keys(ATTACH_BEASTS)), picks = w.state.lastTrio ? pool.slice(0, 3) : ['voltel', 'leafox', 'pebblehog'];
+  const first = !w.state.lastTrio, pool = w.rng.shuffle(Object.keys(ATTACH_BEASTS)), picks = w.state.lastTrio ? pool.slice(0, 3) : ['cindercub', 'magnetoad', 'pebblehog'];
   if (picks.every(sp => w.state.lastTrio?.includes(sp))) picks[2] = pool[3];
   w.state.lastTrio = picks;
   const slots = w.rng.shuffle([...ACTIVE_SLOTS]), insts = picks.map(sp => trialInst(sp, lv));
@@ -135,11 +138,18 @@ function dropPart(w: World, p: PlayerEnt, u: RaiderEnt, q: PartView) {
   u.compiled = compileLoadout(kit.insts, kit.lo, { playerLv: u.lv }); b.reach = undefined; b.cd = {};
   if (p.attach!.aim?.uid === q.uid) auto(p, u);
   w.touch(u); snatch(w, p, u, q);
+  if (p.attach!.tour === 'robHit') p.attach!.tour = 'robUse';
 }
-export function beginBout(w: World, p: PlayerEnt, u: RaiderEnt) {
+export function aimGuard(p: PlayerEnt, u: RaiderEnt) {
   const a = p.attach!;
-  a.bout ??= { start: w.time, got: [], at: new Map(), times: [], attached: 0 };
   if (a.aim?.id !== u.id) auto(p, u);
+}
+/** 换到手上；已经住下的从原处飞回来 */
+export function hold(w: World, p: PlayerEnt, uid: string) {
+  const a = p.attach!, r = a.hand.find(r => r.uid === uid); if (!r) return;
+  const old = where(a, uid);
+  if (old !== undefined) { change(w, p, old, r, true); refresh(w, p); }
+  a.palm = uid; a.primed = false;
 }
 export const attachSystem: System = {
   id: 'attach',
@@ -148,21 +158,25 @@ export const attachSystem: System = {
       const hand = p.save.beasts.filter(b => attachable(b.sp)).map(({ uid, sp }) => ({ uid, sp }));
       p.attach = { hand, palm: hand[0]?.uid, on: {}, home: {}, builds: [] };
     });
-    game.on('palm', (p, c) => {
-      const a = p.attach!; if (!a.hand.some(r => r.uid === c.uid)) return;
-      a.palm = c.uid; a.primed = false;
+    game.on('palm', (p, c, w) => {
+      hold(w, p, c.uid);
     });
     game.on('attach', (p, c, w) => {
       const a = p.attach!; if (!alivePlayer(p)) return;
-      if (a.primed) { a.primed = false; return; }
-      let r = a.hand.find(x => x.uid === a.palm);
-      if (c.to != null && !fighting(w, p)) {
-        const e = getHost(w, c.to); if (!r || !e || !close(p, w.get(c.to)!)) return;
-        place(w, p, e.id, r); refresh(w, p); return;
+      if (a.primed) { a.primed = false; a.autoCast = undefined; if (c.to == null) return; }
+      const r = a.hand.find(x => x.uid === a.palm); if (!r) return;
+      if (c.to != null) {
+        const e = getHost(w, c.to); if (!e || !close(p, w.get(c.to)!)) return;
+        place(w, p, e.id, r); refresh(w, p);
+        const move = e.data?._move;
+        later(w, .35 - 1e-6, () => {
+          if (!e.dead && e.data?._move === move && hosts(e).includes(r)) { e.data!._ready = w.time; knock(w, e); }
+        });
+        return;
       }
-      if (!r?.loose) r = a.hand.find(x => x.loose);
-      if (!r) return svc.toast(p, '先打下来一只');
-      a.palm = r.uid; a.primed = true;
+      a.primed = true;
+      const key = ACTIVE_SLOTS.find(k => p.compiled.skills[k] && !(p.cds[k]! > 0));
+      if (key) a.autoCast = { at: w.time + .25, key, uid: r.uid, aim: c.aim ?? p.aim };
     });
     game.on('detach', (p, { from, uid }, w) => {
       const a = p.attach!, e = typeof from === 'number' ? getHost(w, from) : undefined;
@@ -190,7 +204,8 @@ export const attachSystem: System = {
     game.bus.on('damage', ({ w, tgt, src, n, ctx }) => {
       if (tgt.kind !== 'raider' || !tgt.guard) return;
       const p = playerOf(w, src); if (!p?.attach) return;
-      beginBout(w, p, tgt);
+      aimGuard(p, tgt);
+      if (p.attach.tour === 'robUse') return;
       const g = tgt.guard, q = g.parts.find(x => x.uid === p.attach!.aim?.uid);
       if (!q || q.last) return;
       const lit = q.uid === g.lit && w.time < g.until;
@@ -206,15 +221,20 @@ export const attachSystem: System = {
       const p = players[0]; if (!p?.attach) return;
       for (const q of u.guard.parts) snatch(w, p, u, q);
       u.guard.parts = []; w.touch(u);
-      const b = p.attach.bout; p.attach.aim = p.attach.bout = undefined;
-      if (!b) return;
-      const t = b.times.sort((a, b) => a - b), n = t.length;
-      game.send(p, { m: 'bout', b: { sec: w.time - b.start, got: b.got, attached: b.attached, best: t[0], mid: n ? (t[n >> 1] + t[(n - 1) >> 1]) / 2 : undefined } });
+      p.attach.aim = undefined; p.attach.primed = false; p.attach.autoCast = undefined;
     });
   },
   tick(w) {
     for (const p of w.players.values()) {
-      if (p.attach?.dirty) refresh(w, p);
+      const a = p.attach!, cast = a.autoCast;
+      if (a.dirty) refresh(w, p);
+      if (cast) {
+        if (!a.primed || a.palm !== cast.uid || !alivePlayer(p)) a.autoCast = undefined;
+        else if (w.time >= cast.at - 1e-6 && !(p.cds[cast.key]! > 0)) {
+          p.sp = Math.max(p.sp, p.compiled.skills[cast.key]!.cost);
+          svc.castSkill(w, p, cast.key, cast.aim);
+        }
+      }
       if (p.attach?.carrying && !alivePlayer(p)) putDown(w, p);
     }
     tickHome(w);

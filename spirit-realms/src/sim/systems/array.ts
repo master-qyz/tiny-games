@@ -1,5 +1,6 @@
 /** 摆阵的来路只跟这一茬、这一堆走。主人离场后仍用 pid 结算，不借用玩家的招式。 */
 import { ATTACH, type ArrayView } from '../../shared/data/attach';
+import { GOALS } from '../../shared/data/attach-tour';
 import { getCrop } from '../../shared/data';
 import type { Element } from '../../shared/types';
 import type { DropEnt, Ent } from '../ents';
@@ -17,6 +18,13 @@ export function remember(e: Ent, steps: Steps, pair?: Element[]) {
   const into = e.kind === 'plot' && e.crop && pair ? getCrop(e.crop)?.mutate?.find(m => pair.includes(m.element))?.into : undefined;
   // 变种定下来以后，后续单独沾上的元素不能冲掉这一茬的来路。
   if (into || !traceOf(e)?.into && (pair || (traceOf(e)?.steps.length ?? 0) < 2)) traces.set(e, { steps, into });
+  return into;
+}
+
+export function recordGoal(w: World, owner: string, item: string) {
+  const a = w.game.players.get(owner)?.attach;
+  if (!a || a.earned?.includes(item) || !GOALS.some(g => g.item === item)) return;
+  a.earned = [...(a.earned ?? []), item];
 }
 
 interface Notice { owner: string; a: ArrayView; at: number; drop?: DropEnt }
@@ -43,6 +51,7 @@ export function reacted(w: World, src: ArraySource, react: string) {
 export function produced(w: World, e: Ent, item: string, src?: ArraySource, d?: DropEnt | null) {
   const owner = src?.owner ?? (e.kind === 'plot' ? e.owner : d?.owner);
   if (!owner) return;
+  recordGoal(w, owner, item);
   const prev = traceOf(e)?.steps ?? [], tail = src?.steps ?? [];
   let steps = prev;
   if (tail.length > 1 || !prev.length) steps = tail;

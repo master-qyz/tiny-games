@@ -20,17 +20,17 @@ export function MenuPanel({ app, close }: { app: App; data?: any; close: () => v
   const [dress, setDress] = useState(false);
   if (dress && p) return <Create app={app} lookOnly current={p.look} close={() => setDress(false)} apply={look => { app.send({ c: 'setLook', look }); close(); }} />;
   if (s.attaching.value) return <div class="sh-menu menu on">
-    <div class="who scroll"><h2>试玩附身</h2><div class="lines">
+    <div class="who scroll"><h2>灵兽小院</h2><div class="lines">
       <Line app={app} icon="play" onClick={close}>继续</Line>
       <Line app={app} icon="book" id="finds">摆阵发现</Line>
       <Line app={app} icon="settings" id="settings">设置</Line>
       <Line app={app} icon="back" onClick={leave}>回到标题</Line>
     </div><p class="mute">试玩不存档</p></div>
-    <div class="tiles scroll"><div style={{ gridColumn: '1 / -1' }}><h2>附身与摆阵</h2>
+    <div class="tiles scroll"><div style={{ gridColumn: '1 / -1' }}><h2>灵兽的本事</h2>
       <p>攻击自动跟着亮的部位。点头像锁定，再点交给自动。</p>
-      <p>轻按附身{!touch.value && '（G）'}，再放一招。按住附身滑到头像换灵兽，带阵位的松手叫回。</p>
-      <p>停战五秒，走近家什就能附上。点搬走挪地方，金色能放，红色放不下。</p>
-      <p>敲一下{!touch.value && '（F）'}，圈里住着灵兽的家什会接力。按住叫回。</p>
+      <p>点下方头像{!touch.value && '（1～6）'}换到手上，住下的也能叫回。</p>
+      <p>走近家什轻点放进去{!touch.value && '（G）'}。敲锣叫来对手后，同一个键能附到招上。</p>
+      <p>再来一次{!touch.value && '（F）'}，圈里住着灵兽的家什会接力。点搬走挪地方，金色能放，红色放不下。</p>
     </div></div></div>;
   const pics = ['lens', 'bread', 'talisman1', 'potion_hp1', 'pick1', 'paper', 'feather', 'crystal', 'dewdrop', 'berry'];
   return <div class="sh-menu menu on">

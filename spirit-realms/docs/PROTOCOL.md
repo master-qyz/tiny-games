@@ -39,8 +39,9 @@
 | craft | recipe n station? | n 1~99。非手工配方不填 station 时取 7m 内最近的同类工坊。材料会从 就近箱子 一并扣除。工具已有同阶或更高的不受理，做好直接记进 `profile.kit` |
 | build / demolish | bld x y z rot(0~3) / id | |
 | loadout | slot uid\|null | 阵中已有者视为换位。战斗中有 8 秒换阵冷却；秘境中不能换入新灵兽 |
-| attach | to? | 附身试玩。脱战五秒后可指定附近家什或金瓜地的实体 id。交战中或省略 to 时预备附给下一个四位幻技，预备时再按一次反悔 |
-| palm | uid | 选择手上托着的灵兽，取消预备 |
+| tourSkip | | 仅试玩小院。跳到自由活动，未出场的六只灵兽也一并给齐 |
+| attach | to? aim? | 指定附近家什或金瓜地的实体 id，入住后立即开工一次。省略 to 时按 aim 自动放出能用的一招，优先兵器。全在冷却时等玩家选招，预备时再按一次反悔 |
+| palm | uid | 选择手上托着的灵兽，取消预备。若已住在别处，先从原处叫回 |
 | detach | from uid? | from 给家什或地块实体 id，或 weapon、armor、wing、relic 之一。缺省叫回最后附上的一只 |
 | knock | id | 敲附近家什或地块，开始一轮连锁。敲锣换人也可用 interact |
 | carry | id | 附身试玩中拿起附近的井、稻草人、竹骨灯笼、石灯笼或箱子。每人限一件，搬运中停工，保留灵兽与箱内物品 |
@@ -147,7 +148,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 - extract：`def`=open/timed/tribute，`r`=4，data `{name, state: open|locked|timed, note, prog 0..1}`，每秒刷新。
 
 ## 5. 其他消息
-- 附身试玩用 `snap.v.attach` 同步掌心、预备、手边名单、去处和瞄准。家中首次触发某种反应或获得某种产物，发 `array.a`，含 `react` 或 `item`，`steps` 按发生顺序列出参与的灵兽 `sp` 和家什 `perch`，没有参与者时为空数组。打完一场发 `bout.b`，含用时、所得、首次附上次数及其最快和中位耗时。
+- 附身试玩用 `snap.v.attach` 同步掌心、预备、手边名单、去处和瞄准。`tour` 是步骤表中的当前步骤，`point` 为指引目标实体 id，`flying` 为即将自动放出的招。家中首次触发某种反应或获得某种产物，发 `array.a`，含 `react` 或 `item`，`steps` 按发生顺序列出参与的灵兽 `sp` 和家什 `perch`，没有参与者时为空数组。`earned` 记录已经摆出的目标物品。`site` 给出教学矿石、落脚圈或收成的位置，`inRing` 表示已经走进亮圈。
 - `snap.v`（Vitals）：`forms` 为遁甲状态与时长，`follow` 为可接的招，`ultOn` 含本人的攒格和回剑预判。`practice` 只表示试玩便利功能。`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。`downed` 是倒地剩余秒数，同时带 `fell` 的是坠入云海：没人能救，`downed` 走完或发 `respawn` 就在床或星门醒来。`way {name,left,total}` 是传送石的引导进度。`ult` 真气 0~100，`ultLeft` 变身剩余秒数；`thrown` 从坐骑上摔下来后还要几秒才能再骑，没有即无限制。
 - `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
 - `self.sheet`：角色界面用的此刻面板。`stats` 同 `loadout.stats`，但状态、料理、光环一变就更新（`loadout` 只在换阵时发）；`temp` 逐条列出临时加成 `TempGain{ k:'food'|'potion'|'buff'|'aura'|'status', n, s, lock? }`，状态的 `n` 是 StatusId，`lock` 表示被定住。只续时长不重发，剩余时间看 `snap.v.buffs`。
@@ -191,7 +192,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 | 战斗 | shatter rebirth devour souls decoyBurst dreamBurst cleanse reset coins absorb link burrowEnd portal（含义见 FX.md 第 2 节） |
 
 ### 其他
-- 附身试玩用 `lit` 报发亮时长，`snatch` 报夺下部位，`attach` 报附上或叫回。`knock.hit` 是本轮碰到的实体 id，`n` 从 0 起表示连锁顺序，-1 为自行工作。副灵若有独立动作，晚 `ATTACH.echo` 秒再发一次，沿用同一件的 `n`。按 `ATTACH.delay` 对齐效果，家什不发 `op`。
+- 附身试玩用 `lit` 报发亮时长，`snatch` 报夺下部位，`attach` 报附上或叫回。`knock.hit` 是本轮碰到的实体 id，`n` 从 0 起表示连锁顺序，-1 为自行工作。副灵若有独立动作，晚 `ATTACH.echo` 秒再发一次，沿用同一件的 `n`。按 `ATTACH.delay` 对齐效果，家什不发 `op`。靶场的 `cast.arrows` 给出这次出手的实际箭数。
 - `mark.kind`：队友标记 go enemy loot help mine；技能显现 chest lock ore exit（带 `dur`）。
 - `capture.stage`：throw（n=飞行秒数）→ shake（n=第几下）→ ok 或 fail。未命中时 throw/fail 的 `id` 为 0；投喂至满好感会直接发 ok。
 - `emote`：玩家表情为其 id；灵兽开心时为 `heart`。

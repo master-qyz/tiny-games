@@ -109,7 +109,7 @@ const envNow = (w: World, night?: number): GrowEnv => ({ night: night ?? (isNigh
 /** 推进农田；night 给出夜晚占比（离线推进取平均 0.5，且不计天气）；turn 指定时只推进轮到的那一批 */
 export function advanceFarm(w: World, dt: number, night?: number, turn = -1) {
   const env = envNow(w, night); if (night !== undefined) { env.rain = env.spirit = false; refreshLamps(w); }
-  for (const e of [...home(w).plots]) { if (e.dead || (turn >= 0 && e.id % SLICES !== turn)) continue; if (!growPlot(e, dt, env)) removePlot(w, e); else if (night === undefined) show(w, e); }
+  for (const e of [...home(w).plots]) { if (e.dead || (turn >= 0 && e.id % SLICES !== turn) || w.game.opts.attach && e.data?._lesson) continue; if (!growPlot(e, dt, env)) removePlot(w, e); else if (night === undefined) show(w, e); }
 }
 const refreshLamps = (w: World) => { for (const e of home(w).plots) e.lamp = !!e.crop && litAt(w, e.x, e.z); };
 /** 食草/食果野兽会偷啃将熟的作物；稻草人 14m 内、玩家 9m 内不敢造次 */

@@ -13,7 +13,7 @@ import { Allies, BuffRow, Vitals } from './vitals';
 import { guideOf } from './guide';
 import { fanOn } from './handy';
 import { Quick } from './quick';
-import { AttachNotes, PalmMenu } from './attach';
+import { AttachNotes, Parts, TourKey } from './attach';
 import { SwitchStyle, Formation, Hotbar, TouchPad } from './skills';
 import { Minimap } from './minimap';
 import { Crosshair, Pins, Prompt } from './center';
@@ -56,24 +56,25 @@ function Dock({ app }: { app: App }) {
 }
 
 export function Hud({ app }: { app: App }) {
-  const attach = app.store.vit.value?.attach, down = app.store.vit.value?.downed !== undefined, tch = touch.value, busy = !!route.value;
+  const attach = app.store.attaching.value, beat = app.store.tour.value, down = app.store.downed.value, tch = touch.value, busy = !!route.value;
   const w = vw.value, h = vh.value, port = h > w, slab = Math.min(w, h) >= 600 && !portrait.value;   // 触屏排法只分竖握与否、平板与否
   const zoom = tch ? 1 : Math.max(.6, Math.min(h / 1080, w / 1400));
-  return <div class={cx('hud', !!attach && 'attaching', attach?.primed && 'primed', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', tch && port && 'port', tch && slab && 'slab', tch && !app.settings.swipe.value && 'solo', tch && !app.settings.quick.value && 'bar8', fanOn(app) && 'fans', fanOn(app) && spread.value && 'spread', busy && 'busy', staging.value && 'stage', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
-    <Edges app={app} /><Pins app={app} />{!down && <Crosshair app={app} />}
+  const free = !attach || beat === 'free', fight = !attach || beat?.startsWith('rob') || free && !!app.store.trial.value?.aim;
+  return <div data-beat={beat} class={cx('hud', attach && 'attaching', app.store.primed.value && 'primed', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', tch && port && 'port', tch && slab && 'slab', tch && !app.settings.swipe.value && 'solo', tch && !app.settings.quick.value && 'bar8', fanOn(app) && 'fans', fanOn(app) && spread.value && 'spread', busy && 'busy', staging.value && 'stage', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
+    {free && <><Edges app={app} /><Pins app={app} />{fight && !down && <Crosshair app={app} />}</>}
     <div class="hud-layout" style={{ zoom }}>
-      {!down && <Prompt app={app} />}<Leaving app={app} />
-      <div class="h-tl"><Vitals app={app} />{app.trial && !attach && <SwitchStyle app={app} />}{!app.trial && tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!tch && <Discoveries app={app} species />}</div>
-      <div class="h-tr"><Minimap app={app} />{!app.trial && !tch && <Tracker app={app} />}<Status app={app} /><RealmSide app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>
-      {!busy && <Dock app={app} />}
-      <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><EnemyBar app={app} /><LobbyBar app={app} /></div>
-      <div class="h-bl"><Chat app={app} /><Loots />{!attach && (!tch || !app.settings.quick.value) && <Hotbar app={app} />}</div>
+      {free && !down && <Prompt app={app} />}<Leaving app={app} />
+      {fight && <div class="h-tl"><Vitals app={app} />{app.trial && !attach && <SwitchStyle app={app} />}{!app.trial && tch && <Tracker app={app} />}{free && <BuffRow app={app} />}<Allies app={app} />{!tch && <Discoveries app={app} species />}</div>}
+      {free && <div class="h-tr"><Minimap app={app} />{!app.trial && !tch && <Tracker app={app} />}<Status app={app} /><RealmSide app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>}
+      {free && !busy && <Dock app={app} />}
+      {fight && <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><EnemyBar app={app} /><LobbyBar app={app} />{attach && free && <Parts app={app} />}</div>}
+      {free && <div class="h-bl"><Chat app={app} /><Loots />{!attach && (!tch || !app.settings.quick.value) && <Hotbar app={app} />}</div>}
       {!attach && <EmoteBar app={app} />}
       {!attach && tch && app.settings.quick.value && !down && !busy && <Quick app={app} />}
-      {!down && (tch ? <TouchPad app={app} /> : <Formation app={app} />)}
-      <Discoveries app={app} species={tch ? undefined : false} />
+      {fight && !down && (tch ? <TouchPad app={app} /> : <Formation app={app} />)}
+      {free && <Discoveries app={app} species={tch ? undefined : false} />}
     </div>
-    {attach && <><PalmMenu app={app} /><AttachNotes app={app} /></>}
+    {attach && <>{!free && !fight && <TourKey app={app} />}<AttachNotes app={app} /></>}
     {!app.trial && <Debut app={app} />}<Slumber app={app} />
   </div>;
 }

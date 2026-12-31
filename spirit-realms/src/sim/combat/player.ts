@@ -81,10 +81,18 @@ export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim, keyDo
     if (!beforeSkill(w, p, key)) return queue(w, p, key);
     sk = p.compiled.skills[key]!;
   }
+  // 靶场只留下编招算出的箭，不让风廊抢先收割刚救活的麦子。
+  const shot = p.attach?.tour?.startsWith('shot') && key === 'weapon' ? sk.ops[0] : undefined;
+  const arrows = shot && shot.op === 'proj' ? shot.count : 0;
+  if (arrows) sk = { ...sk, ops: [{ op: 'proj', count: arrows, speed: 13, radius: .21, dist: 6.5, spread: .32, shape: 'arrow', payload: { power: 1 } }] };
+  if (p.attach?.tour === 'robUse' && key === 'weapon' && sk.ops[0]?.op === 'proj') {
+    const op = sk.ops[0];
+    sk = { ...sk, ops: [{ ...op, shape: 'arrow', payload: { power: 1, element: 'fire' }, spread: .18 }] };
+  }
   const hpCost = Math.min(p.hp - 1, (sk.hpCost ?? 0) * p.stats.maxHp); p.sp -= sk.cost; if (hpCost > 0) { p.hp -= hpCost; w.touch(p); }
   const cd = sk.cd * (1 - clamp(p.stats.mods.cdr ?? 0, -1, CDR_CAP)); p.cds[key] = cd; const front = key !== 'combo' && sk.species ? 0 : clamp(sk.cast, 0, 3), id = ++s.castId;
   s.busy = w.time + front + 0.12; s.busyKey = key; s.queue = undefined; holster(w, p); p.rot = facing(p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, front + 0.25);
-  w.fx({ f: 'cast', src: p.id, key, anim: sk.anim, dur: front, name: sk.name }, p.x, p.z);
+  w.fx({ f: 'cast', src: p.id, key, anim: sk.anim, dur: front, name: sk.name, ...(arrows && { arrows }) }, p.x, p.z);
   const go = () => {
     if (s.castId !== id || p.hp <= 0) { if (p.hp > 0) { p.sp = Math.min(maxSp(p), p.sp + sk.cost); p.cds[key] = Math.min(p.cds[key] ?? 0, cd * 0.35); } return; }      // 被控制打断：退还灵力，进入短冷却
     release(w, p, key, sk, cd);

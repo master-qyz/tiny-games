@@ -11,6 +11,7 @@ export const MIN_DIST = 2.5, MAX_DIST = 22;
 const thin = (c: Col) => c.t === 'circ' || c.y1 - c.y0 < 0.12;
 export class CameraRig {
   yaw = 0; pitch = 0.32; dist = 6.2; /** 实际显示距离 */ real = 6.2;
+  teaching?: { side: number; yaw: number };
   private want = 6.2; private px = 0; private py = 0; private pz = 0; private side = 0.55; private fov = 62; private kickV = 0; private fresh = true; private far = 0; private lift = 0; private tYaw?: number;
   /** 镜头近来实际能退开的距离 */ private room = 6.2;
   /** 俯视程度 0..1 */
@@ -47,7 +48,7 @@ export class CameraRig {
     this.room = this.fresh ? this.want : lerp(this.room, this.real, k(this.real < this.room ? 12 : 3)); this.top = smooth(8.5, 18, Math.min(this.dist, this.room * 1.8));   // 在屋里、洞里被挡近时不按俯视前移视点，否则主角会跑出画面
     if (this.fresh || Math.hypot(x - this.px, z - this.pz) > 25) { this.px = x; this.py = y; this.pz = z; this.dist = this.want; this.real = this.dist; } else { const f = Math.hypot(x - this.px, z - this.pz) > 2.5 ? 26 : 20; this.px = lerp(this.px, x, k(f)); this.pz = lerp(this.pz, z, k(f)); this.py = lerp(this.py, y, k(13)); }
     const p = lerp(this.tilt, 0.1, e) - this.near * 0.07 * (1 - this.top), cp = Math.cos(p), sp = Math.sin(p), sy = Math.sin(yaw), cy = Math.cos(yaw);   // 视线方向 = (sy*cp, -sp, cy*cp)
-    this.side = lerp(this.side, o.build ? 0 : o.aim ? 0.85 : 0.5 * (1 - this.top) * (1 - e) * clamp(this.dist / 5, 0.6, 1), k(8));
+    this.side = lerp(this.side, o.build ? 0 : this.teaching ? this.teaching.side : o.aim ? 0.85 : 0.5 * (1 - this.top) * (1 - e) * clamp(this.dist / 5, 0.6, 1), k(8));
     const ahead = this.dist * 0.24 * this.top, head = lerp(1.5 + this.lift + (1 - this.top) * 0.12, 1.02, e); let hx = this.px, hy = this.py + head, hz = this.pz; const rx = -cy, rz = sy;   // 右方向（面朝 yaw 时）
     // 先把视点从头顶推向肩侧/前方，再向后拉远，两段都做防穿
     let ox = rx * this.side + sy * ahead, oz = rz * this.side + cy * ahead; const ol = Math.hypot(ox, oz);

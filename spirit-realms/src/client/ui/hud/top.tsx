@@ -65,7 +65,8 @@ export function foeNow(app: App): CEnt | undefined {
   return enemy;
 }
 export function EnemyBar({ app }: { app: App }) {
-  beat.value; if (bossNow(app)) return null; const enemy = foeNow(app), sn = app.ctl.hud.snare?.value;
+  beat.value; if (bossNow(app)) return null; const aim = app.store.attaching.value && app.store.trial.value?.aim;
+  const enemy = aim ? app.store.ents.get(aim.id) : foeNow(app), sn = app.ctl.hud.snare?.value;
   if (!enemy) return null;
   const v = enemy.v, sp = v.sp && getSpecies(v.sp), ready = sn?.id === enemy.id && sn.state === 'ready';
   return <div class="foe" data-id={enemy.id}>

@@ -3,7 +3,7 @@
  * 每帧流程：读取输入 → 推进身体(body) → 写 store.me 与自身实体动作 → 镜头 → 准星/目标 → 模式逻辑 → 20Hz 上报。
  */
 import { signal } from '@preact/signals';
-import type { Controller, CtlHud, Ctx, PressKey } from '../contract';
+import type { Controller, CtlHud, Ctx, HumanModel, PressKey } from '../contract';
 import type { CEnt } from '../state';
 import type { Aim, Cmd } from '../../shared/protocol';
 import type { ActiveSlot, ItemDef, SkillKey, StatusId } from '../../shared/types';
@@ -23,6 +23,7 @@ import { actsOf, edgeDist, feedFor, pickFocus, type FAct } from './focus';
 import { Builder } from './place';
 import { SNARE } from './snare';
 import { ahead, movable, moveCmd, obstruction } from './array';
+import { ATTACH } from '../../shared/data/attach';
 import { HOLD, PalmPress, partCmd, perch } from './attach';
 import { TouchLayer } from './touch';
 
@@ -35,12 +36,21 @@ const typing = () => { const e = document.activeElement as HTMLElement | null; r
 class Ctl implements Controller {
   palm = new PalmPress(() => this.c.store.vit.peek()?.attach, cmd => this.c.send(cmd), () => {
     const s = this.c.store, a = s.vit.peek()?.attach;
-    if (!a || !this.live || this.down_ || s.carried.peek() !== undefined) return;
+    if (!a || !this.live || this.down_) return;
+    const target = a.point && s.ents.get(a.point);
+    if (target && (a.tour === 'lampPut' || a.tour === 'wellPut' || a.tour === 'ownPut' || a.tour === 'ownFire') && Math.hypot(target.x - s.me.x, target.z - s.me.z) > ATTACH.reach) {
+      this.c.ui.toast(this.c.settings.touch.peek() ? '推左边的摇杆，走到箭头下方' : '用 WASD 走到箭头下方', 'info'); return;
+    }
     this.refocus(); const e = this.focus.ent;
-    const home = e && perch(e.v) && !a.primed && !a.fighting;
-    this.c.send(home ? { c: 'attach', to: e.id } : { c: 'attach' });
+    const home = a.tour === 'free' && !a.aim && e && perch(e.v) && !a.primed;
+    if (a.tour === 'free' && !a.aim && !home) return;
+    const aim = this.aim();
+    if (a.tour?.startsWith('shot') || a.tour?.startsWith('rob')) this.turnTo(aim);
+    this.c.send(home ? { c: 'attach', to: e.id } : { c: 'attach', aim });
   });
   kick(v: number) { this.rig.kick(v); }
+  private scene?: string;
+  private beforeTour = 6.2;
   rig; aimer; building: string | null = null; focus: Controller['focus'] = { ent: null, label: '', acts: [] };
   hud: CtlHud = { mode: signal('normal'), target: signal(0), lockId: signal(0), focus: signal(null), hold: signal(0), locked: signal(false), cursor: signal([innerWidth / 2, innerHeight / 2]), build: signal(null), odds: signal(null), cmd: signal('follow'), ride: signal({ on: false, why: '' }), act: signal<Act>({ do: 'atk', id: 0, label: '普攻' }) };
   private body: Body | null = null; private touch; private build_; private arc; private cell; private offs: (() => void)[] = [];
@@ -49,7 +59,7 @@ class Ctl implements Controller {
   /** 点按比一帧还短时（低帧率）也要算数：留到下一帧补上这一下 */ private tapped = false;
   private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private warp?: number; private pressId = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, at: 0, t: 0, rep: 0, done: false, id: 0, k: '' };
   /** 这一按认准的活计；松手即清 */ private grip: Grip | null = null; /** 工具歇手到这一刻（真实时刻，连点不能更快） */ private swingAt = 0; /** 近来交过手的单位 -> 记到几时 */ private fought = new Map<number, number>(); private reach = { of: null as unknown, r: 3 };
-  private catcher: Catcher; /** 出手后自己的普攻歇到这一刻 */ private truce = 0; private thr: { item: ItemDef; slot: number; key: string; /** 按下的时刻：T 键短按是一键收服，按住才是手动瞄准 */ at: number; /** 瞄准画面亮起的时刻 */ seen?: number } | null = null; private tired = false; private syncT = 0; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
+  private catcher: Catcher; /** 出手后自己的普攻歇到这一刻 */ private truce = 0; private thr: { item: ItemDef; slot: number; key: string; /** 按下的时刻：T 键短按是一键收服，按住才是手动瞄准 */ at: number; /** 瞄准画面亮起的时刻 */ seen?: number } | null = null; private tired = false; private syncT = 0; private falls?: number; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
   constructor(private c: Ctx, private el: HTMLCanvasElement) {
     this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c); this.catcher = new Catcher(c, this.aimer, () => this.bag()); this.hud.snare = this.catcher.view;
     this.touch = new TouchLayer(c, el, { rotate: (x, y) => { this.look.x += x; this.look.y += y; }, zoom: k => this.rig.zoom(k), press: (k, d) => this.press(k, d), tap: (x, y) => this.tap(x, y), buildKey: (k, d) => this.buildKey(k, d) });
@@ -63,7 +73,11 @@ class Ctl implements Controller {
   // ── 契约字段 ──
   get yaw() { return this.rig.yaw; } set yaw(v: number) { this.rig.yaw = v; } get pitch() { return this.rig.tilt; } set pitch(v: number) { this.rig.pitch = v; } get dist() { return this.rig.dist; } set dist(v: number) { this.rig.setDist(v); }
   get buildRot() { return this.build_.rot; } set buildRot(v: number) { this.build_.rot = v; }
-  aim(): Aim { const m = this.c.store.me; return this.aimer.make(m.x, m.y, m.z); }
+  aim(): Aim {
+    const s = this.c.store, m = s.me, a = s.vit.peek()?.attach, e = a?.point && s.ents.get(a.point);
+    if (e && (e.v.def === 'dummy' || e.v.k === 'raider')) return { x: e.x, y: e.y + 1, z: e.z, rot: Math.atan2(e.x - m.x, e.z - m.z), pitch: 0, target: e.id };
+    return this.aimer.make(m.x, m.y, m.z);
+  }
   setUiOpen(open: boolean) { if (open === this.open) return; this.open = open; this.release(); if (open) { this.wantLock = document.pointerLockElement === this.el; if (this.wantLock) document.exitPointerLock(); } else if (this.wantLock) { this.wantLock = false; this.lock(); } this.touch.sync(open, this.build_.active, this.build_.demolish); }
   build(def: string | null) { if (def === this.building) return; this.build_.start(def); this.building = this.build_.active ? def : null; this.thr = null; this.arc.hide(); this.hud.build.value = null; this.touch.sync(this.open, !!this.building, def === 'demolish'); if (this.building && def !== 'demolish') this.c.store.hotSel.value = -1; }
   teleported() {
@@ -89,7 +103,7 @@ class Ctl implements Controller {
   private lift?: { at: number; id: number };
   carry(id: number) {
     const s = this.c.store, e = s.ents.get(id);
-    if (!s.vit.peek()?.attach || !this.live || !this.able || !e || e.v.carried !== undefined || s.carried.peek() !== undefined) return;
+    if (!s.attaching.peek() || !this.live || !this.able || !e || e.v.carried !== undefined || s.carried.peek() !== undefined) return;
     const cmd = moveCmd(e.v, s.you); if (!cmd) return;
     this.cancelInteract(); this.lmb = this.tapped = false; this.aimer.lock = null;
     this.c.send(cmd);
@@ -110,7 +124,7 @@ class Ctl implements Controller {
   private release() { this.lift = undefined; this.palm.cancel(); if (this.pin) this.pin.dodge = false; this.keys.clear(); this.tapped = false; this.grip = null; this.lmb = this.rmb.on = this.mmb.on = this.jumpHeld = this.touchJump = false; this.shiftAt = -1; this.f.on = false; this.hud.hold.value = 0; this.cancelThrow(); this.touch?.reset(); }
   private down(e: MouseEvent) {
     if (!this.live) return; this.c.audio.unlock(); this.el.focus({ preventScroll: true }); this.mx = e.clientX; this.my = e.clientY; if (e.button === 1) { e.preventDefault(); const l = this.aimer.lock; this.mmb = { on: true, moved: 0, at: e.timeStamp, part: this.c.store.vit.peek()?.attach && l?.v.parts?.length ? l.id : 0 }; return; }
-    if (this.c.store.vit.peek()?.attach && !this.build_.active) {
+    if (this.c.store.attaching.peek() && !this.build_.active) {
       if (this.c.store.carried.peek() !== undefined && (e.button === 0 || e.button === 2)) return this.place(e.button === 2);
       const a = this.focus.ent;
       if (e.button === 0 && a && movable(a.v) && !this.c.settings.touch.value &&
@@ -147,15 +161,22 @@ class Ctl implements Controller {
   private key(e: KeyboardEvent) {
     const k = e.code; this.typed = typing(); if (this.typed || e.isComposing || !this.c.store.info) return; if (e.ctrlKey && k !== 'ControlLeft' && k !== 'ControlRight' && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k) || e.metaKey) return;
     if (k === 'Tab' || k === 'Space' || k === 'F1' || k.startsWith('Arrow') || k.startsWith('Alt')) e.preventDefault(); if (e.repeat) return;
-    if (k.startsWith('Alt') && (this.c.store.vit.value?.practice || this.c.store.vit.value?.attach) && document.pointerLockElement === this.el) {
+    if (k.startsWith('Alt') && (this.c.store.vit.peek()?.practice || this.c.store.attaching.peek()) && document.pointerLockElement === this.el) {
       this.freeCursor = true; document.exitPointerLock(); return;
     }
     if (this.open) { if (this.c.ui.hotkey(k)) e.preventDefault(); return; }
-    if (this.c.store.vit.peek()?.attach) {
+    if (this.c.store.attaching.peek()) {
       if (this.c.store.carried.peek() !== undefined) {
         if (k === 'Escape') { this.freeCursor = this.hud.locked.value; return this.place(true); }
         if (k === 'KeyG') return;
       }
+      const a = this.c.store.trial.peek();
+      if (a && /^Digit[1-6]$/.test(k)) {
+        const r = a.hand[Number(k[5]) - 1];
+        if (r && (a.tour === 'free' || a.tour === 'ownPick')) this.c.send({ c: 'palm', uid: r.uid });
+        return;
+      }
+      if (k === 'KeyF' && a?.tour === 'moveUp' && a.point) return this.carry(a.point);
       if (k === 'KeyG') { this.keys.add(k); this.palm.begin(e.timeStamp, this.hud.locked.value ? undefined : this.mx, this.hud.locked.value ? undefined : this.my); return; }
       if (['KeyZ', 'KeyV', 'KeyH', 'KeyT', 'KeyX'].includes(k)) return;
     }
@@ -196,10 +217,15 @@ class Ctl implements Controller {
   private hint(t: string) { const n = this.c.store.now(); if (n - this.hintT > 0.8) { this.hintT = n; this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); }
   cast(k: SkillKey, at = performance.now()) {
     if (k === 'weapon' && performance.now() - this.quitAt < 900) { this.quitAt = -1e9; return; }
+    const trial = this.c.store.trial.peek();
+    if (trial?.tour === 'free' && !trial.aim) return;
     const primed = !this.down_ && this.c.store.vit.peek()?.attach?.primed;
     if (k === 'ult' && this.c.store.vit.value?.ultOn && !this.able) return this.hint('受控中，暂不能放绝技');
     if ((!this.able && !primed) || this.afterSpot(() => this.cast(k))) return; const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => this.hint(t);
     if (k === 'ult' ? !c.ult : k === 'combo' ? !c.combo : !c.skills[k as ActiveSlot]) { say(k === 'combo' ? '尚未激活带合体技的羁绊' : k === 'ult' ? '变身要在兵、甲、遁、器四位放上至少两只灵兽' : `「${SLOT_INFO[k as ActiveSlot].name}」位尚未安放灵兽`); return; }
+    if (primed && k !== 'ult' && k !== 'combo') {
+      const aim = this.aim(); this.turnTo(aim); this.c.send({ c: 'cast', key: k, aim }); return;
+    }
     if (cd && cd[0] > 0.4) { this.c.audio.ui('error'); return; } if (this.has(['silence'])) return say(k === 'ult' ? '灵力被封，无法变身' : '灵力被封，无法施展幻技');
     const v = s.vit.value, why = !v ? '' : k === 'ult' ? v.ultLeft ? '' : shortOf('ult', v.ult, ULT_MAX) : shortOf(k, v.sp, (k === 'combo' ? c.combo! : c.skills[k as ActiveSlot]!).cost); if (why) return say(why);   // 注定放不出来的只提示，不发命令，骑着的也不必下来
     const a = this.aim(), go = k === 'ult' && !v?.ultLeft && !!v; this.turnTo(a, 0.7);
@@ -297,6 +323,7 @@ class Ctl implements Controller {
   private own(id: number): Act | null { const e = this.c.store.ents.get(id), m = this.c.store.me; return e && e.v.k === 'node' && (e.v.hpp ?? 1) > 0 && edgeDist(e, m.x, m.z) <= REACH.node + 0.4 ? nodeAct({ id, def: e.v.def, x: e.x, z: e.z }, this.c.store.profile.value?.kit) : null; }
   /** 打量四周，得出攻击键此刻该做什么（判断本身见 act.ts） */
   private survey(): Act {
+    if (this.c.store.tour.peek()?.startsWith('rob')) return { do: 'atk', id: 0, label: '普攻' };
     const c = this.c, s = c.store, m = s.me, A = this.aimer, now = s.now(), item = this.held(), foes: Foe[] = [], sites: Site[] = [], b = s.loadout.value?.compiled.basic; if (b && this.reach.of !== b) this.reach = { of: b, r: reachOf(b.combo) }; const far = Math.max(this.reach.r, REACH.brawl); for (const [id, t] of this.fought) if (t < now) this.fought.delete(id);
     for (const e of s.ents.values()) {
       const v = e.v, dx = e.x - m.x, dz = e.z - m.z; if (e.id === s.you || Math.abs(dx) > far + 3 || Math.abs(dz) > far + 3) continue;
@@ -337,7 +364,7 @@ class Ctl implements Controller {
   }
   private noFocus() { if (!this.focus.ent && !this.hud.focus.value) return; this.focus = { ent: null, label: '', acts: [] }; this.acts = []; this.hud.focus.value = null; }
   private refocus() {
-    const b = this.body!, y = this.rig.yaw, s = this.c.store; if (this.build_.active || this.down_ || s.carried.peek() !== undefined) return this.noFocus(); const it = this.held()?.id ?? null, a = this.hud.act.value, own = a.id && a.do !== 'atk' ? s.ents.get(a.id) : undefined; let e = pickFocus(this.c, b.x, b.y, b.z, Math.sin(y), Math.cos(y), b.rot, this.focus.ent, it); if (own && !s.vit.peek()?.attach && (!e || e.v.k === 'node' || e.v.k === 'plot')) e = own; /* 攻击键盯着哪处，提示就说哪处 */ const f = e && actsOf(this.c, e); if (!e || !f) return this.noFocus();
+    const b = this.body!, y = this.rig.yaw, s = this.c.store; if (this.build_.active || this.down_ || s.carried.peek() !== undefined || s.tour.peek() && s.tour.peek() !== 'free') return this.noFocus(); const it = this.held()?.id ?? null, a = this.hud.act.value, own = a.id && a.do !== 'atk' ? s.ents.get(a.id) : undefined; let e = pickFocus(this.c, b.x, b.y, b.z, Math.sin(y), Math.cos(y), b.rot, this.focus.ent, it); if (own && !s.vit.peek()?.attach && (!e || e.v.k === 'node' || e.v.k === 'plot')) e = own; /* 攻击键盯着哪处，提示就说哪处 */ const f = e && actsOf(this.c, e); if (!e || !f) return this.noFocus();
     this.acts = f.acts; this.focus = { ent: e, label: f.label, acts: f.acts }; const h = this.hud.focus.value; if (!h || h.id !== e.id || h.label !== f.label || h.note !== f.note || h.acts.length !== f.acts.length || h.acts.some((a, j) => a.label !== f.acts[j].label)) this.hud.focus.value = { id: e.id, label: f.label, note: f.note, acts: f.acts };
   }
 
@@ -359,9 +386,49 @@ class Ctl implements Controller {
     }
     // 夺宝者会穿身冲过；交手后只在玩家没转镜头时把它带回视野。
     const a = v?.attach, foe = a?.aim && s.ents.get(a.aim.id);
-    if (foe && S.autoAim.value && a.fighting && act && !this.aimer.lock && !ar && !turning) {
+    if (a?.tour !== this.scene) {
+      if (!this.scene) this.beforeTour = this.rig.distance;
+      if (!a?.tour) this.rig.setDist(this.beforeTour);
+      this.scene = a?.tour;
+      const port = innerWidth < innerHeight;
+      this.rig.teaching = this.scene?.match(/^(shot|rob)/) ? port ? { side: .78, yaw: .36 } : { side: 1.02, yaw: .59 } : undefined;
+      if (port && this.scene?.startsWith('own')) this.rig.teaching = { side: 0, yaw: 0 };
+      if (this.scene === 'wellPut') {
+        this.rig.setDist(port ? 7.8 : 3.95); this.rig.pitch = .48; this.rig.yaw = .12; b.rot = -1.04;
+      } else if (this.scene === 'lampPut') {
+        this.rig.setDist(port ? 10.5 : 5); this.rig.steer(.24, 1); b.rot = .68;
+      } else if (this.scene === 'lampLook') {
+        this.rig.setDist(port ? 10 : 6.25); this.rig.pitch = .58; this.rig.yaw = port ? -1.42 : -.65;
+      } else if (this.scene === 'shotPlain' || this.scene === 'robHit') {
+        this.rig.setDist(port ? 6 : 3.65); this.rig.pitch = this.scene === 'robHit' ? .08 : .23;
+        const target = a?.point && s.ents.get(a.point);
+        if (target) {
+          b.rot = Math.atan2(target.x - b.x, target.z - b.z);
+          this.rig.yaw = b.rot + this.rig.teaching!.yaw;
+        }
+      } else if (this.scene === 'ownPut') {
+        this.release(); this.faceT = 0; this.c.fx.clear(); this.rig.reset();
+        if (document.pointerLockElement === this.el) { this.freeCursor = true; document.exitPointerLock(); }
+        this.rig.setDist(port ? 12.8 : 5.15); this.rig.pitch = .44; this.rig.yaw = port ? 0 : -.22; b.rot = -.28;
+      } else if (this.scene === 'ownFire') {
+        b.rot = -.95;
+      } else if (this.scene === 'ownLook') {
+        b.rot = .25;
+        this.rig.setDist(port ? 8.2 : 4.48); this.rig.pitch = .39; this.rig.yaw = -.19;
+      } else if (this.scene === 'moveUp' || this.scene === 'moveDown') {
+        const moving = this.scene === 'moveDown';
+        this.rig.setDist(port ? 11.25 : moving ? 6.9 : 5.8); this.rig.pitch = moving ? .53 : .38; this.rig.yaw = moving ? port ? -.08 : .07 : -.16;
+      } else if (this.scene === 'moveLook' && a?.site) {
+        this.rig.setDist(port ? 10.5 : 5.45); this.rig.pitch = .48;
+        this.rig.yaw = port ? -.78 : -.43;
+      } else if (this.scene === 'free') {
+        this.release(); this.c.fx.clear();
+        this.rig.setDist(port ? 10 : 6.45); this.rig.pitch = .55; this.rig.yaw = b.rot = port ? 0 : -.12;
+      }
+    }
+    if (foe && S.autoAim.value && (a.fighting || a.tour?.startsWith('rob')) && act && !this.aimer.lock && !ar && !turning) {
       const dx = foe.x - b.x, dz = foe.z - b.z;
-      if (Math.hypot(dx, dz) > 1) this.rig.steer(Math.atan2(dx, dz), 1 - Math.exp(-4 * dt));
+      if (Math.hypot(dx, dz) > 1) this.rig.steer(Math.atan2(dx, dz) + (this.rig.teaching?.yaw ?? 0), 1 - Math.exp(-4 * dt));
     }
     const lk = this.aimer.lock; if (lk && !this.build_.active) this.rig.steer(Math.atan2(lk.x - b.x, lk.z - b.z), 1 - Math.exp(-6 * dt));
     // 移动意图
@@ -376,8 +443,10 @@ class Ctl implements Controller {
     // 镜头与准星
     if (this.rig.spotting) { if (down || throwing || moving || it.jumpHeld || this.lmb || this.rmb.on || this.nudge > 60 || this.build_.active || this.aimer.lock) this.rig.endSpot(); }
     // 只拉远时，贴着井走会被井沿把镜头推到身前，搬运视点要高过井顶。
-    const carrying = s.carried.peek() !== undefined;
-    this.rig.update(dt, w, s.me.x, this.sunk ? Math.max(this.sunk.y, s.me.y) : s.me.y, s.me.z, { fov: S.fov.value, aim: throwing, build: this.build_.active, speed: b.speed, lift: (carrying ? 1.05 : rd ? clamp(rd.height * 0.4, 0.6, 1.2) : 0) - (down ? 0.7 : 0), far: carrying ? Math.max(0, 12 - this.rig.distance) : rd ? 1.7 : 0 });
+    const carrying = s.carried.peek() !== undefined && a?.tour !== 'moveDown';
+    const lesson = this.scene && /^(own|move|free)/.test(this.scene);
+    const lift = lesson && innerWidth < innerHeight ? -1.13 : carrying ? 1.05 : rd ? clamp(rd.height * .4, .6, 1.2) : lesson && innerHeight <= 500 ? -.18 : 0;
+    this.rig.update(dt, w, s.me.x, this.sunk ? Math.max(this.sunk.y, s.me.y) : s.me.y, s.me.z, { fov: S.fov.value, aim: throwing, build: this.build_.active, speed: b.speed, lift: lift - (down ? 0.7 : 0), far: carrying ? Math.max(0, 12 - this.rig.distance) : rd ? 1.7 : 0 });
     const free = this.noLock && !S.touch.value && !this.hud.locked.value, cx = free ? this.mx : innerWidth / 2, cy = free ? this.my : innerHeight / 2, cu = this.hud.cursor.value; if (Math.abs(cu[0] - cx) + Math.abs(cu[1] - cy) > 0.5) this.hud.cursor.value = [cx, cy];
     this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.setMode(held);
     let t: CEnt | null = null; if (mode === 'throw') t = this.throwPick(); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: v?.attach && as ? 3 : as, near: as && v?.attach ? 6 : as && (this.lmb && this.hud.act.value.do === 'atk' || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
@@ -404,8 +473,13 @@ class Ctl implements Controller {
   /** 恐惧/魅惑：身不由己地远离/靠近最近的敌人 */
   private fearful(it: Intent) { const fear = this.has(['fear']), charm = this.has(['charm']); it.led = fear || charm; if (!it.led) return; let n: CEnt | null = null, d = 1e9; const m = this.c.store.me; for (const e of this.c.store.ents.values()) if (hostile(this.c, e)) { const k = Math.hypot(e.x - m.x, e.z - m.z); if (k < d) { d = k; n = e; } } if (!n || d > 25 || (charm && d < 1.5)) { it.mx = it.mz = 0; return; } const k = (fear ? -0.8 : 0.6) / Math.max(d, 0.01); it.mx = (n.x - m.x) * k; it.mz = (n.z - m.z) * k; }
   private sync() { const b = this.body!, m = this.c.store.me; m.x = b.x + b.ox; m.y = b.y + b.oy; m.z = b.z + b.oz; m.rot = b.rot; }
-  /** 脚步声随步幅触发（音频模块按脚下地表换音色） */
-  private steps(dt: number, b: Body) { if (!b.grounded || b.speed < 1 || b.dashing || (this.intent.ride?.hover ?? 0) > 0) { this.stepT = 0.1; return; } if ((this.stepT -= dt * b.speed) > 0) return; this.stepT = 0.64 + b.speed * 0.172;   /* 与步态的一步等长 */ this.c.audio.sfx('step', b.x, b.y, b.z, b.anim === 'run' ? 0.4 : 0.22); }
+  /** 脚步声（音频模块按脚下地表换音色）：脚真踩下去那一刻才响。另按距离数步会比脚快半拍。骑着时人不迈步，才按坐骑步幅数 */
+  private steps(dt: number, b: Body) {
+    const falls = this.intent.ride ? undefined : (this.c.ents.model(this.c.store.you) as HumanModel | undefined)?.falls, fell = falls !== this.falls; this.falls = falls;
+    if (!b.grounded || b.speed < 1 || b.dashing || (this.intent.ride?.hover ?? 0) > 0) { this.stepT = 0.1; return; }
+    if (falls !== undefined) { if (!fell) return; } else { if ((this.stepT -= dt * b.speed) > 0) return; this.stepT = 0.64 + b.speed * 0.172; }
+    this.c.audio.sfx('step', b.x, b.y, b.z, b.anim === 'run' ? 0.4 : 0.22);
+  }
   /** 耕作光标 */
   private cells(it: ItemDef | null) {
     const s = this.c.store, a = this.hud.act.value; if (this.build_.active || this.down_) return this.cell.hide();

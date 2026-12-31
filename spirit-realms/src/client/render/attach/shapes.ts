@@ -150,7 +150,7 @@ export class Shapes {
     }
     const k = a.scale * size, m = a.mesh; if (m.count >= m.instanceMatrix.count) return;
     obj.position.copy(p); obj.rotation.set(.06, yaw, breathe * .055, 'YXZ'); obj.scale.set(k, k * (.93 + .05 * breathe), k);
-    obj.updateMatrix(); m.setMatrixAt(m.count++, obj.matrix);
+    obj.updateMatrix(); m.setMatrixAt(m.count++, obj.matrix); return true;
   }
   end(dt: number, time: number) {
     for (const [k, m] of this.batches) {

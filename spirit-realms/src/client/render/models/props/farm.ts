@@ -32,15 +32,28 @@ const cropKit = (c: CropDef, s: number) => kit(`crop:${c.id}:${s}`, g => { if (s
 const stage = (g: number) => g >= 1 ? 3 : g >= 0.6 ? 2 : g >= 0.22 ? 1 : 0;
 const LO = [0, 0.22, 0.6, 1], HI = [0.22, 0.6, 1, 1.01];
 
+const parched = kit('plot:cracks', g => {
+  g.box(.99, .14, .99, '#dba764', { p: [0, .07, 0] });
+  spots(9, (x, z, i, a) => {
+    g.tube([[x, .141, z], [x - .06, .141, z + .14], [x + .04, .141, z + .25], [x, .141, z + .32]], .021, .007, '#774223', {}, 4);
+    for (let j = 0; j < 4; j++) g.at({ p: [x, .13, z], r: [0, a + j * 1.8, 0] }, () => {
+      g.tube([[0, 0, 0], [0, .24, .06], [0, .33, .16], [0, .23, .28]], .018, .011, '#a76723', {}, 4);
+      g.leaf(.36, .043, '#edbc47', { p: [0, .08, 0], r: [.55, .4, 0] }, 1.35);
+      g.ball(.047, '#e6a736', { p: [0, .21, .28], s: [.73, 1.8, .75] }, 6);
+    });
+  });
+});
 export function plotProp(v: EntView): PropApi {
   const p = new Prop(v.id); p.r = 1; p.cull = 82; p.lodAt = 21; let base: Part | null = null, plant: Part | null = null, key = '', em: Emitter | null = null, pop = 1, sz = 1, wet = -1; const yaw = Math.floor(rnd(v.id, 2) * 4) * P2; p.height = 0.6;
   const put = () => { const b = pop - 1, e = pop >= 1 ? 1 : 1 + 2.4 * b * b * b + 1.4 * b * b; plant?.set([0, base ? 0.02 : -0.05, 0], [0, yaw, 0], [sz * e, sz * e, sz * e]); };
   const refresh = (n: EntView) => {
-    const d = (n.data ?? {}) as { g?: number; w?: number; bed?: boolean }, c = n.def ? getCrop(n.def) : undefined, g = d.g ?? 0, s = c ? stage(g) : -1, w = Math.round((d.w ?? 0) * 8) / 8;
+    const d = (n.data ?? {}) as { g?: number; w?: number; bed?: boolean; wheat?: string }, raw = n.def ? getCrop(n.def) : undefined;
+    const purple = d.wheat === 'purple', dry = d.wheat === 'dry';
+    const c = raw && d.wheat ? { ...raw, id: purple ? 'thunderwheat' : 'greenwheat', look: { ...raw.look, h: purple ? 1.04 : .85, c1: purple ? '#7126da' : '#13922b', c2: purple ? '#bd64ff' : '#83ea3a' } } : raw, g = d.g ?? 0, s = d.wheat === 'green' ? 3 : c ? stage(g) : -1, w = Math.round((d.w ?? 0) * 8) / 8;
     if (!d.bed && !base) base = p.part(soil, [0, 0, 0], [0, n.rot ?? 0, 0]); if (base && w !== wet) { wet = w; base.tint('#6b5148', w * 0.95); }
-    const k = c ? c.id + s : ''; if (k !== key) { const had = key !== ''; p.drop(plant ?? undefined); plant = c ? p.part(cropKit(c, s)) : null; if (em) { p.ems.splice(p.ems.indexOf(em), 1); p.set?.sprites.remove([em]); em = null; } if (s === 3 && c) { em = p.emit('star', { p: [0, 0.12, 0], c: mix('#ffe88a', lite(c.look.c2, 0.2), 0.4), n: 3, size: 0.16, rise: c.look.h + 0.25, speed: 0.42, spread: 0.36, a: 0.9 }); } if (key && !c) p.set?.chip(p, [0, 0.35, 0], ['#8fce6a', '#c9e89a', SOIL], 7, 1.6, 0.07); key = k; if (had && c) { pop = 0.35; p.tick = dt => { pop = Math.min(1, pop + dt * 2.6); put(); if (pop >= 1) p.tick = undefined; }; } p.height = c ? Math.max(0.4, c.look.h * (s === 3 ? 1 : 0.7)) : 0.3; }
+    const k = dry ? 'dry' : c ? c.id + s : ''; if (k !== key) { const had = key !== ''; p.drop(plant ?? undefined); plant = dry ? p.part(parched) : c ? p.part(cropKit(c, s)) : null; if (em) { p.ems.splice(p.ems.indexOf(em), 1); p.set?.sprites.remove([em]); em = null; } if (s === 3 && c) { em = p.emit('star', { p: [0, 0.12, 0], c: mix('#ffe88a', lite(c.look.c2, 0.2), 0.4), n: 3, size: 0.16, rise: c.look.h + 0.25, speed: 0.42, spread: 0.36, a: 0.9 }); } if (key && !c) p.set?.chip(p, [0, 0.35, 0], ['#8fce6a', '#c9e89a', SOIL], 7, 1.6, 0.07); key = k; if (had && c) { pop = 0.35; p.tick = dt => { pop = Math.min(1, pop + dt * 2.6); put(); if (pop >= 1) p.tick = undefined; }; } p.height = c ? Math.max(0.4, c.look.h * (s === 3 ? 1 : 0.7)) : 0.3; }
     plant?.show(!n.hosts?.length);
-    if (c) { const t = Math.min(1, (g - LO[s]) / (HI[s] - LO[s])); sz = s === 3 ? 1 : 0.84 + 0.24 * t; put(); }
+    if (c) { const t = Math.min(1, (g - LO[s]) / (HI[s] - LO[s])); sz = dry || s === 3 ? 1 : 0.84 + 0.24 * t; put(); }
   };
   refresh(v);
   return { root: p.root, height: p.height, refresh, hit() { p.shake = 0.3; p.set?.chip(p, [0, 0.25, 0], key ? ['#8fce6a', '#c9e89a'] : [SOIL, '#a8805c'], 6, 1.4, 0.06); }, dispose: () => p.dispose() };
