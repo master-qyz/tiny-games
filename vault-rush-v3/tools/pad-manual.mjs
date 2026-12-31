@@ -50,12 +50,12 @@ try {
     const test=await p.evaluate(()=>{
       const v=__vr,e=v.engine,s=v.cur,gl=e.renderer.getContext(),was=s.run;
       document.querySelectorAll('.sets .wide .seg')[4].click();v.ui.closeAll();v.pause(false);
-      gl.enable(-1);e.render(s.scene,s.camera,1/60);
+      for(let i=0;i<4;i++){gl.enable(-1);e.render(s.scene,s.camera,1/60);} // 连着四帧报错才退
       const data=new Uint8Array(16*16*4);gl.readPixels(e.pw>>1,e.ph>>1,16,16,gl.RGBA,gl.UNSIGNED_BYTE,data);
       const res=[e.fastPath,e.safety.reason,e.quality,e.post.cfg.map,s.light.sun.shadow.map.width,e.cfg.reflect,!!s.scene.userData.reflect.rt,data.some((x,i)=>i%4!==3&&x>10&&x<245),gl.getError(),v.cur.run===was];
       e.setQuality('high');res.push(e.fastPath,e.cfg.map,e.quality);return res;
     });
-    console.log('极致故障恢复',test,g.errors);assert.deepEqual(test,[false,'gl','ultra',4096,4096,.75,true,true,0,true,false,2048,'high']);
+    console.log('极致故障恢复',test,g.errors);assert.deepEqual(test,[false,'gl','ultra',2048,2048,0,false,true,0,true,false,1024,'high']);
     assert.deepEqual(g.errors,[]);await g.close();
   }
 } finally {await H.close();}

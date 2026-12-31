@@ -331,8 +331,9 @@ function report({ui,engine}, {rows,entry,info,log}) {
   const slow=h('div.bench-slow',h('b',top.length?slowHead:L(`没有超过 ${B.slow} 毫秒的帧`,`No frames over ${B.slow} ms`)),top.map(f=>h('div',line(f).map(v=>h('span',v)))));
   const raw=[title,d.why,d.detail,timing.join(' · '),note,heads.concat(L('采样帧数','Frames'),'P95 ms',L('三角形','Triangles'),L('像素','Pixels'),L('预热程序','Warm programs'),L('补热程序','Late programs')).join('\t'),
     ...data.map((row,i)=>{const r=rows[i];return [r.key+' '+row[0],...row.slice(1),r.n,fixed(r.p95),round(r.tris),round(r.pixels),r.warm??'—',r.late??'—'].join('\t');}),
-    device.join(' · '),L(`实玩画质 ${info.playLevel} 级`,`Play quality L${info.playLevel}`),slowHead+' · '+L('更新 / 提交 / 函数外（含等待）','Logic / submit / outside (incl. waits)'),
-    ...log.map(f=>line(f).concat(fixed(f.update),fixed(f.submit),fixed(Math.max(0,f.ms-f.update-f.submit))).join('\t'))].join('\n');
+    ...(engine.safety.notes?.length ? [L(`画面出错 ${engine.safety.count} 次`,`Render errors ${engine.safety.count}`),...engine.safety.notes] : []),
+    device.join(' · '),L(`实玩画质 ${info.playLevel} 级`,`Play quality L${info.playLevel}`),slowHead+' · '+L(`更新 / 提交 / 函数外（含等待） · 共 ${log.length} 帧，只列最慢 ${Math.min(log.length,B.copy)} 帧`,`Logic / submit / outside (incl. waits) · ${log.length} in all, slowest ${Math.min(log.length,B.copy)} listed`),
+    ...log.slice().sort((a,b)=>b.ms-a.ms).slice(0,B.copy).sort((a,b)=>a.sec-b.sec).map(f=>line(f).concat(fixed(f.update),fixed(f.submit),fixed(Math.max(0,f.ms-f.update-f.submit))).join('\t'))].join('\n');
   const body=h('div.bench-sheet',h('strong',d.why,' ',h('em',d.detail)),h('div.bench-time',timing.map(line=>h('span',line))),table,h('div.bench-note',note),slow,h('div.bench-info',device.map(v=>h('span',v))));
   return new Promise(resolve=>{
     ui.modal({ title,cls:'bench-result',body,buttons:[{text:L('复制文字','Copy text'),act:()=>{copy(raw,body.closest('.modal').querySelector('.btn'));return false;}},{text:L('回老街','Back to Old Street'),kind:'ghost'}],onclose:resolve });

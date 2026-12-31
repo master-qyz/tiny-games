@@ -5,12 +5,22 @@ const version = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : PAD_RENDER.ver
 export class PadSafety {
   constructor(query = globalThis.location?.search, build = version, local = { prefs, setPref }) {
     this.build = build; this.force = new URLSearchParams(query).get('pad'); this.off = this.force === '0';
-    this.local = local; if (this.force !== '1' && local.prefs.padOff === build) this.off = true;
+    this.local = local; this.bad = 0; if (this.force !== '1' && local.prefs.padOff === build) this.off = true;
   }
   stop(reason) {
     if (this.off) return;
     this.off = true; this.reason = reason;
-    this.local.setPref('padOff', this.build);
+    if (reason !== 'draw') this.local.setPref('padOff', this.build); // 画到一半抛错多半是一时的，下次开机照样先走新的
+  }
+  /** 留个底，体检报告里原样写出来。真机上才有的毛病，这是唯一的线索 */
+  note(what, err, where = '') {
+    const n = (this.notes ||= []); this.count = (this.count || 0) + 1; if (n.length >= PAD_RENDER.notes) return;
+    n.push([what, where, String(err?.message ?? err).slice(0, 160), String(err?.stack || '').split('\n').filter((x) => /:\d+:\d+/.test(x)).slice(0, 5).map((x) => x.trim().replace(/https?:\/\/\S*\//, '')).join(' < ')].filter(Boolean).join(' · '));
+  }
+  /** 抛了一次错：丢一帧接着画。短时间里连着抛才算真坏 */
+  trip(err, where, now = performance.now()) {
+    this.note('throw', err, where); const t = (this.trips = (this.trips || []).filter((x) => now - x < PAD_RENDER.tripIn)); t.push(now);
+    return t.length >= PAD_RENDER.trips;
   }
   // 预编译的程序有的要等火焰、警灯第一次出现才会用到，不能只看第一帧有没有报错。
   check(r) {
@@ -18,7 +28,13 @@ export class PadSafety {
     for (const p of r.info.programs) if (p.cacheKey.includes('/pad') && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) return 'link';
   }
   error(gl) {
-    if (this.frames > 0) { this.frames--; if (gl.getError() !== gl.NO_ERROR) return 'gl'; }
+    if (!(this.frames > 0)) { this.bad = 0; return; }
+    this.frames--; if (this.drain(gl, 'first frames') && ++this.bad >= PAD_RENDER.badFrames) return 'gl'; // 一两帧零星的不算，连着报才退；画没画坏另有比对
+  }
+  /** 把显卡攒着的错误取干净，记下来。返回有没有 */
+  drain(gl, where) {
+    let e = gl.getError(); if (e === gl.NO_ERROR) return false; const list = []; for (let i = 0; i < 8 && e !== gl.NO_ERROR; i++) { list.push('0x' + e.toString(16)); e = gl.getError(); }
+    this.note('gl', list.join(' '), where); return true;
   }
 }
 export function sample(gl) {

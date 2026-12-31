@@ -38,7 +38,7 @@ const padAccess = {
     const i=code.indexOf(children,code.indexOf(shadow));
     if(!code.includes(api)||!code.includes(mesh)||!code.includes(shadow)||i<0)this.error('需要核对 three 的渲染列表和投影接口');
     return (code.slice(0,i)+'if (renderer.padAccess?.flat && object !== renderer.padAccess.flat) return;\n'+code.slice(i))
-      .replace(api,api+'\n_this.padAccess = { attributes, bindingStates, renderStates, objects, textures, frustum:_frustum, casters:null, flat:null };')
+      .replace(api,api+'\n_this.padAccess = { attributes, bindingStates, renderStates, objects, textures, frustum:_frustum, casters:null, flat:null, reset(){ renderListStack.length = renderStateStack.length = 0; currentRenderList = currentRenderState = null; } };')
       .replace(mesh,mesh+'\nif (object.castShadow && _this.padAccess.casters) _this.padAccess.casters.push(object);');
   }
 };

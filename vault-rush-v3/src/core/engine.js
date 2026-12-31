@@ -9,7 +9,7 @@ import { onRebake, rebakeAll } from './rebake.js';
 import { gpuBytes } from './gpuBytes.js';
 import { prefs } from './prefs.js';
 
-import { QUALITY, TOUCH, PAD_MANUAL, PAD_RENDER, ENTRY, PACE as P } from '../data/tune/quality.js';
+import { QUALITY, TOUCH, PAD_MANUAL, PAD_LITE, PAD_RENDER, ENTRY, PACE as P } from '../data/tune/quality.js';
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 /** 平板和手机。接了键盘触控板的 iPad 会自称鼠标、自称 Mac，要另外认 */
 const handheld = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac|iP(ad|hone)/.test(navigator.platform || ''));
@@ -91,7 +91,7 @@ export class Engine {
   /** 0 低 … 3 极致 */
   get tier() { return TIERS.indexOf(this.quality); }
   _config() {
-    if (!this.touchAuto) return (this.fastPath ? PAD_MANUAL : QUALITY)[this.quality];
+    if (!this.touchAuto) return this.fastPath ? PAD_MANUAL[this.quality] : this.coarse && this.safety?.reason && PAD_LITE[this.quality] || QUALITY[this.quality];
     const extra = P.detail[this._touch - 6];
     return extra ? {...TOUCH.mid,...extra} : TOUCH[this.quality];
   }
@@ -104,7 +104,7 @@ export class Engine {
     this.shadowAge = Infinity;
     if (this.fastPath) { this.pad ||= new PadFrame(this); this.safety.frames = PAD_RENDER.frames; }
     if (this.pad) this.renderer.setOpaqueSort(this.fastPath ? this.pad.order : null);
-    this.post.setup(this.fastPath ? c : QUALITY[this.quality], this.coarse, this.fastPath);
+    this.post.setup(this.fastPath || c === PAD_LITE[this.quality] ? c : QUALITY[this.quality], this.coarse, this.fastPath);
     if (this.w) this.resize(true);
     this.shadows();
     this.scene?.traverse?.((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
@@ -177,11 +177,19 @@ export class Engine {
         draw();
         const why = this.pad.fault || this.safety.error(this.pad.gl);
         if (why && !this.pad.gl.isContextLost()) this._fallback(why);
-      } catch (err) { if (!this.pad.gl.isContextLost()) this._fallback(this.pad.fault || 'draw'); console.warn(err); }
+      } catch (err) {
+        console.warn(err);
+        if (!this.pad.gl.isContextLost()) { if (this.pad.fault || this.safety.trip(err, this.kind)) this._fallback(this.pad.fault || 'draw'); else this._recover(); }
+      }
       if (!this.fastPath) { this.post.t = t; if (this.cfg.reflect) scene.userData.reflect?.render(scene,camera); draw(); }
     }
     sm.autoUpdate = old; K.chroma = c0;
     camera.position.set(px, py, pz); camera.rotation.z = rz;
+  }
+  // 画到一半抛了错：把 three 和借来的东西都放回原位，这一帧不画（屏幕上还是上一帧），下一帧接着走新画法
+  _recover() {
+    const r = this.renderer, a = r.padAccess, p = this.pad; a?.reset?.(); if (a) a.casters = a.flat = null; if (p?.root) p.root.children.length = 0;
+    if (p) { p.mat = p.pending = p.casting = p.shadow = null; p.resolve = false; } r.autoClear = true; r.setRenderTarget(null); r.resetState();
   }
   // 不换场景，不重走逻辑、计时和震屏。原材质一直留着，出错也能在浏览器交出这一帧前补画。
   _fallback(why) {
@@ -216,7 +224,7 @@ export class Engine {
       const fault = compareLight(a,b) || this.safety.error(gl);
       if (fault && !gl.isContextLost()) this._fallback(fault);
       this.safety.frames = PAD_RENDER.frames;
-    } catch (err) { this._fallback('probe'); console.warn(err); }
+    } catch (err) { this.safety.note('verify', err, this.kind); this._recover(); this._fallback('probe'); console.warn(err); }
     finally { old.free(); }
   }
   /** 拍一张 w × h 像素的照片，返回普通的 2D canvas：头版、合影、存档缩略图用。画面效果照现在的来，不带镜头震动。等于多画一帧还要重建缓冲，别每帧叫 */

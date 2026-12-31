@@ -21,7 +21,14 @@ test('隐藏材质链接失败也退，前几帧才同步查错',()=>{
   let n=0;const s=new PadSafety(),gl={getProgramParameter:p=>p,NO_ERROR:0,getError:()=>++n===2?1282:0};
   const programs=[{cacheKey:'普通',program:false},{cacheKey:'abc/padAdd',program:true}],r={getContext:()=>gl,info:{programs}};
   assert.equal(s.check(r),undefined);programs.push({cacheKey:'x/padPost',program:false});assert.equal(s.check(r),'link');
-  s.frames=2;assert.equal(s.error(gl),undefined);assert.equal(s.error(gl),'gl');s.error(gl);assert.equal(n,2);
+  s.frames=2;assert.equal(s.error(gl),undefined);assert.equal(s.error(gl),undefined,'零星一次不退');s.error(gl);assert.equal(n,3);assert.equal(s.notes.length,1);assert.match(s.notes[0],/gl · first frames · 0x502/);
+  // 每帧都报：连着四帧才退
+  let k=0;const bad={NO_ERROR:0,getError:()=>k++%2?0:1282},q=new PadSafety();q.frames=6;assert.deepEqual([1,2,3,4].map(()=>q.error(bad)),[undefined,undefined,undefined,'gl']);
+});
+test('抛一次错只丢一帧，十秒内连着四次才退；报告里留原文，“抛错”不记进本机',()=>{
+  const box={prefs:{},setPref(k,v){this.prefs[k]=v;}},s=new PadSafety('','a',box),err=Object.assign(Error('坏了'),{stack:'Error: 坏了\n at f (https://x.io/a/b/index-1.js:12:345)'});
+  assert.deepEqual([0,3000,20000,21000,22000].map(t=>s.trip(err,'heist',t)),[false,false,false,false,false]);assert.equal(s.trip(err,'heist',23000),true);
+  assert.equal(s.count,6);assert.match(s.notes[0],/^throw · heist · 坏了 · .*index-1\.js:12:345/);s.stop('draw');assert.ok(s.off);assert.equal(box.prefs.padOff,undefined);
 });
 test('一局内回退前后分两条记录',()=>{
   const e={fastPath:true,renderer:{info:{render:{calls:4,triangles:16}}},memory:{tex:0,rb:0,index:0,vertex:0},level:3,limit:60},l=new FrameLog();

@@ -16,6 +16,11 @@ export const PAD_MANUAL = {
   high: { ...QUALITY.mid, pr: Infinity, mp: [2.8], map: 1024, tile: 768, bloom: 3, bloomDiv: 4, sharpen: .35 },
   ultra: { ...QUALITY.mid, pr: Infinity, mp: [4.5], map: 2048, tile: 1024, bloom: 4, bloomDiv: 6, sharpen: .32, ao: 12 },
 };
+// 触屏手选，新画法走不了时用的旧画法配置：一样的分辨率和抗锯齿，不要倒影、景深、整屏遮蔽和 4096 影图，那几样平板扛不住
+export const PAD_LITE = {
+  high: { ...QUALITY.mid, pr: Infinity, mp: [2.8], map: 1024, bloom: 4 },
+  ultra: { ...QUALITY.mid, pr: Infinity, mp: [4.5], map: 2048, bloom: 5 },
+};
 // touch 6–8 级只加清晰度（约 1.6、2.2、3.6 百万像素），从第 7 级起步。黑幕里试画不超过 lift 毫秒就升一级，超过 tough[0] 才降到 tough[1] 以内：试画要来回等显卡，比平时连着画慢得多，不能太当真。
 // 局内看慢帧占几成，不只看平均：隔一会儿顿一下（界面、声音、系统），降清晰度没用。慢帧超过 share 先试降 dive 级看一窗，慢帧和耗时都没好转就升回去，这一场不再降；真好转才降一两级。稳住 climb 秒再往上升。
 export const PACE = {
@@ -34,7 +39,7 @@ export const PAD_RENDER = {
   tileMap: 480, roadMap: .87, // 银行、老街每帧画的影图边长（各档可用 tile 加大），公路按比例小一点
   wall: 3.4, reach: 48, margin: .025, steps: 48,
   // 黑幕里取五处小样。亮度按 0–255 算，留出抗锯齿、辉光和很小的移动造成的差异。
-  version: '3', slowSeconds: 5, grainRange: [42, 58], frames: 6, copies: 3, patch: 12, delta: 35, black: 2,
+  version: '4', notes: 12, trips: 4, tripIn: 10000, badFrames: 4, slowSeconds: 5, grainRange: [42, 58], frames: 6, copies: 3, patch: 12, delta: 35, black: 2,
   // 直出时按一层光下常见的底色估算增量。夜街比亮地砖暗，车灯和烟花会叠好几层。
   ground: { street: .04, heist: .56, escape: .3 }, glow: { street: .035, heist: .2, escape: .23 },
   soft: { street: .052, heist: .024, escape: .13 }, roll: [.45,1.48], siren: 1.13, opaque: .66,

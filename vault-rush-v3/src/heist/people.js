@@ -105,7 +105,7 @@ export class People {
 
   // ---------------------------------------------------------------- 每帧
   _walk(p, dt) {
-    let left = p.spd * dt; const R = p.run;
+    let left = p.spd * dt; const R = p.run; if (!R) return true; // 没赶上破门那场跑的人（演出跳过了），被挤开以后没有路线可走，就地蹲回去
     while (left > 0 && p.seg < R.length) { const q = R[p.seg], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 1e-3) p.wyaw = Math.atan2(dx, dz); if (d <= left) { p.x = q.x; p.z = q.z; left -= d; p.seg++; } else { p.x += (dx / d) * left; p.z += (dz / d) * left; left = 0; } }
     p.yaw = dampAngle(p.yaw, p.wyaw ?? p.yaw, 16, dt); return p.seg >= R.length;
   }
@@ -124,7 +124,7 @@ export class People {
         case 'startle': { const u = p.t - p.del; if (u < 0) { s.rate = 13; break; } s.scared = true; s.look = 0; s.rate = 30; s.speed = 0; p.yaw = dampAngle(p.yaw, p.dyaw, 14, dt); p.y = u < 0.36 ? 4 * 0.42 * (u / 0.36) * (1 - u / 0.36) : 0; s.pose = u < 0.3 ? P.startle : P.hands; if (u > (p.cover ? 0.5 : p.hold)) { p.st = p.cover ? 'cover' : 'run'; p.seg = 1; p.y = 0; } break; }
         case 'busy': { const u = this.clock; s.speed = 0; s.scared = false; s.look = 0; s.rate = 20; p.y = 0; const k = p.own; k.L[0] = 1.15; k.L[2] = 1.1; k.R[0] = u > 0.9 && u < 1.7 ? 2.7 : 1.25 + Math.sin(this.t * 23) * 0.09; k.R[2] = u > 0.9 && u < 1.7 ? 0.2 : 1.0 + Math.sin(this.t * 17) * 0.16; k.headX = 0.3; s.pose = k; if (u > this.free) { p.st = 'startle'; p.t = 0; p.del = 0; p.hold = 0.55; k.R[2] = 0.8; k.headX = 0.16; if (p.item) this._toss(p); S.audio.play('gasp', { vol: 0.5, rate: 1.3 }); } break; } // 一根手指：等一下，写完这栏
         case 'cover': { s.speed = 0; s.scared = true; s.look = 0; s.rate = 9; p.y = 0; s.pose = P.cower; p.yaw = dampAngle(p.yaw, p.dyaw, 14, dt); if (this.clock > this.free) { p.cover = false; p.st = 'run'; p.seg = 1; } break; }
-        case 'run': p.y = 0; s.pose = P.flee; s.rate = 16; s.speed = p.spd; if (this._walk(p, dt)) { p.st = p.goal; p.t = 0; } break;
+        case 'run': p.y = 0; s.pose = P.flee; s.rate = 16; s.speed = p.spd; if (this._walk(p, dt)) { p.st = p.goal || 'hide'; p.t = 0; } break;
         case 'op': { s.speed = 0; p.yaw = dampAngle(p.yaw, this.opYaw, 18, dt); const H = this.hits; while (p.hi < H.length - 1 && this.clock > H[p.hi][0] + 0.17) p.hi++; const [at, side] = H[p.hi], u = at - this.clock, w = side * this.reach, k = 1 - Math.exp(-15 * dt); if (H.length > 1) { p.x += (this.op.x + Math.cos(this.yaw) * w - p.x) * k; p.z += (this.op.z - Math.sin(this.yaw) * w - p.z) * k; } s.pose = u > 0.03 ? P.wind : P.slap; s.rate = u > 0.03 ? 22 : 60; p.y = leap(u); if (u < -0.75 && p.hi === H.length - 1) { p.st = 'run'; p.run = p.toHide; p.goal = 'hide'; p.seg = 1; p.spd = 3.4; } break; }
         case 'cheer': p.hop = 0; p.y = Math.max(0, p.y - dt * 2.4); if (p.t < 0) break; /* 正跳到一半安保就到了：先落地 */ s.pose = null; s.scared = false; s.action = 'cheer'; s.speed = 0; p.yaw = dampAngle(p.yaw, 0, 8, dt); if (p.t > 2.4) { s.action = 'none'; p.st = Math.hypot(p.x - p.hx, p.z - p.hz) < 0.9 ? 'hide' : 'run'; p.t = 0; } break;
         case 'hide': this._hide(p, s, dt, A); break;

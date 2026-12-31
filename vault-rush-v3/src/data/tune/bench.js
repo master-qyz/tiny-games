@@ -1,5 +1,5 @@
 // 一键体检。时长和慢帧门槛用毫秒。机位、走位和巡逻线用中央商业银行的地图格。
-export const BENCH = {
+export const BENCH = { copy: 40,
   round: 5000, warm: 1000, arrival: 10000, stall: 50, tail: .05, half: .5,
   slow: 25, double: 1.41, play: 20000, worst: 3,
   // 换档和还原另等程序就绪。总时长给第二次进门、完整破门和装货留够时间。

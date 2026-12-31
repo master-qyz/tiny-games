@@ -99,7 +99,7 @@ test('同程序同格式只实画一次，直出、后期、后视镜都借正�
       if(!active){assert.ok(clip);assert.deepEqual(box.toArray(),[0,0,1,1]);}
       for(const o of s.children)r.renderBufferDirect(c,s,o.geometry,m,o,null);
     }};
-  const e={renderer:r,mobile:true,fastPath:true,scene,post:{rt:null},safety:{error(){}},pad:{gl,begin(l,edge,c){assert.equal(c,camera);frames++;}}},s={engine:e,scene,camera};
+  const e={renderer:r,mobile:true,fastPath:true,scene,post:{rt:null},safety:{error(){},drain(){},note(){}},_recover(){},pad:{gl,begin(l,edge,c){assert.equal(c,camera);frames++;}}},s={engine:e,scene,camera};
   const direct=r.renderBufferDirect,driver=gl.drawElements;
   await warmView(s);e.post.rt=rt;await warmView(s);await warmView(s,mirror,back);e.fastPath=false;await warmView(s);
   assert.deepEqual([vaos,draws,frames],[8,4,3]);assert.equal(r.renderBufferDirect,direct);assert.equal(driver,gl.drawElements);

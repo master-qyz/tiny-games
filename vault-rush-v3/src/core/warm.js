@@ -98,10 +98,11 @@ export async function warmView(S, camera = S.camera, target = S.engine.post.rt, 
       if (E.fastPath && E.pad.fault) throw Error('试画失败');
       const wait = pause(); if (wait) await wait;
     }
-    if (E.fastPath && E.safety.error(E.pad.gl)) throw Error('试画出错');
+    if (E.fastPath) E.safety.drain(E.pad.gl, 'warm'); // 只记不退：试画只为提前编好、传好，画没画坏由幕布里那次比对说了算
   } catch (err) {
     if (!E.fastPath || E.pad.gl.isContextLost()) throw err;
-    E._fallback(E.pad.fault || 'draw');
+    if (!E.pad.fault) { E.safety.note('warm', err, E.kind); E._recover(); return; } // 没热完的到用时再热
+    E._fallback(E.pad.fault);
     await E.warm(scene, S.camera, S.mirror?.rt ? [[S.mirror.cam, S.mirror.rt]] : []);
     return warmView(S, camera, camera === S.camera ? E.post.rt : target, extra);
   }
