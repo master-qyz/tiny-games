@@ -23,10 +23,15 @@ export const WIND = { max: 5, win: [3.2, 3.6], van: 1.5, star: .6, heat: 1.145, 
 
 /** 路上的警车：该有几辆 = 路段系数 × (base + 热度 × heat)，最多 cap 辆；gap 隔几秒补一辆 [身边少于两辆, 平时]；kill 撞毁一辆以后歇几秒，brace 它撞过来时你正往它那边打方向：伤害只算这么多 */
 /*  rookie 教学那一单 [base, 最多几辆, 教完以后的 base, 第几秒算教完]　show 那一单贴上来的警车有几成绕到车头前面去，看得见　near 落后多少米以内才算“跟着”，lost 落后多少米就不要了　back 新来的从身后几米冒出来　catch 在镜头后面时多快几米每秒　front 有几成从前头插进来　blind 有几成司机只盯着面包车、不看前头的路障 */
-export const CHASER = { base: 3, heat: 2.6, cap: 6, gap: [.8, 1.9], kill: [1.2, .7], rookie: [1.9, 4, 4.4, 19], show: .5, floor: 1, near: 40, lost: 62, back: 27, catch: 14, front: .3, blind: .14, brace: .15 };
+export const CHASER = { base: 3, heat: 2.6, cap: 6, gap: [.8, 1.9], kill: [1.2, .7], rookie: [1.9, 4, 4.4, 19], show: .5, floor: 1, near: 40, lost: 62, back: 27, catch: 14, front: .3, blind: .14, brace: .15,
+  // 有快递的普通单。警车更常上前别车，刹车能卸力。车况和货损分开调，别把多出来的追兵算进运费。
+  road: { base: [3.6,3.6,3.6,3.1,3.6,3.6], gap: [.65,1.83], front: [.4,.43,.35,.3,.35,.35], brake: .5, cargo: .48, hit: [1.75,1.85,1.18,.82,1.48,1.04],
+    // 前两家风声起来后已经多派了车，追尾别再叠那么重。热度在 fade 区间内逐渐从 hit 过渡到 hot。
+    fade: [.45,.6], hot: [1.35,1.4] },
+};
 
 /** 警车打配合（escape/squad.js）：first 开出去几秒以后才有，gap 两招之间歇几秒 [平静, 热度 1]，slow 教学那一单歇的时间乘多少，each 每一招最多打几秒，push 贴边挤的横推力，again 没摆成的隔几秒换一招，wait 摆位置最多等几秒，late 几秒以后差一个也动手，tell 亮了牌子几秒才压上来，rub 被压着蹭一下算平常撞一下的几成 */
-export const SQUAD = { first: 6.5, gap: [2.5, 1.3], slow: 1.4, again: .6, each: { relay: 6, pincer: 6.5, squeeze: 4.4, cage: 7 }, push: 15, wait: 6, late: 1.6, tell: .45, rub: .6 };
+export const SQUAD = { first: 6.5, gap: [2.5, 1.3], road: [2.15,1.18], slow: 1.4, again: .6, each: { relay: 6, pincer: 6.5, squeeze: 4.4, cage: 7 }, push: 15, wait: 6, late: 1.6, tell: .45, rub: .6 };
 
 /**
  * 路上不冷场（escape/beats.js）：任何连着 6 秒里至少有一件要躲的事，教学那一单除外。
@@ -58,32 +63,47 @@ export const GOOD = {
 export const PARCEL = {
   boxes: [3, 5], hold: 2, full: .2, first: [6.35, 7.8], latest: 8.7, last: 1.65, spacing: 3.5, step: 4, jitter: .14, side: [.43, .66], edge: 1.55, offset: 2.45,
   goods: 30, approach: 22, exit: 16, clear: 1.48, ahead: 5, behind: 42, lost: .15, boost: 5, touch: .76, high: 1.8, see: 145, lesson: .95, tip: 3.5, label: 1.12,
+  art: { near: 26, fill: .54, peck: .96, flap: 1.9, kick: .52, lift: .18, neck: .16, lean: .07, tip: 2, jar: [1.87,1.42,.16,1.76,.44,23,.2], puffDelay: .18, nozzle: 1.65, fog: .29, grain: .21 },
   peel: { n: 3, life: 12, open: .26, span: .59, back: 4.5, radius: .57, slide: 1.6, turns: 3, brake: 9, chain: 1, damage: 2 },
   pepper: { life: 4, sneeze: 4, back: 12, width: 4.4, period: .65, jerk: 13, hit: 4, jolt: .24, speed: .79, puff: .065, bounce: .32, wall: 1, bump: 1 },
   goose: { n: 8, life: 6, row: 2.6, spread: .84, fan: .52, far: 14, march: .38, run: 24, warn: .25, decel: 96, back: 4, peck: .44, reach: 12, dodge: .56, hop: 3.6, flap: .09, honk: .82 },
   spring: { up: 18, kick: .55, grip: 3.6, radius: 9, squash: 5.8, hop: .86, bounce: .5, grace: .55, shove: 7, slow: .55, settle: .64, stretch: 2.7 },
-  magnet: { life: 8, fraction: .4, radius: 22, cop: 17, speed: .82, drag: 25, fly: .64, beat: .21, coins: 5, delay: .13, trail: 9, parts: 6, suck: .35, rise: .35 },
+  magnet: { life: 8, fraction: .4, radius: 22, cop: 17, speed: .82, drag: 25, fly: .64, beat: .21, coins: 5, delay: .13, trail: 9, parts: 6, glint: .18, suck: .35, rise: .35 },
   pop: { scraps: 6, foam: 24, spray: 9, life: .85, speed: 7, lift: 7 }, mirror: 2.2, zoom: 1.6, pullback: 4.5, aim: 3.7, gap: .78,
 };
 // 横街。按满氮气的车速预留出场时间，先听见，再在路边露头。speed 横向限速，aim 车到路口时前一节的中心（朝前为正）。
 export const CROSS = {
-  boost: 1.42, call: 3.7, show: 3.28, hold: 5.6, apart: 105, clear: 32, line: 12, back: 20, brake: 13, run: 21, margin: .65, look: 1.1, creep: .48, acc: 28,
+  // 模型坐标。甜筒本身已斜了五十多度，扶直后再绕底座晃。警灯只有一盏。
+  art: { near: 30, behind: 3, light: .81, far: 1.02, glow: 3, rose: 1.24, glass: .21, pivot: [-.22,2.61,-.42], axis: [.56,1,-1.18], scale: .5,
+    sway: 8, angle: 8, toss: 32, shake: .58, lamp: [2.29,2.89], flash: 23, cones: 9 },
+  chance: [.62,.7,.58,.4,.4,.4], boost: 1.42, call: 3.7, show: 3.28, hold: 5.6, apart: 105, clear: 32, line: 21, back: 20, brake: 13, run: 21, margin: .65, look: 1.1, creep: .48, acc: 28,
   speed: { bus: 11, icecream: 8, fire: 19, wedding: 6, donut: 4.5, glass: 2.7, carts: 4.8 },
-  aim: { bus: 3.1, icecream: 2.5, fire: 3.6, wedding: 1, donut: 0, glass: .45, carts: .2 },
+  aim: { bus: 3.1, icecream: 2.8, fire: 3.6, wedding: 1, donut: 0, glass: .45, carts: .2 },
   // 横街方向半长、顺路方向半宽、高。婚车与大巴沿用车流尺寸。
   size: { icecream: [2.6, 1.05, 4.2], fire: [4.3, 1.2, 3.3], donut: [3.6, .85, 7.2], glass: [2.3, .06, 2.4], carts: [.5, .31, 1.05] },
   gap: 5.4, cars: 3, carts: 10, pitch: 1.04, dive: .92, freeze: 1.38, scatter: 8, roll: .7, cartHit: 1.4, nudge: .98, stun: .78,
   drop: 1.3, slide: 1.65, gravity: 22, drag: 2.5, splash: 1000, cream: 1.08, glass: .004, flat: 1.6, skid: 1.25,
   stalled: 7, approach: .55, escapeAcc: 9, ricochet: .7, push: .28, // 堵在路口时的低速线、预计抵达速度下限、抢行加速度、购物车反弹、糖霜弹开的时长
   cans: .34, squeak: .63, siren: 1, bell: .21, pause: .48, // 预警音的间隔
-  fireLine: 8, fireBrake: 40, wake: 19, draft: .65, gust: 7, radius: 1.85, hop: .46, lift: 11.45, bounce: 10, sugar: 6, rebound: .82,
+  carry: .22, approachClear: 52, yieldGap: 1.8, yieldBrake: 1.8, fireLine: 8, fireBrake: 40, wake: 19, draft: .65, gust: 7, radius: 1.85, hop: .46, lift: 11.45, bounce: 10, sugar: 6, rebound: .82,
   // 婚车被顶飞时：前冲、横移、腾空、面包车余速、车况和货损
   fling: [.7,.6,4,7,.7,10,.024],
   close: .92, prize: 1.1, wedding: 2.1, donut: 3.5, slow: [.36,.45],
 };
 // 大场面。撞击点、掀车节拍、扫进来的速度；收锥桶的排数和间距、测速线、特技奖。
 export const ROADSHOW = {
+  city: [1,9], // 快递单的全城出动：多几辆追兵、追几秒。前方照旧两次拦截。
   tell: 4, ribbon: 3.6, rush: 2.22, strike: .72, beat: .19, roll: 19, kick: 8, shake: .82, slow: [.48,.3],
   rows: 5, space: .65, cones: 3, sway: .36, spacing: .85, scale: 1.45, speed: .78, prize: 2.2, intro: 9.5,
   lane: 1.25, punch: -5, fly: [7,13,.5,4,6,9], // 测速车离边线多远、撞飞时推镜、抛车纵向/横向/向上速度范围
+};
+
+// 随身大家伙。冷却从出手算，茶盘漏接另算。动过家伙才招来增援，教学那一单照旧。
+export const ROADKIT = {
+  cd: 13.5, police: 1, gap: 1, calm: 5, tip: 3.6, pan: 6, roof: [2.53,1.34], cat: 1.46, shake: .24, sparks: 10,
+  spark: { drag:.62, speed:6, up:4, life:.5, size:.24 }, steam: { drag:.24, speed:3, up:2, size:1.2, color:'#fff5ca', life:.74 },
+  wok: { fly:.56, leap:.4, back:.65, high:2.9, size:2.93, life:5, max:3, speed:.76, sway:5.9, skid:10, brake:4, steam:4.8, slip:1.1, clip:1.15, wiper:26, fold:.19, lid:1.12, tilt:.3, view:1 },
+  tray: { size:2.45, speed:23, turn:15, out:1.65, back:.92, roll:2.6, over:3, range:13, grab:2.16, tip:1.6, lip:.52, up:10, flip:6.7, view:.92, mark:.14, spin:.28, edge:.6, launch:1.28, yaw:.12 },
+  hammer: { gap:1, rise:.17, sweep:.61, down:.26, size:4.15, pitch:.38, radius:4, arc:.81, speed:29, up:10, roll:8, hit:.52, chip:1, flight:1.15, splash:5.4, skid:1.45, view:.34, trail:.034, glints:3, shards:16, ribbons:18 },
+  tramp: { police:1.12, toss:.29, high:3.6, roll:.16, size:2.38, edge:.95, up:22.6, kick:.56, hop:15.5, tip:1.3, lip:.53, pad:.82, dive:24, grip:3.1, view:.38, fold:.39, wait:2 },
 };

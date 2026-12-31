@@ -51,7 +51,7 @@ import { Say } from './say.js';
 import { Floats } from './floats.js';
 import { makeFinale } from './finale.js';
 import { makeBackdrop } from './backdrop.js';
-import { Mirror } from './mirror.js';
+import { Mirror, MIRROR_LAYER } from './mirror.js';
 import { RoadReflection, mirrored } from './reflect.js';
 
 const _p = new THREE.Vector3();
@@ -154,7 +154,8 @@ export class EscapeScene {
     this.input.setLayout('escape', { tool2: null, throw: [L('氮气', 'Nitro'), 'nitro'] });
     this.hud = new Hud(this); this.pops = new Floats(this, this.hud.el); this.mods.call('hud', this.hud.el); this.relabel();
     this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show; this.props.onPool = (n, p) => { if (BEHIND.test(n)) p.shown.forEach(Mirror.show); };
-    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.crowd.pools, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) if (o.name !== 'wiper' && (!o.name.startsWith('r_') || o.name === 'r_banana' || o.name === 'r_flock')) Mirror.show(o); // 车顶、车尾的挂件别挡镜子，镜里的鹅只画远景
+    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.crowd.pools, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) if (o.name !== 'wiper' && (!o.name.startsWith('r_') || o.name.startsWith('r_banana') || o.name === 'r_flock')) Mirror.show(o); // 车顶、车尾的挂件别挡镜子，镜里的鹅只画远景
+    this.dyn.get('r_flock')?.meshes.forEach(m=>m.layers.set(MIRROR_LAYER)); // 鹅群单独送进镜子，主镜头不重画
     for (const [n, p] of this.props.pools) this.props.onPool(n, p);
     if (pal.T.wet || pal.T.night) { // 湿路倒影（高画质起）
       const rf = (this.rf = new RoadReflection(this)); rf.apply(this.road.roadMat, { strength: 0.14, edge: 0.95, blur: 2.6, gloss: 0.62, warp: 0.05 }); rf.apply(this.road.sideMat, { strength: 0.08, edge: 0.6, blur: 3, gloss: 0.62, warp: 0.05 });
@@ -323,7 +324,7 @@ export class EscapeScene {
     van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh * (this.soft[what] ?? 1) * lerp(ESCAPE.firstK, 1, clamp((this.t - ESCAPE.first - INTRO) / ESCAPE.firstOut, 0, 1)), what, v, side, o);
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
     if (van.roof && (heavy || dmg > OVER.hit || what === 'car' || what === 'cross' || what === 'cop')) van.spill(heavy,side);
-    if (loss > 0) this.loseCargo(loss * this.hurtK * soft, null, side);
+    if (loss > 0) this.loseCargo(loss * this.hurtK * soft * (what==='cop' ? this.police.cargo : 1), null, side);
     if (van.hp <= 0) { van.hp = 0; this.lose('wreck'); }
   }
   /** 镜头挨一下：朝被撞开的方向弹出去再弹回来，不是乱抖 */

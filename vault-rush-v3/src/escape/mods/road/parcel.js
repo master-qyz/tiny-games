@@ -8,11 +8,12 @@ import { parcelArt } from '../../parcelArt.js';
 import { VanTools } from '../../parcelVan.js';
 
 const B = K.peel, P = K.pepper, G = K.goose, PI = Math.PI;
-const names = { banana: L('香蕉皮','Peel'), pepper: L('胡椒粉','Pepper'), goose: L('大鹅','Geese'), spring: L('弹簧','Spring'), magnet: L('大磁铁','Magnet') };
+const names = { banana: L('香蕉皮','Banana peel'), pepper: L('胡椒粉','Pepper'), goose: L('大鹅','Geese'), spring: L('弹簧','Spring'), magnet: L('大磁铁','Magnet') };
+const help = { banana:L('香蕉皮让追兵打转','Peels spin out the cops'), pepper:L('胡椒粉让追兵打喷嚏','Pepper makes cops sneeze'), goose:L('大鹅拦警车','Geese stop traffic'), spring:L('弹簧跳过路障','Spring over roadblocks'), magnet:L('磁铁吸回掉的钱','Magnet recovers lost loot') };
 const one = x => clamp(x, 0, 1), ease = x => 1 - (1 - one(x)) ** 2;
 const dust = { drag: 0, speed: 4, size: .78, up: 1.3, life: .65, color: '#fff6cd' };
-const fog = { drag: .33, speed: 5, up: 1.6, size: 1.85, life: .9, alpha: .59, color: '#bf6534' };
-const grain = { drag: .26, speed: 7, up: 3, size: .12, life: .7, color: '#43231d' };
+const fog = { drag: .33, speed: 5, up: 1.6, size: 1.85, life: .9, alpha: K.art.fog, color: '#bf6534' };
+const grain = { drag: .26, speed: 7, up: 3, size: K.art.grain, life: .7, gravity: 15, color: '#43231d' };
 const foam = { drag: .83, speed: K.pop.speed, up: K.pop.lift, size: .18, life: K.pop.life, color: '#fffdf1' };
 
 export default class Parcel extends VanTools {
@@ -43,10 +44,10 @@ export default class Parcel extends VanTools {
       v.nitro = Math.min(v.nitroMax, v.nitro + K.full); E.hud.gain('nitro'); E.floatVan(L('装满了，换氮气！','Bag full! Nitro instead'), 'good'); return;
     }
     const k = which || choose(E, this.used, this.rng, this.lesson);
-    this.bag.push(k); this.used.add(k); E.relabel();
+    const first = !this.used.has(k); this.bag.push(k); this.used.add(k); E.relabel();
     if (this.label) {
-      const pt = E.vanAt(), el = this.label; el.textContent = L(`拆到${names[k]}！`, `Got ${names[k]}!`); el.hidden = false;
-      el.style.left = clamp(pt.x, E.engine.w * .16, E.engine.w * .84) + 'px'; el.style.top = pt.y + 'px'; this.hideAt = E.t + K.label;
+      const pt = E.vanAt(), el = this.label; el.textContent = first ? help[k] : L(`拆到${names[k]}！`, `Got ${names[k]}!`); el.hidden = false;
+      el.style.left = clamp(pt.x, E.engine.w * .16, E.engine.w * .84) + 'px'; el.style.top = pt.y + 'px'; this.hideAt = E.t + (first ? K.art.tip : K.label);
       el.animate([{ scale:.4, opacity:0 },{ scale:1.2, offset:.6 },{ scale:1 }],180);
     }
     if (!E.state.d.seen.parcel && !this.taught) {
@@ -74,7 +75,7 @@ export default class Parcel extends VanTools {
       for (let i = 0; i < B.n; i++) {
         const b = this.peels[this.next++ % this.peels.length]; b.s0 = start; b.x0 = v.x; b.x1 = (i - 1) * span; b.life = B.life; b.y = v.h + 1.1;
       }
-    } else if (k === 'pepper') { this.shake++; this.pepper = P.life; this.puff = 0; E.audio.play('pffft'); }
+    } else if (k === 'pepper') { this.shake++; this.pepper = P.life; this.puff = K.art.puffDelay; E.audio.play('pffft'); }
     else {
       this.flock = G.life; this.gooseS = v.s - v.hl - v.tail - G.row; this.honk = G.honk; this.peck = 0; E.audio.play('goose');
       E.police.cool = Math.max(E.police.cool, G.life); // 截住这拨，六秒里别在鹅前面凭空补车
@@ -100,8 +101,11 @@ export default class Parcel extends VanTools {
         this._burst(b); this.take(b.lesson ? 'banana' : null); continue;
       }
       if (d < -v.hl && !b.pull) { b.dead = true; continue; }
+      if(!this.spotted && d < E.vRef*K.tip && !E.state.d.seen.parcel && !b.lesson && !E.teach && !E.tipNow) {
+        this.spotted = true; E.floatVan(L('撞问号箱，拆快递！','Hit the ? box for an item!'),'info');
+      }
       const y = (b.y || 0) + .14 + .1 * Math.sin(E.t * 4);
-      E.dyn.put(this.art.box, b.s, b.x, y, .22 * Math.sin(E.t * 3), 0, 0, 1); E.fx.blob(b.s, b.x, y, 0, 1.7, 1.7);
+      E.dyn.put(d>K.art.near && this.art.box.far || this.art.box, b.s, b.x, y, .22 * Math.sin(E.t * 3), 0, 0, 1); E.fx.blob(b.s, b.x, y, 0, 1.7, 1.7);
     }
   }
   _burst(b) {
@@ -117,7 +121,9 @@ export default class Parcel extends VanTools {
     const E = this.E;
     for (const b of this.peels) if (b.life > 0 && (b.life -= dt) > 0) {
       const u = ease((B.life - b.life) / B.open), s = b.s0 - B.back * u, x = lerp(b.x0, b.x1, u);
-      E.dyn.put(this.art.banana, s, x, .04 + (1 - u) * b.y, u * PI + b.x1, 0, 0, 1.45);
+      const y = .04+(1-u)*b.y, yaw = u*PI+b.x1;
+      E.dyn.put(E.van.s-s>G.far && this.art.banana.far || this.art.banana,s,x,y,yaw,Math.atan(E.track.at(s).slope)*Math.cos(yaw),0,1.45);
+      E.fx.blob(s,x,y,0,1,1);
       if (u < .5) continue;
       for (const c of E.traffic.list) if (!c.wreck && !c.gone && !c.stay && !this.cars.has(c) && this._touch(c, s, x)) {
         c.daze = B.slide; c.v *= .2; this.cars.set(c, E.t); E.audio.play('rl_slip'); b.life = 0; break;
@@ -137,7 +143,7 @@ export default class Parcel extends VanTools {
   }
   _spin(p) {
     const E = this.E; p.peel = B.slide; p.vx = 0; p.duty = null; p.cash = false; p.spinDir = p.phase > PI ? -1 : 1;
-    E.audio.play('policespin'); E.fx.emit('star', p.s, p.x, 1.7, 8, foam); E.floatVan(L('原地掉头！','U-turn!'), 'good');
+    E.audio.play('policespin'); E.fx.emit('star', p.s, p.x, 1.7, 8, foam); E.floatVan(L('香蕉漂移！','Spinout!'), 'good');
   }
   // 真撞上另一辆才连环，同一帧分离车身好几次也只算一下。
   clash(a, b, vn) {
@@ -154,11 +160,13 @@ export default class Parcel extends VanTools {
     p.chainAt = q.chainAt = E.t + B.chain;
   }
   _cloud(dt) {
-    const E = this.E, v = E.van, s = v.s - v.hl - v.tail, y = v.h + 1.4;
+    const E = this.E, v = E.van, s = v.s - v.hl - v.tail, [height,scale,start,end,tilt,hz,swing] = K.art.jar, y = v.h+height;
     this.pepper = Math.max(0, this.pepper - dt);
-    E.dyn.put(this.art.pepper, s, v.x, y, v.yaw, 1.38, Math.sin(E.t * 23) * .2, 1.42);
+    // 先亮出胡椒罐，再冲着追兵倒。烟和胡椒粒共用一池，跟着罐口走。
+    const dx = Math.sin(v.yaw), ds = Math.cos(v.yaw), at = v.hl+v.tail, pitch = lerp(start,end,one((P.life-this.pepper)/tilt)), tip = at+Math.sin(pitch)*K.art.nozzle, h = y+Math.cos(pitch)*K.art.nozzle;
+    E.dyn.put(this.art.pepper,v.s-at*ds,v.x-at*dx,y,v.yaw,pitch,Math.sin(E.t*hz)*swing,scale);
     if ((this.puff -= dt) <= 0) {
-      this.puff = P.puff; E.fx.emit('dust', s - 2, v.x, y, 5, fog); E.fx.emit('glass', s - 2, v.x, y, 10, grain);
+      this.puff = P.puff; E.fx.emit('dust', v.s-tip*ds,v.x-tip*dx,h,5,fog); E.fx.emit('dust', v.s-tip*ds,v.x-tip*dx,h,10,grain);
     }
     for (const p of E.police.list) if (chasing(p) && p.s <= s + p.hl && p.s > s - P.back && Math.abs(p.x - v.x) < P.width && !(p.sneeze > 0) && p.dusted !== this.shake && v.h < K.high) {
       p.dusted = this.shake; p.sneeze = P.sneeze; p.achoo = 0; p.duty = null;
@@ -168,7 +176,7 @@ export default class Parcel extends VanTools {
     const E = this.E;
     if ((p.achoo -= dt) <= 0) {
       p.achoo = P.period;
-      if (this.sneezeCd <= 0) { this.sneezeCd = P.period; E.audio.play('achoo'); E.floatVan(L('阿嚏！','ACHOO!'), 'info'); }
+      if (this.sneezeCd <= 0) { this.sneezeCd = P.period; E.audio.play('achoo'); E.floatVan(L('警车：阿嚏！','Achoo!'), 'info'); }
       E.fx.emit('dust', p.s + p.hl, p.x, 1.22, 4, dust);
     }
     const dir = Math.sin((P.sneeze - p.sneeze) * PI / P.period + p.phase);
@@ -219,9 +227,13 @@ export default class Parcel extends VanTools {
         if (b.hop <= 0) b.hop = G.dodge;
         b.hop = Math.max(G.dodge * .5, b.hop); break;
       }
-      const h = Math.sin(PI * b.hop / G.dodge), flap = b.hop && Math.floor(t / G.flap) % 2;
+      const h = Math.sin(PI * b.hop / G.dodge), flap = h*G.hop > K.art.lift && Math.floor(t / G.flap) % 2;
       const y = h * G.hop + .09 * Math.abs(w) + (1 - u) * 1.5;
-      E.dyn.put(E.van.s - b.s > G.far ? this.art.flock : flap ? this.art.flap : this.art.goose, b.s, b.x, y, lead ? PI : PI - 1.02 + w * .15, lead ? -.82 * one(this.peck / G.peck) : .04 * w, .18 * w, 1.28);
+      // 领头鹅近看有眉毛和脚蹼。其余七只用同轮廓的省面版，镜子始终画全队。
+      const A = this.art, yaw = lead ? PI : PI-1.02+w*.15, roll = K.art.lean*w;
+      const bird = i ? flap ? A.wings : A.row : flap ? A.flap : lead && this.peck>G.peck/2 ? A.peck : A.goose;
+      if(E.van.s-b.s <= G.far) E.dyn.put(bird,b.s,b.x,y,yaw,0,roll,1.28);
+      E.dyn.put(A.flock,b.s,b.x,y,yaw,0,roll,1.28);
       E.fx.blob(b.s, b.x, y, 0, .66, .96); b.hop = Math.max(0, b.hop - dt);
     }
     this.flock = Math.max(0, this.flock - dt);

@@ -5,10 +5,10 @@ import { clamp, damp } from '../core/util.js';
 
 const ORDER = ['bus','icecream','glass','fire','carts','wedding','donut','glass'];
 const NAME = {
-  bus:L('大巴横穿','Bus crossing'), icecream:L('冰淇淋车','Ice cream truck'), fire:L('让消防车','Fire engine'),
-  wedding:L('婚车队','Wedding convoy'), donut:L('钻甜甜圈','Through the donut'), glass:L('当心玻璃','Glass ahead'), carts:L('购物车队','Shopping carts'),
+  bus:L('大巴横穿','Bus crossing'), icecream:L('冰淇淋车，躲奶油','Ice cream truck! Dodge the cream'), fire:L('给消防车让路','Yield to the fire engine'),
+  wedding:L('婚车来了，钻空当','Slip between the wedding cars'), donut:L('瞄准甜甜圈，自动跳','Line up for a donut jump'), glass:L('当心玻璃','Glass ahead'), carts:L('购物车排队，抢先过','Beat the shopping carts across'),
 };
-const PRIZE = { bus:L('赶上末班车','Last bus'), icecream:L('免单！','On the house!'), fire:L('紧急借道','Emergency lane'), glass:L('玻璃保住了','Glass intact'), carts:L('插个队','Cut in line') };
+const PRIZE = { bus:L('赶上末班车','Caught the last bus!'), icecream:L('免单！','On the house!'), fire:L('紧急借道','Hot pursuit!'), glass:L('玻璃保住了','Handle with care!'), carts:L('插个队','Express checkout!') };
 // 码头不摆婚礼和甜点摊。换路线的相邻两趟也不能从同一样开始。
 export function crossOrder(n, rookie, quay) {
   const i = n % ORDER.length, first = rookie ? (n % 2 ? 'wedding' : 'bus') : ORDER[i];
@@ -92,7 +92,7 @@ export function advance(T,z,dt) {
     if (eta<K.dive && !z.flee) { z.flee = true; if(glass) g.audio.play('gasp'); }
   }
   if(id==='icecream' && !z.cream && eta<K.drop) {
-    z.cream = true; z.cx = b.x-d; z.y = b.t.h; z.vy = 0; z.vx = -d*K.slide; g.audio.play('slap');
+    z.cream = true; z.toss = g.t; z.cx = b.x-d; z.y = b.t.h; z.vy = 0; z.vx = -d*K.slide; g.audio.play('slap');
   }
   if(id==='donut' && eta>0 && eta<K.hop && !v.air && !z.jump && Math.abs(v.x-b.x-b.vx*eta)<K.radius && !g.over) {
     // 孔的下沿离地一米七，提前起跳，过圈时正好到最高点。
@@ -157,7 +157,7 @@ export function hitVan(T,c,H) {
   if(id==='donut' && Math.abs(dx)+v.hw<=K.radius && v.h>=c.hl-K.radius && v.h+2.1<=c.hl+K.radius && !z.hit) { z.inside = true; return true; }
   if(g.over) return false;
   z.hit = true;
-  if(id==='glass') { shatter(T,c); g.loseCargo(K.glass,L('赔玻璃','Glass bill')); return true; }
+  if(id==='glass') { shatter(T,c); g.loseCargo(K.glass,L('赔玻璃','Broken glass')); return true; }
   if(id==='carts' || id==='donut') {
     if(c.tapped) return true;
     c.tapped = true; const ring = id==='donut';
@@ -179,7 +179,7 @@ export function passCross(g,c,ax,as) {
 export function payCross(g,z) {
   if(z.hit || z.paid || g.over || !z.bus || g.van.s<z.s+g.van.hl+z.bus.hw) return;
   z.paid = true;
-  if(z.inside) { g.stunt(L('甜甜圈穿心！','Donut dunk!'),K.donut,g.van.x); g.slow(...K.slow); }
+  if(z.inside) { g.stunt(L('甜甜圈穿心！','Hole in one!'),K.donut,g.van.x); g.slow(...K.slow); }
   else if(z.gap) g.stunt(L('半路插花','Wedding crasher'),K.wedding,g.van.x);
   else if(z.min<K.close && PRIZE[z.kind]) g.stunt(PRIZE[z.kind],K.prize,g.van.x);
 }

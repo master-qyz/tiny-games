@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { PLACES, banks, isPlace, placeOf, specials, BORROW } from '../src/data/places.js';
 import { SHOPS, SHOP_IDS, PLAZA, RELICS, SETS, PARTS } from '../src/data/street.js';
 import { FIXED } from '../src/data/town.js';
-import { ITEMS, CREW, SCHOOLS, COLS, TEXT, HOW, BTN, ODD } from '../src/data/kit.js';
+import { ITEMS, CREW, SCHOOLS, COLS, TEXT, HOW, BTN, ODD, ROAD_USE, roadTool } from '../src/data/kit.js';
 import { MANIFESTS, OK, EVENTS, BOUNTIES, CLASH, NOT_AT, NOT_WITH } from '../src/data/deals.js';
 import { CHAPTERS, TREATS, QUOTA, TIER_RULES, BEATS, fits } from '../src/data/chapters.js';
 import { BIGJOBS } from '../src/data/bigjobs.js';
@@ -172,7 +172,9 @@ test('放出来的内容，文件都在：从没做好的名单里删掉一行�
 });
 test('插件文件名都在名单里：不会有一个写错名字、永远装不上的', () => {
   const road = COLS.map((k) => 'road/' + SCHOOLS[k].sign), H = new Set([...keys(ITEMS).filter((k) => ITEMS[k].plug).map((k) => 'kit/' + k), 'kit/flash', ...COLS.map((k) => 'sign/' + SCHOOLS[k].sign), ...keys(SKILLS).map((k) => 'skill/' + k), 'skill/count', 'rooms', 'chase', 'big/base', ...SPEC.map((p) => 'place/' + p), ...RULES.map((r) => 'tier/' + r), ...keys(EVENTS).filter((e) => EVENTS[e].at === 'heist').map((e) => 'night/' + e), 'night/bounty', ...keys(RELICS).map((r) => 'relic/' + r), 'relic/any', ...keys(BIGJOBS).map((b) => 'big/' + b), 'big/fakecat', 'coach/first', 'finale/base', 'finale/scout', 'finale/drill', 'finale/tally']);
-  const E = new Set([...road, 'road/parcel', 'road/trailer', 'road/driver', 'road/relic', ...keys(EVENTS).filter((e) => EVENTS[e].at === 'escape').map((e) => 'night/' + e), 'big/onroof', 'big/borrow', 'big/catpaw']), c = list();
+  const E = new Set([...road, 'road/parcel', 'road/kit', 'road/trailer', 'road/driver', 'road/relic', ...keys(EVENTS).filter((e) => EVENTS[e].at === 'escape').map((e) => 'night/' + e), 'big/onroof', 'big/borrow', 'big/catpaw']), c = list();
+  c.ok(ESCAPE.has('road/kit'), '随身道具没有路上插件');
+  for (const id in ROAD_USE) c.ok(ITEMS[id]?.key && roadTool({tool:id})===id, id+' 路上的按键和说明对不上');
   // 真开几百单，名单里出现的每一个 id 都得在上面这两张单子里
   for (const ch of [1, 4, 8]) for (const p of PLACES) for (const tier of [1, 3]) for (const items of [['wok', 'tramp', 'trailer'], ['paws', 'steth', 'hammer', 'horn'], ['wok','tray'], ['cape', 'whistle', 'loupe', 'skates']]) for (const plan of [{}, { big: 'bell' }, { lamp: 'fly' }, { act: 1 }, { act: 3 }, { mini: 'mini1', act: 0 }, { mini: 'mini3', act: 0 }]) {
     const d = fresh(0); d.stat.runs = 3; d.story.ch = ch; d.gear = fairGear(ch); const card = { id: 'x', place: p.id, kind: p.kind === 'special' ? 'special' : p.kind === 'finale' ? 'zero' : 'bank', tier, manifest: 'plain', seed: 9, hint: keys(EVENTS)[ch % 6], hits: true, bounty: 'silent', pay: 5, shadow: null, badge: null, script: null }, r = createRun(d, card, { take: true, kit: { items, crew: ['driver'], seat: 'driver' }, force: { kit: true, tier, plan, relic: 'pot' } });

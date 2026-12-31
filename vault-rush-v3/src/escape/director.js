@@ -1,6 +1,7 @@
 // 关卡编排：把段落翻译成具体的路障、坡道、钉刺、补给与提示。进场时一次排好，按 s 触发。
 import { clamp } from '../core/util.js';
 import { L } from '../i18n.js';
+import { CROSS } from '../data/tune.js';
 import { CHUNK, SECTION } from './routes.js';
 
 // 各段车流倍率
@@ -37,7 +38,7 @@ export class Plan {
       const ci = Math.round(s / CHUNK), t = this.at(ci * CHUNK + 20).type;
       if (t === 'narrow' || this.at(ci * CHUNK - 30).type === 'narrow' || this.at(ci * CHUNK + 70).type === 'narrow') continue;
       this.cross.add(ci);
-      if (s > 260 && (t === 'traffic' || t === 'chase' || t === 'rush')) if (rng.chance(0.4 + this.g.heat * 0.25)) this.add('crosser', ci * CHUNK + 18, 0, { side: rng.chance(0.5) ? 1 : -1, lead: 1 });
+      if (s > 260 && (t === 'traffic' || t === 'chase' || t === 'rush')) if (rng.chance((this.g.api?.parcel && !this.g.rookie ? CROSS.chance[this.g.run.rank] ?? .4 : .4) + this.g.heat * .25)) this.add('crosser', ci * CHUNK + 18, 0, { side: rng.chance(0.5) ? 1 : -1, lead: 1 });
     }
   }
 

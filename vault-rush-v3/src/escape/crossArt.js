@@ -1,6 +1,6 @@
-// 横街用的玩具。车头朝 +Z，玻璃和甜甜圈单独转到横街方向。正式模型还没装上的时候用这些积木。
+// 横街的玩具。车头朝 +Z。没有装模型的逻辑模拟器仍用积木。
 import * as THREE from 'three';
-import { Kit, box, cyl, sphere, torus } from '../art/kit.js';
+import { Kit, box, cyl, sphere, torus, taper } from '../art/kit.js';
 import { model } from '../art/gpt/index.js';
 import { CROSS as K } from '../data/tune.js';
 import { clamp } from '../core/util.js';
@@ -77,27 +77,89 @@ function worker() {
   return k.mesh();
 }
 const _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _b = new THREE.Matrix4();
-export function crossArt(g) {
-  const def = (name, proto, n = 2) => g.dyn.def('x_' + name, () => proto, n, {cast:false});
-  const ice = model('x_icecream'), cone = ice?.nodes.cone, pivot = cone?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0,2.35,-.86);
-  cone?.removeFromParent();
-  const k = new Kit(); ball(k,.61,W,0,0,0); ball(k,.41,P,.25,.24,.18); ball(k,.31,W,-.39,.17,-.19);
-  return {
-    fire:def('fire',model('x_fire')?.root ?? truck(true)), icecream:def('icecream',ice?.root ?? truck(false)), cone:def('cone',cone ?? scoop()), pivot,
-    donut:def('donut',model('x_donut')?.root ?? donut()), glass:def('glass',model('x_glass')?.root ?? pane()), wedding:def('wedding',model('x_wedding')?.root ?? ribbons(),K.cars),
-    carts:def('carts',model('x_carts')?.root ?? cart(),K.carts*2), worker:def('worker',worker(),4), cream:def('cream',k.mesh()),
-  };
-}
-// 车身沿用车流的矩阵；圈绕中心滚，玻璃长边正对司机。只动实例矩阵。
-export function drawCross(g, c, m) {
-  const A = g.traffic.art, kind = c.toy;
-  if (kind === 'donut' || kind === 'glass') {
-    m.multiply(_a.makeRotationY(c.cross*T));
-    if (kind === 'donut') m.multiply(_a.makeTranslation(0,c.hl,0)).multiply(_b.makeRotationZ(c.roll)).multiply(_a.makeTranslation(0,-c.hl,0));
+const F = K.art, rad = Math.PI/180;
+// 只改实例池烘好的副本，保留木纹和橡胶等表面编号，给彩漆补一点光。
+export function fillLight(pool, light) {
+  for(const m of pool.meshes) {
+    const {pbr} = m.geometry.attributes;
+    if(pbr) for(let i=0;i<pbr.count;i++) if(pbr.getZ(i)===0) pbr.setZ(i,light);
   }
-  A[kind].push(m);
-  if (kind === 'icecream') { const p = A.pivot; A.cone.push(m.multiply(_a.makeTranslation(p.x,p.y,p.z)).multiply(_b.makeRotationX(Math.sin(g.t*8)*.21))); }
-  if (kind === 'fire' && Math.sin(g.t*23)>0) g.fx.glow('warm',c.s,c.x+c.cross*3,4,c.yaw,1);
+  return pool;
+}
+// 三辆车的车壳、红花、罐头合在一个池里。沿用轿车轮距和车窗尺寸，远近档只换花饰。
+function wedding(deco,far) {
+  const k = new Kit(), skin = '#fff1df', window = '#28405a';
+  k.add(taper(1.78,.65,4.3,1.73,4.22,.095,0,0,.08),skin,'paint',{y:.595});
+  k.add(taper(1.6,.54,2.6,1.32,1.44,.055,0,-.12,.07),window,'gloss',{y:1.14,z:-.17});
+  block(k,1.41,.11,1.6,skin,0,1.395,-.29,.046);
+  for(const d of [-1,1]) {
+    block(k,.075,.52,.086,skin,.747*d,1.14,-.19);
+    block(k,.34,.14,.06,d===1?W:R,.58,.65,d*2.12); block(k,.34,.14,.06,d===1?W:R,-.58,.65,d*2.12);
+    block(k,1.78,.09,.16,M,0,.37,d*2.11);
+    for(const z of [-1.32,1.34]) {
+      k.add(cyl(.35,.35,.22,12,0),'#302b33','rubber',{x:d*.83,y:.35,z,rz:T});
+      k.add(cyl(.216,.216,.05,10,0),W,'metal',{x:d*.942,y:.35,z,rz:T});
+    }
+  }
+  const body = new THREE.Group();
+  // 车尾小罐头和门上的丝带用简模，车头的红花留细节。
+  const low = deco && !far && model('x_wedding_far');
+  if(low) for(const name of ['cans','door']) { deco.nodes[name].removeFromParent(); deco.root.add(low.nodes[name]); }
+  if(deco) deco.nodes.hood.scale.set(1,F.rose,F.rose);
+  body.add(k.mesh(),deco?.root ?? ribbons()); return body;
+}
+export function crossArt(g) {
+  const def = (name,proto,n=2,light=F.light) => fillLight(g.dyn.def('x_'+name,()=>proto,n,{cast:false}),light);
+  const k = new Kit(); ball(k,.61,W,0,0,0); ball(k,.41,P,.25,.24,.18); ball(k,.31,W,-.39,.17,-.19);
+  const art = {worker:def('worker',worker(),4),cream:def('cream',k.mesh())};
+  for(const id of ['fire','icecream','donut','glass','wedding','carts']) {
+    for(const far of [false,true]) {
+      const tag = far ? '_far' : '', toy = model('x_'+id+tag), light = far ? F.far : F.light;
+      if(far && !toy) break;
+      if(id==='icecream') {
+        const cone = toy?.nodes.cone;
+        if(cone) {
+          // 保留车顶原来的两根斜撑，在顶上接一块托板。
+          const base = new Kit(); block(base,.78,.09,1.06,M,...F.pivot); toy.root.add(base.mesh());
+          cone.removeFromParent(); cone.position.set(0,0,0);
+          cone.quaternion.setFromUnitVectors(new THREE.Vector3(...F.axis).normalize(),new THREE.Vector3(0,1,0));
+        }
+        // 转正后沿竖直方向收短，让顶点仍在四米二附近。
+        const mount = new THREE.Group(); mount.add(cone ?? scoop());
+        if(cone) mount.scale.y = F.scale;
+        const upright = new THREE.Group(); upright.add(mount);
+        const pool = def('cone'+tag,upright,2,light);
+        if(far) art.cone.far = pool; else art.cone = pool;
+      }
+      const proto = id==='wedding' ? wedding(toy,far) : toy?.root ?? (id==='glass' ? pane() : id==='donut' ? donut() : id==='carts' ? cart() : truck(id==='fire'));
+      const pool = def(id+tag,proto,id==='wedding' ? K.cars : id==='carts' ? K.carts*2 : 2,light);
+      if(far) art[id].far = pool; else art[id] = pool;
+    }
+  }
+  return art;
+}
+export function detail(pool,ds) { return pool.far && (ds>F.near || ds < -F.behind) ? pool.far : pool; }
+// 圈孔正对来车，转向糖霜面后滚动方向也要反过来。
+export function rollRing(m,r,a) {
+  m.multiply(_a.makeTranslation(0,r,0)).multiply(_b.makeRotationZ(a)).multiply(_a.makeRotationY(Math.PI)).multiply(_b.makeTranslation(0,-r,0));
+}
+export function drawCross(g,c,m) {
+  const A = g.traffic.art, kind = c.toy, ds = c.s-g.van.s;
+  if(kind==='donut' || kind==='glass') {
+    m.multiply(_a.makeRotationY(c.cross*T));
+    if(kind==='donut') rollRing(m,c.hl,c.roll);
+    else m.multiply(_a.makeTranslation(0,F.glass,0));
+  }
+  detail(A[kind],ds).push(m);
+  if(kind==='icecream') {
+    const u = clamp((g.t-(c.zone?.toss ?? -Infinity))/F.shake,0,1);
+    const a = F.angle*Math.sin(g.t*F.sway) - F.toss*Math.sin(u*Math.PI*2)*(1-u);
+    detail(A.cone,ds).push(m.multiply(_a.makeTranslation(...F.pivot)).multiply(_b.makeRotationX(a*rad)));
+  }
+  if(!c.wreck && (!c.slot || kind==='wedding')) {
+    const carts = kind==='carts', reach = carts ? K.pitch*(K.carts-1)/2 : 0;
+    if(!carts || !c.zone.scattered) g.fx.glow('warm',c.s,c.x-c.cross*reach,F.glow,kind==='glass'||kind==='donut' ? c.cross*T : c.yaw,Math.max(1,c.hl+reach));
+  }
 }
 export function drawZone(g,z) {
   const A = g.traffic.art, d = -z.side;
@@ -106,7 +168,8 @@ export function drawZone(g,z) {
   const u = clamp(z.dive,0,1), jump = Math.sin(u*Math.PI), glass = z.kind === 'glass';
   for(let sd=-1;sd<=1;sd+=2) {
     if (!glass && sd === d) continue;
-    const x = z.crew + sd * (glass ? 2.53 : .9), edge = sd*(g.track.half(z.s)+2);
-    g.dyn.put(A.worker,z.s,x+(edge-x)*u, jump*1.55 + (u || z.frozen ? 0 : Math.abs(Math.sin(g.t*9))*.09), -sd*T, jump*1.22);
+    const x = z.crew + sd * (glass ? 2.53 : .9), edge = sd*(g.track.half(z.s)+2), at = x+(edge-x)*u;
+    g.dyn.put(A.worker,z.s,at, jump*1.55 + (u || z.frozen ? 0 : Math.abs(Math.sin(g.t*9))*.09), -sd*T, jump*1.22);
+    g.fx.blob(z.s,at,jump,0,.66,.66);
   }
 }

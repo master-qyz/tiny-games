@@ -76,7 +76,7 @@ export default class CatPaw {
   _knows(k) { const E = this.E, n = this.tell?.[k]; if (!n) return; this.tell[k] = null; E.tipQ = E.tipQ.filter((q) => q[1] !== n); if (E.tipNow === n) E.tipEnd = Math.min(E.tipEnd, E.t + 0.5); }
 
   // ---------- 按键 ----------
-  buttons() { return { action: [L('铃铛', 'Bell'), 'z_bell'], tool: this.pops > 0 ? [L(`礼花\n×${this.pops}`, `Firework\n×${this.pops}`), 'z_rocket'] : null }; }
+  buttons() { return { action: [L('铃铛', 'Bell'), 'z_bell'], tool: this.pops > 0 ? [L(`礼花\n×${this.pops}`, `Firework\n×${this.pops}`), 'z_rocket'] : this.E.api.roadkit?.buttons().tool ?? null }; }
   /** 摇铃铛：最近的一辆从右边过来，停在爪子旁边 */
   act() {
     const E = this.E; if (this.cd > 0) return true; const p = this._pick(); this.cat.kick(1.6); E.audio.play('catbell', { vol: 1 });
@@ -89,7 +89,7 @@ export default class CatPaw {
   _summon(p) { this.call = p; this.callT = 0; this.calls++; this.E.police._set(p, 'flank'); p.side = 1; }
   /** 陈伯从路边屋顶轰一发 */
   tool() {
-    const E = this.E, v = E.van; if (this.pops <= 0 || this.popCd > 0) return true; this.pops--; this.popCd = 1.4; E.relabel(); this._knows('pop'); const sd = v.x > 0 ? 1 : -1;
+    const E = this.E, v = E.van; if (this.pops <= 0) return !E.api.roadkit; if (this.popCd > 0) return true; this.pops--; this.popCd = 1.4; E.relabel(); this._knows('pop'); const sd = v.x > 0 ? 1 : -1;
     this.shot = { t: 0, s: v.s + 16, x: sd * (E.track.half(v.s) + 7) }; E.audio.play('whistle1', { vol: 0.7, rate: 0.8 }); E.floatVan(L('陈伯：看我的！', 'Uncle Chen: Watch this!'), 'gold', 1.15); return true;
   }
   _boom() {

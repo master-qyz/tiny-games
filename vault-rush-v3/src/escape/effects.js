@@ -1,3 +1,4 @@
+import { CROSS, PARCEL } from '../data/tune.js';
 import { PACE } from '../data/tune/quality.js';
 import { fxRand } from '../core/util.js';
 // 撤离场景的画面特效：粒子封装、速度线、雨、轮胎印、车底接触阴影、过往车辆的灯、事件光
@@ -99,9 +100,16 @@ export class Effects {
   // ---------- 过往车辆的灯晕 ----------
   _lamps(night) {
     const g = this.g, L = this.lamps, T = this.track, cam = g.camera.getWorldPosition(_q), list = g.traffic?.list; if (!list) return; const day = 0.22 + 0.78 * night, lo = this.tier < 1; if (lo && night < 0.4) return;
+    // 磁铁扯掉车件和吸到车尾时的闪光，搭警灯的顺风车。
+    const a = g.api?.parcel, v = g.van;
+    if(a?.magnet) for(let i=0;i<a.pieces;i++) {
+      const q = a.metal[i], u = 1-(g.t-q.flash)/PARCEL.magnet.glint; if(u<=0) continue;
+      if(q.stuck) T.pos(v.s-v.hl,v.x,v.h+1.2,_p); else T.pos(q.s,q.x,.55,_p);
+      L.push(SP.glow,_p.x,_p.y,_p.z,2*u,4,2.7,.65,u,0,0);
+    }
     for (const c of list) {
       if(c.gone || c.t.dark) continue; const P = LAMP[c.t.kind] || LAMP.sedan, o = T.at(c.s), a = o.h - c.yaw, fx = Math.sin(a), fz = Math.cos(a), x = o.x - Math.cos(o.h) * c.x, z = o.z + Math.sin(o.h) * c.x, dx = cam.x - x, dz = cam.z - z, D = Math.hypot(dx, dz); if (D > 210 || c.y > 1.5 || c.mode === 'wreck') continue;
-      if(c.toy==='fire') { const d = Math.sin(g.t*23)>0 ? 1 : -1; L.push(SP.glow,x+fx*3.45+fz*.83*d,o.y+2.93,z+fz*3.45-fx*.83*d,2+D*.024,3.5,.12,.04,1,0,0); }
+      if(c.toy==='fire') { const a = CROSS.art, [at,y] = a.lamp; L.push(SP.glow,x+fx*at,o.y+c.y+y,z+fz*at,2+D*.024,3.5,.12,.04,.55+.45*Math.sin(g.t*a.flash),0,0); }
       const f = (dx * fx + dz * fz) / (D || 1), front = f > 0, e = clamp((Math.abs(f) - 0.08) * 2.2, 0, 1); if (e <= 0) continue; const hl = (c.t.hl - 0.02) * (front ? 1 : -1), lx = front ? P[0] : P[2], ly = o.y + c.y + (front ? P[1] : P[3]), C = front ? HEAD : TAIL, slow = !front && !c.cross && c.v < c.v0 * 0.72 ? 2.4 : 1;
       const sz = (front ? 0.62 : 0.34) * (0.7 + night * 0.7) * (1 + D * 0.009) * (slow > 1 ? 1.5 : 1), k = (front ? 1.35 : 0.85 * slow) * day; for (let i = -1; i < 2; i += 2) L.push(SP.glow, x + fx * hl + fz * lx * i, ly + o.slope * hl * Math.cos(c.yaw), z + fz * hl - fx * lx * i, sz, C.r * k, C.g * k, C.b * k, e, 0, 0);
     }

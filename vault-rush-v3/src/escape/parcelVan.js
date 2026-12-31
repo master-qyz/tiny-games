@@ -9,7 +9,7 @@ const M = K.magnet, J = K.spring, mat = new THREE.Matrix4(), one = x => clamp(x,
 const fmt = n => L(`吸回 +${money(n)}`, `Recovered +${money(n)}`);
 export class VanTools {
   constructor(E) {
-    this.E = E; this.flying = false; this.magnet = 0; this.returned = this.charge = 0; this.flat = []; this.metal = Array.from({ length: M.parts }, () => ({}));
+    this.E = E; this.flying = false; this.magnet = 0; this.returned = this.charge = 0; this.flat = []; this.metal = Array.from({ length: M.parts/2 }, () => ({}));
   }
   launch() {
     const E = this.E, v = E.van;
@@ -58,11 +58,13 @@ export class VanTools {
       v.setRemain(E.bayRemain); E.audio.play('coindrop', { vol: .44 });
       if (add >= 1) E.floatVan(fmt(add), 'gold', 1, { key: 'back', n: add, fmt });
     }
+    // 一次吸一类钱，下一回换金条。结算照旧。
+    const pool = this.charge%2 ? this.art.cash : this.art.gold;
     for (let i = 0; i < M.coins; i++) {
       const a = t - i * M.beat, period = M.coins * M.beat, k = (a % period) / M.fly;
       if (a < 0 || k > 1 || t - k * M.fly > M.life - M.fly) continue;
       const j = i + Math.floor(a / period) * M.coins, f = 1 - k, side = j % 2 ? -1 : 1;
-      E.dyn.put(j % 3 ? this.art.cash : this.art.gold, v.s - v.hl - f * (M.trail + v.tail), v.x + side * f * (2.6 + j % 4), v.h + 1.42 + Math.sin(k * Math.PI) * (2 + j % 3) - f, f * 8, f * 6, f * 4, 2);
+      E.dyn.put(pool, v.s - v.hl - f * (M.trail + v.tail), v.x + side * f * (2.6 + j % 4), v.h + 1.42 + Math.sin(k * Math.PI) * (2 + j % 3) - f, f * 8, f * 6, f * 4, 2);
     }
   }
   _parts(t, dt) {
@@ -70,18 +72,16 @@ export class VanTools {
     for (const p of E.police.list) if (chasing(p) && Math.hypot(v.s - p.s, v.x - p.x) < M.cop) {
       if (p.metal !== this.charge && this.pieces < this.metal.length) {
         p.metal = this.charge;
-        for (let i = 0; i < 2; i++) {
-          const q = this.metal[this.pieces++]; q.s = p.s + (i ? p.hl * .55 : p.hl); q.x = p.x + (i ? Math.sign(v.x - p.x || 1) * p.hw : 0); q.at = t + i * M.delay; q.stuck = false;
-        }
-        E.audio.play('screwpop'); E.fx.emit('spark', p.s + p.hl, p.x, .55, 6, K.pop);
+        const q = this.metal[this.pieces]; q.s = p.s+p.hl; q.x = p.x; q.at = t+this.pieces*M.delay; q.stuck = false; q.flash = E.t;
+        this.pieces++; E.audio.play('screwpop');
       }
     }
     for (const p of E.police.list) if (p.metal === this.charge && chasing(p)) p.v = Math.min(p.v, Math.max(v.top0 * M.speed, p.v - M.drag * dt));
     for (let i = 0; i < this.pieces; i++) {
       const q = this.metal[i]; if (t < q.at) continue;
-      const k = one((t - q.at) / M.fly), f = 1 - k, cap = i % 2, n = i >> 1, dx = (cap ? (n % 2 ? -.77 : .77) : 0) - v.hl * Math.sin(v.yaw);
-      if (k === 1 && !q.stuck) { q.stuck = true; E.audio.play(cap ? 'keyclink' : 'rl_clang'); E.fx.emit('spark', v.s - v.hl, v.x + dx, 1.2, 5, K.pop); }
-      E.dyn.put(cap ? this.art.cap : this.art.bumper, lerp(q.s, v.s - v.hl - .3, k), lerp(q.x, v.x + dx, k), lerp(.44, v.h + .46 + n * .52 + cap * .18, k) + Math.sin(k * Math.PI) * 2.9, v.yaw + f * 10, f * 7, f * 5 + .15 - n * .13);
+      const k = one((t-q.at)/M.fly), f = 1-k, dx = -v.hl*Math.sin(v.yaw);
+      if(k===1 && !q.stuck) { q.stuck = true; q.flash = E.t; E.audio.play(i%2 ? 'keyclink' : 'rl_clang'); }
+      E.dyn.put(this.art.bumper,lerp(q.s,v.s-v.hl-.3,k),lerp(q.x,v.x+dx,k),lerp(.44,v.h+.46+i*.52,k)+Math.sin(k*Math.PI)*2.9,v.yaw+f*10,f*7,f*5+.15-i*.13);
     }
   }
   // 把补给沿弧线拉向车尾，最后还是由 Goods.take 结算。磁力到时，已在半路的也交到手。

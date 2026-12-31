@@ -1,6 +1,6 @@
 // 不开浏览器跑撤离：画面、声音、HUD 全换成空壳，路上的逻辑（车流、警车、路障、碰撞、插件以外的一切）原样跑。调数的时候用，一趟不到半秒。
 //   const lab = await roadlab(root); lab.trip({ … }) 参数和 tools/bot-wind.mjs 的 trip 一样
-//   trip 里给 save（一整份存档）就照存档备车、按存档里那张卡出发，路上的插件（下雨、招牌本事）也装上；不给就照 up 里的级数造一份，不装插件
+//   trip 里给 save（一整份存档）就照存档备车、按存档里那张卡出发，路上的插件（下雨、招牌本事）也装上；不给就照 up 里的级数造一份，指定 extra.kit 时也装路上招牌
 // 和浏览器里的区别：GPT 做的模型不加载（碰撞盒差几厘米）。定稿以前要用浏览器再量一遍。
 import { registerHooks } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -40,7 +40,7 @@ export async function roadlab(root) {
   async function trip({ bank, wins, up, skill, seed, items = true, extra = {}, each = null, wrap = null, big = null, set = null, save = null }) {
     if (save) return saved({ save, skill, seed, items, extra, each, wrap, big, set });
     const d = fresh(), runs = wins + bank * 6, gear = Object.fromEntries(Object.entries(up).filter(([k]) => GEAR[k])); d.seen.escape = runs ? 1 : 0; d.stat.wins = d.stat.runs = runs; d.story.ch = bank + 1; Object.assign(d.gear, gear); for (let i = 0; i <= bank; i++) d.places[P[i]] = { runs: i < bank ? 6 : wins + (runs ? seed % 5 : 0), wins: i < bank ? 6 : wins, best: 0, jack: 0 };
-    const { load = 0.7, stars, ...o } = extra, run = createRun(d, { place: P[bank], seed }, { force: { ch: bank + 1, gear, ...o } }), cap = run.stats.vanSlots * load; let w = 0, i = 0; run.mods.escape = [];
+    const { load = 0.7, stars, kit, ...o } = extra, bag = typeof kit === 'string' ? { items:kit.split(',') } : kit, run = createRun(d, { place: P[bank], seed }, { kit:bag, force: { ch: bank + 1, gear, kit:!!bag, ...o } }), cap = run.stats.vanSlots * load; let w = 0, i = 0; if (!bag) run.mods.escape = []; // 指定行装时连同招牌一起量
     while (w < cap && i < 900) { const type = i % 9 === 0 ? ['gold', 'coin'][(i / 9) % 2] : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value * run.mult), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; i++; }
     run.stars = stars || run.stars0; run.loadRatio = w / run.stats.vanSlots; return drive(d, run, { skill, seed, items, each, wrap, big, set });
   }

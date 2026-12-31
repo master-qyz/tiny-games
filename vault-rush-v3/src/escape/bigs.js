@@ -4,6 +4,7 @@
 //   city   全城出动  追车段：直升机、前头插进来的警车、身后一拨接一拨，撑十几秒
 //   slide  山体滑坡  左山右海的路；drop 码头掉箱子  两边是集装箱的路
 import * as THREE from 'three';
+import { detail, rollRing } from './crossArt.js';
 import { CROSS, ROADSHOW as K } from '../data/tune.js';
 import { L } from '../i18n.js';
 import { clamp } from '../core/util.js';
@@ -11,14 +12,14 @@ import { CHUNK } from './routes.js';
 
 const EARLY = K.intro; // 最早第几秒碰面：开场先报地名、报风声，别挤在一块
 const LEN = 13, CALL = 3.3;
-const _m = new THREE.Matrix4(), _r = new THREE.Matrix4();
+const _m = new THREE.Matrix4();
 const SWEEP = ['bus','fire','donut','carts'];
-const STRIKE = {bus:L('大巴清场！','Bus sweep!'),fire:L('消防演习！','Fire drill!'),donut:L('保龄球！','Strike!'),carts:L('清空购物车！','Empty the carts!')};
+const STRIKE = {bus:L('大巴清场！','Bus coming through!'),fire:L('消防演习！','Fire drill!'),donut:L('甜甜圈全中！','Donut strike!'),carts:L('清空购物车！','Cart avalanche!')};
 const TITLE = {
-  tidy: [L('锥桶回收日','Cone collection'), L('撞飞三只锥桶，领清洁费','Hit three cones for a cleaning fee')],
+  tidy: [L('锥桶回收日','Cone pickup day'), L('撞飞三个锥桶，领清洁费','Knock over three cones for cash')],
   speed: [L('文明驾驶奖','Safe driver award'), L('在两辆警车中间刹车领奖','Brake between the patrol cars')],
   leap: [L('警车封路', 'Full Blockade'), L('冲上坡道，从它们头上飞过去', 'Hit the ramp and fly over them')], pileup: [L('连环车祸', 'Pileup!'), L('左边空着，钻过去', 'Left side is open'), L('右边空着，钻过去', 'Right side is open')], city: [L('全城出动', 'All Units!'), L('撑住，别让他们围上来', "Hold on. Don't get boxed in")],
-  slide: [L('山体滑坡', 'Rockslide!'), L('看着地上的影子躲', 'Watch the shadows and dodge')], drop: [L('吊车松手了', 'Cranes Let Go!'), L('箱子往下掉，看影子躲', 'Containers falling. Watch the shadows')],
+  slide: [L('山体滑坡', 'Rockslide!'), L('看着地上的影子躲', 'Watch the shadows and dodge')], drop: [L('吊车松手了', 'Incoming cargo!'), L('箱子往下掉，看影子躲', 'Containers falling. Watch the shadows')],
 };
 
 // 每种戏只占固定的一格。隔轮借一格给山路或码头，换路线也不会撞上前两趟。
@@ -53,7 +54,7 @@ export class Big {
   _pileup(P, s) {
     const g = this.g, r = g.rng, w = g.track.half(s), sd = this.sd; this.at = s; this.s0 = s - g.vRef * 0.5; this.s1 = s + g.vRef * 0.8; P.pits.push(s - 60, s + 44); // sd 是排着车的那半边；另一半空着
     P.pick('nitro',s-g.vRef,-sd*w*.5);
-    for(let i=0;i<K.rows;i++) P.add('cone',s-32+i*7,sd*.3);
+    for(let i=0;i<K.rows;i++) P.add('cone',s-32+i*7,sd*.3,{tag:'guide'});
     for (let k = 0, n = w > 7.4 ? 6 : 5; k < n; k++) P.add('stay', s - 5 + (k >> 1) * 8.4 + r.range(0, 1.5), sd * (k & 1 ? w - 1.8 : w - 5.1), { t: r.int(0, 5), yaw: r.range(-0.05, 0.05), tag: 'pileup', pile: true });
   }
   _tidy(P,s) {
@@ -68,13 +69,13 @@ export class Big {
   }
   _speed(P,s) {
     const w = this.g.track.half(s); this.s0 = s; this.s1 = s+12; P.pits.push(s-36,s+30);
-    for(const d of [-1,1]) { P.add('copcar',s,d*(w-K.lane),{yaw:Math.PI}); for(let k=1;k<=4;k++) P.add('cone',s-k*4,d*(w-1.5)); }
+    for(const d of [-1,1]) { P.add('copcar',s,d*(w-K.lane),{yaw:Math.PI}); for(let k=1;k<=4;k++) P.add('cone',s-k*4,d*(w-1.5),{tag:'guide'}); }
   }
   run_speed() {
     const g = this.g, v = g.van; if(this.on || v.s<this.s0) return;
     this.on = true; g.beats.mark('speed'); g.audio.play('camera'); g.fx.emit('spark',v.s,v.x,2,18,{speed:6,up:3});
     if(v.v<v.top0*K.speed || v.braking) g.stunt(L('模范司机','Model driver'),K.prize,v.x);
-    else { g.floatVan(L('照片寄去警局了','Photo sent to police'),'bad'); g.audio.play('radio'); g.police.cool = 0; g.police.spawn(true); }
+    else { g.floatVan(L('超速照，警局包邮','Speeding! Backup called'),'bad'); g.audio.play('radio'); g.police.cool = 0; g.police.spawn(true); }
   }
   _slide(P, a, b) { const g = this.g, r = g.rng; this.s0 = a; this.s1 = b; P.pits.push(a - 30, b + 10); let gx = 0; for (let s = a; s < b; s += 9) { const w = g.track.half(s); gx = clamp(gx + r.range(-2.4, 2.4), -w + 2.8, w - 2.8); for (const d of [-1, 1]) { const x = gx + d * r.range(3.6, 5.6); if (Math.abs(x) < w && r.chance(0.72)) P.add('fallrock', s + r.range(0, 5), x, { scale: r.range(1.1, 1.8), tag: 'slide' }); } } }
   _drop(P, a, b) { const g = this.g; this.s0 = a; this.s1 = b; P.pits.push(a - 30, b + 10); let d = this.sd; for (let s = a; s < b; s += g.vRef * (1.35 - g.heat * 0.2)) { const w = g.track.half(s); P.add('cont', s, d * (w - 1.7), { fall: true, tag: 'drop5' }); P.add('cont', s + 1, d * (w - 4.6), { fall: true, tag: 'drop5' }); P.add('crate', s + 4, d * g.rng.range(0.1, 0.5) * w); d = -d; } }
@@ -100,15 +101,15 @@ export class Big {
       const offset = drift+i*CROSS.pitch, x = sd*(street ? w-2+reach+offset : w*.58), at = s+(street ? 1 : 12+reach+offset);
       const yaw = ring ? 0 : street ? -sd*Math.PI/2 : Math.PI, y = Math.max(0,t*(K.kick-t*7));
       g.track.matrix(_m,at,x,y,yaw);
-      if(ring) _m.multiply(_r.makeTranslation(0,reach,0)).multiply(_r.makeRotationZ(-sd*drift/reach)).multiply(_r.makeTranslation(0,-reach,0));
-      if(bus) T.types[6].pools.push(_m,false,g,this); else T.art[id].push(_m);
+      if(ring) rollRing(_m,reach,sd*drift/reach);
+      if(bus) T.types[6].pools.push(_m,false,g,this); else detail(T.art[id],at-g.van.s).push(_m);
       g.fx.blob(at,x,0,yaw,ring ? reach*2 : 2,ring ? 1.7 : reach*2);
     }
     if(t<this.row*K.beat || this.row>=3) return;
     if(!this.row) {
       g.engine.shake(K.shake); g.cam.punch(K.punch); g.slow(...K.slow); g.beats.mark('pileup');
       g.audio.play('explode'); g.audio.play(carts ? 'clank' : 'glass',{delay:.12});
-      if(carts) for(let j=0;j<count;j++) g.bodies.add(T.art.carts,s,sd*(w-2),1,{vs:g.rng.range(-6,12),vx:sd*g.rng.range(1,6),vy:g.rng.range(4,12),life:2.4,spin:9});
+      if(carts) for(let j=0;j<count;j++) g.bodies.add(T.art.carts.far || T.art.carts,s,sd*(w-2),1,{vs:g.rng.range(-6,12),vx:sd*g.rng.range(1,6),vy:g.rng.range(4,12),life:2.4,spin:9});
       if(ring) g.fx.emit('confetti',s,sd*w*.6,1,46,{speed:8,up:6});
     }
     let n = 0; this.row++;
@@ -120,9 +121,9 @@ export class Big {
   }
   /** 直升机一来，前头插进两辆，身后不断人，警车一招接一招 */
   run_city(dt, eta) {
-    const g = this.g, P = g.police; if (!this.on) { if (eta > 0.6) return; this.on = true; this.t = 0; this.was = g.extraCops; g.extraCops += 2; P.cool = 0; P.squad.rage = true; P.squad.cool = 1.4; this.mine = !g.heli.on; if (this.mine) g.heli.start(); g.audio.play('siren', { vol: 0.9 }); g.beats.mark('city'); return; }
+    const g = this.g, P = g.police; if (!this.on) { if (eta > 0.6) return; this.on = true; this.t = 0; this.reinforce = g.api?.parcel && !g.rookie ? K.city[0] : 2; this.len = g.api?.parcel && !g.rookie ? K.city[1] : LEN; g.extraCops += this.reinforce; P.cool = 0; P.squad.rage = true; P.squad.cool = 1.4; this.mine = !g.heli.on; if (this.mine) g.heli.start(); g.audio.play('siren', { vol: 0.9 }); g.beats.mark('city'); return; }
     const was = this.t; this.t += dt; if (was < 1 && this.t >= 1 || was < 6.5 && this.t >= 6.5) { const p = P.active < 7 && P.spawn(true); if (p && p.mode === 'join') p.next = 'front'; }
-    if (this.t > LEN) { g.extraCops = Math.max(0, g.extraCops - 2); P.squad.rage = false; if (this.mine) { const r = g.plan.heliRange; if (!r || g.van.s < r[0] || g.van.s > r[1]) g.heli.stop(); } g.stunt(L('撑过来了', 'You held on'), 2.2, g.van.x); this._finish(); }
+    if (this.t > this.len) { g.extraCops = Math.max(0, g.extraCops - this.reinforce); P.squad.rage = false; if (this.mine) { const r = g.plan.heliRange; if (!r || g.van.s < r[0] || g.van.s > r[1]) g.heli.stop(); } g.stunt(L('撑过来了', 'Made it!'), 2.2, g.van.x); this._finish(); }
   }
   run_slide() { const g = this.g; if (!this.on && g.van.s > this.s0 - g.van.v * 1.6) { this.on = true; g.engine.shake(0.5); g.audio.play('explode', { vol: 0.5 }); g.beats.mark('slide'); } }
 }

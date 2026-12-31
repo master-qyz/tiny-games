@@ -79,6 +79,31 @@ function useParcel(S, b, m, dt) {
   if (b.tool) { m.held = 0; b.action = false; m.cash = Math.max(m.cash, 1.3); }
 }
 
+// 锅等追兵、盘往后铲、锤等贴身、床看前面。接盘和踩车只小修方向，别抢终局的线。
+function useKit(S,b,m,dt,W) {
+  const A=S.api.roadkit,v=S.van; if(!A || S.api.parcel?.bag.length || S.t<S.introT || S.fin.on) return;
+  if(A.phase==='return' && (!W.wise || abs(m.goal-A.lane)<2)) b.move.x=lim(b.move.x*.45+(A.lane-v.x)*.47-v.vx*.06,-1,1); // 熟手只顺路接，不为了茶钱放弃避让
+  if(A.flying && v.vy<0) for(const p of S.police.list) if(!p.gone && !p.wreck && abs(p.s-v.s)<4) {
+    b.move.x=lim((p.x-v.x)*.54,-1,1); if(A.dive && abs(p.x-v.x)<1.6 && v.h>3) b.tool=true; break;
+  }
+  if(A.phase || A.cd || (m.check=(m.check||0)-dt)>0) return;
+  m.check=.24;
+  let close=false,back=false,side=false;
+  for(const p of S.police.list) if(!p.wreck && !p.gone && !p.slip && !p.freeRoll) {
+    const s=p.s-v.s, x=abs(p.x-v.x);
+    if (s<7 && s>-16-v.tail && p.mode!=='parked') close=true;
+    if (s<0 && s>-14-v.tail) back=true;
+    if (abs(s)<5 && x<4.5 || s>0 && s<10 && x<3 && p.mode==='parked') side=true;
+  }
+  // 猫老板探头也要时间。挡在车头的钉刺和路障，等剩一小截刹车距离时就要起锤。
+  if(A.kind==='hammer' && !side) for(const o of S.obs.list) {
+    if(o.dead || o.wait || o.def.pick || o.kind==='ramp' || o.kind==='cone') continue;
+    const gap=o.s-o.hl-v.s-v.hl;
+    if(gap>=0 && gap<v.v*.32 && abs(o.x-v.x-v.vx*.17)<o.hw+v.hw+.45) { side=true; break; }
+  }
+  b.tool=A.kind==='wok' ? close : A.kind==='tray' ? back : A.kind==='hammer' ? side || S.traffic.list.some(c=>!c.gone && !c.wreck && c.s>v.s && c.s-v.s<10 && abs(c.x-v.x)<v.hw+c.hw) : !v.air && (blocked(S) || side || S.obs.list.some(o=>o.kind==='spikes' && o.s>v.s && o.s-v.s<v.v));
+  if(b.tool) { b.action=false; m.cash=Math.max(m.cash,1.3); }
+}
 register('road', {
   order: 0, when: (S) => !!(S.van && S.track && S.obs),
   react(S, m, dt, body) {
@@ -97,6 +122,6 @@ register('road', {
     else { m.boost = f ? need : clear && (m.boost ? v.nitro > v.nitroMax * .25 : v.nitro > v.nitroMax * .6 && S.plan.traffic(v.s) < .7); if (m.cash <= 0 && (near >= 2 || (short && f.dist < 260 && v.nitro < .5))) { b.action = true; m.cash = f ? 1.1 : way === 'good' ? 7 : 9; } }
     if (W.wise) { wise(S, b, m); if (!f && !m.boost && v.v > 24 && blocked(S)) b.move.y = -1; } // 前头堵着、让不开：先踩刹车
     if(W.wise && S.big?.id==='speed' && S.big.s0>v.s && S.big.s0-v.s<v.v*.65) { b.move.y = -1; m.boost = false; }
-    b.throw = !!m.boost; if (S.api?.parcel) { if (body.o.items !== false) useParcel(S, b, m, dt); } else if (S.mods.has('tool') && (m.tool -= dt) <= 0 && near >= 1) { b.tool = true; m.tool = 6; } return b; // 有道具键的插件：有警车靠近就试一下
+    b.throw = !!m.boost; if (S.api?.parcel || S.api?.roadkit) { if (body.o.items !== false) { if (S.api.parcel) useParcel(S,b,m,dt); useKit(S,b,m,dt,W); } } else if (S.mods.has('tool') && (m.tool -= dt) <= 0 && near >= 1) { b.tool = true; m.tool = 6; } return b; // 有道具键的插件：有警车靠近就试一下
   },
 });

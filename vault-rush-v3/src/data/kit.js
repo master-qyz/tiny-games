@@ -103,3 +103,12 @@ export const NAMES = L(
   ['一趟就走','别碰我的画','猫先看见的','轻手轻脚','就拿一点点','三分钟走人','车满了没有','谁按的铃','面馆常客','慢走不送','金条爱好者','这次真的最后','天亮前到家','左脚先进门','搬完这趟就睡','全靠兔子','塔千万别倒','晚上好啊','只是路过','两手不空','一根都不掉','猫步三人组','搬家专业户','顺路捎一点','谁的手套','十二点以后','深夜快递队','不用找零','小声一点','门没锁好'],
   ['One More Trip','Hands Off My Art','The Cat Saw It','Soft Landing','Just a Little','Three Minutes','Van\'s Full','Who Rang That','Noodle Regulars','No Returns','Mostly Gold','Last Job, Really','Home by Dawn','Left Foot First','Then We Sleep','Blame the Bunny','Mind the Tower','Good Evening','Just Browsing','Two Full Paws','Not a Scratch','Three Cats Deep','Midnight Movers','On the Way Home','Whose Gloves','After Hours','Quick and Quiet','Keep the Change','Paws and Claws','Nice Door'],
 );
+
+// 道具页和车上共用。工具键的先后在出门时已定，按银行第一、第二键找会在路上用的第一件，借来的也一样。
+export const ROAD_USE = {
+  wok:L('路上：扣住警车，撞谁传谁','On the road: blind cops with a bouncing wok'),
+  tray:L('路上：飞盘铲车，接住有赏','On the road: flip cops, catch for a tip'),
+  hammer:L('路上：抡一圈，砸飞贴身的车','On the road: swing to clear nearby cars'),
+  tramp:L('路上：飞过车流，踩警车再弹','On the road: jump and bounce off cop cars'),
+};
+export const roadTool = k => ROAD_USE[k?.tool] ? k.tool : ROAD_USE[k?.tool2] ? k.tool2 : null;

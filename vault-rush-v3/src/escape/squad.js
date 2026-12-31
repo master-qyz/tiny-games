@@ -20,7 +20,7 @@ const OPEN = { traffic: 1, chase: 1, heli: 1, rush: 1, start: 1, market: 0, fina
 const _aim = { aim: 1, phase: 0 };
 
 export class Squad {
-  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; this.spot = null; this.drill = g.rookie && !g.run.plan.act && !g.run.plan.mini ? 1 : 0; } // drill：1 等着来　2 正在演　0 演完了 / 不是教学那一单
+  constructor(g) { this.g = g; this.gap = g.api?.parcel && !g.rookie ? K.road : K.gap; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; this.spot = null; this.drill = g.rookie && !g.run.plan.act && !g.run.plan.mini ? 1 : 0; } // drill：1 等着来　2 正在演　0 演完了 / 不是教学那一单
   /** 眼下能派的：在身边、没打滑、没任务 */
   _free() { const g = this.g, v = g.van, out = (this._o ||= []); out.length = 0; for (const p of g.police.list) if (!p.duty && !p.freeRoll && p.slip <= 0 && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'join' && p.mode !== 'halt' && p.mode !== 'ram' && p.mode !== 'wind' && Math.abs(p.s - v.s) < 20) out.push(p); return out; }
   get idle() { return !this.g.over && (this.drill === 2 || !this.easy) && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
@@ -41,7 +41,7 @@ export class Squad {
   }
   _post(p, duty, side, mode) { this.g.police._set(p, mode); p.duty = duty; p.side = side; p.told = true; p.lunge = 0; this.crew.push(p); }
   _end(cool) { if (this.drill === 2) this.drill = this.go ? 0 : 1; // 小场面没摆成就再找机会
-    for (const p of this.crew) if (p.duty) { p.duty = null; if (p.mode !== 'wreck' && !p.gone) this.g.police._set(p, 'tail'); } this.crew.length = 0; this.kind = null; this.go = 0; const h = clamp(this.g.heat, 0, 1); this.cool = (cool ?? K.gap[0] + (K.gap[1] - K.gap[0]) * h) * (this.rage ? 0.35 : this.g.rookie ? K.slow : 1); }
+    for (const p of this.crew) if (p.duty) { p.duty = null; if (p.mode !== 'wreck' && !p.gone) this.g.police._set(p, 'tail'); } this.crew.length = 0; this.kind = null; this.go = 0; const h = clamp(this.g.heat, 0, 1); this.cool = (cool ?? this.gap[0] + (this.gap[1] - this.gap[0]) * h) * (this.rage ? 0.35 : this.g.rookie ? K.slow : 1); }
 
   /** 编排时给小场面留一段清净路（追逐段开头）：排好的路障、横穿车、补给以外的都撤掉，也不放民车。beats.js 的 fill 来叫 */
   book(P) {

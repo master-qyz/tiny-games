@@ -114,10 +114,11 @@ export class Traffic {
     for(const z of this.zones) drawZone(g,z);
     for (const c of this.list) {
       if (c.gone) continue;
-      if (c.wreck) { g.track.matrixQ(_m, c.s, c.x, c.y, c.q).scale(_v); if(!c.toy || c.toy==='wedding') c.t.pools.push(_m, !c.toy && isNear(g,c.s-g.van.s),g,c); if(c.toy) drawCross(g,c,_m); const h = c.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); continue; }
+      if (c.wreck) { g.track.matrixQ(_m, c.s, c.x, c.y, c.q).scale(_v); if(!c.toy) c.t.pools.push(_m, isNear(g,c.s-g.van.s),g,c); if(c.toy) drawCross(g,c,_m); const h = c.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); continue; }
       const k = g.track.tilt(c.s, c.yaw, c.hl); g.track.matrix(_m, c.s, c.x, c.y + k.y, c.yaw, c.pitch + k.p, c.lean + k.r);
-      if (!c.toy || c.toy==='wedding') c.t.pools.push(_m,!c.toy && isNear(g,c.s-g.van.s),g,c);
+      if (!c.toy) c.t.pools.push(_m,isNear(g,c.s-g.van.s),g,c);
       if (c.toy) drawCross(g,c,_m);
+      if(c.cross && !c.toy) g.fx.glow('warm',c.s,c.x,K.art.glow,c.yaw,c.hl);
       g.fx.blob(c.s, c.x, 0, c.yaw, c.t.hw * 2, c.t.hl * 2);
       if (g.dark && c.dir < 0 && !c.cross) g.fx.glow('warm', c.s - c.t.hl - 5, c.x, 5, 0, 1.8);
     }
@@ -182,7 +183,12 @@ export class Traffic {
     if (!c.still && c.hull.y0 < 0.3 && fxRand() < dt * 26) g.fx.emit('spark', c.s, c.x, 0.15, 1, { drag: 0.6, speed: 3 }); if (c.wt < 5 && fxRand() < dt * 9) g.fx.emit('smoke', c.s, c.x, c.hull.y1, 1, { drag: 0.1, size: 0.7, up: 2 }); // 粒子
   }
   /** 把一辆好好的车撞翻：速度给定，往 sd 一侧滚 */
-  fling(c, vs, vx, vy, sd) { if (c.wreck) return; const r = this.g.rng(); c.near = true; c.toss(vs, vx, vy / Math.sqrt(Math.max(1, c.mass * 0.6)), sd * (3 + r * 3.4) / Math.sqrt(c.mass), 1.5 + r * 2.5, sd * (1 + r * 2)); c.hit = 0.35; }
+  // 路口等车的队伍被撞散时就地翻滚，别从停止线一路滑到横街，把最后一条缝堵死。
+  slide(c,vs) {
+    for(const z of this.zones) if(z.hold && (z.s-c.s)*vs>0 && Math.abs(z.s-c.s)<K.approachClear) return vs*K.carry;
+    return vs;
+  }
+  fling(c, vs, vx, vy, sd) { if (c.wreck) return; const r = this.g.rng(); c.near = true; c.toss(this.slide(c,vs), vx, vy / Math.sqrt(Math.max(1, c.mass * 0.6)), sd * (3 + r * 3.4) / Math.sqrt(c.mass), 1.5 + r * 2.5, sd * (1 + r * 2)); c.hit = 0.35; }
 
   // ---------- 与面包车 ----------
   /** 没碰上的那些：从车顶飞过、擦身而过 */

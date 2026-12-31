@@ -5,8 +5,20 @@ import { crate } from '../art/props.js';
 import { moved, once, tint } from '../art/retint.js';
 import * as SP from './setpieces.js';
 import { Body, OBS } from './hull.js';
-import { GOOD } from '../data/tune.js';
+import { Kit, lathe, box } from '../art/kit.js';
+import { CROSS, GOOD } from '../data/tune.js';
 import { GOODS, Goods, finish } from './goods.js';
+
+// 大场面一排排的锥桶只画一层锥面，白条和红漆共边，脚下借车流的接触影。
+function showCone() {
+  const k = new Kit(), at = [.05,.265,.415,.505,.595,.72];
+  k.add(box(.46,.05,.46,0),'#33282a','rubber',{y:.025});
+  for(let i=1;i<at.length;i++) {
+    const line = at.slice(i-1,i+1).map(y=>[.19-(y-.05)*.23,y]);
+    k.add(lathe(line,CROSS.art.cones,0,{smooth:true}),i%2 ? '#ff5320' : '#fff3d8','lit');
+  }
+  return k.mesh();
+}
 
 export const RAMP = { w: 4.4, h: 1.55, l: 7.6 };
 /** 换几处颜色再用（几何只做一次，存着）。规矩见 goods.js：坏东西一律红黄，好东西用自己的颜色 */
@@ -63,6 +75,7 @@ export class Obstacles {
   constructor(g) {
     this.g = g; this.list = []; this.goods = new Goods(g);
     this.pools = {};
+    this.marker = g.dyn.def('x_marker',showCone,K.cone.cap,{cast:false});
     for (const k in K) this.pools[k] = g.dyn.def('o_' + k, () => K[k].make(this.goods.time), K[k].cap);
     for (const k in SIZE) Object.assign(this.pools[k].size, { x: SIZE[k][0], y: SIZE[k][1], z: SIZE[k][2] });
     this.ramps = [];
@@ -73,6 +86,7 @@ export class Obstacles {
     if (it.kind === 'copcar') return g.police.park(it.s, it.x, it.yaw);
     const def = K[it.kind], z = this.pools[it.kind].size, sc = it.scale || 1;
     const o = Object.assign(new Prop(), { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: !!it.fall, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
+    if (it.tag==='tidy' || it.tag==='guide') o.pool = this.marker;
     if (it.kind === 'spikes') o.hl = 0.7;
     if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); g.traffic?.clear(o.s, o.x, o.hw, o.hl); } if (def.pick || it.kind === 'ramp') this.goods.add(o);
     o.tag = it.tag || it.kind; o.past = false; o.slide = it.slide || null; if (o.slide) o.y = o.slide.y; // tag：算哪一样险情（beats.js 记着）；slide：从前车上掉下来的，边落边滑 { vs, vx, y }
@@ -104,7 +118,7 @@ export class Obstacles {
   /** 碰撞都算完再画：这一步被撞飞的不再出现在原地 */
   draw() {
     const g = this.g, L = this.list; let n = 0;
-    for (const o of L) if (!o.dead) { if (!o.wait) g.dyn.put(o.pool, o.s, o.x, o.y, o.yaw, 0, 0, o.scale); L[n++] = o; } // 还在天上等着的不画
+    for (const o of L) if (!o.dead) { if (!o.wait) { g.dyn.put(o.pool,o.s,o.x,o.y,o.yaw,0,0,o.scale); if(o.pool===this.marker) g.fx.blob(o.s,o.x,o.y,0,o.hw*2,o.hl*2); } L[n++] = o; } // 还在天上等着的不画
     L.length = n; this.goods.draw();
   }
   _pickup(o, ds, dx, dt) {

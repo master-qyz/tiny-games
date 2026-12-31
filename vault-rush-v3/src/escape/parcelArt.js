@@ -1,5 +1,6 @@
-// 临时零件。正式模型到了直接顶上，鹅把收翅、展翅两种姿势分别烘进实例池。
-import { Mesh } from 'three';
+// 真模型优先，没装模型的模拟器沿用积木。鹅的不同姿势在进场时一次烘好。
+import { Mesh, Group } from 'three';
+import { fillLight } from './crossArt.js';
 import { cashGeo, goldGeo, cashMat, goldMat } from '../art/loot.js';
 import { carBumper } from './setpieces.js';
 import { box, cyl, sphere, tube, torus, cachedMesh, quad } from '../art/kit.js';
@@ -42,23 +43,21 @@ const draft = {
     k.add(torus(.58,.225,7,14,PI),red,'paint',{ y:.61 });
     for (const x of [-.58,.58]) { k.add(cyl(.225,.225,.42,8,0),red,'paint',{ x,y:.42 }); k.add(cyl(.235,.235,.25,8,0),silver,'gloss',{ x,y:.125 }); }
   },
-  flock(k) { // 后视镜里的一整队，脖子、扁嘴、领巾要看得见
-    k.add(sphere(.31,6,4),white,'satin',{ y:.44,sz:1.5 });
-    k.add(cyl(.11,.12,.6,5,0),white,'satin',{ y:.8,z:.23 });
-    k.add(box(.34,.3,.35,0),white,'satin',{ y:1.11,z:.32 });
-    k.add(box(.22,.1,.29,0),'#ff8e15','gloss',{ y:1.04,z:.59 });
-    k.add(box(.28,.1,.26,0),red,'paint',{ y:.7,z:.24 });
-  },
   cap(k) {
     k.add(cyl(.26,.26,.065,10,0),silver,'metal',{rx:PI/2}); k.add(cyl(.12,.12,.085,8,0), '#5c749a','paint',{rx:PI/2});
   },
 };
 
-function bird(up) {
-  const m = model('r_goose');
+function bird(up,peck=false,far=false) {
+  const m = model(far ? 'r_goose_far' : 'r_goose',{cast:false});
   if (m) {
-    const n = m.nodes;
-    if (up) { if (n.wingL) n.wingL.rotation.z = 1.25; if (n.wingR) n.wingR.rotation.z = -1.25; if (n.legL) n.legL.rotation.x = .6; if (n.legR) n.legR.rotation.x = -.5; }
+    // 脖子从胸前探出去，翅尖先向外再抬起。脚不参与投影，脚下用一片接触影。
+    const n = m.nodes, a = K.art;
+    n.neck.rotation.x = peck ? a.peck : up ? -a.neck : a.neck;
+    if(up) {
+      n.wingL.rotation.set(0,-a.flap/2,a.flap/2,'ZYX'); n.wingR.rotation.set(0,a.flap/2,-a.flap/2,'ZYX');
+      n.legL.rotation.x = a.kick; n.legR.rotation.x = -a.kick;
+    }
     return m.root;
   }
   return cachedMesh('r_goose' + +up, k => {
@@ -77,9 +76,39 @@ function bird(up) {
   });
 }
 
+// 后视镜总共才 88 像素高。保留鹅头、长脖子和橙脚，收起来的翅膀并进身体。
+function flock() {
+  const m = model('r_goose_far'); if(!m) return bird(false);
+  const root = new Group(), neck = m.nodes.neck; neck.rotation.x = K.art.neck;
+  root.add(neck,cachedMesh('r_mirrorBody',k=>{
+    k.add(sphere(.25,6,4),'#fff1d6','fur',{y:.414,z:-.07,sz:1.91});
+    for(const d of [-1,1]) {
+      k.add(box(.074,.19,.07,0),'#ee7729','paint',{x:d*.103,y:.134});
+      k.add(box(.166,.058,.32,0),'#ee7729','paint',{x:d*.125,y:.03,z:.097});
+    }
+  },{cast:false}));
+  return root;
+}
+
 export function parcelArt(E) {
   const def = (id, n, make = () => model('r_' + id)?.root ?? cachedMesh('r_' + id, draft[id])) => E.dyn.def('r_' + id, make, n, { cast:false });
-  return { box:def('box', K.boxes[1]), scrap:def('scrap', K.pop.scraps), banana:def('banana', K.peel.n * K.hold), pepper:def('pepper', 1), goose:def('goose', K.goose.n, () => bird(false)), flap:def('flap', K.goose.n, () => bird(true)), spring:def('spring', 1), magnet:def('magnet', 1), flock:def('flock', K.goose.n),
+  const box = fillLight(def('box',K.boxes[1]),K.art.fill), banana = fillLight(def('banana',K.peel.n*K.hold),K.art.fill);
+  for(const [pool,id] of [[box,'box'],[banana,'banana']]) {
+    const low = model('r_'+id+'_far');
+    if(low) pool.far = fillLight(def(id+'_far',pool.cap,()=>low.root),K.art.fill);
+  }
+  // 磁铁的宽边沿 Z，挂在车顶前先转到横向。不能转整个根节点，实例池取的是根的局部坐标。
+  const magnet = def('magnet',1,()=>{
+    const m = model('r_magnet'); if(!m) return cachedMesh('r_magnet',draft.magnet);
+    m.nodes.body.rotation.y = PI/2; return m.root;
+  });
+  return {box,banana,magnet,scrap:def('scrap',K.pop.scraps), pepper:fillLight(def('pepper',1),K.art.fill), spring:def('spring',1),
+    goose:def('goose',1,()=>bird(false)), flap:def('flap',1,()=>bird(true)), peck:def('peck',1,()=>bird(false,true)),
+    row:def('row',K.goose.n,()=>bird(false,false,true)), wings:def('wings',K.goose.n,()=>bird(true,false,true)), flock:def('flock',K.goose.n,flock),
     // 借原来的钞票、金条、保险杠，只画在主镜头，不投影，不把回收的钱挡在后视镜前。
-    cap:def('cap', K.magnet.parts / 2), bumper:def('bumper', K.magnet.parts / 2, carBumper), cash:def('cash', K.magnet.coins, () => new Mesh(cashGeo, cashMat)), gold:def('gold', K.magnet.coins, () => new Mesh(goldGeo, goldMat)) };
+    bumper:def('bumper',K.magnet.parts/2,()=>{
+      // 轮毂盖歪扣在保险杠上，两个零件一起飞，三辆警车合用一次绘制。
+      const pair = new Group(), cap = cachedMesh('r_cap',draft.cap);
+      cap.position.set(.6,.3,-.22); pair.add(carBumper(),cap); return pair;
+    }), cash:def('cash', K.magnet.coins, () => new Mesh(cashGeo, cashMat)), gold:def('gold', K.magnet.coins, () => new Mesh(goldGeo, goldMat)) };
 }
