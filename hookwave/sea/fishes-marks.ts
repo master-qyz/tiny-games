@@ -6,17 +6,19 @@ import { GLSL_LIGHT, fxMaterial } from '../src/render/fx/core';
 import { SURF_UNIFORMS, surfGlsl } from '../src/render/ocean/surface';
 import { LAYER } from '../src/render/shared';
 import { clock, type C3 } from '../ride/splash';
-import { COAT_HUE, TINT } from './fishes-coat';
+import { COAT_HUE, ICE, TINT } from './fishes-coat';
 
 /** shadow 天上那条鱼的影子（a 离水几成高，b 再浓几成：挑起来的那条要看得见）；ring 落点圈（a 从边上往中间填满几成，b 半径，c 锁定几成）；shoal 鱼群（a 慌，b 抱团）；
- * shade 水下一条鱼的影子（a 有多深、边有多虚，b 摆尾的相位，再加 10 × SHAPE，c 身子往哪边弯，tint 摆多大）；gleam 揭晓时映在海面上的光（a 星光几成，b 种子）；ripple 一圈圈朴素的白水纹（c 相位）；
- * whirl 沉下去时水面拧成的漩（a 已过几成）；dim 鱼在深处时正上方那一小片微微发暗的水（a 多深，b 种子）；trail 尾迹；boil 开了锅的水（a 多凶，b 底下那团黑影多大）；fin 立着的背鳍（sx 半长，sy 多高）；spout 冲天的水柱（a 过了几成，sx 半宽，sy 多高） */
+ * shade 水下一条鱼的影子（a 有多深、边有多虚，b 摆尾的相位，再加 10 × SHAPE，c 身子往哪边弯，tint 摆多大；al 用 lit() 包一下，还能捎上「亮几成」：正被往上提的一圈圈变亮，远海巨鲨的是眼睛）；gleam 揭晓时映在海面上的光（a 星光几成，b 种子）；ripple 一圈圈朴素的白水纹（c 相位）；
+ * whirl 沉下去时水面拧成的漩（a 已过几成）；dim 鱼在深处时正上方那一小片微微发暗的水（a 多深，b 种子）；trail 尾迹；boil 开了锅的水（a 多凶，b 底下那团黑影多大）；fin 立着的背鳍（sx 半长，sy 多高，b 后缘咬掉几块）；spout 冲天的水柱（a 过了几成，sx 半宽，sy 多高） */
 export const M = { shadow: 0, ring: 1, shoal: 2, shade: 3, gleam: 4, ripple: 5, whirl: 6, dim: 7, trail: 9, boil: 10, fin: 11, spout: 12 } as const;
 /** 搏斗里身后的浪、爆点用的颜色：0 白，其余见 fishes-coat 的 tintOf。金、黄、橙的换成它身上别的冷色或近白：金色只留给「能提了」，红只留给快断的线 */
 const COOL: Partial<Record<string, C3>> = { plain0: [1, 0.86, 0.8], plain2: [1, 0.72, 0.66], feint0: [0.9, 0.95, 1], feint3: [0.78, 0.66, 1], high0: [0.36, 0.62, 1], skip1: [0.2, 0.8, 0.92] };
-export const HUE: C3[] = [[1, 1, 1], ...TINT.flatMap((t) => COAT_HUE[t].map((c, i) => COOL[t + i] ?? c))], TRAIL = HUE.map((c) => new THREE.Vector3(...c));
-/** 影子的剪影：愣头青粗短，回马枪细长大叉尾，滑头胸鳍宽，潜水艇又大又黑，鲯鳅头大身窄（打水漂的更细） */
-export const SHAPE = { plain: 0, high: 1, double: 2, feint: 3, dive: 4, skip: 5 } as const;
+export const HUE: C3[] = [[1, 1, 1], ...TINT.flatMap((t) => COAT_HUE[t].map((c, i) => COOL[t + i] ?? c)), ICE], TRAIL = HUE.map((c) => new THREE.Vector3(...c));
+/** 影子的剪影：愣头青粗短，回马枪细长大叉尾，滑头胸鳍宽，潜水艇又大又黑，鲯鳅头大身窄（打水漂的更细）；远海巨鲨宽肩膀、大胸鳍 */
+export const SHAPE = { plain: 0, high: 1, double: 2, feint: 3, dive: 4, skip: 5, huge: 6 } as const;
+/** 影子有多浓、亮几成，并成一个数 */
+export const lit = (al: number, k: number) => al + 2 * Math.round(15 * Math.min(1, Math.max(0, k)));
 const CAP = 120, F = 12, SEG = 10;
 const VERT = (casc: number) => /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2DArray;
@@ -43,11 +45,12 @@ void main() {
     vec4 n = texture(uAtlas, vec3(vW.xz * 0.05 + uT * 0.012, 5.0)); float R = length(q) + (n.b - 0.5) * 0.45, m = 1.0 - smoothstep(0.15, 0.95, R); vec2 g = vW.xz * 1.15 + vec2(sin(uT * 0.7 + vW.z * 0.4), cos(uT * 0.6 + vW.x * 0.4)) * 0.8, i = floor(g), f = fract(g) - 0.5; float h = h1(i.x * 7.0 + i.y * 31.0), t = pow(max(sin(uT * (2.2 + 3.5 * vB.x) + h * 40.0), 0.0), 6.0) * step(0.62 - 0.3 * vB.x, h), a_ = h * 6.28; f = vec2(f.x * cos(a_) - f.y * sin(a_), f.x * sin(a_) + f.y * cos(a_));
     float tw = (1.0 - smoothstep(0.6, 1.0, length(f / vec2(0.36, 0.1)))) * t * m; c = mix(vec3(0.0, 0.2, 0.34), vec3(0.85, 1.0, 1.0), tw); a = max(m * mix(0.16, 0.24, vB.y), tw * 0.95); }
   else if (k < 3.5) { // 水下一条鱼的影子：压在水色里，浪光照样从上头过；越深越淡、边越虚。身子一节一节往后摆，看得出怎么游
-    q *= 1.22; vec4 n = texture(uAtlas, vec3(vW.xz * 0.09 + uT * 0.021, 5.0)), g = texture(uAtlas, vec3(vW.xz * 0.21 - uT * 0.034, 5.0)); q += (vec2(n.b, g.b) - 0.5) * (0.04 + 0.06 * vB.x); // 隔着水看，边一直在晃
-    float id = floor(vB.y * 0.1 + 0.01), ph = vB.y - 10.0 * id, mahi = abs(id - 1.0) < 0.5 || id > 4.5 ? 1.0 : 0.0, db = abs(id - 2.0) < 0.5 ? 1.0 : 0.0, fe = abs(id - 3.0) < 0.5 ? 1.0 : 0.0, dv = abs(id - 4.0) < 0.5 ? 1.0 : 0.0, fat = id < 0.5 ? 1.2 : id < 1.5 ? 1.05 : id < 2.5 ? 0.74 : id < 3.5 ? 0.9 : id < 4.5 ? 1.24 : 0.78, y = q.y, back = clamp((0.62 - y) / 1.5, 0.0, 1.0), x = q.x + sin(y * 3.1 + ph) * vE * back * (0.35 + back) + vB.z * (0.28 * y * y - 0.12), e = abs(x), s = mix(0.06, 0.17, vB.x), t = clamp((y + 0.74) / 1.62, 0.0, 1.0);
+    q *= 1.22; float lt = floor(al * 0.5); al -= 2.0 * lt; lt /= 15.0; vec4 n = texture(uAtlas, vec3(vW.xz * 0.09 + uT * 0.021, 5.0)), g = texture(uAtlas, vec3(vW.xz * 0.21 - uT * 0.034, 5.0)); q += (vec2(n.b, g.b) - 0.5) * (0.04 + 0.06 * vB.x); // 隔着水看，边一直在晃
+    float id = floor(vB.y * 0.1 + 0.01), ph = vB.y - 10.0 * id, mahi = abs(id - 1.0) < 0.5 || abs(id - 5.0) < 0.5 ? 1.0 : 0.0, hg = id > 5.5 ? 1.0 : 0.0, db = abs(id - 2.0) < 0.5 ? 1.0 : 0.0, fe = abs(id - 3.0) < 0.5 ? 1.0 : 0.0, dv = abs(id - 4.0) < 0.5 ? 1.0 : 0.0, fat = id < 0.5 ? 1.2 : id < 1.5 ? 1.05 : id < 2.5 ? 0.74 : id < 3.5 ? 0.9 : id < 4.5 ? 1.24 : id < 5.5 ? 0.78 : 1.3, y = q.y, back = clamp((0.62 - y) / 1.5, 0.0, 1.0), x = q.x + sin(y * 3.1 + ph) * vE * back * (0.35 + back) + vB.z * (0.28 * y * y - 0.12), e = abs(x), s = mix(0.06, 0.17, vB.x), t = clamp((y + 0.74) / 1.62, 0.0, 1.0);
     float w = mix(0.26 * pow(max(sin(3.1416 * pow(t, 1.25)), 0.0), 0.85), 0.235 * pow(t, 0.55) * smoothstep(1.02, 0.86, t), mahi) * fat + 0.022, bd = (e - w) + 4.0 * (max(y - 0.89, 0.0) + max(-0.76 - y, 0.0));
-    float u = -0.6 - y, tl = max(max(abs(e - (0.05 + u * mix(0.75, 0.95, mahi) + 0.3 * db)) - mix(0.075, 0.06, mahi) * (1.0 - 0.6 * clamp(u / 0.4, 0.0, 1.0)), -u), u - mix(0.36, 0.4, mahi) - 0.12 * db), fy = mix(0.3, 0.42, mahi) - 0.06 * db, fl = mix(0.58, 0.36, mahi) + 0.28 * fe + 0.08 * dv - 0.1 * db, fn = max(max(y - fy + e * (0.85 - 0.3 * fe), fy - 0.2 - 0.1 * fe - y - e * (0.5 - 0.15 * fe)), e - fl), d = min(bd, min(tl, fn)), m = 1.0 - smoothstep(-s * 0.55, s * 0.8, d);
-    a = m * mix(1.0, 0.68, smoothstep(0.52, 0.8, g.r * 0.6 + n.r * 0.5)); c = mix(vec3(0.0, 0.085, 0.15), vec3(0.0, 0.03, 0.07), dv); }
+    float u = -0.6 - y, tl = max(max(abs(e - (0.05 + u * (mix(0.75, 0.95, mahi) + 0.3 * db + 0.5 * hg))) - (mix(0.075, 0.06, mahi) + 0.02 * hg) * (1.0 - 0.6 * clamp(u / 0.4, 0.0, 1.0)), -u), u - mix(0.36, 0.4, mahi) - 0.12 * db + 0.05 * hg), fy = mix(0.3, 0.42, mahi) - 0.06 * db, fl = mix(0.58, 0.36, mahi) + 0.28 * fe + 0.08 * dv - 0.1 * db + 0.27 * hg, fn = max(max(y - fy + e * (0.85 - 0.3 * fe), fy - 0.2 - 0.1 * max(fe, hg) - y - e * (0.5 - 0.15 * fe)), e - fl), d = min(bd, min(tl, fn)), m = 1.0 - smoothstep(-s * 0.55, s * 0.8, d);
+    a = m * mix(1.0, 0.68 + 0.2 * hg, smoothstep(0.52, 0.8, g.r * 0.6 + n.r * 0.5)); c = mix(vec3(0.0, 0.085, 0.15), vec3(0.0, 0.03, 0.07), max(dv, hg));
+    if (lt > 0.0) { if (hg > 0.5) { vec2 v_ = vec2(e - 0.118 + (y - 0.62) * 0.55, y - 0.62); float ey = 1.0 - smoothstep(0.5, 1.0, length(v_ / vec2(0.022, 0.062))); c = mix(c, vec3(0.3, 0.95, 1.15), ey * lt); a = max(a, ey * lt * 0.9); } /* 黑影里两只亮着的眼睛 */ else c = mix(c, vec3(0.1, 0.52, 0.62), lt * (0.3 + 0.7 * smoothstep(-0.16, -0.01, d)) * (0.75 + 0.5 * g.r)); } } // 被提着往上来：从边上一圈圈亮起来
   else if (k < 4.5) { // 映在海面上的光：倒影被浪切成一道道横着的亮片，往镜头这边拖得长些；星光那种还倒映着一颗颗星。只往上加亮，不压暗水
     vec2 rt_ = normalize(vec2(viewMatrix[0][0], viewMatrix[2][0])), in_ = vec2(rt_.y, -rt_.x), w = vec2(-dot(vW.xz, rt_), dot(vW.xz, in_)), q_ = vec2(-dot(vec2(q.x, -q.y), rt_), -dot(vec2(q.x, -q.y), in_)); /* 镜头能转：一道道横的、朝镜头拖长的，都照画面的左右远近来 */ float R = length(q_ * vec2(1.0, q_.y < 0.0 ? 1.0 : 0.8)), m = pow(max(1.0 - R, 0.0), 1.7), v = w.y * 1.5 + 0.3 * sin(w.x * 1.3 + uT * 1.2), i_ = floor(v), l_ = fract(v) - 0.5, n = texture(uAtlas, vec3(w.x * 0.1 + h1(i_) * 3.0 + uT * 0.03 * (h1(i_ + 9.0) - 0.5), i_ * 0.137 + 0.3, 5.0)).b, t_ = smoothstep(0.42, 0.6, n) * (0.55 + 0.45 * sin(uT * (2.0 + 3.0 * h1(i_ + 4.0)) + i_ * 1.7)), wv = t_ * (1.0 - smoothstep(0.1, 0.34 * t_ + 0.12, abs(l_))); c = mix(vT, vec3(1.0), 0.28 * wv * m); a = m * (0.14 + mix(1.0, 0.3, vB.x) * wv);
     if (vB.x > 0.01) { float st = 0.0, rm = smoothstep(1.0, 0.55, R); for (int j = 0; j < 2; j++) { vec2 g = w * (j < 1 ? 0.55 : 0.9) + vec2(vB.y * 7.0 + float(j) * 3.7), i = floor(g), o = fract(g) - 0.5; float h1_ = h1(i.x * 7.0 + i.y * 31.0 + float(j) * 13.0), h2 = h1(h1_ * 61.0 + 3.0); o -= (vec2(h2, fract(h2 * 7.3)) - 0.5) * 0.5; o.x += 0.04 * sin(uT * 2.1 + w.y * 6.0); float tw = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uT * (1.8 + 2.6 * h2) + h1_ * 40.0), 2.0), z = (0.07 + 0.09 * h2) * (0.6 + 0.4 * tw), px = fwidth(g.x) * 1.1; vec2 e = abs(o); st += step(0.42, h1_) * tw * max(1.0 - smoothstep(z * 0.5, z * 0.5 + px, length(o)), max((1.0 - smoothstep(0.0, z * 2.6, e.x)) * (1.0 - smoothstep(0.0, 0.02 + px, e.y)), (1.0 - smoothstep(0.0, z * 2.0, e.y)) * (1.0 - smoothstep(0.0, 0.02 + px, e.x)))); }
@@ -69,7 +72,7 @@ void main() {
     vec4 s = texture(uAtlas, vec3(q.x * 0.55 + vB.y, h * 0.5 - uT * 0.9, 6.0)), g = texture(uAtlas, vec3(q.x * 0.8 + vB.y, h * 1.5 - uT * 1.7, 5.0)); float e = abs(q.x) / hw + (s.r - 0.5) * 0.45 + (g.r - 0.5) * 0.55, er = 0.02 + 0.85 * smoothstep(0.3, 1.0, u);
     a = (1.0 - smoothstep(0.78, 0.92, e)) * (1.0 - smoothstep(0.9, 1.0, h)) * (1.0 - smoothstep(0.88, 1.0, abs(q.x))) * (1.0 - smoothstep(0.86, 0.98, y + (g.r - 0.5) * 0.45)) * smoothstep(er - 0.12, er + 0.06, 0.15 + 0.5 * s.r + 0.55 * g.r); c = mix(vec3(0.3, 0.8, 0.95), vec3(1.05), clamp(0.15 + s.r * 0.7 + 0.45 * g.r + 0.25 * e, 0.0, 1.0)); }
   else { // 背鳍：前缘往后掠，后缘内凹，顶着一道亮边
-    float h = q.y * 0.5 + 0.5, lead = mix(0.92, -0.5, pow(h, 1.35)), tr = -0.62 + 0.5 * h * (1.0 - h), px = fwidth(q.x) * 1.5, m = smoothstep(tr - px, tr + px, q.x) * (1.0 - smoothstep(lead - px, lead + px, q.x)) * (1.0 - smoothstep(0.94, 0.99, h)); if (m < 0.02) discard; float ed = 1.0 - smoothstep(0.05, 0.16, lead - q.x); c = mix(vec3(0.015, 0.03, 0.13), vec3(0.55, 0.95, 1.1), max(ed, 0.25 * h)); a = m; }
+    float h = q.y * 0.5 + 0.5, lead = mix(0.92, -0.5, pow(h, 1.35)), tr = -0.62 + 0.5 * h * (1.0 - h) + vB.y * (0.5 * exp(-pow((h - 0.62) / 0.06, 2.0)) + 0.34 * exp(-pow((h - 0.36) / 0.05, 2.0))), px = fwidth(q.x) * 1.5, m = smoothstep(tr - px, tr + px, q.x) * (1.0 - smoothstep(lead - px, lead + px, q.x)) * (1.0 - smoothstep(0.94, 0.99, h)); if (m < 0.02) discard; float ed = 1.0 - smoothstep(0.05, 0.16, lead - q.x); c = mix(vec3(0.015, 0.03, 0.13), vec3(0.55, 0.95, 1.1), max(ed, 0.25 * h)); a = m; }
   a *= al; if (a < 0.006) discard; vec3 l = k < 0.5 || (k > 1.5 && k < 2.5) ? vL * 0.8 : vL; if (k > 0.5 && k < 1.5) l = clamp(l, 0.8, 1.1); // 落点圈在暗处也得亮，大太阳底下也不许泛白
   gl_FragColor = vec4((c * l * vFog.w + vFog.rgb) * a, a * occ);
 }`;

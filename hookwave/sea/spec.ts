@@ -16,6 +16,50 @@ export const NAME: Record<Kind, string> = { sardine: '沙丁', mahi: FISH.mahi.n
 /** 每种脾气的外号 */
 export const NICK: Record<Temper, string> = { plain: '愣头青', double: '回马枪', feint: '滑头', dive: '潜水艇', high: '跳高', skip: '打水漂' };
 
+/** 每种脾气打起来是什么路数。都是跟愣头青（全是 1）比的倍数，另外标明的除外 */
+export interface Trait {
+  /** 怎么磨它才管用：它喘着往后拉、它使劲时硬拽、侧着带、线每收回来一米 */ calm: number; strain: number; side: number; grind: number; /** 它使劲、乱窜的时候，线收回来的那几米算几成（别的鱼只有喘着收才算） */ quick: number;
+  /** 躲过它一回冲撞、它自己跳一下、把它从深处往上提一米、从船底顶空一回，各磨掉几成体力（实数）；撞着你一回它又多一口劲（体力绝不回涨，只是接着冲得更久） */ dodge: number; leap: number; lift: number; breach: number; boast: number;
+  /** 冲的劲、游得多快、一口劲撑多久、喘多久、逃多久才掉头 */ power: number; top: number; puff: number; rest: number; flee: number;
+  /** 喘着的时候往下沉多快 */ sink: number;
+  /** 线吃它的劲吃得多狠（直着拽时）；线松了它多快甩钩；侧拉时多久换一回边 */ heat: number; lax: number; nerve: number; /** 线红着的时候断得多快：越难缠的，留给你松手的工夫越短 */ snap: number;
+}
+const T0: Trait = { calm: 1, strain: 1, side: 1, grind: 1, quick: 0, dodge: 0.04, leap: 0.03, lift: 0, breach: 0.2, boast: 0, power: 1, top: 1, puff: 1, rest: 1, flee: 1, sink: 1, heat: 1, lax: 1, nerve: 1, snap: 1 };
+export const TRAIT: Record<Temper, Trait> = {
+  /** 打水漂：轻、快、一碰就跑。劲小绷不断，可它贴着水连蹦，线老松，松一会儿就甩钩：拇指拉满飞快地收，几秒就上来 */
+  skip: { ...T0, calm: 2, side: 0.8, grind: 7, quick: 1, leap: 0.11, power: 0.72, top: 1.12, puff: 0.55, rest: 0.6, heat: 0.7, lax: 1.9 },
+  /** 跳高：每跳一下自己累一大截，遛两跳就能去落点接 */
+  high: { ...T0, calm: 1.1, grind: 1.3, leap: 0.09, puff: 0.9, rest: 0.75 },
+  /** 愣头青：教科书。冲、喘、冲、喘 */
+  plain: T0,
+  /** 回马枪：皮厚，硬磨不动它；可它每冲空一回自己就累一截。撞着你它反倒来劲，接着冲 */
+  double: { ...T0, calm: 0.85, strain: 0.8, side: 0.65, grind: 0.6, dodge: 0.13, boast: 0.6, flee: 0.62, rest: 0.8, snap: 1.15 },
+  /** 滑头：换边换得勤，直着拽线红得快，还会装累 */
+  feint: { ...T0, calm: 0.55, strain: 0.6, side: 0.68, grind: 0.45, dodge: 0.05, heat: 1.12, nerve: 0.55, rest: 0.85, snap: 1.14 },
+  /** 潜水艇：沉、重、慢。硬磨、侧着带都不怎么掉，得站稳了把它从深处一截一截提上来；离得越近线越直，提得越快；从浪尖上飞起来那一下提最狠 */
+  dive: { ...T0, calm: 0.12, strain: 0.35, side: 0.35, grind: 0.1, lift: 0.036, breach: 0.1, dodge: 0.05, sink: 1.1, power: 1.28, top: 0.86, puff: 1.15, rest: 1.25, flee: 0.8, snap: 1.2 },
+};
+/** 好货更经磨：四档花色各照几成算 */
+export const SOFT: [number, number, number, number] = [1, 0.93, 0.84, 0.72];
+/** 大家伙一段一段打：as 这一段照谁的路数，to 体力掉到几成就过了这一段。别的跟脾气一个意思 */
+export interface Stage extends Trait { as: Temper; to: number }
+export const GIANT: Record<'mahi' | 'mako', { len: number; /** 比平常的鱼经磨多少：磨它的都打这个折 */ soft: number; stages: Stage[] }> = {
+  /** 内湾的大鲯鳅：绕着石头圈一下一下跳 → 贴着水连着蹦 → 边跳边疯跑 */
+  mahi: { len: 2.1, soft: 0.34, stages: [
+    { ...T0, as: 'high', to: 0.36, leap: 0.05, power: 1.1 },
+    { ...T0, as: 'skip', to: 0.68, leap: 0.05, grind: 1.6, lax: 1.3, heat: 0.85, rest: 0.8, top: 1.1 },
+    { ...T0, as: 'high', to: 1, leap: 0.06, side: 1.2, power: 1.3, top: 1.2, puff: 1.2, rest: 0.8, nerve: 0.7 }] },
+  /** 远海的巨鲨：拖着船满海跑 → 沉到船底往上顶 → 拼了命一趟趟撞 */
+  mako: { len: 4.8, soft: 0.28, stages: [
+    { ...T0, as: 'plain', to: 0.34, side: 1.25, strain: 1.1, calm: 1.1, power: 1.3, top: 1.05, puff: 1.7, rest: 0.8, heat: 0.72, snap: 1.15 },
+    { ...T0, as: 'dive', to: 0.68, calm: 0.7, grind: 0.6, side: 0.6, lift: 0.06, breach: 0.3, sink: 1.2, dodge: 0.05, power: 1.3, top: 0.95, rest: 1.1, flee: 0.6, snap: 1.25 },
+    { ...T0, as: 'double', to: 1, calm: 0.9, side: 0.9, dodge: 0.1, power: 1.35, top: 1.1, rest: 0.9, flee: 0.55, snap: 1.5 }] },
+};
+/** 远海巨鲨几时来：船上总共钓过几条以后头一回、这趟出海先钓几条、上来或走了以后再钓几条；离船多远浮上来；没人理它待几秒；累到几成才挑得动；进下一段时蹦多高（竖直速度）、砸下来把船推开多快 */
+export const HUGE = { first: 5, warm: 3, again: [5, 7] as [number, number], far: [44, 60] as [number, number], stay: 150, tame: 0.94, up: 14.5, wash: 7, /** 蹿上来之前先往下沉几秒 */ dip: 0.5 };
+/** 滑头装累：喘的时候有几成是装的（累过 tired 就装不动了）、装几秒、一翻脸多使几成劲 */
+export const SHAM = { odds: 0.5, tired: 0.62, t: [0.8, 1.15] as [number, number], rage: 0.7 };
+
 export const G = {
   /** 天上的重力 */ g: 12,
   boat: { /** 油门多大劲、最快 */ power: 18, top: 14, /** 横着滑多快被水咬住、松油门多快停 */ grip: 2.9, coast: 0.55, /** 每秒最多转多少弧度：慢时、快时 */ turn: 3.6, fast: 2.7, /** 碰撞半径 */ r: 1.25, /** 被撞懵几秒 */ stun: 0.75, /** 被线硬拖着走时，水的阻力是平常松油门滑行的几倍劲 */ plow: 2.2,
@@ -35,12 +79,12 @@ export const G = {
   coat: { odds: [55, 29, 13, 3] as [number, number, number, number], after: 4, more: 0.15, sure: 7, star: 40 },
   /** 揭晓的钟点（真实秒，四档），画面、声音、规则都照它：open 从揭晓算起几秒亮全，fool 滑头先装成普通货再一抖多花几秒；提在半空才揭晓的，钉在最高点等它亮全、再看 hold 秒才落手，那会儿世界慢到 slow 成 */
   show: { open: [0.15, 0.5, 0.95, 1.24], fool: 0.3, hold: [0, 0.05, 0.15, 0.3], slow: [0.6, 0.45, 0.32, 0.22], /** 回马枪擦过去、撞上以后，等水花落了几秒才亮那一截 */ pass: 0.3, ram: 0.7 },
-  /** 浪：每隔几秒一道、多快、多高、多厚；飞起来时把坡度给的速度放大多少，最多多快 */ swell: { every: 6.6, v: 6, h: 2.1, w: 4.2, kick: 1.95, cap: 9.5, /** 坡把船往前推多大劲 */ push: 14, /** 浪顺着它走的方向推人：浪尖上每秒推快多少；过了浪尖还剩几成；推鱼、推漂各几成，鱼每深几米推力减到三成七；骑着浪冲时最快多几成；从浪上腾空时线往上提的劲多几倍 */ shove: 17, /** 没顺着骑上去的，最多被推到浪速的几成，浪就从底下过去了；骑上去的能跟到几成 */ carry: 0.5, keep: 1.5, rear: 0.35, /** 油门跟浪同一个方向时，多推几成 */ lend: 1.6, fish: 0.7, bob: 0.85, fade: 2.4, surf: 1.25, heave: 4.5,
+  /** 浪：每隔几秒一道、多快、多高、多厚；飞起来时把坡度给的速度放大多少，最多多快 */ swell: { every: 6.6, v: 6, h: 2.1, w: 4.2, kick: 1.95, cap: 9.5, /** 坡把船往前推多大劲 */ push: 14, /** 浪顺着它走的方向推人：浪尖上每秒推快多少；过了浪尖还剩几成；推鱼、推漂各几成，鱼每深几米推力减到三成七；骑着浪冲时最快多几成；从浪上腾空时线往上提的劲多几倍 */ shove: 25, /** 没顺着骑上去的，最多被推到浪速的几成，浪就从底下过去了；骑上去的能跟到几成 */ carry: 0.82, keep: 1.5, rear: 0.35, /** 油门跟浪同一个方向时，多推几成 */ lend: 1.6, fish: 0.7, bob: 0.85, fade: 2.4, surf: 1.25, heave: 4.5,
     /** 远海里滚过去的：隔几秒一道、从船的上风头多远起来、滚多远、多快、多高、多厚、多宽 */ roll: { every: [12, 18] as [number, number], from: 52, run: 124, v: 12, h: 1.6, w: 5, half: 32, /** 从哪边来（离画面正上方转过几度）、各占几分：多半从前头和两边来，看得见；从背后来的少 */ ways: [[180, 3], [135, 2], [-135, 2], [90, 2], [-90, 2], [45, 0.7], [-45, 0.7], [0, 0.7]] as [number, number][] }, /** 飞出去那一下往前多给多少 */ fling: 3, /** 扫过整片海的那道：头一回在第几秒、之后隔多久、多快、多高、多厚 */ first: 80, again: 110, v2: 8.5, h2: 2.7, w2: 5 },
   /** 线的松紧：太紧会断，太松会脱钩。判定只看真实的拉力和真实多出来的线，不看鱼在干什么 */
   line: {
     /** 竿：弯 x 米时拉力 k x + k3 x^3，最多弯多少米；c 回弹阻尼 */ rod: { k: 7, k3: 5.2, c: 1.1, max: 2.2 },
-    /** 拉力到多大算到头（后面几成几成都是比着它说）：鲨鱼、鲯鳅、内湾那条大的 */ full: { mako: 44, mahi: 32, big: 40 },
+    /** 拉力到多大算到头（后面几成几成都是比着它说）：鲨鱼、鲯鳅、内湾那条大的 */ full: { mako: 44, mahi: 32, big: 40, huge: 56 },
     /** 几成算太紧、退到几成才算缓过来、要连着多久才作数 */ red: 0.85, cool: 0.7, blink: 0.12,
     /** 太紧撑几秒断：头一条、往后；松开以后几秒清掉 */ snap: [3.4, 1.9] as [number, number], ease: 2,
     /** 多出几米线算太松、收回到几米以内才算不松；太松撑几秒：头一条、往后；最后那下甩头几秒；收紧以后几秒缓过来 */ lax: 0.8, snug: 0.25, shake: [6.5, 3] as [number, number], last: [0.6, 0.5] as [number, number], calm: 0.5,

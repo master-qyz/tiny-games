@@ -9,16 +9,20 @@ import { NICK } from './spec';
 
 /** 花色四档 */
 export const COAT = ['常见', '少见', '稀有', '星辰'] as const;
-const KINDS = ['plain', 'double', 'feint', 'dive', 'high', 'skip'] as const satisfies readonly Temper[], BIG = '大金';
+const KINDS = ['plain', 'double', 'feint', 'dive', 'high', 'skip'] as const satisfies readonly Temper[], BIG = '大金', HUGE = '海霸王';
+/** 图鉴里除了六种脾气，还有两条大家伙：内湾的大金、远海的海霸王 */
+type Who = Temper | 'big' | 'huge';
+export const TITAN: Record<'mahi' | 'mako', [string, string]> = { mahi: [BIG, 'f-big'], mako: [HUGE, 'f-huge'] };
+const titan = (t: Who): t is 'big' | 'huge' => t === 'big' || t === 'huge', face = (t: Who, c: number) => (t === 'big' ? 'f-big' : t === 'huge' ? 'f-huge' : fishArt(t, c));
 /** 影子怎么游、怎么引它：没钓过的也写着，照着影子去找 */
-const HABIT: Record<Temper | 'big', [string, string]> = { plain: ['直来直去，不怕船', '拖着饵慢慢走'], double: ['来来回回地折返', '拖着饵走，别冲太快'], feint: ['走走停停，最怕船', '甩远一点，静静等'], dive: ['又大又黑，贴着船底', '饵放近处，等它上来'], high: ['一窜一窜', '点一下，让饵蹦起来'], skip: ['飞快地直穿过去', '点一下，让饵蹦起来'], big: ['金灿灿的，就在内湾里', '先把那条小船拖出来'] };
+const HABIT: Record<Who, [string, string]> = { plain: ['直来直去，不怕船', '拖着饵慢慢走'], double: ['来来回回地折返', '拖着饵走，别冲太快'], feint: ['走走停停，最怕船', '甩远一点，静静等'], dive: ['又大又黑，贴着船底', '饵放近处，等它上来'], high: ['一窜一窜', '点一下，让饵蹦起来'], skip: ['飞快地直穿过去', '点一下，让饵蹦起来'], big: ['金灿灿的，就在内湾里', '先把那条小船拖出来'], huge: ['远海最大的那团黑影，偶尔才来', '三段都要扛住，断了线它也不走远'] };
 /** 还没钓着过的那一列，顶上不写名字，写它的影子怎么游：海里看见了对得上 */
 const GAITS: Record<Temper, string> = { plain: '直来', double: '折返', feint: '走停', dive: '贴底', high: '一窜', skip: '直穿' };
 /** 这一格钓过几条。老存档里只记了脾气没记花色，那些都算常见的 */
-export const caught = (T: Tally, t: Temper | 'big', c: Coat): number => { if (t === 'big') return +(T.bestMahi > 1.9); const n = T.coats[`${t}${c}`] ?? 0; return c ? n : Math.max(n, (T.tempers[t] ?? 0) - (T.coats[`${t}1`] ?? 0) - (T.coats[`${t}2`] ?? 0) - (T.coats[`${t}3`] ?? 0)); };
-export const CELLS = KINDS.length * 4 + 1;
+export const caught = (T: Tally, t: Who, c: Coat): number => { if (t === 'big') return +(T.bestMahi > 1.9); if (t === 'huge') return T.giants ?? 0; const n = T.coats[`${t}${c}`] ?? 0; return c ? n : Math.max(n, (T.tempers[t] ?? 0) - (T.coats[`${t}1`] ?? 0) - (T.coats[`${t}2`] ?? 0) - (T.coats[`${t}3`] ?? 0)); };
+export const CELLS = KINDS.length * 4 + 2;
 /** 集了几格 */
-export const filled = (T: Tally) => { let n = caught(T, 'big', 3) ? 1 : 0; for (const t of KINDS) for (let c = 0; c < 4; c++) if (caught(T, t, c as Coat)) n++; return n; };
+export const filled = (T: Tally) => { let n = (caught(T, 'big', 3) ? 1 : 0) + (caught(T, 'huge', 3) ? 1 : 0); for (const t of KINDS) for (let c = 0; c < 4; c++) if (caught(T, t, c as Coat)) n++; return n; };
 /** 用出过的本事：名字，和刚才是怎么成的 */
 export const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['硬拽上来', '趁它躲在船底，按住不放'], reel: ['磨到没劲', '它一喘你就收'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '线绕着柱子一绷'], wave: ['借浪拔起', '船在天上，把它拎出水'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条被一口吞了'], hop: ['飞过浅礁', '浪把船送了过去'] };
 const TRICKS = Object.keys(TRICK) as Trick[];
@@ -26,7 +30,7 @@ const TRICKS = Object.keys(TRICK) as Trick[];
 export interface Host { onSteady: ((v: boolean) => void) | null; onMute: ((v: boolean) => void) | null; onReset: (() => void) | null; onLook: ((v: Look) => void) | null; onVolume: ((music: number, fx: number) => void) | null; stat: (() => Stat) | null; /** 正蓄着力甩竿：这时按 Esc 是反悔，不开设置 */ readonly busy: boolean }
 export interface Set0 { steady: boolean; mute: boolean; version: string; look?: Look; music?: number; fx?: number }
 export class Panel {
-  open = false; readonly gear: HTMLButtonElement; private dex: HTMLElement; private skill: HTMLElement; private tabs: HTMLButtonElement[] = []; private T: Tally | null = null; /** 图鉴里点着哪一格 */ private at: [Temper | 'big', Coat] = ['plain', 0]; /** 收获变过，下回打开再重排 */ private stale = true; private t: HTMLElement; private looks: HTMLButtonElement[] = []; private vol: HTMLInputElement[] = []; private sw: Record<string, HTMLElement> = {}; private read: HTMLElement; private ver: HTMLElement; private sure: HTMLElement | null = null; private readT = 0; /** 点一下版本号，画质那行换成给我们看的整行 */ private full = false;
+  open = false; readonly gear: HTMLButtonElement; private dex: HTMLElement; private skill: HTMLElement; private tabs: HTMLButtonElement[] = []; private T: Tally | null = null; /** 图鉴里点着哪一格 */ private at: [Who, Coat] = ['plain', 0]; /** 收获变过，下回打开再重排 */ private stale = true; private t: HTMLElement; private looks: HTMLButtonElement[] = []; private vol: HTMLInputElement[] = []; private sw: Record<string, HTMLElement> = {}; private read: HTMLElement; private ver: HTMLElement; private sure: HTMLElement | null = null; private readT = 0; /** 点一下版本号，画质那行换成给我们看的整行 */ private full = false;
   constructor(root: HTMLElement, private h: Host) {
     const t = (this.t = el(root, 'div', 'tools', `<button type="button" id="gear" aria-label="设置" aria-expanded="false">${img('helm')}</button><div id="veil"></div><section id="menu" role="dialog" aria-label="图鉴与设置"><header role="tablist"><button type="button" role="tab" data-p="dex">图鉴</button><button type="button" role="tab" data-p="cols">设置</button></header><button type="button" id="shut" aria-label="关上">${img('close')}</button><div id="dex" class="page"></div><div id="cols" class="page"><div id="opts"></div><div id="side"><div id="skill"></div><ul id="how"></ul></div></div></section>`)), q = (s: string) => t.querySelector<HTMLElement>(s)!, o = q('#opts'); t.dataset.ui = ''; this.gear = q('#gear') as HTMLButtonElement; this.dex = q('#dex'); this.skill = q('#skill'); this.tabs = [...t.querySelectorAll<HTMLButtonElement>('[role=tab]')]; for (const b of this.tabs) b.onclick = () => { this.page(b.dataset.p as 'dex'); b.blur(); };
     this.gear.onclick = () => { if (!this.open) this.page('cols'); this.show(!this.open); this.gear.blur(); }; q('#shut').onclick = () => this.show(false); q('#veil').onclick = () => this.show(false); window.addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat /* 按着不放，系统会一遍遍报 */ || (!this.open && h.busy)) return; if (!this.open) this.page('cols'); this.show(!this.open); });
@@ -46,16 +50,16 @@ export class Panel {
   book() { this.page('dex'); this.show(true); }
   private page(p: 'dex' | 'cols') { for (const b of this.tabs) b.setAttribute('aria-selected', String(b.dataset.p === p)); this.t.dataset.p = p; }
   /** 收获变了就告诉它；fresh 是刚到手的那一格，下回翻开先看它 */
-  tally(T: Tally, fresh?: [Temper | 'big', Coat]) { this.T = T; this.stale = true; if (fresh) this.at = fresh; }
+  tally(T: Tally, fresh?: [Who, Coat]) { this.T = T; this.stale = true; if (fresh) this.at = fresh; }
   private fill0(T: Tally) {
-    this.stale = false; const cell = (t: Temper | 'big', c: Coat) => { const n = caught(T, t, c), a = this.at[0] === t && this.at[1] === c; return `<button type="button" class="c${c}${n ? '' : ' no'}${a ? ' at' : ''}" data-t="${t}" data-c="${c}" aria-label="${n ? (t === 'big' ? BIG : NICK[t] + COAT[c]) : '没钓过'}">${img(t === 'big' ? 'f-big' : fishArt(t, n ? c : 0))}${n ? (n > 1 ? `<i>×${n}</i>` : '') : '<b>？</b>'}</button>`; };
-    this.dex.innerHTML = `<p><b>${filled(T)}</b>/${CELLS} 格</p><div class="grid"><span></span>${KINDS.map((t) => `<em${T.tempers[t] ? '' : ' class="un"'}>${T.tempers[t] ? NICK[t] : GAITS[t]}</em>`).join('')}${([0, 1, 2, 3] as const).map((c) => `<strong class="c${c}">${COAT[c]}</strong>${KINDS.map((t) => cell(t, c)).join('')}`).join('')}</div><footer><div class="tell"></div>${cell('big', 3).replace('c3', 'gold')}</footer>`; this.tell();
+    this.stale = false; const cell = (t: Who, c: Coat) => { const n = caught(T, t, c), a = this.at[0] === t && this.at[1] === c; return `<button type="button" class="c${c}${n ? '' : ' no'}${a ? ' at' : ''}" data-t="${t}" data-c="${c}" aria-label="${n ? (t === 'big' ? BIG : t === 'huge' ? HUGE : NICK[t] + COAT[c]) : '没钓过'}">${img(face(t, n ? c : 0))}${n ? (n > 1 ? `<i>×${n}</i>` : '') : '<b>？</b>'}</button>`; };
+    this.dex.innerHTML = `<p><b>${filled(T)}</b>/${CELLS} 格</p><div class="grid"><span></span>${KINDS.map((t) => `<em${T.tempers[t] ? '' : ' class="un"'}>${T.tempers[t] ? NICK[t] : GAITS[t]}</em>`).join('')}${([0, 1, 2, 3] as const).map((c) => `<strong class="c${c}">${COAT[c]}</strong>${KINDS.map((t) => cell(t, c)).join('')}`).join('')}</div><footer><div class="tell"></div>${cell('big', 3).replace('c3', 'gold')}${cell('huge', 3).replace('c3', 'deep')}</footer>`; this.tell();
     const n = TRICKS.filter((k) => T.tricks[k]).length; this.skill.innerHTML = `<h3>${img('i-trick')}用过的招<b>${n}/${TRICKS.length}</b></h3>` + TRICKS.map((k) => (T.tricks[k] ? `<span>${TRICK[k][0]}</span>` : '<span class="no">？？？</span>')).join('');
   }
   /** 底下那一条：点着的这格是谁、怎么找 */
   private tell() {
-    const T = this.T, [t, c] = this.at, e = this.dex.querySelector<HTMLElement>('.tell'); if (!T || !e) return; const n = caught(T, t, c), big = t === 'big', known = big ? n > 0 : !!T.tempers[t], h = HABIT[t];
-    e.innerHTML = `<div class="${big ? 'gold' : `c${c}`}${n ? '' : ' no'}">${img(big ? 'f-big' : fishArt(t, n ? c : 0))}</div><section><h4>${known ? (big ? BIG : NICK[t as Temper]) : '？？？'}${big ? '' : `<i class="c${c}">${COAT[c]}</i>`}<small>${n ? (big ? `最大 ${T.bestMahi.toFixed(2)} 米` : `钓过 ${n} 条`) : '还没钓到'}</small></h4><p>${h[0]}</p><p>${h[1]}</p></section>`;
+    const T = this.T, [t, c] = this.at, e = this.dex.querySelector<HTMLElement>('.tell'); if (!T || !e) return; const n = caught(T, t, c), big = titan(t), known = titan(t) ? n > 0 : !!T.tempers[t], h = HABIT[t];
+    e.innerHTML = `<div class="${t === 'huge' ? 'deep' : big ? 'gold' : `c${c}`}${n ? '' : ' no'}">${img(face(t, n ? c : 0))}</div><section><h4>${known ? (t === 'big' ? BIG : t === 'huge' ? HUGE : NICK[t]) : '？？？'}${big ? '' : `<i class="c${c}">${COAT[c]}</i>`}<small>${n ? (t === 'big' ? `最大 ${T.bestMahi.toFixed(2)} 米` : `钓过 ${n} 条`) : '还没钓到'}</small></h4><p>${h[0]}</p><p>${h[1]}</p></section>`;
   }
   private show(v: boolean) { if (v && this.stale && this.T) this.fill0(this.T); this.open = v; this.t.classList.toggle('open', v); this.gear.setAttribute('aria-expanded', String(v)); this.ask(false); this.readT = 0; }
   private pick(k: Look) { for (const b of this.looks) b.setAttribute('aria-pressed', String(b.dataset.k === k)); }

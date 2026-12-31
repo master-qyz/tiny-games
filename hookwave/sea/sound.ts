@@ -2,7 +2,7 @@
 // 一，配乐之外不叠任何节拍乐器，也不垫弦乐长音；紧张感交给配乐自己的分层，和手上这套家伙自己的动静；
 // 二，一次只听一条鱼：钩上的那条，没钩着时是离饵最近、正盯着饵的那条。别的鱼只有很轻的水声，全场一起限流；
 // 三，真撞上了才有撞击声，一件一声，同类隔得开；
-// 四，绷紧就是真钓鱼的那几样：收线棘爪嗒嗒嗒、被拖出线泄力盘咔咔咔、尼龙线细细地嗞、竿身咯吱、快断时线丝啪啪地裂。全是短响，不许有拖长的音、往上滑的调子。松手立刻干净。每磨掉它一截，竿根「咚」地一顿；
+// 四，搏斗里线、竿、渔轮是主角，压得住歌：绷到五成跟歌一般响，八成往上明显盖过去，被大鱼拖着出线时最响；歌自己往下让。只用真钓鱼的那几样：棘爪嗒嗒嗒（看手摇多快）、泄力盘咔咔咔、线嗡嗡抖、竿身嘎——吱、突然吃上劲咚——嘣、快断时线丝啪啪地裂。全是短响，不许有拖长的音、往上滑的调子。松手立刻干净。撞船、断线、金光、到手来了，它们也得让；
 // 五，揭晓越值钱越沉得住气：先静，后亮。静的那一下别的都得让开。
 // 采样、配乐、总线用 src/audio 现成的；原料在 sound-bank，一直响着的几层在 sound-rig。
 import { clamp, damp, lerp, smooth } from '../src/core/math';
@@ -41,7 +41,7 @@ type Inst = 'mar' | 'bel' | 'plk' | 'brs' | 'blp' | 'saw' | 'choir' | 'air';
 interface Say { v?: number; rate?: number; pan?: number; /** 晚几秒 */ t?: number; /** 9 必须听见，6 平常，3 可以让路 */ pr?: number; wet?: number; /** 只响这么久 */ d?: number; /** 低通，隔着水、隔得远；送进回声多少 */ lp?: number; dly?: number; /** 同一声至少隔几秒 */ gap?: number; tag?: string }
 /** 绑在一个 Core 上，离线自检也直接用它 */
 export class Desk {
-  rig: Rig | null = null; private q: SeaEvent[] = []; private at: MusicScene | '' = ''; private last = 0; private bed: { v: Voice; p: Par } | null = null; private tone: Par; private push: Par; private gaps = new Map<string, number>(); private rnd = new Rand(41); private ear: Ear = EAR(); /** 画面的右边是世界里的哪边：镜头能左右转，每帧跟着换 */ private rx = 1; private rz = 0; /** 采样库里的单件先过一道低切再进总线 */ private box: BiquadFilterNode; /** 供自检：让了路的声音 */ dropped: string[] = [];
+  rig: Rig | null = null; private q: SeaEvent[] = []; private at: MusicScene | '' = ''; private last = 0; private bed: { v: Voice; p: Par } | null = null; private tone: Par; private push: Par; private gaps = new Map<string, number>(); private rnd = new Rand(41); private ear: Ear = EAR(); /** 画面的右边是世界里的哪边：镜头能左右转，每帧跟着换 */ private rx = 1; private rz = 0; /** 采样库里的单件先过一道低切再进总线 */ private box: BiquadFilterNode; /** 歌过的一道中频：手上绷紧时把一千到五千赫兹让出来 */ private notch: BiquadFilterNode; private give: Par; private loud = 0; /** 供自检：让了路的声音 */ dropped: string[] = [];
   /** 此刻只听它：编号；上一帧这一秒里响过几声 */ private lead = 0; private recent: number[] = [];
   /** 沙丁：这一把捞了几条、响过几声、下一声最早何时 */ private got = 0; private rung = 0; private ringT = 0;
   /** 线：上一帧多长、净收多快；它上回歇着是几时、上一刻是使劲还是歇着 */
@@ -51,7 +51,7 @@ export class Desk {
   /** 甩竿：上一刻在蓄力没有、走过几个十米、蓄满那声响过没有；刚松手甩出去的那一刻 */ private aim = false; private mark = 0; private full = false; private slung = false;
   /** 正被一竿挑上来；刚亮出好货，曲子抬一层到几时；揭晓的余音响到几时 */ private lift = false; private brink = 0; private lit = 0; /** 还没亮开的揭晓：哪一档、几时起头、星点撒到第几粒（-1 还没静下来） */ private show: { c: 2 | 3; t: number; n: number; sly: boolean } | null = null;
   /** 紧张程度，供自检：0 没事 1 盯上了 2 上钩 3 冲过来 */ lv = 0;
-  constructor(readonly core: Core, private kit: Shop, private scene: (s: MusicScene, fade: number) => void) { const g = core.g; this.tone = new Par(g.bus.music.tone.frequency, 25); this.push = new Par(g.bus.music.in.gain, 0.02); this.box = g.ctx.createBiquadFilter(); this.box.type = 'highpass'; this.box.frequency.value = 170; this.box.Q.value = 0.6; this.box.connect(g.bus.sfx.in); }
+  constructor(readonly core: Core, private kit: Shop, private scene: (s: MusicScene, fade: number) => void) { const g = core.g; this.tone = new Par(g.bus.music.tone.frequency, 25); this.push = new Par(g.bus.music.in.gain, 0.02); this.box = g.ctx.createBiquadFilter(); this.box.type = 'highpass'; this.box.frequency.value = 170; this.box.Q.value = 0.6; this.box.connect(g.bus.sfx.in); const m = g.bus.music; this.notch = g.ctx.createBiquadFilter(); this.notch.type = 'peaking'; this.notch.frequency.value = 2300; this.notch.Q.value = 0.55; this.notch.gain.value = 0; m.duck.disconnect(); m.duck.connect(this.notch); this.notch.connect(m.dry); this.give = new Par(this.notch.gain, 0.08); }
   event(e: SeaEvent) { this.q.push(e); }
   private has(k: SeaEvent['k']) { for (const e of this.q) if (e.k === k) return true; return false; }
   /** 同一声隔得够不够久 */
@@ -80,10 +80,10 @@ export class Desk {
   /** 每帧。先看清该听哪条鱼，再把这一帧的事排开，最后调一直响着的几层和配乐 */
   frame(s: SeaState) {
     const c = this.core, g = c.g, now = g.now, dt = clamp(now - this.last, 0, 0.1); if (dt <= 0) return; this.last = now; if (!this.rig && this.kit.ready) this.rig = new Rig(c, this.kit);
-    this.rx = Math.cos(FACE.yaw); this.rz = -Math.sin(FACE.yaw); this.focus(s); this.slung = false; for (const e of this.q) this.on(e, s); this.q.length = 0; this.unveil(now); this.listen(s); this.toss(s, now); this.pull(s, now, dt); this.depth(s); if (this.rig?.off) this.rig.rest(false); this.rig?.tick(s, this.ear); this.bells(now); this.flap(s, dt); this.prowl(s, now);
+    this.rx = Math.cos(FACE.yaw); this.rz = -Math.sin(FACE.yaw); this.focus(s); this.slung = false; for (const e of this.q) this.on(e, s); this.q.length = 0; this.unveil(now); this.listen(s); this.toss(s, now); this.pull(s, now, dt); this.depth(s); if (this.rig?.off) this.rig.rest(false); this.rig?.tick(s, this.ear); this.bells(now); this.flap(s, dt); this.prowl(s, now); this.rear(s, now);
     if (!this.bed) { const b = g.bank.one('sea'), v = b && g.start(b, { v: 0.45, att: 1.5, dur: Infinity, bus: 'amb', pr: 9, tag: 'sea' }); if (v) this.bed = { v, p: new Par(v.g.gain, 0.02) }; } else if (now - this.bed.v.t0 > 3) this.bed.p.to(0.4 + 0.3 * this.ear.surf, 0.4, now);
     if (this.lv) this.gullT = Math.max(this.gullT, 9); else if ((this.gullT -= dt) < 0) { this.gullT = 20 + 26 * this.rnd.uni(); this.raw('gull', { v: 0.2, pan: 0.7 * this.rnd.bi(), pr: 3, wet: 0.4 }); }
-    this.music(s, now);
+    this.music(s, now, dt);
   }
   /** 该听哪条：钩上的；没钩着就是离饵最近、正盯着饵的。正听着的那条不轻易换，别家得近上一大截才换 */
   private focus(s: SeaState) { if (s.hooked) { this.lead = s.hooked.id; return; } let id = 0, d0 = 1e9; for (const f of s.fish) { if (f.mood !== 'keen' && f.mood !== 'strike') continue; let d = Math.hypot(f.x - s.bait.x, f.z - s.bait.z); if (f.id === this.lead) d *= 0.6; if (d < d0) { d0 = d; id = f.id; } } if (id) this.lead = id; }
@@ -119,7 +119,7 @@ export class Desk {
   /** 拉扯：使没使上劲，闭着眼也听得出来 */
   private pull(s: SeaState, now: number, dt: number) {
     const e = this.ear, r = s.rope, u = s.tug, fl = feel(s), fish = r.tail === 'fish', held = fish || r.tail === 'skiff', bare = r.tail === 'bait', lim = bare ? 40 : 20, v = r.tail === 'none' ? 0 : clamp((this.len - r.len) / Math.max(0.004, dt), -lim, lim); this.len = r.len; this.rate = Math.abs(v) > lim - 0.1 ? this.rate : damp(this.rate, v, 14, dt);
-    const gain = fish ? u.gain : this.rate, mode = fl.mode, on = r.tail !== 'none' && s.cast.phase === 'idle' && !this.lift, h = s.hooked; e.k = this.lift ? 0 : fish ? u.heat : held ? 0.8 * clamp(r.tension) : 0; /* 挑在半空的，线一崩就松了 */ e.strain = fish ? r.fray : 0; e.hold = r.reeling; e.reel = on && r.reeling && gain > 0.25 ? gain : 0; e.pay = bare ? 0 : this.shed ? 7 : Math.max(0, -gain);
+    const gain = fish ? u.gain : this.rate, mode = fl.mode, on = r.tail !== 'none' && s.cast.phase === 'idle' && !this.lift, h = s.hooked; e.k = this.lift ? 0 : fish ? u.heat : held ? 0.8 * clamp(r.tension) : 0; /* 挑在半空的，线一崩就松了 */ e.strain = fish ? r.fray : 0; e.hold = r.reeling; e.reel = on && r.reeling && gain > 0.25 ? gain : 0; e.crank = on && r.tail !== 'skiff' ? u.crank : 0; e.slip = on && fish ? u.slip : 0; e.pay = bare ? 0 : this.shed ? 7 : Math.max(0, -gain);
     e.heave = damp(e.heave, fish && r.reeling && h?.mood === 'hooked' ? clamp(fl.way) * smooth(0.18, 0.5, u.heat) : 0, 7, dt); e.chase = fish && h?.mood === 'hooked' && !h.surge && u.heat < 0.3 ? clamp(-fl.way) : 0; e.edge = fish && !this.lift ? u.edge : 0; e.drag = fish && !this.lift ? u.drag : 0; e.might = h?.might ?? 1;
     // 侧着一拽，它的头真被扳动了：水哗地切开一道。一直响着的那片水声在 Rig 里
     if (e.edge < 0.2) this.carved = false; else if (e.edge > 0.5 && !this.carved) { this.carved = true; this.say('carve', { v: 0.62, rate: clamp(1.25 - 0.08 * (h?.draw ?? 3), 0.8, 1.15), pan: e.tailPan * 0.8, pr: 7, gap: 1.1 }); }
@@ -165,6 +165,20 @@ export class Desk {
     const a = this.ear.bigGo; if (a > 12 || this.ear.big <= 0) this.crest = false; else if (!this.crest && a < 2.5 && a > -4) { this.crest = true; this.raw('splash4', { v: 0.42 * this.ear.big, rate: 0.85, pr: 7 }); }
   }
 
+  // ───── 大家伙换段 ─────
+  /** 走到哪一步：0 没有，1 水底下低吼，2 在天上，3 砸完了、曲子还顶在最高那档；几时起的、哪条、是不是最后一段；最高那档顶到几时 */
+  private act = 0; private actT = 0; private actId = 0; private final = false; private topT = 0;
+  /** 先低吼，看见它真出了水再破水，歌停一拍，看见它真砸下来再砸：都看着鱼走，不靠掐表。事件报得早报得晚都对得上 */
+  private rear(s: SeaState, now: number) {
+    if (this.act === 3 && s.hooked?.id !== this.actId) { this.act = this.topT = 0; if (s.hooked && !this.party && this.core.music.mood.broken) this.core.music.set({ broken: false }); } if (this.act !== 1 && this.act !== 2) return; const f = this.fish(this.actId, s), u = now - this.actT, high = !!f && (f.mood === 'leap' || f.mood === 'flip') && f.y > 0.3, h = this.rig; if (!f || f !== s.hooked) { this.act = 0; this.level('music', 1, 0.2); return; }
+    const pan = this.pan(f.x, f.z, s); if (this.act === 1) { if (!high && u < 0.9) return; const wait = Math.max(0, 0.2 - u); /* 它一眨眼就蹿出来的，也让那声低吼先露个头 */ this.act = 2; this.actT = now; this.openT = now + 0.4; h?.hush(0.2, 0.9); this.level('music', 0.1, 0.05); this.say('breach', { v: 1.05, rate: 0.84, t: wait, pan: pan * 0.4, pr: 9, wet: 0.3 }); this.say('thrash', { v: 0.7, rate: 0.74, pan, t: wait, pr: 9, wet: 0.2 }); return; }
+    if (u < 0.3 || (high && f.y > 0.5 && u < 3)) return; this.act = 3; this.level('music', 1, 0.015); this.dipT = now; this.slam(now, pan);
+  }
+  /** 砸回海里：巨响，船跟着一沉；曲子当场换到最高那档，最后一段就一直顶着 */
+  private slam(now: number, pan: number) { const h = this.rig, M = this.core.music; h?.thud(1); h?.yield(0.3, 0.6); h?.hush(0.3, 0.7); this.say('slam', { v: 1.15, pan: pan * 0.35, pr: 9, wet: 0.3 }); this.raw('splash4', { v: 0.7, rate: 0.72, pan: pan * 0.5, t: 0.05, pr: 9 }); this.stage = 3; this.stageT = now; if (this.at !== 'fight') this.fight(false, now); M.mood.stage = 3; M.set({ broken: true, hush: false }); this.topT = this.final ? Infinity : now + 9; }
+  /** 这条鱼正在亮相：平常那几声跳、落水、翻肚皮让给它 */
+  private acting(id: number) { return (this.act === 1 || this.act === 2) && id === this.actId; }
+
   // ───── 配乐 ─────
   private go(sc: MusicScene, fade: number) { if (sc === this.at) return; this.at = sc; this.scene(sc, fade); this.core.pump(); }
   /** 进副歌。只有咬钩那一下配得上配乐自带的过门；别的缘故悄悄推上去，不滚鼓 */
@@ -172,23 +186,23 @@ export class Desk {
   /** 换层：直接拧各层音量，对着小节线，不带过门。鲨鱼一来一回地冲，每回都滚一串通鼓就乱了 */
   private layer(n: number, now: number) { const M = this.core.music, up = n > M.mood.stage, p = M.beat(now); M.mood.stage = n as 1; M.mood.hush = false; M.apply(up ? 0.05 : 0.5, p && up ? now + ((Math.ceil(p.pos / 4) * 4 - p.pos) * 60) / p.bpm : now); }
   /** 重新开局：把上一局留下的念头清掉，正在响的由它们自己收尾 */
-  reset() { this.calm(); this.lift = this.aim = false; this.brink = this.lit = 0; this.q.length = 0; this.party = this.hot = this.stageT = this.muT = this.got = this.rung = this.lead = 0; this.near = this.under = this.carved = this.shed = false; this.stage = 1; this.mu = -1; this.side = 'none'; this.again = this.openT = 0; this.faked = this.swoop = this.crest = false; this.core.music.set({ stage: 1, broken: false, hush: false, chain: 0 }); }
+  reset() { this.calm(); this.lift = this.aim = false; this.brink = this.lit = 0; this.q.length = 0; this.party = this.hot = this.stageT = this.muT = this.got = this.rung = this.lead = 0; this.near = this.under = this.carved = this.shed = false; this.stage = 1; this.mu = -1; this.side = 'none'; this.again = this.openT = 0; this.faked = this.swoop = this.crest = false; if (this.act) this.level('music', 1, 0.05); this.act = this.topT = 0; this.core.music.set({ stage: 1, broken: false, hush: false, chain: 0 }); }
   /** 收上来了：大鱼整段砸回来唱两小节，小鱼只多唱一会儿 */
   private cheer(big: boolean, now: number) { const M = this.core.music; if (big) { this.fight(false, now); M.mood.stage = 3; M.set({ broken: true, hush: false }); this.stage = 3; } this.party = now + (big ? 5 : 2.6); }
-  private music(s: SeaState, now: number) {
+  private music(s: SeaState, now: number, dt: number) {
     const M = this.core.music, f = s.hooked, b = s.boat, fast = clamp((b.speed - 3) / 10), tug = s.rope.tail === 'skiff'; let eye = tug; for (const q of s.fish) if (q.mood === 'keen' || q.mood === 'strike') eye = true; if (eye) this.hot = now + 3.5;
     // 鱼之外还有两样能把曲子推高一层：抢食（十八秒里慢慢收）、大浪推到跟前。过去了就落回来
     const deep = !!f && f.mood === 'hooked' && UNDER(f), rage = f?.kind === 'mako' && f.mood === 'hooked' && !deep && f.deed !== 'flee' && f.deed !== 'dart', warm = now < this.hot, fury = s.frenzy ? FADE(s.frenzy.t) : 0, by = this.ear.bigGo < 26 && this.ear.bigGo > -13, wave = by ? smooth(0.12, 0.7, this.ear.big) : 0, hype = Math.max(fury, wave), lift = fury > 0.3 || (by && this.ear.big > 0.12); this.lv = f ? (rage ? 3 : 2) : warm ? 1 : 0;
     if (f || (lift && now > this.party)) {
-      if (this.party) { this.party = 0; if (M.mood.broken) M.set({ broken: false }); }
-      const want = clamp((!f ? (fury > 0.3 ? 2 : 1) : rage ? 3 : deep ? 1 : f.kind === 'mako' ? 2 : f.tired > 0.1 ? 2 : 1) + (f?.big || now < this.brink || (f && lift && !deep) ? 1 : 0), 1, 3); if (this.at !== 'fight') { this.stage = want; this.stageT = now; M.mood.stage = want as 1; this.fight(!!f, now); }
+      if (this.party) { this.party = 0; if (M.mood.broken) M.set({ broken: false }); } else if (this.topT && now > this.topT) { this.topT = 0; if (M.mood.broken) M.set({ broken: false }); }
+      const want = clamp((!f ? (fury > 0.3 ? 2 : 1) : rage ? 3 : deep ? 1 : f.kind === 'mako' ? 2 : f.tired > 0.1 ? 2 : 1) + (f?.big || (f && f.stage > 0) || now < this.brink || (f && lift && !deep) ? 1 : 0), 1, 3); if (this.at !== 'fight') { this.stage = want; this.stageT = now; M.mood.stage = want as 1; this.fight(!!f, now); }
       // 加一层等下个小节线；减一层先等够一阵，一来一回的冲锋之间就不会忽上忽下
       else if (want > this.stage || (want < this.stage && now > this.stageT + (deep ? 1 : 5))) { this.stage = want; this.stageT = now; } else if (want === this.stage) this.stageT = now;
       if (M.mood.stage !== this.stage || M.mood.hush) this.layer(this.stage, now); M.tension(0.46); /* 绷紧不拧配乐：拧上去就阴森了 */
     } else if (now > this.party) { this.party = 0; this.go('sail', 0.3); this.stage = 1; if (now > this.muT) { const v = warm ? 1 : 0.3 + 0.7 * fast; if (Math.abs(v - this.mu) > 0.08) { this.mu = v; this.muT = now + 0.3; M.speed = v; M.apply(warm ? 0.25 : 0.7); } } }
     // 整首歌再过一道闸：鱼翻上天、自己飞起来、撞懵了，都像隔了一层；一落地就敞开。越紧张推得越满一点
     // 鲨鱼一沉下去，整首歌也跟着沉到水底下；它往上顶时一点点透亮，破水那一刻猛地敞开，愣半秒再闷
-    const wind = s.cast.phase === 'charge' ? s.cast.k : 0 /* 蓄力时歌跟着憋住，一松手就敞开 */, flip = f?.mood === 'flip' && !this.lift, open = now < this.openT; const tight = smooth(0.5, 0.95, this.ear.k); this.push.to((1 - 0.16 * tight) /* 绷紧时歌退半步，把地方让给线和竿 */ * (this.party ? 1.25 : deep ? 1.05 : Math.min(1.35, [0.98, 1.06, 1.16, 1.26][this.lv]! + 0.1 * hype)), tight > 0.3 ? 0.18 : 0.5, now); this.tone.to(open ? 20000 : deep ? (f!.deed === 'rise' ? 950 + 2600 * (1 - clamp(f!.landT / G.mako.rise)) ** 2 : 950) : flip ? 900 : wind > 0 ? 9000 * Math.pow(0.32, wind) : b.stun > 0 ? 900 : b.air && b.airT > 0.08 ? 2600 : 20000, open ? 0.008 : deep ? (f!.deed === 'sink' ? 0.22 : 0.08) : flip || b.air ? 0.05 : 0.03, now);
+    const wind = s.cast.phase === 'charge' ? s.cast.k : 0 /* 蓄力时歌跟着憋住，一松手就敞开 */, flip = f?.mood === 'flip' && !this.lift, open = now < this.openT; const loud = f && !this.lift ? (this.rig?.loud ?? 0) : 0; this.loud = damp(this.loud, loud, loud > this.loud ? 18 : 6, dt); /* 绷紧时歌往下让三五分贝，中间那段让得最多，把地方腾给线和竿；松了手半秒里回来 */ this.give.to(-3.2 * this.loud, 0.1, now); this.push.to((1 - 0.36 * this.loud) * (this.party ? 1.25 : deep ? 1.05 : Math.min(1.35, [0.98, 1.05, 1.1, 1.16][this.lv]! + 0.1 * hype)), this.loud > 0.05 ? 0.1 : 0.4, now); this.tone.to(open ? 20000 : deep ? (f!.deed === 'rise' ? 950 + 2600 * (1 - clamp(f!.landT / G.mako.rise)) ** 2 : 950) : flip ? 900 : wind > 0 ? 9000 * Math.pow(0.32, wind) : b.stun > 0 ? 900 : b.air && b.airT > 0.08 ? 2600 : 20000, open ? 0.008 : deep ? (f!.deed === 'sink' ? 0.22 : 0.08) : flip || b.air ? 0.05 : 0.03, now);
   }
 
   // ───── 一件一件的事 ─────
@@ -196,10 +210,11 @@ export class Desk {
     const g = this.core.g, now = g.now, h = this.rig, f = 'id' in e && typeof e.id === 'number' ? this.fish(e.id, s) : null, x = 'x' in e ? e.x : (f?.x ?? s.boat.x), z = 'z' in e ? e.z : (f?.z ?? s.boat.z), pan = this.pan(x, z, s), far = this.far(x, z, s), size = clamp(Math.pow((f?.draw ?? 3.3) / 3.3, -0.25), 0.74, 1.25), mako = 'kind' in e && e.kind === 'mako', skiff = this.pan(s.skiff.x, s.skiff.z, s) * 0.6;
     // 不归这会儿听的那条：只给一点水声，它干什么都一样
     if (f && f.id !== this.lead && f !== s.hooked && !OWN.has(e.k)) { this.ripple(x, z, e.k === 'belly' || e.k === 'flip' ? 1.6 : e.k === 'keen' ? 0.5 : 1, s); return; }
+    if (f && this.acting(f.id) && (e.k === 'leap' || e.k === 'flip' || e.k === 'belly' || e.k === 'drain' || e.k === 'surge')) return;
     switch (e.k) {
       // 饵
       case 'hopbait': this.raw('splash0', { v: 0.36, rate: 1.3, pan, pr: 4, gap: 0.15 }); break;
-      case 'plop': if (this.has('belly') || this.has('catch')) break; { const h0 = s.hooked, own = Math.hypot(x - s.bait.x, z - s.bait.z) < 1.5 || (h0 && Math.hypot(x - h0.x, z - h0.z) < 3); if (!own) this.ripple(x, z, 0.6 + 0.6 * e.v, s); else if (this.shed) { this.shed = false; this.say('dunk', { v: 1.2, rate: 0.78, pan, pr: 9, wet: 0.2 }); if (h0 && h0.draw > 2.5) this.hit('belly', 0.75 * (0.4 + 0.6 * far), { rate: 1.12 * size, pan }); else this.raw('splash2', { v: 0.9 * far, rate: 0.92 * size, pan, pr: 9 }); } /* 挣脱的掉回水里：噗通 */ else this.raw(e.v < 0.35 ? 'splash0' : e.v < 0.75 ? 'splash1' : 'splash2', { v: (0.3 + 0.35 * e.v) * far, rate: 1.15 - 0.15 * e.v, pan, pr: 5, gap: 0.2 }); } break;
+      case 'plop': if (this.has('belly') || this.has('catch') || (s.hooked && this.acting(s.hooked.id) && Math.hypot(x - s.hooked.x, z - s.hooked.z) < 5)) break; { const h0 = s.hooked, own = Math.hypot(x - s.bait.x, z - s.bait.z) < 1.5 || (h0 && Math.hypot(x - h0.x, z - h0.z) < 3); if (!own) this.ripple(x, z, 0.6 + 0.6 * e.v, s); else if (this.shed) { this.shed = false; this.say('dunk', { v: 1.2, rate: 0.78, pan, pr: 9, wet: 0.2 }); if (h0 && h0.draw > 2.5) this.hit('belly', 0.75 * (0.4 + 0.6 * far), { rate: 1.12 * size, pan }); else this.raw('splash2', { v: 0.9 * far, rate: 0.92 * size, pan, pr: 9 }); } /* 挣脱的掉回水里：噗通 */ else this.raw(e.v < 0.35 ? 'splash0' : e.v < 0.75 ? 'splash1' : 'splash2', { v: (0.3 + 0.35 * e.v) * far, rate: 1.15 - 0.15 * e.v, pan, pr: 5, gap: 0.2 }); } break;
       // 甩竿：竿往后一沉 → 蓄力、放线看状态走（toss）→ 抽出去 → 落水，越远越闷越轻
       case 'charge0': this.say('cock', { v: 0.62, pr: 8, wet: 0.08 }); break;
       case 'cast': { const k = clamp((e.far - 8) / 52); this.slung = true; h?.hush(0.55, 0.3); this.say('fling', { v: 0.5 + 0.36 * k, rate: 1.22 - 0.26 * k, pr: 9, wet: 0.12 + 0.1 * k }); break; }
@@ -213,7 +228,9 @@ export class Desk {
       case 'jink': this.say('thrash', { v: 0.72, rate: size, pan, pr: 9, wet: 0.12, gap: 0.5 }); break;
       // 浪：推过来，呼——哗，从它来的那边；骑上去了，唰地滑起来
       case 'shove': { const b = s.boat, l = Math.hypot(b.shoveX, b.shoveZ) || 1; this.say('heave', { v: 0.32 + 0.36 * e.v, rate: 1.08 - 0.14 * e.v, pan: -0.5 * (b.shoveX * this.rx + b.shoveZ * this.rz) / l, pr: 7, gap: 1.5 }); break; }
-      case 'stage': break; // 声音那路接：大家伙进下一段
+      case 'giant': break;
+      // 大家伙进下一段：先一声水底下压上来的低吼，后头破水、停一拍、砸下来，看着鱼走（rear）
+      case 'stage': this.act = 1; this.actT = now; this.actId = e.id; this.final = e.stage >= e.of - 1; h?.hush(0.3, 1); h?.yield(0.25, 1.4); this.calm(); g.duck('music', 0.45, 0.5); this.dipT = now; this.say('growl', { v: 1.05, pan: pan * 0.4, pr: 9, wet: 0.25 }); break;
       case 'surf': this.say('mount', { v: 0.62, pr: 7, gap: 1 }); break;
       // 又磨掉它一截
       case 'drain': this.grind(e.v, e.calm, pan); break;
@@ -223,13 +240,13 @@ export class Desk {
       case 'gulp': this.dip(0.55, 0.5); this.say('sunk', { v: 0.95, pan: pan * 0.4, pr: 9, wet: 0.12 }); break;
       case 'set': if (this.has('steal')) break; if (!e.grade) { this.raw('whoosh', { v: 0.42, rate: 1.4, pr: 8 }); this.say('tug', { v: 0.7, pr: 8, pan: pan * 0.4, wet: 0.08 }); break; } { const best = e.grade === 2, n = best ? [0, 2, 5, 6, 7, 10] : [2, 5, 7]; h?.hush(best ? 0.3 : 0.6, 0.3); this.say('launch', { v: best ? 1 : 0.58, rate: best ? 1 : 1.12, pr: 9, wet: 0.14 }); this.run('saw', n, best ? 0.17 : 0.12, 0.028, 0.012, 0.06, 0.12, 0.2, 0.012); this.run('mar', n, best ? 0.4 : 0.3, 0.028, 0.012, 0.05, 0.1, 0.2); if (best) this.note('plk', 12, 0.5, 0.18, 0.06, 0.2); } break;
       // 整条变金：叮。后头那层轻轻的亮音看状态走，按下去就收
-      case 'gold': { const m = this.rungs(1, now, 89), t = this.has('belly') ? 0.22 : 0; /* 等翻肚皮那片水花过了头再响 */ this.dip(0.72, 0.2, t); if (this.free('gold', 0.5)) { this.say('ting', { v: 0.8, t, rate: Math.pow(2, (m - TING) / 12), pr: 9, wet: 0.35 }); this.key('bel', m, 0.36, t, 0.3, 0.4); } break; }
+      case 'gold': { const m = this.rungs(1, now, 89), t = this.has('belly') ? 0.22 : 0; /* 等翻肚皮那片水花过了头再响 */ this.dip(0.72, 0.2, t); h?.yield(0.35, 0.7 + t); if (this.free('gold', 0.5)) { this.say('ting', { v: 0.8, t, rate: Math.pow(2, (m - TING) / 12), pr: 9, wet: 0.35 }); this.key('bel', m, 0.36, t, 0.3, 0.4); } break; }
       // 挑到顶，它一甩挣脱了：线啪地弹开 → 泄力盘飞转着往外放（Rig 看着放）→ 噗通（plop）
       case 'slip': this.lift = false; this.shed = true; this.dip(0.6, 0.4); this.say('slack', { v: 0.85, rate: size, pan: pan * 0.4, pr: 9, wet: 0.1 }); break;
       // 好货在水下闪了一下：隔着水的一声冷光
       case 'glint': { const m = this.rungs(0, now, 84); this.say('ting', { v: 0.75, rate: Math.pow(2, (m - TING) / 12), lp: 3000, wet: 0.7, dly: 0.5, pan: pan * 0.7, pr: 9 }); this.key('air', m, 0.2, 0, 0.35, 0.6, pan * 0.7); break; }
       case 'bare': { const k = clamp(Math.round(e.seen * 3) - 1, 0, 2), n = [5, 7, 9][k]!; this.note('bel', n, 0.3, 0, 0.25, 0.4, pan * 0.5); this.note('plk', n, 0.34, 0, 0.1, 0.2, pan * 0.5); break; }
-      case 'reveal': this.reveal(e.coat, e.how, pan, now); break;
+      case 'reveal': h?.yield(e.coat ? 0.3 : 0.6, e.coat ? 1.2 : 0.3); this.reveal(e.coat, e.how, pan, now); break;
       case 'lock': this.say('clack', { v: 0.6, rate: 1.3, pr: 9, pan: pan * 0.4 }); this.note('plk', 7, 0.42, 0, 0.1, 0.25); this.note('plk', 10, 0.46, 0.06, 0.2, 0.3); break;
       // 盯上、扑、咬
       case 'keen': if (mako) this.say('lunge', { v: 0.3 * far, rate: 0.72, pan, pr: 5, gap: 2 }); else this.note('blp', 9, 0.22, 0, 0.16, 0.35, pan); break;
@@ -247,14 +264,14 @@ export class Desk {
       case 'rise': h?.hush(0.5, 0.75); this.surge = this.say('upsurge', { v: 0.9, pan: pan * 0.5, pr: 9, wet: 0.12, tag: 'rise', rate: 0.8 / G.mako.rise }); break;
       case 'burst': this.say('gush', { v: 0.5, rate: 1.4, pan: pan * 0.6, pr: 6, gap: 0.8 }); break;
       case 'surge': case 'spent': break; // 松紧的提示看状态走（pull），这里不再响一遍
-      case 'red': this.say('rodC', { v: 0.95, rate: 0.95, pan: this.ear.tailPan * 0.3, pr: 9, wet: 0.04, gap: 0.8, tag: 'rod' }); this.say('papB', { v: 0.6, t: 0.05, pr: 9, wet: 0.04, tag: 'rod' }); break; // 太紧了：竿子嘎地一声，线上裂了一丝
+      case 'red': this.say('groanC', { v: 1.25, rate: 0.98, pan: this.ear.tailPan * 0.3, pr: 9, wet: 0.04, gap: 0.8, tag: 'rod' }); this.say('papB', { v: 1.1, t: 0.05, pr: 9, wet: 0.04, tag: 'rod' }); break; // 太紧了：竿子嘎地一声，线上裂了一丝
       case 'lax': this.raw('flyline', { v: 0.32, pan: this.ear.tailPan * 0.4, pr: 7, gap: 1 }); break; // 太松了：线软软地甩了一下
       case 'shake': this.say('rusty', { v: 0.9, rate: 1.3, pan: pan * 0.6, pr: 9 }); this.say('flop', { v: 0.7, rate: 1.1, pan, pr: 8 }); break; // 最后甩那下头
       case 'hoist': this.lift = true; this.shed = false; h?.hush(0.3, 1); this.dip(0.5, 0.7); this.say('crack', { v: 0.8, rate: 1.05 * size, pan: pan * 0.2, pr: 9 }); this.say('gout', { v: 0.95, rate: size, pan: pan * 0.6, t: 0.07, pr: 9, wet: 0.2 }); break; // 一竿挑飞：竿子一扬 → 破水嘭 → 呼啸着往上（Rig 看高度走）→ 到顶屏住半拍 → 往下落 → 到手啪（caught）
       case 'pass': { this.again = f?.temper === 'double' && f.deed === 'burst' ? this.again + 1 : 0; this.faked = false; const k = smooth(8, 1.6, e.near); this.say('swish', { v: 0.5 + 0.6 * k, rate: 0.95 + 0.12 * k, pan, pr: 9, wet: 0.22 }); if (k > 0.5 && !this.has('bare') && !this.has('reveal')) this.note('bel', 12, 0.2 * k, 0.05, 0.5, 0.5, -pan); break; }
-      case 'ram': this.again = 0; this.faked = false; h?.choke(0.8); if (this.surge) { this.openT = now + 0.16; this.say('breach', { v: 0.9, pr: 9 }); this.dip(0.5, 0.45); } else this.hit('knock', 0.75 + 0.25 * e.v, { rate: 1.02 - 0.1 * e.v, pan: pan * 0.4 }, 0.5); this.core.sfx.play('status.drunk', { delay: 0.5, v: 0.55 }); break;
+      case 'ram': this.again = 0; this.faked = false; h?.choke(0.8); h?.yield(0.3, 0.45); if (this.surge) { this.openT = now + 0.16; this.say('breach', { v: 0.9, pr: 9 }); this.dip(0.5, 0.45); } else this.hit('knock', 0.95 + 0.3 * e.v, { rate: 1.02 - 0.1 * e.v, pan: pan * 0.4 }, 0.5); this.core.sfx.play('status.drunk', { delay: 0.5, v: 0.55 }); break;
       // 甩上天：抽一鞭，哨音跟着它往上爬；砸下来时一大片水
-      case 'flip': if (e.how === 'breach') { this.openT = now + 0.5; h?.hush(0.45, 0.7); this.say('breach', { v: 1, pan: pan * 0.4, rate: size, pr: 9, wet: 0.25 }); break; } this.dip(0.6, 0.45); this.say('lash', { v: 0.95 * (0.4 + 0.6 * far), pan: pan * 0.5, pr: 9, rate: size, gap: 0.2 }); this.raw('leapL', { v: 0.4 * far, rate: 1.1 * size, pan, t: 0.03, pr: 8 }); break;
+      case 'flip': if (e.how === 'breach') { this.openT = now + 0.5; h?.hush(0.45, 0.7); h?.yield(0.45, 0.5); this.say('breach', { v: 1, pan: pan * 0.4, rate: size, pr: 9, wet: 0.25 }); break; } this.dip(0.6, 0.45); this.say('lash', { v: 0.95 * (0.4 + 0.6 * far), pan: pan * 0.5, pr: 9, rate: size, gap: 0.2 }); this.raw('leapL', { v: 0.4 * far, rate: 1.1 * size, pan, t: 0.03, pr: 8 }); break;
       case 'belly': { const v = clamp(e.size / 4, 0.35, 1) * (0.35 + 0.65 * far); if (e.size > 2) this.hit('belly', (0.6 + 0.4 * v) * (this.has('gold') ? 0.6 : 1), { rate: e.size > 4.4 ? 0.88 : 1.05, pan }, 0.6); else { this.raw('splash1', { v: 0.6, rate: size, pan, pr: 8 }); [7, 10, 12].forEach((n, i) => this.note('blp', n, 0.3, 0.12 + 0.06 * i, 0.2, 0.4)); } break; }
       case 'recover': this.say('lunge', { v: 0.6 * far, rate: 0.85 * size, pan, pr: 7 }); break;
       // 鲯鳅跳：一次比一次累，那两粒音也一次比一次高
@@ -267,12 +284,12 @@ export class Desk {
       // 大浪：老远一声号角，叫人掉头去迎
       case 'bigwave': { if (s.hooked) break; /* 正遛着鱼，不吹号打岔：浪自己的声音老远就听得见 */ this.dip(0.7, 1.6); const b = this.kit.get('horn'); if (b) g.start(b, { v: 0.36, rate: Math.pow(2, (((c12(this.core.music.key.tonic) - 9 + 18) % 12) - 6) / 12), lp: 1800, wet: 0.5, pr: 9 }); break; }
       // 绳
-      case 'snap': this.calm(); this.say('snap', { v: 1.2, pr: 9, wet: 0.03 }); this.say('gout', { v: 0.22, rate: 1.3, t: 0.2, pan: this.ear.tailPan * 0.7, pr: 6 }); this.core.g.duck('music', 0.12, 0.5, now); this.party = 0; break; // 啪，断得干脆；歌也跟着空半秒
+      case 'snap': this.calm(); this.say('snap', { v: 1.35, pr: 9, wet: 0.03 }); this.say('crack', { v: 1, rate: 0.86, pr: 9, wet: 0.05 }); this.say('thunk', { v: 1.1, rate: 0.9, t: 0.012, pr: 9, wet: 0.05 }); this.say('wash', { v: 0.3, rate: 1.3, t: 0.2, pan: this.ear.tailPan * 0.7, pr: 6 }); this.core.g.duck('music', 0.12, 0.5, now); this.party = 0; break; // 啪，断得干脆；歌也跟着空半秒
       case 'loosen': this.say('rusty', { v: 0.4 + 0.5 * e.v, rate: 0.85 + 0.4 * e.v, pan: pan * 0.6, pr: 8, gap: 0.3 }); break;
       case 'spit': this.calm(); this.party = 0; if (!mako) { this.dip(0.6, 0.5); this.say('sigh', { v: 0.8, pr: 9 }); this.note('mar', 4, 0.32, 0.3); this.note('mar', 1, 0.32, 0.48, 0.5); break; } this.dip(0.3, 0.6); this.raw('flyline', { v: 0.45, rate: 1.15, pan: this.ear.tailPan * 0.4, pr: 9 }); this.say('sigh', { v: 0.7, t: 0.12, pr: 8 }); this.say('lunge', { v: 0.5, t: 0.1, rate: 0.9, pan: this.ear.tailPan * 0.8, pr: 7 }); break;
       case 'wrap': this.say('zip', { v: 0.4 + 0.5 * clamp(s.rope.tension), rate: 0.95 + 0.25 * clamp(s.rope.tension), pan, pr: 8, gap: 0.5 }); break;
       case 'unwrap': break;
-      case 'taut': if (!this.lift) this.say('tug', { v: 0.35 + 0.5 * e.v, rate: 1.12 - 0.18 * e.v, pr: 7, gap: 0.3, wet: 0.06, pan: this.ear.tailPan * 0.4 }); break; // 由松一下绷直：竿尖一沉
+      case 'taut': if (this.lift) break; if (h && s.rope.tail === 'fish') h.yank(e.v, this.ear.tailPan); else this.say('tug', { v: 0.45 + 0.6 * e.v, rate: 1.12 - 0.18 * e.v, pr: 7, gap: 0.3, wet: 0.06, pan: this.ear.tailPan * 0.4 }); break; // 由松一下绷直：咚——嘣
       // 船和浪
       case 'jump': if (!this.has('ram')) this.raw('whoosh', { v: 0.35 + 0.35 * e.v, rate: 1.05 - 0.25 * e.v, gap: 0.4 }); break;
       case 'land': h?.thud(e.v); this.hit('flat', 0.2 + 0.6 * e.v, { rate: 1.15 - 0.25 * e.v }); break;
@@ -297,7 +314,7 @@ export class Desk {
   private tune(w: Temper, t: number, k: number, pan = 0) { const [i, n, gap, v] = TUNE[w]; n.forEach((x, j) => this.note(i, x, v * k, t + gap * j, i === 'brs' ? gap * (j === n.length - 1 ? 2.2 : 0.8) : 0.3, 0.3, pan)); }
   /** 到手：啪的一声拍在掌心，接着就是歌里的音。刚揭晓、还亮着的，揭晓那段就是喝彩，不再叠一串 */
   private caught(e: Extract<SeaEvent, { k: 'catch' }>, s: SeaState, size: number) {
-    const S = this.core.sfx, now = this.core.g.now, shark = e.kind === 'mako', big = shark || !!s.held?.big, fine = e.coat > 1, lit = now < this.lit; this.lift = false; this.rig?.thud(big ? 1 : 0.5); this.hit('pat', big ? 1 : 0.85, { rate: (big ? 0.88 : 1.1) * size, wet: 0.16 }); this.cheer(big || e.air || fine, now);
+    const S = this.core.sfx, now = this.core.g.now, shark = e.kind === 'mako', big = shark || !!s.held?.big, fine = e.coat > 1, lit = now < this.lit; this.lift = false; this.rig?.thud(big ? 1 : 0.5); this.rig?.yield(0.4, 0.6); this.hit('pat', big ? 1.2 : 1.05, { rate: (big ? 0.88 : 1.1) * size, wet: 0.16 }); this.cheer(big || e.air || fine, now);
     if (this.show?.c === 3 && now - this.show.t > 0.8) this.show.t = now - HUSH[3]; if (lit) { if (e.coat < 2 && shark) this.tune(e.temper, 0.5, 0.8); return; }
     if (big || fine) S.play(e.best || e.coat === 3 ? 'land.gold' : 'land.perfect', { delay: 0.12, pr: 9, v: 0.8 }); else if (e.air) S.play('land.perfect', { delay: 0.1, pr: 9, v: 0.85 }); else this.run('mar', [5, 7, 10], 0.48, 0.08, 0.12, 0.6, 0.35); if (e.best && !big && !fine) this.run('bel', [8, 10, 12, 15], 0.3, 0.09, 0.6, 0.8, 0.5); if (shark) this.tune(e.temper, 1.25, 0.9);
   }
@@ -308,7 +325,7 @@ export class Desk {
   }
   /** 画面停了：一直响着的都收住，下一帧来了自己接上 */
   rest() { if (!this.rig || this.rig.off) return; this.rig.rest(true); if (this.surge) { this.core.g.kill(this.surge); this.surge = null; } }
-  dispose() { this.show = null; this.rig?.dispose(); this.rig = null; this.box.disconnect(); }
+  dispose() { this.show = null; this.rig?.dispose(); this.rig = null; this.box.disconnect(); this.notch.disconnect(); }
 }
 
 export class SeaSound {

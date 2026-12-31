@@ -1,7 +1,7 @@
 // 量具：同一种局面，换不同的开法各玩很多局，看结果是不是真的不一样。测试和调手感都用它。
 import { SeaBot, type Fight } from './bot';
 import type { Coat, FishState, SeaEvent, SeaInput, SeaState, Temper, World } from './api';
-import { GATE, SURF, at } from './map';
+import { BAY, GATE, SURF, at, uv } from './map';
 import { Sea } from './sim';
 
 export const OPEN: World = { depth: () => 20 }, F = 1 / 60;
@@ -72,6 +72,8 @@ export function lone(temper: Temper, seed: number, d: number, u = 0, v = -20): {
 }
 /** 一整局的账：甩了几竿、几秒上钩、遛几秒、怎么收的、怎么揭晓的、挪动有没有跳、有没有僵住 */
 export interface Log { casts: number[]; bites: { t: number; temper: Temper }[]; grades: number[]; fights: { t: number; temper: Temper; big: boolean; /** ring 半空接住、hoist 提上来 */ end: 'ring' | 'hoist' | 'snap' | 'spit' }[]; reveals: { temper: Temper; how: string; coat: Coat }[]; spooks: Temper[]; /** 两次有事发生最多隔多久 */ gap: number; /** 一帧里跳得最远的一下：谁、多远 */ jump: { who: string; d: number }; golds: { ok: boolean; how: string }[]; /** 每条从揭晓到落手：没揭晓就落手的有几条 */ blind: number; stolen: number }
+/** 直接摆出一条钩上了的大家伙：远海巨鲨或内湾大鲯鳅 */
+export const huge = (kind: 'mako' | 'mahi', seed: number, u = 20, v = -40): Guts => { const g = sea(seed, kind === 'mako' ? u : BAY.u + 12, kind === 'mako' ? v : BAY.v - 6), s = g.s, b = s.boat, k = g as unknown as { spawn(kind: string, u: number, v: number, big: boolean): FishState; bite(f: FishState, steal: boolean, grade: number): void }, p = uv(b.x, b.z); s.tally.mako = s.tally.mahi = 4; let f = s.fish.find((q) => q.big && q.kind === kind); if (!f) f = k.spawn('mako', p.u + 6, p.v + 14, true); const a = seed * 1.7; f.x = b.x + Math.cos(a) * 12; f.z = b.z + Math.sin(a) * 12; f.mood = 'roam'; s.bait.x = f.x; s.bait.z = f.z; s.rope.tail = 'bait'; k.bite(f, false, 1); return g; };
 export const match = (g: Guts, play: (s: SeaState) => SeaInput, secs: number, hz = 60, watch?: (g: Guts, t: number) => void): Log => {
   const o: Log = { casts: [], bites: [], grades: [], fights: [], reveals: [], spooks: [], gap: 0, jump: { who: '', d: 0 }, golds: [], blind: 0, stolen: 0 }, s = g.s, was = new Map<number, { x: number; y: number; z: number; m: string; f: FishState }>(), D = 1 / hz; let wet = -1, on = 0, last = 0, glow = false, bared = new Set<number>(), bx = s.boat.x, bz = s.boat.z, by = s.boat.y;
   for (let n = 0; n < secs * hz; n++) {
