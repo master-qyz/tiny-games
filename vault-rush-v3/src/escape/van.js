@@ -11,7 +11,7 @@ import { Roof } from '../heist/stack.js';
 import { weight, dropTop } from '../game/slots.js';
 import { bundle } from '../art/roof.js';
 import { L } from '../i18n.js';
-import { BITE, OVER, PARCEL, ROADKIT } from '../data/tune.js';
+import { BYWAY, BITE, OVER, PARCEL, ROADKIT } from '../data/tune.js';
 import { thinVan, thick } from './lod.js';
 
 const G = 24;              // 街机重力
@@ -85,7 +85,8 @@ export class Van extends Body {
     if (this.boosting) this.nitro = Math.max(0, this.nitro - dt / 1.8);
     else this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.022 * gain);
     // 纵向
-    const top = this.top, tgt = this.boosting ? top * 1.42 : brake ? top * 0.45 : gas ? top * 1.03 : top * 0.95;
+    const W = g.ways, lane = W?.own(this.s);
+    const top = this.top*(lane ? W.speed(lane,this) : 1), tgt = this.boosting ? top * 1.42 : brake ? top * 0.45 : gas ? top * 1.03 : top * 0.95;
     const v0 = this.v;
     if (this.air) this.v += (this.boosting ? 6 : -0.6) * dt;
     else if (this.v < tgt) this.v = Math.min(tgt, this.v + (this.boosting ? 24 : (12 - 7.5 * (this.v / Math.max(1, tgt))) * (1 - this.penal)) * dt);
@@ -93,14 +94,15 @@ export class Van extends Body {
     this.v = Math.max(0, this.v);
     this.acc = damp(this.acc, clamp((this.v - v0) / Math.max(dt, 1e-3), -30, 30), 8, dt);
     // 漂移：刹车 + 打满方向
+    const dirt = lane?.kind==='dirt' && !W.easy && Math.abs(T.at(this.s).k)>BYWAY.turn && !this.air;
     const wantDrift = brake && Math.abs(sx) > 0.45 && this.v > 14 && !this.air;
-    this.drift = damp(this.drift, wantDrift ? Math.sign(sx) : 0, wantDrift ? 9 : 5, dt);
+    this.drift = damp(this.drift, wantDrift ? Math.sign(sx) : dirt ? Math.sign(T.at(this.s).k)*BYWAY.skid : 0, wantDrift ? 9 : 5, dt);
     if (Math.abs(this.drift) > 0.5) this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.07 * st.nitroGain * gain);
     // 横向：目标横移速度 + 离心力，抓地力决定跟手程度
     const o = T.at(this.s), w = o.w, k = o.k;
     const H = this.handling, lat = (7.4 + 0.115 * this.v) * H * Math.min(1, this.v / 13) * (1 + Math.abs(this.drift) * 0.32);
     const cent = k * this.v * this.v * 0.2;
-    const grip = this.air ? (g.api?.parcel?.flying ? PARCEL.spring.grip : g.api?.roadkit?.flying ? ROADKIT.tramp.grip : 0.7) : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1) * g.mult.get('grip');
+    const grip = this.air ? (g.api?.parcel?.flying ? PARCEL.spring.grip : g.api?.roadkit?.flying ? ROADKIT.tramp.grip : 0.7) : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1) * g.mult.get('grip')*(lane && !W.easy ? lane.grip : 1);
     const vx0 = this.vl ?? this.vx; // 上一步算完操控时的横移：被挡住推不动时两步一样，车身不会一直歪着
     this.vx += (this.steer * lat + cent - this.vx) * (1 - Math.exp(-grip * dt));
     if (this.flat > 0) this.vx += Math.sin(g.t * 13) * 9 * dt;
@@ -110,7 +112,8 @@ export class Van extends Body {
     // 路边：护栏 / 墙 / 路沿
     const lim = w + g.margin(this.s, Math.sign(this.x)) - this.hw;
     this.scrape = damp(this.scrape, 0, 9, dt);
-    if (Math.abs(this.x) > lim && !g.noWalls) {
+    if(W?.has(this.s)) { this.fit(); W.fence(this,dt); }
+    else if (Math.abs(this.x) > lim && !g.noWalls) {
       const sd = Math.sign(this.x), into = this.vx * sd;
       this.x = sd * lim;
       if (into > 0) {
@@ -177,7 +180,7 @@ export class Van extends Body {
       u.r += u.wr * dt; if (u.y === 0 && Math.abs(u.vy) < 1.2) { u.vy = 0; const a = Math.round(u.r / (Math.PI / 2)) * (Math.PI / 2); u.r = damp(u.r, a, 6, dt); u.wr *= 1 - 5 * dt; }
       T.place(this.root, this.s, this.x, this.h + u.y + Math.abs(Math.sin(u.r)) * 0.9, this.yaw + u.r * 0.18, 0, u.r);
     } else if (this.air) T.place(this.root,this.s,this.x,this.h,this.yaw + this.jy,this.pitch + this.jp,lean);
-    else { const yaw = this.yaw + this.jy; T.place(this.root,this.s,this.x,this.h,yaw,slope * Math.cos(yaw),slope * Math.sin(yaw)); }
+    else { const yaw = this.yaw + this.jy, bank = g.ways?.tilt(this.s,this.x) || 0; T.place(this.root,this.s,this.x,this.h,yaw,slope * Math.cos(yaw),slope * Math.sin(yaw)+bank); }
     this.model.animate(dt, { speed: this.v, steer: -this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) }); if (on) plantRoad(this.model,g,this.s); if (this.thin !== thick()) { this.thin = thick(); thinVan(this); }
     if (this.roof?.fill) {
       this.tilt = damp(this.tilt,clamp((this.latA-T.at(this.s).k*this.v*this.v)/OVER.turn,-1,1),OVER.spring,dt);

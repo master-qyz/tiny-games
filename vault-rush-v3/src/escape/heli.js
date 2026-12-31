@@ -43,7 +43,7 @@ export class Heli {
     this.t += dt;
     const out = this.leaving || g.over;
     // 机身悬在前上方，左右游走
-    const tx = Math.sin(this.t * 0.55) * 7, ty = out ? 46 : 13 + Math.sin(this.t * 1.1) * 0.8;
+    const lane = g.ways?.own(van.s), tx = (lane?.x || 0)+Math.sin(this.t * 0.55) * Math.min(7,lane?.w ?? 7), ty = out ? 46 : 13 + Math.sin(this.t * 1.1) * 0.8;
     this.s += (van.v + clamp((van.s + 27 - this.s) * 1.3, -20, 26)) * dt; const x0 = this.x; this.x = damp(this.x, out ? 40 : tx, 1.1, dt); this.y = damp(this.y, ty, out ? 0.8 : 1.4, dt);
     this.yaw = dampAngle(this.yaw, clamp((this.x - x0) / dt * 0.06, -0.6, 0.6), 3, dt);
     g.track.place(this.root, this.s, this.x, this.y, this.yaw, -0.16, clamp((this.x - x0) / dt * -0.035, -0.4, 0.4), false);
@@ -55,10 +55,11 @@ export class Heli {
     const acc = 15 + g.heat * 8, maxV = 5.2 + g.heat * 2.4;
     this.sv += clamp((target - this.sx) * 7 - this.sv * 3.4, -acc, acc) * dt; this.sv = clamp(this.sv, -maxV, maxV); this.sx += this.sv * dt;
     this.ss = van.s + 1 + Math.sin(this.t * 0.8) * 1.4;
+    if(lane) this.sx=g.ways.clip(this.ss,this.sx,1);
     g.track.place(this.disc, this.ss, this.sx, 0.07 + g.ground(this.ss, this.sx), 0);
     this.disc.scale.setScalar(1 + Math.sin(this.t * 7) * 0.02);
-    const seen = !out && !g.inTunnel && Math.abs(this.sx - van.x) < R * 0.72;
-    this.disc.visible = this.cone.visible = !g.inTunnel && !out;
+    const covered = g.inTunnel || lane?.kind==='lane' || lane?.kind==='mall', seen = !out && !covered && Math.abs(this.sx - van.x) < R * 0.72;
+    this.disc.visible = this.cone.visible = !covered && !out;
     // 光锥从机腹指向光圈
     _a.copy(this.root.position); _a.y -= 0.9; _b.copy(this.disc.position); _d.subVectors(_a, _b); const len = _d.length();
     this.cone.position.copy(_a); this.cone.quaternion.setFromUnitVectors(Y, _d.divideScalar(len)); this.cone.scale.set(1, len, 1);

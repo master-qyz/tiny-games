@@ -4,7 +4,7 @@ import { PARCEL as K } from '../data/tune.js';
 
 const IDS = ['banana', 'pepper', 'goose', 'spring', 'magnet'];
 const block = (k) => k === 'spikes' || k === 'copcar' || k === 'barricade' || k === 'barrier' || k === 'cont';
-export const chasing = p => !p.gone && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'halt';
+export const chasing = p => !p.away && !p.gone && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'halt';
 
 export function choose(E, used, rng, reserve = false) {
   const v = E.van, end = v.s + K.ahead * E.vRef;
@@ -46,7 +46,7 @@ export function parcels(E, r, teach) {
     for (let j = 0; j <= Math.ceil((hi - lo) / K.step) * 2 + 2 && !found; j++) {
       const s = clamp(at, lo, hi) + (j & 1 ? -1 : 1) * Math.ceil(j / 2) * K.step; if (s < lo || s > hi) continue;
       const w = E.track.half(s), x = side * clamp(w * off, K.offset, w - K.edge);
-      for (const dx of [x, -x]) if (clear(E, s, dx)) { out.push({ s, x: dx }); last = s; found = true; break; }
+      for (const pos of [x, -x]) { const W=E.ways, l=W?.at(s,pos), dx=l?.side ? W.short.x : pos; if(W?.has(s) && (Math.abs(dx-W.clip(s,dx,K.edge,Math.sign(dx)))>.01 || l && l.events.some(e=>Math.abs(e.s-s)<K.step))) continue; if (clear(E, s, dx)) { out.push({ s, x: dx }); last = s; found = true; break; } }
     }
   }
   return out;

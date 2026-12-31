@@ -122,6 +122,22 @@ register('road', {
     if (!W || S.over) return b; const f = S.fin.hud?.(), wob = () => (body.rnd() - .5) * W.err;
     if ((m.think -= dt) <= 0) {
       m.think = W.dt * (.7 + body.rnd() * .6); const w = S.track.half(v.s + 10); let best = 1e9; m.goal = v.x; for (let x = -w + 1; x <= w - 1; x += .7) { const k = cost(S, x, W.look, W.wise, !W.calm && body.o.items !== false) + wob(); if (k < best) { best = k; m.goal = x; } }
+      const routes=S.ways;
+      if(routes?.active && !routes.easy && v.s>=routes.sign && v.s<routes.end) {
+        // 看路牌提前选边，开过尖角后只在本侧找空当。测两边时用 prefer 指定想去的路。
+        const side=routes.chosen || (routes.prefer ?? ((S.run.seed&1)?routes.fast:-routes.fast));
+        const l=v.s<routes.b ? side===routes.fast?routes.short:routes.wide : routes.main;
+        if(v.s<routes.a || v.s>routes.b-8 && v.s<routes.b+20) m.goal=v.s<routes.a ? lim(l.x,-4,4) : side*3;
+        else {
+          best=Infinity;
+          for(let x=l.x-l.w+1.5;x<=l.x+l.w-1.5;x+=.55) {
+            const k=cost(S,x,W.look,W.wise,!W.calm && body.o.items!==false)+wob()+abs(x-l.x)*.22;
+            if(k<best) { best=k; m.goal=x; }
+          }
+          if(l.kind==='river' && abs(m.goal-l.x)>l.w*.32) m.goal=l.x;
+          if(l.kind==='site' && abs(v.s-l.ramp)<v.v*1.6) m.goal=l.x;
+        }
+      }
       if (f?.kind === 'train' && f.late && !W.calm && S.fin.sc - v.s > 12) m.goal = S.fin.rx; // 抢不过了：往土坡上靠
       if (f?.kind === 'bridge') m.goal = lim(m.goal, -3, 3); m.goal += wob();
     }

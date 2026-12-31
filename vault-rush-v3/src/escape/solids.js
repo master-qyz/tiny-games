@@ -2,6 +2,7 @@ import { fxRand } from '../core/util.js';
 // 路面上的“谁在哪”：全部车身按 s 排成一列，跟车、变道、找空当只问邻居；每步最后统一把压在一起的分开，并按谁撞谁算后果。
 // 面包车被撞的后果（伤害、掉货）写在各自的模块里（traffic / police / obstacles 的 onVan），这里管车与车、车与残骸之间。
 import { overlap, HIT, VAN, CAR, COP, OBS } from './hull.js';
+import { BYWAY } from '../data/tune.js';
 import { CHUNK } from './routes.js';
 import { clamp } from '../core/util.js';
 import { L } from '../i18n.js';
@@ -61,7 +62,7 @@ export class Solids {
   // ---------- 分开压在一起的 ----------
   resolve(dt) {
     const A = this.A; this.sort();
-    for (let i = 0; i < A.length; i++) { const b = A[i]; b.fit(); b.pin = 0; b.moved = 0; if (b.wreck ? !b.still : b.type === CAR) this._edge(b); }
+    for (let i = 0; i < A.length; i++) { const b = A[i]; b.fit(); b.pin = 0; b.moved = 0; if (b.type!==OBS && !b.cross && this.g.ways?.fence(b)) continue; if (b.wreck ? !b.still : b.type === CAR) this._edge(b); }
     for (let it = 0; it < PASS; it++) {
       let any = false;
       for (let i = 0; i < A.length; i++) {
@@ -122,6 +123,7 @@ export class Solids {
   /** 路边拦一下：楼墙、隧道壁、护栏。路口那一段是通的，已经滑进横街的不拽回来 */
   _edge(b) {
     if (b.cross) { const h = b.hull, d = b.zone ? h.s - b.zone.s : 0, k = Math.abs(d) - 7.4 + h.es; if (k > 0 && Math.abs(h.x) > this.g.track.half(h.s) + 2) { b.shift(-Math.sign(d) * Math.min(k, 0.2), 0); if (b.vs * d > 0) b.vs *= 0.5; } return; } // 横穿车只能从横街里走
+    if (b.type!==OBS && this.g.ways?.fence(b)) return;
     if (b.type === OBS || b.mode === 'join' || (b.type === VAN && this.g.noWalls)) return; const g = this.g, h = b.hull, sd = h.x > 0 ? 1 : -1;
     if (b.wreck && h.x * sd > g.track.half(h.s) + 1 && this._side(h)) { const d = h.s - ((h.s / CHUNK) | 0) * CHUNK - 18, m = Math.max(1, 7.5 - h.es), k = Math.abs(d) - m; if (k > 0) { b.shift(-Math.sign(d) * Math.min(k, 0.6), 0); if (b.vs * d > 0) b.vs *= -0.2; } return; } // 滑进横街的：两边是楼，别扎进墙里
     const o = h.x * sd - (g.track.half(h.s) + g.margin(h.s, sd) + (b.wreck || b.type === CAR ? 0.2 : 0) - h.ex); if (o < 0.01 || o > (b.wreck ? 1.6 : 99)) return;
@@ -158,6 +160,10 @@ export class Solids {
   /** 面包车碰到残骸：顶开。头一下有分量，之后贴着推不再反复扣血 */
   _vanWreck(van, w, H, it) {
     const g = this.g, vn = (van.v - w.vs) * H.ns + (van.vx - w.vx) * H.nx, m = Math.min(4, w.mass), nitro = van.boosting;
+    // 封闭通道里横过来的残骸没地方滑开。被车头持续顶着就掀过车顶，免得一路推到出口。
+    if(g.ways?.has(van.s) && it===0 && w.s>van.s && van.v<van.top0*BYWAY.plow && w.hull.y0<van.h+1.5) {
+      w.still=false; w.vy=Math.max(w.vy,BYWAY.pop); w.vs=van.v; w.w.x=BYWAY.roll;
+    }
     if (w.hull.y0 > van.h + 1.5) { w.vy = Math.max(w.vy, 3); w.floor = Math.max(w.floor, 0); return this.part(van, w, H, 0, 0); } // 砸在车顶上：弹开
     if (it === 0 && !w.hit && vn > 4) {
       const sd = Math.sign(w.x - van.x + w.vx * 0.1) || 1, wall = w.pin === sd ? -1 : 1, k = clamp(vn / 22, 0.25, 1); w.hit = 0.55;

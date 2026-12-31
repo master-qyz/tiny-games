@@ -22,8 +22,8 @@ const _aim = { aim: 1, phase: 0 };
 export class Squad {
   constructor(g) { this.g = g; this.gap = g.api?.parcel && !g.rookie ? K.road : K.gap; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; this.spot = null; this.drill = g.rookie && !g.run.plan.act && !g.run.plan.mini ? 1 : 0; } // drill：1 等着来　2 正在演　0 演完了 / 不是教学那一单
   /** 眼下能派的：在身边、没打滑、没任务 */
-  _free() { const g = this.g, v = g.van, out = (this._o ||= []); out.length = 0; for (const p of g.police.list) if (!p.duty && !p.freeRoll && p.slip <= 0 && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'join' && p.mode !== 'halt' && p.mode !== 'ram' && p.mode !== 'wind' && Math.abs(p.s - v.s) < 20) out.push(p); return out; }
-  get idle() { return !this.g.over && (this.drill === 2 || !this.easy) && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
+  _free() { const g = this.g, v = g.van, out = (this._o ||= []); out.length = 0; for (const p of g.police.list) if (!p.away && !p.duty && !p.freeRoll && p.slip <= 0 && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'join' && p.mode !== 'halt' && p.mode !== 'ram' && p.mode !== 'wind' && Math.abs(p.s - v.s) < 20) out.push(p); return out; }
+  get idle() { return !this.g.ways?.split(this.g.van.s) && !this.g.over && (this.drill === 2 || !this.easy) && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
 
   /** 教学那一单：还没教完、小场面还没演过，别的招先不使 */
   get easy() { return this.g.rookie && (this.drill > 0 || this.g.police.mild); }

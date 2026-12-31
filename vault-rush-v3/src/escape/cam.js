@@ -41,6 +41,7 @@ export class Cam {
     const jump=T.elev(van.s)+van.h*B.air+B.floor-_p.y;
     _p.y+=Math.min(Math.max(this.lift,jump),g.zoneAt(van.s-D)==='tunnel'?Math.max(0,B.ceiling-Y):Infinity);
     const ts = 13 + sp * 7 - w * 5, tx = lerp(this.x, van.x, 0.6) * 0.9, ty = 1.0 + pk * 2.7 + this.h * 0.75 - w * 0.5 - rear * PARCEL.aim; T.pos(van.s + ts, tx, ty, _t); // 竖屏把地平线压低，让出上方给仪表
+    if(g.ways?.has(van.s - D)) T.pos(van.s-D,g.ways.eye(van.s-D,this.x),g.ways.height(van.s-D,Y+Math.max(0,this.h)*.8),_p);
     const gy = T.elev(van.s - D) + 1.2 + Math.max(0, g.ground(van.s - D, this.x)); if (_p.y < gy) _p.y = gy; // 别钻进坡里
     this._glance(dt, van, T, ts, tx, ty);
     this.roll = damp(this.roll, van.vx * -0.0042 - van.drift * 0.03 + T.at(van.s).k * -2.2, 5, dt);
@@ -48,7 +49,7 @@ export class Cam {
   }
   /** 撒钱那几秒镜头拉开几成：身后那堆人、那堆车都装得进来。隧道、窄巷、集装箱缝里少拉，别钻进顶棚和墙里；峡谷头顶是天，照常拉开 */
   _wow(dt, van) {
-    const g = this.g, z = g.zoneAt(van.s - 8), low = z === 'tunnel' || z === 'alley' || z === 'containers' || this.back > 0.1;
+    const g = this.g, z = g.zoneAt(van.s - 8), low = z === 'byway' || z === 'tunnel' || z === 'alley' || z === 'containers' || this.back > 0.1;
     this.room = damp(this.room, low ? 0.25 : 1, 3, dt); this.up = g.route.key === 'market' ? 1 : 2.5; return Math.max(g.storm?.wow || 0, g.api?.parcel?.wide || 0, g.api?.roadkit?.wide || 0, g.api?.life?.wide || 0) * this.room;
   }
   /** 右摇杆左右扳：绕着车转过去看两边，松手自己回正；往回扳到底：镜头跑到车头前面往后看。触屏没有右摇杆，恒为 0 */
@@ -56,7 +57,7 @@ export class Cam {
     const l = this.g.input.look, on = this.mode === 'chase' && !this.g.over, back = on && l.y < -LOOK.back;
     this.back = damp(this.back, back ? 1 : 0, 9, dt); this.yaw = damp(this.yaw, on && !back ? clamp(l.x, -1, 1) * LOOK.yaw * Math.PI / 180 : 0, 9, dt);
     const a = this.yaw + this.back * Math.PI; if (Math.abs(a) < 0.004) return;
-    const ox = van.x * 0.9, c = Math.cos(a), n = Math.sin(a), lim = T.half(van.s) + 0.8, turn = (v, s, x, y) => T.pos(van.s + s * c - x * n, clamp(ox + s * n + x * c, -lim, lim), y, v); // 在路面坐标里转，弯道上也不会钻出去
+    const ox = van.x * 0.9, c = Math.cos(a), n = Math.sin(a), lim = T.half(van.s) + 0.8, turn = (v, s, x, y) => { const a=van.s+s*c-x*n, w=this.g.ways, u=clamp(ox+s*n+x*c,-lim,lim); return T.pos(a,w?.eye(a,u) ?? u,w?.height(a,y) ?? y,v); }; // 在路面坐标里转，弯道上也不会钻出去
     turn(_p, -this.d, this.x - ox, this.y + Math.max(0, this.h) * 0.8); turn(_t, ts, tx - ox, ty);
     const gy = T.elev(van.s - this.d * c) + 1.2; if (_p.y < gy) _p.y = gy;
   }
@@ -79,7 +80,7 @@ export class Cam {
     } else { // win / lose：绕着车缓慢环绕
       const q = this.o, a = (q.a0 ?? 2.5) + this.t * (q.w ?? 0.5), r = (q.r ?? 7.5) * (1 + pk * 0.55), o = T.at(van.s), yy = o.y + Math.max(0, van.h);
       const lim = g.R.edge === 'street' && !(g.fin.sd && van.s > g.fin.sd) ? g.R.half + 0.8 : 99; // 街上环绕时别钻进店铺里
-      T.pos(van.s + Math.cos(a) * r, clamp(van.x - Math.sin(a) * r, -lim, lim), Math.max(0, van.h) + (q.y ?? 2.4), _p); _t.set(_v.x, yy + (q.ty ?? 2.5) + pk * 0.7, _v.z); // 看向车顶上方，给结局大字让出中间
+      T.pos(van.s + Math.cos(a) * r, g.ways?.has(van.s) ? g.ways.eye(van.s+Math.cos(a)*r,van.x-Math.sin(a)*r) : clamp(van.x - Math.sin(a) * r, -lim, lim), Math.max(0, van.h) + (q.y ?? 2.4), _p); _t.set(_v.x, yy + (q.ty ?? 2.5) + pk * 0.7, _v.z); // 看向车顶上方，给结局大字让出中间
       this.fov = damp(this.fov, 52 + pk * 14, 3, raw); this.roll = damp(this.roll, 0, 4, raw);
     }
     if (this.blend > 0) { this.blend -= raw; const k = 1 - easeInOut(clamp(this.blend / this.blendT, 0, 1)); _w.copy(_v).add(this.bp); _p.lerpVectors(_w, _p, k); _w.copy(_v).add(this.bl); _t.lerpVectors(_w, _t, k); }

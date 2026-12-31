@@ -41,7 +41,8 @@ export class Bodies {
       if (!b.rest) {
         b.vy -= 22 * dt; b.s += b.vs * dt; b.x += b.vx * dt; b.y += b.vy * dt;
         const lim = g.track.half(b.s) + 1.4;
-        if (Math.abs(b.x) > lim && Math.abs(b.x) < lim + 1.5 && g.margin(b.s, Math.sign(b.x)) < 1.7) { b.vx *= -0.5; b.x = Math.sign(b.x) * lim; }
+        if(g.ways?.fork(b.s)) { const x=g.ways.clip(b.s,b.x,b.lift); if(x!==b.x) { b.x=x; b.vx*=-.5; } }
+        else if (Math.abs(b.x) > lim && Math.abs(b.x) < lim + 1.5 && g.margin(b.s, Math.sign(b.x)) < 1.7) { b.vx *= -0.5; b.x = Math.sign(b.x) * lim; }
         if (b.y < b.lift && Math.abs(b.x) < lim + 6) {
           b.y = b.lift;
           if (b.vy < -2.2) { b.vy *= -b.bounce; b.spin *= 0.72; } else b.vy = 0;

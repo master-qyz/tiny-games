@@ -84,8 +84,9 @@ export class Obstacles {
   spawn(it) {
     const g = this.g;
     if (it.kind === 'copcar') return g.police.park(it.s, it.x, it.yaw);
-    const def = K[it.kind], z = this.pools[it.kind].size, sc = it.scale || 1;
-    const o = Object.assign(new Prop(), { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: !!it.fall, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
+    const pool = (it.tag==='bench' || it.tag==='hay' ? g.ways?.art?.pools[it.tag] : null) || this.pools[it.kind];
+    const def = K[it.kind], z = pool.size, sc = it.scale || 1;
+    const o = Object.assign(new Prop(), { kind: it.kind, def, pool, s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: !!it.fall, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
     if (it.tag==='tidy' || it.tag==='guide') o.pool = this.marker;
     if (it.kind === 'spikes') o.hl = 0.7;
     if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); g.traffic?.clear(o.s, o.x, o.hw, o.hl); } if (def.pick || it.kind === 'ramp') this.goods.add(o);
@@ -107,6 +108,7 @@ export class Obstacles {
       o.t += dt; o.hit = Math.max(0, o.hit - dt);
       if (o.s < van.s - 22) { o.dead = o.gone = true; if (o.kind === 'ramp') this.ramps = this.ramps.filter((r) => r !== o); continue; }
       if (o.slide) this._slide(o, dt);
+      if(this.g.ways?.apart(o)) continue;
       const ds = o.s - van.s, dx = o.x - van.x; if (!o.past && ds < 5) { o.past = true; if (o.def.dmg || o.kind === 'ramp' || o.kind === 'spikes') this.g.beats.mark(o.tag); }
       if (o.def.pick) this._pickup(o, ds, dx, dt);
       else if (o.kind === 'fallrock' || o.fall) this._fall(o, ds, dt);
@@ -137,7 +139,12 @@ export class Obstacles {
   /** 前车上掉下来的：落地、往前滑一段停住，没滑出路边 */
   _slide(o, dt) {
     const d = o.slide, w = this.g.track.half(o.s) - o.hw; d.vy = (d.vy || 0) - 20 * dt; o.y += d.vy * dt; if (o.y <= 0) { o.y = 0; if (d.vy < -3) this.g.fx.emit('dust', o.s, o.x, 0.2, 3, { drag: 0.2, speed: 2, size: 0.5, color: '#d9b98a' }); d.vy = d.vy < -3 ? -d.vy * 0.3 : 0; }
-    const f = Math.exp(-1.7 * dt); d.vs *= f; d.vx *= f; o.s += d.vs * dt; o.x += d.vx * dt; if (Math.abs(o.x) > w) { o.x = Math.sign(o.x) * w; d.vx = 0; } if (d.vs < 0.4 && o.y === 0) o.slide = null;
+    const f = Math.exp(-1.7 * dt); d.vs *= f; d.vx *= f; o.s += d.vs * dt; o.x += d.vx * dt; if (Math.abs(o.x) > w) { o.x = Math.sign(o.x) * w; d.vx = 0; }
+    if(this.g.ways?.has(o.s)) {
+      const x=this.g.ways.clip(o.s,o.x,o.hw,o.branch ||= Math.sign(o.x));
+      if(x!==o.x) { o.x=x; d.vx=0; }
+    }
+    if (d.vs < 0.4 && o.y === 0) o.slide = null;
   }
   _ramp(o, ds, dx) {
     const van = this.g.van;

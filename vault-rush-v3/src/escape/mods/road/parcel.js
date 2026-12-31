@@ -72,16 +72,16 @@ export default class Parcel extends VanTools {
     if (k === 'magnet') return this.attract();
     this.wow = K.mirror;
     if (k === 'banana') {
-      const start = v.s - v.hl - v.tail, span = E.track.half(start) * B.span; E.audio.play('rl_slip');
+      const start = v.s - v.hl - v.tail, way=E.ways?.own(start-B.back), span = (way?.w ?? E.track.half(start)) * B.span; E.audio.play('rl_slip');
       for (let i = 0; i < B.n; i++) {
-        const b = this.peels[this.next++ % this.peels.length]; b.s0 = start; b.x0 = v.x; b.x1 = (i - 1) * span; b.life = B.life; b.y = v.h + 1.1;
+        const b = this.peels[this.next++ % this.peels.length]; b.s0 = start; b.x0 = v.x; b.x1 = (way?.x || 0)+(i - 1) * span; b.life = B.life; b.y = v.h + 1.1;
       }
     } else if (k === 'pepper') { this.shake++; this.pepper = P.life; this.puff = K.art.puffDelay; E.audio.play('pffft'); }
     else {
       this.flock = G.life; this.gooseS = v.s - v.hl - v.tail - G.row; this.honk = G.honk; this.peck = 0; E.audio.play('goose');
       E.police.cool = Math.max(E.police.cool, G.life); // 截住这拨，六秒里别在鹅前面凭空补车
-      const span = E.track.half(this.gooseS) * G.spread;
-      for (let i = 0; i < G.n; i++) { const b = this.geese[i]; b.x = lerp(v.x, (2 * i / (G.n - 1) - 1) * span, G.fan); b.s = this.gooseS; b.hop = 0; }
+      const way = E.ways?.own(this.gooseS), span = (way?.w ?? E.track.half(this.gooseS)) * G.spread; this.gooseX=way?.x || 0; this.gooseSpan=span;
+      for (let i = 0; i < G.n; i++) { const b = this.geese[i]; b.x = lerp(v.x, this.gooseX+(2 * i / (G.n - 1) - 1) * span, G.fan); b.s = this.gooseS; b.hop = 0; }
       E.floatVan(L('请礼让大鹅','Yield to geese'), 'gold');
     }
   }
@@ -98,6 +98,7 @@ export default class Parcel extends VanTools {
       const d = b.s - v.s;
       if (d > K.see) continue;
       if (b.lesson) { b.x = v.x; b.y = Math.max(0, 1 - (E.t - b.at) / K.lesson) ** 2 * 6; }
+      if(E.ways?.apart(b)) { if(d < -v.hl) b.dead=true; continue; }
       const pulled = !b.lesson && this.pull(b, dt);
       if (pulled || d <= v.hl + K.touch && (b.lesson || d >= -v.hl && Math.abs(v.x - b.x) <= v.hw + K.touch && v.h < K.high)) {
         b.dead = true; if (b.lesson) this.lesson = false;
@@ -124,7 +125,7 @@ export default class Parcel extends VanTools {
     const E = this.E;
     for (const b of this.peels) if (b.life > 0 && (b.life -= dt) > 0) {
       const u = ease((B.life - b.life) / B.open), s = b.s0 - B.back * u, x = lerp(b.x0, b.x1, u);
-      const y = .04+(1-u)*b.y, yaw = u*PI+b.x1;
+      const y = E.ground(s,x)+.04+(1-u)*b.y, yaw = u*PI+b.x1;
       E.dyn.put(E.van.s-s>G.far && this.art.banana.far || this.art.banana,s,x,y,yaw,Math.atan(E.track.at(s).slope)*Math.cos(yaw),0,1.45);
       E.fx.blob(s,x,y,0,1,1);
       if (u < .5) continue;
@@ -194,7 +195,7 @@ export default class Parcel extends VanTools {
     const E = this.E;
     if (p.peel > 0) p.peel = Math.max(0, p.peel - dt);
     if (p.sneeze > 0) p.sneeze = Math.max(0, p.sneeze - dt);
-    const stop = this.flock > 0;
+    const stop = this.flock > 0 && !p.away;
     p.freeRoll = !E.over && (stop || p.slip <= 0 && (p.peel > 0 || p.sneeze > 0)) && E.fin.leash(p) == null;
     if (!p.freeRoll) return false;
     E.police._set(p, 'tail'); p.stop = null;
@@ -210,7 +211,7 @@ export default class Parcel extends VanTools {
     return true;
   }
   _birds(dt) {
-    const E = this.E, s = this.gooseS, t = G.life - this.flock, u = ease(t / G.march), span = E.track.half(s) * G.spread;
+    const E = this.E, s = this.gooseS, t = G.life - this.flock, u = ease(t / G.march), span = this.gooseSpan;
     let target, d = G.reach;
     for (const p of E.police.list) if (chasing(p)) {
       const gap = Math.abs(p.s + p.hl - s);
@@ -220,7 +221,7 @@ export default class Parcel extends VanTools {
     this.peck -= dt;
     for (let i = 0; i < G.n; i++) {
       const b = this.geese[i], lead = i === 0 && target && u === 1, w = Math.sin(t * 14 + i);
-      const x = (2 * i / (G.n - 1) - 1) * span, step = G.run * dt;
+      const x = this.gooseX+(2 * i / (G.n - 1) - 1) * span, step = G.run * dt;
       b.x += clamp((lead ? target.x : x) - b.x, -step, step); b.s += clamp((lead ? target.s + target.hl + .72 : s) - b.s, -step, step);
       if (lead && this.peck <= 0 && Math.abs(b.s - target.s - target.hl) < 1 && Math.abs(b.x - target.x) < 1) {
         this.peck = G.peck; target.peckUntil = E.t + G.peck; E.audio.play('goose'); E.fx.emit('star', b.s, b.x, 1, 3, dust);

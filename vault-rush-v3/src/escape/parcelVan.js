@@ -88,7 +88,7 @@ export class VanTools {
   pull(o, dt) {
     const v = this.E.van;
     if (!o.pull) {
-      if (!this.magnet || Math.hypot(v.s - o.s, v.x - o.x) > M.radius) return false;
+      if (this.E.ways?.apart(o) || !this.magnet || Math.hypot(v.s - o.s, v.x - o.x) > M.radius) return false;
       o.pull = M.suck; o.fromS = o.s; o.fromX = o.x;
     }
     o.pull = Math.max(0, o.pull - dt); const u = 1 - o.pull / M.suck;

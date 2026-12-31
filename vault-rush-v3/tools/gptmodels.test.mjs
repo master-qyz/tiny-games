@@ -146,3 +146,19 @@ test('八位街坊每个动作独立取用，逐拍查脚底、身高、面数�
   for (const f of FILES) if (/^[lp]_/.test(f)) bytes += readFileSync(new URL(f, DIR)).length;
   assert.ok(bytes <= 700 * 1024, KB(bytes));
 });
+test('岔路的两档模型同底同尺寸，逐件检查近景 2800 面、远景三分之一，近景合计 900 KB',async()=>{
+  let bytes=0;
+  for(const name of 'barn mill cow sun bale cat hen duck round crane mixer bundle stairs shop0 shop1 shop2 shop3 shop4 shop5'.split(' ')) {
+    const key='w_'+name, load=async id=>(await import(new URL(id+'.js',DIR))).default;
+    const d=await load(key), f=await load(key+'_far');
+    assert.ok(d.tris<=2800 && f.tris*3<=d.tris,key);
+    bytes+=readFileSync(new URL(key+'.js',DIR)).length;
+    for(const a of [d,f]) {
+      assert.ok(!a.decal,key);
+      G.register(a); const {min,max}=G.whole(a.id).boundingBox;
+      assert.ok(Math.abs(min.y)<.005 && Math.abs(max.x+min.x)<.01 && Math.abs(max.z+min.z)<.01,a.id);
+      max.clone().sub(min).toArray().forEach((v,i)=>assert.ok(Math.abs(v-d.size[i])<.008,a.id));
+    }
+  }
+  assert.ok(bytes<=900*1024);
+});

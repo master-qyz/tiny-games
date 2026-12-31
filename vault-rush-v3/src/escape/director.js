@@ -1,7 +1,8 @@
 // 关卡编排：把段落翻译成具体的路障、坡道、钉刺、补给与提示。进场时一次排好，按 s 触发。
 import { clamp } from '../core/util.js';
 import { L } from '../i18n.js';
-import { CROSS } from '../data/tune.js';
+import { Ways } from './ways.js';
+import { CROSS, BYWAY } from '../data/tune.js';
 import { CHUNK, SECTION } from './routes.js';
 
 // 各段车流倍率
@@ -17,14 +18,15 @@ export class Plan {
     g.big?.place(this); // 大场面先占一段路
     for (const x of this.sections) x.make ? x.make(this, x) : this['make_' + x.type]?.(x);
     g.beats.fill(this); // 空得太久的地方补一件
+    g.ways = new Ways(g,this);
     this.items = this.items.filter((it) => it.kind !== 'crosser' || !this._pitted(it.s, 34)).sort((a, b) => a.s - b.s); // 路口旁边就是封路、坡道的不放横穿车
   }
   at(s) { const S = this.sections; for (let i = 0; i < S.length; i++) if (s < S[i].s1) return S[i]; return S[S.length - 1]; }
-  traffic(s) { if (s < 0 || s >= this.body - 60) return 0; const x = this.at(s); return x.traffic ?? TRAFFIC[x.type] ?? 0; }
+  traffic(s) { if (this.g.ways?.has(s) || s < 0 || s >= this.body - 60) return 0; const x = this.at(s); return x.traffic ?? TRAFFIC[x.type] ?? 0; }
   /** s 离某一截封住的路不到 m 米（或者就在里面） */
   _pitted(s, m) { for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] - m && s < this.pits[i + 1] + m) return true; return false; }
   blocked(s) { const x = s > 0 && this.at(s); if (x && (x.blocked ?? BLOCKED[x.type])) return true; for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] && s < this.pits[i + 1]) return true; return false; }
-  police(s) { const x = this.at(clamp(s, 0, this.total)); return x.police ?? SECTION[x.type] ?? 0.5; }
+  police(s) { if(this.g.ways?.has(s) && !this.g.ways.easy) return BYWAY.cops[this.g.run.rank]; const x = this.at(clamp(s, 0, this.total)); return x.police ?? SECTION[x.type] ?? 0.5; }
 
   add(kind, s, x, o = {}) { this.items.push({ kind, s, x, ...o }); }
   warn(s, text, dir = 'up', lead) { this.add('warn', Math.max(1, s - (lead ?? this.g.vRef * 2.5)), 0, { text, dir, to: s }); }

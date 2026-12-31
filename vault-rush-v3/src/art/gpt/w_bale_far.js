@@ -1,0 +1,2 @@
+// GPT 用 Blender 照图建的模型，由 pack.mjs 从 w_bale_far/model.glb 生成，别手改。92 个三角形
+export default {"v":1,"id":"w_bale_far","cap":933,"tris":92,"size":[1.65,1.36,1.16],"step":0.00055,"ao":0.14,"mats":["wood eeb94f","wood 894426"],"parts":[{"n":"","tris":92}],"sockets":[],"d":"ADLJS3QwhHEi2FG/Qb1+M49Fvehn03RUNmh8NderBicAnTr7Obfcyl/dpIdpDYE7IHkeLflV9h5Pluuu4fKpLKxmlYa0F8T18hsekN0POw24YPKxziR4swvxa+WU+4PFT6EPbq9PcO9s8ww9mtssGJ3Z4ySTSYWl4Kx0/MGewcLHZKEpGcYXtyJW82TwEo37YvB5DkwD65CegnHaQlT/GDh4TQubrZB/UocWVVxgkb6XeOqC"};

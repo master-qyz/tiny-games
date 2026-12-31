@@ -12,7 +12,7 @@ const L = Math.PI / 2, INK = '#2c3438', CREAM = '#f3e6c8', IRON = '#33484a', V =
 const toy = (fn, cast = true) => { const k = new Kit(); fn(k); return k.mesh({ cast }); };
 const bush = (k, x, y, z, r, c) => { k.add(new THREE.IcosahedronGeometry(r, 1), c, 'matte', { x, y, z, sy: 0.82, ao: 0.6 }); };
 
-const MODEL = {
+export const MODEL = {
   bench: () => toy((k) => { for (const s of [-0.8, 0.8]) { k.add(box(0.08, 0.45, 0.5, 0), IRON, 'satin', { x: s, y: 0.22 }); k.add(box(0.08, 0.5, 0.07, 0), IRON, 'satin', { x: s, y: 0.68, z: -0.25, rx: -0.2 }); } for (let i = 0; i < 3; i++) k.add(box(2, 0.06, 0.14, 0), '#b5713c', 'wood', { y: 0.47, z: -0.16 + i * 0.17 }); for (let i = 0; i < 2; i++) k.add(box(2, 0.13, 0.05, 0), '#b5713c', 'wood', { y: 0.68 + i * 0.18, z: -0.24 - i * 0.04, rx: -0.2 }); }),
   planter: () => city((k) => { k.add(taper(1.5, 0.55, 0.7, 1.7, 0.84, 0.04), '#cbb894', 'matte', { y: 0.28 }); for (let i = 0; i < 3; i++) bush(k, -0.5 + i * 0.5, 0.72, 0, 0.38, ['#5d8f4c', '#76a352', '#4f7f4a'][i]); for (let i = 0; i < 9; i++) k.add(sphere(0.08, 5, 3), ['#ff7a4a', '#ffd04a', '#fff0d0'][i % 3], 'satin', { x: -0.7 + i * 0.175, y: 0.98 + (i % 3) * 0.07, z: 0.16 - (i % 2) * 0.3, ao: 0 }); }, { '#cbb894': D.concrete }),
   meter: () => toy((k) => { k.add(cyl(0.05, 0.05, 1.1, 6, 0), IRON, 'satin', { y: 0.55 }); k.add(cyl(0.13, 0.15, 0.32, 8, 0.02), '#8fa3a4', 'metal', { y: 1.22 }); k.add(sphere(0.15, 8, 5), '#8fa3a4', 'metal', { y: 1.38, sy: 0.7 }); k.add(quad(0.15, 0.1), CREAM, 'lit', { y: 1.36, z: 0.14 }); }),

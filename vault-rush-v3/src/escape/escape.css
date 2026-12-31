@@ -179,3 +179,15 @@
 }
 /* 奶油只沾在挡风玻璃右边，留出路面和按钮 */
 .eh-cream{position:absolute;pointer-events:none;opacity:0;top:21%;right:-2%;width:min(19%,24vh);aspect-ratio:1;filter:drop-shadow(0 4px 0 #ce837cb0);background:radial-gradient(ellipse 34% 29% at 75% 41%,#fffbe9 96%,transparent),radial-gradient(ellipse 24% 21% at 52% 57%,#fffbe9 96%,transparent),radial-gradient(ellipse 8% 29% at 52% 68%,#fffbe9 96%,transparent),radial-gradient(circle at 29% 28%,#ffadc1 7%,transparent 8%),radial-gradient(circle at 19% 62%,#fffbe9 5%,transparent 6%),radial-gradient(circle at 78% 74%,#ffadc1 10%,transparent 11%)}
+/* 方向牌贴在后视镜下沿。进度线分成两股，绕到另一边的警灯在合口亮起。 */
+.eh-split { display:flex; gap:5px; position:fixed; top:calc(var(--st) + min(18vh,118px)); left:50%; translate:-50%; font-size:clamp(12px,1.5vw,21px); white-space:nowrap; color:#fff7dc; }
+.eh-split b { display:flex; align-items:center; background:#14636b; padding:.27em .54em; border:2px solid; border-radius:8px; box-shadow:0 3px 0 #3d231d99; }
+.eh-split .near { background:#b54620; }
+.eh-split b:first-child .ic { transform:rotate(-45deg); margin-right:.32em; }
+.eh-split b:last-child .ic { transform:rotate(45deg); order:2; margin-left:.32em; }
+.eh-divide { position:absolute; top:-3px; bottom:-3px; border-block:3px solid #ffc250; border-bottom-color:#59e8cc; border-radius:14px; }
+.eh-divide > i { position:absolute; top:-8px; right:-31px; font-size:18px; color:#ef3821; background:#fff3be; border-radius:50%; padding:2px; display:flex; z-index:3; }
+.eh-divide > i.right { top:3px; }
+.eh-linen { position:absolute; top:22%; left:24%; width:52%; height:39%; opacity:0; rotate:-7deg; border-radius:7% 2% 12% 3%; background:repeating-linear-gradient(82deg,#fff3db,#dbd7be 15%,#fffcf4 25%); border-block:10px double #df685f; box-shadow:0 7px 18px #341d1944; }
+.eh-linen.mud { border:0; box-shadow:none; background:radial-gradient(ellipse 15% 21% at 25% 49%,#835334 95%,transparent),radial-gradient(ellipse 23% 31% at 68% 69%,#815638 92%,transparent),radial-gradient(ellipse 5% 9% at 78% 23%,#9b704d 95%,transparent),radial-gradient(ellipse 9% 14% at 48% 39%,#9f744e 96%,transparent); }
+@media (orientation:portrait) { .eh-split { top:calc(var(--st) + 14vh); } }

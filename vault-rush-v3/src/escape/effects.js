@@ -94,7 +94,7 @@ export class Effects {
     const cam = g.camera.getWorldPosition(_p); _q.subVectors(cam, this.cam0).divideScalar(Math.max(dt, 1e-3)); this.cam0.copy(cam); if (_q.lengthSq() < 8000) this.vel.lerp(_q, 1 - Math.exp(-9 * dt));
     if (!this.rain) return; this.rain.visible = !g.inTunnel; if (g.inTunnel) return; const r = this.rain.material.uniforms, o = this.track.at(van.s); r.uT.value = this.t; r.uV.value.set(1.6 - this.vel.x, -19 - this.vel.y, -this.vel.z); r.uDir.value.set(Math.sin(o.h), 0, Math.cos(o.h)); this.track.pos(van.s + 2, van.x, 0.8 + van.h, r.uVan.value);
     const door = g.fin?.roof ?? 1e9; if (door < 1e8 && !this.indoor) { this.indoor = true; const p = this.track.pos(door, 0, 0, _p), h = this.track.at(door).h; r.uIn.value.set(Math.sin(h), 0, Math.cos(h), p.x * Math.sin(h) + p.z * Math.cos(h)); } // 车库里没有雨
-    for (const d of this.drops) { d.t += dt; if (d.t > 0.34) { d.t -= 0.34; if (d.t > 0.34) d.t = 0; d.s = Math.min(van.s + v * 0.2 + 1 + fxRand() ** 1.5 * 34, door - fxRand() * 20); const w = this.track.half(d.s); d.x = (fxRand() * 2 - 1) * w; } this.track.pos(d.s, d.x, 0.04, _p); const u0 = d.t / 0.34; this.lamps.push(SP.ring, _p.x, _p.y, _p.z, d.r * (0.5 + u0), 0.95, 1.1, 1.05, 0.75, u0, 0); } // 粒子
+    for (const d of this.drops) { d.t += dt; if (d.t > 0.34) { d.t -= 0.34; if (d.t > 0.34) d.t = 0; d.s = Math.min(van.s + v * 0.2 + 1 + fxRand() ** 1.5 * 34, door - fxRand() * 20); const w = this.track.half(d.s); d.x = (fxRand() * 2 - 1) * w; if(g.ways?.has(d.s)) d.x=g.ways.clip(d.s,d.x,0); } this.track.pos(d.s, d.x, 0.04, _p); const u0 = d.t / 0.34; this.lamps.push(SP.ring, _p.x, _p.y, _p.z, d.r * (0.5 + u0), 0.95, 1.1, 1.05, 0.75, u0, 0); } // 粒子
   }
 
   // ---------- 过往车辆的灯晕 ----------
@@ -117,7 +117,7 @@ export class Effects {
   /** 机动点光：爆炸优先，其次最近的警车 */
   _light(dt, night) {
     const b = this.boom; b.t += dt; const l = this.lamp; if (!l) return; if (b.t < 0.55) { l.position.set(b.x, b.y, b.z); l.color.copy(FIRE); l.intensity = 170 * b.k * (1 - b.t / 0.55) ** 2; return; }
-    const g = this.g, van = g.van; let best = null, bd = 30; for (const p of g.police?.list || []) { if (p.mode === 'wreck') continue; const d = Math.abs(p.s - van.s) + Math.abs(p.x - van.x) * 0.5; if (d < bd) { bd = d; best = p; } } if (!best) { l.intensity = 0; return; }
+    const g = this.g, van = g.van; let best = null, bd = 30; for (const p of g.police?.list || []) { if (p.away || p.mode === 'wreck') continue; const d = Math.abs(p.s - van.s) + Math.abs(p.x - van.x) * 0.5; if (d < bd) { bd = d; best = p; } } if (!best) { l.intensity = 0; return; }
     const w = Math.sin(this.t * 7 * (best.flash > 0 ? 1.8 : 1)), a = Math.abs(w) ** 1.5; this.track.pos(best.s + 0.4, best.x, best.y + 2.1, l.position); l.color.copy(w > 0 ? RED : BLUE); l.intensity = a * (5 + 12 * night) * clamp((30 - bd) / 8, 0, 1) * (0.3 + 0.7 * clamp((bd - 2) / 5, 0, 1)); // 贴身时收一收：奶油白的车身不能被染成粉紫
   }
 

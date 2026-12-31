@@ -65,7 +65,7 @@ export class Storm {
   /** 路灯头上挂几张 */
   _lamps() {
     const g = this.g, van = g.van; for (let k = Math.ceil((this.lampS + 80) / this.gap); ; k++) {
-      const s = -80 + k * this.gap; if (s > van.s + 1) break; this.lampS = s + 0.01; const ci = Math.floor(s / CHUNK), at = s - ci * CHUNK, z = g.zoneAt(s); if (z === 'alley' || z === 'tunnel' || z === 'containers' || z === 'rock' || (g.plan.cross.has(ci) && at > 10 && at < 27)) continue;
+      const s = -80 + k * this.gap; if (s > van.s + 1) break; this.lampS = s + 0.01; const ci = Math.floor(s / CHUNK), at = s - ci * CHUNK, z = g.zoneAt(s); if (z === 'byway' || z === 'alley' || z === 'tunnel' || z === 'containers' || z === 'rock' || (g.plan.cross.has(ci) && at > 10 && at < 27)) continue;
       const sd = Math.round(s / this.gap) & 1 ? 1 : -1; this.toss(s, sd * (g.track.half(s) + this.off - 0.75), 5.5, 0.42, 9, 0.75);
     }
   }
@@ -118,6 +118,7 @@ export class Storm {
   /** 画出来的警车别插进民用车里，打横了也别捅穿护栏 */
   _room(p, q, dt) {
     const g = this.g, van = g.van, { L, W } = this._ext(p, q);
+    if(g.ways?.has(q.s)) q.ox=g.ways.clip(q.s,p.x+q.ox,W,p.branch)-p.x;
     const over = Math.abs(p.x + q.ox) + W - g.track.half(q.s) - (g.R.edge === 'street' ? 1.4 : 0.1); if (over > 0) q.ox -= Math.sign(p.x + q.ox) * over * Math.min(1, dt * 14);
     for (const o of g.traffic.list) {
       const h = o.hull, ds = h.s - q.s, dx = h.x - p.x - q.ox, ps = h.es + L + 0.2 - Math.abs(ds), px = h.ex + W + 0.1 - Math.abs(dx); if (ps <= 0 || px <= 0) continue;

@@ -134,10 +134,11 @@ export default class RoadKit {
     const u = unit(t/(out ? T.out : roll ? T.roll : T.back)), f = Math.sin(PI*u);
     const s = v.s-v.hl-v.tail-(out ? T.range*u : roll ? T.over*f : T.range*(1-u));
     if (out) {
-      const wall = E.track.half(s)+E.margin(s,this.dx)-T.size*T.edge;
+      const W=E.ways, q=W?.has(s) && W.bounds(s,W.chosen || Math.sign(v.x)), wall = (q ? this.dx>0?q.hi:-q.lo : E.track.half(s)+E.margin(s,this.dx))-T.size*T.edge;
       this.x += this.dx*T.speed*dt;
       if (this.x*this.dx >= wall) { this.x = this.dx*wall; this.dx *= -1; E.audio.play('teaclink'); this.spark(s,this.x,T.lip); }
     } else this.x = lerp(this.fromX,roll ? v.x : this.lane,u);
+    if(E.ways?.has(s)) this.x=E.ways.clip(s,this.x,T.size*T.edge);
     const y = E.ground(s,this.x)+T.lip+(roll ? f : out ? (1-unit(t/T.mark))*T.launch : u*u);
     E.dyn.put(this.art.prop,s,this.x,y,roll ? 0 : E.t*T.turn,roll ? t*T.turn : .1,roll ? PI/2 : this.dx*T.yaw+T.spin*Math.sin(E.t*T.turn),T.size*(roll ? 1-u*u : 1));
     E.fx.blob(s,this.x,y,0,T.size,T.size);

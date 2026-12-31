@@ -60,7 +60,8 @@ const _p = new THREE.Vector3();
 const INTRO = 1.9;
 const BITS = [['bit_bumper', carBumper], ['bit_wheel', carWheel], ['bit_panel', carPanel]];
 const RING = [[-9, 1.2], [8.5, 3.4], [-4.5, 5.4], [-13.5, -1.6], [13, 0.4], [-15, 3.6]]; // 收尾时警车停的位置 [前后, 朝路中间]：离面包车和彼此都留出车身
-const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|lowcar|pylon|cables|stall|neon|gantry|tlight|r_box|r_magnet|r_spring|r_pepper)\d*$/; // 湿路面上映得出的街景
+import { WayArt } from './wayArt.js';
+const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|lowcar|pylon|cables|stall|neon|gantry|tlight|r_box|r_magnet|r_spring|r_pepper|w_(lane|park|site|pier|dirt|river|mall|shop|portal|crane|mixer|round))\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
 
 export class EscapeScene {
@@ -79,7 +80,7 @@ export class EscapeScene {
     const wind = (this.wind = run.wind = P.act || P.mini ? CALM : windOf(this.state.d, run.place.id, run));
     this.heat = P.heat ?? clamp((run.rank * 0.62 + (run.stars - 1) * 0.72 + wind.k) / 5.2, 0, 1.3);
     this.harsh = ESCAPE.hurt[run.rank] * (1 + Math.max(0, run.stars - run.stars0) * ESCAPE.star + wind.lv * WIND.hurt);
-    this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
+    this.ways = null; this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
     // 从没成功撤离过的人有一层保护：受伤减半、只有一辆警车能贴身、教学播完才开始侧撞。第二单起一视同仁
     this.rookie = run.rank === 0 && !this.state.d.stat.wins; this.ease = this.rookie ? ESCAPE.ease : 1; this.idle = 0;
     this.told = this.ramTold = false; this.say = new Say(this); this.soft = { car: 1, cross: 1, cop: 1 }; if (!run.rank && !P.act && !P.mini) { const { wins = 0, runs = 0 } = this.state.d.stat, F = ESCAPE.fresh, [pk, top, per] = ESCAPE.pity, k = wins ? 1 - pk * clamp(runs - wins - Math.floor(wins / per), 0, top) : 1, at = (l) => l[Math.min(wins, l.length - 1)] * k; this.soft.car = this.soft.cross = at(F.road); this.soft.cop = at(F.cop); } // 头几单撞民车、挨警车没那么疼，失手过还再轻一点
@@ -139,12 +140,13 @@ export class EscapeScene {
       await this.mods.buildInParts(pause);
     } else { this.dresser.warm(); this.mods.call('build'); }
     this.crowd.build();
+    if(this.ways?.active) this.ways.art=new WayArt(this.ways);
     this.cash = this.dyn.def('cash', () => new THREE.Mesh(cashGeo, cashMat), 60); this.goldP = this.dyn.def('gold', () => new THREE.Mesh(goldGeo, goldMat), 30);
     this.storm = new Storm(this); // 撒钱的场面：建在后视镜登记之前，跟着一起预编译
     this.surf = surfaceUniforms(pal.T, this.engine.tier); this.surf.uLamp.value.y = LAMP_GAP[this.route.key]; this.surf.uLamp.value.z = LAMP_IN[this.route.key];
     this.road = new Road(this.scene, this.track, R, colors, this.props, {
       grouped: this.engine.mobile, u: this.surf, tier: this.engine.tier, layers: roadLayers(this.route.key), zone: (ci) => this.zoneAt(ci * CHUNK + 20), cross: (ci) => this.plan.cross.has(ci), edge: (ci, sd) => this.edgeAt(ci, sd),
-      dress: (ci, list) => { if (this.isGarage(ci)) this.dresser.yard(ci, list, this.fin.sd); else if (!this.isGap(ci)) this.dresser.dress(ci, list, this.zoneAt(ci * CHUNK + 20)); }, hideRoad: (ci) => this.isGap(ci),
+      dress: (ci, list) => { if (this.ways?.has(ci*CHUNK)) this.ways.art.street(ci,list); else if (this.isGarage(ci)) this.dresser.yard(ci, list, this.fin.sd); else if (!this.isGap(ci)) this.dresser.dress(ci, list, this.zoneAt(ci * CHUNK + 20)); }, hideRoad: (ci) => this.isGap(ci) || this.ways?.has(ci*CHUNK),
     });
     this.backdrop = makeBackdrop(this); this.amb = this.engine.tier > 1 ? new Ambient(this) : null;
     await breathe();
@@ -177,6 +179,7 @@ export class EscapeScene {
   // ---------- 路段查询 ----------
   /** 段落地貌：street | alley | tunnel | containers | rail | quay | rock | sea */
   zoneAt(s) {
+    if(this.ways?.has(s)) return 'byway';
     const x = this.plan.at(clamp(s, 0, this.plan.total)), R = this.R;
     if (x.type === 'narrow' && s >= x.s0 && s < x.s1) return R.tunnel;
     if (R.edge === 'cliff') return s > this.seaFrom() ? 'sea' : 'rock';
@@ -188,6 +191,7 @@ export class EscapeScene {
   seaFrom() { return (this._sea ??= {})[this.plan.total] ??= this.plan.sections.find((x) => x.type === 'narrow').s1; }
   edgeAt(ci, sd) {
     const z = this.zoneAt(ci * CHUNK + 20);
+    if (z === 'byway') return 'rail';
     if (z === 'rock') return sd < 0 ? 'rock' : 'drop';
     if (z === 'quay' || z === 'containers') return sd < 0 || z === 'containers' ? 'quay' : 'wharf';
     return z;
@@ -196,13 +200,14 @@ export class EscapeScene {
   isGarage(ci) { return !!this.fin?.sd && (ci + 1) * CHUNK > this.fin.sd - 4; }
   /** 路边可用的余量（米）：车身外沿能超出路面多少 */
   margin(s, sd) {
+    if(this.ways?.has(s)) return this.ways.outer(s,sd)-this.track.half(s);
     const f = this.fin?.margin(s, sd); if (f != null) return f;
     return Math.min(this._verge(s, sd), this._verge(s + 5, sd)); // 快到洞口就先收窄，车身不蹭进门框
   }
   _verge(s, sd) {
     switch (this.zoneAt(s)) { case 'tunnel': return 0.35; case 'alley': return 0.35; case 'containers': return 1.2; case 'rail': return 1.55; case 'quay': return 1.25; case 'rock': return sd < 0 ? 1.7 : 1.4; case 'sea': return 0.85; default: return 0.75; }
   }
-  ground(s, x) { return Math.max(this.obs.ground(s, x), this.fin.on || this.fin.h1 ? this.fin.ground(s, x) : 0) || (this.fin.h1 ? Math.min(0, this.fin.ground(s, x)) : 0); }
+  ground(s, x) { return Math.max(this.ways?.ground(s,x) || 0,this.obs.ground(s, x), this.fin.on || this.fin.h1 ? this.fin.ground(s, x) : 0) || (this.fin.h1 ? Math.min(0, this.fin.ground(s, x)) : 0); }
   groundPitch(s, x) { return this.obs.pitch(s, x) || this.fin.pitch(s, x); }
   /** 车上还剩几成 */
   get remain() { return 1 - clamp(this.run.lost / this.gross, 0, 1); }
@@ -229,6 +234,7 @@ export class EscapeScene {
       if (!intro && this.noSpawn) { this.noSpawn = false; this.mods.call('start'); }
       this.mods.call('drive', ctl, dt);
       van.update(dt, ctl);
+      if(this.ways?.active) this.ways.update(dt);
       if (I.btn('action').pressed && !this.mods.first('act')) this.throwCash();
       if (I.btn('tool').pressed) this.mods.first('tool');
       if (this.police.bust > 0.1 && (I.btn('throw').pressed || I.btn('action').pressed)) { this.police.bust = Math.max(0, this.police.bust - ESCAPE.bustOff); van.v += 2.5; for (const p of this.police.list) if (Math.abs(p.s - van.s) < 7) p.vx += Math.sign(p.x - van.x) * 5; this.engine.shake(0.12); }
@@ -242,7 +248,7 @@ export class EscapeScene {
     this.solid.resolve(dt); this.storm.update(dt); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt); this.storm.ghosts(dt); this.crowd.update(dt);
     // 压迫感：贴身警车数量与距离，驱动镜头、音乐
     this.pressure = damp(this.pressure, this.over ? 0 : clamp(this.police.near * 0.4 + this.police.bust, 0, 1), 2.4, dt);
-    this.fx.update(dt); this.fx.endFrame(); this.dyn.end();
+    this.ways?.art?.draw(); this.fx.update(dt); this.fx.endFrame(); this.dyn.end();
     this.road.update(van.s);
     this._ambience(dt);
     this.cam.update(dt, raw); this._knock(dt); this.storm.aim();
@@ -263,7 +269,7 @@ export class EscapeScene {
   }
   /** 隧道里压暗主光，出洞恢复 */
   _ambience(dt) {
-    const z = this.zoneAt(this.van.s + 4); const inT = z === 'tunnel';
+    const z = this.zoneAt(this.van.s + 4); const inT = z === 'tunnel' || this.ways?.own(this.van.s+4)?.kind==='mall';
     if (inT !== this.inTunnel) { this.inTunnel = inT; this.audio.play('whoosh', { vol: 0.7, rate: inT ? 0.8 : 1.1 }); }
     this.tunnelK = damp(this.tunnelK, inT ? 1 : 0, 6, dt);
     const k = this.tunnelK; this.light.light.intensity = this.base.sun * (1 - k * 0.82); this.light.hemi.intensity = this.base.hemi * (1 - k * 0.25);
@@ -325,7 +331,7 @@ export class EscapeScene {
     if (this.guard) return;
     const soft = van.inv > 0 ? 0.3 : 1; // 刚被撞过：短暂减伤，避免连环车祸一下带走
     van.inv = Math.max(van.inv, heavy ? 1.5 : 0.7);
-    van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh * (this.soft[what] ?? 1) * lerp(ESCAPE.firstK, 1, clamp((this.t - ESCAPE.first - INTRO) / ESCAPE.firstOut, 0, 1)), what, v, side, o);
+    van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh * (this.ways?.impact(van.s) ?? 1) * (this.soft[what] ?? 1) * lerp(ESCAPE.firstK, 1, clamp((this.t - ESCAPE.first - INTRO) / ESCAPE.firstOut, 0, 1)), what, v, side, o);
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
     if (van.roof && (heavy || dmg > OVER.hit || what === 'car' || what === 'cross' || what === 'cop')) van.spill(heavy,side);
     if (loss > 0) this.loseCargo(loss * this.hurtK * soft * (what==='cop' ? this.police.cargo : 1), null, side);
@@ -536,7 +542,7 @@ export class EscapeScene {
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
     this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.beats = this.big = this.heli = this.crowd = this.say = this.pops = this.storm = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this.orbit = null; this._mus = undefined;
     // 天空和面包车的 parent 都能一路指回整条路。碰撞对象、钱堆和关卡插件也会间接抓住模型。
-    this.sky = this.van = this._H = this.cash = this.goldP = this.track = this.plan = this.mods = this.api = this.mult = this.run = null;
+    this.ways = this.sky = this.van = this._H = this.cash = this.goldP = this.track = this.plan = this.mods = this.api = this.mult = this.run = null;
     this.scene = new THREE.Scene(); return job;
   }
 }

@@ -54,6 +54,11 @@ export class Track {
       }
     }
   }
+  // 不动中心线和终点，外沿按新路最大宽铺。两边不等宽，实际能开到哪里由通道决定。
+  byways(W) {
+    this.ways = W;
+    for(let s=W.start;s<=W.end;s+=STEP) this.w[this.idx(s)] = Math.max(W.outer(s,-1),W.outer(s,1));
+  }
   _integrate(plan, rng) {
     const A = this.R.hill, p1 = rng() * 6.28, p2 = rng() * 6.28, fin = plan.sections[plan.sections.length - 1].s0;
     let x = 0, z = 0, h = 0;

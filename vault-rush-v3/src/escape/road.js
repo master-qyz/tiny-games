@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PACE } from '../data/tune/quality.js';
+import { waySurface } from './waySurface.js';
 import { CHUNK } from './routes.js';
 import { D, LOOP, TILE, ZONE, roadMaterial, roadTexture, sideMaterial } from './surface.js';
 
@@ -67,6 +68,9 @@ export class Road {
     for (const k in colors) this.col[k] = new THREE.Color(colors[k]);
     this.layer = { ...LAYER, ...o.layers };
     this.roadMat = roadMaterial(o.u, roadTexture(R, colors, o.tier), o.tier); this.sideMat = sideMaterial(o.u, o.tier);
+    if(track.ways) {
+      const mesh=this.byway=waySurface(track.ways,this.sideMat,colors.road); this.parent.add(mesh); this.meshes.push(mesh);
+    }
     if (o.grouped) this.groups = new Map();
     this.first = Infinity; this.last = -Infinity;
   }
@@ -74,7 +78,7 @@ export class Road {
   update(s, ahead = 300, back = 70) {
     const a = Math.floor((s - back) / CHUNK), b = Math.min(Math.floor((s + ahead) / CHUNK), Math.floor(this.track.end / CHUNK) - 1);
     if (a === this.first && b === this.last) return;
-    this.first = a; this.last = b;
+    this.first = a; this.last = b; this.byway?.userData.window(a,b);
     if (this.groups) this._groups(a, b);
     else {
       for (const [i, c] of this.chunks) if (i < a || i > b) { this.chunks.delete(i); c.road.visible = c.side.visible = false; this.free.push(c); }
@@ -104,6 +108,7 @@ export class Road {
   _join(i,end) {
     const parts = [], lanes = [[],[],[]]; // 沥青、路边、挡阳光的隧道壳
     for (let j = i; j < end; j++) {
+      if(this.track.ways?.has(j*CHUNK)) continue;
       const c = this._alloc(false); this._sides(c,j);
       if (!this.o.hideRoad?.(j)) { this._road(c,j); lanes[0][j-i] = c.road.geometry; }
       lanes[c.side.castShadow ? 2 : 1][j-i] = c.side.geometry;
@@ -120,6 +125,7 @@ export class Road {
   _build(ci) {
     const c = this.free.pop() || this._alloc();
     c.list = [];
+    if(this.track.ways?.has(ci*CHUNK)) { c.road.visible=c.side.visible=false; this.o.dress(ci,c.list); return c; }
     this._road(c, ci);
     const side = this.ahead?.get(ci);
     if (side) { c.side.geometry.dispose(); Object.assign(c.side, side); this.ahead.delete(ci); }

@@ -85,6 +85,7 @@ export class Beats {
   }
   /** 临时来一件：挑得出来的都试一遍，来不了的换下一样。g.lead 是负的（警察晚到几秒）就先别叫警车 */
   _live() {
+    const W = this.g.ways, v = this.g.van; if(W?.has(v.s) || W?.has(v.s+v.v*BEAT.lead)) return;
     const g = this.g, P = g.plan, { heat, van } = g, x = P.at(van.s + van.v * 2), open = ROOMY[x.type] && !P.blocked(van.s + van.v * 2), squad = g.police.squad, hard = !this.soft, team = !squad.easy, cops = team && g.t >= -g.lead, no = {}, H = P.heliRange, heli = !g.heli.on && !(this.used.heli > 0) && (!H || van.s > H[1] + 200 || van.s < H[0] - 500) && x.type !== 'narrow' && !g.big?.air;
     for (let k = 0; k < 6; k++) {
       const id = this._pick([['brake', 1.2, open && !no.brake], ['cut', 1, open && !no.cut], ['wrong', 1.3, hard && open && g.R.oncoming && !no.wrong], ['drop', 1.3, open && !no.drop], ['cross', 1.5, open && g.R.cross && !no.cross], ['front', 0.9 + heat, cops && open && !no.front], ['heli', 0.8, hard && heli && !no.heli], ['squad', 1.6, team && !squad.kind && !no.squad], ['charge', 0.35, cops && !squad.go && !no.charge]]);

@@ -38,7 +38,7 @@ export function chipHit(A,b) {
     else toss(A,c,b.vs,b.vx,Math.sign(b.vx)||1);
     if (A.lv>=3) {
       E.audio.play('partycannon'); E.fx.emit('confetti',b.s,b.x,b.y,H.ribbons,K.spark);
-      for (const p of E.police.list) if (!p.wreck && !p.gone && p.mode!=='parked' && Math.hypot(b.s-p.s,b.x-p.x)<H.splash) { p.slip = H.skid; E.police._set(p,'tail'); }
+      for (const p of E.police.list) if (!p.away && !p.wreck && !p.gone && p.mode!=='parked' && Math.hypot(b.s-p.s,b.x-p.x)<H.splash) { p.slip = H.skid; E.police._set(p,'tail'); }
     }
     break;
   }
@@ -64,7 +64,7 @@ export function swing(A,dt) {
   if (t>=H.sweep+H.down) { A.phase = ''; return; }
   if (t<0 || t>H.sweep) return;
   if (t<dt) E.audio.play('whoosh');
-  for (const p of E.police.list) sweep(A,p,yaw);
+  for (const p of E.police.list) if(!p.away) sweep(A,p,yaw);
   for (const c of E.traffic.list) sweep(A,c,yaw);
   for (const o of E.obs.list) sweep(A,o,yaw);
   if (A.puff<=0) { A.puff = H.trail; E.fx.emit('spark',v.s+H.radius*Math.cos(yaw),v.x+H.radius*Math.sin(yaw),v.h+A.roof-1,H.glints,K.spark); }

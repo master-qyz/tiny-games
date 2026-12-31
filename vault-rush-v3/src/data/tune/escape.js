@@ -1,7 +1,7 @@
 // 撤离的底数。路段编排在 escape/routes.js，道具的路上本事在 kit.js 的 ROAD，连环劫正文缩到几成在 story.js 的 ROADLEN.chain。
 // 改这里的数以后跑一遍 node tools/bot-wind.mjs：第 1 家一般人失手 10–20%，后几家 20–30%，熟手不超过 10%，一趟 55–75 秒。
 export const ESCAPE = {
-  hurt: [1.52, 1.9, 2.5, 2.7, 1.95, 2.6], star: .1, // 挨撞伤害倍率：按这家排第几；路上每多惹一颗星再加一成
+  hurt: [1.52, 2.13, 2.5, 2.7, 2.11, 2.75], star: .1, // 挨撞伤害倍率：按这家排第几；路上每多惹一颗星再加一成
   ease: .5,                                        // 从没成功撤离过的人（教学那一单）受伤、掉货打几折
   // 头一家按一共逃掉过几次再打折（下标 = 次数，最后一格以后照最后一格；别家不管）：road 民车和横穿车，cop 警车。刚学会躲车的第 2~4 单放软，车改好了再加回来
   fresh: { road: [1, .84, .88, .94, 1, 1.02, 1.12, 1.28], cop: [1, .66, .74, .84, .92, 1, 1.1, 1.22] },
@@ -106,4 +106,39 @@ export const ROADKIT = {
   tray: { size:2.45, speed:23, turn:15, out:1.65, back:.92, roll:2.6, over:3, range:13, grab:2.16, tip:1.6, lip:.52, up:10, flip:6.7, view:.92, mark:.14, spin:.28, edge:.6, launch:1.28, yaw:.12 },
   hammer: { gap:1, rise:.17, sweep:.61, down:.26, size:4.15, pitch:.38, radius:4, arc:.81, speed:29, up:10, roll:8, hit:.52, chip:1, flight:1.15, splash:5.4, skid:1.45, view:.34, trail:.034, glints:3, shards:16, ribbons:18 },
   tramp: { police:1.12, toss:.29, high:3.6, roll:.16, size:2.38, edge:.95, up:22.6, kick:.56, hop:15.5, tip:1.3, lip:.53, pad:.82, dive:24, grip:3.1, view:.38, fold:.39, wait:2 },
+};
+
+// 抄近道。每行是近道、绕行道、合流后的路。按总趟数换方向、换路，调换顺序也不动路况那串随机数。
+export const BYWAY = {
+  routes: {
+    suburb: [['lane','park','dirt'],['lane','dirt','park']],
+    downtown: [['site','park','mall'],['lane','park','mall']],
+    market: [['lane','park','mall'],['lane','dirt','mall']],
+    highway: [['site','river','dirt'],['site','park','dirt']],
+    harbor: [['site','river','dirt'],['dirt','river','site']],
+    canyon: [['site','river','dirt'],['dirt','river','site']],
+  },
+  share: .356, split: .56, apron: 40, taper: 24, island: 1.4, sign: 3.4, alert: 2.2, merge: 35, clear: 24, easy: 120,
+  // 单边半宽、抓地、平路速度、轮胎声、音高、车尾碎屑颜色
+  lanes: {
+    lane: [2.16,1.2,1.04,'step',1.24,'#f7dbac'], dirt: [4.2,.59,.98,'scrape',.64,'#eabb78'],
+    park: [5.8,.81,1,'clothpull',.72,'#a6db51'], site: [3.65,.97,1.02,'clank',.65,'#e8c78b'],
+    mall: [5.2,1.1,1,'teaclink',.86,'#ffe0ac'], river: [7.4,.91,1.03,'hollowcat',.64,'#b8f6ff'],
+  },
+  // 普通单改道后少了几排原有路障，车速和被挤的次数也不同。教学、特殊单和终局仍用原表。
+  impact: [1.055,1.26,1.46,.93,1.08,1.03],
+  // 近道和宽道各自的碰撞倍率。市场小巷里有两只垃圾桶，追兵又排成一串。
+  hits: { usual:[1.1,.73], market:[.91,.94] },
+  shortcut: 1.09, detour: .749, canal: .836, wide: 5.6, narrow: 3.55, approach: 12, pad: .1, scrape: .22, turn: .004, skid: .24,
+  dust: .055, note: .42, sound: .16, sheet: .6, blind: 1.65, drift: 2.9, stun: .67, step: 5, bump: 2.4,
+  bank: .58, slope: .41, stream: 1.38, wet: .91, splash: .065, mud: .91, gate: .965, gorge: 16, pit: .67, hit: 6, prize: 1.55,
+  stagger: 8, tail: 7, queue: 4.55, binHit: 10, plow: .61, pop: 12, roll: 5, cut: 4, cops: [.86,1.06,1.05,.57,.86,.86],
+  // 岔路布景的远近档、分组间距和水光速度。草卷还用原来木箱的碰撞盒。
+  scenery: { detail: 34, small: 53, row: 16, house: 22, farm: 18, alley: 9, shop: 7.2, bank: 16, rack: 12, stream: 10, flow: 2.4, steam: .66,
+    hay: { x: 1.649999976158142, y: 1.3600000496953726, z: 1.159999966621399 }, pond: 21, banner: 5, window: 94, fringe: 66 },
+  view: 116, rear: 50, ceiling: 8.2, focus: .48, flee: .72, jump: 1.72,
+  display: 1.07, pipe: 14, pipeHalf: 4.65, bore: 2.4, pier: .68, pierHalf: 1, siren: 1.25, swing: 1.72, spin: .76, open: .2, crowd: .91, chicken: 5, ducks: 5, mudN: 24, shards: 35,
+  // 各种小景在本段里占的位置，起点和终点另留过渡带。
+  pos: { cat: .14, bin: .15, chicken: .12, mud: .22, hole: .12, hay: [.18,.57], picnic: .1, bench: .19, exit: .26 },
+  trail: { smoke:3, spray:5, drag:.4, size:.85, chip:.16, speed:3, wet:6, lift:1.8, splash:5, life:.85, dry:.42 },
 };

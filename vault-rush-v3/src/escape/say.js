@@ -46,6 +46,8 @@ class Queue {
       let cap = K.minute - (finish ? 0 : 1);
       if (!finish && !b.focus) {
         if (g.big?.id && !g.big.told) cap--;
+        // 合流已经报过警车了。后面还有横街时，留一个位置给临时横穿车。
+        if (g.ways?.warned && g.R?.cross && g.traffic?.order?.length) cap--;
         if (g.traffic) for (const z of g.traffic.zones) if (!z.told) cap--;
       }
       if (this.log.length >= cap && t - this.log.at(-cap)[0] < 60 || !finish && !b.focus && this.left < (best < 1 ? 2 : 1)) return;

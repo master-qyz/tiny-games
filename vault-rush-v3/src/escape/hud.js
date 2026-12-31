@@ -1,6 +1,6 @@
 import { ECO } from '../data/tune/eco.js';
 import '../ui/coach.css';
-import { CROSS } from '../data/tune.js';
+import { CROSS, BYWAY } from '../data/tune.js';
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
 // 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，两侧的飘字归 floats.js。
 import { PACE } from '../data/tune/quality.js';
@@ -56,8 +56,21 @@ export class Hud {
       this.dash.el,
       h('div.eh-keys', (this.kN = hint('nitro', 'n')), (this.kC = hint('action', 'c')), (this.kO = hint('tool', 'o'))));
     this.kN.lastChild.textContent = L('氮气', 'Nitro'); this.labels(null, null);
+    const w=g.ways;
+    if(w?.active && !w.easy) {
+      const plate=l=>h('b'+(l.fast?'.near':''),raw(ARROW),l.label);
+      this.stack.append(this.split=h('div.eh-split',{hidden:true},plate(w.left),plate(w.right)));
+      const at=s=>s/g.plan.total*100+'%';
+      this.track.append(h('i.eh-divide',{style:{left:at(w.a),width:at(w.b-w.a)}},this.flank=h('i',{hidden:true},icon('siren'))));
+      this.el.prepend(this.linen=h('div.eh-linen'));
+    }
     g.ui.hud.append(this.el);
     this.hpGhost = 1; this.cashV = 0; this.edge = 0; this.tick = 0;
+  }
+  splashWay(sheet) {
+    if(!this.linen) return;
+    this.linen.classList.toggle('mud',!sheet);
+    this.linen.animate([{opacity:0,translate:'0 60%'},{opacity:.88,translate:'0 0',offset:.16},{opacity:.76,offset:.72},{opacity:0,translate:'0 -65%'}],{duration:BYWAY.sheet*1000,easing:'ease-out'});
   }
   _ticks() { const P = this.g.plan; return P.sections.slice(1).map((s) => h('i.t' + (s.type === 'finale' ? '.end' : ''), { style: { left: (s.s0 / P.total) * 100 + '%' } })); }
   /** 风声：星星底下一行小字加五格，搬得越勤亮得越多；没有风声就不画 */
@@ -102,6 +115,12 @@ export class Hud {
     const g = this.g, van = g.van, run = g.run;
     if (this.comboTime > 0 && (this.comboTime -= dt) <= 0) { this.combo.hidden = true; }
     if ((this.tick -= dt) > 0) return; this.tick = 0.04;
+    if(this.split) {
+      const w=g.ways;
+      this.show(this.split,van.s>=w.sign && !w.chosen);
+      this.show(this.flank,w.warned && van.s<w.b+BYWAY.merge);
+      this.cls(this.flank,'right',w.chosen<0);
+    }
     const left = g.bare ? 0 : Math.max(0, g.gross - run.lost);
     this.cashV += (left - this.cashV) * 0.35; if (Math.abs(this.cashV - left) < Math.max(ECO.FACE, left * 0.002)) this.cashV = left;
     this.text(this.cash, money(Math.round(this.cashV)));

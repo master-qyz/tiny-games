@@ -65,6 +65,7 @@ export class Police {
     const kind = r < (h - 0.65) * 0.5 ? 'truck' : r < (h - 0.2) * 0.7 ? 'suv' : 'car';
     const sd = g.rng.chance(0.5) ? 1 : -1;
     const st = front ? this._street() : 0, fs = st || g.van.s + 135, fx = sd * (st ? g.track.half(fs) + 9 : g.track.half(fs) + g.margin(fs, sd) - 1.5); // 近处有横街就从街口冲出来，没有就早早停在前面路边等着
+    if(g.ways?.has(fs)) front = false;
     if (front) front = g.solid.free(null, fs, sd * g.track.half(fs), st ? 5 : 2.4, 9, 12); // 冲出来的地方得空着
     let back = g.rookie ? 36 : C.back; if (!front) while (back < 60 && !g.solid.free(null, g.van.s - back, sd * g.track.half(g.van.s) * 0.45, 1.6, 4, 4)) back += 8;
     const p = front
@@ -114,7 +115,7 @@ export class Police {
     const van = this.g.van, all = this.list; let near = 0, close = 99, n = 0;
     for (let i = 0; i < all.length; i++) {
       const p = all[i]; if (p.gone) continue;
-      if (p.mode !== 'wreck' && p.mode !== 'parked') { const gap = p.s - van.s, d = Math.hypot(gap * 0.7, p.x - van.x); if (d < 6.5) near++; if (Math.abs(gap) < close) close = Math.abs(gap); }
+      if (!p.away && p.mode !== 'wreck' && p.mode !== 'parked') { const gap = p.s - van.s, d = Math.hypot(gap * 0.7, p.x - van.x); if (d < 6.5) near++; if (Math.abs(gap) < close) close = Math.abs(gap); }
       this._draw(p, dt); all[n++] = p;
     }
     all.length = n; this.near = near; this.close = close; this._box(dt, near);
@@ -124,6 +125,7 @@ export class Police {
   _think(p, dt) {
     const g = this.g, van = g.van, h = g.heat;
     if (g.mods.first('police', p, dt) || p.slip > 0) return;
+    if(g.ways?.route(p,dt)) return;
     const flankers = this.list.reduce((a, q) => a + (q !== p && (q.mode === 'flank' || q.mode === 'wind' || q.mode === 'ram')), 0);
     if (!this.squad.think(p, dt)) switch (p.mode) {
       case 'join': if (Math.abs(p.x) < g.track.half(p.s) - 1.6 || (p.t > 2.2 && Math.abs(p.x) < g.track.half(p.s) + g.margin(p.s, p.side) - p.hw)) this._set(p, p.next || (g.rng.chance(0.5 + h * 0.3) ? 'front' : 'tail')); break;
@@ -187,7 +189,7 @@ export class Police {
       let want = clamp(van.v + clamp(err * 1.7, -15, 17), 5, cap); const brake = p.stop != null && (p.stop - p.s) * 1.9 < want;
       if (brake) { want = Math.max(0, (p.stop - p.s) * 1.9); if (p.v > 6 && this.spark() < dt * 30) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
       const join = p.mode === 'join', fast = p.mode === 'ram' ? 11.5 : join ? p.fast : 6.2 + g.heat * 1.4, turn = (p.mode === 'ram' ? 46 : join ? 60 : 26) * dt; if (join) want = Math.max(want, van.v * 0.75);
-      const tx = this._route(p, dt, p.tx ?? p.x); // 主动绕开残骸、路障与车流；贴着玩家打架时会分心
+      const target = this._route(p,dt,p.tx ?? p.x), tx=g.ways?.steer(p,target) ?? target; // 主动绕开残骸、路障与车流；贴着玩家打架时会分心
       if (p.room < 40) { const c = Math.sqrt(p.seeV * p.seeV + 44 * Math.max(0, p.room - 1.6)); if (c < want) { want = c; if (p.v - want > 5 && this.spark() < dt * 26) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } } // 粒子
       let dec = brake ? 62 : 32;
       for(const z of g.traffic.zones) if(z.hold && z.kind && p.s<z.s) {
@@ -217,7 +219,7 @@ export class Police {
     p.s += p.v * dt; p.x += p.vx * dt + curve * p.v * p.v * 0.04 * dt;
     p.roll = damp(p.roll, -p.vx * 0.007, 6, dt);
     const lim = half + g.margin(p.s, Math.sign(p.x)) - p.hw;
-    if (Math.abs(p.x) > lim && p.mode !== 'join') { const sd = Math.sign(p.x); if (p.vx * sd > 6 && p.hit > 0) this._damage(p, 1, -sd, L('警车撞墙', 'Cop hit the wall')); p.x = sd * lim; p.vx *= -0.25; if (this.spark() < dt * 20) g.fx.emit('spark', p.s, p.x + sd * p.hw, 0.6, 2, { drag: 0.8, speed: 3 }); } // 粒子
+    if (!g.ways?.has(p.s) && Math.abs(p.x) > lim && p.mode !== 'join') { const sd = Math.sign(p.x); if (p.vx * sd > 6 && p.hit > 0) this._damage(p, 1, -sd, L('警车撞墙', 'Cop hit the wall')); p.x = sd * lim; p.vx *= -0.25; if (this.spark() < dt * 20) g.fx.emit('spark', p.s, p.x + sd * p.hw, 0.6, 2, { drag: 0.8, speed: 3 }); } // 粒子
     // 坡道与地形：警车也会被坡道弹起来
     const gr = g.ground(p.s, p.x); p.y = gr > p.y ? gr : Math.max(gr, p.y - 9 * dt);
   }
@@ -228,7 +230,7 @@ export class Police {
     const g = this.g, S = g.solid, look = 7 + p.v * 0.66, hw = p.hw + 0.3, near = p.x + clamp(tx - p.x, -2.4, 2.4), own = S.probe(p, near, hw, look, p.mode === 'flank' || p.mode === 'wind' ? VAN : -1), f = S.front; p.av = null; p.room = 99;
     if (own >= look) return tx;
     const lim = g.track.half(p.s) + g.margin(p.s, Math.sign(p.x)) - p.hw; let best = own, bx = null;
-    for (let i = 0; i < OFFS.length; i++) { const x = p.x + OFFS[i]; if (Math.abs(x) > lim) continue; const r = Math.min(look, S.probe(p, x, hw, look, p.mode === 'flank' || p.mode === 'wind' ? VAN : -1)) - Math.abs(OFFS[i]) * 1.3 - Math.abs(x - tx) * 0.4; if (r > best) { best = r; bx = x; } }
+    for (let i = 0; i < OFFS.length; i++) { const x = p.x + OFFS[i]; if (Math.abs(x) > lim || g.ways?.clip(p.s,x,hw,p.branch)!==x && g.ways) continue; const r = Math.min(look, S.probe(p, x, hw, look, p.mode === 'flank' || p.mode === 'wind' ? VAN : -1)) - Math.abs(OFFS[i]) * 1.3 - Math.abs(x - tx) * 0.4; if (r > best) { best = r; bx = x; } }
     if (bx !== null && !S.beside(p, Math.sign(bx - p.x), 0.2)) { p.av = bx; if (own > 7) return bx; }
     p.room = own; p.seeV = Math.max(0, f.VS); return p.av ?? tx;
   }
@@ -352,13 +354,13 @@ export class Police {
   rollOver(b) {
     const g = this.g, k = OVER.fly; if (b.y > b.lift+k.touch || g.over) return;
     for (const p of this.list) {
-      if (p.gone || p.slip > 0 || p.mode === 'wreck' || p.mode === 'parked' || p.s >= g.van.s || Math.abs(p.s-b.s)>p.hl+k.radius || Math.abs(p.x-b.x)>p.hw+k.radius) continue;
+      if (p.gone || p.away || p.slip > 0 || p.mode === 'wreck' || p.mode === 'parked' || p.s >= g.van.s || Math.abs(p.s-b.s)>p.hl+k.radius || Math.abs(p.x-b.x)>p.hw+k.radius) continue;
       this._blind(p); g.storm._cops(); g.audio.play('policespin'); b.onstep = null; b.life = b.t; break;
     }
   }
   cashStun() {
     const g = this.g; let n = 0;
-    for (const p of this.list) if (p.mode !== 'wreck' && p.mode !== 'parked') {
+    for (const p of this.list) if (!p.away && p.mode !== 'wreck' && p.mode !== 'parked') {
       const gap = g.van.s - p.s;
       if (gap > 1 && gap < 42) { this._blind(p); n++; }
       else if (gap <= 1 && gap > -3) { p.vx = Math.sign(p.x - g.van.x) * 7; this._set(p, 'tail'); }

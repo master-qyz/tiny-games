@@ -91,7 +91,7 @@ export class Goods {
     const g = this.g, v = g.van; this.time.value += dt;
     let n = 0; for (const o of this.list) if (!o.dead) {
       this.list[n++] = o; const eta = (o.s - v.s) / Math.max(K.slow, v.v);
-      if (!g.over && !g.tipEnd && !g.say.busy && g.say.clear && g.t > g.introT && eta > K.tell[0] && eta < K.tell[1] && !this.known(o.kind)) g.say.note(GOODS[o.kind].tell(g), K.tell[2], 'good_' + o.kind);
+      if (!g.ways?.apart(o) && !g.over && !g.tipEnd && !g.say.busy && g.say.clear && g.t > g.introT && eta > K.tell[0] && eta < K.tell[1] && !this.known(o.kind)) g.say.note(GOODS[o.kind].tell(g), K.tell[2], 'good_' + o.kind);
     }
     this.list.length = n;
     const m = this.ring; m.visible = this.pop > 0;
