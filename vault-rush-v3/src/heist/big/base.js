@@ -151,7 +151,7 @@ export class BigJob extends CatGate {
 
   update(dt) {
     if (!this.spot) return; const D = this.door, S = this.S; this.t += dt; D.eyes(this.phase === 'wait' ? 1.1 + Math.sin(S.t * 2.1) * 0.25 : 1.4); if (this.peek) this.peek.visible = !!S.areas?.under?.(this.spot.fx + this.spot.dx * 0.5, this.spot.fz + this.spot.dz * 0.5);
-    if (this.phase === 'open') this._jaw(); else if (this.phase !== 'wait' && this.phase !== 'home') { this.tick(dt); if (this.phase === 'move' && !this.rung && this.tail() < BIG.gate) this.bell('gate'); this._dockT(dt); } // 一路没出声：过了大厅正门那道感应器也得响
+    if (this.phase === 'open') this._jaw(); else if (this.phase !== 'wait' && this.phase !== 'home') { this.tick(dt); if (this.phase === 'move' && !this.rung && this.tail() < (this.T.gate ?? BIG.gate)) this.bell('gate'); this._dockT(dt); } // 一路没出声：过了大厅正门那道感应器也得响
   }
   tick() {} pose() {} bump() {} hint() { return L('{throw} 放下', '{throw} Drop'); } keys() { return { action: ['', this.constructor.icon], throw: [L('放下', 'Drop'), 'toss'] }; } roof() {} hit() { return false; } act() {}
 }

@@ -1,4 +1,4 @@
-// 大活一 · 开市金币（信用社）：直径一米，立着。门一开它自己滚走了，铃当场就响。教：追着东西跑
+// 大活一 · 开市金币（信用社）：直径一米，立着。门一开它自己滚走了，这会儿还没人知道。推到车尾跟前感应器才响，保安这时候才往里冲。教：追着东西跑
 // 贴着它推：摇杆朝哪它慢慢往哪拐，越快越难拐；慢下来会晃两圈躺平，撞墙太狠也躺平，按住扶起来。朝着保安滚 = 把他压成一张纸；从背后被扑 = 它替你挡第一下。数在 tune/story.js 的 BIG.coin
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
@@ -21,11 +21,11 @@ export default class BigCoin extends BigJob {
       ready: (t) => { if ((C.phase !== 'out' && C.phase !== 'rest') || C.st !== 'flat') return 0; t.verb = L('扶起来', 'Stand it up'); t.touch = L('扶起', 'Lift'); t.sub = ''; t.val = 0; t.busy = !!S.player.held; return t.busy ? 2 : 1; },
       down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; }, hold: (t, dt) => { t.prog = (t.prog || 0) + (dt * S.mult.get('act')) / this.T.up; S.player.act('grab', 0.1); if (t.prog >= 1) { this.st = 'roll'; this.v = 0; this.tipT = 0; this.lean = 0; S.audio.play('coinup'); this._solid(false); this._grab(); } } });
   }
-  /** 送到面前：顺着舌头滚下来，落地那一刻就响铃，再沿着去车那边的路自己滚几米 */
+  /** 送到面前：顺着舌头滚下来，再沿着去车那边的路自己滚几米。不响铃：第一次推的人得先学会怎么拐 */
   out() { this.st = 'tongue'; this.sT = 0; this.S.audio.play('coinup'); }
   _tongue(dt) {
     const S = this.S, T = this.T, q = this.spot, u = Math.min(1, (this.sT += dt / 0.55)); this.door.along(0.2 + 0.8 * u * u, _v); this.pos.set(q.x + q.dx * _v.z, _v.y - 0.02, q.z + q.dz * _v.z); this.roll += dt * 5; if (u < 1) return;
-    this.pos.y = 0; this.st = 'roll'; this.v = SELF; this.wait = true; this.slip = T.slip; const V = S.van.at; this.to = { x: V.x, z: V.rear + 1.4 }; this.way = S.grid.distField(this.to.x, this.to.z, this.T.r + 0.05); S.audio.play('coinbump'); S.engine.shake(0.2); this.bell('out'); S.hud.radio(L('快追！', 'After it!'), 2.4);
+    this.pos.y = 0; this.st = 'roll'; this.v = SELF; this.wait = true; this.slip = T.slip; const V = S.van.at; this.to = { x: V.x, z: V.rear + 1.4 }; this.way = S.grid.distField(this.to.x, this.to.z, this.T.r + 0.05); S.audio.play('coinbump'); S.engine.shake(0.2); S.hud.radio(L('快追！', 'After it!'), 2.4);
   }
   /** 自己滚的那一段：顺着去车尾的路拐 */
   _self(dt) {
@@ -35,7 +35,7 @@ export default class BigCoin extends BigJob {
 
   // ---------------------------------------------------------------- 扶住、推、松手、猛推
   _grab() {
-    const S = this.S, P = S.player; if (this.st !== 'roll') return; if (this.v < 0.6) this.yaw = Math.atan2(this.pos.x - P.pos.x, this.pos.z - P.pos.z); this.way = null; this.wait = false; this.tipT = 0; this.gT = 1; this.gx = P.pos.x; this.gz = P.pos.z; this._solid(false); S.cancelBusy(); this.hands({ pose: 'push', heft: Math.max(12, (P.st.moveSpeed / (this.T.top * 0.88) - 1) / 0.0105) }); /* 重量按推着走的真实速度折算：追逐那边掐保安进门的时间，看的就是它 */ S.audio.play('pickup');
+    const S = this.S, P = S.player; if (this.st !== 'roll') return; if (this.v < 0.6) this.yaw = Math.atan2(this.pos.x - P.pos.x, this.pos.z - P.pos.z); this.way = null; this.wait = false; this.tipT = 0; this.gT = 1; this.gx = P.pos.x; this.gz = P.pos.z; this._solid(false); S.cancelBusy(); if (!this.told) { this.told = true; S.hud.radio(L('往车尾推，别停！停久了它会倒', 'Push it to the van. Keep it rolling or it tips!'), 3.6); } this.hands({ pose: 'push', heft: Math.max(12, (P.st.moveSpeed / (this.T.top * 0.88) - 1) / 0.0105) }); /* 重量按推着走的真实速度折算：追逐那边掐保安进门的时间，看的就是它 */ S.audio.play('pickup');
   }
   move(dt, mx, mz) {
     const S = this.S, P = S.player, T = this.T, m = Math.min(1, Math.hypot(mx, mz)), k = S.mult.get('move'), top = T.top * k;
