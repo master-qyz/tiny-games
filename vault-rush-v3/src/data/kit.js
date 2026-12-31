@@ -94,6 +94,7 @@ export const BTN = {
   wok: L('架锅','Set wok'), wokOff: L('收锅','Pack'), wokIn: L('下锅','Launch'), wokFly: L('弹回车','Fly'), wokUp: L('扶正','Fix'), wokAll: L('满汉全席','Feast'),
   jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), tramp: L('蹦床','Bounce'), trampOff: L('收回','Pack'),
   tray: L('放茶盘','Park'), trayUp: L('端茶盘','Lift'), trayTip: L('倒！','Tip!'),
+  hammer: L('按住·砸','Smash'), cape: L('红布','Cape'), paws: L('换沙袋','Swap'), steth: L('按住·听','Listen'), whistle: L('吹哨','Blow'), flash: L('闪光弹','Flash'),
 };
 /** 两件放一起会互相拆台的，面板提一句。[道具, 道具, 中, 英] */
 export const ODD = [['hammer','paws','软垫盖不住铁锤的声音','The paws can\'t hush the hammer']];

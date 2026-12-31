@@ -1,7 +1,7 @@
 // 所有平衡数字的总门：只转发，一个数都不写在这里。一块一个主人，块名全局不许重（eco.test 会查）
 export * from './tune/eco.js';      // ECO LOSS
 export * from './tune/body.js';     // BODY
-export * from './tune/heist.js';    // TIME GUARD LOCK HAZARD FEEL
+export * from './tune/heist.js';    // TIME GUARD LOCK HAZARD TIP FEEL
 export * from './tune/escape.js';   // ESCAPE
 export * from './tune/chase.js';    // CHASE
 export * from './tune/rooms.js';    // ROOM DOOR NAP RULE TRUCK RELIC

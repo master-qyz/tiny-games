@@ -89,3 +89,9 @@ test('图标：每件都有，和别的块不撞名', async () => {
   const dir = new URL('../src/ui/icons/', import.meta.url), { ICONS } = await import('../src/ui/icons/kit.js'), all = new Map(); for (const id of [...IDS, ...MATES]) assert.ok(ICONS[id], id); for (const c of COLS) assert.ok(ICONS['sch_' + c], c); assert.ok(existsSync(dir));
   for (const f of readdirSync(dir)) { const m = await import(new URL(f, dir)); for (const k in m.ICONS) { assert.ok(!all.has(k), `${k} 在 ${all.get(k)} 和 ${f} 里都有`); all.set(k, f); } } const { EVENTS, BOUNTIES, MANIFESTS } = await import('../src/data/deals.js'); for (const t of [EVENTS, BOUNTIES, MANIFESTS]) for (const k in t) assert.ok(all.has(t[k].ic) || t[k].ic === 'fragile' || t[k].ic === 'push', k + ' 图标 ' + t[k].ic);
 });
+
+test('每件要按键的道具、白送的闪光弹，按钮上都有名字；代码里用到的按钮名一个不缺', () => {
+  for (const id of [...IDS.filter((k) => ITEMS[k].key), 'flash']) assert.ok(BTN[id], id + ' 按钮没名字');
+  const used = new Set(); const walk = (d) => { for (const f of readdirSync(d, { withFileTypes: true })) { const p = d + '/' + f.name; if (f.isDirectory()) walk(p); else if (p.endsWith('.js')) for (const m of readFileSync(p, 'utf8').matchAll(/BTN\.(\w+)/g)) used.add(m[1]); } };
+  walk(new URL('../src', import.meta.url).pathname); for (const k of used) assert.ok(BTN[k], k + ' 没登记');
+});

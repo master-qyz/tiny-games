@@ -10,7 +10,7 @@ import { key, keyedText, MOUSECAP } from '../core/keys.js';
 import { LOOT, METHODS } from '../data/loot.js';
 import { BTN, TEXT } from '../data/kit.js';
 import { BAG } from '../data/gear.js';
-import { TIME } from '../data/tune/heist.js';
+import { TIME, TIP } from '../data/tune/heist.js';
 import { PRICE } from '../data/tune/kit.js';
 import { nowK } from '../game/price.js';
 import { L } from '../i18n.js';
@@ -47,7 +47,7 @@ const play = (el, name) => { const [k, duration, easing = 'ease-out'] = FX[name]
 
 export class Hud {
   constructor(S) {
-    this.S = S; this.c = {}; this._rt = 0; this.shown = 0; this.rects = []; this.body = [0, 0, 0, 0]; this._mt = 0; this.ban = this.ckB = 0; this._ti = 0; this._tox = this._toy = 0; this._force = -1; this._lt = 0; this.lb = {}; this._lbT = this._kT = 0; this.slots = {};
+    this.S = S; this.c = {}; this._rt = 0; this.shown = 0; this.rects = []; this.body = [0, 0, 0, 0]; this._mt = 0; this.ban = this.ckB = 0; this._tipUp = false; this._tipT = this._gone = 0; this._force = -1; this._lt = 0; this.lb = {}; this._lbT = this._kT = 0; this.slots = {};
     const E = (this.e = {}), num = (name, ic, cls) => h('span.hh-it' + cls, icon(ic), (E[name] = h('b.num')));
     this.root = h('div.hh',
       h('div.hh-scrim'), (E.vig = h('div.hh-vig')), (E.hurt = h('div.hh-hurt')),
@@ -63,7 +63,7 @@ export class Hud {
       (E.stat = h('div.hh-stat', (E.hold = h('div.hh-hold')),
         (E.load = h('div.hh-load', { title: L('车位', 'Van space') }, icon('tab_van'), (E.ldL = h('span')), (E.ldA = h('div.trk.cl', (E.ldG = h('i.g')), (E.ldF = h('i.f')), (E.ldR = h('i.r')), (E.ldT = h('i.t')))), (E.ldB = h('div.trk.cl.tw', { hidden: true }, (E.ldH = h('i.g')), (E.ldE = h('i.f')))), (E.ldN = h('b.num')))))),
       (E.sta = h('div.hh-sta', { title: L('体力（奔跑消耗）', 'Stamina (running uses it)'), html: '<svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="15"/><circle class="v" cx="20" cy="20" r="15" pathLength="100"/></svg>' }, icon('shoes'))),
-      (E.mash = h('div.hh-mash', { hidden: true, role: 'alert' })), (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
+      (E.mash = h('div.hh-mash', { hidden: true, role: 'alert' })), (E.tip = h('div.hh-tip', { hidden: true })), (E.pick = h('i.hh-pick', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
       (E.goal = h('div.hh-edge.aim', { hidden: true } /* 不叫 goal：老街“下一步”那条票就叫 .goal，重名的话它的样式会漏进银行，把提示条撑成半屏大黑框 */, h('i.hpt'), (E.goalI = h('span.gi')), (E.goalT = h('b.num')))),
       (E.arrow = h('div.hh-edge.van', { hidden: true }, h('i.hpt'), icon('tab_van'), (E.arrowT = h('b.num')))),
       (E.mark = h('div.hh-edge.mark', { hidden: true }, h('i.hpt'), icon('winch'), (E.markT = h('b')))),
@@ -87,7 +87,7 @@ export class Hud {
 
   _keys() {
     this.toolText = {}; const k = (n, t, mouse) => h('span', key(n, { mouse }), n === 'tool' || n === 'tool2' ? (this.toolText[n] = document.createTextNode(t)) : t);
-    this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true), k('tool', BTN[this.S.run.kit.tool] || L('道具','Gadget')));
+    this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true), k('tool', BTN[this.S.run.kit.tool] || TEXT[this.S.run.kit.tool]?.name || L('道具','Gadget')));
     const a = this.S.run.kit; if (a.tool2) this.e.keys.append(k('tool2', BTN[a.tool2] || TEXT[a.tool2].name));
   }
 
@@ -199,10 +199,10 @@ export class Hud {
     } else if (!E.mash.hidden) E.mash.hidden = true;
     const show = !grab && t && !t.quiet && S.phase === 'play' && !(t.busy && !q && (P.speed > 1.2 && this._force < S.t)); // “手里占着”只在停下来或按了键时提示，路过不打扰
     if (S.phase === 'play' || S.phase === 'intro') this._labels(dt, t && !t.dim ? t : q ? this._offer(q, t) : null, H0);
-    if (!show) { if (!el.hidden) el.hidden = true; this._tk = null; return; }
+    if (!show) { if (!el.hidden && (grab || S.phase !== 'play' || (this._gone += dt) > TIP.linger)) { el.hidden = E.pick.hidden = true; this._tk = null; } if (!el.hidden) this.tipR = this._tipR; return; } this._gone = 0; // 两样东西中间空一小步，票签留着别闪
     const k = t.verb + '|' + (t.sub || '') + '|' + (t.tap || '') + '|' + t.val + (t.q || '') + t.mode + t.dim + I.touch + (t.busy ? H0?.kind : '') + '|' + (A?.verb || '') + '|' + (q?.verb || '');
     if (k !== this._tk) {
-      const fresh = !this._tk || this._tt !== t; this._tk = k; this._tt = t; const touch = I.touch, press = (m) => (m === 'hold' ? L('按住', 'Hold') : L('点按', 'Tap')), kb = (m, b = 'action') => (touch && b === 'action' ? h('kbd.tch', press(m)) : key(b)), how = (m, b) => (touch && (b || 'action') === 'action' ? null : h('small.hhw', press(m)));
+      const fresh = this._tt !== t, open = el.hidden; this._tk = k; this._tt = t; const touch = I.touch, press = (m) => (m === 'hold' ? L('按住', 'Hold') : L('点按', 'Tap')), kb = (m, b = 'action') => (touch && b === 'action' ? h('kbd.tch', press(m)) : key(b)), how = (m, b) => (touch && (b || 'action') === 'action' ? null : h('small.hhw', press(m)));
       const row = (m, txt, cls = '', b) => h('div.rw' + cls, kb(m, b), how(m, b), h('b', txt));
       const main = q ? (tap ? [h('div.htwo', row('hold', q.verb), row('tap', tap, '.alt'))] : [h('div.kw', kb('hold'), how('hold')), h('div.htx', h('b', q.verb), h('small', q.sub || t.verb))])
         : t.dim ? [icon(t.busy ? { stack: 'stack', sack: 'toss', art: 'fragile', hook: 'winch' }[H0?.kind] || 'lock' : t.lockIc || 'lock'), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)]
@@ -211,21 +211,20 @@ export class Hud {
         : [h('div.kw', kb(t.mode), t.mode === 'hold' ? how('hold') : null), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)];
       const val = t.val ? h('em.num', money(t.val)) : t.q ? h('em.num', t.q) : null;
       el.className = 'hh-tip' + (t.dim && !q ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
-      if (fresh) { this.kick(el, 'rise'); this._ti = 0; this._tox = this._toy = 0; E.goal._ct = E.arrow._ct = E.mark._ct = 0; /* 水滴这一帧就重挑位置 */ }
+      if (open) { this.kick(el, 'rise'); this._tipNew = true; } if (fresh) { E.goal._ct = E.arrow._ct = E.mark._ct = 0; /* 水滴这一帧就重挑位置 */ }
       el.hidden = false; this._tw = el.offsetWidth; this._th = el.offsetHeight;
     }
     const pg = Math.round(clamp(t.prog || 0, 0, 1) * 100); if (this._pg !== pg) { this._pg = pg; this.ring.style.transform = `scaleX(${pg / 100})`; }
-    // 位置：默认在目标上方；会压住倒计时、卡片、按钮或玩家时，改为偏左/偏右、玩家两侧或脚下
-    S.engine.project(_v.set(t.x, t.y, t.z), S.camera, _p); const W = S.engine.w, H = S.engine.h, w = this._tw, hh = this._th, b = this.body, my = (b[1] + b[3]) / 2 - hh / 2;
-    let bi = 0, bs = 1e9, bx = 0, by = 0;
-    for (let i = 0; i < 7; i++) { // 6：目标就在身边时抬高一点，浮在头顶上
-      const top = i === 0 || i > 3, x = clamp(i === 0 || i === 6 ? _p.x - w / 2 : i === 4 ? _p.x - 26 : i === 5 ? _p.x - w + 26 : i === 1 ? b[2] + 12 : i === 2 ? b[0] - 12 - w : (b[0] + b[2] - w) / 2, 8, W - w - 8), y = clamp(i === 6 ? Math.min(_p.y, b[1] - 6) - hh : top ? _p.y - hh : i === 3 ? b[3] + 14 : my, 8, H - hh - 8);
-      let sc = (i === 0 ? 0 : i === 6 ? 120 : i > 3 ? 300 : i === 3 ? 1000 : 900) + (i === this._ti ? 0 : 700) + over(b, x, y, w, hh) * 2.4; for (const r of this.rects) sc += over(r, x, y, w, hh) * r[4];
-      if (sc < bs) { bs = sc; bi = i; bx = x; by = y; }
+    // 位置：跟人不跟目标，固定在脚下，换目标只换字、不挪窝。脚下压住别的面板才换到头顶，换过去就待着，等原来那边空够半秒再回来
+    const W = S.engine.w, H = S.engine.h, w = this._tw, hh = this._th, b = this.body, x = clamp((b[0] + b[2] - w) / 2, 8, W - w - 8), at = (up) => clamp(up ? b[1] - 10 - hh : b[3] + 12, 8, H - hh - 8);
+    const hit = (up) => { let n = 0; const y = at(up); for (const r of this.rects) n += over(r, x, y, w, hh); return n > w * hh * TIP.cover; };
+    if (this._tipNew) { this._tipUp = hit(false) && !hit(true); this._tipT = 0; } else if (this._tipUp ? !hit(false) : hit(false) && !hit(true)) { if ((this._tipT += dt) > TIP.stay) { this._tipUp = !this._tipUp; this._tipT = 0; } } else this._tipT = 0;
+    const y = at(this._tipUp), k2 = this._tipNew ? 1 : 1 - Math.exp(-TIP.ease * dt); this._tipNew = false; this._tx = (this._tx ?? x) + (x - (this._tx ?? x)) * k2; this._ty = (this._ty ?? y) + (y - (this._ty ?? y)) * k2;
+    if (t.plug) E.pick.hidden = true; else { // 金色小箭头点在那件东西上头：字不跟着跑，靠它看出说的是哪件
+      S.engine.project(_v.set(t.x, t.y, t.z), S.camera, _p); const q = E.pick.hidden ? 1 : 1 - Math.exp(-TIP.point * dt); this._px = (this._px ?? _p.x) + (_p.x - (this._px ?? _p.x)) * q; this._py = (this._py ?? _p.y) + (_p.y - (this._py ?? _p.y)) * q;
+      E.pick.style.transform = `translate(${this._px.toFixed(1)}px,${this._py.toFixed(1)}px)`; E.pick.hidden = !(_p.z < 1);
     }
-    if (bi !== this._ti) { this._tox = (this._tx ?? bx) - bx; this._toy = (this._ty ?? by) - by; this._ti = bi; }
-    this._tox = damp(this._tox, 0, 16, dt); this._toy = damp(this._toy, 0, 16, dt); this._tx = bx + this._tox; this._ty = by + this._toy;
-    el.style.transform = `translate(${this._tx.toFixed(1)}px,${this._ty.toFixed(1)}px)`; if (el.hidden) el.hidden = false; this.tipR = [bx - 4, by - 4, bx + w + 4, by + hh + 4];
+    el.style.transform = `translate(${this._tx.toFixed(1)}px,${this._ty.toFixed(1)}px)`; if (el.hidden) el.hidden = false; this._tipR = this.tipR = [x - 4, y - 4, x + w + 4, y + hh + 4];
   }
   /** 灰着的目标被插件接过去按住：触屏按钮上写插件的字 */
   _offer(q, t) { const o = (this._q ||= { prog: 0 }); o.touch = q.touch || q.verb; o.ic = q.ic || t.ic; return o; }
@@ -233,7 +232,7 @@ export class Hud {
   _labels(dt, t, H) {
     const S = this.S, I = S.input, M = S.mods, lk = S.crack.lock, g = S.player.grab, A = S.interact.alt, drive = !!H?.drive;
     if ((this._lbT -= dt) <= 0) { this._lbT = 0.1; for (const n of ['action','throw']) this.lb[n] = lk || g ? null : M.first('label',n) || null;
-      for (const n of ['tool','tool2']) { const id = S.run.kit[n]; this.lb[n] = !id || lk || g ? null : { text:BTN[id], ic:id, ...M.gadget(id,'label',n) };
+      for (const n of ['tool','tool2']) { const id = S.run.kit[n]; this.lb[n] = !id || lk || g ? null : { text:BTN[id] || TEXT[id].name, ic:id, ...M.gadget(id,'label',n) };
         const text = this.toolText[n], next = this.lb[n]?.text; if (text && next && text.data !== next) text.data = next;
       }
     }

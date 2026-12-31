@@ -8,6 +8,7 @@
 //   down(t) / hold(t,dt,held) / up(t,held)；prog 0..1 显示进度环
 //   alt：同一个点再挂抛键 { key:'throw', verb, touch, ic, sec（不写 = 点一下）, ready(t), done(t) }
 // 插件想“按住归我、点按照旧”用 hold 钩子，想把点按截走用 press 钩子，见 mods.js
+import { TIP } from '../data/tune.js';
 export const TAP = 0.25; // 按多久才算按住
 
 export class Interact {
@@ -26,7 +27,7 @@ export class Interact {
       if (!t.near && (Math.abs(t.x - p.x) > t.r || Math.abs(t.z - p.z) > t.r)) continue;
       const d = this.dist(t, p); if (d > t.r) continue; const rd = this._ask(t); if (!rd) continue;
       const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1;
-      const s = d - t.pri * 0.6 - ((dx * fx + dz * fz) / l) * 0.3 * Math.min(1, l) + (rd === 2 ? 2 : 0) - (t === this.cur ? 0.25 : 0);
+      const s = d - t.pri * 0.6 - ((dx * fx + dz * fz) / l) * 0.3 * Math.min(1, l) + (rd === 2 ? 2 : 0) - (t === this.cur ? TIP.keep : 0);
       if (s < bs) { bs = s; best = t; }
     }
     return S.mods.fold('prefer', best) || null;

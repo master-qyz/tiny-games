@@ -71,7 +71,7 @@ export class Bump {
   /** 走这一步之前：前面是围栏、又够快，就先把它撞倒，一点速度都不丢 */
   charge(x, z, vx, vz, R, min) { const r = this.ropes.charge(x, z, vx, vz, R, min); if (!r) return false; this._tumble(x, z, vx, vz); return true; }
   _tumble(x, z, vx, vz) {
-    const S = this.S, v = Math.hypot(vx, vz) || 1; this.hits++; this.trip = 0.5; this.sound('rope', 1); haptics.feel('knock', 0.9); S.engine.shake(0.16); S.puff(this.P.pos, 6); _v.set(x + (vx / v) * 0.5, 0.8, z + (vz / v) * 0.5); S.fx.emit('star', _v, 5, { speed: 3, up: 2.4 }); S.people?.flinch(x, z, 7); this._ring(_v.x, 0.75, _v.z, 1.5); this._word(this.ropes.word, 'rope', 1.05);
+    const S = this.S, v = Math.hypot(vx, vz) || 1; this.hits++; if (!this.P.running && !this.laden()) { this.sound('rope', 0.6); S.puff(this.P.pos, 3); return; } /* 走着蹭倒的，人不绊 */ this.trip = 0.5; this.sound('rope', 1); haptics.feel('knock', 0.9); S.engine.shake(0.16); S.puff(this.P.pos, 6); _v.set(x + (vx / v) * 0.5, 0.8, z + (vz / v) * 0.5); S.fx.emit('star', _v, 5, { speed: 3, up: 2.4 }); S.people?.flinch(x, z, 7); this._ring(_v.x, 0.75, _v.z, 1.5); this._word(this.ropes.word, 'rope', 1.05);
   }
   /**
    * 走完这一步：hit 这一帧有没有碰着，vn 正着撞上去的速度，v0 撞之前多快，(mx, mz) 摇杆，sp 本来该多快。
@@ -81,7 +81,7 @@ export class Bump {
     const S = this.S, G = S.grid, P = this.P, E = BUMP.ease; this.easing = Math.max(0, this.easing - dt);
     if (!hit || !G.hitObj) { if (this.easing > 0 && mag > 0.3) { P.vx = (mx / mag) * sp * 0.9; P.vz = (mz / mag) * sp * 0.9; this.easing = 0; } /* 刚从拐角让出来：接着原来的劲往前走，不用从头起步 */ this.holdT = Math.max(0, this.holdT - dt * 5); this._grow(dt); this.holdK = damp(this.holdK, 0, 14, dt); return; }
     const o = G.hitObj, nx = G.nx, nz = G.nz, x = G.hitX, z = G.hitZ, fresh = this.since > BUMP.gap || (o !== this.last && vn > P.st.moveSpeed * 0.75); this.since = 0; this.last = o; const into = mag > 0.3 ? -(mx * nx + mz * nz) / mag : 0, rope = this.ropes.of(o);
-    if (fresh && vn > BUMP.walk) this.knock(o, x, z, nx, nz, vn, v0); if (rope && into > 0.4 && this.ropes.lean(rope, dt, -nx, -nz, fresh ? vn : 0)) { this._tumble(P.pos.x, P.pos.z, -nx * 2, -nz * 2); return; }
+    if (fresh) { const load = this.laden(); if (load ? vn > BUMP.load : P.running && vn > P.st.moveSpeed * BUMP.fast) this.knock(o, x, z, nx, nz, vn, v0); else if (load && vn > BUMP.jolt[0]) this.jolt(nx, nz, vn); } if (rope && into > 0.4 && this.ropes.lean(rope, dt, -nx, -nz, fresh ? vn : 0)) { this._tumble(P.pos.x, P.pos.z, -nx * 2, -nz * 2); return; }
     let help = false;
     if (into > 0.5 && !P.busy) {
       const dx = mx / mag, dz = mz / mag, R = (P.held?.kind === 'art' ? 0.6 : P.r) - this.slim;
@@ -92,7 +92,7 @@ export class Bump {
       if (side) { const d = Math.min(OUT.d, Math.min(sp, P.st.moveSpeed) * E.side * dt); P.pos.x += OUT.x * d; P.pos.z += OUT.z * d; help = true; this.easing = 0.12; }
       else if (P.held?.kind !== 'art' && this.slim < P.r - E.min && this.holdT < 0.6 && G.free(P.pos.x + dx * 0.34, P.pos.z + dz * 0.34, E.min - 0.005) && G.free(P.pos.x + dx * 0.68, P.pos.z + dz * 0.68, E.min - 0.005)) { this.slim = P.r - E.min; help = true; this.easing = 0.12; }
     }
-    if (into > 0.5 && !help && !rope && P.speed < sp * 0.45) { this.holdT += dt; this.stuck += dt; } else this.holdT = Math.max(0, this.holdT - dt * 3);
+    if (P.running && into > 0.5 && !help && !rope && P.speed < sp * 0.45) { this.holdT += dt; this.stuck += dt; } else this.holdT = Math.max(0, this.holdT - dt * 3);
     const k = this.holdT > BUMP.hold ? 1 : 0; if (k && this.holdK < 0.05) this.sound('push', 0.4); this.holdK = damp(this.holdK, k, k ? 9 : 14, dt);
     if (k) { const H = this.hot; H.o = o; H.x = x; H.z = z; H.nx = nx; H.nz = nz; this.hn = [nx, nz]; if ((this.sweat -= dt) <= 0) { this.sweat = 0.42; _v.set(P.pos.x + nx * 0.2, 1.5, P.pos.z + nz * 0.2); S.fx.emit('water', _v, 2, { speed: 1.4, up: 2.4, size: 0.1 }); _v.set(P.pos.x + nx * 0.5, 0.1, P.pos.z + nz * 0.5); S.fx.emit('dust', _v, 1, { speed: 0.6, up: 0.4, size: 0.18, vel: [nx * 1.2, 0, nz * 1.2] }); } }
     if (!help) this._grow(dt);
@@ -103,7 +103,7 @@ export class Bump {
   /** 推着车的那一帧前后：速度一下掉了、那头又真有东西，就是车头撞上了 */
   before() { const p = this.P.held?.p; if (!p) return null; const Q = (this._q0 ||= {}); Q.p = p; Q.vx = p.vx; Q.vz = p.vz; const h = this.P.held, v = Math.max(0.9, Math.hypot(p.vx, p.vz)), y = h.yaw || 0; if (h.v > 0.05) this.charge(p.x + p.vx * 0.03, p.z + p.vz * 0.03, Math.sin(y) * v, Math.cos(y) * v, p.r + 0.06, 0.45); return Q; } // 车贴着围栏起步也推得倒，不会卡死在绳子前
   shove(dt, Q, mag) {
-    this.holdK = damp(this.holdK, 0, 14, dt); const p = Q?.p, P = this.P; if (!p || p.loaded || P.held?.p !== p) return; const dx = p.vx - Q.vx, dz = p.vz - Q.vz, d = Math.hypot(dx, dz); if (d < 1.15) return;
+    this.holdK = damp(this.holdK, 0, 14, dt); const p = Q?.p, P = this.P; if (!p || p.loaded || P.held?.p !== p) return; const dx = p.vx - Q.vx, dz = p.vz - Q.vz, d = Math.hypot(dx, dz); if (d < BUMP.cart) return;
     const G = this.S.grid, nx = dx / d, nz = dz / d; _v.set(p.x - nx * 0.12, 0, p.z - nz * 0.12); if (!G.resolve(_v, p.r + 0.04, { self: p.c }) || !G.hitObj) return; const fresh = this.since > 0.4; this.since = 0; if (fresh) this.knock(G.hitObj, G.hitX, G.hitZ, nx, nz, Math.max(d, 3), d, true);
     // 整只保险柜在地牛上，重撞只松开把手，货留在碰撞点，重新抓住就能推。
     const S = this.S, v = Math.hypot(Q.vx, Q.vz);
@@ -113,6 +113,13 @@ export class Bump {
   }
 
   // ---------------------------------------------------------------- 撞的那一下
+  /** 手里抱着怕碰的东西：两根以上的金条、钱袋、画、老物件 */
+  laden() { const h = this.P.held; return BIG.has(h?.kind) && !(h.kind === 'stack' && h.bars.length < 2); }
+  /** 抱着货慢慢碰上：人不弹开、不冒字，怀里的东西往前一冲。金塔歪过头照样会倒，画和老物件只晃 */
+  jolt(nx, nz, vn) {
+    const h = this.P.held; this.hits++; this.sound('gold', clamp(vn * 0.14, 0.12, 0.45)); haptics.feel('knock', 0.2);
+    if (h.kind === 'stack') { const k = vn * BUMP.jolt[1] * (0.215 + 0.142 * h.bars.length) * this.P.st.sway; h.vx -= nx * k; h.vz -= nz * k; } else if (h.kind !== 'sack') this.S.carry.bump(vn, 0);
+  }
   knock(o, x, z, nx, nz, vn, v0, cart = false) {
     const S = this.S, P = this.P, [mat, amp, drop] = this.kind(o), M = BUMPMAT[mat] || BUMPMAT.wood, h = P.held, load = cart || BIG.has(h?.kind) && !(h.kind === 'stack' && h.bars.length < 2), graze = !cart && vn < v0 * BUMP.graze && vn < P.st.moveSpeed * 0.8;
     const van = o.tag === 'van', lv = van ? 0 : load ? 2 : P.running && vn > P.st.moveSpeed * 0.95 && !BUMP.soft.includes(o.id) ? 1 : 0, C = BUMP.lv[lv], old = this.tired.get(o), n = old ? Math.max(0, old.n - (this.t - old.t) / BUMP.rest) : 0, k = BUMP.tired[Math.min(BUMP.tired.length - 1, Math.round(n))] * (graze ? 0.35 : clamp(vn / (lv === 1 ? 6 : 4), 0.65, van ? 0.65 : 1.15)); this.tired.set(o, { n: n + 1, t: this.t }); this.hits++;
