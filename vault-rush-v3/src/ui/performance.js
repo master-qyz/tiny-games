@@ -1,4 +1,5 @@
 // 流畅度记录。只在打开时汇总，截图里的数字不会边看边变。
+import { BUILD, verText } from '../core/version.js';
 import { h, fill } from '../core/util.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { L } from '../i18n.js';
@@ -6,7 +7,7 @@ import './performance.css';
 
 const title = L('流畅度记录', 'Performance log'), names = [L('老街', 'Old Street'), L('银行', 'Heist'), L('撤离', 'Getaway')];
 const duration = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2,'0');
-const build = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : L('本地版','Local');
+const build = `${verText} · ${BUILD}`;
 function device() {
   const u = navigator.userAgent, m = u.match(/(CriOS|Edg|Chrome|FxiOS|Firefox|Version)\/([\d.]+)/), ipad = /iPad/.test(u) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1;
   const os = u.match(/(?:CPU (?:iPhone )?OS |Android |Windows NT )([\d._]+)/)?.[1].replaceAll('_','.') || '';

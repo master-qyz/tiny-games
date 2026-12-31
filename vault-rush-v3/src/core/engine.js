@@ -45,7 +45,7 @@ export class Engine {
   setQuality(q, fresh = false) {
     this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
     this.coarse = handheld() || this.auto && this.safety?.force === '1';
-    const old = this.learned; this.saved = old?.device === (this.coarse ? 'touch' : 'pc') ? { ...old.levels } : {};
+    const old = this.learned; this.saved = old?.device === (this.coarse ? 'touch3' : 'pc') ? { ...old.levels } : {};
     this.start = this.mobile ? P.start : P.top; this.ceiling = this.mobile ? P.touch.length - 1 : P.top;
     if (this.auto) this._pick(this.mobile || !TIERS.slice(0, -1).includes(old) ? this.start : TIERS.indexOf(old) * 3 + 2);
     else { this.quality = TIERS.includes(q) ? q : 'high'; this.scale = 1; }
@@ -217,7 +217,7 @@ export class Engine {
     if (was !== this.quality) this._apply(); else this.resize(true);
   }
   resetPace() {
-    Object.assign(this._fps, { t: 0, n: 0, bad: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0 });
+    Object.assign(this._fps, { t: 0, n: 0, bad: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
     this.trend = { t: 0, n: 0, time: 0, cpu: 0 }; this.locked = false;
   }
   // 各场景分开记。存档只认本设备这套分级表，旧的触屏档第一次读时自动失效。
@@ -245,7 +245,7 @@ export class Engine {
     if (!l) this.probeMs = ms;
     if (this.mobile) {
       // 试画不含下一次输入和逻辑，留出余量。按直出、合成两条路径估价，黑幕里一次选到合适档。
-      let to = l; while (to && ms * P.work[to] > P.fit * P.work[l]) to--;
+      let to = l; this.tried = ms; if (ms > P.tough[0]) while (to && ms * P.work[to] > P.tough[1] * P.work[l]) to--;
       const top = Math.min(this.ceiling, this.saved?.['top:' + this.kind] ?? P.touch.length - 1);
       if (to === l && l >= P.start) while (to < top && ms * P.work[to + 1] <= P.lift * P.work[l]) to++;
       if (to === l) return false;
@@ -266,7 +266,7 @@ export class Engine {
   }
   _remember(l) {
     if (!this.kind || this.saved?.[this.kind] === l) return;
-    (this.saved ||= {})[this.kind] = l; this.learned = { device: this.coarse ? 'touch' : 'pc', levels: { ...this.saved } };
+    (this.saved ||= {})[this.kind] = l; this.learned = { device: this.coarse ? 'touch3' : 'pc', levels: { ...this.saved } };
     this.onlearn?.(this.learned);
   }
   _adapt(dt, cpu = 0) {
@@ -283,14 +283,17 @@ export class Engine {
         this.capped = this.locked = false; this.cause = ''; this.resetPace(); return;
       }
     }
-    if (cpu >= P.busy) f.busy++;
+    if (cpu >= P.busy) f.busy++; if (dt > P.late / this.limit) f.late++;
     f.t += dt; f.n++; f.cpu += cpu; f.dev = Math.max(f.dev, Math.abs(1000 * dt - 1000 / P.low)); f.clipped += Math.min(dt, P.spike / 1000);
     if (f.t < P.seconds) return;
-    const fps = f.n / f.t, rate = f.n / f.clipped, work = f.cpu / f.n, steady = f.dev < P.jitter && Math.abs(fps - P.low) < P.lockGap, secs = f.t;
+    const fps = f.n / f.t, rate = f.n / f.clipped, work = f.cpu / f.n, late = f.late / f.n, steady = f.dev < P.jitter && Math.abs(fps - P.low) < P.lockGap, secs = f.t;
     const clear = work < P.retryBusy && f.busy <= f.n * P.busyRatio;
-    f.t = f.n = f.cpu = f.dev = f.clipped = f.busy = 0; this.fps = Math.round(fps);
+    f.t = f.n = f.cpu = f.dev = f.clipped = f.busy = f.late = 0; this.fps = Math.round(fps);
     if (!this.auto || idle) return;
-    const bad = rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
+    const calm = this.mobile && l && late <= P.share, bad = !calm && !(this.mobile && this.blame === this.kind) && rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
+    if (this.mobile && this.fell && !this.capped) { // 降过两级还一样卡：不怪清晰度，升回去，这一处不再降
+      const w = this.fell; if (w.kind !== this.kind || w.l - l < 2) { if (w.kind !== this.kind) this.fell = null; } else if (late > w.late * P.same) { this.blame = this.kind; this.fell = null; this.cause = 'other'; if (l < w.l) return this._level(w.l); } else this.fell = null;
+    }
     if (!bad) {
       f.bad = 0;
       if (!this.capped) { this.locked = this.half = false; this.cause = ''; }
@@ -311,7 +314,8 @@ export class Engine {
       if (this.mobile && !manual && f.bad >= P.bad) this._remember(l);
       return;
     }
-    this.half = half; if (this.mobile && l > P.start) { (this.saved ||= {})['top:' + this.kind] = l - 1; this._remember(l - 1); } // 更清晰的那几级没撑住，记下别再试
+    this.half = half; if (this.mobile && this.fell?.kind !== this.kind) this.fell = { kind: this.kind, l, late };
+    if (this.mobile && l > P.start) { (this.saved ||= {})['top:' + this.kind] = l - 1; this._remember(l - 1); } // 更清晰的那几级没撑住，记下别再试
     this._level(Math.max(0, l - (rate < P.floor ? Math.max(1, l % 3) : 1)));
   }
   /** 世界坐标 → 屏幕像素（相对画布），z>1 表示在相机背后 */

@@ -10,9 +10,10 @@ export const TOUCH = {
   mid: { ...QUALITY.mid, pr: 1.04, mp: [1], msaa: 0, map: 512, bloom: 1, down: 2, lean: 1 },
   low: { ...QUALITY.low, msaa: 0, direct: true },
 };
-// touch 6–8 级只加清晰度（约 1.6、2.2、3.6 百万像素），黑幕里试画估出来不超过 lift 毫秒才上；哪一级没撑住就记下，以后不再试
+// touch 6–8 级只加清晰度（约 1.6、2.2、3.6 百万像素），从第 7 级起步。黑幕里试画不超过 lift 毫秒就升一级，超过 tough[0] 才降到 tough[1] 以内：试画要来回等显卡，比平时连着画慢得多，不能太当真。
+// 局内看慢帧占几成，不看平均：隔一会儿顿一下（界面、声音、系统）降清晰度没用。超过 share 才降；降了两级慢帧还有原来的 same 倍，说明不怪清晰度，升回去不再降。
 export const PACE = {
-  scale: [.7, .85, 1], touch: [.5, .7, .79, .8, .9, 1, 1.25, 1.5, 1.9], work: [.38,.54,.66,.74,.86,1,1.42,1.94,2.96], lift: 9, cost: [.22, .42, 1], top: 8, start: 5,
+  scale: [.7, .85, 1], touch: [.5, .7, .79, .8, .9, 1, 1.25, 1.5, 1.9], work: [.38,.54,.66,.74,.86,1,1.42,1.94,2.96], lift: 9, tough: [26, 20], late: 1.35, share: .12, same: .8, cost: [.22, .42, 1], top: 8, start: 7,
   slow: 19, fit: 13, fast: 10, idle: 7, busy: 15, jitter: 1.2, lockGap: 1, cap: 60, low: 30, margin: 1.5, gate: 3.5, lag: .008, retry: 20, retryBusy: 12, busyRatio: .1,
   settle: 2500, warm: 4000, seconds: 2.5, panic: 24, bad: 2, patient: 8, mild: 54, drop: 57, floor: 45, learn: 30,
   period: 20, heat: 1.085, rise: 1.02, hotFrame: 17, hotCpu: 10, spike: 42, probe: 3, timeout: 1500,

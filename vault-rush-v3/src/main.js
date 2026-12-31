@@ -28,6 +28,7 @@ import { createScreen } from './core/screen.js';
 import { takeCarried } from './core/carry.js';
 import { holdOut, dropOut, outElsewhere } from './core/outlock.js';
 import { prefs, setPref } from './core/prefs.js';
+import { newer, once, renew, verText } from './core/version.js';
 import { achieve, storage } from './core/platform.js';
 import { h } from './core/util.js';
 import { L } from './i18n.js';
@@ -107,10 +108,17 @@ class Game {
     else await this.go('street', { mode: Q.get('mode') || 'title' });
     const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
     this.last = performance.now();
-    if (direct) this.checkup();
+    if (direct) this.checkup(); else if (!pick && !debug) { this.checkVer(true); setInterval(() => this.checkVer(), 300000); }
     this.tick = (t) => this.frame(t); if (!Q.has('noloop')) requestAnimationFrame(this.tick);
   }
 
+  /** 线上有新版：还停在标题就直接换过去，已经在玩就在老街上挂个按钮，等玩家点 */
+  async checkVer(title = false) {
+    if (document.hidden) return 0; const n = await newer(); if (n <= 0) return n;
+    const swap = () => { this.state.flushNow(); renew(n); };
+    if (title && this.name === 'street' && !this.switching && this.cur.mode === 'title' && once(n, sessionStore)) { this.ui.toast(L(`正在换到第 ${n} 版…`, `Updating to build ${n}…`), 'good'); swap(); return n; }
+    this.verBtn ||= this.root.appendChild(h('button.btn.gold.ver-new', { type: 'button', onclick: swap })); this.verBtn.textContent = L(`有新版，点这里更新`, `New version. Tap to update`); return n;
+  }
   /** 直达时连回到标题也不写档。玩家下一次主动点标题页的按钮才接回正常存档。 */
   async checkup() {
     if (this.name !== 'street' || this.switching || this.bench) return;
@@ -234,7 +242,7 @@ class Game {
     // 有的宿主只发 pagehide 或 freeze。多个事件一起到也只存一次，回来后等玩家继续。
     let away = false;
     const hide = () => { if (away) return; away = true; this.skipPace = true; if (!this.bench) this.state.flushNow(); this.pause(true); };
-    const show = () => { if (!away || document.hidden) return; away = false; this.due = 0; this.last = performance.now(); this.skipPace = true; this.engine.resetPace(); if (this.name === 'street' && !this.switching && !this.bench) this.state.pull(); };
+    const show = () => { if (!away || document.hidden) return; away = false; this.due = 0; this.last = performance.now(); this.skipPace = true; this.engine.resetPace(); if (this.name === 'street' && !this.switching && !this.bench) this.state.pull(); if (this.verBtn === undefined && !this.debug && !this.bench) this.checkVer(); };
     document.addEventListener('visibilitychange', () => document.hidden ? hide() : show());
     document.addEventListener('freeze', hide); document.addEventListener('resume', show);
     addEventListener('pagehide', hide); addEventListener('pageshow', show);
@@ -283,7 +291,7 @@ class Game {
       const i = E.renderer.info; i.autoReset = false; i.reset(); E.render(this.cur.scene, this.cur.camera, Math.min(0.25, elapsed)); i.autoReset = true;
       if (!this.switching && !this.paused && !this.skipPace) {
         const cpu = performance.now() - start; this.log.frame(real, cpu, E, this.audio); E._adapt(real, cpu);
-        if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧`, `${E.fps || '…'} fps`); }
+        if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧 · ${E.level} 级 · ${(E.pw * E.ph / 1e6).toFixed(1)} 百万像素 · ${verText}`, `${E.fps || '…'} fps · L${E.level} · ${(E.pw * E.ph / 1e6).toFixed(1)} MP · ${verText}`); }
       }
       this.skipPace = false;
     }

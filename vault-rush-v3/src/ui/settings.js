@@ -1,5 +1,6 @@
 // 设置页、暂停页、二次确认。改完立刻生效，不用点“应用”；换设备（拔手柄、摸一下屏幕）时就地重排，不关页面。
 // 除了存档码和清空，这里改的全是这台设备自己的偏好（core/prefs.js），不进存档
+import { BUILD, REL, verText } from '../core/version.js';
 import { h, fill } from '../core/util.js';
 import { key, keyText } from '../core/keys.js';
 import { haptics } from '../core/haptics.js';
@@ -114,11 +115,17 @@ function saveRows(ctx, redraw) {
 }
 async function askQuit(ctx) { ctx.audio.play('click'); if (await confirmBox(ctx, { title: L('退出到桌面？', 'Quit to desktop?'), body: ctx.game.paused ? L('这一单不算，下次还是同一副牌。', "This job won't count. Same cards next time.") : L('进度已经存好了。', 'Your progress is saved.'), yes: L('退出到桌面', 'Quit to Desktop'), no: L('再玩会儿', 'Keep Playing') })) { ctx.state.flushNow?.(); quit(); } }
 
+/** 手里是第几版；老街上还能当场对一下线上的 */
+function verRow({ game, audio }, run) {
+  const say = h('span', `${verText} · ${BUILD}`), ask = async () => { audio.play('click'); say.textContent = L('正在查…', 'Checking…'); const n = await game.checkVer(true); if (n <= 0) say.textContent = n ? L('没连上，过会儿再试', 'No connection. Try again later') : L(`${verText}，已经是最新`, `${verText}. You're up to date`); else say.textContent = L(`有第 ${n} 版`, `Build ${n} is out`); };
+  return h('div.row-btns.set-ver', say, !run && REL > 0 && !isDesk && h('button.btn.ghost', { type: 'button', onclick: ask }, L('检查更新', 'Check for Update')));
+}
+
 /** 设置页：标题、老街、暂停页都用这一张。行动途中不给碰存档 */
 export function openSettings(ctx) {
   const { ui, audio, input, game } = ctx, box = h('div'), run = !!game.paused; audio.play('open');
   const draw = () => fill(box, h('div.sets', rows(ctx).filter(Boolean)), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
-    run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')), logButton(ctx));
+    run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')), logButton(ctx), verRow(ctx, run));
   // 手柄切到鼠标时选项没变，别在按下和抬起之间把鼠标底下的按钮换掉。
   let touch = input.touch, pad = input.pad.on; const change = () => { if (touch !== input.touch || pad !== input.pad.on) { touch = input.touch; pad = input.pad.on; draw(); } };
   draw(); ctx.settingsDraw = draw; input.watch.add(change);

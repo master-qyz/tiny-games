@@ -1,5 +1,5 @@
 // 猫老板的体检单。只在点按钮或网址带 bench 时加载，不写盘、不发请求上报。
-import pkg from '../../package.json' with { type:'json' };
+import { BUILD, verText } from '../core/version.js';
 import { h } from '../core/util.js';
 import { FrameLog, nextFrame } from '../core/performance.js';
 import { State } from '../game/state.js';
@@ -182,11 +182,10 @@ function machine(e,info) {
   const browser = [ipad ? 'iPad' : ios ? 'iPhone' : navigator.platform, os, ua.match(/CriOS\/[\d.]+/)?.[0], engine ? 'Blink/'+engine : wk ? 'WebKit/'+wk : ff ? 'Gecko/'+ff : ua.slice(0,30)].filter(Boolean).join(' ');
   let gpu = '';
   try { const gl = e.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL || gl.RENDERER); } catch { /* 隐私设置可能不让读 */ }
-  const build = typeof __BUILD_ID__==='string' ? __BUILD_ID__ : L('本地版','Local');
   const q = [L('低画质','Low'),L('中画质','Mid'),L('高画质','High'),L('极致画质','Ultra')][info.quality];
   const lock = info.cap===PACE.low ? L('游戏锁 30','Game cap 30') : info.locked ? L('疑似系统锁 30','Possible OS cap 30') : L(`游戏未锁 30 · 上限 ${info.cap}`,`No 30 cap · Max ${info.cap}`);
   const path = info.fast && !e.safety.reason ? L('触屏加速','Touch acceleration') : L('标准渲染','Standard rendering')+(e.safety.reason ? ' · '+e.safety.reason : '');
-  return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),L(`自动·${q} ${info.level} 级`,`Auto · ${q} L${info.level}`),path,lock,`v${pkg.version} · ${build}`];
+  return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),L(`自动·${q} ${info.level} 级`,`Auto · ${q} L${info.level}`),path,lock,verText,BUILD];
 }
 
 async function copy(text,btn) {
