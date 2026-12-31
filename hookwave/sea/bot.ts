@@ -5,8 +5,8 @@ import type { FishState, SeaInput, SeaState, Temper } from './api';
 import { EDGE, GATE, K, O, at, uv } from './map';
 import { G } from './spec';
 
-/** 对付钩上的鱼：matador 等它冲过来擦身急转；pillar 绕柱子；wave 骑浪往上拔；pull 死拽着往反方向开；follow 跟在后头；still 船不动，只看线收放；idle 什么都不做 */
-export type Fight = 'matador' | 'pillar' | 'wave' | 'pull' | 'follow' | 'still' | 'idle';
+/** 对付钩上的鱼：master 会玩的：侧着拉、它换边就跟着换、喘了就冲刺反拉、浪来了借力、该冲刺才冲刺；straight 只会直着往后拉，看着线收放；matador 等它冲过来擦身急转；pillar 绕柱子；wave 骑浪往上拔；pull 死拽着往反方向开；follow 跟在后头；still 船不动，只看线收放；idle 什么都不做 */
+export type Fight = 'master' | 'straight' | 'matador' | 'pillar' | 'wave' | 'pull' | 'follow' | 'still' | 'idle';
 /** 引鱼：swing 认出是哪种鱼，就用它最爱的那一手；另外三样不管是谁都只用一手：still 静静等；drag 拖着走；hop 一下一下蹦 */
 export type Lure = 'swing' | 'still' | 'drag' | 'hop';
 const HOW: Lure[] = ['still', 'drag', 'hop'], dir = (x: number, z: number, k = 1): { x: number; y: number } => { const l = Math.hypot(x, z) || 1, c = Math.cos(K), s = Math.sin(K); return { x: ((c * x - s * z) / l) * k, y: ((-s * x - c * z) / l) * k }; };
@@ -14,22 +14,44 @@ const fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a), off = 
 
 export class SeaBot {
   /** 反应慢多少秒 */ react = 0.22; /** 斗牛：还差几秒撞上时急转 */ late = 1.3; private q: { t: number; i: SeaInput }[] = []; private side = 1; private run = 0; private out: SeaInput = off();
-  /** 瞄着哪条影子；几时起手里空着、饵几时下的水、金光几时亮的、几时起想把这一竿收了 */ private mark = 0; private idle = -1; private wet = 0; private glow = -1; private quit = -1; /** 它上回冲过来是几时：刚冲过头时横着拽能翻它，先别跟着换边 */ private hot = -9;
+  /** 瞄着哪条影子；几时起手里空着、饵几时下的水、金光几时亮的、几时起想把这一竿收了 */ private mark = 0; private idle = -1; private wet = 0; private glow = -1; private quit = -1; /** 它上回冲过来是几时：刚冲过头时横着拽能翻它，先别跟着换边 */ private hot = -9; /** 会玩的：它的头正往哪边偏、上回看见它朝哪、这会儿该不该冲刺 */ private lean: 1 | -1 = 1; private yaw = 0; private at = 0; private lag = 0; /** 它歇了几口气 */ private puffs = 0; private calm = false;
   /** want 只挑这种脾气；rest 为假：它喘的时候偏不收；lift 为假：金光亮了也不提；hook 为假：漂沉下去也不按；ring 为假：不去落点圈 */
-  constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; /** 它喘的时候：away 背着它使劲、线快红了就停一停（默认），stand 站着收，chase 追着收 */ work?: 'away' | 'stand' | 'chase'; /** 够得着就提，不管它累没累 */ eager?: boolean; lift?: boolean; hook?: boolean; ring?: boolean } = {}) { if (o.react !== undefined) this.react = o.react; }
+  constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; /** 它喘的时候：away 背着它使劲、线快红了就停一停（默认），stand 站着收，chase 追着收 */ work?: 'away' | 'stand' | 'chase'; /** 够得着就提，不管它累没累 */ eager?: boolean; /** 会玩的里头，偏不会的那几样：不冲刺、不看浪、换边了也不跟 */ dash?: boolean; surf?: boolean; swap?: boolean; /** 普通人的手：看见红了才松、松下来才再收；拇指只拉一半；换边要多愣一会儿；它喘的时候一半站着收、一半往后拉；不看浪 */ folk?: boolean; /** 红了还舍不得松 */ greedy?: boolean; lift?: boolean; hook?: boolean; ring?: boolean } = {}) { if (o.react !== undefined) this.react = o.react; }
   play(s: SeaState): SeaInput {
     const i = this.think(s); this.q.push({ t: s.t, i }); while (this.q.length > 1 && this.q[1]!.t <= s.t - this.react) this.q.shift(); this.out = this.q[0]!.t <= s.t - this.react ? this.q[0]!.i : this.out; return this.out;
   }
   private think(s: SeaState): SeaInput { const f = s.hooked; if (f) { this.idle = -1; return this.fight(s, f); } this.glow = -1; return this.lure(s); }
   /** 右手：只看线。红了、快红了就松，垂下来了就收；不红不松就照旧 */
   static hand(s: SeaState) { const f = s.hooked, g = s.tug; if (!f || f.mood === 'belly' || f.mood === 'flip' || g.slack > 0.5) return true; if (g.heat > 0.8 || g.strain > 0.12) return false; return g.heat < 0.45 && g.strain < 0.3 ? true : s.rope.reeling; }
+  private palm(s: SeaState) { return this.o.greedy ? SeaBot.greedy(s) : this.o.folk ? SeaBot.late(s) : SeaBot.hand(s); }
+  /** 手粗的人：不看橙，红了才松，退到一半再按 */
+  static late(s: SeaState) { const f = s.hooked, g = s.tug; if (!f || f.mood === 'belly' || f.mood === 'flip' || g.slack > 0.5) return true; return g.red ? false : g.heat < 0.5 ? true : s.rope.reeling; }
+  /** 贪的人：红了还舍不得松，眼看要断（撑到一半）才松 */
+  static greedy(s: SeaState) { return s.tug.strain > 0.4 ? false : s.tug.strain > 0.05 && !s.rope.reeling ? false : SeaBot.late(s) || (s.tug.red && s.rope.reeling); }
   /** 开到某处 */
   static go(s: SeaState, x: number, z: number, k = 1) { return dir(x - s.boat.x, z - s.boat.z, k); }
   /** 遛钩上的那条。金光一亮就松开再按：提 */
   fight(s: SeaState, f: FishState): SeaInput {
+    if (this.o.fight === 'master') return this.master(s, f); if (this.o.fight === 'straight') { const b = s.boat; return this.land(s, f, { ...this.clear(s, dir(b.x - f.x, b.z - f.z)), reel: this.palm(s) }); }
     const i = f.kind === 'mako' ? this.shark(s, f) : this.mahi(s, f); const calm = f.mood === 'hooked' && !f.surge, F = this.o.fight; if (this.o.rest === false && calm) i.reel = false; else if (calm && F !== 'idle' && F !== 'pull' && F !== 'follow') { const b = s.boat, dx = f.x - b.x, dz = f.z - b.z, W = F === 'still' ? 'stand' : (this.o.work ?? 'away'), ease = s.tug.heat > 0.74; i.reel = SeaBot.hand(s); if (W === 'stand') i.x = i.y = 0; else if (W === 'chase' || f.tired > 0.8) Object.assign(i, dir(dx, dz)); else Object.assign(i, this.clear(s, dir(-dx, -dz, ease ? 0 : 0.8))); }
     if (!s.tug.gold) { this.glow = -1; const was = this.out.reel; if (s.tug.grab) { if (this.o.eager) { const w = s.t % 0.7; i.reel = w > 0.2; } else if (i.reel && !was) i.reel = false; } return i; } /* 够近了还没累垮：先别松手再按，免得提早了被它挣脱 */
     if (this.glow < 0) this.glow = s.t; if (this.o.lift !== false && this.o.fight !== 'idle') { const w = (s.t - this.glow) % 0.5; i.reel = w > 0.1 && w < 0.42; } return i;
+  }
+  /** 金光亮了、够得着了：松开再新按一下就是提；还没累垮的先别碰 */
+  private land(s: SeaState, f: FishState, i: SeaInput): SeaInput {
+    void f; if (!s.tug.gold) { this.glow = -1; if (s.tug.grab && i.reel && !this.out.reel) i.reel = false; return i; } if (this.glow < 0) this.glow = s.t; const w = (s.t - this.glow) % 0.5; i.reel = this.o.lift !== false && w > 0.1 && w < 0.42; return i;
+  }
+  /** 第八稿的打法。它往外冲：侧着拉，它的头偏哪边人就往哪边带；它喘：背着它冲刺、拇指拉到底，快红了就收着点；浪正往后推就趁那一下直着拽；累垮了冲过去提 */
+  private master(s: SeaState, f: FishState): SeaInput {
+    const b = s.boat, o = s.tug, dx = f.x - b.x, dz = f.z - b.z, d = Math.hypot(dx, dz) || 1, dash = this.o.dash !== false, dt = Math.max(1e-3, s.t - this.at), spin = wrapPi(f.yaw - this.yaw) / dt; this.at = s.t; this.yaw = f.yaw;
+    const see = wrapPi(f.yaw + clamp(spin, -6, 6) * 0.2 - Math.atan2(-dx, -dz)); const folk = !!this.o.folk; if (this.o.swap !== false && Math.abs(see) > 0.3) { const n = see > 0 ? 1 : -1; this.lag = n === this.lean ? s.t : this.lag; if (s.t - this.lag > (folk ? 0.35 : 0)) this.lean = n; } const reel = this.palm(s), run = f.mood === 'hooked' && (f.deed === 'flee' || f.deed === 'dart');
+    if (f.mood !== 'hooked' || !run) { const i = f.kind === 'mako' ? this.shark(s, f) : this.mahi(s, f); if (dash && f.deed === 'charge' && b.wind > 0.25) i.dash = true; if (dash && s.ring && !s.ring.lock) i.dash = true; return this.land(s, f, i); }
+    const rest = !f.surge; if (rest && !this.calm) this.puffs++; this.calm = rest; let wave = 0; if (this.o.surf !== false && !folk) for (const q of s.swells) { const e = (b.x - q.x) * fx(q.yaw) + (b.z - q.z) * fz(q.yaw); if (q.h > 0.5 && e > -0.3 * q.w && e < 2 * q.w) wave = Math.max(wave, -(fx(q.yaw) * dx + fz(q.yaw) * dz) / d); }
+    if (!f.surge) { // 它喘着
+      const far = d > G.haul.near - 1; if (f.tired >= G.haul.tame) return this.land(s, f, { ...this.clear(s, dir(dx, dz, far ? 1 : 0)), reel, pull: 1, dash: dash && far && b.wind > 0.15 }); if (folk) return this.land(s, f, { ...(this.puffs % 2 ? { x: 0, y: 0 } : this.clear(s, dir(-dx, -dz, 0.9))), reel, pull: 0.5 }); const ease = o.heat > 0.76; return this.land(s, f, { ...this.clear(s, dir(-dx, -dz, ease ? 0 : 0.9)), reel, pull: o.heat > 0.7 ? 0.4 : 1, dash: dash && !ease && o.heat < 0.62 && b.wind > 0.3 });
+    }
+    if (wave > 0.6 && o.heat < 0.75) return this.land(s, f, { ...this.clear(s, dir(-dx, -dz)), reel, pull: 0.8, dash: dash && b.wind > 0.3 }); // 浪正往后推：趁这一下直着拽
+    const k = o.heat > 0.72 ? 0.5 : d > 24 ? 0.35 : 0, sd = this.lean; return this.land(s, f, { ...this.clear(s, dir(dx * k + dz * sd, dz * k - dx * sd)), reel, pull: folk ? 0.5 : o.heat > 0.6 ? 0.2 : 0.7, dash: dash && d > 24 && b.wind > 0.5 });
   }
   /** 从手里空着，到漂沉下去按那一下 */
   lure(s: SeaState): SeaInput {
@@ -39,7 +61,7 @@ export class SeaBot {
   private seek(s: SeaState): SeaInput {
     const b = s.boat; let best: FishState | null = null, top = 1e9; for (const f of s.fish) { if (f.mood !== 'roam' || f.big || (this.o.want && f.temper !== this.o.want)) continue; const d = Math.hypot(f.x - b.x, f.z - b.z), shy = G.shade.shy[f.temper]?.[0] ?? 0, v = Math.hypot(f.vx, f.vz), k = Math.abs(d - 22) + (d < shy + 3 ? 40 : 0) + (v > 11 ? 25 : 0) + (f.brew > 0.1 ? 30 : 0) + (f.id === this.mark ? -4 : 0); if (k < top) { top = k; best = f; } }
     this.quit = -1; if (this.idle < 0) this.idle = s.t; const o = uv(b.x, b.z); if (!best) return { ...this.clear(s, dir(O.x - b.x + 30, O.z - b.z, o.u * o.u + o.v * o.v > 400 ? 0.8 : 0)), reel: false }; this.mark = best.id; const dx = best.x - b.x, dz = best.z - b.z, d = Math.hypot(dx, dz);
-    if (d > 46) return { ...this.clear(s, dir(dx, dz)), reel: false }; return { ...(b.speed > 5 ? { x: 0, y: 0 } : dir(dx, dz, 0.25)), reel: b.speed < 6 && s.t - this.idle > 0.3 && s.t % 1.1 > 0.2 };
+    if (d > 46) return { ...this.clear(s, dir(dx, dz)), reel: false, dash: this.o.fight === 'master' && this.o.dash !== false && b.wind > 0.2 }; return { ...(b.speed > 5 ? { x: 0, y: 0 } : dir(dx, dz, 0.25)), reel: b.speed < 6 && s.t - this.idle > 0.3 && s.t % 1.1 > 0.2 };
   }
   /** 按住蓄力：摇杆指着它前头一点，落点走到那儿就松手。它跑了、钻进石头里了就不甩，拇指滑出去 */
   private toss(s: SeaState): SeaInput {
@@ -79,4 +101,6 @@ export class SeaBot {
   /** 眼前有石头就往边上让 */
   clear(s: SeaState, p: { x: number; y: number }) { const b = s.boat, c = Math.cos(K), n = Math.sin(K), wx = c * p.x - n * p.y, wz = -n * p.x - c * p.y; let ox = wx, oz = wz; for (const r of s.rocks) { const dx = r.x - b.x, dz = r.z - b.z, d = Math.hypot(dx, dz) - r.r; if (d > 9 || dx * wx + dz * wz < 0) continue; const side = wx * dz - wz * dx > 0 ? -1 : 1, k = 1.6 * (1 - d / 9); ox += side * -wz * k; oz += side * wx * k; } const l = Math.hypot(p.x, p.y); return l < 0.05 ? p : dir(ox, oz, l); }
 }
+/** 镜头转过去 look 弧度以后，同一个世界方向该怎么推摇杆 */
+export function turned(i: SeaInput, look: number): SeaInput { const c = Math.cos(K), n = Math.sin(K), wx = c * i.x - n * i.y, wz = -n * i.x - c * i.y, c1 = Math.cos(K + look), n1 = Math.sin(K + look); return { ...i, x: c1 * wx - n1 * wz, y: -n1 * wx - c1 * wz, look }; }
 export const turnTo = (a: number, b: number) => wrapPi(b - a);

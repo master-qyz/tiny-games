@@ -20,6 +20,8 @@ export class Chain {
   private v = new Float32Array(NC * 3); private q = new Float32Array(NC * 3); private was = new Float32Array(NC * 3); private rest = new Float32Array(NC); private sum = new Float32Array(NC); private pa = new Int16Array(NC); private pb = new Int16Array(NC); private d2 = new Float32Array(NC * 3); private pins: Uint8Array = new Uint8Array(NC);
   /** 抖它一下：从竿尖那头甩出去的一道波，v 约等于甩多高（米） */
   kick(v: number, nx: number, nz: number) { for (let i = 1; i < NC - 1; i++) { const g = i / (NC - 1), a = v * Math.sin(Math.PI * Math.sqrt(g)), c = Math.sin(g * 14) * a * 3, o = i * 3; this.v[o]! += nx * c; this.v[o + 2]! += nz * c; this.v[o + 1]! += a * 4.5; } }
+  /** 整条往一边鼓出去：中段最狠，两头不动 */
+  bow(v: number, nx: number, nz: number) { for (let i = 1; i < NC - 1; i++) { const a = v * 6 * Math.sin((Math.PI * i) / (NC - 1)), o = i * 3; this.v[o]! += nx * a; this.v[o + 2]! += nz * a; this.v[o + 1]! += a * 0.25 * Math.sign(v); } }
   /** 正往下落的这条线比平时沉几成：甩出去的长弧要一口气落下来，不许在天上飘着 */ heavy = 0;
   /** 甩竿时线跟着漂在天上：两头之间鼓起一道高 h 米的弧，出手那一下抖着一道浪。自己不算力，只记着每个点多快，落水以后接着往下掉 */
   loft(dt: number, B: Float32Array, h: number, wave: number, nx: number, nz: number) {

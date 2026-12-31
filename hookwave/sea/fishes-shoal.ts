@@ -14,6 +14,7 @@ import { AQUA, CREAM, P, WHITE, dress, rnd, rr, type Skin } from '../ride/splash
 import type { School, SeaState } from './api';
 import { M, type Marks } from './fishes-marks';
 import type { Fx } from './fx';
+import { swellCarry } from './swell';
 
 const CAP = 208, FLY = 48, LEN = 1.25;
 /** 银身子，青背，一抹粉与金：成团时一片银亮，翻身时闪 */
@@ -24,6 +25,7 @@ interface Flock { of: School | null; d: Float32Array; on: Uint8Array; lit: numbe
 interface Fly { t: number; T: number; x: number; y: number; z: number; lx: number; lz: number; yaw: number; hit: boolean }
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), PO = new THREE.Vector3(), SC = new THREE.Vector3(), MT = new THREE.Matrix4();
 
+/** 浪把这一点的水往前带了几米 */ const CY = { x: 0, z: 0 };
 export class Shoal {
   private mesh: THREE.InstancedMesh; private aI: THREE.InstancedBufferAttribute; private skin: Skin; private mo: Motion; private fl: Flock[] = []; private fly: Fly[] = []; private n = 0; private tick = 0; private boil = 0; private glint = 0;
   constructor(private st: Stage, private fx: Fx, private marks: Marks) {
@@ -35,6 +37,8 @@ export class Shoal {
   reset() { for (const g of this.fl) g.of = null; for (const f of this.fly) f.t = -1; }
   /** 飞着的还有几条（给爆点用） */
   get flying() { let n = 0; for (const f of this.fly) if (f.t >= 0) n++; return n; }
+  /** 附近有没有浪：没有就不用一条条去算 */
+  private rough(s: SeaState, x: number, z: number) { for (const q of s.swells) if (q.h > 0.05 && Math.hypot(x - q.x, z - q.z) < q.half + 62) return true; return false; }
   private put(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number, ph: number, amp: number, bend: number, lit: number) {
     if (this.n >= CAP) return; MT.compose(PO.set(x, y, z), Q.setFromEuler(E.set(pitch, yaw, roll)), SC.setScalar(size)); this.mesh.setMatrixAt(this.n, MT); this.aI.setXYZW(this.n++, ph, amp, bend, lit);
   }
@@ -45,9 +49,9 @@ export class Shoal {
       if (g.of !== c) { // 换了一群（从远处回来的）：从深处慢慢浮上来
         g.of = c; if (g.on.length !== c.n) { g.d = new Float32Array(c.n * N); g.on = new Uint8Array(c.n); } g.d.fill(0); g.on.set(c.on); for (let i = 0; i < c.n; i++) { const o = i * N; g.d[o + YAW] = Math.atan2(-c.vx[i]!, -c.vz[i]!); g.d[o + PH] = rnd() * 40; g.d[o + SEA] = st.seaAt(c.x[i]!, c.z[i]!); g.d[o + SIZE] = LEN * rr(0.86, 1.14); g.d[o + SHOW] = -0.4 * rnd(); }
       }
-      const d = g.d, dist = Math.hypot(c.cx - b.x, c.cz - b.z), idle = smooth(70, 94, dist), stir = clamp(Math.max(c.fear, c.ball * 0.7 * smooth(26, 14, dist))); g.lit = damp(g.lit, 0.25 + 0.55 * stir, 3, dt); g.ph = (g.ph + dt * (2.2 + 4 * stir)) % TAU; let alive = 0;
+      const d = g.d, dist = Math.hypot(c.cx - b.x, c.cz - b.z), idle = smooth(70, 94, dist), surf = dist < 90 && this.rough(s, c.cx, c.cz), stir = clamp(Math.max(c.fear, c.ball * 0.7 * smooth(26, 14, dist))); g.lit = damp(g.lit, 0.25 + 0.55 * stir, 3, dt); g.ph = (g.ph + dt * (2.2 + 4 * stir)) % TAU; let alive = 0;
       for (let i = 0; i < c.n; i++) {
-        const o = i * N; let x = c.x[i]!, z = c.z[i]!; const y = c.y[i]!, vx = c.vx[i]!, vy = c.vy[i]!, vz = c.vz[i]!; if (!c.on[i]) { if (g.on[i]) { g.on[i] = 0; this.toss(x, d[o + SEA]! + y, z, d[o + YAW]!); } continue; } g.on[i] = 1; alive++;
+        const o = i * N; let x = c.x[i]!, z = c.z[i]!; if (surf) { swellCarry(s.swells, x, z, CY); const k = 0.7 * smooth(2, 9, Math.hypot(x - b.x, z - b.z)); x += CY.x * k; z += CY.z * k; } /* 浪过来时跟着水往前荡一段再退回来；快到船边就照规则的位置，别捞了个空 */ const y = c.y[i]!, vx = c.vx[i]!, vy = c.vy[i]!, vz = c.vz[i]!; if (!c.on[i]) { if (g.on[i]) { g.on[i] = 0; this.toss(x, d[o + SEA]! + y, z, d[o + YAW]!); } continue; } g.on[i] = 1; alive++;
         if ((i + this.tick) % 3 === 0) { const h = st.seaAt(x, z); d[o + SEA] = Math.abs(h - d[o + SEA]!) > 1.5 ? h : lerp(d[o + SEA]!, h, 0.75); if (dist < 60) { sea += h; seaN++; } }
         const sp = Math.hypot(vx, vz), up = y > 0, was = d[o + UP]! > 0; let size = d[o + SIZE]!, h = d[o + SEA]!, roll = 0, pitch = 0, lit = g.lit; d[o + SHOW] = c.sink > 0 ? Math.max(0, d[o + SHOW]! - dt * 0.62) : Math.min(1, d[o + SHOW]! + dt * 0.9); const show = smooth(0, 1, d[o + SHOW]!);
         if (idle > 0.01) { const a = t * 0.55 + i; x += Math.cos(a) * 0.8 * idle; z += Math.sin(a) * 0.8 * idle; } // 远处的规则不动它们，画面自己让它们打打转
@@ -61,7 +65,7 @@ export class Shoal {
         d[o + PIT] = damp(d[o + PIT]!, pitch, up ? 16 : 9, dt); d[o + PH] = (d[o + PH]! + dt * TAU * (1.1 + 0.42 * Math.min(9, sp) + (up ? 2.5 : 0))) % 5654.8668; size *= c.sink > 0 ? show : 0.35 + 0.65 * show; this.put(x, h - (1 - show) * 2.4, z, d[o + YAW]!, d[o + PIT]!, roll, size, d[o + PH]!, 0.75 + 0.09 * Math.min(8, sp), clamp(-roll * 0.3, -0.5, 0.5), lit);
         if (boil && stir > 0.3 && !up && dist < 45 && rnd() < 0.045 * stir * (24 / c.n)) { const v = 1.6 + 2 * stir; this.fx.spray.drip(x, h + 0.2, z, 0.7, vx * 0.5, v, vz * 0.5, 2); st.ocean.foam(x + rr(-0.5, 0.5), z + rr(-0.5, 0.5), 0.8 + 0.5 * stir, 0.4); if (rnd() < 0.4) st.ocean.disturb(x, z, 0.5, 0.16); }
       }
-      if (alive && dist < 130) { const R = clamp(c.spread * 1.75 + 1.6, 2.5, 17); this.marks.add(M.shoal, c.cx, c.cz, R, R, 0, clamp((alive * 1.5) / (R * R)) * smooth(-0.3, 1, d[SHOW]!), stir, c.ball, 0, 0.12); if (glint && alive > 6 && dist > 18 && dist < 100 && rnd() < 0.5) { const i = Math.floor(rnd() * c.n); if (c.on[i]) this.fx.pops.add({ x: c.x[i]!, y: d[i * N + SEA]! + 0.35, z: c.z[i]!, kind: P.spark, r0: 0.5 + dist * 0.016, r1: 0.1, life: 0.4, a: WHITE, b: rnd() < 0.5 ? AQUA : CREAM, up: 0.6 }); } }
+      if (alive && dist < 130) { const R = clamp(c.spread * 1.75 + 1.6, 2.5, 17); if (surf) swellCarry(s.swells, c.cx, c.cz, CY); else CY.x = CY.z = 0; this.marks.add(M.shoal, c.cx + CY.x * 0.7, c.cz + CY.z * 0.7, R, R, 0, clamp((alive * 1.5) / (R * R)) * smooth(-0.3, 1, d[SHOW]!), stir, c.ball, 0, 0.12); if (glint && alive > 6 && dist > 18 && dist < 100 && rnd() < 0.5) { const i = Math.floor(rnd() * c.n); if (c.on[i]) this.fx.pops.add({ x: c.x[i]!, y: d[i * N + SEA]! + 0.35, z: c.z[i]!, kind: P.spark, r0: 0.5 + dist * 0.016, r1: 0.1, life: 0.4, a: WHITE, b: rnd() < 0.5 ? AQUA : CREAM, up: 0.6 }); } }
     }
     this.skin.sea.value = seaN ? sea / seaN : 0; this.board(f); const o = this.mesh; o.count = this.n; o.visible = this.n > 0; o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, this.n * 16); o.instanceMatrix.needsUpdate = true; this.aI.clearUpdateRanges(); this.aI.addUpdateRange(0, this.n * 4); this.aI.needsUpdate = true;
   }

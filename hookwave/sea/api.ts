@@ -1,6 +1,6 @@
 // 「一片海」样片的接口。规则（sim）只管运动与判定，不碰画面；画面、镜头、界面、声音只读 SeaState 与 SeaEvent。
 // 坐标与主游戏一致：y 向上，yaw=0 朝 -z，前方 = (-sin yaw, -cos yaw)，yaw 变大是左转。米、弧度、秒。
-// 镜头朝向固定为 map.ts 的 K；(u, v) 是画面坐标：u 往屏幕右，v 往屏幕里（上），用 map.ts 的 at(u, v) 换成世界坐标。
+// 镜头开局朝 map.ts 的 K，玩家能水平转（转过的角度在 SeaInput.look，画面这会儿朝哪看 map.ts 的 FACE）；(u, v) 是没转时的画面坐标，当海图坐标用：u 往右，v 往里，用 at(u, v) 换成世界坐标。
 // 四样东西：船、绳、浪、鱼。所有玩法都从它们来，没有「斗牛成功」「绕柱成功」这类专用判定。
 
 export type Kind = 'sardine' | 'mahi' | 'mako';

@@ -19,7 +19,7 @@ const VS = /* glsl */ `
 attribute vec4 a0, a1, a2; uniform vec3 uCam; uniform vec2 uRes; varying vec2 vQ; varying vec4 vA; varying vec4 vB; varying vec3 vS; varying vec3 vU; varying vec3 vF;
 void main() {
   vec3 o = a0.xyz, A = a1.xyz, f = uCam - o, w, S; float H = a0.w, k = a1.w, D = length(f); f /= D; vec4 c = projectionMatrix * viewMatrix * vec4(o, 1.0); float px = 2.0 * c.w / (projectionMatrix[1][1] * uRes.y), fs = max(0.4, length(A - f * dot(A, f)));
-  if (k > 1.5) { S = vec3(1.0, 0.0, 0.0); vQ = position.xy * 1.6; w = o + vec3(vQ.x, 0.0, vQ.y) * H; vB = vec4(px / H, px / (H * max(0.2, f.y)), 0.0, 0.0); }
+  if (k > 1.5) { S = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])); vQ = position.xy * 1.6; w = o + (S * vQ.x + vec3(-S.z, 0.0, S.x) * vQ.y) * H; /* 横边总顺着画面：镜头转过去了，边还是利落的 */ vB = vec4(px / H, px / (H * max(0.2, f.y)), 0.0, 0.0); }
   else { S = normalize(cross(A, f) + vec3(1e-5, 0.0, 0.0)); vQ = vec2(position.x * 0.44, mix(-0.2, 1.1, position.y * 0.5 + 0.5)); w = o + (A * (vQ.y - ${LINE} - a2.w) + S * vQ.x) * H; vB = vec4(px / H, px / (H * fs), ${LINE} + a2.w, f.y / fs); }
   vA = vec4(k, a2.x, (w.y - a2.y) / H, A.y); vS = S; vU = normalize(A - f * dot(A, f)); vF = f; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
   vec4 n = projectionMatrix * viewMatrix * vec4(w + f * min(1.4, D * 0.2), 1.0); gl_Position.z = n.z / n.w * gl_Position.w; // 往镜头这边让一点再比深浅，别叫浪尖切掉半个

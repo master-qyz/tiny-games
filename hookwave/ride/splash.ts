@@ -102,18 +102,33 @@ export function dress(fish: THREE.Object3D, line = true): Skin {
 // ───── 水帘：一行行水从物体上离开，各走各的抛物线，相邻两行之间拉成一张膜 ─────
 const VF = 32, VEIL_V = /* glsl */ `
 precision highp float;
-in vec4 a0, a1, a2, a3, a4, a5, a6, a7; uniform float uT; out vec4 vU; out vec3 vL; out vec4 vFog; out vec3 vK; out vec3 vWp;
+in vec4 a0, a1, a2, a3, a4, a5, a6, a7; uniform float uT; uniform vec2 uRes; out vec4 vU; out vec3 vL; out vec4 vFog; out vec4 vK; out vec3 vWp; out float vH;
 ${GLSL_LIGHT}
 vec3 at(vec4 O, vec3 S, vec3 V, vec3 W, float v, float g) { float t = max(uT - O.w, 0.0), f = (1.0 - exp(-0.7 * t)) / 0.7; return O.xyz + S * v + (V + W * v * (0.55 + 0.45 * v)) * f - vec3(0.0, g * (t - f) / 0.7, 0.0); }
 void main() {
-  float x = position.x, v = position.y, life = a4.w, tA = uT - a0.w, tB = uT - a1.w, t = mix(tA, tB, x); if (tA > life + 0.2 || tB > life || tB < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vU = vFog = vec4(0.0); vL = vK = vWp = vec3(0.0); return; }
+  float x = position.x, v = position.y, life = a4.w, tA = uT - a0.w, tB = uT - a1.w, t = mix(tA, tB, x); if (tA > life + 0.2 || tB > life || tB < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vU = vFog = vK = vec4(0.0); vL = vWp = vec3(0.0); vH = 0.0; return; }
   vec3 p = mix(at(a0, a2.xyz, a4.xyz, a6.xyz, v, a6.w), at(a1, a3.xyz, a5.xyz, a7.xyz, v, a6.w), x); float s = a7.w + x; p += vec3(sin(s * 1.7 + v * 5.0), 0.7 * sin(s * 2.3 + v * 4.0), cos(s * 1.9 + v * 6.0)) * 0.05 * min(t * 4.0, 1.0) * length(mix(a6.xyz, a7.xyz, x)) * 0.16;
-  vU = vec4(s, v, clamp(t / life, 0.0, 1.0), mix(a2.w, a3.w, x)); vK = vec3(mod(a5.w, 2.0), t, step(2.0, a5.w)); vL = fxLight(p, 1.2); vFog = fxFog(p); vWp = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  vU = vec4(s, v, clamp(t / life, 0.0, 1.0), mix(a2.w, a3.w, x)); vK = vec4(mod(a5.w, 2.0), t, floor(a5.w * 0.5), 2.0 * length(uCam - p) / (projectionMatrix[1][1] * uRes.y)); vL = fxLight(p, 1.2); vFog = fxFog(p); vWp = p; vH = p.y - mix(a0.y, a1.y, x); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`, VEIL_F = /* glsl */ `
 precision highp float; precision mediump sampler2DArray;
-in vec4 vU; in vec3 vL; in vec4 vFog; in vec3 vK; in vec3 vWp; uniform sampler2DArray uAtlas; uniform vec3 uCam;
+in vec4 vU; in vec3 vL; in vec4 vFog; in vec4 vK; in vec3 vWp; in float vH; uniform sampler2DArray uAtlas; uniform vec3 uCam;
 ${GLSL_GUARD}
+vec4 h4(vec2 p) { vec4 q = fract(p.xyxy * vec4(0.1031, 0.1030, 0.0973, 0.1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
+/** 这一列的水膜有多高 0.4..1.1：高一处矮一处，没有一条连着的顶 */
+float crown(float s) { return 0.74 + 0.14 * sin(s * 0.63) + 0.12 * sin(s * 1.71 + 2.0) + 0.1 * sin(s * 4.13 + 5.0); }
+/** 一层飞沫：每格最多一颗，跟着水走；不管水帘怎么拉长，到了屏上都是正圆。n 一格多大，r 最大那几颗的半径（米），z 老了几成 */
+vec2 fleck(vec2 n, float r, float z, float salt) {
+  vec2 q = vU.xy * n, dx = dFdx(q), dy = dFdy(q), i = floor(q); vec4 h = h4(i + salt); vec2 c = 0.32 + 0.36 * h.xy, w = (i + c) / n; float y = w.y / crown(w.x), den = smoothstep(0.1 - 0.5 * z, 0.62 - 0.6 * z, y) * (1.0 - smoothstep(0.55, 1.75, y)) * (1.0 - smoothstep(0.72, 0.98, w.y)) * (1.0 - smoothstep(0.35, 1.0, z));
+  if (h.w > 0.92 * den) return vec2(0.0); float det = dx.x * dy.y - dx.y * dy.x; if (abs(det) < 1e-7) return vec2(0.0); vec2 e = fract(q) - c, px = vec2(e.x * dy.y - e.y * dy.x, e.y * dx.x - e.x * dx.y) / det; // 格子里的位置换成屏上的几个像素
+  float R = min(r * (0.35 + 0.65 * h.z * h.z) * (1.0 - 0.45 * z) / vK.w, 0.3 / max(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y)))), R1 = max(R, 0.85); return vec2((1.0 - smoothstep(R1 - 0.75, R1 + 0.65, length(px))) * min(1.0, R * R / (R1 * R1)) * (0.65 + 0.35 * h.x), px.y / R1);
+}
 void main() {
+  if (vK.z > 1.5) { // 泼起来的碎水：根上一堆厚白沫，往上一缕一缕变薄变透，再往上只剩一颗颗飞沫，看不出哪儿是边；老了整片散成水珠落下去
+    float S = vU.x * 0.13, y = vU.y / crown(vU.x), z = vU.z, k = smoothstep(0.0, 0.5, vU.w); vec4 a = texture(uAtlas, vec3(S * 1.3, vU.y * 0.34 - vK.y * 0.16, 6.0)), b = texture(uAtlas, vec3(vU.x * 0.19 + vU.y * 0.13, vU.y * 0.75 - vK.y * 0.2, 5.0)), c = texture(uAtlas, vec3(vU.x * 0.47 - vU.y * 0.2, vU.y * 1.7 - vK.y * 0.35 + 0.3, 5.0));
+    float g = mix(0.2, 0.0, smoothstep(0.0, 0.5, z)) * a.r + 0.45 * b.r + mix(0.45, 0.6, z) * c.b, sea = mix(1.0, smoothstep(0.0, 0.3 + 0.9 * b.r, vH), smoothstep(0.1, 0.32, z)) /* 离了船以后，贴水那一头也是毛的：落进海里不许齐刷刷一道底边 */, er = 0.5 * y + 0.55 * z * z + 0.12 * z + (1.0 - k) * 0.5, m = smoothstep(er - 0.18, er + 0.26, g) * (1.0 - smoothstep(0.42, 1.2, y)) * (1.0 - smoothstep(0.6, 0.92, vU.y)) * (1.0 - smoothstep(0.42, 0.9, z)), low = (1.0 - smoothstep(0.1, 0.8, y)) * (1.0 - smoothstep(0.25, 0.85, z)), body = m * mix(0.55, 0.97, low) * sea;
+    vec2 f1 = fleck(vec2(0.9, 5.0), 0.15, z, 0.0), f2 = fleck(vec2(1.9, 11.0), 0.09, z, 31.0), f3 = fleck(vec2(3.7, 23.0), 0.055, z, 67.0); vec2 f = f1.x > f2.x ? f1 : f2; f = f.x > f3.x ? f : f3; float dot_ = max(f1.x, max(f2.x, f3.x)) * k, al = body + dot_ * (1.0 - body); if (al > 0.01) al *= rideGuard(vWp, 0.0) * smoothstep(0.0, 0.05, z + vU.y * 0.2 + 0.01); if (al < 0.01) discard;
+    vec3 wh = vec3(0.96, 0.985, 1.0) * vL * (0.86 + 0.3 * a.g), sh = vec3(0.42, 0.80, 0.90) * vL * 0.86; float w = clamp(vK.x * 0.35 + 0.55 * low + smoothstep(er - 0.05, er + 0.45, g) * 0.8, 0.0, 1.0); vec3 col = mix(sh, wh, w); col = mix(col, mix(wh, sh, 0.35 * (1.0 - smoothstep(-0.9, 0.1, f.y))), dot_);
+    gl_FragColor = vec4((col * vFog.w + vFog.rgb) * al, al); return; }
   float s = vU.x * 0.13, v = vU.y, x = vU.z; vec4 a, b; float d, e; // 掀起来的水帘，水纹从根往梢；拖在身后的水带，水纹顺着飞过的路，两边都毛
   if (vK.z > 0.5) { a = texture(uAtlas, vec3(v * 0.8 + 0.2, vU.x * 0.045, 6.0)); b = texture(uAtlas, vec3(v * 0.7 + 0.31, vU.x * 0.11, 5.0)); d = texture(uAtlas, vec3(fract(vec2(v * 2.0, vU.x * 0.3)), 2.0)).r; float q = abs(v * 2.0 - 1.0); e = 0.14 + 0.8 * q * q; }
   else { a = texture(uAtlas, vec3(s, v * 0.42 - vK.y * 0.22, 6.0)); b = texture(uAtlas, vec3(s * 1.7 + 0.31, v * 0.9 - vK.y * 0.35, 5.0)); d = texture(uAtlas, vec3(fract(vec2(s * 2.3, v * 1.6 - vK.y * 0.5)), 2.0)).r; e = 0.5 * v * v * (0.45 + 1.1 * (1.0 - texture(uAtlas, vec3(s * 0.55, 0.3 + vK.y * 0.1, 5.0)).r)) + min(x * 4.0, 1.0) * (1.0 - smoothstep(0.0, 0.06 + 0.6 * texture(uAtlas, vec3(s * 2.9 + 0.2, 0.6 + vK.y * 0.08, 5.0)).r, v)); } // 水甩出去以后根部先断开、发毛，不留一道裁出来似的直边
@@ -126,8 +141,9 @@ void main() {
 /** 一行水：O 出发点（梢头 = O + S），V 整行的初速，W 梢头比根部多出的初速 */
 export interface Row { ox: number; oy: number; oz: number; sx: number; sy: number; sz: number; vx: number; vy: number; vz: number; wx: number; wy: number; wz: number; /** 0..1 厚薄 */ k: number }
 export const row = (): Row => ({ ox: 0, oy: 0, oz: 0, sx: 0, sy: 0, sz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, k: 1 });
+/** 一扇一扇的水。add 里带 mist 的是「泼起来的碎水」：没有硬边，越高越薄，顶上散成一颗颗飞沫（海面那一页的船用它）；不带的照旧 */
 export class Veil {
-  private buf: THREE.InstancedInterleavedBuffer; private a: Float32Array; private n = 0; private end = -1; private ch = new Map<string, { r: Row; t: number; s: number; /** 正在长的那一段占着哪一格，-1 为还没开头 */ at: number; /** 最新那一段占着哪一格，收过尾就是 -1 */ end: number; /** 上回来加行是什么时候 */ seen: number }>(); private mesh: THREE.Mesh;
+  private buf: THREE.InstancedInterleavedBuffer; private a: Float32Array; private n = 0; private end = -1; private ch = new Map<string, { r: Row; t: number; s: number; /** 正在长的那一段占着哪一格，-1 为还没开头 */ at: number; /** 最新那一段占着哪一格，收过尾就是 -1 */ end: number; /** 上回来加行是什么时候 */ seen: number }>(); private mesh: THREE.Mesh; /** 不另说的都按「泼起来的碎水」画（海面那一页整页都开着） */ mist = false;
   constructor(scene: THREE.Object3D, private cap = 224) {
     const g = new THREE.InstancedBufferGeometry(), pos: number[] = [], idx: number[] = [], NV = 7; for (let j = 0; j <= NV; j++) pos.push(0, j / NV, 0, 1, j / NV, 0); for (let j = 0; j < NV; j++) { const i = j * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); } g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     this.a = new Float32Array(cap * VF).fill(-1e3); this.buf = new THREE.InstancedInterleavedBuffer(this.a, VF); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 8; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = cap;
@@ -135,11 +151,11 @@ export class Veil {
   }
   /** 在这条水道上再加一行；隔太久或刚 cut 过就另起一段。
    *  step 为几秒（世界时间）才真的多一行：没到点时只是把最新那一段的头拉到眼前，所以帧率再高、动作再慢，行数都一样，水帘也不会离开船舷 */
-  add(id: string, r: Row, life: number, o: { g?: number; white?: number; gap?: number; /** 水带：水纹顺着飞过的路 */ along?: boolean; step?: number } = {}) {
+  add(id: string, r: Row, life: number, o: { g?: number; white?: number; gap?: number; /** 水带：水纹顺着飞过的路 */ along?: boolean; /** 泼起来的碎水：上沿散成飞沫 */ mist?: boolean; step?: number } = {}) {
     let c = this.ch.get(id); if (!c) this.ch.set(id, (c = { r: row(), t: -9, s: rnd() * 40, at: -1, end: -1, seen: -9 })); const now = T.value, p = c.r, cold = now - c.t >= (o.gap ?? 0.16); c.seen = now;
     if (!cold && now > c.t && (p.k > 0 || r.k > 0)) {
       if (c.at < 0) { c.at = c.end = this.n; this.n = (this.n + 1) % this.cap; }
-      const i = c.at * VF, a = this.a as unknown as number[]; vec(a, i, p.ox, p.oy, p.oz, c.t); vec(a, i + 4, r.ox, r.oy, r.oz, now); vec(a, i + 8, p.sx, p.sy, p.sz, p.k); vec(a, i + 12, r.sx, r.sy, r.sz, r.k); vec(a, i + 16, p.vx, p.vy, p.vz, life); vec(a, i + 20, r.vx, r.vy, r.vz, (o.white ?? 0.5) + (o.along ? 2 : 0)); vec(a, i + 24, p.wx, p.wy, p.wz, o.g ?? 9.8); vec(a, i + 28, r.wx, r.wy, r.wz, c.s);
+      const i = c.at * VF, a = this.a as unknown as number[]; vec(a, i, p.ox, p.oy, p.oz, c.t); vec(a, i + 4, r.ox, r.oy, r.oz, now); vec(a, i + 8, p.sx, p.sy, p.sz, p.k); vec(a, i + 12, r.sx, r.sy, r.sz, r.k); vec(a, i + 16, p.vx, p.vy, p.vz, life); vec(a, i + 20, r.vx, r.vy, r.vz, (o.white ?? 0.5) + (o.along ? 2 : o.mist ?? this.mist ? 4 : 0)); vec(a, i + 24, p.wx, p.wy, p.wz, o.g ?? 9.8); vec(a, i + 28, r.wx, r.wy, r.wz, c.s);
       this.buf.addUpdateRange(i, VF); this.buf.needsUpdate = true; this.end = Math.max(this.end, now + life + 0.2);
     }
     if (!cold && o.step && now - c.t < o.step) return;

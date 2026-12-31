@@ -54,10 +54,10 @@ export const G = {
    * tire 体力：平时每秒、拽着时每秒、被扳一弧度、跳一下、在船边挣扎每秒 */
   wind: { puff: { idle: 0.19, held: 0.12, turn: 0.1, pass: 0.18, leap: 0.24 }, rest: [3.2, 4] as [number, number], limp: 0.72, tire: { mako: [0.003, 0.008] as [number, number], mahi: [0.004, 0.008] as [number, number], turn: 0.006, leap: 0.03, side: 0.012 }, spent: 10 },
   /** 力气：大一号的鱼多有劲（体长比平常大一倍，劲大两倍的几次方）、累到头还剩几成、喘着剩几成；它使劲时把船往它那边拽的劲，力气一般的和特别大的各几倍 */
-  might: { grow: 0.9, worn: 0.5, calm: 0.55, tow: [1, 1.5] as [number, number] },
+  might: { grow: 0.9, /** 累到头往外冲的劲掉几成（前半场几乎不掉，越往后掉得越快） */ fade: 0.7, worn: 0.5, calm: 0.55, tow: [1, 1.5] as [number, number] },
   /** 侧着拽：每秒磨它几成体力（它喘着时打几折）、线松快几成；被扳了几秒就猛一扭头换边（累了撑得更久）、换边时头转快几倍、转多久 */
-  side: { wear: 0.034, calm: 0.6, /** 换边以后死扛原来那边几秒、扛着的时候多使几成劲 */ dig: 1.8, brawn: 0.55, relief: 0.32, nerve: [1.3, 2.1] as [number, number], numb: 1.6, snap: 2.2, flick: 0.5 },
-  haul: { /** 磨它的体力：线绷着按住时每秒几成（再乘绷到几成，越紧越快），喘的时候、它使劲的时候；喘的时候每收回一米又几成 */ wear: 0.1, strain: 0.04, grind: 0.011, /** 绷得越紧磨得越快，快到几次方 */ steep: 1.6,
+  side: { wear: 0.09, calm: 0.6, /** 换边以后死扛原来那边几秒、扛着的时候多使几成劲 */ dig: 1.8, brawn: 0.55, relief: 0.32, nerve: [0.8, 1.3] as [number, number], numb: 1.6, snap: 2.2, flick: 0.5 },
+  haul: { /** 磨它的体力：线绷着按住时每秒几成（再乘绷到几成，越紧越快），喘的时候、它使劲的时候；喘的时候每收回一米又几成 */ wear: 0.09, strain: 0.032, grind: 0.011, /** 绷得越紧磨得越快，快到几次方 */ steep: 1.6,
     /** 踩着油门朝它开：线上只剩几成劲；往反方向开：多添几成劲 */ soft: 0.25, hard: 1.35, /** 停着船收线时，船被它带着走的那点速度每秒刹掉多少：站稳了，线才吃得上劲 */ brace: 2.4,
     /** 喘着也一直往外游，每秒几米（还有劲、快没劲）；船追上来它就跟着加快：最快多快（还有劲、快没劲）、累到几成开始游不动到几成彻底游不动、比船快多少、多使几成劲；被倒着拽时顶得有多死；这时候摇轮子每秒几米 */ swim: [4.2, 1.5] as [number, number], flee: [16, 5] as [number, number], fade: [0.5, 0.9] as [number, number], wary: 2.4, spook: 1.2, yield: 0.12, pull: 2.8,
     /** 喘着还往下潜：每秒沉几米、各种脾气最深潜到几米（越累越浅）；线往上的那份劲提它多灵；使劲冲的时候在多深；离水面多浅才提得动 */ sink: 1.3, deep: { plain: 3.6, double: 4, feint: 4.8, dive: 7, high: 3, skip: 3 } as Record<Temper, number>, heave: 0.2, run: 1.5, shallow: 1.6,

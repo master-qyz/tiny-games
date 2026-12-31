@@ -1,14 +1,14 @@
 // 量具：同一种局面，换不同的开法各玩很多局，看结果是不是真的不一样。测试和调手感都用它。
 import { SeaBot, type Fight } from './bot';
 import type { Coat, FishState, SeaEvent, SeaInput, SeaState, Temper, World } from './api';
-import { GATE, at } from './map';
+import { GATE, SURF, at } from './map';
 import { Sea } from './sim';
 
 export const OPEN: World = { depth: () => 20 }, F = 1 / 60;
 /** 测试直接摆局面要碰的口子 */
 export interface Guts { s: SeaState; ev: SeaEvent[]; tick(dt: number, i: SeaInput): number; bite(f: FishState, steal: boolean, grade?: 0 | 1 | 2): void; wave(x: number, z: number): number; lastT: number; mind: Map<number, Mind>; draw(): Coat; stream(dt: number): void; swellT: number }
 /** 规则心里记着的那些里，测试要看、要摆的几样 */
-export interface Mind { course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; gold: number; close: number; deep: number; slips: number; doomed: boolean; loosed: boolean; beat: number; spent: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number }
+export interface Mind { course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; gold: number; close: number; deep: number; slips: number; doomed: boolean; loosed: boolean; beat: number; spent: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number; /** 被侧着扳了多久、能忍多久、换边以后还死扛几秒、往哪边扛 */ turned: number; nerve: number; dig: number; was: number }
 export const NONE: SeaInput = { x: 0, y: 0, reel: false }, fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a);
 export const sea = (seed: number, u?: number, v?: number) => { const g = new Sea(OPEN, seed) as unknown as Guts; if (u !== undefined) { const p = at(u, v!), b = g.s.boat; b.x = p.x; b.z = p.z; } return g; };
 /** 别的鱼都清走，只留一条，刚咬上钩 */
@@ -83,3 +83,27 @@ export const match = (g: Guts, play: (s: SeaState) => SeaInput, secs: number, hz
     const b = s.boat; if (n) jump(`船 ${b.air ? '飞' : ''}${b.stun > 0 ? '懵' : ''}`, Math.hypot(b.x - bx, b.y - by, b.z - bz)); bx = b.x; by = b.y; bz = b.z;
   } o.gap = Math.max(o.gap, secs - last); return o;
 };
+// ───── 第八稿：谁拖着谁走、侧着拉、浪 ─────
+/** 它憋足劲往外冲的时候怎么拉。站着收、踩油门往后开、冲刺往后开、侧着拉而且它换边就跟着换、侧着拉可是死守一边、只开船不收线地侧着、松着手 */
+export type Haul = 'stand' | 'back' | 'dash' | 'side' | 'stuck' | 'loose';
+/** boat 船沿着线往后走多快（负的是被它拖过去）；out 鱼往外跑多快；heat 平均绷几成；wear 每秒磨几成；edge 侧着拽得多管用；turn 鱼头偏出去几度；jinks 换了几回边；gone 离船远了几米
+ * dig 它换边以后死扛着的那阵、free 别的时候，各是绷几成、每秒磨几成、每秒远几米 */
+export interface War { boat: number; out: number; heat: number; worst: number; wear: number; edge: number; turn: number; jinks: number; gone: number; snap: boolean; red: number; dig: Spell; free: Spell }
+export interface Spell { secs: number; heat: number; wear: number; away: number }
+const spell = (): Spell => ({ secs: 0, heat: 0, wear: 0, away: 0 }), mean = (q: Spell): Spell => (q.secs ? { secs: q.secs, heat: q.heat / q.secs, wear: q.wear / q.secs, away: q.away / q.secs } : q);
+/** 拔河 secs 秒：它一口气不断、不跳、不掉头，好比较拉法。size 是体长的几倍，tired 累到几成，lag 它换边后几秒你才跟过来，pull 拇指往外拉多远；手上快红就松、松下来再收 */
+export function war(temper: Temper, seed: number, way: Haul, o: { size?: number; tired?: number; secs?: number; lag?: number; pull?: number; wave?: boolean; /** 它正喘着（一直喘） */ rest?: boolean } = {}): War {
+  const { g } = pose(seed, temper, 12, !o.rest, 20, -50), s = g.s, b = s.boat, f = s.hooked!, m = g.mind.get(f.id)!, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), r: War = { boat: 0, out: 0, heat: 0, worst: 0, wear: 0, edge: 0, turn: 0, jinks: 0, gone: 0, snap: false, red: 0, dig: spell(), free: spell() };
+  if (!o.wave) { s.swells.length = 0; g.swellT = 1e9; (g as unknown as { rollT: number }).rollT = 1e9; } f.len = (f.kind === 'mako' ? 3 : 1.2) * (o.size ?? 1); f.draw = f.len * (f.kind === 'mako' ? 1.75 : 2.7); f.tired = o.tired ?? 0; m.beat = 9; m.leash = 99; b.vx = b.vz = 0; const secs = o.secs ?? 6, dist = () => Math.hypot(f.x - b.x, f.z - b.z); let on = true, sd = seed % 2 ? 1 : -1, turnAt = -9, next = sd, d0 = dist(), n = 0;
+  for (let i = 0; i < secs / F && s.hooked === f && f.mood === 'hooked'; i++) {
+    const t = i * F, dx = f.x - b.x, dz = f.z - b.z; m.puff = 1; m.push = 0; f.t = Math.min(f.t, 0.5); if (o.rest) f.dur = 9; m.bored = 0; if (o.tired !== undefined) f.tired = Math.min(f.tired, o.tired + 0.1); if (way === 'side' && t - turnAt > (o.lag ?? 0.3)) sd = next; on = way !== 'loose' && (s.tug.heat > 0.84 ? false : s.tug.heat < 0.6 ? true : on);
+    const k = way === 'side' || way === 'stuck' ? push(s, 0, -sd, on) : way === 'back' || way === 'dash' ? push(s, -1, 0, on) : { ...NONE, reel: on }, was = f.tired, l0 = dist(); if (o.pull !== undefined) k.pull = o.pull; g.tick(F, way === 'dash' ? { ...k, dash: true } : k); for (const e of g.ev) { if (e.k === 'jink') { r.jinks++; turnAt = t; next = e.side; } if (e.k === 'snap') r.snap = true; } if (!s.hooked) break;
+    const q = m.dig > 0 ? r.dig : r.free, l = dist(); if (t < 1) { d0 = l; continue; } n++; q.secs += F; q.heat += s.tug.heat * F; q.wear += f.tired - was; q.away += l - l0; r.boat += -(b.vx * dx + b.vz * dz) / l0; r.out += (f.vx * dx + f.vz * dz) / l0; r.heat += s.tug.heat; r.worst = Math.max(r.worst, s.tug.heat); r.wear += f.tired - was; r.edge += s.tug.edge; r.turn += Math.abs(wrap(f.yaw - Math.atan2(-dx, -dz))) * 57.3; if (s.tug.red) r.red += F; r.gone = l - d0;
+  } const N = Math.max(1, n); r.boat /= N; r.out /= N; r.heat /= N; r.wear /= N * F; r.edge /= N; r.turn /= N; r.dig = mean(r.dig); r.free = mean(r.free); return r;
+}
+/** 只来一道远海的浪，船在它前头：照 play 开，记下船顺着浪走了几米、浪在身下时最快最慢多快、骑了几秒、体力剩几成、有没有推一把、骑上浪这两声 */
+export interface Wash { along: number; best: number; low: number; calm: number; surf: number; under: number; wind: number; shove: number; ride: number; air: number; step: number }
+export function wash(seed: number, play: (s: SeaState, under: boolean) => SeaInput, o: { wave?: boolean; secs?: number; hz?: number } = {}): Wash {
+  const g = sea(seed, 20 + seed, -60), s = g.s, b = s.boat, hz = o.hz ?? 60, k = g as unknown as { rollT: number; roll(): void }; s.fish.length = 0; s.schools.length = 0; s.swells.length = 0; g.stream = () => {}; g.swellT = 1e9; k.rollT = 1e9; if (o.wave !== false) k.roll(); const q = s.swells[0], ax = q ? fx(q.yaw) : 0, az = q ? fz(q.yaw) : -1, X = q ? ax : fx(SURF.yaw), Z = q ? az : fz(SURF.yaw), x0 = b.x, z0 = b.z, r: Wash = { along: 0, best: -99, low: 99, calm: 0, surf: 0, under: 0, wind: 1, shove: 0, ride: 0, air: 0, step: 0 }; let px = b.x, py = b.y, pz = b.z;
+  for (let i = 0; i < (o.secs ?? 14) * hz; i++) { const e = q ? (b.x - q.x) * ax + (b.z - q.z) * az : 99, on = !!q && s.swells.includes(q) && q.h > 0.3 && Math.abs(e) < q.w * 2.2; g.tick(1 / hz, play(s, on)); const v = b.vx * X + b.vz * Z; if (on) { r.under += 1 / hz; r.best = Math.max(r.best, v); r.low = Math.min(r.low, v); r.surf += b.surf / hz; if (b.air) r.air += 1 / hz; } else if (!r.under) r.calm = v; r.wind = Math.min(r.wind, b.wind); for (const ev of g.ev) { if (ev.k === 'shove') r.shove++; if (ev.k === 'surf') r.ride++; } r.step = Math.max(r.step, Math.hypot(b.x - px, b.y - py, b.z - pz) * hz); px = b.x; py = b.y; pz = b.z; } r.along = (b.x - x0) * X + (b.z - z0) * Z; return r;
+}
