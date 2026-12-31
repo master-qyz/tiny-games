@@ -17,6 +17,23 @@
 <meta name="apple-mobile-web-app-title" content="撒币大盗">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preload" as="style" id="fonts-pre" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&family=ZCOOL+QingKe+HuangYou&display=swap">
+<style id="boot-css">
+html, body { margin: 0; height: 100%; background: #14504f; }
+#boot { position: absolute; inset: 0; z-index: 200; overflow: hidden; background: radial-gradient(circle at 50% 40%, #23726d, #14504f 42%, #0a2e2d); color: #fff4d8; font: 700 15px/1.4 "Barlow Semi Condensed", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; transition: opacity .45s; user-select: none; -webkit-user-select: none; }
+#boot.out { opacity: 0; pointer-events: none; }
+#boot .bt-art, #boot .bt-logo { opacity: 0; transition: opacity .5s; } #boot .on { opacity: 1; }
+#boot .bt-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+#boot::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0a2e2d55, #0a2e2d00 24%, #0a2e2d00 66%, #071f1ecc 88%, #071f1e); }
+#boot .bt-logo { position: absolute; z-index: 1; left: calc(4vw + env(safe-area-inset-left)); top: calc(4vh + env(safe-area-inset-top)); width: min(38vw, 46vh); height: auto; filter: drop-shadow(0 6px 14px #0006); }
+#boot .bt-bar { position: absolute; z-index: 1; left: calc(6vw + env(safe-area-inset-left)); right: calc(6vw + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom)); }
+#boot .bt-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 9px; text-shadow: 0 1px 3px #000a; }
+#boot span { font-size: clamp(14px, 2.1vmin, 19px); letter-spacing: .02em; } #boot .bt-n { flex: none; font: 800 clamp(22px, 3.6vmin, 34px)/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #ffce3a; font-variant-numeric: tabular-nums; }
+#boot .bt-t { height: 12px; border-radius: 7px; background: #051817cc; border: 2px solid #fff4d855; overflow: hidden; } #boot .bt-t i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(#ffe07a, #ffb52e); transform: translateX(-100%); will-change: transform; transition: transform .35s ease-out; }
+#boot .bt-m { display: flex; justify-content: space-between; margin-top: 8px; min-height: 18px; font-size: 12.5px; font-weight: 600; color: #fff4d8a6; } #boot em { font-style: normal; }
+#boot button { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 30px; border: 0; border-radius: 11px; background: #ef4a2a; color: #fff; font: inherit; font-size: 19px; box-shadow: 0 4px 0 #8f2412; }
+@media (orientation: portrait) { #boot .bt-logo { left: 50%; transform: translateX(-50%); width: min(58vw, 31vh); } #boot .bt-art { object-position: 50% 100%; } }
+@media (prefers-reduced-motion: reduce) { #boot * { transition: none !important; } }
+</style>
 <link rel="stylesheet" href="/src/style.css">
 <link rel="stylesheet" href="/src/core/play.css">
 </head>
@@ -25,11 +42,11 @@
   <canvas id="gl"></canvas>
   <div id="ui"></div>
   <div id="boot">
-    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="#0b3433"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ffc23d" stroke-width="7"/><circle cx="60" cy="60" r="42.500" fill="none" stroke="#b97a08" stroke-width="2.500"/><circle cx="60" cy="60" r="50" fill="none" stroke="#2a1d1a" stroke-width="3" stroke-dasharray="3 23.180" stroke-linecap="round"/>
-      <g class="bt-w" stroke-linecap="round"><path d="M60 26v68M30.600 43l58.800 34M30.600 77l58.800-34" stroke="#b97a08" stroke-width="7"/><path d="M60 26v68M30.600 43l58.800 34M30.600 77l58.800-34" stroke="#ffd98a" stroke-width="3.500"/><g fill="#ef4a2a"><circle cx="60" cy="25" r="5.500"/><circle cx="60" cy="95" r="5.500"/><circle cx="29.700" cy="42.500" r="5.500"/><circle cx="90.300" cy="77.500" r="5.500"/><circle cx="29.700" cy="77.500" r="5.500"/><circle cx="90.300" cy="42.500" r="5.500"/></g><circle cx="60" cy="60" r="13" fill="#ffc23d"/><circle cx="60" cy="60" r="6" fill="#2a1d1a"/></g></svg>
-    <b>撒币大盗</b><span>正在撬锁……</span>
+    <img class="bt-art" alt=""><img class="bt-logo" alt="">
+    <div class="bt-bar"><div class="bt-row"><span>正在撬锁……</span><b class="bt-n">0%</b></div><div class="bt-t" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="bt-m"><em></em><em>%VER%</em></div></div>
   </div>
 </div>
+<script src="/boot.js" data-boot></script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -43,8 +43,8 @@ try {
       e._level(7);sizes.push([e.fastPath,e.cfg.map,e.post.rt.samples,document.querySelector('.set-now').textContent]);
       return sizes;
     });
-    console.log(sizes);assert.deepEqual(sizes.map(r=>r.slice(0,3)),[[true,512,0],[true,1024,4],[true,2048,4],[true,512,0],[true,512,0]]);
-    assert.deepEqual(sizes.map(r=>r[3].split(' ')[0]),['1.6','2.8','4.0','1.0','2.2']);
+    console.log(sizes);assert.deepEqual(sizes.map(r=>r.slice(0,3)),[[true,512,0],[true,1024,4],[true,2048,4],[true,1024,0],[true,1024,0]]);
+    assert.deepEqual(sizes.map(r=>r[3].split(' ')[0]),['1.6','2.8','4.0','2.2','2.2']);
     assert.ok(sizes.every(r=>r[3].includes('30')));
     await snap('settings');
     const test=await p.evaluate(()=>{

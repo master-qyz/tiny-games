@@ -97,11 +97,4 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .wipe.in::before { opacity: 1; transition: opacity .2s .26s; animation-play-state: running; }
 @keyframes wheel { 0% { transform: rotate(0); } 45% { transform: rotate(140deg); } 58% { transform: rotate(120deg); } 100% { transform: rotate(360deg); } }
 
-/* 启动画面：一扇正在转的金库门。字体还没到，字形用什么都要好看 */
-#boot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(circle at 50% 42%, #23726d, var(--teal) 38%, #0a2e2d 100%); color: var(--cream); transition: opacity .4s; }
-#boot::before { content: ''; position: absolute; inset: 12px; border: 2px solid rgba(248, 237, 210, .22); border-radius: var(--r2); pointer-events: none; }
-#boot svg { width: clamp(108px, 24vmin, 172px); height: auto; overflow: visible; } #boot .bt-w { transform-origin: 60px 60px; animation: bt 2.6s cubic-bezier(.6, 0, .3, 1) infinite; }
-@keyframes bt { 0% { transform: rotate(0); } 38% { transform: rotate(150deg); } 52% { transform: rotate(120deg); } 100% { transform: rotate(360deg); } }
-#boot b { font: 400 clamp(46px, 11vmin, 92px)/1 var(--display); letter-spacing: .04em; color: var(--gold); text-shadow: .045em .05em 0 var(--red); } #boot span { font-size: 15px; font-weight: 700; letter-spacing: .14em; color: #b9d3c6; } #boot.out { opacity: 0; pointer-events: none; }
-
-@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal, .modal-wrap { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } .wipe::before { animation: none; } #boot .bt-w { animation: none; } .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal, .modal-wrap { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } .wipe::before { animation: none; } .btn { transition: none; } }

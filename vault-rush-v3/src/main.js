@@ -28,7 +28,7 @@ import { createScreen } from './core/screen.js';
 import { takeCarried } from './core/carry.js';
 import { holdOut, dropOut, outElsewhere } from './core/outlock.js';
 import { prefs, setPref } from './core/prefs.js';
-import { newer, once, renew, verText } from './core/version.js';
+import { newer, once, renew, verOf, verText } from './core/version.js';
 import { achieve, storage } from './core/platform.js';
 import { h } from './core/util.js';
 import { L } from './i18n.js';
@@ -37,7 +37,7 @@ import { syncFull, toggleFull } from './ui/fullscreen.js';
 const Q = new URLSearchParams(location.search);
 const debug = Q.has('debug'), direct = Q.has('bench'), pick = Q.has('pick'); // pick：试玩选关（ui/pick.js），用一份只在内存里的存档
 if (L('zh', 'en') === 'en') {
-  document.title = 'Flat Broke Bandits'; const b = document.querySelectorAll('#boot b,#boot span'); b[0].textContent = 'Flat Broke Bandits'; b[1].textContent = 'Picking the lock…';
+  document.title = 'Flat Broke Bandits';
   // 主屏幕图标下面放得下的是短名；桌面版没有清单这一行
   document.querySelector('meta[name=apple-mobile-web-app-title]')?.setAttribute('content', 'Flat Broke'); const m = document.querySelector('link[rel=manifest]'); if (m) m.href = m.href.replace('manifest.webmanifest', 'en-manifest.webmanifest');
 }
@@ -71,7 +71,7 @@ class Game {
     if (!direct) bindSave();
     else if (!pick) this.resumeSave = () => { this.resumeSave = null; state.storage = storage; state.pull(); bindSave(); this.feats(null,true); state.save(); };
     this.engine = new Engine(document.getElementById('gl'), { quality: Q.get('q') || prefs.quality, learned: prefs.tier, onlearn: (q) => setPref('tier', q) });
-    initMaterials(this.engine); // 要赶在第一个场景搭起来之前：以前进过一次银行才认画质档，低画质的机器在老街上一直跑着最贵的着色器和最细的人
+    globalThis.__boot?.go(.76); initMaterials(this.engine); // 要赶在第一个场景搭起来之前：以前进过一次银行才认画质档，低画质的机器在老街上一直跑着最贵的着色器和最细的人
     this.engine.shakeScale = prefs.shake; this.engine.renderer.debug.checkShaderErrors = debug; // 正式版不查着色器日志，省掉每次首用的同步等待
     this.input = new Input(document.getElementById('ui'));
     this.ui = new UI(document.getElementById('ui'), this.engine);
@@ -81,6 +81,7 @@ class Game {
       const { AudioMan } = await import('./audio/audio.js');
       this.audio = new AudioMan(prefs);
     } catch (e) { console.warn('audio 不可用', e); this.audio = new Proxy({}, { get: () => () => {} }); }
+    globalThis.__boot?.go(.79);
     const unlock = () => this.audio.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
     // 桌面版允许直接播放。纯手柄不会触发网页的鼠标或键盘手势。
@@ -98,7 +99,7 @@ class Game {
 
     this.back = this.state.d.out && await outElsewhere() ? null : this.state.resumeOut(); // 上一单中途关了网页：先收尾，老街上飘一句。另一页正打着的那一单不碰
     this.feats(null, true); this.state.bus.on('chapter', () => this.feats()); // 平台成就：以前记下的开机再报一遍；金猫到家不走结算，听换章
-    await fonts;
+    globalThis.__boot?.go(.81); await fonts; globalThis.__boot?.go(.9, 2400); // 搭街这一两秒主线程很忙，条由浏览器自己往前补
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || 'corner';
     const opt = { over: Q.has('over') ? !!n('over') : undefined, ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
     if (direct) await this.go('street', { mode: 'title' });
@@ -106,18 +107,20 @@ class Game {
     else if (start === 'escape') await this.go('escape', { run: this.fakeRun(place, { ...opt, load:n('load') }) });
     else if (pick) this.pickOne(); // 开机那块牌子照样收，选关页自己把街转出来
     else await this.go('street', { mode: Q.get('mode') || 'title' });
-    const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
+    globalThis.__boot?.done(); this.fetchRest();
     this.last = performance.now();
     if (direct) this.checkup(); else if (!pick && !debug) { this.checkVer(true); setInterval(() => this.checkVer(), 300000); }
     this.tick = (t) => this.frame(t); if (!Q.has('noloop')) requestAnimationFrame(this.tick);
   }
 
+  /** 首页先开，银行和公路那几块在后面悄悄下好，点出发时不用等 */
+  fetchRest() { for (const f of globalThis.__LOAD?.later || []) document.head.append(h('link', { rel: 'modulepreload', href: f })); }
   /** 线上有新版：还停在标题就直接换过去，已经在玩就在老街上挂个按钮，等玩家点 */
   async checkVer(title = false) {
     if (document.hidden) return 0; const n = await newer(); if (n <= 0) return n;
     const swap = () => { this.state.flushNow(); renew(n); };
-    if (title && this.name === 'street' && !this.switching && this.cur.mode === 'title' && once(n, sessionStore)) { this.ui.toast(L(`正在换到第 ${n} 版…`, `Updating to build ${n}…`), 'good'); swap(); return n; }
-    this.verBtn ||= this.root.appendChild(h('button.btn.gold.ver-new', { type: 'button', onclick: swap })); this.verBtn.textContent = L(`有新版，点这里更新`, `New version. Tap to update`); return n;
+    if (title && this.name === 'street' && !this.switching && this.cur.mode === 'title' && once(n, sessionStore)) { this.ui.toast(L(`正在更新到 ${verOf(n)}…`, `Updating to ${verOf(n)}…`), 'good'); swap(); return n; }
+    this.verBtn ||= this.root.appendChild(h('button.btn.gold.ver-new', { type: 'button', onclick: swap })); this.verBtn.textContent = L(`有新版本 ${verOf(n)}，点这里更新`, `Update to ${verOf(n)}`); return n;
   }
   /** 直达时连回到标题也不写档。玩家下一次主动点标题页的按钮才接回正常存档。 */
   async checkup() {
@@ -206,7 +209,7 @@ class Game {
     if (this.switching) return;
     this.switching = true; this._busy(); const at = name === 'heist' ? params.run?.place.id : name === 'street' ? name : null; if (at) this.audio.warmPlace?.(at); // 那边要用的声音先合成，备好过的不会重来
     try {
-      const Cls = await LOAD[name]();
+      const Cls = await LOAD[name]().catch((e) => { if (!globalThis.__LOAD) throw e; this.state.flushNow(); renew(Date.now().toString(36)); return new Promise(() => {}); }); // 刚发新版，这一块已经换掉了：存好档重新打开
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
         this.log.flush(); this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
@@ -216,7 +219,7 @@ class Game {
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
         await breathe(); this.log.enter(name); this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
-        await this.cur.enter(params);
+        await this.cur.enter(params); globalThis.__boot?.go(.97, 2400);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;
         const E = this.engine, { scene, camera } = this.cur; await breathe(); await primeFaces(scene, breathe); await E.warm(scene, camera, this.cur.views?.(), true); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (await E.probe(scene, camera)) { await E.warm(scene, camera, [], true); if (!E.level) await E.probe(scene, camera); } } this.warming = false;
@@ -336,4 +339,4 @@ class Game {
 /** 沙箱里 sessionStorage 可能不能用 */
 function sessionStore(k, v) { try { return v === undefined ? sessionStorage.getItem(k) : sessionStorage.setItem(k, v); } catch { return null; } }
 
-new Game().boot().catch((e) => { console.error(e); const s = document.querySelector('#boot span'); if (s) s.textContent = L('启动失败：', 'Failed to start: ') + e.message; });
+new Game().boot().catch((e) => { console.error(e); globalThis.__boot?.fail(L('启动失败：', 'Failed to start: ') + e.message, () => location.reload()); });

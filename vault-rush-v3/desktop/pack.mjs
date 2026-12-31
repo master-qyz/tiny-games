@@ -24,7 +24,7 @@ export function dress(html) {
 async function stage(keep) {
   if (!keep) {
     const r = spawnSync(process.execPath, [join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', GAME, '--emptyOutDir', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' }); if (r.status) throw new Error('游戏没构建成');
-    for (const f of readdirSync(GAME)) if (f !== 'index.html') rmSync(join(GAME, f), { recursive: true }); // public/ 里的主屏幕图标和清单，桌面版用不着
+    for (const f of readdirSync(GAME)) if (!['index.html', 'boot', 'shops'].includes(f)) rmSync(join(GAME, f), { recursive: true }); // public/ 里的主屏幕图标和清单，桌面版用不着
     const p = join(GAME, 'index.html'), html = dress(readFileSync(p, 'utf8')); writeFileSync(p, html); await (await import('./fonts.mjs')).build(html, join(GAME, 'fonts'));
   } else if (!existsSync(join(GAME, 'fonts/fonts.css'))) throw new Error('app/game 里还没有现成的，去掉 --keep 先打一次');
   for (const f of SHELL) cpSync(join(HERE, f), join(APP, f)); cpSync(join(HERE, 'icon'), join(APP, 'icon'), { recursive: true, filter: (f) => !/\.(ico|icns)$/.test(f) });

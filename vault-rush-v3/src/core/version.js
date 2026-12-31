@@ -2,7 +2,8 @@
 import { L } from '../i18n.js';
 export const REL = typeof __REL__ === 'number' ? __REL__ : 0;
 export const BUILD = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : L('本地版', 'Local');
-export const verText = REL ? L(`第 ${REL} 版`, `Build ${REL}`) : L('本地版', 'Local');
+/** 版本号：主号.次号.第几次发布 */
+export const verOf = (n) => `v1.0.${n}`, verText = REL ? verOf(REL) : L('本地版', 'Local');
 const web = () => REL > 0 && /^https?:$/.test(globalThis.location?.protocol || '');
 /** 线上比手里新就返回那个版号；已经最新返回 0；没查成返回 -1 */
 export async function newer(get = globalThis.fetch, rel = REL, on = web()) {

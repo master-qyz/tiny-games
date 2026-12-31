@@ -1,6 +1,6 @@
 // 设置页、暂停页、二次确认。改完立刻生效，不用点“应用”；换设备（拔手柄、摸一下屏幕）时就地重排，不关页面。
 // 除了存档码和清空，这里改的全是这台设备自己的偏好（core/prefs.js），不进存档
-import { BUILD, REL, verText } from '../core/version.js';
+import { REL, verOf, verText } from '../core/version.js';
 import { h, fill } from '../core/util.js';
 import { key, keyText } from '../core/keys.js';
 import { haptics } from '../core/haptics.js';
@@ -116,7 +116,7 @@ async function askQuit(ctx) { ctx.audio.play('click'); if (await confirmBox(ctx,
 
 /** 手里是第几版；老街上还能当场对一下线上的 */
 function verRow({ game, audio }, run) {
-  const say = h('span', `${verText} · ${BUILD}`), ask = async () => { audio.play('click'); say.textContent = L('正在查…', 'Checking…'); const n = await game.checkVer(true); if (n <= 0) say.textContent = n ? L('没连上，过会儿再试', 'No connection. Try again later') : L(`${verText}，已经是最新`, `${verText}. You're up to date`); else say.textContent = L(`有第 ${n} 版`, `Build ${n} is out`); };
+  const say = h('span', L('版本 ', 'Version ') + verText), ask = async () => { audio.play('click'); say.textContent = L('正在查…', 'Checking…'); const n = await game.checkVer(true); if (n <= 0) say.textContent = n ? L('没连上，过会儿再试', 'No connection. Try again later') : L(`${verText}，已经是最新`, `${verText}. You're up to date`); else say.textContent = L(`有新版本 ${verOf(n)}`, `${verOf(n)} is out`); };
   return h('div.row-btns.set-ver', say, !run && REL > 0 && !isDesk && h('button.btn.ghost', { type: 'button', onclick: ask }, L('检查更新', 'Check for Update')));
 }
 
