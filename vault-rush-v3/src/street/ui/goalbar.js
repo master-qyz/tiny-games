@@ -44,9 +44,11 @@ export function mountGoal(S, U) {
     if (!g) { const old = last?.seed === d.seed ? last.g : d.stat.runs === 1 ? { ...todo({ ...d, stat: { ...d.stat, runs: 0 } }), have: 1 } : null; paint(old && old.id !== x.id && !x.extra && done(d, old) ? { ...old, have: old.need } : x); }
     want = x; if (phase) return; if (done(d, g)) { phase = 'done'; t = 0; b.set(1); go.hidden = true; el.classList.add('done'); S.audio.play('stepdone', { delay: .25 }); } else { if (x.id !== g.id) { shown = null; kick(el, 'in'); } paint(x); } last = { seed: d.seed, g: x };
   }
+  const sizes = S.engine.coarse && globalThis.ResizeObserver ? new ResizeObserver(([e]) => { if (wide !== e.contentRect.width) { wide = e.contentRect.width; snug(); } }) : null;
+  sizes?.observe(el);
   function update(dt) {
-    if (el.hidden) return; if (!phase) { if ((look -= dt) <= 0) { look = .15; label(); const w = el.offsetWidth; if (w !== wide) { wide = w; snug(); } } return; } t += dt;
+    if (el.hidden) return; if (!phase) { if ((look -= dt) <= 0) { look = .15; label(); if (sizes) return; const w = el.offsetWidth; if (w !== wide) { wide = w; snug(); } } return; } t += dt;
     if (phase === 'done' && t >= DONE) { phase = 'out'; t = 0; el.classList.add('fly'); } else if (phase === 'out' && t >= OUT) { phase = ''; shown = null; el.classList.remove('done', 'fly'); num.textContent = ''; paint(want); last = { seed: S.state.d.seed, g: want }; kick(el, 'in'); S.audio.play('tab', { vol: .6 }); sync(); }
   }
-  return { el, sync, update, get busy() { return !!phase; }, /** 占掉顶栏下面多高 */ get h() { return el.hidden ? 0 : el.offsetTop + el.offsetHeight; }, place(x, room) { el.style.setProperty('--gx', Math.round(x) + 'px'); el.classList.toggle('tiny', room < TINY); snug(); } };
+  return { el, sync, update, dispose() { sizes?.disconnect(); }, get busy() { return !!phase; }, /** 占掉顶栏下面多高 */ get h() { return el.hidden ? 0 : el.offsetTop + el.offsetHeight; }, place(x, room) { el.style.setProperty('--gx', Math.round(x) + 'px'); el.classList.toggle('tiny', room < TINY); snug(); } };
 }

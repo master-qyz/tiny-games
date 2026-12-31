@@ -1,6 +1,7 @@
 // 金库 HUD。主次：翻牌倒计时 > 车上赃款 > 底部"还能拿多少"（手里 + 车厢）；星级、挣脱、悬赏只留字，不垫底板。
 // 操作仪表：开锁转盘、水平仪（叠金）、力度条（抛袋）、按住进度（票签底色 + 触屏按键外圈）；体力画在角色身边，用到才出现。
 // 插件挂东西：slot(哪儿) 拿容器，chip({ icon, text }) 做圆章，replaceClock(el, draw) 换掉翻牌钟，label 钩子换触屏按钮上的字。
+import { PACE } from '../data/tune/quality.js';
 import { boxOf } from '../core/screen.js';
 import './heist.css';
 import * as THREE from 'three';
@@ -73,9 +74,29 @@ export class Hud {
       E.load.classList.add('roof'); E.ldB.before(E.ldN, h('span.top', L('车顶','Roof'))); E.load.append(E.top = h('b.num.top'));
     } else if (S.run.sp || S.run.plan.big || S.run.plan.act || S.run.plan.mini || S.run.warOf || S.run.plan.lamp) this.onlyBay = L('只装车厢', 'Cargo bay only');
     S.ui.hud.append(this.root);
+    if (S.engine.coarse) {
+      E.vig.hidden = E.hurt.hidden = true;
+      // 新进场时观察器还没回话，先留出顶栏，免得第一笔飘字压住钟。
+      this.ckB = S.ui.floatTop = PACE.clockSpace[S.cam.lay] || PACE.clockSpace.d;
+      // 点击区域、倒计时和提示条用浏览器排好版后的坐标。屏幕缩放时按舞台的实际宽度换算。
+      if (globalThis.IntersectionObserver) this.boxes = new IntersectionObserver(entries => {
+        if (!this.root.isConnected) return;
+        const l = [], n = S.ui.bannerEl; this.ban = 0; this.boxes.disconnect();
+        for (const { target: el, boundingClientRect: r, rootBounds: b } of entries) {
+          if (!b?.width || !r.width) continue;
+          const q = S.engine.w / b.width, bottom = (r.bottom - b.top) * q;
+          if (el === E.radio) this.radioB = bottom;
+          if (el === E.clock) this.ckB = S.ui.floatTop = bottom;
+          if (el === n) { this.ban = bottom; continue; }
+          const [m,k] = this.pads.get(el) || [4,1];
+          l.push([(r.left-b.left)*q-m, (r.top-b.top)*q-m, (r.right-b.left)*q+m, bottom+m, k]);
+        }
+        this.rects = l; this.afterMeasure?.(l);
+      }, { root: S.engine.canvas.parentElement });
+    }
     this._buildLock(); this._holdKey = null; this._keys();
   }
-  dispose() { clearTimeout(this._lt); this.S.ui.floatTop = 0; this.S.engine.hold.vignette = 0; this.root.remove(); }
+  dispose() { this.boxes?.disconnect(); clearTimeout(this._lt); this.S.ui.floatTop = 0; this.S.engine.hold.vignette = 0; this.root.remove(); }
   set(k, el, v) { if (this.c[k] === v) return false; this.c[k] = v; el.textContent = v; return true; }
   cls(k, el, name, on) { on = !!on; if (this.c[k] === on) return; this.c[k] = on; el.classList.toggle(name, on); }
   /** 横条长度：按 1/200 取整后才写样式 */
@@ -108,7 +129,7 @@ export class Hud {
     if (this.own) this.own(dt); else {
       this.flip.set(out ? run.overT : S.time, out);
       this.set('cl', E.cl, al ? (out ? L('钟走完了', 'Clock ran out') : L('安保已到', 'Guards are here')) : this._seen ? L(`被拍到 时间 ×${TIME.seen}`, `On camera ×${TIME.seen}`) : hot ? L('快回车上', 'Back to the van') : L('安保到达', 'Guards in'));
-      const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (hot && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) this.kick(E.vig, 'throb'); } this._sec = sec; }
+      const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (hot && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) { if (S.engine.coarse) S.engine.pulse('red', PACE.warn.beat); else this.kick(E.vig, 'throb'); } } this._sec = sec; }
     }
     // 到场前：巡逻车沿着小路往银行开，开到就是安保到；钟走完以后换成引信，走满一格涨一颗星
     if (!al) { const rd = Math.round((1 - clamp(S.time / run.time, 0, 1)) * 200) / 2; if (this.c.rd !== rd) { this.c.rd = rd; E.car.style.transform = `translateX(${rd}%)`; E.road.style.setProperty('--p', rd / 100); } }
@@ -136,9 +157,13 @@ export class Hud {
   _load(P) {
     const E = this.e, V = this.S.van, W = V.trailer || V.roof, mine = this._mine(P), gem = this.S.run.cargo.find((c) => c.trophy)?.slots || 0, full = V.full > V.total - 1 / 16, s = `${V.used}|${V.cap}|${mine}|${gem}|${W ? W.used + '/' + W.cap : ''}`; if (this.c.load === s) return; this.c.load = s;
     const unit = V.total > 48 ? 4 : V.total > 24 ? 2 : 1, fit = Math.min(mine, V.cap - V.used), over = Math.max(0, mine - fit - (W ? W.cap - W.used : 0));
-    E.ldA.style.setProperty('--n', V.cap / unit); E.ldA.style.flexGrow = V.cap; this.bar('lf', E.ldF, V.used / V.cap); this.clip('lg', E.ldG, (V.used + fit) / V.cap);
+    if (this.c.lcap !== V.cap || this.c.tcap !== W?.cap) {
+      this.c.lcap = V.cap; this.c.tcap = W?.cap; E.ldA.style.setProperty('--n', V.cap / unit); E.ldA.style.flexGrow = V.cap;
+      if (W) { E.ldB.style.setProperty('--n', W.cap / unit); E.ldB.style.flexGrow = W.cap; }
+    }
+    this.bar('lf', E.ldF, V.used / V.cap); this.clip('lg', E.ldG, (V.used + fit) / V.cap);
     const o = Math.min(over, V.used); E.ldR.hidden = !(o > 0); if (o > 0) { E.ldR.style.left = `${((V.used - o) / V.cap) * 100}%`; E.ldR.style.width = `${(o / V.cap) * 100}%`; } E.ldT.hidden = !gem; if (gem) E.ldT.style.width = `${(gem / V.cap) * 100}%`;
-    if (E.ldB.hidden === !!W) E.ldB.hidden = !W; if (W) { E.ldB.style.setProperty('--n', W.cap / unit); E.ldB.style.flexGrow = W.cap; this.bar('le', E.ldE, W.used / W.cap); this.clip('lh', E.ldH, (W.used + Math.min(mine - fit, W.cap - W.used)) / W.cap); }
+    if (E.ldB.hidden === !!W) E.ldB.hidden = !W; if (W) { this.bar('le', E.ldE, W.used / W.cap); this.clip('lh', E.ldH, (W.used + Math.min(mine - fit, W.cap - W.used)) / W.cap); }
     if (V.roof) {
       this.cls('lu', E.load, 'full', full); this.set('ll',E.ldL,L('车厢','Cargo Bay')); this.set('ln',E.ldN, `${+V.used.toFixed(1)}/${V.cap}`);
       if (this.set('top',E.top,`${+W.used.toFixed(1)}/${W.cap}`) && W.used) this.kick(E.top,full ? 'shake' : 'pop'); return;
@@ -257,13 +282,17 @@ export class Hud {
       const q = this.subject; S.engine.project(_v.set(q.x,q.y,q.z),S.camera,_p);
       b[0] = Math.min(b[0],_p.x-2*w); b[1] = Math.min(b[1],_p.y-2*w); b[2] = Math.max(b[2],_p.x+2*w); b[3] = Math.max(b[3],_p.y+2*w);
     }
-    if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
-    const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
+    if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = this.boxes ? null : (this.rects = []);
+    if (this.boxes) { this.boxes.disconnect(); this.pads = new Map(); }
+    const add = (el, m = 4, k = 1) => { if (el.hidden) return; if (this.boxes) { this.pads.set(el,[m,k]); this.boxes.observe(el); return; } const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
     for (const el of [E.clock, E.radio, E.greed, E.left, E.right, E.pause, E.stat, ...S.ui.toasts.children, ...(this.slots.mid?.children || [])]) add(el);
-    add(E.tut, 4, 2.5); add(E.card, 4, 2.5); add(E.lock, 6, 3); // 要读的字、要盯着看的转盘：指示牌（连同它底下那行距离）宁可挪远也别压上去
+    add(E.tut, 4, 2.5); add(E.card, 4, 2.5); if (!this.boxes) add(E.lock, 6, 3); // 要读的字、要盯着看的转盘：指示牌（连同它底下那行距离）宁可挪远也别压上去
     if (S.input.touch) for (const n in S.input.tb) if (!S.input.tb[n].classList.contains('off')) add(S.input.tb[n], 2, 3);
     if (S.input.touch && S.input.base) add(S.input.base, 10, 1.5);
-    this.ckB = S.ui.floatTop = boxOf(E.clock).bottom || 0; const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }
+    if (this.boxes) for (const [el,k] of this.avoid || []) add(el,6,k);
+    const n = S.ui.bannerEl;
+    if (!this.boxes) { this.ckB = S.ui.floatTop = boxOf(E.clock).bottom || 0; this.ban = 0; }
+    if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); if (this.boxes) add(n); else this.ban = boxOf(n).bottom; }
   }
   // ---------- 开锁：保险柜转盘 ----------
   _buildLock() {
@@ -288,11 +317,13 @@ export class Hud {
     if (lay === 'p') { x = tc ? W / 2 : x; y += 48 + hh; } else if (lay === 's') x += (hw + 38) * (right ? 1 : -1); else { y -= 190; if (W > 700 && k.b.yaw !== 0) x += right ? 190 : -190; }
     if (lay === 'd' && y < 85 + hh && x === _p.x) x += W - x > 420 ? 190 : -190; // 头顶放不下就挪到旁边，别盖住角色
     x = clamp(x, hw + 8, W - hw - (lay === 's' && tc ? 112 : 8)); y = clamp(y, (lay === 's' ? 64 : lay === 'p' ? 130 : 105) + hh, H - hh - (lay === 'p' && tc ? 150 : 8));
+    // 开锁当帧就要让位。转盘在这里摆，直接用刚算出的矩形，无需等异步量到。
+    if (this.boxes) this.lockBox = [x-hw-6,y-hh-6,x+hw+6,y+hh+6];
     el.style.transform = `translate(${(x + Math.sin(k.shake * 40) * k.shake * 9).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${(sc * (1 + k.hit * 0.06)).toFixed(3)})`; const f = k.flash > 0.05 ? 'bad' : k.hit > 0.05 ? (k.core0 ? 'gold' : 'good') : ''; if (el._f !== f) el.dataset.f = el._f = f;
   }
   // ---------- 屏幕边缘指针 ----------
   _edge(el, x, z, y, label, lt, dt, force = false) {
-    const S = this.S, W = S.engine.w, H = S.engine.h, lay = this.lay; S.engine.project(_v.set(x, y, z), S.camera, _p); const pad = 46, top = Math.max(lay === 'p' ? 152 : lay === 's' ? 92 : 128, this.ckB + 30, this.ban ? this.ban + 40 : 0), bot = S.input.touch && lay === 'p' ? 262 : lay === 's' ? 92 : 146;
+    const S = this.S, W = S.engine.w, H = S.engine.h, lay = this.lay; S.engine.project(_v.set(x, y, z), S.camera, _p); const pad = 46, top = Math.max(PACE.clockSpace[lay] || PACE.clockSpace.d, this.ckB + 30, this.ban ? this.ban + 40 : 0), bot = S.input.touch && lay === 'p' ? 262 : lay === 's' ? 92 : 146;
     const inside = _p.x > pad && _p.x < W - pad && _p.y > top - 34 && _p.y < H - bot + 30 && _p.z < 1;
     if (inside && !force) { el.hidden = true; return; }
     const cx = W / 2, cy = (top + H - bot) / 2; let dx = _p.x - cx, dy = _p.y - cy; if (_p.z > 1) { dx = -dx; dy = -dy; }
@@ -304,7 +335,7 @@ export class Hud {
       for (const oy of OY) for (const ox of OX) {
         const px = x0 + ox, py = y0 + oy; if (ox || oy) if (px < pad - 6 || px > W - pad + 6 || py < top - 30 || py > H - bot + 24) continue;
         let c = Math.hypot(ox, oy) + Math.hypot(ox - el._px, oy - el._py) * 0.35; if (c > bs) continue;
-        const o = (r, k) => { c += over(r, px - 31, py - 31, 62, 78) * k; }; for (const r of this.placed) o(r, r === this.tipR ? 2 : 0.2); for (const r of this.rects) o(r, 0.06 * r[4]); if (!inside) o(this.body, 0.3);
+        const o = (r, k) => { c += over(r, px - 31, py - 31, 62, 78) * k; }; for (const r of this.placed) o(r, r === this.tipR ? 2 : 0.2); for (const r of this.rects) o(r, 0.06 * r[4]); if (this.lockBox && !this.e.lock.hidden) o(this.lockBox, 0.18); if (!inside) o(this.body, 0.3);
         if (c < bs) { bs = c; bx = ox; by = oy; }
       }
       el._px = bx; el._py = by;
@@ -331,7 +362,7 @@ export class Hud {
   }
   /** 画面边缘的氛围：警报是左右交替的警灯，最后 15 秒随秒针收紧，被拍到泛黄 */
   _edgeFx() {
-    const E = this.e, S = this.S, live = S.phase !== 'intro', m = S.alarm && live ? 'alarm' : this._seen ? 'cam' : S.phase === 'play' && S.time <= 15 && S.clockTalk ? 'hot' : ''; if (this.c.vg !== m) { this.c.vg = m; E.vig.dataset.m = m; }
+    const E = this.e, S = this.S, live = S.phase !== 'intro', m = S.alarm && live ? 'alarm' : this._seen ? 'cam' : S.phase === 'play' && S.time <= 15 && S.clockTalk ? 'hot' : ''; if (this.c.vg !== m) { this.c.vg = m; if (S.engine.coarse) S.engine.warning = m; else E.vig.dataset.m = m; }
     S.engine.hold.vignette = m === 'alarm' ? 0.12 : m === 'hot' ? 0.12 + (1 - S.time / 15) * 0.2 : 0;
   }
   // ---------- 事件反馈 ----------
@@ -344,7 +375,7 @@ export class Hud {
   seen(on) { this._seen = on; this.cls('cs', this.e.clock, 'fast', on); }
   pop() { this.kick(this.e.hold, 'bump'); }
   flash() { this.kick(this.e.stat, 'shake'); }
-  hurt() { this.kick(this.e.hurt, 'hit'); this.S.engine.pulse('chroma', 0.9); this.S.engine.pulse('vignette', 0.6); }
+  hurt() { if (this.S.engine.coarse) this.S.engine.pulse('red', PACE.warn.hit); else this.kick(this.e.hurt, 'hit'); this.S.engine.pulse('chroma', 0.9); this.S.engine.pulse('vignette', 0.6); }
   white() { this.S.engine.pulse('flash', 0.96); }
   /** 掉了几秒：钟抖一下。飘字由场景的 noise / hurry 管 */
   lost() { this.kick(this.e.clock, 'loss'); this.S.engine.pulse('chroma', 0.45); }

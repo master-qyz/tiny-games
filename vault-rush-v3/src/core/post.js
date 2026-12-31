@@ -1,6 +1,7 @@
 // 后期管线：HDR 场景 → 环境光遮蔽 → 泛光 → 光束 / 景深 → 合成（调色、暗角、颗粒、速度模糊、反色散）。
 // 各场景只改 engine.look / engine.bloom（静态基调）和 engine.kick（瞬时效果），不直接碰这里。
 import * as THREE from 'three';
+import { EDGE } from './padShader.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const HF = THREE.HalfFloatType;
@@ -45,12 +46,13 @@ export const LOOK = {
 export class Post {
   constructor(renderer) {
     this.r = renderer; this.w = this.h = 0; this.cfg = null; this.look = null; this.hole = new THREE.Vector4(0, 0, 0, 0);
-    this.kick = { speed: 0, chroma: 0, flash: 0, gray: 0, vignette: 0 }; this._flash = new THREE.Color('#fff6dc'); this.t = 0;
+    this.kick = { speed: 0, chroma: 0, flash: 0, gray: 0, vignette: 0, red: 0 }; this.edge = new THREE.Vector4(); this._flash = new THREE.Color('#fff6dc'); this.t = 0;
     this._c = new THREE.Color(); this._v = new THREE.Vector3(); this._d = new THREE.Vector3(); this._s = new THREE.Vector2(0.5, 0.5);
   }
   /** cfg：画质档位（见 engine.js 的 Q） */
-  setup(cfg) {
-    this.free(); this.cfg = cfg; this.w = this.h = 0;
+  setup(cfg, coarse = false) {
+    this.free(); this.cfg = cfg; this.w = this.h = 0; this.warm = false;
+    if (cfg.direct) { this.rt = null; return; }
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...(cfg.slim && slim(this.r) ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: HF }), samples: cfg.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     if (cfg.ao || cfg.dof || cfg.rays) { this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); }
     const D = { tDepth: this.rt.depthTexture || null, clip: new THREE.Vector2(), inv: new THREE.Vector2() };
@@ -81,13 +83,13 @@ export class Post {
           gl_FragColor = vec4(s / w, c.g, 0., 1.); }`, { t: null, dir: new THREE.Vector2() });
     }
     if (cfg.bloom) {
-      this.mips = Array.from({ length: cfg.bloom }, () => [target(), target()]);
+      this.mips = Array.from({ length: cfg.bloom }, () => cfg.down ? [target()] : [target(), target()]);
       this.pPre = P(/* glsl */`uniform sampler2D t; uniform vec2 px; uniform float threshold, haze;
         vec3 f(vec2 o){ vec3 c = safe(texture2D(t, vUv + o * px).rgb, 24.); float m = max(c.r, max(c.g, c.b)), k = clamp(m - threshold + .25, 0., .5); k = max(m - threshold, k * k * 2.); return c * (k / max(m, 1e-4) + haze); }
         void main(){ vec3 s = vec3(0.); float w = 0.; for (int i = 0; i < 4; i++) { vec3 c = f(vec2(i & 1, i >> 1) * 2. - 1.); float k = 1. / (1. + lum(c)); s += c * k; w += k; } gl_FragColor = vec4(s / w, 1.); }`, { t: null, px: new THREE.Vector2(), threshold: 1, haze: 0 });
-      this.pDown = P(/* glsl */`uniform sampler2D t; uniform vec2 px;
+      if (!cfg.down) this.pDown = P(/* glsl */`uniform sampler2D t; uniform vec2 px;
         void main(){ vec3 c = texture2D(t, vUv).rgb * .125; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1) * 2. - 1.; c += texture2D(t, vUv + o * px).rgb * .125; c += texture2D(t, vUv + o * px * 2.).rgb * .03125 + texture2D(t, vUv + (i < 2 ? vec2(o.x * 2., 0.) : vec2(0., (i == 2 ? 2. : -2.))) * px).rgb * .0625; } gl_FragColor = vec4(c, 1.); }`, { t: null, px: new THREE.Vector2() });
-      this.pUp = P(/* glsl */`uniform sampler2D t, base; uniform vec2 px; uniform float k;
+      if (!cfg.down) this.pUp = P(/* glsl */`uniform sampler2D t, base; uniform vec2 px; uniform float k;
         void main(){ vec3 c = texture2D(t, vUv).rgb * 4.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1) * 2. - 1.; c += texture2D(t, vUv + o * px).rgb; c += texture2D(t, vUv + (i < 2 ? vec2(o.x, 0.) : vec2(0., i == 2 ? 1. : -1.)) * px).rgb * 2.; } gl_FragColor = vec4(texture2D(base, vUv).rgb + c / 16. * k, 1.); }`, { t: null, base: null, px: new THREE.Vector2(), k: 0.8 });
     }
     if (cfg.rays) {
@@ -106,7 +108,7 @@ export class Post {
           for (int i = 1; i < 26; i++) { float a = float(i) * 2.39996 + k * 6.28, r = sqrt((float(i) + k) / 26.); vec2 uv = vUv + vec2(cos(a) / aspect, sin(a)) * r * R; float c = coc(zAt(uv)); float m = smoothstep(r - .25, r + .05, max(c, min(c0, c + .35))); vec3 q = safe(texture2D(t, uv).rgb, 6.); m *= 1. + lum(q) * .6; s += q * m; w += m; cs += c; }
           gl_FragColor = vec4(s / w, max(c0, cs / 26. * step(.02, cs))); }`, { ...D, t: null, dof: new THREE.Vector4(), span: 1, aspect: 1 });
     }
-    this.pOut = P(DEPTH_IF(cfg) + /* glsl */`
+    this.pOut = P(DEPTH_IF(cfg) + (coarse ? EDGE + '\nuniform vec4 edge;\n' : '') + /* glsl */`
       uniform sampler2D t, tAo, tBloom, tRay, tDof; uniform vec2 aoPx, res; uniform vec4 hole;
       uniform float exposure, contrast, saturation, warmth, vig, grain, time, bloom, rayK, dofK, aoK, sharp, speed, chroma, flash, gray, shAmt, liAmt, aspect;
       uniform vec3 shC, liC, aoC, vigC, rayC, flashC;
@@ -131,7 +133,16 @@ export class Post {
         if (rayK > 0.) c += texture2D(tRay, vUv).rgb * rayC * rayK * fx;
         #endif
         #ifdef BLOOM
-        c += texture2D(tBloom, vUv).rgb * bloom;
+        #ifdef SOFT
+          if (bloom > 0.) {
+            vec2 d = 1.5 / vec2(textureSize(tBloom, 0));
+            vec3 b = texture2D(tBloom, vUv).rgb * .4;
+            b += (texture2D(tBloom, vUv + d).rgb + texture2D(tBloom, vUv - d).rgb + texture2D(tBloom, vUv + vec2(-d.x,d.y)).rgb + texture2D(tBloom, vUv + vec2(d.x,-d.y)).rgb) * .15;
+            c += b * bloom;
+          }
+        #else
+          c += texture2D(tBloom, vUv).rgb * bloom;
+        #endif
         #endif
         c *= exposure * vec3(1. + .07 * warmth, 1., 1. - .1 * warmth);
         c = neutral(c); c = pow(max(c, 0.), vec3(1. / 2.2)); // 以下在显示空间里调色
@@ -141,26 +152,31 @@ export class Post {
         c = mix(c, flashC, flash * fx);
         float n = fract(sin(dot(gl_FragCoord.xy + time * 61.7, vec2(12.9898, 78.233))) * 43758.5453) + ign(gl_FragCoord.xy + time * 13.) - 1.;
         c += n * (grain * (1. - .6 * l) + .0025);
+        #ifdef EDGE_LIGHT
+          c = playEdge(c, q, edge);
+        #endif
         gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
       }`, {
-      ...(cfg.ao ? D : {}), t: null, tAo: null, tBloom: null, tRay: null, tDof: null, aoPx: new THREE.Vector2(), res: new THREE.Vector2(), hole: this.hole,
+      ...(coarse && { edge: this.edge }), ...(cfg.ao ? D : {}), t: null, tAo: null, tBloom: null, tRay: null, tDof: null, aoPx: new THREE.Vector2(), res: new THREE.Vector2(), hole: this.hole,
       exposure: 1, contrast: 1, saturation: 1, warmth: 0, vig: 0, grain: 0, time: 0, bloom: 0, rayK: 0, dofK: 0, aoK: 0, sharp: 0, speed: 0, chroma: 0, flash: 0, gray: 0, shAmt: 0, liAmt: 0, aspect: 1,
       shC: new THREE.Color(), liC: new THREE.Color(), aoC: new THREE.Color(), vigC: new THREE.Color(), rayC: new THREE.Color(), flashC: this._flash,
-    }, { ...(cfg.ao && { AO: 1 }), ...(cfg.bloom && { BLOOM: 1 }), ...(cfg.rays && { RAYS: 1 }), ...(cfg.dof && { DOF: 1 }), ...(!cfg.lean && { SHARP: 1 }) });
+    }, { ...(coarse && { EDGE_LIGHT: 1 }), ...(cfg.down && { SOFT: 1 }), ...(cfg.ao && { AO: 1 }), ...(cfg.bloom && { BLOOM: 1 }), ...(cfg.rays && { RAYS: 1 }), ...(cfg.dof && { DOF: 1 }), ...(!cfg.lean && { SHARP: 1 }) });
     this.dirty = true;
   }
   /** w,h：实际像素 */
   size(w, h) {
     if (w === this.w && h === this.h) return; this.w = w; this.h = h;
+    if (this.cfg.direct) return;
     this.rt.setSize(w, h); const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1);
     this.aoA?.setSize(a, b); this.aoB?.setSize(a, b); this.dofRT?.setSize(a, b); this.rayRT?.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
-    this.mips?.forEach((m, i) => m.forEach((t) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))));
+    this.mips?.forEach((m, i) => m.forEach((t) => t.setSize(Math.max(2, w >> (i + (this.cfg.down || 1))), Math.max(2, h >> (i + (this.cfg.down || 1))))));
   }
   _go(p, to) { this.r.setRenderTarget(to); p.render(this.r); }
 
   render(scene, camera, look, bloom, dt, scale) {
+    if (this.cfg.direct) { this.t = (this.t + dt) % 10; this.r.setRenderTarget(null); this.r.render(scene, camera); return; }
     const r = this.r, C = this.cfg, U = this.pOut.material.uniforms, asp = this.w / this.h, K = this.kick, T = this.rt.texture;
-    r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera); // 阴影、镜面反射、后视镜都在这一步里
+    r.setRenderTarget(this.rt); if (!C.down) r.clear(); r.render(scene, camera); // 阴影、镜面反射、后视镜都在这一步里
     const ac = r.autoClear; r.autoClear = false;
     const e = camera.projectionMatrix.elements, dep = (p) => { const u = p.material.uniforms; u.clip.value.set(camera.near, camera.far); u.inv.value.set(1 / e[0], 1 / e[5]); return u; };
     const ao = C.ao && look.ao;
@@ -170,7 +186,14 @@ export class Post {
       dep(this.pOut); U.tAo.value = this.aoA.texture; U.aoPx.value.set(1 / this.aoA.width, 1 / this.aoA.height); U.aoC.value.set(ao.color);
     }
     U.aoK.value = ao ? (ao.k ?? 1) : 0;
-    if (C.bloom) {
+    if (C.down) {
+      U.bloom.value = 0;
+      if (bloom.strength > 0) {
+        const a = this.pPre.material.uniforms, dst = this.mips[0][0];
+        a.t.value = T; a.px.value.set(1 / this.w, 1 / this.h); a.threshold.value = bloom.threshold; a.haze.value = bloom.haze ?? .02;
+        this._go(this.pPre, dst); U.tBloom.value = dst.texture; U.bloom.value = bloom.strength * (1 + .45 + bloom.radius * .75);
+      }
+    } else if (C.bloom) {
       const M = this.mips, a = this.pPre.material.uniforms, d = this.pDown.material.uniforms, u = this.pUp.material.uniforms, n = M.length;
       a.t.value = T; a.px.value.set(1 / this.w, 1 / this.h); a.threshold.value = bloom.threshold; a.haze.value = bloom.haze ?? 0.02; this._go(this.pPre, M[0][0]);
       for (let i = 1; i < n; i++) { const s = M[i - 1][0]; d.t.value = s.texture; d.px.value.set(1 / s.width, 1 / s.height); this._go(this.pDown, M[i][0]); }
@@ -194,7 +217,7 @@ export class Post {
     this._go(this.pOut, null); r.autoClear = ac;
   }
   /** 把全部后期着色器先编译掉 */
-  compile() { const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); for (const p of this.passes) { const s = new THREE.Scene(); s.add(p._mesh); this.r.setRenderTarget(p === this.pOut ? null : this.mips?.[0][0] || null); this.r.compile(s, cam); s.remove(p._mesh); } this.r.setRenderTarget(null); }
+  compile() { if (!this.passes) return; const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); for (const p of this.passes) { const s = new THREE.Scene(); s.add(p._mesh); this.r.setRenderTarget(p === this.pOut ? null : this.mips?.[0][0] || null); this.r.compile(s, cam); s.remove(p._mesh); } this.r.setRenderTarget(null); }
   free() {
     if (!this.passes) return; this.rt.depthTexture?.dispose(); this.rt.dispose(); for (const t of [this.aoA, this.aoB, this.dofRT, this.rayRT, ...(this.mips || []).flat()]) t?.dispose();
     for (const p of this.passes) { p.material.dispose(); } this.aoA = this.aoB = this.dofRT = this.rayRT = this.mips = this.passes = null;

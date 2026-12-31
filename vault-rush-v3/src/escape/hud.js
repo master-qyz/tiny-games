@@ -1,5 +1,6 @@
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
 // 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，两侧的飘字归 floats.js。
+import { PACE } from '../data/tune/quality.js';
 import { h, money, clamp } from '../core/util.js';
 import { key, keyed } from '../core/keys.js';
 import { L } from '../i18n.js';
@@ -31,7 +32,7 @@ export class Hud {
     this.dash = new Dash(Math.max(120, g.van.top0 * g.van.dispK * 1.42));
     this.el = h('div.eh', h('div.eh-scrim'),
       (this.edgeL = h('div.eh-edge.l', h('div', raw(CHEV), raw(CHEV)))), (this.edgeR = h('div.eh-edge.r', h('div', raw(CHEV), raw(CHEV)))),
-      (this.vig = h('div.eh-vig')),
+      (this.vig = h('div.eh-vig', { hidden: !!g.engine.coarse })),
       h('div.eh-top',
         h('div.eh-loot', { hidden: g.bare }, h('small', L('车上赃款', 'Loot aboard')), (this.cash = h('b.num'))),
         h('div.eh-mid',
@@ -78,7 +79,7 @@ export class Hud {
   hush() { this.show(this.warnEl, false); this.show(this.callEl, false); this.show(this.noteEl, false); }
   /** 警车准备侧撞：对应屏幕边缘闪红，箭头往里推 */
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
-  hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
+  hurt(big) { if (this.g.engine.coarse) this.g.engine.pulse('red', big ? PACE.warn.hit : PACE.warn.small); else play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
   /** 弧形表和竖屏长条都只亮对应的读数。 */
   gain(kind) { const d = this.dash; for (const el of kind === 'nitro' ? [d.niA, d.niB] : [d.hpA, d.hpB]) play(el, 'gain'); }

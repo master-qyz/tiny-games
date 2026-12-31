@@ -39,6 +39,18 @@ export class FrameLog {
 
 // 按屏幕回调的时间戳排下一帧。允许小抖动，真正错过一帧就重新计时，不补画。
 export function nextFrame(t, due, hz) {
+  // 120 Hz 错过一拍后，从本次回调重新排。不能为了追钟让下一帧只隔 8 毫秒。
+  if (hz === PACE.cap) {
+    if (due && t < due - PACE.gate) return 0;
+    return (due && t - due < PACE.gate ? due : t) + 1000 / hz;
+  }
   if (due && t < due - PACE.margin) return 0;
   const gap = 1000 / hz; return (due && t - due < gap - PACE.margin ? due : t) + gap;
+}
+
+// 相邻两个显示时间戳的中点，最多欠半拍。长短帧相间时匀速，恢复后还清欠时，逻辑时钟不漂移。
+export function frameTime(clock, dt, reset) {
+  const gap = 1 / PACE.cap, carry = reset || dt >= PACE.spike / 1000 ? 0 : Math.min(PACE.lag, Math.max(0, (dt - gap) / 2));
+  const step = dt + (reset ? 0 : clock.lag || 0) - carry; clock.lag = carry;
+  return step;
 }

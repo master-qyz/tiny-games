@@ -66,7 +66,7 @@ const starGeo = () => cachedGeo('ch_stars', (k) => { for (let i = 0; i < 4; i++)
  * state: { speed, carry:'none|stack|shoulder|two|push|pull', action:'none|grab|pick|cut|smash|throw', stun, scared, lean,
  *          // 以下可选：action 还支持 'aim'(蓄力瞄准) 'kick' 'cheer' 'wave'，以及基地试装备用的 hitch fists flex proud jump look zap reel bore listen；sit:true 坐姿；turn 转身角速度(身体倾斜)；look 头部偏转(弧度) }
  */
-export function createCharacter({ kind = 'player', color, seed = 0, gear = null } = {}) {
+export function createCharacter({ kind = 'player', color, seed = 0, gear = null, local = false } = {}) {
   const K = KINDS[kind] || KINDS.civ;
   const hero = kind === 'player'; let plan = hero ? gearPlan(gear) : null, planKey = hero ? JSON.stringify(plan.L) : '';
   const lod = toyTier.lod, geo = hero ? buildHero(plan) : buildCharacter(kind, color, seed);
@@ -83,6 +83,24 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
   mesh.updateMatrixWorld(true);
   const skel = new THREE.Skeleton(bones);
   mesh.bind(skel, new THREE.Matrix4());
+  if (local && !hero) {
+    // 旁人隔帧摆姿势。把骨骼留在人物本地，走位仍由模型矩阵每帧带动，挂点照常算世界坐标。
+    mesh.bindMode = THREE.DetachedBindMode;
+    const pose = bones.map(() => new THREE.Matrix4()), last = bones.map(() => new THREE.Matrix4()), out = new THREE.Matrix4();
+    skel.update = () => {
+      // 被扔出的袋子打中时，插件也会直接改骨头，不能只盯着 animate。
+      if (skel.boneTexture) {
+        let i = 0; while (i < bones.length && last[i].equals(bones[i].matrix)) i++;
+        if (i === bones.length) return;
+      }
+      for (let i = 0; i < bones.length; i++) {
+        const parent = BONES[i][1], m = last[i].copy(bones[i].matrix);
+        if (parent < 0) pose[i].copy(m); else pose[i].multiplyMatrices(pose[parent], m);
+        out.multiplyMatrices(pose[i], skel.boneInverses[i]).toArray(skel.boneMatrices, i*16);
+      }
+      if (skel.boneTexture) skel.boneTexture.needsUpdate = true;
+    };
+  }
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.onBeforeShadow = shadeOn; mesh.onAfterShadow = shadeOff;
@@ -96,6 +114,11 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null 
     if (cam.isPerspectiveCamera) size = Math.max(size, FACE.tall * cam.projectionMatrix.elements[5] / (2 * Math.max(.1, _at.setFromMatrixPosition(bones[B.head].matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * -1)));
   };
   const root = new THREE.Group(), body = new THREE.Group();
+  if (local && !hero) {
+    // 藏起来的人不跟场景整棵刷新。重新露面时连挂件一起更新，单独取世界坐标仍走原来的接口。
+    const update = root.updateMatrixWorld;
+    root.updateMatrixWorld = function (force) { if (this.visible) update.call(this, force); };
+  }
   body.scale.setScalar(K.scale); body.add(mesh); root.add(body);
   const anchor = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
   const anchors = {

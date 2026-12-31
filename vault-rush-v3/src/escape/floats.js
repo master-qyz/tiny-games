@@ -12,7 +12,16 @@ export const shout = (say, size, w) => { const n = [...say].reduce((m, c) => m +
 
 export class Floats {
   /** put(列, el)：把一行放进哪一列；测试里换成空的 */
-  constructor(g, root = null) { this.g = g; this.t = 0; this.rows = [[], []]; this.x = [0, 0]; this.y = [0, 0]; this.down = 0; /* x y 两列站在哪（离左边、离底边）；down 左边那列往下让了多少 */ this.col = [0, 1].map((i) => { const el = h('div.eh-pop.' + (i ? 'r' : 'l'), { 'aria-hidden': 'true' }); root?.append(el); return el; }); }
+  constructor(g, root = null) { this.g = g; this.t = 0; this.rows = [[], []]; this.x = [0, 0]; this.y = [0, 0]; this.down = 0; /* x y 两列站在哪（离左边、离底边）；down 左边那列往下让了多少 */ this.col = [0, 1].map((i) => { const el = h('div.eh-pop.' + (i ? 'r' : 'l'), { 'aria-hidden': 'true' }); root?.append(el); return el; });
+    if (g.engine.coarse && globalThis.ResizeObserver) this.sizes = new ResizeObserver(entries => {
+      for (const { target, contentRect: b } of entries) {
+        const r = target.row; if (!r || !b.width) continue;
+        r.w = b.width / 2; r.h = b.height; this._nudge(r);
+      }
+      this._part();
+    });
+  }
+  dispose() { this.sizes?.disconnect(); }
   /**
    * 冒一句。kind 同 ui.float：bad 在左，其余在右
    * @param o { key 同一件事的记号, n 这次多少, fmt(总数, 最近一次的字) 合起来怎么写, join 隔几秒以内才合（不给 = 上一行还亮着） }；不给 key 的自己认：同一句、或者只差一个小数目的算同一件
@@ -22,14 +31,14 @@ export class Floats {
     const old = R.find((r) => r.key === key && this.t - r.t < (o?.join ?? r.life));
     if (old) { old.n = text.includes('×') ? n : old.n + n; /* ×3 本来就是数到第几，直接换成新的 */ old.t = this.t; old.k = Math.max(old.k, size); old.text = o ? o.fmt(old.n, text) : m ? m[1] + old.n + m[3] : text; this._draw(old, true); return old; }
     while (R.length >= K.rows - (this.g.engine.h < 480 ? 1 : 0)) this._drop(R, 0); // 矮横屏少一行，别顶到路牌
-    const r = { key, n, text, kind, life: o?.life ?? K.life, k: size, t: this.t, el: h('div.eh-fl.' + kind) }; if (!R.length) this._place(i); R.push(r); this.col[i].append(r.el); this._draw(r, false); return r;
+    const r = { key, n, text, kind, life: o?.life ?? K.life, k: size, t: this.t, el: h('div.eh-fl.' + kind) }; if (!R.length) this._place(i); R.push(r); this.col[i].append(r.el); if (this.sizes) { r.el.row = r; r.w = r.h = 0; this.sizes.observe(r.el); } this._draw(r, false); return r;
   }
   _draw(r, again) {
     r.el.textContent = r.text; r.el.style.setProperty('--s', Math.min(1.3, r.k)); this._nudge(r); this._part(); const p = r.pop;
     r.el.animate?.(again ? [{ scale: p }, { scale: 1 }] : r.kind === 'bad' ? [{ scale: 1 + (p - 1) * 3.2, opacity: 0 }, { scale: 1, opacity: 1 }] : [{ scale: 0.4, opacity: 0 }, { scale: p, opacity: 1, offset: 0.55 }, { scale: 1 }], { duration: again ? 160 : 200, easing: 'ease-out' });
   }
   /** 长句子往屏幕里挪，别切掉半截：按蹦到最大那一下的宽度算；长得放不下的就少蹦一点 */
-  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; r.h = r.el.offsetHeight || 0; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
+  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = this.sizes ? r.w : (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; if (!this.sizes) r.h = r.el.offsetHeight || 0; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
   /** 窄屏上右边的长句子会伸到左边来：碰上了，左边整列挪到右边那列底下去。挪下去就待着，等这一列空了再回来，免得字上下跳 */
   _part() {
     if (!this.rows[0].length || (!this.down && !this.rows[1].length)) return;
@@ -37,7 +46,7 @@ export class Floats {
     if (this.down || L.some((a) => R.some((b) => a.x0 < b.x1 + EDGE && b.x0 < a.x1 + EDGE && a.y0 < b.y1 && b.y0 < a.y1))) this._sink(clamp(L.at(-1).y1 + GAP * 3 - this.y[1], 0, this.y[0] - EDGE)); // 多空两份：刚蹦出来放大那一下，字高也跟着长
   }
   _sink(n) { if (this.down === n) return; this.down = n; this.col[0].style.translate = `0 ${n}px`; }
-  _drop(R, i) { R[i].el.remove(); R.splice(i, 1); }
+  _drop(R, i) { this.sizes?.unobserve(R[i].el); R[i].el.remove(); R.splice(i, 1); }
   /** 这一列空了再冒的时候才挪位置：字冒出来以后就停在那儿，好读 */
   _place(i) {
     if (!i) this._sink(0); const bottom = (y) => { this.col[i].style.bottom = (this.y[i] = Math.round(y)) + 'px'; };

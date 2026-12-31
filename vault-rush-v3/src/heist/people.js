@@ -36,7 +36,7 @@ export class People {
   }
   _path(ax, az, bx, bz) { const p = this.S.grid.path(ax, az, bx, bz) || [{ x: ax, z: az }, { x: bx, z: bz }]; let L = 0; for (let i = 1; i < p.length; i++) L += p[i].l = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); p.L = L; return p; }
   _add(d, kind, i, r) {
-    const S = this.S, G = S.grid, ch = createCharacter({ kind, seed: i + S.run.skin * 3 }), [hcx, hcz] = d.out || d.hide, hx = G.X(hcx), hz = G.Z(hcz); this.root.add(ch.root);
+    const S = this.S, G = S.grid, ch = createCharacter({ kind, local: S.engine.mobile, seed: i + S.run.skin * 3 }), [hcx, hcz] = d.out || d.hide, hx = G.X(hcx), hz = G.Z(hcz); this.root.add(ch.root);
     const p = { ch, kind, role: d.role, i, x: d.x, z: d.z, x0: d.x, z0: d.z, yaw: FACE[d.face], hx, hz, out: !!d.out, hyaw: d.out ? 0 : (r() - 0.5) * 1.3, st: 'calm', t: r() * 3, y: 0, vy: 0, del: 0, cd: 0, sp: 0, seg: 1, sd: 0, ph: r() * 6, own: { L: [0.9, 0.1, 0.8, 0], R: [0.9, 0.1, 0.8, 0], lean: 0.06, headX: 0.16 }, s: { speed: 0, pose: null, rate: 13, look: 0, scared: false, action: 'none' }, item: null };
     p.away = this._path(d.x, d.z, hx, hz);
     const it = kind === 'reader' ? ['ppl_news', newspaper, [0, 0.98, 0.5], [-0.35, Math.PI, 0]] : kind === 'granny' || kind === 'lady' ? [...(kind === 'lady' && neighbour(kind) ? ['ppl_purse', purse] : ['ppl_bag', handbag]), [0, 0.55, 0.36], [0, 0, 0]] : null;

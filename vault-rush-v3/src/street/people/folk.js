@@ -152,7 +152,7 @@ export class Folk {
         // 镜头外再隔一轮。走路、计时一直推进，手里托着东西的仍逐帧跟手。
         if (camera?.isCamera && dt < .5) { sphere.center.set(p.x, p.y + p.tall / 2, p.z); sphere.radius = p.tall + p.spec.scale; if (!clip.intersectsSphere(sphere)) { if ((p.i ^ this.odd) & 2) continue; step *= 2; } }
       }
-      p.form(step); const out = near ? C.near[p.slot].rig.boneMatrices : C.rig.boneMatrices, off = near ? 0 : p.i * NB * 16; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
+      p.form(step); const rig = near ? C.near[p.slot].rig : C.rig, out = rig.boneMatrices, off = near ? 0 : p.i * NB * 16; rig.dirty = true; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
       if (p.id === 'smith' && p.e.act === 'weigh' && p.home0) seatBoots(out, off, p.cur[I.sit], p.e.seat ? 0 : p.y);
       if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec.bulk), r = q.r ||= PALM.R(p.spec.bulk); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
@@ -162,7 +162,7 @@ export class Folk {
    * st = { speed 米/秒, act 动作名, look 往哪边扭头（弧度）, talk 嘴张多大, hold 不在这里换 }。root 随便摆、随便转 */
   static make(id, { hold = null, up = 0 } = {}) {
     const key = id + (up ? '+3' : '') + (hold ? '#' + hold : ''), spec = specOf(key), s = new Solo(key), cur = new Float32Array(N), T = new Float32Array(N), g = { ph: 0, sp: 0, t: makeRng(id.charCodeAt(0) + key.length)() * 9, blink: 2, talk: 0 }, at = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; let now = '', since = 0, eye = 0; pose('idle', 0, cur);
-    const animate = (dt, st = {}) => { dt = Math.min(dt, .1); const act = st.act || (st.speed > .1 ? 'walk' : 'idle'); if (act !== now) { now = act; since = 0; } since += dt; g.t += dt; g.sp += ((st.speed || 0) / spec.scale - g.sp) * (1 - Math.exp(-12 * dt)); g.ph += dt * (g.sp < .05 ? 0 : Math.PI * 2 * g.sp / (.85 + g.sp * .2)); g.blink -= dt; if (g.blink < -.12) g.blink = 1.6 + (g.t * 7.3) % 3.4; g.talk = st.talk || 0; const a = pose(act, ACTS[act]?.once ? since : g.t, T); eye += ((st.look || 0) - eye) * (1 - Math.exp(-8 * dt)); T[10] += eye; const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) cur[i] += (T[i] - cur[i]) * k; solve(cur, g, at, spec, s.rig.boneMatrices, 0); };
+    const animate = (dt, st = {}) => { dt = Math.min(dt, .1); const act = st.act || (st.speed > .1 ? 'walk' : 'idle'); if (act !== now) { now = act; since = 0; } since += dt; g.t += dt; g.sp += ((st.speed || 0) / spec.scale - g.sp) * (1 - Math.exp(-12 * dt)); g.ph += dt * (g.sp < .05 ? 0 : Math.PI * 2 * g.sp / (.85 + g.sp * .2)); g.blink -= dt; if (g.blink < -.12) g.blink = 1.6 + (g.t * 7.3) % 3.4; g.talk = st.talk || 0; const a = pose(act, ACTS[act]?.once ? since : g.t, T); eye += ((st.look || 0) - eye) * (1 - Math.exp(-8 * dt)); T[10] += eye; const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) cur[i] += (T[i] - cur[i]) * k; s.rig.dirty = true; solve(cur, g, at, spec, s.rig.boneMatrices, 0); };
     animate(.001); return { root: s.root, mesh: s.mesh, height: spec.scale * 1.72, animate, head: (v) => s.root.localToWorld(follow(s.rig.boneMatrices, 0, B.head, ...CROWN, v)), dispose: () => s.dispose() };
   }
   dispose() { for (const p of this.people) p.carry(null); this.people = []; this.by.clear(); this.doll.dispose(); }

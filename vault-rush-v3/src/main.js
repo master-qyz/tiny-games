@@ -1,5 +1,5 @@
 // 启动、主循环、场景切换、一单从出发到回街的分流
-import { FrameLog, nextFrame } from './core/performance.js';
+import { FrameLog, nextFrame, frameTime } from './core/performance.js';
 import { OVER } from './data/tune/kit.js';
 import { PACE } from './data/tune/quality.js';
 import { Engine, breathe } from './core/engine.js';
@@ -257,9 +257,10 @@ class Game {
     const real = (t - this.last) / 1000;
     this.last = t;
     const start = performance.now();
-    this.step(Math.min(0.05, Math.max(0.001, real)));
+    const elapsed = E.mobile ? frameTime(this, real, this.skipPace || this.switching || this.paused) : real;
+    this.step(Math.min(0.05, Math.max(0.001, elapsed)));
     if (this.cur && !this.warming && !Q.has('norender')) {
-      const i = E.renderer.info; i.autoReset = false; i.reset(); E.render(this.cur.scene, this.cur.camera, Math.min(0.25, real)); i.autoReset = true;
+      const i = E.renderer.info; i.autoReset = false; i.reset(); E.render(this.cur.scene, this.cur.camera, Math.min(0.25, elapsed)); i.autoReset = true;
       if (!this.switching && !this.paused && !this.skipPace) {
         const cpu = performance.now() - start; this.log.frame(real, cpu, E, this.audio); E._adapt(real, cpu);
         if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧`, `${E.fps || '…'} fps`); }

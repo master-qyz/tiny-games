@@ -1,5 +1,7 @@
 // 路面与两侧断面：按 40 米街区流式生成几何体，驶过后回收。街景物件的摆放交给 dress 回调。
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PACE } from '../data/tune/quality.js';
 import { CHUNK } from './routes.js';
 import { D, LOOP, TILE, ZONE, roadMaterial, roadTexture, sideMaterial } from './surface.js';
 
@@ -65,6 +67,7 @@ export class Road {
     for (const k in colors) this.col[k] = new THREE.Color(colors[k]);
     this.layer = { ...LAYER, ...o.layers };
     this.roadMat = roadMaterial(o.u, roadTexture(R, colors, o.tier), o.tier); this.sideMat = sideMaterial(o.u, o.tier);
+    if (o.grouped) this.groups = new Map();
     this.first = Infinity; this.last = -Infinity;
   }
   /** 让 [s-back, s+ahead] 范围内的街区存在 */
@@ -72,9 +75,47 @@ export class Road {
     const a = Math.floor((s - back) / CHUNK), b = Math.min(Math.floor((s + ahead) / CHUNK), Math.floor(this.track.end / CHUNK) - 1);
     if (a === this.first && b === this.last) return;
     this.first = a; this.last = b;
-    for (const [i, c] of this.chunks) if (i < a || i > b) { this.chunks.delete(i); c.road.visible = c.side.visible = false; this.free.push(c); }
-    for (let i = a; i <= b; i++) if (!this.chunks.has(i)) this.chunks.set(i, this._build(i));
+    if (this.groups) this._groups(a, b);
+    else {
+      for (const [i, c] of this.chunks) if (i < a || i > b) { this.chunks.delete(i); c.road.visible = c.side.visible = false; this.free.push(c); }
+      for (let i = a; i <= b; i++) if (!this.chunks.has(i)) this.chunks.set(i, this._build(i));
+    }
     const at = [...this.chunks.keys()]; this.props.rebuild([...this.chunks.values()].map((c) => c.list), (k) => at[k] * CHUNK > s + 60 || (at[k] + 1) * CHUNK < s - 30); // 六十米外、车后面的街区换省面版
+  }
+  // 路面和两侧按连续街区各焊一次。只有过街口时才移绘制范围，街景仍照原次序摆，断桥留空。
+  _groups(a,b) {
+    const n = PACE.roadGroup, end = Math.floor(this.track.end / CHUNK);
+    for (const i of this.chunks.keys()) if (i < a || i > b) this.chunks.delete(i);
+    for (let i = a; i <= b; i++) if (!this.chunks.has(i)) {
+      const list = []; this.o.dress(i, list); this.chunks.set(i, { list });
+    }
+    for (const [i, parts] of this.groups) if (i+n <= a || i > b) {
+      for (const { mesh } of parts) { mesh.removeFromParent(); mesh.geometry.dispose(); this.meshes.splice(this.meshes.indexOf(mesh), 1); }
+      this.groups.delete(i);
+    }
+    for (let i = Math.floor(a/n)*n; i <= b; i += n) {
+      const parts = this.groups.get(i) || this._join(i,Math.min(i+n,end));
+      for (const { mesh, offsets } of parts) {
+        const from = offsets[Math.max(0,a-i)], to = offsets[Math.min(offsets.length-1,b-i+1)];
+        mesh.visible = to > from; mesh.geometry.setDrawRange(from, to-from);
+      }
+    }
+  }
+  _join(i,end) {
+    const parts = [], lanes = [[],[],[]]; // 沥青、路边、挡阳光的隧道壳
+    for (let j = i; j < end; j++) {
+      const c = this._alloc(false); this._sides(c,j);
+      if (!this.o.hideRoad?.(j)) { this._road(c,j); lanes[0][j-i] = c.road.geometry; }
+      lanes[c.side.castShadow ? 2 : 1][j-i] = c.side.geometry;
+    }
+    for (let k = 0; k < lanes.length; k++) {
+      const lane = lanes[k], items = lane.filter(Boolean); if (!items.length) continue;
+      const offsets = [0]; for (let j = 0; j < end-i; j++) offsets.push(offsets[j] + (lane[j]?.index.count || 0));
+      const mesh = new THREE.Mesh(mergeGeometries(items), k ? this.sideMat : this.roadMat);
+      mesh.receiveShadow = true; mesh.castShadow = k === 2; mesh.renderOrder = 4;
+      this.parent.add(mesh); this.meshes.push(mesh); this.onMesh?.(mesh); parts.push({ mesh, offsets });
+    }
+    this.groups.set(i,parts); return parts;
   }
   _build(ci) {
     const c = this.free.pop() || this._alloc();
@@ -84,7 +125,7 @@ export class Road {
     this.o.dress(ci, c.list);
     return c;
   }
-  _alloc() {
+  _alloc(add = true) {
     const g = new THREE.BufferGeometry(), n = (ROWS + 1) * 2;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -93,6 +134,7 @@ export class Road {
     g.setIndex(idx);
     const road = new THREE.Mesh(g, this.roadMat); road.receiveShadow = true;
     const side = new THREE.Mesh(new THREE.BufferGeometry(), this.sideMat); side.receiveShadow = true; road.renderOrder = side.renderOrder = 4; // 路和地面最后画：楼后面、车底下的那一大片不用算光
+    if (!add) return { road, side };
     this.parent.add(road, side); this.meshes.push(road, side); if (this.onMesh) { this.onMesh(road); this.onMesh(side); }
     return { road, side, list: [] };
   }

@@ -130,7 +130,7 @@ export class EscapeScene {
     this.storm = new Storm(this); // 撒钱的场面：建在后视镜登记之前，跟着一起预编译
     this.surf = surfaceUniforms(pal.T, this.engine.tier); this.surf.uLamp.value.y = LAMP_GAP[this.route.key]; this.surf.uLamp.value.z = LAMP_IN[this.route.key];
     this.road = new Road(this.scene, this.track, R, colors, this.props, {
-      u: this.surf, tier: this.engine.tier, layers: roadLayers(this.route.key), zone: (ci) => this.zoneAt(ci * CHUNK + 20), cross: (ci) => this.plan.cross.has(ci), edge: (ci, sd) => this.edgeAt(ci, sd),
+      grouped: this.engine.mobile, u: this.surf, tier: this.engine.tier, layers: roadLayers(this.route.key), zone: (ci) => this.zoneAt(ci * CHUNK + 20), cross: (ci) => this.plan.cross.has(ci), edge: (ci, sd) => this.edgeAt(ci, sd),
       dress: (ci, list) => { if (this.isGarage(ci)) this.dresser.yard(ci, list, this.fin.sd); else if (!this.isGap(ci)) this.dresser.dress(ci, list, this.zoneAt(ci * CHUNK + 20)); }, hideRoad: (ci) => this.isGap(ci),
     });
     this.backdrop = makeBackdrop(this); this.amb = this.engine.tier > 1 ? new Ambient(this) : null;
@@ -152,7 +152,7 @@ export class EscapeScene {
       this.scene.userData.reflect = rf;
     }
     for (const t of this.traffic.types) t.pools.sort();
-    const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); for (const p of crowd.pools) visit(p.cull, p.n); }, () => this.engine.tier);
+    const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); for (const p of crowd.pools) visit(p.cull, p.n); }, () => this.engine.tier, this.engine.mobile);
     this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n) && p.meshes[0].layers.test(this.rf.cam.layers)).map(([, p]) => p));
     this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
@@ -488,7 +488,7 @@ export class EscapeScene {
   }
   exit() {
     if (this._q) { this.engine.onQuality.delete(this._q); this._q = null; }
-    this._det(false); this.finished = true; this.mods?.dispose(); this.hud?.dispose(); this.audio.stopLoops?.(); this.game.timeScale = 1;
+    this._det(false); this.finished = true; this.mods?.dispose(); this.pops?.dispose(); this.hud?.dispose(); this.audio.stopLoops?.(); this.game.timeScale = 1;
     if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
     this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.beats = this.big = this.heli = this.crowd = this.say = this.pops = this.storm = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this.orbit = null; this._mus = undefined;

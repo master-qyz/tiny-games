@@ -53,7 +53,7 @@ export class Guards {
   get base() { return (GUARD.speed + this.S.run.rank * GUARD.perRank) * this.S.run.stats.guardSpeed * this.plan.speed; }
   /** 摆一个。way 走的折线 [{x,z}]（有它就能巡逻）；range / half 看多远、半角多大；ch 现成的模型；inCap 占不占名额（狗、押货的写 false） */
   spawn(kind, x, z, { state = 'chase', wave = 0, way = null, range = 6.5, half = 0.46, ch = null, inCap = kind !== 'dog', yaw = 0 } = {}) {
-    const S = this.S, r = S.rng; ch ||= lean(S, () => createCharacter({ kind, seed: this.list.length + 1 })); if (!ch.root.parent) S.scene.add(ch.root); ch.root.position.set(x, 0, z);
+    const S = this.S, r = S.rng; ch ||= lean(S, () => createCharacter({ kind, local: S.engine.mobile, seed: this.list.length + 1 })); if (!ch.root.parent) S.scene.add(ch.root); ch.root.position.set(x, 0, z);
     if (state === 'patrol' && !way?.length) way = [{ x, z }]; // 没给路线的巡逻就守在原地张望
     const g = { ch, kind, x, z, vx: 0, vz: 0, yaw, state, t: 0, stun: 0, y: 0, vy: 0, id: r(), think: r() * 0.3, tx: x, tz: z, speed: 1, cool: 0.4, wave, inCap, extra: false, range, way, wi: way?.length > 1 ? 1 : 0, see: 0, blind: 0, lure: null, pin: 0, leash: null };
     if (way) { g.fan = new Fan(S.scene, { range, half, rays: 14 }); g.fan.mesh.visible = state === 'patrol'; } this.list.push(g); S.mods?.call('guard', g, 'spawn'); return g;

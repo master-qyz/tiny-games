@@ -221,3 +221,24 @@ test('探窗和扔东西时，手、耳朵和帽顶都能过侧窗上沿', async
     }
   }
 });
+
+test('触屏的保安和顾客只走位时不重传骨骼，摆姿势和道具碰到骨头都能传，最终位置与原来相同', async () => {
+  const { Matrix4 } = await import('three');
+  for (const kind of ['guard','reader']) {
+    const a = createCharacter({ kind, seed: 7 }), b = createCharacter({ kind, seed: 7, local: true });
+    const bones = c => c.mesh.skeleton, tex = () => bones(b).boneTexture.version;
+    const sample = c => {
+      c.root.updateMatrixWorld(true); const s = bones(c); s.update(); if (!s.boneTexture) s.computeBoneTexture();
+      const base = new Matrix4().multiplyMatrices(c.mesh.matrixWorld, c.mesh.bindMatrixInverse);
+      return s.bones.flatMap((_,i) => new Matrix4().fromArray(s.boneMatrices,i*16).premultiply(base).elements);
+    };
+    const check = () => { const x = sample(a), y = sample(b); assert.ok(x.every((e,i) => Math.abs(e-y[i]) < 1e-5)); };
+    check(); const v = tex();
+    for (const c of [a,b]) { c.root.position.set(-3,2,4); c.root.rotation.y = 1.2; }
+    check(); assert.equal(tex(),v);
+    for (const c of [a,b]) c.animate(1/30,{speed:3,duty:'chase'});
+    check(); assert.equal(tex(),v+1);
+    for (const c of [a,b]) bones(c).bones[B.ear].position.y += .4;
+    check(); assert.equal(tex(),v+2);
+  }
+});

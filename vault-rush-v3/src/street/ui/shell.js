@@ -94,7 +94,7 @@ export function mountShell(S) {
     /** 第一晚：把灯点上。点了才兑现 */
     lamp(owe, cost) { return new Promise((ok) => { const b = btn('.btn.gold', { 'data-focus': 'lamp', 'data-focus-pass': '', 'data-lamp': '', onclick: () => { lamp.hidden = true; lamp.replaceChildren(); audio.play('buy'); ok(true); } }, owe > 0 ? L('先点上，算我的', "Light it up. It's on me") : h('span', L('把灯点上', 'Light it up'), ' · ', h('span.num', money(cost)))), boon = next({ ...state.d, street: { ...state.d.street, shops: { ...state.d.street.shops, noodle: 0 } } }, 'shop:noodle').say[1]; b.append(h('small.lamp-b', L(`以后${boon}`, `From now on: ${boon}`))); fill(lamp, owe > 0 ? h('p', L('王婶：钱不够？下一单再说。', 'Auntie Wang: Short on cash? Pay me after the next job.')) : null, b); lamp.hidden = false; S.focusTo(b); }); },
     lampOff() { lamp.hidden = true; lamp.replaceChildren(); },
-    dispose() { page?.dispose?.(); page = null; pins.dispose(); guide.dispose(); fx.dispose(); el.remove(); },
+    dispose() { page?.dispose?.(); page = null; pins.dispose(); next1.dispose(); guide.dispose(); fx.dispose(); el.remove(); },
   };
   /** 现在最该买什么：和“下一步”是同一样，打上“推荐” */
   function think() { const { d } = state, A = advise(d); U.advice = A; U.best = best(d); U.bestTal = A.find((a) => a.ok && a.key.startsWith('tal:'))?.key || null; U.why = Object.fromEntries(A.slice(0, 3).map((a) => [a.key, a.why])); }

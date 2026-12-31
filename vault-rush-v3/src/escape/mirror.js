@@ -23,7 +23,7 @@ export class Mirror {
   }
   _build() {
     const g = this.g;
-    this.rt = new THREE.WebGLRenderTarget(400, 88, { type: THREE.HalfFloatType, samples: 4 });
+    this.rt = new THREE.WebGLRenderTarget(400, 88, { type: THREE.HalfFloatType, samples: g.engine.mobile ? 0 : 4 });
     this.cam = new THREE.PerspectiveCamera(30, 4.4, 0.3, 150); this.cam.layers.set(MIRROR_LAYER);
     const geo = new THREE.PlaneGeometry(1, 1), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // 左右镜像：右后方的车出现在镜子右边
     this.quad = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.rt.texture, depthTest: false, depthWrite: false, fog: false, transparent: true, opacity: 0 }));
@@ -82,9 +82,11 @@ export class Mirror {
     this.busy = true; this.at = now;
     const old = r.getRenderTarget(), sm = r.shadowMap.autoUpdate;
     this.cam.updateMatrixWorld(); r.shadowMap.autoUpdate = false;
-    r.setRenderTarget(this.rt); r.state.buffers.depth.setMask(true); r.clear(); r.render(scene, this.cam);
-    r.shadowMap.autoUpdate = sm; r.setRenderTarget(old);
-    this.busy = false;
+    // 后视镜嵌在主镜头的绘制中间，整棵树的世界矩阵刚刚算过。
+    const auto = scene.matrixWorldAutoUpdate;
+    if (this.g.engine.mobile) scene.matrixWorldAutoUpdate = false;
+    try { r.setRenderTarget(this.rt); r.state.buffers.depth.setMask(true); if (!this.g.engine.mobile) r.clear(); r.render(scene, this.cam); }
+    finally { scene.matrixWorldAutoUpdate = auto; r.shadowMap.autoUpdate = sm; r.setRenderTarget(old); this.busy = false; }
   }
   dispose() { this.rt?.dispose(); this.g.engine.onResize.delete(this._un); }
 }

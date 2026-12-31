@@ -1,5 +1,6 @@
 // 渲染引擎：渲染器、画质分级、动态分辨率、镜头震动、环境反射。后期在 post.js，地面倒影在 reflect.js
 import * as THREE from 'three';
+import { PadFrame } from './padFrame.js';
 import { Post, LOOK } from './post.js';
 import { makeEnv, remakeEnvs } from './envs.js';
 import { dropShadow, leanShadow } from './shadow.js';
@@ -20,7 +21,7 @@ export class Engine {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // 抗锯齿在离屏的 HDR 目标上做
     this.renderer.toneMapping = THREE.NoToneMapping; // 色调映射在合成时统一做
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.memory = gpuBytes(this.renderer.getContext());
+    this.memory = gpuBytes(this.renderer.getContext(), handheld());
     this.post = new Post(this.renderer); gpu = this.renderer;
     this.env = makeEnv(this.renderer, 'studio', {});
     this.trauma = 0;
@@ -29,7 +30,7 @@ export class Engine {
     this.bloom = { strength: 0.35, radius: 0.55, threshold: 1.05 }; // 场景可在 enter() 里调整
     this.look = { ...LOOK };
     /** 瞬时画面效果，每帧自动衰减：speed 速度模糊 0~1，chroma 边缘色散 0~1，flash 闪白 0~1，gray 褪色 0~1，vignette 额外暗角 0~1 */
-    this.kick = this.post.kick; this.hold = { speed: 0, chroma: 0, flash: 0, gray: 0, vignette: 0 }; // hold：持续值，由场景每帧写
+    this.kick = this.post.kick; this.hold = { speed: 0, chroma: 0, flash: 0, gray: 0, vignette: 0, red: 0 }; // hold：持续值，由场景每帧写
     this.onResize = new Set(); this.onQuality = new Set();
     this.calm = 0; this.scale = 1; this._fps = {};
     onRebake('env', (R) => { const swap = remakeEnvs(R), s = this.scene; if (s?.environment) s.environment = swap.get(s.environment) || s.environment; this.env = swap.get(this.env) || this.env; this.onEnv?.(this.env); });
@@ -56,7 +57,9 @@ export class Engine {
     const c = (this.cfg = (this.mobile ? TOUCH : QUALITY)[this.quality]);
     this.renderer.shadowMap.enabled = c.shadow;
     this.shadowMapSize = c.map || 1024;
-    this.post.setup(c);
+    if (this.mobile) this.pad ||= new PadFrame(this);
+    if (this.pad) this.renderer.setOpaqueSort(this.mobile ? this.pad.order : null);
+    this.post.setup(c, this.coarse);
     if (this.w) this.resize(true);
     this.shadows();
     this.scene?.traverse?.((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
@@ -70,7 +73,7 @@ export class Engine {
     });
   }
   /** 显卡上下文丢失又恢复：把只存在于显存里的东西全部重画一遍 */
-  restore(scene) { this.scene = scene; this.post.warm = false; rebakeAll(this.renderer); this._apply(); }
+  restore(scene) { this.scene = scene; this.pad?.attach(); this.post.warm = false; rebakeAll(this.renderer); this._apply(); }
   resize(force) {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
@@ -84,16 +87,16 @@ export class Engine {
 
   shake(a) { this.trauma = Math.min(1, this.trauma + a); }
   /** 换场景时设定画面基调；没写的项回到默认值，传 {} 即全部还原 */
-  setLook(o = {}) { this.look = { ...LOOK, ...o, ao: o.ao === null ? null : { ...LOOK.ao, ...o.ao } }; for (const k in this.hold) this.hold[k] = this.kick[k] = 0; this.setHole(null); return this.look; }
+  setLook(o = {}) { this.look = { ...LOOK, ...o, ao: o.ao === null ? null : { ...LOOK.ao, ...o.ao } }; for (const k in this.hold) this.hold[k] = this.kick[k] = 0; this.warning = ''; this.setHole(null); return this.look; }
   /** 屏幕上不吃特效的矩形（画中画）。像素 {x,y,w,h}（左上原点），null 取消 */
   setHole(r) { if (r) this.post.hole.set(r.x / this.w, 1 - (r.y + r.h) / this.h, (r.x + r.w) / this.w, 1 - r.y / this.h); else this.post.hole.set(0, 0, 0, 0); }
   /** 瞬时效果：pulse('flash', 0.5)。取当前值与新值中较大的，随后自动衰减 */
   pulse(k, v) { this.kick[k] = Math.max(this.kick[k], v); }
 
   render(scene, camera, dt = 0.016) {
-    // 静态主光不必跟着每一帧重画。路上光源跟车移动，老街也有自己的刷新节奏。
+    // 银行和公路只在轮到投影时整趟提交。老街的灯有自己的刷新节奏。
     const sm = this.renderer.shadowMap, old = sm.autoUpdate;
-    if (this.mobile && this.kind === 'heist' && sm.enabled && dt) {
+    if (this.mobile && this.kind !== 'street' && sm.enabled && dt) {
       this.shadowAge = (this.shadowAge ?? Infinity) + dt;
       sm.autoUpdate = this.shadowAge >= 1 / P.shadowHz; if (sm.autoUpdate) this.shadowAge = 0;
     }
@@ -115,10 +118,16 @@ export class Engine {
     const c0 = K.chroma; K.chroma = Math.max(c0, tr * 0.35);
     scene.userData.streetView?.(camera);
     scene.userData.reflect?.render(scene, camera);
+    if (this.coarse) {
+      const e = this.post.edge, w = P.warn[this.warning];
+      if (w) e.fromArray(w); else e.set(0, 0, P.warn.hot[2], 0);
+      if (e.y) e.y *= .5 + .5 * Math.sin(this.post.t * P.warn.pulse);
+      if (K.red) { e.x = Math.max(e.x, K.red); e.z = P.warn.hot[2]; e.w = 0; }
+      if (this.mobile) this.pad.begin(this.look, e, camera);
+    }
     this.post.render(scene, camera, this.look, this.bloom, dt, this.scale);
     sm.autoUpdate = old; K.chroma = c0;
     camera.position.set(px, py, pz); camera.rotation.z = rz;
-
   }
   /** 拍一张 w × h 像素的照片，返回普通的 2D canvas：头版、合影、存档缩略图用。画面效果照现在的来，不带镜头震动。等于多画一帧还要重建缓冲，别每帧叫 */
   shot(scene, camera, w = 800, h = 600) {
@@ -133,6 +142,7 @@ export class Engine {
    */
   async warm(scene, camera, views = []) {
     const R = this.renderer, jobs = [], rf = scene.userData.reflect; this.scene = scene; this.shadows();
+    if (this.mobile) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) this.pad.prepare(m); });
     scene.userData.streetView?.(camera); // 趁黑幕先备好老街的投影索引和入批名单，开幕第一帧可以直接用。
     try {
       if (!this.post.warm) { this.post.compile(); }
@@ -155,14 +165,14 @@ export class Engine {
     if (was !== this.quality) this._apply(); else this.resize(true);
   }
   resetPace() {
-    Object.assign(this._fps, { t: 0, n: 0, bad: 0, sum: 0, cpu: 0, dev: 0, clipped: 0 });
+    Object.assign(this._fps, { t: 0, n: 0, bad: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0 });
     this.trend = { t: 0, n: 0, time: 0, cpu: 0 }; this.locked = false;
   }
   // 各场景分开记。存档只认本设备这套分级表，旧的触屏档第一次读时自动失效。
   rest(name = '') {
     if (this.kind) this.stood[this.kind] = { l: this.level, cap: this.capped, half: this.half };
     this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; const o = this.stood[name];
-    this.half = o?.half || false; this.capped = !this.half && !!o?.cap;
+    this.half = o?.half || false; this.capped = !this.mobile && !this.half && !!o?.cap;
     if (!this.auto) return;
     const saved = this.saved?.[name], l = Math.min(o?.l ?? (Number.isInteger(saved) && saved >= 0 ? saved : this.start ?? this.level), this.ceiling ?? P.top);
     if (l !== this.level) this._level(l);
@@ -180,8 +190,14 @@ export class Engine {
   }
   _judge(ms, l) {
     if (!l) this.probeMs = ms;
+    if (this.mobile) {
+      // 试画不含下一次输入和逻辑，留出余量。按直出、合成两条路径估价，黑幕里一次选到合适档。
+      let to = l; while (to && ms * P.work[to] > P.fit * P.work[l]) to--;
+      if (to === l) return false;
+      this._level(to); return Math.floor(to / 3) !== Math.floor(l / 3);
+    }
     if (ms <= P.slow || !l) return false;
-    const cost = (i) => P.cost[Math.floor(i / 3)] * (.25 + .75 * (this.mobile ? P.touch[i] : P.scale[i % 3]) ** 2);
+    const cost = (i) => P.cost[Math.floor(i / 3)] * (.25 + .75 * P.scale[i % 3] ** 2);
     let to = l; while (to && ms * cost(to) > P.fit * cost(l)) to--;
     this._level(to); return Math.floor(to / 3) !== Math.floor(l / 3);
   }
@@ -193,24 +209,37 @@ export class Engine {
     const hot = rising(ms, h.ms, h.prev, P.hotFrame) || rising(work, h.work, h.old, P.hotCpu);
     Object.assign(h, { prev: h.ms, old: h.work, ms, work, t: 0, n: 0, time: 0, cpu: 0 }); return hot;
   }
+  _remember(l) {
+    if (!this.kind || this.saved?.[this.kind] === l) return;
+    (this.saved ||= {})[this.kind] = l; this.learned = { device: this.coarse ? 'touch' : 'pc', levels: { ...this.saved } };
+    this.onlearn?.(this.learned);
+  }
   _adapt(dt, cpu = 0) {
     if (document.hidden || this.frozen || !(dt > 0)) return;
     const f = this._fps, l = this.level, idle = performance.now() < this.calm;
     if (this.auto && !idle && l && this._hot(dt, cpu)) {
       this.cause = 'heat'; this.ceiling = l - 1; this._level(l - 1); return;
     }
+    const manual = prefs.cap && prefs.cap < P.cap;
+    if (this.mobile && this.capped && !manual && !idle) {
+      // 只在平稳时探一次。恢复后正常收集完整窗口，偶然一帧慢不会马上又关上。
+      f.retry += dt;
+      if (f.retry >= P.retry && dt <= P.spike / 1000 && cpu < P.retryBusy && f.busy <= f.n * P.busyRatio) {
+        this.capped = this.locked = false; this.cause = ''; this.resetPace(); return;
+      }
+    }
+    if (cpu >= P.busy) f.busy++;
     f.t += dt; f.n++; f.cpu += cpu; f.dev = Math.max(f.dev, Math.abs(1000 * dt - 1000 / P.low)); f.clipped += Math.min(dt, P.spike / 1000);
     if (f.t < P.seconds) return;
     const fps = f.n / f.t, rate = f.n / f.clipped, work = f.cpu / f.n, steady = f.dev < P.jitter && Math.abs(fps - P.low) < P.lockGap, secs = f.t;
-    f.t = f.n = f.cpu = f.dev = f.clipped = 0; this.fps = Math.round(fps);
+    const clear = work < P.retryBusy && f.busy <= f.n * P.busyRatio;
+    f.t = f.n = f.cpu = f.dev = f.clipped = f.busy = 0; this.fps = Math.round(fps);
     if (!this.auto || idle) return;
-    const manual = prefs.cap && prefs.cap < P.cap, bad = rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
+    const bad = rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
     if (!bad) {
       f.bad = 0;
       if (!this.capped) { this.locked = this.half = false; this.cause = ''; }
-      if ((f.sum += secs) >= P.learn && this.kind && this.saved?.[this.kind] !== l) {
-        (this.saved ||= {})[this.kind] = l; this.onlearn?.({ device: this.coarse ? 'touch' : 'pc', levels: { ...this.saved } });
-      }
+      if (!manual && (f.sum += secs) >= P.learn) this._remember(l);
       return;
     }
     f.sum = 0; this.cause = work >= P.busy ? 'cpu' : 'gpu';
@@ -219,7 +248,12 @@ export class Engine {
     const half = !manual && steady && work < P.idle;
     if (!l) {
       this.locked = !!(half && this.half && this.probeMs < P.fast && !this.capped);
-      if (this.locked) this.cause = 'lock'; else if (rate < P.floor) this.capped = true;
+      if (this.locked) this.cause = 'lock';
+      else if (rate < P.floor && !manual && !this.capped) {
+        if (!this.mobile || clear && f.bad >= P.bad) { this.capped = true; f.retry = 0; }
+        else if (!clear) this.cause = 'cpu';
+      }
+      if (this.mobile && !manual && f.bad >= P.bad) this._remember(l);
       return;
     }
     this.half = half;

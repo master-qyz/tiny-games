@@ -8,7 +8,7 @@ import { dataOf, takeGeo, freeGeo } from './looks.js';
 /** 假骨架：矩阵由 bones.js 直接写，这里只管传给显卡 */
 class Rig {
   constructor(people) { const px = Math.ceil(Math.sqrt(people * NB * 4) / 4) * 4; this.bones = { length: people * NB }; this.boneMatrices = new Float32Array(px * px * 4); this.boneTexture = new THREE.DataTexture(this.boneMatrices, px, px, THREE.RGBAFormat, THREE.FloatType); for (let i = 0; i < people; i++) vanish(this.boneMatrices, i * NB * 16); this.boneTexture.needsUpdate = true; }
-  update() { this.boneTexture.needsUpdate = true; }
+  update() { if (this.dirty) { this.dirty = false; this.boneTexture.needsUpdate = true; } }
   computeBoneTexture() { return this; }
   dispose() { this.boneTexture.dispose(); }
 }
@@ -25,9 +25,9 @@ export class Crowd {
     this.near = Array.from({ length: near }, (_, i) => { const rig = new Rig(1), m = skinned(EMPTY, rig, 'folk_near' + i); m.visible = false; m.onBeforeShadow = shadeOn; m.onAfterShadow = shadeOff; this.group.add(m); return { m, rig, who: -1, key: '' }; });
   }
   /** 骨头矩阵写到哪：第 i 个人在大骨架里、第 slot 个近身名额 */
-  farAt(i) { return [this.rig.boneMatrices, i * NB * 16]; }
-  nearAt(slot) { return [this.near[slot].rig.boneMatrices, 0]; }
-  hide(i) { vanish(this.rig.boneMatrices, i * NB * 16); }
+  farAt(i) { this.rig.dirty = true; return [this.rig.boneMatrices, i * NB * 16]; }
+  nearAt(slot) { this.near[slot].rig.dirty = true; return [this.near[slot].rig.boneMatrices, 0]; }
+  hide(i) { this.rig.dirty = true; vanish(this.rig.boneMatrices, i * NB * 16); }
 
   /** 换一批人：list = [外形键, …]，第 i 个用第 i 段骨头。一样的不重拼。分步做，每一步最多建一个人的模型 */
   *build(list) {

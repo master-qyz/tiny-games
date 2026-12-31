@@ -25,7 +25,7 @@ export class InstCull {
    * @param key 每个镜头各用一份缓冲（'main' | 'mirror' | 'reflect'），免得同一帧里改写正在用的数据
    * @param sun 有值时 sun.hit(x,y,z,r) 判断是否落在阴影贴图范围里
    */
-  select(key, n, planes, sun) {
+  select(key, n, planes, sun, separate = false) {
     const A = this.all, S = this.sel, F = this.far, { x: cx, y: cy, z: cz } = this.c; let k = 0, f = 0;
     for (let i = 0, o = 0; i < n; i++, o += 16) {
       const s2 = Math.max(A[o] * A[o] + A[o + 1] * A[o + 1] + A[o + 2] * A[o + 2], A[o + 4] * A[o + 4] + A[o + 5] * A[o + 5] + A[o + 6] * A[o + 6], A[o + 8] * A[o + 8] + A[o + 9] * A[o + 9] + A[o + 10] * A[o + 10]);
@@ -46,7 +46,13 @@ export class InstCull {
       if (L.tone) { const C = L.tone.array, T = this.tint; for (let i = 0; i < nv; i++) { const o = S[i] * 3, q = i * 3; C[q] = T[o]; C[q + 1] = T[o + 1]; C[q + 2] = T[o + 2]; } L.tone.clearUpdateRanges(); L.tone.addUpdateRange(0, nv * 3); L.tone.needsUpdate = true; }
     }
     L.n = nv; L.ver = this.ver;
-    for (const im of this.meshes) { im.instanceMatrix = L.attr; im.instanceColor = L.tone; im.count = nv; im.visible = nv > 0; im.castShadow = im.userData.cast && this.ns > 0; }
+    // 后视镜的实例表和主镜头不同。给它单独的网格和 VAO，几何、材质仍共享，省去来回绑定每列矩阵。
+    if (separate && !this.mirror) this.mirror = this.meshes.map(im => {
+      const m = new THREE.InstancedMesh(im.geometry, im.material, 0);
+      m.frustumCulled = false; m.receiveShadow = im.receiveShadow; m.renderOrder = im.renderOrder; m.name = im.name;
+      m.layers.mask = im.layers.mask & 2; im.layers.disable(1); im.parent.add(m); return m;
+    });
+    for (const im of separate ? this.mirror : this.meshes) { im.instanceMatrix = L.attr; im.instanceColor = L.tone; im.count = nv; im.visible = nv > 0; im.castShadow = im.userData.cast && this.ns > 0; }
   }
 }
 
@@ -60,12 +66,13 @@ const SUN = { hit(x, y, z, r) { const a = x - T.x, b = y - T.y, c = z - T.z, R =
  * @param sun 投影的平行光  @param each (visit) => 对每个池子调用 visit(cull, 实例数)
  * @param tier () => 画质档。给了就按档省掉远处的小东西和它们的影子，局内降档立刻见效
  */
-export function cullBeforeRender(scene, camera, sun, each, tier = null) {
+export function cullBeforeRender(scene, camera, sun, each, tier = null, separate = false) {
   scene.onBeforeRender = (r, _s, cam) => {
     const q = tier ? tier() : -1; tiny = q < 0 ? 0 : TINY[q] * (cam === camera ? 1 : 2.2); reach = q < 0 ? 1 : REACH[q]; eye.setFromMatrixPosition(cam.matrixWorld);
     const main = cam === camera, shadow = main && r.shadowMap.enabled && sun.castShadow;
     _fr.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     if (shadow) { T.setFromMatrixPosition(sun.target.matrixWorld); Z.setFromMatrixPosition(sun.matrixWorld).sub(T).normalize(); X.set(0, 1, 0).cross(Z).normalize(); Y.crossVectors(Z, X); half = sun.shadow.camera.right; }
-    each((c, n) => { if (c.meshes[0].layers.test(cam.layers)) c.select(main ? 'main' : cam.userData.cullKey || 'mirror', n, _fr.planes, shadow ? SUN : null); });
+    const key = main ? 'main' : cam.userData.cullKey || 'mirror', split = separate && key === 'mirror';
+    each((c, n) => { if ((split && c.mirror || c.meshes)[0].layers.test(cam.layers)) c.select(key, n, _fr.planes, shadow ? SUN : null, split); });
   };
 }

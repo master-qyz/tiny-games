@@ -1,0 +1,124 @@
+// three r188 在选好程序、填好灯光表后才调用 state.useProgram。这里借这一刻取同一份表，
+// 不再遍历场景找灯、排序或重新算灯位。只接游戏镜头，烘焙、后期和手选画质照旧。
+import { AdditiveBlending, CustomBlending, OneFactor, Material, Color } from 'three';
+import { nudge } from '../art/nudge.js';
+import { follow } from '../art/toyShader.js';
+import { padShader } from './padShader.js';
+
+// 常驻的贴图有固定座位，避免同一张环境图在不同的物件上反复挪位置。
+// WebGL2 组合纹理单元至少 32 个。低位留给 three 的临时贴图，高位按用途固定。
+function samplers(map, end) {
+  for (const [k, off] of [['envMap', 1], ['dfgLUT', 2], ['directionalShadowMap', 3], ['spotShadowMap', 6], ['spotLightMap', 9], ['boneTexture', 10], ['batchingTexture', 11], ['batchingIdTexture', 12]]) {
+    const u = map[k]; if (!u || u.size > 3) continue; const set = u.setValue; let fixed, slot;
+    u.setValue = function (gl, v, textures) {
+      if (!fixed) { fixed = Object.create(textures); fixed.allocateTextureUnit = () => slot++; }
+      slot = end - off; set.call(this, gl, v, fixed);
+    };
+  }
+}
+// 同一材质混用骨骼、实例和普通网格时，交错绘制会让 three 每件都重选着色器。
+const add = m => m.blending === AdditiveBlending || m.blending === CustomBlending && m.blendSrc === OneFactor;
+const kind = o => o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : o.isSkinnedMesh ? 3 : o.isBatchedMesh ? 4 : 0;
+const color = new Color();
+const rgb = (a, i, c, w) => { color.set(c).convertLinearToSRGB().toArray(a, i); a[i+3] = w; };
+function lightData(a, u) {
+  const sun = u.directionalLights.value[0], h = u.hemisphereLights.value[0], points = u.pointLights.value, spots = u.spotLights.value;
+  if (sun) { sun.direction.toArray(a, 92); sun.color.toArray(a, 96); u.directionalShadowMatrix.value[0]?.toArray(a, 216); }
+  if (h) { h.direction.toArray(a, 100); h.skyColor.toArray(a, 104); h.groundColor.toArray(a, 108); }
+  for (let i = 0; i < points.length && i < 2; i++) {
+    const p = points[i], o = i * 4; p.position.toArray(a, 112+o); a[115+o] = p.distance; p.color.toArray(a, 120+o); a[123+o] = p.decay;
+  }
+  for (let i = 0; i < spots.length && i < 3; i++) {
+    const p = spots[i], o = i * 4; p.position.toArray(a, 128+o); a[131+o] = p.distance; p.direction.toArray(a, 140+o); a[143+o] = p.decay;
+    p.color.toArray(a, 152+o); a[155+o] = p.coneCos; a[164+i] = p.penumbraCos; u.spotLightMatrix.value[i]?.toArray(a, 168 + i*16);
+  }
+}
+export class PadFrame {
+  constructor(e) {
+    const r = e.renderer, gl = r.getContext(); this.e = e; this.gl = gl; this.materials = new WeakSet(); this.variants = new WeakMap(); this.data = new Float32Array(236); this.object = new Float32Array(44);
+    this.units = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
+    this.draw = r.renderBufferDirect; this.attach();
+    r.renderBufferDirect = (cam, scene, g, m, o, group) => {
+      if (e.mobile && m.isMeshDepthMaterial) m = this.variant(m, kind(o));
+      else if (e.mobile && scene === e.scene && !m.isMeshDistanceMaterial && !m.isRawShaderMaterial) {
+        if (!m.visible || !g.drawRange.count || o.isInstancedMesh && !o.count || g.isInstancedBufferGeometry && !g.instanceCount) return;
+        this.prepare(m);
+        if (cam !== this.main) m = this.variant(m, 5 + kind(o));
+        else if (m.userData.shared) m = this.variant(m, kind(o));
+        this.cam = cam; this.mesh = o; this.mat = m;
+      }
+      this.draw(cam, scene, g, m, o, group);
+    };
+  }
+  // three 按材质对象记上次选的程序和灯光表。给不同网格、后视镜各留一格，颜色、版本、纹理仍取原件。
+  variant(m, k) {
+    if (!k) return m;
+    let list = this.variants.get(m);
+    if (!list) {
+      this.variants.set(m, list = []);
+      const free = () => {
+        for (const v of list) v?.dispose();
+        this.variants.delete(m); m.removeEventListener('dispose', free);
+      };
+      m.addEventListener('dispose', free);
+    }
+    if (!list[k]) { const v = Object.create(m); v._listeners = {}; list[k] = v; }
+    return list[k];
+  }
+  order(a,b) { return a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || a.material.id-b.material.id || kind(a.object)-kind(b.object) || a.z-b.z || a.id-b.id; }
+  // 上下文恢复后，three 会重新造 state。这里也要丢掉旧程序的地址和缓冲。
+  attach() {
+    const { gl, e } = this, r = e.renderer, use = r.state.useProgram;
+    this.programs = new WeakMap(); this.buffer = gl.createBuffer();
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.buffer); gl.bufferData(gl.UNIFORM_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+    r.state.useProgram = (p) => {
+      const changed = use(p), m = this.mat;
+      if (m) { this.mat = null; this.send(r.properties.get(m)); }
+      return changed;
+    };
+  }
+  prepare(m) {
+    if (this.materials.has(m) || m.isRawShaderMaterial) return;
+    this.materials.add(m);
+    const key = m.customProgramCacheKey, orig = m.onBeforeCompile, base = key === Material.prototype.customProgramCacheKey ? orig.toString() : null, e = this.e;
+    m.customProgramCacheKey = function () { const id = base ?? key.call(this); return e.mobile ? id + (add(this) ? '/padAdd' : '/pad') : id; };
+    m.onBeforeCompile = function (sh, r) { orig.call(this, sh, r); if (e.mobile && r === e.renderer) padShader(sh, add(this)); };
+    m.needsUpdate = true;
+  }
+  begin(look, edge, camera) {
+    const a = this.data, { kick: k, post: { w: pw, h: ph } } = this.e;
+    this.main = camera; this.last = null; this.e.post._flash.toArray(a, 232);
+    follow.value.toArray(a, 36);
+    for (let i = 0; i < 3; i++) { nudge.uNudB.value[i].toArray(a, 44+i*4); nudge.uNudK.value[i].toArray(a, 56+i*4); }
+    a[68] = look.exposure; a[69] = look.contrast; a[70] = look.saturation * (1-k.gray); a[71] = look.warmth;
+    rgb(a, 72, look.shadow, look.shadowAmt); rgb(a, 76, look.light, look.lightAmt); rgb(a, 80, look.vignetteColor, look.vignette + k.vignette);
+    a[84] = 1/pw; a[85] = 1/ph; a[86] = pw/ph; a[87] = k.flash; edge.toArray(a, 88);
+  }
+  send(props) {
+    const { gl, cam, mesh, data: a } = this, program = props.currentProgram;
+    let obj = this.programs.get(program);
+    if (obj === undefined) {
+      const map = program.getUniforms().map;
+      samplers(map, this.units); obj = map.pfObject || null; this.programs.set(program, obj);
+    }
+    // 后视镜嵌在主镜头里，切回时要恢复主镜头的整份数据。若最先画的是无光材质，等第一件受光的再补一次。
+    if (this.last !== cam || !this.lit && props.needsLights) {
+      this.last = cam; this.lit = props.needsLights;
+      cam.matrixWorldInverse.toArray(a); cam.projectionMatrix.toArray(a, 16);
+      const pos = cam.matrixWorld.elements; a[32] = pos[12]; a[33] = pos[13]; a[34] = pos[14];
+      if (this.lit) lightData(a, props.uniforms);
+      if (props.uniforms.uAirLow) a.set(props.uniforms.uAirLow.value, 40);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, a);
+    }
+    if (obj) {
+      const t = this.object, n = mesh.normalMatrix.elements;
+      mesh.modelViewMatrix.toArray(t); mesh.matrixWorld.toArray(t, 16);
+      for (let i = 0; i < 3; i++) { const j = i*4+32; t[j] = n[i*3]; t[j+1] = n[i*3+1]; t[j+2] = n[i*3+2]; }
+      // 路面、街景、道具池已经在世界坐标里。同程序连续画它们时矩阵完全相同。
+      const len = obj.size*4; let i = 0;
+      if (obj.last) { while (i < len && t[i] === obj.last[i]) i++; if (i === len) return; }
+      else obj.last = new Float32Array(t.length);
+      obj.last.set(t); gl.uniform4fv(obj.addr, t, 0, len);
+    }
+  }
+}

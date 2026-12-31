@@ -20,6 +20,7 @@ export class StageHud {
     E.clock.prepend((E.ckl = h('small.ck-cl', L('铃响了 · 快撤', 'Alarm! Get out')))); E.stat.append((E.shd = h('div.ck-shd', { hidden: true }, icon('vest'), (E.shdT = h('span')))));
     R.append((E.ckw = pin('ckw', 'route')), (E.ckg = pin('ckg', 'siren')), (E.cue = h('div.ck-cue', { hidden: true })), (E.bang = h('div.ck-bang', { hidden: true }, h('b'))), (E.lines = h('div.ck-lines')), (E.close = h('div.ck-close', { hidden: true })));
     R.classList.add('ck-on'); this.avoid = [[E.cue, 1.6], [E.radio, 2.5], [E.clock, 1.5]];
+    if (H.boxes) { H.avoid = this.avoid; H.afterMeasure = l => { this.rb = H.radioB || 0; this._head(l); }; }
     const F = H.flip, set = F.set; F.set = (t, plus) => { if (!this.clock(F)) set.call(F, t, plus); }; // 倒计时牌：抱着镇店货逃命时归追逐管，只换这一处写数字的入口
     const up = H.update; H.update = (dt) => { up.call(H, dt); this.late(dt); };
   }
@@ -29,14 +30,15 @@ export class StageHud {
     const turn = f !== this.face; if (turn) { this.face = f; E.clock.classList.toggle('ck-tm', f > 0); F.plus = F.fine = undefined; if (f) F.el.className = 'fcs num tenth' + (f === 2 ? ' ck-two' : ''); }
     if (!f) return false; const d = Math.floor(s * 10 + 1e-6); if (f === 2) F.a.set(String((d / 100) | 0), !turn); /* 十位刚露面时底下还是倒计时剩的数，翻过来会闪一下“40.0” */ F.b.set(String(((d / 10) | 0) % 10), false); F.t.set(String(d % 10), false); return true;
   }
+  _head(l) { const b = this.H.body, x = (b[0] + b[2]) / 2; l.push([x - 84, b[1] - 58, x + 84, b[3] + 60, 0.8]); }
   late(dt) {
     const S = this.S, H = this.H, E = H.e, C = this.C; C.stage.lateTick(); const live = S.phase === 'play', run = live && S.alarm;
     // 盾：抱着镇店货看得到；铃响以后抱着画也算
     const o = S.player.held, sh = o?.kind === 'art' && (o.item === C.item || S.alarm) ? (C.shieldLeft > 0 ? 1 : 2) : 0; if (sh !== this.shd) { const was = this.shd; this.shd = sh; E.shd.hidden = !sh; if (sh) { E.shd.classList.toggle('used', sh === 2); E.shdT.textContent = sh === 2 ? L('挡过了', 'Used up') : L('还能挡一下', 'Can take a hit'); if (was === 1 && sh === 2) H.kick(E.shd, 'loss'); else H.kick(E.shd, 'pop'); } }
     if (this.cueT > 0 && (this.cueT -= dt) <= 0) { const a = anim(E.cue, [{ opacity: 1 }, { opacity: 0, translate: '-50% -12px' }], 220); a.onfinish = () => { if (this.cueT <= 0) E.cue.hidden = true; }; }
-    if (H._mt === 0.2) { // 刚量过一遍界面：大字条也要避开；对讲机那行加重，出口标记最爱往它上面压；人头顶留一条，飘字（“货替你挡了一下”）在那儿冒
+    if (!H.boxes && H._mt === 0.2) { // 刚量过一遍界面：大字条也要避开；对讲机那行加重，出口标记最爱往它上面压；人头顶留一条，飘字（“货替你挡了一下”）在那儿冒
       this.rb = E.radio.hidden ? 0 : boxOf(E.radio).bottom; for (const [el, k] of this.avoid) if (!el.hidden) { const r = boxOf(el); H.rects.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6, k]); }
-      const b = H.body, x = (b[0] + b[2]) / 2; H.rects.push([x - 84, b[1] - 58, x + 84, b[3] + 60, 0.8]);
+      this._head(H.rects);
     }
     if (C.leaped && !E.close.hidden) this._aim();
     const ck = H.ckB; if (!E.radio.hidden) H.ckB = Math.max(ck, this.rb + 40); this._marks(dt, run, C); H.ckB = ck; // 对讲机说话时标记整排往下让，手机上那一行窄，光靠左右躲不开
@@ -88,7 +90,8 @@ export class StageHud {
     anim(E.cue, [{ scale: 1.9, opacity: 0, rotate: '-4deg' }, { scale: 0.94, opacity: 1, rotate: '1deg', offset: 0.5 }, { scale: 1.04, rotate: '0deg', offset: 0.75 }, { scale: 1 }], 330);
   }
   /** “货替你挡了一下”正好冒在撞击上：抬高、晚一拍，先让人看见那一下 */
-  lift() { const f = this.S.ui.fx.lastElementChild; if (!f) return; f.classList.add('ck-up'); const w = f.offsetWidth * 0.62 + 6, W = this.S.engine.w, x = parseFloat(f.style.left) || 0; f.style.left = Math.max(w, Math.min(W - w, x)) + 'px'; /* 手机上人靠边时别把头一个字切掉；0.62 是连弹大那一下也算进去 */ }
+  lift() { const f = this.S.ui.fx.lastElementChild; if (!f) return; f.classList.add('ck-up'); const W = this.S.engine.w, x = parseFloat(f.style.left) || 0, fit = width => { const w = width * 0.62 + 6; f.style.left = Math.max(w, Math.min(W - w, x)) + 'px'; };
+    if (this.H.boxes) { const ro = new ResizeObserver(([r]) => { ro.disconnect(); fit(r.contentRect.width); }); ro.observe(f); } else fit(f.offsetWidth); /* 手机上人靠边时别把头一个字切掉；0.62 是连弹大那一下也算进去 */ }
   /** 放射线的中心跟着车尾走，大字也永远待在车尾下面 */
   _aim() { const S = this.S, en = S.engine, r = S.van.root.position; en.project(V.set(S.van.at.x, 1.1, S.van.at.rear + (r.z - this.vz)), S.camera, Q); const x = Math.round((Q.x / en.w) * 100), y = Math.round((Q.y / en.h) * 100); if (x === this.lx && y === this.ly) return; this.lx = x; this.ly = y; const R = this.H.root.style; R.setProperty('--tx', x + '%'); R.setProperty('--ty', y + '%'); }
   /** 扑进车厢。near：差一点就被抓 */
