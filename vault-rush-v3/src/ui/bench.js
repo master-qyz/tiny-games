@@ -334,7 +334,7 @@ async function testBank(game,signal,at) {
     await play(game,signal,at,out);
     return out;
   } finally {
-    try { game.cur?.exit?.(); } finally {
+    try { await game.cur?.exit?.(); } finally {
       restore(); game.root.dataset.scene=game.name; input.setLayout(null); input.bot=bot;
       ui.hud.replaceChildren(...hud); ui.screen.replaceChildren(...street); ui.fx.replaceChildren(); ui.toasts.replaceChildren(); ui.bannerEl.hidden=true;
       audio.stopLoops(); if (Array.isArray(song)) audio.music(...song); if (Array.isArray(layers) && layers[0]===song?.[0]) audio.layers(...layers); cur._hum(); game._busy();

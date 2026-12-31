@@ -38,3 +38,5 @@ export const PAD_RENDER = {
   alarm: { beat: 1.1, floor: .12, side: .42, height: 1.2, knee: .46, mid: .3, peak: .8, inner: .62, outer: 1.22, strength: .5, rim: [206,34,14], lamp: [236,44,18] },
   points: [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]],
 };
+// 触屏自动档：幕布后的每段预算、一次试画的网格上限、警车数量和特写切换。
+export const ENTRY = { slice: 8, pack: 64, compile: 32, idle: 5, cars: 8, near: .2, away: .18 };

@@ -3,7 +3,7 @@
 // 平时两样同时发生；抱起镇店货会提前拉铃，那时 alarm 先真，钟照走，走完 out 才真——加价和星级只认 out。
 // 道具、地点、老物件、追逐全是插件：钩子表和一帧的先后见 mods.js，装哪些见 modlist.js。这里只管走钟、拉铃、算响声、进出场。
 import * as THREE from 'three';
-import { breathe, disposeTree } from '../core/engine.js';
+import { breathe, disposeTree, sliceWork } from '../core/engine.js';
 import { cullBeforeRender } from '../core/cull.js';
 import { trimShadows } from './pool.js';
 import { beginBit } from './breakin/gags.js';
@@ -32,7 +32,8 @@ import { Carry } from './carry.js';
 import { Heavy } from './heavy.js';
 import { Crack } from './crack.js';
 import { Hazards } from './hazards.js';
-import { Guards } from './guards.js';
+import { dealAhead, plotAhead, warmBank } from './warm.js';
+import { Guards, idleGuards } from './guards.js';
 import { Crew } from './crew.js';
 import { CamRig } from './cam.js';
 import { Hud } from './hud.js';
@@ -56,6 +57,11 @@ const count = (t, k) => { const u = UNIT[t], n = LOOT[t].name; return u ? L(`${k
 const NOSHOW = { mode: null, done: {}, bell: 0, rate: () => 1, update() {}, veil() {}, dispose() {} };
 
 export class HeistScene {
+  static prefetch(game, place, card) {
+    if (!place && game.state.d.stat.runs) return; // 结算回街还没选下一家。新档第一单没有选卡，仍提前做。
+    idleGuards(game, place); if (card || !place) dealAhead(game, card);
+  }
+  async prime() { if (this.engine.mobile && this.run.place.kind === 'bank') await warmBank(this); }
   constructor(ctx) { Object.assign(this, ctx); this.ctx = ctx; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); }
 
   async enter({ run }) {
@@ -70,15 +76,15 @@ export class HeistScene {
     this.light = new Rig(this, dark ? darkLook(lookOf(run)) : lookOf(run));
     const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
     await breathe();
-    this.items = new Items(this); this.level = new Level(this, compose(MAPS[run.map], run.hand)); /* 今晚的牌落到地图上 */ await this.level.build(); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
+    this.items = new Items(this); this.level = new Level(this, compose(MAPS[run.map], run.hand)); /* 今晚的牌落到地图上 */ await this.level.build(); this.grid = this.level.grid; if (this.engine.mobile) await breathe(); this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
     await breathe();
-    this.interact = new Interact(this); this.van = new VanDock(this); if (!run.place.wet) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
+    this.interact = new Interact(this); this.van = new VanDock(this); if (this.engine.mobile) await breathe(); if (!run.place.wet) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
     this.player = new Player(this); this.carry = new Carry(this); this.heavy = new Heavy(this); this.crack = new Crack(this); this.haz = new Hazards(this);
     await breathe();
-    this.guards = new Guards(this); this.crew = new Crew(this); this.cam = new CamRig(this); this.camera = this.cam.cam;
-    this.door = new FrontDoor(this); this.people = new People(this); rf.hide.push(this.door.root); // 正门、银行里的人（倒影里不画门的残骸）
+    this.guards = new Guards(this); this.crew = new Crew(this); if (this.engine.mobile) await breathe(); this.cam = new CamRig(this); this.camera = this.cam.cam;
+    this.door = new FrontDoor(this); if (this.engine.mobile) await breathe(); this.people = new People(this); rf.hide.push(this.door.root); // 正门、银行里的人（倒影里不画门的残骸）
     await breathe();
-    install(this, this.debug); this.mods.call('build'); this._listen(); // 插件：构造 → build，都赶在剔除、合批、预编译之前
+    install(this, this.debug); if (this.engine.mobile) await this.mods.buildInParts(sliceWork(this.engine)); else this.mods.call('build'); this._listen(); if (this.engine.mobile && run.place.kind === 'bank') plotAhead(this); // 插件：构造 → build，都赶在剔除、合批、预编译之前
     const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); }); trimShadows(scene, this.camera, this.light, this.engine.fastPath ? this.areas.rooms : []);
     await breathe();
     this.hud = new Hud(this); this.mods.call('hud', this.hud.root); this.tut = new Tutorial(this);
@@ -91,10 +97,11 @@ export class HeistScene {
     const mode = this.ctx.prepareBank ? null : want === '1' ? 'full' : want === 'short' ? 'short' : this.debug ? null : seen ? 'short' : 'full', Show = SHOWS[run.place.id] || BreakIn;
     this.show = run.plan.act || run.plan.mini ? NOSHOW : new Show(this, mode, seen);
     this.ctx.prepareBank?.(this); // 体检的固定巡逻队和机位也要参加合批、试画
+    if (this.engine.mobile) await breathe();
     if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay(); else beginBit(this);
   }
   /** 藏着的东西（S.warm 里登记的）在黑幕里先露一面，跟着第一帧画出来，下一帧再藏回去：贴图和顶点提前进显存 */
-  views() { this._peek = this.warm.map((o) => { const q = [o, o.visible, o.frustumCulled]; o.visible = true; o.frustumCulled = false; return q; }); return []; }
+  views() { if (this.engine.mobile && this.run.place.kind === 'bank') return []; this._peek = this.warm.map((o) => { const q = [o, o.visible, o.frustumCulled]; o.visible = true; o.frustumCulled = false; return q; }); return []; }
   /** 底座自己听的几件事 */
   _listen() {
     const B = this.bus; B.on('loaded', (c, plan) => { this._swap(c, plan); if (!c.m.hoop) this.hud?.kick(this.hud.e.total, 'pop'); });
@@ -249,10 +256,11 @@ export class HeistScene {
     this.audio.loop('siren', !live ? 0 : this.alarm ? 0.3 : 0.32 * far ** 1.6, { rate: 0.86 + far * 0.14 }); // 警笛从几条街外一路近过来
   }
 
-  exit() { this.audio.stopLoops(); this.teardown(); this.input.setLayout(null); }
-  teardown() {
-    if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); disposeTree(this.scene); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
-    for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'puddles', 'vanField']) this[k] = null;
+  exit() { this.audio.stopLoops(); const job = this.teardown(true); this.input.setLayout(null); return job; }
+  teardown(leaving = false) {
+    if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); const job = disposeTree(this.scene, leaving && this.engine); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
+    for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'bitStock', 'puddles', 'vanField']) this[k] = null;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); this.cam = this.hud = this._peek = null; // 旧场景整个松手：以前一直抱到下一单进门，几十兆画布和模型陪着老街白占
+    return job;
   }
 }

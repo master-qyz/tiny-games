@@ -117,11 +117,11 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   const free = () => { skel.dispose(); for (const g of [far, near]) if (g && g !== mesh.geometry) { g.removeEventListener('dispose', free); g.dispose(); } }; geo.addEventListener('dispose', free);
   const wear = (g) => { const old = mesh.geometry; if (g === old) return; mesh.geometry = g; lens?.wear(g === near); mesh.traverse((o) => { if (o !== mesh && o.geometry === old) o.geometry = g; }); }; // 剪影等子网格共用同一份几何体，一起换
   const prime = () => { if (!near) { near = hero ? buildHero(plan, true) : buildCharacter(kind, color, seed, true, false, profile ? lod : toyTier.lod); near.addEventListener('dispose', free); } return near; }, closeUp = () => wear(prime());
-  if (face) mesh.userData.prime = [kind, prime]; // 黑幕里先拼好，免得镜头推过去时顿一下
+  if (face) mesh.userData.prime = [kind, prime, () => far]; // 黑幕里先拼好，免得镜头推过去时顿一下
   if (lens) mesh.onAfterRender = (r, s, cam, g) => { if (g.userData.mirror && cam.userData.cullKey === 'reflect') g.setDrawRange(0, g.userData.shade[0]); };
   if (face) mesh.onBeforeRender = (r, s, cam, g) => {
     if (cam.userData.cullKey === 'reflect' && g?.userData.mirror) { g.setDrawRange(...g.userData.mirror); return; }
-    if (cam.isPerspectiveCamera) size = Math.max(size, FACE.tall * cam.projectionMatrix.elements[5] / (2 * Math.max(.1, _at.setFromMatrixPosition(bones[B.head].matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * -1)));
+    if (cam.isPerspectiveCamera && !s?.userData?.warming) size = Math.max(size, FACE.tall * cam.projectionMatrix.elements[5] / (2 * Math.max(.1, _at.setFromMatrixPosition(bones[B.head].matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * -1)));
   };
   const root = new THREE.Group(), body = new THREE.Group();
   if (local && !hero) {
@@ -155,7 +155,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
 
   function animate(dt, st = {}) {
     dt = Math.min(dt, 0.1);
-    if (size) { if (size > FACE.near) closeUp(); else if (size < FACE.away && !plan?.fine) wear(far); size = 0; }
+    if (size) { const range = mesh.userData.faceRange || FACE; if (size > range.near) closeUp(); else if (size < range.away && !plan?.fine) wear(far); size = 0; }
     const spd = st.speed || 0;
     v.t += dt; v.sp = damp(v.sp, Math.abs(spd), 12, dt);
     // 地牛后轮就在脚尖前，推车时迈小碎步。步频仍按实际速度走。

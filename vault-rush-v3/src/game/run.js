@@ -33,19 +33,22 @@ function front(save, card0, { kit = null, chain = false, force = null } = {}) {
   const sp = place.kind === 'special' ? nightOf(place.id, d, card.seed, f.night || f.butler || f.first !== undefined ? { ...(f.night && { night: f.night }), ...(f.butler && { butler: true }), ...(f.first !== undefined && { first: f.first }) } : null) : null;
   if (sp) { plan.fat = sp.fat || []; plan.thin = sp.thin || []; plan.spot = sp.spot; } // spot：今晚镇店货摆哪
   const r = f.relic ? { night: 1, ...(typeof f.relic === 'string' ? { id: f.relic } : f.relic) } : f.relic === null ? null : tonight(d, place, plan, { chain }), map = mapOf(place, plan);
-  const hand = build(map, { plan, seed: card.seed, night: card.manifest || 'plain', last: d.hand.last[place.id] ?? null, lastCut: d.hand.cut[place.id] ?? null, relic: r?.hint ? null : r?.id ?? null, tier, slots: st.vanSlots });
-  return { d, card, place, ch, tier, plan, bag, temp, st, sp, relic: r && { ...r, state: 'hint' }, map, hand };
+  const request = [map, { plan, seed: card.seed, night: card.manifest || 'plain', last: d.hand.last[place.id] ?? null, lastCut: d.hand.cut[place.id] ?? null, relic: r?.hint ? null : r?.id ?? null, tier, slots: st.vanSlots }];
+  return { d, card, place, ch, tier, plan, bag, temp, st, sp, relic: r && { ...r, state: 'hint' }, map, request };
 }
 /** 今晚这张卡发出来是什么牌：黑客翻牌、看委托做不做得到、战书用。opt 和 createRun 的一样 */
-export const previewHand = (save, card, opt) => front(save, card, opt).hand;
+export const handRequest = (save, card, opt) => front(save, card, opt).request;
+export const previewHand = (save, card, opt) => build(...handRequest(save, card, opt));
 
 /**
  * card 为空 = 新档第一单。opt：
  *   take 接了委托（点灯那种卡自带的条件，不用接就算）    kit 指定口袋（不给 = 正在用的那套）    chain 连环劫的一站
  *   force 调试、机器人、战书用：{ ch, gear:'fair'|{ cargo:2 }, tier, plan:{ … }, kit:true 不问拥有没有, night butler first 特殊地点今晚, relic:'pot'|{ id, night }|null, war }
  */
-export function createRun(save, card0, opt = {}) {
-  const { d, card, place, ch, tier, plan, bag, temp, st, sp, relic, map, hand } = front(save, card0, opt), last = banks()[Math.min(ch, 6) - 1], chainN = opt.chain ? d.chain?.n || 2 : 0, dent = d.street.snap?.dent ?? 1;
+export function createRun(save, card0, opt = {}, ready = null) {
+  const { d, card, place, ch, tier, plan, bag, temp, st, sp, relic, map, request } = front(save, card0, opt), last = banks()[Math.min(ch, 6) - 1], chainN = opt.chain ? d.chain?.n || 2 : 0, dent = d.street.snap?.dent ?? 1;
+  // 翻卡后换过口袋、章节或计划，就按最新的条件重新发。只有这一单能接走预发的货单。
+  const hand = ready?.hand && ready.key === JSON.stringify(request) ? ready.hand : build(...request);
   const kit = { items: bag.items, crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), tool2: toolOf(bag,1), road: schools(bag), loan: bag.items.includes(d.street.loan) ? d.street.loan : null,
     lv: Object.fromEntries(bag.items.map((id) => [id,opt.force?.lv?.[id] ?? (opt.force?.kit ? opt.kit?.lv?.[id] : null) ?? (d.street.shops[ITEMS[id].from[0]] || 1)])), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
   const start = opt.force?.tier || opt.force?.war ? 0 : openingPay(d,place);

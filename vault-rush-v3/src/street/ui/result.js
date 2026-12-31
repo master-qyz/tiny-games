@@ -64,10 +64,20 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
   const el = h('div.result' + (bad ? '.bad' : ''), { 'aria-label': L('结算小票', 'Receipt'), onclick: (e) => { if (!e.target.closest('.r-foot, .r-adv, .r-pause')) skip(); } }, h('div.r-panel', paper, h('div.r-wait', skipB), foot)); if (live) el.append(h('button.tb-gear.r-pause', { type: 'button', 'aria-label': L('暂停', 'Pause'), onclick: pause }, icon('pause'))); S.el.append(el); watchFit(body); place();
 
   function place() { const now = matchMedia(SIDE).matches; if (now === side) return; side = now; el.classList.toggle('side', side); if (side) { paper.after(total); more.after(adv); } else { more.before(total); foot.prepend(adv); } }
-  const sfx = (n, vol = 1) => { if (!mute) audio.play(n, { vol }); }, scroll = () => { body.scrollTop = body.scrollHeight; }, at = (delay, fn) => queue.push({ delay, fn }), tween = (node, from, to, dur, end) => tweens.push({ node, from, to, dur, t: 0, end });
+  // 刚添一行就读纸高会强制整页排版。等这一帧排好再卷纸，跳过时只卷最后一次。
+  const bottom = () => { body.scrollTop = body.scrollHeight; };
+  const settle = () => {
+    if (side) return;
+    body.scrollTop = live ? body.scrollHeight : 0;
+    const firstRow = live && list.querySelector('.r-roof,.r-work');
+    if (firstRow) body.scrollTop = Math.min(body.scrollTop, body.scrollTop + boxOf(firstRow).top - boxOf(body).top - 10);
+  };
+  const roll = globalThis.ResizeObserver && new ResizeObserver(() => { roll.disconnect(); if (over) settle(); else bottom(); });
+  const scroll = () => { if (!mute) { if (roll) roll.observe(body); else bottom(); } };
+  const sfx = (n, vol = 1) => { if (!mute) audio.play(n, { vol }); }, at = (delay, fn) => queue.push({ delay, fn }), tween = (node, from, to, dur, end) => tweens.push({ node, from, to, dur, t: 0, end });
   const put = (v) => (v < 0 ? '−' : '') + money(Math.abs(v)), rain = (n) => { if (!mute && S.fx) { const v = S.town.van.root.position; S.fx.emit('cash', { x: v.x + (rng() - .5) * 2.6, y: 4.6, z: v.z + (rng() - .5) * 2.6 }, n, { speed: 1, up: .2, size: .5 }); } };
   function row(r, top) { if (r.k === 'roof') { list.append(h('div.r-note.r-roof', icon(r.ic), h('b', r.t))); scroll(); return; } const v = h('b.num', r.k === 'note' ? L('没成', 'Missed') : '$0'), em = r.k === 'star' ? h('em', s.firstJack ? L('首次到手，收进柜子', 'First time! Goes in the cabinet') : L('镇店货', 'The Showpiece')) : top ? h('em', L('最值钱', 'Top item')) : null; list.append(h('div.r-line' + ({ star: '.star', plus: '.plus', lost: '.minus', note: '.miss' }[r.k] || (top ? '.best' : '')), icon(ICON[r.ic] || r.ic), h('span.r-name', h('span', r.t), em), h('i.num', r.n > 0 ? `×${fmt(r.n)}` : ''), v)); if (r.v) tween(v, 0, r.v, .36); if (r.v > 0) rain(r.k === 'star' ? 6 : 2); if (r.k === 'star') sfx('achieve', .5); if (r.k === 'plus') sfx('stepdone', .6); if (r.k === 'lost') sfx('gold', .6); scroll(); }
-  const stamp = () => { if (seal.firstChild) return; seal.append(stampMark(s.empty ? L('空车', 'EMPTY') : s.ok && !s.todo && s.total > 0 ? L('已入账', 'PAID') : s.quit || s.ok ? L('收工', 'DONE') : L('罚没', 'SEIZED'), '.in')); if (!mute) kick(paper, 'thud'); };
+  const stamp = () => { if (seal.firstChild) return; seal.append(stampMark(s.empty ? L('空车', 'EMPTY') : s.ok && !s.todo && s.total > 0 ? L('已入账', 'PAID') : s.quit || s.ok ? L('收工', 'DONE') : L('罚没', 'SEIZED'), '.in')); if (!mute) paper.classList.add('thud'); };
   /** 经验条涨，满了就升级 */
   function xp() {
     const q = s.xp; if (!q || !q.n) return; const b = bar('.xp'), lv = h('b.num', q.bar0.lv), t = h('span.num'), badge = h('div.tb-badge', h('span', h('small', 'Lv'), lv)), up = h('span.r-up', { hidden: true }); more.append(h('div.r-xp', badge, h('div', h('div.r-xpt', h('span', L('经验', 'XP')), up, t), b))); scroll(); b.firstChild.style.transition = 'none';
@@ -83,19 +93,17 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
   if (!R.length && !s.mini) at(.2, () => row(s.fake ? { t: L('金猫留给老街，不卖', 'Golden Cat · Not for sale'), n: 0, v: 0, k: '', ic: 'tab_trophy' } : { t: L('车厢里什么都没有', 'Nothing in the van'), n: 0, v: 0, k: '', ic: 'close' })); for (const r of R) at(r.k ? .26 : .16, () => { row(r, r === top); haul?.set(++rows / R.length); }); if (gift) at(.4, () => row({ t: say(gift.label), n: 0, v: gift.v, k: 'plus', ic: 'heart' }));
   const work = { wok:L('打回','launched'), tray:L('卸下','unloaded'), hammer:L('砸出并装车','smashed and loaded') };
   for (const [id,u] of Object.entries(s.kitUse || {})) if (u.n && work[id]) at(.2, () => { list.append(h('div.r-note.nup.r-work',icon(id),h('div',h('b',L(`${TEXT[id].name}今晚${work[id]} ${u.n} 件`,`${TEXT[id].name} ${work[id]} ${u.n} tonight`)),h('span',money(u.value))))); scroll(); });
-  at(.4, () => { total.hidden = false; kick(total, 'in'); scroll(); const big = clamp(Math.log10(s.total + 10) * .2, .5, 1.5); raining = s.total > 0 ? big : 0; paid(); tween(totalN, 0, s.total || 0, big, () => { raining = 0; kick(total, 'slam'); stamp(); if (s.total > 0) sfx(s.rich >= 1.6 ? 'bigwin' : 'total'); haul?.cheer?.(); have(); }); });
+  at(.4, () => { total.hidden = false; total.classList.add('in'); scroll(); const big = clamp(Math.log10(s.total + 10) * .2, .5, 1.5); raining = s.total > 0 ? big : 0; paid(); tween(totalN, 0, s.total || 0, big, () => { raining = 0; total.classList.add('slam'); stamp(); if (s.total > 0) sfx(s.rich >= 1.6 ? 'bigwin' : 'total'); haul?.cheer?.(); have(); }); });
   const up = better(s); if (up) at(1.4, () => { more.append(h('div.r-note.nup', icon(up.ic || 'plus'), h('div', h('b', up.b), up.s ? h('span', up.s) : null))); sfx('stepdone', .8); scroll(); }); if (s.folk) at(up ? .7 : 1.4, () => { const [k, id] = s.folk.split(':'), n = (k === 'shop' ? SHOPS : PLAZA)[id]?.name; if (!n) return; more.append(h('div.r-note.nfolk', icon('tab_street'), h('div', h('b', L(`街坊们凑钱动工了：${n}`, `The neighbors chipped in for ${n}`)), h('span', L('不用你掏钱，下一单回来揭幕', 'On them. It opens after your next job'))))); sfx('unlock', .6); scroll(); });
   if (s.best && s.ok) at(up || s.folk ? .7 : 1.4, () => { more.append(h('div.r-note.nach', icon('medal'), h('div', h('b', L('这儿最好的一单', 'Best run here')), h('span', p.name)))); sfx('unlock', .6); scroll(); }); if (bill.length) at(1.3, paidOut); at(bill.length || s.best || up || s.folk ? .6 : 1.4, xp); if (s.empty) at(.5, () => { more.append(h('div.r-note.nsec', icon('tab_van'), h('div', h('b', L('空车不算一次得手', "An empty van doesn't count")), h('span', L('今晚的牌还给你留着，往车尾的黄圈里搬点东西再走', 'Same cards tonight. Load something at the yellow ring first'))))); scroll(); }); at(.35, end);
 
   /** 念完了：两条金色建议、下一步、按钮 */
   function end() {
-    over = true; skipB.parentElement.hidden = true; const g = live ? goal(d) : null, hot = live ? tips(d) : []; if (live) S.hud.holdLevel?.(null);
+    roll?.disconnect(); over = true; skipB.parentElement.hidden = true; const g = live ? goal(d) : null, hot = live ? tips(d) : []; if (live) S.hud.holdLevel?.(null);
     const cards = hot.map(({ key, kind }) => { const x = next(d, key), shop = /^(shop|plaza):/.test(key); return kind === 'near' ? tip(x.icon, L('就差一点', 'Almost'), [L('再赚 ', ''), nb(money(x.price - d.cash)), shop ? L(` 就能修${x.name}`, ` more to fix ${x.name}`) : L(` 就能买${x.name}`, ` more for ${x.name}`)], key, '') : tip(x.icon, x.unit === 'pt' ? L('有技能点', 'Skill point') : shop ? L(`修得起了 · ${money(x.price)}`, `You can fix it now · ${money(x.price)}`) : L(`买得起 · ${money(x.price)}`, `You can afford it · ${money(x.price)}`), [h('b', x.name), x.gain ? h('span', x.gain) : null], key); });
     const w = g && h('button.r-goal', { type: 'button', 'data-focus': 'goal', onclick: () => leave({ page: g.go?.page, item: g.go?.key?.split(':').at(-1) }) }, first && S.lit && hot.length ? h('span', L('选这里或上方建议，跳过演出直接升级', 'Choose this or a tip to skip straight to upgrades')) : h('span', L('下一步：', 'Next: '), g.text), g.unit === 'cash' ? h('i.num', `${money(g.have)} / ${money(g.need)}`) : g.need > 1 ? h('i.num', `${g.have} / ${g.need}`) : icon('arrow'), g.need <= 1 ? null : (() => { const b = bar('.fat'); b.set(0); setTimeout(() => b.set(g.need ? g.have / g.need : 0), 60); return b; })());
-    fill(adv, h('div.r-tips', cards), w); foot.append(h('div.r-btns', live ? [first || s.quit ? null : h('button.btn.ghost', { type: 'button', 'data-focus': 'again', onclick: () => leave({ again: true }) }, L('再干一单', 'Another job')), h('button.btn', { type: 'button', 'data-focus': 'back', 'data-coach': 'back', onclick: () => leave({}) }, first && S.lit ? L('回老街点灯', 'Light up Old Street') : L('回老街', 'Back to Old Street'))] : h('button.btn', { type: 'button', 'data-focus': 'back', onclick: () => leave({}) }, L('关上', 'Close')))); foot.hidden = false; kick(foot, 'in'); // 按钮出来后纸面会变短。刚结账时留在余额和升级那一行，翻旧小票才从头看。
-    const firstRow = list.querySelector('.r-roof,.r-work');
-    if (!side) body.scrollTop = live ? body.scrollHeight : 0;
-    if (live && firstRow && !side) body.scrollTop = Math.min(body.scrollTop, body.scrollTop + boxOf(firstRow).top - boxOf(body).top - 10);
+    fill(adv, h('div.r-tips', cards), w); foot.append(h('div.r-btns', live ? [first || s.quit ? null : h('button.btn.ghost', { type: 'button', 'data-focus': 'again', onclick: () => leave({ again: true }) }, L('再干一单', 'Another job')), h('button.btn', { type: 'button', 'data-focus': 'back', 'data-coach': 'back', onclick: () => leave({}) }, first && S.lit ? L('回老街点灯', 'Light up Old Street') : L('回老街', 'Back to Old Street'))] : h('button.btn', { type: 'button', 'data-focus': 'back', onclick: () => leave({}) }, L('关上', 'Close')))); foot.hidden = false; foot.classList.add('in'); // 按钮出来后纸面会变短。刚结账时留在余额和升级那一行，翻旧小票才从头看。
+    if (roll && live && !mute && S.engine.mobile) roll.observe(body); else settle();
     S.focusTo(el.querySelector('[data-focus=back]'));
   }
   const tip = (ic, k, text, to, cls = '.hot') => h('button.r-tip' + cls, { type: 'button', 'data-focus': 'tip-' + to, 'data-tip': to, onclick: () => { const q = pageOf(to); leave({ page: q.page, item: q.item }); } }, icon(ic), h('span', h('small', k), text), icon('arrow'));
@@ -112,6 +120,6 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
       let busy = false; for (const w of [...tweens]) { w.t += dt; const k = clamp(w.t / w.dur, 0, 1); w.node.textContent = put(w.from + (w.to - w.from) * easeOutCubic(k)); busy = true; if (k >= 1) { tweens.splice(tweens.indexOf(w), 1); w.end?.(); } }
       tick -= dt; if (busy && tick <= 0) { tick = .055; audio.play('count', { vol: .4, rate: .95 + rng() * .15 }); } if (raining && rng() < dt * 14 * raining) rain(1); grow?.(dt); if (!queue.length) return; wait -= dt; if (wait <= 0) { queue.shift().fn(); wait = queue[0]?.delay ?? 0; }
     },
-    dispose() { paused?.(); off?.(); haul?.dispose(); el.remove(); },
+    dispose() { roll?.disconnect(); paused?.(); off?.(); haul?.dispose(); el.remove(); },
   };
 }

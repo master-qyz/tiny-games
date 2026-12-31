@@ -101,14 +101,14 @@ export class PadFrame {
     this.mainMats.clear();
   }
   // compileAsync 在交还控制权之前已经收集完材质。网格只在收集期间临时换材质。
-  compile(scene, cam, mirror) {
+  compile(scene, cam, mirror, target = scene) {
     const restore = [];
     try {
       scene.traverse(o => {
         const m = o.material; if (!m) return; restore.push([o,m]);
         o.material = Array.isArray(m) ? m.map(q=>this.material(q,o,mirror)) : this.material(m,o,mirror);
       });
-      return this.e.renderer.compileAsync(scene, cam);
+      return this.e.renderer.compileAsync(scene, cam, target);
     } finally { for (const [o,m] of restore) o.material = m; }
   }
   // 上下文恢复后，three 会重新造 state。这里也要丢掉旧程序的地址和缓冲。

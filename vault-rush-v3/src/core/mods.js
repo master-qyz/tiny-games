@@ -13,6 +13,13 @@ export class Mods {
   _bad(m, k, e) { if (this.strict) throw e; console.error(`插件 ${m.id}.${k} 出错，已停用`, e); for (const q in this.on) { const i = this.on[q].indexOf(m); if (i >= 0) this.on[q] = this.on[q].filter((x) => x !== m); } try { m.dispose?.(); } catch { /* 已经坏了 */ } }
   /** 全叫一遍，返回值不要 */
   call(k, a, b, c, d) { const L = this.on[k]; for (let i = 0; i < L.length; i++) try { L[i][k](a, b, c, d); } catch (e) { this._bad(L[i], k, e); } }
+  // 造景顺序不变，在两件道具之间让幕布动一下。
+  async buildInParts(pause) {
+    for (const m of this.on.build) {
+      try { m.build(); } catch (e) { this._bad(m, 'build', e); }
+      const wait = pause(); if (wait) await wait;
+    }
+  }
   /** 按次序问，第一个给出真值的说了算（拦截） */
   first(k, a, b, c, d) { const L = this.on[k]; for (let i = 0; i < L.length; i++) try { const r = L[i][k](a, b, c, d); if (r) return r; } catch (e) { this._bad(L[i], k, e); } return undefined; }
   /** 同时带两件主动道具，按键和按钮文字只问指定的那一件，保留其他插件对按键的拦截。 */

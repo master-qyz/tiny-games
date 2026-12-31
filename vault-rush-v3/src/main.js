@@ -142,7 +142,7 @@ class Game {
   /** 出发。card 为空 = 新存档第一单；opt 见 game/run.js。先写“出门了”并落盘，再转场 */
   async startRun(card, opt) {
     if (card?.kind === 'zero' && !opt?.force && !opt?.packed && !(await this.zeroKit())) return this.go('street', { mode: 'home' }); // 零号金库出门前先配道具，说不去就留在街上
-    const run = createRun(this.state.d, card, opt); this.state.depart(run); if (!pick && !this.bench) holdOut();
+    const run = createRun(this.state.d, card, opt, this.engine.mobile && this._hand); this._hand = null; this.state.depart(run); if (!pick && !this.bench) holdOut();
     return this.go(run.plan.act === 3 || run.plan.mini === 'mini1' ? 'escape' : 'heist', { run });
   }
   /** 银行那一段结束：开车离开、被抓、中途退出 */
@@ -197,8 +197,8 @@ class Game {
   }
   /** 暂停页“退出这一单”：场景当场收尾，再走 finishHeist / finishEscape */
   abandon() { this.cur?.quit?.(); }
-  /** 只取代码、不建场景：老街一翻开今晚的卡就先取银行那一份。place：顺手先合成那个地方要用的声音 */
-  prefetch(name, place) { if (place) this.audio.warmPlace?.(place); return LOAD[name]().catch(() => {}); }
+  /** 老街翻到今晚的卡时先取代码，触屏空闲时顺手准备角色。place：顺手先合成那个地方要用的声音 */
+  prefetch(name, place, card) { if (place) this.audio.warmPlace?.(place); return LOAD[name]().then(Cls => { if (name === 'heist' && (!place || placeOf(place)?.kind === 'bank')) Cls.prefetch?.(this, place, card); return Cls; }).catch(() => {}); }
   /** 留在显存里、眼下又不看的场景（老街）：影子和大画布先放掉，回来自动重传。but：这个别放 */
   rest(but) { for (const [n, x] of Object.entries(this.scenes)) if (n !== but && x.constructor.keep && x.scene) releaseScene(x.scene); }
   /** 问一句，默认停在“好”上；关掉等于“不” */
@@ -207,22 +207,44 @@ class Game {
   /** 切场景：street | heist | escape。params.wipe 黑幕合上要几秒 */
   async go(name, params = {}) {
     if (this.switching) return;
-    this.switching = true; this._busy(); const at = name === 'heist' ? params.run?.place.id : name === 'street' ? name : null; if (at) this.audio.warmPlace?.(at); // 那边要用的声音先合成，备好过的不会重来
+    this.switching = true; this._guardGen = (this._guardGen || 0) + 1; this._busy(); const at = name === 'heist' ? params.run?.place.id : name === 'street' ? name : null; if (at) this.audio.warmPlace?.(at); // 那边要用的声音先合成，备好过的不会重来
     try {
       const Cls = await LOAD[name]().catch((e) => { if (!globalThis.__LOAD) throw e; this.state.flushNow(); renew(Date.now().toString(36)); return new Promise(() => {}); }); // 刚发新版，这一块已经换掉了：存好档重新打开
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
-        this.log.flush(); this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
+        this.log.flush(); this.engine.keepPrograms(); await this.cur?.exit?.(); this.audio.stopLoops?.(); if (this.engine.mobile) await breathe();
         const K = this.cur?.constructor.keep; if (K && this.name !== name && !K(this.engine)) { this.cur.dispose(); delete this.scenes[this.name]; } this.rest(name); // 老街低画质下整个放掉，平时留着几何和着色器。银行、撤离每次离开自己就清干净了
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
+        const lowFirst = this.engine.fastPath && !this.engine.level && Number.isFinite(this.engine.probeMs) && this.engine.probeMs > PACE.spike;
         await breathe(); this.log.enter(name); this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         await this.cur.enter(params); globalThis.__boot?.go(.97, 2400);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;
-        const E = this.engine, { scene, camera } = this.cur; await breathe(); await primeFaces(scene, breathe); await E.warm(scene, camera, this.cur.views?.(), true); if (!Q.has('noloop')) { E.render(scene, camera, 0); this.cur.update(0.0001, 0.0001); /* 先露一面的东西收回去再量 */ if (await E.probe(scene, camera)) { await E.warm(scene, camera, [], true); if (!E.level) await E.probe(scene, camera); } } this.warming = false;
+        const E = this.engine, { scene, camera } = this.cur, loop = !Q.has('noloop'), views = this.cur.views?.();
+        await breathe(); await primeFaces(scene, breathe);
+        if (E.mobile && loop) {
+          // 定档以后才比对。旧画法只需画同一机位一次，不替另一档和后视镜再编一套。
+          // 上一场直出也很慢时，先量这一场的直出。能跑得动就从原来的档位重测，不沿用上一场的结论。
+          const start = E.level;
+          if (start && lowFirst) E._level(0);
+          if (start) { await E.warm(scene, camera, [], false, true); E.render(scene, camera, 0); }
+          this.cur.update(.0001, .0001);
+          if (start) {
+            await E.probe(scene, camera);
+            if (lowFirst && E.probeMs <= PACE.fit && E.fastPath) {
+              E._level(start); await E.warm(scene, camera, [], false, true); E.render(scene, camera, 0); await E.probe(scene, camera);
+            }
+          }
+          await E.warm(scene, camera, E.tier ? views : [], true);
+          if (!E.fastPath && !E.level) await E.probe(scene, camera);
+        } else {
+          await E.warm(scene, camera, views, true);
+          if (loop) { E.render(scene, camera, 0); this.cur.update(.0001, .0001); if (await E.probe(scene, camera)) { await E.warm(scene, camera); if (!E.level) await E.probe(scene, camera); } }
+        }
+        await this.cur.prime?.(); this.warming = false;
         this.engine.render(this.cur.scene, this.cur.camera, 0.016);
       }, params.wipe);
     } finally { this.switching = this.warming = false; this.skipPace = true; this._busy(); }

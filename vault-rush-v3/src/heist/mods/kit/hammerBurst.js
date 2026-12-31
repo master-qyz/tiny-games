@@ -53,7 +53,11 @@ function bit(m, x, y, z, a, b, c, w, h, d, col, bright = 1) {
   m.setMatrixAt(i, pose(x, y, z, a, b, c).scale(_s.set(w, h, d))); m.setColorAt(i, _c.setHex(col).multiplyScalar(bright)); m.count++;
 }
 function flush(m) {
-  if ((m.visible = m.count > 0)) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  if (!(m.visible = m.count > 0)) return;
+  // 砖块、宝石、裂纹都从第一格开始画。只传还在画面里的实例，不把剩下的空位也送一遍。
+  const a = m.instanceMatrix, c = m.instanceColor;
+  a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true;
+  if (c) { c.clearUpdateRanges(); c.addUpdateRange(0, m.count * c.itemSize); c.needsUpdate = true; }
 }
 
 export class HammerBurst {

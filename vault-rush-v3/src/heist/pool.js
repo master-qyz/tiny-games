@@ -37,7 +37,13 @@ export class InstPool {
     if (i < 0) return;
     for (const p of this.parts) {
       const w = p.id ? m : this._t.multiplyMatrices(m, p.local);
-      if (p.cull) { w.toArray(p.cull.all, i * 16); p.cull.ver++; } else { p.im.setMatrixAt(i, w); p.im.instanceMatrix.needsUpdate = true; }
+      if (p.cull) { w.toArray(p.cull.all, i * 16); p.cull.ver++; continue; }
+      // 车厢装一捆只传一个货位。车在镜头外时，积攒的改动合成一段，连换货、腾空的位置一起传。
+      p.im.setMatrixAt(i, w);
+      const a = p.im.instanceMatrix, r = a.updateRanges[0], at = i * a.itemSize;
+      if (!r) a.addUpdateRange(at, a.itemSize);
+      else { const end = Math.max(r.start + r.count, at + a.itemSize); r.start = Math.min(r.start, at); r.count = end - r.start; }
+      a.needsUpdate = true;
     }
   }
   /** 着色（乘法），null 复位为白 */

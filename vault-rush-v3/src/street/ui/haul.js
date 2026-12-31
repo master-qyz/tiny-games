@@ -18,11 +18,19 @@ export const mound = (k, low = false) => heap(Math.round(4 + 6 * k), Math.round(
 /** 高兴的样子轮着来 */
 const GLAD = [['cheer', 1.8], ['proud', 2.2], ['jump', 1.4], ['proud', 2.4]], SAD = [['think', 4]];
 
+// 回街时先备好两个实例池。等小票真的出现，才摆人、推镜头、长货堆。
+export function prepareHaul(S, snap) {
+  if (!S.town || !(snap?.total > 0) || snap.empty) return;
+  const low = !S.engine?.tier, k = tall(snap.total), heavy = (snap.lines || []).some((l) => HEAVY.has(l.type)), list = [], add = (geo, mat, slots, at, yaw) => { const p = new Pile(geo, mat, slots, [at[0], .06, at[1]], yaw); p.mesh.scale.setScalar(BIG); S.scene.add(p.mesh); list.push(p); };
+  add(cashGeo, cashMat, mound(k, low), PILE, FACE + .12); if (heavy) add(goldGeo, goldMat, heap(3, 4, Math.round(2 + (low ? 3 : 5) * k), .44, .132, .215, .006, 9), BARS, FACE - .35);
+  return { snap, list, dispose() { for (const p of list) { p.mesh.removeFromParent(); p.mesh.dispose(); } } };
+}
+
 /** → { set(k) 卸了几成, update(dt), dispose() }。空车、当场被按住的没有货堆 */
 export function mountHaul(S, snap) {
   const none = { set() {}, update() {}, dispose() {} }; if (!S.town || !(snap.total > 0) || snap.empty) return none;
-  const low = !S.engine?.tier, k = tall(snap.total), heavy = (snap.lines || []).some((l) => HEAVY.has(l.type)), list = [], add = (geo, mat, slots, at, yaw) => { const p = new Pile(geo, mat, slots, [at[0], .06, at[1]], yaw); p.mesh.scale.setScalar(BIG); S.scene.add(p.mesh); list.push(p); };
-  add(cashGeo, cashMat, mound(k, low), PILE, FACE + .12); if (heavy) add(goldGeo, goldMat, heap(3, 4, Math.round(2 + (low ? 3 : 5) * k), .44, .132, .215, .006, 9), BARS, FACE - .35);
+  if (S.haul && S.haul.snap !== snap) { S.haul.dispose(); S.haul = null; }
+  const piles = S.haul || prepareHaul(S, snap), { list } = piles; S.haul = null;
   // 谁站在这儿：猫，加上带着的伙计。演停车那段收尾时会把猫挪回车边，挪走了就再站回来
   const { d } = S.state, kit = d.kit ? fix(d, d.kit.sets[d.kit.cur]) : null, who = [['player', ME], ...(kit && snap.ok ? crewList(kit, d).slice(0, TEAM.length).map((c, i) => [c.id, TEAM[i]]) : [])].map(([id, at], i) => ({ p: S.folk?.find(id), at, i, t: 0, n: i })).filter((x) => x.p), mood = snap.ok ? GLAD : SAD;
   const stand = (x) => { const { p, at } = x; if (Math.hypot(p.x - at[0], p.z - at[1]) > .2 || p.s < .5) { S.folk.place(p, at[0], at[1], FACE + (at[0] < PILE[0] ? .25 : -.25)); x.t = 0; } if (x.t <= 0) { const [a, secs] = mood[x.n++ % mood.length]; p.act(a, secs); x.t = secs + x.i * .15; } };
@@ -31,6 +39,6 @@ export function mountHaul(S, snap) {
     set(q) { for (const p of list) p.to = Math.round(p.n * clamp(q, 0, 1)); }, update(dt) { for (const p of list) p.update(dt); for (const x of who) { x.t -= dt; stand(x); } },
     /** 数完那一下：街坊围着拍手 */
     cheer() { if (snap.ok) S.folk?.crowd('clap', { where: PILE, radius: 9, secs: 2.6, but: who.map((x) => x.p.id) }); },
-    dispose() { for (const p of list) { p.mesh.removeFromParent(); p.mesh.dispose(); } for (const x of who) x.p.home?.(); },
+    dispose() { piles.dispose(); for (const x of who) x.p.home?.(); },
   };
 }

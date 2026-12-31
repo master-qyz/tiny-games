@@ -8,6 +8,11 @@ import { dataOf, takeGeo, freeGeo } from './looks.js';
 /** 假骨架：矩阵由 bones.js 直接写，这里只管传给显卡 */
 class Rig {
   constructor(people) { const px = Math.ceil(Math.sqrt(people * NB * 4) / 4) * 4; this.bones = { length: people * NB }; this.boneMatrices = new Float32Array(px * px * 4); this.boneTexture = new THREE.DataTexture(this.boneMatrices, px, px, THREE.RGBAFormat, THREE.FloatType); for (let i = 0; i < people; i++) vanish(this.boneMatrices, i * NB * 16); this.boneTexture.needsUpdate = true; }
+  // 纹理宽度不动，骨头号不变。按这批街坊实际占几行来传，空名额只留在内存里。
+  fit(n) {
+    const t = this.boneTexture, { width, height } = t.image, rows = this.trim ? Math.max(1, Math.ceil(n * NB * 4 / width)) : width;
+    if (rows !== height) { t.dispose(); t.image = { width, height: rows, data: this.boneMatrices }; t.needsUpdate = true; }
+  }
   update() { if (this.dirty) { this.dirty = false; this.boneTexture.needsUpdate = true; } }
   computeBoneTexture() { return this; }
   dispose() { this.boneTexture.dispose(); }
@@ -31,7 +36,7 @@ export class Crowd {
 
   /** 换一批人：list = [外形键, …]，第 i 个用第 i 段骨头。一样的不重拼。分步做，每一步最多建一个人的模型 */
   *build(list) {
-    if (list.length > this.max) list = list.slice(0, this.max); if (list.join() === this.keys.join()) return; const D = []; for (const key of list) { const had = dataOf(key, 0, true); D.push(had || dataOf(key, 0)); if (!had) yield; }
+    if (list.length > this.max) list = list.slice(0, this.max); this.rig.fit(list.length); if (list.join() === this.keys.join()) return; const D = []; for (const key of list) { const had = dataOf(key, 0, true); D.push(had || dataOf(key, 0)); if (!had) yield; }
     let nv = 0, ni = 0, ns = 0; for (const d of D) { nv += (d.pos.length + (d.cast?.pos.length || 0)) / 3; ni += d.idx.length; ns += d.shade?.length || 0; } // 投影用的粗替身接在后面：四五十个人，影子不用再照细的画一遍
     const A = { position: new Float32Array(nv * 3), normal: new Float32Array(nv * 3), color: new Float32Array(nv * 3), pbr: new Float32Array(nv * 3), skinWeight: new Float32Array(nv * 4) }, si = new Uint16Array(nv * 4), idx = new Uint32Array(ni + ns); let v = 0, k = 0, s = ni;
     this.spans.length = 0; D.forEach((d, i) => {

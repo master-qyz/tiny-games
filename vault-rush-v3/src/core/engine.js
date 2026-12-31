@@ -9,11 +9,44 @@ import { onRebake, rebakeAll } from './rebake.js';
 import { gpuBytes } from './gpuBytes.js';
 import { prefs } from './prefs.js';
 
-import { QUALITY, TOUCH, PAD_MANUAL, PAD_RENDER, PACE as P } from '../data/tune/quality.js';
+import { QUALITY, TOUCH, PAD_MANUAL, PAD_RENDER, ENTRY, PACE as P } from '../data/tune/quality.js';
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 /** 平板和手机。接了键盘触控板的 iPad 会自称鼠标、自称 Mac，要另外认 */
 const handheld = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac|iP(ad|hone)/.test(navigator.platform || ''));
-export const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+// 嵌套的零毫秒定时器会被浏览器拉长。每次让出一个任务，旧版 Safari 用消息队列。
+let port;
+const pending = [];
+export const breathe = () => new Promise(ok => {
+  if (globalThis.scheduler?.postTask) { scheduler.postTask(ok); return; }
+  if (!globalThis.MessageChannel) { setTimeout(ok, 0); return; }
+  if (!port) {
+    port = new MessageChannel();
+    port.port1.onmessage = () => { pending.shift()(); if (!pending.length) port.port1.unref?.(); };
+  }
+  pending.push(ok); port.port1.ref?.(); port.port2.postMessage(0);
+});
+
+// 只在搭景、拆景的循环里用。到点才开一个新任务，别让每件家具都多等一次定时器。
+export function sliceWork(engine) {
+  let end = performance.now() + ENTRY.slice;
+  return () => { if (engine.mobile && performance.now() >= end) return breathe().then(() => { end = performance.now() + ENTRY.slice; }); };
+}
+
+// 触屏试画：等 GPU 的时候让幕布照常动。围栏排在本帧的命令后面，不需要把像素拷回主存。
+async function waitFrame(gl) {
+  const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!sync) return false;
+  try {
+    gl.flush(); const limit = performance.now() + P.timeout;
+    while (!document.hidden && !gl.isContextLost()) {
+      const v = gl.clientWaitSync(sync, 0, 0);
+      if (v !== gl.TIMEOUT_EXPIRED) return v === gl.CONDITION_SATISFIED || v === gl.ALREADY_SIGNALED;
+      if (performance.now() > limit) return true; // 已经慢到足以下调，不为一次测量无限等
+      // 等显卡时别忙轮询，给浏览器留出交付围栏的机会。
+      await new Promise(ok => setTimeout(ok, 0));
+    }
+    return true;
+  } finally { gl.deleteSync(sync); }
+}
 
 export class Engine {
   /** learned：以前自动档稳定在哪一档（只当起点）；onlearn(档位)：在一档上稳定跑了一阵后回报，由存档记住 */
@@ -171,9 +204,10 @@ export class Engine {
   _verify(scene, camera) {
     const r = this.renderer, gl = this.pad.gl, p = this.post, old = new Post(r);
     try {
-      this.render(scene,camera,0);
+      const at = performance.now(); this.render(scene,camera,0);
       if (!this.fastPath || gl.isContextLost()) return;
       const a = sample(gl);
+      if (!this.level && !Number.isFinite(this.probeMs)) this.probeMs = performance.now() - at; // 已等到直出帧画完，最低档不用再读一次
       this.fastPath = false; this.pad.release(); r.setOpaqueSort(null);
       old.setup(QUALITY[this.quality],true); old.size(p.w,p.h); old.t = p.t;
       old.edge.copy(p.edge); old.hole.copy(p.hole); Object.assign(old.kick,p.kick);
@@ -197,13 +231,32 @@ export class Engine {
    * 转场黑幕里把整个场景（含暂时隐藏的火焰、碎片、路障）的着色器先编译好，免得第一次出现时卡一下。
    * views：额外的离屏镜头 [[camera, renderTarget]]；最多等 1.5 秒，没编完就留给首帧
    */
-  async warm(scene, camera, views = [], curtain = false) {
-    const R = this.renderer, jobs = [], rf = scene.userData.reflect; this.scene = scene; this.shadows();
+  async warm(scene, camera, views = [], curtain = false, preview = false) {
+    const R = this.renderer, jobs = [], rf = scene.userData.reflect, fast = this.fastPath; this.scene = scene; this.shadows();
     scene.userData.streetView?.(camera); // 趁黑幕先备好老街的投影索引和入批名单，开幕第一帧可以直接用。
     try {
-      if (!this.post.warm) { this.post.compile(); }
+      if (!this.post.warm) { this.post.compile(); this.post.warm = true; }
       const list = [[camera, this.post.rt], ...views]; if (rf && this.cfg.reflect) { rf.render(new THREE.Scene(), camera); if (rf.rt) list.push([rf.cam, rf.rt]); }
-      for (const [cam, rt] of list) { R.setRenderTarget(rt); jobs.push(this.fastPath ? this.pad.compile(scene, cam, cam !== camera) : R.compileAsync(scene, cam)); }
+      for (const [cam, rt] of list) {
+        if (!this.mobile) { R.setRenderTarget(rt); jobs.push(R.compileAsync(scene, cam)); continue; }
+        // 第一次只供量帧用，先别编藏着的和后视镜。分批时从正式场景取灯光，不改变材质变体。
+        if (preview && cam !== camera) continue;
+        const all = [], sub = new THREE.Group(), seen = new Set();
+        const add = o => {
+          const m = o.material; if (!m || !o.layers.test(cam.layers)) return;
+          if (!Array.isArray(m)) {
+            const a = o.geometry?.attributes, k = [m.id, o.type, !!o.instanceColor, !!a?.normal, a?.color?.itemSize, !!a?.tangent, !!o.geometry?.morphAttributes?.position].join('/');
+            if (seen.has(k)) return; seen.add(k);
+          }
+          all.push(o);
+        };
+        if (preview) scene.traverseVisible(add); else scene.traverse(add);
+        for (let i = 0; i < all.length; i += ENTRY.compile) {
+          const batch = all.slice(i, i + ENTRY.compile); sub.traverse = visit => batch.forEach(visit);
+          R.setRenderTarget(rt); jobs.push(this.fastPath ? this.pad.compile(sub, cam, cam !== camera, scene) : R.compileAsync(sub, cam, scene));
+          R.setRenderTarget(null); if (i + ENTRY.compile < all.length) await breathe();
+        }
+      }
     } catch (e) { if (this.fastPath) this._fallback('compile'); console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
     let timer; const settled = await Promise.race([Promise.allSettled(jobs), new Promise((r) => { timer = setTimeout(r, P.timeout); })]); clearTimeout(timer);
     if (this.fastPath && !R.getContext().isContextLost()) {
@@ -211,6 +264,7 @@ export class Engine {
       const why = settled?.some(p => p.status === 'rejected') ? 'compile' : this.safety.check(R);
       if (why) this._fallback(why); else if (curtain) this._verify(scene,camera);
     }
+    if (fast && !this.fastPath) return this.warm(scene, camera, views, false, preview);
     this.calm = performance.now() + P.warm; this.resetPace();
   }
   /** 离场前调用：场景的材质一释放，three 会把没人用的着色器也删掉，下次进场又得整批重编。多记一次引用，让它们留着 */
@@ -251,14 +305,18 @@ export class Engine {
     const saved = this.saved?.[name], l = Math.min(o?.l ?? (Number.isInteger(saved) && saved >= 0 ? saved : this.start ?? this.level), this.ceiling ?? P.top);
     if (l !== this.level) this._level(l);
   }
-  // 黑幕里读一个像素，等 GPU 完成。每次试画后交还主线程，不把几帧挤在同一项任务里。画不动就降，触屏画得很轻松就往更清晰的几级升。
+  // 黑幕里等 GPU 完成，桌面读一个像素，触屏自动档用围栏。每次试画后交还主线程，不把几帧挤在同一项任务里。画不动就降，触屏画得很轻松就往更清晰的几级升。
   async probe(scene, camera) {
     if (!this.auto || document.hidden) return false;
     const gl = this.renderer.getContext(), px = new Uint8Array(4); let ms = Infinity;
     for (let i = 0; i < P.probe; i++) {
       await breathe(); if (document.hidden || gl.isContextLost()) return false;
-      const t = performance.now(); this.render(scene, camera, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const t = performance.now(); this.render(scene, camera, 0);
+      if (!this.mobile || !await waitFrame(gl)) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (document.hidden || gl.isContextLost()) return false;
       ms = Math.min(ms, performance.now() - t); if (ms <= P.fast && !this.touchAuto) break;
+      // 首次提交还要传贴图，慢时再量一次。两次都超过最低档的时间预算，就不用第三次。
+      if (this.touchAuto && i && ms * P.work[0] > P.tough[1] * P.work[this.level]) break;
     }
     return this._judge(ms, this.level);
   }
@@ -424,8 +482,8 @@ function stay(m) {
 }
 
 /** 释放一棵场景树（几何体、材质、贴图）。带 userData.shared 的资源跳过 */
-export function disposeTree(root) {
-  root.traverse((o) => {
+export function disposeTree(root, engine) {
+  const release = (o) => {
     if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose();
     if (o.material) for (const m of [].concat(o.material)) {
       if (m.userData?.shared) continue;
@@ -433,5 +491,11 @@ export function disposeTree(root) {
       if (!stay(m)) m.dispose();
     }
     if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
-  });
+  };
+  if (!engine?.mobile) { root.traverse(release); return; }
+  // 切场景才分段，局内拆单件仍然同步。先固定顺序，避免遍历一半有人移除子节点。
+  return (async () => {
+    const all = [], pause = sliceWork(engine); root.traverse(o => { if (o.geometry || o.material) all.push(o); });
+    for (const o of all) { release(o); const wait = pause(); if (wait) await wait; }
+  })();
 }

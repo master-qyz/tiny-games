@@ -1,4 +1,4 @@
-import { breathe } from '../core/engine.js';
+import { breathe, sliceWork } from '../core/engine.js';
 // 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇店货）
 import * as THREE from 'three';
 import { BOX_DROPS } from '../data/loot.js';
@@ -54,13 +54,14 @@ export class Level {
     const S = this.S, statics = []; setLite(S.engine.tier);
     const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
     await breathe();
-    this._openings(statics); this._props(statics); this._yard(statics); this._cracks(); this.nooks = new Nooks(this); // 零碎点位
+    this._openings(statics); await this._props(statics); this._yard(statics); this._cracks(); this.nooks = new Nooks(this); // 零碎点位
     await breathe();
     this.floor = buildFloor(this.grid, S, S.rf, this.plan);
     await breathe();
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
     await breathe();
     const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake, S.engine.fastPath), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
+    if (S.engine.mobile) await breathe();
     const decor = buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan);
     this.root.add(this.floor.group, still, decor, this.street.group, ...rooms);
     if (S.engine.fastPath) for (const o of [W.group, this.floor.group, still, decor, this.street.group]) fixedWorld(o);
@@ -128,7 +129,8 @@ export class Level {
   }
   // ---------- 陈设与货物 ----------
   /** 按 plan 建模并登记可拿的东西；碰撞盒在 planLevel 里已经加好 */
-  _props(out) {
+  async _props(out) {
+    const pause = sliceWork(this.S.engine);
     const S = this.S, rng = this.rng, skin = S.run.skin, put = (o, p, y = 0) => { o.position.set(p.x, y, p.z); o.rotation.y = p.yaw; o.updateMatrixWorld(true); return o; };
     /** 码着一件件货的架子。dist：人站的那一侧离中心多远；item 码的是什么 */
     const rack = (make, it, item, y, dist) => {
@@ -156,8 +158,9 @@ export class Level {
     };
     const sack = (x, y, z) => { S.items.drop(S.take.lay('coin', this._src('sack', x, z)), x, y, z, 0, 0, 0, { rest: true, hold: 0 }); this._add('coin'); }; // 钱袋：直接就是地上的可搬物，头一次扛起来才锁价
     this.doorBatch = new InstBatch(this.root, 14); this.artSeed = S.run.seed % 97;
-    for (const it of this.plan.loot) if (BULK.has(it.kind)) { this.bulk.push({ type: it.kind, x: it.x, z: it.z, yaw: it.yaw, src: this._src(it.kind, it.x, it.z) }); this._add(it.kind); } else MAKE[it.kind]?.(it);
+    for (const it of this.plan.loot) { const wait = pause(); if (wait) await wait; if (BULK.has(it.kind)) { this.bulk.push({ type: it.kind, x: it.x, z: it.z, yaw: it.yaw, src: this._src(it.kind, it.x, it.z) }); this._add(it.kind); } else MAKE[it.kind]?.(it); }
     for (const [seed, p] of this.plan.props.entries()) {
+      const wait = pause(); if (wait) await wait;
       if (p.mod || this.mine.has(p.id)) { (this.slots[p.id] ||= []).push({ x: p.x, z: p.z, yaw: p.yaw, solid: p.solid, o: p.o }); continue; }
       const make = () => (DECO[p.id] || FURN[p.id].make)({ pal: this.pal, skin, seed, dark: S.light.L.dark, arts: p.id === 'panel' && hung(p, this.plan.loot), ...p.o }), o = make(); if (p.o.k) o.scale.x = p.o.k;
       this._furniture(out, put(o, { x: p.x, z: p.z, yaw: p.yaw + (p.o.a || 0) }), p.id); this._twin(o, make); if (S.engine.tier > 0) shade(o, p.id); // o.a：看起来稍微歪一点（弧度），碰撞盒不变

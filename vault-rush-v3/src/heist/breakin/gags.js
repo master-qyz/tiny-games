@@ -15,6 +15,21 @@ import { props } from './odds.js';
 import { playBit, packed } from './bits.js';
 
 const from = new THREE.Vector3(), aim = new THREE.Vector3();
+// 只看这次可能抽到的离场戏，用存档副本预览，不提前记成看过。
+export async function prepareBits(S, pause) {
+  if (S.engine.shakeScale === 0 || still()) return;
+  const seen = S.state.d.seen, stock = S.bitStock = new Map();
+  for (const [key, prefer] of [['packed', 0], ['packed', 1], ['caught', -1]]) {
+    const id = pickGag({ ...seen }, key, S.run.seed, prefer); if (!id || stock.has(id)) continue;
+    const q = { id, root: new THREE.Group() }; props(q);
+    if (key === 'caught') {
+      q.a = createCharacter({ kind:'player', gear:gearLevels(S.state) }); q.b = createCharacter({ kind:'guard', seed:3 });
+      q.root.add(q.a.root, q.b.root);
+    }
+    q.root.visible = false; S.scene.add(q.root); stock.set(id,q); const wait = pause(); if (wait) await wait;
+  }
+}
+
 export function beginBit(S) {
   if (S.engine.shakeScale === 0 || still()) return;
   const r=S.run, place=r.place, intro=S.phase==='intro', out=S.phase==='leaving', V=S.van;
@@ -33,14 +48,15 @@ export function beginBit(S) {
 export class Bit {
   constructor(S,id) {
     this.S=S; this.id=id; this.secs=K.secs[id]; this.t=this.cue=0; this.out=S.phase==='leaving'; this.intro=S.phase==='intro'; this.kept=[];
-    const R=this.root=new THREE.Group(), V=S.van, v=V.at, f=S.grid.front;
+    const saved=S.bitStock?.get(id); if(saved) { Object.assign(this,saved); S.bitStock.delete(id); }
+    const R=this.root ||= new THREE.Group(), V=S.van; R.visible=true; const v=V.at, f=S.grid.front;
     if(this.out) this.startZ=V.root.position.z;
     R.name='bit:'+id; R.position.set(v.x,0,this.out?v.rear:f.z+.48); S.scene.add(R);
-    this.st={speed:0,look:0,action:'none',pose:null,rate:K.rate}; props(this);
+    this.st={speed:0,look:0,action:'none',pose:null,rate:K.rate}; if(!saved) props(this);
     this.hud=S.hud.root.hidden; if(!this.intro && S.show.root) S.show.root.hidden=true; S.hud.root.hidden=true; S.ui.bannerEl.hidden=true;
     if (!this.out) {
-      this.a=createCharacter({kind:'player',gear:gearLevels(S.state)});
-      this.b=createCharacter({kind:this.intro ? (id==='map'||id==='watch'?'muscle':'runner') : 'guard',seed:3});
+      this.a ||= createCharacter({kind:'player',gear:gearLevels(S.state)});
+      this.b ||= createCharacter({kind:this.intro ? (id==='map'||id==='watch'?'muscle':'runner') : 'guard',seed:3});
       R.add(this.a.root,this.b.root);
       if (this.intro) {
         S.show.root.hidden=true; S.door.open(1); V.root.visible=true; V.root.position.set(v.x,0,v.rear+V.van.rear); V.root.rotation.y=Math.PI; V.van.doors.open(1);

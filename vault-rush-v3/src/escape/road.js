@@ -89,10 +89,10 @@ export class Road {
     for (let i = a; i <= b; i++) if (!this.chunks.has(i)) {
       const list = []; this.o.dress(i, list); this.chunks.set(i, { list });
     }
-    for (const [i, parts] of this.groups) if (i+n <= a || i > b) {
+    for (const [i, parts] of this.groups) if (i+n <= a) {
       for (const { mesh } of parts) { mesh.removeFromParent(); mesh.geometry.dispose(); this.meshes.splice(this.meshes.indexOf(mesh), 1); }
       this.groups.delete(i);
-    }
+    } else if (i > b) for (const { mesh } of parts) mesh.visible = false;
     for (let i = Math.floor(a/n)*n; i <= b; i += n) {
       const parts = this.groups.get(i) || this._join(i,Math.min(i+n,end));
       for (const { mesh, offsets } of parts) {
@@ -120,10 +120,30 @@ export class Road {
   _build(ci) {
     const c = this.free.pop() || this._alloc();
     c.list = [];
-    this._road(c, ci); this._sides(c, ci);
+    this._road(c, ci);
+    const side = this.ahead?.get(ci);
+    if (side) { c.side.geometry.dispose(); Object.assign(c.side, side); this.ahead.delete(ci); }
+    else this._sides(c, ci);
     c.road.visible = !this.o.hideRoad?.(ci); c.side.visible = true;
     this.o.dress(ci, c.list);
     return c;
+  }
+  // 触屏在上路前按街区备好两侧断面。车经过才挂上，后面的街区还不用占显存。
+  async prepare(pause) {
+    if (this.groups) {
+      const n = PACE.roadGroup, end = Math.floor(this.track.end / CHUNK);
+      for (let i = (Math.floor(this.last/n)+1)*n; i < end; i += n) {
+        for (const { mesh } of this._join(i, Math.min(i+n,end))) mesh.visible = false;
+        const wait = pause(); if (wait) await wait;
+      }
+      return;
+    }
+    const spare = this._alloc(); spare.road.visible = spare.side.visible = false; this.free.push(spare);
+    this.ahead = new Map();
+    for (let ci = this.last + 1; ci < Math.floor(this.track.end / CHUNK); ci++) {
+      const side = {}; this._sides({ side }, ci); this.ahead.set(ci, side);
+      const wait = pause(); if (wait) await wait;
+    }
   }
   _alloc(add = true) {
     const g = new THREE.BufferGeometry(), n = (ROWS + 1) * 2;
@@ -198,7 +218,7 @@ export class Road {
       if (dock) { for (const t of EDGES[edge === 'wharf' ? 'jetty' : 'yardway']) strip(t, sg, 3, 6); this._dock(ci * CHUNK, sg, quad, edge === 'wharf'); }
       if (edge === 'tunnel') for (const t of HILL) strip(t, sg, 0, ROWS);
     }
-    c.side.geometry.dispose();
+    c.side.geometry?.dispose();
     const g = (c.side.geometry = new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

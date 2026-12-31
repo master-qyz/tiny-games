@@ -66,7 +66,8 @@ export class Lids {
     });
     const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aC', C, 3], ['aK', K, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(I); return g;
   }
-  _stick(b, name) { const a = this.mesh.geometry.attributes.uv, n = this.sheet.n; this._uv(name).forEach(([u, v], j) => a.setXY(b + j, u / n, 1 - v / n)); a.needsUpdate = true; }
+  _stick(b, name) { const a = this.mesh.geometry.attributes.uv, n = this.sheet.n; this._uv(name).forEach(([u, v], j) => a.setXY(b + j, u / n, 1 - v / n)); a.addUpdateRange(b * a.itemSize, 4 * a.itemSize); a.needsUpdate = true; // 只换这一张贴纸的四个角
+  }
   /** 图签旁边的记号：听诊器听出来的、黑客翻出来的、放大镜认的。同一样只画一次，最多四个 */
   mark(r, names) { const q = this.slot.get(r)?.marks; if (!q) return; for (const k of names) { if (!this.sheet.at(k) || q.some((m) => m.name === k)) continue; const m = q.find((o) => !o.name); if (!m) return; m.name = k; this._stick(m.b, k); } }
   /** 这间的锁开了：门口的挂锁换成箭头。隔壁还锁着的内门照旧 */

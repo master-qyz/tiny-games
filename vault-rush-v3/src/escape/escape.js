@@ -1,7 +1,9 @@
 import { fxRand } from '../core/util.js';
 // 撤离追车：场景搭建与流程。逻辑全部在 (s, x, y) 路面坐标里推进，渲染时再映射到世界。
 import * as THREE from 'three';
-import { breathe, disposeTree } from '../core/engine.js';
+import { ENTRY } from '../data/tune/quality.js';
+import { warmView } from '../core/warm.js';
+import { breathe, disposeTree, sliceWork } from '../core/engine.js';
 import { clamp, damp, lerp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { keyed } from '../core/keys.js';
@@ -111,7 +113,11 @@ export class EscapeScene {
     this.police = new Police(this);
     this.obs = new Obstacles(this);
     this.big = pickBig(this); this.beats = new Beats(this); this.plan = new Plan(this, plan);
-    this.police.warm(this.rookie ? 6 : Math.min(9, 5 + (this.big?.id === 'leap' ? 4 : 1)));
+    const cars = this.rookie ? 6 : Math.min(9, 5 + (this.big?.id === 'leap' ? 4 : 1));
+    if (this.engine.mobile) {
+      const n = this.rookie ? cars : Math.max(ENTRY.cars, cars);
+      for (let i = this.police.pool.car.length; i < n; i++) { await breathe(); this.police.warm(i + 1); }
+    } else this.police.warm(cars);
     this.traffic = new Traffic(this);
     this.fin = makeFinale(this);
     this.heli = new Heli(this);
@@ -125,7 +131,11 @@ export class EscapeScene {
     this.dresser.tunnelEdge = (s) => { const a = this.zoneAt(s - 1), b = this.zoneAt(s + CHUNK + 1); return a !== 'tunnel' ? 'in' : b !== 'tunnel' ? 'out' : null; };
     if (this.engine.tier > 1) this.dresser.deco = new Deco(this.props, this.track, this.route, run.seed || 1, this.dresser.crossAt); if (this.dresser.deco) this.dresser.deco.rail = this.fin.sc;
     await breathe();
-    this.dresser.warm(); this.mods.call('build');
+    if (this.engine.mobile) {
+      const pause = sliceWork(this.engine);
+      for (const n of this.props.defs.keys()) { this.props.pool(n); const wait = pause(); if (wait) await wait; }
+      await this.mods.buildInParts(pause);
+    } else { this.dresser.warm(); this.mods.call('build'); }
     this.cash = this.dyn.def('cash', () => new THREE.Mesh(cashGeo, cashMat), 60); this.goldP = this.dyn.def('gold', () => new THREE.Mesh(goldGeo, goldMat), 30);
     this.storm = new Storm(this); // 撒钱的场面：建在后视镜登记之前，跟着一起预编译
     this.surf = surfaceUniforms(pal.T, this.engine.tier); this.surf.uLamp.value.y = LAMP_GAP[this.route.key]; this.surf.uLamp.value.z = LAMP_IN[this.route.key];
@@ -476,6 +486,12 @@ export class EscapeScene {
   get canPause() { return !this.over; }
 
   /** 供着色器预编译：后视镜用的镜头与画布 */
+  async prime() {
+    if (!this.engine.mobile) return;
+    await this.road.prepare(sliceWork(this.engine));
+    if (this.engine.tier && this.mirror?.rt) await warmView(this, this.mirror.cam, this.mirror.rt);
+    await warmView(this);
+  }
   views() { const m = this.mirror; return m?.rt ? [[m.cam, m.rt]] : []; }
 
   /** 高画质的细节图平时各向异性 8（银行地面、老街用），路上满屏都是墙和路，降到 2 能省一成多时间；离开时还原 */
@@ -487,13 +503,14 @@ export class EscapeScene {
     this.road.roadMat.setTier(t); this.road.sideMat.setTier(t); this.dresser.deco?.show(t > 1); this.amb?.show(t > 1);
   }
   exit() {
+    let job;
     if (this._q) { this.engine.onQuality.delete(this._q); this._q = null; }
     this._det(false); this.finished = true; this.mods?.dispose(); this.pops?.dispose(); this.hud?.dispose(); this.audio.stopLoops?.(); this.game.timeScale = 1;
-    if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
+    if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); job = disposeTree(this.scene, this.engine); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
     this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.beats = this.big = this.heli = this.crowd = this.say = this.pops = this.storm = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this.orbit = null; this._mus = undefined;
     // 天空和面包车的 parent 都能一路指回整条路。碰撞对象、钱堆和关卡插件也会间接抓住模型。
     this.sky = this.van = this._H = this.cash = this.goldP = this.track = this.plan = this.mods = this.api = this.mult = this.run = null;
-    this.scene = new THREE.Scene();
+    this.scene = new THREE.Scene(); return job;
   }
 }

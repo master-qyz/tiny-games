@@ -7,6 +7,7 @@ import { Fan } from './hazards.js';
 import { toyTier } from '../art/toyShader.js';
 import { GUARD, HAZARD } from '../data/tune/heist.js';
 import { CHASE } from '../data/tune/chase.js';
+import { ENTRY } from '../data/tune/quality.js';
 import { STORY } from '../data/tune/story.js';
 import { L } from '../i18n.js';
 
@@ -45,15 +46,27 @@ export class Guards {
     const p = run.plan || {}; if (p.guards) this.plan.first = this.plan.max = p.guards; // 第一单只来一个
     if (p.ease) this.plan.first = Math.max(1, this.plan.first - p.ease * STORY.easeGuard); // 大活失过手：第一波少来几个
     if (run.place.features.includes('patrol')) for (const pts of S.level.map.patrol) this.spawn('guard', S.grid.X(pts[0][0]), S.grid.Z(pts[0][1]), { state: 'patrol', way: pts.map(([x, z]) => ({ x: S.grid.X(x), z: S.grid.Z(z) })) });
-    this._warm();
+    if (!S.engine.mobile || run.place.kind !== 'bank') this._warm();
   }
   /** 趁黑幕把特警和这一关用得到的几种保安长相先建好模（同款有缓存），破门那一刻就只剩复制顶点。不碰随机数，也不进场景 */
   _warm() { lean(this.S, () => { buildCharacter('swat').dispose(); const n = Math.min(GUARD.capMax, this.plan.max); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }); }
+  // 普通增援用进门的序号定长相。先留好整个人，不提前占名额或抽巡逻的随机数。
+  async prepare(pause) {
+    const S = this.S, n = Math.min(GUARD.capMax, this.plan.max - this._taken()), stash = this.stash = new Map();
+    for (let i = 1; i <= n; i++) for (const kind of ['guard', 'swat']) {
+      if (kind === 'swat' && S.run.plan.guards === 1) continue;
+      const seed = this.list.length + i, ch = createCharacter({ kind, local: S.engine.mobile, seed });
+      ch.root.visible = false; S.scene.add(ch.root); stash.set(kind + seed, ch);
+      const wait = pause(); if (wait) await wait;
+    }
+  }
   /** 平常跑多快（米/秒）。每个保安再乘自己的 speed */
   get base() { return (GUARD.speed + this.S.run.rank * GUARD.perRank) * this.S.run.stats.guardSpeed * this.plan.speed; }
   /** 摆一个。way 走的折线 [{x,z}]（有它就能巡逻）；range / half 看多远、半角多大；ch 现成的模型；inCap 占不占名额（狗、押货的写 false） */
   spawn(kind, x, z, { state = 'chase', wave = 0, way = null, range = 6.5, half = 0.46, ch = null, inCap = kind !== 'dog', yaw = 0 } = {}) {
-    const S = this.S, r = S.rng; ch ||= lean(S, () => createCharacter({ kind, local: S.engine.mobile, seed: this.list.length + 1 })); if (!ch.root.parent) S.scene.add(ch.root); ch.root.position.set(x, 0, z);
+    const S = this.S, r = S.rng, seed = this.list.length + 1, key = kind + seed;
+    if (!ch && this.stash?.has(key)) { ch = this.stash.get(key); this.stash.delete(key); ch.root.visible = true; }
+    ch ||= lean(S, () => createCharacter({ kind, local: S.engine.mobile, seed })); if (!ch.root.parent) S.scene.add(ch.root); ch.root.position.set(x, 0, z);
     if (state === 'patrol' && !way?.length) way = [{ x, z }]; // 没给路线的巡逻就守在原地张望
     const g = { ch, kind, x, z, vx: 0, vz: 0, yaw, state, t: 0, stun: 0, y: 0, vy: 0, id: r(), think: r() * 0.3, tx: x, tz: z, speed: 1, cool: 0.4, wave, inCap, extra: false, range, way, wi: way?.length > 1 ? 1 : 0, see: 0, blind: 0, lure: null, pin: 0, leash: null };
     if (way) { g.fan = new Fan(S.scene, { range, half, rays: 14 }); g.fan.mesh.visible = state === 'patrol'; } this.list.push(g); S.mods?.call('guard', g, 'spawn'); return g;
@@ -210,3 +223,17 @@ export class Guards {
   spot(g) { const S = this.S; this._alert(g); S.mods.call('guard', g, 'seen'); S.noise(HAZARD.spotted, L('被巡逻发现', 'A patrol saw you'), S.player.pos, 'spotted'); if (!S.player.busy?.stay) S.cancelBusy(); }
 }
 const POSE = { action: 'none', lean: 0 }, PIN = { action: 'none', lean: 0.25 };
+
+// 翻卡时先让现有的角色缓存做一份。每次空闲只做一种，出发后由 prepare 接手，缓存键包含细节档。
+export function idleGuards(game, place) {
+  if (!game.engine.mobile || game.name !== 'street') return;
+  const gen = game._guardGen = (game._guardGen || 0) + 1, n = CHASE.place[place]?.first || GUARD.first;
+  let i = 0;
+  const next = () => { if (globalThis.requestIdleCallback) requestIdleCallback(work); else requestAnimationFrame(() => work()); };
+  function work(dl) {
+    if (game._guardGen !== gen || game.name !== 'street' || !game.engine.mobile) return;
+    if (game.switching || document.hidden || dl && dl.timeRemaining() < ENTRY.idle) { next(); return; }
+    buildCharacter('guard', undefined, ++i).dispose(); if (i < n) next();
+  }
+  next();
+}
