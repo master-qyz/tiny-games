@@ -37,10 +37,18 @@ function clump(sec: number, seed: number, gap: [number, number], many: [number, 
 /** 细裂：尼龙一丝一丝崩开，啪 */
 const crackle = (o: Float32Array, t: number, a: number, r: Rand) => { nick(o, t, 3.2, 1.5 * a, r, 6); modes(o, R, t, [[2650 * (1 + 0.1 * r.bi()), 0.6, 0.009], [5400 * (1 + 0.1 * r.bi()), 0.7, 0.006], [1180, 0.35, 0.008]], a); };
 /** 泄力盘、线轮各备几档快慢，常驻层在两档之间换 */
-export const DRAG = [22, 33, 49, 74] as const, CRANK = [13, 19.5, 29, 44] as const;
+export const DRAG = [22, 33, 49, 74] as const, CRANK = [13, 19.5, 29, 44] as const, /** 细密的泄力盘，四档 */ FINE = [52, 78, 117, 175.5] as const;
+/** 好渔轮的泄力片：又轻又细的一小格，密起来就是顺顺的一声「吱——」 */
+const fine = (o: Float32Array, t: number, a: number, r: Rand) => { const j = () => 1 + 0.2 * r.bi(); modes(o, R, t, [[1500 * j(), 0.35, 0.004], [2600 * j(), 0.6, 0.0032], [4300 * j(), 0.7, 0.0024], [6900 * j(), 0.4, 0.0016]], a); nick(o, t, 0.5, 0.5 * a, r); };
 const LOOP = {
   /** 出线：泄力盘咔咔咔咔，四档 */
   drag0: () => train(DRAG[0], 1.9, click, 201, 0.2), drag1: () => train(DRAG[1], 1.7, click, 202, 0.2), drag2: () => train(DRAG[2], 1.5, click, 203, 0.24), drag3: () => train(DRAG[3], 1.7, click, 204, 0.3),
+  /** 出线，细密的那一种 */
+  fine0: () => train(FINE[0], 1.7, fine, 231, 0.12), fine1: () => train(FINE[1], 1.6, fine, 232, 0.13), fine2: () => train(FINE[2], 1.5, fine, 233, 0.15), fine3: () => train(FINE[3], 1.4, fine, 234, 0.18),
+  /** 线吃着劲：一层顺顺的摩擦声，忽轻忽重。多亮由外头那道滤波照着拉力拧 */
+  draw() { const n = Math.floor(R * 2.6), o = new Float32Array(n + 4800), r = new Rand(235), v = new Svf(R), w = new Svf(R).set(4200, 0.5); let e = 0.8, to = 1; for (let i = 0; i < o.length; i++) { if (i % 1700 === 0) to = 0.55 + 0.7 * r.uni(); if ((i & 63) === 0) v.set(1500 + 500 * e, 0.5); e += (to - e) * 0.0016; const x = r.bi(); v.p(x); w.p(x); o[i] = (v.bp + 0.6 * w.bp) * e; } const x = wrap(o, n); filt(x, 'hp', 500, R); level([x], R, -20, 0.95, 1); return x; },
+  /** 湿麻绳勒在木头上：闷、软、慢，一股一股地错 */
+  hide: () => clump(3.3, 236, [0.05, 0.12], [2, 5], [0.12, 0.4], (o, t, a, r) => { const s = Math.floor(t * R), v = new Svf(R).set(330 + 170 * r.uni(), 0.8), w = new Svf(R).set(1100 + 500 * r.uni(), 0.7), n = 1150; for (let i = 0; i < n && s + i < o.length; i++) { const x = r.bi(), e = Math.min(1, i / 130) * Math.exp(-i / 300); v.p(x); w.p(x); o[s + i]! += (1.7 * v.bp + 0.5 * w.bp) * e * a; } }),
   /** 收线：棘爪嗒嗒嗒，四档。再慢的就一颗一颗单放 */
   crank0: () => train(CRANK[0], 2.1, pawl, 211, 0.1), crank1: () => train(CRANK[1], 1.8, pawl, 212, 0.11), crank2: () => train(CRANK[2], 1.6, pawl, 213, 0.14), crank3: () => train(CRANK[3], 1.8, pawl, 214, 0.2),
   /** 轮子转起来：轴承顺顺的唰，细细密密，没有调子 */
@@ -136,7 +144,7 @@ const SHOT = {
   /** 绷着的线上弹开一颗水珠 */
   bead() { const o = buf(0.05, R), r = new Rand(254); modes(o, R, 0, [[3300, 1, 0.012], [5250, 0.5, 0.008]]); nick(o, 0, 1.5, 0.5, r); return one(o, -24, 0.03, 900); },
   /** 真断了：一声干脆的炸响，线头抽回来，竿身空磕两下。没有余音 */
-  snap() { const o = buf(0.42, R), r = new Rand(255); nick(o, 0.0005, 2, 3.4, r, 3); nick(o, 0.0022, 14, 1.5, r, 6); modes(o, R, 0.0005, [[1250, 0.9, 0.02], [2700, 1, 0.014], [5200, 0.8, 0.008]], 1.2); burst(o, R, { t: 0.012, dur: 0.16, f0: 6200, f1: 1700, q: 0.8, amp: 0.55, a: 0.04, k: 5, seed: 256 }); for (const [t, a] of [[0.062, 0.6], [0.118, 0.34], [0.151, 0.2]] as const) { modes(o, R, t, [[470, 0.9, 0.03], [1090, 0.7, 0.018], [2300, 0.4, 0.009]], a); nick(o, t, 1.5, 0.3 * a, r); } drive(o, 2); return one(o, -8, 0.05, 220); },
+  snap() { const o = buf(0.62, R), r = new Rand(255); nick(o, 0.0005, 3, 4.6, r, 3); nick(o, 0.0022, 26, 2.4, r, 5); modes(o, R, 0.0005, [[430, 1.1, 0.045], [820, 1.1, 0.03], [1250, 1, 0.024], [2700, 1.1, 0.016], [5200, 0.9, 0.009]], 1.5); burst(o, R, { t: 0.03, dur: 0.42, f0: 4800, f1: 700, q: 0.9, amp: 0.8, a: 0.06, k: 4, seed: 261 }); burst(o, R, { t: 0.012, dur: 0.16, f0: 6200, f1: 1700, q: 0.8, amp: 0.55, a: 0.04, k: 5, seed: 256 }); for (const [t, a] of [[0.062, 0.6], [0.118, 0.34], [0.151, 0.2]] as const) { modes(o, R, t, [[470, 0.9, 0.03], [1090, 0.7, 0.018], [2300, 0.4, 0.009]], a); nick(o, t, 1.5, 0.3 * a, r); } drive(o, 2); return one(o, -5.5, 0.05, 190); },
   /** 线由松一下绷直：竿尖被拽得一沉，嘣，水珠甩开 */
   tug() { const o = buf(0.26, R), r = new Rand(257); modes(o, R, 0, [[318, 0.9, 0.05], [742, 1, 0.032], [1660, 0.6, 0.016], [3300, 0.3, 0.007]]); nick(o, 0, 2.4, 1, r); for (let i = 0; i < 9; i++) modes(o, R, 0.012 + 0.13 * r.uni(), [[2600 + 2800 * r.uni(), 0.13 + 0.12 * r.uni(), 0.01]]); return one(o, -15.5, 0.05, 240); },
   /** 又磨掉它一截：竿根在手里一顿，咚。空心碳管的声，带着轮座磕一下，不拖尾 */

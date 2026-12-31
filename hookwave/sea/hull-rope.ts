@@ -100,7 +100,7 @@ export class RopeView {
   /** 手一松：线抖出一道波，哗地往外吐 */ ease(v: number, hold = 0) { this.free = hold; const l = this.lead, a = l.x - this.tip0.x, b = l.z - this.tip0.z, d = Math.hypot(a, b) || 1; this.chain.kick(v, -b / d, a / d); }
   /** 整条线往一侧甩过去（左为正） */ sweep(v: number) { const l = this.lead, a = l.x - this.tip0.x, b = l.z - this.tip0.z, d = Math.hypot(a, b) || 1; this.chain.bow(v, b / d, -a / d); }
   /** 挣脱了：绷着的线一下没了劲，卷成一团再慢慢摊开 */ spill(m: number) { this.coil = m; this.coilT = 0; this.curl = 1; this.ease(1.6, 0.4); }
-  /** 断了 */ snap() { this.snapT = 0; this.wild = 1; this.slow = 1; }
+  /** 断了：手里这半截从断口往回抽 */ snap() { this.snapT = 0; this.wild = 1; this.slow = 1; this.k = Math.min(this.k, 0.55); }
   /** 那头松了手：没断，软软地甩着弹回来 */ loose() { this.wild = 1.3; this.slow = 0.55; }
   /** 离竿尖 k 成处（0..1）那一点，水珠从这儿崩出来 */ point(k: number, o: THREE.Vector3) { const i = clamp(Math.round(k * (NM - 1)), 0, NM - 1) * 3; return o.set(this.last[i]!, this.last[i + 1]!, this.last[i + 2]!); }
 
@@ -153,7 +153,7 @@ export class RopeView {
     this.limp = damp(this.limp, soft, soft > this.limp ? 6 : 16, dt); if (this.limp < 0.004) this.limp = 0; this.curl *= Math.exp(-2.4 * dt); if (this.curl < 0.01) this.curl = 0; this.extra = slack <= 0 ? 0 : damp(this.extra, slack, slack < this.extra ? 30 : 9, dt); this.tight = damp(this.tight, on && !fly ? 1 - smooth(LAX[0], LAX[1], slack + this.coil) : 0, 40, dt); this.snug = on && !fly && slack <= 0 && this.coil <= 0 ? Math.max(this.pull, smooth(0.06, 0.28, r.tension) * (1 - this.limp)) : 0; this.load = this.tight * this.straight * r.tension;
     { // 真拉直了、手也真按着，才许红；线松着哪怕一点都不算
       const true_ = on && q && this.sag < 0 && spare < 0.3 && pull > 0.3 ? this.tight * this.straight * (1 - this.limp) : 0, hot = held && !fly ? true_ : 0, red = hot > 0.5 && tug.red ? 1 : 0, to = hot * (red ? 1.12 : pull > CRAWL[0] ? 0.05 + 0.92 * clamp((pull - CRAWL[0]) / (CRAWL[1] - CRAWL[0])) : 0); this.warm = damp(this.warm, true_ * smooth(WARM[0], WARM[1], pull), true_ ? 11 : 28, dt); this.reach = damp(this.reach, to, to < this.reach ? (hot ? 12 : 34) : 11, dt); if (this.reach < 0.01) this.reach = 0; this.red = damp(this.red, red, red ? 16 : 34, dt); this.burn = damp(this.burn, hot * Math.max(0.5 * to, red ? 0.6 + 0.4 * tug.strain : 0), held ? 14 : 34, dt);
-      const cut = this.snapT < 0.25; u.uWarm.value = cut ? 1 : this.warm; u.uReach.value = cut ? 1.12 : this.reach; u.uRed.value = cut ? 1 : this.red; u.uStrain.value = cut ? 0.5 : this.red * tug.strain; u.uBurn.value = cut ? 0.8 : this.burn; }
+      const cut = this.snapT < 0.45; u.uWarm.value = cut ? 1 : this.warm; u.uReach.value = cut ? 1.12 : this.reach; u.uRed.value = cut ? 1 : this.red; u.uStrain.value = cut ? 0.5 : this.red * tug.strain; u.uBurn.value = cut ? 0.8 : this.burn; }
     this.snapT += dt; u.uPluck.value *= Math.exp(-9 * dt); u.uLit.value = this.lit; u.uBead.value.set(this.flow, this.bead); u.uCut.value.set(this.skimG < 0 ? 2 : this.skimG, this.cut); { const w = u.uRun.value, rd = dt / Math.max(0.05, s.slow); if (w.y > 0) { w.x += rd * 5.6; if (w.x > 1) w.y = Math.max(0, w.y - rd * 7); } } // 慢动作里它照样一闪就到
     this.wild *= Math.exp(-5 * dt);
     // 有了就从竿尖甩出去，没了就飞快地缩回竿尖

@@ -11,12 +11,13 @@ const NONE: readonly (Gamepad | null)[] = [], pads = (): readonly (Gamepad | nul
 /** 一根指头：从哪儿按下、现在在哪；edge 贴着屏幕边，多半是扶着平板的手掌 */
 interface Finger { x0: number; y0: number; x: number; y: number; edge: boolean }
 /** 按在空处的指头：从哪儿按下、现在在哪、几时按下的；moved 滑开过没有（没滑开的才算点一下）；slop 滑过多少像素才算要转 */
-interface Eye { x0: number; y0: number; x: number; t: number; moved: boolean; slop: number }
+interface Eye { x0: number; y0: number; x: number; y: number; t: number; moved: boolean; slop: number }
 /** 这一根归谁管：摇杆、大键、镜头 */
 export type Hand = 'stick' | 'key' | 'eye';
 const short = () => Math.min(innerWidth, innerHeight), MOUSE = -7;
 const DEAD = 6, /** 右手拇指滑出去多少像素就不甩了；手机上短一点 */ away = () => Math.min(110, Math.max(84, short() * 0.2));
 /** 摇杆，都是圈半径的几倍：圈边是全速，再拉长一截到 OUT 才冲刺，冲着时收回 BACK 以内才停。冲着时底座慢慢跟到 REST 就停（得在冲刺界限之外，不然永远拉不长），最远 FAR（再远底座立刻跟上） */
+/** 镜头最多抬头、低头多少弧度（从平常的俯角算起）：抬到能看天，低到几乎从头顶往下看 */ const UP = 0.78, DOWN = 0.72;
 const OUT = 1.75, BACK = 1.4, REST = 1.85, FAR = 2.25;
 /** 拇指离屏幕边多少像素就推不过去了。朝边那一侧够不到那么远，冲刺界限照剩下的地方收近，最近 TIGHT 倍；连 ROOM 倍都不剩，底座就往里让 */ const WALL = 16, TIGHT = 1.3, ROOM = 1.38;
 /** 刚冲着就猛一掉头：这几秒里到 BACK 就接着冲，不用再拉长一回 */ const SWAP = 0.4;
@@ -32,11 +33,11 @@ export class Input {
   /** 给界面画：大键上那根拇指（或鼠标）按在哪、往外拉了多少像素；没按着为 null。pull 拉到几成 0..1，正蓄力时恒为 0 */ lever: { x: number; y: number; dx: number; dy: number } | null = null; pull = 0; /** 拉到头是多少像素（离屏幕边近的那一侧会短些） */ get span() { return clamp(short() * 0.14, 80, 115); }
   /** 右手拇指滑出去几成 0..1，到 1 这一竿就不甩了；只在蓄力时有 */
   slide = 0; /** 规则那头正蓄着力：主控每帧写 */ aiming = false;
-  /** 镜头转过去了多少弧度（左转为正），转整圈就接着往上加，不折回来 */ look = 0; /** 手正在转它 */ turning = false;
+  /** 镜头转过去了多少弧度（左转为正），转整圈就接着往上加，不折回来 */ look = 0; /** 手正在转它 */ turning = false; /** 镜头抬起来多少弧度（往上看为正），0 是平常的俯角 */ tilt = 0; /** 主控写的：钩着鱼，上下回到平常那个角度，不许拖 */ level = false;
   onAny: (() => void) | null = null; onKind: (() => void) | null = null;
   private keys = new Set<string>(); private lefts = new Map<number, Finger>(); private rights = new Map<number, Finger>(); /** 管着方向的是哪一根 */ private left: number | null = null; /** 右手算不算按着 */ private grip = false; /** 按着大键的是哪一根 */ private thumb: number | null = null; /** 这一按已经反悔了，松手才复位 */ private quit = false; /** 不是他自己松的手：一直喊着作废，等规则那头真不蓄力了才停 */ private scrap = false; /** 开局那一按：手抬起来之前，大键一概不认 */ private spent = false; /** 每根指头归谁管：被迫松开后再认回来时，不看它这会儿在哪一块 */ private hand = new Map<number, Hand>(); private mouse = false; /** 鼠标从哪儿按下、拖到了哪儿 */ private mice: Finger = { x0: 0, y0: 0, x: 0, y: 0, edge: false }; /** 左键按在线轮外头，正拖着转镜头 */ private roam = false; /** 两帧之间按下又松开也算按过一次 */ private tapped = false; private padWas = false; private padHome = false;
   /** 空处的指头；转着镜头的是哪一根；这一帧滑了多少像素；想转到哪、转得多快；正转回原位；上一回点空处在什么时候、什么地方；鼠标右键上一刻在哪 */
-  private eyes = new Map<number, Eye>(); private eye: number | null = null; private sway = 0; private goal = 0; private spin = 0; private homing = false; private tapT = -9e9; private tapX = 0; private tapY = 0; private mx = 0; private readonly knob = { x: 0, y: 0, dx: 0, dy: 0 }; private readonly grab = { x: 0, y: 0, dx: 0, dy: 0 };
+  private eyes = new Map<number, Eye>(); private eye: number | null = null; private sway = 0; private goal = 0; private spin = 0; private homing = false; private tapT = -9e9; private tapX = 0; private tapY = 0; private mx = 0; private my = 0; /** 上下这一帧滑了多少像素、想抬到哪、抬得多快 */ private bob = 0; private rise = 0; private climb = 0; private readonly knob = { x: 0, y: 0, dx: 0, dy: 0 }; private readonly grab = { x: 0, y: 0, dx: 0, dy: 0 };
   /** 摇杆从哪儿推起（底座没往里让时就是底座）；朝这会儿推的方向，几倍才冲、底座让了几倍；正冲着的方向、还记得它几秒；线轮画在哪、多大，照哪种屏幕量的 */
   private ax = 0; private ay = 0; private lim = OUT; private give = 1; private hx = 0; private hy = 0; private hot = 0; private readonly disc = { x: 0, y: 0, r: 0, w: 0, h: 0, k: '' };
   constructor(private root: HTMLElement) {
@@ -61,8 +62,8 @@ export class Input {
   drop() { this.keys.clear(); this.lift(); this.mouse = this.roam = this.tapped = false; this.spin = this.sway = 0; this.scrap = true; }
   /** 规则那头已经不在蓄力了，作废的话不用再喊 */ idle() { this.scrap = false; }
   /** 这一按已经派了别的用场（点「出海」）：手抬起来再按才算数。左手推摇杆不受影响 */ spend() { this.spent = true; }
-  /** 镜头转回原来的朝向：平平地转，走近的那一边 */ home() { const n = Math.round(this.goal / (Math.PI * 2)) * Math.PI * 2; this.goal -= n; this.look -= n; this.homing = Math.abs(this.goal) > 1e-3; }
-  /** 从头来过：立刻摆正 */ front() { this.look = this.goal = this.spin = this.sway = 0; this.homing = false; }
+  /** 镜头转回原来的朝向：平平地转，走近的那一边 */ home() { const n = Math.round(this.goal / (Math.PI * 2)) * Math.PI * 2; this.goal -= n; this.look -= n; this.homing = Math.abs(this.goal) > 1e-3 || Math.abs(this.rise) > 1e-3; }
+  /** 从头来过：立刻摆正 */ front() { this.look = this.goal = this.spin = this.sway = this.tilt = this.rise = this.climb = this.bob = 0; this.homing = false; }
   /** 按在哪儿归谁管：画面上那个线轮的圆归大键；左下一片归摇杆（上沿在屏幕四成高的地方，靠边再高一截：握着平板时拇指就搁在那儿）；别的全归镜头 */
   zone(x: number, y: number): Hand { const W = innerWidth, side = x / W, c = this.wheel(); return Math.hypot(x - c.x, y - c.y) <= c.r + RIM ? 'key' : side > 0.4 || y < innerHeight * lerp(0.3, 0.42, clamp(side / 0.2)) ? 'eye' : 'stick'; }
   /** 线轮画在哪、多大：屏幕大小、操作方式变了，下一回按的时候才量一次界面。量的是排版的位置，它被拽斜、按下去、发颤那点位移不算。没有界面（测试）就照 hud.css 里 #key 的尺寸算 */
@@ -76,10 +77,10 @@ export class Input {
   /** 鼠标左键按下：按在线轮上是大键，按在别处是拖着转镜头 */
   private click(e: PointerEvent) { if (this.roam) return; if (this.zone(e.clientX, e.clientY) !== 'key') { this.roam = true; this.drag(e); return; } const m = this.mice; this.mouse = this.tapped = true; m.x0 = m.x = e.clientX; m.y0 = m.y = e.clientY; }
   /** 鼠标右键按着拖，或左键按在线轮外头拖 */
-  private drag(e: PointerEvent) { if (!(e.buttons & 2) && !this.roam) { if (this.eye === MOUSE) this.eye = null; return; } if (this.eye !== MOUSE) { this.eye = MOUSE; this.spin = 0; this.homing = false; this.mx = e.clientX; } this.sway += e.clientX - this.mx; this.mx = e.clientX; }
+  private drag(e: PointerEvent) { if (!(e.buttons & 2) && !this.roam) { if (this.eye === MOUSE) this.eye = null; return; } if (this.eye !== MOUSE) { this.eye = MOUSE; this.spin = 0; this.homing = false; this.mx = e.clientX; this.my = e.clientY; } this.sway += e.clientX - this.mx; this.bob += e.clientY - this.my; this.mx = e.clientX; this.my = e.clientY; }
   private press(e: PointerEvent, fresh: boolean) {
     const id = e.pointerId, x = e.clientX, y = e.clientY, hand = (fresh ? undefined : this.hand.get(id)) ?? this.zone(x, y), edge = Math.min(x, innerWidth - x, innerHeight - y) < 16; this.hand.set(id, hand);
-    if (hand === 'eye') { const c = this.disc; this.eyes.set(id, { x0: x, y0: y, x, t: performance.now(), moved: !fresh || edge || Math.hypot(x - c.x, y - c.y) < c.r + MISS, slop: edge ? PALM : SLOP }); if (this.eye === null && !this.homing) this.spin = 0; /* 还在滑着时按住就停 */ return; }
+    if (hand === 'eye') { const c = this.disc; this.eyes.set(id, { x0: x, y0: y, x, y, t: performance.now(), moved: !fresh || edge || Math.hypot(x - c.x, y - c.y) < c.r + MISS, slop: edge ? PALM : SLOP }); if (this.eye === null && !this.homing) this.spin = 0; /* 还在滑着时按住就停 */ return; }
     const f: Finger = { x0: x, y0: y, x, y, edge };
     if (hand === 'stick') { this.lefts.set(id, f); if (!edge && (this.left === null || !this.pushing())) this.steer(id, x, y); } else { this.rights.set(id, f); this.grip = true; this.thumb = id; if (fresh) this.tapped = true; }
   }
@@ -99,16 +100,22 @@ export class Input {
   /** 底座朝拇指挪 over 像素，方向不变 */
   private trail(over: number) { const k = this.stick!, d = Math.hypot(k.dx, k.dy); if (over <= 0 || d < 1) return; const x = (k.dx / d) * over, y = (k.dy / d) * over; k.x += x; k.y += y; k.dx -= x; k.dy -= y; this.ax += x / this.give; this.ay += y / this.give; }
   private pan(id: number, q: Eye, x: number, y: number) {
-    if (Math.hypot(x - q.x0, y - q.y0) > q.slop) q.moved = true; if (this.eye === null && Math.abs(x - q.x0) > q.slop) { this.eye = id; this.spin = 0; this.homing = false; q.x = q.x0 + Math.sign(x - q.x0) * q.slop; } /* 从过线的地方算起，不跳一下 */
-    if (id === this.eye) this.sway += x - q.x; else if (this.eye !== null) { q.x0 = x; q.y0 = y; } q.x = x;
+    const far = Math.hypot(x - q.x0, y - q.y0); if (far > q.slop) q.moved = true; if (this.eye === null && far > q.slop) { this.eye = id; this.spin = this.climb = 0; this.homing = false; q.x = q.x0 + ((x - q.x0) / far) * q.slop; q.y = q.y0 + ((y - q.y0) / far) * q.slop; } /* 从过线的地方算起，不跳一下 */
+    if (id === this.eye) { this.sway += x - q.x; this.bob += y - q.y; } else if (this.eye !== null) { q.x0 = x; q.y0 = y; } q.x = x; q.y = y;
   }
-  /** 镜头这一帧转到哪：手指拖多少转多少（半屏多一点就是半圈），松手再滑一小截；键盘、手柄是匀着转；ask 每秒想转多少弧度 */
-  private swing(ask: number, dt: number) {
-    if (dt <= 0) { this.sway = 0; return; } if (ask) this.homing = false; this.turning = this.eye !== null || ask !== 0;
-    if (this.eye !== null) { const d = this.sway * (Math.PI / (0.55 * Math.max(innerWidth, innerHeight))); this.goal += d; this.spin = damp(this.spin, clamp(d / dt, -7, 7), 16, dt); }
-    else if (this.homing) { const w = 4.5, e = Math.exp(-w * dt), h = (this.spin + w * this.goal) * dt, g = this.goal; this.spin = (this.spin - w * h) * e; this.goal = (g + h) * e; if (Math.abs(this.goal) < 5e-4 && Math.abs(this.spin) < 5e-3) { this.goal = this.spin = 0; this.homing = false; } }
+  /** 镜头这一帧转到哪：手指往哪边滑就往哪边看（半屏多一点就是半圈），松手再滑一小截；键盘、手柄是匀着转；ask、lift 每秒想转、想抬多少弧度 */
+  private swing(ask: number, lift: number, dt: number) {
+    if (dt <= 0) { this.sway = this.bob = 0; return; } this.nod(lift, dt); if (ask) this.homing = false; this.turning = this.eye !== null || ask !== 0;
+    if (this.eye !== null) { const d = -this.sway * (Math.PI / (0.55 * Math.max(innerWidth, innerHeight))); this.goal += d; this.spin = damp(this.spin, clamp(d / dt, -7, 7), 16, dt); }
+    else if (this.homing) { const w = 4.5, e = Math.exp(-w * dt), h = (this.spin + w * this.goal) * dt, g = this.goal; this.spin = (this.spin - w * h) * e; this.goal = (g + h) * e; if (Math.abs(this.goal) < 5e-4 && Math.abs(this.spin) < 5e-3) { this.goal = this.spin = 0; if (!this.rise) this.homing = false; } }
     else { this.spin = ask ? damp(this.spin, ask, 9, dt) : Math.abs(this.spin) < 0.02 ? 0 : this.spin * Math.exp(-6 * dt); this.goal += this.spin * dt; }
     this.sway = 0; const left = this.goal - this.look; this.look = Math.abs(left) < 1e-4 ? this.goal : this.look + clamp(left * (1 - Math.exp(-30 * dt)), -STEP, STEP);
+  }
+  /** 上下：手指往上滑就抬头看天，往下滑就俯下去看海；到头了越拖越沉。钩着鱼时自己平平地回到原来的角度，手怎么拖都不动 */
+  private nod(lift: number, dt: number) {
+    if (this.level || this.homing) { this.climb = 0; this.rise = damp(this.rise, 0, this.level ? 3.2 : 4.5, dt); if (Math.abs(this.rise) < 1e-3) this.rise = 0; }
+    else { const v = this.eye !== null ? (-this.bob * (Math.PI / (1.1 * Math.max(innerWidth, innerHeight)))) / dt : 0; if (this.eye !== null) this.climb = v; else this.climb = lift ? damp(this.climb, lift, 9, dt) : this.climb * Math.exp(-9 * dt); const over = this.climb > 0 ? this.rise / UP : this.rise / -DOWN; this.rise = clamp(this.rise + this.climb * dt * (1 - clamp((over - 0.75) / 0.25) ** 2), -DOWN, UP); }
+    this.bob = 0; this.tilt = Math.abs(this.rise - this.tilt) < 1e-4 ? this.rise : damp(this.tilt, this.rise, 24, dt);
   }
   /** dt 这一帧几秒：转镜头、底座慢慢跟上要用；海停着的时候给 0 */
   poll(dt = 1 / 60): SeaInput {
@@ -117,15 +124,15 @@ export class Input {
     if (this.stick) { // 船速是油门开方的事，所以油门按推了几成的一点八次方给：推一半走六成快，刚离开死区就慢慢挪
       const R = this.reach, k = this.stick; let d = Math.hypot(k.dx, k.dy); const eased = !this.dash && this.hot > 0 && k.dx * this.hx + k.dy * this.hy > 0; /* 刚从冲刺收回来：底座赶紧跟到拇指底下，刚好是全速，再收就慢，不用空跑一截 */ if (d > R * (eased ? 1 : REST)) { this.trail((d - R * (eased ? 1 : REST)) * (1 - Math.exp((eased ? -9 : -2.4) * dt))); d = Math.hypot(k.dx, k.dy); } if (d > DEAD) { const t = Math.min(1, (d - DEAD) / (R - DEAD)), m = lerp(0.055, 1, this.aiming ? t : t ** 1.8) /* 蓄着力时只看方向，轻轻一偏就算 */; this.push = t; o.x = (k.dx / d) * m; o.y = (-k.dy / d) * m; const ux = k.dx / d, uy = k.dy / d, keep = this.dash || (this.hot > 0 && ux * this.hx + uy * this.hy < 0); out = d > R * (keep ? Math.min(BACK, this.lim - 0.2) : this.lim); taut = clamp((d / R - 1) / (this.lim - 1)); if (out) { this.hx = ux; this.hy = uy; this.hot = SWAP; } } }
     if (!out) this.hot = this.stick ? Math.max(0, this.hot - dt) : 0;
-    let any = false, turn = 0, back = false; for (const p of pads()) if (p?.connected) {
-      const b = p.buttons, on = (i: number) => +!!b[i]?.pressed, x = (p.axes[0] ?? 0) + on(15) - on(14), y = (p.axes[1] ?? 0) + on(13) - on(12), l = Math.hypot(x, y), rt = b[7]?.value ?? 0, r = !!(on(0) || on(5) || rt > 0.12), rx = p.axes[2] ?? 0;
+    let any = false, turn = 0, lift = 0, back = false; for (const p of pads()) if (p?.connected) {
+      const b = p.buttons, on = (i: number) => +!!b[i]?.pressed, x = (p.axes[0] ?? 0) + on(15) - on(14), y = (p.axes[1] ?? 0) + on(13) - on(12), l = Math.hypot(x, y), rt = b[7]?.value ?? 0, r = !!(on(0) || on(5) || rt > 0.12), rx = p.axes[2] ?? 0, ry = p.axes[3] ?? 0;
       if (l > 0.2 && l > this.push) { const t = Math.min(1, (l - 0.2) / 0.75), m = lerp(0.055, 1, this.aiming ? t : t ** 1.8); this.push = t; o.x = (x / l) * m; o.y = (-y / l) * m; out = !!(on(4) || on(10)); if (l > 0.4) this.use('pad'); }
-      if (r) { o.reel = true; if (rt > 0.12 && !on(0) && !on(5)) pull = clamp((rt - 0.2) / 0.75); } if (Math.abs(rx) > 0.2) { turn = -Math.sign(rx) * ((Math.abs(rx) - 0.2) / 0.8) ** 1.5 * 2.8; this.use('pad'); } if (on(1)) this.quit = true; back ||= !!on(11); any ||= r || !!on(9);
+      if (r) { o.reel = true; if (rt > 0.12 && !on(0) && !on(5)) pull = clamp((rt - 0.2) / 0.75); } if (Math.abs(rx) > 0.2) { turn = -Math.sign(rx) * ((Math.abs(rx) - 0.2) / 0.8) ** 1.5 * 2.8; this.use('pad'); } if (Math.abs(ry) > 0.25) { lift = -Math.sign(ry) * ((Math.abs(ry) - 0.25) / 0.75) ** 1.5 * 1.4; this.use('pad'); } if (on(1)) this.quit = true; back ||= !!on(11); any ||= r || !!on(9);
     }
     if (any && !this.padWas) { this.use('pad'); this.onAny?.(); } this.padWas = any; if (back && !this.padHome) this.home(); this.padHome = back; if (turn) ask = turn;
     const t = this.thumb !== null ? this.rights.get(this.thumb) : this.mouse ? this.mice : undefined, far = t ? Math.hypot(t.x - t.x0, t.y - t.y0) : 0; if (t) { const g = (this.lever = this.grab); g.x = t.x0; g.y = t.y0; g.dx = t.x - t.x0; g.dy = t.y - t.y0; if (pull === undefined || far > SLACK) pull = Math.max(pull ?? 0, far > SLACK ? clamp((far - SLACK) / (clamp(room(t.x0, t.y0, g.dx / far, g.dy / far), STUB, this.span) - SLACK)) ** FINE : 0); } else this.lever = null;
     const slide = this.thumb !== null ? Math.min(1, far / away()) : 0; this.slide = this.aiming ? slide : 0; if (slide >= 1 || K.has('Escape')) this.quit = true; if (!o.reel) this.quit = false; if (this.scrap) this.quit = true; o.cancel = this.quit; if (this.spent) { this.spent = o.reel; o.reel = false; }
-    this.dash = o.dash = out; this.stretch = out ? 1 : taut; if (this.aiming) pull = undefined; o.pull = o.reel ? pull : 0; this.pull = o.reel ? pull ?? 0 : 0; this.swing(ask, dt); o.look = this.look;
+    this.dash = o.dash = out; this.stretch = out ? 1 : taut; if (this.aiming) pull = undefined; o.pull = o.reel ? pull : 0; this.pull = o.reel ? pull ?? 0 : 0; this.swing(ask, lift, dt); o.look = this.look;
     const l = Math.hypot(o.x, o.y); if (l > 1) { o.x /= l; o.y /= l; } return o;
   }
 }

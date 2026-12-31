@@ -8,7 +8,7 @@ import type { SeaInput, SeaState } from './api';
 import { FACE, O } from './map';
 import { G } from './spec';
 
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180; /** 镜头最低低到什么俯角，再往上就只仰头 */ const LOW = -7 * DEG;
 /** 此刻的朝向，和它的余弦、正弦：每帧开头照 FACE.yaw 换一次 */ let A0 = FACE.yaw, CK = Math.cos(A0), SK = Math.sin(A0);
 interface P2 { u: number; v: number }
 /** 世界坐标 → 画面坐标，写进现成的对象里 */
@@ -20,6 +20,7 @@ interface Room { x: number; lo: number; hi: number; pad: number }
 /** 落点和漂；船（下边两角是摇杆和大键，不许挪到它们底下）；钩着的鱼；钩着鱼时的船 */
 const MARK: Room = { x: 0.8, lo: -0.42, hi: 0.66, pad: 0 }, BOAT: Room = { x: 0.86, lo: -0.27, hi: 0.68, pad: 3 }, FISH: Room = { x: 0.8, lo: -0.5, hi: 0.7, pad: 0 }, FIGHT: Room = { x: 0.8, lo: -0.32, hi: 0.7, pad: 0 };
 export class SeaCam {
+  /** 玩家把镜头抬起来多少弧度（往上看为正，主控每帧写）；镜头脚下的海面或地面多高（主控接上），再低不许钻进去 */ tilt = 0; floor: ((x: number, z: number) => number) | null = null; private lean = 0; private lift = 0;
   /** 稳镜头：碰撞时也不晃，走得更慢 */ steady = false; private at0: P2 = { u: 0, v: 0 }; private u = 0; private v = 0; /** 离船多远（画面方向）、往后退几倍；各走多快 */ private w = { u: 0, v: 0, z: 1 }; private s = { u: 0, v: 0, z: 0 }; private to = { u: 0, v: 0, z: 1 }; private first = true; private shake = 0; private t = 0;
   /** 弹簧多快；推着摇杆几成；刚上钩那阵子还剩几成 */ private om = 3.4; private go = 0; private calm = 0; private had = false; /** 鱼正被高高挑起来几成：镜头跟着略略一仰、往前凑一点 */ private hoist = 0; /** 冲刺、冲浪跑起来几成：镜头张开一点点，看着更快；为了从礁柱头顶看过来抬高了几米 */ private rush = 0; private over = 0; /** 玩家正在转它，转得多急 0..1 */ private whirl = 0; /** 落点正往旁边扫多快（弧度每秒）、上一刻朝哪 */ private turn = 0; private yaw0 = 0; private aimed = false;
   /** 竖着拿的时候横向窄，站远一些。只跟屏幕形状有关，玩的过程里不变 */
@@ -71,7 +72,9 @@ export class SeaCam {
     { const D1 = o.dist * w.z, e = 1 - Math.exp(-13 * rdt), y = f ? Math.max(f.y, -1.5) : 0; if (f) { const L = clamp(0.45 * f.draw, 0, 4); this.hold(q, y, D1, rdt, 0.9, 0.84, e, L); this.hold(q, y, D1, rdt, 0.98, 0.95, 1, 0.6 * L); } this.hold(b, 0.8, D1, rdt, 0.86, 0.82, e); this.hold(b, 0.8, D1, rdt, 0.95, 0.92, 1); } // 最后一道：弹簧和绳都没拽住的（猛甩镜头、鲯鳅蹦出老远），照实量一遍：快到边了先软软地拽，真到边了就贴着边留住；船最要紧，排在后头
     { const up = f && f.mood === 'flip' && f.dur > 0 ? Math.sin(Math.PI * clamp(f.t / f.dur)) : 0; this.hoist = damp(this.hoist, up * up * (this.steady ? 0.4 : 1), 5, rdt); }
     this.t += rdt; this.shake = Math.max(0, this.shake - rdt * 2.6); const h = this.shake * this.shake * 0.55, jx = h * Math.sin(this.t * 41), jy = h * Math.sin(this.t * 53 + 1);
-    const p0 = o.pitch * DEG, p = p0 + 1.7 * DEG * this.hoist, D = o.dist * w.z * (1 - 0.07 * this.hoist), back = D * Math.cos(p0) - 2.2, pu = this.u + jx, pv = this.v - back; /* 立足点略低于画面正中，上面多留给远处与跳起来的鱼 */ if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); } const ex = O.x + CK * pu - SK * pv, ez = O.z - SK * pu - CK * pv, h0 = -D * Math.sin(p0);
+    this.lean = damp(this.lean, aim ? clamp(this.tilt, -0.12, 0.1) /* 甩竿要看得见落点：先往平常的角度收一收 */ : this.tilt, aim ? 5 : 20, rdt); if (Math.abs(this.lean) < 1e-4) this.lean = 0;
+    // 上下转：绕着看的那一点转，取景仍照平常那个俯角算。低到快贴着水面了，镜头就不再往下，只管仰头看天；俯得深了往后退一点，看得全
+    const look = o.pitch * DEG + this.lean, p0 = this.lean ? clamp(look, -1.32, LOW) : look, p = look + 1.7 * DEG * this.hoist, D = o.dist * w.z * (1 - 0.07 * this.hoist) * (1 + 0.25 * clamp(-this.lean / 0.7) - 0.2 * clamp(this.lean / 0.4)), back = D * Math.cos(p0) - 2.2, pu = this.u + jx, pv = this.v - back; /* 立足点略低于画面正中，上面多留给远处与跳起来的鱼 */ if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); } const ex = O.x + CK * pu - SK * pv, ez = O.z - SK * pu - CK * pv, h1 = -D * Math.sin(p0); { const want = this.floor && this.lean > 0 ? Math.max(0, this.floor(ex, ez) - 0.6 - h1) : 0; this.lift = damp(this.lift, want, want > this.lift ? 14 : 3, rdt); } const h0 = h1 + this.lift;
     // 转过去以后背后可能正好是一根高礁柱：抬高一点从它头顶上看过来，俯角跟着压，看的还是同一点
     let need = 0; for (const n of s.rocks) if (n.tall) need = Math.max(need, (n.h + 5.5 - h0) * smooth(n.r + 10, n.r + 2, Math.hypot(n.x - ex, n.z - ez))); this.over = damp(this.over, need, 3, rdt);
     c.rotation.set(p - Math.atan((h0 + this.over) / back) + Math.atan(h0 / back), A0, 0, 'YXZ'); c.position.set(ex, 0.6 + h0 + this.over + jy, ez); c.updateMatrixWorld();

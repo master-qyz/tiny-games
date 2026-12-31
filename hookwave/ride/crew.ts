@@ -79,7 +79,7 @@ export class Crew {
   /** 人、竿、绷直的线。mouth 是鱼嘴，hook 是线从竿尖出来先搭到哪儿（多半就是嘴；大鱼背对着船时是它的脸颊边），cheer 是举着鱼的秒数 */
   man(s: RideState, f: FrameInfo, mouth: THREE.Vector3, hook: THREE.Vector3, cheer: number) {
     const st = this.st, q = s.fish, a = st.angler, l = st.line, b = s.boat, p = st.pose, dt = f.dt, ph = s.phase, ten = s.line.tension, tight = s.line.mode === 'tight' && !!q, held = ph === 'caught' && !s.air?.over && !!q, pull = tight && (ph === 'fight' || ph === 'hook' || ph === 'dizzy');
-    const G = this.t, c = this.c; Object.assign(G, C0); let rate = 14, face = q ? Math.atan2(-(q.x - b.x), -(q.z - b.z)) : s.ref; const sit = clamp(this.sit.x, -0.2, 1.3), yank = this.yank, charge = s.charge, look = this.rig.look.set(p.x - Math.sin(s.ref) * 20, p.y + 1.2, p.z - Math.cos(s.ref) * 20);
+    const G = this.t, c = this.c; Object.assign(G, C0); let rate = 14, fwd = s.ahead ?? s.ref, face = q ? Math.atan2(-(q.x - b.x), -(q.z - b.z)) : fwd; const sit = clamp(this.sit.x, -0.2, 1.3), yank = this.yank, charge = s.charge, look = this.rig.look.set(p.x - Math.sin(fwd) * 20, p.y + 1.2, p.z - Math.cos(fwd) * 20);
     if (pull) {
       const high = smooth(1.2, 4, q!.y), far = Math.max(2, Math.hypot(q!.x - b.x, q!.z - b.z)); look.copy(mouth); // 鱼离了水，竿就追着它举上去
       Object.assign(G, { up: 0.76 - 0.2 * sit, back: 0.08 + 0.42 * sit, pb: 0.36 * sit, cb: 0.02 + 0.3 * sit, hyaw: -0.34, sy: -0.1, gy: -0.24 + 0.1 * high, gz: -0.38 - 0.06 * sit, rp: lerp(0.98 + 0.12 * sit, clamp(Math.atan2(q!.y, far) + 0.5, 0.9, 1.75), high), ry: 0.12, cr: s.want.hold !== false && ten > 0.3 ? 1 : 0, long: 0.32 + 0.12 * sit });
@@ -102,6 +102,7 @@ export class Crew {
       // 巡航：侧身踩船，单手扛竿，另一只手找平衡；瞄准时竿引到脑后，出手抽过去
       const eye = ph === 'cruise' ? s.shades[s.cast.lock] : undefined, u = ph === 'cast' ? s.cast.fly : 0, cast = ph === 'cast', w = Math.sin(s.t * 2.2); if (cast || eye) { face = Math.atan2(-(s.cast.x - b.x), -(s.cast.z - b.z)); look.set(s.cast.x, p.y + 0.5, s.cast.z); } // 有鱼就扭过身去盯着它，竿也提起来
       Object.assign(G, { up: 0.68 + 0.012 * w, back: 0.04, pb: -0.04, cb: -0.02, hyaw: -0.62, sy: 0.12, wide: 0.24, long: 0.42, gx: 0.26, gy: -0.2, gz: -0.2, rp: 0.92 + 0.03 * w, ry: -0.34, lw: 1, lx: -0.44, ly: 0.02 + 0.04 * w, lz: -0.12, look: 0.7 });
+      if (s.ahead !== undefined && !eye && !cast) Object.assign(G, { hyaw: -0.12, sy: 0.02, wide: 0.3, long: 0.2, gx: 0.3, gz: -0.26, ry: -0.12, look: 1 }); // 只管开船：身子、脸都正对着船头
       if (eye) Object.assign(G, { up: 0.64 + 0.02 * Math.sin(s.t * 6), back: 0.1, pb: 0.06, sy: -0.12, gx: 0.28, gy: -0.06, gz: -0.12, rp: 1.55 + 0.08 * Math.sin(s.t * 6), ry: -0.3 });
       if (cast) { Object.assign(G, { back: track(CAST.back, u), pb: track(CAST.pb, u), cb: track(CAST.cb, u), hyaw: -0.45, sy: track(CAST.sy, u), gy: track(CAST.gy, u), gz: track(CAST.gz, u), gx: 0.16, rp: track(CAST.rp, u), ry: 0, lx: -0.5, ly: 0.05, lz: 0.2, whip: track(CAST.whip, u) }); rate = 40; }
       if (s.line.mode === 'reel') G.look = 0.4;

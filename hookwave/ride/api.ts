@@ -76,7 +76,7 @@ export interface Want { /** 只有要推的时候才是 ±1，一件事里从头
 export interface RideState {
   t: number; phase: Phase; /** 本阶段已过 */ pt: number;
   boat: BoatState; fish: FishState | null; line: LineState; air: AirState | null; cast: CastState; shades: Shade[];
-  /** 操舵与镜头共用的参考方向：人看着哪儿。拉扯时追着鱼，鱼冲船时定住 */ ref: number;
+  /** 操舵与镜头共用的参考方向：人看着哪儿。拉扯时追着鱼，鱼冲船时定住 */ ref: number; /** 给了就是只管开船：人脸朝这个方向站着（船头），不朝镜头那边 */ ahead?: number;
   /** 蓄力 0..1（dizzy） */ charge: number;
   /** 连环：这条鱼是第几环，从 1 起 */ chain: number;
   /** 只在狂奔（act run 的 go）时有 */ wake: Wake | null;
