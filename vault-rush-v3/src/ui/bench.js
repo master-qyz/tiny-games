@@ -143,7 +143,7 @@ export async function measure(game,signal,at) {
     if (ms>B.stall) { entry.stalls++; entry.worst=Math.max(entry.worst,ms); }
     const f = frame(game,'A',ms,route); e._adapt(ms/1000,f.update+f.submit);
   }
-  const info = { cap:e.limit, locked:e.locked, shadow:e.renderer.shadowMap.enabled, level:e.level, quality:e.tier };
+  const info = { cap:e.limit, locked:e.locked, shadow:e.renderer.shadowMap.enabled, level:e.level, quality:e.tier, fast:!!e.fastPath };
   const list = e.fastPath ? modes : modes.slice(0,-1);
   for (const mode of list) {
     if (signal.stop) return;
@@ -185,7 +185,7 @@ function machine(e,info) {
   const build = typeof __BUILD_ID__==='string' ? __BUILD_ID__ : L('本地版','Local');
   const q = [L('低画质','Low'),L('中画质','Mid'),L('高画质','High'),L('极致画质','Ultra')][info.quality];
   const lock = info.cap===PACE.low ? L('游戏锁 30','Game cap 30') : info.locked ? L('疑似系统锁 30','Possible OS cap 30') : L(`游戏未锁 30 · 上限 ${info.cap}`,`No 30 cap · Max ${info.cap}`);
-  const path = e.fastPath ? L('触屏加速','Touch acceleration') : L('标准渲染','Standard rendering')+(e.safety.reason ? ' · '+e.safety.reason : '');
+  const path = info.fast && !e.safety.reason ? L('触屏加速','Touch acceleration') : L('标准渲染','Standard rendering')+(e.safety.reason ? ' · '+e.safety.reason : '');
   return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),L(`自动·${q} ${info.level} 级`,`Auto · ${q} L${info.level}`),path,lock,`v${pkg.version} · ${build}`];
 }
 
