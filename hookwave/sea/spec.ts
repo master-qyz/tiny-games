@@ -38,8 +38,13 @@ export const TRAIT: Record<Temper, Trait> = {
   /** 滑头：不爱冲撞，一个劲地绕着逃，换边换得勤：侧着带、跟着换才磨得动它；直着拽线红得快，还会装累，上一回当线就毛一截 */
   feint: { ...T0, calm: 0.42, strain: 0.5, side: 1.02, grind: 0.3, dodge: 0.03, flee: 1.8, heat: 1.12, nerve: 0.55, rest: 0.85, snap: 1, worn: 0.24 },
   /** 潜水艇：沉、重、慢。硬磨、侧着带都不怎么掉，得站稳了把它从深处一截一截提上来；离得越近线越直，提得越快；从浪尖上飞起来那一下提最狠 */
-  dive: { ...T0, calm: 0.12, strain: 0.35, side: 0.35, grind: 0.1, lift: 0.036, breach: 0.1, dodge: 0.05, sink: 1.1, power: 1.28, top: 0.86, puff: 1.15, rest: 1.25, flee: 0.8, snap: 1.08, worn: 0.12 },
+  dive: { ...T0, calm: 0.12, strain: 0.35, side: 0.35, grind: 0.1, lift: 0.033, breach: 0.1, dodge: 0.05, sink: 1.1, power: 1.28, top: 0.86, puff: 1.15, rest: 1.25, flee: 0.8, snap: 1.08, worn: 0.12 },
 };
+/** 前半场在水底下打：累到几成才头一回上水面（大家伙是过了头一段）；底下跑的时候多深、喘着至少潜多深、怎么拽也提不到比这更浅；上了水面以后跑多深、喘着潜的深度打几折；底下猛一折身抵跳一下的几成 */
+export const LOW = { to: { skip: 0.48, high: 0.46, plain: 0.5, double: 0.44, feint: 0.46, dive: 0.48 } as Record<Temper, number>, run: 2.9, rest: 3.4, roof: 2.2, top: 0.95, lift: 0.8, jerk: 0.7 };
+const below = (t: Trait, k: number, more: Partial<Trait> = {}): Trait => ({ ...t, calm: k, strain: k, side: k, grind: k, ...more });
+/** 前半场照这份打：力气、快慢都没变，只是底下没有冲撞、跳跃帮着它自己累，磨它的几样另配一份 */
+export const BELOW: Record<Temper, Trait> = { skip: below(TRAIT.skip, 1, { grind: 3, leap: 0.05 }), high: below(TRAIT.high, 0.5, { leap: 0.05 }), plain: below(TRAIT.plain, 0.6), double: below(TRAIT.double, 0.5, { heat: 1.03 }), feint: below(TRAIT.feint, 0.5, { heat: 1.04, worn: 0.16 }), dive: below(TRAIT.dive, 0.2, { lift: 0.017 }) };
 /** 好货更经磨：四档花色各照几成算 */
 export const SOFT: [number, number, number, number] = [1, 0.93, 0.84, 0.72];
 /** 大家伙一段一段打：as 这一段照谁的路数，to 体力掉到几成就过了这一段。别的跟脾气一个意思 */
@@ -47,13 +52,13 @@ export interface Stage extends Trait { as: Temper; to: number }
 export const GIANT: Record<'mahi' | 'mako', { len: number; /** 比平常的鱼经磨多少：磨它的都打这个折 */ soft: number; stages: Stage[] }> = {
   /** 内湾的大鲯鳅：绕着石头圈一下一下跳 → 贴着水连着蹦 → 边跳边疯跑 */
   mahi: { len: 2.1, soft: 0.34, stages: [
-    { ...T0, as: 'high', to: 0.36, leap: 0.05, power: 1.1 },
-    { ...T0, as: 'skip', to: 0.68, leap: 0.05, calm: 0.8, side: 0.6, grind: 5, quick: 1, lax: 1.3, heat: 0.85, rest: 0.8, top: 1.1 },
+    { ...T0, as: 'high', to: 0.46, calm: 0.5, strain: 0.62, side: 0.58, grind: 0.6, leap: 0.03, power: 1.1 },
+    { ...T0, as: 'skip', to: 0.74, leap: 0.05, calm: 0.8, side: 0.6, grind: 5, quick: 1, lax: 1.3, heat: 0.85, rest: 0.8, top: 1.1 },
     { ...T0, as: 'high', to: 1, leap: 0.06, side: 1.2, power: 1.3, top: 1.2, puff: 1.2, rest: 0.8, nerve: 0.7 }] },
   /** 远海的巨鲨：拖着船满海跑 → 沉到船底往上顶 → 拼了命一趟趟撞 */
   mako: { len: 4.8, soft: 0.24, stages: [
-    { ...T0, as: 'plain', to: 0.34, side: 1, strain: 1.1, calm: 1.1, power: 1.3, top: 1.05, puff: 1.7, rest: 0.8, heat: 0.72, snap: 1.15, worn: 0.2 },
-    { ...T0, as: 'dive', to: 0.68, calm: 0.35, strain: 0.4, grind: 0.3, side: 0.3, lift: 0.12, breach: 0.5, sink: 1.2, dodge: 0.05, power: 1.3, top: 0.95, rest: 1.1, flee: 0.6, snap: 1.25, worn: 0.24 },
+    { ...T0, as: 'plain', to: 0.44, side: 0.64, strain: 0.7, calm: 0.7, grind: 0.7, power: 1.3, top: 1.05, puff: 1.7, rest: 0.8, heat: 0.78, snap: 1.15, worn: 0.24 },
+    { ...T0, as: 'dive', to: 0.73, calm: 0.33, strain: 0.4, grind: 0.3, side: 0.3, lift: 0.12, breach: 0.4, sink: 1.2, dodge: 0.05, power: 1.3, top: 0.95, rest: 1.1, flee: 0.6, snap: 1.25, worn: 0.24 },
     { ...T0, as: 'double', to: 1, calm: 0.4, strain: 0.4, side: 0.4, grind: 0.5, dodge: 0.3, power: 1.35, top: 1.1, rest: 0.9, flee: 0.55, snap: 1.5, worn: 0.28 }] },
 };
 /** 远海巨鲨几时来：船上总共钓过几条以后头一回、这趟出海先钓几条、上来或走了以后再钓几条；离船多远浮上来；没人理它待几秒；累到几成才挑得动；进下一段时蹦多高（竖直速度）、砸下来把船推开多快 */
@@ -112,7 +117,7 @@ export const G = {
     /** 亮金至少亮几秒；亮了多久以后才提得走 */ glow: 1.5, blink: 0.16, /** 挑上来：飞几秒、多高；要挣脱的在顶上甩几秒 */ lift: 1.2, high: 8, shake: 0.42,
     /** 连着几回喘气都没收，就跑了；一口气按住这么多秒就算收过 */ bored: 3, tried: 0.6, /** 拽翻一回、从船底顶空一回，各掉几成体力 */ flip: 0.16, breach: 0.2 },
   /** 落点圈：画多大接多大；离船多远以内才画；空中按住每秒把它往船边拉快多少；第几跳起才接得着，前头得先遛 */
-  ring: { r: 3.5, far: 17, pull: 9, from: 3, /** 磨掉几成体力以后才接得着 */ tired: 0.5 },
+  ring: { r: 3.5, far: 17, pull: 9, from: 2, /** 磨掉几成体力以后才接得着 */ tired: 0.5 },
   /** 各爱哪种引法：静静等着、开船拖着、一下一下蹦 */
   taste: { plain: [0.5, 1, 0.3], double: [0.25, 1, 0.5], feint: [1, 0.5, 0.25], dive: [1, 0.3, 0.5], high: [0.3, 0.5, 1], skip: [0.3, 0.5, 1] } as Record<Temper, [number, number, number]>,
   /** 兴头每秒涨多少（再乘各自的口味，不爱的也不低于 least） */

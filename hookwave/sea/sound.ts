@@ -79,7 +79,7 @@ export class Desk {
 
   /** 每帧。先看清该听哪条鱼，再把这一帧的事排开，最后调一直响着的几层和配乐 */
   frame(s: SeaState) {
-    const c = this.core, g = c.g, now = g.now, dt = clamp(now - this.last, 0, 0.1); if (dt <= 0) return; this.last = now; if (!this.rig && this.kit.ready) { this.rig = new Rig(c, this.kit); this.rig.pick(this.pullI); }
+    const c = this.core, g = c.g, now = g.now, dt = clamp(now - this.last, 0, 0.1); if (dt <= 0) return; this.last = now; if (!this.rig && this.kit.ready) this.rig = new Rig(c, this.kit);
     this.rx = Math.cos(FACE.yaw); this.rz = -Math.sin(FACE.yaw); this.focus(s); this.slung = false; for (const e of this.q) this.on(e, s); this.q.length = 0; this.unveil(now); this.listen(s); this.toss(s, now); this.pull(s, now, dt); this.depth(s); if (this.rig?.off) this.rig.rest(false); this.rig?.tick(s, this.ear); this.bells(now); this.flap(s, dt); this.prowl(s, now); this.rear(s, now);
     if (!this.bed) { const b = g.bank.one('sea'), v = b && g.start(b, { v: 0.45, att: 1.5, dur: Infinity, bus: 'amb', pr: 9, tag: 'sea' }); if (v) this.bed = { v, p: new Par(v.g.gain, 0.02) }; } else if (now - this.bed.v.t0 > 3) this.bed.p.to(0.4 + 0.3 * this.ear.surf, 0.4, now);
     if (this.lv) this.gullT = Math.max(this.gullT, 9); else if ((this.gullT -= dt) < 0) { this.gullT = 20 + 26 * this.rnd.uni(); this.raw('gull', { v: 0.2, pan: 0.7 * this.rnd.bi(), pr: 3, wet: 0.4 }); }
@@ -219,6 +219,7 @@ export class Desk {
       case 'charge0': this.say('cock', { v: 0.62, pr: 8, wet: 0.08 }); break;
       case 'cast': { const k = clamp((e.far - 8) / 52); this.slung = true; h?.hush(0.55, 0.3); this.say('fling', { v: 0.5 + 0.36 * k, rate: 1.22 - 0.26 * k, pr: 9, wet: 0.12 + 0.1 * k }); break; }
       case 'splash': { const k = clamp((e.far - 8) / 52); this.say('dunk', { v: 0.8 - 0.3 * k, rate: 1.1 - 0.12 * k, lp: 9000 - 5600 * k, wet: 0.12 + 0.3 * k, pan: pan * 0.7, pr: 9 }); break; }
+      case 'free': this.calm(); this.party = 0; this.say('zip', { v: 0.6, rate: 0.9, pr: 9 }); this.say('clack', { v: 0.55, t: 0.16, pr: 8, wet: 0.08 }); this.raw('splash3', { v: 0.35, t: 0.1, pan: this.ear.tailPan * 0.7, pr: 7 }); break;
       case 'reeled': this.say('clack', { v: 0.55, pr: 8, wet: 0.08 }); break;
       case 'ready': break;
       // 冲刺：油门一把推到底；力气用光，马达呛住
@@ -263,7 +264,7 @@ export class Desk {
       case 'sink': h?.hush(0.6, 2.4); this.say('plunge', { v: 0.9, pan: pan * 0.6, rate: size, pr: 9, wet: 0.18 }); break;
       case 'rise': h?.hush(0.5, 0.75); this.surge = this.say('upsurge', { v: 0.9, pan: pan * 0.5, pr: 9, wet: 0.12, tag: 'rise', rate: 0.8 / G.mako.rise }); break;
       case 'burst': this.say('gush', { v: 0.5, rate: 1.4, pan: pan * 0.6, pr: 6, gap: 0.8 }); break;
-      case 'surge': case 'spent': break; // 松紧的提示看状态走（pull），这里不再响一遍
+      case 'swerve': case 'surge': case 'spent': break; // 松紧的提示看状态走（pull），这里不再响一遍
       case 'red': this.say('groanC', { v: 1.25, rate: 0.98, pan: this.ear.tailPan * 0.3, pr: 9, wet: 0.04, gap: 0.8, tag: 'rod' }); this.say('papB', { v: 1.1, t: 0.05, pr: 9, wet: 0.04, tag: 'rod' }); break; // 太紧了：竿子嘎地一声，线上裂了一丝
       case 'lax': this.raw('flyline', { v: 0.32, pan: this.ear.tailPan * 0.4, pr: 7, gap: 1 }); break; // 太松了：线软软地甩了一下
       case 'shake': this.say('rusty', { v: 0.9, rate: 1.3, pan: pan * 0.6, pr: 9 }); this.say('flop', { v: 0.7, rate: 1.1, pan, pr: 8 }); break; // 最后甩那下头
@@ -325,12 +326,12 @@ export class Desk {
   }
   /** 画面停了：一直响着的都收住，下一帧来了自己接上 */
   rest() { if (!this.rig || this.rig.off) return; this.rig.rest(true); if (this.surge) { this.core.g.kill(this.surge); this.surge = null; } }
-  private pullI = 0; pulls(i: number, demo = false) { this.pullI = i; this.rig?.pick(i, demo); }
+ 
   dispose() { this.show = null; this.rig?.dispose(); this.rig = null; this.box.disconnect(); this.notch.disconnect(); }
 }
 
 export class SeaSound {
-  readonly a = createAudio(); private kit = new Shop(); private desk: Desk | null = null; private beat = 0; private off = false; private mu = 1; private fx = 1; private pullI = 0;
+  readonly a = createAudio(); private kit = new Shop(); private desk: Desk | null = null; private beat = 0; private off = false; private mu = 1; private fx = 1;
   /** 没点开始就先把采样备好；画面停住不走时（显卡被收走、弹出提示），一直响着的几层也要停，免得马达空响 */
   constructor() { this.a.scene('sail', 0.6); this.vol(); if (typeof window !== 'undefined') window.setInterval(() => { if (performance.now() - this.beat > 700) this.desk?.rest(); }, 350); }
   /** 平板上要在头一次触摸里调；切后台与回来由 src/audio 自己管 */
@@ -340,10 +341,8 @@ export class SeaSound {
   volume(music: number, fx: number) { this.mu = clamp(music); this.fx = clamp(fx); this.vol(); }
   private vol() { this.a.setVolumes({ master: this.off ? 0 : 1, music: 0.76 * this.mu, sfx: this.fx, ambient: 0.8 * this.fx }); }
   /** src/audio 只交出一层薄接口，马达这些要接在它的总线上才能一起静音、一起挂起，所以从里面取。中断后它会换一个新的，跟着换 */
-  private get live(): Desk | null { const c = (this.a as unknown as { core?: Core | null }).core ?? null; if (c !== (this.desk?.core ?? null)) { this.desk?.dispose(); this.desk = c ? new Desk(c, this.kit, (s, f) => this.a.scene(s, f)) : null; this.desk?.pulls(this.pullI); } return this.desk && (this.desk.core.g.ctx as AudioContext).state === 'running' ? this.desk : null; }
+  private get live(): Desk | null { const c = (this.a as unknown as { core?: Core | null }).core ?? null; if (c !== (this.desk?.core ?? null)) { this.desk?.dispose(); this.desk = c ? new Desk(c, this.kit, (s, f) => this.a.scene(s, f)) : null; } return this.desk && (this.desk.core.g.ctx as AudioContext).state === 'running' ? this.desk : null; }
   reset() { this.live?.reset(); }
-  /** 拉线声用哪一种；demo 为真当场放一小段 */
-  pulls(i: number, demo = false) { this.pullI = i; this.live?.pulls(i, demo); }
   /** 四个频段：底鼓 军鼓 高频 旋律，画面跟拍用 */
   bands(): readonly number[] | null { return this.a.bands?.() ?? null; }
   event(e: SeaEvent, s: SeaState) { void s; this.live?.event(e); }

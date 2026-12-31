@@ -37,30 +37,18 @@ function clump(sec: number, seed: number, gap: [number, number], many: [number, 
 /** 细裂：尼龙一丝一丝崩开，啪 */
 const crackle = (o: Float32Array, t: number, a: number, r: Rand) => { nick(o, t, 3.2, 1.5 * a, r, 6); modes(o, R, t, [[2650 * (1 + 0.1 * r.bi()), 0.6, 0.009], [5400 * (1 + 0.1 * r.bi()), 0.7, 0.006], [1180, 0.35, 0.008]], a); };
 /** 泄力盘、线轮各备几档快慢，常驻层在两档之间换 */
-export const DRAG = [22, 33, 49, 74] as const, CRANK = [13, 19.5, 29, 44] as const, /** 细密的泄力盘，四档 */ FINE = [52, 78, 117, 175.5] as const;
+export const CRANK = [13, 19.5, 29, 44] as const, /** 细密的泄力盘，四档 */ FINE = [52, 78, 117, 175.5] as const;
 /** 好渔轮的泄力片：又轻又细的一小格，密起来就是顺顺的一声「吱——」 */
 const fine = (o: Float32Array, t: number, a: number, r: Rand) => { const j = () => 1 + 0.2 * r.bi(); modes(o, R, t, [[1500 * j(), 0.35, 0.004], [2600 * j(), 0.6, 0.0032], [4300 * j(), 0.7, 0.0024], [6900 * j(), 0.4, 0.0016]], a); nick(o, t, 0.5, 0.5 * a, r); };
 const LOOP = {
-  /** 出线：泄力盘咔咔咔咔，四档 */
-  drag0: () => train(DRAG[0], 1.9, click, 201, 0.2), drag1: () => train(DRAG[1], 1.7, click, 202, 0.2), drag2: () => train(DRAG[2], 1.5, click, 203, 0.24), drag3: () => train(DRAG[3], 1.7, click, 204, 0.3),
-  /** 出线，细密的那一种 */
+  /** 出线：泄力片细细密密，四档 */
   fine0: () => train(FINE[0], 1.7, fine, 231, 0.12), fine1: () => train(FINE[1], 1.6, fine, 232, 0.13), fine2: () => train(FINE[2], 1.5, fine, 233, 0.15), fine3: () => train(FINE[3], 1.4, fine, 234, 0.18),
   /** 线吃着劲：一层顺顺的摩擦声，忽轻忽重。多亮由外头那道滤波照着拉力拧 */
   draw() { const n = Math.floor(R * 2.6), o = new Float32Array(n + 4800), r = new Rand(235), v = new Svf(R), w = new Svf(R).set(4200, 0.5); let e = 0.8, to = 1; for (let i = 0; i < o.length; i++) { if (i % 1700 === 0) to = 0.55 + 0.7 * r.uni(); if ((i & 63) === 0) v.set(1500 + 500 * e, 0.5); e += (to - e) * 0.0016; const x = r.bi(); v.p(x); w.p(x); o[i] = (v.bp + 0.6 * w.bp) * e; } const x = wrap(o, n); filt(x, 'hp', 500, R); level([x], R, -20, 0.95, 1); return x; },
-  /** 湿麻绳勒在木头上：闷、软、慢，一股一股地错 */
-  hide: () => clump(3.3, 236, [0.05, 0.12], [2, 5], [0.12, 0.4], (o, t, a, r) => { const s = Math.floor(t * R), v = new Svf(R).set(330 + 170 * r.uni(), 0.8), w = new Svf(R).set(1100 + 500 * r.uni(), 0.7), n = 1150; for (let i = 0; i < n && s + i < o.length; i++) { const x = r.bi(), e = Math.min(1, i / 130) * Math.exp(-i / 300); v.p(x); w.p(x); o[s + i]! += (1.7 * v.bp + 0.5 * w.bp) * e * a; } }),
   /** 收线：棘爪嗒嗒嗒，四档。再慢的就一颗一颗单放 */
   crank0: () => train(CRANK[0], 2.1, pawl, 211, 0.1), crank1: () => train(CRANK[1], 1.8, pawl, 212, 0.11), crank2: () => train(CRANK[2], 1.6, pawl, 213, 0.14), crank3: () => train(CRANK[3], 1.8, pawl, 214, 0.2),
   /** 轮子转起来：轴承顺顺的唰，细细密密，没有调子 */
   bearing() { const n = Math.floor(R * 2.2), o = new Float32Array(n + 4800), r = new Rand(221), v = new Svf(R), w = new Svf(R).set(5200, 0.6); let e = 1, to = 1; for (let i = 0; i < o.length; i++) { if (i % 61 === 0) { to = 0.55 + 0.9 * r.uni(); v.set(2100 + 500 * r.bi(), 0.7); } e += (to - e) * 0.02; const x = r.bi(); v.p(x); w.p(x); o[i] = (v.bp + 0.55 * w.bp) * e; } const x = wrap(o, n); filt(x, 'hp', 700, R); level([x], R, -20, 0.95, 1); return x; },
-  /** 竿身吃着劲：嘎、嘎嘎，粗粗的一格一格，簇间喘一口 */
-  bind: () => clump(3.1, 215, [0.022, 0.056], [3, 8], [0.07, 0.2], (o, t, a, r) => crunch(o, t, 300 + 210 * r.uni(), a, r, 6)),
-  /** 绷得快到头了：更密、更硬，像要撕开 */
-  tear: () => clump(2.7, 216, [0.013, 0.036], [4, 10], [0.05, 0.13], (o, t, a, r) => { crunch(o, t, 420 + 460 * r.uni(), a, r, 3.6); if (r.uni() < 0.22) crackle(o, t + 0.004, 0.5 * a, r); }),
-  /** 尼龙线绷着抖：嗡嗡嗡，粗糙的一粒一粒，间隔乱，听不出音高 */
-  buzz: () => clump(2.9, 217, [0.016, 0.042], [5, 14], [0.03, 0.12], (o, t, a, r) => { const s = Math.floor(t * R), v = new Svf(R).set(420 + 420 * r.uni(), 0.7), w = new Svf(R).set(2300 + 1300 * r.uni(), 0.8), n = 420; for (let i = 0; i < n && s + i < o.length; i++) { const x = r.bi(), e = Math.min(1, i / 26) * Math.exp(-i / 90); v.p(x); w.p(x); o[s + i]! += (1.5 * v.bp + 0.8 * w.bp) * e * a; } }),
-  /** 手在摇、线却往外滑：咔咔咔咔，爪子咬不住，一格一格硬跳过去 */
-  skid: () => clump(2.6, 218, [0.03, 0.056], [6, 14], [0.012, 0.05], (o, t, a, r) => { crunch(o, t, 560 + 240 * r.uni(), 0.7 * a, r, 5); click(o, t + 0.001, 0.9 * a, r); click(o, t + 0.009 + 0.005 * r.uni(), 0.45 * a, r); }),
   /** 摇把飞转：呼、呼、呼，一圈一阵风。只有风，没有调子 */
   whirl() { const sec = 1.92, turn = 0.12, n = Math.floor(R * sec), o = new Float32Array(n + 4800), r = new Rand(219), v = new Svf(R), w = new Svf(R).set(2600, 0.6); let a = 1; for (let i = 0; i < o.length; i++) { const u = (i / R / turn) % 1; if (i % Math.floor(turn * R) === 0) a = 0.7 + 0.3 * r.uni(); const e = Math.pow(0.5 + 0.5 * Math.cos(TAU * (u - 0.42)), 1.7); if ((i & 31) === 0) v.set(560 + 620 * e, 0.8); const x = r.bi(); v.p(x); w.p(x); o[i] = (v.bp + 0.3 * w.bp * e) * (0.1 + 0.9 * e) * a; } const x = wrap(o, n); filt(x, 'hp', 260, R); level([x], R, -20, 0.95, 1); return x; },
   /** 尼龙线吃着劲：极细的一道嗞，忽轻忽重，全是六七千赫兹上的碎沫 */

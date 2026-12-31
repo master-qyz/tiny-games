@@ -242,6 +242,7 @@ export class HullView {
     else if (e.k === 'letgo') { this.lost = 0; R.loose(); const k = s.skiff; pops.add({ x: k.x, y: 1.5, z: k.z, kind: P.soft, r0: 0.2, r1: 1, life: 0.3, a: WHITE, b: AQUA, up: 1.5, free: true }); for (let i = 5; i < 10; i++) { R.point(i / 10, V); spray.drip(V.x, V.y, V.z, 1.2, 0, 1.5, 0, 2, true); } } // 那头松了手，绳子甩着水弹回来，人往后坐个空
     else if (e.k === 'taut') { R.pluck(0.45 + 0.55 * e.v); this.reb.v -= 3 + 5 * e.v; if (s.t - this.shed < 0.5) return; this.shed = s.t; for (let i = 1; i < 8; i++) { R.point(i / 8, V); spray.drip(V.x, V.y, V.z, 0.6, b.vx * 0.3, 1.5 + 1.5 * e.v, b.vz * 0.3, 2 + Math.round(2 * e.v), true); } } // 猛地绷直，绳上挂着的水整条崩出来
     else if (e.k === 'snap') this.part(s);
+    else if (e.k === 'free') { R.loose(); this.reb.v += 5; this.jog(-this.aim.x, -this.aim.z, 0.6); for (let i = 3; i < 10; i++) { R.point(i / 10, V); spray.drip(V.x, V.y, V.z, 1, 0, 1.6, 0, 2, true); } } // 自己松的手：线软软地弹回来
     else if (e.k === 'spit') { this.lost = 0; R.snap(); R.point(0.62, V); pops.add({ x: V.x, y: V.y + 0.2, z: V.z, kind: P.rays, r0: 0.5, r1: 3.2, life: 0.36, a: WHITE, b: [1, 0.2, 0.2], w: 13, up: 1.5, free: true }); spray.drip(V.x, V.y, V.z, 3, 0, 3, 0, 14, true); }
     else if (e.k === 'wrap') { // 绳子搭上石头了：一圈短光、一蓬水珠，叫人看见它真能绕上去
       R.pluck(0.35); const w = s.rope.wraps.find((q) => q.rock.x === e.x && q.rock.z === e.z), r = w ? w.rock.r + 0.3 : 2, a = w ? w.a0 + w.side * w.arc * 0.5 : Math.atan2(b.z - e.z, b.x - e.x), x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, up = r * 2 + 1;

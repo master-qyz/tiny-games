@@ -8,7 +8,7 @@ export const OPEN: World = { depth: () => 20 }, F = 1 / 60;
 /** 测试直接摆局面要碰的口子 */
 export interface Guts { s: SeaState; ev: SeaEvent[]; tick(dt: number, i: SeaInput): number; bite(f: FishState, steal: boolean, grade?: 0 | 1 | 2): void; wave(x: number, z: number): number; lastT: number; mind: Map<number, Mind>; draw(): Coat; stream(dt: number): void; swellT: number }
 /** 规则心里记着的那些里，测试要看、要摆的几样 */
-export interface Mind { course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; gold: number; close: number; deep: number; slips: number; doomed: boolean; loosed: boolean; beat: number; spent: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number; /** 被侧着扳了多久、能忍多久、换边以后还死扛几秒、往哪边扛 */ turned: number; nerve: number; dig: number; was: number }
+export interface Mind { up: boolean; course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; gold: number; close: number; deep: number; slips: number; doomed: boolean; loosed: boolean; beat: number; spent: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number; /** 被侧着扳了多久、能忍多久、换边以后还死扛几秒、往哪边扛 */ turned: number; nerve: number; dig: number; was: number }
 export const NONE: SeaInput = { x: 0, y: 0, reel: false }, fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a);
 export const sea = (seed: number, u?: number, v?: number) => { const g = new Sea(OPEN, seed) as unknown as Guts; if (u !== undefined) { const p = at(u, v!), b = g.s.boat; b.x = p.x; b.z = p.z; } return g; };
 /** 别的鱼都清走，只留一条，刚咬上钩 */
@@ -32,7 +32,7 @@ export const WAYS: Record<string, (seed: number) => (s: SeaState) => SeaInput> =
 const fights = (fight: Fight, rest = true) => { const b = new SeaBot({ fight, rest }); return (s: SeaState) => (s.hooked ? b.play(s) : NONE); };
 /** 冲锋时，还差几秒撞上才急转（late 为负就是不转）。返回第一次的结局 */
 export function dodge(seed: number, late: number, react = 0.05): 'ram' | 'flip' | 'pass' | 'none' {
-  const g = hooked('mako', seed), bot = new SeaBot({ fight: 'matador', react }); bot.late = late; let pass = 0; for (let i = 0; i < 24 / F; i++) { if (g.s.hooked) g.s.hooked.tired = Math.min(0.2, g.s.hooked.tired); /* 只看躲闪，不让它先被遛到船边 */ g.tick(F, bot.play(g.s)); for (const e of g.ev) { if (e.k === 'ram') return 'ram'; if (e.k === 'flip') return 'flip'; if (e.k === 'pass' && ++pass > 1) return 'pass'; } } return 'none';
+  const g = risen(hooked('mako', seed)), bot = new SeaBot({ fight: 'matador', react }); bot.late = late; let pass = 0; for (let i = 0; i < 24 / F; i++) { if (g.s.hooked) g.s.hooked.tired = Math.min(0.2, g.s.hooked.tired); /* 只看躲闪，不让它先被遛到船边 */ g.tick(F, bot.play(g.s)); for (const e of g.ev) { if (e.k === 'ram') return 'ram'; if (e.k === 'flip') return 'flip'; if (e.k === 'pass' && ++pass > 1) return 'pass'; } } return 'none';
 }
 /** 冲一群沙丁：rounds 为先绕几圈，返回一把捞起几条 */
 export function haul(seed: number, rounds: number): number {
@@ -45,10 +45,12 @@ export function tow(seed: number, side: 1 | -1, secs = 40): number { const g = s
 export const spin = (T: number, on = 1) => (s: SeaState): SeaInput => ({ x: Math.cos((s.t * 6.283) / T), y: Math.sin((s.t * 6.283) / T), reel: on >= 1 || s.t % 1 < on });
 /** 指定脾气的一条，刚咬上钩（当作已经钓过几条，不再让着新手） */
 export function tempered(temper: Temper, seed: number, u = 0, v = -20): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v); g.s.hooked!.temper = temper; g.s.tally.mahi = g.s.tally.mako = 1; return g; }
+/** 当作它已经上过水面：专量后半场水面上的那些规矩（冲撞、起跳、拽翻、够得着提），不等它在底下磨够 */
+export const risen = <T extends Guts>(g: T): T => { const f = g.s.hooked; if (f) g.mind.get(f.id)!.up = true; return g; };
 export const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1]! : NaN; };
 /** 摆好：鱼在正前方往外逃（surge 为假就是在喘），线已绷直，船跟着走。自己不拐弯，好量人的手有多大用处 */
 export function pose(seed: number, temper: Temper = 'plain', d = 11, surge = true, u = 0, v0 = -20): { g: Guts; a: number } {
-  const g = tempered(temper, seed, u, v0), s = g.s, f = s.hooked!, b = s.boat, m = g.mind.get(f.id)!, a = seed * 1.7, v = surge ? 13 : 2;
+  const g = risen(tempered(temper, seed, u, v0)), s = g.s, f = s.hooked!, b = s.boat, m = g.mind.get(f.id)!, a = seed * 1.7, v = surge ? 13 : 2;
   f.x = b.x + fx(a) * d; f.z = b.z + fz(a) * d; f.yaw = m.course = a; f.vx = fx(a) * v; f.vz = fz(a) * v; b.yaw = a; b.vx = f.vx * 0.6; b.vz = f.vz * 0.6; m.wantT = 3; m.puff = 3; m.passed = 9; f.deed = f.kind === 'mako' ? 'flee' : 'dart'; f.t = 0; f.dur = surge ? 99 : 5; f.surge = surge; s.rope.len = d - 0.8; s.rope.span = d; g.lastT = 8; return { g, a };
 }
 /** 它喘着的这一口气里怎么开船。站着收、踩满油门追着收、只追不收、踩满油门往反方向开着收、一样可是快红了就停一停、什么都不按 */

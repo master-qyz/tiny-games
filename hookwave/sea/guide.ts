@@ -113,6 +113,7 @@ export class Guide {
       case 'hoist': this.drop(...FIGHT); break;
       case 'flip': case 'leap': this.drop('rest', 'turn', 'rise', 'sink'); break;
       case 'catch': this.learnt('ram', e.temper); this.over(); break;
+      case 'free': this.over(); break;
       case 'shake': this.say('shake', 0, 0.4); break;
       case 'snap': { this.slip('tight'); this.again('tight', 'mad'); const n = this.slip('snap'); this.over(); if (!(n < 3 && this.say('snap', 0.3, 2)) && !this.say('snap2', 0.3, 2)) this.speak('', SIGH.snap[this.sigh++ % 3]!, 3); break; }
       case 'spent': this.took = false; this.drop('mad', 'run', 'side', 'led', 'swap', 'heavy'); if (this.green && !this.m.w.rest) this.say('rest', 0.1, 1.5); break; // 头一回歇气：手上按没按着都告诉他
