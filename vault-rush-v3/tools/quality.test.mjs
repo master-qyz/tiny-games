@@ -27,10 +27,12 @@ test('带得动的机器一直是最高档；老街轻，照样给最好的画�
 test('脚本慢、被垂直同步锁在 30 帧的机器：试过一次就认了，后面几局不再来回换档', () => {
   for (const heist of [12, 20, 36, 60]) for (const cpu of [18, 24]) for (const q of ['high', 'mid']) { const r = walk({ heist, escape: heist * .9, street: heist * .5, cpu, sync: true }, NIGHTS, q), h = r.filter((x) => x.sc === 'heist'); assert.ok(h[1].sw <= 1 && h[2].sw <= 1, `${heist}/${cpu}/${q}：` + r.map((x) => `${x.sc} ${x.from}→${x.to} 换 ${x.sw}`).join(' | ')); }
 });
-test('平板：自动档从 mid 起步，试画再快也不往上升；稳稳 30 帧、主线程又忙，就往下降，不当成省电锁帧', () => {
+test('平板：自动档从 mid 起步，试画很轻松就往更清晰的几级升，没撑住就退回并记住；稳稳 30 帧、主线程又忙，就往下降，不当成省电锁帧', () => {
   const mm = globalThis.matchMedia; globalThis.matchMedia = () => ({ matches: true }); let now = 0; const real = performance.now; performance.now = () => now;
   try {
     const e = Object.create(Engine.prototype); Object.assign(e, { learned: 'high', scale: 1, kind: 'heist', calm: 0, frozen: false, _fps: {}, _apply() {}, resize() {} }); e.setQuality('auto'); assert.equal(e.quality, 'mid'); const l = e.level;
-    e._judge(3, l); assert.equal(e.level, l); let old = l; for (let i = 0; i < 30 * 240; i++) { now += 1000 / 30; e._adapt(1 / 30, 12); assert.ok(e.level <= old); old = e.level; } assert.equal(e.level, 0); assert.equal(e.locked, false);
+    e._judge(7, l); assert.equal(e.level, l, '余量不够就不升'); e._judge(6, l); assert.equal(e.level, 6); e._judge(1, 6); assert.equal(e.level, 8); assert.equal(e.quality, 'mid', '只加清晰度，不换特效档');
+    e._judge(8, 8); assert.equal(e.level, 8); let told; e.onlearn = (x) => { told = x; }; for (let i = 0; i < 60 * 20 && e.level === 8; i++) { now += 1000 / 45; e._adapt(1 / 45, 5); } assert.equal(e.level, 7); assert.equal(told.levels['top:heist'], 7); e._judge(1, 7); assert.equal(e.level, 7, '记下的那级以后不再试');
+    let old = e.level; for (let i = 0; i < 30 * 240; i++) { now += 1000 / 30; e._adapt(1 / 30, 12); assert.ok(e.level <= old); old = e.level; } assert.equal(e.level, 0); assert.equal(e.locked, false);
   } finally { performance.now = real; globalThis.matchMedia = mm; }
 });

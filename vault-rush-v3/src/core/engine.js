@@ -46,7 +46,7 @@ export class Engine {
     this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
     this.coarse = handheld() || this.auto && this.safety?.force === '1';
     const old = this.learned; this.saved = old?.device === (this.coarse ? 'touch' : 'pc') ? { ...old.levels } : {};
-    this.start = this.ceiling = this.mobile ? P.start : P.top;
+    this.start = this.mobile ? P.start : P.top; this.ceiling = this.mobile ? P.touch.length - 1 : P.top;
     if (this.auto) this._pick(this.mobile || !TIERS.slice(0, -1).includes(old) ? this.start : TIERS.indexOf(old) * 3 + 2);
     else { this.quality = TIERS.includes(q) ? q : 'high'; this.scale = 1; }
     this.stood = {}; this.capped = this.half = false; this.resetPace();
@@ -81,7 +81,7 @@ export class Engine {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
     this.w = w; this.h = h;
-    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale * (this.mobile ? Math.min(1,prefs.sharp || 1) : prefs.sharp || 1); this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
+    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale * (this.mobile ? Math.min(1,prefs.sharp || 1) : prefs.sharp || 1); this.renderer.setPixelRatio(this.mobile ? Math.min(pr, devicePixelRatio || 1) : pr); this.renderer.setSize(w, h, false);
     this.pw = this.canvas.width; this.ph = this.canvas.height; this.post.size(this.pw, this.ph);
     this.onResize.forEach((f) => f(w, h));
   }
@@ -211,7 +211,7 @@ export class Engine {
   get mobile() { return this.auto && this.coarse; }
   get level() { return this.mobile ? this._touch : this.tier * 3 + P.scale.indexOf(this.scale); }
   get limit() { return Math.min(P.cap, prefs.cap || P.cap, this.auto && this.capped ? P.low : P.cap); }
-  _pick(l) { this._touch = l; this.quality = TIERS[Math.floor(l / 3)]; this.scale = this.mobile ? P.touch[l] : P.scale[l % 3]; }
+  _pick(l) { this._touch = l; this.quality = TIERS[this.mobile ? Math.min(1, Math.floor(l / 3)) : Math.floor(l / 3)]; this.scale = this.mobile ? P.touch[l] : P.scale[l % 3]; }
   _level(l, calm = P.settle) {
     const was = this.quality; this._pick(l); this.calm = performance.now() + calm; this.resetPace();
     if (was !== this.quality) this._apply(); else this.resize(true);
@@ -230,14 +230,14 @@ export class Engine {
     const saved = this.saved?.[name], l = Math.min(o?.l ?? (Number.isInteger(saved) && saved >= 0 ? saved : this.start ?? this.level), this.ceiling ?? P.top);
     if (l !== this.level) this._level(l);
   }
-  // 黑幕里读一个像素，等 GPU 完成。每次试画后交还主线程，不把几帧挤在同一项任务里。只允许往下降。
+  // 黑幕里读一个像素，等 GPU 完成。每次试画后交还主线程，不把几帧挤在同一项任务里。画不动就降，触屏画得很轻松就往更清晰的几级升。
   async probe(scene, camera) {
     if (!this.auto || document.hidden) return false;
     const gl = this.renderer.getContext(), px = new Uint8Array(4); let ms = Infinity;
     for (let i = 0; i < P.probe; i++) {
       await breathe(); if (document.hidden || gl.isContextLost()) return false;
       const t = performance.now(); this.render(scene, camera, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      ms = Math.min(ms, performance.now() - t); if (ms <= P.fast) break;
+      ms = Math.min(ms, performance.now() - t); if (ms <= P.fast && !this.mobile) break;
     }
     return this._judge(ms, this.level);
   }
@@ -246,8 +246,10 @@ export class Engine {
     if (this.mobile) {
       // 试画不含下一次输入和逻辑，留出余量。按直出、合成两条路径估价，黑幕里一次选到合适档。
       let to = l; while (to && ms * P.work[to] > P.fit * P.work[l]) to--;
+      const top = Math.min(this.ceiling, this.saved?.['top:' + this.kind] ?? P.touch.length - 1);
+      if (to === l && l >= P.start) while (to < top && ms * P.work[to + 1] <= P.lift * P.work[l]) to++;
       if (to === l) return false;
-      this._level(to); return Math.floor(to / 3) !== Math.floor(l / 3);
+      const was = this.quality; this._level(to); return was !== this.quality;
     }
     if (ms <= P.slow || !l) return false;
     const cost = (i) => P.cost[Math.floor(i / 3)] * (.25 + .75 * P.scale[i % 3] ** 2);
@@ -309,7 +311,7 @@ export class Engine {
       if (this.mobile && !manual && f.bad >= P.bad) this._remember(l);
       return;
     }
-    this.half = half;
+    this.half = half; if (this.mobile && l > P.start) { (this.saved ||= {})['top:' + this.kind] = l - 1; this._remember(l - 1); } // 更清晰的那几级没撑住，记下别再试
     this._level(Math.max(0, l - (rate < P.floor ? Math.max(1, l % 3) : 1)));
   }
   /** 世界坐标 → 屏幕像素（相对画布），z>1 表示在相机背后 */

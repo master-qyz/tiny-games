@@ -10,8 +10,9 @@ export const TOUCH = {
   mid: { ...QUALITY.mid, pr: 1.04, mp: [1], msaa: 0, map: 512, bloom: 1, down: 2, lean: 1 },
   low: { ...QUALITY.low, msaa: 0, direct: true },
 };
+// touch 6–8 级只加清晰度（约 1.6、2.2、3.6 百万像素），黑幕里试画估出来不超过 lift 毫秒才上；哪一级没撑住就记下，以后不再试
 export const PACE = {
-  scale: [.7, .85, 1], touch: [.5, .7, .79, .8, .9, 1], work: [.38,.54,.66,.74,.86,1], cost: [.22, .42, 1], top: 8, start: 5,
+  scale: [.7, .85, 1], touch: [.5, .7, .79, .8, .9, 1, 1.25, 1.5, 1.9], work: [.38,.54,.66,.74,.86,1,1.42,1.94,2.96], lift: 9, cost: [.22, .42, 1], top: 8, start: 5,
   slow: 19, fit: 13, fast: 10, idle: 7, busy: 15, jitter: 1.2, lockGap: 1, cap: 60, low: 30, margin: 1.5, gate: 3.5, lag: .008, retry: 20, retryBusy: 12, busyRatio: .1,
   settle: 2500, warm: 4000, seconds: 2.5, panic: 24, bad: 2, patient: 8, mild: 54, drop: 57, floor: 45, learn: 30,
   period: 20, heat: 1.085, rise: 1.02, hotFrame: 17, hotCpu: 10, spike: 42, probe: 3, timeout: 1500,
