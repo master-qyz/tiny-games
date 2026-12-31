@@ -93,7 +93,7 @@ export class Engine {
   /** 瞬时效果：pulse('flash', 0.5)。取当前值与新值中较大的，随后自动衰减 */
   pulse(k, v) { this.kick[k] = Math.max(this.kick[k], v); }
 
-  render(scene, camera, dt = 0.016) {
+  render(scene, camera, dt = 0.016, direct = false) {
     // 银行和公路只在轮到投影时整趟提交。老街的灯有自己的刷新节奏。
     const sm = this.renderer.shadowMap, old = sm.autoUpdate;
     if (this.mobile && this.kind !== 'street' && sm.enabled && dt) {
@@ -125,7 +125,8 @@ export class Engine {
       if (K.red) { e.x = Math.max(e.x, K.red); e.z = P.warn.hot[2]; e.w = 0; }
       if (this.mobile) this.pad.begin(this.look, e, camera);
     }
-    this.post.render(scene, camera, this.look, this.bloom, dt, this.scale);
+    if (direct) { this.renderer.setRenderTarget(null); this.renderer.render(scene, camera); } // 体检的“关后期”那一项
+    else this.post.render(scene, camera, this.look, this.bloom, dt, this.scale);
     sm.autoUpdate = old; K.chroma = c0;
     camera.position.set(px, py, pz); camera.rotation.z = rz;
   }

@@ -19,3 +19,4 @@ export * from './tune/gags.js';     // GAG
 export * from './tune/suit.js';     // SLEEVE SUIT_POSE VAN_WINDOW SHIELD_SWAY SUIT_HEIGHT TROUSERS
 export * from './tune/neighbours.js'; // LIP_Y HEM NEW_DYES UNIFORM
 export * from './tune/surfaces.js'; // FINISH PART_FINISH HEAD_FINISH CAST_FINISH
+export * from './tune/bench.js';    // BENCH

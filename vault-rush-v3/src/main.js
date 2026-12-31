@@ -34,7 +34,7 @@ import { L } from './i18n.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
 
 const Q = new URLSearchParams(location.search);
-const debug = Q.has('debug'), pick = Q.has('pick'); // pick：试玩选关（ui/pick.js），用一份只在内存里的存档
+const debug = Q.has('debug'), direct = Q.has('bench'), pick = Q.has('pick'); // pick：试玩选关（ui/pick.js），用一份只在内存里的存档
 if (L('zh', 'en') === 'en') {
   document.title = 'Flat Broke Bandits'; const b = document.querySelectorAll('#boot b,#boot span'); b[0].textContent = 'Flat Broke Bandits'; b[1].textContent = 'Picking the lock…';
   // 主屏幕图标下面放得下的是短名；桌面版没有清单这一行
@@ -59,14 +59,16 @@ class Game {
     const root = document.getElementById('game'), fonts = fontCssIn(1500); // 与其余启动工作并行等
     this.root = root;
     this.debug = debug; this.log = new FrameLog(); this.badge = h('div.perf-live', { hidden: !prefs.fps }); root.append(this.badge);
-    this.state = new State(pick ? null : storage);
+    const state = this.state = new State(pick || direct ? null : storage);
     const hot = pick ? null : globalThis.claude?.hot;
     if (!pick && !Q.has('fresh')) {
-      const loaded = this.state.load(), kept = (await hotData(hot))?.save, alt = kept && new State(null);
+      const loaded = direct ? (await import('./ui/bench.js')).preview(state, storage) : state.load(), kept = (await hotData(hot))?.save, alt = kept && new State(null);
       if (alt?.load(kept) && (!loaded || alt.d.rev > this.state.d.rev)) this.state.load(kept); // 两份都有时取存得更新的那份
       const code = takeCarried(); if (code && !loaded && !kept) this.state.importCode(code); // 第一次从主屏幕图标打开
     }
-    try { hot?.snapshot?.(() => ({ save: JSON.stringify(this.state.d) })); this.state.hot = !!hot?.snapshot; } catch { /* 宿主不支持 */ }
+    const bindSave = () => { try { hot?.snapshot?.(() => ({ save: JSON.stringify(state.d) })); state.hot = !!hot?.snapshot; } catch { /* 宿主不支持 */ } };
+    if (!direct) bindSave();
+    else if (!pick) this.resumeSave = () => { this.resumeSave = null; state.storage = storage; state.pull(); bindSave(); this.feats(null,true); state.save(); };
     this.engine = new Engine(document.getElementById('gl'), { quality: Q.get('q') || prefs.quality, learned: prefs.tier, onlearn: (q) => setPref('tier', q) });
     initMaterials(this.engine); // 要赶在第一个场景搭起来之前：以前进过一次银行才认画质档，低画质的机器在老街上一直跑着最贵的着色器和最细的人
     this.engine.shakeScale = prefs.shake; this.engine.renderer.debug.checkShaderErrors = debug; // 正式版不查着色器日志，省掉每次首用的同步等待
@@ -88,7 +90,7 @@ class Game {
     this.scenes = {};
     this.timeScale = 1;
     this.paused = false;
-    this.input.blocked = () => this.paused || this.switching || this.ui.stack.length > 0;
+    this.input.blocked = () => this.bench || this.paused || this.switching || this.ui.stack.length > 0;
     haptics.bind({ audio: this.audio }); // 菜单走动的声音、手柄震动都跟着音效走
     this._watchAway(); this._watchGpu();
     globalThis.__vr = this; if (debug) this.debug = { start: (o) => this.start(o) }; // 机器人唯一的进场口
@@ -98,20 +100,38 @@ class Game {
     await fonts;
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || 'corner';
     const opt = { over: Q.has('over') ? !!n('over') : undefined, ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
-    if (start === 'heist') await this.start({ place, ...opt });
+    if (direct) await this.go('street', { mode: 'title' });
+    else if (start === 'heist') await this.start({ place, ...opt });
     else if (start === 'escape') await this.go('escape', { run: this.fakeRun(place, { ...opt, load:n('load') }) });
     else if (pick) this.pickOne(); // 开机那块牌子照样收，选关页自己把街转出来
     else await this.go('street', { mode: Q.get('mode') || 'title' });
     const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
     this.last = performance.now();
+    if (direct) this.checkup();
     this.tick = (t) => this.frame(t); if (!Q.has('noloop')) requestAnimationFrame(this.tick);
+  }
+
+  /** 直达时连回到标题也不写档。玩家下一次主动点标题页的按钮才接回正常存档。 */
+  async checkup() {
+    if (this.name !== 'street' || this.switching || this.bench) return;
+    const at = performance.now(); this.bench = true;
+    try { const { checkup } = await import('./ui/bench.js'); await checkup(this, at); }
+    catch (e) { console.error(e); this.ui.toast(L('没能完成体检，请再试一次', 'Check failed. Please try again.'), 'bad'); }
+    finally {
+      this.bench = false; this.due = 0; this.last = performance.now(); this.skipPace = true;
+      if (direct && Q.has('bench')) {
+        Q.delete('bench'); const u = new URL(location.href); u.searchParams.delete('bench');
+        try { history.replaceState(history.state,'',u); } catch { /* 沙箱可能不许改网址 */ }
+        if (this.resumeSave) this.ui.screen.addEventListener('click',this.resumeSave,{capture:true,once:true});
+      }
+    }
   }
 
   // ---------- 一单的分流 ----------
   /** 出发。card 为空 = 新存档第一单；opt 见 game/run.js。先写“出门了”并落盘，再转场 */
   async startRun(card, opt) {
     if (card?.kind === 'zero' && !opt?.force && !opt?.packed && !(await this.zeroKit())) return this.go('street', { mode: 'home' }); // 零号金库出门前先配道具，说不去就留在街上
-    const run = createRun(this.state.d, card, opt); this.state.depart(run); if (!pick) holdOut();
+    const run = createRun(this.state.d, card, opt); this.state.depart(run); if (!pick && !this.bench) holdOut();
     return this.go(run.plan.act === 3 || run.plan.mini === 'mini1' ? 'escape' : 'heist', { run });
   }
   /** 银行那一段结束：开车离开、被抓、中途退出 */
@@ -144,7 +164,7 @@ class Game {
     return await this.zeroKit() ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: ((performance.now() * 7919) | 0) % 2 ** 28 }), { packed: true }) : this.pickOne();
   }
   async pickShow(show) { await this.go('street', { show }); const S = this.cur, t = setInterval(() => { if (this.cur === S && (S.mode !== 'free' || this.switching)) return; clearInterval(t); if (this.cur === S) this.pickOne(); }, 1200); }
-  feats(run = null, all = false) { if (pick) return; const { d } = this.state, now = earn(d, run); if (now.length) this.state.touch(); for (const id of all ? earned(d) : now) achieve(id); }
+  feats(run = null, all = false) { if (pick || this.resumeSave) return; const { d } = this.state, now = earn(d, run); if (now.length) this.state.touch(); for (const id of all ? earned(d) : now) achieve(id); }
   /** “不回家”那一页（ui/kit/chain.js）：挑好下一家就直接出发，返回 true。run 不给 = 停在两站之间关了网页，回来接着问 */
   async again(run = null) {
     const { d } = this.state; if (run ? !run.chainN && !canStart(d, run) : !d.chain) return false; const { openChain } = await import('./ui/kit/chain.js'), card = await openChain(this.ctx, { run }); if (!card) return false;
@@ -202,10 +222,10 @@ class Game {
   /** 显卡上下文被系统收走（iPad 切后台太久、内存紧张）：先存档、暂停；还回来后，在老街就干脆重开页面，行动中则原地重画，这一单不丢 */
   _watchGpu() {
     const c = this.engine.canvas; let was = false;
-    c.addEventListener('webglcontextlost', () => { was = this.warming; this.warming = true; this.state.save(); this.pause(true); });
+    c.addEventListener('webglcontextlost', () => { was = this.warming; this.warming = true; if (!this.bench) this.state.save(); this.pause(true); });
     c.addEventListener('webglcontextrestored', () => {
       this.warming = was; const last = +sessionStore('vr-gpu') || 0;
-      if (this.name === 'street' && !this.switching && this.state.canPersist && Date.now() - last > 60000) { sessionStore('vr-gpu', Date.now()); location.reload(); return; }
+      if (this.name === 'street' && !this.switching && !this.bench && this.state.canPersist && Date.now() - last > 60000) { sessionStore('vr-gpu', Date.now()); location.reload(); return; }
       if (this.cur?.scene) this.engine.restore(this.cur.scene);
     });
   }
@@ -213,8 +233,8 @@ class Game {
     this._away = false;
     // 有的宿主只发 pagehide 或 freeze。多个事件一起到也只存一次，回来后等玩家继续。
     let away = false;
-    const hide = () => { if (away) return; away = true; this.skipPace = true; this.state.flushNow(); this.pause(true); };
-    const show = () => { if (!away || document.hidden) return; away = false; this.due = 0; this.last = performance.now(); this.skipPace = true; this.engine.resetPace(); if (this.name === 'street' && !this.switching) this.state.pull(); };
+    const hide = () => { if (away) return; away = true; this.skipPace = true; if (!this.bench) this.state.flushNow(); this.pause(true); };
+    const show = () => { if (!away || document.hidden) return; away = false; this.due = 0; this.last = performance.now(); this.skipPace = true; this.engine.resetPace(); if (this.name === 'street' && !this.switching && !this.bench) this.state.pull(); };
     document.addEventListener('visibilitychange', () => document.hidden ? hide() : show());
     document.addEventListener('freeze', hide); document.addEventListener('resume', show);
     addEventListener('pagehide', hide); addEventListener('pageshow', show);
@@ -227,7 +247,7 @@ class Game {
 
   // ---------- 暂停 ----------
   async pause(on = !this.paused) {
-    if (on === this.paused || !RUN.has(this.name) || this.switching) return;
+    if (this.bench || on === this.paused || !RUN.has(this.name) || this.switching) return;
     if (on && this.cur?.canPause === false) return; // 结局已定，庆祝 / 被捕镜头不许打断
     this.paused = on;
     this.audio.duck?.(on); this._busy();
@@ -251,7 +271,7 @@ class Game {
   }
   frame(t) {
     requestAnimationFrame(this.tick);
-    if (document.hidden || this.frozen) return;
+    if (document.hidden || this.frozen || this.bench) return;
     const E = this.engine, due = nextFrame(t, this.due, E.limit);
     if (!due) return; this.due = due;
     const real = (t - this.last) / 1000;

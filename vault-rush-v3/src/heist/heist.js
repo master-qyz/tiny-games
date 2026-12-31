@@ -88,8 +88,10 @@ export class HeistScene {
     // 破门演出：头一次来演全套，再来只演短的；调试直接开始（intro=1 / intro=short 强制演）
     const want = new URLSearchParams(location.search).get('intro'), seen = this.state.d.seen['bk.' + run.place.id]; this.phase = 'intro'; this._said = 0;
     this.ui.banner(run.place.name, run.place.sub, 'gold', 2300);
-    const mode = want === '1' ? 'full' : want === 'short' ? 'short' : this.debug ? null : seen ? 'short' : 'full', Show = SHOWS[run.place.id] || BreakIn;
-    this.show = run.plan.act || run.plan.mini ? NOSHOW : new Show(this, mode, seen); if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay(); else beginBit(this);
+    const mode = this.ctx.prepareBank ? null : want === '1' ? 'full' : want === 'short' ? 'short' : this.debug ? null : seen ? 'short' : 'full', Show = SHOWS[run.place.id] || BreakIn;
+    this.show = run.plan.act || run.plan.mini ? NOSHOW : new Show(this, mode, seen);
+    this.ctx.prepareBank?.(this); // 体检的固定巡逻队和机位也要参加合批、试画
+    if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay(); else beginBit(this);
   }
   /** 藏着的东西（S.warm 里登记的）在黑幕里先露一面，跟着第一帧画出来，下一帧再藏回去：贴图和顶点提前进显存 */
   views() { this._peek = this.warm.map((o) => { const q = [o, o.visible, o.frustumCulled]; o.visible = true; o.frustumCulled = false; return q; }); return []; }

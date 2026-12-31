@@ -27,3 +27,5 @@
   .perf-sheet button { min-height: 30px; padding: 2px 6px; } .perf-sheet canvas { height: 48px; }
   .perf-sheet th, .perf-sheet td { height: 24px; padding: 0; } .perf-key { flex-wrap: wrap; }
 }
+.perf-sheet .perf-bench { width: 100%; min-height: 50px; margin-top: 10px; font-size: clamp(15px,2vw,20px); }
+@media (max-height: 510px) { .perf-sheet .perf-bench { min-height: 36px; margin-top: 5px; } }

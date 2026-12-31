@@ -40,7 +40,7 @@ export function openLog({ ui, game, engine }) {
   let kind = rows.at(-1)?.kind ?? 0, page = 0;
   const more = h('button',{type:'button',onclick:()=>{page++;draw();}},L('更早','Older')), back = h('button',{type:'button',onclick:()=>{page--;draw();}},L('更新','Newer'));
   const draw = () => {
-    const count = Math.min(12,Math.max(1, Math.floor((engine.h - (engine.h < 510 ? 218 : 344)) / 30))), wide = engine.w >= 720;
+    const count = Math.min(12,Math.max(1, Math.floor((engine.h - (engine.h < 510 ? 262 : 410)) / 30))), wide = engine.w >= 720;
     page = Math.max(0, Math.min(page, Math.ceil(laps.length/count)-1)); const start = page * count;
     more.disabled = start+count >= laps.length; back.disabled = !page; range.textContent = (page + 1) + ' / ' + Math.max(1,Math.ceil(laps.length/count));
     for (const [i,el] of [...tabs.children].entries()) el.setAttribute('aria-pressed',String(i===kind));
@@ -56,6 +56,7 @@ export function openLog({ ui, game, engine }) {
   const info = h('div.perf-info',h('b',build),h('span',device()),h('span',screen.width+' × '+screen.height+' @'+devicePixelRatio+'×'),h('b',time));
   const key = h('div.perf-key',h('span',L('帧数 · 平均 / 最低','FPS · Average / lowest')),h('strong',L('● 降档','● Quality drop')),h('span',L('主线程 ms · 贴图和缓冲 MB · 音频节点','CPU ms · Textures & buffers MB · Audio nodes')));
   graph(cv,rows); draw(); engine.onResize.add(draw);
-  const body = h('div.perf-sheet',info,cv,key,h('div.perf-nav',tabs,live),table,!laps.length&&h('p',L('开始游戏后，这里会记下帧数。','Play to start recording.')),h('div.perf-foot',h('span',L('选场景看明细 · 画质级数越高越精细','Tap a scene for details · Higher level means more detail')),more,range,back));
-  ui.modal({ title,cls:'perf-log',body,buttons:[{text:L('返回','Back')}],onclose:()=>engine.onResize.delete(draw) });
+  const bench = h('button.btn.gold.perf-bench',{type:'button',disabled:game.name!=='street'||!!game.switching,onclick:()=>game.checkup()},L('一键体检（约 1 分钟）','Run check (about 1 minute)'));
+  const body = h('div.perf-sheet',bench,info,cv,key,h('div.perf-nav',tabs,live),table,!laps.length&&h('p',L('开始游戏后，这里会记下帧数。','Play to start recording.')),h('div.perf-foot',h('span',L('选场景看明细 · 画质级数越高越精细','Tap a scene for details · Higher level means more detail')),more,range,back));
+  ui.modal({ title,cls:'perf-log',body,start:()=>bench.disabled?live:bench,buttons:[{text:L('返回','Back')}],onclose:()=>engine.onResize.delete(draw) });
 }
