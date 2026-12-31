@@ -19,3 +19,13 @@ export const PACE = {
   warn: { border: 1.38, x: 7, y: 1.6, tint: [.87,.14,.055], alarm: [.44,.48,.84,0], cam: [.5,0,.62,.4], hot: [.1,0,.62,0], hit: .78, beat: .55, small: .4, pulse: 6.8 },
   roadGroup: 5, hud: 1 / 30, cloth: 1 / 12, shadowHz: 30, history: 960, sample: 5, badge: .5,
 };
+// 黑幕里取五处小样。亮度按 0–255 算，留出抗锯齿、辉光和很小的移动造成的差异。
+export const PAD_RENDER = {
+  version: '2', frames: 6, copies: 3, patch: 12, delta: 35, black: 2,
+  // 直出时按一层光下常见的底色估算增量。夜街比亮地砖暗，车灯和烟花会叠好几层。
+  ground: { street: .04, heist: .56, escape: .3 }, glow: { street: .035, heist: .2, escape: .23 },
+  soft: { street: .052, heist: .024, escape: .13 }, roll: [.45,1.48], siren: 1.13, opaque: .66,
+  seam: { floor: [.76,.69,.59], lid: [.07,.12,.15], strength: .92, bounce: [.14,.025,0] }, ring: [.19,1.1],
+  alarm: { beat: 1.1, floor: .12, side: .42, height: 1.2, knee: .46, mid: .3, peak: .8, inner: .62, outer: 1.22, strength: .5, rim: [206,34,14], lamp: [236,44,18] },
+  points: [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]],
+};

@@ -50,13 +50,13 @@ export class Post {
     this._c = new THREE.Color(); this._v = new THREE.Vector3(); this._d = new THREE.Vector3(); this._s = new THREE.Vector2(0.5, 0.5);
   }
   /** cfg：画质档位（见 engine.js 的 Q） */
-  setup(cfg, coarse = false) {
+  setup(cfg, coarse = false, pad = false) {
     this.free(); this.cfg = cfg; this.w = this.h = 0; this.warm = false;
     if (cfg.direct) { this.rt = null; return; }
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...(cfg.slim && slim(this.r) ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: HF }), samples: cfg.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     if (cfg.ao || cfg.dof || cfg.rays) { this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); }
     const D = { tDepth: this.rt.depthTexture || null, clip: new THREE.Vector2(), inv: new THREE.Vector2() };
-    this.passes = []; const P = (...a) => { const p = pass(...a); this.passes.push(p); return p; };
+    this.passes = []; const P = (...a) => { const p = pass(...a); if (pad) p.material.customProgramCacheKey = () => '/padPost'; this.passes.push(p); return p; };
 
     if (cfg.ao) {
       this.aoA = target(THREE.RGFormat); this.aoB = target(THREE.RGFormat);

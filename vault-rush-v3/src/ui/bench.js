@@ -8,10 +8,10 @@ import { BENCH as B } from '../data/tune/bench.js';
 import { PACE } from '../data/tune/quality.js';
 import { L } from '../i18n.js';
 
-const modes = 'ABCDEFGHIJ', labels = [
+const modes = 'ABCDEFGHIJK', labels = [
   L('正常','Normal'), L('只绘制','Draw only'), L('只更新','Logic only'), L('关后期','No post'), L('关投影','No shadows'),
-  L('半分辨率','Half res'), L('藏界面','No UI'), L('地面和墙','Floor + walls'), L('只清屏','Clear only'), L('放开上限','Uncapped'),
-];
+  L('半分辨率','Half res'), L('藏界面','No UI'), L('地面和墙','Floor + walls'), L('只清屏','Clear only'), L('放开上限','Uncapped'), L('旧画法','Old renderer'),
+]; // K 只在走新画法时才有
 const mean = a => a.reduce((s,n)=>s+n,0) / (a.length || 1), round = Math.round;
 export function summary(frames) {
   const gaps = frames.map(f=>f.ms).sort((a,b)=>a-b), n = gaps.length, out = { n, fps:n ? 1000/mean(gaps) : 0, slow:mean(gaps.slice(-Math.ceil(n*B.tail))), p95:gaps[Math.ceil(n*(1-B.tail))-1] || 0 };
@@ -58,7 +58,7 @@ export function borrow(game) {
   return () => Object.assign(game,{ ctx, state, log, scenes, cur, name, timeScale, paused });
 }
 
-// 头十秒照常试档，之后十项都按同一级、同一上限跑，只有 J 不跳过屏幕回调。
+// 头十秒照常试档，之后每项都按同一级、同一上限跑，只有 J 不跳过屏幕回调。
 function holdQuality(e) {
   const keys = 'kind scene env look bloom auto quality scale _touch coarse stood saved start ceiling half capped locked cause _fps fps trend probeMs shadowAge trauma shakeT onlearn'.split(' ');
   const old = Object.fromEntries(keys.map(k=>[k,e[k]])), kick = {...e.kick}, hold = {...e.hold}, hole = e.post.hole.clone();
@@ -97,6 +97,7 @@ function bare(s) {
 function change(game,mode) {
   const e = game.engine, sm = e.renderer.shadowMap, on = sm.enabled, scale = e.scale;
   if (mode==='H') return bare(game.cur);
+  if (mode==='K') { e.swap(false); return () => e.swap(true); }
   // 关掉投影图的绘制，也让 three 切换到不采样阴影的着色器。
   if (mode==='E' && on) {
     const lights = []; sm.enabled=false;
@@ -143,9 +144,10 @@ export async function measure(game,signal,at) {
     const f = frame(game,'A',ms,route); e._adapt(ms/1000,f.update+f.submit);
   }
   const info = { cap:e.limit, locked:e.locked, shadow:e.renderer.shadowMap.enabled, level:e.level, quality:e.tier };
-  for (const mode of modes) {
+  const list = e.fastPath ? modes : modes.slice(0,-1);
+  for (const mode of list) {
     if (signal.stop) return;
-    signal.progress(rows.length+1);
+    signal.progress(rows.length+1,list.length);
     const restore = change(game,mode);
     try {
       const samples = []; due=0;
@@ -183,7 +185,8 @@ function machine(e,info) {
   const build = typeof __BUILD_ID__==='string' ? __BUILD_ID__ : L('本地版','Local');
   const q = [L('低画质','Low'),L('中画质','Mid'),L('高画质','High'),L('极致画质','Ultra')][info.quality];
   const lock = info.cap===PACE.low ? L('游戏锁 30','Game cap 30') : info.locked ? L('疑似系统锁 30','Possible OS cap 30') : L(`游戏未锁 30 · 上限 ${info.cap}`,`No 30 cap · Max ${info.cap}`);
-  return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),L(`自动·${q} ${info.level} 级`,`Auto · ${q} L${info.level}`),lock,`v${pkg.version} · ${build}`];
+  const path = e.fastPath ? L('触屏加速','Touch acceleration') : L('标准渲染','Standard rendering')+(e.safety.reason ? ' · '+e.safety.reason : '');
+  return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),L(`自动·${q} ${info.level} 级`,`Auto · ${q} L${info.level}`),path,lock,`v${pkg.version} · ${build}`];
 }
 
 async function copy(text,btn) {
@@ -200,6 +203,7 @@ function report({ui,engine}, {rows,entry,info}) {
   const title = L('流畅度体检','Performance check'), conclusion = verdict(rows,info), device = machine(engine,info);
   const sec = fixed(entry.seconds), worst = round(entry.worst), n = entry.stalls, span = B.arrival/1000;
   const timing = [L(`进银行 ${sec} 秒`,`Entry ${sec}s`), L(`前 ${span} 秒停顿 ${n} 次（>${B.stall}ms）`,`First ${span}s · ${n} stalls over ${B.stall}ms`), L(`最长 ${worst}ms`,`Longest ${worst}ms`)];
+  if (rows[10]) timing.push(L(`新画法 ${round(rows[0].fps)} 帧，旧画法 ${round(rows[10].fps)} 帧`,`New renderer ${round(rows[0].fps)} fps, old ${round(rows[10].fps)}`));
   const heads = [L('项目','Test'), L('帧率','FPS'), L('慢 5%','Slow 5%'), L('更新耗时','Logic'), L('提交','Submit'), L('绘制','Draw'), L('千面','k tris'), L('百万像素','MP')];
   const note = L('慢 5% 取平均帧间隔 · 间隔、更新和提交用毫秒','Slow 5% averages the longest gaps · Gaps, logic and submission in ms');
   const names = labels.slice(); if (!info.shadow) names[4]=L('已无投影','Shadows off');
@@ -232,7 +236,7 @@ export async function checkup(game,at) {
   await import('./bench.css');
   const {ui,engine:e,badge} = game, was = badge.hidden, msg = h('b',{'aria-live':'polite'});
   const signal = {
-    progress(n) { msg.textContent = L(`体检中 ${n}/10，别碰屏幕`,`Testing ${n}/10 · Please don't touch`); },
+    progress(n,all) { msg.textContent = L(`体检中 ${n}/${all}，别碰屏幕`,`Testing ${n}/${all} · Please don't touch`); },
     hide() { panel.classList.add('bare'); }, show() { panel.classList.remove('bare'); },
   };
   const cancel = () => { signal.stop='cancel'; msg.textContent=L('正在回老街…','Returning to town…'); };

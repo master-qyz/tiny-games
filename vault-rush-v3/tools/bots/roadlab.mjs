@@ -27,7 +27,7 @@ export async function roadlab(root) {
     load(url, ctx, next) { if (url.startsWith('file:')) { const f = fileURLToPath(url); if (f === resolve(src, 'escape/modlist.js')) return { format: 'module', shortCircuit: true, source: plugs(src) + readFileSync(f, 'utf8').replace(/import\.meta\.glob\([^)]*\)/, '__F') }; for (const k in STUB) if (f === resolve(src, k)) return { format: 'module', shortCircuit: true, source: STUB[k] }; } return next(url, ctx); },
   });
   const G = globalThis; G.document = noop; G.Node = class {}; G.Path2D ||= class {}; G.location = { search: '', href: 'http://node/' }; G.matchMedia = () => ({ matches: false, addEventListener() {} }); G.addEventListener ||= () => {}; G.requestAnimationFrame ||= () => 0; G.localStorage ||= { getItem: () => null, setItem() {}, removeItem() {} };
-  Object.defineProperty(G, 'navigator', { value: { languages: ['zh'], language: 'zh', userAgent: 'node' }, configurable: true }); G.ResizeObserver ||= class { observe() {} };
+  Object.defineProperty(G, 'navigator', { value: { languages: ['zh'], language: 'zh', userAgent: 'node' }, configurable: true }); G.ResizeObserver ||= class { observe() {} unobserve() {} disconnect() {} };
   const at = (f) => import(pathToFileURL(resolve(src, f)).href), [{ EscapeScene }, { createRun }, { LOOT }, { Vector3 }, { fresh }, { GEAR }] = await Promise.all([at('escape/escape.js'), at('game/run.js'), at('data/loot.js'), import(pathToFileURL(resolve(root, 'node_modules/three/build/three.module.js')).href), at('game/fresh.js'), at('data/gear.js')]);
   const btn = () => ({ down: false, pressed: false, up: false }), P = ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve'];
   const make = (d) => { // 引擎、输入、声音、界面、存档的替身

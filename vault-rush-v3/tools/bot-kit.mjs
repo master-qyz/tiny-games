@@ -4,8 +4,12 @@
 import { openGame } from './bot-heist.mjs';
 
 const arg = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), want = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2].split(',') : ['all'];
-const g = await openGame({ params: 'debug&fresh&q=low&noloop&norender', lang: arg.lang }); let bad = 0, skip = 0, n = 0;
+const touch = arg.level !== undefined, g = await openGame({ touch, params: 'debug&fresh&q=' + (touch ? 'auto' : 'low') + '&noloop&norender', lang: arg.lang }); let bad = 0, skip = 0, n = 0;
 try {
+    if (touch) await g.page.evaluate(l => {
+      const e = __vr.engine; __vr.input.use('touch'); e.frozen = true; e.stood = {}; e.start = l; e.saved = { street:l, heist:l, escape:l }; e._level(l);
+      if (!e.fastPath || e.level !== l) throw Error('没有切到触屏自动档');
+    },+arg.level);
   const ids = await g.page.evaluate(async () => { await import('/tools/bots/kit.js'); return Object.keys(__kitBot.scripts); });
   for (const id of ids) {
     if (!want.includes('all') && !want.some((w) => id === w || id.startsWith(w))) continue; n++; g.errors.length = 0;

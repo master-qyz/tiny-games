@@ -12,8 +12,8 @@ export class FrameLog {
   }
   frame(dt, cpu, e, audio) {
     if (!(dt > 0) || this.kind < 0) return;
-    if (this.frames && e.level !== this.level) this.flush();
-    const r = e.renderer.info.render; this.level = e.level;
+    if (this.frames && (e.level !== this.level || e.fastPath !== this.pad)) this.flush();
+    const r = e.renderer.info.render; this.level = e.level; this.pad = e.fastPath;
     this.seconds += dt; this.elapsed += dt; this.frames++; this.slow = Math.max(this.slow, dt); this.cpu += cpu; this.calls += r.calls; this.tris += r.triangles;
     if (this.seconds >= PACE.sample) this.flush(e, audio);
     else { this.engine = e; this.audio = audio; }
@@ -24,14 +24,14 @@ export class FrameLog {
     a[i] = this.lap || 1; a[i+1] = this.kind; a[i+2] = this.level; a[i+3] = Math.round(this.seconds * 100);
     a[i+4] = n; a[i+5] = Math.round(10 / this.slow); a[i+6] = Math.round(this.cpu * 10 / n); a[i+7] = Math.round(this.calls / n);
     a[i+8] = Math.round(this.tris / n / 16); a[i+9] = Math.round(10 * m.tex / MB); a[i+10] = Math.round(10 * (m.vertex + m.index + m.rb) / MB);
-    a[i+11] = +audio?.nodes || 0; a[i+12] = this.last != null && this.last > this.level; a[i+13] = e.limit;
+    a[i+11] = +audio?.nodes || 0; a[i+12] = Number(this.last != null && this.last > this.level) | (this.pad ? 2 : 0); a[i+13] = e.limit;
     this.last = this.level; this.clear();
   }
   read() {
     this.flush(); const out = [], a = this.data;
     for (let j = Math.max(0, this.n - PACE.history); j < this.n; j++) {
       const i = j % PACE.history * WIDTH, sec = a[i+3] / 100 || .01;
-      out.push({ lap: a[i], kind: a[i+1], level: a[i+2], sec, fps: a[i+4] / sec, n: a[i+4], low: a[i+5] / 10, cpu: a[i+6] / 10, calls: a[i+7], tris: a[i+8] * 16, tex: a[i+9] / 10, buf: a[i+10] / 10, audio: a[i+11], down: a[i+12], cap: a[i+13] });
+      out.push({ lap: a[i], kind: a[i+1], level: a[i+2], sec, fps: a[i+4] / sec, n: a[i+4], low: a[i+5] / 10, cpu: a[i+6] / 10, calls: a[i+7], tris: a[i+8] * 16, tex: a[i+9] / 10, buf: a[i+10] / 10, audio: a[i+11], down: a[i+12] & 1, pad: !!(a[i+12] & 2), cap: a[i+13] });
     }
     return out;
   }

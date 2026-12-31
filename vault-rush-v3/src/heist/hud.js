@@ -74,6 +74,12 @@ export class Hud {
       E.load.classList.add('roof'); E.ldB.before(E.ldN, h('span.top', L('车顶','Roof'))); E.load.append(E.top = h('b.num.top'));
     } else if (S.run.sp || S.run.plan.big || S.run.plan.act || S.run.plan.mini || S.run.warOf || S.run.plan.lamp) this.onlyBay = L('只装车厢', 'Cargo bay only');
     S.ui.hud.append(this.root);
+    // 票签换字只写内容，排版完成后再取边框尺寸。首次显示还没量到时用百分比对中。
+    this.ticket = new ResizeObserver(([r]) => {
+      const b = r.borderBoxSize?.[0] || r.borderBoxSize, w = b?.inlineSize ?? r.contentRect.width;
+      if (w) { this._tw = Math.round(w); this._th = Math.round(b?.blockSize ?? r.contentRect.height); }
+    });
+    this.ticket.observe(E.tip);
     if (S.engine.coarse) {
       E.vig.hidden = E.hurt.hidden = true;
       // 新进场时观察器还没回话，先留出顶栏，免得第一笔飘字压住钟。
@@ -96,7 +102,7 @@ export class Hud {
     }
     this._buildLock(); this._holdKey = null; this._keys();
   }
-  dispose() { this.boxes?.disconnect(); clearTimeout(this._lt); this.S.ui.floatTop = 0; this.S.engine.hold.vignette = 0; this.root.remove(); }
+  dispose() { this.ticket.disconnect(); this.boxes?.disconnect(); clearTimeout(this._lt); this.S.ui.floatTop = 0; this.S.engine.hold.vignette = 0; this.root.remove(); }
   set(k, el, v) { if (this.c[k] === v) return false; this.c[k] = v; el.textContent = v; return true; }
   cls(k, el, name, on) { on = !!on; if (this.c[k] === on) return; this.c[k] = on; el.classList.toggle(name, on); }
   /** 横条长度：按 1/200 取整后才写样式 */
@@ -237,10 +243,11 @@ export class Hud {
       const val = t.val ? h('em.num', money(t.val)) : t.q ? h('em.num', t.q) : null;
       el.className = 'hh-tip' + (t.dim && !q ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
       if (open) { this.kick(el, 'rise'); this._tipNew = true; } if (fresh) { E.goal._ct = E.arrow._ct = E.mark._ct = 0; /* 水滴这一帧就重挑位置 */ }
-      el.hidden = false; this._tw = el.offsetWidth; this._th = el.offsetHeight;
+      el.hidden = false;
     }
     const pg = Math.round(clamp(t.prog || 0, 0, 1) * 100); if (this._pg !== pg) { this._pg = pg; this.ring.style.transform = `scaleX(${pg / 100})`; }
     // 位置：跟人不跟目标，固定在脚下，换目标只换字、不挪窝。脚下压住别的面板才换到头顶，换过去就待着，等原来那边空够半秒再回来
+    if (!this._tw) { const b = this.body; el.style.transform = `translate(${(b[0]+b[2]) / 2}px,${b[3]+12}px) translateX(-50%)`; return; }
     const W = S.engine.w, H = S.engine.h, w = this._tw, hh = this._th, b = this.body, x = clamp((b[0] + b[2] - w) / 2, 8, W - w - 8), at = (up) => clamp(up ? b[1] - 10 - hh : b[3] + 12, 8, H - hh - 8);
     const hit = (up) => { let n = 0; const y = at(up); for (const r of this.rects) n += over(r, x, y, w, hh); return n > w * hh * TIP.cover; };
     if (this._tipNew) { this._tipUp = hit(false) && !hit(true); this._tipT = 0; } else if (this._tipUp ? !hit(false) : hit(false) && !hit(true)) { if ((this._tipT += dt) > TIP.stay) { this._tipUp = !this._tipUp; this._tipT = 0; } } else this._tipT = 0;

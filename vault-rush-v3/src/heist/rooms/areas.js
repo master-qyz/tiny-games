@@ -53,9 +53,9 @@ export class Areas {
   /** 单独的网格归到那间房：还盖着就先不画，翻开时由盖板叫出来。返回归到了哪间 */
   own(mesh, x = mesh.position.x, z = mesh.position.z) { const r = this.on ? this.at(x, z) : null; if (!r?.lid) return null; r.objs.push(mesh); if (r.hid) mesh.visible = false; return r; }
   /** 一批陈设按房间分开：每间自己用 bake 合批、收进 r.grp，剩下公共区的原样还回去。grp 由 Level 加进场景 */
-  split(list, bake) {
-    if (!this.on) return list; const pub = [], by = new Map();
-    for (const o of list) { const r = this.at(o.position.x, o.position.z); if (r?.lid) (by.get(r) || by.set(r, []).get(r)).push(o); else pub.push(o); }
+  split(list, bake, all = false) {
+    if (!this.on && !all) return list; const pub = [], by = new Map();
+    for (const o of list) { const r = this.at(o.position.x, o.position.z); if (r && (all || r.lid)) (by.get(r) || by.set(r, []).get(r)).push(o); else pub.push(o); }
     for (const [r, l] of by) r.grp.add(bake(l)); return pub;
   }
   /**

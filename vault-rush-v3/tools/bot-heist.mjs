@@ -22,8 +22,12 @@ export async function playHeist(page, bank, { gear = 'fair', tier = 1, ch, kit, 
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const arg = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), which = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'all';
-  const g = await openGame({ params: 'debug&fresh&q=low&noloop&norender' });
+  const touch = arg.level !== undefined, g = await openGame({ touch, params: 'debug&fresh&q=' + (touch ? 'auto' : 'low') + '&noloop&norender' });
   try {
+    if (touch) await g.page.evaluate(l => {
+      const e = __vr.engine; __vr.input.use('touch'); e.frozen = true; e.stood = {}; e.start = l; e.saved = { street:l, heist:l, escape:l }; e._level(l);
+      if (!e.fastPath || e.level !== l) throw Error('没有切到触屏自动档');
+    },+arg.level);
     const n = +arg.runs || 1, mid = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
     for (const b of which === 'all' ? BANKS : which.split(',').map((x) => (/^\d$/.test(x) ? BANKS[+x] : x))) {
       const all = []; for (let k = 0; k < n; k++) { const r = await playHeist(g.page, b, { roof: arg.roof === undefined ? undefined : !!+arg.roof, skill: arg.skill || 'good', leave: +(arg.leave ?? 6), over: +(arg.over ?? 0), take: +(arg.take ?? 18), only: arg.only?.split(',') || null, skip: arg.skip?.split(',') || null, seed: (+arg.seed || 5) + k * 17, gear: arg.gear || 'fair', tier: +arg.tier || 1, smash: !!arg.smash }); all.push(r); if (n < 4 || arg.v) console.log(JSON.stringify(r)); }

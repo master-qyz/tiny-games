@@ -242,3 +242,17 @@ test('触屏的保安和顾客只走位时不重传骨骼，摆姿势和道具�
     check(); assert.equal(tex(),v+2);
   }
 });
+
+test('触屏旁人的头、手和临时挂件跟原骨架走，单取耳尖也能拿到当前位置', async () => {
+  const { Object3D, Vector3 } = await import('three'), p = [false,true].map(local => createCharacter({kind:'guard',seed:5,local}));
+  const ears = p.map(c => c.mesh.skeleton.bones[B.ear]), clips = ears.map(() => new Object3D());
+  for (const attach of [false,true,false]) {
+    p.forEach((c,i) => {
+      if (attach) ears[i].add(clips[i]); else clips[i].removeFromParent();
+      c.root.position.x += 1; c.root.rotation.y += .35; c.animate(1/30,{speed:4,duty:'chase'}); c.root.updateMatrixWorld(true);
+    });
+    for (const key of Object.keys(p[0].anchors)) assert.ok(p[0].anchors[key].matrixWorld.equals(p[1].anchors[key].matrixWorld));
+    if (attach) assert.ok(clips[0].matrixWorld.equals(clips[1].matrixWorld));
+    assert.ok(ears[0].getWorldPosition(new Vector3()).equals(ears[1].getWorldPosition(new Vector3())));
+  }
+});

@@ -1,5 +1,6 @@
 // 渲染引擎：渲染器、画质分级、动态分辨率、镜头震动、环境反射。后期在 post.js，地面倒影在 reflect.js
 import * as THREE from 'three';
+import { PadSafety, sample, compareLight } from './padSafety.js';
 import { PadFrame } from './padFrame.js';
 import { Post, LOOK } from './post.js';
 import { makeEnv, remakeEnvs } from './envs.js';
@@ -8,7 +9,7 @@ import { onRebake, rebakeAll } from './rebake.js';
 import { gpuBytes } from './gpuBytes.js';
 import { prefs } from './prefs.js';
 
-import { QUALITY, TOUCH, PACE as P } from '../data/tune/quality.js';
+import { QUALITY, TOUCH, PAD_RENDER, PACE as P } from '../data/tune/quality.js';
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 /** 平板和手机。接了键盘触控板的 iPad 会自称鼠标、自称 Mac，要另外认 */
 const handheld = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac|iP(ad|hone)/.test(navigator.platform || ''));
@@ -17,7 +18,7 @@ export const breathe = () => new Promise((ok) => setTimeout(ok, 0));
 export class Engine {
   /** learned：以前自动档稳定在哪一档（只当起点）；onlearn(档位)：在一档上稳定跑了一阵后回报，由存档记住 */
   constructor(canvas, { quality = 'auto', learned = null, onlearn = null } = {}) {
-    this.canvas = canvas; this.learned = learned; this.onlearn = onlearn;
+    this.safety = new PadSafety(); this.canvas = canvas; this.learned = learned; this.onlearn = onlearn;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // 抗锯齿在离屏的 HDR 目标上做
     this.renderer.toneMapping = THREE.NoToneMapping; // 色调映射在合成时统一做
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -34,7 +35,7 @@ export class Engine {
     this.onResize = new Set(); this.onQuality = new Set();
     this.calm = 0; this.scale = 1; this._fps = {};
     onRebake('env', (R) => { const swap = remakeEnvs(R), s = this.scene; if (s?.environment) s.environment = swap.get(s.environment) || s.environment; this.env = swap.get(this.env) || this.env; this.onEnv?.(this.env); });
-    this.setQuality(quality);
+    this.setQuality(this.safety.force === '1' ? 'auto' : quality);
     addEventListener('resize', () => this.resize());
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
@@ -43,7 +44,7 @@ export class Engine {
   /** 'auto' | 'low' | 'mid' | 'high' | 'ultra'。fresh：玩家亲手选的，忘掉以前自动降档的结论，从头试 */
   setQuality(q, fresh = false) {
     this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
-    this.coarse = handheld();
+    this.coarse = handheld() || this.auto && this.safety?.force === '1';
     const old = this.learned; this.saved = old?.device === (this.coarse ? 'touch' : 'pc') ? { ...old.levels } : {};
     this.start = this.ceiling = this.mobile ? P.start : P.top;
     if (this.auto) this._pick(this.mobile || !TIERS.slice(0, -1).includes(old) ? this.start : TIERS.indexOf(old) * 3 + 2);
@@ -54,12 +55,14 @@ export class Engine {
   /** 0 低 … 3 极致 */
   get tier() { return TIERS.indexOf(this.quality); }
   _apply() {
+    this.pad?.release();
     const c = (this.cfg = (this.mobile ? TOUCH : QUALITY)[this.quality]);
     this.renderer.shadowMap.enabled = c.shadow;
     this.shadowMapSize = c.map || 1024;
-    if (this.mobile) this.pad ||= new PadFrame(this);
-    if (this.pad) this.renderer.setOpaqueSort(this.mobile ? this.pad.order : null);
-    this.post.setup(c, this.coarse);
+    this.fastPath = this.mobile && !this.safety.off;
+    if (this.fastPath) { this.pad ||= new PadFrame(this); this.safety.frames = PAD_RENDER.frames; }
+    if (this.pad) this.renderer.setOpaqueSort(this.fastPath ? this.pad.order : null);
+    this.post.setup(this.fastPath ? c : QUALITY[this.quality], this.coarse, this.fastPath);
     if (this.w) this.resize(true);
     this.shadows();
     this.scene?.traverse?.((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
@@ -73,7 +76,7 @@ export class Engine {
     });
   }
   /** 显卡上下文丢失又恢复：把只存在于显存里的东西全部重画一遍 */
-  restore(scene) { this.scene = scene; this.pad?.attach(); this.post.warm = false; rebakeAll(this.renderer); this._apply(); }
+  restore(scene) { this.scene = scene; if (this.pad && !this.safety.off) this.pad.attach(); this.post.warm = false; rebakeAll(this.renderer); this._apply(); }
   resize(force) {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
@@ -96,7 +99,7 @@ export class Engine {
   render(scene, camera, dt = 0.016, direct = false) {
     // 银行和公路只在轮到投影时整趟提交。老街的灯有自己的刷新节奏。
     const sm = this.renderer.shadowMap, old = sm.autoUpdate;
-    if (this.mobile && this.kind !== 'street' && sm.enabled && dt) {
+    if (this.fastPath && this.kind !== 'street' && sm.enabled && dt) {
       this.shadowAge = (this.shadowAge ?? Infinity) + dt;
       sm.autoUpdate = this.shadowAge >= 1 / P.shadowHz; if (sm.autoUpdate) this.shadowAge = 0;
     }
@@ -121,14 +124,58 @@ export class Engine {
     if (this.coarse) {
       const e = this.post.edge, w = P.warn[this.warning];
       if (w) e.fromArray(w); else e.set(0, 0, P.warn.hot[2], 0);
-      if (e.y) e.y *= .5 + .5 * Math.sin(this.post.t * P.warn.pulse);
-      if (K.red) { e.x = Math.max(e.x, K.red); e.z = P.warn.hot[2]; e.w = 0; }
-      if (this.mobile) this.pad.begin(this.look, e, camera);
+      if (e.y) {
+        const a = PAD_RENDER.alarm; e.x = a.strength; e.y = a.floor + (1-a.floor) * (.5 - .5 * Math.cos(this.post.t * 2*Math.PI/a.beat));
+      }
+      if (K.red) { e.x = Math.max(e.x, K.red); e.z = P.warn.hot[2]; e.w = 0; e.y = 0; }
     }
-    if (direct) { this.renderer.setRenderTarget(null); this.renderer.render(scene, camera); } // 体检的“关后期”那一项
-    else this.post.render(scene, camera, this.look, this.bloom, dt, this.scale);
+    const draw = () => { if (direct) { this.renderer.setRenderTarget(null); this.renderer.render(scene, camera); } else this.post.render(scene, camera, this.look, this.bloom, dt, this.scale); }; // direct：体检的“关后期”那一项
+    if (!this.fastPath) draw();
+    else {
+      const t = this.post.t;
+      try {
+        this.pad.begin(this.look, this.post.edge, camera);
+        draw();
+        const why = this.pad.fault || this.safety.error(this.pad.gl);
+        if (why && !this.pad.gl.isContextLost()) this._fallback(why);
+      } catch (err) { if (!this.pad.gl.isContextLost()) this._fallback(this.pad.fault || 'draw'); console.warn(err); }
+      if (!this.fastPath) { this.post.t = t; draw(); }
+    }
     sm.autoUpdate = old; K.chroma = c0;
     camera.position.set(px, py, pz); camera.rotation.z = rz;
+  }
+  // 不换场景，不重走逻辑、计时和震屏。原材质一直留着，出错也能在浏览器交出这一帧前补画。
+  _fallback(why) {
+    const r = this.renderer;
+    this.safety.stop(why); this.fastPath = false; this.pad.release(); this.pad.fault = this.pad.mat = null;
+    r.setOpaqueSort(null); r.setRenderTarget(null); r.resetState(); r.autoClear = true;
+    this.post.setup(QUALITY[this.quality], true); this.post.size(this.pw,this.ph);
+    this.shadowAge = Infinity;
+  }
+  /** 体检对照：同一局、同一分辨率临时换回标准画法，再换回来。不记故障，不动画质级 */
+  swap(fast) {
+    if (!this.pad || this.safety.off || fast === this.fastPath) return;
+    this.pad.release(); this.fastPath = fast; this.renderer.setOpaqueSort(fast ? this.pad.order : null);
+    this.post.setup(fast ? this.cfg : QUALITY[this.quality], this.coarse, fast); this.post.size(this.pw, this.ph); this.shadowAge = Infinity;
+  }
+  // 黑幕内两次绘制之间不让逻辑、粒子和动画走一步。先试新程序，再用原材质和完整后期画同一镜头。
+  _verify(scene, camera) {
+    const r = this.renderer, gl = this.pad.gl, p = this.post, old = new Post(r);
+    try {
+      this.render(scene,camera,0);
+      if (!this.fastPath || gl.isContextLost()) return;
+      const a = sample(gl);
+      this.fastPath = false; this.pad.release(); r.setOpaqueSort(null);
+      old.setup(QUALITY[this.quality],true); old.size(p.w,p.h); old.t = p.t;
+      old.edge.copy(p.edge); old.hole.copy(p.hole); Object.assign(old.kick,p.kick);
+      old.render(scene,camera,this.look,this.bloom,0,this.scale);
+      const b = sample(gl);
+      this.fastPath = true; r.setOpaqueSort(this.pad.order);
+      const fault = compareLight(a,b) || this.safety.error(gl);
+      if (fault && !gl.isContextLost()) this._fallback(fault);
+      this.safety.frames = PAD_RENDER.frames;
+    } catch (err) { this._fallback('probe'); console.warn(err); }
+    finally { old.free(); }
   }
   /** 拍一张 w × h 像素的照片，返回普通的 2D canvas：头版、合影、存档缩略图用。画面效果照现在的来，不带镜头震动。等于多画一帧还要重建缓冲，别每帧叫 */
   shot(scene, camera, w = 800, h = 600) {
@@ -141,16 +188,20 @@ export class Engine {
    * 转场黑幕里把整个场景（含暂时隐藏的火焰、碎片、路障）的着色器先编译好，免得第一次出现时卡一下。
    * views：额外的离屏镜头 [[camera, renderTarget]]；最多等 1.5 秒，没编完就留给首帧
    */
-  async warm(scene, camera, views = []) {
+  async warm(scene, camera, views = [], curtain = false) {
     const R = this.renderer, jobs = [], rf = scene.userData.reflect; this.scene = scene; this.shadows();
-    if (this.mobile) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) this.pad.prepare(m); });
     scene.userData.streetView?.(camera); // 趁黑幕先备好老街的投影索引和入批名单，开幕第一帧可以直接用。
     try {
       if (!this.post.warm) { this.post.compile(); }
       const list = [[camera, this.post.rt], ...views]; if (rf && this.cfg.reflect) { rf.render(new THREE.Scene(), camera); if (rf.rt) list.push([rf.cam, rf.rt]); }
-      for (const [cam, rt] of list) { R.setRenderTarget(rt); jobs.push(R.compileAsync(scene, cam)); }
-    } catch (e) { console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
-    let timer; await Promise.race([Promise.allSettled(jobs), new Promise((r) => { timer = setTimeout(r, P.timeout); })]); clearTimeout(timer);
+      for (const [cam, rt] of list) { R.setRenderTarget(rt); jobs.push(this.fastPath ? this.pad.compile(scene, cam, cam !== camera) : R.compileAsync(scene, cam)); }
+    } catch (e) { if (this.fastPath) this._fallback('compile'); console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
+    let timer; const settled = await Promise.race([Promise.allSettled(jobs), new Promise((r) => { timer = setTimeout(r, P.timeout); })]); clearTimeout(timer);
+    if (this.fastPath && !R.getContext().isContextLost()) {
+      // 车库也会在逛街时后台预编译，此时镜头还没摆好，不能抢占画布。
+      const why = settled?.some(p => p.status === 'rejected') ? 'compile' : this.safety.check(R);
+      if (why) this._fallback(why); else if (curtain) this._verify(scene,camera);
+    }
     this.calm = performance.now() + P.warm; this.resetPace();
   }
   /** 离场前调用：场景的材质一释放，three 会把没人用的着色器也删掉，下次进场又得整批重编。多记一次引用，让它们留着 */
@@ -172,6 +223,7 @@ export class Engine {
   // 各场景分开记。存档只认本设备这套分级表，旧的触屏档第一次读时自动失效。
   rest(name = '') {
     if (this.kind) this.stood[this.kind] = { l: this.level, cap: this.capped, half: this.half };
+    if (this.pad) { this.pad.keys.length = 0; this.pad.release(); }
     this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; const o = this.stood[name];
     this.half = o?.half || false; this.capped = !this.mobile && !this.half && !!o?.cap;
     if (!this.auto) return;

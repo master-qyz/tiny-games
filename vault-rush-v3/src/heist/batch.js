@@ -41,7 +41,7 @@ export class ToyBatch {
       const k = kindOf(o); if (!k) return; const g = k === 1 ? o.geometry : tint(o.geometry, o.material);
       if (!geos.has(g)) { geos.set(g, -1); nv += g.attributes.position.count; ni += g.index.count; } list.push([o, g]);
     });
-    if (!list.length) return; const M = (this.mesh = new Toys(list.length, nv, ni, batMat)); M.recs = this.recs; M.name = 'batch'; if (this.S.engine.mobile) M.sortObjects = false; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.layers.mask = ALL;
+    if (!list.length) return; const M = (this.mesh = new Toys(list.length, nv, ni, batMat)); M.recs = this.recs; M.name = 'batch'; if (this.S.engine.fastPath) M.sortObjects = M.matrixAutoUpdate = M.matrixWorldAutoUpdate = false; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.layers.mask = ALL;
     for (const [o, g] of list) {
       let id = geos.get(g); if (id < 0) geos.set(g, (id = M.addGeometry(plain(g))));
       const e = { o, id: M.addInstance(id), geo: o.geometry, mat: o.material, mask: o.layers.mask, cast: o.castShadow, on: false, vis: true, at: new Float32Array(16) }; M.setVisibleAt(e.id, (e.vis = false)); this.recs.push(e); o.layers.mask = 0; e.at[15] = 2;
@@ -54,6 +54,7 @@ export class ToyBatch {
     for (let i = this.recs.length - 1; i >= 0; i--) {
       const e = this.recs[i], o = e.o; if (o.geometry !== e.geo || o.material !== e.mat) { this._free(i); continue; }
       let p = o; while (p && p !== s && p.visible) p = p.parent; const on = (e.on = p === s && !!(e.mask & L)); M.show(e, on); if (!on) continue;
+      if (!o.matrixWorldAutoUpdate && e.at[15] === 1) continue;
       const a = o.matrixWorld.elements, b = e.at; let same = true; for (let j = 0; j < 16; j++) if (b[j] !== Math.fround(a[j])) { same = false; b[j] = a[j]; } if (!same) M.setMatrixAt(e.id, o.matrixWorld);
     }
   }

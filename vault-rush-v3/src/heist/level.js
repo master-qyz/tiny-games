@@ -18,6 +18,7 @@ import { buildDecor } from './decor.js';
 import { buildStreet } from './street.js';
 import { buildCeiling } from './ceiling.js';
 import { setLite } from './lite.js';
+import { fixedWorld } from '../core/cull.js';
 import { InstBatch, bakeStatic } from './pool.js';
 import { toyTier } from '../art/toyShader.js';
 import { Areas, spanOf } from './rooms/areas.js';
@@ -59,10 +60,14 @@ export class Level {
     await breathe();
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
     await breathe();
-    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
-    this.root.add(this.floor.group, still, buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan), this.street.group, ...rooms);
+    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake, S.engine.fastPath), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
+    const decor = buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan);
+    this.root.add(this.floor.group, still, decor, this.street.group, ...rooms);
+    if (S.engine.fastPath) for (const o of [W.group, this.floor.group, still, decor, this.street.group]) fixedWorld(o);
     this.ceiling = buildCeiling(this.grid, S.light.L, S.run.skin); this.root.add(this.ceiling);
-    this.doorBatch?.build(); if (this.twins) this._mirror([...statics, ...this.whole, ...(this.jostle || [])], [still, ...rooms], W.group);
+    this.doorBatch?.build();
+    if (S.engine.fastPath && this.doorBatch) for (const { im } of this.doorBatch.groups.values()) fixedWorld(im);
+    if (this.twins) this._mirror([...statics, ...this.whole, ...(this.jostle || [])], [still, ...rooms], W.group);
   }
   /** 倒影里换上替身：一样的位置、低档面数、不投影 */
   _mirror(statics, still, walls) {

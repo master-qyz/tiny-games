@@ -112,7 +112,7 @@ export class Road {
       const lane = lanes[k], items = lane.filter(Boolean); if (!items.length) continue;
       const offsets = [0]; for (let j = 0; j < end-i; j++) offsets.push(offsets[j] + (lane[j]?.index.count || 0));
       const mesh = new THREE.Mesh(mergeGeometries(items), k ? this.sideMat : this.roadMat);
-      mesh.receiveShadow = true; mesh.castShadow = k === 2; mesh.renderOrder = 4;
+      mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false; mesh.receiveShadow = true; mesh.castShadow = k === 2; mesh.renderOrder = 4;
       this.parent.add(mesh); this.meshes.push(mesh); this.onMesh?.(mesh); parts.push({ mesh, offsets });
     }
     this.groups.set(i,parts); return parts;

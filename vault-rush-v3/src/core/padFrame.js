@@ -1,8 +1,9 @@
 // three r188 在选好程序、填好灯光表后才调用 state.useProgram。这里借这一刻取同一份表，
 // 不再遍历场景找灯、排序或重新算灯位。只接游戏镜头，烘焙、后期和手选画质照旧。
-import { AdditiveBlending, CustomBlending, OneFactor, Material, Color } from 'three';
+import { AdditiveBlending, CustomBlending, OneFactor, MultiplyBlending, OneMinusDstColorFactor, ZeroFactor, Material, Color } from 'three';
 import { nudge } from '../art/nudge.js';
 import { follow } from '../art/toyShader.js';
+import { PAD_RENDER } from '../data/tune/quality.js';
 import { padShader } from './padShader.js';
 
 // 常驻的贴图有固定座位，避免同一张环境图在不同的物件上反复挪位置。
@@ -17,7 +18,9 @@ function samplers(map, end) {
   }
 }
 // 同一材质混用骨骼、实例和普通网格时，交错绘制会让 three 每件都重选着色器。
-const add = m => m.blending === AdditiveBlending || m.blending === CustomBlending && m.blendSrc === OneFactor;
+const finish = m => m.blending === MultiplyBlending ? 'MULTIPLY' : m.blending === AdditiveBlending ? (m.premultipliedAlpha ? 'LIGHT' : 'ADD')
+  : m.blending === CustomBlending && m.blendSrc === OneFactor ? (m.blendDst === OneFactor ? 'LIGHT' : m.name === 'hintLeak' ? 'SEAM' : m.name === 'fxSprites' ? 'SPRITES' : 'PRE')
+  : m.transparent ? (m.premultipliedAlpha ? 'PRE' : 'ALPHA') : 'SOLID';
 const kind = o => o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : o.isSkinnedMesh ? 3 : o.isBatchedMesh ? 4 : 0;
 const color = new Color();
 const rgb = (a, i, c, w) => { color.set(c).convertLinearToSRGB().toArray(a, i); a[i+3] = w; };
@@ -35,19 +38,22 @@ function lightData(a, u) {
 }
 export class PadFrame {
   constructor(e) {
-    const r = e.renderer, gl = r.getContext(); this.e = e; this.gl = gl; this.materials = new WeakSet(); this.variants = new WeakMap(); this.data = new Float32Array(236); this.object = new Float32Array(44);
+    const r = e.renderer, gl = r.getContext(); this.e = e; this.gl = gl; this.variants = new WeakMap(); this.mainMats = new Map(); this.data = new Float32Array(244); this.object = new Float32Array(44);
     this.units = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
+    // 只排不透明。投影、后视镜不盖掉主镜头的程序号，透明队列仍按深度画。
+    const order = this.keys = [];
+    this.order = (a,b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || (order[a.id] || 0)-(order[b.id] || 0) || a.material.id-b.material.id || a.z-b.z || a.id-b.id;
     this.draw = r.renderBufferDirect; this.attach();
     r.renderBufferDirect = (cam, scene, g, m, o, group) => {
-      if (e.mobile && m.isMeshDepthMaterial) m = this.variant(m, kind(o));
-      else if (e.mobile && scene === e.scene && !m.isMeshDistanceMaterial && !m.isRawShaderMaterial) {
+      if (e.fastPath && m.isMeshDepthMaterial) m = this.variant(m, kind(o));
+      else if (e.fastPath && scene === e.scene && !m.isMeshDistanceMaterial && !m.isRawShaderMaterial) {
         if (!m.visible || !g.drawRange.count || o.isInstancedMesh && !o.count || g.isInstancedBufferGeometry && !g.instanceCount) return;
-        this.prepare(m);
-        if (cam !== this.main) m = this.variant(m, 5 + kind(o));
-        else if (m.userData.shared) m = this.variant(m, kind(o));
+        m = this.material(m, o, cam !== this.main);
         this.cam = cam; this.mesh = o; this.mat = m;
       }
-      this.draw(cam, scene, g, m, o, group);
+      if (this.fault) { this.mat = null; return; }
+      try { this.draw(cam, scene, g, m, o, group); }
+      catch (err) { if (!this.fault) throw err; this.mat = null; }
     };
   }
   // three 按材质对象记上次选的程序和灯光表。给不同网格、后视镜各留一格，颜色、版本、纹理仍取原件。
@@ -62,32 +68,76 @@ export class PadFrame {
       };
       m.addEventListener('dispose', free);
     }
-    if (!list[k]) { const v = Object.create(m); v._listeners = {}; list[k] = v; }
+    if (!list[k]) {
+      const v = Object.create(m); v._listeners = {}; list[k] = v;
+      if (!m.isMeshDepthMaterial) {
+        // 预编译双面时 three 会写 side 和 version，不能挡住原件后来换档和切正反面的变化。
+        for (const key of ['side','version','uniformsNeedUpdate']) Object.defineProperty(v,key,{ get:()=>m[key], set:x=>{ m[key]=x; } });
+        this.prepare(v,m);
+        if (k >= 15 && (m.blending === AdditiveBlending || finish(m) === 'LIGHT')) {
+          v.blending = CustomBlending; v.blendSrc = OneMinusDstColorFactor; v.blendDst = OneFactor; v.blendSrcAlpha = ZeroFactor; v.blendDstAlpha = OneFactor;
+        }
+      }
+    }
     return list[k];
   }
-  order(a,b) { return a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || a.material.id-b.material.id || kind(a.object)-kind(b.object) || a.z-b.z || a.id-b.id; }
+  // 不透明物件最常用的那种网格直接用本体。每个物件都套一层不同的原型，three 在 setProgram 里读材质很慢。
+  material(m, o, mirror) {
+    if (m.isRawShaderMaterial || m.isMeshDistanceMaterial) return m;
+    const k = kind(o);
+    if (!mirror && !m.transparent && m.isMeshStandardMaterial && m.blending !== AdditiveBlending) {
+      const first = this.mainMats.get(m);
+      if (!first) {
+        this.mainMats.set(m,{ k, key:m.customProgramCacheKey, orig:m.onBeforeCompile });
+        this.prepare(m,m); m.needsUpdate = true; return m;
+      }
+      if (first.k === k) return m;
+    }
+    return this.variant(m, (mirror ? 10 : this.e.post.cfg.direct ? 15 : 5) + k);
+  }
+  // 换档、离场、试画标准帧和故障回退都先还原，强制 three 重选程序，不沿用 pad 的缓存。
+  release() {
+    for (const [m, saved] of this.mainMats) { m.customProgramCacheKey = saved.key; m.onBeforeCompile = saved.orig; m.needsUpdate = true; }
+    this.mainMats.clear();
+  }
+  // compileAsync 在交还控制权之前已经收集完材质。网格只在收集期间临时换材质。
+  compile(scene, cam, mirror) {
+    const restore = [];
+    try {
+      scene.traverse(o => {
+        const m = o.material; if (!m) return; restore.push([o,m]);
+        o.material = Array.isArray(m) ? m.map(q=>this.material(q,o,mirror)) : this.material(m,o,mirror);
+      });
+      return this.e.renderer.compileAsync(scene, cam);
+    } finally { for (const [o,m] of restore) o.material = m; }
+  }
   // 上下文恢复后，three 会重新造 state。这里也要丢掉旧程序的地址和缓冲。
   attach() {
     const { gl, e } = this, r = e.renderer, use = r.state.useProgram;
-    this.programs = new WeakMap(); this.buffer = gl.createBuffer();
-    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.buffer); gl.bufferData(gl.UNIFORM_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+    this.fault = this.mat = null; this.programs = new WeakMap(); this.ring = Array.from({length:PAD_RENDER.copies},()=>[]); this.frame = 0;
+    // 正式包关了 three 的着色器日志。每个新程序首次绑定前单独查链接，包括进场后才出现的材质和后期。
+    const seen = new WeakSet();
     r.state.useProgram = (p) => {
+      if (e.fastPath && p && !seen.has(p)) {
+        if (!gl.getProgramParameter(p,gl.LINK_STATUS)) { this.fault = 'link'; throw Error('着色器链接失败'); }
+        seen.add(p);
+      }
       const changed = use(p), m = this.mat;
       if (m) { this.mat = null; this.send(r.properties.get(m)); }
       return changed;
     };
   }
-  prepare(m) {
-    if (this.materials.has(m) || m.isRawShaderMaterial) return;
-    this.materials.add(m);
-    const key = m.customProgramCacheKey, orig = m.onBeforeCompile, base = key === Material.prototype.customProgramCacheKey ? orig.toString() : null, e = this.e;
-    m.customProgramCacheKey = function () { const id = base ?? key.call(this); return e.mobile ? id + (add(this) ? '/padAdd' : '/pad') : id; };
-    m.onBeforeCompile = function (sh, r) { orig.call(this, sh, r); if (e.mobile && r === e.renderer) padShader(sh, add(this)); };
-    m.needsUpdate = true;
+  prepare(m, source) {
+    const saved = this.mainMats.get(source), key = saved?.key || m.customProgramCacheKey, orig = saved?.orig || m.onBeforeCompile, base = key === Material.prototype.customProgramCacheKey ? orig.toString() : null;
+    m.customProgramCacheKey = function () { const id = base ?? key.call(this); return id + '/pad' + finish(source); };
+    m.onBeforeCompile = function (sh, r) { orig.call(this, sh, r); padShader(sh, finish(source)); };
   }
   begin(look, edge, camera) {
     const a = this.data, { kick: k, post: { w: pw, h: ph } } = this.e;
+    this.buffers = this.ring[this.frame++ % PAD_RENDER.copies]; this.cursor = 0;
     this.main = camera; this.last = null; this.e.post._flash.toArray(a, 232);
+    this.e.scene.fog?.color.toArray(a,236);
+    a[240] = PAD_RENDER.ground[this.e.kind] ?? PAD_RENDER.ground.heist; a[241] = PAD_RENDER.glow[this.e.kind] ?? PAD_RENDER.glow.heist; a[242] = PAD_RENDER.soft[this.e.kind] ?? PAD_RENDER.soft.heist;
     follow.value.toArray(a, 36);
     for (let i = 0; i < 3; i++) { nudge.uNudB.value[i].toArray(a, 44+i*4); nudge.uNudK.value[i].toArray(a, 56+i*4); }
     a[68] = look.exposure; a[69] = look.contrast; a[70] = look.saturation * (1-k.gray); a[71] = look.warmth;
@@ -96,6 +146,7 @@ export class PadFrame {
   }
   send(props) {
     const { gl, cam, mesh, data: a } = this, program = props.currentProgram;
+    if (cam === this.main) this.keys[mesh.id] = program.id;
     let obj = this.programs.get(program);
     if (obj === undefined) {
       const map = program.getUniforms().map;
@@ -108,7 +159,12 @@ export class PadFrame {
       const pos = cam.matrixWorld.elements; a[32] = pos[12]; a[33] = pos[13]; a[34] = pos[14];
       if (this.lit) lightData(a, props.uniforms);
       if (props.uniforms.uAirLow) a.set(props.uniforms.uAirLow.value, 40);
-      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, a);
+      // 一个提交用一份。嵌套镜头返回、无灯切到有灯也算新提交，不覆盖本帧还在读的 UBO。
+      const i = this.cursor++, b = this.buffers;
+      if (!b[i]) {
+        b[i] = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b[i]); gl.bufferData(gl.UNIFORM_BUFFER, a.byteLength, gl.DYNAMIC_DRAW);
+      }
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, b[i]); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, a);
     }
     if (obj) {
       const t = this.object, n = mesh.normalMatrix.elements;

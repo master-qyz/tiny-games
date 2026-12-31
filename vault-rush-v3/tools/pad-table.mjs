@@ -36,7 +36,7 @@ function record(r,v){
   rows.push([...title,r.size.join('x'),...ss,...[g,...types,g-sum(types)].map(x=>n(x)),Math.round(pixels),max('tri'),max('calls'),r.layers.length,n(mean(q=>q.styles)),max('styles'),n(mean(q=>q.elements)),max('elements'),reads,r.layouts,Object.entries(count).map(([k,v])=>v+' × ('+k+')').join(' / '),JSON.stringify(r.layers),JSON.stringify(r.reads)]);
   if(phase){
     const s=sum(Object.values(r.cat)),meanJS=avg(r.times.map(a=>a[2]));
-    times.push([...title,...[0,1,2].map(i=>n(avg(r.times.map(a=>a[i])))),s,...['update','tree','uniform','bones','dom','render'].map(k=>n(meanJS*(r.cat[k]||0)/s,3))]);
+    times.push([...title,...[0,1,2].map(i=>n(avg(r.times.map(a=>a[i])))),s,...['update','tree','uniform','bones','dom','render'].map(k=>s?n(meanJS*(r.cat[k]||0)/s,3):'')]);
     r.top.forEach(([key,c],i)=>{const at=key.lastIndexOf('@'),line=+key.slice(at+1);prof.push([...title,i+1,key.slice(0,at),line,files[v][line-1]||'浏览器',c,n(c*100/s)]);});
   }
   const id=r.id+r.l;

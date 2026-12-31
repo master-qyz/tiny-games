@@ -79,7 +79,7 @@ function material() {
   if (_mat) return _mat;
   _mat = share(new THREE.ShaderMaterial({
     uniforms: { tN: { value: cloudTex() }, uSunW: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color(0.4, 0.4, 0.4) }, uGnd: { value: new THREE.Color(0.2, 0.2, 0.2) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, fogNear: { value: 1 }, fogFar: { value: 1e4 } },
-    vertexShader: VERT, fragmentShader: FRAG, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    name: 'fxSprites', vertexShader: VERT, fragmentShader: FRAG, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   })); return _mat;
 }
 /** 渲染前从场景里取主光和天光。每个场景只找一次灯 */

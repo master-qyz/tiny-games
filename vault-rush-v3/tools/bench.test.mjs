@@ -58,19 +58,19 @@ test('临时出发、切后台存档、取消异常重跑，始终不碰玩家�
 });
 
 // 假屏幕每秒回调 120 次，游戏上限是 30。直出第一次编译卡六秒，不能让它把 D 整行吞了。
-test('十项各跑足四秒，逐项撤销开关，J 跟屏幕走，后台中止也还原',async()=>{
+test('十一项各跑足四秒，逐项撤销开关，J 跟屏幕走，K 换旧画法再换回来，后台中止也还原',async()=>{
   const raf=globalThis.requestAnimationFrame, now=performance.now;
   let t=0, cpu=0, mode=0, compiled=false, hide=false, interrupt=0;
   const mesh=name=>({name,isMesh:true,layers:{mask:1}}), floor=mesh('floor'), wall=mesh('walls'), loot=mesh('loot'), light={isLight:true,castShadow:true};
   const batch={mesh:mesh('batch'),recs:[{o:wall,mask:1},{o:loot,mask:1}]};
   const info={autoReset:true,render:{},reset(){this.render.calls=this.render.triangles=0;}};
   const renderer={info,shadowMap:{enabled:true},setRenderTarget(){},clear(){cpu++;assert.equal(mode,9);}};
-  const ui={root:{hidden:false}}, visits=[], times=[], signal={progress(i){mode=i;visits.push(i);times.push(t);},hide(){hide=true;},show(){hide=false;}};
+  const ui={root:{hidden:false}}, visits=[], times=[], swaps=[], signal={progress(i){mode=i;visits.push(i);times.push(t);},hide(){hide=true;},show(){hide=false;}};
   const game={
     ctx:{},ui,cur:{phase:'play',guards:{list:[],spawn(){this.list.push({});}},player:{pos:{set(){}}},grid:{X:x=>x,Z:z=>z},input:{},cam:{},scene:{traverse(fn){[wall,floor,loot,light,batch.mesh].forEach(fn);}},level:{floor:{group:{traverse(fn){fn(floor);}}}},batch},
     start(job){assert.equal(job.place,'central');this.ctx.prepareBank(this.cur);},
     step(){assert.ok(mode!==2 && mode!==9);cpu++;},
-    engine:{renderer,scale:1,pw:1000,ph:600,limit:30,_adapt(){assert.equal(mode,0);},resize(){this.pw=this.scale*1000;this.ph=this.scale*600;},
+    engine:{renderer,fastPath:true,swap(on){assert.equal(mode,11);swaps.push(on);},scale:1,pw:1000,ph:600,limit:30,_adapt(){assert.equal(mode,0);},resize(){this.pw=this.scale*1000;this.ph=this.scale*600;},
       render(_s,_c,_dt,direct) {
         assert.equal(direct,mode===4);assert.notEqual(mode,3);assert.notEqual(mode,9);
         assert.equal(renderer.shadowMap.enabled,mode!==5);assert.equal(light.castShadow,mode!==5);
@@ -85,7 +85,7 @@ test('十项各跑足四秒，逐项撤销开关，J 跟屏幕走，后台中止
     performance.now=()=>t+cpu;
     globalThis.requestAnimationFrame=cb=>{ if (mode && mode===interrupt) signal.stop='restart'; cpu=0; t+=t===0?101:1000/120; cb(t); };
     const r=await measure(game,signal,0);
-    assert.deepEqual(visits,[1,2,3,4,5,6,7,8,9,10]);assert.equal(game.cur.guards.list.length,4);
+    assert.deepEqual(visits,[1,2,3,4,5,6,7,8,9,10,11]);assert.deepEqual(swaps,[false,true]);assert.equal(game.cur.guards.list.length,4);
     assert.equal(r.entry.stalls,1);assert.equal(r.entry.worst,101);assert.equal(r.info.hz,120);
     const [a,b,c,d,e,f,g,h,i,j]=r.rows;
     for(const x of r.rows){assert.ok(x.n>=120);assert.equal(Math.round(x.fps),x===j?120:30);}

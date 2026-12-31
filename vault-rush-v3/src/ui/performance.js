@@ -53,7 +53,7 @@ export function openLog({ ui, game, engine }) {
     })));
   };
   names.forEach((name,i)=>tabs.append(h('button',{type:'button',onclick:()=>{ kind=i;draw(); }},name)));
-  const info = h('div.perf-info',h('b',build),h('span',device()),h('span',screen.width+' × '+screen.height+' @'+devicePixelRatio+'×'),h('b',time));
+  const info = h('div.perf-info',h('b',build),h('span',engine.fastPath ? L('触屏加速','Touch acceleration') : L('标准渲染','Standard rendering')),h('span',device()),h('span',screen.width+' × '+screen.height+' @'+devicePixelRatio+'×'),h('b',time));
   const key = h('div.perf-key',h('span',L('帧数 · 平均 / 最低','FPS · Average / lowest')),h('strong',L('● 降档','● Quality drop')),h('span',L('主线程 ms · 贴图和缓冲 MB · 音频节点','CPU ms · Textures & buffers MB · Audio nodes')));
   graph(cv,rows); draw(); engine.onResize.add(draw);
   const bench = h('button.btn.gold.perf-bench',{type:'button',disabled:game.name!=='street'||!!game.switching,onclick:()=>game.checkup()},L('一键体检（约 1 分钟）','Run check (about 1 minute)'));

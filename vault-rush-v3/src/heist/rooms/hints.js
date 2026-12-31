@@ -27,7 +27,7 @@ export class Hints {
       quad([at(-a, 0), at(-a, L), at(b, L), at(b, 0)], [[-a, 0], [-a, L], [b, L], [b, 0]], 0, i, hw, [0, 0, 0], [0, 0]);
       const hx = D.h ? hw : 0.3, hy = D.h ? 0.5 : 0.35 + hw * 0.7, wx = hx + 1.5, wy = hy + 1.5; quad([[-wx, -wy, 0], [wx, -wy, 0], [wx, wy, 0], [-wx, wy, 0]], [[-wx, -wy], [wx, -wy], [wx, wy], [-wx, wy]], 1, i, hw, [D.x + ox * 0.3, D.h ? 0.62 : 0.5, D.z + oz * 0.3], [hx, hy]);
     });
-    this.leak = this._add(this._geo({ position: [P, 3], uv: [U, 2], aK: [K, 3], aC: [C, 3], aB: [B, 2] }, I), new THREE.ShaderMaterial({ ...BLEND, side: THREE.DoubleSide, uniforms: { uA: { value: this.uA }, uT: { value: 0 } },
+    this.leak = this._add(this._geo({ position: [P, 3], uv: [U, 2], aK: [K, 3], aC: [C, 3], aB: [B, 2] }, I), new THREE.ShaderMaterial({ ...BLEND, name: 'hintLeak', side: THREE.DoubleSide, uniforms: { uA: { value: this.uA }, uT: { value: 0 } },
       vertexShader: `attribute vec3 aK, aC; attribute vec2 aB; uniform vec4 uA[${MAX}]; varying vec2 v, vB; varying float vHw, vK; varying vec4 vA; void main(){ v = uv; vB = aB; vHw = aK.z; vK = aK.x; vA = uA[int(aK.y + .5)]; if (vA.x + vA.y < .004) { gl_Position = vec4(2., 2., 2., 1.); return; }
         if (aK.x < .5) { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); return; } vec4 p = modelViewMatrix * vec4(aC, 1.); p.xy += position.xy; gl_Position = projectionMatrix * p; p.z += 2.2; vec4 q = projectionMatrix * p; gl_Position.z = q.z / q.w * gl_Position.w; }`, // 竖着的那片算深浅时往镜头挪近两米：不被门板和墙头切掉半截
       fragmentShader: `uniform float uT; varying vec2 v, vB; varying float vHw, vK; varying vec4 vA; float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }

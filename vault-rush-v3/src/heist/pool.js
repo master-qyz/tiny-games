@@ -83,8 +83,24 @@ export class InstBatch {
  * 影子也只画"会落进画面"的：把物件沿光线拉到地面，扫过的这段（胶囊形）完全在镜头外就不投影，画完当场恢复。
  * 挂在 cullBeforeRender 之后；实例化的物件由它自己管。rig 提供 sun / L3（指向光源）
  */
-export function trimShadows(scene, camera, rig) {
+export function trimShadows(scene, camera, rig, rooms = []) {
   const pre = scene.onBeforeRender, off = [], fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), D = rig.L3;
+  // 只收焊好的房间陈设。另挂在场景里的门、角色和货物仍按原来的方法处理。
+  const hidden = [], blocks = [];
+  for (const {grp} of rooms) if (grp.children.length) {
+    const box = new THREE.Box3().setFromObject(grp), shadow = box.clone();
+    if (box.isEmpty()) continue;
+    shadow.union(box.clone().translate(D.clone().multiplyScalar(-Math.max(0,box.max.y)/D.y)));
+    const update = grp.updateMatrixWorld;
+    // 盖板弹开时整间屋子沿 Y 轴长起来，其余时间位置不变。
+    grp.traverse(o => { o.matrixAutoUpdate = false; });
+    let y = grp.scale.y;
+    grp.updateMatrixWorld = function () {
+      if (y === this.scale.y) return;
+      y = this.scale.y; this.updateMatrix(); update.call(this,true);
+    };
+    blocks.push({grp,box,shadow});
+  }
   const visit = (o) => {
     if (!o.visible || o.isBone) return;
     if (o.isMesh && o.castShadow && o.frustumCulled && !o.isInstancedMesh && !o.isBatchedMesh) { // 关了视锥剔除的不动：黑幕里先露一面的（S.warm）影子也得真画一次，不然它的影子着色器要等露头那一刻才编
@@ -93,8 +109,15 @@ export function trimShadows(scene, camera, rig) {
     }
     for (const q of o.children) visit(q);
   };
-  scene.onBeforeRender = (r, s, cam) => { pre(r, s, cam); if (cam !== camera || !r.shadowMap.enabled || !r.shadowMap.autoUpdate || !rig.sun.castShadow) return; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); visit(scene); };
-  scene.onAfterRender = () => { for (const o of off) o.castShadow = true; off.length = 0; };
+  scene.onBeforeRender = (r,s,cam) => {
+    pre(r,s,cam); if (cam !== camera) return;
+    const cast = r.shadowMap.enabled && r.shadowMap.autoUpdate && rig.sun.castShadow;
+    if (!cast && !blocks.length) return;
+    fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    for (const {grp,box,shadow} of blocks) if (grp.visible && grp.scale.y === 1 && !fr.intersectsBox(cast ? shadow : box)) { grp.visible = false; hidden.push(grp); }
+    if (cast) visit(scene);
+  };
+  scene.onAfterRender = () => { for (const g of hidden) g.visible = true; hidden.length = 0; for (const o of off) o.castShadow = true; off.length = 0; };
 }
 
 /** 把一批静态物体按材质合并，size > 0 时再按边长 size 米的格子分块（镜头外的整块剔掉）。返回 Group；原物体不应再加进场景 */

@@ -86,6 +86,16 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   if (local && !hero) {
     // 旁人隔帧摆姿势。把骨骼留在人物本地，走位仍由模型矩阵每帧带动，挂点照常算世界坐标。
     mesh.bindMode = THREE.DetachedBindMode;
+    // 这份骨表父骨排在子骨前。本地蒙皮只用局部矩阵，世界矩阵算到最后一个挂点就够了。
+    // 单独取耳尖、手的位置仍走 three 的 updateWorldMatrix，临时挂上去的道具也跟着刷新。
+    bones[0].updateMatrixWorld = () => {
+      for (let i = 0; i < bones.length; i++) {
+        const b = bones[i]; b.updateMatrix();
+        if (!b.children.length) continue;
+        b.matrixWorld.multiplyMatrices(b.parent.matrixWorld,b.matrix); b.matrixWorldNeedsUpdate = false;
+        for (let j = 0; j < b.children.length; j++) if (!b.children[j].isBone) b.children[j].updateMatrixWorld(true);
+      }
+    };
     const pose = bones.map(() => new THREE.Matrix4()), last = bones.map(() => new THREE.Matrix4()), out = new THREE.Matrix4();
     skel.update = () => {
       // 被扔出的袋子打中时，插件也会直接改骨头，不能只盯着 animate。

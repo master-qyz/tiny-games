@@ -79,7 +79,7 @@ export class HeistScene {
     this.door = new FrontDoor(this); this.people = new People(this); rf.hide.push(this.door.root); // 正门、银行里的人（倒影里不画门的残骸）
     await breathe();
     install(this, this.debug); this.mods.call('build'); this._listen(); // 插件：构造 → build，都赶在剔除、合批、预编译之前
-    const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); }); trimShadows(scene, this.camera, this.light);
+    const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); }); trimShadows(scene, this.camera, this.light, this.engine.fastPath ? this.areas.rooms : []);
     await breathe();
     this.hud = new Hud(this); this.mods.call('hud', this.hud.root); this.tut = new Tutorial(this);
     this._door();

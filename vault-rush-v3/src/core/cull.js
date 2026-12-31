@@ -1,6 +1,14 @@
 // 实例剔除：渲染前从实例表里挑出"镜头看得见"和"影子会落进画面"的，只画这些。画面不变，只省顶点。
 import * as THREE from 'three';
 
+// 已经焊好、以后也不会移动或换父节点的一整块。几何和实例仍可单独显隐、切绘制范围。
+const still = () => {};
+export function fixedWorld(root) {
+  root.updateWorldMatrix(true,true,true);
+  root.traverse(o => { o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; });
+  root.updateMatrixWorld = still;
+}
+
 const matrices = (cap) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); a.setUsage(THREE.DynamicDrawUsage); return a; };
 const tones = (cap) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); a.setUsage(THREE.DynamicDrawUsage); return a; };
 
@@ -12,6 +20,8 @@ export class InstCull {
     const b = new THREE.Box3(); this.casts = false;
     for (const im of meshes) {
       if (!im.geometry.boundingBox) im.geometry.computeBoundingBox(); b.union(im.geometry.boundingBox);
+      // 这里的实例表在世界坐标里，池子本身始终在原点。
+      im.matrixAutoUpdate = im.matrixWorldAutoUpdate = false;
       im.userData.cast = im.castShadow; if (im.castShadow) this.casts = true; im.frustumCulled = false; im.count = 0;
       im.onBeforeShadow = () => { im.count = this.ns; }; im.onAfterShadow = () => { im.count = this.nv; };
     }
@@ -49,7 +59,7 @@ export class InstCull {
     // 后视镜的实例表和主镜头不同。给它单独的网格和 VAO，几何、材质仍共享，省去来回绑定每列矩阵。
     if (separate && !this.mirror) this.mirror = this.meshes.map(im => {
       const m = new THREE.InstancedMesh(im.geometry, im.material, 0);
-      m.frustumCulled = false; m.receiveShadow = im.receiveShadow; m.renderOrder = im.renderOrder; m.name = im.name;
+      m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = im.receiveShadow; m.renderOrder = im.renderOrder; m.name = im.name;
       m.layers.mask = im.layers.mask & 2; im.layers.disable(1); im.parent.add(m); return m;
     });
     for (const im of separate ? this.mirror : this.meshes) { im.instanceMatrix = L.attr; im.instanceColor = L.tone; im.count = nv; im.visible = nv > 0; im.castShadow = im.userData.cast && this.ns > 0; }
