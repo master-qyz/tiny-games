@@ -86,7 +86,7 @@ export class Hud {
       case 'reveal': this.litAt = this.time + dawn(e.coat, e.how); if (e.how !== 'hoist' && e.how !== 'trick') this.due = [e.temper, e.coat, !caught(s.tally, e.temper, e.coat)]; break; // 名字等花色亮全了才弹，别先把谜底说破。提到半空才亮的，等收获牌一起说
       case 'cast': if (this.cardT > 0) this.cardT = Math.min(this.cardT, this.cardC > 1 ? Math.max(1.4, 2.5 - this.life + this.cardT) : 0.6); break; // 又甩出去了：牌子让开。好货的牌怎么也得挂够两秒半：急着连点时多半是误甩的
       case 'catch': this.dull = true; this.whoT = 0; this.deal(e, s); break;
-      case 'scoop': { this.popN = e.total; this.popT = 0; this.popS = 1; const b = this.pop.firstElementChild as HTMLElement; b.textContent = `×${e.total}`; (this.pop.lastElementChild as HTMLElement).textContent = ''; this.set(this.pop, `on ${e.total >= 30 ? 'c' : e.total >= 15 ? 'b' : e.total >= 8 ? 'a' : ''}`); b.animate([{ transform: 'scale(1.45) rotate(-7deg)' }, { transform: 'scale(1) rotate(-4deg)' }], { duration: 170, easing: 'cubic-bezier(.2,1.6,.4,1)' }); for (let i = 0; i < Math.min(e.n, 3); i++) this.launch(i); break; }
+      case 'scoop': { this.popN = e.total; this.popT = 0; this.popS = 1; const b = this.pop.firstElementChild as HTMLElement; b.textContent = `×${e.total}`; (this.pop.lastElementChild as HTMLElement).textContent = ''; this.set(this.pop, `on ${s.hooked ? 'a' /* 正斗着鱼顺手捞到的：不用金色，金色只留给「一定提得上来」 */ : e.total >= 30 ? 'c' : e.total >= 15 ? 'b' : e.total >= 8 ? 'a' : ''}`); b.animate([{ transform: 'scale(1.45) rotate(-7deg)' }, { transform: 'scale(1) rotate(-4deg)' }], { duration: 170, easing: 'cubic-bezier(.2,1.6,.4,1)' }); for (let i = 0; i < Math.min(e.n, 3); i++) this.launch(i); break; }
       case 'haul': { this.popS = e.n >= 15 ? 1.5 : 0.8; const w = HAUL.find((q) => e.n >= q[0]); this.popT = 0; if (w) { const i = this.pop.lastElementChild as HTMLElement; i.textContent = w[1]; i.animate([{ transform: 'translateX(-16px) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,1.5,.4,1)' }); } if (e.n >= 30) for (let i = 0; i < 10; i++) this.launch(i, true); break; }
       case 'steal': this.sweep('rob'); break; // 钩上那条被大鱼一口叼走了：回回都说，顺带告诉他现在钩着的是谁
       case 'trick': this.stale = true; if (e.id === 'steal') break; /* 有专门的横签 */ this.late = 0; this.queue.push({ small: '新招', b: TRICK[e.id][0], i: TRICK[e.id][1], c: '' }); break;
@@ -140,7 +140,7 @@ export class Hud {
   }
   private controls(s: SeaState, rdt: number, i: SeaInput) {
     this.panel.tick(rdt);
-    const k = this.input.stick, kind = this.input.kind, r = s.rope, push = Math.hypot(i.x, i.y); if (push > 0.3) this.steerT += rdt; const known = this.steerT > 5 && this.time > 8 ? ' known' : this.guide.lazy ? ' demo' : '';
+    const k = this.input.stick, kind = this.input.kind, r = s.rope, push = Math.hypot(i.x, i.y); if (push > 0.3) this.steerT += rdt; const known = (this.steerT > 5 && this.time > 8) || this.gustK > 0.05 /* 圈外那道力气弧一露面，「开船」两个字就让开，不叠在一起 */ ? ' known' : this.guide.lazy ? ' demo' : '';
     // 摇杆：手指按哪儿就在哪儿出现；手柄推着时在底座上动。推出圈外是冲刺：浮漂顶出圈去，圈跟着一紧；力气用光了整个圈暗下来喘
     const b = s.boat, tired = b.spent ? ' tired' : '', dash = i.dash && !b.spent && push > 0.3 ? ' dash' : '';
     if (kind === 'key') { const c = this.keys.children; this.set(c[0]!, i.y > 0.2 ? 'down' : ''); this.set(c[1]!, i.x < -0.2 ? 'down' : ''); this.set(c[2]!, i.y < -0.2 ? 'down' : ''); this.set(c[3]!, i.x > 0.2 ? 'down' : ''); this.set(this.keys, (known + dash + tired).trim()); }

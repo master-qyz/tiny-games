@@ -85,7 +85,7 @@ export interface School { id: number; n: number; x: Float32Array; y: Float32Arra
 
 /** 推过来的长浪：一道浪脊，(x, z) 是脊的中点，yaw 为推进方向，half 半宽，w 浪脊前后多厚，h 多高（已乘淡入淡出）。big 是隔一两分钟扫过整片海的那道大浪；v0→v1 从画面哪儿推到哪儿，top 最高多高 */
 /** 一道长浪。big 扫过整片海的那道；open 远海里一阵阵滚过去的（不碎、比近岸的矮一点） */
-export interface Swell { big: boolean; open?: boolean; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
+export interface Swell { big: boolean; open?: boolean; /** 远海那种：从起浪的地方已经滚了几米（v0、v1 就是从几米到几米） */ far?: number; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
 
 export interface SkiffState {
   x: number; z: number; yaw: number; vx: number; vz: number;

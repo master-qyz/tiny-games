@@ -13,7 +13,7 @@ import { LAYER } from '../src/render/shared';
 import { Rng } from '../src/core/rng';
 import type { SeaState, Swell } from './api';
 import type { Fx } from './fx';
-import { BAY, REEFS, SURF, at, uv } from './map';
+import { BAY, O, REEFS, SURF, at, uv } from './map';
 import { CARRY, swellAt } from './swell';
 import { G } from './spec';
 
@@ -102,7 +102,7 @@ export class Surf {
   place(s: SeaState, dt: number) {
     const o = this.st.ocean, b = s.boat; this.uT.value += dt; for (let i = 0; i < SLOTS; i++) this.sw[i]!.w = 0; this.fx.waves.begin(); const W = WET.uSetW.value, H = WET.uSetH.value, hk = s.hooked ?? b; let nw = 0; WET.uSetKeep.value.set(b.x, b.z, hk.x, hk.z); this.crest.visible = false; this.big.uBoat.value.set(b.x, b.z);
     for (const q of s.swells) {
-      const v = uv(q.x, q.z).v, v0 = this.last.get(q.id) ?? v; this.last.set(q.id, v); if (q.h < 0.02) continue; /* 还没起来的先不报：格子里留着上一道的旧样子 */
+      const v = -(q.x - O.x) * Math.sin(q.yaw) - (q.z - O.z) * Math.cos(q.yaw) /* 照它自己走的方向量，哪边来的都行 */, v0 = this.last.get(q.id) ?? v; this.last.set(q.id, v); if (q.h < 0.02) continue; /* 还没起来的先不报：格子里留着上一道的旧样子 */
       let k = this.slot.get(q.id); if (k === undefined) { const last = q.big ? 3 : q.open ? 5 : 2; k = q.big ? 3 : q.open ? 4 : 0; while (k < last && this.taken(k)) k++; this.slot.set(q.id, k); } this.fx.waves.set(k, q.x, q.z, q.yaw, q.w, q.h, q.half); if (nw < SLOTS) { W[nw]!.set(q.x, q.z, -Math.sin(q.yaw), -Math.cos(q.yaw)); H[nw++]!.set(q.h, q.w, q.half, 0); } this.sw[k]!.set(q.x, q.z, q.yaw, q.h); this.sb[k]!.set(q.half, q.speed, q.w, q.big ? 1 : 0);
       if (q.big || q.open) { this.roll(q, v0, v, s, dt); continue; } if (v < SURF.v1 - 6) continue; // 一段段碎在礁上：留下白沫，近了还溅水
       for (const p of this.hit) { const k = p.v - 2.4; if (!(v0 < k && v >= k)) continue; const e = q.h / G.swell.h; o.foam(p.x, p.z, 3.4, 0.85 * e); o.disturb(p.x, p.z, 1.6, 0.5 * e); if (Math.hypot(p.x - b.x, p.z - b.z) < 46) this.fx.spray.toss(p.x, p.z, 7, { R: 1.4, out: 1.8, up: 4.6 * e + 0.8, r: 0.11, vx: -Math.sin(q.yaw) * 2.4, vz: -Math.cos(q.yaw) * 2.4 }); }
@@ -112,10 +112,10 @@ export class Surf {
   private taken(k: number) { for (const v of this.slot.values()) if (v === k) return true; return false; }
   /** 大浪：浪头卷着一道水帘，推过礁柱撞出一片白，走过的水面留下一绺绺的沫。远海滚过去的也走这儿：没有水帘，撞得轻、留的沫少 */
   private roll(q: Swell, v0: number, v: number, s: SeaState, dt: number) {
-    const st = this.st, o = st.ocean, b = s.boat, m0 = q.big ? 1 : 0.55, e = (q.h / q.top) * m0, fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), c = uv(q.x, q.z).u, by = uv(b.x, b.z), y = st.seaAt(b.x, b.z) - swellAt(s.swells, b.x, b.z); if (q.big) { this.crest.visible = q.h > 0.6; this.big.uBig.value.set(q.x, q.z, q.yaw, q.h); this.big.uBigB.value.set(q.half, clamp(y, -0.4, 0.4), q.w, 0); }
-    if ((this.froth += dt * 26 * e) > 1) { const n = Math.min(4, Math.floor(this.froth)); this.froth -= n; for (let i = 0; i < n; i++) { const p = at(clamp(by.u + (rnd() - 0.5) * 84, c - q.half * 0.85, c + q.half * 0.85), v - q.w * (0.25 + 0.5 * rnd())); o.foam(p.x, p.z, 1.5 + 2.4 * rnd(), 0.42 * e); } }
-    for (const r of s.rocks) { const p = uv(r.x, r.z); for (const [k, big] of [[p.v - r.r - 1.2, 1], [p.v + r.r * 0.2, 0]] as const) { // 先拍在正面，再从两边卷过去
-      if (!(v0 < k && v >= k) || Math.abs(p.u - c) > q.half * 0.84 || q.h < 0.5) continue; const far = Math.hypot(r.x - b.x, r.z - b.z), d = r.r + 0.4; for (let i = -2; i < 3; i++) { const a = i * 0.55 + (big ? 0 : Math.PI), x = r.x - (fx * Math.cos(a) - fz * Math.sin(a)) * d, z = r.z - (fz * Math.cos(a) + fx * Math.sin(a)) * d; o.foam(x, z, 2.6, 0.95 * e); }
+    const st = this.st, o = st.ocean, b = s.boat, m0 = q.big ? 1 : 0.55, e = (q.h / q.top) * m0, fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), across = (x: number, z: number) => (z - O.z) * fx - (x - O.x) * fz, c = across(q.x, q.z), bu = across(b.x, b.z), y = st.seaAt(b.x, b.z) - swellAt(s.swells, b.x, b.z); if (q.big) { this.crest.visible = q.h > 0.6; this.big.uBig.value.set(q.x, q.z, q.yaw, q.h); this.big.uBigB.value.set(q.half, clamp(y, -0.4, 0.4), q.w, 0); }
+    if ((this.froth += dt * 26 * e) > 1) { const n = Math.min(4, Math.floor(this.froth)); this.froth -= n; for (let i = 0; i < n; i++) { const pu = clamp(bu + (rnd() - 0.5) * 84, c - q.half * 0.85, c + q.half * 0.85), pv = v - q.w * (0.25 + 0.5 * rnd()); o.foam(O.x - fz * pu + fx * pv, O.z + fx * pu + fz * pv, 1.5 + 2.4 * rnd(), 0.42 * e); } }
+    for (const r of s.rocks) { const ru = across(r.x, r.z), rv = (r.x - O.x) * fx + (r.z - O.z) * fz; for (const [k, big] of [[rv - r.r - 1.2, 1], [rv + r.r * 0.2, 0]] as const) { // 先拍在正面，再从两边卷过去
+      if (!(v0 < k && v >= k) || Math.abs(ru - c) > q.half * 0.84 || q.h < 0.5) continue; const far = Math.hypot(r.x - b.x, r.z - b.z), d = r.r + 0.4; for (let i = -2; i < 3; i++) { const a = i * 0.55 + (big ? 0 : Math.PI), x = r.x - (fx * Math.cos(a) - fz * Math.sin(a)) * d, z = r.z - (fz * Math.cos(a) + fx * Math.sin(a)) * d; o.foam(x, z, 2.6, 0.95 * e); }
       if (far > 80) continue; const x = r.x - fx * d, z = r.z - fz * d; if (big) { for (const a of [0, -0.85, 0.85]) { const c1 = Math.cos(a), s1 = Math.sin(a), D = d + 0.7, X = r.x - (fx * c1 - fz * s1) * D, Z = r.z - (fz * c1 + fx * s1) * D, m = a ? 0.75 : 1; this.fx.spray.hit(X, Z, (4 + 1.8 * e) * (a ? 0.7 : 1), { tall: 1.9 * e + 0.2, n: 14, vx: fx * 2, vz: fz * 2, quiet: !!a }); // 迎面拍开三蓬，白雾顺着石面往上窜
           for (let i = 0; i < 3; i++) this.fx.pops.add({ x: X, y: q.h * 0.7 + i * 1.1 * m, z: Z, kind: P.soft, r0: 0.9, r1: (2.3 - 0.4 * i) * m + 0.4, life: 0.42 + 0.1 * i, t0: 0.05 * i, a: WHITE, b: [0.75, 0.96, 1], al: 0.55 * e, vy: 3.4 - 0.6 * i, up: 1.5 }); } this.fx.spray.toss(x, z, 36, { R: r.r * 0.9, out: 5, up: 10 * e + 1, r: 0.23, y: q.h, vx: fx * 1.5, vz: fz * 1.5 }); }
       else for (const m of [-1, 1]) this.fx.spray.toss(r.x - fz * m * d, r.z + fx * m * d, 14, { R: 0.7, out: 3.2, up: 6.5 * e, r: 0.14, y: q.h * 0.8, vx: fx * 5, vz: fz * 5 }); } }

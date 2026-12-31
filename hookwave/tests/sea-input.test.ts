@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SeaCam } from '../sea/cam';
 import { Input } from '../sea/input';
 import { FACE, K } from '../sea/map';
-import { F, sea } from '../sea/measure';
+import { F, sea, tempered } from '../sea/measure';
+import { SeaBot } from '../sea/bot';
 
 type Fn = (e: unknown) => void;
 class Fake { on = new Map<string, Fn[]>(); style: Record<string, string> = {}; hidden = false; addEventListener(k: string, f: Fn) { this.on.set(k, [...(this.on.get(k) ?? []), f]); } setPointerCapture() { /* 用不着 */ } hasPointerCapture() { return true; } focus() { /* 用不着 */ } fire(k: string, e: object) { for (const f of this.on.get(k) ?? []) f({ type: k, preventDefault() { /* 用不着 */ }, target: null, buttons: 1, button: 0, touches: [], ...e }); } }
@@ -47,4 +48,9 @@ describe('空处左右滑，水平转镜头', () => {
   it('键盘 Q、E 转，鼠标右键拖也转，都不收线', () => { const { i, at, wait, key } = hands(); key('KeyQ'); wait(0.5); key('KeyQ', false); wait(1); const l = i.look; expect(l).toBeGreaterThan(0.6); key('KeyE'); wait(0.5); key('KeyE', false); wait(1); expect(i.look).toBeCloseTo(0, 1); const m = { pointerType: 'mouse', button: -1, buttons: 2 }; at('pointerdown', 9, 500, 500, { ...m, button: 2 }); at('pointermove', 9, 600, 500, m); const o = wait(0.2); expect(o.reel).toBe(false); expect(i.look).toBeGreaterThan(0.3); });
   it('转过九十度，推「上」船照样往画面里走，推「右」就往画面右边走', () => { for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) for (const [x, y] of [[0, 1], [1, 0]] as const) { const g = sea(3, 0, 0), b = g.s.boat; g.s.fish.length = 0; FACE.yaw = K + a; for (let t = 0; t < 2.5; t += F) g.tick(F, { x, y, reel: false, look: a }); const c = Math.cos(FACE.yaw), n = Math.sin(FACE.yaw), u = c * b.vx - n * b.vz, v = -n * b.vx - c * b.vz; expect(b.speed).toBeGreaterThan(8); expect((u * x + v * y) / b.speed, `转 ${a.toFixed(1)} 推 ${x},${y}`).toBeGreaterThan(0.97); } });
   it('镜头绕着船转：船在画面里纹丝不动，转到哪边都是平平地看过去', () => { const g = sea(3, 0, 0), s = g.s, c = new THREE.PerspectiveCamera(50, 1.44, 0.1, 900), cam = new SeaCam(), p = new THREE.Vector3(), i = { x: 0, y: 0, reel: false }; s.fish.length = 0; s.swells.length = 0; for (let n = 0; n < 60; n++) cam.apply(c, s, F, i); p.set(s.boat.x, 0, s.boat.z).project(c); const x = p.x, y = p.y; for (let a = 0; a < 6.4; a += 0.05) { FACE.yaw = K + a; cam.apply(c, s, F, i); p.set(s.boat.x, 0, s.boat.z).project(c); expect(Math.hypot(p.x - x, p.y - y)).toBeLessThan(0.02); expect(Math.abs(Math.cos(c.rotation.y - FACE.yaw) - 1)).toBeLessThan(1e-9); } });
+  it('打着架、镜头一直在转、还猛甩，鱼和船一帧都不许出画：平板、手机横屏都是（鲯鳅蹦出老远、手机上猛甩时原来会掉出去）', () => {
+    const V = new THREE.Vector3(), turn = [() => 0, (t: number) => 1.6 * Math.sin(t * 1.3), (t: number) => Math.floor(t / 3) * 2.4 + 2.4 * Math.min(1, (t % 3) / 0.5)]; let out = 0, n = 0;
+    for (const asp of [1180 / 820, 844 / 390]) for (const [k, L] of turn.entries()) for (const T of ['double', 'high', 'skip'] as const) { const g = tempered(T, 8 + k, 14, -50), s = g.s, b = new SeaBot({ fight: 'straight', react: 0.25 }), cam = new SeaCam(), c = new THREE.PerspectiveCamera(56, asp, 0.1, 900); FACE.yaw = K + L(0); for (let t = 0; t < 30 && s.hooked; t += F) { const l = L(t), o = b.play(s), C = Math.cos(l), S = Math.sin(l), i = { ...o, x: C * o.x + S * o.y, y: C * o.y - S * o.x, look: l }; FACE.yaw = K + l; g.tick(F, i); cam.apply(c, s, F, i); for (const q of [s.boat, s.hooked]) if (q) { V.set(q.x, q === s.boat ? 0.8 : Math.max(q.y, -1.5), q.z).project(c); n++; if (Math.abs(V.x) > 1 || V.y < -1 || V.y > 1.02) out++; } } }
+    expect(n).toBeGreaterThan(15000); expect(out).toBe(0);
+  }, 60000);
 });
