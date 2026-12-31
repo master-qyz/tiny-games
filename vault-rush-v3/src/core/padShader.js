@@ -35,7 +35,7 @@ vec3 playEdge(vec3 c, vec2 q, vec4 e) {
   if (e.y > 0.) {
     float r = length(vec2((1.-p.x)/${num(alarm.side)},p.y/${num(alarm.height)}));
     float k = r < ${num(alarm.knee)} ? mix(${num(alarm.peak)},${num(alarm.mid)},r/${num(alarm.knee)}) : ${num(alarm.mid)} * max(0.,1.-r)/(1.-${num(alarm.knee)});
-    float v = clamp((length(p)/sqrt(2.)-${num(alarm.inner)})/(${num(alarm.outer)}-${num(alarm.inner)}),0.,1.) * e.x;
+    float v = clamp((length(p)/1.41421-${num(alarm.inner)})/(${num(alarm.outer)}-${num(alarm.inner)}),0.,1.) * e.x;
     c = mix(c,vec3(${alarm.rim.map(num)})/255.,v);
     return mix(c,vec3(${alarm.lamp.map(num)})/255., k * (q.x < 0. ? e.y : 1.+${num(alarm.floor)}-e.y));
   }
@@ -61,7 +61,7 @@ vec3 playGrade(vec3 c, inout float a){
   c = clamp(c, 0., 1e4) * pfGrade.x * vec3(1. + .07 * pfGrade.w, 1., 1. - .1 * pfGrade.w);
   float cover = 1.;
   #ifdef PLAY_MULTIPLY
-    return pow(c, vec3(1./2.2));
+    return pow(max(c, 0.), vec3(1./2.2));
   #elif defined(PLAY_ADD) || defined(PLAY_LIGHT)
     // 加色灯用显卡的 1-DstColor：同样的红光在暗地上亮，在白墙上少添一点，灯罩外的黑边完全不添色。
     #ifdef PLAY_ADD
@@ -70,7 +70,7 @@ vec3 playGrade(vec3 c, inout float a){
     // 单色警灯在浅地砖上容易发灰，按最亮通道调强度，保留细弱的蓝、绿色。
     float p = max(c.r,max(c.g,c.b));
     float mono = smoothstep(0.,max(p,1e-5),p-max(min(c.r,c.g),min(max(c.r,c.g),c.b)));
-    c *= mix(inversesqrt(c + pfBase.z),vec3(inversesqrt(p + pfBase.z) * ${num(PAD_RENDER.siren)}),mono);
+    c *= mix(inversesqrt(max(c + pfBase.z, 1e-5)),vec3(inversesqrt(max(p + pfBase.z, 1e-5)) * ${num(PAD_RENDER.siren)}),mono);
     cover = 0.;
   #elif defined(PLAY_PRE) || defined(PLAY_ALPHA) || defined(PLAY_SEAM) || defined(PLAY_SPRITES)
     // 烟、门缝和星星一层里既有遮挡也有发光。估算底色混合后的增量，不给透明的部分再染一次色。

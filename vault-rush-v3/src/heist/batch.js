@@ -41,7 +41,7 @@ export class ToyBatch {
       const k = kindOf(o); if (!k) return; const g = k === 1 ? o.geometry : tint(o.geometry, o.material);
       if (!geos.has(g)) { geos.set(g, -1); nv += g.attributes.position.count; ni += g.index.count; } list.push([o, g]);
     });
-    if (!list.length) return; const M = (this.mesh = new Toys(list.length, nv, ni, batMat)); M.recs = this.recs; M.name = 'batch'; if (this.S.engine.fastPath) M.sortObjects = M.matrixAutoUpdate = M.matrixWorldAutoUpdate = false; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.layers.mask = ALL;
+    if (!list.length) return; const M = (this.mesh = new Toys(list.length, nv, ni, batMat)); M.recs = this.recs; M.name = 'batch'; if (this.S.engine?.fastPath) M.sortObjects = M.matrixAutoUpdate = M.matrixWorldAutoUpdate = false; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.layers.mask = ALL;
     for (const [o, g] of list) {
       let id = geos.get(g); if (id < 0) geos.set(g, (id = M.addGeometry(plain(g))));
       const e = { o, id: M.addInstance(id), geo: o.geometry, mat: o.material, mask: o.layers.mask, cast: o.castShadow, on: false, vis: true, at: new Float32Array(16) }; M.setVisibleAt(e.id, (e.vis = false)); this.recs.push(e); o.layers.mask = 0; e.at[15] = 2;
