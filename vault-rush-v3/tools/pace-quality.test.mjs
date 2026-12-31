@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {track,sweep,VOICES} from '../src/audio/synth.js';
 globalThis.document ??= {hidden:false}; globalThis.matchMedia ??= ()=>({matches:true});
-const {Engine}=await import('../src/core/engine.js');
+const {Engine}=await import('../src/core/engine.js'),{PACE}=await import('../src/data/tune/quality.js');
 function walk(title, schedule, learned=null) {
   const clock=performance.now; let t=0, saved, count=0, minute=1, low=false; performance.now=()=>t;
-  const e=Object.create(Engine.prototype);Object.assign(e,{learned,_fps:{},_apply(){},resize(){},onlearn(v){saved=v;}});
+  const e=Object.create(Engine.prototype);Object.assign(e,{learned,_fps:{},_apply(){this.fastPath=true;},resize(){},shadows(){},post:{},onlearn(v){saved=v;}});
   try {
     e.setQuality('auto'); e.rest('heist'); const start=e.level;
     while(t<240000) {
@@ -20,18 +20,28 @@ function walk(title, schedule, learned=null) {
   }finally{performance.now=clock;}
 }
 test('慢慢变热，凉下来和黑幕试画都不回升，下一次从记住的级别起步',()=>{
-  const {e,start,saved}=walk('变热',t=>[16.7+Math.min(t,70)*.035,7], 'high');
-  assert.equal(start,5);assert.ok(e.level<start);const l=e.level;e._judge(2,l);assert.equal(e.level,l);assert.equal(walk('再来',()=>[16.67,6],saved).start,l);
+  const {e,start,saved}=walk('变热',(t,e)=>[(t*7.3)%1<Math.min(t,70)/70*.35*(e.level-4)/3?33.34:16.67,7], 'high');
+  assert.equal(start,7);const l=e.level;assert.ok(l<7&&l>=3,'停在 '+l);e._judge(2,l);assert.equal(e.level,l);assert.ok(walk('再来',()=>[16.67,6],saved).start<=l);
 });
-test('22 毫秒主线程、假锁帧、真省电、零星停顿、交替轻重',()=>{
-  for(const [title,cpu,probe,cause] of [['主线程',22,6,'cpu'],['显卡',3,29,'gpu'],['省电',3,6,'lock']]){
-    const {e}=walk(title,()=>[1000/30,cpu,'heist',probe]);assert.equal(e.level,0);assert.equal(e.cause,cause);assert.equal(e.locked,cause==='lock');assert.equal(e.capped,cause==='gpu');assert.equal(e.limit,cause==='gpu'?30:60);
+// 60 赫兹屏幕上，显卡多用一点就要等到下一拍
+const beat=(ms)=>Math.max(1,Math.ceil(ms/16.7))*16.67, WORK=PACE.work;
+test('顿的原因不在清晰度就不降：主线程忙、系统锁 30、隔一会儿顿一下，最多试降一窗就升回来',()=>{
+  for(const [title,f,cause] of [['主线程',()=>[1000/30,22],'cpu'],['省电',()=>[1000/30,3],'lock'],['密集顿',(t)=>[t*1000%130<17?58:16.67,3],'other']]){
+    let low=0;const {e}=walk(title,(t,e)=>{if(e.level<7)low+=1/45;const [g,w]=f(t);return [g,w,'heist'];});
+    assert.equal(e.level,7,title);assert.equal(e.cause,cause,title);assert.equal(e.limit,60,title);assert.equal(e.locked,cause==='lock',title);assert.ok(low<8,title+' 糊了 '+low+' 秒');
   }
-  const {e}=walk('偶发',t=>[t%7<.02?190:16.68,6]);assert.equal(e.level,5);
-  const r=walk('换场',t=>t%60<30?[23,13,'heist']:[16.67,4,'street']);assert.equal(r.e.level,5);assert.equal(r.e.stood.heist.l,0);
+  const a=walk('平板上量到的那种',t=>[t%.4<.017?55:16.67,2]);assert.ok(a.e.level>=7);assert.equal(a.e.cause,'');
+  const {e}=walk('偶发',t=>[t%7<.02?190:16.68,6]);assert.ok(e.level>=7);
+});
+test('显卡真画不动才降，降到刚好画得动；两次没撑住的那级以后不再试',()=>{
+  const mid=walk('中等显卡',(t,e)=>[beat(11.5*WORK[e.level]),3,'heist']);assert.equal(mid.e.level,6);
+  assert.equal(walk('中等再来',(t,e)=>[beat(11.5*WORK[e.level]),3,'heist'],mid.saved).e.level,6);
+  const old=walk('旧平板',(t,e)=>[beat(24*WORK[e.level]),3,'heist']);assert.ok(old.e.level>=2&&old.e.level<=3,'停在 '+old.e.level);assert.equal(old.e.capped,false);
+  let cap=0;const dead=walk('太慢',(t,e)=>{if(e.capped)cap+=1/30;return [beat(60*WORK[e.level]),3,'heist',29];});assert.equal(dead.e.level,0);assert.ok(cap>120,'最低级也跑不动，多半时间该锁 30');
+  const r=walk('换场',(t,e)=>t%60<30?[beat(24*WORK[e.level]),5,'heist']:[16.67,4,'street']);assert.equal(r.e.kind,'street');assert.ok(r.e.level>=7);assert.ok(r.e.stood.heist.l<=4);
 });
 test('帧数还够时也认得升温，换场景后沿用这次开机的上限',()=>{
-  const {e}=walk('升温预警',t=>[1000/60,9+Math.min(60,t)*.035]); assert.equal(e.ceiling,4);e.rest('street');assert.equal(e.level,4);
+  const {e}=walk('升温预警',t=>[1000/60,9+Math.min(60,t)*.035]); assert.equal(e.ceiling,6);e.rest('street');assert.equal(e.level,6);
 });
 test('高刷限帧、最低档稳帧和记录环绕',async()=>{
   const {FrameLog,nextFrame}=await import('../src/core/performance.js');
@@ -66,15 +76,15 @@ test('低档要分清主线程，真慢限帧后平稳二十秒重试，稳档�
   const {e,saved}=walk('降温', (t,e)=>{
     if(e.capped && !at)at=t;
     if(at && !e.capped && !retry)retry=t;
-    return [retry?1000/60:1000/32,4,'heist',29];
+    return [retry?1000/60:beat(60*WORK[e.level]),4,'heist',29];
   });
   assert.ok(at>0&&retry-at>=19.95&&retry-at<20.1);assert.equal(e.limit,60);assert.equal(e.capped,false);
-  assert.equal(walk('记住',()=>[16.67,4],saved).start,0);
+  assert.equal(walk('记住',()=>[16.67,4],saved).start,saved.levels.heist);
   const r=walk('忙闲交替',t=>[1000/34,t*34%4<1?22:3,'heist',28]);assert.equal(r.e.limit,60);
 });
 test('黑幕试画有余量，高刷丢一拍不追帧，长短帧插值后不漂移',async()=>{
   const {frameTime,nextFrame}=await import('../src/core/performance.js');
-  const e=Object.create(Engine.prototype);Object.assign(e,{_fps:{},_apply(){},resize(){}});e.setQuality('auto');e.rest('heist');e._judge(24,5);assert.ok(e.level<=1);
+  const e=Object.create(Engine.prototype);Object.assign(e,{_fps:{},_apply(){},resize(){}});e.setQuality('auto');e.rest('heist');e._level(5);e._judge(24,5);assert.equal(e.level,5,'来回等显卡的试画不能太当真');e._judge(40,5);assert.ok(e.level<=1);
   let due=0,last=-10;
   for(let i=0;i<1200;i++){if(i===40)continue;const d=nextFrame(i*1000/120+Math.sin(i)*1.4,due,60);if(d){assert.ok(i-last>=2);due=d;last=i;}}
   const clock={};let sum=0;
@@ -109,4 +119,15 @@ test('公路街区前后移动只改绘制范围，跳过断桥，路面和路�
   assert.equal(r.groups.get(0),parts);assert.deepEqual(geo[0].drawRange,{start:step,count:3*step});
   parts.forEach(({mesh},i)=>assert.equal(mesh.geometry,geo[i]));
   geo.flatMap(g=>[g.index,...Object.values(g.attributes)]).forEach((a,i)=>{assert.equal(a.array,before[i][0]);assert.equal(a.version,before[i][1]);});
+});
+
+test('稳住十秒往更清晰升，投影和辉光跟着变细；没撑住退一级，等一分钟再试，再不行就记住',()=>{
+  const clock=performance.now;let t=0,saved;performance.now=()=>t;
+  const device=(learned)=>{const e=Object.assign(Object.create(Engine.prototype),{learned,_fps:{},post:{},shadows(){},_apply(){this.fastPath=true;this.cfg=this._config();},resize(){},onlearn(q){saved=q;}});e.setQuality('auto');e.rest('heist');return e;};
+  const run=(e,secs,gap)=>{for(const end=t+secs*1000;t<end;){const g=gap?gap(e):16.67;t+=g;e._adapt(g/1000,4);}};
+  try {
+    const e=device();assert.equal(e.level,7);assert.equal(e.quality,'mid');run(e,20);assert.equal(e.level,8);assert.equal(e.cfg.map,1024);assert.equal(e.post.cfg.down,1);
+    const heavy=(e)=>e.level===8?33.34:16.67;run(e,15,heavy);assert.equal(e.level,7);run(e,40,heavy);assert.equal(e.level,7,'一分钟内不再试');run(e,60,heavy);assert.equal(e.level,7);assert.equal(saved.levels['top:heist'],7);
+    const next=device(saved);run(next,100,heavy);assert.equal(next.level,7);next.headroom(true);assert.equal(next.saved['top:heist'],undefined);run(next,20);assert.equal(next.level,8);
+  } finally {performance.now=clock;}
 });

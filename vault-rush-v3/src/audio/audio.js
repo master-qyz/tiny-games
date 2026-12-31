@@ -2,6 +2,7 @@
 //   音效 → 干声/两档混响 ┐
 //   循环 → loopBus ──────┼→ sfxBus ┐
 //   配乐 → 暂停低通 → 闪避 → musicBus ┴→ 压限 → 软削波 → 输出
+import { PACE } from '../data/tune/quality.js';
 import { makeRng, clamp } from '../core/util.js';
 import { SFX, SFX_NAMES, BLOCKS, renderVariant } from './sfx.js';
 import { LOOPS, LOOP_NAMES, LOOP_BLOCKS, LoopVoice, loopBuffers, loopReady, putLoop, dropLoop } from './loops.js';
@@ -121,7 +122,11 @@ export class AudioMan {
     for (const [n, [l, r]] of this._wantLoops) this.loop(n, l, { rate: r });
     this._wantLoops.clear();
     // 独立心跳驱动音序器：主循环掉帧、暂停、切场景都不断拍
-    this._timer = setInterval(() => { sweep(this.ctx); this._pump(); }, 60);
+    // 正常出帧时 update 已经把音符排到半秒后。定时器只在漏帧、停更时接班。
+    this._timer = setInterval(() => {
+      sweep(this.ctx);
+      if (this._lastTick==null || this.ctx.currentTime-this._lastTick >= PACE.heartbeat/1000) this._pump();
+    }, PACE.heartbeat);
     if (navigator.webdriver) this._warmUp();
   }
   // 只在取样时加总，含交叉淡化中尚未收掉的旧曲和延迟播放的声部

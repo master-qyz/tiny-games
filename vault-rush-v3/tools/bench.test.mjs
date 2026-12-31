@@ -97,3 +97,50 @@ test('十一项各跑足四秒，逐项撤销开关，J 跟屏幕走，K 换旧�
     assert.equal(game.engine.scale,1);assert.equal(game.engine.pw,1000);assert.equal(renderer.shadowMap.enabled,true);
   } finally { performance.now=now; if (raf) globalThis.requestAnimationFrame=raf; else delete globalThis.requestAnimationFrame; }
 });
+
+test('二版：三次正常、加倍像素和搬钱都平稳才建议升档，掉帧、没装车、换画质都不算',async()=>{
+  const {diagnosis}=await import('../src/ui/bench.js');
+  const rows=Array.from(BENCH.check.order+'MN',mode=>({mode,n:150,fps:60,slow:17,over:0,stalls:0,pixels:mode==='L'?1988000:1000000}));
+  assert.equal(rows.filter(r=>r.mode==='A').length,3);
+  const d=(edits={},info={})=>diagnosis(rows.map(r=>({...r,...edits[r.mode]})),{cargo:23,cap:60,hz:60,...info},[]);
+  assert.equal(d().sharp,true);
+  for (const patch of [{L:{fps:56}},{L:{pixels:1000000}},{N:{pixels:600000}},{N:{over:8}},{A:{slow:28}},{A:{stalls:1}}]) assert.equal(d(patch).sharp,false);
+  assert.equal(d({},{cap:30}).sharp,false);assert.equal(d({},{cargo:0}).sharp,false);
+  rows[0].fps=45;assert.equal(d().sharp,false);assert.match(d().why,/波动|vary/);
+});
+test('慢帧在下一帧落账，同帧拆旧造新照记，离场还原 three 的计数器',async()=>{
+  const {watch,record}=await import('../src/ui/benchFrames.js');
+  const memory={textures:3,geometries:4},programs=[],info={memory,programs},log=[],samples=[];
+  const meter=watch({engine:{renderer:{info}},cur:{},ui:{}});
+  try {
+    info.memory.textures--;info.memory.textures++;info.memory.geometries++;programs.push({});programs.pop();
+    record(meter,log,'M',samples,{t:1000,update:2,submit:4},1051,500);
+    record(meter,log,'N',samples,{t:1051},1076,500);
+    assert.equal(samples.length,2);assert.equal(log.length,1);
+    assert.deepEqual(log[0],{t:1000,key:'M',sec:.5,ms:51,update:2,submit:4,pg:1,geo:1,tex:1,mask:0});
+    assert.equal(samples[1].tex,0);
+  } finally {meter.close();}
+  assert.equal(info.memory,memory);assert.equal(memory.geometries,5);assert.ok(!Object.hasOwn(programs,'push'));
+});
+
+test('二版在目标缓冲和还原后各预热一次，晚到的程序只记补热，像素翻倍后恢复',async()=>{
+  const raf=globalThis.requestAnimationFrame, now=performance.now, targets=[], rt={};
+  let t=0, target, draws=0;
+  const info={autoReset:true,programs:[],render:{calls:1,triangles:3},reset(){}};
+  const renderer={info,shadowMap:{enabled:true},setRenderTarget(v){target=v;}};
+  const e={renderer,fastPath:true,scale:1,pw:1000,ph:600,limit:60,post:{rt},_adapt(){},
+    pad:{async compile(){targets.push(target);info.programs.push({});t+=300;}},
+    render(_s,_c,_dt,direct){if(direct && ++draws===42){info.programs.push({});t+=180;}},
+    resize(){this.pw=this.scale*1000;this.ph=this.scale*600;}};
+  const game={ctx:{},ui:{root:{}},engine:e,cur:{scene:{},phase:'play',guards:{list:[],spawn(){this.list.push({});}},player:{pos:{set(){}}},grid:{X:x=>x,Z:z=>z},input:{},cam:{}},
+    start(){this.ctx.prepareBank(this.cur);},step(){}};
+  try {
+    performance.now=()=>t;globalThis.requestAnimationFrame=cb=>cb(t+=1000/60);
+    const r=await measure(game,{progress(){},show(){}},0,{...BENCH.check,order:'DLA'});
+    assert.deepEqual(targets,[null,rt]);assert.equal(target,null);
+    const [d,l,a]=r.rows;assert.equal(d.late,1);assert.equal(d.warm,2);assert.equal(d.over,0);
+    assert.equal(r.log.filter(f=>f.late&&f.pg).length,1);assert.equal(Math.round(d.fps),60);
+    assert.equal(a.pixels,600000);assert.equal(l.pixels,1192860);assert.equal(e.scale,1);
+    assert.ok(!Object.hasOwn(info.programs,'push'));
+  } finally {performance.now=now;if(raf)globalThis.requestAnimationFrame=raf;else delete globalThis.requestAnimationFrame;}
+});

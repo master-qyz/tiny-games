@@ -6,11 +6,15 @@ const DOWN = [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(-90deg)' }],
 
 /** 一张翻牌：静止的上半 u / 下半 l，加一对会动的翻页 fu / fl */
 class Card {
-  constructor(cls = '') { this.v = null; this.el = h('span.fc' + cls, (this.u = h('i.u')), (this.l = h('i.l')), (this.fu = h('i.u.fu')), (this.fl = h('i.l.fl'))); }
+  constructor(cls = '') { this.v = null; this.el = h('span.fc' + cls, (this.u = h('i.u',null,'0')), (this.l = h('i.l',null,'0')), (this.fu = h('i.u.fu',null,'0')), (this.fl = h('i.l.fl',null,'0'))); }
   set(v, flip = true) {
     if (this.v === v) return; const old = this.v ?? v; this.v = v;
-    this.u.textContent = v; this.fl.textContent = v; this.l.textContent = old; this.fu.textContent = old;
-    if (!flip || STILL || old === v) { this.l.textContent = v; return; }
+    // 翻牌只改字。十分位不翻，省下每秒十次给同一半页先写旧数再写新数。
+    const turn=flip && !STILL && old!==v;
+    this.u.firstChild.data = this.fl.firstChild.data = v;
+    this.l.firstChild.data = turn ? old : v;
+    if (!turn) return;
+    this.fu.firstChild.data = old;
     this.fu.animate(DOWN, { duration: 110, easing: 'cubic-bezier(.5, 0, 1, .6)' });
     this.fl.animate(LAND, { duration: 190, delay: 100, easing: 'ease-out', fill: 'backwards' });
   }

@@ -51,7 +51,7 @@ export class StageHud {
   _marks(dt, run, C) {
     const S = this.S, H = this.H, E = H.e, P = S.player, st = C.stage, inn = run && C.item && !C.home && !C.ways.outside(P.pos.x, P.pos.z); if (inn !== this.inn) { this.inn = inn; H.root.classList.toggle('ck-in', inn); }
     this._bang(run && !P.grab && C.phase !== 'leap', C, st.way);
-    if (!inn || P.grab || C.phase === 'leap' || !st.paws.on || st.clock - st.hitT < 1.2) { /* 货刚替人挡了一下：这一秒让给那行字 */ E.ckw.hidden = E.ckg.hidden = true; return; }
+    if (!inn || P.grab || C.phase === 'leap' || !st.paws.on || st.clock - st.hitT < 1.2) { /* 货刚替人挡了一下：这一秒让给那行字 */ if (!E.ckw.hidden) E.ckw.hidden = true; if (!E.ckg.hidden) E.ckg.hidden = true; return; }
     const X = st.exit, g = C.guarded, w = X[st.way], dg = g && X[g] && g !== st.way ? Math.hypot(X[g].x - P.pos.x, X[g].z - P.pos.z) : 99;
     if (dg < 17 && dg > 7 && this._shows(X[g])) this._pin(E.ckg, X[g].x, X[g].z, 3.7, L('有人守', 'Guarded'), dt); else E.ckg.hidden = true;
     const d = w ? Math.hypot(w.x - P.pos.x, w.z - P.pos.z) : 0;

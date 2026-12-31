@@ -11,15 +11,16 @@ export const TOUCH = {
   low: { ...QUALITY.low, msaa: 0, direct: true },
 };
 // touch 6–8 级只加清晰度（约 1.6、2.2、3.6 百万像素），从第 7 级起步。黑幕里试画不超过 lift 毫秒就升一级，超过 tough[0] 才降到 tough[1] 以内：试画要来回等显卡，比平时连着画慢得多，不能太当真。
-// 局内看慢帧占几成，不看平均：隔一会儿顿一下（界面、声音、系统）降清晰度没用。超过 share 才降；降了两级慢帧还有原来的 same 倍，说明不怪清晰度，升回去不再降。
+// 局内看慢帧占几成，不只看平均：隔一会儿顿一下（界面、声音、系统），降清晰度没用。慢帧超过 share 先试降 dive 级看一窗，慢帧和耗时都没好转就升回去，这一场不再降；真好转才降一两级。稳住 climb 秒再往上升。
 export const PACE = {
-  scale: [.7, .85, 1], touch: [.5, .7, .79, .8, .9, 1, 1.25, 1.5, 1.9], work: [.38,.54,.66,.74,.86,1,1.42,1.94,2.96], lift: 9, tough: [26, 20], late: 1.35, share: .12, same: .8, cost: [.22, .42, 1], top: 8, start: 7,
+  scale: [.7, .85, 1], touch: [.5, .7, .79, .8, .9, 1, 1.25, 1.5, 1.9], work: [.38,.54,.66,.74,.86,1,1.42,1.94,2.96], lift: 9, tough: [26, 20], late: 1.35, share: .12, same: .8, gain: .88, dive: 3, climb: 10, still: .03, even: .975, cost: [.22, .42, 1], top: 8, start: 7,
+  detail: [{ map: 768, down: 1 }, { map: 1024, down: 1 }, { map: 1024, down: 1 }], // 6–8 级的投影和辉光也细一点，仍是同一套程序
   slow: 19, fit: 13, fast: 10, idle: 7, busy: 15, jitter: 1.2, lockGap: 1, cap: 60, low: 30, margin: 1.5, gate: 3.5, lag: .008, retry: 20, retryBusy: 12, busyRatio: .1,
   settle: 2500, warm: 4000, seconds: 2.5, panic: 24, bad: 2, patient: 8, mild: 54, drop: 57, floor: 45, learn: 30,
   period: 20, heat: 1.085, rise: 1.02, hotFrame: 17, hotCpu: 10, spike: 42, probe: 3, timeout: 1500,
   clockSpace: { p: 152, s: 92, d: 128 },
   warn: { border: 1.38, x: 7, y: 1.6, tint: [.87,.14,.055], alarm: [.44,.48,.84,0], cam: [.5,0,.62,.4], hot: [.1,0,.62,0], hit: .78, beat: .55, small: .4, pulse: 6.8 },
-  roadGroup: 5, hud: 1 / 30, cloth: 1 / 12, shadowHz: 30, history: 960, sample: 5, badge: .5,
+  heartbeat: 60, roadGroup: 5, hud: 1 / 30, cloth: 1 / 12, shadowHz: 30, history: 960, sample: 5, badge: .5,
 };
 // 黑幕里取五处小样。亮度按 0–255 算，留出抗锯齿、辉光和很小的移动造成的差异。
 export const PAD_RENDER = {

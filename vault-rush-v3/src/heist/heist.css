@@ -130,6 +130,9 @@
 .hh-lock .rp { position: absolute; inset: 0; border-radius: 50%; opacity: 0; box-shadow: 0 0 0 5px #7fe08f, inset 0 0 26px rgba(127, 224, 143, .6); } .hh-lock[data-r=gold] .rp { box-shadow: 0 0 0 6px #ffd257, inset 0 0 30px rgba(255, 210, 87, .7); }
 .hh-lock .hcue { display: inline-flex; align-items: center; gap: 8px; margin-top: 9px; font-size: var(--fs-2); line-height: 30px; padding: 0 14px 0 6px; border-radius: 15px; background: var(--lac); white-space: nowrap; box-shadow: var(--sh-hud); } .hh-lock .hcue kbd[hidden] + span { padding-left: 8px; }
 
+/* 这些小块的尺寸不靠外面的文字。距离跳字和体力环重画只影响各自的小块。 */
+.hh.tch :is(.hh-edge,.hh-sta,.fc,.road,.hh-tip,.hh-stat,.hh-right), .touch[data-layout=heist] .t-btn { contain: layout style; }
+.hh.tch :is(.hh-sta.on,.road .tr) { will-change: transform; }
 /* 边缘指针：水滴形图钉，尖角指向目标 */
 .hh-edge { --c: var(--red); transition: opacity .12s; position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; display: grid; place-items: center; color: #fff8e6; will-change: transform; } .hh-edge > .ic, .hh-edge .gi { position: relative; width: 27px; height: 27px; --i2: var(--c); } .hh-edge .gi .ic { display: block; width: 27px; height: 27px; } .hh-edge > b { position: absolute; top: 48px; font-size: 16px; line-height: 1.2; white-space: nowrap; text-shadow: var(--halo); }
 .hh-edge .hpt { position: absolute; inset: 0; border-radius: 50% 50% 3px 50%; background: radial-gradient(circle, rgba(255, 255, 255, .2), transparent 70%), var(--c); box-shadow: 0 0 0 2.500px #fff8e6, 0 0 12px 3px rgba(24, 10, 6, .38); }

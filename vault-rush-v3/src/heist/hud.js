@@ -18,6 +18,12 @@ import { L } from '../i18n.js';
 import { FlipClock } from './clock.js';
 import { slotsOf } from './take.js';
 
+// 距离和货款每秒变好几次。保留文字节点，免得每次增删孩子都要重查祖先上的 :has。
+function write(el,v) {
+  const node=el.firstChild;
+  if (node?.nodeType===3 && !node.nextSibling && v!=='') node.data=v; else el.textContent=v;
+}
+function hide(el) { if (!el.hidden) el.hidden=true; }
 const _v = new THREE.Vector3(), _p = {};
 const n1 = (v) => String(+v.toFixed(1)); // 2 或 2.5：格数最多写一位小数
 const NS = 'http://www.w3.org/2000/svg';
@@ -103,7 +109,7 @@ export class Hud {
     this._buildLock(); this._holdKey = null; this._keys();
   }
   dispose() { this.ticket.disconnect(); this.boxes?.disconnect(); clearTimeout(this._lt); this.S.ui.floatTop = 0; this.S.engine.hold.vignette = 0; this.root.remove(); }
-  set(k, el, v) { if (this.c[k] === v) return false; this.c[k] = v; el.textContent = v; return true; }
+  set(k, el, v) { if (this.c[k] === v) return false; this.c[k] = v; write(el,v); return true; }
   cls(k, el, name, on) { on = !!on; if (this.c[k] === on) return; this.c[k] = on; el.classList.toggle(name, on); }
   /** 横条长度：按 1/200 取整后才写样式 */
   bar(k, el, v) { v = Math.round(clamp(v, 0, 1) * 200) / 200; if (this.c[k] === v) return; this.c[k] = v; el.style.transform = `scaleX(${v})`; }
@@ -138,7 +144,7 @@ export class Hud {
       const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (hot && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) { if (S.engine.coarse) S.engine.pulse('red', PACE.warn.beat); else this.kick(E.vig, 'throb'); } } this._sec = sec; }
     }
     // 到场前：巡逻车沿着小路往银行开，开到就是安保到；钟走完以后换成引信，走满一格涨一颗星
-    if (!al) { const rd = Math.round((1 - clamp(S.time / run.time, 0, 1)) * 200) / 2; if (this.c.rd !== rd) { this.c.rd = rd; E.car.style.transform = `translateX(${rd}%)`; E.road.style.setProperty('--p', rd / 100); } }
+    if (!al) { const rd = Math.round((1 - clamp(S.time / run.time, 0, 1)) * 200) / 2; if (this.c.rd !== rd) { this.c.rd = rd; E.car.style.transform = `translateX(${rd}%)`; } }
     if (this._rt > 0 && (this._rt -= dt) <= 0) E.radio.hidden = true; if (this._rq && !this._narrow()) { this.radio(...this._rq); this._rq = null; }
     const fz = out ? Math.round(((run.overT % TIME.star) / TIME.star) * 100) : 0; if (this.c.fz !== fz) { this.c.fz = fz; E.fuse.style.transform = `translateX(${fz - 100}%)`; }
     if ((this._kT -= dt) <= 0) { this._kT = 0.2; this._now(); }
@@ -168,7 +174,7 @@ export class Hud {
       if (W) { E.ldB.style.setProperty('--n', W.cap / unit); E.ldB.style.flexGrow = W.cap; }
     }
     this.bar('lf', E.ldF, V.used / V.cap); this.clip('lg', E.ldG, (V.used + fit) / V.cap);
-    const o = Math.min(over, V.used); E.ldR.hidden = !(o > 0); if (o > 0) { E.ldR.style.left = `${((V.used - o) / V.cap) * 100}%`; E.ldR.style.width = `${(o / V.cap) * 100}%`; } E.ldT.hidden = !gem; if (gem) E.ldT.style.width = `${(gem / V.cap) * 100}%`;
+    const o = Math.min(over, V.used); if (E.ldR.hidden === (o > 0)) E.ldR.hidden = !(o > 0); if (o > 0) { E.ldR.style.left = `${((V.used - o) / V.cap) * 100}%`; E.ldR.style.width = `${(o / V.cap) * 100}%`; } if (E.ldT.hidden === !!gem) E.ldT.hidden = !gem; if (gem) E.ldT.style.width = `${(gem / V.cap) * 100}%`;
     if (E.ldB.hidden === !!W) E.ldB.hidden = !W; if (W) { this.bar('le', E.ldE, W.used / W.cap); this.clip('lh', E.ldH, (W.used + Math.min(mine - fit, W.cap - W.used)) / W.cap); }
     if (V.roof) {
       this.cls('lu', E.load, 'full', full); this.set('ll',E.ldL,L('车厢','Cargo Bay')); this.set('ln',E.ldN, `${+V.used.toFixed(1)}/${V.cap}`);
@@ -215,7 +221,7 @@ export class Hud {
     if (P.charge > 0) { ring = P.charge; lock = S.carry.toss.v.lock; } else if (S.interact.alt?.prog > 0) ring = S.interact.alt.prog;
     S.input.setRing('throw', ring, lock ? 'lock' : ''); if (H && !this.lb.throw && !S.interact.alt) S.input.setMood('throw', lock ? 'hot' : '');
   }
-  txt(el, v) { if (el._t === v) return false; el._t = v; el.textContent = v; return true; }
+  txt(el, v) { if (el._t === v) return false; el._t = v; write(el,v); return true; }
   // ---------- 提示票签 ----------
   _tip(dt) {
     const S = this.S, E = this.e, t = S.interact.cur, el = E.tip, P = S.player, H0 = P.held, I = S.input, A = S.interact.alt; this.tipR = null;
@@ -231,20 +237,23 @@ export class Hud {
     const show = !grab && t && !t.quiet && S.phase === 'play' && !(t.busy && !q && (P.speed > 1.2 && this._force < S.t)); // “手里占着”只在停下来或按了键时提示，路过不打扰
     if (S.phase === 'play' || S.phase === 'intro') this._labels(dt, t && !t.dim ? t : q ? this._offer(q, t) : null, H0);
     if (!show) { if (!el.hidden && (grab || S.phase !== 'play' || (this._gone += dt) > TIP.linger)) { el.hidden = E.pick.hidden = true; this._tk = null; } if (!el.hidden) this.tipR = this._tipR; return; } this._gone = 0; // 两样东西中间空一小步，票签留着别闪
-    const k = t.verb + '|' + (t.sub || '') + '|' + (t.tap || '') + '|' + t.val + (t.q || '') + t.mode + t.dim + I.touch + (t.busy ? H0?.kind : '') + '|' + (A?.verb || '') + '|' + (q?.verb || '');
+    // 扫钞和叠金时只改剩余数。票签、按键和进度条不随每一捆重建。
+    const count = t.sh && !q && !A && !t.dim && t.mode!=='dual' && t.sub;
+    const k = t.verb + '|' + (count ? '#' : t.sub || '') + '|' + (t.tap || '') + '|' + t.val + (t.q || '') + t.mode + t.dim + I.touch + (t.busy ? H0?.kind : '') + '|' + (A?.verb || '') + '|' + (q?.verb || '');
     if (k !== this._tk) {
       const fresh = this._tt !== t, open = el.hidden; this._tk = k; this._tt = t; const touch = I.touch, press = (m) => (m === 'hold' ? L('按住', 'Hold') : L('点按', 'Tap')), kb = (m, b = 'action') => (touch && b === 'action' ? h('kbd.tch', press(m)) : key(b)), how = (m, b) => (touch && (b || 'action') === 'action' ? null : h('small.hhw', press(m)));
       const row = (m, txt, cls = '', b) => h('div.rw' + cls, kb(m, b), how(m, b), h('b', txt));
+      this._count = count ? h('small',t.sub) : null;
       const main = q ? (tap ? [h('div.htwo', row('hold', q.verb), row('tap', tap, '.alt'))] : [h('div.kw', kb('hold'), how('hold')), h('div.htx', h('b', q.verb), h('small', q.sub || t.verb))])
         : t.dim ? [icon(t.busy ? { stack: 'stack', sack: 'toss', art: 'fragile', hook: 'winch' }[H0?.kind] || 'lock' : t.lockIc || 'lock'), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)]
         : t.mode === 'dual' ? [h('div.htwo', row('hold', t.verb), row('tap', t.tap, '.alt'))]
         : A ? [h('div.htwo', row(t.mode, t.verb), row(A.sec ? 'hold' : 'tap', A.verb, '.alt', A.key || 'throw'))]
-        : [h('div.kw', kb(t.mode), t.mode === 'hold' ? how('hold') : null), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)];
+        : [h('div.kw', kb(t.mode), t.mode === 'hold' ? how('hold') : null), h('div.htx', h('b', t.verb), this._count || (t.sub ? h('small', t.sub) : null))];
       const val = t.val ? h('em.num', money(t.val)) : t.q ? h('em.num', t.q) : null;
       el.className = 'hh-tip' + (t.dim && !q ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
       if (open) { this.kick(el, 'rise'); this._tipNew = true; } if (fresh) { E.goal._ct = E.arrow._ct = E.mark._ct = 0; /* 水滴这一帧就重挑位置 */ }
-      el.hidden = false;
-    }
+      if (open) el.hidden = false;
+    } else if (this._count && this._count.firstChild.data!==t.sub) this._count.firstChild.data=t.sub;
     const pg = Math.round(clamp(t.prog || 0, 0, 1) * 100); if (this._pg !== pg) { this._pg = pg; this.ring.style.transform = `scaleX(${pg / 100})`; }
     // 位置：跟人不跟目标，固定在脚下，换目标只换字、不挪窝。脚下压住别的面板才换到头顶，换过去就待着，等原来那边空够半秒再回来
     if (!this._tw) { const b = this.body; el.style.transform = `translate(${(b[0]+b[2]) / 2}px,${b[3]+12}px) translateX(-50%)`; return; }
@@ -252,9 +261,9 @@ export class Hud {
     const hit = (up) => { let n = 0; const y = at(up); for (const r of this.rects) n += over(r, x, y, w, hh); return n > w * hh * TIP.cover; };
     if (this._tipNew) { this._tipUp = hit(false) && !hit(true); this._tipT = 0; } else if (this._tipUp ? !hit(false) : hit(false) && !hit(true)) { if ((this._tipT += dt) > TIP.stay) { this._tipUp = !this._tipUp; this._tipT = 0; } } else this._tipT = 0;
     const y = at(this._tipUp), k2 = this._tipNew ? 1 : 1 - Math.exp(-TIP.ease * dt); this._tipNew = false; this._tx = (this._tx ?? x) + (x - (this._tx ?? x)) * k2; this._ty = (this._ty ?? y) + (y - (this._ty ?? y)) * k2;
-    if (t.plug) E.pick.hidden = true; else { // 金色小箭头点在那件东西上头：字不跟着跑，靠它看出说的是哪件
+    if (t.plug) hide(E.pick); else { // 金色小箭头点在那件东西上头：字不跟着跑，靠它看出说的是哪件
       S.engine.project(_v.set(t.x, t.y, t.z), S.camera, _p); const q = E.pick.hidden ? 1 : 1 - Math.exp(-TIP.point * dt); this._px = (this._px ?? _p.x) + (_p.x - (this._px ?? _p.x)) * q; this._py = (this._py ?? _p.y) + (_p.y - (this._py ?? _p.y)) * q;
-      E.pick.style.transform = `translate(${this._px.toFixed(1)}px,${this._py.toFixed(1)}px)`; E.pick.hidden = !(_p.z < 1);
+      E.pick.style.transform = `translate(${this._px.toFixed(1)}px,${this._py.toFixed(1)}px)`; if (E.pick.hidden === (_p.z < 1)) E.pick.hidden = !(_p.z < 1);
     }
     el.style.transform = `translate(${this._tx.toFixed(1)}px,${this._ty.toFixed(1)}px)`; if (el.hidden) el.hidden = false; this._tipR = this.tipR = [x - 4, y - 4, x + w + 4, y + hh + 4];
   }
@@ -311,7 +320,8 @@ export class Hud {
     g.append(svg('path', { d: tk, class: 'tk' }), svg('path', { d: tl, class: 'tl' }), svg('circle', { r: 62, class: 'slot' }));
     o.zone = svg('path', { class: 'zone' }); o.core = svg('path', { class: 'core' }); g.append(o.zone, o.core);
     o.nd = h('i.nd', { html: '<svg viewBox="-104 -104 208 208"><path class="s" d="M-4 14 0-80 4 14z" transform="translate(2 4)"/><path d="M-4.500 16 0-80 0 16z"/><path class="d" d="M0-80 4.500 16H0z"/></svg>' });
-    o.pins = h('div.hpins'); o.tip = h('span'); o.rp = h('i.rp'); o.face = h('div.fcx', g, o.nd, h('i.hcb'), o.pins, o.rp); this.e.lock.append(o.face, h('div.hcue', (o.key = key('action')), o.tip));
+    // 锁盘只提示撬锁。平时动作键在扫钞、搬货之间切换，不必重画藏着的锁盘。
+    o.pins = h('div.hpins'); o.tip = h('span'); o.rp = h('i.rp'); o.face = h('div.fcx', g, o.nd, h('i.hcb'), o.pins, o.rp); this.e.lock.append(o.face, h('div.hcue', (o.key = key('action',{ic:'pick'})), o.tip));
   }
   lock(k, ok = false) {
     const el = this.e.lock, o = this.lk; if (!k) { if (ok) { this._done = true; const L = o.pins.lastChild; L?.classList.add('on'); this.kick(o.rp, 'ring'); this.kick(o.face, 'ok'); clearTimeout(this._lt); this._lt = setTimeout(() => { el.hidden = true; this._done = false; }, 205); } else el.hidden = true; return; }
@@ -332,7 +342,7 @@ export class Hud {
   _edge(el, x, z, y, label, lt, dt, force = false) {
     const S = this.S, W = S.engine.w, H = S.engine.h, lay = this.lay; S.engine.project(_v.set(x, y, z), S.camera, _p); const pad = 46, top = Math.max(PACE.clockSpace[lay] || PACE.clockSpace.d, this.ckB + 30, this.ban ? this.ban + 40 : 0), bot = S.input.touch && lay === 'p' ? 262 : lay === 's' ? 92 : 146;
     const inside = _p.x > pad && _p.x < W - pad && _p.y > top - 34 && _p.y < H - bot + 30 && _p.z < 1;
-    if (inside && !force) { el.hidden = true; return; }
+    if (inside && !force) { hide(el); return; }
     const cx = W / 2, cy = (top + H - bot) / 2; let dx = _p.x - cx, dy = _p.y - cy; if (_p.z > 1) { dx = -dx; dy = -dy; }
     const k = inside ? 1 : Math.min((W / 2 - pad) / Math.max(1, Math.abs(dx)), ((H - bot - top) / 2) / Math.max(1, Math.abs(dy)), 1), x0 = cx + dx * k, y0 = cy + dy * k;
     // 让位：在附近的候选位置里挑一个，不压 HUD、玩家、气泡和先摆好的指针，又离原位最近
@@ -355,16 +365,16 @@ export class Hud {
   }
   _edges(dt) {
     const S = this.S, v = S.van.at, P = S.player, p = P.pos, E = this.e, D = (x, z) => `${Math.round(Math.hypot(x - p.x, z - p.z))}m`;
-    if (S.phase !== 'play' || P.grab) { E.arrow.hidden = E.mark.hidden = E.goal.hidden = true; return; }
+    if (S.phase !== 'play' || P.grab) { hide(E.arrow); hide(E.mark); hide(E.goal); return; }
     this.placed = this.tipR ? [this.tipR] : [];
     // 引导目标优先：在画面外时给一个金色指针
-    const g = S.tut.goal, load = !!(P.held && !P.held.empty || P.bag.length); if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else E.goal.hidden = true;
+    const g = S.tut.goal, load = !!(P.held && !P.held.empty || P.bag.length); if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else hide(E.goal);
     // 面包车：手里有货指车尾，空手（或已经在车旁）指驾驶座
     if (this.delivery) this._edge(E.arrow, v.x, v.rear, S.van.mouth.y, D(v.x,v.rear), E.arrowT, dt);
-    else if (g && (!load || g.ic === 'tab_van')) E.arrow.hidden = true;
+    else if (g && (!load || g.ic === 'tab_van')) hide(E.arrow);
     else { const dr = v.door, seat = !load || Math.hypot(dr.x - p.x, dr.z - p.z) < 3.4, x = seat ? dr.x : v.x, z = seat ? dr.z : v.rear + 1.5; this._edge(E.arrow, x, z, 0, D(x, z), E.arrowT, dt); }
     const d = S.heavy.drag.find((q) => q.s.state === 'jam') || S.heavy.drag[0];
-    if (d) this._edge(E.mark, d.s.x, d.s.z, 3, d.s.state === 'jam' ? L('卡住！踹它', 'Stuck! Kick it') : `${Math.round((d.done / d.len) * 100)}%`, E.markT, dt, true); else E.mark.hidden = true;
+    if (d) this._edge(E.mark, d.s.x, d.s.z, 3, d.s.state === 'jam' ? L('卡住！踹它', 'Stuck! Kick it') : `${Math.round((d.done / d.len) * 100)}%`, E.markT, dt, true); else hide(E.mark);
     this.cls('mj', E.mark, 'jam', d?.s.state === 'jam');
   }
   /** 画面边缘的氛围：警报是左右交替的警灯，最后 15 秒随秒针收紧，被拍到泛黄 */

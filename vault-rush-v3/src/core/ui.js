@@ -70,7 +70,7 @@ export class UI {
   banner(title, sub = '', kind = 'gold', ms = 1800) {
     const el = this.bannerEl;
     clearTimeout(this._bt);
-    el.hidden = true; void el.offsetWidth;
+    // 进场动画都挂在下面新建的子元素上，不必隐藏横幅再强制排版。
     el.className = 'banner ' + kind;
     el.replaceChildren(h('i.band'), h('b', title), sub ? h('span', sub) : '');
     el.hidden = false;

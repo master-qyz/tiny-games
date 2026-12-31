@@ -54,9 +54,14 @@ export class Engine {
   }
   /** 0 低 … 3 极致 */
   get tier() { return TIERS.indexOf(this.quality); }
+  _config() {
+    if (!this.mobile) return QUALITY[this.quality];
+    const extra = P.detail[this._touch - 6];
+    return extra ? {...TOUCH.mid,...extra} : TOUCH[this.quality];
+  }
   _apply() {
     this.pad?.release();
-    const c = (this.cfg = (this.mobile ? TOUCH : QUALITY)[this.quality]);
+    const c = this.cfg = this._config();
     this.renderer.shadowMap.enabled = c.shadow;
     this.shadowMapSize = c.map || 1024;
     this.fastPath = this.mobile && !this.safety.off;
@@ -212,19 +217,29 @@ export class Engine {
   get level() { return this.mobile ? this._touch : this.tier * 3 + P.scale.indexOf(this.scale); }
   get limit() { return Math.min(P.cap, prefs.cap || P.cap, this.auto && this.capped ? P.low : P.cap); }
   _pick(l) { this._touch = l; this.quality = TIERS[this.mobile ? Math.min(1, Math.floor(l / 3)) : Math.floor(l / 3)]; this.scale = this.mobile ? P.touch[l] : P.scale[l % 3]; }
+  /** 体检量过有余量：以前没撑住的记录作废，重新往清晰里试 */
+  headroom(ok) { if (!ok || !this.mobile) return; this.fails = {}; for (const k in this.saved) if (k.startsWith('top:')) delete this.saved[k]; }
   _level(l, calm = P.settle) {
-    const was = this.quality; this._pick(l); this.calm = performance.now() + calm; this.resetPace();
-    if (was !== this.quality) this._apply(); else this.resize(true);
+    const was = this.quality, prev=this._touch; this._pick(l); this.calm = performance.now() + calm; this.resetPace();
+    if (was !== this.quality) this._apply();
+    else {
+      // 两个清晰档只改缓冲尺寸，不重新选材质、编程序或重建后期。
+      if (this.mobile && (l > 5 || prev > 5)) {
+        this.cfg=this._config(); if (this.fastPath) this.post.cfg=this.cfg;
+        this.shadowMapSize=this.cfg.map; this.shadows(); this.shadowAge=Infinity;
+      }
+      this.resize(true);
+    }
   }
   resetPace() {
-    Object.assign(this._fps, { t: 0, n: 0, bad: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
+    Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
     this.trend = { t: 0, n: 0, time: 0, cpu: 0 }; this.locked = false;
   }
   // 各场景分开记。存档只认本设备这套分级表，旧的触屏档第一次读时自动失效。
   rest(name = '') {
     if (this.kind) this.stood[this.kind] = { l: this.level, cap: this.capped, half: this.half };
     if (this.pad) { this.pad.keys.length = 0; this.pad.release(); }
-    this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; const o = this.stood[name];
+    this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; this.blame = this.test = null; const o = this.stood[name];
     this.half = o?.half || false; this.capped = !this.mobile && !this.half && !!o?.cap;
     if (!this.auto) return;
     const saved = this.saved?.[name], l = Math.min(o?.l ?? (Number.isInteger(saved) && saved >= 0 ? saved : this.start ?? this.level), this.ceiling ?? P.top);
@@ -290,10 +305,8 @@ export class Engine {
     const clear = work < P.retryBusy && f.busy <= f.n * P.busyRatio;
     f.t = f.n = f.cpu = f.dev = f.clipped = f.busy = f.late = 0; this.fps = Math.round(fps);
     if (!this.auto || idle) return;
-    const calm = this.mobile && l && late <= P.share, bad = !calm && !(this.mobile && this.blame === this.kind) && rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
-    if (this.mobile && this.fell && !this.capped) { // 降过两级还一样卡：不怪清晰度，升回去，这一处不再降
-      const w = this.fell; if (w.kind !== this.kind || w.l - l < 2) { if (w.kind !== this.kind) this.fell = null; } else if (late > w.late * P.same) { this.blame = this.kind; this.fell = null; this.cause = 'other'; if (l < w.l) return this._level(w.l); } else this.fell = null;
-    }
+    if (this.mobile && !manual && (l || !this.capped && (late <= P.share || rate >= this.limit * P.drop / P.cap))) return this._tune(l, { late, rate, fps, work, steady, secs });
+    const bad = rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
     if (!bad) {
       f.bad = 0;
       if (!this.capped) { this.locked = this.half = false; this.cause = ''; }
@@ -314,9 +327,35 @@ export class Engine {
       if (this.mobile && !manual && f.bad >= P.bad) this._remember(l);
       return;
     }
-    this.half = half; if (this.mobile && this.fell?.kind !== this.kind) this.fell = { kind: this.kind, l, late };
-    if (this.mobile && l > P.start) { (this.saved ||= {})['top:' + this.kind] = l - 1; this._remember(l - 1); } // 更清晰的那几级没撑住，记下别再试
+    this.half = half;
     this._level(Math.max(0, l - (rate < P.floor ? Math.max(1, l % 3) : 1)));
+  }
+  // 触屏自动档的一窗。先问“降清晰度管不管用”，管用才降；不管用就待在清晰的那级，把原因记成别的。
+  _tune(l, s) {
+    const f = this._fps, k = this.kind, t = this.test, ms = 1000 / s.fps, ok = s.late <= P.share || s.rate >= this.limit * P.drop / P.cap, F = (this.fails ||= {})[k];
+    if (t) {
+      this.test = null; const why = s.work >= P.busy ? 'cpu' : s.steady ? 'lock' : 'other';
+      if (!ok && s.late > t.late * P.same && ms > t.ms * P.gain) { this.blame = k; this.cause = why; this.locked = why === 'lock'; const locked = this.locked; this._level(t.l); this.locked = locked; return; }
+      this.cause = 'gpu'; return this._fail(t.l, ok ? t.l - (t.ms > 36 ? 2 : 1) : l - 1);
+    }
+    if (ok) {
+      f.bad = 0; this.half = false; if (this.blame !== k) { this.locked = false; this.cause = ''; }
+      if ((f.sum += s.secs) >= P.learn) this._remember(l);
+      const top = Math.min(this.ceiling, this.saved?.['top:' + k] ?? P.touch.length - 1);
+      if (s.late <= P.still && s.rate >= this.limit * P.even && s.work <= P.idle && l < top && this.fastPath) { if ((f.good += s.secs) >= P.climb * (F?.l === l + 1 ? 6 : 1)) this._level(l + 1); } else f.good = 0; // 刚没撑住的那级，多等一分钟再试
+      return;
+    }
+    f.sum = f.good = 0; if (this.blame === k) return;
+    this.cause = s.work >= P.busy ? 'cpu' : 'gpu';
+    if (++f.bad < (s.rate >= P.mild ? P.patient : P.bad) && s.fps > P.panic) return;
+    if (l > 4) { this.test = { l, late: s.late, ms }; return this._level(Math.max(3, l - P.dive), P.settle / 5); }
+    this.half = s.steady && s.work < P.idle; this._fail(l, Math.max(0, l - (s.rate < P.floor ? Math.max(1, l % 3) : 1)));
+  }
+  // 第 l 级没撑住，退到 to。同一级两次都不行就记进存档，以后不再往那级升
+  _fail(l, to) {
+    const k = this.kind, F = this.fails[k], n = F?.l === l ? F.n + 1 : 1; this.fails[k] = { l, n };
+    if (n > 1) { (this.saved ||= {})['top:' + k] = l - 1; this.saved[k] = null; this._remember(to); }
+    this._level(to);
   }
   /** 世界坐标 → 屏幕像素（相对画布），z>1 表示在相机背后 */
   project(v, camera, out = {}) {

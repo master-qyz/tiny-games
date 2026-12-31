@@ -49,7 +49,13 @@ export function refreshKeys() { const live = new Set(document.querySelectorAll('
 /** 只给 input.js 用：换设备、换手柄牌子 */
 export function setDevice(dev, kind = K.kind) { if (dev === K.dev && kind === K.kind) return; K.dev = dev; K.kind = kind; if (globalThis.document) refreshKeys(); }
 /** 只给 input.js 用：触屏按钮换了图标，提示里的那个跟着换 */
-export function touchIcon(n, ic) { if (K.ic[n] === ic) return; K.ic[n] = ic; if (K.dev === 'touch') for (const el of document.querySelectorAll(`.kc[data-k="${n}"]`)) draw(el); }
+export function touchIcon(n, ic) {
+  if (K.ic[n] === ic) return; K.ic[n] = ic;
+  // 固定图标不跟按钮换。触屏下藏着键盘栏和手持物的键位说明，切回键鼠时 setDevice 会统一重画。
+  if (K.dev === 'touch') for (const el of document.querySelectorAll(`.kc[data-k="${n}"]`)) {
+    if (!el.dataset.ic && !el.closest?.('.hh-keys,.hh-hold .hhint')) el.replaceChildren(icon(ic));
+  }
+}
 /** 给老提示用的取字表：KEYCAP.action 读到的永远是当前设备的叫法。新代码用 key / keyed */
 export const KEYCAP = Object.defineProperties({}, Object.fromEntries(['action', 'throw', 'tool', 'tool2', 'run', 'move'].map((n) => [n, { enumerable: true, get: () => keyText(n) }])));
 export const MOUSECAP = { action: L('左键', 'Left Click'), throw: L('右键', 'Right Click') };

@@ -329,7 +329,7 @@ export function untilEnd(src, end, close) {
 }
 export function sweep(ctx) {
   const list = pending.get(ctx); if (!list) return;
-  const now = ctx.currentTime; for (const [src, end] of list) if (now > end) src.onended?.();
+  const now = ctx.currentTime; list.forEach((end,src) => { if (now > end) src.onended?.(); });
 }
 export function track(src, end, ...nodes) {
   VOICES.live++; VOICES.nodes += nodes.length + 1;
