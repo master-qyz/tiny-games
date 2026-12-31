@@ -8,6 +8,7 @@ export type Kind = 'sardine' | 'mahi' | 'mako';
 export interface SeaInput {
   /** 摇杆，画面方向：x 右为正，y 上（往屏幕里）为正，长度 0..1 */ x: number; y: number;
   /** 那一个大键：没饵在水里是甩竿（按住蓄力、松手甩），有饵有鱼是收线，整条变金是提 */ reel: boolean; /** 拇指滑出了大键：这一竿不甩了 */ cancel?: boolean;
+  /** 摇杆推出了圈外：冲刺，费自己的体力 */ dash?: boolean; /** 按着大键往外拉了多远 0..1：越远收得越快；不给就按中等快慢 */ pull?: number; /** 镜头转过去了多少弧度：摇杆永远照画面的方向走 */ look?: number;
 }
 
 export interface World { /** 水深，正数为水，0 或负为岸 */ depth(x: number, z: number): number }
@@ -18,6 +19,7 @@ export interface Rock { x: number; z: number; r: number; h: number; tall: boolea
 export interface Reef { x0: number; z0: number; x1: number; z1: number; r: number }
 
 export interface BoatState {
+  /** 冲刺的体力 0..1；正冲到几成；用光了，得缓到三成才能再冲 */ wind: number; dash: number; spent: boolean; /** 正骑在浪前坡上往前冲几成 0..1：不费体力还更快 */ surf: number; /** 这一刻浪把船往哪推、推得多狠（米每秒平方，世界坐标） */ shoveX: number; shoveZ: number;
   x: number; z: number; vx: number; vz: number; speed: number; yaw: number;
   /** 船底离「此处平均海面」多高：贴着浪时等于浪高，飞起来更高；vy 竖直速度；air 正飞着，airT 飞了多久 */ y: number; vy: number; air: boolean; airT: number;
   /** -1 左 .. 1 右，侧倾，已平滑（画面右转为正） */ lean: number; /** 0..1 油门 */ gas: number;
@@ -37,7 +39,7 @@ export interface RopeState {
 }
 /** 线此刻的松紧，全从真实拉力和真实余线来：heat 拉力到了几成（0.85 以上就是太紧）；red 真的太紧了；strain 0..1 太紧撑了多久，到 1 就断（就是 rope.fray）；
  * slack 多出来几米线；lax 真的太松了；shake 0..1 太松撑了多久，到 1 它最后甩一下头就脱钩（就是 f.loose）；gain 每秒净收回几米（负数是在往外放）；lift 0..1 躲在船底下的那条被往上拽，拽上来几成 */
-export interface TugState { /** 够得着了（够近、离水面够浅、它也没在攻击你）：现在新按一下就是提。它还有劲的话可能在半空挣脱 */ grab: boolean; /** 累垮了，这时候提一定到手 */ gold: boolean; lift: number; heat: number; red: boolean; strain: number; slack: number; lax: boolean; shake: number; gain: number }
+export interface TugState { /** 够得着了（够近、离水面够浅、它也没在攻击你）：现在新按一下就是提。它还有劲的话可能在半空挣脱 */ grab: boolean; /** 累垮了，这时候提一定到手 */ gold: boolean; /** 侧着拽得有多管用 0..1：线跟鱼头成了角，它的头正被你扳过来，往外的劲使不上，线松快、照样磨它 */ edge: number; /** 船正被它拖着走几成 0..1（没踩油门、或踩着油门往外开还是被它拽回去） */ drag: number; lift: number; heat: number; red: boolean; strain: number; slack: number; lax: boolean; shake: number; gain: number }
 
 /** 饵：一条活沙丁，真的拖在绳子尾巴上 */
 export interface BaitState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 在水面上方飞着 */ air: boolean; /** 冒着白沫滑水 0..1 */ skim: number; /** 横着甩出去的劲头 0..1，鲨鱼认这个 */ swing: number }
@@ -66,7 +68,7 @@ export interface FishState {
   /** 离饵多近算进嘴、跟着饵时的兴头 0..1，画面用来张嘴、立鳍 */ appetite: number;
   /** 在天上：预计落点与还要多久 */ landX: number; landZ: number; landT: number;
   /** 0..1 现身程度（淡入淡出） */ show: number;
-  /** 平时在水下多深（米）；四档花色：0 常见 1 少见 2 稀有 3 星辰，咬钩那一刻定（亮过又跑掉的，再钓上来还是那一档）；0..1 花色已经亮出来几成；亮全了没有。没亮全之前画面里只有深色剪影 */ depth: number; coat: Coat; seen: number; bared: boolean; /** 正被挑在半空，但它还有劲：到顶一甩就要挣脱 */ slip: boolean;
+  /** 平时在水下多深（米）；四档花色：0 常见 1 少见 2 稀有 3 星辰，咬钩那一刻定（亮过又跑掉的，再钓上来还是那一档）；0..1 花色已经亮出来几成；亮全了没有。没亮全之前画面里只有深色剪影 */ depth: number; coat: Coat; seen: number; bared: boolean; /** 正被挑在半空，但它还有劲：到顶一甩就要挣脱 */ slip: boolean; /** 这会儿有多大力气：1 是一条普通的；大的更有劲，累了、喘着就没劲 */ might: number;
 }
 
 /** 甩竿：idle 没在甩；charge 按着蓄力，落点越走越远；fly 饵正在天上飞。k 蓄了几成；x z 会落在哪，far 离船多远，yaw 朝哪甩；t 飞了几成 */
@@ -82,7 +84,8 @@ export type RevealHow = 'face' | 'pass' | 'breach' | 'jump' | 'skip' | 'trick' |
 export interface School { id: number; n: number; x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; /** 0 不在了 1 在 */ on: Uint8Array; /** 群心、散得多开、慌不慌、抱团抱得多紧 0..1 */ cx: number; cz: number; spread: number; fear: number; ball: number; /** 被圈在内湾里的那群 */ bay: boolean; /** >0 剩得不多，正往下沉，沉没了就换一群新的来 */ sink: number }
 
 /** 推过来的长浪：一道浪脊，(x, z) 是脊的中点，yaw 为推进方向，half 半宽，w 浪脊前后多厚，h 多高（已乘淡入淡出）。big 是隔一两分钟扫过整片海的那道大浪；v0→v1 从画面哪儿推到哪儿，top 最高多高 */
-export interface Swell { big: boolean; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
+/** 一道长浪。big 扫过整片海的那道；open 远海里一阵阵滚过去的（不碎、比近岸的矮一点） */
+export interface Swell { big: boolean; open?: boolean; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
 
 export interface SkiffState {
   x: number; z: number; yaw: number; vx: number; vz: number;
@@ -101,7 +104,7 @@ export type SeaEvent =
   | { k: 'bite'; id: number; kind: Kind; x: number; z: number } | { k: 'steal'; id: number; kind: Kind; from: Kind; x: number; z: number } /** 大鱼一口吞了钩上的小鱼 */
   | { k: 'turn'; id: number } /** 鲨鱼掉头瞪着你 */ | { k: 'charge'; id: number } | { k: 'pass'; id: number; near: number } /** 从船边擦过去，差多少米 */ | { k: 'ram'; x: number; z: number; v: number } /** 撞上船了 */
   | { k: 'feint'; id: number } /** 冲到一半一拐，刚才是假的 */ | { k: 'sink'; id: number } /** 往船底下潜 */ | { k: 'rise'; id: number; x: number; z: number } /** 认准这儿往上顶，约 0.8 秒后破水 */ | { k: 'burst'; id: number } /** 贴着船时猛地往外窜，收着线也拉不住 */
-  | { k: 'surge'; id: number } /** 喘完了，又使上劲 */ | { k: 'spent'; id: number } /** 一口劲用完，喘上了 */ | { k: 'red' } /** 线太紧了 */ | { k: 'lax' } /** 线太松了 */ | { k: 'shake'; id: number } /** 最后甩一下头，再不收紧就脱钩 */ | { k: 'hoist'; id: number } /** 一竿子把它挑出水面 */ | { k: 'gold'; id: number } /** 整条变金：能提了 */ | { k: 'slip'; id: number; x: number; z: number } /** 挑到半空被它一甩挣脱了，掉回水里（线还连着） */ | { k: 'drain'; id: number; v: number; calm: boolean } /** 又磨掉它一成体力：v 一共用掉几成，calm 是趁它喘着往回收磨掉的 */
+  | { k: 'surge'; id: number } /** 喘完了，又使上劲 */ | { k: 'spent'; id: number } /** 一口劲用完，喘上了 */ | { k: 'red' } /** 线太紧了 */ | { k: 'lax' } /** 线太松了 */ | { k: 'shake'; id: number } /** 最后甩一下头，再不收紧就脱钩 */ | { k: 'hoist'; id: number } /** 一竿子把它挑出水面 */ | { k: 'gold'; id: number } /** 整条变金：能提了 */ | { k: 'jink'; id: number; side: 1 | -1 } /** 被你侧着拽久了，它猛一扭头换到另一边 */ | { k: 'dash0' } /** 开始冲刺 */ | { k: 'surf' } /** 骑上浪了 */ | { k: 'shove'; v: number } /** 一道浪拍过来推了船一把 */ | { k: 'puffed' } /** 冲刺的体力用光了 */ | { k: 'slip'; id: number; x: number; z: number } /** 挑到半空被它一甩挣脱了，掉回水里（线还连着） */ | { k: 'drain'; id: number; v: number; calm: boolean } /** 又磨掉它一成体力：v 一共用掉几成，calm 是趁它喘着往回收磨掉的 */
   | { k: 'charge0' } /** 按下去开始蓄力 */ | { k: 'cast'; far: number } /** 甩出去了 */ | { k: 'splash'; x: number; z: number; far: number } /** 饵落水 */ | { k: 'reeled' } /** 空竿收回来了 */ | { k: 'spook'; id: number; x: number; z: number } /** 被船或落水声吓跑 */
   | { k: 'nibble'; id: number } /** 漂点了一下 */ | { k: 'gulp'; id: number } /** 整个沉下去了 */ | { k: 'set'; id: number; grade: 0 | 1 | 2 } /** 挂上了：0 自己挂上 1 刺中 2 完美 */
   | { k: 'glint'; id: number } /** 好货在水下闪了一下冷光 */ | { k: 'bare'; id: number; seen: number } /** 又亮出来一截 */ | { k: 'reveal'; id: number; temper: Temper; coat: Coat; how: RevealHow; fresh: boolean } /** 花色亮全了 */ | { k: 'lock'; id: number } /** 船碰到落点圈：必接 */

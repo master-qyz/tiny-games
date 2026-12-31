@@ -3,6 +3,8 @@ import type { Reef, Rock } from './api';
 
 /** 镜头朝向，全程不变 */
 export const K = Math.PI;
+/** 画面这会儿朝哪边看（玩家能左右转镜头）：主控每帧写，姿势、水花、标记要「侧面对着镜头」时看它，别再用 K */
+export const FACE: { yaw: number } = { yaw: K };
 /** 画面原点落在世界哪儿 */
 export const O = { x: 0, z: -118 };
 const C = Math.cos(K), S = Math.sin(K);

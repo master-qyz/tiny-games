@@ -14,7 +14,7 @@ const fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a), off = 
 
 export class SeaBot {
   /** 反应慢多少秒 */ react = 0.22; /** 斗牛：还差几秒撞上时急转 */ late = 1.3; private q: { t: number; i: SeaInput }[] = []; private side = 1; private run = 0; private out: SeaInput = off();
-  /** 瞄着哪条影子；几时起手里空着、饵几时下的水、金光几时亮的、几时起想把这一竿收了 */ private mark = 0; private idle = -1; private wet = 0; private glow = -1; private quit = -1;
+  /** 瞄着哪条影子；几时起手里空着、饵几时下的水、金光几时亮的、几时起想把这一竿收了 */ private mark = 0; private idle = -1; private wet = 0; private glow = -1; private quit = -1; /** 它上回冲过来是几时：刚冲过头时横着拽能翻它，先别跟着换边 */ private hot = -9;
   /** want 只挑这种脾气；rest 为假：它喘的时候偏不收；lift 为假：金光亮了也不提；hook 为假：漂沉下去也不按；ring 为假：不去落点圈 */
   constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; /** 它喘的时候：away 背着它使劲、线快红了就停一停（默认），stand 站着收，chase 追着收 */ work?: 'away' | 'stand' | 'chase'; /** 够得着就提，不管它累没累 */ eager?: boolean; lift?: boolean; hook?: boolean; ring?: boolean } = {}) { if (o.react !== undefined) this.react = o.react; }
   play(s: SeaState): SeaInput {
@@ -64,11 +64,11 @@ export class SeaBot {
     if (F === 'wave') { const q = s.swells.reduce<{ x: number; z: number; d: number; yaw: number } | null>((a, w) => { const e = (b.x - w.x) * fx(w.yaw) + (b.z - w.z) * fz(w.yaw); return w.h > 1 && e < 2 && (!a || e > a.d) ? { x: w.x, z: w.z, d: e, yaw: w.yaw } : a; }, null), u = uv(b.x, b.z); const p = u.u > -46 || u.u < -98 || u.v < -60 ? at(-72, -40) : q ? { x: b.x + fx(q.yaw) * 20, z: b.z + fz(q.yaw) * 20 } : at(-72, -10); return { ...SeaBot.go(s, p.x, p.z), reel: SeaBot.hand(s) }; }
     if (F === 'pillar') { let c = s.rocks[0]!, e = 1e9; for (const r of s.rocks) { const u = uv(r.x, r.z).u; if (!r.tall || u < 15) continue; const g = Math.hypot(r.x - (b.x + f.x) / 2, r.z - (b.z + f.z) / 2); if (g < e) { e = g; c = r; } } const a = Math.atan2(f.x - c.x, f.z - c.z), t = a + Math.PI + 0.5 * this.side, px = c.x + Math.sin(t) * (c.r + 7), pz = c.z + Math.cos(t) * (c.r + 7); return { ...this.clear(s, SeaBot.go(s, px, pz)), reel: s.rope.wraps.length > 0 || SeaBot.hand(s) }; }
     // 斗牛：它掉头时横着开起来，等它冲到跟前再往旁边急转，一过去就背着它使劲
-    if (f.deed === 'charge') { const tc = d / Math.max(4, ((f.vx - b.vx) * -dx + (f.vz - b.vz) * -dz) / d), a = tc < this.late ? hv + this.side * 1.55 : Math.atan2(dx, dz); return { ...dir(fx(a), fz(a)), reel: SeaBot.hand(s) }; }
+    if (f.deed === 'charge') { this.hot = s.t; const tc = d / Math.max(4, ((f.vx - b.vx) * -dx + (f.vz - b.vz) * -dz) / d), a = tc < this.late ? hv + this.side * 1.55 : Math.atan2(dx, dz); return { ...dir(fx(a), fz(a)), reel: SeaBot.hand(s) }; }
     if (f.deed === 'veer') return { ...dir(-dx, -dz), reel: SeaBot.hand(s) }; // 假动作：先别急，背着它开，等它真冲
     if (f.deed === 'turn' || f.deed === 'burst') { this.side = (fx(b.yaw) * -dz + fz(b.yaw) * dx) > 0 ? 1 : -1; const a = Math.atan2(dx, dz); this.run = a; return { ...dir(fx(a), fz(a)), reel: SeaBot.hand(s) }; }
     // 它往外逃：往旁边带，把它的头扳过来；线太紧就顺着它追一截
-    const k = s.tug.heat > 0.72 ? 0.9 : 0.15; return { ...dir(dx * k - dz * this.side, dz * k + dx * this.side, f.surge ? 1 : 0.4), reel: SeaBot.hand(s) };
+    if (f.surge && s.t - this.hot > 2.3) this.side = Math.sin(Math.atan2(-f.vx, -f.vz) - Math.atan2(-dx, -dz)) > 0 ? -1 : 1; const k = s.tug.heat > 0.72 ? 0.9 : 0.15; return { ...dir(dx * k - dz * this.side, dz * k + dx * this.side, f.surge ? 1 : 0.4), reel: SeaBot.hand(s) };
   }
   /** 拖小船：开到跟前朝他甩过去，他抓住了就往水道外使劲，松一下、冲一下 */
   tug(s: SeaState): SeaInput {

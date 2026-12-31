@@ -213,7 +213,7 @@ export class Desk {
       case 'cast': { const k = clamp((e.far - 8) / 52); this.slung = true; h?.hush(0.55, 0.3); this.say('fling', { v: 0.5 + 0.36 * k, rate: 1.22 - 0.26 * k, pr: 9, wet: 0.12 + 0.1 * k }); break; }
       case 'splash': { const k = clamp((e.far - 8) / 52); this.say('dunk', { v: 0.8 - 0.3 * k, rate: 1.1 - 0.12 * k, lp: 9000 - 5600 * k, wet: 0.12 + 0.3 * k, pan: pan * 0.7, pr: 9 }); break; }
       case 'reeled': this.say('clack', { v: 0.55, pr: 8, wet: 0.08 }); break;
-      case 'ready': break;
+      case 'ready': case 'jink': case 'dash0': case 'puffed': case 'surf': case 'shove': break;
       // 又磨掉它一截
       case 'drain': this.grind(e.v, e.calm, pan); break;
       case 'spook': { const k = 0.4 + 0.6 * far; this.say('lunge', { v: 0.62 * k, rate: 1.45, pan, pr: 8, gap: 0.25 }); break; } // 吓跑了：唰地一下窜没了
