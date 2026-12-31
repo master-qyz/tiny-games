@@ -52,7 +52,7 @@ export function rimOf(G) {
 export function planLevel(G, FURN, { taken = false } = {}) {
   const map = G.map, fill = map.fill, loot = [], props = [], host = [], snap = (x, z, yaw, d, panels, by = 0.02) => { const b = behind(G, x, z, yaw, d, panels); return b ? { x: x + b.bx * (b.gap - by), z: z + b.bz * (b.gap - by), b } : { x, z, b: null }; };
   // 打开的圆门靠在门洞左侧的墙上，占着一块地方
-  for (const g of runs(G, 'O')) { const x = g[0].x - 1, z = g[0].z; G.solidBox(x - LEAF, z + 0.5, x - 0.3, z + 1.15, { tag: 'prop', id: 'leaf', h: 2.4 }); }
+  for (const g of runs(G, 'O')) { const right = map.rightHinge, x = right ? g.at(-1).x + 1 : g[0].x - 1, z = g[0].z; G.solidBox(x + (right ? .3 : -LEAF), z + 0.5, x + (right ? LEAF : -.3), z + 1.15, { tag: 'prop', id: 'leaf', h: 2.4 }); }
   // 家具先落位：展墙要给名画当墙
   for (const [no, [id, cx, cz, r = 0, o = {}]] of (map.props || []).entries()) {
     const f = FURN[id]; if (!f && !DECO[id]) { console.warn(`家具 ${id} 没有登记，跳过`); continue; } const [w0, d, h] = f ? [f.w, f.d, f.h] : DECO[id], w = w0 * (o.k || 1), yaw = (r * Math.PI) / 2; let p = { x: G.X(cx), z: G.Z(cz) };
@@ -86,7 +86,7 @@ function nookPlan(G, list, host, mark) {
   return (list || []).filter((q) => q.items).map((q) => {
     const K = kindOf(q.kind, q.as), p = q.on == null ? null : host[q.on], h = p && HOST[p.id], yaw = p ? p.yaw : (q.r * Math.PI) / 2, s = Math.sin(yaw), c = Math.cos(yaw), it = { ...q, on: p?.id ?? null, yaw, name: K.name, back: !!K.back, round: !!K.round, hand: !!K.hand, solid: null, sec: (K.act === 'hold' ? NOOK.sec[q.kind] ?? NOOK.sec.hold : NOOK.sec.tap) + q.items.reduce((a, [t, n]) => a + n * (t === 'cash' ? NOOK.each : NOOK.dear), 0) };
     if (p) p.o = { ...p.o, nook: 1 }; // 只让今晚实际放了零碎的家具腾出台面，不改地图原件
-    it.x = p ? p.x + h.x * c + h.z * s : G.X(q.cx); it.z = p ? p.z - h.x * s + h.z * c : G.Z(q.cz); it.y = h ? h.y : 0; it.reach = p ? Math.max(NOOK.reach.free, p.d / 2 - (K.back ? h.z : 0) + .45) : NOOK.reach.free + (K.foot ? .2 : 0);
+    const dx = h && (G.map.mirrored ? -h.x : h.x); it.x = p ? p.x + dx * c + h.z * s : G.X(q.cx); it.z = p ? p.z - dx * s + h.z * c : G.Z(q.cz); it.y = h ? h.y : 0; it.reach = p ? Math.max(NOOK.reach.free, p.d / 2 - (K.back ? h.z : 0) + .45) : NOOK.reach.free + (K.foot ? .2 : 0);
     const b = !p && DEEP[q.kind] && behind(G, it.x, it.z, yaw, DEEP[q.kind] * 2); if (b) { it.x += b.bx * (b.gap - .01); it.z += b.bz * (b.gap - .01); }
     if (!p && K.foot) { it.solid = solid(G, it.x, it.z, yaw, ...K.foot, { id: 'nook' }); mark(it.x, it.z, [.3, .3]); } else if (!p && q.kind === 'frame') mark(it.x, it.z, [.4, .3]); return it;
   });

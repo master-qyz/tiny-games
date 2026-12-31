@@ -27,7 +27,7 @@ export default class CounterShutter {
   static order = 300;
   constructor(S) { this.S = S; this.t = -1; this.down = false; this.broke = false; this.off = false; this.beat = 9; this.swept = false; this.first = new First(S, 'shutter', { ic: 'lock', near: 3, sec: 1.6, at: () => this._till() }); }
   build() {
-    const S = this.S, q = (this.q = rectOf(S.grid, TIERS[S.run.map].shutter.solid[0])), W = q.x1 - q.x0, g = (this.root = new THREE.Group()), p = (this.p = counterShutter(W)); this.x = (q.x0 + q.x1) / 2; this.z = (q.z0 + q.z1) / 2; g.name = 'tier:shutter'; g.position.set(this.x, 0, this.z); S.scene.add(g); for (const k in p) g.add(p[k]);
+    const S = this.S, q = (this.q = rectOf(S.grid, (S.level.map.tiers || TIERS[S.run.map]).shutter.solid[0])), W = q.x1 - q.x0, g = (this.root = new THREE.Group()), p = (this.p = counterShutter(W)); this.x = (q.x0 + q.x1) / 2; this.z = (q.z0 + q.z1) / 2; g.name = 'tier:shutter'; g.position.set(this.x, 0, this.z); S.scene.add(g); for (const k in p) g.add(p[k]);
     p.slats.position.y = H; p.lamp.visible = false; this.solid = S.grid.solidBox(q.x0, q.z0, q.x1, q.z1, { tag: 'shutter', h: 2.4, on: false }); this._put(0); this.tills = S.level.shelves.filter((s) => s.kind === 'till');
   }
   start() { this.first.start(); }

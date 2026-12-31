@@ -72,7 +72,7 @@ export default class BigEye extends BigJob {
 
   // ---------------------------------------------------------------- 电闸
   _knife() {
-    const S = this.S, G = S.grid, s = BIG_SPOTS[S.run.place.id]?.knife; if (!s) return; const [cx, cz, face] = s, back = { S: 'N', N: 'S', E: 'W', W: 'E' }[face], w = G.wallNear(Math.round(cx), Math.round(cz), back); if (!w) return;
+    const S = this.S, G = S.grid, s = BIG_SPOTS[S.run.place.id]?.knife; if (!s) return; const [u, cz, face] = s, cx = S.level.map.mirrored ? G.W - 1 - u : u, back = { S: 'N', N: 'S', E: 'W', W: 'E' }[face], w = G.wallNear(Math.round(cx), Math.round(cz), back); if (!w) return;
     const x = G.X(w.dx ? Math.round(cx) : cx) + w.dx * w.off, z = G.Z(w.dz ? Math.round(cz) : cz) + w.dz * w.off, B = this, g = new THREE.Group(), b = cachedMesh('bigeye:blade', bladeGeo); b.position.set(0, KNIFE.pivot[0], KNIFE.pivot[1]); b.rotation.x = KNIFE.up; g.add(cachedMesh('bigeye:knife', knifeGeo), b); g.position.set(x, KNIFE.y, z); g.rotation.y = w.yaw; g.name = 'big:knife'; S.scene.add(g);
     /** a 刀的角度，n 响铃以后还能拉几次 */
     this.kn = { x: x - w.dx * 0.55, z: z - w.dz * 0.55, yaw: Math.atan2(w.dx, w.dz), b, a: KNIFE.up, to: KNIFE.up, n: 1, pop: false };

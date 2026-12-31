@@ -52,7 +52,7 @@ export default class Scale {
   constructor(S) { this.S = S; this.off = false; this.w = 0; this.gone = 0; this.gap = 0; this.list = []; this.racks = []; this.dials = []; this.n = { rings: 0, over: 0, off: 0 }; this.first = new First(S, 'scale', { ic: 'gold', near: 4.4, sec: 2, at: () => { let b = null; for (const p of this.list) if (!b || far(S, p) < far(S, b)) b = p; return b && { x: b.x, z: b.z, y: 1.9 }; } }); }
   get limit() { return limitOf(this.gone); }
   build() {
-    const S = this.S, G = S.grid, t = TIERS[S.run.map].scale, wall = G.Z(9) + 0.35;
+    const S = this.S, G = S.grid, t = (S.level.map.tiers || TIERS[S.run.map]).scale, wall = G.Z(9) + 0.35;
     this.list = t.rects.map((r) => { const q = rectOf(G, r), w = q.x1 - q.x0, d = q.z1 - q.z0, p = { ...q, x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, armed: true, away: 9, warn: false, k: 0 }, f = scaleFrame(w, d); f.position.set(p.x, 0, p.z); p.o = scalePlate(w, d); p.o.position.set(p.x, 0, p.z); S.scene.add(f, p.o); return p; });
     this.racks = t.at.map(([cx, cz], i) => {
       const x = G.X(cx), z = G.Z(cz), o = weightRack(), k = { x, z, i, left: T.n / t.at.length, blocks: [] }; o.position.set(x, 0, z); S.scene.add(o); G.solidBox(x - 0.46, z - 0.28, x + 0.46, z + 0.28, { tag: 'prop', h: 0.8 });

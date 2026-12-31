@@ -38,7 +38,7 @@ export default class Turns {
   static order = 300;
   constructor(S) { this.S = S; this.t = 0; this.hush = 0; this.off = false; this.list = []; this.n = { shut: 0, waits: 0, squeak: 0, blocked: 0 }; this.first = new First(S, 'turns', { ic: 'lock', near: 6, sec: 2, at: () => { let b = null; for (const g of this.list) if (!b || far(S, g) < far(S, b)) b = g; return b && { x: b.x, z: b.z, y: 2.5 }; } }); }
   build() {
-    const S = this.S, G = S.grid, y0 = 1.25, cuts = S.level.map.cuts || []; this.list = TIERS[S.run.map].turns.turn[0].map((c, i) => {
+    const S = this.S, G = S.grid, y0 = 1.25, cuts = S.level.map.cuts || []; this.list = (S.level.map.tiers || TIERS[S.run.map]).turns.turn[0].map((c, i) => {
       const q = spanOf(G, c), W = q.x1 - q.x0, p = turnGate(W), g = { ...q, i, w: W, at: c.at + '', shut: false, broke: false, wait: false, clear: 0, k: 0, beat: 9, still: 0, was: 0, p, cut: cuts.find((o) => o.at + '' === c.at + '')?.id, solid: G.solidBox(q.x0, q.z - HALF, q.x1, q.z + HALF, { tag: 'turn', h: H, on: false }) };
       p.fence.position.set(q.x, -H, q.z); p.fence.visible = false; p.slot.position.set(q.x, 0, q.z); S.scene.add(p.fence, p.slot); g.boxes = [q.x0 - 0.6, q.x1 + 0.6].map((x, j) => { const o = j ? p.box.clone() : p.box; o.position.set(x, y0, q.z); S.scene.add(o); return o; }); return g;
     });

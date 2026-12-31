@@ -12,6 +12,7 @@ import { ready } from '../../../data/ready.js';
 import { PLAZA } from '../../../data/street.js';
 import { SPECIAL } from '../../../data/tune/special.js';
 import { FINALE } from '../../../data/tune/story.js';
+import { sheet } from '../../../game/layout.js';
 import { peekRooms } from '../../../game/deal.js';
 import { par, photoPay } from '../../../game/eco.js';
 import { advice, fix, kitName } from '../../../game/kit.js';
@@ -71,6 +72,22 @@ export function jobPage(U, o = {}) {
 
 /** 两份活摆在一起时，一句话说清差在哪 */
 const hint = (q) => (q.shadow ? L('有件旧东西', 'Something old') : q.bounty ? L(`委托 +${money(q.pay)}`, `Bounty +${money(q.pay)}`) : EVENTS[q.hint] ? L(...EVENTS[q.hint].name) : q.kind === 'big' ? L('金猫的一件', 'A piece of the cat') : L('没什么特别的', 'Nothing special'));
+// 照片旁夹一张平面图，只画墙、柜台和门洞，不泄露盖板下的货。
+function blueprint(hand) {
+  if (!hand?.layout) return null;
+  const m = sheet(hand.layout), w = m.rows[0].length, height = m.rows.length;
+  const el = h('canvas.job-map', { width: w * 10, height: height * 10, role: 'img', 'aria-label': L('今晚的银行平面图', 'Tonight’s floor plan') }), g = el.getContext('2d');
+  g.scale(10, 10);
+  m.rows.forEach((s, z) => [...s].forEach((c, x) => {
+    if (c === ' ') return;
+    g.fillStyle = '#%'.includes(c) ? '#fff2cb' : c === 'V' ? '#ff674d' : ',@'.includes(c) ? '#173f49' : '.'.includes(c) ? '#247780' : '#19525e';
+    g.fillRect(x, z, 1, 1);
+  }));
+  g.fillStyle = '#ffc13b';
+  for (const [k, x, z, q] of m.props) if (k === 'counter') g.fillRect(x + (q % 2 ? .2 : 0), z + (q % 2 ? 0 : .2), q % 2 ? .6 : 1, q % 2 ? 1 : .6);
+  return el;
+}
+
 /** 今晚打得了的那份案卷 */
 function openCard(U, x, cards, c, detail, foot, again) {
   const { S, state } = U, { d } = state, b = x.p, rec = d.places[b.id] || {}, take = S.takes.has(c.id), kit = fix(d, d.kit.sets[d.kit.cur]), g = gold(c); let run = null; try { run = createRun(d, c, { take }); } catch { /* 没有地图的小活 */ }
@@ -83,7 +100,7 @@ function openCard(U, x, cards, c, detail, foot, again) {
   const two = x.at.length > 1 && !same ? h('div.pair', { role: 'radiogroup', 'aria-label': L('今晚这家有两份活', 'Two jobs here tonight') }, x.at.map((i) => { const q = cards[i], w = MANIFESTS[q.manifest] || MANIFESTS.plain, on = q === c; return h('button.seg' + (on ? '.on' : '') + (gold(q) ? '.gold' : ''), { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-focus': 'card' + i, 'data-card': i, onclick: () => { if (on) return; U.audio.play('click'); S.pick = i; again(); } }, icon(gold(q) ? 'tab_trophy' : w.ic), h('span', h('b', q.kind === 'big' ? L('大活', 'The Big Job') : L(w.zh[0], w.en[0])), h('small', hint(q)))); })) : null;
   fill(detail, two,
     h('div.file' + (g ? '.gold' : ''), { 'data-no': x.extra ? L('特别案卷', 'Special file') : L(`案卷 ${NO[b.rank]}`, `File ${NO[b.rank]}`) },
-      h('div.photo', url(b.id, false, 1120, 240), h('div.photo-t', title(mini ? L(...mini.name) : b.name), h('p', mini ? b.name : wins ? L(`得手 ${wins} 次，最佳 ${money(rec.best || 0)}`, `${plural(wins, 'clean job')}, best ${money(rec.best || 0)}`) : b.sub)), c.kind === 'big' ? stampMark(L('大活', 'The Big Job')) : wins ? null : stampMark(L('首次行动', 'FIRST TIME'))),
+      h('div.photo', url(b.id, false, 1120, 240), blueprint(run?.hand), h('div.photo-t', title(mini ? L(...mini.name) : b.name), h('p', mini ? b.name : wins ? L(`得手 ${wins} 次，最佳 ${money(rec.best || 0)}`, `${plural(wins, 'clean job')}, best ${money(rec.best || 0)}`) : b.sub)), c.kind === 'big' ? stampMark(L('大活', 'The Big Job')) : wins ? null : stampMark(L('首次行动', 'FIRST TIME'))),
       h('div.tix', { 'data-keep': '' }, take2.el, cell(L('安保到达', 'Guards in'), wait ? secs(wait) : h('b', '—')), cell(L('通缉', 'Wanted'), stars(run?.stars0 ?? b.stars)), cell(L('撤离', 'Getaway'), h('b', mini && !road ? '—' : (run?.route || b.route).name)))),
     heat(d, c),
     h('div.notes', h('div.memo.intel' + (c.kind === 'bank' && c.manifest === 'plain' ? '.quiet' : ''), icon(goods[0]), h('div', h('span', goods[1]), h('b', goods[2], c.kind === 'bank' ? h('small', goods[3]) : null), c.kind === 'bank' ? null : h('p', goods[3])), chips.length ? h('div.chips', chips) : null),

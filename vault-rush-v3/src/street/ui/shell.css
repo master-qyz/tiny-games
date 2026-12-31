@@ -242,3 +242,7 @@
 
 .tabs .tab[hidden]{display:none}
 .tabs .tab[data-new]::after{content:attr(data-new);position:absolute;left:0;top:-.15em;background:#c7361c;color:#fff9dd;font-weight:900;font-size:.8em;line-height:1.25;padding:0 .33em;border-radius:.45em;pointer-events:none}
+.photo .job-map { position: absolute; right: 12px; bottom: 9%; height: 82%; max-width: 25%; object-fit: contain; background: #173f49; border: 3px solid #fff2cb; box-shadow: 1px 3px 5px #23150b88; rotate: 3deg; }
+.photo:has(.job-map) .photo-t { right: 28%; }
+.photo .job-map ~ .rs { left: 12px; right: auto; top: 8px; font-size: 15px; padding: 3px 6px; --ra: -4deg; }
+:lang(en) .photo:has(.job-map) .photo-t h2 { max-width: 100%; font-size: clamp(17px, 5cqw, 27px); }

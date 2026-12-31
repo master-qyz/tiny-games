@@ -9,6 +9,7 @@ import { ready } from '../data/ready.js';
 import { SHOPS, SHOP_IDS } from '../data/street.js';
 import { WAR } from '../data/tune.js';
 import { clamp, money } from '../core/util.js';
+import { listPlans } from './layout.js';
 import { build } from './deal.js';
 import { fairGear, par } from './eco.js';
 import { fresh } from './fresh.js';
@@ -44,13 +45,23 @@ const pack = (o) => { const b = FORM.map(([k, n]) => bin(o[k], n)).join(''); ret
 function unpack(s) { const b = [...s].map((c) => bin(ABC.indexOf(c), 5)).join(''), body = b.slice(0, -10); if (crc(body) !== parseInt(b.slice(-10), 2)) return null; let i = 0; return Object.fromEntries(FORM.map(([k, n]) => [k, parseInt(body.slice(i, (i += n)), 2)])); }
 const mask = (list, all) => all.reduce((a, id, i) => a + (list.includes(id) ? 2 ** i : 0), 0), unmask = (n, all) => all.filter((_, i) => Math.floor(n / 2 ** i) % 2);
 
+// 第三版借用退役道具的三位记图号。司机不会同时下车，所以伙计栏里他自己的那一位可以记翻面。
+// 旧版按旧道具表读。战书传来传去只要原短码，不给战书和存档加字段。
+const retired = Object.keys(OLD);
+const floorBits = (k) => mask(unmask(k >> 1, retired), BITS);
+function floorOf(o, place) {
+  if (o.ver < 3) return null;
+  const index = mask(unmask(o.items, BITS), retired) * 2 + ((o.crew >> o.seat) & 1);
+  return listPlans(place)[index];
+}
+
 // ---------- 牌面 ----------
 const jacks = (map) => map.rooms.filter((r) => r.jack).map((r) => r.id), cutsOf = (p) => MAPS[p].cuts.map((c) => c.id);
 /** 今晚怎么打：盖在 planNight 的结果上。规矩全当教过，锁门、断路、坏牌照写战书那晚的 */
 const planFor = (w) => ({ beat: null, treat: null, on: ['cover', 'alarm', 'relic', ...(w.ch > 1 ? ['kick'] : []), ...(w.cut ? ['cut'] : []), ...(w.locks ? ['locks'] : []), ...TIER_RULES[w.place].slice(0, w.tier - 1)], locks: w.locks ? 2 : 0, cuts: !!w.cut, cutAt: null, badOk: w.bad, must: w.must, jackAt: null, jackOff: false, fixed: null });
 /** 上一晚的两样记忆：镇店货在哪间；断的是哪处（w.cut = 从第几处起轮，所以是它前面那处） */
 const memory = (w) => { const c = cutsOf(w.place); return { last: w.last, lastCut: w.cut ? c.at(w.cut - 2) : null }; };
-const deal = (w) => build(w.place, { plan: planFor(w), seed: w.seed, night: w.manifest, ...memory(w), relic: null, tier: w.tier });
+const deal = (w) => build(w.place, { layout: w.layout, plan: planFor(w), seed: w.seed, night: w.manifest, ...memory(w), relic: null, tier: w.tier });
 const face = (h) => JSON.stringify([h.items.map((i) => [i.type, i.cx, i.cz, i.yaw, i.n, i.value, i.fake]), h.rooms.map((r) => [r.id, r.card, r.key, r.nap, r.trap]), h.locks, h.trophyRoom, h.cutOrder]);
 const KNOWN = ['cover', 'alarm'];
 /**
@@ -59,7 +70,7 @@ const KNOWN = ['cover', 'alarm'];
  */
 function copy(run) {
   const { place, plan: p, hand, night, tier } = run, ch = Math.min(run.ch, 6), map = MAPS[place.id]; if (!BANKS.includes(place.id) || !hand?.rooms?.length || !['bank', 'war'].includes(night.kind) || run.relic || run.chainN || p.big || p.mini || p.lamp || p.act || p.fixed || p.jackAt || !KNOWN.every((k) => p.on.includes(k)) || ch > 1 && !p.on.includes('kick')) return null;
-  const w = { place: place.id, ch, tier, seed: run.seed, manifest: night.manifest, ev: night.hits && EVS.includes(night.hint) ? night.hint : null, job: night.take ? night.bounty : null, bad: BADS.find(([b]) => b.length === p.badOk.length && [...b].every((c) => p.badOk.includes(c)))?.[0], must: p.must, locks: p.locks > 0, cut: cutsOf(place.id).indexOf(hand.cutOrder[0]) + 1, last: null };
+  const w = { layout: hand.layout, place: place.id, ch, tier, seed: run.seed, manifest: night.manifest, ev: night.hits && EVS.includes(night.hint) ? night.hint : null, job: night.take ? night.bounty : null, bad: BADS.find(([b]) => b.length === p.badOk.length && [...b].every((c) => p.badOk.includes(c)))?.[0], must: p.must, locks: p.locks > 0, cut: cutsOf(place.id).indexOf(hand.cutOrder[0]) + 1, last: null };
   if (w.bad === undefined || !SPOTS.some(([a, b, t]) => a === w.place && b === ch && t === tier)) return null; const want = face(hand);
   for (const last of [null, ...jacks(map)]) if (face(deal({ ...w, last })) === want) return { ...w, last }; return null;
 }
@@ -69,10 +80,10 @@ export function scoreOf(run) { const out = run.busted || run.quit || !(run.par >
 
 /** 这一单写成短码：'268PX-TRWM7-…'；写不成返回 ''。只读 run，不碰存档 */
 export function writeWar(run) {
-  const w = copy(run); if (!w) return ''; const s = scoreOf(run), K = run.kit, crew = K.crew.filter((c) => !c.seat).map((c) => c.id), seat = K.crew.find((c) => c.seat)?.id || 'rabbit';
+  const w = copy(run); if (!w) return ''; const s = scoreOf(run), K = run.kit, crew = K.crew.filter((c) => !c.seat).map((c) => c.id), seat = K.crew.find((c) => c.seat)?.id || 'rabbit', k = Math.max(0, listPlans(w.place).indexOf(w.layout));
   return pack({
-    ver: WAR.ver, spot: SPOTS.findIndex(([a, b, t]) => a === w.place && b === w.ch && t === w.tier), seed: w.seed, card: LISTS.indexOf(w.manifest) * 24 + (EVS.indexOf(w.ev) + 1) * 6 + JOBS.indexOf(w.job) + 1,
-    bad: BADS.findIndex(([b, m]) => b === w.bad && m === w.must), locks: +w.locks, cut: w.cut, last: jacks(MAPS[w.place]).indexOf(w.last) + 1, items: mask(K.items, BITS), crew: mask(crew, MATES), seat: MATES.indexOf(seat), std: +!!run.warOf, pts: s.pts, secs: s.secs, grabs: s.grabs, job: +s.job,
+    ver: w.layout ? WAR.ver : 2, spot: SPOTS.findIndex(([a, b, t]) => a === w.place && b === w.ch && t === w.tier), seed: w.seed, card: LISTS.indexOf(w.manifest) * 24 + (EVS.indexOf(w.ev) + 1) * 6 + JOBS.indexOf(w.job) + 1,
+    bad: BADS.findIndex(([b, m]) => b === w.bad && m === w.must), locks: +w.locks, cut: w.cut, last: jacks(MAPS[w.place]).indexOf(w.last) + 1, items: mask(K.items, BITS) | floorBits(k), crew: mask(crew, MATES) | ((k & 1) << MATES.indexOf(seat)), seat: MATES.indexOf(seat), std: +!!run.warOf, pts: s.pts, secs: s.secs, grabs: s.grabs, job: +s.job,
   });
 }
 /** 这一单能不能写成战书：得手的普通银行夜，照短码重发一遍逐件相同。结算时为真才把短码推进 save.recent */
@@ -97,8 +108,8 @@ function likely(all, whole) {
 /** 校验过了的 → 一封战书 */
 function open(o, got, no0) {
   const no = (err) => no0(err, { got }), code = five(got).join('-'); if (o.ver > WAR.ver) return no('new'); const [place, ch, tier] = SPOTS[o.spot] || [], [bad, must] = BADS[o.bad] || [], list = Math.floor(o.card / 24), ev = Math.floor((o.card % 24) / 6), job = o.card % 6, J = place ? jacks(MAPS[place]) : [];
-  if (!place || bad === undefined || !LISTS[list] || !MATES[o.seat] || !o.seed || o.last > J.length || o.cut > cutsOf(place).length) return no('sum'); /* 不是我们写的 */ if (!ready('place', place)) return no('soon');
-  const seat = MATES[o.seat]; return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', got, war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items: [...new Set(unmask(o.items,BITS).map((id) => OLD[id] || id))], crew: unmask(o.crew, MATES).filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
+  if (!place || floorOf(o, place) === undefined || bad === undefined || !LISTS[list] || !MATES[o.seat] || !o.seed || o.last > J.length || o.cut > cutsOf(place).length) return no('sum'); /* 不是我们写的 */ if (!ready('place', place)) return no('soon');
+  const seat = MATES[o.seat]; return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', got, war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items: [...new Set(unmask(o.items,BITS).filter((id) => o.ver < 3 || !OLD[id]).map((id) => OLD[id] || id))], crew: unmask(o.crew, MATES).filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
 }
 
 // ---------- 接战书那一晚 ----------
@@ -106,10 +117,10 @@ function open(o, got, no0) {
 export const cashOf = (war, score = war.score) => Math.round((score.pts / 1000) * par(war.place, war.tier, war.ch));
 /** 照他那一单开局：{ card, opt } 直接交给 game.startRun / createRun。own = 用我自己口袋里的，不然用他的 */
 export function warRun(war, save, own = false) {
-  const m = money(cashOf(war)), k = own ? fix(save, save.kit.sets[save.kit.cur]) : war.kit, use = { name: own ? k.name || '' : '', items: k.items, crew: k.crew, seat: k.seat };
+  const map = war.code && floorOf(unpack(war.code.replaceAll('-', '')), war.place), m = money(cashOf(war)), k = own ? fix(save, save.kit.sets[save.kit.cur]) : war.kit, use = { name: own ? k.name || '' : '', items: k.items, crew: k.crew, seat: k.seat };
   return {
     card: { id: 'war:' + war.place, place: war.place, kind: 'war', tier: war.tier, manifest: war.manifest, seed: war.seed, hint: war.ev, hits: !!war.ev, bounty: war.job, pay: 0, script: null },
-    opt: { take: !!war.job, force: { ch: war.ch, tier: war.tier, kit: true, relic: null, plan: { ...planFor(war), say: [`他搬了 ${m}，看你的`, `They got away with ${m}. Beat that`] }, war: { ...war, own: !!own, use, had: Object.keys(save.seen) } } },
+    opt: { take: !!war.job, force: { map, ch: war.ch, tier: war.tier, kit: true, relic: null, plan: { ...planFor(war), say: [`他搬了 ${m}，看你的`, `They got away with ${m}. Beat that`] }, war: { ...war, own: !!own, use, had: Object.keys(save.seen) } } },
   };
 }
 /** 接战书那晚的底子（run.js 用）：一份干净的存档，装备、店、技能都按写战书那一章的普通人配，不看各自升了多少；上一晚的两样记忆照抄，发出来才是同一副牌 */

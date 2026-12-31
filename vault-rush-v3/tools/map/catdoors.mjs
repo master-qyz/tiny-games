@@ -21,7 +21,7 @@ export function check(id, hand = null) {
   G.solidBox(box.x0, box.z0, box.x1, box.z1, { tag: 'prop', id: 'catdoor', h: 2.5 }); w.touch();
   const s = { x: c.x + dir[0] * (t + DOOR.d + r + 0.5), z: c.z + dir[1] * (t + DOOR.d + r + 0.5) }, far = plen(w.path(s, w.dock, r)), walk = plen(w.path(s, w.dock)); if (!isFinite(far)) bad.push(`${name}（半径 ${r}）走不到车尾`);
   let knife = null; const K = BIG_SPOTS[id]?.knife;
-  if (K) { const k = w.p(K), at = hits(G, { x0: k.x - 0.45, x1: k.x + 0.45, z0: k.z, z1: k.z + 1.2 }); if (at.length) bad.push(`电闸前被挡 ${at}`); knife = plen(w.path(s, { x: k.x, z: k.z + 1 })); if (!(knife > 8 && knife < 20)) bad.push(`电闸离门 ${knife.toFixed(1)}m，太近或者走不到`); }
+  if (K) { const k = w.p(raw.mirrored ? [G.W - 1 - K[0], K[1]] : K), at = hits(G, { x0: k.x - 0.45, x1: k.x + 0.45, z0: k.z, z1: k.z + 1.2 }); if (at.length) bad.push(`电闸前被挡 ${at}`); knife = plen(w.path(s, { x: k.x, z: k.z + 1 })); if (!(knife > 8 && knife < 20)) bad.push(`电闸离门 ${knife.toFixed(1)}m，太近或者走不到`); }
   return { bad, name, r, far, walk, knife, room: w.areas.at(s.x, s.z)?.id ?? null };
 }
 /** 空场一遍，再发 n 副大活那晚的牌 */

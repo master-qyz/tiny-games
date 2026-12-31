@@ -41,7 +41,7 @@ export const LAMP = {
   intro: 2,                                // 开头这几盏第一次没亮，换一家再回来试放宽的条件
   order: ['casino', 'crew', 'high', 'heavy', 'fly', 'loud', 'mansion', 'fine', 'hush', 'risk', 'mint', 'port'], // 先练一件事，再做同时限件数、限时间的。最后两盏另算
 };
-export const WAR = { ver: 2, keep: 20, close: .01, tal: [0, 1, 1, 2, 2, 3] }; // 短码版本、最多留几封、差多少算平手看用时、接战书那晚第 1–6 章每样技能给几级（照 tools/sim/grow.mjs 普通人的等级摊平）
+export const WAR = { ver: 3, keep: 20, close: .01, tal: [0, 1, 1, 2, 2, 3] }; // 短码版本、最多留几封、差多少算平手看用时、接战书那晚第 1–6 章每样技能给几级（照 tools/sim/grow.mjs 普通人的等级摊平）
 export const ROADLEN = { trim: .82, chain: .65 };    // 撤离正文段缩到几成；连环劫里几成
 export const TIER = {                        // 二、三档的规矩（2.8 节）
   clerk: { range:4.5, half:.42, v:1.6, pause:2 },              // 押钞员看多远、扇形多宽、走多快、到头背过身几秒

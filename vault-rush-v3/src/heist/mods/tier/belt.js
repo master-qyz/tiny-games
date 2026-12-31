@@ -50,7 +50,7 @@ export default class Belt {
   static order = 300;
   constructor(S) { this.S = S; this.list = []; this.hole = []; this.back = 0; this.off = false; this.v = 1; this.roll = 0; this.lit = 1; this.beat = 9; this.n = { flips: 0, eaten: 0, back: 0 }; this.first = new First(S, 'belt', { ic: 'gear', near: 4.5, sec: 2, at: () => this.at && { x: this.at.x, z: this.at.z, y: 2.1 } }); }
   build() {
-    const S = this.S, G = S.grid, t = TIERS[S.run.map].belt, [lx, lz] = t.lever, at = (this.at = { x: G.X(lx), z: G.Z(lz) }), P = [], B = [], I = [];
+    const S = this.S, G = S.grid, t = (S.level.map.tiers || TIERS[S.run.map]).belt, [lx, lz] = t.lever, at = (this.at = { x: G.X(lx), z: G.Z(lz) }), P = [], B = [], I = [];
     this.list = t.rects.map((r) => {
       const q = rectOf(G, r), w = q.x1 - q.x0, d = q.z1 - q.z0, x = (q.x0 + q.x1) / 2, z = (q.z0 + q.z1) / 2, s = x < at.x ? -1 : 1, inn = s < 0 ? q.x1 : q.x0, k = P.length / 3; // s 往外是哪边；inn 挨着大厅的那头
       for (const [px, pz, u, v] of [[q.x0, q.z0 + 0.08], [q.x0, q.z1 - 0.08], [q.x1, q.z1 - 0.08], [q.x1, q.z0 + 0.08]].map(([a, b]) => [a, b, Math.abs(a - inn), b < z ? -1 : 1])) { P.push(px, TOP, pz); B.push(u, v); } I.push(k, k + 1, k + 2, k, k + 2, k + 3);

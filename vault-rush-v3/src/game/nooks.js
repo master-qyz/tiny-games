@@ -12,7 +12,7 @@ const far = (a, b) => Math.hypot(a.cx - b.cx, a.cz - b.cz);
 
 /** 全部候选。props 是拼好今晚的牌以后那张图的家具表；on = 家具在表里第几件 */
 export function nookPool(map, props) {
-  const out = []; props.forEach(([id, cx, cz, r = 0, o = {}], on) => { const h = HOST[id]; if (!h || o.k || o.nook === 0 || (h.ask && !o.nook)) return; const [x, z] = onHost(cx, cz, r, h.x, h.z); for (const kind of h.k) out.push({ kind, cx: x, cz: z, r, on, up: o.up || 0 }); });
+  const out = []; props.forEach(([id, cx, cz, r = 0, o = {}], on) => { const h = HOST[id]; if (!h || o.k || o.nook === 0 || (h.ask && !o.nook)) return; const [x, z] = onHost(cx, cz, r, map.mirrored ? -h.x : h.x, h.z); for (const kind of h.k) out.push({ kind, cx: x, cz: z, r, on, up: o.up || 0 }); });
   for (const [kind, cx, cz, r = 0, o = {}] of map.nooks || []) out.push({ kind, cx, cz, r, on: null, up: o.up || 0 });
   for (const q of out) q.room = inside(map, q.cx, q.cz); return out;
 }
@@ -26,7 +26,7 @@ export function dealNooks(place, map, full, hand, r, { calm = false } = {}) {
   // 越远越值钱：全场最远那处算 1。够不上这一带身价的种类不来（二级的小费罐不会出现在三级的地方）
   const all = nookPool(map, full.props), way = (n) => Math.hypot(n.cx - V[0], n.cz - V[1]), most = Math.max(1, ...all.map(way)), worth = (n) => q.step.filter((s) => way(n) / most > s).length + 1 + n.up;
   const pool = r.shuffle(all).filter((n) => worth(n) <= K(n).lv[1] && !(calm && (K(n).loud || K(n).hand || K(n).act === 'hold')) && goods.every((g) => far(g, n) >= NOOK.gap) && (n.on != null || put.every((g) => far(g, n) >= NOOK.gap)) && keep.every((g) => far(g, n) >= g.d));
-  const half = [(map.rows[4].length - 1) / 2, (map.rows.findIndex((s) => /[#%]/.test(s)) + map.rows.length) / 2], zone = (n) => n.room ?? (n.cx < half[0] ? 'w' : 'e') + (n.cz < half[1] ? 'n' : 's'), zones = r.shuffle([...new Set(pool.map(zone))]);
+  const half = [(map.rows[4].length - 1) / 2, (map.rows.findIndex((s) => /[#%]/.test(s)) + map.rows.length) / 2], zone = (n) => n.room ?? ((map.mirrored ? n.cx > half[0] : n.cx < half[0]) ? 'w' : 'e') + (n.cz < half[1] ? 'n' : 's'), zones = r.shuffle([...new Set(pool.map(zone))]);
   const want = q.n[0] + Math.floor(r() * (q.n[1] - q.n[0] + 1)), got = [], used = {}, by = {}, ok = (n) => got.every((g) => far(g, n) >= (g.kind === n.kind ? NOOK.same : NOOK.gap + (g.on != null && n.on != null ? NOOK.wall : 0))) && (by[zone(n)] || 0) < (card[n.room] === 'E' ? 1 : n.room ? NOOK.room : 99);
   const n0 = (n) => +(n.kind === 'spill' && !n.room);
   for (let t = 0; t < 12 && got.length < want; t++) for (const z of zones) {

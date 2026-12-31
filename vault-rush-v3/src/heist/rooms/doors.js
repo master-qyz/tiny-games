@@ -40,8 +40,8 @@ export class Doors {
   _hasp(D) { return D.kind === 'round' ? new THREE.Vector3(D.x, 1.3, D.z + 1.42) : new THREE.Vector3(D.x, 0.92, D.z); }
   /** 圆门用关卡里那扇大门扇。平时虚掩着；锁着、顶着的时候（D.tight）关严、挪到门洞正中。门洞太宽，两边空出来的各补一截铁闸 */
   _round(D, locked) {
-    const V = this.S.level.vaultDoor, H = V.hinge, x = H.position.x, R = Math.abs(H.children[0].position.x), shift = D.x - (x + R), side = D.w / 2 - R + 0.1, ps = side > 0.9 ? [-1, 1].map((s) => { const g = grille(+side.toFixed(2)); g.position.x = s * (D.w / 2 - side / 2); D.root.add(g); return [g, s]; }) : []; V.hold = true; V.set(0); D.tight = locked;
-    D.set = (k) => { V.hold = false; V.set(k); V.hold = true; const t = D.tight ? 1 - k : 0; H.rotation.y += (Math.PI - H.rotation.y) * t; H.position.x = x + shift * t; for (const [g, s] of ps) { g.position.x = s * (D.w / 2 - side / 2 + (side + 0.1) * k); g.visible = k < 0.99; } };
+    const V = this.S.level.vaultDoor, H = V.hinge, x = H.position.x, R = Math.abs(H.children[0].position.x), shift = D.x - (x + R * H.scale.x), side = D.w / 2 - R + 0.1, ps = side > 0.9 ? [-1, 1].map((s) => { const g = grille(+side.toFixed(2)); g.position.x = s * (D.w / 2 - side / 2); D.root.add(g); return [g, s]; }) : []; V.hold = true; V.set(0); D.tight = locked;
+    D.set = (k) => { V.hold = false; V.set(k); V.hold = true; const t = D.tight ? 1 - k : 0; H.rotation.y += (Math.PI * H.scale.x - H.rotation.y) * t; H.position.x = x + shift * t; for (const [g, s] of ps) { g.position.x = s * (D.w / 2 - side / 2 + (side + 0.1) * k); g.visible = k < 0.99; } };
   }
   /** 单扇木门：合页挑开了以后不撞家具的那一头，都行就挑靠屋角的；朝屋里开九十度，贴着门洞边 */
   _swing(D) {

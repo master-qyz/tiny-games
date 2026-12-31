@@ -146,7 +146,7 @@ function emptiest(w, say, most) {
 /** 巡逻、人、摄像头、激光、钥匙都在该在的地方。这些不跟着牌变，但货会压到它们头上 */
 function fixtures(w, say) {
   const { map, raw, G } = w;
-  map.patrol.forEach((q, k) => q.forEach((c) => { if (!free(w, c, 0.42)) say(`巡逻 ${k} 路点 ${c} 被占`); }));
+  map.patrol.forEach((q, k) => q.forEach((c, i) => { if (!free(w, c, 0.42)) say(`巡逻 ${k} 路点 ${c} 被占`); else if (!w.path(w.p(c), w.p(q[(i+1) % q.length]), 0.42)) say(`巡逻 ${k} 从 ${c} 走不到下一站`); }));
   for (const p of map.people) for (const [k, c] of [['站', p.at], ['躲', p.hide]]) if (!free(w, c, 0.3)) say(`${p.role} ${k} ${c} 被占`);
   for (const p of map.people) if (p.out && !'.:;,'.includes(G.floorAt(w.p(p.out).x, w.p(p.out).z))) say(`${p.role} 跑出去的位置 ${p.out} 不在地上`);
   map.cams.forEach((c, k) => { const { x, z } = w.p(c); if (!inside(G, x, z) || !G.wallNear(Math.round(c[0]), Math.round(c[1]))) say(`摄像头 ${k} 背后没有墙`); });
@@ -227,13 +227,13 @@ const book = () => { const m = new Map(); return { m, say: (seed) => (s) => { co
 /** 第 i 副按哪种夜晚发：信用社不锁门，头两副是固定的第一单、镇店货指定在 B 房的第二单；珠宝行隔两副来一晚假画 */
 const planOf = (id, i) => (id === 'corner' ? [{ fixed: 'first' }, { jackAt: 'B' }][i] || {} : { locks: 2, on: id === 'jewel' && i % 3 === 2 ? ['fakeart'] : [] });
 /** 一家银行发 n 副牌逐副查。货单轮着来，镇店货房接着上一晚。返回 { id, bad, lane 最窄, empty 最空, cuts 每间房各断点合格几次, ways 新路多长, ms } */
-export function auditBank(id, n = 60) {
+export function auditBank(id, n = 60, draw = null) {
   const raw = MAPS[id], B = book(), nights = deal.nightsOf(id), cuts = {}, ways = [], t0 = performance.now(); let lane = 9, empty = 0, last = null;
   for (let i = 0; i < n; i++) {
-    const seed = i * 104729 + BANKS.indexOf(id) + 1, say = B.say(seed), hand = deal.build(id, { map: raw, seed, night: nights[i % nights.length], last, relic: 'x', tier: 2, plan: planOf(id, i) }), w = world(raw, hand); last = hand.trophyRoom;
+    const seed = i * 104729 + BANKS.indexOf(id) + 1, say = B.say(seed), map = draw ? draw(seed) : raw, hand = deal.build(id, { map, seed, night: nights[i % nights.length], last, relic: 'x', tier: 2, plan: planOf(id, i) }), w = world(map, hand); last = hand.trophyRoom;
     placing(w, say); reachable(w, say); heavies(w, say); lane = Math.min(lane, lanes(w, say)); empty = Math.max(empty, emptiest(w, say, 3.4)); keys(w, say); camera(w, say);
     for (const c of windowsOf(raw)) { const hit = clearBoth(w, c, 1.6); if (hit.length) say(`侧窗两边 1.6m 有 ${hit}`); }
-    if (i < 12) fixtures(w, say); corners(w, say);
+    if (draw || i < 12) fixtures(w, say); corners(w, say);
     if (raw.cuts.length) { const c = (cuts[hand.trophyRoom] ||= { n: 0 }); c.n++; const ok = cutting(w, say); ways.push(...ok.map((j) => j.len)); for (const k of new Set(ok.map((j) => j.cut))) c[k] = (c[k] || 0) + 1; }
   }
   const say = B.say(0), w = world(raw, deal.build(id, { map: raw, seed: 1, tier: 2 })); for (const [k, [cx, cz, want, r = 0.42]] of Object.entries(raw.claims?.routes || {})) { const g = countRoutes(w.G, { x: w.G.front.x, z: w.G.front.z + 0.5 }, w.p([cx, cz]), r); if (g.length < want) say(`去${k}只有 ${g.length} 条路，想要 ${want} 条`); }

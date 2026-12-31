@@ -23,7 +23,7 @@ export default class Clerk {
   static order = 300;
   constructor(S) { this.S = S; this.g = null; this.seen = false; this.ran = 0; this.n = { seen: 0, puff: 0, burst: 0 }; this.first = new First(S, 'clerk', { ic: 'rm_guard', near: 6.5, sec: 1.4, at: () => this.g && { x: this.g.x, z: this.g.z, y: 2.75 } }); }
   build() {
-    const S = this.S, G = S.grid, way = TIERS[S.run.map].clerk.ways[0].map(([x, z]) => ({ x: G.X(x), z: G.Z(z) })), [a, b] = way; S.guards.plan.patrol = T.v; // 这家没有别的巡逻
+    const S = this.S, G = S.grid, way = (S.level.map.tiers || TIERS[S.run.map]).clerk.ways[0].map(([x, z]) => ({ x: G.X(x), z: G.Z(z) })), [a, b] = way; S.guards.plan.patrol = T.v; // 这家没有别的巡逻
     const g = (this.g = S.guards.spawn('clerk', a.x, a.z, { state: 'patrol', way, range: T.range, half: T.half, yaw: Math.atan2(b.x - a.x, b.z - a.z) })), ch = g.ch, st = {}, raw = ch.animate.bind(ch);
     this.box = cashBox(); this.box.position.set(0, 0.05, -0.14); ch.anchors.hands.add(this.box); ch.animate = (dt, s) => { Object.assign(st, s); if (this.box.visible && s.action === 'none' && !s.stun) st.carry = 'two'; return raw(dt, st); }; // 箱子还在就抱着走
   }

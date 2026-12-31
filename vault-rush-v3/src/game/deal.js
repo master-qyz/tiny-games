@@ -1,6 +1,7 @@
 // 房间牌：把一晚的发牌算成确切的货单。纯函数，不碰 three / DOM；同一个种子永远发出同一副。
-// 规矩：一间房一张牌；镇店货不连着两晚同一间、它那间从不上锁；坏牌有上限；不管怎么发，全场都凑成地图的 total；墙、门、家具不变，只换货。
+// 规矩：一间房一张牌；镇店货不连着两晚同一间、它那间从不上锁；坏牌有上限；不管怎么发，全场都凑成地图的 total；平面和零碎另用自己的随机数。
 // 牌面、牌堆、每种牌放什么在 data/rooms.js；房间和点位在 data/maps/*.js。没有 spots 的图（四处特殊地点、零号金库）不发牌，货照地图写的，只按车位和今晚肥瘦改件数。
+import { sheet } from './layout.js';
 import { MAPS } from '../data/maps/index.js';
 import { UNIT, BOXES, CART, CARDS, PILE, BAD, N, FIX, SLACK, FIT, FILL, BIG, TOP, NIGHT, FIRST, DRESS, DRESS_WALL, ICON, ICONS_MAX } from '../data/rooms.js';
 import { SPECIAL } from '../data/tune.js';
@@ -117,14 +118,15 @@ const dealt = (map) => !!map?.rooms?.some((r) => r.spots), sumOf = (items) => it
  * relic 今晚的老物件 id | null；tier 第几档；slots 今晚车厢几格（特殊地点的货量跟着车位走）；map 直接给一张图（体检、调试用），不给就去总表里取
  * nooks = 今晚的零碎点位（game/nooks.js），不进 items、不算进 total；total = 全场底价，不含镇店货；dealt 的六家里它约等于 map.total × (1 − share.jack)
  */
-export function build(place, { plan = {}, seed = 1, night = 'plain', last = null, lastCut = null, relic = null, tier = 1, slots = 0, map = MAPS[place] } = {}) {
+export function build(place, { plan = {}, seed = 1, night = 'plain', last = null, lastCut = null, relic = null, tier = 1, slots = 0, layout = null, map = layout ? sheet(layout, seed) : MAPS[place] } = {}) {
   if (!map) return { seed, night: 'plain', rooms: [], items: [], trophyRoom: null, locks: [], relicRoom: null, cutOrder: [], nooks: [], total: 0 };
   if (!dealt(map)) return still(place, map, { plan, seed, lastCut, slots });
   if (!nightsOf(place).includes(night)) night = 'plain';
   const d = dealRooms({ id: place, map, seed, night, lastJack: last, badOk: plan.badOk ?? (tier > 1 ? 'EWM' : ''), locks: plan.locks ?? 0, fakes: !!plan.on?.includes('fakeart'), jackOff: !!plan.jackOff, jackAt: plan.jackAt || null, must: plan.must || null, relic, fixed: plan.fixed === 'first' ? FIRST : null });
   const items = [...map.loot.map((l) => item(l, null, map)), ...d.rooms.flatMap((r) => r.loot.map((l) => item(l, r.id, map)))];
   const hand = { seed, night, rooms: d.rooms, items, trophyRoom: d.jack, locks: d.locks, relicRoom: d.relicRoom, cutOrder: cutOrder(map, plan, lastCut), nooks: [], total: sumOf(items) }, first = plan.fixed === 'first';
-  if (d.rooms.length === map.rooms.length) hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(first ? 1 : seed ^ 0x3c6ef372), { calm: first }); return hand; // 零碎用自己的一支随机数；第一单永远是同一批
+  if (d.rooms.length === map.rooms.length) hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(first ? 1 : seed ^ 0x3c6ef372), { calm: first }); // 零碎用自己的一支随机数；第一单永远是同一批
+  if (layout) hand.layout = layout; return hand; // 发好再记图号，上面拼零碎时直接用手里的图，不用重摆大厅
 }
 const ids = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 /** 不发牌的图：货照地图摆。件数先按车位涨（data/special.js 的 stock），再乘今晚肥瘦（plan.fat / thin 是房间 id）；plan.spot = [cx, cz] 是今晚镇店货摆哪 */
@@ -143,6 +145,7 @@ function still(place, map, { plan, seed, lastCut, slots }) {
 /** 地图 + 今晚的牌 = 一张老格式的地图，Level / planLevel / 布局检查脚本都直接吃它。没用上牌的字段原样留着 */
 export function compose(map, hand) {
   if (!map || !hand) return map;
+  if (hand.layout) map = sheet(hand.layout, hand.seed);
   if (!dealt(map)) return { ...map, loot: map.loot.map((l, k) => { const i = hand.items[k]; return !i ? l : [l[0], i.cx, i.cz, l[3], COUNT[l[0]] ? { ...l[4], n: i.n } : l[4]]; }), nooks: hand.nooks || [] };
   return { ...map, loot: [...map.loot, ...hand.rooms.flatMap((r) => r.loot)], props: [...map.props, ...map.rooms.flatMap((r, i) => [...(r.rest || []), ...hand.rooms[i].props])], nooks: hand.nooks || [] };
 }
@@ -154,7 +157,7 @@ export function roomIcons(room) {
   return { icons: Object.keys(v).sort((a, b) => v[b] - v[a]).slice(0, ICONS_MAX), who: room.card === 'W' ? 'guard' : room.card === 'M' ? 'laser' : null, empty: room.card === 'E' };
 }
 /** 黑客出发前翻的那几间（今晚卡界面用，那时还没有场景）。同一张卡永远翻同样几间。hand 从 run.js 的 previewHand 来 */
-export function peekRooms(place, hand, n = 2, { map = MAPS[place] } = {}) {
+export function peekRooms(place, hand, n = 2, { map = hand.layout ? sheet(hand.layout) : MAPS[place] } = {}) {
   return makeRng(hand.seed ^ 0x5bd1e995).shuffle(hand.rooms.map((q) => q.id)).slice(0, n).sort().map((id) => ({ id, name: map.rooms.find((q) => q.id === id).name, ...roomIcons(hand.rooms.find((q) => q.id === id)) }));
 }
 /** 翻开了几间算“听见一次”：三间；不够三间的地方全翻开就算（game/relics.js 问） */

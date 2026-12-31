@@ -207,7 +207,7 @@ export function manhole(k, x, z, y = 0, R = 0.46) {
 }
 /** 院子里的铁件：一只井盖、墙根一道排水沟 */
 function yardIron(k, grid, [bx, bz, bw, bh]) {
-  const v = grid.van, x = v.x + 5.6 < bx + bw - 1 ? v.x + 5.6 : v.x - 5.6; manhole(k, x, v.rear - 3.1);
+  const v = grid.van, right = grid.map.mirrored ? v.x - 5.6 <= bx + 1 : v.x + 5.6 < bx + bw - 1; manhole(k, v.x + (right ? 5.6 : -5.6), v.rear - 3.1); // 井盖随院子翻面，让开押运车位的字
   const z = bz + 0.72; for (const [a, b] of [[bx + 1.8, v.x - 5.8], [v.x + 5.8, bx + bw - 1.8]]) { if (b - a < 1) continue; flat(k, a, z - 0.13, b, z + 0.13, 0.003, '#232226', 'matte'); for (let u = a + 0.05; u < b - 0.05; u += 0.13) flat(k, u, z - 0.11, u + 0.07, z + 0.11, 0.007, '#5a585a', [0.5, 0.6, 0]); }
 }
 /** 大厅徽章：石材拼花 + 真铜镶边，星星是整块铜 */

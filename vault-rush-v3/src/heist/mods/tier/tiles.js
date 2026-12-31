@@ -26,7 +26,7 @@ export default class Tiles {
   constructor(S) { this.S = S; this.list = []; this.cd = 0; this.n = { hits: 0 }; this.first = new First(S, 'tiles', { ic: 'rm_laser', near: 4.2, at: () => this._near() }); }
   build() {
     const S = this.S, G = S.grid, cells = [];
-    this.list = TIERS[S.run.map].tiles.rects.map((r, i) => {
+    this.list = (S.level.map.tiers || TIERS[S.run.map]).tiles.rects.map((r, i) => {
       const q = rectOf(G, r), w = q.x1 - q.x0, d = q.z1 - q.z0, t = { ...q, x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, in: false, press: 0 }, f = tileFrame(w, d); f.position.set(t.x, 0, t.z); S.scene.add(f);
       const iw = w - EDGE * 2, id = d - EDGE * 2, nx = Math.max(1, Math.round(iw / CELL)), nz = Math.max(1, Math.round(id / CELL)); for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) cells.push([i, t.x - iw / 2 + (iw * (a + 0.5)) / nx, t.z - id / 2 + (id * (b + 0.5)) / nz, iw / nx - GAP, id / nz - GAP]); return t;
     });

@@ -9,6 +9,7 @@ const dom = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPr
 globalThis.Node ||= class {}; globalThis.location ||= { search: '?lang=zh', hash: '', href: 'http://localhost/' }; for (const k of ['document', 'window', 'navigator', 'localStorage', 'matchMedia', 'Image', 'FontFace']) if (!(k in globalThis)) Object.defineProperty(globalThis, k, { value: dom(), configurable: true, writable: true });
 const [{ Grid }, { planLevel }, { FURN }, { MAPS }, { Ways, pathLen, sill }, { default: Chase }, { Paws }, { CHASE: T }, { build, compose }, { spanOf }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'data/maps/index.js', 'heist/chase/route.js', 'heist/chase/index.js', 'heist/chase/paws.js', 'data/tune/chase.js', 'game/deal.js', 'heist/rooms/areas.js'].map((f) => import('../src/' + f)));
 
+const { listPlans } = await import('../src/game/layout.js');
 const FIVE = ['savings', 'jewel', 'central', 'museum', 'reserve'], SEEDS = 24, WIDE = 0.82, hyp = Math.hypot;
 /** 一家今晚的样子：发牌、摆家具、登记口；at 是抱起镇店货时站得下人的几个位置 */
 function night(id, seed, o = {}) {
@@ -18,16 +19,16 @@ function night(id, seed, o = {}) {
 /** 真断下去再量一遍：卷闸落下、窗打开，从 p 走到车尾多远。量完恢复 */
 function real(W, G, j, p, o) { W.set(j.cut, false); for (const w of j.open) W.set(w, true); G.invalidate(); const n = pathLen(W.path(p.x, p.z, { ...o, shut: j.shut })); W.set(j.cut, true); for (const w of j.open) W.set(w, false); G.invalidate(); return n; }
 
-test(`五家 × 每间镇店货房 × ${SEEDS} 个种子：断得成，断完有路，多绕至少 ${T.longer} 米、不超过 ${T.ratio} 倍`, () => {
+for (let i = -1; i < listPlans('savings').length; i++) test(`图 ${listPlans('savings')[i]?.split(':')[1] ?? '原版'} 五家 × 每间镇店货房 × ${SEEDS} 个种子：断得成，断完有路，多绕至少 ${T.longer} 米、不超过 ${T.ratio} 倍`, () => {
   let n = 0, miss = [], worst = [99, 0]; const seen = {};
   for (const id of FIVE) for (const r of MAPS[id].rooms.filter((q) => q.jack)) for (let k = 0; k < SEEDS; k++) {
-    const { W, G, at, hand } = night(id, 11 + k * 37, { plan: { jackAt: r.id, cuts: true } }), p = at[k % at.length], who = `${id} ${r.id} 种子 ${11 + k * 37}`; assert.equal(hand.trophyRoom, r.id, who); assert.ok(at.length >= 2, `${who}：展台边站不下人`); n++;
+    const { W, G, at, hand } = night(id, 11 + k * 37, { layout: listPlans(id)[i], plan: { jackAt: r.id, cuts: true } }), p = at[k % at.length], who = `${listPlans(id)[i]} ${r.id} 种子 ${11 + k * 37}`; assert.equal(hand.trophyRoom, r.id, who); assert.ok(at.length >= 2, `${who}：展台边站不下人`); n++;
     const j = W.choose(W.pick(hand.cutOrder, p.x, p.z), p.x, p.z); if (!j.cut) { miss.push(who); continue; } (seen[`${id}-${r.id}`] ||= new Set()).add(j.cut);
     const len = real(W, G, j, p), more = len - j.base; assert.ok(len < 1e6, `${who} 断 ${j.cut}：走不出去`); assert.ok(Math.abs(len - j.len) < 0.6, `${who}：算的 ${j.len.toFixed(1)}，真断了 ${len.toFixed(1)}`); assert.ok(more >= T.longer - 0.6, `${who} 只多绕 ${more.toFixed(1)}`); assert.ok(len <= j.base * T.ratio + 0.6, `${who} 绕了 ${(len / j.base).toFixed(2)} 倍`); worst = [Math.min(worst[0], more), Math.max(worst[1], len / j.base)];
   }
   assert.ok(miss.length / n <= 0.05, `${miss.length}/${n} 次断不成：${miss.slice(0, 6)}`); assert.equal(Object.keys(seen).length, FIVE.reduce((a, id) => a + MAPS[id].rooms.filter((q) => q.jack).length, 0), '每间都断成过'); console.log(`# ${n} 副牌，断不成 ${miss.length}；最少多绕 ${worst[0].toFixed(1)} 米，最多 ${worst[1].toFixed(2)} 倍`);
 });
-test('信用社：没有断点，也不会硬断；从金库回车尾有路', () => { for (let k = 0; k < 12; k++) { const { W, hand, at } = night('corner', 5 + k * 17, { plan: { jackAt: 'B', cuts: true } }); assert.deepEqual(hand.cutOrder, []); assert.equal(W.choose([], 0, 0).cut, null); for (const p of at) assert.ok(pathLen(W.path(p.x, p.z)) < 40); } });
+test('信用社：没有断点，也不会硬断；从金库回车尾有路', () => { for (const layout of [null, ...listPlans('corner')]) for (let k = 0; k < 12; k++) { const { W, hand, at } = night('corner', 5 + k * 17, { layout, plan: { jackAt: 'B', cuts: true } }); assert.deepEqual(hand.cutOrder, []); assert.equal(W.choose([], 0, 0).cut, null); for (const p of at) assert.ok(pathLen(W.path(p.x, p.z)) < 40); } });
 test('轮着来：上回断过的排到后面，只要还有别处断得成就换一处', () => {
   for (const id of FIVE) { let last = null, same = 0, n = 0; for (let k = 0; k < 8; k++) { const { W, at, hand } = night(id, 100 + k * 13, { plan: { cuts: true }, lastCut: last }); if (!at.length) continue; const p = at[0], list = W.pick(hand.cutOrder, p.x, p.z, 9), j = W.choose(list, p.x, p.z); if (last && j.cut === last && list.filter((c) => W.judge(c, p.x, p.z).ok).length > 1) same++; last = j.cut || last; n++; } assert.ok(n > 4, id); assert.equal(same, 0, `${id} 明明有别处可断，还是断了同一处`); }
 });

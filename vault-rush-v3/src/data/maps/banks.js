@@ -279,7 +279,7 @@ export const MAPS = {
     sign: L('中央商业银行', 'CENTRAL BANK'), emblem: [9, 5.6, 1.5],
     people: [
       { role: 'teller', at: [6.8, 7.4], face: 'E', hide: [6.5, 7.8] }, { role: 'teller', at: [11.2, 7.4], face: 'W', hide: [11.5, 8.4] }, { role: 'clerk', at: [9, 7.45], face: 'N', hide: [9.3, 7.45] }, { role: 'clerk', at: [12, 9.2], face: 'W', hide: [12, 9.4] },
-      { role: 'guest', at: [7.75, 6.8], face: 'W', hide: [6.4, 5.7] }, { role: 'guest', at: [10.2, 6.6], face: 'E', hide: [11.6, 5.7] }, { role: 'guest', at: [6.2, 5], face: 'N', hide: [5.5, 5.4] },
+      { role: 'guest', at: [7.75, 6.8], face: 'W', hide: [6.4, 5.7] }, { role: 'guest', at: [10.2, 6.6], face: 'E', hide: [11.6, 5.7] }, { role: 'guest', at: [6.2, 5], face: 'N', hide: [5.6, 5.4] },
     ], alarm: [10.75, 7.1, 1],
     claims: { empty: 3.2, routes: { 二号库: [11, 14.6, 2], 一号库: [4.5, 14.8, 2] } },
   },

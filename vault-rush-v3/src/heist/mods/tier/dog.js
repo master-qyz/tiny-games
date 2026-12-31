@@ -21,7 +21,7 @@ export default class Dog {
     this.first = new First(S, 'dog', { ic: 'rm_zzz', near: 6, sec: 1.4, at: () => this.g && { x: this.g.x, z: this.g.z, y: 1.7 } }); this.un = S.bus.on('noise', (n) => this._hear(n));
   }
   build() {
-    const S = this.S, G = S.grid, [cx, cz] = TIERS[S.run.map].dog.at[0], x = G.X(cx), z = G.Z(cz), dog = (this.dog = createDog()); this.home = { x, z }; dog.bed.position.set(x, 0, z); S.scene.add(dog.bed);
+    const S = this.S, G = S.grid, [cx, cz] = (S.level.map.tiers || TIERS[S.run.map]).dog.at[0], x = G.X(cx), z = G.Z(cz), dog = (this.dog = createDog()); this.home = { x, z }; dog.bed.position.set(x, 0, z); S.scene.add(dog.bed);
     this.g = S.guards.spawn('dog', x, z, { state: 'sleep', ch: dog, yaw: Math.PI / 2 - 0.5 }); this.g.speed = 1; dog.want.sleep = dog.want.bed = 1; dog.snap(); dog.animate(0);
     this.off = S.interact.add({ x, z, y: 3.1, r: 9, pri: 9, kind: 'dog', mode: 'tap', ic: 'shoes', touch: L('甩腿', 'Kick'), verb: L('甩开狗', 'Shake it off'), val: 0, near: () => 0, ready: (t) => { if (this.g.state !== 'bite') return 0; t.x = S.player.pos.x; t.z = S.player.pos.z; t.sub = `${this.shakes}/${T.shake}`; return 1; }, down: () => this._shake() });
   }

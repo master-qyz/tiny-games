@@ -10,6 +10,7 @@ import { fair, fairGear, mult, openingPay, par } from './eco.js';
 import { fix, crewList, signs, schools, toolOf, kitName, shellOf, modList } from './kit.js';
 import { canOver } from './slots.js';
 import { stats } from './stats.js';
+import { layoutOf } from './layout.js';
 import { build } from './deal.js';
 import { tonight } from './relics.js';
 import { planNight, firstCard } from './story.js';
@@ -33,7 +34,7 @@ function front(save, card0, { kit = null, chain = false, force = null } = {}) {
   const sp = place.kind === 'special' ? nightOf(place.id, d, card.seed, f.night || f.butler || f.first !== undefined ? { ...(f.night && { night: f.night }), ...(f.butler && { butler: true }), ...(f.first !== undefined && { first: f.first }) } : null) : null;
   if (sp) { plan.fat = sp.fat || []; plan.thin = sp.thin || []; plan.spot = sp.spot; } // spot：今晚镇店货摆哪
   const r = f.relic ? { night: 1, ...(typeof f.relic === 'string' ? { id: f.relic } : f.relic) } : f.relic === null ? null : tonight(d, place, plan, { chain }), map = mapOf(place, plan);
-  const request = [map, { plan, seed: card.seed, night: card.manifest || 'plain', last: d.hand.last[place.id] ?? null, lastCut: d.hand.cut[place.id] ?? null, relic: r?.hint ? null : r?.id ?? null, tier, slots: st.vanSlots }];
+  const request = [map, { layout: layoutOf(d, map, card.seed, plan, f), plan, seed: card.seed, night: card.manifest || 'plain', last: d.hand.last[place.id] ?? null, lastCut: d.hand.cut[place.id] ?? null, relic: r?.hint ? null : r?.id ?? null, tier, slots: st.vanSlots }];
   return { d, card, place, ch, tier, plan, bag, temp, st, sp, relic: r && { ...r, state: 'hint' }, map, request };
 }
 /** 今晚这张卡发出来是什么牌：黑客翻牌、看委托做不做得到、战书用。opt 和 createRun 的一样 */

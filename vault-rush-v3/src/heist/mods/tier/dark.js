@@ -16,7 +16,7 @@ export default class DarkHall {
   static order = 300;
   constructor(S) { this.S = S; this.on = false; this.k = 0; this.g = null; this.seen = false; this.n = { seen: 0 }; this.first = new First(S, 'dark', { ic: 'rm_guard', near: 9, sec: 1.6, at: () => this.g && { x: this.g.x, z: this.g.z, y: 2.75 } }); }
   build() {
-    const S = this.S, G = S.grid, way = TIERS[S.run.map].dark.ways[0].map(([x, z]) => ({ x: G.X(x), z: G.Z(z) })), [a, b] = way; this.on = true; this.k = 1;
+    const S = this.S, G = S.grid, way = (S.level.map.tiers || TIERS[S.run.map]).dark.ways[0].map(([x, z]) => ({ x: G.X(x), z: G.Z(z) })), [a, b] = way; this.on = true; this.k = 1;
     this.g = S.guards.spawn('guard', a.x, a.z, { state: 'patrol', way, range: T.range, half: T.half, yaw: Math.atan2(b.x - a.x, b.z - a.z) }); this._beam(this.g); for (const g of S.guards.list) if (g !== this.g && g.fan) this._beam(g); // 今晚人人打手电；看多远不变，只有多出来的这个看得远
     const m = (this.disc = new THREE.Mesh(pool(T.glow), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }))); m.name = 'tier:dark'; m.renderOrder = 1; m.frustumCulled = false; m.userData.solo = true; S.scene.add(m);
     S.light.dimK = T.dim; S.light.dim(T.dim); S.haz.power(false); this.ex0 = S.light.look0.exposure; this.env0 = S.light.env0; this._deep(1);

@@ -37,7 +37,7 @@ const roomsOf = (G, map) => { const R = map.rooms.filter((q) => q.r).map((q) => 
 export async function units(place, hands = 24, ready = null) {
   const { Grid, planLevel, FURN, MAPS, build, compose } = await engine(), map = MAPS[place], dealt = map.rooms.some((r) => r.spots), odd = !dealt && !!map.nooks, out = []; // odd：特殊地点，货照地图写的件数，每晚只有零碎在变
   for (let k = 0; k < (dealt || odd ? hands : 1); k++) {
-    const G = ready?.G || new Grid(dealt || odd ? compose(map, { ...build(place, { seed: k * 7919 + 1 }), ...(odd && { items: [] }) }) : map), { loot, nooks } = ready?.P || planLevel(G, FURN), S = roomsOf(G, map), van = { x: G.van.x, z: G.van.rear + 1.4 };
+    const G = ready?.G || new Grid(dealt || odd ? compose(map, { ...build(place, { seed: k * 7919 + 1 }), ...(odd && { items: [] }) }) : map), { loot, nooks } = ready?.P || planLevel(G, FURN), S = roomsOf(G, G.map), van = { x: G.van.x, z: G.van.rear + 1.4 };
     for (const s of G.solids) if (s.tag === 'gate') s.on = false;                    // 闸门总归要钻开
     const at = (f, x, z, near) => { const n = G.node(f.nav, x, z); return n < 0 || f[n] >= 1e9 || Math.hypot(G.nodeX(f.nav, n) - x, G.nodeZ(f.nav, n) - z) > near ? Infinity : f[n] / 10; };
     const F = {}, dist = (l) => { const r = BIG[l.kind] || (l.kind === 'art' ? .6 : .42), f = (F[r] ||= G.distField(van.x, van.z, r)); if (BIG[l.kind]) return at(f, l.x, l.z, .8); const dep = reachOf(l); return Math.min(...sides(l).map(([a, c]) => at(f, l.x + a * dep, l.z + c * dep, .6))); };

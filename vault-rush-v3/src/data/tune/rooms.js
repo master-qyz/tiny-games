@@ -55,3 +55,6 @@ export const RELIC = {
   dragon:  { how: 'shoulder', r: .62, big: 1, k: .88, tail: 2, turn: 140, sec: 3, stun: 2.2, cd: 1 },
   goose:   { how: 'arms', r: .5,  k: 1,   me: 6, slow: .4, sec: .5, them: 1.5, themR: 1.6, stun: 1.2 },
 };
+
+// 每晚开门前摆放的误差（格）。只沿柜边、墙边挪，留足推车的空当。
+export const SHIFT = { till: .12, goods: .09, decor: .08, guest: .09, loose: .13 };

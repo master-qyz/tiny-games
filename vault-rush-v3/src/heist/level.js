@@ -100,11 +100,11 @@ export class Level {
     for (const g of runs(G, 'O')) {
       const x0 = g[0].x - 1, x1 = g[g.length - 1].x + 1, z = g[0].z;
       vaultJamb(jambs, x0, z, -1); vaultJamb(jambs, x1, z, 1);
-      // 只挂门扇：铰链在门洞左侧，开着时内侧的机构朝镜头。门洞更宽时门也更大
-      const sc = x1 - x0 > 5 ? 1.16 : 1.02, hinge = new THREE.Group(), { group: d, wheel } = (S.engine.tier === 2 ? rough(P.vaultLeaf, 0.74) : P.vaultLeaf()); hinge.position.set(x0 - 0.42, 0, z + 0.86);
+      // 只挂门扇：铰链随图换边，开着时内侧的机构朝镜头。门洞更宽时门也更大
+      const sc = x1 - x0 > 5 ? 1.16 : 1.02, hinge = new THREE.Group(), { group: d, wheel } = (S.engine.tier === 2 ? rough(P.vaultLeaf, 0.74) : P.vaultLeaf()); hinge.scale.x = G.map.rightHinge ? -1 : 1; hinge.position.set(G.map.rightHinge ? x1 + 0.42 : x0 - 0.42, 0, z + 0.86);
       d.scale.setScalar(sc); d.position.set(-(P.VAULT_R + 0.24) * sc, (P.VAULT_R + 0.12) * sc, -0.06 * sc); hinge.add(d); this.root.add(hinge);
       if (S.engine.tier > 0) { for (const m of d.children) if (m.isMesh) m.castShadow = false; const s = caster(new THREE.CylinderGeometry(P.VAULT_R - 0.25, P.VAULT_R - 0.25, 0.2, 28).rotateX(Math.PI / 2), '#5c7076', 0); s.position.z = -0.08; d.add(s); }
-      const leaf = { hinge, x: x0, cx: (x0 + x1) / 2, w: x1 - x0, z, k: 1, hold: false, set: (t) => { if (leaf.hold) t = 0; leaf.k = t; const u = clamp((t - 0.12) / 0.88, 0, 1); hinge.rotation.y = 0.06 + (1 - u) * 2.75; wheel.rotation.z = -t * 9; } };
+      const leaf = { hinge, x: x0, cx: (x0 + x1) / 2, w: x1 - x0, z, k: 1, hold: false, set: (t) => { if (leaf.hold) t = 0; leaf.k = t; const u = clamp((t - 0.12) / 0.88, 0, 1); hinge.rotation.y = hinge.scale.x * (0.06 + (1 - u) * 2.75); wheel.rotation.z = -t * 9; } };
       leaf.set(1); if (this.twins) { const t = rough(P.vaultLeaf).group; t.scale.copy(d.scale); t.position.copy(d.position); t.traverse((o) => { o.layers.set(MIRROR); o.castShadow = false; }); hinge.add(t); S.rf.hide.push(d); }
       if (!this.vaultDoor) this.vaultDoor = leaf; else { const a = this.vaultDoor, f = a.set; a.set = (t) => { f(t); leaf.set(t); }; }
     }
@@ -222,7 +222,7 @@ export class Level {
     cors.forEach(([x, z], i) => { if (!clear([x, z])) return; if (i < 2) { add(P.crate(), x, z, rng() * 0.6, 1); const q = [x + (i ? -1.05 : 1.05), z]; if (rng() < 0.6 && clear(q)) add(P.crate(), ...q, 0.2, 0.8, 0.4); } else add(P.plant(), x, z, 0, 1.15, 0.35); });
     // 招牌：立在朝向院子的后墙上。地图写了 signX 的照它摆（侧窗那一段墙让开），没写的居中
     try {
-      const sg = P.sign(this.map.sign, { color: pal.trim === '#ffc23d' ? '#ef4a2a' : pal.trim }), hw = G.walls.find((w) => w.dir === 'h' && w.tall && w.z0 > v.rear);
+      const sg = P.sign(this.map.sign, { color: pal.trim === '#ffc23d' ? '#ef4a2a' : pal.trim }), front = (w) => w.dir === 'h' && w.tall && w.z0 > v.rear, first = G.walls.find(front), hw = this.map.mirrored && first ? G.walls.findLast((w) => front(w) && w.z0 === first.z0) : first;
       if (hw) { const b = new THREE.Box3().setFromObject(sg), sc = Math.min(2.2, 4.6 / Math.max(0.1, b.max.x - b.min.x)); sg.scale.setScalar(sc); sg.position.set(this.map.signX ?? clamp((hw.x0 + hw.x1) / 2, v.x - 9, v.x + 9), hw.h + 0.02, hw.z1 + 0.1); out.push(sg); }
     } catch { /* 同上 */ }
   }
