@@ -21,7 +21,8 @@ const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"st
 
 /** 一份数据该满足的全部约定 */
 /** 一份里装着几样互不相干的小件，没有共同的主体（街坊 folk_* 也是：头、衣服、手各一块） */
-const KITS = ['bigjob_scale', 'bigjob_smalls', 'mansion_cellar', 'mansion_nest', 'mansion_treasures', 'mansion_wall', 'bank_plants', 'street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'tool_clothes', 'casino_lounge', 'casino_smalls', 'casino_backstage', 'zero_dolly', 'crew_meal', 'crew_soft', 'vase_kit', 'decor_teatable', 'lantern_a', 'lantern_b', 'lantern_c', 'mint_controls', 'mint_paper', 'port_cargo', 'port_controls', 'port_yard', 'x_glass', 'x_glass_far', 'x_wedding', 'x_wedding_far', 'r_spring', 'r_spring_far'];
+const WALKERS = ['p_granny', 'p_elder', 'p_clerk', 'p_lady', 'p_kid', 'p_rider', 'p_courier', 'p_cop'];
+const KITS = [...WALKERS.flatMap((k) => [k, k + '_far']), 'bigjob_scale', 'bigjob_smalls', 'mansion_cellar', 'mansion_nest', 'mansion_treasures', 'mansion_wall', 'bank_plants', 'street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'tool_clothes', 'casino_lounge', 'casino_smalls', 'casino_backstage', 'zero_dolly', 'crew_meal', 'crew_soft', 'vase_kit', 'decor_teatable', 'lantern_a', 'lantern_b', 'lantern_c', 'mint_controls', 'mint_paper', 'port_cargo', 'port_controls', 'port_yard', 'x_glass', 'x_glass_far', 'x_wedding', 'x_wedding_far', 'r_spring', 'r_spring_far'];
 function check(d, size) {
   const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS(at), `${at}：上限写成了 ${d.cap}，不能超过 ${TRIS(at)}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
   assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < (at === 'tower' ? 50 : 30), at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
@@ -96,4 +97,52 @@ test('公路道具两档的节点和转轴一致，尺寸按米，远景不超�
       }
     }
   }
+});
+
+test('街上的小车和杂物分件一致，轮轴归位，近远两档的大小、三角数符合模型表', async () => {
+  const props = [
+    ['l_bike', 700, [.6,1.05,1.75], 'body wheelF wheelR'], ['l_moto', 1300, [.8,1.2,2.1], 'body wheelF wheelR'], ['l_pmoto', 1500, [.9,1.45,2.2], 'body wheelF wheelR lamp'],
+    ['l_kick', 350, [.5,1.15,1.15], 'body'], ['l_board', 160, [.22,.14,.8], 'body'], ['l_chair', 1200, [.75,1.25,1.3], 'body wheelL wheelR'],
+    ['l_pram', 500, [.55,1.05,.95], 'body'], ['l_boxes', 400, [.5,1.9,.5], 'body'], ['l_dog', 500, [.28,.6,.75], 'body head tail legs'],
+    ['l_bot', 500, [.55,.95,.7], 'body flag'], ['l_bed', 700, [.95,1.1,2.1], 'body'], ['l_hotdog', 1100, [1,2.3,1.9], 'body wheels'],
+  ];
+  for (const [id, cap, size, names] of props) {
+    let pivots, near;
+    for (const key of [id, id + '_far']) {
+      const d = (await import(new URL(key + '.js', DIR))).default; G.register(d);
+      if (key === id) near = d.tris;
+      assert.ok(d.tris <= (key === id ? cap : near / 3) && !d.decal, key);
+      const { nodes } = G.model(key), { min, max } = G.whole(key).boundingBox;
+      assert.deepEqual(Object.keys(nodes).sort(), names.split(' ').sort(), key);
+      const at = names.split(' ').map(n => nodes[n].position.toArray()); if (pivots) assert.deepEqual(at, pivots, key); else pivots = at;
+      max.clone().sub(min).toArray().forEach((v, i) => assert.ok(Math.abs(v - size[i]) <= .03 * size[i], key));
+      assert.ok(Math.abs(min.y) < .005 && Math.hypot(max.x + min.x, max.z + min.z) < .04, key);
+      if (nodes.wheelF) assert.ok(nodes.wheelF.position.z > 0 && nodes.wheelR.position.z < 0, key);
+      if (nodes.wheelL) assert.ok(nodes.wheelL.position.x * nodes.wheelR.position.x < 0, key);
+      for (const n of ['wheelF','wheelR','wheelL'].filter(n => nodes[n])) {
+        const { min, max } = nodes[n].geometry.boundingBox;
+        assert.ok(Math.hypot(min.y + max.y, min.z + max.z) < .01, key + ' ' + n);
+      }
+    }
+  }
+});
+
+test('八位街坊每个动作独立取用，逐拍查脚底、身高、面数和整批文件大小', async () => {
+  let bytes = 0;
+  for (const id of WALKERS) for (const key of [id, id + '_far']) {
+    const d = (await import(new URL(key + '.js', DIR))).default; G.register(d);
+    const { nodes } = G.model(key), poses = 'walk0 walk1 walk2 walk3 idle jump ride sit' + (id === 'p_granny' ? ' raise stamp' : id === 'p_cop' ? ' cling' : '');
+    assert.deepEqual(Object.keys(nodes).sort(), poses.split(' ').sort(), key); assert.ok(!d.decal, key);
+    for (const name of poses.split(' ')) {
+      const geo = G.geoOf(key, name), at = key + ' ' + name, { min, max } = geo.boundingBox;
+      assert.equal(geo, nodes[name].geometry); assert.ok(geo.index.count / 3 <= (key === id ? 900 : 220), at);
+      if (key !== id) assert.ok(geo.index.count * 3 <= G.geoOf(id, name).index.count, at);
+      assert.equal(nodes[name].position.length(), 0, at); assert.ok(Math.abs(min.y) < .005, at);
+      if (name === 'idle') assert.ok(Math.abs(max.y - (id === 'p_granny' ? 1.45 : id === 'p_kid' ? 1.15 : 1.7)) < .01, at);
+    }
+    const steps = [0,1,2,3].map(i => G.geoOf(key, 'walk' + i).attributes.position.array);
+    for (let i = 0; i < steps.length; i++) for (let j = 0; j < i; j++) assert.notDeepEqual(steps[i], steps[j], key);
+  }
+  for (const f of FILES) if (/^[lp]_/.test(f)) bytes += readFileSync(new URL(f, DIR)).length;
+  assert.ok(bytes <= 700 * 1024, KB(bytes));
 });

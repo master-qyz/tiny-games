@@ -7,7 +7,7 @@ import { clamp, damp } from '../core/util.js';
 import { L } from '../i18n.js';
 import { crossArt, drawCross, drawZone } from './crossArt.js';
 import { crossOrder, lead, warnCross, launchCross, sound, advance, moveCross, hitVan, payCross, passCross } from './cross.js';
-import { CROSS as K, ESCAPE } from '../data/tune.js';
+import { CROSS as K, CUE, ESCAPE } from '../data/tune.js';
 import { Body, CAR, VAN, COP } from './hull.js';
 
 // 每种车型一个实例池
@@ -71,7 +71,10 @@ export class Traffic {
   /** 临时横街和编排好的走同一个入口。按露头顺序取号，近的临时路口也能排在前面。 */
   reserve(it) {
     const g = this.g;
-    if (!g.R.cross || this.zones.filter(z=>!z.kind).length >= this.order.length || it.s-g.van.s < lead(g.van)*K.show+g.van.hl || this.zones.some(z=>Math.abs(z.s-it.s)<K.apart)) return false;
+    if (!g.R.cross || g.api?.life?.busy(it.s) || this.zones.filter(z=>!z.kind).length >= this.order.length || it.s-g.van.s < lead(g.van)*K.show+g.van.hl || this.zones.some(z=>Math.abs(z.s-it.s)<K.apart)) return false;
+    // 街坊演出可能把临时横街推到下一条街。给终点和已预约的路口留位，不能先放车再发现报不出来。
+    let slots=CUE.minute-1; for(const z of this.zones) if(!z.told) slots--;
+    const last=g.say?.log?.at(-slots); if(last && g.t-last[0]<60) return false;
     if (g.plan.blocked(it.s) || g.plan._pitted(it.s,K.clear) || g.plan.items.some(o=>Math.abs(o.s-it.s)<K.clear && (o.kind==='stay' || o.kind==='spikes' || o.kind==='copcar' || o.kind==='ramp'))) return false;
     this.zones.push({ s:it.s, side:it.side, hold:false, bus:null, kind:null, t:0 }); this.zones.sort((a,b)=>a.s-b.s); return true;
   }

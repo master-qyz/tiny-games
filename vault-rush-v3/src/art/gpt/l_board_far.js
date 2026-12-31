@@ -1,0 +1,2 @@
+// GPT 用 Blender 照图建的模型，由 pack.mjs 从 l_board_far/model.glb 生成，别手改。48 个三角形
+export default {"v":1,"id":"l_board_far","cap":53,"tris":48,"size":[0.22,0.14,0.8],"step":0.000267,"ao":0.14,"mats":["paint d33d25","paint 287f79","paint ffb132"],"parts":[{"n":"","tris":48}],"sockets":[],"d":"AP5AH1SaCqPrWiJCIxn8lXrmScD0JV9y76rvxwKCZLwXNGUX+u3ORDDRwF/BjMttLvG/xJ0k+yBqmR23gXH1mKHBmPCvz+adzDeLChPRDKtZ5QyixUXgWPMJf3LVme8bZi0iFDQq"};

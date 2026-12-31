@@ -87,7 +87,8 @@ export class Police {
     // 这一段路该有几辆：按前面 lead 秒的路段算（大喇叭早 10 秒），负的就是晚来
     const want = g.over || g.t < -g.lead || g.fin.leash(_dummy) !== null ? 0 : this._want();
     if (g.rookie && (!this.lead || this.lead.gone || this.lead.mode === 'wreck')) { let b = null; for (const p of all) if (p.mode !== 'wreck' && p.mode !== 'parked' && (!b || Math.abs(p.s - van.s) < Math.abs(b.s - van.s))) b = p; this.lead = b; }
-    if (this._near() < Math.min(want, g.rookie ? C.rookie[1] : C.cap) && this.cool <= 0 && !g.noSpawn) {
+    const life = g.api?.life; if (life?.wait) life.dispatch(want,this._near());
+    if (this._near() + (life?.reserved || 0) < Math.min(want, g.rookie ? C.rookie[1] : C.cap) && this.cool <= 0 && !g.noSpawn) {
       this.spawn(!g.rookie && g.plan.police(van.s) > 0.3 && !g.plan.blocked(van.s + 135) && g.rng.chance(this.front));
       this.cool = (this._near() < 2 ? this.gap[0] : this.gap[1] - g.heat) * (g.api?.parcel?.gap ?? 1) * (g.api?.roadkit?.gap ?? 1);
     }
@@ -194,7 +195,11 @@ export class Police {
           // 横街只留了一辆车的宽度。并排的追兵收油落到车尾，已经领先的先过，别推着等车的队伍闯路口。
           const gap = p.s-van.s, space = van.hl+p.hl+CROSS.yieldGap;
           if(z.s-p.s<CROSS.clear) {
-            if(gap>space) { if(p.room>CROSS.line) want = Math.max(want,van.v); }
+            if(gap>space) {
+              // 已经领先、而且越过了购物车头的夹击车先穿出去。别在唯一的缺口里刹车等队友。
+              if(z.kind==='carts' && z.bus && p.mode==='flank' && (z.bus.x-p.x)*z.side>p.hw+z.bus.hl+CROSS.margin) want=Math.max(want,van.v+CROSS.yieldGap*CROSS.yieldBrake);
+              else if(p.room>CROSS.line) want = Math.max(want,van.v);
+            }
             else want = Math.min(want,Math.max(0,van.v-(gap+space)*CROSS.yieldBrake));
           }
           continue;

@@ -138,6 +138,7 @@ export class EscapeScene {
       for (const n of this.props.defs.keys()) { this.props.pool(n); const wait = pause(); if (wait) await wait; }
       await this.mods.buildInParts(pause);
     } else { this.dresser.warm(); this.mods.call('build'); }
+    this.crowd.build();
     this.cash = this.dyn.def('cash', () => new THREE.Mesh(cashGeo, cashMat), 60); this.goldP = this.dyn.def('gold', () => new THREE.Mesh(goldGeo, goldMat), 30);
     this.storm = new Storm(this); // 撒钱的场面：建在后视镜登记之前，跟着一起预编译
     this.surf = surfaceUniforms(pal.T, this.engine.tier); this.surf.uLamp.value.y = LAMP_GAP[this.route.key]; this.surf.uLamp.value.z = LAMP_IN[this.route.key];
@@ -156,7 +157,7 @@ export class EscapeScene {
     this.input.setLayout('escape', { tool2: null, throw: [L('氮气', 'Nitro'), 'nitro'] });
     this.hud = new Hud(this); this.pops = new Floats(this, this.hud.el); this.mods.call('hud', this.hud.el); this.relabel();
     this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show; this.props.onPool = (n, p) => { if (BEHIND.test(n)) p.shown.forEach(Mirror.show); };
-    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.crowd.pools, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) if (o.name !== 'wiper' && (!o.name.startsWith('r_') || o.name.startsWith('r_banana') || o.name === 'r_flock')) Mirror.show(o); // 车顶、车尾的挂件别挡镜子，镜里的鹅只画远景
+    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.dyn.map.values()].flatMap((p) => p.meshes)]) if (o.name !== 'wiper' && !o.name.startsWith('l_') && (!o.name.startsWith('r_') || o.name.startsWith('r_banana') || o.name === 'r_flock')) Mirror.show(o); // 车顶、车尾的挂件别挡镜子，镜里的鹅只画远景
     this.dyn.get('r_flock')?.meshes.forEach(m=>m.layers.set(MIRROR_LAYER)); // 鹅群单独送进镜子，主镜头不重画
     for (const [n, p] of this.props.pools) this.props.onPool(n, p);
     if (pal.T.wet || pal.T.night) { // 湿路倒影（高画质起）
@@ -165,7 +166,7 @@ export class EscapeScene {
       this.scene.userData.reflect = rf;
     }
     for (const t of this.traffic.types) t.pools.sort();
-    const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); for (const p of crowd.pools) visit(p.cull, p.n); }, () => this.engine.tier, this.engine.mobile);
+    const { props, dyn } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); }, () => this.engine.tier, this.engine.mobile);
     this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n) && p.meshes[0].layers.test(this.rf.cam.layers)).map(([, p]) => p));
     this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
@@ -236,9 +237,9 @@ export class EscapeScene {
     this.throwCd = Math.max(0, this.throwCd - dt);
     this.plan.update();
     this._helicopter(dt);
-    if (this.wind.lv && !this.told && this.t > 1.9) { this.told = true; const w = this.wind; this.say.note(L(`风声 ${w.lv} 级：${w.tip}`, `Heat ${w.lv}: ${w.tip}`)); } this.beats.update(dt); this.big?.update(dt); this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.mods.call('update', dt, raw); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
+    if (this.wind.lv && !this.told && this.t > 1.9) { this.told = true; const w = this.wind; this.say.note(L(`风声 ${w.lv} 级：${w.tip}`, `Heat ${w.lv}: ${w.tip}`)); } this.beats.update(dt); this.big?.update(dt); this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.mods.call('update', dt, raw); this.crowd.life.update(dt); this.bodies.update(dt); this.fin.update(dt);
     // 大家都动完了：把压在一起的分开、结算撞击，再照最终位置画出来
-    this.solid.resolve(dt); this.storm.update(dt); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt); this.storm.ghosts(dt);
+    this.solid.resolve(dt); this.storm.update(dt); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt); this.storm.ghosts(dt); this.crowd.update(dt);
     // 压迫感：贴身警车数量与距离，驱动镜头、音乐
     this.pressure = damp(this.pressure, this.over ? 0 : clamp(this.police.near * 0.4 + this.police.bust, 0, 1), 2.4, dt);
     this.fx.update(dt); this.fx.endFrame(); this.dyn.end();
@@ -294,7 +295,7 @@ export class EscapeScene {
     const said = (k) => (folk > 2 ? L(`人群堵住 ${k} 辆警车`, `Crowd stopped ${plural(k, 'cop car')}`) : L(`钞票糊住 ${k} 辆警车`, `Cash blinded ${plural(k, 'cop car')}`)); if (n) this.floatVan(said(n), 'good', 1, { key: 'cash', n, fmt: said });
     if (this.sprint) { van.speedMul = Math.min(1.3, van.speedMul + 0.045); van.v += 1.6; this.floatVan(L('车轻了，更快！', 'Lighter! Faster!'), 'good', 1); }
     if (this.police.bust > 0) this.police.bust = Math.max(0, this.police.bust - 0.4);
-    this.mods.call('threw', van.s, van.x);
+    this.mods.call('threw', van.s, van.x); this.crowd.life.threw();
   }
   // ---------- 事件 ----------
   /** 屏幕上方预警。dir 往哪边打方向：left|right|up；eta 几秒后碰面。同一时间只亮一块，谁先撞上谁先说（say.js）；终局有自己的计时牌，别的先不说了 */

@@ -16,6 +16,15 @@ const abs = Math.abs, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 /** 开在 x 这条线上要付多大代价：越界、障碍、残骸、停着的警车、车流、探照灯 */
 export function cost(S, x, T, wise = false, items = false) {
   const v = S.van; let k = abs(x - v.x) * .16 + abs(x) * .05; if (abs(x) > S.track.half(v.s + v.v) - 1.3) k += 6;
+  const a=S.api?.life?.current;
+  if(a && !a.done) for(const p of a.team) {
+    if(p.act!==a || p.away || p.s<0) continue;
+    const d=p.s-v.s, dx=abs(p.x-x);
+    if(p.kind==='granny' && d>0 && d<v.v*T && abs(x)<2.8) k+=9;
+    if(wise && p.kind==='chair' && p.look && !a.win && abs(d)<13 && dx>1.8 && dx<3.6) k-=1.7;
+    if(wise && p.kind==='delivery' && d>0 && d<v.v && dx>1.8 && dx<2.45) k-=1.2;
+    if(wise && p.hook && dx<1.9) k-=2;
+  }
   if (items && S.api?.parcel) for (const box of S.api.parcel.boxes) {
     const ds = box.s - v.s; if (box.dead || box.lesson || ds < 0 || ds > v.v * T) continue;
     const dx = abs(box.x - x); if (dx < v.hw + .6) k -= 3.4 - dx;
@@ -122,6 +131,11 @@ register('road', {
     else { m.boost = f ? need : clear && (m.boost ? v.nitro > v.nitroMax * .25 : v.nitro > v.nitroMax * .6 && S.plan.traffic(v.s) < .7); if (m.cash <= 0 && (near >= 2 || (short && f.dist < 260 && v.nitro < .5))) { b.action = true; m.cash = f ? 1.1 : way === 'good' ? 7 : 9; } }
     if (W.wise) { wise(S, b, m); if (!f && !m.boost && v.v > 24 && blocked(S)) b.move.y = -1; } // 前头堵着、让不开：先踩刹车
     if(W.wise && S.big?.id==='speed' && S.big.s0>v.s && S.big.s0-v.s<v.v*.65) { b.move.y = -1; m.boost = false; }
+    const a=S.api?.life?.current;
+    if(W.wise && a && !a.done && !f) for(const p of a.team) if(p.act===a && !p.away) {
+      if(p.kind==='chair' && p.look && !a.win) m.boost=p.s-v.s>4 && clear;
+      if(p.roof && clear && abs(v.x)<S.track.half(v.s)-3) b.move.x=v.x>0?-1:1;
+    }
     b.throw = !!m.boost; if (S.api?.parcel || S.api?.roadkit) { if (body.o.items !== false) { if (S.api.parcel) useParcel(S,b,m,dt); useKit(S,b,m,dt,W); } } else if (S.mods.has('tool') && (m.tool -= dt) <= 0 && near >= 1) { b.tool = true; m.tool = 6; } return b; // 有道具键的插件：有警车靠近就试一下
   },
 });

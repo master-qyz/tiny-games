@@ -30,7 +30,7 @@ export class Squad {
 
   /** 摆开阵势。kind 不给就挑一招；人手不够、地方不够返回 false */
   start(kind = null) {
-    const g = this.g, v = g.van; if (this.kind || !this.idle) return false; const free = this._free(), type = g.plan.at(v.s).type, w = g.track.half(v.s), wide = w - Math.abs(v.x) > 3.2 && w > 5.4, h = g.heat;
+    const g = this.g, v = g.van; if (this.kind || !this.idle || g.api?.life?.reserved || g.api?.life?.wait) return false; const free = this._free(), type = g.plan.at(v.s).type, w = g.track.half(v.s), wide = w - Math.abs(v.x) > 3.2 && w > 5.4, h = g.heat;
     if (!kind) { let best = 0; for (const k in NEED) { if (k === this.last || free.length < NEED[k] || (k !== 'pincer' && !OPEN[type]) || (k === 'relay' && !wide) || (k === 'cage' && (h < 0.15 || !wide))) continue; const x = (g.rng() + 0.25) * W[k] / (1 + (this.n[k] || 0)); if (x > best) { best = x; kind = k; } } }
     if (!kind || free.length < NEED[kind]) return false;
     free.sort((a, b) => Math.abs(a.s - v.s) - Math.abs(b.s - v.s)); const [a, b, c] = free; this.kind = this.last = kind; this.n[kind] = (this.n[kind] || 0) + 1; this.t = this.go = 0; this.step = 0; this.fx = v.x; this.crew = [];
