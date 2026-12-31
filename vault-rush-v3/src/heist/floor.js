@@ -102,7 +102,7 @@ export function buildFloor(grid, S, rf, plan = { loot: [], props: [] }) {
   // 镶边、门槛、徽章
   const k = new Kit({ ao: 0 }); borders(k, grid, kind, F, pal); sills(k, grid); yardIron(k, grid, yb); const text = stencils(layMarks(k, grid, plan, id, E.tier), E.tier, an); if (text) { group.add(text); junk.push(text.material.map, text.material, text.geometry); } const em = emblem(k, grid, pal, id, rf); if (em) { group.add(em); meshes.push(em); junk.push(em.material.map); }
   const pad = loadPad(grid, q, an); group.add(pad); junk.push(pad.material.map, pad.material, pad.geometry);
-  const inlay = k.mesh({ cast: false }); inlay.name = 'inlay'; for (const m of tiles(inlay, E.tier > 1 ? 22 : 16)) { group.add(m); meshes.push(m); }
+  const inlay = k.mesh({ cast: false }); inlay.name = 'inlay'; for (const m of tiles(inlay, S.level?.blocks?.inlay || (E.tier > 1 ? 22 : 16))) { group.add(m); meshes.push(m); }
   return {
     group, meshes, mats, voids, box: yb,
     /** 换画质档：中低档不采法线，低档没有水洼 */

@@ -291,7 +291,7 @@ class Game {
     this.paused = on;
     this.audio.duck?.(on); this._busy();
     this.input.releaseAll(); if (on) { haptics.stop(); this.cur?.onPause?.(); }
-    if (!on) { this._closePause?.(); this._closePause = null; return; }
+    if (!on) { if (this.engine.flexible) this.engine.resetPace(); this._closePause?.(); this._closePause = null; return; }
     if (offer) { this._closePause = this._offerAuto(); return; }
     const { openPause } = await import('./ui/settings.js');
     if (!this.paused || this._closePause) return; // 加载期间已经恢复
@@ -316,16 +316,19 @@ class Game {
     if (!due) return; this.due = due;
     const real = (t - this.last) / 1000;
     this.last = t;
+    // 到这次回调才知道上帧有没有漏拍，配上帧自己的主线程耗时。自动档照旧在提交后统计。
+    if (E.flexible && !this.skipPace && !this.paused && !this.switching && E.lastCpu != null) E._adapt(real, E.lastCpu);
+    E.lastCpu = null;
     const start = performance.now();
     const elapsed = E.mobile ? frameTime(this, real, this.skipPace || this.switching || this.paused) : real;
     this.step(Math.min(0.05, Math.max(0.001, elapsed)));
     if (this.cur && !this.warming && !Q.has('norender')) {
       const i = E.renderer.info; i.autoReset = false; i.reset(); E.render(this.cur.scene, this.cur.camera, Math.min(0.25, elapsed)); i.autoReset = true;
       if (!this.switching && !this.paused && !this.skipPace) {
-        const cpu = performance.now() - start; this.log.frame(real, cpu, E, this.audio); E._adapt(real, cpu);
-        if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧 · ${E.level} 级 · ${(E.pw * E.ph / 1e6).toFixed(1)} 百万像素 · ${verText}`, `${E.fps || '…'} fps · L${E.level} · ${(E.pw * E.ph / 1e6).toFixed(1)} MP · ${verText}`); }
+        const cpu = performance.now() - start; this.log.frame(real, cpu, E, this.audio); if (E.flexible) E.lastCpu = cpu; else E._adapt(real, cpu);
+        if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧 · ${E.level} 级 · ${(E.pixels / 1e6).toFixed(1)} 百万像素 · ${verText}`, `${E.fps || '…'} fps · L${E.level} · ${(E.pixels / 1e6).toFixed(1)} MP · ${verText}`); }
       }
-      if (!this.switching && !this.skipPace && E.watchFrames(real, !this.paused && !this.ui.stack.length && (this.name === 'street' ? this.cur.mode === 'free' : this.cur.canPause !== false))) {
+      if (!this.switching && !this.skipPace && E.watchFrames(real, !this.paused && !this.ui.stack.length && (this.name === 'street' ? this.cur.mode === 'free' : this.cur.canPause !== false), !E.flexible || E.flex.bottomSlow)) {
         if (RUN.has(this.name)) this.pause(true, true); else this._offerAuto();
       }
       this.skipPace = false;

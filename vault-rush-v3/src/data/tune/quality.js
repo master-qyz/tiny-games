@@ -10,11 +10,11 @@ export const TOUCH = {
   mid: { ...QUALITY.mid, pr: 1.04, mp: [1], msaa: 0, map: 512, bloom: 1, down: 2, lean: 1 },
   low: { ...QUALITY.low, msaa: 0, direct: true },
 };
-// 手选只受屏幕原生像素和本档总数限制。极致把辉光和遮蔽缩到六分之一宽高再柔化。
+// 手选的画布按原生像素和本档总数封顶。极致把辉光和遮蔽缩到六分之一宽高再柔化。
 export const PAD_MANUAL = {
-  mid: { ...TOUCH.mid, pr: Infinity, mp: [1.6] },
-  high: { ...QUALITY.mid, pr: Infinity, mp: [2.8], map: 1024, tile: 768, bloom: 3, bloomDiv: 4, sharpen: .35 },
-  ultra: { ...QUALITY.mid, pr: Infinity, mp: [4.5], map: 2048, tile: 1024, bloom: 4, bloomDiv: 6, sharpen: .32, ao: 12 },
+  mid: { ...TOUCH.mid, flex: true, pr: Infinity, mp: [1.6] },
+  high: { ...QUALITY.mid, flex: true, pr: Infinity, mp: [2.8], map: 1024, tile: 768, bloom: 3, bloomDiv: 4, sharpen: .35 },
+  ultra: { ...QUALITY.mid, flex: true, pr: Infinity, mp: [4.5], map: 2048, tile: 1024, bloom: 4, bloomDiv: 6, sharpen: .32, ao: 12 },
 };
 // 触屏手选，新画法走不了时用的旧画法配置：一样的分辨率和抗锯齿，不要倒影、景深、整屏遮蔽和 4096 影图，那几样平板扛不住
 export const PAD_LITE = {
@@ -35,6 +35,11 @@ export const PACE = {
 };
 // 触屏投影和后期。影图只截入镜的部分，单位为像素；距离按场景米数。
 export const PAD_RENDER = {
+  // 极致俯视镜头：静物分块（米），倒角按最近一点投到画布上的宽度换档，进退留一点余量。
+  blocks: { wall: 4, furniture: 4, inlay: 6, outside: 8, inset: .009, bevel: .015, pixels: 1.5, back: .85, margin: .18 },
+  carDetail: { trim: .036, pixels: 1.5, back: .9 }, // 车轮拱压条最高 36 毫米
+  // 道具细纹在远处、或一像素已经盖住多格噪声时淡出。木纹单算，脸和衣服用人物自己的参数。
+  grain: { depth: [9, 16], cells: [1.45, 2.4], matte: [.7, .85] },
   aoWeights:[.6,.8], comparisons:[1,2,2,4], spread: .265, focus: 2.4, single: 1.65, haloSides: 16, far: [48,76], back: -.22, dark: .004,
   tileMap: 480, roadMap: .87, // 银行、老街每帧画的影图边长（各档可用 tile 加大），公路按比例小一点
   wall: 3.4, reach: 48, margin: .025, steps: 48,
@@ -49,3 +54,11 @@ export const PAD_RENDER = {
 };
 // 触屏自动档：幕布后的每段预算、一次试画的网格上限、警车数量和特写切换。
 export const ENTRY = { slice: 8, pack: 64, compile: 32, idle: 5, cars: 8, near: .2, away: .18 };
+
+// 触屏手选只缩主画面的视口。计时用秒，主线程用毫秒，清晰度按边长算。
+export const FLEX = {
+  steps: [1,.95,.90,.85,.80], sharp: 1.5,
+  busy: 9, late: 1.35, stall: .08, window: .5, misses: 3,
+  climb: 3, probe: 1, backoff: 2, maxWait: 30,
+  drops: 3, compare: .5, rest: 30,
+};

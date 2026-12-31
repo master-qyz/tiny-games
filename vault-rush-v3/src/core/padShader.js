@@ -135,6 +135,8 @@ export function padShader(sh, finish) {
       .replaceAll('uniform vec3 fogColor;', '').replace(/\bfogColor\b/g, 'pfFog.rgb');
     f = f.replaceAll('#include <colorspace_fragment>', '').replace(/void\s+main\s*\(/, 'void playSurface(') + '\n#define PLAY_' + finish + '\n' + GRADE;
   }
+  // 浮尘的直径按画布像素给，和主画面的有效高度一起缩。pfFlash.w 留给这个比例。
+  if(v.includes('gl_PointSize'))v=v.replace(/gl_PointSize\s*=([^;]+);/g,'gl_PointSize = ($1)*pfFlash.w;');
   [v,f] = padLight(sh,v,f);
   sh.vertexShader = BLOCK + (sh.shaderID === 'physical' || sh.shaderID === 'standard' ? OBJECT : '') + v;
   if (f.includes('#define TOY_HI')) f = '#define TOY_NEAR vec2(' + PAD_RENDER.grainRange.map(num) + ')\n' + f;

@@ -17,6 +17,7 @@
 .bench-sheet th { font-size: .9em; }
 .bench-sheet th:first-child { text-align: left; padding-left: .58em; }
 .bench-sheet th b { display: inline-block; color: var(--teal); width: 1.8em; font-family: var(--num); }
+.bench-sheet th small { display: block; font-size: .86em; }
 .bench-sheet tbody tr:nth-child(even) { background: #ab7b3214; }
 .bench-sheet tbody tr.A { background: var(--gold-soft); }
 .bench-sheet tbody :is(.M,.N) { background: var(--green-soft); }

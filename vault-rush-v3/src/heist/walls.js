@@ -45,8 +45,8 @@ function blunt(g, ax, ja, jb) {
   g.setIndex(out); return g;
 }
 /** @returns { group, globes:[{x,z}] }  globes：球灯位置，light.js 会在下面画一圈暖光 */
-export function buildWalls(G, pal, L, skin, tier) {
-  const C = new Chunks(Kit, tier > 1 ? 16 : 18), globes = [], fine = tier > 0, dark = L.dark;
+export function buildWalls(G, pal, L, skin, tier, size = tier > 1 ? 16 : 18) {
+  const C = new Chunks(Kit, size), globes = [], fine = tier > 0, dark = L.dark;
   const body = pal.wall, deep = mix(pal.wall, '#1a1210', skin === 5 ? 0.86 : 0.42), panel = mix(pal.wall, skin === 5 ? '#b9a88c' : '#fff0d0', skin === 5 ? 0.35 : 0.1), rail = pal.trim, top = mix(pal.wall2, '#d8c4a0', 0.25), inset = mix(pal.wall, '#161010', skin === 5 ? 0.8 : 0.48), upper = pal.wall2, stripe = mix(pal.wall2, pal.wall, 0.14);
   const pale = skin === 5 ? '#e2d6c0' : mix(pal.wall2, '#ffffff', 0.2), cap5 = skin === 5 ? '#cfc2a8' : top;
   const steel = mix('#8fa3a2', pal.wall, 0.14), steelD = mix('#46565a', pal.wall, 0.16), steelT = mix('#b9c6c4', pal.wall, 0.08), STEEL = [0.42, 0.55, 0], TUBE = dark ? [0.6, 0, 0] : 'glow', solid = (c) => c !== undefined && c !== ' ' && c !== '#' && c !== '%';

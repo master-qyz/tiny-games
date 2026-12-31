@@ -39,6 +39,14 @@ export function padLight(sh,v,f) {
         vPadSky=textureLod(envMap,envMapRotation*transformNormalByInverseViewMatrix(normalize(transformedNormal),viewMatrix),${num(sh.envMapMaxLod)}).rgb;`);
       f=varying+f.replace('#include <envmap_physical_pars_fragment>',env)
         .replace(/textureLod\( envMap, envMapRotation \* worldNormal, ENVMAP_MAX_LOD \)/g,'vec4(vPadSky,1.)');
+      // 最粗的反射落在环境图的末层，方向也转向法线。用已有的天光平滑接过去，保留金属和清漆的定向高光。
+      if (!sh.skinning) {
+        const [a,b] = P.grain.matte.map(num);
+        f = f.replace('#include <lights_fragment_maps>', C.lights_fragment_maps.replace('vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', `
+          float skyWeight = smoothstep(${a}, ${b}, material.roughness) * (1. - metalnessFactor);
+          vec3 iblRadiance = vPadSky * envMapIntensity;
+          if (skyWeight < 1.) iblRadiance = mix(getIBLRadiance(geometryViewDir, geometryNormal, material.roughness), iblRadiance, skyWeight);`));
+      }
     }
     // 深度、位置、反射方向和高光分母保持高精度。颜色聚合留在半精度，最终合成仍抖动。
     const common=C.common.replace(/vec3 (color|(?:in)?direct(?:Diffuse|Specular));/g,'mediump vec3 $1;');

@@ -85,12 +85,13 @@ const BUILD = {
     const c = SACK[v % 3], dk = new THREE.Color(c).multiplyScalar(0.62).getStyle(), t = v * 2.1;
     const S = new Loft([[0, 0.12], [0.004, 0.2], [0.05, 0.258], [0.13, 0.284, 0.276], [0.22, 0.278, 0.27], [0.32, 0.232, 0.226], [0.4, 0.15], [0.445, 0.092], [0.47, 0.083], [0.495, 0.1], [0.54, 0.148], [0.575, 0.168], [0.578, 0.158], [0.55, 0.12], [0.52, 0.07], [0.515, 0.0005]],
       (a, y) => 1 + 0.03 * Math.sin(a * 3 + t) * (1 - y) + (0.05 + 0.05 * Math.sin(a * 2 + t)) * Math.sin(a * 11 + t) * Math.max(0, y - 0.32) * 1.6);
-    skin(k, S, c, 'cloth', { na: 28, nv: 10, zones: [{ v: [0.72, 1], c: dk }] });
+    skin(k, S, c, 'cloth', { na: 28, nv: 10, zones: [{ v: [0.72, 1], c: dk }] }); const sack = k.idx.length;
     k.both((q, s) => q.add(stitch(S, path([s * 1.62, 0.1], [s * 1.6, 0.42]), 9, { w: 0.012, h: 0.004 }), '#fff0cc', 'matte', { ao: 0 }));
     k.add(torus(0.092, 0.02, 5, 14), '#e9c27a', 'knit', { y: 0.472, rx: Math.PI / 2, ao: 0.4 }); k.add(tube([[0.05, 0.47, 0.095], [0.1, 0.42, 0.15], [0.09, 0.36, 0.19]], 0.011, 5, 4), '#e9c27a', 'knit'); k.add(tube([[0.05, 0.47, 0.095], [0.03, 0.41, 0.15], [0.02, 0.35, 0.2]], 0.011, 5, 4), '#e9c27a', 'knit'); k.add(sphere(0.026, 6, 4), '#e9c27a', 'knit', { x: 0.05, y: 0.47, z: 0.1 });
     for (const a of [0, Math.PI - 0.001]) { const y = S.vy(0.2), f = a ? -1 : 1; k.add(decal(S, a, y, ellipse(0.128, 0.128, 20), { t: 0.001, h: 0.006, rings: [0.52] }), '#fff0cf', 'fabric', { ao: 0 }); const p = S.at(0, y, 0.0); dollar(k, 0.185, '#1f6a42', 'satin', { y: 0.2, z: f * (p.z + 0.01), ry: f > 0 ? 0 : Math.PI, rx: -0.04 * f }); }
     k.add(decal(S, 1.05, S.vy(0.12), pad(0.1, 0.09, 0.012), { t: 0.005, rot: 0.2 }), dk, 'cloth', { ao: 0 }); k.add(stitch(S, path([0.95, S.vy(0.15)], [1.2, S.vy(0.16)]), 4, { w: 0.009, h: 0.007 }), '#fff0cc', 'matte', { ao: 0 });
     coinAt(k, 0.058, { x: 0.03, y: 0.558, z: 0.045, rx: 0.75, rz: 0.2 }); coinAt(k, 0.058, { x: -0.05, y: 0.553, z: -0.01, rx: -0.3, rz: 0.65 }); coinAt(k, 0.05, { x: 0.27, y: 0.045, z: 0.14, rx: 1.05, ry: 1.1 });
+    const g = k.geometry(); g.userData.sack = sack; return g; // 投影只要袋身，不必再画袋面上的印花、金币和缝线
   },
   nest1: (k) => nestBuild(k, 1), nest2: (k) => nestBuild(k, 2), nest3: (k) => nestBuild(k, 3), nest4: (k) => nestBuild(k, 4), nest5: (k) => nestBuild(k, 5), // 套娃一层层里的那五件
   brick, junk, // 印钞厂的钞砖和花票

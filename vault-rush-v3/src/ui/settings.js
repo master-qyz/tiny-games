@@ -124,7 +124,7 @@ function verRow({ game, audio }, run) {
 export function openSettings(ctx) {
   const { ui, audio, input, game } = ctx, box = h('div'), run = !!game.paused; audio.play('open');
   const e = ctx.engine, now = h('p.set-now'), refresh = () => {
-    const mp = (e.pw * e.ph / 1e6).toFixed(1), fps = e.fps || '…', text = L(`${mp} 百万像素 · ${fps} 帧`, `${mp} million pixels · ${fps} fps`);
+    const mp = (e.pixels / 1e6).toFixed(1), fps = e.fps || '…', text = L(`${mp} 百万像素 · ${fps} 帧`, `${mp} million pixels · ${fps} fps`);
     if (now.textContent !== text) now.textContent = text;
   };
   refresh(); e.onResize.add(refresh); e.onRate = refresh;

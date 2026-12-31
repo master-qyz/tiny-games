@@ -1,6 +1,7 @@
 // 渲染引擎：渲染器、画质分级、动态分辨率、镜头震动、环境反射。后期在 post.js，地面倒影在 reflect.js
 import * as THREE from 'three';
 import { PadSafety, sample, compareLight } from './padSafety.js';
+import { Flex } from './flex.js';
 import { PadFrame } from './padFrame.js';
 import { Post, LOOK } from './post.js';
 import { makeEnv, remakeEnvs } from './envs.js';
@@ -99,10 +100,11 @@ export class Engine {
     this.pad?.release();
     this.fastPath = this.coarse && (this.auto || !!PAD_MANUAL[this.quality]) && !this.safety.off;
     const c = this.cfg = this._config();
+    if (c.flex) this.flex ||= new Flex();
     this.renderer.shadowMap.enabled = c.shadow;
     this.shadowMapSize = c.map || 1024;
     this.shadowAge = Infinity;
-    if (this.fastPath) { this.pad ||= new PadFrame(this); this.safety.frames = PAD_RENDER.frames; }
+    if (this.fastPath) { this.pad ||= new PadFrame(this); this.safety.arm?.(); }
     if (this.pad) this.renderer.setOpaqueSort(this.fastPath ? this.pad.order : null);
     this.post.setup(this.fastPath || c === PAD_LITE[this.quality] ? c : QUALITY[this.quality], this.coarse, this.fastPath);
     if (this.w) this.resize(true);
@@ -138,7 +140,10 @@ export class Engine {
   /** 瞬时效果：pulse('flash', 0.5)。取当前值与新值中较大的，随后自动衰减 */
   pulse(k, v) { this.kick[k] = Math.max(this.kick[k], v); }
 
-  render(scene, camera, dt = 0.016, direct = false) {
+  get flexible() { return !this.auto && this.fastPath && !!this.cfg.flex; }
+  get pixels() { return this.post.vw * this.post.vh; }
+
+  render(scene, camera, dt = 0.016, direct = false, full = false) {
     // 触屏在投影前按镜头范围裁小，老街也逐帧更新，不让大图隔帧出现。
     const sm=this.renderer.shadowMap,old=sm.autoUpdate;
     if(this.fastPath && sm.enabled)sm.autoUpdate=true;
@@ -168,14 +173,15 @@ export class Engine {
       }
       if (K.red) { e.x = Math.max(e.x, K.red); e.z = P.warn.hot[2]; e.w = 0; e.y = 0; }
     }
-    const draw = () => { if (direct) { this.renderer.setRenderTarget(null); this.renderer.render(scene, camera); } else this.post.render(scene, camera, this.look, this.bloom, dt, this.scale); }; // direct：体检的“关后期”那一项
+    const draw = () => { if (direct) { this.renderer.setRenderTarget(null); this.renderer.render(scene, camera); if (this.fastPath) this.safety.stage(this.pad.gl,'main'); } else this.post.render(scene, camera, this.look, this.bloom, dt, this.scale, this.fastPath && this.safety); }; // direct：体检的“关后期”那一项
     if (!this.fastPath) draw();
     else {
       const t = this.post.t;
       try {
+        if (this.flexible) this.post.view(full || direct ? 1 : this.flex.s);
         this.pad.begin(this.look, this.post.edge, camera);
         draw();
-        const why = this.pad.fault || this.safety.error(this.pad.gl);
+        const why = this.pad.fault || this.safety.error(this.pad.gl,'post');
         if (why && !this.pad.gl.isContextLost()) this._fallback(why);
       } catch (err) {
         console.warn(err);
@@ -204,14 +210,14 @@ export class Engine {
   /** 体检对照：同一局、同一分辨率临时换回标准画法，再换回来。不记故障，不动画质级 */
   swap(fast) {
     if (!this.pad || this.safety.off || fast === this.fastPath) return;
-    this.pad.release(); this.fastPath = fast; this.renderer.setOpaqueSort(fast ? this.pad.order : null);
+    this.pad.release(); this.flex?.reset(); this.fastPath = fast; this.renderer.setOpaqueSort(fast ? this.pad.order : null);
     this.post.setup(fast ? this.cfg : QUALITY[this.quality], this.coarse, fast); this.post.size(this.pw, this.ph); this.shadowAge = Infinity;
   }
   // 黑幕内两次绘制之间不让逻辑、粒子和动画走一步。先试新程序，再用原材质和完整后期画同一镜头。
   _verify(scene, camera) {
     const r = this.renderer, gl = this.pad.gl, p = this.post, old = new Post(r);
     try {
-      const at = performance.now(); this.render(scene,camera,0);
+      const at = performance.now(); this.render(scene,camera,0,false,true);
       if (!this.fastPath || gl.isContextLost()) return;
       const a = sample(gl);
       if (!this.level && !Number.isFinite(this.probeMs)) this.probeMs = performance.now() - at; // 已等到直出帧画完，最低档不用再读一次
@@ -221,17 +227,17 @@ export class Engine {
       old.render(scene,camera,this.look,this.bloom,0,this.scale);
       const b = sample(gl);
       this.fastPath = true; r.setOpaqueSort(this.pad.order);
-      const fault = compareLight(a,b) || this.safety.error(gl);
+      const fault = compareLight(a,b) || this.safety.error(gl,'verify');
       if (fault && !gl.isContextLost()) this._fallback(fault);
-      this.safety.frames = PAD_RENDER.frames;
+      this.safety.arm?.();
     } catch (err) { this.safety.note('verify', err, this.kind); this._recover(); this._fallback('probe'); console.warn(err); }
-    finally { old.free(); }
+    finally { old.free(); if (this.flexible) p.view(this.flex.s); }
   }
   /** 拍一张 w × h 像素的照片，返回普通的 2D canvas：头版、合影、存档缩略图用。画面效果照现在的来，不带镜头震动。等于多画一帧还要重建缓冲，别每帧叫 */
   shot(scene, camera, w = 800, h = 600) {
     const R = this.renderer, asp = camera.aspect, tr = this.trauma, out = Object.assign(document.createElement('canvas'), { width: w, height: h }); this.trauma = 0;
-    try { [this.w, this.h] = [w, h]; R.setPixelRatio(1); R.setSize(w, h, false); this.post.size(w, h); this.render(scene, camera, 0); out.getContext('2d').drawImage(this.canvas, 0, 0, w, h); } // 画完马上抄，不用留着画布的缓冲
-    finally { this.trauma = tr; camera.aspect = asp; camera.updateProjectionMatrix(); this.resize(true); }
+    try { [this.w, this.h] = [w, h]; R.setPixelRatio(1); R.setSize(w, h, false); this.post.size(w, h); this.render(scene, camera, 0, false, true); out.getContext('2d').drawImage(this.canvas, 0, 0, w, h); } // 画完马上抄，不用留着画布的缓冲
+    finally { this.trauma = tr; camera.aspect = asp; camera.updateProjectionMatrix(); this.resize(true); if (this.flexible) this.post.view(this.flex.s); }
     return out;
   }
   /**
@@ -299,6 +305,8 @@ export class Engine {
     }
   }
   resetPace() {
+    this.flex?.reset(); this.lastCpu = null;
+    if (!this.auto) this.cause = '';
     Object.assign(this._fps, { live: 0, frames: 0, slow: 0, t: 0, n: 0, bad: 0, good: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
     this.trend = { t: 0, n: 0, time: 0, cpu: 0 }; this.locked = false;
   }
@@ -356,7 +364,7 @@ export class Engine {
     this.onlearn?.(this.learned);
   }
   // 按实际交帧计数。暂停页也能看当前帧率，但停顿、换档和暂停不能拼成连续五秒。
-  watchFrames(dt, playing) {
+  watchFrames(dt, playing, canOffer = true) {
     const f = this._fps;
     if (f.playing !== playing) { f.playing = playing; f.slow = f.live = f.frames = 0; }
     if (!(dt > 0)) return false;
@@ -367,11 +375,12 @@ export class Engine {
     this.fps = Math.round(rate); this.onRate?.();
     f.slow = playing && !this.auto && !this.asked && rate + 1e-8 < P.floor ? f.slow + Math.min(f.live, P.badge * f.frames) : 0;
     f.frames = f.live = 0;
-    if (this.asked || f.slow + 1e-8 < PAD_RENDER.slowSeconds) return false;
+    if (!canOffer || this.asked || f.slow + 1e-8 < PAD_RENDER.slowSeconds) return false;
     this.asked = true; return true;
   }
   _adapt(dt, cpu = 0) {
     if (document.hidden || this.frozen || !(dt > 0)) return;
+    if (this.flexible) { this.flex.step(dt,cpu,this.limit); this.cause=this.flex.cause; return; }
     const f = this._fps, l = this.level, idle = performance.now() < this.calm;
     if (this.auto && !idle && l && this._hot(dt, cpu)) {
       this.cause = 'heat'; this.ceiling = l - 1; this._level(l - 1); return;

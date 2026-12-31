@@ -16,7 +16,7 @@ const _m = new THREE.Matrix4(), _v = new THREE.Vector3(1, 0.93, 0.95);
 class Car extends Body {
   constructor() { super(CAR); }
   init(o) {
-    Object.assign(this, { near: false, hit: 0, y: 0, vx: 0, vs: 0, yaw: 0, lane: 0, tx: null, change: 0, blink: 0, to: 0, park: false, cross: 0, honk: false, dir: 1, mode: '', lean: 0, pitch: 0, daze: 0, wait: 0, run: null, zone: null, stay: false, shoved: false, act: null, aV: null, aX: null, tag: null, pile: false, smoke: false, past: false, spin: 0, braking: 0, gone: false, squash: 0, still: false, boomed: false, tail: false, go: false, off: 0 }, o);
+    Object.assign(this, { near: false, fine: false, hit: 0, y: 0, vx: 0, vs: 0, yaw: 0, lane: 0, tx: null, change: 0, blink: 0, to: 0, park: false, cross: 0, honk: false, dir: 1, mode: '', lean: 0, pitch: 0, daze: 0, wait: 0, run: null, zone: null, stay: false, shoved: false, act: null, aV: null, aX: null, tag: null, pile: false, smoke: false, past: false, spin: 0, braking: 0, gone: false, squash: 0, still: false, boomed: false, tail: false, go: false, off: 0 }, o);
     const t = this.t; this.hw = t.hw; this.hl = t.hl; this.hh = t.h / 2; this.mass = t.big ? 4 : t.kind === 'pickup' ? 1.2 : 1; return this;
   }
 }
@@ -26,7 +26,7 @@ export class Traffic {
     this.g = g; this.list = []; this.spare = []; this.zones = [];
     this.types = TYPES.map(([kind, seed], i) => {
       let size = null;
-      const pools = new CarPools(g.dyn, i, () => { const c = createTraffic(seed, { kind }); size ||= c.size; return c.root; }); size ||= pools.pool.size;
+      const pools = new CarPools(g.dyn, i, () => { const c = createTraffic(seed, { kind }); size ||= c.size; return c.root; }, g.engine.fastPath && g.engine.tier === 3); size ||= pools.pool.size;
       return { kind, pools, hw: Math.min(1.35, size.x / 2), hl: size.z / 2 + (kind === 'bus' ? 0.05 : 0.08), h: size.y, big: kind === 'bus' || size.z > 6.5 };
     });
     this.next = [ESCAPE.first * 21, ESCAPE.first * 42]; // [同向, 对向] 下一次生成的 s：开头 ESCAPE.first 秒里自己车道上碰不到车
@@ -117,8 +117,8 @@ export class Traffic {
   draw() {
     const g = this.g;
     for (const c of this.list) {
-      if (c.wreck) { g.track.matrixQ(_m, c.s, c.x, c.y, c.q).scale(_v); c.t.pools.push(_m, isNear(g, c.s - g.van.s)); const h = c.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); continue; }
-      const k = g.track.tilt(c.s, c.yaw, c.hl); c.t.pools.push(g.track.matrix(_m, c.s, c.x, c.y + k.y, c.yaw, c.pitch + k.p, c.lean + k.r), isNear(g, c.s - g.van.s));
+      if (c.wreck) { g.track.matrixQ(_m, c.s, c.x, c.y, c.q).scale(_v); c.t.pools.push(_m, isNear(g, c.s - g.van.s), g, c); const h = c.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); continue; }
+      const k = g.track.tilt(c.s, c.yaw, c.hl); c.t.pools.push(g.track.matrix(_m, c.s, c.x, c.y + k.y, c.yaw, c.pitch + k.p, c.lean + k.r), isNear(g, c.s - g.van.s), g, c);
       g.fx.blob(c.s, c.x, 0, c.yaw, c.t.hw * 2, c.t.hl * 2);
       if (g.dark && c.dir < 0 && !c.cross) g.fx.glow('warm', c.s - c.t.hl - 5, c.x, 5, 0, 1.8);
     }

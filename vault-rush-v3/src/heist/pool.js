@@ -128,7 +128,7 @@ export function trimShadows(scene, camera, rig, rooms = []) {
 }
 
 /** 把一批静态物体按材质合并，size > 0 时再按边长 size 米的格子分块（镜头外的整块剔掉）。返回 Group；原物体不应再加进场景 */
-export function bakeStatic(objs, { cast = true, size = 0, name = '' } = {}) {
+export function bakeStatic(objs, { cast = true, size = 0, name = '', toySize = 0, toyMat = null } = {}) {
   const by = new Map(), out = new THREE.Group();
   for (const root of objs) {
     root.updateWorldMatrix(true, true);
@@ -136,7 +136,7 @@ export function bakeStatic(objs, { cast = true, size = 0, name = '' } = {}) {
       if (!o.isMesh || o.userData.nobake) return;
       for (let p = o; p; p = p.parent) if (!p.visible) return;
       const has = Object.keys(o.geometry.attributes).sort().join();
-      const k = o.material.uuid + has + (o.geometry.index ? 'i' : 'n') + o.castShadow + (size ? Math.floor(o.matrixWorld.elements[12] / size) + ',' + Math.floor(o.matrixWorld.elements[14] / size) : '');
+      const span = toySize && o.material === toyMat ? toySize : size, k = o.material.uuid + has + (o.geometry.index ? 'i' : 'n') + o.castShadow + (span ? Math.floor(o.matrixWorld.elements[12] / span) + ',' + Math.floor(o.matrixWorld.elements[14] / span) : '');
       const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
       if (o.matrixWorld.determinant() < 0 && g.index) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; } }
       (by.get(k) || by.set(k, { mat: o.material, cast: o.castShadow, geos: [] }).get(k)).geos.push(g);

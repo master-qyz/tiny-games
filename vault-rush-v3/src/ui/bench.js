@@ -18,6 +18,7 @@ const mean = a => a.reduce((s,n)=>s+n,0) / (a.length || 1), round = Math.round;
 export function summary(frames) {
   const gaps = frames.map(f=>f.ms).sort((a,b)=>a-b), n = gaps.length, out = { n, fps:n ? 1000/mean(gaps) : 0, slow:mean(gaps.slice(-Math.ceil(n*B.tail))), p95:gaps[Math.ceil(n*(1-B.tail))-1] || 0 };
   for (const k of ['update','submit','calls','tris','pixels']) out[k] = mean(frames.map(f=>f[k]));
+  if(frames[0]?.s!=null){const scales=frames.map(f=>f.s);out.avgS=mean(scales);out.minS=Math.min(...scales);}
   if(frames[0]?.screens!=null)out.screens=mean(frames.map(f=>f.screens));
   return out;
 }
@@ -134,7 +135,8 @@ function frame(game,mode,ms,route) {
     if (mode==='I') { r.setRenderTarget(null); r.clear(); }
     else if (draw) e.render(game.cur.scene,game.cur.camera,Math.min(B.maxDraw,dt),mode==='D');
   } finally { i.autoReset=reset; }
-  return { ms, update:logic ? u-t : 0, submit:draw ? performance.now()-u : 0, calls:i.render.calls, tris:i.render.triangles, pixels:draw ? e.pw*e.ph : 0 };
+  const pos=game.cur.player.pos;
+  return { ms, s:e.post?.s??1, x:pos.x, z:pos.z, update:logic ? u-t : 0, submit:draw ? performance.now()-u : 0, calls:i.render.calls, tris:i.render.triangles, pixels:draw ? (e.pixels??e.pw*e.ph) : 0 };
 }
 
 // 体检查的是固定机位。按这一项真实的输出目标遍历整场材质，包括路上还没露面的东西。
@@ -159,6 +161,7 @@ const raf = () => new Promise(ok=>requestAnimationFrame(ok));
 // 单独量固定路线时也能传自定义顺序和时长，方便把 A 调到任意位置复测。
 export async function measure(game,signal,at,plan=B) {
   const e=game.engine, rows=[], raw=[], log=[];
+  e.flex?.reset(); // 对照项和破门都画满，只有真玩才喂帧间隔。
   let route;
   game.ctx.prepareBank = s => { route=stage(s); route.reset(); };
   await game.start(B.job);
@@ -175,7 +178,7 @@ export async function measure(game,signal,at,plan=B) {
       due=next; const ms=t-last; last=t;
       entry.worst=Math.max(entry.worst,ms); if (ms>B.stall) entry.stalls++;
       if (pending) record(meter,log,L('入','In'),null,pending,t,at); else meter.end();
-      pending=frame(game,'A',ms,route); pending.t=t; e._adapt(ms/1000,pending.update+pending.submit);
+      pending=frame(game,'A',ms,route); pending.t=t; if(!e.flexible)e._adapt(ms/1000,pending.update+pending.submit);
     }
     const info={cap:e.limit,locked:e.locked,shadow:e.renderer.shadowMap.enabled,level:e.level,quality:e.tier,fast:!!e.fastPath,manual:e.auto===false,msaa:e.post?.rt?.samples};
     const order=plan.order || modes, list=e.fastPath ? order : order.replace('K','');
@@ -254,7 +257,10 @@ async function play(game,signal,at,out) {
       while (!signal.stop) {
         const t=await raf(); if (signal.stop) return;
         const next=nextFrame(t,due,e.limit); if (!next) continue; due=next;
-        if (pending) record(meter,log,mode,samples,pending,t,at); else meter.end();
+        if (pending) {
+          record(meter,log,mode,samples,pending,t,at);
+          if(!intro && e.flexible)e._adapt(pending.ms/1000,pending.update+pending.submit);
+        } else meter.end();
         if (intro ? s.phase!=='intro' : from && t-from>=B.play) break;
         from ||= t;
         pending=frame(game,mode,last ? t-last : 1000/e.limit,route); pending.t=last=t;
@@ -262,7 +268,7 @@ async function play(game,signal,at,out) {
       rows.push(result(samples,mode));
     }
     Object.assign(info,{cargo:s.run.count.cash||0,sound:game.audio.ctx?.state==='running' && !!(game.audio.set.sfx || game.audio.set.music),playLevel:e.level,full:s.show.full,seconds:(performance.now()-at)/1000});
-  } finally { meter.close(); }
+  } finally { meter.close(); e.flex?.reset(); }
 }
 
 // 浏览器没有公开面板的物理刷新率。只更新和只清屏时，连跳过的回调也数进去，去掉两头的极端值。
@@ -310,6 +316,8 @@ export function diagnosis(rows,info,log) {
   return {sharp,why,detail:sharp ? L('还有余量，可再清晰一档。','Headroom for one sharper step.') : L('暂不建议再清晰一档。','Keep current resolution for now.')};
 }
 
+// 复制出去的慢帧别太长：真玩和其他项各留最慢的一批，再按先后排
+const pick = log => [log.filter(f=>f.key==='N'),log.filter(f=>f.key!=='N')].flatMap((l,i)=>l.sort((a,b)=>b.ms-a.ms).slice(0,B.copy[i])).sort((a,b)=>a.sec-b.sec);
 function report({ui,engine}, {rows,entry,info,log}) {
   const title=L('流畅度体检 2','Performance check 2'), d=diagnosis(rows,info,log), device=machine(engine,info);
   const sec=fixed(entry.seconds), worst=round(entry.worst), n=entry.stalls, span=B.arrival/1000;
@@ -324,16 +332,20 @@ function report({ui,engine}, {rows,entry,info,log}) {
   const note=L('慢 5% 看平均间隔 · 毫秒 · 末两列为超时帧数','Tail = mean of slowest 5% · ms · Last two columns count frames');
   const names=labels.slice(); if (!info.shadow) names[4]=L('已无投影','Shadows off');
   const data=rows.map(r=>[names[(modes+'LMNOP').indexOf(r.mode)],fixed(r.fps),fixed(r.slow),fixed(r.update),fixed(r.submit),round(r.calls),fixed(r.tris/1000),(r.pixels/1e6).toFixed(2),r.over,r.stalls]);
-  const table=h('table',h('thead',h('tr',heads.map(v=>h('th',v)))),h('tbody',data.map(([name,...vals],i)=>h('tr',{className:rows[i].mode},h('th',h('b',rows[i].key),name),vals.map(v=>h('td',String(v)))))));
+  const detail=rows.map(r=>r.mode==='N' && r.n ? L(`清晰度平均 ${round(r.avgS*100)}% · 最低 ${round(r.minS*100)}%`,`Resolution avg ${round(r.avgS*100)}% · min ${round(r.minS*100)}%`) : '');
+  const table=h('table',h('thead',h('tr',heads.map(v=>h('th',v)))),h('tbody',data.map(([name,...vals],i)=>h('tr',{className:rows[i].mode},h('th',h('b',rows[i].key),name,detail[i] && h('small',detail[i])),vals.map(v=>h('td',String(v)))))));
   const slowHead=L('慢帧 · 秒 / 间隔 / 函数内 / 新程序·几何·贴图 / 界面','Slow frames · s / gap / in game / new programs·meshes·textures / UI');
   const line=f=>[f.late ? f.key+L('补热',' warm') : f.key,f.sec.toFixed(2)+'s',fixed(f.ms),fixed(f.update+f.submit),[f.pg,f.geo,f.tex].join('·'),changed(f.mask)];
   const top=log.filter(f=>!f.late).sort((a,b)=>b.ms-a.ms).slice(0,B.worst);
   const slow=h('div.bench-slow',h('b',top.length?slowHead:L(`没有超过 ${B.slow} 毫秒的帧`,`No frames over ${B.slow} ms`)),top.map(f=>h('div',line(f).map(v=>h('span',v)))));
+  // 显示最慢的几帧。复制时保留完整时间顺序，别让对照项把真玩的慢帧挤掉。
+  const phases={shadow:L('投影后','After shadows'),main:L('主画面后','After scene'),post:L('后期后','After post')};
+  const notes=engine.safety.notes?.map(n=>n.replace(/^gl · (shadow|main|post) · /,(_,key)=>'gl · '+phases[key]+' · '));
   const raw=[title,d.why,d.detail,timing.join(' · '),note,heads.concat(L('采样帧数','Frames'),'P95 ms',L('三角形','Triangles'),L('像素','Pixels'),L('预热程序','Warm programs'),L('补热程序','Late programs')).join('\t'),
-    ...data.map((row,i)=>{const r=rows[i];return [r.key+' '+row[0],...row.slice(1),r.n,fixed(r.p95),round(r.tris),round(r.pixels),r.warm??'—',r.late??'—'].join('\t');}),
-    ...(engine.safety.notes?.length ? [L(`画面出错 ${engine.safety.count} 次`,`Render errors ${engine.safety.count}`),...engine.safety.notes] : []),
-    device.join(' · '),L(`实玩画质 ${info.playLevel} 级`,`Play quality L${info.playLevel}`),slowHead+' · '+L(`更新 / 提交 / 函数外（含等待） · 共 ${log.length} 帧，只列最慢 ${Math.min(log.length,B.copy)} 帧`,`Logic / submit / outside (incl. waits) · ${log.length} in all, slowest ${Math.min(log.length,B.copy)} listed`),
-    ...log.slice().sort((a,b)=>b.ms-a.ms).slice(0,B.copy).sort((a,b)=>a.sec-b.sec).map(f=>line(f).concat(fixed(f.update),fixed(f.submit),fixed(Math.max(0,f.ms-f.update-f.submit))).join('\t'))].join('\n');
+    ...data.map((row,i)=>{const r=rows[i];return [r.key+' '+row[0]+(detail[i]?' '+detail[i]:''),...row.slice(1),r.n,fixed(r.p95),round(r.tris),round(r.pixels),r.warm??'—',r.late??'—'].join('\t');}),
+    ...(notes?.length ? [L(`画面出错 ${engine.safety.count} 次`,`Render errors ${engine.safety.count}`),...notes] : []),
+    device.join(' · '),L(`实玩画质 ${info.playLevel} 级`,`Play quality L${info.playLevel}`),slowHead+' · '+L(`更新 / 提交 / 函数外（含等待） / 清晰度 s / 主角 x / z · 共 ${log.length} 帧，真玩列最慢 ${B.copy[0]} 帧，其余列最慢 ${B.copy[1]} 帧`,`Logic / submit / outside (incl. waits) / scale s / player x / z · ${log.length} in all. Slowest ${B.copy[0]} of play and ${B.copy[1]} of the rest`),
+    ...pick(log).map(f=>line(f).concat(fixed(f.update),fixed(f.submit),fixed(Math.max(0,f.ms-f.update-f.submit)),f.s.toFixed(2),fixed(f.x),fixed(f.z)).join('\t'))].join('\n');
   const body=h('div.bench-sheet',h('strong',d.why,' ',h('em',d.detail)),h('div.bench-time',timing.map(line=>h('span',line))),table,h('div.bench-note',note),slow,h('div.bench-info',device.map(v=>h('span',v))));
   return new Promise(resolve=>{
     ui.modal({ title,cls:'bench-result',body,buttons:[{text:L('复制文字','Copy text'),act:()=>{copy(raw,body.closest('.modal').querySelector('.btn'));return false;}},{text:L('回老街','Back to Old Street'),kind:'ghost'}],onclose:resolve });

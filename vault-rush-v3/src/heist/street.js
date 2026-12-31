@@ -2,6 +2,7 @@
 // 全部是不可到达的布景：比主场景暗、饱和度低，合成少数几个网格；镜面倒影里不画。
 import { VAN_FIT } from '../data/tune/van.js';
 import * as THREE from 'three';
+import { toyMat } from '../art/materials.js';
 import { Kit, quad } from '../art/kit.js';
 import { box, cyl, sphere, lathe, taper, extrude, ico, setLite } from './lite.js';
 import * as City from '../art/city.js';
@@ -42,7 +43,7 @@ function house(k, r, x0, z0, x1, z1, h, col, night, front) {
 
 /** @returns { group, mats, lamps:[{x,z}] } */
 export function buildStreet(S, G, rf, voids = []) {
-  const id = S.run.skin, E = S.engine, tier = E.tier, r = makeRng(id * 53 + 11), L = S.light.L, night = id === 2 || id === 4 || id === 0 || L.dark, k3 = new Chunks(Kit, tier > 1 ? 24 : 30, { ao: 0.25 }), k = { add: (g, c, s, o = {}) => k3.at(o.x || 0, o.z || 0).add(g, c, s, o) }, junk = [];
+  const id = S.run.skin, E = S.engine, tier = E.tier, r = makeRng(id * 53 + 11), L = S.light.L, night = id === 2 || id === 4 || id === 0 || L.dark, k3 = new Chunks(Kit, S.level?.blocks?.outside || (tier > 1 ? 24 : 30), { ao: 0.25 }), k = { add: (g, c, s, o = {}) => k3.at(o.x || 0, o.z || 0).add(g, c, s, o) }, junk = [];
   const X0 = G.ox, X1 = -G.ox, Z0 = G.oz, Z1 = -G.oz, v = G.van, xa = X0 - SIDE, xb = X1 + SIDE, za = Z0 - SIDE, zb = Z1 + SIDE, C = WALLC[id], void_ = (cx, cz) => G.at(cx, cz) === ' ';
   // ---- 路面与人行道
   const strips = { r: [], p: [] }, put = (K, x0, z0, x1, z1, y) => strips[K].push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0), RY = VAN_FIT.bankRoad;
@@ -83,6 +84,6 @@ export function buildStreet(S, G, rf, voids = []) {
   for (let x = X0 + 6; x < X1; x += 9) { k.add(box(0.9, 0.02, 0.5, 0), '#3a3a3e', 'metal', { x, y: 0.008, z: zb - 1.3, ao: 0 }); for (let j = 0; j < 5; j++) k.add(box(0.05, 0.024, 0.4, 0), '#1a1a1e', 'matte', { x: x - 0.32 + j * 0.16, y: 0.012, z: zb - 1.3, ao: 0 }); }
   // 出入口岗亭与抬起的栏杆
   { const x = v.x + 6.2, z = Z0 - 0.95; k.add(box(1.3, 0.9, 1.2, 0.04), '#d9d0ba', 'satin', { x, y: 0.45, z }); k.add(box(1.2, 0.7, 1.1, 0.02), night ? '#ffd48a' : '#4a7078', night ? [0.4, 0, 0.7] : 'glassy', { x, y: 1.22, z }); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.add(box(0.09, 0.8, 0.09, 0.01), '#d9d0ba', 'satin', { x: x + a * 0.6, y: 1.24, z: z + b * 0.55 }); k.add(box(1.6, 0.13, 1.5, 0.04), '#c9402a', 'paint', { x, y: 1.66, z }); k.add(box(0.26, 0.95, 0.26, 0.03), '#ffbe34', 'paint', { x: v.x + 4.85, y: 0.48, z }); const q = k3.at(v.x + 4.8, z); q.at({ x: v.x + 4.85, y: 0.9, z, rz: 1.28 }, () => { for (let i = 0; i < 8; i++) q.add(box(0.44, 0.1, 0.06, 0.01), i & 1 ? '#d9402a' : '#fbf2dc', 'paint', { x: 0.22 + i * 0.44 }); }); }
-  const baked = bakeStatic(out, { size: tier > 1 ? 24 : 30, name: 'street' }); group.add(baked, ...k3.meshes()); group.traverse((o) => { if (o.isMesh && tier < 2) o.castShadow = false; });
+  const baked = bakeStatic(out, { size: tier > 1 ? 24 : 30, name: 'street', toyMat, toySize: S.level?.blocks?.outside }); group.add(baked, ...k3.meshes()); group.traverse((o) => { if (o.isMesh && tier < 2) o.castShadow = false; });
   return { group, mats, lamps, alarm(a) { dusk(mats[0], a, 0.35); dusk(mats[1], a, 0.6); }, quality(t) { matTier(mats[0], F[','].wet, t, E.renderer); matTier(mats[1], 0, t, E.renderer); }, dispose() { junk.forEach((t) => t.dispose()); } };
 }

@@ -27,9 +27,16 @@ export class PadSafety {
     const gl = r.getContext();
     for (const p of r.info.programs) if (p.cacheKey.includes('/pad') && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) return 'link';
   }
-  error(gl) {
-    if (!(this.frames > 0)) { this.bad = 0; return; }
-    this.frames--; if (this.drain(gl, 'first frames') && ++this.bad >= PAD_RENDER.badFrames) return 'gl'; // 一两帧零星的不算，连着报才退；画没画坏另有比对
+  arm() { this.frames=PAD_RENDER.frames;this.bad=0;this.failed=false; }
+  // 一帧可有三段报错，回退门槛仍按帧算。过了开场不再向驱动同步查询。
+  stage(gl,where) {
+    if(this.frames>0 && this.drain(gl,where))this.failed=true;
+  }
+  error(gl,where='first frames') {
+    if(!(this.frames>0))return;
+    this.stage(gl,where);this.frames--;
+    const bad=this.failed;this.failed=false;
+    if(bad && ++this.bad>=PAD_RENDER.badFrames)return 'gl';
   }
   /** 把显卡攒着的错误取干净，记下来。返回有没有 */
   drain(gl, where) {

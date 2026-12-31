@@ -25,6 +25,33 @@ function tint(g, m) {
   q.setAttribute('position', g.attributes.position); q.setAttribute('normal', g.attributes.normal); q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.setAttribute('pbr', new THREE.BufferAttribute(pbr, 3)); q.setIndex(g.index); by.set(m, q); return q;
 }
 
+// 长墙和成排的货架用球判断会带进好几间屋。只在触屏主趟补一次包围盒检查。
+// 影子另判：把盒子沿聚光灯射线延到地面，原盒和落点都没入镜才丢。
+const view = new THREE.Frustum(), vp = new THREE.Matrix4(), bounds = new THREE.Box3(), lamp = new THREE.Vector3();
+function selectBlocks(M, cam, light) {
+  const B = M.blocks, eye = cam.matrixWorldInverse.elements, px = M.engine.ph * cam.projectionMatrix.elements[5] * .5;
+  view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  if (light) lamp.setFromMatrixPosition(light.matrixWorld);
+  for (const e of M.recs) {
+    if (!e.on) continue;
+    bounds.copy(e.box).applyMatrix4(e.o.matrixWorld).expandByScalar(B.margin);
+    const a = bounds.min, b = bounds.max; e.screen = view.intersectsBox(bounds); e.shadow = true;
+    if (e.far != null && e.screen) {
+      const z = -eye[14] - Math.max(a.x * eye[2], b.x * eye[2]) - Math.max(a.y * eye[6], b.y * eye[6]) - Math.max(a.z * eye[10], b.z * eye[10]);
+      const low = px * B.bevel < z * B.pixels * (e.low ? 1 : B.back);
+      if (low !== e.low) { M.setGeometryIdAt(e.id, low ? e.far : e.full); e.low = low; }
+    }
+    if (!e.screen && e.cast && light?.isSpotLight && lamp.y > b.y) {
+      const k = (b.y + B.margin) / (lamp.y - b.y);
+      if (k > 0) {
+        a.x += Math.min(0, a.x - lamp.x) * k; b.x += Math.max(0, b.x - lamp.x) * k;
+        a.z += Math.min(0, a.z - lamp.z) * k; b.z += Math.max(0, b.z - lamp.z) * k; a.y = Math.min(a.y, -B.margin);
+        e.shadow = view.intersectsBox(bounds);
+      }
+    }
+  }
+}
+
 class Toys extends THREE.BatchedMesh {
   dispose() { if (this.gone) return this; this.gone = true; return super.dispose(); } // 离场先放合批、再放整棵场景树，会叫到两次
   // 投影与正文的绘制名单、间接贴图分开放，顶点和索引还是原件。投影画完立即切回主镜头的名单。
@@ -34,18 +61,21 @@ class Toys extends THREE.BatchedMesh {
   }
   prepareViews(r,cam,light) {
     this.ready=null;
+    const blocks = this.blocks && this.engine.fastPath && this.engine.tier === 3;
+    if (blocks) selectBlocks(this,cam,light);
     if(light && this.castShadow){
       this.other ||= {_multiDrawCounts:new Int32Array(this.maxInstanceCount),_multiDrawStarts:new Int32Array(this.maxInstanceCount),_multiDrawCount:0,_indirectTexture:this._getIndirectTexture(1)};
       this.swapList();
       try { this.onBeforeShadow(r,this,cam,light.shadow.camera,this.geometry,this.material);r.initTexture(this._indirectTexture); }
       finally { this.swapList(); }
     }
+    if (blocks) for (const e of this.recs) this.show(e, e.on && e.screen);
     super.onBeforeRender(r,null,cam,this.geometry,this.material);this.ready=cam;this.prepared=r.info.render.frame;
   }
   onBeforeRender(r,s,cam,g,m) { if(this.ready!==cam || this.prepared!==r.info.render.frame)super.onBeforeRender(r,s,cam,g,m);this.ready=null; }
   onAfterShadow() { if(this.swapped){this.swapList();this.swapped=false;} }
   /** 投影前：只留还要投影的（轮不到落进画面的影子，pool.js 的 trimShadows 已经把 castShadow 临时关了） */
-  onBeforeShadow(r, o, cam, sc, g, m) { if(this.ready===cam && this.prepared===r.info.render.frame){this.swapList();this.swapped=true;return;} for (const e of this.recs) this.show(e, e.on && e.cast && e.o.castShadow); super.onBeforeShadow(r, o, cam, sc, g, m); for (const e of this.recs) this.show(e, e.on); }
+  onBeforeShadow(r, o, cam, sc, g, m) { if(this.ready===cam && this.prepared===r.info.render.frame){this.swapList();this.swapped=true;return;} for (const e of this.recs) this.show(e, e.on && e.cast && e.o.castShadow && (!this.blocks || !this.engine.fastPath || this.engine.tier !== 3 || e.shadow !== false)); super.onBeforeShadow(r, o, cam, sc, g, m); for (const e of this.recs) this.show(e, e.on); }
   show(e, v) { if (e.vis !== v) { e.vis = v; this.setVisibleAt(e.id, v); } }
 }
 
@@ -62,6 +92,14 @@ export class ToyBatch {
     for (const [o, g] of list) {
       let id = geos.get(g); if (id < 0) geos.set(g, (id = M.addGeometry(plain(g))));
       const e = { o, id: M.addInstance(id), geo: o.geometry, mat: o.material, mask: o.layers.mask, cast: o.castShadow, on: false, vis: true, at: new Float32Array(16) }; M.setVisibleAt(e.id, (e.vis = false)); this.recs.push(e); o.layers.mask = 0; e.at[15] = 2;
+    }
+    if (this.S.level?.blocks) {
+      M.engine = this.S.engine; M.blocks = this.S.level.blocks;
+      for (const e of this.recs) {
+        if (!e.geo.boundingBox) e.geo.computeBoundingBox(); e.box = e.geo.boundingBox;
+        const far = e.o.userData.farWall;
+        if (far && geos.has(far)) { e.full = geos.get(e.geo); e.far = geos.get(far); e.low = false; }
+      }
     }
     this.S.scene.add(M); this.n = list.length; const s = this.S.scene, pre = s.onBeforeRender; s.onBeforeRender = (r, q, cam) => { pre(r, q, cam); this.sync(cam); };
   }

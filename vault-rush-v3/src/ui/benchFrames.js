@@ -15,7 +15,7 @@ export function watch(game) {
   const r=game.engine.renderer,{render,clear}=r;
   let pixels=0;
   if(render)r.render=function(scene,camera){
-    const t=r.getRenderTarget();pixels+=t?t.width*t.height:game.engine.pw*game.engine.ph;
+    const t=r.getRenderTarget();pixels+=t?(t.viewport?t.viewport.z*t.viewport.w:t.width*t.height):game.engine.pw*game.engine.ph;
     return render.call(r,scene,camera);
   };
   if(clear)r.clear=function(...args){
@@ -45,7 +45,7 @@ export function watch(game) {
     end(f) {
       if (observer) read(observer.takeRecords());
       if (f) Object.assign(f,{mask,pg,geo,tex});
-      if(f?.pixels)f.screens=pixels/f.pixels;
+      if(f?.pixels)f.screens=pixels/(game.engine.pw*game.engine.ph);
       pixels=mask=pg=geo=tex=0;
     },
     close() {

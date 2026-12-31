@@ -5,6 +5,10 @@ import { PAD_RENDER as P } from '../data/tune/quality.js';
 const pos = new Vector3(), target = new Vector3();
 function cameraData(p,cam,state) {
   const a=p.data;
+  if(cam!==p.main && cam===p.mirror?.cam){
+    const {width:w,height:h}=p.mirror.rt;
+    a[84]=1/w;a[85]=1/h;a[86]=w/h;a[235]=1;
+  }
   cam.matrixWorldInverse.toArray(a);cam.projectionMatrix.toArray(a,16);pos.setFromMatrixPosition(cam.matrixWorld).toArray(a,32);
   const air=ShaderLib.standard.uniforms.uAirLow;if(air)a.set(air.value,40);
   // 聚光灯的投影矩阵由 setupLights 更新，平行光原本在画投影时才更新。
@@ -65,14 +69,15 @@ export function installPass(p){
   const root=p.root=new Group(),access=r.padAccess;
   const render=sm.render,bind=r.state.bindFramebuffer,depth=[gl.DEPTH_ATTACHMENT],color=[gl.COLOR_ATTACHMENT0],both=[...color,...depth];
   // 解析后、three 解绑读端之前就丢弃多采样缓冲。只有真正的离屏多采样目标才走这里。
+  const bound=(t,fb)=>!r.state.getBoundFramebuffer || r.state.getBoundFramebuffer(t)===fb; // three 的绑定缓存，不查驱动
   r.state.bindFramebuffer=function(t,fb){
-    if(p.resolve && t===gl.READ_FRAMEBUFFER && !fb){
-      gl.invalidateFramebuffer(t,both);p.resolve=false;
+    if(t===gl.READ_FRAMEBUFFER || t===gl.FRAMEBUFFER){
+      if(p.resolve && t===gl.READ_FRAMEBUFFER && !fb && bound(t,p.resolve))gl.invalidateFramebuffer(t,both);
+      p.resolve=e.fastPath && t===gl.READ_FRAMEBUFFER && fb && e.post.rt?.samples && r.getRenderTarget()===e.post.rt && fb===r.properties.get(e.post.rt).__webglMultisampledFramebuffer ? fb : null;
     }
-    if(e.fastPath && t===gl.READ_FRAMEBUFFER && fb && e.post.rt?.samples && r.getRenderTarget()===e.post.rt && fb===r.properties.get(e.post.rt).__webglMultisampledFramebuffer)p.resolve=true;
-    if(p.casting && fb && t===gl.FRAMEBUFFER && fb===r.properties.get(p.casting).__webglFramebuffer)p.shadow=fb;
-    if(p.shadow && t===gl.FRAMEBUFFER && p.shadow!==fb){
-      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER,color);p.shadow=null;
+    if(t===gl.DRAW_FRAMEBUFFER || t===gl.FRAMEBUFFER){
+      if(p.shadow && p.shadow!==fb && bound(gl.DRAW_FRAMEBUFFER,p.shadow))gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER,color);
+      p.shadow=p.casting && fb && fb===r.properties.get(p.casting).__webglFramebuffer ? fb : null;
     }
     return bind(t,fb);
   };
@@ -114,7 +119,10 @@ export function installPass(p){
         // 镜子也先走完 projectObject，完成两边实例缓冲上传，再投一次影，画完镜子才清主目标。
         p.pending=lights;p.mirror._render(r,s,true);p.pending=null;
         gl.bindBufferBase(gl.UNIFORM_BUFFER,0,b);
-      }else shadows(main?lights:p.pending,p.main);
+      }else{
+        shadows(main?lights:p.pending,p.main);
+        if(e.safety.frames>0 && !s.userData.warming)e.safety.stage(gl,'shadow');
+      }
       p.last=cam;p.lit=true;
     }finally{
       if(crop)p.light.shadow.camera.clearViewOffset();

@@ -1,5 +1,6 @@
 // 高画质省面：近处一面不少，远处和后视镜里换省面版车身（几何相同外形、少三分之二的面），影子用盒形替身投。
 import * as THREE from 'three';
+import { PAD_RENDER } from '../data/tune/quality.js';
 import { toyTier } from '../art/toyShader.js';
 import { caster } from '../art/carkit.js';
 import { createPolice } from '../art/vehicles.js';
@@ -36,14 +37,30 @@ export function thinCop(m) {
 }
 /** 一种民用车的实例池。高画质三份：近处细模、远处省面版（只进主镜头），以及镜子和倒影专用的省面版 */
 export class CarPools {
-  constructor(dyn, i, make) {
-    this.pool = dyn.def('car' + i, make, 12); this.far = this.low = null; if (!toyTier.hi) return;
+  constructor(dyn, i, make, screen = false) {
+    // 主镜头的车身可以先换，原来的投影盒仍按原距离入队。只拆开两个实例表，复用已有车模和影子。
+    const high = make(), hull = screen && high.getObjectByName('caster');
+    if (hull) { hull.removeFromParent(); this.shade = dyn.def('carShade' + i, () => hull, 12); }
+    this.pool = dyn.def('car' + i, () => high, 12); this.far = this.low = null; if (!toyTier.hi) return;
     const g = lean(make), o = { cast: false }; this.far = dyn.def('farcar' + i, () => g, 12, o); this.low = dyn.def('lowcar' + i, () => g, 12, o);
     this.low.meshes.forEach((m, j) => { m.geometry = this.far.meshes[j].geometry; }); // 两个池共用一份几何
   }
   /** 图层登记完之后调一次：细模和远处版只进主镜头，专用版只进镜子和倒影 */
-  sort() { if (!this.low) return; for (const p of [this.pool, this.far]) for (const m of p.meshes) m.layers.set(0); for (const m of this.low.meshes) { m.layers.disable(0); if (m.material.colorWrite === false) m.layers.mask = 0; } }
-  push(m, near) { if (this.low) { this.low.push(m); (near ? this.pool : this.far).push(m); } else this.pool.push(m); }
+  sort() { if (!this.low) return; if (this.shade) for (const m of this.shade.meshes) m.layers.set(0); for (const p of [this.pool, this.far]) for (const m of p.meshes) m.layers.set(0); for (const m of this.low.meshes) { m.layers.disable(0); if (m.material.colorWrite === false) m.layers.mask = 0; } }
+  push(m, near, g, car) {
+    if (!this.low) return this.pool.push(m);
+    this.low.push(m);
+    if (this.shade && near) {
+      this.shade.push(m);
+      // 用车头到镜头的深度估算轮拱压条的宽度。撞车和演出沿用原来的距离。
+      if (g.engine.fastPath && g.engine.tier === 3 && g.cam?.mode === 'chase' && !car.wreck) {
+        const p = PAD_RENDER.carDetail, a = g.camera.matrixWorldInverse.elements, b = m.elements;
+        const z = -a[14] - a[2]*b[12] - a[6]*b[13] - a[10]*b[14] - car.hl;
+        near = g.engine.ph * g.camera.projectionMatrix.elements[5] * p.trim >= 2 * z * p.pixels * (car.fine ? p.back : 1);
+      }
+    }
+    car.fine = near; (near ? this.pool : this.far).push(m);
+  }
 }
 
 /** 面包车：高画质也用美术模块自带的影子替身；车厢里的货不投影、不进倒影 */

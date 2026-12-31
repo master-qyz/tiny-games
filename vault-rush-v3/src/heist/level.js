@@ -1,6 +1,8 @@
 import { breathe, sliceWork } from '../core/engine.js';
 // 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇店货）
 import * as THREE from 'three';
+import { toyMat } from '../art/materials.js';
+import { PAD_RENDER } from '../data/tune/quality.js';
 import { BOX_DROPS } from '../data/loot.js';
 import { ITEMS } from '../data/kit.js';
 import { SAFE_DROPS } from '../data/rooms.js';
@@ -47,12 +49,12 @@ export class Level {
     this.bulk = []; this.slots = {}; this.walls = 0;
     /** 带的道具推得走的摆设（底表的 moves）：不焊进场景。家具进 slots；柜子进 safes = [{ o, x, z, yaw, solid, boxes }]，都由道具的插件摆 */
     this.mine = new Set(S.run.kit.items.flatMap((id) => !ITEMS[id]?.moveLv || (S.run.kit.lv?.[id] >= ITEMS[id].moveLv && !S.run.plan.big && !S.run.plan.act && !S.run.plan.mini && S.run.place.kind === 'bank') ? ITEMS[id]?.moves || [] : [])); this.safes = [];
-    this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
+    this.blocks = S.engine.fastPath && S.engine.tier === 3 ? PAD_RENDER.blocks : null; this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
   }
   // 转场里分开搭墙、摆货、搭街景和合批，别一口气占着主线程。
   async build() {
     const S = this.S, statics = []; setLite(S.engine.tier);
-    const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
+    const B = this.blocks, wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, B?.wall), W = B ? withDetail({ e: B.inset / 2.5 }, wall) : S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
     await breathe();
     this._openings(statics); await this._props(statics); this._yard(statics); this._cracks(); this.nooks = new Nooks(this); // 零碎点位
     await breathe();
@@ -60,7 +62,7 @@ export class Level {
     await breathe();
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
     await breathe();
-    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake, S.engine.fastPath), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
+    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics', toyMat, toySize: B?.furniture }), still = bake([...S.areas.split(statics, bake, S.engine.fastPath), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
     if (S.engine.mobile) await breathe();
     const decor = buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan);
     this.root.add(this.floor.group, still, decor, this.street.group, ...rooms);
@@ -72,7 +74,13 @@ export class Level {
   }
   /** 倒影里换上替身：一样的位置、低档面数、不投影 */
   _mirror(statics, still, walls) {
-    const S = this.S, m = bakeStatic(statics.map((o) => this.twins.get(o) || o), { cast: false, size: 26, name: 'mirror' }), w = rough(() => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, 0).group); for (const o of w.children) o.castShadow = false;
+    const S = this.S, m = bakeStatic(statics.map((o) => this.twins.get(o) || o), { cast: false, size: 26, name: 'mirror' }), B = this.blocks;
+    // 复用本来就要做的倒影替身。墙段、门柱、灯和铜条仍逐件对应，只放宽微小倒角和圆弧的误差。
+    const w = B ? withDetail({ e: B.bevel / 2.5 }, () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, B.wall).group) : rough(() => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, 0).group);
+    for (let i = 0; i < w.children.length; i++) {
+      const o = w.children[i]; o.castShadow = false;
+      if (B && o.geometry.index.count < walls.children[i].geometry.index.count) walls.children[i].userData.farWall = o.geometry;
+    }
     m.add(...w.children); m.traverse((o) => o.layers.set(MIRROR)); this.root.add(m); S.rf.cam.layers.enable(MIRROR); S.rf.hide.push(...still, walls); for (const g of this.doorBatch.groups.values()) S.rf.hide.push(g.im); /* 替身的柜门是关着焊死的，糊成一片看不出来 */ this.twins = null;
   }
   /** 给一件陈设登记替身：同样的摆法，按低档重建一遍 */

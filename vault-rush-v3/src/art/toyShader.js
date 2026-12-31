@@ -2,6 +2,7 @@
 // 所有类别走同一套 program，靠顶点属性分支；高档（hi）与中低档各一套，切换画质时整体替换。
 import * as THREE from 'three';
 import { RIM_UNIT, FINISH, DOLL_LIGHT as D, THREAD as T } from '../data/tune/surfaces.js';
+import { PAD_RENDER } from '../data/tune/quality.js';
 import { NUDGE_VERT_PARS, NUDGE_VERT, NUDGE_FRAG_PARS, NUDGE_FRAG } from './nudge.js';
 
 /** 当前编译的是哪一套：hi = 高 / 极致画质；lod = 角色曲面的细分倍率 */
@@ -18,11 +19,12 @@ const gl = (n) => Number.isInteger(n) ? n + '.' : String(n), id = (name) => gl(F
 const hair = `(tKind >= ${id('hair')} && tKind <= ${id('hairZ')})`, shine = `(${hair} || tKind == ${id('silk')})`;
 const isCast = `tKind >= ${id('skin')}`;
 
+const NOISE_SIDE = 32, grain = PAD_RENDER.grain;
 let noise = null;
 /** 可平铺的 32³ 三维噪声：A = 数值，RGB = 梯度（当微法线用）。带 mipmap，远处自动抹平，不会闪 */
 export function noiseTex() {
   if (noise) return noise;
-  const N = 32, M = N - 1, at = (x, y, z) => ((z & M) * N + (y & M)) * N + (x & M);
+  const N = NOISE_SIDE, M = N - 1, at = (x, y, z) => ((z & M) * N + (y & M)) * N + (x & M);
   let s = 90210; const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
   let a = new Float32Array(N ** 3); for (let i = 0; i < a.length; i++) a[i] = rnd();
   for (const d of [1, N, N * N]) { // 三个方向各抹一次
@@ -169,13 +171,20 @@ const FRAG_COLOR = `
     else if (tKind < 8.5) { ns = vec3(12.); lum = .16; tBump = .3; tRv = .5; }
     else if (tKind > 9.5) { ns = vec3(20.); lum = .09; tBump = .18; }
     #ifdef TOY_NEAR
-    // 木纹保留第二层大花纹，其余材质复用细纹。远景连同绒毛和清漆一起淡出。
-    float detail = 1. - smoothstep(TOY_NEAR.x, TOY_NEAR.y, vViewPosition.z);
-    vec3 dx = dFdx(vObj), dy = dFdy(vObj);
-    if (detail > 0.) {
-      tNz = (textureGrad(tNoise, vObj * ns, dx * ns, dy * ns) * 2. - 1.) * detail;
-      if (tKind > 2.5 && tKind < 5.5) tBig = (textureGrad(tNoise, vObj * .37 + .13, dx * .37, dy * .37).a * 2. - 1.) * detail;
+    // 先取导数，再按一个像素在三维纹理里盖住的格数选层。只传层号，避免在材质分支里重复求导。
+    vec3 dx = dFdx(vObj) * ${gl(NOISE_SIDE)}, dy = dFdy(vObj) * ${gl(NOISE_SIDE)};
+    vec3 sx = dx * ns, sy = dy * ns;
+    float area = max(dot(sx,sx),dot(sy,sy)), z = vViewPosition.z;
+    float detail = 1. - smoothstep(TOY_NEAR.x, TOY_NEAR.y, z);
+    bool wood = tKind > 2.5 && tKind < 5.5;
+    if (wood && detail > 0.) {
+      float big = max(dot(dx,dx),dot(dy,dy)) * (.37 * .37);
+      tBig = (textureLod(tNoise, vObj * .37 + .13, .5 * log2(max(1.,big))).a * 2. - 1.) * detail;
     }
+    // 木头的长条花纹跟大花纹一起退。金属近处保留打磨痕，远处的高光仍用原来的环境反射。
+    if (!wood) detail *= 1. - smoothstep(${grain.depth.map(gl)}, z);
+    detail *= 1. - smoothstep(${grain.cells.map(x=>gl(x*x))}, area);
+    if (detail > 0.) tNz = (textureLod(tNoise, vObj * ns, .5 * log2(max(1.,area))) * 2. - 1.) * detail;
     #else
     tNz = texture(tNoise, vObj * ns) * 2. - 1.; tBig = texture(tNoise, vObj * .37 + .13).a * 2. - 1.;
     #endif
@@ -229,7 +238,7 @@ const DIRECT = `
       tCoatSpec += irradiance * mix(dc, vec3(1.), ${D.bleach}) * band * (tKind == ${id('silk')} ? ${D.band[1]} : ${D.band[0]});
     }
     #endif
-    if (tCoat > .01) { vec3 hh = normalize(directLight.direction + geometryViewDir); float ca = tCoatR * tCoatR, nh = saturate(dot(geometryNormal, hh)), nvc = saturate(dot(geometryNormal, geometryViewDir));
+    if (dotNL > 0. && tCoat > .01) { vec3 hh = normalize(directLight.direction + geometryViewDir); float ca = tCoatR * tCoatR, nh = saturate(dot(geometryNormal, hh)), nvc = saturate(dot(geometryNormal, geometryViewDir));
       tCoatSpec += dotNL * directLight.color * tCoat * F_Schlick(.05, 1., saturate(dot(geometryViewDir, hh))) * min(V_GGX_SmithCorrelated(ca, dotNL, nvc) * D_GGX(ca, nh), 40.); } }
   #endif`;
 const FRAG_FINAL = `
@@ -259,12 +268,14 @@ const FRAG_FINAL = `
     {
       // 金属：暗处的反射再染一遍本色，金子的阴影是蜜糖色而不是灰
       // 灯带的高光收一收，留住形状、不糊成一团光晕
+      if (tMetal > 0.) {
       float rl = dot(radiance, vec3(.33)); totalSpecular *= mix(vec3(1.), mix(sqrt(dc) * dc * 1.25, vec3(1.18), smoothstep(.04, .6, rl)) * (rl > .9 ? 1.6 / (rl + .7) : 1.), tMetal);
-      float ms = max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)); totalSpecular *= mix(1., ms > 1. ? (1. + (ms - 1.) * .22 / (1. + (ms - 1.) * .07)) / ms : 1., tMetal);
+      float ms = max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)); totalSpecular *= mix(1., ms > 1. ? (1. + (ms - 1.) * .22 / (1. + (ms - 1.) * .07)) / ms : 1., tMetal); }
       // 边缘光：跟天光走，朝上的一侧更亮
+      if (tMetal < 1.) {
       float k = tKind < .5 ? .75 : tKind < 1.5 ? 1.25 : tKind < 2.5 ? 2.6 : tKind < 5.5 ? .5 : tKind < 6.5 ? .8 : tKind < 7.5 ? .9 : tKind < 8.5 ? .7 : tKind > 9.5 ? 1.9 : 0.;
       if (tKind > 1.5 && tKind < 2.5) totalDiffuse *= .62 + .5 * f1; // 丝绒正对着看发暗
-      totalDiffuse += sky * mix(dc, vec3(1.), .2) * f1 * f1 * mix(f1, 1., .35) * k * (.55 + .45 * up) * (1. - tMetal);
+      totalDiffuse += sky * mix(dc, vec3(1.), .2) * f1 * f1 * mix(f1, 1., .35) * k * (.55 + .45 * up) * (1. - tMetal); }
     #ifdef TOY_HI
       if (tCoat > .01) { float fc = (.045 + .6 * f3 * f1 * f1) * tCoat; tEnv = .85; vec3 cr = getIBLRadiance(geometryViewDir, normalize(mix(nonPerturbedNormal, normal, .35)), tCoatR); cr *= 2.6 / (max(max(cr.r, cr.g), cr.b) + 2.6);
         totalDiffuse *= 1. - fc; totalSpecular = totalSpecular * (1. - fc) + cr * fc + tCoatSpec; }

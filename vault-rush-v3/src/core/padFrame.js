@@ -8,12 +8,16 @@ import { padShader } from './padShader.js';
 
 // 常驻的贴图有固定座位，避免同一张环境图在不同的物件上反复挪位置。
 // WebGL2 组合纹理单元至少 32 个。低位留给 three 的临时贴图，高位按用途固定。
-function samplers(map, end) {
+function samplers(gl, map, end) {
   for (const [k, off] of [['envMap', 1], ['dfgLUT', 2], ['directionalShadowMap', 3], ['spotShadowMap', 6], ['spotLightMap', 9], ['boneTexture', 10], ['batchingTexture', 11], ['batchingIdTexture', 12], ['tNoise', 13]]) {
-    const u = map[k]; if (!u || u.size > 3) continue; const set = u.setValue; let fixed, slot;
+    const u = map[k]; if (!u || u.size > (k==='spotLightMap' || k==='spotShadowMap' ? 3 : 1)) continue;
+    // 链接后所有采样器默认都指 0。即使第一次灯表还空，也先把阴影、整数表和三维纹理分开。
+    const set = u.setValue, first=end-off; let fixed, slot;
+    for(let i=0;i<(u.size||1);i++)u.cache[i]=first+i;
+    if(u.size)gl.uniform1iv(u.addr,u.cache);else gl.uniform1i(u.addr,first);
     u.setValue = function (gl, v, textures) {
       if (!fixed) { fixed = Object.create(textures); fixed.allocateTextureUnit = () => slot++; }
-      slot = end - off; set.call(this, gl, v, fixed);
+      slot = first; if(!this.size || v.length)set.call(this, gl, v, fixed);
     };
   }
 }
@@ -138,7 +142,7 @@ export class PadFrame {
     m.onBeforeCompile = function (sh, r) { orig.call(this, sh, r); padShader(sh, finish(source)); };
   }
   begin(look, edge, camera) {
-    const a = this.data, { kick: k, post: { w: pw, h: ph } } = this.e;
+    const a = this.data, { kick: k, post: { w: pw, h: ph, vw, vh } } = this.e;
     this.buffers = this.ring[this.frame++ % PAD_RENDER.copies]; this.cursor = 0;
     if(this.root){this.root.children.length=0;this.e.renderer.padAccess.casters=this.root.children;}
     a[35]=1;a[239]=a[243]=0;a[95]=PAD_RENDER.comparisons[this.e.tier]; // 主光方向后的空格，存本档最多比较几次
@@ -149,7 +153,7 @@ export class PadFrame {
     for (let i = 0; i < 3; i++) { nudge.uNudB.value[i].toArray(a, 44+i*4); nudge.uNudK.value[i].toArray(a, 56+i*4); }
     a[68] = look.exposure; a[69] = look.contrast; a[70] = look.saturation * (1-k.gray); a[71] = look.warmth;
     rgb(a, 72, look.shadow, look.shadowAmt); rgb(a, 76, look.light, look.lightAmt); rgb(a, 80, look.vignetteColor, look.vignette + k.vignette);
-    a[84] = 1/pw; a[85] = 1/ph; a[86] = pw/ph; a[87] = k.flash; edge.toArray(a, 88);
+    a[84] = 1/vw; a[85] = 1/vh; a[235] = vh/ph; a[86] = pw/ph; a[87] = k.flash; edge.toArray(a, 88);
   }
   lightData(lights) { lightData(this.data,lights); }
   write() {
@@ -163,7 +167,7 @@ export class PadFrame {
     let obj = this.programs.get(program);
     if (obj === undefined) {
       const map = program.getUniforms().map;
-      samplers(map, this.units); obj = map.pfObject || null; this.programs.set(program, obj);
+      samplers(gl, map, this.units); obj = map.pfObject || null; this.programs.set(program, obj);
     }
     // 主镜头和后视镜已在投影前填好。其他临时取景仍支持切回和补灯。
     if (this.last !== cam || !this.lit && props.needsLights) {

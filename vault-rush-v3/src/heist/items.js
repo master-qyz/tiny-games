@@ -34,7 +34,13 @@ export class Items {
   // 盒里露着的小件单独用一池，最多用中档模型，不再投一次影子；同种散货照旧
   pool(type, lite = false) {
     const key = lite ? 'nk_' + type : type; if (this.pools[key]) return this.pools[key]; const t = lootMesh(type, { skin: this.S.run.skin, lite }); t.traverse((o) => { if (o.material === toyMat) o.material = lootMat; });
-    return (this.pools[key] = new InstPool(t, CAP[type], this.root, { cast: !lite, order: FRONT, cull: true, tint: type === 'gold' }));
+    const pool = this.pools[key] = new InstPool(t, CAP[type], this.root, { cast: !lite, order: FRONT, cull: true, tint: type === 'gold' });
+    if (!lite && this.S.level?.blocks && t.geometry?.userData.sack) {
+      const { im } = pool.parts[0], g = im.geometry, before = im.onBeforeShadow, after = im.onAfterShadow;
+      im.onBeforeShadow = () => { before(); g.setDrawRange(0, g.userData.sack); };
+      im.onAfterShadow = () => { after(); g.setDrawRange(0, Infinity); };
+    }
+    return pool;
   }
   /** 值钱的小件自己发亮：1 = 平常，1.8 = 停电时那么亮。离场恢复 */
   rim(k = 1) { for (const [m, base] of GLOW) m.emissiveIntensity = base + (k - 1) * 0.42; }
