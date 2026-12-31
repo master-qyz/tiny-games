@@ -27,8 +27,25 @@ function tint(g, m) {
 
 class Toys extends THREE.BatchedMesh {
   dispose() { if (this.gone) return this; this.gone = true; return super.dispose(); } // 离场先放合批、再放整棵场景树，会叫到两次
+  // 投影与正文的绘制名单、间接贴图分开放，顶点和索引还是原件。投影画完立即切回主镜头的名单。
+  swapList() {
+    const b=this.other;
+    for(const k of ['_multiDrawCounts','_multiDrawStarts','_multiDrawCount','_indirectTexture']){const old=this[k];this[k]=b[k];b[k]=old;}
+  }
+  prepareViews(r,cam,light) {
+    this.ready=null;
+    if(light && this.castShadow){
+      this.other ||= {_multiDrawCounts:new Int32Array(this.maxInstanceCount),_multiDrawStarts:new Int32Array(this.maxInstanceCount),_multiDrawCount:0,_indirectTexture:this._getIndirectTexture(1)};
+      this.swapList();
+      try { this.onBeforeShadow(r,this,cam,light.shadow.camera,this.geometry,this.material);r.initTexture(this._indirectTexture); }
+      finally { this.swapList(); }
+    }
+    super.onBeforeRender(r,null,cam,this.geometry,this.material);this.ready=cam;this.prepared=r.info.render.frame;
+  }
+  onBeforeRender(r,s,cam,g,m) { if(this.ready!==cam || this.prepared!==r.info.render.frame)super.onBeforeRender(r,s,cam,g,m);this.ready=null; }
+  onAfterShadow() { if(this.swapped){this.swapList();this.swapped=false;} }
   /** 投影前：只留还要投影的（轮不到落进画面的影子，pool.js 的 trimShadows 已经把 castShadow 临时关了） */
-  onBeforeShadow(r, o, cam, sc, g, m) { for (const e of this.recs) this.show(e, e.on && e.cast && e.o.castShadow); super.onBeforeShadow(r, o, cam, sc, g, m); for (const e of this.recs) this.show(e, e.on); }
+  onBeforeShadow(r, o, cam, sc, g, m) { if(this.ready===cam && this.prepared===r.info.render.frame){this.swapList();this.swapped=true;return;} for (const e of this.recs) this.show(e, e.on && e.cast && e.o.castShadow); super.onBeforeShadow(r, o, cam, sc, g, m); for (const e of this.recs) this.show(e, e.on); }
   show(e, v) { if (e.vis !== v) { e.vis = v; this.setVisibleAt(e.id, v); } }
 }
 

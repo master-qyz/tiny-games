@@ -103,6 +103,9 @@ const DETAIL = `
     vec3 footprint = fwidth(vObj);
     float pixel = max(footprint.x, max(footprint.y, footprint.z));
     float fade = 1. - smoothstep(${T.fade.join(',')}, pixel);
+    #ifdef TOY_NEAR
+    fade *= 1. - smoothstep(TOY_NEAR.x, TOY_NEAR.y, vViewPosition.z);
+    #endif
     if (fade > 0.) {
       bool cloth = tKind == ${id('cotton')} || tKind == ${id('canvas')};
       vec3 grain = ${thread(T.skin)}, pos = vObj;
@@ -166,12 +169,12 @@ const FRAG_COLOR = `
     else if (tKind < 8.5) { ns = vec3(12.); lum = .16; tBump = .3; tRv = .5; }
     else if (tKind > 9.5) { ns = vec3(20.); lum = .09; tBump = .18; }
     #ifdef TOY_NEAR
-    // 触屏的远景不读两层体纹理。人物布纹、绒毛在上面按像素大小单独淡出，清漆高光一直留着。
+    // 木纹保留第二层大花纹，其余材质复用细纹。远景连同绒毛和清漆一起淡出。
     float detail = 1. - smoothstep(TOY_NEAR.x, TOY_NEAR.y, vViewPosition.z);
     vec3 dx = dFdx(vObj), dy = dFdy(vObj);
     if (detail > 0.) {
       tNz = (textureGrad(tNoise, vObj * ns, dx * ns, dy * ns) * 2. - 1.) * detail;
-      tBig = (textureGrad(tNoise, vObj * .37 + .13, dx * .37, dy * .37).a * 2. - 1.) * detail;
+      if (tKind > 2.5 && tKind < 5.5) tBig = (textureGrad(tNoise, vObj * .37 + .13, dx * .37, dy * .37).a * 2. - 1.) * detail;
     }
     #else
     tNz = texture(tNoise, vObj * ns) * 2. - 1.; tBig = texture(tNoise, vObj * .37 + .13).a * 2. - 1.;
@@ -185,6 +188,9 @@ const FRAG_ROUGH = `
   tCoat = (1. - tMetal) * smoothstep(.4, .24, tRough); tCoatR = clamp(tRough * .42, .045, .2);
   if (tKind > 6.5 && tKind < 7.5) { tCoat = max(tCoat, .42); tCoatR = .24; }
   if (tKind > 8.5 && tKind < 9.5) tCoat = 0.;
+  #ifdef TOY_NEAR
+  tCoat *= 1. - smoothstep(TOY_NEAR.x, TOY_NEAR.y, vViewPosition.z);
+  #endif
   #ifdef TOY_CAST
   if (${isCast}) tCoat = 0.;
   #endif

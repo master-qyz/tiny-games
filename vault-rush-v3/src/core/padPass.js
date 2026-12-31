@@ -1,0 +1,123 @@
+// three r188 在 shadowMap.render 之前已经筛完主镜头、更新了实例缓冲和骨骼。趁还没开始画，把两台相机的数据都送好。
+import {Group,Vector3,ShaderLib} from 'three';
+import { PAD_RENDER as P } from '../data/tune/quality.js';
+
+const pos = new Vector3(), target = new Vector3();
+function cameraData(p,cam,state) {
+  const a=p.data;
+  cam.matrixWorldInverse.toArray(a);cam.projectionMatrix.toArray(a,16);pos.setFromMatrixPosition(cam.matrixWorld).toArray(a,32);
+  const air=ShaderLib.standard.uniforms.uAirLow;if(air)a.set(air.value,40);
+  // 聚光灯的投影矩阵由 setupLights 更新，平行光原本在画投影时才更新。
+  if(p.light?.isDirectionalLight)p.light.shadow.updateMatrices(p.light);
+  state.setupLights();state.setupLightsView(cam);
+  const l=state.state.lights.state;p.lightData(l);
+  for(const t of l.spotLightMap)upload(p.e.renderer,t);
+}
+
+function upload(r,t,slot) {
+  if(!t || !t.version || t.isRenderTargetTexture || r.properties.get(t).__version===t.version)return;
+  if(slot)r.padAccess.textures.setTexture2D(t,slot);else r.initTexture(t);
+}
+function buffers(p,r,o,g,cam){
+  const idx=g.index,{attributes,bindingStates}=r.padAccess;
+  if(idx && attributes.get(idx)?.version!==idx.version){
+    bindingStates.reset();attributes.update(idx,p.gl.ELEMENT_ARRAY_BUFFER);
+  }
+  if(o.isSkinnedMesh){
+    const s=o.skeleton;if(!s.boneTexture)s.computeBoneTexture();upload(r,s.boneTexture,p.units-10);
+  }else if(o.isBatchedMesh){
+    if(o.prepareViews)o.prepareViews(r,cam,p.light);
+    else o.onBeforeRender(r,p.e.scene,cam,g,o.material);
+    upload(r,o._matricesTexture,p.units-11);upload(r,o._indirectTexture,p.units-12);upload(r,o._colorsTexture);
+  }
+}
+function prepare(p,list,cam){
+  const r=p.e.renderer;
+  for(let i=0;i<list.length;i++){
+    const {object:o,geometry:g,material:m}=list[i];
+    buffers(p,r,o,g,cam);
+    upload(r,m.map);
+    if(m.isShaderMaterial)for(const k in m.uniforms){const t=m.uniforms[k].value;if(t?.isTexture)upload(r,t);}
+  }
+}
+
+// 银行的主灯同时投灯光图和阴影。用地面和墙顶截取镜头看到的那一段，只裁阴影，灯光图仍用原来的坐标。
+// 按影图像素对齐，走动时阴影不沿墙爬。低机位看得很远，取门前和人物这一段。
+function focus(a,cam,light){
+  const s=light.shadow,c=s.camera,n=s.mapSize.x;
+  let x0=1,x1=0,y0=1,y1=0;
+  const eye=target.setFromMatrixPosition(cam.matrixWorld),v=pos;
+  for(let i=0;i<8;i++){
+    v.set(i&1?1:-1,i&2?1:-1,0).unproject(cam).sub(eye).normalize();
+    const d=((i&4?P.wall:0)-eye.y)/v.y;
+    v.multiplyScalar(d>0?Math.min(d,P.reach):P.reach).add(eye).applyMatrix4(s.matrix);
+    x0=Math.min(x0,v.x);y0=Math.min(y0,v.y);x1=Math.max(x1,v.x);y1=Math.max(y1,v.y);
+  }
+  const span=Math.min(1,Math.ceil((Math.max(x1-x0,y1-y0)+P.margin)*P.steps)/P.steps),full=n/span;
+  const left=Math.round(((x0+x1)*full-n)*.5),bottom=Math.round(((y0+y1)*full-n)*.5);
+  a[35]=1/span;a[239]=-left/n;a[243]=-bottom/n;
+  // 不能用 setViewOffset，它会把聚光灯长宽比也改掉。
+  c.view ||= {};Object.assign(c.view,{enabled:true,fullWidth:full,fullHeight:full,offsetX:left,offsetY:full-bottom-n,width:n,height:n});
+  c.updateProjectionMatrix();s.updateMatrices(light);
+}
+export function installPass(p){
+  const {e,gl}=p,r=e.renderer,sm=r.shadowMap;if(!sm || !r.padAccess)return;
+  const root=p.root=new Group(),access=r.padAccess;
+  const render=sm.render,bind=r.state.bindFramebuffer,depth=[gl.DEPTH_ATTACHMENT],color=[gl.COLOR_ATTACHMENT0],both=[...color,...depth];
+  // 解析后、three 解绑读端之前就丢弃多采样缓冲。只有真正的离屏多采样目标才走这里。
+  r.state.bindFramebuffer=function(t,fb){
+    if(p.resolve && t===gl.READ_FRAMEBUFFER && !fb){
+      gl.invalidateFramebuffer(t,both);p.resolve=false;
+    }
+    if(e.fastPath && t===gl.READ_FRAMEBUFFER && fb && e.post.rt?.samples && r.getRenderTarget()===e.post.rt && fb===r.properties.get(e.post.rt).__webglMultisampledFramebuffer)p.resolve=true;
+    if(p.casting && fb && t===gl.FRAMEBUFFER && fb===r.properties.get(p.casting).__webglFramebuffer)p.shadow=fb;
+    if(p.shadow && t===gl.FRAMEBUFFER && p.shadow!==fb){
+      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER,color);p.shadow=null;
+    }
+    return bind(t,fb);
+  };
+  const shadows=(lights,cam)=>{
+    if(!sm.enabled||!lights.length)return;
+    p.casting=p.light?.shadow.map;
+    const auto=sm.autoUpdate;sm.autoUpdate=true;access.flat=root;
+    try{render.call(sm,lights,root,cam);}
+    finally{sm.autoUpdate=auto;access.flat=p.casting=p.shadow=null;root.children.length=0;}
+  };
+  sm.render=function(lights,s,cam){
+    if(!e.fastPath || s!==e.scene || cam!==p.main && cam!==p.mirror?.cam)return render.call(sm,lights,s,cam);
+    const main=cam===p.main, list=r.renderLists.get(s,main?0:1),a=p.data;
+    if(main){
+      access.casters=null;
+      if(lights.length)p.original ||= lights[0].shadow.mapSize.x;
+      p.light=sm.enabled?lights[0]:null;e.post.shadow=p.light?.shadow.map;p.mirror=s.rear;e.post.rear=p.mirror?.quad?.visible?p.mirror.rt:null;
+      if(p.light){
+        const q=p.light.shadow;
+        q.needsUpdate=true;
+        const size=e.fullShadow?p.original:Math.min(e.shadowMapSize,Math.round((e.cfg.tile||P.tileMap)*(e.kind==='escape'?P.roadMap:1)/16)*16);
+        if(q.mapSize.x!==size)q.mapSize.setScalar(size);
+      }
+    }
+    cameraData(p,cam,r.padAccess.renderStates.get(s,main?0:1));a[35]=1;a[239]=a[243]=0;
+    const crop=main && p.light?.isSpotLight && p.light.map && !p.light.distance && !e.fullShadow;
+    try{
+      if(crop)focus(a,cam,p.light);
+      if(main && p.light){
+        // 屏外投进来的物体没有走过主镜头的 objects.update。按 three 的帧号去重，先把它们的几何和骨骼送好。
+        for(const o of root.children){
+          if(!o.frustumCulled || o.isBatchedMesh || o.intersectsFrustum(access.frustum) || !o.intersectsFrustum(p.light.shadow.getFrustum()))continue;
+          buffers(p,r,o,access.objects.update(o),cam);
+        }
+      }
+      prepare(p,list.opaque,cam);prepare(p,list.transparent,cam);
+      const b=p.write();
+      if(main && p.mirror?.quad?.visible){
+        // 镜子也先走完 projectObject，完成两边实例缓冲上传，再投一次影，画完镜子才清主目标。
+        p.pending=lights;p.mirror._render(r,s,true);p.pending=null;
+        gl.bindBufferBase(gl.UNIFORM_BUFFER,0,b);
+      }else shadows(main?lights:p.pending,p.main);
+      p.last=cam;p.lit=true;
+    }finally{
+      if(crop)p.light.shadow.camera.clearViewOffset();
+    }
+  };
+}

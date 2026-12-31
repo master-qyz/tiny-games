@@ -121,7 +121,8 @@ export function trimShadows(scene, camera, rig, rooms = []) {
     if (!cast && !blocks.length) return;
     fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
     for (const {grp,box,shadow} of blocks) if (grp.visible && grp.scale.y === 1 && !fr.intersectsBox(cast ? shadow : box)) { grp.visible = false; hidden.push(grp); }
-    if (cast) visit(scene);
+    // 触屏已经按视野裁好灯的视锥，合批和普通物体各自按它筛一次即可。
+    if (cast && !(rig.S?.engine.fastPath && r.padAccess)) visit(scene);
   };
   scene.onAfterRender = () => { for (const g of hidden) g.visible = true; hidden.length = 0; for (const o of off) o.castShadow = true; off.length = 0; };
 }

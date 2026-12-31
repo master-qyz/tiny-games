@@ -1,5 +1,5 @@
 // 后视镜：把身后的警车、人群、飘钞渲染进一块贴在镜头上的小屏。
-// 用网格的 onBeforeRender 触发离屏渲染（同 three 的 Reflector），场景逻辑不直接碰 renderer。
+// 触屏在主镜头前画，标准路径仍用网格的 onBeforeRender 触发。
 // 取景会跟着追兵走：远处用窄视角把警车拉近，贴上来时压低、放宽，让车头灯和警灯塞满镜面。
 import { boxOf } from '../core/screen.js';
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ export class Mirror {
     this.g = g; this.frame = frame; this.at = -1e9; this.a = 0; this.k = 0; this.pan = 0;
     this._un = () => { this.rect = null; }; g.engine.onResize.add(this._un);
     for (const l of [g.light.light, g.light.hemi]) l.layers.enable(MIRROR_LAYER);
-    this._quality();
+    this._quality(); g.scene.rear=this;
   }
   /** 低画质关闭；途中切换画质（含自动降档）也会走到这里 */
   _quality() {
@@ -28,7 +28,7 @@ export class Mirror {
     const geo = new THREE.PlaneGeometry(1, 1), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // 左右镜像：右后方的车出现在镜子右边
     this.quad = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.rt.texture, depthTest: false, depthWrite: false, fog: false, transparent: true, opacity: 0 }));
     this.quad.renderOrder = 999; this.quad.frustumCulled = false; this.quad.visible = false;
-    this.quad.onBeforeRender = (r, scene) => this._render(r, scene);
+    this.quad.onBeforeRender = (r, scene) => { if(!g.engine.fastPath)this._render(r, scene); };
     g.camera.add(this.quad);
   }
   /** 让物体出现在后视镜里。途中新建的模型也必须过一遍这里 */
@@ -76,16 +76,16 @@ export class Mirror {
     this.cam.position.copy(_p); this.cam.lookAt(_t);
     this.cam.fov = lerp(26, 38, k); this.cam.updateProjectionMatrix();
   }
-  _render(r, scene) {
+  _render(r, scene, early=false) {
     const now = performance.now();
-    if (this.busy || now - this.at < FRESH[this.q]) return;
+    if (this.busy || !early && now - this.at < FRESH[this.q]) return;
     this.busy = true; this.at = now;
     const old = r.getRenderTarget(), sm = r.shadowMap.autoUpdate;
     this.cam.updateMatrixWorld(); r.shadowMap.autoUpdate = false;
     // 后视镜嵌在主镜头的绘制中间，整棵树的世界矩阵刚刚算过。
     const auto = scene.matrixWorldAutoUpdate;
     if (this.g.engine.mobile) scene.matrixWorldAutoUpdate = false;
-    try { r.setRenderTarget(this.rt); r.state.buffers.depth.setMask(true); if (!this.g.engine.mobile) r.clear(); r.render(scene, this.cam); }
+    try { r.setRenderTarget(this.rt); r.state.buffers.depth.setMask(true); if (!this.g.engine.mobile) r.clear(); r.render(scene, this.cam); if(early){const gl=r.getContext();gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);} }
     finally { scene.matrixWorldAutoUpdate = auto; r.shadowMap.autoUpdate = sm; r.setRenderTarget(old); this.busy = false; }
   }
   dispose() { this.rt?.dispose(); this.g.engine.onResize.delete(this._un); }

@@ -3,7 +3,7 @@ export const BENCH = {
   round: 5000, warm: 1000, arrival: 10000, stall: 50, tail: .05, half: .5,
   slow: 25, double: 1.41, play: 20000, worst: 3,
   // 换档和还原另等程序就绪。总时长给第二次进门、完整破门和装货留够时间。
-  check: { order:'ABCDEFAGHIJKLA', warm:500, round:3200, budget:97000, reserve:33000, settle:3 },
+  check: { order:'ABCDEFAGHIJKLOPA', warm:500, round:2600, contrast:4000, budget:97000, reserve:33000, settle:3 },
   stable: .98, drift: .1, slack: .02,
   gain: 1.2, near: .94, busy: .55, minFrames: 12, trim: .1,
   minStep: .001, maxStep: .05, maxDraw: .25, // 秒，和 main 的正常帧一样

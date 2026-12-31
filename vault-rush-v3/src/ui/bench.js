@@ -12,12 +12,13 @@ import { L } from '../i18n.js';
 
 const modes = 'ABCDEFGHIJK', labels = [
   L('正常','Normal'), L('只绘制','Draw only'), L('只更新','Logic only'), L('关后期','No post'), L('关投影','No shadows'),
-  L('半分辨率','Half res'), L('藏界面','No UI'), L('地面和墙','Floor + walls'), L('只清屏','Clear only'), L('放开上限','Uncapped'), L('旧画法','Old renderer'), L('加倍像素','Double px'), L('破门','Break-in'), L('真玩 20 秒','Play 20s'),
+  L('半分辨率','Half res'), L('藏界面','No UI'), L('地面和墙','Floor + walls'), L('只清屏','Clear only'), L('放开上限','Uncapped'), L('旧画法','Old renderer'), L('加倍像素','Double px'), L('破门','Break-in'), L('真玩 20 秒','Play 20s'), L('投影每帧重画','Full shadows'), L('抗锯齿关','No MSAA'),
 ]; // K 只在走新画法时才有
 const mean = a => a.reduce((s,n)=>s+n,0) / (a.length || 1), round = Math.round;
 export function summary(frames) {
   const gaps = frames.map(f=>f.ms).sort((a,b)=>a-b), n = gaps.length, out = { n, fps:n ? 1000/mean(gaps) : 0, slow:mean(gaps.slice(-Math.ceil(n*B.tail))), p95:gaps[Math.ceil(n*(1-B.tail))-1] || 0 };
   for (const k of ['update','submit','calls','tris','pixels']) out[k] = mean(frames.map(f=>f[k]));
+  if(frames[0]?.screens!=null)out.screens=mean(frames.map(f=>f.screens));
   return out;
 }
 
@@ -98,6 +99,15 @@ function bare(s) {
 }
 function change(game,mode) {
   const e = game.engine, sm = e.renderer.shadowMap, on = sm.enabled, scale = e.scale;
+  // 平时每帧画小图。O 用这一档原来的完整影图，P 只关多采样，不改后期和画布大小。
+  if(mode==='O'){
+    const full=e.fullShadow,auto=sm.autoUpdate;e.fullShadow=sm.autoUpdate=true;
+    return ()=>{e.fullShadow=full;sm.autoUpdate=auto;};
+  }
+  if(mode==='P' && e.post?.rt?.samples){
+    const rt=e.post.rt,n=rt.samples;rt.dispose();rt.samples=0;
+    return ()=>{rt.dispose();rt.samples=n;};
+  }
   if (mode==='H') return bare(game.cur);
   if (mode==='K') { e.swap(false); return () => e.swap(true); }
   // 关掉投影图的绘制，也让 three 切换到不采样阴影的着色器。
@@ -167,7 +177,7 @@ export async function measure(game,signal,at,plan=B) {
       if (pending) record(meter,log,L('入','In'),null,pending,t,at); else meter.end();
       pending=frame(game,'A',ms,route); pending.t=t; e._adapt(ms/1000,pending.update+pending.submit);
     }
-    const info={cap:e.limit,locked:e.locked,shadow:e.renderer.shadowMap.enabled,level:e.level,quality:e.tier,fast:!!e.fastPath,manual:e.auto===false};
+    const info={cap:e.limit,locked:e.locked,shadow:e.renderer.shadowMap.enabled,level:e.level,quality:e.tier,fast:!!e.fastPath,manual:e.auto===false,msaa:e.post?.rt?.samples};
     const order=plan.order || modes, list=e.fastPath ? order : order.replace('K','');
     let normal=0;
     for (const mode of list) {
@@ -184,8 +194,9 @@ export async function measure(game,signal,at,plan=B) {
         const samples=[], start=performance.now(), remain=list.length-rows.length;
         // 机器慢时等比例缩短对照，多留一点给还原和第二次进场。真玩不截短。
         const deadline=plan.budget ? at+plan.budget-plan.reserve-(opened-at) : Infinity;
-        const room=(deadline-start)/remain;
-        const duration=Math.max(1000*B.minFrames/info.cap,Math.min(plan.round,room)-plan.warm);
+        const fixed=plan.contrast && 'OP'.includes(mode), extra=plan.contrast ? list.slice(rows.length).replace(/[^OP]/g,'').length : 0;
+        const room=(deadline-start-extra*(plan.contrast+plan.warm||0))/Math.max(1,remain-extra);
+        const duration=fixed ? plan.contrast : Math.max(1000*B.minFrames/info.cap,Math.min(plan.round,room)-plan.warm);
         const primed={}; meter.end(primed);
         let prev=0,from=0,quiet=0,warm=primed.pg,late=0,begin=log.length;
         last=start; due=0; pending=null; meter.end();
@@ -304,11 +315,15 @@ function report({ui,engine}, {rows,entry,info,log}) {
   const sec=fixed(entry.seconds), worst=round(entry.worst), n=entry.stalls, span=B.arrival/1000;
   const timing=[L(`进银行 ${sec} 秒`,`Entry ${sec}s`),L(`前 ${span} 秒 >${B.stall}ms 共 ${n} 帧 · 最长 ${worst}ms`,`First ${span}s · ${n} over ${B.stall}ms · Max ${worst}ms`),
     L(`装车 ${info.cargo} 捆`,`${info.cargo} bundles loaded`),info.sound?L('声音开','Audio on'):L('声音未开启','Audio off'),L(`共 ${round(info.seconds)} 秒`,`${round(info.seconds)}s total`)];
+  const screens=mean(rows.filter(r=>r.mode==='A').map(r=>r.screens)).toFixed(2);
+  timing.push(L(`这一档每帧约画 ${screens} 遍屏幕`,`About ${screens} screens per frame at this setting`));
+  if(info.fast && info.shadow)timing.push(L('投影对照用原尺寸影图','Shadow test uses the full map'));
+  if(!info.msaa)timing.push(L('这一档已关抗锯齿','MSAA already off'));
   if (!info.full) timing.push(L('简短破门','Short intro'));
   const heads=[L('项目','Test'),L('帧率','FPS'),L('慢5%','Tail'),L('更新耗时','Logic'),L('提交','Submit'),L('绘制','Draw'),L('千面','k tris'),L('百万像素','MP'),`>${B.slow}`,`>${B.stall}`];
   const note=L('慢 5% 看平均间隔 · 毫秒 · 末两列为超时帧数','Tail = mean of slowest 5% · ms · Last two columns count frames');
   const names=labels.slice(); if (!info.shadow) names[4]=L('已无投影','Shadows off');
-  const data=rows.map(r=>[names[(modes+'LMN').indexOf(r.mode)],fixed(r.fps),fixed(r.slow),fixed(r.update),fixed(r.submit),round(r.calls),fixed(r.tris/1000),(r.pixels/1e6).toFixed(2),r.over,r.stalls]);
+  const data=rows.map(r=>[names[(modes+'LMNOP').indexOf(r.mode)],fixed(r.fps),fixed(r.slow),fixed(r.update),fixed(r.submit),round(r.calls),fixed(r.tris/1000),(r.pixels/1e6).toFixed(2),r.over,r.stalls]);
   const table=h('table',h('thead',h('tr',heads.map(v=>h('th',v)))),h('tbody',data.map(([name,...vals],i)=>h('tr',{className:rows[i].mode},h('th',h('b',rows[i].key),name),vals.map(v=>h('td',String(v)))))));
   const slowHead=L('慢帧 · 秒 / 间隔 / 函数内 / 新程序·几何·贴图 / 界面','Slow frames · s / gap / in game / new programs·meshes·textures / UI');
   const line=f=>[f.late ? f.key+L('补热',' warm') : f.key,f.sec.toFixed(2)+'s',fixed(f.ms),fixed(f.update+f.submit),[f.pg,f.geo,f.tex].join('·'),changed(f.mask)];

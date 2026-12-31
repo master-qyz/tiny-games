@@ -11,6 +11,17 @@ export const changed = mask => blocks.filter((_,i)=>mask & 1<<i).map(b=>b[1]).jo
 
 export function watch(game) {
   const {ui,cur:s} = game, info = game.engine.renderer.info, {memory,programs} = info;
+  // 按实际目标面积计数。镜子和全屏四边形会另进 render，投影只进 clear，解析不另算一次绘制。
+  const r=game.engine.renderer,{render,clear}=r;
+  let pixels=0;
+  if(render)r.render=function(scene,camera){
+    const t=r.getRenderTarget();pixels+=t?t.width*t.height:game.engine.pw*game.engine.ph;
+    return render.call(r,scene,camera);
+  };
+  if(clear)r.clear=function(...args){
+    const t=r.getRenderTarget?.();if(t?.depthTexture?.compareFunction!=null)pixels+=t.width*t.height;
+    return clear.apply(r,args);
+  };
   const nodes = new Map(), refs = {...s.hud?.e,...ui,touch:game.input?.el,show:s.show?.root};
   blocks.forEach(([keys],i)=>{for (const k of keys.split(' ')) if (refs[k]) nodes.set(refs[k],1<<i);});
   let mask=0, pg=0, geo=0, tex=0;
@@ -34,10 +45,11 @@ export function watch(game) {
     end(f) {
       if (observer) read(observer.takeRecords());
       if (f) Object.assign(f,{mask,pg,geo,tex});
-      mask=pg=geo=tex=0;
+      if(f?.pixels)f.screens=pixels/f.pixels;
+      pixels=mask=pg=geo=tex=0;
     },
     close() {
-      observer?.disconnect();
+      observer?.disconnect();if(render)r.render=render;if(clear)r.clear=clear;
       if (memory) info.memory=memory;
       if (push) Object.defineProperty(programs,'push',push); else if (programs) delete programs.push;
     },

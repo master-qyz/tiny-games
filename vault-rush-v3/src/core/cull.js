@@ -46,7 +46,7 @@ export class InstCull {
       let ok = true; for (let j = 0; ok && j < 6; j++) { const p = planes[j], q = p.normal; ok = q.x * x + q.y * y + q.z * z + p.constant >= -r; }
       if (ok) F[f++] = i;
     }
-    this.ns = k; for (let i = 0; i < f; i++) S[k++] = F[i];
+    const oldS=this.ns,oldV=this.nv;this.ns = k; for (let i = 0; i < f; i++) S[k++] = F[i];
     const nv = (this.nv = k), L = (this.views[key] ||= { n: -1, ver: -1, sel: new Int16Array(this.cap), attr: matrices(this.cap), tone: null });
     if (this.tint && !L.tone) { L.tone = tones(this.cap); L.ver = -1; }
     let same = L.n === nv && L.ver === this.ver; for (let i = 0; same && i < nv; i++) same = L.sel[i] === S[i];
@@ -63,6 +63,7 @@ export class InstCull {
       m.layers.mask = im.layers.mask & 2; im.layers.disable(1); im.parent.add(m); return m;
     });
     for (const im of separate ? this.mirror : this.meshes) { im.instanceMatrix = L.attr; im.instanceColor = L.tone; im.count = nv; im.visible = nv > 0; im.castShadow = im.userData.cast && this.ns > 0; }
+    if(separate){this.ns=oldS;this.nv=oldV;} // 后视镜先筛，主镜头的投影还要用原来两段的长度
   }
 }
 

@@ -32,7 +32,7 @@ export function makeLight(g, pal) {
   const cam = L.light.shadow.camera; cam.far = 150; cam.near = 1; cam.updateProjectionMatrix(); if (big) { L.light.shadow.radius = 2.4; L.light.shadow.normalBias = 0.045; }
   // 影子贴图跟着车走时按像素取整，边缘不再爬动
   const X = new THREE.Vector3(0, 1, 0).cross(_z.set(...D)).normalize(), Y = new THREE.Vector3().crossVectors(_z, X).normalize(), Z = _z.clone(), t = new THREE.Vector3(), f = L.follow;
-  L.follow = (x, z, y = 0) => { const px = (size * 2) / engine.shadowMapSize; t.set(x, y, z); const a = Math.round(t.dot(X) / px) * px, b = Math.round(t.dot(Y) / px) * px, c = t.dot(Z); t.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(Z, c); f(t.x, t.z, t.y); };
+  L.follow = (x, z, y = 0) => { const px = (size * 2) / (engine.fastPath ? L.light.shadow.mapSize.x : engine.shadowMapSize); t.set(x, y, z); const a = Math.round(t.dot(X) / px) * px, b = Math.round(t.dot(Y) / px) * px, c = t.dot(Z); t.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(Z, c); f(t.x, t.z, t.y); };
   L.air = makeAir(scene, T); if (engine.cfg.shadow) leanShadow(L.light, engine.renderer);
   const G = { ...GRADE[time], ...GRADE[T.id] }, R = RAYS[time], B = BLOOM[time];
   engine.setLook({ ...G, grain: 0.022, ao: { radius: 0.9, power: 1.25, color: T.night || T.wet ? '#0c2026' : '#3a2028', far: 70, k: 1 }, rays: R ? { dir: T.discDir, color: R[0], strength: R[1], length: R[2] } : null });

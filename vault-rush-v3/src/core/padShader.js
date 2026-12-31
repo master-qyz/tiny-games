@@ -2,6 +2,7 @@
 // 三种灯最多各一套主光、两盏点灯、三盏聚光灯。超出这组容量的材质仍走 three 原来的灯光。
 import { ShaderChunk as C, SRGBColorSpace } from 'three';
 import { PACE, PAD_RENDER } from '../data/tune/quality.js';
+import { cheapLights, padLight } from './padLight.js';
 const warn = PACE.warn, alarm = PAD_RENDER.alarm, num = n => n.toFixed(4);
 const BLOCK = /* glsl */`
 layout(std140) uniform PlayFrame {
@@ -124,7 +125,7 @@ const common = s => s.replaceAll('uniform vec4 uNudB[3], uNudK[3];','').replaceA
 export function padShader(sh, finish) {
   let v = common(sh.vertexShader), f = common(sh.fragmentShader);
   if (sh.numDirLights <= 1 && sh.numHemiLights <= 1 && sh.numPointLights <= 2 && sh.numSpotLights <= 3) {
-    f = f.replace('#include <lights_pars_begin>', lights(C.lights_pars_begin)).replace('#include <lights_fragment_begin>', lights(C.lights_fragment_begin));
+    f = f.replace('#include <lights_pars_begin>', lights(C.lights_pars_begin)).replace('#include <lights_fragment_begin>', lights(cheapLights(C.lights_fragment_begin)));
     v = v.replace('#include <shadowmap_vertex>', C.shadowmap_vertex.replaceAll('spotLightMatrix[ i ]', 'pfMatrix[ i ]').replaceAll('directionalShadowMatrix[ i ]', 'pfSunMatrix'));
   }
   if (sh.fogExp2 && sh.uniforms.uAirLow) f = f.replace('#include <fog_pars_fragment>', C.fog_pars_fragment.replace('uAirLit, uAirLow;', 'uAirLit;').replaceAll('uAirLow','pfAir'));
@@ -134,6 +135,7 @@ export function padShader(sh, finish) {
       .replaceAll('uniform vec3 fogColor;', '').replace(/\bfogColor\b/g, 'pfFog.rgb');
     f = f.replaceAll('#include <colorspace_fragment>', '').replace(/void\s+main\s*\(/, 'void playSurface(') + '\n#define PLAY_' + finish + '\n' + GRADE;
   }
+  [v,f] = padLight(sh,v,f);
   sh.vertexShader = BLOCK + (sh.shaderID === 'physical' || sh.shaderID === 'standard' ? OBJECT : '') + v;
   if (f.includes('#define TOY_HI')) f = '#define TOY_NEAR vec2(' + PAD_RENDER.grainRange.map(num) + ')\n' + f;
   sh.fragmentShader = BLOCK + f;

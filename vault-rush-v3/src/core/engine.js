@@ -52,7 +52,10 @@ export class Engine {
   /** learned：以前自动档稳定在哪一档（只当起点）；onlearn(档位)：在一档上稳定跑了一阵后回报，由存档记住 */
   constructor(canvas, { quality = 'auto', learned = null, onlearn = null } = {}) {
     this.safety = new PadSafety(); this.canvas = canvas; this.learned = learned; this.onlearn = onlearn;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // 抗锯齿在离屏的 HDR 目标上做
+    // r188 自己申请上下文时会把 alpha 固定为 true。触屏先拿不透明画布，深度留给低档直出，抗锯齿在离屏做。
+    const attrs={alpha:false,depth:true,stencil:false,preserveDrawingBuffer:false,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'};
+    const context=handheld()?canvas.getContext('webgl2',attrs):null;
+    this.renderer = new THREE.WebGLRenderer({canvas,context,...attrs});
     this.renderer.toneMapping = THREE.NoToneMapping; // 色调映射在合成时统一做
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.memory = gpuBytes(this.renderer.getContext(), handheld());
@@ -136,13 +139,9 @@ export class Engine {
   pulse(k, v) { this.kick[k] = Math.max(this.kick[k], v); }
 
   render(scene, camera, dt = 0.016, direct = false) {
-    // 银行和公路只在轮到投影时整趟提交。老街的灯有自己的刷新节奏，手选极致再限制大图的频率。
-    const sm = this.renderer.shadowMap, old = sm.autoUpdate;
-    const hz = this.kind === 'street' ? this.cfg.streetHz : P.shadowHz;
-    if (this.fastPath && hz && sm.enabled && dt) {
-      this.shadowAge = (this.shadowAge ?? Infinity) + dt;
-      sm.autoUpdate = this.shadowAge >= 1 / hz; if (sm.autoUpdate) this.shadowAge = 0;
-    }
+    // 触屏在投影前按镜头范围裁小，老街也逐帧更新，不让大图隔帧出现。
+    const sm=this.renderer.shadowMap,old=sm.autoUpdate;
+    if(this.fastPath && sm.enabled)sm.autoUpdate=true;
     this.scene = scene;
     const asp = this.w / this.h;
     if (camera.aspect !== asp) { camera.aspect = asp; camera.updateProjectionMatrix(); }

@@ -1,9 +1,9 @@
-// three r188 在选好程序、填好灯光表后才调用 state.useProgram。这里借这一刻取同一份表，
-// 不再遍历场景找灯、排序或重新算灯位。只接游戏镜头，烘焙和后期照旧。
+// 投影前由 padPass 送灯光和相机表。three r188 选好程序后，借 state.useProgram 送物体矩阵。
 import { AdditiveBlending, CustomBlending, OneFactor, MultiplyBlending, OneMinusDstColorFactor, ZeroFactor, Material, Color } from 'three';
 import { nudge } from '../art/nudge.js';
 import { follow } from '../art/toyShader.js';
 import { PAD_RENDER } from '../data/tune/quality.js';
+import { installPass } from './padPass.js';
 import { padShader } from './padShader.js';
 
 // 常驻的贴图有固定座位，避免同一张环境图在不同的物件上反复挪位置。
@@ -25,15 +25,15 @@ const kind = o => o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : o.isSkinnedMes
 const color = new Color();
 const rgb = (a, i, c, w) => { color.set(c).convertLinearToSRGB().toArray(a, i); a[i+3] = w; };
 function lightData(a, u) {
-  const sun = u.directionalLights.value[0], h = u.hemisphereLights.value[0], points = u.pointLights.value, spots = u.spotLights.value;
-  if (sun) { sun.direction.toArray(a, 92); sun.color.toArray(a, 96); u.directionalShadowMatrix.value[0]?.toArray(a, 216); }
+  const sun = u.directional[0], h = u.hemi[0], points = u.point, spots = u.spot;
+  if (sun) { sun.direction.toArray(a, 92); sun.color.toArray(a, 96); u.directionalShadowMatrix[0]?.toArray(a, 216); }
   if (h) { h.direction.toArray(a, 100); h.skyColor.toArray(a, 104); h.groundColor.toArray(a, 108); }
   for (let i = 0; i < points.length && i < 2; i++) {
     const p = points[i], o = i * 4; p.position.toArray(a, 112+o); a[115+o] = p.distance; p.color.toArray(a, 120+o); a[123+o] = p.decay;
   }
   for (let i = 0; i < spots.length && i < 3; i++) {
     const p = spots[i], o = i * 4; p.position.toArray(a, 128+o); a[131+o] = p.distance; p.direction.toArray(a, 140+o); a[143+o] = p.decay;
-    p.color.toArray(a, 152+o); a[155+o] = p.coneCos; a[164+i] = p.penumbraCos; u.spotLightMatrix.value[i]?.toArray(a, 168 + i*16);
+    p.color.toArray(a, 152+o); a[155+o] = p.coneCos; a[164+i] = p.penumbraCos; u.spotLightMatrix[i]?.toArray(a, 168 + i*16);
   }
 }
 export class PadFrame {
@@ -47,7 +47,7 @@ export class PadFrame {
     r.renderBufferDirect = (cam, scene, g, m, o, group) => {
       if (e.fastPath && m.isMeshDepthMaterial) m = this.variant(m, kind(o));
       else if (e.fastPath && scene === e.scene && !m.isMeshDistanceMaterial && !m.isRawShaderMaterial) {
-        if (!m.visible || !g.drawRange.count || o.isInstancedMesh && !o.count || g.isInstancedBufferGeometry && !g.instanceCount) return;
+        if (!m.visible || !m.colorWrite && !m.depthWrite || !g.drawRange.count || o.isInstancedMesh && !o.count || g.isInstancedBufferGeometry && !g.instanceCount) return;
         m = this.material(m, o, cam !== this.main);
         this.cam = cam; this.mesh = o; this.mat = m;
       }
@@ -97,6 +97,11 @@ export class PadFrame {
   }
   // 换档、离场、试画标准帧和故障回退都先还原，强制 three 重选程序，不沿用 pad 的缓存。
   release() {
+    if(this.root){
+      // 体检切回标准路径、回退和离场都要还原影图，下一次投影由 three 按尺寸重建。
+      if(this.light && this.original){const q=this.light.shadow;q.mapSize.setScalar(this.original);q.needsUpdate=true;}
+      this.original=0;this.root.children.length=0;this.e.renderer.padAccess.casters=null;this.mirror=this.light=null;
+    }
     for (const [m, saved] of this.mainMats) { m.customProgramCacheKey = saved.key; m.onBeforeCompile = saved.orig; m.needsUpdate = true; }
     this.mainMats.clear();
   }
@@ -116,7 +121,7 @@ export class PadFrame {
     const { gl, e } = this, r = e.renderer, use = r.state.useProgram;
     this.fault = this.mat = null; this.programs = new WeakMap(); this.ring = Array.from({length:PAD_RENDER.copies},()=>[]); this.frame = 0;
     // 正式包关了 three 的着色器日志。每个新程序首次绑定前单独查链接，包括进场后才出现的材质和后期。
-    const seen = new WeakSet();
+    const seen = new WeakSet(); installPass(this);
     r.state.useProgram = (p) => {
       if (e.fastPath && p && !seen.has(p)) {
         if (!gl.getProgramParameter(p,gl.LINK_STATUS)) { this.fault = 'link'; throw Error('着色器链接失败'); }
@@ -135,6 +140,8 @@ export class PadFrame {
   begin(look, edge, camera) {
     const a = this.data, { kick: k, post: { w: pw, h: ph } } = this.e;
     this.buffers = this.ring[this.frame++ % PAD_RENDER.copies]; this.cursor = 0;
+    if(this.root){this.root.children.length=0;this.e.renderer.padAccess.casters=this.root.children;}
+    a[35]=1;a[239]=a[243]=0;a[95]=PAD_RENDER.comparisons[this.e.tier]; // 主光方向后的空格，存本档最多比较几次
     this.main = camera; this.last = null; this.e.post._flash.toArray(a, 232);
     this.e.scene.fog?.color.toArray(a,236);
     a[240] = PAD_RENDER.ground[this.e.kind] ?? PAD_RENDER.ground.heist; a[241] = PAD_RENDER.glow[this.e.kind] ?? PAD_RENDER.glow.heist; a[242] = PAD_RENDER.soft[this.e.kind] ?? PAD_RENDER.soft.heist;
@@ -144,6 +151,12 @@ export class PadFrame {
     rgb(a, 72, look.shadow, look.shadowAmt); rgb(a, 76, look.light, look.lightAmt); rgb(a, 80, look.vignetteColor, look.vignette + k.vignette);
     a[84] = 1/pw; a[85] = 1/ph; a[86] = pw/ph; a[87] = k.flash; edge.toArray(a, 88);
   }
+  lightData(lights) { lightData(this.data,lights); }
+  write() {
+    const {gl,data:a,buffers:b}=this,i=this.cursor++;
+    if(!b[i]){b[i]=gl.createBuffer();gl.bindBuffer(gl.UNIFORM_BUFFER,b[i]);gl.bufferData(gl.UNIFORM_BUFFER,a.byteLength,gl.DYNAMIC_DRAW);}
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,b[i]);gl.bufferSubData(gl.UNIFORM_BUFFER,0,a);return b[i];
+  }
   send(props) {
     const { gl, cam, mesh, data: a } = this, program = props.currentProgram;
     if (cam === this.main) this.keys[mesh.id] = program.id;
@@ -152,19 +165,17 @@ export class PadFrame {
       const map = program.getUniforms().map;
       samplers(map, this.units); obj = map.pfObject || null; this.programs.set(program, obj);
     }
-    // 后视镜嵌在主镜头里，切回时要恢复主镜头的整份数据。若最先画的是无光材质，等第一件受光的再补一次。
+    // 主镜头和后视镜已在投影前填好。其他临时取景仍支持切回和补灯。
     if (this.last !== cam || !this.lit && props.needsLights) {
       this.last = cam; this.lit = props.needsLights;
       cam.matrixWorldInverse.toArray(a); cam.projectionMatrix.toArray(a, 16);
       const pos = cam.matrixWorld.elements; a[32] = pos[12]; a[33] = pos[13]; a[34] = pos[14];
-      if (this.lit) lightData(a, props.uniforms);
-      if (props.uniforms.uAirLow) a.set(props.uniforms.uAirLow.value, 40);
-      // 一个提交用一份。嵌套镜头返回、无灯切到有灯也算新提交，不覆盖本帧还在读的 UBO。
-      const i = this.cursor++, b = this.buffers;
-      if (!b[i]) {
-        b[i] = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b[i]); gl.bufferData(gl.UNIFORM_BUFFER, a.byteLength, gl.DYNAMIC_DRAW);
+      if (this.lit) {
+        const u=props.uniforms;
+        lightData(a,{directional:u.directionalLights.value,hemi:u.hemisphereLights.value,point:u.pointLights.value,spot:u.spotLights.value,directionalShadowMatrix:u.directionalShadowMatrix?.value,spotLightMatrix:u.spotLightMatrix?.value});
       }
-      gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, b[i]); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, a);
+      if (props.uniforms.uAirLow) a.set(props.uniforms.uAirLow.value, 40);
+      this.write();
     }
     if (obj) {
       const t = this.object, n = mesh.normalMatrix.elements;

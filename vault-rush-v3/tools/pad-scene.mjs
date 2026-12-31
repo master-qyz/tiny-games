@@ -1,5 +1,5 @@
 // 同一份种子、装备、机位用于计时和画面复核。
-export async function setup({id,l,shot,pc=l<0,raw=false,still=false}){
+export async function setup({id,l,shot,pc=l<0,raw=false,still=false,fill=false}){
   const V=__vr,E=V.engine,d=V.state.d,I=E.renderer.info;
   V.ui.instant=true;V.ui.closeAll();V.finishHeist=V.finishEscape=()=>{};V.input.use(pc?'kbm':'touch');E.frozen=true;
   if(l>=0){E.stood={};E.start=l;E._level(l);E.saved={street:l,heist:l,escape:l};}
@@ -17,8 +17,9 @@ export async function setup({id,l,shot,pc=l<0,raw=false,still=false}){
     if(still&&shot&&l>=0)E.setQuality('ultra');
     await V.go('escape',{run:V.fakeRun('central',{ch:7,gear:'fair',seed:5,over:true,load:2,stars:4})});
   }else{
-    await V.debug.start({place:id==='alarm'?'central':id,seed:5,gear:'fair',tier:1,ch:6,first:false,relic:null});
-    bot=new PadBot(V.cur,{skill:'good'});
+    if(id==='door')history.replaceState(null,'',location.href+'&intro=1');
+    await V.debug.start({place:id==='door'?'corner':id==='alarm'?'central':id,seed:5,gear:'fair',tier:1,ch:6,first:false,relic:null});
+    if(id!=='door')bot=new PadBot(V.cur,{skill:'good'});
   }
   const S=V.cur;V.ui.closeAll();I.autoReset=false;
   const control=dt=>{
@@ -30,7 +31,8 @@ export async function setup({id,l,shot,pc=l<0,raw=false,still=false}){
       const v=S.van;v.hp=v.maxHp;const k=S.track.at(v.s).k;V.input.bot={move:{x:Math.max(-1,Math.min(1,-v.x*.3-k*v.v*v.v*.2/11)),y:0}};
     }
   };
-  if(id!=='street')V.fast(id==='road'?12:7,()=>control(1/30));
+  if(id==='door'){if(!S.show.full)throw Error('破门演出没开');while(!S.show.done.bang&&S.phase==='intro')updateGame();}
+  else if(id!=='street')V.fast(id==='road'?12:7,()=>control(1/30));
   if(id==='alarm'){
     S.time=.01;S.ring('clock');const p=S.player.pos,G=S.guards;
     while(G.list.length<8){const a=G.list.length*Math.PI/4;G.spawn('guard',p.x+Math.cos(a)*6,p.z+Math.sin(a)*6);}
@@ -61,6 +63,7 @@ export async function setup({id,l,shot,pc=l<0,raw=false,still=false}){
     }
     setTimeout(part,0);
   });
+  if(fill){for(let i=0;i<48;i++){control(1/60);updateGame();}return;}
   if(!shot)await framesForTest(48,'warm');
   else{for(let i=0;i<48;i++){control(1/60);updateGame();}// 快进中没有渲染，破门时的一帧闪白会一直积到现在。对照图只保留场景持续效果。
     // 竖屏原图：银行分别对准信用社门面、中央行两排柜台之间。计时仍跟着角色走。

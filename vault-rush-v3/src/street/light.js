@@ -2,6 +2,7 @@
 // 灯数写死：1 太阳、1 半球、2 盏不投影的点光（一盏跟着基座，一盏跟着正在看的店），白天只把强度降到 0，数量不变，换档换店都不会重编着色器。
 // 灯笼、窗、招牌全靠自己发光加光晕片。每块（一家店、一样摆设）亮几成在 lampOf 里算：平时按档位，开张那一下、回家那一路由演出接管。
 import * as THREE from 'three';
+import { PAD_RENDER } from '../data/tune/quality.js';
 import { makeSun } from '../core/engine.js';
 import { makeEnv } from '../core/envs.js';
 import { clamp, smooth } from '../core/util.js';
@@ -66,9 +67,10 @@ function dome() {
 }
 
 // ---------------------------------------------------------------- 光晕、光斑、热气：都只有四个顶点一片，位置在顶点着色器里算
-const quadGeo = () => { const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); return g; };
+// 光晕半径外本来就全黑。用圆的外切多边形去掉四角，着色器仍按原来的半径算。
+const quadGeo = (n) => { const g = new THREE.InstancedBufferGeometry(), q = n ? new THREE.CircleGeometry(1/Math.cos(Math.PI/n),n) : new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); return g; };
 class Cards {
-  constructor(name, max, mat, attrs) { const g = quadGeo(); this.a = {}; for (const [k, n] of Object.entries(attrs)) { const b = (this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n)); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); } g.instanceCount = 0; this.max = max; this.mesh = new THREE.Mesh(g, mat); this.mesh.matrixAutoUpdate = false; this.mesh.name = name; this.mesh.frustumCulled = false; this.g = g; }
+  constructor(name, max, mat, attrs, n) { const g = quadGeo(n); this.a = {}; for (const [k, n] of Object.entries(attrs)) { const b = (this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n)); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); } g.instanceCount = 0; this.max = max; this.mesh = new THREE.Mesh(g, mat); this.mesh.matrixAutoUpdate = false; this.mesh.name = name; this.mesh.frustumCulled = false; this.g = g; }
   set n(v) { this.g.instanceCount = Math.min(v, this.max); } get n() { return this.g.instanceCount; }
   up(...ks) { for (const k of ks) this.a[k].needsUpdate = true; }
   dispose() { this.g.dispose(); }
@@ -93,7 +95,7 @@ export class StreetLight {
     this.e = engine; this.scene = scene; this.root = new THREE.Group(); this.root.name = 'skylight'; this.tier = 1; this.now = flat(LOOKS[1]); this.fade = null; this.over = new Map(); this.chunks = []; this.dark = 0; this.t = 0; this.path = this.how = null; this.lift = -1; this.beam = null; this.spot = null;
     const s = (this.sun = makeSun(engine, { size: 21 })), c = s.light.shadow.camera; c.far = 90; c.updateProjectionMatrix(); s.light.shadow.normalBias = .05; s.light.shadow.autoUpdate = false; s.light.shadow.needsUpdate = true; s.light.target.position.set(...SIDE); this.hemi = new THREE.HemisphereLight('#fff', '#888', 1);
     const [cx, cz] = FIXED.cat.at; this.lampA = new THREE.PointLight('#ffb868', 0, 13, 1.5); this.lampA.position.set(cx + 1.2, 3.4, cz + 3.6); this.lampB = new THREE.PointLight('#ffb868', 0, 9, 1.5); this.lampB.position.set(0, 2.6, -5.6);
-    this.dome = dome(); this.halo = new Cards('halo', 160, glowMat(), { iPos: 4, iCol: 4, iLit: 1 }); this.halo.mesh.renderOrder = 95; this.steam = new Cards('steam', 60, steamMat(), { iPos: 4, iSeed: 2 }); this.steam.mesh.renderOrder = 94;
+    this.dome = dome(); this.halo = new Cards('halo', 160, glowMat(), { iPos: 4, iCol: 4, iLit: 1 },engine.fastPath && PAD_RENDER.haloSides); this.halo.mesh.renderOrder = 95; this.steam = new Cards('steam', 60, steamMat(), { iPos: 4, iSeed: 2 }); this.steam.mesh.renderOrder = 94;
     this.root.add(s.group, this.hemi, this.lampA, this.lampB, this.dome, this.halo.mesh, this.steam.mesh); scene.add(this.root); scene.fog = new THREE.Fog('#a8a69e', 46, 104); scene.background = null;
   }
   // ---------- 档位 ----------

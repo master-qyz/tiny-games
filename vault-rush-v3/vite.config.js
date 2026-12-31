@@ -27,10 +27,26 @@ const bootPage = {
     return html.replace(/<script [^>]*data-boot[^>]*><\/script>/, () => list + '<script>' + js.replace(/^\s*\/\/.*\n/gm, '').replace(/<\/script/g, '<\\/script') + '</script>');
   } },
 };
+// r188 的索引到第一次绑 VAO 才会上传。给触屏提交前沿用 renderer 自己的缓冲、灯表和纹理缓存。
+// 投影名单在主镜头筛选前收集，保留屏外投进来的影子。名单已经展开，画影子时不用再递归一遍。
+const padAccess = {
+  name:'pad-access', enforce:'pre',
+  transform(code,id) {
+    if(!id.split('?')[0].endsWith('/three/build/three.module.js'))return;
+    const api='_this.renderLists = renderLists;', mesh='} else if ( object.isMesh || object.isLine || object.isPoints ) {';
+    const shadow='function renderObject( object, camera, shadowCamera, light, layers, type ) {', children='const children = object.children;';
+    const i=code.indexOf(children,code.indexOf(shadow));
+    if(!code.includes(api)||!code.includes(mesh)||!code.includes(shadow)||i<0)this.error('需要核对 three 的渲染列表和投影接口');
+    return (code.slice(0,i)+'if (renderer.padAccess?.flat && object !== renderer.padAccess.flat) return;\n'+code.slice(i))
+      .replace(api,api+'\n_this.padAccess = { attributes, bindingStates, renderStates, objects, textures, frustum:_frustum, casters:null, flat:null };')
+      .replace(mesh,mesh+'\nif (object.castShadow && _this.padAccess.casters) _this.padAccess.casters.push(object);');
+  }
+};
 export default defineConfig({
+  optimizeDeps: { exclude:['three'] },
   define: { __REL__: rel, __BUILD_ID__: JSON.stringify(new Date().toISOString().slice(0, 10) + ' · ' + hash.digest('hex').slice(0, 7)) },
   base: './',
-  plugins: web ? [bootPage] : [bootPage, viteSingleFile()],
+  plugins: [padAccess, bootPage, ...web ? [] : [viteSingleFile()]],
   build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: web ? 4096 : 1e8, rollupOptions: { output: { comments: { legal: true } } } }, // 保留 three.js 的 MIT 版权声明
   server: { host: '127.0.0.1' },
 });

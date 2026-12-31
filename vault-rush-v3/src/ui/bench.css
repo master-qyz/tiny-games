@@ -13,7 +13,7 @@
 .bench-time, .bench-info { display: flex; flex-wrap: wrap; gap: .16em 1em; color: var(--ink-2); font-size: .88em; }
 .bench-sheet table { border-collapse: collapse; white-space: nowrap; width: 100%; margin-top: .9vh; text-align: right; font-variant-numeric: tabular-nums; }
 .bench-sheet thead { background: var(--teal); color: var(--paper); }
-.bench-sheet :is(th,td) { height: min(2.94vh,36px); padding: 0 .34em; }
+.bench-sheet :is(th,td) { height: min(2.72vh,36px); padding: 0 .34em; }
 .bench-sheet th { font-size: .9em; }
 .bench-sheet th:first-child { text-align: left; padding-left: .58em; }
 .bench-sheet th b { display: inline-block; color: var(--teal); width: 1.8em; font-family: var(--num); }
@@ -49,7 +49,7 @@
   .bench-sheet table { grid-column: 1; grid-row: 1 / 7; }
   .bench-sheet > :not(table) { grid-column: 2; }
   .bench-sheet strong { font-size: 1.04em; margin: 1vh 0 0; }
-  .bench-sheet :is(th,td) { height: 5vh; padding: 0 .16em; }
+  .bench-sheet :is(th,td) { height: 4.46vh; padding: 0 .16em; }
   .bench-slow > div { grid-template-columns: 1.55em 3.7em 3.65em 3.1em 3.6em 1fr; }
   .bench-result .modal-btns { position: absolute; top: .7vh; right: var(--pad); bottom: auto; margin: 0; }
   .bench-result .modal-btns .btn { flex: none; min-height: 6.4vh; padding: 2px 12px 4px; white-space: nowrap; }

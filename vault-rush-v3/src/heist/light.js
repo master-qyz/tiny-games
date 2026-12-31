@@ -2,6 +2,7 @@
 // 所以光斑会照到墙、货架和走过的人，而不只是画在地上。另有警报旋转灯、停电手电、可见的光柱与浮尘。
 // 灯的数量在进场时定死，游玩途中只改强度和颜色，不会触发着色器重编译。
 import * as THREE from 'three';
+import { PAD_RENDER } from '../data/tune/quality.js';
 import { setupLight } from '../core/engine.js';
 import { damp, clamp } from '../core/util.js';
 import { setMetalShine } from '../art/materials.js';
@@ -105,7 +106,7 @@ export class Rig {
     const im = g.getImageData(0, 0, N, N), d = im.data; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = (x - h + 0.5) / h, b = (y - h + 0.5) / h, r = Math.hypot(a, b), c = Math.abs(a / (r || 1)), v = clamp((c - 0.72) / 0.24, 0, 1) ** 1.6 * clamp((1 - r) / 0.55, 0, 1) * clamp(r / 0.12, 0, 1) + 0.1 * clamp(1 - r, 0, 1); d[(y * N + x) * 4] = d[(y * N + x) * 4 + 1] = d[(y * N + x) * 4 + 2] = Math.min(255, v * 255); } g.putImageData(im, 0, 0);
     const l = (this.red = new THREE.SpotLight('#ff1206', 0, 0, 1.08, 0.2, 0)); l.map = new THREE.CanvasTexture(cv); l.shadow.camera.near = 1; l.shadow.camera.far = 40; l.position.set(0, 7.5, 0); if (this.tier) this.S.scene.add(l, l.target); // 低档省掉这盏，只靠环境泛红
     // 低空一片红雾，跟着一起转：光有了"体积"
-    const G = new THREE.PlaneGeometry(26, 26); G.rotateX(-Math.PI / 2); this.haze = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: l.map, color: '#ff1a08', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.haze.visible = false; this.haze.renderOrder = 5; this.S.scene.add(this.haze);
+    const G = this.S.engine.fastPath ? new THREE.CircleGeometry(13,PAD_RENDER.haloSides) : new THREE.PlaneGeometry(26, 26); G.rotateX(-Math.PI / 2); this.haze = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: l.map, color: '#ff1a08', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.haze.visible = false; this.haze.renderOrder = 5; this.S.scene.add(this.haze);
   }
 
   // ---------------------------------------------------------------- 停电：带光斑纹样、会投影的手电
@@ -161,6 +162,7 @@ export class Rig {
     const f = this.grid.front, P = [[f.x, f.z + 0.1, 0, 1, f.w * 1.5, 7.5], ...this.level.entries.map((e) => [e.x + e.s * 0.2, e.z, e.s, 0, 4.2, 6])], pos = [], uv = [], idx = []; for (const [x, z, dx, dz, w, l] of P) for (const o of [0, 1]) { const n = pos.length / 3; for (const [a, b] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { pos.push(x + dz * a * w + dx * b * l, 0.06 + o * 0.9 * (1 - b), z + dx * a * w + dz * b * l); uv.push(a + 0.5, 1 - b); } idx.push(n, n + 2, n + 1, n, n + 3, n + 2, n, n + 1, n + 2, n, n + 2, n + 3); if (!this.tier) break; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     this.cops = ['#ff2412', '#2a5cff'].map((c) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.spill.material.map, color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 4; m.frustumCulled = false; this.S.scene.add(m); return m; });
+    this.copRed=this.cops[0].material.color.clone();this.copMix=new THREE.Color();
   }
   /** 某间房的光柱和浮尘亮到几成：0 = 盖着，看不见；翻开盖板时推到 1，过冲一点也行 */
   lift(id, k) {
@@ -194,6 +196,15 @@ export class Rig {
     follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, P.hidden ? 0 : Math.max(a * (L.sun.k < 5 ? 3.6 : 1.8), (1 - low) * 2.2)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板。白天的地方淡一点，免得冲掉货的颜色；夜里的（豪宅、码头、停电）就靠它看清人，留足
     if (a !== this.al0) { this.al0 = a < 0.001 ? 0 : a; this.level.floor.alarm(this.al0); this.level.street.alarm(this.al0); for (const m of this.level.ceiling.children) m.material.color.setRGB(1 - 0.62 * a, 1 - 0.84 * a, 1 - 0.82 * a); /* 地面倒影里的天花灯也暗下去 */ }
     const near = S.phase !== 'play' ? 0 : S.alarm ? Math.max(0, 1 - (S.t - (S.run.alarmAt ?? S.t)) / 6) : S.clockTalk ? clamp((12 - S.time) / 9, 0, 1) : 0; for (let i = 0; i < 2; i++) { const m = this.cops[i]; if (!(m.visible = near > 0.01)) continue; const u = (this.t * 1.5 + i * 0.5) % 1; m.material.opacity = near * (u < 0.5 ? 0.4 + 0.6 * Math.abs(Math.sin(u * 4 * Math.PI)) : 0.04); }
+    // 两片警灯的图、位置、深度都相同。线性加色可以先混色再画一次，直出有单独的色调曲线，仍分开画。
+    const [red,blue]=this.cops;
+    if(red.visible){
+      red.material.color.copy(this.copRed);
+      if(S.engine.fastPath && !S.engine.cfg.direct){
+        red.material.color.multiplyScalar(red.material.opacity).add(this.copMix.copy(blue.material.color).multiplyScalar(blue.material.opacity));
+        red.material.opacity=1;blue.visible=false;
+      }
+    }
     const r = this.red; r.intensity = a * 2.6; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.04 : 0.2); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
     this.look.vignette = this.look0.vignette + a * (0.05 + 0.04 * puls); this.look.saturation = this.look0.saturation + a * 0.1; if (this.look.dof) this.look.dof.focus = S.cam.d;
     if (this.beams) this.beams.material.uniforms.k.value = (1 - a * 0.6) * low; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = (1 - a * 0.5) * low; }

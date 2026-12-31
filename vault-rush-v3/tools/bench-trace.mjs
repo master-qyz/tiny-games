@@ -27,7 +27,7 @@ function shell(){
   window.gpuSample=()=>{const r={bytes,tex,index,links};bytes=tex=index=links=0;return r;};
   Object.defineProperty(navigator,'clipboard',{value:{writeText(t){window.copied=t;}}});
 }
-const g=await launch({params:'fresh&pad=1&q=auto&'+(a.sheet?'bench':'debug&mode=free&noloop'+(a.play?'&intro=1':'')),init:shell,touch:true,scale:2,w:834,h:1194,lang:a.lang||'zh'});
+const g=await launch({params:(a.quality?'fresh&q='+a.quality+'&':'fresh&pad=1&q=auto&')+(a.sheet?'bench':'debug&mode=free&noloop'+(a.play?'&intro=1':'')),init:shell,touch:true,scale:2,w:834,h:1194,lang:a.lang||'zh'});
 const p=g.page,c=await g.ctx.newCDPSession(p),send=(k,v)=>c.send(k,v),events=[],names=/^(?:Paint|Layout|UpdateLayoutTree|PrePaint|CompositeLayers|Layerize|Commit|TimerFire|FireIdleCallback|MinorGC|MajorGC|TimeStamp|FunctionCall|EventDispatch|RasterTask|FireAnimationFrame|RunMicrotasks)$/;
 c.on('Tracing.dataCollected',({value})=>{for(const e of value)if(names.test(e.name)&& (e.dur||e.args?.data?.message==='vr'))events.push([e.ts,e.tid,e.name,e.dur,e.args?.data?.functionName||e.args?.data?.type||e.args?.data?.timerId]);});
 function install(){
