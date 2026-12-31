@@ -1,7 +1,7 @@
 // 同一份种子、装备、机位用于计时和画面复核。
-export async function setup({id,l,shot}){
+export async function setup({id,l,shot,pc=l<0,raw=false,still=false}){
   const V=__vr,E=V.engine,d=V.state.d,I=E.renderer.info;
-  V.ui.instant=true;V.ui.closeAll();V.finishHeist=V.finishEscape=()=>{};V.input.use(l<0?'kbm':'touch');E.frozen=true;
+  V.ui.instant=true;V.ui.closeAll();V.finishHeist=V.finishEscape=()=>{};V.input.use(pc?'kbm':'touch');E.frozen=true;
   if(l>=0){E.stood={};E.start=l;E._level(l);E.saved={street:l,heist:l,escape:l};}
   d.seed=5;d.stat.wins=d.stat.runs=9;d.story.ch=6;d.seen.escape=1;
   let bot;
@@ -13,6 +13,8 @@ export async function setup({id,l,shot}){
     for(const k of ['coin','bell','eye','plaque','whisker','paw'])d.story.got[k]=1;
     V.state.touch();await V.go('street',{mode:'free'});V.cur.close(true);V.cur.cam.home();V.fast(3);
   }else if(id==='road'){
+    // 独立进场时高低档在碰车后会走到不同位置。另拍一组，锁住车流和货物再换到自动档。
+    if(still&&shot&&l>=0)E.setQuality('ultra');
     await V.go('escape',{run:V.fakeRun('central',{ch:7,gear:'fair',seed:5,over:true,load:2,stars:4})});
   }else{
     await V.debug.start({place:id==='alarm'?'central':id,seed:5,gear:'fair',tier:1,ch:6,first:false,relic:null});
@@ -35,7 +37,7 @@ export async function setup({id,l,shot}){
     for(const g of G.list)g.state='chase';
     V.fast(1,()=>control(1/30));
   }
-  if(l>=0&&E.level!==l)throw Error('档位不对 '+E.level);
+  if(!still&&l>=0&&E.level!==l)throw Error('档位不对 '+E.level);
   if(shot)glMode('real');
   // 统一后视镜钟，快进时也按每三个 60Hz 帧刷新一次。
   let clock=0;
@@ -61,7 +63,17 @@ export async function setup({id,l,shot}){
   });
   if(!shot)await framesForTest(48,'warm');
   else{for(let i=0;i<48;i++){control(1/60);updateGame();}// 快进中没有渲染，破门时的一帧闪白会一直积到现在。对照图只保留场景持续效果。
+    // 竖屏原图：银行分别对准信用社门面、中央行两排柜台之间。计时仍跟着角色走。
+    if(raw&&!pc&&(id==='corner'||id==='central')){
+      const G=S.grid,t=S.cam.t.clone(),p=t.clone(),front=id==='corner';
+      if(front)t.set(G.front.x,1.35,G.front.z);else t.set(G.X(9),.7,G.Z(8));
+      p.copy(t);p.y+=front?7:13;p.z+=front?14:10;S.cam.shot(p,t,36);S.light.update(0);
+    }
+    if(still&&id==='road'&&l>=0){
+      E.scene=S.scene;E.setQuality('auto');E._level(l);S.mirror.update(0);
+      if(E.level!==l)throw Error('自动档不对');
+    }
     Object.assign(E.kick,E.hold);E.trauma=0;E.shadowAge=Infinity;if(S.light?.sun?.light)S.light.sun.light.shadow.needsUpdate=true;renderGame();}
   if(l>=0&&E.fastPath===false&&E.safety.force!=='0')throw Error('意外回退 '+E.safety.reason);
-  return {raw:shot&&l<0?E.canvas.toDataURL():null,id,l,device:[innerWidth,innerHeight,devicePixelRatio,matchMedia('(pointer: coarse)').matches],size:[E.pw,E.ph],phase:S.phase,alarm:S.alarm,guards:S.guards?.list.length,roof:S.run?.cargo.filter(x=>x.roof).length,tier:S.town?.plan?.tier,cargo:S.run?.cargo.length,bag:S.player?.bag.length,held:S.player?.held?.kind,level:E.level};
+  return {fast:E.fastPath,raw:shot&&(raw||l<0)?E.canvas.toDataURL():null,id,l,device:[innerWidth,innerHeight,devicePixelRatio,matchMedia('(pointer: coarse)').matches],size:[E.pw,E.ph],phase:S.phase,alarm:S.alarm,guards:S.guards?.list.length,roof:S.run?.cargo.filter(x=>x.roof).length,tier:S.town?.plan?.tier,cargo:S.run?.cargo.length,bag:S.player?.bag.length,held:S.player?.held?.kind,level:E.level};
 }

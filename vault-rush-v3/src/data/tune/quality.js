@@ -10,6 +10,12 @@ export const TOUCH = {
   mid: { ...QUALITY.mid, pr: 1.04, mp: [1], msaa: 0, map: 512, bloom: 1, down: 2, lean: 1 },
   low: { ...QUALITY.low, msaa: 0, direct: true },
 };
+// 手选只受屏幕原生像素和本档总数限制。极致把辉光和遮蔽缩到五分之一宽高再柔化。
+export const PAD_MANUAL = {
+  mid: { ...TOUCH.mid, pr: Infinity, mp: [1.6] },
+  high: { ...QUALITY.mid, pr: Infinity, mp: [2.8], map: 1024, bloom: 3, bloomDiv: 4, sharpen: .35 },
+  ultra: { ...QUALITY.mid, pr: Infinity, mp: [4.5], map: 2048, bloom: 4, bloomDiv: 5, sharpen: .32, ao: 12, aoDiv: 5, streetHz: 20 },
+};
 // touch 6–8 级只加清晰度（约 1.6、2.2、3.6 百万像素），从第 7 级起步。黑幕里试画不超过 lift 毫秒就升一级，超过 tough[0] 才降到 tough[1] 以内：试画要来回等显卡，比平时连着画慢得多，不能太当真。
 // 局内看慢帧占几成，不只看平均：隔一会儿顿一下（界面、声音、系统），降清晰度没用。慢帧超过 share 先试降 dive 级看一窗，慢帧和耗时都没好转就升回去，这一场不再降；真好转才降一两级。稳住 climb 秒再往上升。
 export const PACE = {
@@ -24,7 +30,7 @@ export const PACE = {
 };
 // 黑幕里取五处小样。亮度按 0–255 算，留出抗锯齿、辉光和很小的移动造成的差异。
 export const PAD_RENDER = {
-  version: '2', frames: 6, copies: 3, patch: 12, delta: 35, black: 2,
+  version: '3', slowSeconds: 5, grainRange: [42, 58], frames: 6, copies: 3, patch: 12, delta: 35, black: 2,
   // 直出时按一层光下常见的底色估算增量。夜街比亮地砖暗，车灯和烟花会叠好几层。
   ground: { street: .04, heist: .56, escape: .3 }, glow: { street: .035, heist: .2, escape: .23 },
   soft: { street: .052, heist: .024, escape: .13 }, roll: [.45,1.48], siren: 1.13, opaque: .66,

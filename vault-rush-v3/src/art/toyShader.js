@@ -165,7 +165,17 @@ const FRAG_COLOR = `
     else if (tKind < 7.5) { ns = vec3(5.); lum = .025; tBump = .025; tRv = .2; }
     else if (tKind < 8.5) { ns = vec3(12.); lum = .16; tBump = .3; tRv = .5; }
     else if (tKind > 9.5) { ns = vec3(20.); lum = .09; tBump = .18; }
+    #ifdef TOY_NEAR
+    // 触屏的远景不读两层体纹理。人物布纹、绒毛在上面按像素大小单独淡出，清漆高光一直留着。
+    float detail = 1. - smoothstep(TOY_NEAR.x, TOY_NEAR.y, vViewPosition.z);
+    vec3 dx = dFdx(vObj), dy = dFdy(vObj);
+    if (detail > 0.) {
+      tNz = (textureGrad(tNoise, vObj * ns, dx * ns, dy * ns) * 2. - 1.) * detail;
+      tBig = (textureGrad(tNoise, vObj * .37 + .13, dx * .37, dy * .37).a * 2. - 1.) * detail;
+    }
+    #else
     tNz = texture(tNoise, vObj * ns) * 2. - 1.; tBig = texture(tNoise, vObj * .37 + .13).a * 2. - 1.;
+    #endif
     if (tKind > 2.5 && tKind < 5.5) { float g = smoothstep(-.5, .55, tNz.a + tBig * .7); diffuseColor.rgb *= mix(vec3(.66, .54, .46), vec3(1.1, 1.08, 1.04), g); }
     diffuseColor.rgb *= 1. + tNz.a * lum + tBig * .05;
   }

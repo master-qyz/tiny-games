@@ -54,6 +54,7 @@ export class Post {
     this.free(); this.cfg = cfg; this.w = this.h = 0; this.warm = false;
     if (cfg.direct) { this.rt = null; return; }
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...(cfg.slim && slim(this.r) ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: HF }), samples: cfg.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    if (pad && cfg.msaa && !cfg.ao && !cfg.dof && !cfg.rays) this.rt.resolveDepthBuffer = false; // 整帧只解析一次，不用深度就只解颜色
     if (cfg.ao || cfg.dof || cfg.rays) { this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); }
     const D = { tDepth: this.rt.depthTexture || null, clip: new THREE.Vector2(), inv: new THREE.Vector2() };
     this.passes = []; const P = (...a) => { const p = pass(...a); if (pad) p.material.customProgramCacheKey = () => '/padPost'; this.passes.push(p); return p; };
@@ -168,8 +169,10 @@ export class Post {
     if (w === this.w && h === this.h) return; this.w = w; this.h = h;
     if (this.cfg.direct) return;
     this.rt.setSize(w, h); const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1);
-    this.aoA?.setSize(a, b); this.aoB?.setSize(a, b); this.dofRT?.setSize(a, b); this.rayRT?.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
-    this.mips?.forEach((m, i) => m.forEach((t) => t.setSize(Math.max(2, w >> (i + (this.cfg.down || 1))), Math.max(2, h >> (i + (this.cfg.down || 1))))));
+    const ao = this.cfg.aoDiv || 2, div = this.cfg.bloomDiv || (1 << (this.cfg.down || 1));
+    for (const t of [this.aoA,this.aoB]) t?.setSize(Math.max(1,Math.floor(w/ao)),Math.max(1,Math.floor(h/ao)));
+    this.dofRT?.setSize(a, b); this.rayRT?.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
+    this.mips?.forEach((m, i) => m.forEach((t) => t.setSize(Math.max(2, (w/div) >> i), Math.max(2, (h/div) >> i))));
   }
   _go(p, to) { this.r.setRenderTarget(to); p.render(this.r); }
 
@@ -210,7 +213,7 @@ export class Post {
     const D = C.dof && look.dof;
     if (D) { const u = dep(this.pDof); u.t.value = T; u.aspect.value = asp; u.span.value = D.span ?? 1; u.dof.value.set(D.focus, D.near ?? 3, D.far ?? 8, D.max ?? 0.8); this._go(this.pDof, this.dofRT); U.tDof.value = this.dofRT.texture; }
     U.dofK.value = D ? 1 : 0;
-    this.t = (this.t + dt) % 10; U.t.value = T; U.res.value.set(this.w, this.h); U.aspect.value = asp; U.time.value = this.t; U.sharp.value = scale < 0.99 ? 0.6 : 0.18;
+    this.t = (this.t + dt) % 10; U.t.value = T; U.res.value.set(this.w, this.h); U.aspect.value = asp; U.time.value = this.t; U.sharp.value = C.sharpen ?? (scale < 0.99 ? 0.6 : 0.18);
     for (const k of ['exposure', 'contrast', 'saturation', 'warmth', 'grain']) U[k].value = look[k];
     U.vig.value = look.vignette + K.vignette; U.vigC.value.set(look.vignetteColor).convertLinearToSRGB(); U.shC.value.set(look.shadow).convertLinearToSRGB(); U.liC.value.set(look.light).convertLinearToSRGB(); U.shAmt.value = look.shadowAmt; U.liAmt.value = look.lightAmt;
     U.speed.value = K.speed; U.chroma.value = K.chroma; U.flash.value = K.flash; U.gray.value = K.gray;

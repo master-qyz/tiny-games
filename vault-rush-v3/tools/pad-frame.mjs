@@ -38,6 +38,7 @@ function init(){
       if(meter){
         inc(meter.gl,k);
         if(k.startsWith('uniform'))inc(meter.uniform,names.get(arguments[0])||'?');
+        if(k==='blitFramebuffer')meter.resolve.push([arguments[2],arguments[3],arguments[8]]);
         if(draw.test(k))countDraw();
       }
       if(!/^(create|get|is|check|compile|attach|link|shader|bindAttribLocation)/.test(k))return;
@@ -57,7 +58,7 @@ function init(){
       Object.defineProperty(proto,key,{...desc,[a]:function(){const k=key+' '+this.className;inc(reads,k);stacks[k] ||= new Error().stack;return desc[a].call(this);}});
       undo.push(()=>Object.defineProperty(proto,key,desc));
     }
-    const style={},start=()=>{prev=false;meter={gl:{},uniform:{},draws:{},px:0,passes:[]};},stop=()=>{
+    const style={},start=()=>{prev=false;meter={gl:{},uniform:{},draws:{},px:0,passes:[],resolve:[]};},stop=()=>{
       const q=meter;meter=null;const rows=obs.takeRecords();for(const {target:e} of rows)inc(style,String(e.className?.baseVal||e.className||e.tagName));q.styles=rows.length;q.elements=new Set(rows.map(x=>x.target)).size;return q;
     };
     return {start,stop,done(){obs.disconnect();r.renderBufferDirect=d;undo.forEach(f=>f());return {style,reads,stacks};}};
@@ -98,15 +99,33 @@ function rank(profile){
 }
 const H=await host({dist}),rows=[];
 try{
-  for(const l of (arg.levels||'0,3,5').split(',').map(Number)){
-    const g=await H.open({params:'debug&fresh&q='+(l<0?'high':'auto')+(arg.pad==null?'':'&pad='+arg.pad)+'&noloop&norender&mode=free&photo='+Number(!!arg.shot),w:1180,h:820,scale:2,touch:l>=0,init});
+  // 手动档用档名，电脑加 pc- 前缀。--portrait 量 834×1194 @2，--cost 只变一项，--raw 存整幅画布。
+  for(const key of (arg.levels||'0,3,5').split(',')){
+    const l=isNaN(+key)?key:+key,pc=key.startsWith('pc-')||l<0,q=l<0?'high':isNaN(l)?key.replace('pc-',''):'auto';
+    const g=await H.open({params:'debug&fresh&q='+q+(arg.pad==null?'':'&pad='+arg.pad)+'&noloop&norender&mode=free&photo='+Number(!!arg.shot),w:arg.portrait?834:1180,h:arg.portrait?1194:820,scale:2,touch:!pc,init});
     const p=g.page,c=await g.ctx.newCDPSession(p),send=(k,v)=>c.send(k,v);
     if(arg.shot)await p.addStyleTag({content:'.wipe,#boot{display:none!important} *{transition:none!important}'});
     await p.evaluate('(()=>{'+driver+'\n})()');
     await send('Performance.enable');await send('Profiler.enable');await send('Profiler.setSamplingInterval',{interval:250});
     for(const id of list){
       if(!arg.shot)await p.evaluate(()=>glMode('count'));
-      const r=await p.evaluate(setup,{id,l,shot:!!arg.shot});
+      const r=await p.evaluate(setup,{id,l,shot:!!arg.shot,pc,raw:!!arg.raw,still:!!arg.still});
+      if(arg.cost){
+        const results=await p.evaluate(()=>{
+          const E=__vr.engine,S=__vr.cur,P=E.post,I=E.renderer.info,base=E.cfg,rows=[];
+          if(E.auto){E.scale=2;E.resize(true);}
+          const measure=(name,change={},depth=true)=>{
+            const cfg=E.cfg={...base,...change};P.setup(cfg,true,E.fastPath);P.size(E.pw,E.ph);P.rt.resolveDepthBuffer=depth;
+            const draw=()=>{I.reset();E.render(S.scene,S.camera,0);};
+            draw();draw();const w=beginCount();w.start();draw();const f=w.stop();w.done();
+            rows.push({name,fast:E.fastPath,rgba:P.rt.texture.isRenderTargetTexture&&P.rt.texture.format===1023,msaa:cfg.msaa,rt:E.memory.rt,rb:E.memory.rb,gl:Object.values(f.gl).reduce((a,b)=>a+b,0),draws:I.render.calls,tri:I.render.triangles,px:f.px,passes:f.passes,resolve:f.resolve});
+          };
+          if(E.auto){measure('单采样');measure('四倍含深度',{msaa:4});measure('四倍只解颜色',{msaa:4},false);}
+          else{measure('全开');for(const k of ['ao','dof','reflect','bloom','rays'])measure('关'+k,{[k]:0});}
+          return rows;
+        });rows.push({id,l,results});console.log(id,l,results);writeFileSync(dir+'/'+tag+'.json',JSON.stringify(rows));continue;
+      }
+      if(arg.raw){writeFileSync(dir+'/'+tag+'-'+id+'-'+key+'.png',Buffer.from(r.raw.split(',')[1],'base64'));delete r.raw;console.log(r,g.errors);continue;}
       if(arg.shot){
         if(r.raw){writeFileSync(dir+'/'+tag+'-pc.png',Buffer.from(r.raw.split(',')[1],'base64'));delete r.raw;}
         await p.evaluate(()=>{for(const a of document.getAnimations())if(a.effect?.getTiming().iterations!==Infinity)a.finish();});

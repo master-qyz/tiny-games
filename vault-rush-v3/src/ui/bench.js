@@ -65,8 +65,7 @@ function holdQuality(e) {
   const keys = 'kind scene env look bloom auto quality scale _touch coarse stood saved start ceiling fails blame test tried learned warning half capped locked cause _fps fps trend probeMs shadowAge trauma shakeT onlearn'.split(' ');
   const old = Object.fromEntries(keys.map(k=>[k,e[k]])), kick = {...e.kick}, hold = {...e.hold}, hole = e.post.hole.clone();
   e.onlearn = null; e._fps = {}; e.stood = {...e.stood}; e.saved = {...e.saved}; e.fails = {...e.fails};
-  if (!e.auto) e.setQuality('auto');
-  if (e.mobile) e.ceiling=Math.min(e.ceiling,PACE.start);
+  if (e.touchAuto) e.ceiling=Math.min(e.ceiling,PACE.start);
   return () => {
     Object.assign(e,old); Object.assign(e.kick,kick); Object.assign(e.hold,hold); e.post.hole.copy(hole);
     e.onEnv?.(e.env); e._apply(); e.calm = performance.now()+PACE.warm;
@@ -168,7 +167,7 @@ export async function measure(game,signal,at,plan=B) {
       if (pending) record(meter,log,L('入','In'),null,pending,t,at); else meter.end();
       pending=frame(game,'A',ms,route); pending.t=t; e._adapt(ms/1000,pending.update+pending.submit);
     }
-    const info={cap:e.limit,locked:e.locked,shadow:e.renderer.shadowMap.enabled,level:e.level,quality:e.tier,fast:!!e.fastPath};
+    const info={cap:e.limit,locked:e.locked,shadow:e.renderer.shadowMap.enabled,level:e.level,quality:e.tier,fast:!!e.fastPath,manual:e.auto===false};
     const order=plan.order || modes, list=e.fastPath ? order : order.replace('K','');
     let normal=0;
     for (const mode of list) {
@@ -256,6 +255,7 @@ async function play(game,signal,at,out) {
 }
 
 // 浏览器没有公开面板的物理刷新率。只更新和只清屏时，连跳过的回调也数进去，去掉两头的极端值。
+const tierName = i => [L('低画质','Low'),L('中画质','Mid'),L('高画质','High'),L('极致画质','Ultra')][i];
 function machine(e,info) {
   const ua = navigator.userAgent, ipad = /iPad/.test(ua) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints>1;
   const ios = ipad || /iPhone|iPod/.test(ua), os = ua.match(/CPU (?:iPhone )?OS ([\d_]+)/)?.[1]?.replaceAll('_','.');
@@ -263,10 +263,9 @@ function machine(e,info) {
   const browser = [ipad ? 'iPad' : ios ? 'iPhone' : navigator.platform, os, ua.match(/CriOS\/[\d.]+/)?.[0], engine ? 'Blink/'+engine : wk ? 'WebKit/'+wk : ff ? 'Gecko/'+ff : ua.slice(0,30)].filter(Boolean).join(' ');
   let gpu = '';
   try { const gl = e.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL || gl.RENDERER); } catch { /* 隐私设置可能不让读 */ }
-  const q = [L('低画质','Low'),L('中画质','Mid'),L('高画质','High'),L('极致画质','Ultra')][info.quality];
   const lock = info.cap===PACE.low ? L('游戏锁 30','Game cap 30') : info.locked ? L('疑似系统锁 30','Possible OS cap 30') : L(`游戏未锁 30 · 上限 ${info.cap}`,`No 30 cap · Max ${info.cap}`);
   const path = info.fast && !e.safety.reason ? L('触屏加速','Touch acceleration') : L('标准渲染','Standard rendering')+(e.safety.reason ? ' · '+e.safety.reason : '');
-  return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),L(`自动·${q} ${info.level} 级`,`Auto · ${q} L${info.level}`),path,lock,verText,BUILD];
+  return [`${screen.width}×${screen.height} @${devicePixelRatio}× · ≈${info.hz || '—'} Hz`,browser,gpu || L('显卡未知','GPU unknown'),e.auto ? L(`自动·${info.level} 级`,`Auto · L${info.level}`) : L(`手选·${tierName(info.quality)}`,`Picked · ${tierName(info.quality)}`),path,lock,verText,BUILD];
 }
 
 async function copy(text,btn) {
@@ -296,6 +295,7 @@ export function diagnosis(rows,info,log) {
   else if (stable(a) && !stable(play)) why=L('走位平稳，真搬钱时有掉帧。','The walk is steady. Moving cash drops frames.');
   else if (stable(a) && get('M').stalls) why=L('正常画面平稳，破门有停顿。','Normal play is steady. The break-in stalls.');
   else why=verdict(Array.from('ABCDEFGHIJ',k=>k==='A'?a:get(k)),info);
+  if (info.manual) return {sharp:false,why,detail:stable(a) && stable(play) ? L('你选的这档跑得动。','Your chosen quality runs well.') : L('这档吃力，建议画质改成自动。','This quality is heavy. Try Auto.')};
   return {sharp,why,detail:sharp ? L('还有余量，可再清晰一档。','Headroom for one sharper step.') : L('暂不建议再清晰一档。','Keep current resolution for now.')};
 }
 
@@ -369,7 +369,7 @@ export async function checkup(game,at) {
       msg.textContent=signal.stop ? L('重新体检中，别碰屏幕','Restarting · Please don’t touch') : L('体检中，正在进银行，别碰屏幕','Entering the bank · Please don’t touch');
       if (signal.stop) at=performance.now();
       Object.assign(signal,{stop:null,w:e.w,h:e.h});
-      result=await testBank(game,signal,at);
+      result=await testBank(game,signal,at); // 玩家选哪档就按哪档量，不偷偷换成自动
     } while (signal.stop==='restart');
   } finally {
     panel.remove(); e.onResize.delete(resize); e.canvas.removeEventListener('webglcontextlost',reset);

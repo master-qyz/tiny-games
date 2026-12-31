@@ -1,6 +1,6 @@
 // node tools/pad-table.mjs [改前文件名 改后文件名]，读取同目录的逐帧记录，导出对照表和采样明细。
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
-const dir='../shots/',read=s=>JSON.parse(readFileSync(dir+s+'.json','utf8')),sum=a=>a.reduce((a,b)=>a+b,0),avg=a=>sum(a)/a.length;
+const dir='../shots/'+(process.argv[4]||''),read=s=>JSON.parse(readFileSync(dir+s+'.json','utf8')),sum=a=>a.reduce((a,b)=>a+b,0),avg=a=>sum(a)/a.length;
 const n=(v,p=2)=>Number(v.toFixed(p)),pct=(a,b)=>n(100*(a-b)/a,1),stat=(a,p)=>n(a.slice().sort((a,b)=>a-b)[Math.ceil(p*a.length)-1]);
 const dim=s=>s.split('x').map(Number),px=([w,h])=>w*h;
 function passes(c,r){
@@ -18,6 +18,7 @@ function csv(name,lines){
   writeFileSync(dir+name+'.csv','\uFEFF'+lines.map(l=>l.map(cell).join(',')).join('\n')+'\n');
 }
 const rows=[['版本','场景','档','画布','更新p50','更新p95','渲染p50','渲染p95','合计p50','合计p95','GL总数','draw含multiDraw','uniform','bind不含帧缓冲','useProgram','enable/disable','bufferSubData','bindFramebuffer','clear','blit','texSubImage2D','其它调用','总像素','三角峰值','绘制峰值','全屏层','样式写平均','样式写峰值','改样式元素平均','改样式元素峰值','同步布局读总数','排版总次数','目标尺寸与出现帧数','全屏层样式','布局读取详情']],
+  draws=[['版本','场景','档','物件/材质/编号','每帧平均绘制次数','单帧最多']],passesByFrame=[['版本','场景','档','帧','趟数','目标像素','解析次数','三角','绘制','GL','目标尺寸']],
   prof=[['版本','场景','档','排名','自耗时函数','打包文件行号','源码文件','自耗时采样数','占更新渲染采样%']],
   times=[['版本','场景','档','更新平均ms','渲染平均ms','总平均ms','总采样数','纯更新ms','遍历排序剔除ms','uniform与程序设置ms','骨骼ms','DOM脚本ms','其它渲染ms']],
   diff=[['场景','档','JS改前p50','JS改前p95','JS改后p50','JS改后p95','GL改前','GL改后','调用下降%','像素改前','像素改后','像素下降%','层数改前','层数改后','样式写峰值改前','样式写峰值改后','同步布局读改前','同步布局读改后']];
@@ -34,6 +35,9 @@ function record(r,v){
     g=gl(/./),types=[/^(multiDraw|draw(Arrays|Elements|Range))/,/^uniform/,/^bind(?!Framebuffer)/,/^useProgram$/,/^(enable|disable)$/, /^bufferSubData$/,/^bindFramebuffer$/,/^clear$/,/^blitFramebuffer$/,/^texSubImage2D$/].map(gl),
     count={},pixels=mean(q=>{const a=passes(q,r),k=a.join(' + ');count[k]=(count[k]||0)+1;return sum(a.map(s=>px(dim(s))));}),reads=sum(Object.values(r.reads));
   rows.push([...title,r.size.join('x'),...ss,...[g,...types,g-sum(types)].map(x=>n(x)),Math.round(pixels),max('tri'),max('calls'),r.layers.length,n(mean(q=>q.styles)),max('styles'),n(mean(q=>q.elements)),max('elements'),reads,r.layouts,Object.entries(count).map(([k,v])=>v+' × ('+k+')').join(' / '),JSON.stringify(r.layers),JSON.stringify(r.reads)]);
+  const names=new Set(C.flatMap(c=>Object.keys(c.draws)));
+  for(const name of names)draws.push([...title,name,n(mean(q=>q.draws[name]||0),3),Math.max(...C.map(q=>q.draws[name]||0))]);
+  C.forEach((c,i)=>{const a=passes(c,r);passesByFrame.push([...title,i+1,a.length,sum(a.map(s=>px(dim(s)))),c.resolve?.length||0,c.tri,c.calls,sum(Object.values(c.gl)),a.join(' + ')]);});
   if(phase){
     const s=sum(Object.values(r.cat)),meanJS=avg(r.times.map(a=>a[2]));
     times.push([...title,...[0,1,2].map(i=>n(avg(r.times.map(a=>a[i])))),s,...['update','tree','uniform','bones','dom','render'].map(k=>s?n(meanJS*(r.cat[k]||0)/s,3):'')]);
@@ -51,3 +55,4 @@ for(const [v,k] of [process.argv[2]||'base',process.argv[3]||'final'].entries())
   for(const r of all.sort((a,b)=>a.l-b.l))record(r,v);
 }
 csv('frames',rows);csv('profiles',prof);csv('phases',times);csv('comparison',diff);
+csv('draws',draws);csv('passes',passesByFrame);

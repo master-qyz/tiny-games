@@ -1,4 +1,4 @@
-// 触屏自动档。每个镜头一份 std140，只有 vec4、mat4，偏移量按 float 数，和 padFrame.js 对照。
+// 触屏加速。每个镜头一份 std140，只有 vec4、mat4，偏移量按 float 数，和 padFrame.js 对照。
 // 三种灯最多各一套主光、两盏点灯、三盏聚光灯。超出这组容量的材质仍走 three 原来的灯光。
 import { ShaderChunk as C, SRGBColorSpace } from 'three';
 import { PACE, PAD_RENDER } from '../data/tune/quality.js';
@@ -135,5 +135,6 @@ export function padShader(sh, finish) {
     f = f.replaceAll('#include <colorspace_fragment>', '').replace(/void\s+main\s*\(/, 'void playSurface(') + '\n#define PLAY_' + finish + '\n' + GRADE;
   }
   sh.vertexShader = BLOCK + (sh.shaderID === 'physical' || sh.shaderID === 'standard' ? OBJECT : '') + v;
+  if (f.includes('#define TOY_HI')) f = '#define TOY_NEAR vec2(' + PAD_RENDER.grainRange.map(num) + ')\n' + f;
   sh.fragmentShader = BLOCK + f;
 }

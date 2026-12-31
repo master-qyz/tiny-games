@@ -254,13 +254,20 @@ class Game {
   _busy() { this.audio.setBusy?.(RUN.has(this.name) && !this.paused && !this.switching); }
 
   // ---------- 暂停 ----------
-  async pause(on = !this.paused) {
+  // 只在玩家点了按钮之后换档。行动中借用暂停，免得看提示时还在倒数。
+  _offerAuto() {
+    return this.ui.modal({ title: L('画质', 'Graphics'), body: h('p', L('画质太高，跑不动了。改成自动？', 'The game is struggling at this quality. Switch to Auto?')),
+      buttons: [{ text: L('改成自动', 'Switch to Auto'), act: () => { setPref('quality', 'auto'); this.engine.setQuality('auto', true); } }, { text: L('就这样', 'Keep it'), kind: 'ghost', focus: true }],
+      onclose: () => { if (this.paused) this.pause(false); } });
+  }
+  async pause(on = !this.paused, offer = false) {
     if (this.bench || on === this.paused || !RUN.has(this.name) || this.switching) return;
     if (on && this.cur?.canPause === false) return; // 结局已定，庆祝 / 被捕镜头不许打断
     this.paused = on;
     this.audio.duck?.(on); this._busy();
     this.input.releaseAll(); if (on) { haptics.stop(); this.cur?.onPause?.(); }
     if (!on) { this._closePause?.(); this._closePause = null; return; }
+    if (offer) { this._closePause = this._offerAuto(); return; }
     const { openPause } = await import('./ui/settings.js');
     if (!this.paused || this._closePause) return; // 加载期间已经恢复
     this._closePause = openPause(this.ctx, {
@@ -292,6 +299,9 @@ class Game {
       if (!this.switching && !this.paused && !this.skipPace) {
         const cpu = performance.now() - start; this.log.frame(real, cpu, E, this.audio); E._adapt(real, cpu);
         if (prefs.fps && (this.log.badgeT -= real) <= 0) { this.log.badgeT = PACE.badge; this.badge.textContent = L(`${E.fps || '…'} 帧 · ${E.level} 级 · ${(E.pw * E.ph / 1e6).toFixed(1)} 百万像素 · ${verText}`, `${E.fps || '…'} fps · L${E.level} · ${(E.pw * E.ph / 1e6).toFixed(1)} MP · ${verText}`); }
+      }
+      if (!this.switching && !this.skipPace && E.watchFrames(real, !this.paused && !this.ui.stack.length && (this.name === 'street' ? this.cur.mode === 'free' : this.cur.canPause !== false))) {
+        if (RUN.has(this.name)) this.pause(true, true); else this._offerAuto();
       }
       this.skipPace = false;
     }

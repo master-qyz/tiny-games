@@ -30,10 +30,9 @@ function stepper(label, options, value, onchange, ic) {
   let i = Math.max(0, options.findIndex(([v]) => v === value)); const out = h('output', options[i][1]), go = (d) => { i = (i + d + options.length) % options.length; out.textContent = options[i][1]; onchange(options[i][0]); };
   return h('div.set-row', h('span.set-name', ic && icon(ic), label), h('div.set-dd', h('button', { type: 'button', 'aria-label': L(`${label}：上一个`, `${label}: previous`), onclick: () => go(-1) }, icon('arrow')), out, h('button', { type: 'button', 'aria-label': L(`${label}：下一个`, `${label}: next`), onclick: () => go(1) }, icon('arrow'))));
 }
-const QN = [L('低', 'Low'), L('中', 'Mid'), L('高', 'High'), L('极致', 'Ultra')];
 const WINDOWS = ['1280x720', '1280x800', '1600x900', '1920x1080', '2560x1440'];
 
-function rows(ctx) {
+function rows(ctx, now) {
   const { audio, engine, input, game } = ctx, click = () => audio.play('click'), full = isDesk ? null : fullButton(ctx, '.set-full', true); let ping = 0;
   const vol = (k) => (v, done) => {
     prefs[k] = v; audio.setVolumes?.(prefs); const now = performance.now();
@@ -50,7 +49,7 @@ function rows(ctx) {
     slider(L('音乐', 'Music'), prefs.music, vol('music'), { ic: 'music' }),
     slider(L('音效', 'Sound'), prefs.sfx, vol('sfx'), { ic: 'sound' }),
     segment(L('画质', 'Graphics'), [['auto', L('自动', 'Auto')], ['low', L('低', 'Low')], ['mid', L('中', 'Mid')], ['high', L('高', 'High')], ['ultra', L('极致', 'Ultra')]], prefs.quality, (v) => { setPref('quality', v); engine.setQuality(v, true); click(); }, 'apprais'),
-    engine.fps > 0 && h('p.set-now', L(`现在：${QN[engine.tier]}画质，每秒 ${engine.fps} 帧`, `Now: ${QN[engine.tier]}, ${engine.fps} fps`)),
+    now,
     segment(L('镜头晃动', 'Camera Shake'), [[1, L('开', 'On')], [.5, L('弱', 'Low')], [0, L('关', 'Off')]], prefs.shake > .75 ? 1 : prefs.shake > 0 ? .5 : 0, (v) => { setPref('shake', v); engine.shakeScale = v; engine.shake(.6); click(); }, 'siren'),
     haptics.canRumble() && segment(L('震动', 'Rumble'), [['full', L('强', 'Full')], ['weak', L('弱', 'Low')], ['off', L('关', 'Off')]], haptics.level(), (v) => { setPref('rumble', { full: 2, weak: .5, off: 0 }[v]); if (v === 'off') haptics.stop(); else haptics.feel('pop'); click(); }, 'power'),
     !input.touch && slider(L('推镜头', 'Look Ahead'), prefs.look, (v, done) => { prefs.look = v; if (done) setPref('look', v); }, { ic: 'target' }),
@@ -124,12 +123,17 @@ function verRow({ game, audio }, run) {
 /** 设置页：标题、老街、暂停页都用这一张。行动途中不给碰存档 */
 export function openSettings(ctx) {
   const { ui, audio, input, game } = ctx, box = h('div'), run = !!game.paused; audio.play('open');
-  const draw = () => fill(box, h('div.sets', rows(ctx).filter(Boolean)), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
+  const e = ctx.engine, now = h('p.set-now'), refresh = () => {
+    const mp = (e.pw * e.ph / 1e6).toFixed(1), fps = e.fps || '…', text = L(`${mp} 百万像素 · ${fps} 帧`, `${mp} million pixels · ${fps} fps`);
+    if (now.textContent !== text) now.textContent = text;
+  };
+  refresh(); e.onResize.add(refresh); e.onRate = refresh;
+  const draw = () => fill(box, h('div.sets', rows(ctx, now).filter(Boolean)), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
     run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')), logButton(ctx), verRow(ctx, run));
   // 手柄切到鼠标时选项没变，别在按下和抬起之间把鼠标底下的按钮换掉。
   let touch = input.touch, pad = input.pad.on; const change = () => { if (touch !== input.touch || pad !== input.pad.on) { touch = input.touch; pad = input.pad.on; draw(); } };
   draw(); ctx.settingsDraw = draw; input.watch.add(change);
-  return ui.modal({ title: L('设置', 'Settings'), cls: 'settings', body: box, start: () => box.querySelector('.seg.on'), buttons: [{ text: L('好了', 'Done') }], onclose: () => { input.watch.delete(change); ctx.settingsDraw = null; audio.play('close'); } });
+  return ui.modal({ title: L('设置', 'Settings'), cls: 'settings', body: box, start: () => box.querySelector('.seg.on'), buttons: [{ text: L('好了', 'Done') }], onclose: () => { input.watch.delete(change); e.onResize.delete(refresh); e.onRate = ctx.settingsDraw = null; audio.play('close'); } });
 }
 
 // ---------- 暂停 ----------

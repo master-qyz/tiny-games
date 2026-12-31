@@ -1,5 +1,5 @@
 // three r188 在选好程序、填好灯光表后才调用 state.useProgram。这里借这一刻取同一份表，
-// 不再遍历场景找灯、排序或重新算灯位。只接游戏镜头，烘焙、后期和手选画质照旧。
+// 不再遍历场景找灯、排序或重新算灯位。只接游戏镜头，烘焙和后期照旧。
 import { AdditiveBlending, CustomBlending, OneFactor, MultiplyBlending, OneMinusDstColorFactor, ZeroFactor, Material, Color } from 'three';
 import { nudge } from '../art/nudge.js';
 import { follow } from '../art/toyShader.js';
@@ -9,7 +9,7 @@ import { padShader } from './padShader.js';
 // 常驻的贴图有固定座位，避免同一张环境图在不同的物件上反复挪位置。
 // WebGL2 组合纹理单元至少 32 个。低位留给 three 的临时贴图，高位按用途固定。
 function samplers(map, end) {
-  for (const [k, off] of [['envMap', 1], ['dfgLUT', 2], ['directionalShadowMap', 3], ['spotShadowMap', 6], ['spotLightMap', 9], ['boneTexture', 10], ['batchingTexture', 11], ['batchingIdTexture', 12]]) {
+  for (const [k, off] of [['envMap', 1], ['dfgLUT', 2], ['directionalShadowMap', 3], ['spotShadowMap', 6], ['spotLightMap', 9], ['boneTexture', 10], ['batchingTexture', 11], ['batchingIdTexture', 12], ['tNoise', 13]]) {
     const u = map[k]; if (!u || u.size > 3) continue; const set = u.setValue; let fixed, slot;
     u.setValue = function (gl, v, textures) {
       if (!fixed) { fixed = Object.create(textures); fixed.allocateTextureUnit = () => slot++; }

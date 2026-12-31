@@ -9,7 +9,7 @@ import { onRebake, rebakeAll } from './rebake.js';
 import { gpuBytes } from './gpuBytes.js';
 import { prefs } from './prefs.js';
 
-import { QUALITY, TOUCH, PAD_RENDER, PACE as P } from '../data/tune/quality.js';
+import { QUALITY, TOUCH, PAD_MANUAL, PAD_RENDER, PACE as P } from '../data/tune/quality.js';
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 /** 平板和手机。接了键盘触控板的 iPad 会自称鼠标、自称 Mac，要另外认 */
 const handheld = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac|iP(ad|hone)/.test(navigator.platform || ''));
@@ -46,8 +46,8 @@ export class Engine {
     this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
     this.coarse = handheld() || this.auto && this.safety?.force === '1';
     const old = this.learned; this.saved = old?.device === (this.coarse ? 'touch3' : 'pc') ? { ...old.levels } : {};
-    this.start = this.mobile ? P.start : P.top; this.ceiling = this.mobile ? P.touch.length - 1 : P.top;
-    if (this.auto) this._pick(this.mobile || !TIERS.slice(0, -1).includes(old) ? this.start : TIERS.indexOf(old) * 3 + 2);
+    this.start = this.touchAuto ? P.start : P.top; this.ceiling = this.touchAuto ? P.touch.length - 1 : P.top;
+    if (this.auto) this._pick(this.touchAuto || !TIERS.slice(0, -1).includes(old) ? this.start : TIERS.indexOf(old) * 3 + 2);
     else { this.quality = TIERS.includes(q) ? q : 'high'; this.scale = 1; }
     this.stood = {}; this.capped = this.half = false; this.resetPace();
     this._apply();
@@ -55,16 +55,17 @@ export class Engine {
   /** 0 低 … 3 极致 */
   get tier() { return TIERS.indexOf(this.quality); }
   _config() {
-    if (!this.mobile) return QUALITY[this.quality];
+    if (!this.touchAuto) return (this.fastPath ? PAD_MANUAL : QUALITY)[this.quality];
     const extra = P.detail[this._touch - 6];
     return extra ? {...TOUCH.mid,...extra} : TOUCH[this.quality];
   }
   _apply() {
     this.pad?.release();
+    this.fastPath = this.coarse && (this.auto || !!PAD_MANUAL[this.quality]) && !this.safety.off;
     const c = this.cfg = this._config();
     this.renderer.shadowMap.enabled = c.shadow;
     this.shadowMapSize = c.map || 1024;
-    this.fastPath = this.mobile && !this.safety.off;
+    this.shadowAge = Infinity;
     if (this.fastPath) { this.pad ||= new PadFrame(this); this.safety.frames = PAD_RENDER.frames; }
     if (this.pad) this.renderer.setOpaqueSort(this.fastPath ? this.pad.order : null);
     this.post.setup(this.fastPath ? c : QUALITY[this.quality], this.coarse, this.fastPath);
@@ -86,7 +87,7 @@ export class Engine {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
     this.w = w; this.h = h;
-    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale * (this.mobile ? Math.min(1,prefs.sharp || 1) : prefs.sharp || 1); this.renderer.setPixelRatio(this.mobile ? Math.min(pr, devicePixelRatio || 1) : pr); this.renderer.setSize(w, h, false);
+    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale * (this.touchAuto ? Math.min(1,prefs.sharp || 1) : this.fastPath ? 1 : prefs.sharp || 1); this.renderer.setPixelRatio(this.touchAuto ? Math.min(pr, devicePixelRatio || 1) : pr); this.renderer.setSize(w, h, false);
     this.pw = this.canvas.width; this.ph = this.canvas.height; this.post.size(this.pw, this.ph);
     this.onResize.forEach((f) => f(w, h));
   }
@@ -102,11 +103,12 @@ export class Engine {
   pulse(k, v) { this.kick[k] = Math.max(this.kick[k], v); }
 
   render(scene, camera, dt = 0.016, direct = false) {
-    // 银行和公路只在轮到投影时整趟提交。老街的灯有自己的刷新节奏。
+    // 银行和公路只在轮到投影时整趟提交。老街的灯有自己的刷新节奏，手选极致再限制大图的频率。
     const sm = this.renderer.shadowMap, old = sm.autoUpdate;
-    if (this.fastPath && this.kind !== 'street' && sm.enabled && dt) {
+    const hz = this.kind === 'street' ? this.cfg.streetHz : P.shadowHz;
+    if (this.fastPath && hz && sm.enabled && dt) {
       this.shadowAge = (this.shadowAge ?? Infinity) + dt;
-      sm.autoUpdate = this.shadowAge >= 1 / P.shadowHz; if (sm.autoUpdate) this.shadowAge = 0;
+      sm.autoUpdate = this.shadowAge >= 1 / hz; if (sm.autoUpdate) this.shadowAge = 0;
     }
     this.scene = scene;
     const asp = this.w / this.h;
@@ -144,7 +146,7 @@ export class Engine {
         const why = this.pad.fault || this.safety.error(this.pad.gl);
         if (why && !this.pad.gl.isContextLost()) this._fallback(why);
       } catch (err) { if (!this.pad.gl.isContextLost()) this._fallback(this.pad.fault || 'draw'); console.warn(err); }
-      if (!this.fastPath) { this.post.t = t; draw(); }
+      if (!this.fastPath) { this.post.t = t; if (this.cfg.reflect) scene.userData.reflect?.render(scene,camera); draw(); }
     }
     sm.autoUpdate = old; K.chroma = c0;
     camera.position.set(px, py, pz); camera.rotation.z = rz;
@@ -154,6 +156,8 @@ export class Engine {
     const r = this.renderer;
     this.safety.stop(why); this.fastPath = false; this.pad.release(); this.pad.fault = this.pad.mat = null;
     r.setOpaqueSort(null); r.setRenderTarget(null); r.resetState(); r.autoClear = true;
+    // 手选还要还原投影尺寸、倒影和画布上限。出错的这一帧也用原来的地面。
+    if (!this.auto) { this._apply(); this.renderer.shadowMap.autoUpdate = true; return; }
     this.post.setup(QUALITY[this.quality], true); this.post.size(this.pw,this.ph);
     this.shadowAge = Infinity;
   }
@@ -213,18 +217,20 @@ export class Engine {
   keepPrograms() { const P = this.renderer.info.programs || []; for (const p of P) if (!p.held && P.length < 300) { p.held = true; p.usedTimes++; } }
   // ---------- 自动画质 ----------
   // 数字越大画面越好。手机和平板的自动档有自己的分辨率表，不会影响手选档和电脑。
-  get mobile() { return this.auto && this.coarse; }
-  get level() { return this.mobile ? this._touch : this.tier * 3 + P.scale.indexOf(this.scale); }
+  get touchAuto() { return this.auto && this.coarse; }
+  // 镜子、骨骼和公路合批也用触屏画法，只有自动档可以升降级。
+  get mobile() { return this.touchAuto || this.fastPath; }
+  get level() { return this.touchAuto ? this._touch : this.tier * 3 + P.scale.indexOf(this.scale); }
   get limit() { return Math.min(P.cap, prefs.cap || P.cap, this.auto && this.capped ? P.low : P.cap); }
-  _pick(l) { this._touch = l; this.quality = TIERS[this.mobile ? Math.min(1, Math.floor(l / 3)) : Math.floor(l / 3)]; this.scale = this.mobile ? P.touch[l] : P.scale[l % 3]; }
+  _pick(l) { this._touch = l; this.quality = TIERS[this.touchAuto ? Math.min(1, Math.floor(l / 3)) : Math.floor(l / 3)]; this.scale = this.touchAuto ? P.touch[l] : P.scale[l % 3]; }
   /** 体检量过有余量：以前没撑住的记录作废，重新往清晰里试 */
-  headroom(ok) { if (!ok || !this.mobile) return; this.fails = {}; for (const k in this.saved) if (k.startsWith('top:')) delete this.saved[k]; }
+  headroom(ok) { if (!ok || !this.touchAuto) return; this.fails = {}; for (const k in this.saved) if (k.startsWith('top:')) delete this.saved[k]; }
   _level(l, calm = P.settle) {
     const was = this.quality, prev=this._touch; this._pick(l); this.calm = performance.now() + calm; this.resetPace();
     if (was !== this.quality) this._apply();
     else {
       // 两个清晰档只改缓冲尺寸，不重新选材质、编程序或重建后期。
-      if (this.mobile && (l > 5 || prev > 5)) {
+      if (this.touchAuto && (l > 5 || prev > 5)) {
         this.cfg=this._config(); if (this.fastPath) this.post.cfg=this.cfg;
         this.shadowMapSize=this.cfg.map; this.shadows(); this.shadowAge=Infinity;
       }
@@ -232,7 +238,7 @@ export class Engine {
     }
   }
   resetPace() {
-    Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
+    Object.assign(this._fps, { live: 0, frames: 0, slow: 0, t: 0, n: 0, bad: 0, good: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
     this.trend = { t: 0, n: 0, time: 0, cpu: 0 }; this.locked = false;
   }
   // 各场景分开记。存档只认本设备这套分级表，旧的触屏档第一次读时自动失效。
@@ -240,7 +246,7 @@ export class Engine {
     if (this.kind) this.stood[this.kind] = { l: this.level, cap: this.capped, half: this.half };
     if (this.pad) { this.pad.keys.length = 0; this.pad.release(); }
     this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; this.blame = this.test = null; const o = this.stood[name];
-    this.half = o?.half || false; this.capped = !this.mobile && !this.half && !!o?.cap;
+    this.half = o?.half || false; this.capped = !this.touchAuto && !this.half && !!o?.cap;
     if (!this.auto) return;
     const saved = this.saved?.[name], l = Math.min(o?.l ?? (Number.isInteger(saved) && saved >= 0 ? saved : this.start ?? this.level), this.ceiling ?? P.top);
     if (l !== this.level) this._level(l);
@@ -252,13 +258,13 @@ export class Engine {
     for (let i = 0; i < P.probe; i++) {
       await breathe(); if (document.hidden || gl.isContextLost()) return false;
       const t = performance.now(); this.render(scene, camera, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      ms = Math.min(ms, performance.now() - t); if (ms <= P.fast && !this.mobile) break;
+      ms = Math.min(ms, performance.now() - t); if (ms <= P.fast && !this.touchAuto) break;
     }
     return this._judge(ms, this.level);
   }
   _judge(ms, l) {
     if (!l) this.probeMs = ms;
-    if (this.mobile) {
+    if (this.touchAuto) {
       // 试画不含下一次输入和逻辑，留出余量。按直出、合成两条路径估价，黑幕里一次选到合适档。
       let to = l; this.tried = ms; if (ms > P.tough[0]) while (to && ms * P.work[to] > P.tough[1] * P.work[l]) to--;
       const top = Math.min(this.ceiling, this.saved?.['top:' + this.kind] ?? P.touch.length - 1);
@@ -284,6 +290,21 @@ export class Engine {
     (this.saved ||= {})[this.kind] = l; this.learned = { device: this.coarse ? 'touch3' : 'pc', levels: { ...this.saved } };
     this.onlearn?.(this.learned);
   }
+  // 按实际交帧计数。暂停页也能看当前帧率，但停顿、换档和暂停不能拼成连续五秒。
+  watchFrames(dt, playing) {
+    const f = this._fps;
+    if (f.playing !== playing) { f.playing = playing; f.slow = f.live = f.frames = 0; }
+    if (!(dt > 0)) return false;
+    if (dt >= PAD_RENDER.slowSeconds) f.slow = f.live = f.frames = 0;
+    f.live += dt; f.frames++;
+    if (f.live + 1e-8 < P.badge && f.slow + f.live + 1e-8 < PAD_RENDER.slowSeconds) return false;
+    const rate = f.frames / f.live;
+    this.fps = Math.round(rate); this.onRate?.();
+    f.slow = playing && !this.auto && !this.asked && rate + 1e-8 < P.floor ? f.slow + Math.min(f.live, P.badge * f.frames) : 0;
+    f.frames = f.live = 0;
+    if (this.asked || f.slow + 1e-8 < PAD_RENDER.slowSeconds) return false;
+    this.asked = true; return true;
+  }
   _adapt(dt, cpu = 0) {
     if (document.hidden || this.frozen || !(dt > 0)) return;
     const f = this._fps, l = this.level, idle = performance.now() < this.calm;
@@ -291,7 +312,7 @@ export class Engine {
       this.cause = 'heat'; this.ceiling = l - 1; this._level(l - 1); return;
     }
     const manual = prefs.cap && prefs.cap < P.cap;
-    if (this.mobile && this.capped && !manual && !idle) {
+    if (this.touchAuto && this.capped && !manual && !idle) {
       // 只在平稳时探一次。恢复后正常收集完整窗口，偶然一帧慢不会马上又关上。
       f.retry += dt;
       if (f.retry >= P.retry && dt <= P.spike / 1000 && cpu < P.retryBusy && f.busy <= f.n * P.busyRatio) {
@@ -303,9 +324,9 @@ export class Engine {
     if (f.t < P.seconds) return;
     const fps = f.n / f.t, rate = f.n / f.clipped, work = f.cpu / f.n, late = f.late / f.n, steady = f.dev < P.jitter && Math.abs(fps - P.low) < P.lockGap, secs = f.t;
     const clear = work < P.retryBusy && f.busy <= f.n * P.busyRatio;
-    f.t = f.n = f.cpu = f.dev = f.clipped = f.busy = f.late = 0; this.fps = Math.round(fps);
+    f.t = f.n = f.cpu = f.dev = f.clipped = f.busy = f.late = 0;
     if (!this.auto || idle) return;
-    if (this.mobile && !manual && (l || !this.capped && (late <= P.share || rate >= this.limit * P.drop / P.cap))) return this._tune(l, { late, rate, fps, work, steady, secs });
+    if (this.touchAuto && !manual && (l || !this.capped && (late <= P.share || rate >= this.limit * P.drop / P.cap))) return this._tune(l, { late, rate, fps, work, steady, secs });
     const bad = rate < Math.min(this.limit * P.drop / P.cap, l ? P.drop : P.floor);
     if (!bad) {
       f.bad = 0;
@@ -321,10 +342,10 @@ export class Engine {
       this.locked = !!(half && this.half && this.probeMs < P.fast && !this.capped);
       if (this.locked) this.cause = 'lock';
       else if (rate < P.floor && !manual && !this.capped) {
-        if (!this.mobile || clear && f.bad >= P.bad) { this.capped = true; f.retry = 0; }
+        if (!this.touchAuto || clear && f.bad >= P.bad) { this.capped = true; f.retry = 0; }
         else if (!clear) this.cause = 'cpu';
       }
-      if (this.mobile && !manual && f.bad >= P.bad) this._remember(l);
+      if (this.touchAuto && !manual && f.bad >= P.bad) this._remember(l);
       return;
     }
     this.half = half;
