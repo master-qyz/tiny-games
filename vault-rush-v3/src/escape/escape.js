@@ -279,7 +279,7 @@ export class EscapeScene {
   relabel() {
     const b = this.mods.first('buttons') || {}, two = (v) => (Array.isArray(v) ? v : v ? [v] : [null]);
     const act = b.action ? two(b.action) : [L('撒钱', 'Throw'), 'cash'], tool = two(b.tool);
-    this.actOwn = !!b.action; this.input.setLabel('action', ...act); this.input.setLabel('tool', ...tool); this.hud?.labels(act[0], tool[0], tool[1]);
+    this.actOwn = !!b.action; this.input.setLabel('action', ...act); this.input.setLabel('tool', ...tool); this.hud?.labels(act[0], tool[0], tool[1]); if (!!b.tool !== this._toolOn) { this._toolOn = !!b.tool; this.pops?.settle(); }
   }
   throwCash() {
     if (this.throwCd > 0 || this.bayRemain < 0.06) { if (this.throwCd <= 0) this.ui.toast(L('车里没什么可扔的了', 'Nothing left to throw'), 'bad'); return; }

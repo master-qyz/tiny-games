@@ -2,6 +2,7 @@
 //   同一件事又来：不另起一行，数字往上加（半秒里掉 $16 再掉 $55 → -$71；又糊住 1 辆 五回 → 又糊住 5 辆）。
 // 数字和次序在这里，样子在 escape.css 的 .eh-pop。
 import { clamp, h } from '../core/util.js';
+import { boxOf } from '../core/screen.js';
 import { FLOAT as K } from '../data/tune.js';
 
 const ONE = /^([^\d$]*)(\d{1,2})([^\d$]*)$/; // 一句话里只有一个小数目、不带钱的，可以直接加起来
@@ -38,7 +39,7 @@ export class Floats {
     r.el.animate?.(again ? [{ scale: p }, { scale: 1 }] : r.kind === 'bad' ? [{ scale: 1 + (p - 1) * 3.2, opacity: 0 }, { scale: 1, opacity: 1 }] : [{ scale: 0.4, opacity: 0 }, { scale: p, opacity: 1, offset: 0.55 }, { scale: 1 }], { duration: again ? 160 : 200, easing: 'ease-out' });
   }
   /** 长句子往屏幕里挪，别切掉半截：按蹦到最大那一下的宽度算；长得放不下的就少蹦一点 */
-  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = this.g.engine.w, w = this.sizes ? r.w : (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; if (!this.sizes) r.h = r.el.offsetHeight || 0; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
+  _nudge(r) { const x = this.x[r.kind === 'bad' ? 0 : 1], W = r.kind === 'bad' ? this.g.engine.w : this.wide || this.g.engine.w, w = this.sizes ? r.w : (r.w = (r.el.offsetWidth || 0) / 2), room = W / 2 - EDGE; if (!this.sizes) r.h = r.el.offsetHeight || 0; r.pop = clamp(room / (w || 1), 1, POP); const e = Math.min(W / 2, w * r.pop + EDGE); r.dx = Math.round(clamp(x, e, W - e) - x); r.el.style.translate = r.dx + 'px 0'; }
   /** 窄屏上右边的长句子会伸到左边来：碰上了，左边整列挪到右边那列底下去。挪下去就待着，等这一列空了再回来，免得字上下跳 */
   _part() {
     if (!this.rows[0].length || (!this.down && !this.rows[1].length)) return;
@@ -50,9 +51,9 @@ export class Floats {
   /** 这一列空了再冒的时候才挪位置：字冒出来以后就停在那儿，好读 */
   _place(i) {
     if (!i) this._sink(0); const bottom = (y) => { this.col[i].style.bottom = (this.y[i] = Math.round(y)) + 'px'; };
-    if (this.g.over) { const { w, h: H } = this.g.engine; this.col[i].style.left = (this.x[i] = Math.round(w / 2)) + 'px'; bottom(H * 0.25); this.w = w; for (const r of this.rows[i]) this._nudge(r); return; } // 结局的大横幅占着上半边：飘字挪到它底下正中，掉钱的排在下面
-    const { w: W, h: H } = this.g.engine, pad = Math.round(W / 12);
-    this.col[i].style.left = (this.x[i] = i ? W - pad : pad) + 'px'; bottom(H * K.bottom); this.w = W; for (const r of this.rows[i]) this._nudge(r);
+    this.wide = 0; if (this.g.over) { const { w, h: H } = this.g.engine; this.col[i].style.left = (this.x[i] = Math.round(w / 2)) + 'px'; bottom(H * 0.25); this.w = w; for (const r of this.rows[i]) this._nudge(r); return; } // 结局的大横幅占着上半边：飘字挪到它底下正中，掉钱的排在下面
+    const { w: W, h: H } = this.g.engine, pad = Math.round(W / 12), I = this.g.input, b = I?.touch && I.tb?.tool, edge = b && !b.classList.contains('off') ? boxOf(b).left : 0; this.wide = edge > W / 2 ? edge : 0; // 触屏上道具键亮着的时候，右边那列让到键的左边
+    this.col[i].style.left = (this.x[i] = i ? (this.wide || W) - pad : pad) + 'px'; bottom(H * K.bottom); this.w = W; for (const r of this.rows[i]) this._nudge(r);
   }
   /** 结局定了：还亮着的几句重新摆一次 */
   settle() { for (const i of [0, 1]) if (this.rows[i].length) this._place(i); this._part(); }
