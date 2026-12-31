@@ -39,7 +39,7 @@ export interface RopeState {
 }
 /** 线此刻的松紧，全从真实拉力和真实余线来：heat 拉力到了几成（0.85 以上就是太紧）；red 真的太紧了；strain 0..1 太紧撑了多久，到 1 就断（就是 rope.fray）；
  * slack 多出来几米线；lax 真的太松了；shake 0..1 太松撑了多久，到 1 它最后甩一下头就脱钩（就是 f.loose）；gain 每秒净收回几米（负数是在往外放）；lift 0..1 躲在船底下的那条被往上拽，拽上来几成 */
-export interface TugState { /** 够得着了（够近、离水面够浅、它也没在攻击你）：现在新按一下就是提。它还有劲的话可能在半空挣脱 */ grab: boolean; /** 累垮了，这时候提一定到手 */ gold: boolean; /** 侧着拽得有多管用 0..1：线跟鱼头成了角，它的头正被你扳过来，往外的劲使不上，线松快、照样磨它 */ edge: number; /** 船正被它拖着走几成 0..1（没踩油门、或踩着油门往外开还是被它拽回去） */ drag: number; lift: number; heat: number; red: boolean; strain: number; slack: number; lax: boolean; shake: number; gain: number; /** 手这会儿把摇把摇得多快 0..1：拇指拉多远就多快，线吃着大劲时沉一点；没按着是 0。跟线真的收没收进来无关 */ crank: number; /** 手在摇、线却被它拽着往外跑，滑得多厉害 0..1 */ slip: number }
+export interface TugState { /** 够得着了（够近、离水面够浅、它也没在攻击你）：现在新按一下就是提。它还有劲的话可能在半空挣脱 */ grab: boolean; /** 累垮了，这时候提一定到手 */ gold: boolean; /** 侧着拽得有多管用 0..1：线跟鱼头成了角，它的头正被你扳过来，往外的劲使不上，线松快、照样磨它 */ edge: number; /** 船正被它拖着走几成 0..1（没踩油门、或踩着油门往外开还是被它拽回去） */ drag: number; lift: number; heat: number; red: boolean; strain: number; slack: number; lax: boolean; shake: number; gain: number; /** 手这会儿把摇把摇得多快 0..1：拇指拉多远就多快，线吃着大劲时沉一点；没按着是 0。跟线真的收没收进来无关 */ crank: number; /** 手在摇、线却被它拽着往外跑，滑得多厉害 0..1 */ slip: number; /** 这一场里线磨毛了几成 0..1：绷红一回毛一截，越毛断得越快 */ worn: number }
 
 /** 饵：一条活沙丁，真的拖在绳子尾巴上 */
 export interface BaitState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; /** 在水面上方飞着 */ air: boolean; /** 冒着白沫滑水 0..1 */ skim: number; /** 横着甩出去的劲头 0..1，鲨鱼认这个 */ swing: number }
