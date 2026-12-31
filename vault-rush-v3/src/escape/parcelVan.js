@@ -56,7 +56,7 @@ export class VanTools {
     if (due > 0 && (this.nextPay <= t || u === 1)) {
       const add = Math.min(E.run.lost, due); this.nextPay = t + M.beat; E.run.lost -= add; this.returned += add;
       v.setRemain(E.bayRemain); E.audio.play('coindrop', { vol: .44 });
-      if (add >= 1) E.floatVan(fmt(add), 'gold', 1, { key: 'back', n: add, fmt });
+      if (add >= M.tell) E.floatVan(fmt(add), 'gold', 1, { key: 'back', n: add, fmt });
     }
     // 一次吸一类钱，下一回换金条。结算照旧。
     const pool = this.charge%2 ? this.art.cash : this.art.gold;

@@ -137,7 +137,13 @@ export class Ways {
     const l=this.own(s); if(!l) return x;
     return this.clip(s,lerp(x,l.x,K.focus),Math.min(l.w,K.island));
   }
-  height(s,y) { return this.own(s)?.kind==='mall' ? Math.min(y,K.ceiling) : y; }
+  height(s,y) {
+    const l=this.own(s); if(l?.kind!=='mall') return y;
+    // 门头的横梁正好在镜头的高度：离门还有几米就低头，从底下钻过去，不然整屏都是横梁
+    const [low,flat,ease]=K.door; let k=0;
+    for(const e of l.events) if(e.type==='glass') k=Math.max(k,unit((flat+ease-Math.abs(s-e.s))/ease));
+    y=Math.min(y,K.ceiling); return lerp(y,Math.min(y,low),k);
+  }
   split(s) { return this.active && !this.easy && s>=this.start && s<this.b+K.merge; }
   impact(s) {
     if(!this.active || this.easy || this.g.fin.on) return 1;

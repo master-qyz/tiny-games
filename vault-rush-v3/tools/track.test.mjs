@@ -66,6 +66,21 @@ for(const wins of [1,2]) for(const near of [true,false]) test('擦过两堵墙�
   }
   assert.ok(inner && outer && v.s>w.b); E.exit();
 });
+test('镜头过商场大门要低头，从门头横梁底下钻过去，来回不跳',async()=>{
+  let doors=0;
+  for(const c of ['2-1','3-2']) {
+    const g=await road(c),w=g.ways;
+    for(const l of w.lanes.filter(l=>l.kind==='mall')) {
+      w.chosen=l.side; const y=s=>w.height(s,5.6);
+      for(const e of l.events.filter(e=>e.type==='glass')) {
+        doors++; for(let s=e.s-1;s<=e.s+1;s+=.25) assert.ok(y(s)<=K.door[0]+1e-9,c+' '+(s-e.s)); // 横梁厚一米四，底沿 4.71
+      }
+      for(let s=l.a;s<l.b-.25;s+=.25) assert.ok(Math.abs(y(s+.25)-y(s))<.12);
+    }
+    g.exit();
+  }
+  assert.ok(doors>=2);
+});
 test('警车分路到合流，路牌先亮，浅水减速，河床外沿能开上去',async()=>{
   const g=await road('5-2'), w=g.ways,l=w.wide,v=g.van;
   assert.equal(l.kind,'river'); assert.ok(w.speed(l,{x:l.x})<w.speed(l,{x:l.x+2})); assert.ok(w.ground(l.mid,l.x+6)>0);
