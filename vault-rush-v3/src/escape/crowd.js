@@ -24,7 +24,7 @@ export class Crowd {
       if (p.s < van.s - 24) {
         if (!this.on || g.over) { p.s = -99; continue; }
         this.next = Math.max(this.next, van.s + 60) + (g.route.key === 'market' ? 5 : 9) * (0.5 + rnd());
-        if (this.next > van.s + 260 || g.zone(this.next) !== 'street') continue;
+        if (this.next > van.s + 260 || g.zone(this.next) !== 'street' || g.traffic.zones.some(z=>Math.abs(z.s-this.next)<7)) continue;
         p.s = this.next; p.side = rnd() < 0.5 ? -1 : 1; p.off = 1.2 + rnd() * 2; p.x = p.side * (g.track.half(p.s) + p.off); p.mode = 'idle'; p.fear = 0; p.t = rnd() * 9; p.y = 0; p.sp = 0.8 + rnd() * 0.5;
       }
       p.t += dt;

@@ -21,7 +21,7 @@ const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"st
 
 /** 一份数据该满足的全部约定 */
 /** 一份里装着几样互不相干的小件，没有共同的主体（街坊 folk_* 也是：头、衣服、手各一块） */
-const KITS = ['bigjob_scale', 'bigjob_smalls', 'mansion_cellar', 'mansion_nest', 'mansion_treasures', 'mansion_wall', 'bank_plants', 'street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'tool_clothes', 'casino_lounge', 'casino_smalls', 'casino_backstage', 'zero_dolly', 'crew_meal', 'crew_soft', 'vase_kit', 'decor_teatable', 'lantern_a', 'lantern_b', 'lantern_c', 'mint_controls', 'mint_paper', 'port_cargo', 'port_controls', 'port_yard'];
+const KITS = ['bigjob_scale', 'bigjob_smalls', 'mansion_cellar', 'mansion_nest', 'mansion_treasures', 'mansion_wall', 'bank_plants', 'street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'tool_clothes', 'casino_lounge', 'casino_smalls', 'casino_backstage', 'zero_dolly', 'crew_meal', 'crew_soft', 'vase_kit', 'decor_teatable', 'lantern_a', 'lantern_b', 'lantern_c', 'mint_controls', 'mint_paper', 'port_cargo', 'port_controls', 'port_yard', 'x_glass', 'x_glass_far', 'x_wedding', 'x_wedding_far', 'r_spring', 'r_spring_far'];
 function check(d, size) {
   const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS(at), `${at}：上限写成了 ${d.cap}，不能超过 ${TRIS(at)}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
   assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < (at === 'tower' ? 50 : 30), at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
@@ -63,4 +63,37 @@ test('装进道具、街坊的定稿：摆法表里的每一块都还在，磨�
   const { FITS, gpt, drawn } = await import('../src/art/kitGpt.js'), { half } = await import('../src/street/people/pair.js'), has = (f) => FILES.includes(f + '.js');
   if (['tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_tramp', 'tool_wear', 'tool_vacuum', 'tool_jack', 'tool_twin', 'tool_trailer', 'tool_clothes'].every(has)) for (const n of FITS) { assert.ok(drawn(n), n + '：模型里没有这一块了'); const k = new Kit(); assert.equal(gpt(k, n), true, n); assert.ok(k.tris > 20 && k.tris <= 1500, `${n}：${k.tris} 面`); }
   if (has('folk_teller_guard')) for (const who of ['teller', 'guard']) { const { nodes } = half(who); assert.deepEqual(Object.keys(nodes).sort(), ['eyes', 'handR', 'head', 'torso'], who); for (const n of ['head', 'torso']) { const b = nodes[n].geometry.boundingBox, x = (b.min.x + b.max.x) / 2; assert.ok(Math.abs(x) < .12, `${who} 的 ${n} 歪到一边了：${x}`); } assert.ok(nodes.eyes.geometry.index.count / 3 >= 30, who + '：眼睛没拆出来'); }
+});
+
+test('公路道具两档的节点和转轴一致，尺寸按米，远景不超过表中上限的三分之一', async () => {
+  // 宽高长按游戏坐标排。婚车只装饰原车，原点跟轿车走，尾罐拖在车后。
+  const road = [
+    ['x_icecream', 6000, [2.1,4.2,5.2], 'body cone axle0 axle1'], ['x_fire', 7000, [2.4,3.3,8.6], 'body ladder lamp axle0 axle1'],
+    ['x_donut', 3500, [7.2,7.2,1.7], 'body'], ['x_carts', 500, [.62,1.05,1], 'body'], ['x_glass', 700, [4.6,2.4,.12], 'frame pane'], ['x_wedding', 1800, null, 'hood door cans'],
+    ['r_box', 700, [1.5,1.5,1.5], 'body lid'], ['r_banana', 400, [.95,.35,.95], 'body'], ['r_pepper', 900, [.7,1.2,.7], 'body cap'],
+    ['r_goose', 1200, [.5,1.25,1.1], 'body neck wingL wingR legL legR'], ['r_spring', 900, [1.3,1,1.3], 'base coil'], ['r_magnet', 600, [.45,1.5,1.6], 'body'],
+  ];
+  for (const [id, cap, size, names] of road) {
+    let pivots;
+    for (const key of [id, id + '_far']) {
+      const d = (await import(new URL(key + '.js', DIR))).default; G.register(d);
+      assert.ok(d.tris <= cap / (key === id ? 1 : 3), key); assert.ok(!d.decal, key);
+      const { nodes } = G.model(key), { min, max } = G.whole(key).boundingBox;
+      assert.deepEqual(Object.keys(nodes).sort(), names.split(' ').sort(), key);
+      const at = names.split(' ').map(n => nodes[n].position.toArray()); if (pivots) assert.deepEqual(at, pivots, key); else pivots = at;
+      if (size) {
+        max.clone().sub(min).toArray().forEach((v, i) => assert.ok(Math.abs(v - size[i]) <= .03 * size[i], key));
+        assert.ok(Math.abs(min.y) < .005 && Math.hypot(max.x + min.x, max.z + min.z) < .04, key);
+      }
+      if (nodes.axle0) assert.ok(nodes.axle0.position.z < 0 && nodes.axle1.position.z > 0, key);
+      if (id === 'x_donut') {
+        // 不只看圆周顶点，弦的中段也得留给车。
+        const { index, attributes: { position: p } } = nodes.body.geometry;
+        for (let i = 0; i < index.count; i++) {
+          const a = index.getX(i), b = index.getX(i % 3 === 2 ? i - 2 : i + 1), x = p.getX(a), y = p.getY(a) - 3.6, dx = p.getX(b) - x, dy = p.getY(b) - p.getY(a);
+          const t = Math.min(1, Math.max(0, -(x * dx + y * dy) / (dx * dx + dy * dy || 1))); assert.ok(Math.hypot(x + t * dx, y + t * dy) >= 1.85, key + ' 的孔径小于 3.7 米');
+        }
+      }
+    }
+  }
 });

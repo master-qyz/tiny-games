@@ -132,7 +132,10 @@ export class Solids {
   // ---------- 谁撞了谁 ----------
   /** 车流撞车流：正常不会发生；被别人挤到一起时轻的蹭一下，重的一起翻 */
   _cars(a, b, vn, H) {
-    const T = this.g.traffic; if (a.cross || b.cross) { if (a.cross && b.cross) return this.part(a, b, H); const big = a.cross ? a : b, c = big === a ? b : a; if (vn > 2.5) { this.clash(a, b, vn, H); T.fling(c, big.vs + (c.s - big.s) * 1.5, big.vx * 1.15 + (this.g.rng() - 0.5) * 3, 5.5, Math.sign(big.vx) || 1); big.vx *= 0.9; } return this.part(a, b, H); }
+    const T = this.g.traffic; if (a.cross || b.cross) { if (a.cross && b.cross) return this.part(a, b, H); const big = a.cross ? a : b, c = big === a ? b : a;
+      // 购物车被撞散以后还会滚到车轮底下，重量只够把自己弹开。
+      if (big.toy==='carts') return this.part(a,b,H,.35,a===big ? 1 : 0);
+      if (vn > 2.5) { this.clash(a, b, vn, H); T.fling(c, big.vs + (c.s - big.s) * 1.5, big.vx * 1.15 + (this.g.rng() - 0.5) * 3, 5.5, Math.sign(big.vx) || 1); big.vx *= 0.9; } return this.part(a, b, H); }
     if (vn > 11) { this.clash(a, b, vn, H); const c = a.mass <= b.mass ? a : b, o = c === a ? b : a; T.fling(c, (c.VS + o.VS) * 0.5, c.vx + (c === a ? -1 : 1) * H.nx * 4, 4.5, Math.sign(c.x - o.x) || 1); o.daze = 1; } else if (vn > 3.5) { this.clash(a, b, vn, H); a.daze = b.daze = 0.7; }
     this.part(a, b, H);
   }

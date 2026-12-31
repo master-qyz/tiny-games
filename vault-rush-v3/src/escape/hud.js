@@ -1,3 +1,4 @@
+import { CROSS } from '../data/tune.js';
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
 // 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，两侧的飘字归 floats.js。
 import { PACE } from '../data/tune/quality.js';
@@ -30,7 +31,7 @@ export class Hud {
   constructor(g) {
     this.g = g; this._c = new Map(); const run = g.run, hint = (name, cls) => h('div.eh-key.' + cls, key(name), h('span')); // 触屏、键盘、手柄三套提示都建好，换设备时图标自己换、样式表管显隐
     this.dash = new Dash(Math.max(120, g.van.top0 * g.van.dispK * 1.42));
-    this.el = h('div.eh', h('div.eh-scrim'),
+    this.el = h('div.eh', h('div.eh-scrim'), (this.splat = h('div.eh-cream')),
       (this.edgeL = h('div.eh-edge.l', h('div', raw(CHEV), raw(CHEV)))), (this.edgeR = h('div.eh-edge.r', h('div', raw(CHEV), raw(CHEV)))),
       (this.vig = h('div.eh-vig', { hidden: !!g.engine.coarse })),
       h('div.eh-top',
@@ -60,7 +61,12 @@ export class Hud {
   /** 风声：星星底下一行小字加五格，搬得越勤亮得越多；没有风声就不画 */
   _wind(w) { return w?.lv ? h('div.eh-wind', { role: 'img', 'aria-label': L(`风声 ${w.lv} 级，${w.name}`, `Heat ${w.lv}, ${w.name}`) }, icon('siren'), h('b', L('风声', 'Heat')), h('span.pips', Array.from({ length: w.max }, (_, i) => h('i' + (i < w.lv ? '.on' : ''))))) : null; }
   /** 右下角键位旁边的字，由 E.relabel() 送来；没有道具键就收起那一行。触屏按钮上的“字\n角标”在这里写成一行 */
-  labels(act, tool) { const say = (el, t) => { this.show(el, !!t); if (t) this.text(el.lastChild, t.replace('\n', ' ')); }; say(this.kC, act); say(this.kO, tool); }
+  labels(act, tool, pic) {
+    if (pic && this.toolPic !== pic) {
+      this.toolPic = pic; this.toolArt?.remove(); this.toolArt = icon(pic); this.kO.append(this.toolArt); play(this.kO, 'pop');
+    }
+    const say = (el, t) => { this.show(el, !!t); if (t) this.text(el.children[1], t.replace('\n', ' ')); }; say(this.kC, act); say(this.kO, tool);
+  }
   /** 只在内容变化时写 DOM */
   set(el, key, v, fn) { const k = el; let m = this._c.get(k); if (!m) this._c.set(k, (m = {})); if (m[key] === v) return; m[key] = v; fn(v); }
   text(el, t) { this.set(el, 't', t, (v) => { el.textContent = v; }); }
@@ -69,6 +75,7 @@ export class Hud {
   cls(el, c, on) { this.set(el, 'c' + c, !!on, (v) => el.classList.toggle(c, v)); }
 
   /** 提示位上亮一块，别的都收起来（次序由 say.js 排）：sign 黄路牌　ribbon 红飘带，大场面用　note 一行小字，不急的事 */
+  cream() { this.splat.animate([{opacity:0,scale:.4},{opacity:1,scale:1,offset:.1},{opacity:1,translate:'0 4%',offset:.65},{opacity:0,translate:'0 26%'}],CROSS.splash); }
   sign(b) {
     const { warnEl: W, callEl: C, noteEl: N } = this, aim = (el, dir) => this.set(el, 'd', dir, (v) => { el.className = 'ic d-' + v; }); this.show(W, b.kind === 'sign'); this.show(C, b.kind === 'ribbon'); this.show(N, b.kind === 'note');
     if (b.kind === 'sign') { this.text(this.warnT, b.text); aim(this.warnA, b.dir); play(W, 'pop'); play(this.warnA.parentNode, 'sign'); }

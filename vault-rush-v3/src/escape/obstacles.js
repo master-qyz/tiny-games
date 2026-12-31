@@ -160,6 +160,7 @@ export class Obstacles {
     if (g.over && !o.soft && van.v < 2) return g.solid.part(van, o, H, 0, 0);
     const k = nitro ? 0.35 : van.bite(); if (!g.over) van.v *= nitro ? 1 - (1 - d.slow) * 0.35 : d.slow;
     this.fling(o, van.v, (o.x - van.x) * 2 + sd * g.rng.range(2, 6)); if (g.over) return;
+    if (o.tag==='tidy') g.big.collect();
     if (d.boom && (nitro || g.rng.chance(0.25))) g.explode(o.s, o.x, 0.7);
     if (d.dmg) g.crash({ dmg: d.dmg * k, loss: d.loss * k, shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [H.s, H.x, 0.8], n: H, side: sd, heavy: d.heavy, light: !d.heavy, what: 'prop', o });
     else { g.audio.play('bump', { vol: 0.5, rate: 1.2, pan: sd * 0.3 }); g.engine.shake(0.05); }

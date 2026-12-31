@@ -58,7 +58,7 @@ const _p = new THREE.Vector3();
 const INTRO = 1.9;
 const BITS = [['bit_bumper', carBumper], ['bit_wheel', carWheel], ['bit_panel', carPanel]];
 const RING = [[-9, 1.2], [8.5, 3.4], [-4.5, 5.4], [-13.5, -1.6], [13, 0.4], [-15, 3.6]]; // 收尾时警车停的位置 [前后, 朝路中间]：离面包车和彼此都留出车身
-const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|lowcar|pylon|cables|stall|neon|gantry|tlight)\d*$/; // 湿路面上映得出的街景
+const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|lowcar|pylon|cables|stall|neon|gantry|tlight|r_box|r_magnet|r_spring|r_pepper)\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
 
 export class EscapeScene {
@@ -151,10 +151,10 @@ export class EscapeScene {
     const alley = R.edge === 'street';
     Object.assign(this.van, { s: 14, x: alley ? -R.half - 7 : -R.half + 2.2, v: this.van.top0 * (alley ? 0.3 : 0.2), vx: alley ? 14 : 5, yaw: alley ? 1.2 : 0.55 });
     this.noWalls = alley; this.cam = new Cam(this);
-    this.input.setLayout('escape', { throw: [L('氮气', 'Nitro'), 'nitro'] });
+    this.input.setLayout('escape', { tool2: null, throw: [L('氮气', 'Nitro'), 'nitro'] });
     this.hud = new Hud(this); this.pops = new Floats(this, this.hud.el); this.mods.call('hud', this.hud.el); this.relabel();
     this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show; this.props.onPool = (n, p) => { if (BEHIND.test(n)) p.shown.forEach(Mirror.show); };
-    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.crowd.pools, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) if (o.name !== 'wiper') Mirror.show(o); // 雨刷在后视镜里不到一个像素，省一次绘制
+    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.crowd.pools, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) if (o.name !== 'wiper' && (!o.name.startsWith('r_') || o.name === 'r_banana' || o.name === 'r_flock')) Mirror.show(o); // 车顶、车尾的挂件别挡镜子，镜里的鹅只画远景
     for (const [n, p] of this.props.pools) this.props.onPool(n, p);
     if (pal.T.wet || pal.T.night) { // 湿路倒影（高画质起）
       const rf = (this.rf = new RoadReflection(this)); rf.apply(this.road.roadMat, { strength: 0.14, edge: 0.95, blur: 2.6, gloss: 0.62, warp: 0.05 }); rf.apply(this.road.sideMat, { strength: 0.08, edge: 0.6, blur: 3, gloss: 0.62, warp: 0.05 });
@@ -204,7 +204,7 @@ export class EscapeScene {
   get remain() { return 1 - clamp(this.run.lost / this.gross, 0, 1); }
 
   get bayLeft() { return Math.max(0,this.gross - this.run.lost - this.roofCash); }
-  get bayRemain() { return this.bayGross ? this.bayLeft / this.bayGross : 0; }
+  get bayRemain() { return this.bayGross ? Math.min(1, this.bayLeft / this.bayGross) : 0; } // 磁铁收回车顶的钱也不能让车里的实例超数
 
   // ---------- 主循环 ----------
   update(dt, raw) {
@@ -278,7 +278,7 @@ export class EscapeScene {
   relabel() {
     const b = this.mods.first('buttons') || {}, two = (v) => (Array.isArray(v) ? v : v ? [v] : [null]);
     const act = b.action ? two(b.action) : [L('撒钱', 'Throw'), 'cash'], tool = two(b.tool);
-    this.actOwn = !!b.action; this.input.setLabel('action', ...act); this.input.setLabel('tool', ...tool); this.hud?.labels(act[0], tool[0]);
+    this.actOwn = !!b.action; this.input.setLabel('action', ...act); this.input.setLabel('tool', ...tool); this.hud?.labels(act[0], tool[0], tool[1]);
   }
   throwCash() {
     if (this.throwCd > 0 || this.bayRemain < 0.06) { if (this.throwCd <= 0) this.ui.toast(L('车里没什么可扔的了', 'Nothing left to throw'), 'bad'); return; }

@@ -10,7 +10,7 @@ import { lightPool } from './setpieces.js';
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _m = new THREE.Matrix4();
 const NONE = { meshes: [], begin() {}, end() {}, push() {} }; // 警灯的光晕与地面扫光由警车模型自己画
 /** 各车型灯的位置 [前灯 x, y, 尾灯 x, y] */
-const LAMP = { sedan: [0.64, 0.62, 0.71, 0.69], taxi: [0.65, 0.62, 0.72, 0.69], pickup: [0.67, 0.77, 0.74, 0.82], bus: [0.84, 0.96, 0.94, 0.94], van: [0.7, 0.84, 0.77, 0.94] };
+const LAMP = { fire: [.84,1,.95,.93], icecream: [.7,1,.74,.74], sedan: [0.64, 0.62, 0.71, 0.69], taxi: [0.65, 0.62, 0.72, 0.69], pickup: [0.67, 0.77, 0.74, 0.82], bus: [0.84, 0.96, 0.94, 0.94], van: [0.7, 0.84, 0.77, 0.94] };
 const NIGHT = { night: 1, rain: 0.85, dusk: 0.5, sunset: 0.25, dawn: 0.12 };
 const HEAD = new THREE.Color('#ffe2a8'), TAIL = new THREE.Color('#ff2410'), FIRE = new THREE.Color('#ff8a30'), RED = new THREE.Color('#ff5a40'), BLUE = new THREE.Color('#5c86ff');
 
@@ -100,7 +100,8 @@ export class Effects {
   _lamps(night) {
     const g = this.g, L = this.lamps, T = this.track, cam = g.camera.getWorldPosition(_q), list = g.traffic?.list; if (!list) return; const day = 0.22 + 0.78 * night, lo = this.tier < 1; if (lo && night < 0.4) return;
     for (const c of list) {
-      const P = LAMP[c.t.kind] || LAMP.sedan, o = T.at(c.s), a = o.h - c.yaw, fx = Math.sin(a), fz = Math.cos(a), x = o.x - Math.cos(o.h) * c.x, z = o.z + Math.sin(o.h) * c.x, dx = cam.x - x, dz = cam.z - z, D = Math.hypot(dx, dz); if (D > 210 || c.y > 1.5 || c.mode === 'wreck') continue;
+      if(c.gone || c.t.dark) continue; const P = LAMP[c.t.kind] || LAMP.sedan, o = T.at(c.s), a = o.h - c.yaw, fx = Math.sin(a), fz = Math.cos(a), x = o.x - Math.cos(o.h) * c.x, z = o.z + Math.sin(o.h) * c.x, dx = cam.x - x, dz = cam.z - z, D = Math.hypot(dx, dz); if (D > 210 || c.y > 1.5 || c.mode === 'wreck') continue;
+      if(c.toy==='fire') { const d = Math.sin(g.t*23)>0 ? 1 : -1; L.push(SP.glow,x+fx*3.45+fz*.83*d,o.y+2.93,z+fz*3.45-fx*.83*d,2+D*.024,3.5,.12,.04,1,0,0); }
       const f = (dx * fx + dz * fz) / (D || 1), front = f > 0, e = clamp((Math.abs(f) - 0.08) * 2.2, 0, 1); if (e <= 0) continue; const hl = (c.t.hl - 0.02) * (front ? 1 : -1), lx = front ? P[0] : P[2], ly = o.y + c.y + (front ? P[1] : P[3]), C = front ? HEAD : TAIL, slow = !front && !c.cross && c.v < c.v0 * 0.72 ? 2.4 : 1;
       const sz = (front ? 0.62 : 0.34) * (0.7 + night * 0.7) * (1 + D * 0.009) * (slow > 1 ? 1.5 : 1), k = (front ? 1.35 : 0.85 * slow) * day; for (let i = -1; i < 2; i += 2) L.push(SP.glow, x + fx * hl + fz * lx * i, ly + o.slope * hl * Math.cos(c.yaw), z + fz * hl - fx * lx * i, sz, C.r * k, C.g * k, C.b * k, e, 0, 0);
     }

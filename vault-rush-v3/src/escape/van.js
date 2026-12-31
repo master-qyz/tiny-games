@@ -11,7 +11,7 @@ import { Roof } from '../heist/stack.js';
 import { weight, dropTop } from '../game/slots.js';
 import { bundle } from '../art/roof.js';
 import { L } from '../i18n.js';
-import { BITE, OVER } from '../data/tune.js';
+import { BITE, OVER, PARCEL } from '../data/tune.js';
 import { thinVan, thick } from './lod.js';
 
 const G = 24;              // 街机重力
@@ -100,7 +100,7 @@ export class Van extends Body {
     const o = T.at(this.s), w = o.w, k = o.k;
     const H = this.handling, lat = (7.4 + 0.115 * this.v) * H * Math.min(1, this.v / 13) * (1 + Math.abs(this.drift) * 0.32);
     const cent = k * this.v * this.v * 0.2;
-    const grip = this.air ? 0.7 : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1) * g.mult.get('grip');
+    const grip = this.air ? (g.api?.parcel?.flying ? PARCEL.spring.grip : 0.7) : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1) * g.mult.get('grip');
     const vx0 = this.vl ?? this.vx; // 上一步算完操控时的横移：被挡住推不动时两步一样，车身不会一直歪着
     this.vx += (this.steer * lat + cent - this.vx) * (1 - Math.exp(-grip * dt));
     if (this.flat > 0) this.vx += Math.sin(g.t * 13) * 9 * dt;

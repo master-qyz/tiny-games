@@ -4,7 +4,8 @@
 // 两层都记着用过几次，不连着来同一样；临时来的也至少提前 BEAT.lead 秒看得见。
 import { clamp, lerp } from '../core/util.js';
 import { L } from '../i18n.js';
-import { BEAT } from '../data/tune.js';
+import { lead } from './cross.js';
+import { BEAT, CROSS } from '../data/tune.js';
 import { CHUNK } from './routes.js';
 
 const HARD = new Set(['barricade', 'barrier', 'arrowL', 'arrowR', 'crate', 'barrel', 'stall', 'cont', 'rock', 'fallrock', 'spikes', 'ramp', 'copcar', 'crosser', 'stay']);
@@ -98,7 +99,7 @@ export class Beats {
   go_wrong() { const c = this._car(-1, 1.8, 3.4, 9); if (!c || c.t.big) return 0; this.g.audio.play('horn', { vol: 0.9, pan: clamp((c.x - this.g.van.x) * 0.15, -0.8, 0.8) }); return this._act(c, 'wrong', L('对面有车逆行', 'Wrong-way driver!'), 'up'); }
   go_drop() { const c = this._car(1, 2.4, 5, 5); return c && this._act(c, 'drop', L('前车在掉货', 'Truck losing its load'), 'up'); }
   go_cross() { // 前头正好有条空着的横街
-    const g = this.g, v = g.van, T = g.traffic; for (const c of g.plan.cross) { const at = c * CHUNK + 18, d = at - v.s; if (d < v.v * 3.2 || d > v.v * 5 || g.plan.blocked(at) || T.zones.some((z) => Math.abs(z.s - at) < 60) || !g.solid.free(null, at, 0, g.track.half(at), 9, 9)) continue; T.reserve({ s: at, side: g.rng.chance(0.5) ? 1 : -1 }); return d / Math.max(16, v.v); } return 0;
+    const g = this.g, v = g.van, T = g.traffic; for (const c of g.plan.cross) { const at = c * CHUNK + 18, d = at - v.s; if (d < lead(v)*CROSS.call+v.hl || d > lead(v)*CROSS.hold || g.plan.blocked(at) || T.zones.some((z) => Math.abs(z.s - at) < 60) || !g.solid.free(null, at, 0, g.track.half(at), 9, 9)) continue; if (T.reserve({ s: at, side: g.rng.chance(0.5) ? 1 : -1 })) return d / Math.max(16, v.v); } return 0;
   }
   go_front() { const g = this.g, P = g.police, at = P._street(); if (!at || P._near() >= 6 || P.squad.kind) return 0; const p = P.spawn(true); if (p.mode !== 'join') return 0; p.next = 'front'; g.warn(L('警车插队', 'Cop cutting in'), p.side > 0 ? 'right' : 'left', 1.6); g.audio.play('siren', { vol: 0.7 }); return (at - g.van.s) / 17; } // 近处有横街才行，不然它得在前头等十秒
   go_heli() { this.heli = 9; this.g.heli.start(); return 3; }

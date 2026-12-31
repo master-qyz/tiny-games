@@ -1,10 +1,11 @@
+import { hitCop } from './cross.js';
 // 警车：尾随 → 夹击 → 侧撞 / 前方别车 → 被甩翻。速度始终参照玩家做橡皮筋，压迫感与公平兼顾。
 import * as THREE from 'three';
 import { createPolice } from '../art/vehicles.js';
 import { thinCop, isNear } from './lod.js';
 import { clamp, damp, makeRng } from '../core/util.js';
 import { L } from '../i18n.js';
-import { OVER, CHASER as C } from '../data/tune.js';
+import { OVER, CROSS, CHASER as C } from '../data/tune.js';
 import { Squad } from './squad.js';
 import { Mirror } from './mirror.js';
 import { mirrored } from './reflect.js';
@@ -84,7 +85,7 @@ export class Police {
     if (g.rookie && (!this.lead || this.lead.gone || this.lead.mode === 'wreck')) { let b = null; for (const p of all) if (p.mode !== 'wreck' && p.mode !== 'parked' && (!b || Math.abs(p.s - van.s) < Math.abs(b.s - van.s))) b = p; this.lead = b; }
     if (this._near() < Math.min(want, g.rookie ? C.rookie[1] : C.cap) && this.cool <= 0 && !g.noSpawn) {
       this.spawn(!g.rookie && g.plan.police(van.s) > 0.3 && !g.plan.blocked(van.s + 135) && g.rng.chance(C.front));
-      this.cool = this._near() < 2 ? C.gap[0] : C.gap[1] - g.heat;
+      this.cool = (this._near() < 2 ? C.gap[0] : C.gap[1] - g.heat) * (g.api?.parcel?.gap ?? 1);
     }
     this.squad.update(dt);
     for (let i = 0; i < all.length; i++) {
@@ -171,10 +172,11 @@ export class Police {
 
   _move(p, dt) {
     const g = this.g, van = g.van, q = g.track.at(p.s), curve = q.k, half = q.w; // track.at 每次还的是同一个对象，下面冒一口烟就把它改掉了，先抄出来
-    if (p.slip > 0) {
+    if (p.wreck) return; // 打喷嚏撞墙
+    if (!p.freeRoll && p.slip > 0) {
       p.slip -= dt; if (p.slip <= 0) p.yaw = Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)); // 转了几圈就算几圈，别倒着拧回来
       p.v = damp(p.v, p.cash ? 5 : 9, 2.2, dt); p.vx = damp(p.vx, Math.sin(p.t * 9 + p.phase) * 3, 3, dt); p.yaw += (p.cash ? 0 : 7) * dt * (p.phase > 3 ? 1 : -1) * Math.min(1, p.slip);
-    } else {
+    } else if (!p.freeRoll) {
       // 纵向：朝目标位置追，封顶不超过空载车速太多；玩家开氮气时就追不上
       const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08) + ((!this.mild || this.squad.booked) && !van.boosting && van.s - p.s > 13 ? C.catch : 0); // 落在镜头后面的追得快些，看得见的地方不耍赖
       let want = clamp(van.v + clamp(err * 1.7, -15, 17), 5, cap); const brake = p.stop != null && (p.stop - p.s) * 1.9 < want;
@@ -182,7 +184,19 @@ export class Police {
       const join = p.mode === 'join', fast = p.mode === 'ram' ? 11.5 : join ? p.fast : 6.2 + g.heat * 1.4, turn = (p.mode === 'ram' ? 46 : join ? 60 : 26) * dt; if (join) want = Math.max(want, van.v * 0.75);
       const tx = this._route(p, dt, p.tx ?? p.x); // 主动绕开残骸、路障与车流；贴着玩家打架时会分心
       if (p.room < 40) { const c = Math.sqrt(p.seeV * p.seeV + 44 * Math.max(0, p.room - 1.6)); if (c < want) { want = c; if (p.v - want > 5 && this.spark() < dt * 26) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } } // 粒子
-      p.v += clamp(want - p.v, -(brake ? 62 : 32) * dt, 20 * dt);
+      let dec = brake ? 62 : 32;
+      for(const z of g.traffic.zones) if(z.hold && z.kind && p.s<z.s) {
+        // 已经在前面别车的，别在横街留下的缝里踩刹车，先把路口腾出来。消防车则提前停车让行。
+        if(z.kind!=='fire') {
+          if(p.s>van.s+van.hl+p.hl && z.s-p.s<CROSS.clear) want = Math.max(want,van.v);
+          continue;
+        }
+        if(z.wake) continue;
+        const room = z.s-p.s-p.hl-CROSS.fireLine;
+        if(room<0 && p.v*p.v>2*CROSS.fireBrake*(room+CROSS.fireLine)) continue;
+        dec = Math.max(dec,CROSS.fireBrake); want = Math.min(want,Math.sqrt(CROSS.fireBrake*Math.max(0,room)));
+      }
+      p.v += clamp(want - p.v, -dec * dt, 20 * dt);
       const vx = clamp((tx - p.x) * (p.mode === 'ram' ? 9 : 2.6), -fast, fast);
       p.vx += clamp(vx - p.vx, -turn, turn);
       p.yaw = damp(p.yaw, Math.atan2(p.vx, Math.max(9, p.v)) * 1.15, Math.abs(p.yaw) > 1.2 ? 5 : 10, dt);
@@ -209,7 +223,7 @@ export class Police {
   // ---------- 碰撞 ----------
   /** 面包车从天上落到警车头顶 */
   _above(p) {
-    const van = this.g.van, h = p.hull; if (p.hit > 0 || this.g.over || van.h < p.K.h * 0.8 || Math.abs(p.s - van.s) > h.es + van.hl || Math.abs(p.x - van.x) > h.ex + van.hw) return;
+    const van = this.g.van, h = p.hull; if (p.hit > 0 || this.g.over || (this.g.api?.parcel?.flying && (van.vy >= 0 || van.h > p.K.h)) || van.h < p.K.h * 0.8 || Math.abs(p.s - van.s) > h.es + van.hl || Math.abs(p.x - van.x) > h.ex + van.hw) return;
     p.hit = 1; this._damage(p, 2, Math.sign(p.x - van.x) || 1, L('从天而降', 'Landed on a cop'));
   }
   /** 自己人的钉刺带照样扎 */
@@ -277,15 +291,17 @@ export class Police {
   /** 警车撞民用车：小车撞翻，大车撞不动；皮实的警车能扛一次。被横穿车拦腰撞上一定翻 */
   onCar(p, c, vn, H) {
     const g = this.g, S = g.solid, sd = Math.sign(p.x - c.x) || 1;
+    if (c.cross && hitCop(g.traffic,p,c)) return;
     if (vn < 4.5 || p.hit > 0) { if (vn > 2) S.clash(p, c, vn, H); return S.part(c, p, H, 0); }
     S.clash(p, c, vn, H); p.hit = 0.4;
-    if (c.cross && c.t.big) { this.kill(p, Math.sign(c.vx) || sd, L('横穿车拦截', 'Cut off by a bus')); p.vx = c.vx * 0.9; p.vs *= 0.5; c.vs += 1.5; return S.part(c, p, H, 0); }
+    if (c.cross && c.t.big) { this.kill(p, Math.sign(c.vx) || sd, L('横穿车拦截', 'Cross traffic')); p.vx = c.vx * 0.9; p.vs *= 0.5; c.vs += 1.5; return S.part(c, p, H, 0); }
     if (!c.t.big) g.traffic.fling(c, c.VS + (p.v - c.VS) * 0.75, (c.x - p.x) * 3, 6, -sd);
     if (c.t.big || p.hp <= 1) { this.kill(p, sd, L('警车撞车', 'Cop hit a car')); return S.part(c, p, H, 0); }
     this._damage(p, 1, sd, L('警车撞车', 'Cop hit a car')); if (p.mode !== 'wreck') { p.vx = sd * 5; p.v *= 0.82; } S.part(c, p, H, 0);
   }
   /** 警车之间：并排的互相让开，撞上自家路障一起翻 */
   onCop(a, b, vn, H) {
+    this.g.api?.parcel?.clash(a, b, vn);
     const S = this.g.solid; if ((a.mode === 'parked' || b.mode === 'parked') && a.mode !== b.mode && vn > 6) { const k = a.mode === 'parked' ? a : b, p = k === a ? b : a; this.kill(k, Math.sign(k.x - p.x) || 1, null); this.kill(p, Math.sign(p.x - k.x) || 1, L('撞自家路障', 'Hit their own roadblock')); S.clash(a, b, vn, H); }
     else if (vn > 7) S.clash(a, b, vn, H);
     S.part(a, b, H, 0);

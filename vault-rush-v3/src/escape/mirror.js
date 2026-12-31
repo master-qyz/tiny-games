@@ -45,7 +45,7 @@ export class Mirror {
     this.quad.visible = this.a > 0.01; this.quad.material.opacity = this.a;
     if (!this.quad.visible) { this.g.engine.setHole(null); return; }
     if (!this.rect && !this._measure()) { this.quad.visible = false; return; }
-    this._pop(clamp(g.storm.wow, 0, 1)); this.g.engine.setHole(this.rect); this._place(); this._aim(dt);
+    this._pop(clamp(Math.max(g.storm.wow, g.api?.parcel?.wow || 0), 0, 1)); this.g.engine.setHole(this.rect); this._place(); this._aim(dt);
   }
   _measure() {
     this.pk = 0; this.frame.style.scale = '';

@@ -36,9 +36,12 @@ const padAccess = {
     const api='_this.renderLists = renderLists;', mesh='} else if ( object.isMesh || object.isLine || object.isPoints ) {';
     const shadow='function renderObject( object, camera, shadowCamera, light, layers, type ) {', children='const children = object.children;';
     const i=code.indexOf(children,code.indexOf(shadow));
-    if(!code.includes(api)||!code.includes(mesh)||!code.includes(shadow)||i<0)this.error('需要核对 three 的渲染列表和投影接口');
+    // 同一段着色器的编号别因为暂时没材质用就作废，否则引擎留着的程序再也认不出来，每上一次路就多编一批
+    const forget='if ( shaderStage.usedTimes === 0 ) this.shaderCache.delete( shaderStage.code );';
+    if(!code.includes(forget)||!code.includes(api)||!code.includes(mesh)||!code.includes(shadow)||i<0)this.error('需要核对 three 的渲染列表和投影接口');
     return (code.slice(0,i)+'if (renderer.padAccess?.flat && object !== renderer.padAccess.flat) return;\n'+code.slice(i))
       .replace(api,api+'\n_this.padAccess = { attributes, bindingStates, renderStates, objects, textures, frustum:_frustum, casters:null, flat:null, reset(){ renderListStack.length = renderStateStack.length = 0; currentRenderList = currentRenderState = null; } };')
+      .replace(forget,'')
       .replace(mesh,mesh+'\nif (object.castShadow && _this.padAccess.casters) _this.padAccess.casters.push(object);');
   }
 };

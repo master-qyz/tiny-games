@@ -50,7 +50,7 @@ export class Grabbers {
   /** 往路中间扑：先看落点有没有车开过来，有就只在路沿上蹦 */
   _leap(p) {
     const g = this.g, r = this.rng, w = g.track.half(p.s), s1 = p.s + 1 + r() * 4.5, x1 = p.side * w * (0.92 - r() * 1.25);
-    for (const c of g.traffic.list) if (Math.abs(c.x - x1) < c.t.hw + 1.2 && c.s > s1 - (c.dir > 0 ? 26 : 6) && c.s < s1 + (c.dir > 0 ? 6 : 26)) return false;
+    for (const c of g.traffic.list) if (!c.gone && Math.abs(c.x - x1) < c.hull.ex + 1.2 && c.s > s1 - (c.dir > 0 ? 26 : 6) && c.s < s1 + (c.dir > 0 ? 6 : 26)) return false;
     p.mode = 'leap'; p.t = 0; p.dur = 0.44 + r() * 0.22; p.s0 = p.s; p.x0 = p.x; p.y0 = p.y; p.s1 = s1; p.x1 = x1; if (p.k > 1) this.g.storm.toss(s1, x1, 1.3, p.dur, 2); return true;
   }
   /** 面包车还在旁边的时候扑过来的：贴着车身滑过去，不许从车里穿 */
@@ -92,7 +92,7 @@ export class Grabbers {
       b.col.toArray(this.balc.cull.tint, this.balc.n * 3); this.balc.push(g.track.matrix(_m, b.s, b.side * w, b.y, -b.side * 1.5708 + Math.sin(b.t * 9) * 0.05, 0, Math.sin(b.t * 7 + b.s) * 0.05, 1, 1, Math.max(0.02, k)));
     }
     if (this.wave > 0.02) for (const c of g.traffic.list) { // 路上的司机和乘客也伸手
-      const ds = c.s - van.s; if (c.mode === 'wreck' || c.cross || ds < -30 || ds > 48) continue; const bus = c.t.kind === 'bus', sd = Math.sign(van.x - c.x) || 1, near = clamp((48 - ds) / 12, 0, 1) * this.wave;
+      const ds = c.s - van.s; if (c.gone || c.mode === 'wreck' || c.cross || c.t.dark || ds < -30 || ds > 48) continue; const bus = c.t.kind === 'bus', sd = Math.sign(van.x - c.x) || 1, near = clamp((48 - ds) / 12, 0, 1) * this.wave;
       if (bus && busy && c.grab !== this.serial && ds < 1 && ds > -8) { c.grab = this.serial; this._bus(c); }
       for (let i = bus ? -1 : 0; i <= (bus ? 1 : 0); i++) this.hand(c.s + Math.cos(c.yaw) * (bus ? .22 + i * 2.16 : c.t.kind === 'van' ? 1.22 : .18), c.x + sd * c.t.hw * (bus ? 0.9 : 0.78), c.y + (bus ? 1.75 : c.t.h * 0.7), sd, near, COL[((c.tone ??= (r() * 64) | 0) + i + 8) % COL.length], i);
     }
