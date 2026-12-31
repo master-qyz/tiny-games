@@ -1,0 +1,79 @@
+/* 兔子的短气泡。钟在中间，短横屏给左边留一块。 */
+.coach-say { position:absolute; left:calc(14px + var(--sl)); top:calc(15px + var(--st)); z-index:8; display:flex; align-items:center; gap:9px; border-radius:24px; background:#fff8df; color:#3c2117; box-shadow:0 3px 0 #542811,0 6px 14px #3818044d; padding:6px 15px 6px 6px; font:800 clamp(17px,2vw,23px)/1.23 var(--body); max-width:min(38%,440px); text-wrap:balance; pointer-events:none; }
+.coach-say b { display:grid; place-items:center; width:39px; height:39px; flex:none; background:#ec4c27; border-radius:50%; }
+.coach-say b .ic { width:33px; height:33px; }
+.coach-say .kc { position:relative; vertical-align:middle; font-size:.9em; }
+.coach-say > i { color:#188253; display:flex; }
+.coach-say > i .ic { width:29px; height:29px; }
+.coach-say::after { content:''; position:absolute; left:23px; bottom:-10px; border:6px solid transparent; border-top:8px solid #fff8df; transform:skewX(-25deg); }
+.coach-say.done { background:#ddffcc; box-shadow:0 3px 0 #20734a; }
+:is(.teaching,.mini-teach) :is(.fx,.toasts,.banner,.hh-tip,.hh-pick,.hh-card,.hh-mash,.hh-radio,.hh-greed,.hh-edge.van,.hh-slot,.hh-hold .hhint,.hh-hold.k-sack span,.bk-msg,.bk-say) { display:none!important; }
+.coach-off { display:none!important; }
+.teaching:not(.running) .touch[data-layout=heist] .t-base::before,.teaching:not(.running) .touch[data-layout=heist] .t-base::after { display:none; }
+.teaching .hh-keys > span { position:relative; background:#39231bd9; color:white; padding:5px; border-radius:9px; }
+.teaching .hh-left { top:calc(99px + var(--st)); }
+.teaching .hh-left .hh-it { display:none; }
+.coach-key, .coach-ring { outline:3px solid #ffcf41; outline-offset:3px; animation:coach-glow 1.25s ease-in-out infinite; }
+.coach-big { scale:1.18; }
+.coach-hand { position:absolute; left:48%; top:52%; width:39px; height:49px; z-index:10; pointer-events:none; transform-origin:45% 12%; animation:coach-tap 1.2s ease-in-out infinite; filter:drop-shadow(1px 2px 1px #43170060); }
+.coach-hand svg { width:100%; height:100%; }
+.coach-hand[data-how=hold] { animation-name:coach-hold; }
+.coach-hand[data-how=drag] { animation-name:coach-drag; }
+.coach-hand[data-how=brake] { animation-name:coach-brake; }
+.coach-say .coach-hand { width:25px; height:32px; top:90%; }
+.hh-keys .coach-hand { top:-34px; rotate:155deg; width:28px; height:35px; }
+@keyframes coach-glow { 50% { outline-offset:7px; outline-color:#fffadf; } }
+@keyframes coach-tap { 0%,70%,100% { transform:translateY(6px) scale(1.06); } 40% { transform:scale(.77); } }
+@keyframes coach-hold { 20%,89% { transform:scale(.75); } }
+@keyframes coach-drag { 0%,15% { translate:0; } 75%,100% { translate:12px -54px; } 100% { opacity:0; } }
+@keyframes coach-brake { 80%,100% { translate:0 42px; } 100% { opacity:0; } }
+@keyframes coach-hit { 0% { translate:-50% -130%; } 65% { translate:-50% 8%; } 100% { translate:-50% 0; } }
+.teaching .hh-clock.coach-hit { animation:coach-hit .43s ease-out; }
+@media(max-width:850px) {
+  .coach-say { font-size:17px; gap:6px; padding:5px 11px 5px 5px; left:calc(9px + var(--sl)); max-width:36%; }
+  .coach-say b { width:30px; height:30px; } .coach-say b .ic { width:26px; height:26px; }
+}
+@media(orientation:portrait), (max-width:550px) {
+  .coach-say { top:calc(89px + var(--st)); max-width:calc(100% - 24px - var(--sl) - var(--sr)); }
+  .teaching .hh-left { top:calc(8px + var(--st)); }
+  .teaching.no-clock .coach-say { top:calc(9px + var(--st)); max-width:calc(100% - 65px - var(--sr)); }
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .coach-say { top:calc(6px + var(--st)); font-size:16px; max-width:34%; }
+  .teaching .hh-left { top:calc(70px + var(--st)); }
+  .coach-hand { width:30px; height:38px; }
+}
+.teaching .ts-tag { display:none!important; }
+.road-teach :is(.eh-pop,.eh-fl,.eh-combo,.fx,.toasts) { display:none!important; }
+.road-teach .eh .eh-stack > .eh-tip { font-size:clamp(16px,2vw,22px); line-height:1.2; padding:6px 10px; }
+.road-teach .eh-tip .kc { position:relative; }
+.road-teach .eh-tip .coach-hand { width:26px; height:33px; top:80%; }
+.coach-hand[data-how=steer] { animation-name:coach-steer; }
+@keyframes coach-steer { 20% { translate:-38px 0; } 75% { translate:38px 0; } }
+
+.teaching .hh-keys.quiet { opacity:1; }
+.coach-say.done::after { border-top-color:#ddffcc; }
+.road-teach .eh.cine .eh-stack { opacity:1!important; }
+.road-teach .eh .eh-stack:has(.eh-tip:not([hidden])) { width:min(35vw,380px); }
+@media(orientation:portrait) { .road-teach .eh .eh-stack:has(.eh-tip:not([hidden])) { width:calc(100vw - 26px - var(--sl) - var(--sr)); } }
+
+.teaching .hh-right .hh-total { transform-origin:80% 40%; }
+.teaching .hh-clock.coach-hit ~ .hh-right .hh-total { animation:coach-pay .68s ease-out; }
+@keyframes coach-pay { from { scale:.5; } 45% { scale:1.35; color:white; } }
+
+@media (max-width:480px) {
+  .teaching .hh-right { width:30vw; }
+  .teaching .hh-total { font-size:clamp(23px,7.8vw,34px); }
+  .teaching .hh-right .hh-total { transform-origin:right; }
+  .teaching .hh-stars .ic { width:4.6vw; height:4.6vw; }
+}
+
+/* 平板、电脑上：气泡放在正上方、字放大。新玩家的眼睛盯着主角，缩在左上角会看漏 */
+@media (min-width:851px) and (min-height:481px) and (orientation:landscape) {
+  .coach-say { left:50%; top:calc(118px + var(--st)); translate:-50% 0; font-size:27px; gap:12px; padding:8px 24px 8px 9px; border-radius:30px; max-width:min(720px,72vw); }
+  .teaching.no-clock .coach-say { top:calc(20px + var(--st)); }
+  .coach-say b { width:50px; height:50px; } .coach-say b .ic { width:42px; height:42px; }
+  .coach-say::after { left:50%; bottom:-13px; border-width:8px; border-top-width:10px; }
+  .teaching .hh-left { top:calc(14px + var(--st)); }
+  .road-teach .eh .eh-stack > .eh-tip { position:fixed; left:50%; top:calc(max(132px,17vh) + var(--st)); translate:-50% 0; font-size:27px; padding:9px 20px; border-radius:14px; width:max-content; max-width:70vw; }
+}

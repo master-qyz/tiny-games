@@ -1,3 +1,4 @@
+import '../ui/coach.css';
 import { CROSS } from '../data/tune.js';
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
 // 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，两侧的飘字归 floats.js。

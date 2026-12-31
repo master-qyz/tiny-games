@@ -268,7 +268,7 @@ export class Carry {
   update(dt) {
     const S = this.S, P = S.player, I = S.interact;
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) { this.combo = 0; this.streak = 0; this._flushGain(); }
-    if (S.phase === 'play' && !P.grab && !P.busy?.lock) { this._throwKey(dt, I.alt ? NOKEY : this._tossBtn()); this._pickup(); this._dock(dt); } else this.toss.cancel();
+    if (S.phase === 'play' && !P.grab && !P.busy?.lock) { this._throwKey(dt, I.alt || S.api?.coach?.active && !S.api.coach.canToss ? NOKEY : this._tossBtn()); this._pickup(); this._dock(dt); } else this.toss.cancel();
     const k = P.held;
     if (k?.kind === 'stack') this._tower(dt, k); else if (k?.kind === 'sack') this._sackFollow(dt, k); else if (ART.has(k?.kind)) this._artFollow(dt, k);
     if (this.cashT > 0 && (this.cashT -= dt) <= 0) this._flushCash();
@@ -297,7 +297,7 @@ export class Carry {
   _dump() { const S = this.S, P = S.player; for (const b of P.emptyBag()) { const a = S.rng() * 6.28; this._drop(b, 'dump', P.pos.x, 0.8, P.pos.z, Math.cos(a) * 1.3 + Math.sin(P.yaw) * 1.5, 1.5, Math.sin(a) * 1.3 + Math.cos(P.yaw) * 1.5, { hold: 3 }); } S.audio.play('drop'); S.floatP(L('倒空背包', 'Bag emptied'), 'info', 0.9); }
   /** 小件靠近自动捡 */
   _pickup() {
-    const S = this.S, P = S.player; if (P.inv > 1.2) return;
+    const S = this.S, P = S.player; if (P.inv > 1.2 || S.api?.coach?.clock?.()) return; // 首趟不让路上的散钞代替按住扫钞
     for (let i = S.items.loose.length - 1; i >= 0; i--) {
       const l = S.items.loose[i]; if (l.hold > 0 || l.y > 0.8 || (l.x - P.pos.x) ** 2 + (l.z - P.pos.z) ** 2 > (l.hammer ? KIT.hammer.pick ** 2 : l.spill ? SPILL.reach ** 2 : 1.35)) continue;
       if (l.hammer) {

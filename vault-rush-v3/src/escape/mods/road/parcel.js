@@ -1,6 +1,6 @@
 // 每趟的快递。按键、排箱、追车都跟场景走，存档只记是否亲手用过。
 import { h, makeRng, clamp, damp, lerp, fxRand } from '../../../core/util.js';
-import { keyText, keyed } from '../../../core/keys.js';
+import { keyed } from '../../../core/keys.js';
 import { L } from '../../../i18n.js';
 import { PARCEL as K } from '../../../data/tune.js';
 import { parcels, choose, chasing } from '../../parcelPlan.js';
@@ -45,23 +45,24 @@ export default class Parcel extends VanTools {
     }
     const k = which || choose(E, this.used, this.rng, this.lesson);
     const first = !this.used.has(k); this.bag.push(k); this.used.add(k); E.relabel();
-    if (this.label) {
+    if (this.label && E.state.d.seen.parcel && !E.tipNow && !E.say.busy) {
       const pt = E.vanAt(), el = this.label; el.textContent = first ? help[k] : L(`拆到${names[k]}！`, `Got ${names[k]}!`); el.hidden = false;
       el.style.left = clamp(pt.x, E.engine.w * .16, E.engine.w * .84) + 'px'; el.style.top = pt.y + 'px'; this.hideAt = E.t + (first ? K.art.tip : K.label);
       el.animate([{ scale:.4, opacity:0 },{ scale:1.2, offset:.6 },{ scale:1 }],180);
     }
-    if (!E.state.d.seen.parcel && !this.taught) {
-      this.taught = true;
-      if (E.teach || E.tipNow) E.floatVan(L(`按 ${keyText('tool')} 用掉`, `Press ${keyText('tool')} to use`), 'info');
-      else { this.tip = keyed(L('按 {tool} 用掉道具','Press {tool} to use the item')); E._tip(this.tip, K.tip); }
-    }
+    if (!E.state.d.seen.parcel && !this.taught) this.lessonTip();
+  }
+  lessonTip() {
+    const E = this.E, k = this.bag[0]; if (!k || E.teach || E.tipNow && E.tipNow !== this.spot) return;
+    this.taught = true;
+    this.tip = keyed(L(`按 {tool} 用${names[k]}`,`Tap {tool} to use ${names[k]}`)); E._tip(this.tip,K.tip,'tool');
   }
   tool() {
     const E = this.E, k = this.bag[0]; if (!k || E.over) return false;
     if (k === 'spring' && (E.van.air || E.fin.jumped)) { E.floatVan(L('落地再弹','Land first'), 'info'); return true; }
     this.bag.shift(); E.relabel(); this.use(k);
     if (!E.rookie) this.gap = K.gap; // 拆了封也用了，下一拨警车来得快一点
-    if (this.tip && E.tipNow === this.tip) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); }
+    if (this.tip && E.tipNow === this.tip) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); E._showKey(null); }
     if (!E.state.d.seen.parcel) { E.state.d.seen.parcel = E.run.no || 1; E.state.touch(); }
     return true;
   }
@@ -86,10 +87,12 @@ export default class Parcel extends VanTools {
   }
   _boxes(dt) {
     const E = this.E, v = E.van;
+    if (!E.state.d.seen.parcel && !this.taught && this.bag.length) this.lessonTip();
     for (const b of this.boxes) {
       if (b.dead) continue;
       if (b.lesson && !isFinite(b.s)) {
         if (E.teach) break;
+        if (!E.state.d.seen.parcel && !this.spotted && !E.tipNow) { this.spotted = true; this.spot = keyed(L('撞问号箱，拆快递！','Hit the ? box for a delivery!')); E._tip(this.spot,K.lesson,'box'); }
         b.s = v.s + Math.max(v.v, E.vRef) * K.lesson; b.x = v.x; b.at = E.t;
       }
       const d = b.s - v.s;
@@ -101,8 +104,8 @@ export default class Parcel extends VanTools {
         this._burst(b); this.take(b.lesson ? 'banana' : null); continue;
       }
       if (d < -v.hl && !b.pull) { b.dead = true; continue; }
-      if(!this.spotted && d < E.vRef*K.tip && !E.state.d.seen.parcel && !b.lesson && !E.teach && !E.tipNow) {
-        this.spotted = true; E.floatVan(L('撞问号箱，拆快递！','Hit the ? box for an item!'),'info');
+      if(!this.spotted && !this.taught && d < E.vRef*K.tip && !E.state.d.seen.parcel && !b.lesson && !E.teach && !E.tipNow) {
+        this.spotted = true; this.spot = keyed(L('撞问号箱，拆快递！','Hit the ? box for a delivery!')); E._tip(this.spot,K.tip,'box');
       }
       const y = (b.y || 0) + .14 + .1 * Math.sin(E.t * 4);
       E.dyn.put(d>K.art.near && this.art.box.far || this.art.box, b.s, b.x, y, .22 * Math.sin(E.t * 3), 0, 0, 1); E.fx.blob(b.s, b.x, y, 0, 1.7, 1.7);

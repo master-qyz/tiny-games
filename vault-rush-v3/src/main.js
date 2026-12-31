@@ -15,7 +15,7 @@ import { State } from './game/state.js';
 import { createRun } from './game/run.js';
 import { isEmpty } from './game/settle.js';
 import { earn, earned } from './game/feats.js';
-import { actDone } from './game/story.js';
+import { actDone, firstCard } from './game/story.js';
 import { blank } from './game/night.js';
 import { canStart } from './game/chain.js';
 import { endWar, warRun } from './game/war.js';
@@ -139,6 +139,12 @@ class Game {
   }
 
   // ---------- 一单的分流 ----------
+  /** 重玩只给银行和撤离一份内存档。老街、自动保存和平台成就始终拿着原档。 */
+  replayFirst() {
+    if (this.switching || this.name !== 'street') return;
+    this.ui.closeAll(); this.practice = new State(null); this.returnMode = this.cur.mode === 'free' ? 'free' : 'title';
+    const d = this.practice.d, run = createRun(d, firstCard(d)); this.practice.depart(run); return this.go('heist',{run});
+  }
   /** 出发。card 为空 = 新存档第一单；opt 见 game/run.js。先写“出门了”并落盘，再转场 */
   async startRun(card, opt) {
     if (card?.kind === 'zero' && !opt?.force && !opt?.packed && !(await this.zeroKit())) return this.go('street', { mode: 'home' }); // 零号金库出门前先配道具，说不去就留在街上
@@ -161,7 +167,7 @@ class Game {
     return this.home(run);
   }
   /** 回街：先落账、落盘，再转场，转场时关掉网页也不丢这一单。够条件再来一家、或者连环劫刚打完一站，先开“不回家”那一页 */
-  async home(run) { const sum = this.state.settle(run); if (pick) return this.pickOne({ run, sum }); this.feats(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
+  async home(run) { if (this.practice) { this.practice = null; return this.go('street',{mode:this.returnMode,fromPractice:true}); } const sum = this.state.settle(run); if (pick) return this.pickOne({ run, sum }); this.feats(run); dropOut(); if (await this.again(run)) return; return this.go('street', { mode: 'home', sum, run }); }
   /** 试玩选关：垫着标题那条街开选关页，挑好就走，打完回到这里 */
   async pickOne(last = null) {
     if (this.state.d.story.finale.act) this.state.load(fresh()); // 刚从终局回来：换回一份新的，别带着打完的街去打信用社
@@ -220,6 +226,7 @@ class Game {
         const lowFirst = this.engine.fastPath && !this.engine.level && Number.isFinite(this.engine.probeMs) && this.engine.probeMs > PACE.spike;
         await breathe(); this.log.enter(name); this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
+        if (RUN.has(name)) this.cur.state = this.practice || this.state;
         await this.cur.enter(params); globalThis.__boot?.go(.97, 2400);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;

@@ -6,6 +6,8 @@ import { warmView } from '../core/warm.js';
 import { breathe, disposeTree, sliceWork } from '../core/engine.js';
 import { clamp, damp, lerp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
+import { Cue } from '../ui/coach.js';
+import { COACH } from '../data/tune/story.js';
 import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
 import { weight, roofValue } from '../game/slots.js';
@@ -212,6 +214,7 @@ export class EscapeScene {
     if (this.finished) return;
     // 慢动作：按真实时间计时，结束后平滑恢复
     if (this.slowT > 0) { this.slowT -= raw; this.game.timeScale = this.slowK; } else this.game.timeScale = Math.min(1, this.game.timeScale + raw * 3.2);
+    if (this.demoKey && !this.over && this.tipNow && !this.say.busy && !this.say.screen?.cur) dt *= COACH.road.slow;
     this.t += dt;
     const van = this.van, I = this.input;
     this.fx.beginFrame(); this.dyn.begin();
@@ -466,21 +469,41 @@ export class EscapeScene {
     this.tipQ = []; this.tipEnd = 0; this.tipNow = null; this.teach = false;
     if (this.state.d.seen.escape) return;
     this.teach = true;
+    const K = COACH.road;
+    // 开车就教转向。再往后三件事仍由原来的队列播，险情说完再接着教。
     this.tipQ = [
-      // [开始时间, 内容, 秒数]。按键画成什么跟着眼下的设备走，玩到一半换手柄也对
-      [2.1, keyed(L('{move} 左右躲车，贴着擦过去有奖金', 'Steer with {move}. Near misses pay')), 3.8],
-      [7, keyed(L('按住 {nitro} 喷氮气，能撞飞小车和警车', 'Hold {nitro} to boost. It sends cop cars flying')), 4],
-      [12.3, keyed(L('警车贴太近？按 {action} 撒钱，路人会堵住它们', 'Cops too close? {action} throws cash. The crowd blocks them')), 4],
+      [K.start, keyed(L('{brake} 刹车','{brake} to brake')), K.read, 'brake'],
+      [K.start, keyed(L('按住 {nitro} 喷氮气','Hold {nitro} to boost')), K.read, 'nitro'],
+      [K.start, keyed(L('按 {action} 撒钱挡追兵','Tap {action} to scatter cash and block cops')), K.read, 'action'],
     ];
+    if (this.hud.tip) { this.demo = new Cue(this,this.hud.tip); this.accel = this.scatter = false; this.ui.bannerEl.hidden = true; }
+    this._tip(keyed(L('{move} 躲车回家','Dodge cars with {move}')),K.read,'move');
+  }
+  _showKey(key) {
+    const D = this.demo, I = this.input, H = this.hud; if (!D) return;
+    this.demoKey = key; this.demoDevice = I.device;
+    if (key === 'nitro') this.accel = true;
+    if (key === 'action') this.scatter = true;
+    for (const el of [I.tb.throw,H.kN]) el.classList.toggle('coach-off',this.teach && !this.accel);
+    for (const el of [I.tb.action,H.kC]) el.classList.toggle('coach-off',this.teach && !this.scatter);
+    for (const el of [I.tb.tool,H.kO]) el.classList.toggle('coach-off',this.teach && !this.state.d.seen.parcel);
+    this.ui.root.classList.toggle('road-teach',!!key);
+    D.demo(key,key === 'move' ? 'steer' : key === 'brake' && I.touch ? 'brake' : key === 'nitro' || key === 'brake' ? 'hold' : 'tap');
+  }
+  skipTips() {
+    this.tipQ.length = 0; this.teach = false; this.tipEnd = 0; this.tipNow = null; this.hud.setTip(null); this._showKey(null);
+    this.state.d.seen.escape = this.state.d.seen.parcel = this.run.no; this.state.touch();
   }
   /** 显示一条教学提示 */
-  _tip(nodes, secs) { this.tipNow = nodes; this.hud.setTip(nodes); this.tipEnd = this.t + secs; }
+  _tip(nodes, secs, key) { this._showKey(null); this.tipNow = nodes; this.hud.setTip(nodes); this.tipEnd = this.t + secs; if (key) this._showKey(key); }
   _tipTick(dt) {
-    if (this.over) return;
-    if (this.tipEnd && this.tipNow && this.say.busy) this.tipEnd += dt; // 被险情预警盖住的时间不算
-    if (this.tipEnd && this.t > this.tipEnd) { this.tipEnd = 0; this.tipNow = null; this.hud.setTip(null); }
+    if (this.over) { if (this.demoKey) { this.hud.setTip(null); this.tipNow = null; this._showKey(null); } return; }
+    if (this.demo && this.demoKey && !this.tipNow) this._showKey(null);
+    if (this.demoKey && this.input.device !== this.demoDevice) this._showKey(this.demoKey);
+    if (this.tipEnd && this.tipNow && (this.say.busy || this.say.screen?.cur)) this.tipEnd += dt; // 被险情预警盖住的时间不算
+    if (this.tipEnd && this.t > this.tipEnd) { this.tipEnd = 0; this.tipNow = null; this.hud.setTip(null); this._showKey(null); }
     if (this.tipEnd) return;
-    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.say.busy) { this.tipQ.shift(); this._tip(q[1], q[2]); } } else if (this.teach) { this.teach = false; this.state.d.seen.escape = this.run.no; } // 三条都播完才算学过
+    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.say.busy) { this.tipQ.shift(); this._tip(q[1], q[2], q[3]); } } else if (this.teach) { this.teach = false; this._showKey(null); this.state.d.seen.escape = this.run.no; } // 三条都播完才算学过
   }
 
   /** 结局已定（冲线庆祝 / 被捕镜头）时不该再弹“弃车逃跑” */
@@ -504,6 +527,7 @@ export class EscapeScene {
     this.road.roadMat.setTier(t); this.road.sideMat.setTier(t); this.dresser.deco?.show(t > 1); this.amb?.show(t > 1);
   }
   exit() {
+    if (this.demo) { this.teach = false; this._showKey(null); this.demo.close(); this.demo = null; }
     let job;
     if (this._q) { this.engine.onQuality.delete(this._q); this._q = null; }
     this._det(false); this.finished = true; this.mods?.dispose(); this.pops?.dispose(); this.hud?.dispose(); this.audio.stopLoops?.(); this.game.timeScale = 1;

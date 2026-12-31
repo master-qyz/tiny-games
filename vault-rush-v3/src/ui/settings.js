@@ -128,7 +128,7 @@ export function openSettings(ctx) {
     if (now.textContent !== text) now.textContent = text;
   };
   refresh(); e.onResize.add(refresh); e.onRate = refresh;
-  const draw = () => fill(box, h('div.sets', rows(ctx, now).filter(Boolean)), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
+  const draw = () => fill(box, h('div.sets', rows(ctx, now).filter(Boolean)), !run && game.name === 'street' && h('div.row-btns', h('button.btn.gold', { type:'button', onclick:()=>game.replayFirst() }, L('重玩第一单教学','Replay the first job tutorial'))), run ? null : saveRows(ctx, draw), isDesk && !run ? h('div.row-btns', h('button.btn.ghost', { type: 'button', onclick: () => askQuit(ctx) }, L('退出到桌面', 'Quit to Desktop'))) : null,
     run ? null : h('p.fine', L('字体：站酷庆科黄油体、思源黑体、Lilita One、Barlow（OFL 许可）。三维：three.js（MIT）。', 'Fonts: ZCOOL QingKe HuangYou, Noto Sans SC, Lilita One, Barlow (OFL). 3D: three.js (MIT).')), logButton(ctx), verRow(ctx, run));
   // 手柄切到鼠标时选项没变，别在按下和抬起之间把鼠标底下的按钮换掉。
   let touch = input.touch, pad = input.pad.on; const change = () => { if (touch !== input.touch || pad !== input.pad.on) { touch = input.touch; pad = input.pad.on; draw(); } };
@@ -151,6 +151,7 @@ const table = (ctx, scene) => {
 const howto = () => [h('h3', L('八种搬法', 'Eight ways to haul')), h('ul.how', METHOD_ORDER.map((m) => h('li', icon(m), h('span', h('b', METHODS[m].name), METHODS[m].desc))))];
 /** 退出这一单的后果。同一副牌退过一次以上，留多少按结算同一条算 */
 function cost(ctx) {
+  if (ctx.game.practice) return L('退出教学，不动存档。','Leave practice? Your save stays unchanged.');
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');
   if (run?.plan?.mini) return L('车上没有货，什么也不丢。这一单还留在桌上。', 'Nothing on board to lose. The job stays on your table.');
   if (run?.warOf) return L('这次不算，那封战书随时能再打。', "This try won't count. You can take that dare again any time.");
@@ -178,6 +179,7 @@ export function openPause(ctx, { onresume, onquit }) {
     buttons: [
       { text: L('继续', 'Resume'), focus: true, act: resume },
       { text: L('设置', 'Settings'), kind: 'ghost', act: () => { openSettings(ctx); return false; } },
+      ...(game.cur?.teach || game.cur?.demoKey || game.cur?.tut?.canSkip ? [{ text:L('跳过教学','Skip tutorial'), kind:'ghost', act:()=>{ const S = game.cur; if (S.api?.coach) S.api.coach.skip(); else if (S.tut) S.tut.skip(); else S.skipTips(); resume(); } }] : []),
       { text: L('退出这一单', 'Leave This Job'), kind: 'ghost', act: () => { confirmBox(ctx, { title: L('退出这一单？', 'Leave this job?'), body: cost(ctx), yes: L('退出这一单', 'Leave This Job'), no: L('再想想', 'Not Yet') }).then((y) => { if (y) { close(); over(); onquit(); } }); return false; } },
       ...(isDesk ? [{ text: L('退出到桌面', 'Quit to Desktop'), kind: 'ghost', act: () => { askQuit(ctx); return false; } }] : []),
     ],

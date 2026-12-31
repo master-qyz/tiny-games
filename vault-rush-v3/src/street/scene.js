@@ -75,13 +75,13 @@ export class StreetScene {
 
   // ---------------------------------------------------------------- 进街
   /** mode：title 标题页 | home 打完一单回来（sum 是结算） | free 直接逛（跳过没演的） | garage 逛，先开底子页。show：指定放哪一段大演出 */
-  async enter({ mode = 'free', sum = null, show = null } = {}) {
+  async enter({ mode = 'free', sum = null, show = null, fromPractice = false } = {}) {
     // 在小票前离开过，旧演出队列不能带进新一趟。没演完的从存档重排。
     const { state, game, ui, engine, audio } = this, gone = game.back; game.back = null; this.after = this.rest = null; this.mode = 'enter'; this.show = show; this.sum = sum || gone?.sum || null; this.note = [];
     if (gone) this.note.push([gone.kind === 'war' ? L('那封战书没打完，还在布告栏上', "You left a dare halfway. It's still on the board.") : L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
-    const { d } = state, calm = (this.calm = mode === 'free' || mode === 'garage'); if (calm) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;
-    this.snap = this.sum?.snap || d.street.snap; visit(state, !!sum, this.home); if (d.stat.runs) lineup(d); state.touch(); this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = 0;
+    const { d } = state, calm = (this.calm = mode === 'free' || mode === 'garage'); if (calm && !fromPractice) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;
+    this.snap = this.sum?.snap || d.street.snap; if (!fromPractice) { visit(state, !!sum, this.home); if (d.stat.runs) lineup(d); state.touch(); } this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = 0;
     this.el = h('div.st', { 'data-mode': 'enter' }); ui.screen.append(this.el); await this._build(); this.shape();
     this.talk = new Talk({ folk: this.folk, host: ui.hud, camera: this.lens, save: () => state.d, audio }); this.runner = this._runner(); this.hud = mountShell(this);
     this.offs = [state.bus.on('change', () => this._changed()), bind(this)]; const size = () => this._size(), qual = () => this.town?.quality(); engine.onResize.add(size); engine.onQuality.add(qual); this.offs.push(() => { engine.onResize.delete(size); engine.onQuality.delete(qual); });
@@ -311,7 +311,7 @@ export class StreetScene {
   // ---------------------------------------------------------------- 离开
   exit() {
     this.haul?.dispose(); this.haul = null; this.mode = 'gone'; focus.lock(false); this.close(true); this._closeTicket(); this.runner?.dispose(); this.pane?.dispose(); this.pane = null; for (const f of this.offs.splice(0)) f?.(); this.leaveGarage(); this.door?.remove(); this.door = null; this.talk?.dispose(); this.hud?.dispose(); this.holds.clear(); if (this.fx) this.fx.n = 0; this._caption(null);
-    for (const [n] of HUM) if (LOOP_NAMES.includes(n)) this.audio.loop(n, 0); this.town?.unpreview(); this.scene = this.street; this.camera = this.lens; this.el?.remove(); this.state.touch();
+    for (const [n] of HUM) if (LOOP_NAMES.includes(n)) this.audio.loop(n, 0); this.town?.unpreview(); this.scene = this.street; this.camera = this.lens; this.el?.remove(); if (!this.game.practice) this.state.touch();
   }
   dispose() {
     this.job = null; this.garage?.dispose(); this.garage = null; this.folk?.dispose(); this.town?.dispose(); this.light?.dispose(); if (this.fx) disposeTree(this.fx.object); this.town = this.folk = this.light = this.cam = null;

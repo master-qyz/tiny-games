@@ -32,7 +32,7 @@ const mark = (d, id) => { d.seen[K(id)] ||= d.stat.runs || 1; };
 export const follow = (id, d) => (id === 'go' ? goal(d, 'skill') : id === 'kit' ? { id: 'kit', text: L('看看带了什么道具', "See which gadgets you're carrying"), have: 0, need: 1, unit: 'n', go: { page: 'kit', key: null }, reward: L('随时能换，不花钱', 'Swap any time, for free'), extra: true, lv: 0 } : null);
 
 /** 手：食指尖在 (20, 3)，朝上。猫爪手套的红袖口 */
-const HAND = '<svg viewBox="0 0 48 60"><path d="M14.500 8.500a5.500 5.500 0 0 1 11 0V24l3 .6c1-1.600 4-1.500 5.200.7 1.800-1 4.300 0 4.800 2 2.400-.3 4 1.300 4 3.700v7c0 5-2.500 9-5.500 11H17.500c-2-3-6-8.500-9.800-13.500-2.500-3.600 1.800-7 4.800-4.300l2 2z" fill="#fffaf0" stroke="#3a1d12" stroke-width="2.600" stroke-linejoin="round"/><path d="M28.500 25v6M33.800 26v5.500M38.600 28v5" stroke="#3a1d12" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M15.500 48.500h23a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-23a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z" fill="#ef4a2a" stroke="#3a1d12" stroke-width="2.600"/></svg>';
+import { HAND } from '../../ui/coach.js';
 
 export function mountGuide(S, U, bar) {
   const { state } = S, dim = h('i.gd-dim'), hand = h('span.gd-hand', { html: '<i></i>' + HAND }), title = h('b'), why = h('span'), tip = h('div.gd-tip', { role: 'status' }, title, why), el = h('div.guide', { hidden: true, 'aria-live': 'polite' }, dim, hand, tip); U.el.append(el);

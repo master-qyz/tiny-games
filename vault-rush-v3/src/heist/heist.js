@@ -128,7 +128,7 @@ export class HeistScene {
     if (n.sec > 0 && n.text) this._lost(n.sec, n.text, n.x, at?.y || 0, n.z); this.bus.emit('noise', n); return n;
   }
   /** 只扣钟，不算响声（老虎吐币、插件的代价） */
-  hurry(sec, text, at) { if (this.out || !(sec > 0)) return; this.time = Math.max(0.01, this.time - sec); const P = this.player.pos; if (text) this._lost(sec, text, at?.x ?? P.x, at?.y || 0, at?.z ?? P.z, true); }
+  hurry(sec, text, at) { if (this.api.coach?.clock() || this.out || !(sec > 0)) return; this.time = Math.max(0.01, this.time - sec); const P = this.player.pos; if (text) this._lost(sec, text, at?.x ?? P.x, at?.y || 0, at?.z ?? P.z, true); }
   _lost(sec, text, x, y, z, clock = !this.alarm) {
     _v.set(x, y + 2.3, z); if (!clock) { this.ui.floatAt(_v, this.camera, text, 'bad', 0.95); return; }
     const n = sec < 1 ? sec.toFixed(1) : String(Math.round(sec * 10) / 10); this.ui.floatAt(_v, this.camera, L(`-${n}秒 ${text}`, `-${n}s ${text}`), 'bad', 1.15); this.hud.lost(sec, text);
@@ -170,7 +170,7 @@ export class HeistScene {
 
   // ---------------------------------------------------------------- 流程
   _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this._t0 = this.t; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); this.mods.call('start');
-    const p = this.run.plan; if (p.hint) this.audio.play(p.hint === 'pot' ? 'potgong' : 'squawk'); if (p.say && !p.big && !p.mini && !p.act && !/\.tier\d$/.test(p.beat)) this.ui.toast(L(...p.say), 'info', 4000); // 今晚第一次碰上的规矩，开场说一句。档位规矩、大活各有自己的插件说
+    const p = this.run.plan; if (p.hint) this.audio.play(p.hint === 'pot' ? 'potgong' : 'squawk'); if (p.say && !this.tut.early && !this.api.coach?.active && !p.big && !p.mini && !p.act && !/\.tier\d$/.test(p.beat)) this.ui.toast(L(...p.say), 'info', 4000); // 今晚第一次碰上的规矩，开场说一句。档位规矩、大活各有自己的插件说
   }
   /**
    * 拉铃，重复叫没事。cause：'clock' = 钟自己走完；别的（trophy beam tiger …）都是提前响，钟照走。
@@ -209,16 +209,18 @@ export class HeistScene {
     if (!this.run || this.phase === 'boot' || this.phase === 'done') return;
     if (this._peek) { for (const [o, v, c] of this._peek) { o.visible = v; o.frustumCulled = c; } this._peek = null; }
     if (this.bit) { this.bit.tick(rawDt); return; }
+    if (this.tut.hold > 0) { this.tut.wait(rawDt); return; }
     if (this.hs > 0) { this.hs -= rawDt; dt *= 0.05; }
     if (this.phase === 'intro') dt *= this.show.rate();
     // 碰撞、输入和视线每步照走。触屏只给旁人骨骼、光锥外观和面板限频，攒足时间再推进。
     this.paint += dt; this.hudTime += rawDt; const full = !this.engine.coarse || this.phase !== 'play' || this.hudTime >= PACE.hud || this.t === 0 || this.crack.lock;
     this.poseDt = full ? this.paint : 0;
     this.t += dt; const P = this.player, inp = this.input, live = this.phase !== 'intro'; this.show.update(dt, rawDt);
+    if (this.api.coach?.tour) { this.api.coach.look(rawDt); this.paint = this.hudTime = 0; return; }
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
     if (this.phase === 'play') {
       const k = this.run.kit;
-      if (inp.btn('tool').pressed && this.mods.gadget(k.tool,'tool')) this.bus.emit('tool', k.tool);
+      if ((!this.api.coach?.active || this.api.coach.canFlash) && inp.btn('tool').pressed && this.mods.gadget(k.tool,'tool')) this.bus.emit('tool', k.tool);
       if (k.tool2 && inp.btn('tool2').pressed && this.mods.gadget(k.tool2,'tool','tool2')) this.bus.emit('tool', k.tool2);
     }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;
@@ -244,7 +246,7 @@ export class HeistScene {
     const run = this.run, s = Math.ceil(this.time), was = this._tick, talk = this.clockTalk && !this.alarm; if (s === was) return; this._tick = s;
     for (const k of TIME.radio) if (s <= k && was > k && run.time > k + 6) this.bus.emit('clock', k); // 一声巨响可能一口气扣掉好几秒，跨过去也算
     if (talk && s > 0) { if (s <= 10) this.audio.play('tick', { rate: s <= 5 ? 1.2 : 1 }); if (s <= 15) this.audio.play('heartbeat', { vol: 0.5 + (15 - s) * 0.03 }); }
-    if (talk && !this._said && this.t > 1 && run.time - this.time > 2) { this._said = 1; this.hud.radio(L('收到警报，马上出发！', 'Got the alarm. On our way!')); }
+    if (talk && !this.tut.early && !this._said && this.t > 1 && run.time - this.time > 2) { this._said = 1; this.hud.radio(L('收到警报，马上出发！', 'Got the alarm. On our way!')); }
   }
   _wanted() { this.audio.play('guardshout'); this.ui.toast(L(`通缉升级 · ${this.stars()} 星`, `Wanted level up · ${this.stars()} stars`), 'bad', 1500); }
   /** 平时放哪首：地点卡片写了 music、曲子也登记了就放它；铃响以后一律放警报段 */
@@ -258,7 +260,7 @@ export class HeistScene {
 
   exit() { this.audio.stopLoops(); const job = this.teardown(true); this.input.setLayout(null); return job; }
   teardown(leaving = false) {
-    if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); const job = disposeTree(this.scene, leaving && this.engine); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
+    if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.tut?.clear(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); const job = disposeTree(this.scene, leaving && this.engine); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
     for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'bitStock', 'puddles', 'vanField']) this[k] = null;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); this.cam = this.hud = this._peek = null; // 旧场景整个松手：以前一直抱到下一单进门，几十兆画布和模型陪着老街白占
     return job;

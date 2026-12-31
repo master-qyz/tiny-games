@@ -57,3 +57,11 @@ export const TIER = {                        // 二、三档的规矩（2.8 节�
   turns: { open:5, lap:.8 },                                   // 每道开几秒、两道同时开几秒
   scale: { limit:100, step:40, n:4, sec:6 },                   // 多重会响（heft）、一块配重抵多少、几块、响几秒
 };
+
+// 兔子带班。秒数按游戏时间，路线间距按银行里的米。
+export const COACH = {
+  height:2, shot:2.35, zoom:.68, pan:5, ready:.45, read:2.6, stamp:.75, warn:2.3, show:6, big:12, extra:23, late:19,
+  tall:3, scoop:10, front:.85, aim:3.9, line:.8, near:1.05, spin:.7, sparks:8, shake:.25, rest:2.2, safe:2.4, slide:3, bounce:1.6, dodge:4.5, flash:5.5,
+  trail:{ max:46, gap:.92, width:.92, turn:1.3, drift:1.25, tick:.35, r:.43, height:.14 },
+  road:{ start:1, read:3.5, slow:.52 }, later:2, pause:1.6
+};

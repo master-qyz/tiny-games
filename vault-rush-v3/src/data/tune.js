@@ -8,7 +8,7 @@ export * from './tune/rooms.js';    // ROOM DOOR NAP RULE TRUCK RELIC
 export * from './tune/kit.js';      // KIT PRICE NOISE MATE SKILL ROAD DEAL CHAIN
 export * from './tune/street.js';   // STREET
 export * from './tune/special.js';  // SPECIAL TIGER DOLL PRESS CRANE
-export * from './tune/story.js';    // STORY BIG FINALE HOME LAMP WAR ROADLEN TIER
+export * from './tune/story.js';    // STORY BIG FINALE HOME LAMP WAR ROADLEN TIER COACH
 export * from './tune/input.js';    // LOOK PAD
 export * from './tune/toss.js';     // TOSS
 export * from './tune/models.js';   // PAPER_FIT PROP_FIT

@@ -112,6 +112,15 @@ export class Crew {
         if (k === 1) { w.pass = null; if (!u) { w.in = true; w.ch.root.visible = false; S.audio.play('board',{vol:.5}); } } continue;
       }
       let act = 'none', still = true; w.calm = Math.max(0, w.calm - dt); if (w.hopV > 0 || w.y > 0) { w.hopV -= 16 * dt; w.y = Math.max(0, w.y + w.hopV * dt); if (w.y === 0) w.hopV = 0; }
+      // 老板还没学会搬，兔子先做向导，不抢架上的钱。复用伙计原来的走路和挥手。
+      const c = S.api.coach;
+      if (live && c?.active && w === c.helper && (c.step < 6 || w.state === 'post' && c.help)) {
+        if (c.help && c.goal && w.state === 'post') {
+          if (!this._walk(w,dt)) { this._pose(w,dt,w.moved,'none'); continue; }
+          w.yaw = Math.atan2(c.goal.x-w.x,c.goal.z-w.z); act = 'wave';
+        } else if (w.state === 'post') { w.focus = w.path = null; w.state = 'idle'; }
+        w.vx = w.vz = 0; this._pose(w,dt,0,act); continue;
+      }
       if (w.focus && (S.t >= w.focus.end || !live)) w.focus = null;
       if (w.fall > 0) { w.fall -= dt; w.vx = w.vz = 0; this._pose(w, dt, 0, 'none', 'stun'); continue; }
       if (live && !this.brave && w.scare <= 0 && w.calm <= 0 && !BUSY.has(w.state) && S.guards.near(w.x, w.z, MATE.scareR)) { this.scare(w); w.calm = MATE.calm; }

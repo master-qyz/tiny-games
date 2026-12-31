@@ -200,6 +200,7 @@ export class BreakIn {
     const S = this.S, E = this.e, W = S.engine.w, H = S.engine.h; if (!E) return;
     if (!E.burst.hidden) { this.bu += dt; const u = this.bu / this.bs, k = u < 0.24 ? easeOutBack(u / 0.24) : u < 0.8 ? 1 + (u - 0.24) * 0.12 : 1.07 * (1 - ((u - 0.8) / 0.2) ** 2); E.burst.style.transform = `translate(${this.bx.toFixed(1)}px,${this.by.toFixed(1)}px) translate(-50%,-50%) rotate(${(-7 + u * 5).toFixed(1)}deg) scale(${Math.max(0, k).toFixed(3)})`; if (u >= 1) E.burst.hidden = true; }
     if (!E.say.hidden) { const b = E.say, w = (this.sw ||= b.offsetWidth), hh = (this.sh ||= b.offsetHeight); this.su = (this.su || 0) + dt; const A = this.sayAt; if (A) _c.set(A.x, A.y, A.z); else _c.set(S.player.pos.x, S.player.pos.y + 1.95, S.player.pos.z); S.engine.project(_c, S.camera, _p); const x = clamp(_p.x + w * 0.24, w / 2 + 10, W - w / 2 - 10), y = Math.max(hh + H * 0.08, _p.y - 12); b.style.setProperty('--tx', clamp(_p.x - x + w / 2, 26, w - 26).toFixed(0) + 'px'); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${(easeOutBack(clamp(this.su / 0.2, 0, 1)) * (this.sk || 1)).toFixed(3)})`; }
+    if (S.api.coach && !S.state.d.seen.skipCoach) E.msg.hidden = true;
     if (!E.msg.hidden) this._msg(dt, this.over ? 1 : (this.t - fly) / 0.5);
   }
   /** 「警报已发出」：先在画面中间砸下来，再缩小飞进顶上的倒计时 */
@@ -216,7 +217,7 @@ export class BreakIn {
     resetExit(S); S.door.smash(); if (skip) S.people.settle(); for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); } S.level.vaultDoor?.set(1); S.audio.loop('engine', 0);
     if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(L.x, 0, L.z); P.vx = P.vz = 0; P.yaw = 0; P.ch.root.rotation.set(0, 0, 0); this._listen(false); if (this.sky) { this.sky.removeFromParent(); this.sky.geometry.dispose(); this.sky.material.map.dispose(); this.sky.material.dispose(); this.sky = null; S.scene.background.copy(this.bg[0]); }
-    for (const p of S.people.list) S.rf.hide.push(p.ch.root); S.cam.lens(36); const e = this.e; e.burst.hidden = e.skip.hidden = true; if (skip || !this.sayT) { e.say.hidden = true; this.sayT = 0; } this.root.classList.add('off'); S.ui.bannerEl.hidden = true;
+    for (const p of S.people.list) S.rf.hide.push(p.ch.root); S.cam.lens(36); const e = this.e; e.burst.hidden = e.skip.hidden = true; if (skip || !this.sayT) { e.say.hidden = true; this.sayT = 0; } this.root.classList.add('off'); if (S.api.coach) S.hud.root.classList.remove('show'); S.ui.bannerEl.hidden = true;
     this._hold(); for (const [g, , , , , , near] of this.men) { g.think = 0; if (near) { S.guards.stunG(g, 0.8); g.stun = 0.8; g.calm = true; } } if (!this.done.slap) S.audio.play('alarm'); this.bell = 1; S.light.panic = 0.5; /* 在哪一秒跳过，铃和红光都从同一个数开始褪 */ if (skip) { S.hud.root.classList.remove('show'); S.cam.home(); if (e.msg.hidden && !this.done.msg) { e.msg.hidden = false; this.mu = 0; } } S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.d.seen.bkAct = this.id; S.state.save(); S._startPlay();
   }
   /** 封路的卷闸：低机位正好从大门那道的横梁底下看出去，主角跃起时脸就在梁后面；走廊里那道更是贴着镜头，竖屏上占掉半个画面。头两个镜头先收起来，切回俯视再摆上 */
