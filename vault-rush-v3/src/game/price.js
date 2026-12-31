@@ -29,7 +29,7 @@ export function lockTake(item, f) {
 const adds = (m) => ({ hoop: m.hoop ? PRICE.hoop * (m.board ? PRICE.bankShot : 1) : 0, chain: m.hoop && m.chain > 1 ? top(PRICE.chain.step * (m.chain - 1), PRICE.chain.max) : 0, breath: m.breath ? PRICE.breath : 0, through: m.through ? PRICE.through : 0, perfect: m.perfect ? PRICE.perfect : 0 });
 /** 装车倍率。m = { hoop 投进的, board 打板, chain, breath 一口气, through 让一让, perfect 完好 } */
 export function loadK(item, m) { if (EXEMPT.has(item.type) || item.m?.fake) return 1; let s = 0; const a = adds(m || {}); for (const k in a) s += a[k]; return 1 + top(s, PRICE.loadCap); }
-/** 装上车的价钱（整数）。base 已含地点倍率和件数；van 只问是不是小跑车；镇店货“差一点”才上车的 m.close 多半成 */
+/** 装上车的价钱（整数）。base 已含镇店货系数和件数；van 只问是不是小跑车；镇店货“差一点”才上车的 m.close 多半成 */
 export const itemValue = (base, item, m, van) => Math.round(base * (item.q ?? 1) * top((item.k || 1) * loadK(item, m), PRICE.itemCap) * (item.type === 'trophy' && (m?.close || item.m?.close) ? PRICE.close : 1) * (isRoadster(van) ? PRICE.roadster : 1));
 const isRoadster = (van) => !!van && (van.shell === 'roadster' || !!van.roadster);
 

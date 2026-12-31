@@ -22,7 +22,7 @@ export async function drive({ skill = 'normal', seed = 1, max = 140, ...o }) {
   await globalThis.__enter({ seed, ...o }); const G = __vr, E = G.cur, gross = E.gross, top = E.van.maxHp; let t0 = -1, mem = null, hurt = 0, hp = E.van.hp;
   const r = __bots.run({ skill: 'normal', road: skill, seed: seed * 13 + 7, max, only: ['road'], each: (S, t) => { if (t0 < 0 && S.police.active) t0 = S.t; if (S.van.hp < hp) hurt += hp - S.van.hp; hp = S.van.hp; return !!G._res; } });
   mem = r.drivers.length; const run = E.run, c = E.count;
-  return { ok: !!run.escaped, done: r.ended || !!G._res, errors: r.errors, bots: mem, T: +E.t.toFixed(2), end: E.plan.total, s: +E.van.s.toFixed(2), lost: run.lost / gross, near: run.nearCash / gross, nm: run.nearMiss, hp: run.escaped ? run.armorLeft : 0, hurt: hurt / top, why: E.loseKind || '', fin: run.jumped ? '飞桥' : run.beatTrain ? '抢道' : E.fin?.over ? '飞火车' : E.fin?.torn ? '撞门' : E.fin?.res || '', kills: E.police.kills, hits: c.hits, throws: c.throws, rams: c.rams || 0, copAt: +t0.toFixed(2), stars: run.stars };
+  return { ok: !!run.escaped, done: r.ended || !!G._res, errors: r.errors, bots: mem, T: +E.t.toFixed(2), end: E.plan.total, s: +E.van.s.toFixed(2), lost: run.lost / gross, near: run.nearCash / (gross * run.mult || 1), nm: run.nearMiss, hp: run.escaped ? run.armorLeft : 0, hurt: hurt / top, why: E.loseKind || '', fin: run.jumped ? '飞桥' : run.beatTrain ? '抢道' : E.fin?.over ? '飞火车' : E.fin?.torn ? '撞门' : E.fin?.res || '', kills: E.police.kills, hits: c.hits, throws: c.throws, rams: c.rams || 0, copAt: +t0.toFixed(2), stars: run.stars };
 }
 /** 页面里：装一个把每个钩子都写上的假插件，把一趟里该发生的事都逼出来，数一数叫了几次、次序对不对、返回值管不管用 */
 export async function hooks() {

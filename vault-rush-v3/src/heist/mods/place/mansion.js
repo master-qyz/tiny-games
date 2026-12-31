@@ -87,7 +87,7 @@ export default class Mansion {
   static order = 100;
   constructor(S) {
     const sp = S.run.sp || {}, map = S.level.map, G = S.grid, bed = S.level.slots.bed?.[0] || { x: G.X(map.bed[0]), z: G.Z(map.bed[1]), yaw: 0 }, at = sp.spot || map.doll.at; this.S = S; this.first = sp.first !== false; this.bed = { x: bed.x, z: bed.z, yaw: bed.yaw || 0 };
-    this.breath = new Breath(); this.mouth = mouthOf(S.run.stats.vanSlots) * S.run.mult; this.doll = new Doll(this, { x: G.X(at[0]), z: G.Z(at[1]) }); this.errs = 0; this.asleep = true; this.why = null; this.clicks = 0; this.saw = 0; this.loud = 0; this.told = {}; this.talk = new Talk(S);
+    this.breath = new Breath(); this.mouth = mouthOf(S.run.stats.vanSlots); this.doll = new Doll(this, { x: G.X(at[0]), z: G.Z(at[1]) }); this.errs = 0; this.asleep = true; this.why = null; this.clicks = 0; this.saw = 0; this.loud = 0; this.told = {}; this.talk = new Talk(S);
     const r = (map.rooms || []).find((q) => q.id === 'bed'), d = r?.doors.find((q) => q.id === 'main') || r?.doors[0]; this.room = r?.id; this.door = d ? { x: G.X(d.at[0] + (d.n - 1) / 2), z: G.Z(d.at[1]), w: d.n * 2 } : null;
     const M = this; S.mods.provide('host', {
       asleep: () => M.asleep, slip: (why) => M.slip(why), wake: (why) => M.wake(why), locksOf: (n) => M.locksOf(n), can: () => M.can(), breath: this.breath, bed: this.bed, get errs() { return M.errs; }, get layer() { return M.doll.layer; }, get lock() { return M.doll.lock; }, get st() { return M.doll.st; }, get x() { return M.doll.x; }, get z() { return M.doll.z; },

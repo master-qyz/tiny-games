@@ -50,28 +50,20 @@ export function makeRng(seed = 1) {
 }
 
 const UNITS = [[1e20, Z('垓')], [1e16, Z('京')], [1e12, Z('兆')], [1e8, Z('亿')], [1e4, Z('万')]], UNITS_EN = [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-/** 英文大数：一万以下写全（9,850），以上三位有效数字、往下取——不会显示得比实际多，买不起时才不迷惑 */
-function short(n) {
-  for (const [u, name] of UNITS_EN) if (n >= u) { const v = n / u, k = v >= 100 ? 1 : v >= 10 ? 10 : 100, t = Math.floor(v * k + 1e-9) / k; return (t >= 1e3 ? t.toLocaleString('en-US') : String(t)) + name; }
-  return String(n);
+/** 中英文都按三位有效数字往下取，免得差一元就显示成付得起。加一点点只补浮点尾差，满千单位保留整数和逗号。 */
+function short(n, units) {
+  for (const [u, name] of units) if (n >= u) { const v = n / u, k = v >= 100 ? 1 : v >= 10 ? 10 : 100, t = Math.floor(v * k + 1e-9) / k; return (t >= 1e3 ? t.toLocaleString('en-US') : String(t)) + name; }
 }
 /** 大数：中文 8450 → "8,450"、12500 → "1.25万"；英文 12345 → "12.3K" */
 export function fmtIn(en, n) {
   if (!isFinite(n)) return '∞';
   const neg = n < 0 ? '-' : '';
   n = Math.abs(n);
-  if (en && n >= 1e4) return neg + short(n);
-  for (const [u, name] of UNITS) {
-    if (n >= u) {
-      const v = n / u;
-      const s = v >= 1000 ? Math.floor(v).toLocaleString('en-US') : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
-      return neg + (s.includes('.') ? s.replace(/\.?0+$/, '') : s) + name;
-    }
-  }
+  if (n >= (en ? 1e3 : 1e4)) return neg + short(n, en ? UNITS_EN : UNITS);
   return neg + (n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toLocaleString('en-US'));
 }
 export const fmt = (n) => fmtIn(EN, n);
-export const money = (n) => (n < 0 ? '-$' : '$') + fmt(Math.abs(n));
+export const money = (n) => (n < 0 ? '-$' : '$') + fmt(Math.round(Math.abs(n)));
 export const pct = (v, d = 0) => (v * 100).toFixed(d) + '%';
 export const mmss = (t) => {
   t = Math.max(0, t);

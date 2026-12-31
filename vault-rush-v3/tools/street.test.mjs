@@ -29,12 +29,12 @@ test('整条街加起来正好 40 处：全买、全搬、全送', () => {
 test('同一单结算两次只算一次，队列也只推一次', () => { const d = save(); d.street.build = [{ k: 'shop', id: 'tea', to: 1, at: 0, on: 5 }]; const r = go(d, 'win'), was = JSON.stringify(d); settle(d, r); assert.equal(JSON.stringify(d), was); assert.equal(homecoming(d, d.street.snap).unveils.length, 1); });
 test('被抓、空车、中途退出：下注的照样揭幕', () => { for (const end of ['bust', 'empty', 'quit']) { const d = save(); d.street.shops.tea = 1; assert.ok(buy(d,'shop:tea').ok); go(d, end); const h = homecoming(d, d.street.snap); assert.deepEqual(h.unveils.map((x) => [x.id, x.from, x.to]), [['tea', 1, 2]], end); assert.equal(shopLv(d, 'tea'), 2); } });
 test('老物件只负责开门，二级和三级都要花钱', () => {
-  const A = save(); A.street.shops.tea = 2; assert.equal(wants(A,'tea'),null); const before = A.cash; assert.ok(buy(A,'shop:tea').ok); assert.equal(before - A.cash,90000); landed(A,5); assert.equal(shopLv(A,'tea'),3); assert.deepEqual(homecoming(A,null).unveils,[{ k:'shop',id:'tea',from:2,to:3 }]);
+  const A = save(); A.street.shops.tea = 2; assert.equal(wants(A,'tea'),null); const before = A.cash; assert.ok(buy(A,'shop:tea').ok); assert.equal(before - A.cash,4500000); landed(A,5); assert.equal(shopLv(A,'tea'),3); assert.deepEqual(homecoming(A,null).unveils,[{ k:'shop',id:'tea',from:2,to:3 }]);
   const B = save(); B.street.shops.tea = 1; B.relics.home.parrot = 3; landed(B, 4); assert.equal(shopLv(B, 'tea'), 1); assert.ok(buy(B, 'shop:tea').ok); landed(B, 5); assert.deepEqual(homecoming(B, null).unveils, [{ k: 'shop', id: 'tea', from: 1, to: 2 }]);
 });
 test('牌子只摆找回来的铺子，钱不够、占满、正在盖和第三级都看得到', () => {
   const d = fresh(0); assert.deepEqual(offers(d),[]); d.story.ch = 2; d.relics.home.pot = 1; d.street.returned.noodle = 2; assert.ok(offers(d).some((o) => o.id === 'noodle')); assert.ok(!offers(d).some((o) => o.id === 'tea')); assert.ok(offers(d).every((o) => o.state === 'poor' && o.cost === price(d,o.key)));
-  d.cash = 1e6; assert.ok(offers(d).every((o) => o.state === 'can')); assert.ok(buy(d,'shop:noodle').ok); assert.ok(buy(d,'shop:noodle').ok); buy(d,'plaza:lamp',2); const st = Object.fromEntries(offers(d).map((o) => [o.id,o.state])); assert.equal(st.noodle,'here'); assert.equal(st.lamp,'here'); assert.equal(st.chess,'queue');
+  d.cash = 5e7; assert.ok(offers(d).every((o) => o.state === 'can')); assert.ok(buy(d,'shop:noodle').ok); assert.ok(buy(d,'shop:noodle').ok); buy(d,'plaza:lamp',2); const st = Object.fromEntries(offers(d).map((o) => [o.id,o.state])); assert.equal(st.noodle,'here'); assert.equal(st.lamp,'here'); assert.equal(st.chess,'queue');
   const L = save(7); for (const id of SHOP_IDS) L.street.shops[id] = 2; for (const id of PLAZA_BUY) L.street.plaza[id] = { at: 0, on: 1 }; assert.equal(offers(L).length,SHOP_IDS.length); assert.ok(offers(L).every((o) => o.to === 3)); for (const o of offers(save(4))) assert.notEqual(canBuy(save(4), o.key).why, 'chapter');
 });
 test('几档：按处数走，只升不降；第五档只看金猫回没回家', () => {

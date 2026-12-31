@@ -10,7 +10,7 @@ t('镇店货不被踢',()=>a.equal(plan([C('trophy',4,100,{trophy:true})],0,gold
 t('老物件不占格',()=>a.deepEqual(plan([gold()],0,C('relic',0,0,{free:true})),{pick:[],lose:0}));
 t('最多 12 件：第 13 件换最便宜的',()=>{const c=[...Array.from({length:11},gold),cash()],p=plan(c,3,C('watch',.5,1600),{max:12});a.equal(p.pick.length,1);a.equal(p.pick[0].type,'cash')});
 t('最多 12 件：更便宜的不收',()=>a.equal(plan(Array.from({length:12},gold),3,cash(),{max:12}),null));
-t('整批算：一袋硬币 1 格换 8 捆',()=>{const p=plan(Array.from({length:96},cash),0,C('coin',1,1400));a.equal(p.pick.length,8)});
+t('整批算：一袋金币 1 格换 8 捆',()=>{const p=plan(Array.from({length:96},cash),0,C('coin',1,1400));a.equal(p.pick.length,8)});
 t('rest：第一件亏、整趟赚',()=>{const c=[C('pallet',8,8000)];a.equal(plan(c,0,gold()),null);a.ok(plan(c,0,gold(),{rest:Array.from({length:15},gold)}))});
 t('随机：腾出的总够，踢的总比进来的便宜',()=>{for(let i=0;i<4000;i++){const c=Array.from({length:3+i%20},()=>[cash,gold,()=>C('coin',1,1400*(1+Math.random())),()=>C('painting',4,9000*Math.random())][Math.random()*4|0]()),room=Math.random()*2,n=C('x',[.125,.5,1,4,8][i%5],Math.random()*14000),p=plan(c,room,n);if(!p)continue;const g=p.pick.reduce((s,q)=>s+q.slots,0);a.ok(room+g>=n.slots-1e-6);if(p.pick.length)a.ok(p.lose<n.value);a.equal(new Set(p.pick).size,p.pick.length)}});
 

@@ -11,7 +11,7 @@ const src = (f) => import(new URL('../../src/' + f, import.meta.url)); await src
 const P = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : k === 'data' ? new Uint8ClampedArray(4) : typeof k === 'string' && /width|height|length|size/i.test(k) ? 1 : P()), set: () => true, apply: () => P(), construct: () => P() });
 for (const k of ['document', 'window', 'navigator', 'localStorage', 'matchMedia', 'Image', 'FontFace']) if (!(k in globalThis)) Object.defineProperty(globalThis, k, { value: P(), configurable: true, writable: true });
 const warn = console.warn; console.warn = () => {};
-const [{ Grid }, { planLevel, SPOT }, furn, { Areas, rectOf, spanOf, windowsOf }, { fillMap }, banks, special, zero, deal, { SAFE_DROPS, UNIT }, { CHASE }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'heist/rooms/areas.js', 'data/maps/index.js', 'data/maps/banks.js', 'data/maps/special.js', 'data/maps/zero.js', 'game/deal.js', 'data/rooms.js', 'data/tune/chase.js'].map(src));
+const [{ Grid }, { planLevel, SPOT }, furn, { Areas, rectOf, spanOf, windowsOf }, { fillMap }, banks, special, zero, deal, { SAFE_DROPS, UNIT }, { CHASE }, { ECO }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'heist/rooms/areas.js', 'data/maps/index.js', 'data/maps/banks.js', 'data/maps/special.js', 'data/maps/zero.js', 'game/deal.js', 'data/rooms.js', 'data/tune/chase.js', 'data/tune/eco.js'].map(src));
 console.warn = warn;
 export { Grid, planLevel, Areas, rectOf, spanOf, deal, SAFE_DROPS };
 /** 这一批新地图，缺省字段按总表的办法补好。总表还指着旧图的时候也查得了 */
@@ -239,7 +239,7 @@ export function auditBank(id, n = 60, draw = null) {
   const say = B.say(0), w = world(raw, deal.build(id, { map: raw, seed: 1, tier: 2 })); for (const [k, [cx, cz, want, r = 0.42]] of Object.entries(raw.claims?.routes || {})) { const g = countRoutes(w.G, { x: w.G.front.x, z: w.G.front.z + 0.5 }, w.p([cx, cz]), r); if (g.length < want) say(`去${k}只有 ${g.length} 条路，想要 ${want} 条`); }
   return { id, n, bad: B.list(), lane, empty, cuts, ways: ways.sort((p, q) => p - q), ms: performance.now() - t0 };
 }
-const value = (l, map) => (l.kind === 'trophy' ? 12000 * (map.jack || 1) : l.kind === 'box' ? 6 * 1856 : (UNIT[l.kind] || 0) * (['cash', 'till', 'cart', 'gold', 'coins'].includes(l.kind) ? l.n : 1));
+const value = (l, map) => (l.kind === 'trophy' ? 12000 * ECO.FACE * (map.jack || 1) : l.kind === 'box' ? 6 * 1856 * ECO.FACE : (UNIT[l.kind] || 0) * (['cash', 'till', 'cart', 'gold', 'coins'].includes(l.kind) ? l.n : 1));
 /** 货分几处：离得不到 3.5m 的算一处。太集中就没得选 */
 function spread(w, say, F) {
   const rest = w.plan.loot.map((l) => ({ l, v: value(l, w.raw) })).sort((p, q) => q.v - p.v), total = rest.reduce((a, s) => a + s.v, 0), G = [], near = (p, q, d) => Math.hypot(p.x - q.x, p.z - q.z) < d;

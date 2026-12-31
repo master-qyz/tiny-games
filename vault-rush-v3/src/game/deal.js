@@ -4,7 +4,7 @@
 import { sheet } from './layout.js';
 import { MAPS } from '../data/maps/index.js';
 import { UNIT, BOXES, CART, CARDS, PILE, BAD, N, FIX, SLACK, FIT, FILL, BIG, TOP, NIGHT, FIRST, DRESS, DRESS_WALL, ICON, ICONS_MAX } from '../data/rooms.js';
-import { SPECIAL } from '../data/tune.js';
+import { ECO, SPECIAL } from '../data/tune.js';
 import { LOOT } from '../data/loot.js';
 import { MAXN, stock } from '../data/special.js';
 import { dealNooks } from './nooks.js';
@@ -41,9 +41,11 @@ export function dealRooms(o) {
   return price(o, rooms, r, { locks, relicRoom });
 }
 
+// 地图上的总额和覆盖单价都是配货分。展柜先还原包数，免得两包珠宝标出两个价。
+const units = (map, table = UNIT) => map.unit ? { ...table, ...Object.fromEntries(Object.entries(map.unit).map(([k,v]) => [k, table === UNIT && k === 'case' ? Math.round(v * ECO.FACE / UNIT.case) * UNIT.case : v * ECO.FACE])) } : table;
 /** 牌 → 钱 → 点位。先按区分钱，再一间间装；装不下的挪去别间 */
 function price(o, rooms, r, { locks, relicRoom }) {
-  const { map, id } = o, U = { ...UNIT, ...map.unit }, S = map.share, T = map.total, F = FILL[id], def = Object.fromEntries(map.rooms.map((q) => [q.id, q])), share = (q) => def[q.id].w * CARDS[q.card].m;
+  const { map, id } = o, U = units(map,ECO.stock), face = units(map), S = map.share, T = map.total * ECO.FACE, F = FILL[id], def = Object.fromEntries(map.rooms.map((q) => [q.id, q])), share = (q) => def[q.id].w * CARDS[q.card].m;
   let spill = 0; for (const z of ['near', 'deep']) { const list = rooms.filter((q) => def[q.id].zone === z), sum = list.reduce((a, q) => a + share(q), 0); for (const q of list) q.budget = sum ? (S[z] * T * share(q)) / sum : 0; if (!sum) spill += S[z] * T; }
   if (spill) { const all = rooms.reduce((a, q) => a + share(q), 0); for (const q of rooms) q.budget += (spill * share(q)) / all; }
   let left = 0; for (const q of rooms) {
@@ -54,7 +56,7 @@ function price(o, rooms, r, { locks, relicRoom }) {
   if (o.fakes) forge(rooms, id, U);
   for (const q of rooms) {
     dress(q, def[q.id]); delete q.free; q.hints = hintsOf(q, relicRoom === q.id);
-    q.trap = q.card === 'M'; q.nap = q.card === 'W'; q.key = q.card === 'E' && locks.length > 0; q.budget = Math.round(q.budget); q.sum = Math.round(q.loot.reduce((a, l) => a + worth(l, U), 0));
+    q.trap = q.card === 'M'; q.nap = q.card === 'W'; q.key = q.card === 'E' && locks.length > 0; q.budget = Math.round(q.budget); q.sum = Math.round(q.loot.reduce((a, l) => a + worth(l, face), 0));
   }
   return { seed: o.seed, night: o.night || 'plain', jack: rooms.find((q) => q.card === 'J')?.id ?? null, locks: [...locks], relicRoom, rooms, left, sum: rooms.reduce((a, q) => a + q.sum, 0) };
 }
@@ -104,7 +106,7 @@ function dress(q, def) { const D = DRESS[def.style || 'vault']; let w = 0; q.pro
 const COUNT = { cash: 'cash', till: 'cash', cart: 'cash', gold: 'gold', coins: 'coins', sack: 'coins' }, PACK = { box: () => BOXES, case: (U) => Math.round(U.case / LOOT.jewel.value) };
 /** 一条 loot 折成一处货：n 几件、value 这一处一共值多少（一件的价 = value / n）。没写件数的按这家的 fill 算；镇店货、老物件、值班椅、假画不算钱 */
 function item([type, cx, cz, yaw = 0, o = {}], room, map) {
-  const U = { ...UNIT, ...map.unit }, c = COUNT[type], n = c ? o.n ?? map.fill?.[type] ?? (type === 'cart' ? CART : 1) : PACK[type]?.(U) ?? 1, v = o.fake ? 0 : c ? U[c] * n : U[type] || 0;
+  const U = units(map), c = COUNT[type], n = c ? o.n ?? map.fill?.[type] ?? (type === 'cart' ? CART : 1) : PACK[type]?.(U) ?? 1, v = o.fake ? 0 : c ? U[c] * n : U[type] || 0;
   return { type, cx, cz, yaw, room, n, fake: !!o.fake, value: Math.round(v) };
 }
 /** 断路先试哪一处：这家头一回断路先试正门；以后排在上次断过的后面，轮着来；plan.cutAt 指定了就把它放第一个。最后断不断得成由 chase 按真的路量 */
@@ -116,7 +118,7 @@ const dealt = (map) => !!map?.rooms?.some((r) => r.spots), sumOf = (items) => it
 /**
  * 一晚的牌，永远返回同一个形状。place 地图 id（null 或没有的图返回空牌）；plan = story.planNight 的结果；last / lastCut = save.hand 里记的上一晚；
  * relic 今晚的老物件 id | null；tier 第几档；slots 今晚车厢几格（特殊地点的货量跟着车位走）；map 直接给一张图（体检、调试用），不给就去总表里取
- * nooks = 今晚的零碎点位（game/nooks.js），不进 items、不算进 total；total = 全场底价，不含镇店货；dealt 的六家里它约等于 map.total × (1 − share.jack)
+ * nooks = 今晚的零碎点位（game/nooks.js），不进 items、不算进 total；total = 全场底价，不含镇店货；dealt 的六家里它约等于 map.total × ECO.FACE × (1 − share.jack)
  */
 export function build(place, { plan = {}, seed = 1, night = 'plain', last = null, lastCut = null, relic = null, tier = 1, slots = 0, layout = null, map = layout ? sheet(layout, seed) : MAPS[place] } = {}) {
   if (!map) return { seed, night: 'plain', rooms: [], items: [], trophyRoom: null, locks: [], relicRoom: null, cutOrder: [], nooks: [], total: 0 };

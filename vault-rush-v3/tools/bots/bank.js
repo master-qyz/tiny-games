@@ -77,7 +77,7 @@ export class Bot {
     return best;
   }
   /** 还锁着的房，v = 开它大约值多少（屋里的货只算三成：搬不完，还得走过去） */
-  rooms() { const S = this.S; return S.areas.rooms.filter((r) => r.locked).map((r) => ({ r, v: (S.run.hand.rooms.find((h) => h.id === r.id)?.sum || 0) * S.run.mult * 0.3 })); }
+  rooms() { const S = this.S; return S.areas.rooms.filter((r) => r.locked).map((r) => ({ r, v: (S.run.hand.rooms.find((h) => h.id === r.id)?.sum || 0) * 0.3 })); }
   // ---- 每步 ----
   step(dt) {
     const S = this.S, b = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }; if (S.phase !== 'play') return b; const P = S.player, H = P.held, p = P.pos; this.press = Math.max(0, this.press - dt);
@@ -176,7 +176,7 @@ globalThis.__botRun = (opt = {}) => {
     const P = S.player; if (P && (!isFinite(P.pos.x) || !isFinite(P.pos.z))) throw new Error('玩家坐标 NaN'); if (opt.until?.(S, bot)) break;
   } } finally { [V.finishHeist, V.input.bot, globalThis.__bot] = keep; if (own) S.noise = n0; else delete S.noise; off(); }
   const val = run.cargo.reduce((a, c) => a + c.value, 0);
-  return { bank: run.place.id, spills: S.carry?.spilled || 0, loose: S.items?.loose?.filter((l) => l.spill).length || 0, secs: +(i / hz).toFixed(1), ended, busted: run.busted, value: val, clear: +(run.clear * 100).toFixed(1), load: +(S.van ? S.van.ratio * 100 : 0).toFixed(0), ratio: +(val / run.par).toFixed(2), haul: +(haul / S.van.cap).toFixed(2), trophy: !!run.chase?.home, left: run.left, swapped: run.swapped, how: run.how, n: run.cargo.length, count: { ...run.count }, boxes: run.boxes, rooms: { n: run.rooms.opened, locks: run.rooms.locks, drilled: run.rooms.drilled, key: run.rooms.keyUsed }, hoops: run.hoops, bestStack: run.bestStack, perfectArt: run.perfectArt, stars: run.stars, overT: +run.overT.toFixed(1), quietMax: +run.quietMax.toFixed(0), loud: run.loud, grabs: run.grabs, noise: +ev.noise.toFixed(1), why: ev.why, guards: ev.maxGuards, fail: bot.fail, stuck: +bot.maxStuck.toFixed(1), idle: +(bot.idleMax || 0).toFixed(1), ms: Math.round(performance.now() - t0) };
+  return { bank: run.place.id, spills: S.carry?.spilled || 0, loose: S.items?.loose?.filter((l) => l.spill).length || 0, secs: +(i / hz).toFixed(1), ended, busted: run.busted, value: val, clear: +(run.clear * 100).toFixed(1), load: +(S.van ? S.van.ratio * 100 : 0).toFixed(0), ratio: +(val * run.mult / run.par).toFixed(2), haul: +(haul / S.van.cap).toFixed(2), trophy: !!run.chase?.home, left: run.left, swapped: run.swapped, how: run.how, n: run.cargo.length, count: { ...run.count }, boxes: run.boxes, rooms: { n: run.rooms.opened, locks: run.rooms.locks, drilled: run.rooms.drilled, key: run.rooms.keyUsed }, hoops: run.hoops, bestStack: run.bestStack, perfectArt: run.perfectArt, stars: run.stars, overT: +run.overT.toFixed(1), quietMax: +run.quietMax.toFixed(0), loud: run.loud, grabs: run.grabs, noise: +ev.noise.toFixed(1), why: ev.why, guards: ev.maxGuards, fail: bot.fail, stuck: +bot.maxStuck.toFixed(1), idle: +(bot.idleMax || 0).toFixed(1), ms: Math.round(performance.now() - t0) };
 };
 
 register('bank', {

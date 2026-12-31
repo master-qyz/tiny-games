@@ -43,7 +43,7 @@ test('4000 封真打过的单子来回无错：25 个字，每一格都原样回
     const code = CODES[i], got = readWar(code), w = got.war, K = r.kit; assert.match(code, /^([0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/); assert.equal(got.ok, true); assert.equal(got.old, false); assert.equal(w.code, code);
     assert.deepEqual([w.place, w.ch, w.tier, w.seed, w.manifest], [r.place.id, Math.min(6, r.ch), r.tier, r.seed, r.night.manifest]); assert.equal(w.job, r.night.take ? r.night.bounty : null); assert.equal(w.ev, r.night.hits && EVS.includes(r.night.hint) ? r.night.hint : null);
     assert.deepEqual([...w.kit.items].sort(), [...K.items].sort()); assert.deepEqual([...w.kit.crew].sort(), K.crew.filter((c) => !c.seat).map((c) => c.id).sort()); assert.equal(w.kit.seat, K.crew.find((c) => c.seat).id); assert.deepEqual(w.score, scoreOf(r)); assert.equal(w.std, false);
-    assert.ok(Math.abs(cashOf(w) - grossOf(r)) <= r.par / 1000, '红纸上的钱和小票差不到千分之一把尺子'); for (const k in seen) seen[k].add(k === 'seat' ? w.kit.seat : w[k]);
+    assert.ok(Math.abs(cashOf(w) - grossOf(r)) * r.mult <= r.par / 1000, '红纸和车上同报票面，差值折现后不到千分之一把尺子'); for (const k in seen) seen[k].add(k === 'seat' ? w.kit.seat : w[k]);
   });
   assert.equal(seen.place.size, 6); assert.equal(seen.ch.size, 6); assert.equal(seen.tier.size, 3); assert.ok(seen.manifest.size >= 6, [...seen.manifest].join()); assert.equal(seen.ev.size, 4); assert.equal(seen.job.size, 6); assert.ok(seen.last.size >= 4); assert.ok(seen.cut.size >= 6); assert.ok(seen.bad.size >= 3); assert.ok(new Set(CODES).size > 3990);
 });

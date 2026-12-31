@@ -9,7 +9,7 @@ import { SOON } from '../src/data/ready.js';
 import { DEAL, MATE } from '../src/data/tune.js';
 import { fresh } from '../src/game/fresh.js';
 import { build, makeRng, nightsOf } from '../src/game/deal.js';
-import { fairGear, par } from '../src/game/eco.js';
+import { fairGear, mult, par } from '../src/game/eco.js';
 import { createRun } from '../src/game/run.js';
 import { settle } from '../src/game/settle.js';
 import * as N from '../src/game/night.js';
@@ -44,7 +44,7 @@ test('每家、每种货单、每种突发，都至少还有三条委托可选�
 test('做得到的底线：按新地图真发出来的货量，每家每种货单都有做得到的委托', () => {
   const got = {}; for (const p of order) for (const m of OK[p]) for (let s = 1; s <= 40; s++) for (const tier of [1, 3]) { const h = build(p, { plan: { on: [], locks: p === 'corner' ? 0 : 2 }, seed: s * 91, night: m, tier, slots: 20, map: BANK_MAPS[p] }), can = JOBS.filter((b) => !N.clash(b, m, null, p) && N.feasible({ place: p, tier, bounty: b }, h.items)); assert.ok(can.length >= 3, `${p} ${m} 只剩 ${can}`); for (const b of can) (got[b] ||= new Set()).add(p); }
   assert.deepEqual([...got.twelve].sort(), ['central', 'jewel', 'museum', 'reserve', 'savings']); assert.ok(got.twotrips.size >= 5); for (const b of ['forty', 'silent', 'encore']) assert.equal(got[b].size, 6);
-  const c = { place: 'central', tier: 1, bounty: 'twelve' }, one = (value, n = 1) => ({ type: 'gold', n, value }); assert.equal(N.feasible(c, [one(1, 12)]), false); assert.equal(N.feasible(c, [one(1e6)]), true); assert.equal(N.feasible({ ...c, bounty: 'twotrips' }, [one(1e5, 1), { ...one(1e7), fake: true }]), true, '假画不算'); assert.equal(N.feasible({ ...c, bounty: 'twotrips' }, [{ ...one(1e7), fake: true }]), false); assert.equal(N.feasible({ ...c, bounty: null }, [one(1)]), true); assert.equal(N.feasible(c, []), true, '还没有地图的地方不拦');
+  const c = { place: 'central', tier: 1, bounty: 'twelve' }, one = (value, n = 1) => ({ type: 'gold', n, value }); assert.equal(N.feasible(c, [one(1, 12)]), false); assert.equal(N.feasible(c, [one(1e8)]), true); assert.equal(N.feasible({ ...c, bounty: 'twotrips' }, [one(1e7, 1), { ...one(1e7), fake: true }]), true, '假画不算'); assert.equal(N.feasible({ ...c, bounty: 'twotrips' }, [{ ...one(1e7), fake: true }]), false); assert.equal(N.feasible({ ...c, bounty: null }, [one(1)]), true); assert.equal(N.feasible(c, []), true, '还没有地图的地方不拦');
 });
 test('头一回出的小新鲜一定在卡上：货单、真下雨、那条委托', () => {
   for (const m of LISTS.slice(1)) for (const p of order.filter((x) => OK[x].includes(m))) for (let i = 0; i < 8; i++) { const d = save(6, i + 1); d.night.hist = ['plain', 'plain']; assert.equal(night(d, [p], [{ treat: 'list.' + m }])[0].manifest, m); }
@@ -52,7 +52,7 @@ test('头一回出的小新鲜一定在卡上：货单、真下雨、那条委�
   for (const b of JOBS) for (let i = 0; i < 20; i++) { const c = night(save(4, i + 1), ['central'], [{ treat: 'job.' + b }])[0]; assert.equal(c.bounty, b); assert.ok(!N.clash(b, c.manifest, c.hint, 'central')); }
 });
 test('主线没放出来的不出：只有平常货单、没有突发和委托的那几晚', () => { const d = save(2), o = { allow: { lists: ['plain'], events: [], jobs: [] } }, [a, b] = night(d, ['savings', 'corner'], [o, o]); for (const c of [a, b]) { assert.equal(c.manifest, 'plain'); assert.equal(c.hint, null); assert.equal(c.hits, false); assert.equal(c.bounty, null); assert.equal(c.pay, 0); } const [x, y] = night(d, ['corner', 'corner'], [{ allow: { lists: ['plain', 'payday'], events: ['rain'], jobs: ['forty'] } }, { allow: { lists: ['plain', 'payday'], events: ['rain'], jobs: ['forty'] } }]); assert.notEqual(x.manifest, y.manifest); assert.equal(x.bounty, 'forty'); assert.equal(y.bounty, null, '只有一条就只给一张'); });
-test('奖金：尺子的几成、取整好看；门槛比奖金的来源低', () => { for (const p of order) for (const tier of [1, 2, 3]) for (const b of JOBS) { const c = { place: p, tier, bounty: b }, ch = placeOf(p).chapter, v = N.bountyPay(c), P = par(p, tier, ch); assert.ok(Math.abs(v / P - DEAL.pay[b]) < .03, `${p} ${b} ${v}`); assert.equal(v % 10 ** (String(v).length - 3), 0, String(v)); assert.ok(N.floorOf(c) < P * .5); } assert.equal(N.bountyPay({ place: 'corner', tier: 1, bounty: null }), 0); assert.ok(N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 6) > N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 1), '老银行跟着涨'); });
+test('奖金：尺子的几成、取整好看；门槛比奖金的来源低', () => { for (const p of order) for (const tier of [1, 2, 3]) for (const b of JOBS) { const c = { place: p, tier, bounty: b }, ch = placeOf(p).chapter, v = N.bountyPay(c), P = par(p, tier, ch); assert.ok(Math.abs(v / P - DEAL.pay[b]) < .03, `${p} ${b} ${v}`); assert.equal(v % 10 ** (String(v).length - 3), 0, String(v)); assert.ok(N.floorOf(c) * mult(p,tier,ch) < P * .5); } assert.equal(N.bountyPay({ place: 'corner', tier: 1, bounty: null }), 0); assert.ok(N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 6) > N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 1), '老银行跟着涨'); });
 
 // ---------- 整副 ----------
 test('同一颗种子同一副牌；抽过就不再抽；中途退出不换，打完才换', () => {

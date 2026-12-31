@@ -6,7 +6,8 @@ import { MANIFESTS, OK, EVENTS, BOUNTIES, CLASH, NOT_AT, NOT_WITH } from '../dat
 import { LOOT } from '../data/loot.js';
 import { DEAL, MATE, STORY } from '../data/tune.js';
 import { makeRng, nightsOf } from './deal.js';
-import { mult, par, round } from './eco.js';
+import { mult, par } from './eco.js';
+import { roundPay } from '../data/gear.js';
 import { crewList } from './kit.js';
 import { tonight } from './relics.js';
 import { previewHand } from './run.js';
@@ -24,16 +25,16 @@ export const blank = (o) => ({ id: `${o.kind || 'bank'}:${o.place}`, place: 'cor
 export const clash = (job, manifest, ev, place) => CLASH.some(([id, m, e, p]) => id === job && (m.includes(manifest) || e.includes(ev) || p.includes(place)));
 /** 这种突发今晚能不能出在这家。on = 今晚生效的规矩 */
 export const eventOk = (ev, place, on = []) => !NOT_AT[ev]?.includes(place) && !NOT_WITH[ev]?.some((r) => on.includes(r));
-/** 接了委托至少要装回多少钱才算做到（防空手领钱） */
-export const floorOf = (card, ch = placeOf(card.place).chapter) => Math.round((DEAL.floor[card.bounty] || 0) * par(card.place, card.tier, ch));
+/** 接了委托至少要装回多少票面的货才算做到（防空手领钱） */
+export const floorOf = (card, ch = placeOf(card.place).chapter) => Math.ceil((DEAL.floor[card.bounty] || 0) * par(card.place, card.tier, ch) / (mult(card.place, card.tier, ch) || 1));
 /** 委托的奖金，卡上直接写这个数。ch 第几章，不给就按那家自己的章 */
-export const bountyPay = (card, ch = placeOf(card.place).chapter) => (card.bounty ? round(DEAL.pay[card.bounty] * par(card.place, card.tier, ch)) : 0);
+export const bountyPay = (card, ch = placeOf(card.place).chapter) => (card.bounty ? roundPay(DEAL.pay[card.bounty] * par(card.place, card.tier, ch)) : 0);
 /**
  * 这副货做不做得到那条委托。items = previewHand(…).items；镇店货在里面的 value 是 0，这里按地点补上
  * 十二件：全场最贵那十二件要有门槛的 1.3 倍；两趟：最值钱的两处加起来要够门槛（一处一趟）；别的只要全场够门槛
  */
 export function feasible(card, items, ch = placeOf(card.place).chapter) {
-  if (!card.bounty || !items?.length) return true; const p = placeOf(card.place), k = mult(p, card.tier, ch), need = floorOf(card, ch), big = (a, n) => a.sort((x, y) => y - x).slice(0, n).reduce((s, v) => s + v, 0) * k;
+  if (!card.bounty || !items?.length) return true; const p = placeOf(card.place), need = floorOf(card, ch), big = (a, n) => a.sort((x, y) => y - x).slice(0, n).reduce((s, v) => s + v, 0);
   const spots = items.filter((i) => !i.fake).map((i) => (i.type === 'trophy' ? { v: LOOT.trophy.value * p.trophyMul, n: 1 } : { v: i.value, n: Math.max(1, i.n) }));
   if (card.bounty === 'twelve') return big(spots.flatMap((s) => Array(Math.min(s.n, DEAL.pieces)).fill(s.v / s.n)), DEAL.pieces) >= need * DEAL.safe;
   return big(spots.map((s) => s.v), card.bounty === 'twotrips' ? DEAL.trips : Infinity) >= need;

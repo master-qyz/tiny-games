@@ -1,3 +1,4 @@
+import { ECO } from '../data/tune/eco.js';
 import '../ui/coach.css';
 // 金库 HUD。主次：翻牌倒计时 > 车上赃款 > 底部"还能拿多少"（手里 + 车厢）；星级、挣脱、悬赏只留字，不垫底板。
 // 操作仪表：开锁转盘、水平仪（叠金）、力度条（抛袋）、按住进度（票签底色 + 触屏按键外圈）；体力画在角色身边，用到才出现。
@@ -65,7 +66,7 @@ export class Hud {
       (E.clock = h('div.hh-clock', (E.cl = h('small', L('安保到达', 'Guards in'))), (this.flip = new FlipClock()).el, (E.road = h('div.road', h('i.ln'), h('i.bnk', { html: BANK }), (E.car = h('div.tr', h('i.pc', { html: COP }))))), h('div.fuse', (E.fuse = h('i'))),
         (E.radio = h('div.hh-radio', { hidden: true }, icon('siren'), h('i.wv', h('i'), h('i'), h('i')), (E.radioT = h('span')))))),
       (E.greed = h('div.hh-greed', { hidden: true }, h('small', L('现在拿', 'Take now')), (E.gx = h('b.num')), (E.gn = h('i.num')))),
-      (E.right = h('div.hh-right', h('small', L('车上赃款', 'Loot aboard')), (E.total = h('b.hh-total.num', '$0')))),
+      (E.right = h('div.hh-right', h('small', L('车上货值', 'Cargo value')), (E.total = h('b.hh-total.num', '$0')))),
       (E.pause = h('button.hh-pause', { 'aria-label': L('暂停', 'Pause'), onclick: () => S.game.pause(true) }, icon('pause'))),
       (E.tut = h('div.hh-tut', { hidden: true })), (E.card = h('div.hh-card', { hidden: true })),
       (E.stat = h('div.hh-stat', (E.hold = h('div.hh-hold')),
@@ -153,7 +154,7 @@ export class Hud {
     const n = S.stars(); if (this.c.st !== n) { const old = this.c.st ?? n; this.c.st = n; [...E.stars.children].forEach((s, i) => { s.classList.toggle('on', i < n); if (i >= old && i < n) this.kick(s, 'star'); }); }
     this.set('hn', E.heartN, String(P.hearts)); { const n = S.haz.flashes; if (E.flash.hidden === n > 0) E.flash.hidden = !(n > 0); this.set('fn', E.flashN, String(n)); }
     // 车内总额
-    this.shown = Math.abs(S.van.value - this.shown) < 1 ? S.van.value : damp(this.shown, S.van.value, 7, dt); if (this.set('tv', E.total, money(Math.round(this.shown))) && S.van.value !== this._tv) { if (S.van.value > (this._tv || 0)) this.kick(E.total, 'pop'); this._tv = S.van.value; }
+    this.shown = Math.abs(S.van.value - this.shown) < ECO.FACE ? S.van.value : damp(this.shown, S.van.value, 7, dt); if (this.set('tv', E.total, money(Math.round(this.shown))) && S.van.value !== this._tv) { if (S.van.value > (this._tv || 0)) this.kick(E.total, 'pop'); this._tv = S.van.value; }
     if ((this._lt0 = (this._lt0 || 0) - dt) <= 0) { this._lt0 = 0.1; this._load(P); }
     this.cls('kq', E.keys, 'quiet', S.t > 26); if (!E.radio.hidden && this._narrow()) E.radio.hidden = true;
     this._hold(P); this._stamina(P); this._tip(dt); this._edges(dt); this._edgeFx(dt);

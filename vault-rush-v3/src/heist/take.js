@@ -22,7 +22,7 @@ export class Take {
   /** 此刻的加价因素。插件在 price 钩子里往里填；HUD 的“现在拿 ×1.4”读的也是它 */
   now() { const f = this.f, S = this.S, r = S.run; f.over = S.out ? r.overT : null; f.belled = S.alarm; f.ticker = !!r.kit.has.ticker; f.quiet = S.quiet; f.ghost = f.loupe = f.cheer = false; S.mods.call('price', f); return f; }
   /** 一件的底价，不含任何倍率 */
-  unit(type) { const r = this.S.run; return LOOT[type].value * r.mult * (type === 'trophy' ? r.place.trophyMul : 1); }
+  unit(type) { const r = this.S.run; return LOOT[type].value * (type === 'trophy' ? r.place.trophyMul : 1); }
   base(it) { return it.v ?? this.unit(it.type); }
   /** 手里这件现在值多少（飘字、比价、换货预览都用它） */
   worth(it) { return itemValue(this.base(it) * it.n, it, null, null); }

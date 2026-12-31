@@ -5,7 +5,7 @@
 import { clamp, easeOutCubic, fill, h, money } from '../../core/util.js';
 import { focus } from '../../core/focus.js';
 import { L } from '../../i18n.js';
-import { CHAIN, STORY } from '../../data/tune.js';
+import { CASH, CHAIN, STORY } from '../../data/tune.js';
 import { BIGJOBS } from '../../data/bigjobs.js';
 import { bigReady } from '../../game/story.js';
 import { variety } from '../../game/night.js';
@@ -40,7 +40,7 @@ export function openChain(ctx, { run = null } = {}) {
     // ---------------------------------------------------------------- 一站打完
     /** 这一晚的四家：打完的写进了钱包多少，下一家写多给几成 */
     const road = (got, next, bad) => h('ol.cj-road', Array.from({ length: CHAIN.max }, (_, i) => { const k = i + 1, on = k <= got.length, fail = bad && k === got.length; return h('li' + (fail ? '.bad' : on ? '.on' : k === next ? '.next' : ''), { style: { '--i': i } }, h('i', fail ? icon('close') : on ? icon('check') : k), h('b', L(`第 ${k} 家`, `Stop ${k}`)), h('span.num', on ? '+' + money(got[i]) : L(`多给 ${pct(CHAIN.bonus[i])}`, `+${pct(CHAIN.bonus[i])} pay`))); }));
-    const count = (el, to, sound) => { if (ui.instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = money(to); return; } const t0 = performance.now(), secs = clamp(Math.log10(to + 10) * .2, .5, 1.3); let tick = 0; const go = (t) => { const k = clamp((t - t0) / 1000 / secs, 0, 1); el.textContent = money(to * easeOutCubic(k)); if (k < 1) { if (t - tick > 60) { tick = t; audio.play('count', { vol: .4 }); } raf = requestAnimationFrame(go); } else { audio.play(sound); kick(el, 'slam'); } }; raf = requestAnimationFrame(go); };
+    const count = (el, to, sound) => { if (ui.instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = money(to); return; } const t0 = performance.now(), secs = clamp(Math.log10(to / CASH + 10) * .2, .5, 1.3); let tick = 0; const go = (t) => { const k = clamp((t - t0) / 1000 / secs, 0, 1); el.textContent = money(to * easeOutCubic(k)); if (k < 1) { if (t - tick > 60) { tick = t; audio.play('count', { vol: .4 }); } raf = requestAnimationFrame(go); } else { audio.play(sound); kick(el, 'slam'); } }; raf = requestAnimationFrame(go); };
     const purse = (got, text) => { const n = h('b.num', '$0'); return [h('div.cj-sum', icon('cash'), h('div', h('span', text), n)), () => count(n, got.reduce((a, v) => a + v, 0), got.length >= CHAIN.max ? 'bigwin' : 'total')]; };
     /** 借来的几样，今晚一直带着 */
     const bag = () => { const t = tempKit(d); return t.length ? h('div.cj-bag', h('span', L('借来的', 'On loan')), t.map((id) => h('i.cj-it', { style: { '--hue': hueOf(id) } }, pic(id), TEXT[id].name))) : null; };

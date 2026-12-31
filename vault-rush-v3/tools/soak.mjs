@@ -18,7 +18,7 @@ try {
   result.device=await p.evaluate(async opt=>{
     const V=__vr,E=V.engine,A=V.audio,I=E.renderer.info;
     V.again=async()=>false; E.frozen=true; E.renderer.debug.checkShaderErrors=false; A.unlock(); await A.ctx.resume();
-    V.state.d.seed=13; V.state.d.cash=50000; V.state.d.stat.runs=V.state.d.stat.wins=2; V.state.d.story.ch=6; V.state.d.seen.escape=1; V.state.touch(); V.state.save();
+    V.state.d.seed=13; V.state.d.cash=2500000; V.state.d.stat.runs=V.state.d.stat.wins=2; V.state.d.story.ch=6; V.state.d.seen.escape=1; V.state.touch(); V.state.save();
     const {canBuy}=await import('/src/game/eco.js'), {Bot}=await import('/tools/bots/bank.js');
     const cost={}; window.__cost=()=>{const o={...cost};for(const k in cost)delete cost[k];return o;};
     for(const k of ['touch','save','stringify']){

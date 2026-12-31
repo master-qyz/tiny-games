@@ -62,7 +62,7 @@ test('柜台、门线和外院不落货，没有落脚地就留在包里', () =>
   }
   G.solidBox(x - 3, z - 3, x + 3, z + 3, { tag: 'wall' }); assert.equal(spill(S.carry, 1, 0, 1), 0); assert.equal(S.player.bag.length, 32);
 });
-test('保安撞掉金条、硬币袋、画，原物带着原价回手，轻碰画只晃', () => {
+test('保安撞掉金条、金币袋、画，原物带着原价回手，轻碰画只晃', () => {
   for (const [type, sound] of [['gold', 'goldfall'], ['coin', 'land'], ['painting', 'drop']]) {
     const S = room(0), C = S.carry, P = S.player, it = S.take.make(type, { kind: type }), q = { it, h: { type } }; S.take.got(it);
     if (type === 'gold') P.held = { kind: 'stack', bars: [q], pend: 0 };
@@ -80,7 +80,7 @@ test('只有在倒下的门板下面才算被拍中，门口不落货', () => {
     assert.equal(S.items.loose.length, n); collect(S); assert.equal(S.player.bag.length, 32);
   }
 });
-test('飞行时原落点被占，落地再挑空处。踩到弹起的硬币袋不会提前捡走', () => {
+test('飞行时原落点被占，落地再挑空处。踩到弹起的金币袋不会提前捡走', () => {
   const S = room(0), p = S.player, it = S.take.make('coin', {}); p.held = { kind: 'sack', h: [{ it, h: {} }] }; S.take.got(it);
   assert.equal(spill(S.carry, 0, 1, 1), 1); const l = S.items.loose[0], { x, z } = l.spill;
   S.items.update(l.spill.fly); S.carry._pickup(); assert.equal(p.held, null); S.grid.solidBox(x - .3, z - .3, x + .3, z + .3, { tag: 'prop' });

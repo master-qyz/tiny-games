@@ -10,7 +10,7 @@ import { build, compose, dealRooms, heardOf, makeRng, nightsOf, peekRooms, roomI
 import { BAD, CARDS, FIRST, FIT, FIX, ICONS_MAX, N, NIGHT, PILE, SAFE_DROPS, UNIT } from '../src/data/rooms.js';
 import { MANIFESTS, OK } from '../src/data/deals.js';
 import { MAXN } from '../src/data/special.js';
-import { SPECIAL as TUNE } from '../src/data/tune.js';
+import { ECO, SPECIAL as TUNE } from '../src/data/tune.js';
 import { BOX_DROPS, LOOT } from '../src/data/loot.js';
 
 const SEEDS = 2000, IDS = Object.keys(BANKS), M = Object.fromEntries(Object.entries({ ...BANKS, ...SPECIAL, ...ZERO }).map(([k, m]) => [k, fillMap(k, m)])), deal = (id, o = {}) => build(id, { map: M[id], ...o });
@@ -43,7 +43,7 @@ function rules(id, h, o) {
     const has = (...k) => r.loot.some((l) => k.includes(l[0])), want = [(r.card === 'J' || has('gold')) && 'gold', r.card === 'W' ? 'snore' : has('box', 'safe') && 'tick', r.card === 'M' && 'red', has('relic') && 'relic'].filter(Boolean); if (r.hints.join() !== want.join()) bad(`${r.id} 门口提示 ${r.hints}，该是 ${want}`);
   }
   // 钱：逐件加得起来；全场在目标的 85%–106%（镇店货按留给它的那一份算）
-  const sum = h.items.reduce((a, i) => a + i.value, 0), all = (sum + m.total * m.share.jack) / m.total; if (sum !== h.total || h.items.some((i) => !(i.value >= 0) || !(i.n >= 1))) bad('总值对不上'); if (all < 0.85 || all > 1.06) bad(`全场是目标的 ${(all * 100).toFixed(1)}%`);
+  const sum = h.items.reduce((a, i) => a + i.value, 0), all = (sum + (m.total * ECO.FACE) * m.share.jack) / (m.total * ECO.FACE); if (sum !== h.total || h.items.some((i) => !(i.value >= 0) || !(i.n >= 1))) bad('总值对不上'); if (all < 0.85 || all > 1.06) bad(`全场是目标的 ${(all * 100).toFixed(1)}%`);
   if (h.items.length !== m.loot.length + h.rooms.reduce((a, r) => a + r.loot.length, 0)) bad('件数对不上'); return all;
 }
 for (const id of IDS) test(`${id}：${SEEDS} 个种子 × ${nightsOf(id).length} 种货单，每副都守规矩`, () => {
@@ -51,7 +51,7 @@ for (const id of IDS) test(`${id}：${SEEDS} 个种子 × ${nightsOf(id).length}
   for (let i = 0; i < SEEDS; i++) for (const night of nightsOf(id)) {
     const badOk = TEACH[i % 6], locks = id === 'corner' ? 0 : i % 3, relic = i % 4 ? 'pot' : null, o = { seed: seedOf(i), night, last: last[night] ?? null, relic, tier: 2, badOk, locks }, h = deal(id, { ...o, plan: { badOk, locks } }), all = rules(id, h, o);
     if (i % 8 === 0 && json(h) !== json(deal(id, { ...o, plan: { badOk, locks } }))) assert.fail(`${id} 种子 ${o.seed} 两次不一样`); last[night] = h.trophyRoom; lo = Math.min(lo, all); hi = Math.max(hi, all); n++;
-    for (const v of h.items) if (v.type !== 'trophy') zone[v.room ? m.rooms.find((r) => r.id === v.room).zone : 'hall'] += v.value / m.total;
+    for (const v of h.items) if (v.type !== 'trophy') zone[v.room ? m.rooms.find((r) => r.id === v.room).zone : 'hall'] += v.value / (m.total * ECO.FACE);
   }
   // 大厅二成、近处三成半、深处两成七，剩下一成八是镇店货：平均数对得上，哪一副都可以偏（珠宝行大厅的展柜一只两包珠宝，多四个点）
   for (const k in zone) assert.ok(Math.abs(zone[k] / n - m.share[k]) < 0.045, `${k} 平均 ${(zone[k] / n).toFixed(3)}，该是 ${m.share[k]}`); assert.equal(+(m.share.hall + m.share.near + m.share.deep + m.share.jack).toFixed(3), 1); assert.ok(lo > 0.85 && hi < 1.06);
@@ -66,13 +66,13 @@ test('发法够多：储蓄银行至少九十种；哪一家连着两晚都不�
 test('假画那晚：真的至少两幅，假的至少一幅、一文不值，总值不变', () => {
   const id = 'jewel'; for (const night of nightsOf(id)) for (let i = 0; i < SEEDS; i++) {
     const h = deal(id, { seed: seedOf(i), night, tier: 2, relic: 'pot', plan: { locks: 2, on: ['fakeart'] } }), arts = h.items.filter((v) => v.type === 'art'), fake = arts.filter((v) => v.fake);
-    assert.ok(arts.length - fake.length >= 2 && fake.length >= 1, `${id} ${night} 种子 ${h.seed}：真 ${arts.length - fake.length} 假 ${fake.length}`); assert.ok(fake.every((v) => v.value === 0)); const all = h.total / M[id].total + M[id].share.jack; assert.ok(all > 0.85 && all < 1.06, `${id} ${all}`);
+    assert.ok(arts.length - fake.length >= 2 && fake.length >= 1, `${id} ${night} 种子 ${h.seed}：真 ${arts.length - fake.length} 假 ${fake.length}`); assert.ok(fake.every((v) => v.value === 0)); const all = h.total / (M[id].total * ECO.FACE) + M[id].share.jack; assert.ok(all > 0.85 && all < 1.06, `${id} ${all}`);
   }
 });
 test('第一单永远是这一副：一号库三架金条，二号库两堆钱袋一架钞票', () => {
   for (const seed of [1, 5, 99]) {
     const h = deal('corner', { seed, plan: { fixed: 'first', locks: 2 } }), of = (id) => h.rooms.find((r) => r.id === id).loot.map((l) => [l[0], l[4].n]); assert.deepEqual(of('A'), [['gold', 5], ['gold', 5], ['gold', 5]]); assert.deepEqual(of('B'), [['coins', 2], ['coins', 3], ['cash', 23]]);
-    assert.deepEqual([h.trophyRoom, h.locks, h.relicRoom, h.cutOrder], [null, [], null, []]); assert.deepEqual(h.rooms.map((r) => [r.card, r.theme, r.sum]), [['F', 'gold', 13500], ['F', 'coin', 10220]]); assert.ok(!h.items.some((i) => i.type === 'trophy'));
+    assert.deepEqual([h.trophyRoom, h.locks, h.relicRoom, h.cutOrder], [null, [], null, []]); assert.deepEqual(h.rooms.map((r) => [r.card, r.theme, r.sum]), [['F', 'gold', 975000], ['F', 'coin', 730000]]); assert.ok(!h.items.some((i) => i.type === 'trophy'));
   }
   assert.ok(!('items' in FIRST.rooms[0]) && FIRST.rooms[1].items, '固定的那副被改掉了');
 });

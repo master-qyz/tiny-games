@@ -50,6 +50,6 @@ test('储备库续站结束，钱够才提醒广场揭幕，没买也照常开�
   const d = home(); Object.assign(d.story, { ch: 6, ended: false }); d.gear.gloves = 1; d.places.reserve = { runs: 5, wins: 5 }; d.street.plaza.lamp = 1;
   for (const k of ['bank', 'tier2']) d.story.seen['reserve.' + k] = 1;
   d.street.snap = { kind: 'chain', place: 'reserve' }; d.cash = 0; assert.equal(goal(d).id, 'case');
-  d.cash = 300000; assert.match(goal(d).go.key, /^plaza:/); d.story.seen['reserve.tier3'] = 1;
+  d.cash = 15000000; assert.match(goal(d).go.key, /^plaza:/); d.story.seen['reserve.tier3'] = 1;
   assert.equal(goal(d).id, 'big'); assert.equal(goal(d).go.key, 'reserve');
 });

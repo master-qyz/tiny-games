@@ -1,4 +1,4 @@
-// 三处机器的小模型：套娃保险柜、印钞机、吊车。量各种打法平均拿几口（一口 = 8 捆钞票，底价 1120）、值不值得去碰。数字全读 src/data/tune/special.js。
+// 三处机器的小模型：套娃保险柜、印钞机、吊车。量各种打法平均拿几口（一口 = 8 捆钞票，票面 80000）、值不值得去碰。数字全读 src/data/tune/special.js。
 // 用法：node tools/sim/special.mjs [次数]        三处打法对照表，外加四处的 ECO.base 该是多少
 //       node tools/sim/special.mjs --write       把算出来的四行写回 src/data/tune/eco.js（四处的地图、货量、底子改了才跑；跑完再跑 eco.test）
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ export function one(s, stop, push, rnd) {
 }
 // —— 印钞机：每 6 秒快一倍，按停多吐一摞（前两卷都停准了，最后一卷吐几倍），卡了以后喘着气印、钱只值三成。一块砖按 20 格车的价折成几口
 const rate = (t) => Math.min(PRESS.cap, PRESS.base * 2 ** Math.floor(t / PRESS.every)), made = (t, cap = 99) => { let s = 0; for (let i = 0; i < t * 10; i++) s += Math.min(cap, rate(i / 10)) / 10; return s; };
-const BITE = 1120, drum = (t, w) => PRESS.drum[t >= w.shrill ? 3 : t >= w.smoke ? 2 : t >= w.shake ? 1 : 0] * PRESS.brick;
+const BITE = 80000, drum = (t, w) => PRESS.drum[t >= w.shrill ? 3 : t >= w.smoke ? 2 : t >= w.shake ? 1 : 0] * PRESS.brick;
 /** 一晚三卷。when(第几卷, 预告) 说第几秒去按停 → { v 几口, jam 卡过没有 } */
 export function presses(when, rnd) {
   const u = ([a, b]) => a + (b - a) * rnd(); let v = 0, jam = false, clean = 0;

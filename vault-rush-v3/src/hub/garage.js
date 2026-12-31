@@ -1,3 +1,4 @@
+import { CASH } from '../data/tune/eco.js';
 import { PACE } from '../data/tune/quality.js';
 // 车库内景：老街的第二个布景，除“老街”以外六页右边看的都是它，每页一个自己的角落（和第二版一样）：
 //   行动 = 线索墙　装备 = 展台上的猫　货车 = 转盘上的车　技能 = 身高墙前面　道具 = 休息角的工作台和伙计　收藏 = 亮着灯的镇店货柜子
@@ -74,7 +75,7 @@ class Walker {
   }
 }
 
-const pileCount = (cash) => { const l = Math.log10(Math.max(1, cash)); return [cash < 100 ? 0 : Math.round(clamp(6 + (l - 2.3) * 46, 3, CASH_MAX)), cash < 1e5 ? 0 : Math.round(clamp(6 + (l - 5) * 26, 0, GOLD_MAX))]; };
+const pileCount = (wallet) => { const cash = wallet / CASH, l = Math.log10(Math.max(1, cash)); return [cash < 100 ? 0 : Math.round(clamp(6 + (l - 2.3) * 46, 3, CASH_MAX)), cash < 1e5 ? 0 : Math.round(clamp(6 + (l - 5) * 26, 0, GOLD_MAX))]; };
 
 /** 镜头会到的所有位置（凸包顶点，留了余量） */
 function eyes() {

@@ -1,3 +1,4 @@
+import { CASH } from '../../data/tune/eco.js';
 // 结算时老街上那堆货：刚从车上卸下来，小票数一行就长高一截，搬得越多堆得越高——第一单到膝盖，后来比人还高。
 // 猫站在货堆前面高兴，带了伙计就一起站；镜头压低推近，拍人和货，不拍空马路。关小票就收走。
 import { clamp } from '../../core/util.js';
@@ -12,7 +13,7 @@ const BILL = { yaw: .3, pitch: .11, fov: 30, look: [-5.9, 1.15, 9.9], w: 6.6, h:
 /** 货堆在车尾这一侧的地上；人站的位置：猫在最前面，伙计两边排开 [x, z] */
 const PILE = [-5.75, 9.75], BARS = [-4.05, 10.05], ME = [-7.05, 10.75], TEAM = [[-4.75, 11.05], [-8.05, 10.05], [-3.35, 10.75], [-8.75, 10.75]];
 /** 到手多少 → 堆多高（0–1）。钱翻十倍高一大截，前几单也看得出差别 */
-export const tall = (total) => clamp(.26 + (Math.log10(Math.max(1, total)) - 4.15) * .42, .08, 1);
+export const tall = (total) => clamp(.26 + (Math.log10(Math.max(1, total / CASH)) - 4.15) * .42, .08, 1);
 /** 堆到 k 那么高的一堆：又高又宽一起长，不是只堆尖 */
 export const mound = (k, low = false) => heap(Math.round(4 + 6 * k), Math.round(6 + 8 * k), Math.round((low ? 2 : 3) + (low ? 8 : 11) * k), .37, .122, .21, .014, 3).slice(0, 620);
 /** 高兴的样子轮着来 */

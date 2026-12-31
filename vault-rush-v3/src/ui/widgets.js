@@ -1,3 +1,4 @@
+import { CASH } from '../data/tune/eco.js';
 // 小组件：滚动数字、进度条、星级、滑杆、效果文案对比等。纯 DOM，无场景依赖。
 import { h, damp, money, clamp } from '../core/util.js';
 import { icon } from './icons.js';
@@ -10,7 +11,7 @@ export class Roll {
   update(dt) {
     if (this.v === this.to) return false;
     this.v = damp(this.v, this.to, this.rate, dt);
-    if (Math.abs(this.v - this.to) < Math.max(0.5, Math.abs(this.to) * 0.0004)) this.v = this.to;
+    if (Math.abs(this.v - this.to) < Math.max(this.fmt === money ? CASH / 2 : 0.5, Math.abs(this.to) * 0.0004)) this.v = this.to;
     this.paint();
     return true;
   }

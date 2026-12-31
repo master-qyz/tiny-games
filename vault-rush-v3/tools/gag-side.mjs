@@ -4,7 +4,7 @@ export async function side(g,ev,want,snap,K) {
   if(town.length) await ev(async ()=>{
     const V=__vr,{fresh}=await import('/src/game/fresh.js'), {SOON}=await import('/src/data/ready.js'),d=fresh(5);
     for(const k of [...SOON]) if(/^(shop|plaza|kit|relic):/.test(k)) SOON.delete(k);
-    d.stat.runs=9; d.stat.wins=8; d.story.ch=7; d.cash=9e6; d.street.shops.noodle=1; d.street.tier=1; d.street.shops.tea=1;
+    d.stat.runs=9; d.stat.wins=8; d.story.ch=7; d.cash=45e7; d.street.shops.noodle=1; d.street.tier=1; d.street.shops.tea=1;
     V.state._swap(d); await V.go('street',{mode:'free'}); V.fast(.6);
   });
   for(const id of town) {

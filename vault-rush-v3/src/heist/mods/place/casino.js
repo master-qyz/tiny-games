@@ -97,7 +97,7 @@ export default class Casino {
     this.view = new CasinoView(this.S, this.list, this.night); const I = this.S.interact; for (const q of this.list) q.target = I.add(this._target(q));
     const V = this.S.level.trophy; if (V && !V.taken) { const m = goldTiger(); m.position.copy(V.mesh.position); V.mesh.removeFromParent(); this.S.level.root.add(m); this.S.areas?.own(m, V.x, V.z); V.mesh = m; } // 镇店货换成招财金虎
     if (this.first) this.teach = new Teach(this.S, [
-      { title: say(SAID.teach[1]), text: L('8 捆钞票、2 根金条或 1 袋硬币算一口。灯越多，越容易中', '8 cash, 2 bars or 1 coin sack makes a bite. More lights, better odds'), when: () => this.list.some((q) => q.st === 'open' && q.dist() < 4.5), ok: () => this.list.some((q) => q.o.fed > 0) },
+      { title: say(SAID.teach[1]), text: L('8 捆钞票、2 根金条或 1 袋金币算一口。灯越多，越容易中', '8 cash, 2 bars or 1 gold coin sack makes a bite. More lights, better odds'), when: () => this.list.some((q) => q.st === 'open' && q.dist() < 4.5), ok: () => this.list.some((q) => q.o.fed > 0) },
       { title: say(SAID.teach[2]), text: L('亮几盏灯，就是几成机会。没中就全没了', 'Lit lamps are your odds. Miss and it keeps everything'), when: () => this.list.some((q) => q.st === 'hold'), ok: () => !this.list.some((q) => q.st === 'hold') },
     ]);
   }
@@ -112,9 +112,9 @@ export default class Casino {
         t.val = 0; t.sub = ''; t.busy = false; t.touch = L('喂', 'Feed'); t.ic = 'bag';
         if (tg.st === 'hold') { if (tg.t < T.lock) return 0; t.mode = 'tap'; t.ic = 'x6'; t.verb = say(SAID.again); t.touch = L('再嚼', 'Chew Again'); t.sub = `${say(SAID.odds, tenths(tg.o.n))} · ${say(SAID.hold)}`; return 1; }
         if (!tg.open || tg.st === 'far' || S.carry.toss.on || S.player.held?.drive || S.player.held?.kind === 'hook') return 0; const o = this.offer(), left = tg.st === 'bite' ? T.max - tg.meal.n : T.max; t.verb = L('喂它', 'Feed it');
-        if (o.no) { t.busy = true; t.verb = say(SAID.wont); t.sub = S.player.held ? L('先把手里的送上车', "Load what you're holding first") : L('只吃钞票、金条、硬币', 'Cash, gold bars and coin sacks only'); return 2; }
-        if (!o.kind) { t.busy = true; t.sub = o.short ? say(SAID.short, o.short) : L('8 捆钞票、2 根金条或 1 袋硬币', '8 cash, 2 bars or 1 coin sack'); return 2; }
-        t.ic = { cash: 'bag', gold: 'stack', coin: 'toss' }[o.kind]; t.val = o.v; t.sub = `${say(SAID.odds, tenths(tg.o.n))} · ${{ cash: L('8 捆钞票', '8 cash'), gold: L('2 根金条', '2 bars'), coin: L('1 袋硬币', '1 coin sack') }[o.kind]} · ${T.max - left}/${T.max}`; return 1;
+        if (o.no) { t.busy = true; t.verb = say(SAID.wont); t.sub = S.player.held ? L('先把手里的送上车', "Load what you're holding first") : L('只吃钞票、金条、金币袋', 'Cash, gold bars and gold coin sacks only'); return 2; }
+        if (!o.kind) { t.busy = true; t.sub = o.short ? say(SAID.short, o.short) : L('8 捆钞票、2 根金条或 1 袋金币', '8 cash, 2 bars or 1 gold coin sack'); return 2; }
+        t.ic = { cash: 'bag', gold: 'stack', coin: 'toss' }[o.kind]; t.val = o.v; t.sub = `${say(SAID.odds, tenths(tg.o.n))} · ${{ cash: L('8 捆钞票', '8 cash'), gold: L('2 根金条', '2 bars'), coin: L('1 袋金币', '1 gold coin sack') }[o.kind]} · ${T.max - left}/${T.max}`; return 1;
       },
       down: (t) => { if (tg.st === 'hold') { S.interact.got = true; tg.chew(true); return; } this.acc = 0; t.prog = 0; this.feeding = tg; this._bite(tg); },
       hold: (t, dt) => { if (this.feeding !== tg) return; this.acc += dt; S.player.act('grab', 0.12); S.player.slow = 0.6; t.prog = clamp(this.acc / T.bite, 0, 1); if (this.acc >= T.bite) { this.acc -= T.bite; this._bite(tg); } },

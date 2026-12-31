@@ -4,10 +4,15 @@
 //   say(属性)           这一级是什么样，一句带数字的话。所有页面都从 game/eco.js 的 next() 拿它，不自己拼
 //   more(前, 后)        这一级多了什么，给建议条和“比上一单”用
 import { L } from '../i18n.js';
-import { ECO, GROW, HAULING } from './tune/eco.js';
+import { CASH, ECO, GROW, HAULING } from './tune/eco.js';
 
-/** 价钱取整：两位有效数字左右，看着像标价。3500、42500、120000 */
-export function round(n) { if (!(n > 0)) return 0; const p = 10 ** (Math.floor(Math.log10(n)) - 1), x = n / p; return Math.round((x < 20 ? Math.round(x) : x < 50 ? Math.round(x / 2.5) * 2.5 : Math.round(x / 5) * 5) * p); }
+/** 沿用原来的定价档距，换到钱包后按第三位为 0 或 5 的价签取整，同一档仍同价 */
+const digit = n => 10 ** Math.max(0, Math.floor(Math.log10(n || 1)) - 2);
+export const priceTag = n => { const p = 5 * digit(n); return (ECO.tagDown.includes(n) ? Math.floor(n / p) : Math.round(n / p)) * p; };
+export const round = n => priceTag(oldPrice(n / CASH) * CASH);
+/** 委托奖金仍按原来的三位有效数字发，不能跟着店里的价签凑到 0 或 5。 */
+export const roundPay = n => { const v = oldPrice(n / CASH) * CASH, p = digit(v); return Math.round(v / p) * p; };
+function oldPrice(n) { if (!(n > 0)) return 0; const p = 10 ** (Math.floor(Math.log10(n)) - 1), x = n / p; return Math.round((x < 20 ? Math.round(x) : x < 50 ? Math.round(x / 2.5) * 2.5 : Math.round(x / 5) * 5) * p); }
 /** 背包给人看的“格”：一格一捆钞票。属性表里的一大格 = 8 小格 */
 export const BAG = 8;
 /** 负重减速倍数 k 说成人话：抱着一摞金条走，比没升级时快几成 */

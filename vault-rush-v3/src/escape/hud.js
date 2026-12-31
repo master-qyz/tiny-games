@@ -1,3 +1,4 @@
+import { ECO } from '../data/tune/eco.js';
 import '../ui/coach.css';
 import { CROSS } from '../data/tune.js';
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
@@ -36,7 +37,7 @@ export class Hud {
       (this.edgeL = h('div.eh-edge.l', h('div', raw(CHEV), raw(CHEV)))), (this.edgeR = h('div.eh-edge.r', h('div', raw(CHEV), raw(CHEV)))),
       (this.vig = h('div.eh-vig', { hidden: !!g.engine.coarse })),
       h('div.eh-top',
-        h('div.eh-loot', { hidden: g.bare }, h('small', L('车上赃款', 'Loot aboard')), (this.cash = h('b.num'))),
+        h('div.eh-loot', { hidden: g.bare }, h('small', L('车上货值', 'Cargo value')), (this.cash = h('b.num'))),
         h('div.eh-mid',
           h('div.eh-prog', (this.track = h('div.eh-track', h('div.eh-fw', (this.fill = h('i.f'))), this._ticks())), (this.pin = h('div.eh-pin', h('span', icon('tab_van')))), raw(HOUSE, 'home')),
           h('div.eh-dist', (this.distL = h('span', L('距安全屋 ', 'Safehouse '))), (this.dist = h('b.num')))),
@@ -91,7 +92,7 @@ export class Hud {
   lose() { play(this.cash, 'hit'); }
   /** 弧形表和竖屏长条都只亮对应的读数。 */
   gain(kind) { const d = this.dash; for (const el of kind === 'nitro' ? [d.niA, d.niB] : [d.hpA, d.hpB]) play(el, 'gain'); }
-  near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车 ×${n}`, `Near miss ×${n}`) : L('擦车', 'Near miss')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
+  near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车奖 ×${n}`, `Near miss ×${n}`) : L('擦车奖', 'Near miss bonus')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
   setTip(nodes) { this.tip.hidden = !nodes; if (nodes) { this.tip.replaceChildren(...nodes); play(this.tip, 'pop'); } }
   end() { this.el.classList.add('over'); }
@@ -101,8 +102,8 @@ export class Hud {
     const g = this.g, van = g.van, run = g.run;
     if (this.comboTime > 0 && (this.comboTime -= dt) <= 0) { this.combo.hidden = true; }
     if ((this.tick -= dt) > 0) return; this.tick = 0.04;
-    const left = Math.max(0, g.gross - run.lost);
-    this.cashV += (left - this.cashV) * 0.35; if (Math.abs(this.cashV - left) < Math.max(1, left * 0.002)) this.cashV = left;
+    const left = g.bare ? 0 : Math.max(0, g.gross - run.lost);
+    this.cashV += (left - this.cashV) * 0.35; if (Math.abs(this.cashV - left) < Math.max(ECO.FACE, left * 0.002)) this.cashV = left;
     this.text(this.cash, money(Math.round(this.cashV)));
     const p = clamp(van.s / g.plan.total, 0, 1);
     this.set(this.pin, 'x', Math.round(p * 500) / 5, (v) => { this.pin.style.transform = `translateX(${v}%)`; }); this.scale(this.fill, p);

@@ -377,13 +377,13 @@ export class EscapeScene {
     this.fx.emit('spark', this.van.s, this.van.x + side * 1.1, 1, 4, { drag: 0.5, speed: 3 }); void rel;
   }
   /** 一次擦车值多少钱 */
-  get nearPay() { return this.bare ? 0 : this.gross * ESCAPE.near * this.run.stats.nearBonus * this.mult.get('near'); }
+  get nearPay() { return this.bare ? 0 : this.gross * this.run.mult * ESCAPE.near * this.run.stats.nearBonus * this.mult.get('near'); }
   /** 特技奖金：k 为"几次擦车"的价值。钱和擦车的一起进 nearCash，另外单记几次、多少钱，小票上才分得开 */
   stunt(text, k, x) {
     if (this.over === 'lose') return; // 车毁后残骸滑过机关不算特技
     const cash = Math.round(this.nearPay * k); this.run.nearCash += cash; if (cash) { this.run.stunts++; this.run.stuntCash += cash; }
     this.van.nitro = Math.min(this.van.nitroMax, this.van.nitro + 0.05 * k + 0.04);
-    if (cash || !this.say.screen.busy) this.floatVan(cash ? `${text} +${money(cash)}` : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
+    if (cash || !this.say.screen.busy) this.floatVan(cash ? L(`${text} · 奖金 +${money(cash)}`, `${text} · Bonus +${money(cash)}`) : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
   }
   /** 眼前这辆警车报废（报废的每一辆都在 police.kill 里叫过插件的 wreck） */
   onWreck(p, why, parked) {

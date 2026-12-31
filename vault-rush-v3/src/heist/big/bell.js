@@ -29,7 +29,7 @@ export default class BigBell extends BigJob {
     });
     this._spare();
   }
-  /** 门边固定放一袋硬币：背包空空走到这儿的人，也有东西可塞。照平常的钱袋卖 */
+  /** 门边固定放一袋金币：背包空空走到这儿的人，也有东西可塞。照平常的钱袋卖 */
   _spare() {
     const S = this.S, q = this.spot, F = S.grid.distField(q.fx + q.dx * 1.2, q.fz + q.dz * 1.2, 0.42); if (S.items.loose.some((l) => l.type === 'coin' && S.grid.dist(F, l.x, l.z) < 6)) return; // 几步路里本来就有
     for (const s of [1, -1]) for (const [f, k] of [[0.7, 2.4], [1.6, 2.6], [2.6, 2.4], [3.6, 1.8], [4.4, 0.8]]) { // 离铃铛放下的地方两米开外，伸手不会摸错
@@ -69,7 +69,7 @@ export default class BigBell extends BigJob {
   _leak(k) {
     const S = this.S, was = this.fill; if (!(was > 0)) return; this.fill = Math.max(0, was - k); this.loss += was - this.fill; const u = 1 / this.T.need.cash;
     while (this.loss >= u) {
-      this.loss -= u; const i = this.stuffed.findLastIndex((e) => e.it.type === 'cash' && !e.fly); S.fx.emit('coin', _a.copy(this.at).setY(this.at.y - 0.3), 3, { speed: 1.4, up: 1 }); if (i < 0) continue; // 只塞了钱袋：掉的是硬币，袋子还在里头
+      this.loss -= u; const i = this.stuffed.findLastIndex((e) => e.it.type === 'cash' && !e.fly); S.fx.emit('coin', _a.copy(this.at).setY(this.at.y - 0.3), 3, { speed: 1.4, up: 1 }); if (i < 0) continue; // 只塞了钱袋：掉的是金币，袋子还在里头
       const e = this.stuffed.splice(i, 1)[0], P = S.player, x = P.pos.x - Math.sin(P.yaw) * 0.5, z = P.pos.z - Math.cos(P.yaw) * 0.5; S.carry._drop(e.it, 'bump', x, 0.5, z, 0, 1, 0, { h: e.h || undefined, hold: 1.4 });
     }
     if (was >= this.T.warn && this.fill < this.T.warn && !this.rung) { S.floatP(L('漏了，开始响了！放下再塞', "It's leaking! Set it down and stuff it"), 'bad', 1.05); S.hud?.kick?.(this.chip, 'no'); }

@@ -102,7 +102,7 @@ export class Crane {
 
   // ---------------------------------------------------------------- 开箱
   /** 这箱里一件的底价（含地点倍率）；不值钱的那几箱里压着的钞票按平常价，返回 undefined */
-  each(D) { const r = this.S.run; return D.each ? D.each * mouthOf(r.stats.vanSlots, C) * r.mult : undefined; }
+  each(D) { const r = this.S.run; return D.each ? D.each * mouthOf(r.stats.vanSlots, C) : undefined; }
   /** 箱门弹开，货从门口蹦出来 */
   _pour(dt) {
     const S = this.S, q = this.pour, c = q.c, D = CARGO[c.id], [type, n] = D.loot || [null, 0], was = q.t; q.t += dt; const x = c.x + HW + 0.3; if (q.t < 0) return;

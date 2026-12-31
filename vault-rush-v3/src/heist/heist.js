@@ -51,7 +51,7 @@ const LEAVE = 1.7;
 /** 对讲机里的动静：[还剩几秒, 说什么] */
 const RADIO = [L('还有 30 秒到，看住出口！', '30 seconds out. Watch the doors!'), L('看到银行了，准备冲进去！', 'I see the bank. Get ready to go in!')], NEAR = L('看到他们的车了，准备冲进去！', 'I see their van. Get ready to go in!'); // NEAR：赌场、豪宅、印钞厂、码头不是银行
 /** 换货提示里怎么数：[中文带量词, 英文单数]。没写的说“件” */
-const UNIT = { cash: ['捆钞票', 'cash'], gold: ['根金条', 'gold bar'], coin: ['袋硬币', 'coin sack'], painting: ['幅名画', 'painting'], pallet: ['垛钞票', 'cash pallet'], statue: ['尊金像', 'gold statue'], token: ['枚金虎币', 'Tiger Coin'] };
+const UNIT = { cash: ['捆钞票', 'cash'], gold: ['根金条', 'gold bar'], coin: ['袋金币', 'gold coin sack'], painting: ['幅名画', 'painting'], pallet: ['垛钞票', 'cash pallet'], statue: ['尊金像', 'gold statue'], token: ['枚金虎币', 'Tiger Coin'] };
 const count = (t, k) => { const u = UNIT[t], n = LOOT[t].name; return u ? L(`${k} ${u[0]}`, plural(k, u[1], t === 'cash' ? 'cash' : undefined)) : L(`${k} 件${n}`, `${k} ${lower(n)}`); };
 /** 没有进场演出的地方（零号金库）：直接能动 */
 const NOSHOW = { mode: null, done: {}, bell: 0, rate: () => 1, update() {}, veil() {}, dispose() {} };

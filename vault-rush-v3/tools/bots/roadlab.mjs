@@ -41,13 +41,13 @@ export async function roadlab(root) {
     if (save) return saved({ save, skill, seed, items, extra, each, wrap, big, set });
     const d = fresh(), runs = wins + bank * 6, gear = Object.fromEntries(Object.entries(up).filter(([k]) => GEAR[k])); d.seen.escape = runs ? 1 : 0; d.stat.wins = d.stat.runs = runs; d.story.ch = bank + 1; Object.assign(d.gear, gear); for (let i = 0; i <= bank; i++) d.places[P[i]] = { runs: i < bank ? 6 : wins + (runs ? seed % 5 : 0), wins: i < bank ? 6 : wins, best: 0, jack: 0 };
     const { load = 0.7, stars, kit, ...o } = extra, bag = typeof kit === 'string' ? { items:kit.split(',') } : kit, run = createRun(d, { place: P[bank], seed }, { kit:bag, force: { ch: bank + 1, gear, kit:!!bag, ...o } }), cap = run.stats.vanSlots * load; let w = 0, i = 0; if (!bag) run.mods.escape = []; // 指定行装时连同招牌一起量
-    while (w < cap && i < 900) { const type = i % 9 === 0 ? ['gold', 'coin'][(i / 9) % 2] : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value * run.mult), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; i++; }
+    while (w < cap && i < 900) { const type = i % 9 === 0 ? ['gold', 'coin'][(i / 9) % 2] : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; i++; }
     run.stars = stars || run.stars0; run.loadRatio = w / run.stats.vanSlots; return drive(d, run, { skill, seed, items, each, wrap, big, set });
   }
   /** 照一份真存档出发：车、技能、道具、风声、天气都是存档里的；extra = { load, stars } */
   function saved({ save, skill, seed, items, extra, each, wrap, big, set }) {
     const d = structuredClone(save), { load = 0.95, stars } = extra, run = createRun(d, d.night.cards?.find((c) => c.kind === 'bank') || null); run.seed = seed * 7919 + 131;
-    const cap = run.stats.vanSlots * load; let w = 0; for (let i = 0; w < cap && i < 900; i++) { const type = i % 5 === 0 ? 'gold' : i % 17 === 1 ? 'coin' : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value * run.mult), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; }
+    const cap = run.stats.vanSlots * load; let w = 0; for (let i = 0; w < cap && i < 900; i++) { const type = i % 5 === 0 ? 'gold' : i % 17 === 1 ? 'coin' : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; }
     run.stars = stars || run.stars0; run.loadRatio = Math.min(1, w / run.stats.vanSlots); run.mods.escape = run.mods.escape.filter((id) => /^(road|night)\//.test(id) && id !== 'road/relic'); return drive(d, run, { skill, seed, items, each, wrap, big, set });
   }
   async function drive(d, run, { skill, seed, items, each, wrap, big, set }) {

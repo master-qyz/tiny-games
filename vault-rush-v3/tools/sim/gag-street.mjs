@@ -8,7 +8,7 @@ try {
     for(const skip of ['','键','点','A']) {
       const got=await g.page.evaluate(async ({id,skip})=>{
         const V=__vr,{fresh}=await import('/src/game/fresh.js'),d=fresh(5), {STD}=await import('/src/core/pad.js');
-        d.stat.runs=9; d.stat.wins=8; d.story.ch=7; d.cash=9e6; d.street.shops.noodle=1; d.street.tier=1; d.street.shops.tea=1;
+        d.stat.runs=9; d.stat.wins=8; d.story.ch=7; d.cash=450000000; d.street.shops.noodle=1; d.street.tier=1; d.street.shops.tea=1;
         V.state._swap(d); await V.go('street',{mode:'free'});
         const S=V.cur; S.close(true); S._mode('home'); S._lock(); S._size(true);
         if(id==='moth') S.runner.play((await import('/src/street/show/reacts.js')).default({reacts:['empty']}));

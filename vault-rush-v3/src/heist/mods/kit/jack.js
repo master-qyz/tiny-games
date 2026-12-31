@@ -1,5 +1,5 @@
 // 万能地牛：场上的提款机、整只小保险柜、钢琴都登记成能推的大件（走 heavy.js 那一套）；推什么都快三成（game/kit.js 里改数）。
-// 保险柜旁点按还是撬锁，按抛键是整只推走，推走就不能再撬，按里面那件底价 ×1.25 算。
+// 保险柜旁点按还是撬锁，按抛键是整只推走，推走就不能再撬，连柜子一起卖，比里面那件多两成半。
 // 抱着镇店货时按动作键支开推车搁上去：走得快，不能冲，跳不了侧窗；正面撞人撞得开，别的方向被扑，货替你挡一下。再按一下抱回怀里。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
@@ -24,11 +24,11 @@ export default class Jack {
   /** 只有地牛和整柜下锅用，合带时只登记一次。 */
   movers(types) {
     const S = this.S, V = S.level;
-    for (const type of types) for (const [i, q] of (V.slots[type] || []).entries()) { if (q.solid) q.solid.on = false; this._add(type, q, { mesh: lootMesh(type, { skin: S.run.skin, seed: i }), src: V._src(type, q.x, q.z), ...(type === 'atm' && { base: Math.round(S.take.unit(type) * K.atmK) }) }); }
+    for (const type of types) for (const [i, q] of (V.slots[type] || []).entries()) { if (q.solid) q.solid.on = false; this._add(type, q, { mesh: lootMesh(type, { skin: S.run.skin, seed: i }), src: V._src(type, q.x, q.z) }); }
     for (const q of V.safes || []) { const list = q.boxes.filter((b) => !b.done); if (!list.length) continue; if (q.solid) q.solid.on = false; const p = this._add('safe', q, { mesh: q.o, base: Math.round(list.reduce((a, b) => a + S.take.unit(b.type), 0) * K.boxK), src: { ...list[0].src, kind: 'safe' } }); p.boxes = list; this.safes.push(p); for (const b of q.boxes) { b.big = true; b.door.mesh.userData.par = new THREE.Object3D(); } } // 柜子自己在场景里，翻开房间时别顺着它往上找到整个场景
     S.refreshPaths();
   }
-  _add(type, q, o) { const p = this.S.heavy.add({ type, x: q.x, z: q.z, yaw: q.yaw, r: K[type], slots: LOOT[type].slots, ...o, onGrab: (e) => this._grab(e) }); p.home = true; return p; }
+  _add(type, q, o) { const p = this.S.heavy.add({ type, x: q.x, z: q.z, yaw: q.yaw, r: K[type], slots: LOOT[type].slots, ...(type === 'atm' && { base: Math.round(this.S.take.unit(type) * K.atmK) }), ...o, onGrab: (e) => this._grab(e) }); p.home = true; return p; }
   /** 柜门平时由实例化那一份画，柜子一动就只留柜子自己身上那扇 */
   _door(m) { const l = []; m.traverse((o) => { if (o.visible) l.push(o); }); for (const o of l) o.visible = false; this.S.level.doorBatch.refresh(m); for (const o of l) o.visible = true; }
   /** 头一回推动 */

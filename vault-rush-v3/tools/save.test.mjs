@@ -32,17 +32,22 @@ test('删掉任意一个字段都能补回来', () => {
   const full = parse(file('save-2-late.json')), walk = (o, path = []) => { for (const k of Object.keys(o)) { const x = clone(full); let p = x; for (const q of path) p = p[q]; delete p[k]; if (k !== 'app' || path.length) { const y = parse(x); assert.ok(y, [...path, k].join('.')); clean(y); same(Object.keys(y).sort(), Object.keys(fresh()).sort()); stats(y); } if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) walk(o[k], [...path, k]); } }; walk(full);
 });
 test('每份样本都读得进、一个字段不丢、来回一致', () => {
-  assert.ok(FIX.length >= 4); for (const n of FIX) { const o = file(n), d = parse(o); assert.ok(d, n); clean(d); if (o.v === SCHEMA) inside(o, d, n); else { const { v, gear, cash, ...rest } = o; assert.ok(v < SCHEMA);
-    if (rest.night) rest.night.cards = null;
+  assert.ok(FIX.length >= 4); for (const n of FIX) { const o = file(n), d = parse(o); assert.ok(d, n); clean(d); if (o.v === SCHEMA) inside(o, d, n); else { const { v, gear, cash, ...rest } = clone(o); assert.ok(v < SCHEMA);
+    for (const c of rest.night?.cards || []) c.pay *= 50; if (rest.out?.card?.pay) rest.out.card.pay *= 50;
+    if (rest.earned) rest.earned *= 50; if (rest.stat?.bestHaul) rest.stat.bestHaul *= 50;
+    for (const p of Object.values(rest.places || {})) p.best *= 50;
+    for (const r of rest.stat?.pay || []) r[3] *= 50;
+    for (const w of rest.wars || []) if (w.best) w.best *= 50;
+    for (const e of rest.street?.news || []) if (typeof e.v === 'number') e.v *= 50;
     for (const set of rest.kit?.sets || []) if (set) { set.items = [...new Set(set.items.map((id) => ({ mitts:'wok',score:'wok',strap:'tray',dyna:'hammer' })[id] || id))]; set.crew = []; }
-    inside(rest, d, n); assert.equal(d.v, SCHEMA); assert.ok(d.cash >= cash, n + ' 升级以后钱少了'); } same(parse(d), d, n + ' 再校验一次不该变'); same(fromCode(toCode(d)), d, n); const s = mem({ [KEY]: JSON.stringify(o) }); same(read(s).d, d); assert.ok(write(s, d)); same(read(s).d, d); }
+    inside(rest, d, n); assert.equal(d.v, SCHEMA); assert.ok(d.cash >= cash * 50, n + ' 升级以后钱少了'); } same(parse(d), d, n + ' 再校验一次不该变'); same(fromCode(toCode(d)), d, n); const s = mem({ [KEY]: JSON.stringify(o) }); same(read(s).d, d); assert.ok(write(s, d)); same(read(s).d, d); }
 });
 test('空档的默认值没有悄悄变（发布以后一个字都不许改，要加字段先 SCHEMA+1）', () => {
   const now = { ...fresh(0), seed: 0 }, was = file(`fresh-${SCHEMA}.json`); same(now, was, '默认值和 tools/fixtures/fresh-*.json 对不上：还没发布就一起改样本；发布以后要升 SCHEMA、写 MIGRATE、加一份新样本');
 });
 test('第一版升第二版：装备对到外形、属性一样的那一级，花过的钱不亏，打过的单补发经验', () => {
   const o = file('save-1-late.json'), d = parse(o), at = (id, n) => GEAR[id].at[n - 1]; for (const id of ['backpack', 'gloves', 'exo', 'shoes', 'jammer', 'cargo', 'engine', 'armor', 'nitro']) assert.equal(d.gear[id], at(id, o.gear[id]), id); assert.deepEqual(['tires', 'flash', 'vest'].map((id) => d.gear[id]), [6, 0, 0]);
-  const e = parse({ app: 'vault-rush-3', v: 1, cash: 10, gear: { armor: 2, cargo: 5, jammer: 'x', ufo: 3 }, stat: { runs: 10, wins: 7 } }); assert.equal(e.gear.armor, 3); assert.equal(e.gear.tires, 3, '防钉刺带的本事不能丢'); assert.equal(stats(e).spikeProof, true); assert.equal(e.gear.jammer, 0); assert.equal(e.gear.ufo, undefined); const paid = 15000 + 25000 + 8000 + 25000 + 60000 + 95000 + 150000, worth = ['armor', 'cargo'].reduce((a, id) => a + GEAR[id].price.slice(0, e.gear[id]).reduce((x, y) => x + y, 0), 0); assert.ok(e.cash - 10 + worth >= paid); assert.equal(e.xp, 7 * 150 + 3 * 50); assert.ok(points(e) > 4);
+  const e = parse({ app: 'vault-rush-3', v: 1, cash: 10, gear: { armor: 2, cargo: 5, jammer: 'x', ufo: 3 }, stat: { runs: 10, wins: 7 } }); assert.equal(e.gear.armor, 3); assert.equal(e.gear.tires, 3, '防钉刺带的本事不能丢'); assert.equal(stats(e).spikeProof, true); assert.equal(e.gear.jammer, 0); assert.equal(e.gear.ufo, undefined); const paid = 15000 + 25000 + 8000 + 25000 + 60000 + 95000 + 150000, worth = ['armor', 'cargo'].reduce((a, id) => a + GEAR[id].price.slice(0, e.gear[id]).reduce((x, y) => x + y, 0), 0); assert.ok(e.cash - 500 + worth >= paid * 50); assert.equal(e.xp, 7 * 150 + 3 * 50); assert.ok(points(e) > 4);
   const z = parse({ app: 'vault-rush-3', v: 1 }); assert.deepEqual([z.xp, z.cash, z.gear.cargo], [0, 0, 0]);
 });
 test('技能点对不上：全退回来重点，不留超出的级数', () => { const o = clone(fresh()); o.tal = { power: 9, calm: 3, ufo: 2 }; o.xp = 100; const d = parse(o); assert.deepEqual(Object.values(d.tal).filter(Boolean), []); assert.equal(d.tal.ufo, undefined); o.xp = 1e5; const e = parse(o); assert.equal(e.tal.power, 5); assert.equal(e.tal.calm, 3); });

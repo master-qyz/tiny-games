@@ -1,3 +1,4 @@
+import { ECO } from '../data/tune/eco.js';
 // 试玩选关：网址后面加 ?pick 打开。任选一处、难度、道具，直接进；打完回到这一页再挑。
 // 用的是一份只活在内存里的存档，玩家自己的进度一个字也不动。装备按“刚解锁这一家时该有的”给，所以手感和正常玩到那里差不多。
 import { h, money } from '../core/util.js';
@@ -18,7 +19,7 @@ const want = { place: 'corner', tier: 1, way: 'plain', kit: '', end: '1' }; // �
 const ENDS = () => [['1', L('四道关', 'Checkpoints')], ['2', L('拖猫出来', 'Haul the cat')], ['3', L('开车回家', 'Drive home')], ['home', L('金猫到家', 'Homecoming')], ['lamps', L('灯会那晚', 'Lantern night')]];
 /** 直接去终局用的存档：六件拿齐、八家店开着、装备都有。step 见 ENDS */
 export function endSave(d, step) {
-  const f = d.story.finale; Object.assign(d.stat, { runs: 78, wins: 70 }); d.cash = 183000; d.xp = 9000; d.story.ch = 7; Object.assign(d.street, { tier: 4, visit: 66 }); d.gear = { ...d.gear, backpack: 8, gloves: 6, shoes: 6, cargo: 10, engine: 6, armor: 6, tires: 4 };
+  const f = d.story.finale; Object.assign(d.stat, { runs: 78, wins: 70 }); d.cash = ECO.demoCash; d.xp = 9000; d.story.ch = 7; Object.assign(d.street, { tier: 4, visit: 66 }); d.gear = { ...d.gear, backpack: 8, gloves: 6, shoes: 6, cargo: 10, engine: 6, armor: 6, tires: 4 };
   for (const id in d.street.shops) d.street.shops[id] = 3; for (const p of banks()) d.places[p.id] = { runs: 9, wins: 8, best: 52000, jack: 1 }; for (const id of ['lamp', 'chess', 'grill', 'line', 'lantern', 'candy', 'toycar', 'tree']) d.street.plaza[id] = { at: 0, on: 1 };
   for (const p of ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw']) d.story.got[p] = 40; for (const r of ['pot', 'parrot', 'cannon', 'chair', 'fish', 'wax', 'jukebox', 'engine', 'piano', 'tumbler', 'dragon', 'goose']) d.relics.home[r] = 30; d.story.staff = ['teller', 'guard', 'sales', 'clerk', 'guide', 'smith'];
   f.minis = ['mini1', 'mini2', 'mini3']; f.act = +step || 4; Object.assign(d.kit.sets[0], { items: ['wok', 'tray'], crew: [], seat: 'rabbit' });

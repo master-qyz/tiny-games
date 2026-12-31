@@ -1,42 +1,43 @@
-// 货表。value 是不含任何倍率的底价，真正卖多少 = game/price.js 里那一条公式。
+// 货表。value 是美元票面，装车加价见 game/price.js，出手分成见 game/settle.js。
 //   slots 占几格车位；bag 占几格背包（没写 = 进不了背包）；一律是二进制能整除的分数，加加减减不会差出一根头发
 //   heft  手感重量，只管走路快慢和塔晃，界面上不出现；carry 怎么拿：bag 进背包 stack 叠怀里 sack 上肩 art 两手抱 push 推 winch 绞盘拖
 //   free  不占车位、不算钱、绑车顶；method 搬法（下面那张表）；color 小图标底色
-// 1 格 = 8 捆钞票 = 2 根金条 = 1 袋硬币 = 1 包珠宝。
+// 1 格 = 8 捆钞票 = 2 根金条 = 1 袋金币 = 1 包珠宝。
+import { FACE_VALUE } from './tune/eco.js';
 import { L } from '../i18n.js';
 
 export const LOOT = {
-  cash:     { name: L('钞票捆', 'Cash'),             value: 140,   slots: 1 / 8, bag: 1 / 8, heft: .6,  carry: 'bag',   method: 'bag',     color: '#5fae6b' }, // 真空砖还是它：item.n = 2，两捆的钱占一捆的地方
-  gold:     { name: L('金条', 'Gold Bar'),           value: 900,   slots: 1 / 2,             heft: 10,  carry: 'stack', method: 'stack',   color: '#ffc23d' },
-  coin:     { name: L('硬币袋', 'Coin Sack'),        value: 1400,  slots: 1,                 heft: 12,  carry: 'sack',  method: 'toss',    color: '#c98b4a' },
+  cash:     { name: L('钞票捆', 'Cash'),             value: FACE_VALUE.cash,   slots: 1 / 8, bag: 1 / 8, heft: .6,  carry: 'bag',   method: 'bag',     color: '#5fae6b' }, // 真空砖还是它：item.n = 2，两捆的钱占一捆的地方
+  gold:     { name: L('金条', 'Gold Bar'),           value: FACE_VALUE.gold,   slots: 1 / 2,             heft: 10,  carry: 'stack', method: 'stack',   color: '#ffc23d' },
+  coin:     { name: L('金币袋', 'Gold Coin Sack'),        value: FACE_VALUE.coin,  slots: 1,                 heft: 12,  carry: 'sack',  method: 'toss',    color: '#c98b4a' },
   // —— 保管箱里开出来的，一律半格
-  bond:     { name: L('无记名债券', 'Bearer Bonds'), value: 800,   slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#e9d8a6' },
-  watch:    { name: L('名表', 'Fine Watch'),         value: 1600,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#b8c4cc' },
-  ledger:   { name: L('黑账本', 'Black Ledger'),     value: 2600,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#3b3440' },
-  diamond:  { name: L('裸钻袋', 'Loose Diamonds'),   value: 5200,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#bfefff' },
+  bond:     { name: L('无记名债券', 'Bearer Bonds'), value: FACE_VALUE.bond,   slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#e9d8a6' },
+  watch:    { name: L('名表', 'Fine Watch'),         value: FACE_VALUE.watch,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#b8c4cc' },
+  ledger:   { name: L('黑账本', 'Black Ledger'),     value: FACE_VALUE.ledger,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#3b3440' },
+  diamond:  { name: L('裸钻袋', 'Loose Diamonds'),   value: FACE_VALUE.diamond,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'pick',    color: '#bfefff' },
   // —— 展柜、墙上、地上的大件
-  jewel:    { name: L('珠宝', 'Jewels'),             value: 3200,  slots: 1,     bag: 1,     heft: 2,   carry: 'bag',   method: 'glass',   color: '#ff5d73' },
-  painting: { name: L('名画', 'Painting'),           value: 9000,  slots: 4,     roll: 2,    heft: 8,   carry: 'art',   method: 'fragile', color: '#b06a3b' }, // roll：精派卷起来占背包 2 格
-  pallet:   { name: L('钞票垛', 'Cash Pallet'),      value: 14000, slots: 8,                 heft: 90,  carry: 'push',  method: 'push',    color: '#4f9a5c' },
-  statue:   { name: L('黄金巨像', 'Gold Statue'),    value: 46000, slots: 12,                heft: 260, carry: 'winch', method: 'winch',   color: '#ffb52e' },
-  trophy:   { name: L('镇店货', 'the Showpiece'),    value: 12000, slots: 4,                 heft: 6,   carry: 'art',   method: 'fragile', color: '#ff4b2b' }, // 再乘 place.trophyMul；车满了也装得下，自己从不被踢
-  atm:      { name: L('提款机', 'ATM'),              value: 9000,  slots: 6,                 heft: 80,  carry: 'push',  method: 'push',    color: '#4c7fa8' },
-  safe:     { name: L('整只保险柜', 'Whole Safe'),   value: 4875,  slots: 4,                 heft: 60,  carry: 'push',  method: 'push',    color: '#7a7f88' }, // 里面那件底价 ×1.25；这里是平均数，知道里面是什么的人自己写 item.v
-  piano:    { name: L('普通钢琴', 'Upright Piano'),  value: 11000, slots: 8,                 heft: 90,  carry: 'push',  method: 'push',    color: '#4a2f24' },
+  jewel:    { name: L('珠宝', 'Jewels'),             value: FACE_VALUE.jewel,  slots: 1,     bag: 1,     heft: 2,   carry: 'bag',   method: 'glass',   color: '#ff5d73' },
+  painting: { name: L('名画', 'Painting'),           value: FACE_VALUE.painting,  slots: 4,     roll: 2,    heft: 8,   carry: 'art',   method: 'fragile', color: '#b06a3b' }, // roll：精派卷起来占背包 2 格
+  pallet:   { name: L('钞票垛', 'Cash Pallet'),      value: FACE_VALUE.pallet, slots: 8,                 heft: 90,  carry: 'push',  method: 'push',    color: '#4f9a5c' },
+  statue:   { name: L('黄金巨像', 'Gold Statue'),    value: FACE_VALUE.statue, slots: 12,                heft: 260, carry: 'winch', method: 'winch',   color: '#ffb52e' },
+  trophy:   { name: L('镇店货', 'the Showpiece'),    value: FACE_VALUE.trophy, slots: 4,                 heft: 6,   carry: 'art',   method: 'fragile', color: '#ff4b2b' }, // 再乘 place.trophyMul；车满了也装得下，自己从不被踢
+  atm:      { name: L('提款机', 'ATM'),              value: FACE_VALUE.atm,  slots: 6,                 heft: 80,  carry: 'push',  method: 'push',    color: '#4c7fa8' },
+  safe:     { name: L('整只保险柜', 'Whole Safe'),   value: FACE_VALUE.safe,  slots: 4,                 heft: 60,  carry: 'push',  method: 'push',    color: '#7a7f88' }, // 连柜子一起卖，比里面那件多两成半；这里是估价，知道里面是什么的人自己写 item.v
+  piano:    { name: L('古董钢琴', 'Antique Piano'),  value: FACE_VALUE.piano, slots: 8,                 heft: 90,  carry: 'push',  method: 'push',    color: '#4a2f24' },
   // —— 特殊地点
   token:    { name: L('金虎币', 'Tiger Coin'),       value: 0,     slots: 1 / 8, bag: 1 / 8, heft: 1,   carry: 'bag',   method: 'bag',     color: '#ffcf4a' }, // 值多少由老虎定，写在 item.v
-  brick:    { name: L('钞砖', 'Cash Brick'),         value: 1120,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#6cc07a' }, // 占 4 捆的地方；场上现印的按车厢格数另算价（game/special.js 的 brickOf），这个数只在没有印钞机的时候用
-  junk:     { name: L('花票', 'Misprints'),          value: 336,   slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#b9a6d8' },
-  nest1:    { name: L('套娃第一层', 'Nesting Safe, Layer 1'), value: 1120,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' }, // 1120 × 几口（tune/special.js 的 DOLL.pay）；车大了再涨，写 item.v
-  nest2:    { name: L('套娃第二层', 'Nesting Safe, Layer 2'), value: 2240,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
-  nest3:    { name: L('套娃第三层', 'Nesting Safe, Layer 3'), value: 3360,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
-  nest4:    { name: L('套娃第四层', 'Nesting Safe, Layer 4'), value: 5600,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
-  nest5:    { name: L('套娃最里层', 'Nesting Safe, the Last One'), value: 10080, slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick', color: '#d8b25a' },
+  brick:    { name: L('钞砖', 'Cash Brick'),         value: FACE_VALUE.brick,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#6cc07a' }, // 占 4 捆的地方；场上现印的按车厢格数另算价（game/special.js 的 brickOf），这个数只在没有印钞机的时候用
+  junk:     { name: L('花票', 'Misprints'),          value: FACE_VALUE.junk,   slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#b9a6d8' },
+  nest1:    { name: L('套娃第一层', 'Nesting Safe, Layer 1'), value: FACE_VALUE.nest1,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' }, // 80000 × 几口（tune/special.js 的 DOLL.pay）；车大了再涨，写 item.v
+  nest2:    { name: L('套娃第二层', 'Nesting Safe, Layer 2'), value: FACE_VALUE.nest2,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
+  nest3:    { name: L('套娃第三层', 'Nesting Safe, Layer 3'), value: FACE_VALUE.nest3,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
+  nest4:    { name: L('套娃第四层', 'Nesting Safe, Layer 4'), value: FACE_VALUE.nest4,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
+  nest5:    { name: L('套娃最里层', 'Nesting Safe, the Last One'), value: FACE_VALUE.nest5, slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick', color: '#d8b25a' },
   // —— 不算钱、不占格，绑车顶
   relic:    { name: L('老物件', 'Keepsake'),         value: 0,     slots: 0,     free: true, heft: 6,   carry: 'art',   method: 'fragile', color: '#ff9a4d' },
   part:     { name: L('金猫的零件', 'Golden Cat Part'), value: 0,  slots: 0,     free: true, heft: 6,   carry: 'art',   method: 'fragile', color: '#ffd76a' },
 };
-/** 保管箱里开出什么，按份抽；平均一件 1856 */
+/** 保管箱里开出什么，按份抽；按权重取平均价 */
 export const BOX_DROPS = [['bond', 42], ['watch', 30], ['ledger', 16], ['diamond', 12]];
 
 /** 八种搬法：动作键上的字和一句教学 */

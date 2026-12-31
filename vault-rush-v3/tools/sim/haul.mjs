@@ -41,11 +41,11 @@ export async function units(place, hands = 24, ready = null) {
     for (const s of G.solids) if (s.tag === 'gate') s.on = false;                    // 闸门总归要钻开
     const at = (f, x, z, near) => { const n = G.node(f.nav, x, z); return n < 0 || f[n] >= 1e9 || Math.hypot(G.nodeX(f.nav, n) - x, G.nodeZ(f.nav, n) - z) > near ? Infinity : f[n] / 10; };
     const F = {}, dist = (l) => { const r = BIG[l.kind] || (l.kind === 'art' ? .6 : .42), f = (F[r] ||= G.distField(van.x, van.z, r)); if (BIG[l.kind]) return at(f, l.x, l.z, .8); const dep = reachOf(l); return Math.min(...sides(l).map(([a, c]) => at(f, l.x + a * dep, l.z + c * dep, .6))); };
-    const list = loot.filter((l) => UNIT[l.kind] && !l.o?.fake).map((l) => { const [type, n = l.n || 1, v = LOOT[type].value] = UNIT[l.kind], d = dist(l); return { type, n: type === 'jewel' ? Math.round((map.unit?.case || v) / v) : n, v, d: Number.isFinite(d) ? d : null, x: l.x, z: l.z, room: S.at(l.x, l.z), name: WHAT[l.kind], stand: sides(l).map(([a, c]) => [l.x + a * reachOf(l), l.z + c * reachOf(l)]) }; }); // 展柜：unit.case 是整只的价，几包珠宝倒推回来
+    const list = loot.filter((l) => UNIT[l.kind] && !l.o?.fake).map((l) => { const [type, n = l.n || 1, v = LOOT[type].value] = UNIT[l.kind], d = dist(l); return { type, n: type === 'jewel' ? Math.round((map.unit?.case * ECO.FACE || v) / v) : n, v, d: Number.isFinite(d) ? d : null, x: l.x, z: l.z, room: S.at(l.x, l.z), name: WHAT[l.kind], stand: sides(l).map(([a, c]) => [l.x + a * reachOf(l), l.z + c * reachOf(l)]) }; }); // 展柜：unit.case 是整只的价，几包珠宝倒推回来
     for (const q of nooks || []) { const f = (F[.42] ||= G.distField(van.x, van.z, .42)), d = Math.min(...nookSides(q).map(([x, z]) => at(f, x, z, .6))), one = { d: Number.isFinite(d) ? d : null, x: q.x, z: q.z, room: S.at(q.x, q.z), nook: q.kind, name: q.name, stand: nookSides(q) }; if (q.hand) list.push({ ...one, type: q.items[0][0], n: q.items[0][1], v: LOOT[q.items[0][0]].value }); else list.push({ ...one, type: 'nook', n: 1, v: worthOf(q.items), items: q.items, sec: q.sec, bag: q.items.reduce((a, [t, n]) => a + LOOT[t].bag * n, 0) }); } // hand：里面的东西进不了背包（钱袋、金条），照普通的钱袋金条搬
     out.push(list);
   }
-  if (place === 'jewel' && !dealt) for (const u of out) { for (const q of u) { if (q.type === 'jewel') q.n *= 2; if (q.type === 'cash') q.n = Math.round(q.n * 1.6); } u.push({ type: 'coin', n: 4, v: LOOT.coin.value, d: 15 }); } // 珠宝行的旧图货不够，新图照这个量加（展柜两包、钞票多六成、四袋硬币）。旧图还在用的时候先按新图的量算，价钱才不会跳
+  if (place === 'jewel' && !dealt) for (const u of out) { for (const q of u) { if (q.type === 'jewel') q.n *= 2; if (q.type === 'cash') q.n = Math.round(q.n * 1.6); } u.push({ type: 'coin', n: 4, v: LOOT.coin.value, d: 15 }); } // 珠宝行的旧图货不够，新图照这个量加（展柜两包、钞票多六成、四袋金币）。旧图还在用的时候先按新图的量算，价钱才不会跳
   return out;
 }
 

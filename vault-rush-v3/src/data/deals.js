@@ -4,7 +4,7 @@ export const MANIFESTS = {
   plain:  { w:3, need:[],                          zh:['平常夜','什么都有一点'],         en:['A Quiet Night','A bit of everything'],              ic:'ls_plain' }, // 词表:deal
   payday: { w:2, need:['cash'],                    zh:['发薪夜','钞票多'],               en:['Payday','Cash, cash, cash'],                        ic:'cash' },
   gold:   { w:2, need:['gold'],                    zh:['运金夜','金条多'],               en:['Gold Shipment','Heavy on the bars'],                ic:'gold' },
-  coin:   { w:2, need:['coin'],                    zh:['硬币夜','钱袋多'],               en:['Coin Night','Sacks everywhere'],                    ic:'toss' },
+  coin:   { w:2, need:['coin'],                    zh:['金币夜','钱袋多'],               en:['Gold Coin Night','Sacks everywhere'],                    ic:'toss' },
   box:    { w:2, need:['box'],                     zh:['开箱夜','保管箱多'],             en:['Box Night','Walls of deposit boxes'],               ic:'box' },
   art:    { w:2, need:['painting','jewel'],        zh:['画展夜','名画和展柜多'],         en:['Gallery Night','Paintings and glass cases'],        ic:'fragile' },
   big:    { w:2, need:['pallet','statue'],         zh:['大件夜','提款机、钞票垛、金像多'], en:['Moving Day','ATMs, pallets, statues'],             ic:'push' },

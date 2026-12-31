@@ -14,6 +14,7 @@ import { crate, pedestal, vaultDoor } from '../art/props.js';
 import { relicGeo } from '../art/relics.js';
 import { cone, createPolice } from '../art/vehicles.js';
 import { makeRng } from '../core/util.js';
+import { ECO } from '../data/tune/eco.js';
 import { BIGJOBS } from '../data/bigjobs.js';
 import { PLAZA, SHOPS } from '../data/street.js';
 import { FIXED, SHOTS } from '../data/town.js';
@@ -73,7 +74,7 @@ const STAGE = {
   *few(B, v, ed) { B.put(drape('#5a2a52')); B.put(pedestal(), .75, 0, .1); const m = lootMesh(few[ed.no % few.length], { seed: ed.no }), b = new THREE.Box3().setFromObject(m), s = .62 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, .1); B.put(m, .75, 1.02 - b.min.y * s, .1, -.35, s); yield; B.who('player', 'think', -.75, .4, .75, { look: .2 }); B.view([.1, 1.35, 4.9], [.1, 1.05, 0]); },
   *heavy(B) { B.put(hall('#6a5a3a')); const m = lootMesh('statue'), b = new THREE.Box3().setFromObject(m), s = 2.2 / (b.max.y - b.min.y); B.put(m, .95, -b.min.y * s, 0, -.5, s); yield; B.who('player', 'shove', -.62, .35, H); yield; B.who('bear', 'shove', -.95, -.75, H - .15); B.view([.2, 1.35, 5.8], [.15, 1.1, 0]); },
   *crew(B) { B.put(hall('#c07a2a')); B.who('player', 'point', -2, .45, 1.1); yield; for (const [i, [id, x]] of [['rabbit', -.75], ['bear', .7], ['raccoon', 2.1]].entries()) { B.who(id, 'crate', x, -.2 + (i & 1) * .25, -H + .6, { speed: .6, t: .5 + i * .3 }); const c = crate(i); B.put(c, x - .3, .55, .16 + (i & 1) * .25, -.6, .62); yield; } B.view([.05, 1.35, 6.1], [0, 1, 0]); },
-  *cash(B, v) { B.put(hall('#2f6a4a')); const n = Math.min(260, 70 + Math.round(Math.log10(Math.max(1e4, v.m || 0)) * 30)); bill(B, heap(9, 9, 9, .37, .122, .21, .014, 3).slice(0, n).map((s) => [s.x - .5, s.y, s.z, s.ry])); yield; B.who('player', 'cheer', -.5, .75, .1, { t: .7, y: .1 }); B.put(mop(), 1.75, 0, .2, -.2); B.view([.35, 1.4, 5.1], [.35, 1.02, 0]); },
+  *cash(B, v) { B.put(hall('#2f6a4a')); const n = Math.min(260, 70 + Math.round(Math.log10(Math.max(1e4, (v.m || 0) / ECO.FACE)) * 30)); bill(B, heap(9, 9, 9, .37, .122, .21, .014, 3).slice(0, n).map((s) => [s.x - .5, s.y, s.z, s.ry])); yield; B.who('player', 'cheer', -.5, .75, .1, { t: .7, y: .1 }); B.put(mop(), 1.75, 0, .2, -.2); B.view([.35, 1.4, 5.1], [.35, 1.02, 0]); },
   *clock(B, v, ed) { B.put(hall('#3a6a86')); B.put(bigClock((ed.no * 5) % 12 || 3), 0, 2.45, -2.3); B.put(clock({}), 2.5, 0, -1.9, -.2, 1.2); yield; B.who('player', 'wave', -1.3, .4, .2, { t: .8 }); const m = lootMesh('coin'); B.put(m, -2, 0, .5, .3, 1.7); yield; B.who(GUARD, 'look', 1.35, -.4, -.7, { look: -.5 }); B.view([0, 1.4, 5.6], [0, 1.3, -.5], 35); },
   /** 真马路：借街上那辆车开一下，后面跟两辆警车。街坊先躲开 */
   *road(B, v, ed, E) { B.high = false; const a = createPolice({ kind: 'car' }), b = createPolice({ kind: 'suv' }); B.junk.push(a, b); yield; for (const [c, x, z, y] of [[a, 13.2, 12.1, .08], [b, 16.6, 14.3, -.12]]) { c.setLights({ beam: 0, shadow: 0 }); c.animate(.3, { siren: 1, speed: 12, steer: .4 }); B.put(c.root, x, 0, z, -H + y); } for (const [x, z] of [[6.2, 15.6], [10.6, 10.6]]) B.put(cone(), x, 0, z); B.van = { x: 8.1, z: 13.6, yaw: -H + .16, roll: .07 }; B.view([1.5, 1.7, 17], [9.6, 1.1, 12.8], 34); },

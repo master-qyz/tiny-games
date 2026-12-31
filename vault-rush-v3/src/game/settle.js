@@ -65,7 +65,7 @@ export function settle(save, run) {
 
   // —— 1. 钱。失手留六成（狡兔三窟再多保几成）；同一副牌中途退出，每多退一次再打一次对折
   const groups = {}; for (const c of manifest(run)) { const g = (groups[c.type] ||= { type: c.type, name: c.name || LOOT[c.type]?.name || '', n: 0, value: 0 }); g.n += c.n || 1; g.value += c.value; }
-  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && (night || plan.lamp) ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
+  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && (night || plan.lamp) ? LOSS.quit ** d.night.quits : 1), retained = Math.round((gross - lost) * kept), net = Math.round(retained * run.mult);
   const tricks = ok ? Math.min(Math.round(run.nearCash), Math.round(run.stuntCash || 0)) : 0, near = { n: run.nearMiss, v: ok ? Math.round(run.nearCash) - tricks : 0 }, stunt = { n: tricks ? run.stunts || 0 : 0, v: tricks }, B = BOUNTIES[run.night.bounty], job = { id: run.night.take ? run.night.bounty : null, ok: ok && run.night.take && !!run.jobOk, v: 0, text: run.night.take ? say(B?.name) || run.night.bounty : '' }; if (job.ok) job.v = run.night.pay;
   const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
   for (const x of perks(d, run, net, ok)) over(x.label, x.v, x.id);
@@ -75,7 +75,7 @@ export function settle(save, run) {
   const loan = run.kit.loan, returned = !quit && loan && (run.kitUse?.[loan]?.n > 0 || run.usedKit?.[loan]) ? ITEMS[loan].from[0] : null;
   const plus = () => net + near.v + stunt.v + job.v + extra.reduce((a, x) => a + (x.over ? x.v : 0), 0);
   const floor = first ? ECO.gift[ok ? 0 : 1] : !empty && !st.owe && openingPay(d,place) ? ECO.pocket : 0;
-  if (floor && !quit) over(L('街坊们凑的红包', 'A little something from the neighbors'), Math.ceil(Math.max(0, floor - d.cash - plus()) / 100) * 100, 'gift');
+  if (floor && !quit) over(L('街坊们凑的红包', 'A little something from the neighbors'), Math.ceil(Math.max(0, floor - d.cash - plus()) / ECO.giftStep) * ECO.giftStep, 'gift');
   // 头一回还茶盘时，街坊把修两家店还差的钱凑齐。钱交给玩家，修不修仍由他选。
   if (ch === 1 && returned === 'tea' && !st.returned.tea) {
     const need = ['noodle','tea'].reduce((v,id) => v + (shopLv(d,id) || st.build.some((x) => x.id === id) ? 0 : SHOPS[id].price[0]),0);
@@ -131,7 +131,7 @@ export function settle(save, run) {
   const saved = load.filter(c => c.roof).length, dropped = run.spilled?.length || 0;
   const snap = st.snap = {
     no, place: place.id, ch, tier, kind: kindOf(run), lamp: plan.lamp || null, seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
-    lines, bonus: extra, job, lost, net, gross, kept, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
+    lines, bonus: extra, job, lost, net, gross, kept, retained, mult:run.mult, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross * run.mult / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
     over:run.over, spilled:run.spilled.map(({type,n,value}) => ({type,n,value})), kitUse:run.kitUse, loan, road:K.road, tool2:K.tool2, lv:K.lv,
     returned, bill, xp, used, folk, full: limits(run), grabs: run.grabs, prev: last && !last.quit ? { pieces: last.pieces, total: last.total, lost: Math.round(last.lost || 0) } : null,
     ...(run.over && (saved || dropped) && { roof: { saved, dropped } }), pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,
@@ -142,7 +142,7 @@ export function settle(save, run) {
     relic: relic === 'home' ? run.relic.id : null, heard: relic === 'heard' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, ...(plan.mini && { mini: plan.mini, todo: run.tally?.todo || 0 }), /* 小活才有：哪一单、踩点还差几张 */ fake: ok && run.bigHome && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
   };
   d.out = null;
-  return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, net, near, stunt, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });
+  return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, retained, mult:run.mult, net, near, stunt, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });
 }
 
 /**

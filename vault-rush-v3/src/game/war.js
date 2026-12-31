@@ -11,7 +11,7 @@ import { WAR } from '../data/tune.js';
 import { clamp, money } from '../core/util.js';
 import { listPlans } from './layout.js';
 import { build } from './deal.js';
-import { fairGear, par } from './eco.js';
+import { fairGear, mult, par } from './eco.js';
 import { fresh } from './fresh.js';
 import { fix } from './kit.js';
 import { grossOf } from './settle.js';
@@ -76,7 +76,7 @@ function copy(run) {
 }
 /** 这一单的成绩，只看银行那一段：总价是这家“一般人一单”的千分之几、几秒开走、被抓几次、委托做成没有。被抓走、空车都是 0 */
 // 战书只能在银行比，出题的人也只算车厢里的货。
-export function scoreOf(run) { const out = run.busted || run.quit || !(run.par > 0) ? 0 : Math.round((grossOf(run.over ? { ...run, cargo:run.cargo.filter(c => !c.roof), spilled:null } : run) / run.par) * 1000); return { pts: clamp(out, 0, MAX.pts), secs: clamp(Math.round(run.used), 0, MAX.secs), grabs: clamp(run.grabs | 0, 0, MAX.grabs), job: !!(run.night.take && run.jobOk) }; }
+export function scoreOf(run) { const out = run.busted || run.quit || !(run.par > 0) ? 0 : Math.round((grossOf(run.over ? { ...run, cargo:run.cargo.filter(c => !c.roof), spilled:null } : run) * run.mult / run.par) * 1000); return { pts: clamp(out, 0, MAX.pts), secs: clamp(Math.round(run.used), 0, MAX.secs), grabs: clamp(run.grabs | 0, 0, MAX.grabs), job: !!(run.night.take && run.jobOk) }; }
 
 /** 这一单写成短码：'268PX-TRWM7-…'；写不成返回 ''。只读 run，不碰存档 */
 export function writeWar(run) {
@@ -113,8 +113,8 @@ function open(o, got, no0) {
 }
 
 // ---------- 接战书那一晚 ----------
-/** 成绩换成钱：两边都按写战书那一章的价 */
-export const cashOf = (war, score = war.score) => Math.round((score.pts / 1000) * par(war.place, war.tier, war.ch));
+/** 战书只比银行里搬了多少。把千分比按出题那一章还原成票面，红纸和开场提示都能跟车上货值直接比 */
+export const cashOf = (war, score = war.score) => Math.round((score.pts / 1000) * par(war.place, war.tier, war.ch) / mult(war.place, war.tier, war.ch));
 /** 照他那一单开局：{ card, opt } 直接交给 game.startRun / createRun。own = 用我自己口袋里的，不然用他的 */
 export function warRun(war, save, own = false) {
   const map = war.code && floorOf(unpack(war.code.replaceAll('-', '')), war.place), m = money(cashOf(war)), k = own ? fix(save, save.kit.sets[save.kit.cur]) : war.kit, use = { name: own ? k.name || '' : '', items: k.items, crew: k.crew, seat: k.seat };

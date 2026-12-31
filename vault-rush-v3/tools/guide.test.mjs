@@ -13,7 +13,7 @@ const { next } = await import('../src/street/ui/model.js'), { guess } = await im
 SOON.clear();
 
 /** 第 runs 单回来、兜里 cash、经验 xp 的存档 */
-const back = (runs, cash, xp = 89) => { const d = fresh(0); d.stat.runs = d.stat.wins = runs; d.cash = cash; d.xp = xp; if (runs >= 5) d.street.shops.noodle = 1; if (runs >= 9) { d.street.returned.tea = 9; d.relics.home.parrot = 8; } return d; };
+const back = (runs, cash, xp = 89) => { const d = fresh(0); d.stat.runs = d.stat.wins = runs; d.cash = cash * 50; d.xp = xp; if (runs >= 5) d.street.shops.noodle = 1; if (runs >= 9) { d.street.returned.tea = 9; d.relics.home.parrot = 8; } return d; };
 /** 照着教的做一遍：→ 依次教了哪几样 */
 const walk = (d) => { const got = []; for (let i = 0; i < 40; i++) { const l = lesson(d); if (!l) break; got.push(l.id); if (l.id === 'go') break; if (l.id === 'kit') { d.seen['guide:kit'] = d.stat.runs; continue; } if (l.id === 'skill') while (points(d) && lesson(d)?.id === 'skill') { const k = lesson(d).key; assert.ok(buy(d, k).ok,k); } else assert.ok(buy(d, l.key).ok,l.key); if (l.id !== 'more') d.seen['guide:' + l.id] = d.stat.runs; } return got; };
 
@@ -40,21 +40,21 @@ test('旧版升上来的存档不连补两课', () => {
 test('教过没有存得住：存档检查不会把记号清掉', () => { const d = back(1, 8006); begin(d); d.seen['guide:buy'] = 1; const e = parse(JSON.parse(JSON.stringify(d))); assert.equal(e.seen['guide:buy'], 1); assert.equal(e.seen['guide:on'], 1); });
 
 test('下一步：有技能点先提醒去用掉，用完回到主目标；没有就一直是主目标', () => {
-  const d = back(3, 7000, 0); buy(d, 'gear:gloves'); d.cash = 900; const main = goal(d); assert.equal(todo(d).id, main.id); d.xp = 300; const t = todo(d); assert.equal(t.id, 'skill'); assert.ok(canBuy(d, t.go.key).ok); while (points(d)) assert.ok(buy(d, todo(d).go.key)); assert.equal(todo(d).id, main.id);
+  const d = back(3, 7000, 0); buy(d, 'gear:gloves'); d.cash = 45000; const main = goal(d); assert.equal(todo(d).id, main.id); d.xp = 300; const t = todo(d); assert.equal(t.id, 'skill'); assert.ok(canBuy(d, t.go.key).ok); while (points(d)) assert.ok(buy(d, todo(d).go.key)); assert.equal(todo(d).id, main.id);
 });
 test('攒钱修店的时候，下一单照样够的那部分钱先升级：连着买，买到再花就耽误了为止，每样都算做完打勾', () => {
-  const d = back(9, 20600, 0); buy(d, 'gear:gloves'); d.stat.pay = [[1, 1, 1, 14000], [1, 2, 1, 15000]]; const main = goal(d); assert.equal(main.id, 'shop'); let n = 0;
+  const d = back(9, 20600, 0); buy(d, 'gear:gloves'); d.stat.pay = [[1, 1, 1, 700000], [1, 2, 1, 750000]]; const main = goal(d); assert.equal(main.id, 'shop'); let n = 0;
   for (let t = todo(d); t.extra; t = todo(d)) { assert.match(t.id, /^up:/); assert.ok(!done(d, t)); assert.ok(buy(d, t.go.key)); assert.ok(done(d, t)); assert.ok(d.cash + income(d) >= main.need, '花过头了，下一单修不成店'); assert.ok(++n < 12); }
   assert.ok(n >= 2, `才买了 ${n} 样`); assert.equal(todo(d).id, 'shop'); d.cash = main.need; assert.equal(todo(d).id, 'shop', '修得起了就先修店');
 });
 test('钱一花就要多干一单才修得成店：不劝人花，直接写主目标；修店还远的时候，花了不耽误的那部分照样劝', () => {
-  const d = back(9, 3000, 0); buy(d, 'gear:gloves'); d.stat.pay = [[1, 'corner', 1, 9000]]; const need = goal(d).need; d.cash = Math.ceil(need - income(d) * .8 + 300); assert.equal(todo(d).id, 'shop', '只能花 300，哪样都不够'); assert.equal(best(d), null, '也不打“推荐”');
-  d.cash = 3000; const t = todo(d); assert.match(t.id, /^up:/); assert.equal(best(d), t.go.key, '“推荐”和“下一步”是同一样');
+  const d = back(9, 3000, 0); buy(d, 'gear:gloves'); d.stat.pay = [[1, 'corner', 1, 450000]]; const need = goal(d).need; d.cash = Math.ceil(need - income(d) * .8 + 15000); assert.equal(todo(d).id, 'shop', '只能花 15000，哪样都不够'); assert.equal(best(d), null, '也不打“推荐”');
+  d.cash = 150000; const t = todo(d); assert.match(t.id, /^up:/); assert.equal(best(d), t.go.key, '“推荐”和“下一步”是同一样');
 });
 test('小票上的两条建议：修得起店先推店；差不到一单也写店，不推会耽误它的；和“下一步”永远是同一件事', () => {
-  const d = back(9, 0, 0); buy(d, 'gear:gloves'); d.gear.gloves = 1; d.stat.pay = [[1, 'corner', 1, 14000]]; const need = goal(d).need; d.cash = need + 1500; let t = tips(d); assert.equal(t[0].key, 'shop:tea'); assert.equal(todo(d).id, 'shop'); assert.equal(best(d), 'shop:tea'); assert.ok(t.length < 2 || canBuy(d, t[1].key).cost <= 1500 || t[1].key.startsWith('tal:'), JSON.stringify(t));
-  d.cash = need - 3000; t = tips(d); assert.ok(t.some((x) => x.key === 'shop:tea' && x.kind === 'near'), JSON.stringify(t)); for (const x of t) if (x.key.startsWith('gear:')) assert.ok(d.cash - canBuy(d, x.key).cost + income(d) * .8 >= need, x.key + ' 买了就耽误修店');
-  for (let i = 0; i < 40; i++) { d.cash = i * 900; const a = tips(d), b = todo(d); assert.ok(a.length >= 1 && a.length <= 2); if (b.extra) assert.equal(a[0].key, b.go.key, `兜里 ${d.cash}：小票说 ${a[0].key}，下一步说 ${b.go.key}`); }
+  const d = back(9, 0, 0); buy(d, 'gear:gloves'); d.gear.gloves = 1; d.stat.pay = [[1, 'corner', 1, 700000]]; const need = goal(d).need; d.cash = need + 75000; let t = tips(d); assert.equal(t[0].key, 'shop:tea'); assert.equal(todo(d).id, 'shop'); assert.equal(best(d), 'shop:tea'); assert.ok(t.length < 2 || canBuy(d, t[1].key).cost <= 75000 || t[1].key.startsWith('tal:'), JSON.stringify(t));
+  d.cash = need - 150000; t = tips(d); assert.ok(t.some((x) => x.key === 'shop:tea' && x.kind === 'near'), JSON.stringify(t)); for (const x of t) if (x.key.startsWith('gear:')) assert.ok(d.cash - canBuy(d, x.key).cost + income(d) * .8 >= need, x.key + ' 买了就耽误修店');
+  for (let i = 0; i < 40; i++) { d.cash = i * 45000; const a = tips(d), b = todo(d); assert.ok(a.length >= 1 && a.length <= 2); if (b.extra) assert.equal(a[0].key, b.go.key, `兜里 ${d.cash}：小票说 ${a[0].key}，下一步说 ${b.go.key}`); }
 });
 test('要干几单：指引、票根、老街页都是一个数', () => { const d = back(2, 5000, 0); buy(d, 'gear:gloves'); const need = goal(d).need - d.cash; assert.equal(jobsTo(d, need), Math.max(1, Math.ceil(need / income(d)))); assert.equal(jobsTo(d, 1), 1); });
 test('一下花掉九成以上才要按住；买不起的不算', () => {
@@ -99,7 +99,7 @@ test('照着“推荐”买：第一家店第五单就修得起，第十单开�
   const { createRun } = await import('../src/game/run.js'), { settle } = await import('../src/game/settle.js'), { ensure } = await import('../src/game/night.js'), { bigReady } = await import('../src/game/story.js'), { advise } = await import('../src/game/advise.js'), { buy } = await import('../src/game/eco.js');
   for (const late of [false, true]) {
     const d = fresh(5); let shop = 0, big = 0; for (let n = 1; n <= 10 && !big; n++) {
-      const c = ensure(d)[0], r = createRun(d, c), v = guess(d, c).mid; for (let i = 0; i < 6; i++) r.cargo.push({ type: 'gold', value: v / 6, n: 1, slots: .5 }); Object.assign(r, { how: 'door', escaped: true, used: 80, roadSecs: 60, alarmAt: 70 }); if (r.plan.find) r.relic.state = 'van'; if (r.kit.loan) r.kitUse[r.kit.loan] = { n:1,value:v }; settle(d, r); d.street.show = []; if (bigReady(d)) { big = n; break; }
+      const c = ensure(d)[0], r = createRun(d, c), v = guess(d, c).mid / r.mult; for (let i = 0; i < 6; i++) r.cargo.push({ type: 'gold', value: v / 6, n: 1, slots: .5 }); Object.assign(r, { how: 'door', escaped: true, used: 80, roadSecs: 60, alarmAt: 70 }); if (r.plan.find) r.relic.state = 'van'; if (r.kit.loan) r.kitUse[r.kit.loan] = { n:1,value:v }; settle(d, r); d.street.show = []; if (bigReady(d)) { big = n; break; }
       const learn = () => { for (let i = 0; i < 20 && points(d); i++) { const a = advise(d, 'tal')[0]; if (!a?.ok || !buy(d, a.key).ok) break; } }, spend = () => { let got = 0; for (let i = 0; i < 12; i++) { const k = best(d); if (!k) break; got++; assert.ok(buy(d, k).ok, k); if (k.startsWith('shop')) shop ||= n; } assert.ok(got, `第 ${n} 单回来兜里 ${d.cash}，一样推荐都没有`); }; if (late) { spend(); learn(); } else { learn(); spend(); } if (bigReady(d)) big = n + 1;
     }
     assert.equal(shop,5); assert.equal(big,10);

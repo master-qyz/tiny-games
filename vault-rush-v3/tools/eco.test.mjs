@@ -24,12 +24,12 @@ test('价格表 = 尺子 × 几单，取整到像标价', () => {
   for (const id of GEAR_IDS) { const g = GEAR[id], G = ECO && TUNE.GROW[id]; g.price.forEach((v, i) => { assert.equal(v, round(G.base * G.up ** i * ECO.priceK), `${id} ${i + 1} 级`); if (i) assert.ok(v > g.price[i - 1], `${id} 越往后越贵`); }); }
   for (const id of SHOP_IDS) { const s = SHOPS[id]; if (s.open) assert.equal(s.price[0], K(s.open, id === 'noodle' ? ECO.cost.noodle : ECO.cost.open), id); assert.equal(s.price[1], K(s.two, ECO.cost.two), id + ' 二级'); }
   for (const id of PLAZA_BUY) assert.equal(PLAZA[id].price, K(PLAZA[id].ch, ECO.cost.plaza), id);
-  assert.deepEqual([18000 * .2, 25200, 40320, 96600, 151200, 0, -5].map(round), [3500, 25000, 40000, 95000, 150000, 0, 0]);
+  assert.deepEqual([18000 * .2, 25200, 40320, 96600, 151200, 0, -5].map(v => round(v * 50)), [3500, 25000, 40000, 95000, 150000, 0, 0].map(v => v * 50));
 });
 test('装备和货车 109 级（第二版那几样的级数），总价和原来差不多，街上 40 处', () => {
   const sum = (a) => a.reduce((x, y) => x + y, 0), g = GEAR_IDS.flatMap((id) => GEAR[id].price), s = SHOP_IDS.flatMap((id) => SHOPS[id].price).filter(Boolean), p = PLAZA_BUY.map((id) => PLAZA[id].price);
   assert.deepEqual(Object.fromEntries(GEAR_IDS.map((id) => [id, GEAR[id].max])), { backpack: 12, gloves: 10, exo: 12, shoes: 8, jammer: 10, flash: 5, vest: 4, cargo: 14, engine: 10, armor: 10, tires: 6, nitro: 8 }); assert.deepEqual([g.length, s.length, p.length], [109, 15, 10]);
-  assert.ok(Math.abs(sum(g) / 2079000 - 1) < .03, `装备总价 ${sum(g)}`); assert.deepEqual([sum(s), sum(p)], [1311500, 845000]); assert.equal(SITES, 40); assert.equal(LADDER.length, 109); for (let i = 1; i < LADDER.length; i++) assert.ok(LADDER[i].price >= LADDER[i - 1].price && LADDER[i].ch >= LADDER[i - 1].ch);
+  assert.ok(Math.abs(sum(g) / 103950000 - 1) < .03, `装备总价 ${sum(g)}`); assert.deepEqual([sum(s), sum(p)], [65625000, 42000000]); assert.equal(SITES, 40); assert.equal(LADDER.length, 109); for (let i = 1; i < LADDER.length; i++) assert.ok(LADDER[i].price >= LADDER[i - 1].price && LADDER[i].ch >= LADDER[i - 1].ch);
   for (const id of GEAR_IDS) { const G = GEAR[id]; assert.equal(G.at.length, G.look.length, id); assert.equal(G.at[0], 1, id + ' 第一级一定换样'); assert.ok(G.at.at(-1) <= G.max); for (const k in G.eff) assert.equal(G.eff[k].length, G.max + 1, `${id}.${k}`); }
 });
 test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给了两三格）：外形换样那几级就是它们', () => {
@@ -37,18 +37,18 @@ test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给
   for (const id in OLD) for (const k in OLD[id]) assert.deepEqual(GEAR[id].at.map((lv) => +effAt(id, lv)[k].toFixed(3)), OLD[id][k], `${id}.${k}`);
 });
 test('倍率表：六家照新图的收获重算，老银行跟着涨、永远值新银行的八成', () => {
-  // 同一副牌，普通配法含车顶。基价、物价都不变，核到游戏实际用的千分位。
-  const T = { corner:[.427,.385,.473,.599,.943,1.311], savings:[0,.316,.303,.360,.560,.769], jewel:[0,0,.360,.357,.553,.758], central:[0,0,0,.396,.470,.619], museum:[0,0,0,0,.347,.388], reserve:[0,0,0,0,0,.458] };
+  // 同一副牌，普通配法含车顶。基价、物价都不变，核到游戏实际用的百分点。
+  const T = { corner:[.30,.27,.33,.42,.66,.92], savings:[0,.22,.21,.25,.39,.54], jewel:[0,0,.25,.25,.39,.53], central:[0,0,0,.28,.33,.43], museum:[0,0,0,0,.24,.27], reserve:[0,0,0,0,0,.32] };
   for (const id in T) T[id].forEach((v,i) => v && assert.equal(mult(id,1,i+1),v,id));
-  near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), Math.round(18000 / ECO.grow[0])); assert.equal(par('corner', 1, 8), Math.round(180000 * .8 / ECO.grow[5])); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
-  for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m > .3 && m < 4, `${p.id} 第 ${ch} 章倍率 ${m}`); near(mult(p, 3, ch) / m, scale(3), .01); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }
+  near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), Math.round(900000 / ECO.grow[0])); assert.equal(par('corner', 1, 8), Math.round(9000000 * .8 / ECO.grow[5])); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
+  for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m >= .21 && m <= 1, `${p.id} 第 ${ch} 章倍率 ${m}`); near(par(p, 3, ch) / par(p, 1, ch), scale(3), .01); assert.equal(mult(p, 3, ch), Math.min(100, Math.round(par(p, 3, ch) * 100 / ECO.kit[Math.min(ch,6)-1] / ECO.base[p.id][Math.min(ch,6)-1])) / 100); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }
   for (const p of specials()) for (let ch = 1; ch <= 8; ch++) { assert.ok(mult(p, 1, ch) > 0, p.id); near(par(p, 1, ch) * ECO.grow[Math.min(ch, 6) - 1] / ECO.ruler[Math.min(ch, 6) - 1], .9, .001); }
   for (const p of PLACES) if (p.kind !== 'finale') { assert.equal(ECO.base[p.id]?.length, 6, p.id); assert.ok(ECO.base[p.id].every((v) => v > 0)); }
 });
 test('前四单没拿到锅，空手按开局表算；拿到锅以后同章带和不带共用货价', async () => {
   const { createRun } = await import('../src/game/run.js'), d = fresh(5), p = banks()[0], card = { kind:'bank',place:p.id,tier:1,seed:5 };
-  for (const [n,v] of [4900,5100,5300,5500].entries()) {
-    d.stat.runs = n; const r = createRun(d,card); assert.equal(r.par,v); near(r.mult,v/ECO.base.corner[0],.00051); assert.equal(openingPay(d,banks()[1]),0);
+  for (const [n,v] of [245000,255000,265000,275000].entries()) {
+    d.stat.runs = n; const r = createRun(d,card); assert.equal(r.par,v); near(r.mult,Math.round(100*v/ECO.base.corner[0])/100,.00051); assert.equal(openingPay(d,banks()[1]),0);
   }
   d.relics.home.pot = 4; d.street.shops.noodle = 1;
   for (const items of [[],['wok']]) { const r = createRun(d,card,{ kit:{ items } }); assert.equal(r.mult,mult(p,1,1)); assert.equal(r.par,par(p)); }
@@ -61,7 +61,7 @@ test('预计收益罩住八组同牌实打的中位数，第二章两种搭配�
     const d = fresh(5), ch = i + 1; d.story.ch = ch; d.gear = fairGear(ch); d.stat.runs = d.stat.wins = 1; d.relics.home.pot = 1;
     const card = { kind:'bank',place:p.id,tier:1 }, check = (items,n) => {
       const { lo,mid,hi } = guess(d,card,{ items,seat:'rabbit',crew:[] });
-      assert.ok(lo <= n && n <= hi, p.id+' '+items+' '+lo+'～'+hi+' 没罩住 '+n); return mid;
+      assert.ok(lo <= n * 50 && n * 50 <= hi, p.id+' '+items+' '+lo+'～'+hi+' 没罩住 '+n); return mid;
     };
     assert.ok(check(['wok',i ? 'hammer' : 'tray'],pair[i]) > check([],bare[i]));
     if (ch === 2) check(['wok','tray'],25571.5);
@@ -75,13 +75,13 @@ test('标准装备：以前几章该买的全买、这一章从便宜到贵买�
   for (let ch = 1; ch < 7; ch++) { const a = fairGear(ch), b = fairGear(ch + 1); assert.ok(n(a) < n(b)); for (const id of GEAR_IDS) assert.ok(a[id] <= b[id], id); } assert.deepEqual(Object.keys(fairGear(3)), GEAR_IDS);
 });
 test('能不能买：每一种不行都说得出原因；装备不按章锁', () => {
-  const d = fresh(), why = (k) => canBuy(d, k).why, C = GEAR.cargo.price[0]; assert.equal(why('gear:cargo'), 'cash'); assert.equal(canBuy(d, 'gear:cargo').cost, C); d.cash = 1e7;
+  const d = fresh(), why = (k) => canBuy(d, k).why, C = GEAR.cargo.price[0]; assert.equal(why('gear:cargo'), 'cash'); assert.equal(canBuy(d, 'gear:cargo').cost, C); d.cash = 5e8;
   assert.equal(why('gear:cargo'), null); assert.equal(why('gear:nitro'), null); assert.equal(why('shop:barber'), 'chapter'); assert.equal(why('shop:nope'), 'max'); assert.equal(why('gear:constructor'), 'max'); assert.equal(why('tal:constructor'), 'max'); assert.equal(why(undefined), 'max'); assert.equal(why('plaza:tiger'), 'max'); assert.equal(why('plaza:piano'), 'max'); assert.equal(why('fest'), 'chapter');
   assert.equal(why('shop:tea'),'missing'); d.relics.home.parrot = 1; assert.equal(why('shop:tea'),'loan'); d.street.returned.tea = 2;
   assert.equal(buy(d,'shop:tea').ok,true); assert.equal(d.street.shops.tea,1); assert.equal(why('plaza:lamp'),'chapter'); d.story.ch = 2;
   assert.equal(buy(d, 'shop:tea').ok, true); assert.equal(why('shop:tea'), 'here'); buy(d, 'plaza:lamp', 2); assert.equal(why('plaza:chess'), 'queue'); assert.equal(why('gear:shoes'), null); assert.deepEqual(d.street.build.map((b) => [b.k, b.id, b.to, b.at, b.on]), [['shop', 'tea', 2, 0, 1], ['plaza', 'lamp', 1, 2, 1]]);
   SOON.add('shop:grocer'); d.street.build = []; assert.equal(why('shop:grocer'), 'soon'); SOON.clear(); d.street.shops.tea = 2; assert.equal(price(d,'shop:tea'),3 * ECO.ruler[1]); assert.equal(buy(d,'shop:tea').ok,true); assert.equal(d.street.build[0].to,3); d.street.build = []; d.street.shops.tea = 3; assert.equal(price(d, 'shop:tea'), 0); assert.equal(why('shop:tea'), 'max');
-  d.story.ch = 8; d.story.ended = true; assert.equal(why('fest'), null); assert.equal(price(d, 'fest'), 180000); buy(d, 'fest'); buy(d, 'fest'); assert.equal(d.street.fest, 2);
+  d.story.ch = 8; d.story.ended = true; assert.equal(why('fest'), null); assert.equal(price(d, 'fest'), 9000000); buy(d, 'fest'); buy(d, 'fest'); assert.equal(d.street.fest, 2);
 });
 test('付钱：装备当场生效，买不了的一分不动；State 和存档都收', () => {
   const d = fresh(), C = GEAR.cargo.price[0]; d.cash = C; const r = buy({ d }, 'gear:cargo'); assert.ok(r.ok); assert.equal(r.lv, 1); assert.equal(d.gear.cargo, 1); assert.equal(d.cash, 0); const before = JSON.stringify(d); assert.equal(buy(d, 'gear:cargo').ok, false); assert.equal(buy(d, 'shop:club').ok, false); assert.equal(buy(d, 'tal:calm').ok, false); assert.equal(JSON.stringify(d), before);
@@ -104,7 +104,7 @@ test('装备和技能每一级都改属性，修店只改道具，不再给常�
   for (const id of TALENT_IDS) for (let lv = 0; lv < 5; lv++) { d.tal[id] = lv; const a = stats(d); d.tal[id] = lv + 1; const b = stats(d); assert.ok(Object.keys(a).some((k) => a[k] !== b[k]), `${id} ${lv + 1} 级什么都没变`); } d.tal = fresh().tal;
   for (const id of SHOP_IDS) for (let lv = 0; lv < 3; lv++) { if (id === 'garage' && !lv) continue; d.street.shops[id] = lv; const a = stats(d); d.street.shops[id] = lv + 1; const b = stats(d); assert.deepEqual(b,a,id + ' 不该永久改属性'); assert.equal(next(d,'shop:' + id).lv,lv + 1); }
 });
-test('新买的：记到下一单结算为止，报的是现在这一级', () => { const d = fresh(); d.cash = 1e5; buy(d, 'gear:backpack'); buy(d, 'gear:backpack'); buy(d, 'shop:tea'); const [x, ...more] = newly(d); assert.deepEqual(more, []); assert.deepEqual([x.key, x.from, x.to], ['gear:backpack', 0, 2]); assert.equal(x.text, next(d, 'gear:backpack').say[0]); });
+test('新买的：记到下一单结算为止，报的是现在这一级', () => { const d = fresh(); d.cash = 5e6; buy(d, 'gear:backpack'); buy(d, 'gear:backpack'); buy(d, 'shop:tea'); const [x, ...more] = newly(d); assert.deepEqual(more, []); assert.deepEqual([x.key, x.from, x.to], ['gear:backpack', 0, 2]); assert.equal(x.text, next(d, 'gear:backpack').say[0]); });
 test('最新的银行跟着章走，没做好的跳过', () => {
   const d = fresh(); for (let ch = 1; ch <= 8; ch++) { d.story.ch = ch; assert.equal(newest(d), banks()[Math.min(ch, 6) - 1].id); } SOON.add('place:reserve'); assert.equal(newest(d), 'museum'); SOON.clear();
 });
@@ -125,4 +125,4 @@ test('整局推演 200 局：四种买法都到结局；照着“下一步”修
 test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check } = await import(new URL('./sim/grow.mjs', import.meta.url)); const runs = Array.from({ length: 50 }, (_, i) => play('普通', i + 1)); assert.deepEqual(check(runs), []);
   // 同一批空档打到结局，旧版普通人每局平均到手 3,874,332.18，报馆买照以后 3,977,147.36。货款和奖金都进账。上一版 3,776,217.34；本版头四单按空手定，前期升级变少，后续装备和技能的进度也跟着变。
   const mean = runs.flat().reduce((a, x) => a + x.total, 0) / runs.length;
-  assert.ok(mean <= 3874332.18 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 3477418.44); });
+  assert.ok(mean <= 3874332.18 * 50 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 174359049); });

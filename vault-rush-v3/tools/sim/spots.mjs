@@ -3,6 +3,7 @@
 //       node tools/sim/spots.mjs --hands=8 --only=corner,savings   少跑几副、只看几家
 //       node tools/sim/spots.mjs --list=corner:7   把一副牌的每一处列出来
 //       node tools/sim/spots.mjs --only=mansion,mint,port   三处特殊地点（赌场另有 casino.mjs）。它们没有档位，按能去的头一章和最后一章各算一遍；豪宅的钞票垛是替套娃柜占位置的，码头的六只集装箱不算在内
+import { ECO } from '../../src/data/tune.js';
 import { LOOT } from '../../src/data/loot.js';
 import { GEAR } from '../../src/data/gear.js';
 import { TIER_RULES } from '../../src/data/chapters.js';
@@ -34,7 +35,7 @@ export async function board(place, seed, tier = 1, plan = {}, ch = six(place)) {
 const tile = (G, s) => `${Math.floor(G.CX(s.x) / 4)},${Math.floor(G.CZ(s.z) / 3)}`;
 function measure(B) {
   const { spots, G, map, hand } = B, near = spots.map((a) => Math.min(...spots.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z)))), val = (s) => s.v * s.n, rows = map.rows, top = rows.findIndex((r) => /[#%]/.test(r)), mx = G.W / 2 - .5, mz = (top + G.H - 1) / 2, corner = new Set(spots.map((s) => `${G.CX(s.x) < mx ? 'W' : 'E'}${G.CZ(s.z) < mz ? 'N' : 'S'}`));
-  return { n: spots.length, small: spots.filter((s) => val(s) < 700).length, mid: spots.filter((s) => val(s) >= 700 && val(s) < 3000).length, big: spots.filter((s) => val(s) >= 3000).length, kinds: new Set(spots.map((s) => s.name)).size, areas: new Set(spots.map((s) => tile(G, s))).size, corners: corner.size, gap: Math.min(...near), gapAvg: near.reduce((a, b) => a + b, 0) / near.length, dMin: Math.min(...spots.map((s) => s.d ?? 99)), dMax: Math.max(...spots.map((s) => s.d ?? 0)), total: spots.reduce((a, s) => a + val(s), 0), pieces: spots.reduce((a, s) => a + (s.type === 'nook' ? s.items.reduce((b, i) => b + i[1], 0) : s.n), 0), nooks: hand.nooks?.length || 0 };
+  return { n: spots.length, small: spots.filter((s) => val(s) < 700 * ECO.FACE).length, mid: spots.filter((s) => val(s) >= 700 * ECO.FACE && val(s) < 3000 * ECO.FACE).length, big: spots.filter((s) => val(s) >= 3000 * ECO.FACE).length, kinds: new Set(spots.map((s) => s.name)).size, areas: new Set(spots.map((s) => tile(G, s))).size, corners: corner.size, gap: Math.min(...near), gapAvg: near.reduce((a, b) => a + b, 0) / near.length, dMin: Math.min(...spots.map((s) => s.d ?? 99)), dMax: Math.max(...spots.map((s) => s.d ?? 0)), total: spots.reduce((a, s) => a + val(s), 0), pieces: spots.reduce((a, s) => a + (s.type === 'nook' ? s.items.reduce((b, i) => b + i[1], 0) : s.n), 0), nooks: hand.nooks?.length || 0 };
 }
 
 // —— 2. 三种人
@@ -77,7 +78,7 @@ export const crowd = (place, hands, ch = six(place)) => asSim(place, () => three
 async function three(place, hands, ch) {
   const g = fairGear(ch), Bs = []; for (let k = 0; k < hands; k++) Bs.push(await board(place, k * 7919 + 1, 1, {}, ch)); const T = LOOT.trophy.value * placeOf(place).trophyMul * .75, sum = (R) => ({ v: avg(R, (r) => r.value) + T, spots: avg(R, (r) => r.spots), pieces: avg(R, (r) => r.pieces) });
   const wild = sum(Bs.map((B) => walk(place, B, g, null))), H = Bs.map((B) => haul(place, B.spots, g)), mid = avg(H, (h) => h.value); let wise = null;
-  for (const lam of [0, 500, 1000, 1500, 2200]) { const r = sum(Bs.map((B) => walk(place, B, g, lam))); if (!wise || r.v > wise.v) wise = { ...r, lam }; }
+  for (const lam of [0, 500, 1000, 1500, 2200].map(v => v * ECO.FACE)) { const r = sum(Bs.map((B) => walk(place, B, g, lam))); if (!wise || r.v > wise.v) wise = { ...r, lam }; }
   return { wild, mid: { v: mid, spots: avg(H, (h) => h.spots), pieces: avg(H, (h) => h.pieces) }, wise, k: mult(place, 1, ch) };
 }
 

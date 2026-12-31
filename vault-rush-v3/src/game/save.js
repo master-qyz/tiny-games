@@ -7,8 +7,8 @@ import { SHOPS, PLAZA, RELICS, PARTS } from '../data/street.js';
 import { SPECIALS } from '../data/special.js';
 import { fix } from './kit.js';
 import { ITEMS, CREW } from '../data/kit.js';
-import { isPlace } from '../data/places.js';
-import { XP } from '../data/tune.js';
+import { isPlace, placeNo } from '../data/places.js';
+import { CASH, ECO, XP } from '../data/tune.js';
 import { SCHEMA, fresh } from './fresh.js';
 import { levelOf, spent } from './level.js';
 
@@ -19,12 +19,74 @@ const WAS = {
   backpack: [[1, 4, 8, 12], [3500, 25000, 40000, 95000]], gloves: [[1, 4, 7, 10], [5500, 25000, 60000, 150000]], exo: [[1, 4, 8, 12], [9000, 25000, 60000, 150000]], shoes: [[1, 4, 8], [11000, 40000, 95000]], jammer: [[1, 4, 8], [13000, 40000, 95000]],
   cargo: [[1, 4, 7, 10, 14], [8000, 25000, 60000, 95000, 150000]], engine: [[1, 3, 5, 8, 10], [14000, 25000, 40000, 60000, 150000]], armor: [[1, 3, 5, 8, 10], [15000, 25000, 40000, 60000, 150000]], nitro: [[1, 3, 5, 8], [25000, 40000, 60000, 95000]],
 };
+// 第二版小级价格和第三版货价倍率（千分数，按章、档）。只供旧档使用，不随平衡表改动。
+const SMALL = {
+  backpack: [1800,2500,3250,4250,6000,8000,10000,14000,19000,25000,32500,45000],
+  gloves: [2500,3500,5000,7000,10000,15000,22500,30000,45000,65000],
+  exo: [2500,3250,4250,5500,7500,9500,13000,17000,22500,30000,37500,50000],
+  shoes: [3250,4750,7000,10000,15000,22500,32500,47500],
+  jammer: [3000,4000,5500,7000,9500,12000,17000,22500,30000,40000],
+  flash: [4000,7000,13000,22500,40000],
+  vest: [6000,12000,25000,50000],
+  cargo: [2500,3500,4500,5500,7500,9500,13000,16000,20000,27500,35000,47500,60000,80000],
+  engine: [3500,4750,6500,9500,13000,18000,25000,35000,50000,70000],
+  armor: [3000,4250,6000,8500,12000,17000,22500,32500,47500,65000],
+  tires: [4500,7000,11000,18000,30000,45000],
+  nitro: [5000,6500,9000,12000,16000,22500,30000,40000],
+}, RATES = {
+  corner: [[427,449,470],[385,404,423],[473,497,520],[599,629,659],[943,990,1037],[1311,1377,1442]],
+  savings: [[311,326,342],[316,332,347],[303,318,334],[360,378,396],[560,588,616],[769,807,846]],
+  jewel: [[273,287,301],[296,311,325],[360,377,395],[357,375,393],[553,580,608],[758,796,834]],
+  central: [[347,365,382],[328,344,361],[368,386,405],[396,416,436],[470,493,517],[619,650,681]],
+  museum: [[206,217,227],[150,157,165],[183,192,201],[217,228,239],[347,365,382],[388,407,426]],
+  reserve: [[166,174,182],[164,172,180],[192,201,211],[221,232,243],[345,362,379],[458,481,503]],
+  casino: [[382,401,420],[417,438,459],[474,498,521],[480,503,527],[707,743,778],[975,1023,1072]],
+  mansion: [[289,304,318],[288,303,317],[400,420,440],[376,395,414],[567,595,624],[747,784,821]],
+  mint: [[296,311,326],[310,326,341],[359,377,395],[385,404,423],[592,622,652],[767,805,843]],
+  port: [[278,292,306],[302,317,332],[344,361,378],[357,375,393],[545,572,599],[716,752,788]],
+}, FIRST = [0.168, 0.175, 0.182, 0.189];
+function dollars(d) {
+  const list = a => Array.isArray(a) ? a : [], st = d.street, s = d.stat, pay = list(s?.pay), rows = o => plain(o) ? Object.values(o) : [];
+  const scale = (o, keys, k = CASH) => { if (plain(o)) for (const key of keys.split(' ')) if (Number.isFinite(o[key])) { const v = Math.round(o[key] * k); o[key] = Number.isSafeInteger(v) ? v : 0; } };
+  // 报纸只有地点和单号，尽量用最近四十单补齐章、档。没有旧记录时按当前章一档估。
+  const rate = x => {
+    const no = int(x.no), id = typeof x.place === 'string' ? x.place : '', pot = int(d.relics?.home?.pot);
+    if (id === 'corner' && no && FIRST[no - 1] && (!pot || no <= pot)) return FIRST[no - 1];
+    const row = pay[pay.length - 1 - (int(s?.runs) - no)], match = Array.isArray(row) && row[1] === placeNo(id);
+    return RATES[id]?.[int(x.ch || (match && row[0]) || d.story?.ch, 1, 6) - 1]?.[int(x.tier || (match && row[2]), 1, 3) - 1] / 1000 || 1;
+  };
+  function ticket(x) {
+    if (!plain(x)) return;
+    const k = Math.max(CASH, ECO.FACE / rate(x));
+    scale(x,'cash earned total net owe pay nearCash stuntCash best cost price'); scale(x,'gross lost',k);
+    scale(x.cash,'before after'); scale(x.job,'v'); scale(x.prev,'total'); scale(x.prev,'lost',k);
+    for (const b of list(x.bill)) scale(b,'v');
+    for (const b of list(x.bonus)) scale(b,'v',b?.over ? CASH : k);
+    for (const c of [...list(x.lines),...list(x.spilled),...rows(x.kitUse)]) scale(c,'value',k);
+    if (x.gross > 0 && Number.isFinite(x.net)) {
+      // 旧票逐项取整可能差几元，把尾差放回第一项，已经入账的总额不改。
+      const lines = list(x.lines).filter(plain), sum = lines.reduce((v,c) => v + num(c.value),0) + list(x.bonus).reduce((v,b) => v + (!b?.over && Number.isFinite(b?.v) ? b.v : 0),0);
+      if (lines.length) lines[0].value = num(lines[0].value) + x.gross - sum;
+      x.retained = Math.round(Math.max(0,x.gross - num(x.lost)) * (Number.isFinite(x.kept) ? x.kept : 1));
+      x.mult = Math.min(1, Math.round(CASH / k * 100) / 100);
+    }
+  }
+  scale(d,'cash earned'); scale(d.seen,'up:back'); scale(st,'owe'); scale(s,'bestHaul');
+  for (const p of rows(d.places)) scale(p,'best');
+  for (const r of pay) if (Array.isArray(r) && Number.isFinite(r[3])) r[3] = num(r[3] * CASH);
+  for (const x of list(st?.show)) { ticket(x); ticket(x?.snap); scale(x,'v'); }
+  ticket(st?.snap);
+  for (const x of list(st?.news)) if (plain(x)) { scale(x,'v'); scale(x.v,'m',ECO.FACE / rate({ no:x.no, place:x.v?.p })); }
+  for (const c of [...list(d.night?.cards),...list(d.chain?.cards),d.out?.card]) scale(c,'pay');
+  scale(d.chain,'total pay cash'); // 现在的连环劫直接读 stat.pay
+  for (const w of list(d.wars)) scale(w,'best'); // 旧档的 best 是钱，新战书和短码的 pts 是比值
+}
 /** 从第 n 版升到 n+1 版：MIGRATE[n](d) 直接改 d（盘上那份，和空档一样的字段没写）。一级一级升，不跳级 */
 const MIGRATE = {
+  3: dollars,
   2: (d) => {
     const replace = { mitts:'wok', score:'wok', strap:'tray', dyna:'hammer' };
     for (const k of Array.isArray(d.kit?.sets) ? d.kit.sets : []) if (Array.isArray(k?.items)) k.items = [...new Set(k.items.map((id) => Object.hasOwn(replace, id) ? replace[id] : id))];
-    if (plain(d.night)) d.night.cards = null; // 重排未出的牌，保留已开店、级数和在建工程
     if (plain(d.street)) for (const id in SHOPS) if (d.relics?.home?.[SHOPS[id].relic]) {
       if (!plain(d.street.returned)) d.street.returned = {};
       const when = d.street.returned[id] = int(d.relics.home[SHOPS[id].relic]); if (!when) continue;
@@ -39,7 +101,7 @@ const MIGRATE = {
   // 装备从大级换成小级：外形、属性对到一样的那一级；按新价钱算亏了的退钱。轮胎当年跟着引擎走、钉刺带归钢板管，照着补上。打过的单补发经验
   1: (d) => {
     const g = plain(d.gear) ? d.gear : {}, n = (id) => int(g[id], 0, WAS[id][0].length), out = {}; let back = 0;
-    for (const id of Object.keys(WAS)) { const k = n(id); if (!k) continue; const lv = WAS[id][0][k - 1], sum = (a, to) => a.slice(0, to).reduce((x, y) => x + y, 0); out[id] = lv; back += Math.max(0, sum(WAS[id][1], k) - sum(GEAR[id].price, lv)); }
+    for (const id of Object.keys(WAS)) { const k = n(id); if (!k) continue; const lv = WAS[id][0][k - 1], sum = (a, to) => a.slice(0, to).reduce((x, y) => x + y, 0); out[id] = lv; back += Math.max(0, sum(WAS[id][1], k) - sum(SMALL[id], lv)); }
     const tires = Math.max([0, 1, 2, 4, 5, 6][n('engine')], n('armor') > 1 ? 3 : 0); if (tires) out.tires = tires; d.gear = out; if (back) d.cash = num(d.cash) + back; if (int(plain(d.stat) ? d.stat.runs : 0)) d.seen = { ...(plain(d.seen) ? d.seen : {}), 'up:new': 1, ...(back && { 'up:back': back }) }; // 回街时弹一张小卡说清楚钱为什么多了（street/ui/unlock.js 的 upCard），再补上买装备、学技能两步指引
     const s = plain(d.stat) ? d.stat : {}, runs = int(s.runs), wins = int(s.wins, 0, runs); if (runs) d.xp = wins * 150 + (runs - wins) * 50;
   },

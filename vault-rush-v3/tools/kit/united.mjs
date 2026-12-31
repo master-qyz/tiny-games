@@ -16,5 +16,5 @@ combo('united', {
     if (m.to) { if (S.t > m.end || !idle) { m.to = null; return; } if (Math.hypot(m.to.x - p.x, m.to.z - p.z) < 1.4) { if (k === 'pile') blow(); else if (W.cd <= 0) m.to = null; } else { b.action = b.throw = false; bot.job = null; bot.goto(b, m.to.x, m.to.z, { run: true, near: 0.3 }); } }
     else if (k === 'pile' && heap(4) >= 6) blow();
   },
-  tally: (S) => { const W = S.mods.list.find((q) => q.id === 'kit/whistle'), n = W?.n || {}; return { 抱: n.hug || 0, 腿: n.legs || 0, 探: n.door || 0, 搬: n.pile || 0, 喊来几成: +((n.sum || 0) / S.run.par).toFixed(2), 伙计件: S.run.cargo.filter((c) => String(c.by).startsWith('crew')).length, 金条: S.run.cargo.filter((c) => c.item.type === 'gold').length }; },
+  tally: (S) => { const W = S.mods.list.find((q) => q.id === 'kit/whistle'), n = W?.n || {}; return { 抱: n.hug || 0, 腿: n.legs || 0, 探: n.door || 0, 搬: n.pile || 0, 喊来几成: +((n.sum || 0) * S.run.mult / S.run.par).toFixed(2), 伙计件: S.run.cargo.filter((c) => String(c.by).startsWith('crew')).length, 金条: S.run.cargo.filter((c) => c.item.type === 'gold').length }; },
 });

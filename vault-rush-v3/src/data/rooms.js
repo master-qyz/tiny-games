@@ -24,7 +24,7 @@ export const N = { cash: [8, 48], gold: [4, 18], coins: [2, 4] }, FIX = new Set(
 export const SLACK = 1.15;
 /** 哪种货能放哪种点位，按先后挑 */
 export const FIT = { trophy: 'pc', statue: 'p', pallet: 'p', atm: 'p', case: 'cfp', coins: 'fcpw', cart: 'fcp', nap: 'fcp', art: 'aw', cash: 'w', gold: 'w', box: 'w', safe: 'w', key: 'w', relic: 'r' };
-/** 各家每种牌里放什么。写在前面的先占位置；定价的货先扣钱，剩下的钱由钞票、金条、硬币按数量补平。F 按哪一种满仓分开写 */
+/** 各家每种牌里放什么。写在前面的先占位置；定价的货先扣钱，剩下的钱由钞票、金条、金币袋按数量补平。F 按哪一种满仓分开写 */
 export const FILL = {
   corner: {
     N: ['cash gold coins', 'gold cash cash', 'coins cash cash'], J: ['gold coins'], W: ['nap safe cash'], M: ['case case cash gold'],

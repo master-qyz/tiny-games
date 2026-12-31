@@ -82,3 +82,18 @@
   .r-lines:has(.r-work) + .r-total b { font-size: 36px; }
   .r-paper:has(.r-work) .r-head { padding-block: 8px; }
 }
+
+.r-line.gross { border-top: 2px dashed #523d2940; color: var(--teal); }
+.r-line.gross .r-name { font-weight: 900; }
+.r-cut { margin: 3px 0 7px; padding: 6px 10px; background: #eddfbf66; border-left: 3px solid var(--gold); font-weight: 700; font-size: var(--fs-2); line-height: 1.4; }
+.r-line > b, .r-total b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 竖屏多留几行给分成和路损，别让吸底的总额正好盖住第一次说明。 */
+@media (max-aspect-ratio: 1/1) and (max-width: 480px) {
+  .r-panel:has(.gross) { top: max(12%, calc(64px + var(--st))); }
+  .r-paper:has(.gross) .r-head { padding-block: 8px; }
+  .r-paper:has(.gross) .r-head:not(.part) h1 { font-size: 38px; }
+  .r-lines:has(.gross) .r-line { min-height: 29px; gap: 6px; grid-template-columns: 20px auto minmax(5px,1fr) auto; }
+  .r-lines:has(.gross) .ic { width: 19px; height: 19px; }
+  .r-lines:has(.gross) + .r-total { margin: 4px 0 7px; padding-block: 5px; }
+  .r-cut { line-height: 1.3; margin-block: 3px; padding-block: 4px; }
+}

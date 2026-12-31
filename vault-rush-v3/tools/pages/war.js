@@ -13,7 +13,7 @@ export default [
 
 /** 装满 k 成、用 secs 秒开走的一单 */
 async function done(save, card, opt, k, secs, grabs = 0) {
-  const { createRun } = await import('../../src/game/run.js'), r = createRun(save, card, opt); let left = r.par * k; for (const it of r.hand.items) { if (left <= 0) break; r.cargo.push({ type: it.type, name: it.type, value: Math.min(left, it.value), n: it.n, slots: .5 }); left -= it.value; }
+  const { createRun } = await import('../../src/game/run.js'), r = createRun(save, card, opt); let left = Math.round(r.par * k / r.mult); for (const it of r.hand.items) { if (left <= 0) break; r.cargo.push({ type: it.type, name: it.type, value: Math.min(left, it.value), n: it.n, slots: .5 }); left -= it.value; }
   return Object.assign(r, { used: secs, grabs, ok: true, escaped: true, how: 'door', jobOk: !!r.night.take });
 }
 /** 玩到第四章：六单能写的，接过三封（赢一封、输一封、一封没打完） */
