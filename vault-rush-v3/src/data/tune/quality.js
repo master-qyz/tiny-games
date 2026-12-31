@@ -53,7 +53,8 @@ export const PAD_RENDER = {
   points: [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]],
 };
 // 触屏自动档：幕布后的每段预算、一次试画的网格上限、警车数量和特写切换。
-export const ENTRY = { slice: 8, pack: 64, compile: 32, idle: 5, cars: 8, near: .2, away: .18 };
+// programs：保留无人使用的程序时，程序总数的上限。
+export const ENTRY = { programs: 300, slice: 8, pack: 64, compile: 32, idle: 5, cars: 8, near: .2, away: .18 };
 
 // 触屏手选只缩主画面的视口。计时用秒，主线程用毫秒，清晰度按边长算。
 export const FLEX = {

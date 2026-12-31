@@ -218,7 +218,7 @@ class Game {
       const Cls = await LOAD[name]().catch((e) => { if (!globalThis.__LOAD) throw e; this.state.flushNow(); renew(Date.now().toString(36)); return new Promise(() => {}); }); // 刚发新版，这一块已经换掉了：存好档重新打开
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
-        this.log.flush(); this.engine.keepPrograms(); await this.cur?.exit?.(); this.audio.stopLoops?.(); if (this.engine.mobile) await breathe();
+        this.log.flush(); await this.cur?.exit?.(); this.audio.stopLoops?.(); if (this.engine.mobile) await breathe();
         const K = this.cur?.constructor.keep; if (K && this.name !== name && !K(this.engine)) { this.cur.dispose(); delete this.scenes[this.name]; } this.rest(name); // 老街低画质下整个放掉，平时留着几何和着色器。银行、撤离每次离开自己就清干净了
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;

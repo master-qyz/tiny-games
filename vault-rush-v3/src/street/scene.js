@@ -4,12 +4,14 @@ import { tabs } from '../game/progress.js';
 // 街是常驻的：低画质以外离开时不拆，再进来只换变了的那几块。演出靠一份倒回去的副本（live），存档在进街那一刻就记好了，演到一半关网页也不差结果。
 // 手指、焦点节点在 street/hands.js；界面外壳是 street/ui/shell.js，七页在 street/ui/pages/，结算小票是 street/ui/result.js。main.js 只认 enter / update / exit / dispose / scene / camera / api。
 import { breathe as NAP } from '../core/engine.js';
+import { ENTRY } from '../data/tune/quality.js';
 import { warmView } from '../core/warm.js';
 import { STD } from '../core/pad.js';
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { h } from '../core/util.js';
 import { focus } from '../core/focus.js';
+import { releaseArt } from '../art/artworks.js';
 import { Particles } from '../art/fx.js';
 import { trimGeos } from '../art/kit.js';
 import { disposeTree } from '../core/engine.js';
@@ -77,6 +79,7 @@ export class StreetScene {
   /** mode：title 标题页 | home 打完一单回来（sum 是结算） | free 直接逛（跳过没演的） | garage 逛，先开底子页。show：指定放哪一段大演出 */
   async enter({ mode = 'free', sum = null, show = null, fromPractice = false } = {}) {
     // 在小票前离开过，旧演出队列不能带进新一趟。没演完的从存档重排。
+    releaseArt();
     const { state, game, ui, engine, audio } = this, gone = game.back; game.back = null; this.after = this.rest = null; this.mode = 'enter'; this.show = show; this.sum = sum || gone?.sum || null; this.note = [];
     if (gone) this.note.push([gone.kind === 'war' ? L('那封战书没打完，还在布告栏上', "You left a dare halfway. It's still on the board.") : L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
@@ -89,6 +92,11 @@ export class StreetScene {
     if (mode === 'title') this._title(); else if ((this.show = show || owed(this.state.d)) && this._big(this.show)) { /* 大演出自己接着走 */ } else if (this.home) this._homecoming(); else this._free(mode === 'garage' ? { page: 'gear' } : {});
   }
   async prime() {
+    // 进街就要开室内页，或看完小票、横幅后再开，都在进场时编好车库。常驻的只编一次。
+    if ((this.going || this.mode === 'home' || this.after) && this.engine.tier && !this.garage?.hot) {
+      while (!this._garage(ENTRY.slice)) await NAP();
+      const G = this.garage; await (G.hot ||= this.engine.warm(G.scene, G.camera));
+    }
     if (!this.engine.mobile || this.scene !== this.street) return;
     // 回街演出一推镜头，合画的店面就会各自亮灯、单画。连同街坊和撒花一起先画一遍。
     if (this.sum && !this.ticket && !this.haul) this.haul = prepareHaul(this, this.snap);
@@ -268,13 +276,13 @@ export class StreetScene {
   _ahead() {
     // 触屏的小票在演卸货，别同时搭车库、换环境贴图。看标题或开始逛街时照常接着搭。
     if (this.going || this.game.switching || !this.engine.tier || (this.ticket && this.engine.mobile) || !(this.ticket || this.mode === 'free' || (this.mode === 'title' && this.state.d.stat.runs))) return;
-    if (!this.garage) this._garage(this.ticket ? 6 : 4); else if (!this.garage.hot) this.garage.hot = this.engine.warm(this.garage.scene, this.garage.camera);
+    if (!this.garage) this._garage(this.ticket ? 6 : 4); // 只搭景，编译留到进车库的卷帘门后
   }
   /** 这一页看车库的哪个角落、哪一件：装备页里装在车上的几样看车 */
   _nook() { const k = this.page; return k === 'gear' && ON_VAN.includes(this.hud.item) ? 'van' : k; }
   _part() { return this.hud.item || { van: 'cargo', gear: 'backpack' }[this.page] || null; }
   /** 开这几页时叫：搭好了黑一下就切进去；没搭好先落下卷帘门，搭好了再拉上去 */
-  enterGarage() { this.going = !!this.engine.tier; if (this.going && !this.garage) this._shutter(true); }
+  enterGarage() { this.going = !!this.engine.tier; if (this.going && !this.garage?.hot) this._shutter(true); }
   /** 卷帘门：盖住右边的画面，不盖面板 */
   _shutter(on) {
     if (on) { if (this.door) return; const v = (this.door = h('div.st-door', { 'aria-hidden': 'true' }, h('i'), h('b', L('正在开车库', 'Opening the garage')))); this.el.prepend(v); return; }
@@ -303,7 +311,7 @@ export class StreetScene {
     if (this.stale && !this.game.switching && this.mode !== 'gone') { this._again(); return; } if (!this.town || this.mode === 'enter') return; const q = real > .5 ? .05 : real; this.t += q; if (this.holds.size) for (const f of [...this.holds]) f(q);
     if (this.note.length && !this.game.switching && this.mode !== 'opening') { for (const [t, k] of this.note.splice(0)) this.ui.toast(t, k || 'info', 4200); }
     if (this.after && (this.after.t -= q) <= 0) { const { go } = this.after; this.after = null; go(); }
-    if (this.cards?.length && !this.after && this.mode === 'free' && !this.game.switching && !this.ui.stack.length) this.cards.shift()(() => { this.pane?.refresh?.(); this.hud?.refresh(); }); this.runner.update(real); if (this.feted === 1) { this.feted = 2; if (!this._big('lanterns')) this._free(this.to); } this.poll?.(q); if (this.going) { if (this._garage(9)) this._goin(); } else this._ahead(); if (this.indoor) { this.indoor.update(q); this.hud.update(q); return; } this.town.update(q, this.lens); this.light.update(q); this.folk.update(q, this.lens); this.fx.update(q); if (this.mode === 'title') this._sway(); this.cam.update(q); this.talk.update(q); this.ticket?.update(q); if (this.mode === 'title') this.pane?.update?.(q); this.hud.update(q);
+    if (this.cards?.length && !this.after && this.mode === 'free' && !this.game.switching && !this.ui.stack.length) this.cards.shift()(() => { this.pane?.refresh?.(); this.hud?.refresh(); }); this.runner.update(real); if (this.feted === 1) { this.feted = 2; if (!this._big('lanterns')) this._free(this.to); } this.poll?.(q); if (this.going) { if (!this.game.switching && this._garage(9)) this._goin(); } else this._ahead(); if (this.indoor) { this.indoor.update(q); this.hud.update(q); return; } this.town.update(q, this.lens); this.light.update(q); this.folk.update(q, this.lens); this.fx.update(q); if (this.mode === 'title') this._sway(); this.cam.update(q); this.talk.update(q); this.ticket?.update(q); if (this.mode === 'title') this.pane?.update?.(q); this.hud.update(q);
   }
   /** 标题页：镜头左右慢慢摇 */
   _sway() { const c = this.cam.cur; if (c && !this.cam.still && !this.cam.tw) c.yaw = SHOTS.over.yaw + Math.sin((this.t / STREET.swaySec) * Math.PI * 2) * STREET.sway * Math.PI / 180; }

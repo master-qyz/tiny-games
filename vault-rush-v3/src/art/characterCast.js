@@ -222,7 +222,7 @@ export function suitLens(kind, bones, lod) {
     mat.userData.shared = true; glass.set(kind, mat);
   }
   const geo = (near) => lenses.get(headAt(heads[kind], lod, near)), sheet = new Mesh(geo(false), glass.get(kind));
-  sheet.scale.setScalar(s); sheet.position.y = REST[B.head][1] * s - REST[pivot][1]; bones[pivot].add(sheet);
+  sheet.scale.setScalar(s); sheet.position.y = REST[B.head][1] * s - REST[pivot][1]; bones?.[pivot].add(sheet);
   return { sheet, wear(near) { sheet.geometry = geo(near); } };
 }
 // 特警的眼皮从内眼角到外眼角按二次曲线分权重，中间借用下颌骨。瞳孔借左右嘴角骨独立缩放。

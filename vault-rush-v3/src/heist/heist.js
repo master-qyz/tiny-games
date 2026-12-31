@@ -61,7 +61,7 @@ export class HeistScene {
     if (!place && game.state.d.stat.runs) return; // 结算回街还没选下一家。新档第一单没有选卡，仍提前做。
     idleGuards(game, place); if (card || !place) dealAhead(game, card);
   }
-  async prime() { if (this.engine.mobile && this.run.place.kind === 'bank') await warmBank(this); }
+  async prime() { if (this.run.place.kind === 'bank') await warmBank(this); }
   constructor(ctx) { Object.assign(this, ctx); this.ctx = ctx; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); }
 
   async enter({ run }) {

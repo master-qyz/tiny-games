@@ -55,7 +55,7 @@ const out = [0, 0], TRY = {
 const SPREAD = { none: 1, shoulder: 0.6, stack: 0.3, two: 0.3, push: 0.35, pull: 0.3 };
 
 /** 眩晕星星圈 */
-const starGeo = () => cachedGeo('ch_stars', (k) => { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; k.add(extrude(starPts(0.1, 0.045), 0.04, 0.012), i & 1 ? '#fff1c2' : '#ffc23d', 'glow', { x: Math.cos(a) * 0.36, z: Math.sin(a) * 0.36, ry: -a }); } });
+export const starGeo = () => cachedGeo('ch_stars', (k) => { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; k.add(extrude(starPts(0.1, 0.045), 0.04, 0.012), i & 1 ? '#fff1c2' : '#ffc23d', 'glow', { x: Math.cos(a) * 0.36, z: Math.sin(a) * 0.36, ry: -a }); } });
 
 /**
  * createCharacter({kind, color, seed, gear}) → { root, mesh, anchors, animate(dt,state), setBag(0..1), setGear(levels), kind, height }

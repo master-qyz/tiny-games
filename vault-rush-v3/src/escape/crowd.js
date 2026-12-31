@@ -30,7 +30,7 @@ export class Crowd {
     const g=this.g, idle=kind==='walk'||kind==='shop'||kind==='wait';
     Object.assign(p,{kind,s,side,i,act,x:side*(g.track.half(s)+(act||CYCLE.has(kind)?-1:1.6)),y:0,yaw:0,roll:0,pitch:0,
       face:FACE[kind]||FACES[this.serial%FACES.length],seated:false,drawn:false,mode:idle&&!i?'idle':'busy', col:COL[this.serial++%COL.length], phase:this.rng()*6, t:0, speed:0, off:0, wave:0,
-      owner:null, ride:kind, away:0, roof:0, wasRoof:false, bikeT:0, bikeX:null, bikeS:null, tap:null, grip:false, hub:0, look:false, said:false, raise:false, hook:false, start:s, hop:0, scare:0, up:0, atS:-99});
+      owner:null, branch:0, ride:kind, away:0, roof:0, wasRoof:false, bikeT:0, bikeX:null, bikeS:null, tap:null, grip:false, hub:0, look:false, said:false, raise:false, hook:false, start:s, hop:0, scare:0, up:0, atS:-99});
     return p;
   }
   fill() {
@@ -60,6 +60,11 @@ export class Crowd {
         const kind=group==='walk'&&i===0&&!g.rookie&&!corner?r.pick(DAILY):group;
         const p=this.add(kind,at,side,i); if(!p)break;
         p.dir=dir;p.step=pace;p.lane=z==='tunnel'?B.tunnel:z==='containers'?B.dock:narrow?K.verge:corner?B.edge:group==='walk'?r.range(...K.sidewalk):B.edge+B.depth*(i%2);
+        // 迎面走的两队各占一边。拍照的起跑时从同伴身边超过去。
+        if(group==='walk' && z==='street') {
+          const pass=kind==='selfie'||kind==='shop'||kind==='phone';
+          p.lane=B.edge+((dir>0)!==pass?B.depth:0);
+        }
         if(kind!=='hop'&&kind!=='chess')p.face=FACES[(this.group*3+i*2)%FACES.length]; // 同一伙人各穿各的，别站成一排双胞胎
         if(kind==='hop'&&i%2)p.face='lilac';
         if(kind==='chess'&&i>1)p.face=i===2?'cream':'mint';
@@ -152,8 +157,10 @@ export class Crowd {
       p.off=damp(p.off,clamp(to,-lim,lim)-p.x,K.rider.turn,dt); x+=p.off;
       if(abs(p.off)>K.rider.mood) p.scare=K.panic;
     }
+    const ways=g.ways?.has(p.s) && g.ways;
+    if(ways && !p.grip && !p.hook && !p.roof) x=ways.walk(p,x,r);
     p.scare=Math.max(0,p.scare-dt);
-    const curb=(k!=='fans'&&!p.away&&(road==='street'||road==='alley')&&abs(x)>w+.3?.18:0), y=p.y+curb;
+    const curb=(k!=='fans'&&!p.away&&(road==='street'||road==='alley')&&abs(x)>w+.3?.18:0), y=p.y+curb+(ways?ways.ground(p.s,x):0);
     p.up=Math.max(0,p.up-dt*K.rider.settle);
     const safe=clearCars(g,p,p.s,x,y+p.up,r);
     if(safe>y+p.up) { p.up=safe-y; p.scare=K.panic; }

@@ -16,7 +16,7 @@ export function clearCars(g,p,s,x,y,r=K.side) {
   for (const c of g.solid.A) {
     if (c.gone || c.type===OBS) continue;
     const h=c.hull;
-    top(p,h,h.s,h.x,h.y1,r,c===g.van ? c.tail : 0);
+    top(p,h,h.s,h.x,h.y1+(c.roof?.height||0),r,c===g.van ? c.tail : 0);
     if (c.show?.on) skid(g,p,c,r);
     if (c.wreck && c.show?.wk>0) top(p,h,g.storm.at_(c),c.x+c.show.wx*c.show.wk,h.y1,r,0);
   }

@@ -91,3 +91,63 @@ test('警车分路到合流，路牌先亮，浅水减速，河床外沿能开�
   p.s=w.b; w.route(p); assert.ok(!p.away); assert.equal(p.mode,'flank');
   g.exit();
 });
+test('近道换边时预告要先于转向，街坊躲车和飞出去的车都留在自己的墙内',async()=>{
+  for(const wins of [2,3]) {
+    const g=await road('1-4',{wins}),w=g.ways;
+    assert.equal(w.short.side,wins===2?-1:1);
+    assert.ok(w.read<w.sign && w.a-w.read>=4*g.vRef);
+    const sign=w.art.props.find(a=>a.p===w.art.pools.sign);
+    assert.ok(sign.view>=w.start-w.read && sign.m[5]*5.7>7.8);
+    for(let s=w.start-K.taper;s<w.start+K.taper;s+=.25) {
+      const y=w.height(s,10);
+      if(Math.abs(s-w.start)<2) assert.ok(y<sign.m[5]*5.7-.5);
+      assert.ok(Math.abs(y-w.height(s+.25,10))<.12);
+    }
+    for(const l of [w.short,w.wide]) {
+      const p={s:l.a-5,side:l.side},r=.8;
+      w.walk(p,l.x,r); assert.equal(p.branch,l.side);
+      for(let s=l.a;s<l.b;s+=2) for(const x of [-18,0,18]) {
+        const at=w.walk(p,x,r,s),q=w.bounds(s,l.side);
+        assert.ok(at>=q.lo+r && at<=q.hi-r && Math.sign(at)===l.side);
+      }
+    }
+    g.exit();
+  }
+});
+test('高车撒钱、跳台和回头看，镜头留在工地管内、桥下、晾衣绳和吊牌下面',async()=>{
+  const seen=new Set();
+  for(const c of ['1-4','2-1','4-2','5-2','6-2']) {
+    const g=await road(c),w=g.ways;
+    for(const l of w.lanes) {
+      w.chosen=l.side; seen.add(l.kind);
+      if(l.kind==='site') {
+        const mid=l.a+K.apron+K.pipe,pipe=w.art.props.find(a=>a.l===l && a.p===w.art.pools.pipe);
+        for(let s=mid-K.taper;s<mid+K.taper;s+=.25) {
+          const y=w.height(s,9);
+          assert.ok(Math.abs(w.height(s+.25,9)-y)<.12);
+          if(Math.abs(s-mid)<=K.pipeHalf) for(const x of [-20,0,20]) assert.ok(Math.hypot(w.eye(s,x)-l.x,y/pipe.m[5]-1.8)<2.9);
+        }
+      }
+      if(l.kind==='lane') assert.ok(w.height(l.mid,9)<3.66+K.sight.wash);
+      for(const e of l.events) if(e.type==='pier') assert.ok(w.height(e.s,9)<6.7 && Math.abs(w.eye(e.s,l.x+20)-l.x)<l.w*K.bank-K.pier);
+      if(l.kind==='mall') for(const a of w.art.props) if(a.l===l && a.p===w.art.pools.sale) {
+        const at=g.track.at(a.s),c=Math.cos(at.h),n=Math.sin(at.h);
+        if(a.s>l.mid && a.s-l.mid<60) {
+          assert.ok(Math.abs(a.m[0]*c-a.m[2]*n)<.01);
+          assert.ok(Math.abs((a.m[12]-at.x)*c-(a.m[14]-at.z)*n)>4);
+        } else assert.ok(w.height(a.s,9)<a.m[13]-at.y-.8);
+      }
+    }
+    g.exit();
+  }
+  for(const k of ['mall','river','lane','site']) assert.ok(seen.has(k),k);
+});
+test('高速的单牌和双牌给竖屏超载车撒钱时的高机位留空',async()=>{
+  const g=await road('4-2');
+  for(const name of ['gantry0','gantry1']) {
+    const sign=g.props.defs.get(name).factory(), panels=sign.children.filter(m=>m.geometry?.type==='PlaneGeometry');
+    assert.equal(panels.length,name==='gantry0'?2:1);
+    for(const m of panels)assert.ok(m.position.y-m.geometry.parameters.height/2>11.5);
+  }
+  g.exit();
+});

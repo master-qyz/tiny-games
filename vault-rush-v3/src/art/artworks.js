@@ -77,14 +77,18 @@ function paintOver(g, W, H, r, { n = 5200, len = 15, wid = 4.2, dev = 13, keep =
   }
 }
 const FLAT = { n: 2600, len: 26, wid: 5, dev: 5, keep: 1 }, STYLE = { 0: { n: 5200, dev: 9, keep: 1 }, 1: FLAT, 5: FLAT, 2: { n: 6500, len: 20, wid: 4.6, dev: 18 }, 6: { n: 2600, len: 24, wid: 5, dev: 6, keep: 0.8 }, 4: { n: 5600, len: 12, wid: 3.6, dev: 9, keep: 0.7 }, 7: { n: 5600, len: 12, wid: 3.6, dev: 9, keep: 0.7 } };
+// 这趟可能先在展柜里画，再挂到车上。回街才放掉显存，留着画布，下次不必再画几千笔。
+const shown = new Set();
+export function releaseArt() { for (const t of shown) t.dispose(); shown.clear(); }
 /** seed → 画布材质（共享、缓存） */
 export function artMat(seed = 0) {
   const i = ((Math.floor(seed) % ART.length) + ART.length) % ART.length;
-  return texMat('art' + i, () => canvasTex(512, 384, (g, w, h) => {
+  const m = texMat('art' + i, () => canvasTex(512, 384, (g, w, h) => {
     const r = makeRng(77 + i); g.save(); g.scale(w / 256, h / 192); ART[i](g, 256, 192, makeRng(i + 5)); g.restore(); paintOver(g, w, h, r, STYLE[i]);
     // 布纹 + 上了年头的清漆：四周发暖发暗，左上受光
     g.fillStyle = 'rgba(42,29,26,.045)'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,248,230,.05)'; for (let x = 0; x < w; x += 3) g.fillRect(x, 0, 1, h);
     const v = g.createRadialGradient(w * 0.46, h * 0.44, h * 0.4, w / 2, h / 2, w * 0.68); v.addColorStop(0, 'rgba(255,226,160,.05)'); v.addColorStop(1, 'rgba(58,26,8,.42)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(40,18,8,.5)'; g.fillRect(0, 0, w, 5); g.fillRect(0, 0, 5, h); // 画框投在画布上的影子
   }), { rough: 0.5 });
+  shown.add(m.map); return m;
 }

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
-import { buildCharacter } from '../art/characterParts.js';
+import { buildCharacter, characterLOD } from '../art/characterParts.js';
+import { suitLens } from '../art/characterCast.js';
 import { Fan } from './hazards.js';
 import { toyTier } from '../art/toyShader.js';
 import { GUARD, HAZARD } from '../data/tune/heist.js';
@@ -48,8 +49,14 @@ export class Guards {
     if (run.place.features.includes('patrol')) for (const pts of S.level.map.patrol) this.spawn('guard', S.grid.X(pts[0][0]), S.grid.Z(pts[0][1]), { state: 'patrol', way: pts.map(([x, z]) => ({ x: S.grid.X(x), z: S.grid.Z(z) })) });
     if (!S.engine.mobile || run.place.kind !== 'bank') this._warm();
   }
-  /** 趁黑幕把特警和这一关用得到的几种保安长相先建好模（同款有缓存），破门那一刻就只剩复制顶点。不碰随机数，也不进场景 */
-  _warm() { lean(this.S, () => { buildCharacter('swat').dispose(); const n = Math.min(GUARD.capMax, this.plan.max); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }); }
+  /** 先建好增援的模型。特警的镜片有自己的程序，桌面只借镜片参加编译，不必另备一队人。 */
+  _warm() {
+    lean(this.S, () => {
+      buildCharacter('swat').dispose(); const lens = suitLens('swat', null, characterLOD(toyTier.lod))?.sheet;
+      if (lens) { lens.visible = false; this.S.scene.add(lens); }
+      const n = Math.min(GUARD.capMax, this.plan.max); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose();
+    });
+  }
   // 普通增援用进门的序号定长相。先留好整个人，不提前占名额或抽巡逻的随机数。
   async prepare(pause) {
     const S = this.S, n = Math.min(GUARD.capMax, this.plan.max - this._taken()), stash = this.stash = new Map();

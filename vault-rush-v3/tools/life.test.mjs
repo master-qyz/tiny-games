@@ -134,3 +134,8 @@ test('提前入画的骑行队、摩托党、轮椅会在车前跟跑，不排�
     if(kind==='chair')assert.ok(a.turn);
   }
 });
+test('从车顶越过去的街坊要跨过超载的货堆',()=>{
+  const {g,v,tick}=make(),p=g.crowd.add('walk',v.s,1);
+  v.roof={height:1.75}; v.v=0; p.dir=1; p.step=0; p.lane=-7; tick();
+  assert.ok(p.atY>=v.hull.y1+v.roof.height);
+});

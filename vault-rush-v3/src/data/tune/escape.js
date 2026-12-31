@@ -102,7 +102,7 @@ export const ROADSHOW = {
 export const ROADKIT = {
   cd: 13.5, police: 1, gap: 1, calm: 5, tip: 3.6, pan: 6, roof: [2.53,1.34], cat: 1.46, shake: .24, sparks: 10,
   spark: { drag:.62, speed:6, up:4, life:.5, size:.24 }, steam: { drag:.24, speed:3, up:2, size:1.2, color:'#fff5ca', life:.74 },
-  wok: { fly:.56, leap:.4, back:.65, high:2.9, size:2.93, life:5, max:3, speed:.76, sway:5.9, skid:10, brake:4, steam:4.8, slip:1.1, clip:1.15, wiper:26, fold:.19, lid:1.12, tilt:.3, view:1 },
+  wok: { bow:5, fly:.56, leap:.4, back:.65, high:2.9, size:2.93, life:5, max:3, speed:.76, sway:5.9, skid:10, brake:4, steam:4.8, slip:1.1, clip:1.15, wiper:26, fold:.19, lid:1.12, tilt:.3, view:1 },
   tray: { size:2.45, speed:23, turn:15, out:1.65, back:.92, roll:2.6, over:3, range:13, grab:2.16, tip:1.6, lip:.52, up:10, flip:6.7, view:.92, mark:.14, spin:.28, edge:.6, launch:1.28, yaw:.12 },
   hammer: { gap:1, rise:.17, sweep:.61, down:.26, size:4.15, pitch:.38, radius:4, arc:.81, speed:29, up:10, roll:8, hit:.52, chip:1, flight:1.15, splash:5.4, skid:1.45, view:.34, trail:.034, glints:3, shards:16, ribbons:18 },
   tramp: { police:1.12, toss:.29, high:3.6, roll:.16, size:2.38, edge:.95, up:22.6, kick:.56, hop:15.5, tip:1.3, lip:.53, pad:.82, dive:24, grip:3.1, view:.38, fold:.39, wait:2 },
@@ -119,6 +119,9 @@ export const BYWAY = {
     canyon: [['site','river','dirt'],['dirt','river','site']],
   },
   share: .356, split: .56, apron: 40, taper: 24, island: 1.4, sign: 3.4, alert: 2.2, merge: 35, clear: 24, easy: 120,
+  // 提示比开始打方向早一拍。过街物要给长车、车顶货堆和回头的镜头都留空。
+  read: 1, sight: { sign:1.44, highway:6.8, gate:1.6, lantern:3.64, wash:3.65, pipe:1.46, sale:8.48, sideSale:7.42, wing:4.36, landing:76,
+    city:7.1, alley:6.76, bore:5.6, span:6.38, bend:16, rim:1.16, tail:2.6, verge:.36 },
   // 单边半宽、抓地、平路速度、轮胎声、音高、车尾碎屑颜色
   lanes: {
     lane: [2.16,1.2,1.04,'step',1.24,'#f7dbac'], dirt: [4.2,.59,.98,'scrape',.64,'#eabb78'],
@@ -136,7 +139,7 @@ export const BYWAY = {
   // 岔路布景的远近档、分组间距和水光速度。草卷还用原来木箱的碰撞盒。
   scenery: { detail: 34, small: 53, row: 16, house: 22, farm: 18, alley: 9, shop: 7.2, bank: 16, rack: 12, stream: 10, flow: 2.4, steam: .66,
     hay: { x: 1.649999976158142, y: 1.3600000496953726, z: 1.159999966621399 }, pond: 21, banner: 5, window: 94, fringe: 66 },
-  view: 116, rear: 50, ceiling: 8.2, door: [4.2, 2, 8], focus: .48, flee: .72, jump: 1.72,
+  view: 116, rear: 50, ceiling: 7.27, door: [4.2, 2, 12], focus: .48, flee: .72, jump: 1.72,
   display: 1.07, pipe: 14, pipeHalf: 4.65, bore: 2.4, pier: .68, pierHalf: 1, siren: 1.25, swing: 1.72, spin: .76, open: .2, crowd: .91, chicken: 5, ducks: 5, mudN: 24, shards: 35,
   // 各种小景在本段里占的位置，起点和终点另留过渡带。
   pos: { cat: .14, bin: .15, chicken: .12, mud: .22, hole: .12, hay: [.18,.57], picnic: .1, bench: .19, exit: .26 },

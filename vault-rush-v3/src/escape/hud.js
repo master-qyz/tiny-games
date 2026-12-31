@@ -58,10 +58,11 @@ export class Hud {
     this.kN.lastChild.textContent = L('氮气', 'Nitro'); this.labels(null, null);
     const w=g.ways;
     if(w?.active && !w.easy) {
-      const plate=l=>h('b'+(l.fast?'.near':''),raw(ARROW),l.label);
+      const plate=l=>h('b'+(l.fast?'.near':''),raw(ARROW),h('span',l.label,h('small',l.fast?L('路窄，跑得快，有奖金','Narrow · Fast · Bonus'):L('绕一点，开得稳','Longer · Easier'))));
       this.stack.append(this.split=h('div.eh-split',{hidden:true},plate(w.left),plate(w.right)));
       const at=s=>s/g.plan.total*100+'%';
-      this.track.append(h('i.eh-divide',{style:{left:at(w.a),width:at(w.b-w.a)}},this.flank=h('i',{hidden:true},icon('siren'))));
+      this.track.append(h('i.eh-divide',{style:{left:at(w.a),width:at(w.b-w.a)}}));
+      this.stack.append(this.flank=h('div.eh-flank',{hidden:true},icon('siren'),raw(CHEV)));
       this.el.prepend(this.linen=h('div.eh-linen'));
     }
     g.ui.hud.append(this.el);
@@ -117,7 +118,7 @@ export class Hud {
     if ((this.tick -= dt) > 0) return; this.tick = 0.04;
     if(this.split) {
       const w=g.ways;
-      this.show(this.split,van.s>=w.sign && !w.chosen);
+      this.show(this.split,van.s>=w.read && !w.chosen);
       this.show(this.flank,w.warned && van.s<w.b+BYWAY.merge);
       this.cls(this.flank,'right',w.chosen<0);
     }

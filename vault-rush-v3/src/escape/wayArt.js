@@ -7,7 +7,7 @@ import { model } from '../art/gpt/index.js';
 import { pieces } from './wayDetails.js';
 import { CHUNK } from './routes.js';
 import { gantry } from './setpieces.js';
-const M=new THREE.Matrix4(), HALF=Math.PI/2, A=K.scenery;
+const M=new THREE.Matrix4(), HALF=Math.PI/2, A=K.scenery, C=K.sight;
 const sets={
   lane:'bin line sheet step cat steam', park:'bench picnic person rail duck carousel fountain',
   dirt:'gate chicken mud hay', river:'pier foam', site:'pipe crane load rope rail', mall:'glass portal stairs',
@@ -21,8 +21,8 @@ export class WayArt {
     const g=this.g, p=this.pools;
     if(!W.easy) {
       const labels=[L(`↖ ${W.left.label}`,`↖ ${W.left.label}`),L(`${W.right.label} ↗`,`${W.right.label} ↗`)];
-      p.sign=g.dyn.def('w_sign',()=>gantry(g.R.half*2+4,labels),1,{cast:false});
-      this.add(null,'sign',W.start,0);
+      p.sign=g.dyn.def('w_sign',()=>gantry(g.R.half*2+4,labels,W.left.fast?0:1),1,{cast:false});
+      this.add(null,'sign',W.start,0,0,0,1,C.sign,1,Math.max(A.window,W.start-W.read));
       this.add(null,'tip',W.a+13,0); this.add(null,'tip',W.b-13,0,0,Math.PI);
     }
     for(const l of W.lanes) {
@@ -112,7 +112,7 @@ export class WayArt {
         this.add(l,'bin',s-3.29*d,edge-d*.14,0,-d*HALF,.92);
         this.steam.push({s:s-.19*d,x:edge-d*.48});
       }
-      if(d===side && i%4===2 && Math.abs(s-l.mid)>9) this.add(l,'wash',s,x,.72);
+      if(d===side && i%4===2 && Math.abs(s-l.mid)>9) this.add(l,'wash',s,x,C.wash);
     }
     for(const s of [a+4,b-4]) this.add(null,'block',s,side*(this.w.outer(s,side)+3.99),0,s<b-5?0:Math.PI);
     for(let s=a+15,j=0;s<b-12;s+=A.house,j++) this._house(s,side,.9,11+j%3*2.41,j,0,21.76);
@@ -166,7 +166,7 @@ export class WayArt {
   }
   _site(l) {
     const {a,b,x,side,w}=l;
-    this.add(l,'pipe',a+K.apron+K.pipe,x);
+    this.add(l,'pipe',a+K.apron+K.pipe,x,0,0,1,C.pipe,1);
     const sd=side||-1;
     this.add(l,'crane',b-K.apron,x+sd*(w+3.24),0,sd>0?Math.PI:0);
     for(const d of [-1,1]) {
@@ -222,14 +222,18 @@ export class WayArt {
         else this.add(l,'bench',s,d*(w+.6),0,-d*HALF);
         if(i%3===2 || atrium) this.add(l,'watch',s,d*(w+.53),4.526,-d*HALF);
       }
-      if(j%A.banner===2 && Math.abs(s-mid)>10) this.add(l,'sale',s,0,7.42,Math.PI);
+      if(j%A.banner===2 && Math.abs(s-mid)>10) {
+        // 跳台后的横幅顺着二楼挂，给腾空的车顶让出整条中庭。
+        const d=s>mid&&s<mid+C.landing ? (j%2?1:-1) : 0;
+        this.add(l,'sale',s,d*C.wing,d?C.sideSale:C.sale,d?-d*HALF:Math.PI);
+      }
     }
   }
   hidden(l,s) { const W=this.w; return l?.side && W.chosen && W.chosen!==l.side && s>W.a+K.taper && s<W.b-K.taper; }
   put(name,s,x,y=0,yaw=0,rx=0,rz=0,w=1,h=w,d=w) { const p=this.pools[name]; (p.far && Math.abs(s-this.g.van.s)>A.detail?p.far:p).push(this.g.track.matrix(M,s,x,y,yaw,rx,rz,w,h,d)); }
   draw() {
     const g=this.g,v=g.van,W=this.w,back=v.s-K.rear,front=v.s+K.view;
-    if(front<W.start || back>W.end) return;
+    if(front<W.start && (W.easy || v.s<W.read) || back>W.end) return;
     for(const a of this.props) if(a.s>=back && a.s<=v.s+a.view && !this.hidden(a.l,a.s)) (a.p.far && Math.abs(a.s-v.s)>A.detail?a.p.far:a.p).push(a.m);
     for(const a of this.steam) if(a.s>=back && a.s<v.s+A.small) {
       const t=(g.t*A.steam+a.s)%1;

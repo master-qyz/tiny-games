@@ -59,7 +59,7 @@ export default class RoadKit {
     if (!E.state.d.seen[this.seen]) { E.state.d.seen[this.seen] = E.run.no || 1; E.state.touch(); }
     if (this.tip && E.tipNow === this.tip) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); }
     if (!E.rookie && !E.run.plan.act && !E.run.plan.mini) { this.gap = K[k].gap ?? K.gap; E.mult.set('police','roadkit',K[k].police ?? K.police); }
-    if (k === 'wok') { this.phase = 'throw'; this.fromS = v.s-v.hl; this.fromX = v.x; this.fromY = v.h+this.roof; }
+    if (k === 'wok') { this.phase = 'throw'; this.bow = Math.sign(this.target.x-v.x)||1; this.fromS = v.s-v.hl; this.fromX = v.x; this.fromY = v.h+this.roof; }
     if (k === 'tray') {
       this.phase = 'out'; this.lane = this.x = v.x;
       this.dx = Math.sign((this._nearest()?.x ?? 0)-v.x) || 1;
@@ -93,7 +93,7 @@ export default class RoadKit {
   _lob(next,hit = false) {
     const p = this.target; p.freeRoll = false; if (!hit) this.touched.delete(p);
     this.fromS = p.s; this.fromX = p.x; this.fromY = p.y+p.K.h+W.lid;
-    this.target = next; this.phase = next ? 'pass' : 'back'; this.t = 0; this.E.audio.play('boing');
+    this.bow = Math.sign((next||p).x-this.E.van.x)||1; this.target = next; this.phase = next ? 'pass' : 'back'; this.t = 0; this.E.audio.play('boing');
   }
   police(p,dt) {
     const E = this.E;
@@ -114,7 +114,10 @@ export default class RoadKit {
     const u = unit(this.t/(first ? W.fly : back ? W.back : W.leap)), arc = Math.sin(PI*u);
     if (first) driver(this,unit(arc*2),PI+v.yaw);
     const s = lerp(first ? v.s-v.hl : this.fromS,back ? v.s-v.hl : p.s,back ? 1-(1-u)**2 : u), x = lerp(this.fromX,back ? v.x : p.x,u), y = lerp(this.fromY,back ? v.h+1 : p.y+p.K.h+W.lid,u)+arc*W.high;
-    E.dyn.put(this.art.prop,s,x,y,0,PI*(1+2*u),arc*W.tilt,W.size*(back ? unit((1-u)/W.fold) : first ? unit(u*4) : 1));
+    // 飞到镜头跟前时向旁边划弧。起落点和回锅判定仍用原线。
+    const edge=E.track.half(s)-W.clip, bow=x+this.bow*arc*W.bow;
+    const dx=E.ways?.has(s)?E.ways.clip(s,bow,W.clip,Math.sign(x)):clamp(bow,Math.min(-edge,x),Math.max(edge,x));
+    E.dyn.put(this.art.prop,s,dx,y,0,PI*(1+2*u),arc*W.tilt,W.size*(back ? unit((1-u)/W.fold) : first ? unit(u*4) : 1));
     if (back) {
       // 三级：回锅路上还会捎翻一辆。
       if (this.lv >= 3 && !this.clipped) for (const q of E.police.list) if (chasing(q) && !this.struck.has(q) && touch(q,s,x,W.clip) && y < q.K.h+W.size) { this.clipped = true; this.flip(q,L('回锅车','Second helping')); break; }

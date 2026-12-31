@@ -2,7 +2,7 @@
 // 切换机位时以"相对车的位置"做插值，车再快也不会拖镜。
 import * as THREE from 'three';
 import { clamp, damp, lerp, easeInOut } from '../core/util.js';
-import { LOOK, OVER, PARCEL, LIFE } from '../data/tune.js';
+import { BYWAY, LOOK, OVER, PARCEL, LIFE } from '../data/tune.js';
 
 const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
@@ -32,7 +32,7 @@ export class Cam {
     const w = this._wow(dt, van), rear = Math.max(g.api?.parcel?.wide || 0, g.api?.roadkit?.wide || 0, g.api?.life?.wide || 0) * this.room, D = this.d + w * 6.4 + rear * PARCEL.pullback, Y = this.y + w * this.up; T.pos(van.s - D, this.x, Y + Math.max(0, this.h) * 0.8, _p); // w：撒钱时往后上方拉开
     // 撞飞的车横在镜头前时顺势抬高，别让整条街和演员突然消失。洞顶以下留一点余量。
     const B=LIFE.camera;let lift=0;
-    for(const c of g.solid.A) if(!c.gone&&c.wreck) {
+    for(const c of g.solid.A) if(!c.gone && (c.wreck || c!==van && !c.def && c.hull.s<van.s && c.hull.y1>BYWAY.sight.tail)) {
       const h=c.hull,r=h.s-van.s+D;
       if(r< -h.es||r>B.front||Math.abs(h.x-this.x)>h.ex+B.room)continue;
       lift=Math.max(lift,Math.min(B.height,h.y1+B.room-Y));
@@ -41,7 +41,8 @@ export class Cam {
     const jump=T.elev(van.s)+van.h*B.air+B.floor-_p.y;
     _p.y+=Math.min(Math.max(this.lift,jump),g.zoneAt(van.s-D)==='tunnel'?Math.max(0,B.ceiling-Y):Infinity);
     const ts = 13 + sp * 7 - w * 5, tx = lerp(this.x, van.x, 0.6) * 0.9, ty = 1.0 + pk * 2.7 + this.h * 0.75 - w * 0.5 - rear * PARCEL.aim; T.pos(van.s + ts, tx, ty, _t); // 竖屏把地平线压低，让出上方给仪表
-    if(g.ways?.has(van.s - D)) T.pos(van.s-D,g.ways.eye(van.s-D,this.x),g.ways.height(van.s-D,Y+Math.max(0,this.h)*.8),_p);
+    // 岔路限高也要保留刚算出的避让高度，否则合流的大车又会挡住镜头。
+    if(g.ways && (g.ways.has(van.s-D,BYWAY.apron) || g.route.key==='market')) T.pos(van.s-D,g.ways.eye(van.s-D,this.x),g.ways.height(van.s-D,_p.y-T.elev(van.s-D)),_p);
     const gy = T.elev(van.s - D) + 1.2 + Math.max(0, g.ground(van.s - D, this.x)); if (_p.y < gy) _p.y = gy; // 别钻进坡里
     this._glance(dt, van, T, ts, tx, ty);
     this.roll = damp(this.roll, van.vx * -0.0042 - van.drift * 0.03 + T.at(van.s).k * -2.2, 5, dt);
@@ -58,14 +59,19 @@ export class Cam {
     this.back = damp(this.back, back ? 1 : 0, 9, dt); this.yaw = damp(this.yaw, on && !back ? clamp(l.x, -1, 1) * LOOK.yaw * Math.PI / 180 : 0, 9, dt);
     const a = this.yaw + this.back * Math.PI; if (Math.abs(a) < 0.004) return;
     const ox = van.x * 0.9, c = Math.cos(a), n = Math.sin(a), lim = T.half(van.s) + 0.8, turn = (v, s, x, y) => { const a=van.s+s*c-x*n, w=this.g.ways, u=clamp(ox+s*n+x*c,-lim,lim); return T.pos(a,w?.eye(a,u) ?? u,w?.height(a,y) ?? y,v); }; // 在路面坐标里转，弯道上也不会钻出去
-    turn(_p, -this.d, this.x - ox, this.y + Math.max(0, this.h) * 0.8); turn(_t, ts, tx - ox, ty);
+    const up=this.g.ways?.own(van.s) ? Math.max(this.lift,n*n*LIFE.camera.height) : 0;
+    turn(_p, -this.d, this.x - ox, this.y + Math.max(0, this.h) * 0.8 + up); turn(_t, ts, tx - ox, ty);
     const gy = T.elev(van.s - this.d * c) + 1.2; if (_p.y < gy) _p.y = gy;
   }
   update(dt, raw) {
     const g = this.g, van = g.van, T = g.track, pk = g.engine.portrait - 1; // 竖屏 0~0.7
     this.t += raw; this.kick = damp(this.kick, 0, 6, raw);
     T.pos(van.s, van.x, van.h, _v);
-    if (this.mode === 'chase' || this.mode === 'intro') {
+    // 高速飞桥到落地时已经越过塔楼。在对岸桥板上空收回侧机位，仍按原来的时机结束慢镜。
+    if (this.mode==='side' && g.fin.jumped && van.s>=g.fin.far && !this.o.landing) {
+      this.set('side',{landing:true}); this.h=van.h;
+    }
+    if (this.mode === 'chase' || this.mode === 'intro' || this.o.landing) {
       this._chase(dt, pk);
       if (this.mode === 'intro') { // 从车头侧前方低机位，贴着右侧绕到车尾
         const k = clamp(this.t / g.introT, 0, 1), e = easeInOut(k), a = lerp(0.42, Math.PI, e), r = lerp(7.4, this.d, e) * (1 + pk * 0.35 * (1 - e));

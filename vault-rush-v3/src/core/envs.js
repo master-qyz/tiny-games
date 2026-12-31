@@ -14,7 +14,13 @@ export const STRIPS = [
  */
 export function makeEnv(renderer, key, s = {}) {
   const old = cache.get(key); if (old) { cache.delete(key); cache.set(key, old); return old.rt.texture; }
-  const rt = shoot(renderer, s); cache.set(key, { rt, s }); if (cache.size > KEEP) { const [k0, r0] = cache.entries().next().value; cache.delete(k0); r0.rt.dispose(); }
+  const rt = shoot(renderer, s);
+  if (cache.size >= KEEP) {
+    // 银行到公路就拆了，车库和老街还在。先还掉上一场的反射，免得回街又在开门时重烤灯带。
+    const keys = [...cache.keys()], drop = keys.find(k => k !== 'hub' && !/^street/.test(k)) ?? keys[0];
+    cache.get(drop).rt.dispose(); cache.delete(drop);
+  }
+  cache.set(key, { rt, s });
   return rt.texture;
 }
 /** 显卡上下文恢复后全部重拍。返回 旧贴图 → 新贴图 */

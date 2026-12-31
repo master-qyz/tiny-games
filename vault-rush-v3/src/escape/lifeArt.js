@@ -104,7 +104,8 @@ export class LifeArt {
       if(dest>v.s-K.mirror) {
         const high=g.zoneAt(dest)==='street', top=high?K.canopy:.52;
         save.copy(this.root);
-        g.track.matrix(this.root,dest,lerp(p.bikeX??p.from,sd*(g.track.half(dest)+(high?1.9:-.72)),u),top*u+Math.sin(u*PI)*4,PI*u*2,PI*u*2,0,scale);
+        const x=lerp(p.bikeX??p.from,sd*(g.track.half(dest)+(high?1.9:-.72)),u), w=g.ways;
+        g.track.matrix(this.root,dest,w?.has(dest)?w.walk(p,x,K.side,dest):x,top*u+Math.sin(u*PI)*4,PI*u*2,PI*u*2,0,scale);
         this.vehicle(p.ride);
         if(u>.56) this.b(high?A:Y,0,-.18,0,1.6,.34,2.29);
         this.root.copy(save);

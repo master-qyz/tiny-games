@@ -67,16 +67,16 @@ export const chevron = (dir = 1) => build((k) => {
   for (const x of [-0.5, 0.5]) k.add(cyl(0.05, 0.05, 0.85, 6), '#8a8a82', 'satin', { x, y: 0.42 });
 }, { cast: false });
 /** 高速龙门架，跨 w；牌面朝 −Z */
-export function gantry(w, lines) {
+export function gantry(w, lines, fast = 0, rise = 0) {
   const g = new THREE.Group();
   g.add(build((k) => {
-    k.both((q, s) => q.add(box(0.4, 7.2, 0.5, 0.06), '#8d9a98', 'satin', { x: (s * w) / 2, y: 3.6 }));
-    for (const y of [6.3, 7.1]) k.add(box(w, 0.22, 0.3, 0.04), '#8d9a98', 'satin', { y });
-    for (let i = 0; i < 14; i++) k.add(box(0.1, 0.95, 0.1, 0.02), '#7a8886', 'satin', { x: -w / 2 + 0.8 + (i * (w - 1.6)) / 13, y: 6.7, rz: i & 1 ? 0.7 : -0.7 });
+    k.both((q, s) => q.add(box(0.4, 7.2 + rise, 0.5, 0.06), '#8d9a98', 'satin', { x: (s * w) / 2, y: 3.6 + rise / 2 }));
+    for (const y of [6.3 + rise, 7.1 + rise]) k.add(box(w, 0.22, 0.3, 0.04), '#8d9a98', 'satin', { y });
+    for (let i = 0; i < 14; i++) k.add(box(0.1, 0.95, 0.1, 0.02), '#7a8886', 'satin', { x: -w / 2 + 0.8 + (i * (w - 1.6)) / 13, y: 6.7 + rise, rz: i & 1 ? 0.7 : -0.7 });
   }));
   lines.forEach((t, i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshStandardMaterial({ roughness: 0.6, map: textTex(384, 128, (c, W, H) => { c.fillStyle = i ? '#1f6f6b' : '#c8412a'; c.fillRect(0, 0, W, H); c.strokeStyle = '#fff3d6'; c.lineWidth = 6; c.strokeRect(9, 9, W - 18, H - 18); fitText(c, t, W / 2, H / 2 + 3, W - 50, 62, { color: '#fff3d6' }); }) }));
-    m.position.set((i - (lines.length - 1) / 2) * -7.2, 6.7, -0.35); m.rotation.y = Math.PI; g.add(m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshStandardMaterial({ roughness: 0.6, map: textTex(384, 128, (c, W, H) => { c.fillStyle = i === fast ? '#c8412a' : '#1f6f6b'; c.fillRect(0, 0, W, H); c.strokeStyle = '#fff3d6'; c.lineWidth = 6; c.strokeRect(9, 9, W - 18, H - 18); fitText(c, t, W / 2, H / 2 + 3, W - 50, 62, { color: '#fff3d6' }); }) }));
+    m.position.set((i - (lines.length - 1) / 2) * -7.2, 6.7 + rise, -0.35); m.rotation.y = Math.PI; g.add(m);
   });
   return g;
 }

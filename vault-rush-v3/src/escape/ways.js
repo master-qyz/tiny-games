@@ -3,11 +3,11 @@ import { clamp, lerp, smooth } from '../core/util.js';
 import { L } from '../i18n.js';
 import { BYWAY as K } from '../data/tune.js';
 import { CHUNK } from './routes.js';
-const snap = n => Math.round(n / CHUNK) * CHUNK, unit = k => smooth(clamp(k,0,1));
+const C=K.sight, snap = n => Math.round(n / CHUNK) * CHUNK, unit = k => smooth(clamp(k,0,1));
 export const wayName = {
   lane:L('小巷','Alley'), park:L('公园','Park'), dirt:L('土路','Dirt'), mall:L('商场','Mall'), river:L('河道','Canal'), site:L('工地','Site'),
 };
-const title = (k,near) => near ? L(`${wayName[k]}·近`,`${wayName[k]} · Short`) : L(`${wayName[k]}·宽`,`${wayName[k]} · Wide`);
+const title = (k,near) => near ? L(`${wayName[k]}·近道`,`${wayName[k]} · Short`) : L(`${wayName[k]}·宽路`,`${wayName[k]} · Wide`);
 
 // 房子前后的尖角留给车头，分隔带逐渐加宽。朝车头看的左负右正。
 function lane(kind,side,a,b,fast=false) {
@@ -30,7 +30,7 @@ export class Ways {
     this.active = true; this.start = start; this.end = end;
     this.a = start+K.apron; this.b = easy ? start : start+snap((end-start)*K.split);
     if(!easy) {
-      this.sign = this.a-g.vRef*K.sign; this.fast = n%2 ? -1 : 1;
+      this.sign = this.a-g.vRef*K.sign; this.read = this.sign-g.vRef*K.read; this.fast = n%2 ? -1 : 1;
       this.short = lane(order[0],this.fast,this.a,this.b,true); this.wide = lane(order[1],-this.fast,this.a,this.b);
       this.lanes.push(this.short,this.wide); this.left = this.fast<0 ? this.short : this.wide; this.right = this.fast>0 ? this.short : this.wide;
     }
@@ -133,16 +133,56 @@ export class Ways {
     if(!this.has(s)) return 0;
     return -Math.atan((this.ground(s,x+1)-this.ground(s,x-1))*.5);
   }
+  // 两边的墙不对称。街坊只在进岔口时选一次边，躲车、起跳和落地都在这一边。
+  walk(p,x,r,s=p.s) {
+    if(!this.easy && !p.branch && s>=this.a-K.approach && s<this.b) p.branch=Math.sign(x)||p.side||this.chosen||1;
+    const sd=p.branch||Math.sign(x)||1,l=this.at(s,sd),q=this.bounds(s,sd);
+    let lo=q.lo, hi=q.hi;
+    if(p.branch && s<this.a) {
+      const edge=lerp(-this.g.R.half,0,unit((s-this.a+K.approach)/K.approach));
+      if(sd>0) lo=edge; else hi=-edge;
+    }
+    if(p.branch && s>=this.b && s<this.b+K.approach) {
+      const k=unit((s-this.b)/K.approach);
+      if(sd>0) lo*=k; else hi*=k;
+    }
+    if(l) {
+      const k=unit(Math.min(s-l.a,l.b-s)/K.taper);
+      let span=l.w;
+      if(l.kind==='river') span=l.w*K.bank-K.pier;
+      if(l.kind==='mall') span-=K.display;
+      if(l.kind==='site') span=K.bore;
+      lo=lerp(lo,l.x-span,k); hi=lerp(hi,l.x+span,k);
+    }
+    r=Math.min(r+C.verge,(hi-lo)/2);
+    return clamp(x,lo+r,hi-r);
+  }
   eye(s,x) {
     const l=this.own(s); if(!l) return x;
-    return this.clip(s,lerp(x,l.x,K.focus),Math.min(l.w,K.island));
+    const k=unit(Math.min(s-l.a,l.b-s)/K.approach);
+    x=this.clip(s,lerp(x,l.x,K.focus*k),Math.min(l.w,K.island));
+    if(l.kind==='site' || l.kind==='river') {
+      const r=l.kind==='site'?C.rim:l.w*K.bank-K.pier-C.rim;
+      x=lerp(x,clamp(x,l.x-r,l.x+r),k);
+    }
+    return x;
   }
   height(s,y) {
-    const l=this.own(s); if(l?.kind!=='mall') return y;
+    const l=this.own(s);
+    if(!l) {
+      if(this.g.route.key==='market') return Math.min(y,C.city);
+      // 竖屏超载时镜头比牌底还高。镜头过牌时车早已越过起点，从牌前就要开始让。
+      if(!this.active || this.easy) return y;
+      return lerp(y,Math.min(y,C.city),unit((C.bend+K.door[1]-Math.abs(s-this.start))/C.bend));
+    }
+    // 提前进管和下桥，回头看也沿同一条弧线。
+    if(l.kind==='site') return lerp(y,Math.min(y,C.bore),unit((K.pipeHalf+C.bend-Math.abs(s-l.a-K.apron-K.pipe))/C.bend));
+    if(l.kind==='river' || l.kind==='lane') return lerp(y,Math.min(y,l.kind==='river'?C.span:C.alley),unit(Math.min(s-l.a,l.b-s)/K.approach));
+    if(l.kind!=='mall') return y;
     // 门头的横梁正好在镜头的高度：离门还有几米就低头，从底下钻过去，不然整屏都是横梁
     const [low,flat,ease]=K.door; let k=0;
     for(const e of l.events) if(e.type==='glass') k=Math.max(k,unit((flat+ease-Math.abs(s-e.s))/ease));
-    y=Math.min(y,K.ceiling); return lerp(y,Math.min(y,low),k);
+    y=lerp(y,Math.min(y,K.ceiling),unit(Math.min(s-l.a,l.b-s)/K.approach)); return lerp(y,Math.min(y,low),k);
   }
   split(s) { return this.active && !this.easy && s>=this.start && s<this.b+K.merge; }
   impact(s) {
@@ -199,7 +239,7 @@ export class Ways {
     if(this.chosen && !this.sent) { this.sent=true; this.dispatch(); }
     if(this.chosen && !this.warned && s<this.b && this.b-s<Math.max(g.vRef,v.v)*K.alert && g.police.list.some(p=>p.away && !p.wreck && !p.gone)) {
       this.warned=true; g.audio.play('siren',{pan:-this.chosen,rate:K.siren});
-      g.say.sign(this.chosen>0 ? L('左边有警车！','Cops merging left!') : L('右边有警车！','Cops merging right!'),this.chosen>0?'right':'left',K.alert,K.alert,true);
+      g.say.sign(this.chosen>0 ? L('警车从左并入！','Cops merging from the left!') : L('警车从右并入！','Cops merging from the right!'),this.chosen>0?'right':'left',K.alert,K.alert,true);
     }
     if(!this.easy && !this.paid && s>=this.b && this.chosen===this.fast) { this.paid=true; g.stunt(L('少走弯路','Shortcut bonus'),K.prize,v.x); }
     if(!l) return;

@@ -131,7 +131,7 @@
 .eh .eh-mid { display: flex; align-items: center; gap: 10px; padding-top: 6px; }
 .eh .eh-prog { flex: 1; } .eh .eh-dist { margin: 0; font-size: 12px; } .eh .eh-dist b { font-size: 17px; }
 .eh .eh-mirror { top: calc(46px + var(--st)); width: min(32vw, 34vh); height: min(7.6vw, 8vh); margin: 0; translate: -50% 0; }
-.eh:not(.over) .eh-stack { top: calc(min(10.6vh, 72px) + var(--st)); left: calc(17px + var(--sl)); right: auto; width: 30vw; justify-items: start; gap: 3px; }
+.eh:not(.over) .eh-stack { grid-template-columns:minmax(0,1fr); top: calc(84px + var(--st)); left: calc(17px + var(--sl)); right: auto; width: 30vw; justify-items: start; gap: 3px; }
 .eh .eh-stack > :is(.eh-warn,.eh-call,.eh-note,.eh-tip) { margin: 0; grid-area: 1 / 1; justify-self: start; max-width: 100%; white-space: normal; text-wrap: balance; line-height: 1.15; }
 .eh .eh-stack .eh-warn { font-size: 16px; } .eh .eh-warn > b { margin-left: -9px; padding: 4px 10px 4px 16px; }
 .eh .eh-warn .sg { width: 27px; height: 27px; flex: none; } .eh .eh-warn .sg::before { inset: 3px; border-radius: 4px; box-shadow: 0 0 0 2px #33160c; } .eh .eh-warn .ic { width: 16px; height: 16px; }
@@ -145,6 +145,7 @@
 .eh .eh-stack ~ .eh-combo { top: calc(min(10.6vh, 72px) + var(--st)); left: auto; right: calc(18px + var(--sr)); transform: none; gap: 5px; font-size: 18px; -webkit-text-stroke-width: 3px; }
 .eh .eh-bust { top: auto; bottom: calc(10px + var(--sb)); left: calc(14px + var(--sl)); transform: none; width: min(29vw, 240px); padding: 6px 9px; } .eh .eh-bust > b { font-size: 19px; } .eh .eh-bust .hw { font-size: 13px; margin: 1px 0 6px; } .eh .eh-bust .ebar { height: 7px; }
 .eh .eh-fl { font-size: min(16px, 2vw); -webkit-text-stroke-width: 3px; text-shadow: 0 2px 0 #2a140e; width: max-content; max-width: 15vw; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.eh-pop.l .eh-fl { transform-origin:left center; } .eh-pop.r .eh-fl { transform-origin:right center; }
 .eh .eh-fl:is(.nitro,.repair) { font-size: 14px; }
 .eh .eh-edge { width: min(76px, 14vw); } .eh .eh-edge .ic { width: 20px; height: 34px; }
 .eh .eh-fin { position: fixed; bottom: calc(10px + var(--sb)); left: calc(14px + var(--sl)); transform-origin: left bottom; scale: .72; }
@@ -155,9 +156,10 @@
 #ui:has(.eh:not(.over)) .banner.gold:has(span) b { font-size: 17px; line-height: 1.1; } #ui:has(.eh:not(.over)) .banner.gold span { font-size: 12px; margin-top: 1px; }
 @media (max-height: 540px) {
   .eh .eh-top { top: calc(4px + var(--st)); } .eh .eh-loot small, .eh .eh-dist { display: none; } .eh .eh-loot b { font-size: 26px; }
-  .eh .eh-mid { padding-top: 9px; } .eh .eh-mirror { top: auto; bottom: calc(13px + var(--sb)); left: 33%; width: 20vw; height: 4.8vw; }
+  .eh .eh-mid { padding-top: 9px; } .eh .eh-mirror { top: auto; bottom: calc(13px + var(--sb)); left: 32%; width: 20vw; height: 4.8vw; }
+  .eh:not(.over) .eh-stack { top:calc(39px + var(--st)); }
   .eh .eh-stack > :is(.eh-warn,.eh-call,.eh-note,.eh-tip) { font-size: 12px; padding-block: 2px; } .eh .eh-stack .eh-warn { font-size: 13px; }
-  .eh .eh-stack .eh-call b { font-size: 13px; } .eh .eh-stack ~ .eh-combo { font-size: 14px; right: 22vw; }
+  .eh .eh-stack .eh-call b { font-size: 13px; } .eh .eh-stack ~ .eh-combo { top:calc(39px + var(--st)); font-size: 14px; right: 12vw; }
   .eh .eh-fin { scale: .6; left: 6px; bottom: 4px; } .eh.fin-on .eh-mirror { visibility: hidden; }
   .eh .eh-keys { display: flex; gap: 7px; } .eh .eh-key { font-size: 11px; flex-direction: column; }
   .eh-key.o.off::after { left:calc(50% - 1em); bottom:-.2em; }
@@ -165,29 +167,51 @@
 @media (max-width: 640px) and (orientation: portrait) {
   .eh .eh-loot small, .eh .eh-dist { display: none; } .eh .eh-loot b { font-size: 26px; } .eh .eh-stars .ic { width: 15px; height: 15px; }
   .eh .eh-top { top: calc(5px + var(--st)); gap: 0; } .eh .eh-mid { padding: 0; margin-top: -8px; margin-right: 48px; }
-  .eh .eh-prog { transform: scaleY(.76); } .eh .eh-dash { top: calc(55px + var(--st)); }
+  .eh .eh-prog { transform: scaleY(.76); } .eh .eh-dash { top: calc(69px + var(--st)); }
   .eh .ds-row { gap: 4px; } .eh .dr-sp { width: 78px; height: 30px; } .eh .dr-sp b { font-size: 23px; } .eh .dr-sp small { font-size: 10px; }
-  .eh .eh-mirror { top: auto; bottom: calc(18px + var(--sb)); width: 35vw; height: 8.5vw; }
-  .eh:not(.over) .eh-stack { top: calc(31px + var(--st)); left: 10px; width: calc(100vw - 70px); }
+  /* 氮气键会盖住放在底部的镜子。镜面量好后不能挪，仪表和岔路牌分居上下。 */
+  .eh .eh-mirror { top:calc(118px + var(--st)); bottom:auto; left:50%; width:min(35vw,160px); height:min(8.5vw,39px); }
+  .eh:not(.over) .eh-stack { top: calc(37px + var(--st)); left: 10px; width: calc(100vw - 70px); }
   .eh:has(.eh-stack > :not([hidden])) .eh-mid { visibility: hidden; }
   .eh .eh-stack .eh-call { padding-block: 2px; } .eh .eh-stack .eh-call b { font-size: 14px; }
-  .eh .eh-fin { scale: .68; left: 50%; translate: -50% 0; transform-origin: center bottom; } .eh.fin-on .eh-mirror { visibility: hidden; }
-  .eh .eh-stack ~ .eh-combo { top: auto; bottom: calc(12vh + var(--sb)); right: 50%; transform: translateX(50%); font-size: 14px; }
+  .eh .eh-stack .eh-warn { font-size:14px; }
+  .eh .eh-stack .eh-tip { font-size:12px; padding:3px 7px; max-width:calc(100% - 12px); }
+  .eh:has(.eh-tip:not([hidden])) .eh-dash { top:calc(79px + var(--st)); }
+  .eh .eh-fin { scale: .68; top:calc(100px + var(--st)); bottom:auto; left: 50%; translate: -50% 0; transform-origin: center top; } .eh.fin-on .eh-mirror { visibility: hidden; }
+  .eh .eh-stack ~ .eh-combo { top: calc(26vh + var(--st)); bottom: auto; right: 8px; transform: none; font-size: 14px; }
   .eh .eh-bust { width: 60vw; left: 20vw; bottom: calc(5px + var(--sb)); } .eh .eh-fl { font-size: 12px; max-width: 15vw; }
-  #ui:has(.eh:not(.over)) .banner.gold:has(span) { top: auto; bottom: calc(9vh + var(--sb)); right: 10vw; width: 80vw; }
+  #ui:has(.eh:not(.over)) .banner.gold:has(span) { top: calc(18vh + var(--st)); bottom:auto; right: 10vw; width: 80vw; }
   .eh .eh-lock { width: 135px; } .eh .eh-edge .ic { width: 15px; height: 25px; }
+}
+/* 横握手机时左下是方向盘，计时牌留在进度线下面。 */
+@media (orientation:landscape) {
+  html[data-dev=touch] .eh .eh-fin { top:calc(var(--st) + 42px); bottom:auto; left:50%; translate:-50% 0; transform-origin:top center; }
 }
 /* 奶油只沾在挡风玻璃右边，留出路面和按钮 */
 .eh-cream{position:absolute;pointer-events:none;opacity:0;top:21%;right:-2%;width:min(19%,24vh);aspect-ratio:1;filter:drop-shadow(0 4px 0 #ce837cb0);background:radial-gradient(ellipse 34% 29% at 75% 41%,#fffbe9 96%,transparent),radial-gradient(ellipse 24% 21% at 52% 57%,#fffbe9 96%,transparent),radial-gradient(ellipse 8% 29% at 52% 68%,#fffbe9 96%,transparent),radial-gradient(circle at 29% 28%,#ffadc1 7%,transparent 8%),radial-gradient(circle at 19% 62%,#fffbe9 5%,transparent 6%),radial-gradient(circle at 78% 74%,#ffadc1 10%,transparent 11%)}
-/* 方向牌贴在后视镜下沿。进度线分成两股，绕到另一边的警灯在合口亮起。 */
-.eh-split { display:flex; gap:5px; position:fixed; top:calc(var(--st) + min(18vh,118px)); left:50%; translate:-50%; font-size:clamp(12px,1.5vw,21px); white-space:nowrap; color:#fff7dc; }
+/* 分流牌留出后视镜放大的余量。警灯从来车那一边指向合流口。 */
+.eh-split { display:flex; gap:5px; position:fixed; top:calc(var(--st) + 56px + min(10.88vw,10.88vh)); left:50%; translate:-50%; font-size:clamp(12px,1.5vw,21px); white-space:nowrap; color:#fff7dc; }
 .eh-split b { display:flex; align-items:center; background:#14636b; padding:.27em .54em; border:2px solid; border-radius:8px; box-shadow:0 3px 0 #3d231d99; }
+.eh-split small { display:block; font:700 clamp(11px,1.1vw,16px)/1.28 var(--body); color:#fff1b9; }
+.eh-split span { text-align:center; line-height:1.2; }
 .eh-split .near { background:#b54620; }
 .eh-split b:first-child .ic { transform:rotate(-45deg); margin-right:.32em; }
 .eh-split b:last-child .ic { transform:rotate(45deg); order:2; margin-left:.32em; }
 .eh-divide { position:absolute; top:-3px; bottom:-3px; border-block:3px solid #ffc250; border-bottom-color:#59e8cc; border-radius:14px; }
-.eh-divide > i { position:absolute; top:-8px; right:-31px; font-size:18px; color:#ef3821; background:#fff3be; border-radius:50%; padding:2px; display:flex; z-index:3; }
-.eh-divide > i.right { top:3px; }
+.eh-flank { display:flex; position:fixed; align-items:center; top:34vh; left:var(--sl); background:linear-gradient(110deg,#264993 40%,#d43120 60%); color:#fff3be; border:2px solid; border-radius:0 14px 14px 0; padding:4px 7px; font-size:clamp(19px,3.4vw,36px); gap:4px; box-shadow:0 3px 0 #311d1799; }
+.eh-flank.right { left:auto; right:var(--sr); scale:-1 1; }
+.eh-flank .ic:last-child { width:.55em; }
+@media (prefers-reduced-motion:no-preference) { .eh-flank { animation:merge-in .65s ease-in-out infinite alternate; } }
+@keyframes merge-in { to { transform:translateX(12%); } }
 .eh-linen { position:absolute; top:22%; left:24%; width:52%; height:39%; opacity:0; rotate:-7deg; border-radius:7% 2% 12% 3%; background:repeating-linear-gradient(82deg,#fff3db,#dbd7be 15%,#fffcf4 25%); border-block:10px double #df685f; box-shadow:0 7px 18px #341d1944; }
 .eh-linen.mud { border:0; box-shadow:none; background:radial-gradient(ellipse 15% 21% at 25% 49%,#835334 95%,transparent),radial-gradient(ellipse 23% 31% at 68% 69%,#815638 92%,transparent),radial-gradient(ellipse 5% 9% at 78% 23%,#9b704d 95%,transparent),radial-gradient(ellipse 9% 14% at 48% 39%,#9f744e 96%,transparent); }
-@media (orientation:portrait) { .eh-split { top:calc(var(--st) + 14vh); } }
+@media (orientation:landscape) {
+  .eh-split { width:94vw; justify-content:space-between; }
+  .eh .eh-stack:has(.eh-split:not([hidden])) .eh-lock { position:fixed; top:calc(var(--st) + max(128px,25vh)); left:10px; right:auto; }
+}
+@media (max-height:540px) { .eh-split { top:calc(var(--st) + 80px); } }
+@media (max-width:640px) and (orientation:portrait) {
+  .eh-split { top:calc(var(--st) + 129px + min(11.56vw,53px)); font-size:13px; }
+  .eh-split b { padding:.3em .36em; }
+  .eh .eh-stack:has(.eh-split:not([hidden])) ~ .eh-combo { top:calc(var(--st) + 178px + min(11.56vw,53px)); }
+}

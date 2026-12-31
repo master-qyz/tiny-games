@@ -29,6 +29,22 @@ const bootPage = {
 };
 // r188 的索引到第一次绑 VAO 才会上传。给触屏提交前沿用 renderer 自己的缓冲、灯表和纹理缓存。
 // 投影名单在主镜头筛选前收集，保留屏外投进来的影子。名单已经展开，画影子时不用再递归一遍。
+// r188 在每个键里都写一遍场景的灯表。投影时那还是上个镜头的表，深度和不吃光的材质都用不着。
+// 先归一再生成键和 GLSL。无位移的深度、无反射和蒙皮的基础材质不用法线翻面。
+// 这里只合并程序，剔除哪面、透明物件画几遍仍由原材质决定。
+const features = `
+  if ( ! materialNeedsLights( material ) ) {
+    parameters.numSunLights = parameters.numDirLights = parameters.numPointLights = parameters.numSpotLights = parameters.numSpotLightMaps =
+    parameters.numHemiLights = parameters.numRectAreaLights = parameters.numSunLightShadows = parameters.numDirLightShadows =
+    parameters.numPointLightShadows = parameters.numSpotLightShadows = parameters.numSpotLightShadowsWithMaps = parameters.numLightProbeGrids = 0;
+    parameters.shadowMapEnabled = false;
+  }
+  if ( ! parameters.useFog || ! parameters.fog ) parameters.fog = parameters.useFog = parameters.fogExp2 = false;
+  if ( ( material.isMeshDepthMaterial && ! material.displacementMap ) ||
+       ( material.isMeshBasicMaterial && ! parameters.envMap && ! parameters.skinning ) ) {
+    parameters.vertexNormals = parameters.flatShading = parameters.doubleSided = parameters.flipSided = false;
+  }
+`;
 const padAccess = {
   name:'pad-access', enforce:'pre',
   transform(code,id) {
@@ -38,10 +54,27 @@ const padAccess = {
     const i=code.indexOf(children,code.indexOf(shadow));
     // 同一段着色器的编号别因为暂时没材质用就作废，否则引擎留着的程序再也认不出来，每上一次路就多编一批
     const forget='if ( shaderStage.usedTimes === 0 ) this.shaderCache.delete( shaderStage.code );';
-    if(!code.includes(forget)||!code.includes(api)||!code.includes(mesh)||!code.includes(shadow)||i<0)this.error('需要核对 three 的渲染列表和投影接口');
+    const key='const programCacheKey = programCache.getProgramCacheKey( parameters );', release='if ( -- program.usedTimes === 0 ) {';
+    const pool='const programsMap = new Map();', reuse='++ program.usedTimes;', free='_customShaders.dispose();';
+    const color='if ( parameters.instancingColor )', map='result.map = material.map;';
+    if([forget,api,mesh,shadow,key,release,pool,reuse,free,color,map].some(s=>!code.includes(s))||i<0)this.error('需要核对 three 的程序缓存、渲染列表和投影接口');
     return (code.slice(0,i)+'if (renderer.padAccess?.flat && object !== renderer.padAccess.flat) return;\n'+code.slice(i))
       .replace(api,api+'\n_this.padAccess = { attributes, bindingStates, renderStates, objects, textures, frustum:_frustum, casters:null, flat:null, reset(){ renderListStack.length = renderStateStack.length = 0; currentRenderList = currentRenderState = null; } };')
       .replace(forget,'')
+      // 灯带、地砖、亮度比对在进场内就会释放材质。最后一份引用归零时再判断，别等离场才保留。
+      // 换档也能腾位。只排空闲的，再次借用就出队，超出预算先放掉闲得最久的。
+      .replace(pool,pool+' const idle = new Set();')
+      .replace(reuse,'if ( ++ program.usedTimes === 1 ) idle.delete( program );')
+      .replace(release,release+`
+        idle.add( program );
+        if ( programs.length <= ( renderer.keepPrograms || 0 ) ) return;
+        program = idle.values().next().value;
+        idle.delete( program );`)
+      .replace(free,'for ( const p of idle ) p.destroy(); idle.clear(); '+free)
+      .replace(key,features+key)
+      // 投影只取轮廓。不透明的贴图不采样，实例颜色不参与键，仍给 three 记下实例的真实属性。
+      .replace(map,'result.map = customMaterial || result.alphaTest > 0 || material.alphaHash ? material.map : null;')
+      .replace(color,"if ( parameters.instancingColor && parameters.shaderID !== 'depth' )")
       .replace(mesh,mesh+'\nif (object.castShadow && _this.padAccess.casters) _this.padAccess.casters.push(object);');
   }
 };

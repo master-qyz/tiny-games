@@ -138,7 +138,9 @@ export class PadFrame {
   }
   prepare(m, source) {
     const saved = this.mainMats.get(source), key = saved?.key || m.customProgramCacheKey, orig = saved?.orig || m.onBeforeCompile, base = key === Material.prototype.customProgramCacheKey ? orig.toString() : null;
-    m.customProgramCacheKey = function () { const id = base ?? key.call(this); return id + '/pad' + finish(source); };
+    // 离屏的混合方式由 GL 状态决定，padShader 只有直出时才把它写进源码。
+    const r = this.e.renderer;
+    m.customProgramCacheKey = function () { const id = base ?? key.call(this), rt = r.getRenderTarget?.(); return id + '/pad' + (rt && !rt.isXRRenderTarget ? 'SOLID' : finish(source)); };
     m.onBeforeCompile = function (sh, r) { orig.call(this, sh, r); padShader(sh, finish(source)); };
   }
   begin(look, edge, camera) {

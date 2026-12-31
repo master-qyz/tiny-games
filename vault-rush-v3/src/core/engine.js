@@ -60,7 +60,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.NoToneMapping; // 色调映射在合成时统一做
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.memory = gpuBytes(this.renderer.getContext(), handheld());
-    this.post = new Post(this.renderer); gpu = this.renderer;
+    this.renderer.keepPrograms = ENTRY.programs; this.post = new Post(this.renderer);
     this.env = makeEnv(this.renderer, 'studio', {});
     this.trauma = 0;
     this.shakeScale = 1;
@@ -251,37 +251,38 @@ export class Engine {
       if (!this.post.warm) { this.post.compile(); this.post.warm = true; }
       const list = [[camera, this.post.rt], ...views]; if (rf && this.cfg.reflect) { rf.render(new THREE.Scene(), camera); if (rf.rt) list.push([rf.cam, rf.rt]); }
       for (const [cam, rt] of list) {
-        if (!this.mobile) { R.setRenderTarget(rt); jobs.push(R.compileAsync(scene, cam)); continue; }
+        // 同层的地板倒影和主镜头都画到线性离屏目标。不同层的后视镜、湿路只编入镜物件。
+        if (!this.mobile && cam !== camera && cam.layers.mask === camera.layers.mask && rt && this.post.rt && !rt.isXRRenderTarget) continue;
+        if (!this.mobile && cam === camera && !views.length) { R.setRenderTarget(rt); jobs.push(R.compileAsync(scene, cam)); continue; }
         // 第一次只供量帧用，先别编藏着的和后视镜。分批时从正式场景取灯光，不改变材质变体。
         if (preview && cam !== camera) continue;
         const all = [], sub = new THREE.Group(), seen = new Set();
         const add = o => {
           const m = o.material; if (!m || !o.layers.test(cam.layers)) return;
           if (!Array.isArray(m)) {
-            const a = o.geometry?.attributes, k = [m.id, o.type, !!o.instanceColor, !!a?.normal, a?.color?.itemSize, !!a?.tangent, !!o.geometry?.morphAttributes?.position].join('/');
+            const a = o.geometry?.attributes, k = [m.id, o.type, !!o.isInstancedMesh, !!o.isBatchedMesh, !!o.instanceColor, !!a?.normal, a?.color?.itemSize, !!a?.tangent, !!o.geometry?.morphAttributes?.position].join('/');
             if (seen.has(k)) return; seen.add(k);
           }
           all.push(o);
         };
         if (preview) scene.traverseVisible(add); else scene.traverse(add);
-        for (let i = 0; i < all.length; i += ENTRY.compile) {
-          const batch = all.slice(i, i + ENTRY.compile); sub.traverse = visit => batch.forEach(visit);
+        const pack = this.mobile ? ENTRY.compile : all.length;
+        for (let i = 0; i < all.length; i += pack) {
+          const batch = all.slice(i, i + pack); sub.traverse = visit => batch.forEach(visit);
           R.setRenderTarget(rt); jobs.push(this.fastPath ? this.pad.compile(sub, cam, cam !== camera, scene) : R.compileAsync(sub, cam, scene));
-          R.setRenderTarget(null); if (i + ENTRY.compile < all.length) await breathe();
+          R.setRenderTarget(null); if (i + pack < all.length) await breathe();
         }
       }
     } catch (e) { if (this.fastPath) this._fallback('compile'); console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
     let timer; const settled = await Promise.race([Promise.allSettled(jobs), new Promise((r) => { timer = setTimeout(r, P.timeout); })]); clearTimeout(timer);
     if (this.fastPath && !R.getContext().isContextLost()) {
-      // 车库也会在逛街时后台预编译，此时镜头还没摆好，不能抢占画布。
+      // 车库的镜头进门时才摆好，预编时不能抢占画布。
       const why = settled?.some(p => p.status === 'rejected') ? 'compile' : this.safety.check(R);
       if (why) this._fallback(why); else if (curtain) this._verify(scene,camera);
     }
     if (fast && !this.fastPath) return this.warm(scene, camera, views, false, preview);
     this.calm = performance.now() + P.warm; this.resetPace();
   }
-  /** 离场前调用：场景的材质一释放，three 会把没人用的着色器也删掉，下次进场又得整批重编。多记一次引用，让它们留着 */
-  keepPrograms() { const P = this.renderer.info.programs || []; for (const p of P) if (!p.held && P.length < 300) { p.held = true; p.usedTimes++; } }
   // ---------- 自动画质 ----------
   // 数字越大画面越好。手机和平板的自动档有自己的分辨率表，不会影响手选档和电脑。
   get touchAuto() { return this.auto && this.coarse; }
@@ -490,13 +491,6 @@ export function setupLight(scene, engine, { env = 0.32, hemi = 0.75, sky = '#fff
   return { ...sun, hemi: hl };
 }
 
-/** 自定义着色器每种源码留一份不释放：全放掉的话，three 下次会给同一段源码发新编号，keepPrograms 留着的程序就认不出来了 */
-const stayed = new Set(); let gpu = null;
-function stay(m) {
-  if (!m.isShaderMaterial) return false; const k = m.vertexShader + m.fragmentShader; if (stayed.has(k)) return false; stayed.add(k);
-  m.uniforms = Object.fromEntries(Object.entries(m.uniforms).map(([n, u]) => [n, u.value?.isTexture ? { value: null } : u])); const p = gpu?.properties.get(m); if (p?.uniforms) p.uniforms = m.uniforms; return true; // 只占着源码，不占贴图（渲染器自己记的那一份也得换，不然贴图还被它拽着）
-}
-
 /** 释放一棵场景树（几何体、材质、贴图）。带 userData.shared 的资源跳过 */
 export function disposeTree(root, engine) {
   const release = (o) => {
@@ -504,7 +498,7 @@ export function disposeTree(root, engine) {
     if (o.material) for (const m of [].concat(o.material)) {
       if (m.userData?.shared) continue;
       for (const k in m) if (m[k]?.isTexture && !m[k].userData?.shared && m[k] !== root.environment) m[k].dispose();
-      if (!stay(m)) m.dispose();
+      m.dispose();
     }
     if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
   };

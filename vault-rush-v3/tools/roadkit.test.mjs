@@ -121,3 +121,11 @@ test('雨天、拖斗、八派和快递共用，练习单不依赖快递，五�
     const r=await lab.trip({...opts,extra:{kit:'hammer'}}); assert.ok(r.done); const A=__vr.cur.api.roadkit, out=[r.T,r.hurt,r.kills,r.ok,A.uses,A.flips]; if(i) assert.deepEqual(out,before); before=out; __vr.cur.exit();
   }
 });
+test('铜锅从车尾抛出，经过镜头时从侧面绕，追兵变道也不突然换边',async()=>{
+  const E=await scene('wok'),A=E.api.roadkit,p=cop(E,-20,1),put=E.dyn.put.bind(E.dyn);
+  let x;
+  E.dyn.put=(pool,s,dx,...args)=>{ if(pool===A.art.prop)x=dx; return put(pool,s,dx,...args); };
+  press(E); tick(E,16); assert.ok(x>3);
+  p.x=-1; p.fit(); tick(E); assert.ok(x>3 && x<E.track.half(-11));
+  tick(E,17); assert.equal(A.phase,'blind'); assert.ok(Math.abs(x-p.x)<.01); E.exit();
+});
