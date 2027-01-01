@@ -12,7 +12,7 @@ const noop=()=>{},dt=1/30;
 function make() {
   const v=Object.assign(new Body(VAN),{x:0,s:250,hl:2.7,hw:1.2,tail:0,h:0,top:34,v:34,nitro:.1,nitroMax:1}).fit();
   const g={t:3,van:v,vRef:34,heat:.8,run:{plan:{},seed:73},state:{d:{stat:{runs:7}}},route:{key:'market'},mods:{provide(k,v){g.api[k]=v;}},track:{half:s=>s>800?5:7},zoneAt:s=>s>800?'alley':'street',solid:{A:[v],free:()=>true},storm:{shows:[],wrecks:[]},fin:{trig:1640},big:{s0:712,s1:1010,id:'pileup'},plan:{cross:new Set([6]),body:1710,total:2040,items:[{s:400,kind:'crosser'}],at:()=>({}),police:()=>1,blocked:()=>false},api:{parcel:{boxes:[{s:551},{s:1210}]}},audio:{play:noop},engine:{shake:noop},fx:{emit:noop},floatVan:noop,police:{list:[],squad:{}},traffic:{list:[],zones:[]},obs:{list:[]},heli:{},stunt(){g.prizes=(g.prizes||0)+1;}};
-  g.crowd=new Crowd(g); g.crowd.art={begin:noop,draw:noop}; g.crowd.fill=noop;
+  g.crowd=new Crowd(g); g.crowd.art={begin:noop,plan:noop,draw:noop}; g.crowd.fill=noop;
   const L=new Life(g);
   const play=(kind,side=1)=>{const a={kind,s:302,side,board:true,happy:true}; L.acts=[a]; L.startAct(a); return a;};
   function tick(n=1) { while(n--){ g.t+=dt;v.s+=v.v*dt;v.fit(); L.update(dt); g.crowd.update(dt); } }
@@ -138,4 +138,23 @@ test('从车顶越过去的街坊要跨过超载的货堆',()=>{
   const {g,v,tick}=make(),p=g.crowd.add('walk',v.s,1);
   v.roof={height:1.75}; v.v=0; p.dir=1; p.step=0; p.lane=-7; tick();
   assert.ok(p.atY>=v.hull.y1+v.roof.height);
+});
+test('街坊画出来就一直画到开过去：预算再紧、脚步再变，也不许半路消失或来回换模型',async()=>{
+  const {LifeArt}=await import('../src/escape/lifeArt.js'),{LIFE:K}=await import('../src/data/tune.js');
+  // 每步面数不同的假模型，一百来人挤在一起，肯定超预算
+  const walk=n=>Object.fromEntries([0,1,2,3].map(i=>['walk'+i,{tris:n+i*40}])),art=Object.create(LifeArt.prototype),van={s:0};
+  art.g={van};art.batch={people:{a:[walk(800),walk(230)]},toys:{moto:{tris:1300},motoFar:{tris:420}}};
+  const list=Array.from({length:150},(_,i)=>({kind:i%5?'walk':'moto',face:'a',atS:20+i*1.1,grade:0,act:i===60?{}:null})),was=new Map();let shown=0,hidden=0;
+  for(van.s=0;van.s<190;van.s+=.6) {
+    art.plan(list);let sum=0;
+    for(const p of list) {
+      const d=p.atS-van.s,w=was.get(p)||0;if(p.grade)sum+=p.price[p.grade-1];
+      if(w&&d<=K.far) assert.ok(p.grade>=w,'半路变了 '+d.toFixed(1));
+      if(!w&&p.grade&&van.s&&!p.act) assert.ok(d>K.enter,'半路蹦出来 '+d.toFixed(1));
+      if(p.grade)shown++;else if(d<K.far)hidden++;
+      was.set(p,p.grade);
+    }
+    assert.ok(sum<=K.modelCost[1]+art.price(list[0])[1]);
+  }
+  assert.ok(hidden>0&&shown>0);
 });

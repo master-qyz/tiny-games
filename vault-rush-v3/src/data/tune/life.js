@@ -1,6 +1,6 @@
 // 路人和两轮车。时间用秒、距离用路面上的米；只让街坊自己的种子管出场。
 export const LIFE = {
-  cast: 116, keep: 14, near: 30, far: 83, mirror: 26, modelCost: [9770,15750], scale: 1.45, star: 1.5, stride: 6,
+  cast: 116, keep: 14, near: 30, far: 83, mirror: 26, modelCost: [22000,26500], leave: 9, enter: 48, parts: 90, grow: 7, scale: 1.45, star: 1.5, stride: 6,
   step: { market: 6.45, downtown: 8.2, suburb: 8.4, quay: 12.6, alley: 8.2, dirt: 15 },
   group: { size: 4, gap: 1.77, jitter: .17, turn: 15, edge: .62, depth: .69, kid: .52, hop: 6, back: 3, furniture: 26, tunnel: -.16, dock: .49 },
   welcome: { row: 5, aisle: 1, between: 1.23, step: 2.04, back: 1.35, front: 3.05, cheer: 22, dock: 30, clear: 7 },

@@ -30,7 +30,7 @@ export class Crowd {
     const g=this.g, idle=kind==='walk'||kind==='shop'||kind==='wait';
     Object.assign(p,{kind,s,side,i,act,x:side*(g.track.half(s)+(act||CYCLE.has(kind)?-1:1.6)),y:0,yaw:0,roll:0,pitch:0,
       face:FACE[kind]||FACES[this.serial%FACES.length],seated:false,drawn:false,mode:idle&&!i?'idle':'busy', col:COL[this.serial++%COL.length], phase:this.rng()*6, t:0, speed:0, off:0, wave:0,
-      owner:null, branch:0, ride:kind, away:0, roof:0, wasRoof:false, bikeT:0, bikeX:null, bikeS:null, tap:null, grip:false, hub:0, look:false, said:false, raise:false, hook:false, start:s, hop:0, scare:0, up:0, atS:-99});
+      owner:null, branch:0, ride:kind, away:0, roof:0, wasRoof:false, bikeT:0, bikeX:null, bikeS:null, tap:null, grip:false, hub:0, look:false, said:false, raise:false, hook:false, start:s, hop:0, scare:0, up:0, atS:-99, grade:0, price:null});
     return p;
   }
   fill() {
@@ -177,6 +177,7 @@ export class Crowd {
       if(g.fin.sd&&p.s>g.fin.sd-K.welcome.back || p.s<v.s-K.mirror || p.s>g.plan.total+K.far || (!p.act && p.s>v.s+K.far*1.45)) { p.s=-99; continue; }
       p.baseY=p.act?p.y:0; this.pose(p,dt);
     }
+    this.art.plan(this.list);
     // 先摆演出和近处的人，最后放远处的轮廓。
     for(let i=0;i<3;i++) for(const p of this.list) {
       const d=p.atS-v.s;

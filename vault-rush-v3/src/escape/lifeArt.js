@@ -17,16 +17,36 @@ export class LifeArt {
     this.block=g.dyn.def('l_block',()=>small(box(1,1,1,0)),560,{cast:false,colors:true});
     this.round=g.dyn.def('l_round',()=>small(new THREE.CylinderGeometry(.5,.5,1,7)),160,{cast:false,colors:true});
   }
-  begin() { this.draws=0; this.cost=0; this.special=false;this.batch.begin(); }
-  room(n) { return this.cost+this.block.n*12+this.round.n*28+n<=K.modelCost[+this.special]; }
+  begin() { this.draws=0; this.cost=0; this.batch.begin(); }
+  /** 这人连车在近、远两档最多多少面。换步子面数会变，按最多的那步算，分配才不会跟着脚步来回变 */
+  price(p) {
+    const table=this.batch.people[p.face],toys=this.batch.toys,top=t=>t.top??=Math.max(...Object.values(t).map(o=>o.tris)),k=p.ride||p.kind,far=toys[k+'Far']?.tris||0;
+    p.price=[top(table[1])+far+K.parts,top(table[0])+(toys[k]?.tris||far)+K.parts]; return p.price;
+  }
+  /** 谁画、画哪一档，进画面时就定下来：画出来的一直画到开过去，换成近的就不再换回去。超预算只拦刚从远处进来的，不许半路消失 */
+  plan(list) {
+    const v=this.g.van; let cost=0,acts=false;
+    for(const p of list) {
+      const d=p.atS-v.s; if(p.atS<0||d>K.far){p.grade=0;continue;}
+      if(p.act)acts=true; if(p.grade){if(p.grade===2&&d>K.near+K.leave&&!p.act)p.grade=1;cost+=(p.price||this.price(p))[p.grade-1];}
+    }
+    const top=K.modelCost[+acts];
+    for(const p of list) {
+      if(p.atS<0||p.grade)continue; const d=p.atS-v.s; if(d>K.far)continue;
+      const need=(p.price||this.price(p))[0]; if(p.act||d>K.enter&&cost+need<=top){p.grade=1;cost+=need;}
+    }
+    for(const p of list) {
+      if(p.grade!==1)continue; const d=p.atS-v.s; if(!p.act&&(d>=K.near||d<-K.group.back))continue;
+      const more=p.price[1]-p.price[0]; if(p.act||cost+more<=top){p.grade=2;cost+=more;}
+    }
+  }
   toy(k,x=0,y=0,z=0,rz=0,ry=0) {
     const geo=this.batch.toys[k];
-    if(!geo||!this.room(geo.tris)) return false;
+    if(!geo) return false;
     this.cost+=geo.tris; this.draws=1;
     this.batch.push(geo,m.multiplyMatrices(this.root,part(x,y,z,1,1,1,0,ry,rz)));return true;
   }
   put(pool,c) {
-    if(!this.room(pool===this.block?12:28))return;
     const i=pool.push(m.multiplyMatrices(this.root,a));
     if(i>=0) (c.isColor?c:color.setHex(c)).toArray(pool.cull.tint,i*3);
   }
@@ -46,11 +66,11 @@ export class LifeArt {
   }
   draw(p) {
     const g=this.g,v=g.van,k=p.kind,t=p.t,s=p.atS,x=p.atX,y=p.atY,d=s-v.s,sd=p.side;
-    if(p.act)this.special=true;
     p.drawn=p.lowRes=false;
     if(!p.act&&d< -K.group.back&&g.cam.back<.1)return;
-    this.close=d<K.near||p.act;
-    const scale=p.act?K.star:K.scale;
+    if(!p.grade)return;
+    this.close=p.grade===2;
+    const scale=(p.act?K.star:K.scale)*(p.act?1:Math.max(.05,unit((K.far-d)/K.grow))); // 远处的从小长到大，不是一下蹦出来
     p.high=scale*(k==='dog'?.61:k==='birds'?.51:k==='cat'?1.34:k==='bed'?1.45:k==='hotdog'?2.37:1);
     p.drawn=true;
     const slope=g.track.tilt(s,p.yaw,1); g.track.matrix(this.root,s,x,y+slope.y,p.yaw,p.pitch+slope.p,p.roll+slope.r,scale);
@@ -135,8 +155,7 @@ export class LifeArt {
   person(p,d) {
     const k=p.kind,g=this.g,v=g.van,pose=poseOf(p),s=p.act?K.star:K.scale, ride=pose==='ride', high=k==='selfie';
     const table=this.batch.people[p.face], foot=ride?.19:k==='skate'?.17:k==='juggle'?.42:0;
-    const near=table[0][pose],o=this.close&&this.room(near.tris)?near:table[1][pose];
-    if(!this.room(o.tris)){p.drawn=false;return;}
+    const near=table[0][pose],o=this.close?near:table[1][pose];
     p.lowRes=o!==near;
     p.high=(foot+Math.min(o.h,k==='granny'?1.94:2.05))*s*Math.cos(p.roll);
     this.draws=1; this.cost+=o.tris;
