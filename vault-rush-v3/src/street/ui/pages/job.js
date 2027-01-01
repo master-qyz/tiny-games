@@ -17,7 +17,7 @@ import { peekRooms } from '../../../game/deal.js';
 import { par, photoPay } from '../../../game/eco.js';
 import { advice, fix, kitName } from '../../../game/kit.js';
 import { guess } from '../../../game/guess.js';
-import { detour, ensure, flips } from '../../../game/night.js';
+import { ensure, flips, usual } from '../../../game/night.js';
 import { sites } from '../../../game/progress.js';
 import { createRun, previewHand } from '../../../game/run.js';
 import { hackHint, specialCard } from '../../../game/special.js';
@@ -52,13 +52,12 @@ export function jobPage(U, o = {}) {
   /** 一格照片：{ place, cards:[第几张], open } */
   const list = [...six.map((b) => ({ p: b, at: cards.map((c, i) => (c.place === b.id ? i : -1)).filter((i) => i >= 0), open: b.chapter <= Math.min(d0.story.ch, 6) && (b.chapter === 1 || ready('place', b.id)) })), ...extra.map(({ c, i }) => ({ p: placeOf(c.place), at: [i], open: true, extra: true }))];
   while (list.length > 6 && !list[5].open && list[5] !== list.find((x) => !x.open)) list.splice(5, 1); // 特殊地点挤进来：一排只放得下六张，最远那张问号先收起来
-  const lead = detour(d0, cards), index = lead ? list.findIndex((x) => x.p.id === lead.place) : -1;
-  if (index > 0) list.unshift(...list.splice(index, 1));
-  let sel = Math.max(0, list.findIndex((x) => (o.id ? x.p.id === o.id : x.at.includes(Math.min(S.pick || 0, cards.length - 1))))), sync = () => {}, tick = null; if (o.id && list[sel].at.length) S.pick = list[sel].at[0];
+  S.pick = Math.min(S.pick ?? usual(d0, cards), Math.max(0, cards.length - 1)); // 地点永远按章节排，不挪位。默认停在上回去的那家
+  let sel = Math.max(0, list.findIndex((x) => (o.id ? x.p.id === o.id : x.at.includes(S.pick)))), sync = () => {}, tick = null; if (o.id && list[sel].at.length) S.pick = list[sel].at[0];
   const stamps = list.map((x, i) => {
     const wins = d0.places[x.p.id]?.wins || 0, c = cards[x.at[0]], g = x.at.some((k) => gold(cards[k])), near = !x.open && i === list.findIndex((y) => !y.open);
     return h('button.stamp' + (x.open ? '.open' : '') + (near ? '.near' : '') + (g ? '.gold' : '') + (c ? '.tonight' : ''), { type: 'button', 'data-focus': 'bank-' + x.p.id, 'data-card': x.at[0] ?? null, 'aria-label': (x.open || near ? x.p.name : L('未知目标', 'Unknown target')) + (c ? L('，今晚有活', ', job tonight') : ''), onclick: () => { if (sel === i) return; sel = i; U.audio.play('tab'); if (x.at.length) S.pick = x.at[0]; U.body.scrollTop = 0; show(); } },
-      h('span.st-print', h('span.stamp-img', url(x.p.id, !x.open, 220, 168)), x.open ? null : h('span.stamp-lock', icon('lock'))), h('span.pin'), wins ? h('span.stamp-ok', icon('check')) : null, c ? h('span.stamp-now', g && c.kind === 'big' ? L('大活', 'The Big Job') : L('今晚', 'Tonight')) : null, h('span.stamp-name', x.open || near ? SHORT[(x.extra && c?.script?.mini) || x.p.id] || x.p.name : '？？？'));
+      h('span.st-print', h('span.stamp-img', url(x.p.id, !x.open, 220, 168)), x.open ? null : h('span.stamp-lock', icon('lock'))), h('span.pin'), wins ? h('span.stamp-ok', icon('check')) : null, c ? h('span.stamp-now', g && c.kind === 'big' ? L('大活', 'The Big Job') : !x.extra && d0.stat.runs && !d0.places[x.p.id]?.runs ? L('新地点', 'New') : L('今晚', 'Tonight')) : null, h('span.stamp-name', x.open || near ? SHORT[(x.extra && c?.script?.mini) || x.p.id] || x.p.name : '？？？'));
   });
   const strip = h('div.strip', { 'data-hscroll': '', style: { '--n': list.length, ...(list.length > 6 && { gridTemplateColumns: list.map((x) => `minmax(0, ${x.extra ? 1.25 : 1}fr)`).join(' ') }) } }, stamps), detail = h('div.bank'), foot = h('div.go');
   function show(quiet = false) { const x = list[sel]; tick = null; stamps.forEach((s, i) => { s.classList.toggle('sel', i === sel); s.setAttribute('aria-pressed', String(i === sel)); }); strip.scrollLeft = stamps[sel].offsetLeft + stamps[sel].offsetWidth / 2 - strip.clientWidth / 2; if (x.at.length) { const c = cards[S.pick]; S.game.prefetch('heist', c.place, c); [sync, tick] = openCard(U, x, cards, c, detail, foot, () => show(true)); } else sync = x.open ? idle(U, x, cards, detail, foot, () => { sel = list.findIndex((y) => y.at.length); S.pick = list[sel].at[0]; show(); }) : locked(U, x, list, detail, foot); if (!quiet) kick(detail, 'swap'); sync?.(); }

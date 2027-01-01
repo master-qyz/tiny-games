@@ -23,7 +23,7 @@ import { STREET } from '../data/tune/street.js';
 import { ready } from '../data/ready.js';
 import { SHOP_AT, SHOTS } from '../data/town.js';
 import { banks } from '../data/places.js';
-import { lineup } from '../game/night.js';
+import { ensure } from '../game/night.js';
 import { crewList, fix } from '../game/kit.js';
 import { bar as xpBar, points } from '../game/level.js';
 import { homecoming, shown, visit } from '../game/street.js';
@@ -71,7 +71,7 @@ export class StreetScene {
   static keep = (engine) => engine.quality !== 'low';
   constructor(ctx) {
     Object.assign(this, ctx); this.ctx = ctx; this.scene = this.street = new THREE.Scene(); this.camera = this.lens = new THREE.PerspectiveCamera(30, 1.6, .5, 420);
-    this.mode = 'none'; this.page = null; this.pane = null; this.holds = new Set(); this.offs = []; this.t = 0; this.live = null; this.town = null; this.indoor = null; this.snap = null; this.note = []; this.pick = 0;
+    this.mode = 'none'; this.page = null; this.pane = null; this.holds = new Set(); this.offs = []; this.t = 0; this.live = null; this.town = null; this.indoor = null; this.snap = null; this.note = []; this.pick = null;
     this.api = api(this);
   }
 
@@ -84,7 +84,7 @@ export class StreetScene {
     if (gone) this.note.push([gone.kind === 'war' ? L('那封战书没打完，还在布告栏上', "You left a dare halfway. It's still on the board.") : L('上一单没做完，牌给你留着', 'Last job was cut short. Same cards tonight.')]);
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
     const { d } = state, calm = (this.calm = mode === 'free' || mode === 'garage'); if (calm && !fromPractice) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;
-    this.snap = this.sum?.snap || d.street.snap; if (!fromPractice) { visit(state, !!sum, this.home); if (d.stat.runs) lineup(d); state.touch(); } this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = 0;
+    this.snap = this.sum?.snap || d.street.snap; if (!fromPractice) { visit(state, !!sum, this.home); if (d.stat.runs) ensure(d); state.touch(); } this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = null; // 选的第几张今晚卡。空着就停在上回去的那家
     this.el = h('div.st', { 'data-mode': 'enter' }); ui.screen.append(this.el); await this._build(); this.shape();
     this.talk = new Talk({ folk: this.folk, host: ui.hud, camera: this.lens, save: () => state.d, audio }); this.runner = this._runner(); this.hud = mountShell(this);
     this.offs = [state.bus.on('change', () => this._changed()), bind(this)]; const size = () => this._size(), qual = () => this.town?.quality(); engine.onResize.add(size); engine.onQuality.add(qual); this.offs.push(() => { engine.onResize.delete(size); engine.onQuality.delete(qual); });

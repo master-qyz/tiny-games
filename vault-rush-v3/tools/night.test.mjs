@@ -68,14 +68,15 @@ test('近几晚只记普通银行夜；黑客翻几张跟着店级', () => {
   const k = (crew, seat = 'rabbit') => ({ items: [], crew, seat }); assert.equal(N.flips(k([]), d), 0); assert.equal(N.flips(k(['hacker']), d), 0); assert.equal(N.flips(k([],'hacker'), d), MATE.hacker.flips[0]); d.street.shops.gallery = 3; assert.equal(N.flips(k([], 'hacker'), d), MATE.hacker.flips[2]);
 });
 
-test('前两趟都跑储蓄行，下一步和行动页一起换地方，不重抽。只剩一家时看看委托', async () => {
+test('前两趟都跑储蓄行，下一步那行字劝换地方，卡的次序不动、默认还停在储蓄行。只剩一家时看看委托', async () => {
   const { goal } = await import('../src/game/goal.js'), d = fresh(0);
   d.story.ch = 2; d.stat.runs = 12; d.gear.cargo = 1; d.street.shops.tea = d.street.shops.grocer = d.street.shops.noodle = 1; d.street.shops.garage = 2; d.street.shops.barber = 1; d.street.plaza.lamp = d.street.plaza.chess = { on: 5, at: 0 };
   d.places.savings = { runs: 3, wins: 2 }; d.story.seen['savings.bank'] = 8; d.stat.pay = [[2, 1], [2, 1]];
   const a = N.blank({ place: 'savings', seed: 3 }), b = N.blank({ place: 'corner', seed: 8 }), c = N.blank({ place: 'casino', kind: 'special', seed: 91 });
-  d.night.cards = [a, b, c]; assert.equal(N.lineup(d)[0], c); assert.equal(goal(d).go.key, c.place); assert.deepEqual(N.lineup(d), [c, a, b]);
-  d.special.done.casino = 1; assert.equal(N.lineup(d)[0], b); assert.equal(goal(d).go.key, b.place);
-  d.night.cards = [a, { ...a, bounty: 'forty' }]; assert.equal(N.lineup(d)[0].bounty, 'forty'); assert.match(goal(d).text, /委托/);
+  d.night.cards = [a, b, c]; assert.equal(N.detour(d), c); assert.equal(goal(d).go.key, c.place); assert.deepEqual(d.night.cards, [a, b, c]);
+  d.street.snap = { place: 'savings' }; assert.equal(N.usual(d), 0); d.night.at = 'corner'; assert.equal(N.usual(d), 1); d.night.at = 'casino'; assert.equal(N.usual(d), 2); d.night.at = 'museum'; assert.equal(N.usual(d), 0); delete d.night.at;
+  d.special.done.casino = 1; assert.equal(N.detour(d), b); assert.equal(goal(d).go.key, b.place);
+  d.night.cards = [a, { ...a, bounty: 'forty' }]; assert.equal(N.detour(d).bounty, 'forty'); assert.match(goal(d).text, /委托/);
   d.stat.pay[0][1] = 0; assert.equal(N.detour(d), null);
 });
 
@@ -87,4 +88,13 @@ test('信用社第一章不出坏牌，第二章真有新房间才叫人去探',
   d.story.ch = 2; d.story.got.coin = 10; d.relics.home = { pot:4,parrot:8 }; d.street.plaza = { lamp:1, chess:1, grill:1 };
   assert.equal(N.detour(d), d.night.cards[0]); assert.match(goal(d).text, /探探新房间/); assert.equal(goal(d).id, 'detour');
   d.story.seen['bad.W'] = 8; assert.equal(N.detour(d), null);
+});
+
+test('上回去的银行今晚一定有活，排在别的卡后面，别的卡种子不变；没开的、交货夜不加', async () => {
+  const { offer } = await import('../src/game/story.js');
+  for (const ch of [3, 5, 6, 8]) for (let seed = 1; seed <= 12; seed++) {
+    const d = fresh(0); d.seed = seed; d.story.ch = ch; d.stat.runs = 40; d.street.shops.noodle = d.street.shops.tea = 1; for (const id of ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve'].slice(0, Math.min(ch, 6))) d.places[id] = { runs: 5, wins: 5 };
+    const base = offer(d); for (const at of ['corner', 'savings', 'jewel']) { d.night.at = at; const more = offer(d); if (base.length === 1 && more.length === 1) continue; assert.ok(more.some((o) => o.place === at), ch + ' ' + at); assert.deepEqual(more.slice(0, base.length), base); assert.ok(more.length <= base.length + 1); }
+    d.night.at = 'reserve'; if (ch < 6) assert.deepEqual(offer(d), base);
+  }
 });

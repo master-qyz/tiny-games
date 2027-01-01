@@ -95,9 +95,9 @@ export function detour(d, cards = d.night.cards) {
   if (d.story.ch >= 4 && other.length) return other.sort((a, b) => variety(d, b) - variety(d, a))[0];
   return other.find((c) => c.kind === 'special' && !d.special.done[c.place]) || other.find((c) => c.shadow || c.bounty || newRoom(d, c)) || other.find((c) => c.kind === 'bank') || other[0] || (!cards.some((c) => c.kind === 'big') && cards.find((c) => c.bounty || c.shadow || newRoom(d, c))) || null;
 }
-export function lineup(d) {
-  const cards = ensure(d), i = cards.indexOf(detour(d, cards)); if (i > 0) cards.unshift(...cards.splice(i, 1)); return cards;
-}
+/** 选单打开先停在第几张：上回去的那家今晚有活就还是它，没有才停第一张。排位一律不动，推荐只写在“下一步”那行字里 */
+export const usual = (d, cards = ensure(d)) => Math.max(0, cards.findIndex((c) => c.place === lastPlace(d)));
+export const lastPlace = (d) => d.night.at || d.street.snap?.place || null;
 /** 打完一单（得手或被抓；中途退出不叫）：换新牌。card = 刚打完的那张，货单记进近几晚；只有普通银行夜才算“出过” */
 export function finish(save, { ok, card = null } = {}) { void ok; const n = save.night; n.no++; n.quits = 0; n.cards = null; if (card && (card.kind || 'bank') === 'bank') n.hist = [card.manifest || 'plain', ...n.hist].slice(0, 3); }
 /** 黑客能先翻几张房间牌；没带黑客是 0 */

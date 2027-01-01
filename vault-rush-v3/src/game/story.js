@@ -143,6 +143,12 @@ function oldBank(save, list) {
  * 第一章只有信用社，货单出来以前就一张卡，不摆没得选的选择；大活就绪时占“新银行”那张；结局以后两张从六家里抽
  */
 export function offer(save) {
+  const out = deal(save), at = save.night.at, open = banks().some((p) => p.id === at && p.chapter <= Math.min(save.story.ch, 6) && opened(at));
+  // 上回去的那家老在，接着去、换一家都由玩家定。交货夜只有一张卡，那晚照旧。排在最后，别的卡种子不变
+  if (open && !delivery(save) && !out.some((o) => o.place === at)) out.push({ place: at, kind: 'old', tier: planNight(save, at, 1, { card: { kind: 'bank' } }).tier });
+  return out;
+}
+function deal(save) {
   // 首访连着失手，留着原卡和种子，先插一晚主线。零号金库的小活不记在 pay 里。
   const last = save.stat.pay.slice(-STORY.repeat), rest = save.story.ch < 7 && save.special.card && !save.special.done[save.special.card] && last.length === STORY.repeat && last.every((x) => x[1] === placeNo(save.special.card));
   const s = save.story, open = banks().filter((p) => p.chapter <= Math.min(s.ch, 6) && opened(p.id)), now = open.at(-1), out = [], sp = save.special.card, extra = !rest && !debut(save) && (!save.special.done[sp] || !left(save).length || s.ch >= 7) && (sp !== 'casino' || save.special.done.casino || (save.relics.home.chair && save.relics.home.cannon && !save.street.loan)) && SPECIALS[sp]?.live && ready('place', sp) ? { place: sp, kind: 'special', tier: 1, seed: save.special.seed } : null;

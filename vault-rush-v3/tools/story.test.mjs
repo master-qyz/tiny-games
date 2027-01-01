@@ -52,7 +52,7 @@ test('零号金库的表：八关、三单小活、签收单，中英都有', ()
 // ---------- 一整局 ----------
 /** 挑一张卡打。返回这一单的 run；顺手查“每晚最多一条规矩加一样小新鲜” */
 function step(d, r, { fail = 0, pick = null, quit = 0 } = {}) {
-  const cards = ensure(d); assert.ok(cards.length >= 1 && cards.length <= 3, `${cards.length} 张卡`); assert.equal(new Set(cards.map((c) => c.id)).size, cards.length); const card = pick ? pick(cards) : r.pick(cards), seen = { ...d.story.seen }, ch = d.story.ch, ready4 = bigReady(d);
+  const cards = ensure(d); assert.ok(cards.length >= 1 && cards.length <= 4, `${cards.length} 张卡` /* 上回去的那家老在，特殊地点开着的晚上会多一张 */); assert.equal(new Set(cards.map((c) => c.id)).size, cards.length); const card = pick ? pick(cards) : r.pick(cards), seen = { ...d.story.seen }, ch = d.story.ch, ready4 = bigReady(d);
   if (ch < 7) assert.equal(cards.some((c) => c.kind === 'big'), !!ready4, '大活卡和 bigReady 对不上'); if (ready4) assert.equal(blocked(d), null);
   if (r() < quit) { const p = createRun(d, card).plan, run = createRun(d, card); run.quit = true; const s0 = JSON.stringify(d.story); afterNight(d, run); assert.equal(JSON.stringify(d.story), s0, '中途退出什么都不算'); assert.deepEqual(createRun(d, card).plan, p, '重进还是同一晚'); }
   const run = playCard(d, card, { ok: r() >= fail, relic: r() < .6 }), p = run.plan, now = Object.keys(d.story.seen).filter((k) => !seen[k] && !k.startsWith('new.')), rules = now.filter((k) => RULES.includes(k) || k.includes('.tier') || (k.endsWith('.bank') && k !== 'skill.bank')), treats = now.filter((k) => TREATS.some((x) => x.id === k));

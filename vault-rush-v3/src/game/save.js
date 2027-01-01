@@ -164,7 +164,7 @@ function clamp(d) {
   const k = d.kit; k.sets = [0, 1, 2].map((i) => setOf(k.sets[i])); k.sets[0] ||= setOf({}); k.cur = int(k.cur, 0, 2); if (!k.sets[k.cur]) k.cur = 0;
   for (const set of k.sets) if (set) { const a = fix(d,set,{ force:true }); set.items = a.items; set.crew = []; }
   for (const m of Object.keys(d.skill.n)) d.skill.n[m] = num(d.skill.n[m]); d.skill.has = strs(d.skill.has);
-  d.night.no = int(d.night.no); d.night.quits = int(d.night.quits); if (!Array.isArray(d.night.cards)) d.night.cards = null; else { d.night.cards = objs(d.night.cards, (c) => isPlace(c.place)); if (!d.night.cards.length) d.night.cards = null; }
+  d.night.no = int(d.night.no); d.night.quits = int(d.night.quits); if (!isPlace(d.night.at)) delete d.night.at; if (!Array.isArray(d.night.cards)) d.night.cards = null; else { d.night.cards = objs(d.night.cards, (c) => isPlace(c.place)); if (!d.night.cards.length) d.night.cards = null; }
   if (!plain(d.chain) || !Number.isFinite(d.chain.n)) d.chain = null; else for (const k2 of ['temp', 'used']) if (!Array.isArray(d.chain[k2])) d.chain[k2] = [];
   for (const m of [d.hand.last, d.hand.cut]) for (const id of Object.keys(m)) if (typeof m[id] !== 'string') delete m[id];
   if (!plain(d.out) || !plain(d.out.card)) d.out = null;

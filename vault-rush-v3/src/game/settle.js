@@ -120,6 +120,7 @@ export function settle(save, run) {
 
   if (!quit && !d.seen.finds && tabs(d).length === pages.length && (S.jack || Object.keys(d.relics.home).length) && !plan.hint && !plan.find && !plan.treat && !plan.big && !st.show.slice(from).some((x) => x.k === 'shop') && (!plan.beat || plan.beat === 'free') && !loan) d.seen.finds = no;
   // —— 6. 换新牌、手艺、连环劫、灯会、战书
+  if (run.night || night) d.night.at = place.id; // 下回选单还停在这家
   if (quit && (night || plan.lamp)) d.night.quits++; if (fresh && night) { finish(d, { ok, card: run.night }); d.night.quits = 0; }
   if (!quit) count(d, run.moves); if (run.chainN) { if (fresh) finish(d, { ok, card: run.night }); chainDone(d, ok); }
   if (fresh && plan.lamp && !d.lamps[plan.lamp]) { const s = d.story, id = plan.lamp; if (ok && lampOk(id, run.tally, s.lampDim[id] || 0)) { d.lamps[id] = no; delete s.lampDim[id]; st.show.push({ k: 'lamp', id }); } else s.lampDim[id] = Math.min((s.lampDim[id] || 0) + 1, LAMP.dims); }
