@@ -272,7 +272,7 @@ export class Input {
   /** 画在按键外沿的进度环（手指挡不住）：v 0~1，null 隐藏。tone: '' 蓄力 | 'cd' 冷却 | 'lock' 到位 | 'fuel' 余量 */
   setRing(n, v, tone = '') {
     const el = this.tb[n], q = v == null ? -1 : Math.round(clamp(v, 0, 1) * 100);
-    if (el._q !== q) { if ((el._q < 0) !== (q < 0) || el._q === undefined) el.classList.toggle('ringed', q >= 0); el._q = q; if (q >= 0) { el._ring.style.strokeDashoffset = 100 - q; el._ring.style.opacity = q > 0 ? 1 : 0; } }
+    if (el._q !== q) { if ((el._q < 0) !== (q < 0) || el._q === undefined) el.classList.toggle('ringed', q >= 0); el._q = q; if (el._spin) el._spin(Math.max(0,q)); else if (q >= 0) { el._ring.style.strokeDashoffset = 100 - q; el._ring.style.opacity = q > 0 ? 1 : 0; } }
     if (el._tone !== tone) el.dataset.ring = el._tone = tone;
   }
   /** 按键的状态感：'idle' 眼下没事可做（变淡）| '' 平常 | 'hot' 正该按（发亮） */

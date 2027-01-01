@@ -205,7 +205,8 @@ export class Rig {
         red.material.opacity=1;blue.visible=false;
       }
     }
-    const r = this.red; r.intensity = a * 2.6; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.04 : 0.2); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
+    // 破门闪红后指数衰减永远不到零。和地面同步熄灭，才会跳过第二盏灯的采样和高光。
+    const r = this.red; r.intensity = (E.flexible && E.family==='heist' ? this.al0 : a) * 2.6; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.04 : 0.2); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
     this.look.vignette = this.look0.vignette + a * (0.05 + 0.04 * puls); this.look.saturation = this.look0.saturation + a * 0.1; if (this.look.dof) this.look.dof.focus = S.cam.d;
     if (this.beams) this.beams.material.uniforms.k.value = (1 - a * 0.6) * low; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = (1 - a * 0.5) * low; }
     // 剔除用的假太阳跟着镜头走

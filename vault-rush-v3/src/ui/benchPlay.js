@@ -19,3 +19,22 @@ export function courier(s) {
     move.x=(step.x-x)/l; move.y=(z-step.z)/l; bot.run=d>k.sprint;
   } };
 }
+
+// 从岔路牌前面上路，留一小段给镜头跟车和车流进场。只打方向盘，过弯用道路的曲率提前回一点方向。
+export async function driver(game) {
+  const k=BENCH.drive,d=game.state.d;
+  d.seed=k.seed;d.story.ch=k.ch;d.stat.wins=d.stat.runs=k.runs;d.seen.escape=1;
+  const run=game.fakeRun(BENCH.job.place,k);
+  await game.go('escape',{run});
+  const s=game.cur,w=s.ways,v=s.van;
+  if(!w?.wide)throw Error('没有找到体检的岔路');
+  Object.assign(v,{s:w.a-k.approach,x:0,v:s.vRef,vx:0,yaw:0});
+  s.t=k.intro;
+  const move={x:0,y:0};game.input.bot={move};
+  const route={walk(){
+    const aim=v.s>w.a-k.turn && v.s<w.b ? w.wide.x : 0;
+    move.x=Math.max(-1,Math.min(1,(aim-v.x)*k.steer-v.vx*k.damp-s.track.at(v.s).k*v.v*v.v*k.curve));
+  }};
+  for(let i=0;i<k.settle;i++){route.walk();game.step(BENCH.maxStep);}
+  return route;
+}

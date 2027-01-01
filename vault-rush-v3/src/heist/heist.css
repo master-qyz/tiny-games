@@ -246,3 +246,31 @@
 @media(max-width: 540px) {
   .hh-edge .cargo-bill { max-width: 7em; text-align: center; white-space: normal; margin: 0 8px; }
 }
+
+/* 触屏手选。把常动的小块留在自己的层，票签和指针的外沿要留出阴影。 */
+.hh.smooth :is(.hh-pick,.hh-tip .pg,.hpt,.hh-stat .trk i,.hh-sta,.hh-total,.hh-stat,.hh-right,.hh-clock,.hh-radio),
+.touch:has(.sweep) .t-btn { will-change: transform; }
+.hh.smooth .hh-sta { will-change: transform, opacity; contain: strict; --arc: #8fe0ee; }
+.hh.smooth .hh-sta.low { --arc: #ff6a44; }
+.hh-half { display: none; position: absolute; width: 50%; height: 100%; left: 50%; top: 0; overflow: hidden; contain: strict; }
+.hh.smooth .hh-sta .hh-half,.sweep .hh-half { display: block; }
+.hh-half.other { transform-origin: left; transform: rotate(180deg); }
+.hh-half > span { display: block; position: absolute; right: 0; width: 200%; height: 100%; will-change: transform; transform: rotate(-180deg); }
+.hh-half > span::before { content: ''; position: absolute; inset: 5%; border-radius: 50%; border: 6px solid var(--arc); clip-path: inset(0 0 0 50%); }
+.sweep .hh-half > span::before { inset: .5%; border: 5.8px solid var(--rc,#fff3d6); }
+.hh.smooth .hh-load .cl .g { clip-path: none; transition: transform .18s ease-out; }
+.hh.smooth .hh-stat .trk { contain: layout paint; }
+.hh.smooth .hh-edge b { text-align: center; }
+.hh.smooth .hh-digit { display: inline-block; position: relative; vertical-align: top; width: 1ch; height: 1em; height: 1lh; overflow: clip; contain: strict; font-variant-numeric: tabular-nums; }
+.hh.smooth .hh-strip { display: block; text-align: center; height: 100%; will-change: transform; white-space: pre; }
+.hh.smooth .hh-hold { will-change: transform; }
+.hh.smooth :is(.hh-int,.hh-frac) { display: inline-block; vertical-align: top; will-change: transform; --dot: .5ch; }
+.hh.smooth .fc .hh-strip { line-height: var(--fh); height: var(--fh); }
+.hh.smooth .fc .l .hh-strip { margin-top: calc(-.5 * var(--fh)); }
+.hh.smooth .hh-hold.k-bag .hpp { mask: none; }
+.hh.smooth .hh-hold.k-bag .hpp::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(100% - 2px), #35211b 0) 0 0 / calc(100% / var(--n)) 100%; }
+
+.hh.smooth .hh-dot { display: inline-block; vertical-align: top; height: 1em; height: 1lh; overflow: clip; }
+.hh.smooth .hh-dot > span { display: block; will-change: transform; }
+.hh.smooth .fc :is(.fu,.fl) { will-change: transform; }
+.hh.smooth .fc .fl { transform: rotateX(0); }

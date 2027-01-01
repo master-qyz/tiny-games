@@ -1,14 +1,14 @@
 // 渲染引擎：渲染器、画质分级、动态分辨率、镜头震动、环境反射。后期在 post.js，地面倒影在 reflect.js
 import * as THREE from 'three';
 import { PadSafety, sample, compareLight } from './padSafety.js';
-import { Flex } from './flex.js';
+import { Flex, flexKey } from './flex.js';
 import { PadFrame } from './padFrame.js';
 import { Post, LOOK } from './post.js';
 import { makeEnv, remakeEnvs } from './envs.js';
 import { dropShadow, leanShadow } from './shadow.js';
 import { onRebake, rebakeAll } from './rebake.js';
 import { gpuBytes } from './gpuBytes.js';
-import { prefs } from './prefs.js';
+import { prefs, setPref } from './prefs.js';
 
 import { QUALITY, TOUCH, PAD_MANUAL, PAD_LITE, PAD_RENDER, ENTRY, PACE as P } from '../data/tune/quality.js';
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
@@ -80,6 +80,9 @@ export class Engine {
 
   /** 'auto' | 'low' | 'mid' | 'high' | 'ultra'。fresh：玩家亲手选的，忘掉以前自动降档的结论，从头试 */
   setQuality(q, fresh = false) {
+    if(fresh && this.coarse && (this.auto?'auto':this.quality)!==q){
+      this.flex?.reset();if(prefs.flex)setPref('flex',null);
+    }
     this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
     this.coarse = handheld() || this.auto && this.safety?.force === '1';
     const old = this.learned; this.saved = old?.device === (this.coarse ? 'touch3' : 'pc') ? { ...old.levels } : {};
@@ -127,6 +130,7 @@ export class Engine {
     this.w = w; this.h = h;
     const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale * (this.touchAuto ? Math.min(1,prefs.sharp || 1) : this.fastPath ? 1 : prefs.sharp || 1); this.renderer.setPixelRatio(this.touchAuto ? Math.min(pr, devicePixelRatio || 1) : pr); this.renderer.setSize(w, h, false);
     this.pw = this.canvas.width; this.ph = this.canvas.height; this.post.size(this.pw, this.ph);
+    if(this.flexible && this.kind && !this.fixedView && this.flex.key!==flexKey(this))this.flex.enter(flexKey(this),this.family,!this.checking);
     this.onResize.forEach((f) => f(w, h));
   }
   /** 竖屏时返回 >1，用于把相机拉远 */
@@ -179,6 +183,7 @@ export class Engine {
       const t = this.post.t;
       try {
         if (this.flexible) this.post.view(full || direct ? 1 : this.flex.s);
+        this.pad.reuse = this.flexible && !full && !direct && !this.fixedView && this.limit===P.cap && dt>0 && dt<=PAD_RENDER.reuse.gap;
         this.pad.begin(this.look, this.post.edge, camera);
         draw();
         const why = this.pad.fault || this.safety.error(this.pad.gl,'post');
@@ -306,15 +311,18 @@ export class Engine {
     }
   }
   resetPace() {
-    this.flex?.reset(); this.lastCpu = null;
+    this.flex?.resume(); this.lastCpu = null;
     if (!this.auto) this.cause = '';
     Object.assign(this._fps, { live: 0, frames: 0, slow: 0, t: 0, n: 0, bad: 0, good: 0, sum: 0, cpu: 0, dev: 0, clipped: 0, busy: 0, retry: 0, late: 0 });
     this.trend = { t: 0, n: 0, time: 0, cpu: 0 }; this.locked = false;
   }
   // 各场景分开记。存档只认本设备这套分级表，旧的触屏档第一次读时自动失效。
-  rest(name = '') {
+  rest(name = '',special = false) {
     if (this.kind) this.stood[this.kind] = { l: this.level, cap: this.capped, half: this.half };
     if (this.pad) { this.pad.keys.length = 0; this.pad.release(); }
+    this.family=special?'special':name;
+    if(this.flexible && this.pw && !this.fixedView)this.flex.enter(flexKey(this),this.family,!this.checking);
+    else this.flex?.reset();
     this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; this.blame = this.test = null; const o = this.stood[name];
     this.half = o?.half || false; this.capped = !this.touchAuto && !this.half && !!o?.cap;
     if (!this.auto) return;
@@ -323,6 +331,20 @@ export class Engine {
   }
   // 黑幕里等 GPU 完成，桌面读一个像素，触屏自动档用围栏。每次试画后交还主线程，不把几帧挤在同一项任务里。画不动就降，触屏画得很轻松就往更清晰的几级升。
   async probe(scene, camera) {
+    if(this.flexible && !this.fixedView && !document.hidden){
+      const gl=this.renderer.getContext();
+      if(this.flex.known && !this.flex.ready)return false;
+      // 上一帧可能还在传贴图。先等队列清空，试画只计提交到围栏完成。没有围栏才读一个像素。
+      const fence=await waitFrame(gl),px=fence?null:new Uint8Array(4);
+      if(!fence)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+      await this.flex.start(async()=>{
+        if(!this.flexible || document.hidden || gl.isContextLost())return;
+        const t=performance.now();this.render(scene,camera,0);
+        if(!fence)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+        if(this.flexible && (!fence || await waitFrame(gl)) && !document.hidden && !gl.isContextLost())return performance.now()-t;
+      },this.limit);
+      return false;
+    }
     if (!this.auto || document.hidden) return false;
     const gl = this.renderer.getContext(), px = new Uint8Array(4); let ms = Infinity;
     for (let i = 0; i < P.probe; i++) {

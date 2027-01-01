@@ -30,7 +30,7 @@ function buffers(p,r,o,g,cam){
   if(o.isSkinnedMesh){
     const s=o.skeleton;if(!s.boneTexture)s.computeBoneTexture();upload(r,s.boneTexture,p.units-10);
   }else if(o.isBatchedMesh){
-    if(o.prepareViews)o.prepareViews(r,cam,p.light);
+    if(o.prepareViews)o.prepareViews(r,cam,p.borrowed?null:p.light);
     else o.onBeforeRender(r,p.e.scene,cam,g,o.material);
     upload(r,o._matricesTexture,p.units-11);upload(r,o._indirectTexture,p.units-12);upload(r,o._colorsTexture);
   }
@@ -67,6 +67,8 @@ function focus(a,cam,light){
 export function installPass(p){
   const {e,gl}=p,r=e.renderer,sm=r.shadowMap;if(!sm || !r.padAccess)return;
   const root=p.root=new Group(),access=r.padAccess;
+  // 留下深度时必须连裁切的缩放和偏移一起留。灯光图照常逐帧更新。
+  let saved=null,scale,x,y,pose;
   const render=sm.render,bind=r.state.bindFramebuffer,depth=[gl.DEPTH_ATTACHMENT],color=[gl.COLOR_ATTACHMENT0],both=[...color,...depth];
   // 解析后、three 解绑读端之前就丢弃多采样缓冲。只有真正的离屏多采样目标才走这里。
   const bound=(t,fb)=>!r.state.getBoundFramebuffer || r.state.getBoundFramebuffer(t)===fb; // three 的绑定缓存，不查驱动
@@ -103,10 +105,24 @@ export function installPass(p){
       }
     }
     cameraData(p,cam,r.padAccess.renderStates.get(s,main?0:1));a[35]=1;a[239]=a[243]=0;
+    let keep=false;
     const crop=main && p.light?.isSpotLight && p.light.map && !p.light.distance && !e.fullShadow;
     try{
       if(crop)focus(a,cam,p.light);
-      if(main && p.light){
+      if(main){
+        const q=p.light?.shadow,heavy=s.userData.pose;
+        const bank=p.reuse && crop && lights.length===1 && heavy!=null && !s.userData.warming && !e.safety.frames && q.map?.width===q.mapSize.x;
+        // 骨骼更新帧优先借用；如果连续两帧同样忙，也只借一次。下一帧必须重画。
+        p.borrowed=bank && saved===q.map && (heavy || heavy===pose) && scale===a[35] && Math.max(Math.abs(x-a[239]),Math.abs(y-a[243]))<=P.reuse.margin;
+        saved=null;
+        if(p.borrowed){
+          a[35]=scale;a[239]=x;a[243]=y;root.children.length=0;
+        }else if(bank){
+          scale=a[35];x=a[239];y=a[243];pose=heavy;
+          e.post.shadow=null;keep=true;
+        }
+      }
+      if(main && p.light && !p.borrowed){
         // 屏外投进来的物体没有走过主镜头的 objects.update。按 three 的帧号去重，先把它们的几何和骨骼送好。
         for(const o of root.children){
           if(!o.frustumCulled || o.isBatchedMesh || o.intersectsFrustum(access.frustum) || !o.intersectsFrustum(p.light.shadow.getFrustum()))continue;
@@ -120,7 +136,10 @@ export function installPass(p){
         p.pending=lights;p.mirror._render(r,s,true);p.pending=null;
         gl.bindBufferBase(gl.UNIFORM_BUFFER,0,b);
       }else{
-        shadows(main?lights:p.pending,p.main);
+        if(!p.borrowed){
+          shadows(main?lights:p.pending,p.main);
+          if(keep)saved=p.light.shadow.map;
+        }
         if(e.safety.frames>0 && !s.userData.warming)e.safety.stage(gl,'shadow');
       }
       p.last=cam;p.lit=true;

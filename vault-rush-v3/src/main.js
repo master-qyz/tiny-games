@@ -224,7 +224,7 @@ class Game {
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
         const lowFirst = this.engine.fastPath && !this.engine.level && Number.isFinite(this.engine.probeMs) && this.engine.probeMs > PACE.spike;
-        await breathe(); this.log.enter(name); this.engine.rest(name); this.cur = this.scenes[name] ||= new Cls(this.ctx);
+        await breathe(); this.log.enter(name); this.engine.rest(name,name==='heist' && params.run?.place.kind!=='bank'); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         if (RUN.has(name)) this.cur.state = this.practice || this.state;
         await this.cur.enter(params); globalThis.__boot?.go(.97, 2400);

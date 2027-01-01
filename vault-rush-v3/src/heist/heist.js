@@ -229,6 +229,8 @@ export class HeistScene {
     if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 1.05) this.fx.emit('smoke', _v.set(r.x + (this.rng() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 1.1 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
     if (this.phase === 'busted') { this.bustT += rawDt; if (this.bustT > 2.1) { this._end(); return; } }
     this.items.update(dt); this.level.update(dt); this.van.update(dt); this.fx.update(dt); this.cam.update(dt); this.tut.update(dt); if (full) { this.hud.update(this.hudTime); this.paint = this.hudTime = 0; }
+    // 骨骼和面板一起更新的那一拍尽量不抢着画影图。切镜头、演出和特殊地点仍逐帧画。
+    if(this.engine.flexible && this.run.place.kind==='bank')this.scene.userData.pose=this.phase==='play' && !this.crack.lock ? !!full : null;
     this.light.update(dt); this._sound();
   }
   /** 走钟。铃是提前拉响的话，钟照走到底：走完才开始加价、涨星 */

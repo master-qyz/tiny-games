@@ -20,7 +20,7 @@
 .bench-sheet th small { display: block; font-size: .86em; }
 .bench-sheet tbody tr:nth-child(even) { background: #ab7b3214; }
 .bench-sheet tbody tr.A { background: var(--gold-soft); }
-.bench-sheet tbody :is(.M,.N) { background: var(--green-soft); }
+.bench-sheet tbody :is(.M,.N,.Q,.R) { background: var(--green-soft); }
 .bench-sheet td:nth-child(2), .bench-sheet td:last-child { color: var(--red-d); font-weight: 900; }
 .bench-note, .bench-info { color: var(--ink-2); font-size: .8em; padding-top: .55vh; }
 .bench-info span:nth-child(3) { max-width: 15em; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }

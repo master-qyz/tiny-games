@@ -46,7 +46,8 @@ export class PadFrame {
     this.units = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
     // 只排不透明。投影、后视镜不盖掉主镜头的程序号，透明队列仍按深度画。
     const order = this.keys = [];
-    this.order = (a,b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || (order[a.id] || 0)-(order[b.id] || 0) || a.material.id-b.material.id || a.z-b.z || a.id-b.id;
+    // 俯视银行最后画地面，墙、柜子和角色挡住的地砖直接走深度剔除。
+    this.order = (a,b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || (this.floor && (!!a.material.userData.tile-!!b.material.userData.tile)) || (order[a.id] || 0)-(order[b.id] || 0) || a.material.id-b.material.id || a.z-b.z || a.id-b.id;
     this.draw = r.renderBufferDirect; this.attach();
     r.renderBufferDirect = (cam, scene, g, m, o, group) => {
       if (e.fastPath && m.isMeshDepthMaterial) m = this.variant(m, kind(o));
@@ -148,6 +149,7 @@ export class PadFrame {
     this.buffers = this.ring[this.frame++ % PAD_RENDER.copies]; this.cursor = 0;
     if(this.root){this.root.children.length=0;this.e.renderer.padAccess.casters=this.root.children;}
     a[35]=1;a[239]=a[243]=0;a[95]=PAD_RENDER.comparisons[this.e.tier]; // 主光方向后的空格，存本档最多比较几次
+    this.floor = this.e.flexible && this.e.kind==='heist' && this.e.family==='heist';
     this.main = camera; this.last = null; this.e.post._flash.toArray(a, 232);
     this.e.scene.fog?.color.toArray(a,236);
     a[240] = PAD_RENDER.ground[this.e.kind] ?? PAD_RENDER.ground.heist; a[241] = PAD_RENDER.glow[this.e.kind] ?? PAD_RENDER.glow.heist; a[242] = PAD_RENDER.soft[this.e.kind] ?? PAD_RENDER.soft.heist;
