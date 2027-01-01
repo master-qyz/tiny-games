@@ -57,7 +57,9 @@ export class WokView {
       const e = this.echoes[i], name = names[list[sample(i,list.length,n)].it.type] || 'star';
       if (e.kind !== name) { e.kind = name; e.replaceChildren(icon(name)); }
     }
-    if (follow) S.cam.compose = this.compose;
+    // 镜头只在头一回倒锅时拉远跟一程，看明白货飞进了车里就够了。以前的单子用过锅的也算看过
+    const seen = S.state.d.seen, no = S.run.no || 1;
+    if (follow && !seen['kit.wokcam']) { seen['kit.wokcam'] = no; if (!(seen['kit.wok'] < no)) S.cam.compose = this.compose; }
     S.hud.delivery = this; S.hud.e.arrow.classList.add('receiving'); return this.q;
   }
   receive(i,n,net,last) {

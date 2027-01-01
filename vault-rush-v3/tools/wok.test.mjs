@@ -151,3 +151,11 @@ test('横竖屏推镜头时脚底留在画面内，能同框的车尾也在。�
     assert.equal(g.index,idx); assert.equal(g.attributes.position,pos); assert.equal(idx.version+pos.version,0);
   }
 });
+test('倒锅的推镜头只在头一回，往后货照飞、镜头不动；以前用过锅的老存档也不再推',async()=>{
+  const { WokView } = await import('../src/heist/mods/kit/wokView.js'),fire=(seen,no)=>{
+    const S={cam:{compose:null},state:{d:{seen}},run:{no},van:{mouth:{x:0,z:-9,rear:-8,y:1}},hud:{e:{arrow:{classList:{add(){}}}}}},compose=()=>{};
+    WokView.prototype.start.call({S,compose,echoes:[]},0,0,[],true);return S.cam.compose===compose;
+  },seen={};
+  assert.equal(fire(seen,3),true);assert.equal(fire(seen,3),false);assert.equal(fire(seen,4),false);
+  assert.equal(fire({'kit.wok':2},5),false);assert.equal(fire({'kit.wok':5},5),true);
+});
