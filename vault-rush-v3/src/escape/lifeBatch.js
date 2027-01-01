@@ -1,5 +1,6 @@
 // 街坊用 people.js 的木偶身段。整个人、整辆车在进场时一次烘好，换步只换合批里的几何编号。
 import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, box, quad, sphere } from '../art/kit.js';
 import { ToyMaterial } from '../art/materials.js';
 import { model } from '../art/gpt/index.js';
@@ -93,6 +94,43 @@ function dye(g,who) {
   return g;
 }
 const PLAIN={mint:[.5,.13],cream:[.5,.13],coral:[.51,.28],lilac:[.28,.6]}; // 原来那一块颜色有多亮，深浅拿它当尺子
+// 车漆、上衣、头盔。只染车和骑姿，深浅沿用原有的明暗。
+export const paints=[
+  [0xd83321,0xff8310,0xffc11f],[0x1597be,0x16c5a8,0xf6fff2],[0xffc82a,0x8241e4,0xd3ff32],
+  [0x5c36cf,0xff4d82,0x4bc9ff],[0x24bb6c,0x2195ff,0xff4126],[0xe83379,0xffc213,0x293051]
+];
+function paint(g,k,j) {
+  const cop=k==='cop'||k==='pmoto',shirt=paints[j],c=g.attributes.color,h=g.attributes.position;
+  for(let i=0;i<c.count;i++) {
+    hsl.setRGB(c.getX(i),c.getY(i),c.getZ(i)).getHSL(tone,T.SRGBColorSpace);
+    const {h:a,l,s}=tone;
+    if(s<.27||l<.105)continue;
+    let light,cap=false;
+    if(cop) {
+      if(a<.54||a>.7||!j)continue;
+      light=.32;
+    } else if(k==='moto') { if(a>.053&&a<.97||s<.54)continue;light=.49; }
+    else if(k==='bike') { if(a<.41||a>.55)continue;light=.34; }
+    else {
+      if(k==='elder') { if(!(a>.43&&a<.6||a>.63&&a<.74))continue;light=.27; }
+      else if(k==='rider') { if(a<.15||a>.28)continue;light=.5; }
+      else { if(a>.07||s<.8)continue;light=.54; }
+      cap=h.getY(i)>1.34;
+    }
+    want.set(cop?k==='cop'?0x23a0dc:0x2a79cf:shirt[k==='bike'||k==='moto'?0:cap?2:1]).getHSL(goal,T.SRGBColorSpace);
+    hsl.setHSL(goal.h,goal.s,Math.min(.94,goal.l*l/light),T.SRGBColorSpace);c.setXYZ(i,hsl.r,hsl.g,hsl.b);
+  }
+  return g;
+}
+// 后箱、风挡和两侧挎包只拼一次。跟原车用同一个合批编号，不再占每帧的小件池。
+function luggage(g,j) {
+  if(!j)return g;
+  const k=new Kit();
+  if(j%3===1)k.add(box(.64,.42,.48,0),Y,'paint',{y:1,z:-.69});
+  if(j%3===2)k.add(box(.66,.51,.07,0),0xb6dced,'paint',{y:1.25,z:.63,rx:-.28});
+  if(j>=3)for(const d of [-1,1])k.add(box(.21,.4,.54,0),H,'leather',{x:d*.33,y:.7,z:-.52});
+  return mergeGeometries([g,k.geometry()]);
+}
 let atlas;
 function bake() {
   const geos=[],people={},toys={},add=g=>{
@@ -117,6 +155,18 @@ function bake() {
           table[pose]=add(dye(o.geometry.clone().applyMatrix4(o.matrixWorld),who)); table[pose].official=true;
         } else table[pose]=add(draft(who,pose,far));
       }
+    }
+  }
+  for(const ride of ['moto','bike','pmoto'])for(let j=0;j<(ride==='pmoto'?2:paints.length);j++)for(const far of [0,1]) {
+    const suffix=far?'Far':'',body=toys[ride+suffix];
+    if(ride==='pmoto'&&!j)toys[ride+j+suffix]=body;
+    else {
+      const g=paint(geos[body.id].clone(),ride,j);
+      toys[ride+j+suffix]=add(ride==='moto'&&!far?luggage(g,j):g);
+    }
+    for(const who of ride==='pmoto'?['cop']:ride==='bike'?['rider','courier']:['elder','courier']) {
+      const table=people[who][far];
+      table['ride'+j]??=ride==='pmoto'&&!j?table.ride:add(paint(geos[table.ride.id].clone(),who,j));
     }
   }
   return {geos,people,toys};
@@ -144,8 +194,8 @@ export class StreetBatch {
   end(){for(let j=this.n;j<this.last;j++)this.mesh.setVisibleAt(j,false);}
 }
 export function poseOf(p) {
-  if(p.roof)return 'cling';
-  if(p.away)return 'jump';
+  if(p.roof&&p.ride!=='pmoto')return 'cling';
+  if(p.away&&p.paint==null)return 'jump';
   if(p.kind==='granny'&&p.raise)return p.act.stamp&&!p.tap?'stamp':'raise';
   if(p.kind==='chair'||p.seated)return 'sit';
   if(p.ride==='bike'||p.ride==='moto'||p.ride==='pmoto')return 'ride';

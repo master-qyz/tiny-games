@@ -84,7 +84,7 @@ export default class Whistle {
   }
   /** 头一回能抱大腿：喊一声该按哪个键 */
   _hint() {
-    if (!this.S.alarm || this.used || this.told) return; if ((this.look = (this.look || 0) - 1) > 0) return; this.look = 12; const S = this.S, seen = S.state.d.seen; if (seen['kit.hug']) { this.told = true; return; }
+    if (this.S.api.coach?.active || !this.S.alarm || this.used || this.told) return; if ((this.look = (this.look || 0) - 1) > 0) return; this.look = 12; const S = this.S, seen = S.state.d.seen; if (seen['kit.hug']) { this.told = true; return; }
     if (this.what() !== 'hug' || this.hot[0].far > 6) return; this.told = true; seen['kit.hug'] = S.run.no || 1; S.floatP(L(`按 ${keyText(S.run.kit.tool2 === 'whistle' ? 'tool2' : 'tool')}，叫伙计抱住他！`, `${keyText(S.run.kit.tool2 === 'whistle' ? 'tool2' : 'tool')}: get your crew on him!`), 'gold', 1.1); S.audio.play('tick');
   }
   label(k) {

@@ -1,7 +1,7 @@
-// 机关：摄像头扇形光锥、激光、警报灯光；没有道具插件时的那颗闪光弹
+// 机关：摄像头扇形光锥、激光、警报灯光；每单随身带的闪光弹数量
 import * as THREE from 'three';
 import { damp, wrapAngle } from '../core/util.js';
-import { securityCam, laserPost, flashbang } from '../art/props.js';
+import { securityCam, laserPost } from '../art/props.js';
 import { HAZARD, TIME } from '../data/tune/heist.js';
 import { KIT } from '../data/tune/kit.js';
 import { L } from '../i18n.js';
@@ -41,7 +41,7 @@ function cast(near, x, z, dx, dz, max) {
 
 export class Hazards {
   constructor(S) {
-    this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.on = true; this.flashes = (S.run.kit?.tool ?? 'flash') === 'flash' ? S.run.stats.flashN ?? KIT.flash.n : 0; this.bangs = [];
+    this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.on = true; this.flashes = S.run.plan.mini === 'mini3' ? null : S.run.stats.flashN ?? KIT.flash.n; // 全街演习只有街坊。零颗和用不上的关要分开
     this._cams(); this._lasers();
   }
   /** 总闸：停电、关灯展厅时摄像头和激光全灭 */
@@ -106,25 +106,11 @@ export class Hazards {
       if (Math.abs(al) < l.len / 2 && ac < 0.34) { l.cd = 1.4; S.audio.play('laser'); S.engine.shake(0.4); S.hud?.hurt(); S.fx.emit('spark', _a.set(P.pos.x, 0.8, P.pos.z), 14, { speed: 3.5, up: 3 }); S.noise(HAZARD.laser, L('触发激光', 'Tripped a laser'), P.pos, 'laser'); }
     }
   }
-  // ---------------------------------------------------------------- 闪光弹：道具键没有插件接的时候才用。mods/kit/flash.js 有了，这里自动让位
-  tool() {
-    const S = this.S, P = S.player; if (this.flashes <= 0 || this.bangs.length || S.mods.list.some((m) => m.id === 'kit/flash')) return; S.bus.emit('tool', 'flash'); this.flashes--; P.act('throw', 0.25); S.audio.play('throw', { rate: 1.3 });
-    const o = flashbang(); for (const m of o.children) m.castShadow = false; /* 飞三分之一秒，不投影：别的东西都合了批，单它一个要投影就得当场编译一个着色器，第一颗会卡一下 */ o.position.set(P.pos.x, 1, P.pos.z); S.scene.add(o); this.bangs.push({ o, t: 0.32, x: P.pos.x + Math.sin(P.yaw) * 0.8, z: P.pos.z + Math.cos(P.yaw) * 0.8 });
-  }
-  _updBang(dt) {
-    const S = this.S;
-    for (let i = this.bangs.length - 1; i >= 0; i--) {
-      const b = this.bangs[i]; b.t -= dt; const k = 1 - Math.max(0, b.t) / 0.32; b.o.position.set(b.x, 1 - k * 0.9 + Math.sin(k * 3.14) * 0.6, b.z); b.o.rotation.x += dt * 16;
-      if (b.t > 0) continue; b.o.removeFromParent(); this.bangs.splice(i, 1);
-      S.audio.play('flash'); S.hud?.white(); S.engine.shake(0.55); S.hitStop(0.08); S.fx.emit('spark', _a.set(b.x, 0.6, b.z), 40, { speed: 8, up: 4 }); S.fx.emit('smoke', _a, 10, { size: 0.7, speed: 3 });
-      const F = KIT.flash, n = S.guards.stunArea(b.x, b.z, F.r, F.stun, 'flash'); for (const c of this.cams) if (Math.hypot(c.x - b.x, c.z - b.z) < F.r + 2) c.blind = F.cams; if (n) S.floatP(L(`震晕 ${n} 人`, `Stunned ${n}`), 'good', 1.1);
-    }
-  }
   // ---------------------------------------------------------------- 安保门顶的警灯（全场的旋转红光在 light.js）
   _updLights(dt) {
     const S = this.S, on = S.alarm && S.phase !== 'intro';
     const near = !S.alarm && S.time < 10 ? 0.5 + 0.5 * Math.sin(S.t * 9) : 0;
     for (const e of S.level.entries) e.lamp.emissiveIntensity = on ? 1.4 + 1.6 * (0.5 + 0.5 * Math.sin(S.t * 10 + e.x)) : 0.15 + near * 2;
   }
-  update(dt) { this._updCams(dt); this._updLasers(dt); this._updBang(dt); this._updLights(dt); }
+  update(dt) { this._updCams(dt); this._updLasers(dt); this._updLights(dt); }
 }

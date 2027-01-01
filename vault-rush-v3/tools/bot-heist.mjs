@@ -1,6 +1,6 @@
 // 金库自动试玩机器人。只通过 __vr.input.bot 操作（移动/奔跑/动作/抛/道具），会寻路、按性价比选货、装车、按剩余时间撤离。
 //
-// 命令行：node tools/bot-heist.mjs [bank|all] [--skill=novice|good] [--leave=6] [--over=0] [--roof=1|0] [--gear=fair|max|none] [--tier=1] [--take=18] 还剩几秒去抱镇店货（新手早十秒） [--only=cash,gold] [--skip=trophy] [--runs=1] [--seed=5]
+// 命令行：node tools/bot-heist.mjs [bank|all] [--skill=novice|good] [--leave=6] [--over=0] [--roof=1|0] [--gear=fair|max|none] [--tier=1] [--take=18] 还剩几秒去抱镇店货（新手早十秒） [--only=cash,gold] [--skip=trophy] [--kit=wok,hammer] [--runs=1] [--seed=5]
 // 作为库：import { playHeist, BANKS } from './bot-heist.mjs'
 import { launch } from './drive.mjs';
 import { pathToFileURL } from 'node:url';
@@ -30,7 +30,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     },+arg.level);
     const n = +arg.runs || 1, mid = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
     for (const b of which === 'all' ? BANKS : which.split(',').map((x) => (/^\d$/.test(x) ? BANKS[+x] : x))) {
-      const all = []; for (let k = 0; k < n; k++) { const r = await playHeist(g.page, b, { map:arg.map, roof: arg.roof === undefined ? undefined : !!+arg.roof, skill: arg.skill || 'good', leave: +(arg.leave ?? 6), over: +(arg.over ?? 0), take: +(arg.take ?? 18), only: arg.only?.split(',') || null, skip: arg.skip?.split(',') || null, seed: (+arg.seed || 5) + k * 17, gear: arg.gear || 'fair', tier: +arg.tier || 1, smash: !!arg.smash }); all.push(r); if (n < 4 || arg.v) console.log(JSON.stringify(r)); }
+      const all = []; for (let k = 0; k < n; k++) { const r = await playHeist(g.page, b, { kit:arg.kit, map:arg.map, roof: arg.roof === undefined ? undefined : !!+arg.roof, skill: arg.skill || 'good', leave: +(arg.leave ?? 6), over: +(arg.over ?? 0), take: +(arg.take ?? 18), only: arg.only?.split(',') || null, skip: arg.skip?.split(',') || null, seed: (+arg.seed || 5) + k * 17, gear: arg.gear || 'fair', tier: +arg.tier || 1, smash: !!arg.smash }); all.push(r); if (n < 4 || arg.v) console.log(JSON.stringify(r)); }
       if (n > 1) console.log(JSON.stringify({ bank: b, runs: n, ratio: mid(all.map((r) => r.ratio)), haul: mid(all.map((r) => r.haul)), trophy: all.filter((r) => r.trophy).length, load: mid(all.map((r) => r.load)), secs: mid(all.map((r) => r.secs)), ended: all.filter((r) => r.ended).length, busted: all.filter((r) => r.busted).length, stuck: Math.max(...all.map((r) => r.stuck)), idle: Math.max(...all.map((r) => r.idle)) }));
     }
   } finally { if (g.errors.length) console.log('错误：', [...new Set(g.errors)].slice(0, 6)); await g.close(); }

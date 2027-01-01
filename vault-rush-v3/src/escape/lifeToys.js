@@ -10,7 +10,17 @@ export function lifeToys(g=null) {
   const out={};
   for(const id of ids) for(const far of [false,true]) {
     const name='l_'+id+(far?'_far':'');
-    const toy=model(name)?.root ?? draft(id,far);
+    const source=model(name),toy=source?.root ?? draft(id,far);
+    // 骑警沿用同一辆车，近处换上原有远轮，远处用积木轮。红蓝灯已经跟车单独闪。
+    if(id==='pmoto'&&source) {
+      const wheels=far?null:model(name+'_far')?.nodes;
+      if(far)source.nodes.lamp.visible=false;
+      for(const key of ['wheelF','wheelR']) {
+        const w=source.nodes[key];
+        if(far) w.geometry=new Kit().add(new THREE.CylinderGeometry(.306,.306,.18,5),B,'rubber',{rz:T}).geometry();
+        else if(wheels)w.geometry=wheels[key].geometry;
+      }
+    }
     out[id+(far?'Far':'')]=g ? g.dyn.def(name,()=>toy,8,{cast:false}) : flatten(toy)[0].geometry;
   }
   return out;

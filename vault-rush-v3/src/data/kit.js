@@ -67,7 +67,7 @@ export const TEXT = {
   roadster: T(L('小跑车','The Roadster'), L('货价加 8%，撤离快，少挨撞','Goods +8%. Quicker getaway, softer bumps.'), L('车位只剩一半多，大件放不下','Just over half the space. No big stuff.')),
   loupe:    T(L('鉴宝放大镜','Jeweler\'s Loupe'), L('进门就标出三处真品，拿到贵六成','Marks three genuine pieces, each worth +60%.'), L('其余的货少收 8%','Everything else pays 8% less.')),
   whistle:  T(L('工头哨子','Foreman\'s Whistle'), L('对着货吹，全来搬；对着门吹，去探路；被追时吹，抱大腿','At loot: all hands. At a door: scout it. When chased: leg hug.'), L('占道具键；你自己的手没变强','Uses the gadget button. Your own paws stay ordinary.')),
-  flash:    T(L('闪光弹','Flashbang'), L('6 米内的保安晕 4 秒','Guards within 6 m see stars for 4 seconds.'), L('免费，升级能多带；带了占道具键的东西就用不了','Free. Upgrade to carry more. Any gadget that needs the button replaces it.')),
+  flash:    T(L('闪光弹','Flashbang'), L(`${KIT.flash.r} 米内的保安晕 ${KIT.flash.stun} 秒`,`Guards within ${KIT.flash.r} m see stars for ${KIT.flash.stun} seconds.`), L('随身自带，不占格子。升级能多带。','Always equipped. Takes no slots. Upgrade to carry more.')),
   rabbit:   T(L('兔子','Bunny'), L('专搬钞票，跑得最快','Carries cash. Fastest legs on the street.'), L('搬不动金条；保安一近就抱头蹲下','Can\'t lift gold. Ducks when a guard gets close.')),
   bear:     T(L('棕熊','Bear'), L('搬金条和钱袋，还捡你掉的货','Hauls gold and sacks, and picks up what you drop.'), L('走得慢，不碰纸钞和箱子','Slow. Won\'t touch paper or boxes.')),
   raccoon:  T(L('浣熊','Raccoon'), L('自己把保管箱一个个打开','Opens deposit boxes on his own.'), L('一箱要 6 到 9 秒，没箱子就白带','6 to 9 seconds each. No boxes, no use.')),
@@ -87,7 +87,7 @@ export const HOW = {
   paws:    L('镇店货旁多按一会儿 {action}，换上沙袋','Hold {action} a bit longer to swap in a sandbag'),
   steth:   L('盖着的门边按住 {action} 听一秒','Hold {action} by a closed door for a second'),
   whistle: L('按 {tool} 吹，看你面前是什么','Press {tool}. It depends on what you face'),
-  flash:   L('按 {tool} 扔出去','Press {tool} to throw it'),
+  flash:   L('按 {flash} 扔出去','Press {flash} to throw it'),
 };
 /** 触屏按钮上的字：中文不超过 4 个字，英文不超过 6 个字母 */
 export const BTN = {

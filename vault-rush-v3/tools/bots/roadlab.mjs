@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 /** 万能空壳：怎么取、怎么调都还是它；当数字用是 0 */
 const nil = () => { const f = function () {}, p = new Proxy(f, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : k === 'length' ? 0 : k in own ? own[k] : p), set: () => true, apply: () => p, construct: () => p, has: () => true }); const own = {}; return p; };
 const STUB = {
-  'escape/hud.js': `export class Hud { constructor() { this.el = null; this.mirror = null; } ${['sign', 'hush', 'ram', 'hurt', 'lose', 'near', 'setTip', 'end', 'dispose', 'update', 'labels', 'gain'].map((k) => k + '() {}').join(' ')} }`,
+  'escape/hud.js': `export class Hud { constructor() { this.el = null; this.mirror = null; } ${['sign', 'hush', 'ram', 'hurt', 'lose', 'near', 'setTip', 'end', 'dispose', 'update', 'labels', 'gain', 'short'].map((k) => k + '() {}').join(' ')} }`,
   'escape/mirror.js': 'export const MIRROR_LAYER = 5; export class Mirror { static show() {} constructor() { this.rt = null; } update() {} dispose() {} }',
   'escape/reflect.js': 'import * as THREE from "three"; export const REFLECT_LAYER = 6; export const mirrored = () => {}; export class RoadReflection { constructor() { this.cam = { layers: new THREE.Layers() }; } apply() {} cullWith() {} aim() {} dispose() {} }',
   'art/sky.js': `import * as THREE from 'three'; export const AIR = ''; export const bakeSky = () => {}; export const skyMesh = () => new THREE.Group(); export const skyDome = skyMesh;`,

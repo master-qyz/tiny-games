@@ -122,8 +122,9 @@ export class Hud {
 
   _keys() {
     this.toolText = {}; const k = (n, t, mouse) => h('span', key(n, { mouse }), n === 'tool' || n === 'tool2' ? (this.toolText[n] = document.createTextNode(t)) : t);
-    this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true), k('tool', BTN[this.S.run.kit.tool] || TEXT[this.S.run.kit.tool]?.name || L('道具','Gadget')));
-    const a = this.S.run.kit; if (a.tool2) this.e.keys.append(k('tool2', BTN[a.tool2] || TEXT[a.tool2].name));
+    this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true));
+    const a = this.S.run.kit; for (const n of ['tool','tool2']) if (a[n]) this.e.keys.append(k(n,BTN[a[n]] || TEXT[a[n]].name));
+    if (this.S.haz.flashes != null) this.e.keys.append(this.flashKey = k('flash',BTN.flash));
   }
 
   // ---------------------------------------------------------------- 给插件用的
@@ -152,7 +153,15 @@ export class Hud {
     if ((this._kT -= dt) <= 0) { this._kT = 0.2; this._now(); }
     // 星 / 命
     const n = S.stars(); if (this.c.st !== n) { const old = this.c.st ?? n; this.c.st = n; [...E.stars.children].forEach((s, i) => { s.classList.toggle('on', i < n); if (i >= old && i < n) this.kick(s, 'star'); }); }
-    this.set('hn', E.heartN, String(P.hearts)); { const n = S.haz.flashes; if (E.flash.hidden === n > 0) E.flash.hidden = !(n > 0); this.set('fn', E.flashN, String(n)); }
+    this.set('hn', E.heartN, String(P.hearts));
+    const left = S.haz.flashes;
+    if (this._flashes !== left) {
+      this._flashes = left; E.flash.hidden = left == null;
+      if (left != null) {
+        this.set('fn', E.flashN, String(left)); this.flashKey.classList.toggle('spent', !left); E.flash.classList.toggle('spent', !left);
+        S.input.setLabel('flash', BTN.flash + '\n' + left, 'flash'); S.input.setMood('flash', left ? '' : 'idle');
+      }
+    }
     // 车内总额
     this.shown = Math.abs(S.van.value - this.shown) < ECO.FACE ? S.van.value : damp(this.shown, S.van.value, 7, dt); if (this.set('tv', E.total, money(Math.round(this.shown))) && S.van.value !== this._tv) { if (S.van.value > (this._tv || 0)) this.kick(E.total, 'pop'); this._tv = S.van.value; }
     if ((this._lt0 = (this._lt0 || 0) - dt) <= 0) { this._lt0 = 0.1; this._load(P); }

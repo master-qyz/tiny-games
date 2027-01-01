@@ -6,7 +6,7 @@ import { COACH as K } from '../../../data/tune/story.js';
 import { Cue } from '../../../ui/coach.js';
 import { Trail } from './trail.js';
 
-const GROUP = { money:1, van:1, exit:1, walk:1, scoop:1, bag:2, run:2, unload:2, clock:3, space:3, door:3, gold:4, stack:4, return:4, sack:5, lift:5, line:5, toss:5, stars:6, dodge:6, flash:6, choice:6, extra:6, more:6, leave:6, drive:6 };
+const GROUP = { money:1, van:1, exit:1, walk:1, scoop:1, bag:2, run:2, unload:2, clock:3, space:3, door:3, gold:4, stack:4, return:4, sack:5, lift:5, line:5, toss:5, stars:6, dodge:6, choice:6, extra:6, more:6, leave:6, drive:6 };
 const STEPS = [{learn:'bag'},{},{},{learn:'stack'},{learn:'toss'},{}];
 const TOUR = ['money','van','exit'], point = (x,z,ic,y=K.height) => ({x,z,y,ic}), dist = (p,q) => Math.hypot(p.x-q.x,p.z-q.z);
 const hide = (el,on) => el?.classList.toggle('coach-off',on);
@@ -21,7 +21,7 @@ export default class FirstDay {
       if (c.type === 'gold') this.gold++;
       if (this.active && !this.armed && c.type === 'cash') { this.armed = true; this.go('clock',true); S.hud.armed(); S.hud.e.clock.classList.add('coach-hit'); }
     });
-    S.bus.on('tool',k=>{ if (k === 'flash') { this.flashed = true; this.usedAt = this.age; } });
+    S.bus.on('tool',k=>{ if (k === 'flash') { this.flashed = true; S.state.d.seen['kit.flash'] = S.run.no || 1; } });
   }
   get step() { return this.active ? GROUP[this.stage] : 0; }
   start() {
@@ -100,8 +100,7 @@ export default class FirstDay {
     this.stage = s; T.i = next-1; this.goal = this.targetOf(s); this.trail.update(0,null);
     if (s === 'stars' && this.helper?.state === 'post') { this.helper.focus = this.helper.path = null; this.helper.state = 'idle'; this.helper.t = 0; }
     if (s === 'dodge' && !S.alarm && !this.called) { this.called = true; S.guards.call(1,'coach'); S.guards.queue.at(-1).extra = false; }
-    if (s === 'dodge') { this.dx = S.player.pos.x; this.dz = S.player.pos.z; }
-    if (s === 'flash') S.player.inv = Math.max(S.player.inv,K.safe);
+    if (s === 'dodge') this.dx = S.player.pos.x;
     if (s === 'choice') this.value = money(S.van.value);
     if (s === 'extra') this.again = true;
     if (s === 'more') this.had = S.player.bag.length;
@@ -111,11 +110,11 @@ export default class FirstDay {
     const S = this.S, I = S.input, e = S.hud.e, a = this.stage, n = this.step, t = I.touch, at = this.atSeat;
     this.device = I.device; this.mouse = I.aimBy === 'mouse';
     const bag = n >= 2, run = bag && a !== 'bag', load = this.armed && a !== 'clock', stars = n === 6;
-    this.canFlash ||= a === 'flash'; this.canToss ||= a === 'toss'; this.action ||= a === 'scoop' || bag;
+    this.canToss ||= a === 'toss'; this.action ||= a === 'scoop' || bag;
     const act = this.action || at;
     S.ui.root.classList.toggle('running',run); S.ui.root.classList.toggle('no-clock',!this.armed);
-    hide(I.zone,this.tour); hide(this.keys[0],this.tour); hide(this.keys[1],!run); hide(this.keys[2],!act); hide(this.keys[3],!this.canToss); hide(this.keys[4],!this.canFlash);
-    hide(I.tb.action,!act); hide(I.tb.throw,!this.canToss); hide(I.tb.tool,!this.canFlash);
+    hide(I.zone,this.tour); hide(this.keys[0],this.tour); hide(this.keys[1],!run); hide(this.keys[2],!act); hide(this.keys[3],!this.canToss);
+    hide(I.tb.action,!act); hide(I.tb.throw,!this.canToss);
     hide(e.clock,!this.armed); hide(e.left,!stars); hide(e.right,!this.armed); hide(e.stat,!bag); hide(e.load,!load); hide(e.sta,!run);
     let line, key, how = 'tap', ring;
     switch (a) {
@@ -139,7 +138,6 @@ export default class FirstDay {
       case 'toss': key = 'throw'; line = this.mouse && !t ? L('瞄准车厢点右键','Aim at the van and right-click') : L('点按 {throw:arm} 把钱袋投进车','Tap {throw:arm} to toss it into the van'); break;
       case 'stars': ring = e.stars; line = L('星越多，追兵越凶','More stars mean tougher guards'); break;
       case 'dodge': key = 'move'; how = 'drag'; line = L('横着躲，扑到也不输！','Dodge sideways. Getting caught is safe here!'); break;
-      case 'flash': key = 'tool'; line = L('按 {tool:flash} 闪晕保安','Tap {tool:flash} to stun the guard'); break;
       case 'choice': ring = e.right; line = S.time > K.extra ? L(`车上${this.value}，再搬或走？`,`${this.value} aboard. Another trip or drive away?`) : L(`车上${this.value}，快走！`,`${this.value} aboard. Drive off now!`); break;
       case 'extra': line = L('跟脚印再搬一趟','Follow the footprints for one more trip'); break;
       case 'more': key = 'action'; how = 'hold'; line = L('再扫一包，按住 {action:bag}','Hold {action:bag} for one more bag'); break;
@@ -148,9 +146,10 @@ export default class FirstDay {
     }
     if (at && a !== 'drive') { key = 'action'; how = 'hold'; line = !S.run.cargo.length ? L('空车也走？按住 {action:tab_van}','Leave empty? Hold {action:tab_van}') : S.player.bag.length || S.player.held ? L('手里的带不走，按住 {action:tab_van} 离开','Held loot stays behind. Hold {action:tab_van} to leave') : L('按住 {action:tab_van} 上车开溜','Hold {action:tab_van} to drive away'); }
     if (!key && this.help && this.goal) { key = 'move'; how = 'drag'; }
+    if (this.flashHint > 0) { ring = null; how = 'tap'; key = 'flash'; line = t ? L('按这里闪他','Tap here to stun him!') : L('按 {flash} 闪他','Press {flash} to stun him!'); }
     this.ring?.classList.remove('coach-ring'); this.ring = ring; ring?.classList.add('coach-ring');
-    this.cue.say(this.warnT > 0 ? this.warning : line,this.good); this.cue.demo(key,how,this.help >= 2);
-    this.cue.el.classList.toggle('done',this.good);
+    this.cue.say(this.warnT > 0 && !this.flashHint ? this.warning : line,this.good && !this.flashHint); this.cue.demo(key,how,this.help >= 2);
+    this.cue.el.classList.toggle('done',this.good && !this.flashHint);
   }
   warn(text) {
     if (this.warnT > 0 || this.warned.has(text)) return;
@@ -159,7 +158,7 @@ export default class FirstDay {
   // 只看离目的地还有多少路和手上的货。撞墙、原地转圈不算有进展。
   assist(dt) {
     const S = this.S, p = S.player.pos, g = this.goal, w = this.helper, a = this.stage;
-    if (!g && a !== 'flash') return;
+    if (!g) return;
     const d = g ? dist(g,p) : 0;
     if (d < this.best-K.line) { this.idle = 0; this.best = d; }
     this.idle += dt;
@@ -178,7 +177,13 @@ export default class FirstDay {
     const at = cur?.kind === 'leave'; 
     if (this.good && t >= K.stamp) { this.good = false; this.cue.check.hidden = true; this.cue.el.classList.remove('done'); }
     if (this.atSeat !== at || I.device !== this.device || a === 'toss' && (I.aimBy === 'mouse') !== this.mouse || this.warnT > 0 && (this.warnT -= dt) <= 0) { this.atSeat = at; this.redraw(); }
-    if ((S.alarm || S.time < K.late && this.armed) && (this.step < 6 || a === 'flash' || a === 'dodge')) return this.go('leave');
+    // 只借兔子的对话框一会儿，不加教学步骤。提前扔过、已经提醒过（包括重来）都不用再讲。
+    if (this.flashHint > 0) {
+      if (this.flashed || (this.flashHint -= dt) <= 0) { this.flashHint = 0; this.redraw(); }
+    } else if (!S.tut.seen['kit.flash'] && S.haz.flashes > 0 && S.guards.list.some(g => (g.state === 'chase' || g.state === 'windup' || g.state === 'lunge') && dist(g,p) < K.flash)) {
+      S.tut.seen['kit.flash'] = S.run.no || 1; this.flashHint = K.read; P.inv = Math.max(P.inv,K.safe); this.redraw();
+    }
+    if ((S.alarm || S.time < K.late && this.armed) && (this.step < 6 || a === 'dodge')) return this.go('leave');
     switch (a) {
       case 'walk': if (ready && cur.sh?.type === 'cash' || P.bag.length && !P.room('cash')) return this.go('scoop',true); break;
       case 'scoop':
@@ -200,11 +205,7 @@ export default class FirstDay {
       case 'line': if (this.scored) return this.go('stars',true); if (!H) return this.go('sack'); if (dist(p,this.pitch) < K.line && !H.lift) return this.go('toss',true); break;
       case 'toss': if (this.scored) return this.go('stars',true); if (!H && S.tut.thrown) return this.go('sack'); if (H && dist(p,this.pitch) > K.near) return this.go('line'); break;
       case 'stars': if (t > K.read) return this.go('dodge'); break;
-      case 'dodge': {
-        let close = false; for (const w of S.guards.list) if (w.state !== 'gone' && dist(w,p) < K.flash) { close = true; break; }
-        if (t > K.show || close && (t > K.dodge || Math.abs(p.x-this.dx) > K.near)) return this.go('flash',true); break;
-      }
-      case 'flash': if (this.flashed && t-this.usedAt > K.ready || this.idle > K.big && Math.hypot(p.x-this.dx,p.z-this.dz) > K.dodge) return this.go('choice',true); break;
+      case 'dodge': if (!this.flashHint && (t > K.show || this.flashed || S.guards.near(p.x,p.z,K.flash) && (t > K.dodge || Math.abs(p.x-this.dx) > K.near))) return this.go('choice',true); break;
       case 'choice': if (!this.again && S.time > K.extra && p.z > this.pitch.z+K.near && !S.alarm) return this.go('extra'); if (t > K.read || at || S.alarm) return this.go('leave'); break;
       case 'extra':
         if (!P.room('cash') || !this.goal || S.time < K.late) return this.go(P.bag.length ? 'unload' : 'leave');

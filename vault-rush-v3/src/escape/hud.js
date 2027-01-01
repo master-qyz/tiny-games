@@ -105,7 +105,7 @@ export class Hud {
   hurt(big) { if (this.g.engine.coarse) this.g.engine.pulse('red', big ? PACE.warn.hit : PACE.warn.small); else play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
   /** 弧形表和竖屏长条都只亮对应的读数。 */
-  short() { const d = this.dash; for (const el of [d.niA, d.niB]) play(el, 'short'); }
+  short() { const d = this.dash; for (const el of [d.niA, d.niB]) play(el, 'knock'); }
   gain(kind) { const d = this.dash; for (const el of kind === 'nitro' ? [d.niA, d.niB] : [d.hpA, d.hpB]) play(el, 'gain'); }
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车奖 ×${n}`, `Near miss ×${n}`) : L('擦车奖', 'Near miss bonus')); this.text(this.comboC, cash >= ECO.minCash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */

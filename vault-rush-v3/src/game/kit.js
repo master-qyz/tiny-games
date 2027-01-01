@@ -48,7 +48,7 @@ export function fix(save, kit, { forbid = [], force = false } = {}) {
 export const schools = (kit) => uniq(kit.items.filter((id) => ITEMS[id]?.size === 2).map((id) => ITEMS[id].col));
 export const colors = (kit) => Object.fromEntries(schools(kit).map((id) => [id,1]));
 export const signs = () => [];
-export const toolOf = (kit,i = 0) => kit.items.filter(active)[i] || (i ? null : 'flash');
+export const toolOf = (kit,i = 0) => kit.items.filter(active)[i] || null;
 export function crewList(kit, save) { const id = kit.seat || 'rabbit'; return [{ id, seat:true, lv:Math.min(3, Math.max(1, shopLv(save,CREW[id].shop))) }]; }
 /** 用哪种车壳：'van' | 'roadster'。造车的地方只看它 */
 export const shellOf = (kit) => (kit.items.includes('roadster') ? 'roadster' : 'van');
@@ -70,7 +70,7 @@ export function advice(save, kit, card = null) {
   for (const id of kit.items) if (at?.idle?.includes(id)) say(`${TEXT[id].name}：${SAY.useless[0]}`, `${TEXT[id].name}: ${SAY.useless[1].toLowerCase()}`);
   if ((see.includes('camera') || see.includes('patrol')) && !has(GUARD)) { // 手里有才说没带；一样都没有就说去哪家店弄；哪儿都还弄不到就不提
     const own = owned(save), q = source(save, GUARD), s = q && SHOPS[q.shop].name, t = q && TEXT[q.id].name;
-    if (GUARD.split(' ').some((id) => own.items.includes(id))) say('这家有人巡逻，你没带对付的东西', 'Guards walk this one. You packed nothing for them.');
+    if (GUARD.split(' ').some((id) => own.items.includes(id))) say('这家有人巡逻，闪光弹留到被堵住时再扔', 'Guards patrol here. Save your flashbang for a tight spot.');
     else if (q?.on) say(`这家有人巡逻。${s}快盖好了，会送你${t}`, `Guards walk this one. ${s} is almost done, and it comes with the ${t}.`); else if (q?.lv > 1) say(`这家有人巡逻。${s}升到 ${q.lv} 级，送你${t}对付他们`, `Guards walk this one. Get ${s} to level ${q.lv} for the ${t}.`);
     else if (q) say(`这家有人巡逻。修好${s}，送你${t}对付他们`, `Guards walk this one. Fix up ${s} for the ${t}.`);
   }

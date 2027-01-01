@@ -17,8 +17,8 @@ globalThis.__bots.register('casino', {
     if (P.inv > 0 || body.job?.id === 'leave' && body.acting) return null;
     for (const g of S.guards.list) {
       if (!['chase', 'windup', 'lunge'].includes(g.state)) continue;
-      const x = p.x - g.x, z = p.z - g.z, d = hyp(x, z) || 1; if (d > 3 || !S.grid.los(p.x, p.z, g.x, g.z, .15, { h: 1.15 })) continue;
-      if (S.haz.flashes > 0) return { tool: true };
+      const x = p.x - g.x, z = p.z - g.z, d = hyp(x, z) || 1; if (d > 4 || !S.grid.los(p.x, p.z, g.x, g.z, .15, { h: 1.15 })) continue;
+      if (S.haz.flashes > 0) return { flash: !S.input.btn('flash').down };
       for (const side of [1, -1]) { const dx = (x - side * z) / d, dz = (z + side * x) / d; if (S.grid.los(p.x, p.z, p.x + dx, p.z + dz, .4)) return { run: true, move: { x: dx, y: -dz } }; }
     }
     return null;

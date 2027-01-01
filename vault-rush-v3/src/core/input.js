@@ -1,4 +1,4 @@
-// 统一输入：键盘 / 鼠标 / 触屏摇杆 + 按钮 / 手柄，进到游戏里都是同样三个键（动作、抛、道具）加方向、跑、推镜头。
+// 统一输入：键盘 / 鼠标 / 触屏摇杆 + 按钮 / 手柄，进到游戏里都是同一组键（动作、抛、两件道具、闪光弹）加方向、跑、推镜头。
 // 眼下用的是哪种设备看 device，换设备时提示、按钮、焦点环一起跟着换
 import { h, clamp, damp } from './util.js';
 import { pointOf, boxOf } from './screen.js';
@@ -16,9 +16,9 @@ export { KEYCAP, MOUSECAP } from './keys.js';
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'run', ShiftRight: 'run',
-  KeyE: 'action', KeyJ: 'action', Enter: 'action', Space: 'throw', KeyK: 'throw', KeyQ: 'tool', KeyR: 'tool2', KeyL: 'tool', Escape: 'pause', KeyP: 'pause',
+  KeyE: 'action', KeyJ: 'action', Enter: 'action', Space: 'throw', KeyK: 'throw', KeyQ: 'tool', KeyR: 'tool2', KeyL: 'tool', KeyG: 'flash', Escape: 'pause', KeyP: 'pause',
 };
-const NAMES = ['up', 'down', 'left', 'right', 'run', 'action', 'throw', 'tool', 'tool2', 'pause'];
+const NAMES = ['up', 'down', 'left', 'right', 'run', 'action', 'throw', 'tool', 'tool2', 'flash', 'pause'];
 const HOLD = new Set(['up', 'down', 'left', 'right', 'run']); // 按住型：暂停 / 转场结束后按物理状态重新套用
 
 const R = 56;            // 摇杆半径：推到这里就是全速走
@@ -61,7 +61,7 @@ export class Input {
     this.point = { x: 0, y: 0, k: 0, on: false }; // 抛键往哪指：触屏按住「抛」往外拖、手柄右摇杆。k 拖出去几成
     this.aimBy = 'keys';          // 瞄准听谁的：'mouse' 光标 | 'keys' 键盘（自动挑）| 'touch' | 'pad'
     this.stick = { x: 0, y: 0, active: false, run: false };
-    this.bot = null; // 测试用：{move:{x,y}, run, action, throw, tool}
+    this.bot = null; // 测试用：{move:{x,y}, run, action, throw, tool, tool2, flash}
     this.blocked = () => false; // 由 main 注入：暂停、转场、有弹窗时为 true，此时按键不进游戏
     this.keys = new Map();      // 物理上正按着的键 code → 动作名，任何时候都记录
     this._live = false;
@@ -69,7 +69,7 @@ export class Input {
     addEventListener('keydown', (e) => { if (e.code && !e.target.closest?.(TEXT)) this.use('kbm'); }, true);
     addEventListener('keydown', (e) => {
       const n = KEYS[e.code];
-      if (!n || e.ctrlKey || e.metaKey || (e.code !== 'Escape' && e.target.closest?.(TEXT))) return;
+      if (!n || n === 'flash' && this.layout !== 'heist' || e.ctrlKey || e.metaKey || (e.code !== 'Escape' && e.target.closest?.(TEXT))) return;
       if (HOLD.has(n) || !e.repeat) this.keys.set(e.code, n);
       if (e.defaultPrevented || (n !== 'pause' && !this.live)) return; // 留给界面：回车 / 空格点按钮、方向键走焦点。刚被焦点吃掉的那一下（比如用 E 点了“继续”）不能再漏进游戏
       e.preventDefault();
@@ -100,13 +100,14 @@ export class Input {
     b.down = down;
   }
   releaseAll() { for (const n of NAMES) { const b = this.b[n]; if (b.down) b._r = true; b._p = false; b._src.clear(); b.down = false; } const s = this.stick; s.x = s.y = 0; s.active = s.run = false; }
-  /** 手柄按钮 → 三个主键。菜单开着时一个都不进游戏，归 focus.js */
+  /** 手柄按钮 → 游戏按键。菜单开着时一个都不进游戏，归 focus.js */
   _pad(P) {
-    if (!P.on) { if (this._padLive) for (const n of ['action', 'throw', 'tool', 'tool2', 'run']) this._set(n, false, 'pad'); this._padLive = false; return; }
+    if (!P.on) { if (this._padLive) for (const n of ['action', 'throw', 'tool', 'tool2', 'flash', 'run']) this._set(n, false, 'pad'); this._padLive = false; return; }
     const live = this.live, D = P.now, drive = this.layout === 'escape'; if (live && !this._padLive) this._eat = D.slice(); this._padLive = live;
     const E = this._eat; if (E) for (let i = 0; i < 16; i++) if (!D[i]) E[i] = 0;                     // 关掉菜单的那一下 A 还按着：松开以前不算
     const one = (i) => D[i] && !E?.[i], on = (a, b, c) => live && !!(one(a) || one(b) || one(c));
     this._set('action', on(STD.A), 'pad'); this._set('throw', on(STD.X, STD.RT, STD.B), 'pad'); this._set('tool', on(STD.Y), 'pad'); this._set('tool2', on(STD.RB), 'pad'); // B 也算抛：抱着东西想放下的人本能会按它
+    this._set('flash', this.layout === 'heist' && on(STD.RS), 'pad'); // 老街按右摇杆缩放地图
     if (live && P.hit(STD.LS)) this._ls = !this._ls; if (!P.x && !P.y) this._ls = false;              // 按下左摇杆切换跑，松摇杆自动关
     this._set('run', live && !drive && !!(D[STD.LT] || D[STD.LB] || this._ls || (prefs.fullRun && Math.hypot(P.x, P.y) >= PAD.full)), 'pad');
     if (P.hit(STD.MENU) && !focus.takes('MENU')) this.b.pause._p = true;                            // 只看按下那一瞬：暂停时会 releaseAll，按住当“又按了一次”就马上弹回去了
@@ -155,7 +156,7 @@ export class Input {
     const live = this.live;
     if (live && !this._live) this._resume();
     this._live = live;
-    if (this.bot) for (const n of ['action', 'throw', 'tool', 'tool2']) this._set(n, !!this.bot[n], 'bot');
+    if (this.bot) for (const n of ['action', 'throw', 'tool', 'tool2', 'flash']) this._set(n, !!this.bot[n], 'bot');
     this._tapHold(live);
     for (const n of NAMES) {
       const b = this.b[n];
@@ -202,7 +203,7 @@ export class Input {
       (this.zone = h('div.t-zone', { 'data-raw': '' }, (this.base = h('div.t-base', { 'data-t': L('跑', 'Run') }, h('i.t-pad', { html: DISH }), (this.dir = h('i.t-dir')), (this.knob = h('div.t-knob')))))),
       (this.btns = h('div.t-btns')));
     this.tb = {};
-    for (const n of ['tool2', 'tool', 'throw', 'action']) {
+    for (const n of ['flash', 'tool2', 'tool', 'throw', 'action']) {
       const el = (this.tb[n] = h('button.t-btn.t-' + n, { 'data-raw': '' }, h('i.t-ring', { html: RING }), h('span.t-ic'), h('b'), h('em.num')));
       el._ring = el.querySelector('.fl'); this.btns.append(el);
     }
@@ -245,12 +246,12 @@ export class Input {
     this._st.id = null; const s = this.stick; s.active = s.run = false; s.x = s.y = 0; this.knob.style.transform = ''; this.dir.style.opacity = 0;
     this.base.classList.remove('on', 'run'); Object.assign(this.base.style, { left: '', top: '', bottom: '' });
   }
-  /** layout: null | 'heist' | 'escape'；labels: { action, throw, tool }，每项写 [字, 图标id]，null 藏起该按钮 */
+  /** layout: null | 'heist' | 'escape'；labels: { action, throw, tool, tool2, flash }，每项写 [字, 图标id]，null 藏起该按钮 */
   setLayout(layout, labels = {}) {
     this.layout = layout; this.labels = labels;
     this.el.hidden = !(layout && this.touch);
     this.el.dataset.layout = layout || '';
-    for (const n in this.tb) { const l = labels[n]; Array.isArray(l) ? this.setLabel(n, ...l) : this.setLabel(n, l); this.setRing(n, null); this.setMood(n, ''); }
+    for (const n in this.tb) { const l = labels[n]; Array.isArray(l) ? this.setLabel(n, ...l) : this.setLabel(n, l ?? null); this.setRing(n, null); this.setMood(n, ''); }
     if (!layout) {
       // 新场景会先更新一帧才轮到输入采样。清掉上一帧的结果，仍按着的方向键和摇杆留给 _resume。
       this.releaseAll(); this.move.x = this.move.y = 0; this.run = this._live = this._padLive = this._ls = false;

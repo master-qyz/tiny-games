@@ -36,6 +36,6 @@ export function streetPlan(g) {
     if (list.length===want) break;
   }
   const patrol=list.find(a=>a.kind==='patrol');
-  if(patrol) patrol.fallback=deck.find(k=>!list.some(a=>a.kind===k) && k!=='granny') || 'bed';
+  if(patrol) patrol.fallback=deck.find(k=>!list.some(a=>a.kind===k) && k!=='granny');
   return list.sort((a,b)=>a.s-b.s);
 }

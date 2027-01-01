@@ -65,7 +65,7 @@ export const KIT = {
   paws:{ swap:1.6, delay:4, n:1, step:.15 }, steth:{ listen:1, pins:1, icons:3, r:8, reach:1.9, hear:2.6, duck:.4 }, uniform:{ blown:10, near:1.2 }, // 换货几秒、垫子撑几秒、几只沙袋、脚步几成响 | 听几秒、少几个销、几样、多近的响声听不清、离门多远能听；停下来几秒内还记得听到哪；听的时候场里几成响
   roadster:{ slots:.55, top:1.12, hurt:.8 }, loupe:{ n:3, rooms:2, see:3 },      // 几处真品、至少分在几间、几米内有闪光声
   whistle:{ door:2.2, pile:3, area:4, focus:20, speed:1.2, cd:3, chase:10, hug:4 },
-  flash:{ r:6, stun:4, cams:5, n:1 },
+  flash:{ r:6, stun:4, cams:5, camExtra:2, fly:0.32, n:1 },
 };
 export const PRICE = {
   chain:{ step:.06, max:.30 }, // 连中的加价与封顶

@@ -15,7 +15,7 @@ export const ART = {
   A: letter('A'), B: letter('B'), X: letter('X'), Y: letter('Y'),
   cross: face('m8 8 8 8M16 8l-8 8'), circle: face('M12 7.200a4.800 4.800 0 1 0 .01 0z'), square: face('M7.800 7.800h8.400v8.400H7.800z'), tri: face('M12 6.800 17 15.500H7z'),
   LB: bump('LB'), RB: bump('RB'), L1: bump('L1'), R1: bump('R1'), LT: trig('LT'), RT: trig('RT'), L2: trig('L2'), R2: trig('R2'),
-  L: stick('L'), R: stick('R'), menu: svg(30, '<rect class="f" x="1.500" y="3" width="27" height="18" rx="9"/><path class="l" d="M10 8.500h10M10 12h10M10 15.500h10"/>'), options: pill('OPTIONS', 62),
+  L: stick('L'), R: stick('R'), RS: pill('RS', 28), R3: pill('R3', 28), menu: svg(30, '<rect class="f" x="1.500" y="3" width="27" height="18" rx="9"/><path class="l" d="M10 8.500h10M10 12h10M10 15.500h10"/>'), options: pill('OPTIONS', 62),
   view: svg(30, '<rect class="f" x="1.500" y="3" width="27" height="18" rx="9"/><path class="l" d="M10 7.500h7v5.500h-7zM13 13v3h7v-5.500h-3"/>'), share: pill('CREATE', 56),
   mouse: mouse(''), mouseL: mouse('l'), mouseR: mouse('r'),
 };

@@ -220,7 +220,7 @@ export class HeistScene {
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
     if (this.phase === 'play') {
       const k = this.run.kit;
-      if ((!this.api.coach?.active || this.api.coach.canFlash) && inp.btn('tool').pressed && this.mods.gadget(k.tool,'tool')) this.bus.emit('tool', k.tool);
+      if (k.tool && inp.btn('tool').pressed && this.mods.gadget(k.tool,'tool')) this.bus.emit('tool', k.tool);
       if (k.tool2 && inp.btn('tool2').pressed && this.mods.gadget(k.tool2,'tool','tool2')) this.bus.emit('tool', k.tool2);
     }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;

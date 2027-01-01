@@ -82,7 +82,7 @@ export class Van extends Body {
     if (this.nitro <= 0.02) this.dry = true; else if (this.nitro >= this.nitroMax * ESCAPE.nitroCell) this.dry = false;
     const wants = ctl.nitro && !this.dry; if (ctl.nitro && this.dry && !this.asked && !this.boosting) g.onDry?.(); this.asked = !!ctl.nitro;
     if (wants && !this.boosting) { this.boostMin = 0.3; g.onBoost?.(); }
-    this.boostMin = Math.max(0, this.boostMin - dt);
+    this.boostMin = this.nitro > 0 ? Math.max(0, this.boostMin - dt) : 0; // 喷空时结束这次点喷，免得刚回的气又被喷掉
     this.boosting = this.nitro > 0 && (wants || this.boostMin > 0);
     if (this.boosting) { this.nitro = Math.max(0, this.nitro - dt / 1.8); if (!this.nitro) this.boostMin = 0; }
     else this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.022 * gain);

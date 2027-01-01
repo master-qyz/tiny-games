@@ -84,7 +84,7 @@ export default class Life {
       const side=k==='patrol'?i?1:-1:a.side, p=g.crowd.add(k,a.runIn&&!behind&&k!=='granny'?v.s+P.start+i*off:s,side,i,a);
       if(!p) continue;
       a.team.push(p);
-      p.ride=k==='skate' ? a.board?'board':'kick' : k==='club'||k==='delivery'?'bike':k==='gang'?'moto':k==='patrol'?'pmoto':k;
+      if(k==='skate')p.ride=a.board?'board':'kick';
       if(behind) p.x=side*(g.track.half(v.s)-1);
     }
     if(k==='dogs') for(let i=0;i<6;i++) { const dog=g.crowd.add('dog',a.team[0].s,a.side,i,a); if(dog) dog.owner=a.team[0]; }
@@ -115,6 +115,10 @@ export default class Life {
           this.wait=null; this.reserved=0;
           // 忙着夹击，名额没空出来，换本趟还没有的另一出。
           a.kind=a.fallback; a.relief=true; if(!a.kind) { a.done=true; continue; }
+        }
+        // 慢车把散骑带得比预计更远时，等人真正开过去再让车队出场。
+        if(a.kind==='gang'&&g.crowd.list.some(p=>p.kind==='moto'&&p.s>=0&&p.atS>=v.s-K.group.back)) {
+          a.relief=true;continue;
         }
         this.startAct(a);
       }
@@ -216,9 +220,10 @@ export default class Life {
     const g=this.g,v=g.van,sd=p.side, t=p.act.time-(p.act.runIn?P.patrol:0), w=g.track.half(v.s), side=sd*(p.x-v.x), d=p.s-v.s;
     if (p.roof) {
       const u=g.t-p.roof;
-      p.s=v.s-v.hl*.38; p.x=v.x+sd*.48; p.y=v.h+Math.max(2.62,g.api.parcel?.roof||0)+Math.sin(Math.PI*unit(u/B.rise))*1.1;
+      // 仍按原来的时机松钩、归还追兵名额。贴在车侧喊话，车和人一起撤。
+      p.s=v.s-v.hl*.38; p.x=v.x+sd*(v.hw+K.side+K.rider.safe); p.y=0;p.speed=v.v;
       if(u>B.shout && !p.said) { p.said=true; g.floatVan(L('停车！我帽子呢？','Stop! Where’s my hat?'),'info'); }
-      if(u>B.cling || (u>B.rise && abs(v.vx)>B.shake)) { p.roof=0; p.wasRoof=true; g.crowd.fly(p); g.audio.play('whoosh'); }
+      if(u>B.cling || (u>B.rise && abs(v.vx)>B.shake)) { p.roof=0; g.crowd.fly(p); g.audio.play('whoosh'); }
       return;
     }
     if(p.act.runIn && t<0) {
@@ -229,8 +234,8 @@ export default class Life {
     const tx=clamp(v.x+sd*(v.hw+Math.max(B.gap,B.spread-t*B.close)),.5-w,w-.5);
     p.x=damp(p.x,tx,B.turn,dt); p.yaw=(tx-p.x)*.19;
     if (abs(d)<v.hl+B.front && abs(side)<v.hw+B.side && v.h<B.height) {
-      p.roof=g.t; p.hook=false; p.bikeX=p.x; p.bikeS=p.s; p.bikeT=g.t; p.carry=v.v*K.land*K.rider.pull; p.y=2.7;
-      g.audio.play('boing'); if(!p.act.yell) { p.act.yell=true; g.floatVan(L('借车顶一用！急转甩开','Roof patrol! Swerve!'),'info'); }
+      p.roof=g.t; p.hook=false;
+      g.audio.play('boing'); if(!p.act.yell) { p.act.yell=true; g.floatVan(L('靠边检查！急转甩开','Pull over! Swerve to break free!'),'info'); }
       return;
     }
     if(t>B.peak || this.cash>0 || this.tool && (this.tool!=='magnet'||p.hook) || t>B.hook && abs(v.vx)>B.break) { p.hook=false; g.crowd.fly(p); return; }

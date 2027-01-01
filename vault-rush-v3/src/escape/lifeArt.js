@@ -20,7 +20,7 @@ export class LifeArt {
   begin() { this.draws=0; this.cost=0; this.batch.begin(); }
   /** 这人连车在近、远两档最多多少面。换步子面数会变，按最多的那步算，分配才不会跟着脚步来回变 */
   price(p) {
-    const table=this.batch.people[p.face],toys=this.batch.toys,top=t=>t.top??=Math.max(...Object.values(t).map(o=>o.tris)),k=p.ride||p.kind,far=toys[k+'Far']?.tris||0;
+    const table=this.batch.people[p.face],toys=this.batch.toys,top=t=>t.top??=Math.max(...Object.values(t).map(o=>o.tris)),k=p.paint==null?p.ride||p.kind:p.ride+p.paint,far=toys[k+'Far']?.tris||0;
     p.price=[top(table[1])+far+K.parts,top(table[0])+(toys[k]?.tris||far)+K.parts]; return p.price;
   }
   /** 谁画、画哪一档，进画面时就定下来：画出来的一直画到开过去，换成近的就不再换回去。超预算只拦刚从远处进来的，不许半路消失 */
@@ -36,7 +36,7 @@ export class LifeArt {
       const need=(p.price||this.price(p))[0]; if(p.act||d>K.enter&&cost+need<=top){p.grade=1;cost+=need;}
     }
     for(const p of list) {
-      if(p.grade!==1)continue; const d=p.atS-v.s; if(!p.act&&(d>=K.near||d<-K.group.back))continue;
+      if(p.grade!==1)continue; const d=p.atS-v.s; if(!p.act&&(d>=(p.paint==null?K.walkNear:K.near)||d<-K.group.back))continue;
       const more=p.price[1]-p.price[0]; if(p.act||cost+more<=top){p.grade=2;cost+=more;}
     }
   }
@@ -80,7 +80,7 @@ export class LifeArt {
       const at=k==='phone'?p.start+p.dir*(K.phone+K.pole):p.start;
       g.track.matrix(this.root,at,p.side*(g.track.half(at)+p.lane),.18,k==='phone'?0:-sd*PI/2);
       const a=k==='phone'?0:.61;
-      this.c(B,a,1.6,0,.133,3.2,.133);
+      this.b(B,a,1.6,0,.133,3.2,.133);
       if(k==='wait') { this.b(U,a,2.4,0,.78,.89,.09); this.b(W,a,2.4,0,.52,.44,.1); }
       else this.b(Y,a,1.26,0,.15,.21,.15);
       this.root.copy(save);
@@ -112,26 +112,8 @@ export class LifeArt {
       if(k==='hotdog'&&d<K.shout) for(let j=-1;j<=1;j++)this.b(Y,j*.35,2.64+Math.sin(t*8+j)*.4,j*.6,.16,.22,.19,t*4);
       return;
     }
-    if(p.away || p.roof) {
-      if(p.away) {
-        const u=unit((g.t-p.away)/K.land);
-        if(u>.56) {
-          this.b(p.land>1?R:Y,0,-.19,0,2,.36,1.62);
-          if(p.land>1) { for(let i=-2;i<=2;i+=2)this.b(W,i*.41,-.17,0,.36,.38,1.66); this.b(B,.86,-1.42,0,.09,2.54,.092); }
-        }
-      }
-      const u=unit((g.t-(p.bikeT||p.away))/K.land), dest=(p.bikeS??p.fromS)+p.carry*u;
-      if(dest>v.s-K.mirror) {
-        const high=g.zoneAt(dest)==='street', top=high?K.canopy:.52;
-        save.copy(this.root);
-        const x=lerp(p.bikeX??p.from,sd*(g.track.half(dest)+(high?1.9:-.72)),u), w=g.ways;
-        g.track.matrix(this.root,dest,w?.has(dest)?w.walk(p,x,K.side,dest):x,top*u+Math.sin(u*PI)*4,PI*u*2,PI*u*2,0,scale);
-        this.vehicle(p.ride);
-        if(u>.56) this.b(high?A:Y,0,-.18,0,1.6,.34,2.29);
-        this.root.copy(save);
-      }
-    } else if(points.has(k)||k==='skate') this.vehicle(p.ride);
-    if(!p.away && !p.roof) {
+    if(points.has(k)||k==='skate')this.vehicle(p.paint==null?p.ride:p.ride+p.paint);
+    if(!p.away) {
       if(k==='delivery') this.vehicle('boxes',0,.9,-.64,Math.sin(p.wave*12)*.32);
       if(k==='patrol') {
         const flash=Math.sin(t*18)>0;
@@ -155,7 +137,7 @@ export class LifeArt {
   person(p,d) {
     const k=p.kind,g=this.g,v=g.van,pose=poseOf(p),s=p.act?K.star:K.scale, ride=pose==='ride', high=k==='selfie';
     const table=this.batch.people[p.face], foot=ride?.19:k==='skate'?.17:k==='juggle'?.42:0;
-    const near=table[0][pose],o=this.close?near:table[1][pose];
+    const id=p.paint==null?pose:pose+p.paint,near=table[0][id],o=this.close?near:table[1][id];
     p.lowRes=o!==near;
     p.high=(foot+Math.min(o.h,k==='granny'?1.94:2.05))*s*Math.cos(p.roll);
     this.draws=1; this.cost+=o.tris;
@@ -175,7 +157,7 @@ export class LifeArt {
     if(d>K.group.furniture)return;
     if(k==='cafe'||k==='chess') {
       if(p.i<2){this.b(H,0,.41,0,.55,.16,.47);this.b(H,0,.2,0,.37,.4,.32);}
-      if(k==='cafe') {this.c(W,-.34,.87,.25,.18,.26,.18);this.rod(F,-.34,.72,0,-.34,.79,.24,.14);}
+      if(k==='cafe') {this.b(W,-.34,.87,.25,.18,.26,.18);this.rod(F,-.34,.72,0,-.34,.79,.24,.14);}
       if(!p.i) {
         this.b(H,0,.69,.62,.78,.09,.62);this.b(B,0,.33,.62,.12,.66,.12);
         if(k==='chess')for(let j=0;j<4;j++)this.b(j%2?R:W,j*.17-.26,.78,.56+j%2*.17,.12,.1,.12);
@@ -184,7 +166,7 @@ export class LifeArt {
     if(k==='hop') for(const j of sides)this.b(j>0?Y:A,j*.18,.014,0,.32,.015,.35);
     if(k==='queue'&&!p.i) {
       this.b(R,0,.52,.83,.87,.93,.59);this.b(Y,0,1,.83,.98,.083,.72);
-      for(let j=-1;j<2;j++)this.c(W,.242*j,1.14,.83,.212,.23,.2);
+      for(let j=-1;j<2;j++)this.b(W,.242*j,1.14,.83,.212,.23,.2);
     }
   }
 }

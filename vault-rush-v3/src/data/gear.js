@@ -38,7 +38,7 @@ const T = {
   jammer: { name: L('信号干扰器', 'Jammer'), group: 'guard', desc: L('拖住安保公司的调度电话。', "Keeps the security company's phone busy."),
     at: [1, 4, 8], look: [L('耳机天线', 'Headset Antenna'), L('背负天线', 'Backpack Antenna'), L('旋转雷达', 'Spinning Radar')],
     say: (e) => L(`安保晚到 ${Math.round(e.timeBonus)} 秒`, `Security ${Math.round(e.timeBonus)}s later`), more: (a, b) => { const n = Math.round(b.timeBonus - a.timeBonus); return L(`安保再晚到 ${n} 秒`, `${n} more quiet second${n > 1 ? 's' : ''}`); } },
-  flash: { name: L('闪光弹', 'Flashbang'), group: 'guard', desc: L('震晕身边的保安。道具键上没放别的，就是它。', 'Stuns guards around you. It sits on the gadget key unless you pack another gadget.'),
+  flash: { name: L('闪光弹', 'Flashbang'), group: 'guard', desc: L('随身自带一颗，能震晕附近的保安。每升一级多带一颗。', 'Start with one flashbang to stun nearby guards. Each upgrade adds one more.'),
     at: [1, 3, 5], look: [L('胸挂闪光弹', 'Chest-Clip Flashbang'), L('弹链背带', 'Bandolier'), L('满挂弹带', 'Loaded Bandolier')],
     say: (e) => { const n = Math.round(e.flashN); return L(`每次带 ${n} 颗`, `Carry ${n} per job`); }, more: (a, b) => { const n = Math.round(b.flashN - a.flashN); return L(`多带 ${n} 颗`, `${n} more per job`); } },
   vest: { name: L('金蝉外套', 'Slip-Away Coat'), group: 'guard', desc: L('被抓住时脱掉外套就跑。', 'Grabbed? Leave them the coat and run.'),

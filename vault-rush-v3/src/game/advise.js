@@ -10,7 +10,7 @@ import { canBuy, next } from './eco.js';
 /** 没有特别的理由时说什么 */
 const PLAIN = {
   backpack: L('一趟多拿一点，就少跑一趟', 'More per trip means fewer trips'), gloves: L('拿得快，安静时间就够多拿几样', 'Grab faster and the quiet minutes go further'), exo: L('叠得高、抱着也跑得动', 'Taller stacks, lighter steps'), shoes: L('来回都在跑，跑得快最划算', "You run all night. Faster feet pay off"),
-  jammer: L('多几秒安静，多拿几样', 'A few more quiet seconds, a few more bags'), flash: L('被堵住的时候有后手', 'A way out when guards corner you'), vest: L('多一次脱身的机会', 'One more chance to slip away'),
+  jammer: L('多几秒安静，多拿几样', 'A few more quiet seconds, a few more bags'), flash: L('多带一颗，被堵住还能再闪一次', 'Carry one more flashbang for the next tight spot'), vest: L('多一次脱身的机会', 'One more chance to slip away'),
   cargo: L('车大了才装得下更多', 'More room, more loot'), engine: L('装满货也甩得掉警车', 'Outrun the cops with a full van'), armor: L('撞几下也不掉货', 'Take a few hits and keep the loot'), tires: L('急弯不打滑', 'Holds the road in tight turns'), nitro: L('关键时候一脚甩开', 'One kick when it counts'),
   power: L('背包更大，扛重货不拖脚', 'Bigger bag, lighter load'), combo: L('连着扫会越来越快', 'Chained scoops speed up'), arm: L('钱袋可以扔更远', 'Throw sacks from farther away'), apprais: L('每一单都多赚', 'More money on every job'), calm: L('弄出响声也不急', 'Noise matters less'), stall: L('保安更慢、来得更晚', 'Slower guards, later backup'),
   luck: L('保管箱更好开', 'Deposit boxes open easier'), escape: L('跑得更久', 'Run longer'), drift: L('过弯更稳', 'Steadier corners'), near: L('贴着车过去就有钱', 'Close shaves pay cash'), outlaw: L('敢多待，就多赚', 'Stay longer, earn more'), insure: L('失手也不心疼', 'A bust hurts less'),

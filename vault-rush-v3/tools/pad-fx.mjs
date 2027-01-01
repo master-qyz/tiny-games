@@ -89,7 +89,7 @@ try{
           T.sec(2.4);T.guard(p.x-2.4,p.z);T.tap('throw');T.sec(.56);
           if(!T.loose().some(l=>l.draw))throw Error('没有金条飞散');
           S.camera.position.set(p.x-1,5,p.z+7);S.camera.lookAt(p.x-2,1,p.z);S.camera.updateMatrixWorld();
-        }else{T.tap('tool');T.sec(.35);if(!e.kick.flash)throw Error('没闪光');e.kick.flash*=Math.exp(-.11*5.5);}
+        }else{T.tap('flash');T.sec(.35);if(!e.kick.flash)throw Error('没闪光');e.kick.flash*=Math.exp(-.11*5.5);}
         snap(id,[.2,.13,.6,.78]);T.undo();v.input.bot=null;
       }
       return o;

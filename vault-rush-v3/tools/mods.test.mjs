@@ -58,7 +58,7 @@ async function scene() {
   // 两单整的：博物馆待到响铃以后，信用社早走
   out.bots = []; for (const [place, over] of [['museum', 30], ['corner', 10]]) { await start({ place, ch: 7 }); const r = globalThis.__botRun({ skill: 'good', leave: 6, over }); out.bots.push([place, r.ended, r.stuck < 8, r.value > 0]); }
 
-  let S = await start({ place: 'corner', ch: 1 }); const P = S.player, at = { x: P.pos.x, z: P.pos.z }, stay = () => { P.pos.x = at.x; P.pos.z = at.z; P.inv = 1; };
+  let S = await start({ place: 'corner', ch: 1, kit: 'cape' }); const P = S.player, at = { x: P.pos.x, z: P.pos.z }, stay = () => { P.pos.x = at.x; P.pos.z = at.z; P.inv = 1; };
   // 塔顶捆着的东西：放下时先问插件
   { const h = S.carry; for (let i = 0; i < 2; i++) S.items.drop(S.take.make('gold', { kind: 'gold', how: 'hand', x: at.x, z: at.z }), at.x, .6, at.z, 0, 0, 0); run(1.2, {}, stay); let L = S.items.loose.filter((q) => q.type === 'gold'); out.gold = L.length; P.held = { kind: 'stack', bars: L.map((q) => { S.items.remove(q, true); return { h: q.h, it: q.item, j: 0, pop: 0 }; }), pend: 0, tx: 0, tz: 0, vx: 0, vz: 0, creak: 0, danger: 0, live: false, top: { item: S.take.make('cash', { kind: 'rack', how: 'hand' }), h: S.items.make('cash') } }; h.release('put'); out.untop = n.untop > 0 && !P.held; }
 

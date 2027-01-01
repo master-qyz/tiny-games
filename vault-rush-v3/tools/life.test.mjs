@@ -75,18 +75,22 @@ test('六条狗跟同一个主人跑，鹅一来就加快脚步；摩托党收�
 test('滑板搭车松手付一瓶，香蕉打滑后能站稳',()=>{
   const {g,play,tick,v}=make(),a=play('skate'); tick(51);assert.ok(a.team[0].grip);g.api.parcel.next=3;tick(5);assert.notEqual(a.team[0].roll,0); tick(72);assert.ok(a.paid);assert.ok(v.nitro>.1);assert.equal(a.team[0].roll,0);
 });
-test('两个追兵名额才能换一对骑警，钩子减速、碰车上顶，急转后落棚',()=>{
+test('两个追兵名额才能换一对骑警，钩子减速、贴车喊话，急转后让到路边',()=>{
   const {L,v,tick}=make(),a={kind:'patrol',s:300,side:1};L.acts=[a];L.wait=a;L.dispatch(3,2);assert.ok(!a.on);L.dispatch(3,1);assert.equal(a.team.length,2);tick(65);assert.ok(a.team.some(p=>p.hook));assert.ok(v.v<34);
-  const p=a.team[0];p.x=v.x-1.4;p.s=v.s;tick();assert.ok(p.roof);v.vx=7;tick(35);assert.ok(p.away && !p.roof);
+  const p=a.team[0];p.x=v.x-1.4;p.s=v.s;tick();assert.ok(p.roof);v.vx=7;for(let i=0;i<35;i++){tick();assert.ok(p.atY<=.5);}assert.ok(p.away && !p.roof);
 });
-test('夹道的后门、拖斗和滑出来的警车也躲开，拥堵时往上跳',()=>{
+test('夹道的后门、拖斗和滑出来的警车也躲开，拥堵时从两侧让',()=>{
   const {g,v,tick}=make(),c=Object.assign(new Body(COP),{s:v.s,x:6,v:32,hl:2.4,hw:1.1,yaw:1.25}).fit();
   g.solid.A.push(c); v.tail=5;
   const p=g.crowd.add('walk',v.s-v.hl-1,-1),b=g.crowd.add('walk',v.s,1);
   for(const q of [p,b]) { q.dir=1;q.step=0;q.lane=-7; }
-  v.v=0; tick();assert.ok(p.atY>=v.hull.y1);
+  v.v=0; tick();assert.ok(p.atY<=.5&&p.atX<=-v.hw-p.radius);assert.ok(b.atX<=-v.hw-b.radius&&b.atY<=.5);
   c.show={on:true,ox:-6,y:1}; g.storm.at_=()=>v.s;g.storm._ext=()=>({W:2.65,L:2.65});tick();
-  assert.ok(b.atY>=c.hull.y1+1);
+  for(let i=0;i<30;i++){
+    assert.ok(b.atY<=.5&&p.atY<=.5);
+    assert.ok(Math.abs(b.atX)>2.65+b.radius||Math.abs(b.atS-v.s)>2.65+b.extent);
+    tick();
+  }
 });
 test('平时行人和狗队同时出场，名额留得下；踩到弹簧会跳，扣锅会挥拳',()=>{
   const {g,play,tick}=make();
@@ -95,6 +99,27 @@ test('平时行人和狗队同时出场，名额留得下；踩到弹簧会跳�
   const a=play('dogs');assert.equal(g.crowd.list.filter(p=>p.kind==='dog').length,6);
   const p=a.team[0];p.s=g.van.s+10;g.api.parcel.flying=true;tick(2);assert.ok(p.atY>.18);
   g.api.parcel.flying=false;g.api.roadkit={kind:'wok', phase:'throw'};tick();assert.ok(p.cheer);
+});
+test('正式模型两档的衣服和车漆真的染过，骑警换轮后也守摩托面数',async()=>{
+  const {register}=await import('../src/art/gpt/index.js'),{StreetBatch,paints}=await import('../src/escape/lifeBatch.js'),T=await import('three');
+  for(const k of ['l_moto','l_pmoto','l_bike','p_rider','p_courier','p_elder','p_cop'])for(const f of ['', '_far'])register((await import('../src/art/gpt/'+k+f+'.js')).default);
+  const b=new StreetBatch({scene:new T.Scene()}),mesh=b.mesh,c=mesh.geometry.attributes.color;
+  const colors=o=>{
+    const {vertexStart:i,vertexCount:n}=mesh.getGeometryRangeAt(o.id);let r=0,g=0,h=0;
+    for(let j=i;j<i+n;j++){r+=c.getX(j);g+=c.getY(j);h+=c.getZ(j);}
+    return [r,g,h].map(x=>x.toFixed(2)).join('/');
+  };
+  assert.ok(paints.length>=4);
+  for(const far of [0,1])for(const who of ['rider','courier','elder','cop']) {
+    const ride=who==='rider'?'bike':who==='cop'?'pmoto':'moto',paint=new Set(),coat=new Set(),n=who==='cop'?2:paints.length;
+    for(let j=0;j<n;j++){
+      const toy=b.toys[ride+j+(far?'Far':'')];
+      assert.ok(toy.tris<=(far?420:1300),ride+' '+toy.tris);
+      paint.add(colors(toy));coat.add(colors(b.people[who][far]['ride'+j]));
+    }
+    assert.equal(coat.size,n,who+' 衣服 '+far);assert.equal(paint.size,n,ride+' 车漆 '+far);
+  }
+  mesh.dispose();
 });
 test('远近和步态共一批，换步不重写顶点或索引，口型和衣服在近景保留',async()=>{
   const T=await import('three'),{StreetBatch,poseOf}=await import('../src/escape/lifeBatch.js');
@@ -134,10 +159,81 @@ test('提前入画的骑行队、摩托党、轮椅会在车前跟跑，不排�
     if(kind==='chair')assert.ok(a.turn);
   }
 });
-test('从车顶越过去的街坊要跨过超载的货堆',()=>{
+test('超载货堆和两扇后门一起留在街坊身侧',()=>{
   const {g,v,tick}=make(),p=g.crowd.add('walk',v.s,1);
   v.roof={height:1.75}; v.v=0; p.dir=1; p.step=0; p.lane=-7; tick();
-  assert.ok(p.atY>=v.hull.y1+v.roof.height);
+  assert.ok(p.atY<=.5&&p.atX>v.hw+p.radius);
+  const q=g.crowd.add('walk',v.s-v.hl-.96,-1);q.dir=1;q.step=0;q.lane=-7;tick();
+  assert.ok(q.atY<=.5&&q.atX< -v.hw-q.radius);
+});
+test('提前一秒多侧让，方向取近侧，车身经过街坊时车速和车位照旧',()=>{
+  for(const sd of [-1,1]) {
+    const {v,g,tick}=make(),p=g.crowd.add('walk',v.s+55,sd);
+    p.lane=-6.65;p.dir=1;p.step=0; let started=0,old;
+    for(let i=0;i<58;i++) {
+      tick();
+      if(old!=null)assert.ok(Math.abs(p.atX-old)<=K.yield.rush*dt+1e-7);
+      if(!started&&p.atX*sd>.4)started=(p.s-v.s)/v.v;
+      assert.ok(p.atY<=.5&&p.atX*sd>0);
+      if(Math.abs(v.s-p.atS)<v.hl+p.radius)assert.ok(p.atX*sd>=v.hw+p.radius);
+      old=p.atX;
+    }
+    assert.ok(started>=1&&started<=1.5);assert.equal(v.x,0);assert.equal(v.v,34);
+  }
+});
+test('两边全堵先停，横穿车离开才接着走；不能闪到另一头',()=>{
+  const {g,v,tick}=make();v.v=0;
+  const p=g.crowd.add('bike',v.s+10,1),c=Object.assign(new Body(CAR),{s:v.s+19,x:0,yaw:Math.PI/2,hw:1.25,hl:12}).fit();
+  g.solid.A.push(c);let s=p.s;
+  for(let i=0;i<45;i++) {
+    tick();assert.ok(p.atY<=.5&&p.atS+p.extent<c.s-c.hull.es);assert.ok(Math.abs(p.atS-s)<=K.cycle*dt+.01);s=p.atS;
+  }
+  assert.ok(p.rest>K.yield.brake);c.gone=true;tick(30);assert.ok(p.atS>s+K.cycle);
+});
+test('两轮车先排数量和花色，演出每人不同，摩托党前后不加散骑',()=>{
+  const {g,play,L,v}=make(),C=g.crowd;
+  for(const kind of ['gang','club','patrol']) {
+    const a=play(kind);assert.equal(a.team.length,new Set(a.team.map(p=>p.paint)).size);
+    for(const p of a.team)p.s=-99;
+  }
+  L.acts=[{s:555,kind:'gang'}];assert.equal(C.wheels(450,true),false);assert.equal(C.wheels(565,true),false);
+  L.acts=[];g.fin.sd=5000;g.plan.cross.clear();g.zoneAt=()=>'street';
+  const seen={bike:new Set(),moto:new Set()};let first;
+  for(let i=0;i<260;i++) {
+    v.s+=16;
+    for(const p of C.list)if(p.s<v.s-20)p.s=-99;
+    Crowd.prototype.fill.call(C);
+    for(const k of Object.keys(seen)) {
+      const group=C.list.filter(p=>p.s>0&&p.kind===k);assert.ok(group.length<=2);
+      assert.equal(new Set(group.map(p=>p.paint)).size,group.length);for(const p of group)seen[k].add(p.paint);
+    }
+    for(const p of C.list.filter(p=>p.s>0&&!p.i&&!['bike','moto'].includes(p.kind)&&(!first||p.start>first.s)).sort((a,b)=>a.start-b.start)){
+      const key=p.kind+'/'+p.face;assert.notEqual(first?.key,key);first={s:p.start,key};
+    }
+  }
+  for(const set of Object.values(seen))assert.ok(set.size>=4);
+});
+test('散骑让车耽搁了，等真从镜头里开过去再请摩托党',()=>{
+  const {g,L,v}=make(),a={s:v.s+32,kind:'gang',side:-1},C=g.crowd;
+  L.acts=[a];const m=C.add('moto',v.s-12,1);
+  m.atS=v.s+5;L.update(dt);assert.ok(!a.on);assert.equal(C.wheels(v.s+K.far,true),false);
+  m.atS=v.s-K.mirror;L.update(dt);assert.ok(a.on);assert.equal(a.team.length,K.gang);
+  v.s+=K.far*2;for(const p of a.team)p.atS=v.s+6;
+  assert.equal(C.wheels(v.s+K.far,true),false);
+});
+test('横穿车从两边进来时先停在车头以外，不能穿进车里再出来',()=>{
+  for(const sd of [-1,1]) {
+    const {g,v,tick}=make();v.v=0;
+    const p=g.crowd.add('walk',v.s+18,sd),c=Object.assign(new Body(CAR),{s:p.s,x:sd*20,cross:1,vx:-sd*12,yaw:-sd*Math.PI/2,hw:1,hl:2.6}).fit();
+    p.lane=.5;p.step=0;p.dir=sd;g.solid.A.push(c);
+    let last;
+    for(let i=0;i<65;i++) {
+      c.x+=dt*c.vx;c.fit();tick();
+      if(last)assert.ok(Math.hypot(p.atX-last.x,p.atS-last.s)<=dt*K.yield.rush+.001);
+      assert.ok(Math.abs(p.atS-c.s)>=c.hull.es+p.radius||Math.abs(p.atX-c.x)>=c.hull.ex+p.radius);
+      assert.ok(p.atY<=.5);last={x:p.atX,s:p.atS};
+    }
+  }
 });
 test('街坊画出来就一直画到开过去：预算再紧、脚步再变，也不许半路消失或来回换模型',async()=>{
   const {LifeArt}=await import('../src/escape/lifeArt.js'),{LIFE:K}=await import('../src/data/tune.js');

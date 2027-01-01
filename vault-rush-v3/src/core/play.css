@@ -82,6 +82,13 @@
 .t-throw { --c: 22, 98, 92; right: 112px; bottom: 4px; width: 78px; height: 78px; }
 .t-tool2 { --c: 103, 62, 140; right: 102px; bottom: 92px; width: 64px; height: 64px; }
 @media (max-width: 374px) and (orientation: portrait) { .t-tool2 { bottom: 194px; right: 20px; } }
+.t-flash { --c: 35, 88, 132; right: 102px; bottom: 176px; width: 58px; height: 58px; }
+.t-flash b { font-size: 12px; } .t-flash em { top: auto; right: -5px; bottom: -4px; min-width: 21px; padding: 0 4px; font-size: 15px; line-height: 21px; }
+.t-flash[data-m=idle] { filter: grayscale(1); --c: 60, 60, 60; }
+.t-flash .coach-hand { left: 16%; top: 0; rotate: 180deg; width: 32px; height: 40px; }
+@media (orientation: portrait) and (max-width: 760px) { .t-flash { right: 24px; bottom: 198px; } }
+@media (max-width: 374px) and (orientation: portrait) { .t-flash { bottom: 270px; } }
+@media (max-height: 480px) and (orientation: landscape) { .t-flash { right: 182px; bottom: 98px; } }
 .t-tool { --c: 164, 104, 14; right: 18px; bottom: 114px; width: 70px; height: 70px; } .t-tool b, .t-tool2 b { font-size: var(--fs-1); }
 /* 竖着拿的窄屏：“放下”键会压在摇杆右半边上，按右走变成把货放下。摇杆靠左一点，放下键小一号、抬高一格 */
 @media (max-width: 374px) and (orientation: portrait) { .t-base { left: calc(80px + var(--sl)); } .t-throw { width: 64px; height: 64px; right: 102px; bottom: 86px; } }

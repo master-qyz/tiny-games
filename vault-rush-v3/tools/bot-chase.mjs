@@ -54,7 +54,7 @@ export function install() {
         if ((g.s === 'windup' || g.s === 'lunge') && bd < 4.2 && !rolled.has(g.g)) { rolled.set(g.g, now); if (rnd() < K.dodge) { let s = ux * dz - uz * dx > 0 ? 1 : -1; if (rnd() < 0.25) s = -s; const back = rnd() < 0.3 ? 1 : 0.25; jx = -uz * s - ux * back; jz = ux * s - uz * back; const q = Math.hypot(jx, jz); jx /= q; jz /= q; if (!S.grid.los(p.x, p.z, p.x + jx * 0.9, p.z + jz * 0.9, 0.5)) { jx = uz * s; jz = -ux * s; } jukeT = U(0.35, 0.6); } else slowT = Math.max(slowT, 0.25); }
         if (rolled.has(g.g) && now - rolled.get(g.g) > 1.1) rolled.delete(g.g);
       }
-      if (tool > 0) { tool -= dt; b.tool = true; }
+      if (tool > 0) { tool -= dt; b.flash = true; }
       if (jukeT > 0) { jukeT -= dt; dx = jx; dz = jz; mag = 1; } else if (slowT > 0) { slowT -= dt; mag = Math.min(mag, 0.35); ev.wait += dt; }
       // 卡在柜子角上：贴着脚印走；还不行就随手换个方向蹭
       if (mag > 0.4 && Math.hypot(p.x - lx, p.z - lz) < 0.9 * dt) { jam += dt; if (jam > 1) { const a = U(-2.2, 2.2), c = Math.cos(a), s = Math.sin(a), x = dx; jx = x * c - dz * s; jz = x * s + dz * c; jukeT = 0.35; jam = 0.4; tries++; } } else jam = Math.max(0, jam - dt * 0.6); lx = p.x; lz = p.z; ev.far = Math.max(ev.far, jam);
@@ -94,7 +94,7 @@ export function install() {
       // 保安：看到起手就往旁边让，没地方让就退；守门的先引他出手再绕
       let g = null, bd = 9; for (const q of S.guards.list) { if (q.stun > 0 || q.state === 'recover' || q.state === 'enter') continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && S.grid.los(q.x, q.z, p.x, p.z, 0.05)) { bd = d; g = q; } }
       if (!g || P.inv > 0.4) return;
-      if (K.flash && S.haz.flashes > 0 && bd < K.flash && (g.state === 'windup' || C.shieldLeft === 0)) { b.tool = (S.t * 6) % 1 < 0.5; }
+      if (K.flash && S.haz.flashes > 0 && bd < K.flash && (g.state === 'windup' || C.shieldLeft === 0)) { b.flash = (S.t * 6) % 1 < 0.5; }
       if (g.state === 'windup') g.seenAt = S.t - g.t; const hot = (g.state === 'windup' || g.state === 'lunge') && S.t - (g.seenAt ?? S.t) > K.dodge; // 从起手那一刻算反应时间
       if (hot && bd < 3.6) {
         const ax = (p.x - g.x) / bd, az = (p.z - g.z) / bd, m = [[ax, az]]; for (const k of [1.2, 0.5]) for (const s of [side, -side]) { const x = ax - az * k * s, z = az + ax * k * s, l = Math.hypot(x, z); m.push([x / l, z / l]); }
@@ -111,7 +111,7 @@ export function install() {
     const reach = (T) => { if (!T) return false; if (!(reachT > S.t)) { reachT = S.t + 1; const f = S.grid.distField(P.pos.x, P.pos.z, 0.42); reachOK = [[0, -1], [0, 1], [1, 0], [-1, 0]].some(([x, z]) => S.grid.dist(f, T.x + x, T.z + z) < 1e6 && S.grid.los(T.x + x, T.z + z, T.x + x * 0.7, T.z + z * 0.7, 0.05)); } return reachOK; }; let reachT = -1, reachOK = false;
     /** 这一刻想按什么。单独拿出来，让真点真按的走查也能用同一个脑子 */
     const think = () => {
-      let b = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false };
+      let b = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, flash: false };
       if (S.phase === 'play') {
         const T0 = S.level.trophy, want = !o.none && !run.chase.took && (P.held || reach(T0)) && (o.take > 0 ? S.time < o.take : S.alarm && C.since > 2.5), T = S.level.trophy;
         if (run.chase.took) flee(b);

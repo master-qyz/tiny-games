@@ -134,7 +134,7 @@ export class Ways {
     return -Math.atan((this.ground(s,x+1)-this.ground(s,x-1))*.5);
   }
   // 两边的墙不对称。街坊只在进岔口时选一次边，躲车、起跳和落地都在这一边。
-  walk(p,x,r,s=p.s) {
+  walk(p,x,r,s=p.s,out=null) {
     if(!this.easy && !p.branch && s>=this.a-K.approach && s<this.b) p.branch=Math.sign(x)||p.side||this.chosen||1;
     const sd=p.branch||Math.sign(x)||1,l=this.at(s,sd),q=this.bounds(s,sd);
     let lo=q.lo, hi=q.hi;
@@ -151,10 +151,15 @@ export class Ways {
       let span=l.w;
       if(l.kind==='river') span=l.w*K.bank-K.pier;
       if(l.kind==='mall') span-=K.display;
-      if(l.kind==='site') span=K.bore;
+      if(l.kind==='site') {
+        // 管道前后也给车头留位置。走出管道就可以沿工地两边走了。
+        const gap=Math.abs(s-l.a-K.apron-K.pipe)-K.pipeHalf;
+        span=lerp(K.bore,l.w,unit((gap-K.pad-r)/(K.taper-K.pipeHalf)));
+      }
       lo=lerp(lo,l.x-span,k); hi=lerp(hi,l.x+span,k);
     }
-    r=Math.min(r+C.verge,(hi-lo)/2);
+    r=Math.min(r+(out?0:C.verge),(hi-lo)/2); // 让车时可以踩到路肩上，身体仍要整个留在墙内
+    if(out){out.lo=lo+r;out.hi=hi-r;}
     return clamp(x,lo+r,hi-r);
   }
   eye(s,x) {

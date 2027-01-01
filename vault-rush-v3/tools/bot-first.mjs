@@ -7,10 +7,10 @@ export function pupil(seed,wander=false) {
   const V = globalThis.__vr, S = V.cur, C = S.api.coach, dt = 1/30, p = S.player.pos, stages = {}, order = [], errors = [];
   let state = seed, last, reaction, wrong, age = 0, step = 0, path, next, t = 0, spin = 0, half = false, strong = false, max = 0, helpAt = 0, bigAt = 0;
   function rand() { state = (Math.imul(state,1664525)+1013904223)>>>0; return state/4294967296; }
-  const press = { move:{x:0,y:0}, run:false, action:false, throw:false, tool:false };
+  const press = { move:{x:0,y:0}, run:false, action:false, throw:false, flash:false };
   function tick() {
     if (S.phase !== 'play') return false;
-    const a = C.stage, b = press, m = b.move; b.action = b.tool = b.throw = b.run = false; m.x = m.y = 0;
+    const a = C.flashHint > 0 ? 'flash' : C.stage, b = press, m = b.move; b.action = b.flash = b.throw = b.run = false; m.x = m.y = 0;
     if (a !== last) { order.push([a,+t.toFixed(2)]); age = 0; reaction = 1+rand(); wrong = rand() < .35 ? rand()*.65+.2 : 0; last = a; step = 0; }
     stages[a] = (stages[a] || 0)+dt; t += dt; age += dt;
     if (wander) {
@@ -31,7 +31,7 @@ export function pupil(seed,wander=false) {
       else if (['scoop','stack','drive'].includes(a)) b.action = true;
       else if (a === 'lift') b.action = step++%30 < 4;
       else if (a === 'toss') b.throw = step++%30 < 4;
-      else if (a === 'flash') b.tool = step++%30 < 4;
+      else if (a === 'flash') b.flash = step++%30 < 4;
     }
     V.input.bot = b; V.step(dt);
     if (!C.armed && S.time !== S.run.time && !errors.length) errors.push('未装车已走钟');

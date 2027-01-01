@@ -34,7 +34,6 @@
 .eh.boost .ds-face .fc { stroke: var(--tl); stroke-width: 4; } .eh.boost .ds-face .ni { stroke: #c8fff4; } .eh.boost .ds-sp b { color: #c8fff4; } .eh.dry .ds-ic.r { opacity: .4; }
 /* 喷空以后到攒满一格之前，氮气那条是灰的。这时按了抖一下 */
 .eh.dry .ds-face .ni { stroke: #7d8f98; } .eh.dry .dr.ni .ebar i { background: #7d8f98; }
-.ds-face .ni.short, .dr.ni .ebar i.short { animation: ni-short .3s ease-out; } @keyframes ni-short { 25% { opacity: .2; } 50% { opacity: 1; } 75% { opacity: .2; } }
 .eh.mid { --hp: #ff9440; } .eh.low { --hp: #ff4a26; } .eh.low .ds-ic.l, .eh.low .dr.hp .ic { animation: ehLow .4s ease-in-out infinite alternate; } .eh.low .ds-face .fc { stroke: #ff4a26; } @keyframes ehLow { to { color: #ffe2a0; scale: 1.18; } }
 
 /* 键位：右下角，冷却画在字下面一条 */

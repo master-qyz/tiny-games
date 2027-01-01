@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // 后视镜从主镜头中途插进来，回来后又遇到受光材质。每次切换都不能改正在读的相机表。
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,4 +29,9 @@ test('公路池和镜中替身用世界坐标，镜头切回不改没动的实�
     assert.equal(m.matrixAutoUpdate,false);assert.equal(m.matrixWorldAutoUpdate,false);assert.equal(m.count,1);assert.equal(m.instanceMatrix.array[14],-4);assert.equal(m.geometry,mesh.geometry);
   }
   assert.equal(mesh.instanceMatrix,attr);assert.equal(attr.version,v);assert.notEqual(attr,c.mirror[0].instanceMatrix);
+});
+test('路上界面播的每个小动画都登记过，写错名字当场就红',()=>{
+  const code=readFileSync(new URL('../src/escape/hud.js',import.meta.url),'utf8'),table=/const\s+(\w+)\s*=\s*\{[^;]*?knock\b[\s\S]*?\};/.exec(code);assert.ok(table,'找不到动画表');
+  const names=[...code.matchAll(/\bplay\([^()]*?(?:\([^()]*\))?[^()]*?,\s*'(\w+)'/g)].map(m=>m[1]);assert.ok(names.length>3);
+  for(const n of names)assert.match(table[0],new RegExp('\\b'+n+'\\s*:'),n);
 });

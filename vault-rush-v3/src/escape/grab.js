@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, damp, makeRng, smooth } from '../core/util.js';
 import { LIFE } from '../data/tune.js';
-import { clearCars } from './lifeSafe.js';
+import { clearCars, traffic } from './lifeSafe.js';
 import { CHUNK } from './routes.js';
 import { reacher, hatman, cook, balcony, reachArm } from './people.js';
 
@@ -34,7 +34,7 @@ export class Grabbers {
   _slot() { for (const p of this.list) if (!p.on) return p; return null; }
   _add(s, side, off, col) {
     const p = this._slot(); if (!p) return null; const g = this.g, r = this.rng, w = g.track.half(s), eta = Math.max(0.12, (s - g.van.s) / Math.max(12, g.van.v)), to = w + 0.55 + r() * 0.8;
-    p.on = true; p.bus = null; p.off = 0; p.k = KINDS[(r() * KINDS.length) | 0]; p.s = s; p.side = side; p.x = side * (w + off); p.x1 = side * to; p.y = 0.18; p.mode = 'run'; p.t = 0; p.sp = clamp((off + w - to) / eta, 4.5, 15); p.trig = -0.6 - r() * 4; p.hop = 0.7 + r() * 0.7; p.ph = r() * 6.28; p.yaw = -side * 1.57; p.col = col || COL[(r() * COL.length) | 0]; this.n++; return p;
+    p.on = true; p.atS=-99;p.branch=p.rest=p.skip=p.bank=0; p.bus = null; p.off = 0; p.k = KINDS[(r() * KINDS.length) | 0]; p.s = s; p.side = side; p.x = side * (w + off); p.x1 = side * to; p.y = 0.18; p.mode = 'run'; p.t = 0; p.sp = clamp((off + w - to) / eta, 4.5, 15); p.trig = -0.6 - r() * 4; p.hop = 0.7 + r() * 0.7; p.ph = r() * 6.28; p.yaw = -side * 1.57; p.col = col || COL[(r() * COL.length) | 0]; this.n++; return p;
   }
   /** 店门里接着往外涌：车开到哪儿涌到哪儿 */
   _busy(s,d) { for(const p of this.g.crowd.list) if(p.side===d && Math.abs(p.s-s)<LIFE.spare)return true; return false; }
@@ -64,8 +64,9 @@ export class Grabbers {
   update(dt) {
     this.t += dt; const g = this.g, van = g.van, r = this.rng, busy = this.hot > 0; this.wave = damp(this.wave, busy ? 1 : 0, busy ? 14 : 2.5, dt);
     if (busy) { this.hot -= dt; if (!g.over) this._fill(); }
+    if(this.list.some(p=>p.on))traffic(g);
     for (const p of this.list) {
-      p.atS=-99; if (!p.on) continue; p.t += dt; const ds = p.s - van.s; if (ds < -56) { p.on = false; continue; }
+      if (!p.on) continue; p.t += dt; const ds = p.s - van.s; if (ds < -56) { p.on = false; continue; }
       let bob = 0, pitch = 0, yaw = p.yaw, roll = 0;
       if (p.mode === 'run') { // 从店门冲到路沿
         const d = p.x1 - p.x, st = p.sp * dt; if (Math.abs(d) <= st) { p.x = p.x1; p.mode = 'wait'; } else p.x += Math.sign(d) * st; bob = Math.abs(Math.sin(p.t * 13 + p.ph)) * 0.22; pitch = -0.3; roll = Math.sin(p.t * 13 + p.ph) * 0.12;
@@ -77,7 +78,7 @@ export class Grabbers {
       if (p.bus) {
         if (p.t < 0) continue;
         const u = Math.min(1,p.t / .18), c = p.bus; p.s0 = c.s + Math.cos(c.yaw) * p.window; p.x0 = c.x + p.side * (c.t.hw + .61);
-        if (u < 1) { const q = this.pools[p.k]; p.col.toArray(q.cull.tint,q.n * 3); clearCars(g,p,p.s0,p.x0,c.y+p.y0,.45); q.push(g.track.matrix(_m,p.atS,p.atX,p.atY,p.side * Math.PI/2,-1.55,0,.55)); continue; }
+        if (u < 1) { const q = this.pools[p.k]; p.col.toArray(q.cull.tint,q.n * 3); clearCars(g,p,p.s0,p.x0,c.y+p.y0,.45,dt); q.push(g.track.matrix(_m,p.atS,p.atX,p.atY,p.side * Math.PI/2,-1.55,0,.55)); continue; }
         p.bus = null; p.t = 0;
       }
       if (p.mode === 'leap') {
@@ -87,7 +88,7 @@ export class Grabbers {
         const lie = p.k < 2 ? 1 - smooth(clamp((p.t - 0.35 - p.hop * 0.2) * 3, 0, 1)) : 0; pitch = -1.42 * lie - (1 - lie) * (0.35 + 0.35 * Math.sin(p.t * 11 + p.ph)); bob = 0.22 * lie + (1 - lie) * Math.abs(Math.sin(p.t * 9 + p.ph)) * 0.38; yaw = p.yaw + (1 - lie) * Math.sin(p.t * 2.6 + p.ph) * 1.9; roll = lie * Math.sin(p.t * 22) * 0.16;
       }
       if (p.mode === 'leap' || p.mode === 'grab') this._bump(p, ds, dt);
-      const q = this.pools[p.k]; p.col.toArray(q.cull.tint, q.n * 3); clearCars(g,p,p.s,p.x+p.off,p.y+bob,.49+Math.abs(Math.sin(pitch))*1.45); q.push(g.track.matrix(_m, p.atS, p.atX, p.atY, yaw, pitch, roll));
+      const q = this.pools[p.k]; p.col.toArray(q.cull.tint, q.n * 3); clearCars(g,p,p.s,p.x+p.off,p.y+bob,.49+Math.abs(Math.sin(pitch))*1.45,dt); q.push(g.track.matrix(_m, p.atS, p.atX, p.atY, yaw, pitch, roll));
     }
     for (const b of this.balcs) if (b.on) { // 小阳台像布谷鸟钟一样从墙里弹出来
       b.t += dt; const ds = b.s - van.s; if (ds < -56) { b.on = false; continue; } if (b.t <= 0) continue; const w = g.track.half(b.s) + 4.62, u = b.t / 0.42, k = u < 1 ? 1 - Math.pow(1 - u, 3) * Math.cos(u * 7) : 1;
