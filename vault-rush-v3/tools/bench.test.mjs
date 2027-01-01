@@ -36,7 +36,7 @@ test('网址直达，读旧档、处理上次离开、关报告和自动存盘�
   original.d.cash=7654; original.depart(createRun(original.d)); original.save();
   const main=JSON.parse(store.getItem(KEY)); main.v--; const before=JSON.stringify(main);
   store.setItem(KEY,before); store.setItem(BAK,'旧备份');
-  assert.ok(preview(temp,store)); assert.equal(temp.storage,null); assert.equal(temp.d.cash,765);
+  assert.ok(preview(temp,store)); assert.equal(temp.storage,null); assert.equal(temp.d.cash,12246);
   assert.ok(temp.d.out); temp.resumeOut(); temp.save(); temp.flushNow();
   assert.equal(store.getItem(KEY),before); assert.equal(store.getItem(BAK),'旧备份');
 });

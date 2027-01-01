@@ -76,7 +76,7 @@ export class Tokens {
   }
   /** 背包满了：说一声，走开再说 */
   _stop() { if (this.full) return; this.full = true; this._flush(); const S = this.S; S.audio.play('bagfull'); S.floatP(L('背包满了！', 'Bag full!'), 'info', 0.95); }
-  _flush() { if (!this.got) return; const S = this.S; S.floatP(`${L('金虎币', 'Tiger Coin')} ×${this.got}  +${money(this.sum)}`, 'gold', 1); S.audio.play('total', { vol: 0.4 }); this.total += this.got; this.got = this.sum = this.gotT = 0; }
+  _flush() { if (!this.got) return; const S = this.S; S.floatP(`${L('金虎币', 'Tiger Coin')} ×${this.got}  +${money(this.sum,true)}`, 'gold', 1); S.audio.play('total', { vol: 0.4 }); this.total += this.got; this.got = this.sum = this.gotT = 0; }
   _draw() {
     let n = 0; for (const c of this.list) {
       let x = c.x, y = c.y, z = c.z, pitch = 0, s = 1;

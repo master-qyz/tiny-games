@@ -50,9 +50,15 @@ const kindOf = (run) => { const p = run.plan; return p.big ? 'big' : p.mini ? 'm
 function perks(d, run, net, ok) {
   const st = run.stats, t = d.tal.apprais || 0, n = decor(d), row = (id, k, label) => ({ id, label, v: Math.round(net * k) });
   return [
-    row('star', ok ? run.stars * st.starPay : 0, L(`通缉加成 ${run.stars} 星`, `Wanted bonus, ${run.stars} star${run.stars === 1 ? '' : 's'}`)), row('wind', ok ? run.wind?.pay || 0 : 0, L(`风声加成 ${run.wind?.lv} 级`, `Heat bonus, level ${run.wind?.lv}`)), 
-    row('apprais', t * TAL.apprais.sell, L('火眼金睛', 'Keen Eye')), row('plaza', n * ECO.site, L(`老街 ${n} 样摆设`, `${n} street decoration${n === 1 ? '' : 's'}`)),
+    row('star', ok ? run.stars * st.starPay : 0, L(`通缉加价 ${run.stars} 星`, `Wanted bonus, ${run.stars} star${run.stars === 1 ? '' : 's'}`)), row('wind', ok ? run.wind?.pay || 0 : 0, L(`风声加价 ${run.wind?.lv} 级`, `Heat bonus, level ${run.wind?.lv}`)), 
+    row('apprais', t * TAL.apprais.sell, L('火眼金睛', 'Keen Eye')), row('plaza', n * ECO.site, L(`街坊摆设加价 ×${n}`, `Street decor bonus ×${n}`)),
   ].filter((x) => x.v > 0);
+}
+/** 退出也算失手。确认框和小票按同一车货算没收金额，避免两处各自取整。 */
+export function cargoPay(d, run, ok, quit = run.quit) {
+  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), same = run.plan.lamp || (!run.chainN && DECK.includes(run.night.kind));
+  const kept = ok ? 1 : (run.stats.keep ?? LOSS.keep) * (quit && same ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
+  return { gross, lost, kept, net };
 }
 /** 上一单里哪样顶到了上限，给建议条用：背包几乎趟趟装满、金条叠到顶、车塞满 */
 function limits(run) { const bag = goods(run).reduce((a, c) => a + (LOOT[c.type]?.bag || 0) * (c.n || 1), 0), full = bag / (run.stats.bagCap || 1); return { bag: run.trips > 0 && full >= run.trips * .7, stack: run.bestStack >= run.stats.stackMax, van: !!run.vanFull }; }
@@ -61,16 +67,16 @@ function limits(run) { const bag = goods(run).reduce((a, c) => a + (LOOT[c.type]
 export function settle(save, run) {
   if (run.settled) return run.sum; if (run.plan.act || run.warOf) throw new Error('零号金库三幕和战书不结算，走 state.close');
   const d = save, { place, plan, no, ch, tier } = run, st = d.street, quit = run.quit, empty = !quit && !run.busted && (run.empty || isEmpty(run)), ok = !empty && won(run), lost0 = !ok && !empty, night = !!DECK.includes(run.night.kind) && !run.chainN, bank = place.kind === 'bank' && !plan.mini;
-  const pages = tabs(d); run.settled = true; run.ok = ok; run.empty = empty; const from = st.show.length, load = goods(run), first = d.stat.runs === 0, last = st.snap, used = newly(d), SAVE = run.stats.keep ?? LOSS.keep;
+  const pages = tabs(d); run.settled = true; run.ok = ok; run.empty = empty; const from = st.show.length, load = goods(run), first = d.stat.runs === 0, last = st.snap, used = newly(d);
 
   // —— 1. 钱。失手留六成（狡兔三窟再多保几成）；同一副牌中途退出，每多退一次再打一次对折
   const groups = {}; for (const c of manifest(run)) { const g = (groups[c.type] ||= { type: c.type, name: c.name || LOOT[c.type]?.name || '', n: 0, value: 0 }); g.n += c.n || 1; g.value += c.value; }
-  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && (night || plan.lamp) ? LOSS.quit ** d.night.quits : 1), retained = Math.round((gross - lost) * kept), net = Math.round(retained * run.mult);
+  const { gross, lost, kept, net } = cargoPay(d,run,ok || empty), retained = net;
   const tricks = ok ? Math.min(Math.round(run.nearCash), Math.round(run.stuntCash || 0)) : 0, near = { n: run.nearMiss, v: ok ? Math.round(run.nearCash) - tricks : 0 }, stunt = { n: tricks ? run.stunts || 0 : 0, v: tricks }, B = BOUNTIES[run.night.bounty], job = { id: run.night.take ? run.night.bounty : null, ok: ok && run.night.take && !!run.jobOk, v: 0, text: run.night.take ? say(B?.name) || run.night.bounty : '' }; if (job.ok) job.v = run.night.pay;
-  const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
+  const extra = (run.whole?.lines || []).map(x => x.id === 'fine' ? { ...x, v:Math.round(x.v * net / (gross || 1)) } : x).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
   for (const x of perks(d, run, net, ok)) over(x.label, x.v, x.id);
   if (ok && run.chainN > 1) over(L(`连环劫第 ${run.chainN} 站`, `Heist Spree, Stop ${run.chainN}`), Math.round((CHAIN.bonus[run.chainN - 1] || 0) * run.par));
-  if (ok && run.bigHome && BIGJOBS[plan.big] && !d.story.got[plan.big]) over(L('报馆买断独家照', 'Exclusive photo rights'), photoPay(BIGJOBS[plan.big].ch), 'photo');
+  if (ok && run.bigHome && BIGJOBS[plan.big] && !d.story.got[plan.big]) over(L('独家照片', 'Exclusive photo'), photoPay(BIGJOBS[plan.big].ch), 'photo');
   if (ok && plan.mini) over(L('街坊们凑的', 'From the Neighbors'), Math.round(FINALE.miniPay * run.par));
   const loan = run.kit.loan, returned = !quit && loan && (run.kitUse?.[loan]?.n > 0 || run.usedKit?.[loan]) ? ITEMS[loan].from[0] : null;
   const plus = () => net + near.v + stunt.v + job.v + extra.reduce((a, x) => a + (x.over ? x.v : 0), 0);
@@ -82,6 +88,7 @@ export function settle(save, run) {
     over(L('街坊凑的修理费','Neighbors’ repair fund'),need - d.cash - plus(),'gift');
   }
   const total = plus(), bill = [], cash = { before: d.cash, after: 0 }, owe = Math.min(st.owe, total); // 欠王婶的先从这一单里扣，扣不完下一单接着扣，钱不会变负
+  if (owe) bill.push({ label:L('还王婶的欠款','Repayment to Auntie Wang'), v:-owe });
   d.cash += total - owe; d.earned += total; st.owe -= owe; const secs = Math.round(run.used + run.roadSecs), jack = ok && load.some((c) => c.type === 'trophy'), firstJack = jack && !d.places[place.id]?.jack; // 这家的镇店货头一回到手
 
   // —— 2. 地点、特殊地点的卡。牌的记忆（镇店货在哪间、断了哪处）只在换新牌时才记，不然同一副牌重发就变样了
@@ -132,7 +139,7 @@ export function settle(save, run) {
   const saved = load.filter(c => c.roof).length, dropped = run.spilled?.length || 0;
   const snap = st.snap = {
     no, place: place.id, ch, tier, kind: kindOf(run), lamp: plan.lamp || null, seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
-    lines, bonus: extra, job, lost, net, gross, kept, retained, mult:run.mult, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross * run.mult / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
+    lines, bonus: extra, job, lost, net, gross, kept, retained, notes:run.notes, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
     over:run.over, spilled:run.spilled.map(({type,n,value}) => ({type,n,value})), kitUse:run.kitUse, loan, road:K.road, tool2:K.tool2, lv:K.lv,
     returned, bill, xp, used, folk, full: limits(run), grabs: run.grabs, prev: last && !last.quit ? { pieces: last.pieces, total: last.total, lost: Math.round(last.lost || 0) } : null,
     ...(run.over && (saved || dropped) && { roof: { saved, dropped } }), pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,
@@ -143,7 +150,7 @@ export function settle(save, run) {
     relic: relic === 'home' ? run.relic.id : null, heard: relic === 'heard' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, ...(plan.mini && { mini: plan.mini, todo: run.tally?.todo || 0 }), /* 小活才有：哪一单、踩点还差几张 */ fake: ok && run.bigHome && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
   };
   d.out = null;
-  return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, retained, mult:run.mult, net, near, stunt, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });
+  return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, retained, notes:run.notes, net, near, stunt, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });
 }
 
 /**

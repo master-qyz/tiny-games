@@ -87,7 +87,7 @@ export class Toss {
       const far = l.from > TOSS.far, board = l.wall, it = S.take.lock(l.it), r = S.van.load(it, { hoop: it.type !== 'trophy', board, far, by: l.by, box: q.box, from: _a.set(l.x, l.y, l.z), h: l.h, dur: 0.16, arc: 0.1 });
       if (r) {
         const clean = !!l.clean && !board, ran = !!l.ran; if (!board && Math.abs(l.x - q.x) < q.r * 0.4) S.run.swish++; S.items.remove(l, true); S.audio.play('hoop'); _b.set(q.x, q.y, q.rear); S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 });
-        S.ui.floatAt(_b.setY(2.7), S.camera, `${cheer(board, clean, far, ran)}${r.net > 0 ? ' +' + money(r.net) : ''}`, 'gold', clean || far || board ? 1.9 : 1.6); S.bus.emit('hoop', { c: r.c, far, board, clean, ran }); return true;
+        S.ui.floatAt(_b.setY(2.7), S.camera, `${cheer(board, clean, far, ran)}${r.net > 0 ? ' +' + money(r.net,true) : ''}`, 'gold', clean || far || board ? 1.9 : 1.6); S.bus.emit('hoop', { c: r.c, far, board, clean, ran }); return true;
       }
       l.vz = Math.abs(l.vz) * 0.5; l.aimed = false; l.goal = null; l.ghost = 0; S.refuse(); return false;
     }

@@ -27,7 +27,7 @@ export default class Few extends Badge {
   }
   dropped(it) { it.rolled = false; } // 散开了
   loaded(c) { if (c.item.rolled && !c.preview) c.item.rolled = false; }
-  tally(T) { const S = this.S, k = vanK(S.run); if (!(k > 1)) return; T.mul *= k; T.lines.push({ label: L('件件是宝', 'All killer, no filler'), v: Math.round(S.van.value * (k - 1)) }); }
+  tally(T) { const S = this.S, k = vanK(S.run); if (!(k > 1)) return; T.lines.push({ over:true, id:'fine', label: L('精派招牌加价 · 少而精', 'Fine Crew bonus · Less Is More'), v: Math.round(S.van.value * (k - 1)) }); }
   /** 抛键被“卷起来”占着的时候，点一下照样是放下 */
   _tap() {
     const S = this.S, b = S.input.btn('throw'); if (b.pressed && S.interact.alt === this.t0.alt) this.tap = S.t; if (b.down || this.tap < 0) return; const quick = S.t - this.tap < TAP; this.tap = -9; if (quick && S.player.held?.item?.type === 'painting') S.carry.release();

@@ -248,6 +248,5 @@
 :lang(en) .photo:has(.job-map) .photo-t h2 { max-width: 100%; font-size: clamp(17px, 5cqw, 27px); }
 
 .tc.main > span:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; }
-.tix-cut { display: inline-flex; align-items: center; gap: 4px; font: 800 var(--fs-2)/1.35 var(--body); padding: 3px 8px; color: #fffbe8; background: var(--green-d); border-radius: 6px; white-space: nowrap; }
-.tix-cut i { font: inherit; border: 1px solid; width: 1.16em; line-height: 1.02; border-radius: 50%; }
+.tix-face { display: inline-flex; align-items: center; gap: 4px; font: 800 var(--fs-2)/1.35 var(--body); padding: 3px 8px; color: #fffbe8; background: var(--green-d); border-radius: 6px; white-space: nowrap; }
 @container bank (max-width: 500px) { .tc.main > span:first-child { width: 100%; justify-content: space-between; } .tc.main .tix-n { flex-wrap: wrap; } }

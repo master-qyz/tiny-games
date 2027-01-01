@@ -24,7 +24,7 @@ export class Count {
     const S = this.S, run = S.run, load = run.cargo, big = load.filter((c) => BIG.has(LOOT[c.type]?.carry)), n = (type) => load.reduce((a, c) => a + (c.type === type ? c.n || 1 : 0), 0), T = S.api.tiger, H = S.api.host;
     return {
       hoops: run.hoops, stack: this.stack, dodges: (run.dodges || 0) + this.cape, leave: +this.t.toFixed(2), pre3: this.pre3, big3: this.big3, seen: this.seen, jack: n('trophy'), swap: run.decoy || 0,
-      pcs: Math.round(pieces(load) * 100) / 100, rich: run.par ? load.reduce((a, c) => a + c.value, 0) * run.mult / run.par : 0, bigs: big.length, side: big.filter((c) => this.side.has(c.item)).length, crewPcs: Object.values(run.crewN || {}).reduce((a, v) => a + v, 0),
+      pcs: Math.round(pieces(load) * 100) / 100, rich: run.par ? load.reduce((a, c) => a + c.value, 0) / run.par : 0, bigs: big.length, side: big.filter((c) => this.side.has(c.item)).length, crewPcs: Object.values(run.crewN || {}).reduce((a, v) => a + v, 0),
       ...(T && { fed: T.fed(), tokens: n('token') }), ...(H && { nest5: n('nest5'), asleep: H.asleep() && !this.woke ? 1 : 0, butler: this.butler }), stops: [...this.stopped].filter((r) => !this.jam.has(r)).length, crates: run.port?.crates ?? this.lift.size,
     };
   }

@@ -5,7 +5,7 @@ import { sheet } from './layout.js';
 import { MAPS } from '../data/maps/index.js';
 import { UNIT, BOXES, CART, CARDS, PILE, BAD, N, FIX, SLACK, FIT, FILL, BIG, TOP, NIGHT, FIRST, DRESS, DRESS_WALL, ICON, ICONS_MAX } from '../data/rooms.js';
 import { ECO, SPECIAL } from '../data/tune.js';
-import { LOOT } from '../data/loot.js';
+import { LOOT, faceValue } from '../data/loot.js';
 import { MAXN, stock } from '../data/special.js';
 import { dealNooks } from './nooks.js';
 
@@ -107,9 +107,9 @@ function dress(q, def) { const D = DRESS[def.style || 'vault']; let w = 0; q.pro
 // ---------- 一晚 ----------
 const COUNT = { cash: 'cash', till: 'cash', cart: 'cash', gold: 'gold', coins: 'coins', sack: 'coins' }, PACK = { box: () => BOXES, case: (U) => Math.round(U.case / LOOT.jewel.value) };
 /** 一条 loot 折成一处货：n 几件、value 这一处一共值多少（一件的价 = value / n）。没写件数的按这家的 fill 算；镇店货、老物件、值班椅、假画不算钱 */
-function item([type, cx, cz, yaw = 0, o = {}], room, map) {
+function item([type, cx, cz, yaw = 0, o = {}], room, map, notes) {
   const U = units(map), c = COUNT[type], n = c ? o.n ?? map.fill?.[type] ?? (type === 'cart' ? CART : 1) : PACK[type]?.(U) ?? 1, v = o.fake ? 0 : c ? U[c] * n : U[type] || 0;
-  return { type, cx, cz, yaw, room, n, fake: !!o.fake, value: Math.round(v) };
+  return { type, cx, cz, yaw, room, n, fake: !!o.fake, value: faceValue(v / n,notes) * n };
 }
 /** 断路先试哪一处：这家头一回断路先试正门；以后排在上次断过的后面，轮着来；plan.cutAt 指定了就把它放第一个。最后断不断得成由 chase 按真的路量 */
 function cutOrder(map, plan, last) {
@@ -122,22 +122,34 @@ const dealt = (map) => !!map?.rooms?.some((r) => r.spots), sumOf = (items) => it
  * relic 今晚的老物件 id | null；tier 第几档；slots 今晚车厢几格（特殊地点的货量跟着车位走）；map 直接给一张图（体检、调试用），不给就去总表里取
  * nooks = 今晚的零碎点位（game/nooks.js），不进 items、不算进 total；total = 全场底价，不含镇店货；dealt 的六家里它约等于 map.total × ECO.FACE × (1 − share.jack)
  */
-export function build(place, { plan = {}, seed = 1, night = 'plain', last = null, lastCut = null, relic = null, tier = 1, slots = 0, layout = null, map = layout ? sheet(layout, seed) : MAPS[place] } = {}) {
+export function build(place, { plan = {}, notes, opening = 0, seed = 1, night = 'plain', last = null, lastCut = null, relic = null, tier = 1, slots = 0, layout = null, map = layout ? sheet(layout, seed) : MAPS[place] } = {}) {
   if (!map) return { seed, night: 'plain', rooms: [], items: [], trophyRoom: null, locks: [], relicRoom: null, cutOrder: [], nooks: [], total: 0 };
-  if (!dealt(map)) return still(place, map, { plan, seed, lastCut, slots });
+  if (!dealt(map)) return still(place, map, { plan, seed, lastCut, slots, notes });
   if (!nightsOf(place).includes(night)) night = 'plain';
   const d = dealRooms({ id: place, map, seed, night, lastJack: last, badOk: plan.badOk ?? (tier > 1 ? 'EWM' : ''), locks: plan.locks ?? 0, fakes: !!plan.on?.includes('fakeart'), jackOff: !!plan.jackOff, jackAt: plan.jackAt || null, must: plan.must || null, relic, fixed: plan.fixed === 'first' ? FIRST : null });
-  const items = [...map.loot.map((l) => item(l, null, map)), ...d.rooms.flatMap((r) => r.loot.map((l) => item(l, r.id, map)))];
-  const hand = { seed, night, rooms: d.rooms, items, trophyRoom: d.jack, locks: d.locks, relicRoom: d.relicRoom, cutOrder: cutOrder(map, plan, lastCut), nooks: [], total: sumOf(items) }, first = plan.fixed === 'first';
-  if (d.rooms.length === map.rooms.length) hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(first ? 1 : seed ^ 0x3c6ef372), { calm: first }); // 零碎用自己的一支随机数；第一单永远是同一批
+  // 头几晚只到了一小批货，先摆大厅，再把剩下的分进金库。镇店货和锅照剧情来。
+  const small = place === 'corner' && ECO.opening[opening - 1], left = { ...small };
+  const stockUp = list => !small ? list : list.flatMap(l => {
+    const k = COUNT[l[0]]; if (!k) return FIX.has(l[0]) ? [] : [l];
+    const n = Math.min(left[k], item(l,null,map).n); left[k] -= n;
+    return n ? [[l[0],l[1],l[2],l[3] ?? 0,{ ...l[4], n }]] : [];
+  });
+  const hall = stockUp(map.loot), items = hall.map(l => item(l,null,map,notes));
+  for (const q of d.rooms) {
+    q.loot = stockUp(q.loot); const batch = q.loot.map(l => item(l,q.id,map,notes)); items.push(...batch);
+    q.sum = sumOf(batch); q.budget = small ? q.sum : faceValue(q.budget,notes); if (small) q.hints = hintsOf(q,d.relicRoom === q.id);
+  }
+  const hand = { seed, night, rooms: d.rooms, items, trophyRoom: d.jack, locks: d.locks, relicRoom: d.relicRoom, cutOrder: cutOrder(map, plan, lastCut), nooks: [], total: sumOf(items), ...(small && { hall }) }, first = plan.fixed === 'first';
+  if (d.rooms.length === map.rooms.length && (!small || small.nooks)) hand.nooks = dealNooks(place, map, compose(map, hand), hand, makeRng(first ? 1 : seed ^ 0x3c6ef372), { calm: first });
+  if (small) hand.nooks = hand.nooks.slice(0,small.nooks);
   if (layout) hand.layout = layout; return hand; // 发好再记图号，上面拼零碎时直接用手里的图，不用重摆大厅
 }
 const ids = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 /** 不发牌的图：货照地图摆。件数先按车位涨（data/special.js 的 stock），再乘今晚肥瘦（plan.fat / thin 是房间 id）；plan.spot = [cx, cz] 是今晚镇店货摆哪 */
-function still(place, map, { plan, seed, lastCut, slots }) {
+function still(place, map, { plan, seed, lastCut, slots, notes }) {
   const rooms = map.rooms || [], fat = ids(plan.fat), thin = ids(plan.thin), inside = (cx, cz) => rooms.find(({ r }) => cx > r[0] - 1 && cx < r[2] + 1 && cz > r[1] - 1 && cz < r[3] + 1)?.id ?? null;
   const items = map.loot.map((l) => {
-    const m = l[0] === 'trophy' && plan.spot ? [l[0], plan.spot[0], plan.spot[1], ...l.slice(3)] : l, i = item(m, inside(m[1], m[2]), map), most = MAXN[i.type]; if (!most) return i;
+    const m = l[0] === 'trophy' && plan.spot ? [l[0], plan.spot[0], plan.spot[1], ...l.slice(3)] : l, i = item(m, inside(m[1], m[2]), map, notes), most = MAXN[i.type]; if (!most) return i;
     const k = fat.includes(i.room) ? SPECIAL.fat : thin.includes(i.room) ? SPECIAL.thin : 1, one = i.value / i.n, n = Math.max(1, Math.min(Math.max(i.n, most), Math.round(stock(i.type, i.n, slots) * k))); return { ...i, n, value: Math.round(one * n) };
   });
   const hand = {
@@ -151,7 +163,7 @@ export function compose(map, hand) {
   if (!map || !hand) return map;
   if (hand.layout) map = sheet(hand.layout, hand.seed);
   if (!dealt(map)) return { ...map, loot: map.loot.map((l, k) => { const i = hand.items[k]; return !i ? l : [l[0], i.cx, i.cz, l[3], COUNT[l[0]] ? { ...l[4], n: i.n } : l[4]]; }), nooks: hand.nooks || [] };
-  return { ...map, loot: [...map.loot, ...hand.rooms.flatMap((r) => r.loot)], props: [...map.props, ...map.rooms.flatMap((r, i) => [...(r.rest || []), ...hand.rooms[i].props])], nooks: hand.nooks || [] };
+  return { ...map, loot: [...(hand.hall || map.loot), ...hand.rooms.flatMap((r) => r.loot)], props: [...map.props, ...map.rooms.flatMap((r, i) => [...(r.rest || []), ...hand.rooms[i].props])], nooks: hand.nooks || [] };
 }
 
 // ---------- 看牌 ----------

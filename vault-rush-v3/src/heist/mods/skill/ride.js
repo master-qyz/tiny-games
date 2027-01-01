@@ -68,7 +68,7 @@ export default class Ride {
   _crash(p) {
     const S = this.S, it = p.it, was = it && !p.free ? S.take.worth(it) : 0; this.n.crash++; if (was) it.q = Math.max(0.4, it.q * (1 - LOSE)); const lost = was ? Math.round(was - S.take.worth(it)) : 0;
     S.audio.play('bump'); S.audio.play('crash', { vol: 0.5 }); S.engine.shake(0.5); S.hitStop(0.06); S.fx.emit('cash', _v.set(p.x, 1.2, p.z), 14, { speed: 4, up: 4 }); S.fx.emit('star', _v.set(p.x, 1.8, p.z), 8, { speed: 3, up: 2 });
-    S.noise(LOUD, L('撞墙了', 'Hit the wall'), _v.set(p.x, 1.6, p.z), 'ride'); if (lost > 0) S.ui.floatAt(_v.set(p.x, 2.7, p.z), S.camera, L(`磕掉 ${money(lost)}`, `Knocked off ${money(lost)}`), 'bad', 1.05); this._jump(true); S.player.act('smash', 0.2);
+    S.noise(LOUD, L('撞墙了', 'Hit the wall'), _v.set(p.x, 1.6, p.z), 'ride'); if (lost > 0) S.ui.floatAt(_v.set(p.x, 2.7, p.z), S.camera, L(`磕掉 ${money(lost,true)}`, `Knocked off ${money(lost,true)}`), 'bad', 1.05); this._jump(true); S.player.act('smash', 0.2);
   }
   /** 连人带货到了车尾：货自己飞进车厢，人落在地上 */
   _landed() { const S = this.S, P = S.player; this._restore(); P.vx = P.vz = 0; S.grid.resolve(P.pos, P.r); S.audio.play('land'); P.act('cheer', 0.6); S.floatP(L('漂亮！一路滑上车', 'Rode it right in!'), 'gold', 1.2); }

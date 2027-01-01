@@ -28,7 +28,7 @@ globalThis.__bots.register('casino', {
     const lamp = S.run.plan.lamp === 'casino', o = lamp ? { ...cfg(body), bites: 1, least: 1, home: false } : cfg(body), P = S.player, T = S.api.tiger, out = [], I = S.interact.list, held = P.held, near = (x, z) => body.dist(x, z), sack = held?.kind === 'sack' ? held.h.length : 0; mem.meals ??= 0;
     // 到点撤：和银行司机一起上场时，走不走归它管，可它分数最低，永远轮不到，结果夜夜被抓；所以这里自己走。正嚼着也不等
     // 头回有货就能领老虎，回访是来挣钱的，争取带回半单货款，或者到点就撤。
-    if (body.o.leave !== 'never') { const d = S.grid.van.door, far = near(d.x - 0.2, d.z), need = +body.o.leave || (isFinite(far) ? far / 3.6 : 8) + 5; if (body.left() <= need || (P.hearts === 0 && S.run.cargo.length && (T.first || S.van.value * S.run.mult >= S.run.par / 2))) mem.out = true; if (mem.out) {
+    if (body.o.leave !== 'never') { const d = S.grid.van.door, far = near(d.x - 0.2, d.z), need = +body.o.leave || (isFinite(far) ? far / 3.6 : 8) + 5; if (body.left() <= need || (P.hearts === 0 && S.run.cargo.length && (T.first || S.van.value >= S.run.par / 2))) mem.out = true; if (mem.out) {
       // 上车读条被打断就松手重按，别把车门也当成拿不到的货，绕开十五秒。
       body.skip.delete('leave'); return [{ id: 'leave', score: 1e9, at: { x: d.x - 0.2, z: d.z }, r: 0.8, do: 'hold', sec: 4, limit: 90, until: () => S.phase !== 'play' }]; } }
     const at = (q) => { const g = I.find((t) => t.tiger?.i === q.i), d = hyp(g.x - q.x, g.z - q.z) || 1; return { x: g.x + ((g.x - q.x) / d) * 0.75, z: g.z + ((g.z - q.z) / d) * 0.75, g }; };

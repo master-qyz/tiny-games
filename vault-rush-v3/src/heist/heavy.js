@@ -172,7 +172,7 @@ export class Heavy {
   _tryLoad(p, h) {
     const S = this.S; if (p.loaded || p.refT > S.t) return; const at = S.van.mouths.find((q) => Math.abs(p.x - q.x) < 1.55 && p.z < q.rear + p.r + 1.13 && p.z > q.rear - 0.2); if (!at || p.onDock?.(p)) return;
     const r = this._stow(p, { box: at.box || 'van' }); if (!r) { p.refT = S.t + 2; p.vz = 1.4; if (h) h.v = -1; S.refuse(); return; }
-    const net = S.carry.square(r.net, at.box || 'van'), up = net > 0 ? '+' + money(net) : ''; // 靠背包里的一起算才换得进：背包当场跟着卸
+    const net = S.carry.square(r.net, at.box || 'van'), up = net > 0 ? '+' + money(net,true) : ''; // 靠背包里的一起算才换得进：背包当场跟着卸
     S.audio.play('unload'); S.audio.play('total'); if (r.value) S.floatV(L(`整件装车！${up}`, `The whole thing! ${up}`), 'gold', 1.35); S.fx.emit('confetti', _a.set(at.x, 1.6, at.rear + 0.4), 20, { speed: 4, up: 4 });
   }
   /** 装上车并从场上注销 */
@@ -235,7 +235,7 @@ export class Heavy {
     const S = this.S, s = d.s; this.unhook(d);
     const r = S.van.load(s.it, { from: s.mesh.position, h: { type: 'statue', mesh: s.mesh }, dur: 1.0, arc: 0.9, spin: 0, landed: () => { S.engine.shake(0.7); S.van.dipV += 2; S.audio.play('land', { rate: 0.7 }); } });
     if (!r) { S.refuse(); return; }
-    s.state = 'loaded'; s.c.on = false; S.refreshPaths(); S.audio.play('total'); S.audio.play('rare'); S.floatV(L(`巨像到手！+${money(r.net)}`, `Got the statue! +${money(r.net)}`), 'gold', 1.5); S.fx.emit('confetti', _a.set(S.van.at.x, 1.8, S.van.at.rear + 0.5), 40, { speed: 5, up: 5 });
+    s.state = 'loaded'; s.c.on = false; S.refreshPaths(); S.audio.play('total'); S.audio.play('rare'); S.floatV(L(`巨像到手！+${money(r.net,true)}`, `Got the statue! +${money(r.net,true)}`), 'gold', 1.5); S.fx.emit('confetti', _a.set(S.van.at.x, 1.8, S.van.at.rear + 0.5), 40, { speed: 5, up: 5 });
   }
   /** 接着往绳子里画一条折线。返回画到第几段 */
   _drawRope(pts, y0, y1, n) {

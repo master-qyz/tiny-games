@@ -1,3 +1,4 @@
+import { lean } from './lod.js';
 // 直升机搜捕：探照灯追着面包车扫，照住太久就会引来增援并空投钉刺带。左右甩动可以脱锁。
 import * as THREE from 'three';
 import { createHeli } from '../art/vehicles.js';
@@ -11,7 +12,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3
 export class Heli {
   constructor(g) {
     this.g = g; this.on = false; this.lock = 0; this.t = 0;
-    this.model = createHeli(); this.root = this.model.root || this.model; this.root.visible = false; g.scene.add(this.root);
+    this.model = g.engine.fastPath && g.engine.tier === 3 ? lean(() => createHeli()) : createHeli(); this.root = this.model.root || this.model; this.root.visible = false; g.scene.add(this.root);
     this.root.scale.setScalar(1.15);
     if (this.root.userData.spot) this.root.userData.spot.visible = false; // 光锥由这里自己画，保证落点精确
     const tex = discTex();

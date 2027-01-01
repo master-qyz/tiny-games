@@ -1,4 +1,4 @@
-// 货表。value 是美元票面，装车加价见 game/price.js，出手分成见 game/settle.js。
+// 货表。value 是美元票面，装车加价见 game/price.js，记账见 game/settle.js。
 //   slots 占几格车位；bag 占几格背包（没写 = 进不了背包）；一律是二进制能整除的分数，加加减减不会差出一根头发
 //   heft  手感重量，只管走路快慢和塔晃，界面上不出现；carry 怎么拿：bag 进背包 stack 叠怀里 sack 上肩 art 两手抱 push 推 winch 绞盘拖
 //   free  不占车位、不算钱、绑车顶；method 搬法（下面那张表）；color 小图标底色
@@ -6,6 +6,8 @@
 import { FACE_VALUE } from './tune/eco.js';
 import { L } from '../i18n.js';
 
+// 进货时按当章面额定单价，特殊地点现做的货也走这里。已标价的货不再换算。
+export const faceValue = (value, notes = FACE_VALUE.cash) => Math.round(value * notes / FACE_VALUE.cash);
 export const LOOT = {
   cash:     { name: L('钞票捆', 'Cash'),             value: FACE_VALUE.cash,   slots: 1 / 8, bag: 1 / 8, heft: .6,  carry: 'bag',   method: 'bag',     color: '#5fae6b' }, // 真空砖还是它：item.n = 2，两捆的钱占一捆的地方
   gold:     { name: L('金条', 'Gold Bar'),           value: FACE_VALUE.gold,   slots: 1 / 2,             heft: 10,  carry: 'stack', method: 'stack',   color: '#ffc23d' },
@@ -28,7 +30,7 @@ export const LOOT = {
   token:    { name: L('金虎币', 'Tiger Coin'),       value: 0,     slots: 1 / 8, bag: 1 / 8, heft: 1,   carry: 'bag',   method: 'bag',     color: '#ffcf4a' }, // 值多少由老虎定，写在 item.v
   brick:    { name: L('钞砖', 'Cash Brick'),         value: FACE_VALUE.brick,  slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#6cc07a' }, // 占 4 捆的地方；场上现印的按车厢格数另算价（game/special.js 的 brickOf），这个数只在没有印钞机的时候用
   junk:     { name: L('花票', 'Misprints'),          value: FACE_VALUE.junk,   slots: 1 / 2, bag: 1 / 2, heft: 1,   carry: 'bag',   method: 'bag',     color: '#b9a6d8' },
-  nest1:    { name: L('套娃第一层', 'Nesting Safe, Layer 1'), value: FACE_VALUE.nest1,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' }, // 80000 × 几口（tune/special.js 的 DOLL.pay）；车大了再涨，写 item.v
+  nest1:    { name: L('套娃第一层', 'Nesting Safe, Layer 1'), value: FACE_VALUE.nest1,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' }, // 3200 × 几口（tune/special.js 的 DOLL.pay）；车大了再涨，写 item.v
   nest2:    { name: L('套娃第二层', 'Nesting Safe, Layer 2'), value: FACE_VALUE.nest2,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
   nest3:    { name: L('套娃第三层', 'Nesting Safe, Layer 3'), value: FACE_VALUE.nest3,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },
   nest4:    { name: L('套娃第四层', 'Nesting Safe, Layer 4'), value: FACE_VALUE.nest4,  slots: 1, bag: 1 / 4, heft: 2, carry: 'bag', method: 'pick',   color: '#d8b25a' },

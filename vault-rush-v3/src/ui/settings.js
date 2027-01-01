@@ -1,14 +1,13 @@
 // 设置页、暂停页、二次确认。改完立刻生效，不用点“应用”；换设备（拔手柄、摸一下屏幕）时就地重排，不关页面。
 // 除了存档码和清空，这里改的全是这台设备自己的偏好（core/prefs.js），不进存档
 import { REL, verOf, verText } from '../core/version.js';
-import { h, fill } from '../core/util.js';
+import { h, fill, money } from '../core/util.js';
 import { key, keyText } from '../core/keys.js';
 import { haptics } from '../core/haptics.js';
 import { isDesk, quit, setWindow, shareFile } from '../core/platform.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { METHODS, METHOD_ORDER } from '../data/loot.js';
-import { LOSS } from '../data/tune/eco.js';
-import { stats } from '../game/stats.js';
+import { cargoPay } from '../game/settle.js';
 import { L, Z, LANG, setLang } from '../i18n.js';
 import { icon } from './icons.js';
 import { slider, segment } from './widgets.js';
@@ -160,8 +159,10 @@ function cost(ctx) {
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');
   if (run?.plan?.mini) return L('车上没有货，什么也不丢。这一单还留在桌上。', 'Nothing on board to lose. The job stays on your table.');
   if (run?.warOf) return L('这次不算，那封战书随时能再打。', "This try won't count. You can take that dare again any time.");
-  const k = (run?.stats.keep ?? stats(d).keep ?? LOSS.keep) * (run && !run.chainN ? LOSS.quit ** (d.night?.quits || 0) : 1), p = Math.round(k * 100) + '%', zh = k === .6 ? L('六成', p) : p;
-  return L(`算失手：车上的货只留${zh}，下次还是同一副牌。`, `Counts as a bust. You keep ${p} of what's in the van, and the cards stay the same.`);
+  const { gross, lost, net } = run ? cargoPay(d,run,false,true) : {}, seized = gross - lost - net;
+  if (!(seized > 0)) return L('算失手，下次还是同一副牌。','Counts as a bust. Same cards next time.');
+  const v = money(seized,true);
+  return L(`算失手，没收 ${v}。下次还是同一副牌。`, `Counts as a bust. ${v} seized. Same cards next time.`);
 }
 /** 回街时暂停：演出和签收单可以跳到结尾，普通小票只能继续和进设置 */
 export function openStreetPause(S, resume, end) {

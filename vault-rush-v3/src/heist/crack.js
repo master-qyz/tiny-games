@@ -95,7 +95,7 @@ export class Crack {
     S.items.launch(h, _a, top, { dur: 0.26, arc: 0.35, s1: 1.7, done: (q) => this.hovers.push({ h: q, it, p: top, t: 0, dur: quiet ? 0.15 : 0.28 + Math.max(0, TIER.indexOf(t)) * 0.13, give }) });
     S.audio.play('lockopen', { vol: quiet ? 0.4 : 1 }); if (t === 'ledger' || gem) S.audio.play('rare', { rate: gem ? 1.12 : 0.95, vol: quiet ? 0.4 : 1 });
     if (!quiet) { S.fx.emit('star', top, n, { speed: 2 + n * 0.08, up: 2 + n * 0.05, color: gem ? '#bfefff' : undefined }); if (gem) { S.engine.shake(0.2); S.hitStop(0.08); } }
-    S.ui.floatAt(_b.setY(2.9), S.camera, `${perfect ? L('完美！', 'Perfect! ') : ''}${LOOT[t].name} ${money(S.take.worth(it))}`, kind, quiet ? 0.8 : size); S.bus.emit('box', { b, by, perfect });
+    S.ui.floatAt(_b.setY(2.9), S.camera, `${perfect ? L('完美！', 'Perfect! ') : ''}${LOOT[t].name} ${money(S.take.worth(it),true)}`, kind, quiet ? 0.8 : size); S.bus.emit('box', { b, by, perfect });
   }
 
   // ---------------------------------------------------------------- 破柜
@@ -122,7 +122,7 @@ export class Crack {
     if (P.held?.receive?.(it, c.h, c.top)) return;
     if (near && P.stow(it)) S.items.launch(c.h, c.top, (o) => P.back(o), { dur: 0.42, arc: 0.8, s1: 0.8, delay, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
     else S.items.drop(it, c.top.x, c.top.y, c.top.z, 0, 2, 1.5, { h: c.h });
-    S.audio.play('pickup'); S.fx.emit('star', c.top, 10, { speed: 2, up: 2.4, color: '#ff8fa0' }); S.ui.floatAt(_a.set(c.x, 2.3, c.z), S.camera, `${LOOT.jewel.name} ${money(S.take.worth(it))}`, 'gold', 1.05); S.take.got(it);
+    S.audio.play('pickup'); S.fx.emit('star', c.top, 10, { speed: 2, up: 2.4, color: '#ff8fa0' }); S.ui.floatAt(_a.set(c.x, 2.3, c.z), S.camera, `${LOOT.jewel.name} ${money(S.take.worth(it),true)}`, 'gold', 1.05); S.take.got(it);
   }
 
   update(dt) {

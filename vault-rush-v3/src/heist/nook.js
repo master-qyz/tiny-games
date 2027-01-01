@@ -94,7 +94,7 @@ export class Nooks {
     }
     u.run = false; this._sum(u); if (!u.K.quip || this.said.has(u.kind)) return; this.said.add(u.kind); _b.set(u.x, u.top + 1, u.z); S.ui.floatAt(_b, S.camera, u.K.quip, 'info', .85); // 俏皮话一种一晚只说一回
   }
-  _sum(u) { if (u.got) { this.S.floatP(`+${money(u.got)}`, 'good', .95); u.got = 0; } }
+  _sum(u) { if (u.got) { this.S.floatP(`+${money(u.got,true)}`, 'good', .95); u.got = 0; } }
   /** 没拿的隔一会儿闪一颗星，老远就看得见；盖着的房间不闪，不替玩家探图 */
   _twinkle(u, P, beat) {
     const S = this.S, n = Math.floor(this.t / beat + u.ph); if (n === u.tick) return; u.tick = n; if (S.phase === 'intro' && S.camera.position.y < 6) return; /* 进场演出的低机位：星星贴着镜头飘会糊住半个画面 */ if (S.areas?.under(u.x, u.z) || Math.hypot(P.pos.x - u.x, P.pos.z - u.z) > NOOK.glint.far) return;

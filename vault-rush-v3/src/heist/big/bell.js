@@ -145,7 +145,7 @@ export default class BigBell extends BigJob {
   home() {
     if (this.phase === 'home') return; const S = this.S, list = this.stuffed.splice(0); this.st = 'home'; _b.copy(this.at); super.home(); let sum = 0; const V = S.van.at;
     for (const e of list) { e.it.slots = 0; const r = S.van.load(e.it, { from: _b.set(V.x, 1.6, V.rear + 0.8), h: e.h || undefined, dur: 0.45, arc: 0.8 }); if (r) sum += r.net; else if (e.h) S.items.kill(e.h); } // 它自己带来的钱，不占车位
-    if (sum > 0) { S.floatV(`+${money(sum)}`, 'good', 1.15); S.audio.play('total', { vol: 0.6 }); } this.S.audio.loop('bellrun', 0); this.hum = 0; if (this.chip) this.chip.hidden = true; this._solid(false);
+    if (sum > 0) { S.floatV(`+${money(sum,true)}`, 'good', 1.15); S.audio.play('total', { vol: 0.6 }); } this.S.audio.loop('bellrun', 0); this.hum = 0; if (this.chip) this.chip.hidden = true; this._solid(false);
   }
   roof() { const R = PART_FORM.bell.roof, r = this.model.root; r.position.set(0, R.y, 0); r.rotation.set(0, 0, 0); this.model.tongue(0, 0); }
   dispose() { super.dispose(); this.S.audio.loop('bellrun', 0); this.model?.dispose(); this.chip?.remove(); }

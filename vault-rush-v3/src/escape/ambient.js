@@ -1,5 +1,6 @@
 // 空气里会动的东西（高画质起）：贴地的雾、风里的落叶与纸片，以及一盏"掠过的灯"——车每经过一盏路灯或隧道灯，车身就被照亮一下。
 import * as THREE from 'three';
+import { ROAD_VIEW } from '../data/tune/escape.js';
 import { AIR } from '../art/sky.js';
 import { makeRng } from '../core/util.js';
 import { airUniforms } from './atmos.js';
@@ -15,6 +16,8 @@ export class Ambient {
     this._mist(T); if (DEBRIS[key]) this._debris(...DEBRIS[key]);
   }
   _mist(T) {
+    // 镜头贴近雾片时，一片就能铺满屏幕，但原来的距离衰减已把它压到了透明。
+    const cut=this.g.engine.fastPath && this.g.engine.tier===3 ? ROAD_VIEW.haze.toFixed(5) : null;
     const n = (this.n = 22), r = makeRng(9); this.list = Array.from({ length: n }, (_, i) => ({ s: i * 7, x: r.range(-1, 1), w: r.range(12, 24), h: r.range(1.8, 3.6), v: r.range(-0.6, 0.6), ph: r() * 9 }));
     const m = (this.mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
@@ -22,8 +25,11 @@ export class Ambient {
       vertexShader: 'varying vec2 vU; varying vec3 vD; varying float vS; void main(){ vU = uv; vec4 w = instanceMatrix * vec4(position, 1.); vS = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17; vD = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec2 vU; varying vec3 vD; varying float vS; uniform float t, k; uniform vec3 away, glow; uniform vec4 uAirSun, uAirLit;${AIR}
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
-        void main(){ vec2 q = vU * 2. - 1.; float e = smoothstep(1., .25, abs(q.x)) * smoothstep(0., .3, vU.y) * smoothstep(1., .3, vU.y), d = length(vD); vec2 p = vec2(vU.x * 5. + vS * 9. + t * .22, vU.y * 1.7 - t * .05); float c = n(p) * .6 + n(p * 2.3) * .4;
-          float a = e * smoothstep(.28, .75, c) * k * smoothstep(5., 20., d) * smoothstep(130., 60., d); gl_FragColor = vec4(airColor(vD / d, away, uAirSun, uAirLit) * 1.06 + glow, a); }`,
+        void main(){ vec2 q = vU * 2. - 1.; float e = smoothstep(1., .25, abs(q.x)) * smoothstep(0., .3, vU.y) * smoothstep(1., .3, vU.y), d = length(vD);
+          float w = e * k * smoothstep(5., 20., d) * smoothstep(130., 60., d);
+          ${cut?`if(w<${cut})discard;`:''}
+          vec2 p = vec2(vU.x * 5. + vS * 9. + t * .22, vU.y * 1.7 - t * .05); float c = n(p) * .6 + n(p * 2.3) * .4;
+          float a = w * smoothstep(.28, .75, c); ${cut?'if(a==0.)discard;':''} gl_FragColor = vec4(airColor(vD / d, away, uAirSun, uAirLit) * 1.06 + glow, a); }`,
     }), n)); m.frustumCulled = false; m.renderOrder = 4; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = 'mist'; this.g.scene.add(m);
   }
   /** 全在顶点着色器里算：绕着镜头循环的一团碎片，零 CPU 开销 */

@@ -85,7 +85,7 @@ test('按件扣整车倍率，剩下的车厢另按比例扣。小票、收藏�
   const g=Object.assign(Object.create(EscapeScene.prototype),{run:r,gross,roofCash:top,bayGross:cabin,mods:{fold:(_,x)=>x},mult:{get:()=>1},van:{setRemain:nop},audio:{play:nop},bodies:{add:nop},fx:{emit:nop},hud:{lose:nop},_minus:nop});
   g.loseCargo(.1); assert.equal(r.lost,cabin*.1); const q=dropTop(r,1); assert.deepEqual(q.out,[b]); g.roofCash-=q.lost;
   assert.equal(g.bayLeft,cabin*.9); assert.equal(grossOf(r),gross); assert.equal(roofValue(r),Math.round(a.value*1.1));
-  const s=settle(d,r); assert.equal(s.net,Math.round((gross-Math.round(cabin*.1+q.lost))*r.mult)); assert.deepEqual(s.snap.roof,{saved:1,dropped:1}); assert.equal(s.snap.pieces,2); assert.ok(!d.stat.loot.cash); assert.equal(settle(d,r),s);
+  const s=settle(d,r); assert.equal(s.net,gross-Math.round(cabin*.1+q.lost)); assert.deepEqual(s.snap.roof,{saved:1,dropped:1}); assert.equal(s.snap.pieces,2); assert.ok(!d.stat.loot.cash); assert.equal(settle(d,r),s);
 });
 test('车顶加重有上限，空顶恢复；车位指数跟着开关', () => {
   assert.equal(weight(2,false),1); assert.equal(weight(1,true),1); assert.equal(weight(1.5,true),1.04375); assert.equal(weight(3,true),1.35);

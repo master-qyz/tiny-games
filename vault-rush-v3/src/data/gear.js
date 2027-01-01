@@ -64,7 +64,7 @@ const T = {
 /** 单子上分几组，按这个次序。group 是上面写的 */
 export const GEAR_GROUPS = [{ id: 'carry', name: L('搬运', 'Hauling') }, { id: 'guard', name: L('对付安保', 'Security') }, { id: 'van', name: L('货车改装', 'Van Upgrades') }];
 
-export const GEAR = Object.fromEntries(Object.entries(T).map(([id, t]) => { const { base: b, up: k, ...eff } = GROW[id], max = Object.values(eff)[0].length - 1; return [id, { id, ...t, max, eff, price: Array.from({ length: max }, (_, i) => ECO.entry[id]?.[i] ? priceTag(ECO.entry[id][i] * ECO.priceK) : round(b * k ** i * ECO.priceK)) }]; }));
+export const GEAR = Object.fromEntries(Object.entries(T).map(([id, t]) => { const { base: b, up: k, ...eff } = GROW[id], max = Object.values(eff)[0].length - 1; return [id, { id, ...t, max, eff, price: Array.from({ length: max }, (_, i) => ECO.entry[id]?.[i] ? priceTag(Math.min(ECO.limit[id]?.[i] ?? Infinity, ECO.entry[id][i] * ECO.priceK)) : round(b * k ** i * ECO.priceK)) }]; }));
 export const GEAR_IDS = Object.keys(GEAR);
 /** 哪几样长在车上，其余长在猫身上（装备页、货车页） */
 export const ON_VAN = GEAR_IDS.filter((id) => GEAR[id].group === 'van');

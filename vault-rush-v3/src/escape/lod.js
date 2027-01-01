@@ -10,7 +10,7 @@ import { MIRROR_LAYER } from './mirror.js';
 import { REFLECT_LAYER } from './reflect.js';
 
 /** 借省面档建模：几何按档位缓存，不会和高画质的混在一起 */
-const lean = (fn) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = 0.55; try { return fn(); } finally { toyTier.hi = hi; toyTier.lod = lod; } };
+export const lean = (fn) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = 0.55; try { return fn(); } finally { toyTier.hi = hi; toyTier.lod = lod; } };
 /** 只有高画质要换；中低画质本来就是省面版 */
 export const thick = () => toyTier.hi;
 
@@ -33,6 +33,7 @@ export function thinCop(m) {
   const P = parts(m), [shell, ...axles] = P, decal = m.body.children[1], high = shell.geometry, geo = lowCop(m.kind), low = new THREE.Mesh(geo, shell.material), cast = caster('pol_' + m.kind, ...COP[m.kind]); let far = false;
   for (const o of P) { o.castShadow = false; o.layers.set(0); } decal.layers.disable(REFLECT_LAYER);
   low.layers.set(MIRROR_LAYER); low.layers.enable(REFLECT_LAYER); m.body.add(low, cast);
+  m.low=low;
   return (v) => { if (v === far) return; far = v; shell.geometry = v ? geo : high; for (const o of axles) o.visible = !v; };
 }
 /** 一种民用车的实例池。高画质三份：近处细模、远处省面版（只进主镜头），以及镜子和倒影专用的省面版 */
@@ -81,7 +82,15 @@ export function townMat() {
   const src = cityMat();
   if (!_town) {
     _town = new (class extends src.constructor {
-      onBeforeCompile(sh) { cheap(() => super.onBeforeCompile(sh)); if (toyTier.hi) sh.fragmentShader = sh.fragmentShader.replace(BUMP, `${BUMP}\n if (cLay > .5 && vViewPosition.z < 45.) normal = bumpBy(normal, -vViewPosition, cUv, (cDt.gb * 2. - 1.) * .8 * smoothstep(45., 10., vViewPosition.z));`); }
+      onBeforeCompile(sh) {
+        cheap(() => super.onBeforeCompile(sh));
+        // 无纹理的窗框、门牌和招贴用的是第零层，四个通道全为 128。先求导，免得跨层处花掉。
+        if(sh.batching)sh.fragmentShader=sh.fragmentShader.replace('{ cDt = det(cUv, cLay); float b = det(cUv * TL[int(cLay)] / vec2(17., 11.), 8.).r; if (cLay > .5)', `
+          vec2 bigUv=cUv*TL[int(cLay)]/vec2(17.,11.), dx=dFdx(cUv), dy=dFdy(cUv), bx=dFdx(bigUv), by=dFdy(bigUv);
+          cDt=vec4(128./255.);
+          if(cLay>.5){ cDt=textureGrad(tDet,vec3(cUv,cLay),dx,dy); float b=textureGrad(tDet,vec3(bigUv,8.),bx,by).r;`);
+        if (toyTier.hi) sh.fragmentShader = sh.fragmentShader.replace(BUMP, `${BUMP}\n if (cLay > .5 && vViewPosition.z < 45.) normal = bumpBy(normal, -vViewPosition, cUv, (cDt.gb * 2. - 1.) * .8 * smoothstep(45., 10., vViewPosition.z));`);
+      }
       customProgramCacheKey() { return cheap(() => super.customProgramCacheKey()) + (toyTier.hi ? 'townh' : 'town'); }
     })({ map: src.map }); _town.userData.shared = true;
   }

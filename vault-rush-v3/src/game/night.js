@@ -6,7 +6,7 @@ import { MANIFESTS, OK, EVENTS, BOUNTIES, CLASH, NOT_AT, NOT_WITH } from '../dat
 import { LOOT } from '../data/loot.js';
 import { DEAL, MATE, STORY } from '../data/tune.js';
 import { makeRng, nightsOf } from './deal.js';
-import { mult, par } from './eco.js';
+import { notesOf, par } from './eco.js';
 import { roundPay } from '../data/gear.js';
 import { crewList } from './kit.js';
 import { tonight } from './relics.js';
@@ -26,7 +26,7 @@ export const clash = (job, manifest, ev, place) => CLASH.some(([id, m, e, p]) =>
 /** 这种突发今晚能不能出在这家。on = 今晚生效的规矩 */
 export const eventOk = (ev, place, on = []) => !NOT_AT[ev]?.includes(place) && !NOT_WITH[ev]?.some((r) => on.includes(r));
 /** 接了委托至少要装回多少票面的货才算做到（防空手领钱） */
-export const floorOf = (card, ch = placeOf(card.place).chapter) => Math.ceil((DEAL.floor[card.bounty] || 0) * par(card.place, card.tier, ch) / (mult(card.place, card.tier, ch) || 1));
+export const floorOf = (card, ch = placeOf(card.place).chapter) => Math.ceil((DEAL.floor[card.bounty] || 0) * par(card.place, card.tier, ch));
 /** 委托的奖金，卡上直接写这个数。ch 第几章，不给就按那家自己的章 */
 export const bountyPay = (card, ch = placeOf(card.place).chapter) => (card.bounty ? roundPay(DEAL.pay[card.bounty] * par(card.place, card.tier, ch)) : 0);
 /**
@@ -35,7 +35,7 @@ export const bountyPay = (card, ch = placeOf(card.place).chapter) => (card.bount
  */
 export function feasible(card, items, ch = placeOf(card.place).chapter) {
   if (!card.bounty || !items?.length) return true; const p = placeOf(card.place), need = floorOf(card, ch), big = (a, n) => a.sort((x, y) => y - x).slice(0, n).reduce((s, v) => s + v, 0);
-  const spots = items.filter((i) => !i.fake).map((i) => (i.type === 'trophy' ? { v: LOOT.trophy.value * p.trophyMul, n: 1 } : { v: i.value, n: Math.max(1, i.n) }));
+  const spots = items.filter((i) => !i.fake).map((i) => (i.type === 'trophy' ? { v: LOOT.trophy.value * p.trophyMul * notesOf(ch) / LOOT.cash.value, n: 1 } : { v: i.value, n: Math.max(1, i.n) }));
   if (card.bounty === 'twelve') return big(spots.flatMap((s) => Array(Math.min(s.n, DEAL.pieces)).fill(s.v / s.n)), DEAL.pieces) >= need * DEAL.safe;
   return big(spots.map((s) => s.v), card.bounty === 'twotrips' ? DEAL.trips : Infinity) >= need;
 }

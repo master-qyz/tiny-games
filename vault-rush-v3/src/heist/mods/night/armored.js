@@ -70,7 +70,7 @@ export default class Armored {
   }
   /** 码好钱：按这一家正常收入的几成算，最多六十捆 */
   _stack() {
-    const S = this.S, sh = this.sh, n = Math.min(sh.slots.length, K.max, TRUCK.max, Math.max(12, Math.round((K.cash * S.run.par) / Math.max(1, S.level.val('cash') * S.run.mult)))), R = S.rng; sh.slots.length = n; // 从里往外码，码到几捆算几捆
+    const S = this.S, sh = this.sh, n = Math.min(sh.slots.length, K.max, TRUCK.max, Math.max(12, Math.round((K.cash * S.run.par) / Math.max(1, S.level.val('cash'))))), R = S.rng; sh.slots.length = n; // 从里往外码，码到几捆算几捆
     for (const v of sh.slots) { const h = S.items.make('cash'); sh.h.push(h); S.items.place(h, v.x, v.y, v.z, Math.PI + (R() - 0.5) * 0.16); } this.n.cash = n;
   }
   _here() {

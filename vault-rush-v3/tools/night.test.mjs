@@ -9,7 +9,7 @@ import { SOON } from '../src/data/ready.js';
 import { DEAL, MATE } from '../src/data/tune.js';
 import { fresh } from '../src/game/fresh.js';
 import { build, makeRng, nightsOf } from '../src/game/deal.js';
-import { fairGear, mult, par } from '../src/game/eco.js';
+import { fairGear, par } from '../src/game/eco.js';
 import { createRun } from '../src/game/run.js';
 import { settle } from '../src/game/settle.js';
 import * as N from '../src/game/night.js';
@@ -52,7 +52,7 @@ test('头一回出的小新鲜一定在卡上：货单、真下雨、那条委�
   for (const b of JOBS) for (let i = 0; i < 20; i++) { const c = night(save(4, i + 1), ['central'], [{ treat: 'job.' + b }])[0]; assert.equal(c.bounty, b); assert.ok(!N.clash(b, c.manifest, c.hint, 'central')); }
 });
 test('主线没放出来的不出：只有平常货单、没有突发和委托的那几晚', () => { const d = save(2), o = { allow: { lists: ['plain'], events: [], jobs: [] } }, [a, b] = night(d, ['savings', 'corner'], [o, o]); for (const c of [a, b]) { assert.equal(c.manifest, 'plain'); assert.equal(c.hint, null); assert.equal(c.hits, false); assert.equal(c.bounty, null); assert.equal(c.pay, 0); } const [x, y] = night(d, ['corner', 'corner'], [{ allow: { lists: ['plain', 'payday'], events: ['rain'], jobs: ['forty'] } }, { allow: { lists: ['plain', 'payday'], events: ['rain'], jobs: ['forty'] } }]); assert.notEqual(x.manifest, y.manifest); assert.equal(x.bounty, 'forty'); assert.equal(y.bounty, null, '只有一条就只给一张'); });
-test('奖金：尺子的几成、取整好看；门槛比奖金的来源低', () => { for (const p of order) for (const tier of [1, 2, 3]) for (const b of JOBS) { const c = { place: p, tier, bounty: b }, ch = placeOf(p).chapter, v = N.bountyPay(c), P = par(p, tier, ch); assert.ok(Math.abs(v / P - DEAL.pay[b]) < .03, `${p} ${b} ${v}`); assert.equal(v % 10 ** (String(v).length - 3), 0, String(v)); assert.ok(N.floorOf(c) * mult(p,tier,ch) < P * .5); } assert.equal(N.bountyPay({ place: 'corner', tier: 1, bounty: null }), 0); assert.ok(N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 6) > N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 1), '老银行跟着涨'); });
+test('奖金：尺子的几成、取整好看；门槛比奖金的来源低', () => { for (const p of order) for (const tier of [1, 2, 3]) for (const b of JOBS) { const c = { place: p, tier, bounty: b }, ch = placeOf(p).chapter, v = N.bountyPay(c), P = par(p, tier, ch); assert.ok(Math.abs(v / P - DEAL.pay[b]) < .03, `${p} ${b} ${v}`); assert.equal(v % 10 ** (String(v).length - 3), 0, String(v)); assert.ok(N.floorOf(c) < P * .5); } assert.equal(N.bountyPay({ place: 'corner', tier: 1, bounty: null }), 0); assert.ok(N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 6) > N.bountyPay({ place: 'corner', tier: 1, bounty: 'forty' }, 1), '老银行跟着涨'); });
 
 // ---------- 整副 ----------
 test('同一颗种子同一副牌；抽过就不再抽；中途退出不换，打完才换', () => {

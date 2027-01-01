@@ -1,4 +1,4 @@
-// 钱的规则：东西多少钱、能不能买、付钱；一单值多少（尺子 → 倍率）。纯函数，数字全在 tune/eco.js。
+// 钱的规则：东西多少钱、能不能买、付钱；一单值多少（按当晚的货估价）。纯函数，数字全在 tune/eco.js。
 // key 写法：'gear:cargo' | 'tal:calm'（花技能点）| 'shop:tea' | 'plaza:lamp' | 'fest'（结局后办一场庙会）
 import { L } from '../i18n.js';
 import { GEAR, GEAR_IDS, LADDER, round, priceTag } from '../data/gear.js';
@@ -19,17 +19,14 @@ const six = (ch) => Math.min(Math.max(ch | 0, 1), 6), at0 = (n, len) => (Number.
 // ---------- 一单值多少 ----------
 /** 报馆只买照片。小票和行动卡用同一个价 */
 export const photoPay = (ch) => Math.round(ECO.ruler[six(ch) - 1] * ECO.photo);
-/** 第几档的加成。已经含在 par / mult 里，别再乘一次 */
+/** 第几档的加成。已经含在 par 里，别再乘一次 */
 export const scale = (tier = 1) => ECO.tier[tier - 1] ?? 1;
 const spot = (place) => (typeof place === 'object' ? place : placeOf(place));
-/** 这一单值几把尺子：当章的银行 1，去过的老银行 .8，特殊地点 .9，零号金库 0 */
-const share = (p, ch) => (p.kind === 'special' ? ECO.share.special : p.kind === 'finale' ? ECO.share.zero : p.chapter < six(ch) ? ECO.share.old : ECO.share.now);
-/** “这一单普通配法，货大约卖多少”：奖金、擦车、突发、委托的门槛都拿它量。摆设、技能、通缉加成另外多赚的（ECO.grow）不在里面，加上才是尺子那么多 */
-export const par = (place, tier = 1, ch = 1) => { const p = spot(place), k = six(ch) - 1; return Math.round((share(p, ch) * ECO.ruler[k] * scale(tier)) / ECO.grow[k]); };
-/** 借锅前的教学单，按空手能搬多少单独定货款。开店后再空手回来也用全章统一的倍率。 */
+/** 当章货单用哪种钞票。开局货少，预算单列，实际入账只数装回来的货。 */
+export const notesOf = (ch, opening = false) => opening ? ECO.change : ECO.notes[six(ch) - 1];
 export const openingPay = (d, p) => d.story.ch === 1 && p.id === 'corner' && !d.relics.home.pot ? ECO.start[d.stat.runs] || 0 : 0;
-/** 收货人付给我们的成数。只在出手时结一次，按当前章节算，旧地方越来越熟 */
-export const mult = (place, tier = 1, ch = 1, start = 0) => { const p = spot(place), k = six(ch) - 1, b = ECO.base[p.id]?.[k]; return b ? Math.min(100, Math.max(1, Math.round(100 * (start || par(p, tier, ch) / ECO.kit[k]) / b))) / 100 : 0; };
+/** 普通装备能搬走多少，按实测货量、当章面额、道具和难度估。只用于预估和挑战目标。 */
+export const par = (place, tier = 1, ch = 1) => { const k = six(ch) - 1, v = ECO.base[spot(place).id]?.[k] || 0; return Math.round(v * ECO.kit[k] * scale(tier) * notesOf(ch) / ECO.notes[0]); };
 /** 某一章普通人的装备：以前几章该买的都买了，这一章的从便宜到贵买了 f 成 */
 export function fairGear(ch, f = .5) {
   const g = Object.fromEntries(GEAR_IDS.map((id) => [id, 0])), now = LADDER.filter((x) => x.ch === ch);
@@ -45,7 +42,7 @@ const split = (key) => { const [kind, id] = String(key).split(':'); return [kind
 const TABLE = { gear: GEAR, tal: TALENTS, shop: SHOPS, plaza: PLAZA };
 /** 一样东西：{ lv 现在几级, max 最多几级, price 下一级多少钱（技能是几点）, ch 下一级第几章能买 }；没这样东西返回 null */
 function look(d, key) {
-  const [kind, id] = split(key); if (kind === 'fest') return { kind, id: 'fest', lv: 0, max: 1, price: Math.round(ECO.festival * ECO.ruler[six(d.story.ch) - 1]), ch: 8 };
+  const [kind, id] = split(key); if (kind === 'fest') return { kind, id: 'fest', lv: 0, max: 1, price: priceTag(ECO.festival * ECO.ruler[six(d.story.ch) - 1]), ch: 8 };
   const t = Object.hasOwn(TABLE, kind) && Object.hasOwn(TABLE[kind], id) ? TABLE[kind][id] : null; if (!t) return null;
   if (kind === 'gear') { const lv = d.gear[id] || 0; return { kind, id, lv, max: t.max, price: t.price[lv] || 0, ch: 0 }; } // 装备、货车不按章锁，钱就是门槛
   if (kind === 'tal') return { kind, id, lv: d.tal[id] || 0, max: t.max, price: 1, ch: 0 };

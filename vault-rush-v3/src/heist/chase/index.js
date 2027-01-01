@@ -207,7 +207,7 @@ export default class Chase {
       x: V.x, z: V.rear, y: 2.75, r: T.r, pri: 0, mode: 'tap', mode0: 'tap', kind: 'leap', ic: 'tab_van', touch: L('扑上车', 'Dive In'), prog: 0, val: 0, near: (x, z) => this._tail(x, z),
       ready: (t) => {
         if (!this.canLeap) return 0; t.mode = this.tap ? 'tap' : 'hold'; t.auto = this.clean; t.verb = L('扑上车', 'Dive In'); const P = S.player;
-        t.sub = this.carrying ? L('抱着镇店货一起走', 'Take the prize with you') : P.held || P.bag.length ? L('身上的货一起走', 'Everything you carry comes along') : S.run.cargo.length ? L(`已装 ${money(S.van.value)}`, `${money(S.van.value)} loaded`) : L('车厢还是空的', 'The van is empty'); return 1;
+        t.sub = this.carrying ? L('抱着镇店货一起走', 'Take the prize with you') : P.held || P.bag.length ? L('身上的货一起走', 'Everything you carry comes along') : S.run.cargo.length ? L(`已装 ${money(S.van.value,true)}`, `${money(S.van.value,true)} loaded`) : L('车厢还是空的', 'The van is empty'); return 1;
       },
       down: (t) => { t.prog = 0; if (this.tap) this.leap(); }, up: (t) => { t.prog = 0; },
       hold: (t, dt) => { if (this.phase === 'leap' || S.phase !== 'play') return; t.prog += dt / T.hold; if (this.tap || t.prog >= 1) this.leap(); },

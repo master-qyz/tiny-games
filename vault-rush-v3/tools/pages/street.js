@@ -21,7 +21,7 @@ export function demo(d) {
   d.stat.runs = 14; d.stat.wins = 12; d.cash = 480000; d.story.ch = 3; Object.assign(d.street, { tier: 2, plaza: { lamp: { at: 0 }, chess: { at: 0 } }, build: [{ k: 'shop', id: 'laundry', to: 1, on: 15, at: 0 }] }); Object.assign(d.street.shops, { noodle: 2, tea: 1, grocer: 1, barber: 1 });
   Object.assign(d.gear, { backpack: 2, gloves: 1, cargo: 1, engine: 1 }); d.relics.home = { pot: 9 }; d.relics.heard = { parrot: 1 }; for (const p of ['corner', 'savings', 'jewel']) d.places[p] = { runs: 3, wins: 3, best: 90000, jack: p === 'corner' ? 1 : 0 };
   Object.assign(d.kit.sets[0], { items: ['wok', 'tramp'], crew: [], seat: 'rabbit' });
-  d.street.snap = { place: 'savings', ch: 2, tier: 1, ok: true, secs: 143, lines: [{ type: 'cash', n: 24, value: 24000 }, { type: 'gold', n: 6, value: 39000 }, { type: 'painting', n: 2, value: 128000 }], bonus: [], job: null, lost: 6000, retained: 185000, mult: .22, net: 40700, gross: 191000, total: 43900, nearCash: 3200, near: 4, stars: 2, best: true, rich: .406 }; return d;
+  d.street.snap = { place: 'savings', ch: 2, tier: 1, ok: true, secs: 143, lines: [{ type: 'cash', n: 24, value: 9600 }, { type: 'gold', n: 6, value: 15600 }, { type: 'painting', n: 2, value: 51200 }], bonus: [], job: null, lost: 2400, retained: 74000, net: 74000, gross: 76400, total: 77200, nearCash: 3200, near: 4, stars: 2, best: true, rich: .406 }; return d;
 }
 /** 换上演示存档进街。→ 收场的函数：存档、“没做好”的名单都还回去 */
 export async function dress(edit = demo) {

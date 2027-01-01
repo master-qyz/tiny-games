@@ -116,7 +116,7 @@ export class Carry {
     }
     if (this.combo > 0 && this.combo % 10 === 0 && this._lastC !== this.combo) { this._lastC = this.combo; S.floatP(L(`连扫 ×${this.combo}`, `×${this.combo}!`), 'gold', 0.8 + Math.min(0.6, this.combo * 0.01)); }
   }
-  _flushGain() { if (this.gain) { this.S.floatP(`+${money(this.gain)}`, 'good', 0.95); this.gain = 0; } }
+  _flushGain() { if (this.gain) { this.S.floatP(`+${money(this.gain,true)}`, 'good', 0.95); this.gain = 0; } }
 
   // ---------------------------------------------------------------- 叠金
   _stackFrom(dt, take, more) {
@@ -261,7 +261,7 @@ export class Carry {
       if (LOOT[it.type].carry !== 'art' && R() < 0.3) { lost += S.take.worth(it); if (hh) S.items.kill(hh); continue; }
       this._drop(it, 'grab', P.pos.x, 0.9, P.pos.z, Math.cos(a) * s, 2 + R() * 2.5, Math.sin(a) * s, { h: hh || undefined, hold: 1.6 });
     }
-    if (lost > 0) { S.run.seized += lost; S.floatP(L(`没收 -${money(lost)}`, `Seized -${money(lost)}`), 'bad', 1); } if (out.length) S.audio.play('drop');
+    if (lost > 0) { S.run.seized += lost; S.floatP(L(`没收 -${money(lost,true)}`, `Seized -${money(lost,true)}`), 'bad', 1); } if (out.length) S.audio.play('drop');
   }
 
   // ---------------------------------------------------------------- 每帧
@@ -386,7 +386,7 @@ export class Carry {
     P.held = null; P.back(_a); const list = P.bag.slice().sort((a, b) => P._dens(b) - P._dens(a)); for (const b of list) { P.unstow(P.bag.indexOf(b)); put(b, { from: _a }); } return sum;
   }
   /** 飘出净增值。整批换货时第一件可能先亏后赚，亏的部分记账，从后面的飘字里扣 */
-  _gain(r, head, size) { const v = r.net + this.debt; if (v <= 0) { this.debt = v; return; } this.debt = 0; this.S.floatV(head + money(v), 'gold', size); }
-  _flushCash() { this.cashFloat += this.debt; this.debt = 0; if (this.cashFloat > 0) { this.S.floatV(`+${money(this.cashFloat)}`, 'good', 1.05); this.cashFloat = 0; } }
+  _gain(r, head, size) { const v = r.net + this.debt; if (v <= 0) { this.debt = v; return; } this.debt = 0; this.S.floatV(head + money(v,true), 'gold', size); }
+  _flushCash() { this.cashFloat += this.debt; this.debt = 0; if (this.cashFloat > 0) { this.S.floatV(`+${money(this.cashFloat,true)}`, 'good', 1.05); this.cashFloat = 0; } }
   _refused() { this.unT = 1.2; this.S.refuse(); }
 }

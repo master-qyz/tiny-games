@@ -38,7 +38,7 @@ export default class RoadTrailer {
     t.drop(van.v * 0.5, cop ? clamp((cop.x - t.x) * 3, -6, 6) : -Math.sign(t.x || 1) * 2); E.run.lost += lost; van.hp = van.maxHp * K.save; van.inv = K.inv; van.flat = 0; van.v = Math.max(van.v, 16); if (kind === 'box') { van.v = Math.max(van.v, van.top0 * 0.8); for (const p of E.police.list) if (p.mode !== 'wreck' && Math.abs(p.s - van.s) < 9) p.vx += Math.sign(p.x - van.x || 1) * 7; }
     if (cop) E.police._damage(cop, K.dmg, Math.sign(cop.x - van.x) || 1, L('拖斗砸中', 'Trailer Delivered')); van.setRemain(E.remain); E.hud.lose();
     E.audio.play('trailergo'); E.fx.emit('dust', at[0], at[1], 0.8, 16, { drag: 0.5, speed: 6, color: '#c99a5c' }); E.fx.emit('cash', at[0], at[1], 1.2, 26, { drag: 0.6, speed: 7, up: 6, life: 2.4 }); E.debris(at[0], at[1], 0.8, 3, van.v * 0.5);
-    E.slow(0.3, K.slow); E.engine.shake(0.7); E.cam.punch(5); E.floatVan(lost ? L(`拖斗替你挡了 -${money(lost)}`, `The trailer took it −${money(lost)}`) : L('拖斗替你挡了！', 'The trailer took it!'), 'gold', 1.35); return true;
+    E.slow(0.3, K.slow); E.engine.shake(0.7); E.cam.punch(5); E.floatVan(lost ? L(`拖斗替你挡了 -${money(lost,true)}`, `The trailer took it −${money(lost,true)}`) : L('拖斗替你挡了！', 'The trailer took it!'), 'gold', 1.35); return true;
   }
   dispose() { this.tow?.dispose(); for (const [m] of this.im || []) m.dispose(); }
 }

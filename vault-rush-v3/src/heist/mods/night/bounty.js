@@ -35,7 +35,7 @@ export default class Bounty {
       case 'twelve': return L(`${ONE(S.van.pieces * 10) / 10}/${DEAL.pieces} 件`, `${ONE(S.van.pieces * 10) / 10}/${DEAL.pieces}`);
       case 'forty': return L(`${Math.max(0, Math.ceil(DEAL.rush - this.t))} 秒`, `${Math.max(0, Math.ceil(DEAL.rush - this.t))}s`);
       case 'silent': return L('别出大响', 'Keep it down');
-      default: return !S.alarm ? L('等铃响', 'Wait for the bell') : this.sum >= this.more ? L('够了，走！', 'Enough. Go!') : L(`再装 ${money(this.more - this.sum)}`, `Load ${money(this.more - this.sum)} more`);
+      default: return !S.alarm ? L('等铃响', 'Wait for the bell') : this.sum >= this.more ? L('够了，走！', 'Enough. Go!') : L(`再装 ${money(this.more - this.sum,true)}`, `Load ${money(this.more - this.sum,true)} more`);
     }
   }
   /** ok：真 = 已经做成或眼下开走就成，假 = 黄了，null = 还差点 */
@@ -55,7 +55,7 @@ export default class Bounty {
     if ((this.tick = (this.tick || 0) - dt) <= 0) { this.tick = 0.2; this._show(); }
   }
   /** 上车前告诉他还差多少 */
-  prompt(t) { if (t.kind !== 'leave' || !t.rd || this.fail || !this._cond()) return; const need = this.floor - this.value; if (need > 0) t.sub = L(`委托还差 ${money(need)}`, `The job needs ${money(need)} more`); }
+  prompt(t) { if (t.kind !== 'leave' || !t.rd || this.fail || !this._cond()) return; const need = this.floor - this.value; if (need > 0) t.sub = L(`委托还差 ${money(need,true)}`, `The job needs ${money(need,true)} more`); }
   leave(ok) {
     if (this.done !== null) return; const y = ok !== false && this._cond() && this.value >= this.floor; if (ok !== false && !y && this._cond()) this.S.ui.toast(L('委托没成：带得太少了', 'Job missed. Not enough in the van'), 'info', 2200); this.done = y; this.S.run.jobOk = y; this._show(); if (!this.fail) this.S.bus.emit('bounty', { id: this.kind, ok: y });
   }

@@ -30,7 +30,7 @@ try {
         finally { V.finishHeist = finish; V.input.bot = null; }
         if (!end && S.phase!=='done') throw Error('银行没收尾');
         globalThis.__enter = async () => { V._res = null; await V.go('escape',{run:r}); return r; };
-        return { lo,hi, mult:r.mult, items:r.kit.items, lv:r.kit.lv, over:r.over, bust:r.busted, money:r.cargo.reduce((s,c)=>s+c.value,0), n:r.cargo.length, slots:S.van.full, secs:+(i/30).toFixed(1), keys:bot.keys, feast:bot.wok?.n.feast,pots:bot.wok?.n.mine, swings:bot.hammer?.n.swings, kit:r.kitUse };
+        return { lo,hi, items:r.kit.items, lv:r.kit.lv, over:r.over, bust:r.busted, money:r.cargo.reduce((s,c)=>s+c.value,0), n:r.cargo.length, slots:S.van.full, secs:+(i/30).toFixed(1), keys:bot.keys, feast:bot.wok?.n.feast,pots:bot.wok?.n.mine, swings:bot.hammer?.n.swings, kit:r.kitUse };
       },{ place,ch,seed,kit,over:group === 'none' ? false : undefined });
       assert.equal(bank.over,group !== 'none' && (ch > 1 || kit.items.length > 0)); assert.deepEqual(bank.items,kit.items);
       const road = bank.bust ? null : await page.evaluate(drive,{ skill:'normal',seed });

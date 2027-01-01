@@ -12,7 +12,7 @@ import { EVENTS } from '../src/data/deals.js';
 import { SCHOOLS } from '../src/data/kit.js';
 import { fresh } from '../src/game/fresh.js';
 import { SOON } from '../src/data/ready.js';
-import { fair, fairGear, mult, par } from '../src/game/eco.js';
+import { fair, fairGear, notesOf, par } from '../src/game/eco.js';
 import { STAT_IDS, stats } from '../src/game/stats.js';
 import { createRun, modIds, previewHand } from '../src/game/run.js';
 import { fix } from '../src/game/kit.js';
@@ -20,7 +20,7 @@ import { fix } from '../src/game/kit.js';
 const clone = (o) => JSON.parse(JSON.stringify(o)), save = (ch = 1, o = {}) => { const d = fresh(0); d.seed = 5; d.story.ch = ch; d.stat.runs = 3; d.gear = fairGear(ch); return Object.assign(d, o); };
 const card = (place, o = {}) => ({ id: 'bank:' + place, place, kind: placeOf(place).kind === 'special' ? 'special' : placeOf(place).kind === 'finale' ? 'zero' : 'bank', tier: 1, manifest: 'plain', seed: 4242, hint: null, hits: false, bounty: null, pay: 0, shadow: null, badge: null, script: null, ...o });
 /** 施工总图 1.3 的字段名单。场景和插件只许写这里有的 */
-const FIELDS = `no seed place map rank skin route ch tier plan mult par night sp hand kit relic mods stats time quiet0 stars0
+const FIELDS = `no seed place map rank skin route ch tier plan notes par night sp hand kit relic mods stats time quiet0 stars0
   over kitUse cargo spilled count seized overT alarmAt alarmBy stars grabs hearts boxes smashed hoops bestStack perfectArt trips loud afterBell moves rooms drills clear left used chase tally jobOk miniOk
   stackFell swish dodges downs heavyN crewN quietMax vanFull swapped decoy rolled whole stuck busted quit empty how
   chainN armor0 warOf bigHome keep settled ok sum lost nearMiss nearCash wrecks armorLeft jumped beatTrain escaped roadSecs`.split(/\s+/);
@@ -32,7 +32,7 @@ test('同一张卡、同一个种子，两次逐字段一样；不动存档；�
 test('先翻开看和真打的是同一副牌', () => { for (const p of PLACES) for (const tier of [1, 2, 3]) { const d = save(6), c = card(p.id, { tier, manifest: 'gold' }); assert.deepEqual(clone(previewHand(d, c)), clone(createRun(d, c).hand), p.id); const o = { force: { ch: 3, gear: 'fair', tier } }; assert.deepEqual(clone(previewHand(d, c, o)), clone(createRun(d, c, o).hand)); } });
 test('每家每档每章都建得出来，数字都是数', () => {
   const bad = (o, at) => { if (typeof o === 'number') assert.ok(Number.isFinite(o), at); else if (o && typeof o === 'object') for (const k in o) bad(o[k], `${at}.${k}`); };
-  for (const p of PLACES) for (const tier of [1, 2, 3]) for (let ch = 1; ch <= 8; ch++) { const r = createRun(save(ch), card(p.id, { tier }), { force: { gear: 'fair', tier } }); bad(r, `${p.id}/${tier}/${ch}`); assert.equal(r.place, p); assert.equal(r.ch, ch); assert.ok(r.rank >= 0 && r.rank <= 5); assert.equal(r.route, p.route); assert.equal(r.stars0, Math.min(5, p.stars)); if (p.kind === 'bank') { assert.equal(r.tier, tier); assert.equal(r.mult, mult(p, tier, ch)); assert.equal(r.par, par(p, tier, ch)); } if (p.kind === 'special') { assert.ok(r.sp); assert.ok(r.rank >= p.rank); } else assert.equal(r.sp, null); assert.equal(r.time, r.quiet0); }
+  for (const p of PLACES) for (const tier of [1, 2, 3]) for (let ch = 1; ch <= 8; ch++) { const r = createRun(save(ch), card(p.id, { tier }), { force: { gear: 'fair', tier } }); bad(r, `${p.id}/${tier}/${ch}`); assert.equal(r.place, p); assert.equal(r.ch, ch); assert.ok(r.rank >= 0 && r.rank <= 5); assert.equal(r.route, p.route); assert.equal(r.stars0, Math.min(5, p.stars)); if (p.kind === 'bank') { assert.equal(r.tier, tier); assert.equal(r.notes, notesOf(ch)); assert.equal(r.par, par(p, tier, ch)); } if (p.kind === 'special') { assert.ok(r.sp); assert.ok(r.rank >= p.rank); } else assert.equal(r.sp, null); assert.equal(r.time, r.quiet0); }
 });
 test('空卡 = 新档第一单', () => { const d = fresh(0); d.seed = 77; const r = createRun(d); assert.equal(r.no, 1); assert.equal(r.place.id, 'corner'); assert.equal(r.plan.fixed, 'first'); assert.equal(r.time, STORY.first.quiet); assert.equal(r.plan.guards, STORY.first.guards); assert.ok(r.seed > 0 && r.seed < 2 ** 28); assert.ok(r.mods.heist.includes('coach/first')); d.seed = -5; assert.ok(createRun(d).seed > 0); });
 test('安静时间 = 地点 + 干扰器 + 大活放宽；剧本指定的说了算', () => { const d = save(3); d.gear.jammer = 2; const t = (plan) => createRun(d, card('savings'), { force: { plan } }).time, J = 100 + stats(d).timeBonus; assert.ok(J > 100); assert.equal(t({ time: null, ease: 0 }), J); assert.equal(t({ time: null, ease: 2 }), J + 2 * STORY.easeQuiet); assert.equal(t({ time: 110, ease: 2 }), 110); });
@@ -83,7 +83,7 @@ test('没有人读属性表上没有的名字', () => {
 // ---------- 合同 ----------
 /** 规则函数的门面，照施工总图 1.6。改名、删名先改总图，再改这里 */
 const DOORS = {
-  eco: 'price canBuy buy par mult scale fair fairGear newest round next newly cheapSite', level: 'levelOf need bar points spent gain addXp', advise: 'advise', goal: 'goal pageOf', progress: 'sites cat sets landed queue shopLv', relics: 'tonight closeNight', slots: 'plan', run: 'createRun previewHand modIds', settle: 'settle depart closeOut resumeOut grossOf isEmpty', stats: 'STAT_IDS BASE stats decor', fresh: 'SCHEMA fresh',
+  eco: 'price canBuy buy par notesOf scale fair fairGear newest round next newly cheapSite', level: 'levelOf need bar points spent gain addXp', advise: 'advise', goal: 'goal pageOf', progress: 'sites cat sets landed queue shopLv', relics: 'tonight closeNight', slots: 'plan', run: 'createRun previewHand modIds', settle: 'settle depart closeOut resumeOut grossOf isEmpty', stats: 'STAT_IDS BASE stats decor', fresh: 'SCHEMA fresh',
   save: 'KEY BAK parse read write replace backup readBak oldTimer toCode fromCode toFile fromFile', deal: 'build compose dealRooms nightsOf roomIcons peekRooms heardOf makeRng', kit: 'owned cells used canAdd put take seat signs toolOf crewList fix kitName advice applyKit modList shellOf',
   price: 'lockTake loadK itemValue vanK explain nowK few EXEMPT', night: 'draw ensure finish bountyPay feasible flips blank', skills: 'count learned ready learn', chain: 'canStart start offers pick cards done tempKit', story: 'planNight afterNight actDone offer firstCard bigReady blocked chapterOf gateState lampsLeft lampRun script',
   special: 'onSet onBankJob onSpecialEnd nightOf specialCard hackHint pickPlace', street: 'tier offers homecoming shown move', news: 'facts pickHeadline', war: 'writeWar readWar warRun judge canWrite', feats: 'feats', tigerOdds: '', portPuzzle: '',

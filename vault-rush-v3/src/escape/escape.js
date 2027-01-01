@@ -60,6 +60,8 @@ const _p = new THREE.Vector3();
 const INTRO = 1.9;
 const BITS = [['bit_bumper', carBumper], ['bit_wheel', carWheel], ['bit_panel', carPanel]];
 const RING = [[-9, 1.2], [8.5, 3.4], [-4.5, 5.4], [-13.5, -1.6], [13, 0.4], [-15, 3.6]]; // 收尾时警车停的位置 [前后, 朝路中间]：离面包车和彼此都留出车身
+import { ROAD_VIEW } from '../data/tune/escape.js';
+import { roadBatch, warmRoad } from './roadBatch.js';
 import { WayArt } from './wayArt.js';
 const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|lowcar|pylon|cables|stall|neon|gantry|tlight|r_box|r_magnet|r_spring|r_pepper|w_(lane|park|site|pier|dirt|river|mall|shop|portal|crane|mixer|round))\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
@@ -120,6 +122,10 @@ export class EscapeScene {
     if (this.engine.mobile) {
       const n = this.rookie ? cars : Math.max(ENTRY.cars, cars);
       for (let i = this.police.pool.car.length; i < n; i++) { await breathe(); this.police.warm(i + 1); }
+      // 送金猫时封锁线里还有越野车和卡车。进场一起入池，车轴和后视镜才进得了同一批。
+      if(P.act===3 && this.engine.fastPath && this.engine.tier===3)for(const [kind,count] of Object.entries(ROAD_VIEW.homeCars)){
+        while(this.police.pool[kind].length<count){ await breathe(); this.police._mesh(kind,true); }
+      }
     } else this.police.warm(cars);
     this.traffic = new Traffic(this);
     this.fin = makeFinale(this);
@@ -170,6 +176,10 @@ export class EscapeScene {
     for (const t of this.traffic.types) t.pools.sort();
     const { props, dyn } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); }, () => this.engine.tier, this.engine.mobile);
     this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n) && p.meshes[0].layers.test(this.rf.cam.layers)).map(([, p]) => p));
+    if (this.engine.fastPath && this.engine.tier === 3) {
+      this.road.roadMat.map.anisotropy=ROAD_VIEW.roadAniso;
+      roadBatch(this);
+    }
     this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
     this.ui.banner(this.route.name, '★'.repeat(run.stars) + ' ' + (run.plan.act === 3 ? L('送金猫回老街', 'Bring the golden cat home') : L('通缉中 · 甩掉警察，回安全屋', 'Wanted · Shake the cops, reach the safehouse')), 'gold', 1700);
@@ -319,7 +329,7 @@ export class EscapeScene {
   /** 车顶飘字：坏消息在左、好消息在右，一行压一行往上排（floats.js） */
   floatVan(text, kind, size = 1, o = null) { this.pops.say(text, kind, size, o); }
   /** 掉了多少钱：半秒里的几笔合成一个数 */
-  _minus(amt, label, size) { if (amt < ECO.minCash) return; this.pops.say((label ? label + ' ' : '') + '-' + money(amt), 'bad', size, label ? { key: 'lost ' + label, n: amt, fmt: (n) => `${label} -${money(n)}` } : { key: 'lost', n: amt, join: FLOAT.join, fmt: (n) => '-' + money(n) }); }
+  _minus(amt, label, size) { if (amt < ECO.minCash) return; this.pops.say((label ? label + ' ' : '') + '-' + money(amt,true), 'bad', size, label ? { key: 'lost ' + label, n: amt, fmt: (n) => `${label} -${money(n,true)}` } : { key: 'lost', n: amt, join: FLOAT.join, fmt: (n) => '-' + money(n,true) }); }
   /** 面包车头顶在屏幕上的位置 */
   vanAt() { return this.engine.project(this.track.pos(this.van.s, this.van.x, 2.7 + this.van.h, _p), this.camera, (this._fp ||= {})); }
 
@@ -386,13 +396,13 @@ export class EscapeScene {
     this.fx.emit('spark', this.van.s, this.van.x + side * 1.1, 1, 4, { drag: 0.5, speed: 3 }); void rel;
   }
   /** 一次擦车值多少钱 */
-  get nearPay() { return this.bare ? 0 : this.gross * this.run.mult * ESCAPE.near * this.run.stats.nearBonus * this.mult.get('near'); }
+  get nearPay() { return this.bare ? 0 : this.gross * ESCAPE.near * this.run.stats.nearBonus * this.mult.get('near'); }
   /** 特技奖金：k 为"几次擦车"的价值。钱和擦车的一起进 nearCash，另外单记几次、多少钱，小票上才分得开 */
   stunt(text, k, x) {
     if (this.over === 'lose') return; // 车毁后残骸滑过机关不算特技
     const cash = Math.round(this.nearPay * k); this.run.nearCash += cash; if (cash) { this.run.stunts++; this.run.stuntCash += cash; }
     this.van.nitro = Math.min(this.van.nitroMax, this.van.nitro + 0.05 * k + 0.04);
-    if (cash || !this.say.screen.busy) this.floatVan(cash >= ECO.minCash ? L(`${text} · 奖金 +${money(cash)}`, `${text} · Bonus +${money(cash)}`) : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
+    if (cash || !this.say.screen.busy) this.floatVan(cash >= ECO.minCash ? L(`${text} · 奖金 +${money(cash,true)}`, `${text} · Bonus +${money(cash,true)}`) : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
   }
   /** 眼前这辆警车报废（报废的每一辆都在 police.kill 里叫过插件的 wreck） */
   onWreck(p, why, parked) {
@@ -522,13 +532,27 @@ export class EscapeScene {
   async prime() {
     if (!this.engine.mobile) return;
     await this.road.prepare(sliceWork(this.engine));
-    if (this.engine.tier && this.mirror?.rt) await warmView(this, this.mirror.cam, this.mirror.rt);
-    await warmView(this);
+    // 同款追兵全在场时，后来补的车仍复用原网格。它们的车壳、车轴已移出主层，
+    // 试画时每款各带上一套，避免增援头一次入镜才传缓冲或编后视镜的程序。
+    const extra=this.engine.fastPath && this.engine.tier===3 ? new Set() : null;
+    if(extra)for(const cars of Object.values(this.police.pool)){
+      const car=cars[0];if(!car?.low)continue;
+      extra.add(car.body.children[0]);extra.add(car.low);
+      for(const o of car.root.children)if(o.name.startsWith('pol_axle'))extra.add(o);
+    }
+    if (this.engine.tier && this.mirror?.rt) await warmView(this, this.mirror.cam, this.mirror.rt,extra);
+    // 牌坊前停车投降，开门用的车框、贴花和门板也在黑幕里切好并试画。
+    const open=extra && this.run.plan.act===3 ? Object.values(this.police.pool).map(a=>a[0]).filter(Boolean) : [];
+    try {
+      for(const car of open)car.open(1);
+      await warmView(this,this.camera,this.engine.post.rt,extra);
+    }finally{for(const car of open)car.open(0);}
+    if(extra && this.engine.fastPath)warmRoad(this);
   }
   views() { const m = this.mirror; return m?.rt ? [[m.cam, m.rt]] : []; }
 
   /** 高画质的细节图平时各向异性 8（银行地面、老街用），路上满屏都是墙和路，降到 2 能省一成多时间；离开时还原 */
-  _det(on) { if (on && this.engine.tier < 2) return; const t = on ? detailTex(512) : this._dt; if (t) aniso(this.engine.renderer, t, on ? 2 : 8); this._dt = on ? t : null; }
+  _det(on) { if (on && this.engine.tier < 2) return; const t = on ? detailTex(512) : this._dt; if (t) aniso(this.engine.renderer, t, on ? this.engine.fastPath && this.engine.tier === 3 ? ROAD_VIEW.detailAniso : 2 : 8); this._dt = on ? t : null; }
 
   /** 跑动中切换画质：材质重编译成对应档，高画质专属的小物、雾、落叶收起或放出 */
   _quality() {

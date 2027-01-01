@@ -8,7 +8,7 @@ import { LOOT } from '../../src/data/loot.js';
 import { GEAR } from '../../src/data/gear.js';
 import { TIER_RULES } from '../../src/data/chapters.js';
 import { banks, placeOf } from '../../src/data/places.js';
-import { fairGear, mult } from '../../src/game/eco.js';
+import { fairGear, notesOf } from '../../src/game/eco.js';
 import { nightOf } from '../../src/game/special.js';
 import { engine, units, haul, asSim } from './haul.mjs';
 import { pathToFileURL } from 'node:url';
@@ -79,7 +79,7 @@ async function three(place, hands, ch) {
   const g = fairGear(ch), Bs = []; for (let k = 0; k < hands; k++) Bs.push(await board(place, k * 7919 + 1, 1, {}, ch)); const T = LOOT.trophy.value * placeOf(place).trophyMul * .75, sum = (R) => ({ v: avg(R, (r) => r.value) + T, spots: avg(R, (r) => r.spots), pieces: avg(R, (r) => r.pieces) });
   const wild = sum(Bs.map((B) => walk(place, B, g, null))), H = Bs.map((B) => haul(place, B.spots, g)), mid = avg(H, (h) => h.value); let wise = null;
   for (const lam of [0, 500, 1000, 1500, 2200].map(v => v * ECO.FACE)) { const r = sum(Bs.map((B) => walk(place, B, g, lam))); if (!wise || r.v > wise.v) wise = { ...r, lam }; }
-  return { wild, mid: { v: mid, spots: avg(H, (h) => h.spots), pieces: avg(H, (h) => h.pieces) }, wise, k: mult(place, 1, ch) };
+  return { wild, mid: { v: mid, spots: avg(H, (h) => h.spots), pieces: avg(H, (h) => h.pieces) }, wise, k: notesOf(ch) / LOOT.cash.value };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

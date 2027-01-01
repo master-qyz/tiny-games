@@ -107,7 +107,7 @@ export class Hud {
   /** 弧形表和竖屏长条都只亮对应的读数。 */
   short() { const d = this.dash; for (const el of [d.niA, d.niB]) play(el, 'knock'); }
   gain(kind) { const d = this.dash; for (const el of kind === 'nitro' ? [d.niA, d.niB] : [d.hpA, d.hpB]) play(el, 'gain'); }
-  near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车奖 ×${n}`, `Near miss ×${n}`) : L('擦车奖', 'Near miss bonus')); this.text(this.comboC, cash >= ECO.minCash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
+  near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车奖 ×${n}`, `Near miss ×${n}`) : L('擦车奖', 'Near miss bonus')); this.text(this.comboC, cash >= ECO.minCash ? '+' + money(cash,true) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
   setTip(nodes) { this.tip.hidden = !nodes; if (nodes) { this.tip.replaceChildren(...nodes); play(this.tip, 'pop'); } }
   end() { this.el.classList.add('over'); }
@@ -123,9 +123,9 @@ export class Hud {
       this.show(this.flank,w.warned && van.s<w.b+BYWAY.merge);
       this.cls(this.flank,'right',w.chosen<0);
     }
-    const left = g.bare ? 0 : Math.max(0, g.gross - run.lost);
-    this.cashV += (left - this.cashV) * 0.35; if (Math.abs(this.cashV - left) < Math.max(ECO.FACE, left * 0.002)) this.cashV = left;
-    this.text(this.cash, money(Math.round(this.cashV)));
+    const left = g.bare ? 0 : Math.max(0, g.gross - Math.round(run.lost));
+    this.cashV = left;
+    this.text(this.cash, money(this.cashV,true));
     const p = clamp(van.s / g.plan.total, 0, 1);
     this.set(this.pin, 'x', Math.round(p * 500) / 5, (v) => { this.pin.style.transform = `translateX(${v}%)`; }); this.scale(this.fill, p);
     const home = van.s >= g.plan.total; this.show(this.distL, !home); this.text(this.dist, home ? L('已脱身', 'Clear') : `${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m`);

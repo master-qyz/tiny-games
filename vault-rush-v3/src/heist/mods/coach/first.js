@@ -101,7 +101,7 @@ export default class FirstDay {
     if (s === 'stars' && this.helper?.state === 'post') { this.helper.focus = this.helper.path = null; this.helper.state = 'idle'; this.helper.t = 0; }
     if (s === 'dodge' && !S.alarm && !this.called) { this.called = true; S.guards.call(1,'coach'); S.guards.queue.at(-1).extra = false; }
     if (s === 'dodge') this.dx = S.player.pos.x;
-    if (s === 'choice') this.value = money(S.van.value);
+    if (s === 'choice') this.value = money(S.van.value,true);
     if (s === 'extra') this.again = true;
     if (s === 'more') this.had = S.player.bag.length;
     this.redraw();

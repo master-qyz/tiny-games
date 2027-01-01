@@ -2,6 +2,7 @@ import { hitCop } from './cross.js';
 // 警车：尾随 → 夹击 → 侧撞 / 前方别车 → 被甩翻。速度始终参照玩家做橡皮筋，压迫感与公平兼顾。
 import * as THREE from 'three';
 import { createPolice } from '../art/vehicles.js';
+import { ROAD_VIEW as K } from '../data/tune/escape.js';
 import { thinCop, isNear } from './lod.js';
 import { clamp, damp, lerp, makeRng } from '../core/util.js';
 import { L } from '../i18n.js';
@@ -381,7 +382,9 @@ export class Police {
   _rank(p) { const s = this.g.van.s, d = Math.abs(p.s - s); let n = 0; for (const o of this.list) if (o !== p && o.mode !== 'wreck' && Math.abs(o.s - s) < d) n++; return n; }
 
   _draw(p, dt) {
-    const g = this.g, r = p.mesh.root, T = g.track, q = p.show?.on ? p.show : null, s = q ? Math.max(p.s, q.s) : p.s, x = q ? p.x + q.ox : p.x, yaw = q ? p.yaw + q.yaw : p.yaw; p.mesh.far(!isNear(g, s - g.van.s)); // q：被钞票糊住时画出来的位置另算，真正的位置不动
+    const g = this.g, r = p.mesh.root, T = g.track, q = p.show?.on ? p.show : null, s = q ? Math.max(p.s, q.s) : p.s, x = q ? p.x + q.ox : p.x, yaw = q ? p.yaw + q.yaw : p.yaw, gap = s - g.van.s; // q：被钞票糊住时画出来的位置另算，真正的位置不动
+    const near = isNear(g,gap) && (!g.engine.fastPath || g.engine.tier!==3 || g.cam.mode!=='chase' || gap<K.cop/(p.fine?K.back:1));
+    p.mesh.far(!near);p.fine=near;
     const w = p.mode === 'wreck' ? g.storm.slid(p, dt) : null; // 被钞票糊着的时候撞毁：先画在演戏的地方，再收回真正的位置
     if (w) {
       T.placeQ(r, p.s + w.s, p.x + w.x, p.y, p.q); r.scale.set(1, 0.93, 0.95);

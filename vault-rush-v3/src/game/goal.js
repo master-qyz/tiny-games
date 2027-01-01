@@ -56,7 +56,8 @@ function pick(d, skip) {
   const big = bigReady(d), b = blocked(d), now = chapterOf(d), at = banks().find((p) => p.chapter === ch), been = at && d.places[at.id]?.runs > 0, open = at && (ch === 1 || ready('place', at.id));
   if (big) return { id: 'big', text: L(`今晚有大活：${L(...BIGJOBS[big].name)}`, `Big job tonight: ${L(...BIGJOBS[big].name)}`), have: 0, need: 1, go: job(BIGJOBS[big].place), reward: L('金猫又多一件，还开新银行', 'Another piece of the cat, and a new bank') };
   if (ch < 7 && !open) return full(d); // 下一家还没做好：先把街修满
-  if (ch < 7 && !been) return { id: 'bank', text: L(`去新银行看看：${at.name}`, `Hit the new bank: ${at.name}`), have: 0, need: 1, go: job(at.id), reward: L('货更值钱', 'Better loot') };
+  // 储备库开张时先拿照片钱开工，和第一趟搬货同时办完，避免最后几晚连着等交货。
+  if (ch < 7 && !been && !(ch === 6 && b?.street && rich(d,cheapSite(d)))) return { id: 'bank', text: L(`去新银行看看：${at.name}`, `Hit the new bank: ${at.name}`), have: 0, need: 1, go: job(at.id), reward: L('货更值钱', 'Better loot') };
   if (b?.garage) return { id: 'garage', text: rich(d, 'shop:garage') ? L('钱够了，把快搬公司翻新到二级', 'You can afford garage level 2') : L('攒钱把快搬公司翻新到二级', 'Save up for garage level 2'), ...saving(d, 'shop:garage'), go: go('shop:garage'), reward: L('拖得动金猫了', 'Strong enough to tow the cat') };
   if (b?.street && (ch === 1 || !cheapSite(d) && !d.street.build.length)) return { id:'search', text:d.street.loan ? L('试试借来的大家伙','Try your borrowed gadget') : L('去银行找街坊丢的东西','Find the missing keepsakes'), have:0, need:1, go:job(at.id), reward:L(...now.say) };
   if (b?.street) return mend(d, L(`再修 ${b.street} 处，开大活`, `Fix ${b.street} more spot${b.street > 1 ? 's' : ''} to unlock the big job`), L('有人带图纸来', 'Somebody brings blueprints'), sites(d), now.need);

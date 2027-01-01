@@ -72,7 +72,7 @@ test('假画那晚：真的至少两幅，假的至少一幅、一文不值，�
 test('第一单永远是这一副：一号库三架金条，二号库两堆钱袋一架钞票', () => {
   for (const seed of [1, 5, 99]) {
     const h = deal('corner', { seed, plan: { fixed: 'first', locks: 2 } }), of = (id) => h.rooms.find((r) => r.id === id).loot.map((l) => [l[0], l[4].n]); assert.deepEqual(of('A'), [['gold', 5], ['gold', 5], ['gold', 5]]); assert.deepEqual(of('B'), [['coins', 2], ['coins', 3], ['cash', 23]]);
-    assert.deepEqual([h.trophyRoom, h.locks, h.relicRoom, h.cutOrder], [null, [], null, []]); assert.deepEqual(h.rooms.map((r) => [r.card, r.theme, r.sum]), [['F', 'gold', 97500], ['F', 'coin', 73000]]); assert.ok(!h.items.some((i) => i.type === 'trophy'));
+    assert.deepEqual([h.trophyRoom, h.locks, h.relicRoom, h.cutOrder], [null, [], null, []]); assert.deepEqual(h.rooms.map((r) => [r.card, r.theme, r.sum]), [['F', 'gold', 39000], ['F', 'coin', 29200]]); assert.ok(!h.items.some((i) => i.type === 'trophy'));
   }
   assert.ok(!('items' in FIRST.rooms[0]) && FIRST.rooms[1].items, '固定的那副被改掉了');
 });

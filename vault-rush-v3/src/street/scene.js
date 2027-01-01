@@ -49,7 +49,7 @@ import { warOpen } from '../game/war.js';
 import { festDue } from './lampbook.js';
 import { prepareHaul } from './ui/haul.js';
 import { mountResult } from './ui/result.js';
-import { bankCard, foundCard, giftCard, gifts, upCard } from './ui/unlock.js';
+import { bankCard, foundCard, giftCard, gifts, payCard, upCard } from './ui/unlock.js';
 import { backfill, untold } from './ui/found.js';
 import { tell, words } from './ui/said.js';
 import { ShellCam } from './ui/view.js';
@@ -160,7 +160,7 @@ export class StreetScene {
     const { d } = this.state, best = !to.page && this.home && d.stat.runs ? advise(d)[0] : null, shop = this.home && (this.snap?.returned || this.home.opening?.id), early = this.home && ['','gear','van','skill'][d.stat.runs], at = shop ? { page:'street',item:shop } : early ? { page:early } : best?.ok ? pageOf(best.key) : null; this.page = null; const first = () => { if (this.mode === 'free' && !this.page) this.open(to.page || at?.page || 'job', { id: to.item || at?.item || null, quiet: true }) || this.open('job',{ quiet:true }); }; if (said) this.after = { t: said, go: first }; else first(); // 正中间有大横幅：等它收了再开面板、弹卡，两样别叠着。这会儿自己点开了哪页就听他的
   }
   /** 从上一版存档过来的：先弹一张小卡，说清装备怎么改的、退了多少钱、补了几点技能点。只弹一次 */
-  _moved() { const { d } = this.state; if (!d.seen['up:new']) return; const back = d.seen['up:back'] | 0; delete d.seen['up:new']; delete d.seen['up:back']; this.state.touch(); this.cards.unshift((done) => upCard(this, { back, pts: points(d) }, done)); }
+  _moved() { const { d } = this.state; if (d.seen['up:cash']) this.cards.unshift(done => payCard(this,done)); if (!d.seen['up:new']) return; const back = d.seen['up:back'] | 0; delete d.seen['up:new']; delete d.seen['up:back']; this.state.touch(); this.cards.unshift((done) => upCard(this, { back, pts: points(d) }, done)); }
   /** 手上有几样道具从没跟他说过（多半是旧存档第一次打开新版）：大卡都弹完了，再列一张小的。大卡上有的不重复，直接逛（导入存档、调试）时不弹 */
   _found() { const { d } = this.state; backfill(d); if (this.calm || d.stat.runs < 2) return; const big = this.home ? gifts(d, this.home.unveils).flatMap((g) => g.ids) : [], ids = untold(d).filter((id) => !big.includes(id)); if (ids.length) this.cards.push((done) => foundCard(this, ids, done)); }
   /** 不单独演的那几条（新的一章、特殊地点有消息、帽兜），提一句就划掉。返回正中间那条横幅要亮几秒，没有就是 0 */

@@ -6,7 +6,7 @@ import { L } from '../i18n.js';
 import { chasing } from './parcelPlan.js';
 
 const M = K.magnet, J = K.spring, mat = new THREE.Matrix4(), one = x => clamp(x, 0, 1);
-const fmt = n => L(`吸回 +${money(n)}`, `Recovered +${money(n)}`);
+const fmt = n => L(`吸回 +${money(n,true)}`, `Recovered +${money(n,true)}`);
 export class VanTools {
   constructor(E) {
     this.E = E; this.flying = false; this.magnet = 0; this.returned = this.charge = 0; this.flat = []; this.metal = Array.from({ length: M.parts/2 }, () => ({}));

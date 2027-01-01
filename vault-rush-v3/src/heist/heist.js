@@ -141,7 +141,7 @@ export class HeistScene {
   }
   _swapFlush() {
     const w = this.sw, what = Object.entries(w.n).map(([t, k]) => count(t, k)).join(L('、', ', ')); this.sw = null;
-    this.ui.toast(w.net > 0 ? L(`换下 ${what}，净赚 ${money(w.net)}`, `Swapped out ${what}, up ${money(w.net)}`) : L(`换下 ${what}`, `Swapped out ${what}`), 'info', 2000);
+    this.ui.toast(w.net > 0 ? L(`换下 ${what}，净赚 ${money(w.net,true)}`, `Swapped out ${what}, up ${money(w.net,true)}`) : L(`换下 ${what}`, `Swapped out ${what}`), 'info', 2000);
   }
   cancelBusy() { this.player.busy?.cancel?.(); this.player.busy = null; this.interact.reset(); }
   itemBounce(L, v) { if (v < 2.2) return; if (v > 5) this.people.flinch(L.x, L.z, 4.5); const vol = clamp(v / 9, 0.12, 0.7); if (L.type === 'coin') { this.audio.play('land', { vol }); this.puff(L, 3); if (v > 5) this.fx.emit('coin', _v.set(L.x, 0.2, L.z), 4, { speed: 2, up: 2 }); } else if (L.type === 'gold') this.audio.play('gold', { vol: vol * 0.7, rate: 0.8 + this.rng() * 0.3 }); }
@@ -155,7 +155,7 @@ export class HeistScene {
       x: d.x, z: d.z, y: 2.7, r: 1.35, pri: -0.2, kind: 'leave', ic: 'tab_van', touch: L('上车', 'Drive'),
       ready: (t) => {
         const P = S.player; if (P.held?.kind === 'push') return 0; const empty = !S.run.cargo.length; t.verb = empty ? L('空车开走？', 'Leave with nothing?') : L('上车撤离', 'Drive away'); t.val = 0;
-        const left = S._behind(); t.sub = left ? left : empty ? L('车厢还是空的', 'The van is empty') : L(`已装 ${money(S.van.value)}`, `${money(S.van.value)} loaded`); return 1;
+        const left = S._behind(); t.sub = left ? left : empty ? L('车厢还是空的', 'The van is empty') : L(`已装 ${money(S.van.value,true)}`, `${money(S.van.value,true)} loaded`); return 1;
       },
       down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; }, hold: (t, dt) => { t.prog = (t.prog || 0) + dt / (S.run.cargo.length && !S._behind() ? FEEL.leave : FEEL.leaveEmpty); /* 要丢东西的，和空车一样得多按一会儿 */ S.player.slow = 0.2; if (t.prog >= 1) S.leave(); },
     });
@@ -165,7 +165,7 @@ export class HeistScene {
   _behind() {
     const P = this.player, H = P.held?.empty ? null : P.held, T = this.take, bag = P.bag.length > 0; if (!H && !bag) return ''; let v = 0; const add = (it) => { if (it && !LOOT[it.type].free) v += T.worth(it); };
     P.bag.forEach(add); if (H?.bars) { for (const b of H.bars) add(b.it); add(H.top?.item); } else if (Array.isArray(H?.h)) for (const q of H.h) add(q.it); else add(H?.item);
-    const m = v ? money(v) : ''; return !bag ? L(`手里的带不走 ${m}`, `You'd lose what you're holding ${m}`) : H ? L(`手里和背包里的带不走 ${m}`, `You'd lose your bag and what you're holding ${m}`) : L(`背包里的带不走 ${m}`, `You'd lose what's in your bag ${m}`);
+    const m = v ? money(v,true) : ''; return !bag ? L(`手里的带不走 ${m}`, `You'd lose what you're holding ${m}`) : H ? L(`手里和背包里的带不走 ${m}`, `You'd lose your bag and what you're holding ${m}`) : L(`背包里的带不走 ${m}`, `You'd lose what's in your bag ${m}`);
   }
 
   // ---------------------------------------------------------------- 流程
@@ -190,7 +190,7 @@ export class HeistScene {
   /** 开走。how：'door' 从驾驶座上车 | 'leap' 被追着扑上车 */
   leave(how = 'door') {
     if (this.phase !== 'play') return; this.cancelBusy(); this.van.board(this.player,this.crew.list); const crew = this.crew.board(); if (this.sw) this._swapFlush(); this._finalize(true, how); this.phase = 'leaving'; this.leaveT = 0; const P = this.player; P.hidden = true; P.vx = P.vz = 0; P.held && this.carry.release();
-    if (crew > 0) this.ui.toast(L(`伙计抱着货跳上车 +${money(crew)}`, `Your crew jumped in with ${money(crew)}`), 'good', 1800); this.audio.play('board'); this.audio.play('engineStart', { delay: .85 }); this.input.setLayout(null); this.hud.tut(null); this.hud.root.classList.add('out'); beginBit(this);
+    if (crew > 0) this.ui.toast(L(`伙计抱着货跳上车 +${money(crew,true)}`, `Your crew jumped in with ${money(crew,true)}`), 'good', 1800); this.audio.play('board'); this.audio.play('engineStart', { delay: .85 }); this.input.setLayout(null); this.hud.tut(null); this.hud.root.classList.add('out'); beginBit(this);
   }
   busted(g) {
     if (this.phase !== 'play') return; this._finalize(false, 'busted'); this.run.busted = true; this.phase = 'busted'; this.bustT = 0; this.cancelBusy(); this.audio.play('bust'); this.engine.shake(0.9); this.game.timeScale = 0.25;

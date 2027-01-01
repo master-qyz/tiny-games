@@ -45,40 +45,40 @@ const SMALL = {
   mint: [[296,311,326],[310,326,341],[359,377,395],[385,404,423],[592,622,652],[767,805,843]],
   port: [[278,292,306],[302,317,332],[344,361,378],[357,375,393],[545,572,599],[716,752,788]],
 }, FIRST = [0.168, 0.175, 0.182, 0.189];
-// 盘上的版本在整轮迁移结束时才改。前三版直接按旧钱包换算，第四版已经有独立的货值和到手率。
+// 盘上的版本在整轮迁移结束时才改。前三版直接按旧钱包换算，第四、五版分别用万元捆、千元捆。统一在升第六版时取整一次。
 function dollars(d) {
-  const old = d.v < 4, wallet = old ? CASH : 1 / 10;
+  const old = d.v < 4, wallet = old ? CASH : CASH / (d.v === 4 ? 50 : 5);
+  d.seen = { ...(plain(d.seen) ? d.seen : {}), 'up:cash':1 };
   const list = a => Array.isArray(a) ? a : [], st = d.street, s = d.stat, pay = list(s?.pay), rows = o => plain(o) ? Object.values(o) : [];
   const scale = (o, keys, k = wallet) => { if (plain(o)) for (const key of keys.split(' ')) if (Number.isFinite(o[key])) { const v = Math.round(o[key] * k); o[key] = Number.isSafeInteger(v) ? v : 0; } };
   // 报纸只有地点和单号，尽量用最近四十单补齐章、档。没有旧记录时按当前章一档估。
-  const rate = x => {
+  const face = x => {
     const no = int(x.no), id = typeof x.place === 'string' ? x.place : '', pot = int(d.relics?.home?.pot);
-    if (id === 'corner' && no && FIRST[no - 1] && (!pot || no <= pot)) return FIRST[no - 1];
     const row = pay[pay.length - 1 - (int(s?.runs) - no)], match = Array.isArray(row) && row[1] === placeNo(id);
-    return RATES[id]?.[int(x.ch || (match && row[0]) || d.story?.ch, 1, 6) - 1]?.[int(x.tier || (match && row[2]), 1, 3) - 1] / 1000 || 1;
+    const ch = int(x.ch || (match && row[0]) || d.story?.ch,1,6), tier = int(x.tier || (match && row[2]),1,3);
+    const opening = id === 'corner' && no && FIRST[no - 1] && (!pot || no <= pot), notes = opening ? ECO.change : ECO.notes[ch-1];
+    if (!old) return notes / (d.v === 4 ? 10000 : 1000);
+    const rate = opening ? FIRST[no - 1] : RATES[id]?.[ch-1]?.[tier-1] / 1000 || 1;
+    return notes / (140 * rate);
   };
   function ticket(x) {
     if (!plain(x)) return;
-    const k = old ? Math.max(CASH, ECO.FACE / rate(x)) : wallet;
+    const k = face(x);
     scale(x,'cash earned total net owe pay nearCash stuntCash best cost price'); scale(x,'gross lost retained',k);
-    scale(x.cash,'before after'); scale(x.job,'v'); scale(x.prev,'total'); scale(x.prev,'lost',k);
+    scale(x.cash,'before after'); scale(x.job,'v'); scale(x.prev,'total'); scale(x.prev,'lost',face({ no:int(x.no)-1, place:x.prev?.place || x.place }));
     for (const b of list(x.bill)) scale(b,'v');
     for (const b of list(x.bonus)) scale(b,'v',b?.over ? wallet : k);
     for (const c of [...list(x.lines),...list(x.spilled),...rows(x.kitUse)]) scale(c,'value',k);
-    if (old && x.gross > 0 && Number.isFinite(x.net)) {
-      // 旧票逐项取整可能差几元，把尾差放回第一项，已经入账的总额不改。
-      const lines = list(x.lines).filter(plain), sum = lines.reduce((v,c) => v + num(c.value),0) + list(x.bonus).reduce((v,b) => v + (!b?.over && Number.isFinite(b?.v) ? b.v : 0),0);
-      if (lines.length) lines[0].value = num(lines[0].value) + x.gross - sum;
-      x.retained = Math.round(Math.max(0,x.gross - num(x.lost)) * (Number.isFinite(x.kept) ? x.kept : 1));
-      x.mult = Math.min(1, Math.round(CASH / k * 100) / 100);
-    }
+    // 旧账保留原先实收。展示时只印实收和奖金，不用新票面倒推历史收入。
+    if (Number.isFinite(x.net)) x.legacy = true;
+    delete x.mult;
   }
   scale(d,'cash earned'); scale(d.seen,'up:back'); scale(st,'owe'); scale(s,'bestHaul');
   for (const p of rows(d.places)) scale(p,'best');
   for (const r of pay) if (Array.isArray(r) && Number.isFinite(r[3])) r[3] = num(Math.round(r[3] * wallet));
   for (const x of list(st?.show)) { ticket(x); ticket(x?.snap); scale(x,'v'); }
   ticket(st?.snap);
-  for (const x of list(st?.news)) if (plain(x)) { scale(x,'v'); scale(x.v,'m',old ? ECO.FACE / rate({ no:x.no, place:x.v?.p }) : wallet); }
+  for (const x of list(st?.news)) if (plain(x)) { scale(x,'v'); scale(x.v,'m',face({ no:x.no, place:x.v?.p })); }
   for (const c of [...list(d.night?.cards),...list(d.chain?.cards),d.out?.card]) scale(c,'pay');
   scale(d.chain,'total pay cash'); // 现在的连环劫直接读 stat.pay
   // 开工时已经付清。旧工单上记了金额的只换单位，不拿今天的价签退补差额。
@@ -87,7 +87,7 @@ function dollars(d) {
 }
 /** 从第 n 版升到 n+1 版：MIGRATE[n](d) 直接改 d（盘上那份，和空档一样的字段没写）。一级一级升，不跳级 */
 const MIGRATE = {
-  4: dollars, // 第三版的金额也留到这一步直接换，避免取整两次
+  5: dollars, // 之前版本的金额全部留到这里直接换，避免取整两次
   2: (d) => {
     const replace = { mitts:'wok', score:'wok', strap:'tray', dyna:'hammer' };
     for (const k of Array.isArray(d.kit?.sets) ? d.kit.sets : []) if (Array.isArray(k?.items)) k.items = [...new Set(k.items.map((id) => Object.hasOwn(replace, id) ? replace[id] : id))];

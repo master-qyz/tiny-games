@@ -3,6 +3,7 @@
 //   一趟（st）：idle → swing 2.5 → hook 0.8 → carry 4.2 → land 1.5 → idle，共 9 秒，数在 tune 的 CRANE.time。人确定以后随便走；响铃也照吊完。
 //   落箱区只有一块：第二只来之前，上一只空箱往西滑一个箱位；第三只来之前，第二只滑过去，第一只先跳起来骑到它背上，所以永远最多两块碰撞盒。
 import * as THREE from 'three';
+import { faceValue } from '../../../data/loot.js';
 import { L } from '../../../i18n.js';
 import { CARGO, SAY, mouthOf } from '../../../data/special.js';
 import { CRANE } from '../../../data/tune.js';
@@ -102,7 +103,7 @@ export class Crane {
 
   // ---------------------------------------------------------------- 开箱
   /** 这箱里一件的底价（含地点倍率）；不值钱的那几箱里压着的钞票按平常价，返回 undefined */
-  each(D) { const r = this.S.run; return D.each ? D.each * mouthOf(r.stats.vanSlots, C) : undefined; }
+  each(D) { const r = this.S.run; return D.each ? faceValue(D.each * mouthOf(r.stats.vanSlots, C), r.notes) : undefined; }
   /** 箱门弹开，货从门口蹦出来 */
   _pour(dt) {
     const S = this.S, q = this.pour, c = q.c, D = CARGO[c.id], [type, n] = D.loot || [null, 0], was = q.t; q.t += dt; const x = c.x + HW + 0.3; if (q.t < 0) return;
@@ -115,7 +116,7 @@ export class Crane {
   }
   _show(c, D, type, n, x) {
     const S = this.S, v = type ? (this.each(D) ?? S.take.unit(type)) * n : 0, big = D.v > 1; if (type) S.level.total = Math.max(1, S.level.total + v); S.bus.emit('port:open', { no: c.no, id: c.id, value: v }); this.M.opened(c, big); if (!big) S.hurry(C.miss, L('白吊了', 'Wrong box'), { x: c.x + 1.2, y: 1.4, z: c.z }); _b.set(c.x + 1.2, 2.9, c.z);
-    S.ui.floatAt(_b, S.camera, big ? `${L(...D.name)}  +${money(v)}` : L(...D.name) + L('……', '…'), big ? 'gold' : 'info', big ? 1.5 : 1.25);
+    S.ui.floatAt(_b, S.camera, big ? `${L(...D.name)}  +${money(v,true)}` : L(...D.name) + L('……', '…'), big ? 'gold' : 'info', big ? 1.5 : 1.25);
     if (big) { S.audio.play('bigwin', { vol: 0.75 }); S.fx.emit('confetti', _a.set(x, 1.2, c.z), 34, { speed: 4.5, up: 5 }); S.fx.emit('coin', _a, 14, { speed: 3, up: 4 }); } else { S.audio.play('deny', { vol: 0.4, rate: 0.8 }); if (c.id === 'pillow') S.fx.emit('confetti', _a.set(x + 0.6, 1.6, c.z), 70, { speed: 3.4, up: 4.6, color: '#fffaf0', size: 0.15, life: 3.4, gravity: 2.2 }); }
   }
 }

@@ -78,7 +78,7 @@ export default class BigPaw extends BigJob {
     const S = this.S, T = this.T, K = this.tow; this._spot(_c); let n = 0; S.audio.play('pawgrab'); this.rock += 2.4; S.engine.shake(0.2); S.fx.emit('dust', _a.set(_c.x, 0.15, _c.z), 12, { speed: 2.4, up: 0.8 });
     for (const g of S.guards.list) { if (DOWN.has(g.state) || g.stun > 0 || Math.hypot(g.x - _c.x, g.z - _c.z) > T.reach) continue; if (g.state === 'sleep') { S.noise(2, '', g, 'paw'); this.n.nap++; continue; } const dx = K.x - g.x, dz = K.z - g.z, l = Math.hypot(dx, dz) || 1, v = Math.min(7, Math.max(0, l - 1.2) * 2.7); S.guards.down(g, T.down, 'ram', (dx / l) * v, (dz / l) * v, 2.4); n++; S.fx.emit('star', _a.set(g.x, 1.2, g.z), 9, { speed: 3, up: 3 }); S.ui.floatAt(_b.set(g.x, 2.3, g.z), S.camera, L('过来吧你！', 'Come here!'), 'good', 1.3); }
     if (n) { this.n.hook += n; S.hitStop(0.07); } let got = 0; for (const l of S.items.loose.slice()) { if (this.riders.length >= T.grab) break; if (!LOOTY.has(l.type) || l.y > 1 || l.gone || Math.hypot(l.x - _c.x, l.z - _c.z) > T.reach) continue; this._seat(l); got++; }
-    if (got) { S.audio.play('gold'); S.ui.floatAt(_b.set(K.x, 2.2, K.z), S.camera, `+${money(this._worth())}`, 'gold', 1.25); this._chipT(); S.hud.kick(this.chip, 'stamp'); }
+    if (got) { S.audio.play('gold'); S.ui.floatAt(_b.set(K.x, 2.2, K.z), S.camera, `+${money(this._worth(),true)}`, 'gold', 1.25); this._chipT(); S.hud.kick(this.chip, 'stamp'); }
     const R = S.api.rooms, d = R?.door?.(_c.x, _c.z, T.reach); if (d) { const id = this._room(R, d); if (id && !R.isOpen(id)) { R.open(id, 'paw'); S.noise(2, L('门被它招开了', 'It waved the door open'), _c, 'paw'); this.n.nap++; S.audio.play('pawturn', { rate: 0.7 }); S.ui.floatAt(_b.set(_c.x, 2.4, _c.z), S.camera, L('别招这扇！', 'Not that door!'), 'bad', 1.2); } }
   }
   /** 这扇门是哪间的 */
@@ -118,7 +118,7 @@ export default class BigPaw extends BigJob {
   tail(x = this.tow?.x ?? this.pos.x, z = this.tow?.z ?? this.pos.z) { return super.tail(x, z); }
   home() {
     if (this.phase === 'home') return; const S = this.S, L0 = this.riders.splice(0); this.st = 'home'; this.halo.visible = false; this.beck = -1; this.tow.stow(); this.paw.curl(0); this.paw.light('paw', 1); this.paw.root.rotation.set(0, 0, 0); S.player.busy = S.player.busy?.lock ? S.player.busy : null; let v = 0, full = false;
-    for (const r of L0) { this._at(r, _a); const q = S.van.load(r.it, { from: _a, h: r.h, dur: 0.4 + r.i * 0.06, arc: 1, spin: 1 }); if (q) v += q.net; else { full = true; S.items.drop(r.it, _a.x, 0.3, _a.z, 0, 1.4, 1.2, { h: r.h }); } } if (v) S.floatV(`+${money(Math.round(v))}`, 'gold', 1.3); if (full) S.refuse(); this.chip.hidden = true; super.home();
+    for (const r of L0) { this._at(r, _a); const q = S.van.load(r.it, { from: _a, h: r.h, dur: 0.4 + r.i * 0.06, arc: 1, spin: 1 }); if (q) v += q.net; else { full = true; S.items.drop(r.it, _a.x, 0.3, _a.z, 0, 1.4, 1.2, { h: r.h }); } } if (v) S.floatV(`+${money(Math.round(v),true)}`, 'gold', 1.3); if (full) S.refuse(); this.chip.hidden = true; super.home();
   }
   /** 板车留在地上，只有爪子绑上去 */
   roof() { const R = PART_FORM.paw.roof; this.cart.root.visible = false; this.box.scale.setScalar(1); this.paw.root.position.set(0, R.y, 0); this.paw.root.rotation.set(0, R.ry, 0); }

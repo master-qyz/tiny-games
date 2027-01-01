@@ -28,7 +28,7 @@ export function strength(d) {
 export function playCard(d, card, { ok = true, k = 1, relic = true, chain = false, take = false, tally = null, roof = false } = {}) {
   const run = createRun(d, card, { chain, take }), p = run.plan;
   if (p.act) { actDone(d, p.act, ok); if (d.story.finale.act > 3) cameHome(d); return run; }
-  if (!p.mini) run.cargo.push({ type: 'cash', n: 60, value: Math.round(run.par / run.mult * k * strength(d) * (roof && run.over ? roofGain(run.place,run.ch) : 1)) });
+  if (!p.mini) run.cargo.push({ type: 'cash', n: 60, value: Math.round(run.par * k * strength(d) * (roof && run.over ? roofGain(run.place,run.ch) : 1)) });
   Object.assign(run, { escaped: ok, busted: !ok, how: ok ? 'door' : 'bust', miniOk: ok, jobOk: ok && take, bigHome: ok && !!p.big, alarmAt: 60, used: 90, roadSecs: 60, clear: .4, stars: p.act ? 0 : 2, moves: { ...MOVES }, tally }); if (!p.mini) run.wind = windOf(d, run.place.id); run.rooms.opened = Math.max(3, run.hand.rooms.length - 1); if (run.relic && relic && ok) run.relic.state = 'van';
   if (run.kit.loan) run.kitUse[run.kit.loan] = { n:1, value:0 }; // 模拟玩家当晚会试借来的东西
   settle(d, run); return run;

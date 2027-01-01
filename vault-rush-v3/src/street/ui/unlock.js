@@ -55,6 +55,12 @@ export function upCard(S, { back = 0, pts = 0 }, done) {
   const shut = ui.modal({ title: L('装备改了，升起来更痛快', 'Gear works a new way'), cls: 'unlock', onclose: done, buttons: [{ text: L('去看看', 'Show me'), focus: true }], body: h('div', h('p.ul-say', L('背包、手套、车厢这些，现在一级一级往上升，每升一级都写清楚多了什么', 'Backpack, gloves, cargo bay: each one now goes up level by level, and every level says what you get')),
     back > 0 ? line('cash', L(`多出来的钱退给你 ${money(back)}`, `${money(back)} back in your pocket`), L('在左上角，随便花', 'Top left. Spend it how you like')) : null, pts > 0 ? line('tab_skill', L(`补给你 ${pts} 点技能点`, `${plural(pts, 'skill point')} for you`), L('去“技能”学，学了马上有用', 'Use them on the Skills page. They work right away')) : null) }); kick(ui.modals.lastChild?.firstChild, 'burst'); return shut;
 }
+// 真弹出来才销掉记号，排队时退出下次还能看。
+export function payCard(S, done) {
+  const { state, ui } = S;
+  const shut = ui.modal({ cls:'unlock', title:L('猫老板贴了张条','A note from the Boss'), body:h('p.ul-say',L('收货的换人了，以后车上多少就拿多少。','We’ve got a new buyer. From now on, you keep every dollar you bring home.')), buttons:[{ text:L('知道了','Got It'), focus:true }], onclose:done });
+  delete state.d.seen['up:cash']; state.touch(); return shut;
+}
 /** 开了新银行那张 */
 export function bankCard(S, ch, done) {
   const b = banks().find((x) => x.chapter === ch); if (!b || !ready('place', b.id)) return null; const { ui, audio } = S; audio.play('unlock');

@@ -5,6 +5,7 @@
 //   老管家：第一次来他在餐厅伺候；第二次起端着烛台巡夜，看见你先客气一句，1.2 秒后才喊。
 // 他的动作在 chairman.js，样子在 mansionView.js，数字在 tune/special.js 的 DOLL。
 import * as THREE from 'three';
+import { faceValue } from '../../../data/loot.js';
 import { L } from '../../../i18n.js';
 import { NEST, SAY, mouthOf } from '../../../data/special.js';
 import { DOLL, KIT } from '../../../data/tune.js';
@@ -69,7 +70,7 @@ export class Doll {
     const h = S.items.make(it.type, { look: src.look }), last = n === N - 1; _a.set(this.x, 0.75, this.z + 0.35); S.take.got(it);
     if (P.canStow(it)) { P.stow(it); S.items.launch(h, _a, (o) => P.back(o), { dur: last ? 0.8 : 0.5, arc: last ? 1.6 : 1.1, s0: 1.5, s1: 0.5, spin: 0.6 }); S.hud.pop(); }
     else { const a = Math.atan2(P.pos.x - this.x, P.pos.z - this.z), r = 1.15; S.items.place(h, _a.x, _a.y, _a.z); S.items.drop(it, this.x + Math.sin(a) * r, 0.9, this.z + Math.cos(a) * r, Math.sin(a) * 1.2, 2, Math.cos(a) * 1.2, { h, hold: 0.8 }); }
-    _b.set(this.x, 2.5, this.z); S.ui.floatAt(_b, S.camera, `${say(NEST[n])}  +${money(worth)}`, 'gold', last ? 1.5 : 1.15); S.fx.emit('coin', _a, last ? 24 : 8, { speed: 3, up: 3.5 }); if (last) { S.fx.emit('confetti', _a, 50, { speed: 5, up: 5 }); S.audio.play('bigwin', { vol: 0.8 }); S.hitStop(0.1); } S.bus.emit('doll:layer', { n: n + 1, value: worth }); this.M.opened(n + 1);
+    _b.set(this.x, 2.5, this.z); S.ui.floatAt(_b, S.camera, `${say(NEST[n])}  +${money(worth,true)}`, 'gold', last ? 1.5 : 1.15); S.fx.emit('coin', _a, last ? 24 : 8, { speed: 3, up: 3.5 }); if (last) { S.fx.emit('confetti', _a, 50, { speed: 5, up: 5 }); S.audio.play('bigwin', { vol: 0.8 }); S.hitStop(0.1); } S.bus.emit('doll:layer', { n: n + 1, value: worth }); this.M.opened(n + 1);
   }
   /** 他醒了：剩下的锁死在地板上。正在拧的作废，门已经弹开的那层照拿 */
   bolt() { if (!this.open || this.st === 'open') { this.late = this.st === 'open'; return; } this.turn = 0; this.go('bolt'); sound(this.S, 'ms_unlock', { vol: 1, rate: 0.6 }); }
@@ -87,7 +88,7 @@ export default class Mansion {
   static order = 100;
   constructor(S) {
     const sp = S.run.sp || {}, map = S.level.map, G = S.grid, bed = S.level.slots.bed?.[0] || { x: G.X(map.bed[0]), z: G.Z(map.bed[1]), yaw: 0 }, at = sp.spot || map.doll.at; this.S = S; this.first = sp.first !== false; this.bed = { x: bed.x, z: bed.z, yaw: bed.yaw || 0 };
-    this.breath = new Breath(); this.mouth = mouthOf(S.run.stats.vanSlots); this.doll = new Doll(this, { x: G.X(at[0]), z: G.Z(at[1]) }); this.errs = 0; this.asleep = true; this.why = null; this.clicks = 0; this.saw = 0; this.loud = 0; this.told = {}; this.talk = new Talk(S);
+    this.breath = new Breath(); this.mouth = faceValue(mouthOf(S.run.stats.vanSlots), S.run.notes); this.doll = new Doll(this, { x: G.X(at[0]), z: G.Z(at[1]) }); this.errs = 0; this.asleep = true; this.why = null; this.clicks = 0; this.saw = 0; this.loud = 0; this.told = {}; this.talk = new Talk(S);
     const r = (map.rooms || []).find((q) => q.id === 'bed'), d = r?.doors.find((q) => q.id === 'main') || r?.doors[0]; this.room = r?.id; this.door = d ? { x: G.X(d.at[0] + (d.n - 1) / 2), z: G.Z(d.at[1]), w: d.n * 2 } : null;
     const M = this; S.mods.provide('host', {
       asleep: () => M.asleep, slip: (why) => M.slip(why), wake: (why) => M.wake(why), locksOf: (n) => M.locksOf(n), can: () => M.can(), breath: this.breath, bed: this.bed, get errs() { return M.errs; }, get layer() { return M.doll.layer; }, get lock() { return M.doll.lock; }, get st() { return M.doll.st; }, get x() { return M.doll.x; }, get z() { return M.doll.z; },

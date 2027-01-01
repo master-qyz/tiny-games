@@ -45,6 +45,6 @@ function before(d) { const gear = { ...d.gear }, tal = { ...d.tal }; for (const 
 export function guess(d, card, kit = null) {
   kit ??= fix(d,d.kit.sets[d.kit.cur],{ forbid:card.script?.plan?.forbid });
   const p = placeOf(card.place), ch = d.story.ch, roof = canOver(ch,p,kit.items,card,card.script?.plan), estimate = save => earning(stats(save,kit),p,ch,roof,kit);
-  const now = estimate(d), start = openingPay(d,p), base = start || par(p,card.tier,ch), k = luck(d,now) || (roof ? 1 : G.first / edge(stats({ ...bare, story:d.story }),p,ch)), at = x => base * x * k, mid = at(now);
+  const now = estimate(d), start = openingPay(d,p), base = start || par(p,card.tier,ch), k = luck(d,now) || (roof ? 1 : G.first / edge(stats({ ...bare, story:d.story }),p,ch)), at = x => Math.max(!d.stat.runs ? ECO.gift[0] : 0, base * x * k), mid = at(now);
   return { mid, lo: mid * G.lo, hi: mid * (G.more[p.id] || G.hi), was: at(estimate(before(d))), gear: Math.max(0, mid - at(estimate({ ...d, gear: {} }))) };
 }

@@ -5,6 +5,7 @@
 //   三步报信分得很开：抖（机身晃、指针乱跳、满屋哐哐响）→ 冒烟（烟囱白烟变黑）→ 变尖（指针进红区、红钮狂闪、机器声跳一档）。
 // 印好的砖走 belt.js 那条传送带，样子在 mintView.js，数字在 tune/special.js 的 PRESS，一块值多少在 game/special.js 的 brickOf（跟着车厢格数涨）。
 import * as THREE from 'three';
+import { faceValue } from '../../../data/loot.js';
 import { L } from '../../../i18n.js';
 import { SAY } from '../../../data/special.js';
 import { brickOf } from '../../../game/special.js';
@@ -56,7 +57,7 @@ export class Press {
 export default class Mint {
   static order = 100;
   constructor(S) {
-    const sp = S.run.sp || {}, m = S.level.map.press, G = S.grid; this.S = S; this.first = sp.first !== false; this.at = { x: G.X(m.at[0]), z: G.Z(m.at[1]) }; this.btn = { x: G.X(m.stop[0]), z: G.Z(m.stop[1]) }; this.talk = new Talk(S); this.cry = 0; this.told = new Set(); this.last = null; this.unit = brickOf(S.run.stats.vanSlots); // 一块砖的底价：跟着车厢格数走
+    const sp = S.run.sp || {}, m = S.level.map.press, G = S.grid; this.S = S; this.first = sp.first !== false; this.at = { x: G.X(m.at[0]), z: G.Z(m.at[1]) }; this.btn = { x: G.X(m.stop[0]), z: G.Z(m.stop[1]) }; this.talk = new Talk(S); this.cry = 0; this.told = new Set(); this.last = null; this.unit = faceValue(brickOf(S.run.stats.vanSlots), S.run.notes); // 一块砖的底价：跟着车厢格数走
     const plan = sp.rolls || Array.from({ length: R.rolls }, () => ({ shake: 13, smoke: 17, shrill: 21, jam: 24 })); this.press = new Press(plan, (e, v) => this['_' + e]?.(v)); const o = PRESS_AT.out; this.belt = new Belt(S, { x: this.at.x + o[0], y: o[1], z: this.at.z + o[2] }); this.man = new Foreman(S, this.belt); this.way = { x: this.belt.lever.x, z: this.belt.lever.z, ic: 'gear' }; this.point = R.point; this.flop = 0; const M = this;
     S.mods.provide('belt', { get dir() { return M.belt.dir; }, put: (it) => M.belt.put(it), pile: () => M.belt.pile(), press: { get st() { return M.press.st; }, get t() { return M.press.t; }, get warn() { return M.press.warn; } } });
     S.bus.on('loaded', (c) => { if ((c.type !== 'brick' && c.type !== 'junk') || !c.base) return; S.van.base -= c.base; c.base = 0; S.run.clear = S.clearRatio(); }); // 现印的不是搬空的：不算进“搬空几成”

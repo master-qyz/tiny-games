@@ -1,7 +1,7 @@
 // 空档长什么样。读：所有人。写：只有 src/game/* 里的函数，写完由 State 发 state.bus 事件。
 // 加字段：先写需求单，由值守改这里和 save.test 的样本；已经发布以后还要 SCHEMA+1，并在 save.js 的 MIGRATE 里写怎么升。
 // 发布以后这里的默认值也不许改：存盘时会丢掉和默认一样的字段（save.js 的 slim），默认值一变，老玩家没动过的东西会悄悄跟着变。
-export const SCHEMA = 5;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
+export const SCHEMA = 6;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
 export const fresh = (now = Date.now()) => ({
   app: 'vault-rush-3', v: SCHEMA, rev: 0,   // rev：每存一次 +1，用来认出“别的标签页存得更新”
   seed: Math.imul(now ^ (now / 2 ** 32 | 0), 0x9e3779b1) & 0x7fffffff,      // 整个存档的总种子：今晚卡、发牌、街上每天的小变化都由它派生

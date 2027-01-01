@@ -1,3 +1,4 @@
+import { lean } from './lod.js';
 // 四种终局：冲进正在关闭的车库 / 抢火车道口 / 飞跃升起的吊桥；第三幕送猫回家走老街牌坊，在 finaleHome.js
 import * as THREE from 'three';
 import { createTrain } from '../art/vehicles.js';
@@ -140,7 +141,7 @@ export class TrainFinale extends Finale {
     }
     g.dyn.def('bit_arm', () => mesh((k) => { for (const s of [-1, 1]) k.add(box(0.55, 0.16, 0.1, 0.02), s > 0 ? '#f8edd2' : '#ef4a2a', 'satin', { x: s * 0.27, y: 0.08 }); }), 8); // 撞断的起落杆
     this.L = 96;
-    this.train = createTrain(10); const TR = this.train.root || this.train; this.L = this.train.length || this.train.userData?.length || new THREE.Box3().setFromObject(TR).getSize(new THREE.Vector3()).z;
+    this.train = g.engine.fastPath && g.engine.tier === 3 ? lean(() => createTrain(10)) : createTrain(10); const TR = this.train.root || this.train; this.L = this.train.length || this.train.userData?.length || new THREE.Box3().setFromObject(TR).getSize(new THREE.Vector3()).z;
     this.tr = TR; TR.rotation.y = this.side > 0 ? Math.PI / 2 : -Math.PI / 2; TR.visible = false; this.root.add(TR); // 局部坐标里 +X 是道路左侧
     this.front = 400; this.sp = 24;
     // 便道土坡：来不及就从这里飞过火车
