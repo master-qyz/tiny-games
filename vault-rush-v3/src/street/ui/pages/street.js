@@ -59,7 +59,7 @@ function shopRow(U,id,pick) {
     level.textContent = first ? '' : L('级别 ','Lv ') + n.lv;
     note.textContent = borrowed ? L('借的 · 今晚自动带上','Borrowed · Packed for tonight') : first ? L('值不值？修好就归你。','Worth it? Fix it to keep it.') : '';
     loan.hidden = !again(d,id); el.classList.toggle('owned',!first);
-    btn.sync({ cost:r.cost || n.price,have:d.cash,max:n.full,owned:L('修满了','Complete'),name:s.name,label:first ? L('修好它','Fix it') : L('升级','Upgrade'),runs:r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0,wait:n.full ? '' : borrowed && !d.street.returned[id] ? L('先用一晚','Try it first') : wait });
+    btn.sync({ cost:r.why === 'here' ? 0 : r.cost || n.price,have:d.cash,max:n.full,owned:L('修满了','Complete'),name:s.name,label:first ? L('修好它','Fix it') : L('升级','Upgrade'),runs:r.why === 'cash' ? U.runsFor(r.cost - d.cash) : 0,wait:n.full ? '' : borrowed && !d.street.returned[id] ? L('先用一晚','Try it first') : wait });
   }; el.btn = btn; return el;
 }
 

@@ -9,45 +9,127 @@ const g = await launch({params:'debug&fresh&noloop&norender&nobatch&q=low',w:480
 try {
   await loadBots(g.page,['bank','road']);
   const {Delivery} = await __imp('/tools/kit/delivery.js'), {fairGear}=await __imp('/src/game/eco.js'), {fresh}=await __imp('/src/game/fresh.js'), {settle}=await __imp('/src/game/settle.js');
+  const {BAG}=await __imp('/src/data/gear.js'), {LOOT}=await __imp('/src/data/loot.js'), {KIT:{tray:K}}=await __imp('/src/data/tune.js');
+  const packJobs=['cash','nook','box','jewel','key','lock'];
   const nop=()=>{}, hz=20;
   // bag 是默认空道具司机，手搬和镇店货照常。pack 限背包货，duo 加盘也不手搬大件，solo 只端盘，empty 只手搬。
   class Runner extends Delivery {
     constructor(S,group) {
-      super(S,['pack','duo'].includes(group) ? {only:['cash','nook','box','jewel','key','lock']} : group==='empty' ? {only:['gold','coin','painting','pallet','statue','trophy']} : {});
-      this.solo=group==='solo'; this.bed=S.mods.list.find(m=>m.id==='kit/tramp');
+      super(S,['pack','duo'].includes(group) ? {only:packJobs} : group==='empty' ? {only:['gold','coin','painting','pallet','statue','trophy']} : {});
+      this.solo=group==='solo'; this.regular=group==='tray'; this.loads=[]; this.bed=S.mods.list.find(m=>m.id==='kit/tramp');
       // 原本会自动进包的地面零钱也别捡，背包容量仍是这局的真实等级。
       if (this.solo || group==='empty') S.player.canStow=S.player.room=()=>false;
       if (this.solo) this.o.only=[];
+    }
+    // 轮子会接着滑，到了架前轻推摇杆刹车，不在柜前来回打转。
+    goto(b,x,z,o={}) {
+      const ok=super.goto(b,x,z,o), P=this.S.player;
+      if(ok && this.tray?.held && P.glide && P.speed>.15) { b.move.x=-P.vx*.12; b.move.y=P.vz*.12; }
+      if(!ok && this.tray?.held && !this.solo && this.tray.list.length && P.vx*b.move.x-P.vz*b.move.y<0) {
+        b.move.x*=.45; b.move.y*=.45; b.run=false;
+      }
+      return ok;
+    }
+    // 背包装满后，原司机会把钞票架判成没货。改按盘里剩的格数挑，顺路先端贵的。
+    nextTray() {
+      const S=this.S, P=S.player, t=this.tray, left=t.counter.cap-t.counter.slots, f=S.grid.distField(P.pos.x,P.pos.z);
+      let best=null, score=0;
+      const offer=(o,x,z,n,type)=>{
+        const size=Math.ceil((o.src?.slots ?? o.item?.slots ?? LOOT[type].slots)*BAG);
+        if(!n || size>left || o.locked || o.claim || S.areas.at(o.x,o.z)?.locked || this.avoid.get(o)>S.t || !S.van.accepts(S.take.sample(type))) return;
+        const d=S.grid.dist(f,x,z), m=Math.min(n,Math.floor(left/size));
+        // 扫完一架顺手接附近的钞票，免得端着满包再横穿大厅找金条。
+        const s=!this.solo && type==='cash' && d<12 ? S.level.val(type)*m/(.25+d/6) : S.level.val(type)*m/(.6+d/3+m/K.rate+this.vd({x,z})/10);
+        if(s>score) { score=s; best={o,x,z,kind:type,scoop:true,size}; }
+      };
+      for(const o of S.level.shelves) if(o.n>(o.res||0)) {
+        const a=o.all ? Math.atan2(P.pos.x-o.x,P.pos.z-o.z) : o.yaw||0;
+        offer(o,o.x+Math.sin(a)*.86,o.z+Math.cos(a)*.86,o.n-(o.res||0),o.type);
+      }
+      for(const l of S.items.loose) if(l.rest && !l.gone && !l.hop && !l.thrown && l.hold<=0 && K.size[l.type]) offer(l,l.x,l.z,1,l.type);
+      return best;
+    }
+    pair(b,dt) {
+      const S=this.S, P=S.player, p=P.pos, t=this.tray, home=S.van.inZone(p.x,p.z), n=t.list.length, have=n || P.bag.length;
+      const end=S.alarm || S.time<(this.regular ? this.o.take+6 : this.o.leave+this.vd(p)/3+2);
+      // 失手摔空还来得及补货，就别一路抱着空盘回车尾。
+      if(t.fall) { if(!this.solo && !t.fall.manual && !end) this.back=false; return b; }
+      if(t.warn) { b.move={x:t.tx,y:-t.tz}; b.run=true; return b; }
+      if(t.blocked || S.carry.zoneFull || end && !have) {
+        this.job=null; this.back=false; this.finished=true; return t.held ? this.key(b,'tray') : b;
+      }
+      if(this.back && !have) this.back=false;
+      // 常规玩法也会搬大件。回车后重新比价，值得腾手就把盘留在车尾，送完再端。
+      if(this.regular && home && !end && !have && !this.job && t.n.loaded) {
+        this.o.only=['cash','nook','box','jewel','pallet','gold','painting','coin','statue'];
+        const heavy=this.choose(); this.o.only=null;
+        if(['pallet','gold','painting','coin','statue'].includes(heavy?.kind)) {
+          this.big=this.job=heavy; this.jt=0; return t.held ? this.key(b,'tray') : b;
+        }
+      }
+      if(this.b0!==P.bag.length || n!==this.n0) { this.b0=P.bag.length; this.n0=n; this.got=S.t; }
+      const j=this.job;
+      if(j) {
+        const done=j.scoop ? t.packed || j.o.gone || j.o.n<=(j.o.res||0) || j.size>t.counter.cap-t.counter.slots : this.done(j);
+        if(!done && (S.t-this.got>6 || Math.hypot(j.x-p.x,j.z-p.z)<1.2 && S.t-(j.near??=S.t)>2 && S.t-this.got>1.8 && !S.interact.active)) this.avoid.set(j.o,S.t+30);
+        if(done || this.avoid.get(j.o)>S.t || end) this.job=null;
+      }
+      // 撬箱、切玻璃、开门得先腾手。取完再捡盘，离开时不丢在柜子旁边。
+      if(!t.held && (!this.parked || !this.job)) {
+        if(Math.hypot(p.x-t.at.x,p.z-t.at.z)>1) this.goto(b,t.at.x,t.at.z,{near:.6,run:true});
+        else { this.parked=false; this.key(b,'tray'); }
+        return b;
+      }
+      if(this.solo && S.crack.hovers.length && !end) return b;
+      if(!this.back && !end && !this.job) {
+        if(this.solo && t.counter.cap-t.counter.slots>=LOOT.bond.bag*BAG) {
+          // 要自己撬的照样放盘按键，开箱后赶在货落地前重新端盘。
+          this.o.only=['box','lock','key']; this.job=this.choose(); this.o.only=[];
+        }
+        if(!this.solo && P.room('cash')) {
+          // 先找背包装得下的货，不为塞最后两格反复折回同一只抽屉。
+          for(const u of S.level.nooks?.list||[]) if(u.items.length && !P.room(u.items[0].type)) this.avoid.set(u,S.t+5);
+          // 有钻头就开门，手边有货先装，不为一把备用钥匙空跑两趟。
+          const old=this.o.only; this.o.only=packJobs.filter(k=>k!=='key'); this.job=this.choose();
+          if(!this.job && !have) { this.o.only=packJobs; this.job=this.choose(); }
+          this.o.only=old;
+        }
+        if(!t.packed && (!this.job || this.solo)) {
+          const near=this.nextTray();
+          if(!this.job || near && (near.kind==='gold' || near.kind==='coin' || t.list.length)) this.job=near;
+        }
+        this.got=S.t; this.jt=0;
+        if(!this.job && !have) { this.finished=true; return this.key(b,'tray'); }
+      }
+      if(this.back || end || !this.job) {
+        if(!this.back) this.loads.push([Math.round(P.bagSlots*BAG),t.counter.slots,end?'time':t.packed && (this.solo || !P.room('cash'))?'full':'short']);
+        this.back=true; this.job=null;
+        if(!home) { this.dock(b,{run:!this.solo || !n || t.load<.9 || this.vd(p)>4}); if(t.lv===3 && !t.used && t._mouth() && n>3) b.throw=true; }
+        return b;
+      }
+      const q=this.job, d=Math.hypot(p.x-q.x,p.z-q.z);
+      if(q.scoop || q.kind==='cash') {
+        const bank=!q.scoop && P.room('cash');
+        b.action=bank && (d<1.5 || S.interact.cur?.sh?.type==='cash');
+        // 远处直线能跑就跑，到货架前减速，转弯时由 goto 收脚。
+        this.goto(b,q.x,q.z,{near:.25,mag:d<1?.42:1,run:!n || !this.solo && d>3});
+      } else if(t.held && d<.8) {
+        this.parked=true; this.key(b,'tray');
+      } else {
+        this.press=Math.max(0,this.press-dt); this._work(b,q,dt);
+      }
+      return b;
     }
     step(dt) {
       const S=this.S, P=S.player, p=P.pos, t=this.tray, b={move:{x:0,y:0}};
       if(S.phase!=='play' || P.grab || P.busy || S.crack.lock) return super.step(dt);
       if(this.bed?.st==='pack' && !this.keys.tool && p.z>S.van.at.rear+4) return this.key(b,'tramp');
-      if(!t?.held) return super.step(dt);
-      if(t.fall) return b;
-      if(t.warn) { b.move={x:t.tx,y:-t.tz}; b.run=true; return b; }
-      const n=t.list.length, last=S.alarm || S.time<(this.solo ? 11 : 29), home=S.van.inZone(p.x,p.z);
-      if(t.blocked || (!n && !P.bag.length && (last || this.back && !this.solo))) {
-        this.job=null; this.back=false; return this.key(b,'tray');
+      if(this.big) {
+        if(P.held || this.job===this.big && !this.done(this.big)) return super.step(dt);
+        this.big=this.job=null;
       }
-      if(this.back && !n && !P.bag.length) this.back=false;
-      if(this.job && (this.done(this.job) || S.t>this.until)) { this.avoid.set(this.job.o,S.t+10); this.job=null; }
-      // 走到远架子往往要两秒。先看这一帧有没有拿到货，不能把赶路当成等货。
-      if(n!==this.n0 || this.b0!==P.bag.length) { this.got=S.t; this.b0=P.bag.length; this.n0=n; }
-      if(this.back || last || t.packed || n>=36 || P.bagSlots>=P.bagCap || (n && S.t-this.got>1.6)) {
-        this.back=true; this.job=null;
-        if(!home) { this.dock(b,{mag:.92}); if(t.lv===3 && !t.used && t._mouth() && n>3) b.throw=true; }
-        return b;
-      }
-      if(!this.job) {
-        const old=this.o.only;
-        this.o.only=t.sources.some(q=>q.art) ? ['gold','cash','coin','painting'] : ['gold','cash','coin']; this.job=this.choose(); this.o.only=old; this.until=S.t+7;
-        if(!this.job) { if(n || P.bag.length) this.back=true; else return this.key(b,'tray'); return b; }
-      }
-      const j=this.job;
-      this.goto(b,j.x,j.z,{near:.32,mag:n ? .82 : 1,run:!n});
-      if(!this.solo && S.interact.cur?.sh?.type==='cash' && P.room('cash')) b.action=true;
-      return b;
+      if(t && !this.finished) return this.pair(b,dt);
+      return super.step(dt);
     }
   }
   V.ui.instant=true; let index=0;
@@ -71,7 +153,7 @@ try {
         if(bot.solo || group==='empty') assert.equal(S.player.bag.length,0);
       }
       V.input.bot=null; assert.ok(end);
-      const n=S.van.pieces, tray=r.cargo.filter(c=>c.kit==='tray').length, money=S.van.value, secs=+(i/hz).toFixed(2);
+      const mine=r.cargo.filter(c=>c.by==='me').length, n=S.van.pieces, tray=r.cargo.filter(c=>c.kit==='tray').length, money=S.van.value, secs=+(i/hz).toFixed(2);
       const t2=performance.now(); let t3=t2;
       if(!r.busted) { await V.go('escape',{run:r});
         const E=V.cur; E.crowd.art.draw=E.van.model.animate=E.hud.update=E.road.update=E.backdrop.update=E.mirror.update=E._sound=E.traffic.draw=E.police.draw=E.obs.draw=nop;
@@ -79,7 +161,7 @@ try {
         assert.deepEqual(road.errors,[]); assert.ok(road.ended);
       }
       const s=settle(structuredClone(V.state.d),r), t4=performance.now();
-      const row={place,seed,bag,lv,group,total:s.total,n,tray,share:n?tray/n:0,trips:r.trips,secs,road:+r.roadSecs.toFixed(2),money,ok:s.ok,over:r.over,peak:bot.tray?.n.peak,fell:bot.tray?.n.fell,kit:r.kitUse,tool:bot.keys.tool};
+      const row={place,seed,bag,lv,group,total:s.total,n,mine,tray,heavy:r.cargo.filter(c=>c.type==='pallet').length,trophy:!!r.chase.home,share:n?tray/n:0,trips:r.trips,secs,road:+r.roadSecs.toFixed(2),money,ok:s.ok,over:r.over,peak:bot.tray?.n.peak,fell:bot.tray?.n.fell,kit:r.kitUse,tool:bot.keys.tool,loads:bot.loads};
       console.log(JSON.stringify(row)); assert.deepEqual(g.errors,[]);
       if(process.env.TIMES) console.warn([t1-t0,t2-t1,t3-t2,t4-t3].map(Math.round));
     }

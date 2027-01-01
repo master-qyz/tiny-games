@@ -19,17 +19,16 @@ import { fmt } from '../src/core/util.js';
 const { ECO } = TUNE, near = (a, b, e = .006) => assert.ok(Math.abs(a - b) <= e, `${a} 应该是 ${b}`);
 SOON.clear(); // 这里测的是钱的规矩，当全部内容都做好了
 
-test('价格表 = 尺子 × 几单，取整到像标价', () => {
-  const K = (ch, k) => round(ECO.ruler[ch - 1] * k * ECO.priceK);
-  for (const id of GEAR_IDS) { const g = GEAR[id], G = ECO && TUNE.GROW[id]; g.price.forEach((v, i) => { assert.equal(v, round(G.base * G.up ** i * ECO.priceK), `${id} ${i + 1} 级`); if (i) assert.ok(v > g.price[i - 1], `${id} 越往后越贵`); }); }
-  for (const id of SHOP_IDS) { const s = SHOPS[id]; if (s.open) assert.equal(s.price[0], id === 'gallery' ? 375000 : K(s.open, id === 'noodle' ? ECO.cost.noodle : ECO.cost.open), id); assert.equal(s.price[1], ({ noodle:150000, club:1300000 })[id] ?? K(s.two, ECO.cost.two), id + ' 二级'); }
-  for (const id of PLAZA_BUY) assert.equal(PLAZA[id].price, ({ lantern:200000, teatable:825000, dance:1150000 })[id] ?? K(PLAZA[id].ch, ECO.cost.plaza), id);
+test('装备起步价和后续曲线、店和广场的价签都对得上', () => {
+  for (const id of GEAR_IDS) { const g = GEAR[id], G = TUNE.GROW[id]; g.price.forEach((v, i) => { assert.equal(v, ECO.entry[id]?.[i] ?? round(G.base * G.up ** i * ECO.priceK), `${id} ${i + 1} 级`); if (i) assert.ok(v > g.price[i - 1], `${id} 越往后越贵`); }); }
+  for (const id of SHOP_IDS) assert.deepEqual(SHOPS[id].price,ECO.shops[id],id);
+  for (const id of PLAZA_BUY) assert.equal(PLAZA[id].price,ECO.plaza[id],id);
   assert.deepEqual([18000 * .2, 25200, 40320, 96600, 151200, 0, -5].map(v => round(v * 5)), [3500, 25000, 40000, 95000, 150000, 0, 0].map(v => v * 5));
 });
 test('装备和货车 109 级（第二版那几样的级数），总价和原来差不多，街上 40 处', () => {
   const sum = (a) => a.reduce((x, y) => x + y, 0), g = GEAR_IDS.flatMap((id) => GEAR[id].price), s = SHOP_IDS.flatMap((id) => SHOPS[id].price).filter(Boolean), p = PLAZA_BUY.map((id) => PLAZA[id].price);
   assert.deepEqual(Object.fromEntries(GEAR_IDS.map((id) => [id, GEAR[id].max])), { backpack: 12, gloves: 10, exo: 12, shoes: 8, jammer: 10, flash: 5, vest: 4, cargo: 14, engine: 10, armor: 10, tires: 6, nitro: 8 }); assert.deepEqual([g.length, s.length, p.length], [109, 15, 10]);
-  assert.ok(Math.abs(sum(g) / 10395000 - 1) < .03, `装备总价 ${sum(g)}`); assert.deepEqual([sum(s), sum(p)], [6535000, 4225000]); assert.equal(SITES, 40); assert.equal(LADDER.length, 109); for (let i = 1; i < LADDER.length; i++) assert.ok(LADDER[i].price >= LADDER[i - 1].price && LADDER[i].ch >= LADDER[i - 1].ch);
+  assert.ok(Math.abs(sum(g) / 10395000 - 1) < .03, `装备总价 ${sum(g)}`); assert.deepEqual([sum(s), sum(p)], [8355000, 2460000]); assert.equal(SITES, 40); assert.equal(LADDER.length, 109); for (let i = 1; i < LADDER.length; i++) assert.ok(LADDER[i].price >= LADDER[i - 1].price && LADDER[i].ch >= LADDER[i - 1].ch);
   for (const id of GEAR_IDS) { const G = GEAR[id]; assert.equal(G.at.length, G.look.length, id); assert.equal(G.at[0], 1, id + ' 第一级一定换样'); assert.ok(G.at.at(-1) <= G.max); for (const k in G.eff) assert.equal(G.eff[k].length, G.max + 1, `${id}.${k}`); }
 });
 test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给了两三格）：外形换样那几级就是它们', () => {
@@ -122,7 +121,13 @@ test('整局推演 200 局：四种买法都到结局；照着“下一步”修
     const slow = style === 'van' || style === 'cheap'; assert.ok(jobs >= 55 && jobs <= (slow ? 85 : 70), `${style} 中位 ${jobs} 单`); assert.ok(one <= (slow ? 14 : 12), `${style} 第一章 ${one} 单`); if (!slow) assert.ok(dry <= 9, `${style} 最久 ${dry} 单没买`); // 只买装备的到后面全买满了，没东西可买，不查
   }
 });
-test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check } = await import(new URL('./sim/grow.mjs', import.meta.url)); const runs = Array.from({ length: 50 }, (_, i) => play('普通', i + 1)); assert.deepEqual(check(runs), []);
+test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check, dry } = await import(new URL('./sim/grow.mjs', import.meta.url)); const runs = Array.from({ length: 50 }, (_, i) => play('普通', i + 1)); assert.deepEqual(check(runs), []);
+  // 和 grow --all 40 的普通玩家用同一批种子，支出只算结局前实际掏的钱。
+  const sample = runs.slice(0,40), mid = a => a.sort((x,y) => x-y)[a.length >> 1], cost = sample.flat().reduce((s,x) => s+x.spent,0) / sample.length;
+  assert.ok(Math.abs(cost / 17388125 - 1) <= .015, `普通玩家平均支出 ${cost}`);
+  assert.ok(Math.abs(mid(sample.map(r => r.length)) / 65 - 1) <= .03);
+  const gaps = sample.map(dry).sort((x,y) => x-y); assert.ok(gaps[20] <= 1 && gaps[36] <= 2);
+  assert.ok([1,2].includes(mid(sample.map(r => r[0].n))));
   // 同一批空档打到结局，旧版普通人每局平均到手 3,874,332.18，报馆买照以后 3,977,147.36。货款和奖金都进账。上一版 3,776,217.34；本版头四单按空手定，前期升级变少，后续装备和技能的进度也跟着变。
   const mean = runs.flat().reduce((a, x) => a + x.total, 0) / runs.length;
-  assert.ok(mean <= 3874332.18 * 5 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 17503663.44); });
+  assert.ok(mean <= 3874332.18 * 5 * 1.03, `平均到手 ${mean}，涨幅不能超过 3%`); assert.equal(mean, 17561919.16); });

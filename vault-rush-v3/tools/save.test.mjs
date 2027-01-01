@@ -91,7 +91,7 @@ test('第四版导出文件、短码、主档和备份只换一次，票面和�
   assert.equal(o.v,4); const d = read(store).d; assert.equal(store.getItem(BAK),raw); assert.ok(write(store,d));
   for (const x of [parse(o),fromFile(JSON.stringify(file4)),fromCode(file4.code),readBak(store),read(store).d,parse(d),fromCode(toCode(d))]) {
     assert.equal(x.v,5); const s = x.street, t = s.snap;
-    assert.deepEqual([x.cash,x.earned,x.seen['up:back'],s.owe,s.fest,s.show[1].v],[176013,1000000,76,544,7,900000]);
+    assert.deepEqual([x.cash,x.earned,x.seen['up:back'],s.owe,s.fest,s.show[1].v],[1013,1000000,76,544,7,900000]);
     assert.deepEqual([x.stat.bestHaul,x.stat.pay[0],x.stat.loot.cash,x.places.corner.best],[90097,[2,0,2,2807,51,1.04],51,90097]);
     assert.deepEqual([x.wars[0].best,x.wars[0].mine.pts,x.night.cards[0].pay,x.out.card.pay,x.chain.cards[0].pay,x.chain.total,x.chain.pay],[1876,921,1223,1223,1223,2610,1101]);
     assert.deepEqual([s.news[0].v,s.news[1].v],[{p:'corner',m:9775,n:53},1296]); assert.deepEqual(s.show[0].snap,t);
@@ -101,14 +101,25 @@ test('第四版导出文件、短码、主档和备份只换一次，票面和�
   }
   store.setItem(KEY,'{'); same(read(store).d,parse(o));
 });
-test('面馆二级差价退给已付钱的人，施工中也只退一遍，三级不重复领', () => {
+test('调价不追账：面馆开张、升级、正在盖的都只换单位', () => {
   for (const v of [1,2,3,4]) for (const lv of [0,1,2,3]) {
     const d = fresh(1); d.v = v; d.street.shops.noodle = lv; d.cash = v === 4 ? 1235 : 25;
     const base = v === 4 ? 124 : 125;
-    assert.equal(parse(d).cash,base + (lv >= 2 ? 175000 : 0));
+    assert.equal(parse(d).cash,base);
     if (lv < 2) {
       d.street.build = [{k:'shop',id:'noodle',to:lv+1,on:1}];
-      const x = parse(d); assert.equal(x.cash,base + (lv ? 175000 : 2500)); assert.equal(x.street.build.length,1); landed(x,1); assert.equal(x.street.shops.noodle,lv+1); assert.equal(parse(x).cash,x.cash);
+      const x = parse(d); assert.equal(x.cash,base); assert.equal(x.street.build.length,1); landed(x,1); assert.equal(x.cash,base); assert.equal(x.street.shops.noodle,lv+1); assert.equal(parse(x).cash,x.cash);
     }
+  }
+});
+
+test('已买的装备、店和摆设不退补。降价和涨价的工地一起到期，照原单交货', () => {
+  for (const v of [4,5]) {
+    const d = fresh(1), k = v === 4 ? 10 : 1; d.v = v; d.gear.backpack = 2; d.cash = 12345*k;
+    d.street.shops.club = 1; d.street.plaza.chess = { at:1, on:1 };
+    d.street.build = [{ k:'shop', id:'club', to:2, on:2, paid:1300000*k }, { k:'plaza', id:'lamp', to:1, at:2, on:2, paid:200000*k }];
+    const a = parse(d); assert.deepEqual(a.street.build.map(b => b.paid),[1300000,200000]); assert.equal(a.cash,12345);
+    const b = fromCode(toCode(a)); assert.equal(landed(b,1).length,0); assert.equal(landed(b,2).length,2); assert.equal(landed(b,2).length,0);
+    assert.deepEqual([b.gear.backpack,b.street.shops.club,b.street.plaza.chess.at,b.street.plaza.lamp.at,parse(b).cash],[2,2,1,2,12345]);
   }
 });

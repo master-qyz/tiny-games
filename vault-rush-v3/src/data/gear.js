@@ -1,5 +1,5 @@
 // 装备（穿在猫身上）和货车（装在车上）。十二样，一小级一小级往上买，钱就是门槛，不按章锁。
-//   max / price / eff   级数、每一级多少钱、每一级的属性 [没买, 1 级, …]，数字全在 tune/eco.js 的 GROW
+//   max / price / eff   级数、每一级多少钱、每一级的属性 [没买, 1 级, …]，数字在 tune/eco.js 的 GROW 和 ECO.entry
 //   at / look           买到第几级换一副样子、那副样子叫什么（“换新样”）。建模代码 art/van*.js、art/character*.js 认的就是级数本身
 //   say(属性)           这一级是什么样，一句带数字的话。所有页面都从 game/eco.js 的 next() 拿它，不自己拼
 //   more(前, 后)        这一级多了什么，给建议条和“比上一单”用
@@ -64,7 +64,7 @@ const T = {
 /** 单子上分几组，按这个次序。group 是上面写的 */
 export const GEAR_GROUPS = [{ id: 'carry', name: L('搬运', 'Hauling') }, { id: 'guard', name: L('对付安保', 'Security') }, { id: 'van', name: L('货车改装', 'Van Upgrades') }];
 
-export const GEAR = Object.fromEntries(Object.entries(T).map(([id, t]) => { const { base: b, up: k, ...eff } = GROW[id], max = Object.values(eff)[0].length - 1; return [id, { id, ...t, max, eff, price: Array.from({ length: max }, (_, i) => round(b * k ** i * ECO.priceK)) }]; }));
+export const GEAR = Object.fromEntries(Object.entries(T).map(([id, t]) => { const { base: b, up: k, ...eff } = GROW[id], max = Object.values(eff)[0].length - 1; return [id, { id, ...t, max, eff, price: Array.from({ length: max }, (_, i) => ECO.entry[id]?.[i] ? priceTag(ECO.entry[id][i] * ECO.priceK) : round(b * k ** i * ECO.priceK)) }]; }));
 export const GEAR_IDS = Object.keys(GEAR);
 /** 哪几样长在车上，其余长在猫身上（装备页、货车页） */
 export const ON_VAN = GEAR_IDS.filter((id) => GEAR[id].group === 'van');

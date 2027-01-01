@@ -81,14 +81,8 @@ function dollars(d) {
   for (const x of list(st?.news)) if (plain(x)) { scale(x,'v'); scale(x.v,'m',old ? ECO.FACE / rate({ no:x.no, place:x.v?.p }) : wallet); }
   for (const c of [...list(d.night?.cards),...list(d.chain?.cards),d.out?.card]) scale(c,'pay');
   scale(d.chain,'total pay cash'); // 现在的连环劫直接读 stat.pay
-  // 工地在开工时已经付过钱。按旧二级价退一次，不动累计收入，也不重写上一单的余额。
-  const lv = int(st?.shops?.noodle,0,3), work = list(st?.build).find(b => b?.k === 'shop' && b.id === 'noodle' && b.to === lv + 1);
-  const paid = lv >= 2 ? 2 : work?.to;
-  if (paid === 1 || paid === 2) {
-    const i = paid - 1, price = SHOPS.noodle.price[i];
-    d.cash = num(d.cash) + [32500,325000][i] - price;
-    if (work && work.to === paid) for (const key of ['cost','price','paid']) if (Number.isFinite(work[key])) work[key] = price;
-  }
+  // 开工时已经付清。旧工单上记了金额的只换单位，不拿今天的价签退补差额。
+  for (const b of list(st?.build)) scale(b,'cost price paid');
   for (const w of list(d.wars)) scale(w,'best'); // 旧档的 best 是钱，新战书和短码的 pts 是比值
 }
 /** 从第 n 版升到 n+1 版：MIGRATE[n](d) 直接改 d（盘上那份，和空档一样的字段没写）。一级一级升，不跳级 */

@@ -49,7 +49,12 @@ function look(d, key) {
   const t = Object.hasOwn(TABLE, kind) && Object.hasOwn(TABLE[kind], id) ? TABLE[kind][id] : null; if (!t) return null;
   if (kind === 'gear') { const lv = d.gear[id] || 0; return { kind, id, lv, max: t.max, price: t.price[lv] || 0, ch: 0 }; } // 装备、货车不按章锁，钱就是门槛
   if (kind === 'tal') return { kind, id, lv: d.tal[id] || 0, max: t.max, price: 1, ch: 0 };
-  if (kind === 'shop') { const lv = d.street.shops[id] || 0; return { kind, id, lv, max: 3, price: lv === 2 ? priceTag((d.story.ch === 7 ? Math.round(FINALE.miniPay * par('reserve',1,7)) : ECO.ruler[six(d.story.ch) - 1]) * ECO.cost.three) : t.price[lv] || 0, ch: [t.open, t.two][lv] || 0 }; }
+  if (kind === 'shop') {
+    const lv = d.street.shops[id] || 0, ch = d.story.ch, { three, raise } = ECO.cost;
+    // 小活挣得少，三级跟着便宜，但翻新大店不能比上次还便宜。
+    const pay = ch === 7 && lv === 2 ? Math.round(FINALE.miniPay * par('reserve', 1, 7)) : ECO.ruler[six(ch) - 1];
+    return { kind, id, lv, max: 3, price: lv === 2 ? priceTag(Math.max(t.price[1] * raise, pay * three)) : t.price[lv] || 0, ch: [t.open, t.two][lv] || 0 };
+  }
   return { kind, id, lv: d.street.plaza[id] ? 1 : 0, max: t.price ? 1 : 0, price: t.price || 0, ch: t.ch || 0 };                               // 送的、搬回来的 max = 0，永远买不了
 }
 /** 下一级多少钱；满了、不卖的返回 0 */

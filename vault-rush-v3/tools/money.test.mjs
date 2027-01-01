@@ -18,6 +18,9 @@ import { money, fmtIn } from '../src/core/util.js';
 import { launch } from './sim/page.mjs';
 import { drive } from './bot-escape.mjs';
 
+const entry = {backpack:[5500,10500,15500,23500,35000,45000,51000,63500],gloves:[10500,16000,24000,44000,52000,68500],shoes:[8500,21500,43000,53000,74500],flash:[14500,33000,72500]};
+const shops = {garage:[0,765000],noodle:[30000,150000],tea:[125000,330000],grocer:[175000,610000],barber:[175000,680000],laundry:[285000,1100000],gallery:[380000,1150000],club:[500000,1900000]};
+const plaza = {lamp:80000,chess:80000,grill:120000,line:80000,lantern:150000,candy:200000,toycar:300000,tree:300000,teatable:500000,dance:650000};
 const old = { cash:140,gold:900,coin:1400,bond:800,watch:1600,ledger:2600,diamond:5200,jewel:3200,painting:9000,pallet:14000,statue:46000,trophy:12000,atm:9000,safe:4875,piano:11000,brick:1120,junk:336,nest1:1120,nest2:2240,nest3:3360,nest4:5600,nest5:10080 };
 test('十处六章三档，整百分点，一捆永远是一千美元',()=>{
   assert.equal(ECO.FACE,1000/140);assert.equal(CASH,5);assert.equal(Object.keys(ECO.base).length,10);
@@ -29,7 +32,7 @@ test('十处六章三档，整百分点，一捆永远是一千美元',()=>{
   assert.deepEqual(ECO.start.map(v=>mult('corner',1,1,v)),[.12,.12,.13,.13]);
   assert.equal(mult('corner',1,1),.30);assert.equal(mult('corner',3,6),1);
 });
-test('价签最多三位有效数字，逐级与旧价比，章预算不变',()=>{
+test('价签最多三位有效数字，逐级核对，章预算不变',()=>{
   const check=(v,was)=>{
     assert.equal(+v.toPrecision(3),v);if(!was)return assert.equal(v,0);
     const goal=was*5,step=5*10**(Math.floor(Math.log10(goal))-2);
@@ -37,25 +40,36 @@ test('价签最多三位有效数字，逐级与旧价比，章预算不变',()=
     assert.ok(Math.abs(v/goal-1)<=.025,was+' → '+v);
   };
   const before={"backpack":[1800,2500,3250,4250,6000,8000,10000,14000,19000,25000,32500,45000],"gloves":[2500,3500,5000,7000,10000,15000,22500,30000,45000,65000],"exo":[2500,3250,4250,5500,7500,9500,13000,17000,22500,30000,37500,50000],"shoes":[3250,4750,7000,10000,15000,22500,32500,47500],"jammer":[3000,4000,5500,7000,9500,12000,17000,22500,30000,40000],"flash":[4000,7000,13000,22500,40000],"vest":[6000,12000,25000,50000],"cargo":[2500,3500,4500,5500,7500,9500,13000,16000,20000,27500,35000,47500,60000,80000],"engine":[3500,4750,6500,9500,13000,18000,25000,35000,50000,70000],"armor":[3000,4250,6000,8500,12000,17000,22500,32500,47500,65000],"tires":[4500,7000,11000,18000,30000,45000],"nitro":[5000,6500,9000,12000,16000,22500,30000,40000]};
-  for (const [id,g] of Object.entries(GEAR)) {assert.equal(g.price.length,before[id].length);g.price.forEach((v,i)=>check(v,before[id][i]))}
-  Object.values(SHOPS).flatMap(x=>x.price).forEach((v,i)=>check(v,[0,150000,6000,30000,20000,65000,32500,100000,32500,100000,55000,150000,75000,150000,80000,260000][i]));
-  Object.values(PLAZA).filter(x=>x.price).forEach((x,i)=>check(x.price,[40000,40000,40000,40000,40000,60000,95000,95000,165000,230000][i]));
+  for (const [id,g] of Object.entries(GEAR)) {assert.equal(g.price.length,before[id].length);g.price.forEach((v,i)=>check(v,(entry[id]?.[i] ?? before[id][i]*5)/5))}
+  for(const [id,s] of Object.entries(SHOPS))s.price.forEach((v,i)=>check(v,shops[id][i]/5));
+  for(const [id,p] of Object.entries(PLAZA))if(p.price)check(p.price,plaza[id]/5);
   const d=fresh(0);d.street.shops.tea=2;for(let ch=1;ch<=8;ch++){
-    d.story.ch=ch;check(price(d,'shop:tea'),[54000,90000,144000,216000,345000,540000,101886,540000][ch-1]);
+    d.story.ch=ch;check(price(d,'shop:tea'),[69300,90000,144000,216000,345000,540000,101886,540000][ch-1]);
     check(price(d,'fest'),[18000,30000,48000,72000,115000,180000,180000,180000][ch-1]);
   }
+  d.story.ch=7;
+  for(const [id,p] of Object.entries({garage:805000,noodle:510000,tea:510000,grocer:640000,barber:715000,laundry:1150000,gallery:1200000,club:2000000})){
+    d.street.shops[id]=2;assert.equal(price(d,'shop:'+id),p,id);
+  }
+  d.story.ch=4;assert.equal(price(d,'shop:gallery'),1200000);
+  d.story.ch=5;assert.equal(price(d,"shop:club"),2000000);
   for(const [i,was] of [77300,171000,234000,369000,475000,767500].entries()){
     const now=LADDER.filter(x=>x.ch===i+1).reduce((n,x)=>n+x.price,0);assert.ok(Math.abs(now/was/5-1)<=.01,'第 '+(i+1)+' 章');
   }
+  assert.deepEqual([1,2,3,4,5,6].map(ch=>LADDER.filter(x=>x.ch===ch).reduce((s,x)=>s+x.price,0)),[388500,855000,1170000,1830000,2380000,3830000]);
   assert.deepEqual(ECO.purse,[79000,175000,240000,360000,475000,750000].map(n=>n*5));
 });
-test('第四版 109 级装备逐级除十，开店、升级、摆设只有面馆和后期分摊例外',()=>{
+test('109 级装备逐级核价，每条线仍是第四版总价的十分之一，开店、升级和广场按新价',()=>{
   const gear={"backpack":[90000,125000,165000,215000,300000,400000,500000,700000,950000,1250000,1650000,2250000],"gloves":[125000,175000,250000,350000,500000,750000,1100000,1500000,2250000,3250000],"exo":[125000,165000,215000,275000,375000,475000,650000,850000,1100000,1500000,1850000,2500000],"shoes":[165000,240000,350000,500000,750000,1100000,1650000,2350000],"jammer":[150000,200000,275000,350000,475000,600000,850000,1100000,1500000,2000000],"flash":[200000,350000,650000,1100000,2000000],"vest":[300000,600000,1250000,2500000],"cargo":[125000,175000,225000,275000,375000,475000,650000,800000,1000000,1400000,1750000,2350000,3000000,4000000],"engine":[175000,240000,325000,475000,650000,900000,1250000,1750000,2500000,3500000],"armor":[150000,215000,300000,425000,600000,850000,1100000,1650000,2350000,3250000],"tires":[225000,350000,550000,900000,1500000,2250000],"nitro":[250000,325000,450000,600000,800000,1100000,1500000,2000000]};
-  for(const [k,v] of Object.entries(gear))assert.deepEqual(GEAR[k].price,v.map(p=>p/10),k);
+  const sum = a => a.reduce((s,v)=>s+v,0);
+  for(const [k,v] of Object.entries(gear)){
+    const g = GEAR[k].price; assert.equal(sum(g),sum(v)/10,k);
+    assert.deepEqual(g,v.map((p,i)=>entry[k]?.[i] ?? p/10),k);
+  }
   assert.equal(LADDER.length,109);
-  const shops={"garage":[0,7500000],"noodle":[325000,3250000],"tea":[1000000,3250000],"grocer":[1650000,5000000],"barber":[1650000,5000000],"laundry":[2750000,7500000],"gallery":[2750000,7500000],"club":[4000000,12500000]},plaza={"lamp":2000000,"chess":2000000,"grill":2000000,"line":2000000,"lantern":3000000,"candy":3000000,"toycar":4750000,"tree":4750000,"teatable":7500000,"dance":11000000};
-  for(const [id,p] of Object.entries(shops))assert.deepEqual(SHOPS[id].price,p.map((v,i)=>v/10+(id==='noodle'?[-2500,-175000][i]:id==='club'&&i?50000:id==='gallery'&&!i?100000:0)),id);
-  for(const [id,p] of Object.entries(plaza))assert.equal(PLAZA[id].price,p/10+({lantern:-100000,teatable:75000,dance:50000}[id]||0),id);
+  for(const [id,p] of Object.entries(shops))assert.deepEqual(SHOPS[id].price,p,id);
+  for(const [id,p] of Object.entries(plaza))assert.equal(PLAZA[id].price,p,id);
+  assert.ok(Math.abs((sum(LADDER.map(x=>x.price))+sum(Object.values(shops).flat())+sum(Object.values(plaza)))/21213500-1)<=.015);
 });
 test('委托奖金不跟价签凑整',()=>{
   assert.equal(bountyPay({place:'central',tier:2,bounty:'twelve'}),113000);
@@ -93,7 +107,7 @@ for(const v of [1,2,3])test('第 '+v+' 版的主档、备份、码和文件只�
     assert.deepEqual(a.stat.pay,d.stat.pay.map(([c,p,t,n,s,k])=>[c,p,t,n*5,s,k]));assert.equal(a.chain.total,50000);assert.equal(a.wars[0].mine.pts,830);assert.equal(a.wars[0].best,60000);
     assert.deepEqual(a.night.cards,[{...d.night.cards[0],pay:15000}]);
     for(const x of [a.street.snap,a.street.show[0].snap]){assert.equal(x.gross,Math.round(10000*ECO.FACE));assert.equal(x.lines[0].value,x.gross);assert.equal(x.net,19215);assert.equal(x.total,19715);assert.equal(x.mult,.30)}
-    assert.equal(Math.ceil((price(a,'gear:backpack')-a.cash)/1500),Math.ceil((1800-d.cash)/300));
+    assert.equal(Math.ceil((price(a,'gear:backpack')-a.cash)/1500),Math.ceil((5500-d.cash*5)/1500));
   }
   disk.setItem(KEY,'{');assert.equal(read(disk).d.cash,5500);assert.ok(disk.getItem(BAK));
 });

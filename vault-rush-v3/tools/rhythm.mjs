@@ -23,7 +23,8 @@ import { buy, canBuy } from '../src/game/eco.js';
 import { fresh } from '../src/game/fresh.js';
 import { owned } from '../src/game/kit.js';
 import { ensure } from '../src/game/night.js';
-import { sites, tabs } from '../src/game/progress.js';
+import { blocked } from '../src/game/story.js';
+import { delivery, sites, tabs } from '../src/game/progress.js';
 import { playCard, shopping } from '../src/game/storyScript.js';
 import { best } from '../src/street/ui/model.js';
 
@@ -48,6 +49,7 @@ export function rhythm(seed, { how = 'best', max = 160, who = WHO.普通 } = {})
   const r = makeRng(seed * 7919 + 13), d = fresh(0), log = [], known = new Set(), tries = {}; d.seed = Math.floor(r() * 2 ** 28) || 1; let gap = 0, dry = 0, at = 0;
   const once = (id, text) => (known.has(id) ? [] : (known.add(id), [text])), all = () => { const o = owned(d); return [...o.items, ...o.crew]; }; for (const id of all()) known.add('kit ' + id);
   while (!d.story.ended && log.length < max) {
+    const block = delivery(d) && blocked(d), waiting = !!block?.street && !block.beats; // 交货夜，规矩已经跑完，只等修街
     const pages = tabs(d), list = ensure(d), sp = list.find((x) => x.kind === 'special'), card = sp && !d.special.done[sp.place] ? sp : list[0].kind === 'mini' ? list.filter((x) => x.kind === 'mini').sort((a, b) => (tries[a.script.mini] || 0) - (tries[b.script.mini] || 0))[0] : list[0], ch = d.story.ch, pals = Object.keys(d.story.finale.friends).length, s0 = { ...d.story.seen }, h0 = { ...d.relics.home }, tried = d.story.finale.fails.reduce((a, b) => a + b, 0);
     const lose = card.kind === 'big' ? who.key : card.kind === 'zero' ? who.fin * .6 ** tried : who.fail, heard = d.relics.heard[card.shadow] || 0;
     const run = playCard(d, card, { roof: process.argv.includes('--roof'), ok: r() >= lose, k: who.haul * (.8 + .4 * r()), relic: r() < who.find[Math.min(2, heard)] * who.carry }), p = run.plan, nov = [], more = [];
@@ -80,7 +82,7 @@ export function rhythm(seed, { how = 'best', max = 160, who = WHO.普通 } = {})
     // 方案表中同一步带出的入口只能是指定页签。任何多出来的页签单独计数。
     const add = tabs(d).filter((x) => !pages.includes(x)), paired = p.beat === 'alarm' ? 'van' : p.hint === 'pot' ? 'skill' : p.find === 'pot' ? 'street' : loan === 'wok' ? 'kit' : p.big === 'coin' ? 'trophy' : '';
     for (const k of add) (k === paired && nov.length ? more : nov).push('页签 ' + k);
-    dry = nov.length ? 0 : dry + 1; log.push({ no: log.length + 1, ch, place: card.place, ok: run.ok ?? true, big: !!p.big && p.big !== 'fakecat', nov, more, street: sites(d) }); if (dry > gap) { gap = dry; at = log.length; } const x = log.at(-1); x.take = run.sum?.total || 0; x.back = d.cash; x.buy = spend(d, how); x.cash = d.cash;
+    dry = nov.length ? 0 : dry + 1; log.push({ no: log.length + 1, ch, waiting, place: card.place, ok: run.ok ?? true, big: !!p.big && p.big !== 'fakecat', nov, more, street: sites(d) }); if (dry > gap) { gap = dry; at = log.length; } const x = log.at(-1); x.take = run.sum?.total || 0; x.back = d.cash; x.buy = spend(d, how); x.cash = d.cash;
     // 车库修发动机直接升二级，配件就在还拖斗的这晚给，别算到下一单。
     for (const id of all()) if (!known.has('kit ' + id)) { known.add('kit ' + id); if (loan && ITEMS[loan].from[0] === (ITEMS[id] || CREW[id]).from[0]) more.push(TEXT[id].name); else nov.push('新道具 ' + TEXT[id].name); }
   }

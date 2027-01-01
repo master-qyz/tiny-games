@@ -48,8 +48,8 @@ export default class Tray {
     this.sources = S.interact.list.filter((t) => t.sh || t.c && t.kind === 'case' || t.nook);
     for (const r of S.areas.rooms) for (const d of r.doors) this.doors.push(d);
     this.teach = new Once(S, { key: 'tray', ic: 'tray', title: TEXT.tray.name,
-      text: L('按住 {action} 先装背包，慢走接散货更快。往歪的方向追，按 {throw} 倒！', 'Hold {action} to pack loot first. Walk slowly to stack faster. Run into the lean or press {throw} to tip!'),
-      at: () => this._goal(), ok: () => this.n.picked > 0, say: L('上茶喽！包里有货接得快，背包越大摞得越多。', 'Tea is served! Pack loot to stack faster. Bigger Backpack, bigger stack.') });
+      text: L('按住 {action} 先装包，站稳接散货。盘歪了就往那边追，按 {throw} 倒！', 'Hold {action} to pack first. Stand still to stack loose loot. Run into the lean or press {throw} to tip!'),
+      at: () => this._goal(), ok: () => this.n.picked > 0, say: L('上茶喽！站稳或慢走接得最快，冲刺最慢。', 'Tea is served! Stack fastest at a standstill or a stroll, slowest at a sprint.') });
   }
   hud(root) { this.view?.hud(root); }
   start() {
@@ -66,6 +66,9 @@ export default class Tray {
   label(k) { if (this.idle) return null; if (k === 'tool') return this.held ? park : up; if (k === 'throw' && this.held) return tip; }
   prompt(t) {
     if (!this.held || !t.rd) return;
+    if (t.sh?.type === 'cash' && !this.packed && !this.S.player.room('cash')) {
+      t.sub = L('盘里还有空，站稳接着摞', 'Room on the tray! Stand still to stack.'); return;
+    }
     if (t.sh?.type === 'gold' || t.liftOpen && t.shut === false || (t.loose && allowed(t.L?.type))) { t.rd = 0; return; }
     if (t.busy || t.kind === 'door' && t.rd === 1 || t.kind === 'heavy' || t.kind === 'statue') {
       t.rd = 2; t.verb = keyedText(toolHint(this.S,'tray',L('先按 {tool} 放下茶盘', 'Press {tool} to set down the tray'))); t.sub = ''; t.val = 0;
@@ -121,7 +124,7 @@ export default class Tray {
       if (d <= dist && clear(S, p, l.x, l.z) && fits(slots(l.item))) { dist = d; best = l; }
     }
     // 按住扫钞先让背包拿。站稳后两边一起装，盘上每捆仍要等一拍。
-    const reserve = bag && (!S.player.bag.length || S.player.speed > K.steady);
+    const reserve = bag && (!S.interact.active?.sh || S.player.speed > K.steady);
     for (const t of this.sources) {
       if (t.gone || t.shut || t.locked || t.claim || t.sh && (t.sh.locked || t.sh.n <= (t.sh.res || 0) || reserve && t.sh.type === 'cash')) continue;
       if (t.c && (t.c.done || t.c.claim || !t.liftOpen || t.shut !== false || t.c.locked)) continue;
@@ -143,12 +146,12 @@ export default class Tray {
   }
   _scoop(dt) {
     if (this.packed || this.warn) return;
-    const P = this.S.player, speed = P.speed, tilt = Math.hypot(this.tx,this.tz);
-    const rate = P.running || speed >= K.fast ? K.run : speed > K.steady ? K.walk : P.bag.length ? K.assisted : K.rate;
+    const P = this.S.player;
+    const rate = P.running ? K.run : P.speed > K.steady ? K.walk : K.rate;
     // 找不到货最多留一拍，跑过下一排不会把空等的几秒全补回来。掉帧也只接一件。
-    this.acc += dt * rate * (tilt >= K.warn ? K.shaky : 1);
+    this.acc += dt * rate;
     if (this.acc + EPS < 1) return;
-    if (!this._one(this.S.input.btn('action').down)) this.acc = 1;
+    if (!this._one(this.S.input.btn('action').down && P.room('cash'))) this.acc = 1;
   }
   _scrape(n) {
     const S = this.S, P = S.player;
