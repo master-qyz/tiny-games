@@ -119,7 +119,7 @@ export class Crack {
   _grab(c, delay, how, pop) {
     const S = this.S, P = S.player, it = S.take.make('jewel', { ...c.src, how }); c.done = true; P.faceYaw = undefined; const near = Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 4;
     if (pop) { pop(it, c.h, c.top); return; }
-    if (P.held?.receive?.(it, c.h, c.top)) return;
+    if (how!=='hand' && S.api?.kit?.catchBurst?.(c.top,it,c.h) || P.held?.receive?.(it, c.h, c.top)) return;
     if (near && P.stow(it)) S.items.launch(c.h, c.top, (o) => P.back(o), { dur: 0.42, arc: 0.8, s1: 0.8, delay, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
     else S.items.drop(it, c.top.x, c.top.y, c.top.z, 0, 2, 1.5, { h: c.h });
     S.audio.play('pickup'); S.fx.emit('star', c.top, 10, { speed: 2, up: 2.4, color: '#ff8fa0' }); S.ui.floatAt(_a.set(c.x, 2.3, c.z), S.camera, `${LOOT.jewel.name} ${money(S.take.worth(it),true)}`, 'gold', 1.05); S.take.got(it);

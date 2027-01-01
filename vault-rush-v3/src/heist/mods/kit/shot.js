@@ -1,6 +1,7 @@
 // 蹦床、飞砖和打板共用的投篮、落点和弹回动作。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
+import { KIT } from '../../../data/tune.js';
 import { money } from '../../../core/util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -16,7 +17,12 @@ export function sink(S, L_, list, q, { bounce = false } = {}) {
   }
   if (!first) return false; S.items.remove(L_, true); if (n > 1) S.run.hoops -= n - 1; // 整包只算投进一次
   for (const e of left) S.items.drop(e.it, L_.x, 1, S.van.at.rear + 0.8, (S.rng() - 0.5) * 2, 1.5, 1.6, { h: e.h, hold: 0.8 }); if (left.length) S.refuse();
-  if (!board && Math.abs(L_.x - q.x) < q.r * 0.4) S.run.swish++; S.audio.play('hoop'); S.engine.shake(0.18); _b.set(q.x, q.y, q.rear); S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 }); S.fx.emit('coin', _b, 10, { speed: 3, up: 3 });
+  if (!board && Math.abs(L_.x - q.x) < q.r * 0.4) S.run.swish++;
+  if (L_.tray && !L_.last) {
+    S.audio.play('unload'); S.carry.cashFloat += net; S.carry.cashT = KIT.tray.hop;
+    S.bus.emit('hoop', { c:first,far,board,bounce,n }); return true;
+  }
+  S.audio.play('hoop'); S.engine.shake(0.18); _b.set(q.x, q.y, q.rear); S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 }); S.fx.emit('coin', _b, 10, { speed: 3, up: 3 });
   const say = bounce ? L('弹进去了！', 'Boing. In.') : board ? L('打板！', 'Off the wall!') : far ? L('超远投篮！', 'From downtown!') : L('投篮！', 'Nice shot!');
   S.ui.floatAt(_b.setY(2.6), S.camera, `${say} ${net > 0 ? '+' + money(net) : ''}`, 'gold', 1.3); S.hitStop(0.05); S.bus.emit('hoop', { c: first, far, board, bounce, n }); return true;
 }

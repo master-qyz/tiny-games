@@ -16,7 +16,7 @@ export default class Uniform {
   }
   hud() { this.chip = this.S.hud.chip({ icon: 'uniform', at: 'tl', cls: '.sm' }); this.chip.set(''); }
   /** 眼下还骗得过人 */
-  get fine() { const S = this.S; return !S.alarm && !(this.blown > 0) && !S.player.held; }
+  get fine() { const S = this.S; return !S.alarm && !(this.blown > 0) && (!S.player.held || S.player.held.kind==='tray' && S.player.held.empty); }
   vision(r, who) { return this.fine && who?.kind !== 'dog' ? 0 : undefined; }
   guard(g, what) { if (what === 'seen' && this.S.player.held) this._burst(g.x, g.z); }
 

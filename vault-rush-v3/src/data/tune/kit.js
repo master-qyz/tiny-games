@@ -6,8 +6,9 @@ export const KIT = {
   trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5, back:8, dmg:3, slow:.35 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨；脱钩砸身后几米内的警车、几点伤；慢动作几秒
   twin:{ lines:2, cutR:.8, cutT:1.2, see:5, again:4 },   // 几根缆；保安离缆多近、割多久会断（米、秒）；多远的缆绳会被盯上；割断以后几秒内不再去割
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
-  wok:{ ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:3, right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
-    cost:1.5, hear:12, chase:6, kick:.8, foot:1.08, topple:.38, toss:7, cone:.38, lip:1.47, spring:.62, rebound:.53, puff:.13,
+  pair:{ quick:30, grab:2, crew:1.8, span:40, launch:62, clock:.28, light:.5, beat:.65, pitch:1.18, y:1.25, bits:9, say:1.35, hint:5, feed:2.1, catch:3.4, stride:2, wait:.34, bedGap:.08, spread:.32, fly:7, toss:8, roll:1.4 }, // 接力后快手秒数、收货、伙计、首次接力慢钟秒数（普通、用锅或弹走保安）、走钟倍率（一般、轻货），接货半径、碎货每几件接一件、集货等候和连弹间隔
+  wok:{ ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:2.35, coolFull:[3.5,5.4,7.45], right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
+    cost:1.5, quiet:[1.8,2.3,3.4], hear:14, chase:6, kick:.62, foot:1.08, topple:.38, toss:7, cone:.38, lip:1.47, spring:.62, rebound:.53, puff:.13,
     fly:.6, per:.03, gap:.07, landGap:.075, arc:8, rise:.25, trail:.15, reject:.46, scatter:2.2,
     // 入锅散成扇面，末件落下才压到底。大件多坐一拍
     scoop:.19, scatterX:.83, heap:.29, stackY:.096, scoopArc:1.55, lift:1.28, small:.84, heavyScale:.85, turn:2.4, fold:.075,

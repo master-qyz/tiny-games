@@ -89,7 +89,7 @@ export class HammerArt {
   draw(dt, h) {
     const S = this.S, P = S.player, f = h.f, { o, gun } = this, active = h.up > 0 || h.fall > 0 || h.back > 0, tilt = Math.min(1, h.up / K.wind), swing = h.fall / K.down, back = h.back / K.numb;
     this.light(dt, h);
-    o.visible = S.phase === 'play' && !P.held && !P.grab && !P.hidden && !P.busy;
+    o.visible = S.phase === 'play' && (!P.held || active && P.held.kind==='tray') && !P.grab && !P.hidden && !P.busy;
     if (gun) {
       gun.visible = o.visible && active && f.gun;
       if (gun.visible) {

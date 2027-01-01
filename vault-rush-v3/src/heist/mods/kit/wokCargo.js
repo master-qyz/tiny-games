@@ -1,20 +1,28 @@
 // 锅里的清单。拿走的是原件，h 是借来的模型。十件以外连模型也不留，到车口时再一同入厢或落地。
 import * as THREE from 'three';
 import { KIT } from '../../../data/tune.js';
+import { BAG } from '../../../data/gear.js';
+import { bagOf, slotsOf } from '../../take.js';
 import { LOOT } from '../../../data/loot.js';
 import { clamp, lerp } from '../../../core/util.js';
 
 const K = KIT.wok, _a = new THREE.Vector3(), _b = new THREE.Vector3();
-const push = new Set(['pallet','atm','safe']);
+// 按实收的背包小格计热，压过的砖只占一格。推车和画用车位折算。
+export function cooldown(S,list) {
+  const used = list?.reduce((n,q) => n+Math.ceil((bagOf(q.it) || slotsOf(q.it))*BAG),0) || 0;
+  const full = K.coolFull[(S.run.kit.lv?.wok || 1)-1], cap = S.player.bagCap*BAG;
+  return used>=cap ? full : lerp(K.cool,full,used/cap);
+}
+const push = new Set(['pallet','atm','safe','piano']);
 export const edible = (it) => !!it && it.type !== 'trophy' && !LOOT[it.type]?.free && !it.m?.big && !it.from?.big && !!LOOT[it.type] && !push.has(it.type) && LOOT[it.type].carry !== 'push' && LOOT[it.type].carry !== 'winch';
 export const bulky = (h) => h?.kind === 'push' && push.has(h.p.type) && !h.p.free && !h.p.onDock && !h.p.seat;
 export function allowed(P, lv) {
   const h = P.held;
-  if (h && !(h.kind === 'sack' || h.kind === 'stack' && (!h.top || edible(h.top.item)) || h.kind === 'art' && edible(h.item) || lv >= 2 && bulky(h))) return false;
+  if (h && !(h.kind === 'tray' || h.kind === 'sack' || h.kind === 'stack' && (!h.top || edible(h.top.item)) || h.kind === 'art' && edible(h.item) || lv >= 2 && bulky(h))) return false;
   return P.bag.every(edible);
 }
 const part = (it, h, x, y, z, heavy = null) => ({ it, h, x, y, z, heavy });
-export function emptyPaws(S, w) {
+export function emptyPaws(S, w, handsOnly=false) {
   const list = [], P = w || S.player, h = P.held, p = w || P.pos, x = p.x, z = p.z;
   const lift = (q) => { S.items.tint(q.h, null); list.push(part(q.it, q.h, x, 1.4, z)); };
   if (w) {
@@ -28,9 +36,13 @@ export function emptyPaws(S, w) {
     } else if (h?.kind === 'sack') { for (const q of h.h) lift(q); }
     else if (bulky(h)) { const b = h.p; S.heavy.remove(b); list.push(part(b.it,{ type:b.type, mesh:b.mesh },b.x,.1,b.z,b)); }
     else if (h?.item) list.push(part(h.item,{ type:h.item.type, mesh:h.mesh },x,1,z));
-    P.held = null; P.act('throw', K.pour);
+    if (h?.kind!=='tray') P.held = null; P.act('throw', K.pour);
   }
-  for (const it of w ? w.bag : P.emptyBag()) list.push(part(it,null,x,1,z));
+  if (handsOnly) return list;
+  const left = K.max-list.length;
+  const bag = w ? w.bag : P.bag.length<=left ? P.emptyBag() : P.bag.splice(0,left);
+  if (!w && P.bag.length) P._weigh();
+  for (const it of bag) list.push(part(it,null,x,1,z));
   if (w) w.bag.length = 0;
   return list;
 }
@@ -103,8 +115,14 @@ function drop(S,q,x,y,z,i,back) {
   S.take.returning.add(q.it);
   if (h) { h.above = false; S.items.unfly(h); }
   if (q.heavy) {
-    const p = q.heavy, G = S.grid; _a.set(x,0,z+(back ? K.tail : 0)); G.resolve(_a,p.r);
-    const land = () => { p.mesh.scale.setScalar(1); S.heavy.add({ ...p,x:_a.x,z:_a.z,onGrab:null }); };
+    const p = q.heavy, G = S.grid; _a.set(x,0,z+(back ? K.tail : 0)); G.resolve(_a,p.r || p.c.r);
+    const land = () => {
+      p.mesh.scale.setScalar(1);
+      if (q.statue) {
+        p.c.on = true; p.state = 'idle'; p.x = p.c.x = _a.x; p.z = p.c.z = _a.z;
+        p.mesh.position.set(p.x,0,p.z); p.mesh.rotation.set(0,p.yaw,0); S.refreshPaths(); return;
+      }
+      S.heavy.add({ ...p,x:_a.x,z:_a.z,onGrab:null }); };
     if (back) {
       const target = _a.clone(); S.items.launch(h,_b.set(x,y,z),target,{ dur:K.reject,arc:1,spin:0,done:() => { _a.copy(target); land(); } });
     } else land();
@@ -121,11 +139,12 @@ export function serve(S,list,by,x,z,hit,land) {
   const V = S.van, I = S.items, m = V.mouth, n = Math.min(K.show,list.length), dur = seconds(x,z,m), rest = list.map(q => q.it);
   let net = 0, refused = 0;
   for (const q of list) {
-    rest.shift(); const r = V.load(q.it,{ by,rest,selfFly:true,kit:'wok' });
+    rest.shift(); const r = V.load(q.it,{ by:q.it.by || by,rest,selfFly:true,kit:'wok' });
     if (r) { net += r.net; q.net = r.net; q.c = r.c; } else refused++;
   }
   // 一锅里，后来的好货也能挤掉先装的便宜货。它还在天上，照拒收处理。
   for (const q of list) if (q.c && !S.run.cargo.includes(q.c)) { V.flying?.delete(q.c); q.c = null; refused++; }
+  for (const q of list) if (q.statue && q.c) q.heavy.state = 'loaded';
   const mouth = (o) => { const v = V.mouth; o.set(v.x,v.y,rear(V)); };
   for (let i=0; i<n; i++) {
     // 出锅间隔只管画面。按原来的顺序和时点摆车、退货，以免改变后续的换货和随机数。
@@ -137,7 +156,7 @@ export function serve(S,list,by,x,z,hit,land) {
         for (let j=i; j<list.length; j+=n) {
           const e = list[j]; gain += e.net || 0;
           if (!e.c) drop(S,e,v.x,v.y,rear(V),j,true);
-          else { if (e.h) I.kill(e.h); V.flying?.delete(e.c); if (S.run.cargo.includes(e.c)) { if (e.c.roof) V.tieRoof(e.c); else v.stack.put(e.c,v.stack.spot(e.it.type,true)); count += e.c.n; } else gain -= e.c.value; }
+          else { if (e.h) I.kill(e.h); V.flying?.delete(e.c); if (S.run.cargo.includes(e.c)) { if (e.c.roof) V.tieRoof(e.c); else { const stack = e.c.box ? V.trailer.stack : v.stack; stack.put(e.c,stack.spot(e.it.type,true)); } count += e.c.n; } else gain -= e.c.value; }
         }
         land?.(i,count,gain,i===n-1); if (!i) hit(net,refused); if (i === n-1) S.audio.play('total');
       } });

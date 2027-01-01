@@ -20,10 +20,10 @@ export default class Horn {
     this.set = { mode: 'hold', kind: 'horn', ic: 'horn', verb: L('放下喇叭', 'Set the speaker'), touch: this.label0.text, sub: TEXT.horn.does, val: 0, r: 1, y: 2, prog: 0, ready: () => this.free() ? 1 : 0,
       hold: (t, dt, held) => { t.prog = Math.min(1, held / K.place); S.player.act('grab', .1); if (t.prog >= 1) { S.interact.got = true; this.plant(); } }, up: (t) => { t.prog = 0; } };
     this.pick = S.interact.add({ x: 0, z: 0, r: K.pick, y: 1, mode: 'tap', kind: 'horn', ic: 'horn', touch: L('捡回','Get'), verb: L('捡回喇叭', 'Retrieve speaker'), sub: '', val: 0,
-      ready: () => this.down && this.uses < K.uses && !S.player.held && S.grid.los(this.pick.x, this.pick.z, S.player.pos.x, S.player.pos.z, 0) ? 1 : 0,
+      ready: () => this.down && this.uses < K.uses && (!S.player.held || S.player.held.kind==='tray') && S.grid.los(this.pick.x, this.pick.z, S.player.pos.x, S.player.pos.z, 0) ? 1 : 0,
       down: () => { this.stop(); S.audio.play('pickup'); S.floatP(L('还能放一次', 'One more use'), 'good'); } });
   }
-  free() { const S = this.S, P = S.player; return !this.down && this.uses < K.uses && !P.held && !P.busy && !P.grab && !P.hidden && !S.van.inZone(P.pos.x, P.pos.z); }
+  free() { const S = this.S, P = S.player; return !this.down && this.uses < K.uses && (!P.held || P.held.kind==='tray') && !P.busy && !P.grab && !P.hidden && !S.van.inZone(P.pos.x, P.pos.z); }
   prefer(t) { const S = this.S; if (t || !this.free() || !S.input.btn('action').pressed) return t; this.set.x = S.player.pos.x; this.set.z = S.player.pos.z; return this.set; }
   label(k) { return k === 'action' && !this.S.interact.cur && this.free() ? this.label0 : null; }
   plant() {

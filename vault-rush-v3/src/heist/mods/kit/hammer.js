@@ -9,11 +9,12 @@ import { h, clamp, wrapAngle } from '../../../core/util.js';
 import { HammerScene } from './hammerScene.js';
 import { HammerArt } from './hammerArt.js';
 import { HammerWalls, clear, entry } from './hammerWalls.js';
+import { pass } from './pairs.js';
 import { Once, toolHint } from './teach.js';
 
 const K = KIT.hammer, _a = new THREE.Vector3(), FIRST = L('先放下货', 'Put it down first'), HIT = { how: 'hammer', quiet: true, pop: true };
 const READY = L('松手砸', 'Smash'), FIRE = L('松手轰', 'Fire'), WAIT = L('手麻了', 'Numb');
-const free = (P) => !P.held && !P.busy && !P.hidden && !P.grab;
+const free = (P) => (!P.held || P.held.kind==='tray') && !P.busy && !P.hidden && !P.grab;
 export function inside(G, f, x, z, wall = false) {
   const a = x - f.x, b = z - f.z;
   if (f.gun) { const d = a * f.dx + b * f.dz; return d >= 0 && d <= f.len && Math.abs(a * f.dz - b * f.dx) <= K.width; }
@@ -53,7 +54,7 @@ export default class Hammer {
   _plan(t) { return t.kind === 'bar' ? (t.smashPlan ||= ['break', t.verb]) : null; }
   prompt(t) {
     const plan = this._plan(t); if (!plan) return;
-    t.rd = 2; t.verb = this.S.player.held ? FIRST : plan[1]; t.sub = this.S.player.held ? '' : keyedText(toolHint(this.S,'hammer',L('按住 {tool} 再松手', 'Hold {tool}, then release'))); t.denied ||= () => this.S.floatP(this.S.player.held ? FIRST : t.sub, 'info', .9);
+    t.rd = 2; t.verb = !free(this.S.player) ? FIRST : plan[1]; t.sub = !free(this.S.player) ? '' : keyedText(toolHint(this.S,'hammer',L('按住 {tool} 再松手', 'Hold {tool}, then release'))); t.denied ||= () => this.S.floatP(!free(this.S.player) ? FIRST : t.sub, 'info', .9);
   }
   tool(key) {
     const S = this.S, P = S.player; if (!key && S.run.kit.tool !== 'hammer') return false;
@@ -164,7 +165,9 @@ export default class Hammer {
   pop = (it, h, from) => {
     const S = this.S, b = this.source, row = b.row ||= this._row(b), { dx, dz } = row, i = row.i++;
     const d = K.line + (i % (row.n || 1)) * K.gap, tx = row.x + dx * d, tz = row.z + dz * d;
-    const to = new THREE.Vector3(tx, .08, tz), flight = this.show?.goods.add(it, h, from, to, b, i, this.delay); it.m.hammer = true;
+    const to = new THREE.Vector3(tx, .08, tz); it.m.hammer = true;
+    if (i%KIT.pair.stride===0 && pass(S,from,it,h,'smash')) return;
+    const flight = this.show?.goods.add(it,h,from,to,b,i,this.delay);
     S.items.launch(h, from, to, { dur: K.air + (i % 4) * K.loot.stagger, arc: K.arc + (i % 3) * .28, s0: 1.35, s1: 1.05, done: (q) => {
       const l = S.items.drop(it, tx, .08, tz, dx * K.roll, .65, dz * K.roll, { h: q, hold: 0 }); l.hammer = true; if (flight) flight.l = l;
     } });

@@ -9,6 +9,8 @@ import { BAG } from '../../../data/gear.js';
 import { EPS } from '../../../game/slots.js';
 import { bagOf, slotsOf } from '../../take.js';
 import { LOOT } from '../../../data/loot.js';
+import { pace, link, nearby, pass, receiver } from './pairs.js';
+import { emptyPaws } from './wokCargo.js';
 import { Once, toolHint } from './teach.js';
 import { balance, catching, steady, frame, layers, under } from './trayMotion.js';
 import { TrayView, scatter, pluck } from './trayView.js';
@@ -22,7 +24,7 @@ const clear = (S, p, x, z) => visible(S, x, z) && S.grid.los(p.x, p.z, x, z, 0, 
 const range = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // 进得了包的按背包算，金条、钱袋和落地的画按车位折成小格。
 const slots = (it) => Math.ceil((bagOf(it) || slotsOf(it)) * BAG);
-const loose = (l) => !l.gone && !l.locked && !l.claim && !l.thrown && !l.hop && l.rest && l.hold <= 0 && allowed(l.type);
+const loose = (l) => !l.gone && !l.locked && !l.claim && !l.hop && l.rest && l.hold <= 0 && allowed(l.type);
 
 export default class Tray {
   static order = 425;
@@ -33,7 +35,7 @@ export default class Tray {
     this.n = { peak: 0, picked: 0, fell: 0, clipped: 0, tips: 0, rides: 0, hit: 0, loaded: 0 }; this.glide = { m: K.glide };
     this.load = 0; this.counter = { slots:0, cap:Math.round(S.player.bagCap * BAG * K.capacity[this.lv-1]), value: 0, fill: 0, tip: BTN.trayTip }; this.at = new THREE.Vector3(); this.pose = { seat: new THREE.Vector3(), lean: 0 }; this.goal = { x: 0, z: 0, y: 2, ic: 'tray' };
     this.hand = { kind: 'tray', pose: 'stack', name: TEXT.tray.name, icon: 'tray', empty: true, heft:0, counter: this.counter, h: this.list, tower: this.list,
-      release: () => this._park(), scatter: (g) => this._spill(g), impact: (tag, speed, nx, nz) => this._impact(tag, speed, nx, nz),
+      parkFor: id => !!S.run.kit.has[id] && !this.warn && !this.fall, release: () => this._park(), scatter: (g) => this._spill(g), impact: (tag, speed, nx, nz) => this._impact(tag, speed, nx, nz),
       pack: (l) => S.input.btn('action').down && !l.claim && clear(S, S.player.pos, l.x, l.z),
       receive: (it, h, pos) => this._receive(it, h, pos), throwKey: (dt, btn) => this._key(dt, btn), hush: () => this._cancel(),
       rest: (out, skip) => { if (!this.fall) for (const q of this.list) if (q.it !== skip) out.push(q.it); },
@@ -45,6 +47,9 @@ export default class Tray {
   build() {
     if (this.idle) return;
     const S = this.S; this.view = new TrayView(this);
+    S.api.kit.catchBurst ||= (p,it,h) => pass(S,p,it,h,'smash');
+    S.api.kit.tray = { at:this.at, count:() => this.fall ? 0 : this.list.length, take:n => this._pour(n),
+      accept:(p,it,how) => this._accept(p,it,how), put:(p,it,h,how) => this._put(p,it,h,how) };
     this.sources = S.interact.list.filter((t) => t.sh || t.c && t.kind === 'case' || t.nook);
     for (const r of S.areas.rooms) for (const d of r.doors) this.doors.push(d);
     this.teach = new Once(S, { key: 'tray', ic: 'tray', title: TEXT.tray.name,
@@ -70,6 +75,7 @@ export default class Tray {
       t.sub = L('盘里还有空，站稳接着摞', 'Room on the tray! Stand still to stack.'); return;
     }
     if (t.sh?.type === 'gold' || t.liftOpen && t.shut === false || (t.loose && allowed(t.L?.type))) { t.rd = 0; return; }
+    if (t.kind==='heavy' && t.rd===1 && !t.busy) return;
     if (t.busy || t.kind === 'door' && t.rd === 1 || t.kind === 'heavy' || t.kind === 'statue') {
       t.rd = 2; t.verb = keyedText(toolHint(this.S,'tray',L('先按 {tool} 放下茶盘', 'Press {tool} to set down the tray'))); t.sub = ''; t.val = 0;
     }
@@ -78,6 +84,14 @@ export default class Tray {
     const S = this.S, P = S.player;
     if (this.idle || P.grab || P.busy || this.fall) return false;
     if (this.held) { this._park(); S.audio.play('land'); return true; }
+    // 提盘时手里的货直接摞上去。先核完每一件再松手，装不下就原封不动。
+    const h = P.held;
+    if (h && range(P.pos,this.at)<=K.lift && clear(S,P.pos,this.at.x,this.at.z)) {
+      const a = h.kind==='sack' ? h.h.map(q=>q.it) : h.kind==='stack' ? h.bars.concat(h.air || []).map(q=>q.it).concat(h.top ? [h.top.item] : []) : h.kind==='art' ? [h.item] : [];
+      if (a.length && a.every(it=>allowed(it.type)) && this._fits(a.reduce((n,it)=>n+slots(it),0))) {
+        for (const q of emptyPaws(S,null,true)) this._add(q.it,q.h,_b.set(q.x,q.y,q.z),true);
+      }
+    }
     if (P.held || range(P.pos, this.at) > K.lift || !clear(S, P.pos, this.at.x, this.at.z)) {
       S.floatP(P.held ? L('先腾出双手', 'Free both paws first') : L('走到茶盘旁再端', 'Step up to the tray'), 'info', .9); S.audio.play('deny'); return false;
     }
@@ -102,7 +116,41 @@ export default class Tray {
     if (!this.held || this.fall || this.warn || this.cool > 0 || this.acc + EPS < 1 || !allowed(it.type) || !this._fits(slots(it)) || range(p,pos) > K.reach || !clear(S,p,pos.x,pos.z)) return false;
     this._add(it,h,pos); return true;
   }
-  _add(it, h, pos) {
+  _accept(p,it,how) {
+    const S = this.S;
+    if (this.fall || this.cool>0 || this.warn || this.held && how==='crew' || !allowed(it.type) || !this._fits(slots(it))) return false;
+    return nearby(S,p,this.held ? S.player.pos : this.at,how==='smash' ? KIT.pair.catch : KIT.pair.feed,how==='smash');
+  }
+  _put(p,it,h,how) {
+    const S = this.S;
+    this._add(it,h || S.items.make(it.type,it),_b.set(p.x,p.y,p.z),how==='crew');
+    if (how!=='crew') link(S,how+'Tray',this.at);
+  }
+  _crew() {
+    const S = this.S;
+    for (const w of S.crew.list) {
+      if (w.state!=='home' || !w.bag.length && !w.hold.length) continue;
+      const all = w.hold.map(q=>q.it).concat(w.bag);
+      if (!all.every(it=>allowed(it.type)) || !this._fits(all.reduce((n,it)=>n+slots(it),0)) || receiver(S,w,all[0],'crew')!==S.api.kit.tray) continue;
+      const p = _a.set(w.x,K.base,w.z);
+      for (const q of w.hold) { S.items.tint(q.h,null); this._put(p,q.it,q.h,'crew'); }
+      for (const it of w.bag) this._put(p,it,null,'crew');
+      w.hold.length = w.bag.length = 0; w.ch.setBag(0); w.state = 'idle'; w.path = null; w.t = K.jumpTime;
+      link(S,w.focus && S.run.kit.has.whistle ? 'callTray' : 'crewTray',this.at);
+    }
+  }
+  // 从最上面往下滑。截到一半时只整理剩下那截，没出手的仍在盘上。
+  _pour(n) {
+    if (this.fall || !this.list.length || n<=0) return [];
+    const a = this.list.splice(-n).reverse();
+    for (const q of a) {
+      this.counter.value -= this.S.take.worth(q.it);
+      if (q.hide) { q.x = this.at.x; q.y = this.at.y+q.end*Math.min(1,K.tall/this.height); q.z = this.at.z; }
+    }
+    layers(this); this._cancel(); this._slow(false); steady(this,this.S.player);
+    this.blocked = this.view.rest = false; this.pulse = 1; this.n.tips++; this.S.player.act('throw',K.tip); return a;
+  }
+  _add(it, h, pos, taken=false) {
     const S = this.S, a = this.list, size = K.size[it.type];
     const bright = it.type==='gold' || it.type==='coin' || it.type==='painting', side = a.length%2 ? 1 : -1;
     a.push({ it, h, slots:slots(it), bright, side, order:a.length+1, dy: size[0], size: size[1], x: pos.x, y: pos.y, z: pos.z, from: pos.clone(), t: 0, j: Math.sin(it.id * K.scatterSeed), angle: it.id * K.twistStep });
@@ -112,7 +160,7 @@ export default class Tray {
       S.ui.toast(L('盘满了，先送一趟！升背包，盘子也更能装。','Tray full! Unload at the van. Upgrade your Backpack to stack more.'),'gold',K.notice);
     }
     this.counter.value += S.take.worth(it); this.n.picked++; this.n.peak = Math.max(this.n.peak, a.length);
-    if (a.length === 1) S.bus.emit('tower:start'); S.take.got(it, 'me'); S.hud.pop();
+    if (a.length === 1) S.bus.emit('tower:start'); if (!taken) S.take.got(it); S.hud.pop(); this.view.rest = false;
     S.audio.play('teaclink', { vol:a.length%K.cheer===0 && a.length<=K.cheer*3 ? K.louder : 1, rate: K.pitch + K.limit * (1 - Math.exp(-a.length * K.rise / K.limit)) });
   }
   _one(bag) {
@@ -147,11 +195,14 @@ export default class Tray {
   _scoop(dt) {
     if (this.packed || this.warn) return;
     const P = this.S.player;
-    const rate = P.running ? K.run : P.speed > K.steady ? K.walk : K.rate;
+    const roll = this.S.run.kit.has.skates && P.speed >= KIT.pair.roll && !this.S.input.move.x && !this.S.input.move.y;
+    const rate = roll ? K.rate : P.running ? K.run : P.speed > K.steady ? K.walk : K.rate;
     // 找不到货最多留一拍，跑过下一排不会把空等的几秒全补回来。掉帧也只接一件。
-    this.acc += dt * rate;
+    this.acc += dt * rate * (this.quick || 1);
     if (this.acc + EPS < 1) return;
+    const n = this.list.length;
     if (!this._one(this.S.input.btn('action').down && P.room('cash'))) this.acc = 1;
+    if (roll && this.list.length>n) { this.brace = K.brace; link(this.S,'skateTray',this.at); }
   }
   _scrape(n) {
     const S = this.S, P = S.player;
@@ -173,7 +224,7 @@ export default class Tray {
     for (let i = 0; i < a.length; i++) {
       const q = a[i], rest = C._rest(q.it, true);
       if (!S.van.accepts(q.it, rest, box)) continue;
-      const r = S.van.load(q.it, { kit: 'tray', box, rest, from: _a.set(q.x, q.y, q.z), h: q.h, dur: K.tip + lag / K.dock, arc: K.arc, draw:pluck });
+      const r = S.van.load(q.it, { kit: 'tray', by:q.it.by, box, rest, from: _a.set(q.x, q.y, q.z), h: q.h, dur: K.tip + lag / K.dock, arc: K.arc, draw:pluck });
       if (!r) continue; this.n.loaded++; a.splice(i, 1); this.counter.value -= S.take.worth(q.it); layers(this); this.pulse = 1;
       // 卸货仍按每秒二十五件记账，只把鼓点从隔几件一响加速到件件响。
       this.sink += q.dy*Math.min(1,K.tall/(this.drawH+q.dy));
@@ -194,7 +245,7 @@ export default class Tray {
   }
   _board(put) {
     if (this.fall) this._land();
-    while (this.list.length) { const q = this.list.shift(); put(q.it, { kit: 'tray', from: _a.set(q.x, q.y, q.z), h: q.h }); }
+    while (this.list.length) { const q = this.list.shift(); put(q.it, { kit: 'tray', by:q.it.by, from: _a.set(q.x, q.y, q.z), h: q.h }); }
     layers(this); this.counter.value = 0; this._off(); this._park(); this.view.disk.visible = false;
   }
 
@@ -208,6 +259,7 @@ export default class Tray {
   _key(dt, b) {
     if (this.fall || !this.list.length) { this._cancel(); return; }
     const S = this.S, P = S.player;
+    if (b.pressed && S.api?.kit?.tramp?.tip()) return;
     if (b.pressed && this.lv >= 3 && !this.used) this.charge = Number.EPSILON;
     if (this.charge && b.down) {
       this.charge += dt; this.counter.charge = Math.min(1, this.charge / K.hold); if (this.charge + Number.EPSILON < K.hold) return;
@@ -252,7 +304,7 @@ export default class Tray {
     for (let i = 0; i < this.list.length; i++) {
       const q = this.list[i]; if (!q.box) continue; rest.length = 0;
       for (let j = i + 1; j < this.list.length; j++) if (this.list[j].box === q.box) rest.push(this.list[j].it);
-      const r = S.van.load(q.it, { kit: 'tray', box: q.box, rest, from: _a.set(q.lx, K.ground, q.lz), h: q.h, delay: K.tip, arc: K.arc, dur: K.tip });
+      const r = S.van.load(q.it, { kit: 'tray', by:q.it.by, box: q.box, rest, from: _a.set(q.lx, K.ground, q.lz), h: q.h, delay: K.tip, arc: K.arc, dur: K.tip });
       if (r) { q.in = true; this.n.loaded++; net += r.net; } else if (mouth) { q.lx = mouth.x; q.lz = mouth.rear + K.reach; }
     }
     if (net) { S.carry.cashFloat += net; S.carry.cashT = K.tip; }
@@ -304,6 +356,7 @@ export default class Tray {
     if (!on && this.slow) { if (game.timeScale===K.slow) game.timeScale = 1; this.slow = false; }
   }
   update(dt) {
+    this.quick = pace(this.S);
     const S = this.S, P = S.player; if (this.idle || S.phase !== 'play') return;
     this.teach.update(dt); this.cool -= dt;
     if (this.fall && (this.fall.t += dt) >= K.tip) this._land();
@@ -320,6 +373,7 @@ export default class Tray {
       } else steady(this, P);
       if (!this.fall && this.cool <= 0 && !zone) this._scoop(dt);
     }
+    if (!this.held && !this.packed && !this.fall && S.api?.kit?.tray) this._crew();
     if (!this.fall) this._guards(zone);
     const c = this.counter; c.warn = !!this.warn; c.fill = this.warn ? 1 - this.warn / K.grace : this.load;
     // 红影亮起先给一步反应，方向对了就全速追，别让慢动作拖住救塔的脚。

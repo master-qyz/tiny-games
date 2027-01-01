@@ -13,11 +13,12 @@ import { FRONT } from '../../items.js';
 import { B } from '../../../art/characterKit.js';
 import { onBody } from '../../../art/kitHero.js';
 import { vacuumProp, vacBrick, vacuumLines } from '../../../art/kitWorld.js';
+import { receiver } from './pairs.js';
 import { Once } from './teach.js';
 
 const K = KIT.vacuum, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = { x: 0, y: 0, z: 0 };
 const ROPE = 0.8, NEAR = 0.52, LOST = 2.4, FLY = 0.2, SAY = 5, LOW = 1.25, ODD = 1.05, WAIT = 3; // 绳子多长；离脚后跟最近几米；拽丢了几米就蹦过来；一捆飞几秒；每几块报一次数；多高的家具挡不住；落单的一捆多近才收、几米内还有别的就先等等
-const flat = (l) => l.type === 'cash' && !l.gone && l.y <= 0.8 && !l.hop;
+const flat = (l) => l.type === 'cash' && !l.gone && !l.claim && !l.locked && (!l.thrown || l.rest) && l.y <= 0.8 && !l.hop;
 
 export default class Vacuum {
   static order = 430;
@@ -35,13 +36,13 @@ export default class Vacuum {
   }
 
   // ---------------------------------------------------------------- 吸哪里
-  /** 两只手都空着才吸得动 */
-  get free() { const S = this.S, P = S.player; return S.phase === 'play' && !P.held && !P.grab && !P.busy && !P.hidden && P.inv <= 1.2; }
+  /** 空手握吸嘴，端盘时让机头自己吸 */
+  get free() { const S = this.S, P = S.player; return S.phase === 'play' && (!P.held || P.held.kind==='tray') && !P.grab && !P.busy && !P.hidden && P.inv <= 1.2; }
   /** 最近的那处还有钞票的架子。盖着的房、隔着墙的不算。r 米以内 */
   _shelf(r) {
     const S = this.S, p = S.player.pos; let b = null, bd = r;
     for (const s of this.src) {
-      if (s.sh.n <= 0 || Math.abs(s.x - p.x) > r + 1 || Math.abs(s.z - p.z) > r + 1) continue; const dx = p.x - s.x, dz = p.z - s.z, u = clamp(dx * s.cx - dz * s.sx, -s.half, s.half), qx = s.x + u * s.cx, qz = s.z - u * s.sx, d = Math.hypot(p.x - qx, p.z - qz);
+      if (s.sh.n <= (s.sh.res || 0) || Math.abs(s.x - p.x) > r + 1 || Math.abs(s.z - p.z) > r + 1) continue; const dx = p.x - s.x, dz = p.z - s.z, u = clamp(dx * s.cx - dz * s.sx, -s.half, s.half), qx = s.x + u * s.cx, qz = s.z - u * s.sx, d = Math.hypot(p.x - qx, p.z - qz);
       if (d < bd && !S.areas?.under(s.sh.x, s.sh.z) && S.grid.los(p.x, p.z, qx + (s.sh.all ? 0 : s.sx * 0.12), qz + (s.sh.all ? 0 : s.cx * 0.12), 0.05, { h: LOW })) { bd = d; b = s.sh; }
     }
     return b;
@@ -56,12 +57,14 @@ export default class Vacuum {
     return a && { a, b: a.it.n < 2 && b && S.take.base(a.it) === S.take.base(b.it) && a.it.q === b.it.q ? b : null, d: ad, more };
   }
 
+  _to(it) { const S = this.S; return receiver(S,S.player.pos,it || S.take.sample('cash'),'vac'); }
+  _room() { return this.S.player.room('cash') || !!this._to(); }
   // ---------------------------------------------------------------- 吸
   update(dt) {
     const S = this.S, P = S.player; this.full &&= !P.room('cash'); let act = false;
     if (this.free) {
       const sh = this._shelf(K.r), g = sh ? null : this._loose(); if (sh || g) {
-        if (!P.room('cash')) this._full(); else if (sh) { this._open(sh); this.acc = Math.min(4, this.acc + dt * K.rate); act = true; while (sh.n > 0 && this.acc >= Math.min(2, sh.n) && P.room('cash')) { this.acc -= Math.min(2, sh.n); this._suck(sh); } }
+        if (!this._room()) this._full(); else if (sh) { this._open(sh); this.acc = Math.min(4, this.acc + dt * K.rate); act = true; while (sh.n > (sh.res || 0) && this.acc >= Math.min(2, sh.n-(sh.res || 0)) && this._room()) { this.acc -= Math.min(2, sh.n-(sh.res || 0)); this._suck(sh); } }
         else if (g.a.it.n > 1 || g.b || g.d < ODD || !g.more) { this.acc = Math.min(4, this.acc + dt * K.rate); act = true; if (this.acc >= (g.b ? 2 : 1)) { this.acc -= g.b || g.a.it.n > 1 ? 2 : 1; this._gather(g); } }
       } else this.acc = 0;
     } else this.acc = 0;
@@ -73,7 +76,7 @@ export default class Vacuum {
   _open(sh) { if (this.done.has(sh)) return; this.done.add(sh); this.n.places++; this.n.sec += this.S.noise(K.sec, L('吸尘器', 'Vacuum'), { x: sh.x, y: 0.2, z: sh.z }, 'vacuum').sec; }
   /** 从架子上抽两捆压成一块；只剩一捆就原样收 */
   _suck(sh) {
-    const S = this.S, two = sh.n > 1, it = S.take.lay('cash', { ...sh.src, kind: 'vacuum', of: sh.src.kind, how: 'vacuum', n: two ? 2 : 1 }); if (two) it.m.vac = true; S.take.lock(it, 'me'); // kind 换掉：连扫的手艺只算手扫的
+    const S = this.S, two = sh.n-(sh.res || 0) > 1, it = S.take.lay('cash', { ...sh.src, kind: 'vacuum', of: sh.src.kind, how: 'vacuum', n: two ? 2 : 1 }); if (two) it.m.vac = true; S.take.lock(it, 'me'); // kind 换掉：连扫的手艺只算手扫的
     for (let k = 0; k < (two ? 2 : 1); k++) { const i = --sh.n; this._fly(sh.h[i], _a.copy(sh.slots[i]), sh.yaw, k * 0.06); } this._keep(it, two);
   }
   /** 地上的：两捆压一块，价钱按各自捡起来时锁的那份加起来；本来就是砖的整块收 */
@@ -82,8 +85,14 @@ export default class Vacuum {
     for (const l of b ? [a, b] : [a]) { S.items.remove(l, true); this._fly(l.h, _a.set(l.x, l.y, l.z), l.yaw, l === b ? 0.06 : 0); } this._keep(it, !!b || was, was);
   }
   _keep(it, brick, old = false) {
-    const S = this.S, P = S.player; P.stow(it); S.take.got(it, 'me'); this.gain += S.take.worth(it); S.hud.pop(); if (!brick) { this.n.odd++; return; } if (!old) this.n.bricks++; this.pops.push({ t: FLY + 0.16, n: ++this.run });
-    if (!P.room('cash')) { this.acc = 0; this._full(); }
+    const S = this.S, P = S.player, to = this._to(it);
+    if (to) {
+      this._local(this.at.brick,_a); to.put(_a,it,brick ? this._handle() : null,'vac'); this.puff = 1;
+      if (brick && !old) this.n.bricks++; else if (!brick) this.n.odd++;
+      S.audio.play('brick'); return;
+    }
+    P.stow(it); S.take.got(it, 'me'); this.gain += S.take.worth(it); S.hud.pop(); if (!brick) { this.n.odd++; return; } if (!old) this.n.bricks++; this.pops.push({ t: FLY + 0.16, n: ++this.run });
+    if (!this._room()) { this.acc = 0; this._full(); }
   }
   /** 一捆钞票排着队钻进吸嘴 */
   _fly(h, from, yaw, delay) { const S = this.S; S.items.launch(h, from, (o) => this._mouth(o), { dur: FLY, arc: 0.12, spin: 0.25, s1: 0.22, yaw, delay, ease: 1.7, done: (q) => { S.items.kill(q); this.lump = 0; S.audio.play('cash', { vol: 0.42, rate: 1.25 }); } }); }
@@ -108,7 +117,7 @@ export default class Vacuum {
   /** 掉到地上的砖：底座造出来的是普通钞票捆，换成砖 */
   _dress() { const I = this.S.items; for (const l of I.loose) { if (!l.it?.m?.vac || l.h.vac) continue; const o = l.h; l.h = this._handle(); I.kill(o); I.place(l.h, l.x, l.y, l.z, l.yaw, l.pitch, l.roll); } }
   /** 正往车里飞的那一捆也换掉（装车的那一下刚把它放上天） */
-  _aboard(c) { if (!c.item.m.vac) return; const I = this.S.items, f = I.fly[I.fly.length - 1]; if (!f || f.h.type !== 'cash' || f.h.vac) return; const o = f.h; f.h = this._handle(); I.kill(o); this.load = true; }
+  _aboard(c) { if (!c.item.m.vac) return; this.load = true; if (c.kit==='wok') return; const I = this.S.items, f = I.fly[I.fly.length - 1]; if (!f || f.h.type !== 'cash' || f.h.vac) return; const o = f.h; f.h = this._handle(); I.kill(o); this.load = true; }
   /** 车厢里码着的 */
   _dressVan() {
     if (!this.load) return; const m = (this._m ||= new THREE.Matrix4());

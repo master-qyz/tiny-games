@@ -176,10 +176,10 @@ export class Hud {
     const S = this.S, E = this.e, run = S.run, P = S.player, al = S.alarm; this.lay = S.cam.lay; this.cls('tch', this.root, 'tch', S.input.touch); this.cls('lk', this.root, 'lk', !!S.crack.lock);
     this._measure(dt); // 先读布局，再改字和样式，避免刚写完又强制排版
     // 倒计时
-    const out = S.out, hot = !out && S.time <= 15 && S.clockTalk; this.cls('cr', E.clock, 'hot', hot && !al); this.cls('ca', E.clock, 'over', al); this.cls('co', E.clock, 'out', out);
+    const out = S.out, hot = !out && S.time <= 15 && S.clockTalk; this.cls('cr', E.clock, 'hot', hot && !al); this.cls('ca', E.clock, 'over', al); this.cls('co', E.clock, 'out', out); this.cls('cy', E.clock, 'sync', !!S.api?.kit?.slowClock && !al);
     if (this.own) this.own(dt); else {
       this.flip.set(out ? run.overT : S.time, out);
-      this.set('cl', E.cl, al ? (out ? L('钟走完了', 'Clock ran out') : L('安保已到', 'Guards are here')) : this._seen ? L(`被拍到 时间 ×${TIME.seen}`, `On camera ×${TIME.seen}`) : hot ? L('快回车上', 'Back to the van') : L('安保到达', 'Guards in'));
+      this.set('cl', E.cl, al ? (out ? L('钟走完了', 'Clock ran out') : L('安保已到', 'Guards are here')) : this._seen ? L(`被拍到 时间 ×${TIME.seen}`, `On camera ×${TIME.seen}`) : hot ? L('快回车上', 'Back to the van') : S.api?.kit?.slowClock ? L('默契 · 钟走得慢', 'In sync · Slow clock') : L('安保到达', 'Guards in'));
       const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (hot && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) { if (S.engine.coarse) S.engine.pulse('red', PACE.warn.beat); else this.kick(E.vig, 'throb'); } } this._sec = sec; }
     }
     // 到场前：巡逻车沿着小路往银行开，开到就是安保到；钟走完以后换成引信，走满一格涨一颗星

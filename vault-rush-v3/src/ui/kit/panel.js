@@ -5,6 +5,7 @@ import { focus } from '../../core/focus.js';
 import { keyed } from '../../core/keys.js';
 import { L } from '../../i18n.js';
 import { CREW, HOW, ITEMS, NAMES, SCHOOLS, TEXT, ROAD_USE, roadTool } from '../../data/kit.js';
+import { PAIRS } from '../../data/pairs.js';
 import { GEAR } from '../../data/gear.js';
 import { KIT } from '../../data/tune.js';
 import { STREET } from '../../data/tune/street.js';
@@ -41,9 +42,30 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
 
   function turn(i) { if (i === save.kit.cur) return; K.useKit(save,i); sel = null; onChange(cur()); refresh(); }
   function ride(id) { if (CREW[id]) toggle(id); }
+  function matches(k) {
+    const seat = id => CREW[id]?.walks ? 'crew' : id, has = id => id==='crew' ? CREW[k.seat]?.walks : k.items.includes(id);
+    const id = seat(sel), both = q => has(q.a) && has(q.b);
+    const pairs = Object.values(PAIRS).filter(q => id===q.a || id===q.b);
+    const active = pairs.find(both) || Object.values(PAIRS).find(both);
+    const name = x => x==='crew' ? L('伙计','the crew') : TEXT[x].name;
+    const row = q => h('span.kp-pair'+(both(q)?'.lit':''),h('b',name(q.a)+' + '+name(q.b)),L('：',' · '),q.how);
+    for (const b of grid.children) {
+      const other = seat(b.dataset.item), q = pairs.find(q => q.a===other && q.b===id || q.b===other && q.a===id);
+      b.querySelector('.kp-pair')?.remove();
+      if (q) {
+        const line = row(q);
+        if (both(q) && q.a!=='crew') line.append(h('span',L(`接上后 ${KIT.pair.quick} 秒收货快，首次接力还能在铃响前拖慢钟`,`Faster pickups for ${KIT.pair.quick}s. First combo slows the clock before the alarm.`)));
+        b.lastChild.append(line);
+      }
+    }
+    const top = pairs.find(q=>both(q) && (q.a!=='crew' || id==='crew')) || pairs[0] || active;
+    if (top) fill(info,row(top));
+    else fill(info,k.items.length<K.cells() ? L('还有空位，找回老物件能借到新家伙','Find lost heirlooms to borrow new gear.') : L('点一下取下，再选要带的','Tap to unpack, then choose a replacement'));
+  }
+  function select(id,k) { sel = id; matches(k); }
   function toggle(id) {
     sel = id; news?.look(id); const k = K.fix(save,cur()), inBag = k.items.includes(id);
-    if (id === save.street.loan || k.seat === id) return;
+    if (id === save.street.loan || k.seat === id) return select(id,k);
     if (forbid.includes(id) || !inBag && !K.canAdd(save,k,id).ok) {
       const t = forbid.includes(id) ? L('今晚带不了这件','Unavailable tonight') : L('先取下一件再换','Unpack one to make room');
       fill(info,t); kick(belt,'no'); onSay?.(t,true); onNo?.('full'); return;
@@ -73,17 +95,18 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
     const slot = (id,label) => h('div' + (id ? '.packed' : ''),h('b',label),id ? pic(id) : icon('plus'),id === loan && id ? L('借的','Borrowed') : id ? TEXT[id].name : '');
     const slots = (sz) => { const ids = k.items.filter((id) => K.sizeOf(id) === sz); return Array.from({ length:K.limit(sz) },(_,i) => slot(ids[i],pockets(sz))); };
     if (!naming) paintHead(); fill(belt, slots(2), slots(1), slot(k.seat,L('副驾','Crew')));
-    fill(info,k.items.length < K.cells() ? L('还有空位，找回老物件能借到新家伙','Find lost heirlooms to borrow new gear.') : L('点一下取下，再选要带的','Tap to unpack, then choose a replacement'));
+    sel ||= k.items[0];
     const road = roadTool({ tool:K.toolOf(k), tool2:K.toolOf(k,1) });
     const n = GEAR.flash.eff.flashN[save.gear.flash], free = h('div.kp-tile',{ style:{ '--hue':'#23756a' } },pic('flash'),h('div',h('b',TEXT.flash.name,L(` ×${n} · 随身自带`,` ×${n} · Always equipped`)),h('div',TEXT.flash.does),h('small',how('flash'))));
     fill(grid,free,[...own.items,...own.crew].map((id) => {
       const big = ITEMS[id]?.size === 2, on = k.items.includes(id) || k.seat === id, extra = badge?.(id), use = HOW[id], key = K.toolOf(k,1) === id ? 'tool2' : 'tool';
       const line = big ? COUNTER[ITEMS[id].from[0]].rule : short[id] || TEXT[id].does;
-      return h('button.kp-tile',{ type:'button','data-focus':id,'data-item':id,'aria-pressed':String(on),style:{ '--hue':hueOf(id) },onclick:() => toggle(id),onfocus:() => { sel = id; } },pic(id),h('div',h('b',TEXT[id].name,extra ? pic(extra) : null,id === loan ? L(' · 借的',' · Borrowed') : news?.is(id) ? L(' · 新',' · New') : ''),h('div',line),on && ROAD_USE[id] ? h('div',id === road ? ROAD_USE[id] : L('路上：调到第一件才上场','On the road: equip first to use')) : null,use && on ? h('small',keyed(use.replaceAll('{tool}','{' + key + ':' + id + '}').replaceAll('{action}','{action:gloves}').replaceAll('{throw}','{throw:arm}'))) : null));
+      return h('button.kp-tile',{ type:'button','data-focus':id,'data-item':id,'aria-pressed':String(on),style:{ '--hue':hueOf(id) },onclick:() => toggle(id),onfocus:() => { if (nav()) select(id,k); } },pic(id),h('div',h('b',TEXT[id].name,extra ? pic(extra) : null,id === loan ? L(' · 借的',' · Borrowed') : news?.is(id) ? L(' · 新',' · New') : ''),h('div',line),on && ROAD_USE[id] ? h('div',id === road ? ROAD_USE[id] : L('路上：调到第一件才上场','On the road: equip first to use')) : null,use && on ? h('small',keyed(use.replaceAll('{tool}','{' + key + ':' + id + '}').replaceAll('{action}','{action:gloves}').replaceAll('{throw}','{throw:arm}'))) : null));
     }));
+    matches(k);
     if (was && nav()) { const b = [...grid.children].find((x) => x.dataset.focus === was); if (b) focus.set(b); }
   }
   refresh();
-  const pick = (id) => { const b = [...grid.children].find((x) => x.dataset.focus === id); if (b) { sel = id; kick(b,'pop'); } };
+  const pick = (id) => { const b = [...grid.children].find((x) => x.dataset.focus === id); if (b) { select(id,K.fix(save,cur())); kick(b,'pop'); } };
   return { refresh, pick, el, start, keys: hot, back: () => (naming ? (named(), true) : false), dispose() { if (naming) { naming.done(); naming = null; } off(); el.remove(); } };
 }

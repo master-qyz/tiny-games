@@ -71,7 +71,7 @@ export class TrayView {
     const t = this.t, S = t.S, P = S.player, p = t.at, f = t.fall, disk = this.disk, line = this.line;
     this._word(dt);
     if (!f && !t.held && !t.rider && this.rest) return;
-    this.rest = !f && !t.held && !t.rider;
+    this.rest = !f && !t.held && !t.rider && !t.visible.some(q=>q.t<1);
     if (t.held) {
       P.hands(p); p.x += Math.sin(P.yaw) * .16; p.z += Math.cos(P.yaw) * .16; p.y += .095;
       this._act(P,dt);
@@ -110,7 +110,7 @@ export class TrayView {
         z = lerp(c+Math.cos(a)*K.spread+az*vert*h*squash*u,f.z+f.dz*f.len*q.end/t.height,sin);
         yy = K.ground+(y-K.ground)*cos+uy*u;
       }
-      const old = q.t, w = q.t = t.held && !f ? Math.min(1,q.t+dt/K.jumpTime) : 1;
+      const old = q.t, w = q.t = !f ? Math.min(1,q.t+dt/K.jumpTime) : 1;
       const arch = Math.sin(PI*Math.min(1,w/K.arch)), sail = Math.max(0,(w-K.arch)/(1-K.arch)), hop = Math.sin(PI*sail);
       if (w<1) {
         const e = smooth(sail);

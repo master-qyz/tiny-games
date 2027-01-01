@@ -8,6 +8,7 @@ const [, , rounds=24, groups='solo,tray,bag,empty,wok,tramp,jack,hammer,pack,duo
 const g = await launch({params:'debug&fresh&noloop&norender&nobatch&q=low',w:480,h:320}), V=globalThis.__vr;
 try {
   await loadBots(g.page,['bank','road']);
+  const {relay}=await __imp("/tools/kit/relay.js");
   const {Delivery} = await __imp('/tools/kit/delivery.js'), {fairGear}=await __imp('/src/game/eco.js'), {fresh}=await __imp('/src/game/fresh.js'), {settle}=await __imp('/src/game/settle.js');
   const {BAG}=await __imp('/src/data/gear.js'), {LOOT}=await __imp('/src/data/loot.js'), {KIT:{tray:K}}=await __imp('/src/data/tune.js');
   const packJobs=['cash','nook','box','jewel','key','lock'];
@@ -16,7 +17,7 @@ try {
   class Runner extends Delivery {
     constructor(S,group) {
       super(S,['pack','duo'].includes(group) ? {only:packJobs} : group==='empty' ? {only:['gold','coin','painting','pallet','statue','trophy']} : {});
-      this.solo=group==='solo'; this.regular=group==='tray'; this.loads=[]; this.bed=S.mods.list.find(m=>m.id==='kit/tramp');
+      this.meet=group.startsWith('crew+'); this.both=group.includes('+'); this.solo=group==='solo'; this.regular=group==='tray' || group.includes('+'); this.loads=[]; this.bed=S.mods.list.find(m=>m.id==='kit/tramp');
       // 原本会自动进包的地面零钱也别捡，背包容量仍是这局的真实等级。
       if (this.solo || group==='empty') S.player.canStow=S.player.room=()=>false;
       if (this.solo) this.o.only=[];
@@ -86,7 +87,11 @@ try {
           // 要自己撬的照样放盘按键，开箱后赶在货落地前重新端盘。
           this.o.only=['box','lock','key']; this.job=this.choose(); this.o.only=[];
         }
-        if(!this.solo && P.room('cash')) {
+        if(this.both && !t.packed && (!this.wok || !this.wok.cool)) {
+          this.job=this.nextTray();
+          if(this.job?.kind==='cash' && P.room('cash')) this.job.scoop=false;
+        }
+        if(!this.job && !this.solo && P.room('cash')) {
           // 先找背包装得下的货，不为塞最后两格反复折回同一只抽屉。
           for(const u of S.level.nooks?.list||[]) if(u.items.length && !P.room(u.items[0].type)) this.avoid.set(u,S.t+5);
           // 有钻头就开门，手边有货先装，不为一把备用钥匙空跑两趟。
@@ -123,7 +128,9 @@ try {
     step(dt) {
       const S=this.S, P=S.player, p=P.pos, t=this.tray, b={move:{x:0,y:0}};
       if(S.phase!=='play' || P.grab || P.busy || S.crack.lock) return super.step(dt);
-      if(this.bed?.st==='pack' && !this.keys.tool && p.z>S.van.at.rear+4) return this.key(b,'tramp');
+      if(this.both) { const hand=relay(this,b,dt); if(hand) return hand; }
+      if(!this.both && this.bed?.st==='pack' && !this.keys.tool && p.z>S.van.at.rear+4) return this.key(b,'tramp');
+      if(this.both && t?.held && t.n.loaded && !t.list.length && !P.bag.length && !this.job && !this.parked && !t.fall) { this.finished=true; return this.key(b,'tray'); }
       if(this.big) {
         if(P.held || this.job===this.big && !this.done(this.big)) return super.step(dt);
         this.big=this.job=null;
@@ -137,15 +144,27 @@ try {
     const ch=BANKS.indexOf(place)+1, seed=5+i*17, bag=[0,3,6,10][i%4], lv=i%3+1;
     let hand;
     for(const group of groups.split(',')) {
+      if(process.env.LV && lv!==Number(process.env.LV)) continue;
       if(process.env.SKIP && +process.env.SKIP > index++) continue;
-      const id=['solo','duo'].includes(group) ? 'tray' : ['empty','bag','pack'].includes(group) ? null : group, kit={items:id?[id]:[],lv:id?{[id]:lv}:{}};
+      const id=['solo','duo'].includes(group) ? 'tray' : ['empty','bag','pack'].includes(group) ? null : group, items=id?id.split('+').filter(k=>k!=='crew' && k!=='driver'):[], kit={items,seat:group.startsWith('driver+')?'driver':'rabbit',lv:Object.fromEntries(items.map(k=>[k,lv]))};
       const save=fresh(0); save.seed=seed; save.story.ch=ch; save.stat.runs=save.stat.wins=save.seen.escape=save.seen.heist=1;
       const t0=performance.now();
       await V.debug.start({save,place,ch,seed,tier:1,relic:null,gear:{...fairGear(ch),backpack:bag},kit});
-      const S=V.cur,r=S.run, bot=new Runner(S,group), t1=performance.now();
-      const deal=JSON.stringify(r.hand); assert.ok(!hand || deal===hand); hand=deal; assert.deepEqual(r.kit.items,kit.items);
+      const S=V.cur,r=S.run, bot=new Runner(S,group.replace(/^driver\+/,'')), t1=performance.now();
+      const deal=JSON.stringify(r.hand); assert.ok(!hand || deal===hand); hand=deal; assert.deepEqual(r.kit.items,kit.items); assert.equal(r.kit.crew[0].id,kit.seat);
       // 无画面跑表，跳过绘制、人物表情及 HUD 刷新，保留碰撞、付款和所有输入。
-      S.hud.update=S.light.update=S.people.update=S.fx.update=S._sound=nop;
+      S.fx.emit=S.van.van.animate=S.hud.update=S.light.update=S.people.update=S.fx.update=S._sound=nop;
+      // 寻路频繁回同一货架。同一版导航网格、同一起点的距离完全相同，换网格就弃掉。
+      const G=S.grid, field=G.distField.bind(G), cache=new WeakMap();
+      G.distField=(x,z,r,out,bare)=>{
+        const nav=G.nav(r,bare), node=G.node(nav,x,z);
+        if(!cache.has(nav)) cache.set(nav,new Map());
+        const m=cache.get(nav);
+        if(!m.has(node)) { if(m.size>=32) m.delete(m.keys().next().value); m.set(node,field(x,z,r,null,bare)); }
+        const f=m.get(node);
+        if(!out || out.length!==f.length) return f;
+        out.set(f); out.nav=nav; return out;
+      };
       for(const a of [S.player,...S.guards.list,...S.crew.list]) if(a.ch) a.ch.animate=nop;
       let end=false, i=0; V.finishHeist=()=>{end=true};
       for(;i<hz*260 && !end;i++) {
@@ -154,14 +173,14 @@ try {
       }
       V.input.bot=null; assert.ok(end);
       const mine=r.cargo.filter(c=>c.by==='me').length, n=S.van.pieces, tray=r.cargo.filter(c=>c.kit==='tray').length, money=S.van.value, secs=+(i/hz).toFixed(2);
-      const t2=performance.now(); let t3=t2;
-      if(!r.busted) { await V.go('escape',{run:r});
-        const E=V.cur; E.crowd.art.draw=E.van.model.animate=E.hud.update=E.road.update=E.backdrop.update=E.mirror.update=E._sound=E.traffic.draw=E.police.draw=E.obs.draw=nop;
+      const pairs=Object.keys(S.api.kit.next||{}), t2=performance.now(); let t3=t2;
+      if(!r.busted && !process.env.BANK) { await V.go('escape',{run:r});
+        const E=V.cur; E.fx.update=E.fx.emit=E.fx.blob=E.fx.glow=E.storm.aim=E.pops.update=E.pops.say=E.crowd.art.draw=E.van.model.animate=E.hud.update=E.road.update=E.backdrop.update=E.mirror.update=E._sound=E.traffic.draw=E.police.draw=E.obs.draw=nop;
         t3=performance.now(); const road=__bots.run({skill:'normal',road:'normal',seed:seed*13+7,max:140,hz,only:['road']});
         assert.deepEqual(road.errors,[]); assert.ok(road.ended);
       }
-      const s=settle(structuredClone(V.state.d),r), t4=performance.now();
-      const row={place,seed,bag,lv,group,total:s.total,n,mine,tray,heavy:r.cargo.filter(c=>c.type==='pallet').length,trophy:!!r.chase.home,share:n?tray/n:0,trips:r.trips,secs,road:+r.roadSecs.toFixed(2),money,ok:s.ok,over:r.over,peak:bot.tray?.n.peak,fell:bot.tray?.n.fell,kit:r.kitUse,tool:bot.keys.tool,loads:bot.loads};
+      const s=process.env.BANK?{ok:!r.busted,total:null}:settle(structuredClone(V.state.d),r), t4=performance.now();
+      const row={pairs,place,seed,bag,lv,group,total:s.total,n,mine,tray,heavy:r.cargo.filter(c=>c.type==='pallet').length,trophy:!!r.chase.home,share:n?tray/n:0,trips:r.trips,secs,road:+r.roadSecs.toFixed(2),money,busted:!!r.busted,wok:bot.wok?.n,ok:s.ok,over:r.over,peak:bot.tray?.n.peak,fell:bot.tray?.n.fell,kit:r.kitUse,tool:bot.keys.tool,loads:bot.loads};
       console.log(JSON.stringify(row)); assert.deepEqual(g.errors,[]);
       if(process.env.TIMES) console.warn([t1-t0,t2-t1,t3-t2,t4-t3].map(Math.round));
     }

@@ -52,7 +52,7 @@ export const TEXT = {
   trailer:  T(L('拖斗','The Trailer'), L('车位翻倍，多一个装货点；车要报废时替你挡最后一下','Double the space, a second loading spot, and it takes the last hit for you.'), L('多挨两成撞；它一挡，里面的货就没了','Bumps hurt 20% more. If it takes that hit, its cargo is gone.')),
   twin:     T(L('双头绞盘','Twin Winch'), L('同时拖两尊金像，你去干别的','Reels in two statues while you do something else.'), L('缆绳横过大厅，保安会割','Guards can cut the cables.')),
   vacuum:   T(L('老式吸尘器','Grandma\'s Vacuum'), L('跑过钞票架不用停，压成真空砖，只占一半地方','Run past the cash and it hops in. Bricks take half the space.'), L('每吸一处，安保早到 1 秒','Every shelf brings security 1 second closer.')),
-  wok:      T(L('弹簧锅','Spring Wok'), L('把货放进锅里，货自己飞回车上','Launch a whole load straight into the van.'), L('锅要晾一晾','Let the wok cool between loads.')),
+  wok:      T(L('弹簧锅','Spring Wok'), L('把货放进锅里，货自己飞回车上','Launch a whole load straight into the van.'), L('装得越多晾得越久，响声招保安','Bigger loads cool more slowly. Guards hear the bang.')),
   tramp:    T(L('蹦床','Trampoline'), L('货能弹进车，保安也能弹开','Bounce loot into the van and guards out of the way.'), L('占道具键，一趟一张','Uses the gadget button. One per job.')),
   tray:     T(L('大茶盘','Tea Tray'), L('散货自己跳上盘。站稳、慢走接得快，背包越大盘子越能装','Loose loot hops on fastest when still or walking slowly. Bigger Backpack, bigger tray.'), L('摞高了走得慢，容易被发现。急转会倒，朝歪的方向追','Tall stacks slow you down and draw eyes. Sharp turns tip them. Run into the lean!')),
   skates:   T(L('滑轮鞋','Roller Skates'), L('快三成半，松手还能滑 6 米','35% faster, and you keep rolling for 6 m.'), L('刹不住，塔更晃；抱着镇店货时不加速','No brakes, wobblier tower. No boost with the Showpiece.')),
@@ -78,7 +78,7 @@ export const TEXT = {
 export const HOW = {
   jack:    L('站在大件旁按 {action} 推走，再按一下松手','Press {action} by big stuff to push it. Press again to let go'),
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
-  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，空手长按 {action} 弹回车旁','{tool} sets up or packs the wok. {action} sends loot. With empty paws, hold {action} to fly back.'),
+  wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，最多四十件。空手长按 {action} 弹回车旁','{tool} sets up or packs the wok. {action} launches up to 40 items. With empty paws, hold {action} to fly back.'),
   tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
   tray:    L('按住 {action} 先装包，包满接着摞。按 {tool} 放下或端起，开锁破柜先放盘。按 {throw} 朝前倒，三级长按对准车尾','Hold {action} to fill your Backpack first. Keep stacking when full. Use {tool} to set down or lift the tray. Set it down to pick locks or open cases. Press {throw} to tip. At Lv. 3, hold to aim for the van.'),
   hammer:  L('空手按住 {tool}，金圈亮了松手砸','With free paws, hold {tool} and release when the ring lights up'),

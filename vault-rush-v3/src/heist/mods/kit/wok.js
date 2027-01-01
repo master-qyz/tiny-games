@@ -10,8 +10,9 @@ import { B } from '../../../art/characterKit.js';
 import { WokView } from './wokView.js';
 import { wear } from '../../../art/kitHero.js';
 import Jack from './jack.js';
+import { pace, link, nearby, pass } from './pairs.js';
 import { Once, toolHint } from './teach.js';
-import { allowed, bulky, edible, emptyPaws, feast, gather, parabola, seconds, serve, spillWok } from './wokCargo.js';
+import { allowed, bulky, cooldown, edible, emptyPaws, feast, gather, parabola, seconds, serve, spillWok } from './wokCargo.js';
 
 const K = KIT.wok, _a = new THREE.Vector3(), PI = Math.PI;
 const BALL = { L:[1.45,.1,1.86,0],R:[1.45,.1,1.86,0],lean:.63,headX:-K.peek,crouch:.33 }, GLINT = { size:.16,speed:.32,up:.48 };
@@ -21,7 +22,16 @@ const X = L('这单不生火，王婶只接银行的外卖','Kitchen closed. Ban
 const crewFood = (q) => edible(q.it);
 const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const doorway = (d,x,z) => x >= d.x0 && x <= d.x1 && Math.abs(z-d.z) <= K.r || d.nx && z >= d.z0 && z <= d.z1 && Math.abs(x-d.x) <= K.r;
+// 推到跟前再架锅也行。测落点时只避开即将入锅的那件，别的车和墙照常拦。
 export function space(S,x,z) {
+  const h = S.player.held, k = S.run.kit;
+  if (k.has?.jack && k.lv?.wok>=2 && bulky(h) && h.p.c?.on && dist(h.p,{x,z})<=K.near) {
+    h.p.c.on = false;
+    try { return clearSpot(S,x,z); } finally { h.p.c.on = true; }
+  }
+  return clearSpot(S,x,z);
+}
+function clearSpot(S,x,z) {
   const G = S.grid, p = S.player.pos;
   if (!G.free(x,z,K.r) || !G.los(p.x,p.z,x,z,0) || S.van.inZone(x,z,K.r) || doorway(G.front,x,z) || S.areas.under(x,z)) return false;
   for (const r of S.areas.rooms) for (const d of r.doors) if (doorway(d,x,z)) return false;
@@ -32,6 +42,7 @@ export default class Wok {
   static order = 425;
   constructor(S) {
     this.S = S; this.lv = S.run.kit.lv?.wok ?? 1; const r = S.run;
+    this.button = r.kit.tool2 === 'wok' ? 'tool2' : 'tool';
     this.closed = !!(r.plan.big || r.plan.act || r.plan.mini || r.place.kind !== 'bank');
     this.st = 'pack'; this.x = this.z = this.t = this.cool = this.bounce = this.steam = this.pressT = this.roll = this.ears = this.power = this.bubble = 0;
     this.n = { pots:0, mine:0, items:0, cats:0, kicks:0, fixes:0, tossed:0, feast:0, heavy:0, crew:0 };
@@ -41,13 +52,29 @@ export default class Wok {
   build() {
     const S = this.S;
     if (this.closed) return;
+    S.api.kit.catchBurst ||= (p,it,h) => pass(S,p,it,h,'smash');
+    S.api.kit.wok = { at:this, accept:(p,it,how) => this._accept(p,it,how), put:(p,it,h,how) => this._put(p,it,h,how),
+      lure:p => this.ready && nearby(S,p,this,KIT.pair.feed) ? this : null };
     this.o = springWok(); this._wear(); S.warm.push(this.o); this.view = new WokView(S);
     if (this.lv >= 2 && !S.run.kit.has.jack) { this.jack = new Jack(S); this.jack.movers(['atm']); }
     this.target = S.interact.add({ x:0,z:0,y:2,r:K.near,pri:12,kind:'wok',ic:'wok',mode:'tap',gone:true,
       near:() => this._range(), ready:(t) => this._ready(t), down:(t) => this._down(t),
       hold:(t,dt,held) => { if (this.jumping && t.mode === 'hold') { t.prog = Math.min(1,held/K.jump); if (t.prog >= 1) this._jump(); } },
-      up:(t) => { t.prog = 0; this.jumping = false; }, denied:(t) => S.floatP(t.sub || HOT,'info') });
+      up:(t,held) => { if (this.jumping && held<K.jump && t.prog<1 && this.ready && this._ground() && this.near && S.phase==='play' && !S.player.held && !S.player.bag.length) this._load(); t.prog = 0; this.jumping = false; }, denied:(t) => S.floatP(t.sub || HOT,'info') });
     this.teach = new Once(S,{ key:'wok',ic:'wok',title:TEXT.wok.name,text:L('先拿货，转向空地按 {tool} 架锅。按 {action} 下锅，货自己回车！','Grab loot and face clear ground. Set the wok with {tool}, then launch with {action}!'),at:() => this._goal(),ok:() => this.n.mine > 0,say:L('出锅！','Order up!') });
+  }
+  _tray() {
+    const S = this.S, t = S.api?.kit?.tray;
+    return t?.count() && (S.player.held?.kind==='tray' || nearby(S,t.at,this,K.near)) ? t : null;
+  }
+  _point(dt) {
+    const S = this.S;
+    if (this.st!=='down' || S.player.held?.kind!=='tray' || !(this._tray()?.count()>=KIT.pair.hint) || S.state.d.seen['pair.trayWok']) { this.lesson?.shut(); return; }
+    if (S.state.d.seen['kit.trayWok'] && !this.lesson?.told) return;
+    this.teach.shut();
+    this.lesson ||= new Once(S,{key:'trayWok',ic:'wok',title:L('王婶要加菜','Auntie wants seconds'),text:L('端到锅边按 {action}，连背包一起下锅！','Walk up and press {action} to launch the tray and Backpack together!'),at:()=>this.mark,ok:()=>false});
+    this.lesson.update(dt);
+    if (this.lesson.told) { this.teach.on = false; S.state.d.seen['kit.trayWok'] ||= S.run.no || 1; }
   }
   hud() { this.view?.hud(); }
   start() { if (this.closed) this.S.ui.toast(X,'info'); }
@@ -73,7 +100,7 @@ export default class Wok {
   tool(key = 'tool') {
     const S = this.S, P = S.player;
     if (this.closed) return this._no(X);
-    if (P.busy || P.grab || P.held?.drive || this.cook || this.st === 'place' || this.st === 'fix') return this._no(L('腾出手再来','Free your paws first'));
+    if (P.busy || P.grab || P.held?.drive && !(this.lv>=2 && S.run.kit.has.jack && bulky(P.held)) || this.cook || this.st === 'place' || this.st === 'fix') return this._no(L('腾出手再来','Free your paws first'));
     if (this.st !== 'pack') {
       if (!this.near) return this._no(L('走近了才收得回','Get closer to pack it'));
       if (this.st === 'tip') return this._no(L('先扶正，汤要洒了','Right it first. Mind the soup!'));
@@ -125,15 +152,33 @@ export default class Wok {
       if (this.device !== key) { this.device = key; this.hint = keyedText(toolHint(this.S,'wok',L('按住 {tool} 摆满汉全席','Hold {tool} for a feast'))); }
       t.sub = this.hint;
     }
-    if (!h && !P.bag.length) { t.mode = 'hold'; t.touch = BTN.wokFly; t.verb = L('跳进锅里弹回车尾','Hop in and fly back'); }
-    else t.verb = t.touch = BTN.wokIn;
+    if (!h && !P.bag.length && !this._tray() && this._ground()) { t.mode = 'hold'; t.touch = BTN.wokIn; t.verb = L('轻按收地货，按住弹回车','Tap for loose loot, hold to ride'); }
+    else if ((!h || h.kind==='tray') && !P.bag.length && !this._tray()) { t.mode = 'hold'; t.touch = BTN.wokFly; t.verb = L('跳进锅里弹回车尾','Hop in and fly back'); }
+    else { t.mode = 'tap'; t.verb = t.touch = BTN.wokIn; }
     return 1;
   }
   _down(t) {
     const S = this.S;
     if (this.st === 'tip') { this.st = 'fix'; this.t = 0; S.player.act('grab',K.right); S.audio.play('flip'); return; }
     if (t.mode === 'hold') { this.jumping = true; return; }
-    if (this.ready) this._cook(emptyPaws(S));
+    if (this.ready) this._load();
+  }
+  _ground() {
+    const S = this.S;
+    return S.items.loose.find(l=>l.rest && !l.locked && !l.claim && !l.gone && !l.hop && l.hold<=0 && edible(l.it) && nearby(S,l,this,K.r));
+  }
+  _load() {
+    const S = this.S, tray = this._tray(), list = emptyPaws(S);
+    const pile = tray?.take(K.max-list.length);
+    if (pile?.length) {
+      if (list[0]?.heavy) list.push(...pile); else list.unshift(...pile);
+      link(S,'trayWok',this); this.lesson?.shut(); S.state.d.seen['kit.wok'] ||= S.run.no || 1;
+    }
+    if (list[0]?.heavy && S.run.kit.has.jack) link(S,'jackWok',this);
+    if (!list.length) for (let l; list.length<K.max && (l=this._ground());) {
+      S.items.remove(l,true); S.take.lock(l.it); S.take.got(l.it); list.push({it:l.it,h:l.h,x:l.x,y:l.y,z:l.z});
+    }
+    this._cook(list);
   }
   label(k) {
     if (k === 'action' && this.target && this.S.interact.cur === this.target && this.target.dim) { this.dim.text = this.target.touch; return this.dim; }
@@ -149,12 +194,40 @@ export default class Wok {
     return d <= Math.min(range,K.toss) && Math.abs(wrapAngle(Math.atan2(this.x-x,this.z-z)-yaw)) < K.cone && this.S.grid.los(x,z,this.x,this.z,0) ? this.goal : null;
   }
   flying(l) {
-    if (!this.ready || l.it.type !== 'coin' || l.vy >= 0 || l.y > K.lip || l.y < K.lip-K.spring || dist(l,this) > K.r) return false;
+    if (!this.ready || !edible(l.it) || l.claim || l.vy >= 0 || l.y > K.lip || l.y < K.lip-K.spring || dist(l,this) > K.r) return false;
     this.S.items.remove(l,true); this.n.tossed++; this._cook([{ it:this.S.take.lock(l.it),h:l.h,x:l.x,y:l.y,z:l.z }],l.by); return true;
   }
-  _crew() {
+  // 喷嘴和爆竹会一连送来好几件，第一件压住锅底，最后一起起飞。
+  _accept(p,it,how) {
+    return (this.ready || how!=='crew' && this.cook?.feed && this.cook.list.length<K.max) && !this.key && !this.jumping && edible(it) && nearby(this.S,p,this,how==='smash' ? KIT.pair.catch : how==='crew' ? K.near : KIT.pair.feed,how==='smash');
+  }
+  _put(p,it,h,how) {
+    const S = this.S, q = { it,h,x:p.x,y:p.y,z:p.z };
+    if (!this.cook) this.cook = {feed:true,list:[],t:0};
+    const c = this.cook; c.list.push(q); c.wait = KIT.pair.wait;
+    q.h ||= S.items.make(it.type,it);
+    S.items.launch(q.h,_a.copy(p),new THREE.Vector3(this.x,K.lip,this.z),{dur:K.scoop,arc:K.scoopArc,done:()=>{}});
+    S.take.got(it); link(S,how+'Wok',this);
+  }
+  _heavy() {
+    const S = this.S, h = S.player.held;
+    if (this.lv<2 || !this.ready || this.key || this.jumping) return;
+    if (S.run.kit.has.jack && bulky(h) && allowed(S.player,this.lv) && this._range()<=K.near) { this._load(); return; }
+    if (!S.run.kit.has.twin) return;
+    for (const d of S.heavy.drag) {
+      const s = d.s;
+      if (!nearby(S,s,this,KIT.pair.feed)) continue;
+      S.heavy.unhook(d); s.c.on = false; s.state = 'air'; S.refreshPaths();
+      this._cook([{it:s.it,h:{type:'statue',mesh:s.mesh},heavy:s,statue:true,x:s.x,y:0,z:s.z}]);
+      link(S,'twinWok',this); break;
+    }
+  }
+  _crew(called=false) {
     const S = this.S;
-    for (const w of S.crew.list) if (w.state === 'home' && w.hold.length+w.bag.length && dist(w,this) <= K.near && S.grid.los(w.x,w.z,this.x,this.z,0) && w.bag.every(edible) && w.hold.every(crewFood)) {
+    for (const w of S.crew.list) if ((!called || w.focus) && w.state === 'home' && w.hold.length+w.bag.length && w.hold.length+w.bag.length<=K.max && dist(w,this) <= (w.focus && S.run.kit.has.whistle ? KIT.pair.catch : K.near) && S.grid.los(w.x,w.z,this.x,this.z,0) && w.bag.every(edible) && w.hold.every(crewFood)) {
+      const tray = S.api?.kit?.tray, goods = w.hold[0]?.it || w.bag[0];
+      if (tray?.accept(w,goods,'crew') && dist(w,tray.at)<dist(w,this)) continue;
+      if (S.api?.kit) link(S,w.focus && S.run.kit.has.whistle ? 'callWok' : 'crewWok',this);
       this.n.crew++; this._cook(emptyPaws(S,w),w.by); break;
     }
   }
@@ -166,9 +239,9 @@ export default class Wok {
     gather(S,list,this.x,this.z); S.audio.play(heavy ? 'hammerup' : 'sack');
   }
   _fire() {
-    const S = this.S, batch = this.cook; this.cook = null; this.bounce = K.rebound; this.cool = K.cool;
+    const S = this.S, batch = this.cook; this.cook = null; this.bounce = K.rebound; this.cool = this.coolFor = cooldown(S,batch?.list);
     this.bubble = K.bubble; this.snap = true;
-    S.noise(K.cost,L('出锅！','Order up!'),_a.set(this.x,K.shoutY,this.z),'wok'); S.hitStop(K.stop); this._call();
+    S.noise(S.alarm ? K.cost : K.quiet[this.lv-1],L('出锅！','Order up!'),_a.set(this.x,K.shoutY,this.z),'wok'); S.hitStop(K.stop); this._call();
     if (!batch) return;
     if (S.run.usedKit) S.run.usedKit.wok = 1; this.n.pots++; if (batch.by === 'me') this.n.mine++; this.n.items += batch.list.length; if (batch.heavy) this.n.heavy++;
     this.line = this.view.start(this.x,this.z,batch.list,batch.by==='me' || this.near);
@@ -221,7 +294,7 @@ export default class Wok {
   }
   _jump() {
     const S = this.S, P = S.player;
-    if (!this.ready || P.held || P.bag.length || this._range()>K.near) return;
+    if (!this.ready || P.held && P.held.kind!=='tray' || this._tray() || P.bag.length || this._range()>K.near) return;
     const dur = seconds(this.x,this.z,S.van.mouth), root = P.ch.root;
     this.cat = { t:0,dur,from:P.pos.clone(),size:root.scale.clone(),start:new THREE.Vector3(this.x,K.lip,this.z),air:true,lock:true,stay:true,face:'scream',action:'none',pose:BALL,zoom:K.catCam,glint:0 };
     // 人飞在房顶上，脚底的触发器留在原处，别替玩家开门、踩激光。
@@ -277,7 +350,7 @@ export default class Wok {
     const press = this.snap ? 1 : c ? smooth(Math.min(1,c.t/(K.pour-K.fold))) : this.cat && !this.cat.up ? this.cat.t/K.curl : 0;
     coil.scale.y = Math.max(K.springMin,1-press+wave*force); pot.position.y = coil.position.y+(K.spring-coil.position.y)*coil.scale.y;
     pot.rotation.z = wave*K.sway*force; pot.scale.y = pot.scale.x*(1+wave*K.flutter-press*K.crush);
-    pot.material.emissiveIntensity = Math.min(1,this.cool)*(K.heat+K.red*Math.sin(S.t*K.hiss));
+    pot.material.emissiveIntensity = Math.sqrt(this.cool/(this.coolFor || 1))*(K.heat+K.red*Math.sin(S.t*K.hiss));
     if (this.st==='down') {
       const hop = Math.max(0,Math.sin(Math.min(1,(1-k)/K.launch)*PI));
       o.position.y = hop*K.jumpY*force; o.rotation.z = wave*K.flutter*force;
@@ -298,32 +371,54 @@ export default class Wok {
       if (f && a >= 1) { this.st = 'down'; this.n.fixes++; this.bounce = K.rebound; S.audio.play('land'); }
     }
     if (this.cool > 0 && (this.bubble -= dt)<=0) { this.bubble = K.bubble; S.audio.play('rl_bubble',{vol:K.bubbleVol}); }
-    if (this.cool > 0 && (this.steam -= dt) <= 0) { this.steam = K.puff; pot.getWorldPosition(_a); _a.y += .83; S.fx.emit('smoke',_a,2,STEAM); }
+    if (this.cool > 0 && (this.steam -= dt) <= 0) { this.steam = K.puff*(2-this.cool/this.coolFor); pot.getWorldPosition(_a); _a.y += .83; S.fx.emit('smoke',_a,2,STEAM); }
   }
   update(dt,rawDt=dt) {
+    pace(this.S);
     if (this.closed) return;
     const S = this.S;
     this.cool = Math.max(0,this.cool-dt); this.bounce = Math.max(0,this.bounce-dt);
     this._ride(this.cat ? rawDt : dt); this._long(dt);
-    if (this.cook) {
+    if (this.cook?.feed) {
+      const c = this.cook;
+      if ((c.wait-=dt)<=0 || c.list.length===K.max) {
+        for (const q of c.list) { S.items.unfly(q.h); q.x = this.x; q.y = K.lip; q.z = this.z; }
+        this._cook(c.list);
+      }
+    } else if (this.cook) {
       const c = this.cook; c.t += dt;
       const n = Math.min(c.list.length,K.show), count = Math.min(n,Math.floor((c.t-K.scoop)/(K.pour-K.scoop-K.fold)*Math.max(1,n-1))+1);
       if (count>this.pressCount) { this.pressCount = count; S.audio.play('teaclink',{rate:K.ping+K.chime*count}); }
       if (c.t >= K.pour + (c.heavy ? K.heavyPause : 0)) this._fire();
     }
     this._pose(dt);
+    if (this.coolFor && S.phase==='play') {
+      S.input.setRing(this.button,this.cool ? 1-this.cool/this.coolFor : null,this.cool ? 'cd' : '');
+      if (!this.cool) this.coolFor = 0;
+    }
     const live = this.st!=='pack' && !this.cat?.up && this.near;
     S.hud.subject = live ? this.mark : null; this.mark.x = this.x; this.mark.z = this.z;
     this.view.pile(this,live && (this.cook || this.snap) ? this.pressCount : 0);
     this.view.update(dt,this.cat); this.line = this.view.q;
     if (S.phase !== 'play') return;
-    if (this.ready && !this.key && !this.jumping && !S.input.btn('action').down && (!this.near || !S.player.held && !S.player.bag.length)) this._crew();
-    this.teach.update(dt);
+    if (this.ready && S.run.kit.has.cape) for (const g of S.guards.list) {
+      if (g.state!=='cape' || dist(g,this)>K.foot || !nearby(S,g,this,K.foot)) continue;
+      const a = g.yaw+PI;
+      if (S.guards.down(g,KIT.cape.stun,'cape',Math.sin(a)*KIT.pair.fly,Math.cos(a)*KIT.pair.fly,KIT.pair.toss)) {
+        this.power = 1; this._burst(); link(S,'capeWok',this);
+      }
+    }
+    this._heavy(); this._point(dt);
+    if (this.ready && !this.key && !this.jumping && !S.input.btn('action').down) {
+      const mine = this.near && !!(S.player.held || S.player.bag.length);
+      if (!mine || S.run.kit.has.whistle) this._crew(mine);
+    }
+    if (!this.lesson?.told) this.teach.update(dt);
   }
-  alarm() { this.teach?.shut(); }
+  alarm() { this.lesson?.shut(); this.teach?.shut(); }
   leave() {
     const P = this.S.player, r = P.ch.root;
     if (this.cat) { r.scale.copy(this.cat.size); r.position.copy(P.pos); P.pos = r.position; r.rotation.x = 0; if (P.busy===this.cat) P.busy = null; P.airPose = this.cat = null; }
-    this.teach?.shut(); this._clear(); if (this.view?.q) this.view.clear();
+    this.lesson?.shut(); this.teach?.shut(); this._clear(); if (this.view?.q) this.view.clear();
   }
 }

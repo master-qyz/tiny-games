@@ -58,7 +58,9 @@ async function scene() {
   // 两单整的：博物馆待到响铃以后，信用社早走
   out.bots = []; for (const [place, over] of [['museum', 30], ['corner', 10]]) { await start({ place, ch: 7 }); const r = globalThis.__botRun({ skill: 'good', leave: 6, over }); out.bots.push([place, r.ended, r.stuck < 8, r.value > 0]); }
 
-  let S = await start({ place: 'corner', ch: 1, kit: 'cape' }); const P = S.player, at = { x: P.pos.x, z: P.pos.z }, stay = () => { P.pos.x = at.x; P.pos.z = at.z; P.inv = 1; };
+  // 默认推荐配装会升级闪光弹。这段专测一颗随身弹按道具键不会耗掉，开场和用完道具各核一次。
+  const { fairGear } = await import('/src/game/eco.js');
+  let S = await start({ place: 'corner', ch: 1, kit: 'cape', gear:{...fairGear(1),flash:0} }); out.flashStart = S.haz.flashes; const P = S.player, at = { x: P.pos.x, z: P.pos.z }, stay = () => { P.pos.x = at.x; P.pos.z = at.z; P.inv = 1; };
   // 塔顶捆着的东西：放下时先问插件
   { const h = S.carry; for (let i = 0; i < 2; i++) S.items.drop(S.take.make('gold', { kind: 'gold', how: 'hand', x: at.x, z: at.z }), at.x, .6, at.z, 0, 0, 0); run(1.2, {}, stay); let L = S.items.loose.filter((q) => q.type === 'gold'); out.gold = L.length; P.held = { kind: 'stack', bars: L.map((q) => { S.items.remove(q, true); return { h: q.h, it: q.item, j: 0, pop: 0 }; }), pend: 0, tx: 0, tz: 0, vx: 0, vz: 0, creak: 0, danger: 0, live: false, top: { item: S.take.make('cash', { kind: 'rack', how: 'hand' }), h: S.items.make('cash') } }; h.release('put'); out.untop = n.untop > 0 && !P.held; }
 
@@ -104,6 +106,7 @@ t('真场景：假插件把钩子表每一行都叫到；1.21 第 1–4、11 条
   const g = await openGame({ params: 'debug&fresh&q=low&noloop&norender' }); let r; try { await g.page.evaluate(`(${robot})()`); r = await g.page.evaluate(`(${scene})()`); } finally { await g.close(); }
   a.deepEqual(r.bots, [['museum', true, true, true], ['corner', true, true, true]], '两单都打得完、不卡住'); a.deepEqual(r.none[0], LATER.hooks, '没叫到的钩子'); a.equal(r.seq, 'build hud start leave tally dispose', '进出场的先后'); a.equal(r.untop, true, '塔顶捆着的东西');
   a.equal(r.noWay, 1, '没给路线的巡逻守在原地');
+  a.equal(r.flashStart, 1, '开场带一颗随身闪光弹');
   a.deepEqual(r.one, [true, true, 1], '第 1 条：藏着的目标问得到、灰着按得住'); a.equal(r.oneNo, 1, '第 1 条：没插件接就按不动'); a.deepEqual(r.offer, ['砸', true, false, 0], '按下之前票签就写着插件要的那一下'); a.deepEqual(r.both, [2, 1, 0, 1, 1, 1, 1], '点按归原来那下、按住归插件；道具事件只发一次'); a.deepEqual(r.four, 1, '第 4 条：长条目标'); a.deepEqual(r.eleven, [['glass', 0, 0, 5], true, ['hammer', 3, 0, 6], true, 3, true, 0], '第 11 条：盖住的响声');
   a.deepEqual(r.ring, [false, false, true, true, false, false, true, 'trophy', true], '拉铃'); a.deepEqual(r.clock, [true, true, 'trophy'], '提前响铃以后钟照走到底');
   a.deepEqual([r.two[0], r.two[1], r.two[3]], [true, true, 1], '第 2 条：扑到最后一帧才放倒'); a.ok(Math.abs(r.two[2] - 3) < .3, `第 2 条：要躺 3 秒，躺了 ${r.two[2]}`); a.deepEqual(r.three, ['pin', 0, true, 1, true], '第 3 条：按住'); a.deepEqual(r.threeAfter, [true, true], '第 3 条：松开接着追');

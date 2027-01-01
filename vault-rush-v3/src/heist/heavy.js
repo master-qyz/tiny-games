@@ -73,11 +73,11 @@ export class Heavy {
     return I.add({
       get x() { return p.x; }, get z() { return p.z; }, y: 2.0, r: p.r + 0.93, kind: 'heavy', mode: 'tap', ic: 'push', touch: L('推车', 'Push'), p,
       ready: (t) => {
-        if (p.loaded) { t.gone = true; return 0; } if (p.held || S.t - (P().freeT ?? -9) < FEEL.mash) return 0; /* 连按挣脱保安的最后一下，别顺手把脚边的大件又推上 */ const v = this.worth(p); if (P().held) return I.busy(t, v); t.busy = false; t.val = v; t.verb = L(`推走${D.name}`, `Push the ${lower(D.name)}`);
+        if (p.loaded) { t.gone = true; return 0; } if (p.held || S.t - (P().freeT ?? -9) < FEEL.mash) return 0; /* 连按挣脱保安的最后一下，别顺手把脚边的大件又推上 */ const v = this.worth(p); if (P().held && !P().held.parkFor?.('jack')) return I.busy(t, v); t.busy = false; t.val = v; t.verb = L(`推走${D.name}`, `Push the ${lower(D.name)}`);
         if (!st.hasJack || !st.bigOK) { t.verb = L('太重了', 'Too heavy'); t.sub = L('光靠两只手推不动', "Two paws won't move it"); return 2; }
         t.sub = st.noBig && !p.free ? L('这车放不下这么大的', "It won't fit in this car") : n > 1 ? L(`占 ${n} 格 · 提前刹车`, `Takes ${n} · Brake early`) : L('惯性大，提前刹车', 'It has momentum. Brake early'); return 1;
       },
-      down: () => this.grab(p),
+      down: () => { if (P().held?.parkFor?.('jack')) P().held.release(); this.grab(p); },
     });
   }
   _targets() {
@@ -89,8 +89,8 @@ export class Heavy {
     if (!S.level.statues.length) return;
     I.add({
       x: this.anchor.x + 0.5, z: this.anchor.z + 0.5, y: 1.7, r: 1.5, pri: 0.4, kind: 'hook', mode: 'tap', ic: 'winch', touch: L('取钩', 'Hook'),
-      ready: (t) => { if (!this.has || P().held || this.drag.length >= this.lines || !S.level.statues.some((s) => s.state === 'idle')) return 0; t.verb = L('拉出钢索钩', 'Pull out the hook'); t.sub = L('挂到金像上', 'Put it on the statue'); t.val = 0; return 1; },
-      down: () => this.takeHook(),
+      ready: (t) => { if (!this.has || P().held && !P().held.parkFor?.('twin') || this.drag.length >= this.lines || !S.level.statues.some((s) => s.state === 'idle')) return 0; t.verb = L('拉出钢索钩', 'Pull out the hook'); t.sub = L('挂到金像上', 'Put it on the statue'); t.val = 0; return 1; },
+      down: () => { if (P().held?.parkFor?.('twin')) P().held.release(); this.takeHook(); },
     });
     for (const s of S.level.statues) I.add({
       get x() { return s.x; }, get z() { return s.z; }, y: 2.9, r: 1.95, kind: 'statue', ic: 'winch', touch: L('挂上', 'Hook up'), s,

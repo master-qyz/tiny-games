@@ -100,3 +100,11 @@
 .load-list{display:grid;gap:8px;padding:2px}
 .load-list .kp-tile{grid-template: auto / 40px minmax(0,1fr);justify-items:start;gap:8px;text-align:left;font-size:14px;line-height:1.35}
 .load-list small{font-size:13px;color:#7f3719}
+.kp-pair{display:block;text-wrap:pretty;color:#653919;line-height:1.4;overflow-wrap:anywhere}
+.load-list .kp-pair{margin-top:4px;padding:4px 7px;border-left:3px solid #a87029;border-radius:4px;background:#f7dfae;font-size:13px}
+.kp .kp-pair.lit{background:#146052;color:#fff9df;border-color:#ffbb32;border-radius:5px;padding:5px 7px}
+.kp-pair.lit b{color:#ffe392}
+.kp .load-list .kp-tile{height:auto;min-width:0}
+.kp .kp-in>.load-info:has(.kp-pair){position:sticky;top:0;z-index:3;max-height:none;box-shadow:0 1px 6px #421d1330}
+.kp-pair.lit>span{display:block;margin-top:3px;color:#ffe392}
+@media(max-width:420px){.kp .kp-set{padding-inline:3px;gap:3px;font-size:12px}.kp .kp-set i{width:18px;height:18px;font-size:13px}}

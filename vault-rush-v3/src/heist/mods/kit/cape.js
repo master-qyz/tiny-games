@@ -24,6 +24,9 @@ export default class Cape {
     let b = null, bd = 1e9; for (const g of S.guards.list) if (this._sees(g, K.r + 2)) { const d = Math.hypot(g.x - P.pos.x, g.z - P.pos.z); if (d < bd) { bd = d; b = g; } } if (!b) return no(L('附近没人看', 'Nobody to impress'));
     const yaw = Math.atan2(b.x - P.pos.x, b.z - P.pos.z), G = S.grid, room = (s) => { let d = K.side; while (d > 0.3 && !G.los(P.pos.x, P.pos.z, P.pos.x + Math.cos(yaw) * s * (d + 0.4), P.pos.z - Math.sin(yaw) * s * (d + 0.4), 0.2)) d -= 0.1; return d; }, l = room(1), r = room(-1);
     this.side = l >= r ? 1 : -1; const d = Math.max(l, r); this.yaw = yaw; this.x = P.pos.x + Math.cos(yaw) * this.side * d; this.z = P.pos.z - Math.sin(yaw) * this.side * d; if (P.held) this.used++;
+    const kit = S.api.kit;
+    this.target = kit.wok?.lure(P.pos) || kit.tramp?.lure(P.pos);
+    if (this.target) { this.x = this.target.x; this.z = this.target.z; }
     this.st = 'wind'; this.t = 0; this.fell = 0; this.n.flicks++; P.busy = this.busy = { lock: true, stay: true, yaw, action: 'throw' }; P.vx = P.vz = 0; S.audio.play('capeflap'); this.corner.visible = false; return true;
   }
   _off() { const P = this.S.player; if (P.busy === this.busy) P.busy = null; this.busy = null; this.st = ''; this.cd = K.cd; }

@@ -7,6 +7,7 @@ import Through from '../../src/heist/mods/sign/through.js';
 import { loadK } from '../../src/game/price.js';
 import { register } from './core.js';
 import { trayScripts } from './tray.js';
+import { pairScripts } from './pairs.js';
 import { wokScripts } from './wok.js';
 import { hammerScripts } from './hammer.js';
 
@@ -43,6 +44,7 @@ export class Hand {
 /** 一段：opt 开局，go(T, S) 返回 { ok:[[说明, 真假]…], …数 } */
 export const scripts = {
   ...trayScripts,
+  ...pairScripts,
   ...wokScripts,
   'over-roof': { opt: { place: 'savings', kit: '', ch: 2, over: true, relic: null }, go(T,S) {
     const V = S.van, cap = V.cap; T.begin(); V.cap = cap;
