@@ -37,10 +37,10 @@ test('三选一的保证：不重样不互斥、三种颜色、有没拥有过�
     }
   } assert.equal(fits,5000 * CHAIN.cards); const d = save(); C.start(d); assert.deepEqual(C.offers(d), C.offers(d), '不给随机数也稳定，重开还是这三张');
 });
-test('连环劫优先带新抽的，沿用两个按键，没挤进来的不影响原有搭配', () => {
+test('连环劫优先带新抽的，两大两小照样各算各的，没挤进来的不影响原有搭配', () => {
   const d = save(); d.kit.sets[0] = { name:'', items:['cape','hammer','horn'], crew:[], seat:'rabbit' }; C.start(d); C.pick(d,'wok'); C.pick(d,'tramp'); C.pick(d,'tramp');
   assert.deepEqual(d.chain.temp,['wok','tramp']); assert.equal(d.chain.step,'cards'); const r = createRun(d,C.cards(d)[0],{ chain:true });
-  assert.deepEqual(r.kit.items,['tramp','wok','horn']); assert.deepEqual(r.kit.temp,['wok','tramp']); assert.deepEqual(r.kit.signs,[]); assert.deepEqual(schools(r.kit),['fly']); assert.equal(r.kit.tool,'tramp'); assert.equal(r.kit.tool2,'wok');
+  assert.deepEqual(r.kit.items,['tramp','wok','cape','horn']); assert.deepEqual(r.kit.temp,['wok','tramp']); assert.deepEqual(r.kit.signs,[]); assert.deepEqual(schools(r.kit),['fly','risk']); assert.equal(r.kit.tool,'tramp'); assert.equal(r.kit.tool2,'wok'); assert.equal(r.kit.tool3,'cape');
   assert.equal(r.chainN,2); assert.equal(+r.armor0.toFixed(2),.88); assert.deepEqual(d.kit.sets[0].items,['cape','hammer','horn']); C.pick(d,null); assert.equal(d.chain.temp.length,2);
 });
 test('两张卡：打赢过的银行，不含刚抢的那家，先出没去过的；没有老物件；抬头写第几家；重开一样', () => {
