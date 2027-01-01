@@ -9,6 +9,7 @@ export const ESCAPE = {
   relock: 5,                                       // 探照灯锁定一次以后歇几秒才能再锁，免得一句“被锁定”连喊三遍
   first: 5, firstK: .3, firstOut: 3,               // 开出去头几秒：自己车道上不放民车，这几秒里撞了什么只算几成；之后再用几秒慢慢放到十成
   throw: .04, near: .006,                          // 撒一把钱扔掉几成、擦车一次值几成
+  nitroCell: .2, // 喷空以后要攒到几成（表上一格）才能再喷
   bustOff: .14, repair: .16, nitro: .55,           // 被围住时按一下松多少；修车包修几成；一瓶氮气加几瓶的量（满瓶是 1，改装以后更多）
   trim: .9,                                        // 正文段缩到几成（连环劫另算）
 };
@@ -53,7 +54,7 @@ export const CUE = {
 export const FLOAT = { life: 1.25, join: .6, rows: 4, bottom: .32 };
 // 道具和碰撞尺寸分开。宽高取老模型原尺寸，地光直径按放大后的宽度算。时间用秒。
 export const GOOD = {
-  width: { nitro: .7091, repair: .95 }, height: { nitro: 1.5, repair: .9479 }, scale: 1.22, see: 140, cap: 8,
+  width: { nitro: .7091, repair: .95, box: 1.5 }, height: { nitro: 1.5, repair: .9479, box: 1.5 }, power: { box: 1.7 }, scale: 1.22, see: 140, cap: 8,
   lift: .36, bob: .09, wave: 2.6, turn: .83, sweep: 1.65, drift: 1.55, ground: 1.48, y: .055,
   pop: .43, radius: 1.67, tail: .9, life: .8, burst: { n: 6, y: 2.16, drag: .94, speed: 4, up: 3, size: .23, life: .5 }, volume: .62, rate: 1.2,
   slow: 12, tell: [1.1, 3, 1.7],

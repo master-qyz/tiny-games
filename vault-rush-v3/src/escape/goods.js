@@ -6,6 +6,7 @@ import { ESCAPE, GOOD as K } from '../data/tune.js';
 export const GOODS = {
   nitro: { name: L('氮气瓶', 'Nitro bottle'), color: '#15ccff', tell: () => L('撞蓝瓶补氮气', 'Blue bottle refills nitro') },
   repair: { name: L('修车包', 'Repair kit'), color: '#31ee77', tell: () => L('撞绿包修车', 'Green kit repairs the van') },
+  box: { name: L('快递箱', 'Mystery box'), color: '#d66bff' }, // 打开是什么由 mods/road/parcel.js 管，这里只借它的光
   ramp: { name: L('坡道', 'Ramp'), color: '#b566ff', tell: (g) => g.bare ? L('冲上坡道起飞', 'Hit the ramp to jump') : L('冲上坡道赚奖金', 'Jump the ramp for cash') },
 };
 
@@ -40,7 +41,7 @@ function halo(kind, time) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { time, tint: { value: new THREE.Color(GOODS[kind].color) }, radius: { value: K.width[kind] * K.scale * K.ground / 2 }, height: { value: K.height[kind] * K.scale }, lift: { value: K.lift }, drift: { value: K.drift } },
+    uniforms: { time, tint: { value: new THREE.Color(GOODS[kind].color) }, radius: { value: K.width[kind] * K.scale * K.ground / 2 }, height: { value: K.height[kind] * K.scale }, lift: { value: K.lift }, drift: { value: K.drift }, power: { value: K.power[kind] ?? 1 } },
     vertexShader: /* glsl */`uniform float time, radius, height, lift, drift; varying vec2 q; varying float k, a;
       void main(){
         q = position.xy; k = position.z; mat4 mv = modelViewMatrix * instanceMatrix;
@@ -53,13 +54,13 @@ function halo(kind, time) {
         }
         gl_Position = projectionMatrix * p;
       }`,
-    fragmentShader: /* glsl */`uniform vec3 tint; varying vec2 q; varying float k, a;
+    fragmentShader: /* glsl */`uniform vec3 tint; uniform float power; varying vec2 q; varying float k, a;
       void main(){
         float r = length(q), f = max(0., 1. - r*r); vec3 c = tint;
         if(k < .5) f *= .52 + .8 * (1. - smoothstep(.01, .16, abs(r - .74)));
         else if(k < 1.5) f = .38 * f * f;
         else { vec2 s = sqrt(abs(q)); f = a * (1. - smoothstep(.66, 1.1, s.x + s.y)); c += .85; }
-        gl_FragColor = vec4(c, f);
+        gl_FragColor = vec4(c, f * power);
       }`,
   });
   return new THREE.Mesh(g, mat);
@@ -68,7 +69,7 @@ function halo(kind, time) {
 export class Goods {
   constructor(g) {
     this.g = g; this.time = { value: 0 }; this.list = []; this.glow = {};
-    for (const k of ['nitro', 'repair']) this.glow[k] = g.dyn.def('glow_' + k, () => halo(k, this.time), K.cap);
+    for (const k of ['nitro', 'repair', 'box']) this.glow[k] = g.dyn.def('glow_' + k, () => halo(k, this.time), K.cap);
     const m = this.ring = new THREE.Mesh(new THREE.RingGeometry(.91, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.visible = false; g.scene.add(m);
   }

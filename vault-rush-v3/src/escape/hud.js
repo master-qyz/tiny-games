@@ -105,6 +105,7 @@ export class Hud {
   hurt(big) { if (this.g.engine.coarse) this.g.engine.pulse('red', big ? PACE.warn.hit : PACE.warn.small); else play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
   /** 弧形表和竖屏长条都只亮对应的读数。 */
+  short() { const d = this.dash; for (const el of [d.niA, d.niB]) play(el, 'short'); }
   gain(kind) { const d = this.dash; for (const el of kind === 'nitro' ? [d.niA, d.niB] : [d.hpA, d.hpB]) play(el, 'gain'); }
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车奖 ×${n}`, `Near miss ×${n}`) : L('擦车奖', 'Near miss bonus')); this.text(this.comboC, cash >= ECO.minCash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
@@ -130,8 +131,8 @@ export class Hud {
     const home = van.s >= g.plan.total; this.show(this.distL, !home); this.text(this.dist, home ? L('已脱身', 'Clear') : `${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m`);
     this.cls(this.el, 'cine', g.cam.mode === 'side');
     const hp = van.hp / van.maxHp, ni = van.nitro / van.nitroMax; this.hpGhost = Math.max(hp, this.hpGhost - 0.012); this.dash.update(van.kmh, hp, this.hpGhost, ni);
-    this.cls(this.el, 'low', hp < 0.3 && !g.over); this.cls(this.el, 'mid', hp < 0.6); this.cls(this.el, 'boost', van.boosting); this.cls(this.el, 'dry', ni < 0.05 && !van.boosting);
-    const I = g.input, cd = g.throwCd; this.cls(this.kN, 'off', van.nitro < 0.05); I.setRing('throw', ni, 'fuel'); I.setMood('throw', van.nitro < 0.05 ? 'idle' : '');
+    this.cls(this.el, 'low', hp < 0.3 && !g.over); this.cls(this.el, 'mid', hp < 0.6); this.cls(this.el, 'boost', van.boosting); this.cls(this.el, 'dry', van.dry && !van.boosting);
+    const I = g.input, cd = g.throwCd; this.cls(this.kN, 'off', van.dry); I.setRing('throw', ni, 'fuel'); I.setMood('throw', van.dry ? 'idle' : '');
     if (!g.actOwn) { this.cls(this.kC, 'off', cd > 0); this.set(this.kC, 'cd', Math.round(cd * 10), (v) => this.kC.style.setProperty('--cd', v / 10 / g.throwMax)); I.setRing('action', cd > 0 ? 1 - cd / g.throwMax : null, cd > 0 ? 'cd' : ''); } // 撒钱键被插件换掉以后，圈和灰由插件自己画
     const b = g.police.bust; this.show(this.bust, b > 0.12 && !g.over); if (b > 0.12) this.scale(this.bustF, b);
     const k = g.heli.lock; this.show(this.lock, g.heli.on && k > 0.06 && !g.over); this.scale(this.lockF, k); this.cls(this.lock, 'hot', k > 0.6);

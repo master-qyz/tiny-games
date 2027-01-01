@@ -151,3 +151,12 @@ test('高速的单牌和双牌给竖屏超载车撒钱时的高机位留空',asy
   }
   g.exit();
 });
+test('氮气喷空以后攒满一格才能再喷，按着不放不会一抽一抽；没喷空的照常',async()=>{
+  const {ESCAPE}=await import('../src/data/tune.js'),g=await road('1-4'),v=g.van,cell=v.nitroMax*ESCAPE.nitroCell,go=n=>{v.update(1/60,{x:0,y:0,nitro:n});return v.boosting;};
+  let asked=0;g.onDry=()=>asked++;v.v=20;v.boostMin=0;v.nitro=cell*.6;v.dry=false;
+  assert.equal(go(true),true); // 剩一点、没喷空过，可以接着喷
+  let n=0;while(go(true)&&n++<200);assert.ok(v.dry&&v.nitro<=.021);
+  for(let i=0;i<60;i++)assert.equal(go(true),false);assert.equal(asked,0); // 一直按着不算新按
+  go(false);go(true);assert.equal(asked,1);
+  v.nitro=cell*.97;assert.equal(go(true),false);v.nitro=cell;assert.equal(go(true),true);g.exit();
+});

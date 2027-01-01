@@ -284,6 +284,8 @@ export class EscapeScene {
   }
 
   // ---------- 玩家技能 ----------
+  /** 喷空以后没攒满一格就按：说一声差在哪，别像按键坏了 */
+  onDry() { this.audio.play('deny', { vol: .5 }); this.hud.short(); if (this.t - (this.dryAt ?? -9) > 4) { this.dryAt = this.t; this.floatVan(L('氮气满一格才能喷', 'Fill one nitro bar first'), 'dim'); } }
   onBoost() { this.audio.play('nitro'); this.cam.punch(5); this.engine.shake(0.16); this.fx.emit('fire', this.van.s - 2.7, this.van.x, 0.6, 10, { drag: 0.75, speed: 3, size: 0.55 }); this.used = true; }
   /** 按钮上的字。插件用 buttons() 换掉撒钱、加出道具键：值是字，或者 [字, 图标 id]；状态变了再叫一次这里 */
   relabel() {

@@ -2,7 +2,7 @@
 import { h, makeRng, clamp, damp, lerp, fxRand } from '../../../core/util.js';
 import { keyed } from '../../../core/keys.js';
 import { L } from '../../../i18n.js';
-import { PARCEL as K } from '../../../data/tune.js';
+import { GOOD, PARCEL as K } from '../../../data/tune.js';
 import { parcels, choose, chasing } from '../../parcelPlan.js';
 import { parcelArt } from '../../parcelArt.js';
 import { VanTools } from '../../parcelVan.js';
@@ -110,6 +110,7 @@ export default class Parcel extends VanTools {
       }
       const y = (b.y || 0) + .14 + .1 * Math.sin(E.t * 4);
       E.dyn.put(d>K.art.near && this.art.box.far || this.art.box, b.s, b.x, y, .22 * Math.sin(E.t * 3), 0, 0, 1); E.fx.blob(b.s, b.x, y, 0, 1.7, 1.7);
+      if (!b.pull) E.dyn.put(E.obs.goods.glow.box, b.s, b.x, GOOD.y, 0, Math.atan(E.track.at(b.s).slope), 0, 1); // 跟氮气、修车包一样的地光和小星
     }
   }
   _burst(b) {

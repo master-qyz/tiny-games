@@ -6,6 +6,7 @@ import { carBumper } from './setpieces.js';
 import { box, cyl, sphere, tube, torus, cachedMesh, quad } from '../art/kit.js';
 import { model } from '../art/gpt/index.js';
 import { PARCEL as K } from '../data/tune.js';
+import { finish } from './goods.js';
 
 const PI = Math.PI, paper = '#d88b40', tape = '#ffd489', ink = '#452115', red = '#ff273c', silver = '#e2f5ff', white = '#fff8e2';
 const draft = {
@@ -92,11 +93,12 @@ function flock() {
 
 export function parcelArt(E) {
   const def = (id, n, make = () => model('r_' + id)?.root ?? cachedMesh('r_' + id, draft[id])) => E.dyn.def('r_' + id, make, n, { cast:false });
-  const box = fillLight(def('box',K.boxes[1]),K.art.fill), banana = fillLight(def('banana',K.peel.n*K.hold),K.art.fill);
-  for(const [pool,id] of [[box,'box'],[banana,'banana']]) {
-    const low = model('r_'+id+'_far');
-    if(low) pool.far = fillLight(def(id+'_far',pool.cap,()=>low.root),K.art.fill);
-  }
+  // 箱子跟氮气瓶、修车包用同一套会发亮、扫光的材质，远近都一眼认得出。几何另拷一份，原模型下一趟还要用
+  const shiny = root => { root.traverse(o=>{ if(o.isMesh) { o.geometry = o.geometry.clone(); finish(o,'box',E.obs.goods.time); } }); return root; };
+  const box = def('box',K.boxes[1],()=>shiny(model('r_box')?.root ?? cachedMesh('r_box',draft.box))), banana = fillLight(def('banana',K.peel.n*K.hold),K.art.fill);
+  const far = id => model('r_'+id+'_far')?.root, lowBox = far('box'), lowPeel = far('banana');
+  if(lowBox) box.far = def('box_far',box.cap,()=>shiny(lowBox));
+  if(lowPeel) banana.far = fillLight(def('banana_far',banana.cap,()=>lowPeel),K.art.fill);
   // 磁铁的宽边沿 Z，挂在车顶前先转到横向。不能转整个根节点，实例池取的是根的局部坐标。
   const magnet = def('magnet',1,()=>{
     const m = model('r_magnet'); if(!m) return cachedMesh('r_magnet',draft.magnet);

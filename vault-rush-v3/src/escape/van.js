@@ -11,7 +11,7 @@ import { Roof } from '../heist/stack.js';
 import { weight, dropTop } from '../game/slots.js';
 import { bundle } from '../art/roof.js';
 import { L } from '../i18n.js';
-import { BYWAY, BITE, OVER, PARCEL, ROADKIT } from '../data/tune.js';
+import { BYWAY, BITE, ESCAPE, OVER, PARCEL, ROADKIT } from '../data/tune.js';
 import { thinVan, thick } from './lod.js';
 
 const G = 24;              // 街机重力
@@ -29,7 +29,7 @@ export class Van extends Body {
     this.dispK = (3.6 * 1.32 * st.topSpeed) / this.boostK;  // m/s → 表盘 km/h
     this.top0 = g.R.speed * this.boostK * (1 - st.loadPenalty * this.load);
     this.maxHp = st.armorHP; this.hp = Math.max(1, this.maxHp * (g.run.armor0 ?? 1)); // 连环劫带着上一站的伤上路
-    this.nitroMax = st.nitroCap; this.nitro = this.nitroMax;
+    this.nitroMax = st.nitroCap; this.nitro = this.nitroMax; this.dry = this.asked = false;
     this.s = 0; this.x = 0; this.v = 0; this.vx = 0; this.steer = 0;
     this.h = 0; this.vy = 0; this.air = false; this.airT = 0; // h 为高出道路中心线标高的高度
     this.hw = VAN_HW + Math.min(0.09, up.tires * 0.015); this.hl = VAN_HL; this._size(); // 盒子跟着改装后的车走：加长货厢、防撞杠都算数
@@ -78,11 +78,13 @@ export class Van extends Body {
     this.steer = damp(this.steer, sx, Math.abs(sx) > Math.abs(this.steer) ? 11 : 15, dt);
     const brake = ctl.y < -0.55, gas = ctl.y > 0.4;
     // 氮气：按下至少喷 0.3 秒，保证每次按键都有反馈
-    const wants = ctl.nitro && this.nitro > 0.02;
+    // 喷空以后要攒满表上一格才能再喷，不然按着不放会一抽一抽地漏气
+    if (this.nitro <= 0.02) this.dry = true; else if (this.nitro >= this.nitroMax * ESCAPE.nitroCell) this.dry = false;
+    const wants = ctl.nitro && !this.dry; if (ctl.nitro && this.dry && !this.asked && !this.boosting) g.onDry?.(); this.asked = !!ctl.nitro;
     if (wants && !this.boosting) { this.boostMin = 0.3; g.onBoost?.(); }
     this.boostMin = Math.max(0, this.boostMin - dt);
     this.boosting = this.nitro > 0 && (wants || this.boostMin > 0);
-    if (this.boosting) this.nitro = Math.max(0, this.nitro - dt / 1.8);
+    if (this.boosting) { this.nitro = Math.max(0, this.nitro - dt / 1.8); if (!this.nitro) this.boostMin = 0; }
     else this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.022 * gain);
     // 纵向
     const W = g.ways, lane = W?.own(this.s);
