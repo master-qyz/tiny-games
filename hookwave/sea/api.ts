@@ -60,6 +60,7 @@ export type Temper = 'plain' | 'double' | 'feint' | 'dive' | 'high' | 'skip';
 /** 花色四档：常见、少见、稀有、星辰 */
 export type Coat = 0 | 1 | 2 | 3;
 export interface FishState {
+  /** 钩着，还在水底下打：水面上不许有它的浪头、尾流 */ low?: boolean;
   id: number; kind: Kind; /** 真实体长 */ len: number; /** 画多长（夸张过） */ draw: number; /** 内湾里那条特别大的 */ big: boolean; temper: Temper;
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; /** 可以累加好几圈 */ roll: number;
   mood: Mood; deed: Deed; /** 本状态已过、总长（没有定数的为 0） */ t: number; dur: number;

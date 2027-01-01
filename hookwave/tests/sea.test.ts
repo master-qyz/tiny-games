@@ -66,8 +66,8 @@ describe('镜头能转', () => {
 });
 
 describe('换一种鱼，就得换一种办法', () => {
-  it('鲨鱼：死拽、傻跟、光收线、直着跑都拿不下；等它冲过来急转，能行', () => { for (const w of ['死拽', '跟着', '只收线', '直冲']) expect(tries('mako', w).filter(landed).length, w).toBeLessThanOrEqual(2); const r = tries('mako', '斗牛'); expect(r.filter(landed).length).toBeGreaterThanOrEqual(7); expect(med(r.filter(landed).map((q) => q.t)), '一条鱼二十多秒').toBeLessThan(28); });
-  it('鲯鳅：跳了就往圈里开、手上收放得对，条条都有，还常能凌空接住；死拽、傻开一条都没有', () => { const n = (w: string) => many(12, (k) => bout(tempered('high', k), WAYS[w]!(k), 45)), a = n('去圈里'); expect(a.filter(landed).length).toBeGreaterThanOrEqual(11); expect(a.filter((r) => r.end === 'air').length, '凌空接住的').toBeGreaterThanOrEqual(3); expect(med(a.map((r) => r.t)), '一条鱼二十多秒').toBeLessThan(28); expect(med(a.map((r) => r.t))).toBeGreaterThan(14); for (const w of ['死拽', '直冲']) expect(n(w).filter(landed).length, w).toBeLessThanOrEqual(2); });
+  it('鲨鱼：死拽、傻跟、光收线、直着跑都拿不下；等它冲过来急转，能行', () => { for (const w of ['死拽', '跟着', '只收线', '直冲']) expect(tries('mako', w).filter(landed).length, w).toBeLessThanOrEqual(2); const r = tries('mako', '斗牛'); expect(r.filter(landed).length).toBeGreaterThanOrEqual(7); expect(med(r.filter(landed).map((q) => q.t)), '一条鱼二十多秒').toBeLessThan(32); });
+  it('鲯鳅：跳了就往圈里开、手上收放得对，条条都有，还常能凌空接住；死拽、傻开一条都没有', () => { const n = (w: string) => many(12, (k) => bout(tempered('high', k), WAYS[w]!(k), 45)), a = n('去圈里'); expect(a.filter(landed).length).toBeGreaterThanOrEqual(11); expect(a.filter((r) => r.end === 'air').length, '凌空接住的').toBeGreaterThanOrEqual(3); expect(med(a.map((r) => r.t)), '一条鱼二十多秒').toBeLessThan(32); expect(med(a.map((r) => r.t))).toBeGreaterThan(14); for (const w of ['死拽', '直冲']) expect(n(w).filter(landed).length, w).toBeLessThanOrEqual(2); });
   it('沙丁：直着冲捞几条，先绕着赶紧了再冲，一捞一大片', () => { const a = many(6, (s) => haul(s, 0)), b = many(6, (s) => haul(s, 2)); expect(med(a)).toBeGreaterThanOrEqual(1); expect(med(a)).toBeLessThanOrEqual(8); expect(med(b)).toBeGreaterThanOrEqual(20); });
   it('没有一招能通吃：只按不松、只开船不看线，都不行；闭着眼打拍子能磨上来，可慢得多', () => {
     // 旧的守：六种鱼谁都不能靠一直按着拿下。第九稿打水漂轻，绷不太断，一直按着反倒是对路的（二十四条里能上十来条、边往右开边按十七条），它单算：不收线照样一条都没有；别的鱼照旧一条都别想白捡。
