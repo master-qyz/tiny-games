@@ -7,7 +7,7 @@ export const KIT = {
   twin:{ lines:2, cutR:.8, cutT:1.2, see:5, again:4 },   // 几根缆；保安离缆多近、割多久会断（米、秒）；多远的缆绳会被盯上；割断以后几秒内不再去割
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
   pair:{ quick:30, grab:2, crew:1.8, span:40, launch:62, clock:.28, light:.5, beat:.65, pitch:1.18, y:1.25, bits:9, say:1.35, hint:5, feed:2.1, catch:3.4, stride:2, wait:.34, bedGap:.08, spread:.32, fly:7, toss:8, roll:1.4 }, // 接力后快手秒数、收货、伙计、首次接力慢钟秒数（普通、用锅或弹走保安）、走钟倍率（一般、轻货），接货半径、碎货每几件接一件、集货等候和连弹间隔
-  wok:{ ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:2.35, coolFull:[3.5,5.4,7.45], right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
+  wok:{ rest:-2, first:12, ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:2.35, coolFull:[3.5,5.4,7.45], right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
     cost:1.5, quiet:[1.8,2.3,3.4], hear:14, chase:6, kick:.62, foot:1.08, topple:.38, toss:7, cone:.38, lip:1.47, spring:.62, rebound:.53, puff:.13,
     fly:.6, per:.03, gap:.07, landGap:.075, arc:8, rise:.25, trail:.15, reject:.46, scatter:2.2,
     // 入锅散成扇面，末件落下才压到底。大件多坐一拍
@@ -21,14 +21,14 @@ export const KIT = {
     guardLook:8, glance:.74, shoutY:3, kickAt:.63, boot:.18, tipAngle:1.83, overshoot:.56, flipY:.65, flipX:.76, flipHop:.62, tossUp:1.36,
     bubble:1.05, steamSize:.43, steamUp:1.56, steamSpeed:.3, heat:.7, red:.14, hiss:12, bubbleVol:.55, ping:.82, chime:.048, rattle:.45,
   },
-  tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4,
-    best:6, heft:80, pri:12, top:.36, jump:4.8, high:2.25, flight:.75, tail:.95, limit:1.55, stride:.25, lesson:8, hint:4, line:.12, ring:.09 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
+  tramp:{ r:.95, reach:16, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4,
+    best:6, heft:80, rest:-2, first:8, top:.36, jump:4.8, high:2.25, flight:.75, tail:.95, limit:1.55, stride:.25, lesson:8, hint:4, line:.12, ring:.09 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
   tray:{
     // 容量按背包小格取整。站稳或慢走、快走、冲刺每秒各几件；救盘时暂停
-    capacity:[.5,.7,1], rate:3.5, walk:2, run:1, steady:2.3, notice:3200, short:1,
+    capacity:[.5,.7,1], rate:3.5, walk:2, run:1, steady:2.3, notice:3200, short:1.2, again:3, full:-1,
     // 满盘负重、塔高额外负重、巡逻和镜头多看多远、重心偏移、撒落的横向速度
     heft:16, high:10, seen:.20, sway:.08, scatter:3.6,
-    reach:1.3, sight:1.25, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
+    reach:1.5, sight:1.25, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
     // 层高（米）、横向放大，塔从盘面量起。门高从地面量，过一次只刮一把
     layers:36, cam:.15, tall:5.4, base:.83, door:2.2, scrape:3, duck:1.05, pinch:.32, clear:.55, ground:.17, wheelY:.24,
     raw:{ cash:.12, gold:.13, coin:.56, painting:.94, bond:.06, watch:.06, ledger:.1, diamond:.25, jewel:.26 },

@@ -31,7 +31,7 @@ export default class Tray {
   constructor(S) {
     this.S = S; const r = S.run, p = r.plan; this.lv = r.kit.lv?.tray ?? 1;
     this.idle = r.place.kind !== 'bank' || p.big || p.mini || p.act;
-    this.list = []; this.visible = []; this.doors = []; this.height = this.drawH = this.saved = this.charge = this.duck = this.cool = this.acc = this.pulse = this.unloaded = this.chime = this.sink = 0;
+    this.list = []; this.visible = []; this.doors = []; this.height = this.drawH = this.saved = this.charge = this.duck = this.cool = this.acc = this.pulse = this.unloaded = this.chime = this.sink = this.mute = 0;
     this.n = { peak: 0, picked: 0, fell: 0, clipped: 0, tips: 0, rides: 0, hit: 0, loaded: 0 }; this.glide = { m: K.glide };
     this.load = 0; this.counter = { slots:0, cap:Math.round(S.player.bagCap * BAG * K.capacity[this.lv-1]), value: 0, fill: 0, tip: BTN.trayTip }; this.at = new THREE.Vector3(); this.pose = { seat: new THREE.Vector3(), lean: 0 }; this.goal = { x: 0, z: 0, y: 2, ic: 'tray' };
     this.hand = { kind: 'tray', pose: 'stack', name: TEXT.tray.name, icon: 'tray', empty: true, heft:0, counter: this.counter, h: this.list, tower: this.list,
@@ -48,7 +48,7 @@ export default class Tray {
     if (this.idle) return;
     const S = this.S; this.view = new TrayView(this);
     S.api.kit.catchBurst ||= (p,it,h) => pass(S,p,it,h,'smash');
-    S.api.kit.tray = { at:this.at, count:() => this.fall ? 0 : this.list.length, take:n => this._pour(n),
+    S.api.kit.tray = { at:this.at, count:() => this.fall ? 0 : this.list.length, why:() => this._why(), take:n => this._pour(n),
       accept:(p,it,how) => this._accept(p,it,how), put:(p,it,h,how) => this._put(p,it,h,how) };
     this.sources = S.interact.list.filter((t) => t.sh || t.c && t.kind === 'case' || t.nook);
     for (const r of S.areas.rooms) for (const d of r.doors) this.doors.push(d);
@@ -158,15 +158,23 @@ export default class Tray {
     a.push({ it, h, slots:slots(it), bright, side, order:a.length+1, dy: size[0], size: size[1], x: pos.x, y: pos.y, z: pos.z, from: pos.clone(), t: 0, j: Math.sin(it.id * K.scatterSeed), angle: it.id * K.twistStep });
     this.acc = Math.max(0,this.acc-1) % 1; this.short = null; layers(this);
     if (this.packed) {
-      S.audio.play('bagfull');
+      this.short = K.full; S.audio.play('bagfull');
       S.ui.toast(L('盘满了，先送一趟！升背包，盘子也更能装。','Tray full! Unload at the van. Upgrade your Backpack to stack more.'),'gold',K.notice);
     }
     this.counter.value += S.take.worth(it); this.n.picked++; this.n.peak = Math.max(this.n.peak, a.length);
     if (a.length === 1) S.bus.emit('tower:start'); if (!taken) S.take.got(it); S.hud.pop(); this.view.rest = false;
     S.audio.play('teaclink', { vol:a.length%K.cheer===0 && a.length<=K.cheer*3 ? K.louder : 1, rate: K.pitch + K.limit * (1 - Math.exp(-a.length * K.rise / K.limit)) });
   }
+  /** 眼下为什么不接 */
+  _why() {
+    if (this.fall) return L('盘子在翻，先站稳','Tray tipping. Steady it first.');
+    return this._no(this.short) || L('走近散货，站稳接盘','Stand by loose loot to stack it');
+  }
+  _no(n) {
+    const left = this.counter.cap-this.counter.slots;
+    return left<=0 ? L('盘满了，先送一趟','Tray full. Unload at the van.') : n ? L(`盘里剩 ${left} 格，这件要 ${n} 格`,`${left} slots left, this needs ${n}`) : '';
+  }
   _one(bag) {
-    if (this.packed) return false;
     const S = this.S, p = S.player.pos; let best = null, dist = K.reach, short = Infinity;
     const fits = (n) => { if (this._fits(n)) return true; short = Math.min(short,n); return false; };
     for (const l of S.items.loose) {
@@ -184,8 +192,10 @@ export default class Tray {
       dist = d; best = t;
     }
     if (!best) {
-      if (short < Infinity && this.short !== short) S.floatP(L(`这件要占 ${short} 格`,`Needs ${short} slots`),'info',K.short);
-      this.short = short; return false;
+      // 走开再回来就再说一遍，不然后半趟看着像盘子坏了
+      const why = short===Infinity ? null : this.packed ? K.full : short;
+      if (why && this.short!==why && S.t>=this.mute) { this.mute = S.t+K.again; S.floatP(this._no(why),'info',K.short); }
+      this.short = why; return false;
     }
     const t = best, sh = t.sh;
     if (sh) { const i = --sh.n; this._add(S.take.make(sh.type, sh.src), sh.h[i], sh.slots[i]); }
@@ -195,7 +205,7 @@ export default class Tray {
     return true;
   }
   _scoop(dt) {
-    if (this.packed || this.warn) return;
+    if (this.warn) return;
     const P = this.S.player;
     const roll = this.S.run.kit.has.skates && P.speed >= KIT.pair.roll && !this.S.input.move.x && !this.S.input.move.y;
     const rate = roll ? K.rate : P.running ? K.run : P.speed > K.steady ? K.walk : K.rate;

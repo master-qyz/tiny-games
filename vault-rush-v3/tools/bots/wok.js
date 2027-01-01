@@ -17,7 +17,7 @@ export const wokScripts = {
   'wok-load': { opt:{ place:'corner',kit:kit(1) },go(T,S) {
     T.begin(); const W = T.plug('kit/wok'), p = spot(S); T.at(p.x,p.z); T.bag('cash',12); T.sack(); T.tap('tool'); T.sec(.4);
     const time = S.time; T.tap('action'); T.sec(.5); const first = T.mine().length, loss = time-S.time; T.bag('cash',1); const bag = [...S.player.bag]; T.tap('action'); const kept = bag.every(it=>S.player.bag.includes(it));
-    T.sec(3); T.tap('action'); T.sec(.7); T.tap('tool'); return { first,kept,loss,n:W.n,st:W.st,ok:[['一锅全装',first===13],['冷却留货',kept && bag.length===1],['锅响',T.sfx.potgong===2 && loss>1.9],['凉好再打',T.mine().length===14],['收锅',W.st==='pack']] };
+    T.sec(3); T.tap('action'); T.sec(.7); T.tap('tool'); return { first,kept,loss,n:W.n,st:W.st,ok:[['一锅全装',first===13],['冷却留货',kept && bag.length===1],['锅响',T.sfx.potgong===2 && loss>1.9],['凉好再打',W.n.pots===2 && T.mine().length>=14 && !S.player.bag.length],['收锅',W.st==='pack']] };
   } },
   'wok-shot': { opt:{ place:'savings',kit:kit(1) },go(T,S) {
     T.begin(); const W = T.plug('kit/wok'), p = spot(S,7); T.at(p.x+p.dx*6,p.z+p.dz*6,p.a); T.tap('tool'); T.sec(.4); T.at(p.x,p.z,p.a); T.sack(); T.sec(.5); T.tap('throw'); T.sec(2.6);

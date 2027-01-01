@@ -33,6 +33,8 @@ export class Interact {
     }
     return S.mods.fold('prefer', best) || null;
   }
+  /** 差一点就够得着的 */
+  _around(p) { return this.list.some((t) => { if (t.gone || t.near) return false; const d = Math.hypot(t.x - p.x, t.z - p.z); return d > t.r && d < t.r + TIP.around && this._ask(t); }); }
   update(dt) {
     const S = this.S, P = S.player, b = S.input.btn('action'), lock = !!P.busy?.lock; this.alt = null;
     if (lock && b.pressed && S.phase==='play' && !P.grab && !S.crack?.lock && P.busy.stay && S.run.kit.items.length) S.floatP(P.busy.air ? L('落地再来','Land first') : L('先忙完手上的事','Finish that first'),'info');
@@ -61,13 +63,11 @@ export class Interact {
     if (b.pressed) {
       if (q) { this.spec = { q, t: best, held: 0, prog: 0 }; return; } // 有插件要“按住”：先等一等，看是点按还是按住
       if (M.first('press', best)) return;
-      if (!best && !S.carry?.leftToss?.() && !S.api?.coach?.active && (P.held || S.run?.kit?.items?.length || P.bag?.length)) {
-        const h = P.held, kit = S.run.kit.has;
-        const say = h?.kind==='hook' ? L('去金像旁挂钩','Clip it to a statue') :
-          kit.tramp && S.api.kit?.tramp ? S.api.kit.tramp.hint() :
-          h?.kind==='tray' ? L('走近散货，站稳接盘','Stand by loose loot to stack it') :
-          h || !P.room('cash') ? L('把货送到车尾','Take the loot to the van') : L('再靠近一点','Move a little closer');
-        S.floatP(say,'info',.85);
+      if (!best && !S.carry?.leftToss?.() && !S.api?.coach?.active) { // 什么都够不着：只说跟手里这件有关的，身边真有东西才叫靠近
+        const h = P.held, say = h?.kind==='hook' ? L('去金像旁挂钩','Clip it to a statue') : h?.kind==='tray' ? S.api.kit?.tray?.why() :
+          h ? L('把货送到车尾','Take the loot to the van') : P.room && !P.room('cash') ? L('背包满了，送到车尾','Backpack full. Head for the van.') :
+          this._around(p) ? L('再靠近一点','Move a little closer') : '';
+        if (say) S.floatP(say,'info',.85);
       }
     }
     if (best && (b.pressed || (b.down && best.auto && !best.dim))) this._start(best, b.pressed);

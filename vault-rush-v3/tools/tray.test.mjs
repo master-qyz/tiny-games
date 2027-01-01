@@ -54,7 +54,8 @@ for (const hz of [30, 60, 120]) test(hz + ' 帧，直线冲刺、缓转、急停
 test('房间没翻开、有锁、隔着墙、玻璃没开、伙伴预订、超过半径都跳过，剧情件不上盘', () => {
   const t = table(), S = t.S;
   for (const k of ['trophy', 'relic', 'part', 'atm', 'statue', 'pallet', 'safe', 'piano']) t.stock(k);
-  assert.equal(K.reach,1.3); t.stock('cash', K.reach + .001); t.stock('gold').claim = true; t.stock('coin').hold = .1;
+  assert.equal(K.reach,1.5); // 不短于货架和展柜的动作距离，按得到的都得接得到
+  t.stock('cash', K.reach + .001); t.stock('gold').claim = true; t.stock('coin').hold = .1;
   t.sources.push({ c: {}, x: 0, z: 0 }, { x: 0, z: 0, shut: true, c: {}, liftOpen: assert.fail }, { sh: { type: 'gold', n: 1, res: 1 }, x: 0, z: 0 });
   assert.equal(t._one(false), false);
   const l = t.stock('watch', K.reach); S.areas = { under: () => ({}), at: () => ({ locked: true }) };

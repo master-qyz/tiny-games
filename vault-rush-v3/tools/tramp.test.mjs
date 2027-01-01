@@ -9,17 +9,20 @@ for(const id of poses) test('床边动作 · '+id,async()=>{
   const {S,T,P,B,A,key,stock}=await prepare(id);
   try {
     assert.equal(B.st,'down'); assert.equal(I.tb[key]._t,BTN.trampOff);
-    assert.equal(S.interact.cur?.kind,'tramp'); assert.equal(I.tb.action._t,id==='jump'?BTN.trampJump:BTN.trampSend);
+    if(['pallet','piano','cart'].includes(id)) { // 弹不动的不抢动作键，推上床那一下说清为什么
+      assert.equal(S.interact.cur?.kind,'letgo'); assert.ok(T.said.some(s=>(id==='cart'?/镇店货/:/太重/).test(s)),T.said.join());
+      T.tap(key); assert.equal(B.st,'pack'); return;
+    }
+    assert.equal(S.interact.cur?.kind,'tramp'); assert.equal(I.tb.action._t,id==='jump'?BTN.trampJump:id==='far'?'动作':BTN.trampSend);
     if(id==='bag') assert.ok(!P.room('cash') && P.bag.length);
-    if(id==='cart') assert.equal(P.held?.kind,'cart');
     if(id==='stack') assert.equal(stock.length,6);
     const was=P.held, n=T.said.length;
     T.tap('action');
-    if(['pallet','piano','cart','far'].includes(id)) {
+    if(id==='far') {
       assert.equal(P.held,was); assert.equal(S.run.cargo.length,0); assert.ok(T.said.length>n);
-      assert.match(T.said.at(-1),id==='cart'?/镇店货/:id==='far'?/离车太远，再近 \d+ 米/:/太重/);
+      assert.match(T.said.at(-1),/离车太远，再近 \d+ 米/);
       assert.ok(S.hud.e.tip.textContent.includes(S.interact.cur.sub) && S.interact.cur.sub);
-      if(id==='far') assert.ok(B.mark.root.visible && B.mark.root.children[1].visible);
+      assert.ok(B.mark.root.visible && B.mark.root.children[1].visible);
       T.tap(key); assert.equal(B.st,'pack'); assert.equal(P.held,was); return;
     }
     if(id==='jump') {

@@ -18,14 +18,14 @@ const K = KIT.tramp, TOP = K.top, _v = new THREE.Vector3(), IN = 0.8;
 export default class Tramp {
   static order = 430;
   constructor(S) { this.S = S; this.st = 'pack'; this.x = this.z = 0; this.t = 0; this.pops = 0; this.sq = 0; this.on = new Set(); this.hopT = 0; this.gasT = 0; this.n = { in: 0, on: 0, guards: 0 }; }
-  build() { const S = this.S; S.api.kit.tramp = { tip:() => this._tip(), hint:()=>this.st==='dead' ? L('蹦床漏气了',"It's gone flat") : this.st==='pack' ? L('按道具键铺床','Use the mat button to set it down') : this.st==='place' ? L('还在铺床','Still unfolding') : L('走到蹦床边再按','Press beside the mat'), lure:p => this.st==='down' && nearby(S,p,this,KIT.pair.feed) ? this : null };
+  build() { const S = this.S; S.api.kit.tramp = { tip:() => this._tip(), lure:p => this.st==='down' && nearby(S,p,this,KIT.pair.feed) ? this : null };
     this.mark = marks(S);
-    this.target = S.interact.add({ x:0,z:0,r:K.pick,pri:K.pri,mode:'tap',ic:'tramp',kind:'tramp',gone:true,
-      near:()=>this._distance(),ready:t=>this._ready(t),down:t=>this._use(t) });
+    this.target = S.interact.add({ x:0,z:0,r:K.pick,mode:'tap',ic:'tramp',kind:'tramp',gone:true,
+      near:()=>this._distance(),ready:t=>this._ready(t),down:t=>this._use(t),denied:t=>S.floatP(t.sub,'info',.85) });
     this.release = {verb:L('松手','Let go'),touch:BTN.jackOff,ic:'gloves',done:()=>S.carry.release()};
     this.goal = {x:S.van.mouth.x,y:TOP,z:S.van.mouth.rear+K.best,ic:'tramp'};
     if (S.run.place.kind==='bank') this.teach = new Once(S,{ key:'tramp',ic:'tramp',title:TEXT.tramp.name,
-      text:S.input.touch ? L(`在车尾后约 ${K.best} 米点「${BTN.tramp}」。端货到床边，点大按钮「${BTN.trampSend}」。`,`Tap ${BTN.tramp} about ${K.best} m behind the van. Bring loot and tap the big ${BTN.trampSend} button.`) : L(`车尾后约 ${K.best} 米按 {tool} 铺床。端货到床边，按 {action} 弹上车。`,`Set the mat with {tool} about ${K.best} m behind the van. Bring loot and press {action} to launch.`),
+      text:S.input.touch ? L(`离车尾 ${K.reach} 米以内点「${BTN.tramp}」。端货到床边，点大按钮「${BTN.trampSend}」。`,`Tap ${BTN.tramp} within ${K.reach} m of the van. Bring loot and tap the big ${BTN.trampSend} button.`) : L(`离车尾 ${K.reach} 米以内按 {tool} 铺床。端货到床边，按 {action} 弹上车。`,`Set the mat with {tool} within ${K.reach} m of the van. Bring loot and press {action} to launch.`),
       at:()=>this.st==='pack' ? this.goal : this.target,ok:()=>this.sent || this.n.in>0 || this.st==='dead',say:L('床边空手按动作键，老板也能飞。','Empty paws? Press Use by the mat to jump.') });
     this.o = trampoline(); this.o.visible = false; S.scene.add(this.o); S.warm.push(this.o); this.pack = wear(S.player.ch, 'bag', trampPack(), { y: 0.02, z: S.run.kit.has.tray ? -0.56 : -0.3 }); }
 
@@ -43,7 +43,7 @@ export default class Tramp {
     if (P.grab || P.busy) return this._no(L('先忙完手上的事','Finish that first'));
     if (this.st === 'down') { if (!this.near) { S.audio.play('deny'); S.floatP(L('走近了才收得回', 'Get closer to pack it'), 'info', 0.85); return false; } this.st = 'pack'; this.target.gone = true; this.mark.root.visible = false; this.on.clear(); this.o.visible = false; this.pack.visible = true; S.audio.play('pickup', { rate: 0.8 }); S.fx.emit('dust', _v.set(this.x, 0.1, this.z), 6, { speed: 1.5 }); P.act('grab', 0.25); return true; }
     this._spot(); this.mark.place(this); this.mark.root.visible = true; this.show = K.hint;
-    S.floatP(this.plan ? L(`车尾后约 ${K.best} 米最好`,`Best about ${K.best} m behind the van`) : miss(this),'info',.85);
+    S.floatP(this.plan ? L('这儿弹得到车！','The van is in range!') : miss(this),this.plan ? 'good' : 'bad',1.2);
     this.st = 'place'; this.t = 0; this.o.visible = true; this.pack.visible = false; P.act('grab', K.place); S.audio.play('whoosh', { vol: 0.4, rate: 0.8 }); return true;
   }
   /** 面前 1.2 米；前面是墙就往近处收，别铺进墙里 */
@@ -67,13 +67,18 @@ export default class Tramp {
   _ready(t) {
     const S = this.S, P = S.player, h = P.held;
     if (this.st!=='down' || P.busy || h?.pose==='none') return 0;
+    if (S.interact.active===t) return 1; // 按下已经弹走，松手前别顺手扫身旁的货架
+    if (h?.kind==='tray' && !h.h.length && !P.bag.length) return 0;
     t.alt = h?.drive ? this.release : null;
     t.ride = !h && !P.bag.length;
     t.verb = t.touch = t.ride ? BTN.trampJump : BTN.trampSend;
     t.sub = this._reason(h) || '';
-    if (!t.sub && h?.kind==='tray' && !h.h.length && !P.bag.length) t.sub = L('空盘先放下，再蹦','Park the empty tray to jump');
     if (!t.sub && !t.ride && !this.plan) t.sub = miss(this);
     t.block = !!t.sub;
+    // 床只是搭把手：身边还有货架、门、散货，动作键先归它们。弹不了的、空手蹦着玩的永远排最后；
+    // 弹得了的按谁近、面朝谁来分。推着大件是专程来的，要压过“松手”。
+    t.pri = t.block || t.ride ? K.rest : h?.drive ? K.first : 0;
+    if (t.block) return 2;
     if (t.ride) t.sub = L('推方向跳，松手朝车尾跳','Steer to jump. Release to aim for the van.');
     return 1;
   }
@@ -137,7 +142,7 @@ export default class Tramp {
     for (const g of S.guards.list) { if (g.state === 'gone' || g.stun > 0 || g.y > 0.3) continue; const dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz) || 1; if (d > IN) continue; const sp = Math.hypot(g.vx || 0, g.vz || 0), ux = sp > 0.6 ? -g.vx / sp : dx / d, uz = sp > 0.6 ? -g.vz / sp : dz / d; const cape = g.state==='cape';
       if (S.guards.down(g, cape ? KIT.cape.stun : K.stun, 'tramp', ux * K.back * 1.9, uz * K.back * 1.9, cape ? KIT.pair.toss : 6.5)) { if (cape) link(S,'capeBed',this); t++; S.ui.floatAt(_v.set(g.x, 2.4, g.z), S.camera, L('弹飞！', 'Boing!'), 'good', 1.2); } }
     if (t) { this.n.guards += t; this.pops += t; this._boing(1.4, 0.8); S.fx.emit('star', _v.set(this.x, 0.8, this.z), 10, { speed: 3, up: 3 }); if (this.pops >= K.pops) return this._burst(); }
-    if (h?.drive) { const p = h.p, x = p?.x ?? P.pos.x, z = p?.z ?? P.pos.z; if (this._step('cart', x, z, 1.1)) { this._boing(1.3, 0.7); S.engine.shake(0.3); if (p) { p.vx *= 0.35; p.vz *= 0.35; p.tilt = 0.25; } } }
+    if (h?.drive) { const p = h.p, x = p?.x ?? P.pos.x, z = p?.z ?? P.pos.z; if (this._step('cart', x, z, 1.1)) { const no = this._reason(h) || !this.plan && miss(this); if (no) S.floatP(no,'info',.85); this._boing(1.3, 0.7); S.engine.shake(0.3); if (p) { p.vx *= 0.35; p.vz *= 0.35; p.tilt = 0.25; } } }
     else if (this._step('me', P.pos.x, P.pos.z)) { this.hopT = 0.42; this._boing(0.8, 1.15); if (h?.kind === 'stack') { const a = S.rng() * 6.28; h.vx += Math.cos(a) * 1.3; h.vz += Math.sin(a) * 1.3; } }
     for (const w of S.api.crew?.list || []) if (this._step(w, w.x, w.z)) { S.api.crew.hop(w); this._boing(0.6, 1.3); }
   }
