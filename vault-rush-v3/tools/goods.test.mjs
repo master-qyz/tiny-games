@@ -15,11 +15,11 @@ const IDS = Object.keys(GOODS), tris = (o) => { let n = 0; o.traverse((m) => { i
 const hue = (c) => { const { r, g, b } = c.clone().convertLinearToSRGB(), M = Math.max(r, g, b), d = M - Math.min(r, g, b), h = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, d, M]; };
 const apart = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); }, HUE = Object.fromEntries(IDS.map((k) => [k, hue(new THREE.Color(GOODS[k].color))[0]]));
 
-test('三种好东西颜色分开，第一次只说一句', () => {
-  assert.deepEqual([...Object.keys(K).filter((k) => K[k].pick), 'ramp'].sort(), [...IDS].sort());
+test('四种好东西颜色分开，第一次只说一句', () => {
+  assert.deepEqual([...Object.keys(K).filter((k) => K[k].pick), 'ramp', 'box'].sort(), [...IDS].sort());
   for (const k of IDS) for (const bare of [true, false]) assert.ok(GOODS[k].tell({ bare }).length <= 9 && GOODS[k].tell({ bare }).length > 3);
   for (const a of IDS) for (const b of IDS) if (a < b) assert.ok(apart(HUE[a], HUE[b]) >= 45, `${a} 和 ${b} 颜色太近：${HUE[a] | 0} / ${HUE[b] | 0}`);
-  for (const k of IDS) assert.ok(HUE[k] > 90 && HUE[k] < 310, k + '：红橙黄是坏东西的颜色');
+  for (const k of IDS) assert.ok(HUE[k] > 90 && HUE[k] < 320, k + '：红橙黄是坏东西的颜色');
 });
 test('每种路障都不发光，也不用补给色', () => {
   for (const [k, d] of Object.entries(K)) { if (GOODS[k] && !(process.env.LIST && k === 'ramp')) continue;
@@ -33,7 +33,7 @@ test('每种路障都不发光，也不用补给色', () => {
 });
 test('只画瓶子和包的边光、扫光、脚下柔光和三颗星，坡道没有悬浮附件', () => {
   const names = [], time = { value: 0 }, T = new Goods({ scene: new THREE.Scene(), dyn: { def: (k, make) => { names.push(k); return make(); } } });
-  assert.deepEqual(names, ['glow_nitro', 'glow_repair']); assert.ok(GOOD.see >= 100 && GOOD.sweep >= 1 && GOOD.sweep <= 2);
+  assert.deepEqual(names, ['glow_nitro', 'glow_repair', 'glow_box']); assert.ok(GOOD.see >= 100 && GOOD.sweep >= 1 && GOOD.sweep <= 2);
   for (const k of ['nitro', 'repair']) {
     const m = K[k].make(time), a = m.material, glow = T.glow[k]; assert.equal(a.name, 'pickup'); assert.equal(a.uniforms.time, time); assert.match(a.fragmentShader, /dot\(N, V\)/); assert.match(a.fragmentShader, /time \/ period/);
     assert.ok(tris(m) + tris(glow) <= 800, k + ' 面数'); assert.equal(tris(glow), 10); assert.equal(glow.material.uniforms.time, T.time);

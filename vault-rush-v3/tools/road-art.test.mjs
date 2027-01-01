@@ -10,7 +10,7 @@ for(const id of ['x_fire','x_icecream','x_glass','x_donut','x_carts','x_wedding'
   for(const tag of ['','_far']) register((await import('../src/art/gpt/'+id+tag+'.js')).default);
 }
 const { Dyn } = await import('../src/escape/bodies.js'), { crossArt, detail, rollRing } = await import('../src/escape/crossArt.js'), { parcelArt } = await import('../src/escape/parcelArt.js');
-const { CROSS:K } = await import('../src/data/tune.js'), g = {dyn:new Dyn(new THREE.Group())}, X = crossArt(g), A = parcelArt(g);
+const { CROSS:K } = await import('../src/data/tune.js'), g = {dyn:new Dyn(new THREE.Group()), obs:{goods:{time:{value:0}}}}, X = crossArt(g), A = parcelArt(g);
 const geo = pool=>pool.meshes[0].geometry, bounds = p=>geo(p).boundingBox, size = p=>bounds(p).getSize(new THREE.Vector3()), tris = p=>geo(p).index.count/3;
 
 test('甜甜圈绕孔心滚，两边横穿时糖霜都在来车这面',()=>{

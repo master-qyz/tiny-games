@@ -6,7 +6,7 @@ import { ESCAPE, GOOD as K } from '../data/tune.js';
 export const GOODS = {
   nitro: { name: L('氮气瓶', 'Nitro bottle'), color: '#15ccff', tell: () => L('撞蓝瓶补氮气', 'Blue bottle refills nitro') },
   repair: { name: L('修车包', 'Repair kit'), color: '#31ee77', tell: () => L('撞绿包修车', 'Green kit repairs the van') },
-  box: { name: L('快递箱', 'Mystery box'), color: '#d66bff' }, // 打开是什么由 mods/road/parcel.js 管，这里只借它的光
+  box: { name: L('快递箱', 'Mystery box'), color: '#ff5cd0', tell: () => L('撞问号箱拆快递', 'Hit the ? box') }, // 打开是什么由 mods/road/parcel.js 管，这里只借它的光。品红跟坡道的紫要分得开
   ramp: { name: L('坡道', 'Ramp'), color: '#b566ff', tell: (g) => g.bare ? L('冲上坡道起飞', 'Hit the ramp to jump') : L('冲上坡道赚奖金', 'Jump the ramp for cash') },
 };
 
