@@ -5,7 +5,7 @@ export const BENCH = { copy: [40, 15], // 复制出去的慢帧：真玩留几�
   road:15000, street:6000, sharp:.95,
   drive:{seed:5,ch:6,runs:9,gear:'fair',stars:3,approach:170,turn:60,steer:.3,damp:.08,curve:.018,intro:3,settle:18},
   // 正式体检把时间留给三段实玩。旧版控制组只供离线脚本复核旧数据。
-  live:{order:'ABFAGA',arrival:3500,warm:350,round:2100,budget:97000,reserve:62000,settle:3},
+  live:{order:'ABFAGA',arrival:3500,warm:350,round:2100,budget:97000,reserve:62000,settle:3,limit:200000}, // budget 只用来分前面几项对照的时长；limit 才是硬上限，机器再慢也尽量让三段实玩跑完
   check: { order:'ABCDEFAGHIJKLOPA', warm:500, round:2600, contrast:4000, budget:97000, reserve:33000, settle:3 },
   stable: .98, drift: .1, slack: .02,
   gain: 1.2, near: .94, busy: .55, minFrames: 12, trim: .1,

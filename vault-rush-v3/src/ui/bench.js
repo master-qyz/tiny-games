@@ -431,7 +431,7 @@ export async function checkup(game,at) {
       if (signal.stop) at=performance.now();
       Object.assign(signal,{stop:null,w:e.w,h:e.h});
       // 极慢设备若连进场都超时，走同一条收场路径，不能拿残缺的样本当完整体检。
-      clearTimeout(timer);timer=setTimeout(()=>{signal.stop ||= 'timeout';},Math.max(0,at+B.live.budget-performance.now()));
+      clearTimeout(timer);timer=setTimeout(()=>{signal.stop ||= 'timeout';},Math.max(0,at+B.live.limit-performance.now()));
       result=await testBank(game,signal,at);
       if(result && !signal.stop){
         const n=result.rows.length+1;signal.progress(n,n);
