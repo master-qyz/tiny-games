@@ -8,7 +8,7 @@ i=0; refs=""; for r in "$@"; do i=$((i+1)); cp "$r" "$d/ref$i.${r##*.}"; refs="$
 p="Generate exactly ONE image with your image generation tool. Use ImageName \"$id\". Do nothing else. Do not write code or other files."
 [ -n "$refs" ] && p="$p Use these files in the current directory as image inputs:$refs."
 cd "$d"; printf '%s\n\n%s\n' "$p" "$(cat "$t")" > ask.txt
-timeout 900 agy -p "$(cat ask.txt)" --mode accept-edits --add-dir "$d" > say.txt 2> err.txt || true
+timeout 900 agy -p "$(cat ask.txt)" --model "${M:-gemini-4-carbon-high}" --mode accept-edits --add-dir "$d" > say.txt 2> err.txt || true
 f=$(find "$HOME/.gemini/antigravity-cli/brain" -name "${id}_*" -not -path '*tempmedia*' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-)
 if [ -z "$f" ]; then echo "没出来。它说：" >&2; tail -c 600 say.txt >&2; tail -c 600 err.txt >&2; exit 1; fi
 cp "$f" "$out/$n.jpg"; rm -rf "$d"; ls -la "$out/$n.jpg"

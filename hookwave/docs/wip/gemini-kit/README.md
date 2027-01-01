@@ -1,6 +1,15 @@
-# 让 Gemini 一起干活
+# 让 Gemini 和 GPT 一起干活
 
-用的是用户自己的谷歌会员额度，走谷歌的命令行工具 agy（Antigravity CLI），不用密钥，不另外花钱。GPT 那份在 `../logo-kit/gen.sh`，要先 `codex login --device-auth`。
+**用户要求：两边都用最强的型号、最高的档位。** 出图两边各出一版，并排给他挑。
+
+| | 最强型号 | 最高档 | 怎么知道的 |
+|---|---|---|---|
+| Gemini | `gemini-4-carbon-high` | 它只到 high | 谷歌把 Carbon 叫“我们最强的”；Neon 档位多一级（xhigh），但型号低一级 |
+| GPT | `gpt-6.3-astra` | `ultra`（写稿）、`max`（出图） | `~/.codex/models_cache.json` 里列着，默认只是 medium |
+
+型号会换代，隔一阵用 `agy models` 和上面那个文件再看一眼。画画的工具两边都是固定的，能挑的只是指挥它画的那个型号。
+
+用的是用户自己的会员额度，不用密钥，不另外花钱。Gemini 走谷歌的命令行工具 agy（Antigravity CLI），GPT 走 codex。下面先说 Gemini，GPT 在最后。
 
 ## 装
 
@@ -41,7 +50,7 @@ draw.sh 名字 说明.txt 参考图1.jpg 参考图2.jpg     # 存成当前目录
 ## 写稿、提意见
 
 ```bash
-write.sh 要求.txt 结果.md     # 默认 gemini-4-neon-xhigh，想得久、写得细
+write.sh 要求.txt 结果.md     # 默认最强型号 gemini-4-carbon-high
 ```
 
 几分钟到十几分钟，写完才一次吐出来，中间是空文件，别以为坏了。放后台跑。别的型号用 `agy models` 看。
@@ -51,3 +60,19 @@ write.sh 要求.txt 结果.md     # 默认 gemini-4-neon-xhigh，想得久、写
 ## 额度
 
 `agy usage` 看剩多少，五小时和一星期各算一次。四张图加几次试跑，用掉约 1%。
+
+## GPT
+
+```bash
+npm i -g @openai/codex
+tmux new-session -d -s gpt -x 400 -y 50 "codex login --device-auth; sleep 9999"
+tmux capture-pane -p -J -t gpt     # 把链接和那串码发给用户，15 分钟内有效；他在网页上填，不用发回来
+codex login status
+
+draw-gpt.sh 名字 说明.txt 参考图1.jpg     # 存成 名字.png，1536×1024。默认 max 档，换档在前面加 E=xhigh
+write-gpt.sh 要求.txt 结果.md              # 默认 ultra 档，要等很久，放后台
+```
+
+同一份说明给两边，GPT 更听“不要描边”，颜色更亮，动作更冲；Gemini 更像绘本。
+
+`codex login status` 没登录时说的是 “Not logged in”，别只搜 “logged in”。

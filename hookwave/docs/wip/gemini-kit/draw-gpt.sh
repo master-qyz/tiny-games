@@ -5,6 +5,6 @@ n=$1; t=$(realpath "$2"); shift 2; out=$PWD; d=$(mktemp -d); a=(); i=0
 for r in "$@"; do i=$((i+1)); cp "$r" "$d/ref$i.${r##*.}"; a+=(-i "$d/ref$i.${r##*.}"); done
 cd "$d"
 { cat "$t"; echo; echo "The attached images are ref1, ref2, … in order. Generate exactly one image with your image generation tool, then copy the final PNG to ./$n.png in the current directory. Do nothing else."; } \
-  | timeout 900 codex exec -c approval_policy='"never"' -s workspace-write --skip-git-repo-check "${a[@]}" -o say.md - > log.txt 2>&1 || true
+  | timeout 900 codex exec -m gpt-6.3-astra -c model_reasoning_effort="\"${E:-max}\"" -c approval_policy='"never"' -s workspace-write --skip-git-repo-check "${a[@]}" -o say.md - > log.txt 2>&1 || true
 [ -s "$n.png" ] || { echo "没出来。它说：" >&2; tail -c 800 log.txt >&2; exit 1; }
 cp "$n.png" "$out/"; rm -rf "$d"; ls -la "$out/$n.png"
