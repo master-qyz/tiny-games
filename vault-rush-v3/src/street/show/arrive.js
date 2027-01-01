@@ -115,7 +115,7 @@ export function playlist(home, more = {}) {
   solo.forEach((u, i) => out.push(home.first && u.id === 'noodle' ? lightUp(u) : unveil(u, { pri: 10 + i / 10 }))); if (rest.length === 1) out.push(unveil(rest[0], { pri: 11 })); else if (rest.length) out.push(unveilAll(rest, { pri: 12 }));
   if (more.present) out.push(at(more.present, home, 13)); if (home.box) out.push(boxCat({ pri: 21 })); if (home.reacts?.length) out.push(at(more.reacts, home, 30)); out.push(at(more.hanglamp, home, 35)); if (home.news) out.push(at(more.news, home, 40)); if (relic) out.push(bringHome(relic, { pri: 50 })); late.forEach((u, i) => out.push(unveil(u, { pri: 51 + i / 10 })));
   if (home.opening) out.push(unveil(home.opening,{ pri:52 }));
-  if (home.part || home.fake) out.push(at(more.install, home, 60)); if (home.kit) out.push(combine(home.kit, { pri: 70, items: [{ k: 'set', id: home.kit }] })); if (home.tierUp) out.push(tierUp(home.tierUp)); out.push(tidy({ both: !!home.tierUp })); return out.filter(Boolean);
+  if (home.part || home.fake) out.push(at(more.install, home, 60)); if (home.kit) out.push(combine(home.kit, { pri: 70, items: [{ k: 'set', id: home.kit }] })); if (home.tierUp) out.push(tierUp(home.tierUp)); if (more.invite) for (const item of home.invites || []) out.push(more.invite(item)); out.push(tidy({ both: !!home.tierUp })); return out.filter(Boolean);
 }
 const at = (make, home, pri) => { const s = typeof make === 'function' ? make(home) : make; if (s) s.pri ??= pri; return s || null; };
 export { advance };

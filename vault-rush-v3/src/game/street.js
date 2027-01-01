@@ -42,7 +42,7 @@ export function homecoming(d, snap) {
   // 新店照常营业，伙计也马上能上车。挤在一起就推迟看报，刊号、照片素材和存档里的出版顺序不变。
   const issue = snap ? pickHeadline(d, snap) : null, prev = d.street.news.at(-1), pending = prev && d.seen['news:later'] === prev.no && issue && prev.no !== issue.no;
   const later = issue && unveils.length + q.filter((x) => ['part', 'box', 'relic'].includes(x.k)).length + 1 >= STREET.newsLater;
-  return { issue, later, snap: s, first: box, opening: of('opening'), unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: pending ? prev : later ? null : issue, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
+  return { issue, later, invites: q.filter((x) => x.k === 'invite' && d.seen['invite:' + x.id] === 1), snap: s, first: box, opening: of('opening'), unveils, relic: of('relic'), kit: of('set')?.id || null, box, part: of('part'), fake: !!of('fake'), tierUp: now > was ? now : null, news: pending ? prev : later ? null : issue, reacts: snap && !snap.busted && !snap.quit && !box ? reacts(d, s) : [], notes: q.filter((x) => TALK.includes(x.k)) };
 }
 /** 进街记账：第几次回街、第几档、街坊这回学了哪件。先记下再演——演出靠倒回去的副本，演到一半关网页也不差结果。back = 是打完一单回来的；home = homecoming 的结果 */
 export function visit(state, back = true, home = null) { const d = state.d ?? state; if (back) d.street.visit++;

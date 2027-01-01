@@ -161,6 +161,7 @@ function clamp(d) {
   const f = s.finale; f.act = int(f.act, 0, 4); if ('flew' in f) f.flew = int(f.flew); f.minis = strs(f.minis); f.fails = [0, 1, 2].map((i) => int(f.fails[i]));
   d.wars = objs(d.wars).slice(-20); d.recent = strs(d.recent).slice(-5);
   const sp = d.special; sp.open = strs(sp.open, has(SPECIALS)); nums(sp.done, has(SPECIALS)); for (const k of ['card', 'kept']) if (typeof sp[k] !== 'string' || !Object.hasOwn(SPECIALS, sp[k])) sp[k] = null; sp.n = num(sp.n); if (typeof sp.last !== 'string') sp.last = null;
+  if ('spare' in sp) sp.spare = strs(Array.isArray(sp.spare) ? sp.spare : [], (k) => sp.open.includes(k) && k !== sp.card && k !== sp.kept);
   const k = d.kit; k.sets = [0, 1, 2].map((i) => setOf(k.sets[i])); k.sets[0] ||= setOf({}); k.cur = int(k.cur, 0, 2); if (!k.sets[k.cur]) k.cur = 0;
   for (const set of k.sets) if (set) { const a = fix(d,set,{ force:true }); set.items = a.items; set.crew = []; }
   for (const m of Object.keys(d.skill.n)) d.skill.n[m] = num(d.skill.n[m]); d.skill.has = strs(d.skill.has);

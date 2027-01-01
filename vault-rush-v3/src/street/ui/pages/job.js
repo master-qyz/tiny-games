@@ -10,7 +10,6 @@ import { MINIS, ZERO_CARD } from '../../../data/finale.js';
 import { ITEMS, SCHOOLS, TEXT } from '../../../data/kit.js';
 import { ready } from '../../../data/ready.js';
 import { PLAZA } from '../../../data/street.js';
-import { SPECIAL } from '../../../data/tune/special.js';
 import { FINALE } from '../../../data/tune/story.js';
 import { sheet } from '../../../game/layout.js';
 import { peekRooms } from '../../../game/deal.js';
@@ -18,10 +17,13 @@ import { ECO } from '../../../data/tune/eco.js';
 import { par, photoPay } from '../../../game/eco.js';
 import { advice, fix, kitName } from '../../../game/kit.js';
 import { guess } from '../../../game/guess.js';
-import { ensure, flips, usual } from '../../../game/night.js';
+import { ensure, flips } from '../../../game/night.js';
 import { sites } from '../../../game/progress.js';
 import { createRun, previewHand } from '../../../game/run.js';
-import { hackHint, specialCard } from '../../../game/special.js';
+import { hackHint } from '../../../game/special.js';
+import { jobPick, photos } from '../../../game/invite.js';
+import { INVITES, clue, keep, rule } from '../../../data/invite.js';
+import { tag, waiting } from '../invite.js';
 import { chapterOf } from '../../../game/story.js';
 import { CALM, windOf } from '../../../escape/wind.js';
 import { icon } from '../../../ui/icons.js';
@@ -49,23 +51,55 @@ function takeCell(S, d, c, kit, big) {
 }
 
 export function jobPage(U, o = {}) {
-  const { S, state } = U, d0 = state.d, cards = ensure(d0) || [], six = banks(), extra = cards.map((c, i) => ({ c, i })).filter(({ c }) => !six.some((b) => b.id === c.place)), takes = (S.takes ||= new Set());
-  /** 一格照片：{ place, cards:[第几张], open } */
-  const list = [...six.map((b) => ({ p: b, at: cards.map((c, i) => (c.place === b.id ? i : -1)).filter((i) => i >= 0), open: b.chapter <= Math.min(d0.story.ch, 6) && (b.chapter === 1 || ready('place', b.id)) })), ...extra.map(({ c, i }) => ({ p: placeOf(c.place), at: [i], open: true, extra: true }))];
-  while (list.length > 6 && !list[5].open && list[5] !== list.find((x) => !x.open)) list.splice(5, 1); // 特殊地点挤进来：一排只放得下六张，最远那张问号先收起来
-  S.pick = Math.min(S.pick ?? usual(d0, cards), Math.max(0, cards.length - 1)); // 地点永远按章节排，不挪位。默认停在上回去的那家
-  let sel = Math.max(0, list.findIndex((x) => (o.id ? x.p.id === o.id : x.at.includes(S.pick)))), sync = () => {}, tick = null; if (o.id && list[sel].at.length) S.pick = list[sel].at[0];
+  const { S, state } = U, d0 = state.d, cards = ensure(d0) || [], list = photos(d0,cards), takes = (S.takes ||= new Set());
+  let sel = jobPick(d0,cards,list,S.pick,o.id), sync = () => {}, tick = null;
+  if (!list[sel].at.includes(S.pick)) S.pick = list[sel].at[0] ?? S.pick ?? 0;
+  const pick = (i) => { if (i < 0) return; if (sel === i) return reveal(i); sel = i; U.audio.play('tab'); if (list[i].at.length) S.pick = list[i].at[0]; U.body.scrollTop = 0; show(); };
   const stamps = list.map((x, i) => {
-    const wins = d0.places[x.p.id]?.wins || 0, c = cards[x.at[0]], g = x.at.some((k) => gold(cards[k])), near = !x.open && i === list.findIndex((y) => !y.open);
-    return h('button.stamp' + (x.open ? '.open' : '') + (near ? '.near' : '') + (g ? '.gold' : '') + (c ? '.tonight' : ''), { type: 'button', 'data-focus': 'bank-' + x.p.id, 'data-card': x.at[0] ?? null, 'aria-label': (x.open || near ? x.p.name : L('未知目标', 'Unknown target')) + (c ? L('，今晚有活', ', job tonight') : ''), onclick: () => { if (sel === i) return; sel = i; U.audio.play('tab'); if (x.at.length) S.pick = x.at[0]; U.body.scrollTop = 0; show(); } },
-      h('span.st-print', h('span.stamp-img', url(x.p.id, !x.open, 220, 168)), x.open ? null : h('span.stamp-lock', icon('lock'))), h('span.pin'), wins ? h('span.stamp-ok', icon('check')) : null, c ? h('span.stamp-now', g && c.kind === 'big' ? L('大活', 'The Big Job') : !x.extra && d0.stat.runs && !d0.places[x.p.id]?.runs ? L('新地点', 'New') : L('今晚', 'Tonight')) : null, h('span.stamp-name', x.open || near ? SHORT[(x.extra && c?.script?.mini) || x.p.id] || x.p.name : '？？？'));
+    const wins = d0.places[x.p.id]?.wins || 0, c = cards[x.at[0]], g = x.at.some((k) => gold(cards[k])), near = !x.ticket && !x.open && i === list.findIndex((y) => !y.open);
+    const label = c ? c.kind === 'big' ? L('大活','The Big Job') : !x.extra && d0.stat.runs && !d0.places[x.p.id]?.runs ? L('新地点','New') : L('今晚','Tonight') : x.ticket && x.open ? tag(x.ticket) : '';
+    const name = x.open || near ? SHORT[c?.script?.mini || x.p.id] || x.p.name : '？？？', hint = x.open || near ? x.p.name : x.ticket ? clue : L('未知目标','Unknown target');
+    const props = { type:'button', 'data-focus':'bank-' + (c?.script?.mini || x.p.id), 'data-card':x.at[0] ?? null, 'aria-label':hint + (label ? ' · ' + label : ''), onclick:() => pick(i) };
+    if (x.finale) return h('button.seg.gold',props,icon(c.kind === 'mini' ? 'z_paw' : 'gate_three'),name);
+    return h('button.stamp' + (x.open ? '.open' : '') + (near ? '.near' : '') + (g ? '.gold' : '') + (c ? '.tonight' : '') + (x.ticket ? '.visit' : ''),props,
+      h('span.st-print', h('span.stamp-img', url(x.p.id,!x.open,220,168)),x.open ? null : h('span.stamp-lock',icon('lock'))), h('span.pin'), wins ? h('span.stamp-ok',icon('check')) : null,
+      label ? h('span.stamp-now',label) : null, h('span.stamp-name',name));
   });
-  const strip = h('div.strip', { 'data-hscroll': '', style: { '--n': list.length, ...(list.length > 6 && { gridTemplateColumns: list.map((x) => `minmax(0, ${x.extra ? 1.25 : 1}fr)`).join(' ') }) } }, stamps), detail = h('div.bank'), foot = h('div.go');
-  function show(quiet = false) { const x = list[sel]; tick = null; stamps.forEach((s, i) => { s.classList.toggle('sel', i === sel); s.setAttribute('aria-pressed', String(i === sel)); }); strip.scrollLeft = stamps[sel].offsetLeft + stamps[sel].offsetWidth / 2 - strip.clientWidth / 2; if (x.at.length) { const c = cards[S.pick]; S.game.prefetch('heist', c.place, c); [sync, tick] = openCard(U, x, cards, c, detail, foot, () => show(true)); } else sync = x.open ? idle(U, x, cards, detail, foot, () => { sel = list.findIndex((y) => y.at.length); S.pick = list[sel].at[0]; show(); }) : locked(U, x, list, detail, foot); if (!quiet) kick(detail, 'swap'); sync?.(); }
+  // 小活和零号金库还是各点各的，单独占一行，不挤掉照片。
+  const count = list.filter((x) => !x.finale).length, strip = h('div.strip',{ 'data-hscroll':'',style:{ '--n':count } },stamps.slice(0,count)), finale = count < list.length ? h('div.strip.pair.acts',stamps.slice(count)) : null, detail = h('div.bank'), foot = h('div.go');
+  // 横屏排得下就不用指路。小屏两头隔得太远，给没露出来的活留个入口。
+  const jumps = [-1,1].map((sign) => h('button.job-jump',{ type:'button',hidden:true,onclick:() => pick(off(sign)) },sign < 0 ? L('‹ 今晚','‹ Tonight') : L('今晚 ›','Tonight ›'))), tip = h('span',L('挑一家，进去，搬空，跑路','Pick one. Get in, empty it, get out'));
+  function off(sign) {
+    const edge = strip.scrollLeft + (sign > 0 ? strip.clientWidth : 0), outside = (s) => sign > 0 ? s.offsetLeft + s.offsetWidth > edge : s.offsetLeft < edge;
+    return list.findIndex((x,i) => i < count && x.at.length && outside(stamps[i]));
+  }
+  function arrows() { jumps[0].hidden = off(-1) < 0; jumps[1].hidden = off(1) < 0; tip.hidden = !jumps[0].hidden || !jumps[1].hidden; }
+  strip.onscroll = arrows;
+  // 挂到面板以后才能量。先保选中，再尽量带上今晚有活的几家；玩家自己滑过就别拉回去。
+  let width = 0;
+  function reveal(i) {
+    width = strip.clientWidth; if (!width) return; arrows(); if (strip.scrollWidth <= width) return;
+    const active = stamps.slice(0,count).filter((s) => s.classList.contains('tonight')), here = i < count ? stamps[i] : active[0]; if (!here) return;
+    const pad = parseFloat(getComputedStyle(strip).paddingLeft), left = (s) => s.offsetLeft - pad, right = (s) => s.offsetLeft + s.offsetWidth + pad;
+    let lo = left(here), hi = right(here);
+    for (const s of active.sort((a,b) => Math.abs(a.offsetLeft - here.offsetLeft) - Math.abs(b.offsetLeft - here.offsetLeft))) {
+      const a = Math.min(lo,left(s)), b = Math.max(hi,right(s)); if (b - a <= width) { lo = a; hi = b; }
+    }
+    strip.scrollLeft = (lo + hi - width) / 2; arrows();
+  }
+  strip.addEventListener('focusin',(e) => { const i = stamps.indexOf(e.target); if (i >= 0 && e.target.matches(':focus-visible')) reveal(i); });
+  function show(quiet = false) {
+    const x = list[sel]; tick = null; stamps.forEach((s,i) => { s.classList.toggle(list[i].finale ? 'on' : 'sel',i === sel); s.setAttribute('aria-pressed',String(i === sel)); });
+    if (!quiet) reveal(sel);
+    if (x.at.length) { const c = cards[S.pick]; S.game.prefetch('heist',c.place,c); [sync,tick] = openCard(U,x,cards,c,detail,foot,() => show(true)); }
+    else if (x.ticket) sync = closed(d0,x,detail,foot,() => pick(list.findIndex((y) => y.at.length)));
+    else sync = x.open ? idle(U,x,cards,detail,foot,() => pick(list.findIndex((y) => y.at.length))) : locked(U,x,list,detail,foot);
+    if (!quiet) kick(detail,'swap'); sync?.();
+  }
   show(true);
   return {
-    title: L('行动', 'Jobs'), sub: L('挑一家，进去，搬空，跑路', 'Pick one. Get in, empty it, get out'), body: [strip, detail], foot, cls: '.p-job', sync: () => sync?.(), update: (dt) => tick?.(dt), note: () => { const ch = chapterOf(state.d); return L(`第 ${ch.n} 章 · ${say(ch.name)}`, `Ch. ${ch.n} · ${say(ch.name)}`); },
-    start: () => foot.querySelector('.btn'), get card() { const c = cards[S.pick]; return c && { ...c, take: takes.has(c.id) }; },
+    title: L('行动', 'Jobs'), sub: h('span.job-tip',tip,jumps), body: [strip, finale, detail], foot, cls: '.p-job', size: () => { if (width !== strip.clientWidth) reveal(sel); }, sync: () => { if (!width) reveal(sel); sync?.(); }, update: (dt) => tick?.(dt), note: () => { const ch = chapterOf(state.d); return L(`第 ${ch.n} 章 · ${say(ch.name)}`, `Ch. ${ch.n} · ${say(ch.name)}`); },
+    start: () => foot.querySelector('.btn'), get card() { const c = list[sel].at.length ? cards[S.pick] : null; return c && { ...c, take: takes.has(c.id) }; },
     keys: { Y: () => detail.querySelector('.memo.bounty')?.click() },
   };
 }
@@ -116,9 +150,19 @@ function openCard(U, x, cards, c, detail, foot, again) {
 }
 /** 特殊地点那一条：去过几次、头一回得手送什么、这张卡会不会过期。[图标, 小字, 标题, 说明] */
 function special(d, place) {
-  const n = d.special.done[place] || 0, q = specialCard(d), kit = Object.keys(ITEMS).find((id) => ITEMS[id].from?.[0] === place && ready('kit', id)), deco = Object.values(PLAZA).find((p) => p.gift === place && ready('plaza', p.id)), all = [kit && TEXT[kit].name, deco?.name].filter(Boolean).join(L('、', ' + '));
-  const label = L('特殊地点', 'Special place') + ' · ' + (q?.id === place ? L(...q.seen) : L('第一次去', 'First visit')); if (n) return ['star', label, L('不急，这张卡一直留着', 'No rush, this card keeps'), L(`用掉它，再抢 ${SPECIAL.every} 单银行来下一张`, `Use it, then rob ${plural(SPECIAL.every, 'bank')} for the next one`)];
-  return [kit || 'star', label, all ? L(`得手就送：${all}`, `Pull it off and keep: ${all}`) : placeOf(place).sub, L('不急，这张卡一直留着，没得手也不收走', 'No rush, this card keeps, even if the job goes wrong')];
+  const n = d.places[place]?.runs || d.special.done[place] || 0, kit = Object.keys(ITEMS).find((id) => ITEMS[id].from?.[0] === place && ready('kit', id)), deco = Object.values(PLAZA).find((p) => p.gift === place && ready('plaza', p.id)), all = [kit && TEXT[kit].name, deco?.name].filter(Boolean).join(L('、', ' + '));
+  const label = L(`特殊地点 · 去过 ${n} 次`,`Special place · ${plural(n,'visit')}`), won = d.special.done[place];
+  return [!won && kit || 'star',label,!won && all ? L(`得手就送：${all}`,`Pull it off and keep: ${all}`) : L('票不过期，想去再去','No rush. This ticket keeps.'),INVITES[place].play + L('',' ') + (won ? rule(d.special.open.length > 1) : keep)];
+}
+/** 休息时也能翻到这份案卷。没接到过邀请，只留一个剪影。 */
+function closed(d,x,detail,foot,back) {
+  const b = x.p, rec = d.places[b.id] || {}, n = rec.runs || d.special.done[b.id] || 0, a = INVITES[b.id], t = x.ticket;
+  const photo = h('div.photo',url(b.id,!x.open,1120,240),h('div.photo-t',title(x.open ? b.name : L('神秘来客','A mystery guest'))),x.open ? stampMark(t.left ? L('歇业中','CLOSED') : L('已留票','Reserved')) : h('div.photo-lock',icon('lock')));
+  fill(detail,h('div.file.visit-file',photo,x.open ? h('div.visit-stats',cell(L('去过','Visits'),h('b',L(`${n} 次`,String(n)))),cell(L('最佳一单','Best run'),h('b.num',money(rec.best || 0))),cell(L('镇店货','The Showpiece'),h('b',rec.jack ? L('已到手','Got it') : L('未到手','Not yet')))) : null),
+    h('div.memo.visit-wait',icon(x.open ? 'moon' : 'rl_any'),h('div',h('b',x.open ? waiting(d,b.id,t) : clue),h('p',x.open ? a.wait : L('在银行里找到老物件，带回老街。','Find relics in banks and bring them back to Old Street.')))),
+    x.open ? h('p.visit-play',a.play) : null,x.open ? prize(b,!!rec.jack) : null);
+  fill(foot,h('button.btn.go-btn.no',{ type:'button','data-focus':'go',onclick:back },h('span',L('看今晚的活',"Tonight's jobs")),icon('arrow')));
+  return null;
 }
 /** 风声：这家搬过几次、车多显眼，路上警察就多几成，钱也多几成 */
 function heat(d, c) { const w = c.kind === 'chain' ? CALM : windOf(d, c.place); if (!w.lv) return null; return h('div.sec.heat', icon('siren'), h('div.sec-l', h('b', L('风声', 'Heat'), h('small', w.name)), h('span', w.tip)), h('div.heat-r', h('i.heat-lv', { role: 'img', 'aria-label': `${w.lv}/${w.max}` }, Array.from({ length: w.max }, (_, i) => h('i' + (i < w.lv ? '.on' : '')))), h('small.heat-why', w.why.map((x) => x.text).join(L('，', '. '))))); }

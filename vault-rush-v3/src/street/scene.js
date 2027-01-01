@@ -50,6 +50,7 @@ import { festDue } from './lampbook.js';
 import { prepareHaul } from './ui/haul.js';
 import { mountResult } from './ui/result.js';
 import { bankCard, foundCard, giftCard, gifts, payCard, upCard } from './ui/unlock.js';
+import { inviteCards, newTicket } from './ui/invite.js';
 import { backfill, untold } from './ui/found.js';
 import { tell, words } from './ui/said.js';
 import { ShellCam } from './ui/view.js';
@@ -156,7 +157,7 @@ export class StreetScene {
   _free(to = {}) {
     if (this.rest?.length) { this.to = to; this.paid = true; this._closeTicket(); this._rest(); this.runner.skipAll(); if (this.mode !== 'home') return; } // 还有几段没演：直接摆到演完的样子
     if (festDue(this.state.d) && !this.feted) { this.to = to; this.paid = true; this._closeTicket(); this._mode('home'); this._lock(); this.feted = 1; return; } // 十盏都亮了、灯会那晚还没放过：下一帧起放，放完再逛（不在这儿直接放：跳过全部的时候会把它一起跳掉）
-    focus.lock(false); this._mode('free'); this.earned = this.paid = true; this._closeTicket(); Object.assign(this.live, copy(this.state.d)); this.hud.lampOff(); if (!this.cam.over) this.cam.home(); this.talk.hush(); this.hud.roll.set(this.state.d.cash); this.audio.music('hub', .6); this._band(); this.wish = null; this.cards = this.home && !this.home.first ? gifts(this.state.d, this.home.unveils).map((g) => (done) => giftCard(this, g, done)) : []; const said = this._news(); this._moved(); this._found(); this.hud.begin();
+    focus.lock(false); this._mode('free'); this.earned = this.paid = true; this._closeTicket(); Object.assign(this.live, copy(this.state.d)); this.hud.lampOff(); if (!this.cam.over) this.cam.home(); this.talk.hush(); this.hud.roll.set(this.state.d.cash); this.audio.music('hub', .6); this._band(); this.wish = null; this.cards = this.home && !this.home.first ? gifts(this.state.d, this.home.unveils).map((g) => (done) => giftCard(this, g, done)) : []; const said = this._news(); this._moved(); this._found(); inviteCards(this); this.hud.begin();
     const { d } = this.state, best = !to.page && this.home && d.stat.runs ? advise(d)[0] : null, shop = this.home && (this.snap?.returned || this.home.opening?.id), early = this.home && ['','gear','van','skill'][d.stat.runs], at = shop ? { page:'street',item:shop } : early ? { page:early } : best?.ok ? pageOf(best.key) : null; this.page = null; const first = () => { if (this.mode === 'free' && !this.page) this.open(to.page || at?.page || 'job', { id: to.item || at?.item || null, quiet: true }) || this.open('job',{ quiet:true }); }; if (said) this.after = { t: said, go: first }; else first(); // 正中间有大横幅：等它收了再开面板、弹卡，两样别叠着。这会儿自己点开了哪页就听他的
   }
   /** 从上一版存档过来的：先弹一张小卡，说清装备怎么改的、退了多少钱、补了几点技能点。只弹一次 */
@@ -166,7 +167,7 @@ export class StreetScene {
   /** 不单独演的那几条（新的一章、特殊地点有消息、帽兜），提一句就划掉。返回正中间那条横幅要亮几秒，没有就是 0 */
   _news() {
     const { state, ui } = this, q = state.d.street.show.slice(); let up = 0; if (!q.length) return 0; for (const x of q) {
-      if (x.k === 'chapter' && x.ch < 7 && ready('place', banks().find((b) => b.chapter === x.ch)?.id)) this.cards.push((done) => bankCard(this, x.ch, done)); else if (x.k === 'chapter') { up = 2.6; ui.banner(L(`第 ${x.ch} 章`, `Chapter ${x.ch}`), L('街上能修的又多了几处', 'More of the street can be fixed'), 'gold', up * 1000); } else if (x.k === 'special') this.note.push([L('路牌下面多了张小纸条，今晚有别的地方可去', 'New note on the signpost: somewhere else to go tonight')]); else if (x.k === 'gift') this.note.push([L('老朋友，帽兜给你留着呢', 'Kept your old hood for you.'), 'gold']); shown(state, x);
+      if (x.k === 'chapter' && x.ch < 7 && ready('place', banks().find((b) => b.chapter === x.ch)?.id)) this.cards.push((done) => bankCard(this, x.ch, done)); else if (x.k === 'chapter') { up = 2.6; ui.banner(L(`第 ${x.ch} 章`, `Chapter ${x.ch}`), L('街上能修的又多了几处', 'More of the street can be fixed'), 'gold', up * 1000); } else if (x.k === 'special') newTicket(this, x.id); else if (x.k === 'gift') this.note.push([L('老朋友，帽兜给你留着呢', 'Kept your old hood for you.'), 'gold']); shown(state, x);
     } state.touch(); return up;
   }
   /** 去“行动”：演出没完，第一下先全跳完 */

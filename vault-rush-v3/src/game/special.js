@@ -1,4 +1,4 @@
-// 特殊地点去的机会，和今晚那里什么样。纯函数，只碰 save.special = { open, done, n, card, kept, last, seed }；card / kept 存地点 id。
+// 特殊地点去的机会，和今晚那里什么样。纯函数，票记在 save.special = { open, done, n, card, kept, spare?, last, seed }；card / kept 存地点 id。
 // 一套老物件凑齐 → 开一处，下一单就能去；以后每打三单银行给一张卡，最多攒一张，不过期。中途退出什么都不算，由 settle 不叫这里来保证。
 // seed 是手里这张卡的种子，28 位以内：高 26 位随机，低 2 位记“上次赌场是哪种夜”（0 = 没去成过），这样抽下一种夜晚只看种子，不用另存。
 import { L } from '../i18n.js';
@@ -20,7 +20,10 @@ export function nightKind(seed) { const last = seed & 3; if (!last) return 'nor'
 /** 一套凑齐：开一处、换上它的卡；手里那张先收进 kept。还没上线、还没做好的不开，等它好了由 onBankJob 补 */
 export function onSet(save, setId) {
   const s = save.special, id = ORDER.find((k) => SPECIALS[k].set === setId); if (!id || !can(id) || s.open.includes(id)) return;
-  s.open.push(id); const old = [s.card, s.kept].filter((k) => k && k !== id); s.kept = old.find((k) => !done(s, k)) || old[0] || null; give(save, id); // 只留得下一张：先留还没去成过的
+  // 还没用完又凑齐好几套，旧票按原来的优先级收好。恢复旧票不算又开了一处。
+  const old = [s.card, s.kept, ...(s.spare || [])].filter((k) => k && k !== id); s.kept = old.find((k) => !done(s, k)) || old[0] || null;
+  if (old.length > 1) s.spare = old.filter((k) => k !== s.kept);
+  s.open.push(id); give(save, id); save.seen['invite:' + id] = 1; save.street.show.push({ k: 'invite', id });
 }
 /** 打完一单银行（成败都算，中途退出不算）：手里没有卡才数，满三单给一张 */
 export function onBankJob(save) {
@@ -33,7 +36,7 @@ export const pickPlace = (save, rng) => { const s = save.special, open = s.open.
 export function onSpecialEnd(save, id, ok, n) {
   const s = save.special, first = !done(s, id), went = ok && n > 0, mine = s.card === id && (save.out?.card?.kind ?? 'special') === 'special'; // 点灯那晚去的是固定的一晚，不用手里这张卡
   if (went) s.done[id] = done(s, id) + 1; s.last = id; if (!mine || (first && !went)) return;
-  const code = id === 'casino' ? KINDS.indexOf(nightKind(s.seed)) + 1 : s.seed & 3, back = s.kept; s.card = s.kept = null; s.n = 0; reseed(save, code); if (back && can(back)) s.card = back; // 被新地点顶掉的那张，去完立刻还回来
+  const code = id === 'casino' ? KINDS.indexOf(nightKind(s.seed)) + 1 : s.seed & 3, back = s.kept; s.card = null; s.kept = s.spare?.shift() || null; if (!s.spare?.length) delete s.spare; s.n = 0; reseed(save, code); if (back && can(back)) s.card = back; // 被新地点顶掉的那张，去完立刻还回来
 }
 
 const two = (x) => Math.round(x * 100) / 100;

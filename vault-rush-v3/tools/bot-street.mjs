@@ -18,7 +18,10 @@ import { cli, isMain, host, launch, loadBots, ROOT, SCREENS } from './drive.mjs'
 const OPEN_ALL = () => import('/src/data/ready.js').then(({ SOON }) => { for (const k of [...SOON]) if (/^(shop|plaza|kit|relic):/.test(k)) SOON.delete(k); });
 /** 在页面里换一份存档进街。edit 是改存档的函数 */
 const DRESS = async ({ edit, mode }) => { const V = __vr, { fresh } = await import('/src/game/fresh.js'), d = fresh(5); (0, eval)(`(${edit})`)(d); V.state._swap(d); await V.go('street', { mode }); return V.cur.mode; };
-const RICH = (d) => { d.stat.runs = 9; d.stat.wins = 8; d.cash = 45000000; d.story.ch = 7; d.street.shops.noodle = 1; d.street.tier = 1; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve']) d.places[p] = { runs: 3, wins: 3, best: 90000, jack: 1 }; };
+const RICH = (d) => { d.stat.runs = 9; d.stat.wins = 8; d.cash = 45000000; d.story.ch = 7; d.street.shops.noodle = 1; d.street.tier = 1; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve']) d.places[p] = { runs: 3, wins: 3, best: 90000, jack: 1 };
+  // 一级现买现修，二级要单独交货。三家都有失物、都升过二级，才能同时动工试上限。
+  for (const [id, relic] of [['tea','parrot'],['barber','chair'],['grocer','cannon']]) { d.relics.home[relic] = 5; d.street.returned[id] = 6; d.street.shops[id] = 2; }
+};
 /** 真的打一单：银行里机器人搬，路上机器人开，走真的收尾回街。bust：半路算被抓 */
 const JOB = async ({ bust = false, lose = false } = {}) => {
   const V = __vr, wait = async (f, n = 6000) => { const end = Date.now() + 9e4; for (let i = 0; i < n && !f(); i++) { while (V.switching && !f() && Date.now() < end) await new Promise((r) => setTimeout(r, 16)); V.step(1 / 30); if (i % 20 === 0) await new Promise((r) => setTimeout(r, 0)); } return f(); }, idle = () => ({ move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }); await wait(() => V.name === 'heist' && !V.switching && V.cur.phase === 'play', 1200); const S = V.cur, run = S.run, out = {}; if (V.name !== 'heist') return { bad: '不在银行里：' + V.name };
@@ -131,10 +134,13 @@ const P = {
   async pay(c) {
     await c.dress(RICH); const r = await c.st(async () => { const u = __street, d = () => __vr.state.d; await u.run(.4); await u.shut(); const r0 = await u.reach('tea'); await u.run(.6); const page = __vr.cur.page, at = __vr.cur.pane?.id, a = d().cash, r1 = await u.press('.panel [data-focus="s-tea"]', .5); await u.run(.6); const b = d().cash, r2 = await u.press('.panel [data-focus="s-tea"]', .5); await u.run(.6); return { r0, page, at, r1, r2, a, b, e: d().cash, build: d().street.build, wreck: !!__vr.cur.town.chunks.get('tea')?.o?.wreck }; });
     c.ok(r.page === 'street' && r.at === 'tea', '点门上的牌子 → 老街页停在茶馆那一行', r); c.ok(r.r1 === true && r.b < r.a && r.build.length === 1, `按票根：付了 ${r.a - r.b}，动工一处`, r); c.ok(r.e === r.b, '正在盖的那家再按不会再付', r); await c.shot('pay');
-    for (const bust of [false, true]) { const id = bust ? 'barber' : 'tea'; if (bust) { const q = await c.st(async () => __street.buy({ kind: 'shop', id: 'barber', key: 'shop:barber' })); c.ok(q === true, '又动工一处', q); } await c.st(() => __street.depart(0)); const j = await c.job({ bust }), h = await c.st(() => __street.home()); c.ok(j.at === 'street' && h.shows.some((x) => x.startsWith('unveil')) && (await c.st((i) => __vr.state.d.street.shops[i], id)) === 1, `${bust ? '被抓回来' : '打完一单'}，揭幕了`, { j, h }); }
+    for (const bust of [false, true]) { const id = bust ? 'barber' : 'tea'; if (bust) { const q = await c.st(async () => __street.buy({ kind: 'shop', id: 'barber', key: 'shop:barber' })); c.ok(q === true, '又动工一处', q); }
+      c.ok(await c.st((i) => { const { shops,build } = __vr.state.d.street; return shops[i] === 2 && build.length === 1 && build[0].id === i && build[0].to === 3; },id), '付完还在二级，下次回来升三级');
+      await c.st(() => __street.depart(0)); const j = await c.job({ bust }), h = await c.st(() => __street.home()); c.ok(j.at === 'street' && h.shows.includes('unveil:' + id) && (await c.st((i) => __vr.state.d.street.shops[i], id)) === 3, `${bust ? '被抓回来' : '打完一单'}，揭幕了`, { j, h }); }
   },
   async cap(c) {
-    await c.dress(RICH); const r = await c.st(async () => { const u = __street, S = __vr.cur, out = []; for (const id of ['tea', 'barber', 'grocer']) out.push(await u.buy({ kind: 'shop', id, key: 'shop:' + id })); await u.shut(); return { out, n: __vr.state.d.street.build.length, why: S.api.list().filter((x) => x.kind !== 'gear').map((x) => x.why + ':' + x.ok), pins: [...document.querySelectorAll('.sign')].map((e) => e.className) }; });
+    await c.dress(RICH); const r = await c.st(async () => { const u = __street, S = __vr.cur, out = [], { canBuy } = await import('/src/game/eco.js'), ready = (id) => canBuy(__vr.state.d,'shop:' + id), shops = ['tea','barber','grocer'], before = shops.every((id) => ready(id).ok); for (const id of shops) out.push(await u.buy({ kind: 'shop', id, key: 'shop:' + id })); await u.shut(); return { out, before, last:ready('grocer').why, n: __vr.state.d.street.build.length, why: S.api.list().filter((x) => x.kind !== 'gear').map((x) => x.why + ':' + x.ok), pins: [...document.querySelectorAll('.sign')].map((e) => e.className) }; });
+    c.ok(r.before && r.last === 'queue', '三家本来都能修，第三家只因工地满了要等', r);
     c.ok(r.out[0] === true && r.out[1] === true && r.out[2] !== true && r.n === 2, '两处动工，第三处付不了', r); c.ok(r.pins.every((x) => /here/.test(x)) && r.pins.length === 2, '街上只剩两块脚手架牌子', r.pins); await c.shot('cap');
   },
   async resume(c) {

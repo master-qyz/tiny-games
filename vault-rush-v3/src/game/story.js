@@ -138,12 +138,19 @@ function oldBank(save, list) {
   const r = dice(save, 0), last = save.street.snap?.place, pool = list.length > 1 ? list.filter((p) => p.id !== last) : list, rich = pool.filter((p) => RELIC_IDS.some((id) => RELICS[id].from === p.id && !save.relics.home[id] && ready('relic', id)));
   return r.pick(rich.length && r() < STORY.oldRelic ? rich : pool).id;
 }
+/** 上回的特殊地点歇业，沿着账本找最近的银行。小活和零号金库照旧。 */
+export function backBank(d, cards) {
+  const last = d.night.at || d.street.snap?.place;
+  if (!Object.hasOwn(SPECIALS, last) || cards.some((c) => c.place === last || c.kind === 'mini' || c.kind === 'zero')) return null;
+  const six = banks(); for (let i = d.stat.pay.length - 1; i >= 0; i--) { const b = six[d.stat.pay[i][1]]; if (b && b.chapter <= d.story.ch && opened(b.id)) return b.id; }
+  return null;
+}
 /**
  * 今晚有哪几张卡（最多 3 张）：[{ place, kind:'new'|'old'|'special'|'big'|'mini'|'zero', tier, big?, script? }]。点灯那张由灯会自己拿 lampRun
  * 第一章只有信用社，货单出来以前就一张卡，不摆没得选的选择；大活就绪时占“新银行”那张；结局以后两张从六家里抽
  */
 export function offer(save) {
-  const out = deal(save), at = save.night.at, open = banks().some((p) => p.id === at && p.chapter <= Math.min(save.story.ch, 6) && opened(at));
+  const out = deal(save), at = backBank(save, out) || save.night.at, open = banks().some((p) => p.id === at && p.chapter <= Math.min(save.story.ch, 6) && opened(at));
   // 上回去的那家老在，接着去、换一家都由玩家定。交货夜只有一张卡，那晚照旧。排在最后，别的卡种子不变
   if (open && !delivery(save) && !out.some((o) => o.place === at)) out.push({ place: at, kind: 'old', tier: planNight(save, at, 1, { card: { kind: 'bank' } }).tier });
   return out;

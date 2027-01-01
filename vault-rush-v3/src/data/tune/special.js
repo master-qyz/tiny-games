@@ -62,3 +62,10 @@ export const CRANE = {
   clues: { first: 3, later: 2 },            // 第一次、以后各几条线索
   slide: 1.2, fall: 0.3, fallT: 1.2, brake: 0.7, // 松手滑几米、保安滑倒的机会和几秒、推车刹车倍率
 };
+
+// 凑齐一套，街坊从路口走来递票。镜头看向两人中间，竖屏往后让一点。
+export const INVITE = {
+  pri: 90, shot: { yaw: .04, pitch: .15, fov: 32, look: [3.38, 1.48, 12.4], w: 5.6, h: 4, tall: { fov: 39, w: 4.4, h: 5 } },
+  gap: 1.12, face: .88, start: 3.7, speed: 3.25, pan: .65, walk: 1.75, hand: .62, hop: .24, up: -.07, out: .24, small: .8, reach: .4,
+  first: 3.7, ask: 1.9, last: 3.4, // 三句对白各留几秒
+};
