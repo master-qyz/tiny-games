@@ -10,7 +10,7 @@ import { h, clamp, money, damp } from '../core/util.js';
 import { icon } from '../ui/icons.js';
 import { key, keyedText, MOUSECAP } from '../core/keys.js';
 import { LOOT, METHODS } from '../data/loot.js';
-import { BTN, TEXT } from '../data/kit.js';
+import { BTN, TEXT, TOOL_KEYS } from '../data/kit.js';
 import { BAG } from '../data/gear.js';
 import { TIME, TIP } from '../data/tune/heist.js';
 import { PRICE } from '../data/tune/kit.js';
@@ -157,9 +157,9 @@ export class Hud {
   kick(el, name) { if (FX[name]) play(el, name); }
 
   _keys() {
-    this.toolText = {}; const k = (n, t, mouse) => h('span', key(n, { mouse }), n === 'tool' || n === 'tool2' ? (this.toolText[n] = document.createTextNode(t)) : t);
+    this.toolText = {}; const k = (n, t, mouse) => h('span', key(n, { mouse }), TOOL_KEYS.includes(n) ? (this.toolText[n] = document.createTextNode(t)) : t);
     this.e.keys.replaceChildren(k('move', L('移动', 'Move')), k('run', L('奔跑', 'Run')), k('action', L('动作', 'Use'), true), k('throw', L('抛 / 放下', 'Throw / drop'), true));
-    const a = this.S.run.kit; for (const n of ['tool','tool2']) if (a[n]) this.e.keys.append(k(n,BTN[a[n]] || TEXT[a[n]].name));
+    const a = this.S.run.kit; for (const n of TOOL_KEYS) if (a[n]) this.e.keys.append(k(n,BTN[a[n]] || TEXT[a[n]].name));
     if (this.S.haz.flashes != null) this.e.keys.append(this.flashKey = k('flash',BTN.flash));
   }
 
@@ -295,7 +295,7 @@ export class Hud {
       const main = q ? (tap ? [h('div.htwo', row('hold', q.verb), row('tap', tap, '.alt'))] : [h('div.kw', kb('hold'), how('hold')), h('div.htx', h('b', q.verb), h('small', q.sub || t.verb))])
         : t.dim ? [icon(t.busy ? { stack: 'stack', sack: 'toss', art: 'fragile', hook: 'winch' }[H0?.kind] || 'lock' : t.lockIc || 'lock'), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)]
         : t.mode === 'dual' ? [h('div.htwo', row('hold', t.verb), row('tap', t.tap, '.alt'))]
-        : A ? [h('div.htwo', row(t.mode, t.verb), row(A.sec ? 'hold' : 'tap', A.verb, '.alt', A.key || 'throw'))]
+        : A ? [h('div.htwo', row(t.mode, t.verb), t.kind==='tramp' && t.sub ? h('small',t.sub) : null, row(A.sec ? 'hold' : 'tap', A.verb, '.alt', A.key || 'throw'))]
         : [h('div.kw', kb(t.mode), t.mode === 'hold' ? how('hold') : null), h('div.htx', h('b', t.verb), this._count || (t.sub ? h('small', t.sub) : null))];
       const val = t.val ? h('em.num', money(t.val,true)) : t.q ? h('em.num', t.q) : null;
       el.className = 'hh-tip' + (t.dim && !q ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
@@ -322,17 +322,16 @@ export class Hud {
   _labels(dt, t, H) {
     const S = this.S, I = S.input, M = S.mods, lk = S.crack.lock, g = S.player.grab, A = S.interact.alt, drive = !!H?.drive;
     if ((this._lbT -= dt) <= 0) { this._lbT = 0.1; for (const n of ['action','throw']) this.lb[n] = lk || g ? null : M.first('label',n) || null;
-      for (const n of ['tool','tool2']) { const id = S.run.kit[n]; this.lb[n] = !id || lk || g ? null : { text:BTN[id] || TEXT[id].name, ic:id, ...M.gadget(id,'label',n) };
+      for (const n of TOOL_KEYS) { const id = S.run.kit[n]; this.lb[n] = !id || lk || g ? null : { text:BTN[id] || TEXT[id].name, ic:id, ...M.gadget(id,'label',n) };
         const text = this.toolText[n], next = this.lb[n]?.text; if (text && next && text.data !== next) text.data = next;
       }
     }
-    const put = (n, b) => { I.setLabel(n, b.n === undefined ? b.text : `${b.text}\n${b.n}`, b.ic); I.setMood(n, b.busy ? 'idle' : 'hot'); }, { action: a, throw: b, tool: c } = this.lb;
+    const put = (n, b) => { I.setLabel(n, b.n === undefined ? b.text : `${b.text}\n${b.n}`, b.ic); I.setMood(n, b.busy ? 'idle' : 'hot'); }, { action: a, throw: b } = this.lb;
     if (a && !g) put('action', a);
     else { I.setLabel('action', lk ? L('撬！', 'Pick!') : g ? L('挣脱', 'wriggle free') : t ? t.touch : drive ? L('松手', 'Let go') : L('动作', 'Use'), lk ? 'pick' : g ? 'power' : t ? t.ic : 'gloves'); I.setMood('action', lk || g || (t && !(t.prog > 0)) ? 'hot' : t || drive ? '' : 'idle'); }
     I.setRing('action', g ? g.t / g.dur : t && t.prog > 0 ? t.prog : null);
     if (A) { I.setLabel('throw', A.touch || A.verb, A.ic || 'arm'); I.setMood('throw', 'hot'); } else if (b) put('throw', b); else if (!H || drive) I.setLabel('throw', null); else if (H.kind === 'sack') I.setLabel('throw', L('抛', 'Throw'), 'arm'); else I.setLabel('throw', L('放下', 'Drop'), 'down');
-    if (c) put('tool',c); else I.setLabel('tool',null);
-    if (this.lb.tool2) put('tool2',this.lb.tool2); else I.setLabel('tool2',null);
+    for (const n of TOOL_KEYS) if (this.lb[n]) put(n,this.lb[n]); else I.setLabel(n,null);
   }
   nudge() { this._force = this.S.t + 1.4; this.kick(this.e.tip, 'no'); }
   /** 点了一下就松手：晃一晃票签，闪亮「按住」 */

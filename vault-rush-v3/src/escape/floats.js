@@ -3,6 +3,7 @@
 // 数字和次序在这里，样子在 escape.css 的 .eh-pop。
 import { clamp, h } from '../core/util.js';
 import { boxOf } from '../core/screen.js';
+import { TOOL_KEYS } from '../data/kit.js';
 import { FLOAT as K } from '../data/tune.js';
 
 const ONE = /^([^\d$]*)(\d{1,2})([^\d$]*)$/; // 一句话里只有一个小数目、不带钱的，可以直接加起来
@@ -52,7 +53,8 @@ export class Floats {
   _place(i) {
     if (!i) this._sink(0); const bottom = (y) => { this.col[i].style.bottom = (this.y[i] = Math.round(y)) + 'px'; };
     this.wide = 0; if (this.g.over) { const { w, h: H } = this.g.engine; this.col[i].style.left = (this.x[i] = Math.round(w / 2)) + 'px'; bottom(H * 0.25); this.w = w; for (const r of this.rows[i]) this._nudge(r); return; } // 结局的大横幅占着上半边：飘字挪到它底下正中，掉钱的排在下面
-    const { w: W, h: H } = this.g.engine, pad = Math.round(W / 12), I = this.g.input, b = I?.touch && I.tb?.tool, edge = b && !b.classList.contains('off') ? boxOf(b).left : 0; this.wide = edge > W / 2 ? edge : 0; // 触屏上道具键亮着的时候，右边那列让到键的左边
+    const { w: W, h: H } = this.g.engine, pad = Math.round(W / 12), I = this.g.input;
+    if (I?.touch) for (const k of TOOL_KEYS) { const b = I.tb?.[k]; if (b && !b.classList.contains('off')) { const x = boxOf(b).left; if (x>W/2) this.wide = Math.min(this.wide||W,x); } } // 触屏上道具键亮着的时候，右边那列让到键的左边
     this.col[i].style.left = (this.x[i] = i ? (this.wide || W) - pad : pad) + 'px'; bottom(H * K.bottom); this.w = W; for (const r of this.rows[i]) this._nudge(r);
   }
   /** 结局定了：还亮着的几句重新摆一次 */

@@ -4,6 +4,7 @@
 //   笨办法：走廊里有把折叠椅，搬去顶住一个，再跑去按另一个。
 import * as THREE from 'three';
 import { FINALE } from '../../data/tune/story.js';
+import { toolKey, TOOL_KEYS } from '../../data/kit.js';
 import { L } from '../../i18n.js';
 import { keyed } from '../../core/keys.js';
 import { clamp, damp, easeOutBack, smooth } from '../../core/util.js';
@@ -25,7 +26,7 @@ export class Twin extends Gate {
     this.seat = S.interact.add({ x: c.x, z: c.z, y: 1.4, r: 1.5, kind: 'zchair', ic: 'gloves', mode: 'tap', ready: (t) => { if (!this.on || !this.ch.on || this.mine) return 0; t.x = this.ch.x; t.z = this.ch.z; t.verb = L('搬椅子', 'Take the chair'); t.touch = L('搬', 'Take'); t.sub = L('拿去顶住开关', 'To prop a switch'); t.val = 0; return hands(S) ? 1 : 2; }, down: () => this._take() });
     this._dragonBuild(); this.job = null;
   }
-  hint() { const m = this.mine, j = this.sw.some((q) => q.jam); return this.sw.some((q) => q.crew) ? L('伙计按着一头，去按另一头', 'Your mate has one end. Press the other') : j ? L('一头顶住了，去按另一头', 'One is propped. Go press the other') : m ? L('搬到墙边的开关那儿，按动作顶住', 'Carry it to a switch and press Use') : this.way === 'kit' ? keyed(L('按 {tool} 吹哨，伙计一头一个', 'Press {tool} to whistle. One switch each')) : this.way === 'slow' ? L('两个开关要一起按，搬椅子顶住一个', 'Both at once. Prop one with the chair') : this.way === 'friend' ? L('走到阿龙跟前，他带人两头按', 'Get to Long. His team has both ends') : null; }
+  hint() { const m = this.mine, j = this.sw.some((q) => q.jam); return this.sw.some((q) => q.crew) ? L('伙计按着一头，去按另一头', 'Your mate has one end. Press the other') : j ? L('一头顶住了，去按另一头', 'One is propped. Go press the other') : m ? L('搬到墙边的开关那儿，按动作顶住', 'Carry it to a switch and press Use') : this.way === 'kit' ? keyed(L('按 {tool} 吹哨，伙计一头一个', 'Press {tool} to whistle. One switch each').replace('{tool}','{'+toolKey(this.S.run.kit,'whistle')+'}')) : this.way === 'slow' ? L('两个开关要一起按，搬椅子顶住一个', 'Both at once. Prop one with the chair') : this.way === 'friend' ? L('走到阿龙跟前，他带人两头按', 'Get to Long. His team has both ends') : null; }
   get inside() { const z = this.S.grid; return this.S.player.pos.z < z.Z(15) && this.S.player.pos.z > z.Z(11); }
   goal() {
     const j = haulOf(this.A).lead(2); if (j) return j; const P = this.S.player.pos, jam = this.sw.find((q) => q.jam || q.crew), at = (q) => ({ x: q.x, z: q.z, y: 2.3, ic: 'power' }), near = this.sw[0].x - P.x > P.x - this.sw[1].x ? this.sw[0] : this.sw[1]; if (jam) return at(this.sw[1 - jam.i]);
@@ -51,7 +52,7 @@ export class Twin extends Gate {
     const far = this.sw[0].x - P.x < -(this.sw[1].x - P.x) ? this.sw[0] : this.sw[1], go = list.length > 1 ? this.sw : [far], left = list.slice(); this.job = { t: 0, list: go.map((q) => { left.sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z)); const m = left.shift(); C._drop(m); m.zjob = q; m.zv = m.speed; m.fall = m.scare = 0; m.focus = { x: q.x, z: q.z, end: S.t + 60 }; if (!C._go(m, q.x, q.z, 'post')) { m.x = P.x; m.z = P.z; C._go(m, q.x, q.z, 'post'); } m.speed = Math.max(m.speed, (Math.hypot(m.x - q.x, m.z - q.z) / RUSH) * 1.1); C.hop?.(m); return m; }) };
     if (w?._blow) { w._blow('whistle1', 9); w.cd = 3; } else S.audio.play('whistle1'); S.floatP(go.length > 1 ? L('一人按一个！', 'One each!') : L('你去那头！我按这头', 'You take that end!'), 'gold', 1.3); return true;
   }
-  label(n) { return (n === 'tool' || n === 'tool2') && this.on && this.inside && !this.job && this.S.run.kit[n] === 'whistle' && this.S.crew.list.length ? { text: L('一人一个', 'One each'), ic: 'whistle' } : null; }
+  label(n) { return TOOL_KEYS.includes(n) && this.on && this.inside && !this.job && this.S.run.kit[n] === 'whistle' && this.S.crew.list.length ? { text: L('一人一个', 'One each'), ic: 'whistle' } : null; }
   _crew(dt) {
     const S = this.S, C = S.crew, J = this.job; J.t += dt; let n = 0; for (const m of J.list) { const q = m.zjob; m.calm = 1; if (m.state !== 'post' && !(m.fall > 0) && !this.done) { m.focus = { x: q.x, z: q.z, end: S.t + 60 }; C._go(m, q.x, q.z, 'post'); } const at = Math.hypot(m.x - q.x, m.z - q.z) < 0.9; if (at) { n++; m.yaw = Math.atan2(q.wx - m.x, 0.001); } if (!at && S.rng() < dt * 14) S.puff(_v.set(m.x, 0, m.z), 1); if (at && J.list.length === 1 && !q.crew) { q.crew = m; S.audio.play('zlever'); this.say(q.x, 2.7, q.z, L('按住了！快去那头', 'Got it! Your turn'), 'gold', 1.4); this.A.card(); } }
     if (J.list.length > 1 && n === J.list.length) for (const m of J.list) { m.zjob.crew = m; this._press(m.zjob, 'crew'); } if (this.done || J.t > 30) this._free();

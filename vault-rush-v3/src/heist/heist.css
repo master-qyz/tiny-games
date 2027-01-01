@@ -155,8 +155,8 @@
 
 /* 窄屏（竖屏手机、小窗口）：手持状态收窄放到摇杆上方，把画面中下部让出来 */
 /* 竖屏的闪光弹在道具上面，窄屏的第二件道具也排到这一列。给卡片、提示和道具进度条一起让位。 */
-@media (max-width: 760px) and (orientation: portrait) { #ui { --flash-gap: 32px; } }
-@media (max-width: 374px) and (orientation: portrait) { #ui { --flash-gap: 104px; } }
+@media (max-width: 760px) and (orientation: portrait) { #ui { --flash-gap: 32px; } #ui:has(.t-tool3:not(.off)) { --flash-gap: 104px; } }
+@media (max-width: 374px) and (orientation: portrait) { #ui { --flash-gap: 104px; } #ui:has(.t-tool3:not(.off)) { --flash-gap: 176px; } }
 @media (max-width: 760px) and (min-height: 481px) {
   .hh-keys { display: none; } .hh-scrim { height: calc(142px + var(--st)); }
   .hh-clock { --fh: 44px; --fh0: 44px; --fw: 30px; top: calc(8px + var(--st)); } .hh-clock small { letter-spacing: .06em; margin-right: -.06em; } .fcs .co { width: 10px; background-image: radial-gradient(circle, #fff3d6 2.800px, transparent 3.400px); } .fuse { margin-top: 5px; }
@@ -229,6 +229,7 @@
 /* 被抓时只看这一块，动作键和触屏按钮用同一个图，底边亮满就脱身 */
 .hh-mash { position: absolute; z-index: 5; top: 34%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; padding: 8px 16px 12px; border: 2px solid #fff2c7; border-radius: 13px; color: #fff9e6; background: #b52e19; font: 900 clamp(17px, 4vw, 23px)/1.2 var(--body); box-shadow: var(--sh-hud); }
 .hh-mash[hidden] { display: none; } .hh-mash .kc { --kh: 34px; } .hh-mash > i { position: absolute; bottom: 0; left: 0; width: 100%; height: 5px; background: #ffde58; transform-origin: left; }
+@media (orientation:portrait) and (max-width:760px) and (min-height:700px) { #ui:has(.t-tool3:not(.off)) .hh.tch .hh-tut { top:calc(130px + var(--st)); bottom:auto; } }
 .hh:has(.hh-mash:not([hidden])) :is(.hh-tut, .hh-radio, .hh-card) { visibility: hidden; }
 
 .hh-load.roof { gap: 5px; } .hh-load.roof > .ic { display: none; } .hh-load.roof b { min-width: 0; font-size: 1em; } .hh-load.roof .top { color: #63f6e1; }

@@ -3,6 +3,7 @@
 //   二、剧本 scripts：一件道具一段，先把人摆到该站的地方，再照人那样按键，最后对数。由 tools/bot-kit.mjs 逐段开新的一单来跑。
 // 都在页面里跑：await import('/tools/bots/kit.js')
 import { KIT, PRICE, FACE_VALUE } from '../../src/data/tune.js';
+import { faceValue } from '../../src/data/loot.js';
 import Through from '../../src/heist/mods/sign/through.js';
 import { loadK } from '../../src/game/price.js';
 import { register } from './core.js';
@@ -200,7 +201,7 @@ Object.assign(scripts, {
     const it = T.prize(); let t = null; T.at(a.x, a.rear + 10, Math.PI); T.sec(0.6); if (it) t = T.sec(1, { action: true }, () => S.player.held?.kind === 'cart'); T.step(); const cart = S.player.held?.kind === 'cart';  T.tap('action'); const hug = S.player.held?.kind === 'art';
     // 现在银行不挂招牌。另把同一件的副本交给老招牌，仍验它会记号、加价。
     const old = c && {...c,m:{...c.m}}; if (old) Through.prototype.loaded(old);
-    return { held, slots: c?.slots, used: r2(V0.used - u0), value: c?.value, want: Math.round(want), k: r2(k), through: c?.m.through, t: r2(t), n: m.n, ok: [['起点能站人', clear], ['推起来了', held], ['装车占六格', c?.slots === 6 && Math.abs(V0.used - u0 - 6) < 0.01], ['银行不挂招牌',!!c && !T.plug('sign/through') && c.m.through===false && c.value===Math.round(c.base*k)], ['让一让招牌生效',old?.m.through===true && loadK(old.item,old.m)===1+PRICE.through], ['大堂提款机按八折', c?.base === Math.round(FACE_VALUE.atm * .8)], ['提款机票面和加价', !!c && Math.abs(c.value / (want * (k || 1)) - 1) < 0.06], ['喊连机器一起搬', T.said.some((s) => /连机器|whole machine/.test(s))], ['0.35 秒搁上推车', cart && t < 0.6], ['抱得回来', hug]] };
+    return { held, slots: c?.slots, used: r2(V0.used - u0), value: c?.value, want: Math.round(want), k: r2(k), through: c?.m.through, t: r2(t), n: m.n, ok: [['起点能站人', clear], ['推起来了', held], ['装车占六格', c?.slots === 6 && Math.abs(V0.used - u0 - 6) < 0.01], ['银行不挂招牌',!!c && !T.plug('sign/through') && c.m.through===false && c.value===Math.round(c.base*k)], ['让一让招牌生效',old?.m.through===true && loadK(old.item,old.m)===1+PRICE.through], ['按这一章的票面', S.take.unit('atm')===faceValue(FACE_VALUE.atm,S.run.notes)], ['大堂提款机按八折', KIT.jack.atmK===.8 && c?.base === Math.round(faceValue(FACE_VALUE.atm,S.run.notes) * .8)], ['提款机票面和加价', !!c && Math.abs(c.value / (want * (k || 1)) - 1) < 0.06], ['喊连机器一起搬', T.said.some((s) => /连机器|whole machine/.test(s))], ['0.35 秒搁上推车', cart && t < 0.6], ['抱得回来', hug]] };
   } },
   'jack-safe': { opt: { place: 'jewel', kit: 'jack' }, go(T, S) {
     T.begin(); const m = T.plug('kit/jack'), a = S.van.at, P = S.player; if (!S.level.safes?.length) return { skip: '小保险柜还焊在静态批里（4C-1 第 2 条）' }; for (const r of S.areas.rooms) S.api.rooms?.open(r.id); T.sec(1.5); const p = m.safes[0], b = p.boxes[0], at = m.home, solid = S.level.safes[0].solid, unit = p.boxes.reduce((q, o) => q + S.take.unit(o.type), 0); void at; T.at(b.x + Math.sin(b.yaw) * 0.6, b.z + Math.cos(b.yaw) * 0.6, b.yaw + Math.PI); T.step({}, 3);

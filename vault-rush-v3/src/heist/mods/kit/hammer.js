@@ -50,7 +50,7 @@ export default class Hammer {
   }
   hud(root) { this.show.goods.hud(root); this.loss = h('b.kt-hammer-loss.num', L(`−${K.sec} 秒`, `−${K.sec}s`)); this.loss.hidden = true; this.S.hud.e.clock.append(this.loss); }
   prefer(t) { return this.back || this.raising || this.fall ? null : t; }
-  press() { return !!(this.back || this.raising || this.fall); }
+  press() { if (!this.back && !this.raising && !this.fall) return false; this.S.floatP(this.raising ? L('松开道具键砸下去','Release to swing') : WAIT,'info'); return true; }
   _plan(t) { return t.kind === 'bar' ? (t.smashPlan ||= ['break', t.verb]) : null; }
   prompt(t) {
     const plan = this._plan(t); if (!plan) return;
@@ -58,7 +58,7 @@ export default class Hammer {
   }
   tool(key) {
     const S = this.S, P = S.player; if (!key && S.run.kit.tool !== 'hammer') return false;
-    if (!free(P) || this.back || this.fall || S.api.chase?.carrying) { S.audio.play('deny'); if (P.held) S.floatP(FIRST, 'info', .9); return true; }
+    if (!free(P) || this.back || this.fall || S.api.chase?.carrying) { S.audio.play('deny'); S.floatP(this.back || this.fall ? WAIT : P.held ? FIRST : L('先忙完手上的事','Finish that first'),'info',.9); return true; }
     this.key = typeof key === 'string' ? key : 'tool'; this.tap = 0;
     if (this.lv >= 2 && S.t - this.last <= K.double) { this.last = -Infinity; this._plant(); return true; }
     S.interact.reset(); this.up = 0; this.raising = true; this.f.gun = false; S.audio.play('hammerup'); return true;

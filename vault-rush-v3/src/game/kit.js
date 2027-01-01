@@ -26,7 +26,7 @@ export const cells = () => KIT.big + KIT.small;
 export const used = (kit) => kit.items.length;
 const banned = (a, b) => !!(ITEMS[a]?.ban?.includes(b) || ITEMS[b]?.ban?.includes(a));
 const active = (id) => ITEMS[id]?.key;
-const fits = (items, id) => items.filter((x) => sizeOf(x) === sizeOf(id)).length < limit(sizeOf(id)) && (!active(id) || items.filter(active).length < KIT.buttons);
+const fits = (items, id) => items.filter((x) => sizeOf(x) === sizeOf(id)).length < limit(sizeOf(id));
 export function canAdd(save, kit, id) {
   const no = (why) => ({ ok:false, drop:[], why }); if (!sizeOf(id) || kit.items.includes(id) || kit.seat === id) return no(null);
   if (CREW[id]) return { ok:true, drop:[kit.seat], why:'seat' };

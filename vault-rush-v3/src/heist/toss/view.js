@@ -57,7 +57,8 @@ export class View {
   /** 靶圈上那句话：写在圈上头，上头没地方就写在下头 */
   _tag(q, live, by) {
     const S = this.S, el = (this.tag ||= S.hud?.root.appendChild(h('div.ts-tag', { hidden: true }))); if (!el) return;
-    const say = q ? words(q, live, this.told < TOSS.tags[S.run.no > TOSS.tags[2] ? 1 : 0]) : null; if (!say) { if (!el.hidden) el.hidden = true; return; }
+    // 床边先报床到车的距离，按住抛才报钱袋的射程，免得同时喊两个数。
+    const say = q && (live || S.interact?.cur?.kind!=='tramp') ? words(q, live, this.told < TOSS.tags[S.run.no > TOSS.tags[2] ? 1 : 0]) : null; if (!say) { if (!el.hidden) el.hidden = true; return; }
     const id = say[0] + say[1] + (say[2] ? by + S.input.device : ''); if (this.said !== id) { this.said = id; el.className = 'ts-tag ' + say[0]; el.replaceChildren(...(say[2] ? [by === 'mouse' ? h('span.kc', { html: ART.mouseR, role: 'img', 'aria-label': L('右键', 'Right Click') }) : key('throw')] : say[0] === 'no' ? [icon('lock')] : []), h('b', say[1])); el.hidden = false; this.w = el.offsetWidth; this.h = el.offsetHeight; }
     if (el.hidden) { el.hidden = false; this.w = el.offsetWidth; this.h = el.offsetHeight; }
     const E = S.engine, r = this.r, top = (S.ui.floatTop || 0) + 8, x = clamp(this.px - this.w / 2, 10, E.w - this.w - 10), up = this.py - r - this.h - 4, y = clamp(up < top ? this.py + r + 5 : up, top, E.h - this.h - 90); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;

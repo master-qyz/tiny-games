@@ -90,13 +90,17 @@ function useParcel(S, b, m, dt) {
 
 // 锅等追兵、盘往后铲、锤等贴身、床看前面。接盘和踩车只小修方向，别抢终局的线。
 function useKit(S,b,m,dt,W) {
-  const A=S.api.roadkit,v=S.van; if(!A || S.api.parcel?.bag.length || S.t<S.introT || S.fin.on) return;
+  const kit=S.api.roadkit; if(!kit || S.t<S.introT || S.fin.on) return;
+  for(const A of kit.all) if(!A.covered) useGadget(S,b,m,dt,W,A);
+}
+function useGadget(S,b,m,dt,W,A) {
+  const v=S.van, key=A.key, check='check_'+key;
   if(A.phase==='return' && (!W.wise || abs(m.goal-A.lane)<2)) b.move.x=lim(b.move.x*.45+(A.lane-v.x)*.47-v.vx*.06,-1,1); // 熟手只顺路接，不为了茶钱放弃避让
-  if(A.flying && v.vy<0) for(const p of S.police.list) if(!p.gone && !p.wreck && abs(p.s-v.s)<4) {
-    b.move.x=lim((p.x-v.x)*.54,-1,1); if(A.dive && abs(p.x-v.x)<1.6 && v.h>3) b.tool=true; break;
+  if(A.kind==='tramp' && S.api.roadkit.flying && v.vy<0) for(const p of S.police.list) if(!p.gone && !p.wreck && abs(p.s-v.s)<4) {
+    b.move.x=lim((p.x-v.x)*.54,-1,1); if(A.dive && abs(p.x-v.x)<1.6 && v.h>3) b[key]=true; break;
   }
-  if(A.phase || A.cd || (m.check=(m.check||0)-dt)>0) return;
-  m.check=.24;
+  if(A.phase || A.cd || (m[check]=(m[check]||0)-dt)>0) return;
+  m[check]=.24;
   let close=false,back=false,side=false;
   for(const p of S.police.list) if(!p.wreck && !p.gone && !p.slip && !p.freeRoll) {
     const s=p.s-v.s, x=abs(p.x-v.x);
@@ -110,8 +114,8 @@ function useKit(S,b,m,dt,W) {
     const gap=o.s-o.hl-v.s-v.hl;
     if(gap>=0 && gap<v.v*.32 && abs(o.x-v.x-v.vx*.17)<o.hw+v.hw+.45) { side=true; break; }
   }
-  b.tool=A.kind==='wok' ? close : A.kind==='tray' ? back : A.kind==='hammer' ? side || S.traffic.list.some(c=>!c.gone && !c.wreck && c.s>v.s && c.s-v.s<10 && abs(c.x-v.x)<v.hw+c.hw) : !v.air && (blocked(S) || side || S.obs.list.some(o=>o.kind==='spikes' && o.s>v.s && o.s-v.s<v.v));
-  if(b.tool) { b.action=false; m.cash=Math.max(m.cash,1.3); }
+  b[key]=A.kind==='wok' ? close : A.kind==='tray' ? back : A.kind==='hammer' ? side || S.traffic.list.some(c=>!c.gone && !c.wreck && c.s>v.s && c.s-v.s<10 && abs(c.x-v.x)<v.hw+c.hw) : !v.air && (blocked(S) || side || S.obs.list.some(o=>o.kind==='spikes' && o.s>v.s && o.s-v.s<v.v));
+  if(b[key]) { b.action=false; m.cash=Math.max(m.cash,1.3); }
 }
 register('road', {
   order: 0, when: (S) => !!(S.van && S.track && S.obs),

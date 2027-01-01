@@ -1,3 +1,4 @@
+import { toolKey } from '../../src/data/kit.js';
 // 老街和同牌对照共用的司机。沿用 bank 选货，茶盘先跑一趟，腾出手后再架锅或举锤。
 import { Bot } from '../bots/bank.js';
 import { space } from '../../src/heist/mods/kit/wok.js';
@@ -6,10 +7,10 @@ export class Delivery extends Bot {
   constructor(S,o = {}) {
     super(S,o); const find = id => S.mods.list.find(m => m.id === 'kit/' + id);
     this.wok = find('wok'); this.tray = find('tray'); this.hammer = find('hammer');
-    this.keys = { tool:0,tool2:0 }; this.aim = this.swing = this.sweep = this.next = 0;
+    this.keys = { tool:0,tool2:0,tool3:0 }; this.aim = this.swing = this.sweep = this.next = 0;
   }
   key(b,id) {
-    const k = this.S.run.kit.tool2 === id ? 'tool2' : 'tool';
+    const k = toolKey(this.S.run.kit,id);
     if (!this.S.input.btn(k).down) { b[k] = true; this.keys[k]++; }
     return b;
   }
@@ -33,13 +34,13 @@ export class Delivery extends Bot {
       if (!W.near) { this.goto(b,W.x,W.z,{near:.6}); return b; }
       // 三级锅一晚只能摆一次满汉全席，等到能连架上的金条一起弹回车再按住。
       if (W.full && W.ready && !S.alarm && (W.key || S.level.shelves.some(q => q.type === 'gold' && q.n >= 6 && Math.hypot(q.x-W.x,q.z-W.z)<7 && !S.areas.under(q.x,q.z)))) {
-        const k = S.run.kit.tool2 === 'wok' ? 'tool2' : 'tool'; if (!S.input.btn(k).down) this.keys[k]++; b[k] = true; return b;
+        const k = toolKey(S.run.kit,'wok'); if (!S.input.btn(k).down) this.keys[k]++; b[k] = true; return b;
       }
       if (W.st === 'tip' || W.ready && (P.bag.length || h)) { b.action = !S.input.btn('action').down; return b; }
       return this.key(b,'wok');
     }
     if (H) {
-      if (H.raising) { b[S.run.kit.tool2 === 'hammer' ? 'tool2' : 'tool'] = H.up < .5; return b; }
+      if (H.raising) { b[toolKey(S.run.kit,'hammer')] = H.up < .5; return b; }
       if (H.fall || S.t < this.swing) return b;
       if (S.t < this.sweep) {
         const near = S.items.loose.filter(l => l.hammer && !l.claim && P.room(l.it) && Math.hypot(l.x-p.x,l.z-p.z)<4 && S.grid.los(p.x,p.z,l.x,l.z,.15));

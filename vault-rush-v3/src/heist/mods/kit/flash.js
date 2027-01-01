@@ -1,4 +1,4 @@
-// 随身闪光弹独立听键，不走两件道具的拦截。扔出去才记一次，追逐和教学都听原来的事件。
+// 随身闪光弹独立听键，不走其他道具的拦截。扔出去才记一次，追逐和教学都听原来的事件。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { KIT } from '../../../data/tune.js';
@@ -11,7 +11,9 @@ export default class Flash {
   constructor(S) { this.S = S; this.air = null; }
   build() { if (this.S.haz.flashes == null) return; const o = (this.o = flashbang()); for (const m of o.children) m.castShadow = false; /* 飞三分之一秒，不投影，省一个着色器 */ o.visible = false; this.S.scene.add(o); this.S.warm.push(o); }
   toss() {
-    const S = this.S, P = S.player, H = S.haz; if (this.air || P.grab || !(H.flashes > 0)) return;
+    const S = this.S, P = S.player, H = S.haz; if (this.air || P.grab || !(H.flashes > 0)) {
+      S.floatP(P.grab ? L('先挣脱保安！','Wriggle free first!') : this.air ? L('上一颗还在飞','Flashbang in flight') : L('闪光弹用完了','Out of flashbangs'),'info'); return;
+    }
     H.flashes--; P.act('throw', 0.25); S.audio.play('throw', { rate: 1.3 }); this.o.visible = true; this.air = { t: 0, x: P.pos.x + Math.sin(P.yaw) * 0.8, z: P.pos.z + Math.cos(P.yaw) * 0.8 }; S.bus.emit('tool','flash');
   }
   update(dt) {

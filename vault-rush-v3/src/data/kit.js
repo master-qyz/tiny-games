@@ -79,7 +79,7 @@ export const HOW = {
   jack:    L('站在大件旁按 {action} 推走，再按一下松手','Press {action} by big stuff to push it. Press again to let go'),
   twin:    L('车尾按 {action} 取钩，金像旁按住挂上','{action} at the van takes a hook. Hold by a statue'),
   wok:     L('按 {tool} 架锅或收锅，按 {action} 下锅，最多四十件。空手长按 {action} 弹回车旁','{tool} sets up or packs the wok. {action} launches up to 40 items. With empty paws, hold {action} to fly back.'),
-  tramp:   L('按 {tool} 铺在脚前，走近再按收回','Press {tool} to set it down, again to pack it'),
+  tramp:   L('按 {tool} 铺床或收床。床边按 {action} 弹货上车，空手蹦一下','Use {tool} to set or pack the mat. Press {action} beside it to launch loot or jump with empty paws.'),
   tray:    L('按住 {action} 先装包，包满接着摞。按 {tool} 放下或端起，开锁破柜先放盘。按 {throw} 朝前倒，三级长按对准车尾','Hold {action} to fill your Backpack first. Keep stacking when full. Use {tool} to set down or lift the tray. Set it down to pick locks or open cases. Press {throw} to tip. At Lv. 3, hold to aim for the van.'),
   hammer:  L('空手按住 {tool}，金圈亮了松手砸','With free paws, hold {tool} and release when the ring lights up'),
   horn:    L('空手在空地按住 {action} 放下，回到旁边按 {action} 捡回','Hold {action} on open ground to plant it. Press {action} nearby to retrieve it'),
@@ -92,7 +92,7 @@ export const HOW = {
 /** 触屏按钮上的字：中文不超过 4 个字，英文不超过 6 个字母 */
 export const BTN = {
   wok: L('架锅','Set wok'), wokOff: L('收锅','Pack'), wokIn: L('下锅','Launch'), wokFly: L('弹回车','Fly'), wokUp: L('扶正','Fix'), wokAll: L('满汉全席','Feast'),
-  jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), tramp: L('蹦床','Bounce'), trampOff: L('收回','Pack'),
+  jack: L('推车','Push'), jackOff: L('松手','Let go'), jackLoad: L('上推车','Load'), hook: L('取钩','Hook'), hang: L('挂钩','Clip'), tramp: L('铺床','Set mat'), trampOff: L('收床','Pack'), trampSend:L('弹上车','Launch'), trampJump:L('蹦一下','Jump'),
   tray: L('放茶盘','Park'), trayUp: L('端茶盘','Lift'), trayTip: L('倒！','Tip!'),
   hammer: L('按住·砸','Smash'), cape: L('红布','Cape'), paws: L('换沙袋','Swap'), steth: L('按住·听','Listen'), whistle: L('吹哨','Blow'), flash: L('闪光','Flash'),
 };
@@ -104,11 +104,14 @@ export const NAMES = L(
   ['One More Trip','Hands Off My Art','The Cat Saw It','Soft Landing','Just a Little','Three Minutes','Van\'s Full','Who Rang That','Noodle Regulars','No Returns','Mostly Gold','Last Job, Really','Home by Dawn','Left Foot First','Then We Sleep','Blame the Bunny','Mind the Tower','Good Evening','Just Browsing','Two Full Paws','Not a Scratch','Three Cats Deep','Midnight Movers','On the Way Home','Whose Gloves','After Hours','Quick and Quiet','Keep the Change','Paws and Claws','Nice Door'],
 );
 
-// 道具页和车上共用。工具键的先后在出门时已定，按银行第一、第二键找会在路上用的第一件，借来的也一样。
+// 道具页和车上共用。工具键的先后在出门时已定，带上路也不挪键，借来的也一样。
+export const ROAD_BTN = { wok:L('扣锅','Wok'), tray:L('飞盘','Tray'), hammer:L('抡锤','Swing'), tramp:L('蹦床','Bounce') };
 export const ROAD_USE = {
   wok:L('路上：扣住警车，撞谁传谁','On the road: blind cops with a bouncing wok'),
   tray:L('路上：飞盘铲车，接住有赏','On the road: flip cops, catch for a tip'),
   hammer:L('路上：抡一圈，砸飞贴身的车','On the road: swing to clear nearby cars'),
   tramp:L('路上：飞过车流，踩警车再弹','On the road: jump and bounce off cop cars'),
 };
-export const roadTool = k => ROAD_USE[k?.tool] ? k.tool : ROAD_USE[k?.tool2] ? k.tool2 : null;
+export const TOOL_KEYS = ['tool','tool2','tool3'];
+export const toolKey = (kit,id) => TOOL_KEYS.find(n=>kit[n]===id) || 'tool';
+export const roadTool = k => k?.[TOOL_KEYS.find(n=>ROAD_USE[k?.[n]])] || null;

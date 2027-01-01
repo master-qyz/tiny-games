@@ -2,7 +2,7 @@
 import { clamp, damp, lerp } from '../../../core/util.js';
 import { keyed } from '../../../core/keys.js';
 import { ROADKIT as K } from '../../../data/tune.js';
-import { roadTool, BTN } from '../../../data/kit.js';
+import { ROAD_BTN, ROAD_USE, TOOL_KEYS } from '../../../data/kit.js';
 import { L } from '../../../i18n.js';
 import { overlap } from '../../hull.js';
 import { chasing } from '../../parcelPlan.js';
@@ -10,7 +10,6 @@ import { kitArt, driver, cover, bed } from './kitArt.js';
 import { swing, chipHit } from './kitHammer.js';
 
 const PI = Math.PI, W = K.wok, T = K.tray, J = K.tramp, unit = x => clamp(x,0,1);
-const names = { wok:L('扣锅','Wok'), tray:L('飞盘','Tray'), hammer:L('抡锤','Swing'), tramp:BTN.tramp };
 const tips = {
   wok:L('按 {tool} 给最近的警车扣锅，撞谁传谁','Press {tool} to blind the nearest cop. Crashes pass the wok on!'),
   tray:L('按 {tool} 飞盘铲车，对准接盘赚茶钱','Press {tool} to flip cops. Line up to catch the tray for a tip!'),
@@ -22,11 +21,10 @@ function touch(p,s,x,r) {
   const h = p.hull, a = s-h.s, b = x-h.x;
   return Math.abs(a*h.c+b*h.n) <= h.hl+r && Math.abs(b*h.c-a*h.n) <= h.hw+r;
 }
-export default class RoadKit {
-  static order = 400;
-  constructor(E) {
-    this.E = E; E.mods.provide('roadkit',this);
-    this.kind = roadTool(E.run.kit); this.lv = E.run.kit.lv?.[this.kind] || 1;
+class Gadget {
+  constructor(E,key) {
+    this.E = E; this.key = key;
+    this.kind = E.run.kit[key]; this.lv = E.run.kit.lv?.[this.kind] || 1;
     this.seen = 'road.'+this.kind; this.phase = ''; this.gap = 1; this.flying = false;
     this.cd = this.wide = this.t = this.uses = this.hits = this.flips = this.catch = this.pass = this.stomps = 0;
     this.struck = new Set(); this.touched = new Set(); this.chip = b => chipHit(this,b);
@@ -34,22 +32,23 @@ export default class RoadKit {
   build() {
     const E = this.E; this.art = kitArt(E,this.kind); this.roof = K.roof[+(E.run.kit.shell === 'roadster')] + (E.van.model.tall || 0);
   }
-  buttons() { return {tool:[this.dive ? L('下踩','Stomp') : names[this.kind],this.kind]}; }
+  button() { return [this.dive ? L('下踩','Stomp') : ROAD_BTN[this.kind],this.kind]; }
   _ring() {
-    const E = this.E, el = E.hud.kO, q = (this.cd || this.phase) && !this.dive && !E.api.parcel?.bag.length ? Math.min(99,Math.round((1-this.cd/this.total)*100)) : -1;
+    const E = this.E, el = E.hud.tools?.[this.key], q = (this.cd || this.phase) && !this.dive && !this.covered ? Math.min(99,Math.round((1-this.cd/this.total)*100)) : -1;
     if (this.ring === q) return; this.ring = q;
-    E.input.setRing('tool',q < 0 ? null : q/100,q < 0 ? '' : 'cd'); E.input.setMood('tool',q < 0 ? '' : 'idle');
+    E.input.setRing(this.key,q < 0 ? null : q/100,q < 0 ? '' : 'cd'); E.input.setMood(this.key,q < 0 ? '' : 'idle');
     if (el) { E.hud.cls(el,'off',q >= 0); if (q >= 0) el.style.setProperty('--ready',q+'%'); }
   }
   _teach() {
-    const E = this.E; if (this.tip || E.state.d.seen[this.seen] || E.teach || E.tipNow || E.noSpawn || E.say.busy || E.api.parcel?.bag.length || E.hud.toolPic && E.hud.toolPic !== this.kind) return;
-    this.tip = keyed(tips[this.kind].replace('{tool}','{tool:'+this.kind+'}')); E._tip(this.tip,K.tip);
+    const E = this.E; if (this.tip || E.state.d.seen[this.seen] || E.teach || E.tipNow || E.noSpawn || E.say.busy || this.covered) return;
+    this.tip = keyed(tips[this.kind].replace('{tool}','{'+this.key+':'+this.kind+'}')); E._tip(this.tip,K.tip);
   }
-  tool() {
+  get covered() { return this.key==='tool' && (this.E.api.parcel?.bag.length || this.E.hud.toolPic && this.E.hud.toolPic!==this.kind); }
+  use() {
     const E = this.E, v = E.van, k = this.kind;
-    if (E.over || E.api.parcel?.bag.length) return false;
+    if (E.over || this.covered) return false;
     if (this.dive && !E.fin.jumped) { v.vy = -J.dive; this.dive = false; E.audio.play('whoosh'); E.relabel(); return true; }
-    if (this.cd || this.phase) return true;
+    if (this.cd || this.phase) { const n = Math.ceil(this.cd); E.floatVan(n ? L(`再等 ${n} 秒`,`${n}s left`) : L('还在路上','Still in play'),'info'); return true; }
     if (k === 'tramp' && (v.air || E.fin.jumped)) { E.floatVan(L('落地再弹','Land first'),'info'); return true; }
     if (k === 'wok') {
       this.target = this._nearest();
@@ -58,7 +57,7 @@ export default class RoadKit {
     this.uses++; this.cd = this.total = K.cd; this.t = this.puff = 0; this.struck.clear(); this.touched.clear();
     if (!E.state.d.seen[this.seen]) { E.state.d.seen[this.seen] = E.run.no || 1; E.state.touch(); }
     if (this.tip && E.tipNow === this.tip) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); }
-    if (!E.rookie && !E.run.plan.act && !E.run.plan.mini) { this.gap = K[k].gap ?? K.gap; E.mult.set('police','roadkit',K[k].police ?? K.police); }
+    if (!E.rookie && !E.run.plan.act && !E.run.plan.mini) { E.api.roadkit.gap = K[k].gap ?? K.gap; E.mult.set('police','roadkit',K[k].police ?? K.police); }
     if (k === 'wok') { this.phase = 'throw'; this.bow = Math.sign(this.target.x-v.x)||1; this.fromS = v.s-v.hl; this.fromX = v.x; this.fromY = v.h+this.roof; }
     if (k === 'tray') {
       this.phase = 'out'; this.lane = this.x = v.x;
@@ -173,7 +172,7 @@ export default class RoadKit {
       this.stomps++; this.flip(p,L('踩车顶','Roof stomp')); p.vy = 0; p.vs = 0;
       v.h = p.y+p.K.h+J.kick; E.stunt(L('再弹！','Encore!'),J.tip,v.x);
     } else { v.h += J.kick; this.phase = 'air'; this.t = 0; v.airT = 0; this.padHit = false; }
-    this.flying = v.air = true; v.lift = v.vy = p ? J.hop : J.up; v.fit(); E.onJump(); E.audio.play('boing'); this.spark(v.s,v.x,v.h);
+    E.api.roadkit.flying = v.air = true; v.lift = v.vy = p ? J.hop : J.up; v.fit(); E.onJump(); E.audio.play('boing'); this.spark(v.s,v.x,v.h);
     if (this.lv >= 3) { this.dive = true; E.relabel(); }
   }
   tramp() {
@@ -197,18 +196,40 @@ export default class RoadKit {
   }
   land() {
     if (this.kind !== 'tramp') return;
-    this.flying = false; this.phase = ''; if (this.dive) { this.dive = false; this.E.relabel(); }
+    this.E.api.roadkit.flying = false; this.phase = ''; if (this.dive) { this.dive = false; this.E.relabel(); }
   }
   update(dt) {
     const E = this.E; if (E.over) return;
-    if (this.tip && E.tipNow === this.tip && E.api.parcel?.bag.length) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); }
+    if (this.tip && E.tipNow === this.tip && this.covered) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); }
     this._teach();
     if (this.cd) { this.cd = Math.max(0,this.cd-dt); if (!this.cd) E.relabel(); }
-    this._ring(); this.wide = damp(this.wide,this.phase ? K[this.kind].view : 0,K.pan,dt);
+    this._ring(); this.pan = damp(this.pan || 0,this.phase ? K[this.kind].view : 0,K.pan,dt);
     if (!this.phase) return;
     this.t += dt; this.puff -= dt;
     if (this.kind === 'hammer') swing(this,dt);
     else this[this.kind](dt);
   }
-  dispose() { delete this.E.api.roadkit; this.struck.clear(); this.touched.clear(); this.E = this.art = this.target = this.tip = null; }
+  dispose() { this.struck.clear(); this.touched.clear(); this.E = this.art = this.target = this.tip = null; }
+}
+
+// 每件单算冷却和命中。车只有一辆，按最远的镜头拉开，起跳、扣锅交给对应的那件。
+export default class RoadKit extends Gadget {
+  static order = 400;
+  constructor(E) {
+    const keys = TOOL_KEYS.filter(n=>ROAD_USE[E.run.kit[n]]);
+    super(E,keys[0]); E.mods.provide('roadkit',this);
+    this.all = [this,...keys.slice(1).map(n=>new Gadget(E,n))];
+  }
+  build() { super.build(); for (const g of this.all) if (g!==this) g.build(); }
+  buttons() { return Object.fromEntries(this.all.map(g=>[g.key,g.button()])); }
+  tool(key='tool') { return this.all.find(g=>g.key===key)?.use() || false; }
+  update(dt) {
+    super.update(dt); this.wide = this.pan || 0;
+    for (const g of this.all) if (g!==this) { g.update(dt); this.wide = Math.max(this.wide,g.pan || 0); }
+  }
+  police(p,dt) { return super.police(p,dt) || this.all.some(g=>g!==this && g.police(p,dt)); }
+  clash(a,b) { super.clash(a,b); for (const g of this.all) if (g!==this) g.clash(a,b); }
+  wreck(p) { super.wreck(p); for (const g of this.all) if (g!==this) g.wreck(p); }
+  land() { super.land(); for (const g of this.all) if (g!==this) g.land(); }
+  dispose() { delete this.E.api.roadkit; for (const g of this.all) if (g!==this) g.dispose(); super.dispose(); }
 }

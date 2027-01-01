@@ -12,7 +12,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export function sink(S, L_, list, q, { bounce = false } = {}) {
   const far = L_.from > 7.5, board = L_.wall && !bounce, pack = ++S.van.packNo; let net = 0, n = 0, first = null; const left = [];
   for (const e of list) {
-    const it = S.take.lock(e.it), r = S.van.load(it, { hoop: it.type !== 'trophy', board, far, bounce, pack, by: L_.by || 'me', box: q.box, from: _a.set(L_.x, L_.y, L_.z), h: e.h, dur: 0.16 + n * 0.03, arc: 0.1, rest: list.slice(n + 1).map((o) => o.it) });
+    const it = S.take.lock(e.it), r = S.van.load(it, { hoop: it.type !== 'trophy', board, far, bounce, pack, kit:L_.kit, by: L_.by || 'me', box: q.box, from: _a.set(L_.x, L_.y, L_.z), h: e.h, dur: 0.16 + n * 0.03, arc: 0.1, rest: list.slice(n + 1).map((o) => o.it) });
     if (!r) { if (!first) break; left.push(e); continue; } first ||= r.c; net += r.net; n++;
   }
   if (!first) return false; S.items.remove(L_, true); if (n > 1) S.run.hoops -= n - 1; // 整包只算投进一次
@@ -20,7 +20,7 @@ export function sink(S, L_, list, q, { bounce = false } = {}) {
   if (!board && Math.abs(L_.x - q.x) < q.r * 0.4) S.run.swish++;
   if (L_.tray && !L_.last) {
     S.audio.play('unload'); S.carry.cashFloat += net; S.carry.cashT = KIT.tray.hop;
-    S.bus.emit('hoop', { c:first,far,board,bounce,n }); return true;
+    S.bus.emit('hoop', { c:first,far,board,bounce,n,more:L_.kit==='tramp' }); return true;
   }
   S.audio.play('hoop'); S.engine.shake(0.18); _b.set(q.x, q.y, q.rear); S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 }); S.fx.emit('coin', _b, 10, { speed: 3, up: 3 });
   const say = bounce ? L('弹进去了！', 'Boing. In.') : board ? L('打板！', 'Off the wall!') : far ? L('超远投篮！', 'From downtown!') : L('投篮！', 'Nice shot!');
@@ -40,7 +40,7 @@ export function lob(S, x, y, z, far) {
       if (pz < c.z + 0.6 && Math.abs(px - c.x) < r) { if (py < top) { ok = py > bot; break; } continue; }
       if (S.grid.near(px, pz).some((s) => s.on && py <= s.h && px > s.x0 - 0.32 && px < s.x1 + 0.32 && pz > s.z0 - 0.32 && pz < s.z1 + 0.32)) break;
     }
-    if (ok) return { vx, vy, vz };
+    if (ok) return { vx, vy, vz, T };
   }
   return null;
 }

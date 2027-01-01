@@ -1,3 +1,4 @@
+import { toolKey } from '../../src/data/kit.js';
 // 合带时多看一眼同伴和地上的器具。只给摇杆和按键，架不稳、没赶上或锅太烫就照原路搬。
 import { space } from '../../src/heist/mods/kit/wok.js';
 import { lob } from '../../src/heist/mods/kit/shot.js';
@@ -6,7 +7,7 @@ const dist=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 export function relay(D,b,dt) {
   const S=D.S, P=S.player, p=P.pos, h=P.held, W=D.wok, t=D.tray, H=D.hammer, B=D.bed, has=S.run.kit.has;
   if (S.run.chase.took || P.grab || P.busy || S.crack.lock) return;
-  const find=id=>S.mods.list.find(m=>m.id==='kit/'+id), tap=id=>D.key(b,id), k=id=>S.run.kit.tool2===id?'tool2':'tool';
+  const find=id=>S.mods.list.find(m=>m.id==='kit/'+id), tap=id=>D.key(b,id), k=id=>toolKey(S.run.kit,id);
   const rig=()=>{
     for(let i=0;i<16;i++) {
       const a=P.yaw+Math.PI/8*Math.ceil(i/2)*(i%2 ? 1 : -1);
@@ -116,9 +117,9 @@ export function relay(D,b,dt) {
     if(!n && !P.bag.length && (t.n.tips || t.n.loaded || t.n.fell) && !D.parked && S.time>22 && !D.job) {
       D.job=null; D.finished=true; D.back=false; return tap('tray');
     }
-    if (B && n && (D.back || t.packed || S.time<33 || n>=3) && B.near && B.st==='down' && lob(S,B.x,.36,B.z,KIT.tramp.reach)) { b.throw=true; return b; }
+    if (B && n && (D.back || t.packed || S.time<33 || n>=3) && B.near && B.st==='down' && lob(S,B.x,KIT.tramp.top,B.z,KIT.tramp.reach)) { b.action=!S.input.btn('action').down; return b; }
     if (B?.st==='pack' && n && D.vd(p)<8 && D.vd(p)>4) return tap('tramp');
-    if(B?.st==='down' && D.back && n && lob(S,B.x,.36,B.z,KIT.tramp.reach) && dist(B,p)<5 && !B.near && S.time>18) { D.goto(b,B.x,B.z,{near:.7}); return b; }
+    if(B?.st==='down' && D.back && n && lob(S,B.x,KIT.tramp.top,B.z,KIT.tramp.reach) && dist(B,p)<5 && !B.near && S.time>18) { D.goto(b,B.x,B.z,{near:.7}); return b; }
     if (B?.st==='place') return b;
     if (has.skates && D.job && dist(p,D.job)<1.5 && P.speed>2.5) return b;
     if (has.whistle && !D.parked && !D.job && S.crew.list.some(w=>w.focus && w.state==='home' && dist(w,p)<2.3)) return tap('tray');

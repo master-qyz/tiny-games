@@ -4,7 +4,7 @@ import { KIT } from '../../src/data/tune.js';
 import { space } from '../../src/heist/mods/kit/wok.js';
 export function options(id) {
   const {a,b}=PAIRS[id], items=[a,b].filter(k=>k!=='crew');
-  return {place:id==='twinWok'?'museum':id==='jackWok'?'central':id.startsWith('smash')?'jewel':'savings',gear:{backpack:6},kit:{items,lv:{wok:2,tray:3,hammer:2}},seed:7,ch:6};
+  return {place:id==='twinWok'?'museum':id.startsWith('jack')?'central':id.startsWith('smash')?'jewel':'savings',gear:{backpack:6},kit:{items,lv:{wok:2,tray:3,hammer:2}},seed:7,ch:6};
 }
 export function setup(T,id) {
   const S=T.S, P=S.player, I=S.items, v=S.van.at, crew=/^(crew|call)/.test(id), call=id.startsWith('call');
@@ -39,6 +39,7 @@ export function setup(T,id) {
       const a=i*Math.PI/8,u=t.x+5*Math.sin(a),v=t.z+5*Math.cos(a);
       if(S.grid.los(u,v,t.x,t.z,.54) && S.grid.los(u,v,x,z,.1)) { const g=T.guard(u,v); g.cool=3; break; }
     } }
+  if(id==='jackBed') { const p=S.heavy.list.find(o=>o.type==='atm'); p.x=p.c.x=B.x; p.z=p.c.z=B.z; S.heavy.grab(p); stock.push(p.it); }
   if(V || call) {
     const sh=S.level.shelves.find(s=>s.type==='cash' && s.n>=8);
     sh.x=x+1; sh.z=z; sh.n=8;
@@ -62,7 +63,8 @@ export function setup(T,id) {
   }
   const tick=i=>{
     const b={};
-    if(i===1) { if(id==='trayWok') b.action=true; if(id==='trayBed') b.throw=true; if(id.startsWith('cape')) b[key('cape')]=true; }
+    if(i===1) { if(id==='trayWok' || id==='jackBed') b.action=true; if(id==='vacBed' && P.bag.length) b.action=true; if(id==='trayBed') b.throw=true; if(id.startsWith('cape')) b[key('cape')]=true; }
+    if(id==='vacBed' && i>1 && P.bag.length && !S.input.btn('action').down) b.action=true;
     if(i) T.step(b,6);
     return {i,n:cargo.length,tray:A?.list.length,st:W?.st || B?.st,link:!!S.api.kit.next?.[id],cool:W?.cool};
   };
@@ -72,6 +74,7 @@ export function setup(T,id) {
     check('有配合',S.api.kit.next?.[id]); check('有声音',T.sfx[PAIRS[id].sound]);
     check('一件只算一次',new Set(a).size===a.length && stock.every(it=>all.filter(o=>o===it).length===1));
     if (id==='trayWok') { check('四十件封顶',W.n.items===40 && A.list.length===3 && A.held && !P.bag.length); check('剩余格数',A.counter.slots===A.list.reduce((n,q)=>n+q.slots,0)); check('按满锅冷却',W.coolFor===KIT.wok.coolFull[1]); }
+    if(id==='jackBed') check('整台提款机弹进车',a.includes(stock[0]) && B.n.in===1);
     if (id==='trayBed') check('六件全进车',B.n.in===6 && stock.every(q=>a.includes(q)) && A.held);
     if (H) check('接到砸出来的原件',all.some(it=>it.m.hammer && (a.includes(it) || A?.list.some(q=>q.it===it))));
     if (V) check('压砖有去处',all.some(it=>it.m.vac && (a.includes(it) || A?.list.some(q=>q.it===it))));

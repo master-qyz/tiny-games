@@ -12,6 +12,7 @@ import { Reflection } from '../core/reflect.js';
 import { Bus, clamp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { fontsFor } from '../core/fonts.js';
+import { TOOL_KEYS } from '../data/kit.js';
 import { LOOT } from '../data/loot.js';
 import { PACE } from '../data/tune/quality.js';
 import { FEEL, TIME } from '../data/tune/heist.js';
@@ -220,8 +221,11 @@ export class HeistScene {
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
     if (this.phase === 'play') {
       const k = this.run.kit;
-      if (k.tool && inp.btn('tool').pressed && this.mods.gadget(k.tool,'tool')) this.bus.emit('tool', k.tool);
-      if (k.tool2 && inp.btn('tool2').pressed && this.mods.gadget(k.tool2,'tool','tool2')) this.bus.emit('tool', k.tool2);
+      if (!k.tool && k.items.length && inp.btn('tool').pressed) this.floatP(L('这套行装不用道具键','No gadget button needed for this loadout'),'info');
+      for (const key of TOOL_KEYS) if (k[key] && inp.btn(key).pressed) {
+        if (P.grab) this.floatP(L('先挣脱保安！','Wriggle free first!'),'info');
+        else if (this.mods.gadget(k[key],'tool',key)) this.bus.emit('tool',k[key]);
+      }
     }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;
     this.interact.update(dt); this.carry.update(dt); this.crack.update(dt); this.heavy.update(dt); this.haz.update(dt); this.guards.update(dt); if (live) this.crew.update(dt); else this.show.veil(); this.door.update(dt); this.people.update(dt);

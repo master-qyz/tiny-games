@@ -54,8 +54,9 @@ export class Hud {
       (this.combo = h('div.eh-combo', { hidden: true }, (this.comboN = h('b')), (this.comboC = h('span.num')))),
       (this.bust = h('div.eh-bust', { hidden: true }, h('b', L('被包围！', 'Boxed in!')), h('span.hw', keyed(L('轮着狂按 {nitro} {action} 冲出去', 'Mash {nitro} and {action} to break out'))), h('div.ebar', (this.bustF = h('i'))))),
       this.dash.el,
-      h('div.eh-keys', (this.kN = hint('nitro', 'n')), (this.kC = hint('action', 'c')), (this.kO = hint('tool', 'o'))));
-    this.kN.lastChild.textContent = L('氮气', 'Nitro'); this.labels(null, null);
+      h('div.eh-keys', (this.kN = hint('nitro', 'n')), (this.kC = hint('action', 'c')), (this.kO = hint('tool', 'o')), (this.k2 = hint('tool2','o')), (this.k3 = hint('tool3','o'))));
+    this.tools = { tool:this.kO, tool2:this.k2, tool3:this.k3 };
+    this.kN.lastChild.textContent = L('氮气', 'Nitro'); this.labels(null);
     const w=g.ways;
     if(w?.active && !w.easy) {
       const plate=l=>h('b'+(l.fast?'.near':''),raw(ARROW),h('span',l.label,h('small',l.fast?L('路窄，跑得快，有奖金','Narrow · Fast · Bonus'):L('绕一点，开得稳','Longer · Easier'))));
@@ -77,11 +78,14 @@ export class Hud {
   /** 风声：星星底下一行小字加五格，搬得越勤亮得越多；没有风声就不画 */
   _wind(w) { return w?.lv ? h('div.eh-wind', { role: 'img', 'aria-label': L(`风声 ${w.lv} 级，${w.name}`, `Heat ${w.lv}, ${w.name}`) }, icon('siren'), h('b', L('风声', 'Heat')), h('span.pips', Array.from({ length: w.max }, (_, i) => h('i' + (i < w.lv ? '.on' : ''))))) : null; }
   /** 右下角键位旁边的字，由 E.relabel() 送来；没有道具键就收起那一行。触屏按钮上的“字\n角标”在这里写成一行 */
-  labels(act, tool, pic) {
-    if (pic && this.toolPic !== pic) {
-      this.toolPic = pic; this.toolArt?.remove(); this.toolArt = icon(pic); this.kO.append(this.toolArt); play(this.kO, 'pop');
+  labels(act, b={}) {
+    const say = (el,t) => { this.show(el,!!t); if (t) this.text(el.children[1],t.replace('\n',' ')); }; say(this.kC,act);
+    for (const key in this.tools) {
+      const el = this.tools[key], [label,pic] = Array.isArray(b[key]) ? b[key] : [b[key]];
+      if (pic && el.pic!==pic) { el.pic = pic; el.art?.remove(); el.art = icon(pic); el.append(el.art); play(el,'pop'); }
+      say(el,label);
     }
-    const say = (el, t) => { this.show(el, !!t); if (t) this.text(el.children[1], t.replace('\n', ' ')); }; say(this.kC, act); say(this.kO, tool);
+    this.toolPic = this.kO.pic;
   }
   /** 只在内容变化时写 DOM */
   set(el, key, v, fn) { const k = el; let m = this._c.get(k); if (!m) this._c.set(k, (m = {})); if (m[key] === v) return; m[key] = v; fn(v); }

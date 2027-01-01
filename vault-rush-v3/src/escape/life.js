@@ -96,7 +96,7 @@ export default class Life {
     const show=this.current;
     this.wide=damp(this.wide,show?.kind==='skate' && show.tow && !show.paid ? K.camera.tow : show?.kind==='patrol' && this.reserved ? K.camera.pair : 0,K.camera.follow,dt);
     this.cash-=dt; this.shield-=dt; this.toolTime-=dt;
-    const parcel=g.api.parcel,R=g.api.roadkit;
+    const parcel=g.api.parcel,R=g.api.roadkit?.all?.find(q=>q.phase) || g.api.roadkit;
     if (parcel?.next!==this.next && parcel?.next) this.tool='banana';
     else if(parcel?.flock>0) this.tool='goose';
     else if(parcel?.pepper>0) this.tool='pepper';

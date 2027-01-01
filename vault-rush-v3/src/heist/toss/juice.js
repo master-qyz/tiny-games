@@ -63,6 +63,7 @@ export class Juice {
   }
   /** 进车了（扛着扔的、大手套那一包、蹦床弹进去的都来这里）：金币炸开，靶圈撑大，车身往下一坐 */
   hoop(e) {
+    if (e.more) return; // 整包连弹只在最后一件震屏、顿帧，入账和计数仍逐件走
     const S = this.S, V = S.van.at, y = S.van.van.hoop.y, k = (e.clean ? 1.35 : 1) * (e.far ? 1.15 : 1); _b.set(V.x, y, V.rear + 0.3); this.view.burst(V.x, y, V.rear + 0.5, k); S.hitStop(TOSS.stop.hoop * (e.clean ? 1.3 : 1)); S.engine.shake(0.26 * k);
     S.fx.emit('coin', _b, Math.round(20 * k), { speed: 4.6, up: 5.4 }); S.fx.emit('confetti', _b, 16, { speed: 5, up: 5 }); S.fx.emit('star', _b, e.clean ? 14 : 6, { speed: 3.4, up: 3.4, size: 0.3 }); S.van.dipV += 0.9 * k; if (e.clean) S.audio.play('gold', { vol: 0.8 });
   }

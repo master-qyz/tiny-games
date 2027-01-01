@@ -4,7 +4,7 @@ import { L } from '../../../i18n.js';
 import { keyedText, keyText } from '../../../core/keys.js';
 import { lerp, money, smooth, wrapAngle } from '../../../core/util.js';
 import { KIT } from '../../../data/tune.js';
-import { BTN, TEXT } from '../../../data/kit.js';
+import { BTN, TEXT, toolKey } from '../../../data/kit.js';
 import { springWok } from '../../../art/wok.js';
 import { B } from '../../../art/characterKit.js';
 import { WokView } from './wokView.js';
@@ -42,7 +42,7 @@ export default class Wok {
   static order = 425;
   constructor(S) {
     this.S = S; this.lv = S.run.kit.lv?.wok ?? 1; const r = S.run;
-    this.button = r.kit.tool2 === 'wok' ? 'tool2' : 'tool';
+    this.button = toolKey(r.kit,'wok');
     this.closed = !!(r.plan.big || r.plan.act || r.plan.mini || r.place.kind !== 'bank');
     this.st = 'pack'; this.x = this.z = this.t = this.cool = this.bounce = this.steam = this.pressT = this.roll = this.ears = this.power = this.bubble = 0;
     this.n = { pots:0, mine:0, items:0, cats:0, kicks:0, fixes:0, tossed:0, feast:0, heavy:0, crew:0 };
@@ -100,7 +100,9 @@ export default class Wok {
   tool(key = 'tool') {
     const S = this.S, P = S.player;
     if (this.closed) return this._no(X);
-    if (P.busy || P.grab || P.held?.drive && !(this.lv>=2 && S.run.kit.has.jack && bulky(P.held)) || this.cook || this.st === 'place' || this.st === 'fix') return this._no(L('腾出手再来','Free your paws first'));
+    if (this.cook || this.st==='place' || this.st==='fix') return this._no(L('等锅准备好','Wait for the wok'));
+    if (P.held?.drive && !(this.lv>=2 && S.run.kit.has.jack && bulky(P.held))) return this._no(bulky(P.held) ? L('大件要地牛和二级锅','Big loot needs a jack and Lv. 2 wok') : BAN);
+    if (P.busy || P.grab) return this._no(L('腾出手再来','Free your paws first'));
     if (this.st !== 'pack') {
       if (!this.near) return this._no(L('走近了才收得回','Get closer to pack it'));
       if (this.st === 'tip') return this._no(L('先扶正，汤要洒了','Right it first. Mind the soup!'));
@@ -148,7 +150,7 @@ export default class Wok {
       return 2;
     }
     if (this.full) {
-      const key = keyText(this.S.run.kit.tool2 === 'wok' ? 'tool2' : 'tool');
+      const key = keyText(this.button);
       if (this.device !== key) { this.device = key; this.hint = keyedText(toolHint(this.S,'wok',L('按住 {tool} 摆满汉全席','Hold {tool} for a feast'))); }
       t.sub = this.hint;
     }
@@ -328,7 +330,7 @@ export default class Wok {
     }
     if (!c.lock) {
       if (P.speed) c.t += dt*K.dive;
-      if (P.busy || P.grab || P.held || S.phase!=='play' || S.input.btn('action').pressed || S.input.btn('tool').pressed || S.input.btn('throw').pressed) c.t = K.curl+c.dur+dt;
+      if (P.busy || P.grab || P.held || S.phase!=='play' || S.input.btn('action').pressed || S.input.btn(this.button).pressed || S.input.btn('throw').pressed) c.t = K.curl+c.dur+dt;
     }
     const k = Math.min(1,(c.t-K.curl)/c.dur), u = Math.sin(PI*k), paw = Math.sin(c.t*K.paw), kick = Math.cos(c.t*K.paw);
     r.position.copy(parabola(c.lock ? this._landing(_a) : _a.copy(P.pos),c.start,k)); r.rotation.x = -K.peek*u;

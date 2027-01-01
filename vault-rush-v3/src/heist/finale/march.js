@@ -7,6 +7,7 @@ import { FINALE } from '../../data/tune/story.js';
 import { L } from '../../i18n.js';
 import { keyed } from '../../core/keys.js';
 import { clamp, dampAngle } from '../../core/util.js';
+import { toolKey } from '../../data/kit.js';
 import { capeCloth } from '../../art/kitWorld.js';
 import { Fan } from '../hazards.js';
 import { moveAgent } from '../guards.js';
@@ -24,7 +25,7 @@ export class March extends Gate {
   }
   /** 圈上走了 s 米的那一点 */
   _at(s, o) { s = ((s % this.len) + this.len) % this.len; let i = 0; while (s > this.seg[i]) s -= this.seg[i++]; const a = this.loop[i], b = this.loop[(i + 1) % this.loop.length], k = s / this.seg[i]; o.x = a.x + (b.x - a.x) * k; o.z = a.z + (b.z - a.z) * k; o.yaw = Math.atan2(b.x - a.x, b.z - a.z); return o; }
-  hint() { return this.mad ? L('推开他们，拖出大门！', 'Shove them off and get out the door!') : this.way === 'kit' ? keyed(L('走近点，按 {tool} 抖红布', 'Get closer and press {tool}')) : this.way === 'slow' ? L('等队尾拐过柱子，拖着猫快走', 'Let the last man turn, then pull') : this.mode === 'march' && this.way === 'friend' ? L('走到阿强跟前，他拦住那队人', 'Get to Ah Qiang. He can stop them') : L('拖出大门，绞上拖车', 'Out the front door, onto the flatbed'); }
+  hint() { return this.mad ? L('推开他们，拖出大门！', 'Shove them off and get out the door!') : this.way === 'kit' ? keyed(L('走近点，按 {tool} 抖红布', 'Get closer and press {tool}').replace('{tool}','{'+toolKey(this.S.run.kit,'cape')+'}')) : this.way === 'slow' ? L('等队尾拐过柱子，拖着猫快走', 'Let the last man turn, then pull') : this.mode === 'march' && this.way === 'friend' ? L('走到阿强跟前，他拦住那队人', 'Get to Ah Qiang. He can stop them') : L('拖出大门，绞上拖车', 'Out the front door, onto the flatbed'); }
   goal() {
     const j = haulOf(this.A).lead(3); if (j) return j; if (this.mode === 'march' && this.way === 'kit') { const g = this.men[1]; return { x: g.x, z: g.z, y: 2.9, ic: 'cape' }; } if (this.mode !== 'flee' && this.mode !== 'line' && this.way === 'friend') { const p = this.pt(this.cfg.friend); return { x: p.x, z: p.z, y: 2.4 }; } const T = haulOf(this.A).tow; return T.on ? { x: this.front.x, z: this.front.z, y: 1.9, ic: 'winch' } : { x: T.x, z: T.z, y: 3.6, ic: 'winch' };
   }

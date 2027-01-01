@@ -88,7 +88,8 @@ export default class CatPaw {
   _pick() { let b = null, bd = K.bell.range; for (const p of this.E.police.list) { if (p.mode === 'wreck' || p.mode === 'parked' || p.slip > 0 || p === this.call) continue; const d = Math.abs(p.s - this.Z.s) + Math.abs(p.x - this.Z.x) * 0.4; if (d < bd) { bd = d; b = p; } } return b; }
   _summon(p) { this.call = p; this.callT = 0; this.calls++; this.E.police._set(p, 'flank'); p.side = 1; }
   /** 陈伯从路边屋顶轰一发 */
-  tool() {
+  tool(key='tool') {
+    if (key!=='tool') return false;
     const E = this.E, v = E.van; if (this.pops <= 0) return !E.api.roadkit; if (this.popCd > 0) return true; this.pops--; this.popCd = 1.4; E.relabel(); this._knows('pop'); const sd = v.x > 0 ? 1 : -1;
     this.shot = { t: 0, s: v.s + 16, x: sd * (E.track.half(v.s) + 7) }; E.audio.play('whistle1', { vol: 0.7, rate: 0.8 }); E.floatVan(L('陈伯：看我的！', 'Uncle Chen: Watch this!'), 'gold', 1.15); return true;
   }

@@ -82,7 +82,9 @@ export default class Tray {
   }
   tool() {
     const S = this.S, P = S.player;
-    if (this.idle || P.grab || P.busy || this.fall) return false;
+    if (this.idle || P.grab || P.busy || this.fall) {
+      S.audio.play('deny'); S.floatP(this.idle ? L('今晚茶盘留在车上','The tray stayed in the van') : this.fall ? L('盘子在翻，先站稳','Tray tipping. Steady it first.') : L('先忙完手上的事','Finish that first'),'info'); return false;
+    }
     if (this.held) { this._park(); S.audio.play('land'); return true; }
     // 提盘时手里的货直接摞上去。先核完每一件再松手，装不下就原封不动。
     const h = P.held;
@@ -257,7 +259,7 @@ export default class Tray {
     return best;
   }
   _key(dt, b) {
-    if (this.fall || !this.list.length) { this._cancel(); return; }
+    if (this.fall || !this.list.length) { this._cancel(); if (b.pressed) this.S.floatP(this.fall ? L('盘子在翻，先站稳','Tray tipping. Steady it first.') : L('盘里还没货','Tray is empty'),'info'); return; }
     const S = this.S, P = S.player;
     if (b.pressed && S.api?.kit?.tramp?.tip()) return;
     if (b.pressed && this.lv >= 3 && !this.used) this.charge = Number.EPSILON;

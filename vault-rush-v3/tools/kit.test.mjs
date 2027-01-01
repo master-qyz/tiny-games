@@ -18,8 +18,8 @@ const save = (ch = 6, shops = {}, done = {}) => { const d = fresh(0); d.story.ch
 /** 什么都有的存档：八家店二级、两处特殊地点去成过；洗衣店二级 = 6 格 */
 const rich = (ch = 6) => save(ch, Object.fromEntries(Object.keys(SHOPS).map((id) => [id, 2])), { casino: 1, mansion: 1 });
 const kit = (items = [], crew = [], seat = 'rabbit') => ({ name: '', items, crew, seat });
-/** 大小各两件，最多两个主动键。伙计只坐副驾。 */
-const legal = (d, k, n = K.cells(d)) => K.used(k) <= n && k.items.filter((id) => ITEMS[id].key).length <= 2 && !k.crew.length && [1,2].every((v) => k.items.filter((id) => ITEMS[id].size === v).length <= 2) && !(k.items.includes('roadster') && k.items.includes('trailer')) && new Set([...k.items, ...k.crew, k.seat]).size === k.items.length + k.crew.length + 1 && k.items.every((id) => ITEMS[id]) && k.crew.every((id) => CREW[id]);
+/** 大小各两件，最多三个主动键。伙计只坐副驾。 */
+const legal = (d, k, n = K.cells(d)) => K.used(k) <= n && k.items.filter((id) => ITEMS[id].key).length <= KIT.buttons && !k.crew.length && [1,2].every((v) => k.items.filter((id) => ITEMS[id].size === v).length <= 2) && !(k.items.includes('roadster') && k.items.includes('trailer')) && new Set([...k.items, ...k.crew, k.seat]).size === k.items.length + k.crew.length + 1 && k.items.every((id) => ITEMS[id]) && k.crew.every((id) => CREW[id]);
 
 test('底表：19 件道具、5 个伙计，颜色、来源、互斥都对得上', () => {
   assert.equal(IDS.length, 19); assert.equal(MATES.length, 5); assert.equal(COLS.length, 8);
@@ -32,10 +32,10 @@ test('有哪些：跟着店几级、特殊地点去成过没有；没做好的�
   for (const x of NOW) SOON.add(x); const none = K.owned(rich()); for (const id of [...none.items, ...none.crew]) assert.ok(id === 'rabbit' || !NOW.has('kit:' + id)); assert.ok(none.crew.includes('rabbit'), '兔子永远在'); SOON.clear();
 });
 test('每章都是两大两小', () => { for (const ch of [1,2,3,4,6,8]) { assert.equal(K.cells(save(ch)),4); assert.equal(K.limit(1),2); assert.equal(K.limit(2),2); } });
-test('放和拿不动原套，主动键两个，拖斗和小跑车互斥', () => {
+test('放和拿不动原套，主动键三个，拖斗和小跑车互斥', () => {
   const d = rich(), k = kit(['wok']), b = K.put(k,'cape',d); assert.deepEqual(k,kit(['wok'])); assert.deepEqual(b.items,['wok','cape']); assert.deepEqual(K.take(b,'cape'),k);
   assert.deepEqual(K.canAdd(d,b,'tray'),{ ok:false,drop:[],why:'full' }); assert.deepEqual(K.put(b,'tray',d),b); assert.deepEqual(K.canAdd(d,b,'wok'),{ ok:false,drop:[],why:null });
-  assert.deepEqual(K.canAdd(d,b,'tramp'),{ ok:false,drop:[],why:'full' }); assert.deepEqual(K.put(kit(['roadster']),'trailer',d),kit(['trailer']));
+  assert.deepEqual(K.canAdd(d,b,'tramp'),{ ok:true,drop:[],why:null }); assert.deepEqual(K.put(kit(['roadster']),'trailer',d),kit(['trailer']));
   for (const [a,b] of [['roadster','trailer'],['trailer','roadster']]) assert.deepEqual(K.canAdd(d,kit([a]),b),{ ok:true,drop:[a],why:'ban' });
 });
 test('副驾驶不占道具位置，换人时原来的下车', () => { const k = kit(['wok'],[],'bear'); assert.equal(K.used(k),1); assert.deepEqual(K.colors(k),{ fly:1 }); assert.deepEqual(K.seat(k,'raccoon'),kit(['wok'],[],'raccoon')); });
@@ -94,4 +94,19 @@ test('每件要按键的道具、白送的闪光弹，按钮上都有名字；�
   for (const id of [...IDS.filter((k) => ITEMS[k].key), 'flash']) assert.ok(BTN[id], id + ' 按钮没名字');
   const used = new Set(); const walk = (d) => { for (const f of readdirSync(d, { withFileTypes: true })) { const p = d + '/' + f.name; if (f.isDirectory()) walk(p); else if (p.endsWith('.js')) for (const m of readFileSync(p, 'utf8').matchAll(/BTN\.(\w+)/g)) used.add(m[1]); } };
   walk(new URL('../src', import.meta.url).pathname); for (const k of used) assert.ok(BTN[k], k + ' 没登记');
+});
+
+test('两大两小按任意顺序放入，只有同类满格才拦。借来的也只占大格',()=>{
+  const d=rich(), big=IDS.filter(id=>ITEMS[id].key && ITEMS[id].size===2);
+  assert.deepEqual(IDS.filter(id=>ITEMS[id].key && ITEMS[id].size===1),['tramp']);
+  for(const x of big) for(const y of big) if(x!==y) for(const z of IDS.filter(id=>ITEMS[id].size===1 && id!=='tramp')) {
+    for (const ids of [[x,y,'tramp',z],['tramp',z,x,y],[x,'tramp',y,z]]) {
+      const k=ids.reduce((k,id)=>K.put(k,id,d),kit());
+      assert.deepEqual(k.items,ids); assert.deepEqual(K.fix(d,k).items,ids);
+      assert.deepEqual([0,1,2].map(i=>K.toolOf(k,i)),ids.filter(id=>id!==z)); assert.equal(K.toolOf(k,3),null);
+      assert.equal(K.canAdd(d,k,IDS.find(id=>ITEMS[id].size===1 && !ids.includes(id))).why,'full');
+    }
+  }
+  d.street.loan='wok'; const k=kit(['hammer','tray','tramp','skates']);
+  assert.deepEqual(K.fix(d,k).items,['hammer','tramp','skates','wok']); d.street.loan=null; assert.deepEqual(K.fix(d,k).items,k.items);
 });

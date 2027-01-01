@@ -110,7 +110,7 @@ function spill(I,l) {
   if (u>=1) l.draw = null;
 }
 /** 原来的模型和价签一起落地。被弹回的重货仍能推，不能当一捆散钞来捡。 */
-function drop(S,q,x,y,z,i,back) {
+export function drop(S,q,x,y,z,i,back) {
   const a = i*2.4, h = q.h, d = K.scatter;
   S.take.returning.add(q.it);
   if (h) { h.above = false; S.items.unfly(h); }

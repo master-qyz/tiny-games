@@ -1,8 +1,9 @@
 // 头一回带某样道具：一张票签加一支箭头，做成一次就算会了（记在存档 seen['kit.xx']，值 = 第几单学的）。没有默认导出，不算插件；吸尘器、哨子都用它。
 // 票签、箭头、地上的圈都是 heist/tutorial.js 现成的，别处正用着就等它用完。用的人每帧 update(dt)，铃响、离场前一定 shut()：不然教程会把这一步当成它自己的。
+import { toolKey } from '../../../data/kit.js';
 import { icon } from '../../../ui/icons.js';
 
-export const toolHint = (S,id,text) => S.run.kit.tool2 === id ? text.replaceAll('{tool}','{tool2}') : text;
+export const toolHint = (S,id,text) => text.replaceAll('{tool}','{'+toolKey(S.run.kit,id)+'}');
 
 export class Once {
   /** o：{ key 记在 seen 的哪一项, ic 图标, title, text 可以带 {tool} 这种按键, at() 指哪儿 { x, z, y, ic } 没有就 null, ok() 做成了没有, say 做成以后再说一句 } */

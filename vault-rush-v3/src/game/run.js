@@ -51,7 +51,7 @@ export function createRun(save, card0, opt = {}, ready = null) {
   const { d, card, place, ch, tier, plan, bag, temp, st, sp, start, notes, relic, map, request } = front(save, card0, opt), last = banks()[Math.min(ch, 6) - 1], chainN = opt.chain ? d.chain?.n || 2 : 0, dent = d.street.snap?.dent ?? 1;
   // 翻卡后换过口袋、章节或计划，就按最新的条件重新发。只有这一单能接走预发的货单。
   const hand = ready?.hand && ready.key === JSON.stringify(request) ? ready.hand : build(...request);
-  const kit = { items: bag.items, crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), tool2: toolOf(bag,1), road: schools(bag), loan: bag.items.includes(d.street.loan) ? d.street.loan : null,
+  const kit = { items: bag.items, crew: crewList(bag, d), signs: signs(bag), tool: toolOf(bag), tool2: toolOf(bag,1), tool3: toolOf(bag,2), road: schools(bag), loan: bag.items.includes(d.street.loan) ? d.street.loan : null,
     lv: Object.fromEntries(bag.items.map((id) => [id,opt.force?.lv?.[id] ?? (opt.force?.kit ? opt.kit?.lv?.[id] : null) ?? (d.street.shops[ITEMS[id].from[0]] || 1)])), name: kitName(d), shell: shellOf(bag), temp, has: Object.fromEntries(bag.items.map((id) => [id, true])) };
   const time = plan.time ?? place.time + st.timeBonus + (plan.ease || 0) * STORY.easeQuiet;
   const run = {

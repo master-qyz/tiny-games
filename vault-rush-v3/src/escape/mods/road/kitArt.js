@@ -30,7 +30,7 @@ function hatch() {
   k.add(box(1.12,.08,.44,.03),'#ffba25','paint',{y:.19,z:-.56,rx:1.22}); return k.mesh();
 }
 export function kitArt(E,id) {
-  const def = (key,make) => E.dyn.def('rk_'+key,make,1,{cast:false});
+  const def = (key,make) => E.dyn.def('rk_'+key,make,key==='boss' ? 2 : 1,{cast:false});
   const art = { prop:def(id,props[id]) };
   if (id === 'hammer' || id === 'wok') art.cat = def('boss',boss);
   if (id === 'hammer') art.hatch = def('hatch',hatch);

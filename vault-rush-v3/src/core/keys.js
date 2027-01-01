@@ -4,22 +4,22 @@ import { L } from '../i18n.js';
 import { icon } from '../ui/icons.js';
 import { ART, capArt } from '../ui/keyArt.js';
 
-const K = { dev: 'kbm', kind: 'xbox', ic: { action: 'gloves', throw: 'arm', tool: 'bag', tool2: 'bag', flash: 'flash' } }; // 眼下的设备、手柄牌子、触屏按钮上现在的图标
+const K = { dev: 'kbm', kind: 'xbox', ic: { action: 'gloves', throw: 'arm', tool: 'bag', tool2: 'bag', tool3: 'bag', flash: 'flash' } }; // 眼下的设备、手柄牌子、触屏按钮上现在的图标
 // 名字 → [图标们, 念出来的字]。图标写成 'cap:字' 的是键帽
 const KBM = {
-  action: ['cap:E', 'E'], throw: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], tool: ['cap:Q', 'Q'], tool2: ['cap:R', 'R'], flash: ['cap:G', 'G'], run: ['cap:Shift', 'Shift'], pause: ['cap:Esc', 'Esc'], look: ['mouse', L('鼠标', 'the mouse')], move: ['cap:WASD', 'WASD'],
+  action: ['cap:E', 'E'], throw: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], tool: ['cap:Q', 'Q'], tool2: ['cap:R', 'R'], tool3: ['cap:C', 'C'], flash: ['cap:G', 'G'], run: ['cap:Shift', 'Shift'], pause: ['cap:Esc', 'Esc'], look: ['mouse', L('鼠标', 'the mouse')], move: ['cap:WASD', 'WASD'],
   ok: ['cap:' + L('回车', 'Enter'), L('回车', 'Enter')], back: ['cap:Esc', 'Esc'], tabs: ['cap:Tab', 'Tab'], toss: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], nitro: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], brake: ['cap:S', 'S'], x: ['cap:K', 'K'], y: ['cap:Q', 'Q'], view: ['cap:V', 'V'],
 };
 const XBOX = {
-  action: ['A', 'A'], throw: ['X', 'X'], tool: ['Y', 'Y'], tool2: ['RB', 'RB'], flash: ['RS', L('按下右摇杆', 'Right stick click')], run: ['LT', 'LT'], pause: ['menu', L('菜单键', 'Menu')], look: ['R', L('右摇杆', 'the right stick')], move: ['L', L('左摇杆', 'the left stick')],
+  action: ['A', 'A'], throw: ['X', 'X'], tool: ['Y', 'Y'], tool2: ['RB', 'RB'], tool3: ['view', L('视图键','View')], sheet: ['LB view','LB + View'], flash: ['RS', L('按下右摇杆', 'Right stick click')], run: ['LT', 'LT'], pause: ['menu', L('菜单键', 'Menu')], look: ['R', L('右摇杆', 'the right stick')], move: ['L', L('左摇杆', 'the left stick')],
   ok: ['A', 'A'], back: ['B', 'B'], tabs: ['LB RB', 'LB / RB'], toss: ['RT', 'RT'], nitro: ['RT', 'RT'], brake: ['LT', 'LT'], x: ['X', 'X'], y: ['Y', 'Y'], view: ['view', L('视图键', 'View')],
 };
 const DECK = { ...XBOX, run: ['L2', 'L2'], tabs: ['L1 R1', 'L1 / R1'], toss: ['R2', 'R2'], nitro: ['R2', 'R2'], brake: ['L2', 'L2'] };
 const PS = {
-  ...DECK, action: ['cross', '✕'], throw: ['square', '□'], tool: ['tri', '△'], tool2: ['RB', 'R1'], flash: ['R3', 'R3'], pause: ['options', 'OPTIONS'], ok: ['cross', '✕'], back: ['circle', '○'], x: ['square', '□'], y: ['tri', '△'], view: ['share', 'CREATE'],
+  ...DECK, action: ['cross', '✕'], throw: ['square', '□'], tool: ['tri', '△'], tool2: ['RB', 'R1'], tool3: ['share','CREATE'], sheet: ['L1 share','L1 + CREATE'], flash: ['R3', 'R3'], pause: ['options', 'OPTIONS'], ok: ['cross', '✕'], back: ['circle', '○'], x: ['square', '□'], y: ['tri', '△'], view: ['share', 'CREATE'],
 };
 const TOUCH = {
-  action: L('大按钮', 'the big button'), throw: L('中按钮', 'the middle button'), tool: L('小按钮', 'the small button'), tool2: L('第二个小按钮', 'the second small button'), flash: L('闪光按钮', 'Flash button'), run: L('拖出虚线圈', 'push past the ring'), pause: L('暂停按钮', 'the pause button'), look: '', move: L('左边的摇杆', 'the stick on the left'),
+  action: L('大按钮', 'the big button'), throw: L('中按钮', 'the middle button'), tool: L('小按钮', 'the small button'), tool2: L('第二个小按钮', 'the second small button'), tool3: L('第三个小按钮','the third small button'), flash: L('闪光按钮', 'Flash button'), run: L('拖出虚线圈', 'push past the ring'), pause: L('暂停按钮', 'the pause button'), look: '', move: L('左边的摇杆', 'the stick on the left'),
   ok: L('点一下', 'tap'), back: L('返回按钮', 'the back button'), tabs: L('页签', 'the tabs'), toss: L('中按钮', 'the middle button'), nitro: L('氮气按钮', 'the nitro button'), brake: L('往下拉摇杆', 'pull the stick down'), x: '', y: '', view: '',
 };
 const table = () => (K.dev !== 'pad' ? KBM : K.kind === 'ps' ? PS : K.kind === 'deck' ? DECK : XBOX);
@@ -57,5 +57,5 @@ export function touchIcon(n, ic) {
   }
 }
 /** 给老提示用的取字表：KEYCAP.action 读到的永远是当前设备的叫法。新代码用 key / keyed */
-export const KEYCAP = Object.defineProperties({}, Object.fromEntries(['action', 'throw', 'tool', 'tool2', 'flash', 'run', 'move'].map((n) => [n, { enumerable: true, get: () => keyText(n) }])));
+export const KEYCAP = Object.defineProperties({}, Object.fromEntries(['action', 'throw', 'tool', 'tool2', 'tool3', 'flash', 'run', 'move'].map((n) => [n, { enumerable: true, get: () => keyText(n) }])));
 export const MOUSECAP = { action: L('左键', 'Left Click'), throw: L('右键', 'Right Click') };

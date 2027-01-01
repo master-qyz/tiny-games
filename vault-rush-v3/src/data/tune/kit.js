@@ -1,6 +1,6 @@
 // 口袋、价钱加成、响声、伙计、手艺、路上本事、今晚卡、连环劫。人物表叫 CREW（data/kit.js），这里的数叫 MATE，免得重名
 export const KIT = {
-  big:2, small:2, buttons:2, lendAgain:3, // 两大两小，两个道具键，隔几晚再借
+  big:2, small:2, buttons:3, lendAgain:3, // 两大两小，三个道具键，隔几晚再借
   sets:3, nameMax:[8,16],      // 存几套；名字最长 中文字/英文字母
   jack:{ speed:1.3, seat:.35, v:3.6, atm:.82, safe:.82, piano:1.05, narrow:1.7, front:60, hit:1.5, stun:3.2, boxK:1.25, atmK:.8 }, // 推任何大件的速度倍数；支车几秒；手推车多快；三样的半径；多窄过不去；正面多少度内（一边）、多快能把扑过来的撞开、躺几秒；连柜子一起卖，比里面那件多两成半；大堂那台提款机里的钱是货单上那种的几成
   trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5, back:8, dmg:3, slow:.35 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨；脱钩砸身后几米内的警车、几点伤；慢动作几秒
@@ -21,7 +21,8 @@ export const KIT = {
     guardLook:8, glance:.74, shoutY:3, kickAt:.63, boot:.18, tipAngle:1.83, overshoot:.56, flipY:.65, flipX:.76, flipHop:.62, tossUp:1.36,
     bubble:1.05, steamSize:.43, steamUp:1.56, steamSpeed:.3, heat:.7, red:.14, hiss:12, bubbleVol:.55, ping:.82, chime:.048, rattle:.45,
   },
-  tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
+  tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4,
+    best:6, heft:80, pri:12, top:.36, jump:4.8, high:2.25, flight:.75, tail:.95, limit:1.55, stride:.25, lesson:8, hint:4, line:.12, ring:.09 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
   tray:{
     // 容量按背包小格取整。站稳或慢走、快走、冲刺每秒各几件；救盘时暂停
     capacity:[.5,.7,1], rate:3.5, walk:2, run:1, steady:2.3, notice:3200, short:1,

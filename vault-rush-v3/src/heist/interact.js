@@ -8,6 +8,7 @@
 //   down(t) / hold(t,dt,held) / up(t,held)；prog 0..1 显示进度环
 //   alt：同一个点再挂抛键 { key:'throw', verb, touch, ic, sec（不写 = 点一下）, ready(t), done(t) }
 // 插件想“按住归我、点按照旧”用 hold 钩子，想把点按截走用 press 钩子，见 mods.js
+import { L } from '../i18n.js';
 import { TIP } from '../data/tune.js';
 export const TAP = 0.25; // 按多久才算按住
 
@@ -34,6 +35,7 @@ export class Interact {
   }
   update(dt) {
     const S = this.S, P = S.player, b = S.input.btn('action'), lock = !!P.busy?.lock; this.alt = null;
+    if (lock && b.pressed && S.phase==='play' && !P.grab && !S.crack?.lock && P.busy.stay && S.run.kit.items.length) S.floatP(P.busy.air ? L('落地再来','Land first') : L('先忙完手上的事','Finish that first'),'info');
     if (S.phase !== 'play' || P.grab || lock) { if (!lock) this.reset(); this.cur = null; this.spec = null; this.offer = null; S.input.holding = null; return; } // 开着锁、操作机器：整个不跑，由它自己读键
     this._act(dt, b); S.input.holding = this._long(); this._alt(dt);
   }
@@ -59,6 +61,14 @@ export class Interact {
     if (b.pressed) {
       if (q) { this.spec = { q, t: best, held: 0, prog: 0 }; return; } // 有插件要“按住”：先等一等，看是点按还是按住
       if (M.first('press', best)) return;
+      if (!best && !S.carry?.leftToss?.() && !S.api?.coach?.active && (P.held || S.run?.kit?.items?.length || P.bag?.length)) {
+        const h = P.held, kit = S.run.kit.has;
+        const say = h?.kind==='hook' ? L('去金像旁挂钩','Clip it to a statue') :
+          kit.tramp && S.api.kit?.tramp ? S.api.kit.tramp.hint() :
+          h?.kind==='tray' ? L('走近散货，站稳接盘','Stand by loose loot to stack it') :
+          h || !P.room('cash') ? L('把货送到车尾','Take the loot to the van') : L('再靠近一点','Move a little closer');
+        S.floatP(say,'info',.85);
+      }
     }
     if (best && (b.pressed || (b.down && best.auto && !best.dim))) this._start(best, b.pressed);
   }

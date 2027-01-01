@@ -57,7 +57,8 @@ export default class Parcel extends VanTools {
     this.taught = true;
     this.tip = keyed(L(`按 {tool} 用${names[k]}`,`Tap {tool} to use ${names[k]}`)); E._tip(this.tip,K.tip,'tool');
   }
-  tool() {
+  tool(key='tool') {
+    if (key!=='tool') return false;
     const E = this.E, k = this.bag[0]; if (!k || E.over) return false;
     if (k === 'spring' && (E.van.air || E.fin.jumped)) { E.floatVan(L('落地再弹','Land first'), 'info'); return true; }
     this.bag.shift(); E.relabel(); this.use(k);

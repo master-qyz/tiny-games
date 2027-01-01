@@ -138,16 +138,16 @@ export function openSettings(ctx) {
 // ---------- 暂停 ----------
 /** 操作表：[按键名, 说明]。触屏没有的（推镜头）、路上没有哪件道具用得上时的道具键，整行不出 */
 const KEYS = {
-  heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('扔钱袋，按住更猛；抱着别的点一下放下', 'Toss a sack, hold for power. Drops anything else')], ['flash', L('扔闪光弹，震晕附近的保安', 'Throw a flashbang to stun nearby guards')], ['tool', L('第一件道具', 'First gadget')], ['tool2', L('第二件道具','Second gadget')], ['look', L('看远处', 'Look ahead')]],
-  escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('用道具', 'Use your gadget')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
+  heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('扔钱袋，按住更猛；抱着别的点一下放下', 'Toss a sack, hold for power. Drops anything else')], ['flash', L('扔闪光弹，震晕附近的保安', 'Throw a flashbang to stun nearby guards')], ['tool', L('第一件道具', 'First gadget')], ['tool2', L('第二件道具','Second gadget')], ['tool3', L('第三件道具','Third gadget')], ['look', L('看远处', 'Look ahead')]],
+  escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('用道具', 'Use your gadget')], ['tool2', L('第二件道具','Second gadget')], ['tool3', L('第三件道具','Third gadget')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
 };
 const table = (ctx, scene) => {
   const own = (scene === 'escape' && ctx.game.cur?.mods?.first('buttons')) || {}, say = (k, t) => { const v = own[k], s = Array.isArray(v) ? v[0] : v; return s ? s.replace('\n', ' ') : t; }; // 路上的动作键、道具键换了用处（拉着金猫时是铃铛和礼花）：照按钮上的字写
   const rows = KEYS[scene].slice(); if (ctx.input.device === 'pad') rows.push(...(scene === 'escape' ? [['brake', L('刹车', 'Brake')]] : [['toss', L('按住蓄力，右摇杆瞄准，松开扔', 'Hold, aim with the right stick and release to throw')]]));
   const S = ctx.game.cur, show = k => {
-    if (scene === 'escape') return k !== 'tool' || S?.mods?.has('tool');
+    if (scene === 'escape') return k === 'tool' ? S?.mods?.has('tool') : !k.startsWith('tool') || S.api.roadkit?.buttons()[k];
     if (k === 'flash') return S.haz.flashes != null;
-    return k !== 'tool' && k !== 'tool2' || S.run.kit[k];
+    return !k.startsWith('tool') || S.run.kit[k];
   };
   return h('dl.keys', rows.filter(([k]) => keyText(k) && show(k)).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', say(k, t))]));
 };

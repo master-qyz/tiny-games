@@ -128,6 +128,11 @@ try {
     step(dt) {
       const S=this.S, P=S.player, p=P.pos, t=this.tray, b={move:{x:0,y:0}};
       if(S.phase!=='play' || P.grab || P.busy || S.crack.lock) return super.step(dt);
+      // 原路回车，路过自己铺的床才按动作键。只送手里或满包，不为找床改变选货。
+      const cur=S.interact.cur;
+      if(this.bed && cur===this.bed.target && !cur.ride && !cur.block && !S.run.chase.took && (P.held && P.held.kind!=='tray' || !P.held && (this.home || !P.room('cash')))) {
+        b.action=!S.input.btn('action').down; return b;
+      }
       if(this.both) { const hand=relay(this,b,dt); if(hand) return hand; }
       if(!this.both && this.bed?.st==='pack' && !this.keys.tool && p.z>S.van.at.rear+4) return this.key(b,'tramp');
       if(this.both && t?.held && t.n.loaded && !t.list.length && !P.bag.length && !this.job && !this.parked && !t.fall) { this.finished=true; return this.key(b,'tray'); }
@@ -173,14 +178,14 @@ try {
       }
       V.input.bot=null; assert.ok(end);
       const mine=r.cargo.filter(c=>c.by==='me').length, n=S.van.pieces, tray=r.cargo.filter(c=>c.kit==='tray').length, money=S.van.value, secs=+(i/hz).toFixed(2);
-      const pairs=Object.keys(S.api.kit.next||{}), t2=performance.now(); let t3=t2;
+      let uses; const pairs=Object.keys(S.api.kit.next||{}), t2=performance.now(); let t3=t2;
       if(!r.busted && !process.env.BANK) { await V.go('escape',{run:r});
         const E=V.cur; E.fx.update=E.fx.emit=E.fx.blob=E.fx.glow=E.storm.aim=E.pops.update=E.pops.say=E.crowd.art.draw=E.van.model.animate=E.hud.update=E.road.update=E.backdrop.update=E.mirror.update=E._sound=E.traffic.draw=E.police.draw=E.obs.draw=nop;
         t3=performance.now(); const road=__bots.run({skill:'normal',road:'normal',seed:seed*13+7,max:140,hz,only:['road']});
-        assert.deepEqual(road.errors,[]); assert.ok(road.ended);
+        assert.deepEqual(road.errors,[]); assert.ok(road.ended); uses=E.api.roadkit?.all.map(a=>a.uses);
       }
       const s=process.env.BANK?{ok:!r.busted,total:null}:settle(structuredClone(V.state.d),r), t4=performance.now();
-      const row={pairs,place,seed,bag,lv,group,total:s.total,n,mine,tray,heavy:r.cargo.filter(c=>c.type==='pallet').length,trophy:!!r.chase.home,share:n?tray/n:0,trips:r.trips,secs,road:+r.roadSecs.toFixed(2),money,busted:!!r.busted,wok:bot.wok?.n,ok:s.ok,over:r.over,peak:bot.tray?.n.peak,fell:bot.tray?.n.fell,kit:r.kitUse,tool:bot.keys.tool,loads:bot.loads};
+      const row={uses,pairs,place,seed,bag,lv,group,total:s.total,n,mine,tray,heavy:r.cargo.filter(c=>c.type==='pallet').length,trophy:!!r.chase.home,share:n?tray/n:0,trips:r.trips,secs,road:+r.roadSecs.toFixed(2),money,busted:!!r.busted,wok:bot.wok?.n,ok:s.ok,over:r.over,peak:bot.tray?.n.peak,fell:bot.tray?.n.fell,kit:r.kitUse,tool:bot.keys.tool,bed:bot.bed?.n,loads:bot.loads};
       console.log(JSON.stringify(row)); assert.deepEqual(g.errors,[]);
       if(process.env.TIMES) console.warn([t1-t0,t2-t1,t3-t2,t4-t3].map(Math.round));
     }

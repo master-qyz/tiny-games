@@ -12,6 +12,7 @@ import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
 import { weight, roofValue } from '../game/slots.js';
 import { ECO, OVER, ESCAPE, FLOAT, ROAD, ROADLEN, WIND } from '../data/tune.js';
+import { TOOL_KEYS } from '../data/kit.js';
 import { LOOT } from '../data/loot.js';
 import { grossOf } from '../game/settle.js';
 import { install } from './modlist.js';
@@ -246,7 +247,7 @@ export class EscapeScene {
       van.update(dt, ctl);
       if(this.ways?.active) this.ways.update(dt);
       if (I.btn('action').pressed && !this.mods.first('act')) this.throwCash();
-      if (I.btn('tool').pressed) this.mods.first('tool');
+      for (const key of TOOL_KEYS) if (I.btn(key).pressed) this.mods.first('tool',key);
       if (this.police.bust > 0.1 && (I.btn('throw').pressed || I.btn('action').pressed)) { this.police.bust = Math.max(0, this.police.bust - ESCAPE.bustOff); van.v += 2.5; for (const p of this.police.list) if (Math.abs(p.s - van.s) < 7) p.vx += Math.sign(p.x - van.x) * 5; this.engine.shake(0.12); }
       if (!this.fin.on && van.s > this.fin.trig) this.fin.begin();
     } else this._outro(dt, raw);
@@ -299,9 +300,11 @@ export class EscapeScene {
   onBoost() { this.audio.play('nitro'); this.cam.punch(5); this.engine.shake(0.16); this.fx.emit('fire', this.van.s - 2.7, this.van.x, 0.6, 10, { drag: 0.75, speed: 3, size: 0.55 }); this.used = true; }
   /** 按钮上的字。插件用 buttons() 换掉撒钱、加出道具键：值是字，或者 [字, 图标 id]；状态变了再叫一次这里 */
   relabel() {
-    const b = this.mods.first('buttons') || {}, two = (v) => (Array.isArray(v) ? v : v ? [v] : [null]);
-    const act = b.action ? two(b.action) : [L('撒钱', 'Throw'), 'cash'], tool = two(b.tool);
-    this.actOwn = !!b.action; this.input.setLabel('action', ...act); this.input.setLabel('tool', ...tool); this.hud?.labels(act[0], tool[0], tool[1]); if (!!b.tool !== this._toolOn) { this._toolOn = !!b.tool; this.pops?.settle(); }
+    const b = { ...this.api.roadkit?.buttons(), ...this.mods.first('buttons') }, two = (v) => (Array.isArray(v) ? v : v ? [v] : [null]);
+    const act = b.action ? two(b.action) : [L('撒钱', 'Throw'), 'cash'];
+    this.actOwn = !!b.action; this.input.setLabel('action', ...act);
+    for (const key of TOOL_KEYS) this.input.setLabel(key,...two(b[key]));
+    this.hud?.labels(act[0],b); const tools = TOOL_KEYS.filter(k=>b[k]).join(); if (tools !== this._toolOn) { this._toolOn = tools; this.pops?.settle(); }
   }
   throwCash() {
     if (this.throwCd > 0 || this.bayRemain < 0.06) { if (this.throwCd <= 0) this.ui.toast(L('车里没什么可扔的了', 'Nothing left to throw'), 'bad'); return; }
@@ -505,7 +508,7 @@ export class EscapeScene {
     if (key === 'action') this.scatter = true;
     for (const el of [I.tb.throw,H.kN]) el.classList.toggle('coach-off',this.teach && !this.accel);
     for (const el of [I.tb.action,H.kC]) el.classList.toggle('coach-off',this.teach && !this.scatter);
-    for (const el of [I.tb.tool,H.kO]) el.classList.toggle('coach-off',this.teach && !this.state.d.seen.parcel);
+    for (const el of [I.tb.tool,H.kO]) el.classList.toggle('coach-off',this.teach && !this.state.d.seen.parcel && !this.api.roadkit?.buttons().tool);
     this.ui.root.classList.toggle('road-teach',!!key);
     D.demo(key,key === 'move' ? 'steer' : key === 'brake' && I.touch ? 'brake' : key === 'nitro' || key === 'brake' ? 'hold' : 'tap');
   }

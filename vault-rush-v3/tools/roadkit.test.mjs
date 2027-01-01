@@ -129,3 +129,15 @@ test('铜锅从车尾抛出，经过镜头时从侧面绕，追兵变道也不�
   p.x=-1; p.fit(); tick(E); assert.ok(x>3 && x<E.track.half(-11));
   tick(E,17); assert.equal(A.phase,'blind'); assert.ok(Math.abs(x-p.x)<.01); E.exit();
 });
+
+test('三键分别出手，快递只借第一键，换序不把第二第三键往前挪',async()=>{
+  for (const ids of ['wok,tray,tramp','tramp,hammer,wok','cape,tramp,tray']) {
+    const E=await scene(ids), A=E.api.roadkit, keys=['tool','tool2','tool3']; cop(E,-12);
+    ids.split(',').forEach((id,i)=>assert.equal(A.buttons()[keys[i]]?.[1],id==='cape'?undefined:id));
+    E.api.parcel.take('banana');
+    for (const n of keys.slice(1)) assert.ok(E.mods.first('tool',n));
+    assert.equal(E.api.parcel.bag.length,1); press(E); press(E);
+    assert.ok(A.all.every(g=>g.uses===1 && g.cd>0)); tick(E,20);
+    assert.ok(A.all.every(g=>g.cd<K.cd)); E.exit();
+  }
+});

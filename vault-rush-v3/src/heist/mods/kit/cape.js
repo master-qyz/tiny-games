@@ -20,7 +20,10 @@ export default class Cape {
   get spent() { return !!this.S.player.held && this.used >= K.carry; }
   _sees(g, r = K.r) { const S = this.S, P = S.player.pos; return !(g.stun > 0) && !(g.pin > 0) && !OUT.has(g.state) && Math.hypot(g.x - P.x, g.z - P.z) < r && S.grid.los(g.x, g.z, P.x, P.z, 0.02, { h: 1.2 }); }
   tool() {
-    const S = this.S, P = S.player, no = (t) => { S.audio.play('deny'); if (t) S.floatP(t, 'info', 0.85); return false; }; if (P.held?.drive || P.grab || P.busy?.lock || this.st || this.cd > 0) return no(); if (this.spent) return no(L('手里有货', 'Paws full'));
+    const S = this.S, P = S.player, no = (t) => { S.audio.play('deny'); if (t) S.floatP(t, 'info', 0.85); return false; }; if (P.held?.drive) return no(L('先松开推车，才能抖布','Let go of the cart first'));
+    if (P.grab || P.busy?.lock || this.st) return no(L('先忙完手上的事','Finish that first'));
+    if (this.cd>0) return no(L(`红布再等 ${Math.ceil(this.cd)} 秒`,`Cape ready in ${Math.ceil(this.cd)}s`));
+    if (this.spent) return no(L('抱货那次用过了，先放下货','Used your loaded flick. Put the loot down.'));
     let b = null, bd = 1e9; for (const g of S.guards.list) if (this._sees(g, K.r + 2)) { const d = Math.hypot(g.x - P.pos.x, g.z - P.pos.z); if (d < bd) { bd = d; b = g; } } if (!b) return no(L('附近没人看', 'Nobody to impress'));
     const yaw = Math.atan2(b.x - P.pos.x, b.z - P.pos.z), G = S.grid, room = (s) => { let d = K.side; while (d > 0.3 && !G.los(P.pos.x, P.pos.z, P.pos.x + Math.cos(yaw) * s * (d + 0.4), P.pos.z - Math.sin(yaw) * s * (d + 0.4), 0.2)) d -= 0.1; return d; }, l = room(1), r = room(-1);
     this.side = l >= r ? 1 : -1; const d = Math.max(l, r); this.yaw = yaw; this.x = P.pos.x + Math.cos(yaw) * this.side * d; this.z = P.pos.z - Math.sin(yaw) * this.side * d; if (P.held) this.used++;

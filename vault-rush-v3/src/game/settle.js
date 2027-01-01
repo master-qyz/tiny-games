@@ -140,7 +140,7 @@ export function settle(save, run) {
   const snap = st.snap = {
     no, place: place.id, ch, tier, kind: kindOf(run), lamp: plan.lamp || null, seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
     lines, bonus: extra, job, lost, net, gross, kept, retained, notes:run.notes, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
-    over:run.over, spilled:run.spilled.map(({type,n,value}) => ({type,n,value})), kitUse:run.kitUse, loan, road:K.road, tool2:K.tool2, lv:K.lv,
+    over:run.over, spilled:run.spilled.map(({type,n,value}) => ({type,n,value})), kitUse:run.kitUse, loan, road:K.road, tool2:K.tool2, tool3:K.tool3, lv:K.lv,
     returned, bill, xp, used, folk, full: limits(run), grabs: run.grabs, prev: last && !last.quit ? { pieces: last.pieces, total: last.total, lost: Math.round(last.lost || 0) } : null,
     ...(run.over && (saved || dropped) && { roof: { saved, dropped } }), pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,
     carryMax: run.bestStack, fell: run.stackFell, swish: run.swish, sink: run.hoops, dodges: run.dodges, downs: run.downs, dive: run.how === 'leap', smashed: run.smashed, loud: run.loud, quietMax: run.quietMax,
