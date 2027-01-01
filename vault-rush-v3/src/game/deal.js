@@ -41,11 +41,13 @@ export function dealRooms(o) {
   return price(o, rooms, r, { locks, relicRoom });
 }
 
+// 配货用固定的分值算完再换回票面。直接拿缩小后的价格分摊，同种子的两只架子可能互换一捆。
+const weights = Object.fromEntries(Object.entries(ECO.stock).map(([k,v]) => [k, Math.round(v / ECO.FACE) * ECO.dealUnit]));
 // 地图上的总额和覆盖单价都是配货分。展柜先还原包数，免得两包珠宝标出两个价。
-const units = (map, table = UNIT) => map.unit ? { ...table, ...Object.fromEntries(Object.entries(map.unit).map(([k,v]) => [k, table === UNIT && k === 'case' ? Math.round(v * ECO.FACE / UNIT.case) * UNIT.case : v * ECO.FACE])) } : table;
+const units = (map, table = UNIT) => map.unit ? { ...table, ...Object.fromEntries(Object.entries(map.unit).map(([k,v]) => [k, table === UNIT && k === 'case' ? Math.round(v * ECO.FACE / UNIT.case) * UNIT.case : v * (table === weights ? ECO.dealUnit : ECO.FACE)])) } : table;
 /** 牌 → 钱 → 点位。先按区分钱，再一间间装；装不下的挪去别间 */
 function price(o, rooms, r, { locks, relicRoom }) {
-  const { map, id } = o, U = units(map,ECO.stock), face = units(map), S = map.share, T = map.total * ECO.FACE, F = FILL[id], def = Object.fromEntries(map.rooms.map((q) => [q.id, q])), share = (q) => def[q.id].w * CARDS[q.card].m;
+  const { map, id } = o, U = units(map,weights), face = units(map), S = map.share, T = map.total * ECO.dealUnit, F = FILL[id], def = Object.fromEntries(map.rooms.map((q) => [q.id, q])), share = (q) => def[q.id].w * CARDS[q.card].m;
   let spill = 0; for (const z of ['near', 'deep']) { const list = rooms.filter((q) => def[q.id].zone === z), sum = list.reduce((a, q) => a + share(q), 0); for (const q of list) q.budget = sum ? (S[z] * T * share(q)) / sum : 0; if (!sum) spill += S[z] * T; }
   if (spill) { const all = rooms.reduce((a, q) => a + share(q), 0); for (const q of rooms) q.budget += (spill * share(q)) / all; }
   let left = 0; for (const q of rooms) {
@@ -56,9 +58,9 @@ function price(o, rooms, r, { locks, relicRoom }) {
   if (o.fakes) forge(rooms, id, U);
   for (const q of rooms) {
     dress(q, def[q.id]); delete q.free; q.hints = hintsOf(q, relicRoom === q.id);
-    q.trap = q.card === 'M'; q.nap = q.card === 'W'; q.key = q.card === 'E' && locks.length > 0; q.budget = Math.round(q.budget); q.sum = Math.round(q.loot.reduce((a, l) => a + worth(l, face), 0));
+    q.trap = q.card === 'M'; q.nap = q.card === 'W'; q.key = q.card === 'E' && locks.length > 0; q.budget = Math.round(q.budget * ECO.FACE / ECO.dealUnit); q.sum = Math.round(q.loot.reduce((a, l) => a + worth(l, face), 0));
   }
-  return { seed: o.seed, night: o.night || 'plain', jack: rooms.find((q) => q.card === 'J')?.id ?? null, locks: [...locks], relicRoom, rooms, left, sum: rooms.reduce((a, q) => a + q.sum, 0) };
+  return { seed: o.seed, night: o.night || 'plain', jack: rooms.find((q) => q.card === 'J')?.id ?? null, locks: [...locks], relicRoom, rooms, left: left * ECO.FACE / ECO.dealUnit, sum: rooms.reduce((a, q) => a + q.sum, 0) };
 }
 /** 门口提示：金光、滴答、呼噜、红光、老物件的声音。值班房只有呼噜，不再另报滴答 */
 function hintsOf(q, relic) { const has = (...k) => q.loot.some((l) => k.includes(l[0])); return [(q.card === 'J' || has('gold')) && 'gold', q.card === 'W' ? 'snore' : has('box', 'safe') && 'tick', q.card === 'M' && 'red', relic && 'relic'].filter(Boolean); }

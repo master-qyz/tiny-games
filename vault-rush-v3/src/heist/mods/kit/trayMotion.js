@@ -19,7 +19,7 @@ export function balance(t, p, dt) {
   const k = Math.exp(-dt * K.drag);
   // 只减轻从静止加速的那一段。掉头途中速度也会过零，别误判成起步。
   t.starting = (t.starting || speed < K.save && Math.hypot(t.tx, t.tz) < K.brace) && dx * p.vx + dz * p.vz <= 0;
-  const gain = Math.min(K.max, K.inertia + t.height * K.gain) * (t.starting || t.brace > 0 ? K.start : 1);
+  const gain = Math.min(K.max, K.inertia + t.height * K.gain + (t.load || 0) * K.sway) * (t.starting || t.brace > 0 ? K.start : 1);
   t.brace -= dt; t.tx = t.tx * k + dx * gain; t.tz = t.tz * k + dz * gain;
   const m = Math.hypot(t.tx, t.tz); if (m >= 1) { t.warn = dt; t.tx /= m; t.tz /= m; }
   return false;
@@ -52,13 +52,13 @@ export function under(f, g) {
 const rank = { painting:3, coin:2, gold:1 };
 export function layers(t) {
   const a = t.list, n = a.length, count = Math.min(n,K.layers);
-  let h = 0, y = 0, lo = 0; t.visible.length = 0;
+  let h = 0, y = 0, lo = 0, slots = 0; t.visible.length = 0;
   for (let j=0; j<count; j++) {
     const hi = j===count-1 ? n : !j ? 1 : 1+Math.round(j*(n-2)/(count-2));
     let pick = lo;
     for (let i=lo+1; i<hi; i++) if ((rank[a[i].it.type]||0) > (rank[a[pick].it.type]||0)) pick = i;
     for (let i=lo; i<hi; i++) {
-      const q = a[i]; q.end = h += q.dy;
+      const q = a[i]; slots += q.slots; q.end = h += q.dy;
       if (i===pick) { t.visible.push(q); q.base = y; y += q.dy; }
       else if (!q.hide) { q.t = 1; t.S.items.place(q.h,0,0,0,0,0,0,0); }
       q.hide = i!==pick;
@@ -66,4 +66,7 @@ export function layers(t) {
     lo = hi;
   }
   t.height = h; t.drawH = y; t.hand.empty = !n;
+  // 只在增减货时重算。走速、体力和转向都让玩家自己的负重逻辑接手，不拖慢保安和伙计。
+  t.counter.slots = slots; t.load = slots / t.counter.cap;
+  t.hand.heft = t.load * K.heft + Math.min(1,h/K.tall) * K.high;
 }

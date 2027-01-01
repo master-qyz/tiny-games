@@ -1,5 +1,6 @@
 // 通用数学 / 格式化工具
-import { EN, Z } from '../i18n.js';
+import { ECO } from '../data/tune/eco.js';
+import { EN, L, Z } from '../i18n.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -59,11 +60,16 @@ export function fmtIn(en, n) {
   if (!isFinite(n)) return '∞';
   const neg = n < 0 ? '-' : '';
   n = Math.abs(n);
-  if (n >= (en ? 1e3 : 1e4)) return neg + short(n, en ? UNITS_EN : UNITS);
+  if (n >= 1e4) return neg + short(n, en ? UNITS_EN : UNITS);
   return neg + (n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toLocaleString('en-US'));
 }
 export const fmt = (n) => fmtIn(EN, n);
-export const money = (n) => (n < 0 ? '-$' : '$') + fmt(Math.round(Math.abs(n)));
+// 小票逐行报到元，别处沿用短写。零头照入账，不能让差几元的提示写成还差零元。
+export function money(n, exact = false) {
+  const v = Math.round(Math.abs(n));
+  if (v && v < ECO.minCash) return L('零头','change');
+  return (n < 0 ? '-$' : '$') + (exact === true ? v.toLocaleString('en-US') : fmt(v));
+}
 export const pct = (v, d = 0) => (v * 100).toFixed(d) + '%';
 export const mmss = (t) => {
   t = Math.max(0, t);

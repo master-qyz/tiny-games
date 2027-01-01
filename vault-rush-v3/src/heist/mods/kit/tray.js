@@ -5,6 +5,9 @@ import { L } from '../../../i18n.js';
 import { keyedText } from '../../../core/keys.js';
 import { KIT } from '../../../data/tune.js';
 import { TEXT, BTN } from '../../../data/kit.js';
+import { BAG } from '../../../data/gear.js';
+import { EPS } from '../../../game/slots.js';
+import { bagOf, slotsOf } from '../../take.js';
 import { LOOT } from '../../../data/loot.js';
 import { Once, toolHint } from './teach.js';
 import { balance, catching, steady, frame, layers, under } from './trayMotion.js';
@@ -17,7 +20,9 @@ const allowed = (type) => !!K.size[type] && !LOOT[type].free;
 const visible = (S, x, z) => !S.areas?.under(x, z) && !S.areas?.at(x, z)?.locked;
 const clear = (S, p, x, z) => visible(S, x, z) && S.grid.los(p.x, p.z, x, z, 0, LOW);
 const range = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const loose = (l) => !l.gone && !l.claim && !l.thrown && l.hold <= 0 && (l.rest || (!l.spill && l.y <= K.clear)) && allowed(l.type);
+// 进得了包的按背包算，金条、钱袋和落地的画按车位折成小格。
+const slots = (it) => Math.ceil((bagOf(it) || slotsOf(it)) * BAG);
+const loose = (l) => !l.gone && !l.locked && !l.claim && !l.thrown && !l.hop && l.rest && l.hold <= 0 && allowed(l.type);
 
 export default class Tray {
   static order = 425;
@@ -26,8 +31,8 @@ export default class Tray {
     this.idle = r.place.kind !== 'bank' || p.big || p.mini || p.act;
     this.list = []; this.visible = []; this.doors = []; this.height = this.drawH = this.saved = this.charge = this.duck = this.cool = this.acc = this.pulse = this.unloaded = this.chime = this.sink = 0;
     this.n = { peak: 0, picked: 0, fell: 0, clipped: 0, tips: 0, rides: 0, hit: 0, loaded: 0 }; this.glide = { m: K.glide };
-    this.counter = { value: 0, fill: 0, tip: BTN.trayTip }; this.at = new THREE.Vector3(); this.pose = { seat: new THREE.Vector3(), lean: 0 }; this.goal = { x: 0, z: 0, y: 2, ic: 'tray' };
-    this.hand = { kind: 'tray', pose: 'stack', name: TEXT.tray.name, icon: 'tray', empty: true, counter: this.counter, h: this.list, tower: this.list,
+    this.load = 0; this.counter = { slots:0, cap:Math.round(S.player.bagCap * BAG * K.capacity[this.lv-1]), value: 0, fill: 0, tip: BTN.trayTip }; this.at = new THREE.Vector3(); this.pose = { seat: new THREE.Vector3(), lean: 0 }; this.goal = { x: 0, z: 0, y: 2, ic: 'tray' };
+    this.hand = { kind: 'tray', pose: 'stack', name: TEXT.tray.name, icon: 'tray', empty: true, heft:0, counter: this.counter, h: this.list, tower: this.list,
       release: () => this._park(), scatter: (g) => this._spill(g), impact: (tag, speed, nx, nz) => this._impact(tag, speed, nx, nz),
       pack: (l) => S.input.btn('action').down && !l.claim && clear(S, S.player.pos, l.x, l.z),
       receive: (it, h, pos) => this._receive(it, h, pos), throwKey: (dt, btn) => this._key(dt, btn), hush: () => this._cancel(),
@@ -35,19 +40,21 @@ export default class Tray {
       unload: (box, lag) => this._unload(box, lag), board: (put) => this._board(put) };
   }
   get held() { return this.S.player.held === this.hand; }
+  get packed() { return this.counter.slots >= this.counter.cap; }
+  vision(r, who) { if (this.held && !this.fall && who?.kind !== 'dog') return r * (1 + K.seen * this.hand.heft / (K.heft + K.high)); }
   build() {
     if (this.idle) return;
     const S = this.S; this.view = new TrayView(this);
-    this.sources = S.interact.list.filter((t) => t.sh || t.art || t.c && t.kind === 'case' || t.nook);
+    this.sources = S.interact.list.filter((t) => t.sh || t.c && t.kind === 'case' || t.nook);
     for (const r of S.areas.rooms) for (const d of r.doors) this.doors.push(d);
     this.teach = new Once(S, { key: 'tray', ic: 'tray', title: TEXT.tray.name,
-      text: L('贴着货架跑，货自己上盘。往歪的方向跑能救，按 {throw} 朝前倒！', 'Skim a shelf to stack up. Run into the lean to save it or press {throw} to tip it forward!'),
-      at: () => this._goal(), ok: () => this.n.picked > 0, say: L('上茶喽！', 'Tea is served!') });
+      text: L('按住 {action} 先装背包，慢走接散货更快。往歪的方向追，按 {throw} 倒！', 'Hold {action} to pack loot first. Walk slowly to stack faster. Run into the lean or press {throw} to tip!'),
+      at: () => this._goal(), ok: () => this.n.picked > 0, say: L('上茶喽！包里有货接得快，背包越大摞得越多。', 'Tea is served! Pack loot to stack faster. Bigger Backpack, bigger stack.') });
   }
   hud(root) { this.view?.hud(root); }
   start() {
     const S = this.S;
-    if (this.idle) { S.ui.toast(L('今晚办正事，大茶盘留在车上。', 'Serious business tonight. The tea tray stays in the van.'), 'info', 3200); return; }
+    if (this.idle) { S.ui.toast(L('今晚办正事，大茶盘留在车上。', 'Serious business tonight. The tea tray stays in the van.'), 'info', K.notice); return; }
     this._lift();
   }
   _goal() {
@@ -59,7 +66,7 @@ export default class Tray {
   label(k) { if (this.idle) return null; if (k === 'tool') return this.held ? park : up; if (k === 'throw' && this.held) return tip; }
   prompt(t) {
     if (!this.held || !t.rd) return;
-    if (t.sh?.type === 'gold' || t.art || t.liftOpen && t.shut === false || (t.loose && allowed(t.L?.type))) { t.rd = 0; return; }
+    if (t.sh?.type === 'gold' || t.liftOpen && t.shut === false || (t.loose && allowed(t.L?.type))) { t.rd = 0; return; }
     if (t.busy || t.kind === 'door' && t.rd === 1 || t.kind === 'heavy' || t.kind === 'statue') {
       t.rd = 2; t.verb = keyedText(toolHint(this.S,'tray',L('先按 {tool} 放下茶盘', 'Press {tool} to set down the tray'))); t.sub = ''; t.val = 0;
     }
@@ -85,43 +92,63 @@ export default class Tray {
   }
 
   // ------------------------------------------------------------ 收货
+  _fits(n) { return this.counter.slots + n <= this.counter.cap; }
+  // 已经开出的箱货、升罩后拿到的珠宝也要排队。没接住就走开箱原有的进包或落地逻辑。
   _receive(it, h, pos) {
-    const S = this.S, p = S.player.pos; if (!this.held || this.fall || !allowed(it.type) || range(p, pos) > K.reach || !clear(S, p, pos.x, pos.z)) return false;
-    this._add(it, h, pos); layers(this); return true;
+    const S = this.S, p = S.player.pos;
+    if (!this.held || this.fall || this.warn || this.cool > 0 || this.acc + EPS < 1 || !allowed(it.type) || !this._fits(slots(it)) || range(p,pos) > K.reach || !clear(S,p,pos.x,pos.z)) return false;
+    this._add(it,h,pos); return true;
   }
   _add(it, h, pos) {
     const S = this.S, a = this.list, size = K.size[it.type];
     const bright = it.type==='gold' || it.type==='coin' || it.type==='painting', side = a.length%2 ? 1 : -1;
-    a.push({ it, h, bright, side, order:a.length+1, dy: size[0], size: size[1], x: pos.x, y: pos.y, z: pos.z, from: pos.clone(), t: 0, j: Math.sin(it.id * K.scatterSeed), angle: it.id * K.twistStep });
+    a.push({ it, h, slots:slots(it), bright, side, order:a.length+1, dy: size[0], size: size[1], x: pos.x, y: pos.y, z: pos.z, from: pos.clone(), t: 0, j: Math.sin(it.id * K.scatterSeed), angle: it.id * K.twistStep });
+    this.acc = Math.max(0,this.acc-1) % 1; this.short = null; layers(this);
+    if (this.packed) {
+      S.audio.play('bagfull');
+      S.ui.toast(L('盘满了，先送一趟！升背包，盘子也更能装。','Tray full! Unload at the van. Upgrade your Backpack to stack more.'),'gold',K.notice);
+    }
     this.counter.value += S.take.worth(it); this.n.picked++; this.n.peak = Math.max(this.n.peak, a.length);
     if (a.length === 1) S.bus.emit('tower:start'); S.take.got(it, 'me'); S.hud.pop();
     S.audio.play('teaclink', { vol:a.length%K.cheer===0 && a.length<=K.cheer*3 ? K.louder : 1, rate: K.pitch + K.limit * (1 - Math.exp(-a.length * K.rise / K.limit)) });
   }
   _one(bag) {
-    const S = this.S, p = S.player.pos; let best = null, dist = K.reach;
+    if (this.packed) return false;
+    const S = this.S, p = S.player.pos; let best = null, dist = K.reach, short = Infinity;
+    const fits = (n) => { if (this._fits(n)) return true; short = Math.min(short,n); return false; };
     for (const l of S.items.loose) {
       if (!loose(l) || bag && LOOT[l.type].bag) continue; const d = range(l, p);
-      if (d <= dist && clear(S, p, l.x, l.z)) { dist = d; best = l; }
+      if (d <= dist && clear(S, p, l.x, l.z) && fits(slots(l.item))) { dist = d; best = l; }
     }
+    // 按住扫钞先让背包拿。站稳后两边一起装，盘上每捆仍要等一拍。
+    const reserve = bag && (!S.player.bag.length || S.player.speed > K.steady);
     for (const t of this.sources) {
-      if (t.gone || t.shut || t.sh && (t.sh.n <= (t.sh.res || 0) || bag && t.sh.type === 'cash') || t.art?.taken || t.c && (t.c.done || !t.liftOpen || t.shut !== false)) continue;
-      const u = t.nook; if (u && (bag || !u.open && u.kind !== 'heap' || u.wait > 0 || !u.items.length || !allowed(u.items[0].type))) continue;
-      const d = S.interact.dist(t, p); if (d > dist || !clear(S, p, t.x, t.z)) continue; dist = d; best = t;
+      if (t.gone || t.shut || t.locked || t.claim || t.sh && (t.sh.locked || t.sh.n <= (t.sh.res || 0) || reserve && t.sh.type === 'cash')) continue;
+      if (t.c && (t.c.done || t.c.claim || !t.liftOpen || t.shut !== false || t.c.locked)) continue;
+      const u = t.nook; if (u && (bag || u.locked || !u.open && u.kind !== 'heap' || u.wait > 0 || !u.items.length || !allowed(u.items[0].type))) continue;
+      const type = t.sh?.type || u?.items[0]?.type || (t.c && 'jewel'); if (!allowed(type)) continue;
+      const d = S.interact.dist(t, p); if (d > dist || !clear(S,p,t.x,t.z) || !fits(slots({type,slots:(t.sh || u || t.c).src?.slots}))) continue;
+      dist = d; best = t;
     }
-    if (!best) return false;
-    const t = best, sh = t.sh, a = t.art;
+    if (!best) {
+      if (short < Infinity && this.short !== short) S.floatP(L(`这件要占 ${short} 格`,`Needs ${short} slots`),'info',K.short);
+      this.short = short; return false;
+    }
+    const t = best, sh = t.sh;
     if (sh) { const i = --sh.n; this._add(S.take.make(sh.type, sh.src), sh.h[i], sh.slots[i]); }
-    else if (a) { a.taken = true; a.mesh.getWorldPosition(_a); S.scene.attach(a.mesh); this._add(S.take.make('painting', a.src), { type: 'painting', mesh: a.mesh }, _a); }
     else if (t.c) t.liftOpen();
     else if (t.nook) { const u = t.nook, q = u.items.shift(); this._add(S.take.make(q.type, u.src), q.h || S.items.make(q.type, { lite: true }), _a.copy(q.q)); }
     else { S.items.remove(t, true); this._add(S.take.lock(t.item, 'me'), t.h, _a.set(t.x, t.y, t.z)); }
     return true;
   }
   _scoop(dt) {
-    const n = this.list.length, bag = this.S.input.btn('action').down;
-    this.acc += dt * K.rate;
-    while (this.acc >= 1) { if (!this._one(bag)) { this.acc = 1; break; } this.acc--; }
-    if (n !== this.list.length) layers(this);
+    if (this.packed || this.warn) return;
+    const P = this.S.player, speed = P.speed, tilt = Math.hypot(this.tx,this.tz);
+    const rate = P.running || speed >= K.fast ? K.run : speed > K.steady ? K.walk : P.bag.length ? K.assisted : K.rate;
+    // 找不到货最多留一拍，跑过下一排不会把空等的几秒全补回来。掉帧也只接一件。
+    this.acc += dt * rate * (tilt >= K.warn ? K.shaky : 1);
+    if (this.acc + EPS < 1) return;
+    if (!this._one(this.S.input.btn('action').down)) this.acc = 1;
   }
   _scrape(n) {
     const S = this.S, P = S.player;
@@ -234,8 +261,8 @@ export default class Tray {
       if (S.guards.down(g, K.stun, 'tower', f.dx * 2, f.dz * 2, 3)) { g.stun = Math.max(K.stun, g.stun); hit++; }
     }
     this._off(f);
-    for (const q of this.list) if (!q.in) this._drop(q, q.lx, q.lz, q.j * f.dz, -q.j * f.dx, K.ground);
-    this.list.length = 0; layers(this); this.fall = null; this.cool = K.wait; this.counter.value = 0; steady(this, S.player);
+    for (const q of this.list) if (!q.in) this._drop(q, q.lx, q.lz, q.j * f.dz * K.scatter, -q.j * f.dx * K.scatter, K.ground);
+    this.list.length = 0; layers(this); this.fall = null; this.cool = K.wait; this.acc = this.counter.value = 0; steady(this, S.player);
     S.engine.shake(K.shake * (hit ? 2 : 1)); S.hitStop(hit ? K.thump : K.stop); S.audio.play('land'); this.n.hit += hit;
     _b.set(f.x + f.dx * f.len, K.ground, f.z + f.dz * f.len);
     S.fx.emit(hit ? 'star' : 'dust', _b, hit ? 20 : 9, { speed: 3, up: 3 });
@@ -291,7 +318,7 @@ export default class Tray {
       if (!this.fall && this.cool <= 0 && !zone) this._scoop(dt);
     }
     if (!this.fall) this._guards(zone);
-    const c = this.counter; c.warn = !!this.warn; c.fill = this.warn ? 1 - this.warn / K.grace : Math.hypot(this.tx, this.tz);
+    const c = this.counter; c.warn = !!this.warn; c.fill = this.warn ? 1 - this.warn / K.grace : this.load;
     // 红影亮起先给一步反应，方向对了就全速追，别让慢动作拖住救塔的脚。
     this._slow(this.held && this.warn>dt && !this.fall && !P.grab && !catching(this,S.input.move)); this.view.draw(dt);
   }

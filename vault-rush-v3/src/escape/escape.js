@@ -11,7 +11,7 @@ import { COACH } from '../data/tune/story.js';
 import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
 import { weight, roofValue } from '../game/slots.js';
-import { OVER, ESCAPE, FLOAT, ROAD, ROADLEN, WIND } from '../data/tune.js';
+import { ECO, OVER, ESCAPE, FLOAT, ROAD, ROADLEN, WIND } from '../data/tune.js';
 import { LOOT } from '../data/loot.js';
 import { grossOf } from '../game/settle.js';
 import { install } from './modlist.js';
@@ -317,7 +317,7 @@ export class EscapeScene {
   /** 车顶飘字：坏消息在左、好消息在右，一行压一行往上排（floats.js） */
   floatVan(text, kind, size = 1, o = null) { this.pops.say(text, kind, size, o); }
   /** 掉了多少钱：半秒里的几笔合成一个数 */
-  _minus(amt, label, size) { this.pops.say((label ? label + ' ' : '') + '-' + money(amt), 'bad', size, label ? { key: 'lost ' + label, n: amt, fmt: (n) => `${label} -${money(n)}` } : { key: 'lost', n: amt, join: FLOAT.join, fmt: (n) => '-' + money(n) }); }
+  _minus(amt, label, size) { if (amt < ECO.minCash) return; this.pops.say((label ? label + ' ' : '') + '-' + money(amt), 'bad', size, label ? { key: 'lost ' + label, n: amt, fmt: (n) => `${label} -${money(n)}` } : { key: 'lost', n: amt, join: FLOAT.join, fmt: (n) => '-' + money(n) }); }
   /** 面包车头顶在屏幕上的位置 */
   vanAt() { return this.engine.project(this.track.pos(this.van.s, this.van.x, 2.7 + this.van.h, _p), this.camera, (this._fp ||= {})); }
 
@@ -390,7 +390,7 @@ export class EscapeScene {
     if (this.over === 'lose') return; // 车毁后残骸滑过机关不算特技
     const cash = Math.round(this.nearPay * k); this.run.nearCash += cash; if (cash) { this.run.stunts++; this.run.stuntCash += cash; }
     this.van.nitro = Math.min(this.van.nitroMax, this.van.nitro + 0.05 * k + 0.04);
-    if (cash || !this.say.screen.busy) this.floatVan(cash ? L(`${text} · 奖金 +${money(cash)}`, `${text} · Bonus +${money(cash)}`) : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
+    if (cash || !this.say.screen.busy) this.floatVan(cash >= ECO.minCash ? L(`${text} · 奖金 +${money(cash)}`, `${text} · Bonus +${money(cash)}`) : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
   }
   /** 眼前这辆警车报废（报废的每一辆都在 police.kill 里叫过插件的 wreck） */
   onWreck(p, why, parked) {

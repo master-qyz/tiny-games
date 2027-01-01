@@ -210,7 +210,7 @@ export class Hud {
     const o = this.o, S = this.S, touch = S.input.touch; let ring = null, lock = false;
     const fill = (v) => { v = Math.round(clamp(v, 0, 1) * 200) / 200; if (o.q !== v) { o.q = v; o.f.style.transform = `scaleX(${v})`; } }, z = (el, v) => { if (el._z !== v) el.dataset.z = el._z = v; };
     if (kind === 'bag') { const f = P.bagSlots / P.bagCap; if (this.txt(o.n, `${Math.round(P.bagSlots * BAG)}/${Math.round(P.bagCap * BAG)}`) || o.len !== P.bag.length) { o.len = P.bag.length; this.txt(o.v, P.bag.length ? money(P.bagValue()) : ''); z(E.hold, f >= 0.999 ? 'full' : ''); } fill(f); }
-    else if (H.counter) { const c = H.counter; this.txt(o.n, '×' + H.h.length); this.txt(o.v, c.value ? money(c.value) : ''); fill(c.fill); z(E.hold, c.warn ? 2 : 0); ring = c.charge || null; }
+    else if (H.counter) { const c = H.counter; this.txt(o.n, c.cap ? L(`${c.slots}/${c.cap} 格`,touch ? `${c.slots}/${c.cap} slots` : `${c.slots}/${c.cap}`) : '×' + H.h.length); this.txt(o.v, c.value ? money(c.value) : ''); fill(c.fill); z(E.hold, c.warn ? 2 : c.cap && c.slots >= c.cap ? 'full' : 0); ring = c.charge || null; }
     else if (kind === 'stack') { // 水平仪：气泡往哪边跑，塔就往哪边倒
       if (this.txt(o.n, `${H.bars.length}/${P.st.stackMax}`)) { let v = 0; for (const b of H.bars) v += S.take.worth(b.it); this.txt(o.v, money(v)); } fill(H.bars.length / P.st.stackMax);
       const m = clamp(H.danger / 1.28, 0, 1), k = 19 / 1.28; o.nd.style.transform = `translate(${clamp(H.tx * k, -19, 19).toFixed(1)}px,${clamp(H.tz * k, -19, 19).toFixed(1)}px)`; z(E.hold, m > 0.66 ? 2 : m > 0.45 ? 1 : 0);

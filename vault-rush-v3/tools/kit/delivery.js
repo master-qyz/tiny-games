@@ -21,9 +21,9 @@ export class Delivery extends Bot {
       if (T.warn) { b.move.x = T.tx; b.move.y = -T.tz; b.run = true; return b; }
       if (T.n.loaded && !T.list.length || S.time < 30 || T.blocked || S.alarm) { this.job = null; return this.key(b,'tray'); }
       if (this.job && (this.done(this.job) || S.t > this.until)) { this.avoid.set(this.job.o,S.t+15); this.job = null; }
-      if (T.list.length >= 16 || this.back) { this.job = null; this.back = T.list.length > 0; if (this.back) { this.dock(b,{mag:.83}); return b; } }
+      if (T.packed || T.list.length && T.short < Infinity || T.list.length >= 16 || this.back) { this.job = null; this.back = T.list.length > 0; if (this.back) { this.dock(b,{mag:.83}); return b; } }
       if (!this.job) {
-        this.o.only = ['cash','gold','coin','painting']; this.job = this.choose(); this.o.only = null; this.until = S.t+6;
+        this.o.only = ['cash','gold','coin']; this.job = this.choose(); this.o.only = null; this.until = S.t+6;
         if (!this.job) { if (T.list.length) this.back = true; else this.key(b,'tray'); return b; }
       }
       this.goto(b,this.job.x,this.job.z,{near:.12,mag:T.list.length ? .84 : 1,run:!T.list.length}); return b;

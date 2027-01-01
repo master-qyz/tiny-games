@@ -41,7 +41,7 @@ function trace() {
 
 async function round(k) {
   const V = __vr, d = V.state.d, { GEAR } = await import('/src/data/gear.js'), { buy } = await import('/src/game/eco.js');
-  V.ui.instant = true; V.ui.closeAll(); d.stat.runs = 40; d.stat.wins = 36; d.story.ch = 6; d.cash = 5e10;
+  V.ui.instant = true; V.ui.closeAll(); d.stat.runs = 40; d.stat.wins = 36; d.story.ch = 6; d.cash = 5e9;
   for (const id in d.gear) d.gear[id] = Math.min(GEAR[id].max, k * 3);
   for (const id in d.street.shops) d.street.shops[id] = k;
   d.relics.home = Object.fromEntries(['pot', 'parrot', 'cannon', 'chair', 'fish', 'wax'].slice(0, k * 2).map((r) => [r, 3]));

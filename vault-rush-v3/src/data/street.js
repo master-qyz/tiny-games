@@ -1,5 +1,6 @@
 // 老街：八家店、广场上的东西、老物件、金猫的六件。只管 id、名字、价钱、几章能买；长什么样、站在哪在 data/town.js。
 import { L } from '../i18n.js';
+import { KIT } from './tune/kit.js';
 import { ECO } from './tune/eco.js';
 
 // open、two 是修好和升二级的章。三级按购买时所在章计价。
@@ -17,9 +18,10 @@ export const SHOP_IDS = Object.keys(SHOPS);
 
 // 门口借东西时说的那句话、示意图、三个级别的动作。后五家用现有大家伙，别提前许诺还没做的功能。
 const shop = (pic, line, rule, two, three) => ({ pic, line, rule, two, three });
+const tray = KIT.tray, share = tray.capacity.map(k => Math.round(k * 10)), digit = L('零一二三四五六七八九十','0123456789');
 export const COUNTER = {
   noodle: shop(1,L('我这口锅不粘锅，粘车。','Nonstick. Except to vans.'),L('货自己飞回车上','Send loot flying straight into the van'),L('钞票垛和提款机也能进锅','Launch pallets and ATMs too'),L('把全屋开过的货一起打出去','Launch all exposed loot in the room')),
-  tea: shop(2,L('茶钱免了，摔盘子另算。','Tea is free. Broken china costs extra.'),L('路过的货自己跳上盘子','Loot jumps onto the tray as you pass'),L('松手能滑，过门低头','Coast and duck under doors'),L('整座塔一倒，正好进车','Tip the whole tower into the van')),
+  tea: shop(2,L('茶钱免了，摔盘子另算。','Tea is free. Broken china costs extra.'),L(`慢走接散货，先装包更快。能装背包的${digit[share[0]]}成`,`Walk slowly. Pack loot first to stack faster. Holds ${share[0]}/10 of your Backpack`),L(`能装背包的${digit[share[1]]}成，松手能滑，过门低头`,`Holds ${share[1]}/10 of your Backpack. Coast and duck under doors`),L(`跟背包一样大。每晚一次，车尾 ${tray.range} 米内长按抛，整盘进车`,`Matches your Backpack. Once a night, hold Throw within ${tray.range} m of the rear to tip it all in`)),
   grocer: shop(3,L('万能钥匙，略沉。','A master key. A bit heavy.'),L('抡一锤，锁和柜子一起开','One swing opens cases and locks'),L('三处一起炸，只响一声','Set off three charges in one bang'),L('一炮打通回车的路','Blast a path straight to the van')),
   barber: shop(4,L('剪头排队，摔跤不用。','Queue for haircuts. Trips are free.'),L('红布一抖，保安冲过来摔跤','Wave the cape to trip charging guards'),L('换上同款帽衫脱身','Escape in a matching hoodie'),L('转椅扫全场','Sweep the room with the chair')),
   laundry: shop(5,L('洗钱不接，洗脚印行。','We wash footprints, not money.'),L('垫上猫爪，走路没声音','Padded paws silence your steps'),L('隔门听动静','Listen through closed doors'),L('让整楼打瞌睡','Put the building to sleep')),

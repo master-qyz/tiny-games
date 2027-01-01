@@ -68,7 +68,7 @@ export const PARCEL = {
   pepper: { life: 4, sneeze: 4, back: 12, width: 4.4, period: .65, jerk: 13, hit: 4, jolt: .24, speed: .79, puff: .065, bounce: .32, wall: 1, bump: 1 },
   goose: { n: 8, life: 6, row: 2.6, spread: .84, fan: .52, far: 14, march: .38, run: 24, warn: .25, decel: 96, back: 4, peck: .44, reach: 12, dodge: .56, hop: 3.6, flap: .09, honk: .82 },
   spring: { up: 18, kick: .55, grip: 3.6, radius: 9, squash: 5.8, hop: .86, bounce: .5, grace: .55, shove: 7, slow: .55, settle: .64, stretch: 2.7 },
-  magnet: { life: 8, fraction: .4, tell: 1000, radius: 22, cop: 17, speed: .82, drag: 25, fly: .64, beat: .21, coins: 5, delay: .13, trail: 9, parts: 6, glint: .18, suck: .35, rise: .35 },
+  magnet: { life: 8, fraction: .4, tell: 100, radius: 22, cop: 17, speed: .82, drag: 25, fly: .64, beat: .21, coins: 5, delay: .13, trail: 9, parts: 6, glint: .18, suck: .35, rise: .35 },
   pop: { scraps: 6, foam: 24, spray: 9, life: .85, speed: 7, lift: 7 }, mirror: 2.2, zoom: 1.6, pullback: 4.5, aim: 3.7, gap: .78,
 };
 // 横街。按满氮气的车速预留出场时间，先听见，再在路边露头。speed 横向限速，aim 车到路口时前一节的中心（朝前为正）。

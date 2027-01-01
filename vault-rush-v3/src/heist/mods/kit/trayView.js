@@ -45,7 +45,7 @@ export class TrayView {
     el.style.opacity = String(Math.min(1,(1-u)/K.wordScale));
   }
   _act(P,dt) {
-    const t = this.t, n = t.list.length, level = clamp(Math.ceil((n-K.stepAt)/K.every),0,K.face.length-1);
+    const t = this.t, n = t.list.length, level = clamp(Math.ceil((n-K.stepAt)/K.every),Math.floor(t.load*(K.face.length-1)),K.face.length-1);
     const b = P.ch.mesh.skeleton.bones, w = Math.min(1,P.speed/K.save), sw = Math.sin(t.S.t*K.grab);
     t.hand.face = n ? t.warn ? 'scream' : K.face[level] : null;
     if (!n || P.grab || t.fall) return;

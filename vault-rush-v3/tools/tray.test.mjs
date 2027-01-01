@@ -5,16 +5,19 @@ import { registerHooks } from 'node:module';
 import * as THREE from 'three';
 import './map/audit.mjs';
 import { Take } from '../src/heist/take.js';
+import { GEAR, BAG } from '../src/data/gear.js';
 import { KIT } from '../src/data/tune.js';
 import { balance, steady, frame, under } from '../src/heist/mods/kit/trayMotion.js';
 globalThis.addEventListener ||= () => {}; globalThis.Node ||= class {}; globalThis.location ||= { search: '?lang=zh', hash: '', href: 'http://localhost/' };
 const hooks = registerHooks({ load: (url, ctx, next) => (/\.css(\?|$)/.test(url) ? { format: 'module', source: 'export default ""', shortCircuit: true } : next(url, ctx)) });
 const { default: Tray } = await import('../src/heist/mods/kit/tray.js'), { Carry } = await import('../src/heist/carry.js'), { Items } = await import('../src/heist/items.js'), { VanDock } = await import('../src/heist/van.js');
+const { Player } = await import('../src/heist/player.js');
 hooks.deregister();
 const K = KIT.tray, nop = () => {};
-function table(lv = 1, cap = 100) {
+// 旧的长塔压力用例需要超大背包，实战容量逐级另测。
+function table(lv = 1, cap = 100, bagCap = 64) {
   const p = new THREE.Vector3(), log = [], tones = [], S = { phase: 'play', t: 1, grid: { los: () => true }, run: { stats: {}, kit: { has: {}, lv: { tray: lv } }, plan: {}, place: { kind: 'bank' }, mult: 1, cargo: [], count: {}, stackFell: 0 },
-    player: { pos: p, vx: 0, vz: 0, yaw: 0, act: nop, bag: [], back: nop }, input: { btn: () => ({ down: false }) }, interact: { reset: nop, dist: (t) => Math.hypot(t.x - p.x, t.z - p.z) },
+    ui: { toast: (msg) => log.push(msg) }, player: { bagCap, speed:0, pos: p, vx: 0, vz: 0, yaw: 0, act: nop, bag: [], back: nop }, input: { btn: () => ({ down: false }) }, interact: { reset: nop, dist: (t) => Math.hypot(t.x - p.x, t.z - p.z) },
     mods: { call: nop }, rng: () => .5, log, tones, clearRatio: nop, refuse: nop, mult: { clear: nop }, hud: { pop: nop }, engine: { shake: nop }, hitStop: nop, fx: { emit: nop }, guards: { list: [] }, floatP: nop,
     bus: { emit: (e) => log.push(e) }, audio: { play: (e, o) => { if (e === 'teaclink') tones.push(o.rate); } } };
   S.take = new Take(S); S.items = Object.assign(Object.create(Items.prototype), { S, loose: [], _id: 0, make: (type) => ({ type }), place: nop, kill: nop });
@@ -22,7 +25,7 @@ function table(lv = 1, cap = 100) {
   S.carry = Object.assign(Object.create(Carry.prototype), { S, _r: [], toss: { cancel: nop }, hush: nop, cashFloat: 0, unT: 0 });
   const t = new Tray(S); t.sources = []; t.view = { disk: {} }; t._lift();
   t.stock = (type, x = 0) => S.items.drop(S.take.lay(type, { kind: 'sack' }), x, 0, 0, 0, 0, 0, { hold: 0, rest: true });
-  t.fill = (n, type = 'gold') => { for (let i = 0; i < n; i++) t.stock(type); t._scoop(4); }; return t;
+  t.fill = (n, type = 'gold') => { for (let i = 0; i < n; i++) t.stock(type); for (let i=0;i<n;i++) t._scoop(1/K.rate); }; return t;
 }
 
 for (const hz of [30, 60, 120]) test(hz + ' 帧，直线冲刺、缓转、急停、急转、追着塔救', () => {
@@ -125,4 +128,88 @@ test('要倒时慢到四分之三，放下立刻还原，不抹掉追逐的慢�
   t._slow(true); assert.equal(game.timeScale,.75); t._park(); assert.equal(game.timeScale,1);
   t._lift(); t._slow(true); game.timeScale=.35; t._slow(false); assert.equal(game.timeScale,.35);
   t._slow(true); assert.equal(game.timeScale,.35);
+});
+
+test('背包 0、3、6、10 级各配三档盘子，满格停收，卸一格只补一格',()=>{
+  for (const [bag,expected] of [[0,[8,11,16]],[3,[15,21,30]],[6,[20,28,40]],[10,[28,39,56]]]) for (const lv of [1,2,3]) {
+    const t = table(lv,100,GEAR.backpack.eff.bagCap[bag]), n = expected[lv-1], S = t.S;
+    t.fill(n+4,'cash'); assert.equal(t.counter.cap,n); assert.equal(t.counter.slots,n); assert.equal(t.list.length,n);
+    assert.equal(S.items.loose.length,4); assert.ok(t.packed); assert.equal(t._one(false),false);
+    const notes = () => S.log.filter(m => /盘满了.*先送一趟.*升背包.*更能装/.test(m));
+    assert.equal(notes().length,1); assert.ok(t._unload('van',0)); assert.equal(t.counter.slots,n-1);
+    assert.ok(!t.packed); t._scoop(1); assert.equal(t.list.length,n); assert.equal(S.items.loose.length,3); assert.equal(notes().length,2);
+  }
+});
+test('金条四格、钱袋八格，空位不够不动原物，旁边能放下的照拿',()=>{
+  const t = table(1,100,2), S = t.S; t.fill(1);
+  const l = t.stock('coin'); t.stock('cash',.4); t._scoop(1/K.rate);
+  assert.equal(t.counter.slots,5); assert.equal(t.list.at(-1).it.type,'cash');
+  assert.ok(!t._one(false)); assert.equal(S.items.loose[0],l); assert.equal(l.it.k,0);
+  const sh = {type:'gold',n:1,src:{},slots:[new THREE.Vector3()],h:[{}]};
+  t.sources.push({x:0,z:0,sh}); t._scoop(1/K.rate); assert.equal(sh.n,1);
+  t._scrape(1); t._scoop(1/K.rate); assert.equal(sh.n,0); assert.ok(t.packed);
+  t._tip(1,0); t._land(); assert.equal(t.counter.slots,0); assert.equal(t.hand.heft,0);
+  assert.equal(S.items.loose.length,4); assert.ok(S.items.loose.filter(q=>q.type==='gold').every(q=>q.hold>=1));
+});
+test('柜门、罩子、保险柜、墙上的画、没落地的货都不动，打开抽屉后才接',()=>{
+  const t = table(1,100,2), pos = new THREE.Vector3(), q = {type:'watch',q:pos,h:{}};
+  const nook = {kind:'drawer',items:[q],src:{},open:false}, sh = {type:'gold',locked:true,n:1};
+  t.sources.push(...[{nook},{sh},{c:{locked:true},liftOpen:assert.fail,shut:false},{c:{},shut:true,liftOpen:assert.fail},{b:{safe:true}},{art:{taken:false}}].map(v=>({x:0,z:0,...v})));
+  t.stock('cash').rest=false; t._scoop(1); assert.equal(t.list.length,0);
+  assert.equal(nook.items.length,1); assert.equal(sh.n,1);
+  nook.open=true; t._scoop(.01); assert.equal(t.list.length,1); assert.equal(nook.items.length,0);
+  const it = t.S.take.make('bond',{}); assert.equal(t.hand.receive(it,{},pos),false);
+  t._scoop(1); assert.ok(t.hand.receive(it,{},pos)); assert.equal(t.counter.slots,BAG);
+  t._scoop(1); assert.equal(t.hand.receive(it,{},pos),false);
+});
+test('跑过只捎一两件，站住一件件收，塔歪时减速，报警求救时不收',()=>{
+  for (const hz of [20,30,60,120]) {
+    const take=(speed,tilt=0,warn=0,loaded=true,sec=1)=>{
+      const t=table(); if(loaded) t.S.player.bag.push(t.S.take.make('cash',{})); t.S.player.speed=speed; t.tx=tilt; t.warn=warn; t._scoop(3);
+      for(let i=0;i<15;i++) t.stock('cash');
+      for(let i=0;i<hz*sec;i++) { const prev=t.list.length; t._scoop(1/hz); assert.ok(t.list.length-prev<=1); }
+      return t.list.length;
+    };
+    assert.ok([1,2].includes(take(7))); assert.ok(take(0)>=5);
+    assert.ok(take(0)>take(0,0,0,false)); assert.ok([1,2].includes(take(7,0,0,false)));
+    assert.ok(take(0,0,0,false,4)>take(4,0,0,false,4) && take(4,0,0,false,4)>take(7,0,0,false,4));
+    assert.equal(take(0),take(1)); assert.ok(take(0)>take(4) && take(4)>take(7)); assert.ok(take(0,K.warn)<take(0)); assert.equal(take(0,1,.2),0);
+  }
+});
+test('盘越高越重，巡逻和摄像头看得更远；放下和倒空都还原',()=>{
+  const t=table(1,100,2); assert.equal(t.vision(8),8);
+  t.fill(4,'cash'); const w=t.hand.heft, r=t.vision(8);
+  t.fill(4,'cash'); assert.ok(t.hand.heft>w && w>0 && t.vision(8)>r && r>8); assert.equal(t.vision(0),0);
+  t.tool(); assert.equal(t.vision(8),undefined); t.tool(); assert.ok(t.vision(8)>r);
+  t._tip(1,0); t._land(); assert.equal(t.vision(8),8); assert.equal(t.hand.heft,0);
+});
+test('按住扫钞先装包，站稳后茶盘接着帮忙，不抢伙计预留的最后一捆',()=>{
+  const t=table(1,100,2), S=t.S, sh={type:'cash',n:3,res:1,src:{},slots:[],h:[]};
+  for(let i=0;i<3;i++) { sh.slots.push(new THREE.Vector3()); sh.h.push({}); }
+  t.sources=[{x:0,z:0,sh}]; S.input.btn=()=>({down:true}); t._scoop(1/K.rate); assert.equal(sh.n,3);
+  S.player.bag.push(S.take.make('cash',{})); S.player.speed=4; t._scoop(.2); assert.equal(sh.n,3);
+  S.player.speed=0; t._scoop(.01); assert.equal(sh.n,2); t._scoop(.01); assert.equal(sh.n,2);
+  t._scoop(.2); t._scoop(.2); assert.equal(sh.n,1); assert.equal(t.counter.slots,2);
+});
+test('架上另标占格和锁房里的散货不能越过上限，倒了还能一件件捡回来',()=>{
+  const t=table(1,100,2), S=t.S;
+  t.sources=[{x:0,z:0,sh:{type:'cash',n:1,src:{slots:2}}}];
+  const l=t.stock('cash'); S.areas={under:()=>false,at:()=>({locked:true})}; t._scoop(1/K.rate); assert.equal(t.list.length,0);
+  S.areas=null; t._scoop(1/K.rate); assert.equal(t.list[0].it,l.it); t._scoop(1/K.rate); assert.equal(t.sources[0].sh.n,1);
+  t._spill({x:1,z:0}); t._land(); assert.equal(t.n.fell,1); assert.equal(t.counter.slots,0);
+  const q=S.items.loose[0]; assert.equal(q.it,l.it); assert.ok(q.hold>=1); assert.ok(q.vz!==0);
+  q.rest=true; t._scoop(1/K.rate); assert.ok(!t.list.length); q.hold=0; t._scoop(1/K.rate); assert.equal(t.list[0].it,q.it);
+});
+test('同一背包从空盘到满盘，照玩家负重算走速，试同一脚急转', (ctx)=>{
+  const t=table(3,100,GEAR.backpack.eff.bagCap[3]), P=t.S.player;
+  Object.assign(P,{bagHeft:0,st:{loadSlow:1},heft:Player.prototype.heft});
+  const read=()=>{
+    const speed=Player.prototype.speedMult.call(P), sight=t.vision(1);
+    P.vx=4; P.vz=0; steady(t,P); P.vx=0; P.vz=4; balance(t,P,1/60);
+    const warn=!!t.warn; steady(t,P); return {speed,sight,warn};
+  };
+  const a=read(); t.fill(15,'cash'); const b=read(); t.fill(15,'cash'); const c=read();
+  assert.ok(a.speed>b.speed && b.speed>c.speed); assert.ok(a.sight<b.sight && b.sight<c.sight);
+  assert.ok(!a.warn && c.warn); assert.equal(t.vision(1,{kind:'dog'}),undefined);
+  ctx.diagnostic(JSON.stringify([a,b,c]));
 });

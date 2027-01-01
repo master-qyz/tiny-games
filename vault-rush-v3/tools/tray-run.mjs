@@ -32,13 +32,13 @@ try {
           const n = m.list.length, last = S.time < 35 || m.blocked || S.alarm || S.van.ratio >= .94;
           if (m.fall) return;
           if (this.job && (this.done(this.job) || S.t > this.until)) { this.avoid.set(this.job.o, S.t + 15); this.job = null; }
-          if (n >= 32 || last || this.back) {
+          if (m.packed || n && m.short < Infinity || n >= 32 || last || this.back) {
             this.job = null; this.back = n > 0 && !m.blocked;
             if (this.back) { this.dock(b, { mag: .83 }); return; }
             if (last) { this.park = true; return; }
           }
           if (!this.job) {
-            this.o.only = ['cash', 'gold', 'coin', 'painting']; this.job = this.choose(); this.o.only = null; this.until = S.t + 6;
+            this.o.only = ['cash', 'gold', 'coin']; this.job = this.choose(); this.o.only = null; this.until = S.t + 6;
             if (!this.job) { if (n) this.back = true; else this.park = true; return; }
           }
           this.goto(b, this.job.x, this.job.z, { near: .12, mag: n ? .84 : 1, run: !n });

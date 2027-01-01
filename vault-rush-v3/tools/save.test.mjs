@@ -33,21 +33,21 @@ test('删掉任意一个字段都能补回来', () => {
 });
 test('每份样本都读得进、一个字段不丢、来回一致', () => {
   assert.ok(FIX.length >= 4); for (const n of FIX) { const o = file(n), d = parse(o); assert.ok(d, n); clean(d); if (o.v === SCHEMA) inside(o, d, n); else { const { v, gear, cash, ...rest } = clone(o); assert.ok(v < SCHEMA);
-    for (const c of rest.night?.cards || []) c.pay *= 50; if (rest.out?.card?.pay) rest.out.card.pay *= 50;
-    if (rest.earned) rest.earned *= 50; if (rest.stat?.bestHaul) rest.stat.bestHaul *= 50;
-    for (const p of Object.values(rest.places || {})) p.best *= 50;
-    for (const r of rest.stat?.pay || []) r[3] *= 50;
-    for (const w of rest.wars || []) if (w.best) w.best *= 50;
-    for (const e of rest.street?.news || []) if (typeof e.v === 'number') e.v *= 50;
+    for (const c of rest.night?.cards || []) c.pay *= 5; if (rest.out?.card?.pay) rest.out.card.pay *= 5;
+    if (rest.earned) rest.earned *= 5; if (rest.stat?.bestHaul) rest.stat.bestHaul *= 5;
+    for (const p of Object.values(rest.places || {})) p.best *= 5;
+    for (const r of rest.stat?.pay || []) r[3] *= 5;
+    for (const w of rest.wars || []) if (w.best) w.best *= 5;
+    for (const e of rest.street?.news || []) if (typeof e.v === 'number') e.v *= 5;
     for (const set of rest.kit?.sets || []) if (set) { set.items = [...new Set(set.items.map((id) => ({ mitts:'wok',score:'wok',strap:'tray',dyna:'hammer' })[id] || id))]; set.crew = []; }
-    inside(rest, d, n); assert.equal(d.v, SCHEMA); assert.ok(d.cash >= cash * 50, n + ' 升级以后钱少了'); } same(parse(d), d, n + ' 再校验一次不该变'); same(fromCode(toCode(d)), d, n); const s = mem({ [KEY]: JSON.stringify(o) }); same(read(s).d, d); assert.ok(write(s, d)); same(read(s).d, d); }
+    inside(rest, d, n); assert.equal(d.v, SCHEMA); assert.ok(d.cash >= cash * 5, n + ' 升级以后钱少了'); } same(parse(d), d, n + ' 再校验一次不该变'); same(fromCode(toCode(d)), d, n); const s = mem({ [KEY]: JSON.stringify(o) }); same(read(s).d, d); assert.ok(write(s, d)); same(read(s).d, d); }
 });
 test('空档的默认值没有悄悄变（发布以后一个字都不许改，要加字段先 SCHEMA+1）', () => {
   const now = { ...fresh(0), seed: 0 }, was = file(`fresh-${SCHEMA}.json`); same(now, was, '默认值和 tools/fixtures/fresh-*.json 对不上：还没发布就一起改样本；发布以后要升 SCHEMA、写 MIGRATE、加一份新样本');
 });
 test('第一版升第二版：装备对到外形、属性一样的那一级，花过的钱不亏，打过的单补发经验', () => {
   const o = file('save-1-late.json'), d = parse(o), at = (id, n) => GEAR[id].at[n - 1]; for (const id of ['backpack', 'gloves', 'exo', 'shoes', 'jammer', 'cargo', 'engine', 'armor', 'nitro']) assert.equal(d.gear[id], at(id, o.gear[id]), id); assert.deepEqual(['tires', 'flash', 'vest'].map((id) => d.gear[id]), [6, 0, 0]);
-  const e = parse({ app: 'vault-rush-3', v: 1, cash: 10, gear: { armor: 2, cargo: 5, jammer: 'x', ufo: 3 }, stat: { runs: 10, wins: 7 } }); assert.equal(e.gear.armor, 3); assert.equal(e.gear.tires, 3, '防钉刺带的本事不能丢'); assert.equal(stats(e).spikeProof, true); assert.equal(e.gear.jammer, 0); assert.equal(e.gear.ufo, undefined); const paid = 15000 + 25000 + 8000 + 25000 + 60000 + 95000 + 150000, worth = ['armor', 'cargo'].reduce((a, id) => a + GEAR[id].price.slice(0, e.gear[id]).reduce((x, y) => x + y, 0), 0); assert.ok(e.cash - 500 + worth >= paid * 50); assert.equal(e.xp, 7 * 150 + 3 * 50); assert.ok(points(e) > 4);
+  const e = parse({ app: 'vault-rush-3', v: 1, cash: 10, gear: { armor: 2, cargo: 5, jammer: 'x', ufo: 3 }, stat: { runs: 10, wins: 7 } }); assert.equal(e.gear.armor, 3); assert.equal(e.gear.tires, 3, '防钉刺带的本事不能丢'); assert.equal(stats(e).spikeProof, true); assert.equal(e.gear.jammer, 0); assert.equal(e.gear.ufo, undefined); const paid = 15000 + 25000 + 8000 + 25000 + 60000 + 95000 + 150000, worth = ['armor', 'cargo'].reduce((a, id) => a + GEAR[id].price.slice(0, e.gear[id]).reduce((x, y) => x + y, 0), 0); assert.ok(e.cash - 50 + worth >= paid * 5); assert.equal(e.xp, 7 * 150 + 3 * 50); assert.ok(points(e) > 4);
   const z = parse({ app: 'vault-rush-3', v: 1 }); assert.deepEqual([z.xp, z.cash, z.gear.cargo], [0, 0, 0]);
 });
 test('技能点对不上：全退回来重点，不留超出的级数', () => { const o = clone(fresh()); o.tal = { power: 9, calm: 3, ufo: 2 }; o.xp = 100; const d = parse(o); assert.deepEqual(Object.values(d.tal).filter(Boolean), []); assert.equal(d.tal.ufo, undefined); o.xp = 1e5; const e = parse(o); assert.equal(e.tal.power, 5); assert.equal(e.tal.calm, 3); });
@@ -84,4 +84,31 @@ test('存档文件：来回一致，直接贴码也收', () => { const d = parse
 test('不认识的 id 删掉，对不上的工地拆掉退钱', () => {
   const o = clone(fresh()); o.cash = 100; o.gear.rocket = 9; o.gear.cargo = 99; o.street.shops.tea = 1; o.street.shops.casino = 2; o.street.build = [{ k: 'shop', id: 'tea', to: 1, at: 0, on: 1 }, { k: 'plaza', id: 'lamp', to: 1, at: 9, on: 1 }, { k: 'plaza', id: 'lamp', to: 1, at: 0, on: 1 }]; o.relics.home.ufo = 3; o.night.cards = [{ place: 'nowhere' }]; o.places.moon = { runs: 1 };
   const d = parse(o); assert.equal(d.gear.rocket, undefined); assert.equal(d.gear.cargo, GEAR.cargo.max); assert.equal(d.street.shops.casino, undefined); assert.deepEqual(d.street.build, [{ k: 'plaza', id: 'lamp', to: 1, at: 2, on: 1 }]); assert.equal(d.cash, 100 + SHOPS.tea.price[0] + PLAZA.lamp.price); assert.deepEqual(d.relics.home, {}); assert.equal(d.night.cards, null); assert.deepEqual(d.places, {});
+});
+
+test('第四版导出文件、短码、主档和备份只换一次，票面和现钱各自取整，计数和分成不动', () => {
+  const file4 = file('file-4.json'), raw = Buffer.from(file4.code.split('.')[1],'base64url').toString(), o = JSON.parse(raw), store = mem({ [KEY]:raw });
+  assert.equal(o.v,4); const d = read(store).d; assert.equal(store.getItem(BAK),raw); assert.ok(write(store,d));
+  for (const x of [parse(o),fromFile(JSON.stringify(file4)),fromCode(file4.code),readBak(store),read(store).d,parse(d),fromCode(toCode(d))]) {
+    assert.equal(x.v,5); const s = x.street, t = s.snap;
+    assert.deepEqual([x.cash,x.earned,x.seen['up:back'],s.owe,s.fest,s.show[1].v],[176013,1000000,76,544,7,900000]);
+    assert.deepEqual([x.stat.bestHaul,x.stat.pay[0],x.stat.loot.cash,x.places.corner.best],[90097,[2,0,2,2807,51,1.04],51,90097]);
+    assert.deepEqual([x.wars[0].best,x.wars[0].mine.pts,x.night.cards[0].pay,x.out.card.pay,x.chain.cards[0].pay,x.chain.total,x.chain.pay],[1876,921,1223,1223,1223,2610,1101]);
+    assert.deepEqual([s.news[0].v,s.news[1].v],[{p:'corner',m:9775,n:53},1296]); assert.deepEqual(s.show[0].snap,t);
+    assert.deepEqual([t.gross,t.lost,t.retained,t.net,t.mult,t.total,t.nearCash,t.stuntCash,t.job.v,t.best],[9775,102,9674,2709,.28,2807,59,13,16,true]);
+    assert.deepEqual([t.lines[0].value,t.lines[1].value,t.kitUse.wok.value,t.spilled[0].value,t.bonus[0].v,t.bonus[1].v,t.bill[0].v],[6500,3000,3000,1000,275,11,-129]);
+    assert.deepEqual(t.cash,{before:92,after:2898}); assert.deepEqual(t.prev,{total:1398,lost:22});
+  }
+  store.setItem(KEY,'{'); same(read(store).d,parse(o));
+});
+test('面馆二级差价退给已付钱的人，施工中也只退一遍，三级不重复领', () => {
+  for (const v of [1,2,3,4]) for (const lv of [0,1,2,3]) {
+    const d = fresh(1); d.v = v; d.street.shops.noodle = lv; d.cash = v === 4 ? 1235 : 25;
+    const base = v === 4 ? 124 : 125;
+    assert.equal(parse(d).cash,base + (lv >= 2 ? 175000 : 0));
+    if (lv < 2) {
+      d.street.build = [{k:'shop',id:'noodle',to:lv+1,on:1}];
+      const x = parse(d); assert.equal(x.cash,base + (lv ? 175000 : 2500)); assert.equal(x.street.build.length,1); landed(x,1); assert.equal(x.street.shops.noodle,lv+1); assert.equal(parse(x).cash,x.cash);
+    }
+  }
 });

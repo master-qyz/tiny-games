@@ -11,7 +11,7 @@ export default [
 const V = () => globalThis.__vr, step = (n) => { for (let i = 0; i < n; i++) V().step(1 / 30); };
 const E = (S) => ({ engine: S.engine, scene: S.street, town: S.town, light: S.light, folk: S.folk });
 /** 一期报纸，料都填上 */
-export const edition = (id, no = 14, also = null) => ({ id, no, ad: no % 12, v: { b: '面条二队', p: 'savings', n: 12, m: 10895118, c: 'bear', s: 'tea', out: 23, left: 7 }, ...(also && { also }) });
+export const edition = (id, no = 14, also = null) => ({ id, no, ad: no % 12, v: { b: '面条二队', p: 'savings', n: 12, m: 1089512, c: 'bear', s: 'tea', out: 23, left: 7 }, ...(also && { also }) });
 /** 飞出来停住那一刻 */
 export async function fly(id, also) {
   const off = await dress(), S = V().cur, { HEAD } = await import('/src/data/headlines.js'), { default: news } = await import('/src/street/show/news.js'), ed = { ...edition(id, 14, also), shot: HEAD[id].shot }; S.runner.push(news({ news: ed })); for (let i = 0; i < 90 && !document.querySelector('.np canvas'); i++) { step(1); await new Promise((ok) => setTimeout(ok, 0)); } for (let i = 0; i < 26; i++) { step(1); await new Promise((ok) => setTimeout(ok, 0)); } return async () => { S.runner.skipAll(); await off(); };

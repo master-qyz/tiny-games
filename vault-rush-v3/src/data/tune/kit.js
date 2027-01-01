@@ -22,17 +22,21 @@ export const KIT = {
   },
   tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
   tray:{
-    reach:1.3, sight:1.25, rate:36, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
+    // 容量按背包小格取整。站稳（空包、包里有货）、快走、冲刺每秒各几件；盘子歪了再打折
+    capacity:[.5,.7,1], rate:1.25, assisted:5, walk:1.05, run:.8, steady:2.3, fast:5.4, shaky:.4, notice:3200, short:1,
+    // 满盘负重、塔高额外负重、巡逻和镜头多看多远、重心偏移、撒落的横向速度
+    heft:23, high:15, seen:.26, sway:.11, scatter:3.6,
+    reach:1.3, sight:1.25, dock:25, lift:1.45, grace:.5, hit:3.1, range:8, width:.69, stun:4, ride:1.2, push:1.05, wake:.56, glide:5, hold:.6,
     // 层高（米）、横向放大，塔从盘面量起。门高从地面量，过一次只刮一把
     layers:36, cam:.15, tall:5.4, base:.83, door:2.2, scrape:3, duck:1.05, pinch:.32, clear:.55, ground:.17, wheelY:.24,
     raw:{ cash:.12, gold:.13, coin:.56, painting:.94, bond:.06, watch:.06, ledger:.1, diamond:.25, jewel:.26 },
     size:{ cash:[.158,1.7], gold:[.18,1.55], coin:[.47,1.14], painting:[.63,.72], bond:[.14,1.65], ledger:[.18,1.65], watch:[.15,1.85], diamond:[.36,1.45], jewel:[.38,1.5], brick:[.26,1.2], junk:[.26,1.2] },
     // 转向时留下旧速度，起步轻，急停、掉头重。过线以后给半秒追到重心底下
-    drag:3.1, start:.21, inertia:.079, gain:.044, max:.25, save:1.7, pushStick:.24, brace:.22, warn:.62, lean:.56, lag:12,
-    hop:.23, arc:.68, tip:.33, bounce:.82, wait:.52, shake:.28, stop:.075, pin:.32, pitch:.74, rise:.047, limit:2.25,
+    drag:3.1, start:.21, inertia:.079, gain:.044, max:.34, save:1.7, pushStick:.24, brace:.22, warn:.62, lean:.56, lag:12,
+    hop:.23, arc:.68, tip:.33, bounce:.82, wait:1.05, shake:.28, stop:.075, pin:.32, pitch:.74, rise:.047, limit:2.25,
     // 花色货往外探，纸钞错开半捆。层高的换算只给画面用
     stagger:.17, scatterSeed:17.4, reachOut:.28, twist:.68, twistStep:2.4, spread:.11, ripple:.12, turn:.24, accent:1.24, fan:.48,
-    jumpTime:.28, arch:.22, archY:.22, hopY:1.23, swell:.44, squash:.19, spring:.14, settle:.12,
+    jumpTime:.2, arch:.22, archY:.22, hopY:1.23, swell:.44, squash:.19, spring:.14, settle:.12,
     stepAt:15, every:5, feet:[1,1.24,1.5,1.96], toes:[0,.085,.043,.052], stride:[1,.72,.61,.42], face:['grin','scream','heave','splat'],
     effort:.14, tiltHead:.36, grab:23, strain:.79, slow:.75, flare:32, thump:.12, shock:.3, scatterY:.86, scatterX:.46, scatterT:.39,
     cheer:10, louder:1.65, word:.46, wordScale:.28, wordX:142, wordY:56,

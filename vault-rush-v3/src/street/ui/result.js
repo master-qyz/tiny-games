@@ -50,14 +50,30 @@ export function lines(s) {
   // 照片款紧贴总额，手机上滚到余额和经验条时也看得见。
   const photo = s.bonus?.find((x) => x.id === 'photo' && x.over && x.v); if (photo) out.push({ t: say(photo.label), n: 0, v: Math.round(photo.v), k: 'plus', ic: 'z_photo' }); return out;
 }
+// 只合并印在纸上的零头，原始明细仍留在存档里。货值小计前后分开，优先并进同类的加减项。
+function printed(s) {
+  const all = lines(s), split = all.findIndex(r => r.k === 'gross'), tiny = r => r.v && Math.abs(r.v) < ECO.minCash;
+  // 老小票的到手和各项各自换算到元，可能差一两元。只在印的时候把取整尾差一起并掉。
+  const tail = s.total - all.reduce((v,r) => v + r.v,0);
+  if (tail && Math.abs(tail) <= all.length / 2) all.push({ t:L('取整','Rounding'), v:tail, k:tail>0?'plus':'lost', ic:'cash' });
+  for (const rows of [all.slice(0,split+1),all.slice(split+1)]) {
+    const bits = rows.filter(tiny); if (!bits.length) continue;
+    const change = bits.reduce((a,r) => a + r.v,0), fits = r => r.v && !tiny(r) && Math.abs(r.v + change) >= ECO.minCash;
+    const to = rows.find(r => fits(r) && r.v * change > 0) || rows.find(fits) || all.find(fits);
+    if (!to) continue;
+    for (const b of bits) all.splice(all.indexOf(b),1);
+    if (change) { to.v += change; to.t += L('（含零头）',' (incl. change)'); }
+  }
+  return all;
+}
 /** 新买的东西管什么：多搬 | 少掉货 | 卖得贵。对不上号的不提名字，不乱归功 */
 const DOES = { more: ['gear:backpack', 'gear:gloves', 'gear:cargo', 'gear:exo', 'gear:shoes', 'tal:power', 'tal:combo'], care: ['gear:armor', 'gear:tires', 'tal:drift'], pay: ['tal:apprais'] };
 const thanks = (s, kind) => { const u = (s.used || []).filter((x) => DOES[kind].includes(x.key)).sort((a, b) => (b.to - b.from) - (a.to - a.from) || DOES[kind].indexOf(a.key) - DOES[kind].indexOf(b.key))[0]; return u ? { s: L(`多亏${u.name}：${u.text}`, `Thanks to the ${u.name}: ${u.text}`), ic: u.icon } : { s: '', ic: 'plus' }; };
 /** 和上一单比：多搬几样、少掉多少、多赚多少，后面跟着真管这件事的新东西。没进步的不提，不拿退步说事。→ { b, s, ic } | null */
 export function better(s) {
   if (!s?.prev || !s.ok || s.empty) return null; const n = (s.pieces | 0) - (s.prev.pieces | 0), v = Math.round((s.total || 0) - (s.prev.total || 0)), safe = Math.round((s.prev.lost || 0) - (s.lost || 0)), care = thanks(s, 'care');
-  if (n > 0) { const w = thanks(s, 'more'); return { b: L(`比上一单多搬了 ${n} 样`, `${plural(n, 'more thing')} than last time`), s: w.s || (v > 0 ? L(`多赚 ${money(v)}`, `${money(v)} more`) : ''), ic: w.ic }; }
-  if (safe > 0 && care.s) return { b: L(`路上少掉了 ${money(safe)}`, `${money(safe)} less lost on the road`), ...care }; if (v > 0) return { b: L(`比上一单多赚 ${money(v)}`, `${money(v)} more than last time`), ...thanks(s, 'pay') }; return null;
+  if (n > 0) { const w = thanks(s, 'more'); return { b: L(`比上一单多搬了 ${n} 样`, `${plural(n, 'more thing')} than last time`), s: w.s || (v >= ECO.minCash ? L(`多赚 ${money(v)}`, `${money(v)} more`) : ''), ic: w.ic }; }
+  if (safe >= ECO.minCash && care.s) return { b: L(`路上少掉了 ${money(safe)}`, `${money(safe)} less lost on the road`), ...care }; if (v >= ECO.minCash) return { b: L(`比上一单多赚 ${money(v)}`, `${money(v)} more than last time`), ...thanks(s, 'pay') }; return null;
 }
 /** 抬头和一句话 */
 const headline = (s) => (s.todo && !s.quit && !s.empty ? [s.busted ? L('栽了', 'Busted') : L(`还差 ${s.todo} 张`, `${s.todo} to Go`), L('拍到的都留着，下回只补剩下的', 'You keep the photos you got. Just get the rest')] : s.mini && s.ok ? [L(...MINIS[s.mini].name), L(...MINIS[s.mini].done)] : s.head ? [say(s.head), L('这一件，值得记一笔', 'One for the books')] : s.empty ? [L('空手而归', 'Empty-Handed'), L('至少人没事', 'At least nobody got hurt')] : s.quit ? [L('提前收工', 'Called It'), L('东西少拿一点，人回来了', 'Less loot, all paws home')] : !s.ok ? (s.busted ? [L('栽了', 'Busted'), L('在金库里被按住了', 'Pinned down in the vault')] : [L('翻车了', 'Wrecked'), L('没能甩掉警察', "Couldn't shake the cops")])
@@ -69,7 +85,7 @@ const nb = (t) => h('span.nb', t);
  * done(to) 离开：to = {} 回老街 | { page, item } 直接去那一行 | { again:true } 再来一单。paid() 念到“到手”那一下，顶栏现金跟着跳
  */
 export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
-  const { audio } = S, d = S.state.d, s = snap, rng = makeRng(d.seed ^ s.no), p = placeOf(s.place), bad = !s.ok && !s.empty && !s.quit, first = live && !!S.home?.first, [title, sub] = headline(s), tweens = [], queue = [], bill = s.bill || [], gift = (s.bonus || []).find((b) => b.id === 'gift');
+  const { audio } = S, d = S.state.d, s = snap, rng = makeRng(d.seed ^ s.no), p = placeOf(s.place), bad = !s.ok && !s.empty && !s.quit, first = live && !!S.home?.first, [title, sub] = headline(s), tweens = [], queue = [], bill = s.bill || [];
   let paused = null;
   function pause() { if (gone || paused) return; S.update = () => {}; audio.duck(true); paused = openStreetPause(S, () => { paused = null; delete S.update; audio.duck(false); }); }
   let wait = .35, tick = 0, over = false, gone = false, mute = false, raining = 0, grow = null, side = null, off = null;
@@ -90,8 +106,8 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
   const roll = globalThis.ResizeObserver && new ResizeObserver(() => { roll.disconnect(); if (over) settle(); else bottom(); });
   const scroll = () => { if (!mute) { if (roll) roll.observe(body); else bottom(); } };
   const sfx = (n, vol = 1) => { if (!mute) audio.play(n, { vol }); }, at = (delay, fn) => queue.push({ delay, fn }), tween = (node, from, to, dur, end) => tweens.push({ node, from, to, dur, t: 0, end });
-  const put = (v) => (v < 0 ? '−' : '') + money(Math.abs(v)), rain = (n) => { if (!mute && S.fx) { const v = S.town.van.root.position; S.fx.emit('cash', { x: v.x + (rng() - .5) * 2.6, y: 4.6, z: v.z + (rng() - .5) * 2.6 }, n, { speed: 1, up: .2, size: .5 }); } };
-  function row(r, top) { if (r.k === 'roof') { list.append(h('div.r-note.r-roof', icon(r.ic), h('b', r.t))); scroll(); return; } const v = h('b.num', r.k === 'note' ? L('没成', 'Missed') : '$0'), em = r.k === 'star' ? h('em', s.firstJack ? L('首次到手，收进柜子', 'First time! Goes in the cabinet') : L('镇店货', 'The Showpiece')) : top ? h('em', L('最值钱', 'Top item')) : null; list.append(h('div.r-line' + ({ gross: '.gross', star: '.star', plus: '.plus', lost: '.minus', note: '.miss' }[r.k] || (top ? '.best' : '')), icon(ICON[r.ic] || r.ic), h('span.r-name', h('span', r.t), em), h('i.num', r.n > 0 ? `×${fmt(r.n)}` : ''), v)); const amount = r.subtotal ?? r.v; if (amount) { v.title = (amount < 0 ? '−$' : '$') + Math.abs(amount).toLocaleString('en-US'); tween(v, 0, amount, .36); }
+  const put = (v) => (v < 0 ? '−' : '') + money(Math.abs(v), true), rain = (n) => { if (!mute && S.fx) { const v = S.town.van.root.position; S.fx.emit('cash', { x: v.x + (rng() - .5) * 2.6, y: 4.6, z: v.z + (rng() - .5) * 2.6 }, n, { speed: 1, up: .2, size: .5 }); } };
+  function row(r, top) { if (r.k === 'roof') { list.append(h('div.r-note.r-roof', icon(r.ic), h('b', r.t))); scroll(); return; } const v = h('b.num', r.k === 'note' ? L('没成', 'Missed') : '$0'), em = r.k === 'star' ? h('em', s.firstJack ? L('首次到手，收进柜子', 'First time! Goes in the cabinet') : L('镇店货', 'The Showpiece')) : top ? h('em', L('最值钱', 'Top item')) : null; list.append(h('div.r-line' + ({ gross: '.gross', star: '.star', plus: '.plus', lost: '.minus', note: '.miss' }[r.k] || (top ? '.best' : '')), icon(ICON[r.ic] || r.ic), h('span.r-name', h('span', r.t), em), h('i.num', r.n > 0 ? `×${fmt(r.n)}` : ''), v)); const amount = r.subtotal ?? r.v; if (amount) { v.title = put(amount); tween(v, 0, amount, .36); }
     if (r.cut != null && live) {
       const up = s.returned === 'noodle' && !d.seen.buyer;
       if (up || !d.seen.fence) {
@@ -108,12 +124,12 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
     grow = (dt) => { x = Math.min(q.to, x + speed * dt); if (x >= q.to - .01) { x = q.to; grow = null; } paint(); };
   }
   /** 付出去的：点亮面馆这种，不从“到手”里扣，单列一段写清楚还剩多少 */
-  function paidOut() { if (!bill.length) return; more.append(h('div.r-bill', bill.map((b) => h('div.r-line.bill', icon('tab_street'), h('span.r-name', h('span', say(b.label))), h('i'), h('b.num', put(b.v)))), h('div.r-line.left', icon('cash'), h('span.r-name', h('span', d.street.owe > 0 ? L('还欠王婶', 'Still owed to Auntie Wang') : first && S.lit ? L('点灯后还剩', 'Left after lighting up') : L('手头现金', 'Cash on hand'))), h('i'), h('b.num', money(d.street.owe > 0 ? d.street.owe : s.cash.after))))); sfx('cash', .5); scroll(); }
+  function paidOut() { if (!bill.length) return; more.append(h('div.r-bill', bill.map((b) => h('div.r-line.bill', icon('tab_street'), h('span.r-name', h('span', say(b.label))), h('i'), h('b.num', put(b.v)))), h('div.r-line.left', icon('cash'), h('span.r-name', h('span', d.street.owe > 0 ? L('还欠王婶', 'Still owed to Auntie Wang') : first && S.lit ? L('点灯后还剩', 'Left after lighting up') : L('手头现金', 'Cash on hand'))), h('i'), h('b.num', money(d.street.owe > 0 ? d.street.owe : s.cash.after,true))))); sfx('cash', .5); scroll(); }
   /** 小票会盖住顶栏的钱（iPad 横屏）：手头一共多少，小票上也写一行 */
-  const have = () => { if (live && s.cash && !bill.length) { more.append(h('div.r-bill', h('div.r-line.left', icon('cash'), h('span.r-name', h('span', L('手头现金', 'Cash on hand'))), h('i'), h('b.num', money(s.cash.after))))); scroll(); } };
+  const have = () => { if (live && s.cash && !bill.length) { more.append(h('div.r-bill', h('div.r-line.left', icon('cash'), h('span.r-name', h('span', L('手头现金', 'Cash on hand'))), h('i'), h('b.num', money(s.cash.after,true))))); scroll(); } };
   const haul = live ? mountHaul(S, s) : null; let rows = 0;
-  const R = lines(s).filter((r) => r.ic !== PIC.gift || r.t !== say(gift?.label)), top = R.filter((r) => !r.k).length > 2 ? R.filter((r) => !r.k).reduce((a, r) => (r.v > a.v ? r : a)) : null;
-  if (!R.length && !s.mini) at(.2, () => row(s.fake ? { t: L('金猫留给老街，不卖', 'Golden Cat · Not for sale'), n: 0, v: 0, k: '', ic: 'tab_trophy' } : { t: L('车厢里什么都没有', 'Nothing in the van'), n: 0, v: 0, k: '', ic: 'close' })); for (const r of R) at(r.k ? .26 : .16, () => { row(r, r === top); haul?.set(++rows / R.length); }); if (gift) at(.4, () => row({ t: say(gift.label), n: 0, v: gift.v, k: 'plus', ic: 'heart' }));
+  const paperRows = printed(s), gift = paperRows.find(r => r.ic === PIC.gift), R = paperRows.filter(r => r !== gift), top = R.filter((r) => !r.k).length > 2 ? R.filter((r) => !r.k).reduce((a, r) => (r.v > a.v ? r : a)) : null;
+  if (!R.length && !s.mini) at(.2, () => row(s.fake ? { t: L('金猫留给老街，不卖', 'Golden Cat · Not for sale'), n: 0, v: 0, k: '', ic: 'tab_trophy' } : { t: L('车厢里什么都没有', 'Nothing in the van'), n: 0, v: 0, k: '', ic: 'close' })); for (const r of R) at(r.k ? .26 : .16, () => { row(r, r === top); haul?.set(++rows / R.length); }); if (gift) at(.4, () => row(gift));
   const work = { wok:L('打回','launched'), tray:L('卸下','unloaded'), hammer:L('砸出并装车','smashed and loaded') };
   for (const [id,u] of Object.entries(s.kitUse || {})) if (u.n && work[id]) at(.2, () => { list.append(h('div.r-note.nup.r-work',icon(id),h('div',h('b',L(`${TEXT[id].name}今晚${work[id]} ${u.n} 件`,`${TEXT[id].name} ${work[id]} ${u.n}`)),h('span',L(`已计入 ${money(u.value)}`,`${money(u.value)} included`))))); scroll(); });
   at(.4, () => { total.hidden = false; total.classList.add('in'); scroll(); const big = clamp(Math.log10(s.total / CASH + 10) * .2, .5, 1.5); raining = s.total > 0 ? big : 0; paid(); tween(totalN, 0, s.total || 0, big, () => { raining = 0; total.classList.add('slam'); stamp(); if (s.total > 0) sfx(s.rich >= 1.6 ? 'bigwin' : 'total'); haul?.cheer?.(); have(); }); });
@@ -140,7 +156,7 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
     freeRect(W, H) { place(); const o = boxOf(S.el), b = boxOf(el.querySelector('.r-panel')), x = b.right - o.left; return b.width < W * .9 ? { x, y: 0, w: Math.max(80, W - x), h: H } : { x: 0, y: 0, w: W, h: Math.max(80, b.top - o.top) }; },
     update(dt) {
       haul?.update(dt);
-      let busy = false; for (const w of [...tweens]) { w.t += dt; const k = clamp(w.t / w.dur, 0, 1); const text = put(w.from + (w.to - w.from) * easeOutCubic(k)); if (w.text !== text) w.node.textContent = w.text = text; busy = true; if (k >= 1) { tweens.splice(tweens.indexOf(w), 1); w.end?.(); } }
+      let busy = false; for (const w of [...tweens]) { w.t += dt; const k = clamp(w.t / w.dur, 0, 1); const v = w.from + (w.to - w.from) * easeOutCubic(k), text = put(k < 1 && Math.abs(v) < ECO.minCash ? 0 : v); if (w.text !== text) w.node.textContent = w.text = text; busy = true; if (k >= 1) { tweens.splice(tweens.indexOf(w), 1); w.end?.(); } }
       tick -= dt; if (busy && tick <= 0) { tick = .055; audio.play('count', { vol: .4, rate: .95 + rng() * .15 }); } if (raining && rng() < dt * 14 * raining) rain(1); grow?.(dt); if (!queue.length) return; wait -= dt; if (wait <= 0) { queue.shift().fn(); wait = queue[0]?.delay ?? 0; }
     },
     dispose() { roll?.disconnect(); paused?.(); off?.(); haul?.dispose(); el.remove(); },

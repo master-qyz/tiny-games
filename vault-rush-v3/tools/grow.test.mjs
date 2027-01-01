@@ -31,7 +31,7 @@ test('外形：等级表直接就是存档的级数，换样那几级和铭牌�
 });
 test('建议：照上一单说话，最值的在前，买满的、买不了的不出现', () => {
   open(); try {
-    const d = fresh(); d.stat.runs = ECO.skillAt; d.cash = 1500000; const S = { ok: true, left: 0, full: {}, dent: 1, grabs: 0, stars: 1, lost: 0, fell: 0 }, top = (snap, kind = 'gear') => { d.street.snap = snap && { ...S, ...snap }; return advise(d, kind); };
+    const d = fresh(); d.stat.runs = ECO.skillAt; d.cash = 150000; const S = { ok: true, left: 0, full: {}, dent: 1, grabs: 0, stars: 1, lost: 0, fell: 0 }, top = (snap, kind = 'gear') => { d.street.snap = snap && { ...S, ...snap }; return advise(d, kind); };
     assert.equal(top({ full: { van: true }, left: 6 })[0].key, 'gear:cargo'); assert.match(top({ full: { van: true }, left: 6 })[0].why, /6/); assert.equal(top({ full: { bag: true } })[0].key, 'gear:backpack'); assert.equal(top({ full: { stack: true }, carryMax: 8 })[0].key, 'gear:exo');
     assert.ok(top({ roadBust: true, ok: false }).findIndex((x) => x.key === 'gear:armor') < 2); assert.ok(top({ grabs: 3 }).slice(0, 5).some((x) => x.key === 'gear:vest')); assert.ok(top(null).length === GEAR_IDS.length); assert.ok(top(null).every((x) => x.why && x.gain && x.ok === canBuy(d, x.key).ok));
     d.gear.cargo = GEAR.cargo.max; assert.ok(!top({ full: { van: true } }).some((x) => x.key === 'gear:cargo')); assert.deepEqual(top({}, 'tal'), [], '没有点数就不提技能'); d.xp = 1e4; const t = top({ busted: true, ok: false, grabs: 4 }, 'tal'); assert.equal(t.length, 12); assert.equal(t[0].key, 'tal:escape');
