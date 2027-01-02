@@ -18,7 +18,7 @@ import { FACE } from './map';
 import { Shop, type Mine } from './sound-bank';
 import { EAR, Rig, type Ear } from './sound-rig';
 import { feel, type Feel } from './feel';
-import { G } from './spec';
+import { G, GIANT, HUGE } from './spec';
 export { Shop } from './sound-bank';
 
 /** 每种脾气一个小动机：收上船时唱一遍。乐器、和弦第几音、隔多久 */
@@ -111,9 +111,11 @@ export class Desk {
     if (!rest) this.under = false; else if (!this.under && d > H + 0.5) { this.under = true; this.say('glug', { v: 0.62, rate: clamp(1.2 - 0.08 * f.draw, 0.8, 1.15), pan: e.tailPan * 0.6, pr: 7, wet: 0.2, gap: 2.4 }); } else if (this.under && d < H) { this.under = false; if (s.rope.reeling) this.say('wash', { v: 0.72, rate: clamp(1.25 - 0.07 * f.draw, 0.85, 1.2), pan: e.tailPan * 0.6, pr: 8, wet: 0.2, gap: 1.2 }); }
     const near = s.tug.grab && !s.tug.gold; if (near && !this.near && this.free('grab', 1.4)) { this.say('tok', { v: 0.42, rate: Math.pow(2, (this.core.music.tone(7) - 81) / 12), pr: 8, wet: 0.2 }); this.note('bel', 12, 0.15, 0.06, 0.2, 0.4); } this.near = near; // 够得着了：轻轻点一下，不催
   }
+  /** 猛拽那一声没响完，零碎的先别响 */ private mute = 0;
   /** 磨掉它一截：竿根在手里一顿，咚；轮座跟着磕一下，那头水花一翻。一级比一级紧实，到顶时多一声脆的。它使劲时硬磨下来的轻一些 */
-  private grind(v: number, calm: boolean, pan: number) {
-    const n = clamp(Math.floor(v * 10 + 1e-6), 1, 99), k = Math.min(6, n - 1), a = calm ? 1 : 0.7; this.say('thunk', { v: (0.9 + 0.03 * k) * a, rate: 0.94 + 0.045 * k + 0.02 * this.rnd.bi(), pan: pan * 0.25, pr: 9, wet: 0.05, gap: 0.12 }); this.say(n & 1 ? 'ripA' : 'ripB', { v: 0.42 * a, rate: 0.9 + 0.2 * this.rnd.uni(), pan: pan * 0.8, t: 0.05, pr: 5 });
+  private grind(v: number, calm: boolean, half: boolean, pan: number, now: number, near: number, hot: boolean) {
+    const n = clamp(Math.floor(v * 10 + 1e-6), 1, 99), k = Math.min(6, n - 1), a = calm ? 1 : 0.75, m = this.rungs(Math.min(7, Math.floor(8 * near)), now, 64); if (hot) { if (!half) this.say('thunk', { v: 0.45 * a, rate: 0.94 + 0.045 * k, pan: pan * 0.25, pr: 7, wet: 0.05, gap: 0.12 }); return; } /* 线正红着：让红的那声说话 */ this.say('tok', { v: (half ? 0.16 : 0.3) * a, rate: Math.pow(2, (m - 81) / 12), pan: pan * 0.3, t: half ? 0 : 0.03, pr: 8, wet: 0.18, gap: 0.1 }); /* 一声比一声高，听得出在往上爬 */ if (half) { this.say('thunk', { v: 0.2 * a, rate: 1.05 + 0.04 * k, pan: pan * 0.25, pr: 5, wet: 0.05, gap: 0.12 }); return; }
+    this.say('thunk', { v: (0.9 + 0.03 * k) * a, rate: 0.94 + 0.045 * k + 0.02 * this.rnd.bi(), pan: pan * 0.25, pr: 9, wet: 0.05, gap: 0.12 }); this.say(n & 1 ? 'ripA' : 'ripB', { v: 0.42 * a, rate: 0.9 + 0.2 * this.rnd.uni(), pan: pan * 0.8, t: 0.05, pr: 5 });
     if (n * 0.1 >= G.haul.tame - 1e-6) this.say('clack', { v: 0.5 * a, rate: 1.12, pan: pan * 0.25, t: 0.06, pr: 7, wet: 0.08 }); /* 到顶了：快成了 */
   }
   /** 拉扯：使没使上劲，闭着眼也听得出来 */
@@ -234,7 +236,11 @@ export class Desk {
       case 'stage': this.act = 1; this.actT = now; this.actId = e.id; this.final = e.stage >= e.of - 1; h?.hush(0.3, 1); h?.yield(0.25, 1.4); this.calm(); g.duck('music', 0.45, 0.5); this.dipT = now; this.say('growl', { v: 1.05, pan: pan * 0.4, pr: 9, wet: 0.25 }); break;
       case 'surf': this.say('mount', { v: 0.62, pr: 7, gap: 1 }); break;
       // 又磨掉它一截
-      case 'drain': this.grind(e.v, e.calm, pan); break;
+      case 'drain': if (now > this.mute) { const L = f?.big ? GIANT[f.kind as 'mahi'].stages : null, a = L && f!.stage ? L[f!.stage - 1]!.to : 0, z = L ? (f!.stage < L.length - 1 ? L[f!.stage]!.to : HUGE.tame) : G.haul.tame; this.grind(e.v, e.calm, e.half, pan, now, clamp((e.v - a) / (z - a)), s.tug.red); } break;
+      // 猛拽：劲攒满了，轮子「咔」一声上了膛，两粒亮音；拽出去是一记实打实的重响，线一抽、水一炸
+      case 'ripe': { h?.yield(0.55, 0.3); this.say('cock', { v: 0.75, rate: 1.25, pr: 9, wet: 0.1 }); this.say('cock', { v: 0.55, rate: 0.95, t: 0.09, pr: 9, wet: 0.1 }); this.say('clack', { v: 0.4, rate: 0.9, t: 0.1, pr: 8, wet: 0.08 }); break; } /* 铃只留给「提」，这儿是上膛的两下 */
+      case 'wrench': { this.mute = now + 0.6; const low = !!f?.low || (f?.y ?? 0) < -1.6; this.dip(0.45, 0.35); h?.yield(0.25, 0.5); h?.hush(0.35, 0.3); h?.thud(0.9); this.say('yank', { v: 1.2, rate: 0.92, pan: pan * 0.2, pr: 9, wet: 0.1 }); this.say('launch', { v: 1.05, rate: 0.88, pr: 9, wet: 0.12 }); this.say('lash', { v: 0.6, rate: 1.1, pr: 8, wet: 0.1 }); if (low) this.say('gout', { v: 0.95, rate: 0.9 * size, t: 0.06, pan: pan * 0.6, pr: 9, wet: 0.2 }); else { this.raw('splash3', { v: 0.75, rate: size, t: 0.05, pan: pan * 0.7, pr: 9 }); this.say('thrash', { v: 0.7, rate: 0.95 * size, t: 0.08, pan, pr: 9, wet: 0.14 }); } this.run('mar', [0, 2, 5, 7, 10], 0.42, 0.034, 0.05, 0.12, 0.25, 0.25, 0.015); break; }
+      case 'swap': break; // 线上一道亮光就够了
       case 'spook': { const k = 0.4 + 0.6 * far; this.say('lunge', { v: 0.62 * k, rate: 1.45, pan, pr: 8, gap: 0.25 }); break; } // 吓跑了：唰地一下窜没了
       // 咬钩：碰一下 → 沉下去 → 挂上。全在一秒里，一声一声咬得住拍子
       case 'nibble': this.say('nib', { v: 0.85, pan: pan * 0.5, pr: 9, wet: 0.2 }); break;

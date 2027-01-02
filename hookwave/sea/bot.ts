@@ -18,9 +18,15 @@ export class SeaBot {
   /** 反应慢多少秒 */ react = 0.22; /** 斗牛：还差几秒撞上时急转 */ late = 1.3; private q: { t: number; i: SeaInput }[] = []; private side = 1; private run = 0; private out: SeaInput = off();
   /** 瞄着哪条影子；几时起手里空着、饵几时下的水、金光几时亮的、几时起想把这一竿收了 */ private mark = 0; private idle = -1; private wet = 0; private glow = -1; private quit = -1; /** 它上回冲过来是几时：刚冲过头时横着拽能翻它，先别跟着换边 */ private hot = -9; /** 会玩的：它的头正往哪边偏、上回看见它朝哪、这会儿该不该冲刺 */ private lean: 1 | -1 = 1; private yaw = 0; private at = 0; private lag = 0; /** 它歇了几口气 */ private puffs = 0; private calm = false;
   /** want 只挑这种脾气；rest 为假：它喘的时候偏不收；lift 为假：金光亮了也不提；hook 为假：漂沉下去也不按；ring 为假：不去落点圈 */
-  constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; /** 它喘的时候：away 背着它使劲、线快红了就停一停（默认），stand 站着收，chase 追着收 */ work?: 'away' | 'stand' | 'chase'; /** 够得着就提，不管它累没累 */ eager?: boolean; /** 会玩的里头，偏不会的那几样：不冲刺、不看浪、换边了也不跟 */ dash?: boolean; surf?: boolean; swap?: boolean; /** 普通人的手：看见红了才松、松下来才再收；拇指只拉一半；换边要多愣一会儿；它喘的时候一半站着收、一半往后拉；不看浪 */ folk?: boolean; /** 红了还舍不得松 */ greedy?: boolean; /** 看见远海巨鲨的影子就过去钓它 */ big?: boolean; /** 不管是谁都只用通用打法：不追打水漂、不提潜水艇、看不出滑头在装 */ plain?: boolean; /** 滑头装累时照样拉满，看不出来 */ fooled?: boolean; /** 它冲过来也不躲，站着接着收 */ dodge?: boolean; lift?: boolean; hook?: boolean; ring?: boolean } = {}) { if (o.react !== undefined) this.react = o.react; }
+  constructor(public o: { fight?: Fight; lure?: Lure; react?: number; want?: Temper; rest?: boolean; /** 它喘的时候：away 背着它使劲、线快红了就停一停（默认），stand 站着收，chase 追着收 */ work?: 'away' | 'stand' | 'chase'; /** 够得着就提，不管它累没累 */ eager?: boolean; /** 会玩的里头，偏不会的那几样：不冲刺、不看浪、换边了也不跟 */ dash?: boolean; surf?: boolean; swap?: boolean; /** 普通人的手：看见红了才松、松下来才再收；拇指只拉一半；换边要多愣一会儿；它喘的时候一半站着收、一半往后拉；不看浪 */ folk?: boolean; /** 红了还舍不得松 */ greedy?: boolean; /** 看见远海巨鲨的影子就过去钓它 */ big?: boolean; /** 不管是谁都只用通用打法：不追打水漂、不提潜水艇、看不出滑头在装 */ plain?: boolean; /** 滑头装累时照样拉满，看不出来 */ fooled?: boolean; /** 它冲过来也不躲，站着接着收 */ dodge?: boolean; lift?: boolean; hook?: boolean; ring?: boolean; /** 猛拽攒满了：soon 一看见满了就松开再按；smart 留着，等它一使劲再拽（等久了也拽）；never 不会用。不给就照打法来：会玩的 smart，普通人 soon，别的打法 never */ skill?: 'soon' | 'smart' | 'never' } = {}) { if (o.react !== undefined) this.react = o.react; }
   play(s: SeaState): SeaInput {
-    const i = this.think(s); this.q.push({ t: s.t, i }); while (this.q.length > 1 && this.q[1]!.t <= s.t - this.react) this.q.shift(); this.out = this.q[0]!.t <= s.t - this.react ? this.q[0]!.i : this.out; return this.out;
+    const i = this.think(s); this.skill(s, i); this.q.push({ t: s.t, i }); while (this.q.length > 1 && this.q[1]!.t <= s.t - this.react) this.q.shift(); this.out = this.q[0]!.t <= s.t - this.react ? this.q[0]!.i : this.out; return this.out;
+  }
+  private full = -1; private jab = -1;
+  /** 攒满了：松开一眨眼，再按下去 */
+  private skill(s: SeaState, i: SeaInput) {
+    /* 攒满了、手按着（这会儿快松快按就拽得出去）才动手 */ const f = s.hooked, k = this.o.skill ?? (this.o.fight === 'master' ? (this.o.folk ? 'soon' : 'smart') : 'never'); if (k === 'never' || !f || s.tug.pow < 1 || s.tug.gold) { this.full = this.jab = -1; return; } if (this.full < 0) this.full = s.t;
+    if (this.jab < 0 && s.tug.ready && (k === 'soon' ? s.t - this.full > 0.5 : (f.surge && s.tug.heat > 0.5) || s.t - this.full > 2.5)) this.jab = s.t; if (this.jab >= 0) i.reel = (s.t - this.jab) % 0.7 > 0.14;
   }
   private think(s: SeaState): SeaInput { const f = s.hooked; if (f) { this.idle = -1; return this.fight(s, f); } this.glow = -1; return this.lure(s); }
   /** 右手：只看线。红了、快红了就松，垂下来了就收；不红不松就照旧 */

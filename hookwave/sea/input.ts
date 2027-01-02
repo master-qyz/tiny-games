@@ -79,13 +79,17 @@ export class Input {
   /** 鼠标右键按着拖，或左键按在线轮外头拖 */
   private drag(e: PointerEvent) { if (!(e.buttons & 2) && !this.roam) { if (this.eye === MOUSE) this.eye = null; return; } if (this.eye !== MOUSE) { this.eye = MOUSE; this.spin = 0; this.homing = false; this.mx = e.clientX; this.my = e.clientY; } this.sway += e.clientX - this.mx; this.bob += e.clientY - this.my; this.mx = e.clientX; this.my = e.clientY; }
   private press(e: PointerEvent, fresh: boolean) {
-    const id = e.pointerId, x = e.clientX, y = e.clientY, hand = (fresh ? undefined : this.hand.get(id)) ?? this.zone(x, y), edge = Math.min(x, innerWidth - x, innerHeight - y) < 16; this.hand.set(id, hand);
+    const id = e.pointerId, x = e.clientX, y = e.clientY, again = fresh && this.resume(x, y), hand = (fresh ? undefined : this.hand.get(id)) ?? (again ? 'key' : this.zone(x, y)), edge = Math.min(x, innerWidth - x, innerHeight - y) < 16; this.hand.set(id, hand);
     if (hand === 'eye') { const c = this.disc; this.eyes.set(id, { x0: x, y0: y, x, y, t: performance.now(), moved: !fresh || edge || Math.hypot(x - c.x, y - c.y) < c.r + MISS, slop: edge ? PALM : SLOP }); if (this.eye === null && !this.homing) this.spin = 0; /* 还在滑着时按住就停 */ return; }
-    const f: Finger = { x0: x, y0: y, x, y, edge };
+    const f: Finger = { x0: again ? this.was.x0 : x, y0: again ? this.was.y0 : y, x, y, edge };
     if (hand === 'stick') { this.lefts.set(id, f); if (!edge && (this.left === null || !this.pushing())) this.steer(id, x, y); } else { this.rights.set(id, f); this.grip = true; this.thumb = id; if (fresh) this.tapped = true; }
   }
+  /** 钩着鱼时，大键那根拇指刚从哪儿抬起来、原先从哪儿按下的、什么时候 */
+  private was = { t: -9e9, x: 0, y: 0, x0: 0, y0: 0 };
+  /** 拇指往外拉得老远时已经出了线轮的圆：抬一下原地再按，还是大键，接着从原来那个按点算拉了多远，不当成转镜头 */
+  private resume(x: number, y: number) { const w = this.was, c = this.disc; return this.canBail === 'fish' && !this.rights.size && performance.now() - w.t < 500 && (Math.hypot(x - w.x, y - w.y) < 70 || Math.hypot(x - c.x, y - c.y) < c.r + MISS); }
   private release(id: number, own: boolean) {
-    this.hand.delete(id);
+    this.hand.delete(id); { const r = this.rights.get(id); if (r && id === this.thumb && own) Object.assign(this.was, { t: performance.now(), x: r.x, y: r.y, x0: r.x0, y0: r.y0 }); }
     const q = this.eyes.get(id); if (q) { this.eyes.delete(id); if (id === this.eye) this.eye = null; else if (own && !q.moved) { const t = performance.now(), quick = t - q.t < 300; if (quick && t - this.tapT < 420 && Math.hypot(q.x0 - this.tapX, q.y0 - this.tapY) < 70) { this.home(); this.tapT = -9e9; } else this.tapT = quick ? t : -9e9; this.tapX = q.x0; this.tapY = q.y0; } return; }
     if (this.rights.delete(id)) { this.grip = this.rights.size > 0; if (this.thumb === id) { this.thumb = null; for (const [k, q] of this.rights) { this.thumb = k; q.x0 = q.x; q.y0 = q.y; break; } } /* 还有一根按着：接着看它，从它此刻的地方算滑出去多远 */ }
     if (this.lefts.delete(id) && id === this.left) { this.left = null; this.stick = null; for (const [k, f] of this.lefts) if (!f.edge) { this.steer(k, f.x, f.y); break; } }
