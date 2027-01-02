@@ -3,7 +3,8 @@ import { shadeCast } from './characterShade.js';
 import { Mesh, MeshBasicMaterial } from 'three';
 import { ToyMaterial } from './materials.js';
 import { into, decode } from './gpt/index.js';
-import { hasSkin, tuneOf, hug, skinParts, skinMat, assemble, geometryOf } from './castSkin.js';
+import { SKIN } from '../data/tune/skin.js';
+import { afterSheet, blankSheet, restOf, hasSkin, tuneOf, hug, skinParts, skinMat, assemble, geometryOf } from './castSkin.js';
 import { characterSurface } from './characterSurface.js';
 import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
@@ -71,7 +72,7 @@ import swatH2 from './gpt/swatHead2.js';
 import swatH3 from './gpt/swatHead3.js';
 import swatHShadow from './gpt/swatHeadShadow.js';
 import { B, REST, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
-import { Kit, cyl, taper, SURF } from './kit.js';
+import { Kit, box, tube, extrude, starPts, cyl, taper, SURF } from './kit.js';
 import { clamp, smooth } from '../core/util.js';
 import { SLEEVE, SUIT_HEIGHT, TROUSERS } from '../data/tune/suit.js';
 import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
@@ -250,10 +251,64 @@ function shieldShade(kind, at) {
   const k = new Kit({ ao: 0 }); k.si = []; k.sw = []; into(k, null, { geo: read(suits[kind][4], {}, 'shirt').find((p) => p[0] === 'shield')[1], bone: suitBones.shield, ...at }); const F = Float32Array;
   return [{ n: k.pos.length / 3, pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: k.idx }];
 }
+// 同场撞衫的人另有几套衣服。按衣料的贴图三角画遮罩，比原色的方向，亮暗沿用原图。脸、手和挂件用的白块都留原样。
+function redye(kind, im, rule, to) {
+  const w = im.width, h = im.height, [r, g, b] = rule.from, norm = Math.hypot(r, g, b), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const p = c.getContext('2d', { willReadFrequently: true }); p.beginPath();
+  for (const { uv, idx } of skinParts(kind, 'game', (id) => id === 'vest' || kind === 'clerk' && id === 'pants')) {
+    for (let i = 0; i < idx.length; i += 3) { for (let j = 0; j < 3; j++) { const a = idx[i + j] * 2; p[j ? 'lineTo' : 'moveTo'](uv[a] * w, uv[a + 1] * h); } p.closePath(); }
+  }
+  p.fill(); p.stroke(); const mask = p.getImageData(0, 0, w, h).data;
+  p.clearRect(0, 0, w, h); p.drawImage(im, 0, 0); const img = p.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!mask[i + 3]) continue;
+    const k = Math.hypot(d[i], d[i + 1], d[i + 2]) / norm;
+    if (Math.hypot(d[i] - k * r, d[i + 1] - k * g, d[i + 2] - k * b) < rule.range * k * norm) for (let j = 0; j < 3; j++) d[i + j] = to[j] * k;
+  }
+  p.putImageData(img, 0, 0); return c;
+}
+const uniforms = new Map();
+/** 第 index 个同款的人穿哪身。0 是原来那身（返回空）。材质先给出去，原图解开了再染，和原图在同一道黑幕里备好 */
+export function uniform(kind, index) {
+  const rule = SKIN.clothes[kind], n = rule && skinned(kind) ? index % (rule.to.length + 1) : 0; if (!n) return null;
+  const id = kind + n; let m = uniforms.get(id); if (m) return m;
+  const base = skinMat(kind, 'game'), map = blankSheet(); m = new ToyMaterial({ map }); m.userData.shared = true; m.userData.skin = kind; uniforms.set(id, m);
+  afterSheet(kind, () => { map.image = redye(kind, base.map.image, rule, rule.to[n - 1]); map.needsUpdate = true; }); return m;
+}
+/** 离开银行把显存让出来，染好的图留着，下次直接上传 */
+export const releaseUniforms = () => { for (const m of uniforms.values()) m.map.dispose(); };
+
+// 背箱、相机和印章合进同一张网。箱子跟着胸骨，挂绳的末端埋在箱扣和镜头座里。
+function extraWear(k, W, rest) {
+  const bone = B.chest, trim = '#ffedc6', ink = '#33282a';
+  if (W.cooler) k.at(W.cooler, () => {
+    k.add(box(.61, .4, .264, .032), '#13685c', 'satin', { bone });
+    k.add(box(.626, .073, .28, .013), trim, 'satin', { bone, y: .142 });
+    k.add(extrude(starPts(.097, .049), .012, 0), GOLD, 'satin', { bone, z: -.134, y: -.038, ry: Math.PI });
+    k.both((q, s) => q.add(tube(W.straps.map(([x, y, z]) => [s*x, y - W.cooler.y, z - W.cooler.z]), .023, 13, 5), '#143e36', 'cloth', { bone }));
+  });
+  if (W.camera) {
+    k.both((q, s) => q.add(tube(W.cord.map(([x, y, z]) => [s*x, y, z]), .014, 7, 5), ink, 'leather', { bone }));
+    k.at(W.camera, () => {
+      k.add(box(.258, .167, .091, .016), ink, 'satin', { bone }); k.add(box(.262, .041, .094, .008), '#d1d8d6', 'metal', { bone, y: .055 });
+      k.add(cyl(.069, .071, .051, 12, .006), '#243344', 'metal', { bone, z: .06, rx: Math.PI/2 });
+      k.add(cyl(.05, .05, .015, 12, 0), '#477fb5', 'glassy', { bone, z: .086, rx: Math.PI/2 });
+    });
+  }
+  if (W.stamp) {
+    const [x,y,z] = rest[B.handL], bone = B.bit;
+    k.at({ x,y,z, ...W.stamp }, () => {
+      k.add(cyl(.04, .049, .208, 10, .009), ink, 'wood', { bone, y: -.015 });
+      k.add(cyl(.097, .101, .059, 12, .01), '#ac2920', 'paint', { bone, y: -.144 });
+      k.add(cyl(.094, .094, .018, 12, 0), ink, 'rubber', { bone, y: -.178 });
+    });
+  }
+}
 /** 带贴图的伙计：新身体加上原来的挎包。保安的手电、特警的盾也走这里。挎包和背带是单色的，照新身材挪一挪 */
 export function buildMate(kind, lod, near, street) {
   const plain = street && !lod, size = near ? 'near' : 'game', main = skinParts(kind, size, undefined, plain), body = main.length, k = new Kit({ ao: .22 }); k.si = []; k.sw = []; let cut = Infinity;
-  const W = tuneOf(kind).wear; if (W) for (const [name, geo] of read(suits[kind]?.[1 + lod] || guards[lod], {}, 'shirt').sort((a, b) => (a[0] === 'straps') - (b[0] === 'straps'))) { if (name === 'straps') cut = k.pos.length / 3; if (W[name]) into(k, null, { geo: name === 'straps' ? noZip(geo) : geo, bone: suitBones[name], ...W[name] }); }
+  const W = tuneOf(kind).wear; if (W?.cooler || W?.camera || W?.stamp) extraWear(k, W, restOf(kind));
+  else if (W) for (const [name, geo] of read(suits[kind]?.[1 + lod] || guards[lod], {}, 'shirt').sort((a, b) => (a[0] === 'straps') - (b[0] === 'straps'))) { if (name === 'straps') cut = k.pos.length / 3; if (W[name]) into(k, null, { geo: name === 'straps' ? noZip(geo) : geo, bone: name === 'light' && !street ? B.bit : suitBones[name], ...W[name] }); }
   const F32 = Float32Array, n = k.pos.length / 3; if (n) main.push({ n, pos: new F32(k.pos), nor: new F32(k.nor), col: new F32(k.col), pbr: new F32(k.pbr), si: new Uint16Array(k.si), sw: new F32(k.sw), idx: k.idx });
   if (cut < n) { const c = main.at(-1), h = hug({ n: n - cut, pos: c.pos.subarray(cut * 3), nor: c.nor.subarray(cut * 3), si: c.si.subarray(cut * 4), sw: c.sw.subarray(cut * 4) }, kind, size); c.pos.set(h.pos, cut * 3); c.si.set(h.si, cut * 4); c.sw.set(h.sw, cut * 4); }
   const from = main.slice(0, body).reduce((s, c) => s + c.n, 0), D = assemble(main, lod ? [...skinParts(kind, 'shade'), ...(W?.shield ? shieldShade(kind, W.shield) : [])] : [], plain ? null : skinMat(kind, size)); if (n) shadeCast(D, from * 3, 0, D.n, (from + n) * 3);

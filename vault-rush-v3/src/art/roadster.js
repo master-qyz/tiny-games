@@ -8,6 +8,7 @@ import { cashMat, fitText, glassMat, goldMat, textTex, toyMat } from './material
 import { FONT, fontsFor } from '../core/fonts.js';
 import { clamp, damp, makeRng, smooth } from '../core/util.js';
 import { cashGeo, goldGeo } from './loot.js';
+import { CREW_KIND } from './characterCast.js';
 import { createCharacter } from './characters.js';
 import { CH, LightKit, nitroFlame } from './carlights.js';
 import { VAN_IDS, stageOf } from '../data/stages.js';
@@ -105,8 +106,8 @@ export function buildRoadster({ level = 0, split = false } = {}) {
     for (const t of [-0.22, 0.22]) k.add(tube([[-w, -0.03, zc + l * t], [-w * 0.9, h * 0.9, zc + l * t], [0, h, zc + l * t], [w * 0.9, h * 0.9, zc + l * t], [w, -0.03, zc + l * t]], 0.018, 18, 5), '#ff7a1c', 'fabric'); belt = mesh(k.geometry(), toyMat, false); bed.position.set(0, geo.roof, AT.rackZ ?? -1.5); bed.add(roofed, belt); // 两道橙色绑带
   }
   van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
-  const sit = (kind, s) => { const c = createCharacter({ kind }); c.root.position.set(AT.seat[0] * s, AT.seat[1], AT.seat[2]); c.animate(0.1, { sit: true }); body.add(c.root); return c; };
-  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; } if (kind) mate = sit(kind, -1); return van; };
+  const sit = (kind, s) => { const c = createCharacter({ kind }); c.root.position.set(AT.seat[0] * s, AT.seat[1], AT.seat[2]); c.animate(0.1, { sit: true, rate: c.skin ? Infinity : undefined }); body.add(c.root); return c; };
+  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; } if (kind) mate = sit(CREW_KIND[kind] || kind, -1); return van; };
   const boss = sit('player', 1); boss.root.visible = false; // 敞篷车没人开着跑太怪：车一动，驾驶座上就是自己
   function tagOn() { if (tag) { tag.removeFromParent(); tag.geometry.dispose(); tag = null; } if (!said) return; const a = new THREE.PlaneGeometry(...LABEL), P = [], N = [], U = [], I = []; for (const s of [1, -1]) { const b = P.length / 3; for (let i = 0; i < 4; i++) { P.push(s * (AT.label ?? 0.9), 0.7 + a.attributes.position.getY(i), -0.2 - s * a.attributes.position.getX(i)); N.push(s, 0, 0); U.push(a.attributes.uv.getX(i), a.attributes.uv.getY(i)); } I.push(b, b + 2, b + 1, b + 2, b + 3, b + 1); } a.dispose(); const g = new THREE.BufferGeometry(); for (const [n, v, c] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(v, c)); g.setIndex(I); tag = mesh(g, tagMat, false); shell.add(tag); }
   van.setLabel = (text) => {

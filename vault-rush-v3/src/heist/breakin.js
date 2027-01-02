@@ -10,6 +10,7 @@ import { boxOf } from '../core/screen.js';
 import { canvasTex, glassMat } from '../art/materials.js';
 import { icon } from '../ui/icons.js';
 import { L, tr } from '../i18n.js';
+import { SKIN } from '../data/tune/skin.js';
 import { BREAK } from '../data/tune/heist.js';
 import { ACTS, KICK, SHOUT, resetPoses } from './breakin/acts.js';
 import { actOf, slowmo, timeline, blocks } from './breakin/pick.js';
@@ -142,15 +143,17 @@ export class BreakIn {
   // ---------------------------------------------------------------- 全套才有的零碎：填单子的、躲绿植的、泼了的咖啡、横幅、柜台上按错的东西
   _extras() {
     if (!this.full) return; const S = this.S, O = S.people, X = (this.x = {}), P = this.P, guest = O.list.filter((p) => p.role === 'guest' && p !== O.slapper), far = O.list.filter((p) => p !== O.slapper);
-    X.busy = guest.find((p) => p.kind !== 'reader') || null; if (X.busy) { X.board = P.make('board', X.busy.ch.body); X.board.position.set(-0.06, 0.98, 0.4); X.board.rotation.x = -0.75; X.board.visible = true; }
+    X.busy = guest.find((p) => p.kind !== 'reader') || null; if (X.busy) { X.board = P.make('board', X.busy.ch.body); X.board.position.set(-0.06, 0.98, 0.4); X.board.rotation.x = -0.75; X.board.visible = true;  }
     X.cover = far.filter((p) => p !== X.busy).pop() || null; if (X.cover) X.shrub = P.make('shrub'); X.spill = far.find((p) => p !== X.busy && p !== X.cover) || null; if (X.spill) X.cup = P.make('cup');
     if (O.post) { const ids = WRONG[S.run.skin % WRONG.length], c = Math.cos(O.yaw), s = Math.sin(O.yaw), y = O.at.y - 0.2; X.wrong = ids.map((id, i) => { const m = P.make(id), w = (i ? 1 : -1) * 0.62; m.position.set(O.at.x + c * w, y, O.at.z - s * w); m.rotation.y = O.yaw + Math.PI + (i ? -0.2 : 0.2); /* 正面转过来朝镜头：观众得看见她拍的是什么 */ m.visible = true; if (!S.grid.solids.some((q) => q.on && Math.abs(q.h - y) < 0.14 && segHit(q, m.position.x, m.position.z, -0.08))) { const t = P.make('stand', P.root, y); t.position.set(m.position.x, 0, m.position.z); t.visible = true; m.userData.stand = t; } return { id, m, w }; }); if (ids[0] === 'punch') { X.card = P.make('card'); } }
     if (this.act.banner) { const g = (X.flag = new THREE.Group()); P.root.add(g); X.rod = P.make('rod', g); X.rod.visible = true; X.spin = new THREE.Group(); g.add(X.spin); P.text('banner', 3.9, 0.76, X.spin); g.position.set(this.f.x, 2.62, this.f.z + 0.4); }
   }
   /** q 从门开算起几秒 */
   _more(t, q) {
-    const X = this.x, S = this.S, T = this.T; if (!X) return; if (X.flag) X.flag.visible = false; if (X.board) X.board.visible = t < T.back; if (q < 0) return; const inn = t < T.cut;
-    if (X.shrub) { const p = X.cover, k = clamp((q - 0.55) / 0.22, 0, 1), m = X.shrub; m.visible = k > 0 && t < T.back; if (m.visible) { m.position.set(p.x + Math.sin(p.dyaw) * 0.64 + Math.sin(t * 57) * 0.012, 0, p.z + Math.cos(p.dyaw) * 0.64); m.rotation.z = Math.sin(t * 41) * 0.05; m.scale.setScalar(easeOutBack(k)); if (this.once('shrub', true)) this.snd('popup', 0.4); } }
+    const X = this.x, S = this.S, T = this.T; if (!X) return; if (X.flag) X.flag.visible = false; if (X.board) { X.board.visible = t < T.back; const p = X.busy;
+      if (p.ch.skin && X.board.visible) { const b = p.ch.mesh.skeleton.bones[B.handL]; b.getWorldPosition(_c); p.ch.body.worldToLocal(_c); X.board.position.fromArray(SKIN.scene.board).add(_c); }
+    } if (q < 0) return; const inn = t < T.cut;
+    if (X.shrub) { const p = X.cover, k = clamp((q - 0.55) / 0.22, 0, 1), m = X.shrub; m.visible = k > 0 && t < T.back; if (m.visible) { const gap = p.ch.skin ? SKIN.scene.pot : .64; m.position.set((p.ch.skin ? p.x0 : p.x) + Math.sin(p.dyaw) * gap + Math.sin(t * 57) * 0.012, 0, (p.ch.skin ? p.z0 : p.z) + Math.cos(p.dyaw) * gap); m.rotation.z = Math.sin(t * 41) * 0.05; m.scale.setScalar(easeOutBack(k)); if (this.once('shrub', true)) this.snd('popup', 0.4); } }
     if (X.cup) { const p = X.spill, u = clamp(q / 0.7, 0, 1), m = X.cup; m.visible = u < 1; m.position.set(p.x0 + 0.3 + u * 0.8, 1.2 + 4 * 0.9 * u * (1 - u) - u * 1.1, p.z0 + 0.3 + u * 0.7); m.rotation.set(u * 9, 0, u * 6); if (this.once('spill', true)) S.fx.emit('water', _c.set(p.x0 + 0.2, 1.5, p.z0 + 0.3), 16, { color: '#6a3c1e', speed: 2.4, up: 3, size: 0.13 }); if (this.once('mug', u >= 1)) this.snd('vasebreak', 0.35, { rate: 1.4 }); }
     if (X.flag) { const a = this.act.banner * (T.cut - T.bang), u = clamp((q - a) / 0.2, 0, 1), k = clamp((q - a - 0.62) / 0.24, 0, 1), g = X.flag; g.visible = u > 0 && inn; if (g.visible) { g.position.y = 2.62 + (1 - easeOutBack(u)) * 0.9; X.spin.position.y = -0.46; X.spin.rotation.z = Math.PI * (1 - easeOutBack(k)) + Math.sin(q * 9) * 0.02; if (this.once('flag', true)) this.snd('clothpull', 0.8); if (this.once('flip', k > 0)) this.snd('paperflip', 0.9); } }
     if (X.wrong) for (let i = 0; i < 2; i++) { const e = X.wrong[i], at = T.tries[i]; if (at === undefined) break; const h = t - at; e.m.scale.y = 1 - 0.22 * Math.max(0, 1 - Math.abs(h - 0.04) * 10); if (this.once('oops' + i, h >= 0)) this._oops(e); if (e.id === 'radio' && h > 0) e.m.rotation.z = Math.sin(h * 26) * 0.09; if (e.id === 'punch' && X.card) { const c = X.card, k = clamp(h / 0.22, 0, 1); c.visible = h > 0 && t < T.back; c.position.set(e.m.position.x, e.m.position.y + 0.3 + 0.2 * easeOutBack(k), e.m.position.z); c.rotation.y = e.m.rotation.y; } }
@@ -170,7 +173,7 @@ export class BreakIn {
   _once(k, on) { if (!on || this.done[k]) return false; return (this.done[k] = true); }
   /** 门开的那一下（q = 0）：全场吓一跳，按桥段的 boom 决定门是飞了、倒了还是好好的 */
   _bang() {
-    this._clear(false); const S = this.S, T = this.T, O = S.people, X = this.x || {}, b = this.act.boom || {}; O.bang(T.slap - T.bang, T.cut - T.bang, !this.full, { busy: X.busy, cover: X.cover, tries: T.tries.map((t, i) => [t - T.bang, i ? 1 : -1]), reach: 0.5 }); S.ui.bannerEl.hidden = true; this.boom(b);
+    this._clear(false); const S = this.S, T = this.T, O = S.people, X = this.x || {}, b = this.act.boom || {}; O.bang(T.slap - T.bang, T.cut - T.bang, !this.full, { busy: X.busy, cover: X.cover, tries: T.tries.map((t, i) => [t - T.bang, i ? 1 : -1]), reach: 0.5, wrong: X.wrong }); S.ui.bannerEl.hidden = true; this.boom(b);
     for (const [g, , , , , , near] of this.men) if (near) { S.guards.stunG(g, T.end - T.bang + 0.3); g.calm = true; S.fx.emit('star', _c.set(g.x, 1.6, g.z), 6, { speed: 2, up: 2.4 }); } // 大厅里巡逻的保安被震得眼冒金星，演完正好缓过来
     for (const p of O.list) if (p.role !== 'guest') S.fx.emit('confetti', _c.set(p.x, 1.35, p.z), 12, { color: '#fff6e0', size: 0.3, up: 4.4, speed: 2.2, life: 1.2 }); // 手里的单据飞上天
   }

@@ -2,7 +2,7 @@
 // 它们的贴图坐标都指到图上那块纯白，所以还是一次绘制。网格和图由建模流程打包在 cast3/ 里。
 import * as THREE from 'three';
 import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { ToyMaterial } from './materials.js';
+import { ToyMaterial, toySkin } from './materials.js';
 import { B, BONES, REST } from './characterKit.js';
 import { SKIN } from '../data/tune/skin.js';
 import catNear from './cast3/catNear.js';
@@ -11,49 +11,24 @@ import catShade from './cast3/catShade.js';
 import rabbitNear from './cast3/rabbitNear.js';
 import rabbitGame from './cast3/rabbitGame.js';
 import rabbitShade from './cast3/rabbitShade.js';
-import smithLow from './cast3/smith.js';
-import hackerLow from './cast3/hacker.js';
-import driverLow from './cast3/driver.js';
-import swatLow from './cast3/swat.js';
-import tellerLow from './cast3/teller.js';
-import guardLow from './cast3/guard.js';
-import muscleLow from './cast3/muscle.js';
-import clerkLow from './cast3/clerk.js';
-import grannyLow from './cast3/granny.js';
-import readerLow from './cast3/reader.js';
-import courierLow from './cast3/courier.js';
-import ladyLow from './cast3/lady.js';
-import touristLow from './cast3/tourist.js';
-import wangLow from './cast3/wang.js';
-import chenLow from './cast3/chen.js';
-import meiLow from './cast3/mei.js';
-import longLow from './cast3/long.js';
-import qiangLow from './cast3/qiang.js';
-import bardLow from './cast3/bard.js';
-import sunLow from './cast3/sun.js';
-import salesLow from './cast3/sales.js';
-import guideLow from './cast3/guide.js';
-import blacksmithLow from './cast3/blacksmith.js';
-import beanLow from './cast3/bean.js';
-import uncleLow from './cast3/uncle.js';
-import auntieLow from './cast3/auntie.js';
-import officeLow from './cast3/office.js';
-import milkLow from './cast3/milk.js';
-import studentLow from './cast3/student.js';
-import mumLow from './cast3/mum.js';
-import kidLow from './cast3/kid.js';
-import chairmanLow from './cast3/chairman.js';
-import butlerLow from './cast3/butler.js';
-import foremanLow from './cast3/foreman.js';
 
-const lite = (d) => ({ near: d, game: d, shade: d.shade });
-// 低面那一批还没在游戏里逐段看过，先关着，网址带 ?newCast 才换上
-const fresh = new URLSearchParams(globalThis.location?.search).has('newCast') ? { smith: lite(smithLow), hacker: lite(hackerLow), driver: lite(driverLow), swat: lite(swatLow), teller: lite(tellerLow), guard: lite(guardLow), muscle: lite(muscleLow), clerk: lite(clerkLow), granny: lite(grannyLow), reader: lite(readerLow), courier: lite(courierLow), lady: lite(ladyLow), tourist: lite(touristLow), wang: lite(wangLow), chen: lite(chenLow), mei: lite(meiLow), long: lite(longLow), qiang: lite(qiangLow), bard: lite(bardLow), sun: lite(sunLow), sales: lite(salesLow), guide: lite(guideLow), blacksmith: lite(blacksmithLow), bean: lite(beanLow), uncle: lite(uncleLow), auntie: lite(auntieLow), office: lite(officeLow), milk: lite(milkLow), student: lite(studentLow), mum: lite(mumLow), kid: lite(kidLow), chairman: lite(chairmanLow), butler: lite(butlerLow), foreman: lite(foremanLow) } : {};
-const SETS = { ...fresh, player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
+const old = new URLSearchParams(globalThis.location?.search).has('oldMates'), warned = new Set();
+const SETS = { __proto__: null, player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
 const F = Float32Array, WHITE = [.7, .02], opened = new Map(), skins = new Map(), sheets = new Map();
-export const hasSkin = (kind) => !!SETS[kind];
+const warn = (kind, why) => { if (import.meta.env?.DEV !== false && !old && !warned.has(kind)) { warned.add(kind); console.error('castSkin: ' + kind + ' ' + why); } };
+/** 按场景登记。相同的数据重复送来没关系，已经造出来的人不能半路换掉骨架和图。 */
+export function enlist(data) {
+  const added = []; if (old) return added;
+  for (const [kind, d] of Object.entries(data)) {
+    if (SETS[kind]) { if (SETS[kind].game !== d) warn(kind, '重复登记，沿用第一份模型'); continue; }
+    SETS[kind] = { near: d, game: d, shade: d.shade }; added.push(kind);
+  }
+  return added;
+}
+/** 没登记就沿用旧造型。模型还没做的街坊本来就没有，不报；skin.js 里写了身材却没登记的才是漏了 */
+export function hasSkin(kind) { if (SETS[kind]) return true; if (SKIN.who[kind]) warn(kind, '没有登记，请检查 cast3/street.js 或 cast3/bank.js'); return false; }
 /** 各人的表情幅度、耸肩多少。低面那一批共用一份底子 */
-const tunes = new Map(); export const tuneOf = (kind) => { let t = tunes.get(kind); if (!t) tunes.set(kind, t = SETS[kind].near === SETS[kind].game ? { ...SKIN.lite, ...SKIN.who[kind] } : SKIN[kind]); return t; };
+const tunes = new Map(); export const tuneOf = (kind) => { if (!hasSkin(kind)) return SKIN.lite; let t = tunes.get(kind); if (!t) tunes.set(kind, t = SETS[kind].near === SETS[kind].game ? { ...SKIN.lite, ...SKIN.who[kind] } : SKIN[kind]); return t; };
 /** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */
 export const restOf = (kind) => SETS[kind]?.game.rest || REST;
 /** 父骨坐标里的位置 */
@@ -101,7 +76,7 @@ const frames = new Map();
 export function frameOf(kind) {
   let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
   R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
-  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root, pads: padded(kind) };
+  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root, pads: padded(kind), single: !!tuneOf(kind).single };
   frames.set(kind, f); return f;
 }
 const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };
@@ -130,7 +105,7 @@ function unpack(d) {
  * only 部位名 → 要不要；plain：不贴图，用顶点色（老街远处合批、车窗里的半身）
  */
 export function skinParts(kind, q, only = () => true, plain = false) {
-  const d = SETS[kind][q];
+  if (!hasSkin(kind)) return []; const d = SETS[kind][q];
   return unpack(d).flatMap((g, i) => {
     if (!g.idx.length || !only(SKIN.parts[i])) return []; const key = plain + 'pbr', n = g.pos.length / 3; if (!g[key]) {
       const s = [SKIN.rough[i], 0, 0], pbr = new F(n * 3), lit = new F(n * 3).fill(1); for (let v = 0; v < n; v++) pbr.set(g.uv[v * 2 + 1] < .0445 && !(g.uv[v * 2] > .15 && g.uv[v * 2] < .22) ? [SKIN.wet, 0, 0] : s, v * 3); g[key] = pbr; g.lit = lit;
@@ -184,13 +159,58 @@ export function geometryOf({ pos, nor, col, pbr, si, sw, idx, uv, mat, n }) {
 }
 
 // ---------------------------------------------------------------- 图
-const blankSheet = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.userData.shared = true; return t; };
-/** 图是内嵌的，第一次用到就开始解。没解开时画出来是全黑，所以开机时 primeSkins 先全解好，藏在加载页后面 */
-function sheetOf(kind, q) {
-  const key = kind + q; let s = sheets.get(key); if (s) return s;
-  const t = blankSheet(); s = { t, im: globalThis.Image ? new Image() : {} /* node 里跑测试没有图 */, jobs: [] }; s.im.onload = () => { if (t.image) return; t.image = s.im; t.needsUpdate = true; for (const f of s.jobs.splice(0)) f(); }; s.im.src = SETS[kind][q === 'near' ? 'near' : 'game'].map;
-  sheets.set(key, s); return s;
+export const blankSheet = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.userData.shared = true; return t; };
+// 只按原图建一次。预造保安时只领材质，解图等进场名单。几何缓存里也有材质的引用，离场不能换掉纹理对象。
+function sheetOf(d) {
+  let s = sheets.get(d); if (!s) sheets.set(d, s = { t: blankSheet(), jobs: [] }); return s;
 }
+// 只有坏图或漏报才会用到这块白底，避免采到全黑。迟到的 load 仍能补上原图。
+let paper;
+function white() {
+  if (!paper) { paper = document.createElement('canvas'); paper.width = paper.height = 1; const g = paper.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); }
+  return paper;
+}
+async function decode(s, d, job) {
+  if (globalThis.WebGL2RenderingContext && !document.hidden) await new Promise(requestAnimationFrame); // 模拟器没有真画面
+  if (s.job !== job) return; // 排队时已经退场，别把刚放掉的图挂回去
+  const im = s.im = new Image();
+  const ready = new Promise((done) => {
+    im.onload = () => {
+      if (s.im === im && s.t.image !== im) {
+        if (s.t.image) s.t.dispose();
+        s.t.image = im; s.t.needsUpdate = true; for (const f of s.jobs.splice(0)) f();
+      }
+      done();
+    };
+    im.onerror = done;
+  });
+  im.src = d.map; let late; const limit = new Promise((r) => { late = setTimeout(r, 6000); }); // 网不好、图坏了都别把黑幕拖住，先用白底，图到了再补上
+  await Promise.race([limit, im.decode ? im.decode().then(() => { if (im.width) im.onload(); }, () => {}) : ready]); clearTimeout(late);
+  if (s.im === im && !s.t.image) { s.t.image = white(); s.t.needsUpdate = true; }
+}
+// 各处同时来要图也排在同一队里。相同角色、同一份近中景只占一帧。
+let tail = Promise.resolve();
+/** 游戏只传本场名单。单独点名拍照的画廊不传名单，解开登记过的所有人。 */
+export function primeSkins(kinds = Object.keys(SETS)) {
+  if (!globalThis.Image) return Promise.resolve();
+  const wait = [];
+  for (const kind of new Set(kinds)) if (hasSkin(kind)) {
+    const { near, game } = SETS[kind];
+    for (const d of new Set([near, game])) {
+      const s = sheetOf(d); if (!s.job) { if (!d.map.startsWith('data:')) new Image().src = d.map; /* 网页版的图是单独的文件：下载一起走，解图才排队 */ const job = tail.then(() => decode(s, d, job)); s.job = tail = job; }
+      wait.push(s.job);
+    }
+  }
+  return Promise.all(wait);
+}
+/** 图退回压缩数据。下次进来还是同一份材质，解开后由 three 重新上传。 */
+export function releaseSkins(kinds) {
+  for (const kind of kinds) if (SETS[kind]) for (const d of new Set([SETS[kind].near, SETS[kind].game])) {
+    const s = sheets.get(d); if (!s?.job) continue;
+    s.t.dispose(); s.t.image = s.im = s.job = null;
+  }
+}
+export const skinOn = { get ready() { return [...sheets.values()].every((s) => !s.job || !!s.im && s.t.image === s.im); } };
 /** 一种部位的染法：给 0–255 的原色，返回染好的。只比色相，不比明暗：布褶里的暗红也算红 */
 const hue = new THREE.Color(), NAMES = Object.keys(SKIN.dye), BASE = NAMES.map((k) => { const o = SKIN.dye[k], L = Math.hypot(...o); return [o[0] / L, o[1] / L, o[2] / L, L]; });
 function dyer(tint) {
@@ -238,13 +258,16 @@ function repaint(im, kind, q, tint) {
 }
 /** 材质：同一角色、同一档、同一套颜色共用一份。tint 见 repaint，null 是原色 */
 export function skinMat(kind, q, tint = null) {
-  q = q === 'near' ? 'near' : 'game'; const key = kind + q + (tint ? JSON.stringify(tint) : ''); let m = skins.get(key); if (m) { skins.delete(key); skins.set(key, m); return m; }
-  const s = sheetOf(kind, q); let map = s.t;
-  if (tint) { map = blankSheet(); /* 不能 clone：那样几套颜色会共用同一张图 */ const go = () => { map.image = repaint(s.im, kind, q, tint); map.needsUpdate = true; }; if (s.t.image) go(); else s.jobs.push(go); }
-  m = new ToyMaterial({ map }); m.name = 'skin_' + key.slice(0, 12); m.userData.shared = true; skins.set(key, m);
+  if (!hasSkin(kind)) return toySkin; const set = SETS[kind];
+  q = q === 'near' && set.near !== set.game ? 'near' : 'game'; const key = kind + q + (tint ? JSON.stringify(tint) : ''); let m = skins.get(key); if (m) { skins.delete(key); skins.set(key, m); return m; }
+  const s = sheetOf(set[q]); let map = s.t;
+  if (tint) { map = blankSheet(); /* 不能 clone：那样几套颜色会共用同一张图 */ const go = () => { if (map.image) map.dispose(); map.image = repaint(s.im, kind, q, tint); map.needsUpdate = true; }; if (s.im && s.t.image === s.im) go(); else { map.image = white(); map.needsUpdate = true; s.jobs.push(go); } }
+  m = new ToyMaterial({ map }); m.name = 'skin_' + key.slice(0, 12); m.userData.shared = true; m.userData.skin = kind; skins.set(key, m);
   for (const [k, old] of skins) { if (skins.size <= 10) break; if (k.includes('{')) { skins.delete(k); old.map.dispose(); old.dispose(); } } // 换过的颜色只留最近几套
   return m;
 }
-/** 开机先把每个角色近、中两档的图解好。解不开（或没有这个能力）就算了，用到时再等 */
-export const primeSkins = () => Promise.all(Object.keys(SETS).flatMap((k) => ['near', 'game'].map((q) => { const s = sheetOf(k, q); return Promise.resolve(s.im.decode?.()).then(() => { if (s.im.width && !s.t.image) s.im.onload(); }, () => {}); })));
-export const skinOn = { get ready() { return [...sheets.values()].every((s) => s.t.image); } };
+/** 原图到手就画，没到先记着。换色、拼老街图集都走这里。返回的函数用来撤回 */
+export function afterSheet(kind, draw) {
+  const s = sheetOf(SETS[kind].game); if (s.t.image && s.t.image !== paper) { draw(); return; }
+  s.jobs.push(draw); return () => { const i = s.jobs.indexOf(draw); if (i >= 0) s.jobs.splice(i, 1); };
+}

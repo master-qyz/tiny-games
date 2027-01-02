@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { LOOT } from '../data/loot.js';
-import { MATE } from '../data/tune.js';
+import { MATE, SKIN } from '../data/tune.js';
 import { STEP as NODE } from './grid.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -87,8 +87,8 @@ export function unload(C, w) {
 }
 /** 怀里的金条、肩上的钱袋：每帧摆到身上 */
 export function carry(C, w) {
-  if (!w.hold.length) return; const S = C.S; w.ch.anchors.hands.getWorldPosition(_a); w.ch.anchors.shoulder.getWorldPosition(_b); let n = 0;
-  for (const i of w.hold) { i.f = Math.min(1, i.f + 0.09); i.p ||= new THREE.Vector3(); if (i.it.type === 'coin') i.p.set(_b.x, _b.y + n * 0.1, _b.z); else i.p.set(_a.x, _a.y + n * 0.13, _a.z); n++; if (i.f < 1) i.p.lerpVectors(i.from, i.p, i.f); S.items.place(i.h, i.p.x, i.p.y, i.p.z, w.yaw + Math.PI / 2); }
+  if (!w.hold.length) return; const S = C.S, pile = w.ch.skin && SKIN.who[w.ch.kind]?.pile || .1; w.ch.anchors.hands.getWorldPosition(_a); w.ch.anchors.shoulder.getWorldPosition(_b); let n = 0;
+  for (const i of w.hold) { i.f = Math.min(1, i.f + 0.09); i.p ||= new THREE.Vector3(); if (i.it.type === 'coin') i.p.set(_b.x, _b.y + n * pile, _b.z); else i.p.set(_a.x, _a.y + n * 0.13, _a.z); n++; if (i.f < 1) i.p.lerpVectors(i.from, i.p, i.f); S.items.place(i.h, i.p.x, i.p.y, i.p.z, w.yaw + (w.ch.skin && w.ch.kind !== 'runner' ? 0 : Math.PI / 2)); }
 }
 /** 撒手：手里的、背上的全掉在脚边，谁都能再捡 */
 export function spill(C, w) {

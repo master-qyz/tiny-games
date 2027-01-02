@@ -3,6 +3,7 @@
 //   孙阿婆：一人盖一条毯子。盖过的随便你怎么走、怎么跑，都不醒。
 //   笨办法：跟着呼噜走。呼噜响的时候脚下是绿圈，可以走；停了变红圈，站住别动。走错三次醒一个，追你几秒，追不上又回去睡。
 import * as THREE from 'three';
+import { SKIN } from '../../data/tune/skin.js';
 import { FINALE } from '../../data/tune/story.js';
 import { L } from '../../i18n.js';
 import { clamp, dampAngle, smooth } from '../../core/util.js';
@@ -16,7 +17,7 @@ const K = FINALE.nap, C = FINALE.slow.nap, GO = new THREE.Color('#58f08a'), STOP
 export class Nap extends Gate {
   build() {
     const { S, A, cfg } = this, G = S.grid; this.x0 = G.X(cfg.line[0]); this.x1 = G.X(cfg.line[1]); this.sleepers = cfg.sleepers.map(([cx, cz, d], i) => {
-      const x = G.X(cx), z = G.Z(cz), yaw = (d * Math.PI) / 2, ch = lean(S, () => createCharacter({ kind: 'guard', seed: 5 + (i % 4) })), q = { i, x, z, yaw, g: null, roll: 0, up: 0, left: 0, quilt: null, qt: -1 }, raw = ch.animate.bind(ch), st = {}; const chair = foldChair(); chair.position.set(x, 0, z); chair.rotation.y = yaw; S.level.root.add(chair);
+      const x = G.X(cx), z = G.Z(cz), yaw = (d * Math.PI) / 2, ch = lean(S, () => createCharacter({ kind: 'guard', seed: 5 + (i % 4) })), q = { i, x, z, yaw, skin: ch.skin, g: null, roll: 0, up: 0, left: 0, quilt: null, qt: -1 }, raw = ch.animate.bind(ch), st = {}; const chair = foldChair(); chair.position.set(x, 0, z); chair.rotation.y = yaw; S.level.root.add(chair);
       ch.animate = (dt, s) => { if (q.g?.state !== 'sleep') return raw(dt, s); Object.assign(st, s); st.sit = true; st.lean = 0.16 + Math.sin(S.t * 2.1 + i) * 0.05; const r = raw(dt, st); ch.root.rotation.z = Math.sin(i * 2.3) * 0.12 + Math.sin(q.roll * 9) * 0.1 * q.roll; return r; }; // 坐着睡，一个个歪的方向不一样；翻身就晃两下
       q.g = S.guards.spawn('nap', x, z, { state: 'sleep', yaw, ch }); q.g.z0 = q; const b = (q.quilt = napBlanket(i)); b.position.set(x, 0, z); b.rotation.y = yaw; b.visible = false; S.scene.add(b); S.warm.push(b); G.circles.push((q.c = { x, z, r: 0.42, h: 1, on: true, tag: 'prop' })); return q;
     });
@@ -50,7 +51,7 @@ export class Nap extends Gate {
   _wake(q) { const S = this.S, g = q.g; this.woke++; q.left = K.chase; q.c.on = false; g.ch.root.rotation.z = 0; const P = S.player.pos, d = Math.hypot(P.x - q.x, P.z - q.z) || 1; g.x = q.x + ((P.x - q.x) / d) * 0.5; g.z = q.z + ((P.z - q.z) / d) * 0.5; S.guards._alert(g); this.say(q.x, 2.4, q.z, L('啊？谁！', 'Huh? Who?!'), 'bad', 1.7); }
   /** 盖着毯子、睡着、醒了、困了往回走 */
   _one(q, dt) {
-    const S = this.S, g = q.g; q.roll = Math.max(0, q.roll - dt * 0.9); if (q.qt >= 0) { q.qt = Math.min(1, q.qt + dt / 0.35); const u = smooth(q.qt); q.quilt.visible = true; q.quilt.position.y = (1 - u) * 1.5; q.quilt.scale.set(0.5 + u * 0.5, 0.4 + u * 0.6 + Math.sin(S.t * 2.1 + q.i) * 0.015, 0.5 + u * 0.5); }
+    const S = this.S, g = q.g; q.roll = Math.max(0, q.roll - dt * 0.9); if (q.qt >= 0) { q.qt = Math.min(1, q.qt + dt / 0.35); const u = smooth(q.qt); q.quilt.visible = true; q.quilt.position.y = (1 - u) * 1.5; q.quilt.scale.set(0.5 + u * 0.5, 0.4 + u * 0.6 + Math.sin(S.t * 2.1 + q.i) * 0.015, 0.5 + u * 0.5); if (q.skin) { const [x,y,z] = SKIN.scene.quilt; q.quilt.scale.x *= x; q.quilt.scale.y *= y; q.quilt.scale.z *= z; } }
     if (g.state === 'sleep' || g.state === 'zback') return; if (q.left <= 0) q.left = K.chase; if (g.state === 'stun' || g.state === 'lunge' || g.state === 'windup' || S.player.grab?.guard === g) return; if ((q.left -= dt) <= 0) { g.state = 'zback'; g.t = 0; g.lure = null; q.left = 0; this.say(g.x, 2.3, g.z, L('哈啊……做梦呢', 'Yawn… just a dream'), 'info', 1.2); }
   }
   /** 追不上就回椅子上接着睡 */

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { toySkin } from '../../art/materials.js';
 import { NB, vanish } from './bones.js';
-import { dataOf, takeGeo, freeGeo } from './looks.js';
+import { atlasOf } from '../../art/castAtlas.js';
+import { dataOf, takeGeo, freeGeo, playerSuit } from './looks.js';
 
 /** 假骨架：矩阵由 bones.js 直接写，这里只管传给显卡 */
 class Rig {
@@ -26,7 +27,7 @@ const shadeOn = (r, o, c, sc, g) => { const s = g.userData.shade; if (s) { g.dra
 export class Crowd {
   /** max 街上最多几个人（庙会 45 + 伙计 + 演出临时来的）；near 近身的几个名额 */
   constructor({ max = 60, near = 8 } = {}) {
-    this.max = max; this.group = new THREE.Group(); this.group.name = 'folk'; this.rig = new Rig(max); this.far = skinned(EMPTY, this.rig, 'folk_far'); this.far.frustumCulled = false; this.far.visible = false; this.far.onBeforeShadow = shadeOn; this.far.onAfterShadow = shadeOff; this.group.add(this.far); this.keys = []; this.spans = []; this.tris = 0;
+    this.max = max; this.group = new THREE.Group(); this.group.name = 'folk'; this.rig = new Rig(max); this.far = skinned(EMPTY, this.rig, 'folk_far'); this.far.frustumCulled = false; this.far.visible = false; this.far.onBeforeShadow = shadeOn; this.far.onAfterShadow = shadeOff; this.group.add(this.far); this.keys = []; this.suit = ''; this.tris = 0;
     this.near = Array.from({ length: near }, (_, i) => { const rig = new Rig(1), m = skinned(EMPTY, rig, 'folk_near' + i); m.visible = false; m.onBeforeShadow = shadeOn; m.onAfterShadow = shadeOff; this.group.add(m); return { m, rig, who: -1, key: '' }; });
   }
   /** 骨头矩阵写到哪：第 i 个人在大骨架里、第 slot 个近身名额 */
@@ -36,36 +37,33 @@ export class Crowd {
 
   /** 换一批人：list = [外形键, …]，第 i 个用第 i 段骨头。一样的不重拼。分步做，每一步最多建一个人的模型 */
   *build(list) {
-    if (list.length > this.max) list = list.slice(0, this.max); this.rig.fit(list.length); if (list.join() === this.keys.join()) return; const D = []; for (const key of list) { const had = dataOf(key, 0, true); D.push(had || dataOf(key, 0)); if (!had) yield; }
+    if (list.length > this.max) list = list.slice(0, this.max); this.rig.fit(list.length); const suit = list.some((k) => k.startsWith('player')) ? playerSuit() : ''; if (suit === this.suit && list.join() === this.keys.join()) return; const D = []; for (const key of list) { const had = dataOf(key, 0, true); D.push(had || dataOf(key, 0)); if (!had) yield; }
     let nv = 0, ni = 0, ns = 0; for (const d of D) { nv += (d.pos.length + (d.cast?.pos.length || 0)) / 3; ni += d.idx.length; ns += d.shade?.length || 0; } // 投影用的粗替身接在后面：四五十个人，影子不用再照细的画一遍
     const A = { position: new Float32Array(nv * 3), normal: new Float32Array(nv * 3), color: new Float32Array(nv * 3), pbr: new Float32Array(nv * 3), skinWeight: new Float32Array(nv * 4) }, si = new Uint16Array(nv * 4), idx = new Uint32Array(ni + ns); let v = 0, k = 0, s = ni;
-    this.spans.length = 0; D.forEach((d, i) => {
-      this.spans.push({ start: k, count: d.idx.length, shade: s, size: d.shade?.length || 0, show: true });
+    this.suit = suit; this.atlas = atlasOf(D, this.atlas); if (this.atlas) A.uv = new Float32Array(nv * 2);
+    this.far.material = this.atlas?.mat || toySkin;
+    D.forEach((d, i) => {
       for (let q = 0; q < d.idx.length; q++) idx[k++] = d.idx[q] + v; if (d.shade) for (let q = 0; q < d.shade.length; q++) idx[s++] = d.shade[q] + v;
-      for (const x of d.cast ? [d, d.cast] : [d]) { A.position.set(x.pos, v * 3); A.normal.set(x.nor, v * 3); A.color.set(x.col, v * 3); A.pbr.set(x.pbr, v * 3); A.skinWeight.set(x.sw, v * 4); for (let q = 0, o = v * 4, b = i * NB; q < x.si.length; q++) si[o + q] = x.si[q] + b; v += x.pos.length / 3; }
+      for (const x of d.cast ? [d, d.cast] : [d]) { A.position.set(x.pos, v * 3); A.normal.set(x.nor, v * 3); A.color.set(x.col, v * 3); this.atlas?.write(A.uv, A.color, v, x); A.pbr.set(x.pbr, v * 3); A.skinWeight.set(x.sw, v * 4); for (let q = 0, o = v * 4, b = i * NB; q < x.si.length; q++) si[o + q] = x.si[q] + b; v += x.pos.length / 3; }
     });
-    const g = new THREE.BufferGeometry(); for (const n in A) g.setAttribute(n, new THREE.BufferAttribute(A[n], n === 'skinWeight' ? 4 : 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (ns) { g.setDrawRange(0, ni); g.userData.shade = [ni, ns]; }
-    this.source = idx; this.changed = true; if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.far.geometry = g; this.far.visible = ni > 0; this.keys = [...list]; this.tris = ni / 3; for (let i = list.length; i < this.max; i++) this.hide(i);
+    const g = new THREE.BufferGeometry(); for (const n in A) g.setAttribute(n, new THREE.BufferAttribute(A[n], n === 'skinWeight' ? 4 : n === 'uv' ? 2 : 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (ns) { g.setDrawRange(0, ni); g.userData.shade = [ni, ns]; }
+    if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.far.geometry = g; this.far.visible = ni > 0; this.keys = [...list]; this.tris = ni / 3; for (let i = list.length; i < this.max; i++) this.hide(i);
   }
-  /** 换到近景或离场的人不用再跟远景画一次。只在名单变化时收紧索引，骨头号和顶点不动。 */
-  pack(people) {
-    const spans = this.spans, g = this.far.geometry; if (!spans.length) return;
-    for (let i = 0; i < spans.length; i++) { const p = people[i], s = spans[i], show = !!p && p.slot < 0 && !p.gone; if (s.show !== show) { s.show = show; this.changed = true; } }
-    if (!this.changed) return; this.changed = false;
-    const src = this.source; let k = 0; if (g.index.array === src) g.index.array = new Uint32Array(src.length);
-    const out = g.index.array; for (const s of spans) if (s.show && s.count) { out.set(src.subarray(s.start, s.start + s.count), k); k += s.count; }
-    g.setDrawRange(0, k); this.far.visible = k > 0; const n = k;
-    for (const s of spans) if (s.show && s.size) { out.set(src.subarray(s.shade, s.shade + s.size), k); k += s.size; }
-    g.userData.shade = k > n ? [n, k - n] : null; g.index.needsUpdate = true;
-  }
+  // 近身和离场都用原来的 vanish 收掉。只剩近身时整张网不用画，绝不为切换名额重传索引。
+  pack(people) { this.far.visible = this.tris > 0 && people.some((p) => p.slot < 0 && !p.gone && !p.spec?.ghost); }
   /** 第 slot 个名额给第 who 个人（-1 = 空着） */
   take(slot, who, key) {
-    const n = this.near[slot]; if (n.who !== who) this.changed = true; n.who = who; n.m.visible = who >= 0;
-    if (who < 0 || n.key !== key) { const old = n.m.geometry; n.m.geometry = who < 0 ? EMPTY : takeGeo(key); n.m.material = n.m.geometry.userData.mat || toySkin; n.key = who < 0 ? '' : key; freeGeo(old); }
+    const n = this.near[slot];
+    // 远处分帧走，交回名额时先沿用上一帧的姿势。否则刚离开近景的人会消失一帧。
+    if (n.who >= 0 && n.who !== who) { this.rig.boneMatrices.set(n.rig.boneMatrices.subarray(0, NB * 16), n.who * NB * 16); this.rig.dirty = true; }
+    if (who >= 0 && n.who !== who) { n.rig.boneMatrices.set(this.rig.boneMatrices.subarray(who * NB * 16, (who + 1) * NB * 16)); n.rig.dirty = true; }
+    n.who = who; n.m.visible = who >= 0;
+    const suit = key?.startsWith('player') ? playerSuit() : '';
+    if (who < 0 || n.key !== key || n.suit !== suit) { n.suit = suit; const old = n.m.geometry; n.m.geometry = who < 0 ? EMPTY : takeGeo(key); n.m.material = n.m.geometry.userData.mat || toySkin; n.key = who < 0 ? '' : key; freeGeo(old); }
   }
   /** 近身的那个人站在哪：给视锥裁剪用 */
   sphere(slot, x, y, z) { this.near[slot].m.boundingSphere.center.set(x, y + .85, z); }
-  dispose() { if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.rig.dispose(); this.near.forEach((n, i) => { this.take(i, -1); n.rig.dispose(); }); this.group.removeFromParent(); }
+  dispose() { this.atlas?.dispose(); if (this.far.geometry !== EMPTY) this.far.geometry.dispose(); this.rig.dispose(); this.near.forEach((n, i) => { this.take(i, -1); n.rig.dispose(); }); this.group.removeFromParent(); }
 }
 
 /** 单独一个人（银行里开门的店主、进场送行的）：{ root, animate(dt, st) }，由 folk.js 的 make() 包一层动作 */

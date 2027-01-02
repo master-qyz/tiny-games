@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { surfaces } from '../../art/characterSurface.js';
 import { box, soft, cyl, sphere, torus, tube, taper, deform, ring, extrude, lathe, starPts } from '../../art/kit.js';
+import { abacus, bookPile } from '../../art/furnKit.js';
 import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
 import { FLOOR, NB, PALM, follow, solve } from './bones.js';
@@ -13,7 +14,14 @@ import { ownProp } from './sewn.js';
 const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', GOLD = '#ffc23d', WOOD = '#a8713e', S3 = Math.sin;
 const stick = (q, len, r, c, o, s = 'wood') => q.add(cyl(r, r, len, 7, 0), c, s, o);
 /** [绑哪：R 右手 / L 左手 / M 两手中间 / F 地上, 搭哪个动作的姿势（不写 = 第一个用它的动作）, (q) => 往里加零件, 另一只手里的, 披在身上的（跟着胸口走，写在脚下为原点的坐标里）] */
+// 王婶手里的长柄汤勺。柄穿过手心，勺口朝前。
+const ladle = (q) => {
+  stick(q, .54, .015, WOOD, { y: .14 });
+  q.add(lathe([[.001, -.06], [.064, -.04], [.096, 0], [.096, .015], [.082, .015], [.058, -.026], [.001, -.045]], 12, 0), WOOD, 'wood', { y: .44, rx: H });
+};
+const books = (q) => { bookPile(q, 1, { ry: H }, ['#245646']); abacus(q, 1, { y: .036 }); };
 const HOLD = {
+  ladle: ['L', 'idle', ladle], ledger: ['L', 'count', books], abacus: ['L', 'count', (q) => abacus(q, 1, {})],
   broom: ['R', null, (q) => { q.at({ y: .3, rx: -.2, rz: .16 }, () => { stick(q, 1.25, .016, WOOD, { y: -.08 }); q.add(taper(.3, .24, .06, .1, .05, .01), '#d8a850', 'cloth', { y: -.8 }); q.add(box(.12, .05, .07, .01), RED, 'cloth', { y: -.67 }); }); }],
   plank: ['R', null, (q) => { q.add(box(.2, .06, 2.2, .01), '#c89058', 'wood', { x: -.1, y: .07, z: 0 }); q.add(box(.16, .05, 2, .01), '#b07a44', 'wood', { x: -.08, y: .125, z: .06 }); }],
   papers: ['L', null, (q) => { for (let i = 0; i < 4; i++) q.add(cyl(.04, .04, .34, 8, 0), W, 'matte', { x: .05 + (i % 2) * .07, y: .06 + (i >> 1) * .07, z: .04, rx: H, rz: .1 * i }); }],
@@ -80,7 +88,7 @@ const light = {
   duster: [(q) => { stick(q, .32, .01, WOOD, { y: .06 }); for (let i = 0; i < 3; i++) q.add(sphere(.066, 5, 3), i & 1 ? GOLD : '#ff9a5a', 'fur', { y: .24 + i * .08, sy: 1.35 }); }],
   drum: [(q) => { q.add(cyl(.3, .3, .46, 8, 0), RED, 'paint', { y: .52, z: .5 }); for (const y of [.31, .73]) q.add(tubeWall(.315, .05, 8), GOLD, 'gold', { y, z: .5 }); q.add(new THREE.CircleGeometry(.3, 8), W, 'leather', { y: .755, z: .5, rx: -H }); for (const s of [-1, 1]) q.add(box(.05, .32, .4, 0), WOOD, 'wood', { x: .2 * s, y: .16, z: .5 }); }],
   brush: [HOLD.brush[2], (q) => { q.add(cyl(.15, .15, .015, 8, 0), WOOD, 'wood', { x: .08, y: .03, z: .03, rx: -.5 }); [RED, GOLD, '#3a8ac8', '#5aae5a'].forEach((c, i) => q.add(new THREE.CircleGeometry(.021, 4), c, 'gloss', { x: .02 + i * .045, y: .045, z: .03, rx: -H - .5 })); }],
-  tray: [(q) => { q.add(box(.5, .02, .34, 0), '#8a3a24', 'polished', { y: .03, z: .04 }); for (const x of [-.13, .13]) q.at({ x, y: .03, z: .04 }, () => bowl(q)); }],
+  tray: [(q) => { const width = Math.max(.5, vL.distanceTo(vR)); q.add(box(width, .02, .34, 0), '#8a3a24', 'polished', { y: .03, z: .04 }); for (const x of [-.13, .13]) q.at({ x, y: .03, z: .04 }, () => bowl(q)); }],
   basket: [(q) => { q.add(cyl(.13, .17, .16, 8, 0), '#c8904a', 'knit', { x: .02, y: -.22 }); q.add(torus(.15, .012, 3, 6, PI), WOOD, 'wood', { x: .02, y: -.15 }); for (let i = 0; i < 3; i++) q.add(tubeWall(.03, .18, 4), i & 1 ? W : '#4aa850', 'satin', { x: -.04 + i * .055, y: -.08, rz: .3 - i * .3 }); }],
   gloves: [(q) => { for (const s of [-1, 1]) q.at({ x: .1 * s, y: .06, z: .06, rz: -.15 * s }, () => { q.add(box(.15, .19, .08, 0), '#e8962e', 'leather', { y: .04 }); q.add(box(.12, .07, .08, 0), '#a85a20', 'leather', { y: -.09 }); q.add(box(.05, .1, .06, 0), '#e8962e', 'leather', { x: -.09 * s, y: .02, rz: .5 * s }); }); q.add(box(.24, .15, .02, 0), '#1f6f6b', 'satin', { y: -.03, z: .13, rx: -.3 }); }],
   gong: [(q) => q.add(cyl(.18, .18, .028, 12, 0), GOLD, 'gold', { y: -.12, z: .04, rx: H }), HOLD.gong[3]],
@@ -101,11 +109,24 @@ function heldFinish(name, s) {
   return s;
 }
 /** 把 name 这样东西加进 k：spec 是拿的人（胖的人手伸得远一点），look 是谁（有的人有自己的定稿家伙） */
-export function hold(k, name, spec, look = '') {
-  const slim = neighbour(look.split(':')[1] || look), own = !slim && ownProp(look, name), h0 = HOLD[name], h = slim && light[name] ? [h0[0], h0[1], ...light[name]] : own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
+export function hold(k, name, spec, look = '', near = false) {
+  const slim = !(near && look === 'player' && name === 'quilt') && (!!spec.frame || neighbour(look.split(':')[1] || look)), /* 毯子要裹住背包、露出褶子，近处用细的那条 */ own = !slim && ownProp(look, name), h0 = HOLD[name], h = spec.frame && look === 'clerk' && name === 'greens' ? ['L', 'count', books, h0[2]] : spec.frame && look === 'wang' && name === 'chopsticks' ? ['R', 'cook', HOLD.bowl[3], ladle] : slim && light[name] ? [h0[0], h0[1], ...light[name]] : own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T, spec.frame); T[8 + 3] = 0; // 不带歪头
   const one = { scale: 1, bulk: spec.bulk, frame: spec.frame, head: 1, tail: spec.tail && h[0] !== 'F' }; solve(T, G, AT, one, M, 0); follow(M, 0, B.handL, ...PALM.L(spec), vL); follow(M, 0, B.handR, ...PALM.R(spec), vR);
   const on = (bone, v, fn) => { inv.fromArray(M, bone * 16).invert(); if (v) inv.multiply(tr.makeTranslation(v.x, v.y, v.z)); // 舞扇以自然垂手时的手心为准，扇骨往外放。左右手再怎么摆，扇柄始终握在掌中。
-    if (slim && name === 'fans') {
+    if (v && spec.frame) {
+      const hand = spec.frame.hand, right = bone === B.handR;
+      // 杯子夹在指间，盘和账本搭在手掌上，碗底给棕熊厚手套留出地方。筷子柄要从掌心穿过。
+      let up = 0, z = 0;
+      if (name === 'bowl' && !right) { up = hand; z = hand; }
+      if (name === 'tray') up = hand;
+      if (fn === books || name === 'abacus') { up = hand; z = hand; }
+      if (fn === HOLD.bowl[3]) { up = .03; z = -.1; }
+      if (name === 'rag' || name === 'icecup') z = hand;
+      // 勺头偏向手外侧，让开脸。柄仍然经过拳心，开锁用的小钩也是从手心伸出去的。
+      if (fn === ladle) inv.multiply(tr.makeRotationZ(-Math.atan2(hand, spec.frame.low)));
+      inv.multiply(tr.makeTranslation(0, up, z));
+    }
+    if (slim && !spec.frame && name === 'fans') {
       const left = bone === B.handL, s = left ? 1 : -1, [x, y, z] = (left ? PALM.L : PALM.R)(spec), g = FAN_GRIP;
       inv.makeRotationX(g.pitch).multiply(tr.makeRotationZ(-s * g.tilt)).setPosition(x + s * g.out, y + g.up, z + g.front);
     }

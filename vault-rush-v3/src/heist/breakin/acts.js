@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { clamp, easeInOut, easeOutBack, easeOutCubic, lerp } from '../../core/util.js';
 import { L } from '../../i18n.js';
+import { SKIN } from '../../data/tune/skin.js';
 import { B } from '../../art/characterKit.js';
 
 const _v = new THREE.Vector3(), C = new THREE.Vector3(), WIDE = 2.8; // 门开到贴着旁边那扇，走进来的东西才不蹭门
@@ -62,7 +63,7 @@ export const ACTS = {
 
   nap: {
     say: L('叫醒服务，不收钱！', 'Free wake-up call!'), at: .62,
-    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, face: 'sleep', rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(0, -.3, .36); },
+    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, face: 'sleep', rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + (m.skin ? SKIN.scene.door : .62) }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(0, -.3, .36); },
     act(D, t, q, dt) {
       const { drive, bang } = D.T, { m, s, at } = D.st, r = m.root; D.ram(t, drive, bang, dt); if (q > 0) D.flykick(q * (D.full ? .8 : 1.1) - (D.full ? .28 : .12), dt);
       if (q < 0) { if (D.once('snore', t > .1)) D.snd('snore', .9); if (D.once('snore2', t > 1.35)) D.snd('snore', .9, { rate: .9 }); const b = Math.sin(t * 3.1); P.doze.headX = .5 + b * .12; r.position.set(at.x, 0, at.z); r.rotation.set(-.07, 0, b * .05); m.animate(dt, s); if (D.once('zzz', t > .15)) D.bubble(L('呼噜……', 'Zzz…'), at, 1.75);
@@ -73,9 +74,10 @@ export const ACTS = {
     },
     /** 镜头摆好以后再贴：门板一拍，整个人糊在屏幕上，停一拍，吱——滑下去 */
     late(D, t, q) {
-      const { m, at } = D.st, r = m.root, c = D.S.camera, S = D.S; if (q < 0 || !r.visible) return; const k = D.full ? 1 : 1.35, u = lin(q * k, 0, .3), tan = Math.tan((c.fov * PI) / 360), asp = S.engine.w / S.engine.h; c.updateMatrixWorld(); const high = Math.max(1.72, 1.75 / asp), d = high / (2 * tan), g = Math.max(0, q * k - .85), slide = g * .34 + g * g * 1.3;
-      const e = c.matrixWorld.elements, px = c.position.x - e[8] * d, py = c.position.y - e[9] * d, pz = c.position.z - e[10] * d, oy = -.92 - slide; const tx = px + e[4] * oy, ty = py + e[5] * oy, tz = pz + e[6] * oy; r.position.set(lerp(at.x, tx, u), lerp(0, ty, u) + Math.sin(u * PI) * .5, lerp(at.z, tz, u)); r.quaternion.copy(c.quaternion); if (u < 1) r.rotateZ((1 - u) * 5);
-      const w = lin(q * k, .3, .42); r.scale.set(1 + .16 * bump(q * k, .3, .5) + .06 * w, 1 - .1 * bump(q * k, .3, .5), lerp(1, .3, w)); if (D.once('splat', u >= 1)) { D.snd('slap', 1); D.snd('boing', .5, { delay: .06 }); S.engine.shake(.6); D.pop(L('啪唧！', 'SPLAT!'), { x: px + e[0] * .55 * high * asp * .4, y: py + e[1] + .5, z: pz }, .42, 'sm'); } if (D.once('squeak', g > 0)) D.snd('rl_slip', .9, { rate: .8 }); if (slide > 1.9) r.visible = false;
+      const { m, at } = D.st, r = m.root, c = D.S.camera, S = D.S; if (q < 0 || !r.visible) return; const k = D.full ? 1 : 1.35, u = lin(q * k, 0, .3), tan = Math.tan((c.fov * PI) / 360), asp = S.engine.w / S.engine.h; c.updateMatrixWorld(); const high = Math.max(1.72, 1.75 / asp), // 糊在玻璃上的人离镜头近一点，按同样比例缩小，滑下去时才不会钻进后面的柜台。
+      size = m.skin ? SKIN.scene.glass : 1, d = size * high / (2 * tan), g = Math.max(0, q * k - .85), slide = g * .34 + g * g * 1.3;
+      const e = c.matrixWorld.elements, px = c.position.x - e[8] * d, py = c.position.y - e[9] * d, pz = c.position.z - e[10] * d, oy = (-.92 - slide) * size; const tx = px + e[4] * oy, ty = py + e[5] * oy, tz = pz + e[6] * oy; r.position.set(lerp(at.x, tx, u), lerp(0, ty, u) + Math.sin(u * PI) * (m.skin ? SKIN.scene.arc : .5), lerp(at.z, tz, u)); r.quaternion.copy(c.quaternion); if (u < 1) r.rotateZ((1 - u) * 5);
+      const w = lin(q * k, .3, .42); r.scale.set(1 + .16 * bump(q * k, .3, .5) + .06 * w, 1 - .1 * bump(q * k, .3, .5), lerp(1, .3, w)).multiplyScalar(lerp(1, size, u)); if (D.once('splat', u >= 1)) { D.snd('slap', 1); D.snd('boing', .5, { delay: .06 }); S.engine.shake(.6); D.pop(L('啪唧！', 'SPLAT!'), { x: px + e[0] * .55 * high * asp * .4, y: py + e[1] + .5, z: pz }, .42, 'sm'); } if (D.once('squeak', g > 0)) D.snd('rl_slip', .9, { rate: .8 }); if (slide > 1.9) r.visible = false;
     },
     keys: (D) => [[0, [D.f.x, 1.2, D.f.z + .5], 3.8, 2.7, 0], [D.T.drive + .55 * (D.T.bang - D.T.drive), null, 0, 0, .4], [D.T.bang + .62 * (D.T.cut - D.T.bang), ...face(D), .3]],
   },
@@ -141,7 +143,7 @@ export const ACTS = {
 
   plant: {
     say: L('我是盆栽……打劫！', "I'm a plant... Hands up!"), at: .5,
-    warm(D) { D.S.door.without([D.i0]); D.S.door.board.visible = false; D.st.g = hinged(D); D.st.p = D.P.make('walker'); D.st.h = D.P.make('tuft', D.S.player.ch.anchors.head); D.st.h.position.y = -.08; D.st.p.visible = true; D.st.to = D.spot([[-2.3, 2.6], [2.3, 2.6], [-2.8, 1.4], [2.8, 1.4], [-1.6, 1], [1.6, 1]], D.f.x, .8, .8); },
+    warm(D) { D.S.door.without([D.i0]); D.S.door.board.visible = false; D.st.g = hinged(D); D.st.p = D.P.make('walker'); D.st.h = D.P.make('tuft', D.S.player.ch.anchors.head); D.st.h.position.y = -.08; D.st.p.visible = true; D.st.to = D.spot([[-2.8, 1.4], [2.8, 1.4], [-2.3, 2.6], [2.3, 2.6], [-1.6, 1], [1.6, 1]], D.f.x, .8, .8); },
     act(D, t, q, dt) {
       const { bang, ram } = D.T, f = D.f, { g, p, h } = D.st; g.visible = q < ram; g.rotation.y = -WIDE * easeInOut(lin(t, 0, .3)) - .03 * Math.sin(t * 9); if (D.once('creak', t > .02)) D.snd('rl_creak', .8); D.ram(t, bang + ram - .8, bang + ram, dt); if (D.once('ram', q >= ram)) D.boom({ extra: true });
       if (q < 0) { // 挪三步，全场看过来，装死；再挪两步，憋不住了

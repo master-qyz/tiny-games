@@ -5,6 +5,7 @@ import { clamp, easeOutBack } from '../core/util.js';
 import { toyMat } from '../art/materials.js';
 import { springWok } from '../art/wok.js';
 import { Kit, box, cyl } from '../art/kit.js';
+import { SKIN } from '../data/tune/skin.js';
 import { createCharacter } from '../art/characters.js';
 import { crewList, fix } from '../game/kit.js';
 import { hammerProp, powerJack, roofHorn, towerTray, trailerProp, trampoline, twinDrums, vacuumProp } from '../art/kitWorld.js';
@@ -49,7 +50,7 @@ export class KitShow {
     if (!this.on || !d.kit) return; this._desk(); const k = fix(d, d.kit.sets[d.kit.cur]), items = k.items.filter((id) => PROP[id]), was = this.list; for (const id of was) if (!items.includes(id)) this.made.get(id)?.removeFromParent();
     const n = items.length, gap = n > 1 ? Math.min(.72, (DESK.len - .62) / (n - 1)) : 0; this.list = items; items.forEach((id, i) => { const m = this._prop(id); if (!m.parent) { this.root.add(m); m.userData.pop = now ? 1 : 0; if (!now) { this.g.fx.emit('star', this.root.localToWorld(_v.set((i - (n - 1) / 2) * gap, DESK.top + .5, 0)), 8, { speed: 1.8, up: 1.8, size: .1 }); } } m.position.set((i - (n - 1) / 2) * gap, DESK.top + .012, n > 4 ? (i % 2 ? -.14 : .12) : 0); m.userData.fit = n > 4 ? .82 : 1; });
     const team = crewList(k, d).slice(0, SEAT.length).map((c) => c.id); for (const [id, c] of this.crew) if (!team.includes(id)) { c.ch.root.removeFromParent(); c.ch.mesh.geometry.dispose(); this.crew.delete(id); }
-    team.forEach((id, i) => { let c = this.crew.get(id); const s = SEAT[i]; if (!c) { const [kind, color] = BODY[id] || ['runner'], ch = createCharacter({ kind, color, seed: 3 }); this.g.scene.add(ch.root); c = { ch }; this.crew.set(id, c); if (!now) c.hi = 1.4; } if (c.seat !== s) { c.seat = s; c.ch.root.position.set(s.at[0], s.sit ? .3 : 0, s.at[1]); c.ch.root.rotation.y = s.yaw; } c.ch.root.visible = this.on; });
+    team.forEach((id, i) => { let c = this.crew.get(id); const s = team.length === 1 ? SKIN.scene.sofa : SEAT[i]; if (!c) { const [kind, color] = BODY[id] || ['runner'], ch = createCharacter({ kind, color, seed: 3 }); this.g.scene.add(ch.root); c = { ch }; this.crew.set(id, c); if (!now) c.hi = 1.4; } if (c.seat !== s) { c.seat = s; c.ch.root.position.set(s.at[0], s.sit ? (c.ch.skin && SKIN.who[c.ch.kind]?.sofa || .3) : 0, s.at[1]); c.ch.root.rotation.y = s.yaw; } c.ch.root.visible = this.on; });
   }
   update(dt) {
     if (!this.on) return; this.t += dt; for (const id of this.list) { const m = this.made.get(id), u = m.userData; if (u.pop < 1) u.pop = Math.min(1, u.pop + dt * 2.6); m.scale.setScalar(u.fit * Math.max(.01, easeOutBack(clamp(u.pop, 0, 1)))); m.rotation.y = Math.sin(this.t * .5 + m.position.x * 2) * .16; }

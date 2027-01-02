@@ -24,11 +24,11 @@ export class Person {
   /** 沿着走的圈，folk 算好路给进来。from 0..1 从哪一截开始 */
   follow(loop, from = 0) { this.loop = loop; this.s0 = from * loop.track.len; this.next = 0; const S = loop.stops; while (this.next < S.length && S[this.next] < this.s0) this.next++; this.nap = 0; }
   /** 站在岗位上根有多高：楼上、床上写死；坐着的 = 座面高 − 坐下以后屁股离脚底多高；其余踩在地上（猫座的石阶也算地） */
-  get base() { const e = this.e; return (e.y || (e.seat ? 0 : this.folk.floor(e.x ?? this.x, e.z ?? this.z))) + (e.seat ? e.seat - .445 * this.spec.scale : 0); }
+  get base() { const e = this.e; return (e.y || (e.seat ? 0 : this.folk.floor(e.x ?? this.x, e.z ?? this.z))) + (e.seat ? e.seat - (this.spec.seat ?? .445) * this.spec.scale : 0); }
   /** 直接放到岗位上，什么都不演 */
   put() {
     this.ride = this.hands = null; this.done(); const e = this.e; this.temp = null; this.s = 1; this.hush = 0; this.sp = this.v = 0; this.own = null; this.eyeT = null; this.name = e.act; this.stop = null; this.leg = 0;
-    if (this.loop) { const q = this.loop.track.at(this.s0, P); this.x = q.x; this.z = q.z; this.yaw = this.loop.track.yaw(this.s0); this.y = 0; } else { this.x = e.x ?? 0; this.z = e.z ?? 0; this.yaw = e.yaw || 0; this.y = this.base; } this.home0 = true; this.turn = null; this.nap = 0; this.carry(null); pose(this.name, this.t, this.cur); return this;
+    if (this.loop) { const q = this.loop.track.at(this.s0, P); this.x = q.x; this.z = q.z; this.yaw = this.loop.track.yaw(this.s0); this.y = 0; } else { this.x = e.x ?? 0; this.z = e.z ?? 0; this.yaw = e.yaw || 0; this.y = this.base; } this.home0 = true; this.turn = null; this.nap = 0; this.carry(null); pose(this.name, this.t, this.cur, this.spec.frame); return this;
   }
 
   // ---------------------------------------------------------------- 别人叫他做事
@@ -84,7 +84,9 @@ export class Person {
   }
   /** 目标姿势 → 平滑过渡 → g、pos 备好给 bones.solve */
   form(dt) {
-    const T = this.T, c = this.cur, sync = ACTS[this.doing]?.sync, one = this.temp || ACTS[this.doing]?.once, a = pose(this.doing, sync ? this.folk.t : one || this.nap > 0 && this.home0 && this.loop || this.home0 && this.e.stops ? this.at : this.t, T);
+    const T = this.T, c = this.cur, sync = ACTS[this.doing]?.sync, one = this.temp || ACTS[this.doing]?.once, a = pose(this.doing, sync ? this.folk.t : one || this.nap > 0 && this.home0 && this.loop || this.home0 && this.e.stops ? this.at : this.t, T, this.spec.frame);
+    if (this.spec.frame && this.key.endsWith('#tray') && this.held === undefined && this.doing === 'idle') T.set(ACTS.serve.base);
+    if (this.home0 && this.e.seat && this.temp && ['clap', 'cheer', 'ears'].includes(this.doing)) T[I.sit] = 1;
     if (this.talkT) { T[I.headX] += Math.sin(this.t * 7) * .05; T[I.shut] = 0; } if (this.eyeT) { const p = this.eyeT, w = clamp(wrapAngle(Math.atan2(p.x - this.x, p.z - this.z) - this.yaw), -1.15, 1.15); this.eye = damp(this.eye, w, 6, dt); T[I.headX] *= .4; } else this.eye = damp(this.eye, 0, 4, dt); T[I.headY] += this.eye; if (Math.abs(this.eye) > .7) T[I.twist] += (this.eye - Math.sign(this.eye) * .7) * .5;
     if (this.sp > .4 && !this.temp) { T[I.sit] = 0; T[I.crouch] *= .3; } const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) c[i] += (T[i] - c[i]) * k; c[I.spin] = T[I.spin]; // 转圈不能插值，不然最后一格会倒着拧回来
     const g = this.g, p = this.pos; g.ph = this.ph; g.sp = this.sp / Math.max(.75, this.spec.scale); g.t = this.t; g.blink = this.blink; g.talk = this.talk; p.x = this.x; p.y = this.y; p.z = this.z; p.yaw = this.yaw; p.s = this.s * (1 - this.pop * .08); this.ride?.(c, p); this.hands?.(c, p, this.spec); return this;

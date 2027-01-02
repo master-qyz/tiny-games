@@ -4,6 +4,7 @@ import { F, vanWells, suspend, radius } from './wheelFit.js';
 import * as THREE from 'three';
 import { Kit, box, cachedGeo, horn, withDetail } from './kit.js';
 import { toyMat, glassMat, cashMat, goldMat, textTex, fitText } from './materials.js';
+import { SKIN } from '../data/tune/skin.js';
 import { CREW_KIND, suitFace } from './characterCast.js';
 import { createCharacter } from './characters.js';
 import { FONT, fontsFor } from '../core/fonts.js';
@@ -176,9 +177,9 @@ function buildVan({ level = 0, split = false, simpleShadow = false } = {}) {
   van.seat = (kind) => {
     if (mate) { mate.root.removeFromParent(); mate.mesh.geometry.dispose(); mate = null; }
     if (kind) {
-      mate = createCharacter({ kind: CREW_KIND[kind] || kind }); mate.root.position.set(-0.42, 0.72, 1.16);
-      // 浣熊戴着高礼帽，第一帧就得坐到底，不能从站姿慢慢落下来。
-      mate.animate(0.1, { sit: true, rate: mate.kind === 'smith' && suitFace(mate.kind) ? Infinity : undefined });
+      mate = createCharacter({ kind: CREW_KIND[kind] || kind }); mate.root.position.set(-0.42, 0.72 - (mate.skin && SKIN.who[mate.kind]?.cab || 0), 1.16);
+      // 新伙计和戴高帽的浣熊第一帧就得坐到底，不能从站姿慢慢落下来。
+      mate.animate(0.1, { sit: true, rate: mate.skin || mate.kind === 'smith' && suitFace(mate.kind) ? Infinity : undefined });
       mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root);
     }
     return van;

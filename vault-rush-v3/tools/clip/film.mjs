@@ -1,11 +1,11 @@
 // 把一段段小动画逐帧走一遍：拍成带时码的拼图，同时量谁穿了谁。
-//   node tools/clip/film.mjs bank.pull bank.knock.s …（前缀也行） [--gear=0|fair|max] [--every=.2] [--near] [--out=目录] [--lang=en] [--w=480 --h=300] [--nometer]
+//   node tools/clip/film.mjs bank.pull bank.knock.s …（前缀也行） [--old] [--gear=0|fair|max] [--every=.2] [--near] [--out=目录] [--lang=en] [--w=480 --h=300] [--nometer]
 import { launch, cli, registry, ROOT } from '../drive.mjs';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 const o = cli(), OUT = resolve(o.out || ROOT + '/.shots/clip'), W = +(o.w || 480), H = +(o.h || 300), list = (await registry('clips')).filter((c) => !o._.length || o._.some((k) => c.id === k || c.id.startsWith(k + '.'))), gear = o.gear || 'fair';
-const g = await launch({ params: `debug&fresh&q=${o.q || 'mid'}&noloop&nobatch`, w: W, h: H, lang: o.lang || 'zh' }); mkdirSync(OUT, { recursive: true });
+const g = await launch({ params: `debug&fresh&q=${o.q || 'mid'}&noloop&nobatch${o.old ? '&oldMates' : ''}`, w: W, h: H, lang: o.lang || 'zh' }); mkdirSync(OUT, { recursive: true });
 for (const c of list) {
   const T0 = Date.now(), dir = `${OUT}/${c.id}@${gear}`; mkdirSync(dir, { recursive: true }); const every = +(o.every || c.every || .2), seen = {}, lows = {};
   try {
