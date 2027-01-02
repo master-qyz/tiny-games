@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lower } from './take.js';
 import { L } from '../i18n.js';
 import { LOOT } from '../data/loot.js';
-import { FEEL } from '../data/tune.js';
+import { FEEL, KIT } from '../data/tune.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, money } from '../core/util.js';
 import { lootMesh } from '../art/loot.js';
 import { Kit, box, cyl } from '../art/kit.js';
@@ -88,8 +88,8 @@ export class Heavy {
     });
     if (!S.level.statues.length) return;
     I.add({
-      x: this.anchor.x + 0.5, z: this.anchor.z + 0.5, y: 1.7, r: 1.5, pri: 0.4, kind: 'hook', mode: 'tap', ic: 'winch', touch: L('取钩', 'Hook'),
-      ready: (t) => { if (!this.has || P().held && !P().held.parkFor?.('twin') || this.drag.length >= this.lines || !S.level.statues.some((s) => s.state === 'idle')) return 0; t.verb = L('拉出钢索钩', 'Pull out the hook'); t.sub = L('挂到金像上', 'Put it on the statue'); t.val = 0; return 1; },
+      x: this.anchor.x + 0.5, z: this.anchor.z + 0.5, y: 1.7, r: 1.5, pri: KIT.ground, kind: 'hook', mode: 'tap', ic: 'winch', touch: L('取钩', 'Hook'),
+      ready: (t) => { if (!this.has || st.noBig || LOOT.statue.slots>S.van.cap || P().held && !P().held.parkFor?.('twin') || this.drag.length >= this.lines || !S.level.statues.some((s) => s.state === 'idle')) return 0; t.verb = L('拉出钢索钩', 'Pull out the hook'); t.sub = L('挂到金像上', 'Put it on the statue'); t.val = 0; return 1; },
       down: () => { if (P().held?.parkFor?.('twin')) P().held.release(); this.takeHook(); },
     });
     for (const s of S.level.statues) I.add({
@@ -99,7 +99,7 @@ export class Heavy {
         if (s.state === 'jam') { if (h?.drive) return 0; t.mode = 'tap'; t.verb = L('踹一脚！', 'Kick it!'); t.sub = L('钢索卡住了', 'The cable is stuck'); t.touch = L('踹！', 'Kick!'); t.val = 0; t.pri = 1; return 1; }
         t.pri = 0; if (s.state !== 'idle') return 0; t.val = s.it ? Math.round(S.take.worth(s.it)) : S.level.val('statue'); t.mode = 'hold'; t.touch = L('挂上', 'Hook up'); const n = LOOT.statue.slots; if (h && h.kind !== 'hook' && (S.alarm || !st.hasWinch)) return 0; // 手里抱着东西又拖不走它，就别挡着路弹字
         if (!st.hasWinch) { t.verb = L('纹丝不动', "It won't budge"); t.sub = L('等车尾装了绞盘再来', 'Come back with a winch on the van'); return 2; }
-        if (st.noBig || n > S.van.cap) { t.verb = L('车厢装不下', "Won't fit in the van"); t.sub = L(`得有 ${n} 格车位`, `It needs ${n} slots`); return 2; }
+        if (st.noBig || n > S.van.cap) { t.verb = L('车厢装不下', "Won't fit in the van"); t.sub = st.noBig ? L('换面包车才能装金像','Use a van for statues') : L(`得有 ${n} 格车位`, `It needs ${n} slots`); return 2; }
         if (h?.kind !== 'hook') { if (this.drag.length >= this.lines) return 0; if (h) return I.busy(t, t.val); t.busy = false; t.verb = L('先去车尾取钩', 'Get the hook first'); t.sub = L('钢索在面包车后面', "It's at the back of the van"); return 2; }
         t.verb = L('挂上钢索钩', 'Hook it up'); t.sub = L(`占 ${n} 格 · 绞盘自动拖回`, `Takes ${n} · The winch does the rest`); return 1;
       },

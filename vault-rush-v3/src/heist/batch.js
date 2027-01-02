@@ -3,6 +3,7 @@
 // 用的人不用改写法：原来的网格还在场景树里，照样移动、藏起来、挂到别人身上、拿走，这里每次渲染前抄一遍位置和显隐。
 //   换了几何体或材质的，自动退出合批、恢复成普通网格。中途才造出来的网格不收，照常自己画。
 import * as THREE from 'three';
+import { matrixSlot } from '../core/padPass.js';
 import { ToyMaterial, toyMat } from '../art/materials.js';
 
 const ALL = 0xffffffff | 0, NAMES = ['position', 'normal', 'color', 'pbr'], P3 = THREE.Object3D.prototype, _c = new THREE.Color();
@@ -110,7 +111,7 @@ export class ToyBatch {
       const e = this.recs[i], o = e.o; if (o.geometry !== e.geo || o.material !== e.mat) { this._free(i); continue; }
       let p = o; while (p && p !== s && p.visible) p = p.parent; const on = (e.on = p === s && !!(e.mask & L)); M.show(e, on); if (!on) continue;
       if (!o.matrixWorldAutoUpdate && e.at[15] === 1) continue;
-      const a = o.matrixWorld.elements, b = e.at; let same = true; for (let j = 0; j < 16; j++) if (b[j] !== Math.fround(a[j])) { same = false; b[j] = a[j]; } if (!same) M.setMatrixAt(e.id, o.matrixWorld);
+      const a = o.matrixWorld.elements, b = e.at; let same = true; for (let j = 0; j < 16; j++) if (b[j] !== Math.fround(a[j])) { same = false; b[j] = a[j]; } if (!same) { if(this.S.engine?.fastPath)matrixSlot(M,e.id,o.matrixWorld);else M.setMatrixAt(e.id,o.matrixWorld); }
     }
   }
   /** 离场：合批自带的矩阵贴图和绘制表要自己放，场景统一释放那一遍不管它 */

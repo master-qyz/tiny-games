@@ -7,7 +7,7 @@ import { BTN, TEXT } from '../../../data/kit.js';
 import { trampoline } from '../../../art/kitWorld.js';
 import { trampPack, wear } from '../../../art/kitHero.js';
 import { wrapAngle } from '../../../core/util.js';
-import { pace, link, nearby } from './pairs.js';
+import { facing, pace, link, nearby } from './pairs.js';
 import { sink, bounceOff, lob } from './shot.js';
 import { Once } from './teach.js';
 import { bulky, edible, emptyPaws } from './wokCargo.js';
@@ -20,7 +20,7 @@ export default class Tramp {
   constructor(S) { this.S = S; this.st = 'pack'; this.x = this.z = 0; this.t = 0; this.pops = 0; this.sq = 0; this.on = new Set(); this.hopT = 0; this.gasT = 0; this.n = { in: 0, on: 0, guards: 0 }; }
   build() { const S = this.S; S.api.kit.tramp = { tip:() => this._tip(), lure:p => this.st==='down' && nearby(S,p,this,KIT.pair.feed) ? this : null };
     this.mark = marks(S);
-    this.target = S.interact.add({ x:0,z:0,r:K.pick,mode:'tap',ic:'tramp',kind:'tramp',gone:true,
+    this.target = S.interact.add({ x:0,z:0,r:K.pick,ground:true,mode:'tap',ic:'tramp',kind:'tramp',gone:true,
       near:()=>this._distance(),ready:t=>this._ready(t),down:t=>this._use(t),denied:t=>S.floatP(t.sub,'info',.85) });
     this.release = {verb:L('松手','Let go'),touch:BTN.jackOff,ic:'gloves',done:()=>S.carry.release()};
     this.goal = {x:S.van.mouth.x,y:TOP,z:S.van.mouth.rear+K.best,ic:'tramp'};
@@ -41,7 +41,7 @@ export default class Tramp {
     const S = this.S, P = S.player; if (this.st==='dead') return this._no(L('蹦床漏气了',"It's gone flat"));
     if (this.st==='place') return this._no(L('还在铺床','Still unfolding'));
     if (P.grab || P.busy) return this._no(L('先忙完手上的事','Finish that first'));
-    if (this.st === 'down') { if (!this.near) { S.audio.play('deny'); S.floatP(L('走近了才收得回', 'Get closer to pack it'), 'info', 0.85); return false; } this.st = 'pack'; this.target.gone = true; this.mark.root.visible = false; this.on.clear(); this.o.visible = false; this.pack.visible = true; S.audio.play('pickup', { rate: 0.8 }); S.fx.emit('dust', _v.set(this.x, 0.1, this.z), 6, { speed: 1.5 }); P.act('grab', 0.25); return true; }
+    if (this.st === 'down') { if (!this.near) { S.hud.find(this,'tramp',()=>this.st!=='down' || this.near); S.audio.play('deny'); S.floatP(L('走近了才收得回', 'Get closer to pack it'), 'info', 0.85); return false; } this.st = 'pack'; this.target.gone = true; this.mark.root.visible = false; this.on.clear(); this.o.visible = false; this.pack.visible = true; S.audio.play('pickup', { rate: 0.8 }); S.fx.emit('dust', _v.set(this.x, 0.1, this.z), 6, { speed: 1.5 }); P.act('grab', 0.25); return true; }
     this._spot(); this.mark.place(this); this.mark.root.visible = true; this.show = K.hint;
     S.floatP(this.plan ? L('这儿弹得到车！','The van is in range!') : miss(this),this.plan ? 'good' : 'bad',1.2);
     this.st = 'place'; this.t = 0; this.o.visible = true; this.pack.visible = false; P.act('grab', K.place); S.audio.play('whoosh', { vol: 0.4, rate: 0.8 }); return true;
@@ -76,8 +76,8 @@ export default class Tramp {
     if (!t.sub && !t.ride && !this.plan) t.sub = miss(this);
     t.block = !!t.sub;
     // 床只是搭把手：身边还有货架、门、散货，动作键先归它们。弹不了的、空手蹦着玩的永远排最后；
-    // 弹得了的按谁近、面朝谁来分。推着大件是专程来的，要压过“松手”。
-    t.pri = t.block || t.ride ? K.rest : h?.drive ? K.first : 0;
+    // 推着大件是专程来的，能弹时才压过“松手”。
+    t.pri = t.block || t.ride ? KIT.ground : h?.drive ? K.first : facing(S,this) ? KIT.pair.aim : KIT.ground;
     if (t.block) return 2;
     if (t.ride) t.sub = L('推方向跳，松手朝车尾跳','Steer to jump. Release to aim for the van.');
     return 1;

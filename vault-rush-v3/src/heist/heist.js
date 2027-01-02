@@ -9,7 +9,7 @@ import { trimShadows } from './pool.js';
 import { beginBit } from './breakin/gags.js';
 import { ToyBatch } from './batch.js';
 import { Reflection } from '../core/reflect.js';
-import { Bus, clamp, makeRng, money } from '../core/util.js';
+import { Bus, clamp, freshHint, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { fontsFor } from '../core/fonts.js';
 import { TOOL_KEYS } from '../data/kit.js';
@@ -70,7 +70,7 @@ export class HeistScene {
     initMaterials(this.engine);
     await fontsFor([run.place.name, run.kit.name || '', L('装车上营业中押运位', 'LOAD HERE OPEN ARMORED'), Z('装车上营业中0123456789'), ...words(run)]); // 画在贴图上的字；取不到也照样开场
     const pal = run.place.pal, scene = (this.scene = new THREE.Scene());
-    this.run = run; this.t = 0; this.paint = this.hudTime = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false; this._t0 = null;
+    this.run = run; this.hints = new Map(); this.t = 0; this.paint = this.hudTime = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false; this._t0 = null;
     this.bus = new Bus(); this.mult = new Mult(); this.rng = makeRng((run.seed ^ 0x5eed) >>> 0); this.take = new Take(this); this.out = false; this.quiet = 0; this.areas = null; this.clockTalk = true; this.warm = []; this._n = {};
     scene.background = new THREE.Color(mix(pal.bg, '#1a0f0c', 0.08)); scene.fog = new THREE.Fog(scene.background, 48, 96);
     const dark = false; this.dark = dark; /* 停电那晚的画面，等突发插件来开 */ this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
@@ -112,7 +112,7 @@ export class HeistScene {
   // ---------------------------------------------------------------- 小工具（子系统共用）
   /** 星只跟着钟走完以后的时间涨，提前响铃不算 */
   stars() { return Math.min(5, this.run.stars0 + Math.floor(this.run.overT / TIME.star)); }
-  floatP(text, kind, size = 1) { _v.set(this.player.pos.x, 2.15, this.player.pos.z); this.ui.floatAt(_v, this.camera, text, kind, size); }
+  floatP(text, kind, size = 1) { if (kind==='info' && this.run.place.kind==='bank' && !freshHint(this,text)) return; _v.set(this.player.pos.x, 2.15, this.player.pos.z); this.ui.floatAt(_v, this.camera, text, kind, size); }
   floatV(text, kind, size = 1) { _v.set(this.van.at.x + (this.rng() - 0.5) * 0.9, 2.5, this.van.at.rear); this.ui.floatAt(_v, this.camera, text, kind, size); }
   puff(p, n = 2) { _v.set(p.x, 0.12, p.z); this.fx.emit('dust', _v, n, { speed: 0.9, up: 0.5, size: 0.16 }); }
   hitStop(s) { this.hs = Math.max(this.hs, s); }

@@ -62,6 +62,7 @@ export const GOOD = {
 
 // 快递箱。位置按巡航秒数分段，再在附近找一条能进能出的线。第一单给香蕉留一个名额。
 export const PARCEL = {
+  double:.32, // 连点不覆盖刚用掉的同种效果
   boxes: [3, 5], hold: 2, full: .2, first: [6.35, 7.8], latest: 8.7, last: 1.65, spacing: 3.5, step: 4, jitter: .14, side: [.43, .66], edge: 1.55, offset: 2.45,
   goods: 30, approach: 22, exit: 16, clear: 1.48, ahead: 5, behind: 42, lost: .15, boost: 5, touch: .76, high: 1.8, see: 145, lesson: .95, tip: 3.5, label: 1.12,
   art: { near: 26, fill: .54, peck: .96, flap: 1.9, kick: .52, lift: .18, neck: .16, lean: .07, tip: 2, jar: [1.87,1.42,.16,1.76,.44,23,.2], puffDelay: .18, nozzle: 1.65, fog: .29, grain: .21 },

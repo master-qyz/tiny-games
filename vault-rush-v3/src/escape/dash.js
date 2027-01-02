@@ -11,7 +11,9 @@ const SEG = [1, 2, 3, 4].map((i) => G0 + ((G1 - G0) * i) / 5);
 
 export class Dash {
   /** top 表盘最大读数（km/h） */
-  constructor(top) {
+  constructor(top,touch) {
+    // 和 escape.css 的竖屏条件一致。两块表只更新眼前这块，转屏时补齐读数。
+    this.narrow=touch && globalThis.matchMedia?.('(max-width: 640px) and (orientation: portrait)');
     this.top = Math.ceil(top / 20) * 20; this.v = {};
     let tk = '', tl = '', nums = ''; const step = 40, label = this.top > 300 ? 80 : 40; // 后几家的表到 440，数字隔一格写一个，不挤在一起
     for (let k = 0; k <= this.top; k += 10) { const a = this.deg(k), big = k % step === 0, q = `M${pt(73, a)}L${pt(big ? 64 : 69, a)}`; big ? (tl += q) : (tk += q); if (k % label === 0) { const [x, y] = pt(53, a).split(' '); nums += `<text x="${x}" y="${+y + 4.6}">${k}</text>`; } }
@@ -31,9 +33,15 @@ export class Dash {
   }
   deg(k) { return A0 + (A1 - A0) * clamp(k / this.top, 0, 1); }
   /** 值取整到 1/100，变了才写。a 弧，b 条 */
-  _g(k, a, b, v) { v = Math.round(clamp(v, 0, 1) * 100); if (this.v[k] === v) return; this.v[k] = v; a.style.strokeDashoffset = 100 - v; b.style.transform = `scaleX(${v / 100})`; }
+  _g(k, a, b, v) { v = Math.round(clamp(v, 0, 1) * 100); if (this.v[k] === v) return; this.v[k] = v; if(!this.bar)a.style.strokeDashoffset = 100 - v; if(this.bar || !this.narrow)b.style.transform = `scaleX(${v / 100})`; }
   update(kmh, hp, ghost, ni) {
-    const n = Math.round(kmh); if (this.v.n !== n) { this.v.n = n; this.n1.textContent = this.n2.textContent = n; this.nd.style.transform = `rotate(${this.deg(kmh).toFixed(1)}deg)`; }
+    if(this.narrow && this.bar!==this.narrow.matches){this.bar=this.narrow.matches;this.v={need:this.v.need};}
+    const n=Math.round(kmh);
+    if(this.v.n!==n){
+      this.v.n=n;
+      if(!this.bar){this.n1.firstChild.data=n;this.nd.style.transform=`rotate(${this.deg(kmh).toFixed(1)}deg)`;}
+      if(this.bar || !this.narrow)this.n2.firstChild.data=n;
+    }
     this._g('h', this.hpA, this.hpB, hp); this._g('g', this.hgA, this.hgB, ghost); this._g('i', this.niA, this.niB, ni);
   }
   /** 表盘上的目标刻度（吊桥要求的车速）；null 收起 */

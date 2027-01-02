@@ -141,3 +141,9 @@ test('三键分别出手，快递只借第一键，换序不把第二第三键�
     assert.ok(A.all.every(g=>g.cd<K.cd)); E.exit();
   }
 });
+
+test('冷却中捡快递，换标签那一帧也要去掉灰圈',async()=>{
+  const E=await scene('hammer'), A=E.api.roadkit, P=E.api.parcel;
+  press(E); const cd=A.ring; assert.ok(cd>=0); P.take('banana'); assert.equal(A.ring,-1);
+  press(E); assert.equal(A.ring,cd); E.exit();
+});

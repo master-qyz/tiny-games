@@ -2,6 +2,7 @@
 import { FrameLog, nextFrame, frameTime } from './core/performance.js';
 import { OVER } from './data/tune/kit.js';
 import { PACE } from './data/tune/quality.js';
+import { inspectPad } from './core/padSafety.js';
 import { Engine, breathe } from './core/engine.js';
 import { primeFaces } from './art/characters.js';
 import { initMaterials } from './art/materials.js';
@@ -237,7 +238,7 @@ class Game {
           // 上一场直出也很慢时，先量这一场的直出。能跑得动就从原来的档位重测，不沿用上一场的结论。
           const start = E.level;
           if (start && lowFirst) E._level(0);
-          if (start) { await E.warm(scene, camera, [], false, true); E.render(scene, camera, 0); }
+          if (start) { await E.warm(scene, camera, [], false, true); inspectPad(E,'shadow',()=>E.render(scene,camera,0)); }
           this.cur.update(.0001, .0001);
           if (start) {
             await E.probe(scene, camera);
@@ -252,7 +253,7 @@ class Game {
           if (loop) { E.render(scene, camera, 0); this.cur.update(.0001, .0001); if (await E.probe(scene, camera)) { await E.warm(scene, camera); if (!E.level) await E.probe(scene, camera); } }
         }
         await this.cur.prime?.(); this.warming = false;
-        this.engine.render(this.cur.scene, this.cur.camera, 0.016);
+        inspectPad(E,'shadow',()=>E.render(this.cur.scene,this.cur.camera,0.016));
       }, params.wipe);
     } finally { this.switching = this.warming = false; this.skipPace = true; this._busy(); }
     if (document.hidden || this._away) this.pause(true); // 转场期间玩家切走了
@@ -324,7 +325,7 @@ class Game {
     const real = (t - this.last) / 1000;
     this.last = t;
     // 到这次回调才知道上帧有没有漏拍，配上帧自己的主线程耗时。自动档照旧在提交后统计。
-    if (E.flexible && !this.skipPace && !this.paused && !this.switching && E.lastCpu != null) E._adapt(real, E.lastCpu);
+    if (E.flexible && !this.skipPace && !this.paused && !this.switching && E.lastCpu != null && !(this.name==='heist' && this.cur?.phase==='intro')) E._adapt(real, E.lastCpu);
     E.lastCpu = null;
     const start = performance.now();
     const elapsed = E.mobile ? frameTime(this, real, this.skipPace || this.switching || this.paused) : real;

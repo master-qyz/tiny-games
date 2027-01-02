@@ -47,3 +47,52 @@ test('八成每两秒零星漏一次也能记住，不用回满幅重学',()=>{
   assert.equal(f.s,.8);
   f.enter('sporadic','heist');assert.equal(f.s,.8);assert.equal(f.ready,false);
 });
+
+// 游戏只在幕内应用决定，下一次进同一场景才采第二窗。
+const windowOf=(f,every,seconds=3)=>{
+  const s=f.s;
+  for(let i=1,t=0;t<seconds*60;i++){
+    const beats=i%every===0?2:1;t+=beats;
+    f.step(beats/60,3,60,false);assert.equal(f.s,s);
+  }
+};
+function open(key,kind='heist'){
+  const f=new Flex();f.enter(key,kind);return f;
+}
+test('甲：百分之一到三的零星漏拍不降，固定一成漏拍降了没用，回到原比例并跨局记住',async()=>{
+  const f=open('flat');await f.start(()=>25,60);assert.equal(f.s,1);
+  for(const n of [100,50,34])windowOf(f,n,12);
+  assert.equal(f.pending,null);windowOf(f,10,6);assert.equal(f.pending,1);
+  const b=open('flat');assert.equal(b.s,.95);windowOf(b,10);assert.equal(b.cause,'other');
+  const c=open('flat');assert.equal(c.s,1);windowOf(c,10,60);assert.equal(c.pending,null);
+  assert.equal(open('flat','escape').block,0);
+});
+test('乙：随像素减少，少漏三成以上才记住；未核完不能继续降',()=>{
+  const a=open('fill');windowOf(a,8);const b=open('fill');assert.equal(b.s,.95);
+  windowOf(b,30,2);assert.ok(b.check);windowOf(b,30,2);assert.equal(b.check,null);
+  assert.equal(open('fill').s,.95);
+  const c=open('small');windowOf(c,10);windowOf(open('small'),11);assert.equal(open('small').s,1);
+});
+test('丙：先无关，再发热；只有负载明显变坏才准重测',()=>{
+  windowOf(open('heat'),10);windowOf(open('heat'),10);
+  const c=open('heat');assert.equal(c.s,1);windowOf(c,8);assert.equal(c.pending,null);
+  windowOf(c,4);assert.equal(c.pending,1);
+  const d=open('heat');windowOf(d,50);assert.equal(d.block,0);assert.equal(open('heat').s,.95);
+});
+test('丁：同一键的旧七成五记录自动失效，体检不写盘，稳定后换成新记录',()=>{
+  const old=prefs.flex={key:'upgrade',levels:{heist:{s:.75,clear:false}}};
+  const f=new Flex();f.enter('upgrade','heist',false);windowOf(f,10);assert.equal(prefs.flex,old);
+  const b=open('upgrade');assert.equal(b.s,1);windowOf(b,100,4);assert.equal(prefs.flex.levels.heist.s,1);
+});
+
+test('幕内试升后偶尔漏一拍不回退，发热重新排队；成对围栏先慢后快不误降',async()=>{
+  const a=open('lift');await a.start(()=>cost(a,.82),60);windowOf(a,Infinity,17);
+  const b=open('lift');await b.start(()=>10,60);assert.equal(b.s,.85);
+  windowOf(b,80);assert.equal(b.pending,null);windowOf(b,5);assert.equal(b.pending,4);
+  const c=open('stale'),times=[27,26,13,13,14,14];await c.start(()=>times.shift(),60);assert.equal(c.s,1);
+});
+test('没有幕布时再慢也只排队，降格后连续两窗一样慢就恢复且不再落底',()=>{
+  const a=open('bad');windowOf(a,1,10);assert.equal(a.s,1);
+  const b=open('bad');assert.equal(b.s,.8);windowOf(b,1,12);assert.equal(b.pending,0);
+  const c=open('bad');assert.equal(c.s,1);windowOf(c,1,15);assert.equal(c.pending,null);
+});

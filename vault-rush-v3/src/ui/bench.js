@@ -7,7 +7,7 @@ import { fresh } from '../game/fresh.js';
 import { BENCH as B } from '../data/tune/bench.js';
 import { PACE } from '../data/tune/quality.js';
 import { Flex } from '../core/flex.js';
-import { courier, driver } from './benchPlay.js';
+import { courier, driver, trail } from './benchPlay.js';
 import { watch, record, changed } from './benchFrames.js';
 import { L } from '../i18n.js';
 
@@ -73,7 +73,7 @@ function holdQuality(e) {
   if (e.touchAuto) e.ceiling=Math.min(e.ceiling,PACE.start);
   return () => {
     Object.assign(e,old); Object.assign(e.kick,kick); Object.assign(e.hold,hold); e.post.hole.copy(hole);
-    e.onEnv?.(e.env); e._apply(); if(e.flexible)e.post.view(e.flex.s); e.calm = performance.now()+PACE.warm;
+    e.onEnv?.(e.env); e._uploaded=null;e._apply(); if(e.flexible)e.post.view(e.flex.s); e.calm = performance.now()+PACE.warm;
   };
 }
 
@@ -164,7 +164,7 @@ const raf = () => new Promise(ok=>requestAnimationFrame(ok));
 // 单独量固定路线时也能传自定义顺序和时长，方便把 A 调到任意位置复测。
 export async function measure(game,signal,at,plan=B) {
   const e=game.engine, rows=[], raw=[], log=[];
-  e.flex?.reset(); // 对照项和破门都画满，只有真玩才喂帧间隔。
+  e.flex?.reset(); // 固定机位对照画满，破门和实玩共用进场定的比例。
   let route;
   game.ctx.prepareBank = s => { route=stage(s); route.reset(); };
   await game.start(B.job);
@@ -243,9 +243,51 @@ export async function measure(game,signal,at,plan=B) {
   } finally { meter.close(); }
 }
 
+// 漏两拍算两次。用游戏实际的限帧，锁三十时正常的 33 毫秒不算漏。
+export const missed=(ms,hz)=>Math.max(0,round(ms*hz/1000)-1);
+async function compare(game,signal,at,out,mode,path){
+  const e=game.engine,{audio,ui}=game,sm=e.renderer.shadowMap,k=B.replay,begin=performance.now();
+  const end=Math.min(begin+k.limit-(out.extra||0),at+B.live.limit-B.street-(mode==='N'?B.road:0));
+  const rates=(out.info.rates ||= {})[mode]=[];
+  if(!path.length)return;
+  const replay={update:dt=>path.update(dt,replay.ms)};
+  for(const key of k.order){
+    if(signal.stop || performance.now()+k.span>end)break;
+    const auto=sm.autoUpdate,scale=e.flexible?e.flex.s:null,vol=audio.set,hidden=ui.root.hidden;
+    const meter=watch(game);
+    try{
+      if(key==='G'){ui.root.hidden=true;signal.hide();}
+      if(key==='S')audio.setVolumes?.({...vol,sfx:0,music:0});
+      if(key==='E'){e.freezeShadow={};sm.autoUpdate=false;}
+      if(key==='F' && scale!=null)e.flex.s=1;
+      let start=0,last=0,due=0,n=0,lost=0;
+      path.reset();
+      while(!signal.stop){
+        const t=await raf();if(signal.stop || t>=end)break;
+        const next=nextFrame(t,due,e.limit);if(!next)continue;due=next;
+        start ||= t;
+        const gap=last?t-last:1000/e.limit;
+        if(last && last-start>=k.settle){lost+=missed(gap,e.limit);n++;}
+        meter.end();
+        if(t-start>=k.span)break;
+        replay.ms=t-start;frame(game,mode+key,gap,replay);last=t;
+      }
+      rates.push(n>=B.minFrames?100*lost/n:null);
+    }finally{
+      meter.close();
+      if(key==='G'){ui.root.hidden=hidden;signal.show();}
+      if(key==='S')audio.setVolumes?.(vol);
+      if(key==='E'){e.freezeShadow=null;sm.autoUpdate=auto;sm.needsUpdate=true;}
+      if(key==='F' && scale!=null)e.flex.s=scale;
+    }
+  }
+  out.extra=(out.extra||0)+performance.now()-begin;
+}
+
 // 真玩三段都等下一次实际出帧再记账，首尾不扣掉，慢帧也不截短。
 async function segment(game,signal,at,out,mode,route,duration) {
-  const s=game.cur,e=game.engine,meter=watch(game),samples=[],intro=mode==='M';
+  const s=game.cur,e=game.engine,meter=watch(game,true),samples=[],intro=mode==='M';
+  const path=mode==='N'||mode==='Q'?trail(game,mode==='Q'):null;
   let due=0,last=0,from=0,pending;
   try {
     while(!signal.stop){
@@ -256,11 +298,16 @@ async function segment(game,signal,at,out,mode,route,duration) {
         if(!intro && e.flexible)e._adapt(pending.ms/1000,pending.update+pending.submit);
       }else meter.end();
       if(intro ? s.phase!=='intro' : from && t-from>=duration)break;
-      from ||= t;pending=frame(game,mode,last ? t-last : 1000/e.limit,route);pending.t=last=t;
+      from ||= t;
+      const offset=t-from-duration+B.replay.span;
+      if(path && offset>=0)path.save(offset);
+      pending=frame(game,mode,last ? t-last : 1000/e.limit,route);pending.t=last=t;
     }
     const row=result(samples,mode);out.rows.push(row);
+    if(mode==='R' && samples.length)out.info.streetFirst=samples[0];
     if(!row.over && samples.length && !intro){const peak=samples.reduce((a,b)=>a.ms>b.ms?a:b);out.log.push({...peak,key:mode,peak:true,sec:(peak.t-at)/1000});}
   } finally {meter.close();}
+  return path;
 }
 async function play(game,signal,at,out) {
   const {rows,info}=out,n=rows.length,e=game.engine;
@@ -271,14 +318,16 @@ async function play(game,signal,at,out) {
   const s=game.cur;
   await segment(game,signal,at,out,'M',{walk(){}});
   if(signal.stop)return;
-  signal.progress(n+2,n+4);await segment(game,signal,at,out,'N',courier(s),B.play);
+  signal.progress(n+2,n+4);const bank=await segment(game,signal,at,out,'N',courier(s),B.play);
   if(signal.stop)return;
   Object.assign(info,{cargo:s.run.count.cash||0,sound:game.audio.ctx?.state==='running' && !!(game.audio.set.sfx || game.audio.set.music),playLevel:e.level,full:s.show.full});
+  await compare(game,signal,at,out,'N',bank);if(signal.stop)return;
   signal.progress(n+3,n+4);
   game.state.load(fresh(B.drive.seed));
   const route=await driver(game);if(signal.stop)return;
-  await segment(game,signal,at,out,'Q',route,B.road);
+  const road=await segment(game,signal,at,out,'Q',route,B.road);if(signal.stop)return;
   info.fork=!!game.cur.ways.chosen;
+  await compare(game,signal,at,out,'Q',road);
 }
 
 // 浏览器没有公开面板的物理刷新率。只更新和只清屏时，连跳过的回调也数进去，去掉两头的极端值。
@@ -356,6 +405,8 @@ function report({ui,engine}, {rows,entry,info,log}) {
   const sec=fixed(entry.seconds), worst=round(entry.worst), n=entry.stalls, span=info.arrival/1000;
   const timing=[L(`进银行 ${sec} 秒`,`Entry ${sec}s`),L(`前 ${span} 秒 >${B.stall}ms 共 ${n} 帧 · 最长 ${worst}ms`,`First ${span}s · ${n} over ${B.stall}ms · Max ${worst}ms`),
     L(`装车 ${info.cargo} 捆`,`${info.cargo} bundles loaded`),info.sound?L('声音开','Audio on'):L('声音未开启','Audio off'),L(`共 ${round(info.seconds)} 秒`,`${round(info.seconds)}s total`)];
+  const first=info.streetFirst;
+  if(first)timing.push(L(`老街首帧 ${fixed(first.ms)}ms · 新程序/几何/贴图 ${first.pg}/${first.geo}/${first.tex}`,`Street first frame ${fixed(first.ms)}ms · new programs/meshes/textures ${first.pg}/${first.geo}/${first.tex}`));
   const screens=mean(rows.filter(r=>r.mode==='A').map(r=>r.screens)).toFixed(2);
   timing.push(L(`这一档每帧约画 ${screens} 遍屏幕`,`About ${screens} screens per frame at this setting`));
   timing.push(info.fork ? L('已驶入岔路','Fork taken') : L('未驶入岔路','Fork missed'));
@@ -367,6 +418,8 @@ function report({ui,engine}, {rows,entry,info,log}) {
   const data=rows.map(r=>[names[(modes+'LMNOPQR').indexOf(r.mode)],fixed(r.fps),fixed(r.slow),fixed(r.update),fixed(r.submit),round(r.calls),fixed(r.tris/1000),(r.pixels/1e6).toFixed(2),r.over,r.stalls]);
   const detail=rows.map(r=>live(r.mode) && r.n ? L(`清晰度平均 ${round(r.avgS*100)}% · 最低 ${round(r.minS*100)}%`,`Resolution avg ${round(r.avgS*100)}% · min ${round(r.minS*100)}%`) : '');
   const table=h('table',h('thead',h('tr',heads.map(v=>h('th',v)))),h('tbody',data.map(([name,...vals],i)=>h('tr',{className:rows[i].mode},h('th',h('b',rows[i].key),name,detail[i] && h('small',detail[i])),vals.map(v=>h('td',String(v)))))));
+  const compareHead=L('同路每百帧漏拍 · 正常 / 藏界面 / 静音 / 冻投影 / 100% 清晰度','Misses per 100 frames · Normal / No UI / Muted / Frozen shadows / 100% resolution');
+  const rates=['N','Q'].map(k=>k+'  '+Array.from(B.replay.order,(_,i)=>info.rates?.[k]?.[i]==null?'—':fixed(info.rates[k][i])).join(' / '));
   const slowHead=L('各段最慢帧 · 秒 / 间隔 / 函数内 / 新程序·几何·贴图 / 界面','Worst frames · s / gap / in game / new programs·meshes·textures / UI');
   const line=f=>[f.late ? f.key+L('补热',' warm') : f.key,f.sec.toFixed(2)+'s',fixed(f.ms),fixed(f.update+f.submit),[f.pg,f.geo,f.tex].join('·'),changed(f.mask)];
   const top=Array.from('NQR',k=>log.filter(f=>f.key===k).sort((a,b)=>b.ms-a.ms)[0]).filter(Boolean);
@@ -376,10 +429,12 @@ function report({ui,engine}, {rows,entry,info,log}) {
   const notes=engine.safety.notes?.map(n=>n.replace(/^gl · (shadow|main|post) · /,(_,key)=>'gl · '+phases[key]+' · '));
   const raw=[title,d.why,d.detail,timing.join(' · '),note,heads.concat(L('采样帧数','Frames'),'P95 ms',L('三角形','Triangles'),L('像素','Pixels'),L('预热程序','Warm programs'),L('补热程序','Late programs')).join('\t'),
     ...data.map((row,i)=>{const r=rows[i];return [r.key+' '+row[0]+(detail[i]?' '+detail[i]:''),...row.slice(1),r.n,fixed(r.p95),round(r.tris),round(r.pixels),r.warm??'—',r.late??'—'].join('\t');}),
+    compareHead,...rates,
     ...(notes?.length ? [L(`画面出错 ${engine.safety.count} 次`,`Render errors ${engine.safety.count}`),...notes] : []),
     device.join(' · '),L(`实玩画质 ${info.playLevel} 级`,`Play quality L${info.playLevel}`),slowHead+' · '+L(`更新 / 提交 / 函数外（含等待） / 清晰度 s / 主角 x / z · 共 ${log.length} 帧，每段实玩列最慢 ${B.copy[0]} 帧，其余列最慢 ${B.copy[1]} 帧`,`Logic / submit / outside (incl. waits) / scale s / player x / z · ${log.length} in all. Slowest ${B.copy[0]} per play test and ${B.copy[1]} of the rest`),
-    ...pick(log).map(f=>line(f).concat(fixed(f.update),fixed(f.submit),fixed(Math.max(0,f.ms-f.update-f.submit)),f.s.toFixed(2),fixed(f.x),fixed(f.z)).join('\t'))].join('\n');
-  const body=h('div.bench-sheet',h('strong',d.why,' ',h('em',d.detail)),h('div.bench-time',timing.map(line=>h('span',line))),table,h('div.bench-note',note),slow,h('div.bench-info',device.map(v=>h('span',v))));
+    L('末列为实玩提交明细 · 投影前 / 投影 / 场景其余 / 后期等（毫秒） / 缓冲新建、更新（字节） / 纹理更新像素','Play submit breakdown at end · prep / shadows / rest of scene / post etc. (ms) / buffer allocated, updated (bytes) / texture pixels updated'),
+    ...pick(log).map(f=>line(f).concat(fixed(f.update),fixed(f.submit),fixed(Math.max(0,f.ms-f.update-f.submit)),f.s.toFixed(2),fixed(f.x),fixed(f.z),...(f.main==null?[]:[fixed(f.prepare),fixed(f.shadows),fixed(f.main),fixed(f.post),f.alloc,f.bytes,f.texels])).join('\t'))].join('\n');
+  const body=h('div.bench-sheet',h('strong',d.why,' ',h('em',d.detail)),h('div.bench-time',timing.map(line=>h('span',line))),table,h('div.bench-note',note,h('div',compareHead),rates.map(t=>h('div',t))),slow,h('div.bench-info',device.map(v=>h('span',v))));
   return new Promise(resolve=>{
     ui.modal({ title,cls:'bench-result',body,buttons:[{text:L('复制文字','Copy text'),act:()=>{copy(raw,body.closest('.modal').querySelector('.btn'));return false;}},{text:L('回老街','Back to Old Street'),kind:'ghost'}],onclose:resolve });
   });
@@ -395,12 +450,24 @@ async function testBank(game,signal,at) {
     await play(game,signal,at,out);
     return out;
   } finally {
-    try { await game.cur?.exit?.(); } finally {
-      restore(); game.root.dataset.scene=game.name; input.setLayout(null); input.bot=bot;
-      ui.hud.replaceChildren(...hud); ui.screen.replaceChildren(...street); ui.fx.replaceChildren(); ui.toasts.replaceChildren(); ui.bannerEl.hidden=true;
-      audio.stopLoops(); if (Array.isArray(song)) audio.music(...song); if (Array.isArray(layers) && layers[0]===song?.[0]) audio.layers(...layers); cur._hum(); game._busy();
-      quality();
-    }
+    // 借回场景也要落幕。还原画质会重建后期，重新分批传资源，完整提交后再揭幕。
+    const back=async()=>{
+      try { await game.cur?.exit?.(); } finally {
+        restore(); game.root.dataset.scene=game.name; input.setLayout(null); input.bot=bot;
+        ui.hud.replaceChildren(...hud); ui.screen.replaceChildren(...street); ui.fx.replaceChildren(); ui.toasts.replaceChildren(); ui.bannerEl.hidden=true;
+        audio.stopLoops(); if (Array.isArray(song)) audio.music(...song); if (Array.isArray(layers) && layers[0]===song?.[0]) audio.layers(...layers); cur._hum(); game._busy();
+        quality();
+      }
+      if(signal.stop)return;
+      const {scene,camera}=cur,flex=e.flex;
+      try {
+        if(e.flexible){e.flex=new Flex();e.flex.enter(flex.key,'street',false);}
+        await e.warm(scene,camera,[],true);
+        if(signal.stop)return;
+        await raf();e.render(scene,camera,0);await raf();
+      }finally{e.flex=flex;}
+    };
+    if(signal.stop)await back();else await ui.wipe(back);
   }
 }
 

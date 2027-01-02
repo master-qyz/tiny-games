@@ -1,6 +1,6 @@
 // three r188 在 shadowMap.render 之前已经筛完主镜头、更新了实例缓冲和骨骼。趁还没开始画，把两台相机的数据都送好。
 import {Group,Vector3,ShaderLib} from 'three';
-import { PAD_RENDER as P } from '../data/tune/quality.js';
+import { ENTRY, PAD_RENDER as P } from '../data/tune/quality.js';
 
 const pos = new Vector3(), target = new Vector3();
 function cameraData(p,cam,state) {
@@ -22,6 +22,47 @@ function upload(r,t,slot) {
   if(!t || !t.version || t.isRenderTargetTexture || r.properties.get(t).__version===t.version)return;
   if(slot)r.padAccess.textures.setTexture2D(t,slot);else r.initTexture(t);
 }
+// 老街回场时合批外壳还在，店面画布、索引和贴图可能已释放。用正式的上传入口，分帧放在第一次全景之前。
+export async function streetAssets(e,scene,cam){
+  const r=e.renderer,access=r.padAccess,list=[],seen=new Set();
+  if(!access)return;
+  scene.traverseVisible(o=>{
+    if(o.geometry?.attributes?.position && o.material && (o.layers.test(cam.layers)||o.castShadow))list.push(o);
+  });
+  const next=()=>new Promise(requestAnimationFrame);
+  for(let i=0;i<list.length;){
+    await next();if(r.getContext().isContextLost())return;
+    const end=performance.now()+ENTRY.slice,stop=Math.min(i+ENTRY.street,list.length);
+    do{
+      const o=list[i++],g=access.objects.update(o);
+      if(g.index && access.attributes.get(g.index)?.version!==g.index.version){
+        access.bindingStates.reset();access.attributes.update(g.index,e.pad.gl.ELEMENT_ARRAY_BUFFER);
+      }
+      for(const m of [].concat(o.material)){
+        if(seen.has(m))continue;seen.add(m);
+        upload(r,m.map);
+        if(m.uniforms)for(const k in m.uniforms){const t=m.uniforms[k].value;if(t?.isTexture && t.isCanvasTexture)upload(r,t);}
+      }
+      if(o.isBatchedMesh){upload(r,o._matricesTexture);upload(r,o._colorsTexture);}
+    }while(i<stop && performance.now()<end);
+  }
+  await next();
+}
+// r188 的合批矩阵每个占四个 RGBA 像素。只传连续改动的那一段，首传、换纹理和跨多行仍走整张。
+export function matrixSlot(o,i,m){
+  const t=o._matricesTexture;
+  if(o.slotStart==null){o.slotStart=o.slotEnd=i;o.slotVersion=t.version;}
+  else {o.slotStart=Math.min(o.slotStart,i);o.slotEnd=Math.max(o.slotEnd,i);}
+  o.setMatrixAt(i,m);
+}
+export function matrixRange(o,version){
+  const t=o._matricesTexture;
+  if(o.slotStart==null)return;
+  const a=o.slotStart*16,b=(o.slotEnd+1)*16,w=t.image.width*4;
+  o.slotStart=null;
+  if(o.slotVersion!==version || t.updateRanges.length || Math.ceil(b/w)-Math.floor(a/w)>P.matrixRows)return;
+  for(let x=a;x<b;){const end=Math.min(b,(Math.floor(x/w)+1)*w);t.addUpdateRange(x,end-x);x=end;}
+}
 function buffers(p,r,o,g,cam){
   const idx=g.index,{attributes,bindingStates}=r.padAccess;
   if(idx && attributes.get(idx)?.version!==idx.version){
@@ -32,6 +73,7 @@ function buffers(p,r,o,g,cam){
   }else if(o.isBatchedMesh){
     if(o.prepareViews)o.prepareViews(r,cam,p.borrowed?null:p.light);
     else o.onBeforeRender(r,p.e.scene,cam,g,o.material);
+    if(o.slotStart!=null)matrixRange(o,r.properties.get(o._matricesTexture).__version);
     upload(r,o._matricesTexture,p.units-11);upload(r,o._indirectTexture,p.units-12);upload(r,o._colorsTexture);
   }
 }
@@ -92,6 +134,7 @@ export function installPass(p){
   };
   sm.render=function(lights,s,cam){
     if(!e.fastPath || s!==e.scene || cam!==p.main && cam!==p.mirror?.cam)return render.call(sm,lights,s,cam);
+    const timing=e.shadowCost,at=timing?performance.now():0;
     const main=cam===p.main, list=r.renderLists.get(s,main?0:1),a=p.data;
     if(main){
       access.casters=null;
@@ -105,23 +148,34 @@ export function installPass(p){
       }
     }
     cameraData(p,cam,r.padAccess.renderStates.get(s,main?0:1));a[35]=1;a[239]=a[243]=0;
+    const freeze=e.freezeShadow;
     let keep=false;
     const crop=main && p.light?.isSpotLight && p.light.map && !p.light.distance && !e.fullShadow;
     try{
       if(crop)focus(a,cam,p.light);
       if(main){
         const q=p.light?.shadow,heavy=s.userData.pose;
-        const bank=p.reuse && crop && lights.length===1 && heavy!=null && !s.userData.warming && !e.safety.frames && q.map?.width===q.mapSize.x;
+        const bank=!freeze && p.reuse && crop && lights.length===1 && heavy!=null && !s.userData.warming && !e.safety.frames && q.map?.width===q.mapSize.x;
         // 骨骼更新帧优先借用；如果连续两帧同样忙，也只借一次。下一帧必须重画。
         p.borrowed=bank && saved===q.map && (heavy || heavy===pose) && scale===a[35] && Math.max(Math.abs(x-a[239]),Math.abs(y-a[243]))<=P.reuse.margin;
         saved=null;
-        if(p.borrowed){
+        // 体检的冻结段首帧重画，以后保留这一张深度和当时的光源变换。镜子和主画面共用。
+        if(freeze && q?.map){
+          e.post.shadow=null;
+          p.borrowed=freeze.map===q.map;
+          if(!p.borrowed){
+            freeze.map=q.map;freeze.scale=a[35];freeze.x=a[239];freeze.y=a[243];freeze.matrix=a.slice(168,232);
+          }else{
+            a[35]=freeze.scale;a[239]=freeze.x;a[243]=freeze.y;root.children.length=0;
+          }
+        }else if(p.borrowed){
           a[35]=scale;a[239]=x;a[243]=y;root.children.length=0;
         }else if(bank){
           scale=a[35];x=a[239];y=a[243];pose=heavy;
           e.post.shadow=null;keep=true;
         }
       }
+      if(freeze?.matrix)a.set(freeze.matrix,168);
       if(main && p.light && !p.borrowed){
         // 屏外投进来的物体没有走过主镜头的 objects.update。按 three 的帧号去重，先把它们的几何和骨骼送好。
         for(const o of root.children){
@@ -133,13 +187,15 @@ export function installPass(p){
       const b=p.write();
       if(main && p.mirror?.quad?.visible){
         // 镜子也先走完 projectObject，完成两边实例缓冲上传，再投一次影，画完镜子才清主目标。
-        p.pending=lights;p.mirror._render(r,s,true);p.pending=null;
+        p.pending=lights;if(timing){const t=performance.now();timing(at,t,t);}p.mirror._render(r,s,true);p.pending=null;
         gl.bindBufferBase(gl.UNIFORM_BUFFER,0,b);
       }else{
+        const ready=timing?performance.now():0;
         if(!p.borrowed){
           shadows(main?lights:p.pending,p.main);
           if(keep)saved=p.light.shadow.map;
         }
+        if(timing)timing(at,ready,performance.now());
         if(e.safety.frames>0 && !s.userData.warming)e.safety.stage(gl,'shadow');
       }
       p.last=cam;p.lit=true;

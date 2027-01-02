@@ -2,6 +2,8 @@
 import * as T from 'three';
 import { ROAD_VIEW as K } from '../data/tune/escape.js';
 import { toyMat, ToyMaterial } from '../art/materials.js';
+import { inspectPad } from '../core/padSafety.js';
+import { matrixSlot } from '../core/padPass.js';
 import { thinGeo } from './pool.js';
 
 const m=new T.Matrix4(), box=new T.Box3(), tint=new T.Color(), view=new T.Frustum();
@@ -114,8 +116,11 @@ class Row {
     if(b.getGeometryIdAt(j)!==id)b.setGeometryIdAt(j,id);
     // 静止的街景不动就不重传矩阵纹理。动态车流用另一批。
     const a=b._matricesTexture.image.data,t=m.elements;
-    for(let k=0;k<16;k++)if(a[j*16+k]!==t[k]){b.setMatrixAt(j,m);break;}
-    if(this.colors)b.setColorAt(j,tint.fromArray(c.tint,i*3));
+    for(let k=0;k<16;k++)if(a[j*16+k]!==Math.fround(t[k])){matrixSlot(b,j,m);break;}
+    if(this.colors){
+      const col=b._colorsTexture.image.data,src=c.tint;
+      if(col[4*j]!==src[3*i] || col[4*j+1]!==src[3*i+1] || col[4*j+2]!==src[3*i+2])b.setColorAt(j,tint.fromArray(src,i*3));
+    }
   }
   end(){
     for(let i=this.n;i<this.old;i++)this.mesh.setVisibleAt(i,false);
@@ -267,7 +272,7 @@ export function warmRoad(g) {
     e.scene=s;
     for(const [cam,t] of [[g.camera,e.post.rt],[g.mirror.cam,g.mirror.rt]]){
       e.pad.begin(e.look,e.post.edge,g.camera);
-      r.setRenderTarget(t);r.render(s,cam);
+      r.setRenderTarget(t);inspectPad(e,'warm',()=>r.render(s,cam));
     }
   }finally{
     for(const restore of undo)restore();

@@ -1,13 +1,14 @@
 // 口袋、价钱加成、响声、伙计、手艺、路上本事、今晚卡、连环劫。人物表叫 CREW（data/kit.js），这里的数叫 MATE，免得重名
 export const KIT = {
+  ground:-4.5, spare:-14, point:5, again:3, apart:.16, // 落地物、空地放置的动作优先级；找回指针秒数、同句间隔、两句最短间隔
   big:2, small:2, buttons:3, lendAgain:3, // 两大两小，三个道具键，隔几晚再借
   sets:3, nameMax:[8,16],      // 存几套；名字最长 中文字/英文字母
-  jack:{ speed:1.3, seat:.35, v:3.6, atm:.82, safe:.82, piano:1.05, narrow:1.7, front:60, hit:1.5, stun:3.2, boxK:1.25, atmK:.8 }, // 推任何大件的速度倍数；支车几秒；手推车多快；三样的半径；多窄过不去；正面多少度内（一边）、多快能把扑过来的撞开、躺几秒；连柜子一起卖，比里面那件多两成半；大堂那台提款机里的钱是货单上那种的几成
+  jack:{ pri:-2, speed:1.3, seat:.35, v:3.6, atm:.82, safe:.82, piano:1.05, narrow:1.7, front:60, hit:1.5, stun:3.2, boxK:1.25, atmK:.8 }, // 推任何大件的速度倍数；支车几秒；手推车多快；三样的半径；多窄过不去；正面多少度内（一边）、多快能把扑过来的撞开、躺几秒；连柜子一起卖，比里面那件多两成半；大堂那台提款机里的钱是货单上那种的几成
   trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5, back:8, dmg:3, slow:.35 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨；脱钩砸身后几米内的警车、几点伤；慢动作几秒
   twin:{ lines:2, cutR:.8, cutT:1.2, see:5, again:4 },   // 几根缆；保安离缆多近、割多久会断（米、秒）；多远的缆绳会被盯上；割断以后几秒内不再去割
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
-  pair:{ quick:30, grab:2, crew:1.8, span:40, launch:62, clock:.28, light:.5, beat:.65, pitch:1.18, y:1.25, bits:9, say:1.35, hint:5, feed:2.1, catch:3.4, stride:2, wait:.34, bedGap:.08, spread:.32, fly:7, toss:8, roll:1.4 }, // 接力后快手秒数、收货、伙计、首次接力慢钟秒数（普通、用锅或弹走保安）、走钟倍率（一般、轻货），接货半径、碎货每几件接一件、集货等候和连弹间隔
-  wok:{ rest:-2, first:12, ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:2.35, coolFull:[3.5,5.4,7.45], right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
+  pair:{ face:.7, aim:2, quick:30, grab:2, crew:1.8, span:40, launch:62, clock:.28, light:.5, beat:.65, pitch:1.18, y:1.25, bits:9, say:1.35, hint:5, feed:2.1, catch:3.4, stride:2, wait:.34, bedGap:.08, spread:.32, fly:7, toss:8, roll:1.4 }, // 接力后快手秒数、收货、伙计、首次接力慢钟秒数（普通、用锅或弹走保安）、走钟倍率（一般、轻货），接货半径、碎货每几件接一件、集货等候和连弹间隔
+  wok:{ first:12, ahead:1, pick:1.5, r:.64, near:1.4, place:.35, pour:.4, heavyPause:.28, cool:2.35, coolFull:[3.5,5.4,7.45], right:.4, jump:.5, feast:.8, room:8, max:40, show:10,
     cost:1.5, quiet:[1.8,2.3,3.4], hear:14, chase:6, kick:.62, foot:1.08, topple:.38, toss:7, cone:.38, lip:1.47, spring:.62, rebound:.53, puff:.13,
     fly:.6, per:.03, gap:.07, landGap:.075, arc:8, rise:.25, trail:.15, reject:.46, scatter:2.2,
     // 入锅散成扇面，末件落下才压到底。大件多坐一拍
@@ -22,7 +23,7 @@ export const KIT = {
     bubble:1.05, steamSize:.43, steamUp:1.56, steamSpeed:.3, heat:.7, red:.14, hiss:12, bubbleVol:.55, ping:.82, chime:.048, rattle:.45,
   },
   tramp:{ r:.95, reach:16, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4,
-    best:6, heft:80, rest:-2, first:8, top:.36, jump:4.8, high:2.25, flight:.75, tail:.95, limit:1.55, stride:.25, lesson:8, hint:4, line:.12, ring:.09 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
+    best:6, heft:80, first:8, top:.36, jump:4.8, high:2.25, flight:.75, tail:.95, limit:1.55, stride:.25, lesson:8, hint:4, line:.12, ring:.09 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
   tray:{
     // 容量按背包小格取整。站稳或慢走、快走、冲刺每秒各几件；救盘时暂停
     capacity:[.5,.7,1], rate:3.5, walk:2, run:1, steady:2.3, notice:3200, short:1.2, again:3, full:-1,

@@ -5,6 +5,11 @@ import { KIT } from '../../../data/tune.js';
 import { PAIRS } from '../../../data/pairs.js';
 const K = KIT.pair, v = new Vector3();
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+/** 人脸朝着地上这件：手里有货时算专程来送，动作键才肯给它；背对、侧着都归身边别的东西 */
+export function facing(S,p) {
+  const P = S.player, x = p.x-P.pos.x, z = p.z-P.pos.z, d = Math.hypot(x,z);
+  return x*Math.sin(P.yaw)+z*Math.cos(P.yaw)>d*K.face;
+}
 export function link(S,key,p) {
   const q = PAIRS[key], k = S.api.kit, seen = S.state.d.seen, id = 'pair.'+key;
   const next = k.next ||= {}; if (next[key]>S.t) return;

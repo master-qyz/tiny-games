@@ -57,3 +57,35 @@ export function compareLight(a, b) {
   if (a.every(x => x >= 255 - PAD_RENDER.black)) return 'white';
   if (!(a.reduce((s,x,i) => s + Math.abs(x-b[i]), 0) <= PAD_RENDER.delta * a.length)) return 'light';
 }
+
+// 只包住体检幕内的同步试画。逐次取错会等驱动，计时、围栏测量和正常游戏绝不走这里。
+export function inspectPad(e,phase,draw) {
+  if(!e.checking || !e.fastPath)return draw();
+  const r=e.renderer,gl=e.pad.gl,s=e.safety,undo=[];
+  let material,mesh,where=phase;
+  const wrap=(o,k,fn)=>{
+    if(!o[k])return;
+    const old=o[k],own=Object.hasOwn(o,k);undo.push(()=>{if(own)o[k]=old;else delete o[k];});o[k]=fn(old);
+  };
+  function check(op){
+    const err=gl.getError();if(!err)return;
+    const p=gl.getParameter(gl.CURRENT_PROGRAM),prog=r.info.programs.find(x=>x.program===p);
+    const id=material?(material.name||material.type)+'#'+material.id:'—';
+    s.note('gl',['0x'+err.toString(16),e.kind,op,id,'P'+(prog?.id??'—'),mesh?.name||mesh?.type].filter(Boolean).join(' · '),where);
+    if(phase!=='warm')s.failed=true;
+  }
+  try {
+    check('entry');
+    wrap(r,'renderBufferDirect',fn=>function(cam,scene,g,m,o,group){
+      const prev=where;
+      where=phase==='warm'?'warm':m.isMeshDepthMaterial?'shadow':r.getRenderTarget()===e.post.rt?'main':'post';
+      material=m;mesh=o;
+      try {fn.call(r,cam,scene,g,m,o,group);check(o.isBatchedMesh?'multiDraw':'bind');}
+      finally {material=mesh=null;where=prev;}
+    });
+    for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','bufferData','bufferSubData','texImage2D','texSubImage2D','texStorage2D','blitFramebuffer','invalidateFramebuffer','clear']){
+      wrap(gl,k,fn=>function(...args){check('before '+k);const v=fn.apply(gl,args);check(k);return v;});
+    }
+    return draw();
+  }finally{for(let i=undo.length-1;i>=0;i--)undo[i]();}
+}

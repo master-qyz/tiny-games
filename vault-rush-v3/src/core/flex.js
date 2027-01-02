@@ -1,4 +1,4 @@
-// 手选档只改下一帧的视口。dt 是这次提交到下次回调的秒数，cpu 是这次提交连同更新的毫秒数。
+// 手选档在转场内改视口。dt 是这次提交到下次回调的秒数，cpu 是这次提交连同更新的毫秒数。
 import { FLEX as F } from '../data/tune/quality.js';
 import { prefs, setPref } from './prefs.js';
 
@@ -22,83 +22,113 @@ export class Flex {
   enter(key,kind,save=true) {
     this.reset();
     const entry=key===prefs.flex?.key ? prefs.flex.levels?.[kind] : null;
-    this.key=key;this.kind=kind;this.save=save;this.known=F.steps.includes(entry?.s);
-    this.ready=this.known && entry.clear && entry.s<1;
-    this.clear=!!this.ready;
-    this.move(this.known?F.steps.indexOf(entry.s):0);
+    // 旧记录只有比例，没有降档收益。哪怕安装包没换版本也从满幅重新量。
+    this.key=key;this.kind=kind;this.save=save;this.known=entry?.revision===F.revision && F.steps.includes(entry.s);
+    const level=this.known?F.steps.indexOf(entry.s):0;
+    this.block=this.known && entry.block || 0;
+    if(this.block)this.cause='other';
+    const next=entry?.next;
+    if(this.known && Number.isInteger(next?.to) && next.to>level && next.to<F.steps.length && next.rate>0 && next.span>0)this.check={...next,from:level};
+    this.ready=!!(this.known && !this.check && entry.clear && level);
+    this.clear=this.ready;
+    this.move(this.check?this.check.to:level);
   }
-  // 只在黑幕内试高一格。上局先要连续顺畅，试画也必须两次都留出余量。
+  // 冷启动只相信同一镜头的成对计时。切小后还赶不上一拍、或回到原尺寸也一样快，都不采信。
   async start(draw,hz) {
     if(!this.key || this.known && !this.ready)return;
     const level=this.level,up=this.ready;this.ready=false;
-    if(up)this.move(level-1);
-    let best=Infinity,worst=0;
-    for(let i=0;i<F.samples;i++){
-      const ms=await draw();
-      if(!(ms>0)){this.move(level);return;}
-      best=Math.min(best,ms);worst=Math.max(worst,ms);
-    }
+    const sample=async worst=>{
+      let t=worst?0:Infinity;
+      for(let i=0;i<F.samples;i++){
+        const ms=await draw();if(!(ms>0))return NaN;
+        t=worst?Math.max(t,ms):Math.min(t,ms);
+      }
+      return t*hz/1000;
+    };
     if(up){
-      if(worst*hz>1000*F.lift)this.move(level);
-      else this.probing=true;
-    }else this.move(fit(Math.sqrt(1000*F.budget/(best*hz))));
+      this.move(level-1,true);
+      if(!(await sample(true)<=F.lift))this.move(level);
+      return;
+    }
+    const before=await sample(false);if(!(before>=F.cold))return;
+    const to=fit(Math.sqrt(F.budget/before)),s=F.steps[to];
+    this.move(to);
+    const after=await sample(true);
+    this.move(level);
+    const ref=Math.min(before,await sample(false));
+    if(ref>=F.cold && after<=1 && after<=ref*(1-F.saving*(1-s*s)))this.move(to);
   }
-  remember(clear) {
-    if(!this.save || this.saved===clear)return;
-    this.saved=this.clear=clear;
-    const key=this.key,levels=key===prefs.flex?.key ? prefs.flex.levels : null,prev=levels?.[this.kind];
-    if(prev?.s===this.s && prev.clear===clear)return;
-    setPref('flex',{key,levels:{...levels,[this.kind]:{s:this.s,clear}}});
+  remember(clear,next=null,level=this.level) {
+    this.clear=clear;
+    if(!this.save || this.saved===clear && !next && this.stored===level && this.stopped===this.block)return;
+    this.saved=clear;this.stored=level;this.stopped=this.block;
+    const key=this.key,levels=key===prefs.flex?.key ? prefs.flex.levels : null,prev=levels?.[this.kind],s=F.steps[level];
+    if(prev?.revision===F.revision && prev.s===s && prev.clear===clear && prev.block===this.block && !prev.next && !next)return;
+    setPref('flex',{key,levels:{...levels,[this.kind]:{revision:F.revision,s,clear,block:this.block,next}}});
   }
   resume() {
     if(!this.key)return this.reset();
     this.move(this.level,this.probing);
   }
   reset() {
-    this.key=null;this.save=false;this.ready=false;
+    this.key=this.check=this.pending=null;this.save=this.ready=this.clear=false;this.block=0;
     this.wait.fill(F.climb);this.cause='';this.cool=0;this.bottomSlow=false;
     this.move(0);
   }
   move(level,up=false) {
-    this.saved=null;this.first=this.last=-Infinity;this.series=0;this.level=level;this.s=F.steps[level];this.probing=up;
-    this.age=this.observed=this.stable=this.n=this.missed=this.head=0;
+    this.saved=null;this.level=level;this.s=F.steps[level];this.probing=up;
+    this.age=this.observed=this.stable=this.n=this.missed=this.head=this.run=this.runN=this.runLost=0;
     if(up || !level)this.drops=0;
   }
-  // 回调间隔包含等垂直同步。整整漏一拍时只知道负载超过一拍，先看是不是紧接着又漏。
-  play(dt,cpu,hz) {
-    this.age+=dt;
-    if(dt>F.stall || cpu>=F.busy){this.stable=0;return;}
-    const beats=dt*hz;
-    this.observed+=dt;this.n++;
-    if(beats<=F.late){
-      this.stable+=dt;
-      // 偶尔漏一帧也可以记住当前比例，但绝不能把这当成有升档余量。
-      if(this.stable>=F.learn || this.observed>=F.learn && this.missed<=this.n*F.occasional){
-        this.bottomSlow=false;this.probing=false;
-        this.remember(this.level>0 && this.stable>=F.clear);
-      }
-      return;
-    }
-    this.stable=0;
-    if(this.probing){this.move(this.level+1);this.remember(false);return;}
-    if(this.clear)this.remember(false);
-    const gap=this.age-this.last;this.last=this.age;
-    this.missed++;
-    if(this.level>=floor){
-      this.bottomSlow=true;
-      if(gap>F.gap){this.first=this.age;this.series=0;}
-      if(++this.series>=F.repeated && this.age-this.first>=F.persistent && this.level===floor)this.move(floor+1);
-      return;
-    }
-    // 相邻两次漏拍或进门第一拍就大幅超时，按面积比直接落到能撑住的那格。
-    // 分散的偶发慢帧仍然要攒满一窗才只退一格。
-    this.times[this.head]=this.age;this.head=(this.head+1)%F.misses;
-    if(gap<=F.pair || this.age<=F.window && beats>=F.double){
-      this.move(Math.max(this.level+1,fit(this.s*Math.sqrt(F.budget/beats))));
-    }else if(this.missed>=F.misses && this.age-this.times[this.head]<=F.window)this.move(this.level+1);
+  // 演算器可立即切镜；主循环只记下一次入场要试哪格，画到一半绝不改视口。
+  plan(to,rate,span,cut) {
+    const from=this.level,next={to,rate,span};
+    if(cut){this.check={from,...next};this.move(to);}
+    else {this.pending=to;this.remember(false,next);}
   }
-  step(dt,cpu,hz) {
-    if(this.key && dt>0)return this.play(dt,cpu,hz);
+  play(dt,cpu,hz,cut) {
+    if(dt>F.stall || cpu>=F.busy){this.bottomSlow=false;this.stable=this.run=this.runLost=this.runN=0;return;}
+    const beats=dt*hz,late=beats>F.late,lost=late?Math.max(1,Math.round(beats)-1):0;
+    if(late){this.runN++;this.runLost+=lost;}else this.runLost=this.runN=0;
+    this.stable=late?0:this.stable+dt;this.run=late?this.run+dt:0;
+    this.bottomSlow=this.run>=F.burst;
+    if(this.pending!=null)return;
+    if(this.probing && cut && late){this.move(this.level+1);this.remember(false);return;}
+    this.observed+=dt;this.n++;
+    this.missed+=lost;
+    const rate=this.missed/this.n,check=this.check;
+    if(check){
+      if(this.observed+1e-8<check.span)return;
+      this.check=null;
+      if(rate>check.rate*F.gain){
+        this.block=check.rate;this.cause='other';
+        if(cut)this.move(check.from);else this.pending=check.from;
+        this.remember(false,null,check.from);return;
+      }
+      this.block=0;this.cause='';this.remember(false);
+      this.observed=this.missed=this.n=0;return;
+    }
+    if(this.probing && this.observed+1e-8>=F.learn){
+      this.probing=false;
+      if(rate>=F.share){this.pending=this.level+1;this.remember(false,null,this.pending);return;}
+    }
+    if(this.stable>=F.learn || this.observed+1e-8>=F.learn && rate<=F.occasional){
+      this.probing=false;this.remember(this.level>0 && this.stable>=F.clear);
+    }else if(late && this.clear)this.remember(false);
+    // 急剧过载时可在一次转场试到八成。七成五另需在八成持续漏拍，不能靠推算直接落底。
+    if(this.level===floor && this.run>F.persistent+1e-8 && !this.block){
+      this.plan(floor+1,this.runLost/this.runN,this.run,cut);return;
+    }
+    if(this.level<floor && !this.block && this.run>=F.burst && (cut || this.run>=F.learn)){
+      this.plan(floor,this.runLost/this.runN,this.run,cut);return;
+    }
+    if(this.observed+1e-8<F.learn)return;
+    const threshold=this.block?Math.max(F.heat,this.block*F.worse):F.share;
+    if(this.level<floor && rate>=threshold)this.plan(rate>=F.severe?floor:this.level+1,rate,F.learn,cut);
+    this.observed=this.n=this.missed=0;
+  }
+  step(dt,cpu,hz,cut=true) {
+    if(this.key && dt>0)return this.play(dt,cpu,hz,cut);
     // 没有场景和画布的独立对照沿用逐格策略。
     if(!(dt>0))return;
     this.age+=dt;

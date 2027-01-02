@@ -11,7 +11,7 @@ const K = KIT.steth, _v = new THREE.Vector3(), NUM = [L('没有', 'No'), L('一'
 
 export default class Steth {
   static order = 415; // 排在喇叭后面：喇叭只是不扣钟，声音还是有
-  constructor(S) { this.S = S; this.heard = {}; this.hearT = -9; this.n = { heard: 0, lost: 0 }; this.offer = { sec: K.listen - TAP, /* 前四分之一秒在分是点按还是按住，合起来正好一秒 */ ic: 'steth', touch: BTN.steth, verb: L('贴着门听听', 'Listen at the door'), sub: L('里面有什么', "What's in there"), tick: (dt) => this._tick(dt), done: () => this._done() }; }
+  constructor(S) { this.S = S; this.heard = {}; this.hearT = -9; this.n = { heard: 0, lost: 0 }; this.offer = { sec: K.listen - TAP, /* 前四分之一秒在分是点按还是按住，合起来正好一秒 */ ic: 'steth', touch: BTN.steth, verb: L('贴着门听听', 'Listen at the door'), sub: L('里面有什么', "What's in there"), valid: () => this._door()===this.d, tick: (dt) => this._tick(dt), done: () => this._done() }; }
   build() { this.o = wear(this.S.player.ch, 'chest', stethoscope(), { y: 0.28, z: 0.14, s: 0.9 }); }
   /** 够得着的、还没听过的那扇门 */
   _door() { const R = this.S.api.rooms, p = this.S.player.pos, d = R?.door(p.x, p.z, K.reach); if (!d) return null; const id = d.room?.id ?? d.room; return this.heard[id] || R.isOpen(id) ? null : d; }

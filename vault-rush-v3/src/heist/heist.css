@@ -139,6 +139,7 @@
 .hh-edge { --c: var(--red); transition: opacity .12s; position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; display: grid; place-items: center; color: #fff8e6; will-change: transform; } .hh-edge > .ic, .hh-edge .gi { position: relative; width: 27px; height: 27px; --i2: var(--c); } .hh-edge .gi .ic { display: block; width: 27px; height: 27px; } .hh-edge > b { position: absolute; top: 48px; font-size: 16px; line-height: 1.2; white-space: nowrap; text-shadow: var(--halo); }
 .hh-edge .hpt { position: absolute; inset: 0; border-radius: 50% 50% 3px 50%; background: radial-gradient(circle, rgba(255, 255, 255, .2), transparent 70%), var(--c); box-shadow: 0 0 0 2.500px #fff8e6, 0 0 12px 3px rgba(24, 10, 6, .38); }
 .hh-edge.aim { --c: var(--gold); color: #5a2408; z-index: 1; } .hh-edge.aim > b { color: #ffe2a0; } .hh-edge.aim .hpt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 3px var(--gold); animation: hhPing 1.3s ease-out infinite; } @keyframes hhPing { from { scale: 1; opacity: 1; } to { scale: 1.65; opacity: 0; } }
+.hh-edge.aim.find > b { background: #361e15e8; border-radius: 9px; padding: 0 6px; text-shadow: none; }
 .hh-edge.mark { --c: #a86a0c; } .hh-edge.mark > b { font-family: var(--body); font-size: var(--fs-2); } .hh-edge.mark.jam { --c: var(--red); } .hh-edge.mark.jam .hpt { animation: hhJam .3s ease-in-out infinite alternate; } @keyframes hhJam { to { filter: brightness(1.4); } } .hh-edge.mark.jam > b { color: #ffcb4d; }
 
 /* 引导与讲解：带票根的纸卡 */
@@ -250,7 +251,7 @@
 }
 
 /* 触屏手选。把常动的小块留在自己的层，票签和指针的外沿要留出阴影。 */
-.hh.smooth :is(.hh-pick,.hh-tip .pg,.hpt,.hh-stat .trk i,.hh-sta,.hh-total,.hh-stat,.hh-right,.hh-clock,.hh-radio),
+.hh.smooth :is(.hh-pick,.hh-tip .pg,.hpt,.hh-stat .trk i,.hh-sta,.hh-total),
 .touch:has(.sweep) .t-btn { will-change: transform; }
 .hh.smooth .hh-sta { will-change: transform, opacity; contain: strict; --arc: #8fe0ee; }
 .hh.smooth .hh-sta.low { --arc: #ff6a44; }
@@ -266,13 +267,13 @@
 .hh.smooth .hh-digit { display: inline-block; position: relative; vertical-align: top; width: 1ch; height: 1em; height: 1lh; overflow: clip; contain: strict; font-variant-numeric: tabular-nums; }
 .hh.smooth .hh-strip { display: block; text-align: center; height: 100%; will-change: transform; white-space: pre; }
 .hh.smooth .hh-hold { will-change: transform; }
-.hh.smooth :is(.hh-int,.hh-frac) { display: inline-block; vertical-align: top; will-change: transform; --dot: .5ch; }
+.hh.smooth :is(.hh-int,.hh-frac) { display: inline-block; vertical-align: top; --dot: .5ch; }
 .hh.smooth .fc .hh-strip { line-height: var(--fh); height: var(--fh); }
 .hh.smooth .fc .l .hh-strip { margin-top: calc(-.5 * var(--fh)); }
 .hh.smooth .hh-hold.k-bag .hpp { mask: none; }
 .hh.smooth .hh-hold.k-bag .hpp::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(100% - 2px), #35211b 0) 0 0 / calc(100% / var(--n)) 100%; }
 
 .hh.smooth .hh-dot { display: inline-block; vertical-align: top; height: 1em; height: 1lh; overflow: clip; }
-.hh.smooth .hh-dot > span { display: block; will-change: transform; }
+.hh.smooth .hh-dot > span { display: block; }
 .hh.smooth .fc :is(.fu,.fl) { will-change: transform; }
 .hh.smooth .fc .fl { transform: rotateX(0); }

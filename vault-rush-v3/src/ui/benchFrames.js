@@ -9,14 +9,35 @@ const blocks = [
 ];
 export const changed = mask => blocks.filter((_,i)=>mask & 1<<i).map(b=>b[1]).join('/') || '—';
 
-export function watch(game) {
+export function watch(game,detail=false) {
   const {ui,cur:s} = game, info = game.engine.renderer.info, {memory,programs} = info;
   // 按实际目标面积计数。镜子和全屏四边形会另进 render，投影只进 clear，解析不另算一次绘制。
   const r=game.engine.renderer,{render,clear}=r;
-  let pixels=0;
+  let pixels=0,begin=0,prepare=0,shadows=0,main=0,post=0,bytes=0,alloc=0,texels=0;
+  const e=game.engine,undo=[];
+  // 只在实玩分段计时。沿用 three 的场景和投影入口，不查驱动，不在每次绘制时读钟。
+  if(detail && e.fastPath){
+    const gl=r.getContext();
+    for(const k of ['bufferData','bufferSubData','texSubImage2D']){
+      const fn=gl[k],own=Object.hasOwn(gl,k);
+      undo.push(()=>{if(own)gl[k]=fn;else delete gl[k];});
+      gl[k]=function(){
+        const a=arguments;
+        if(k==='bufferData')alloc+=a[1]?.byteLength||+a[1]||0;
+        else if(k==='bufferSubData')bytes+=a[4]?a[4]*a[2].BYTES_PER_ELEMENT:a[2].byteLength;
+        else if(a.length>=9)texels+=a[4]*a[5];
+        return fn.apply(gl,a);
+      };
+    }
+    const old=e.shadowCost;
+    e.shadowCost=(t,u,v)=>{prepare+=u-t;shadows+=v-u;};
+    undo.push(()=>e.shadowCost=old);
+  }
   if(render)r.render=function(scene,camera){
     const t=r.getRenderTarget();pixels+=t?(t.viewport?t.viewport.z*t.viewport.w:t.width*t.height):game.engine.pw*game.engine.ph;
-    return render.call(r,scene,camera);
+    if(!detail || scene!==s.scene || camera!==s.camera)return render.call(r,scene,camera);
+    begin=performance.now();const result=render.call(r,scene,camera);
+    main=performance.now()-begin;return result;
   };
   if(clear)r.clear=function(...args){
     const t=r.getRenderTarget?.();if(t?.depthTexture?.compareFunction!=null)pixels+=t.width*t.height;
@@ -45,10 +66,16 @@ export function watch(game) {
     end(f) {
       if (observer) read(observer.takeRecords());
       if (f) Object.assign(f,{mask,pg,geo,tex});
+      if(detail && f){
+        post=Math.max(0,f.submit-main);main=Math.max(0,main-prepare-shadows);
+        Object.assign(f,{prepare,shadows,main,post,bytes,alloc,texels});
+      }
+      begin=prepare=shadows=main=post=bytes=alloc=texels=0;
       if(f?.pixels)f.screens=pixels/(game.engine.pw*game.engine.ph);
       pixels=mask=pg=geo=tex=0;
     },
     close() {
+      for(const restore of undo)restore();
       observer?.disconnect();if(render)r.render=render;if(clear)r.clear=clear;
       if (memory) info.memory=memory;
       if (push) Object.defineProperty(programs,'push',push); else if (programs) delete programs.push;

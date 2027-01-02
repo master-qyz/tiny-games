@@ -1,7 +1,8 @@
 // 渲染引擎：渲染器、画质分级、动态分辨率、镜头震动、环境反射。后期在 post.js，地面倒影在 reflect.js
 import * as THREE from 'three';
-import { PadSafety, sample, compareLight } from './padSafety.js';
+import { PadSafety, sample, compareLight, inspectPad } from './padSafety.js';
 import { Flex, flexKey } from './flex.js';
+import { streetAssets } from './padPass.js';
 import { PadFrame } from './padFrame.js';
 import { Post, LOOK } from './post.js';
 import { makeEnv, remakeEnvs } from './envs.js';
@@ -222,7 +223,7 @@ export class Engine {
   _verify(scene, camera) {
     const r = this.renderer, gl = this.pad.gl, p = this.post, old = new Post(r);
     try {
-      const at = performance.now(); this.render(scene,camera,0,false,true);
+      const at = performance.now(); inspectPad(this,'shadow',()=>this.render(scene,camera,0,false,true));
       if (!this.fastPath || gl.isContextLost()) return;
       const a = sample(gl);
       if (!this.level && !Number.isFinite(this.probeMs)) this.probeMs = performance.now() - at; // 已等到直出帧画完，最低档不用再读一次
@@ -251,6 +252,7 @@ export class Engine {
    */
   async warm(scene, camera, views = [], curtain = false, preview = false) {
     const R = this.renderer, jobs = [], rf = scene.userData.reflect, fast = this.fastPath; this.scene = scene; this.shadows();
+    const street=fast && this.kind==='street' && (curtain || preview);
     scene.userData.streetView?.(camera); // 趁黑幕先备好老街的投影索引和入批名单，开幕第一帧可以直接用。
     try {
       if (!this.post.warm) { this.post.compile(); this.post.warm = true; }
@@ -275,11 +277,14 @@ export class Engine {
         for (let i = 0; i < all.length; i += pack) {
           const batch = all.slice(i, i + pack); sub.traverse = visit => batch.forEach(visit);
           R.setRenderTarget(rt); jobs.push(this.fastPath ? this.pad.compile(sub, cam, cam !== camera, scene) : R.compileAsync(sub, cam, scene));
-          R.setRenderTarget(null); if (i + pack < all.length) await breathe();
+          R.setRenderTarget(null); if (i + pack < all.length) await (street ? new Promise(requestAnimationFrame) : breathe());
         }
       }
     } catch (e) { if (this.fastPath) this._fallback('compile'); console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
     let timer; const settled = await Promise.race([Promise.allSettled(jobs), new Promise((r) => { timer = setTimeout(r, P.timeout); })]); clearTimeout(timer);
+    if (street && this.fastPath && this._uploaded!==scene && !R.getContext().isContextLost()) {
+      await streetAssets(this,scene,camera);this._uploaded=scene;
+    }
     if (this.fastPath && !R.getContext().isContextLost()) {
       // 车库的镜头进门时才摆好，预编时不能抢占画布。
       const why = settled?.some(p => p.status === 'rejected') ? 'compile' : this.safety.check(R);
@@ -323,7 +328,7 @@ export class Engine {
     this.family=special?'special':name;
     if(this.flexible && this.pw && !this.fixedView)this.flex.enter(flexKey(this),this.family,!this.checking);
     else this.flex?.reset();
-    this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; this.blame = this.test = null; const o = this.stood[name];
+    this._uploaded=null;this.scene = null; this.kind = name; this.shadowAge = Infinity; this.resetPace(); this.probeMs = Infinity; this.cause = ''; this.blame = this.test = null; const o = this.stood[name];
     this.half = o?.half || false; this.capped = !this.touchAuto && !this.half && !!o?.cap;
     if (!this.auto) return;
     const saved = this.saved?.[name], l = Math.min(o?.l ?? (Number.isInteger(saved) && saved >= 0 ? saved : this.start ?? this.level), this.ceiling ?? P.top);
@@ -403,7 +408,7 @@ export class Engine {
   }
   _adapt(dt, cpu = 0) {
     if (document.hidden || this.frozen || !(dt > 0)) return;
-    if (this.flexible) { this.flex.step(dt,cpu,this.limit); this.cause=this.flex.cause; return; }
+    if (this.flexible) { this.flex.step(dt,cpu,this.limit,false); this.cause=this.flex.cause; return; }
     const f = this._fps, l = this.level, idle = performance.now() < this.calm;
     if (this.auto && !idle && l && this._hot(dt, cpu)) {
       this.cause = 'heat'; this.ceiling = l - 1; this._level(l - 1); return;

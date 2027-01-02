@@ -9,7 +9,7 @@
 //   alt：同一个点再挂抛键 { key:'throw', verb, touch, ic, sec（不写 = 点一下）, ready(t), done(t) }
 // 插件想“按住归我、点按照旧”用 hold 钩子，想把点按截走用 press 钩子，见 mods.js
 import { L } from '../i18n.js';
-import { TIP } from '../data/tune.js';
+import { TIP, KIT } from '../data/tune.js';
 export const TAP = 0.25; // 按多久才算按住
 
 export class Interact {
@@ -22,15 +22,19 @@ export class Interact {
   _ask(t) { t.mode = t.mode0; t.rd = t.ready(t); this.S.mods.call('prompt', t); t.dim = t.rd === 2; return t.rd; }
   /** 站的地方够得着的目标里挑一个 */
   _best(p, fx, fz) {
-    const S = this.S; let best = null, bs = 1e9;
+    const S = this.S; let best = null, bs = 1e9, face = null, fs = 1e9;
     for (let i = 0; i < this.list.length; i++) {
       const t = this.list[i]; if (t.gone) continue;
       if (!t.near && (Math.abs(t.x - p.x) > t.r || Math.abs(t.z - p.z) > t.r)) continue;
       const d = this.dist(t, p); if (d > t.r) continue; const rd = this._ask(t); if (!rd) continue;
       const dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1;
-      const s = d - t.pri * 0.6 - ((dx * fx + dz * fz) / l) * 0.3 * Math.min(1, l) + (rd === 2 ? 2 : 0) - (t === this.cur ? TIP.keep : 0);
+      // 灰色提示也往后排一档。手里有货或包满了，仍然能就地送走。
+      const pri = t.pri + (rd===2 && (S.api?.kit?.wok || S.api?.kit?.tramp) ? KIT.ground : 0);
+      const s = d - pri * 0.6 - ((dx * fx + dz * fz) / l) * 0.3 * Math.min(1, l) + (rd === 2 ? 2 : 0) - (t === this.cur ? TIP.keep : 0);
       if (s < bs) { bs = s; best = t; }
+      if (rd === 1 && !t.ground && s < fs && dx * fx + dz * fz > l * KIT.pair.face) { fs = s; face = t; }
     }
+    if (best?.ground && face && best.pri <= KIT.pair.aim) best = face; // 锅、床和货架在同一个方向，归货架
     return S.mods.fold('prefer', best) || null;
   }
   /** 差一点就够得着的 */
@@ -79,7 +83,7 @@ export class Interact {
   /** 插件的按住。返回真 = 这一帧还归它 */
   _plug(dt, b) {
     const S = this.S, s = this.spec, { q, t } = s;
-    if (t && (t.gone || this.dist(t, S.player.pos) > t.r * 1.3 || !this._ask(t))) { this.spec = null; return false; }
+    if (q.valid && !q.valid() || t && (t.gone || this.dist(t, S.player.pos) > t.r * 1.3 || !this._ask(t))) { this.spec = null; return false; }
     if (!b.down) { // 松手：不到 0.25 秒算点按，补上原来那一下；按住却没按满，提醒一声
       this.spec = null; if (s.held >= TAP) { S.hud?.nudgeHold(); return false; }
       this.cur = t; if (S.mods.first('press', t)) return true; if (t) { this._start(t, true); if (this.active && t.mode !== 'hold') { this.active = null; t.up?.(t, 0.05); } else if (this.active) { this.active = null; t.up?.(t, 99); S.hud?.nudgeHold(); } } return true;

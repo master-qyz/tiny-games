@@ -10,7 +10,7 @@ import { B } from '../../../art/characterKit.js';
 import { WokView } from './wokView.js';
 import { wear } from '../../../art/kitHero.js';
 import Jack from './jack.js';
-import { pace, link, nearby, pass } from './pairs.js';
+import { facing, pace, link, nearby, pass } from './pairs.js';
 import { Once, toolHint } from './teach.js';
 import { allowed, bulky, cooldown, edible, emptyPaws, feast, gather, parabola, seconds, serve, spillWok } from './wokCargo.js';
 
@@ -57,7 +57,7 @@ export default class Wok {
       lure:p => this.ready && nearby(S,p,this,KIT.pair.feed) ? this : null };
     this.o = springWok(); this._wear(); S.warm.push(this.o); this.view = new WokView(S);
     if (this.lv >= 2 && !S.run.kit.has.jack) { this.jack = new Jack(S); this.jack.movers(['atm']); }
-    this.target = S.interact.add({ x:0,z:0,y:2,r:K.near,kind:'wok',ic:'wok',mode:'tap',gone:true,
+    this.target = S.interact.add({ x:0,z:0,y:2,r:K.near,ground:true,kind:'wok',ic:'wok',mode:'tap',gone:true,
       near:() => this._range(), ready:(t) => this._ready(t), down:(t) => this._down(t),
       hold:(t,dt,held) => { if (this.jumping && t.mode === 'hold') { t.prog = Math.min(1,held/K.jump); if (t.prog >= 1) this._jump(); } },
       up:(t,held) => { if (this.jumping && held<K.jump && t.prog<1 && this.ready && this._ground() && this.near && S.phase==='play' && !S.player.held && !S.player.bag.length) this._load(); t.prog = 0; this.jumping = false; }, denied:(t) => S.floatP(t.sub || HOT,'info') });
@@ -104,7 +104,7 @@ export default class Wok {
     if (P.held?.drive && !(this.lv>=2 && S.run.kit.has.jack && bulky(P.held))) return this._no(bulky(P.held) ? L('大件要地牛和二级锅','Big loot needs a jack and Lv. 2 wok') : BAN);
     if (P.busy || P.grab) return this._no(L('腾出手再来','Free your paws first'));
     if (this.st !== 'pack') {
-      if (!this.near) return this._no(L('走近了才收得回','Get closer to pack it'));
+      if (!this.near) { S.hud.find(this,'wok',()=>this.st==='pack' || this.near); return this._no(L('走近了才收得回','Get closer to pack it')); }
       if (this.st === 'tip') return this._no(L('先扶正，汤要洒了','Right it first. Mind the soup!'));
       if (this.full && !this.cool) { this.key = S.input.btn(key); this.pressT = 0; return true; }
       this._pack(); return true;
@@ -135,10 +135,10 @@ export default class Wok {
     t.quiet = false;
     const S = this.S, P = S.player, h = P.held;
     if (S.interact.active === t && !this.jumping) return 1; // 按下已交货，松手前别顺便扫身旁的货架
-    t.pri = K.rest; // 锅跟床一样只搭把手：凉锅、不能炖、跳锅玩都排最后，身边的货架和门先来
+    t.pri = KIT.ground; // 锅跟床一样只搭把手：凉锅、不能炖、跳锅玩都排最后，身边的货架和门先来
     if (this.key) { t.verb = BTN.wokAll; t.touch = BTN.wokAll; t.sub = this.hint; t.prog = this.pressT/K.feast; return 2; }
     t.val = 0; t.sub = ''; if (!this.jumping) t.prog = 0;
-    if (this.st === 'tip') { t.pri = 0; t.verb = t.touch = BTN.wokUp; return 1; }
+    if (this.st === 'tip') { t.verb = t.touch = BTN.wokUp; return 1; }
     if (this.st !== 'down' || this.cook || this.cat || h?.kind === 'hook' || h?.drive && !bulky(h) && h.kind !== 'cart') return 0;
     if (!allowed(P,this.lv)) {
       if (h?.drive) return 0;
@@ -155,9 +155,9 @@ export default class Wok {
       if (this.device !== key) { this.device = key; this.hint = keyedText(toolHint(this.S,'wok',L('按住 {tool} 摆满汉全席','Hold {tool} for a feast'))); }
       t.sub = this.hint;
     }
-    if (!h && !P.bag.length && !this._tray() && this._ground()) { t.pri = 0; t.mode = 'hold'; t.touch = BTN.wokIn; t.verb = L('轻按收地货，按住弹回车','Tap for loose loot, hold to ride'); }
+    if (!h && !P.bag.length && !this._tray() && this._ground()) { t.mode = 'hold'; t.touch = BTN.wokIn; t.verb = L('轻按收地货，按住弹回车','Tap for loose loot, hold to ride'); }
     else if ((!h || h.kind==='tray') && !P.bag.length && !this._tray()) { t.mode = 'hold'; t.touch = BTN.wokFly; t.verb = L('跳进锅里弹回车尾','Hop in and fly back'); }
-    else { t.pri = h?.drive ? K.first : 0; t.mode = 'tap'; t.verb = t.touch = BTN.wokIn; }
+    else { t.pri = h?.drive ? K.first : facing(S,this) ? KIT.pair.aim : KIT.ground; t.mode = 'tap'; t.verb = t.touch = BTN.wokIn; }
     return 1;
   }
   _down(t) {

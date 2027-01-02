@@ -1,4 +1,5 @@
 // 通用数学 / 格式化工具
+import { KIT } from '../data/tune/kit.js';
 import { ECO } from '../data/tune/eco.js';
 import { EN, L, Z } from '../i18n.js';
 
@@ -75,6 +76,13 @@ export const mmss = (t) => {
   t = Math.max(0, t);
   return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 };
+
+// 一局里只给操作提示限频。进账、受伤和任务结果照报。
+export function freshHint(scene,text) {
+  const m=scene.hints, t=scene.t;
+  if(t-m.get(text)<KIT.again || t-m.last<KIT.apart) return false;
+  m.set(text,t); m.last=t; return true;
+}
 
 /** 极简事件总线 */
 export class Bus {

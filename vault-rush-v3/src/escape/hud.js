@@ -32,7 +32,7 @@ const play = (el, name) => { const [k, duration, easing = 'ease-out', iterations
 export class Hud {
   constructor(g) {
     this.g = g; this._c = new Map(); const run = g.run, hint = (name, cls) => h('div.eh-key.' + cls, key(name), h('span')); // 触屏、键盘、手柄三套提示都建好，换设备时图标自己换、样式表管显隐
-    this.dash = new Dash(Math.max(120, g.van.top0 * g.van.dispK * 1.42));
+    this.dash = new Dash(Math.max(120, g.van.top0 * g.van.dispK * 1.42),g.engine.coarse);
     this.el = h('div.eh', h('div.eh-scrim'), (this.splat = h('div.eh-cream')),
       (this.edgeL = h('div.eh-edge.l', h('div', raw(CHEV), raw(CHEV)))), (this.edgeR = h('div.eh-edge.r', h('div', raw(CHEV), raw(CHEV)))),
       (this.vig = h('div.eh-vig', { hidden: !!g.engine.coarse })),

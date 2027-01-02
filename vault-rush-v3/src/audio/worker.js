@@ -4,9 +4,14 @@ import { renderLoop } from './loops.js';
 import { rawSample } from './synth.js';
 
 const done = new Set(), key = (job) => job.slice(0, 3).join();
-let queue = [], busy = false;
+let queue = [], busy = false, playing = false;
 const step = () => {
-  let job; do job = queue.shift(); while (job && done.has(key(job)));
+  let job;
+  do {
+    const i=playing?queue.findIndex(j=>!j[3]):0;
+    if(i<0 && queue.length){busy=false;postMessage(null);return;}
+    job=i>0?queue.splice(i,1)[0]:queue.shift();
+  }while(job && done.has(key(job)));
   if (!job) { busy = false; postMessage(null); return; }
   done.add(key(job));
   const [k, a, b] = job;
@@ -14,4 +19,8 @@ const step = () => {
   postMessage([k, a, b, out], k === 'l' ? out.map((x) => x.data.buffer) : [out.buffer]);
   setTimeout(step, 0); // 让出一拍，好收新的清单
 };
-onmessage = (e) => { queue = e.data; done.clear(); if (!busy) { busy = true; step(); } };
+onmessage = ({data}) => {
+  if(typeof data==='boolean'){playing=data;if(!queue.length)return;}
+  else {queue=data;done.clear();}
+  if(!busy){busy=true;step();}
+};

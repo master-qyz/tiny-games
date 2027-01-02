@@ -61,7 +61,8 @@ export default class Parcel extends VanTools {
     if (key!=='tool') return false;
     const E = this.E, k = this.bag[0]; if (!k || E.over) return false;
     if (k === 'spring' && (E.van.air || E.fin.jumped)) { E.floatVan(L('落地再弹','Land first'), 'info'); return true; }
-    this.bag.shift(); E.relabel(); this.use(k);
+    if (k===this.lastKind && E.t-this.lastUse<K.double && (k==='pepper' || k==='goose' || k==='magnet')) { E.floatVan(L('刚用过，下一件留着','Just used one. Next one saved.'),'info'); return true; }
+    this.lastKind=k; this.lastUse=E.t; this.bag.shift(); E.relabel(); this.use(k);
     if (!E.rookie) this.gap = K.gap; // 拆了封也用了，下一拨警车来得快一点
     if (this.tip && E.tipNow === this.tip) { E.tipNow = null; E.tipEnd = 0; E.hud.setTip(null); E._showKey(null); }
     if (!E.state.d.seen.parcel) { E.state.d.seen.parcel = E.run.no || 1; E.state.touch(); }

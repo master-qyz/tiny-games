@@ -56,3 +56,15 @@ test('体检按目标面积折算屏数，两项各量四秒，之后恢复抗�
     assert.equal(rt.samples,4);assert.equal(renderer.shadowMap.autoUpdate,false);assert.equal(renderer.render,draw);assert.equal(renderer.clear,draw);
   }finally{performance.now=now;if(raf)globalThis.requestAnimationFrame=raf;else delete globalThis.requestAnimationFrame;}
 });
+
+test('合批矩阵初传完整，后续跨行分段；失去上下文、改动分散时不截断',async()=>{
+  const {matrixRange,matrixSlot}=await import('../src/core/padPass.js');
+  const {BatchedMesh,BoxGeometry,Matrix4,MeshBasicMaterial}=await import('three');
+  const b=new BatchedMesh(64,24,36,new MeshBasicMaterial()),g=b.addGeometry(new BoxGeometry()),m=new Matrix4();
+  for(let i=0;i<64;i++)b.addInstance(g);
+  const t=b._matricesTexture,w=t.image.width/4;
+  matrixSlot(b,1,m);matrixRange(b,undefined);assert.equal(t.updateRanges.length,0);
+  let v=t.version;matrixSlot(b,w,m);matrixSlot(b,w-1,m);matrixRange(b,v);
+  assert.deepEqual(t.updateRanges,[{start:(w-1)*16,count:16},{start:w*16,count:16}]);
+  t.clearUpdateRanges();v=t.version;matrixSlot(b,1,m);matrixSlot(b,63,m);matrixRange(b,v);assert.equal(t.updateRanges.length,0);
+});

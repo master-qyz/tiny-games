@@ -238,7 +238,12 @@ export class AudioMan {
   // ---------- 预热：首次播放前把素材合成好 ----------
   // 首选后台线程合成，主线程只收波形。线程起不来（宿主禁用 Worker）时退回主线程，趁空闲做，行动进行中自动让路
   /** 行动进行中传 true，标题 / 基地 / 转场 / 暂停传 false */
-  setBusy(on) { this._playing = !!on; }
+  setBusy(on) {
+    if(this._playing===!!on)return;
+    this._playing=!!on;
+    // 后台线程也服从行动中的清单，基地和结算的素材留到转场再接着做。
+    if(this._w)this._w.postMessage(this._playing);
+  }
   /** 合成顺序：标题 → 第一局金库 → 撤离 → 其余 */
   _fillQueue(first) {
     const q = [], sfx = (names) => { for (const n of names) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); }, loops = (names) => { for (const n of names) q.push(['l', n]); };
@@ -285,6 +290,7 @@ export class AudioMan {
         const [k, a, b, x] = data; if (this._stale(a)) return;
         if (k === 's') { if (!sfxCache.get(a)?.[b]) putSfx(a, b, x); } else if (k === 'l') { if (!loopReady(a)) putLoop(a, x); } else if (!isWarm(a, b)) putSample(a, b, x);
       };
+      if(this._playing)w.postMessage(true);
       w.postMessage(this._q);
     } catch { fail(); }
   }

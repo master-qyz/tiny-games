@@ -18,15 +18,15 @@ export default class Cape {
 
   // ---------------------------------------------------------------- 抖一下
   get spent() { return !!this.S.player.held && this.used >= K.carry; }
-  _sees(g, r = K.r) { const S = this.S, P = S.player.pos; return !(g.stun > 0) && !(g.pin > 0) && !OUT.has(g.state) && Math.hypot(g.x - P.x, g.z - P.z) < r && S.grid.los(g.x, g.z, P.x, P.z, 0.02, { h: 1.2 }); }
+  _sees(g) { const S = this.S, P = S.player.pos; return !(g.stun > 0) && !(g.pin > 0) && !OUT.has(g.state) && Math.hypot(g.x - P.x, g.z - P.z) < K.r && S.grid.los(g.x, g.z, P.x, P.z, 0.02, { h: 1.2 }); }
   tool() {
     const S = this.S, P = S.player, no = (t) => { S.audio.play('deny'); if (t) S.floatP(t, 'info', 0.85); return false; }; if (P.held?.drive) return no(L('先松开推车，才能抖布','Let go of the cart first'));
     if (P.grab || P.busy?.lock || this.st) return no(L('先忙完手上的事','Finish that first'));
     if (this.cd>0) return no(L(`红布再等 ${Math.ceil(this.cd)} 秒`,`Cape ready in ${Math.ceil(this.cd)}s`));
     if (this.spent) return no(L('抱货那次用过了，先放下货','Used your loaded flick. Put the loot down.'));
-    let b = null, bd = 1e9; for (const g of S.guards.list) if (this._sees(g, K.r + 2)) { const d = Math.hypot(g.x - P.pos.x, g.z - P.pos.z); if (d < bd) { bd = d; b = g; } } if (!b) return no(L('附近没人看', 'Nobody to impress'));
+    let b = null, bd = 1e9; for (const g of S.guards.list) if (this._sees(g)) { const d = Math.hypot(g.x - P.pos.x, g.z - P.pos.z); if (d < bd) { bd = d; b = g; } } if (!b) return no(L('走近保安再抖', 'Get closer to a guard'));
     const yaw = Math.atan2(b.x - P.pos.x, b.z - P.pos.z), G = S.grid, room = (s) => { let d = K.side; while (d > 0.3 && !G.los(P.pos.x, P.pos.z, P.pos.x + Math.cos(yaw) * s * (d + 0.4), P.pos.z - Math.sin(yaw) * s * (d + 0.4), 0.2)) d -= 0.1; return d; }, l = room(1), r = room(-1);
-    this.side = l >= r ? 1 : -1; const d = Math.max(l, r); this.yaw = yaw; this.x = P.pos.x + Math.cos(yaw) * this.side * d; this.z = P.pos.z - Math.sin(yaw) * this.side * d; if (P.held) this.used++;
+    this.side = l >= r ? 1 : -1; const d = Math.max(l, r); this.yaw = yaw; this.x = P.pos.x + Math.cos(yaw) * this.side * d; this.z = P.pos.z - Math.sin(yaw) * this.side * d; this.loaded=!!P.held; if (this.loaded) this.used++;
     const kit = S.api.kit;
     this.target = kit.wok?.lure(P.pos) || kit.tramp?.lure(P.pos);
     if (this.target) { this.x = this.target.x; this.z = this.target.z; }
@@ -36,7 +36,9 @@ export default class Cape {
   /** 举好了：看得见的全冲过来 */
   _call() {
     const S = this.S; let seen = 0; for (const g of S.guards.list) if (this._sees(g)) { const way = !!g.way && !S.alarm; if (way) seen++; S.guards.attract(g, this.x, this.z, K.rush); g.state = 'cape'; g.t = 0; if (g.fan) g.fan.mesh.visible = false; this.run.set(g, { t: 0, way, ux: 0, uz: 0, over: 0 }); }
-    if (this.run.size) S.audio.play('guardshout'); if (seen) S.noise(HAZARD.spotted, L('巡逻看见你了', 'A patrol saw that'), S.player.pos, 'spotted');
+    // 抬手到抖开之间，保安可能已经转过墙角，别白扣抱货那一次。
+    if (!this.run.size) { if (this.loaded) this.used--; this._off(); this.cd=0; S.floatP(L('没引到，走近再抖','No takers. Move closer.'),'info'); return; }
+    S.audio.play('guardshout'); if (seen) S.noise(HAZARD.spotted, L('巡逻看见你了', 'A patrol saw that'), S.player.pos, 'spotted');
   }
   /** 冲过来的那几步。冲过布就收不住脚 */
   drive(g, dt) {

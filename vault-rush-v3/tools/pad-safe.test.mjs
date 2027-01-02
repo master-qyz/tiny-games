@@ -55,3 +55,14 @@ test('混用普通、实例和镜中网格，切回标准画法恢复原钩子�
   }
   m.dispose();
 });
+
+test('幕内查出具体材质、程序和实例绘制，沿用按帧回退，试画和退出不留钩子',async()=>{
+  const {inspectPad}=await import('../src/core/padSafety.js');
+  let code=0;
+  const program={},gl={getError(){const v=code;code=0;return v;},getParameter:()=>program,drawElementsInstanced(){code=0x502;}};
+  const direct=()=>gl.drawElementsInstanced(),raw=gl.drawElementsInstanced,r={renderBufferDirect:direct,info:{programs:[{id:12,program}]}};
+  const e={renderer:r,safety:new PadSafety(),pad:{gl},fastPath:true,checking:true,kind:'heist'},draw=()=>r.renderBufferDirect(null,null,null,{name:'Gate',id:7,isMeshDepthMaterial:true},{type:'InstancedMesh'});
+  e.safety.arm();inspectPad(e,'warm',draw);assert.equal(e.safety.failed,false);
+  inspectPad(e,'shadow',draw);assert.equal(e.safety.failed,true);assert.match(e.safety.notes[1],/shadow.*0x502.*drawElementsInstanced.*Gate#7.*P12/);
+  assert.throws(()=>inspectPad(e,'warm',()=>{throw Error();}));assert.equal(gl.drawElementsInstanced,raw);assert.equal(r.renderBufferDirect,direct);
+});

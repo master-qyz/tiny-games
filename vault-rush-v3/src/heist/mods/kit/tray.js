@@ -76,7 +76,7 @@ export default class Tray {
     }
     if (t.sh?.type === 'gold' || t.liftOpen && t.shut === false || (t.loose && allowed(t.L?.type))) { t.rd = 0; return; }
     if (t.kind==='heavy' && t.rd===1 && !t.busy) return;
-    if (t.busy || t.kind === 'door' && t.rd === 1 || t.kind === 'heavy' || t.kind === 'statue') {
+    if (t.busy || t.kind === 'heavy' || t.kind === 'statue') {
       t.rd = 2; t.verb = keyedText(toolHint(this.S,'tray',L('先按 {tool} 放下茶盘', 'Press {tool} to set down the tray'))); t.sub = ''; t.val = 0;
     }
   }
@@ -90,12 +90,16 @@ export default class Tray {
     const h = P.held;
     if (h && range(P.pos,this.at)<=K.lift && clear(S,P.pos,this.at.x,this.at.z)) {
       const a = h.kind==='sack' ? h.h.map(q=>q.it) : h.kind==='stack' ? h.bars.concat(h.air || []).map(q=>q.it).concat(h.top ? [h.top.item] : []) : h.kind==='art' ? [h.item] : [];
-      if (a.length && a.every(it=>allowed(it.type)) && this._fits(a.reduce((n,it)=>n+slots(it),0))) {
+      if (a.length && a.every(it=>allowed(it.type))) {
+        const need=a.reduce((n,it)=>n+slots(it),0);
+        if (!this._fits(need)) { S.audio.play('deny'); S.floatP(this._no(need),'info'); return false; }
         for (const q of emptyPaws(S,null,true)) this._add(q.it,q.h,_b.set(q.x,q.y,q.z),true);
       }
     }
     if (P.held || range(P.pos, this.at) > K.lift || !clear(S, P.pos, this.at.x, this.at.z)) {
-      S.floatP(P.held ? L('先腾出双手', 'Free both paws first') : L('走到茶盘旁再端', 'Step up to the tray'), 'info', .9); S.audio.play('deny'); return false;
+      const far=range(P.pos,this.at)>K.lift || !clear(S,P.pos,this.at.x,this.at.z);
+      if (far) S.hud.find(this.at,'tray',()=>this.held || range(P.pos,this.at)<=K.lift && clear(S,P.pos,this.at.x,this.at.z));
+      S.floatP(far ? L('走到茶盘旁再端', 'Step up to the tray') : L('先放下手里的大件','Set down big loot first'), 'info', .9); S.audio.play('deny'); return false;
     }
     S.audio.play('pickup'); this._lift(); return true;
   }
@@ -172,7 +176,7 @@ export default class Tray {
   }
   _no(n) {
     const left = this.counter.cap-this.counter.slots;
-    return left<=0 ? L('盘满了，先送一趟','Tray full. Unload at the van.') : n ? L(`盘里剩 ${left} 格，这件要 ${n} 格`,`${left} slots left, this needs ${n}`) : '';
+    return left<=0 ? L('盘满了，先送一趟','Tray full. Unload at the van.') : n>left ? L(`盘里剩 ${left} 格，这件要 ${n} 格`,`${left} slots left, this needs ${n}`) : '';
   }
   _one(bag) {
     const S = this.S, p = S.player.pos; let best = null, dist = K.reach, short = Infinity;

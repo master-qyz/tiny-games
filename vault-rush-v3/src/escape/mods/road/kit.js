@@ -221,6 +221,7 @@ export default class RoadKit extends Gadget {
     this.all = [this,...keys.slice(1).map(n=>new Gadget(E,n))];
   }
   build() { super.build(); for (const g of this.all) if (g!==this) g.build(); }
+  rings() { for (const g of this.all) g._ring(); }
   buttons() { return Object.fromEntries(this.all.map(g=>[g.key,g.button()])); }
   tool(key='tool') { return this.all.find(g=>g.key===key)?.use() || false; }
   update(dt) {

@@ -41,6 +41,7 @@ export const PAD_RENDER = {
   // 道具细纹在远处、或一像素已经盖住多格噪声时淡出。木纹单算，脸和衣服用人物自己的参数。
   grain: { depth: [9, 16], cells: [1.45, 2.4], matte: [.7, .85] },
   aoWeights:[.6,.8], comparisons:[1,2,2,4], spread: .265, focus: 2.4, single: 1.65, haloSides: 16, far: [48,76], back: -.22, dark: .004,
+  matrixRows: 2, // 局部上传最多分两行，改动分散就一次传整张矩阵表
   reuse: { gap: .024, margin: .016 }, // 最多借上一拍的银行影图，镜头移动超出裁切余量就重画
   tileMap: 480, roadMap: .87, // 银行、老街每帧画的影图边长（各档可用 tile 加大），公路按比例小一点
   wall: 3.4, reach: 48, margin: .025, steps: 48,
@@ -55,13 +56,16 @@ export const PAD_RENDER = {
 };
 // 触屏自动档：幕布后的每段预算、一次试画的网格上限、警车数量和特写切换。
 // programs：保留无人使用的程序时，程序总数的上限。
-export const ENTRY = { programs: 300, slice: 8, pack: 64, compile: 32, idle: 5, cars: 8, near: .2, away: .18 };
+export const ENTRY = { programs: 300, slice: 8, pack: 64, street: 16, compile: 32, idle: 5, cars: 8, near: .2, away: .18 };
 
 // 触屏手选只缩主画面的视口。计时用秒，主线程用毫秒，清晰度按边长算。
 export const FLEX = {
   steps: [1,.95,.90,.85,.80,.75], sharp: 1.5,
-  floor: .80, budget: .98, double: 1.85, pair: .16, learn: 3, occasional: .03, clear: 16, lift: .82, samples: 2,
-  persistent: 3, gap: 1.25, repeated: 5, // 低于八成前要连续几秒都在漏，零星一两拍不算
+  floor: .80, budget: .98, learn: 3, occasional: .03, clear: 16, lift: .82, samples: 2,
+  // 两个等长窗口按每帧漏拍数核账。零星波动留余地；曾经无效，只有持续明显恶化才重测。
+  revision: 2, share: .06, gain: .7, heat: .18, worse: 1.8, severe: .85, burst: .3,
+  cold: 1.35, saving: .55, // 围栏含调度延迟，超一拍三成半才试；至少兑现预计像素节省的一半
+  persistent: 3, // 低于八成前要连续几秒都在漏，零星一两拍不算
   busy: 9, late: 1.35, stall: .08, window: .5, misses: 3,
   climb: 3, probe: 1, backoff: 2, maxWait: 30,
   drops: 3, compare: .5, rest: 30,

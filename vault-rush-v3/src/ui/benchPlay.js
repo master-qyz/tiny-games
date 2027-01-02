@@ -38,3 +38,30 @@ export async function driver(game) {
   for(let i=0;i<k.settle;i++){route.walk();game.step(BENCH.maxStep);}
   return route;
 }
+
+// 只记末段的车、人和相机。每项都按实时时间戳回放同一条路，周围的车流、守卫、声音、界面继续跑。
+export function trail(game,road) {
+  const s=game.cur,c=s.camera,p=road?s.van:s.player,path=[];
+  let i=0;
+  return {
+    save(t){
+      const pos=road?p:p.pos;
+      path.push({t,x:pos.x,z:road?p.s:pos.z,v:p.v,vx:p.vx,vz:p.vz,yaw:p.yaw,hp:p.hp,bust:s.police?.bust,run:s.input.bot.run,move:{...s.input.bot.move},
+        eye:c.position.clone(),q:c.quaternion.clone(),fov:c.fov});
+    },
+    reset(){i=0;},
+    update(dt,ms){
+      while(i+1<path.length && path[i+1].t<=ms)i++;
+      const a=path[i],b=path[i+1]||a,f=a===b?0:Math.max(0,(ms-a.t)/(b.t-a.t));
+      const x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f;
+      if(road){p.x=x;p.s=z;p.v=a.v;p.hp=a.hp;if(s.police)s.police.bust=a.bust;}else{p.pos.x=x;p.pos.z=z;p.vz=a.vz;}
+      p.vx=a.vx;p.yaw=a.yaw;
+      game.input.bot.move=a.move;game.input.bot.run=a.run;game.input.bot.action=false;
+      game.step(dt);
+      c.position.lerpVectors(a.eye,b.eye,f);c.quaternion.slerpQuaternions(a.q,b.q,f);
+      if(c.fov!==a.fov){c.fov=a.fov;c.updateProjectionMatrix();}
+      c.updateMatrixWorld();
+    },
+    get length(){return path.length;},
+  };
+}

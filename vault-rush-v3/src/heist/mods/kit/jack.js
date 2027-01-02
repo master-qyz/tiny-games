@@ -28,7 +28,7 @@ export default class Jack {
     for (const q of V.safes || []) { const list = q.boxes.filter((b) => !b.done); if (!list.length) continue; if (q.solid) q.solid.on = false; const p = this._add('safe', q, { mesh: q.o, base: Math.round(list.reduce((a, b) => a + S.take.unit(b.type), 0) * K.boxK), src: { ...list[0].src, kind: 'safe' } }); p.boxes = list; this.safes.push(p); for (const b of q.boxes) { b.big = true; b.door.mesh.userData.par = new THREE.Object3D(); } } // 柜子自己在场景里，翻开房间时别顺着它往上找到整个场景
     S.refreshPaths();
   }
-  _add(type, q, o) { const p = this.S.heavy.add({ type, x: q.x, z: q.z, yaw: q.yaw, r: K[type], slots: LOOT[type].slots, ...(type === 'atm' && { base: Math.round(this.S.take.unit(type) * K.atmK) }), ...o, onGrab: (e) => this._grab(e) }); p.home = true; return p; }
+  _add(type, q, o) { const p = this.S.heavy.add({ type, x: q.x, z: q.z, yaw: q.yaw, r: K[type], slots: LOOT[type].slots, ...(type === 'atm' && { base: Math.round(this.S.take.unit(type) * K.atmK) }), ...o, onGrab: (e) => this._grab(e) }); p.home = true; p.t.pri = K.pri; return p; }
   /** 柜门平时由实例化那一份画，柜子一动就只留柜子自己身上那扇 */
   _door(m) { const l = []; m.traverse((o) => { if (o.visible) l.push(o); }); for (const o of l) o.visible = false; this.S.level.doorBatch.refresh(m); for (const o of l) o.visible = true; }
   /** 头一回推动 */

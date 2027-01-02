@@ -32,3 +32,15 @@ test('银行只借一帧，不能跨切镜、预热、安全检查和换影图',
   scene.userData.warming=true;assert.equal(step(true),1);assert.equal(step(true),1);
   scene.userData.warming=false;p.reuse=false;assert.equal(step(true),1);assert.equal(step(true),1);
 });
+
+test('冻结段第一帧重画，镜头移动仍使用同一张，放开立即重画',()=>{
+  const main=new PerspectiveCamera(),scene={userData:{}},lamp=new SpotLight();
+  lamp.map={};lamp.shadow.map={width:1024};lamp.position.set(0,30,1);lamp.updateMatrixWorld();main.position.set(0,13,8);main.lookAt(0,0,0);
+  const state={setupLights(){lamp.shadow.updateMatrices(lamp);},setupLightsView(){},state:{lights:{state:{spotLightMap:[]}}}};
+  let n=0;
+  const sm={enabled:true,render(){n++;}},renderer={state:{},shadowMap:sm,padAccess:{renderStates:{get:()=>state}},renderLists:{get:()=>({opaque:[],transparent:[]})}};
+  const e={renderer,scene,post:{},fastPath:true,safety:{frames:0},cfg:PAD_MANUAL.ultra,shadowMapSize:2048,freezeShadow:{}};
+  const p={e,gl:{},data:new Float32Array(244),lightData(){this.data[168]=main.position.x;},main,write(){},reuse:true};installPass(p);
+  for(const x of [0,12,24]){main.position.x=x;main.updateMatrixWorld();sm.render([lamp],scene,main);assert.equal(n,1);assert.equal(e.post.shadow,null);assert.equal(p.data[168],0);}
+  e.freezeShadow=null;sm.render([lamp],scene,main);assert.equal(n,2);assert.equal(p.data[168],24);
+});

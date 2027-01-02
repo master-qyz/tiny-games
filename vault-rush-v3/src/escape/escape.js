@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ENTRY } from '../data/tune/quality.js';
 import { warmView } from '../core/warm.js';
 import { breathe, disposeTree, sliceWork } from '../core/engine.js';
-import { clamp, damp, lerp, makeRng, money } from '../core/util.js';
+import { clamp, damp, freshHint, lerp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { Cue } from '../ui/coach.js';
 import { COACH } from '../data/tune/story.js';
@@ -75,7 +75,7 @@ export class EscapeScene {
   }
 
   async enter({ run }) {
-    this.run = run; this.route = run.route; const R = (this.R = routeOf(this.route)), P = run.plan;
+    this.run = run; this.hints = new Map(); this.route = run.route; const R = (this.R = routeOf(this.route)), P = run.plan;
     this.rng = makeRng((run.seed ^ 0x5eed) >>> 0); this.rngLook = makeRng((run.seed ^ 0xd2e5) >>> 0); // 街景自己一串随机数：少摆几棵树，路障和警车一个都不变
     run.loadRatio ??= run.cargo.reduce((a, c) => a + (c.slots ?? LOOT[c.type].slots * (c.n || 1)), 0) / run.stats.vanSlots;
     this.scene = new THREE.Scene(); this.scene.add(this.camera);
@@ -304,7 +304,7 @@ export class EscapeScene {
     const act = b.action ? two(b.action) : [L('撒钱', 'Throw'), 'cash'];
     this.actOwn = !!b.action; this.input.setLabel('action', ...act);
     for (const key of TOOL_KEYS) this.input.setLabel(key,...two(b[key]));
-    this.hud?.labels(act[0],b); const tools = TOOL_KEYS.filter(k=>b[k]).join(); if (tools !== this._toolOn) { this._toolOn = tools; this.pops?.settle(); }
+    this.hud?.labels(act[0],b); this.api.roadkit?.rings(); const tools = TOOL_KEYS.filter(k=>b[k]).join(); if (tools !== this._toolOn) { this._toolOn = tools; this.pops?.settle(); }
   }
   throwCash() {
     if (this.throwCd > 0 || this.bayRemain < 0.06) { if (this.throwCd <= 0) this.ui.toast(L('车里没什么可扔的了', 'Nothing left to throw'), 'bad'); return; }
@@ -330,7 +330,7 @@ export class EscapeScene {
   get ramOK() { return !this.rookie || (!this.tipQ.length && !this.tipNow && this.t > 9) || this.t > 24; }
   slow(k, secs) { this.slowK = k; this.slowT = Math.max(this.slowT, secs); this.game.timeScale = k; }
   /** 车顶飘字：坏消息在左、好消息在右，一行压一行往上排（floats.js） */
-  floatVan(text, kind, size = 1, o = null) { this.pops.say(text, kind, size, o); }
+  floatVan(text, kind, size = 1, o = null) { if (kind!=='info' || o || freshHint(this,text)) this.pops.say(text, kind, size, o); }
   /** 掉了多少钱：半秒里的几笔合成一个数 */
   _minus(amt, label, size) { if (amt < ECO.minCash) return; this.pops.say((label ? label + ' ' : '') + '-' + money(amt,true), 'bad', size, label ? { key: 'lost ' + label, n: amt, fmt: (n) => `${label} -${money(n,true)}` } : { key: 'lost', n: amt, join: FLOAT.join, fmt: (n) => '-' + money(n,true) }); }
   /** 面包车头顶在屏幕上的位置 */

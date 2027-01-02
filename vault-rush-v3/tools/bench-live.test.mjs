@@ -20,3 +20,21 @@ test('走位满帧也不能盖住任一实玩段的一帧超时或短暂降清�
     assert.doesNotMatch(both,/接近|near the frame cap/i);
   }
 });
+
+test('两段对照在加时内，按限帧逐次算漏拍',async()=>{
+  const {missed}=await import('../src/ui/bench.js'),k=B.replay;
+  assert.equal(k.order,'AGSEF');assert.ok(k.span-k.settle>=2000);
+  assert.ok(k.span*k.order.length*2<k.limit && k.limit<=25000);assert.ok(B.live.limit<=200000);
+  for(const hz of [30,60])assert.deepEqual([.8,1,1.49,1.51,2,3,4].map(n=>missed(1000*n/hz,hz)),[0,0,0,1,1,2,3]);
+});
+test('对照重走相同主角和镜头路径，按时间插值，不靠帧号',async()=>{
+  const {trail}=await import('../src/ui/benchPlay.js'),{PerspectiveCamera}=await import('three');
+  for(const road of [true,false]){
+    const camera=new PerspectiveCamera(),m={x:0,z:0,s:0},input={bot:{move:{}}},g={input,cur:{input,camera,van:m,player:{pos:m}},step(){}};
+    const path=trail(g,road);path.save(0);m.x=camera.position.x=10;path.save(100);
+    for(let i=0;i<3;i++){
+      path.reset();path.update(.01,20);assert.equal(camera.position.x,2);assert.equal(m.x,2);
+      path.update(.02,100);assert.equal(camera.position.x,10);assert.equal(m.x,10);
+    }
+  }
+});

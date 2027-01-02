@@ -120,3 +120,14 @@ test('同种子整趟复现，机器人确实会捡、会用', async () => {
   }
   assert.deepEqual(await run(),await run());
 });
+
+test('连按不覆盖刚撒的胡椒粉、大鹅、磁铁，换件照用',async()=>{
+  for(const k of ['pepper','goose','magnet']) {
+    const E=await scene(), P=E.api.parcel; P.take(k); P.take(k); P.tool(); E.t+=.18; P.tool();
+    assert.deepEqual(P.bag,[k],k); E.t+=1; P.take('banana'); P.tool(); P.tool(); assert.equal(P.bag.length,0); E.exit();
+  }
+});
+test('落地再弹和路上冷却提示三秒内只说一次',async()=>{
+  const E=await scene(), P=E.api.parcel, said=[]; E.pops.say=s=>said.push(s); P.take('spring'); E.van.air=true;
+  P.tool(); E.t+=.2; P.tool(); E.t+=3; P.tool(); assert.deepEqual(said,['落地再弹','落地再弹']); E.exit();
+});

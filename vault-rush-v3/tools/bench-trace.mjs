@@ -1,4 +1,5 @@
 // 空壳显卡保留程序编译、反射和查询。只测主线程和网页，不能拿这里的帧率判断真机像素余量。
+// --live --quality=ultra --rate=1 跑体检实玩，记录两段网页开销
 // --order=ABCDEFGHIJK 复跑旧版对照，--silent 不解锁音频，--play=120 真玩，--sheet 拍体检单，--levels 检查升降档。一次一页。
 import {launch,cli} from './drive.mjs';
 import {writeFileSync,mkdirSync} from 'node:fs';
@@ -20,15 +21,17 @@ function shell(){
       bytes+=size;if(target===this.ELEMENT_ARRAY_BUFFER)index+=size;
     };
     else if(/^tex(Sub)?Image/.test(k))gl[k]=function(...args){
-      const data=args.find(x=>x?.byteLength||x?.width);tex+=data?.byteLength||data?.width*data?.height*4||0;
+      const data=args.find(x=>x?.byteLength||x?.width);
+      if(k==='texSubImage2D' && args.length>=9 && data?.BYTES_PER_ELEMENT && args[6]===this.RGBA)tex+=args[4]*args[5]*4*data.BYTES_PER_ELEMENT;
+      else tex+=data?.byteLength||data?.width*data?.height*4||0;
     };
     else if(!/^(create|get|is|check|compile|attach|shader|bindAttribLocation)/.test(k))gl[k]=empty;
   }
   window.gpuSample=()=>{const r={bytes,tex,index,links};bytes=tex=index=links=0;return r;};
   Object.defineProperty(navigator,'clipboard',{value:{writeText(t){window.copied=t;}}});
 }
-const g=await launch({params:(a.quality?'fresh&q='+a.quality+'&':'fresh&pad=1&q=auto&')+(a.sheet?'bench':'debug&mode=free&noloop'+(a.play?'&intro=1':'')),init:shell,touch:true,scale:2,w:834,h:1194,lang:a.lang||'zh'});
-const p=g.page,c=await g.ctx.newCDPSession(p),send=(k,v)=>c.send(k,v),events=[],names=/^(?:Paint|Layout|UpdateLayoutTree|PrePaint|CompositeLayers|Layerize|Commit|TimerFire|FireIdleCallback|MinorGC|MajorGC|TimeStamp|FunctionCall|EventDispatch|RasterTask|FireAnimationFrame|RunMicrotasks)$/;
+const g=await launch({params:(a.quality?'fresh&q='+a.quality+'&':'fresh&pad=1&q=auto&')+(a.sheet?'bench':'debug&mode=free&noloop'+(a.play||a.live?'&intro=1':'')),init:shell,touch:true,scale:2,w:834,h:1194,lang:a.lang||'zh'});
+const p=g.page,c=await g.ctx.newCDPSession(p),send=(k,v)=>c.send(k,v),events=[],names=/^(?:Paint|Decode Image|ImageDecodeTask|DecodeImage|Layout|UpdateLayoutTree|PrePaint|CompositeLayers|Layerize|Commit|TimerFire|FireIdleCallback|MinorGC|MajorGC|TimeStamp|FunctionCall|EventDispatch|RasterTask|FireAnimationFrame|RunMicrotasks)$/;
 c.on('Tracing.dataCollected',({value})=>{for(const e of value)if(names.test(e.name)&& (e.dur||e.args?.data?.message==='vr'))events.push([e.ts,e.tid,e.name,e.dur,e.args?.data?.functionName||e.args?.data?.type||e.args?.data?.timerId]);});
 function install(){
   const V=__vr,E=V.engine,R=E.renderer,I=R.info,A=V.audio;
@@ -41,7 +44,8 @@ function install(){
     dom={};console.timeStamp('vr');
     const S=V.cur;
     f={stamp,mode,t:performance.now(),cpu:0,phase:S.phase,time:S.t,clock:S.time,guards:S.guards?.list.length,alarm:S.alarm,cargo:S.run?.cargo?.length,rooms:S.run?.rooms?.opened,drilled:S.run?.rooms?.drilled,level:E.level,fast:E.fastPath,pump:0,sound:0};
-    data.push(f);
+    if(/^[NQ]./.test(mode))Object.assign(f,{hidden:V.ui.root.hidden,mute:!A.set.sfx&&!A.set.music,frozen:!!E.freezeShadow,scale:E.flex?.s,x:S.player?.pos.x??S.van.x,z:S.player?.pos.z??S.van.s,over:S.over});
+    f.borrowed=E.pad?.borrowed;data.push(f);
   };
   const finish=()=>{f.cpu=performance.now()-f.t;f.calls=I.render.calls;f.tris=I.render.triangles;f.prog=I.programs.length;f.geo=I.memory.geometries;f.textures=I.memory.textures;};
   for(const k of ['_pump','update','play']){
@@ -100,7 +104,7 @@ try{
     const order=a.order||'ABCDEFGHIJK';console.log('开始',order,a.play);
     await p.route('**/src/ui/bench.js*',async route=>{
       const res=await route.fetch(),s=await res.text();
-      const body=s.replace('function frame(game,mode,ms,route) {','function frame(game,mode,ms,route) {startFrame(performance.now());');
+      const body=s.replace('function frame(game,mode,ms,route) {','function frame(game,mode,ms,route) {'+(a.live?'setMode(mode);':'')+'startFrame(performance.now());');
       await route.fulfill({response:res,body});
     });
     await p.evaluate(install);
@@ -108,7 +112,14 @@ try{
     if(a.css)await p.addStyleTag({content:a.css});
     await send('Emulation.setCPUThrottlingRate',{rate:+a.rate||4});
     await send('Tracing.start',{categories:'devtools.timeline,blink.user_timing,v8,disabled-by-default-devtools.timeline.frame',transferMode:'ReportEvents'});
-    if(a.play)await p.evaluate(n=>runBot(n),+a.play);
+    if(a.live){
+      await p.evaluate(()=>{__vr.engine.frozen=false;__vr.checkup();});
+      await p.waitForFunction(()=>document.querySelector('.bench-result')||!__vr.bench,null,{timeout:210000});
+      if(!await p.locator('.bench-result').count())throw Error('没有体检单');
+      await p.waitForTimeout(550);await p.screenshot({path:path+'-sheet.png',scale:'css'});
+      await p.locator('.bench-result .btn').first().click();
+      writeFileSync(path+'.txt',await p.evaluate(()=>copied));
+    }else if(a.play)await p.evaluate(n=>runBot(n),+a.play);
     else {
       const rows=await p.evaluate(async order=>{
         const V=__vr, {measure,borrow}=await import('/src/ui/bench.js'),{BENCH}=await import('/src/data/tune/bench.js');

@@ -1,5 +1,6 @@
 // 给真正会画出来的组合各画一次。借用网格和灯，不改父子关系，也不把藏着的灯加进来。
 import * as THREE from 'three';
+import { inspectPad } from './padSafety.js';
 import { ENTRY } from '../data/tune/quality.js';
 import { sliceWork } from './engine.js';
 
@@ -94,7 +95,7 @@ export async function warmView(S, camera = S.camera, target = S.engine.post.rt, 
   // 同一张脸的远近几何不能在同一批里互相覆盖。
   try {
     for (const items of [list, other]) for (let i = 0; i < items.length; i += ENTRY.pack) {
-      submit(S, view, camera, target, lights, items.slice(i, i + ENTRY.pack), drawn);
+      inspectPad(E,'warm',()=>submit(S, view, camera, target, lights, items.slice(i, i + ENTRY.pack), drawn));
       if (E.fastPath && E.pad.fault) throw Error('试画失败');
       const wait = pause(); if (wait) await wait;
     }

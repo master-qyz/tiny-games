@@ -13,7 +13,7 @@ import { LOOT, METHODS } from '../data/loot.js';
 import { BTN, TEXT, TOOL_KEYS } from '../data/kit.js';
 import { BAG } from '../data/gear.js';
 import { TIME, TIP } from '../data/tune/heist.js';
-import { PRICE } from '../data/tune/kit.js';
+import { PRICE, KIT } from '../data/tune/kit.js';
 import { nowK } from '../game/price.js';
 import { L } from '../i18n.js';
 import { move, number, wheel } from './hudMotion.js';
@@ -154,7 +154,13 @@ export class Hud {
   /** 斜纹那一层：用裁的，不能压扁，不然纹路会糊 */
   clip(k, el, v) { v = Math.round(clamp(v, 0, 1) * 200) / 2; if (this.c[k] === v) return; this.c[k] = v; if(this.fast)move(el,`translateX(${v-100}%)`);else el.style.clipPath = `inset(0 ${100 - v}% 0 0)`; }
   /** 重放一次动效（名字见 FX） */
-  kick(el, name) { if (FX[name]) play(el, name); }
+  kick(el, name) {
+    // 装车事件和货款读数会在同一拍请求相同的弹动。后一段本来就盖住前一段，复用动画从头播。
+    if(this.fast && el===this.e.total && name==='pop'){
+      if(this.cashPop?.playState==='running'){this.cashPop.currentTime=0;return;}
+      this.cashPop=play(el,name);
+    }else if(FX[name])play(el,name);
+  }
 
   _keys() {
     this.toolText = {}; const k = (n, t, mouse) => h('span', key(n, { mouse }), TOOL_KEYS.includes(n) ? (this.toolText[n] = document.createTextNode(t)) : t);
@@ -272,7 +278,7 @@ export class Hud {
   // ---------- 提示票签 ----------
   _tip(dt) {
     const S = this.S, E = this.e, t = S.interact.cur, el = E.tip, P = S.player, H0 = P.held, I = S.input, A = S.interact.alt; this.tipR = null;
-    const q = t && !t.plug ? S.interact.offer : null, tap = q && !t.dim && (t.mode === 'dual' ? t.tap : t.mode === 'tap' ? t.verb : null); // 插件要“按住”：点按还有用的写两行，没用的只写按住那行
+    const q = !t?.plug ? S.interact.offer : null, tap = q && t && !t.dim && (t.mode === 'dual' ? t.tap : t.mode === 'tap' ? t.verb : null); // 插件要“按住”：点按还有用的写两行，没用的只写按住那行
     const grab = S.phase === 'play' && P.grab;
     if (grab) {
       if (E.mash.hidden || this._touchMash !== I.touch) {
@@ -317,7 +323,7 @@ export class Hud {
     move(el,`translate(${this._tx.toFixed(1)}px,${this._ty.toFixed(1)}px)`); if (el.hidden) el.hidden = false; this._tipR = this.tipR = [x - 4, y - 4, x + w + 4, y + hh + 4];
   }
   /** 灰着的目标被插件接过去按住：触屏按钮上写插件的字 */
-  _offer(q, t) { const o = (this._q ||= { prog: 0 }); o.touch = q.touch || q.verb; o.ic = q.ic || t.ic; return o; }
+  _offer(q, t) { const o = (this._q ||= { prog: 0 }); o.touch = q.touch || q.verb; o.ic = q.ic || t?.ic; return o; }
   /** 触屏按钮和按键栏上的字和图标。插件的 label 每 0.1 秒问一遍，没人要才用自己的 */
   _labels(dt, t, H) {
     const S = this.S, I = S.input, M = S.mods, lk = S.crack.lock, g = S.player.grab, A = S.interact.alt, drive = !!H?.drive;
@@ -411,15 +417,20 @@ export class Hud {
     if (el === this.e.arrow && this.delivery) this.delivery.draw(sx, sy, W);
     const a = (inside ? 1.5708 : _p.z > 1 ? Math.atan2(dy, dx) : Math.atan2(_p.y - sy, _p.x - sx)).toFixed(2); if (el._a !== a) { el._a = a; el._pt.style.transform = `rotate(${a - 0.7854}rad)`; } this.txt(lt, label); // 水滴的尖角本来朝右下 45 度
   }
+  // 找回道具沿用金色水滴，和车尾、钢索一起避让，走近即撤。
+  find(at,ic,done) { this.guide={ x:at.x, z:at.z, ic, done, end:this.S.t+KIT.point }; }
   _edges(dt) {
     const S = this.S, v = S.van.at, P = S.player, p = P.pos, E = this.e, D = (x, z) => `${Math.round(Math.hypot(x - p.x, z - p.z))}m`;
     if (S.phase !== 'play' || P.grab) { hide(E.arrow); hide(E.mark); hide(E.goal); return; }
     this.placed = this.tipR ? [this.tipR] : [];
     // 引导目标优先：在画面外时给一个金色指针
-    const g = S.tut.goal, load = !!(P.held && !P.held.empty || P.bag.length); if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else hide(E.goal);
+    if (this.guide && (this.guide.end<=S.t || this.guide.done())) this.guide=null;
+    const g = S.api.coach?.active ? S.tut.goal : this.guide || S.tut.goal, load = !!(P.held && !P.held.empty || P.bag.length);
+    this.cls('finder',E.goal,'find',g && g===this.guide);
+    if (g) { if (this.set('gi', E.goalI, g.ic)) E.goalI.replaceChildren(icon(g.ic)); this._edge(E.goal, g.x, g.z, 0.6, D(g.x, g.z), E.goalT, dt); } else hide(E.goal);
     // 面包车：手里有货指车尾，空手（或已经在车旁）指驾驶座
     if (this.delivery) this._edge(E.arrow, v.x, v.rear, S.van.mouth.y, D(v.x,v.rear), E.arrowT, dt);
-    else if (g && (!load || g.ic === 'tab_van')) hide(E.arrow);
+    else if (g && g!==this.guide && (!load || g.ic === 'tab_van')) hide(E.arrow);
     else { const dr = v.door, seat = !load || Math.hypot(dr.x - p.x, dr.z - p.z) < 3.4, x = seat ? dr.x : v.x, z = seat ? dr.z : v.rear + 1.5; this._edge(E.arrow, x, z, 0, D(x, z), E.arrowT, dt); }
     const d = S.heavy.drag.find((q) => q.s.state === 'jam') || S.heavy.drag[0];
     if (d) this._edge(E.mark, d.s.x, d.s.z, 3, d.s.state === 'jam' ? L('卡住！踹它', 'Stuck! Kick it') : `${Math.round((d.done / d.len) * 100)}%`, E.markT, dt, true); else hide(E.mark);

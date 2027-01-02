@@ -58,22 +58,22 @@ export default class Hammer {
   }
   tool(key) {
     const S = this.S, P = S.player; if (!key && S.run.kit.tool !== 'hammer') return false;
-    if (!free(P) || this.back || this.fall || S.api.chase?.carrying) { S.audio.play('deny'); S.floatP(this.back || this.fall ? WAIT : P.held ? FIRST : L('先忙完手上的事','Finish that first'),'info',.9); return true; }
+    if (!free(P) || this.back || this.fall || S.api.chase?.carrying) { S.audio.play('deny'); S.floatP(this.back || this.fall ? WAIT : P.held ? FIRST : L('先忙完手上的事','Finish that first'),'info',.9); return false; }
     this.key = typeof key === 'string' ? key : 'tool'; this.tap = 0;
-    if (this.lv >= 2 && S.t - this.last <= K.double) { this.last = -Infinity; this._plant(); return true; }
+    if (this.lv >= 2 && S.t - this.last <= K.double) { this.last = -Infinity; return this._plant(); }
     S.interact.reset(); this.up = 0; this.raising = true; this.f.gun = false; S.audio.play('hammerup'); return true;
   }
   _plant() {
     const S = this.S, p = S.player.pos, o = this.art.charges[this.live.length]; let x, z, d = K.stick;
-    if (!o) { S.floatP(L('爆竹贴满了', 'All charges set'), 'info'); return; }
+    if (!o) { S.floatP(L('爆竹贴满了', 'All charges set'), 'info'); return false; }
     for (const q of S.grid.solids) {
       if (!q.on || !(q.tag === 'wall' || q.tag === 'lock' || q.id === 'box' || q.id === 'case' || q.id === 'safe' || q.id === 'gold')) continue;
       const a = clamp(p.x, q.x0, q.x1), b = clamp(p.z, q.z0, q.z1), r = Math.hypot(a - p.x, b - p.z); if (!r || r > d || !clear(S.grid, p.x, p.z, a, b, true)) continue;
       d = r; x = a + (p.x - a) * .14 / r; z = b + (p.z - b) * .14 / r;
     }
-    if (x == null) { S.audio.play('deny'); S.floatP(L('再靠近墙或柜子', 'Closer to a wall or case'), 'info'); return; }
+    if (x == null) { S.audio.play('deny'); S.floatP(L('再靠近墙或柜子', 'Closer to a wall or case'), 'info'); return false; }
     o.visible = true; o.position.set(x, .7, z); o.rotation.y = Math.atan2(p.x - x, p.z - z);
-    this.live.push({ x, z, r: K.fuseR, o }); S.player.act('grab'); S.audio.play('lockhit'); S.floatP(L(`贴好 ${this.live.length}/${K.charges}`, `Planted ${this.live.length}/${K.charges}`), 'gold');
+    this.live.push({ x, z, r: K.fuseR, o }); S.player.act('grab'); S.audio.play('lockhit'); S.floatP(L(`贴好 ${this.live.length}/${K.charges}`, `Planted ${this.live.length}/${K.charges}`), 'gold'); return true;
   }
   // 抛物已有一套键鼠、触摸和摇杆的方向选择，只借方向。朝车尾偏一点点就扶正。
   _aim(dt) {

@@ -61,10 +61,10 @@ export default class Whistle {
   // ---------------------------------------------------------------- 吹
   tool() {
     const S = this.S, P = S.player, C = S.api.crew, no = (t) => { S.audio.play('deny'); if (t) S.floatP(t, 'info', 0.9); return false; }; if (S.phase !== 'play' || P.grab || P.hidden || this.cd > 0) return no(this.cd>0 ? L(`再等 ${Math.ceil(this.cd)} 秒吹哨`,`Whistle ready in ${Math.ceil(this.cd)}s`) : L('先出来再吹哨','Step out to whistle'));
-    const k = this.what(), D = DO[k], p = P.pos, crew = C.list.filter((w) => !w.in); if (k === 'shut') return no(L('锁着呢', 'Locked')); if (k === 'away') return no(D.btn);
+    const k = this.what(), D = DO[k], p = P.pos, crew = C.list.filter((w) => !w.in); if (k === 'shut') return no(L('锁着呢，先开门', "It's locked. Open it first.")); if (k === 'away') return no(L('伙计都在忙，等一等','Crew busy. Try again soon.'));
     if (k === 'none') { this.cd = 1; this._blow('whistle1', 2.5); S.floatP(L('……没人', '…Nobody.'), 'info', 0.95); return false; }
     if (k === 'hug') { this.used = true; this.n.legs += C.hug(this.hot, K.hug); S.engine.shake(0.18); this.job = null; }
-    if (k === 'door' && !C.scout(this.at)) return no(L('那边过不去', "Can't get there"));
+    if (k === 'door' && !C.scout(this.at)) return no(L('过不去，换扇门','Path blocked. Try another door.'));
     if (k === 'pile') { C.focus(p.x, p.z, K.focus); this._report(); this.job = { x: p.x, z: p.z, end: S.t + K.focus, sum: 0, t: 0 }; }
     if (k === 'back') { this._report(); C.recall(); }
     if (k !== 'hug') for (const w of crew) if (k !== 'door' || w.state === 'scout') C.hop(w); this.n[k]++; this.cd = K.cd; this._blow(D.snd, D.r); S.floatP(D.say, k === 'hug' ? 'gold' : 'good', 1.15); return true;
