@@ -1,6 +1,5 @@
-// 老街和银行里剩下的二十个人。模型齐了，手里的东西和按编号换衣服还没接，游戏先不引用；画廊和单测用它登记
+// 有名字的街坊和路人。blacksmith 是老街的铁匠，浣熊才叫 smith。
 import { enlist } from '../castSkin.js';
-import { SKIN } from '../../data/tune/skin.js';
 import chen from './chen.js';
 import mei from './mei.js';
 import long from './long.js';
@@ -18,9 +17,5 @@ import milk from './milk.js';
 import student from './student.js';
 import mum from './mum.js';
 import kid from './kid.js';
-import chairman from './chairman.js';
-import butler from './butler.js';
-import foreman from './foreman.js';
 
-Object.assign(SKIN.who, SKIN.folk);
-export const folkKinds = enlist({ chen, mei, long, qiang, bard, sun, sales, guide, blacksmith, bean, uncle, auntie, office, milk, student, mum, kid, chairman, butler, foreman });
+export const folkKinds = enlist({ chen, mei, long, qiang, bard, sun, sales, guide, blacksmith, bean, uncle, auntie, office, milk, student, mum, kid });

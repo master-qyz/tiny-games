@@ -26,7 +26,7 @@ export function enlist(data) {
   return added;
 }
 /** 没登记就沿用旧造型。模型还没做的街坊本来就没有，不报；skin.js 里写了身材却没登记的才是漏了 */
-export function hasSkin(kind) { if (SETS[kind]) return true; if (SKIN.who[kind]) warn(kind, '没有登记，请检查 cast3/street.js 或 cast3/bank.js'); return false; }
+export function hasSkin(kind) { if (SETS[kind]) return true; if (SKIN.who[kind] && !SKIN.who[kind].later) warn(kind, '没有登记，请检查 cast3/street.js 或 cast3/bank.js'); return false; }
 /** 各人的表情幅度、耸肩多少。低面那一批共用一份底子 */
 const tunes = new Map(); export const tuneOf = (kind) => { if (!hasSkin(kind)) return SKIN.lite; let t = tunes.get(kind); if (!t) tunes.set(kind, t = SETS[kind].near === SETS[kind].game ? { ...SKIN.lite, ...SKIN.who[kind] } : SKIN[kind]); return t; };
 /** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */

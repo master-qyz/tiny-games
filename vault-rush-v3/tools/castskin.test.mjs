@@ -117,9 +117,9 @@ test('低面那批的胳膊：握手电、盾牌的拳头绕自己转，披肩�
 });
 
 test('低面那批蹲下、张嘴：膝盖折得和别人一样多，弯到底不瘪，嘴角不露黑线', async () => {
-  await import('../src/art/cast3/bank.js'); await import('../src/art/cast3/folk.js'); const m = await import('../src/art/castSkin.js');
+  const m = await import('../src/art/castSkin.js'); for (const f of ['bank', 'folk', 'special']) await import(`../src/art/cast3/${f}.js`);
   const { readdirSync } = await import('node:fs'), { B, BONES } = await import('../src/art/characterKit.js'), { solve, follow, NB } = await import('../src/street/people/bones.js'), { I } = await import('../src/street/people/acts.js'), THREE = await import('three');
-  const kinds = readdirSync(new URL('../src/art/cast3/', import.meta.url)).map((f) => f.slice(0, -3)).filter((k) => !/^(cat|rabbit|bank$|street$|folk$)/.test(k)); assert.equal(kinds.length, 34); const T = new Float64Array(64), out = new Float32Array(NB * 16); T[I.crouch] = .26; T[2] = T[6] = 2; const v = new THREE.Vector3(), w = new THREE.Vector3();
+  const kinds = readdirSync(new URL('../src/art/cast3/', import.meta.url)).map((f) => f.slice(0, -3)).filter((k) => !/^(cat|rabbit)|^(street|bank|folk|special)$/.test(k)); assert.equal(kinds.length, 34); const T = new Float64Array(64), out = new Float32Array(NB * 16); T[I.crouch] = .26; T[2] = T[6] = 2; const v = new THREE.Vector3(), w = new THREE.Vector3();
   for (const kind of kinds) {
     assert.ok(m.hasSkin(kind), kind); const R = m.restOf(kind), F = m.frameOf(kind); solve(T, { ph: 0, sp: 0, t: 0, blink: 1 }, { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, { scale: 1, bulk: 1, frame: F }, out, 0);
     const up = (b) => out.slice(b * 16 + 4, b * 16 + 7), [a, b] = [up(B.thighL), up(B.shinL)], fold = Math.acos(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]); assert.ok(fold < 2.25, `${kind} 蹲下膝盖折了 ${fold.toFixed(2)} 弧度`);

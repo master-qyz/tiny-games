@@ -6,7 +6,7 @@ const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setA
 globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
 globalThis.window ||= globalThis; globalThis.location = { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
 test('隔帧摆姿势的旁人，骨头和正常算法一模一样', async () => {
-  await import('../src/art/cast3/bank.js'); await import('../src/art/cast3/folk.js'); const { createCharacter } = await import('../src/art/characters.js'), { hasSkin } = await import('../src/art/castSkin.js');
+  const { createCharacter } = await import('../src/art/characters.js'), { hasSkin } = await import('../src/art/castSkin.js'); for (const f of ['bank', 'folk', 'special']) await import(`../src/art/cast3/${f}.js`);
   for (const kind of ['clerk', 'reader', 'granny', 'chen', 'auntie', 'kid', 'butler']) {
     assert.ok(hasSkin(kind), kind); const c = createCharacter({ kind, local: true }); for (let i = 0; i < 40; i++) c.animate(1 / 30, { speed: i < 20 ? 3 : 0, scared: true }); c.root.updateMatrixWorld(true); const s = c.mesh.skeleton; s.update();
     s.bones.forEach((bone, i) => { const m = bone.matrix.clone(); for (let p = bone.parent; p.isBone; p = p.parent) m.premultiply(p.matrix); m.multiply(s.boneInverses[i]); const far = Math.max(...m.elements.map((x, k) => Math.abs(x - s.boneMatrices[i * 16 + k]))); assert.ok(far < 1e-4, `${kind} 第 ${i} 块骨头差了 ${far.toFixed(3)}`); });

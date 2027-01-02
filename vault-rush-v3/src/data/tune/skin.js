@@ -42,10 +42,10 @@ export const SKIN = {
     tourist: { spread: .55, short: true, wear: { camera: { y: .77, z: .35, rx: .12 }, cord: [[.11,1.08,.13],[.146,1,.242],[.143,.91,.292],[.113,.84,.342]] } },
     lady: { short: true, spread: .95, hug: [1.75, .55, 1.75], grip: [1.02, -.03, .7, .07, .216, -.064, .212] },
     granny: { release: .17, bend: .24, short: true, spread: .61, grip: [1.13, -.54, .42, .11, .22, -.038, .188] },
-    wang: { spread: .55, short: true }, reader: { spread: .52, short: true, grip: [1.22, .23, .52, 0, -.04, .051] },
+    wang: { spread: .55, short: true }, reader: { spread: .52, short: true, crouch: .1, grip: [1.22, .23, .52, 0, -.04, .051] },
+    // later：模型做好了、还没换进游戏的
+    chen: { later: true, spread: .5 }, mei: { later: true, spread: .5 }, qiang: { later: true, spread: .5 }, bard: { later: true, spread: .6 }, sun: { later: true, spread: .5 }, bean: { later: true, spread: 1 }, kid: { later: true, spread: .9 }, auntie: { later: true, spread: .7 }, office: { later: true, spread: .55 },
   },
-  // 登记了 cast3/folk.js 才并进 who，不然会报漏登记
-  folk: { chen: { spread: .5 }, mei: { spread: .5 }, qiang: { spread: .5 }, bard: { spread: .6 }, sun: { spread: .5 }, bean: { spread: 1 }, kid: { spread: .9 }, auntie: { spread: .7 }, office: { spread: .55 } },
   // 只给同场会撞衫的人备副本。按编号挑，三位经理能有三套。布料原色、近似范围和目标色都按画布的 RGB 记。
   clothes: {
     teller: { from: [51, 74, 55], range: .21, to: [[49, 72, 128]] },

@@ -116,7 +116,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
         if (i === bones.length) return;
       }
       for (let i = 0; i < bones.length; i++) {
-        const parent = prop && i === B.bit ? prop : up[i], m = last[i].copy(bones[i].matrix);
+        const parent = up[i], m = last[i].copy(bones[i].matrix);
         if (parent < 0) pose[i].copy(m); else pose[i].multiplyMatrices(pose[parent], m);
         out.multiplyMatrices(pose[i], skel.boneInverses[i]).toArray(skel.boneMatrices, i*16);
       }
@@ -190,7 +190,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     if (st.pose) pose = st.pose; // 外部姿势（平民、破门演出）
     load(pose);
     if (prop && kind === 'guard' && pose === POSE.sit) { T.set(SKIN.scene.sit); T.set(SKIN.scene.sit, 4); }
-    if (own?.bend && T[11]) T[8] = Math.min(T[8], own.bend); // 披肩挡着，弯腰别太深
+    if (T[11] && own?.crouch) T[11] = Math.min(T[11], own.crouch);
+    if (T[11] && own?.bend) T[8] = Math.min(T[8], own.bend); // 披肩、大衣挡着，蹲和弯腰都别太深
     if (own?.hug && (pose === POSE.scared || pose.cower)) { T[2] = T[6] = own.hug[0]; T[1] = T[5] = own.hug[1]; if (own.hug[2]) T[0] = T[4] = own.hug[2]; } // 新猫头大，抱头时手贴在兜帽外面
     let rate = st.rate || 13, footKick = 0, hopAdd = 0, chestY = 0;
     const t = v.t, at = v.at;
@@ -227,7 +228,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
 
     // —— 步态
     const s = Math.sin(v.ph), c = Math.cos(v.ph), heavy = st.carry === 'push' || st.carry === 'pull' ? 1 : 0, idle = 1 - w;
-    const A = w * (0.62 + run * 0.38 - heavy * 0.1) * (own?.short ? SKIN.steps.stride : 1), Kn = w * (0.75 + run * 0.85) * (own?.short ? SKIN.steps.knee : 1), sit = cur[12], cr = cur[11] * dip;
+    const A = w * (0.62 + run * 0.38 - heavy * 0.1) * (own?.short ? SKIN.steps.stride : 1), Kn = w * (0.75 + run * 0.85) * (own?.short ? SKIN.steps.knee : 1), sit = cur[12], cr = own?.crouch ? cur[11] : cur[11] * dip;
     const cth = Math.acos(clamp(1 - cr / legs, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * 1.45; // 下蹲：大腿前抬、小腿后折
     const bL = bones[B.thighL], bR = bones[B.thighR], kL = bones[B.shinL], kR = bones[B.shinR];
     bL.rotation.x = -s * A - thigh; bR.rotation.x = s * A - thigh - footKick * (1 - w);
