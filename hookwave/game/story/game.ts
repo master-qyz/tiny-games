@@ -1,7 +1,7 @@
 // 分镜机：一格一格往下演。每一格是一段按顺序写的戏（story/part*.ts），这里给它们一套词：等、说、走、推镜头、教一手、点一下。
 // 纯逻辑，不碰画面。画面照 show 演，声音和水花照 cues 响；规则照旧在 sea 里。
 import { clamp, lerp, wrapPi } from '../../src/core/math';
-import type { SeaEvent, SeaInput, World } from '../api';
+import type { FishState, SeaEvent, SeaInput, World } from '../api';
 import { FIRST, SECOND } from '../chart';
 import { K } from '../map';
 import { OLD, Sea1, type Gear } from '../sea1';
@@ -69,6 +69,18 @@ export class Game {
   /** 手停了 sec 秒就做一遍 f，一直没动就每隔 sec 秒再来一遍 */ *nag(sec: number, f: () => void): Play { for (let n = 1; ; ) { yield; if (this.idle < sec * n) { if (this.idle < sec) n = 1; continue; } n++; f(); } }
   /** 放一个要点、要拖的，等他做完 */
   *touch(q: Pick<Spot, 'id' | 'kind' | 'at'> & Partial<Spot>, move?: (q: Spot) => void): Play { const s: Spot = { r: 110, k: 0, p: null, done: false, show: true, ...q }; this.show.spots.push(s); let ok = false; while (!ok) { yield; move?.(s); ok = s.done; } const A = this.show.spots, i = A.indexOf(s); if (i >= 0) A.splice(i, 1); }
+  /** 船身（或者某件东西）坐标 → 世界坐标 */
+  spot(on: 'me' | Thing, x: number, y: number, z: number): V3 { const b = this.boat, p = on === 'me' ? { x: b.x, y: b.y, z: b.z, yaw: b.yaw } : this.put(on), c = Math.cos(p.yaw), n = Math.sin(p.yaw); return [p.x + c * x + n * z, p.y + y, p.z - n * x + c * z]; }
+  /** 一个人从这儿跳到那儿（世界坐标），落地以后就站在世界里 */
+  *leap(w: Who, to: V3, yaw: number, sec = 0.7, up = 1.4): Play { const a = this.who(w), f: V3 = a.on === 'world' ? [a.x, a.y, a.z] : this.spot(a.on, a.x, a.y, a.z), y0 = a.on === 'me' ? a.yaw + this.boat.yaw : a.yaw; a.on = 'world'; yield* this.over_(sec, (k) => { a.x = lerp(f[0], to[0], k); a.z = lerp(f[2], to[2], k); a.y = lerp(f[1], to[1], k) + up * 4 * k * (1 - k); a.yaw = y0 + wrapPi(yaw - y0) * k; }, (k) => k); }
+  /** 别人掌舵：一点一点开过去。gas 油门，near 到多近算到 */
+  *go(pts: [number, number][], gas = 0.3, near = 4): Play { for (const [x, z] of pts) while (this.dist(x, z) > near) { const b = this.boat, l = Math.hypot(x - b.x, z - b.z) || 1; this.drive = { x: ((x - b.x) / l) * gas, z: ((z - b.z) / l) * gas }; yield; } this.drive = null; }
+  /** 稳稳停住 */ *halt(k = 2.5): Play { this.drive = null; this.sea.haul = { vx: 0, vz: 0, k }; yield* this.until(() => this.boat.speed < 0.4, 3); this.sea.haul = null; }
+  /** 把鱼圈在这一小片里慢慢转，等人来钓；咬钩以后就不管了 */
+  *pin(f: FishState, x: number, z: number, r = 1.6): Play { let a = 0; while (f.mood === 'roam' && this.sea.s.fish.includes(f)) { a += (0.9 / r) * this.dt; const tx = x + Math.cos(a) * r, tz = z + Math.sin(a) * r, k = 1 - Math.exp(-1.5 * this.dt), ox = f.x, oz = f.z; f.x += (tx - f.x) * k; f.z += (tz - f.z) * k; if (this.dt > 0) { f.vx = (f.x - ox) / this.dt; f.vz = (f.z - oz) / this.dt; } f.yaw = wrapPi(f.yaw + clamp(wrapPi(face(-Math.sin(a), Math.cos(a)) - f.yaw), -2 * this.dt, 2 * this.dt)); this.sea.lure(f); yield; } }
+  /** 等他甩出去、落了水 */ *cast(): Play { yield* this.until(() => this.saw('splash')); }
+  /** 岸上、礁石上这一点有多高 */ high(x: number, z: number, or = 1) { const w = this.world as World & { top?(x: number, z: number): number }; return w.top ? w.top(x, z) : or; }
+
   // ───── 钱、鱼、家伙 ─────
   get coins() { return this.save.coins; } has(x: string) { return this.save.has.includes(x); } own(x: string) { if (!this.has(x)) this.save.has.push(x); }
   /** 船上的鱼一共值多少（不算留着不卖的） */ worth() { return this.save.hold.reduce((a, c) => a + (c.kept ? 0 : PRICE[c.sp] * c.n), 0); }

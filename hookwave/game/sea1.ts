@@ -1,6 +1,6 @@
 // 第一片海的规则：在手感样片那套（sim.ts）上头，换海图、加浪墙、加鱼种、分装备。这里只管海里的事，剧情、买卖、对白一概不写。
 // 手感要改还是改 sim.ts；这儿只覆写 sim.ts 里留好的口子。
-import { clamp, damp, lerp, wrapPi } from '../src/core/math';
+import { clamp, lerp, wrapPi } from '../src/core/math';
 import type { FishState, SeaInput, Sp, Swell, World } from './api';
 import { BAYMAP, type Wall } from './chart';
 import { copy, type SeaMap, type Spec } from './kit';
@@ -41,7 +41,12 @@ export class Sea1 extends Sea {
   /** 金枪鱼绕哪根柱子：中心、隔多远、拖多快、绕了几弧度、绕多少才松手 */ post: { x: number; z: number; r: number; tow: number; turned: number; last: number | null; side: number; one: number } | null = null;
   /** 先轻轻点几秒再咬的鱼；按早了几回 */ tease = new Map<number, number>(); early = 0;
   /** 桶里最多装几条沙丁（落进船的那一下规则要问） */ room = 44;
-  private sp0 = 0; private base = copy().G;
+  /** 还没教过浪尖上那一手：一直当头一条鱼让着他，断得慢、海不慢、也不掀鱼 */ rookie = true;
+  /** 甩竿对准这儿（教甩竿、朝小银鱼甩）；空着就照船头和影子自己找 */ aimAt: { x: number; z: number } | null = null;
+  /** 牵着走的鱼：位置由分镜机每帧写好，规则不推它。头二十分钟里写死的那几回用 */ puppet: FishState | null = null;
+  /** 线有多红也由分镜机说了算（小银鱼拖船、细线快断那会儿）：几成劲、真红没红、毛了几成 */ mock: { heat: number; red: boolean; fray: number } | null = null;
+  /** 沙丁圈在这一片里，别给赶跑了 */ pen: { x: number; z: number; r: number } | null = null; /** 教冲刺那一回：冲着过去，前头的沙丁一定往上蹦，正好落进船里 */ gush = false;
+  private base = copy().G;
   constructor(w: World, seed = 1, o: { spec?: Spec; map?: SeaMap } = {}) {
     const spec = o.spec ?? copy(); const G = spec.G.swell; G.first = G.again = G.every = 1e9; /* 自带的浪全关掉，浪由这儿放 */
     const Z = GIANT.mahi.stages, M = GIANT.mako.stages[1]!; (spec as { GIANT: unknown }).GIANT = { ...spec.GIANT, mahi: { ...spec.GIANT.mahi, len: 2.1, soft: 0.34, stages: [{ ...Z[1]!, to: 0.34 }, { ...M, as: 'dive', to: 0.66 }, { ...Z[2]!, to: 1 }] } };
@@ -62,13 +67,13 @@ export class Sea1 extends Sea {
     const s = this.s; for (let i = s.fish.length - 1; i >= 0; i--) { const q = s.fish[i]!; if (q.mood === 'gone' && q.show < 0.02 && q !== s.hooked) { s.fish.splice(i, 1); this.mind.delete(q.id); } } let id = 1; while (s.fish.some((q) => q.id === id)) id++;
     const f = this.spawn('mahi', 0, 0, !!o.big, id), k = KIN[sp], d = { ...this.FISH.mahi, ...k.body }; f.sp = sp; f.temper = o.temper ?? k.temper; f.x = x; f.z = z; f.len = o.len ?? this.rng.range(d.len[0], d.len[1]); f.draw = f.len * d.big; f.depth = k.deep; f.y = -k.deep; f.coat = sp === 'star' ? 3 : 0; f.seen = 0; f.bared = false; const m = this.mind.get(id)!; m.home = { x, z }; m.bay = false; return f;
   }
-  mindOf(f: FishState) { return this.mind.get(f.id)!; }
+  mindOf(f: FishState) { return this.mind.get(f.id)!; } hookedIs(f: FishState) { return this.s.hooked === f; }
   /** 直接挂上钩（写死的鱼，或者钩子挂错了东西） */
   hook(f: FishState) { const s = this.s; s.cast.phase = 'idle'; s.rope.tail = 'bait'; s.bait.x = f.x; s.bait.z = f.z; s.bait.y = 0; s.bait.air = false; this.nip = null; this.bite(f, false, 1); }
-  /** 这条鱼不要了 */ remove(f: FishState) { const s = this.s; if (s.hooked === f) { this.fast = null; super.drop(); } const i = s.fish.indexOf(f); if (i >= 0) s.fish.splice(i, 1); this.mind.delete(f.id); this.tease.delete(f.id); if (this.fast === f) this.fast = null; if (this.thief === f) this.thief = null; }
+  /** 这条鱼不要了 */ remove(f: FishState) { const s = this.s; if (s.hooked === f) { this.fast = null; super.drop(); } const i = s.fish.indexOf(f); if (i >= 0) s.fish.splice(i, 1); this.mind.delete(f.id); this.tease.delete(f.id); if (this.fast === f) this.fast = null; if (this.thief === f) this.thief = null; if (this.puppet === f) this.puppet = null; }
   /** 海里清干净，竿收回来 */
   clear() { for (const f of [...this.s.fish]) this.remove(f); this.calm(); }
-  /** 竿收回来，什么都不挂 */ calm() { const s = this.s; this.fast = this.thief = null; if (s.hooked) super.drop(); s.rope.tail = 'none'; s.cast.phase = 'idle'; s.cast.k = 0; s.rope.wraps.length = 0; s.ring = null; s.soar = null; s.held = null; this.nip = null; this.slowT = 0; this.wait = 0.3; }
+  /** 竿收回来，什么都不挂 */ calm() { const s = this.s; this.fast = this.thief = this.puppet = null; this.mock = null; if (s.hooked) super.drop(); s.rope.tail = 'none'; s.cast.phase = 'idle'; s.cast.k = 0; s.rope.wraps.length = 0; s.ring = null; s.soar = null; s.held = null; this.nip = null; this.slowT = 0; this.wait = 0.3; }
   /** 线断了：漂留在它嘴上 */ cut() { const f = this.s.hooked; this.fast = null; this.emit({ k: 'snap' }); super.drop(); if (f) f.bob = true; }
   /** 把船摆到这儿，停住 */
   put(x: number, z: number, yaw: number) { const b = this.s.boat; Object.assign(b, { x, z, yaw, vx: 0, vz: 0, vy: 0, speed: 0, y: 0, air: false, spin: 0, stun: 0, gas: 0, dash: 0, lean: 0, wind: 1, spent: false }); }
@@ -80,12 +85,30 @@ export class Sea1 extends Sea {
   raise(walls: Wall[]) { this.walls = walls; const s = this.s; s.swells = s.swells.filter((q) => !q.wall); for (const w of walls) s.swells.push({ ...w, big: false, open: true, wall: true, far: 0, v0: -1e3, v1: 1e9, h: w.top, speed: 0.01 }); }
 
   // ───── 口子 ─────
-  override tick(rdt: number, i: SeaInput) { return super.tick(rdt, this.helm && !this.stand ? i : { ...i, x: 0, y: 0, dash: false }); }
+  override tick(rdt: number, i: SeaInput) {
+    const dt = super.tick(rdt, this.helm && !this.stand ? i : { ...i, x: 0, y: 0, dash: false }), q = this.mock, t = this.s.tug;
+    if (q && this.s.hooked) { t.heat = q.heat; t.red = q.red; t.strain = this.s.rope.fray = q.fray; this.s.rope.tension = Math.min(1.2, q.heat * 1.1); t.lax = false; this.ev = this.ev.filter((e) => e.k !== 'red' && e.k !== 'lax'); if (q.red && !this.wasRed) this.emit({ k: 'red' }); } this.wasRed = !!q?.red; return dt;
+  }
+  private wasRed = false;
+  /** 让着他：浪尖那一手没教过之前，都当头一条鱼 */ protected override get first() { return this.rookie; }
+  /** 猛拽先不放：头二十分钟教的十三手里没有它 */ protected override brew() { /* 攒不起来 */ }
+  protected override fish(f: FishState, dt: number) {
+    if (f === this.puppet) { f.t += dt; f.show = Math.min(1, f.show + dt * 2); return; } super.fish(f, dt);
+    if (f === this.fast && f.mood === 'hooked' && f.tired >= this.tame(f)) { const b = this.s.boat, dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), v = Math.min(3, d - this.G.haul.near + 2.5); if (v > 0) { f.x += (dx / d) * v * dt; f.z += (dz / d) * v * dt; } } // 没劲了的就赖在够得着的地方等你，愣多久都行
+  }
+  protected override toward(yaw: number, spread: number) { const a = this.aimAt, b = this.s.boat; return a ? face(a.x - b.x, a.z - b.z) : super.toward(yaw, spread); }
   protected override swell() { /* 不要样片自带的浪 */ }
   protected override hush() { return false; }
   /** 你不推，船头不许自己拐。没人抓舵的时候随它拽 */ protected override sway(m: number) { return this.helm ? (m > 0.05 ? 1 : 0) : 1.6; }
   protected override old() { return 0; }
   protected override returns() { /* 鱼由 stock 养，不照样片那套回场 */ for (const c of this.s.schools) { let n = 0; for (let k = 0; k < c.n; k++) n += c.on[k]!; if (n < c.n * 0.45 && Math.hypot(c.cx - this.s.boat.x, c.cz - this.s.boat.z) > 46) this.school(c.id, this.M.uv(c.cx, c.cz).u, this.M.uv(c.cx, c.cz).v, c.n, false); } }
+  protected override flocks(dt: number) {
+    super.flocks(dt); const P = this.pen, b = this.s.boat, v = b.speed, g = this.gush && b.dash > 0.25 && v > 11; if (dt <= 0 || (!P && !g)) return; const ux = b.vx / (v || 1), uz = b.vz / (v || 1);
+    for (const c of this.s.schools) for (let i = 0; i < c.n; i++) {
+      if (!c.on[i] || c.y[i]! > 0) continue; const x = c.x[i]!, z = c.z[i]!; if (P) { const ex = P.x - x, ez = P.z - z, e = Math.hypot(ex, ez); if (e > P.r) { const k = (9 * dt * Math.min(3, e - P.r)) / e; c.vx[i]! += ex * k; c.vz[i]! += ez * k; } } if (!g) continue;
+      const dx = x - b.x, dz = z - b.z, a = dx * ux + dz * uz, l = -dx * uz + dz * ux, T = a / v; if (T < 0.5 || T > 0.95 || Math.abs(l) > 4 || !this.rng.chance(1 - Math.exp(-4 * dt))) continue; c.y[i] = 0.05; c.vy[i] = (this.G.g * T) / 2 + 0.7 / T; const k = (-l + this.rng.range(-0.8, 0.8)) / T; c.vx[i] = -uz * k; c.vz[i] = ux * k;
+    }
+  }
   protected override giant() { /* 远海巨鲨不来 */ }
   /** 摘掉浪墙再办事：别拿围栏当能飞的浪，也别因为有它就不起浪 */
   private sans<T>(f: () => T): T { const s = this.s, w = s.swells.filter((q) => q.wall); if (!w.length) return f(); s.swells = s.swells.filter((q) => !q.wall); const r = f(); s.swells.push(...w); return r; }
@@ -102,7 +125,7 @@ export class Sea1 extends Sea {
     }
   }
   /** 红太久：头二十分钟里只是脱钩跑开，过一会儿又游回来；力气留着一多半 */
-  protected override parted(f: FishState) { if (this.breaks) return super.parted(f); this.emit({ k: 'spit', kind: f.kind }); const t = f.tired, seen = f.seen; this.drop(); if (this.s.hooked === f) return; f.tired = this.keepT[f.id] = t * 0.6; f.seen = seen; f.dur = 1.6; f.appetite = 0.6; this.mind.get(f.id)!.scent = 8; }
+  protected override parted(f: FishState) { if (f === this.fast) return this.drop(); if (this.breaks) return super.parted(f); this.emit({ k: 'spit', kind: f.kind }); const t = f.tired, seen = f.seen; this.drop(); if (this.s.hooked === f) return; f.tired = this.keepT[f.id] = t * 0.6; f.seen = seen; f.dur = 1.6; f.appetite = 0.6; this.mind.get(f.id)!.scent = 8; }
   private keepT: Record<number, number> = {};
   protected override bite(f: FishState, steal: boolean, grade: 0 | 1 | 2 = 0) { super.bite(f, steal, grade); const k = this.keepT[f.id]; if (k) { f.tired = k; delete this.keepT[f.id]; } }
   protected override robs(f: FishState, h: FishState) { return f === this.thief && h.sp === 'sard'; }
@@ -152,5 +175,6 @@ export class Sea1 extends Sea {
     const s = this.s, q = s.bait; if (s.rope.tail !== 'bait' || s.cast.phase === 'fly' || this.nip || !this.stock.length) { this.idleT = 0; return; } if ((this.idleT += dt) < this.G.lure.call) return; this.idleT = this.G.lure.call - 0.5; if (s.fish.some((f) => f.mood === 'keen' || f.mood === 'strike')) return;
     let best: FishState | null = null, top = 34; for (const f of s.fish) { if (f.mood !== 'roam' || f === this.thief || this.mind.get(f.id)!.dash > 0) continue; const d = Math.hypot(f.x - q.x, f.z - q.z); if (d < top) { top = d; best = f; } } if (!best) { const ok = this.stock.filter((k) => !k.on || k.on(q.x, q.z)); if (!ok.length || s.fish.length > 16) return; const k = this.rng.pick(ok); for (let t = 0; t < 12 && !best; t++) { const a = this.rng.range(0, 6.283), x = q.x + Math.cos(a) * 13, z = q.z + Math.sin(a) * 13; if (this.w.depth(x, z) > 3 && !s.rocks.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 2)) best = this.add(k.sp, x, z, k.len ? { len: this.rng.range(...k.len) } : {}); } } if (best) this.mind.get(best.id)!.scent = 3;
   }
-  protected override count(f: FishState) { super.count(f); void this.sp0; void damp; }
+  /** 手里没饵的时候饵一落水，这条就奔它去：写死的那几竿，不管甩得准不准 */
+  lure(f: FishState) { const s = this.s; if (s.rope.tail === 'bait' && s.cast.phase !== 'fly' && f.mood === 'roam') this.mind.get(f.id)!.scent = 3; }
 }

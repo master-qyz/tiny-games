@@ -18,7 +18,7 @@ export const PILLAR = { x: -26, z: -144, r: 3.4, h: 13 };
 export const SPOT = {
   /** 小时候：礁石东边，船贴着礁石往南开 */ kid0: { x: 54, z: -236, yaw: Math.PI }, kid1: { x: 24, z: -172, yaw: Math.PI },
   /** 钓上来的那条船，船头搁在礁尖右手边 */ beach: { x: 4, z: -182.5, yaw: 0.9 }, sea0: { x: -6, z: -165, yaw: Math.PI },
-  /** 收鱼船：白天远远漂着；追沙丁那会儿；大礁柱边上；傍晚靠着码头 */ buyDay: { x: 24, z: -58, yaw: 1.4 }, buyNear: { x: 20, z: -128, yaw: 1.2 }, buyPillar: { x: -48, z: -126, yaw: 0.6 }, buyDock: { x: -17, z: 98, yaw: 1.57 },
+  /** 收鱼船：白天远远漂着；追沙丁那会儿；大礁柱边上；傍晚靠着码头 */ buyDay: { x: 24, z: -58, yaw: 1.4 }, buyNear: { x: 8, z: -84, yaw: 1.2 }, buyPillar: { x: -48, z: -126, yaw: 0.6 }, buyDock: { x: -17, z: 98, yaw: 1.57 },
   /** 泊位、老爸的筏子 */ berth: { x: -9, z: 98, yaw: 1.57 }, raft: { x: 18, z: 92, yaw: 0.3 },
   /** 街上：老板岸上的秤、米娜的摊、隔壁空摊（都在广场边，地面高 2.2） */ scale: { x: 5.4, y: 2.2, z: 134.8, yaw: 0 }, mina: { x: -8.6, y: 2.2, z: 147.4, yaw: 0 }, empty: { x: -12.4, y: 2.2, z: 146.8, yaw: 0 },
 } as const;
