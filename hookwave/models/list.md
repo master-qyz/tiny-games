@@ -10,7 +10,7 @@
 | `boss` | 橘猫老板，连躺椅带猫 | 1.78 × 1.19 × 1.56，底在 0.00 | 6952 | `Chest`、`ArmL`、`ArmR`、`Head`、`Cat`、`EyesOpen`、`EyesShut` |
 | `mina` | 米娜 | 0.79 × 0.82 × 1.68，底在 0.00 | 4964 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
 | `speaker` | 动次船上的橙音箱 | 0.40 × 0.62 × 0.72，底在 -0.00 | 2494 | `Antenna`、`Cone`、`Ropes` |
-| `dad` | 老爸，能站能坐，年轻和现在两套头发胡子 | 还在做 | | |
+| `dad` | 老爸，能站能坐，年轻和现在两套头发胡子 | 0.58 × 1.12 × 1.86，底在 0.00 | 5948 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`HairOld`、`HairYoung`、`LegL`、`ShinL`、`BootL`、`FootL`、`LegR`、`ShinR`、`BootR`、`FootR` |
 | `dad_young` | 老爸，十二年前，坐着掌舵 | 0.95 × 1.00 × 1.15，底在 0.00 | 4988 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head` |
 | `dad_old` | 老格斯，现在，坐着搓饵 | 0.93 × 1.08 × 1.05，底在 -0.00 | 4976 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Bait`、`Head` |
 | `kid_alang` | 五岁的阿浪 | 0.37 × 0.59 × 1.05，底在 0.00 | 4972 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`SlipperL`、`LegR`、`SlipperR` |
@@ -32,26 +32,26 @@
 
 | 文件 | 是什么 | 长宽高（米） | 三角面 | 能动的部位和总节点 |
 |---|---|---|---|---|
-| `props1` | 红拖鞋、筐、贝币、罐子、烤鱼、漂、饵桶 | 还在做 | | |
-| `boatnets` | 小艇两边的大网兜 | 还在做 | | |
-| `cloths` | 油布包、晒的渔网、小彩旗 | 还在做 | | |
+| `props1` | 小东西，红拖鞋、筐、贝币、罐子、烤鱼、漂、饵桶 | 1.29 × 1.58 × 0.56，底在 -0.00 | 11774 | `Basket`、`BasketFull`、`Bucket`、`Float`、`Jar`、`Fill1`、`Fill2`、`Fill3`、`Fill4`、`Fill5`、`Shell`、`ShellPile`、`Skewer`、`Slice`、`SlipperL`、`SlipperR` |
+| `boatnets` | 小艇两边的大网兜 | 1.52 × 3.67 × 0.67，底在 -0.15 | 6952 | `NetL`、`FishL`、`NetR`、`FishR` |
+| `cloths` | 布和网，油布包、晒的渔网、小彩旗 | 2.10 × 12.50 × 3.00，底在 -0.00 | 8832 | `Bunting`、`NetLine`、`RoofNet`、`Tarp` |
 
 ## 第二批：头一晚到第 3 天
 
 | 文件 | 是什么 | 长宽高（米） | 三角面 | 能动的部位和总节点 |
 |---|---|---|---|---|
-| `surfkids` | 冲浪班学生，三个 | 还在做 | | |
-| `menders` | 补网的老街坊，三个 | 还在做 | | |
+| `surfkids` | 冲浪班学生，三个 | 0.63 × 2.93 × 1.90，底在 0.00 | 9953 | `SurfA`、`Arm_A`、`BoardA`、`Head_A`、`SurfB`、`Arm_B`、`BoardB`、`Head_B`、`SurfC`、`Arm_C`、`BoardC`、`Head_C` |
+| `menders` | 补网的老街坊，三个 | 0.68 × 3.02 × 1.69，底在 0.00 | 9987 | `MenderA`、`Arm_A`、`Head_A`、`MenderB`、`Arm_B`、`Head_B`、`MenderC`、`Arm_C`、`Head_C` |
 | `auntie` | 胖阿姨 | 还在做 | | |
 | `achao` | 阿潮 | 还在做 | | |
 | `barney` | 巴尼，端着锅 | 还在做 | | |
-| `workers` | 理发师、晒盐的、救生员、下棋老头 | 还在做 | | |
+| `workers` | 收工的客人，理发师、晒盐的、救生员、下棋老头 | 还在做 | | |
 | `ferry` | 阿潮的渡船 | 还在做 | | |
 | `dinghy` | 巴尼的破小艇，底下挂着假鱼鳍 | 还在做 | | |
-| `pots` | 五口锅，一面锅旗 | 还在做 | | |
-| `frames` | 相框、木牌、价牌、炭、尺、铜号、船票、扣子 | 还在做 | | |
+| `pots` | 五口锅，加一面锅旗 | 还在做 | | |
+| `frames` | 墙上手里的，相框、木牌、价牌、炭、尺、铜号、船票、扣子 | 还在做 | | |
 | `speakers` | 音箱浮台，好的坏的各一座 | 还在做 | | |
-| `stallset` | 凳子、桌子、盘子、灯笼、黑板、冰柜、灶 | 还在做 | | |
-| `shells` | 扇贝、蛤蜊、虾、蟹、生蚝、海胆、章鱼 | 还在做 | | |
+| `stallset` | 开店家伙，凳子、桌子、盘子、灯笼、黑板、冰柜、灶 | 还在做 | | |
+| `shells` | 壳和虾蟹，扇贝、蛤蜊、虾、蟹、生蚝、海胆、章鱼 | 还在做 | | |
 | `shopfront` | 街尾那间空店 | 还在做 | | |
 | `cat` | 真橘猫 | 还在做 | | |
