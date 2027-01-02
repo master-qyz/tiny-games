@@ -15,9 +15,9 @@
 | `dad_old` | 老格斯，现在，坐着搓饵 | 0.93 × 1.08 × 1.05，底在 -0.00 | 4976 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Bait`、`Head` |
 | `kid_alang` | 五岁的阿浪 | 0.37 × 0.59 × 1.05，底在 0.00 | 4972 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`SlipperL`、`LegR`、`SlipperR` |
 | `kid_nico` | 五岁的妮可 | 0.39 × 0.64 × 1.07，底在 0.00 | 4924 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Camera`、`Head`、`LegL`、`LegR` |
-| `nico` | 妮可，十七岁 | 还在做 | | |
-| `students` | 中午那船学生，三个 | 还在做 | | |
-| `oldboat` | 老爸的旧木船 | 还在做 | | |
+| `nico` | 妮可，十七岁 | 0.59 × 0.72 × 1.66，底在 0.00 | 4958 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
+| `students` | 中午那船学生，三个 | 0.78 × 2.32 × 1.53，底在 0.00 | 8932 | `StudentA`、`ArmL_A`、`ArmR_A`、`Head_A`、`StudentB`、`ArmL_B`、`ArmR_B`、`Head_B`、`StudentC`、`ArmL_C`、`ArmR_C`、`Head_C` |
+| `oldboat` | 老爸的旧木船 | 4.66 × 1.60 × 1.18，底在 -0.36 | 3948 | `Motor` |
 | `fishboat` | 收鱼船 | 还在做 | | |
 | `speedboat` | 妮可的快船 | 还在做 | | |
 | `bigboat` | 学生坐的大船，也是将来的远海船 | 还在做 | | |
