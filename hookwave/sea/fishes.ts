@@ -428,7 +428,8 @@ export class FishesView {
     d.still = false; d.jolted = 0; d.heavy = (q.surge ? 0.75 : 1) * (0.7 + 0.7 * k); this.trickle(d, q, w, Math.round(2 + 4 * k), 1.15);
   }
   /** 光丝和外头那层音波，每帧跟着鱼嘴走：头被扯到哪儿，它们就套在哪儿。音波很淡，比光丝散得慢一点 */
-  private silk = { d: null as Doll | null, t: 1, life: 0.2, t2: 1, life2: 0.35, p: { x: 0, y: 0, z: 0, kind: P.silk, r0: 1, r1: 1, a: [1, 0.97, 0.8], b: [1, 0.64, 0.14], al: 1, w: 13, rot: 0, up: TOP, free: true, seed: 0 } as Pop, q: { x: 0, y: 0, z: 0, kind: P.sonic, r0: 1, r1: 1, a: [1, 0.96, 0.84], al: 0.34, rot: 0, up: TOP, free: true, seed: 0 } as Pop };
+  private silk = { d: null as Doll | null, t: 1, life: 0.2, t2: 1, life2: 0.35, p: { x: 0, y: 0, z: 0, kind: P.silk, r0: 1, r1: 1, a: [1, 0.97, 0.8], b: [1, 0.64, 0.14], al: 1, w: 13, rot: 0, up: TOP, free: true, seed: 0 } as Pop, q: { x: 0, y: 0, z: 0, kind: P.sonic, r0: 1, r1: 1, a: [0.5, 0.86, 1] /* 偏蓝的淡光，暖色叠在海上会发灰 */, al: 0.34, w: 1, rot: 0, up: TOP, free: true, seed: 0 } as Pop };
+  /** 临时：音波三选一（1 一道宽软的，2 像一层气浪，3 前后两道），选定就撤 */ set wave(v: number) { this.silk.q.w = v; }
   private halo(dt: number) {
     const H = this.silk, d = H.d; if (!d) return; H.t += dt / H.life; H.t2 += dt / H.life2; if ((H.t >= 1 && H.t2 >= 1) || !d.of) { H.t = H.t2 = 1; H.d = null; return; }
     const m = d.mouth, low = d.under > 0.3, o = low ? this.tail : this.over(m.x, m.y, m.z), x = o.x, z = o.z, w = this.st.seaAt(x, z), y = Math.max(w + 0.1, low ? w : m.y); for (const [p, t] of [[H.q, H.t2], [H.p, H.t]] as const) { if (t >= 1 || t < 0) continue; p.x = x; p.y = y; p.z = z; this.fx.pops.hold(p, t); }
