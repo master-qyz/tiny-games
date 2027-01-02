@@ -19,8 +19,8 @@ function cls(mt) {
 const bags = new Map(); let n0 = 0, n1 = 0;
 function add(host, prim, M) {
   n0++; const [key, mat] = cls(prim.getMaterial()); let hb = bags.get(host); if (!hb) bags.set(host, hb = new Map()); let b = hb.get(key); if (!b) hb.set(key, b = { mat, p: [], n: [], c: [], i: [] });
-  const P = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), X = prim.getIndices(), base = b.p.length / 3, c = prim.getMaterial().getBaseColorFactor(), [nx, det] = nm(M), v = [], o = [];
-  for (let i = 0; i < P.getCount(); i++) { P.getElement(i, v); b.p.push(M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13], M[2] * v[0] + M[6] * v[1] + M[10] * v[2] + M[14]); N.getElement(i, o); const q = [nx[0] * o[0] + nx[3] * o[1] + nx[6] * o[2], nx[1] * o[0] + nx[4] * o[1] + nx[7] * o[2], nx[2] * o[0] + nx[5] * o[1] + nx[8] * o[2]], s = Math.sign(det) || 1, l = s / (Math.hypot(...q) || 1); b.n.push(q[0] * l, q[1] * l, q[2] * l); b.c.push(...c.slice(0, 3), 1); }
+  const P = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), X = prim.getIndices(), K = prim.getAttribute('COLOR_0'), kv = [], base = b.p.length / 3, c = prim.getMaterial().getBaseColorFactor(), [nx, det] = nm(M), v = [], o = [];
+  for (let i = 0; i < P.getCount(); i++) { P.getElement(i, v); b.p.push(M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13], M[2] * v[0] + M[6] * v[1] + M[10] * v[2] + M[14]); N.getElement(i, o); const q = [nx[0] * o[0] + nx[3] * o[1] + nx[6] * o[2], nx[1] * o[0] + nx[4] * o[1] + nx[7] * o[2], nx[2] * o[0] + nx[5] * o[1] + nx[8] * o[2]], s = Math.sign(det) || 1, l = s / (Math.hypot(...q) || 1); b.n.push(q[0] * l, q[1] * l, q[2] * l); if (K) K.getElement(i, kv); b.c.push(...c.slice(0, 3).map((v, j) => K ? v * kv[j] : v), 1); /* 脚本里自己在顶点上涂过色的，乘上去 */ }
   const cnt = X ? X.getCount() : P.getCount(); for (let i = 0; i < cnt; i += 3) { const t = [0, 1, 2].map((k) => base + (X ? X.getScalar(i + k) : i + k)); if (det < 0) t.reverse(); b.i.push(...t); }
 }
 function go(nd, host, M) {
