@@ -14,9 +14,10 @@ const hub = async ({ id, lv }) => {
   const S = V.cur; S.runner.skipAll(); S._unlock(); S._mode('free'); S.open(GEAR[id].group === 'van' ? 'van' : 'gear', { id }); for (let j = 0; j < 400 && !S.indoor; j++) { V.step(.033); await new Promise((ok) => setTimeout(ok, 20)); } S.hud.look(id); S.hud.reveal(id); V.fast(1.4); const r = S.hud.buy('gear:' + id); if (!r.ok) throw Error(JSON.stringify(r));
 };
 const buys = [['backpack', 1], ['backpack', 5], ['gloves', 1], ['gloves', 5], ['exo', 1], ['shoes', 1], ['jammer', 1], ['flash', 1], ['vest', 1], ['vest', 5], ['cargo', 1], ['cargo', 5], ['tires', 5], ['engine', 5], ['armor', 5], ['nitro', 3]];
-const road = async ({ place, back, plan, gear, maxed }) => {
+/** win：终局一路喷氮气，拍冲过去的那种结局；不然就是差一点。警车围不住，免得半路就输了、后面全是停住的画面 */
+const road = async ({ place, back, plan, gear, maxed, win }) => {
   const V = __vr; V.finishHeist = V.finishEscape = () => {}; const full = await (0, eval)(`(${maxed})`)(); await V.go('escape', { run: V.fakeRun(place, { ch: 7, gear: gear === '0' ? {} : full, seed: 5, tier: 1, ...(plan && { plan }) }) });
-  globalThis.__drive = () => { const c = V.cur, v = c.van; if (!v) return; v.hp = v.maxHp; const o = c.track.at(v.s); V.input.bot = { move: { x: Math.max(-1, Math.min(1, -v.x * .3 - (o.k * v.v * v.v * .2) / 11)), y: 0 } }; };
+  globalThis.__drive = () => { const c = V.cur, v = c.van; if (!v) return; v.hp = v.maxHp; c.police.bust = 0; const o = c.track.at(v.s); V.input.bot = { move: { x: Math.max(-1, Math.min(1, -v.x * .3 - (o.k * v.v * v.v * .2) / 11)), y: 0 } }; if (win && c.fin.on) v.nitro = v.boostMin = 1; };
   if (back) { const T = V.cur.fin.trig - back; V.fast(160, () => { __drive(); return V.cur.van.s > T; }); }
 };
 export default [
@@ -24,5 +25,6 @@ export default [
   ...['casino', 'mansion', 'mint', 'port'].flatMap((place) => [{ id: `special.${place}.l`, secs: 10, every: .3, start: special, arg: { place, mode: '1', maxed: MAXED }, done: () => __vr.cur.phase !== 'intro' }, { id: `special.${place}.s`, secs: 4, every: .2, start: special, arg: { place, mode: 'short', maxed: MAXED }, done: () => __vr.cur.phase !== 'intro' }]),
   ...buys.map(([id, lv]) => ({ id: `hub.${id}.${lv}`, secs: 3.2, every: .2, start: hub, arg: { id, lv } })),
   { id: 'road.start', secs: 5, every: .25, start: road, arg: { place: 'corner', maxed: MAXED }, tick: () => __drive() },
-  ...[['garage', 'corner'], ['train', 'savings'], ['bridge', 'central'], ['home', 'zero', { act: 3 }]].map(([n, place, plan]) => ({ id: 'road.' + n, secs: 11, every: .4, start: road, arg: { place, plan, back: 20, maxed: MAXED }, tick: () => __drive() })),
+  ...[['garage', 'corner'], ['train', 'savings'], ['bridge', 'central'], ['home', 'zero', { act: 3 }]].map(([n, place, plan]) => ({ id: 'road.' + n, secs: 14, every: .4, start: road, arg: { place, plan, back: 20, maxed: MAXED }, tick: () => __drive() })),
+  ...[['garage', 'corner'], ['train', 'savings'], ['bridge', 'central']].map(([n, place]) => ({ id: `road.${n}.win`, secs: 14, every: .4, start: road, arg: { place, back: 20, maxed: MAXED, win: true }, tick: () => __drive() })),
 ];
