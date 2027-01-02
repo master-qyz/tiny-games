@@ -3,12 +3,13 @@
 import { BONES, REST, B, HY } from '../../art/characterKit.js';
 import { clamp, smooth } from '../../core/util.js';
 import { I } from './acts.js';
-import { pitch, shrug } from '../../art/castSkin.js';
+import { padTurn, pitch, shrug } from '../../art/castSkin.js';
+import { SKIN } from '../../data/tune/skin.js';
 
 /** 一个人几块骨头（主角专用的背架、雷达那几块街坊用不着） */
-export const NB = 24;
-/** 前二十块和银行里同号；后四块是新角色肩膀的过渡骨，左一左二右一右二，别人用不着 */
-const BODY = 20;
+export const NB = 27;
+/** 前二十块和银行里同号；后面是新角色的：肩膀过渡左一左二右一右二、左右护肩、雷达杆，别人用不着 */
+const BODY = 20, PADS = 24, MASTS = 26;
 /** 借两块街坊用不着的：bagTop 当嘴（说话时张合），tail 当脚下的地（鼓、梯子跟着人放，不跟着扭）；有真尾巴的不借 */
 export const MOUTH = B.bagTop, FLOOR = B.tail;
 /** 嘴在哪（静止姿势下的模型坐标）：looks.js 照这个点贴 */
@@ -43,6 +44,8 @@ const turn = new Float64Array(12);
 function hoist(F, i, s) { const k = shrug(rot[0]), q = i * 3, t = s > 0 ? 0 : 6; pos[q] -= s * F.root.in * k; pos[q + 1] = F.off[q + 1] + F.root.up * k; turn[t] = pitch(rot[0]); rot[2] += s * (F.root.out || 0) * k; turn[t + 1] = rot[2]; turn[t + 2] = k; }
 function shoulder(F, i, j, s) {
   const t = s > 0 ? 0 : 6, q = i * 3; for (let n = 0; n < 2; n++) { const f = (n + 1) / 3, k = turn[t + 2] * f, o = (j + n) * 3; rot[0] = turn[t] * f; rot[1] = 0; rot[2] = turn[t + 1] * f; pos[o] = F.off[q] - s * F.root.in * k; pos[o + 1] = F.off[q + 1] + F.root.up * k; pos[o + 2] = F.off[q + 2]; put(j + n, B.chest); }
+  const k = turn[t + 2], [a, out, up] = padTurn(turn[t], turn[t + 1] * s), m = s > 0 ? PADS : PADS + 1, o = m * 3; rot[0] = rot[1] = 0; rot[2] = s * a; pos[o] = F.off[q] + s * (out - F.root.in * k); pos[o + 1] = F.off[q + 1] + up + F.root.up * k; pos[o + 2] = F.off[q + 2]; put(m, B.chest);
+  if (s > 0) { const g = SKIN.guard, c = B.chest * 3, r = MASTS * 3; rot[0] = -g.dodge * k; rot[2] = 0; for (let n = 0; n < 3; n++) pos[r + n] = g.pole[n] - F.abs[c + n]; put(MASTS, B.chest); }
 }
 /**
  * T 姿势；g 步态 { ph 步相, sp 速度（米/秒）, t 钟, blink <0 就闭眼, talk 嘴张多大 0–1 }；at { x, y, z, yaw, s 大小 }；
@@ -85,7 +88,7 @@ export function solve(T, g, at, spec, out, off) {
   if (F) { shoulder(F, B.armL, BODY, 1); shoulder(F, B.armR, BODY + 2, -1); }
   for (let i = 0; i < (F ? NB : BODY); i++) {
     // 静止位置顺着骨头表读。两条胳膊的横向距离随肩宽变，嘴和脚下借来的骨头单算。
-    const o = i * 12, q = off + i * 16, j = (i < BODY ? i : i < BODY + 2 ? B.armL : B.armR) * 3; let a = A0[j], b = A0[j + 1], d = A0[j + 2];
+    const o = i * 12, q = off + i * 16, j = (i < BODY ? i : i < BODY + 2 || i === PADS ? B.armL : B.armR) * 3; let a = A0[j], b = A0[j + 1], d = A0[j + 2]; if (i === MASTS) [a, b, d] = SKIN.guard.pole;
     if (i >= B.armL && i <= B.handR) a *= bulk;
     else if (i === MOUTH && !F) { a = lp[0]; b = lp[1]; d = lp[2]; } else if (i === FLOOR && !spec.tail) a = b = d = 0;
     out[q] = W[o]; out[q + 1] = W[o + 1]; out[q + 2] = W[o + 2]; out[q + 3] = 0; out[q + 4] = W[o + 3]; out[q + 5] = W[o + 4]; out[q + 6] = W[o + 5]; out[q + 7] = 0; out[q + 8] = W[o + 6]; out[q + 9] = W[o + 7]; out[q + 10] = W[o + 8]; out[q + 11] = 0;

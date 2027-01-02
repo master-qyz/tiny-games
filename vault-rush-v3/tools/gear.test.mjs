@@ -84,7 +84,7 @@ test('六套试装、换色、满包和街上二十骨', () => {
       for (const id of ['head', 'backpack', 'vest', 'shoes', 'gloves', 'tail']) assert.ok(g.userData.parts[id]?.length);
     }
     assert.equal(colors.size, 3); dressPlayer(gear);
-    for (const q of [0, 1]) assert.ok(dataOf('player', q).si.every(x => x < 24));
+    for (const q of [0, 1]) assert.ok(dataOf('player', q).si.every(x => x < 27));
   }
   assert.equal(ranks.size, 5);
 });
@@ -144,11 +144,32 @@ test('猫的肩带从胸前翻过肩头连到背后，没有一段陷进衣服',
     assert.equal(gap, 0, `${near ? '近景' : '平时'} 肩头有 ${gap} 处看不见肩带`);
   }
 });
-test('六套装备在三档画质下，每个点都挂在骨头上，护肩扣在胸口骨上', () => {
+test('六套装备在三档画质下，每个点都挂在骨头上，护肩有自己的骨头', () => {
   for (const lod of [1, .74, .5]) for (const gear of levels) {
     const a = setup('player', lod); a.setGear(gear); const g = a.mesh.geometry, W = g.attributes.skinWeight; for (let i = 0; i < W.count; i++) { const s = W.getX(i) + W.getY(i) + W.getZ(i) + W.getW(i); assert.ok(Math.abs(s - 1) < 1e-5, `${lod} 第 ${i} 点权重 ${s}`); }
-    if (gear.exo > 3) { const run = g.userData.parts.exo.filter(([p]) => g.attributes.skinIndex.getX(p) === B.chest); assert.ok(run.length >= 2, '护肩不见了'); }
+    if (gear.exo > 3) { const run = g.userData.parts.exo.filter(([p]) => [B.padL, B.padR].includes(g.attributes.skinIndex.getX(p))); assert.ok(run.length >= 2, '护肩不见了'); }
   }
+});
+
+test('抬手时大臂不从护肩里穿出来，举手时手不插进雷达盘', async () => {
+  const { Vector3, Ray } = await import('three'), ray = new Ray(), hit = new Vector3(), v = new Vector3(), arms = [[0, .2, .15], [1.57, .1, .1], [1.57, .9, .1], [2.2, .7, .3], [2.9, .5, .2], [2.9, .25, .25]];
+  const a = setup('player'); a.setGear(levels[5]); const m = a.mesh, g = m.geometry, P = g.attributes.position, I = g.attributes.skinIndex, ix = g.index.array, n = draw(g) * 3, b = m.skeleton.bones;
+  for (const [x, z, e] of arms) {
+    for (let i = 0; i < 60; i++) a.animate(1 / 30, { pose: { L: [x, z, e, 0], R: [x, z, e, 0] } }); a.root.updateMatrixWorld(true); m.skeleton.update(); const at = (i) => m.applyBoneTransform(i, new Vector3().fromBufferAttribute(P, i)).applyMatrix4(m.matrixWorld);
+    for (const [pad, arm] of [[B.padL, B.armL], [B.padR, B.armR]]) { // 从肩到肘的中线碰不到护肩
+      const s = b[arm].getWorldPosition(new Vector3()), to = b[arm + 1].getWorldPosition(new Vector3()), len = s.distanceTo(to); ray.set(s, to.clone().sub(s).normalize()); let bad = 0;
+      for (let t = 0; t < n; t += 3) if (I.getX(ix[t]) === pad && ray.intersectTriangle(at(ix[t]), at(ix[t + 1]), at(ix[t + 2]), false, hit) && hit.distanceTo(s) < len) bad++; assert.equal(bad, 0, `抬 ${x} 外展 ${z}：大臂穿过护肩`);
+    }
+    let near = 9; const palm = b[B.handL].localToWorld(new Vector3(0, -.06, .01)); for (let i = 0; i < P.count; i++) if (I.getX(i) === B.dish) near = Math.min(near, at(i).distanceTo(palm)); assert.ok(near > .1, `抬 ${x}：手心离雷达盘 ${near.toFixed(3)}`);
+  }
+});
+
+test('兔子仰头，脖子和领子之间没有缝', async () => {
+  const { Vector3, Ray } = await import('three'), a = setup('runner'); for (const near of [0, 1]) { if (near) a.closeUp(); for (let i = 0; i < 60; i++) a.animate(1 / 30, { pose: { L: [0, .2, .1, 0], R: [0, .2, .1, 0], headX: -.5 } });
+    a.root.updateMatrixWorld(true); const m = a.mesh, g = m.geometry, P = g.attributes.position, ix = g.index.array, n = draw(g) * 3, h = m.skeleton.bones[B.head].getWorldPosition(new Vector3()), hit = new Vector3(); m.skeleton.update();
+    const at = (i) => m.applyBoneTransform(i, new Vector3().fromBufferAttribute(P, i)).applyMatrix4(m.matrixWorld), T = []; for (let t = 0; t < n; t += 3) { const q = [at(ix[t]), at(ix[t + 1]), at(ix[t + 2])]; if (q.some((p) => Math.abs(p.y - h.y) < .1 && Math.hypot(p.x, p.z - h.z) < .16)) T.push(q); }
+    // 从正前方平着看过来，脖子那一段每一行都得有东西挡着
+    const ray = new Ray(); let open = 0; for (let y = -.05; y < .06; y += .008) for (let x = -.035; x < .04; x += .01) { ray.set(new Vector3(h.x + x, h.y + y, 2), new Vector3(0, 0, -1)); if (!T.some(([p, q, r]) => ray.intersectTriangle(p, q, r, true, hit) && hit.z > h.z - .02)) open++; } assert.equal(open, 0, `${near ? '近景' : '平时'} 脖子有 ${open} 处看穿了`); }
 });
 
 const glasses = ['hacker', 'driver', 'swat'];
@@ -182,7 +203,7 @@ test('镜片跟头换档，低档实色，老街和车窗不丢眼睛，倒影�
       const cam = new PerspectiveCamera(40, 1); cam.position.z = 15; cam.updateMatrixWorld(); m.onBeforeRender(null, null, cam, m.geometry); a.animate(1 / 60);
       assert.equal(m.geometry, far); assert.equal(a.lens?.geometry, low);
     }
-    for (const q of [0, 1]) assert.ok(dataOf(kind, q).si.every(x => x < 24));
+    for (const q of [0, 1]) assert.ok(dataOf(kind, q).si.every(x => x < 27));
   }
 });
 test('特警八种执勤表情，黑客露眼，车神推镜', () => {

@@ -20,7 +20,7 @@ function pieces(q) {
 }
 const at = ([x, y, z]) => ({ x, y, z });
 export function wearPart(k, { part, lv, st, pk, street, skin }, lod) {
-  const shoulder = skin ? () => [[B.chest, 1]] : B.armL; // 新身体的护肩扣在肩上不动，胳膊从下面举起来
+  const shoulder = skin ? (x) => [[x > 0 ? B.padL : B.padR, 1]] : B.armL; // 新身体的护肩有自己的骨头，跟着胳膊往外翻
   const shadow = lod === 3, q = shadow ? 0 : lod, parts = pieces(q);
   const add = (name, bone, o) => { if (parts[name]) into(k, null, { geo: parts[name], bone, ...o }); };
   const both = (name, left, o) => { for (const sx of [-1, 1]) add(name, sx === 1 || typeof left === 'function' ? left : left + (left >= B.thighL ? B.thighR - B.thighL : B.armR - B.armL), { sx, ...o }); };

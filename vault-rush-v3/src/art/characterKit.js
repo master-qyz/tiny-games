@@ -22,6 +22,8 @@ export const BONES = [
   ['shL1', 1, .235, .25, 0], ['shL2', 1, .235, .25, 0], ['shR1', 1, -.235, .25, 0], ['shR2', 1, -.235, .25, 0],
 ];
 export const B = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
+/* 新猫用不着陀螺臂和外套后摆，这两块借给左右护肩 */
+B.padL = B.gyro; B.padR = B.coat;
 /** 静止姿势下各骨骼的模型空间位置 */
 export const REST = []; for (const [, p, x, y, z] of BONES) { const q = REST[p] || [0, 0, 0]; REST.push([q[0] + x, q[1] + y, q[2] + z]); }
 export const HY = 0.74 + 0.33 + 0.31; // 头球心高度

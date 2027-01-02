@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { ToyMaterial } from './materials.js';
-import { BONES, REST } from './characterKit.js';
+import { B, BONES, REST } from './characterKit.js';
 import { SKIN } from '../data/tune/skin.js';
 import catNear from './cast3/catNear.js';
 import catGame from './cast3/catGame.js';
@@ -29,12 +29,26 @@ export const shrug = (x) => { const k = Math.min(1, Math.max(0, (-pitch(x) - SKI
  * 手抬过肩，肩膀也跟着往上耸、往里收，越靠近胳膊收得越多
  */
 export function rootArms(bones, kind, sides) {
-  const base = THREE.Object3D.prototype.updateMatrix, K = SKIN[kind].root;
+  const base = THREE.Object3D.prototype.updateMatrix, K = SKIN[kind].root, rest = restOf(kind);
   for (const [i, ...mids] of sides) {
     const arm = bones[i], x = arm.position.x, y = arm.position.y, side = Math.sign(x), lift = () => shrug(arm.rotation.x);
     arm.updateMatrix = function () { const k = lift(); this.position.x = x - side * K.in * k; this.position.y = y + K.up * k; base.call(this); };
+    if (kind === 'player') guard(bones, rest, arm, side, lift, K);
     mids.forEach((j, n) => { const b = bones[j], f = (n + 1) / 3; b.updateMatrix = function () { const e = arm.rotation, k = lift() * f; this.position.set(x - side * K.in * k, y + K.up * k, arm.position.z); this.rotation.set(pitch(e.x) * f, e.y * f, e.z * f); base.call(this); }; });
   }
+}
+const _v = new THREE.Vector3(), _p = [0, 0, 0];
+/** 护肩怎么让胳膊：往旁边抬，外沿跟着掀起来；举过头，往外挪、竖着贴在胳膊外侧。大臂抬 p、外展 z（弧度）→ [转多少, 往外, 往上]，用完就丢，下次还是同一个数组 */
+export function padTurn(p, z) {
+  const G = SKIN.guard, x = Math.max(0, Math.sin(z)), y = Math.max(0, -Math.cos(z) * Math.cos(p)), k = Math.min(1, Math.max(0, (y / (x + y + .2) - G.swap[0]) / (G.swap[1] - G.swap[0]))), up = k * k * (3 - 2 * k), out = x * (1 + y * G.more) * (1 - up);
+  _p[0] = G.tilt * out - G.hang * up; _p[1] = G.push * up; _p[2] = G.rise * out; return _p;
+}
+/** 护肩和雷达杆借三块空着的骨头。左手举起来，雷达杆往后让 */
+function guard(bones, rest, arm, side, lift, K) {
+  const base = THREE.Object3D.prototype.updateMatrix, b = bones[side > 0 ? B.padL : B.padR], { x, y, z } = arm.position; bones[B.chest].add(b); b.position.copy(arm.position);
+  b.updateMatrix = function () { const k = lift(), [turn, out, up] = padTurn(pitch(arm.rotation.x), arm.rotation.z * side); this.position.set(x + side * (out - K.in * k), y + up + K.up * k, z); this.rotation.set(0, 0, side * turn); base.call(this); };
+  if (side < 0) return; const rig = bones[B.rig], home = rig.position.clone(), pole = new THREE.Vector3(...SKIN.guard.pole).sub(_v.set(...rest[B.rig]));
+  rig.updateMatrix = function () { this.rotation.set(-SKIN.guard.dodge * lift(), 0, 0); this.position.copy(home).add(pole).sub(_v.copy(pole).applyEuler(this.rotation)); base.call(this); };
 }
 /** 老街那套二十骨要的身材：off 父骨坐标、abs 静止位置、胯高、腿长、肩宽、手心 */
 const frames = new Map();

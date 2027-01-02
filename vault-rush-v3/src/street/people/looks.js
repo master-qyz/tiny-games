@@ -76,7 +76,7 @@ export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
-const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉、嘴角归头，下巴借用嘴那块骨，肩膀过渡是后四块，眼皮归眼 */ EXTRA = { 25: 2, 26: 2, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2, 32: 20, 33: 21, 34: 22, 35: 23 }, F = Float32Array;
+const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉、嘴角归头，下巴借用嘴那块骨，肩膀过渡是后四块，眼皮归眼 */ EXTRA = { 25: 2, 26: 2, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2, 32: 20, 33: 21, 34: 22, 35: 23 }, /* 新猫的护肩、雷达杆 */ WORN = { 20: 26, 21: 26, 22: 24, 24: 25 }, F = Float32Array;
 let gear = null; const raw = new Map(), geos = new Map(), users = new WeakMap();
 // 失效后马上让出名字。街上和头版可能还在用同一份，等最后一个网格换下它再放显存。
 function forget(id, g) { geos.delete(id); if (!users.has(g)) g.dispose(); }
@@ -113,7 +113,7 @@ const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), 
 /** 现成角色的顶点：主角按装备拼，伙计按种类拿。主角专用的那几块骨头并到胸口、胯上，嘴和地也不借给它们 */
 function stock(row, q) {
   const [kind, color] = row.stock, lod = toyTier.lod; let g; toyTier.lod = q ? .74 : .5; try { g = kind === 'player' ? buildHero({ ...gearPlan(gear?.levels || null), street: true }) : buildCharacter(kind, color, 0, false, true); } finally { toyTier.lod = lod; }
-  const A = g.attributes, sh = g.userData.shade, n = sh ? sh[0] : g.index.count, si = new Uint16Array(A.skinIndex.array); for (let i = 0; i < si.length; i++) si[i] = PARENT[si[i]] ?? EXTRA[si[i]] ?? (si[i] === 16 ? 1 : si[i]);
+  const A = g.attributes, sh = g.userData.shade, n = sh ? sh[0] : g.index.count, si = new Uint16Array(A.skinIndex.array); for (let i = 0; i < si.length; i++) si[i] = (A.uv ? WORN[si[i]] : undefined) ?? PARENT[si[i]] ?? EXTRA[si[i]] ?? (si[i] === 16 ? 1 : si[i]);
   const out = { pos: A.position.array, nor: A.normal.array, col: A.color.array, pbr: A.pbr.array, si, sw: A.skinWeight.array, idx: new Uint32Array(g.index.array.slice(0, n)), shade: sh ? g.index.array.slice(sh[0], sh[0] + sh[1]) : null }; if (A.uv) { out.uv = A.uv.array; out.mat = g.userData.mat; } g.dispose(); return out;
 }
 const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) => { const o = new T(x.length + y.length); o.set(x); o.set(y, x.length); return o; }, n = a.pos.length / 3, idx = new Uint32Array(a.idx.length + b.idx.length); idx.set(a.idx); for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n; return { pos: cat(a.pos, b.pos), nor: cat(a.nor, b.nor), col: cat(a.col, b.col), pbr: cat(a.pbr, b.pbr), si: cat(a.si, b.si, Uint16Array), sw: cat(a.sw, b.sw), idx, shade: a.shade, ...(a.uv ? { uv: cat(a.uv, blank(b.pos.length / 3)), mat: a.mat } : null) }; };
