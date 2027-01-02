@@ -34,7 +34,7 @@ export const TRAIT: Record<Temper, Trait> = {
   /** 愣头青：教科书。冲、喘、冲、喘 */
   plain: T0,
   /** 回马枪：皮厚，硬磨不动它；可它每冲空一回自己就累一截。撞着你它反倒来劲，接着冲 */
-  double: { ...T0, calm: 0.65, strain: 0.45, side: 0.25, grind: 0.5, dodge: 0.14, boast: 0.6, flee: 0.62, rest: 0.8, snap: 1.15, worn: 0.16 },
+  /* 第十五稿：没体力以后不再空冲，这一趟趟冲得在有体力的时候冲完 */ double: { ...T0, calm: 0.55, strain: 0.45, side: 0.25, grind: 0.5, dodge: 0.08, boast: 0.6, flee: 0.48, rest: 0.8, snap: 1.15, worn: 0.16 },
   /** 滑头：不爱冲撞，一个劲地绕着逃，换边换得勤：侧着带、跟着换才磨得动它；直着拽线红得快，还会装累，上一回当线就毛一截 */
   feint: { ...T0, calm: 0.42, strain: 0.5, side: 1.02, grind: 0.3, dodge: 0.03, flee: 1.8, heat: 1.12, nerve: 0.55, rest: 0.85, snap: 1, worn: 0.24 },
   /** 潜水艇：沉、重、慢。硬磨、侧着带都不怎么掉，得站稳了把它从深处一截一截提上来；离得越近线越直，提得越快；从浪尖上飞起来那一下提最狠 */
@@ -44,7 +44,7 @@ export const TRAIT: Record<Temper, Trait> = {
 export const LOW = { to: { skip: 0.54, high: 0.5, plain: 0.58, double: 0.5, feint: 0.58, dive: 0.55 } as Record<Temper, number>, run: 3.1, rest: 3.5, roof: 2.2, top: 0.95, lift: 0.8, jerk: 0.7, /** 拖着船跑，自己也每秒累几成（平常的、大家伙）：光追不收的、闭着眼乱点的，也不会没完没了 */ tow: [0.0032, 0.0045] as [number, number] };
 const below = (t: Trait, k: number, more: Partial<Trait> = {}): Trait => ({ ...t, calm: k * 1.1, strain: k * 0.6 /* 它使劲时硬拉不怎么磨得动，等它喘了再收才划算 */, side: k * 1.05, grind: k, ...more });
 /** 前半场照这份打：力气、快慢都没变，只是底下没有冲撞、跳跃帮着它自己累，磨它的几样另配一份 */
-export const BELOW: Record<Temper, Trait> = { skip: below(TRAIT.skip, 0.6, { grind: 1.5, leap: 0.03 }), high: below(TRAIT.high, 0.29, { leap: 0.024 }), plain: below(TRAIT.plain, 0.4), double: below(TRAIT.double, 0.28, { heat: 1.03 }), feint: below(TRAIT.feint, 0.34, { heat: 1, worn: 0.13 }), dive: below(TRAIT.dive, 0.11, { lift: 0.0132 }) };
+export const BELOW: Record<Temper, Trait> = { skip: below(TRAIT.skip, 0.6, { grind: 1.5, leap: 0.03 }), high: below(TRAIT.high, 0.29, { leap: 0.024 }), plain: below(TRAIT.plain, 0.4), double: below(TRAIT.double, 0.28, { heat: 1.03, dodge: 0.14, flee: 0.62 }), feint: below(TRAIT.feint, 0.34, { heat: 1, worn: 0.13 }), dive: below(TRAIT.dive, 0.11, { lift: 0.0132 }) };
 /** 好货更经磨：四档花色各照几成算 */
 export const SOFT: [number, number, number, number] = [1, 0.93, 0.84, 0.72];
 /** 大家伙一段一段打：as 这一段照谁的路数，to 体力掉到几成就过了这一段。别的跟脾气一个意思 */
@@ -59,7 +59,7 @@ export const GIANT: Record<'mahi' | 'mako', { len: number; /** 比平常的鱼�
   mako: { len: 4.8, soft: 0.24, stages: [
     { ...T0, as: 'plain', to: 0.55, side: 0.54, strain: 0.58, calm: 0.58, grind: 0.58, power: 1.3, top: 1.05, puff: 1.7, rest: 0.8, heat: 0.78, snap: 1.15, worn: 0.24 },
     { ...T0, as: 'dive', to: 0.78, calm: 0.33, strain: 0.4, grind: 0.3, side: 0.3, lift: 0.12, breach: 0.4, sink: 1.2, dodge: 0.05, power: 1.3, top: 0.95, rest: 1.1, flee: 0.6, snap: 1.25, worn: 0.24 },
-    { ...T0, as: 'double', to: 1, calm: 0.4, strain: 0.4, side: 0.4, grind: 0.5, dodge: 0.3, power: 1.35, top: 1.1, rest: 0.9, flee: 0.55, snap: 1.5, worn: 0.28 }] },
+    /* 第十五稿：没体力就不再冲、也提得上来了，这一段全靠有体力的时候撑：磨得慢一点、回头勤一点 */ { ...T0, as: 'double', to: 1, calm: 0.21, strain: 0.2, side: 0.2, grind: 0.24, dodge: 0.14, power: 1.35, top: 1.1, rest: 0.9, flee: 0.34, snap: 1.5, worn: 0.28 }] },
 };
 /** 远海巨鲨几时来：船上总共钓过几条以后头一回、这趟出海先钓几条、上来或走了以后再钓几条；离船多远浮上来；没人理它待几秒；累到几成才挑得动；进下一段时蹦多高（竖直速度）、砸下来把船推开多快 */
 export const HUGE = { first: 5, warm: 3, again: [5, 7] as [number, number], far: [44, 60] as [number, number], stay: 150, tame: 0.94, /** 大鲯鳅累到几成，落点圈才接得住 */ ring: 0.8, up: 14.5, wash: 7, /** 蹿上来之前先往下沉几秒 */ dip: 0.5 };
@@ -112,9 +112,9 @@ export const G = {
     /** 喘着也一直往外游，每秒几米（还有劲、快没劲）；船追上来它就跟着加快：最快多快（还有劲、快没劲）、累到几成开始游不动到几成彻底游不动、比船快多少、多使几成劲；被倒着拽时顶得有多死；这时候摇轮子每秒几米 */ swim: [4.2, 1.5] as [number, number], flee: [16, 5] as [number, number], fade: [0.5, 0.9] as [number, number], wary: 2.4, spook: 1.2, yield: 0.12, pull: 2.8,
     /** 喘着还往下潜：每秒沉几米、各种脾气最深潜到几米（越累越浅）；线往上的那份劲提它多灵；使劲冲的时候在多深；离水面多浅才提得动 */ sink: 1.3, deep: { plain: 3.6, double: 4, feint: 4.8, dive: 7, high: 3, skip: 3 } as Record<Temper, number>, heave: 0.2, run: 1.5, shallow: 1.6,
     /** 下一阵最多抢回去几米（不累、快没劲），而且不超过刚收回来的一半 */ leash: [6, 3] as [number, number],
-    /** 多近提得着：还有劲的、累得差不多的、体力空了的、拽翻摔翻的 */ reach: 5, near: 8, dead: 12, limp: 9,
+    /** 多近提得着：还有劲的、没体力了的（大家伙另算）、翻了肚皮又没体力的、只是拽翻摔翻晕一会儿的 */ reach: 5, near: 20, huge: 24, dead: 26, limp: 9, /** 没体力的，离水面多深以内提得动 */ sunk: 3,
     /** 累到几成就一定提得上来；没到的话，快到这个数时有几成把握，每挣脱过一回多几成、正翻着肚皮晕着多几成；它正使劲时打几折；够得着了多久以后按的才算提；挣脱一回掉几成体力、窜出去几米 */ tame: 0.7, luck: 0.8, again: 0.12, dizzy: 0.2, wild: 0.5, notice: 0.25, tax: 0.04, bolt: 10,
-    /** 亮金至少亮几秒；亮了多久以后才提得走 */ glow: 1.5, blink: 0.16, /** 挑上来：飞几秒、多高；要挣脱的在顶上甩几秒 */ lift: 1.2, high: 8, shake: 0.42,
+    /** 亮金至少亮几秒；亮了多久以后才提得走 */ glow: 1.5, blink: 0.16, /** 挑上来：至少飞几秒、最快每秒飞几米、多高；要挣脱的在顶上甩几秒 */ lift: 1.2, fly: 16, high: 8, shake: 0.42,
     /** 连着几回喘气都没收，就跑了；一口气按住这么多秒就算收过 */ bored: 3, tried: 0.6, /** 拽翻一回、从船底顶空一回，各掉几成体力 */ flip: 0.16, breach: 0.2 },
   /** 打对了没有：磨到几成才算、掉到几成才不算、要稳住几秒；手松一下、线抖一下，断了几秒之内接上的还算连着 */
   good: { /** 线至少绷到几成才算：还软着的不算；侧着带上了劲的不看这个，那会儿线本来就松快 */ taut: 0.12, on: 0.42, off: 0.28, hold: 0.05, gap: 0.3 },

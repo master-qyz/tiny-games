@@ -62,11 +62,14 @@ export class Rig {
   }
   private bit(id: ShotId | Mine, v: number, rate: number, pan = 0, wet = 0.1, tag = 'bit', t = 0, pr = 2) { const b = this.kit.get(id); if (b) this.core.g.start(b, { v, rate, pan, wet, pr, tag, t, to: tag === 'bit' ? undefined : this.gear }); }
   /** 突然吃上劲：咚——嘣，竿身跟着嘎一声。多近的两回只响一次 */ yank(v: number, pan = 0) { const now = this.core.g.now; if (now < this.yankT) return; this.yankT = now + 0.5; this.jolt = Math.max(this.jolt, 0.4 + 0.6 * v); this.bit('tug', 0.55 + 0.45 * v, 1.05 - 0.15 * v + 0.05 * this.rnd.bi(), pan * 0.25, 0.05, 'rod', now, 8); this.rodT = Math.min(this.rodT, now + 0.2); }
-  /** 要紧的声音响时，手上这套也让一让；k 让到几成 */ yield(k: number, hold: number) { const g = this.side.gain, t = this.core.g.now; g.setTargetAtTime(SIDE * k, t, 0.025); g.setTargetAtTime(SIDE, t + hold, 0.16); }
+  /** 要紧的声音响时，手上这套也让一让；k 让到几成 */ yield(k: number, hold: number) { this.step(this.side.gain, this.give, SIDE, k, hold, 0.025, 0.16); }
+  /** 让路：同时有几桩要让的，按让得最多的那个、让到最晚的那个算；先来的还没完，后来的不许把它提前放开 */
+  private step(g: AudioParam, m: { k: number; end: number }, full: number, k: number, hold: number, a: number, r: number) { const t = this.core.g.now; if (t < m.end) { k = Math.min(k, m.k); m.end = Math.max(m.end, t + hold); } else m.end = t + hold; m.k = k; g.cancelScheduledValues(t); g.setTargetAtTime(full * k, t, a); g.setTargetAtTime(full, m.end, r); }
+  private give = { k: 1, end: 0 }; private back = { k: 1, end: 0 };
   /** 手一松，竿上线上还没响完的立刻收干净 */ private drop(now: number) { const g = this.core.g; for (const v of g.voices) if (v.tag === 'rod' && !v.dead && v.t1 > now) g.kill(v, now, 0.012); }
   /** 落水、磕碰：转速往下一沉 */ thud(v: number) { this.dip = Math.max(this.dip, 0.1 + 0.2 * v); }
   /** 撞懵了：马达呛几口水 */ choke(sec: number) { this.cough = Math.max(this.cough, sec); }
-  /** 要紧的声音响时，船先退半步 */ hush(to: number, hold: number) { const g = this.boat.gain, t = this.core.g.now; g.setTargetAtTime(to, t, 0.03); g.setTargetAtTime(1, t + hold, 0.18); }
+  /** 要紧的声音响时，船先退半步 */ hush(to: number, hold: number) { this.step(this.boat.gain, this.back, 1, to, hold, 0.03, 0.18); }
   /** 揭晓前那一静：连水声风声一起收住；k 收到几成，tc 收得多急 */ still(k: number, tc: number) { if (!this.off) for (const n of [this.out, this.wet]) this.core.g.ramp(n.gain, k, tc); }
   rest(on: boolean) { this.off = on; const t = this.core.g.now; for (const n of [this.out, this.wet]) { n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(on ? 0 : 1, t, 0.12); } }
   tick(s: SeaState, e: Ear) {

@@ -75,7 +75,8 @@ describe('换一种鱼，就得换一种办法', () => {
     for (const [n, w] of Object.entries(blind)) for (const t of ['plain', 'double', 'feint', 'dive', 'high', 'skip'] as const) expect(many(6, (k) => bout(tempered(t, k), w, 45)).filter(landed).length, `${n} ${t}`).toBeLessThanOrEqual(light(n, t) ? 5 : 2);
     const N = 30, old = (k: number) => { const g = tempered('plain', k, ((k * 17) % 60) - 20, -40 + ((k * 7) % 30)); g.s.tally.mako = 3; return g; }; /* 钓过几条了，不再让着新手；起手的地方各不相同 */
     const beat = (T: number, on: number) => many(N, (k) => bout(old(k), (s) => ({ x: 0, y: 0, reel: s.t % T < on }), 70)), see = many(N, (k) => { const b = new SeaBot({ fight: 'matador' }); return bout(old(k), (s) => b.play(s), 70); }); expect(see.filter(landed).length, '看着线打').toBeGreaterThanOrEqual(N - 1);
-    for (const [T, on] of [[2, 1], [1, 0.8], [0.4, 0.2], [2, 1.5]] as const) expect(beat(T, on).filter(landed).length, `${T} 秒一拍按 ${on}`).toBeLessThanOrEqual(N * 0.72);
+    const mid = (r: { end: string; t: number }[]) => { const a = r.map((q) => (q.end === 'air' || q.end === 'board' ? q.t : 70)).sort((x, y) => x - y); return a[a.length >> 1]!; }, fast = mid(see); for (const [T, on] of [[2, 1], [1, 0.8], [0.4, 0.2], [2, 1.5]] as const) expect(mid(beat(T, on)), `${T} 秒一拍按 ${on} 要多久`).toBeGreaterThan(fast * 1.35);
+    for (const [T, on] of [[2, 1], [1, 0.8], [0.4, 0.2], [2, 1.5]] as const) expect(beat(T, on).filter(landed).length, `${T} 秒一拍按 ${on}`).toBeLessThanOrEqual(N * 0.95); /* 旧的守七成二。第十五稿没体力的鱼二十米内就提得上来，省掉最后那段硬拖，闭着眼打拍子也磨得上来了；守的是慢得多 */
   });
 });
 

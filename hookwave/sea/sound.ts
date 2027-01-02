@@ -57,14 +57,18 @@ export class Desk {
   /** 同一声隔得够不够久 */
   private free(k: string, gap: number) { const now = this.core.g.now; if (now - (this.gaps.get(k) ?? -9) < gap) return false; this.gaps.set(k, now); return true; }
   /** 一秒里最多这么几声：要紧的总能响，次要的满了就不响；星辰亮开前那一静，也只许要紧的出声 */
-  private room(id: string, pr: number) { const now = this.core.g.now, q = this.recent; while (q.length && q[0]! < now - 1) q.shift(); if (pr < 9 && (q.length >= (pr < 5 ? 4 : 7) || (this.show?.c === 3 && this.show.n >= 0))) { if (this.dropped.length < 400) this.dropped.push(id); return false; } q.push(now); return true; }
+  private room(id: string, pr: number) { const now = this.core.g.now, q = this.recent; while (q.length && q[0]! < now - 1) q.shift(); if (pr < 9 && (q.length >= (pr < 5 ? 4 : 7) || (this.show?.c === 3 && this.show.n >= 0))) { if (this.dropped.length < 400) this.dropped.push(id); return false; } if (this.pack < 2) q.push(now); if (this.pack) this.pack = 2; return true; }
+  /** 几声拼成的一下（受击），只占一个名额：0 平常，1 正要响头一声，2 后头几声 */ private pack = 0; private hitAt = -9;
   private say(id: Mine | ShotId, o: Say = {}): Voice | null { const g = this.core.g, b = this.kit.get(id), pr = o.pr ?? 6; if (!b || (o.gap && !this.free(id, o.gap)) || !this.room(id, pr)) return null; return g.start(b, { t: g.now + (o.t ?? 0), v: o.v, rate: o.rate, pan: o.pan, wet: o.wet ?? 0.14, pr, dur: o.d, rel: o.d ? 0.09 : undefined, lp: o.lp, dly: o.dly, tag: o.tag }); }
   /** 采样库里的单件：大水花、木头、扣子。都切掉低频 */
   private raw(id: string, o: Say = {}) { const g = this.core.g, b = g.bank.one(id), pr = o.pr ?? 6; if (b && (!o.gap || this.free(id, o.gap)) && this.room(id, pr)) g.start(b, { t: g.now + (o.t ?? 0), v: o.v, rate: o.rate, pan: o.pan, wet: o.wet ?? 0.14, pr, dur: o.d, rel: o.d ? 0.09 : undefined, to: this.box }); }
   /** 真撞上了：一声，同类隔开；要紧的让配乐让一步 */
   private hit(id: keyof typeof HIT, v: number, o: Say = {}, dip = 0) { if (v < 0.05 || !this.free(id, HIT[id])) return; this.say(id, { v, pr: 9, ...o }); if (dip) this.dip(dip, 0.3); }
+  /** 歌往下让到几成、让几秒。几桩一起来，按让得最多、最晚的算，后来的不许提前放开 */
+  private sink(to: number, hold: number, t = this.core.g.now) { const g = this.core.g.bus.music.duck.gain, m = this.low; if (t < m.end) { to = Math.min(to, m.k); m.end = Math.max(m.end, t + hold); } else m.end = t + hold; m.k = to; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.025); g.setTargetAtTime(1, m.end, 0.22); }
+  private low = { k: 1, end: 0 };
   /** 配乐让一步。让得太勤反倒是一抽一抽的，隔开些 */
-  private dip(to: number, hold: number, t = 0) { const g = this.core.g; if (this.show || g.now - this.dipT < 1.2) return; this.dipT = g.now; g.duck('music', to, hold, g.now + t); }
+  private dip(to: number, hold: number, t = 0) { const g = this.core.g; if (this.show || g.now - this.dipT < 1.2) return; this.dipT = g.now; this.sink( to, hold, g.now + t); }
   /** 别的鱼在旁边闹：全场一起限流，一秒最多两声半，很轻 */
   private ripple(x: number, z: number, v: number, s: SeaState) { const k = 0.3 * v * this.far(x, z, s); if (k < 0.03 || !this.free('ripple', 0.4)) return; this.say(this.rnd.uni() < 0.5 ? 'ripA' : 'ripB', { v: k, rate: 0.85 + 0.4 * this.rnd.uni(), pan: this.pan(x, z, s), pr: 3 }); }
   private note(i: Inst, n: number, v: number, t = 0, d = 0.4, wet = 0.3, pan = 0, dly = 0) { this.key(i, this.core.music.tone(n), v, t, d, wet, pan, dly); }
@@ -114,8 +118,9 @@ export class Desk {
   /** 猛拽那一声没响完，零碎的先别响 */ private mute = 0;
   /** 磨掉它一小段：它身上挨一下，啪；凑满一成的再加竿根一顿、那头水花一翻。一级比一级紧实，到顶时多一声脆的。它使劲时硬磨下来的轻一些 */
   private grind(v: number, calm: boolean, half: boolean, pan: number, now: number, near: number, run: number) {
-    const n = clamp(Math.floor(v * 10 + 1e-6), 1, 99), k = Math.min(6, n - 1), a = calm ? 1 : 0.85, m = this.rungs(Math.min(7, run - 1), now, 64); /* 连着磨就一声高过一声，断了两秒从头来 */ /* 打到肉上的那一下：又短又实，每第三下更沉 */ this.say('smack', { v: (half ? 0.72 : 1.12) * a, rate: (half ? 1.16 : 0.96) + 0.018 * k + 0.05 * this.rnd.bi(), pan: pan * 0.5, pr: 9, wet: 0.08, gap: 0.12 }); this.say('tok', { v: (half ? 0.26 : 0.36) * a, rate: Math.pow(2, (m - 81) / 12), pan: pan * 0.3, t: 0.02, pr: 7, wet: 0.18, gap: 0.1 }); /* 一声比一声高，听得出在往上爬 */ if (half) return;
-    this.say('thunk', { v: (0.62 + 0.03 * k) * a, rate: 0.94 + 0.045 * k + 0.02 * this.rnd.bi(), pan: pan * 0.25, pr: 7, wet: 0.05, gap: 0.12 }); this.say(n & 1 ? 'ripA' : 'ripB', { v: 0.42 * a, rate: 0.9 + 0.2 * this.rnd.uni(), pan: pan * 0.8, t: 0.05, pr: 5 });
+    const n = clamp(Math.floor(v * 10 + 1e-6), 1, 99), k = Math.min(6, n - 1), a = calm ? 1 : 0.9, m = this.rungs(Math.min(7, run - 1), now, 64); /* 连着磨就一声高过一声，断了两秒从头来 */
+    /* 响的那一瞬间，线轮、线、船、歌都往后退半步，让它从里头跳出来。一下接一下来得密时，歌只轻轻让，不然一抽一抽的；揭晓前那一静里不动歌 */ this.rig?.yield(half ? 0.34 : 0.26, half ? 0.1 : 0.16); this.rig?.hush(0.45, 0.1); if (!this.show) { const near = now - this.hitAt < 1.2; this.sink(half ? (near ? 0.78 : 0.5) : near ? 0.72 : 0.4, half ? 0.1 : 0.16); } this.hitAt = now; this.pack = 1; this.say('smack', { v: (half ? 1.15 : 1.3) * a, rate: (half ? 1.06 : 0.94) + 0.02 * k + 0.04 * this.rnd.bi(), pan: pan * 0.35, pr: 9, wet: 0.06, gap: 0.12 }); this.say('tok', { v: (half ? 0.62 : 0.8) * a, rate: Math.pow(2, (m - 81 + 12) / 12), pan: pan * 0.3, t: 0.015, pr: 9, wet: 0.16, gap: 0.1 }); /* 一声比一声高，听得出在往上爬 */ if (half) { this.pack = 0; return; } this.say('whip', { v: 1.05 * a, rate: 1 + 0.02 * k, pan: pan * 0.35, pr: 9, wet: 0.08, gap: 0.12 });
+    this.say('thunk', { v: (0.62 + 0.03 * k) * a, rate: 0.94 + 0.045 * k + 0.02 * this.rnd.bi(), pan: pan * 0.25, pr: this.show ? 7 : 9, wet: 0.05, gap: 0.12 }); this.say(n & 1 ? 'ripA' : 'ripB', { v: 0.42 * a, rate: 0.9 + 0.2 * this.rnd.uni(), pan: pan * 0.8, t: 0.05, pr: 5 }); this.pack = 0;
     if (near > 0.97) this.say('clack', { v: 0.5 * a, rate: 1.12, pan: pan * 0.25, t: 0.06, pr: 7, wet: 0.08 }); /* 到顶了：快成了 */
   }
   /** 拉扯：使没使上劲，闭着眼也听得出来 */
@@ -132,7 +137,7 @@ export class Desk {
   /** 它没劲了：轻轻两粒铃，快收。多近的两回也只响一次 */
   private ease(k: number) { if (!this.free('ease', 0.6)) return; this.note('bel', 7, 0.17 * k, 0, 0.3, 0.45); this.note('bel', 10, 0.2 * k, 0.075, 0.5, 0.5); }
   /** 它又使上劲了：喷一口气 */
-  private brace(s: SeaState) { const f = s.hooked; if (f && this.free('brace', 0.6)) this.say('huff', { v: 0.6, rate: f.kind === 'mako' ? 0.88 : 1.25, pan: this.ear.tailPan * 0.6, pr: 7 }); }
+  private brace(s: SeaState) { const f = s.hooked; if (f && this.free('brace', 0.6)) this.say('huff', { v: 0.6, rate: f.kind === 'mako' ? 0.88 : 1.25, pan: this.ear.tailPan * 0.6, pr: this.show ? 7 : 9 }); }
   /** 翻着肚皮的：时不时拨一下水；快缓过来时勤一些，催你收 */
   private flap(s: SeaState, dt: number) { const f = s.hooked; if (f?.mood !== 'belly') { this.flapT = 0.8; return; } if ((this.flapT -= dt * s.slow) > 0) return; const k = f.kind === 'mako' ? clamp(f.t / Math.max(1, f.dur)) : 0.2; this.flapT = lerp(1, 0.42, smooth(0.45, 1, k)) * (0.85 + 0.3 * this.rnd.uni()); this.say('flop', { v: 0.32 + 0.2 * k, rate: (f.draw > 4 ? 0.85 : 1.1) + 0.2 * k + 0.1 * this.rnd.bi(), pan: this.pan(f.x, f.z, s), pr: 4 }); }
 
@@ -233,7 +238,7 @@ export class Desk {
       case 'shove': { const b = s.boat, l = Math.hypot(b.shoveX, b.shoveZ) || 1; this.say('heave', { v: 0.32 + 0.36 * e.v, rate: 1.08 - 0.14 * e.v, pan: -0.5 * (b.shoveX * this.rx + b.shoveZ * this.rz) / l, pr: 7, gap: 1.5 }); break; }
       case 'giant': break;
       // 大家伙进下一段：先一声水底下压上来的低吼，后头破水、停一拍、砸下来，看着鱼走（rear）
-      case 'stage': this.act = 1; this.actT = now; this.actId = e.id; this.final = e.stage >= e.of - 1; h?.hush(0.3, 1); h?.yield(0.25, 1.4); this.calm(); g.duck('music', 0.45, 0.5); this.dipT = now; this.say('growl', { v: 1.05, pan: pan * 0.4, pr: 9, wet: 0.25 }); break;
+      case 'stage': this.act = 1; this.actT = now; this.actId = e.id; this.final = e.stage >= e.of - 1; h?.hush(0.3, 1); h?.yield(0.25, 1.4); this.calm(); this.sink( 0.45, 0.5); this.dipT = now; this.say('growl', { v: 1.05, pan: pan * 0.4, pr: 9, wet: 0.25 }); break;
       case 'surf': this.say('mount', { v: 0.62, pr: 7, gap: 1 }); break;
       // 又磨掉它一截
       case 'drain': if (now > this.mute) { const L = f?.big ? GIANT[f.kind as 'mahi'].stages : null, a = L && f!.stage ? L[f!.stage - 1]!.to : 0, z = L ? (f!.stage < L.length - 1 ? L[f!.stage]!.to : HUGE.tame) : G.haul.tame; this.grind(e.v, e.calm, e.half, pan, now, clamp((e.v - a) / (z - a)), e.n); } break;
@@ -295,7 +300,7 @@ export class Desk {
       // 大浪：老远一声号角，叫人掉头去迎
       case 'bigwave': { if (s.hooked) break; /* 正遛着鱼，不吹号打岔：浪自己的声音老远就听得见 */ this.dip(0.7, 1.6); const b = this.kit.get('horn'); if (b) g.start(b, { v: 0.36, rate: Math.pow(2, (((c12(this.core.music.key.tonic) - 9 + 18) % 12) - 6) / 12), lp: 1800, wet: 0.5, pr: 9 }); break; }
       // 绳
-      case 'snap': this.calm(); h?.hush(0.2, 0.55); this.say('snap', { v: 1.75, pr: 9, wet: 0.12 }); this.say('crack', { v: 1.35, rate: 0.8, pr: 9, wet: 0.1 }); this.say('thunk', { v: 1.4, rate: 0.82, t: 0.012, pr: 9, wet: 0.08 }); /* 线头抽回来，呼地一下；啪声在石崖上弹回两回 */ this.raw('flyline', { v: 0.8, rate: 1.35, t: 0.05, pan: this.ear.tailPan * 0.5, pr: 8 }); this.say('crack', { v: 0.42, rate: 0.7, t: 0.19, pan: -0.6, pr: 7, wet: 0.6 }); this.say('crack', { v: 0.22, rate: 0.62, t: 0.37, pan: 0.6, pr: 6, wet: 0.8 }); this.say('wash', { v: 0.3, rate: 1.3, t: 0.2, pan: this.ear.tailPan * 0.7, pr: 6 }); this.core.g.duck('music', 0.05, 0.7, now); this.party = 0; break; // 啪，断得干脆；歌也跟着空大半秒
+      case 'snap': this.calm(); h?.hush(0.2, 0.55); this.say('snap', { v: 1.75, pr: 9, wet: 0.12 }); this.say('crack', { v: 1.35, rate: 0.8, pr: 9, wet: 0.1 }); this.say('thunk', { v: 1.4, rate: 0.82, t: 0.012, pr: 9, wet: 0.08 }); /* 线头抽回来，呼地一下；啪声在石崖上弹回两回 */ this.raw('flyline', { v: 0.8, rate: 1.35, t: 0.05, pan: this.ear.tailPan * 0.5, pr: 8 }); this.say('crack', { v: 0.42, rate: 0.7, t: 0.19, pan: -0.6, pr: 7, wet: 0.6 }); this.say('crack', { v: 0.22, rate: 0.62, t: 0.37, pan: 0.6, pr: 6, wet: 0.8 }); this.say('wash', { v: 0.3, rate: 1.3, t: 0.2, pan: this.ear.tailPan * 0.7, pr: 6 }); this.sink( 0.05, 0.7, now); this.party = 0; break; // 啪，断得干脆；歌也跟着空大半秒
       case 'loosen': this.say('rusty', { v: 0.4 + 0.5 * e.v, rate: 0.85 + 0.4 * e.v, pan: pan * 0.6, pr: 8, gap: 0.3 }); break;
       case 'spit': this.calm(); this.party = 0; if (!mako) { this.dip(0.6, 0.5); this.say('sigh', { v: 0.8, pr: 9 }); this.note('mar', 4, 0.32, 0.3); this.note('mar', 1, 0.32, 0.48, 0.5); break; } this.dip(0.3, 0.6); this.raw('flyline', { v: 0.45, rate: 1.15, pan: this.ear.tailPan * 0.4, pr: 9 }); this.say('sigh', { v: 0.7, t: 0.12, pr: 8 }); this.say('lunge', { v: 0.5, t: 0.1, rate: 0.9, pan: this.ear.tailPan * 0.8, pr: 7 }); break;
       case 'wrap': this.say('zip', { v: 0.4 + 0.5 * clamp(s.rope.tension), rate: 0.95 + 0.25 * clamp(s.rope.tension), pan, pr: 8, gap: 0.5 }); break;

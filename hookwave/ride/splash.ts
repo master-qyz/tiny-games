@@ -167,9 +167,9 @@ export class Veil {
 }
 
 // ───── 爆点：正对镜头或平躺的一张张图形，线条都现算，放多大都是利落的边 ─────
-/** 0 圆环 1 放射光条 2 四角星芒 4 软光 5 海面冲击环 6 鱼形大影 7 一记锯齿爆闪 */
-export const P = { ring: 0, rays: 1, spark: 2, soft: 4, shock: 5, shade: 6, bang: 7 } as const;
-export interface Pop { x: number; y: number; z: number; kind: number; r0: number; r1: number; life?: number; t0?: number; a?: C3; b?: C3; al?: number; rot?: number; spin?: number; vx?: number; vy?: number; vz?: number; g?: number; /** 平躺在水面上，朝 rot */ flat?: boolean; /** 线宽或星条疏密 */ w?: number; /** 往镜头方向提几米（画面上大小不变），负的垫到后面；TOP 为不让水面切掉 */ up?: number; /** 就打在人身上的：不避开人 */ free?: boolean }
+/** 0 圆环 1 放射光条 2 四角星芒 4 软光 5 海面冲击环 6 鱼形大影 7 一记锯齿爆闪 8 一圈往外放射的柔光丝，中间空 */
+export const P = { ring: 0, rays: 1, spark: 2, soft: 4, shock: 5, shade: 6, bang: 7, silk: 8 } as const;
+export interface Pop { x: number; y: number; z: number; kind: number; r0: number; r1: number; life?: number; t0?: number; a?: C3; b?: C3; al?: number; rot?: number; spin?: number; vx?: number; vy?: number; vz?: number; g?: number; /** 平躺在水面上，朝 rot */ flat?: boolean; /** 线宽或星条疏密 */ w?: number; /** 往镜头方向提几米（画面上大小不变），负的垫到后面；TOP 为不让水面切掉 */ up?: number; /** 就打在人身上的：不避开人 */ free?: boolean; /** 花纹的种子 0..0.99：hold 每帧重写，不给就每帧一个样 */ seed?: number }
 export const TOP = 99; const PF = 24, HELD = 14, POP_V = /* glsl */ `
 precision highp float;
 in vec4 a0, a1, a2, a3, a4, a5; uniform float uT, uGain; out vec2 vP; out vec3 vWp; flat out vec4 vA; flat out vec4 vB; flat out vec4 vM; // 整片一个数的都不插值：拿插值过的数去摇随机，每个像素摇出来的都不一样，图形就碎成乱码
@@ -184,6 +184,9 @@ void main() {
 precision highp float; precision mediump sampler2DArray;
 in vec2 vP; in vec3 vWp; flat in vec4 vA; flat in vec4 vB; flat in vec4 vM; uniform sampler2DArray uAtlas; uniform vec3 uCam;
 ${GLSL_GUARD}
+float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y); }
+float fb(vec2 p) { return n2(p) * 0.55 + n2(p * 2.1 + 3.7) * 0.3 + n2(p * 4.3 + 9.1) * 0.15; }
 float h(float n) { vec3 p = fract(vec3(n, n + 7.0, floor(fract(vM.z) * 97.0)) * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 void main() {
   float x = vM.x, k = vM.y, r = length(vP), th = atan(vP.y, vP.x), w = vB.w, px = fwidth(r) * 1.2, a = 0.0, m = 0.0, occ = 0.35; float out_ = 1.0 - smoothstep(0.55, 1.0, x);
@@ -193,6 +196,9 @@ void main() {
   else if (k < 4.5) { a = pow(max(1.0 - r * r, 0.0), 2.5) * out_; occ = 0.0; }
   else if (k < 5.5) { float W = w * (1.0 - 0.6 * x), d = (r - 0.8) / W, f = texture(uAtlas, vec3(vP * 1.7 + vM.z, 5.0)).b, st = texture(uAtlas, vec3(th * 1.9099, r * 0.8 - x * 0.3, 6.0)).r; a = (d > 0.0 ? 1.0 - smoothstep(0.0, 0.3, d) : exp(d * 2.4)); a = smoothstep(0.3 + 0.45 * x, 0.5 + 0.5 * x, a * (0.45 + 0.5 * f + 0.4 * st)) * (1.0 - smoothstep(0.93, 1.0, r)); m = 1.0; occ = 1.0; }
   else if (k < 6.5) { vec2 q = vP; float body = 1.0 - smoothstep(0.75, 1.0, length(vec2(q.x / (0.26 * (1.0 - 0.45 * smoothstep(-0.2, -0.8, q.y))), q.y / 0.9))), fin = (1.0 - smoothstep(0.7, 1.0, length((vec2(abs(q.x), q.y - 0.18 + abs(q.x) * 0.45) / vec2(0.62, 0.13))))), tail = 1.0 - smoothstep(0.6, 1.0, length(vec2(q.x, q.y + 0.86 + abs(q.x) * 0.3) / vec2(0.34, 0.1))); a = max(body, max(fin, tail)); occ = 1.0; }
+  else if (k > 7.5) { // 光丝：中间空着，一圈柔柔的光顺着半径往外放，丝头是化开的，不是尖刺；w 是丝的疏密
+    vec2 u = vP / max(r, 1e-3); float sd = floor(fract(vM.z) * 97.0), e = 1.0 - pow(1.0 - x, 2.4), s = fb(u * w * 0.5 + sd * 1.7), t = fb(u * w + sd * 0.6 + 0.2 * r), hd = mix(0.34, 0.9, e) * (0.78 + 0.34 * s), tl = mix(0.2, 0.72, smoothstep(0.0, 1.0, x));
+    a = smoothstep(tl - 0.16, tl + 0.14, r) * (1.0 - smoothstep(hd * 0.45, hd, r)) * pow(clamp(s * 0.55 + t * 0.6, 0.0, 1.0), 1.5) * (1.0 - x) * (1.0 - 0.35 * x) * smoothstep(0.0, 0.08, x) * 2.6; m = smoothstep(0.25, 0.95, a); occ = 0.42; }
   else { float N = floor(w), q = (th / 6.2831853 + 0.5) * N, i = floor(q), f = abs(fract(q) - 0.5) * 2.0, R = mix(0.42, 0.6 + 0.38 * h(i), 1.0 - f), S = 1.0 - smoothstep(0.35, 1.0, x); a = 1.0 - smoothstep(R * S - px, R * S + px, r); m = 1.0 - smoothstep(R * S * 0.62 - px, R * S * 0.62 + px, r); occ = 1.0; }
   a = clamp(a, 0.0, 1.0) * vA.a; if (a < 0.004) discard; a *= rideGuard(vWp, step(1.0, vM.z)); if (a < 0.004) discard; gl_FragColor = vec4(mix(vB.rgb, vA.rgb, clamp(m, 0.0, 1.0)) * a, a * occ);
 }`;
@@ -202,7 +208,7 @@ export class Pops {
     const g = new THREE.InstancedBufferGeometry(); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); this.a = new Float32Array(cap * PF).fill(-1e3); this.buf = new THREE.InstancedInterleavedBuffer(this.a, PF); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 6; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = cap;
     this.mesh = new THREE.Mesh(g, fxMaterial(false, false, POP_V, POP_F, { uT: T, ...GUARD })); this.mesh.onBeforeRender = aim; this.mesh.frustumCulled = false; this.mesh.renderOrder = 55; this.mesh.layers.set(LAYER.FX); this.mesh.visible = false; scene.add(this.mesh);
   }
-  private write(i: number, p: Pop, t0: number, life: number) { const o = i * PF, a = this.a as unknown as number[], A = p.a ?? WHITE, B = p.b ?? A; vec(a, o, p.x, p.y, p.z, t0); vec(a, o + 4, p.vx ?? 0, p.vy ?? 0, p.vz ?? 0, life); vec(a, o + 8, p.r0, p.r1, p.kind + (p.flat ? 0.5 : 0), rnd() * 0.99 + (p.free ? 1 : 0)); vec(a, o + 12, A[0], A[1], A[2], p.al ?? 1); vec(a, o + 16, B[0], B[1], B[2], p.rot ?? 0); vec(a, o + 20, p.spin ?? 0, p.g ?? 0, p.w ?? 0.06, p.up ?? 0.3); this.buf.addUpdateRange(o, PF); this.buf.needsUpdate = true; }
+  private write(i: number, p: Pop, t0: number, life: number) { const o = i * PF, a = this.a as unknown as number[], A = p.a ?? WHITE, B = p.b ?? A; vec(a, o, p.x, p.y, p.z, t0); vec(a, o + 4, p.vx ?? 0, p.vy ?? 0, p.vz ?? 0, life); vec(a, o + 8, p.r0, p.r1, p.kind + (p.flat ? 0.5 : 0), (p.seed ?? rnd() * 0.99) + (p.free ? 1 : 0)); vec(a, o + 12, A[0], A[1], A[2], p.al ?? 1); vec(a, o + 16, B[0], B[1], B[2], p.rot ?? 0); vec(a, o + 20, p.spin ?? 0, p.g ?? 0, p.w ?? 0.06, p.up ?? 0.3); this.buf.addUpdateRange(o, PF); this.buf.needsUpdate = true; }
   /** 放一个，自己到点消失 */
   add(p: Pop) { const life = p.life ?? 0.5, t0 = T.value + (p.t0 ?? 0); this.write(HELD + this.n, p, t0, life); this.n = (this.n + 1) % (this.cap - HELD); this.end = Math.max(this.end, t0 + life); }
   /** 这一帧要它在：每帧都得叫。at 为它的寿命走到哪儿 0..1 */
