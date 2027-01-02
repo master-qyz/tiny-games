@@ -6,9 +6,11 @@
 
 | 文件 | 是什么 | 长宽高（米） | 三角面 | 能动的部位和总节点 |
 |---|---|---|---|---|
-| `dongci` | 动次 | 0.90 × 0.96 × 1.05，底在 0.00 | 5970 | `FootR`、`Hips`、`ArmL`、`ArmR`、`Head`、`Hat`、`Tail` |
+| `dongci` | 动次 | 0.90 × 0.94 × 1.05，底在 0.00 | 5970 | `FootR`、`Hips`、`ArmL`、`ArmR`、`Head`、`Hat`、`Tail` |
 | `boss` | 橘猫老板，连躺椅带猫 | 1.78 × 1.19 × 1.56，底在 0.00 | 6952 | `Chest`、`ArmL`、`ArmR`、`Head`、`Cat`、`EyesOpen`、`EyesShut` |
 | `mina` | 米娜 | 0.79 × 0.82 × 1.68，底在 0.00 | 4964 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
+| `speaker` | 动次船上的橙音箱 | 还在做 | | |
+| `dad` | 老爸，能站能坐，年轻和现在两套头发胡子 | 还在做 | | |
 | `dad_young` | 老爸，十二年前，坐着掌舵 | 0.95 × 1.00 × 1.15，底在 0.00 | 4988 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head` |
 | `dad_old` | 老格斯，现在，坐着搓饵 | 还在做 | | |
 | `kid_alang` | 五岁的阿浪 | 还在做 | | |
