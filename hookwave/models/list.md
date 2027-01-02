@@ -42,12 +42,12 @@
 |---|---|---|---|---|
 | `surfkids` | 冲浪班学生，三个 | 0.63 × 2.93 × 1.90，底在 0.00 | 9953 | `SurfA`、`Arm_A`、`BoardA`、`Head_A`、`SurfB`、`Arm_B`、`BoardB`、`Head_B`、`SurfC`、`Arm_C`、`BoardC`、`Head_C` |
 | `menders` | 补网的老街坊，三个 | 0.68 × 3.02 × 1.69，底在 0.00 | 9987 | `MenderA`、`Arm_A`、`Head_A`、`MenderB`、`Arm_B`、`Head_B`、`MenderC`、`Arm_C`、`Head_C` |
-| `auntie` | 胖阿姨 | 还在做 | | |
-| `achao` | 阿潮 | 还在做 | | |
-| `barney` | 巴尼，端着锅 | 还在做 | | |
-| `workers` | 收工的客人，理发师、晒盐的、救生员、下棋老头 | 还在做 | | |
-| `ferry` | 阿潮的渡船 | 还在做 | | |
-| `dinghy` | 巴尼的破小艇，底下挂着假鱼鳍 | 还在做 | | |
+| `auntie` | 胖阿姨 | 0.63 × 1.17 × 1.58，底在 0.00 | 4996 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
+| `achao` | 阿潮 | 0.69 × 0.82 × 1.68，底在 0.00 | 4889 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Clipper`、`Head`、`LegL`、`LegR` |
+| `barney` | 巴尼，端着锅 | 1.15 × 1.14 × 1.88，底在 0.00 | 5479 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`Pot`、`LegL`、`LegR` |
+| `workers` | 收工的客人，理发师、晒盐的、救生员、下棋老头 | 1.60 × 4.28 × 2.14，底在 0.00 | 12975 | `Barber`、`Arm_1`、`Head_1`、`ChessMan`、`Arm_4`、`Board`、`Head_4`、`Lifeguard`、`Arm_3`、`Head_3`、`SaltGirl`、`Arm_2`、`Head_2`、`Rake` |
+| `ferry` | 阿潮的渡船 | 13.00 × 5.15 × 4.81，底在 -0.52 | 10584 | `Bell`、`Captain`、`Oar`、`Rope`、`Seat1`、`Seat2`、`Seat3`、`Seat4`、`Seat5`、`Seat6`、`Seat7`、`Seat8`、`Seat9`、`Seat10`、`Seat11`、`Seat12` |
+| `dinghy` | 巴尼的破小艇，底下挂着假鱼鳍 | 3.60 × 1.40 × 1.89，底在 -0.85 | 3934 | `Fin`、`Ring` |
 | `pots` | 五口锅，加一面锅旗 | 还在做 | | |
 | `frames` | 墙上手里的，相框、木牌、价牌、炭、尺、铜号、船票、扣子 | 还在做 | | |
 | `speakers` | 音箱浮台，好的坏的各一座 | 还在做 | | |
@@ -55,3 +55,20 @@
 | `shells` | 壳和虾蟹，扇贝、蛤蜊、虾、蟹、生蚝、海胆、章鱼 | 还在做 | | |
 | `shopfront` | 街尾那间空店 | 还在做 | | |
 | `cat` | 真橘猫 | 还在做 | | |
+
+## 第三批：浮木村，买下店
+
+| 文件 | 是什么 | 长宽高（米） | 三角面 | 能动的部位和总节点 |
+|---|---|---|---|---|
+| `grouper` | 胖石斑 | 还在做 | | |
+| `rosa` | 罗莎 | 还在做 | | |
+| `paintboat` | 彩船和薯条船 | 还在做 | | |
+| `soupboat` | 煮汤船 | 还在做 | | |
+| `mangrove` | 红树林，一棵大的带长枝，一棵小的，一丛根 | 还在做 | | |
+| `stilts` | 水上木屋，两间屋，一段栈道 | 还在做 | | |
+| `huo` | 霍老板，带冰车 | 还在做 | | |
+| `family` | 赶集的一家子，四口 | 还在做 | | |
+| `odd1` | 怪客人，老船长萨姆、邮差露西 | 还在做 | | |
+| `finds` | 捡到的，绿瓶子、红纸包、菜谱、大金锅、盐堆、木锤、烤面包机 | 还在做 | | |
+| `shopin` | 店里大件，柜台、灶台、鱼缸、盘子墙、吊灯、后窗 | 还在做 | | |
+| `chandlery` | 船行码头，铺子和八样货 | 还在做 | | |
