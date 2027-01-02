@@ -422,14 +422,17 @@ export class FishesView {
   /** 干净的爆点：一记锯齿闪、一把放射光条、几粒星屑，跟着 vx vz 走。垫在鱼身后，不挡鱼。'dots' 只要星屑 */
   /** 挨了一下。从它嘴上、线咬着的那一点，一圈柔柔的金色光丝往外一放就散（中间空着，没有尖刺，也不另画鱼的样子）；水面崩起一小朵；它自己的头被一扯、身子往上一冒。k 多重（轻的 0.6，第三下 1） */
   private strike(d: Doll, q: FishState, s: SeaState, k: number) {
-    const L = d.m.L, b = s.boat, st = this.st, sp = this.fx.spray, low = d.under > 0.3, m = d.mouth, o = low ? this.tail : this.over(m.x, m.y, m.z), x = o.x, z = o.z, w = st.seaAt(x, z), y = Math.max(w + 0.1, low ? w : m.y), a = Math.atan2(b.z - z, b.x - x), R = (0.95 + 0.14 * L) * (0.8 + 0.32 * k);
-    const H = this.silk; H.d = d; H.t = 0; H.life = 0.16 + 0.1 * k; H.p.r0 = R; H.p.r1 = R * 1.02; H.p.seed = rnd() * 0.99; H.p.rot = rnd() * 6;
+    const L = d.m.L, b = s.boat, st = this.st, sp = this.fx.spray, low = d.under > 0.3, m = d.mouth, o = low ? this.tail : this.over(m.x, m.y, m.z), x = o.x, z = o.z, w = st.seaAt(x, z), y = Math.max(w + 0.1, low ? w : m.y), a = Math.atan2(b.z - z, b.x - x), R = (1.12 + 0.165 * L) * (0.8 + 0.32 * k) /* 第十六稿：比上一版大两成不到 */;
+    const H = this.silk; H.d = d; H.t = 0; H.life = 0.16 + 0.1 * k; H.p.r0 = R; H.p.r1 = R * 1.02; H.p.seed = rnd() * 0.99; H.p.rot = rnd() * 6; H.t2 = -0.16; /* 晚一眨眼才荡出来，别跟光丝糊成一个圆钮 */ H.life2 = 0.28 + 0.12 * k; H.q.r0 = R * 1.3; H.q.r1 = R * 1.32; H.q.seed = rnd() * 0.99;
     sp.hit(x, z, (0.8 + 0.22 * L) * (0.42 + 0.45 * k), { n: Math.round(4 + 6 * k), tall: 1.25, vx: q.vx * 0.3, vz: q.vz * 0.3 }); sp.toss(x, z, Math.round(5 + 9 * k), { R: 0.14, out: 3 + 3 * k, up: 3.4 + 3.6 * k, r: 0.11 + 0.06 * k, dir: a, arc: 2.2, long: 0.05 }); for (let i = 0; i < 2; i++) st.ocean.foam(x + rr(-0.3, 0.3), z + rr(-0.3, 0.3), 0.45 + 0.1 * L * k, 0.65 + 0.25 * k); st.ocean.disturb(x, z, 0.7 + 0.15 * L * k, 0.7 * k);
     d.still = false; d.jolted = 0; d.heavy = (q.surge ? 0.75 : 1) * (0.7 + 0.7 * k); this.trickle(d, q, w, Math.round(2 + 4 * k), 1.15);
   }
-  /** 那一圈光丝每帧跟着鱼嘴走：头被扯到哪儿，它就套在哪儿 */
-  private silk: { d: Doll | null; t: number; life: number; p: Pop } = { d: null, t: 1, life: 0.2, p: { x: 0, y: 0, z: 0, kind: P.silk, r0: 1, r1: 1, a: [1, 0.97, 0.8], b: [1, 0.64, 0.14], al: 1, w: 13, rot: 0, up: TOP, free: true, seed: 0 } };
-  private halo(dt: number) { const H = this.silk, d = H.d; if (!d || H.t >= 1) return; H.t += dt / H.life; if (H.t >= 1 || !d.of) { H.t = 1; H.d = null; return; } const m = d.mouth, o = d.under > 0.3 ? this.tail : this.over(m.x, m.y, m.z), w = this.st.seaAt(o.x, o.z), p = H.p; p.x = o.x; p.z = o.z; p.y = Math.max(w + 0.1, d.under > 0.3 ? w : m.y); this.fx.pops.hold(p, H.t); }
+  /** 光丝和外头那层音波，每帧跟着鱼嘴走：头被扯到哪儿，它们就套在哪儿。音波很淡，比光丝散得慢一点 */
+  private silk = { d: null as Doll | null, t: 1, life: 0.2, t2: 1, life2: 0.35, p: { x: 0, y: 0, z: 0, kind: P.silk, r0: 1, r1: 1, a: [1, 0.97, 0.8], b: [1, 0.64, 0.14], al: 1, w: 13, rot: 0, up: TOP, free: true, seed: 0 } as Pop, q: { x: 0, y: 0, z: 0, kind: P.sonic, r0: 1, r1: 1, a: [1, 0.96, 0.84], al: 0.34, rot: 0, up: TOP, free: true, seed: 0 } as Pop };
+  private halo(dt: number) {
+    const H = this.silk, d = H.d; if (!d) return; H.t += dt / H.life; H.t2 += dt / H.life2; if ((H.t >= 1 && H.t2 >= 1) || !d.of) { H.t = H.t2 = 1; H.d = null; return; }
+    const m = d.mouth, low = d.under > 0.3, o = low ? this.tail : this.over(m.x, m.y, m.z), x = o.x, z = o.z, w = this.st.seaAt(x, z), y = Math.max(w + 0.1, low ? w : m.y); for (const [p, t] of [[H.q, H.t2], [H.p, H.t]] as const) { if (t >= 1 || t < 0) continue; p.x = x; p.y = y; p.z = z; this.fx.pops.hold(p, t); }
+  }
   private burst(x: number, y: number, z: number, r: number, a: C3, b: C3, n = 8, vx = 0, vz = 0, loud: boolean | 'dots' = false) {
     const h = this.fx.pops; if (loud !== 'dots') { h.add({ x, y, z, vx, vz, kind: P.bang, r0: r * 0.55, r1: r * 1.25, life: 0.18, a: WHITE, b: a, w: 13, rot: rnd() * 6, up: -r * 0.35 }); h.add({ x, y, z, vx, vz, kind: P.rays, r0: r * 0.8, r1: r * 2.6, life: 0.4, a: WHITE, b: a, w: 15, rot: rnd() * 6, up: -r * 0.2 }); if (loud) h.add({ x, y, z, vx, vz, kind: P.rays, r0: r * 1.2, r1: r * 3.6, life: 0.5, t0: 0.05, a: WHITE, b, w: 11, rot: rnd() * 6, up: -r * 0.6 }); } const e = this.st.engine.camera.matrixWorld.elements;
     for (let i = 0; i < n; i++) { const t = (i / n) * TAU + rnd(), v = r * rr(2.2, 4.6), c = Math.cos(t) * v, s = Math.sin(t) * v; h.add({ x, y, z, vx: vx + e[0]! * c + e[4]! * s, vy: e[1]! * c + e[5]! * s + r, vz: vz + e[2]! * c + e[6]! * s, g: 5, kind: P.spark, r0: r * rr(0.24, 0.4), r1: r * 0.05, life: rr(0.45, 0.8), a: WHITE, b: i & 1 ? a : b, rot: rnd(), up: TOP }); }

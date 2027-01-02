@@ -117,11 +117,16 @@ export class Desk {
   }
   /** 猛拽那一声没响完，零碎的先别响 */ private mute = 0;
   /** 磨掉它一小段：它身上挨一下，啪；凑满一成的再加竿根一顿、那头水花一翻。一级比一级紧实，到顶时多一声脆的。它使劲时硬磨下来的轻一些 */
+  hitKind = 0; private trial = 0; sample() { const now = this.core.g.now; this.gaps.delete('zing'); this.gaps.delete('smack'); this.grind(0.3, true, ++this.trial % 3 !== 0, 0, now, 0.3, ((this.trial - 1) % 6) + 1); }
   private grind(v: number, calm: boolean, half: boolean, pan: number, now: number, near: number, run: number) {
     const n = clamp(Math.floor(v * 10 + 1e-6), 1, 99), k = Math.min(6, n - 1), a = calm ? 1 : 0.9, m = this.rungs(Math.min(7, run - 1), now, 64); /* 连着磨就一声高过一声，断了两秒从头来 */
-    /* 响的那一瞬间，线轮、线、船、歌都往后退半步，让它从里头跳出来。一下接一下来得密时，歌只轻轻让，不然一抽一抽的；揭晓前那一静里不动歌 */ this.rig?.yield(half ? 0.34 : 0.26, half ? 0.1 : 0.16); this.rig?.hush(0.45, 0.1); if (!this.show) { const near = now - this.hitAt < 1.2; this.sink(half ? (near ? 0.78 : 0.5) : near ? 0.72 : 0.4, half ? 0.1 : 0.16); } this.hitAt = now; this.pack = 1; this.say('smack', { v: (half ? 1.15 : 1.3) * a, rate: (half ? 1.06 : 0.94) + 0.02 * k + 0.04 * this.rnd.bi(), pan: pan * 0.35, pr: 9, wet: 0.06, gap: 0.12 }); this.say('tok', { v: (half ? 0.62 : 0.8) * a, rate: Math.pow(2, (m - 81 + 12) / 12), pan: pan * 0.3, t: 0.015, pr: 9, wet: 0.16, gap: 0.1 }); /* 一声比一声高，听得出在往上爬 */ if (half) { this.pack = 0; return; } this.say('whip', { v: 1.05 * a, rate: 1 + 0.02 * k, pan: pan * 0.35, pr: 9, wet: 0.08, gap: 0.12 });
-    this.say('thunk', { v: (0.62 + 0.03 * k) * a, rate: 0.94 + 0.045 * k + 0.02 * this.rnd.bi(), pan: pan * 0.25, pr: this.show ? 7 : 9, wet: 0.05, gap: 0.12 }); this.say(n & 1 ? 'ripA' : 'ripB', { v: 0.42 * a, rate: 0.9 + 0.2 * this.rnd.uni(), pan: pan * 0.8, t: 0.05, pr: 5 }); this.pack = 0;
-    if (near > 0.97) this.say('clack', { v: 0.5 * a, rate: 1.12, pan: pan * 0.25, t: 0.06, pr: 7, wet: 0.08 }); /* 到顶了：快成了 */
+    /* 响的那一瞬间，线轮、线、船、歌都往后退半步，让它从里头跳出来。一下接一下来得密时，歌只轻轻让，不然一抽一抽的；揭晓前那一静里不动歌 */ this.rig?.yield(half ? 0.34 : 0.26, half ? 0.1 : 0.16); this.rig?.hush(0.45, 0.1); if (!this.show) { const near = now - this.hitAt < 1.2; this.sink(half ? (near ? 0.78 : 0.5) : near ? 0.72 : 0.4, half ? 0.1 : 0.16); } this.hitAt = now; this.pack = 1; const step = Math.min(6, run - 1), P = [0, 2, 5, 7, 9, 10, 12, 14, 15, 17, 19], up = P.slice(Math.min(step, 6), Math.min(step, 6) + (half ? 3 : 4)).map((x) => x + 3), K = this.hitKind; /* 完美上钩那一路：往上一窜的一小串亮音，连着打中就一回比一回起得高 */
+    const arp = (saw: number, mar: number, gap: number, n = up) => { if (saw) this.run('saw', n, saw * a, gap, 0.01, 0.05, 0.1, 0.15, 0.01); this.run('mar', n, mar * a, gap, 0.01, 0.05, 0.1, 0.15, 0.012); };
+    if (K === 0) { this.say('zing', { v: (half ? 0.8 : 1.05) * a, rate: 1 + 0.035 * step, pan: pan * 0.3, pr: 9, wet: 0.1, gap: 0.1 }); arp(half ? 0.13 : 0.16, half ? 0.46 : 0.54, 0.026); if (!half) this.note('plk', up[3]! + 5, 0.34, 0.12, 0.06, 0.2); }
+    else if (K === 1) { arp(0, half ? 0.72 : 0.84, 0.034); this.note('plk', up[half ? 2 : 3]! + 5, half ? 0.5 : 0.62, half ? 0.07 : 0.1, 0.06, 0.2); if (!half) this.note('bel', up[3]!, 0.2, 0.1, 0.1, 0.3); }
+    else if (K === 2) { this.say('zing', { v: (half ? 0.95 : 1.2) * a, rate: 1 + 0.05 * step, pan: pan * 0.3, pr: 9, wet: 0.14, gap: 0.1 }); this.note('mar', up[half ? 1 : 2]!, half ? 0.4 : 0.5, 0.05, 0.05, 0.15); if (!half) this.note('plk', up[3]!, 0.36, 0.09, 0.06, 0.2); }
+    else { this.say('smack', { v: (half ? 0.5 : 0.62) * a, rate: 1.1 + 0.02 * step, pan: pan * 0.3, pr: 9, wet: 0.06, gap: 0.12 }); this.say('zing', { v: (half ? 0.5 : 0.7) * a, rate: 1 + 0.035 * step, pan: pan * 0.3, t: 0.012, pr: 9, wet: 0.1 }); arp(half ? 0.1 : 0.13, half ? 0.36 : 0.44, 0.026); }
+    void n; void k; void m; void near; this.pack = 0;
   }
   /** 拉扯：使没使上劲，闭着眼也听得出来 */
   private pull(s: SeaState, now: number, dt: number) {
@@ -353,10 +358,11 @@ export class SeaSound {
   unlock() { this.a.unlock(); }
   mute(v: boolean) { this.off = v; this.vol(); }
   /** 设置里的两条：音乐、音效，各 0..1，1 是配好的平衡。海浪底噪归音效。与静音互不相干，关了静音还是原来的大小 */
+  /** 临时：受击声四选一；try_ 当场响一下听听 */ private kind = 0; hit(k: number, try_ = false) { this.kind = k; if (this.desk) { this.desk.hitKind = k; if (try_) this.desk.sample(); } }
   volume(music: number, fx: number) { this.mu = clamp(music); this.fx = clamp(fx); this.vol(); }
   private vol() { this.a.setVolumes({ master: this.off ? 0 : 1, music: 0.76 * this.mu, sfx: this.fx, ambient: 0.8 * this.fx }); }
   /** src/audio 只交出一层薄接口，马达这些要接在它的总线上才能一起静音、一起挂起，所以从里面取。中断后它会换一个新的，跟着换 */
-  private get live(): Desk | null { const c = (this.a as unknown as { core?: Core | null }).core ?? null; if (c !== (this.desk?.core ?? null)) { this.desk?.dispose(); this.desk = c ? new Desk(c, this.kit, (s, f) => this.a.scene(s, f)) : null; } return this.desk && (this.desk.core.g.ctx as AudioContext).state === 'running' ? this.desk : null; }
+  private get live(): Desk | null { const c = (this.a as unknown as { core?: Core | null }).core ?? null; if (c !== (this.desk?.core ?? null)) { this.desk?.dispose(); this.desk = c ? new Desk(c, this.kit, (s, f) => this.a.scene(s, f)) : null; if (this.desk) this.desk.hitKind = this.kind; } return this.desk && (this.desk.core.g.ctx as AudioContext).state === 'running' ? this.desk : null; }
   reset() { this.live?.reset(); }
   /** 四个频段：底鼓 军鼓 高频 旋律，画面跟拍用 */
   bands(): readonly number[] | null { return this.a.bands?.() ?? null; }
