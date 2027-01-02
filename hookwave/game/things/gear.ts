@@ -5,7 +5,7 @@ import { TAU, clamp, damp, lerp, smooth } from '../../src/core/math';
 import type { Gear } from '../sea1';
 import { Pen, hex, paint, type C3, type V3 } from '../set-pen';
 import { glb } from '../who/glb';
-import { coat, group, lamp, mesh, type Item } from './bits';
+import { coat, group, lamp, mesh, piece, type Item } from './bits';
 import { ON } from './spots';
 
 export type Good = 'line' | 'reel' | 'motor' | 'net'; export const GOODS: readonly Good[] = ['line', 'reel', 'motor', 'net']; const PRICE = ['40', '120', '200', '300'];
@@ -25,10 +25,10 @@ const DRAW: Record<string, (p: Pen) => void> = {
 /** 各样在模型 gear 里叫什么、挂在架子上缩到多大、拎到跟前放到多大。都只在 set 里乘，s 写几还是几 */
 const WARE: Record<string, [part: string, hung: number, near: number]> = { line1: ['ThickLine', 0.5, 0.8], reel1: ['GoldReel', 0.54, 0.86], motor1: ['BigMotor', 0.34, 0.74], net1: ['SideNet', 0.48, 0.8] };
 /** 新家伙，单独一样。原点在挂钩上、往下垂，刚露面跟架子上挂着的那只一样大，接着长到拎在手里看得清的大小 */
-export const ware = (k: keyof typeof WARE) => (): Item => { const [part, hung, near] = WARE[k]!, g = glb('gear', part), o = group(g.root); let t = 0; return { o, len: 0.5, beam: 0.5, off() { t = 0; }, set(_, f) { g.root.scale.setScalar(lerp(hung, near, smooth(0, 0.4, (t += f.dt)))); } }; };
+export const ware = (k: keyof typeof WARE) => (): Item => { const [part, hung, near] = WARE[k]!, g = piece('gear', part), o = group(g.root); let t = 0; return { o, len: 0.5, beam: 0.5, off() { t = 0; }, set(_, f) { g.root.scale.setScalar(lerp(hung, near, smooth(0, 0.4, (t += f.dt)))); } }; };
 /** 换下来的旧家伙 */
 export const worn = (k: string) => (): Item => { const p = new Pen(21); DRAW[k]!(p); return { o: group(mesh(p, gloss())), len: 0.5, beam: 0.5 }; };
-export function motor0(): Item { const g = glb('gear', 'OldMotor'); g.root.scale.setScalar(0.72); g.root.position.y = -0.5; return { o: group(g.root), len: 0.5, beam: 0.5 }; }
+export function motor0(): Item { const g = piece('gear', 'OldMotor'); g.root.scale.setScalar(0.72); g.root.position.y = -0.5; return { o: group(g.root), len: 0.5, beam: 0.5 }; }
 
 /** 数字牌只用得着 0 1 2 3 4：一笔一笔画，不贴图 */
 const NUM: Record<string, [number, number][]> = { '0': [[0.5, 1], [0.12, 0.82], [0.06, 0.5], [0.12, 0.18], [0.5, 0], [0.88, 0.18], [0.94, 0.5], [0.88, 0.82], [0.5, 1]], '1': [[0.2, 0.78], [0.55, 1], [0.55, 0]], '2': [[0.08, 0.78], [0.3, 0.98], [0.7, 0.98], [0.9, 0.74], [0.75, 0.45], [0.06, 0.02], [0.94, 0.02]], '3': [[0.1, 0.92], [0.55, 1], [0.88, 0.78], [0.5, 0.54], [0.92, 0.28], [0.55, 0], [0.08, 0.1]], '4': [[0.72, 0], [0.72, 1], [0.06, 0.3], [0.96, 0.3]] };
@@ -36,7 +36,7 @@ function digits(p: Pen, s: string, x: number, y: number, z: number, h: number) {
 /** 架子：木板、横杆、铁钩、空价牌都是收鱼船模型自己带的，这儿只管钩子上那四样和牌子上的数字。n 是亮着哪样；买走了的、正单独摆出来的，钩子上就空着 */
 export function rack(gone: (i: number) => boolean): () => Item { return () => {
   const p = new Pen(22), o = group(); p.ink('#2b3140'); GOODS.forEach((w, i) => digits(p, PRICE[i]!, ON.rack[`${w}1`][0], 0.871, 0.05, 0.075)); const tags = mesh(p, coat(), false); o.add(tags);
-  const hung = GOODS.map((w, i) => { const [part, size] = WARE[`${w}1`]!, g = glb('gear', part), l = lamp(), at = ON.rack[`${w}1`]; g.root.position.set(at[0], at[1], at[2]); g.root.scale.setScalar(size); o.add(g.root); void g.ready.then(() => l.wear(g)); return { q: g.root, lit: l.lit, i }; });
+  const hung = GOODS.map((w, i) => { const [part, size] = WARE[`${w}1`]!, g = piece('gear', part), l = lamp(), at = ON.rack[`${w}1`]; g.root.position.set(at[0], at[1], at[2]); g.root.scale.setScalar(size); o.add(g.root); void g.ready.then(() => l.wear(g)); return { q: g.root, lit: l.lit, i }; });
   return { o, len: 1.3, beam: 0.3, set(q, f) { const on = q.n; for (const { q: m, lit, i } of hung) { m.visible = !gone(i); const me = on === i; lit.value = damp(lit.value, on < 0 ? 1 : me ? 1.25 : 0.42, 7, f.dt); m.rotation.z = Math.sin(f.t * (me ? 2.4 : 1.1) + i * 1.9) * (me ? 0.075 : 0.014); } } };
 }; }
 

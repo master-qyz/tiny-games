@@ -14,4 +14,4 @@ RODS[SEA_ROD] = { ...RODS.bamboo!, L: LEN, r: (s) => (s < 1.02 ? 0.02 : 0.008 + 
 export const REEL = ['seaold', 'seagold'] as const;
 REELS.wood = { ...REELS.wood!, r: 0.17 };
 REELS[REEL[0]] = { ...REELS.wood!, body: hex('#8C8070'), rim: hex('#6B6156'), knob: hex('#5A4A3A'), spokes: 4, r: 0.125, metal: false };
-REELS[REEL[1]] = { ...REELS.wood!, body: hex('#E09A16'), rim: hex('#FFC83A'), knob: hex('#F4F7FA'), spokes: 7, r: 0.215, metal: true };
+REELS[REEL[1]] = { ...REELS.wood!, body: hex('#FFA60A'), rim: hex('#FFC21F'), knob: hex('#F4F7FA'), spokes: 8, r: 0.21, metal: false };

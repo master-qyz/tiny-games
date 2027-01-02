@@ -25,11 +25,12 @@ export class Ui {
   constructor(private root: HTMLElement, private g: Game, private o: Ties) {
     this.input = new Input(root); this.hud = new Hud(root, this.input); const r = (this.r = el(root, 'div', 'g'));
     this.ink = new Ink(root.querySelector<HTMLCanvasElement>('#ink')!, (x, z) => o.seaAt(x, z)); this.veil = new Veil(r); this.lead = new Lead(r); this.faces = new Faces(r); this.purse = new Purse(r); this.spots = new Spots(r); this.talk = new Talk(r); this.title = new Title(r);
-    this.end = new End(r, () => this.onStay?.(), () => this.fresh()); this.start = new Start(r, () => this.begin(), () => { this.fresh(); this.begin(); }); this.turn = new Turn(r); this.hud.corner = this.faces.e; this.hud.till = this.purse.e; this.hud.onReset = () => this.fresh(); this.purse.onTick = (k) => this.onTick?.(k);
+    this.end = new End(r, () => this.onStay?.(), () => this.fresh()); this.start = new Start(r, () => this.begin(), () => { this.fresh(); this.begin(); this.born = 1; }); this.turn = new Turn(r); this.hud.corner = this.faces.e; this.hud.till = this.purse.e; this.hud.onReset = () => this.fresh(); this.purse.onTick = (k) => this.onTick?.(k);
     this.input.onAny = () => this.onAny?.(); window.addEventListener('keydown', (e) => { if (this.ready && /^(Space|Enter)$/.test(e.code) && !(e.target as Element).closest?.('button')) this.begin(); });
   }
   /** 画面好了，能点了：露出头一屏 */ private ready = false; open() { this.ready = true; if (!this.begun) this.start.show(true, !!this.o.saved); }
   /** 不等点，直接开始（机器人、跳段用） */ begin() { if (this.begun) return; this.begun = true; this.start.show(false); this.input.spend(); /* 点「出海」那一下不算按大键 */ this.hud.begin(); this.measure(); this.onStart?.(); }
+  /** 开始了几秒：头一屏的海本来就亮着，第一格上来是全黑的，就四分之一秒里压下去再亮回来，别一下子黑掉 */ private born = 0;
   private fresh() { this.hud.forget(); this.onFresh?.(); }
   /** 换了一局：旧的那些一概不认 */ use(g: Game) { this.g = g; this.aboard = false; this.hud.reset(); this.input.front(); this.talk.reset(); this.purse.reset(); }
   /** 主控该不该让游戏停着：还没点「出海」、设置开着、正在转手机 */ get paused() { return !this.begun || this.hud.paused || this.turn.on; }
@@ -52,7 +53,7 @@ export class Ui {
     let moved = look !== this.look || W !== this.W || H !== this.H; if (look !== this.look) this.dress(look); if (W !== this.W || H !== this.H) { this.W = W; this.H = H; this.ink.size(W, H); } if (this.begun) { moved = this.faces.show(S.faces.on, this.aboard, S.faces.lang, S.faces.dong) || moved; moved = this.purse.show(S.purse, g.coins, hud.carded) || moved; } if (moved) this.measure(); const U = this.U;
     hud.teach = S.hud && h.key ? S.teach.key : ''; hud.word = h.word; hud.cards = S.age === 'teen' && S.hud; hud.hints = S.hud && h.stick === 'on' && !S.mark && !S.silver.on && !S.spots.length; hud.frame(s, rdt, this.hands, cam, this.o.seaAt);
 
-    this.talk.clear(); this.spots.frame(S.spots, cam, W, H, U, rdt, talk.shy); this.lead.frame(S.teach.stick, S.hud && h.stick === 'on' && !input.stick && input.kind !== 'key', hud.hands[0]!, rdt); this.ink.frame(S.mark, S.ring, cam, U, rdt); this.say(rdt, cam, W, H, U); this.purse.tick(rdt); this.title.show(S.title); this.end.show(S.end); this.veil.show(S.fade, S.flash);
+    this.talk.clear(); this.spots.frame(S.spots, cam, W, H, U, rdt, talk.shy); this.lead.frame(S.teach.stick, S.hud && h.stick === 'on' && !input.stick && input.kind !== 'key', hud.hands[0]!, rdt); this.ink.frame(S.mark, S.ring, cam, U, rdt); this.say(rdt, cam, W, H, U); this.purse.tick(rdt); this.title.show(S.title); this.end.show(S.end); if (this.begun) this.born += rdt; this.veil.show(Math.min(S.fade, this.born * 4), S.flash);
   }
   /** 海上那套露哪几样：全是 #hud 上的类名，样式在 ui.css */
   private dress(look: string) { const r = this.root.querySelector('#hud')!.classList; for (const k of ['bare', 'noleft', 'numb', 'nokey', 'big', 'wide', 'dark']) r.toggle(k, look.includes(k)); this.look = look; this.input.remeasure(); }

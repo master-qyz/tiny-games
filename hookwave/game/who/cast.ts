@@ -11,7 +11,7 @@ import type { Actor, Thing, Who } from '../story/types';
 import { Drips, Held, Speaker, type What } from './bits';
 import { FOLK, type Folk } from './folk';
 import { model } from './glb';
-import { Gait, KID, POSES, type In } from './poses';
+import { ELDER, Gait, KID, POSES, type In, type Pose } from './poses';
 import { C, Puppet } from './puppet';
 
 type Man = Exclude<Who, 'hero'>; type On = 'world' | 'me' | Thing;
@@ -22,18 +22,18 @@ const SKIFF = { grip: V().set(0.2, 1.03, 1.68), amp: V().set(-0.02, 1.13, 0.47) 
 const OLD = { seat: [0, -0.05, 1.36] as const, grip: V().set(0.248, 0.6, 1.56) }; const plank = (z: number) => (z < -1.25 ? 0.394 : Math.abs(z - 0.265) < 0.2 || Math.abs(z + 0.8) < 0.2 || Math.abs(z - 1.36) < 0.2 ? 0.283 : -0.05);
 
 /** 一个人 */
-interface Body { who: Man; kid: boolean; p: Puppet; gait: Gait; held: Held; o: In; on: On | ''; /** 上一帧在它那块地方的坐标 */ at: THREE.Vector3; place: THREE.Matrix4; seen: boolean; act: string; air: number; /** 掉下来、飞出去之前坐在世界里哪儿 */ from: THREE.Vector3; talk: number }
+interface Body { who: Man; set: Record<string, Pose>; p: Puppet; gait: Gait; held: Held; o: In; on: On | ''; /** 上一帧在它那块地方的坐标 */ at: THREE.Vector3; place: THREE.Matrix4; seen: boolean; act: string; air: number; /** 掉下来、飞出去之前坐在世界里哪儿 */ from: THREE.Vector3; talk: number }
 
 export class Cast {
   private men = new Map<Folk, Body>(); private list: Body[] = []; readonly speaker: Speaker; private drips: Drips; private t = 0; private slow = 1; /** 推杆推出来的歪：不等船 */ private steer = 0; private yaw0 = 0; private air = 0; private wet = 0; private wetT = 9; private neck = 0;
-  private motor: THREE.Object3D | null = null; private motorAt = V(); private motorOf: THREE.Object3D | null = null; private look = 0; private oldGrip: THREE.Vector3 | null = null; private tiller = V(); private amp = V(); private order: Folk[] = ['dad', 'kid', 'dongci', 'boss', 'mina', 'gus', 'nico', 'pupil1', 'pupil2', 'pupil3']; private later: What[] = ['bass', 'skewer']; private idle = 0;
+  private motor: THREE.Object3D | null = null; private motorAt = V(); private motorOf: THREE.Object3D | null = null; private look = 0; private oldGrip: THREE.Vector3 | null = null; private tiller = V(); private amp = V(); private order: Folk[] = ['dad', 'kid', 'dongci', 'boss', 'mina', 'gus', 'nico', 'pupil1', 'pupil2', 'pupil3', 'elder']; private later: What[] = ['bass', 'skewer']; private idle = 0;
   /** frame：坐在某样东西上头时问它要矩阵，就是 Things.frame */
   constructor(private st: Stage, private g: Game, private frame: (on: On) => THREE.Matrix4) { this.speaker = new Speaker(st); this.drips = new Drips(st); void model('oldboat').then((m) => { const i = m?.names.indexOf('Motor') ?? -1; if (m && i >= 0) this.oldGrip = OLD.grip.clone().applyMatrix4(m.rest[i]!.clone().invert()); }); }
   /** 载入的时候先把头五分钟的三个人备好。别的人隔一会儿悄悄备一个 */
   async prep(list: readonly Folk[] = ['dad', 'kid', 'dongci']) { await Promise.all(list.map((k) => model(FOLK[k].file))); for (const k of list) this.get(k); this.get('dongci').held.warm('fry'); }
   private get(k: Folk): Body {
-    let b = this.men.get(k); if (b) return b; const i = this.order.indexOf(k); if (i >= 0) this.order.splice(i, 1); const p = new Puppet(FOLK[k]); p.root.visible = false; this.st.engine.scene.add(p.root); const kid = k === 'kid';
-    b = { who: kid ? 'nico' : (k as Man), kid, p, gait: new Gait(), held: new Held(this.st), on: '', at: V(), place: new THREE.Matrix4(), seen: false, act: '', air: 0, from: V(), talk: 0, o: { t: 0, age: 0, k: 0, steer: 0, gas: 0, air: 0, tiller: null, side: 1, amp: null, see: V(), has: false, mind: 1, goX: 0, goY: 0, goZ: 0, goYaw: 0, rodL: V(), rodR: V(), rod: false, hold: '', aboard: false, talk: 0 } }; this.men.set(k, b); this.list.push(b); return b;
+    let b = this.men.get(k); if (b) return b; const i = this.order.indexOf(k); if (i >= 0) this.order.splice(i, 1); const p = new Puppet(FOLK[k]); p.root.visible = false; this.st.engine.scene.add(p.root); const who: Man = k === 'kid' ? 'nico' : k === 'elder' ? 'gus' : k;
+    b = { who, set: k === 'kid' ? KID : k === 'elder' ? ELDER : POSES[who], p, gait: new Gait(), held: new Held(this.st), on: '', at: V(), place: new THREE.Matrix4(), seen: false, act: '', air: 0, from: V(), talk: 0, o: { t: 0, age: 0, k: 0, steer: 0, gas: 0, air: 0, tiller: null, side: 1, amp: null, see: V(), has: false, mind: 1, goX: 0, goY: 0, goZ: 0, goYaw: 0, rodL: V(), rodR: V(), rod: false, hold: '', aboard: false, talk: 0 } }; this.men.set(k, b); this.list.push(b); return b;
   }
   /** 谁的头顶在世界里哪儿，说话的气泡挂那儿。没在台上是 false */
   head(w: Who, out: THREE.Vector3): boolean { for (const b of this.list) if (b.who === w && b.seen) { const h = b.p.S.head; b.p.headAt(h[0], h[1] + 0.55, h[2], out); return true; } return false; }
@@ -64,7 +64,7 @@ export class Cast {
   }
 
   private one(w: Man, a: Actor, dt: number) {
-    const kid = w === 'nico' && this.g.show.age === 'kid', b = this.get(kid ? 'kid' : w), { p, o } = b, g = this.g, M = this.frame(a.on), boat = a.on === 'me', old = boat && g.show.hull === 'oldboat'; b.seen = true; let { x, y, z } = a; const fresh = b.on === '';
+    const b = this.get(w === 'nico' && this.g.show.age === 'kid' ? 'kid' : w === 'gus' && a.on === 'world' ? 'elder' : w), { p, o } = b, g = this.g, M = this.frame(a.on), boat = a.on === 'me', old = boat && g.show.hull === 'oldboat'; b.seen = true; let { x, y, z } = a; const fresh = b.on === '';
     if (old) { if (w === 'dad') [x, y, z] = OLD.seat; else if (w === 'nico') y = plank(z); } // 老木船的板子多高量好了，不靠写戏的报数
     // 一样动作刚开头时他在哪儿，飞出去要从那儿飞
     if (a.act !== b.act) { b.act = a.act; b.from.setFromMatrixPosition(p.root.matrixWorld); } const fly = w === 'dad' && a.act === 'tumble'; b.place.compose(a0.set(x, y, z), q0.setFromAxisAngle(UP, a.yaw), ONE).premultiply(M); if (fly) this.flung(b, a.age);
@@ -72,7 +72,7 @@ export class Cast {
     a0.set(x + p.X[C.x]!, y, z + p.X[C.z]!); let vx = 0, vz = 0, vy = 0; if (!fresh && b.on === a.on && dt > 1e-4) { b0.copy(a0).sub(b.at).divideScalar(dt); if (b0.lengthSq() < 400) { vx = b0.x; vz = b0.z; vy = b0.y; } else p.snap(); } if (fresh) { p.snap(); b.gait.reset(); } b.on = a.on; b.at.copy(a0); const ya = a.yaw + p.X[C.yaw]!, c = Math.cos(ya), s = Math.sin(ya), rx = c * vx - s * vz, rz = s * vx + c * vz;
     o.t = this.t; o.age = a.age; o.k = a.k; o.steer = boat ? this.steer : 0; o.gas = boat ? clamp(g.boat.speed / 11) : 0; o.air = boat ? this.air : 0; o.hold = a.hold ?? ''; o.aboard = a.on !== 'world'; o.mind = 1; b.talk = damp(b.talk, a.talk, 10, dt); o.talk = b.talk; o.has = !!a.look; m1.copy(b.place).invert(); if (a.look) o.see.set(...a.look).applyMatrix4(m1);
     o.tiller = boat && g.show.hull !== 'none' && (w === 'dongci' || w === 'dad') ? this.tiller : a.on === 'skiff' && w === 'dongci' ? this.tiller.copy(SKIFF.grip).applyMatrix4(M) : null; if (o.tiller) o.side = a0.copy(o.tiller).applyMatrix4(m1).x < 0 ? -1 : 1; o.amp = (boat && g.show.hull === 'skiff') || a.on === 'skiff' ? this.amp.copy(SKIFF.amp).applyMatrix4(M) : null; if (w === 'dad' && a.act === 'grab') this.rod(b, m1); else o.rod = false;
-    p.awake = false; p.rest(); const T = p.T, set = kid ? KID : POSES[w]; (set[a.act] ?? set.idle ?? set.steer!)(p, o);
+    p.awake = false; p.rest(); const T = p.T; (b.set[a.act] ?? b.set.idle!)(p, o);
     // 看：头先转，转不过去的身子补一点
     if (o.has && o.mind > 0.01) { const h = p.S.head, yaw = Math.atan2(-o.see.x, -o.see.z) - (T[C.yaw]! + T[C.by]! * 0.8), yy = clamp(wrapPi(yaw), -1.25, 1.25) * o.mind, pit = clamp(Math.atan2(o.see.y - h[1] - 0.12, Math.hypot(o.see.x, o.see.z)), -0.6, 0.5) * o.mind; T[C.ny]! += (yy * 0.85 - T[C.ny]!) * o.mind; T[C.np]! += pit * 0.8; if (Math.abs(yy) > 0.9) T[C.by]! += (yy - Math.sign(yy) * 0.9) * 0.8; }
     if (b.talk > 0.01) { const k = b.talk, t = this.t; T[C.np]! += k * (0.05 * Math.sin(t * 8.3) + 0.03 * Math.sin(t * 13.1)); p.A[C.sq]! += 0.012 * k * Math.sin(t * 11); p.A[C.by]! += 0.03 * k * Math.sin(t * 4.1); }

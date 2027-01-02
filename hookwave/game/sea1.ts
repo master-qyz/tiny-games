@@ -135,7 +135,7 @@ export class Sea1 extends Sea {
   protected override climb(dt: number) {
     const b = this.s.boat, lim = lerp(this.brow[0], this.brow[1], clamp(b.dash * 1.3)); this.slid = Math.max(0, this.slid - dt);
     for (const q of this.s.swells) {
-      /* 换了大马达，冲着头一道浪去的时候不费力气：滑回来了立刻还能再冲，不用先歇够 */ if (q.wall && this.gear.motor && q.top > this.brow[0] && q.top <= this.brow[1] && b.vx * fx(q.yaw) + b.vz * fz(q.yaw) < 1 && Math.abs((b.x - q.x) * fx(q.yaw) + (b.z - q.z) * fz(q.yaw)) < 26 && this.breath > 0.3) { this.breath = 0.3; b.spent = false; }
+      /* 换了大马达，冲着头一道浪去的时候不费力气：滑回来了立刻还能再冲，不用先歇够 */ if (q.wall && this.gear.motor && q.top > this.brow[0] && q.top <= this.brow[1] && Math.abs((b.x - q.x) * fx(q.yaw) + (b.z - q.z) * fz(q.yaw)) < 26 && b.wind < 0.5) { b.wind = 0.5; b.spent = false; }
       if (q.h < 1 || q.top <= lim) continue; const ax = fx(q.yaw), az = fz(q.yaw), rx = b.x - q.x, rz = b.z - q.z, d = rx * ax + rz * az, side = Math.abs(-rx * az + rz * ax); if (d < -0.2 * q.w || d > 2.4 * q.w || side > q.half * 1.02) continue;
       const up = Math.exp(-((Math.max(0, d) / q.w) ** 2)), top = clamp(lim / q.top, 0.3, 0.72), rel = b.vx * ax + b.vz * az - q.speed, most = this.slid > 0 ? 3.5 : -13 * Math.sqrt(Math.max(0, 1 - up / top)); // rel 负的就是正往上爬
       if (rel < most) { const k = most - rel, g = up > 0.3 * top || this.slid > 0 ? 1 : 1 - Math.exp(-6 * dt); b.vx += ax * k * g; b.vz += az * k * g; b.vy = Math.min(b.vy, 1.2); }

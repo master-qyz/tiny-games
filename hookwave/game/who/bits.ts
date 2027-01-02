@@ -34,7 +34,7 @@ const slab = () => { const p = new Pen(64); p.ink('#1fa3a8'); p.rbox(0, -0.02, 0
 export class Held {
   private o: THREE.Object3D | null = null; private what: What | '' = ''; private fish: Made | null = null; private all = new Map<What, { o: THREE.Object3D; fish: Made | null }>();
   constructor(private st: Stage) {}
-  private get(w: What) { let r = this.all.get(w); if (!r) { let fish: Made | null = null, o: THREE.Object3D; if (w === 'fry' || w === 'bass') { fish = make(w, { detail: 1 }); still(fish, w === 'fry' ? 0.4 : 0.86, 0.15, w === 'bass' ? 0.5 : 0.15); fish.mesh.castShadow = true; fish.mesh.userData.cast = 'near'; o = fish.v.object; } else o = w === 'skewer' ? stick() : slab(); o.matrixAutoUpdate = o.visible = false; this.st.engine.scene.add(o); this.all.set(w, (r = { o, fish })); } return r; }
+  private get(w: What) { let r = this.all.get(w); if (!r) { let fish: Made | null = null, o: THREE.Object3D; if (w === 'fry' || w === 'bass') { fish = make(w, { detail: 1 }); still(fish, w === 'fry' ? 0.4 : 1.12, 0.15, w === 'bass' ? 0.5 : 0.15); fish.mesh.castShadow = true; fish.mesh.userData.cast = 'near'; o = fish.v.object; } else o = w === 'skewer' ? stick() : slab(); o.matrixAutoUpdate = o.visible = false; this.st.engine.scene.add(o); this.all.set(w, (r = { o, fish })); } return r; }
   /** 先做好搁着：现做一条鱼要顿一下 */
   warm(w: What) { this.get(w); }
   hide() { if (this.o) this.o.visible = false; this.o = null; this.what = ''; }

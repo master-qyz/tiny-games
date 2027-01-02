@@ -9,7 +9,7 @@ import { getLib, type Lib } from '../../src/render/land/parts/mat';
 import { REEF, TIP } from '../chart';
 import { FOOT, type ReefPlan, type Stone } from './depth';
 
-const DARK: C3 = [0.07, 0.042, 0.03], MID: C3 = [0.135, 0.07, 0.04], WARM: C3 = [0.23, 0.128, 0.072], SAND: C3 = [0.34, 0.29, 0.19], WEED: C3 = [0.03, 0.05, 0.048];
+const DARK: C3 = [0.07, 0.042, 0.03], MID: C3 = [0.135, 0.07, 0.04], WARM: C3 = [0.23, 0.128, 0.072], SAND: C3 = [0.34, 0.29, 0.19], WEED: C3 = [0.03, 0.05, 0.048], DEEP: C3 = [0.006, 0.085, 0.19];
 const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** 一条边切成几段、切出来的点往哪边歪：只看位置，两块石头各算各的也对得上 */
 const STEP = 1.15;
@@ -62,11 +62,12 @@ export class Reef {
     const mid = rim.map((p, i) => { const q = inn(i, s.slope * 0.5, 0, jag[i]!); return [q[0], p[1] + (flat(q[0], q[2]) - p[1]) * (sea[i] ? 0.62 : FOOT), q[2]] as V3; }), edge = rim.map((_, i) => { const q = inn(i, s.slope, 0, jag[i]! * (s.flat ? 0.4 : 1)); return [q[0], flat(q[0], q[2]) - 0.1, q[2]] as V3; }), top = rim.map((_, i) => { const q = inn(i, s.slope + (near ? 0.2 : 0.16), 0, jag[i]! * (s.flat ? 0.4 : 1)); return [q[0], flat(q[0], q[2]), q[2]] as V3; });
     band(rim, mid, 0.3, 0.52, 0.35, 0.7); band(mid, edge, 0.52, 0.8, 0.7, 1); band(edge, top, 1, 1.12, 1, 1); cap(top, s.flat ? 0.02 : 0.05, 1.04, 0.97, s.flat ? 0 : s.r > 2.6 ? 4 : 3);
   }
-  /** 礁石滩周围的海底：家岛这一圈是浅沙坪，隔着水亮堂堂一片浅绿，礁石就像摆在泳池边。铺一层长了海草的暗底，水一下就深了；沙滩跟前那一条留着亮的 */
+  /** 礁石滩周围的海底：家岛这一圈是浅沙坪，隔着水亮堂堂一片浅绿，礁石就像摆在泳池边。铺一层长了海草的暗底，水一下就深了；沙滩跟前那一条留着亮的。
+   *  浅坪外沿是一道坎，坎外头直接看进深水：底要是还绿着，水里就横着一道硬边。所以离石头几米就染成跟深水一样的蓝 */
   private floor(g: Geo, land: (x: number, z: number) => number) {
     const P = this.plan, B = P.box, S = 3, nx = Math.ceil((B.x1 - B.x0) / S), nz = Math.ceil((B.z1 - B.z0) / S), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), D = new Float32Array(id.length), E = new Float32Array(id.length), T = g.ts[L.ROCK2]!; g.pen(WEED, L.ROCK2, { jit: 0 }); g.part();
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const k = j * (nx + 1) + i; D[k] = -land(B.x0 + i * S, B.z0 + j * S); E[k] = P.gap(B.x0 + i * S, B.z0 + j * S); }
-    const at = (i: number, j: number) => { const k = j * (nx + 1) + i; if (id[k]! >= 0) return id[k]!; const x = B.x0 + i * S, z = B.z0 + j * S, d = D[k]!, q = sm(0.6, 1.5, d), gx = (D[k - 1] ?? d) - (D[k + 1] ?? d), gz = (D[k - nx - 1] ?? d) - (D[k + nx + 1] ?? d); g.c = mix3(SAND, WEED, Math.min(1, q * (0.7 + 0.6 * noise3(x * 0.13, 5, z * 0.13)))); return (id[k] = g.v(x, -d - 0.6 + 1.1 * q, z, ...norm([-gx, 2 * S, -gz]), x / T, z / T)); };
+    const at = (i: number, j: number) => { const k = j * (nx + 1) + i; if (id[k]! >= 0) return id[k]!; const x = B.x0 + i * S, z = B.z0 + j * S, d = D[k]!, q = sm(0.6, 1.5, d), gx = (D[k - 1] ?? d) - (D[k + 1] ?? d), gz = (D[k - nx - 1] ?? d) - (D[k + nx + 1] ?? d); const rim = Math.min(i - 1, j - 1, nx - 1 - i, nz - 1 - j); g.c = mix3(mix3(SAND, WEED, Math.min(1, q * (0.7 + 0.6 * noise3(x * 0.13, 5, z * 0.13)))), DEEP, q * sm(1, 8, E[k]!)); return (id[k] = g.v(x, -d - 0.6 + 1.1 * q * sm(0, 2, rim), z, ...norm([-gx, 2 * S, -gz]), x / T, z / T)); };
     for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * (nx + 1) + i, q = [k, k + 1, k + nx + 1, k + nx + 2]; if (q.every((n) => D[n]! < 0.6) || q.every((n) => D[n]! > 17) || q.every((n) => E[n]! < -4)) continue; const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j + 1), d = at(i + 1, j); g.tri(a, b, c); g.tri(a, c, d); }
   }
   /** 平顶上翻倒的碎石，几处尖起来的石头。礁尖跟前不放：那儿要站人 */

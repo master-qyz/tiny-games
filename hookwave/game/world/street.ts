@@ -42,7 +42,7 @@ function set(K: Kit) {
     for (const q of [-0.7, 0.5]) { g.pen(hx(q < 0 ? '#2FA9B8' : '#F2B84B', 0.66), M.PAINT); g.at(q, 0, 1.75, 0, () => { g.lathe([[0.19, 0.46], [0.19, 0.52], [0, 0.53]], 12); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4; g.beam([Math.sin(a) * 0.13, 0.46, Math.cos(a) * 0.13], [Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2], 0.04); } }); }
   }); }
   // 老板的鱼摊背后：躺椅、摞起来的筐、桶、一盘绳、一挂浮球
-  { const [x, z] = L({ x: 9.2, z: 138.2 }); lounger(K, x + 1.5, z + 0.5, 0.5, hx('#F2B84B', 0.7), 0.04); for (const [a, b, y, s, c] of [[-1.3, 0.5, 0, 0.8, '#2C7BB8'], [-1.35, 0.45, 0.58, 0.7, '#E8573F'], [-0.4, -0.1, 0, 0.76, '#F2B84B'], [-2.2, -0.2, 0, 0.72, '#4FA88A']] as const) crate(K, x + a, 0.04 + y, z + b, s, R.range(-0.25, 0.25), hx(c, 0.6)); barrel(K, x + 0.5, 0.04, z - 0.7, 1.1, hx('#2C7BB8', 0.6)); barrel(K, x - 3, 0.04, z + 0.4, 1, hx('#C8503A', 0.6)); tote(K, x + 0.5, 0.04, z + 1.5, 0.3, hx('#3FA7D6', 0.66), true); coil(K, x - 2.3, 0.04, z + 1.1, 1);
+  { const [x, z] = L({ x: 9.2, z: 139.3 }); lounger(K, x + 1.5, z + 0.5, 0.5, hx('#F2B84B', 0.7), 0.04); for (const [a, b, y, s, c] of [[-1.3, 0.5, 0, 0.8, '#2C7BB8'], [-1.35, 0.45, 0.58, 0.7, '#E8573F'], [-0.4, -0.1, 0, 0.76, '#F2B84B'], [-2.2, -0.2, 0, 0.72, '#4FA88A']] as const) crate(K, x + a, 0.04 + y, z + b, s, R.range(-0.25, 0.25), hx(c, 0.6)); barrel(K, x + 0.5, 0.04, z - 0.7, 1.1, hx('#2C7BB8', 0.6)); barrel(K, x - 3, 0.04, z + 0.4, 1, hx('#C8503A', 0.6)); tote(K, x + 0.5, 0.04, z + 1.5, 0.3, hx('#3FA7D6', 0.66), true); coil(K, x - 2.3, 0.04, z + 1.1, 1);
     g.pen(POST, M.WOOD); g.beam([x - 3.2, 0, z - 1], [x - 3.2, 2.6, z - 1], 0.12); g.beam([x + 0.2, 0, z - 1.2], [x + 0.2, 2.6, z - 1.2], 0.12); g.beam([x - 3.3, 2.5, z - 1], [x + 0.3, 2.5, z - 1.2], 0.09); for (let i = 0; i < 6; i++) { const q = x - 2.9 + i * 0.55, h = 1.55 + (i % 3) * 0.2, v = z - 1 - 0.2 * ((q - x + 3.3) / 3.6); g.pen(hx('#E9C98A', 0.6), M.WOOD); g.beam([q, 2.5, v], [q, h + 0.15, v], 0.02); g.pen(hx(i % 2 ? '#F4F0E4' : '#F0623C', 0.72), M.PAINT); g.rock(q, h, v, 0.15, 0.18, 0.15, { d: 2, cuts: 0, rough: 0, flat: 0 }); } glow(K, x - 1.4, 2.3, z, 6, [8, 5.8, 3.2], 1, 0, 1.4); g.pen(S.lamp, M.NEON, { glow: always(2.2), z: 0.2, jit: 0 }); g.rock(x - 1.4, 2.32, z - 1.1, 0.09, 0.11, 0.09, { d: 1, cuts: 0, rough: 0, flat: 0 }); }
   // 长椅：街口里头两张，码头台面上两张朝海，坐着的人就坐这儿
   for (const [x, z, y, a] of SEATS) bench(K, x, z, a, hx(x > 9 ? '#2FA9B8' : '#F0623C', 0.66), y);
@@ -55,9 +55,13 @@ type Put = [x: number, z: number, y: number, yaw: number, sit: 0 | 1, walk: numb
 const PEOPLE: Put[] = [
   ...SEATS.flatMap(([x, z, y, a]): Put[] => [-0.42, 0.42].map((d) => [x + Math.cos(a) * d, z - Math.sin(a) * d - 0.02, 2.2 + y, a, 1, 0, y < 0.05 ? 1 : 0] as Put)),
   // 米娜摊前、广场上、街口
-  [7.2, 11.6, G0, 2.9, 0, 0, 1], [9.9, 11.9, G0, -2.8, 0, 0, 1], [5.2, 21.4, G0, 0.7, 0, 0, 1], [5.9, 20.7, G0, -2.2, 0, 0, 1], [0.6, 24.2, G0, 1.5, 0, 5, 1], [13, 20.6, G0, 0.4, 0, 0, 1], [-1.8, 9.2, G0, 0.2, 0, 0, 1], [3.4, 7.8, G0, -0.5, 0, 4, 1], [12.6, 26.2, G0, 1.3, 0, 6, 1], [-10.5, 25.4, G0, -1.2, 0, 0, 1], [-11.3, 25, G0, 1.6, 0, 0, 1], [3.2, 25.6, G0, -0.9, 0, 0, 1],
+  [4.2, 10.4, G0, 1.9, 0, 0, 1], [15.2, 12.2, G0, -2.4, 0, 0, 1], /* 两个摊子跟前让开：主角要站那儿，镜头也从那儿看进去 */ [5.2, 21.4, G0, 0.7, 0, 0, 1], [5.9, 20.7, G0, -2.2, 0, 0, 1], [0.6, 24.2, G0, 1.5, 0, 5, 1], [13, 20.6, G0, 0.4, 0, 0, 1], [-1.8, 9.2, G0, 0.2, 0, 0, 1], [3.4, 7.8, G0, -0.5, 0, 4, 1], [12.6, 26.2, G0, 1.3, 0, 6, 1], [-10.5, 25.4, G0, -1.2, 0, 0, 1], [-11.3, 25, G0, 1.6, 0, 0, 1], [3.2, 25.6, G0, -0.9, 0, 0, 1],
   // 栈桥上看船的
   [2.2, 44.5, PIER, 0.9, 0, 0, 0], [3.9, 47, PIER, -1, 0, 0, 0], [3, 42, PIER, 0, 0, 8, 0], [2.1, 51, PIER, 1.2, 0, 0, 0], [-4.6, 40.2, QUAY, 0.2, 0, 0, 0], [5.6, 39.8, QUAY, -0.2, 0, 0, 0],
+];
+/** 看热闹围哪儿：主角站在谁跟前就围谁。老板的秤从海这边看过去，人堆在秤后头（往空地那边让开老板的家什）；两个摊子人都站在摊前，留一道口子 */
+const CROWDS: { at: { x: number; y: number; z: number }; hub: V3; side: number }[] = [
+  { at: SPOT.scale, hub: [SPOT.scale.x - 6.4, G0, SPOT.scale.z + 0.4], side: Math.PI }, { at: SPOT.mina, hub: [SPOT.mina.x, G0, SPOT.mina.z], side: SPOT.mina.yaw }, { at: SPOT.empty, hub: [SPOT.empty.x - 0.5, G0, SPOT.empty.z], side: SPOT.empty.yaw },
 ];
 const PRE = 'attribute vec4 iP, iQ, iF;', TURN = 'vFr = vec4(0.0, iF.x', BODY = '{ float c_ = cos(yaw_)';
 /** 现成的路人只会自己东张西望。往它的着色器里加三样：转头、站起来、围过来。每人早晚不一，靠 iA.y 错开。
@@ -112,17 +116,17 @@ export class Street {
     const def = region.islands[0]!, pad = harborPad(def)!, e = st.engine, K = kit(STYLE.home, 4242, e.q.level === 'low'), ang = orient(K, pad.dir); this.lib = getArch(e, region.id); set(K);
     const c = { engine: e, q: e.q, region, def, heightAt: st.land.heightAt } as unknown as IslandCtx; this.b = build(c, this.lib, K, [pad.x, pad.y, pad.z], { ang, cell: 0.4 }); this.men = new People(e.q.shadow > 0); this.group.name = 'street'; this.group.add(this.b.group, this.men.c.object); e.scene.add(this.group); this.group.updateMatrixWorld(true); repaint(this.lib);
   }
-  /** 故事那头没细说的时候，照街上人声看着办：船压着大鱼进码头，坐着的全站起来看；人上了岸，有几个扭头看看；人声过了 1，就是抢着买米娜的烤鱼 */
+  /** 故事那头没细说的时候，照街上人声看着办：船压着大鱼进码头，坐着的全站起来看；人上了岸，有几个扭头看看；人声过了 1.2，就是看热闹、抢着买，围到主角跟前那个摊子去 */
   private own(S: Show) {
-    const o = this.folks, a = S.actors.hero, land = a?.on === 'world' && a.y > 1, k = smooth(0.4, 0.7, S.crowd), buy = S.crowd > 1.2, v = this.v; o.rise = land ? 0 : k; o.lk = land && !buy ? k * 0.45 : k; o.gather = buy ? 1 : 0; o.side = SPOT.mina.yaw; if (buy) { o.hub = this.h; this.h[0] = SPOT.mina.x; this.h[2] = SPOT.mina.z; }
-    if (k <= 0) { o.look = null; return; } if (buy) { v[0] = SPOT.mina.x; v[1] = SPOT.mina.y + 1.5; v[2] = SPOT.mina.z + 0.5; } else if (land) { v[0] = a.x; v[1] = a.y + 1.3; v[2] = a.z; } else { v[0] = this.g.boat.x; v[1] = 1.2; v[2] = this.g.boat.z; } o.look = v;
+    const o = this.folks, a = S.actors.hero, land = a?.on === 'world' && a.y > 1, k = smooth(0.4, 0.7, S.crowd), buy = land && S.crowd > 1.2, v = this.v; o.rise = land ? 0 : k; o.lk = land && !buy ? k * 0.45 : k; o.gather = buy ? 1 : 0; if (k <= 0) { o.look = null; return; }
+    if (buy) { let c = CROWDS[0]!; for (const q of CROWDS) if (Math.hypot(q.at.x - a.x, q.at.z - a.z) < Math.hypot(c.at.x - a.x, c.at.z - a.z)) c = q; o.hub = c.hub; o.side = c.side; v[0] = c.at.x; v[1] = c.at.y + 1.3; v[2] = c.at.z + 0.2; } else if (land) { v[0] = a.x; v[1] = a.y + 1.3; v[2] = a.z; } else { v[0] = this.g.boat.x; v[1] = 1.2; v[2] = this.g.boat.z; } o.look = v;
   }
-  private v: V3 = [0, 0, 0]; private h: V3 = [0, G0, 0]; private back = 0;
+  private v: V3 = [0, 0, 0]; private back = 0; private seen = false;
   place(f: FrameInfo, cam: THREE.Vector3) {
-    const on = Math.hypot(cam.x - TOWN.x, cam.z - TOWN.z) < SEEN; this.group.visible = on; if (!on) return; this.b.update(f.t); const S = this.g.show as Show & { folks?: Folks }, M = this.men; if (S.folks) Object.assign(this.folks, S.folks); else this.own(S); const o = this.folks, E = M.eye.value, r = M.rise.value, L = o.look;
-    if (L) { if (E.w < 0.02) E.set(L[0], L[1], L[2], E.w); else { E.x = damp(E.x, L[0], 3, f.dt); E.y = damp(E.y, L[1], 3, f.dt); E.z = damp(E.z, L[2], 3, f.dt); } } E.w = damp(E.w, L ? clamp(o.lk) : 0, 2.2, f.dt); r.x = damp(r.x, clamp(o.rise), 2.2, f.dt); { const y = clamp(o.gather), d = y - r.y; /* 走过来得有个走的工夫，散的时候转身走 */ if (d) this.back = d < 0 ? 1 : 0; r.y += clamp(d, -0.24 * f.dt, 0.24 * f.dt); r.z = this.back; } if (o.hub) M.hub.value.set(o.hub[0], G0, o.hub[2], o.side);
+    const on = Math.hypot(cam.x - TOWN.x, cam.z - TOWN.z) < SEEN; const came = on && !this.seen; this.group.visible = this.seen = on; if (!on) return; this.b.update(f.t); const S = this.g.show as Show & { folks?: Folks }, M = this.men; if (S.folks) Object.assign(this.folks, S.folks); else this.own(S); if (came) this.snap(); const o = this.folks, E = M.eye.value, r = M.rise.value, L = o.look;
+    if (L) { if (E.w < 0.02) E.set(L[0], L[1], L[2], E.w); else { E.x = damp(E.x, L[0], 3, f.dt); E.y = damp(E.y, L[1], 3, f.dt); E.z = damp(E.z, L[2], 3, f.dt); } } E.w = damp(E.w, L ? clamp(o.lk) : 0, 2.2, f.dt); r.x = damp(r.x, clamp(o.rise), 2.2, f.dt); { const U = M.hub.value, moved = !!o.hub && (U.x !== o.hub[0] || U.z !== o.hub[2] || U.w !== o.side); /* 换地方围：先散了再过去，不然一堆人当场平移 */ if (o.hub && moved && r.y < 0.01) U.set(o.hub[0], G0, o.hub[2], o.side); const y = moved && r.y >= 0.01 ? 0 : clamp(o.gather), d = y - r.y; /* 走过来得有个走的工夫，散的时候转身走 */ if (d) this.back = d < 0 ? 1 : 0; r.y += clamp(d, -0.24 * f.dt, 0.24 * f.dt); r.z = this.back; }
   }
   /** 直接从这一格进来、跳段的时候：不慢慢来，当场就是那样 */
-  snap() { const o = this.folks, E = this.men.eye.value; if (o.look) E.set(o.look[0], o.look[1], o.look[2], o.lk); else E.w = 0; this.men.rise.value.set(o.rise, o.gather, 0, 0); }
+  snap() { const o = this.folks, E = this.men.eye.value; if (o.look) E.set(o.look[0], o.look[1], o.look[2], o.lk); else E.w = 0; this.men.rise.value.set(o.rise, o.gather, 0, 0); if (o.hub) this.men.hub.value.set(o.hub[0], G0, o.hub[2], o.side); }
   dispose() { this.b.dispose(); this.men.c.dispose(); this.group.removeFromParent(); this.lib.release(); }
 }

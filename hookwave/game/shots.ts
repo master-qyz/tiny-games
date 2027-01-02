@@ -16,7 +16,7 @@ export class Shots {
   /** where 问某样东西此刻在哪；ground 这儿的水面或地面多高 */
   constructor(readonly st: Stage, readonly g: Game, readonly where: (on: string) => THREE.Matrix4, readonly ground: (x: number, z: number) => number) { this.sea.floor = (x, z) => ground(x, z) + 1.7; }
   /** 正在海上那个跟船的镜头里（界面、声音用） */ get afloat() { return this.cur.mode === 'sea'; }
-  snap() { this.sea.snap(); this.t = 9; }
+  /** 立刻到位，不从老地方推过来 */ snap() { this.sea.snap(); this.n = -1; this.t = 9; }
   kick(v: number) { if (this.cur.mode === 'sea' && this.t > 0.95) this.sea.kick(v); else if (!this.sea.steady) this.knock = Math.min(1, this.knock + v); }
   /** 定住的镜头跟着谁走：只跟它平着挪，不跟着它转、不跟着它颠 */
   private anchor(c: Shot, o: THREE.Vector3) { if (c.mode === 'sea') return o.set(this.g.boat.x, 0, this.g.boat.z); if (c.on === 'world') return o.set(0, 0, 0); if (c.on === 'me') return o.set(this.g.boat.x, 0, this.g.boat.z); return o.setFromMatrixPosition(this.where(c.on)).setY(0); }

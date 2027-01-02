@@ -12,7 +12,7 @@ export interface In {
   /** 舵柄握点（世界），在他哪只手边；音箱顶上（世界） */ tiller: THREE.Vector3 | null; side: 1 | -1; amp: THREE.Vector3 | null; /** 眼睛看的那一点，换到他身上的坐标 */ see: THREE.Vector3; has: boolean; /** 脑袋跟不跟着看，姿势自己要转头时改小 */ mind: number;
   /** 老爸抢竿：站到哪儿（离座位多远），两只手攥的地方（世界） */ goX: number; goY: number; goZ: number; goYaw: number; rodL: THREE.Vector3; rodR: THREE.Vector3; rod: boolean; /** 手里拿着什么 */ hold: string; /** 正坐在船上、东西上，还是站在地上 */ aboard: boolean; talk: number;
 }
-type Pose = (p: Puppet, o: In) => void;
+export type Pose = (p: Puppet, o: In) => void;
 const { sin, cos, PI, max, min, abs } = Math, S = smooth, bump = (x: number) => (x <= 0 || x >= 1 ? 0 : sin(x * PI)), d = new THREE.Vector3();
 /** 一下一下的劲：每秒 hz 下，落下去快、回来慢 */
 const beat = (t: number, hz: number) => { const x = (t * hz) % 1; return x < 0.3 ? S(0, 0.3, x) : 1 - S(0.3, 1, x); };
@@ -128,6 +128,13 @@ const gus: Record<string, Pose> = {
   knead(p, o) { const w = sin(o.t * 6.5), c = cos(o.t * 6.5), s = S(-1, 1, sin(o.t * 0.4)); p.body(-0.05 + 0.015 * w, 0.05 * sin(o.t * 0.6), 0.02 * w); p.head(-0.1 * s, 0.08 * sin(o.t * 0.5), 0); p.put(1, 0.1 + 0.02 * c, 0.43 + 0.012 * w, -0.45 + 0.05 * w, -0.8, 0.1, -0.55, -1, 0, 0); p.put(-1, -0.06 + 0.02 * c, 0.43 - 0.012 * w, -0.45 - 0.05 * w, 0.8, 0.1, -0.55, 1, 0, 0); p.firm(1, 24); p.firm(-1, 24); },
   point(p, o) { gus.knead!(p, o); p.put(1, 0.13, 0.43, -0.44, -0.8, 0.1, -0.55, -1, 0, 0); const q = aim(p, -1, o, 1.12, 0.22); p.T[C.by]! += clamp(Math.atan2(-q.x, -q.z), -1, 1) * 0.35; p.T[C.bp] = -0.12; p.firm(-1, 17); },
 };
+gus.idle = gus.knead!;
+/** 站着的老格斯：两只大手揪着背带，肚子往前一挺 */
+const elder: Record<string, Pose> = {
+  idle(p, o) { loose(p, o.t, 0.8); p.body(0.05, 0.05 * sin(o.t * 0.8), 0.02 * sin(o.t * 1.1)); for (const s of [1, -1] as const) { p.put(s, s * 0.17, 1.13 + 0.01 * sin(o.t * 1.5), -0.29, -s * 0.55, 0.45, -0.7, 0, -0.3, 1); const c = s < 0 ? C.fL : C.fR; p.T[c]! += s * 0.03; } },
+  point(p, o) { elder.idle!(p, o); const q = aim(p, 1, o, 1, 0.1); p.T[C.by]! += clamp(Math.atan2(-q.x, -q.z), -1, 1) * 0.35; p.firm(1, 17); },
+  cheer(p, o) { jolly(p, o, 4.4, 0.7); }, wave(p, o) { loose(p, o.t); waves(p, o, 1, 6.5); hang(p, -1, o.t); },
+};
 const boss: Record<string, Pose> = {
   /** 肚皮一鼓一鼓，猫跟着一上一下 */
   sleep(p, o) { const b = sin(o.t * 1.15); p.body(0.015 * b); p.head(-0.03 * b, 0, 0.02 * sin(o.t * 0.4)); p.T[C.ay] = 0.012 * b; p.T[C.sq] = 1; p.T[C.hatP] = 0.02 * b; o.mind = 0; for (let i = 0; i < 17; i++) p.W[i] = 7; },
@@ -150,7 +157,7 @@ const pupil = (ph: number): Record<string, Pose> => ({
 });
 
 export const POSES: Record<Exclude<Who, 'hero'>, Record<string, Pose>> = { dongci, dad, nico, boss, mina, gus, pupil1: pupil(0), pupil2: pupil(1.1), pupil3: pupil(2.3) };
-export const KID = kid;
+export const KID = kid, ELDER = elder;
 
 // ───── 走路、起跳 ─────
 /** 人挪了地方就自己迈步。走得多快是量出来的，写戏的只管改坐标 */

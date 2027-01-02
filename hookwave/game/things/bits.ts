@@ -5,7 +5,7 @@ import type { FrameInfo } from '../../src/render/engine';
 import { LAYER, U } from '../../src/render/shared';
 import { PART, paint, type Pen } from '../set-pen';
 import type { Prop } from '../story/types';
-import { matte, type Glb } from '../who/glb';
+import { glb, matte, type Glb } from '../who/glb';
 
 /** 一样东西。set 每帧叫一次（k、n 变了怎么动写在里头）；lid 是船的封口，船翻过来、沉下去的时候要收掉；len、beam 是随浪起伏按多大算 */
 export interface Item { o: THREE.Object3D; set?(p: Prop, f: FrameInfo): void; lid?: THREE.Object3D; /** 收起来的时候：灭灯、从头来 */ off?(): void; len: number; beam: number }
@@ -29,5 +29,10 @@ export function lamp() {
   const base = matte(), lit = { value: 1 }, fire = { value: 1 }, m = base.clone(); m.onBeforeCompile = (s, r) => { base.onBeforeCompile(s, r); s.uniforms.uLamp = lit; s.uniforms.uFire = fire; s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uLamp, uFire, uNight;\nvoid main() {').replace('#include <lights_physical_fragment>', 'if (vM.z > 0.001) { totalEmissiveRadiance *= uFire * (1.0 - 0.5 * uNight); diffuseColor.rgb *= 0.1 + 0.9 * min(uFire, 1.0); }\n#include <lights_physical_fragment>').replace('#include <opaque_fragment>', 'outgoingLight *= uLamp;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => base.customProgramCacheKey() + '|lamp';
   return { lit, fire, wear(g: Glb) { g.root.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && q.material === base) q.material = m; }); m.userData.lit = lit; m.userData.fire = fire; } };
 }
+/** 一个文件里装着好几样，只请其中一件。这一件挪回了原点，可判断「在不在镜头里」用的那只球还留在文件里的老位置，差着一两米，镜头一近整件就不见了；照它自己的顶点重新量一遍 */
+export function piece(file: string, name: string): Glb {
+  const g = glb(file, name); void g.ready.then((ok) => { if (ok) g.root.traverse((o) => { const q = o as THREE.SkinnedMesh; if (!q.isSkinnedMesh) return; const P = q.geometry.attributes.position!, X = q.geometry.index!, inv = q.skeleton.boneInverses[q.skeleton.bones.findIndex((b) => b.name === name)]!; B.makeEmpty(); for (let i = 0; i < X.count; i++) B.expandByPoint(V.fromBufferAttribute(P, X.getX(i))); B.getCenter(q.boundingSphere!.center).sub(V.setFromMatrixPosition(M.copy(inv).invert())); }); }); return g;
+}
+const B = new THREE.Box3(), V = new THREE.Vector3(), M = new THREE.Matrix4();
 /** 进门先把用不着的部位藏起来（另外单独摆的那几样） */
 export const hide = (g: Glb, ...names: string[]) => { for (const n of names) { const o = g.node(n); if (o) o.visible = false; } };

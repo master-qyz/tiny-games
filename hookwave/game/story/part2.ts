@@ -75,7 +75,7 @@ export function street(g: Game, hour: number, ease: number) {
 const PAN = (): V3 => [SPOT.scale.x, SPOT.scale.y + 0.95, SPOT.scale.z - 0.1];
 const b830: Beat = {
   id: '8:30', name: '上岸卖鱼', kind: '带着走', why: '上了岸，秤就在眼前',
-  set(g) { tied(g, 18.5); },
+  set(g) { tied(g, 18.5); if (g.worth() <= 0) { g.load('mahi'); g.load('sard'); } if (g.coins + g.worth() < COST.reel && !g.save.gear.reel) g.save.coins = COST.reel; },
   *run(g) { const S = g.show; if (g.worth() <= 0) return; street(g, 18.6, 1.5); g.who('boss', { on: 'world', x: SPOT.scale.x + 1.9, y: SPOT.scale.y, z: SPOT.scale.z + 0.3, yaw: PI * 0.9, act: 'sleep' }); g.away('mahi', 'fry', 'icebox'); g.who('hero').look = PAN(); yield* g.wait(1.3); yield* sell(g, PAN, () => [4.6, 2.75, 133.2]); g.face('le'); g.who('hero').act = 'cheer'; yield* g.wait(0.9); void S; },
 };
 const b843: Beat = {
@@ -96,7 +96,7 @@ const b857: Beat = {
 };
 const MINA = SPOT.mina;
 /** 米娜摊子跟前 */
-function grill(g: Game, ease: number) { street(g, 19.4, ease); g.away('scale'); g.gone('boss'); const S = g.show; S.power = false; S.music = 'grill'; g.who('hero', { on: 'world', x: MINA.x + 1.5, y: MINA.y, z: MINA.z - 2.6, yaw: PI * 0.92, act: 'look' }); g.who('dongci', { on: 'world', x: MINA.x + 2.9, y: MINA.y, z: MINA.z - 2.4, yaw: PI * 0.8, act: 'idle' }); g.who('mina', { on: 'world', x: MINA.x, y: MINA.y, z: MINA.z + 0.6, yaw: 0, act: 'idle' }); g.cam({ mode: 'fix', on: 'world', pos: [MINA.x + 5.2, 4.6, MINA.z - 9], at: [MINA.x - 0.4, 3.3, MINA.z], fov: 50 }, ease); }
+function grill(g: Game, ease: number) { street(g, 19.4, ease); g.away('scale'); g.gone('boss'); const S = g.show; S.power = false; S.music = 'grill'; g.who('hero', { on: 'world', x: MINA.x + 1.5, y: MINA.y, z: MINA.z - 2.6, yaw: PI * 0.92, act: 'look' }); g.who('dongci', { on: 'world', x: MINA.x + 2.9, y: MINA.y, z: MINA.z - 2.4, yaw: PI * 0.8, act: 'idle' }); g.who('mina', { on: 'world', x: MINA.x, y: MINA.y, z: MINA.z + 0.6, yaw: 0, act: 'idle' }); g.cam({ mode: 'fix', on: 'world', pos: [MINA.x - 1, 5.2, MINA.z - 7.9] /* 从两把大阳伞当中看进来 */, at: [MINA.x + 0.3, 3.2, MINA.z - 0.4], fov: 50 }, ease); }
 const b910: Beat = {
   id: '9:10', name: '一条二十，一串也二十？！', kind: '带着走', why: '音乐都关了，他是真不高兴了，得赔他点好吃的',
   set(g) { tied(g, 19.3); g.save.gear.reel = 1; g.sea.fit(g.save.gear); g.show.power = false; },

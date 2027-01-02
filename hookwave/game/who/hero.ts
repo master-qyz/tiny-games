@@ -166,6 +166,7 @@ export class Kid {
   /** 船、人都摆好以后叫（-900 那一下）：读大人骨架这一帧的矩阵，摆他的关节 */
   pose(h: Hero) {
     if (!this.on || !this.mesh) return; const C = h.bone(B.chest), P = h.bone(B.pelvis), H = h.bone(B.head); if (!C || !P || !H) return; const A = this.at, { a, b, s, qc, qp, qh, q, pole } = this; qc.setFromRotationMatrix(C); qp.setFromRotationMatrix(P); qh.setFromRotationMatrix(H); qp.slerp(qc, 0.25);
+    if (s.set(0, 1, 0).applyQuaternion(qh).y > 0.3) { const d = Math.asin(Math.max(-1, a.set(0, 0, -1).applyQuaternion(qh).y)) + 0.12; if (d < 0) qh.premultiply(q.setFromAxisAngle(b.crossVectors(a, s.set(0, 1, 0)).normalize(), -0.8 * d)); } // 使劲的时候身子往前趴，他脑袋大，跟着低下去就只剩头顶了：把脸抬起来
     const shy = (A[J.uaL]!.y + A[J.uaR]!.y) / 2, ch = this.chest.set(0, 0.21, 0).applyMatrix4(C).sub(a.set(0, shy - A[J.chest]!.y, 0).applyQuaternion(qc)), hp = this.hips.copy(ch).sub(a.set(0, A[J.chest]!.y - A[J.hips]!.y, 0).applyQuaternion(qp)); this.turn(J.hips, qp, hp); this.turn(J.chest, qc, ch); this.turn(J.head, qh, a.copy(A[J.head]!).sub(A[J.chest]!).applyQuaternion(qc).add(ch));
     for (const k of [-1, 1] as const) {
       const L = k < 0, u = L ? J.uaL : J.uaR, f = L ? J.faL : J.faR, t = L ? J.thL : J.thR, sh = t + 1, ft = L ? J.ftL : J.ftR, W = h.bone(L ? B.haL : B.haR)!, F = h.bone(L ? B.ftL : B.ftR)!;

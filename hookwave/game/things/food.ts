@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { TAU, clamp } from '../../src/core/math';
 import { Rng } from '../../src/core/rng';
 import { Pen, hex, mixc, paint, type V3 } from '../set-pen';
-import { glb } from '../who/glb';
-import { group, lamp, mesh, type Item } from './bits';
+import { group, lamp, mesh, piece, type Item } from './bits';
 import { gloss } from './gear';
 
 const BACK = hex('#2c6fae'), SIDE = hex('#cfe4f0'), BELLY = hex('#ffffff');
@@ -20,7 +19,7 @@ function heap(seed: number, n: number, L: number, drop: (r: Rng, i: number) => V
 }
 
 /** 一筐沙丁：藤编圆筐，鱼冒出沿。四筐各转开一点，摆一块儿不像盖章 */
-export const crate = (i: number) => (): Item => { const g = glb('props1', 'BasketFull'); g.root.rotation.y = i * 1.9; return { o: group(g.root), len: 0.6, beam: 0.6 }; };
+export const crate = (i: number) => (): Item => { const g = piece('props1', 'BasketFull'); g.root.rotation.y = i * 1.9; return { o: group(g.root), len: 0.6, beam: 0.6 }; };
 
 /** 大冰桶：蓝身白里，盖子往船头那边掀（跟船的镜头在后头，掀反了正好把鱼挡住），碎冰上码着沙丁。k 是满几成。正好罩得住船上现成那只 */
 export function icebox(): Item {
@@ -36,7 +35,7 @@ export function icebox(): Item {
 export const sag = { k: 0 };
 /** 秤：三根绳吊一只大木盘，k 压下去几成。搁在收鱼船上，原点是秤杆头上那个挂钩；单摆在地上（on 是 world），原点是木柱脚边的地面，秤盘面离地 0.95 米 */
 export function scale(): Item {
-  const g = glb('fishboat', 'Pan'), hang = group(g.root), p = new Pen(44), H = 0.95 - PAN.y, X = 0.78; hang.rotation.y = Math.PI;
+  const g = piece('fishboat', 'Pan'), hang = group(g.root), p = new Pen(44), H = 0.95 - PAN.y, X = 0.78; hang.rotation.y = Math.PI;
   p.ink('#a8683a', 0, 0.06); p.tube([[X, 0, 0], [X, H + 0.28, 0]], [0.1, 0.088], 9, { cap: true }); p.ink('#86502c'); p.rbox(X, 0, 0, 0.42, 0.09, 0.42, 0.06, { seg: 1, b: 0.02 }); p.ink('#f0b23c'); p.ball(X, H + 0.3, 0, 0.1, 0.07, 0.1); p.ink('#5d6874'); p.tube([[X, H - 0.02, 0], [X, H + 0.12, 0]], [0.104, 0.103], 9, { cap: true }); p.ink('#b9783f', 0, 0.05); p.tube([[X, H + 0.06, 0], [X * 0.55, H + 0.13, 0], [X * 0.2, H + 0.12, 0], [-0.07, H + 0.07, 0]], [0.055, 0.052, 0.046, 0.038], 7, { cap: true }); p.ink('#e9cf9a'); p.tube([[-0.02, H + 0.11, 0], [0.02, H + 0.03, 0]], [0.058, 0.058], 8, { cap: true });
   const post = mesh(p), o = group(post, hang); let k = 0, v = 0; return { o, len: 0.8, beam: 0.8, off() { k = v = sag.k = 0; }, set(q, f) { const dt = Math.min(f.dt, 0.05); v += ((q.k - k) * 120 - v * 9) * dt; k += v * dt; const shore = q.on === 'world'; sag.k = shore ? 0 : k; post.visible = shore; hang.position.set(0, (shore ? H : 0) - PAN.drop * k, shore ? -0.02 : 0); hang.rotation.z = Math.sin(f.t * 1.3) * 0.02; } };
 }
@@ -44,7 +43,7 @@ export function scale(): Item {
 export const PAN = { y: -1.06, drop: 0.16 } as const;
 
 /** 小炭炉：铁皮的，三只短脚，上头一张铁丝网。k 是炭有多红 */
-export function stove(): Item { const g = glb('gear', 'Brazier'), l = lamp(); void g.ready.then(() => l.wear(g)); return { o: group(g.root), len: 0.5, beam: 0.5, set(q, f) { l.fire.value = clamp(q.k) * (0.92 + 0.08 * Math.sin(f.t * 5.1) * Math.sin(f.t * 3.3)); } }; }
+export function stove(): Item { const g = piece('gear', 'Brazier'), l = lamp(); void g.ready.then(() => l.wear(g)); return { o: group(g.root), len: 0.5, beam: 0.5, set(q, f) { l.fire.value = clamp(q.k) * (0.92 + 0.08 * Math.sin(f.t * 5.1) * Math.sin(f.t * 3.3)); } }; }
 
 /** 生鱼烤成熟鱼的颜料：6 号部件是肉，越靠边（m[2] 越大）越先焦黄；7 号是烤痕，先看不见，跟着显出来 */
 const roast = (k: { value: number }) => paint({ react: 0.3, rough: 0.38, uniforms: { uK: k }, fragPars: 'uniform float uK;', frag: /* glsl */ `int p_ = int(vPt.x + 0.5); if (p_ == 7) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.03, 0.012), smoothstep(0.3, 0.75, uK)); } if (p_ == 6) { float e_ = vPt.z / 255.0; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.82, 0.42, 0.11), vec3(0.42, 0.14, 0.03), e_), smoothstep(0.0, 0.3 + 0.55 * (1.0 - e_), uK)); }` });
