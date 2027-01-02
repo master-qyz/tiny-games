@@ -60,12 +60,12 @@
 
 | 文件 | 是什么 | 长宽高（米） | 三角面 | 能动的部位和总节点 |
 |---|---|---|---|---|
-| `grouper` | 胖石斑 | 还在做 | | |
-| `rosa` | 罗莎 | 还在做 | | |
-| `paintboat` | 彩船和薯条船 | 还在做 | | |
-| `soupboat` | 煮汤船 | 还在做 | | |
-| `mangrove` | 红树林，一棵大的带长枝，一棵小的，一丛根 | 还在做 | | |
-| `stilts` | 水上木屋，两间屋，一段栈道 | 还在做 | | |
+| `grouper` | 胖石斑 | 2.60 × 1.96 × 1.52，底在 -0.67 | 4938 | `Body`、`CheekL`、`CheekR`、`EyeL`、`EyeR`、`FinL`、`FinR`、`Jaw`、`Tail` |
+| `rosa` | 罗莎 | 0.75 × 0.96 × 1.68，底在 0.00 | 5482 | `Hips`、`ArmL`、`ForeL`、`Trays`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
+| `paintboat` | 彩船和薯条船 | 6.00 × 6.00 × 2.91，底在 -0.42 | 8332 | `Fries`、`TopSpot`、`Paint`、`Hull`、`SeatA`、`SeatB`、`SeatC`、`SeatD` |
+| `soupboat` | 煮汤船 | 5.00 × 1.90 × 2.72，底在 -0.23 | 7868 | `Aunt`、`ArmR`、`Head`、`Ladle`、`Lid` |
+| `mangrove` | 红树林，一棵大的带长枝，一棵小的，一丛根 | 13.22 × 26.78 × 16.00，底在 -3.00 | 9648 | `RootClump`、`TreeBig`、`BranchMid`、`BranchTip`、`TreeMid` |
+| `stilts` | 水上木屋，两间屋，一段栈道 | 6.69 × 18.64 × 9.37，底在 -3.00 | 9860 | `HutA`、`HutB`、`Walk` |
 | `huo` | 霍老板，带冰车 | 还在做 | | |
 | `family` | 赶集的一家子，四口 | 还在做 | | |
 | `odd1` | 怪客人，老船长萨姆、邮差露西 | 还在做 | | |
