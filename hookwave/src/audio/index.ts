@@ -29,7 +29,7 @@ class Engine implements AudioApi {
     this.want = true; if (!this.ctx) this.build(); this.session(); this.kick();
   }
   private session() { // 游戏自有音乐，希望静音拨片拨着也出声；玩家要静音，设置里有
-    const s = (navigator as { audioSession?: Session }).audioSession; if (s) { try { s.type = 'playback'; } catch { /* 只读 */ } return; } if (this.el || !/iP(hone|ad|od)|Macintosh.*Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? ' Mobile' : ''))) return;
+    const s = (navigator as { audioSession?: Session }).audioSession; if (s) { try { if (s.type !== 'playback') s.type = 'playback'; } catch { /* 只读 */ } return; } if (this.el || !/iP(hone|ad|od)|Macintosh.*Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? ' Mobile' : ''))) return;
     try { const a = this.el = document.createElement('audio'); a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.loop = true; a.preload = 'auto'; a.src = silentWav(); void a.play().catch(() => { this.el = null; }); } catch { this.el = null; }
   }
   private build() {
