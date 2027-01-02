@@ -196,11 +196,9 @@ void main() {
   else if (k < 4.5) { a = pow(max(1.0 - r * r, 0.0), 2.5) * out_; occ = 0.0; }
   else if (k < 5.5) { float W = w * (1.0 - 0.6 * x), d = (r - 0.8) / W, f = texture(uAtlas, vec3(vP * 1.7 + vM.z, 5.0)).b, st = texture(uAtlas, vec3(th * 1.9099, r * 0.8 - x * 0.3, 6.0)).r; a = (d > 0.0 ? 1.0 - smoothstep(0.0, 0.3, d) : exp(d * 2.4)); a = smoothstep(0.3 + 0.45 * x, 0.5 + 0.5 * x, a * (0.45 + 0.5 * f + 0.4 * st)) * (1.0 - smoothstep(0.93, 1.0, r)); m = 1.0; occ = 1.0; }
   else if (k < 6.5) { vec2 q = vP; float body = 1.0 - smoothstep(0.75, 1.0, length(vec2(q.x / (0.26 * (1.0 - 0.45 * smoothstep(-0.2, -0.8, q.y))), q.y / 0.9))), fin = (1.0 - smoothstep(0.7, 1.0, length((vec2(abs(q.x), q.y - 0.18 + abs(q.x) * 0.45) / vec2(0.62, 0.13))))), tail = 1.0 - smoothstep(0.6, 1.0, length(vec2(q.x, q.y + 0.86 + abs(q.x) * 0.3) / vec2(0.34, 0.1))); a = max(body, max(fin, tail)); occ = 1.0; }
-  else if (k > 8.5) { // 音波：宽宽软软的一道往外推，没有线。w：1 一道，2 像一层气浪（边上亮、往里化开），3 前后两道
-    vec2 u = vP / max(r, 1e-3); float sd = floor(fract(vM.z) * 97.0), n = fb(u * 1.3 + sd * 9.0), o = pow(1.0 - x, 1.25) * smoothstep(0.0, 0.14, x);
-    if (w > 1.5 && w < 2.5) { float e = 1.0 - pow(1.0 - x, 1.8), R = mix(0.36, 0.88, e) * (0.95 + 0.1 * n); a = (1.0 - smoothstep(R - 0.045, R + 0.05, r)) * pow(clamp(r / R, 0.0, 1.0), mix(3.0, 5.5, e)) * (0.75 + 0.5 * n) * o * 1.15; }
-    else { bool two = w > 2.5; float e = 1.0 - pow(1.0 - x, two ? 1.6 : 1.8), W = two ? mix(0.06, 0.1, e) : mix(0.1, 0.2, e), R = mix(0.34, two ? 0.8 : 0.76, e) * (0.94 + 0.12 * n), d = (r - R) / W; a = exp(-d * d); if (two) { R -= mix(0.16, 0.3, e); d = (r - R) / W; if (R > 0.12) a += exp(-d * d) * 0.6; } a *= (0.7 + 0.6 * n) * o; }
-    m = 1.0; occ = 0.06; }
+  else if (k > 8.5) { // 音波：宽宽软软的一道往外推，没有线
+    vec2 u = vP / max(r, 1e-3); float sd = floor(fract(vM.z) * 97.0), n = fb(u * 1.3 + sd * 9.0), e = 1.0 - pow(1.0 - x, 1.8), d = (r - mix(0.34, 0.76, e) * (0.94 + 0.12 * n)) / mix(0.1, 0.2, e);
+    a = exp(-d * d) * (0.7 + 0.6 * n) * pow(1.0 - x, 1.25) * smoothstep(0.0, 0.14, x); m = 1.0; occ = 0.06; }
   else if (k > 7.5) { // 光丝：中间空着，一圈柔柔的光顺着半径往外放，丝头是化开的，不是尖刺；w 是丝的疏密
     vec2 u = vP / max(r, 1e-3); float sd = floor(fract(vM.z) * 97.0), e = 1.0 - pow(1.0 - x, 2.4), s = fb(u * w * 0.35 + sd * 1.7), t = fb(u * w + sd * 0.6 + 0.2 * r), hd = mix(0.32, 0.86, e) * (0.78 + 0.34 * s), tl = mix(0.24, 0.69, smoothstep(0.0, 1.0, x));
     a = smoothstep(tl - 0.16, tl + 0.14, r) * (1.0 - smoothstep(hd * 0.45, hd, r)) * pow(clamp(s * 0.55 + t * 0.6, 0.0, 1.0), 1.5) * (1.0 - x) * (1.0 - 0.35 * x) * smoothstep(0.0, 0.08, x) * 2.5; m = smoothstep(0.25, 0.95, a); occ = 0.42; }

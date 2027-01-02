@@ -26,7 +26,10 @@ const TUNE: Record<Temper, [i: 'mar' | 'bel' | 'plk' | 'brs', n: number[], gap: 
 /** 撞击五件：同一件至少隔几秒 */
 const HIT = { knock: 0.7, stone: 0.7, flat: 0.55, belly: 0.5, pat: 0.3 };
 /** 就算不是正听着的那条，也得听见的事 */
-/** 受击那三粒亮音落在多高（音名号）：比头一版低一点，亮而不尖 */ const CHIME = [63, 68, 75];
+/** 受击的六种打法，洗乱了轮着放，不连着重样：咻用哪个音色、多响、快慢；跟几粒亮音，各落在多高（音名号，都在同一带，谁也不比谁高出一截）、隔多久；用什么敲 */
+const HITS: readonly { z: Mine; v: number; r: number; n: readonly number[]; gap: number; i: Inst; k: number }[] = [
+  { z: 'zing', v: 1, r: 0.88, n: [63, 68, 75], gap: 0.026, i: 'mar', k: 1 }, { z: 'zing2', v: 1.1, r: 1, n: [68, 75], gap: 0.034, i: 'mar', k: 1.1 }, { z: 'zing3', v: 1, r: 0.9, n: [63, 70, 73], gap: 0.02, i: 'plk', k: 0.9 },
+  { z: 'zing2', v: 1.15, r: 0.92, n: [70, 63, 73], gap: 0.03, i: 'mar', k: 1 }, { z: 'zing', v: 0.9, r: 0.8, n: [73], gap: 0, i: 'plk', k: 1.1 }, { z: 'zing3', v: 1.35, r: 0.96, n: [66, 73], gap: 0.045, i: 'mar', k: 1.1 }];
 const OWN = new Set<SeaEvent['k']>(['catch', 'bite', 'steal', 'spook', 'nibble', 'gulp', 'set', 'gold', 'slip', 'hoist', 'glint', 'bare', 'reveal', 'lock']);
 /** 星辰亮开前的一粒粒星点，跟鱼身上那几颗一起亮：第几秒、往上第几级、哪边。先稀后密，越来越高 */
 const STARS: readonly (readonly [number, number, number])[] = [[0.47, 1, -0.5], [0.57, 3, 0.55], [0.64, 0, -0.1], [0.71, 2, 0.75], [0.77, 4, -0.7], [0.83, 3, 0.2], [0.88, 5, 0.6], [0.93, 4, -0.35], [0.98, 6, 0]];
@@ -118,11 +121,13 @@ export class Desk {
   }
   /** 猛拽那一声没响完，零碎的先别响 */ private mute = 0;
   /** 磨掉它一小段：它身上挨一下，啪；凑满一成的再加竿根一顿、那头水花一翻。一级比一级紧实，到顶时多一声脆的。它使劲时硬磨下来的轻一些 */
+  /** 受击的牌：还没放过的几种；上一回放的是哪种 */ private deck: number[] = []; private dealt = -1;
   private grind(calm: boolean, half: boolean, pan: number, now: number) {
-    const a = calm ? 1 : 0.9, M = this.core.music, near = now - this.hitAt < 1.2; /* 响的那一瞬间，线轮、线、船、歌都往后退半步，让它从里头跳出来。一下接一下来得密时，歌只轻轻让，不然一抽一抽的；揭晓前那一静里不动歌 */ this.rig?.yield(half ? 0.34 : 0.26, half ? 0.1 : 0.16); this.rig?.hush(0.45, 0.1); if (!this.show) this.sink(half ? (near ? 0.78 : 0.5) : near ? 0.72 : 0.4, half ? 0.1 : 0.16); this.hitAt = now;
-    /* 完美上钩那一路的小号：咻的一下，带三粒往上的亮音。每一下都落在同一个高度上（挑这会儿和弦里离得最近的音），连着打中也不越来越高；更重的那下只是更响、底下多垫一粒 */
-    const at = CHIME.map((to) => { let b = 0, d = 99; for (let n = 0; n < 20; n++) { const m = M.tone(n, now), e = Math.abs(m - to); if (e < d) { d = e; b = m; } } return b; }); this.pack = 1; this.say('zing', { v: (half ? 0.84 : 1.1) * a, rate: 0.88, pan: pan * 0.3, pr: 9, wet: 0.1, gap: 0.1 });
-    at.forEach((m, i) => { const t = 0.01 + 0.026 * i, p = 0.15 * (i & 1 ? 1 : -1); this.key('saw', m, (half ? 0.14 : 0.17) * a + 0.01 * i, t, 0.05, 0.1, p); this.key('mar', m, (half ? 0.5 : 0.6) * a + 0.012 * i, t, 0.05, 0.1, p); }); if (!half) { this.key('mar', at[0]! - 12, 0.5 * a, 0.01, 0.06, 0.1); this.key('plk', at[2]!, 0.4 * a, 0.065, 0.07, 0.2); } this.pack = 0;
+    const a = (calm ? 1 : 0.9) * (half ? 1 : 1.25) * (0.94 + 0.12 * this.rnd.uni()), M = this.core.music; if (!this.deck.length) { this.deck = HITS.map((_, i) => i); for (let i = this.deck.length - 1; i > 0; i--) { const j = Math.floor(this.rnd.uni() * (i + 1)); [this.deck[i], this.deck[j]] = [this.deck[j]!, this.deck[i]!]; } if (this.deck[this.deck.length - 1] === this.dealt) this.deck.unshift(this.deck.pop()!); }
+    /* 来得勤，所以只轻轻冒个头：收线声让一小步，歌几乎不动。揭晓前那一静里不动歌 */ const H = HITS[(this.dealt = this.deck.pop()!)]!; this.rig?.yield(0.6, half ? 0.09 : 0.13); if (!this.show && now - this.hitAt > 1.2) this.sink(half ? 0.85 : 0.72, 0.1); this.hitAt = now;
+    /* 完美上钩那一路的小号：咻的一下，带一两粒亮音。挑这会儿和弦里离得最近的音，所以总合着歌；更重的那下只是更响、底下多垫一粒 */
+    const near = (to: number) => { let b = 0, d = 99; for (let n = 0; n < 20; n++) { const m = M.tone(n, now), e = Math.abs(m - to); if (e < d) { d = e; b = m; } } return b; }; this.pack = 1; this.say(H.z, { v: 0.58 * H.v * a, rate: H.r * (1 + 0.03 * this.rnd.bi()), pan: pan * 0.3, pr: 9, wet: 0.1, gap: 0.1 });
+    H.n.forEach((to, i) => { const m = near(to), t = 0.01 + H.gap * i, p = 0.15 * (i & 1 ? 1 : -1); if (H.i === 'mar') this.key('saw', m, 0.075 * a, t, 0.05, 0.1, p); this.key(H.i, m, 0.35 * H.k * a, t, 0.05, 0.1, p); }); if (!half) this.key('mar', near(H.n[0]!) - 12, 0.26 * a, 0.01, 0.06, 0.1); this.pack = 0;
   }
   /** 拉扯：使没使上劲，闭着眼也听得出来 */
   private pull(s: SeaState, now: number, dt: number) {
