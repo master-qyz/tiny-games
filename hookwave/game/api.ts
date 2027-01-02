@@ -4,6 +4,8 @@
 // 四样东西：船、绳、浪、鱼。所有玩法都从它们来，没有「斗牛成功」「绕柱成功」这类专用判定。
 
 export type Kind = 'sardine' | 'mahi' | 'mako';
+/** 正式游戏的鱼种：沙丁（上了钩的那条）、小鱼、大鲯鳅、金枪鱼、大海鲈、星空鱼；rig 把动次的船当鱼斗；glim 小银鱼在水底下那股劲（不画身子） */
+export type Sp = 'sard' | 'fry' | 'mahi' | 'tuna' | 'bass' | 'star' | 'rig' | 'glim';
 
 export interface SeaInput {
   /** 摇杆，画面方向：x 右为正，y 上（往屏幕里）为正，长度 0..1 */ x: number; y: number;
@@ -61,7 +63,7 @@ export type Temper = 'plain' | 'double' | 'feint' | 'dive' | 'high' | 'skip';
 export type Coat = 0 | 1 | 2 | 3;
 export interface FishState {
   /** 钩着，还在水底下打：水面上不许有它的浪头、尾流 */ low?: boolean;
-  id: number; kind: Kind; /** 真实体长 */ len: number; /** 画多长（夸张过） */ draw: number; /** 内湾里那条特别大的 */ big: boolean; temper: Temper;
+  id: number; kind: Kind; /** 正式游戏的鱼种：kind 只当骨架，长什么样、怎么打看它；样片那几种不写 */ sp?: Sp; /** 嘴边还挂着他那只漂 */ bob?: boolean; /** 真实体长 */ len: number; /** 画多长（夸张过） */ draw: number; /** 内湾里那条特别大的 */ big: boolean; temper: Temper;
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; /** 可以累加好几圈 */ roll: number;
   mood: Mood; deed: Deed; /** 本状态已过、总长（没有定数的为 0） */ t: number; dur: number;
   /** 0..1 被横着拽得有多歪，到 1 就翻。画面让它侧过身来：玩家看得见「这么拽有用」 */ tilt: number;
@@ -91,7 +93,7 @@ export interface School { id: number; n: number; x: Float32Array; y: Float32Arra
 
 /** 推过来的长浪：一道浪脊，(x, z) 是脊的中点，yaw 为推进方向，half 半宽，w 浪脊前后多厚，h 多高（已乘淡入淡出）。big 是隔一两分钟扫过整片海的那道大浪；v0→v1 从画面哪儿推到哪儿，top 最高多高 */
 /** 一道长浪。big 扫过整片海的那道；open 远海里一阵阵滚过去的（不碎、比近岸的矮一点） */
-export interface Swell { big: boolean; open?: boolean; /** 远海那种：从起浪的地方已经滚了几米（v0、v1 就是从几米到几米） */ far?: number; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
+export interface Swell { big: boolean; /** 守在原地的浪墙：不走、不散，当围栏 */ wall?: boolean; open?: boolean; /** 远海那种：从起浪的地方已经滚了几米（v0、v1 就是从几米到几米） */ far?: number; v0: number; v1: number; top: number; id: number; x: number; z: number; yaw: number; half: number; w: number; h: number; speed: number }
 
 export interface SkiffState {
   x: number; z: number; yaw: number; vx: number; vz: number;
