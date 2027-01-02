@@ -22,7 +22,7 @@ const [CX, CZ] = FIXED.cat.at;
 export const STEPS = [[2.78, .54], [2.37, 1.08], [1.96, 1.62]];
 export const TOP = STEPS[2][1];
 /** 真猫回来以后，纸箱猫挪到石阶底下最前面；空心的纪念品猫摆在石阶边上 */
-export const BOX_AT = [1.25, 3.2, -.12], FAKE_AT = [4.72, .95, .5];
+export const BOX_AT = [1.25, 3.2, -.12], FAKE_AT = [4.72, .95, .5], ASIDE_AT = [6.1, .5, .75]; // ASIDE_AT：竹吊架还立着的时候，纸箱猫原来那块地被它占着，先站东边
 /** 吊上去那一路：吊臂的转轴 [x, z]，拖板上立起来的那一点、猫座，离转轴多远、在哪个方向；LIE 躺在拖板上的样子 [高, 往车头挪多少, 仰多少] */
 export const AXIS = [.25, 2.85], DECK = [2.9, 5.5]; const arc = (x, z) => [Math.hypot(x - AXIS[0], z - AXIS[1]), Math.atan2(z - AXIS[1], x - AXIS[0])], [R0, A0] = arc(...DECK), [R1, A1] = arc(CX, CZ), LIE = [2.27, 1.8, -1.9], BED = .58, HANG = 2.55;
 const part = (u, a, b) => easeInOut(clamp((u - a) / (b - a), 0, 1));
@@ -74,7 +74,7 @@ export class Plinth {
   setCat(kind, n = Math.max(0, this.n)) {
     this.kind = kind; this.n = n; this.ask.group.visible = kind === 'none';
     if (!this.box) { this.box = paperCat(kind === 'box' ? n : 0); this.root.add(this.box.root); } else this.box.set(kind === 'box' ? n : 0); // 空着也先做好藏着：小豆当场抱出来那一刻不编译
-    if (kind !== 'none') { kind === 'gold' ? this.box.root.position.set(BOX_AT[0], 0, BOX_AT[1]) : this.box.root.position.set(CX, TOP, CZ + .1); this.box.root.rotation.y = kind === 'gold' ? BOX_AT[2] : .06; }
+    if (kind !== 'none') { kind === 'gold' ? this.box.root.position.set(this.spot[0], 0, this.spot[1]) : this.box.root.position.set(CX, TOP, CZ + .1); this.box.root.rotation.y = kind === 'gold' ? this.spot[2] : .06; }
     this.box.root.visible = kind !== 'none'; if (kind === 'gold' && !this.gold) { this.gold = streetGold(); this.root.add(this.gold.root); } if (this.gold) this.gold.root.visible = kind === 'gold'; if (kind === 'gold') this.winch(1); return this.cat;
   }
   /** 纸箱猫装上前 n 件（或者一串 id） */
@@ -91,8 +91,10 @@ export class Plinth {
     this.rise = u; const G = this.gold?.root; if (!G) return; if (G.parent !== this.root) this.root.add(G); const a = part(u, 0, .34), up = part(u, .3, .54), s = part(u, .5, .85), d = clamp((u - .85) / .1, 0, 1) ** 2, q = lerp(A0, A1, s), R = lerp(R0, R1, s), sit = u > .95 && u < 1 ? Math.sin(((u - .95) / .05) * PI) : 0; this.swing = -q;
     if (u >= 1) G.position.set(CX, TOP, CZ); else G.position.set(AXIS[0] + Math.cos(q) * R, lerp(lerp(lerp(LIE[0], BED, a) + Math.sin(a * PI) * .35, HANG, up), TOP, d), AXIS[1] + Math.sin(q) * R + LIE[1] * (1 - a)); G.rotation.set(LIE[2] * (1 - a), .06 * s, Math.sin(s * PI * 3) * .035 * (1 - d)); G.scale.set(1 + sit * .03, 1 - sit * .05, 1 + sit * .03);
   }
+  /** 纸箱猫下来以后站哪。away：吊架占着地方 */
+  get spot() { return this.away ? ASIDE_AT : BOX_AT; }
   /** 纸箱猫从猫座挪到石阶底下：k 0 还在上面，1 摆好了 */
-  step(k) { const B = this.box?.root; if (!B) return; const e = easeInOut(clamp(k, 0, 1)); B.visible = true; B.position.set(lerp(CX, BOX_AT[0], e), TOP * (1 - e) ** .8 + Math.abs(Math.sin(e * PI * 3)) * .22 * (1 - e * .5), lerp(CZ + .1, BOX_AT[1], e)); B.rotation.y = lerp(.06, BOX_AT[2], e); }
+  step(k) { const B = this.box?.root, A = this.spot; if (!B) return; const e = easeInOut(clamp(k, 0, 1)); B.visible = true; B.position.set(lerp(CX, A[0], e), TOP * (1 - e) ** .8 + Math.abs(Math.sin(e * PI * 3)) * .22 * (1 - e * .5), lerp(CZ + .1, A[1], e)); B.rotation.y = lerp(.06, A[2], e); }
   /** 头顶世界坐标（气泡、飞钱落点） */
   head(out) { return out.set(CX, TOP + (this.kind === 'gold' ? 3.4 : this.kind === 'box' ? 2.3 : 1.7), CZ); }
   /** 推一把：铃铛晃，纸箱猫身子也跟着晃两下 */

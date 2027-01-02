@@ -27,7 +27,7 @@ const NAP = (ms = 0) => new Promise((ok) => setTimeout(ok, ms)), PI = Math.PI, V
 const snd = (S, n, alt, o) => { const id = SFX_NAMES.includes(n) ? n : alt; if (id) S.audio.play(id, o); };
 
 // ---------------------------------------------------------------- 谁在哪
-const [CX, , CZ] = FIXED.cat.at, FACE = .42, STEP = 2.56; // 猫坐在石阶最下面一级，脸朝哪
+const [CX, , CZ] = FIXED.cat.at, FACE = .42, STEP = 2.74; // 猫坐在石阶最下面一级，脸朝哪
 const CATSEAT = [CX + Math.sin(FACE) * STEP, CZ + Math.cos(FACE) * STEP], man = (id, look, act, x, z, yaw = 0) => ({ id, who: look, look, act, x, z, yaw });
 /** 今天街上只有这四个：你、小旋、吞金集团的两位。两位同一个模样，一个扛章，一个看手机 */
 const SUIT = 'n:office:12', TODAY = [man('player', 'player', 'nap', ...CATSEAT, FACE), man('rabbit', 'rabbit', 'idle', -7.4, 4.2, 1.2), { ...man('gulpA', SUIT, 'idle', 3.4, -4.6, -2), who: 'any' }, { ...man('gulpB', SUIT, 'phone', 1.6, 6.4, -.3), who: 'any' }];

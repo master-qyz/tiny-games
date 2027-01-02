@@ -94,7 +94,7 @@ export class Festival {
     this.bodyShade.count = Math.max(0, this.men.length - 1);
     this.crowd = walkers.filter((p) => p.e.loop || /^(queue|tour|line|snack)/.test(p.id)).slice(0, 12);
     this.fans.forEach((p, i) => { if (at(p) && p.home0) return; folk.place(p, x + [-0, -1.05, 1.05, -.55, .55][i], z + [1, .3, .3, -.6, -.6][i], .2); p.act('fandance', null); });
-    this.crowd.forEach((p, i) => { const q = this.kerb(i); folk.place(p, q[0], q[1], q[2]); p.act(['cheer', 'clap', 'wave', 'photo'][i % 4], null); }); this.men.forEach((p) => { p.done(); p.rest(); p.home0 = false; p.turn = null; p.act('dragonstep', null); });
+    this.crowd.forEach((p, i) => { const q = this.kerb(i); folk.place(p, q[0], q[1], q[2]); p.act(['cheer', 'clap', 'wave', 'photo'][i % 4], null); }); this.men.forEach((p) => { folk.warm(p.id, null); folk.wield(p.id, null); /* 自己那面鼓先搁下，不然挂在身前一起跑 */ p.done(); p.rest(); p.home0 = false; p.turn = null; p.act('dragonstep', null); });
     const by = [[CX - 3.1, CZ + 2.1], [CX + 3.3, CZ + 1.6], [CX - 3.5, CZ + .4], [CX + 3.2, CZ + 2.7]]; ['rabbit', 'bear', 'raccoon', 'driver'].forEach((id, i) => { const p = folk.find(id), q = by[i]; if (!p) return; folk.place(p, q[0], q[1], .4 - i * .1); p.act(i & 1 ? 'clap' : 'cheer', null); });
     this.aside(); const me = folk.find('player'); if (me && this.lead !== false) { folk.place(me, CX + 1.2, CZ + 3.55, .45); me.act('wave', 3); } folk.near([...this.fans.map((p) => p.id), 'player', 'long', 'bean', 'rabbit', 'wang']); for (const p of this.fans) { folk.warm(p.id, 'fans'); folk.wield(p.id, 'fans'); } /* 扇子只有近身的细模型看得见，名额先给跳舞的 */ this.skip = new Set([...this.men, ...this.fans, ...this.crowd].map((p) => p.id));
   }
@@ -140,7 +140,8 @@ export class Festival {
     const n = this.men.length, g = FAIR.gap;
     for (let i = 0; i < n; i++) { const p = this.men[i], q = this.track.at(this.s - i * g - .3, T), yaw = this.track.yaw(this.s - i * g - .3); p.x = q.x; p.z = q.z; p.yaw = yaw; p.v = dt ? FAIR.v : 0; p.y = 0; }
     this.head.visible = this.pole.visible = n > 0; const m = this.body; m.count = Math.max(0, n - 1); for (let i = 1; i < n; i++) m.setMatrixAt(i - 1, this.section(i)); m.instanceMatrix.needsUpdate = true; if (!n) { this.end.visible = false; return; } this.end.matrixAutoUpdate = false; this.end.matrix.copy(n > 1 ? M : this.section(0)); this.pole.matrixAutoUpdate = false; this.pole.matrix.copy(this.section(0));
-    const a = this.track.yaw(this.s), b = this.track.yaw(this.s - g), p = this.track.at(this.s - g, T), nk = .35 + g / 2; p.x += Math.sin(b) * g / 2 + Math.sin(a) * nk; p.z += Math.cos(b) * g / 2 + Math.cos(a) * nk; /* 脖子接在第一节龙身的口上，拐弯时不脱开 */ this.head.position.set(p.x, 1.52 + this.height(0) + Math.sin(this.t * 5) * .08, p.z); this.head.rotation.set(Math.sin(this.t * 3.4) * .16, a + Math.sin(this.t * 2.3) * .14, Math.sin(this.t * 4.1) * .16, 'YXZ'); this.head.scale.setScalar(1.12);
+    const a = this.track.yaw(this.s), b = this.track.yaw(this.s - g), p = this.track.at(this.s - g, T), H0 = this.head; // 脖子套在第一节龙身的口上，头怎么晃怎么拐都绕着那一圈转，不脱开
+    H0.rotation.set(Math.sin(this.t * 3.4) * .12 - NECK.up, a + Math.sin(this.t * 2.3) * .14, Math.sin(this.t * 4.1) * .12, 'YXZ'); H0.scale.setScalar(NECK.big); P0.set(0, NECK.y, NECK.z).multiplyScalar(NECK.big).applyQuaternion(H0.quaternion); H0.position.set(p.x + Math.sin(b) * NECK.out, 1.6 + NECK.lift + this.height(1), p.z + Math.cos(b) * NECK.out).sub(P0);
   }
   update(dt) {
     if (!this.on) { this.fx.update(dt); return; } this.t += dt; this.held = (this.held || 0) + dt; const L0 = this.list; while (this.step < L0.length && this.t >= L0[this.step][0]) this.cue(L0[this.step++][1]); if (this.again && this.t >= this.secs) { this.t -= this.secs; this.step = 0; this.round++; this.cars = {}; }
@@ -160,6 +161,8 @@ export class Festival {
     if (this.gone) return; this.gone = true; this.on = false; const { folk, town, audio } = this.S; town.plinth?.paw?.(null); audio?.loop?.('drums', 0); for (const p of [...this.men, ...this.fans, ...this.crowd]) if (!p.gone) { p.rest(); folk.wield(p.id); } if (this.moved) folk.settle(this.moved, true); folk.near(null); for (const id in this.rigs) this.rigs[id].dispose(); this.rigs = {}; this.bodyShade?.dispose(); this.body?.dispose(); this.root.removeFromParent(); this.fx.dispose();
   }
 }
+/** 龙头：放大几倍、昂起多少弧度；脖口在它自己坐标里的高和前后；套在第一节中心往前 out 米、高 lift 米的地方 */
+const NECK = { big: 1.12, up: .3, y: .72, z: -.68, out: .5, lift: .18 };
 const CONF = { speed: 3.4, up: 2.4, spread: 5 }, ROOM = .95; // ROOM 舞龙的道两边各让出几米
 
 /** 花钱办的那一场：灯先暗一下再全亮，然后一轮一轮放到玩家说散场 */

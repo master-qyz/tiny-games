@@ -5,7 +5,10 @@ import { KIT } from '../../../data/tune.js';
 import { B } from '../../../art/characterKit.js';
 import { HammerBurst } from './hammerBurst.js';
 import { pose } from '../../pool.js';
+import { reach } from '../../../art/reach.js';
 
+/** 哪只手握在柄上离末端多远 */
+const GRIP = [['R', .3], ['L', .08]];
 const K = KIT.hammer, J = K.pose, A = K.burst, PI = Math.PI, GOLD = '#ffb62d', BRIGHT = '#ffde70', RED = '#db301e', IRON = '#45404a', SILVER = '#b9bec8', _v = new THREE.Vector3(), SCRAPE = { speed: 1.9, up: 1.35 };
 const CLEAR = { out: true }, part = (id, fn) => cachedMesh('chen_' + id, fn, { cast: false });
 const mallet = () => part('hammer', (k) => {
@@ -110,12 +113,14 @@ export class HammerArt {
       const turn = h.fall || back ? lift : 1 - tilt;
       o.rotation.set(-J.swing * k - Math.sin(lift * PI) * .77, a - J.turn * k + (PI - .39 - (this.turn || 0) * 1.2) * turn, -.42 * k, 'YXZ');
       o.scale.set(1 + J.bury * buried, 1 + J.stretch * buried, 1 + J.stretch * (k + buried));
+      if (k > .05) { o.position.x -= Math.cos(a) * k * (J.side - J.near); o.position.z += Math.sin(a) * k * (J.side - J.near); }
       // 钉在圈心，吸到柜子时锤面停在柜台上。松手后照常能走。
       if (buried) {
         const r = 1.57 * o.scale.z, u = 1 - lift ** 2;
         o.position.x += (f.x - f.dx * r - o.position.x) * u; o.position.z += (f.z - f.dz * r - o.position.z) * u;
         o.position.y += (this.floor + J.bury - o.position.y) * u;
       }
+      o.updateMatrixWorld(true); for (const [s, z] of GRIP) { o.localToWorld(_v.set(0, 0, z)); reach(P.ch, s, _v.x, _v.y, _v.z, Math.min(1, k * 3 + buried)); } // 两只手一前一后握着柄
       if (this.flash === J.glint) {
         const p = o.localToWorld(_v.set(.42, 0, 1.96));
         S.light.pop(p.x, p.y, p.z, 0, 1, '#fff9ba', J.glint); S.fx.emit('star', p, 5, A.glint);

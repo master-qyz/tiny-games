@@ -14,10 +14,10 @@ export default {
   /** 1.8–8 秒。men：王婶、说书先生、陈伯；goods：锅、鹦鹉、礼花筒 */
   async act(x, o, [wang, bard, chen], [pot]) {
     const { folk, audio } = x, AT = o.at, bear = folk.find('bear'), put = async (who, id, secs = .4) => { // 从人手里抛一道弧线落到车上
-      who?.carry(null); const from = new THREE.Vector3(who?.x ?? AT[0], 1.1, who?.z ?? AT[1] + 1.6).sub(o.root.position), m = this.mount(o, id), to = m.position.clone(); await x.tween(secs, (k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * .9; }, null); audio?.play('land', { vol: .6 }); x.fx?.emit('dust', { x: AT[0] + to.x, y: to.y - .4, z: AT[1] + to.z }, 8, { speed: 1.6, up: .8, size: .4 });
+      who?.carry(null); const from = new THREE.Vector3(who?.x ?? AT[0], 1.25, (who?.z ?? AT[1] + 1.6) - .6).sub(o.root.position) /* 从身前出手，别从自己脑袋里穿过去 */, m = this.mount(o, id), to = m.position.clone(); await x.tween(secs, (k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * .9; }, null); audio?.play('land', { vol: .6 }); x.fx?.emit('dust', { x: AT[0] + to.x, y: to.y - .4, z: AT[1] + to.z }, 8, { speed: 1.6, up: .8, size: .4 });
     };
     chen?.act('heave', .8); await put(chen, 'cannon'); audio?.play('mallet'); await x.at(3); // 礼花筒咣当架上车头
-    wang?.act('heave', .5); await put(wang, 'pot'); const [px, , pz] = o.rig.spec.parts.pot; if (wang) { folk.place(wang, AT[0] + px, AT[1] + pz + 1.3, Math.PI); wang.act('hammer', 1.2); } await x.wait(.35); audio?.play('potgong'); x.fx?.emit('star', { x: AT[0] + px, y: 2.2, z: AT[1] + pz }, 12, { speed: 3, up: 2 }); folk.crowd('ears', { where: AT, radius: 13, secs: 1.1, but: ['wang', ...(bear ? [] : ['bear'])] });
+    wang?.act('heave', .5); await put(wang, 'pot'); const [px, , pz] = o.rig.spec.parts.pot; if (wang) { folk.place(wang, AT[0] + px, AT[1] + pz + 1.3, Math.PI); wang.act('hammer', 1.2); } await x.wait(.35); audio?.play('potgong'); x.fx?.emit('star', { x: AT[0] + px, y: 2.2, z: AT[1] + pz }, 12, { speed: 3, up: 2 }); folk.crowd('ears', { where: AT, radius: 13, secs: 1.1, but: ['wang', 'bard', ...(bear ? [] : ['bear'])] /* 说书先生还抱着鹦鹉，腾不出手捂耳朵 */ });
     const y = pot.position.y; await x.tween(.7, (k) => { pot.position.y = y + Math.abs(Math.sin(k * 22)) * .07 * (1 - k); }, null); await x.at(5); // 铜锅翻过来当鼓，一敲全街捂耳朵
     bard?.act('heave', .5); await put(bard, 'parrot'); await this.open(x, o, [wang, bard, chen]);
   },

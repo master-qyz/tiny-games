@@ -309,3 +309,7 @@ test('触屏旁人的头、手和临时挂件跟原骨架走，单取耳尖也�
     assert.ok(ears[0].getWorldPosition(new Vector3()).equals(ears[1].getWorldPosition(new Vector3())));
   }
 });
+test('伸手够东西：旧身子、猫、兔子胳膊长短不同，手心都落在那一点上', async () => {
+  const { reach } = await import('../src/art/reach.js'), { Vector3 } = await import('three');
+  for (const kind of ['player', 'runner', 'guard']) { const a = setup(kind), b = a.mesh.skeleton.bones; run(a, {}); for (const [s, x] of [['L', 1], ['R', -1]]) { const S = b[B['arm' + s]].getWorldPosition(new Vector3()), to = S.clone().add(new Vector3(x * .05, -.06, .25)); assert.equal(reach(a, s, to.x, to.y, to.z), 0); a.root.updateMatrixWorld(true); const d = b[B['hand' + s]].localToWorld(new Vector3(0, -.055, 0)).distanceTo(to); assert.ok(d < .012, `${kind} ${s} 差 ${(d * 100).toFixed(1)} 厘米`); } }
+});

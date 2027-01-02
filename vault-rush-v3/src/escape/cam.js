@@ -81,7 +81,7 @@ export class Cam {
       }
     } else if (this.mode === 'side') { // 飞跃慢镜：侧前方跟拍
       const o = this.o, sd = o.side || 1;
-      T.pos(van.s + (o.ds ?? 5) - this.t * 3, van.x + sd * (o.dx ?? 9) * (1 + pk * 0.55), (o.y ?? 2) + van.h, _p); T.pos(van.s + 0.5, van.x, van.h + 1.1, _t);
+      T.pos(van.s + (o.ds ?? 5) - this.t * 3, van.x + sd * (o.dx ?? 9) * (1 + pk * 0.55), Math.max((o.y ?? 2) + van.h, o.low ?? -99), _p); T.pos(van.s + 0.5, van.x, van.h + 1.1, _t);
       this.fov = damp(this.fov, 56 + pk * 14, 5, raw); this.roll = damp(this.roll, sd * -0.05, 4, raw);
     } else { // win / lose：绕着车缓慢环绕
       const q = this.o, a = (q.a0 ?? 2.5) + this.t * (q.w ?? 0.5), r = (q.r ?? 7.5) * (1 + pk * 0.55), o = T.at(van.s), yy = o.y + Math.max(0, van.h);

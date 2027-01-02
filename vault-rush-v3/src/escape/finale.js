@@ -288,7 +288,7 @@ export class BridgeFinale extends Finale {
       // 够不到也给一点宽容：≥0.93 惊险挂上
       this.res = r >= 1 ? 'clear' : r >= 0.93 ? 'edge' : 'fall';
       if (this.res === 'fall') { van.air = true; van.vy = van.v * this.A * this.k * 0.8; } else { van.air = true; van.airT = 0; van.vy = van.v * this.A * this.k * (r < 1 ? 1 / (r * r) : 1) + (this.res === 'edge' ? 0.2 : 0.9); g.guard = true; }
-      g.slow(0.3, this.res === 'fall' ? 1.0 : 2.1); g.cam.set('side', { side: 1, ds: 7, dx: 11, y: 0.4 });
+      g.slow(0.3, this.res === 'fall' ? 1.0 : 2.1); g.cam.set('side', this.res === 'fall' ? { side: 1, ds: -6.5, dx: 6, y: 1, low: 1.6 } : { side: 1, ds: 7, dx: 11, y: 0.4 }); // 掉下去那次机位跟在侧后方、收在路两边的横梁里头：靠前会钻进对岸的桥板，靠外、跟着往下掉都会穿过路两边的横梁
       g.audio.play('jump'); g.pops.say(this.res === 'fall' ? L('不够快……', 'Too slow...') : L('飞——！', 'Airborne!'), this.res === 'fall' ? 'bad' : 'gold');
     }
     if (this.jumped && !this.done) {

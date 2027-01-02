@@ -48,3 +48,8 @@ test('钢琴、不倒翁、龙头、大白鹅：搭得出来，动起来没有�
   }
   assert.ok(AT);
 });
+test('拼花车：发动机不从阿龙腿上过，阿龙不和说书先生叠着；太长的老物件竖起来抱', async () => {
+  const S = await street(), v = new THREE.Vector3(); let near = 9, over = 9, st = null; const art = { ...ART.float, build: (...a) => (st = ART.float.build(...a)) }; await play(S, 'float', { art }, 1e9, (t) => { const f = (id) => S.env.folk.find(id), e = st?.goods.engine.parent === S.env.scene ? st.goods.engine : null, long = f('long'), bard = f('bard'); if (e && e.position.y < .2 && long) near = Math.min(near, Math.hypot(long.x - e.position.x, long.z - e.position.z)); if (t > 1.3 && t < 7 && long && bard) over = Math.min(over, Math.hypot(long.x - bard.x, long.z - bard.z)); });
+  assert.ok(near < 9 && near > .75, `发动机离阿龙 ${near.toFixed(2)} 米`); assert.ok(over > .8, `阿龙离说书先生 ${over.toFixed(2)} 米`);
+  const { armful } = await from('street/show/combine.js'), big = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, 2.4)), [g, o, long] = armful(big), b = new THREE.Box3().setFromObject(g); assert.ok(long && b.max.z - b.min.z < 1.5 && o.out < 1.3, `往前伸 ${(b.max.z - b.min.z).toFixed(2)}`);
+});

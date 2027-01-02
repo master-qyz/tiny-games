@@ -49,7 +49,7 @@ export const KIT = {
   hammer:{ wind:.45, down:.12, numb:.5, sec:5, r:5, ahead:1.75, snap:1.25, stun:3, push:8, lift:4, stop:.08, shake:.96, scrape:.12, loss:1, // 举锤、落锤、手麻、扣钟；半径、落点、吸附柜心；眩晕、击退、腾空、顿帧、震动、擦火间隔、掉秒牌亮多久
     pick:.9, line:.46, gap:.5, row:9, front:.68, air:.47, arc:1.6, roll:.85, double:.32, charges:3, stick:1.6, fuseR:4, // 收货距离、第一件离脚多远、间距、每排最多几件、横排往前挪几米、飞多久、多高、滚速；双击间隔、爆竹上限、贴多远、波及半径
     wind3:1.2, range:14, width:1, assist:.42, recoil:2, kick:.23, // 礼花筒蓄力、射程、半宽、朝车尾校正的弧度、后坐距离和时间
-    pose:{ toe:.14, heel:.56, lean:.65, stretch:.16, crouch:.09, reach:1.95, swing:2.05, side:.36, turn:.65, back:.24, bury:.45, pull:.33, glint:.14, flash:.39, breath:.2, puff:.045, fuse:.24, burn:.055,
+    pose:{ toe:.14, heel:.56, lean:.65, stretch:.16, crouch:.09, reach:1.95, swing:2.05, side:.36, near:.1, turn:.65, back:.24, bury:.45, pull:.33, glint:.14, flash:.39, breath:.2, puff:.045, fuse:.24, burn:.055,
       hop:.52, jump:.34, wait:.06, travel:.17, rattle:.052, tremor:56, door:.13, step:.038, fold:.48, hang:1.5, sway:13, bent:.32, spin:.48, hatSide:.29, hat:7.6, stars:1.55, blast:.07 },
     loot:{ cap:24, stacks:10, beat:.036, size:1.78, land:1.27, high:2.84, low:2.22, spread:2.17, wide:3.8, out:1.26, fan:2.45, turns:1.45, bounce:.19, spring:.31, roll:.27, hop:.083, pitch:.78, rise:.084, loud:.66,
       collect:.29, pull:.055, faster:.91, pause:.52, tip:.68, reach:1.28, up:.12, limit:2.27, bass:.78, gain:.095, fade:.72, pitchMax:2.25, lift:8, offset:9, stagger:.035, drift:.28 },

@@ -125,7 +125,7 @@ class Home {
       if (!p.ride) folk.place(p,0,0); throughWindow(p,town.van,1-u,i & 1 ? -1 : 1,true,-(i >> 1) * .96); if (u === 1) { p.ride = null; p.y = 0; }
     }),null); town.van.window?.(false); folk.near(['player', 'bean', 'rabbit', 'bear', 'wang', 'chen', 'mei', 'sun']); audio.play('hitch', { vol: .6 }); x.cam.to(LIFT, 2.2);
     team.slice(0, 3).forEach((p, i) => p.walk([PUSH[i][0], PUSH[i][1]], { speed: 3, yaw: i === 2 ? 1.6 : Math.PI, pts: way(p, i) })); team.slice(3).forEach((p, i) => p.walk([5.7 + i * .8, 7 - i * .7], { speed: 2.4, yaw: -2.6 })); const bean = folk.find('bean'); bean?.act('jump', 1.2); x.talk?.say('bean', ...SAID.here, 1.8); await x.at(1.5); this.pads([L('摇', 'Crank'), 'winch']); this.ui.say(L('按住 {action} 把它摇上去', 'Hold {action} to winch it up')); this.crank = true; this.u = 0; this.tickT = 0; this.n = 0;
-    while (this.u < BACK.bed) await x.wait(.05); const box = P.box.root; bean?.done(); if (bean) { bean.home0 = false; bean.act('heave', null); } x.talk?.say('bean', ...SAID.rest, 2.6); while (this.u < 1) { await x.wait(.02); if (bean && this.u < BACK.bedTo) { folk.place(bean, box.position.x + .95, box.position.z + .9, -2.3); bean.act('hold', null); } }
+    while (this.u < BACK.bed) await x.wait(.05); const box = P.box.root; bean?.done(); if (bean) { bean.home0 = false; bean.act('heave', null); } x.talk?.say('bean', ...SAID.rest, 2.6); while (this.u < 1) { await x.wait(.02); if (bean && this.u < BACK.bedTo) { folk.place(bean, box.position.x + .55, box.position.z + 1.15, -2.7); bean.act('hold', null); } }
     this.crank = false; this.ui.say(null); this.seated(x); await x.wait(.5); await x.tween(1.1, (k) => this.tow.clear(k));
   }
   cranking(dt, x) {
@@ -180,6 +180,6 @@ class Home {
 }
 const STAR = { speed: 1.6, up: 1.4 }, DUST = { speed: 3, up: 1.2, size: .8, spread: 2.4 }, CONF = { speed: 4, up: 3, spread: 3 }, face = (x, z) => Math.atan2(SHOTS.photo.pos[0] - x, SHOTS.photo.pos[2] - z);
 /** 从车门走到绞盘：绕开拖板 */
-const way = (p, i) => [[p.x, p.z], [i === 1 ? 5.3 : 1, 9], ...(i === 1 ? [[5.3, 8.8], [1.2, 9]] : []), [.2, 6.4], [PUSH[i][0], PUSH[i][1]]];
+const way = (p, i) => { const s = p.x > 2.9 ? 5.5 : .3; return [[p.x, p.z], [s, 8.9], ...(s > 1 ? [[1, 8.9]] : []), [.2, 6.4], [PUSH[i][0], PUSH[i][1]]]; }; // 从自己下车的那一侧走，别从车身里穿过去
 
 export default function homecoming(S) { return S?.town ? new Home(S).list() : null; }

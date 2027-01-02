@@ -95,3 +95,13 @@ test('竖屏绞猫：从拖板吊到猫座，街口牌坊的两根柱子都在�
   });
   console.log('390 竖屏，牌坊最右侧', right.toFixed(3), '金猫中心最远', edge.toFixed(3)); assert.ok(right < -1 && edge < 1); assert.ok(S.town.plinth.rise >= 1); S.runner.skipAll();
 });
+test('不穿：下车的三个人不从车身里走，纸箱猫和小豆不站进吊架底座；舞龙时龙头套着第一节，鼓都搁下了', async () => {
+  (await from('art/gpt/index.js')).register((await from('art/gpt/zero_crane.js')).default); const d = save(), S = await street(d), at = new THREE.Vector3(), nk = new THREE.Vector3(), M = new THREE.Matrix4(), bad = new Set(); S.runner.push(homecoming(S)); const until = async (id, more = 0) => { for (let i = 0; i < 12 && S.runner.id !== 'home:' + id; i++) { S.runner.skip(); await S.run(.1); } await S.run(more); };
+  await S.run(20, () => S.runner.id === 'home:arrive'); await until('hoist'); S.keys.action.down = true; let seen = 0;
+  await S.run(20, () => {
+    if (S.runner.id !== 'home:hoist') return true; const v = S.town.van.root, P = S.town.plinth, base = ([x, z], r) => x > .25 - 1.21 - r && x < .25 + 2.25 + r && z > 2.85 - 1.24 - r && z < 2.85 + 1.24 + r;
+    for (const id of ['player', 'rabbit', 'bear']) { const p = S.folk.find(id); if (!p?.go) continue; seen++; at.set(p.x, 0, p.z); v.worldToLocal(at); if (Math.abs(at.x) < 1.15 && Math.abs(at.z) < 2.6) bad.add(id + ' 穿过车身'); }
+    if (P.rise > .6) { if (base([P.box.root.position.x, P.box.root.position.z], .5)) bad.add('纸箱猫在吊架里'); const b = S.folk.find('bean'); if (b && b.y < .3 && base([b.x, b.z], .2)) bad.add('小豆在吊架里'); } }); S.keys.action.down = false; assert.ok(seen > 20); assert.deepEqual([...bad], []);
+  await until('fair', .5); let gap = 0, n = 0; await S.run(9, () => { const body = S.street.getObjectByName('dragon body'), head = S.street.getObjectByName('dragon head'); if (!body?.count) return; n++; body.getMatrixAt(0, M); at.set(0, 1.6, .5).applyMatrix4(M); nk.set(0, .72, -.68).applyMatrix4(head.matrixWorld.compose(head.position, head.quaternion, head.scale)); gap = Math.max(gap, at.distanceTo(nk)); });
+  assert.ok(n > 100 && gap < .4, `龙头离第一节 ${gap.toFixed(2)} 米（${n} 帧）`); assert.equal(S.folk.find('long')?.held, null, '阿龙的鼓还挂在身前'); S.runner.skipAll(); assert.equal(S.town.plinth.away, false);
+});
