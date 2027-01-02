@@ -2,14 +2,20 @@
 // 摇杆推多少走多快，推到圈边是全速，再往外明显拉长一截才冲刺；大键按住是慢收，拇指离按下的地方越远收得越快。蓄力甩竿时不看远近，滑远一截就是反悔。
 // 键盘：方向键或 WASD 开船，空格是大键（鼠标按着画面上的线轮也算，往外拖一样越远越快），Shift 使劲：开着船是冲刺，按着空格是收得最快；Q、E 转镜头，R 转回来，Esc 反悔。鼠标按着线轮外头拖、右键拖，都是转镜头。
 // 手柄：左摇杆开船，按下摇杆或左肩键冲刺；A 或右肩键是大键，右扳机按多深收多快；右摇杆转镜头，按下转回来；B 反悔。
-// 最怕的是按键卡住：失焦、切走、来电、指头滑出屏幕，一律当作全松开；指头其实还在屏幕上的，一动就又认得它。
+// 最怕的是按键卡住：切走、来电、指头抬起来，一律当作全松开；指头其实还在屏幕上的，一动就又认得它。
+// 左手还怕掉：平板的系统会自己取消一根指头（手掌判定、多指手势），网页拦不住，也不再告诉我们那根指头的下落。所以不是他自己抬的，船照原来的推法再走一小会儿，马上按回来就接着从原来的底座算。
 // 可「松手」在这儿就是甩竿：不是他自己松的（来电、切走、系统手势），正蓄着的这一竿就作废。
 import { clamp, damp, lerp } from '../src/core/math';
 import type { SeaInput } from './api';
 /** 有的宿主页不许用手柄，一读就抛错：当作没有 */
 const NONE: readonly (Gamepad | null)[] = [], pads = (): readonly (Gamepad | null)[] => { try { return navigator.getGamepads?.() ?? NONE; } catch { return NONE; } }, focus = () => { try { window.focus(); } catch { /* 要不到就算了 */ } };
 /** 一根指头：从哪儿按下、现在在哪；edge 贴着屏幕边，多半是扶着平板的手掌 */
-interface Finger { x0: number; y0: number; x: number; y: number; edge: boolean }
+interface Finger { x0: number; y0: number; x: number; y: number; edge: boolean; /** 左手：推开过大半圈，摇杆就一直归它，到它抬手为止 */ used?: boolean; /** 接触面多宽（像素） */ w?: number }
+/** 左手那根是怎么没的：自己抬的、系统取消的、丢了捕获、失焦、切走或打开面板 */
+type Why = 'up' | 'cancel' | 'capture' | 'blur' | 'off';
+/** 给我们看的一笔：怎么没的（hop 自己抬了立刻又按、rim 滑出屏幕边又回来、palm 换了别的指头管）、那会儿屏上几根指头、接触面多宽、右手是不是一起没的 */
+interface Note { t: number; why: Why | 'hop' | 'rim' | 'palm'; n: number; w: number; both: boolean }
+const WHY: Record<Note['why'], string> = { up: '', off: '', cancel: '系统取消', capture: '丢捕获', blur: '失焦', hop: '碰断', rim: '滑出边', palm: '换指头' };
 /** 按在空处的指头：从哪儿按下、现在在哪、几时按下的；moved 滑开过没有（没滑开的才算点一下）；slop 滑过多少像素才算要转 */
 interface Eye { x0: number; y0: number; x: number; y: number; t: number; moved: boolean; slop: number; /** 大键刚在这儿抬起过手：按住不挪就还是大键，滑开了才是转镜头 */ late: boolean }
 /** 这一根归谁管：摇杆、大键、镜头 */
@@ -20,9 +26,11 @@ const DEAD = 6, /** 右手拇指滑出去多少像素就不甩了；手机上短
 /** 镜头最多抬头、低头多少弧度（从平常的俯角算起）：抬到能看天，低到几乎从头顶往下看 */ const UP = 0.78, DOWN = 0.72;
 const OUT = 1.75, BACK = 1.4, REST = 1.85, FAR = 2.25;
 /** 拇指离屏幕边多少像素就推不过去了。朝边那一侧够不到那么远，冲刺界限照剩下的地方收近，最近 TIGHT 倍；连 ROOM 倍都不剩，底座就往里让 */ const WALL = 16, TIGHT = 1.3, ROOM = 1.38;
+/** 左手不是自己抬的：船照原样再走 HOLD 秒，再用 FADE 秒慢慢停；AGAIN 毫秒内、NEAR 像素内按回来，接着原来的底座 */ const HOLD = 0.5, FADE = 0.5, AGAIN = 1500, NEAR = 110;
 /** 刚冲着就猛一掉头：这几秒里到 BACK 就接着冲，不用再拉长一回 */ const SWAP = 0.4;
 /** 从 (x, y) 朝 (ux, uy) 推，到屏幕边还剩多少像素 */
 const room = (x: number, y: number, ux: number, uy: number) => Math.max(0, Math.min(ux > 0 ? (innerWidth - WALL - x) / ux : ux < 0 ? (WALL - x) / ux : 9e9, uy > 0 ? (innerHeight - WALL - y) / uy : uy < 0 ? (WALL - y) / uy : 9e9));
+/** 离屏幕左、右、下边多少像素（上边够不着，不算） */ const brim = (x: number, y: number) => Math.min(x, innerWidth - x, innerHeight - y);
 /** 收线：前几像素不算；前段略细，慢的那几档好停；离边太近时最少也要拉这么多像素才到头 */ const SLACK = 10, FINE = 1.15, STUB = 26;
 /** 线轮的圆外头再宽几像素还算按着它；离它这么近的空处点两下，多半是没按准，不当成「转回来」 */ const RIM = 6, MISS = 44;
 /** 滑过多少像素才算要转镜头；贴着屏幕边按下的多半是手掌，得滑远些；一帧最多转多少弧度（再快引擎就当作切镜头了） */ const SLOP = 12, PALM = 44, STEP = 0.11;
@@ -48,18 +56,18 @@ export class Input {
     }, o);
     root.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') { if (!(e.buttons & 1)) this.mouse = this.roam = false; else if (this.mouse) { this.mice.x = e.clientX; this.mice.y = e.clientY; } else if (e.button === 0 && !ui(e)) this.click(e); /* 右键拖着的时候又按下左键，只报一次移动 */ this.drag(e); return; } if (ui(e) || !e.buttons) return; e.preventDefault(); const id = e.pointerId, q = this.eyes.get(id); if (q) { this.pan(id, q, e.clientX, e.clientY); return; } const r = this.rights.get(id); if (r) { r.x = e.clientX; r.y = e.clientY; return; } const f = this.lefts.get(id); if (!f) { this.press(e, false); return; } // 刚才被迫松开的那根还搁在屏幕上：接着认它
-      f.x = e.clientX; f.y = e.clientY; if (id !== this.left && Math.hypot(f.x - f.x0, f.y - f.y0) > 14 && !this.pushing()) this.steer(id, f.x0, f.y0); if (id === this.left) this.lean(f);
+      f.x = e.clientX; f.y = e.clientY; f.w = e.width; if (id === this.left) this.tid = null; else if (this.yields(f)) { if (this.left !== null) this.note('palm', f); this.steer(id, f.x0, f.y0); } if (id === this.left) this.lean(f);
     }, o);
     // 触屏默认由起点元素收着指头，改到这里收时起点会先报一次「丢了」，那次不算
-    const up = (e: PointerEvent) => { focus(); const was = this.grip; if (e.pointerType === 'mouse') { if (this.mouse && e.type === 'pointerup') this.leave(this.mice); this.mouse = this.roam = false; if (this.eye === MOUSE) this.eye = null; } else this.release(e.pointerId, e.type === 'pointerup'); if (e.type === 'pointercancel' && was && !this.grip) this.scrap = true; /* 系统把指头抢走了，不是他松的 */ if (e.type === 'pointerup') this.onAny?.(); /* 苹果要到抬手才许出声 */ }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); root.addEventListener('lostpointercapture', (e) => { if (e.target === root && !root.hasPointerCapture(e.pointerId) && !(e.pointerType === 'mouse' && e.buttons & 1)) up(e); });
+    const up = (e: PointerEvent) => { focus(); const was = this.grip; if (e.pointerType === 'mouse') { if (this.mouse && e.type === 'pointerup') this.leave(this.mice); this.mouse = this.roam = false; if (this.eye === MOUSE) this.eye = null; } else this.release(e.pointerId, e.type === 'pointerup', e.type === 'pointercancel' ? 'cancel' : 'capture'); if (e.type === 'pointercancel' && was && !this.grip) this.scrap = true; /* 系统把指头抢走了，不是他松的 */ if (e.type === 'pointerup') this.onAny?.(); /* 苹果要到抬手才许出声 */ }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); root.addEventListener('lostpointercapture', (e) => { if (e.target === root && !root.hasPointerCapture(e.pointerId) && !(e.pointerType === 'mouse' && e.buttons & 1)) up(e); });
     // 有的平板会漏掉抬手的指针事件：屏幕上一根指头都没有了，就是全松开
-    const none = (e: TouchEvent) => { if (e.touches.length) return; if (e.type === 'touchcancel' && this.grip) this.scrap = true; this.lift(); }; window.addEventListener('touchend', none, { passive: true }); window.addEventListener('touchcancel', none, { passive: true });
+    const none = (e: TouchEvent) => { this.relay(e); if (e.touches.length) return; if (e.type === 'touchcancel' && this.grip) this.scrap = true; this.lift(e.type === 'touchcancel' ? 'cancel' : 'up'); }; window.addEventListener('touchmove', (e) => this.relay(e), { passive: true }); window.addEventListener('touchstart', (e) => this.roll(e), { passive: true }); window.addEventListener('touchend', none, { passive: true }); window.addEventListener('touchcancel', none, { passive: true });
     for (const t of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart', 'dragstart']) root.addEventListener(t, (e) => { if (!ui(e)) e.preventDefault(); }, o); root.addEventListener('contextmenu', (e) => { if (e.ctrlKey || !(e.buttons & 1)) this.mouse = this.roam = false; });
     window.addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || (ui(e) && /^(Space|Enter)$/.test(e.code))) return; if (/^(Arrow|Key[WASDQERX]$|Space$|Enter$)/.test(e.code)) { e.preventDefault(); if (!e.repeat && /^(Space|Enter)$/.test(e.code)) this.tapped = true; if (e.code === 'KeyR' && !e.repeat) this.home(); if (e.code === 'KeyX' && !e.repeat) this.bailDown(); this.keys.add(e.code); this.use('key'); this.onAny?.(); } }); window.addEventListener('keyup', (e) => { if (/^(Meta|Control|Alt)/.test(e.key)) { this.keys.clear(); this.bailUp(false); } else { this.keys.delete(e.code); if (e.code === 'KeyX') this.bailUp(true); } }); window.addEventListener('keydown', (e) => { if (/^(Escape|Shift(Left|Right))$/.test(e.code)) this.keys.add(e.code); }); // 按着 Cmd 时别的键抬起来不报，一并清掉
-    const off = () => this.drop(); window.addEventListener('blur', off); window.addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { if (document.hidden) off(); }); document.addEventListener('freeze', off);
+    const off = () => this.drop(); window.addEventListener('blur', () => this.drop(document.hidden ? 'off' : 'blur')); window.addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { if (document.hidden) off(); }); document.addEventListener('freeze', off);
   }
   /** 被迫全松开：正蓄着的那一竿作废 */
-  drop() { this.keys.clear(); this.lift(); this.mouse = this.roam = this.tapped = false; this.spin = this.sway = 0; this.scrap = true; this.bailUp(false); }
+  drop(why: Why = 'off') { this.keys.clear(); this.lift(why); this.mouse = this.roam = this.tapped = false; this.spin = this.sway = 0; this.scrap = true; this.bailUp(false); }
   /** 规则那头已经不在蓄力了，作废的话不用再喊 */ idle() { this.scrap = false; }
   /** 这一按已经派了别的用场（点「出海」）：手抬起来再按才算数。左手推摇杆不受影响 */ spend() { this.spent = true; }
   /** 镜头转回原来的朝向：平平地转，走近的那一边 */ home() { const n = Math.round(this.goal / (Math.PI * 2)) * Math.PI * 2; this.goal -= n; this.look -= n; this.homing = Math.abs(this.goal) > 1e-3 || Math.abs(this.rise) > 1e-3; }
@@ -72,17 +80,17 @@ export class Input {
     const e = this.root.querySelector?.('#key') as HTMLElement | null | undefined, d = e?.offsetWidth ?? 0, p = d ? e!.offsetParent?.getBoundingClientRect() : undefined; if (p) { c.r = d / 2; c.x = p.left + e!.offsetLeft + c.r; c.y = p.top + e!.offsetTop + c.r; } else { const u = clamp(short() * 0.00122, 0.62, 1.25); c.r = (this.kind === 'key' ? 79 : 92) * u; c.x = W - 46 * u - c.r; c.y = H - 42 * u - c.r; c.k = ''; /* 界面还没搭好：下回再量 */ } return c;
   }
 
-  private lift() { this.lefts.clear(); this.rights.clear(); this.eyes.clear(); this.eye = null; this.left = null; this.stick = null; this.thumb = null; this.grip = false; }
+  private lift(why: Why = 'off') { const id = this.left, f = id === null ? undefined : this.lefts.get(id); this.lefts.clear(); this.rights.clear(); this.eyes.clear(); this.eye = null; this.thumb = null; this.grip = false; if (why === 'up') this.kept.clear(); if (f) this.lose(id!, f, why); else if (why === 'off') { this.left = this.stick = null; this.lost.t = -9e9; } }
   private use(k: Input['kind']) { if (this.kind !== k) { this.kind = k; this.onKind?.(); } }
   /** 鼠标左键按下：按在线轮上是大键，按在别处是拖着转镜头 */
   private click(e: PointerEvent) { if (this.roam) return; const again = this.resume(e.clientX, e.clientY); if (!again && !(this.wide && e.clientX > innerWidth * 0.45) && this.zone(e.clientX, e.clientY) !== 'key') { this.lateM = this.resume(e.clientX, e.clientY, 600) ? { t: performance.now(), x: e.clientX, y: e.clientY } : null; this.roam = true; this.drag(e); return; } const m = this.mice; this.mouse = this.tapped = true; m.x = e.clientX; m.y = e.clientY; m.x0 = again ? this.was.x0 : m.x; m.y0 = again ? this.was.y0 : m.y; }
   /** 鼠标右键按着拖，或左键按在线轮外头拖 */
   private drag(e: PointerEvent) { if (!(e.buttons & 2) && !this.roam) { if (this.eye === MOUSE) this.eye = null; return; } if (this.eye !== MOUSE) { this.eye = MOUSE; this.spin = 0; this.homing = false; this.mx = e.clientX; this.my = e.clientY; } this.sway += e.clientX - this.mx; this.bob += e.clientY - this.my; this.mx = e.clientX; this.my = e.clientY; }
   private press(e: PointerEvent, fresh: boolean) {
-    const id = e.pointerId, x = e.clientX, y = e.clientY, again = fresh && this.resume(x, y), hand = (fresh ? undefined : this.hand.get(id)) ?? (again || (fresh && this.wide && x > innerWidth * 0.45 && x < innerWidth - 16 && y < innerHeight - 16) ? 'key' : this.zone(x, y)), edge = Math.min(x, innerWidth - x, innerHeight - y) < 16; this.hand.set(id, hand);
+    const id = e.pointerId, x = e.clientX, y = e.clientY, again = fresh && this.resume(x, y), back = this.back(id, x, y, fresh), hand = back ? 'stick' : (fresh ? undefined : this.hand.get(id)) ?? (again || (fresh && this.wide && x > innerWidth * 0.45 && x < innerWidth - 16 && y < innerHeight - 16) ? 'key' : this.zone(x, y)), edge = brim(x, y) < 16; this.hand.set(id, hand);
     if (hand === 'eye') { const c = this.disc; this.eyes.set(id, { x0: x, y0: y, x, y, t: performance.now(), moved: !fresh || edge || Math.hypot(x - c.x, y - c.y) < c.r + MISS, slop: edge ? PALM : SLOP, late: fresh && !edge && this.resume(x, y, 600) }); if (this.eye === null && !this.homing) this.spin = 0; /* 还在滑着时按住就停 */ return; }
-    const f: Finger = { x0: again ? this.was.x0 : x, y0: again ? this.was.y0 : y, x, y, edge };
-    if (hand === 'stick') { this.lefts.set(id, f); if (!edge && (this.left === null || !this.pushing())) this.steer(id, x, y); } else { this.rights.set(id, f); this.grip = true; this.thumb = id; if (fresh) this.tapped = true; }
+    const f: Finger = { x0: again ? this.was.x0 : x, y0: again ? this.was.y0 : y, x, y, edge, w: e.width };
+    if (hand === 'stick') { this.lefts.set(id, f); if (back) { this.steer(id, back.x, back.y); this.lean(f); } else if (!edge && this.spare()) this.steer(id, x, y); } else { this.rights.set(id, f); this.grip = true; this.thumb = id; if (fresh) this.tapped = true; }
   }
   /** 正钩着鱼没有；这会儿叫他「按住」呢（正迎着浪冲、正飞着），右半边没碰着别的键，按哪儿都算大键：主控每帧写 */ fight = false; wide = false; private get warring() { return this.fight || this.canBail === 'fish'; }
   /** 钩着鱼时，大键那根拇指刚从哪儿抬起来、原先从哪儿按下的、什么时候 */
@@ -96,18 +104,45 @@ export class Input {
   }
   private lateM: { t: number; x: number; y: number } | null = null;
   private leave(f: Finger) { Object.assign(this.was, { t: performance.now(), x: f.x, y: f.y, x0: f.x0, y0: f.y0 }); }
-  private release(id: number, own: boolean) {
-    this.hand.delete(id); { const r = this.rights.get(id), b = this.brush; if (b?.id === id) { this.brush = null; if (r && performance.now() - b.t < 250 && Math.hypot(r.x - b.x, r.y - b.y) < 12) { this.was.t = -9e9; own = false; } } if (r && id === this.thumb && own) this.leave(r); }
+  private release(id: number, own: boolean, why: Why = 'cancel') {
+    this.hand.delete(id); if (own) { this.kept.delete(id); if (this.left === null && this.lost.id === id) this.stick = null; /* 先报丢了、后报抬手：那就是他抬的，不用再走 */ } else if (this.rights.has(id)) { const q = this.notes[0]; this.cutR = performance.now(); if (q && this.cutR - q.t < 150) q.both = true; } { const r = this.rights.get(id), b = this.brush; if (b?.id === id) { this.brush = null; if (r && performance.now() - b.t < 250 && Math.hypot(r.x - b.x, r.y - b.y) < 12) { this.was.t = -9e9; own = false; } } if (r && id === this.thumb && own) this.leave(r); }
     const q = this.eyes.get(id); if (q) { this.eyes.delete(id); if (id === this.eye) this.eye = null; else if (own && !q.moved) { const t = performance.now(), quick = t - q.t < 300; if (quick && t - this.tapT < 420 && Math.hypot(q.x0 - this.tapX, q.y0 - this.tapY) < 70) { this.home(); this.tapT = -9e9; } else this.tapT = quick ? t : -9e9; this.tapX = q.x0; this.tapY = q.y0; } return; }
     if (this.rights.delete(id)) { this.grip = this.rights.size > 0; if (this.thumb === id) { this.thumb = null; for (const [k, q] of this.rights) { this.thumb = k; q.x0 = q.x; q.y0 = q.y; break; } } /* 还有一根按着：接着看它，从它此刻的地方算滑出去多远 */ }
-    if (this.lefts.delete(id) && id === this.left) { this.left = null; this.stick = null; for (const [k, f] of this.lefts) if (!f.edge) { this.steer(k, f.x, f.y); break; } }
+    const f = this.lefts.get(id); if (f) { this.lefts.delete(id); if (id === this.left) this.lose(id, f, own ? 'up' : why); }
   }
-  private pushing() { return !!this.stick && Math.hypot(this.stick.dx, this.stick.dy) > 14; }
+  /** 管着摇杆的那根没了。自己抬的：船这就停。别的：记下底座，船先照原样走着。还搭在左下的别的指头（多半是掌根）不顶上去，得重新挪开一截才算 */
+  private lose(id: number, f: Finger, why: Why) {
+    const l = this.lost; this.left = this.tid = null; this.drift = 0; for (const q of this.lefts.values()) { q.x0 = q.x; q.y0 = q.y; } if (why !== 'up') this.kept.set(id, { x: this.ax, y: this.ay });
+    if (why === 'up' || why === 'off') this.stick = null; else this.note(why, f); Object.assign(l, { id, t: why === 'off' ? -9e9 : performance.now(), x: f.x, y: f.y, ax: this.ax, ay: this.ay, how: why !== 'up' ? 'cut' : brim(f.x, f.y) < 16 ? 'rim' : 'hop' });
+  }
+  /** 同一根又动了（失焦、丢捕获，其实没抬），或者马上按回附近：还给它原来的底座。滑出屏幕边的，从边上回来才算；自己抬的，得是立刻、原地，那是没按实弹了一下 */
+  private back(id: number, x: number, y: number, fresh: boolean) {
+    const k = this.kept.get(id), l = this.lost; this.kept.delete(id); if (this.left !== null) return undefined; if (!fresh) return k; const ms = performance.now() - l.t, d = Math.hypot(x - l.x, y - l.y);
+    if (!(l.how === 'cut' ? ms < AGAIN && d < NEAR : l.how === 'rim' ? ms < 500 && d < NEAR && brim(x, y) < 40 : ms < 120 && d < 24)) return undefined; if (l.how !== 'cut') this.note(l.how, { x0: x, y0: y, x, y, edge: false }); l.t = -9e9; return { x: l.ax, y: l.ay };
+  }
+  /** 浏览器报了取消，可那根其实还在触摸名单里：照名单上的位置接着推，到它真没了为止 */
+  private relay(e: TouchEvent) {
+    const T = Array.from(e.touches ?? []).filter(Boolean), l = this.lost; this.down = e.touches?.length ?? 0; if (this.tid !== null) { const t = T.find((q) => q.identifier === this.tid), f = this.left === null ? undefined : this.lefts.get(this.left); if (!f) this.tid = null; else if (t) { f.x = t.clientX; f.y = t.clientY; this.lean(f); } else this.release(this.left!, e.type === 'touchend'); return; }
+    if (e.type !== 'touchmove' || this.left !== null || !this.stick || l.how !== 'cut') return; const live = [...this.lefts.values(), ...this.rights.values(), ...this.eyes.values()], t = T.find((q) => Math.hypot(q.clientX - l.x, q.clientY - l.y) < 40 && !live.some((o) => Math.hypot(o.x - q.clientX, o.y - q.clientY) < 12)); if (!t) return;
+    const f: Finger = { x0: l.ax, y0: l.ay, x: t.clientX, y: t.clientY, edge: false }; this.hand.set(l.id, 'stick'); this.kept.delete(l.id); this.lefts.set(l.id, f); this.steer(l.id, l.ax, l.ay); this.lean(f); this.tid = t.identifier;
+  }
+  /** 又按下一根时点一遍名：管着摇杆的那根早不在名单上了（抬手漏报），就松开它，别占着；刚按在左下的那根接手 */
+  private roll(e: TouchEvent) { const T = Array.from(e.touches ?? []).filter(Boolean), id = this.left, f = id === null ? undefined : this.lefts.get(id); this.down = T.length; if (!f || !T.length || T.some((q) => Math.hypot(q.clientX - f.x, q.clientY - f.y) < 80)) return; this.release(id!, true); const k = [...this.lefts].pop(); if (k && !k[1].edge) { this.steer(k[0], k[1].x, k[1].y); this.lean(k[1]); } }
+  /** 左手没抬却断过的底座，按指头记；最近一回怎么断的；断了几秒；正照触摸名单推着的是名单上哪一根 */
+  private kept = new Map<number, { x: number; y: number }>(); private readonly lost = { id: -1, t: -9e9, x: 0, y: 0, ax: 0, ay: 0, how: 'hop' as 'cut' | 'rim' | 'hop' }; private drift = 0; private tid: number | null = null;
+  /** 断过的账，新的在前；屏上几根指头；右手那根几时被取消的 */ private notes: Note[] = []; private down = 0; private cutR = -9e9;
+  private note(why: Note['why'], f: Finger) { const t = performance.now(); this.notes.unshift({ t, why, n: Math.max(this.down, this.lefts.size + this.rights.size + this.eyes.size), w: Math.round(f.w ?? 0), both: t - this.cutR < 150 }); if (this.notes.length > 40) this.notes.pop(); }
+  /** 给我们看的一行：左手断过几回、都是怎么断的。设置里点一下版本号才露出来 */
+  trace() { const N = this.notes, by = (w: Note['why']) => N.filter((q) => q.why === w).length, q = N[0]; return !q ? '摇杆没断过' : `摇杆断过 ${N.length} 回：${(Object.keys(WHY) as Note['why'][]).filter(by).map((w) => `${WHY[w]} ${by(w)}`).join('、')}；两手一起 ${N.filter((o) => o.both).length}；最近屏上 ${N.slice(0, 5).map((o) => o.n).join(' ')} 指，宽 ${N.slice(0, 5).map((o) => o.w).join(' ')}`; }
+  /** 新按下一根，摇杆给不给它：没人管着，或者管着的那根按下以后没挪过 */
+  private spare() { const h = this.left === null ? undefined : this.lefts.get(this.left); return !h || (!h.used && Math.hypot(h.x - h.x0, h.y - h.y0) <= DEAD); }
+  /** 早就搭在那儿的一根挪开了，摇杆让不让给它：推开过大半圈的不让；没推开过的，得比它多挪一截；贴着屏幕边的多半是手掌，抢不走 */
+  private yields(f: Finger) { const d = Math.hypot(f.x - f.x0, f.y - f.y0), h = this.left === null ? undefined : this.lefts.get(this.left); return d > 14 && (h ? !h.used && !f.edge && d > Math.hypot(h.x - h.x0, h.y - h.y0) + 14 : !this.stick); }
   private steer(id: number, x: number, y: number) { this.left = id; const k = (this.stick = this.knob); k.x = this.ax = x; k.y = this.ay = y; k.dx = k.dy = 0; this.lim = OUT; this.give = 1; }
   /** 拇指挪了：量朝这个方向还推得出多远，定下几倍才冲。离边太近、连一圈都推不满的，底座往里让，剩下那点地方也够冲。推出老远，底座跟着挪：来回掉头不用抬手 */
   private lean(f: Finger) {
     const k = this.stick!, R = this.reach, x = f.x - this.ax, y = f.y - this.ay, d = Math.hypot(x, y); let g = 1; if (d > DEAD) { const most = room(this.ax, this.ay, x / d, y / d); this.lim = clamp(most / R, TIGHT, OUT); if (most < R * ROOM) g = (DEAD + (d - DEAD) * Math.min(5, (R * ROOM - DEAD) / Math.max(1, most - DEAD))) / d; }
-    this.give = g; k.dx = x * g; k.dy = y * g; k.x = f.x - k.dx; k.y = f.y - k.dy; this.trail(d * g - R * FAR);
+    if (d > R * 0.6) f.used = true; this.give = g; k.dx = x * g; k.dy = y * g; k.x = f.x - k.dx; k.y = f.y - k.dy; this.trail(d * g - R * FAR);
   }
   /** 底座朝拇指挪 over 像素，方向不变 */
   private trail(over: number) { const k = this.stick!, d = Math.hypot(k.dx, k.dy); if (over <= 0 || d < 1) return; const x = (k.dx / d) * over, y = (k.dy / d) * over; k.x += x; k.y += y; k.dx -= x; k.dy -= y; this.ax += x / this.give; this.ay += y / this.give; }
@@ -144,8 +179,9 @@ export class Input {
   poll(dt = 1 / 60): SeaInput {
     const o = this.out, K = this.keys, has = (a: string, b: string) => K.has(a) || K.has(b), hard = has('ShiftLeft', 'ShiftRight'); let out = false, taut = 0, pull: number | undefined, ask = ((K.has('KeyQ') ? 1 : 0) - (K.has('KeyE') ? 1 : 0)) * 2.2; o.x = +has('ArrowRight', 'KeyD') - +has('ArrowLeft', 'KeyA'); o.y = +has('ArrowUp', 'KeyW') - +has('ArrowDown', 'KeyS'); this.push = Math.min(1, Math.hypot(o.x, o.y)); if (hard && this.push > 0) out = true; const space = has('Space', 'Enter'); if (space && hard) pull = 1;
     this.settle(); o.reel = space || this.grip || this.mouse || this.tapped; this.tapped = false;
+    let keep = 1; if (this.stick && this.left === null) { this.drift += dt; keep = clamp(1 - (this.drift - HOLD) / FADE); if (keep <= 0) this.stick = null; } /* 左手是被抢走的：照原样走一会儿再停 */
     if (this.stick) { // 船速是油门开方的事，所以油门按推了几成的一点八次方给：推一半走六成快，刚离开死区就慢慢挪
-      const R = this.reach, k = this.stick; let d = Math.hypot(k.dx, k.dy); const eased = !this.dash && this.hot > 0 && k.dx * this.hx + k.dy * this.hy > 0; /* 刚从冲刺收回来：底座赶紧跟到拇指底下，刚好是全速，再收就慢，不用空跑一截 */ if (d > R * (eased ? 1 : REST)) { this.trail((d - R * (eased ? 1 : REST)) * (1 - Math.exp((eased ? -9 : -2.4) * dt))); d = Math.hypot(k.dx, k.dy); } if (d > DEAD) { const t = Math.min(1, (d - DEAD) / (R - DEAD)), m = lerp(0.055, 1, this.aiming ? t : t ** 1.8) /* 蓄着力时只看方向，轻轻一偏就算 */; this.push = t; o.x = (k.dx / d) * m; o.y = (-k.dy / d) * m; const ux = k.dx / d, uy = k.dy / d, keep = this.dash || (this.hot > 0 && ux * this.hx + uy * this.hy < 0); out = d > R * (keep ? Math.min(BACK, this.lim - 0.2) : this.lim); taut = clamp((d / R - 1) / (this.lim - 1)); if (out) { this.hx = ux; this.hy = uy; this.hot = SWAP; } } }
+      const R = this.reach, k = this.stick; let d = Math.hypot(k.dx, k.dy); const eased = !this.dash && this.hot > 0 && k.dx * this.hx + k.dy * this.hy > 0; /* 刚从冲刺收回来：底座赶紧跟到拇指底下，刚好是全速，再收就慢，不用空跑一截 */ if (d > R * (eased ? 1 : REST)) { this.trail((d - R * (eased ? 1 : REST)) * (1 - Math.exp((eased ? -9 : -2.4) * dt))); d = Math.hypot(k.dx, k.dy); } if (d > DEAD) { const t = Math.min(1, (d - DEAD) / (R - DEAD)), m = lerp(0.055, 1, this.aiming ? t : t ** 1.8) /* 蓄着力时只看方向，轻轻一偏就算 */; this.push = t; o.x = (k.dx / d) * m * keep; o.y = (-k.dy / d) * m * keep; const ux = k.dx / d, uy = k.dy / d, on = this.dash || (this.hot > 0 && ux * this.hx + uy * this.hy < 0); out = keep === 1 && d > R * (on ? Math.min(BACK, this.lim - 0.2) : this.lim); taut = clamp((d / R - 1) / (this.lim - 1)); if (out) { this.hx = ux; this.hy = uy; this.hot = SWAP; } } }
     if (!out) this.hot = this.stick ? Math.max(0, this.hot - dt) : 0;
     let any = false, turn = 0, lift = 0, back = false, bail = false; for (const p of pads()) if (p?.connected) {
       const b = p.buttons, on = (i: number) => +!!b[i]?.pressed, x = (p.axes[0] ?? 0) + on(15) - on(14), y = (p.axes[1] ?? 0) + on(13) - on(12), l = Math.hypot(x, y), rt = b[7]?.value ?? 0, r = !!(on(0) || on(5) || rt > 0.12), rx = p.axes[2] ?? 0, ry = p.axes[3] ?? 0;

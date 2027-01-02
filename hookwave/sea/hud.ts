@@ -65,6 +65,7 @@ export class Hud {
   get paused() { return this.on && this.panel.open; }
   /** 正蓄着力：这时 Esc 是反悔 */ get busy() { return this.charging; }
   settings(o: Set0) { this.panel.settings(o); }
+  /** 摇杆断过几回、怎么断的：设置里点一下版本号露出来 */ trace() { return this.input.trace(); }
   /** 换了家伙，提示跟着换 */
   private kind() {
     const k = this.input.kind, c = this.r.classList; for (const q of ['touch', 'key', 'pad']) c.toggle(q, q === k); this.reel.hint(k === 'pad' ? 'A' : '空格'); this.panel.hands(guideline(k));
