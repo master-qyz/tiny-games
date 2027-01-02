@@ -3,6 +3,7 @@ import { shadeCast } from './characterShade.js';
 import { Mesh, MeshBasicMaterial } from 'three';
 import { ToyMaterial } from './materials.js';
 import { into, decode } from './gpt/index.js';
+import { hasSkin, hug, skinParts, skinMat, assemble, geometryOf } from './castSkin.js';
 import { characterSurface } from './characterSurface.js';
 import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
@@ -70,7 +71,8 @@ import swatH2 from './gpt/swatHead2.js';
 import swatH3 from './gpt/swatHead3.js';
 import swatHShadow from './gpt/swatHeadShadow.js';
 import { B, REST, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
-import { cyl, taper, SURF } from './kit.js';
+import { Kit, cyl, taper, SURF } from './kit.js';
+import { SKIN } from '../data/tune/skin.js';
 import { clamp, smooth } from '../core/util.js';
 import { SLEEVE, SUIT_HEIGHT, TROUSERS } from '../data/tune/suit.js';
 import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
@@ -145,6 +147,7 @@ function badge(k, P) {
   });
 }
 export function catPart(k, { part, P, side, street, lv, pk, boot, near }, lod) {
+  if (part === 'crest') return badge(k, P);
   const dyes = part === 'tail' ? { eb3c22: P.tail[0], '9e2218': P.tail[1], ffedc2: P.tail[2] } : part === 'head' || part === 'vest' ? { eb3c22: P.hood, d7301d: P.edge || P.dk, ffedc2: P.stripe, '57291b': P.tip, ffab64: P.inner } : {};
   const cloth = part === 'vest' && CAT_FIT.cloth[lv];
   if (cloth) dyes.eb3c22 = cloth[3];
@@ -182,7 +185,10 @@ const heads = {
 // 道具栏里的伙计名字和蒙皮模型名不同，坐车和探窗用同一张表。
 export const CREW_KIND = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith', hacker: 'hacker', driver: 'driver', swat: 'swat' };
 // 比较旧造型时用 ?oldCast，老板、保安和六套衣服一起切换。
-export const cast = { on: !new URLSearchParams(globalThis.location?.search).has('oldCast') };
+// ?oldSkin 只把猫老板和兔子换回上一版，别人不动。
+const ask = new URLSearchParams(globalThis.location?.search);
+export const cast = { on: !ask.has('oldCast'), skin: !ask.has('oldSkin') };
+export const skinned = (kind) => cast.on && cast.skin && hasSkin(kind);
 export const hasSuit = (kind) => !!suits[kind];
 export const suitFace = (kind) => cast.on && hasSuit(kind) && heads[kind] ? F[kind] : null;
 // 内侧缝线跟着胸骨转，外侧和肘部仍用原来的手臂权重。
@@ -234,6 +240,20 @@ function screenBone(name, p) {
     const t = clamp(((Math.abs(x - p.center) - p.width) / p.radius + 1) / 2, 0, 1);
     return [[B.upper, (1 - t) ** 2], [B.jaw, 2 * t * (1 - t)], [B.lower, t * t]];
   };
+}
+/** 背带那一块里还带着旧外套的拉链，新外套上已经画了，拿掉 */
+function noZip(geo) {
+  const g = geo.clone(), P = g.attributes.position, I = [...g.index.array], thin = (i) => Math.abs(P.getX(i)) < .016 && P.getZ(i) > 0;
+  g.setIndex(I.filter((_, i) => { const t = i - i % 3; return !(thin(I[t]) && thin(I[t + 1]) && thin(I[t + 2])); })); return g;
+}
+/** 带贴图的伙计：新身体加上原来的挎包。挎包和背带是单色的，照新身材挪一挪 */
+export function buildMate(kind, lod, near, street) {
+  const plain = street && !lod, size = near ? (lod ? 'near' : 'game') : lod ? 'game' : 'far', main = skinParts(kind, size, undefined, plain), body = main.length, k = new Kit({ ao: .22 }); k.si = []; k.sw = []; let cut = Infinity;
+  const W = SKIN[kind].wear; if (W) for (const [name, geo] of read(suits[kind][1 + lod], {}, 'shirt').sort((a, b) => (a[0] === 'straps') - (b[0] === 'straps'))) { if (name === 'straps') cut = k.pos.length / 3; if (W[name]) into(k, null, { geo: name === 'straps' ? noZip(geo) : geo, bone: suitBones[name], ...W[name] }); }
+  const F32 = Float32Array, n = k.pos.length / 3; if (n) main.push({ n, pos: new F32(k.pos), nor: new F32(k.nor), col: new F32(k.col), pbr: new F32(k.pbr), si: new Uint16Array(k.si), sw: new F32(k.sw), idx: k.idx });
+  if (cut < n) { const c = main.at(-1), h = hug({ n: n - cut, pos: c.pos.subarray(cut * 3), nor: c.nor.subarray(cut * 3), si: c.si.subarray(cut * 4), sw: c.sw.subarray(cut * 4) }, kind, size); c.pos.set(h.pos, cut * 3); c.si.set(h.si, cut * 4); c.sw.set(h.sw, cut * 4); }
+  const from = main.slice(0, body).reduce((s, c) => s + c.n, 0), D = assemble(main, lod ? skinParts(kind, 'shade') : [], plain ? null : skinMat(kind, size)); if (n) shadeCast(D, from * 3, 0, D.n, (from + n) * 3);
+  return geometryOf(D);
 }
 export function buildSuit(k, kind, lod, color, near, street) {
   const p = suitFace(kind);

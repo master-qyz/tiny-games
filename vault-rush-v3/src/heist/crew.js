@@ -74,7 +74,7 @@ export class Crew {
 
   // ---------------------------------------------------------------- 走路
   /** 头上冒一句。同一句话一秒半里只说一次：几个伙计一起满载的时候，一样的字会叠成三行 */
-  float(w, text, size = 0.75) { const t = this.S.t, H = (this.heard ||= new Map()); if (t - H.get(text) < ECHO) return; H.set(text, t); w.said = t; this.S.ui.floatAt(_a.set(w.x, 2.15, w.z), this.S.camera, text, 'info', size); }
+  float(w, text, size = 0.75) { const t = this.S.t, H = (this.heard ||= new Map()); if (t - H.get(text) < ECHO) return; H.set(text, t); w.said = t; w.ch?.speak(text); this.S.ui.floatAt(_a.set(w.x, 2.15, w.z), this.S.camera, text, 'info', size); }
   say(w) { const R = this.S.rng; if (R() < 0.2) { const t = LINES[w.id][Math.floor(R() * 3)]; if (!(this.S.t - w.said < 1.8)) this.float(w, t, 0.62); } } // 刚说过一句的先不闲聊，两行字会叠在一起
   fullUp(w) { if (w.told) return; w.told = true; this.float(w, L('车满了！', "Van's full!")); }
   _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = w.jam = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } return !!w.path; }

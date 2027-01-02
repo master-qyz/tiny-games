@@ -13,6 +13,7 @@ export * from './tune/input.js';    // LOOK PAD
 export * from './tune/toss.js';     // TOSS
 export * from './tune/models.js';   // PAPER_FIT PROP_FIT
 export * from './tune/face.js';     // FACE EXPRESSIONS CREST SHELL_ROUGH
+export * from './tune/skin.js';     // SKIN
 export * from './tune/van.js';      // VAN_FIT ROUND
 export * from './tune/quality.js';  // QUALITY TOUCH PACE
 export * from './tune/gags.js';     // GAG

@@ -5,11 +5,13 @@ import { extrude, starPts, cachedGeo } from './kit.js';
 import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter, characterLOD } from './characterParts.js';
-import { cast, hasSuit, suitFace, suitLens } from './characterCast.js';
+import { cast, hasSuit, skinned, suitFace, suitLens } from './characterCast.js';
+import { jointsOf, restOf } from './castSkin.js';
 import { SUIT_POSE, HOLD, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
-import { expression } from './characterFace.js';
+import { expression, skinFace } from './characterFace.js';
 import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
 import { REST } from './characterKit.js';
+import { SKIN } from '../data/tune/skin.js';
 import { toyTier } from './toyShader.js';
 import { buildHero, gearPlan, pivots } from './characterGear.js';
 
@@ -70,15 +72,18 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   const K = KINDS[kind] || KINDS.civ;
   const hero = kind === 'player'; let plan = hero ? gearPlan(gear) : null, planKey = hero ? JSON.stringify(plan.L) : '';
   const lod = toyTier.lod, geo = hero ? buildHero(plan) : buildCharacter(kind, color, seed);
-  const bones = BONES.map(([, , x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; });
+  // 新模型的关节按自己的身材放，别人都用公用的骨架。legs 是下蹲时折的那段腿长
+  const skin = skinned(kind), rest = skin ? restOf(kind) : REST, legs = skin && !hero ? rest[B.thighL][1] - rest[B.footL][1] : 0.48;
+  const bones = (skin ? jointsOf(kind) : BONES.map((b) => b.slice(2, 5))).map(([x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; });
   BONES.forEach(([, parent], i) => { if (parent >= 0) bones[parent].add(bones[i]); });
   // 不同体格：移动肩、胯关节
-  bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk;
+  if (!skin) { bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk; }
   const suit = cast.on && hasSuit(kind), shield = suit && kind === 'swat', lift = suit && !shield && SUIT_POSE[kind], fit = cast.on && SUIT_POSE[kind], hold = cast.on && HOLD[kind];
+  const own = skin ? SKIN[kind] : null; // 新模型胳膊长短不同，拿东西的角度另有一份
   const seated = suit && SUIT_POSE[kind].seated * K.scale / SUIT_HEIGHT[kind];
   if (suit) bones[B.head].name = BONES[B.head][0];
-  const profile = suitFace(kind), lens = suitLens(kind, bones, characterLOD(lod)), face = cast.on && (hero || kind === 'guard' || profile) ? expression(bones, hero, profile) : null;
-  const mesh = new THREE.SkinnedMesh(geo, toySkin); let far = geo, near = null, size = 0; // near：镜头凑到脸前用的那份，头细得多，第一次凑近才拼
+  const profile = suitFace(kind), lens = skin ? null : suitLens(kind, bones, characterLOD(lod)), face = skin ? skinFace(bones, kind, profile) : cast.on && (hero || kind === 'guard' || profile) ? expression(bones, hero, profile) : null;
+  const mesh = new THREE.SkinnedMesh(geo, geo.userData.mat || toySkin); let far = geo, near = null, size = 0; // near：镜头凑到脸前用的那份，头细得多，第一次凑近才拼
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
   const skel = new THREE.Skeleton(bones);
@@ -115,7 +120,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.onBeforeShadow = shadeOn; mesh.onAfterShadow = shadeOff;
   const free = () => { skel.dispose(); for (const g of [far, near]) if (g && g !== mesh.geometry) { g.removeEventListener('dispose', free); g.dispose(); } }; geo.addEventListener('dispose', free);
-  const wear = (g) => { const old = mesh.geometry; if (g === old) return; mesh.geometry = g; lens?.wear(g === near); mesh.traverse((o) => { if (o !== mesh && o.geometry === old) o.geometry = g; }); }; // 剪影等子网格共用同一份几何体，一起换
+  const wear = (g) => { const old = mesh.geometry; if (g === old) return; mesh.geometry = g; if (g.userData.mat) mesh.material = g.userData.mat; lens?.wear(g === near); mesh.traverse((o) => { if (o !== mesh && o.geometry === old) o.geometry = g; }); }; // 剪影等子网格共用同一份几何体，一起换
   const prime = () => { if (!near) { near = hero ? buildHero(plan, true) : buildCharacter(kind, color, seed, true, false, profile ? lod : toyTier.lod); near.addEventListener('dispose', free); } return near; }, closeUp = () => wear(prime());
   if (face) mesh.userData.prime = [kind, prime, () => far]; // 黑幕里先拼好，免得镜头推过去时顿一下
   if (lens) mesh.onAfterRender = (r, s, cam, g) => { if (g.userData.mirror && cam.userData.cullKey === 'reflect') g.setDrawRange(0, g.userData.shade[0]); };
@@ -140,10 +145,10 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   const stars = new THREE.Mesh(starGeo(), toyMat); stars.visible = false; stars.position.y = 0.62; bones[B.head].add(stars);
 
   const cur = new Float32Array(N); load(POSE.none); cur.set(T);
-  const v = { ph: seed * 1.7, t: seed * 3.1, sp: 0, act: 'none', at: 0, bag: 0, bagT: 0, bagV: 0, blink: 2 + (seed % 5), stunT: 0, handY: 0.72, handZ: 0.46, sway: 0, bell: 0, bellV: 0, turn: 0, bit: 0, gy: 0.5 };
+  const v = { ph: seed * 1.7, t: seed * 3.1, sp: 0, act: 'none', at: 0, bag: 0, bagT: 0, bagV: 0, blink: 2 + (seed % 5), stunT: 0, handY: 0.72, handZ: 0.46, sway: 0, bell: 0, bellV: 0, turn: 0, bit: 0, gy: 0.5, talk: 0 };
   const base = kind === 'guard' ? 'light' : kind === 'swat' ? 'shield' : 'none';
   // 转轴随装备走：雷达在杆顶、钻头在肩上、钞票从包口冒出来
-  const repivot = () => { for (const [b, p] of pivots(plan)) { const q = REST[BONES[b][1]]; bones[b].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); skel.boneInverses[b].makeTranslation(-p[0], -p[1], -p[2]); } anchors.shoulder.position.y = 0.55 + plan.sack; if (face) { anchors.shoulder.position.x = FIT.loadX; anchors.shoulder.position.z = FIT.loadZ; } };
+  const repivot = () => { for (const [b, p] of pivots(plan)) { const q = rest[BONES[b][1]]; bones[b].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); skel.boneInverses[b].makeTranslation(-p[0], -p[1], -p[2]); } anchors.shoulder.position.y = 0.55 + plan.sack; if (face) { anchors.shoulder.position.x = FIT.loadX; anchors.shoulder.position.z = FIT.loadZ; } };
   /** 换装：只重建变了的零件；fine：基地特写用，重装也不省面。返回 true 表示外形真的换了 */
   function setGear(levels, fine = false) {
     if (!hero) return false; const next = gearPlan(levels); next.fine = fine; const key = JSON.stringify(next.L); if (key === planKey) return false; plan = next; planKey = key;
@@ -202,14 +207,14 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     // 扛袋时手掌从下方兜住袋底，拳套比空手厚。
     if (face && plan && pose === POSE.shoulder && act === 'none') { T[5] = plan.L.gloves ? FIT.elbow : FACE.spreadBag; T[4] += plan.L.gloves ? FIT.reach : FACE.sack; if (!plan.L.gloves) T[6] = FACE.bend; }
     if (fit && pose === POSE.shoulder && act === 'none') { T.set(fit.sack, 4); T[10] = fit.sackTilt ?? T[10]; }
-    if (hold && act === 'none' && (pose === POSE.two || (fit && pose === POSE.stack))) { const a = pose === POSE.two ? hold : fit.stack; T[0] = T[4] = a[0]; T[1] = T[5] = a[1]; T[2] = T[6] = a[2]; T[8] = a[3]; }
+    if (hold && act === 'none' && (pose === POSE.two || (fit && pose === POSE.stack))) { const a = pose === POSE.two ? own?.two || hold : own?.stack || fit.stack; T[0] = T[4] = a[0]; T[1] = T[5] = a[1]; T[2] = T[6] = a[2]; T[8] = a[3]; }
     if (plan && !TRY[act]) { const k = plan.wide * (st.sit || st.pose ? 0.4 : SPREAD[st.carry] ?? 1); T[1] += k; T[5] += st.carry === 'shoulder' ? k * 0.2 : k; } // 手套大、腰上挂满东西：胳膊往外撇
     for (let i = 0; i < N; i++) cur[i] = damp(cur[i], T[i], rate, dt);
 
     // —— 步态
     const s = Math.sin(v.ph), c = Math.cos(v.ph), heavy = st.carry === 'push' || st.carry === 'pull' ? 1 : 0, idle = 1 - w;
     const A = w * (0.62 + run * 0.38 - heavy * 0.1), Kn = w * (0.75 + run * 0.85), sit = cur[12], cr = cur[11];
-    const cth = Math.acos(clamp(1 - cr / 0.48, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * 1.45; // 下蹲：大腿前抬、小腿后折
+    const cth = Math.acos(clamp(1 - cr / legs, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * 1.45; // 下蹲：大腿前抬、小腿后折
     const bL = bones[B.thighL], bR = bones[B.thighR], kL = bones[B.shinL], kR = bones[B.shinR];
     bL.rotation.x = -s * A - thigh; bR.rotation.x = s * A - thigh - footKick * (1 - w);
     kL.rotation.x = 0.06 * w + Kn * Math.max(0, c) ** 1.3 + knee; kR.rotation.x = 0.06 * w + Kn * Math.max(0, -c) ** 1.3 + knee + Math.max(0, -footKick);
@@ -219,7 +224,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     const bob = w * (0.018 * Math.cos(v.ph * 2) + run * 0.055 * (0.5 + 0.5 * Math.cos(v.ph * 2 - 0.6))) - w * 0.012;
     const hips = bones[B.hips], chest = bones[B.chest], head = bones[B.head];
     const breath = Math.sin(t * 2.1) * 0.006 * idle;
-    hips.position.y = 0.56 + bob - cr - (sit > 0.5 ? 0 : 0) + hopAdd;
+    hips.position.y = rest[B.hips][1] + bob - cr - (sit > 0.5 ? 0 : 0) + hopAdd;
     hips.position.x = s * 0.02 * w + Math.sin(t * 0.9) * 0.008 * idle;
     hips.rotation.y = -s * 0.16 * w; hips.rotation.z = c * 0.045 * w * (1 - run * 0.4);
     v.turn = damp(v.turn, clamp(st.turn || 0, -6, 6), 8, dt);
@@ -267,9 +272,9 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     bag.rotation.x = v.bell * (face && plan?.L.backpack ? FIT.sway : 0.16) * (1 + f); bag.rotation.z = -s * 0.05 * w * (1 + f);
     // 眨眼
     v.blink -= dt; if (v.blink < -0.12) v.blink = 1.6 + ((v.t * 7.3) % 3.4);
-    bones[B.eyes].scale.y = st.stun ? 0.25 : v.blink < 0 ? 0.12 : st.scared ? 1.3 : 1;
+    if (!skin) bones[B.eyes].scale.y = st.stun ? 0.25 : v.blink < 0 ? 0.12 : st.scared ? 1.3 : 1;
     if (face) {
-      face(dt, st, t, v.blink < 0);
+      v.talk = Math.max(0, v.talk - dt); face(dt, st, t, v.blink < 0, v.talk);
       bones[B.ear].rotation.x *= hero ? FACE.ear : profile?.ear ?? 0;
     }
     // 整体倾斜、眩晕、发抖
@@ -280,11 +285,11 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     // 坐姿：把臀部降到座面，脚自然前伸
     if (sit > 0.01) { hips.position.y -= sit * (lift?.sink ?? 0.02); head.rotation.x += sit * (lift?.nod ?? 0); }
     // 怀抱锚点：保持水平，只跟随身体起伏
-    const hy = st.carry === 'two' ? 0.5 : 0.72; v.handY = damp(v.handY, hy, 10, dt); v.handZ = damp(v.handZ, st.carry === 'two' ? (face && plan && !plan.L.gloves ? FACE.hold : hold?.[4] ?? 0.6) : st.carry === 'stack' ? hold?.[5] ?? 0.46 : 0.46, 10, dt);
+    const hy = st.carry === 'two' ? 0.5 : 0.72; v.handY = damp(v.handY, hy, 10, dt); v.handZ = damp(v.handZ, st.carry === 'two' ? (face && plan && !plan.L.gloves ? FACE.hold : own?.two?.[4] ?? hold?.[4] ?? 0.6) : st.carry === 'stack' ? hold?.[5] ?? 0.46 : 0.46, 10, dt);
     anchors.hands.position.set(hips.position.x, v.handY + bob * 0.8 - cr + hopAdd, v.handZ);
   }
   animate(0.001, {});
-  return { root, body, mesh, lens: lens?.sheet, anchors, animate, closeUp, setBag(f) { v.bagT = clamp(f, 0, 1); }, setGear, get plan() { return plan; }, kind, height: K.scale * 1.7 };
+  return { root, body, mesh, lens: lens?.sheet, anchors, animate, closeUp, /** 带贴图的新角色：额头比旧的高，往脸上贴东西要看它 */ skin, setBag(f) { v.bagT = clamp(f, 0, 1); }, /** 冒一句话，嘴跟着动，话长就多动一会儿 */ speak(text) { v.talk = clamp(String(text).length * SKIN.talk.each, ...SKIN.talk.secs); }, setGear, get plan() { return plan; }, kind, height: K.scale * 1.7 };
 }
 /** 黑幕里每种角色先拼一份细头，一份一歇；同种的其余人真凑近了再拼 */
 export async function primeFaces(scene, rest) {

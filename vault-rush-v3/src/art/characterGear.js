@@ -4,7 +4,8 @@
 import { shadeCast } from './characterShade.js';
 import { wearPart } from './characterWear.js';
 import { CAT_FIT as Fitting } from '../data/tune/face.js';
-import { cast, catPart } from './characterCast.js';
+import { cast, catPart, skinned } from './characterCast.js';
+import { skinParts, skinMat, blank, dyePart, hug } from './castSkin.js';
 import * as THREE from 'three';
 import { Kit, detail } from './kit.js';
 import { toyTier } from './toyShader.js';
@@ -62,13 +63,24 @@ export function gearPlan(levels) {
 /** 哪块骨骼的转轴要按装备挪位置：[骨骼, 模型空间位置] */
 export const pivots = (p) => [[B.bagTop, p.cash], [B.dish, p.dish || REST[B.dish]], [B.bit, p.bit || REST[B.bit]]];
 
+/** 兜帽、耳朵、尾巴、外套的颜色：和原画一样的不改 */
+function tintOf(P, v) {
+  const O = PALS[0], cloth = Fitting.cloth[v], pick = (a, b) => (a && a !== b ? a : null), out = {};
+  const hat = { red: pick(P.hood, O.hood), cream: pick(P.stripe, O.stripe), brown: pick(P.tip, O.tip), inner: pick(P.inner, O.inner) }, tail = { red: pick(P.tail[0], O.tail[0]), cream: pick(P.tail[2], O.tail[2]) };
+  if (Object.values(hat).some(Boolean)) out[1] = out[2] = hat; if (cloth) out[3] = { red: cloth[0], cream: cloth[2] }; if (tail.red || tail.cream) out[7] = tail;
+  return Object.keys(out).length ? out : null;
+}
 const tier = () => (toyTier.lod === 1 ? 2 : toyTier.lod > 0.6 ? 1 : 0);
 /** 拼成一张蒙皮几何体。userData.parts：id → [[起, 止, 中心 x, y, z]…]（每个零件的顶点范围），末尾带投影替身 */
 export function buildHero(plan, near = false) {
   const lod = tier(), q = lod * 2 + (plan.heavy && !plan.fine ? 1 : 0), { P, side } = plan;
   const main = [], shade = [], ids = [], { st, L } = plan, pk = st.backpack, street = !!plan.street, shadows = lod || !street;
   // 一件衣服的布料和铆钉可以来自两个模型，顶点相邻，都记在同一件名下。
-  const push = (id, c) => { ids.push(id); main.push(c); };
+  const size = near ? (lod ? 'near' : 'game') : lod ? 'game' : 'far';
+  const push = (id, c) => { ids.push(id); main.push(id === 'straps' && skinned('player') ? ((c.hug ||= {})[size] ||= hug(c, 'player', size)) : c); };
+  const skin = skinned('player'), plain = street && !lod, bare = (id) => !(L[id] && (id === 'shoes' || id === 'gloves')); let body = 0;
+  if (skin) { if (lod && P.crest) { const c = chunk('cast_crest', catPart, { part: 'crest', P }, lod * 2); push('head', c); body += c.n; }
+    for (const c of skinParts('player', size, bare, plain)) { push(c.id, plain ? dyePart(c, tintOf(P, st.vest)) : c); body += c.n; } if (shadows) shade.push(...skinParts('player', 'shade', bare)); }
   for (const [id, fn, arg, key] of plan.list) {
     if (!cast.on) {
       push(id, chunk(key, fn, arg, plan.heavy && !plan.fine && lod < 2 && FINE.has(id) ? 0 : q));
@@ -76,19 +88,20 @@ export function buildHero(plan, near = false) {
       continue;
     }
     const lv = L[id] || 0;
-    if (!lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && (id === 'head' || id === 'vest' && lod === 2) }, lod * 2));
+    if (skin ? !lv && (id === 'straps' || id === 'backpack') : !lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && (id === 'head' || id === 'vest' && lod === 2) }, lod * 2));
     if (!lv) continue;
     const spec = { part: id, lv, st: st[id], pk: id === 'jack' ? L.backpack : 0, street };
     push(id, chunk('wear_' + key, wearPart, spec, lod * 2));
     if (shadows && BULKY.has(id)) shade.push(chunk('wear_' + key, wearPart, spec, DET.length - 1));
   }
-  if (cast.on && shadows) shade.push(chunk('cast_shade', catPart, { part: 'shade', side, street, pk, boot: !!L.shoes }, DET.length - 1));
+  if (cast.on && shadows && !skin) shade.push(chunk('cast_shade', catPart, { part: 'shade', side, street, pk, boot: !!L.shoes }, DET.length - 1));
   const all = [...main, ...shade];
   let nv = 0, ni = 0; for (const c of all) { nv += c.n; ni += c.idx.length; }
   const pos = new F(nv * 3), nor = new F(nv * 3), col = new F(nv * 3), pbr = new F(nv * 3), si = new Uint16Array(nv * 4), sw = new F(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), parts = {}; let v = 0, i = 0, n = 0;
   all.forEach((c, j) => { pos.set(c.pos, v * 3); nor.set(c.nor, v * 3); col.set(c.col, v * 3); pbr.set(c.pbr, v * 3); si.set(c.si, v * 4); sw.set(c.sw, v * 4); for (let t = 0; t < c.idx.length; t++) idx[i + t] = c.idx[t] + v; if (j < main.length) { const P = (parts[ids[j]] ||= []); for (const [a, b, x, y, z] of c.runs) P.push([a + v, b + v, x, y, z]); } v += c.n; i += c.idx.length; if (j === main.length - 1) n = i; });
-  if (cast.on) shadeCast({ pos, nor, idx, col, pbr }, 0, 0, n, main.reduce((s, c) => s + c.n * 3, 0));
+  if (cast.on) shadeCast({ pos, nor, idx, col, pbr }, body * 3, 0, n, main.reduce((s, c) => s + c.n * 3, 0));
   const g = new THREE.BufferGeometry(), A = (name, arr, s) => g.setAttribute(name, new THREE.BufferAttribute(arr, s));
   A('position', pos, 3); A('normal', nor, 3); A('color', col, 3); A('pbr', pbr, 3); A('skinIndex', si, 4); A('skinWeight', sw, 4); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (skin && !plain) { const uv = new F(nv * 2); let o = 0; for (const c of all) { uv.set(c.uv || (c.uv = blank(c.n)), o * 2); o += c.n; } A('uv', uv, 2); g.userData.mat = skinMat('player', size, tintOf(P, st.vest)); }
   if (shade.length) { g.setDrawRange(0, n); g.userData.shade = [n, ni - n]; } g.userData.parts = parts; return g;
 }

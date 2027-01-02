@@ -71,7 +71,7 @@ export class Interact {
         const h = P.held, say = h?.kind==='hook' ? L('去金像旁挂钩','Clip it to a statue') : h?.kind==='tray' ? S.api.kit?.tray?.why() :
           h ? L('把货送到车尾','Take the loot to the van') : P.room && !P.room('cash') ? L('背包满了，送到车尾','Backpack full. Head for the van.') :
           this._around(p) ? L('再靠近一点','Move a little closer') : '';
-        if (say) S.floatP(say,'info',.85);
+        if (say) { S.floatP(say,'info',.85); S.player.ch.speak(say); }
       }
     }
     if (best && (b.pressed || (b.down && best.auto && !best.dim))) this._start(best, b.pressed);

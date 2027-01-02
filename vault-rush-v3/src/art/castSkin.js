@@ -1,0 +1,158 @@
+// 带贴图的新角色：一张图包全身，网格按部位分成八段。装备、挎包这些单色的件和它并在同一张网里，
+// 它们的贴图坐标都指到图上那块纯白，所以还是一次绘制。网格和图由建模流程打包在 cast3/ 里。
+import * as THREE from 'three';
+import { inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { ToyMaterial } from './materials.js';
+import { BONES, REST } from './characterKit.js';
+import { SKIN } from '../data/tune/skin.js';
+import catNear from './cast3/catNear.js';
+import catGame from './cast3/catGame.js';
+import catFar from './cast3/catFar.js';
+import catShade from './cast3/catShade.js';
+import rabbitNear from './cast3/rabbitNear.js';
+import rabbitGame from './cast3/rabbitGame.js';
+import rabbitFar from './cast3/rabbitFar.js';
+import rabbitShade from './cast3/rabbitShade.js';
+
+const SETS = { player: { near: catNear, game: catGame, far: catFar, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, far: rabbitFar, shade: rabbitShade } };
+const F = Float32Array, WHITE = [.7, .02], opened = new Map(), skins = new Map(), sheets = new Map();
+export const hasSkin = (kind) => !!SETS[kind];
+/** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */
+export const restOf = (kind) => SETS[kind]?.game.rest || REST;
+/** 父骨坐标里的位置 */
+export const jointsOf = (kind) => { const R = restOf(kind); return BONES.map(([, p], i) => (p < 0 ? R[i] : R[i].map((x, k) => x - R[p][k]))); };
+
+/** 老街那套二十骨要的身材：off 父骨坐标、abs 静止位置、胯高、腿长、肩宽、手心 */
+const frames = new Map();
+export function frameOf(kind) {
+  let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
+  R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
+  f = { open: SKIN[kind].open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid };
+  frames.set(kind, f); return f;
+}
+const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };
+/** 解开一份 → 八段，每段 { pos, nor, uv, col, si, sw, idx }。col 是从图上取的顶点色（线性），只有平时和远景两份带 */
+function unpack(d) {
+  let o = opened.get(d); if (o) return o;
+  const b = inflateSync(bytes(d.d)), n = d.ver.reduce((s, x) => s + x, 0), m = d.tri.reduce((s, x) => s + x, 0) * 3; let at = 0;
+  /* 存的是和前一个的差，低字节、高字节各排一列，这样压得小 */ const wide = (count) => { const o = new Int16Array(count); let a = 0; for (let i = 0; i < count; i++) { const z = b[at + i] | b[at + count + i] << 8; o[i] = a = (a + (z & 1 ? -(z + 1) / 2 : z / 2)) << 16 >> 16; } at += count * 2; return o; };
+  const X = [0, 1, 2].map(() => wide(n)), U = [0, 1].map(() => wide(n)), I = wide(m), flat = (T, sum = true) => { const o = new T(n); let a = 0; for (let i = 0; i < n; i++) o[i] = sum ? (a = (a + b[at + i]) & 255) : b[at + i]; at += n; return o; };
+  const E = [0, 1].map(() => flat(Int8Array)), J = [0, 1, 2, 3].map(() => flat(Uint8Array, false)), W = [0, 1, 2].map(() => flat(Uint8Array)), C = d.col ? [0, 1, 2].map(() => flat(Uint8Array)) : null, c = new THREE.Color();
+  let v = 0, t = 0; o = d.ver.map((nv, p) => {
+    const g = { pos: new F(nv * 3), nor: new F(nv * 3), uv: new F(nv * 2), col: C ? new F(nv * 3) : null, si: new Uint16Array(nv * 4), sw: new F(nv * 4), idx: new Uint16Array(d.tri[p] * 3) };
+    for (let i = 0; i < nv; i++) {
+      const k = v + i; let x = E[0][k] / 127, y = E[1][k] / 127; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = x; x = (1 - Math.abs(y)) * (x < 0 ? -1 : 1); y = (1 - Math.abs(a)) * (y < 0 ? -1 : 1); } const l = Math.hypot(x, y, z) || 1;
+      g.nor.set([x / l, y / l, z / l], i * 3); for (let q = 0; q < 3; q++) g.pos[i * 3 + q] = X[q][k] / 8192; g.uv[i * 2] = U[0][k] / 4096; g.uv[i * 2 + 1] = U[1][k] / 4096;
+      if (C) { c.setRGB(C[0][k] / 255, C[1][k] / 255, C[2][k] / 255, THREE.SRGBColorSpace); g.col.set([c.r, c.g, c.b], i * 3); }
+      const w = [W[0][k], W[1][k], W[2][k]]; w.push(63 - w[0] - w[1] - w[2]); for (let q = 0; q < 4; q++) { g.si[i * 4 + q] = J[q][k]; g.sw[i * 4 + q] = w[q] / 63; }
+    }
+    for (let i = 0; i < g.idx.length; i++) g.idx[i] = I[t + i] - v; v += nv; t += g.idx.length; return g;
+  });
+  opened.set(d, o); return o;
+}
+
+/**
+ * 某个角色某一档的几段，格式和 characterGear 的零件一样，多一份 uv。
+ * only 部位名 → 要不要；plain：不贴图，用顶点色（老街远处合批、车窗里的半身）
+ */
+export function skinParts(kind, q, only = () => true, plain = false) {
+  const d = SETS[kind][q];
+  return unpack(d).flatMap((g, i) => {
+    if (!g.idx.length || !only(SKIN.parts[i])) return []; const key = plain + 'pbr', n = g.pos.length / 3; if (!g[key]) {
+      const s = [SKIN.rough[i], 0, 0], pbr = new F(n * 3), lit = new F(n * 3).fill(1); for (let v = 0; v < n; v++) pbr.set(g.uv[v * 2 + 1] < .0445 && !(g.uv[v * 2] > .15 && g.uv[v * 2] < .22) ? [SKIN.wet, 0, 0] : s, v * 3); g[key] = pbr; g.lit = lit;
+      let x = 0, y = 0, z = 0; for (let v = 0; v < n * 3; v += 3) { x += g.pos[v]; y += g.pos[v + 1]; z += g.pos[v + 2]; } g.runs = [[0, n, x / n, y / n, z / n]]; }
+    return [{ n, id: SKIN.parts[i], pos: g.pos, nor: g.nor, uv: g.uv, col: plain && g.col ? g.col : g.lit, pbr: g[key], si: g.si, sw: g.sw, idx: g.idx, runs: g.runs, region: i }];
+  });
+}
+/** 每条边中间添一个点：背带原来几节粗直条，贴不住圆肩 */
+function denser(c) {
+  const V = { pos: [...c.pos], nor: [...c.nor], col: [...c.col], pbr: [...c.pbr], si: [...c.si], sw: [...c.sw] }, mids = new Map(), idx = [];
+  const mid = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; let i = mids.get(k); if (i !== undefined) return i; i = V.pos.length / 3; mids.set(k, i); for (const n of ['pos', 'nor', 'col', 'pbr']) for (let q = 0; q < 3; q++) V[n].push((V[n][a * 3 + q] + V[n][b * 3 + q]) / 2); for (const n of ['si', 'sw']) for (let q = 0; q < 4; q++) V[n].push(V[n][a * 4 + q]); return i; };
+  for (let t = 0; t < c.idx.length; t += 3) { const [a, b, d] = [c.idx[t], c.idx[t + 1], c.idx[t + 2]], x = mid(a, b), y = mid(b, d), z = mid(d, a); idx.push(a, x, z, x, b, y, z, y, d, x, y, z); }
+  const n = V.pos.length / 3; return { ...c, n, pos: new F(V.pos), nor: new F(V.nor), col: new F(V.col), pbr: new F(V.pbr), si: new Uint16Array(V.si), sw: new F(V.sw), idx: new Uint16Array(idx), runs: c.runs && [[0, n, ...c.runs[0].slice(2)]] };
+}
+/**
+ * 背带贴身：从躯干中轴往外找新衣服的表面，背带的点落在表面外一层，权重也照抄那一点的，衣服怎么动它怎么动。
+ * 只认躯干，不认袖子。返回新的一份，原件留在缓存里
+ */
+export function hug(c, kind, q) {
+  if (q !== 'far' && c.idx) c = denser(c);
+  const H = SKIN.hug, rest = restOf(kind), top = rest[3][1] - H.drop, tris = [], pos = c.pos.slice(), si = c.si.slice(), sw = c.sw.slice();
+  for (const g of skinParts(kind, q, (id) => id === 'vest')) for (let t = 0; t < g.idx.length; t += 3) {
+    const v = [g.idx[t], g.idx[t + 1], g.idx[t + 2]], arm = v.reduce((s, i) => { for (let k = 0; k < 4; k++) if (g.si[i * 4 + k] >= 3 && g.si[i * 4 + k] <= 8) s += g.sw[i * 4 + k]; return s; }, 0); if (arm < H.arm) tris.push([g, ...v]);
+  }
+  const A = new THREE.Vector3(), E1 = A.clone(), E2 = A.clone(), D = A.clone(), O = A.clone(), P = A.clone(), Q = A.clone(), R = A.clone();
+  for (let i = 0; i < c.n; i++) {
+    P.fromArray(c.pos, i * 3); O.set(P.x * H.axis, Math.min(P.y, top), 0); D.copy(P).sub(O); const near = D.length() + H.near; D.normalize(); let far = 0, hit = null;
+    for (const [g, a, b, d] of tris) {
+      A.fromArray(g.pos, a * 3); E1.fromArray(g.pos, b * 3).sub(A); E2.fromArray(g.pos, d * 3).sub(A); Q.crossVectors(D, E2); const det = E1.dot(Q); if (Math.abs(det) < 1e-9) continue;
+      R.copy(O).sub(A); const u = R.dot(Q) / det; if (u < 0 || u > 1) continue; R.cross(E1); const v = D.dot(R) / det; if (v < 0 || u + v > 1) continue; const t = E2.dot(R) / det; if (t > far && t < near) { far = t; hit = [g, a, b, d, u, v]; }
+    }
+    if (!hit) continue; const [g, a, b, d, u, v] = hit, out = D.x * c.nor[i * 3] + D.y * c.nor[i * 3 + 1] + D.z * c.nor[i * 3 + 2]; P.copy(O).addScaledVector(D, far + H.gap + H.thick * out).toArray(pos, i * 3);
+    const W = new Map(); for (const [n, k] of [[a, 1 - u - v], [b, u], [d, v]]) for (let j = 0; j < 4; j++) if (g.sw[n * 4 + j]) W.set(g.si[n * 4 + j], (W.get(g.si[n * 4 + j]) || 0) + g.sw[n * 4 + j] * k);
+    const w = [...W].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = w.reduce((s, x) => s + x[1], 0); for (let j = 0; j < 4; j++) { si[i * 4 + j] = w[j]?.[0] || 0; sw[i * 4 + j] = w[j] ? w[j][1] / sum : 0; }
+  }
+  return { ...c, pos, si, sw };
+}
+/** 单色的件也要有贴图坐标：全指到那块白 */
+export const blank = (n) => { const o = new F(n * 2); for (let i = 0; i < n; i++) { o[i * 2] = WHITE[0]; o[i * 2 + 1] = WHITE[1]; } return o; };
+
+/** 拼成一张蒙皮几何：main 是看得见的，shade 接在末尾当投影替身。mat 给了就带贴图坐标 */
+export function assemble(main, shade = [], mat = null) {
+  const all = [...main, ...shade], nv = all.reduce((s, c) => s + c.n, 0), ni = all.reduce((s, c) => s + c.idx.length, 0), A = { pos: new F(nv * 3), nor: new F(nv * 3), col: new F(nv * 3), pbr: new F(nv * 3), si: new Uint16Array(nv * 4), sw: new F(nv * 4) }, idx = new Uint16Array(ni), uv = mat && new F(nv * 2); let v = 0, i = 0;
+  for (const c of all) { for (const k in A) A[k].set(c[k], v * (k[0] === 's' ? 4 : 3)); uv?.set(c.uv || blank(c.n), v * 2); for (let t = 0; t < c.idx.length; t++) idx[i + t] = c.idx[t] + v; v += c.n; i += c.idx.length; }
+  return { ...A, idx, uv, mat, n: main.reduce((s, c) => s + c.idx.length, 0) };
+}
+export function geometryOf({ pos, nor, col, pbr, si, sw, idx, uv, mat, n }) {
+  const g = new THREE.BufferGeometry(), put = (k, a, s) => a && g.setAttribute(k, new THREE.BufferAttribute(a, s));
+  put('position', pos, 3); put('normal', nor, 3); put('color', col, 3); put('pbr', pbr, 3); put('skinIndex', si, 4); put('skinWeight', sw, 4); put('uv', uv, 2); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (idx.length > n) { g.setDrawRange(0, n); g.userData.shade = [n, idx.length - n]; } if (mat) g.userData.mat = mat; return g;
+}
+
+// ---------------------------------------------------------------- 图
+const blankSheet = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.userData.shared = true; return t; };
+/** 图是内嵌的，第一次用到就开始解，一两拍就到。到之前先用一个像素的底色顶着，不会闪黑 */
+function sheetOf(kind, q) {
+  const key = kind + q; let s = sheets.get(key); if (s) return s;
+  const t = blankSheet(); s = { t, im: globalThis.Image ? new Image() : {} /* node 里跑测试没有图 */, jobs: [] }; s.im.onload = () => { t.image = s.im; t.needsUpdate = true; for (const f of s.jobs.splice(0)) f(); }; s.im.src = SETS[kind][q === 'near' ? 'near' : 'game'].map;
+  sheets.set(key, s); return s;
+}
+/** 一种部位的染法：给 0–255 的原色，返回染好的。只比色相，不比明暗：布褶里的暗红也算红 */
+const hue = new THREE.Color(), NAMES = Object.keys(SKIN.dye), BASE = NAMES.map((k) => { const o = SKIN.dye[k], L = Math.hypot(...o); return [o[0] / L, o[1] / L, o[2] / L, L]; });
+function dyer(tint) {
+  const to = NAMES.map((k) => { if (!tint[k]) return null; const q = hue.set(tint[k]).getHex(); return [q >> 16, q >> 8 & 255, q & 255]; }), out = [0, 0, 0];
+  return (r, g, b) => {
+    const l = Math.hypot(r, g, b) || 1; let R = 0, G = 0, B = 0, W = 0;
+    for (let j = 0; j < 4; j++) { // 深棕和耳窝、皮肤色相接近，再看一眼亮暗
+      const o = BASE[j], dark = j === 2 ? l - 170 : j === 1 ? 190 - l : 0, d = (r / l - o[0]) ** 2 + (g / l - o[1]) ** 2 + (b / l - o[2]) ** 2 + (dark > 0 ? (dark / 300) ** 2 : 0), u = 1 / (d * d + 1e-5), e = to[j], s = l / o[3];
+      W += u; if (e) { R += e[0] * s * u; G += e[1] * s * u; B += e[2] * s * u; } else { R += r * u; G += g * u; B += b * u; }
+    }
+    out[0] = Math.min(255, R / W); out[1] = Math.min(255, G / W); out[2] = Math.min(255, B / W); return out;
+  };
+}
+/** 不贴图的那份（老街远处）把顶点色照样染一遍 */
+export function dyePart(c, tint) {
+  const t = tint?.[c.region]; if (!t) return c; const f = dyer(t), col = c.col.slice(), q = new THREE.Color();
+  for (let i = 0; i < col.length; i += 3) { q.setRGB(col[i], col[i + 1], col[i + 2]).convertLinearToSRGB(); const o = f(q.r * 255, q.g * 255, q.b * 255); q.setRGB(o[0] / 255, o[1] / 255, o[2] / 255, THREE.SRGBColorSpace).toArray(col, i); }
+  return { ...c, col };
+}
+/** 把一张图里的红、奶白、深棕、耳窝四种原色换成别的。tint：{ 部位编号: { red, cream, brown, inner } }，没写的颜色照旧 */
+function repaint(im, kind, q, tint) {
+  const w = im.width, h = im.height, c = document.createElement('canvas'), m = document.createElement('canvas'); c.width = m.width = w; c.height = m.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }), p = m.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  const parts = unpack(SETS[kind][q]), tags = Object.keys(tint).map(Number), mix = tags.map((i) => dyer(tint[i])), memo = tags.map(() => new Int32Array(1 << 18)); /* 颜色每档合四级记住，一张大图只真算几千次 */ p.lineWidth = 3; p.lineJoin = 'round';
+  tags.forEach((i, k) => { const { uv, idx } = parts[i]; p.fillStyle = p.strokeStyle = `rgb(${(k + 1) * 40},0,0)`; p.beginPath(); for (let t = 0; t < idx.length; t += 3) { for (let j = 0; j < 3; j++) { const v = idx[t + j] * 2; p[j ? 'lineTo' : 'moveTo'](uv[v] * w, uv[v + 1] * h); } p.closePath(); } p.stroke(); p.fill(); });
+  const D = g.getImageData(0, 0, w, h), a = D.data, tag = p.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < a.length; i += 4) { const k = Math.round(tag[i] / 40) - 1; if (k < 0 || tag[i + 3] < 200) continue; const r = a[i], y = a[i + 1], b = a[i + 2], at = r >> 2 << 12 | y >> 2 << 6 | b >> 2; let v = memo[k][at]; if (!v) { const o = mix[k]((r & 252) + 2, (y & 252) + 2, (b & 252) + 2); v = memo[k][at] = 1 << 24 | o[0] << 16 | o[1] << 8 | o[2]; } a[i] = v >> 16 & 255; a[i + 1] = v >> 8 & 255; a[i + 2] = v & 255; }
+  g.putImageData(D, 0, 0); return c;
+}
+/** 材质：同一角色、同一档、同一套颜色共用一份。tint 见 repaint，null 是原色 */
+export function skinMat(kind, q, tint = null) {
+  q = q === 'near' ? 'near' : 'game'; const key = kind + q + (tint ? JSON.stringify(tint) : ''); let m = skins.get(key); if (m) { skins.delete(key); skins.set(key, m); return m; }
+  const s = sheetOf(kind, q); let map = s.t;
+  if (tint) { map = blankSheet(); /* 不能 clone：那样几套颜色会共用同一张图 */ const go = () => { map.image = repaint(s.im, kind, q, tint); map.needsUpdate = true; }; if (s.t.image) go(); else s.jobs.push(go); }
+  m = new ToyMaterial({ map }); m.name = 'skin_' + key.slice(0, 12); m.userData.shared = true; skins.set(key, m);
+  for (const [k, old] of skins) { if (skins.size <= 10) break; if (k.includes('{')) { skins.delete(k); old.map.dispose(); old.dispose(); } } // 换过的颜色只留最近几套
+  return m;
+}
+export const skinOn = { get ready() { return [...sheets.values()].every((s) => s.t.image); } };

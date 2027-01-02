@@ -59,7 +59,7 @@ export function playBit(D,u) {
       const k=go(u,.23,.42)-go(u,.5,.66), f=up(u,.42,.69);
       D.track.position.x=-((Math.min(.22,u)*4)%.44); D.stamp.position.y=2.72-.79*k-.16*f;
       act(D,a,.53*(1-go(u,0,.22)),.21,.04,0,u<.41?PRIM:u<.63?LAND:OH,0,0,0); plant(a,.21);
-      if(D.seal.parent===D.root) { a.mesh.skeleton.bones[B.head].add(D.seal); D.seal.position.set(0,.47,.3); D.seal.rotation.set(-.3,0,-.18); D.seal.scale.setScalar(.74); } D.seal.visible=u>.5; // 印子盖在脑门上，头怎么动它怎么动
+      if(D.seal.parent===D.root) { a.mesh.skeleton.bones[B.head].add(D.seal); D.seal.position.set(0,...(a.skin ? [.59,.268] : [.47,.3])); D.seal.rotation.set(a.skin ? -.62 : -.3,0,-.18); D.seal.scale.setScalar(.74); } D.seal.visible=u>.5; // 印子盖在脑门上，头怎么动它怎么动
       if(u>.4&&u<.61) eye(a,.09); side(D,u,1.54,-1); break;
     }
     case 'box': {

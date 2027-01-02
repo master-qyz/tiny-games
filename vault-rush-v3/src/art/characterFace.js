@@ -2,6 +2,8 @@
 import { B, BONES } from './characterKit.js';
 import { clamp, damp } from '../core/util.js';
 import { EXPRESSIONS as poses, FACE as F } from '../data/tune/face.js';
+import { SKIN } from '../data/tune/skin.js';
+import { jointsOf } from './castSkin.js';
 
 function mood(st, hero, p) {
   if (st.face) return st.face;
@@ -101,5 +103,29 @@ export function expression(b, hero, profile) {
     // 只翻转深度，屏幕上三角形绕序不变。眼白留在原处。
     eye.scale.set(1, open, dazed ? -1 : 1);
     eye.position.z = dazed ? p.turn - BONES[B.eyes][4] : BONES[B.eyes][4] - tuck;
+  };
+}
+
+/**
+ * 带贴图的新角色。眼皮是三根骨头撑起的一张弧面：闭多少就展开多少，全睁时缩到脸皮后面。
+ * 下巴绕着耳根转，口腔是真的，张嘴就看得见牙和舌头。表情表和老角色共用，幅度在 SKIN 里。
+ */
+export function skinFace(b, kind, profile) {
+  const K = SKIN[kind], J = jointsOf(kind), hero = kind === 'player', a = [...poses.idle], lids = [B.upper, B.eyes, B.lower];
+  let wide = 0;
+  return function face(dt, st, t, blink, talk = 0) {
+    const name = mood(st, hero || profile && !profile.duty, profile), q = profile?.poses?.[name] || poses[name] || poses.idle, dazed = name === 'dizzy', breath = name === 'pant' ? Math.sin(t * F.breathe) * F.puff : 0;
+    for (let i = 0; i < a.length; i++) a[i] = damp(a[i], q[i], F.follow, dt);
+    // 晕的时候眼皮一沉一沉地往下耷
+    const shut = blink && !dazed ? 1 : dazed ? SKIN.droop + SKIN.sway * Math.sin(t * F.daze) : 1 - a[3] < K.squint ? 0 : clamp(1 - a[3], 0, 1);
+    for (const i of lids) { b[i].scale.y = Math.max(shut, .001); b[i].position.z = J[i][2] + (shut > .02 ? (1 - shut) * SKIN.lid.out : -SKIN.lid.in); }
+    // 说话时一张一合，快慢两拍叠在一起，不像打拍子
+    const say = talk > 0 ? Math.abs(Math.sin(t * SKIN.talk.beat[0]) * .6 + Math.sin(t * SKIN.talk.beat[1]) * .4) : 0; wide = damp(wide, say * K.open, F.follow * 1.6, dt);
+    const gape = clamp((a[4] + breath) * K.jaw, 0, K.open); b[B.jaw].rotation.x = talk > 0 ? Math.min(K.open, gape * .4 + wide) : Math.max(wide, gape);
+    for (let s = -1; s <= 1; s += 2) {
+      const brow = b[s > 0 ? B.browL : B.browR], lip = b[s > 0 ? B.lipL : B.lipR], i = s > 0 ? B.browL : B.browR, j = s > 0 ? B.lipL : B.lipR;
+      brow.position.y = J[i][1] + clamp(a[s > 0 ? 0 : 1] * K.brow, K.down, K.up); brow.rotation.z = s * clamp(a[2] * K.arch, -K.turn, K.turn);
+      lip.position.set(J[j][0] + s * clamp(a[7] * K.wide, -K.lift, K.lift), J[j][1] + clamp(a[s > 0 ? 5 : 6] * K.lip, -K.lift, K.lift), J[j][2]);
+    }
   };
 }

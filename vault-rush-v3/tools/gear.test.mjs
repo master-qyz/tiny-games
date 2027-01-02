@@ -23,9 +23,9 @@ test('原骨架、站高和面宽', () => {
   const g = setup('player').mesh.geometry, p = g.attributes.position;
   let w = 0, h = 0;
   for (const [a, b] of g.userData.parts.head) for (let i = a; i < b; i++) { w = Math.max(w, Math.abs(p.getX(i))); h = Math.max(h, p.getY(i)); }
-  assert.ok(w * 2 <= .67 && Math.abs(h - 1.95) < .001, [w, h].join());
+  assert.ok(w * 2 <= .67 && Math.abs(h - 1.966) < .002, [w, h].join());
 });
-for (const [kind, caps] of [['player', [5700, 3000, 1600, 300]], ['guard', [5000, 2600, 1600, 220]]]) {
+for (const [kind, caps] of [['player', [6100, 5900, 2450, 440]], ['guard', [5000, 2600, 1600, 220]]]) {
   test(kind + ' 三档各一张网，投影只切绘制区间，所有权重和为一', () => {
     for (let [j, q] of [1, .74, .5].entries()) {
       const { mesh: m } = setup(kind, q), g = m.geometry, { skinWeight: w, skinIndex: idx } = g.attributes;
@@ -64,10 +64,11 @@ for (const [kind, caps] of [['player', [5700, 3000, 1600, 300]], ['guard', [5000
 }
 test('撞墙后先挤脸再转圈，脱离后放松。保安醒来会瞪眼', () => {
   const p = setup('player'), b = p.mesh.skeleton.bones;
-  run(p, { bump: { r: { t: .05 }, dizzy: 1 } }); assert.ok(b[B.upper].scale.y < .5);
-  run(p, { bump: { dizzy: .5 } }); assert.ok(b[B.eyes].scale.z < 0);
-  run(p, { bump: { holdK: .001 }, gaze: .8 }); assert.ok(b[B.eyes].scale.z > 0 && b[B.eyes].position.x > 0 && b[B.upper].scale.y > .95);
-  run(p, { grabbed: true, stun: true }); assert.ok(b[B.upper].scale.y > 1);
+  // 猫老板的眼皮是展开来盖住眼睛的：1 全闭，接近 0 全睁
+  run(p, { bump: { r: { t: .05 }, dizzy: 1 } }); assert.ok(b[B.upper].scale.y > .9);
+  run(p, { bump: { dizzy: .5 } }); assert.ok(b[B.upper].scale.y > .5 && b[B.upper].scale.y < 1 && b[B.jaw].rotation.x > .05);
+  run(p, { bump: { holdK: .001 } }); assert.ok(b[B.upper].scale.y < .01 && b[B.jaw].rotation.x < .01);
+  run(p, { grabbed: true, stun: true }); assert.ok(b[B.upper].scale.y < .01 && b[B.jaw].rotation.x > .15);
   const g = setup('guard'), eye = g.mesh.skeleton.bones[B.upper];
   run(g, { duty: 'nap' }); assert.ok(eye.scale.y < .5); run(g, { duty: 'alert' }); assert.ok(eye.scale.y > 1);
   run(g, { duty: 'chase', elapsed: 5 }); assert.ok(eye.scale.y < 1); run(g, { stun: true }); assert.ok(g.mesh.skeleton.bones[B.eyes].scale.z < 0);
@@ -79,7 +80,7 @@ test('六套试装、换色、满包和街上二十骨', () => {
     for (const hood of ['red', 'old', 'gold']) {
       a.setGear({ ...gear, hood }); a.setBag(1); run(a, { action: 'jump' });
       assert.equal(a.setGear({ ...gear, hood }), false); ranks.add(a.plan.rank);
-      const g = a.mesh.geometry; colors.add(g.attributes.color.array.join());
+      const g = a.mesh.geometry; colors.add(a.mesh.material.uuid); assert.equal(a.mesh.material, g.userData.mat);
       for (const id of ['head', 'backpack', 'vest', 'shoes', 'gloves', 'tail']) assert.ok(g.userData.parts[id]?.length);
     }
     assert.equal(colors.size, 3); dressPlayer(gear);
@@ -98,7 +99,7 @@ test('旧模型开关互不污染，同一种子复现同一肤色', () => {
 
 test('伙计的四档头和投影各换一次，老街二十骨，表情只动骨骼', async () => {
   assert.ok(cast.on);
-  for (const [kind, key] of [['runner', 'rabbit'], ['muscle', 'bear'], ['smith', 'raccoon']]) {
+  for (const [kind, key] of [['muscle', 'bear'], ['smith', 'raccoon']]) {
     const read = async (id) => (await import('../src/art/gpt/' + key + id + '.js')).default;
     const body = (d) => d.tris - d.parts.find((p) => p.n === 'head').tris;
     const shadow = body(await read('CastShadow')) + (await read('HeadShadow')).tris;
@@ -116,6 +117,18 @@ test('伙计的四档头和投影各换一次，老街二十骨，表情只动�
       [near.index, ...Object.values(near.attributes)].forEach((v, j) => { assert.equal(v.array, snap[j][0]); assert.equal(v.version, snap[j][1]); assert.deepEqual(v.array, snap[j][2]); });
     }
     for (const q of [0, 1]) assert.ok(dataOf(key, q).si.every((x) => x < 20));
+  }
+});
+
+test('带贴图的猫和兔子：一次绘制、装备指到白块、胳膊和身体分成两件', async () => {
+  const { restOf } = await import('../src/art/castSkin.js'), { Vector3 } = await import('three'), { SKIN } = await import('../src/data/tune/skin.js');
+  for (const kind of ['player', 'runner']) for (const lod of [1, .74, .5]) {
+    const a = setup(kind, lod), m = a.mesh, g = m.geometry, uv = g.attributes.uv; assert.ok(uv && m.material.map && !g.groups.length && g.index.array.every((i) => i < uv.count), kind);
+    a.closeUp(); assert.notEqual(m.geometry, g); assert.ok(m.geometry.attributes.uv); assert.equal(m.material, m.geometry.userData.mat); assert.ok(draw(m.geometry) < 14000);
+    // 胳膊和身体是分开的两件：每个点要么全归胳膊，要么一点不沾，举手时衣服不会被扯
+    const A = m.geometry.attributes, arm = (k) => k >= B.armL && k <= B.handR; let on = 0; for (let i = 0; i < A.position.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (arm(A.skinIndex.getComponent(i, j))) w += A.skinWeight.getComponent(i, j); assert.ok(w < .001 || w > .999, `${kind} ${lod} 第 ${i} 点有一半跟着胳膊`); on += w > .5; } assert.ok(on > 200);
+    // 断口封好、藏在肩里：胳膊那头的圆封口到转轴的距离处处差不多，怎么转都堵得住
+    const R = restOf(kind); assert.equal(R.length, 32); assert.ok(R[B.armL][1] > R[B.foreL][1] && new Vector3(...R[B.armL]).distanceTo(new Vector3(...R[B.foreL])) > .1); assert.ok(SKIN.hug.gap > 0);
   }
 });
 

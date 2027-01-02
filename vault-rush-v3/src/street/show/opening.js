@@ -108,7 +108,7 @@ export default function opening(S) {
       // 猫：突然安静下来，踮着脚，轻轻地
       await beat('cat'); cap(null); cam.to(S4, 0); snd(S, 'snore', null, { vol: .35 }); const fx = Math.sin(FACE), fz = Math.cos(FACE); put(A, CATSEAT[0] + fx * 2.9 + fz * .3, CATSEAT[1] + fz * 2.9 - fx * .3, FACE + PI + .1); A.act('hold', null); await beat('cat', .15);
       { const ax = A.x, az = A.z, tx = CATSEAT[0] + fx * (REACH + .1), tz = CATSEAT[1] + fz * (REACH + .1); for (const i of [0, 1, 2]) { snd(S, 'step', null, { vol: .16 }); await x.tween(.28, (k) => { const u = (i + easeInOut(k)) / 3; A.x = lerp(ax, tx, u); A.z = lerp(az, tz, u); A.y = Math.sin(k * PI) * .05; }, null); } } await x.wait(.1);
-      snd(S, 'boing', 'popup', { vol: .4, rate: 1.7 }); const f = new Stick(folk, P.mark(3), me, B.head, [0, HY + .15, .352], -.24); sticks.push(f); P.mark(3).visible = true; f.k = .6; x.tween(.2, (k) => { f.k = lerp(.6, 1, k); }, easeOutBack).catch(() => {}); A.walk([CATSEAT[0] + 5, CATSEAT[1] + 3.2], { speed: 3.4, act: 'hold' }); cam.to(S4B, .3); await x.wait(.55);
+      snd(S, 'boing', 'popup', { vol: .4, rate: 1.7 }); const f = new Stick(folk, P.mark(3), me, B.head, me.spec.frame ? [0, HY + .28, .268] : [0, HY + .15, .352], me.spec.frame ? -.62 : -.24); sticks.push(f); P.mark(3).visible = true; f.k = .6; x.tween(.2, (k) => { f.k = lerp(.6, 1, k); }, easeOutBack).catch(() => {}); A.walk([CATSEAT[0] + 5, CATSEAT[1] + 3.2], { speed: 3.4, act: 'hold' }); cam.to(S4B, .3); await x.wait(.55);
       me.act('sit', null); snd(S, 'tick', 'click', { vol: .5 }); cap(L('……猫，也买了。', '...The cat: bought.')); snd(S, 'catbell', 'tick', { vol: .5, delay: .3 }); await x.wait(.6); me.look({ x: CATSEAT[0] + 3, z: CATSEAT[1] + 2 });
     },
 

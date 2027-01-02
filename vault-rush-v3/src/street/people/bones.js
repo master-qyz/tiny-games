@@ -16,6 +16,9 @@ const ROOT = NB, W = new Float64Array((NB + 1) * 12), L = new Float64Array(9), R
 const rot = new Float64Array(3), pos = new Float64Array((NB + 1) * 3), size = new Float64Array(3);
 // 静止偏移只读一次，动起来只改根、胯、肩宽和嘴。
 for (let i = 0; i < NB; i++) pos.set(BONES[i].slice(2, 5), i * 3);
+const BASE = pos.slice(0, NB * 3); let worn = null;
+/** 换身材：带贴图的新角色（spec.frame）关节位置不一样，轮到谁就换成谁的 */
+const wear = (f) => { if (worn !== f) { worn = f; pos.set(f ? f.off : BASE); } };
 /** 局部变换（欧拉角 XYZ，和 three 一样）乘到上一级，写进第 i 块 */
 function put(i, p, scaled = false) {
   const j = i * 3, px = pos[j], py = pos[j + 1], pz = pos[j + 2];
@@ -34,23 +37,23 @@ function put(i, p, scaled = false) {
 
 /**
  * T 姿势；g 步态 { ph 步相, sp 速度（米/秒）, t 钟, blink <0 就闭眼, talk 嘴张多大 0–1 }；at { x, y, z, yaw, s 大小 }；
- * spec { scale 高矮, bulk 胖瘦, head 头放大几倍（小孩）, tail 有没有真尾巴 }。结果：20 个 4×4 写进 out[off…]
+ * spec { scale 高矮, bulk 胖瘦, head 头放大几倍（小孩）, tail 有没有真尾巴, frame 自己的身材 }。结果：20 个 4×4 写进 out[off…]
  */
 export function solve(T, g, at, spec, out, off) {
-  const { ph, t } = g, w = clamp(g.sp / 2.2, 0, 1), run = smooth(clamp((g.sp - 3.4) / 2.6, 0, 1)), s = Math.sin(ph), c = Math.cos(ph), idle = 1 - w, K = spec.scale * at.s, sit = T[I.sit], cr = T[I.crouch], tip = T[I.tip], bulk = spec.bulk;
+  const { ph, t } = g, w = clamp(g.sp / 2.2, 0, 1), run = smooth(clamp((g.sp - 3.4) / 2.6, 0, 1)), s = Math.sin(ph), c = Math.cos(ph), idle = 1 - w, K = spec.scale * at.s, sit = T[I.sit], cr = T[I.crouch], tip = T[I.tip], F = spec.frame || null, bulk = F ? 1 : spec.bulk, arm = F ? F.arm : .235 * bulk, A0 = F ? F.abs : R0; wear(F);
   // 根：先扑倒、侧躺，再转到朝向
   rot[0] = T[I.pitch]; rot[1] = 0; rot[2] = T[I.roll]; size[0] = size[1] = size[2] = K; pos[ROOT * 3] = at.x; pos[ROOT * 3 + 1] = at.y + T[I.hop] * K; pos[ROOT * 3 + 2] = at.z; put(ROOT, -1, true); { const cy = Math.cos(at.yaw + T[I.spin]), sy = Math.sin(at.yaw + T[I.spin]), o = ROOT * 12; for (let k = 0; k < 9; k += 3) { const x = W[o + k], z = W[o + k + 2]; W[o + k] = x * cy + z * sy; W[o + k + 2] = -x * sy + z * cy; } }
-  const cth = Math.acos(clamp(1 - cr / .48, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * (1.45 + T[I.tuck]), A = w * (.62 + run * .38), Kn = w * (.75 + run * .85), kick = T[I.kick];
+  const cth = Math.acos(clamp(1 - cr / (F ? F.legs : .48), -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * (1.45 + T[I.tuck]), A = w * (.62 + run * .38), Kn = w * (.75 + run * .85), kick = T[I.kick];
   const bob = w * (.018 * Math.cos(ph * 2) + run * .055 * (.5 + .5 * Math.cos(ph * 2 - .6))) - w * .012, breath = Math.sin(t * 2.1) * .006 * idle, lean = T[I.lean] + w * .05 + run * .17, hz = c * .045 * w * (1 - run * .4) + T[I.sway], cy = s * .26 * w + T[I.twist], cz = -hz * 1.3;
-  rot[0] = lean * .35; rot[1] = -s * .16 * w + T[I.hipY]; rot[2] = hz; pos[B.hips * 3] = s * .02 * w + Math.sin(t * .9) * .008 * idle; pos[B.hips * 3 + 1] = .56 + bob - cr - sit * .02 + tip * .05; put(B.hips, ROOT);
+  rot[0] = lean * .35; rot[1] = -s * .16 * w + T[I.hipY]; rot[2] = hz; pos[B.hips * 3] = s * .02 * w + Math.sin(t * .9) * .008 * idle; pos[B.hips * 3 + 1] = (F ? F.hip : .56) + bob - cr - sit * .02 + tip * .05; put(B.hips, ROOT);
   rot[0] = lean * .65 + Math.sin(ph * 2) * .02 * w; rot[1] = cy; rot[2] = cz; size[0] = size[2] = 1; size[1] = 1 + breath * 2; put(B.chest, B.hips, true);
   const H = spec.head || 1;
   rot[0] = T[I.headX] - lean * .72 + Math.sin(ph * 2 + .8) * .025 * w; rot[1] = clamp(T[I.headY] - cy * .8 + Math.sin(t * .53) * .12 * idle * T[I.gaze],-1.2,1.2); rot[2] = T[I.headZ] - cz * .7 + Math.sin(t * 1.1) * .02 * idle; size[0] = size[1] = size[2] = H; put(B.head, B.chest, true);
   const sw = .62 * w + run * .42;
-  rot[0] = -(T[0] - s * sw * T[3]); rot[1] = 0; rot[2] = T[1] + breath * 3; pos[B.armL * 3] = .235 * bulk; put(B.armL, B.chest);
+  rot[0] = -(T[0] - s * sw * T[3]); rot[1] = 0; rot[2] = T[1] + breath * 3; pos[B.armL * 3] = arm; put(B.armL, B.chest);
   rot[0] = -(T[2] + run * .95 * T[3] + Math.max(0,-s) * .25 * w * T[3]); rot[1] = 0; rot[2] = 0; put(B.foreL, B.armL);
   rot[0] = T[I.wristL]; rot[1] = 0; rot[2] = 0; put(B.handL, B.foreL);
-  rot[0] = -(T[4] + s * sw * T[7]); rot[1] = 0; rot[2] = -T[5] - breath * 3; pos[B.armR * 3] = -.235 * bulk; put(B.armR, B.chest);
+  rot[0] = -(T[4] + s * sw * T[7]); rot[1] = 0; rot[2] = -T[5] - breath * 3; pos[B.armR * 3] = -arm; put(B.armR, B.chest);
   rot[0] = -(T[6] + run * .95 * T[7] + Math.max(0,s) * .25 * w * T[7]); rot[1] = 0; rot[2] = 0; put(B.foreR, B.armR);
   rot[0] = T[I.wristR]; rot[1] = 0; rot[2] = 0; put(B.handR, B.foreR);
   const lx = -s * A - thigh, rx = s * A - thigh - kick * idle, kl = .06 * w + Kn * Math.max(0, c) ** 1.3 + knee, kr = .06 * w + Kn * Math.max(0, -c) ** 1.3 + knee + Math.max(0, -kick), z = .05 + cr * .6 + T[I.open];
@@ -63,15 +66,18 @@ export function solve(T, g, at, spec, out, off) {
   const jig = Math.sin(ph * 2 + .5) * .1 * w + T[I.hop] * .3;
   rot[0] = jig * .3; rot[1] = 0; rot[2] = -s * .05 * w; put(B.bag, B.chest);
   rot[0] = -jig * .5 - run * .28 + Math.sin(t * 1.7) * .02; rot[1] = 0; rot[2] = 0; put(B.ear, B.head);
-  rot[0] = 0; rot[1] = 0; rot[2] = 0; size[0] = size[2] = 1; size[1] = g.blink < 0 || T[I.shut] > .5 ? .1 : 1; put(B.eyes, B.head, true);
+  rot[0] = 0; rot[1] = 0; rot[2] = 0; size[0] = size[2] = 1; size[1] = g.blink < 0 || T[I.shut] > .5 ? .1 : 1;
+  if (F) { const shut = size[1] < 1; size[1] = shut ? 1 : .001; pos[B.eyes * 3 + 2] = F.off[B.eyes * 3 + 2] - (shut ? 0 : F.lid.in); } // 新模型的眼皮是另一片，闭眼时才展开
+  put(B.eyes, B.head, true);
   if (spec.tail) { rot[0] = -.12 * w - run * .5 + Math.sin(t * 1.3) * .05; rot[1] = Math.sin(t * 1.9) * .16 * idle - s * .3 * w; rot[2] = Math.sin(t * 2.6) * .07 * idle; put(B.tail, B.hips); } else for (let k = 0; k < 12; k++) W[FLOOR * 12 + k] = W[ROOT * 12 + k];
   const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS;
-  rot[0] = 0; rot[1] = 0; rot[2] = 0; pos[MOUTH * 3] = lp[0]; pos[MOUTH * 3 + 1] = lp[1] - R0[B.head * 3 + 1]; pos[MOUTH * 3 + 2] = lp[2]; size[0] = m > .02 ? .8 + m * .2 : .001; size[1] = m > .02 ? .25 + m * .75 : .001; size[2] = m > .02 ? 1 : .001; put(MOUTH, B.head, true);
+  if (F) { rot[0] = (g.talk || 0) * F.open; rot[1] = rot[2] = 0; put(MOUTH, B.head); } else {
+  rot[0] = 0; rot[1] = 0; rot[2] = 0; pos[MOUTH * 3] = lp[0]; pos[MOUTH * 3 + 1] = lp[1] - A0[B.head * 3 + 1]; pos[MOUTH * 3 + 2] = lp[2]; size[0] = m > .02 ? .8 + m * .2 : .001; size[1] = m > .02 ? .25 + m * .75 : .001; size[2] = m > .02 ? 1 : .001; put(MOUTH, B.head, true); }
   for (let i = 0; i < NB; i++) {
     // 静止位置顺着骨头表读。两条胳膊的横向距离随肩宽变，嘴和脚下借来的骨头单算。
-    const o = i * 12, q = off + i * 16, j = i * 3; let a = R0[j], b = R0[j + 1], d = R0[j + 2];
+    const o = i * 12, q = off + i * 16, j = i * 3; let a = A0[j], b = A0[j + 1], d = A0[j + 2];
     if (i >= B.armL && i <= B.handR) a *= bulk;
-    else if (i === MOUTH) { a = lp[0]; b = lp[1]; d = lp[2]; } else if (i === FLOOR && !spec.tail) a = b = d = 0;
+    else if (i === MOUTH && !F) { a = lp[0]; b = lp[1]; d = lp[2]; } else if (i === FLOOR && !spec.tail) a = b = d = 0;
     out[q] = W[o]; out[q + 1] = W[o + 1]; out[q + 2] = W[o + 2]; out[q + 3] = 0; out[q + 4] = W[o + 3]; out[q + 5] = W[o + 4]; out[q + 6] = W[o + 5]; out[q + 7] = 0; out[q + 8] = W[o + 6]; out[q + 9] = W[o + 7]; out[q + 10] = W[o + 8]; out[q + 11] = 0;
     out[q + 12] = W[o + 9] - W[o] * a - W[o + 3] * b - W[o + 6] * d; out[q + 13] = W[o + 10] - W[o + 1] * a - W[o + 4] * b - W[o + 7] * d; out[q + 14] = W[o + 11] - W[o + 2] * a - W[o + 5] * b - W[o + 8] * d; out[q + 15] = 1;
   }
@@ -81,4 +87,4 @@ export const vanish = (out, off) => { out.fill(0, off, off + NB * 16); for (let 
 /** 静止姿势下的一点 (x, y, z) 跟着第 bone 块骨头现在在哪 → 写进 v */
 export function follow(out, off, bone, x, y, z, v) { const q = off + bone * 16; return v.set(out[q] * x + out[q + 4] * y + out[q + 8] * z + out[q + 12], out[q + 1] * x + out[q + 5] * y + out[q + 9] * z + out[q + 13], out[q + 2] * x + out[q + 6] * y + out[q + 10] * z + out[q + 14]); }
 /** 静止姿势下两只手心、头顶在哪 */
-export const PALM = { L: (bulk) => [.235 * bulk, .53, .01], R: (bulk) => [-.235 * bulk, .53, .01] }, CROWN = [0, HY + .42, 0];
+export const PALM = { L: (q) => (q.frame ? q.frame.palm.slice() : [.235 * q.bulk, .53, .01]), R: (q) => { const p = PALM.L(q); p[0] *= -1; return p; } }, CROWN = [0, HY + .42, 0];

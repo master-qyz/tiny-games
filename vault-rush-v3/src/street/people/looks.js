@@ -2,6 +2,8 @@
 // 外形键：'wang' 有名有姓的 · 'n:auntie:31:straw' 公用街坊（体型:种子:打扮）· 后面可以跟 '+3'（店升到三级换的小东西）和 '#broom'（手里的东西，props.js）
 import { buildCharacter, LOD, SHADE } from '../../art/characterParts.js';
 import { buildHero, gearPlan } from '../../art/characterGear.js';
+import { skinned } from '../../art/characterCast.js';
+import { frameOf, blank } from '../../art/castSkin.js';
 import { Kit, withDetail } from '../../art/kit.js';
 import { toyTier } from '../../art/toyShader.js';
 import { KINDS } from '../../art/characterKit.js';
@@ -70,11 +72,11 @@ export function rowOf(key) {
   rows.set(id, r); return r;
 }
 /** 骨头要用的几样：高矮、胖瘦、头多大、有没有真尾巴 */
-export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, ghost: !!r.ghost, lips: lipOf(r.id || r.kind) || lipsOf(r.id) }; }
+export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, frame: r.stock && !r.ghost && skinned(r.stock[0]) ? frameOf(r.stock[0]) : null, ghost: !!r.ghost, lips: lipOf(r.id || r.kind) || lipsOf(r.id) }; }
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
-const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, F = Float32Array;
+const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉、嘴角归头，下巴借用嘴那块骨，眼皮归眼 */ EXTRA = { 25: 2, 26: 2, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2 }, F = Float32Array;
 let gear = null; const raw = new Map(), geos = new Map(), users = new WeakMap();
 // 失效后马上让出名字。街上和头版可能还在用同一份，等最后一个网格换下它再放显存。
 function forget(id, g) { geos.delete(id); if (!users.has(g)) g.dispose(); }
@@ -111,10 +113,10 @@ const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), 
 /** 现成角色的顶点：主角按装备拼，伙计按种类拿。主角专用的那几块骨头并到胸口、胯上，嘴和地也不借给它们 */
 function stock(row, q) {
   const [kind, color] = row.stock, lod = toyTier.lod; let g; toyTier.lod = q ? .74 : .5; try { g = kind === 'player' ? buildHero({ ...gearPlan(gear?.levels || null), street: true }) : buildCharacter(kind, color, 0, false, true); } finally { toyTier.lod = lod; }
-  const A = g.attributes, sh = g.userData.shade, n = sh ? sh[0] : g.index.count, si = new Uint16Array(A.skinIndex.array); for (let i = 0; i < si.length; i++) si[i] = PARENT[si[i]] ?? (si[i] === 16 ? 1 : si[i]);
-  const out = { pos: A.position.array, nor: A.normal.array, col: A.color.array, pbr: A.pbr.array, si, sw: A.skinWeight.array, idx: new Uint32Array(g.index.array.slice(0, n)), shade: sh ? g.index.array.slice(sh[0], sh[0] + sh[1]) : null }; g.dispose(); return out;
+  const A = g.attributes, sh = g.userData.shade, n = sh ? sh[0] : g.index.count, si = new Uint16Array(A.skinIndex.array); for (let i = 0; i < si.length; i++) si[i] = PARENT[si[i]] ?? EXTRA[si[i]] ?? (si[i] === 16 ? 1 : si[i]);
+  const out = { pos: A.position.array, nor: A.normal.array, col: A.color.array, pbr: A.pbr.array, si, sw: A.skinWeight.array, idx: new Uint32Array(g.index.array.slice(0, n)), shade: sh ? g.index.array.slice(sh[0], sh[0] + sh[1]) : null }; if (A.uv) { out.uv = A.uv.array; out.mat = g.userData.mat; } g.dispose(); return out;
 }
-const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) => { const o = new T(x.length + y.length); o.set(x); o.set(y, x.length); return o; }, n = a.pos.length / 3, idx = new Uint32Array(a.idx.length + b.idx.length); idx.set(a.idx); for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n; return { pos: cat(a.pos, b.pos), nor: cat(a.nor, b.nor), col: cat(a.col, b.col), pbr: cat(a.pbr, b.pbr), si: cat(a.si, b.si, Uint16Array), sw: cat(a.sw, b.sw), idx, shade: a.shade }; };
+const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) => { const o = new T(x.length + y.length); o.set(x); o.set(y, x.length); return o; }, n = a.pos.length / 3, idx = new Uint32Array(a.idx.length + b.idx.length); idx.set(a.idx); for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n; return { pos: cat(a.pos, b.pos), nor: cat(a.nor, b.nor), col: cat(a.col, b.col), pbr: cat(a.pbr, b.pbr), si: cat(a.si, b.si, Uint16Array), sw: cat(a.sw, b.sw), idx, shade: a.shade, ...(a.uv ? { uv: cat(a.uv, blank(b.pos.length / 3)), mat: a.mat } : null) }; };
 /** 一个人的顶点数据。q 0 远处 / 1 近处；peek 只看缓存里有没有 */
 export function dataOf(key, q = 0, peek = false) {
   const id = q + key, had = raw.get(id); if (had) { raw.delete(id); raw.set(id, had); return had; } if (peek) return null;
@@ -125,6 +127,7 @@ export function dataOf(key, q = 0, peek = false) {
 export function geoOf(key, q = 1, peek = false) {
   const id = q + key; let g = geos.get(id); if (g) { geos.delete(id); geos.set(id, g); return g; } if (peek) return null; const d = dataOf(key, q); raw.delete(id); const v = d.cast ? [d, d.cast] : [d], cat = (n, T = F) => { const o = new T(v.reduce((s, x) => s + x[n].length, 0)); let k = 0; for (const x of v) { o.set(x[n], k); k += x[n].length; } return o; };
   g = new THREE.BufferGeometry(); for (const [n, a, s, T] of [['pos', 'position', 3], ['nor', 'normal', 3], ['col', 'color', 3], ['pbr', 'pbr', 3], ['si', 'skinIndex', 4, Uint16Array], ['sw', 'skinWeight', 4]]) g.setAttribute(a, new THREE.BufferAttribute(cat(n, T), s));
+  if (d.uv) { g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2)); g.userData.mat = d.mat; }
   const sh = d.shade || [], idx = new Uint32Array(d.idx.length + sh.length); idx.set(d.idx); idx.set(sh, d.idx.length); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (sh.length) { g.setDrawRange(0, d.idx.length); g.userData.shade = [d.idx.length, sh.length]; } g.userData.shared = true;
   geos.set(id, g); trim(g); return g;
 }

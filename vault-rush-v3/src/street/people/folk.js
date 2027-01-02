@@ -154,7 +154,7 @@ export class Folk {
       }
       p.form(step); const rig = near ? C.near[p.slot].rig : C.rig, out = rig.boneMatrices, off = near ? 0 : p.i * NB * 16; rig.dirty = true; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
       if (p.id === 'smith' && p.e.act === 'weigh' && p.home0) seatBoots(out, off, p.cur[I.sit], p.e.seat ? 0 : p.y);
-      if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec.bulk), r = q.r ||= PALM.R(p.spec.bulk); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
+      if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec), r = q.r ||= PALM.R(p.spec); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
     if (C.changed) C.pack(this.people);
   }

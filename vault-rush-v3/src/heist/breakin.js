@@ -136,7 +136,7 @@ export class BreakIn {
   /** 门外咚的一声：灰掉下来，全场一哆嗦 */
   thud(k = 1) { const S = this.S, f = this.f; S.engine.shake(0.5 * k); this.snd('ram', 0.7, { rate: 1.25 }); this.snd('clank', 0.5, { delay: 0.08 }); S.people.jolt(); S.door.rattle(3, S.t); for (let i = 0; i < 4; i++) S.fx.emit('dust', _c.set(f.x + (i / 3 - 0.5) * f.w * 0.8, 2.3, f.z + 0.25), 3, { speed: 0.8, up: 0.3, size: 0.34 }); }
   /** 头顶冒一句（不是主角说的）：at 在哪、多高 */
-  bubble(text, at, y) { this.e.st.textContent = text; this.sayAt = { x: at.x, y, z: at.z }; this.su = this.sw = this.sh = 0; this.sk = 0.82; this.e.say.hidden = false; }
+  bubble(text, at, y) { this._mouth(text, at); this.e.st.textContent = text; this.sayAt = { x: at.x, y, z: at.z }; this.su = this.sw = this.sh = 0; this.sk = 0.82; this.e.say.hidden = false; }
   hush() { this.e.say.hidden = true; }
 
   // ---------------------------------------------------------------- 全套才有的零碎：填单子的、躲绿植的、泼了的咖啡、横幅、柜台上按错的东西
@@ -202,7 +202,9 @@ export class BreakIn {
     if (this.full) S.audio.loop('engine', this.rev || 0, { rate: q < 0 ? 0.8 + (this.rev || 0) * 1.3 : 0.7 });
     S.light.torchK = t >= T.cut && t < T.back ? 0.25 : 1; this._shot(t); if (t < T.cut) A.late?.(this, t, q); this._ui(rawDt, this.full ? T.end - 0.5 : T.end - 0.42); if (t >= T.end) this.finish(false);
   }
-  _say(text, k) { this.e.st.textContent = text; this.sayAt = null; this.sk = k; this.su = this.sw = this.sh = 0; this.e.say.hidden = false; }
+  /** 话是谁说的，谁的嘴动：离气泡最近的那个人 */
+  _mouth(text, at) { let who = null, near = .9; for (const a of [this.S.player, ...this.S.crew.list]) { const p = a.pos || a, d = Math.hypot(p.x - at.x, p.z - at.z); if (d < near) { near = d; who = a; } } who?.ch.speak(text); }
+  _say(text, k) { this.S.player.ch.speak(text); this.e.st.textContent = text; this.sayAt = null; this.sk = k; this.su = this.sw = this.sh = 0; this.e.say.hidden = false; }
   /** 镜头切走：门、车、主角摆成演完的样子，道具里只留柜台上那几样 */
   _stage() { const S = this.S, L = this.land; S.door.smash(); this.van(0, 1, 1); S.van.speed = 0; this.hero(L.x, 0, L.z, 0, null); for (const o of this.P.root.children) if (o.name !== 'bk:shrub' && !this.x?.wrong?.some((e) => e.m === o || e.m.userData.stand === o)) o.visible = false; if (this.st.h) this.st.h.visible = false; }
   /** 减少了动画：直接是演完的样子，停一眼 */
