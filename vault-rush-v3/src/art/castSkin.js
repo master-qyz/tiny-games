@@ -164,14 +164,30 @@ export function dyePart(c, tint) {
   for (let i = 0; i < col.length; i += 3) { q.setRGB(col[i], col[i + 1], col[i + 2]).convertLinearToSRGB(); const o = f(q.r * 255, q.g * 255, q.b * 255); q.setRGB(o[0] / 255, o[1] / 255, o[2] / 255, THREE.SRGBColorSpace).toArray(col, i); }
   return { ...c, col };
 }
-/** 把一张图里的红、奶白、深棕、耳窝四种原色换成别的。tint：{ 部位编号: { red, cream, brown, inner } }，没写的颜色照旧 */
+const KEEP = 16, sorts = new Map();
+/** 分色图：256 格见方，每格记着附近有哪几种原色（1 红 2 奶白 4 深棕 8 耳窝，16 是别动的） */
+const sortsOf = (d) => { let o = sorts.get(d); if (!o) sorts.set(d, o = inflateSync(bytes(d.cls))); return o; };
+/**
+ * 把一张图里的红、奶白、深棕、耳窝四种原色换成别的。tint：{ 部位编号: { red, cream, brown, inner } }，没写的颜色照旧。
+ * 两种颜色相接的那一圈是混色，拆成各占几成再分别换，不然红白之间会冒出一道别的颜色
+ */
 function repaint(im, kind, q, tint) {
   const w = im.width, h = im.height, c = document.createElement('canvas'), m = document.createElement('canvas'); c.width = m.width = w; c.height = m.height = h;
   const g = c.getContext('2d', { willReadFrequently: true }), p = m.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-  const parts = unpack(SETS[kind][q]), tags = Object.keys(tint).map(Number), mix = tags.map((i) => dyer(tint[i])), memo = tags.map(() => new Int32Array(1 << 18)); /* 颜色每档合四级记住，一张大图只真算几千次 */ p.lineWidth = 3; p.lineJoin = 'round';
+  const d = SETS[kind][q], parts = unpack(d), map = sortsOf(d), tags = Object.keys(tint).map(Number), from = [...NAMES.map((k) => SKIN.dye[k]), SKIN.keep], n2 = from.map((o) => o[0] ** 2 + o[1] ** 2 + o[2] ** 2), cut = w / 256; p.lineWidth = w / 170; p.lineJoin = 'round';
+  const to = tags.map((i) => NAMES.map((k, j) => { if (!tint[i][k]) return from[j]; const x = hue.set(tint[i][k]).getHex(); return [x >> 16, x >> 8 & 255, x & 255]; }).concat([SKIN.keep]));
   tags.forEach((i, k) => { const { uv, idx } = parts[i]; p.fillStyle = p.strokeStyle = `rgb(${(k + 1) * 40},0,0)`; p.beginPath(); for (let t = 0; t < idx.length; t += 3) { for (let j = 0; j < 3; j++) { const v = idx[t + j] * 2; p[j ? 'lineTo' : 'moveTo'](uv[v] * w, uv[v + 1] * h); } p.closePath(); } p.stroke(); p.fill(); });
   const D = g.getImageData(0, 0, w, h), a = D.data, tag = p.getImageData(0, 0, w, h).data;
-  for (let i = 0; i < a.length; i += 4) { const k = Math.round(tag[i] / 40) - 1; if (k < 0 || tag[i + 3] < 200) continue; const r = a[i], y = a[i + 1], b = a[i + 2], at = r >> 2 << 12 | y >> 2 << 6 | b >> 2; let v = memo[k][at]; if (!v) { const o = mix[k]((r & 252) + 2, (y & 252) + 2, (b & 252) + 2); v = memo[k][at] = 1 << 24 | o[0] << 16 | o[1] << 8 | o[2]; } a[i] = v >> 16 & 255; a[i + 1] = v >> 8 & 255; a[i + 2] = v & 255; }
+  for (let i = 0; i < a.length; i += 4) {
+    const k = Math.round(tag[i] / 40) - 1; if (k < 0 || tag[i + 3] < 200) continue; const px = i >> 2, set = map[(px / w / cut | 0) * 256 + (px % w / cut | 0)]; if (!set || set === KEEP) continue;
+    const r = a[i], y = a[i + 1], b = a[i + 2]; let best = 1e9, A = -1, B = -1, u = 0, v = 0; const near = (set & 12) === 12, lum = near ? Math.hypot(r, y, b) : 0, [lo, hi] = SKIN.mixed.light, skip = near ? (lum * 2 > lo + hi ? 2 : 3) : -1; // 深棕和耳窝色相一样，只能看明暗
+    for (let j = 0; j < 5; j++) { // 只在这一格有的颜色里找：一种，或者两种按比例混
+      if (!(set >> j & 1) || j === skip || (near && !j && lum < lo * .75)) continue; const o = from[j], oc = o[0] * r + o[1] * y + o[2] * b, one = oc / n2[j], e1 = (r - o[0] * one) ** 2 + (y - o[1] * one) ** 2 + (b - o[2] * one) ** 2; if (e1 < best) { best = e1; A = j; B = -1; u = one; }
+      for (let l = j + 1; l < 5; l++) { if (!(set >> l & 1) || l === skip) continue; const z = from[l], zc = z[0] * r + z[1] * y + z[2] * b, oz = o[0] * z[0] + o[1] * z[1] + o[2] * z[2], det = n2[j] * n2[l] - oz * oz, s = (oc * n2[l] - zc * oz) / det, t = (zc * n2[j] - oc * oz) / det; if (s <= 0 || t <= 0) continue; const e = (r - s * o[0] - t * z[0]) ** 2 + (y - s * o[1] - t * z[1]) ** 2 + (b - s * o[2] - t * z[2]) ** 2 + SKIN.mixed.cost; if (e < best) { best = e; A = j; B = l; u = s; v = t; } }
+    }
+    if (near && B < 0 && A > 1 && A < 4) { const f = Math.min(1, Math.max(0, (lum - lo) / (hi - lo))), P = to[k][2], Q = to[k][3]; u = lum * (1 - f) / Math.sqrt(n2[2]); v = lum * f / Math.sqrt(n2[3]); for (let j = 0; j < 3; j++) a[i + j] = P[j] * u + Q[j] * v; continue; }
+    if (A < 0 || (A === 4 && B < 0)) continue; const P = to[k][A], Q = B < 0 ? P : to[k][B]; if (B < 0) v = 0; else { const LA = Math.sqrt(n2[A]), LB = Math.sqrt(n2[B]), l = u * LA + v * LB, f = Math.min(1, Math.max(0, (v * LB / l - SKIN.mixed.lean) / (1 - 2 * SKIN.mixed.lean))); u = l * (1 - f) / LA; v = l * f / LB; } a[i] = P[0] * u + Q[0] * v; a[i + 1] = P[1] * u + Q[1] * v; a[i + 2] = P[2] * u + Q[2] * v;
+  }
   g.putImageData(D, 0, 0); return c;
 }
 /** 材质：同一角色、同一档、同一套颜色共用一份。tint 见 repaint，null 是原色 */
