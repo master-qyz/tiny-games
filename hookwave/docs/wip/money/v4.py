@@ -15,7 +15,7 @@ class W(V):
     plan='点名的'
     def two(s):
         R=s.R;sk=s.sk;r=lambda *a:R.choice(a);s.src['生卖']+=0
-        m=桶-40                                                      # 沙丁换粗线，剩 10。糖醋那张第四天路上才捡
+        m=桶-40                                                      # 沙丁换粗线，剩 10。糖醋那张不白给，往后出海再捡
         # 头一下午：不够一百二，太阳等着
         m+=sum({'手生':r([桶,桶,桶],[大鲯鳅],[桶,小鱼,桶,小鱼]),'普通':r([大鲯鳅],[大鲯鳅,桶],[大鲯鳅,桶,桶]),'手熟':r([大鲯鳅,大鲯鳅],[大鲯鳅]*3,[大鲯鳅,大鲯鳅,桶])}[sk]);assert m>=120
         m-=120;s.d1=m                                               # 金线轮；肥鱼卖二十，买一串也二十
@@ -50,7 +50,7 @@ def one4(a):
     g.go();return dict(log={n:d for n,d,t in reversed(g.log)},net=g.net_,morn=g.morn,short=g.short,d1=g.d1,d2=g.d2,owe=g.owe,net0=g.net0,dusk=g.dusk,box4=g.box4,stock=getattr(g,'stock',0))
 def sim4(Q,sk,n,**kw):return Q.map(one4,[(sk,i,kw) for i in range(n)],5)
 if __name__=='__main__':
-    n=int(_A[0]) if _A else 200;shop=int(_A[1]) if len(_A)>1 else 1100;ship=int(_A[2]) if len(_A)>2 else 12000
+    n=int(_A[0]) if _A else 200;shop=int(_A[1]) if len(_A)>1 else 1500;ship=int(_A[2]) if len(_A)>2 else 12000
     print('店',shop,'船',ship)
     with Pool(4) as Q:
         for p in(_A[3:] or ('点名的','加露台','船上全买')):
