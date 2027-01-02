@@ -428,7 +428,7 @@ export class FishesView {
     d.still = false; d.jolted = 0; d.heavy = (q.surge ? 0.75 : 1) * (0.7 + 0.7 * k); this.trickle(d, q, w, Math.round(2 + 4 * k), 1.15);
   }
   /** 那一圈光丝每帧跟着鱼嘴走：头被扯到哪儿，它就套在哪儿 */
-  private silk: { d: Doll | null; t: number; life: number; p: Pop } = { d: null, t: 1, life: 0.2, p: { x: 0, y: 0, z: 0, kind: P.silk, r0: 1, r1: 1, a: [1, 0.97, 0.8], b: [1, 0.64, 0.14], al: 1, w: 6.5, rot: 0, up: TOP, free: true, seed: 0 } };
+  private silk: { d: Doll | null; t: number; life: number; p: Pop } = { d: null, t: 1, life: 0.2, p: { x: 0, y: 0, z: 0, kind: P.silk, r0: 1, r1: 1, a: [1, 0.97, 0.8], b: [1, 0.64, 0.14], al: 1, w: 13, rot: 0, up: TOP, free: true, seed: 0 } };
   private halo(dt: number) { const H = this.silk, d = H.d; if (!d || H.t >= 1) return; H.t += dt / H.life; if (H.t >= 1 || !d.of) { H.t = 1; H.d = null; return; } const m = d.mouth, o = d.under > 0.3 ? this.tail : this.over(m.x, m.y, m.z), w = this.st.seaAt(o.x, o.z), p = H.p; p.x = o.x; p.z = o.z; p.y = Math.max(w + 0.1, d.under > 0.3 ? w : m.y); this.fx.pops.hold(p, H.t); }
   private burst(x: number, y: number, z: number, r: number, a: C3, b: C3, n = 8, vx = 0, vz = 0, loud: boolean | 'dots' = false) {
     const h = this.fx.pops; if (loud !== 'dots') { h.add({ x, y, z, vx, vz, kind: P.bang, r0: r * 0.55, r1: r * 1.25, life: 0.18, a: WHITE, b: a, w: 13, rot: rnd() * 6, up: -r * 0.35 }); h.add({ x, y, z, vx, vz, kind: P.rays, r0: r * 0.8, r1: r * 2.6, life: 0.4, a: WHITE, b: a, w: 15, rot: rnd() * 6, up: -r * 0.2 }); if (loud) h.add({ x, y, z, vx, vz, kind: P.rays, r0: r * 1.2, r1: r * 3.6, life: 0.5, t0: 0.05, a: WHITE, b, w: 11, rot: rnd() * 6, up: -r * 0.6 }); } const e = this.st.engine.camera.matrixWorld.elements;
