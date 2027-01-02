@@ -9,10 +9,10 @@
 | `dongci` | 动次 | 0.90 × 0.94 × 1.05，底在 0.00 | 5970 | `FootR`、`Hips`、`ArmL`、`ArmR`、`Head`、`Hat`、`Tail` |
 | `boss` | 橘猫老板，连躺椅带猫 | 1.78 × 1.19 × 1.56，底在 0.00 | 6952 | `Chest`、`ArmL`、`ArmR`、`Head`、`Cat`、`EyesOpen`、`EyesShut` |
 | `mina` | 米娜 | 0.79 × 0.82 × 1.68，底在 0.00 | 4964 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
-| `speaker` | 动次船上的橙音箱 | 0.40 × 0.62 × 0.72，底在 -0.00 | 2494 | `Antenna`、`Cone`、`Ropes` |
-| `dad` | 老爸，能站能坐，年轻和现在两套头发胡子 | 0.58 × 1.12 × 1.86，底在 0.00 | 5948 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`HairOld`、`HairYoung`、`LegL`、`ShinL`、`BootL`、`FootL`、`LegR`、`ShinR`、`BootR`、`FootR` |
-| `dad_young` | 老爸，十二年前，坐着掌舵 | 0.95 × 1.00 × 1.15，底在 0.00 | 4988 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head` |
-| `dad_old` | 老格斯，现在，坐着搓饵 | 0.93 × 1.08 × 1.05，底在 -0.00 | 4976 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Bait`、`Head` |
+| `speaker` | 橙音箱，动次船上那只 | 0.40 × 0.62 × 0.72，底在 -0.00 | 2494 | `Antenna`、`Cone`、`Ropes` |
+| `dad` | 老爸（能站能坐），年轻和现在两套头发胡子 | 0.58 × 1.12 × 1.86，底在 0.00 | 5948 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`HairOld`、`HairYoung`、`LegL`、`ShinL`、`BootL`、`FootL`、`LegR`、`ShinR`、`BootR`、`FootR` |
+| `dad_young` | 老爸（掌舵），十二年前 | 0.95 × 1.00 × 1.15，底在 0.00 | 4988 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head` |
+| `dad_old` | 老格斯（搓饵），老爸现在的样子 | 0.93 × 1.08 × 1.05，底在 -0.00 | 4976 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Bait`、`Head` |
 | `kid_alang` | 五岁的阿浪 | 0.37 × 0.59 × 1.05，底在 0.00 | 4972 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`SlipperL`、`LegR`、`SlipperR` |
 | `kid_nico` | 五岁的妮可 | 0.39 × 0.64 × 1.07，底在 0.00 | 4924 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Camera`、`Head`、`LegL`、`LegR` |
 | `nico` | 妮可，十七岁 | 0.59 × 0.72 × 1.66，底在 0.00 | 4958 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
@@ -66,9 +66,9 @@
 | `soupboat` | 煮汤船 | 5.00 × 1.90 × 2.72，底在 -0.23 | 7868 | `Aunt`、`ArmR`、`Head`、`Ladle`、`Lid` |
 | `mangrove` | 红树林，一棵大的带长枝，一棵小的，一丛根 | 13.22 × 26.78 × 16.00，底在 -3.00 | 9648 | `RootClump`、`TreeBig`、`BranchMid`、`BranchTip`、`TreeMid` |
 | `stilts` | 水上木屋，两间屋，一段栈道 | 6.69 × 18.64 × 9.37，底在 -3.00 | 9860 | `HutA`、`HutB`、`Walk` |
-| `huo` | 霍老板，带冰车 | 还在做 | | |
-| `family` | 赶集的一家子，四口 | 还在做 | | |
-| `odd1` | 怪客人，老船长萨姆、邮差露西 | 还在做 | | |
-| `finds` | 捡到的，绿瓶子、红纸包、菜谱、大金锅、盐堆、木锤、烤面包机 | 还在做 | | |
-| `shopin` | 店里大件，柜台、灶台、鱼缸、盘子墙、吊灯、后窗 | 还在做 | | |
-| `chandlery` | 船行码头，铺子和八样货 | 还在做 | | |
+| `huo` | 霍老板，带冰车 | 3.24 × 3.24 × 1.78，底在 -0.00 | 7212 | `Cart`、`Ice`、`IceRope`、`Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Candy`、`Head`、`IceBit`、`LegL`、`LegR` |
+| `family` | 赶集的一家子，四口 | 1.63 × 3.90 × 1.72，底在 0.00 | 12774 | `Dad`、`Arm_1`、`Head_1`、`Pole`、`Gran`、`Arm_4`、`Head_4`、`Kid`、`Arm_3`、`Crab`、`Head_3`、`Mum`、`Arm_2`、`Head_2` |
+| `odd1` | 怪客人，老船长萨姆、邮差露西 | 1.01 × 2.62 × 1.74，底在 0.00 | 8958 | `Lucy`、`ArmL_Lucy`、`ArmR_Lucy`、`Bag`、`Head_Lucy`、`Sam`、`ArmL_Sam`、`ArmR_Sam`、`Head_Sam` |
+| `finds` | 捡到的，绿瓶子、红纸包、菜谱、大金锅、盐堆、木锤、烤面包机 | 3.79 × 4.98 × 1.32，底在 -0.01 | 8968 | `Bottle`、`BottleFlag`、`GoldPot`、`GoldLid`、`Hammer`、`Recipe`、`RedPack`、`SaltPile`、`Toaster`、`Lever`、`Toast` |
+| `shopin` | 店里大件，柜台、灶台、鱼缸、盘子墙、吊灯、后窗 | 1.50 × 18.23 × 2.13，底在 -0.00 | 12824 | `Counter`、`Bell`、`HangLamp`、`LongStove`、`Fire`、`Pot1`、`Pot2`、`Pot3`、`Pot4`、`Pot5`、`PlateSample`、`PlateWall`、`Plate1`、`Plate2`、`Plate3`、`Plate4`、`Plate5`、`Plate6`、`Plate7`、`Plate8`、`Plate9`、`Plate10`、`Plate11`、`Plate12`、`Plate13`、`Plate14`、`Plate15`、`Plate16`、`Plate17`、`Plate18`、`Plate19`、`Plate20`、`Tank`、`FishSpot`、`Window`、`NailL`、`NailR`、`WinL`、`WinR` |
+| `chandlery` | 船行码头，铺子和八样货 | 3.95 × 8.95 × 3.75，底在 -0.00 | 14552 | `BigCage`、`BigCageDoor`、`Cage`、`CageDoor`、`IceHold`、`HoldLid`、`Lamp`、`Shop`、`Slot1`、`Slot2`、`Slot3`、`Slot4`、`Slot5`、`Slot6`、`ShrimpNet`、`TwinMotor`、`Wheel`、`WheelTurn`、`WireLine` |
