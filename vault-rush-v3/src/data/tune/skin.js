@@ -43,6 +43,8 @@ export const SKIN = {
     lady: { crouch: .14, spread: .95, hug: [1.75, .55, 1.75], grip: [1.02, -.03, .7, .07, .216, -.064, .212] },
     granny: { release: .17, bend: .24, crouch: .023, spread: .61, grip: [1.13, -.54, .42, .11, .22, -.038, .188] },
     wang: { spread: .55, crouch: .105 }, reader: { spread: .52, crouch: .055, grip: [1.22, .23, .52, 0, -.04, .051] },
+    // later：模型做好了、还没换进游戏的
+    chen: { later: true, spread: .5 }, mei: { later: true, spread: .5 }, qiang: { later: true, spread: .5 }, bard: { later: true, spread: .6 }, sun: { later: true, spread: .5 }, bean: { later: true, spread: 1 }, kid: { later: true, spread: .9 }, auntie: { later: true, spread: .7 }, office: { later: true, spread: .55 },
   },
   // 只给同场会撞衫的人备副本。按编号挑，三位经理能有三套。布料原色、近似范围和目标色都按画布的 RGB 记。
   clothes: {

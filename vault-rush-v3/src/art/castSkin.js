@@ -26,7 +26,7 @@ export function enlist(data) {
   return added;
 }
 /** 没登记就沿用旧造型。模型还没做的街坊本来就没有，不报；skin.js 里写了身材却没登记的才是漏了 */
-export function hasSkin(kind) { if (SETS[kind]) return true; if (SKIN.who[kind]) warn(kind, '没有登记，请检查 cast3/street.js 或 cast3/bank.js'); return false; }
+export function hasSkin(kind) { if (SETS[kind]) return true; if (SKIN.who[kind] && !SKIN.who[kind].later) warn(kind, '没有登记，请检查 cast3/street.js 或 cast3/bank.js'); return false; }
 /** 各人的表情幅度、耸肩多少。低面那一批共用一份底子 */
 const tunes = new Map(); export const tuneOf = (kind) => { if (!hasSkin(kind)) return SKIN.lite; let t = tunes.get(kind); if (!t) tunes.set(kind, t = SETS[kind].near === SETS[kind].game ? { ...SKIN.lite, ...SKIN.who[kind] } : SKIN[kind]); return t; };
 /** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */
@@ -43,13 +43,20 @@ export const shrug = (x) => { const k = Math.min(1, Math.max(0, (-pitch(x) - SKI
  * 手抬过肩，肩膀也跟着往上耸、往里收，越靠近胳膊收得越多
  */
 export function rootArms(bones, kind, sides) {
-  const base = THREE.Object3D.prototype.updateMatrix, K = tuneOf(kind).root, rest = restOf(kind);
+  const base = THREE.Object3D.prototype.updateMatrix, K = tuneOf(kind).root, rest = restOf(kind); if (padded(kind)) { pads(bones); sides = sides.map((a) => a.slice(0, 1)); }
   for (const [i, ...mids] of sides) {
     const arm = bones[i], x = arm.position.x, y = arm.position.y, side = Math.sign(x), lift = () => shrug(arm.rotation.x);
     arm.updateMatrix = function () { const k = lift(); this.position.x = x - side * K.in * k; this.position.y = y + K.up * k; base.call(this); };
     if (kind === 'player') guard(bones, rest, arm, side, lift, K);
     mids.forEach((j, n) => { const b = bones[j], f = (n + 1) / 3; b.updateMatrix = function () { const e = arm.rotation, k = lift() * f; this.position.set(x - side * K.in * k, y + K.up * k, arm.position.z); this.rotation.set(pitch(e.x) * f, e.y * f, e.z * f); base.call(this); }; });
   }
+}
+/** 低面那批的肩是整块圆头，四块过渡骨空着，借来垫在膝盖和手肘：只转一半，弯得再深也是圆的。[垫骨, 下一节, 上一节] */
+export const PAD = [[B.shL1, B.shinL, B.thighL], [B.shL2, B.foreL, B.armL], [B.shR1, B.shinR, B.thighR], [B.shR2, B.foreR, B.armR]];
+/** 有没有垫骨：打包时放在膝盖上的才有，贵婆的披肩还要用那四块 */
+export const padded = (kind) => { const R = restOf(kind); return R[B.shL1][1] === R[B.shinL][1]; };
+function pads(bones) {
+  for (const [i, low, up] of PAD) { const b = bones[i], k = bones[low]; bones[up].add(b); b.updateMatrix = function () { this.position.copy(k.position); this.rotation.set(k.rotation.x / 2, k.rotation.y / 2, k.rotation.z / 2); THREE.Object3D.prototype.updateMatrix.call(this); }; }
 }
 const _v = new THREE.Vector3(), _p = [0, 0, 0];
 /** 护肩怎么让胳膊：往旁边抬，外沿跟着掀起来；举过头，往外挪、竖着贴在胳膊外侧。大臂抬 p、外展 z（弧度）→ [转多少, 往外, 往上]，用完就丢，下次还是同一个数组 */
@@ -69,7 +76,7 @@ const frames = new Map();
 export function frameOf(kind) {
   let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
   R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
-  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root };
+  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root, pads: padded(kind) };
   frames.set(kind, f); return f;
 }
 const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };

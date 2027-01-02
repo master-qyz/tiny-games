@@ -73,7 +73,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   const hero = kind === 'player'; let plan = hero ? gearPlan(gear) : null, planKey = hero ? JSON.stringify(plan.L) : '';
   const lod = toyTier.lod, geo = hero ? buildHero(plan) : buildCharacter(kind, color, seed);
   // 新模型的关节按自己的身材放，别人都用公用的骨架。legs 是下蹲时折的那段腿长
-  const skin = skinned(kind), rest = skin ? restOf(kind) : REST, legs = skin && !hero ? rest[B.thighL][1] - rest[B.footL][1] : 0.48;
+  const skin = skinned(kind), rest = skin ? restOf(kind) : REST, legs = skin && !hero ? rest[B.thighL][1] - rest[B.footL][1] : 0.48, dip = Math.min(1, legs / 0.48); // 腿短的蹲得浅，膝盖折的角度才和别人一样
   const bones = (skin ? jointsOf(kind) : BONES.map((b) => b.slice(2, 5))).map(([x, y, z]) => { const b = new THREE.Bone(); b.position.set(x, y, z); return b; });
   BONES.forEach(([, parent], i) => { if (parent >= 0) bones[parent].add(bones[i]); });
   // 不同体格：移动肩、胯关节
@@ -107,6 +107,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
         for (let j = 0; j < b.children.length; j++) if (!b.children[j].isBone) b.children[j].updateMatrixWorld(true);
       }
     };
+    const up = bones.map((b) => bones.indexOf(b.parent)); // 谁长在谁身上按真的来：垫在膝盖、手肘里的骨头不照骨表
     const pose = bones.map(() => new THREE.Matrix4()), last = bones.map(() => new THREE.Matrix4()), out = new THREE.Matrix4();
     skel.update = () => {
       // 被扔出的袋子打中时，插件也会直接改骨头，不能只盯着 animate。
@@ -115,7 +116,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
         if (i === bones.length) return;
       }
       for (let i = 0; i < bones.length; i++) {
-        const parent = prop && i === B.bit ? prop : BONES[i][1], m = last[i].copy(bones[i].matrix);
+        const parent = up[i], m = last[i].copy(bones[i].matrix);
         if (parent < 0) pose[i].copy(m); else pose[i].multiplyMatrices(pose[parent], m);
         out.multiplyMatrices(pose[i], skel.boneInverses[i]).toArray(skel.boneMatrices, i*16);
       }
@@ -226,7 +227,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
 
     // —— 步态
     const s = Math.sin(v.ph), c = Math.cos(v.ph), heavy = st.carry === 'push' || st.carry === 'pull' ? 1 : 0, idle = 1 - w;
-    const A = w * (0.62 + run * 0.38 - heavy * 0.1) * (own?.crouch ? SKIN.steps.stride : 1), Kn = w * (0.75 + run * 0.85) * (own?.crouch ? SKIN.steps.knee : 1), sit = cur[12], cr = cur[11];
+    const A = w * (0.62 + run * 0.38 - heavy * 0.1) * (own?.crouch ? SKIN.steps.stride : 1), Kn = w * (0.75 + run * 0.85) * (own?.crouch ? SKIN.steps.knee : 1), sit = cur[12], cr = own?.crouch ? cur[11] : cur[11] * dip;
     const cth = Math.acos(clamp(1 - cr / legs, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * 1.45; // 下蹲：大腿前抬、小腿后折
     const bL = bones[B.thighL], bR = bones[B.thighR], kL = bones[B.shinL], kR = bones[B.shinR];
     bL.rotation.x = -s * A - thigh; bR.rotation.x = s * A - thigh - footKick * (1 - w);

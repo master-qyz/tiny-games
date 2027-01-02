@@ -115,3 +115,28 @@ test('低面那批的胳膊：握手电、盾牌的拳头绕自己转，披肩�
   const all = points('granny'), arm = [3, 4, 5, 6, 7, 8, 32, 33, 34, 35], [sx, sy] = m.restOf('granny')[3], edge = all.filter((v) => !v.w(4, 5, 7, 8) && Math.abs(v.p[0]) > .38 && v.p[1] > .74 && v.p[1] < .95 && v.p[2] > 0);
   assert.ok(edge.length > 8 && edge.every((v) => v.w(...arm) > .6), '披肩外沿没跟着胳膊'); assert.ok(sx < .36 && Math.max(...edge.map((v) => Math.abs(v.p[0]))) > sx + .07, '肩膀露在披肩外面'); assert.ok(all.every((v) => v.p[1] > .55 || v.w(5, 8) > .5 || !v.w(...arm)), `裙子被胳膊扯动了 ${sy}`);
 });
+
+test('低面那批蹲下、张嘴：膝盖折得和别人一样多，弯到底不瘪，嘴角不露黑线', async () => {
+  const m = await import('../src/art/castSkin.js'); for (const f of ['bank', 'folk', 'special']) await import(`../src/art/cast3/${f}.js`);
+  const { readdirSync } = await import('node:fs'), { B, BONES } = await import('../src/art/characterKit.js'), { solve, follow, NB } = await import('../src/street/people/bones.js'), { I } = await import('../src/street/people/acts.js'), THREE = await import('three');
+  const kinds = readdirSync(new URL('../src/art/cast3/', import.meta.url)).map((f) => f.slice(0, -3)).filter((k) => !/^(cat|rabbit)|^(street|bank|folk|special)$/.test(k)); assert.equal(kinds.length, 34); const T = new Float64Array(64), out = new Float32Array(NB * 16); T[I.crouch] = .26; T[2] = T[6] = 2; const v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (const kind of kinds) {
+    assert.ok(m.hasSkin(kind), kind); const R = m.restOf(kind), F = m.frameOf(kind); solve(T, { ph: 0, sp: 0, t: 0, blink: 1 }, { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, { scale: 1, bulk: 1, frame: F }, out, 0);
+    const up = (b) => out.slice(b * 16 + 4, b * 16 + 7), [a, b] = [up(B.thighL), up(B.shinL)], fold = Math.acos(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]); assert.ok(fold < 2.25, `${kind} 蹲下膝盖折了 ${fold.toFixed(2)} 弧度`);
+    if (F.pads) m.PAD.forEach(([, low, top], n) => { const j = R[low]; for (const b of [low, top]) assert.ok(follow(out, 0, 20 + n, ...j, v).distanceTo(follow(out, 0, b, ...j, w)) < 1e-4, `老街：${kind} 第 ${n} 块垫骨脱开了`); });
+    // 零面积的小三角：最长那条边的两头，贴图坐标要和旁边那片一样
+    for (const p of m.skinParts(kind, 'game')) {
+      const at = (v) => [0, 1, 2].map((k) => p.pos[v * 3 + k]), key = (v) => at(v).map((x) => x.toFixed(5)).join(), uv = (v) => `${p.uv[v * 2].toFixed(4)},${p.uv[v * 2 + 1].toFixed(4)}`, seen = new Map(), flat = [];
+      for (let t = 0; t < p.idx.length; t += 3) { const q = [0, 1, 2].map((k) => p.idx[t + k]), e = [0, 1, 2].map((k) => new THREE.Vector3(...at(q[(k + 1) % 3])).sub(new THREE.Vector3(...at(q[k])))), len = e.map((x) => x.length()), L = Math.max(...len); if (e[0].clone().cross(e[1]).length() < L * L * .002) { if (L > .02 && q.some((v) => p.uv[v * 2 + 1] > .0445)) flat.push([q, len.indexOf(L)]); } else for (const v of q) (seen.get(key(v)) || seen.set(key(v), new Set()).get(key(v))).add(uv(v)); }
+      for (const [q, j] of flat) for (const v of [q[j], q[(j + 1) % 3]]) if (seen.has(key(v))) assert.ok(seen.get(key(v)).has(uv(v)), `${kind} 有一片压扁的三角乱取颜色 ${key(v)}`);
+    }
+    if (kind === 'granny') continue; assert.ok(m.padded(kind), `${kind} 膝盖里没垫骨`);
+    const bones = m.jointsOf(kind).map((p) => { const b = new THREE.Bone(); b.position.set(...p); return b; }); BONES.forEach(([, p], i) => { if (p >= 0) bones[p].add(bones[i]); }); m.rootArms(bones, kind, [[B.armL, B.shL1, B.shL2], [B.armR, B.shR1, B.shR2]]);
+    bones[0].updateMatrixWorld(true); const inv = bones.map((b) => b.matrixWorld.clone().invert()); bones[B.shinL].rotation.x = 2.1; bones[B.foreL].rotation.x = -2.1; bones[0].updateMatrixWorld(true); const mat = bones.map((b, i) => b.matrixWorld.clone().multiply(inv[i]));
+    for (const [low, name] of [[B.shinL, '膝盖'], [B.foreL, '手肘']]) { // 关节那一圈的点，弯了以后离关节还有原来八成远；两块骨头各拉一半的话只剩一半
+      const o = new THREE.Vector3(...R[low]), now = new THREE.Vector3().setFromMatrixPosition(bones[low].matrixWorld), rate = [];
+      for (const p of m.skinParts(kind, 'game')) for (let i = 0; i < p.n; i++) { const v = new THREE.Vector3(...p.pos.subarray(i * 3, i * 3 + 3)), r = Math.hypot(v.y - o.y, v.z - o.z); let mine = 0; for (let k = 0; k < 4; k++) if ([low, low - 1, B.shL1, B.shL2].includes(p.si[i * 4 + k])) mine += p.sw[i * 4 + k]; if (Math.abs(v.y - o.y) > .03 || r < .03 || mine < .98) continue; const w = new THREE.Vector3(); for (let k = 0; k < 4; k++) if (p.sw[i * 4 + k]) w.addScaledVector(v.clone().applyMatrix4(mat[p.si[i * 4 + k]]), p.sw[i * 4 + k]); rate.push(Math.hypot(w.y - now.y, w.z - now.z) / r); }
+      if (rate.length > 5) { rate.sort((a, b) => a - b); assert.ok(rate[rate.length >> 2] > .78, `${kind} 的${name}弯到底瘪成 ${rate[rate.length >> 2].toFixed(2)}`); }
+    }
+  }
+});
