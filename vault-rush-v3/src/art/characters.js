@@ -6,7 +6,7 @@ import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter, characterLOD } from './characterParts.js';
 import { cast, hasSuit, skinned, suitFace, suitLens } from './characterCast.js';
-import { jointsOf, restOf } from './castSkin.js';
+import { jointsOf, restOf, rootArms } from './castSkin.js';
 import { SUIT_POSE, HOLD, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
 import { expression, skinFace } from './characterFace.js';
 import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
@@ -82,6 +82,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   const own = skin ? SKIN[kind] : null; // 新模型胳膊长短不同，拿东西的角度另有一份
   const seated = suit && SUIT_POSE[kind].seated * K.scale / SUIT_HEIGHT[kind];
   if (suit) bones[B.head].name = BONES[B.head][0];
+  if (skin) rootArms(bones, kind, [[B.armL, B.shL1, B.shL2], [B.armR, B.shR1, B.shR2]]);
   const profile = suitFace(kind), lens = skin ? null : suitLens(kind, bones, characterLOD(lod)), face = skin ? skinFace(bones, kind, profile) : cast.on && (hero || kind === 'guard' || profile) ? expression(bones, hero, profile) : null;
   const mesh = new THREE.SkinnedMesh(geo, geo.userData.mat || toySkin); let far = geo, near = null, size = 0; // near：镜头凑到脸前用的那份，头细得多，第一次凑近才拼
   mesh.add(bones[0]);
@@ -179,7 +180,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     if (st.scared) pose = POSE.scared;
     if (st.stun) pose = POSE.stun;
     if (st.pose) pose = st.pose; // 外部姿势（平民、破门演出）
-    load(pose);
+    load(pose); if (own?.hug && pose === POSE.scared) { T[2] = T[6] = own.hug[0]; T[1] = T[5] = own.hug[1]; } // 新猫头大，抱头时手贴在兜帽外面
     let rate = st.rate || 13, footKick = 0, hopAdd = 0, chestY = 0;
     const t = v.t, at = v.at;
     if (!st.stun && !st.scared) {
@@ -241,7 +242,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     aL.rotation.set(-(cur[0] - s * sw * cur[3]), 0, cur[1] + breath * 3); aR.rotation.set(-(cur[4] + s * sw * cur[7]), 0, -cur[5] - breath * 3);
     // 手举过肩时让出帽沿和耳朵。扛袋要保留原来抓袋的角度。
     if ((face || lift) && st.carry !== 'shoulder') {
-      const spread = lift ? lift.spread : FACE.spread + (plan?.wide || 0);
+      const spread = lift ? lift.spread : FACE.spread + (plan?.wide || 0) + (own?.root.out || 0);
       if (-aL.rotation.x > FACE.salute) aL.rotation.z = Math.max(aL.rotation.z, spread * smooth(clamp((-aL.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
       if (-aR.rotation.x > FACE.salute) aR.rotation.z = Math.min(aR.rotation.z, -spread * smooth(clamp((-aR.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
     }

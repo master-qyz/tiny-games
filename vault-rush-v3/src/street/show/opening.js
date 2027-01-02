@@ -159,11 +159,11 @@ export default function opening(S) {
 
     frame(dt, x) {
       x.van?.animate?.(dt, { speed: sp, boost: sp > 5 }); if (!P) return; if (seat && x.van) { const r = x.van.root, a = r.rotation.y; const j = Math.sin(x.t * 13) * .05 * (sp > 1 ? 2 : 1); P.mop.position.set(r.position.x - .32 * Math.cos(a) + 1.58 * Math.sin(a), .5 + (x.van.hop || 0), r.position.z + .32 * Math.sin(a) + 1.58 * Math.cos(a)); P.mop.rotation.set(.25 + j + lean * .34, a - 1, .16 + lean * j); } // 桶搁在驾驶座上，脑袋从车窗探出来
-      for (const s of sticks) s.put(); for (const f of fly) { f.v[1] -= 3.2 * dt; f.o.position.x += f.v[0] * dt; f.o.position.y += f.v[1] * dt; f.o.position.z += f.v[2] * dt; f.o.quaternion.premultiply(Q2.setFromEuler(E3.set(f.w[0] * dt, f.w[1] * dt, f.w[2] * dt))); }
+      folk.posed = () => { for (const s of sticks) s.put(); }; for (const f of fly) { f.v[1] -= 3.2 * dt; f.o.position.x += f.v[0] * dt; f.o.position.y += f.v[1] * dt; f.o.position.z += f.v[2] * dt; f.o.quaternion.premultiply(Q2.setFromEuler(E3.set(f.w[0] * dt, f.w[1] * dt, f.w[2] * dt))); }
     },
     /** 看完、跳过、出错都到这儿：黑屏，街、灯、人、车照原样，道具和监听全拆 */
     settle(x) {
-      ui?.classList.add('black', 'fast'); cap(null); if (tap) removeEventListener('keydown', tap); tap = null; slow(1); flat(1); today(); sticks = []; fly = []; seat = false; sp = lean = 0; S.light.head(null); if (keep) mood({}); engine.trauma = 0; for (const p of folk.people) { p.carry(null); p.look(null); } drop(S); P = null;
+      ui?.classList.add('black', 'fast'); cap(null); if (tap) removeEventListener('keydown', tap); tap = null; slow(1); flat(1); today(); folk.posed = null; sticks = []; fly = []; seat = false; sp = lean = 0; S.light.head(null); if (keep) mood({}); engine.trauma = 0; for (const p of folk.people) { p.carry(null); p.look(null); } drop(S); P = null;
       folk.settle(); for (const id of ['gulpA', 'gulpB']) folk.duck(id); town.tower.set(real?.tower ?? planOf(S.live).tower, true); audio.music(null); const v = x.van; park(x); if (v) { v.root.visible = true; v.roll = v.hop = 0; v.window?.(false);  v.doors.open(0); v.seat?.(null); v.root.rotation.x = v.root.rotation.z = 0; } S.cam.home(0);
     },
     /** 减少动态效果：一张牌，一句话 */

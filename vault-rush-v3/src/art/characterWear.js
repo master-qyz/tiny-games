@@ -19,10 +19,11 @@ function pieces(q) {
   return ready[q] = parts;
 }
 const at = ([x, y, z]) => ({ x, y, z });
-export function wearPart(k, { part, lv, st, pk, street }, lod) {
+export function wearPart(k, { part, lv, st, pk, street, skin }, lod) {
+  const shoulder = skin ? () => [[B.chest, 1]] : B.armL; // 新身体的护肩扣在肩上不动，胳膊从下面举起来
   const shadow = lod === 3, q = shadow ? 0 : lod, parts = pieces(q);
   const add = (name, bone, o) => { if (parts[name]) into(k, null, { geo: parts[name], bone, ...o }); };
-  const both = (name, left, o) => { for (const sx of [-1, 1]) add(name, sx === 1 || left === wTorso ? left : left + (left >= B.thighL ? B.thighR - B.thighL : B.armR - B.armL), { sx, ...o }); };
+  const both = (name, left, o) => { for (const sx of [-1, 1]) add(name, sx === 1 || typeof left === 'function' ? left : left + (left >= B.thighL ? B.thighR - B.thighL : B.armR - B.armL), { sx, ...o }); };
   const mast = () => add('mast', B.rig, at(F.pole)), fork = () => {
     const [x, z, sx] = F.fork[pk === 1 ? 5 : pk === 4 || pk === 5 ? 6 : stageOf('backpack', pk)];
     add(shadow ? 'shadeJack' : 'jack', B.bag, { x, z }); if (!shadow) add('clamp', B.bag, { x, z, sx });
@@ -55,9 +56,9 @@ export function wearPart(k, { part, lv, st, pk, street }, lod) {
     if (lv === 2 || lv === 3) boot('sole'); if (lv === 3) boot('reflect'); if (lv === 5) boot('column'); if (lv === 7) boot('ankle');
   } else if (part === 'exo') {
     both('brace', B.foreL); if (lv >= 2) both('hinge', B.armL); if (lv >= 3) both('rail', B.armL);
-    if (st > 1) { const sy = F.cap[+(lv > 4)]; both(lv < 7 ? 'pad' : lv === 7 ? 'hazard' : st === 3 ? 'plate' : 'dome', B.armL, { sy, y: F.shoulder * (1 - sy) }); }
+    if (st > 1) { const sy = F.cap[+(lv > 4)]; both(lv < 7 ? 'pad' : lv === 7 ? 'hazard' : st === 3 ? 'plate' : 'dome', shoulder, { sy, y: F.shoulder * (1 - sy) }); }
     if (lv >= 6) both('ram', B.armL); if (lv >= 8) both('leg', B.thighL); if (lv >= 9) both('knee', B.shinL);
-    if (lv >= 10) both('hip', B.thighL); if (lv >= 11) both('fins', B.armL);
+    if (lv >= 10) both('hip', B.thighL); if (lv >= 11) both('fins', shoulder);
   } else if (part === 'jammer') {
     if (st === 1) { add('ear', B.head); if (lv === 3) add('mic', B.head); } else mast();
     if (st < 3) {

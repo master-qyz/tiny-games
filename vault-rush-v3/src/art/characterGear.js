@@ -76,7 +76,7 @@ export function buildHero(plan, near = false) {
   const lod = tier(), q = lod * 2 + (plan.heavy && !plan.fine ? 1 : 0), { P, side } = plan;
   const main = [], shade = [], ids = [], { st, L } = plan, pk = st.backpack, street = !!plan.street, shadows = lod || !street;
   // 一件衣服的布料和铆钉可以来自两个模型，顶点相邻，都记在同一件名下。
-  const size = near ? (lod ? 'near' : 'game') : lod ? 'game' : 'far';
+  const size = near ? 'near' : 'game';
   const push = (id, c) => { ids.push(id); main.push(id === 'straps' && skinned('player') ? ((c.hug ||= {})[size] ||= hug(c, 'player', size)) : c); };
   const skin = skinned('player'), plain = street && !lod, bare = (id) => !(L[id] && (id === 'shoes' || id === 'gloves')); let body = 0;
   if (skin) { if (lod && P.crest) { const c = chunk('cast_crest', catPart, { part: 'crest', P }, lod * 2); push('head', c); body += c.n; }
@@ -88,9 +88,9 @@ export function buildHero(plan, near = false) {
       continue;
     }
     const lv = L[id] || 0;
-    if (skin ? !lv && (id === 'straps' || id === 'backpack') : !lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && (id === 'head' || id === 'vest' && lod === 2) }, lod * 2));
+    if (skin ? !lv && (id === 'straps' || id === 'backpack') : !lv || id === 'vest') push(id, chunk('cast_' + key, catPart, { part: id, P, side: id === 'tail' && side, street, lv, pk: id === 'straps' ? pk : 0, near: near && (id === 'head' || id === 'vest' && lod === 2) }, (skin && id === 'straps' ? Math.max(lod, 1) : lod) * 2)); // 低档的肩带只有几节，贴不住圆肩
     if (!lv) continue;
-    const spec = { part: id, lv, st: st[id], pk: id === 'jack' ? L.backpack : 0, street };
+    const spec = { part: id, lv, st: st[id], pk: id === 'jack' ? L.backpack : 0, street, skin };
     push(id, chunk('wear_' + key, wearPart, spec, lod * 2));
     if (shadows && BULKY.has(id)) shade.push(chunk('wear_' + key, wearPart, spec, DET.length - 1));
   }

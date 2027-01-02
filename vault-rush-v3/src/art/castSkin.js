@@ -7,14 +7,12 @@ import { BONES, REST } from './characterKit.js';
 import { SKIN } from '../data/tune/skin.js';
 import catNear from './cast3/catNear.js';
 import catGame from './cast3/catGame.js';
-import catFar from './cast3/catFar.js';
 import catShade from './cast3/catShade.js';
 import rabbitNear from './cast3/rabbitNear.js';
 import rabbitGame from './cast3/rabbitGame.js';
-import rabbitFar from './cast3/rabbitFar.js';
 import rabbitShade from './cast3/rabbitShade.js';
 
-const SETS = { player: { near: catNear, game: catGame, far: catFar, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, far: rabbitFar, shade: rabbitShade } };
+const SETS = { player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
 const F = Float32Array, WHITE = [.7, .02], opened = new Map(), skins = new Map(), sheets = new Map();
 export const hasSkin = (kind) => !!SETS[kind];
 /** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */
@@ -22,16 +20,32 @@ export const restOf = (kind) => SETS[kind]?.game.rest || REST;
 /** 父骨坐标里的位置 */
 export const jointsOf = (kind) => { const R = restOf(kind); return BONES.map(([, p], i) => (p < 0 ? R[i] : R[i].map((x, k) => x - R[p][k]))); };
 
+/** 大臂往前抬了多少弧度。转过半圈时角度会翻到另一头，翻回来 */
+export const pitch = (x) => (x > 1.8 ? x - Math.PI * 2 : x);
+/** 手抬过肩，肩膀跟着耸起几成 */
+export const shrug = (x) => { const k = Math.min(1, Math.max(0, (-pitch(x) - SKIN.root.from) / SKIN.root.span)); return k * k * (3 - 2 * k); };
+/**
+ * 肩膀分三段转，衣服才不会拧成一股。破门那些会在 animate 之后再掰胳膊，所以放在算矩阵那一步，永远跟得上。
+ * 手抬过肩，肩膀也跟着往上耸、往里收，越靠近胳膊收得越多
+ */
+export function rootArms(bones, kind, sides) {
+  const base = THREE.Object3D.prototype.updateMatrix, K = SKIN[kind].root;
+  for (const [i, ...mids] of sides) {
+    const arm = bones[i], x = arm.position.x, y = arm.position.y, side = Math.sign(x), lift = () => shrug(arm.rotation.x);
+    arm.updateMatrix = function () { const k = lift(); this.position.x = x - side * K.in * k; this.position.y = y + K.up * k; base.call(this); };
+    mids.forEach((j, n) => { const b = bones[j], f = (n + 1) / 3; b.updateMatrix = function () { const e = arm.rotation, k = lift() * f; this.position.set(x - side * K.in * k, y + K.up * k, arm.position.z); this.rotation.set(pitch(e.x) * f, e.y * f, e.z * f); base.call(this); }; });
+  }
+}
 /** 老街那套二十骨要的身材：off 父骨坐标、abs 静止位置、胯高、腿长、肩宽、手心 */
 const frames = new Map();
 export function frameOf(kind) {
   let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
   R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
-  f = { open: SKIN[kind].open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid };
+  f = { open: SKIN[kind].open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: SKIN[kind].root };
   frames.set(kind, f); return f;
 }
 const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };
-/** 解开一份 → 八段，每段 { pos, nor, uv, col, si, sw, idx }。col 是从图上取的顶点色（线性），只有平时和远景两份带 */
+/** 解开一份 → 八段，每段 { pos, nor, uv, col, si, sw, idx }。col 是从图上取的顶点色（线性），只有平时那份带 */
 function unpack(d) {
   let o = opened.get(d); if (o) return o;
   const b = inflateSync(bytes(d.d)), n = d.ver.reduce((s, x) => s + x, 0), m = d.tri.reduce((s, x) => s + x, 0) * 3; let at = 0;
@@ -76,10 +90,10 @@ function denser(c) {
  * 只认躯干，不认袖子。返回新的一份，原件留在缓存里
  */
 export function hug(c, kind, q) {
-  if (q !== 'far' && c.idx) c = denser(c);
+  if (c.idx) c = denser(c);
   const H = SKIN.hug, rest = restOf(kind), top = rest[3][1] - H.drop, tris = [], pos = c.pos.slice(), si = c.si.slice(), sw = c.sw.slice();
   for (const g of skinParts(kind, q, (id) => id === 'vest')) for (let t = 0; t < g.idx.length; t += 3) {
-    const v = [g.idx[t], g.idx[t + 1], g.idx[t + 2]], arm = v.reduce((s, i) => { for (let k = 0; k < 4; k++) if (g.si[i * 4 + k] >= 3 && g.si[i * 4 + k] <= 8) s += g.sw[i * 4 + k]; return s; }, 0); if (arm < H.arm) tris.push([g, ...v]);
+    const v = [g.idx[t], g.idx[t + 1], g.idx[t + 2]], arm = v.reduce((s, i) => { for (let k = 0; k < 4; k++) if (g.si[i * 4 + k] >= 3 && g.si[i * 4 + k] <= 8) s += g.sw[i * 4 + k]; return s; }, 0); if (arm < H.arm && (g.pos[v[0] * 3 + 1] + g.pos[v[1] * 3 + 1] + g.pos[v[2] * 3 + 1]) / 3 < rest[3][1] + H.collar[kind]) tris.push([g, ...v]);
   }
   const A = new THREE.Vector3(), E1 = A.clone(), E2 = A.clone(), D = A.clone(), O = A.clone(), P = A.clone(), Q = A.clone(), R = A.clone();
   for (let i = 0; i < c.n; i++) {

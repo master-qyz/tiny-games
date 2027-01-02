@@ -69,8 +69,8 @@ test('岗位上写的动作都有；要拿东西的动作，那样东西做得�
   const need = new Set(), T = new Float32Array(N), M = new Float32Array(NB * 16); for (const d of SAVES) for (const e of cast(d)) { need.add(e.act); if (e.stop) need.add(e.stop); for (const s of e.stops || []) need.add(s[3]); } for (const a of need) assert.ok(ACTS[a], '没有动作 ' + a);
   for (const a in ACTS) { if (ACTS[a].hold) assert.ok(HOLDS.includes(ACTS[a].hold), `${a} 拿的 ${ACTS[a].hold} 没做`); for (const t of [0, .3, 1.7, 9]) for (const sp of [0, 1.4, 5]) { pose(a, t, T); solve(T, { ph: t * 4, sp, t, blink: 1, talk: .5 }, { x: 1, y: 0, z: 2, yaw: t, s: 1 }, { scale: 1, bulk: 1, head: 1, tail: false }, M, 0); assert.ok(M.every(Number.isFinite), a); assert.ok(M.every((v) => Math.abs(v) < 9), `${a} 骨头飞出去了`); } }
 });
-test('有名字的人外形一个个都建得出来、互相不一样；远处的一个人不超过 3000 面', () => {
-  const seen = new Set(); for (const id of NAMED) { const d = dataOf(id, 0), n = d.idx.length / 3; if (id === 'parrot') { assert.equal(n, 0); continue; } assert.ok(n > 700 && n < 3000, `${id} ${n} 面`); assert.ok(d.pos.every(Number.isFinite), id); let s = 0; for (let i = 0; i < d.col.length; i++) s = (s * 31 + Math.round(d.col[i] * 255)) | 0; assert.ok(!seen.has(s), id + ' 和别人长得一样'); seen.add(s); assert.ok(specOf(id).scale > .5 && specOf(id).scale < 1.6, id); }
+test('有名字的人外形一个个都建得出来、互相不一样；远处的一个人不超过 3000 面，猫老板和兔子用平时那份', () => {
+  const seen = new Set(); for (const id of NAMED) { const d = dataOf(id, 0), n = d.idx.length / 3; if (id === 'parrot') { assert.equal(n, 0); continue; } assert.ok(n > 700 && n < (id === 'player' || id === 'rabbit' ? 5600 : 3000), `${id} ${n} 面`); assert.ok(d.pos.every(Number.isFinite), id); let s = 0; for (let i = 0; i < d.col.length; i++) s = (s * 31 + Math.round(d.col[i] * 255)) | 0; assert.ok(!seen.has(s), id + ' 和别人长得一样'); seen.add(s); assert.ok(specOf(id).scale > .5 && specOf(id).scale < 1.6, id); }
 });
 
 /** 假的老街：只记“哪一块是什么样”，规矩和 street/town.js 一样（swap 先备着、commit 才换、sync 全照计划） */

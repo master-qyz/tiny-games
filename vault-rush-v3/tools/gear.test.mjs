@@ -18,14 +18,14 @@ const kit = v => Object.fromEntries('backpack gloves exo shoes jammer flash vest
 const levels = [[0,0,0,0,0,0,0,0,0], [1,1,0,1,0,0,0,0,0], [4,4,1,1,0,0,1,0,1], [8,4,4,4,1,1,1,1,1], [8,7,8,8,4,3,2,1,1], [12,10,12,8,10,5,4,1,1]].map(kit);
 test('原骨架、站高和面宽', () => {
   assert.deepEqual(BONES.slice(0, 25).map(b => b[0]), 'hips chest head armL foreL handL armR foreR handR thighL shinL footL thighR shinR footR bag bagTop ear eyes tail rig dish gyro bit coat'.split(' '));
-  assert.equal(B.browL, 25); assert.equal(BONES.length, 32);
+  assert.equal(B.browL, 25); assert.equal(BONES.length, 36); /* 骨骼贴图 12×12 正好放满 36 块，再加就要变大 */
   assert.equal(REST[B.head][1], 1.07); assert.ok(Math.abs(REST[B.shinR][1] - .3) < 1e-6);
   const g = setup('player').mesh.geometry, p = g.attributes.position;
   let w = 0, h = 0;
   for (const [a, b] of g.userData.parts.head) for (let i = a; i < b; i++) { w = Math.max(w, Math.abs(p.getX(i))); h = Math.max(h, p.getY(i)); }
   assert.ok(w * 2 <= .67 && Math.abs(h - 1.966) < .002, [w, h].join());
 });
-for (const [kind, caps] of [['player', [6100, 5900, 2450, 440]], ['guard', [5000, 2600, 1600, 220]]]) {
+for (const [kind, caps] of [['player', [6100, 5900, 5700, 440]], ['guard', [5000, 2600, 1600, 220]]]) {
   test(kind + ' 三档各一张网，投影只切绘制区间，所有权重和为一', () => {
     for (let [j, q] of [1, .74, .5].entries()) {
       const { mesh: m } = setup(kind, q), g = m.geometry, { skinWeight: w, skinIndex: idx } = g.attributes;
@@ -43,7 +43,7 @@ for (const [kind, caps] of [['player', [6100, 5900, 2450, 440]], ['guard', [5000
     for (const q of [1, .74, .5]) {
       const a = setup(kind, q), m = a.mesh, g = m.geometry, n = draw(g), cam = new PerspectiveCamera(40, 1), look = (d) => { a.root.updateMatrixWorld(true); cam.position.set(0, 1.35, d); cam.updateMatrixWorld(true); m.onBeforeRender(null, null, cam); a.animate(1 / 60); };
       const twin = new Mesh(g); m.add(twin); look(12); assert.equal(m.geometry, g, '远处用省面的');
-      look(2); const c = m.geometry; assert.notEqual(c, g); assert.equal(twin.geometry, c, '剪影跟着换'); assert.ok(draw(c) > n * 1.4 && draw(c) < 14000, `${n} → ${draw(c)}`);
+      look(2); const c = m.geometry; assert.notEqual(c, g); assert.equal(twin.geometry, c, '剪影跟着换'); assert.ok(draw(c) > n * (kind === 'player' ? 1.25 : 1.4) && draw(c) < 14000, `${n} → ${draw(c)}`);
       const w = c.attributes.skinWeight; for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-6);
       look(3.9); assert.equal(m.geometry, c, '中间留一段，不来回跳'); look(12); assert.equal(m.geometry, g); look(2); assert.equal(m.geometry, c, '第二次凑近不重拼');
       let gone = 0; for (const o of [g, c]) o.addEventListener('dispose', () => gone++); m.geometry.dispose(); assert.equal(gone, 2);
@@ -84,7 +84,7 @@ test('六套试装、换色、满包和街上二十骨', () => {
       for (const id of ['head', 'backpack', 'vest', 'shoes', 'gloves', 'tail']) assert.ok(g.userData.parts[id]?.length);
     }
     assert.equal(colors.size, 3); dressPlayer(gear);
-    for (const q of [0, 1]) assert.ok(dataOf('player', q).si.every(x => x < 20));
+    for (const q of [0, 1]) assert.ok(dataOf('player', q).si.every(x => x < 24));
   }
   assert.equal(ranks.size, 5);
 });
@@ -116,19 +116,38 @@ test('伙计的四档头和投影各换一次，老街二十骨，表情只动�
       run(a, { face: 'idle' }); assert.ok(m.skeleton.bones[B.eyes].scale.z > 0); run(a, { stun: true }); assert.ok(m.skeleton.bones[B.eyes].scale.z < 0);
       [near.index, ...Object.values(near.attributes)].forEach((v, j) => { assert.equal(v.array, snap[j][0]); assert.equal(v.version, snap[j][1]); assert.deepEqual(v.array, snap[j][2]); });
     }
-    for (const q of [0, 1]) assert.ok(dataOf(key, q).si.every((x) => x < 20));
+    for (const q of [0, 1]) assert.ok(dataOf(key, q).si.every((x) => x < 24));
   }
 });
 
-test('带贴图的猫和兔子：一次绘制、装备指到白块、胳膊和身体分成两件', async () => {
+test('带贴图的猫和兔子：一次绘制、装备指到白块、举手时肩膀不拧细、不断开', async () => {
   const { restOf } = await import('../src/art/castSkin.js'), { Vector3 } = await import('three'), { SKIN } = await import('../src/data/tune/skin.js');
   for (const kind of ['player', 'runner']) for (const lod of [1, .74, .5]) {
     const a = setup(kind, lod), m = a.mesh, g = m.geometry, uv = g.attributes.uv; assert.ok(uv && m.material.map && !g.groups.length && g.index.array.every((i) => i < uv.count), kind);
     a.closeUp(); assert.notEqual(m.geometry, g); assert.ok(m.geometry.attributes.uv); assert.equal(m.material, m.geometry.userData.mat); assert.ok(draw(m.geometry) < 14000);
-    // 胳膊和身体是分开的两件：每个点要么全归胳膊，要么一点不沾，举手时衣服不会被扯
-    const A = m.geometry.attributes, arm = (k) => k >= B.armL && k <= B.handR; let on = 0; for (let i = 0; i < A.position.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (arm(A.skinIndex.getComponent(i, j))) w += A.skinWeight.getComponent(i, j); assert.ok(w < .001 || w > .999, `${kind} ${lod} 第 ${i} 点有一半跟着胳膊`); on += w > .5; } assert.ok(on > 200);
-    // 断口封好、藏在肩里：胳膊那头的圆封口到转轴的距离处处差不多，怎么转都堵得住
-    const R = restOf(kind); assert.equal(R.length, 32); assert.ok(R[B.armL][1] > R[B.foreL][1] && new Vector3(...R[B.armL]).distanceTo(new Vector3(...R[B.foreL])) > .1); assert.ok(SKIN.hug.gap > 0);
+    // 举手到顶：肩头一圈绕着转轴还有原来七成粗（没拧细），相邻两点没被扯开三倍（没断、没破）
+    const g2 = m.geometry, P = g2.attributes.position, I = g2.attributes.skinIndex, W = g2.attributes.skinWeight, part = new Set(); assert.equal(restOf(kind).length, 36);
+    const has = (i, k) => [0, 1, 2, 3].reduce((s, j) => s + (I.getComponent(i, j) === k ? W.getComponent(i, j) : 0), 0); for (let i = 0; i < P.count; i++) if (has(i, B.shL1) + has(i, B.shL2) > .05) part.add(i); assert.ok(part.size > 25, kind + lod + part.size);
+    const at = (i) => m.applyBoneTransform(i, new Vector3().fromBufferAttribute(P, i)), pose = (x) => { for (let i = 0; i < 60; i++) a.animate(1 / 30, { pose: { L: [x, .2, .2, 0], R: [x, .2, .2, 0] } }); a.root.updateMatrixWorld(true); m.skeleton.update(); };
+    const edges = [], ix = g2.index.array; for (let t = 0; t < g2.drawRange.count && t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const p = ix[t + e], q = ix[t + (e + 1) % 3]; if (part.has(p) && part.has(q)) edges.push([p, q]); }
+    const size = () => { const L = edges.map(([p, q]) => at(p).distanceTo(at(q))), o = new Vector3().setFromMatrixPosition(m.skeleton.bones[B.shL1].matrixWorld).applyMatrix4(m.matrixWorld.clone().invert()); let r = 0; for (const i of part) { const v = at(i).sub(o); r += Math.hypot(v.y, v.z); } return [L, r / part.size]; };
+    pose(0); const [L0, r0] = size(); for (const x of [1.57, 2.3, 2.9]) { pose(x); const [L1, r1] = size(); assert.ok(r1 > r0 * .7, `${kind} ${lod} 抬 ${x} 肩膀 ${r0.toFixed(3)} → ${r1.toFixed(3)}`); const torn = L1.filter((l, i) => l > .03 && l > L0[i] * 3.4).length; assert.ok(torn < edges.length * .03, `${kind} ${lod} 抬 ${x} 扯开 ${torn}/${edges.length}`); }
+  }
+});
+
+test('猫的肩带从胸前翻过肩头连到背后，没有一段陷进衣服', async () => {
+  const { Vector3, Ray } = await import('three'), q = [0, 1, 2].map(() => new Vector3()), ray = new Ray(new Vector3(), new Vector3(1, 0, 0)), hit = new Vector3();
+  for (const near of [false, true]) { // 肩带翻上肩头和翻下肩头的两条边上，都要高出衣服八毫米以上（正中间压着立领，不好量）
+    const a = setup('player'); if (near) a.closeUp(); const g = a.mesh.geometry, P = g.attributes.position, ix = g.index.array, of = (id) => { const R = g.userData.parts[id], o = []; for (let t = 0; t < g.drawRange.count && t < ix.length; t += 3) if (R.some(([s, e]) => ix[t] >= s && ix[t] < e)) o.push([0, 1, 2].map((k) => new Vector3().fromBufferAttribute(P, ix[t + k]))); return o; }, strap = of('straps'), vest = of('vest');
+    const down = (list, x, z) => { let y = 0; ray.origin.set(x, 1.5, z); ray.direction.set(0, -1, 0); for (const [A, B2, C] of list) if (ray.intersectTriangle(A, B2, C, false, hit) && hit.y < 1.1) y = Math.max(y, hit.y); return y; };
+    let gap = 0; for (const sx of [-1, 1]) for (const z of [-.06, .04]) { let best = -1; for (let x = .1; x < .2; x += .01) { const s = down(strap, x * sx, z); const c = down(vest, x * sx, z); if (s && c) best = Math.max(best, s - c); } if (best < .008) gap++; }
+    assert.equal(gap, 0, `${near ? '近景' : '平时'} 肩头有 ${gap} 处看不见肩带`);
+  }
+});
+test('六套装备在三档画质下，每个点都挂在骨头上，护肩扣在胸口骨上', () => {
+  for (const lod of [1, .74, .5]) for (const gear of levels) {
+    const a = setup('player', lod); a.setGear(gear); const g = a.mesh.geometry, W = g.attributes.skinWeight; for (let i = 0; i < W.count; i++) { const s = W.getX(i) + W.getY(i) + W.getZ(i) + W.getW(i); assert.ok(Math.abs(s - 1) < 1e-5, `${lod} 第 ${i} 点权重 ${s}`); }
+    if (gear.exo > 3) { const run = g.userData.parts.exo.filter(([p]) => g.attributes.skinIndex.getX(p) === B.chest); assert.ok(run.length >= 2, '护肩不见了'); }
   }
 });
 
@@ -163,7 +182,7 @@ test('镜片跟头换档，低档实色，老街和车窗不丢眼睛，倒影�
       const cam = new PerspectiveCamera(40, 1); cam.position.z = 15; cam.updateMatrixWorld(); m.onBeforeRender(null, null, cam, m.geometry); a.animate(1 / 60);
       assert.equal(m.geometry, far); assert.equal(a.lens?.geometry, low);
     }
-    for (const q of [0, 1]) assert.ok(dataOf(kind, q).si.every(x => x < 20));
+    for (const q of [0, 1]) assert.ok(dataOf(kind, q).si.every(x => x < 24));
   }
 });
 test('特警八种执勤表情，黑客露眼，车神推镜', () => {

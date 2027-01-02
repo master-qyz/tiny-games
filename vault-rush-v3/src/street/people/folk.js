@@ -156,7 +156,7 @@ export class Folk {
       if (p.id === 'smith' && p.e.act === 'weigh' && p.home0) seatBoots(out, off, p.cur[I.sit], p.e.seat ? 0 : p.y);
       if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec), r = q.r ||= PALM.R(p.spec); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
-    if (C.changed) C.pack(this.people);
+    if (C.changed) C.pack(this.people); this.posed?.(); // 贴在人身上的东西（额头的章、头套）等骨头摆好再跟，不然人一转身它慢一帧飘在外面
   }
   /** 单独造一个人，街以外也能用（第三晚店主开门、银行门口接应的）：{ root, mesh, height, animate(dt, st), head(v), dispose() }
    * st = { speed 米/秒, act 动作名, look 往哪边扭头（弧度）, talk 嘴张多大, hold 不在这里换 }。root 随便摆、随便转 */

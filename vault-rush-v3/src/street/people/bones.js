@@ -3,20 +3,23 @@
 import { BONES, REST, B, HY } from '../../art/characterKit.js';
 import { clamp, smooth } from '../../core/util.js';
 import { I } from './acts.js';
+import { pitch, shrug } from '../../art/castSkin.js';
 
 /** 一个人几块骨头（主角专用的背架、雷达那几块街坊用不着） */
-export const NB = 20;
+export const NB = 24;
+/** 前二十块和银行里同号；后四块是新角色肩膀的过渡骨，左一左二右一右二，别人用不着 */
+const BODY = 20;
 /** 借两块街坊用不着的：bagTop 当嘴（说话时张合），tail 当脚下的地（鼓、梯子跟着人放，不跟着扭）；有真尾巴的不借 */
 export const MOUTH = B.bagTop, FLOOR = B.tail;
 /** 嘴在哪（静止姿势下的模型坐标）：looks.js 照这个点贴 */
 export const LIPS = [0, HY - .125, .285];
-const ROOT = NB, W = new Float64Array((NB + 1) * 12), L = new Float64Array(9), R0 = new Float64Array(REST.slice(0, NB).flat());
+const ROOT = NB, W = new Float64Array((NB + 1) * 12), L = new Float64Array(9), R0 = new Float64Array(REST.slice(0, BODY).flat());
 
 // 每块骨头轮流借用角度、位置和缩放。跨函数只传骨头编号和常量，避免给每个小数装箱。
 const rot = new Float64Array(3), pos = new Float64Array((NB + 1) * 3), size = new Float64Array(3);
 // 静止偏移只读一次，动起来只改根、胯、肩宽和嘴。
-for (let i = 0; i < NB; i++) pos.set(BONES[i].slice(2, 5), i * 3);
-const BASE = pos.slice(0, NB * 3); let worn = null;
+for (let i = 0; i < BODY; i++) pos.set(BONES[i].slice(2, 5), i * 3);
+const BASE = pos.slice(0, BODY * 3); let worn = null;
 /** 换身材：带贴图的新角色（spec.frame）关节位置不一样，轮到谁就换成谁的 */
 const wear = (f) => { if (worn !== f) { worn = f; pos.set(f ? f.off : BASE); } };
 /** 局部变换（欧拉角 XYZ，和 three 一样）乘到上一级，写进第 i 块 */
@@ -35,6 +38,12 @@ function put(i, p, scaled = false) {
   W[o + 9] = W[q] * px + W[q + 3] * py + W[q + 6] * pz + W[q + 9]; W[o + 10] = W[q + 1] * px + W[q + 4] * py + W[q + 7] * pz + W[q + 10]; W[o + 11] = W[q + 2] * px + W[q + 5] * py + W[q + 8] * pz + W[q + 11];
 }
 
+// 新角色的肩膀：大臂抬过肩就往上耸、往里收，中间两块各转三分之一、三分之二，和银行里的 rootArms 一样
+const turn = new Float64Array(12);
+function hoist(F, i, s) { const k = shrug(rot[0]), q = i * 3, t = s > 0 ? 0 : 6; pos[q] -= s * F.root.in * k; pos[q + 1] = F.off[q + 1] + F.root.up * k; turn[t] = pitch(rot[0]); rot[2] += s * (F.root.out || 0) * k; turn[t + 1] = rot[2]; turn[t + 2] = k; }
+function shoulder(F, i, j, s) {
+  const t = s > 0 ? 0 : 6, q = i * 3; for (let n = 0; n < 2; n++) { const f = (n + 1) / 3, k = turn[t + 2] * f, o = (j + n) * 3; rot[0] = turn[t] * f; rot[1] = 0; rot[2] = turn[t + 1] * f; pos[o] = F.off[q] - s * F.root.in * k; pos[o + 1] = F.off[q + 1] + F.root.up * k; pos[o + 2] = F.off[q + 2]; put(j + n, B.chest); }
+}
 /**
  * T 姿势；g 步态 { ph 步相, sp 速度（米/秒）, t 钟, blink <0 就闭眼, talk 嘴张多大 0–1 }；at { x, y, z, yaw, s 大小 }；
  * spec { scale 高矮, bulk 胖瘦, head 头放大几倍（小孩）, tail 有没有真尾巴, frame 自己的身材 }。结果：20 个 4×4 写进 out[off…]
@@ -50,10 +59,10 @@ export function solve(T, g, at, spec, out, off) {
   const H = spec.head || 1;
   rot[0] = T[I.headX] - lean * .72 + Math.sin(ph * 2 + .8) * .025 * w; rot[1] = clamp(T[I.headY] - cy * .8 + Math.sin(t * .53) * .12 * idle * T[I.gaze],-1.2,1.2); rot[2] = T[I.headZ] - cz * .7 + Math.sin(t * 1.1) * .02 * idle; size[0] = size[1] = size[2] = H; put(B.head, B.chest, true);
   const sw = .62 * w + run * .42;
-  rot[0] = -(T[0] - s * sw * T[3]); rot[1] = 0; rot[2] = T[1] + breath * 3; pos[B.armL * 3] = arm; put(B.armL, B.chest);
+  rot[0] = -(T[0] - s * sw * T[3]); rot[1] = 0; rot[2] = T[1] + breath * 3; pos[B.armL * 3] = arm; if (F) hoist(F, B.armL, 1); put(B.armL, B.chest);
   rot[0] = -(T[2] + run * .95 * T[3] + Math.max(0,-s) * .25 * w * T[3]); rot[1] = 0; rot[2] = 0; put(B.foreL, B.armL);
   rot[0] = T[I.wristL]; rot[1] = 0; rot[2] = 0; put(B.handL, B.foreL);
-  rot[0] = -(T[4] + s * sw * T[7]); rot[1] = 0; rot[2] = -T[5] - breath * 3; pos[B.armR * 3] = -arm; put(B.armR, B.chest);
+  rot[0] = -(T[4] + s * sw * T[7]); rot[1] = 0; rot[2] = -T[5] - breath * 3; pos[B.armR * 3] = -arm; if (F) hoist(F, B.armR, -1); put(B.armR, B.chest);
   rot[0] = -(T[6] + run * .95 * T[7] + Math.max(0,s) * .25 * w * T[7]); rot[1] = 0; rot[2] = 0; put(B.foreR, B.armR);
   rot[0] = T[I.wristR]; rot[1] = 0; rot[2] = 0; put(B.handR, B.foreR);
   const lx = -s * A - thigh, rx = s * A - thigh - kick * idle, kl = .06 * w + Kn * Math.max(0, c) ** 1.3 + knee, kr = .06 * w + Kn * Math.max(0, -c) ** 1.3 + knee + Math.max(0, -kick), z = .05 + cr * .6 + T[I.open];
@@ -73,9 +82,10 @@ export function solve(T, g, at, spec, out, off) {
   const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS;
   if (F) { rot[0] = (g.talk || 0) * F.open; rot[1] = rot[2] = 0; put(MOUTH, B.head); } else {
   rot[0] = 0; rot[1] = 0; rot[2] = 0; pos[MOUTH * 3] = lp[0]; pos[MOUTH * 3 + 1] = lp[1] - A0[B.head * 3 + 1]; pos[MOUTH * 3 + 2] = lp[2]; size[0] = m > .02 ? .8 + m * .2 : .001; size[1] = m > .02 ? .25 + m * .75 : .001; size[2] = m > .02 ? 1 : .001; put(MOUTH, B.head, true); }
-  for (let i = 0; i < NB; i++) {
+  if (F) { shoulder(F, B.armL, BODY, 1); shoulder(F, B.armR, BODY + 2, -1); }
+  for (let i = 0; i < (F ? NB : BODY); i++) {
     // 静止位置顺着骨头表读。两条胳膊的横向距离随肩宽变，嘴和脚下借来的骨头单算。
-    const o = i * 12, q = off + i * 16, j = i * 3; let a = A0[j], b = A0[j + 1], d = A0[j + 2];
+    const o = i * 12, q = off + i * 16, j = (i < BODY ? i : i < BODY + 2 ? B.armL : B.armR) * 3; let a = A0[j], b = A0[j + 1], d = A0[j + 2];
     if (i >= B.armL && i <= B.handR) a *= bulk;
     else if (i === MOUTH && !F) { a = lp[0]; b = lp[1]; d = lp[2]; } else if (i === FLOOR && !spec.tail) a = b = d = 0;
     out[q] = W[o]; out[q + 1] = W[o + 1]; out[q + 2] = W[o + 2]; out[q + 3] = 0; out[q + 4] = W[o + 3]; out[q + 5] = W[o + 4]; out[q + 6] = W[o + 5]; out[q + 7] = 0; out[q + 8] = W[o + 6]; out[q + 9] = W[o + 7]; out[q + 10] = W[o + 8]; out[q + 11] = 0;

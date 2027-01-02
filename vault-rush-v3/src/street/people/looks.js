@@ -76,7 +76,7 @@ export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
-const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉、嘴角归头，下巴借用嘴那块骨，眼皮归眼 */ EXTRA = { 25: 2, 26: 2, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2 }, F = Float32Array;
+const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉、嘴角归头，下巴借用嘴那块骨，肩膀过渡是后四块，眼皮归眼 */ EXTRA = { 25: 2, 26: 2, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2, 32: 20, 33: 21, 34: 22, 35: 23 }, F = Float32Array;
 let gear = null; const raw = new Map(), geos = new Map(), users = new WeakMap();
 // 失效后马上让出名字。街上和头版可能还在用同一份，等最后一个网格换下它再放显存。
 function forget(id, g) { geos.delete(id); if (!users.has(g)) g.dispose(); }

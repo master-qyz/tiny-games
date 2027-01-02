@@ -4,14 +4,15 @@ export const SKIN = {
   // 皮毛、兜帽、耳朵、上衣、裤子、鞋、手、尾巴各有多糙。布纹和毛绒图上已经画好，不再叠一层颗粒
   rough: [.88, .84, .88, .84, .86, .6, .84, .88],
   talk: { each: .16, secs: [.5, 2], beat: [15, 6.7] }, // 说话：一个字多久、最短最长、嘴开合的两个快慢
-  // 背带离衣服多远、多厚；从中轴哪里往外找，肩下多深开始往上拐；袖子占多少就不算躯干；比原来远出 near 以上的是立领，不贴
-  hug: { gap: .017, thick: .01, axis: .55, drop: .1, arm: 1.2, near: .035 },
+  root: { from: .9, span: 1.6 }, // 抬到多高开始耸肩、再过多少耸足；耸多高、收多少看各人的 root，out 是猫头大、手要多让开的
+  // 背带离衣服多远、多厚；从中轴哪里往外找，肩下多深开始往上拐；袖子占多少就不算躯干；比原来远出 near 以上的不贴，肩头再往上 collar 是立领，也不贴（猫的肩头高，只有兔子用得着）
+  hug: { gap: .017, thick: .01, axis: .55, drop: .1, arm: 1.2, near: .035, collar: { player: .3, runner: .1 } },
   wet: .4, // 嘴唇、牙、舌头
   // 眼睛闭上时眼皮的三根骨头往前让一点，睁开时缩到脸皮后面
   lid: { out: .005, in: .06 }, sway: .2, droop: .78,
   // squint：眯得比这浅就当没眯，眼皮只露一条边不好看
-  player: { squint: .3, jaw: 5.2, open: .2, brow: .55, up: .016, down: -.018, arch: .5, turn: .2, lip: .22, lift: .007, wide: .3 },
-  runner: { squint: .5, jaw: 7.6, open: .3, brow: .35, up: .006, down: -.006, arch: .4, turn: .18, lip: .18, lift: .006, wide: .25,
+  player: { hug: [1.5, .62], root: { in: .06, up: .13, out: .2 }, squint: .3, jaw: 5.2, open: .2, brow: .55, up: .016, down: -.018, arch: .5, turn: .2, lip: .22, lift: .007, wide: .3 },
+  runner: { root: { in: .06, up: .13 }, squint: .5, jaw: 7.6, open: .3, brow: .35, up: .006, down: -.006, arch: .4, turn: .18, lip: .18, lift: .006, wide: .25,
     // 抱大件、捧金条：肩前抬、外展、肘、后仰；大件多一个离身多远
     two: [.84, -.06, .3, .06, .37], stack: [.56, .02, .5, .16],
     // 挎包和背带沿用原来的件，照新身材收窄、抬高
