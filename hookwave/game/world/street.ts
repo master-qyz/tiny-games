@@ -18,7 +18,7 @@ import { SPOT } from '../chart';
 import type { Game } from '../story/game';
 import type { Show, V3 } from '../story/types';
 
-/** 街上的人听谁的。look 一起转头看哪儿（一个一个转过来，不是齐刷刷的）、lk 转过来几成；rise 坐着的站起来几成；hub 围着哪儿、side 那样东西脸朝哪（人站在它脸前头，0 朝海）、gather 围过来几成 */
+/** 街上的人听谁的。look 一起转头看哪儿（一个一个转过来，不是齐刷刷的）、lk 转过来几成；rise 坐着的站起来几成；hub 围着哪儿、side 人站在它哪一边（0 是朝海那边）、gather 围过来几成 */
 export interface Folks { look: V3 | null; lk: number; rise: number; hub: V3 | null; side: number; gather: number }
 /** 镇上的地面、码头台面、栈桥的高 */
 const G0 = 2.24, QUAY = 2.3, PIER = 1.85, TOWN = { x: 0, z: 140 }, SEEN = 84;
@@ -59,9 +59,10 @@ const PEOPLE: Put[] = [
   // 栈桥上看船的
   [2.2, 44.5, PIER, 0.9, 0, 0, 0], [3.9, 47, PIER, -1, 0, 0, 0], [3, 42, PIER, 0, 0, 8, 0], [2.1, 51, PIER, 1.2, 0, 0, 0], [-4.6, 40.2, QUAY, 0.2, 0, 0, 0], [5.6, 39.8, QUAY, -0.2, 0, 0, 0],
 ];
-/** 看热闹围哪儿：主角站在谁跟前就围谁。老板的秤从海这边看过去，人堆在秤后头（往空地那边让开老板的家什）；两个摊子人都站在摊前，留一道口子 */
+/** 看热闹围哪儿：主角站在谁跟前就围谁；主角不在画面里（镜头钻进摊子往外看），就围那个开张的摊子。
+ *  人堆照镜头摆：老板的秤从海这边看，人全在秤后头，让开贩卖机和老板的家什；米娜的摊从海这边看，当中留一道口子；空摊从里往外看，人在摊前两边，当中露出海和月亮 */
 const CROWDS: { at: { x: number; y: number; z: number }; hub: V3; side: number }[] = [
-  { at: SPOT.scale, hub: [SPOT.scale.x - 6.4, G0, SPOT.scale.z + 0.4], side: Math.PI }, { at: SPOT.mina, hub: [SPOT.mina.x, G0, SPOT.mina.z], side: SPOT.mina.yaw }, { at: SPOT.empty, hub: [SPOT.empty.x - 0.5, G0, SPOT.empty.z], side: SPOT.empty.yaw },
+  { at: SPOT.scale, hub: [SPOT.scale.x - 3.1, G0, SPOT.scale.z + 3.9], side: 3.71 }, { at: SPOT.mina, hub: [SPOT.mina.x, G0, SPOT.mina.z], side: SPOT.mina.yaw + 0.25 }, { at: SPOT.empty, hub: [SPOT.empty.x - 1.2, G0, SPOT.empty.z - 3.2], side: SPOT.empty.yaw },
 ];
 const PRE = 'attribute vec4 iP, iQ, iF;', TURN = 'vFr = vec4(0.0, iF.x', BODY = '{ float c_ = cos(yaw_)';
 /** 现成的路人只会自己东张西望。往它的着色器里加三样：转头、站起来、围过来。每人早晚不一，靠 iA.y 错开。
@@ -118,7 +119,7 @@ export class Street {
   }
   /** 故事那头没细说的时候，照街上人声看着办：船压着大鱼进码头，坐着的全站起来看；人上了岸，有几个扭头看看；人声过了 1.2，就是看热闹、抢着买，围到主角跟前那个摊子去 */
   private own(S: Show) {
-    const o = this.folks, a = S.actors.hero, land = a?.on === 'world' && a.y > 1, k = smooth(0.4, 0.7, S.crowd), buy = land && S.crowd > 1.2, v = this.v; o.rise = land ? 0 : k; o.lk = land && !buy ? k * 0.45 : k; o.gather = buy ? 1 : 0; if (k <= 0) { o.look = null; return; }
+    const o = this.folks, h = S.actors.hero, a = h ?? S.props.stall, land = a?.on === 'world' && a.y > 1, k = smooth(0.4, 0.7, S.crowd), buy = land && S.crowd > 1.2, v = this.v; o.rise = land ? 0 : k; o.lk = land && !buy ? k * 0.45 : k; o.gather = buy ? 1 : 0; if (k <= 0) { o.look = null; return; }
     if (buy) { let c = CROWDS[0]!; for (const q of CROWDS) if (Math.hypot(q.at.x - a.x, q.at.z - a.z) < Math.hypot(c.at.x - a.x, c.at.z - a.z)) c = q; o.hub = c.hub; o.side = c.side; v[0] = c.at.x; v[1] = c.at.y + 1.3; v[2] = c.at.z + 0.2; } else if (land) { v[0] = a.x; v[1] = a.y + 1.3; v[2] = a.z; } else { v[0] = this.g.boat.x; v[1] = 1.2; v[2] = this.g.boat.z; } o.look = v;
   }
   private v: V3 = [0, 0, 0]; private back = 0; private seen = false;

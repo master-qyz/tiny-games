@@ -64,7 +64,7 @@ export class Cast {
   }
 
   private one(w: Man, a: Actor, dt: number) {
-    const b = this.get(w === 'nico' && this.g.show.age === 'kid' ? 'kid' : w === 'gus' && a.on === 'world' ? 'elder' : w), { p, o } = b, g = this.g, M = this.frame(a.on), boat = a.on === 'me', old = boat && g.show.hull === 'oldboat'; b.seen = true; let { x, y, z } = a; const fresh = b.on === '';
+    const kid = this.g.show.age === 'kid', /* 十二年后老爸只有两张模型：筏子上盘腿坐着的、上了岸站着的。写戏的叫他 dad 还是 gus 都认 */ b = this.get(w === 'nico' && kid ? 'kid' : (w === 'dad' && !kid) || (w === 'gus' && a.on === 'world') ? 'elder' : w), { p, o } = b, g = this.g, M = this.frame(a.on), boat = a.on === 'me', old = boat && g.show.hull === 'oldboat'; b.who = w; b.seen = true; let { x, y, z } = a; const fresh = b.on === '';
     if (old) { if (w === 'dad') [x, y, z] = OLD.seat; else if (w === 'nico') y = plank(z); } // 老木船的板子多高量好了，不靠写戏的报数
     // 一样动作刚开头时他在哪儿，飞出去要从那儿飞
     if (a.act !== b.act) { b.act = a.act; b.from.setFromMatrixPosition(p.root.matrixWorld); } const fly = w === 'dad' && a.act === 'tumble'; b.place.compose(a0.set(x, y, z), q0.setFromAxisAngle(UP, a.yaw), ONE).premultiply(M); if (fly) this.flung(b, a.age);

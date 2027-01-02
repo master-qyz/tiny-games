@@ -1,14 +1,15 @@
 // 第一片海的规则：在手感样片那套（sim.ts）上头，换海图、加浪墙、加鱼种、分装备。这里只管海里的事，剧情、买卖、对白一概不写。
 // 手感要改还是改 sim.ts；这儿只覆写 sim.ts 里留好的口子。
-import { clamp, lerp, wrapPi } from '../src/core/math';
+import { clamp, damp, lerp, smooth, wrapPi } from '../src/core/math';
 import type { FishState, SeaInput, Sp, Swell, World } from './api';
-import { BAYMAP, type Wall } from './chart';
+import { BAYMAP, MIST, type Wall } from './chart';
 import { copy, type SeaMap, type Spec } from './kit';
 import { K } from './map';
 import { Sea, type Mind } from './sim';
 import { BELOW, GIANT, TRAIT, type FISH, type Trait } from './spec';
 
 const fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a), face = (x: number, z: number) => Math.atan2(-x, -z);
+/** 照着白印往回拽，一秒拖过来几米：旧线轮、金线轮 */ const DRAG = [1.6, 4.2] as const;
 type D = (typeof FISH)['mahi']; type Course = [number, number, number, boolean];
 /** 身上换了几样：0 是旧的，1 是换过的 */
 export interface Gear { line: number; reel: number; motor: number; net: number }
@@ -28,12 +29,19 @@ export const KIN: Record<Sp, Kin> = {
 /** 自由钓的时候海里养着什么：离船多远以内一直有几条；on 说这地方能不能有 */
 export interface Stock { sp: Sp; n: number; len?: [number, number]; on?: (x: number, z: number) => boolean }
 
+/** 在雾圈外头几米（负的、0 是还在里头），往外是哪个方向 */
+export function fogged(x: number, z: number): [number, number, number] {
+  let inn = false; const P = MIST, n = P.length, Q = (i: number): [number, number] => i < n ? P[i]! : i === n ? [-1420, 4000] : [1500, 4000]; for (let i = 0, j = n + 1; i < n + 2; j = i++) { const [ax, az] = Q(i), [bx, bz] = Q(j); if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inn = !inn; } if (inn) return [0, 0, 0];
+  let d = 1e9, nx = 0, nz = 0; for (let i = 1; i < n; i++) { const [ax, az] = P[i - 1]!, [bx, bz] = P[i]!, ex = bx - ax, ez = bz - az, k = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)), rx = x - ax - ex * k, rz = z - az - ez * k, l = Math.hypot(rx, rz); if (l < d) { d = l; nx = rx / (l || 1); nz = rz / (l || 1); } } return [d, nx, nz];
+}
+
 export class Sea1 extends Sea {
   gear: Gear = { ...OLD }; /** 这台马达翻得过多高的浪：慢慢开、冲着，各几米 */ brow: [number, number] = [2.1, 2.4];
   /** 动次抓着舵。撒了手，摇杆就是灰的 */ helm = true;
   /** 红太久：真断，还是只脱钩 */ breaks = false; /** 写死的鱼：怎么折腾都不许跑、不许断，红归红 */ fast: FishState | null = null;
   /** 人站在礁石上：船就钉在这块石头上，谁也拖不动 */ stand: { x: number; z: number; y: number } | null = null;
-  /** 有东西硬拖着船走：世界方向的速度，k 是多快跟上 */ haul: { vx: number; vz: number; k: number } | null = null;
+  /** 有东西硬拖着船走：世界方向的速度，k 是多快跟上。turn 是真让鱼拖着跑，船头才跟着转；不写就只是平着漂，船头不动 */ haul: { vx: number; vz: number; k: number; turn?: boolean } | null = null;
+  /** 手也按着、左手照白印往回推着：劲全使在把它拖过来上，船不往外跑。0..1 */ heft = 0;
   /** 谁来抢钩上的 */ thief: FishState | null = null;
   /** 隔一会儿滚来一道能飞的浪；关着就不来 */ rolling = false;
   /** 海里养着什么；空着就什么都不补 */ stock: Stock[] = [];
@@ -49,7 +57,7 @@ export class Sea1 extends Sea {
   /** 指定要钓的那条：跑一回，它累一点，往后磨它快几成 */ ease = 1;
   private base = copy().G;
   constructor(w: World, seed = 1, o: { spec?: Spec; map?: SeaMap } = {}) {
-    const spec = o.spec ?? copy(); const G = spec.G.swell; G.first = G.again = G.every = 1e9; /* 自带的浪全关掉，浪由这儿放 */
+    const spec = o.spec ?? copy(); (spec.G.show as { slow: number[] }).slow = [1, 1, 1, 1]; /* 提上来亮相，海不慢 */ const G = spec.G.swell; G.first = G.again = G.every = 1e9; /* 自带的浪全关掉，浪由这儿放 */
     const Z = GIANT.mahi.stages, M = GIANT.mako.stages[1]!; (spec as { GIANT: unknown }).GIANT = { ...spec.GIANT, mahi: { ...spec.GIANT.mahi, len: 2.1, soft: 0.34, stages: [{ ...Z[1]!, to: 0.34 }, { ...M, as: 'dive', to: 0.66 }, { ...Z[2]!, to: 1 }] } };
     super(w, seed, { spec, map: o.map ?? BAYMAP }); this.s.fish.length = 0; this.mind.clear(); this.s.swells.length = 0; this.bigT = this.swellT = 1e9; this.fit(OLD);
   }
@@ -92,10 +100,14 @@ export class Sea1 extends Sea {
     if (q && this.s.hooked) { t.heat = q.heat; t.red = q.red; t.strain = this.s.rope.fray = q.fray; this.s.rope.tension = Math.min(1.2, q.heat * 1.1); t.lax = false; this.ev = this.ev.filter((e) => e.k !== 'red' && e.k !== 'lax'); if (q.red && !this.wasRed) this.emit({ k: 'red' }); } this.wasRed = !!q?.red; return dt;
   }
   private wasRed = false;
+  /** 海慢下来只许两种时候：教新一手（分镜机管）、浪尖上飞起来等他按住（soar 自己管）。样片别处那些一顿一顿的，这儿都不要 */ protected override slowly() {}
+  /** 让手只有一种，不看这一局钓上来过没有：关掉重开，同一卷线还是一样好钓 */ protected override green() { return false; }
+  /** 旧线轮收得慢，它缓过劲来能把你刚收的全抢回去；金线轮抢不回去多少，一趟就到船边 */ protected override steal(f: FishState, m: Mind) { return this.gear.reel ? Math.min(lerp(4, 2, f.tired), Math.max(1.2, m.won * 0.22)) : Math.min(lerp(14, 6, f.tired), Math.max(2.5, m.won * lerp(1, 0.6, f.tired))); }
   /** 让着他：浪尖那一手没教过之前，都当头一条鱼 */ protected override get first() { return this.rookie; }
   /** 猛拽归金线轮：旧线轮从来攒不满 */ protected override brew(f: FishState, k: number) { const o = this.s.tug; if (!this.gear.reel || o.pow >= 1 || k <= 0 || f === this.fast) return; o.pow = Math.min(1, o.pow + k); if (o.pow >= 1) this.emit({ k: 'ripe', id: f.id }); }
   protected override fish(f: FishState, dt: number) {
     if (f === this.puppet) { f.t += dt; f.show = Math.min(1, f.show + dt * 2); return; } super.fish(f, dt);
+    if (this.heft > 0.01 && f === this.s.hooked && f.mood === 'hooked' && !f.surge) { const b = this.s.boat, m = this.mind.get(f.id)!, dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz) || 1, v = (this.gear.reel ? DRAG[1] : DRAG[0]) * this.heft * smooth(4.5, 8, d) * dt; if (m.wr <= 0 && m.gold <= 0) { f.x += (dx / d) * v; f.z += (dz / d) * v; this.s.rope.len = Math.max(this.G.rope.min, this.s.rope.len - v); m.won += v; } }
     if (this.hefty(f) && f === this.s.hooked && (f.mood === 'hooked' || f.mood === 'belly') && f.tired >= this.tame(f) && !this.low(f)) this.vault(f, dt);
     if (f === this.fast && f.mood === 'hooked' && f.tired >= this.tame(f)) { const b = this.s.boat, dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), v = Math.min(3, d - this.G.haul.near + 2.5); if (v > 0) { f.x += (dx / d) * v * dt; f.z += (dz / d) * v * dt; } } // 没劲了的就赖在够得着的地方等你，愣多久都行
   }
@@ -133,7 +145,7 @@ export class Sea1 extends Sea {
   protected override foresee() { if (this.rolling) this.sans(() => super.foresee()); else this.s.crest = null; }
   /** 翻不过去的浪：越往上爬越慢，爬到头就顺着坡滑下来。只看马达和浪高，不看这一下冲得多快，次次一样 */
   protected override climb(dt: number) {
-    const b = this.s.boat, lim = lerp(this.brow[0], this.brow[1], clamp(b.dash * 1.3)); this.slid = Math.max(0, this.slid - dt);
+    const b = this.s.boat, lim = lerp(this.brow[0], this.brow[1], clamp(b.dash * 1.3)); this.slid = Math.max(0, this.slid - dt); this.mist(dt);
     for (const q of this.s.swells) {
       /* 换了大马达，冲着头一道浪去的时候不费力气：滑回来了立刻还能再冲，不用先歇够 */ if (q.wall && this.gear.motor && q.top > this.brow[0] && q.top <= this.brow[1] && Math.abs((b.x - q.x) * fx(q.yaw) + (b.z - q.z) * fz(q.yaw)) < 26 && b.wind < 0.5) { b.wind = 0.5; b.spent = false; }
       if (q.h < 1 || q.top <= lim) continue; const ax = fx(q.yaw), az = fz(q.yaw), rx = b.x - q.x, rz = b.z - q.z, d = rx * ax + rz * az, side = Math.abs(-rx * az + rz * ax); if (d < -0.2 * q.w || d > 2.4 * q.w || side > q.half * 1.02) continue;
@@ -141,6 +153,11 @@ export class Sea1 extends Sea {
       if (rel < most) { const k = most - rel, g = up > 0.3 * top || this.slid > 0 ? 1 : 1 - Math.exp(-6 * dt); b.vx += ax * k * g; b.vz += az * k * g; b.vy = Math.min(b.vy, 1.2); }
       if (up > 0.94 * top && this.slid <= 0) { this.slid = 1.1; this.stall++; }
     }
+  }
+  /** 开进雾里：里头的浪一道比一道高，越往里越慢，三十几米就给送回来。朝外看是雾，船头还是你的，只是过不去 */
+  private mist(dt: number) {
+    const b = this.s.boat; if (b.x > -400 && b.x < 300 && b.z > -380 && b.z < 250) return; const [e, nx, nz] = fogged(b.x, b.z); if (e <= 0) return; const out = b.vx * nx + b.vz * nz, most = this.slid > 0 ? -3.5 : 13 * Math.sqrt(Math.max(0, 1 - e / 36)); if (out > most) { const k = (out - most) * (this.slid > 0 || e > 12 ? 1 - Math.exp(-14 * dt) : 1 - Math.exp(-5 * dt)); b.vx -= nx * k; b.vz -= nz * k; } if (e > 34 && this.slid <= 0) { this.slid = 1.4; this.stall++; }
+    if (e > 60) { b.x -= nx * (e - 60) * 0.1; b.z -= nz * (e - 60) * 0.1; }
   }
   /** 红太久：头二十分钟里只是脱钩跑开，过一会儿又游回来；力气留着一多半 */
   protected override parted(f: FishState) { if (f === this.fast) return this.drop(); if (this.breaks) return super.parted(f); this.emit({ k: 'spit', kind: f.kind }); const t = f.tired, seen = f.seen; this.drop(); if (this.s.hooked === f) return; f.tired = this.keepT[f.id] = t * 0.6; f.seen = seen; f.dur = 1.6; f.appetite = 0.6; this.mind.get(f.id)!.scent = 8; }
@@ -150,10 +167,10 @@ export class Sea1 extends Sea {
   /** 从浪尖上一把拽出来的海鲈，直接到手 */ protected override sure(f: FishState, m: Mind) { return f.sp === 'bass' || super.sure(f, m); }
   protected override data(f: FishState) { return f.sp ? ({ ...super.data(f), ...KIN[f.sp].body } as D) : super.data(f); }
   protected override full(f: FishState) { const t = this.gear.line ? 1 : 0.75; return f.sp && f.sp !== 'mahi' ? KIN[f.sp].full * t : super.full(f); }
-  protected override soft(f: FishState) { return super.soft(f) * (f.sp && !f.big ? KIN[f.sp].soft : 1) * (f.sp === 'star' ? this.ease : 1); }
+  protected override soft(f: FishState) { return super.soft(f) * (this.gear.reel || f.sp !== 'mahi' ? 1 : 0.42) /* 旧线轮摇得没劲，磨它也磨得慢 */ * (f.sp && !f.big ? KIN[f.sp].soft : 1) * (f.sp === 'star' ? this.ease : 1); }
   /** 海鲈一辈子不露头：没累垮之前都在深处。小鱼、金枪鱼、动次的船不打水下那半场 */
   protected override low(f: FishState) { const k = f.sp; return k === 'bass' ? f.mood === 'hooked' && f.tired < this.tame(f) && !this.mind.get(f.id)!.up : k && k !== 'mahi' && k !== 'star' ? false : super.low(f); }
-  /** 旧线轮收得慢，它歇不了一会儿就缓过来，又抢回去一截 */ private old0 = new WeakMap<Trait, Trait>(); private tired0(t: Trait): Trait { if (this.gear.reel) return t; let o = this.old0.get(t); if (!o) this.old0.set(t, (o = { ...t, rest: t.rest * 0.7, puff: t.puff * 1.12 })); return o; }
+  /** 旧线轮：它歇不了一会儿就缓过来；金线轮：歇得长一点 */ private old0 = new WeakMap<Trait, Trait>(); private new0 = new WeakMap<Trait, Trait>(); private tired0(t: Trait): Trait { const r = this.gear.reel, W = r ? this.new0 : this.old0; let o = W.get(t); if (!o) W.set(t, (o = { ...t, rest: t.rest * (r ? 1.2 : 0.62), puff: t.puff * (r ? 1 : 1.15), power: t.power * (r ? 1 : 1.15), top: t.top * (r ? 1 : 1.12) })); return o; }
   private kin = new Map<string, Trait>();
   protected override trait(f: FishState): Trait { return this.tired0(this.trait0(f)); } private trait0(f: FishState): Trait { const k = f.sp; return k === 'bass' ? { ...BELOW.dive } : k && !f.big && k !== 'mahi' ? { ...TRAIT[f.temper], ...KIN[k].trait } : super.trait(f); }
   protected override brain(f: FishState, d: (typeof FISH)['mako'], m: Mind, dt: number, dx: number, dz: number, dist: number, away: number): Course {
@@ -182,8 +199,9 @@ export class Sea1 extends Sea {
   protected override boat(dt: number, i: SeaInput) {
     { const a = K + (i.look ?? 0), c = Math.cos(a), n = Math.sin(a), q = this.cruise; if (this.s.cast.phase === 'charge') i = { ...i, x: c * q.x - n * q.z, y: -n * q.x - c * q.z, dash: q.dash }; /* 按住甩竿：船照原来的方向快慢接着走，左手这会儿只管往哪儿甩 */ else { q.x = c * i.x - n * i.y; q.z = -n * i.x - c * i.y; q.dash = !!i.dash; } }
     const b = this.s.boat, p = this.stand; if (p) { this.K = K + (i.look ?? 0); Object.assign(b, { x: p.x, z: p.z, y: p.y, vx: 0, vz: 0, vy: 0, speed: 0, gas: 0, stun: 0, air: false, shoveX: 0, shoveZ: 0 }); return; }
-    const P = this.post, f = this.s.hooked; let h = this.haul; if (!this.helm && P && f?.sp === 'tuna') { const a = Math.atan2(f.z - P.z, f.x - P.x) - P.side * 0.95, R = P.r + 1.5, ux = -Math.sin(a) * P.side * P.tow + (P.x + Math.cos(a) * R - b.x) * 1.1, uz = Math.cos(a) * P.side * P.tow + (P.z + Math.sin(a) * R - b.z) * 1.1, l = Math.hypot(ux, uz) || 1, q = Math.min(1, (P.tow + 6) / l); h = { vx: ux * q, vz: uz * q, k: 3.5 }; }
-    if (h) { const k = 1 - Math.exp(-h.k * dt); b.vx += (h.vx - b.vx) * k; b.vz += (h.vz - b.vz) * k; if (Math.hypot(b.vx, b.vz) > 1) b.yaw = wrapPi(b.yaw + clamp(wrapPi(face(b.vx, b.vz) - b.yaw) * 4, -3, 3) * dt); } super.boat(dt, i);
+    const P = this.post, f = this.s.hooked; let h = this.haul; if (!this.helm && P && f?.sp === 'tuna') { const a = Math.atan2(f.z - P.z, f.x - P.x) - P.side * 0.95, R = P.r + 1.5, ux = -Math.sin(a) * P.side * P.tow + (P.x + Math.cos(a) * R - b.x) * 1.1, uz = Math.cos(a) * P.side * P.tow + (P.z + Math.sin(a) * R - b.z) * 1.1, l = Math.hypot(ux, uz) || 1, q = Math.min(1, (P.tow + 6) / l); h = { vx: ux * q, vz: uz * q, k: 3.5, turn: true }; }
+    if (h) { const k = 1 - Math.exp(-h.k * dt); b.vx += (h.vx - b.vx) * k; b.vz += (h.vz - b.vz) * k; if (h.turn && Math.hypot(b.vx, b.vz) > 1) b.yaw = wrapPi(b.yaw + clamp(wrapPi(face(b.vx, b.vz) - b.yaw) * 4, -3, 3) * dt); } super.boat(dt, i);
+    { const q = this.s.hooked, l = Math.hypot(i.x, i.y); let k = 0, ux = 0, uz = 0; if (q && q.mood === 'hooked') { const dx = b.x - q.x, dz = b.z - q.z, d = Math.hypot(dx, dz) || 1; ux = dx / d; uz = dz / d; if (!q.surge && this.grip && !b.air && b.stun <= 0 && !this.s.rope.wraps.length && l > 0.2) { const c = Math.cos(this.K), n = Math.sin(this.K); k = smooth(0.35, 0.75, ((c * i.x - n * i.y) * ux + (-n * i.x - c * i.y) * uz) / l) * clamp(l / 0.6); } } this.heft = damp(this.heft, k, k > this.heft ? 7 : 12, dt); if (this.heft > 0.01) { const v = b.vx * ux + b.vz * uz, e = Math.max(0, v - 0.6) * this.heft; b.vx -= ux * e; b.vz -= uz * e; } }
   }
   /** 船走到哪儿，附近总有几条：照 stock 养。新来的从看不见的地方浮上来，远了的收走 */
   protected override stream(dt: number) {

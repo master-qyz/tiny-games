@@ -47,11 +47,12 @@ class Dyed extends Hide {
   /** 换不了脾气，也没有别的档 */ override step() { /* 就这一身 */ }
 }
 const GATE = 'outgoingLight = rideWet(', slip = (m: THREE.Material, tag: string, u: Record<string, THREE.IUniform>, pars: string, code: string) => { const prev = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + '|' + tag; m.onBeforeCompile = (s, r) => { prev.call(m, s, r); Object.assign(s.uniforms, u); if (!s.fragmentShader.includes(GATE)) console.warn('鱼皮接不上了：' + tag); s.fragmentShader = s.fragmentShader.replace('void main() {', () => pars + '\nvoid main() {').replace(GATE, () => code + '\n ' + GATE); }; };
-/** 星空鱼再加一层：x 细碎的星、y 鳍透亮、z 边上镶的那道冷光，各几成 */
+/** 星空鱼再加一层：x 细碎的星、y 鳍透亮、z 边上镶的那道冷光，各几成；w 离得多远：远了星星挤成一片白，像条银鱼，压下去，只剩一身蓝紫带几点亮 */
 function starry(m: THREE.Material) {
   const v = new THREE.Vector4(1, 0.9, 1, 0); slip(m, 'star', { uStar: { value: v } }, 'uniform vec4 uStar;', /* glsl */ `{ float q_ = isFin ? clamp(-vFade.z - 0.05, 0.0, 1.0) : 0.0, e_ = 1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0);
   vec2 p_ = isFin ? vec2(vFade.y * 40.0, q_ * 9.0) : vec2(vFade.y * 44.0, gY * 15.0 + gQ * 31.0); float a_ = stars_(p_, 0.45) + 0.7 * stars_(p_ * 1.9 + 7.0, 0.5);
-  outgoingLight += uStar.x * vec3(0.8, 0.92, 1.0) * a_ * (isFin ? 0.5 : 1.0);
+  if (uStar.w > 0.0) outgoingLight = mix(outgoingLight, outgoingLight * 0.3 + (uStar.y + 0.15) * (isFin ? vec3(0.03, 0.14, 0.5) : mix(vec3(0.14, 0.04, 0.4), vec3(0.02, 0.06, 0.34), smoothstep(0.1, 0.5, vFade.y))), uStar.w);
+  outgoingLight += uStar.x * (1.0 - 0.8 * uStar.w) * vec3(0.8, 0.92, 1.0) * a_ * (isFin ? 0.5 : 1.0);
   if (isFin && vFade.z < -0.01) { float r_ = 0.5 + 0.5 * fT1.b; outgoingLight += uStar.y * mix(uPa[6], uHotB, 0.3 + 0.7 * q_) * (0.16 + 0.5 * q_ * q_) * r_ + uStar.y * uPa[5] * smoothstep(0.86, 1.0, q_) * 0.9; }
   else if (!isFin) outgoingLight += uStar.z * uHotB * pow(e_, 2.5) * 0.9; }`); return v;
 }

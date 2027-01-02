@@ -13,7 +13,7 @@ const near = (g: Game, x: number, z: number) => g.sea.s.rocks.some((c) => Math.h
 /** 家岛西南角那片浅水，进去不好出来：别拿鱼把人引进去 */
 const nook = (x: number, z: number) => x < -52 && x > -100 && z < -142;
 /** 湾里平常有的：大鲯鳅到处游，小鱼爱在礁柱底下 */
-export const BAY: Stock[] = [{ sp: 'mahi', n: 3, len: [1.6, 2.1], on: (x, z) => inBay(x, z) && z < 10 && z > -170 && !nook(x, z) }, { sp: 'fry', n: 3 }];
+export const BAY: Stock[] = [{ sp: 'mahi', n: 2, len: [1.6, 2.1], on: (x, z) => inBay(x, z) && z < 10 && z > -170 && !nook(x, z) }, { sp: 'fry', n: 3 }];
 export function stockBay(g: Game, extra: Stock[] = []) { g.sea.stock = [BAY[0]!, { ...BAY[1]!, on: (x, z) => inBay(x, z) && !nook(x, z) && near(g, x, z) }, ...extra]; const s = g.sea; s.pen = null; s.gush = false; for (const [i, x, z] of [[0, 24, -116], [1, 70, -70], [2, -84, -124]] as const) if (!s.s.schools.some((q) => q.id === i)) s.shoal(i, x, z, 44); }
 
 /** 鱼跟前那道白印。它歇气：往回指，左手照着往回推。它横着跑（学会扳头以后）：横着指 */

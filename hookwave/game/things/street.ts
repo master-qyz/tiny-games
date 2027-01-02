@@ -6,7 +6,6 @@ import { clamp, damp, lerp, smooth } from '../../src/core/math';
 import { patchMaterial } from '../../src/render/shared';
 import { Pen, paint, type V3 } from '../set-pen';
 import { glowCoat, group, hide, lamp, mesh, piece, type Item } from './bits';
-import { gloss } from './gear';
 import { ON } from './spots';
 
 /** 空摊：蓝灰棚子、木柜台、一长溜石头砌的大烤架。k 白布掀开几成；n 炉火几成（0..1），点着了才红；星空鱼架上来，炉火自己就旺。牌子、灯串、绳子各是一样东西，模型自带的那份收掉 */
@@ -44,5 +43,5 @@ export function lights(st: Stage): Item {
   const o = mesh(p, m, false), g = group(o), at = new THREE.Vector3(), L = [-0.7, 0.7].map((x) => ({ x, l: st.engine.lights.add({ x: 0, y: -1e3, z: 0, r: 5.5, col: [9, 6.6, 4], k: 0, prio: 2 }) })); return { o: g, len: W, beam: 0.3, off: () => { for (const q of L) q.l.k = 0; }, set(q) { lit.set(q.k * N, 4.5, 0.05); for (const { x, l } of L) { at.set(x, -0.35, -0.35).applyMatrix4(g.matrixWorld); l.x = at.x; l.y = at.y; l.z = at.z; l.k = clamp(q.k * 2 - (x > 0 ? 0 : 1)); } } };
 }
 
-/** 冰柜：白的卧柜，蓝腰线，两扇结了霜的推拉盖 */
-export function freezer(): Item { const p = new Pen(66); p.jit = 0; p.ink('#f4f7f8'); p.rbox(0, 0.06, 0, 1.25, 0.74, 0.7, 0.06, { seg: 2, b: 0.01 }); p.ink('#2f9fb0'); p.rbox(0, 0.5, 0, 1.262, 0.1, 0.712, 0.064, { seg: 2, b: 0.002, open: true }); p.ink('#39424f'); p.box(0, 0, 0, 1.15, 0.06, 0.6, 55); p.ink('#c8d3dc'); p.rbox(0, 0.8, 0, 1.28, 0.05, 0.73, 0.06, { seg: 2, b: 0.012 }); p.ink('#a9dbe8'); for (const [x, y] of [[-0.3, 0.852], [0.3, 0.858]] as const) p.box(x, y, 0, 0.58, 0.008, 0.58, 63); p.ink('#ffffff'); for (const [x, y] of [[-0.3, 0.861], [0.3, 0.867]] as const) { p.poly([[x - 0.25, y, 0.24], [x - 0.02, y, 0.24], [x + 0.2, y, -0.24], [x - 0.03, y, -0.24]]); p.box(x + (x < 0 ? 0.24 : -0.24), y - 0.004, 0, 0.03, 0.03, 0.22, 63); } p.ink('#39424f'); for (let i = 0; i < 4; i++) p.box(0.42, 0.14 + i * 0.05, -0.352, 0.28, 0.02, 0.01, 63); return { o: group(mesh(p, gloss())), len: 1.25, beam: 0.7 }; }
+/** 冰柜：青绿板条的长卧柜，里头一层碎冰 */
+export const freezer = (): Item => ({ o: group(piece('stallset', 'Freezer').root), len: 2.1, beam: 0.8 });

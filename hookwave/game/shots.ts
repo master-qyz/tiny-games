@@ -22,7 +22,7 @@ export class Shots {
   private anchor(c: Shot, o: THREE.Vector3) { if (c.mode === 'sea') return o.set(this.g.boat.x, 0, this.g.boat.z); if (c.on === 'world') return o.set(0, 0, 0); if (c.on === 'me') return o.set(this.g.boat.x, 0, this.g.boat.z); return o.setFromMatrixPosition(this.where(c.on)).setY(0); }
   private fixed(c: Extract<Shot, { mode: 'fix' }>, o: Pose, asp: number) {
     this.anchor(c, this.org); this.at.set(c.at[0], c.at[1], c.at[2]).add(this.org); o.p.set(c.pos[0], c.pos[1], c.pos[2]).add(this.org); const k = c.tall && asp < 1.1 ? c.tall : asp < 1.3 ? (1.3 / asp) ** 0.62 : 1; if (k !== 1) o.p.sub(this.at).multiplyScalar(k).add(this.at); // 往后站
-    o.p.y = Math.max(o.p.y, this.ground(o.p.x, o.p.z) + 0.5); this.m.lookAt(o.p, this.at, this.up); o.q.setFromRotationMatrix(this.m); o.fov = c.fov + (asp < 1.3 ? 9 * clamp((1.3 - asp) / 0.7) : 0);
+    o.p.y = Math.max(o.p.y, this.ground(o.p.x, o.p.z) + 0.5); this.m.lookAt(o.p, this.at, this.up); o.q.setFromRotationMatrix(this.m); o.fov = c.fov + (asp < 1.3 ? (c.tall === 1 ? 32 : 9) * clamp((1.3 - asp) / 0.7) : 0);
   }
   apply(cam: THREE.PerspectiveCamera, rdt: number, inp: SeaInput, tilt: number) {
     const S = this.g.show, s = this.g.sea.s; this.clock += rdt; if (S.shotN !== this.n) { const first = this.n < 0; this.n = S.shotN; if (S.cam.mode === 'sea' && this.cur.mode !== 'sea') this.sea.snap(); this.from.p.copy(this.now.p); this.from.q.copy(this.now.q); this.from.fov = this.now.fov; this.anchor(this.cur, this.org0); this.from.p.sub(this.org0); this.was = this.cur; this.cur = S.cam; this.t = S.ease > 0 && !first ? 0 : 9; if (this.t > 1) { this.st.engine.cut(); if (S.cam.mode === 'sea') this.sea.snap(); } }

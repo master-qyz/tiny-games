@@ -109,7 +109,7 @@ export class HullView {
     // 竿什么时候不在手里：它自己在水上漂着、躺着；人在街上、码头上（那会儿没有海可钓）；小时候刚从水里爬上来
     const act = this.who?.act ?? '', ashore = this.away && (g.still || !g.sea.stand); this.armed = !S.props.rod && !ashore && !(this.small && act === 'look');
     // 漂什么时候没了：小时候那一下连钩子带漂都让它扯走；长大后那回线断了，鱼叼着漂跑了，换上粗线才又有
-    this.bobless = this.small ? act === 'tumble' || this.hull === 'none' : g.has('断') && !G.line; R.fat = !!G.line; R.small = this.small; R.fray = Math.min(1, (g.has('毛') ? 0.7 : 0) + 0.8 * s.rope.fray); if (G.reel !== this.reelK) { this.reelK = G.reel; st.boat.setGear({ rod: SEA_ROD, reel: REEL[G.reel ? 1 : 0], line: 'silk' }); }
+    this.bobless = this.small ? act === 'tumble' || this.hull === 'none' : g.has('断') && !G.line; R.fat = !!G.line; R.faint = this.hull === 'skiff'; R.small = this.small; R.fray = Math.min(1, (g.has('毛') ? 0.7 : 0) + 0.8 * s.rope.fray); if (G.reel !== this.reelK) { this.reelK = G.reel; st.boat.setGear({ rod: SEA_ROD, reel: REEL[G.reel ? 1 : 0], line: 'silk' }); }
     this.hero.kid.slipper = this.hull !== 'none' && !S.props.slipper; if (this.cut) (this.crew as unknown as { faced: boolean }).faced = false; // 硬切过来：脸直接就朝着该朝的地方，不当着人慢慢转
   }
   /** 船摆好以后再改一道：人站在石头上、街上，就把「船」挪到脚底下（船壳不画）；船让鱼掀起来，也是在这儿抬高、翻过来 */

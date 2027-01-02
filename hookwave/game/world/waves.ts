@@ -9,7 +9,7 @@ import { GLSL_LIGHT, fxMaterial, rnd } from '../../src/render/fx/core';
 import { LAYER } from '../../src/render/shared';
 import { P, WHITE } from '../../ride/splash';
 import type { SeaState } from '../api';
-import { BAYMAP } from '../chart';
+import { BAYMAP, MIST } from '../chart';
 import type { Fx } from '../fx';
 import { Rocks } from '../set-rock';
 import { FAR, GLASS, NOISE, Surf, WALL } from '../set-sea';
@@ -30,7 +30,7 @@ void main() {
   float n1 = n2_(vec2(u * 0.09 + 3.0, uTime * 0.5)), n3 = n2_(vec2(u * 0.42, uTime * 1.3 + 7.0)), br = smoothstep(0.43, 0.6, textureLod(uFoamT, vec2(u * 0.0105 + uTime * 0.007, uTime * 0.0045), 0.0).b), s = position.y, y, a; vec3 w;
   if (position.z < 0.5) { if (far < 0.01) return; y = q.w * exp(-s * s) * e * (1.0 + 0.1 * (n1 - 0.5)) + 0.12; a = far * smoothstep(2.5, 1.5, s) * smoothstep(-1.6, -0.9, s); w = vec3(p.x + f.x * s * B.y, y, p.y + f.y * s * B.y); w += normalize(uCam - w) * 0.5; vU = vec4(u, s, dim, 0.0); }
   else { vec2 bt = uBoat - q.xy; float gap = max(smoothstep(1.5, 4.6, abs(u - dot(bt, sd))), smoothstep(5.0, 10.0, abs(dot(bt, f)))), r = s, h = q.w * (0.07 + (0.06 + 0.17 * br) * n1 + 0.08 * n3 + 0.05 * far + 0.12 * dim) * mix(1.0, 0.8, b) * gap * e; // 骑在浪头上的船跟前让开一个口子，别把人盖住
-    s = -0.2 + 0.08 * (n1 - 0.5) + (0.08 + 0.34 * br) * r * sqrt(r); y = q.w * exp(-min(s, 0.0) * min(s, 0.0)) * e - 0.3 * h + 1.35 * h * (1.0 - (1.0 - r) * (1.0 - r)); w = vec3(p.x + f.x * s * B.y, y, p.y + f.y * s * B.y); a = smoothstep(0.02, 0.2, h) * smoothstep(3.0, 7.0, distance(w, uCam)); vU = vec4(u, r, far, 1.0 + smoothstep(0.34, 0.6, normalize(uCam - w).y)); } // 一过 1 就是浪唇，多出来的是看得有多俯
+    s = -0.07 + 0.08 * (n1 - 0.5) + (0.06 + 0.3 * br) * r * sqrt(r); y = q.w * exp(-min(s, 0.0) * min(s, 0.0)) * e - 0.3 * h + 1.35 * h * (1.0 - (1.0 - r) * (1.0 - r)); w = vec3(p.x + f.x * s * B.y, y, p.y + f.y * s * B.y); a = smoothstep(0.02, 0.2, h) * smoothstep(3.0, 7.0, distance(w, uCam)); vU = vec4(u, r, far, 1.0 + smoothstep(0.34, 0.6, normalize(uCam - w).y)); } // 一过 1 就是浪唇，多出来的是看得有多俯
   a *= smoothstep(0.05, 0.25, e) * (1.0 - smoothstep(1050.0, 1350.0, abs(p.x))); // 第二道浪两头伸进雾里：带子画在雾后头，遮不住，自己淡掉
   vK = vec4(a, b, B.y, br); vL = fxLight(w, 1.3); vFog = fxFog(w); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`, RF = /* glsl */ `
@@ -44,7 +44,7 @@ void main() {
     vec4 k; float ft = wallAt(vU.x, vU.y, vK.z, vK.y, k), n = texture2D(uFoamT, vec2(vU.x * 0.09, vU.y * vK.z * 0.07 + uTime * 0.2)).r; vec3 Lt = (uSunCol * max(uSunDir.y, 0.05) * 0.318 + uSkyAmb) * 0.9, Lw = mix(Lt, vec3(dot(Lt, vec3(0.3, 0.5, 0.2))), 0.35);
     c = wallTone(uDeep * Lw, ${GLASS} * Lw, k, vU.y, vK.y); c = mix(mix(c, ${GLASS} * Lw * 1.15, vU.z * 0.5 * smoothstep(0.1, 0.5, k.w)), white, max(clamp(smoothstep(0.62, 1.15, ft * (0.55 + 0.9 * n)), 0.0, 1.0) * 0.94, vU.z * 0.9 * smoothstep(0.6, 0.88, k.w))); }
   else { float r = vU.y, x = vU.x, a = n2_(vec2(x * 0.8, r * 2.0 - uTime * 2.3)), b = n2_(vec2(x * 2.6 + 5.0, r * 4.6 - uTime * 4.0)), n = mix(a * 0.6 + b * 0.4, 0.56, vU.z * 0.7); // 浪唇：根上厚、顶上撕碎
-    float up = vU.w - 1.0; al *= smoothstep(r * 0.86 - 0.16, r * 0.86 + 0.14, n) * smoothstep(0.12 * up, 0.16 + 0.6 * up, r + (n - 0.5) * 0.7 * up) * (1.0 - 0.3 * r); // 根上扎在水里的那条线得虚掉，越俯着看虚得越多，不然浪顶上贴着一条白纸边
+    float up = vU.w - 1.0; al *= smoothstep(r * 0.86 - 0.16, r * 0.86 + 0.14, n) * smoothstep(0.12 * up, 0.16 + 0.6 * up, r + (n - 0.5) * 0.7 * up) * (1.0 - 0.3 * r) * (1.0 - 0.55 * up); // 根上扎在水里的那条线得虚掉，越俯着看虚得越多，不然浪顶上贴着一条白纸边
     c = mix(vec3(0.3, 0.88, 0.86) * vL, white, smoothstep(0.16, 0.6, r * 0.8 + n * 0.6)); }
   if (al < 0.01) discard; gl_FragColor = vec4((c * vFog.w + vFog.rgb) * al, al);
 }`;
@@ -63,7 +63,7 @@ class Ridge {
  * 头一圈：从第二道浪的东头起，往北绕过东边远岛跟前、家岛背后、西北西边远岛跟前，到第二道浪的西头，岛全挡在外头，只留西南和南边的第二道浪给人看。
  * 第二条：第二道浪外头两百多米，翻过去是什么，先不让看清。哪座岛做好了，就把头一圈在它跟前那几个点往外挪、或者断开 */
 export const HAZE: [number, number][][] = [
-  [[1500, 900], [1150, 720], [820, 560], [560, 420], [400, 250], [345, 60], [338, -120], [315, -300], [235, -450], [90, -540], [-60, -556], [-180, -500], [-300, -400], [-440, -320], [-590, -240], [-740, -180], [-860, -80], [-940, 80], [-1050, 260], [-1230, 420], [-1420, 540]],
+  MIST,
   [[-1700, 740], [-1150, 690], [-760, 660], [-570, 740], [-340, 930], [-60, 1010], [400, 1040], [1000, 1075], [1750, 1110]],
 ];
 const HV = /* glsl */ `
