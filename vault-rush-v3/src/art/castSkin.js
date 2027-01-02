@@ -25,10 +25,30 @@ import courierLow from './cast3/courier.js';
 import ladyLow from './cast3/lady.js';
 import touristLow from './cast3/tourist.js';
 import wangLow from './cast3/wang.js';
+import chenLow from './cast3/chen.js';
+import meiLow from './cast3/mei.js';
+import longLow from './cast3/long.js';
+import qiangLow from './cast3/qiang.js';
+import bardLow from './cast3/bard.js';
+import sunLow from './cast3/sun.js';
+import salesLow from './cast3/sales.js';
+import guideLow from './cast3/guide.js';
+import blacksmithLow from './cast3/blacksmith.js';
+import beanLow from './cast3/bean.js';
+import uncleLow from './cast3/uncle.js';
+import auntieLow from './cast3/auntie.js';
+import officeLow from './cast3/office.js';
+import milkLow from './cast3/milk.js';
+import studentLow from './cast3/student.js';
+import mumLow from './cast3/mum.js';
+import kidLow from './cast3/kid.js';
+import chairmanLow from './cast3/chairman.js';
+import butlerLow from './cast3/butler.js';
+import foremanLow from './cast3/foreman.js';
 
 const lite = (d) => ({ near: d, game: d, shade: d.shade });
 // 低面那一批还没在游戏里逐段看过，先关着，网址带 ?newCast 才换上
-const fresh = new URLSearchParams(globalThis.location?.search).has('newCast') ? { smith: lite(smithLow), hacker: lite(hackerLow), driver: lite(driverLow), swat: lite(swatLow), teller: lite(tellerLow), guard: lite(guardLow), muscle: lite(muscleLow), clerk: lite(clerkLow), granny: lite(grannyLow), reader: lite(readerLow), courier: lite(courierLow), lady: lite(ladyLow), tourist: lite(touristLow), wang: lite(wangLow) } : {};
+const fresh = new URLSearchParams(globalThis.location?.search).has('newCast') ? { smith: lite(smithLow), hacker: lite(hackerLow), driver: lite(driverLow), swat: lite(swatLow), teller: lite(tellerLow), guard: lite(guardLow), muscle: lite(muscleLow), clerk: lite(clerkLow), granny: lite(grannyLow), reader: lite(readerLow), courier: lite(courierLow), lady: lite(ladyLow), tourist: lite(touristLow), wang: lite(wangLow), chen: lite(chenLow), mei: lite(meiLow), long: lite(longLow), qiang: lite(qiangLow), bard: lite(bardLow), sun: lite(sunLow), sales: lite(salesLow), guide: lite(guideLow), blacksmith: lite(blacksmithLow), bean: lite(beanLow), uncle: lite(uncleLow), auntie: lite(auntieLow), office: lite(officeLow), milk: lite(milkLow), student: lite(studentLow), mum: lite(mumLow), kid: lite(kidLow), chairman: lite(chairmanLow), butler: lite(butlerLow), foreman: lite(foremanLow) } : {};
 const SETS = { ...fresh, player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
 const F = Float32Array, WHITE = [.7, .02], opened = new Map(), skins = new Map(), sheets = new Map();
 export const hasSkin = (kind) => !!SETS[kind];
@@ -48,13 +68,20 @@ export const shrug = (x) => { const k = Math.min(1, Math.max(0, (-pitch(x) - SKI
  * 手抬过肩，肩膀也跟着往上耸、往里收，越靠近胳膊收得越多
  */
 export function rootArms(bones, kind, sides) {
-  const base = THREE.Object3D.prototype.updateMatrix, K = tuneOf(kind).root, rest = restOf(kind);
+  const base = THREE.Object3D.prototype.updateMatrix, K = tuneOf(kind).root, rest = restOf(kind); if (padded(kind)) { pads(bones); sides = sides.map((a) => a.slice(0, 1)); }
   for (const [i, ...mids] of sides) {
     const arm = bones[i], x = arm.position.x, y = arm.position.y, side = Math.sign(x), lift = () => shrug(arm.rotation.x);
     arm.updateMatrix = function () { const k = lift(); this.position.x = x - side * K.in * k; this.position.y = y + K.up * k; base.call(this); };
     if (kind === 'player') guard(bones, rest, arm, side, lift, K);
     mids.forEach((j, n) => { const b = bones[j], f = (n + 1) / 3; b.updateMatrix = function () { const e = arm.rotation, k = lift() * f; this.position.set(x - side * K.in * k, y + K.up * k, arm.position.z); this.rotation.set(pitch(e.x) * f, e.y * f, e.z * f); base.call(this); }; });
   }
+}
+/** 低面那批的肩是整块圆头，四块过渡骨空着，借来垫在膝盖和手肘：只转一半，弯得再深也是圆的。[垫骨, 下一节, 上一节] */
+export const PAD = [[B.shL1, B.shinL, B.thighL], [B.shL2, B.foreL, B.armL], [B.shR1, B.shinR, B.thighR], [B.shR2, B.foreR, B.armR]];
+/** 有没有垫骨：打包时放在膝盖上的才有，贵婆的披肩还要用那四块 */
+export const padded = (kind) => { const R = restOf(kind); return R[B.shL1][1] === R[B.shinL][1]; };
+function pads(bones) {
+  for (const [i, low, up] of PAD) { const b = bones[i], k = bones[low]; bones[up].add(b); b.updateMatrix = function () { this.position.copy(k.position); this.rotation.set(k.rotation.x / 2, k.rotation.y / 2, k.rotation.z / 2); THREE.Object3D.prototype.updateMatrix.call(this); }; }
 }
 const _v = new THREE.Vector3(), _p = [0, 0, 0];
 /** 护肩怎么让胳膊：往旁边抬，外沿跟着掀起来；举过头，往外挪、竖着贴在胳膊外侧。大臂抬 p、外展 z（弧度）→ [转多少, 往外, 往上]，用完就丢，下次还是同一个数组 */
@@ -74,7 +101,7 @@ const frames = new Map();
 export function frameOf(kind) {
   let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
   R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
-  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root };
+  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root, pads: padded(kind) };
   frames.set(kind, f); return f;
 }
 const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };

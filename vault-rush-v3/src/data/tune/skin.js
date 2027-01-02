@@ -26,6 +26,7 @@ export const SKIN = {
     muscle: { brow: .5, up: .012, down: -.01, turn: .25 }, smith: { spread: .8 }, teller: { spread: .72 }, courier: { spread: .6 }, lady: { spread: .95, hug: [1.75, .55, 1.75] },
     tourist: { spread: .55 }, wang: { spread: .55 }, reader: { spread: .5 },
     guard: { wear: { light: { x: -.009, y: .009, z: .072 } } },
+    chen: { spread: .5 }, mei: { spread: .5 }, qiang: { spread: .5 }, bard: { spread: .6 }, sun: { spread: .5 }, bean: { spread: 1 }, kid: { spread: .9 }, auntie: { spread: .7 }, office: { spread: .55 },
     swat: { wear: { shield: { x: -.01, y: .086, z: -.075 } } },
   },
   // 换色只认几种原色：[红, 绿, 蓝]，按离谁近来染
