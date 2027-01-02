@@ -21,7 +21,7 @@ export interface Reef { x0: number; z0: number; x1: number; z1: number; r: numbe
 export interface BoatState {
   /** 冲刺的体力 0..1；正冲到几成；用光了，得缓到三成才能再冲 */ wind: number; dash: number; spent: boolean; /** 正骑在浪前坡上往前冲几成 0..1：不费体力还更快 */ surf: number; /** 这一刻浪把船往哪推、推得多狠（米每秒平方，世界坐标） */ shoveX: number; shoveZ: number;
   x: number; z: number; vx: number; vz: number; speed: number; yaw: number;
-  /** 船底离「此处平均海面」多高：贴着浪时等于浪高，飞起来更高；vy 竖直速度；air 正飞着，airT 飞了多久 */ y: number; vy: number; air: boolean; airT: number;
+  /** 船底离「此处平均海面」多高：贴着浪时等于浪高，飞起来更高；vy 竖直速度；air 正飞着，airT 飞了多久；hop 是钩着鱼从浪尖上飞起来的（不是被鱼撞飞、不是从石头上弹起来的） */ y: number; vy: number; air: boolean; airT: number; hop: boolean;
   /** -1 左 .. 1 右，侧倾，已平滑（画面右转为正） */ lean: number; /** 0..1 油门 */ gas: number;
   /** >0 时不听使唤（被撞懵） */ stun: number; /** 被撞得打转：还要转多少弧度，画面用 yaw + spin */ spin: number;
   /** 被绳子拽着走的劲头 0..1：速度比自己开得还快时变大，画面拿它翘船头、甩水 */ tow: number;
@@ -77,6 +77,10 @@ export interface FishState {
 export interface CastState { phase: 'idle' | 'charge' | 'fly'; k: number; x: number; z: number; far: number; yaw: number; t: number }
 /** 漂：dip 0..1 被拖下去几成（点一下、又弹回来）；sunk 整个沉下去了：这时新按一下就是刺中，left 还剩几秒 */
 export interface FloatState { dip: number; sunk: boolean; left: number }
+/** 飞天一拽（从浪尖飞起来那一下，把水底的鱼一口气拽上天）走到哪一步：wait 海慢下来等你按住（t、T 是真实秒）；pull 正从水底往上拖；hang 跟船脸对脸挂在半空；hand 累垮了的直接飞进手里；fall 掉回水里（都是世界秒） */
+export interface SoarState { phase: 'wait' | 'pull' | 'hang' | 'hand' | 'fall'; t: number; T: number; /** 已经破水了 */ out: boolean }
+/** 前头来的、能拿来飞的那道浪：哪一道，几秒后到船底下 */
+export interface CrestState { id: number; x: number; z: number; yaw: number; t: number }
 /** 落点圈：只在鲯鳅自己跳、从第三跳起、而且够得着时才有。船碰到就 lock，必接。k 离落水还剩几成 */
 export interface RingState { x: number; z: number; r: number; k: number; lock: boolean }
 /** 哪种场面里亮的花色：face 直起身瞪你；pass 擦身三回亮全；breach 从船底飞上天；jump 跳到最高点；skip 三连蹦亮全；trick 滑头：先装成普通货再露真身；hoist 提上来到最高点 */
@@ -106,8 +110,8 @@ export type SeaEvent =
   | { k: 'bite'; id: number; kind: Kind; x: number; z: number } | { k: 'steal'; id: number; kind: Kind; from: Kind; x: number; z: number } /** 大鱼一口吞了钩上的小鱼 */
   | { k: 'turn'; id: number } /** 鲨鱼掉头瞪着你 */ | { k: 'charge'; id: number } | { k: 'pass'; id: number; near: number } /** 从船边擦过去，差多少米 */ | { k: 'ram'; x: number; z: number; v: number } /** 撞上船了 */
   | { k: 'feint'; id: number } /** 冲到一半一拐，刚才是假的 */ | { k: 'sink'; id: number } /** 往船底下潜 */ | { k: 'rise'; id: number; x: number; z: number } /** 认准这儿往上顶，约 0.8 秒后破水 */ | { k: 'burst'; id: number } /** 贴着船时猛地往外窜，收着线也拉不住 */
-  | { k: 'free'; id: number } /** 自己把它放走了 */ | { k: 'swerve'; id: number } /** 还在水底下打：猛一折身 */ | { k: 'surge'; id: number } /** 喘完了，又使上劲 */ | { k: 'spent'; id: number } /** 一口劲用完，喘上了 */ | { k: 'red' } /** 线太紧了 */ | { k: 'lax' } /** 线太松了 */ | { k: 'shake'; id: number } /** 最后甩一下头，再不收紧就脱钩 */ | { k: 'hoist'; id: number } /** 一竿子把它挑出水面 */ | { k: 'gold'; id: number } /** 整条变金：能提了 */ | { k: 'jink'; id: number; side: 1 | -1 } /** 被你侧着拽久了，它猛一扭头换到另一边 */ | { k: 'dash0' } /** 开始冲刺 */ | { k: 'giant'; id: number; x: number; z: number } /** 远海有条巨鲨浮上来了：影子特别大 */ | { k: 'stage'; id: number; stage: number; of: number; x: number; z: number } /** 大家伙进了下一段：跃出水面亮一回相，浪从它落水的地方推开 */ | { k: 'surf' } /** 骑上浪了 */ | { k: 'shove'; v: number } /** 一道浪拍过来推了船一把 */ | { k: 'puffed' } /** 冲刺的体力用光了 */ | { k: 'slip'; id: number; x: number; z: number } /** 挑到半空被它一甩挣脱了，掉回水里（线还连着） */ | { k: 'drain'; id: number; v: number; calm: boolean; half: boolean } /** 又磨掉它半成体力：v 一共用掉几成，calm 是趁它喘着往回收磨掉的，half 是还没凑满整一成的那半下（轻一些） */
-  | { k: 'ripe'; id: number } /** 猛拽的劲攒满了 */ | { k: 'wrench'; id: number; x: number; z: number; v: number; broke: boolean } /** 猛拽了一把：broke 是趁它正使劲（或正憋着、正装累）拽的：掉得多、当场泄气；不是的就是趁它喘着拽的：拖得远、多喘一会儿 */ | { k: 'swap'; id: number; side: 1 | -1; quick: number } /** 它换了边，你也跟过去了：quick 跟得多快 0..1 */
+  | { k: 'free'; id: number } /** 自己把它放走了 */ | { k: 'swerve'; id: number } /** 还在水底下打：猛一折身 */ | { k: 'surge'; id: number } /** 喘完了，又使上劲 */ | { k: 'spent'; id: number } /** 一口劲用完，喘上了 */ | { k: 'red' } /** 线太紧了 */ | { k: 'lax' } /** 线太松了 */ | { k: 'shake'; id: number } /** 最后甩一下头，再不收紧就脱钩 */ | { k: 'hoist'; id: number } /** 一竿子把它挑出水面 */ | { k: 'gold'; id: number } /** 整条变金：能提了 */ | { k: 'jink'; id: number; side: 1 | -1 } /** 被你侧着拽久了，它猛一扭头换到另一边 */ | { k: 'dash0' } /** 开始冲刺 */ | { k: 'giant'; id: number; x: number; z: number } /** 远海有条巨鲨浮上来了：影子特别大 */ | { k: 'stage'; id: number; stage: number; of: number; x: number; z: number } /** 大家伙进了下一段：跃出水面亮一回相，浪从它落水的地方推开 */ | { k: 'surf' } /** 骑上浪了 */ | { k: 'shove'; v: number } /** 一道浪拍过来推了船一把 */ | { k: 'puffed' } /** 冲刺的体力用光了 */ | { k: 'slip'; id: number; x: number; z: number } /** 挑到半空被它一甩挣脱了，掉回水里（线还连着） */ | { k: 'drain'; id: number; v: number; calm: boolean; half: boolean; n: number } /** 手上又磨掉它一小段体力（见 G.hit；half 是轻的那种，n 是连着第几下）：v 一共用掉几成，calm 是趁它喘着往回收磨掉的，half 是还没凑满整一成的那半下（轻一些） */
+  | { k: 'ripe'; id: number } /** 猛拽的劲攒满了 */ | { k: 'wrench'; id: number; x: number; z: number; v: number; broke: boolean } /** 猛拽了一把：broke 是趁它正使劲（或正憋着、正装累）拽的：掉得多、当场泄气；不是的就是趁它喘着拽的：拖得远、多喘一会儿 */ | { k: 'crest'; id: number } /** 钩着鱼从浪尖飞起来了，海慢下来等他按住 */ | { k: 'soar'; id: number; x: number; z: number; v: number } /** 按住了：飞天一拽出手 */ | { k: 'loft'; id: number; x: number; z: number; size: number } /** 鱼从水底破水而出 */ | { k: 'swap'; id: number; side: 1 | -1; quick: number } /** 它换了边，你也跟过去了：quick 跟得多快 0..1 */
   | { k: 'charge0' } /** 按下去开始蓄力 */ | { k: 'cast'; far: number } /** 甩出去了 */ | { k: 'splash'; x: number; z: number; far: number } /** 饵落水 */ | { k: 'reeled' } /** 空竿收回来了 */ | { k: 'spook'; id: number; x: number; z: number } /** 被船或落水声吓跑 */
   | { k: 'nibble'; id: number } /** 漂点了一下 */ | { k: 'gulp'; id: number } /** 整个沉下去了 */ | { k: 'set'; id: number; grade: 0 | 1 | 2 } /** 挂上了：0 自己挂上 1 刺中 2 完美 */
   | { k: 'glint'; id: number } /** 好货在水下闪了一下冷光 */ | { k: 'bare'; id: number; seen: number } /** 又亮出来一截 */ | { k: 'reveal'; id: number; temper: Temper; coat: Coat; how: RevealHow; fresh: boolean } /** 花色亮全了 */ | { k: 'lock'; id: number } /** 船碰到落点圈：必接 */
@@ -121,7 +125,7 @@ export type SeaEvent =
 
 export interface SeaState {
   /** 世界时间；slow 此刻快慢 0..1 */ t: number; slow: number;
-  boat: BoatState; rope: RopeState; tug: TugState; bait: BaitState; cast: CastState; float: FloatState; ring: RingState | null; /** 捞上来的沙丁还剩几条（只当收获，不再当饵用） */ baits: number;
+  boat: BoatState; rope: RopeState; tug: TugState; bait: BaitState; cast: CastState; float: FloatState; ring: RingState | null; /** 飞天一拽，没在使就是空的 */ soar: SoarState | null; /** 搏斗时前头来了一道能飞的浪，没有就是空的 */ crest: CrestState | null; /** 捞上来的沙丁还剩几条（只当收获，不再当饵用） */ baits: number;
   fish: FishState[]; /** 钩上那条，没有为 null（它也在 fish 里） */ hooked: FishState | null;
   schools: School[]; swells: Swell[]; skiff: SkiffState; rocks: Rock[]; reefs: Reef[];
   /** 大鱼正往这儿聚：还剩 t 秒 */ frenzy: { x: number; z: number; t: number } | null;

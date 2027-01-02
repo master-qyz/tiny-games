@@ -4,9 +4,12 @@ import type { Stage } from '../src/game/stage';
 import type { SurfaceFeature } from '../src/render/api';
 import type { FrameInfo } from '../src/render/engine';
 import { MAX_FEAT } from '../src/render/ocean/surface';
-import { Pops, Spray, Swells, Veil, clock } from '../ride/splash';
+import { Pops, Spray, Swells, Veil, clock, type C3 } from '../ride/splash';
 import type { SeaState } from './api';
 import { swellAt } from './swell';
+
+/** 各招各的颜色，一眼分得开：受击是白转金（splash 的 GOLD），猛拽是紫，飞天一拽是海水的青白（AQUA） */
+export const VIOLET: C3 = [0.72, 0.16, 1];
 
 /** 长浪：固定六格，每帧报一次，不报就撤 */
 export class Waves {

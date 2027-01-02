@@ -27,7 +27,7 @@ export class Reel {
   /** 键盘、手柄按哪个 */
   hint(t: string) { this.cap.textContent = t; }
   /** 换字：弹一下，余光里也看得出键变了 */
-  face(t: '甩竿' | '收线' | '提' | '猛拽') { if (this.word.textContent === t) return; this.word.textContent = t; this.word.classList.toggle('one', t.length < 2); this.word.animate([{ scale: '.72' }, { scale: '1.08', offset: 0.6 }, { scale: '1' }], { duration: 190, easing: 'ease-out' }); }
+  face(t: '甩竿' | '收线' | '提' | '猛拽' | '飞拽') { if (this.word.textContent === t) return; this.word.textContent = t; this.word.classList.toggle('one', t.length < 2); this.word.animate([{ scale: '.72' }, { scale: '1.08', offset: 0.6 }, { scale: '1' }], { duration: 190, easing: 'ease-out' }); }
   /** 每帧：v 每秒收进来几米（负的是在往外跑），c 手摇多快 0..1，slip 手在摇线却往外滑几成 0..1，dim 光让位几成（金光亮着时压到很淡）。起得快、停得慢；没人动它就慢慢溜停 */
   run(v: number, c: number, slip: number, dim: number, rdt: number) {
     this.rate = damp(this.rate, v, 18, rdt); const line = drum(this.rate); this.w2 = damp(this.w2, line, Math.abs(line) > Math.abs(this.w2) || line * this.w2 < 0 ? 15 : 3.4, rdt); if (!line && Math.abs(this.w2) < 0.04) this.w2 = 0; this.at2 += this.w2 * 6.2832 * rdt; this.roll(this.at2);

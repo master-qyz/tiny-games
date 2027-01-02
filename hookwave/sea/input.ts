@@ -128,6 +128,11 @@ export class Input {
     else { const v = this.eye !== null ? (-this.bob * (Math.PI / (1.1 * Math.max(innerWidth, innerHeight)))) / dt : 0; if (this.eye !== null) this.climb = v; else this.climb = lift ? damp(this.climb, lift, 9, dt) : this.climb * Math.exp(-9 * dt); const over = this.climb > 0 ? this.rise / UP : this.rise / -DOWN; this.rise = clamp(this.rise + this.climb * dt * (1 - clamp((over - 0.75) / 0.25) ** 2), -DOWN, UP); }
     this.bob = 0; this.tilt = Math.abs(this.rise - this.tilt) < 1e-4 ? this.rise : damp(this.tilt, this.rise, 24, dt);
   }
+  /** 叉就在拇指往外拉的路上。钩着鱼时线轮还按着、或者刚抬起来就又落在原地附近：那是手在收线，不是要放走它，照线轮算 */
+  stray(e: PointerEvent): boolean {
+    if (this.canBail !== 'fish' || e.pointerType === 'mouse') return false; if (this.rights.size) return true; const w = this.was, x = e.clientX, y = e.clientY, id = e.pointerId; if (performance.now() - w.t > 600 || Math.hypot(x - w.x, y - w.y) > 70) return false;
+    try { this.root.setPointerCapture(id); } catch { /* 抓不住也能玩 */ } this.hand.set(id, 'key'); this.rights.set(id, { x0: w.x0, y0: w.y0, x, y, edge: false }); this.thumb = id; this.grip = this.tapped = true; return true;
+  }
   /** 取消键：按下时记住取消的是哪一样（收竿还是放走），松开才算。按着的工夫鱼咬上了、跑了，这一下作废，不会错放 */
   bailDown() { this.what = this.canBail; this.bailing = !!this.what; }
   /** ok 为假：滑出去才松的、被打断的，作罢 */

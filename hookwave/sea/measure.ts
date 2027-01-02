@@ -11,9 +11,9 @@ export interface Guts { s: SeaState; ev: SeaEvent[]; tick(dt: number, i: SeaInpu
 export interface Mind { wr: number; up: boolean; course: number; wantT: number; puff: number; passed: number; push: number; calm: number; leash: number; won: number; bored: number; gold: number; close: number; deep: number; slips: number; doomed: boolean; loosed: boolean; beat: number; spent: boolean; rush: number; dash: number; fear: number; lift: boolean; lock: boolean; leaps: number; /** 被侧着扳了多久、能忍多久、换边以后还死扛几秒、往哪边扛 */ turned: number; nerve: number; dig: number; was: number }
 export const NONE: SeaInput = { x: 0, y: 0, reel: false }, fx = (a: number) => -Math.sin(a), fz = (a: number) => -Math.cos(a);
 export const sea = (seed: number, u?: number, v?: number) => { const g = new Sea(OPEN, seed) as unknown as Guts; if (u !== undefined) { const p = at(u, v!), b = g.s.boat; b.x = p.x; b.z = p.z; } return g; };
-/** 别的鱼都清走，只留一条，刚咬上钩 */
-export function hooked(kind: 'mahi' | 'mako', seed: number, u = 0, v = -20): Guts {
-  const g = sea(seed, u, v), b = g.s.boat, f = g.s.fish.find((q) => q.kind === kind && !q.big)!, a = seed * 2.4; b.yaw = seed; b.vx = fx(seed) * 9; b.vz = fz(seed) * 9; f.x = b.x + Math.cos(a) * 11; f.z = b.z + Math.sin(a) * 11; f.yaw = a; g.s.fish = [f]; g.s.schools.length = 0; g.s.rope.tail = 'bait'; g.s.bait.x = f.x; g.s.bait.z = f.z; g.bite(f, false); return g;
+/** 别的鱼都清走，只留一条，刚咬上钩。calm：真打起来头一道浪六到九秒就到（给飞天一拽），量鱼自己的脾气时不要它搅进来，浪照没钩着鱼时的钟点来；要量真打多久的，传 false */
+export function hooked(kind: 'mahi' | 'mako', seed: number, u = 0, v = -20, calm = true): Guts {
+  const g = sea(seed, u, v), b = g.s.boat, f = g.s.fish.find((q) => q.kind === kind && !q.big)!, a = seed * 2.4; b.yaw = seed; b.vx = fx(seed) * 9; b.vz = fz(seed) * 9; f.x = b.x + Math.cos(a) * 11; f.z = b.z + Math.sin(a) * 11; f.yaw = a; g.s.fish = [f]; g.s.schools.length = 0; g.s.rope.tail = 'bait'; g.s.bait.x = f.x; g.s.bait.z = f.z; if (calm) (g as unknown as { brisk: boolean }).brisk = false; else g.s.tally.mahi = g.s.tally.mako = 1; /* 头一条鱼没有这些浪 */ g.bite(f, false); return g;
 }
 export interface Bout { end: 'air' | 'board' | 'snap' | 'spit' | 'none'; t: number; flips: string[]; rams: number; leaps: number }
 /** 打一条，最多 secs 秒 */
@@ -44,7 +44,7 @@ export function tow(seed: number, side: 1 | -1, secs = 40): number { const g = s
 /** 不看鱼的瞎按：原地转圈，几秒一圈、一秒里收多久线 */
 export const spin = (T: number, on = 1) => (s: SeaState): SeaInput => ({ x: Math.cos((s.t * 6.283) / T), y: Math.sin((s.t * 6.283) / T), reel: on >= 1 || s.t % 1 < on });
 /** 指定脾气的一条，刚咬上钩（当作已经钓过几条，不再让着新手） */
-export function tempered(temper: Temper, seed: number, u = 0, v = -20): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v); g.s.hooked!.temper = temper; g.s.tally.mahi = g.s.tally.mako = 1; return g; }
+export function tempered(temper: Temper, seed: number, u = 0, v = -20, calm = true): Guts { const g = hooked(temper === 'high' || temper === 'skip' ? 'mahi' : 'mako', seed, u, v, calm); g.s.hooked!.temper = temper; g.s.tally.mahi = g.s.tally.mako = 1; return g; }
 /** 当作它已经上过水面：专量后半场水面上的那些规矩（冲撞、起跳、拽翻、够得着提），不等它在底下磨够 */
 export const risen = <T extends Guts>(g: T): T => { const f = g.s.hooked; if (f) g.mind.get(f.id)!.up = true; return g; };
 export const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1]! : NaN; };

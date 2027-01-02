@@ -24,7 +24,7 @@ export const CELLS = KINDS.length * 4 + 2;
 /** 集了几格 */
 export const filled = (T: Tally) => { let n = (caught(T, 'big', 3) ? 1 : 0) + (caught(T, 'huge', 3) ? 1 : 0); for (const t of KINDS) for (let c = 0; c < 4; c++) if (caught(T, t, c as Coat)) n++; return n; };
 /** 用出过的本事：名字，和刚才是怎么成的 */
-export const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['硬拽上来', '趁它躲在船底，按住不放'], reel: ['磨到没劲', '它一喘你就收'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '线绕着柱子一绷'], wave: ['借浪拔起', '船在天上，把它拎出水'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条被一口吞了'], hop: ['飞过浅礁', '浪把船送了过去'] };
+export const TRICK: Record<Trick, [string, string]> = { turn: ['擦身翻', '它冲得正直，从侧面一拽'], yank: ['硬拽上来', '趁它躲在船底，按住不放'], reel: ['磨到没劲', '它一喘你就收'], breach: ['引它跳空', '它顶上来，船早拐开了'], pillar: ['绕柱绊倒', '线绕着柱子一绷'], wave: ['飞天一拽', '冲上浪尖，飞起来那下按住'], crash: ['骗它撞柱', '冲你冲过了头，撞石头上'], aircatch: ['凌空接住', '没等落水就进了船'], steal: ['大鱼吃小鱼', '钩上那条被一口吞了'], hop: ['飞过浅礁', '浪把船送了过去'] };
 const TRICKS = Object.keys(TRICK) as Trick[];
 
 export interface Host { onSteady: ((v: boolean) => void) | null; onMute: ((v: boolean) => void) | null; onReset: (() => void) | null; onLook: ((v: Look) => void) | null; onVolume: ((music: number, fx: number) => void) | null; stat: (() => Stat) | null; /** 正蓄着力甩竿：这时按 Esc 是反悔，不开设置 */ readonly busy: boolean }

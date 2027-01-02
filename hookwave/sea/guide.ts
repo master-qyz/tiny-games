@@ -13,6 +13,8 @@ const W = {
   go: { t: '', n: 99, p: 2 }, seek: { t: '水下那团黑影，就是鱼', n: 2, p: 2 }, cast: { t: '', n: 2, p: 3 }, let: { t: '到它跟前了，松手', n: 2, p: 4 }, let2: { t: '松手就甩出去', n: 2, p: 3 }, dip: { t: '漂一沉下去，就按一下', n: 3, p: 3 }, rest: { t: '它歇气了，按住收线', n: 2, p: 3 }, gold: { t: '它没劲了，按一下提', n: 2, p: 4 }, gold2: { t: '它没劲了，松开再按一下', n: 2, p: 4 },
   // 线发金是什么意思、劲攒满了怎么使：都是头几回碰上才说
   glow: { t: '线发金光，就是磨着它了', n: 2, p: 3 }, ripe: { t: '轮子亮满了\n松开马上再按，猛拽一把', n: 2, p: 4 },
+  // 前头来浪了：冲上去能飞；飞起来那一下按住
+  charge: { t: '来浪了！\n松开收线，冲上去', n: 3, p: 4 }, hold: { t: '飞起来了，按住！', n: 3, p: 4 },
   // 力气怎么使、什么时候提：都等他真碰上了才说
   back: { t: '趁它歇，背着它往后拉', n: 2, p: 3 }, chase: { t: '追着它，线就松了', n: 2, p: 3 }, dive: { t: '它潜下去了，按住往上拽', n: 2, p: 3 }, reach: { t: '能提了，不过它还有劲', n: 2, p: 3 }, shed: { t: '它还有劲，再磨磨', n: 3, p: 3 },
   // 船能冲、手能快、力气有大小、拉的角度有讲究：都等他正用得着的那一刻才说，他自己会了就不说
@@ -37,19 +39,19 @@ const W = {
 } satisfies Record<string, Word>;
 export type Id = keyof typeof W;
 /** 钩上那条还在斗的时候才有意思的话：它一上船、一跑掉，就全收掉 */
-const FIGHT: Id[] = ['run', 'turn', 'ram', 'ram2', 'double', 'double2', 'feint', 'feint2', 'sink', 'rise', 'lurk', 'ring', 'thief', 'tight', 'loose', 'mad', 'shake', 'mash', 'wrap', 'rest', 'glow', 'ripe', 'back', 'chase', 'dive', 'reach', 'shed', 'gold', 'gold2', 'side', 'led', 'swap', 'heavy', 'tow', 'light', 'lift', 'sham', 'fooled', 'tow0', 'under', 'frantic', 'patter', 'wild', 'frayed'];
+const FIGHT: Id[] = ['run', 'turn', 'ram', 'ram2', 'double', 'double2', 'feint', 'feint2', 'sink', 'rise', 'lurk', 'ring', 'thief', 'tight', 'loose', 'mad', 'shake', 'mash', 'wrap', 'rest', 'glow', 'ripe', 'charge', 'hold', 'back', 'chase', 'dive', 'reach', 'shed', 'gold', 'gold2', 'side', 'led', 'swap', 'heavy', 'tow', 'light', 'lift', 'sham', 'fooled', 'tow0', 'under', 'frantic', 'patter', 'wild', 'frayed'];
 /** 遛鱼的窍门：两句之间至少隔几秒，别一句赶一句 */
 const COACH: Id[] = ['side', 'led', 'swap', 'heavy', 'tow', 'dash', 'pull', 'back', 'chase'], COOL = 5, /** 它一不使劲就过时的；船不被拖着走了就过时的；已经往旁边带了就不用再说的 */ PULLS: Id[] = ['side', 'led', 'swap'], HEAVY: Id[] = ['heavy'], HARD: Id[] = ['side'];
 /** 头一条到手之前只教这几样：隔得近、插得上嘴、多说几回；旁的报信的话一概压住，一句都别挤掉它们 */
 const TEACH = new Set<Id>(['go', 'seek', 'cast', 'let', 'let2', 'dip', 'rest', 'glow', 'ripe', 'back', 'chase', 'dive', 'reach', 'shed', 'loose', 'tight', 'gold', 'gold2', 'side', 'pull']), NEWS = new Set<Id>(['run', 'turn', 'ram', 'ram2', 'double', 'double2', 'feint', 'feint2', 'sink', 'lurk', 'thief', 'mad', 'wrap', 'bigwave', 'shoal', 'help', 'swap', 'heavy', 'ride', 'tow', 'look', 'light', 'lift', 'sham', 'fooled', 'giant', 'frayed']);
 /** 头一条鱼时别的话多说几回，这几样不多说：一辈子就两三回。刚开口事情就过去了的，不算说过 */
-const ONCE = new Set<Id>(['rest', 'glow', 'ripe', 'back', 'chase', 'dive', 'reach', 'shed', 'dash', 'pull', 'side', 'led', 'swap', 'heavy', 'ride', 'tow', 'look']);
+const ONCE = new Set<Id>(['rest', 'glow', 'ripe', 'charge', 'hold', 'back', 'chase', 'dive', 'reach', 'shed', 'dash', 'pull', 'side', 'led', 'swap', 'heavy', 'ride', 'tow', 'look']);
 /** 找鱼、甩竿、等它咬时的话：一咬上就收掉 */
 const LURE: Id[] = ['seek', 'cast', 'let', 'let2', 'dip', 'shy', 'hop', 'near'];
 /** 钩着鱼时只许说这些，别的都是闲话 */
 const BUSY = new Set<Id>([...FIGHT, 'dash', 'pull', 'frenzy']);
 /** 同一句至少隔这么久；没写的隔 40 秒 */
-const GAP: Partial<Record<Id, number>> = { go: 12, seek: 25, cast: 14, let: 8, let2: 12, dip: 9, rest: 7, glow: 20, ripe: 9, gold: 5, gold2: 5, shy: 45, hop: 30, near: 40, turn: 12, rise: 5, sink: 20, ring: 12, back: 12, chase: 14, dive: 12, reach: 12, shed: 6, tight: 6, loose: 6, mad: 14, shake: 6, mash: 8, lurk: 9, double: 20, double2: 14, feint: 20, dash: 30, pull: 25, side: 14, led: 20, swap: 6, heavy: 20, ride: 25, tow: 14, light: 9, lift: 10, sham: 3, fooled: 8, giant: 60, frayed: 12 };
+const GAP: Partial<Record<Id, number>> = { go: 12, seek: 25, cast: 14, let: 8, let2: 12, dip: 9, rest: 7, glow: 20, ripe: 9, charge: 10, hold: 5, gold: 5, gold2: 5, shy: 45, hop: 30, near: 40, turn: 12, rise: 5, sink: 20, ring: 12, back: 12, chase: 14, dive: 12, reach: 12, shed: 6, tight: 6, loose: 6, mad: 14, shake: 6, mash: 8, lurk: 9, double: 20, double2: 14, feint: 20, dash: 30, pull: 25, side: 14, led: 20, swap: 6, heavy: 20, ride: 25, tow: 14, light: 9, lift: 10, sham: 3, fooled: 8, giant: 60, frayed: 12 };
 /** 栽了几回。学会了就清零 */
 type Slip = 'ram' | 'snap' | 'slip' | 'tight' | 'loose' | 'thumbUp' | 'thumbDown' | 'thumbOut' | 'rush' | 'scare' | 'dull' | Temper;
 /** 断线、吐钩总得有个交代：教的话说完了，就只叹一声 */
@@ -114,6 +116,7 @@ export class Guide {
       case 'gold': this.drop('glow', 'ripe', 'rest', 'back', 'chase', 'dive', 'reach', 'shed', 'tight', 'loose', 'turn', 'mad', ...COACH, 'tow'); this.say(s.rope.reeling ? 'gold2' : 'gold', s.rope.reeling ? 0.25 : 0, 1.2); break;
       case 'hoist': this.drop(...FIGHT); break;
       case 'ripe': this.drop('rest', 'back', 'pull', 'dash', 'glow', ...COACH); this.ripeT = this.live; break; case 'wrench': this.ripeT = -1; this.drop('ripe'); if (this.m.w.ripe) this.m.w.ripe = W.ripe.n; break; // 攒满当下不打岔，等它下一回使劲那会儿再教；教过又使出来了就不再说；没教过碰巧拽出去的，下回照教
+      case 'crest': this.drop('charge', 'tow', 'ride', 'chase', 'back', 'rest', 'ripe', 'glow', ...COACH); this.say('hold', 0, 0.6); break; case 'soar': this.drop('hold', 'charge'); this.m.w.charge = Math.max(this.m.w.charge ?? 0, W.charge.n - 1); break; // 会了，往后顶多再提一回
       case 'flip': case 'leap': this.drop('rest', 'turn', 'rise', 'sink'); break;
       case 'catch': this.learnt('ram', e.temper); this.over(); break;
       case 'free': this.over(); break;
@@ -176,6 +179,7 @@ export class Guide {
   private lag(s: SeaState, dt: number, shade: number, i: SeaInput) { const b = s.boat, go = !s.hooked && s.rope.tail === 'none' && s.cast.phase === 'idle' && b.gas > 0.8 && !i.dash && !b.spent && shade > 14 && shade < 60; this.lagT = go ? this.lagT + dt : Math.max(0, this.lagT - dt); if (this.lagT > 2.6 && this.casts > 0 && this.say('dash', 0, 0.35)) this.lagT = -8; }
   /** 有浪正往船这儿滚：空着手就喊他顺着冲；钩着鱼、浪又正好是背着鱼推过来的，喊他借这一把劲 */
   private wave(s: SeaState) {
+    if (s.crest) { this.drop('tow', 'ride', 'chase', 'bigwave'); if (!this.green && s.crest.t > 0.9) this.say('charge', 0, 0.4); return; } if (this.now?.id === 'charge' && !s.boat.air) this.drop('charge'); if (s.soar) return;
     const b = s.boat, f = s.hooked; if (b.air || b.surf > 0.4) return; for (const q of s.swells) { if (q.h < 0.7) continue; const ax = -Math.sin(q.yaw), az = -Math.cos(q.yaw), dx = b.x - q.x, dz = b.z - q.z, d = dx * ax + dz * az, t = d / q.speed; if (d < q.w * 0.6 || t > 2.6 || Math.abs(dz * ax - dx * az) > q.half * 0.7) continue;
       if (f) { const x = f.x - b.x, z = f.z - b.z, l = Math.hypot(x, z) || 1; if (t < 1.9 && f.mood === 'hooked' && !s.tug.gold && (x * ax + z * az) / l < -0.35 && this.live - this.coached > COOL) this.say('tow', 0, 0.5); } else if (s.rope.tail === 'none' && s.cast.phase === 'idle' && !q.big && this.casts > 0 && this.live - this.freed > 4) this.say('ride', 0, 0.5); return; }
   }
