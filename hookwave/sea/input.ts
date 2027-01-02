@@ -132,8 +132,8 @@ export class Input {
   private kept = new Map<number, { x: number; y: number }>(); private readonly lost = { id: -1, t: -9e9, x: 0, y: 0, ax: 0, ay: 0, how: 'hop' as 'cut' | 'rim' | 'hop' }; private drift = 0; private tid: number | null = null;
   /** 断过的账，新的在前；屏上几根指头；右手那根几时被取消的 */ private notes: Note[] = []; private down = 0; private cutR = -9e9;
   private note(why: Note['why'], f: Finger) { const t = performance.now(); this.notes.unshift({ t, why, n: Math.max(this.down, this.lefts.size + this.rights.size + this.eyes.size), w: Math.round(f.w ?? 0), both: t - this.cutR < 150 }); if (this.notes.length > 40) this.notes.pop(); }
-  /** 给我们看的一行：左手断过几回、都是怎么断的。设置里点一下版本号才露出来 */
-  trace() { const N = this.notes, by = (w: Note['why']) => N.filter((q) => q.why === w).length, q = N[0]; return !q ? '摇杆没断过' : `摇杆断过 ${N.length} 回：${(Object.keys(WHY) as Note['why'][]).filter(by).map((w) => `${WHY[w]} ${by(w)}`).join('、')}；两手一起 ${N.filter((o) => o.both).length}；最近屏上 ${N.slice(0, 5).map((o) => o.n).join(' ')} 指，宽 ${N.slice(0, 5).map((o) => o.w).join(' ')}`; }
+  /** 给我们看的一行：左手断过几回、都是怎么断的。断过才写，临时直接露在设置里，查清了就收回去 */
+  trace() { const N = this.notes, by = (w: Note['why']) => N.filter((q) => q.why === w).length, q = N[0]; return !q ? '' : `摇杆断过 ${N.length} 回：${(Object.keys(WHY) as Note['why'][]).filter(by).map((w) => `${WHY[w]} ${by(w)}`).join('、')}；两手一起 ${N.filter((o) => o.both).length}；最近屏上 ${N.slice(0, 5).map((o) => o.n).join(' ')} 指，宽 ${N.slice(0, 5).map((o) => o.w).join(' ')}`; }
   /** 新按下一根，摇杆给不给它：没人管着，或者管着的那根按下以后没挪过 */
   private spare() { const h = this.left === null ? undefined : this.lefts.get(this.left); return !h || (!h.used && Math.hypot(h.x - h.x0, h.y - h.y0) <= DEAD); }
   /** 早就搭在那儿的一根挪开了，摇杆让不让给它：推开过大半圈的不让；没推开过的，得比它多挪一截；贴着屏幕边的多半是手掌，抢不走 */

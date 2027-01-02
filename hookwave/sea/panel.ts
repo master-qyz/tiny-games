@@ -66,5 +66,5 @@ export class Panel {
   private wave(k: number) { this.hits.forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === k))); }
   settings(o: Set0) { this.wave(o.wave ?? 1); this.pick(o.look ?? 'auto'); [o.music ?? 1, o.fx ?? 1].forEach((v, i) => { const q = this.vol[i]!; q.value = String(Math.round(v * 100)); this.fill(q); }); this.sw.steady!.setAttribute('aria-checked', String(o.steady)); this.sw.mute!.setAttribute('aria-checked', String(o.mute)); this.ver.textContent = `版本 ${o.version}`; }
   /** 开着的时候半秒报一次现在跑成什么样 */
-  tick(rdt: number) { if (!this.open || !this.h.stat || (this.readT -= rdt) > 0) return; this.readT = 0.5; this.read.textContent = this.full ? `${readout(this.h.stat())}\n${this.h.trace?.() ?? ''}` : brief(this.h.stat()); }
+  tick(rdt: number) { if (!this.open || !this.h.stat || (this.readT -= rdt) > 0) return; this.readT = 0.5; const t = this.h.trace?.(); this.read.textContent = (this.full ? readout : brief)(this.h.stat()) + (t ? `\n${t}` : ''); /* 临时：摇杆断过就直接写出来，截图就能看 */ }
 }
