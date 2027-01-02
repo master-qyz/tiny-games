@@ -10,7 +10,7 @@ import { PRESS_AT } from '../../art/special/mint.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
-import { peek, still } from '../breakin/props.js';
+import { bars, peek, still } from '../breakin/props.js';
 import { sound } from '../mods/place/kit.js';
 
 addFurn({ floatcar: { ...FURN.floatcar, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
@@ -77,7 +77,7 @@ export default class MintShow {
   /** 停好：点一下头再稳住 */
   _parked(u) { const r = this.rig.root; r.position.x = this.at.x; r.position.z = this.at.z; r.rotation.set(0, -PI / 2, u < 1.2 && u >= 0 ? -0.035 * Math.exp(-u * 5) * Math.cos(u * 17) : 0); this.rig.anim(this.rt, true); }
   _stopper(g, dt) {
-    const T = this.T, t = Math.min(this.t, T.stop); if (this.over || !this.anim || this.t >= T.stop) return null; if (t < T.bump) { g.x = this.post.x; g.z = this.post.z; g.yaw = this.post.yaw; g.vx = g.vz = 0; POSE.lean = 0; } else { const x0 = g.x, z0 = g.z, joy = t > T.hold + 0.12 && t < T.go; this._nose(t); g.x = _a.x; g.z = _a.z; g.yaw = joy ? 0.2 : Math.atan2(-_d.x, -_d.z); g.vx = dt ? clamp((g.x - x0) / dt, -2, 2) : 0; g.vz = dt ? clamp((g.z - z0) / dt, -2, 2) : 0; POSE.lean = 0.25; } g.see = 0; POSE.action = 'none'; return POSE;
+    const T = this.T, t = Math.min(this.t, T.stop), GAP = 0.3; if (this.over || !this.anim || this.t >= T.stop) return null; if (t < T.bump) { g.x = this.post.x; g.z = this.post.z; g.yaw = this.post.yaw; g.vx = g.vz = 0; POSE.lean = 0; } else { const x0 = g.x, z0 = g.z, joy = t > T.hold + 0.12 && t < T.go; this._nose(t); g.x = _a.x + _d.x * GAP; g.z = _a.z + _d.z * GAP; g.yaw = joy ? 0.2 : Math.atan2(-_d.x, -_d.z); g.vx = dt ? clamp((g.x - x0) / dt, -2, 2) : 0; g.vz = dt ? clamp((g.z - z0) / dt, -2, 2) : 0; POSE.lean = 0.25; } g.see = 0; POSE.action = 'none'; return POSE;
   }
   /** 你的运钞车：从右边拐进来，倒着慢慢停好，然后开后门 */
   _van(t, dt) {
@@ -144,11 +144,11 @@ export default class MintShow {
     r.visible = true; r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; resetExit(S); S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0; for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); }
   }
   finish(skip) {
-    if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
+    if (this.over) return; this.over = true; bars(this.S, true); const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     this._hold(); P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(d.x, 0, d.z); P.vx = P.vz = 0; P.yaw = 0; P.ch.root.position.set(d.x, 0, d.z); P.ch.root.rotation.y = 0; this._listen(false); for (const p of S.people.list) S.rf.hide.push(p.ch.root);
     S.cam.lens(36); S.cam.home(); this.e.skip.hidden = true; this.root.classList.add('off'); S.hud.root.classList.remove('show'); S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.save(); S._startPlay(); S.ui.banner(S.run.place.name, S.run.place.sub, 'gold', skip ? 1500 : 1900);
   }
   /** 演的时候收起手电光锥和探头的扇形：低机位从侧面看是一片怪东西 */
-  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
+  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; bars(S, this.t >= this.T.end - 0.45); for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
   dispose() { this._listen(false); this._free(); this.S.audio?.loop('rl_song', 0); this.root?.remove(); this.root = null; this.rig?.dispose(); this.rig = null; }
 }

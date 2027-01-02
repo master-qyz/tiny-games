@@ -11,7 +11,7 @@ import { SAY } from '../../data/special.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { FURN, addFurn } from '../furn.js';
-import { peek, still } from '../breakin/props.js';
+import { bars, peek, still } from '../breakin/props.js';
 import { say, sound } from '../mods/place/kit.js';
 
 addFurn({ stagetruck: { ...FURN.stagetruck, mod: 1 } }); // 关卡只给它放碰撞盒，车由这里摆
@@ -165,12 +165,12 @@ export default class CasinoShow {
     for (const q of this._tigers()) if (this.mode && q.st === 'open') { q.go('far'); q.show = q.o.lamps.slice(); }
   }
   finish(skip) {
-    if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
+    if (this.over) return; this.over = true; bars(this.S, true); const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     this._hold(); P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(d.x, 0, d.z); P.vx = P.vz = 0; P.yaw = 0; P.ch.root.rotation.y = 0; this._listen(false); for (const p of S.people.list) S.rf.hide.push(p.ch.root);
     S.cam.lens(36); S.cam.home(); this.e.say.hidden = this.e.skip.hidden = true; this.root.classList.add('off'); S.hud.root.classList.remove('show'); S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.save(); S._startPlay();
     S.ui.banner(S.run.place.name, S.run.place.sub, 'gold', skip ? 1500 : 1900);
   }
   /** 演的时候收起手电光锥和探头的扇形：低机位从侧面看是一片怪东西 */
-  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
+  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; bars(S, this.t >= this.T.end - 0.45); for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
   dispose() { this._listen(false); this.root?.remove(); this.root = null; this.rig?.dispose(); this.rig = null; }
 }

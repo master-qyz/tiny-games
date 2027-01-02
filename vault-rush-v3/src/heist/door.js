@@ -47,12 +47,14 @@ export class FrontDoor {
   }
   /** 门楣一节：和门扇同宽 */
   _head(k, broken) { const { frame, lite, deep, surf } = this.C, W = this.lw; k.add(box(W, HEAD, 0.24, 0.02), frame, surf, {}); k.add(box(W, 0.05, 0.3, 0.012), lite, 'brass', { y: HEAD / 2 }); k.add(box(W, 0.035, 0.27, 0.01), lite, 'brass', { y: -HEAD / 2 + 0.01 }); for (const z of [1, -1]) { k.add(box(W - 0.14, HEAD - 0.16, 0.02, 0.006), deep, surf, { z: z * 0.122 }); for (let i = 0; i < 3; i++) k.add(sphere(0.036, 8, 6), '#ffe2a0', broken ? 'gloss' : 'warm', { x: (i - 1) * W * 0.3, z: z * 0.136, ao: 0 }); } }
+  /** 门楣上的银行徽记 */
+  _badge(k) { k.add(extrude([[-0.62, 0], [0.62, 0], ...arcPts(0, 0, 0.56, 0.0, PI, 14)], 0.14, 0.02), this.C.frame, 'gloss', {}); k.add(torus(0.55, 0.035, 8, 26, PI), BRASS, 'brass', {}); for (const z of [1, -1]) k.add(extrude(starPts(0.27, 0.12), 0.03, 0.01), '#ffc23d', 'gold', { y: 0.26, z: z * 0.085 }); }
   /** 撞门前：静止不动，全部并成一个网格。skip 里的那几扇空着（演出另做一扇会动的） */
-  _whole(skip = []) {
+  _whole(skip = [], bare = false) {
     const f = this.f, k = new Kit({ ao: 0.16 }), g = new THREE.Group(), x0 = f.x - (this.lw * this.n) / 2; const pane = [];
-    for (let i = 0; i < this.n; i++) { const x = x0 + (i + 0.5) * this.lw, s = i & 1 ? -1 : 1; if (!skip.includes(i)) { k.at({ x, y: DOOR_H / 2 + 0.02, z: f.z }, () => this._leaf(k, s, false)); pane.push(x); } k.at({ x, y: DOOR_H + 0.04 + HEAD / 2, z: f.z }, () => this._head(k, false)); }
+    for (let i = 0; i < this.n; i++) { const x = x0 + (i + 0.5) * this.lw, s = i & 1 ? -1 : 1; if (!skip.includes(i)) { k.at({ x, y: DOOR_H / 2 + 0.02, z: f.z }, () => this._leaf(k, s, false)); pane.push(x); } if (!bare || !skip.includes(i)) k.at({ x, y: DOOR_H + 0.04 + HEAD / 2, z: f.z }, () => this._head(k, false)); }
     // 门楣上的银行徽记：一颗大金星托着半圆，从里从外都看得到
-    k.at({ x: f.x, y: DOOR_H + HEAD + 0.06, z: f.z }, () => { k.add(extrude([[-0.62, 0], [0.62, 0], ...arcPts(0, 0, 0.56, 0.0, PI, 14)], 0.14, 0.02), this.C.frame, 'gloss', {}); k.add(torus(0.55, 0.035, 8, 26, PI), BRASS, 'brass', {}); for (const z of [1, -1]) k.add(extrude(starPts(0.27, 0.12), 0.03, 0.01), '#ffc23d', 'gold', { y: 0.26, z: z * 0.085 }); });
+    if (!bare) k.at({ x: f.x, y: DOOR_H + HEAD + 0.06, z: f.z }, () => this._badge(k));
     const m = k.mesh(); g.add(m); const gg = []; for (const x of pane) gg.push(x); const P = new THREE.PlaneGeometry(this.lw - 0.2, DOOR_H - 0.3), pos = [], nor = [], idx = [], pp = P.attributes.position; for (const x of pane) { const o = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(pp.getX(i) + x, pp.getY(i) + DOOR_H / 2 + 0.12, f.z); nor.push(0, 0, 1); } idx.push(o, o + 2, o + 1, o + 2, o + 3, o + 1); } P.dispose();
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); G.setIndex(idx); const gl = new THREE.Mesh(G, glassMat); gl.renderOrder = 3; g.add(gl); this.whole = g; this.root.add(g); if (this.posts) return;
     // 门柱：一直都在，贴着墙端，玩家擦不到
@@ -61,13 +63,15 @@ export class FrontDoor {
   // ---------------------------------------------------------------- 演出要的活动门扇（heist/breakin/acts.js 用，演完整组拆掉）
   /** 第 i 扇门的中心在哪 */
   leafX(i) { return this.f.x - (this.lw * this.n) / 2 + (i + 0.5) * this.lw; }
-  /** 整排门重做一遍，空出 skip 那几扇 */
-  without(skip) { const w = this.whole; w.removeFromParent(); for (const o of w.children) o.geometry.dispose(); this._whole(skip); }
+  /** 整排门重做一遍，空出 skip 那几扇。bare：这几扇头上的门楣和徽记也不做，另拿 crown 顶着 */
+  without(skip, bare = false) { const w = this.whole; w.removeFromParent(); for (const o of w.children) o.geometry.dispose(); this._whole(skip, bare); }
   /** n 扇门拼成一组：1 扇是单独一扇（原点在下沿正中），多扇绕着中间那根轴站成一圈（旋转门）。两次绘制 */
   loose(n = 1) {
     const k = new Kit({ ao: 0.16 }), g = new THREE.Group(), W = n > 1 ? Math.min(this.lw, 1.35) : this.lw, off = n > 1 ? W / 2 + 0.05 : 0, P = new Kit({ ao: 0 }), was = this.lw; this.lw = W; for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; k.at({ ry: a }, () => k.at({ x: off, y: DOOR_H / 2 + 0.02 }, () => this._leaf(k, 1, false))); P.at({ ry: a }, () => P.add(new THREE.PlaneGeometry(W - 0.2, DOOR_H - 0.3), '#ffffff', 'satin', { x: off, y: DOOR_H / 2 + 0.12 })); } this.lw = was;
     if (n > 1) { k.add(cyl(0.07, 0.07, DOOR_H + 0.1, 14, 0.01), this.C.lite, 'brass', { y: DOOR_H / 2 + 0.05 }); k.add(cyl(W + 0.1, W + 0.1, 0.09, 30, 0.02), this.C.frame, 'gloss', { y: DOOR_H + 0.1 }); } const a = k.mesh(), b = P.mesh({ material: glassMat, cast: false, receive: false }); b.renderOrder = 3; a.userData.solo = true; g.add(a, b); return g;
   }
+  /** skip 那几扇头上的门楣连徽记，单独一件（原点在它们正中的地上）：旋转门起飞时顶着走 */
+  crown(skip) { const k = new Kit({ ao: 0.16 }), g = new THREE.Group(), x0 = skip.reduce((a, i) => a + this.leafX(i), 0) / skip.length; for (const i of skip) k.at({ x: this.leafX(i) - x0, y: DOOR_H + 0.04 + HEAD / 2 }, () => this._head(k, false)); k.at({ y: DOOR_H + HEAD + 0.06 }, () => this._badge(k)); const m = k.mesh(); m.userData.solo = true; g.add(m); return g; }
   /** 整排门连门楣一起往大厅里倒：a 弧度 */
   tilt(a) { const w = this.whole, z = this.f.z; w.rotation.x = a; w.position.set(0, Math.sin(a) * z, z - Math.cos(a) * z); if (a >= 0.02) this.board.visible = false; }
 

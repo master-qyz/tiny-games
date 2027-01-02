@@ -1,9 +1,11 @@
 // 身体先动，眼神总晚半拍。u 是这一小段的进度，实物位置由进度直接决定。
+import { Vector3 } from 'three';
 import { clamp, smooth, lerp } from '../../core/util.js';
 import { B } from '../../art/characterKit.js';
 import { GAG } from '../../data/tune/gags.js';
+import { backOf, plant, reach } from '../../art/reach.js';
 
-const { sin, cos, PI, abs } = Math, H = PI/2;
+const { sin, cos, PI, abs } = Math, H = PI/2, V = new Vector3();
 const part = (u,a,b) => clamp((u-a)/(b-a),0,1), go = (u,a,b) => smooth(part(u,a,b)), up = (u,a,b) => sin(PI*part(u,a,b));
 const arms = (a,b,c,lean=0,headX=0) => ({ L:[a,b,c,0], R:[a,b,c,0], lean,headX });
 const PRIM=arms(.05,.1,.14,-.08,-.16), LOOK=arms(.28,.23,.71,.16,.38), OH=arms(2.16,1.08,.52,-.25,-.2), FOLD=arms(.6,.2,1.78,.22,.16), PUSH=arms(1.31,.15,.4,.32,-.06), HUSH=arms(.4,.26,1.36,.28,-.2), LAND={...arms(.9,.8,.3,.46,.22),crouch:.27}, HANG=arms(.05,.32,.25,.08,.31), TA={L:[2.72,.38,.15,0],R:[.15,1.28,.2,0],headZ:.19}, REACH={R:[.05,.1,.2,0],L:[1.54,.08,.09,0],lean:.11};
@@ -18,10 +20,15 @@ function skid(c,k) {
   const b=c.mesh.skeleton.bones;
   b[B.thighR].rotation.x=-k; b[B.thighL].rotation.x=k; b[B.shinR].rotation.x=b[B.shinL].rotation.x=.2;
 }
+function tuck(c,k) { const b=c.mesh.skeleton.bones; for(const s of ['L','R']) { b[B['thigh'+s]].rotation.x-=.8*k; b[B['shin'+s]].rotation.x+=1.3*k; } }
 function side(D,u,x=1.56,z=-.24) {
   const k=go(u,.61,.76)-go(u,.88,1); act(D,D.b,x,0,z,-.75,k>.5 ? OH : PRIM,0,-.32*k,-k*.14);
   if(u>.8) eye(D.b,.38);
 }
+
+// 图纸四边摸得着的地方：纸转到哪个角度，手都搭在自己这一侧的边上，像转方向盘。
+function rim(m,s,half,high) { const a=m.rotation.z, r=Math.min(half*m.scale.x/Math.max(.02,abs(cos(a))),high*m.scale.y/Math.max(.02,abs(sin(a)))); return m.position.x+s*(r-.03); }
+function touch(D,c,side,x,y,z,k=1) { const p=D.root.position; reach(c,side,p.x+x,p.y+y,p.z+z,k); }
 
 export function playBit(D,u) {
   const a=D.a, b=D.b;
@@ -34,7 +41,7 @@ export function playBit(D,u) {
     case 'chip': {
       const k=go(u,.16,.46), f=go(u,.46,.72), x=-.32+.77*k-1.47*f;
       D.chip.position.set(x+.87*(1-k),.09,.25); D.chip.rotation.y=8*(k-f);
-      act(D,a,x-.84*(1-k),.17*k+.47*up(u,.14,.45),.25,-.56*f,u<.2?LOOK:u<.43?PRIM:u<.82?OH:LOOK,0,.88*f,-.32*up(u,.4,.7)+.25*up(u,.68,.82)); side(D,u,1.79,-.53); break;
+      act(D,a,x-.84*(1-k),.17*k+.47*up(u,.14,.45),.25,-.56*f,u<.2?LOOK:u<.43?PRIM:u<.82?OH:LOOK,0,.88*f,-.32*up(u,.4,.7)+.25*up(u,.68,.82)); tuck(a,up(u,.14,.45)); side(D,u,1.79,-.53); break;
     }
     case 'tip': case 'wipe': {
       const tip=D.id==='tip', p=go(u,.06,.53), s=up(u,.56,.79), f=go(u,.56,.76), k=go(u,.78,.95), w=sin(PI*6*p);
@@ -46,32 +53,33 @@ export function playBit(D,u) {
     case 'belt': {
       const k=go(u,.12,.45), f=go(u,.53,.81), x=-.5+1.05*k-1.87*f;
       D.track.position.x=-(u*4%.44); D.money.position.set(2.13-u*4.43,.34,-.38);
-      act(D,a,x,.22+.16*up(u,.34,.55),.28,H-.7*f,u<.54?PUSH:u<.81?OH:LAND,u<.54?7:0,-go(u,.68,.94),0,-.26*up(u,.54,.82)); side(D,u,1.84,-1.13); break;
+      act(D,a,x,.22+.16*up(u,.34,.55),.28,H-.7*f,u<.54?PUSH:u<.81?OH:LAND,u<.54?7:0,-go(u,.68,.94),0,-.26*up(u,.54,.82)); plant(a,.21+.16*up(u,.34,.55)); side(D,u,1.84,-1.13); break;
     }
     case 'stamp': {
       const k=go(u,.23,.42)-go(u,.5,.66), f=up(u,.42,.69);
       D.track.position.x=-((Math.min(.22,u)*4)%.44); D.stamp.position.y=2.72-.79*k-.16*f;
-      act(D,a,.53*(1-go(u,0,.22)),.21,.04,0,u<.41?PRIM:u<.63?LAND:OH,0,0,0);
-      D.seal.visible=u>.5; D.seal.position.set(0,1.97-.34*f,.51); D.seal.rotation.z=-.18;
+      act(D,a,.53*(1-go(u,0,.22)),.21,.04,0,u<.41?PRIM:u<.63?LAND:OH,0,0,0); plant(a,.21);
+      if(D.seal.parent===D.root) { a.mesh.skeleton.bones[B.head].add(D.seal); D.seal.position.set(0,.47,.3); D.seal.rotation.set(-.3,0,-.18); D.seal.scale.setScalar(.74); } D.seal.visible=u>.5; // 印子盖在脑门上，头怎么动它怎么动
       if(u>.4&&u<.61) eye(a,.09); side(D,u,1.54,-1); break;
     }
     case 'box': {
       const k=go(u,.09,.32), f=part(u,.26,.48), h=up(u,.47,.71), z=lerp(-.87,.87,f);
       D.left.rotation.y=-1.78*k; D.right.rotation.y=1.78*k;
-      act(D,a,0,.107*(1-f)+.27*up(u,.26,.48)+.1*h,z,.48*go(u,.74,.89),u<.22?PUSH:u<.47?OH:u<.72?LAND:PRIM,0,.49*go(u,.74,.9),0,.86*up(u,.3,.59));
+      act(D,a,0,.107*(1-f)+.27*up(u,.26,.48)+.1*h,z,.48*go(u,.74,.89),u<.22?PUSH:u<.47?OH:u<.72?LAND:PRIM,0,.49*go(u,.74,.9),0,.86*up(u,.3,.59)); if(f>=1) plant(a,.1*h);
       if(u>.44&&u<.62) eye(a,.08); side(D,u,1.85,.12); break;
     }
     case 'ring': {
       const k=go(u,.13,.44), f=part(u,.54,.69), x=-.26;
       D.ring.position.set(x-1.46*go(u,.32,.51),.21+.27*k+2.66*go(u,.51,.83),0); D.hook.position.set(D.ring.position.x-.64,D.ring.position.y-.19,.16);
-      act(D,a,x,.36+.27*k-.63*f*f+.11*up(u,.7,.83),0,0,u<.42?PRIM:u<.68?OH:u<.81?LAND:LOOK,0,-.5*go(u,.8,1));
+      act(D,a,x,.36+.27*k-.63*f*f+.11*up(u,.7,.83),0,0,u<.42?PRIM:u<.68?OH:u<.81?LAND:LOOK,0,-.5*go(u,.8,1)); if(f>=1) plant(a,.11*up(u,.7,.83));
       if(u>.32&&u<.68) skid(a,.55*sin(u*38)); side(D,u); break;
     }
     case 'map': {
       const k=go(u,.56,.78), f=go(u,.09,.22), q=up(u,.28,.54);
-      D.plan.position.set(0,.76+.28*up(u,.56,.79),.65); D.plan.rotation.z=PI*(1-k); D.plan.scale.set(.05+.78*f,.81,1);
-      act(D,a,-.89,0,0,.53,u<.5?PUSH:u<.78?OH:PRIM,0,.6*q,-.28*q);
-      act(D,b,1.02,0,-.08,-.7,u<.53?LOOK:u<.83?PRIM:FOLD,0,-.23,.69*q); if(u>.8) eye(b,.4); break;
+      D.plan.position.set(.02,.8+.2*up(u,.56,.79),.5); D.plan.rotation.z=PI*(1-k); D.plan.scale.set(.05+.78*f,.81,1);
+      act(D,a,-.84,0,.12,.46,u<.5?PUSH:u<.78?OH:PRIM,0,.6*q,.3*q);
+      act(D,b,.98,0,.06,-.55,u<.53?LOOK:PRIM,0,-.23,.38*q); if(u>.8) eye(b,.4);
+      const p=D.plan.position; touch(D,a,'L',rim(D.plan,-1,.775,.545),p.y,p.z+.03); touch(D,b,'R',rim(D.plan,1,.775,.545),p.y,p.z+.03); break; // 一人扶一边，两颗脑袋往同一边歪
     }
     case 'watch': {
       const q=go(u,.53,.74), f=go(u,.8,.95);
@@ -80,10 +88,10 @@ export function playBit(D,u) {
       act(D,b,.78,0,-.13,-.38,f>.3?LOOK:PRIM,0,-.56*q+.9*f,.15*q); break;
     }
     case 'run': { // 保安迟半拍抬胳膊，脚早已腾空还在蹬
-      const k=go(u,.18,.37), f=go(u,.67,.84), leg=sin(32*u)*(1-f);
-      act(D,b,.43-.23*k,0,-.44,-1.24,u>.1?REACH:LOOK,0,-.5*k);
-      b.mesh.skeleton.bones[B.armL].rotation.x-=k*.82;
-      act(D,a,-.32+.12*k,.35*k+.04*abs(leg),.19,-.5,k>.5?HANG:PUSH,0,1.06*f,.14*k);
+      const k=go(u,.18,.37), f=go(u,.67,.84), leg=sin(32*u)*(1-f), ax=-.32+.12*k, back=(D.back??=Math.max(.3,backOf(a,.5,1.8)))+.34+.2*(1-k); // 背包多厚，保安就退多远
+      act(D,b,ax+.479*back,0,.19-.878*back,-.5,u>.1?REACH:LOOK,0,0);
+      act(D,a,ax,.35*k+.04*abs(leg),.19,-.5,k>.5?HANG:PUSH,0,1.06*f,.14*k);
+      const bag=a.mesh.skeleton.bones[B.bag]; for(const s of [-1,1]) { V.set(.24*s,-.02,-.08); bag.updateWorldMatrix(true,false); bag.localToWorld(V); reach(b,s>0?'L':'R',V.x,V.y,V.z,k); } // 两只手兜住包的两边
       skid(a,leg); if(f>.6) eye(a,1.35); break;
     }
     case 'still': {

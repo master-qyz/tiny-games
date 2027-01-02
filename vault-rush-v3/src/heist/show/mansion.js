@@ -10,7 +10,7 @@ import { RIGS, makeRig } from '../../art/rigs.js';
 import { SAY } from '../../data/special.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
-import { peek, still } from '../breakin/props.js';
+import { bars, peek, still } from '../breakin/props.js';
 import { say, sound } from '../mods/place/kit.js';
 
 /** 时间表在 data/tune/heist.js 的 SHOW.mansion */
@@ -69,9 +69,9 @@ export default class MansionShow {
     if (!this.rich && stepOut(this.S,t - open,dt)) return;
     const S = this.S, T = this.T, P = S.player, R = this.rich, q = (this.hs ||= { speed: 0, pose: null, rate: 14, action: 'none', scared: false }); let p, s = 0, stand = false;
     if (this.mode === 'short') { p = { ...this.land, yaw: 0 }; stand = true; } else if (t < start) return; else if (t < T.in) { const n = long(this.step), u = clamp((t - start) / (T.meet - start), 0, 1); s = smooth(u) * n; p = along(this.step, s); if (u >= 1) { stand = true; p.yaw = -PI / 2; } } else { const n = long(this.inn), u = clamp((t - T.in) / 0.9, 0, 1); s = 20 + smooth(u) * n; p = along(this.inn, smooth(u) * n); if (u >= 1) { stand = true; p.yaw = 0; } }
-    if (R) { R.root.position.set(p.x, 0, p.z); R.root.rotation.y = p.yaw; const a = t - T.fix; R.root.rotation.x = this.mode !== 'full' ? 0 : a < 0 ? 0.52 * clamp((t - T.slip) / (T.fix - T.slip), 0, 1) ** 2 : 0.52 * Math.exp(-a * 9) * Math.cos(a * 24); R.y = 0.34 * Math.abs(Math.sin(R.root.rotation.x)); R.anim?.(t, stand); }
+    if (R) { const by = t >= T.back - 0.2 ? 1.2 : 0; R.root.position.set(p.x + by, 0, p.z); /* 你溜出来以后，他停在旁边 */ R.root.rotation.y = p.yaw; const a = t - T.fix; R.root.rotation.x = this.mode !== 'full' ? 0 : a < 0 ? 0.52 * clamp((t - T.slip) / (T.fix - T.slip), 0, 1) ** 2 : 0.52 * Math.exp(-a * 9) * Math.cos(a * 24); R.y = 0.34 * Math.abs(Math.sin(R.root.rotation.x)); R.anim?.(t, stand); }
     P.ch.root.visible = !R || t >= T.back - 0.2; const sp = dt ? Math.hypot(p.x - P.pos.x, p.z - P.pos.z) / dt : 0; P.pos.set(p.x, 0, p.z); P.yaw = this.yawed ? dampAngle(P.yaw, p.yaw, 13, dt) : ((this.yawed = true), p.yaw); P.ch.root.position.set(p.x, 0, p.z); P.ch.root.rotation.y = P.yaw; q.speed = stand ? 0 : Math.min(5, sp); q.pose = stand && t < T.in && this.mode === 'full' ? STIFF : null;
-    if (R && this.mode === 'full' && t < T.in) { const k = smooth(clamp((t - T.fix + 0.55) / 0.25, 0, 1)) * (1 - smooth(clamp((t - T.fix - 0.3) / 0.16, 0, 1))); if (k > 0) { P.ch.root.visible = true; P.yaw = p.yaw; P.ch.root.position.set(p.x - Math.sin(p.yaw) * 0.72, 0.25 - 1.25 * (1 - k), p.z - Math.cos(p.yaw) * 0.72); P.ch.root.rotation.y = p.yaw; q.pose = GRAB; } } // 从椅背后头冒出来，一把拽住 q.rate = stand ? 24 : 14; P.ch.animate(dt, q);
+    if (R && this.mode === 'full' && t < T.in) { const k = smooth(clamp((t - T.fix + 0.55) / 0.25, 0, 1)) * (1 - smooth(clamp((t - T.fix - 0.3) / 0.16, 0, 1))); if (k > 0) { P.ch.root.visible = true; P.yaw = p.yaw; P.ch.root.position.set(p.x - Math.sin(p.yaw) * 0.86, 0.25 - 1.25 * (1 - k), p.z - Math.cos(p.yaw) * 0.86); P.ch.root.rotation.y = p.yaw; q.pose = GRAB; } } // 从椅背后头冒出来，一把拽住 q.rate = stand ? 24 : 14; P.ch.animate(dt, q);
     const n = Math.floor(s / 1.1); if (n > (this.fn || 0) && !R) { this.fn = n; S.audio.play('step', { vol: 0.3 }); }
   }
   _crew(t, dt) {
@@ -124,12 +124,12 @@ export default class MansionShow {
     if (M) { M.quiet = M.lure = false; M.act = null; } if (g) { g.ch.bow = 0; if (this.mode && g.way) { g.x = g.way[1].x; g.z = g.way[1].z; g.yaw = PI / 2; g.wi = 2 % g.way.length; g.see = 0; g.wait = 0; } }
   }
   finish(skip) {
-    if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
+    if (this.over) return; this.over = true; bars(this.S, true); const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(d.x, 0, d.z); P.vx = P.vz = 0; P.yaw = 0; P.ch.root.rotation.y = 0; this._listen(false);
     S.cam.lens(36); S.cam.home(); this.e.say.hidden = this.e.skip.hidden = true; this.root.classList.add('off'); S.hud.root.classList.remove('show'); S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.save(); S._startPlay();
     S.ui.banner(S.run.place.name, S.run.place.sub, 'gold', skip ? 1500 : 1900);
   }
   /** 演的时候收起手电光锥和探头的扇形：低机位从侧面看是一片怪东西 */
-  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
+  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; bars(S, this.t >= this.T.end - 0.45); for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
   dispose() { this._listen(false); this.root?.remove(); this.root = null; if (this.M) { this.M.quiet = false; this.M.act = null; } this.rich?.dispose?.(); this.rich = null; }
 }

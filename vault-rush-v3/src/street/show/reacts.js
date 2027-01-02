@@ -1,6 +1,6 @@
 // 街坊把你上一单演一遍：谁也不说话，全靠比划。默认导出 reacts(home) → 一段（最多两件，一件三五秒，点一下全跳过）。
 // 哪一单演哪件由 game/street.js 的 REACTS 定（home.reacts = 'fell' 'dive' …）。人都是街上现成的：离得近的几个跑过来，演完自己走回去；道具演完就收。
-import { chosen, emptyPockets } from './tricks.js';
+import { chosen, clear, emptyPockets } from './tricks.js';
 import * as THREE from 'three';
 import { clamp, easeOutCubic, lerp } from '../../core/util.js';
 import { box, cachedMesh, cyl, deform, lathe, soft, sphere, torus } from '../../art/kit.js';
@@ -47,7 +47,6 @@ function enter(x, list, c, at, speed = 3.4) { x.folk.near(list.map((p) => p.id))
 /** 你站到后排看着：挑不踩到东西的那个位置 */
 function watch(x, S, c) { const me = x.folk.find('player'); if (!me) return null; const all = onGround(x.save()).map((o) => o.c), [px, pz] = [[-1.6, -1.8], [1.9, -1.8], [-2.7, -.5], [.1, -2.4]].map(([u, v]) => W(c, u, v)).sort((a, b) => over(all, ...a, .35) - over(all, ...b, .35))[0]; S.use([me]); x.folk.place(me, px, pz, Math.atan2(c[0] - px, c[1] - pz)); return me; }
 /** 挡在镜头和戏中间的、正要从中间走过去的人先躲一下，演完就回来 */
-function clear(x, S, [cx, cz], yaw = YAW, side = 3) { const a = cos(yaw), b = sin(yaw); for (const p of x.folk.people) { if (S.has(p.id) || p.gone || p.spec.ghost) continue; const dx = p.x - cx, dz = p.z - cz, u = dx * a - dz * b, v = dx * b + dz * a; if ((v > .7 && v < 10 && abs(u) < side) || (p.loop && v > -1.3 && v < 9 && abs(u) < 7)) { S.use([p]); x.folk.duck(p.id, 7); } } }
 const puff = (x, p, n = 12, o = {}) => x.fx?.emit('dust', p, n, { speed: 2.2, up: 1, size: .55, ...o });
 
 // ---------------------------------------------------------------- 九件事
@@ -55,7 +54,7 @@ const puff = (x, p, n = 12, o = {}) => x.fx?.emit('dust', p, n, { speed: 2.2, up
 const ACT = {
   /** 垒高推倒了八块以上：小豆带人把木箱垒起来，一脚踹倒，自己给自己鼓掌 */
   async fell(x, S) {
-    const c = ground(x.save()), who = S.use(hands(x, 3, c, ['bean'])), me = watch(x, S, c), N = 7, step = .62, all = []; clear(x, S, c); x.cam?.to(room(c, 6.4, 1.5), .5); await x.on(enter(x, who, c, [[-1.15, .35, H], [1.2, .3, -H], [.35, -1.2, 0]]), 1.5);
+    const c = ground(x.save()), who = S.use(hands(x, 3, c, ['bean'])), me = watch(x, S, c), N = 7, step = .62, all = []; clear(x, S, c); x.cam?.to(room(c, 6.4, 1.5), .5); await x.on(enter(x, who, c, [[-1.15, .35, H], [-1, -1.15, H], [.35, -1.75, 0]]), 1.5);
     for (let i = 0; i < N; i++) { const b = S.add(crate(i % 3), c); b.scale.setScalar(.6); all.push(b); const y = i * step, u = sin(i * 1.7) * .06 + i * .012; b.rotation.y = i * .5; who[i % who.length]?.act('stack', .5); x.audio?.play('land', { vol: .35, rate: .9 + i * .07 }); await x.tween(.2, (k) => { b.position.set(u, y + (1 - k) * .7, 0); b.scale.setScalar(.6 * (.5 + k * .5)); }, easeOutCubic); }
     who[0]?.act('kick'); await x.wait(.28); x.audio?.play('crash', { vol: .5 }); x.cam?.e && (x.cam.e.trauma = Math.max(x.cam.e.trauma || 0, .25)); for (const p of who.slice(1)) p.act('jump', .6);
     await x.tween(.75, (k) => all.forEach((b, i) => { const u = clamp(k * 1.25 - i * .02, 0, 1), roll = [0, H, -H][i % 3]; b.position.set((.8 + i * .34) * u, lerp(i * step, roll ? .28 : 0, u * u) + sin(u * PI) * .25, sin(i * 2.6) * .8 * u); b.rotation.set(0, i * .5 + u * i, roll * u); }), null);
@@ -63,8 +62,8 @@ const ACT = {
   },
   /** 你飞扑上车：三个人一个接一个扑到面粉袋上 */
   async dive(x, S) {
-    const c = ground(x.save(), 2), who = S.use(hands(x, 3, c, ['bean', 'qiang'])), me = watch(x, S, c), pile = S.add(sacks(), c); pile.position.x = 1.3; clear(x, S, c); x.cam?.to(room(c, 6.8, .9), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.9 - i * .9, (i - 1) * .25), YAW + H));
-    for (const [i, p] of who.entries()) { await x.on(p.walk(W(c, -.8, (i - 1) * .18), { speed: 5, yaw: YAW + H }), .9); p.act('dive', 1.4); x.audio?.play('jump', { vol: .5, rate: 1 + i * .12 }); const a = [p.x, p.z], b = W(c, .95 + i * .16, (i - 1) * .1); await x.tween(.4, (k) => { p.x = lerp(a[0], b[0], k); p.z = lerp(a[1], b[1], k); p.y = sin(k * PI) * .35 + k * (.66 + i * .1); /* 落在袋子上面，不陷进去 */ }, null);
+    const q = ground(x.save(), 2), c = W(q, -.9, .35), who = S.use(hands(x, 3, c, ['bean', 'qiang'])), me = watch(x, S, c), pile = S.add(sacks(), c); pile.position.x = 1.3; clear(x, S, c); x.cam?.to(room(c, 6.8, .9), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.1 - i * .75, (i - 1) * .25), YAW + H));
+    for (const [i, p] of who.entries()) { await x.on(p.walk(W(c, -.8, (i - 1) * .18), { speed: 5, yaw: YAW + H }), .9); p.act('dive', 1.4); x.audio?.play('jump', { vol: .5, rate: 1 + i * .12 }); const a = [p.x, p.z], b = W(c, .55 + i * .12, (i - 1) * .24); await x.tween(.4, (k) => { p.x = lerp(a[0], b[0], k); p.z = lerp(a[1], b[1], k); p.y = sin(k * PI) * .35 + k * (.68 + i * .2); /* 落在袋子上面、前一位的背上，摞成一摞 */ }, null);
       x.audio?.play('sack', { vol: .8 }); puff(x, P(c, 1.4, .6, 0), 16, { speed: 2.8, up: 1.8, color: '#fff6e4' }); x.tween(.3, (k) => { const q = sin(k * PI) * .14; pile.scale.set(1 + q, 1 - q, 1 + q); }).catch(() => {}); await x.wait(.12); }
     for (const [i, p] of who.entries()) { [p.x, p.z] = W(c, -.55 + i * .85, 1.25); p.y = 0; p.yaw = YAW; p.act(i & 1 ? 'cheer' : 'laugh', 1.4); } me?.act('clap', 1.3); x.audio?.play('clap', { vol: .5 }); await x.wait(1.2);
   },
@@ -87,13 +86,13 @@ const ACT = {
   },
   /** 玻璃碎了一地：陈伯掏掏耳朵，抬头看看天，又低头看报 */
   async smashed(x, S) {
-    const [p] = S.use(hands(x, 1, FIXED.bench.at, ['chen', 'sun', 'mei'])); if (!p) return; clear(x, S, [p.x, p.z], .15, 2.2); x.folk.near([p.id]); x.cam?.to({ yaw: .15, pitch: .1, fov: 30, look: [p.x, 1.05, p.z], w: 3.6, h: 2.5, tall: { fov: 38, w: 2.8, h: 3.2 } }, .5); await x.wait(.6); x.audio?.play('glass', { vol: .3 }); p.act('ears', 1.1); await x.wait(1.1);
-    p.act('lookup', 1.1); x.audio?.play('ahem', { vol: .5 }); await x.wait(1.1); p.act('shrug', .8); await x.wait(.7);
+    const [p] = S.use(hands(x, 1, FIXED.bench.at, ['chen', 'sun', 'mei'])); if (!p) return; clear(x, S, [p.x, p.z], .15, 2.2); x.folk.near([p.id]); x.folk.warm(p.id, null); x.cam?.to({ yaw: .15, pitch: .1, fov: 30, look: [p.x, 1.05, p.z], w: 3.6, h: 2.5, tall: { fov: 38, w: 2.8, h: 3.2 } }, .5); await x.wait(.6); x.audio?.play('glass', { vol: .3 }); x.folk.wield(p.id, null); /* 捂耳朵先把报纸搁下 */ p.act('ears', 1.1); await x.wait(1.1);
+    p.act('lookup', 1.1); x.audio?.play('ahem', { vol: .5 }); await x.wait(1.1); x.folk.wield(p.id); p.act('readpaper', .9); await x.wait(.7);
   },
   /** 推过三件大货：大熊把面馆的冰箱推过来，停下自己点点头 */
   async heavy(x, S) {
-    const c = ground(x.save(), 1.3), [p] = S.use(hands(x, 1, c, ['bear'])); if (!p) return; watch(x, S, c); clear(x, S, c); const f = S.add(fridge(), c), y = p.spec.bulk > 1.2 ? .95 : .78, from = -3.4, to = .9, walk = (u) => { f.position.x = u; [p.x, p.z] = W(c, u - y, 0); }; f.rotation.y = .12; x.cam?.to(room(c, 6.2, 1.1), .45); x.folk.warm(p.id, null); x.folk.near([p.id]); x.folk.wield(p.id, null); x.folk.place(p, ...W(c, from - y, 0), YAW + H); p.act('shove', 3); walk(from); x.audio?.play('scrape', { vol: .5, rate: .8 }); let n = 0;
-    await x.tween(2.1, (k) => { walk(lerp(from, to, k)); f.position.y = abs(sin(k * 34)) * .02; f.rotation.z = sin(k * 34) * .018; if (k * 10 > n) { n++; puff(x, P(c, f.position.x - .5, .08, .3), 2, { speed: .8, up: .4, size: .35 }); } }, (k) => k * (1.6 - .6 * k)); x.audio?.play('land', { vol: .6 }); p.act('proud', 1.4); await x.wait(.3); { const [lx, lz] = W(c, 0, 9); p.look({ x: lx, z: lz }); } x.folk.crowd('clap', { where: c, radius: 7, secs: 1.2, but: [p.id] }); x.audio?.play('clap', { vol: .6 }); await x.wait(1.1);
+    const c = ground(x.save(), 1.3), [p] = S.use(hands(x, 1, c, ['bear'])); if (!p) return; watch(x, S, c); clear(x, S, c); const f = S.add(fridge(), c), y = p.spec.bulk > 1.2 ? 1.18 : 1, gL = {}, gR = {}, from = -3.4, to = .9, walk = (u) => { f.position.x = u; [p.x, p.z] = W(c, u - y, 0); Object.assign(gL, P(c, u - .54, 1.18, -.24)); Object.assign(gR, P(c, u - .54, 1.18, .24)); }; f.rotation.y = .12; x.cam?.to(room(c, 6.2, 1.1), .45); x.folk.warm(p.id, null); x.folk.near([p.id]); x.folk.wield(p.id, null); x.folk.place(p, ...W(c, from - y, 0), YAW + H); p.act('shove', 3); walk(from); p.hold(gL, gR); x.audio?.play('scrape', { vol: .5, rate: .8 }); let n = 0;
+    await x.tween(2.1, (k) => { walk(lerp(from, to, k)); f.position.y = abs(sin(k * 34)) * .02; f.rotation.z = sin(k * 34) * .018; if (k * 10 > n) { n++; puff(x, P(c, f.position.x - .5, .08, .3), 2, { speed: .8, up: .4, size: .35 }); } }, (k) => k * (1.6 - .6 * k)); x.audio?.play('land', { vol: .6 }); p.hold(); p.act('proud', 1.4); await x.wait(.3); { const [lx, lz] = W(c, 0, 9); p.look({ x: lx, z: lz }); } x.folk.crowd('clap', { where: c, radius: 7, secs: 1.2, but: [p.id] }); x.audio?.play('clap', { vol: .6 }); await x.wait(1.1);
   },
   /** 大丰收：几个人围着你往天上撒纸片 */
   async rich(x, S) {

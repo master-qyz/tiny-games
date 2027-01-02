@@ -74,3 +74,5 @@ export class Props {
     for (const g of this.geo) g.dispose(); for (const c of this.men) c.mesh.geometry.dispose(); this.mat?.dispose(); this.tex?.dispose(); this.root = this.mat = this.tex = null; this.geo = []; this.men = [];
   }
 }
+/** 封路的卷闸横在大门口，低机位时正好拦在人脸前、把高帽子切成两截：演的时候收起来，交还操作再摆上 */
+export const bars = (S, on) => { for (const o of S.scene.children) if (o.name === 'shutter') o.visible = on; };

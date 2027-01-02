@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { box, cachedGeo, capsule, cyl, deform, extrude, lathe, rrect, soft, sphere, starPts, torus, tube } from './kit.js';
 import { toyMat } from './materials.js';
 import { relicGeo } from './relics.js';
-import { PART_AT, relicPart } from './relicsB.js';
+import { PART_AT, newWax, relicPart } from './relicsB.js';
 import { geoOf, into } from './gpt/index.js';
 import { FEST, festRig } from './rigsFest.js'; // 庙会的花车、旱龙船单开一个文件
 
@@ -154,7 +154,7 @@ function richRig() {
   const mesh = (name, geo, up = root) => { const m = new THREE.Mesh(geo, toyMat); m.name = name; m.castShadow = m.receiveShadow = true; up.add(m); return m; }, own = (n) => cachedGeo('rig_rich_' + n, (k) => { k.ao = .16; RICH[n](k); }), [hx, hy, hz] = PART_AT.wax.head, [, ty] = PART_AT.wax.hat;
   nodes.board = mesh('board', G ? carve('rich_board', 'rig_rich', (q, x, z) => !CLOTH(q, x, z) && !TYRE(q)) : own('board')); (G ? WHEEL_G : R.nodes.wheels).forEach((at, i) => { const w = mesh('wheel', G ? carve('rich_wheel' + i, 'rig_rich', (q, x, z) => TYRE(q) && x * at[0] > 0 && z * at[2] > 0, at.map((v) => -v)) : own('wheel')); w.position.set(...at); nodes.wheels.push(w); });
   const chair = (parts.chair = new THREE.Group()); chair.name = 'chair'; const [cx, cy, cz] = R.parts.chair; chair.position.set(cx, cy + (G ? LIFT : 0), cz); root.add(chair); mesh('base', relicPart('chair', 'body'), chair); const sw = (nodes.swivel = new THREE.Group()); sw.position.set(...PART_AT.chair.seat); chair.add(sw); mesh('seat', relicPart('chair', 'seat'), sw);
-  const wax = (parts.wax = new THREE.Group()); wax.name = 'wax'; wax.position.set(...R.parts.wax.slice(0, 3)); sw.add(wax); mesh('body', own('sit'), wax); nodes.head = mesh('head', join('rich_head', [[relicPart('wax', 'head')], [relicPart('wax', 'hat'), 0, ty - hy, 0]]), wax); const big = geoOf('wax') ? .85 : 1; nodes.head.scale.setScalar(big); nodes.head.position.set(hx, big < 1 ? .98 : .71, hz - .04); // 下巴搁在领结上。定稿的头比初稿大一圈，原点在脸中间
+  const wax = (parts.wax = new THREE.Group()); wax.name = 'wax'; wax.position.set(...R.parts.wax.slice(0, 3)); sw.add(wax); mesh('body', own('sit'), wax); nodes.head = mesh('head', join('rich_head', [[relicPart('wax', 'head')], [relicPart('wax', 'hat'), 0, ty - hy, 0]]), wax); const big = geoOf('wax') ? .85 : 1; const now = newWax('wax'); nodes.head.scale.setScalar(now ? 1 : big); nodes.head.position.set(hx, now ? .75 : big < 1 ? .98 : .71, hz - .04); /* 新头的原点在下巴上头一点，不在脸中间 */ // 下巴搁在领结上。定稿的头比初稿大一圈，原点在脸中间
   nodes.blanket = mesh('blanket', G ? carve('rich_blanket', 'rig_rich', CLOTH, chair.position.toArray().map((v, i) => LAP[i] - v - PART_AT.chair.seat[i])) : own('blanket'), sw); const fish = (parts.fish = mesh('fish', join('rich_bowl', ['body', 'water', 'fish2', 'fish3'].map((n) => [relicPart('fish', n), ...(PART_AT.fish[n] || [])])), sw)); fish.position.set(...R.parts.fish.slice(0, 3)); fish.scale.setScalar(R.fishS);
   nodes.fish1 = mesh('fish1', relicPart('fish', 'fish1'), fish); nodes.fish1.position.set(...PART_AT.fish.fish1); nodes.bubble = mesh('bubble', own('bubble'), sw); nodes.bubble.visible = false; let was = null, on0 = false, t0 = 0, n = -1;
   const rig = {

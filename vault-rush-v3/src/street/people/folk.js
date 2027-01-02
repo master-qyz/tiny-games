@@ -82,14 +82,14 @@ export class Folk {
   }
   /** 照顺序排：正在说话的 → 演出点名的 → 近处有名字的 → 近处公用的 */
   pickNear(ids) { const score = (p) => (p.gone || p.spec.ghost ? 1e9 : p.talkT > 0 ? -1e4 : ids?.includes(p.id) ? -1e3 + ids.indexOf(p.id) : this.over && FIRST.includes(p.id) ? FIRST.indexOf(p.id) - 100 : hyp(p.x - this.at.x, p.z - this.at.z) + (p.named ? 0 : 4)); return this.people.map((p) => [score(p), p]).filter((q) => q[0] < 1e8).sort((a, b) => a[0] - b[0]).slice(0, this.over && !ids ? Math.min(WIDE, this.near0) : this.near0).map((q) => q[1]); } // 总览里人只有几十个像素高，细模型看不出来，少换几个省面数
-  promote(p) { const s = this.doll.near.findIndex((n, i) => n.who < 0 && i < this.near0); if (s < 0 || p.gone || p.slot >= 0) return; p.slot = s; this.doll.take(s, p.i, p.key); this.doll.hide(p.i); p.pop = 1; }
+  promote(p) { const s = this.doll.near.findIndex((n, i) => n.who < 0 && i < this.near0); if (s < 0 || p.gone || p.slot >= 0) return; p.slot = s; this.doll.take(s, p.i, p.held === undefined ? p.key : this.wieldKey(p, p.held)); this.doll.hide(p.i); p.pop = 1; }
   /** 镜头对着哪：overview = 总览那一档（名额先给认得的人） */
   focus(x, z, overview = false) { this.at.x = x; this.at.z = z; this.over = overview; this.near(null); }
   /** 演出要换手里的东西：提前把要用的模型建好，免得换的那一下卡 */
   warm(id, held) { const p = this.by.get(id); if (p) geoOf(this.wieldKey(p, held), 1); }
   wieldKey(p, held) { return p.key.split('#')[0] + (held ? '#' + held : ''); }
   /** 换手里的东西（只有近身的人看得见换）；不写 held 换回原样 */
-  wield(id, held) { const p = this.by.get(id); if (p?.slot >= 0) this.doll.take(p.slot, p.i, held === undefined ? p.key : this.wieldKey(p, held)); return p; }
+  wield(id, held) { const p = this.by.get(id); if (p) p.held = held; /* 近身名额换来换去，手里拿什么不能跟着变回去 */ if (p?.slot >= 0) this.doll.take(p.slot, p.i, held === undefined ? p.key : this.wieldKey(p, held)); return p; }
 
   // ---------------------------------------------------------------- 给演出和点人用
   find(id) { return this.by.get(id) || null; }

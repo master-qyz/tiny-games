@@ -13,8 +13,9 @@ import { L, tr } from '../i18n.js';
 import { BREAK } from '../data/tune/heist.js';
 import { ACTS, KICK, SHOUT, resetPoses } from './breakin/acts.js';
 import { actOf, slowmo, timeline } from './breakin/pick.js';
-import { Props, WRONG, peek, still } from './breakin/props.js';
+import { Props, bars, WRONG, peek, still } from './breakin/props.js';
 import { B } from '../art/characterKit.js';
+import { reach } from '../art/reach.js';
 
 /** 落到俯视时头顶那句招呼：[头一次, 再来] */
 const LINE = [
@@ -83,10 +84,10 @@ export class BreakIn {
     const S = this.S, T = this.T, f = this.f, L = this.land, cam = S.cam, P = S.player;
     if (t < T.cut) { // 低机位看大门：桥段自己报看哪儿（keys），没报的就是整扇大门，撞门后跟着主角再推一把
       const u = clamp(t / T.bang, 0, 1), w = easeInOut(clamp((t - T.bang - 0.12) / (T.cut - T.bang), 0, 1)); this._camA(u, w, this.cx, this.cy, _a); _b.set(lerp(f.x, L.x, w * 0.8), 1.28 - 0.12 * w, f.z + 1.2 * w); const F = this.fov * (1 - 0.06 * w), K = this.keys; let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;
-      const k = K[i][4] ? easeInOut(clamp((t - K[i][0]) / K[i][4], 0, 1)) : 1; _p1.copy(_a); _l1.copy(_b); if (k < 1 && i) this._near(K[i - 1], F, _p1, _l1); this._near(K[i], F, _a, _b); _a.lerpVectors(_p1, _a, k); _b.lerpVectors(_l1, _b, k); cam.shot(_a, _b, F); return;
+      const k = K[i][4] ? easeInOut(clamp((t - K[i][0]) / K[i][4], 0, 1)) : 1; _p1.copy(_a); _l1.copy(_b); if (k < 1 && i) this._near(K[i - 1], F, _p1, _l1); this._near(K[i], F, _a, _b); _a.lerpVectors(_p1, _a, k); _b.lerpVectors(_l1, _b, k); cam.shot(_a, _b, F); for (const p of S.people.list) p.off = Math.hypot(p.x - _a.x, p.z - _a.z) < 1.5; /* 镜头凑到门前时，正好站在镜头上的那位先不画 */ return;
     }
     if (t < T.back) { // 柜员正面：手、按钮、惊慌的脸都在画面里
-      const O = S.people, u = clamp((t - T.cut) / (T.back - T.cut), 0, 1), k = (this.full ? (this.asp < 1 ? 1.75 : 1.38) : 1.26) - 0.2 * easeOutCubic(u), hit = Math.max(0, 1 - Math.abs(t - T.slap - 0.05) * 9); { const m = this.asp < 1 ? 0.28 : 0.4; _b.set(lerp(O.op.x, O.at.x, m), this.full ? 1.34 : 1.5, lerp(O.op.z, O.at.z, m)); } /* 竖屏窄，先保住脸 */ _a.set(lerp(_b.x, this.B.x, k), (this.full ? 2.62 : 1.78) - 0.06 * hit, lerp(_b.z, this.B.z, k)); /* 全套要看清台面上按错的是哪样：抬高往下看，前头的屏幕、打卡机才不挡脸 */ cam.shot(_a, _b, this.tfov * (1 - 0.05 * hit)); for (const p of O.list) if (p !== O.slapper) p.off = Math.hypot(p.x - _a.x, p.z - _a.z) < 1.7; return;
+      const O = S.people, u = clamp((t - T.cut) / (T.back - T.cut), 0, 1), k = (this.full ? (this.asp < 1 ? 1.75 : 1.38) : 1.26) - 0.2 * easeOutCubic(u), hit = Math.max(0, 1 - Math.abs(t - T.slap - 0.05) * 9); { const m = this.asp < 1 ? 0.28 : 0.4; _b.set(lerp(O.op.x, O.at.x, m), this.full ? 1.34 : 1.5, lerp(O.op.z, O.at.z, m)); } /* 竖屏窄，先保住脸 */ _a.set(lerp(_b.x, this.B.x, k), (this.full ? 2.62 : 1.78) - 0.06 * hit, lerp(_b.z, this.B.z, k)); /* 全套要看清台面上按错的是哪样：抬高往下看，前头的屏幕、打卡机才不挡脸 */ cam.shot(_a, _b, this.tfov * (1 - 0.05 * hit)); for (const p of O.list) p.off = p !== O.slapper && Math.hypot(p.x - _a.x, p.z - _a.z) < 1.7; return;
     }
     const u = easeInOut(clamp((t - T.back) / (T.end - T.back), 0, 1)), O = S.people.at, B = cam.base(), z1 = P.pos.z + cam._bias(); cam.t.set(lerp(O.x, P.pos.x, u), 0, lerp(O.z, z1, u)); cam.d = B * (0.74 + 0.26 * u + Math.sin(u * Math.PI) * 0.08); cam.lens(36); cam._put(cam.t.x, 0.6, cam.t.z, cam.d);
   }
@@ -104,6 +105,16 @@ export class BreakIn {
   tip(a) { this.S.player.ch.root.rotation.x = a; }
   /** 右腿抬起来伸直：踹、卡在门里 */
   leg(k) { const b = this.S.player.ch.mesh.skeleton.bones, q = b[B.thighR].rotation; q.x = lerp(q.x, -1.62, clamp(k, 0, 1)); b[B.shinR].rotation.x *= 1 - k; }
+  /** 左右手各够一个点 [x,y,z]；不给就照姿势 */
+  hands(l, r, k = 1) { const c = this.S.player.ch; if (l) reach(c, 'L', ...l, k); if (r) reach(c, 'R', ...r, k); }
+  /** 两手一上一下握住一根竖杆 */
+  grab(p, gap, k = 1) { this.hands([p.x, p.y + gap, p.z], [p.x, p.y - gap, p.z], k); }
+  /** 握住单独一扇门（hinged）这一面的把手 */
+  hold(g, k, side) { g.updateWorldMatrix(true, false); const w = this.S.door.lw, z = this.S.player.pos.z > this.f.z ? .115 : -.115; _c.set(w - .072, 1.06, z); g.localToWorld(_c); reach(this.S.player.ch, side, _c.x, _c.y, _c.z, k); }
+  /** 人在箱子里：尾巴收一收 */
+  tuck() { this.S.player.ch.mesh.skeleton.bones[B.tail].scale.setScalar(.35); }
+  /** 东西落在哪儿不砸人：照次序试，[横着几米, 进门几米]，x0 从哪量，w × d 占多大一块 */
+  spot(list, x0, w, d) { const P = [...this.S.people.list, this.S.people.op].filter(Boolean), at = list.map(([x, z]) => ({ x: x0 + x, z: this.f.z + z })), bad = (p) => Math.abs(p.x - this.land.x) < w / 2 + .35 || P.some((q) => Math.abs((q.x0 ?? q.x) - p.x) < w / 2 + .5 && (q.z0 ?? q.z) > p.z - .6 && (q.z0 ?? q.z) < p.z + d + .5); return at.find((p) => !bad(p)) || at[0]; }
   /** 车停在离车位 o 米的地方，车门开到几成 */
   van(o, dt, door = 0) { const S = this.S, v = S.grid.van, r = S.van.root; S.van.speed = -(o - (this.vo ?? o)) / Math.max(1e-3, dt); this.vo = o; r.position.set(v.x, r.position.y, v.rear + S.van.van.rear + o); r.rotation.y = Math.PI; S.van.door = door; S.van.van.doors.open(clamp(door, 0, 1.12)); }
   /** 倒车冲过来，t1 那一刻撞在门上，弹回车位，开门 */
@@ -139,7 +150,7 @@ export class BreakIn {
   /** q 从门开算起几秒 */
   _more(t, q) {
     const X = this.x, S = this.S, T = this.T; if (!X) return; if (X.flag) X.flag.visible = false; if (X.board) X.board.visible = t < T.back; if (q < 0) return; const inn = t < T.cut;
-    if (X.shrub) { const p = X.cover, k = clamp((q - 0.55) / 0.22, 0, 1), m = X.shrub; m.visible = k > 0 && t < T.back; if (m.visible) { m.position.set(p.x + Math.sin(p.dyaw) * 0.5 + Math.sin(t * 57) * 0.012, 0, p.z + Math.cos(p.dyaw) * 0.5); m.rotation.z = Math.sin(t * 41) * 0.05; m.scale.setScalar(easeOutBack(k)); if (this.once('shrub', true)) this.snd('popup', 0.4); } }
+    if (X.shrub) { const p = X.cover, k = clamp((q - 0.55) / 0.22, 0, 1), m = X.shrub; m.visible = k > 0 && t < T.back; if (m.visible) { m.position.set(p.x + Math.sin(p.dyaw) * 0.64 + Math.sin(t * 57) * 0.012, 0, p.z + Math.cos(p.dyaw) * 0.64); m.rotation.z = Math.sin(t * 41) * 0.05; m.scale.setScalar(easeOutBack(k)); if (this.once('shrub', true)) this.snd('popup', 0.4); } }
     if (X.cup) { const p = X.spill, u = clamp(q / 0.7, 0, 1), m = X.cup; m.visible = u < 1; m.position.set(p.x0 + 0.3 + u * 0.8, 1.2 + 4 * 0.9 * u * (1 - u) - u * 1.1, p.z0 + 0.3 + u * 0.7); m.rotation.set(u * 9, 0, u * 6); if (this.once('spill', true)) S.fx.emit('water', _c.set(p.x0 + 0.2, 1.5, p.z0 + 0.3), 16, { color: '#6a3c1e', speed: 2.4, up: 3, size: 0.13 }); if (this.once('mug', u >= 1)) this.snd('vasebreak', 0.35, { rate: 1.4 }); }
     if (X.flag) { const a = this.act.banner * (T.cut - T.bang), u = clamp((q - a) / 0.2, 0, 1), k = clamp((q - a - 0.62) / 0.24, 0, 1), g = X.flag; g.visible = u > 0 && inn; if (g.visible) { g.position.y = 2.62 + (1 - easeOutBack(u)) * 0.9; X.spin.position.y = -0.46; X.spin.rotation.z = Math.PI * (1 - easeOutBack(k)) + Math.sin(q * 9) * 0.02; if (this.once('flag', true)) this.snd('clothpull', 0.8); if (this.once('flip', k > 0)) this.snd('paperflip', 0.9); } }
     if (X.wrong) for (let i = 0; i < 2; i++) { const e = X.wrong[i], at = T.tries[i]; if (at === undefined) break; const h = t - at; e.m.scale.y = 1 - 0.22 * Math.max(0, 1 - Math.abs(h - 0.04) * 10); if (this.once('oops' + i, h >= 0)) this._oops(e); if (e.id === 'radio' && h > 0) e.m.rotation.z = Math.sin(h * 26) * 0.09; if (e.id === 'punch' && X.card) { const c = X.card, k = clamp(h / 0.22, 0, 1); c.visible = h > 0 && t < T.back; c.position.set(e.m.position.x, e.m.position.y + 0.3 + 0.2 * easeOutBack(k), e.m.position.z); c.rotation.y = e.m.rotation.y; } }
@@ -221,7 +232,7 @@ export class BreakIn {
     this._hold(); for (const [g, , , , , , near] of this.men) { g.think = 0; if (near) { S.guards.stunG(g, 0.8); g.stun = 0.8; g.calm = true; } } if (!this.done.slap) S.audio.play('alarm'); this.bell = 1; S.light.panic = 0.5; /* 在哪一秒跳过，铃和红光都从同一个数开始褪 */ if (skip) { S.hud.root.classList.remove('show'); S.cam.home(); if (e.msg.hidden && !this.done.msg) { e.msg.hidden = false; this.mu = 0; } } S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.d.seen.bkAct = this.id; S.state.save(); S._startPlay();
   }
   /** 封路的卷闸：低机位正好从大门那道的横梁底下看出去，主角跃起时脸就在梁后面；走廊里那道更是贴着镜头，竖屏上占掉半个画面。头两个镜头先收起来，切回俯视再摆上 */
-  _bars(on) { for (const o of this.S.scene.children) if (o.name === 'shutter') o.visible = on; }
+  _bars(on) { bars(this.S, on); }
   /** 低机位时收起手电光锥、探头的扇形和卷闸：前两样从侧面看是一片怪东西 */
   veil() { if (this.over || this.calm || this.t >= this.T.back) return; const S = this.S; this._bars(false); for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
   /** 演的时候巡逻的不走路线：不管看完还是在哪一秒跳过，人能动那一刻他们都在同一处；大厅里的那几位都还得晃 0.8 秒 */

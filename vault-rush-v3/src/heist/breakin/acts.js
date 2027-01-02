@@ -3,9 +3,11 @@
 //   位置全由时间直接算：慢动作、掉帧、快进都落在同一处。桥段只管门开前后这一段，切到柜员以后大家一样。
 //   pull 撞两下撞不开，原来门上写着“拉” · knock 礼貌敲门没人理，退两步请出面包车 · nap 打瞌睡的保安被拍在镜头上滑下去 · spin 旋转门转三圈，门自己飞了
 //   kick 一脚踹进去拔不出来，跟着门转 · solo 整排门飞了，就剩一扇还立着，照样开门关门 · plant 长脚的盆栽 · parcel 长脚的快递
+import * as THREE from 'three';
 import { clamp, easeInOut, easeOutBack, easeOutCubic, lerp } from '../../core/util.js';
 import { L } from '../../i18n.js';
 
+const _v = new THREE.Vector3(), WIDE = 2.8; // 门开到贴着旁边那扇，走进来的东西才不蹭门
 const PI = Math.PI, lin = (t, a, b) => clamp((t - a) / Math.max(1e-6, b - a), 0, 1), bump = (t, a, b) => Math.sin(lin(t, a, b) * PI);
 const P = {
   knock: { L: [.1, .12, .3, 0], R: [1.6, .1, 1.2, 0], lean: .06 }, eyes: { L: [.1, .12, .3, 0], R: [2.35, .5, 1.75, 0], lean: .24, headX: -.05 }, shrug: { L: [.55, .95, 1.9, 0], R: [.55, .95, 1.9, 0], headZ: .24 }, bell: { L: [.1, .12, .3, 0], R: [1.45, .5, .15, 0], lean: .12 },
@@ -31,9 +33,10 @@ export const ACTS = {
       if (D.once('h1', t >= hit1)) { D.thud(1); D.pop(L('咣！', 'CLANG!'), { x: f.x - 1.1, y: 2.0, z: f.z }, .5, 'sm'); } if (hit2 && D.once('h2', t >= hit2)) { D.thud(1.3); D.pop(L('咣咣！', 'CLANG CLANG!'), { x: f.x - 1.1, y: 2.0, z: f.z }, .46, 'sm'); } if (t > out && t < bang - .3) D.S.door.rattle(0, t); if (t < out) return;
       // 走到门前，凑近一看，客客气气一拉：整排门倒进来，手里只剩一根把手
       if (t < pull) { const u = easeInOut(lin(t, out, read)); if (u < 1) D.exit(u,D.lx,f.z - .68,null); else D.hero(D.lx,0,f.z - .68,0,P.eyes); if (D.once('huh', t > read + .12)) D.snd('rl_huh', .7); return; }
-      if (q < 0) { D.hero(D.lx, 0, f.z - .68 - .12 * lin(t, pull, pull + .15), 0, P.pull, 0, 30); D.S.door.tilt((PI / 2 - .05) * lin(t, pull + .14, bang) ** 2.4); if (D.once('creak', t > pull + .1)) D.snd('rl_creak', .9); }
-      else { const w = D.w; D.S.door.tilt(PI / 2 - .05 - .07 * Math.abs(Math.sin(q * 17)) * Math.exp(-q * 6)); if (w < .26) D.hero(D.lx, .02, f.z - .8, 0, P.stare, 0, 16); else if (w < .52) { const u = easeInOut(lin(w, .26, .52)); D.hero(lerp(D.lx, D.L.x, u), .1, lerp(f.z - .8, D.L.z, u), u < 1 ? -.2 : 0, null, 4.5); } else shout(D, D.L.x, D.L.z, .1); }
-      const w = D.w; bar.visible = t > pull + .2 && w < .62; if (w < .3) bar.position.set(D.lx, .98, f.z - (q < 0 ? .28 : .4)); else { const u = lin(w, .3, .62); bar.position.set(lerp(D.lx, D.lx + 1.7, u), .98 + 4 * 1.0 * u * (1 - u) - .9 * u, lerp(f.z - .4, f.z - 2, u)); bar.rotation.set(u * 9, 0, u * 7); if (D.once('clink', w > .6)) D.snd('clank', .5, { rate: 1.4 }); }
+      if (q < 0) { const b = lin(t, pull, pull + .15); D.hero(D.lx + .3 * b, 0, f.z - .6 - .2 * lin(t, pull + .14, bang), 0, P.pull, 0, 30); D.S.door.tilt((PI / 2 - .05) * lin(t, pull + .14, bang) ** 2.4); if (D.once('creak', t > pull + .1)) D.snd('rl_creak', .9); }
+      else { const w = D.w; D.S.door.tilt(PI / 2 - .05 - .07 * Math.abs(Math.sin(q * 17)) * Math.exp(-q * 6)); if (w < .26) D.hero(D.lx + .3, .02, f.z - .8, 0, P.stare, 0, 16); else if (w < .52) { const u = easeInOut(lin(w, .26, .52)); D.hero(lerp(D.lx + .3, D.L.x, u), .1, lerp(f.z - .8, D.L.z, u), u < 1 ? -.2 : 0, null, 4.5); } else shout(D, D.L.x, D.L.z, .1); }
+      const w = D.w, hx = D.lx + D.S.door.lw / 2 - .072, off = lin(t, pull + .2, bang), x1 = D.lx + .3; bar.visible = t > pull + .2 && w < .62; // 把手还在门上就先握住，连根拔下来以后跟着手走
+      if (w < .3) { bar.position.set(lerp(hx, x1, off), 1.06 - .04 * off, lerp(f.z - .115, f.z - (q < 0 ? .34 : .44), off)); if (w < .26) D.grab(bar.position, .11, lin(t, pull, pull + .12)); } else { const u = lin(w, .3, .62); bar.position.set(lerp(x1, x1 + 1.4, u), 1.02 + 4 * 1.0 * u * (1 - u) - .9 * u, lerp(f.z - .44, f.z - 2, u)); bar.rotation.set(u * 9, 0, u * 7); if (D.once('clink', w > .6)) D.snd('clank', .5, { rate: 1.4 }); }
     },
     boom: { blast: false }, keys: (D) => [[0, [D.f.x, 1.35, D.f.z], 6.6, 3.7, 0], [D.T.out, [D.lx, 1.2, D.f.z], 4.4, 3, .3], [D.T.read + .1, [D.lx + .16, 1.34, D.f.z], 2.3, 1.62, .16], [D.T.pull, [D.f.x + .3, 1.35, D.f.z], 6, 3.9, .2], [D.T.bang + .62 * (D.T.cut - D.T.bang) / 2.05, ...face(D), .3]],
   },
@@ -58,7 +61,7 @@ export const ACTS = {
 
   nap: {
     say: L('叫醒服务，不收钱！', 'Free wake-up call!'), at: .62,
-    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, face: 'sleep', rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(.05, -.42, .4); },
+    warm(D) { const m = (D.st.m = D.P.man({ kind: 'guard', seed: 2 })); D.st.s = { speed: 0, pose: P.doze, face: 'sleep', rate: 12, action: 'none', carry: 'none' }; D.st.at = { x: D.f.x + .1, z: D.f.z + .62 }; m.animate(.1, D.st.s); const z = (D.st.z = D.P.make('snot', m.anchors.head)); z.position.set(0, -.3, .36); },
     act(D, t, q, dt) {
       const { drive, bang } = D.T, { m, s, at } = D.st, r = m.root; D.ram(t, drive, bang, dt); if (q > 0) D.flykick(q * (D.full ? .8 : 1.1) - (D.full ? .28 : .12), dt);
       if (q < 0) { if (D.once('snore', t > .1)) D.snd('snore', .9); if (D.once('snore2', t > 1.35)) D.snd('snore', .9, { rate: .9 }); const b = Math.sin(t * 3.1); P.doze.headX = .5 + b * .12; r.position.set(at.x, 0, at.z); r.rotation.set(-.07, 0, b * .05); m.animate(dt, s); if (D.once('zzz', t > .15)) D.bubble(L('呼噜……', 'Zzz…'), at, 1.75);
@@ -78,31 +81,34 @@ export const ACTS = {
 
   spin: {
     say: L('……喊反了。', '...Wrong way.'), at: .7,
-    warm(D) { const S = D.S, n = S.door.n; S.door.without([n / 2 - 1, n / 2]); D.st.r = D.P.take(S.door.loose(4)); D.st.r.position.set(D.f.x, 0, D.f.z); S.door.board.visible = false; },
+    warm(D) { const S = D.S, n = S.door.n; S.door.without([n / 2 - 1, n / 2], true); D.st.r = D.P.take(S.door.loose(4)); D.st.r.position.set(D.f.x, 0, D.f.z); D.st.top = D.P.take(S.door.crown([n / 2 - 1, n / 2])); D.st.top.position.copy(D.st.r.position); S.door.board.visible = false; },
     act(D, t, q, dt) {
-      const f = D.f, { turns, bang } = D.T, r = D.st.r, u = lin(t, .12, bang) ** 1.45, a = PI + turns * 2 * PI * u, R = .8; D.van(0, dt, 1);
-      if (q < 0) { const sp = (turns * 2 * PI * R * 1.45 * Math.max(.02, u ** .31)) / bang; D.hero(f.x + Math.sin(a) * R, 0, f.z + Math.cos(a) * R, a + PI / 2, P.push, Math.min(9, sp), 20); r.rotation.y = a - PI * .75; const n = Math.floor((a - PI) / PI + .02); if (n > (D.st.n ?? 0)) { D.st.n = n; D.snd('whoosh', .3 + n * .06, { rate: .7 + n * .12 }); } if (D.once('hear', t > .5)) D.S.people.hear(); return; }
+      const f = D.f, { turns, bang } = D.T, r = D.st.r, u = lin(t, .12, bang) ** 1.45, a = PI + turns * 2 * PI * u, R = .8, AHEAD = .2, { top } = D.st; D.van(0, dt, 1); // 人往前凑一点：手推着前面那扇，背包不蹭后面那扇
+      if (q < 0) { const sp = (turns * 2 * PI * R * 1.45 * Math.max(.02, u ** .31)) / bang; D.hero(f.x + Math.sin(a) * R, 0, f.z + Math.cos(a) * R, a + PI / 2, P.push, Math.min(9, sp), 20); r.rotation.y = a - PI * .75 - AHEAD; const h = a + PI / 4 - AHEAD; D.hands([f.x + Math.sin(h) * .98, 1.02, f.z + Math.cos(h) * .98], [f.x + Math.sin(h) * .58, 1.02, f.z + Math.cos(h) * .58]); const n = Math.floor((a - PI) / PI + .02); if (n > (D.st.n ?? 0)) { D.st.n = n; D.snd('whoosh', .3 + n * .06, { rate: .7 + n * .12 }); } if (D.once('hear', t > .5)) D.S.people.hear(); return; }
       // 甩出来：晕着走，朝着门喊了半句才发现方向反了；旋转门自己起飞，掉下来把剩下的也砸了
-      const w = D.w; r.visible = w < .42; r.position.set(f.x + w * 1.6, 9 * w * w * 4, f.z - w); r.rotation.y = a + q * 24; r.rotation.z = w * .5; if (D.once('up', true)) D.snd('rl_whirl', .8);
-      if (D.once('down', w > .56)) { D.boom({ extra: true }); D.snd('vasebreak', .6, { delay: .12 }); } const v = lin(w, 0, .44);
-      if (w < .44) D.hero(lerp(f.x, D.L.x, v) + Math.sin(v * 9) * .5 * (1 - v * .6), 0, lerp(f.z + R, D.L.z, v), Math.sin(v * 11) * 1.3 + v * PI, null, 2.2, 14, 'none', true); else if (w < .64) { D.hero(D.L.x, 0, D.L.z, PI, SHOUT, 0, 24); if (D.once('wrong', true)) D.bubble(L('都别动！打劫！', 'Nobody move!'), D.L, 1.95); } else { const k = lin(w, .64, .7); D.hero(D.L.x, .3 * 4 * k * (1 - k), D.L.z, PI * (1 - k), k < 1 ? P.startle : SHOUT, 0, 24); }
+      const w = D.w, go = Math.max(0, q - .14); r.visible = top.visible = w < .42; r.position.set(f.x + go * .8, 15 * go * go, f.z - go); r.rotation.y = a - PI * .75 - AHEAD + go * 24; r.rotation.z = go * .25; top.position.copy(r.position); top.rotation.set(0, go * 9, go * .25); // 人先从两扇中间甩出去，门才接着转、顶着门楣飞走 if (D.once('up', true)) D.snd('rl_whirl', .8);
+      if (D.once('down', w > .56)) { D.boom({ extra: true }); D.snd('vasebreak', .6, { delay: .12 }); } const v = lin(w, 0, .44), z1 = D.L.z + .2 * (1 - v);
+      if (w < .44) D.hero(lerp(f.x, D.L.x, v) + Math.sin(v * 9) * .5 * (1 - v * .6) * lin(q, .12, .4), 0, lerp(f.z + R, z1, easeOutCubic(lin(q, 0, .16))), Math.sin(v * 11) * 1.3 + v * PI, null, 2.2, 14, 'none', true); else if (w < .64) { D.hero(D.L.x, 0, D.L.z, PI, SHOUT, 0, 24); if (D.once('wrong', true)) D.bubble(L('都别动！打劫！', 'Nobody move!'), D.L, 1.95); } else { const k = lin(w, .64, .7); D.hero(D.L.x, .3 * 4 * k * (1 - k), D.L.z, PI * (1 - k), k < 1 ? P.startle : SHOUT, 0, 24); }
     },
     boom: { blast: false, soft: true }, keys: (D) => [[0, [D.f.x, 1.2, D.f.z], 5, 3.4, 0], [D.T.bang - .5, [D.f.x, 1.2, D.f.z], 3.6, 2.7, .5], [D.T.bang + .05, [D.L.x, 1.6, D.L.z - .8], 6, 4, .25], [D.T.bang + .6 * (D.T.cut - D.T.bang), ...face(D), .3]],
   },
 
   kick: {
     say: L('这门怎么还咬人！', 'That door bites!'), at: .7, banner: .6,
-    warm(D) { D.S.door.without([D.i0]); D.st.g = D.P.take(D.S.door.loose(1)); D.st.g.position.set(D.lx, 0, D.f.z); },
+    warm(D) {
+      const S = D.S, at = [D.i0 - 1, D.i0, D.i0 + 1].filter((i) => i < S.door.n); S.door.without(at); S.door.board.visible = false; D.st.g = D.P.take(S.door.loose(1)); D.st.g.position.set(D.lx, 0, D.f.z); D.st.by = at.filter((i) => i !== D.i0).map((i) => { const g = D.P.take(S.door.loose(1)); g.position.set(S.door.leafX(i), 0, D.f.z); return [g, i < D.i0 ? 1 : -1]; }); // 左右两扇也单做：人转过来屁股一撞就倒
+      D.st.to = D.spot([[1.6, 1.7], [-1.6, 1.7], [2.3, 1.3], [-2.3, 1.3], [1.5, .3], [-1.5, .3]], D.lx, 1.3, 2);
+    },
     act(D, t, q, dt) {
       const { kick, turn, bang } = D.T, f = D.f, g = D.st.g, R = .66; D.van(0, dt, 1);
-      if (t < kick) { const u = lin(t, kick - .55, kick); D.hero(lerp(D.lx + .2, D.lx, u), .25 * bump(t, kick - .22, kick), lerp(f.z - 3.1, f.z - R, u * u), 0, u > .55 ? KICK : null, 7, 30); if (u > .55) D.leg(lin(u, .55, 1)); return; }
+      if (t < kick) { const u = lin(t, kick - .55, kick); D.hero(lerp(D.lx + .2, D.lx, u), .25 * bump(t, kick - .22, kick), lerp(Math.max(f.z - 3.1, D.S.grid.van.rear + .85), f.z - R, u * u), 0, u > .55 ? KICK : null, 7, 30); if (u > .55) D.leg(lin(u, .55, 1)); return; }
       if (q < 0) {
         if (D.once('stuck', true)) { D.thud(.7); D.pop(L('咚！', 'THUD!'), { x: D.lx, y: 1.5, z: f.z }, .4, 'sm'); } const k = lin(t, turn, bang), tug = t < turn ? Math.sin((t - kick) * 19) : 0, n = D.full ? 5 : 3, a = PI * n * k ** 1.9; g.rotation.y = a + tug * .06;
-        D.hero(D.lx - Math.sin(a) * R, t < turn ? Math.abs(tug) * .1 : .12 * k, f.z - Math.cos(a) * R - Math.max(0, tug) * .08, a, P.flail, 0, 26); D.leg(1); if (t < turn) { P.flail.L[0] = 2.0 + tug * .5; P.flail.R[0] = 1.8 - tug * .5; } if (D.once('tug', t > kick + .2)) D.snd('rl_rattle', .7); if (D.once('go', t > turn)) D.snd('rl_whirl', .8);
+        D.hero(D.lx - Math.sin(a) * R, t < turn ? Math.abs(tug) * .1 : .16 * Math.min(1, k * 4), f.z - Math.cos(a) * R - Math.max(0, tug) * .08, a, P.flail, 0, 26); D.leg(1); for (const [g, s] of D.st.by) { const o = lin(a, s > 0 ? .55 : PI + .55, s > 0 ? 1.15 : PI + 1.15); g.rotation.x = (PI / 2) * s * o * o; g.position.y = .05 * o; if (D.once('by' + s, o >= 1)) { D.snd('clank', .6, { rate: 1 + s * .1 }); D.S.engine.shake(.2); } } if (t < turn) { P.flail.L[0] = 2.0 + tug * .5; P.flail.R[0] = 1.8 - tug * .5; } if (D.once('tug', t > kick + .2)) D.snd('rl_rattle', .7); if (D.once('go', t > turn)) D.snd('rl_whirl', .8);
         const m = Math.floor(a / PI + .02); if (m > (D.st.n ?? 0)) { D.st.n = m; D.snd('whoosh', .35, { rate: .8 + m * .12 }); } return;
       }
       // 连人带门甩进来：人脸着地滑出去，门拍在一边；爬起来当什么都没发生
-      const w = D.w, u = lin(w, 0, .3); g.position.set(lerp(D.lx, D.lx + 1.6, u), .05 + .7 * 4 * u * (1 - u), lerp(f.z, f.z + 1.7, u)); g.rotation.set((PI / 2) * u, 0, u * .5); if (D.once('flat', u >= 1)) D.snd('clank', .7); if (D.once('fall', w > .36)) D.boom({ extra: true });
+      const w = D.w, u = lin(w, 0, .3); g.position.set(lerp(D.lx, D.st.to.x, u), .05 + .7 * 4 * u * (1 - u), lerp(f.z, D.st.to.z, u)); g.rotation.set((PI / 2) * u, 0, u * .5); if (D.once('flat', u >= 1)) D.snd('clank', .7); if (D.once('fall', w > .36)) { D.boom({ extra: true }); for (const [b] of D.st.by) b.visible = false; }
       if (w < .5) { const k = easeOutCubic(lin(w, 0, .26)), y = .16 + .55 * 4 * lin(w, 0, .2) * (1 - lin(w, 0, .2)); D.hero(lerp(D.lx, D.L.x, k), y, lerp(f.z + R, D.L.z - .7, k), 0, P.dive, 0, 30); D.tip(1.45); if (D.once('skid', w > .18)) { D.snd('land', .9); D.snd('scrape', .5, { rate: 1.3 }); D.S.engine.shake(.35); } } else if (w < .64) { const k = easeInOut(lin(w, .5, .64)); D.hero(D.L.x, .16 * (1 - k), lerp(D.L.z - .7, D.L.z, k), 0, null, 0, 20); D.tip(1.45 * (1 - k)); } else { shout(D, D.L.x, D.L.z, Math.abs(Math.sin(q * 15)) * .06); D.leg(.32 + Math.sin(q * 30) * .16); }
     },
     boom: { blast: false, soft: true }, keys: (D) => [[0, [D.lx - .3, 1.15, D.f.z], 4.4, 3, 0], [D.T.kick, [D.lx, 1.1, D.f.z], 3.4, 2.4, .1], [D.T.turn, [D.lx, 1.15, D.f.z], 5, 3.2, .4], [D.T.bang + .05, [D.L.x, .95, D.L.z - .5], 5.2, 3.3, .25], [D.T.bang + .6 * (D.T.cut - D.T.bang), ...face(D), .3]],
@@ -112,27 +118,27 @@ export const ACTS = {
     say: L('进门，要随手关门。', 'Manners. Close the door.'), at: .68,
     warm(D) { D.st.g = hinged(D); },
     act(D, t, q, dt) {
-      const { drive, bang } = D.T, f = D.f, g = D.st.g, w = D.w, x = D.lx - .1; D.ram(t, drive, bang, dt); g.visible = q >= 0; if (q < 0) return;
+      const { drive, bang } = D.T, f = D.f, g = D.st.g, w = D.w, x = D.lx + .2, IN = 1.52; D.ram(t, drive, bang, dt); g.visible = q >= 0; if (q < 0) return;
       const op = easeInOut(lin(w, .3, .39)) - easeInOut(lin(w, .53, .6)); g.rotation.set(-(PI / 2 - .04) * lin(w, .8, .88) ** 2.2, -1.45 * op, Math.exp(-q * 3) * Math.sin(q * 19) * .07);
-      if (w < .2) { if (q > .22) D.exit(lin(q,.22,Math.max(.23,(D.T.cut - bang) * .2)),x,f.z - .74,null); return; }
-      if (w < .3) { D.hero(x, 0, f.z - .74, 0, w < .25 ? P.tidy : P.knob, 0, 24); if (D.once('click', w > .28)) D.snd('chairclick', .8); return; } if (D.once('creak', true)) D.snd('rl_creak', .9);
-      if (w < .53) { const u = easeInOut(lin(w, .36, .5)); D.hero(lerp(x, x - .1, u), 0, lerp(f.z - .74, f.z + .95, u), 0, u > 0 && u < 1 ? null : P.knob, u > 0 && u < 1 ? 3 : 0, 18); return; }
-      if (w < .63) { D.hero(x - .1, 0, f.z + .95, PI, P.knob, 0, 22); if (D.once('shut', w > .6)) D.snd('close', .8); return; }
-      const u = lin(w, .63, .68), hop = bump(w, .88, .96); D.hero(lerp(x - .1, D.L.x, u), hop * .3, lerp(f.z + .95, D.L.z, u), PI * (1 - u), w > .88 && w < .95 ? P.startle : SHOUT, 0, 26); if (D.once('plop', w > .87)) { D.snd('crash', .7); D.S.engine.shake(.4); D.S.fx.emit('dust', { x: D.lx, y: .2, z: f.z - 1 }, 12, { speed: 2.6, up: .8, size: .5 }); }
+      if (w < .2) { if (q > .22) D.exit(lin(q,.22,Math.max(.23,(D.T.cut - bang) * .2)),x,f.z - .62,null); return; }
+      if (w < .3) { D.hero(x, 0, f.z - .62, 0, w < .25 ? P.tidy : P.knob, 0, 24); if (w >= .25) D.hold(g, lin(w, .25, .28), 'L'); if (D.once('click', w > .28)) D.snd('chairclick', .8); return; } if (D.once('creak', true)) D.snd('rl_creak', .9);
+      if (w < .53) { const u = easeInOut(lin(w, .36, .5)); D.hero(x, 0, lerp(f.z - .62, f.z + IN, u), 0, u > 0 && u < 1 ? null : P.knob, u > 0 && u < 1 ? 3 : 0, 18); if (!u) D.hold(g, 1, 'L'); return; }
+      if (w < .63) { D.hero(x, 0, f.z + IN, PI, P.knob, 0, 22); D.hold(g, 1 - lin(w, .58, .62), 'L'); if (D.once('shut', w > .6)) D.snd('close', .8); return; }
+      const u = lin(w, .63, .68), hop = bump(w, .88, .96); D.hero(lerp(x, D.L.x, u), hop * .3, lerp(f.z + IN, D.L.z, u), PI * (1 - u), w > .88 && w < .95 ? P.startle : SHOUT, 0, 26); if (D.once('plop', w > .87)) { D.snd('crash', .7); D.S.engine.shake(.4); D.S.fx.emit('dust', { x: D.lx, y: .2, z: f.z - 1 }, 12, { speed: 2.6, up: .8, size: .5 }); }
     },
     boom: { keep: true }, keys: (D) => { const n = D.T.cut - D.T.bang; return [[0, null], [D.T.bang + .16 * n, [D.lx, 1.2, D.f.z], 4.6, 3.1, .4], [D.T.bang + .62 * n, [(D.lx + D.L.x) / 2, 1.25, D.L.z - .5], 4.4, 3.1, .3]]; },
   },
 
   plant: {
     say: L('我是盆栽……打劫！', "I'm a plant... Hands up!"), at: .5,
-    warm(D) { D.S.door.without([D.i0]); D.S.door.board.visible = false; D.st.g = hinged(D); D.st.p = D.P.make('walker'); D.st.h = D.P.make('tuft', D.S.player.ch.anchors.head); D.st.h.position.y = -.08; D.st.p.visible = true; },
+    warm(D) { D.S.door.without([D.i0]); D.S.door.board.visible = false; D.st.g = hinged(D); D.st.p = D.P.make('walker'); D.st.h = D.P.make('tuft', D.S.player.ch.anchors.head); D.st.h.position.y = -.08; D.st.p.visible = true; D.st.to = D.spot([[-2.3, 2.6], [2.3, 2.6], [-2.8, 1.4], [2.8, 1.4], [-1.6, 1], [1.6, 1]], D.f.x, .8, .8); },
     act(D, t, q, dt) {
-      const { bang, ram } = D.T, f = D.f, { g, p, h } = D.st; g.visible = q < ram; g.rotation.y = -1.45 * easeInOut(lin(t, 0, .3)) - .03 * Math.sin(t * 9); if (D.once('creak', t > .02)) D.snd('rl_creak', .8); D.ram(t, bang + ram - .8, bang + ram, dt); if (D.once('ram', q >= ram)) D.boom({ extra: true });
+      const { bang, ram } = D.T, f = D.f, { g, p, h } = D.st; g.visible = q < ram; g.rotation.y = -WIDE * easeInOut(lin(t, 0, .3)) - .03 * Math.sin(t * 9); if (D.once('creak', t > .02)) D.snd('rl_creak', .8); D.ram(t, bang + ram - .8, bang + ram, dt); if (D.once('ram', q >= ram)) D.boom({ extra: true });
       if (q < 0) { // 挪三步，全场看过来，装死；再挪两步，憋不住了
         const a = lin(t, .22, .62), b = lin(t, .98, 1.3), k = a * .62 + b * .38, st = Math.abs(Math.sin(a * PI * 3)) * (a < 1) + Math.abs(Math.sin(b * PI * 2)) * (b > 0 && b < 1); p.position.set(lerp(D.lx, D.L.x, k), st * .16, lerp(f.z - 1.3, D.L.z, k)); p.rotation.set(0, Math.sin(k * 30) * .16, st ? Math.sin(t * 24) * .12 : 0); if (t > 1.3) { p.rotation.z = Math.sin(t * 60) * .05; p.position.y = .02; }
         const n = Math.floor(a * 3) + Math.floor(b * 2); if (n > (D.st.n ?? 0)) { D.st.n = n; D.snd('step', .7, { rate: 1.3 }); } if (D.once('look', t > .6)) { D.S.people.hear(); D.snd('rl_huh', .6); } return;
       }
-      if (D.once('achoo', true)) D.snd('rl_poof', .9); const u = lin(q, 0, .5); p.position.set(lerp(D.L.x, f.x - 2.3, u), 1.5 * 4 * u * (1 - u), lerp(D.L.z, f.z + 2.6, u)); p.rotation.set(0, u * 4, u < 1 ? u * 7.5 : PI / 2 - .1); if (u >= 1) p.position.y = .3; if (D.once('pot', u >= 1)) D.snd('vasebreak', .7);
+      if (D.once('achoo', true)) D.snd('rl_poof', .9); const u = lin(q, 0, .5) ** .55, to = D.st.to; p.position.set(lerp(D.L.x, to.x, u), 1.5 * 4 * u * (1 - u), lerp(D.L.z, to.z, u)); p.rotation.set(0, u * 4, u < 1 ? u * 7.5 : PI / 2 - .1); if (u >= 1) p.position.y = .3; if (D.once('pot', u >= 1)) D.snd('vasebreak', .7);
       h.visible = true; h.rotation.y = q * 2; const j = lin(q, 0, .42); D.hero(D.L.x, .95 * 4 * j * (1 - j), D.L.z, 0, j < 1 ? P.up : SHOUT, 0, 26);
     },
     boom: { blast: false, soft: true, word: L('阿嚏！', 'ACHOO!') }, keys: (D) => [[0, [D.lx - .2, 1, D.f.z + .5], 4.4, 3, 0], [D.T.bang - .5, [D.L.x, .95, D.L.z], 3.2, 2.4, .3], [D.T.bang + .05, [D.L.x, 1.5, D.L.z - .4], 5, 3.6, .2]],
@@ -142,10 +148,11 @@ export const ACTS = {
     say: L('您的快递，人到付！', 'Special delivery: me!'), at: .5,
     warm(D) { D.S.door.without([D.i0]); D.S.door.board.visible = false; D.st.g = hinged(D); const p = (D.st.p = D.P.make('parcel')); p.visible = true; const x = D.P.text('fragile', .6, .3, p); x.position.set(-.2, .84, .456); x.rotation.z = -.09; D.st.lid = D.P.make('lid', p); D.st.lid.visible = true; },
     act(D, t, q, dt) {
-      const { bang, ram } = D.T, f = D.f, { g, p, lid } = D.st; g.visible = q < ram; g.rotation.y = -1.45 * easeInOut(lin(t, .1, .36)); if (D.once('ding', t > .01)) { D.snd('rl_bell', .9); D.S.people.hear(); } D.ram(t, bang + ram - .8, bang + ram, dt); if (D.once('ram', q >= ram)) D.boom({ extra: true });
+      const { bang, ram } = D.T, f = D.f, { g, p, lid } = D.st; g.visible = q < ram; g.rotation.y = -WIDE * easeInOut(lin(t, .1, .36)); if (D.once('ding', t > .01)) { D.snd('rl_bell', .9); D.S.people.hear(); } D.ram(t, bang + ram - .8, bang + ram, dt); if (D.once('ram', q >= ram)) D.boom({ extra: true });
       const k = lin(t, .3, 1.05), h = Math.abs(Math.sin(k * PI * 3)) * (k < 1); p.position.set(lerp(D.lx, D.L.x, k), h * .3, lerp(f.z - 1.4, D.L.z, k)); const sq = k >= 1 && q < 0 ? Math.sin(t * 55) * .03 : 0; p.scale.set(1 + sq, 1 - sq + (h ? .06 * h : 0), 1); p.rotation.z = q < 0 ? sq * 1.4 : 0; const n = Math.floor(k * 3); if (n > (D.st.n ?? 0)) { D.st.n = n; D.snd('land', .5, { rate: 1.3 }); }
       if (q < 0) { lid.position.set(0, 1.15 + Math.max(0, sq) * 1.6, 0); return; } // 盒盖一飞，人像弹簧小丑一样蹦出来
-      const u = lin(q, 0, .7); lid.position.set(u * 1.9, 1.15 + 4 * 1.7 * u * (1 - u) - u * 1.05, -u * 2.2); lid.rotation.set(-u * 8, u * 3, 0); if (D.once('spring', true)) { D.snd('rl_boing', 1); D.snd('partycannon', .7); D.S.fx.emit('confetti', { x: D.L.x, y: 1.3, z: D.L.z }, 34, { speed: 3.4, up: 5 }); } const y = .34 + Math.exp(-q * 3.2) * Math.cos(q * 13) * .62; D.hero(D.L.x, Math.max(.05, y) * lin(q, 0, .08), D.L.z, 0, q < .3 ? P.up : SHOUT, 0, 30);
+      const u = lin(q, .1, .8); if (D.once('spring', true)) { D.snd('rl_boing', 1); D.snd('partycannon', .7); D.S.fx.emit('confetti', { x: D.L.x, y: 1.3, z: D.L.z }, 34, { speed: 3.4, up: 5 }); } const y = .34 + Math.exp(-q * 3.2) * Math.cos(q * 13) * .62; const rise = Math.max(.05, y) * lin(q, 0, .08); D.hero(D.L.x, rise, D.L.z, 0, q < .3 ? P.up : SHOUT, 0, 30); D.tuck();
+      const top = D.S.player.ch.anchors.head.getWorldPosition(_v).y + .2, y0 = Math.max(1.15, top); if (q < .1) D.st.top = y0; lid.position.set(u * 1.9, q < .1 ? y0 : D.st.top + 4 * 1.1 * u * (1 - u) + (.1 - D.st.top) * u, -u * 2.2); lid.rotation.set(-u * 8, u * 3, 0); // 盒盖先顶在头上，到了顶再翻出去
     },
     boom: { blast: false, soft: true, word: L('签收！', 'SIGN HERE!') }, keys: (D) => [[0, [D.lx - .2, 1, D.f.z + .4], 4.6, 3.1, 0], [D.T.bang - .55, [D.L.x, .95, D.L.z], 3.3, 2.5, .3], [D.T.bang + .03, [D.L.x, 1.55, D.L.z], 4.4, 3.5, .14]],
   },

@@ -4,6 +4,7 @@ import { damp, clamp, wrapAngle } from '../../core/util.js';
 import { NODES } from '../../data/town.js';
 import { ACTS, I, N, WALKABLE, pose } from './acts.js';
 import { Track, turnTo } from './paths.js';
+import { grip } from './grip.js';
 
 const TAU = Math.PI * 2, hyp = Math.hypot, P = { x: 0, z: 0, i: 0 };
 let serial = 0;
@@ -11,7 +12,7 @@ let serial = 0;
 export class Person {
   /** e 是 data/cast.js 排出来的一条；key 外形键；spec 高矮胖瘦 */
   constructor(folk, e, key, spec) {
-    this.folk = folk; this.key = key; this.spec = spec; this.id = e.id; this.i = this.slot = -1; this.gone = false; this.item = null;
+    this.folk = folk; this.key = key; this.spec = spec; this.id = e.id; this.i = this.slot = -1; this.gone = false; this.item = this.hands = null;
     // 漫步、驻足和上岗只改值，切换时不用临时给某几个人加字段。
     this.x = this.y = this.z = this.yaw = this.sp = this.v = this.ph = this.s0 = this.pop = this.talk = this.talkT = this.hush = this.eyeLeft = 0; this.s = 1;
     this.next = 0; this.stopAct = this.stopYaw = this.doing = null; this.seed = serial++; this.t = this.seed * 1.37 % 9; this.at = 0; this.blink = 1 + this.seed % 4;
@@ -26,7 +27,7 @@ export class Person {
   get base() { const e = this.e; return (e.y || (e.seat ? 0 : this.folk.floor(e.x ?? this.x, e.z ?? this.z))) + (e.seat ? e.seat - .445 * this.spec.scale : 0); }
   /** 直接放到岗位上，什么都不演 */
   put() {
-    this.ride = null; this.done(); const e = this.e; this.temp = null; this.s = 1; this.hush = 0; this.sp = this.v = 0; this.own = null; this.eyeT = null; this.name = e.act; this.stop = null; this.leg = 0;
+    this.ride = this.hands = null; this.done(); const e = this.e; this.temp = null; this.s = 1; this.hush = 0; this.sp = this.v = 0; this.own = null; this.eyeT = null; this.name = e.act; this.stop = null; this.leg = 0;
     if (this.loop) { const q = this.loop.track.at(this.s0, P); this.x = q.x; this.z = q.z; this.yaw = this.loop.track.yaw(this.s0); this.y = 0; } else { this.x = e.x ?? 0; this.z = e.z ?? 0; this.yaw = e.yaw || 0; this.y = this.base; } this.home0 = true; this.turn = null; this.nap = 0; this.carry(null); pose(this.name, this.t, this.cur); return this;
   }
 
@@ -47,9 +48,11 @@ export class Person {
   look(p) { this.eyeT = p; return this; }
   /** 抱着一样东西（Object3D）：跟着两只手走；null 放下 */
   carry(obj, { up = -.12, out = .1, act = 'hold' } = {}) { if (this.item) this.folk.group.remove(this.item.obj); this.item = obj ? { obj, up, out } : null; if (obj) { this.folk.group.add(obj); this.act(act); } else if (this.temp?.name === 'hold') this.rest(); return this; }
+  /** 两只手各握住世界里的一个点（{x,y,z}，跟着它动）；都不给就松手 */
+  hold(L = null, R = null) { this.hands = L || R ? grip(L, R) : null; return this; }
   /** 走回岗位接着干 */
   async home(speed = 1.5) {
-    this.rest(); const e = this.e, l = this.loop; let to = [e.x, e.z]; if (l) { let best = 1e9; for (let s = 0; s < l.track.len; s += .5) { const q = l.track.at(s, P), d = hyp(q.x - this.x, q.z - this.z); if (d < best) { best = d; this.s0 = s; to = [q.x, q.z]; } } }
+    this.hands = null; this.rest(); const e = this.e, l = this.loop; let to = [e.x, e.z]; if (l) { let best = 1e9; for (let s = 0; s < l.track.len; s += .5) { const q = l.track.at(s, P), d = hyp(q.x - this.x, q.z - this.z); if (d < best) { best = d; this.s0 = s; to = [q.x, q.z]; } } }
     if (e.y || !Number.isFinite(to[0])) { this.put(); return; } const ok = await this.walk(to, { speed, yaw: l ? null : e.yaw || 0 }); if (ok) { if (l) this.follow(l, this.s0 / l.track.len); this.home0 = true; this.y = this.loop ? 0 : this.base; }
   }
   /** 说话的样子：嘴动多久 */
@@ -84,7 +87,7 @@ export class Person {
     const T = this.T, c = this.cur, sync = ACTS[this.doing]?.sync, one = this.temp || ACTS[this.doing]?.once, a = pose(this.doing, sync ? this.folk.t : one || this.nap > 0 && this.home0 && this.loop || this.home0 && this.e.stops ? this.at : this.t, T);
     if (this.talkT) { T[I.headX] += Math.sin(this.t * 7) * .05; T[I.shut] = 0; } if (this.eyeT) { const p = this.eyeT, w = clamp(wrapAngle(Math.atan2(p.x - this.x, p.z - this.z) - this.yaw), -1.15, 1.15); this.eye = damp(this.eye, w, 6, dt); T[I.headX] *= .4; } else this.eye = damp(this.eye, 0, 4, dt); T[I.headY] += this.eye; if (Math.abs(this.eye) > .7) T[I.twist] += (this.eye - Math.sign(this.eye) * .7) * .5;
     if (this.sp > .4 && !this.temp) { T[I.sit] = 0; T[I.crouch] *= .3; } const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) c[i] += (T[i] - c[i]) * k; c[I.spin] = T[I.spin]; // 转圈不能插值，不然最后一格会倒着拧回来
-    const g = this.g, p = this.pos; g.ph = this.ph; g.sp = this.sp / Math.max(.75, this.spec.scale); g.t = this.t; g.blink = this.blink; g.talk = this.talk; p.x = this.x; p.y = this.y; p.z = this.z; p.yaw = this.yaw; p.s = this.s * (1 - this.pop * .08); this.ride?.(c, p); return this;
+    const g = this.g, p = this.pos; g.ph = this.ph; g.sp = this.sp / Math.max(.75, this.spec.scale); g.t = this.t; g.blink = this.blink; g.talk = this.talk; p.x = this.x; p.y = this.y; p.z = this.z; p.yaw = this.yaw; p.s = this.s * (1 - this.pop * .08); this.ride?.(c, p); this.hands?.(c, p, this.spec); return this;
   }
   /** 头顶离地多高（气泡、点选用） */
   get tall() { return this.spec.scale * (this.spec.ghost ? 2 : 1.72) - (this.e.seat && this.home0 ? .3 * this.spec.scale : 0); }

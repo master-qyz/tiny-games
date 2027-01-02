@@ -59,7 +59,7 @@ export function props(D) {
         });
       },-.48);
       p(k=>{ disc(k,1.62,.1,red,0,2.21,0); disc(k,1.66,.04,gold,0,2.15,0); for(let i=0;i<24;i++) k.add(sphere(.047,7,4),cream,'gloss',{x:1.62*Math.sin(i*Math.PI/12),z:1.62*Math.cos(i*Math.PI/12),y:2.2}); },-.48); break;
-    case 'chip': D.chip=p(chip); for(let i=0;i<3;i++) p(chip,1.12,.09+.17*i,-.65); break;
+    case 'chip': D.chip=p(chip); for(let i=0;i<3;i++) p(chip,1.03,.09+.17*i,-.66); break;
     case 'wipe': case 'tip': D.mat=p(mat); break;
     case 'belt': case 'stamp':
       p(belt); D.track=p(k=>{for(let i=-5;i<=5;i++) for(const s of [-1,1]) block(k,.075,.015,.46,'#93ffaa',i*.44,.207,.19*s,0,s*.61);});
@@ -69,7 +69,7 @@ export function props(D) {
       } break;
     case 'box': p(crate,0,0,-.24); D.left=p(k=>wing(k,-1),-1.05,0,-.08); D.right=p(k=>wing(k,1),1.05,0,-.08); break;
     case 'ring':
-      D.ring=p(k=>{ k.add(torus(.67,.142,9,32),'#ff5634','gloss',{rx:H}); for(let i=0;i<4;i++) k.add(torus(.67,.15,8,6,.34),cream,'gloss',{rx:H,ry:i*H}); });
+      D.ring=p(k=>{ k.add(torus(.67,.142,9,32),'#ff5634','gloss',{rx:H}); for(let i=0;i<4;i++) k.add(torus(.67,.15,8,6,.34),cream,'gloss',{rx:H,rz:i*H}); });
       D.hook=p(k=>{disc(k,.025,4,ink,0,2.32,0); k.add(torus(.145,.045,7,18,4.7),gold,'metal',{y:.15,rz:1.53}); block(k,.29,.27,.14,gold,0,.46,0); block(k,.1,.26,.16,ink,0,.46,0,.41);}); break;
     case 'map': D.plan=p(plan); break;
     case 'watch':

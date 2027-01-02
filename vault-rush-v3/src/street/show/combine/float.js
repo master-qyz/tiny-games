@@ -4,7 +4,7 @@ import { easeOutBack, lerp } from '../../../core/util.js';
 import { makeRig } from '../../../art/rigs.js';
 
 /** 拼好以后三个人站哪（从车中心量）：阿龙、兔子姑娘、说书先生 */
-const SIDE = [[3.5, 2], [-3.3, .6], [-1.5, 2.1]], SHOT = { yaw: .5, pitch: .17, fov: 30, look: [1.8, 1.7, 12.1], w: 8.4, h: 5.4, tall: { fov: 52, w: 6.6, h: 6, pitch: .24, look: [1.8, 3, 12.1] } };
+const SIDE = [[4.3, 2.2], [-3.3, .6], [-1.5, 2.1]], SHOT = { yaw: .5, pitch: .17, fov: 30, look: [1.8, 1.7, 12.1], w: 8.4, h: 5.4, tall: { fov: 52, w: 6.6, h: 6, pitch: .24, look: [1.8, 3, 12.1] } };
 const RUNS = ['能跑，就是费油！', 'It runs. It just drinks!'], V = () => new THREE.Vector3();
 
 export default {
@@ -19,7 +19,7 @@ export default {
   /** 0–1.2 秒：棕熊把蒙着蓝布的空车架推进来，一把掀开 */
   async enter(x, o) {
     const [ax, az] = o.at, bear = x.folk.find('bear'); o.audio = x.audio; if (bear) { x.folk.place(bear, ax - 9.4, az, Math.PI / 2); bear.act('shove', 1.2); } x.audio?.play('scrape', { vol: .5 });
-    await x.tween(.95, (k) => { const q = 1 - (1 - k) ** 2; o.root.position.x = lerp(ax - 6.5, ax, q); o.rig.roll(q * 6.5); if (bear) bear.x = o.root.position.x - 3.1; }, null); x.audio?.play('clothpull'); await x.tween(.3, (k) => o.rig.cover(1 - k), null); o.rig.cover(0);
+    await x.tween(.95, (k) => { const q = 1 - (1 - k) ** 2; o.root.position.x = lerp(ax - 6.5, ax, q); o.rig.roll(q * 6.5); if (bear) bear.x = o.root.position.x - 3.45; }, null); x.audio?.play('clothpull'); await x.tween(.3, (k) => o.rig.cover(1 - k), null); o.rig.cover(0);
   },
   /** 1.8–8 秒。men：阿龙、兔子姑娘、说书先生；goods：点唱机、老发动机、钢琴 */
   async act(x, o, men, [juke, engine, piano]) {
@@ -32,7 +32,7 @@ export default {
     await x.tween(.75, (k) => { engine.position.set(lerp(ex, ax - 3.1, k), Math.abs(Math.sin(k * 26)) * .07, ez - .05 + (az + 1.75 - ez) * Math.min(1, k * 2)); engine.rotation.set(0, Math.PI, Math.sin(k * 40) * .05); fly.rotation.x = k * 20; }, null); fx?.emit('smoke', { x: engine.position.x + .4, y: 1, z: engine.position.z }, 6, { speed: .6, up: 1.2, size: .4 });
     await toss('engine', engine.position.clone(), .38, .7); audio?.play('land', { vol: .8 }); audio?.play('mallet'); puff(8); root.position.y = -.05; await x.tween(.16, (k) => { root.position.y = -.05 * (1 - k); }); side(rabbit, 1); await x.at(3.05);
     // 阿龙把点唱机抡上车头，一脚踢上去，三圈灯管一圈一圈亮
-    long?.carry(null); long?.act('heave', .5); await toss('jukebox', V().set(long?.x ?? ax + 2, .9, long?.z ?? az + 1.5), .42, 1); audio?.play('land', { vol: .8 }); fx?.emit('dust', { x: ax + P.jukebox[0], y: 1.1, z: az + .4 }, 10, { speed: 1.8, up: .7, size: .4 }); if (long) folk.place(long, ax + P.jukebox[0] + .75, az + 1.75, Math.PI + .42);
+    long?.carry(null); long?.act('heave', .5); await toss('jukebox', V().set(long?.x ?? ax + 2, .9, long?.z ?? az + 1.5), .42, 1); audio?.play('land', { vol: .8 }); fx?.emit('dust', { x: ax + P.jukebox[0], y: 1.1, z: az + .4 }, 10, { speed: 1.8, up: .7, size: .4 }); if (long) folk.place(long, ax + P.jukebox[0] + .75, az + 1.6, Math.PI + .42);
     await x.wait(.2); long?.act('kick', .5); await x.wait(.2); audio?.play('rl_slap'); juke.rotation.z = .1; await x.tween(.2, (k) => { juke.rotation.z = .1 * (1 - k) * Math.cos(k * 14); }, null); juke.rotation.z = 0;
     for (let n = 1; n <= 3; n++) { rig.lit(n); audio?.play('popup', { vol: .6, rate: .9 + n * .16 }); await x.wait(.17); } audio?.play('rl_groove'); fx?.emit('star', { x: ax + P.jukebox[0] + .3, y: 2.3, z: az + .5 }, 12, { speed: 2.2, up: 1.8 }); folk.crowd('clap', { where: o.at, radius: 9, secs: 1, but: ['long', 'rabbit', 'bard', 'bear'] }); await x.at(5); side(long, 0);
     // 钢琴从边上推过来，顶到车边，颠上去，自己弹一串

@@ -12,7 +12,7 @@ const PI = Math.PI, H = PI / 2, ROAD = 12.7;
 /** 车从哪开始；往前开到拖板正中在 TURN[0]，再倒着走半径 R 的四分之一圆进牌坊，直退到 END（离地的是拖板正中） */
 export const FROM = 30, END = [DECK[0], DECK[1] + .3]; const R = 4.4, TURN = [END[0] - R, ROAD - R], STEP = .1, HITCH = 3.7;
 /** 吊臂放大几倍；站在哪儿摇 */
-export const ARM = 1.35, PUSH = [[AXIS[0] - .5, AXIS[1] + 1.55], [AXIS[0] + .5, AXIS[1] + 1.6], [AXIS[0] - 1.35, AXIS[1] + .9]];
+export const ARM = 1.35, PUSH = [[AXIS[0] - .5, AXIS[1] + 1.95], [AXIS[0] + .5, AXIS[1] + 2], [AXIS[0] - 1.75, AXIS[1] + 1.05]];
 /** 猫背上的吊环离脚底多高：绳子钩在这儿 */
 const EYE = 3.05;
 

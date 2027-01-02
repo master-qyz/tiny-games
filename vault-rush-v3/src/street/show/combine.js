@@ -26,7 +26,7 @@ export default function combine(kind, { short = false, pri = 70, items = [], art
       S.men = who; S.hid = ids.map((id) => shopPart(x, id)).filter(Boolean); for (const m of S.hid) m.visible = false; S.goods = ids.map((id) => stage.goods[id]); folk.near([...who, 'bear', 'parrot', 'player']);
       if (short) { ids.forEach((id) => art.mount(stage, id)); men.forEach((p, i) => p && folk.place(p, ...STAND[i], 0)); await x.wait(.5); await art.open(x, stage, men); await x.at(4); return; }
       // 0–1.2 从右边走到车和镜头之间，台子从左边推进来，两边不打架
-      men.forEach((p, i) => { if (!p) return; const [tx, tz] = STAND[i]; folk.place(p, tx + 4.3, tz + .5, -Math.PI / 2); p.carry(S.goods[i], { up: -.1, out: .16 }); p.walk(STAND[i], { speed: 4.2, act: 'hold', yaw: .3 * (1 - i) }); }); art.enter?.(x, stage).catch(() => {}); await x.at(1.25);
+      men.forEach((p, i) => { if (!p) return; const [tx, tz] = STAND[i]; folk.place(p, tx + 4.3, tz + .5, -Math.PI / 2); p.carry(...armful(S.goods[i])); folk.warm(p.id, null); folk.wield(p.id, null); /* 自己那面鼓、那把扇子先搁下 */ p.walk(STAND[i], { speed: 4.2, act: 'hold', yaw: .3 * (1 - i) }); }); art.enter?.(x, stage).catch(() => {}); await x.at(1.25);
       men.forEach((p, i) => { const q = men[(i + 1) % 3]; p?.look(q ? { x: q.x, z: q.z } : null); }); await x.wait(.25); men.forEach((p) => p?.look(null)); audio?.play('stampdown', { vol: .5 }); x.talk?.line('combine', who[1], 1.1); await x.at(1.8); await art.act(x, stage, men, S.goods);
       await x.at(8); folk.crowd('cheer', { where: AT, radius: 14, secs: 2 }); audio?.play('clap'); audio?.play('partycannon'); x.fx?.emit('confetti', { x: AT[0], y: 3.4, z: AT[1] }, 110, { speed: 4.4, up: 6 }); x.town.corner?.({ home: x.live.relics.home }); x.light?.setLit('corner', 1.3); await x.at(9.05);
       // 拼完当晚就送回：三件各自飞回家，空车架推走
@@ -36,5 +36,9 @@ export default function combine(kind, { short = false, pri = 70, items = [], art
     settle(x) { for (const w of S.men || []) x.folk.find(w)?.carry(null); for (const g of S.goods || []) g.removeFromParent(); for (const m of S.hid || []) m.visible = true; S.stage?.root.removeFromParent(); S.stage?.dispose?.(); const men = [...(S.men || []), 'bear', 'parrot', 'chen']; S = {}; x.light?.setLit('corner', null); x.town.corner?.({ home: x.live.relics.home }); x.folk.settle(men, !x.skipped); },
     calm(x) { x.talk?.line('combine', RELICS[ids[0]].home === 'plaza' ? 'long' : SHOP_AT[RELICS[ids[0]].home].who, 1.2); },
   };
+}
+/** 抱着走：长的顺着拿，别横着扫到旁边的人；东西多厚，就往身前让多远；底托在手心上 */
+function armful(m) {
+  const g = new THREE.Group(), b = new THREE.Box3(), d = new THREE.Vector3(); g.add(m); m.position.set(0, 0, 0); m.rotation.y = 0; g.updateMatrixWorld(true); b.setFromObject(g).getSize(d); if (d.x > 1.2 && d.x > d.z) { m.rotation.y = -Math.PI / 2; g.updateMatrixWorld(true); b.setFromObject(g); } return [g, { up: Math.min(.1, -b.min.y - .16), out: clamp(-b.min.z - .04, .16, 1.3) }];
 }
 export const play = (runner, kind, o = {}) => { const s = combine(kind, { ...o, pri: -1 }); return s ? runner.push(s) : Promise.resolve(); };

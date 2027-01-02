@@ -19,7 +19,7 @@ export default {
   /** 0–1.2 秒：棕熊从后头把蒙着蓝布的长船推进来，一把掀开 */
   async enter(x, o) {
     const [ax, az] = o.at, bear = x.folk.find('bear'); o.audio = x.audio; if (bear) { x.folk.place(bear, ax - 11, az, Math.PI / 2); bear.act('shove', 1.2); } x.audio?.play('scrape', { vol: .5 }); x.cam?.to(SHOT, 1);
-    await x.tween(.95, (k) => { const q = 1 - (1 - k) ** 2; o.root.position.x = lerp(ax - 7, ax, q); o.rig.roll(q * 7); if (bear) bear.x = o.root.position.x - 4; }, null); x.audio?.play('clothpull'); await x.tween(.3, (k) => o.rig.cover(1 - k), null); o.rig.cover(0);
+    await x.tween(.95, (k) => { const q = 1 - (1 - k) ** 2; o.root.position.x = lerp(ax - 7, ax, q); o.rig.roll(q * 7); if (bear) bear.x = o.root.position.x - 4.3; }, null); x.audio?.play('clothpull'); await x.tween(.3, (k) => o.rig.cover(1 - k), null); o.rig.cover(0);
   },
   /** 1.8–8 秒。men：陈伯、阿龙、王婶；goods：不倒翁、龙头、大白鹅 */
   async act(x, o, men, [tumbler, dragon, goose]) {

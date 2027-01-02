@@ -6,11 +6,13 @@ import { pickGag } from '../../game/gags.js';
 import { clamp, smooth } from '../../core/util.js';
 import { SHOP_AT, shopPoint } from '../../data/town.js';
 
-const {sin, PI}=Math, K=GAG.street;
+const {sin, cos, abs, PI}=Math, K=GAG.street;
 export function chosen(x,id) {
   const d=x.save(); if(!x.quick || !d.seen || !pickGag(d.seen,id,d.street.snap?.seed??d.seed)) return false;
   x.quick(x); return true;
 }
+/** 演出那块地和镜头之间别有人晃过去：挡着的、正要走进来的先躲一会儿 */
+export function clear(x, S, [cx, cz], yaw = .75, side = 3) { const a = cos(yaw), b = sin(yaw); for (const p of x.folk.people) { if (S.has(p.id) || p.gone || p.spec.ghost) continue; const dx = p.x - cx, dz = p.z - cz, u = dx * a - dz * b, v = dx * b + dz * a; if ((v > .7 && v < 10 && abs(u) < side) || (p.loop && v > -1.3 && v < 9 && abs(u) < 7)) { S.use([p]); x.folk.duck(p.id, 7); } } }
 function moth() {
   const r=new THREE.Group();
   for(const s of [-1,1]) r.add(cachedMesh('moth'+s,k=>{
@@ -22,6 +24,7 @@ export async function emptyPockets(x,S,c,me,p,q,yaw) {
   const r=S.add(moth(),c), eye=new THREE.Vector3(), a=Math.cos(yaw), b=Math.sin(yaw);
   r.visible=false; x.cam?.to({yaw,pitch:.19,fov:K.lens,look:[c[0],1.13,c[1]],w:K.mothW,h:K.mothH},.42);
   x.folk.place(me,...c,yaw); x.folk.place(p,c[0]-.97*a,c[1]+.97*b,yaw+1.04); if(q) x.folk.place(q,c[0]+1.36*a,c[1]-1.36*b,yaw-1.1);
+  for(const r of [p,q]) if(r) { x.folk.warm(r.id,null); x.folk.wield(r.id,null); } // 大勺、毛线先搁下，不然穿肚子
   me.act('pick'); p.act('look'); q?.act('look'); let beat=0;
   await x.tween(GAG.secs.moth,u=>{
     if(x.skipped) return;
@@ -44,7 +47,8 @@ function blade(s) {
 export function snip(x,root,id,p) {
   const R=new THREE.Group(), a=blade(1), b=blade(-1), w=SHOP_AT[id].w, [px,pz]=shopPoint(id,1.01,K.z), yaw=SHOP_AT[id].at[2];
   x.cam?.to({yaw,pitch:.18,fov:K.lens,look:[px,1.26,pz],w:K.width,h:K.height},.46); x.folk.place(p,px,pz,yaw-.84); p.act('give'); x.folk.wield(p.id);
-  const [rx,rz]=shopPoint(id,.22,K.z+.42); R.position.set(rx,.96,rz); R.rotation.y=yaw; root.worldToLocal(R.position); R.rotation.y=0; root.add(R);
+  const eye=new Set([p.id]); clear(x,{has:n=>eye.has(n),use:l=>l.forEach(n=>eye.add(n.id))},[px,pz],yaw,2.6);
+  const [rx,rz]=shopPoint(id,.48,K.z+.3), hL=new THREE.Vector3(), hR=new THREE.Vector3(); R.position.set(rx,.96,rz); R.rotation.y=yaw; root.worldToLocal(R.position); R.rotation.y=0; root.add(R);
   R.add(a,b); a.position.z=.14; b.position.z=.06;
   const l=cachedMesh('snipR',k=>{ k.add(box(1,.164,.036),'#f03229','satin'); for(const s of [-1,1]) k.add(box(1,.022,.04),'#ffba2d','gloss',{y:s*.06}); }), r=l.clone(); R.add(l,r);
   let beat=0; x.tween(GAG.secs.snip,u=>{
@@ -55,6 +59,7 @@ export function snip(x,root,id,p) {
     if(beat===3&&u>.82) { beat++; x.audio?.play('whoosh'); p.act('jump',.36); }
     a.rotation.z=.62-bite*.54; b.rotation.z=-a.rotation.z; a.position.x=b.position.x=.4*yank; a.position.y=b.position.y=.26*yank-.67*fall;
     const width=.38*w*(1-fall), y=bite*.09+yank*.5+1.4*fall; l.position.set(-width*.5-.24,y,0); r.position.set(width*.5-.24,y,0); l.scale.x=r.scale.x=width; l.rotation.z=.19*yank; r.rotation.z=-l.rotation.z;
+    if(u<.8) { R.updateWorldMatrix(true,false); for(const [h,m] of [[hL,a],[hR,b]]) { m.updateMatrix(); h.set(.39,0,0).applyMatrix4(m.matrix).applyMatrix4(R.matrixWorld); } if(!p.hands) p.hold(hR,hL); } else if(p.hands) p.hold(); // 一手攥一只圈
     R.visible=u<1;
   },null);
 }

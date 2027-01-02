@@ -13,7 +13,8 @@ import { makeRig } from '../../art/rigs.js';
 import { SHOW } from '../../data/tune/heist.js';
 import { L } from '../../i18n.js';
 import { LEVEL, seaOf } from '../mods/place/portSea.js';
-import { peek, still } from '../breakin/props.js';
+import { reach } from '../../art/reach.js';
+import { bars, peek, still } from '../breakin/props.js';
 import { sound } from '../mods/place/kit.js';
 
 /** 时间表在 data/tune/heist.js 的 SHOW.port */
@@ -65,7 +66,7 @@ export default class PortShow {
     R.y = SINK - 0.55 * bob * Math.cos(s * 6.4); R.anim(this.rt, true); r.position.x = lerp(x1 + 0.8 * (1 - Math.exp(-s * 3)), xs, turn) + Math.sin(this.rt * 0.23) * 0.25 * turn; r.position.z = z; r.rotation.y = -H * turn + Math.sin(this.rt * 0.31) * 0.07 * turn; r.rotation.z = -0.36 * bob * Math.cos(s * 5.2) + Math.sin(this.rt * 0.9) * 0.02; R.tip(clamp(s / 0.15, 0, 1) * 1.1 * Math.exp(-s * 1.3) * Math.cos(s * 9.2)); // 不倒翁正好晃三下
   }
   /** 看闸的三个：打着哆嗦让开 → 追出去 → 站在岸边背对着大闸看海 */
-  _men(t, dt) { for (const [i, m] of this.men.entries()) { const u = clamp((t - m.at) / 1.55, 0, 1), go = u > 0 && u < 1, p = along(m.w, smooth(u) * m.n), sp = dt ? Math.hypot(p.x - m.x, p.z - m.z) / dt : 0; m.x = p.x; m.z = p.z; const sc = t - this.T.score - i * 0.16, up = easeOutBack(clamp(sc / 0.2, 0, 1)); m.yaw = dampAngle(m.yaw, go ? p.yaw : sc > -0.25 ? (i - 1) * 0.1 : u >= 1 ? H + (i - 1) * 0.12 : PI, 12, dt); m.card.visible = sc > 0 && t < this.T.van; m.card.position.set(p.x, 1.72 + 0.44 * up, p.z + 0.12); m.card.scale.setScalar(Math.max(0.01, up)); m.card.rotation.z = Math.sin(t * 9 + i * 2) * 0.05; if (sc > 0 && this._once('sc' + i, true)) this.S.audio.play('popup', { vol: 0.8, rate: 1.1 - (i === 1 ? 0.35 : 0) }); m.ch.root.position.set(p.x, 0, p.z); m.ch.root.rotation.y = m.yaw; m.ch.animate(dt, { speed: go ? Math.min(6, sp) : 0, action: 'none', pose: go ? CIV_POSE.flee : t > this.T.pass - 0.25 && !u ? CIV_POSE.startle : u >= 1 && (i !== 1 || sc > -0.1) ? CIV_POSE.hands : null, rate: 14 }); m.ch.root.visible = t < this.T.van; } }
+  _men(t, dt) { for (const [i, m] of this.men.entries()) { const u = clamp((t - m.at) / 1.55, 0, 1), go = u > 0 && u < 1, p = along(m.w, smooth(u) * m.n), sp = dt ? Math.hypot(p.x - m.x, p.z - m.z) / dt : 0; m.x = p.x; m.z = p.z; const sc = t - this.T.score - i * 0.16, up = easeOutBack(clamp(sc / 0.2, 0, 1)); m.yaw = dampAngle(m.yaw, go ? p.yaw : sc > -0.25 ? (i - 1) * 0.1 : u >= 1 ? H + (i - 1) * 0.12 : PI, 12, dt); m.card.visible = sc > 0 && t < this.T.van;  m.card.scale.setScalar(Math.max(0.01, up)); m.card.rotation.z = Math.sin(t * 9 + i * 2) * 0.05; if (sc > 0 && this._once('sc' + i, true)) this.S.audio.play('popup', { vol: 0.8, rate: 1.1 - (i === 1 ? 0.35 : 0) }); m.ch.root.position.set(p.x, 0, p.z); m.ch.root.rotation.y = m.yaw; m.ch.animate(dt, { speed: go ? Math.min(6, sp) : 0, action: 'none', pose: go ? CIV_POSE.flee : t > this.T.pass - 0.25 && !u ? CIV_POSE.startle : u >= 1 && (i !== 1 || sc > -0.1) ? CIV_POSE.hands : null, rate: 14 }); if (m.card.visible) { const x = p.x + 0.34, y = lerp(1.1, 1.42, up), z = p.z + 0.26; reach(m.ch, 'L', x, y, z, up); m.card.position.set(x, y + 0.7 * up, z); } /* 杆子攥在左手里 */ m.ch.root.visible = t < this.T.van; } }
   /** 打分牌：白板红边，数字用小方条拼 */
   _card(n) { const k = new Kit(), D = { 0: [1, 1, 1, 0, 1, 1, 1], 1: [0, 0, 1, 0, 0, 1, 0], 3: [1, 0, 1, 1, 0, 1, 1] }, s = String(n), w = 0.2, y = 0.135; k.add(box(0.86, 0.6, 0.04, 0.012), '#d8391f', 'gloss', {}); k.add(box(0.78, 0.52, 0.05, 0.008), '#fffaf0', 'satin', {}); k.add(box(0.05, 0.5, 0.04, 0.01), '#8a5a34', 'satin', { y: -0.5 }); [...s].forEach((c, i) => { const x = (i - (s.length - 1) / 2) * 0.34; [[0, y * 1.5, 1], [-w / 2, y * 0.75, 0], [w / 2, y * 0.75, 0], [0, 0, 1], [-w / 2, -y * 0.75, 0], [w / 2, -y * 0.75, 0], [0, -y * 1.5, 1]].forEach(([dx, dy, h], j) => D[c][j] && k.add(h ? box(w + 0.05, 0.055, 0.02, 0) : box(0.055, y * 1.5 + 0.05, 0.02, 0), '#2a1d1a', 'satin', { x: x + dx, y: dy, z: 0.03, ao: 0 })); }); const m = k.mesh(); m.visible = m.castShadow = false; m.userData.solo = true; this.S.scene.add(m); this.S.warm.push(m); return m; }
   /** 看闸的三位和三块牌子：演完就拆 */
@@ -119,11 +120,11 @@ export default class PortShow {
     for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = !w.in; w.ch.root.position.set(w.x, 0, w.z); } this.sail = Math.max(12, this.sail); this._boat(9, 0); this._hold();
   }
   finish(skip) {
-    if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
+    if (this.over) return; this.over = true; bars(this.S, true); const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(d.x, 0, d.z); P.vx = P.vz = 0; P.yaw = 0; P.ch.root.position.set(d.x, 0, d.z); P.ch.root.rotation.y = 0; this._listen(false);
     S.cam.lens(36); S.cam.home(); this.e.skip.hidden = true; this.root.classList.add('off'); S.hud.root.classList.remove('show'); S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.save(); S._startPlay(); S.ui.banner(S.run.place.name, S.run.place.sub, 'gold', skip ? 1500 : 1900);
   }
   /** 演的时候收起手电光锥：低机位从侧面看是一片怪东西 */
-  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
+  veil() { if (this.over || this.t >= this.T.end) return; const S = this.S; bars(S, this.t >= this.T.end - 0.45); for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }
   dispose() { this._listen(false); this.root?.remove(); this.root = null; this._dismiss(); this.rig?.dispose(); this.rig = null; }
 }
