@@ -33,3 +33,16 @@ test('换色看的分色图：要换色的每一段都标了颜色，贴图碎�
     assert.ok(hit < id * .004, `${q} 有 ${hit} 处挨着别的块`);
   }
 });
+
+test('低面那批的胳膊：握手电、盾牌的拳头绕自己转，披肩跟着上臂走', async () => {
+  const old = globalThis.location.search; globalThis.location.search = '?newCast'; const m = await import('../src/art/castSkin.js?arms'); globalThis.location.search = old;
+  // 每个点占某几块骨头多少
+  const points = (kind) => m.skinParts(kind, 'game').flatMap((p) => Array.from({ length: p.n }, (_, i) => ({ id: p.id, p: [...p.pos.subarray(i * 3, i * 3 + 3)], w: (...b) => { let s = 0; for (let k = 0; k < 4; k++) if (b.includes(p.si[i * 4 + k])) s += p.sw[i * 4 + k]; return s; } })));
+  for (const [kind, hand] of [['guard', 8], ['swat', 5]]) { // 手腕会掰回来让手电、盾牌朝前：转轴不在拳心，手就折进袖口
+    const o = m.restOf(kind)[hand], own = points(kind).filter((v) => v.w(hand) > .5), far = Math.max(...own.map((v) => Math.hypot(...v.p.map((x, k) => x - o[k])))); assert.ok(own.length > 30 && far < .13, `${kind} 的拳头离转轴 ${far.toFixed(3)} 米`);
+    const mid = own.reduce((s, v) => s + v.p[1], 0) / own.length - o[1]; assert.ok(Math.abs(mid) < .03, `${kind} 的转轴偏了 ${mid.toFixed(3)} 米`);
+  }
+  // 贵婆：胳膊藏在披肩里，披肩外沿跟着上臂；裙子一点也不许跟
+  const all = points('granny'), arm = [3, 4, 5, 6, 7, 8, 32, 33, 34, 35], [sx, sy] = m.restOf('granny')[3], edge = all.filter((v) => !v.w(4, 5, 7, 8) && Math.abs(v.p[0]) > .38 && v.p[1] > .74 && v.p[1] < .95 && v.p[2] > 0);
+  assert.ok(edge.length > 8 && edge.every((v) => v.w(...arm) > .6), '披肩外沿没跟着胳膊'); assert.ok(sx < .36 && Math.max(...edge.map((v) => Math.abs(v.p[0]))) > sx + .07, '肩膀露在披肩外面'); assert.ok(all.every((v) => v.p[1] > .55 || v.w(5, 8) > .5 || !v.w(...arm)), `裙子被胳膊扯动了 ${sy}`);
+});

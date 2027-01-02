@@ -180,7 +180,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     if (st.scared) pose = POSE.scared;
     if (st.stun) pose = POSE.stun;
     if (st.pose) pose = st.pose; // 外部姿势（平民、破门演出）
-    load(pose); if (own?.hug && pose === POSE.scared) { T[2] = T[6] = own.hug[0]; T[1] = T[5] = own.hug[1]; } // 新猫头大，抱头时手贴在兜帽外面
+    load(pose); if (own?.hug && pose === POSE.scared) { T[2] = T[6] = own.hug[0]; T[1] = T[5] = own.hug[1]; if (own.hug[2]) T[0] = T[4] = own.hug[2]; } // 新猫头大，抱头时手贴在兜帽外面
     let rate = st.rate || 13, footKick = 0, hopAdd = 0, chestY = 0;
     const t = v.t, at = v.at;
     if (!st.stun && !st.scared) {
@@ -242,7 +242,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     aL.rotation.set(-(cur[0] - s * sw * cur[3]), 0, cur[1] + breath * 3); aR.rotation.set(-(cur[4] + s * sw * cur[7]), 0, -cur[5] - breath * 3);
     // 手举过肩时让出帽沿和耳朵。扛袋要保留原来抓袋的角度。
     if ((face || lift) && st.carry !== 'shoulder') {
-      const spread = lift ? lift.spread : FACE.spread + (plan?.wide || 0) + (own?.root.out || 0);
+      const spread = own?.spread ?? (lift ? lift.spread : FACE.spread + (plan?.wide || 0) + (own?.root.out || 0));
       if (-aL.rotation.x > FACE.salute) aL.rotation.z = Math.max(aL.rotation.z, spread * smooth(clamp((-aL.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
       if (-aR.rotation.x > FACE.salute) aR.rotation.z = Math.min(aR.rotation.z, -spread * smooth(clamp((-aR.rotation.x - FACE.salute) / FACE.lift, 0, 1)));
     }
