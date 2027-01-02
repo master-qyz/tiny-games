@@ -12,7 +12,7 @@ const W = {
   // 钓一条鱼的几步：找影子 → 甩竿 → 松手 → 漂沉了按 → 它歇气时收 → 没劲了再按一下提。头一回照着走一遍，往后不再说
   go: { t: '', n: 99, p: 2 }, seek: { t: '水下那团黑影，就是鱼', n: 2, p: 2 }, cast: { t: '', n: 2, p: 3 }, let: { t: '到它跟前了，松手', n: 2, p: 4 }, let2: { t: '松手就甩出去', n: 2, p: 3 }, dip: { t: '漂一沉下去，就按一下', n: 3, p: 3 }, rest: { t: '它歇气了，按住收线', n: 2, p: 3 }, gold: { t: '它没劲了，按一下提', n: 2, p: 4 }, gold2: { t: '它没劲了，松开再按一下', n: 2, p: 4 },
   // 线发金是什么意思、劲攒满了怎么使：都是头几回碰上才说
-  glow: { t: '线发金光，就是磨着它了', n: 2, p: 3 }, ripe: { t: '轮子亮满了\n松开再按，猛拽一把', n: 2, p: 4 },
+  glow: { t: '线发金光，就是磨着它了', n: 2, p: 3 }, ripe: { t: '轮子亮满了\n松开马上再按，猛拽一把', n: 2, p: 4 },
   // 力气怎么使、什么时候提：都等他真碰上了才说
   back: { t: '趁它歇，背着它往后拉', n: 2, p: 3 }, chase: { t: '追着它，线就松了', n: 2, p: 3 }, dive: { t: '它潜下去了，按住往上拽', n: 2, p: 3 }, reach: { t: '能提了，不过它还有劲', n: 2, p: 3 }, shed: { t: '它还有劲，再磨磨', n: 3, p: 3 },
   // 船能冲、手能快、力气有大小、拉的角度有讲究：都等他正用得着的那一刻才说，他自己会了就不说
@@ -78,7 +78,7 @@ export class Guide {
   private slip(k: Slip) { const n = (this.m.s[k] ?? 0) + 1; this.m.s[k] = n; this.save(); return n; }
   private learnt(...k: Slip[]) { for (const q of k) if (this.m.s[q]) { this.m.s[q] = 0; this.save(); } }
   /** 正教着他的那几句 */ private lesson(id: Id) { return this.green && TEACH.has(id); }
-  private rank(id: Id) { return this.lesson(id) && W[id].p === 3 ? 4 : W[id].p; }
+  private rank(id: Id) { return this.lesson(id) && W[id].p === 3 && id !== 'glow' /* 道喜的话，别挡着「松一松」 */ ? 4 : W[id].p; }
   private left(id: Id) { return W[id].n + (this.lesson(id) && !ONCE.has(id) ? 3 : 0) - (this.m.w[id] ?? 0) > 0; }
   /** 这会儿就该按下去：大键一缩一缩的，不认字也看得懂 */ get nudge() { const id = this.now?.id; return id === 'cast' || id === 'rest' || id === 'dive' || id === 'loose' || (this.green && (this.laxT > 0.15 || this.idleT > 0.1)); }
   /** 想说一句：late 秒后说；轮不上就再等 keep 秒，过了时候就不说了 */
@@ -111,9 +111,9 @@ export class Guide {
       case 'jink': if (f?.id === e.id) { this.drop('led', 'side'); this.stiffT = 0; this.say('swap', 0.15, 0.5); } break;
       case 'surf': this.known('ride'); this.drop('bigwave'); break;
       case 'slip': this.drop(...FIGHT); this.say('shed', 0.35, 3); break; // 半空挣脱了：不弹大字，只由他说一句
-      case 'gold': this.drop('rest', 'back', 'chase', 'dive', 'reach', 'shed', 'tight', 'loose', 'turn', 'mad', ...COACH, 'tow'); this.say(s.rope.reeling ? 'gold2' : 'gold', s.rope.reeling ? 0.25 : 0, 1.2); break;
+      case 'gold': this.drop('glow', 'ripe', 'rest', 'back', 'chase', 'dive', 'reach', 'shed', 'tight', 'loose', 'turn', 'mad', ...COACH, 'tow'); this.say(s.rope.reeling ? 'gold2' : 'gold', s.rope.reeling ? 0.25 : 0, 1.2); break;
       case 'hoist': this.drop(...FIGHT); break;
-      case 'ripe': this.drop('rest', 'back', 'pull', 'dash', 'glow', ...COACH); this.ripeT = this.live; break; case 'wrench': this.ripeT = -1; this.drop('ripe'); this.m.w.ripe = W.ripe.n; break; // 攒满当下不打岔，等它下一回使劲那会儿再教；自己会使了就不教
+      case 'ripe': this.drop('rest', 'back', 'pull', 'dash', 'glow', ...COACH); this.ripeT = this.live; break; case 'wrench': this.ripeT = -1; this.drop('ripe'); if (this.m.w.ripe) this.m.w.ripe = W.ripe.n; break; // 攒满当下不打岔，等它下一回使劲那会儿再教；教过又使出来了就不再说；没教过碰巧拽出去的，下回照教
       case 'flip': case 'leap': this.drop('rest', 'turn', 'rise', 'sink'); break;
       case 'catch': this.learnt('ram', e.temper); this.over(); break;
       case 'free': this.over(); break;
@@ -122,7 +122,7 @@ export class Guide {
       case 'spent': this.took = false; this.drop('mad', 'run', 'side', 'led', 'swap', 'heavy'); if (this.green && !this.m.w.rest) this.say('rest', 0.1, 1.5); break; // 头一回歇气：手上按没按着都告诉他
       case 'giant': if (!f) this.say('giant', 0.6, 6); break;
       case 'stage': this.drop(...FIGHT); this.say(f?.kind === 'mako' ? (e.stage > 1 ? 'frantic' : 'under') : e.stage > 1 ? 'wild' : 'patter', 2.6, 3); break; // 跃出来那一下先让人看，落了水再说
-      case 'red': if (this.live - this.slyT < 0.9) this.say('fooled', 0, 0.8); break;
+      case 'red': this.drop('glow', 'ripe'); if (this.live - this.slyT < 0.9) this.say('fooled', 0, 0.8); break;
       case 'surge': if (this.sly) { this.slyT = this.live; this.drop('sham'); } this.sly = false; this.missed = this.took ? 0 : this.missed + 1; this.drop('rest', 'back', 'chase', 'dive', 'reach', 'lurk', 'tow', 'pull'); break;
       case 'spit': { const loose = this.laxT > 1.5, dull = this.missed > 1; if (loose) { this.slip('loose'); this.again('loose', 'shake'); } this.over(); if (!(loose ? this.say(this.slip('slip') > 1 && this.left('slip2') ? 'slip2' : 'slip', 0.3, 2) : dull && this.say('bored', 0.3, 2))) this.speak('', SIGH.spit[this.sigh++ % 3]!, 3); break; }
       case 'wrap': if (s.rope.tail === 'fish') this.say('wrap', 0.2); break;
@@ -143,7 +143,7 @@ export class Guide {
     if (this.lit !== g.gold) { this.lit = g.gold; if (!g.gold) this.drop('gold', 'gold2'); } this.heave(s, rdt); if (!f || g.gold || (f.mood !== 'hooked' && f.mood !== 'leap')) { this.hotT = this.laxT = this.idleT = 0; return; }
     if (g.worn > 0.35 && !g.red && g.heat > 0.6) this.say('frayed', 0, K); if (g.red && on) { this.hotT += rdt; if (this.hotT > (this.green ? 0.2 : 0.55)) { if (this.hots++ > 2 && f.surge) this.say('mad', 0, K); if (!(this.stiff(s) && (this.hots > 1 || !this.left('tight')) && this.say('side', 0, K))) this.say('tight', 0, K); /* 直着硬拽老是红：光说松一松不管用，告诉他该往哪使劲 */ this.hotT = -1.2; this.slip('tight'); } if (this.hotT > (this.green ? 0.2 : 0.3) || this.hotT < 0) this.show('up'); } else if (!g.red && this.hotT) { if (this.hotT > 0) this.learnt('tight'); this.hotT = 0; this.drop('tight'); }
     if (g.lax && !on) { this.laxT += rdt; if (this.laxT > (raw('loose') ? 0.15 : 0.8)) this.say('loose', 0, K); if (this.laxT > (this.green ? 0.4 : 0.6)) this.show('down'); if (this.laxT > 1.6 && this.laxT - rdt <= 1.6) this.slip('loose'); } else if (!g.lax && this.laxT) { if (this.laxT < 1.4) this.learnt('loose'); this.laxT = 0; this.drop('loose', 'shake'); }
-    if (this.ripeT >= 0 && g.ready && (f.surge ? this.live - this.ripeT > 0.3 && f.t > 0.15 : this.live - this.ripeT > 3) && this.say('ripe', 0, 2)) this.ripeT = this.live + 6;
+    if (this.now?.id === 'ripe' && on && !g.ready) this.drop('ripe'); /* 这会儿使不出去了，别还叫他按 */ if (this.ripeT >= 0 && g.ready && (f.surge ? this.live - this.ripeT > 0.3 && f.t > 0.15 : this.live - this.ripeT > 3) && this.say('ripe', 0, 2)) this.ripeT = this.live + 6;
     this.glowT = g.eat > 0.4 && !g.red ? this.glowT + rdt : 0; if (this.glowT > 0.5 && g.pow < 0.9) this.say('glow', 0, K);
     const rest = f.mood === 'hooked' && !f.surge && (f.deed === 'flee' || f.deed === 'dart'); if (f.sham) { this.sly = true; if (f.t > 0.12) this.say('sham', 0, 0.3); return; } /* 装的那一口气：别的窍门先别插嘴 */ if (f.temper === 'skip' && !f.big && f.bared && !g.red && (g.slack > 0.6 || (on && g.crank < 0.6))) this.say('light', 0, K); if (rest && f.temper === 'dive' && !f.big && f.t > 0.4 && f.tired > 0.15) this.say('lift', 0, K); if (rest && on) this.took = true; this.idleT = rest && !on ? this.idleT + rdt : 0; if (this.idleT > (raw('rest') ? 0.1 : 0.55)) this.say('rest', 0, K); if (this.taps > 2.7 && g.slack > 0.4 && g.strain < 0.03 /* 刚绷红过的，是在一松一收地遛，不是乱点 */) { if (this.say('mash', 0, K)) this.show('down', true); } else if (this.onT > 0.6) this.drop('mash'); /* 一下一下快点，轮子还没摇起来就松了，等于没收：说一回，再伸只手做给他看 */ if (f.deed === 'lurk' && !on && f.t > 0.7) this.say('lurk', 0, K); if (s.ring && !s.ring.lock) this.say('ring', 0, K); else if (this.now?.id === 'ring') this.drop('ring');
   }

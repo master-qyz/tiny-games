@@ -1,5 +1,5 @@
 // 猛拽：每场拽几回、占总磨量几成、头回露头几秒、整场几秒、成几成；带不带技能对照
-const R = '/home/user/tiny-games/hookwave/sea/'; const { tempered, bout, huge, NONE } = await import(R + 'measure.ts'), { SeaBot } = await import(R + 'bot.ts');
+const R = process.env.SEA ?? '../../../sea/'; const { tempered, bout, huge, NONE } = await import(R + 'measure.ts'), { SeaBot } = await import(R + 'bot.ts');
 const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1]! : NaN; };
 const N = +(process.argv[2] ?? 12), T = (process.argv[3] ?? 'skip,high,plain,double,feint,dive').split(','), who = (process.argv[4] ?? '熟手,普通,不会拽').split(',');
 const W: Record<string, any> = { 熟手: { react: .2 }, 普通: { react: .4, folk: true }, 手粗: { react: .5, folk: true, greedy: true }, 不会拽: { react: .4, folk: true, skill: 'never' } };
