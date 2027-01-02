@@ -60,7 +60,7 @@ export function solve(T, g, at, spec, out, off) {
   const { ph, t } = g, w = clamp(g.sp / 2.2, 0, 1), run = smooth(clamp((g.sp - 3.4) / 2.6, 0, 1)), s = Math.sin(ph), c = Math.cos(ph), idle = 1 - w, K = spec.scale * at.s, sit = T[I.sit], F = spec.frame || null, legs = F ? F.legs : .48, cr = T[I.crouch] * Math.min(1, legs / .48) /* 腿短的蹲得浅 */, tip = T[I.tip], bulk = F ? 1 : spec.bulk, arm = F ? F.arm : .235 * bulk, A0 = F ? F.abs : R0; wear(F);
   // 根：先扑倒、侧躺，再转到朝向
   rot[0] = T[I.pitch]; rot[1] = 0; rot[2] = T[I.roll]; size[0] = size[1] = size[2] = K; pos[ROOT * 3] = at.x; pos[ROOT * 3 + 1] = at.y + T[I.hop] * K; pos[ROOT * 3 + 2] = at.z; put(ROOT, -1, true); { const cy = Math.cos(at.yaw + T[I.spin]), sy = Math.sin(at.yaw + T[I.spin]), o = ROOT * 12; for (let k = 0; k < 9; k += 3) { const x = W[o + k], z = W[o + k + 2]; W[o + k] = x * cy + z * sy; W[o + k + 2] = -x * sy + z * cy; } }
-  const cth = Math.acos(clamp(1 - cr / legs, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * (1.45 + T[I.tuck]), A = w * (.62 + run * .38), Kn = w * (.75 + run * .85), kick = T[I.kick];
+  const cth = Math.acos(clamp(1 - cr / legs, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * (1.45 + T[I.tuck]), flat = F?.single ? cth + (T[I.lean] + w * .05 + run * .17) * .35 * Math.min(1, cr * 10) : 0 /* 鞋是硬的，蹲下、弯腰时脚掌放平 */, A = w * (.62 + run * .38), Kn = w * (.75 + run * .85), kick = T[I.kick];
   const bob = w * (.018 * Math.cos(ph * 2) + run * .055 * (.5 + .5 * Math.cos(ph * 2 - .6))) - w * .012, breath = Math.sin(t * 2.1) * .006 * idle, lean = T[I.lean] + w * .05 + run * .17, hz = c * .045 * w * (1 - run * .4) + T[I.sway], cy = s * .26 * w + T[I.twist], cz = -hz * 1.3;
   rot[0] = lean * .35; rot[1] = -s * .16 * w + T[I.hipY]; rot[2] = hz; pos[B.hips * 3] = s * .02 * w + Math.sin(t * .9) * .008 * idle; pos[B.hips * 3 + 1] = (F ? F.hip : .56) + bob - cr - sit * .02 + tip * .05; put(B.hips, ROOT);
   rot[0] = lean * .65 + Math.sin(ph * 2) * .02 * w; rot[1] = cy; rot[2] = cz; size[0] = size[2] = 1; size[1] = 1 + breath * 2; put(B.chest, B.hips, true);
@@ -76,10 +76,10 @@ export function solve(T, g, at, spec, out, off) {
   const lx = -s * A - thigh, rx = s * A - thigh - kick * idle, kl = .06 * w + Kn * Math.max(0, c) ** 1.3 + knee, kr = .06 * w + Kn * Math.max(0, -c) ** 1.3 + knee + Math.max(0, -kick), z = .05 + cr * .6 + T[I.open];
   rot[0] = lx - T[I.swingL]; rot[1] = 0; rot[2] = z; put(B.thighL, B.hips);
   rot[0] = kl + T[I.kneeL]; rot[1] = 0; rot[2] = 0; fold[B.shinL] = rot[0]; put(B.shinL, B.thighL);
-  rot[0] = clamp(-(lx + kl) * .75,-.7,.9) + Math.max(0,-s) * .35 * w + tip * .6; rot[1] = 0; rot[2] = 0; put(B.footL, B.shinL);
+  rot[0] = clamp(-(lx + kl - (flat && cth)) * .75,-.7,.9) - flat + Math.max(0,-s) * .35 * w + tip * .6; rot[1] = 0; rot[2] = 0; put(B.footL, B.shinL);
   rot[0] = rx - T[I.swingR]; rot[1] = 0; rot[2] = -z; put(B.thighR, B.hips);
   rot[0] = kr + T[I.kneeR]; rot[1] = 0; rot[2] = 0; fold[B.shinR] = rot[0]; put(B.shinR, B.thighR);
-  rot[0] = clamp(-(rx + kr) * .75,-.7,.9) + Math.max(0,s) * .35 * w + tip * .6; rot[1] = 0; rot[2] = 0; put(B.footR, B.shinR);
+  rot[0] = clamp(-(rx + kr - (flat && cth)) * .75,-.7,.9) - flat + Math.max(0,s) * .35 * w + tip * .6; rot[1] = 0; rot[2] = 0; put(B.footR, B.shinR);
   const jig = Math.sin(ph * 2 + .5) * .1 * w + T[I.hop] * .3;
   // 背包已并到胸口。空下的骨给两条眉毛，平移量在头的坐标里算，静止时与头完全重合。
   if (F) {

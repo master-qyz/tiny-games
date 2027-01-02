@@ -24,7 +24,7 @@ export const SKIN = {
   lite: { single: true, root: { in: 0, up: .05 }, squint: .4, jaw: 6, open: .25, brow: .35, up: .008, down: -.008, arch: .4, turn: .2, lip: .15, lift: .005, wide: .2 },
   // 只有一张图的角色远近共用。同一行的握法依次为抬肩、外展、屈肘、前倾、货距、货底高度。扛袋另记右臂和袋底相对胸骨的位置。
   who: {
-    muscle: { sofa: .38, pile: .52, brow: .5, up: .012, down: -.01, turn: .25, crouch: .073, spread: .44, cab: .13, window: [.28, .16, .5], toss: [1.55, -.48, .55, 0],
+    muscle: { sofa: .38, pile: .52, brow: .5, up: .012, down: -.01, turn: .25, short: true, spread: .44, cab: .13, window: [.28, .16, .5], toss: [1.55, -.48, .55, 0],
       stack: [1.13, -.35, .45, -.07, .415, 1], two: [1.2, -.28, .46, -.11, .50, .78], sack: [1.6, .95, .22], load: [-.758, .468, .085], push: [1.175, -.54, .38, .18, .449, .966], pull: [.53, -.5, .42, .16, .287, .767] },
     smith: { sofa: .5, spread: .8, window: [.145, .105, .46], toss: [1.55, -.48, .55, 0],
       stack: [1.23, -.05, .36, -.21, .424, .909], two: [1.18, .04, .34, -.28, .43, .66], sack: [1.73, 1.15, .22], load: [-.71, .402, .035], push: [2.105, -.19, .3, .18, .465, 1.12], pull: [1.46, -.15, .32, .15, .49, .89] },
@@ -38,11 +38,11 @@ export const SKIN = {
     swat: { wear: { shield: { x: -.01, y: .086, z: -.075 } }, window: [.08, .105, .4], toss: [1.55, -.48, .55, 0] },
     clerk: { two: [1.09, .11, .48, -.09, .58, .68], spread: .58 },
     teller: { spread: .72, wear: { stamp: { s: .8 } } },
-    courier: { hide: .56, spread: .64, crouch: .065, wear: { cooler: { y: .784, z: -.335 }, straps: [[.14,.93,-.215],[.145,1.002,-.1],[.141,1.017,.018],[.143,.945,.106],[.15,.79,.13],[.17,.65,.103],[.19,.6,-.08],[.17,.61,-.216]] } },
-    tourist: { spread: .55, crouch: .065, wear: { camera: { y: .77, z: .35, rx: .12 }, cord: [[.11,1.08,.13],[.146,1,.242],[.143,.91,.292],[.113,.84,.342]] } },
-    lady: { crouch: .14, spread: .95, hug: [1.75, .55, 1.75], grip: [1.02, -.03, .7, .07, .216, -.064, .212] },
-    granny: { release: .17, bend: .24, crouch: .023, spread: .61, grip: [1.13, -.54, .42, .11, .22, -.038, .188] },
-    wang: { spread: .55, crouch: .105 }, reader: { spread: .52, crouch: .055, grip: [1.22, .23, .52, 0, -.04, .051] },
+    courier: { hide: .56, spread: .64, short: true, wear: { cooler: { y: .784, z: -.335 }, straps: [[.14,.93,-.215],[.145,1.002,-.1],[.141,1.017,.018],[.143,.945,.106],[.15,.79,.13],[.17,.65,.103],[.19,.6,-.08],[.17,.61,-.216]] } },
+    tourist: { spread: .55, short: true, wear: { camera: { y: .77, z: .35, rx: .12 }, cord: [[.11,1.08,.13],[.146,1,.242],[.143,.91,.292],[.113,.84,.342]] } },
+    lady: { short: true, spread: .95, hug: [1.75, .55, 1.75], grip: [1.02, -.03, .7, .07, .216, -.064, .212] },
+    granny: { release: .17, bend: .24, short: true, spread: .61, grip: [1.13, -.54, .42, .11, .22, -.038, .188] },
+    wang: { spread: .55, short: true }, reader: { spread: .52, short: true, crouch: .1, grip: [1.22, .23, .52, 0, -.04, .051] },
     // later：模型做好了、还没换进游戏的
     chen: { later: true, spread: .5 }, mei: { later: true, spread: .5 }, qiang: { later: true, spread: .5 }, bard: { later: true, spread: .6 }, sun: { later: true, spread: .5 }, bean: { later: true, spread: 1 }, kid: { later: true, spread: .9 }, auntie: { later: true, spread: .7 }, office: { later: true, spread: .55 },
   },
@@ -52,16 +52,14 @@ export const SKIN = {
     clerk: { from: [64, 56, 76], range: .16, to: [[29, 83, 83], [104, 49, 45]] },
     tourist: { from: [35, 141, 145], range: .24, to: [[202, 67, 37]] },
   },
-  // 举手、探头和蹲下。步子收小，免得膝盖戳过大衣。满手搬东西时肩膀跟着手往前送。
-  // 膝盖折起来时鞋底往下探多少，按蹲深补偿。裙摆长的另限蹲深。
-  sole: { guard: .47, swat: .24, muscle: .87, smith: .58, hacker: .27, driver: .2, courier: .85, tourist: 1.03, teller: .31, reader: 1.06, granny: 1, lady: .4, wang: .49, clerk: .45 },
+  // who 里写了 short 的，步子收小，免得膝盖戳过大衣、短裤。满手搬东西时肩膀跟着手往前送。
   // cab 是副驾垫低多少。window 依次为探出时往里收、往下沉和半身像比例，toss 把另一只手收在车里。
   scene: { sofa: { at: [-7.99, 2.28], yaw: 1.22, sit: true }, sill: { high: .21, leaf: .15, end: 3.23, edge: .58 }, pot: .76, glass: .36, arc: 1.42, door: .74, quilt: [1.14, 1.1, 1.13], sit: [.68, -.16, .64, 0],
     // 夹板左边压在提梁上。柜员拍下时整个人前扑，双手落在按钮两侧。
     board: [-.15, .09, .03], press: { leap: .135, side: .1, near: .1, high: .222, time: .06, palm: .084, wrong: { punch: .45, coffee: .565, bell: .24, radio: .34, staple: .23, popper: .37 } },
     // 看图纸时人往前站，收起和展开时跟着纸边换手位。对表时先靠近右边的钟，再抢中间那只。
     map: { bear: .86, cat: -.78, up: .96, z: .31, step: .31, turn: -.08, roll: .1 }, watch: { x: .64, dx: .21, z: .044, lean: .38, tap: .052 }, collar: .19, handle: -.16 },
-  steps: { stride: .66, knee: .65, bend: .45, step: 1.3, nod: -.05, roll: -.18, reach: .062, sway: .15 },
+  steps: { stride: .66, knee: .65, step: 1.3, nod: -.05, roll: -.18, reach: .062, sway: .15 },
   // 换色只认几种原色：[红, 绿, 蓝]，按离谁近来染
   keep: [218, 146, 78], // 裤子的土黄，挨着上衣，换色时不动它
   mixed: { bias: 60, lean: .36, light: [165, 225] }, // light：多暗算深棕、多亮算耳窝。 一种颜色就说得通的别硬拆成两种（颜色差的平方）；少的那种不到 lean 成就不算

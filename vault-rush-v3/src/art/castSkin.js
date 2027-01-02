@@ -76,7 +76,7 @@ const frames = new Map();
 export function frameOf(kind) {
   let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
   R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
-  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root, pads: padded(kind) };
+  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root, pads: padded(kind), single: !!tuneOf(kind).single };
   frames.set(kind, f); return f;
 }
 const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };

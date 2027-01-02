@@ -190,7 +190,8 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
     if (st.pose) pose = st.pose; // 外部姿势（平民、破门演出）
     load(pose);
     if (prop && kind === 'guard' && pose === POSE.sit) { T.set(SKIN.scene.sit); T.set(SKIN.scene.sit, 4); }
-    if (own?.crouch && T[11]) { T[11] = Math.min(T[11], own.crouch); T[8] = Math.min(T[8], own.bend ?? SKIN.steps.bend); }
+    if (T[11] && own?.crouch) T[11] = Math.min(T[11], own.crouch);
+    if (T[11] && own?.bend) T[8] = Math.min(T[8], own.bend); // 披肩、大衣挡着，蹲和弯腰都别太深
     if (own?.hug && (pose === POSE.scared || pose.cower)) { T[2] = T[6] = own.hug[0]; T[1] = T[5] = own.hug[1]; if (own.hug[2]) T[0] = T[4] = own.hug[2]; } // 新猫头大，抱头时手贴在兜帽外面
     let rate = st.rate || 13, footKick = 0, hopAdd = 0, chestY = 0;
     const t = v.t, at = v.at;
@@ -227,23 +228,25 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
 
     // —— 步态
     const s = Math.sin(v.ph), c = Math.cos(v.ph), heavy = st.carry === 'push' || st.carry === 'pull' ? 1 : 0, idle = 1 - w;
-    const A = w * (0.62 + run * 0.38 - heavy * 0.1) * (own?.crouch ? SKIN.steps.stride : 1), Kn = w * (0.75 + run * 0.85) * (own?.crouch ? SKIN.steps.knee : 1), sit = cur[12], cr = own?.crouch ? cur[11] : cur[11] * dip;
+    const A = w * (0.62 + run * 0.38 - heavy * 0.1) * (own?.short ? SKIN.steps.stride : 1), Kn = w * (0.75 + run * 0.85) * (own?.short ? SKIN.steps.knee : 1), sit = cur[12], cr = own?.crouch ? cur[11] : cur[11] * dip;
     const cth = Math.acos(clamp(1 - cr / legs, -1, 1)), thigh = cth + sit * 1.45, knee = cth * 2 + sit * 1.45; // 下蹲：大腿前抬、小腿后折
     const bL = bones[B.thighL], bR = bones[B.thighR], kL = bones[B.shinL], kR = bones[B.shinR];
     bL.rotation.x = -s * A - thigh; bR.rotation.x = s * A - thigh - footKick * (1 - w);
     kL.rotation.x = 0.06 * w + Kn * Math.max(0, c) ** 1.3 + knee; kR.rotation.x = 0.06 * w + Kn * Math.max(0, -c) ** 1.3 + knee + Math.max(0, -footKick);
     bL.rotation.z = 0.05 + cr * 0.6; bR.rotation.z = -bL.rotation.z;
-    bones[B.footL].rotation.x = clamp(-(bL.rotation.x + kL.rotation.x) * 0.75, -0.7, 0.9) + Math.max(0, -s) * 0.35 * w;
-    bones[B.footR].rotation.x = clamp(-(bR.rotation.x + kR.rotation.x) * 0.75, -0.7, 0.9) + Math.max(0, s) * 0.35 * w;
+    const flat = own?.single ? cth : 0; // 低面角色的鞋是硬的，蹲下时脚掌放平，不然鞋尖扎进地里
+    bones[B.footL].rotation.x = clamp(-(bL.rotation.x + kL.rotation.x - flat) * 0.75, -0.7, 0.9) - flat + Math.max(0, -s) * 0.35 * w;
+    bones[B.footR].rotation.x = clamp(-(bR.rotation.x + kR.rotation.x - flat) * 0.75, -0.7, 0.9) - flat + Math.max(0, s) * 0.35 * w;
     const bob = w * (0.018 * Math.cos(v.ph * 2) + run * 0.055 * (0.5 + 0.5 * Math.cos(v.ph * 2 - 0.6))) - w * 0.012;
     const hips = bones[B.hips], chest = bones[B.chest], head = bones[B.head];
     const breath = Math.sin(t * 2.1) * 0.006 * idle;
-    hips.position.y = rest[B.hips][1] + bob - cr * (1 - (own?.single && SKIN.sole[kind] || 0)) + hopAdd;
+    hips.position.y = rest[B.hips][1] + bob - cr + hopAdd;
     hips.position.x = s * 0.02 * w + Math.sin(t * 0.9) * 0.008 * idle;
     hips.rotation.y = -s * 0.16 * w; hips.rotation.z = c * 0.045 * w * (1 - run * 0.4);
     v.turn = damp(v.turn, clamp(st.turn || 0, -6, 6), 8, dt);
     const lean = cur[8] + (st.lean || 0) + (hauling ? 0 : w * 0.05 + run * 0.17 * (cur[8] > -0.05 ? 1 : 0.4));
     hips.rotation.x = lean * 0.35;
+    if (flat) { const k = lean * 0.35 * Math.min(1, cr * 10); bones[B.footL].rotation.x -= k; bones[B.footR].rotation.x -= k; } // 弯腰时胯带着腿一起倾，脚再扳回来
     chest.rotation.x = lean * 0.65 + Math.sin(v.ph * 2) * 0.02 * w;
     chest.rotation.y = s * 0.26 * w + chestY; chest.rotation.z = -hips.rotation.z * 1.4 + v.turn * 0.035;
     if (hauling) { hips.rotation.y *= SKIN.steps.sway; chest.rotation.y *= SKIN.steps.sway; chest.rotation.z *= SKIN.steps.sway; hips.rotation.z *= SKIN.steps.sway; }
