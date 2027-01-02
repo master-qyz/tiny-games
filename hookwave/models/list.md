@@ -18,11 +18,11 @@
 | `nico` | 妮可，十七岁 | 0.59 × 0.72 × 1.66，底在 0.00 | 4958 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
 | `students` | 中午那船学生，三个 | 0.78 × 2.32 × 1.53，底在 0.00 | 8932 | `StudentA`、`ArmL_A`、`ArmR_A`、`Head_A`、`StudentB`、`ArmL_B`、`ArmR_B`、`Head_B`、`StudentC`、`ArmL_C`、`ArmR_C`、`Head_C` |
 | `oldboat` | 老爸的旧木船 | 4.66 × 1.60 × 1.18，底在 -0.36 | 3948 | `Motor` |
-| `fishboat` | 收鱼船 | 还在做 | | |
-| `speedboat` | 妮可的快船 | 还在做 | | |
-| `bigboat` | 学生坐的大船，也是将来的远海船 | 还在做 | | |
-| `raft` | 老格斯的筏子 | 还在做 | | |
-| `gear` | 架子上四样，加小炭炉、旧马达 | 还在做 | | |
+| `fishboat` | 收鱼船 | 6.50 × 2.53 × 3.25，底在 -0.34 | 7450 | `Beam`、`Pan`、`ChairSpot`、`Hook1`、`Hook2`、`Hook3`、`Hook4` |
+| `speedboat` | 妮可的快船 | 4.80 × 1.90 × 1.68，底在 -0.54 | 3486 | `Motor` |
+| `bigboat` | 学生坐的大船，也是将来的远海船 | 8.20 × 2.40 × 2.82，底在 -0.40 | 4712 | `Flag`、`MotorL`、`MotorR` |
+| `raft` | 老格斯的筏子 | 2.40 × 3.90 × 0.85，底在 -0.07 | 4984 | `Rope1`、`Rope2`、`Rope3` |
+| `gear` | 架子上四样，加小炭炉、旧马达 | 1.43 × 2.43 × 1.57，底在 -0.00 | 8906 | `BigMotor`、`Prop`、`Brazier`、`GoldReel`、`Spool`、`OldMotor`、`SideNet`、`ThickLine` |
 | `tacklebox` | 渔具箱 | 还在做 | | |
 | `stalls` | 米娜的摊，隔壁的空摊 | 还在做 | | |
 | `reef` | 一大片礁石的六块零件 | 还在做 | | |
