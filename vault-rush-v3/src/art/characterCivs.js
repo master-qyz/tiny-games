@@ -122,7 +122,7 @@ export const CIV_POSE = {
   hands:  { L: [2.85, 0.42, 0.35, 0], R: [2.85, 0.42, 0.35, 0], lean: -0.1, headX: -0.08 },               // 举手
   startle:{ L: [1.5, 1.15, 0.7, 0], R: [1.5, 1.15, 0.7, 0], lean: -0.26, headX: -0.12 },                  // 吓一跳：身体后仰、双臂张开
   flee:   { L: [2.5, 0.5, 0.6, 0.35], R: [2.5, 0.5, 0.6, 0.35], lean: 0.22, headX: -0.1 },               // 举着手跑
-  cower:  { L: [2.45, 0.3, 2.0, 0], R: [2.45, 0.3, 2.0, 0], lean: 0.52, headX: 0.24, crouch: 0.3 },       // 抱头蹲下
+  cower:  { cower: true, L: [2.45, 0.3, 2.0, 0], R: [2.45, 0.3, 2.0, 0], lean: 0.52, headX: 0.24, crouch: 0.3 },       // 抱头蹲下
   peek:   { L: [1.75, 0.1, 1.95, 0], R: [1.75, 0.1, 1.95, 0], lean: 0.2, headX: -0.16, crouch: 0.23 },    // 捂着嘴探头看
   read:   { L: [1.02, 0.2, 0.95, 0], R: [1.02, 0.2, 0.95, 0], lean: 0, headX: 0.16 },                     // 看报
   bag:    { L: [0.42, 0.05, 1.05, 0.05], R: [0.42, 0.05, 1.05, 0.05], lean: 0.04 },                       // 双手拎包在身前
@@ -145,7 +145,8 @@ export function newspaper(k) {
 export function purse(k) {
   const geo = geoOf('folk_cast_lady', 'nloose', dressedSurface), b = geo.boundingBox, p = b.min.clone().lerp(b.max, .5);
   into(k, null, { geo, x: -p.x * 1.52, y: -p.y * 1.2, z: -p.z - .04, sx: 1.52, sy: 1.2 });
-  k.add(box(.53, .038, .044, 0), '#cf842a', 'metal', { y: .216, z: -.064 });
+  k.both((q,s) => q.add(tube([[s*.142,.213,-.064],[s*.142,.14,-.054],[s*.114,-.051,-.021]], .018, 4, 6), '#b0752c', 'metal'));
+  k.add(box(.53, .052, .058, 0), '#cf842a', 'metal', { y: .216, z: -.064 });
 }
 export function handbag(k) {
   if (neighbour('granny')) return into(k, null, { geo: geoOf('folk_cast_granny', 'nloose', dressedSurface) });

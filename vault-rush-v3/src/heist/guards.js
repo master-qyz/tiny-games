@@ -73,7 +73,7 @@ export class Guards {
   spawn(kind, x, z, { state = 'chase', wave = 0, way = null, range = 6.5, half = 0.46, ch = null, inCap = kind !== 'dog', yaw = 0 } = {}) {
     const S = this.S, r = S.rng, seed = this.list.length + 1, key = kind + seed;
     if (!ch && this.stash?.has(key)) { ch = this.stash.get(key); this.stash.delete(key); ch.root.visible = true; }
-    ch ||= lean(S, () => createCharacter({ kind, local: S.engine.mobile, seed })); if (!ch.root.parent) S.scene.add(ch.root); ch.root.position.set(x, 0, z);
+    ch ||= lean(S, () => createCharacter({ kind, local: S.engine.mobile, seed, outfit: kind === 'clerk' ? S.people?.list.filter((p) => p.kind === kind).length : 0 })); if (!ch.root.parent) S.scene.add(ch.root); ch.root.position.set(x, 0, z);
     if (state === 'patrol' && !way?.length) way = [{ x, z }]; // 没给路线的巡逻就守在原地张望
     const g = { ch, kind, x, z, vx: 0, vz: 0, yaw, state, t: 0, stun: 0, y: 0, vy: 0, id: r(), think: r() * 0.3, tx: x, tz: z, speed: 1, cool: 0.4, wave, inCap, extra: false, range, way, wi: way?.length > 1 ? 1 : 0, see: 0, blind: 0, lure: null, pin: 0, leash: null };
     if (way) { g.fan = new Fan(S.scene, { range, half, rays: 14 }); g.fan.mesh.visible = state === 'patrol'; } this.list.push(g); S.mods?.call('guard', g, 'spawn'); return g;

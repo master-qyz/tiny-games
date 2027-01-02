@@ -18,6 +18,9 @@ import { PACE } from '../data/tune/quality.js';
 import { FEEL, TIME } from '../data/tune/heist.js';
 import { NOISE } from '../data/tune/kit.js';
 import { L, Z, plural } from '../i18n.js';
+import { bankKinds } from '../art/cast3/bank.js';
+import { primeSkins, releaseSkins } from '../art/castSkin.js';
+import { releaseUniforms } from '../art/characterCast.js';
 import { initMaterials } from '../art/materials.js';
 import { Particles } from '../art/fx.js';
 import { MAPS } from '../data/maps/index.js';
@@ -100,6 +103,9 @@ export class HeistScene {
     this.ctx.prepareBank?.(this); // 体检的固定巡逻队和机位也要参加合批、试画
     if (this.engine.mobile) await breathe();
     if (!new URLSearchParams(location.search).has('nobatch')) (this.batch = new ToyBatch(this)).build(scene); if (!this.show.mode) this._startPlay(); else beginBit(this);
+    // 按这次真正造出来的人点名，包括地点演出、破门和藏在车里的伙计。警报后的增援不一定在场。
+    const kinds = new Set(['guard', 'swat']); scene.traverse((o) => { const kind = o.material?.userData?.skin; if (kind) kinds.add(kind); });
+    await primeSkins(kinds);
   }
   /** 藏着的东西（S.warm 里登记的）在黑幕里先露一面，跟着第一帧画出来，下一帧再藏回去：贴图和顶点提前进显存 */
   views() { if (this.engine.mobile && this.run.place.kind === 'bank') return []; this._peek = this.warm.map((o) => { const q = [o, o.visible, o.frustumCulled]; o.visible = true; o.frustumCulled = false; return q; }); return []; }
@@ -269,6 +275,6 @@ export class HeistScene {
     if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.tut?.clear(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); const job = disposeTree(this.scene, leaving && this.engine); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
     for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'bitStock', 'puddles', 'vanField']) this[k] = null;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); this.cam = this.hud = this._peek = null; // 旧场景整个松手：以前一直抱到下一单进门，几十兆画布和模型陪着老街白占
-    return job;
+    releaseSkins(bankKinds); releaseUniforms(); return job;
   }
 }

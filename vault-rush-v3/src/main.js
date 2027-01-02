@@ -7,6 +7,8 @@ import { Engine, breathe } from './core/engine.js';
 import { primeFaces } from './art/characters.js';
 import { initMaterials } from './art/materials.js';
 import { primeSkins } from './art/castSkin.js';
+import { CREW_KIND } from './art/characterCast.js';
+import './art/cast3/street.js'; // 也管直达撤离：车窗和敞篷车里的伙计
 import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
@@ -59,7 +61,7 @@ async function hotData(hot) {
 
 class Game {
   async boot() {
-    const root = document.getElementById('game'), fonts = fontCssIn(1500), skins = Promise.race([primeSkins(), new Promise((r) => setTimeout(r, 4000))]); // 与其余启动工作并行等。角色贴图没解开就登场会闪一下黑
+    const root = document.getElementById('game'), fonts = fontCssIn(1500), skins = primeSkins(['player', 'runner']); // 与其余启动工作并行等。角色贴图没解开就登场会闪一下黑
     this.root = root;
     this.debug = debug; this.log = new FrameLog(); this.badge = h('div.perf-live', { hidden: !prefs.fps }); root.append(this.badge);
     const state = this.state = new State(pick || direct ? null : storage);
@@ -110,13 +112,14 @@ class Game {
     else if (pick) this.pickOne(); // 开机那块牌子照样收，选关页自己把街转出来
     else await this.go('street', { mode: Q.get('mode') || 'title' });
     globalThis.__boot?.done(); this.fetchRest();
+    if (this.name === 'street' && !state.d.stat.runs) this.prefetch('heist'); // 第一单没有翻卡，等标题就绪才备保安和地图
     this.last = performance.now();
     if (direct) this.checkup(); else if (!pick && !debug) { this.checkVer(true); setInterval(() => this.checkVer(), 300000); }
     this.tick = (t) => this.frame(t); if (!Q.has('noloop')) requestAnimationFrame(this.tick);
   }
 
   /** 首页先开，银行和公路那几块在后面悄悄下好，点出发时不用等 */
-  fetchRest() { for (const f of globalThis.__LOAD?.later || []) document.head.append(h('link', { rel: 'modulepreload', href: f })); }
+  fetchRest() { for (const f of globalThis.__LOAD?.later || []) document.head.append(h('link', { rel: 'modulepreload', href: f })); for (const f of globalThis.__LOAD?.art || []) new Image().src = f; /* 角色贴图只下到缓存里，用到谁才解谁 */ }
   /** 线上有新版：还停在标题就直接换过去，已经在玩就在老街上挂个按钮，等玩家点 */
   async checkVer(title = false) {
     if (document.hidden) return 0; const n = await newer(); if (n <= 0) return n;
@@ -229,6 +232,7 @@ class Game {
         await breathe(); this.log.enter(name); this.engine.rest(name,name==='heist' && params.run?.place.kind!=='bank'); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         if (RUN.has(name)) this.cur.state = this.practice || this.state;
+        if (name === 'escape') await primeSkins(params.run.kit.crew.map(({ id }) => CREW_KIND[id]));
         await this.cur.enter(params); globalThis.__boot?.go(.97, 2400);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (Q.has('norender')) return;

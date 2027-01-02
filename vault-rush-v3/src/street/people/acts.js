@@ -126,7 +126,26 @@ both('catch', [1.6, .25, .6, 0], { headX: -.2, crouch: .05 });
 both('proud', [-.25, .62, 1.35, 0], { lean: -.12, headX: -.06 });                   // 叉腰，得意
 
 /** 把动作 name 在第 t 秒的姿势写进 T（33 个数），还那条动作本身 */
-export function pose(name, t, T) { const a = ACTS[name] || ACTS.idle; T.set(a.base); if (a.f) a.f(T, t); return a; }
+export function pose(name, t, T, frame = null) {
+  const a = ACTS[name] || ACTS.idle; T.set(a.base); if (a.f) a.f(T, t);
+  if (frame && name === 'clap') {
+    // 胳膊越粗、肩越宽，鼓掌时越要往里合。拍到一起时掌沿相碰，不让两只手交叉。
+    const e = T[2] / 2, x = frame.palm[0] - frame.arm, l = frame.up + frame.low * cos(e), gap = frame.hand + (1 + S(t * 15)) * frame.hand;
+    T[0] = T[4] = PI / 2 - e / 2; T[2] = T[6] = e;
+    T[1] = T[5] = Math.asin(Math.max(-1, Math.min(1, (gap - frame.arm) / Math.hypot(l, x)))) - Math.atan2(x, l);
+    // 特警一只手拿着盾，两边的前臂并不等长。长臂多弯一点，拍到同一个点上。
+    if (frame.right && frame.palm[1] !== frame.right[1]) {
+      const u = frame.up, r = frame.abs[22] - frame.right[1], d = Math.min(frame.low, r), reach = d * d + 2 * u * d * cos(e);
+      for (let i = 0; i <= 4; i += 4) {
+        const v = i ? r : frame.low, bend = Math.acos((reach - v * v) / (2 * u * v)), len = u + v * cos(bend);
+        T[i + 1] = Math.asin((gap - frame.arm) / len); T[i + 2] = bend;
+        T[i] = Math.atan2(len * cos(T[i + 1]), v * S(bend));
+      }
+    }
+  }
+  if (frame && name === 'salute') { T[4] = PI - T[4]; T[6] /= 2; T[5] = Math.max(frame.spread || 0, Math.atan2(frame.temple, frame.up + frame.low * cos(T[6]))); }
+  return a;
+}
 /** 走路时上半身该是什么样：站着干活的动作边走边做太怪，除了这些，走起来一律换成 walk */
 export const WALKABLE = new Set(['walk', 'phone', 'basket', 'crate', 'carry', 'balloon', 'skip', 'sweep', 'plank', 'paperboy', 'serve', 'tiptoe', 'hold', 'give', 'shove', 'cheer', 'wave', 'guide', 'shout', 'clap']);
 export { ACTS };

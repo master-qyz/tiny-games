@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import { clamp, smooth, lerp } from '../../core/util.js';
 import { B } from '../../art/characterKit.js';
+import { SKIN } from '../../data/tune/skin.js';
 import { GAG } from '../../data/tune/gags.js';
 import { backOf, plant, reach } from '../../art/reach.js';
 
@@ -76,9 +77,10 @@ export function playBit(D,u) {
     }
     case 'map': {
       const k=go(u,.56,.78), f=go(u,.09,.22), q=up(u,.28,.54);
-      D.plan.position.set(.02,.8+.2*up(u,.56,.79),.5); D.plan.rotation.z=PI*(1-k); D.plan.scale.set(.05+.78*f,.81,1);
-      act(D,a,-.84,0,.12,.46,u<.5?PUSH:u<.78?OH:PRIM,0,.6*q,.3*q);
-      act(D,b,.98,0,.06,-.55,u<.53?LOOK:PRIM,0,-.23,.38*q); if(u>.8) eye(b,.4);
+      const m=b.skin && SKIN.scene.map;
+      D.plan.position.set(.02,(m?m.up:.8)+.2*up(u,.56,.79),.5); D.plan.rotation.z=PI*(1-k); D.plan.scale.set(.05+.78*f,.81,1);
+      act(D,a,m?m.cat+m.step*(1-f):-.84,0,m?m.z:.12,.46,u<.5?PUSH:u<.78?OH:PRIM,0,.6*q,.3*q);
+      act(D,b,m?m.bear-m.step*(1-f):.98,0,m?m.z:.06,m?m.turn:-.55,u<.53?LOOK:PRIM,0,-.23,(m?m.roll:.38)*q); if(u>.8) eye(b,.4);
       const p=D.plan.position; touch(D,a,'L',rim(D.plan,-1,.775,.545),p.y,p.z+.03); touch(D,b,'R',rim(D.plan,1,.775,.545),p.y,p.z+.03); break; // 一人扶一边，两颗脑袋往同一边歪
     }
     case 'watch': { // 各拨各的，再一起抢中间那只，越对越乱；最后三只三个点，两人对看一眼
@@ -86,16 +88,16 @@ export function playBit(D,u) {
       const turn=[-1.76*go(u,.12,.3),-3.52*go(u,.56,.78)+1.5*sin(q*PI*5)*mid,-5.28*go(u,.32,.48)], nod=[.11*sin(part(u,.1,.32)*PI*4)*one,pull,.11*sin(part(u,.3,.5)*PI*4)*two];
       for(let i=0;i<3;i++) { const m=D.faces[i], n=D.hands[i], l=.787*(i-1); m.position.x=l+nod[i]; n.position.x=l+nod[i]; m.position.y=n.position.y=.82; m.rotation.z=-nod[i]*1.1; n.rotation.z=turn[i]+m.rotation.z; }
       act(D,a,-.6+.24*mid,0,.13*(one+mid)-.12*f,.25*(1-f)+.9*f,f>.3?OH:PRIM,0,.3*mid+.3*f,-.05*one+.08*mid);
-      act(D,b,.84-.4*mid,0,-.12+.1*two+.16*mid-.08*f,-.3*(1-f)-.9*f,f>.3?OH:PRIM,0,-.3*mid-.3*f,-.08*mid);
+      const w=b.skin && SKIN.scene.watch; if(w) D.st.lean=w.lean*Math.max(two,mid); act(D,b,w?w.x-w.dx*mid:.84-.4*mid,0,w?w.z-.08*f:-.12+.1*two+.16*mid-.08*f,-.3*(1-f)-.9*f,f>.3?OH:PRIM,0,-.3*mid-.3*f,-.08*mid); if(w) D.st.lean=0;
       // 手先从钟背后举高，再往前搭到钟顶的钮上；收手照原路回来，不从钟面里穿过去
-      const top=(c,s,i,k)=>{ if(k<.01) return; const h=Math.min(1,k*2.2), g=smooth(clamp(k*2.2-.9,0,1)), z=c.root.position.z; touch(D,c,s,D.faces[i].position.x+(i===1?(c===a?-.07:.07):0),1.38-.11*g,lerp(z+.16,D.faces[i].position.z,g),h); };
+      const top=(c,s,i,k)=>{ if(k<.01) return; const h=Math.min(1,k*2.2), g=smooth(clamp(k*2.2-.9,0,1)), z=c.root.position.z; touch(D,c,s,D.faces[i].position.x+(i===1?(c===a?-.07:.07):0),1.38-.11*g+(w && c===b?w.tap:0),lerp(z+.16,D.faces[i].position.z,g),h); };
       top(a,'R',0,one); top(b,'L',2,two); top(a,'L',1,mid); top(b,'R',1,mid); break;
     }
     case 'run': { // 保安迟半拍抬胳膊，脚早已腾空还在蹬
-      const k=go(u,.18,.37), f=go(u,.67,.84), leg=sin(32*u)*(1-f), ax=-.32+.12*k, back=(D.back??=Math.max(.3,backOf(a,.5,1.8)))+.34+.2*(1-k); // 背包多厚，保安就退多远
+      const k=go(u,.18,.37), f=go(u,.67,.84), leg=sin(32*u)*(1-f), ax=-.32+.12*k, back=(D.back??=Math.max(.3,backOf(a,.5,1.8)))+(b.skin?SKIN.scene.collar:.34)+.2*(1-k); // 背包多厚，保安就退多远
       act(D,b,ax+.479*back,0,.19-.878*back,-.5,u>.1?REACH:LOOK,0,0);
       act(D,a,ax,.35*k+.04*abs(leg),.19,-.5,k>.5?HANG:PUSH,0,1.06*f,.14*k);
-      const bag=a.mesh.skeleton.bones[B.bag]; for(const s of [-1,1]) { V.set(.24*s,-.02,-.08); bag.updateWorldMatrix(true,false); bag.localToWorld(V); reach(b,s>0?'L':'R',V.x,V.y,V.z,k); } // 两只手兜住包的两边
+      const bag=a.mesh.skeleton.bones[B.bag]; for(const s of [-1,1]) { V.set(.24*s,-.02,b.skin?SKIN.scene.handle:-.08); bag.updateWorldMatrix(true,false); bag.localToWorld(V); reach(b,s>0?'L':'R',V.x,V.y,V.z,k); } // 两只手兜住包的两边
       skid(a,leg); if(f>.6) eye(a,1.35); break;
     }
     case 'still': {

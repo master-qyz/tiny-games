@@ -3,7 +3,9 @@
 import { buildCharacter, LOD, SHADE } from '../../art/characterParts.js';
 import { buildHero, gearPlan } from '../../art/characterGear.js';
 import { skinned } from '../../art/characterCast.js';
-import { frameOf, blank } from '../../art/castSkin.js';
+import { printOf, dressGeo } from '../../art/castAtlas.js';
+import { distant } from './distance.js';
+import { frameOf, blank, restOf, tuneOf, skinParts } from '../../art/castSkin.js';
 import { Kit, withDetail } from '../../art/kit.js';
 import { toyTier } from '../../art/toyShader.js';
 import { KINDS } from '../../art/characterKit.js';
@@ -12,7 +14,10 @@ import { makeRng } from '../../core/util.js';
 import { STREET } from '../../data/tune/street.js';
 import { SHOP_AT } from '../../data/town.js';
 import { GEAR_IDS } from '../../data/stages.js';
-import { neighbour, lipOf, wearNeighbour } from '../../art/neighbours.js';
+import { geoOf as oldPart } from '../../art/gpt/index.js';
+import { neighbour, lipOf, wearNeighbour, dressedSurface } from '../../art/neighbours.js';
+import { NB, solve } from './bones.js';
+import { pose, N } from './acts.js';
 import { hold } from './props.js';
 import { person } from './model.js';
 import { carry, lipsOf } from './sewn.js';
@@ -52,6 +57,8 @@ export const PUBLIC = {
   mum:     { scale: .97, bulk: .96, belly: .03, top: { c: ['#f0a8a0', '#a8d0c0', '#f4d088'], cuff: W }, legs: { c: ['#5a4a6a', '#3f5a58'] }, skirt: { c: ['#c8607a', '#4a8a78', '#c88a3a'], y0: .3, r: .24 }, hair: { k: 'tail', c: ['#3a241c', '#6a3a24'] }, wear: [['baby']] },
   kid:     { scale: .62, bulk: .95, head: 1.16, belly: .05, top: { c: ['#ffd23d', '#ef5a3a', '#5ab8d8', '#8ac85a', '#f088a8'], short: true, hem: W }, legs: { c: ['#3a5a88', '#a85a34', '#4a7a58'], shorts: 'bare', shoe: ['#ef4a2a', '#f6f2e4', '#2a8a80'], dress: false }, hair: { k: ['mop', 'tail', 'short'], c: [K, '#5a3220', '#8a5a2a'] }, face: { eye: .052, rosy: '#ff8a70' } },
 };
+// 游客用现成的衣色、发色试染，排班没有点名就不占图集。
+PUBLIC.tourist = PUBLIC.auntie;
 /** 打扮：在体型上再加、再换 */
 const DRESS = {
   chef: { hat: [['chef', W]], wear: [['apron', { c: '#fff1d8' }]], top: { c: '#f4f0e6', short: true, collar: '#ef4a2a' } },
@@ -71,12 +78,61 @@ export function rowOf(key) {
   else { const [, kind, seed = '1', extra] = look.split(':'), rng = makeRng(+seed * 7919 + 13), base = PUBLIC[kind]; if (!base) throw new Error('没有这种人：' + look); r = { ...pickAll(base, rng), kind, extra, skin: SKIN[+seed % SKIN.length] }; const x = DRESS[extra]; if (x) { r = { ...r, ...x, legs: { ...r.legs, ...x.legs } }; if (extra === 'dance' || extra === 'lion') r.skirt = null; } const s = 1 + (rng() - .5) * .07; r.scale *= s; }
   rows.set(id, r); return r;
 }
-/** 骨头要用的几样：高矮、胖瘦、头多大、有没有真尾巴 */
-export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, frame: r.stock && !r.ghost && skinned(r.stock[0]) ? frameOf(r.stock[0]) : null, ghost: !!r.ghost, lips: lipOf(r.id || r.kind) || lipsOf(r.id) }; }
+// 老秦有两套街装，铁匠和银行浣熊重名。等他们自己的图，不能把银行那两个人搬过来。
+// 单独打扮过的街坊（舞狮、摊主等）要等对应的整套模型，不能丢掉狮头和帽子。
+function skinOf(r) {
+  const id = r.stock?.[0] || (r.id === 'smith' ? 'blacksmith' : r.id === 'guard' ? 'qin' : r.id === 'guard2' ? 'qin2' : r.id || r.extra || r.kind);
+  return id && skinned(id) ? id : null;
+}
+const frames = new Map();
+function streetFrame(kind) {
+  let f = frames.get(kind); if (f) return f;
+  const R = restOf(kind), t = tuneOf(kind), a = frameOf(kind);
+  // 低面这批手骨就在拳心。猫、兔子沿用原来的腕骨到掌心的距离。
+  f = { ...a, kind, spread: t.spread, brow: t.up };
+  if (kind !== 'player' && kind !== 'runner') { f.palm = R[5].slice(); f.right = R[8].slice(); }
+  f.low = R[4][1] - f.palm[1];
+  // 手套横向半宽，鼓掌、托东西都要用。
+  let width = 0;
+  for (const d of skinParts(kind, 'game', (id) => id === 'gloves')) for (let i = 0; i < d.n; i++) width = Math.max(width, Math.abs(d.pos[i * 3]));
+  f.hand = width > f.palm[0] ? width - f.palm[0] : f.low / 3;
+  // 敬礼时手要贴在太阳穴旁边。肩比头宽的角色（熊、特警）不用把整条胳膊往外摆。
+  let half = 0, top = 0;
+  for (const d of skinParts(kind, 'game', (id) => id === 'head')) for (let i = 0; i < d.n; i++) {
+    top = Math.max(top, d.pos[i * 3 + 1]); if (d.pos[i * 3 + 2] > 0) half = Math.max(half, d.pos[i * 3]);
+  }
+  f.top = top;
+  f.temple = Math.max(0, half + f.hand - f.arm);
+  frames.set(kind, f); return f;
+}
+// 量座高只用静止坐姿的裤子，避开身后的挎包、尾巴和膝盖。两种远近共用，换档时不弹起来。
+function seatOf(f) {
+  const T = new Float32Array(N), M = new F(NB * 16); pose('sit', 0, T);
+  solve(T, { ph: 0, t: 0, sp: 0, blink: 1 }, { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, { frame: f, scale: 1 }, M, 0);
+  let seat = f.hip;
+  for (const d of skinParts(f.kind, 'game', (id) => id === 'pants')) for (let i = 0; i < d.n; i++) {
+    const x = d.pos[i * 3], y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2]; let h = 0, front = 0;
+    for (let j = 4 * i; j < 4 * i + 4; j++) { const m = 16 * d.si[j], w = d.sw[j]; if (!w) continue;
+      h += w * (M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13]); front += w * (M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]); }
+    if (front <= 0) seat = Math.min(seat, h);
+  }
+  return seat;
+}
+export function specOf(key) {
+  const r = rowOf(key), kind = skinOf(r);
+  if (r.spec?.kind === kind) return r.spec;
+  const frame = kind ? streetFrame(kind) : null;
+  // 同名街坊按原来从地面到头顶的高度等比换算，再乘 LOOKS 的身高。王婶的头巾也算在内。
+  const old = frame?.top && r.id === kind && oldPart('folk_cast_' + kind, 'nhead', dressedSurface);
+  const scale = old ? r.scale * old.boundingBox.max.y / frame.top : r.scale;
+  r.spec = { kind, scale, bulk: r.bulk || 1, head: kind ? 1 : r.head || 1, tail: !!r.tail, frame, ghost: !!r.ghost, lips: lipOf(r.id || r.kind) || lipsOf(r.id) };
+  if (frame) r.spec.seat = frame.seat ??= seatOf(frame);
+  return r.spec;
+}
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
-const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉、嘴角归头，下巴借用嘴那块骨，肩膀过渡是后四块，眼皮归眼 */ EXTRA = { 25: 2, 26: 2, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2, 32: 20, 33: 21, 34: 22, 35: 23 }, /* 新猫的护肩、雷达杆 */ WORN = { 20: 26, 21: 26, 22: 24, 24: 25 }, F = Float32Array;
+const FAR = { e: .02, k: .3, lite: 2 }, BLOB = { e: .05, k: .14, lite: 3 }, /* 远处的影子，再粗一档 */ PARENT = { 20: 1, 21: 1, 22: 0, 23: 1, 24: 0, 15: 1 }, /* 新模型多出来的：眉借背包、嘴角归头，下巴借用嘴那块骨，肩膀过渡是后四块，眼皮归眼 */ EXTRA = { 25: 15, 26: 15, 27: 18, 28: 18, 29: 16, 30: 2, 31: 2, 32: 20, 33: 21, 34: 22, 35: 23 }, /* 新猫的护肩、雷达杆 */ WORN = { 20: 26, 21: 26, 22: 24, 24: 25 }, F = Float32Array;
 let gear = null; const raw = new Map(), geos = new Map(), users = new WeakMap();
 // 失效后马上让出名字。街上和头版可能还在用同一份，等最后一个网格换下它再放显存。
 function forget(id, g) { geos.delete(id); if (!users.has(g)) g.dispose(); }
@@ -95,6 +151,7 @@ function trim(fresh) {
 export function takeGeo(key) { const g = geoOf(key), u = users.get(g); if (u) u.n++; else users.set(g, { id: 1 + key, n: 1 }); return g; }
 export function freeGeo(g) { const u = users.get(g); if (!u || --u.n) return; users.delete(g); if (geos.get(u.id) !== g) g.dispose(); else trim(); }
 /** 主角穿成什么样：跟着底子等级走。换了装要叫一次 */
+export const playerSuit = () => gear?.k || '';
 export function dressPlayer(levels) {
   const k = JSON.stringify([levels?.hood, ...GEAR_IDS.map((id) => levels?.[id] | 0)]); if (gear?.k === k) return false; gear = { k, levels };
   for (const id of raw.keys()) if (id.startsWith('player', 1)) raw.delete(id);
@@ -105,29 +162,34 @@ function kitOf(key, q) {
   const { held, look } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
   if (row.ghost) return k;
   const name = row.id || row.kind;
-  if (neighbour(name)) { const prop = held || ({ guide: 'flag', sales: 'loupe', smith: 'scale' })[name];
-    wearNeighbour(k, name, q ? 0 : 1, row, prop); if (prop) withDetail(FAR, () => hold(k, prop, specOf(key), look)); return k; }
+  if (skinOf(row) || neighbour(name)) { const prop = held || ({ guide: 'flag', sales: 'loupe', smith: 'scale' })[name];
+    if (!skinOf(row)) wearNeighbour(k, name, q ? 0 : 1, row, prop); if (prop) withDetail(FAR, () => hold(k, prop, specOf(key), look, q > 0)); return k; }
   if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
 }
 const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint32Array(k.idx) });
 /** 现成角色的顶点：主角按装备拼，伙计按种类拿。主角专用的那几块骨头并到胸口、胯上，嘴和地也不借给它们 */
-function stock(row, q) {
-  const [kind, color] = row.stock, lod = toyTier.lod; let g; toyTier.lod = q ? .74 : .5; try { g = kind === 'player' ? buildHero({ ...gearPlan(gear?.levels || null), street: true }) : buildCharacter(kind, color, 0, false, true); } finally { toyTier.lod = lod; }
+function stock(row, q, kind, prop) {
+  const color = row.stock?.[1], lod = toyTier.lod, skin = skinned(kind); let g; toyTier.lod = q || skin ? .74 : .5; try { g = kind === 'player' ? buildHero({ ...gearPlan(gear?.levels || null), street: true }) : buildCharacter(kind, color, 0, false, true); } finally { toyTier.lod = lod; }
   const A = g.attributes, sh = g.userData.shade, n = sh ? sh[0] : g.index.count, si = new Uint16Array(A.skinIndex.array); for (let i = 0; i < si.length; i++) si[i] = (A.uv ? WORN[si[i]] : undefined) ?? PARENT[si[i]] ?? EXTRA[si[i]] ?? (si[i] === 16 ? 1 : si[i]);
-  const out = { pos: A.position.array, nor: A.normal.array, col: A.color.array, pbr: A.pbr.array, si, sw: A.skinWeight.array, idx: new Uint32Array(g.index.array.slice(0, n)), shade: sh ? g.index.array.slice(sh[0], sh[0] + sh[1]) : null }; if (A.uv) { out.uv = A.uv.array; out.mat = g.userData.mat; } g.dispose(); return out;
+  let out = { pos: A.position.array, nor: A.normal.array, col: A.color.array, pbr: A.pbr.array, si, sw: A.skinWeight.array, idx: new Uint32Array(g.index.array.slice(0, n)), shade: sh ? g.index.array.slice(sh[0], sh[0] + sh[1]) : null }; if (A.uv) { out.uv = A.uv.array; out.mat = g.userData.mat;
+    const suit = kind === 'player' ? playerSuit() : '';
+    if (!q) out = distant(out, kind + suit, prop);
+    out = { ...out, print: printOf(kind, row, out.mat, suit) };
+  }
+  g.dispose(); return out;
 }
-const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) => { const o = new T(x.length + y.length); o.set(x); o.set(y, x.length); return o; }, n = a.pos.length / 3, idx = new Uint32Array(a.idx.length + b.idx.length); idx.set(a.idx); for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n; return { pos: cat(a.pos, b.pos), nor: cat(a.nor, b.nor), col: cat(a.col, b.col), pbr: cat(a.pbr, b.pbr), si: cat(a.si, b.si, Uint16Array), sw: cat(a.sw, b.sw), idx, shade: a.shade, ...(a.uv ? { uv: cat(a.uv, blank(b.pos.length / 3)), mat: a.mat } : null) }; };
+const join = (a, b) => { if (!b.idx.length) return a; const cat = (x, y, T = F) => { const o = new T(x.length + y.length); o.set(x); o.set(y, x.length); return o; }, n = a.pos.length / 3, idx = new Uint32Array(a.idx.length + b.idx.length); idx.set(a.idx); for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n; return { pos: cat(a.pos, b.pos), nor: cat(a.nor, b.nor), col: cat(a.col, b.col), pbr: cat(a.pbr, b.pbr), si: cat(a.si, b.si, Uint16Array), sw: cat(a.sw, b.sw), idx, shade: a.shade, ...(a.uv ? { uv: cat(a.uv, blank(b.pos.length / 3)), mat: a.mat, print: a.print } : null) }; };
 /** 一个人的顶点数据。q 0 远处 / 1 近处；peek 只看缓存里有没有 */
 export function dataOf(key, q = 0, peek = false) {
   const id = q + key, had = raw.get(id); if (had) { raw.delete(id); raw.set(id, had); return had; } if (peek) return null;
-  const row = rowOf(key); let d; if (row.stock && !row.ghost) { d = stock(row, q); d = join(d, pack(kitOf(key, q))); } else { d = pack(kitOf(key, q)); if (!row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; if (neighbour(row.id || row.kind)) wearNeighbour(s, row.id || row.kind, 2, row); else withDetail(q ? SHADE : BLOB, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
+  const row = rowOf(key), kind = skinOf(row) || row.stock?.[0]; let d; if (kind && !row.ghost) { const prop = pack(kitOf(key, q)); d = join(stock(row, q, kind, prop.idx.length), prop); } else { d = pack(kitOf(key, q)); if (!row.ghost) { const s = new Kit({ ao: 0 }); s.si = []; s.sw = []; if (neighbour(row.id || row.kind)) wearNeighbour(s, row.id || row.kind, 2, row); else withDetail(q ? SHADE : BLOB, () => person(s, row)); const n = d.pos.length / 3, w = pack(s); d.cast = w; d.shade = w.idx.map((i) => i + n); } }
   raw.set(id, d); if (raw.size > STREET.keepRaw) raw.delete(raw.keys().next().value); return d;
 }
 /** 近处用的几何（带投影替身），缓存共享，别 dispose。peek 只看建过没有 */
 export function geoOf(key, q = 1, peek = false) {
   const id = q + key; let g = geos.get(id); if (g) { geos.delete(id); geos.set(id, g); return g; } if (peek) return null; const d = dataOf(key, q); raw.delete(id); const v = d.cast ? [d, d.cast] : [d], cat = (n, T = F) => { const o = new T(v.reduce((s, x) => s + x[n].length, 0)); let k = 0; for (const x of v) { o.set(x[n], k); k += x[n].length; } return o; };
   g = new THREE.BufferGeometry(); for (const [n, a, s, T] of [['pos', 'position', 3], ['nor', 'normal', 3], ['col', 'color', 3], ['pbr', 'pbr', 3], ['si', 'skinIndex', 4, Uint16Array], ['sw', 'skinWeight', 4]]) g.setAttribute(a, new THREE.BufferAttribute(cat(n, T), s));
-  if (d.uv) { g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2)); g.userData.mat = d.mat; }
+  if (d.uv) { g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2)); dressGeo(g, d.print); }
   const sh = d.shade || [], idx = new Uint32Array(d.idx.length + sh.length); idx.set(d.idx); idx.set(sh, d.idx.length); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (sh.length) { g.setDrawRange(0, d.idx.length); g.userData.shade = [d.idx.length, sh.length]; } g.userData.shared = true;
   geos.set(id, g); trim(g); return g;
 }

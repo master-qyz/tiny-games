@@ -7,13 +7,16 @@ const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setA
 globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
 globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
 const { PerspectiveCamera, Mesh } = await import('three');
-const { createCharacter, primeFaces } = await import('../src/art/characters.js'), { cast } = await import('../src/art/characterCast.js');
+await import('../src/art/cast3/bank.js'); // 游戏里由街景和抢劫各自登记，单测先叫齐
+const { createCharacter, primeFaces } = await import('../src/art/characters.js'), { cast, skinned } = await import('../src/art/characterCast.js');
 const { B, BONES, REST } = await import('../src/art/characterKit.js'), { toyTier } = await import('../src/art/toyShader.js');
 const { dataOf, dressPlayer } = await import('../src/street/people/looks.js');
 const { EXPRESSIONS, FACE } = await import('../src/data/tune/face.js');
 const draw = g => Math.min(g.drawRange.count, g.index.count) / 3;
 const run = (a, st) => { for (let i = 0; i < 24; i++) a.animate(1 / 60, st); a.root.updateMatrixWorld(true); };
 const setup = (kind, lod = 1, seed = 1) => { toyTier.lod = lod; return createCharacter({ kind, seed }); };
+// ?oldMates 的旧衣服还在用。单独跑旧模型的零件、细头和镜片检查，再对新衣服检查实际的网格和骨头。
+function oldMates(t) { const saved = cast.skin; cast.skin = false; t.after(() => { cast.skin = saved; }); }
 const kit = v => Object.fromEntries('backpack gloves exo shoes jammer flash vest jack drill'.split(' ').map((k, i) => [k, v[i]]));
 const levels = [[0,0,0,0,0,0,0,0,0], [1,1,0,1,0,0,0,0,0], [4,4,1,1,0,0,1,0,1], [8,4,4,4,1,1,1,1,1], [8,7,8,8,4,3,2,1,1], [12,10,12,8,10,5,4,1,1]].map(kit);
 test('原骨架、站高和面宽', () => {
@@ -25,7 +28,7 @@ test('原骨架、站高和面宽', () => {
   for (const [a, b] of g.userData.parts.head) for (let i = a; i < b; i++) { w = Math.max(w, Math.abs(p.getX(i))); h = Math.max(h, p.getY(i)); }
   assert.ok(w * 2 <= .67 && Math.abs(h - 1.966) < .002, [w, h].join());
 });
-for (const [kind, caps] of [['player', [6100, 5900, 5700, 440]], ['guard', [5000, 2600, 1600, 220]]]) {
+for (const [kind, caps] of [['player', [6100, 5900, 5700, 440]], ['guard', [3300, 3300, 3300, 483]]]) {
   test(kind + ' 三档各一张网，投影只切绘制区间，所有权重和为一', () => {
     for (let [j, q] of [1, .74, .5].entries()) {
       const { mesh: m } = setup(kind, q), g = m.geometry, { skinWeight: w, skinIndex: idx } = g.attributes;
@@ -39,7 +42,8 @@ for (const [kind, caps] of [['player', [6100, 5900, 5700, 440]], ['guard', [5000
       for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-6);
     }
   });
-  test(kind + ' 镜头凑近换细头，拉远换回来；平时不拼，收场时两份一起放', () => {
+  test(kind + ' 镜头凑近换细头，拉远换回来；平时不拼，收场时两份一起放', (t) => {
+    if (kind === 'guard') oldMates(t);
     for (const q of [1, .74, .5]) {
       const a = setup(kind, q), m = a.mesh, g = m.geometry, n = draw(g), cam = new PerspectiveCamera(40, 1), look = (d) => { a.root.updateMatrixWorld(true); cam.position.set(0, 1.35, d); cam.updateMatrixWorld(true); m.onBeforeRender(null, null, cam); a.animate(1 / 60); };
       const twin = new Mesh(g); m.add(twin); look(12); assert.equal(m.geometry, g, '远处用省面的');
@@ -70,10 +74,10 @@ test('撞墙后先挤脸再转圈，脱离后放松。保安醒来会瞪眼', ()
   run(p, { bump: { holdK: .001 } }); assert.ok(b[B.upper].scale.y < .01 && b[B.jaw].rotation.x < .01);
   run(p, { grabbed: true, stun: true }); assert.ok(b[B.upper].scale.y < .01 && b[B.jaw].rotation.x > .15);
   const g = setup('guard'), eye = g.mesh.skeleton.bones[B.upper];
-  run(g, { duty: 'nap' }); assert.ok(eye.scale.y < .5); run(g, { duty: 'alert' }); assert.ok(eye.scale.y > 1);
-  run(g, { duty: 'chase', elapsed: 5 }); assert.ok(eye.scale.y < 1); run(g, { stun: true }); assert.ok(g.mesh.skeleton.bones[B.eyes].scale.z < 0);
+  run(g, { duty: 'nap' }); assert.ok(eye.scale.y > .9); run(g, { duty: 'alert' }); assert.ok(eye.scale.y < .01 && g.mesh.skeleton.bones[B.jaw].rotation.x > .2);
+  run(g, { duty: 'chase', elapsed: 5 }); assert.ok(eye.scale.y < .01); run(g, { stun: true }); assert.ok(eye.scale.y > .5);
 });
-test('六套试装、换色、满包和街上二十骨', () => {
+test('六套试装、换色、满包和街上二十七骨', () => {
   const a = setup('player'), ranks = new Set();
   for (const gear of levels) {
     const colors = new Set();
@@ -84,20 +88,48 @@ test('六套试装、换色、满包和街上二十骨', () => {
       for (const id of ['head', 'backpack', 'vest', 'shoes', 'gloves', 'tail']) assert.ok(g.userData.parts[id]?.length);
     }
     assert.equal(colors.size, 3); dressPlayer(gear);
-    for (const q of [0, 1]) assert.ok(dataOf('player', q).si.every(x => x < 27));
+    for (const q of [0, 1]) { const g = dataOf('player', q); assert.ok(g.si.every(x => x < 27)); if (!q) assert.ok(g.idx.length <= 1500 * 3); }
   }
   assert.equal(ranks.size, 5);
 });
-test('旧模型开关互不污染，同一种子复现同一肤色', () => {
+test('旧模型开关互不污染，同一种子复现同一肤色', (t) => {
   for (const kind of ['player', 'guard']) {
     const a = setup(kind).mesh.geometry;
     try { cast.on = false; assert.ok(draw(setup(kind).mesh.geometry) > draw(a)); } finally { cast.on = true; }
     assert.deepEqual(setup(kind).mesh.geometry.attributes.color.array, a.attributes.color.array);
   }
+  assert.deepEqual(setup('guard', 1, 2).mesh.geometry.attributes.color.array, setup('guard', 1, 6).mesh.geometry.attributes.color.array); oldMates(t);
   assert.notDeepEqual(setup('guard', 1, 2).mesh.geometry.attributes.color.array, setup('guard', 1, 6).mesh.geometry.attributes.color.array);
 });
 
-test('伙计的四档头和投影各换一次，老街二十骨，表情只动骨骼', async () => {
+// 同一个角色在银行和老街里都要看。新模型眼镜在图里，凑近仍是原来那张网，老装束照旧检查分档的头和镜片。
+function mate(kind, key, faces, bust) {
+  for (const lod of [.5, .74, 1]) {
+    const a = setup(kind, lod), m = a.mesh, far = m.geometry, n = draw(far);
+    assert.ok(n > 0 && n <= 3300 && !a.lens); if (bust) { const b = bust(kind); assert.ok(b.geometry.attributes.position.count && !b.children.length); }
+    for (const close of [false, true]) {
+      if (close) a.closeUp();
+      const g = m.geometry, w = g.attributes.skinWeight, buffers = [g.index, ...Object.values(g.attributes)], snap = buffers.map(v => [v.array, v.version, v.array.slice()]);
+      assert.equal(draw(g), n); assert.deepEqual(g.index.array, far.index.array); assert.deepEqual(g.attributes.uv.array, far.attributes.uv.array);
+      assert.ok(m.isSkinnedMesh && m.material.map && !g.groups.length && m.children.every(c => c.isBone));
+      for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-6);
+      if (lod > .5) {
+        m.onBeforeShadow(null, null, null, null, g); assert.equal(g.drawRange.start, n * 3); assert.ok(draw(g) > 0 && draw(g) < n); assert.equal(g.drawRange.count + g.drawRange.start, g.index.count);
+        m.onAfterShadow(null, null, null, null, g); assert.equal(g.drawRange.start, 0); assert.equal(draw(g), n);
+      }
+      const cam = new PerspectiveCamera(); cam.userData.cullKey = 'reflect'; m.onBeforeRender(null, null, cam, g); m.onAfterRender(null, null, cam, g); assert.equal(draw(g), n);
+      for (const face of Object.keys(faces)) { run(a, { face }); const bad = m.skeleton.bones.flatMap((o, i) => o.matrixWorld.elements.every(Number.isFinite) ? [] : [i]); assert.deepEqual(bad, [], kind + ' ' + face + ' 坏骨头 ' + bad.join()); }
+      buffers.forEach((v, j) => { assert.equal(v.array, snap[j][0]); assert.equal(v.version, snap[j][1]); assert.deepEqual(v.array, snap[j][2]); });
+    }
+  }
+  for (const q of [0, 1]) { const g = dataOf(key, q); assert.ok(g.uv && g.si.every(x => x < 27)); assert.ok(g.idx.length <= 3 * (q ? 3300 : 1500)); }
+}
+test('新伙计、安保和街坊：银行三档、老街远近，表情怎么换都没有坏骨头', async () => {
+  const { bust } = await import('../src/art/kitCrew.js');
+  for (const [kind, key, faces, top] of [['muscle', 'bear', EXPRESSIONS], ['smith', 'raccoon', EXPRESSIONS], ['hacker', 'hacker', FACE.hacker.poses, bust], ['driver', 'driver', FACE.driver.poses, bust], ['swat', 'swat', FACE.swat.poses, bust]]) { assert.ok(skinned(kind), kind); mate(kind, key, { ...EXPRESSIONS, ...faces }, top); }
+});
+test('旧伙计的四档头和投影各换一次，老街二十骨，表情只动骨骼', async (t) => {
+  oldMates(t);
   assert.ok(cast.on);
   for (const [kind, key] of [['muscle', 'bear'], ['smith', 'raccoon']]) {
     const read = async (id) => (await import('../src/art/gpt/' + key + id + '.js')).default;
@@ -173,7 +205,8 @@ test('兔子仰头，脖子和领子之间没有缝', async () => {
 });
 
 const glasses = ['hacker', 'driver', 'swat'];
-test('镜片跟头换档，低档实色，老街和车窗不丢眼睛，倒影和投影只切范围', async () => {
+test('旧镜片跟头换档，低档实色，老街和车窗不丢眼睛，倒影和投影只切范围', async (t) => {
+  oldMates(t);
   const { bust } = await import('../src/art/kitCrew.js');
   for (const kind of glasses) {
     const read = async (id) => (await import('../src/art/gpt/' + kind + id + '.js')).default;
@@ -206,13 +239,13 @@ test('镜片跟头换档，低档实色，老街和车窗不丢眼睛，倒影�
     for (const q of [0, 1]) assert.ok(dataOf(kind, q).si.every(x => x < 27));
   }
 });
-test('特警八种执勤表情，黑客露眼，车神推镜', () => {
+test('特警八种执勤表情，旧款黑客露眼，车神推镜', (t) => {
   const face = (st) => { const a = setup('swat'); run(a, st); return [B.ear, B.eyes, B.jaw, B.upper, B.lower, B.lipL, B.lipR, B.browL, B.browR].flatMap(i => a.mesh.skeleton.bones[i].matrix.elements); };
   const seen = new Set();
   for (const [duty, elapsed, name] of [['idle', 0, 'idle'], ['patrol', 1, 'scan'], ['windup', 0, 'wide'], ['alert', 0, 'scream'], ['stun', .1, 'splat'], ['stun', 1, 'dizzy'], ['enter', 0, 'grin'], ['lunge', 0, 'roar']]) {
     const v = face({ duty, elapsed, stun: duty === 'stun' }); assert.deepEqual(v, face({ face: name })); seen.add(v.join());
   }
-  assert.equal(seen.size, 8);
+  assert.equal(seen.size, 8); oldMates(t);
   for (const [kind, action] of [['hacker', 'listen'], ['driver', 'wave']]) {
     const a = setup(kind), anchor = a.lens.parent.position, [y, z] = FACE[kind].slide;
     run(a, { action }); assert.ok(Math.abs(anchor.y - BONES[B.ear][3] - y) < .001 && Math.abs(anchor.z - z) < .001);
@@ -262,14 +295,15 @@ test('探窗和扔东西时，手、耳朵和帽顶都能过侧窗上沿', async
     const E = { t: 0, run: { kit: { crew: [{ id }] } }, van: { model: { body: new Group() } }, dyn: { def: nop } };
     const driver = id === 'driver', mod = driver ? new Driver(E) : new United(E); mod.build();
     const seat = driver ? mod : mod.seats[0], m = seat.m, p = m.geometry.attributes.position;
-    assert.equal(m.children.length, +glasses.includes(id));
-    for (const swing of [0, .25, .5]) for (const t of [0, 1, 2]) {
+    assert.equal(m.children.length, 0); assert.ok(m.material.map && m.geometry.attributes.uv.count === p.count);
+    for (const swing of [0, .1, .15, .25, .4, .5, .75, 1]) for (const t of [0, .3, .8, 1, 1.5, 2]) {
       E.t = t;
       if (driver) { mod.up = swing; mod._sit(0); } else { seat.sw = swing; seat.up = 1; mod._sit(seat, 0); }
       m.updateWorldMatrix(true, false);
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
         if (Math.abs(Math.abs(v.x) - Math.abs(x)) < .02) assert.ok(v.y < 1.93, id + ' ' + v.y);
+        if (Math.abs(v.x) > .99) assert.ok(v.y >= 1.35, id + ' 胳膊从门板穿出来了 ' + v.y);
       }
     }
   }
@@ -309,7 +343,89 @@ test('触屏旁人的头、手和临时挂件跟原骨架走，单取耳尖也�
     assert.ok(ears[0].getWorldPosition(new Vector3()).equals(ears[1].getWorldPosition(new Vector3())));
   }
 });
-test('伸手够东西：旧身子、猫、兔子胳膊长短不同，手心都落在那一点上', async () => {
+test('伸手够东西：旧身子、猫、兔子胳膊长短不同，手心都落在那一点上', async (t) => {
   const { reach } = await import('../src/art/reach.js'), { Vector3 } = await import('three');
+  for (const kind of ['player','runner','guard','muscle','smith','hacker','driver','reader','courier','tourist','lady','teller','clerk','wang','granny','swat']) {
+    const c = setup(kind), b = c.mesh.skeleton.bones; run(c, {});
+    for (const [side,x] of [['L',1],['R',-1]]) {
+      const to = b[B['arm'+side]].getWorldPosition(new Vector3()).add(new Vector3(x*.05,-.06,.25));
+      assert.equal(reach(c,side,to.x,to.y,to.z),0); c.root.updateMatrixWorld(true);
+      const d = b[B['hand'+side]].localToWorld(new Vector3(0,['player','runner'].includes(kind) ? -.055 : 0,0)).distanceTo(to);
+      assert.ok(d < .012, kind+' '+side+' 差 '+d);
+    }
+  }
+  oldMates(t);
   for (const kind of ['player', 'runner', 'guard']) { const a = setup(kind), b = a.mesh.skeleton.bones; run(a, {}); for (const [s, x] of [['L', 1], ['R', -1]]) { const S = b[B['arm' + s]].getWorldPosition(new Vector3()), to = S.clone().add(new Vector3(x * .05, -.06, .25)); assert.equal(reach(a, s, to.x, to.y, to.z), 0); a.root.updateMatrixWorld(true); const d = b[B['hand' + s]].localToWorld(new Vector3(0, -.055, 0)).distanceTo(to); assert.ok(d < .012, `${kind} ${s} 差 ${(d * 100).toFixed(1)} 厘米`); } }
+});
+
+test('新伙计、安保和顾客三档都只画一张网，近看不换头，表情和投影不重传顶点', () => {
+  for (const kind of 'guard swat muscle smith hacker driver teller clerk granny reader courier lady tourist wang'.split(' ')) for (const q of [1, .74, .5]) {
+    const c = setup(kind, q), m = c.mesh, g = m.geometry, n = draw(g), { skinWeight: w, skinIndex: idx } = g.attributes;
+    assert.ok(c.skin && !c.lens && m.material.map && !Array.isArray(m.material) && !g.groups.length);
+    assert.ok(n > 0 && n <= 3300, kind + ' ' + n); assert.equal(m.skeleton.bones.length, 36);
+    assert.ok(idx.array.every(i => i < BONES.length) && w.array.every(x => x >= 0 && x <= 1));
+    for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-6);
+    const attrs = [g.index, ...Object.values(g.attributes)], snap = attrs.map(x => [x.array, x.version, x.array.slice()]);
+    c.closeUp(); assert.equal(m.geometry, g);
+    if (q > .6) {
+      m.onBeforeShadow(null, null, null, null, g); assert.equal(g.drawRange.start, n * 3); assert.ok(draw(g) > 0 && draw(g) < n);
+      m.onAfterShadow(null, null, null, null, g); assert.equal(g.drawRange.start, 0); assert.equal(draw(g), n);
+    }
+    const moods = new Set();
+    for (const face of Object.keys(EXPRESSIONS)) {
+      run(c, { face }); const b = m.skeleton.bones; assert.ok(b.every(v => v.matrixWorld.elements.every(Number.isFinite)), kind);
+      moods.add(b.slice(B.browL,B.shL1).map(v => v.matrix.elements.join()).join());
+    }
+    assert.equal(moods.size, Object.keys(EXPRESSIONS).length);
+    [g.index, ...Object.values(g.attributes)].forEach((v,i) => { assert.equal(v.array,snap[i][0]); assert.equal(v.version,snap[i][1]); assert.deepEqual(v.array,snap[i][2]); });
+  }
+});
+test('新身材搬货：双拳分列金条或画框两侧，肩上的手托袋底，推拉时两手落在横把上', async () => {
+  const { Vector3 } = await import('three'), { lootMesh } = await import('../src/art/loot.js'), { scan } = await import('./clip/meter.js');
+  for (const kind of ['muscle','smith','hacker','driver','guard']) {
+    const ch = setup(kind), b = ch.mesh.skeleton.bones;
+    for (const carry of ['stack','two','shoulder','push','pull']) {
+      for (let i=0;i<4;i++) run(ch,{carry});
+      const sack = carry === 'shoulder', at = ch.anchors[sack?'shoulder':'hands'].getWorldPosition(new Vector3()), label = kind+' '+carry;
+      for (const sign of sack ? [-1] : [-1,1]) {
+        const p = b[sign>0 ? B.handL : B.handR].getWorldPosition(new Vector3()).sub(at), x = p.x*sign;
+        if (sack) assert.ok(p.length()<.24 && p.y<0 && p.y>-.12,label);
+        else if (carry==='two') assert.ok(x>.21 && x<.4 && p.y>.25 && p.y<.43 && p.z<-.05 && p.z>-.14,label);
+        else if (carry==='stack') assert.ok(x>.2 && x<.28 && p.y>0 && p.y<.13 && Math.abs(p.z)<.08,label);
+        else assert.ok(x>.14 && x<.23 && Math.abs(p.z)<.015 && Math.abs(at.y+p.y-(carry==='push'?1.12:.89))<.015,label);
+      }
+      if (carry==='push'||carry==='pull') continue;
+      const goods=[];
+      for (let i=0;i<(carry==='stack'?7:1);i++) { const o=lootMesh(sack?'coin':carry==='two'?'painting':'gold'); o.position.copy(at); o.position.y+=.13*i; ch.root.add(o); goods.push(o); }
+      for (const h of scan(ch.root,{})) if (h.deep) assert.match(h.part,/^(hand|fore)[LR]$/,label+' '+h.part);
+      ch.root.remove(...goods);
+    }
+  }
+});
+test('看报的捏两边，拎包的抓提梁，撒手那一帧道具留在原地', async () => {
+  const { Vector3, Group } = await import('three'), { People, civilianItem, gripItem } = await import('../src/heist/people.js'), { register } = await import('../src/art/gpt/index.js');
+  for (const [kind,x,y,z] of [['reader',.485,-.04,.051],['granny',.188,.22,-.038],['lady',.212,.216,-.064]]) {
+    register((await import('../src/art/gpt/folk_cast_'+kind+'.js')).default);
+    const ch=setup(kind), item=civilianItem(ch), root=new Group(), m=item.m;
+    root.add(ch.root); ch.root.rotation.y=1.2; ch.root.position.set(2,0,3);
+    for (let i=0;i<4;i++) {
+      run(ch,{pose:item.pose,rate:Infinity}); gripItem(ch,item);
+      for (const s of [-1,1]) {
+        const hand=ch.mesh.skeleton.bones[s>0?B.handL:B.handR].getWorldPosition(new Vector3());
+        assert.ok(m.worldToLocal(hand).distanceTo(new Vector3(kind==='reader'?-s*x:s*x,y,z))<.012,kind+' '+hand.toArray());
+      }
+    }
+    const p=m.getWorldPosition(new Vector3()), air=[]; People.prototype._toss.call({air,root},{i:1,item});
+    assert.equal(air[0],item); assert.equal(m.parent,root); assert.ok(!item.on && m.getWorldPosition(new Vector3()).distanceTo(p)<1e-6);
+  }
+});
+test('撞衫的人另有四身衣服，原图不受影响，同一个人再进场不会沿用上一个人的衣服', async () => {
+  const { skinMat } = await import('../src/art/castSkin.js'), copies = new Set();
+  for (const [kind, n] of [['teller', 2], ['clerk', 3], ['tourist', 2]]) {
+    const base = skinMat(kind, 'game').map, sheet = base.image = Object.assign(el(), { width: 512, height: 512 }), cloth = (outfit) => createCharacter({ kind, seed: 2, outfit }).mesh.material;
+    assert.equal(cloth(0).map, base);
+    for (let i = 1; i < n; i++) { const m = cloth(i); copies.add(m.map); assert.notEqual(m.map, base); assert.notEqual(m.map.image, sheet); assert.equal(m.map.image.width, 512); assert.equal(base.image, sheet); assert.equal(m.userData.skin, kind); assert.equal(cloth(i), m); assert.equal(cloth(0).map, base); }
+    assert.equal(cloth(n).map, base);
+  }
+  assert.equal(copies.size, 4);
 });

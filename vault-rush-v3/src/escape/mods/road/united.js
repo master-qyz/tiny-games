@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { ROAD, VAN_WINDOW as WIN } from '../../../data/tune.js';
 import { clamp, damp } from '../../../core/util.js';
-import { suitFace, CREW_KIND as KIND } from '../../../art/characterCast.js';
+import { tuneOf } from '../../../art/castSkin.js';
+import { skinned, suitFace, CREW_KIND as KIND } from '../../../art/characterCast.js';
 import { bust, noodles, pillow, slipper } from '../../../art/kitCrew.js';
 
 const K = ROAD.united;
@@ -27,8 +28,8 @@ export default class RoadUnited {
     if (who.length) E.van.model.window?.(true); this.pool = STUFF.map((o) => o.pool);
     who.forEach((c, i) => {
       const [x, y, z, lean] = at[i], o = new THREE.Group(), kind = KIND[c.id] || 'runner', m = bust(kind), face = lean && suitFace(kind);
-      if (lean) m.scale.setScalar(face?.window ?? .68);
-      const [inset, dip] = face && WIN.fit[kind] || [0, 0];
+      const [inset, dip, size] = lean && skinned(kind) && tuneOf(kind).window || face && WIN.fit[kind] || [0, 0];
+      if (lean) m.scale.setScalar(size ?? face?.window ?? .68);
       m.rotation.set(0, Math.PI, 0); o.add(m); o.position.set(x, y, z); E.van.model.body.add(o); this.seats.push({ o, m, x: x + Math.sign(lean) * inset, y, z, lean, dip, shift: face ? WIN.shift : 0, ph: i * 2.1, up: 0, sw: 0 }); this._sit(this.seats[i], 0);
     });
   }

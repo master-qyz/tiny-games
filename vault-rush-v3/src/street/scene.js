@@ -21,7 +21,13 @@ import { ON_VAN } from '../data/gear.js';
 import { PLAZA, RELICS, SETS, SHOPS, SHOP_IDS } from '../data/street.js';
 import { STREET } from '../data/tune/street.js';
 import { ready } from '../data/ready.js';
-import { SHOP_AT, SHOTS } from '../data/town.js';
+import { streetKinds } from '../art/cast3/street.js';
+import { CREW_KIND } from '../art/characterCast.js';
+import { primeSkins } from '../art/castSkin.js';
+import { cast } from '../data/cast.js';
+import { HEAD } from '../data/headlines.js';
+import { NEW_CAST, PAST_CAST } from './show/photo.js';
+import { PHASES, SHOP_AT, SHOTS } from '../data/town.js';
 import { banks } from '../data/places.js';
 import { ensure } from '../game/night.js';
 import { crewList, fix } from '../game/kit.js';
@@ -89,7 +95,7 @@ export class StreetScene {
     this.el = h('div.st', { 'data-mode': 'enter' }); ui.screen.append(this.el); await this._build(); this.shape();
     this.talk = new Talk({ folk: this.folk, host: ui.hud, camera: this.lens, save: () => state.d, audio }); this.runner = this._runner(); this.hud = mountShell(this);
     this.offs = [state.bus.on('change', () => this._changed()), bind(this)]; const size = () => this._size(), qual = () => this.town?.quality(); engine.onResize.add(size); engine.onQuality.add(qual); this.offs.push(() => { engine.onResize.delete(size); engine.onQuality.delete(qual); });
-    this.cam.shot = 'over'; this._size(true); this._hum(); game.prefetch('heist'); audio.music(mode === 'title' ? 'title' : sum ? 'result' : 'hub', sum && !sum.ok ? .35 : .6); this._band();
+    this.cam.shot = 'over'; this._size(true); this._hum(); audio.music(mode === 'title' ? 'title' : sum ? 'result' : 'hub', sum && !sum.ok ? .35 : .6); this._band();
     if (mode === 'title') this._title(); else if ((this.show = show || owed(this.state.d)) && this._big(this.show)) { /* 大演出自己接着走 */ } else if (this.home) this._homecoming(); else this._free(mode === 'garage' ? { page: 'gear' } : {});
   }
   async prime() {
@@ -107,12 +113,22 @@ export class StreetScene {
   }
   /** 第一次整条搭起来，一帧一块；以后只换变了的 */
   async _build() {
-    const { engine, scene } = this, plan = planOf(this.live); if (!this.town) {
+    const { engine, scene, live, state: { d } } = this, plan = planOf(live);
+    // 揭幕前后两班都要算。街上的老秦和铁匠不是银行保安和浣熊，按外形认人，别按岗位名。
+    const low = this.folk?.low ?? !engine.tier, list = cast(live, live.street.snap, low ? PHASES[plan.tier - 1]?.low : null), names = new Set();
+    const add = (look) => { const kind = CREW_KIND[look] || (look === 'smith' ? 'blacksmith' : look.startsWith('n:') ? look.split(':')[1] : look); if (streetKinds.includes(kind)) names.add(kind); };
+    for (const p of list) add(p.look);
+    if (this.home) for (const p of cast(d)) add(p.look);
+    const photo = this.show === 'homecoming' || owed(d) ? NEW_CAST : !d.stat.runs ? PAST_CAST : [];
+    for (const p of photo) add(p.look);
+    for (const ed of [...d.street.news, this.home?.news]) { const shot = HEAD[ed?.id]?.shot; if (shot === 'heavy' || shot === 'crew') add('bear'); if (shot === 'crew') add('raccoon'); }
+    const skins = primeSkins(names);
+    if (!this.town) {
       this.light = new StreetLight(engine, scene); this.town = new Town({ engine, scene, light: this.light, onBell: () => this.mode !== 'title' && this.audio.play('catbell', { vol: .25 }) }); for (const k of this.town.build(plan)) { void k; await NAP(); }
       this.folk = new Folk({ low: !engine.tier, audio: this.audio }); scene.add(this.folk.group); this.town.extra = (ray) => this.folk.hit(ray); this.fx = new Particles(300); scene.add(this.fx.object); this.cam = new ShellCam(this.lens, { engine, tall: this.town.tall }); await this.town.atlas.refont?.(2500);
     } else { this.town.sync(plan); this.folk.settle(); }
     this.folk.doll.rig.trim = this.engine.mobile;
-    for (const _ of this.folk.cast(this.live)) { void _; await NAP(); } this.scene = this.street; this.camera = this.lens; this.light.enter(this.live.street.tier); this.light.dim(0); this.light.focus(null); park({ van: this.town.van }); const van = this.town.van; van.doors.open(0); van.setLoad?.(0); van.roofLoad?.(null); van.seat?.(null); this.folk.focus(0, 0, true);
+    await skins; for (const _ of this.folk.cast(live, { list })) { void _; await NAP(); } this.scene = this.street; this.camera = this.lens; this.light.enter(this.live.street.tier); this.light.dim(0); this.light.focus(null); park({ van: this.town.van }); const van = this.town.van; van.doors.open(0); van.setLoad?.(0); van.roofLoad?.(null); van.seat?.(null); this.folk.focus(0, 0, true);
   }
   _runner() {
     const { state } = this, hud = () => this.hud; return new Runner({

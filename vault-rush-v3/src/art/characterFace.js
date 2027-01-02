@@ -115,7 +115,8 @@ export function skinFace(b, kind, profile) {
   let wide = 0;
   return function face(dt, st, t, blink, talk = 0) {
     const name = mood(st, hero || profile && !profile.duty, profile), q = profile?.poses?.[name] || poses[name] || poses.idle, dazed = name === 'dizzy', breath = name === 'pant' ? Math.sin(t * F.breathe) * F.puff : 0;
-    for (let i = 0; i < a.length; i++) a[i] = damp(a[i], q[i], F.follow, dt);
+    // 特警原来的屏幕表只有眼眉七项，后半截不是嘴。保留巡逻、警觉的眼神，口型用通用表。
+    for (let i = 0; i < a.length; i++) a[i] = damp(a[i], profile?.screen && i >= 4 ? (poses[name] || poses.idle)[i] : q[i], F.follow, dt);
     // 晕的时候眼皮一沉一沉地往下耷
     const shut = blink && !dazed ? 1 : dazed ? SKIN.droop + SKIN.sway * Math.sin(t * F.daze) : 1 - a[3] < K.squint ? 0 : clamp(1 - a[3], 0, 1);
     for (const i of lids) { b[i].scale.y = Math.max(shut, .001); b[i].position.z = J[i][2] + (shut > .02 ? (1 - shut) * SKIN.lid.out : -SKIN.lid.in); }
