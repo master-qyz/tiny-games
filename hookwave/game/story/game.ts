@@ -27,13 +27,16 @@ export class Game {
   /** 海里停住，规则不走（上街、近镜头） */ still = false; /** 海慢下来几成：只许教新一手、浪尖上用 */ slow = 1;
   /** 机器人照它开船：想让人去哪儿、冲不冲；画面不看它 */ want: { x: number; z: number; r: number; dash?: boolean } | null = null;
   /** 存一次。画面那头接上 */ onSave: (s: Saved) => void = () => {};
+  /** 正在买卖：船上的鱼由那段戏摆，别的段先别碰 */ trading = false; private named = new Map<string, Play>();
   private play: Play | null = null; private side: Play[] = []; private lineN = 0; private order: Map<string, number>; private was = false; private slowK = 1;
   constructor(readonly world: World, readonly beats: Beat[], seed = 1, save?: Saved | null, at?: string) {
     this.order = new Map(beats.map((b, i) => [b.id, i])); this.save = save ?? fresh(beats[0]!.id); this.sea = new Sea1(world, seed); this.sea.raise([...FIRST, ...SECOND]); this.goto(at ?? this.save.at);
   }
   // ───── 走表 ─────
   /** 跳到这一格开头，把台子摆好 */
-  goto(id: string) { const b = this.beats[this.order.get(id) ?? 0]!; this.show = { ...blank(), shotN: this.show.shotN + 1 }; this.side = []; this.drive = this.want = null; this.still = false; this.slow = this.slowK = 1; const s = this.sea; s.clear(); s.s.schools.length = 0; s.stock = []; s.stand = s.haul = s.post = null; s.helm = true; s.breaks = s.rolling = false; s.raise([...FIRST, ...SECOND]); s.fit(this.save.gear); b.set(this); this.cue({ k: 'cut' }); this.enter(b); }
+  goto(id: string) { const b = this.beats[this.order.get(id) ?? this.before(id)]!; this.trading = false; this.named.clear(); this.show = { ...blank(), shotN: this.show.shotN + 1 }; this.side = []; this.drive = this.want = null; this.still = false; this.slow = this.slowK = 1; const s = this.sea; s.clear(); s.s.schools.length = 0; s.stock = []; s.stand = s.haul = s.post = null; s.helm = true; s.breaks = s.rolling = false; s.raise([...FIRST, ...SECOND]); s.fit(this.save.gear); b.set(this); this.cue({ k: 'cut' }); this.enter(b); }
+  /** 自由钓里「碰上才有」的那几格没有单独的开头：从它前头最近的那一格进 */
+  private before(id: string) { const sec = (t: string) => { const [m, s] = t.split(':').map(Number); return (m || 0) * 60 + (s || 0); }; let k = 0; this.beats.forEach((b, i) => { if (sec(b.id) <= sec(id)) k = i; }); return k; }
   private enter(b: Beat) { this.beat = b; this.t = 0; this.show.teach = { key: '', stick: null }; this.show.spots = []; this.want = null; this.slow = 1; this.save.at = b.id; this.cue({ k: 'beat', id: b.id }); this.onSave(this.save); this.play = b.run(this); }
   /** 推进一帧，返回海里走了多久 */
   tick(rdt: number, h: Hands): number {
@@ -42,7 +45,7 @@ export class Game {
     if (this.drive) { const d = this.drive, a = K + (h.look ?? 0), c = Math.cos(a), n = Math.sin(a); i.x = c * d.x - n * d.z; i.y = -n * d.x - c * d.z; i.dash = d.dash; } // 世界方向换成画面方向
     this.slowK += (this.slow - this.slowK) * (1 - Math.exp(-7 * rdt)); if (Math.abs(this.slowK - this.slow) < 0.01) this.slowK = this.slow; this.dt = this.still ? 0 : this.sea.tick(rdt * this.slowK, i); if (this.still) this.sea.ev = [];
     for (const a of Object.values(S.actors)) a.age += rdt; if (S.line && (S.line.t += rdt) > S.line.life) S.line = null; this.was = i.reel;
-    this.side = this.side.filter((p) => !p.next().done); const P = this.play; if (P?.next().done && this.play === P) { const n = this.beat.next?.(this) ?? this.beats[this.order.get(this.beat.id)! + 1]?.id; if (n) this.enter(this.beats[this.order.get(n)!]!); else this.play = null; } for (const q of S.spots) q.done = false; return this.dt;
+    this.side = this.side.filter((p) => !p.next().done); const P = this.play; if (P?.next().done && this.play === P) { const n = this.beat.next?.(this) ?? this.beats[this.order.get(this.beat.id)! + 1]?.id; const B = n ? this.beats[this.order.get(n) ?? -1] : null; if (B) this.enter(B); else this.play = null; } for (const q of S.spots) q.done = false; return this.dt;
   }
   get over() { return !this.play; }
   cue(c: Cue) { this.cues.push(c); }
@@ -50,6 +53,7 @@ export class Game {
   get boat() { return this.sea.s.boat; } get hooked() { return this.sea.s.hooked; } get rng() { return this.sea.rng; }
   // ───── 写戏用的词 ─────
   /** 同时演着的另一段；这一格完了它还会演完，除非 mute */ also(p: Play) { this.side.push(p); return p; } drop(p: Play | null | undefined) { if (p) this.side = this.side.filter((q) => q !== p); }
+  /** 起了名字的那种：同名的换掉旧的 */ as(name: string, p: Play) { this.drop(this.named.get(name)); this.named.set(name, p); return this.also(p); } end(name: string) { this.drop(this.named.get(name)); this.named.delete(name); }
   *wait(sec: number): Play { for (let t = 0; t < sec; t += this.rdt) yield; }
   /** 等到它成；most 秒还没成也往下走（给 most 的时候才有） */ *until(ok: () => unknown, most = Infinity): Play { for (let t = 0; t < most; t += this.rdt) { yield; if (ok()) return; } }
   /** sec 秒里把 k 从 0 推到 1 */ *over_(sec: number, f: (k: number, raw: number) => void, e = ease): Play { for (let t = 0; t < sec; t += this.rdt) { f(e(clamp(t / sec)), t / sec); yield; } f(1, 1); }
@@ -66,15 +70,19 @@ export class Game {
   face(l: Lang | null, d: Dong | null = null) { if (l) this.show.faces.lang = l; if (d) this.show.faces.dong = d; }
   /** 头一回教这一手吗；教过就记下 */ learnt(id: string) { return this.save.learnt.includes(id); } learn(id: string) { if (!this.learnt(id)) this.save.learnt.push(id); }
   thumb(key: '' | 'down' | 'up' | 'out') { this.show.teach.key = key; } lead(x: number, y: number, dash = false) { this.show.teach.stick = { x, y, dash }; } hush() { this.show.teach = { key: '', stick: null }; }
+  /** 摇杆上的拇指朝世界里这个方向推（镜头转到哪儿都对） */ point(dx: number, dz: number, dash = false) { const a = K + (this.hands.look ?? 0), c = Math.cos(a), n = Math.sin(a), l = Math.hypot(dx, dz) || 1; this.lead((c * dx - n * dz) / l, (-n * dx - c * dz) / l, dash); }
+  /** 手这会儿往世界里哪边推；没推是 null */ get push() { const h = this.hands, l = Math.hypot(h.x, h.y); if (l < 0.25) return null; const a = K + (h.look ?? 0), c = Math.cos(a), n = Math.sin(a); return { x: (c * h.x - n * h.y) / l, z: (-n * h.x - c * h.y) / l, k: l }; }
   /** 手停了 sec 秒就做一遍 f，一直没动就每隔 sec 秒再来一遍 */ *nag(sec: number, f: () => void): Play { for (let n = 1; ; ) { yield; if (this.idle < sec * n) { if (this.idle < sec) n = 1; continue; } n++; f(); } }
   /** 放一个要点、要拖的，等他做完 */
   *touch(q: Pick<Spot, 'id' | 'kind' | 'at'> & Partial<Spot>, move?: (q: Spot) => void): Play { const s: Spot = { r: 110, k: 0, p: null, done: false, show: true, ...q }; this.show.spots.push(s); let ok = false; while (!ok) { yield; move?.(s); ok = s.done; } const A = this.show.spots, i = A.indexOf(s); if (i >= 0) A.splice(i, 1); }
   /** 船身（或者某件东西）坐标 → 世界坐标 */
-  spot(on: 'me' | Thing, x: number, y: number, z: number): V3 { const b = this.boat, p = on === 'me' ? { x: b.x, y: b.y, z: b.z, yaw: b.yaw } : this.put(on), c = Math.cos(p.yaw), n = Math.sin(p.yaw); return [p.x + c * x + n * z, p.y + y, p.z - n * x + c * z]; }
+  spot(on: 'world' | 'me' | Thing, x: number, y: number, z: number): V3 { if (on === 'world') return [x, y, z]; const b = this.boat, p = on === 'me' ? null : this.put(on), [px, py, pz, a] = p ? [p.x, p.y, p.z, p.yaw] : [b.x, b.y, b.z, b.yaw], c = Math.cos(a), n = Math.sin(a), q: V3 = [px + c * x + n * z, py + y, pz - n * x + c * z]; return p && p.on !== 'world' ? this.spot(p.on, ...q) : q; }
   /** 一个人从这儿跳到那儿（世界坐标），落地以后就站在世界里 */
   *leap(w: Who, to: V3, yaw: number, sec = 0.7, up = 1.4): Play { const a = this.who(w), f: V3 = a.on === 'world' ? [a.x, a.y, a.z] : this.spot(a.on, a.x, a.y, a.z), y0 = a.on === 'me' ? a.yaw + this.boat.yaw : a.yaw; a.on = 'world'; yield* this.over_(sec, (k) => { a.x = lerp(f[0], to[0], k); a.z = lerp(f[2], to[2], k); a.y = lerp(f[1], to[1], k) + up * 4 * k * (1 - k); a.yaw = y0 + wrapPi(yaw - y0) * k; }, (k) => k); }
   /** 别人掌舵：一点一点开过去。gas 油门，near 到多近算到 */
   *go(pts: [number, number][], gas = 0.3, near = 4): Play { for (const [x, z] of pts) while (this.dist(x, z) > near) { const b = this.boat, l = Math.hypot(x - b.x, z - b.z) || 1; this.drive = { x: ((x - b.x) / l) * gas, z: ((z - b.z) / l) * gas }; yield; } this.drive = null; }
+  /** 手一直在推，可老也靠不近（绕进死胡同、给石头挡住了）：暗一下，挪到近处接着来。愣着不动的不算 */
+  *astray(to: () => { x: number; z: number }, home: () => [x: number, z: number, yaw: number], sec = 35): Play { let best = Infinity, t = 0; for (;;) { yield; const p = to(), d = this.dist(p.x, p.z); if (d < best - 4 || d < 22) { best = Math.min(best, d); t = 0; } else if (this.idle < 0.5) t += this.rdt; if (t < sec) continue; yield* this.dark(0.4); this.sea.calm(); this.sea.put(...home()); this.cue({ k: 'cut' }); best = Infinity; t = 0; yield* this.light(0.5); } }
   /** 稳稳停住 */ *halt(k = 2.5): Play { this.drive = null; this.sea.haul = { vx: 0, vz: 0, k }; yield* this.until(() => this.boat.speed < 0.4, 3); this.sea.haul = null; }
   /** 把鱼圈在这一小片里慢慢转，等人来钓；咬钩以后就不管了 */
   *pin(f: FishState, x: number, z: number, r = 1.6): Play { let a = 0; while (f.mood === 'roam' && this.sea.s.fish.includes(f)) { a += (0.9 / r) * this.dt; const tx = x + Math.cos(a) * r, tz = z + Math.sin(a) * r, k = 1 - Math.exp(-1.5 * this.dt), ox = f.x, oz = f.z; f.x += (tx - f.x) * k; f.z += (tz - f.z) * k; if (this.dt > 0) { f.vx = (f.x - ox) / this.dt; f.vz = (f.z - oz) / this.dt; } f.yaw = wrapPi(f.yaw + clamp(wrapPi(face(-Math.sin(a), Math.cos(a)) - f.yaw), -2 * this.dt, 2 * this.dt)); this.sea.lure(f); yield; } }
@@ -84,7 +92,9 @@ export class Game {
   // ───── 钱、鱼、家伙 ─────
   get coins() { return this.save.coins; } has(x: string) { return this.save.has.includes(x); } own(x: string) { if (!this.has(x)) this.save.has.push(x); }
   /** 船上的鱼一共值多少（不算留着不卖的） */ worth() { return this.save.hold.reduce((a, c) => a + (c.kept ? 0 : PRICE[c.sp] * c.n), 0); }
-  load(sp: Catch['sp'], n = 1, kept = false) { const h = this.save.hold, o = h.find((c) => c.sp === sp && !!c.kept === kept); if (o) o.n += n; else h.push(kept ? { sp, n, kept } : { sp, n }); }
+  /** 刚到手的是哪条（钓上来的、接住的） */ caught() { const e = this.saw('catch'); return e ? this.sea.s.fish.find((f) => f.id === e.id) ?? null : null; }
+  unload(sp: Catch['sp'], n: number) { const h = this.save.hold; for (const c of h) if (c.sp === sp && !c.kept && n > 1e-6) { const d = Math.min(n, c.n); c.n = Math.round((c.n - d) * 100) / 100; n -= d; } this.save.hold = h.filter((c) => c.n > 1e-6); }
+  load(sp: Catch['sp'], n = 1, kept = false) { const h = this.save.hold, o = h.find((c) => c.sp === sp && !!c.kept === kept); if (o) o.n = Math.round((o.n + n) * 100) / 100; else h.push(kept ? { sp, n, kept } : { sp, n }); }
   holds(sp: Catch['sp']) { return this.save.hold.reduce((a, c) => a + (c.sp === sp ? c.n : 0), 0); }
   /** 换上一样：旧的扔、静半秒、新的响。画面各格自己演，这里只改数 */ equip(w: keyof Gear) { this.save.gear[w] = 1; this.sea.fit({ [w]: 1 }); if (w === 'reel') this.show.hands.bigKey = true; if (w === 'motor') this.show.hands.wide = true; }
   // ───── 小银鱼 ─────

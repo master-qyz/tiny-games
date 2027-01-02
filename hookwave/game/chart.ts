@@ -28,8 +28,8 @@ export interface Wall { id: number; x: number; z: number; yaw: number; half: num
 const seg = (id: number, x0: number, z0: number, x1: number, z1: number, inX: number, inZ: number, top: number, w: number): Wall => { const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); let nx = dz / l, nz = -dx / l; const x = (x0 + x1) / 2, z = (z0 + z1) / 2; if (nx * (inX - x) + nz * (inZ - z) < 0) { nx = -nx; nz = -nz; } return { id, x, z, yaw: Math.atan2(-nx, -nz), half: l / 2, w, top }; };
 /** 头道浪：西口（剧情里翻的就是它）、东口 */
 export const FIRST: Wall[] = [seg(9001, -118, -204, -118, 78, 0, -60, 2.7, 5), seg(9002, 120, -214, 120, 54, 0, -60, 2.7, 5)];
-/** 第二道浪：西边正面，北边双峰岛和家岛中间，南边沙洲和糖沙嘴中间 */
-export const SECOND: Wall[] = [seg(9011, -470, -110, -390, -470, -200, -200, 6.3, 9), seg(9012, -196, -500, -118, -430, -200, -300, 6.3, 9), seg(9013, -400, 150, -226, 250, -250, 0, 6.3, 9)];
+/** 第二道浪：西南和南边一整面，从西边老远斜过来，绕过糖沙嘴背后往东去。翻过去就是外海，别的岛全在它里头 */
+export const SECOND: Wall[] = [seg(9011, -1600, 500, -450, 400, -400, 0, 6.3, 9), seg(9012, -450, 400, -150, 760, 0, 300, 6.3, 9), seg(9013, -150, 760, 1600, 860, 0, 300, 6.3, 9)];
 
 const big: Rock = { ...PILLAR, tall: true }, rocks = ROCKS.map((q) => Math.hypot(q.x - PILLAR.x, q.z - PILLAR.z) < 2 ? big : q);
 /** 给规则用的海图：没有内湾、搁浅小船、鲨鱼；界线不靠洋流靠浪 */

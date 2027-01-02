@@ -4,6 +4,7 @@ import { clamp, lerp } from '../../src/core/math';
 import type { FishState } from '../api';
 import { REEF, SPOT, TIP } from '../chart';
 import { face, type Game } from './game';
+import { brim, deckhand, shop } from './trade';
 import type { Beat, Play } from './types';
 
 const PI = Math.PI;
@@ -190,7 +191,7 @@ const b302: Beat = {
 
 // ───── 搭上伙 ─────
 /** 两个人一条船：左手出来了 */
-export function pair(g: Game, hour: number) { const S = g.show; Object.assign(S, { age: 'teen', hull: 'skiff', hour, music: 'sail', boom: null, boomAt: null, hud: true }); Object.assign(S.hands, { stick: 'on', key: true, any: false, bigKey: !!g.save.gear.reel, wide: !!g.save.gear.motor }); S.faces.on = true; g.sea.stand = null; g.sea.helm = true; g.who('dongci', { on: 'me', x: -0.2, y: 0.42, z: 1.86, yaw: 0, act: 'steer', hold: '', look: null }); g.put('slipper', { on: 'me', x: 0, y: 0.98, z: -2.35, yaw: 0, float: false }); }
+export function pair(g: Game, hour: number) { const S = g.show; Object.assign(S, { age: 'teen', hull: 'skiff', hour, music: 'sail', boom: null, boomAt: null, hud: true }); Object.assign(S.hands, { stick: 'on', key: true, any: false, bigKey: !!g.save.gear.reel, wide: !!g.save.gear.motor }); S.faces.on = true; g.sea.stand = null; g.sea.helm = true; g.as('deck', deckhand(g)); g.who('dongci', { on: 'me', x: -0.2, y: 0.42, z: 1.86, yaw: 0, act: 'steer', hold: '', look: null }); g.put('slipper', { on: 'me', x: 0, y: 0.98, z: -2.35, yaw: 0, float: false }); }
 /** 它一边逃一边等你：隔得远就慢下来，追得紧就快 */
 const tease = (g: Game, near = 11, far = 30, lo = 3, hi = 17) => () => { const q = g.show.silver, d = g.dist(q.x, q.z); return lerp(hi, lo, clamp((d - near) / (far - near))); };
 const b312: Beat = {
@@ -211,24 +212,24 @@ const b330: Beat = {
   set(g) { pair(g, 8); g.sea.put(-4, -166, 2.2); g.silver(-20, -156, 0.8); },
   *run(g) {
     const S = g.show, q = S.silver; S.hud = true; S.hands.key = false; g.also(g.drift(8.6, 20)); shoal(g); g.also(function* (): Play { for (;;) { const a = q.yaw; g.want = { x: q.x + Math.sin(a) * 5, z: q.z + Math.cos(a) * 5, r: 4 }; yield; } }());
-    const d = g.also(g.nag(3.5, () => { const k = face(q.x - g.boat.x, q.z - g.boat.z); g.also(function* (): Play { g.lead(Math.sin(k), Math.cos(k)); yield* g.until(() => Math.hypot(g.hands.x, g.hands.y) > 0.3, 1.5); g.show.teach.stick = null; }()); })); // 愣住了，拇指朝它那边推一下
+    const d = g.also(g.nag(3.5, () => { g.also(function* (): Play { g.point(q.x - g.boat.x, q.z - g.boat.z); yield* g.until(() => Math.hypot(g.hands.x, g.hands.y) > 0.3, 1.5); g.show.teach.stick = null; }()); })); // 愣住了，拇指朝它那边推一下
     yield* g.swim(WEAVE, tease(g, 10, 26, 0, 13)); g.drop(d); g.hush();
   },
 };
 const SHOAL = { x: 24, z: -116 };
 /** 湾中那一大片沙丁 */
-const shoal = (g: Game, n = 60) => { const s = g.sea; if (!s.s.schools.some((q) => q.id === 0)) { s.shoal(0, SHOAL.x, SHOAL.z, n); s.pen = { ...SHOAL, r: 11 }; g.put('fishboat', { on: 'world', x: SPOT.buyNear.x, y: 0, z: SPOT.buyNear.z, yaw: SPOT.buyNear.yaw, float: true }); g.who('boss', { on: 'fishboat', x: 0, y: 0.6, z: 0.4, yaw: PI / 2, act: 'sleep' }); } return s.s.schools.find((q) => q.id === 0)!; };
+const shoal = (g: Game, n = 60) => { const s = g.sea; if (!s.s.schools.some((q) => q.id === 0)) { s.shoal(0, SHOAL.x, SHOAL.z, n); s.pen = { ...SHOAL, r: 11 }; shop(g, SPOT.buyNear); } return s.s.schools.find((q) => q.id === 0)!; };
 const b400: Beat = {
   id: '4:00', name: '冲过沙丁群', kind: '带着走', why: '礁柱没拦住你们，它又从水底下溜进一大片沙丁里',
   set(g) { pair(g, 8.8); g.sea.put(-50, -119, -1.5); g.silver(-38, -119, -1.5); },
   *run(g) {
     const S = g.show, s = g.sea, q = S.silver, c = shoal(g); S.hud = true; S.hands.key = false; g.also(g.drift(9.6, 16)); let got = 0, dashed = 0;
     g.also(function* (): Play { for (;;) { const a = face(c.cx - g.boat.x, c.cz - g.boat.z), near = Math.hypot(c.cx - g.boat.x, c.cz - g.boat.z); g.want = { x: c.cx - Math.sin(a) * 14, z: c.cz - Math.cos(a) * 14, r: 2, dash: near < 46 }; yield; } }());
-    const t = g.also(function* (): Play { for (;;) { const a = face(c.cx - g.boat.x, c.cz - g.boat.z); if (!g.hands.dash) g.lead(Math.sin(a), Math.cos(a), true); else S.teach.stick = null; yield* g.until(() => g.hands.dash, 1.7); S.teach.stick = null; yield* g.until(() => !g.hands.dash, 1.4); } }());
+    const t = g.also(function* (): Play { for (;;) { if (!g.hands.dash) g.point(c.cx - g.boat.x, c.cz - g.boat.z, true); else S.teach.stick = null; yield* g.until(() => g.hands.dash, 1.7); S.teach.stick = null; yield* g.until(() => !g.hands.dash, 1.4); } }());
     // 它就在鱼群最前头，贴着那一片，眼看要溜
     const lead = g.also(function* (): Play { for (;;) { const a = face(c.cx - g.boat.x, c.cz - g.boat.z); yield* g.swim([[c.cx - Math.sin(a) * 9 + 3 * Math.sin(g.t), c.cz - Math.cos(a) * 9]], tease(g, 12, 40, 4, 16)); yield; } }());
     while (got < 6) { yield; for (const e of s.ev) if (e.k === 'scoop') got += e.n; } // 擦了个边：前头的又聚成一团，再冲
-    g.drop(t); g.drop(lead); s.gush = false; S.teach.stick = null; g.face('le'); g.put('icebox', { on: 'me', x: 0.34, y: 0.42, z: 0.5, k: 0, n: 1 }); g.also(g.over_(0.7, (k) => { g.put('icebox').k = k; })); if (!g.holds('sard')) g.load('sard', 1); // 不管冲得多歪，冰桶一定是满满一桶
+    g.drop(t); g.drop(lead); s.gush = false; S.teach.stick = null; g.face('le'); brim(g); // 不管冲得多歪，冰桶一定是满满一桶
     yield* g.wait(0.8);
   },
 };
@@ -236,7 +237,7 @@ const b400: Beat = {
 function bow(g: Game) { const a = g.ahead(13); return g.silver(a.x, a.z, g.boat.yaw); }
 const b430: Beat = {
   id: '4:30', name: '够得着了，甩！', kind: '写死', why: '冲过鱼群，它就在跟前',
-  set(g) { pair(g, 9.6); g.sea.put(30, -116, -1.57); shoal(g, 30); if (!g.holds('sard')) g.load('sard', 1); g.put('icebox', { on: 'me', x: 0.34, y: 0.42, z: 0.5, k: 1, n: 1 }); bow(g); },
+  set(g) { pair(g, 9.6); g.sea.put(30, -116, -1.57); shoal(g, 30); brim(g); bow(g); },
   *run(g) {
     const S = g.show, s = g.sea, q = S.silver, b = g.boat; if (!q.on) bow(g); S.hud = true; S.hands.key = true; g.face('xiao'); g.want = null;
     const run = g.also(function* (): Play { let w = 0; for (;;) { w += g.dt; const a = b.yaw + 0.25 * Math.sin(w * 0.8), r = 15, x = b.x - Math.sin(a) * r, z = b.z - Math.cos(a) * r, d = Math.hypot(x - q.x, z - q.z); yield* (function* () { const p = g.swim([[x, z]], clamp(d * 1.6, 3, 20)); p.next(); yield; })(); } }());
@@ -247,7 +248,7 @@ const b430: Beat = {
 };
 const b442: Beat = {
   id: '4:42', name: '鱼让鱼抢了', kind: '写死', why: '沙丁在钩上扑腾，把大家伙招来了',
-  set(g) { pair(g, 9.7); g.sea.put(34, -116, -1.57); shoal(g, 30); if (!g.holds('sard')) g.load('sard', 1); g.put('icebox', { on: 'me', x: 0.34, y: 0.42, z: 0.5, k: 1, n: 1 }); const a = g.ahead(13); on(g, g.sea.add('sard', a.x, a.z, { len: 0.32 })); },
+  set(g) { pair(g, 9.7); g.sea.put(34, -116, -1.57); shoal(g, 30); brim(g); const a = g.ahead(13); on(g, g.sea.add('sard', a.x, a.z, { len: 0.32 })); },
   *run(g) {
     const s = g.sea, S = g.show, h = g.hooked!; s.fast = h; let side = 1; { const a = g.ahead(22, 1.1); if (g.world.depth(a.x, a.z) < 3) side = -1; } const a = g.ahead(26, 1.1 * side), f = s.add('mahi', a.x, a.z, { len: 2 }); s.puppet = f; f.show = 0;
     yield* g.wait(0.5); g.face('jing'); for (let t = 0, v = 9; ; t += g.dt) { const dx = h.x - f.x, dz = h.z - f.z, d = Math.hypot(dx, dz), y = face(dx, dz); v = Math.min(22, v + 9 * g.dt); f.yaw = y; f.y = -1.6 + 1.2 * clamp(1 - d / 8); f.vx = -Math.sin(y) * v; f.vz = -Math.cos(y) * v; f.x += f.vx * g.dt; f.z += f.vz * g.dt; if (d < 1.2 || t > 5) break; yield; } // 一条两米的大鲯鳅斜着杀过来，一口叼住钩上的沙丁
@@ -259,7 +260,7 @@ const b442: Beat = {
 };
 const b502: Beat = {
   id: '5:02', name: '啪，线断了', kind: '剧情', why: '这根细线，提完那条船就起毛了，撑不住它',
-  set(g) { pair(g, 9.8); g.sea.put(34, -116, -1.57); shoal(g, 30); if (!g.holds('sard')) g.load('sard', 1); g.put('icebox', { on: 'me', x: 0.34, y: 0.42, z: 0.5, k: 1, n: 1 }); const a = g.ahead(13); on(g, g.sea.add('mahi', a.x, a.z, { len: 2 })); },
+  set(g) { pair(g, 9.8); g.sea.put(34, -116, -1.57); shoal(g, 30); brim(g); const a = g.ahead(13); on(g, g.sea.add('mahi', a.x, a.z, { len: 2 })); },
   *run(g) {
     const s = g.sea, f = g.hooked!; g.hush(); s.mock = null; s.cut(); f.bob = true; g.own('断'); g.show.hands.key = false; g.face('jing'); g.cue({ k: 'quake', v: 0.5 }); g.also(function* (): Play { const a = f.yaw; for (let t = 0; t < 4; t += g.dt) { s.mindOf(f).home = { x: f.x - Math.sin(a) * 40, z: f.z - Math.cos(a) * 40 }; yield; } s.remove(f); }());
     yield* g.wait(0.8); g.face('yao'); yield* g.tell('我的漂！');

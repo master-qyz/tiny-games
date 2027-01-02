@@ -40,7 +40,7 @@ export class Sea1 extends Sea {
   /** 浪墙 */ walls: Wall[] = []; /** 爬不上去正往下滑；滑过几回 */ slid = 0; stall = 0;
   /** 金枪鱼绕哪根柱子：中心、隔多远、拖多快、绕了几弧度、绕多少才松手 */ post: { x: number; z: number; r: number; tow: number; turned: number; last: number | null; side: number; one: number } | null = null;
   /** 先轻轻点几秒再咬的鱼；按早了几回 */ tease = new Map<number, number>(); early = 0;
-  /** 桶里最多装几条沙丁（落进船的那一下规则要问） */ room = 44;
+  /** 桶里还装得下几条沙丁 */ room = 10;
   /** 还没教过浪尖上那一手：一直当头一条鱼让着他，断得慢、海不慢、也不掀鱼 */ rookie = true;
   /** 甩竿对准这儿（教甩竿、朝小银鱼甩）；空着就照船头和影子自己找 */ aimAt: { x: number; z: number } | null = null;
   /** 牵着走的鱼：位置由分镜机每帧写好，规则不推它。头二十分钟里写死的那几回用 */ puppet: FishState | null = null;
@@ -91,11 +91,24 @@ export class Sea1 extends Sea {
   }
   private wasRed = false;
   /** 让着他：浪尖那一手没教过之前，都当头一条鱼 */ protected override get first() { return this.rookie; }
-  /** 猛拽先不放：头二十分钟教的十三手里没有它 */ protected override brew() { /* 攒不起来 */ }
+  /** 猛拽归金线轮：旧线轮从来攒不满 */ protected override brew(f: FishState, k: number) { const o = this.s.tug; if (!this.gear.reel || o.pow >= 1 || k <= 0 || f === this.fast) return; o.pow = Math.min(1, o.pow + k); if (o.pow >= 1) this.emit({ k: 'ripe', id: f.id }); }
   protected override fish(f: FishState, dt: number) {
     if (f === this.puppet) { f.t += dt; f.show = Math.min(1, f.show + dt * 2); return; } super.fish(f, dt);
+    if (this.hefty(f) && f === this.s.hooked && (f.mood === 'hooked' || f.mood === 'belly') && f.tired >= this.tame(f) && !this.low(f)) this.vault(f, dt);
     if (f === this.fast && f.mood === 'hooked' && f.tired >= this.tame(f)) { const b = this.s.boat, dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), v = Math.min(3, d - this.G.haul.near + 2.5); if (v > 0) { f.x += (dx / d) * v * dt; f.z += (dz / d) * v * dt; } } // 没劲了的就赖在够得着的地方等你，愣多久都行
   }
+  /** 太沉提不动、只能拿船接的：大鲯鳅、金枪鱼、星空鱼 */ hefty(f: FishState) { return f.sp === 'mahi' || f.sp === 'tuna' || f.sp === 'star'; }
+  /** 没劲了、也拽到跟前了：最后拼一下，高高蹿起来，落在船头正前。没接着，缓一口气再来一回 */
+  private vault(f: FishState, dt: number) {
+    const b = this.s.boat, m = this.mind.get(f.id)!, G = this.G, d = Math.hypot(f.x - b.x, f.z - b.z); if (d > G.haul.near + 1 || b.stun > 0 || b.air || this.s.soar) { this.gird = 0.7; return; } if ((this.gird -= dt) > 0) return; this.gird = 1.4;
+    const T = 1.9, run = Math.min(b.speed, 7) * T * 0.75, near = 8.2; for (const o of [0, 0.45, -0.45, 0.95, -0.95, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const a = b.yaw + o, x = b.x + fx(a) * (near + (o ? 0 : run)), z = b.z + fz(a) * (near + (o ? 0 : run)), vx = (x - f.x) / T, vz = (z - f.z) / T; if (Math.hypot(vx, vz) > 20 || this.w.depth(x, z) < 2 || this.s.rocks.some((c) => { for (let k = 0; k <= 1; k += 0.25) if (Math.hypot(lerp(f.x, x, k) - c.x, lerp(f.z, z, k) - c.z) < c.r + 1.5) return true; return false; })) continue;
+      this.mood(f, 'leap'); f.roll = wrapPi(f.roll); f.tilt = 0; f.hops = 0; f.vx = vx; f.vz = vz; f.vy = (G.g * T) / 2 - f.y / T; m.leaps = Math.max(m.leaps + 1, G.ring.from); m.push = 0; this.aim(f); this.emit({ k: 'leap', id: f.id, kind: f.kind, x: f.x, z: f.z, size: f.draw }); this.vaults++; this.stuckN = 0; return;
+    }
+    if (++this.stuckN > 2) { this.stuckN = 0; m.spent = true; this.hoist(f, m); } // 四面都是石头，落不下来：绕着柱子转个没完可不行，直接挑上来
+  }
+  private stuckN = 0;
+  private gird = 0.7; /** 拼过几回命了 */ vaults = 0;
   protected override toward(yaw: number, spread: number) { const a = this.aimAt, b = this.s.boat; return a ? face(a.x - b.x, a.z - b.z) : super.toward(yaw, spread); }
   protected override swell() { /* 不要样片自带的浪 */ }
   protected override hush() { return false; }
@@ -109,6 +122,8 @@ export class Sea1 extends Sea {
       const dx = x - b.x, dz = z - b.z, a = dx * ux + dz * uz, l = -dx * uz + dz * ux, T = a / v; if (T < 0.5 || T > 0.95 || Math.abs(l) > 4 || !this.rng.chance(1 - Math.exp(-4 * dt))) continue; c.y[i] = 0.05; c.vy[i] = (this.G.g * T) / 2 + 0.7 / T; const k = (-l + this.rng.range(-0.8, 0.8)) / T; c.vx[i] = -uz * k; c.vz[i] = ux * k;
     }
   }
+  /** 桶满了，多的掉回海里 */ spilt = 0;
+  protected override scoop(x: number, z: number) { if (this.room <= 0) { this.spilt++; return; } this.room--; super.scoop(x, z); }
   protected override giant() { /* 远海巨鲨不来 */ }
   /** 摘掉浪墙再办事：别拿围栏当能飞的浪，也别因为有它就不起浪 */
   private sans<T>(f: () => T): T { const s = this.s, w = s.swells.filter((q) => q.wall); if (!w.length) return f(); s.swells = s.swells.filter((q) => !q.wall); const r = f(); s.swells.push(...w); return r; }
@@ -156,9 +171,11 @@ export class Sea1 extends Sea {
     super.biting(dt, i); const q = this.nip; if (q && T && q.t < 0) { const u = 1 + q.t / T; this.s.float.dip = 0.35 * Math.max(0, Math.sin(u * Math.PI * 4)) * (u < 0.85 ? 1 : 0); }
   }
   protected override drop() { const f = this.s.hooked; if (!f || f !== this.fast) return super.drop(); f.loose = this.s.rope.fray = this.s.tug.worn = 0; const m = this.mind.get(f.id)!; m.bored = m.woke = 0; this.s.tug.red = this.s.tug.lax = false; this.hot = 0; }
-  /** 头一圈只许让它拖着，提不了。星空鱼太沉，提不动，只能等它跳、拿船接。小银鱼谁也提不上来 */
-  protected override reach(f: FishState, m: Mind) { return !this.helm || f.sp === 'star' || f.sp === 'glim' ? 0 : super.reach(f, m); }
+  /** 头一圈只许让它拖着，提不了。大的太沉，提不动，只能等它跳、拿船接。小银鱼谁也提不上来 */
+  protected override reach(f: FishState, m: Mind) { return !this.helm || this.hefty(f) || f.sp === 'glim' ? 0 : super.reach(f, m); }
+  /** 按住甩竿之前船在往哪儿走（世界方向，几成油门） */ private cruise = { x: 0, z: 0, dash: false };
   protected override boat(dt: number, i: SeaInput) {
+    { const a = K + (i.look ?? 0), c = Math.cos(a), n = Math.sin(a), q = this.cruise; if (this.s.cast.phase === 'charge') i = { ...i, x: c * q.x - n * q.z, y: -n * q.x - c * q.z, dash: q.dash }; /* 按住甩竿：船照原来的方向快慢接着走，左手这会儿只管往哪儿甩 */ else { q.x = c * i.x - n * i.y; q.z = -n * i.x - c * i.y; q.dash = !!i.dash; } }
     const b = this.s.boat, p = this.stand; if (p) { this.K = K + (i.look ?? 0); Object.assign(b, { x: p.x, z: p.z, y: p.y, vx: 0, vz: 0, vy: 0, speed: 0, gas: 0, stun: 0, air: false, shoveX: 0, shoveZ: 0 }); return; }
     const P = this.post, f = this.s.hooked; let h = this.haul; if (!this.helm && P && f?.sp === 'tuna') { const a = Math.atan2(f.z - P.z, f.x - P.x) - P.side * 0.95, R = P.r + 1.5, ux = -Math.sin(a) * P.side * P.tow + (P.x + Math.cos(a) * R - b.x) * 1.1, uz = Math.cos(a) * P.side * P.tow + (P.z + Math.sin(a) * R - b.z) * 1.1, l = Math.hypot(ux, uz) || 1, q = Math.min(1, (P.tow + 6) / l); h = { vx: ux * q, vz: uz * q, k: 3.5 }; }
     if (h) { const k = 1 - Math.exp(-h.k * dt); b.vx += (h.vx - b.vx) * k; b.vz += (h.vz - b.vz) * k; if (Math.hypot(b.vx, b.vz) > 1) b.yaw = wrapPi(b.yaw + clamp(wrapPi(face(b.vx, b.vz) - b.yaw) * 4, -3, 3) * dt); } super.boat(dt, i);
