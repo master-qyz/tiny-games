@@ -98,7 +98,7 @@ export class Crowd {
     while(this.wheel<end) {
       const s=this.wheel,z=g.zoneAt(s),city=town(z)&&road!=='highway';
       this.wheel+=(city?K.bikeGap:K.motoGap)*r.range(...K.wheelRange);
-      if(s<v.s-K.mirror||s>door-F.clear||!city&&g.rookie) continue;
+      if(s<v.s-K.mirror||s>door-F.clear||!city&&g.rookie||s>g.fin.h1-K.river[0]&&s<g.fin.h2) continue;
       const moto=!g.rookie&&(!city||r.chance(K.motoChance)); if(!this.wheels(s,moto))continue;
       const sd=r()<.5?1:-1,w=g.ways;
       this.add(moto?'moto':'bike',s,w?.has(s)&&w.fork(s)?w.wide.side:sd);
@@ -126,7 +126,9 @@ export class Crowd {
       p.speed=moto?K.motor*g.vRef:K.cycle;
       if(moto)for(const a of g.api.life.acts)if((a.kind==='gang'||a.fallback==='gang')&&a.s>v.s&&a.s-v.s<(K.parade.lead+K.escort[0])*g.vRef+K.far)
         p.speed=Math.min(p.speed,v.v*K.coast); // 散骑先收油，留够玩家超车的距离
-      p.x=sd*w*(moto?K.line.moto+K.line.weave*Math.sin(a):K.line.bike); p.yaw=moto?sd*.23*Math.cos(a):0; p.roll=moto?-.18*Math.sin(a):0;
+      const pace=p.speed, left=g.fin.h1-K.river[0]-p.s; if(left<pace&&p.s<g.fin.h1) p.speed=clamp(left*K.river[1],0,pace); // 前面的桥断了：靠边刹住，别骑到河面上去
+      const sway=p.speed/pace;
+      p.x=sd*w*(moto?K.line.moto+K.line.weave*Math.sin(a)*sway:K.line.bike); p.yaw=moto?sd*.23*Math.cos(a)*sway:0; p.roll=moto?-.18*Math.sin(a)*sway:0;
       if(!town(g.zoneAt(p.s))&&!moto) p.speed=0;
     } else if(k==='zebra') {
       const u=unit(1-d/Math.max(K.shout,v.v*.83)), back=smooth(unit((u-.24)*1.62));

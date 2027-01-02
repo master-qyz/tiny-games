@@ -221,6 +221,13 @@ test('散骑让车耽搁了，等真从镜头里开过去再请摩托党',()=>{
   v.s+=K.far*2;for(const p of a.team)p.atS=v.s+6;
   assert.equal(C.wheels(v.s+K.far,true),false);
 });
+test('散骑到断桥前靠边刹住，不骑到河面上去',()=>{
+  for(const kind of ['moto','bike']) {
+    const {g}=make(); g.fin.h1=900; g.fin.h2=1020; g.zoneAt=()=>'street'; g.fin.sd=5000; const p=g.crowd.add(kind,820,1); let moved=0;
+    for(let i=0;i<900;i++) { const s=p.s; g.crowd.daily(p,p.s-g.van.s,5,1/30); moved=p.s-s; assert.ok(p.s<g.fin.h1,`${kind} 骑到 ${p.s.toFixed(1)}`); }
+    assert.ok(p.s>870&&moved<.01,`${kind} 没停稳`);
+  }
+});
 test('横穿车从两边进来时先停在车头以外，不能穿进车里再出来',()=>{
   for(const sd of [-1,1]) {
     const {g,v,tick}=make();v.v=0;

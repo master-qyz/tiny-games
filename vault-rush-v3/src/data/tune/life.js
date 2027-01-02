@@ -5,7 +5,7 @@ export const LIFE = {
   group: { size: 4, gap: 1.77, jitter: .17, turn: 15, edge: .62, depth: .69, kid: .29, hop: 6, back: 3, furniture: 26, tunnel: -.16, dock: .49 },
   welcome: { row: 5, aisle: 1, between: 1.23, step: 2.04, back: 1.35, front: 3.05, cheer: 22, dock: 30, clear: 7 },
   walkers: 11, wheels: 28, range: [.92,1.08], gait: [.8,1.25], sidewalk: [.61,1.28], verge: .23, minWalk: 3.4, minAct: 4, minPatrol: 5, minStop: 4.8,
-  bikeGap: 62, motoGap: 50, walk: 1.55, phone: 2.3, pole: .36, cycle: 7.2, motor: .53, motoChance: .35, wheelRange: [.66,1.38], wheelCap: 2, escort: [4.15,1.5], coast: .38, rush: 6, shout: 23, quiet: .78,
+  bikeGap: 62, motoGap: 50, walk: 1.55, phone: 2.3, pole: .36, cycle: 7.2, motor: .53, motoChance: .35, wheelRange: [.66,1.38], wheelCap: 2, river: [16,.9] /* 断桥前多少米停车、每米放掉多少速度 */, escort: [4.15,1.5], coast: .38, rush: 6, shout: 23, quiet: .78,
   // 先留路口、大场面和补给，再挑离上一出最远的空位。前后留白按正常车速算。
   acts: [3,5], spacing: 5.2, start: 5, last: 2.8, cross: 2.1, box: 1.28, big: 1.65, block: .76, sample: 5, call: 2.3,
   // 躲车和落点，推车和病床要连前面那截一起让。
