@@ -11,10 +11,29 @@ import catShade from './cast3/catShade.js';
 import rabbitNear from './cast3/rabbitNear.js';
 import rabbitGame from './cast3/rabbitGame.js';
 import rabbitShade from './cast3/rabbitShade.js';
+import smithLow from './cast3/smith.js';
+import hackerLow from './cast3/hacker.js';
+import driverLow from './cast3/driver.js';
+import swatLow from './cast3/swat.js';
+import tellerLow from './cast3/teller.js';
+import guardLow from './cast3/guard.js';
+import muscleLow from './cast3/muscle.js';
+import clerkLow from './cast3/clerk.js';
+import grannyLow from './cast3/granny.js';
+import readerLow from './cast3/reader.js';
+import courierLow from './cast3/courier.js';
+import ladyLow from './cast3/lady.js';
+import touristLow from './cast3/tourist.js';
+import wangLow from './cast3/wang.js';
 
-const SETS = { player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
+const lite = (d) => ({ near: d, game: d, shade: d.shade });
+// 低面那一批还没在游戏里逐段看过，先关着，网址带 ?newCast 才换上
+const fresh = new URLSearchParams(globalThis.location?.search).has('newCast') ? { smith: lite(smithLow), hacker: lite(hackerLow), driver: lite(driverLow), swat: lite(swatLow), teller: lite(tellerLow), guard: lite(guardLow), muscle: lite(muscleLow), clerk: lite(clerkLow), granny: lite(grannyLow), reader: lite(readerLow), courier: lite(courierLow), lady: lite(ladyLow), tourist: lite(touristLow), wang: lite(wangLow) } : {};
+const SETS = { ...fresh, player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
 const F = Float32Array, WHITE = [.7, .02], opened = new Map(), skins = new Map(), sheets = new Map();
 export const hasSkin = (kind) => !!SETS[kind];
+/** 各人的表情幅度、耸肩多少。低面那一批共用一份底子 */
+const tunes = new Map(); export const tuneOf = (kind) => { let t = tunes.get(kind); if (!t) tunes.set(kind, t = SETS[kind].near === SETS[kind].game ? { ...SKIN.lite, ...SKIN.who[kind] } : SKIN[kind]); return t; };
 /** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */
 export const restOf = (kind) => SETS[kind]?.game.rest || REST;
 /** 父骨坐标里的位置 */
@@ -29,7 +48,7 @@ export const shrug = (x) => { const k = Math.min(1, Math.max(0, (-pitch(x) - SKI
  * 手抬过肩，肩膀也跟着往上耸、往里收，越靠近胳膊收得越多
  */
 export function rootArms(bones, kind, sides) {
-  const base = THREE.Object3D.prototype.updateMatrix, K = SKIN[kind].root, rest = restOf(kind);
+  const base = THREE.Object3D.prototype.updateMatrix, K = tuneOf(kind).root, rest = restOf(kind);
   for (const [i, ...mids] of sides) {
     const arm = bones[i], x = arm.position.x, y = arm.position.y, side = Math.sign(x), lift = () => shrug(arm.rotation.x);
     arm.updateMatrix = function () { const k = lift(); this.position.x = x - side * K.in * k; this.position.y = y + K.up * k; base.call(this); };
@@ -55,7 +74,7 @@ const frames = new Map();
 export function frameOf(kind) {
   let f = frames.get(kind); if (f) return f; const R = restOf(kind).slice(0, 20), J = jointsOf(kind).slice(0, 20), hand = R[5];
   R[16] = restOf(kind)[29]; J[16] = R[16].map((x, k) => x - R[2][k]); // 下巴借冒钞那块骨，街上用不着它
-  f = { open: SKIN[kind].open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: SKIN[kind].root };
+  f = { open: tuneOf(kind).open, abs: new Float64Array(R.flat()), off: new Float64Array(J.flat()), hip: R[0][1], legs: R[9][1] - R[11][1], arm: R[3][0], up: R[3][1] - R[4][1], low: R[4][1] - R[5][1] + .055, chest: J[1][1], sh: J[3][1], palm: [hand[0], hand[1] - .06, .01], lid: SKIN.lid, root: tuneOf(kind).root };
   frames.set(kind, f); return f;
 }
 const bytes = (s) => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; };

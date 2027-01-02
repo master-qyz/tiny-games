@@ -6,7 +6,7 @@ import { toySkin, toyMat } from './materials.js';
 import { damp, clamp, smooth, wrapAngle } from '../core/util.js';
 import { BONES, B, KINDS, buildCharacter, characterLOD } from './characterParts.js';
 import { cast, hasSuit, skinned, suitFace, suitLens } from './characterCast.js';
-import { jointsOf, restOf, rootArms } from './castSkin.js';
+import { jointsOf, restOf, rootArms, tuneOf } from './castSkin.js';
 import { SUIT_POSE, HOLD, SHIELD_SWAY, SUIT_HEIGHT } from '../data/tune/suit.js';
 import { expression, skinFace } from './characterFace.js';
 import { FACE, CAT_FIT as FIT } from '../data/tune/face.js';
@@ -79,7 +79,7 @@ export function createCharacter({ kind = 'player', color, seed = 0, gear = null,
   // 不同体格：移动肩、胯关节
   if (!skin) { bones[B.armL].position.x *= K.bulk; bones[B.armR].position.x *= K.bulk; }
   const suit = cast.on && hasSuit(kind), shield = suit && kind === 'swat', lift = suit && !shield && SUIT_POSE[kind], fit = cast.on && SUIT_POSE[kind], hold = cast.on && HOLD[kind];
-  const own = skin ? SKIN[kind] : null; // 新模型胳膊长短不同，拿东西的角度另有一份
+  const own = skin ? tuneOf(kind) : null; // 新模型胳膊长短不同，拿东西的角度另有一份
   const seated = suit && SUIT_POSE[kind].seated * K.scale / SUIT_HEIGHT[kind];
   if (suit) bones[B.head].name = BONES[B.head][0];
   if (skin) rootArms(bones, kind, [[B.armL, B.shL1, B.shL2], [B.armR, B.shR1, B.shR2]]);
