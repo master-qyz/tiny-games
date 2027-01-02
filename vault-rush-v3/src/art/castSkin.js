@@ -256,6 +256,7 @@ function repaint(im, kind, q, tint) {
   }
   g.putImageData(D, 0, 0); return c;
 }
+const KEEP_DYED = 6;
 /** 材质：同一角色、同一档、同一套颜色共用一份。tint 见 repaint，null 是原色 */
 export function skinMat(kind, q, tint = null) {
   if (!hasSkin(kind)) return toySkin; const set = SETS[kind];
@@ -263,7 +264,7 @@ export function skinMat(kind, q, tint = null) {
   const s = sheetOf(set[q]); let map = s.t;
   if (tint) { map = blankSheet(); /* 不能 clone：那样几套颜色会共用同一张图 */ const go = () => { if (map.image) map.dispose(); map.image = repaint(s.im, kind, q, tint); map.needsUpdate = true; }; if (s.im && s.t.image === s.im) go(); else { map.image = white(); map.needsUpdate = true; s.jobs.push(go); } }
   m = new ToyMaterial({ map }); m.name = 'skin_' + key.slice(0, 12); m.userData.shared = true; m.userData.skin = kind; skins.set(key, m);
-  for (const [k, old] of skins) { if (skins.size <= 10) break; if (k.includes('{')) { skins.delete(k); old.map.dispose(); old.dispose(); } } // 换过的颜色只留最近几套
+  if (tint) { const dyed = [...skins.keys()].filter((k) => k.includes('{')); for (const k of dyed.slice(0, -KEEP_DYED)) { const old = skins.get(k); skins.delete(k); old.map.dispose(); old.dispose(); } } // 换过的颜色只留最近几套。原色的不算在内：人一多，刚染好的那张会当场被挤掉，再来一次又染一张，显存越攒越多
   return m;
 }
 /** 原图到手就画，没到先记着。换色、拼老街图集都走这里。返回的函数用来撤回 */

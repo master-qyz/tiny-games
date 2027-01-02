@@ -140,3 +140,11 @@ test('低面那批蹲下、张嘴：膝盖折得和别人一样多，弯到底�
     }
   }
 });
+
+test('染过色的图：人再多，同一套颜色也只染一次。换得多了只放掉最早的，正穿着的不动', async () => {
+  const { skinMat } = await import('../src/art/castSkin.js'), { bankKinds } = await import('../src/art/cast3/bank.js'), { streetKinds } = await import('../src/art/cast3/street.js');
+  for (const k of [...bankKinds, ...streetKinds]) skinMat(k, 'game');
+  const dye = (n) => ({ coat: '#' + String(100000 + n * 1111) }), gone = [], first = skinMat('player', 'game', dye(0)); first.map.addEventListener('dispose', () => gone.push(0));
+  for (let i = 0; i < 4; i++) { assert.equal(skinMat('player', 'game', dye(0)), first, '同一套又染了一遍'); skinMat('player', 'near', dye(1)); } assert.deepEqual(gone, []);
+  for (let i = 2; i < 11; i++) { skinMat('player', 'game', dye(i)); if (i < 6) assert.equal(skinMat('player', 'game', dye(0)), first); } assert.deepEqual(gone, [], '最近穿过的先被挤掉了'); skinMat('player', 'game', dye(11)); assert.deepEqual(gone, [0]);
+});
