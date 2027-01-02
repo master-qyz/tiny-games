@@ -118,7 +118,7 @@ export class Belt {
 export class Foreman {
   constructor(S, belt) { this.S = S; this.belt = belt; this.t = F.at; this.st = 'away'; this.g = null; this.pull = 0; const q = belt.lever; this.at = { x: q.x + 0.85, z: q.z + 0.1 }; this.post = { x: q.x + 2.6, z: q.z + 0.4 }; }
   /** 趁黑幕先建好模，铃响那下不卡 */
-  build() { this.ch = lean(this.S, makeForeman); this.ch.root.visible = false; this.ch.root.position.set(this.belt.lever.x, 0, this.belt.lever.z); this.S.scene.add(this.ch.root); this.S.warm.push(this.ch.root); }
+  build() { this.ch = lean(this.S, () => makeForeman(this.S.engine.mobile)); this.ch.root.visible = false; this.ch.root.position.set(this.at.x, 0, this.at.z); this.ch.root.rotation.y = -Math.PI / 2; this.S.scene.add(this.ch.root); this.S.warm.push(this.ch.root); }
   _go(st, t = 0) { this.st = st; this.t = t; this.ch.pose = st === 'pull' ? FORE.pull : null; this.f = null; }
   /** 从东门进来 */
   enter() {
@@ -135,10 +135,10 @@ export class Foreman {
   /** 保安那边问他怎么动 */
   drive(g, dt) {
     if (g !== this.g) return null; const S = this.S, P = S.player.pos; POSE.lean = 0; POSE.action = 'none'; if (this.st === 'pull') {
-      g.vx = g.vz = 0; g.x = damp(g.x, this.at.x, 8, dt); g.z = damp(g.z, this.at.z, 8, dt); g.yaw = dampAngle(g.yaw, -Math.PI / 2, 12, dt); this.pull += dt; this.belt.arm.rotation.x = -0.5 + clip(this.pull / F.pull, 0, 1) * 0.35; if (this.pull >= F.pull) { this.belt.flip('foreman', -1); this._cry(L('钱都给我回来！', 'Back it goes!')); this._go('stand', 0); } return POSE;
+      g.vx = g.vz = 0; g.x = damp(g.x, this.at.x, 8, dt); g.z = damp(g.z, this.at.z, 8, dt); g.yaw = dampAngle(g.yaw, -Math.PI / 2, 12, dt); this.pull += dt; this.ch.tug = clip(this.pull / F.pull, 0, 1); this.belt.arm.rotation.x = -0.5 + this.ch.tug * 0.35; if (this.pull >= F.pull) { this.belt.flip('foreman', -1); this._cry(L('钱都给我回来！', 'Back it goes!')); this._go('stand', 0); } return POSE;
     }
-    const to = this.st === 'come' ? this.at : this.post, d = this._step(g, to, dt); if (this.st === 'come' && d < 0.35) { if (this.belt.dir < 0) this._go('stand', 0); else { this._go('pull'); this.pull = 0; } }
-    if (this.st !== 'come' && d < 0.5) { g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(P.x - g.x, P.z - g.z), 5, dt); if (Math.hypot(P.x - g.x, P.z - g.z) < 6) this.ch.pose = FORE.shake; else this.ch.pose = null; } else if (this.st !== 'pull') this.ch.pose = null; return POSE;
+    const to = this.st === 'come' ? this.at : this.post, d = this._step(g, to, dt); if (this.st === 'come' && d < 0.35) { if (this.belt.dir < 0) this._go('stand', 0); else { this._go('pull'); this.ch.tug = this.pull = 0; } }
+    if (this.st !== 'come' && d < 0.5) { g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(P.x - g.x, P.z - g.z), 5, dt); if (this.st !== 'pull') this.ch.pose = Math.hypot(P.x - g.x, P.z - g.z) < 6 ? FORE.shake : null; } else if (this.st !== 'pull') this.ch.pose = null; return POSE;
   }
   _step(g, to, dt) {
     const S = this.S, d = Math.hypot(to.x - g.x, to.z - g.z); if (d < 0.25) { g.vx = g.vz = 0; return d; } if (!this.f || this.ver !== S.grid.ver || this.to !== to) { this.ver = S.grid.ver; this.to = to; this.f = S.grid.distField(to.x, to.z, 0.38, this.f); this.wait = 0; }

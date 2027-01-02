@@ -33,9 +33,11 @@ export const SKIN = {
     driver: { sofa: .24, cab: .08, spread: .45, sink: .03,
       stack: [1.17, .21, .37, -.1, .41, .961], two: [1.15, .24, .4, -.12, .46, .72], sack: [1.72, 1.16, .16], load: [-.635, .305, -.035], push: [1.604, .02, .37, .14, .453, 1.12], pull: [1.15, .06, .37, .18, .424, .89] },
     // 保安拿手电的那边小臂长了六厘米，双手抬东西时右肘多弯一些。
-    guard: { right: { stack: [.738,-.162,1.21], two: [.708,-.057,1.21], push: [1.556,-.384,.98], pull: [.762,-.33,1.19] }, spread: .68, wear: { light: { x: -.009, y: .009, z: .072 } }, sink: -.025,
+    // 被袋子砸坐下时肘尖留在袋外。只挪怀里的画面，落地时还按抛物线的位置算。
+    guard: { cap: { brim: 1.42, hair: '#98867a', y: .42, z: -.018, rx: -.24, sx: .292, sy: .154, sz: .276 },
+      lap: { front: .22, up: .04, size: .89, tilt: .06, lean: -.045, lift: 1.12, side: -.041, elbow: .55, sway: .3, roll: .06 }, right: { stack: [.738,-.162,1.21], two: [.708,-.057,1.21], push: [1.556,-.384,.98], pull: [.762,-.33,1.19] }, spread: .68, wear: { light: { x: -.009, y: .009, z: .072 } }, sink: -.025,
       stack: [1.25, -.125, .42, -.16, .453, .94], two: [1.23, -.05, .4, -.16, .508, .68], sack: [1.66, 1.04, .22], load: [-.68, .372, .107], push: [1.95, -.35, .36, .2, .492, 1.098], pull: [1.3, -.26, .37, .17, .498, .873] },
-    swat: { wear: { shield: { x: -.01, y: .086, z: -.075 } }, window: [.08, .105, .4], toss: [1.55, -.48, .55, 0] },
+    swat: { lap: { front: .21, up: .04, size: .94, tilt: .06, lean: -.045, lift: 1.11, side: -.112, elbow: .55, sway: .3, roll: .06 }, wear: { shield: { x: -.01, y: .086, z: -.075 } }, window: [.08, .105, .4], toss: [1.55, -.48, .55, 0] },
     clerk: { two: [1.09, .11, .48, -.09, .58, .68], spread: .58 },
     teller: { spread: .72, wear: { stamp: { s: .8 } } },
     courier: { hide: .56, spread: .64, short: true, wear: { cooler: { y: .784, z: -.335 }, straps: [[.14,.93,-.215],[.145,1.002,-.1],[.141,1.017,.018],[.143,.945,.106],[.15,.79,.13],[.17,.65,.103],[.19,.6,-.08],[.17,.61,-.216]] } },
@@ -43,6 +45,28 @@ export const SKIN = {
     lady: { short: true, spread: .95, hug: [1.75, .55, 1.75], grip: [1.02, -.03, .7, .07, .216, -.064, .212] },
     granny: { release: .17, bend: .24, short: true, spread: .61, grip: [1.13, -.54, .42, .11, .22, -.038, .188] },
     wang: { spread: .55, short: true }, reader: { spread: .52, short: true, crouch: .1, grip: [1.22, .23, .52, 0, -.04, .051] },
+    // 豪宅：眼罩绕头转，拖鞋以鞋底为原点。躺下时按被子里的气量鼓肚子、张嘴。
+    chairman: { spread: .61, crouch: .058, open: .23, mask: { at: [0, .163, .04], size: [1.1, .98, .955], up: -.515, down: -.025 },
+      shoe: { x: .056, y: .032, z: -.012, size: [1.08, 1, 1.19] },
+      // 原网把眼罩和拖鞋也画在身上了。帽边改成帽色，兔耳收进裤管，脚尖留在拖鞋里。
+      trim: { hat: [1.49, .085, .205], band: [1.38, .42, .12], ankle: .245, toe: .112, cuff: .082, narrow: .72, heel: .045, bare: '#e89d75', hem: [.08, .16, .035] },
+      bed: { y: .98, z: -.105, roll: .78, rise: .03, belly: .1, fold: .95, nose: [0, .208, .298], quilt: [.21, .8, 1.23, .42] },
+      hop: { lift: .14, thigh: 1.35, knee: 1.5, release: .105 }, poses: {
+        sleep: { L: [.74, .11, 1.32, 0], R: [.74, .11, 1.32, 0], lean: .29, headX: .19 },
+        sit: { L: [.5, .5, .5, 0], R: [1.5, .3, .6, 0], lean: .1, headX: -.1, sit: 1 },
+        yawn: { L: [2.8, .45, .5, 0], R: [2.8, .45, .5, 0], lean: -.12, headX: -.25, sit: 1 },
+        shoes: { L: [.9, .15, .5, 0], R: [.9, .15, .5, 0], lean: .5, headX: .2, crouch: .1 },
+        fling: { L: [.4, 1.1, .4, 0], R: [2.8, .3, .9, 0], lean: -.15 },
+      } },
+    // 烛台原点相对握柄的偏移、白手套的掌心。鞠躬时把烛台往外送。
+    butler: { rate: 8, spread: .57, crouch: .16, hug: [1.58, .73, 1.99], palm: [0, -.092, .01], candle: [.057, -.16, .046], bow: .85, reach: .26,
+      hold: { L: [.86, .23, 1.08, 0], R: [.1, .08, .25, .6], lean: -.04, headX: -.08 } },
+    // 工头左手拎扳手，右手扳杆。杆向身边转，右肘跟着往里收，腰挺起来。
+    foreman: { rate: 10, spread: .67, crouch: .085, hug: [1.6, .73, 1.94], palm: [0, -.128, .024], wrench: 1.5, elbow: .36, straighten: .2, poses: {
+      pull: { L: [.32, .23, 1.4, 0], R: [1.81, .38, .245, 0], lean: .85, headX: .1 },
+      hold: { L: [.35, .18, .83, .18], R: [.1, .06, .25, 1] },
+      shake: { L: [.35, .16, .9, 0], R: [2.5, .3, .7, 0], lean: .1, headX: -.1 },
+    } },
     // later：模型做好了、还没换进游戏的
     chen: { later: true, spread: .5 }, mei: { later: true, spread: .5 }, qiang: { later: true, spread: .5 }, bard: { later: true, spread: .6 }, sun: { later: true, spread: .5 }, bean: { later: true, spread: 1 }, kid: { later: true, spread: .9 }, auntie: { later: true, spread: .7 }, office: { later: true, spread: .55 },
   },

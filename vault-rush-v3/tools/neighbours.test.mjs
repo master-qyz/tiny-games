@@ -3,6 +3,7 @@ const nop = () => {}, pen = (c) => new Proxy({}, { get: (t, k) => k in t ? t[k] 
 const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setAttribute: nop, addEventListener: nop, getContext: () => (c.pen ||= pen(c)) }; return c; };
 globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
 globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
+await import('../src/art/cast3/special.js'); // 游戏里从抢劫入口进来时登记
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -87,7 +88,11 @@ test('豪宅和厂里连上可动配件，睡着张嘴也在限额内', async ()
         const g = m.geometry; if (!g) return;
         const n = Math.min(g.drawRange.count, g.index.count); tris += n; if (m.castShadow) shadow += g.userData.shade?.[1] ?? n;
       });
-      assert.ok(tris > 400 * 3 && tris <= (lod === .5 ? 900 : 2600) * 3 && shadow <= 260 * 3, f.name + ' ' + tris / 3 + ' ' + shadow / 3);
+      const { mesh, kind } = a, g = mesh.geometry, body = skinParts(kind, 'game').reduce((n, p) => n + p.idx.length, 0), props = { chairman: 48 + 82 * 2, butler: 178, foreman: 162 };
+      assert.ok(a.skin && mesh.isSkinnedMesh && mesh.material.userData.skin === kind); assert.equal(mesh.skeleton.bones.length, 36);
+      assert.equal(tris, body + props[kind] * 3, kind); assert.ok(tris <= 2600 * 3);
+      if (lod === .5) { assert.equal(g.userData.shade, undefined); assert.equal(g.index.count, body); }
+      else { assert.equal(shadow, 420 * 3); assert.deepEqual(g.userData.shade, [body, shadow]); }
       a.mesh.geometry.dispose();
     }
   } finally { toyTier.lod = prev; }

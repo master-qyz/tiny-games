@@ -3,11 +3,12 @@
 //   “能不能拧”三样一起说，缺一样也看得懂：圈的颜色（绿 / 红）、圈的动作（绿的是一整圈在走完，红的往里收）、中间的图标（转动箭头 / 手掌）。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
+import { SKIN } from '../../../data/tune/skin.js';
 import { DOLL } from '../../../data/tune.js';
 import { cachedGeo, sphere } from '../../../art/kit.js';
 import { canvasTex, toyMat } from '../../../art/materials.js';
 import { BED, NESTBOX, alarmClock, bedLow, dialGeo, faceGeo, quiltGeo, shellGeo } from '../../../art/special/mansion.js';
-import { noseY, slipperGeo } from '../../../art/special/mansionFolk.js';
+import { slipperGeo } from '../../../art/special/mansionFolk.js';
 import { clamp, damp, lerp, smooth } from '../../../core/util.js';
 import { CALM } from './kit.js';
 
@@ -39,13 +40,13 @@ class Layer {
 export class MansionView {
   /** M：mansion.js 的插件；bed doll 两个位置 */
   constructor(M, bed, doll) {
-    const S = (this.S = M.S); this.M = M; this.bedAt = bed; this.dollAt = doll; this.t = 0; this.breath = 0; this.own = []; this.bubK = 0; this.lampK = -1; this.zs = []; this.moonT = 0; this.nose = noseY();
+    const S = (this.S = M.S); this.M = M; this.bedAt = bed; this.dollAt = doll; this.t = 0; this.breath = 0; this.own = []; this.bubK = 0; this.lampK = -1; this.zs = []; this.moonT = 0;
     this._bed(); this._safe(); this._marks(); this._door();
     const T = (this.clock = alarmClock()); T.position.set(bed.x + 2.5, 0.92, bed.z + 0.75); T.rotation.y = -0.2; S.scene.add(T); S.areas?.own(T, bed.x, bed.z);
-    this.spare = [0, 1].map(() => { const m = mesh(slipperGeo()); S.scene.add(m); return m; });
+    this.spare = [1, -1].map((s) => { const m = mesh(slipperGeo(s)); S.scene.add(m); return m; });
   }
   _bed() {
-    const S = this.S, r = (this.bed = new THREE.Group()); r.add(mesh(cachedGeo('ms_bedlow', bedLow))); this.quilt = mesh(cachedGeo('ms_quilt', quiltGeo)); this.quilt.position.set(...BED.quilt); r.add(this.quilt); r.position.set(this.bedAt.x, 0, this.bedAt.z); r.rotation.y = this.bedAt.yaw + PI; S.scene.add(r); S.areas?.own(r, this.bedAt.x, this.bedAt.z); r.name = 'bed';
+    const S = this.S, r = (this.bed = new THREE.Group()); r.add(mesh(cachedGeo('ms_bedlow', bedLow))); this.quilt = mesh(cachedGeo('ms_quilt', quiltGeo)); this.quilt.position.set(...BED.quilt); this._quilt(0, true); r.add(this.quilt); r.position.set(this.bedAt.x, 0, this.bedAt.z); r.rotation.y = this.bedAt.yaw + PI; S.scene.add(r); S.areas?.own(r, this.bedAt.x, this.bedAt.z); r.name = 'bed';
   }
   _safe() {
     const S = this.S, r = (this.safe = new THREE.Group()); this.layers = NESTBOX.scale.map((s, i) => new Layer(r, i)); this.lamps = [0, 1, 2, 3, 4].map(() => { const q = { on: mesh(lampGeo(1), false), off: mesh(lampGeo(0), false) }; r.add(q.on, q.off); return q; });
@@ -72,9 +73,12 @@ export class MansionView {
   }
 
   // ---------------------------------------------------------------- 每帧
+  _quilt(dt, zz) {
+    const [edge, length, height, lift] = SKIN.who.chairman.bed.quilt; this.quilt.scale.y = zz ? height + lift * this.breath : damp(this.quilt.scale.y, 0.5, 5, dt); this.quilt.scale.z = length + 0.02 * this.breath; if (zz) this.quilt.position.z = BED.quilt[2] + edge; else this.quilt.position.z = damp(this.quilt.position.z, BED.quilt[2] + 0.3, 4, dt);
+  }
   update(dt) {
     const M = this.M, S = this.S, b = M.breath, t = (this.t += dt), out = b.phase === 'out', e = smooth(b.k), lid = !!S.areas?.under(this.dollAt.x, this.dollAt.z), zz = M.asleep; this.breath = zz ? (out ? 1 - e : e) : damp(this.breath, 0.2, 6, dt); // 吸进来鼓、呼出去瘪
-    this.quilt.scale.y = zz ? 0.86 + 0.42 * this.breath : damp(this.quilt.scale.y, 0.5, 5, dt); this.quilt.scale.z = 1 + 0.02 * this.breath; if (!zz) this.quilt.position.z = damp(this.quilt.position.z, BED.quilt[2] + 0.3, 4, dt);
+    this._quilt(dt, zz);
     if (this.glow) { const near = this.M.lure ? 1.2 : clamp(1 - (Math.hypot(S.player.pos.x - this.M.door.x, S.player.pos.z - this.M.door.z) - 2) / 14, 0.5, 1); this.glow.material.opacity = (zz ? 0.16 + 0.66 * (1 - this.breath) : 0.5) * near * (lid ? 1 : 0.3); }
     this._layers(dt); this._ring(b, lid); this._sleep(dt, b, lid); const left = S.time, ring = zz && left <= DOLL.jiggle && !S.out; this.clock.rotation.z = ring && !CALM ? Math.sin(t * 46) * 0.16 : 0; this.clock.position.y = 0.92 + (ring ? Math.abs(Math.sin(t * 23)) * 0.06 : 0);
   }
@@ -100,7 +104,7 @@ export class MansionView {
       const lost = !M.asleep || q.i >= DOLL.err - M.errs; q.gone = clamp(q.gone + (lost ? dt / 0.7 : -dt), 0, 1); q.m.visible = !lid && q.gone < 1; if (!q.m.visible) continue; const u = q.gone, w = CALM ? 0 : Math.sin(t * 1.6 + q.i * 0.9);
       q.m.position.set(B.x + 0.42 + q.i * 0.34 + w * 0.05 + u * u * 2, 1.65 + q.i * 0.4 + (1 - this.breath) * 0.12 + u * 1.8, z + 0.05 - q.i * 0.08); q.m.scale.setScalar((0.72 + q.i * 0.2) * (1 + u * 0.4)); q.m.material.opacity = 1 - u; q.m.rotation.z = w * 0.12 - u * 3;
     }
-    const to = M.asleep && !M.boss.rollT ? (out ? 0.25 + 0.85 * smooth(b.k) : 1.1 * (1 - smooth(Math.min(1, b.k * 1.6))) + 0.12) : 0; this.bubK = damp(this.bubK, to, 18, dt); this.bubble.visible = !lid && this.bubK > 0.05; if (this.bubble.visible) { this.bubble.scale.setScalar(this.bubK); this.bubble.position.set(B.x - 0.08 - this.bubK * 0.1, this.nose + this.bubK * 0.12, B.z + 0.64); }
+    const to = M.asleep && !M.boss.rollT ? (out ? 0.25 + 0.85 * smooth(b.k) : 1.1 * (1 - smooth(Math.min(1, b.k * 1.6))) + 0.12) : 0; this.bubK = damp(this.bubK, to, 18, dt); this.bubble.visible = !lid && this.bubK > 0.05; if (this.bubble.visible) { this.bubble.scale.setScalar(this.bubK); M.boss.ch.nose.getWorldPosition(this.bubble.position); this.bubble.position.x -= this.bubK * 0.1; this.bubble.position.y += this.bubK * 0.12; }
   }
   dispose() { for (const m of this.own) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }
 }

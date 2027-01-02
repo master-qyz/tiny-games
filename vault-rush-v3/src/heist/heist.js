@@ -19,6 +19,7 @@ import { FEEL, TIME } from '../data/tune/heist.js';
 import { NOISE } from '../data/tune/kit.js';
 import { L, Z, plural } from '../i18n.js';
 import { bankKinds } from '../art/cast3/bank.js';
+import { specialKinds } from '../art/cast3/special.js';
 import { primeSkins, releaseSkins } from '../art/castSkin.js';
 import { releaseUniforms } from '../art/characterCast.js';
 import { initMaterials } from '../art/materials.js';
@@ -275,6 +276,6 @@ export class HeistScene {
     if (!this.run) return; this.phase = 'done'; this.bit?.dispose(); this.tut?.clear(); this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); const job = disposeTree(this.scene, leaving && this.engine); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
     for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm', 'bitStock', 'puddles', 'vanField']) this[k] = null;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(); this.cam = this.hud = this._peek = null; // 旧场景整个松手：以前一直抱到下一单进门，几十兆画布和模型陪着老街白占
-    releaseSkins(bankKinds); releaseUniforms(); return job;
+    releaseSkins(bankKinds); releaseSkins(specialKinds); releaseUniforms(); return job;
   }
 }

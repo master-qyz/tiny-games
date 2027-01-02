@@ -119,7 +119,7 @@ export default class Mansion {
   ground(on) { const g = this.S.grid.circles, i = g.indexOf(this.c); if (!on && i >= 0) g.splice(i, 1); this.S.refreshPaths(); }
   /** 地图上巡逻的保安换成老管家；第一次来他在餐厅伺候着，不巡 */
   _butler() {
-    const S = this.S, G = S.guards, old = G.list.find((g) => g.kind === 'guard' && g.state === 'patrol'), ch = lean(S, makeButler); if (old) { G.list.splice(G.list.indexOf(old), 1); old.ch.root.removeFromParent(); old.ch.mesh.geometry.dispose(); if (old.fan) { old.fan.mesh.removeFromParent(); old.fan.geo.dispose(); old.fan.mat.dispose(); } }
+    const S = this.S, G = S.guards, old = G.list.find((g) => g.kind === 'guard' && g.state === 'patrol'), ch = lean(S, () => makeButler(S.engine.mobile)); if (old) { G.list.splice(G.list.indexOf(old), 1); old.ch.root.removeFromParent(); old.ch.mesh.geometry.dispose(); if (old.fan) { old.fan.mesh.removeFromParent(); old.fan.geo.dispose(); old.fan.mat.dispose(); } }
     const walk = !this.first && old?.way, t = (S.level.map.props || []).find((q) => q[0] === 'dining'), x = t ? S.grid.X(t[1] - 1.5) : this.door.x, z = t ? S.grid.Z(t[2] + 0.1) : this.door.z - 3;
     this.but = walk ? G.spawn('butler', old.x, old.z, { state: 'patrol', way: old.way, ch, inCap: false }) : G.spawn('butler', x, z, { state: 'sleep', ch, inCap: false, yaw: PI2 }); this.serve = !walk; if (this.serve) this.post = { x, z, yaw: PI2 }; ch.root.name = 'butler';
   }

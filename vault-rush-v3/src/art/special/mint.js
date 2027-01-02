@@ -1,15 +1,14 @@
 // 吞金印钞厂的东西：趴着的铁牛印钞机、大红停机钮、扳道杆、三卷纸、油墨桶、晾钞架、直通正门的传送带、扛大扳手的工头。
-//   机器、纸卷、钮和杆、晾钞架、工头的头和衣服都有 GPT 定稿（art/gpt/mint_*、folk_butler_foreman），没有文件时用下面的初稿，节点名一样。
+//   机器、纸卷、钮和杆、晾钞架都有 GPT 定稿（art/gpt/mint_*），没有文件时用下面的初稿，节点名一样。
 //   坐标：米，原点脚底正中，正面 +Z。会动的块单独给：机器 pressModel()、钮帽 knobGeo、杆子 armGeo、纸卷 rollGeo；底座那半截从 MAKE 走，焊进场景。
 import * as THREE from 'three';
-import { Kit, box, cachedGeo, capsule, cyl, detail, extrude, horn, rrect, soft, sphere, torus } from '../kit.js';
-import { skin } from '../sculpt.js';
-import { B, H, HY, PI, REST, arms, collar, eyes, humanHead, legs, torsoSurf, wTorso } from '../characterKit.js';
+import { Kit, box, cachedGeo, cyl, extrude, horn, rrect, soft, sphere, torus } from '../kit.js';
+import { SKIN } from '../../data/tune/skin.js';
+import { B, H, PI } from '../characterKit.js';
 import { createCharacter } from '../characters.js';
 import { geoOf, into } from '../gpt/index.js';
-import { neighbour, specialBody, carriedGeo } from '../neighbours.js';
+import { neighbour, carriedGeo } from '../neighbours.js';
 import { toyMat } from '../materials.js';
-import { toyTier } from '../toyShader.js';
 import { brick, junk } from '../bricks.js';
 
 const IRON = '#176a5c', IRON2 = '#0f4c44', AU = '#ffb92a', RED = '#e8301f', BLK = '#241f22', PAPER = '#d9f2c8', CREAM = '#fff3d8', STEEL = '#9fb0b4', WOOD = '#a8713e', WOOD2 = '#7a4a2a';
@@ -94,26 +93,21 @@ export function beltRails(len, curve) {
 }
 
 // ---------------------------------------------------------------- 工头
-const SLEEVE = '#e9d9b4', JEAN = '#3a5f86', GLOVE = '#c98a3e';
-function manBody(k) {
-  legs(k, { pants: JEAN, surf: 'cloth', r: 0.098, flare: 0.24, bulk: 1.1, shoeOpt: { col: '#6b3f22', sole: '#2a1d1a', trim: '#2a1d1a', dress: true } }); arms(k, { sleeve: SLEEVE, surf: 'cloth', glove: GLOVE, cuff: SLEEVE, r: 0.086, handSize: 1.05 });
-  const S = torsoSurf({ w: 0.46, d: 0.32, belly: 0.1, waist: 1.04 }); skin(k, S, JEAN, 'cloth', { na: 22, nv: 10, bone: wTorso, zones: [{ v: [S.vy(0.93), 1], c: SLEEVE }] }); collar(k, SLEEVE, { r: 0.12, t: 0.036, y: 1.05 });
-}
-/** 没有定稿时的头：黄安全帽、护目镜、八字胡 */
-const manHead = (k) => { const M = humanHead(k, '#efb083', { jaw: 0.1, rosy: '#e08a66' }); eyes(k, M, { a: 0.36, el: 0.02 }); k.add(sphere(0.33, 18, 9), '#ffc21f', 'gloss', { y: HY + 0.12, sy: 0.78, bone: B.head }); k.add(cyl(0.4, 0.4, 0.035, 20, 0.01), '#ffc21f', 'gloss', { y: HY + 0.09, z: 0.05, bone: B.head }); for (const s of [1, -1]) k.add(capsule(0.035, 0.12, 3, 7), '#5b3414', 'fur', { x: 0.08 * s, y: HY - 0.12, z: 0.29, rz: 1.2 * s, bone: B.head }); };
 /** 大扳手，原点在握把中间，竖着 */
 const spanner = (k) => { k.add(box(0.075, 0.5, 0.045, 0.012), RED, 'paint', { y: 0.02 }); k.add(extrude(rrect(0.2, 0.2, 0.05, 3), 0.05, 0.01), RED, 'paint', { y: 0.34, z: -0.025 }); k.add(box(0.08, 0.14, 0.07, 0), BLK, 'matte', { y: 0.42 }); };
-const LOD = [{ e: 0.012, k: 0.7, lite: 2 }, { e: 0.007, k: 0.85, lite: 1 }, { e: 0, k: 1, lite: 0 }], built = new Map();
-const manGeo = (own) => { const q = toyTier.lod >= 1 ? 2 : toyTier.lod > 0.6 ? 1 : 0, id = q + (own ? 'h' : ''); let g = built.get(id); if (!g) { const k = new Kit({ ao: 0.22 }); k.si = []; k.sw = []; Object.assign(detail, LOD[q]); try { manBody(k); if (own) manHead(k); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } built.set(id, (g = k.geometry())); } return g.clone(); };
-/** 定稿里的一块：缩一缩、挪一挪，出一份新的（原件是共用的） */
-const moved = (key, g, s, x, y, z) => cachedGeo('mint_f_' + key, () => { const q = g.clone(), P = q.attributes.position; q.userData = {}; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) * s + x, P.getY(i) * s + y, P.getZ(i) * s + z); q.boundingBox = q.boundingSphere = null; q.computeBoundingSphere(); return q; });
-/** 扳道杆时两手的样子：使劲往后拽；平时一只手拎着扳手 */
-export const FORE = { pull: { L: [1.25, 0.1, 0.5, 0], R: [1.25, 0.1, 0.5, 0], lean: -0.22, headX: 0.1 }, hold: { L: [0.1, 0.06, 0.25, 0], R: [0.35, 0.1, 0.9, 0], lean: 0, headX: 0 }, shake: { L: [2.5, 0.3, 0.7, 0], R: [0.35, 0.1, 0.9, 0], lean: 0.1, headX: -0.1 } };
-/** 工头：{ root, mesh, anchors, animate }，和别的保安一个接口。pose 换姿势（FORE 里的） */
-export function makeForeman() {
-  const fresh = neighbour('foreman'), head = !fresh && geoOf('folk_butler_foreman', 'head2'), ch = createCharacter({ kind: 'civ' }), old = ch.mesh.geometry, g = fresh ? specialBody('foreman', toyTier.lod > 0.6) : manGeo(!head); ch.mesh.geometry = g; ch.mesh.traverse((o) => { if (o !== ch.mesh && o.geometry === old) o.geometry = g; }); g.addEventListener('dispose', () => ch.mesh.skeleton.dispose());
-  ch.body.scale.set(1.06, 1, 1.06); const root = new THREE.Group(), bones = ch.mesh.skeleton.bones; root.name = 'foreman'; root.add(ch.root); const hang = (b, geo, x = 0, y = 0, z = 0) => { const m = mesh(geo); m.position.set(x, y, z); bones[b].add(m); return m; };
-  if (head) { hang(B.head, moved('head', head, 0.86, -0.045, 1.07 - REST[B.head][1] + 0.11, -0.03)); hang(B.chest, moved('torso', geoOf('folk_butler_foreman', 'torso2'), 0.98, -0.1, 0.24, -0.09)); }
-  const tool = hang(B.handR, fresh ? carriedGeo('foreman', 'nloose') : geoOf('folk_butler_foreman', 'hand2') ? moved('hand', geoOf('folk_butler_foreman', 'hand2'), 1, 0.07, 0.12, 0.28) : cachedGeo('mint_spanner', spanner), 0, -0.05, 0.03); tool.rotation.x = 1.2; if (fresh) tool.castShadow = false;
-  const me = { ...ch, root, bones, pose: null, height: 1.78, animate(dt, st) { ch.animate(dt, st.stun || (st.action || 'none') !== 'none' ? st : { ...st, pose: me.pose || (st.speed > 0.4 ? null : FORE.hold), rate: 10 }); } }; me.animate(0.001, {}); return me;
+const K = SKIN.who.foreman;
+export const FORE = K.poses;
+/** 左手握住扳手，右手扳杆、挥拳。工头借用 sleep 自己走路，不能跟着打盹。 */
+export function makeForeman(local = false) {
+  const ch = createCharacter({ kind: 'foreman', local }), bones = ch.mesh.skeleton.bones, tool = mesh(neighbour(ch.kind) ? carriedGeo(ch.kind) : cachedGeo('mint_spanner', spanner), false);
+  ch.body.scale.setScalar(1); ch.root.name = ch.kind; tool.position.set(...K.palm); tool.rotation.x = K.wrench; bones[B.handL].add(tool);
+  const pull = { ...FORE.pull, R: [...FORE.pull.R] };
+  const me = { ...ch, bones, tool, pose: null, tug: 0, height: 1.78,
+    animate(dt, st = {}) {
+      const own = !st.stun && !st.sit && !st.scared && st.duty !== 'pin' && !st.pose && (st.action || 'none') === 'none';
+      const pulling = me.pose === FORE.pull;
+      if (pulling) { pull.R[1] = FORE.pull.R[1] - K.elbow * me.tug; pull.lean = FORE.pull.lean - K.straighten * me.tug; }
+      ch.animate(dt, own ? { ...st, duty: st.duty === 'sleep' ? null : st.duty, pose: pulling ? pull : me.pose || FORE.hold, rate: K.rate } : st);
+    } };
+  me.animate(0); return me;
 }

@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
 import { clamp, smooth } from '../../core/util.js';
-import { BONES, B, HY } from '../../art/characterKit.js';
+import { B, HY } from '../../art/characterKit.js';
+import { cachedGeo, sphere } from '../../art/kit.js';
+import { toyMat } from '../../art/materials.js';
+import { SKIN } from '../../data/tune/skin.js';
 import { TOSS } from '../../data/tune/toss.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -39,12 +42,12 @@ class Trails {
 // ---------------------------------------------------------------- 帽子
 const caps = new Map();
 /** 保安那顶大檐帽是哪些顶点：帽子和头长在同一张皮上，按连在一起的一块一块认，整块都在帽檐以上的才是 */
-function capOf(geo) {
-  const P = geo.attributes.position, I = geo.index, id = P.count + '|' + I.count; let v = caps.get(id); if (v) return v; const up = new Int32Array(P.count).map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+function capOf(geo, hat) {
+  const P = geo.attributes.position, I = geo.index, id = P.count + '|' + I.count + '|' + !!hat; let v = caps.get(id); if (v) return v; const up = new Int32Array(P.count).map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   for (let i = 0; i < I.count; i += 3) { const a = top(I.getX(i)), b = top(I.getX(i + 1)), c = top(I.getX(i + 2)); up[b] = a; up[top(c)] = a; }
   const lo = new Float32Array(P.count).fill(9), hi = new Float32Array(P.count).fill(-9), sn = Math.sin(0.13), cs = Math.cos(0.13); // 帽子往后仰着戴（见 characterCops.js 的大檐帽）
-  for (let i = 0; i < P.count; i++) { const y = P.getY(i) - HY - 0.172, z = P.getZ(i), u = (y * cs - z * sn) / 0.94, r = top(i); if (u < lo[r]) lo[r] = u; if (u > hi[r]) hi[r] = u; }
-  v = []; for (let i = 0; i < P.count; i++) { const r = top(i); if (lo[r] > -0.21 && hi[r] > -0.055) v.push(i); } caps.set(id, v); return v;
+  for (let i = 0; i < P.count; i++) { const y = P.getY(i) - HY - 0.172, z = P.getZ(i), u = hat ? P.getY(i) : (y * cs - z * sn) / 0.94, r = top(i); if (u < lo[r]) lo[r] = u; if (u > hi[r]) hi[r] = u; }
+  v = []; for (let i = 0; i < P.count; i++) { const r = top(i); if (hat ? lo[r] >= hat.brim : lo[r] > -0.21 && hi[r] > -0.055) v.push(i); } caps.set(id, v); return v;
 }
 
 export class Juice {
@@ -78,23 +81,30 @@ export class Juice {
   }
   /** 把帽子那些顶点改挂到帽饰那根骨头上：骨头飞，帽子就飞。这位的几何体是他自己的一份，改了不影响别人 */
   _loosen(g, q) {
-    const geo = g.ch.mesh.geometry; if (!geo.userData.cap) { const A = geo.attributes.skinIndex, W = geo.attributes.skinWeight; for (const i of capOf(geo)) { A.setXYZW(i, B.ear, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); } A.needsUpdate = W.needsUpdate = true; geo.userData.cap = 1; }
-    g.ch.root.updateWorldMatrix(true, true); const e = g.ch.mesh.skeleton.bones[B.ear]; _a.setFromMatrixPosition(e.matrixWorld); q.x = _a.x; q.y = _a.y + 0.1; q.z = _a.z;
+    // 几何副本共用原来的标记，别让下一位误以为已经拆过帽子。
+    const geo = g.ch.mesh.geometry, hat = g.ch.skin && SKIN.who.guard.cap;
+    if (!geo.userData.cap) { const A = geo.attributes.skinIndex, W = geo.attributes.skinWeight; for (const i of capOf(geo, hat)) { A.setXYZW(i, B.ear, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); } A.needsUpdate = W.needsUpdate = true; geo.userData = { ...geo.userData, cap: 1 }; }
+    // 新网在帽檐底下没有头顶。帽子飞走的这一下露出银发，帽子回来就收掉。
+    if (hat) { const hair = cachedGeo('guard_hair', (k) => k.add(sphere(1, 12, 7), hat.hair, 'fur', hat)); q.hair = new THREE.Mesh(hair, toyMat); g.ch.mesh.skeleton.bones[B.head].add(q.hair); }
+    g.ch.root.updateWorldMatrix(true, true); const e = g.ch.mesh.skeleton.bones[B.ear]; q.ear = e.position.clone(); _a.setFromMatrixPosition(e.matrixWorld); q.x = _a.x; q.y = _a.y + 0.1; q.z = _a.z;
   }
   _end(q) {
-    const i = this.laps.indexOf(q); if (i >= 0) this.laps.splice(i, 1); const b = q.g.ch.mesh.skeleton?.bones, l = q.l; if (b) { const [, , x, y, z] = BONES[B.ear]; b[B.ear].position.set(x, y, z); b[B.ear].quaternion.identity(); b[B.ear].scale.setScalar(1); }
+    q.hair?.removeFromParent(); const i = this.laps.indexOf(q); if (i >= 0) this.laps.splice(i, 1); const b = q.g.ch.mesh.skeleton?.bones, l = q.l; if (b && q.ear) { b[B.ear].position.copy(q.ear); b[B.ear].quaternion.identity(); b[B.ear].scale.setScalar(1); }
     if (l && !l.gone) { l.lap = null; l.rest = false; l.vy = 1.6; l.vx = Math.sin(q.g.yaw) * 0.9; l.vz = Math.cos(q.g.yaw) * 0.9; } // 他站起来，袋子滚到脚边
   }
   /** 坐在地上，两条腿伸直，胳膊搂着袋子；帽子自己飞，落地转两圈 */
   _sit(q, dt) {
-    const S = this.S, g = q.g, b = g.ch.mesh.skeleton.bones, l = q.l; q.t += dt; const air = g.y > 0.12, k = air ? 0 : (q.k = Math.min(1, (q.k || 0) + dt * 7)), hug = l && !l.gone, sway = Math.sin(q.t * 3.4);
+    const S = this.S, g = q.g, b = g.ch.mesh.skeleton.bones, l = q.l; q.t += dt; const air = g.y > 0.12, k = air ? 0 : (q.k = Math.min(1, (q.k || 0) + dt * 7)), hug = l && !l.gone, lap = hug && g.ch.skin ? SKIN.who[g.kind]?.lap : null, sway = Math.sin(q.t * 3.4);
     if (k) {
       b[B.hips].position.y += (0.2 - b[B.hips].position.y) * k; for (const [t, s, f, z] of [[B.thighL, B.shinL, B.footL, 0.24], [B.thighR, B.shinR, B.footR, -0.24]]) { b[t].rotation.x += (-1.5 - b[t].rotation.x) * k; b[t].rotation.z += (z - b[t].rotation.z) * k; b[s].rotation.x += (0.1 - b[s].rotation.x) * k; b[f].rotation.x += (0.2 + sway * 0.12 - b[f].rotation.x) * k; }
-      b[B.chest].rotation.x += (0.12 - b[B.chest].rotation.x) * k; if (hug) for (const [a, f, z] of [[B.armL, B.foreL, -0.05], [B.armR, B.foreR, 0.05]]) { b[a].rotation.x += (-1.05 - b[a].rotation.x) * k; b[a].rotation.z += (z - b[a].rotation.z) * k; b[f].rotation.x += (-0.85 - b[f].rotation.x) * k; }
+      if (lap) { b[B.hips].rotation.z *= lap.sway; b[B.chest].rotation.z *= lap.sway; }
+      b[B.chest].rotation.x += ((lap?.lean ?? 0.12) - b[B.chest].rotation.x) * k; if (hug) for (const [a, f, s] of [[B.armL, B.foreL, 1], [B.armR, B.foreR, -1]]) { b[a].rotation.x += (-(lap?.lift ?? 1.05) - b[a].rotation.x) * k; b[a].rotation.z += (s * (lap?.side ?? -0.05) - b[a].rotation.z) * k; b[f].rotation.x += (-(lap?.elbow ?? 0.85) - b[f].rotation.x) * k; }
       const st = b[B.head].children.find((o) => o.isMesh); if (st) st.scale.setScalar(1.35 * k);
     }
     if (hug) { // 袋子先往他怀里落，落稳了跟着他晃
-      const u = Math.min(1, q.t / 0.3), e = smooth(u), fx = Math.sin(g.yaw), fz = Math.cos(g.yaw); _a.set(g.x + fx * TOSS.lap, g.y + 0.3, g.z + fz * TOSS.lap); l.x = q.from.x + (_a.x - q.from.x) * e; l.z = q.from.z + (_a.z - q.from.z) * e; l.y = q.from.y + (_a.y - q.from.y) * e + Math.sin(u * Math.PI) * 0.5; S.items.place(l.h, l.x, l.y, l.z, g.yaw, u < 1 ? q.t * 9 : -0.25, sway * 0.12, 1); }
+      const u = Math.min(1, q.t / 0.3), e = smooth(u), fx = Math.sin(g.yaw), fz = Math.cos(g.yaw); _a.set(g.x + fx * TOSS.lap, g.y + 0.3, g.z + fz * TOSS.lap); l.x = q.from.x + (_a.x - q.from.x) * e; l.z = q.from.z + (_a.z - q.from.z) * e; l.y = q.from.y + (_a.y - q.from.y) * e + Math.sin(u * Math.PI) * 0.5;
+      const reach = lap ? e * lap.front : 0; S.items.place(l.h, l.x + fx * reach, l.y + (lap ? e * lap.up : 0), l.z + fz * reach, g.yaw, u < 1 ? q.t * 9 : lap?.tilt ?? -0.25, sway * (lap?.roll ?? 0.12), lap ? 1 + e * (lap.size - 1) : 1);
+    }
     if (!air && q.said < 3 && q.t > 0.75 + q.said * 0.7 && g.stun > 0.5) { S.ui.floatAt(_b.set(g.x, 1.9, g.z), S.camera, COUNT()[q.said], 'info', 0.9); q.said++; }
     if (q.cap) { // 帽子：场上自己的位置换算回头那根骨头底下
       if (!q.down) { q.vy -= 15 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.spin += dt * 13; if (q.y < 0.1) { q.y = 0.1; if (q.vy < -3) { q.vy *= -0.3; S.audio.play('land', { vol: 0.3, rate: 1.7 }); } else q.down = true; } } else q.spin += dt * Math.max(0, 3 - q.t) * 2;

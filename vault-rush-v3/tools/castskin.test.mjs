@@ -48,7 +48,8 @@ test('新登记的角色在游戏里只画一张网，投影只切区间，表�
   const { createCharacter } = await import('../src/art/characters.js'), { toyTier } = await import('../src/art/toyShader.js'), { skinMat } = await import('../src/art/castSkin.js');
   const lod = toyTier.lod; toyTier.lod = 1;
   try {
-    for (const kind of [...bankKinds, ...streetKinds]) {
+    const { specialKinds } = await import('../src/art/cast3/special.js');
+    for (const kind of [...bankKinds, ...streetKinds, ...specialKinds]) {
       const ch = createCharacter({ kind, seed: 1 }), m = ch.mesh, g = m.geometry, n = g.drawRange.count, w = g.attributes.skinWeight;
       assert.ok(m.isSkinnedMesh && !Array.isArray(m.material) && !g.groups.length && n > 0 && n <= 3300 * 3, kind + ' ' + n / 3);
       assert.equal(m.material, skinMat(kind, 'near'), kind); assert.equal(m.material.userData.skin, kind);

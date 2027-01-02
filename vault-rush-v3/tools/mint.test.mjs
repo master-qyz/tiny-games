@@ -8,6 +8,7 @@ const nop = () => {}, pen = (c) => new Proxy({}, { get: (t, k) => k in t ? t[k] 
 const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setAttribute: nop, addEventListener: nop, getContext: () => (c.pen ||= pen(c)) }; return c; };
 globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
 globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
+await import('../src/art/cast3/special.js'); // 游戏里从抢劫入口进来时登记
 
 const { PRESS } = await import('../src/data/tune.js'), { SAY, SPECIALS } = await import('../src/data/special.js'), { MINT } = await import('../src/data/maps/special.js'), { brickOf } = await import('../src/game/special.js');
 const { default: Mint, Press } = await import('../src/heist/mods/place/mint.js'), { Belt, Foreman, slotAt } = await import('../src/heist/mods/place/belt.js'), A = await import('../src/art/special/mint.js'), { cachedGeo } = await import('../src/art/kit.js'), { LOOT } = await import('../src/data/loot.js'), { SPECIAL } = await import('../src/data/tune.js'), { Teach } = await import('../src/heist/mods/place/kit.js');
@@ -87,7 +88,22 @@ test('地图：带子从机器背后直通正门，道杆够得着，三卷纸�
   const [[ax, az], [bx, bz]] = MINT.belt.path; assert.equal(ax, bx); assert.equal((az - bz) * 2 > 18, true); assert.ok(Math.abs(MINT.press.at[1] - az) * 2 < 2.2); const r = MINT.rooms.find((q) => q.id === 'press').r; for (const [x, z] of [...MINT.rolls, MINT.press.stop]) assert.ok(x >= r[0] && x <= r[2] + 1 && z >= r[1] && z <= r[3] + 1); assert.equal(MINT.rolls.length, PRESS.rolls);
   assert.equal(SPECIALS.mint.show, 'mint'); assert.equal(SAY.mint.teach.length, 3); for (const k of ['shake', 'smoke', 'jam', 'back', 'out', 'left']) assert.equal(SAY.mint[k].length, 2, k);
 });
-test('初稿模型：面数在单子上，工头能动，广场那台四次绘制以内', () => {
+test('模型：面数在单子上，工头能动，广场那台四次绘制以内', () => {
   const D = A.drafts(); assert.ok(tris(D.body) + tris(D.head) + tris(D.needle) + tris(D.roller) * 3 <= 5000, '印钞机'); for (const id of ['stopbtn', 'lever', 'inkvat', 'drying']) assert.ok(tris(D[id]) <= 1500, `${id} ${tris(D[id])}`); assert.ok(tris(A.brickGeo()) <= 400 && tris(A.junkGeo()) <= 700, `砖 ${tris(A.brickGeo())} 花票 ${tris(A.junkGeo())}`); for (const id in A.MAKE) assert.ok(A.MAKE[id](), id);
   const c = A.makeForeman(); assert.ok(tris(c.mesh.geometry) < 9000); c.animate(1 / 60, { speed: 1, action: 'none' }); const p = pressProp(); let n = 0, m = 0; p.root.traverse((o) => { if (o.isMesh) { n += tris(o.geometry); m++; } }); assert.ok(n <= 6000 && m <= 4, `广场印钞机 ${n} 面 ${m} 次`); for (let i = 0; i < 8; i++) p.print(i);
+});
+
+test('工头左手拎扳手，右手跟着杆头从远到近', async () => {
+  const { B } = await import('../src/art/characterKit.js'), { Vector3 } = await import('three'), { SKIN } = await import('../src/data/tune/skin.js');
+  for (const local of [false, true]) {
+    const c = A.makeForeman(local); c.pose = A.FORE.pull; const hand = new Vector3(...SKIN.who.foreman.palm);
+    for (let i = 0; i < 72; i++) {
+      c.tug = i / 72; c.animate(1 / 60, { duty: 'sleep' }); c.root.updateMatrixWorld(true);
+      assert.ok(c.tool.getWorldPosition(new Vector3()).distanceTo(c.bones[B.handL].localToWorld(hand.clone())) < 1e-5);
+      // 扳道杆的球心在杆轴上方 .724 米、后方 .116 米，半径 .12 米。头一截是从身侧抬手。
+      const a = -.5 + c.tug * .35, knob = new Vector3(-.1 + .724 * Math.sin(a) - .116 * Math.cos(a), A.ARM_Y + .724 * Math.cos(a) + .116 * Math.sin(a), .853);
+      if (i >= 18) assert.ok(c.bones[B.handR].localToWorld(hand.clone()).distanceTo(knob) < .12, i);
+    }
+    c.mesh.geometry.dispose();
+  }
 });

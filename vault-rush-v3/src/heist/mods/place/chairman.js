@@ -6,29 +6,23 @@ import * as THREE from 'three';
 import { SAY } from '../../../data/special.js';
 import { DOLL } from '../../../data/tune.js';
 import { clamp, dampAngle, smooth } from '../../../core/util.js';
+import { SKIN } from '../../../data/tune/skin.js';
 import { HIP, makeChairman } from '../../../art/special/mansionFolk.js';
 import { lean } from '../../guards.js';
 import { say, sound } from './kit.js';
 
 const C = DOLL.boss, SAID = SAY.mansion, PI = Math.PI, H = PI / 2, _a = new THREE.Vector3(), POSE = { action: 'none', lean: 0 };
-/** 睡着：两手搭在肚子上；坐起来：两手撑着；找拖鞋：弯腰 */
-const ARMS = {
-  sleep: { L: [0.62, 0.1, 1.5, 0], R: [0.62, 0.1, 1.5, 0], lean: 0, headX: -0.06 },
-  sit: { L: [0.5, 0.5, 0.5, 0], R: [1.5, 0.3, 0.6, 0], lean: 0.1, headX: -0.1, sit: 1 },
-  yawn: { L: [2.8, 0.45, 0.5, 0], R: [2.8, 0.45, 0.5, 0], lean: -0.12, headX: -0.25, sit: 1 },
-  shoes: { L: [0.9, 0.15, 0.5, 0], R: [0.9, 0.15, 0.5, 0], lean: 0.5, headX: 0.2, crouch: 0.1 },
-  fling: { L: [0.4, 1.1, 0.4, 0], R: [2.8, 0.3, 0.9, 0], lean: -0.15, headX: 0 },
-};
+const { poses: ARMS, bed: BED, hop: HOP } = SKIN.who.chairman;
 
 export class Chairman {
   /** bed { x, z, yaw }：床的位置；他头朝床头（bed.yaw 的 +Z 那头），脚朝套娃柜 */
   constructor(S, bed) {
-    this.S = S; this.bed = bed; this.ch = lean(S, makeChairman); this.g = S.guards.spawn('chairman', bed.x, bed.z, { state: 'sleep', ch: this.ch, inCap: false, yaw: bed.yaw }); this.g.speed = C.speed;
-    this.asleep = true; this.how = null; this.rollT = 0; this.side = 1; this.left = 2; this.cool = C.throwGap; this.shots = []; this.slowT = 0; this.breath = 0; this._lie();
+    this.S = S; this.bed = bed; this.ch = lean(S, () => makeChairman(S.engine.mobile)); this.g = S.guards.spawn('chairman', bed.x, bed.z, { state: 'sleep', ch: this.ch, inCap: false, yaw: bed.yaw }); this.g.speed = C.speed;
+    this.asleep = true; this.how = null; this.rollT = 0; this.side = 1; this.left = 2; this.cool = C.throwGap; this.shots = []; this.slowT = 0; this.breath = 0; this._lie(); this.ch.animate(1, { duty: 'sleep' }); // 黑幕里就躺好，别让胳膊从站姿慢慢收回来
   }
   get awake() { return !this.asleep; }
   /** 平躺：身子绕胯放平，头朝床头 */
-  _lie() { const c = this.ch; c.rx = H; c.turn = PI; c.at.x = 0; c.at.y = 0.86; c.at.z = 0.0; c.pose = ARMS.sleep; c.mask = 1; c.shut = true; }
+  _lie() { const c = this.ch; c.rx = H; c.turn = PI; c.at.x = 0; c.at.y = BED.y; c.at.z = BED.z; for (const m of c.slip) m.visible = false; c.pose = ARMS.sleep; c.mask = 1; c.shut = true; }
   /** 哼一声翻个身，还睡着 */
   roll() { if (this.asleep) { this.rollT = C.roll; this.side = -this.side; } }
   /** 醒了。how：slip 错满三次　push 柜子被推走　dawn 天亮　bell 别处响了铃 */
@@ -53,13 +47,13 @@ export class Chairman {
     this._stand(); if (g.state === 'chase' && this._canFling(g, d)) { g.state = 'fling'; g.t = 0; g.vx = g.vz = 0; this.shot = false; return this._fling(g, dt); } return null;
   }
   _snore(dt) {
-    const c = this.ch, b = this.breath; c.gape = 0.35 + b * 0.75; this.rollT = Math.max(0, this.rollT - dt); const u = 1 - this.rollT / C.roll, k = this.rollT > 0 ? Math.sin(PI * smooth(u)) : 0; c.turn = PI + this.side * k * 0.85; c.at.y = 0.86 + k * 0.06; c.gape *= 1 - k; c.mask = 1 - k * 0.15;
+    const c = this.ch, b = this.breath; c.breath = b; c.gape = 0.35 + b * 0.75; this.rollT = Math.max(0, this.rollT - dt); const u = 1 - this.rollT / C.roll, k = this.rollT > 0 ? Math.sin(PI * smooth(u)) : 0; c.turn = PI + this.side * k * BED.roll; c.at.y = BED.y + k * BED.rise; c.gape *= 1 - k; c.mask = 1 - k * 0.15;
   }
   _rise(g) {
-    const S = this.S, c = this.ch, dawn = this.how === 'dawn', a = smooth(clamp(g.t / 0.45, 0, 1)); c.rx = H * (1 - a); c.at.y = 0.86 + a * 0.06; c.turn = PI; c.mask = 0; c.pose = dawn && g.t < C.stretch ? ARMS.yawn : ARMS.sit; g.vx = g.vz = 0;
+    const S = this.S, c = this.ch, dawn = this.how === 'dawn', a = smooth(clamp(g.t / 0.45, 0, 1)); c.rx = H * (1 - a); c.at.y = BED.y + a * (0.92 - BED.y); c.at.z = BED.z * (1 - a); c.turn = PI; c.mask = 0; c.pose = dawn && g.t < C.stretch ? ARMS.yawn : ARMS.sit; g.vx = g.vz = 0;
     if (dawn && g.t > C.stretch && !this.saw) { this.saw = true; this._cry(SAID.who, 1.5); }
     if (g.t > this.dur - 0.7 && !this.rang) { this.rang = true; S.fx.emit('spark', _a.set(this.bed.x + 2.4, 1.2, this.bed.z + 0.6), 6, { speed: 2, up: 2 }); S.audio.play('belljing', { vol: 0.8, rate: 1.5 }); } // 按床头铃
-    if (g.t >= this.dur) { g.state = 'shoes'; g.t = 0; this.from = { x: g.x, z: g.z }; this.to = this._side(); g.yaw = this.bed.yaw + PI; c.turn = 0; c.pose = ARMS.shoes; sound(S, 'ms_slipper', { vol: 0.8 }); } return POSE;
+    if (g.t >= this.dur) { g.state = 'shoes'; g.t = 0; this.from = { x: g.x, z: g.z }; this.to = this._side(); g.yaw = this.bed.yaw + PI; c.turn = 0; for (const m of c.slip) m.visible = true; c.pose = ARMS.shoes; sound(S, 'ms_slipper', { vol: 0.8 }); } return POSE;
   }
   /** 蹦下床，两脚乱找拖鞋 */
   _shoes(g) {
@@ -71,13 +65,16 @@ export class Chairman {
   // ---------------------------------------------------------------- 拖鞋
   _canFling(g, d) { const S = this.S, P = S.player.pos; return this.left > 0 && this.cool <= 0 && !g.lure && g.blind <= 0 && S.phase === 'play' && !S.player.grab && d < C.throwR && d > 1.9 && S.grid.los(g.x, g.z, P.x, P.z, 0.15, { h: 1.2 }); }
   _fling(g, dt) {
-    const S = this.S, P = S.player, c = this.ch; c.pose = ARMS.fling; c.hop = 1; c.at.x = c.at.z = 0; c.at.y = HIP; g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(P.pos.x - g.x, P.pos.z - g.z), 14, dt);
+    const S = this.S, P = S.player, c = this.ch; c.pose = ARMS.fling; c.hop = 1; c.kick = this.shot ? this.left : this.left - 1; c.at.x = c.at.z = 0; c.at.y = HIP; g.vx = g.vz = 0; g.yaw = dampAngle(g.yaw, Math.atan2(P.pos.x - g.x, P.pos.z - g.z), 14, dt);
     if (!this.shot && g.t > 0.3) { this.shot = true; this._toss(g); } if (g.t >= 0.5) { this._stand(); g.state = 'chase'; g.t = 0; g.think = 0; this.cool = C.throwGap; g.cool = Math.max(g.cool, 0.3); } return POSE;
   }
   /** 甩一只：先甩右脚的。朝你要去的地方打一点点提前量，侧一步就躲得开 */
   _toss(g) {
     const S = this.S, P = S.player, i = this.left - 1; this.left = i; this.ch.slip[i].visible = false; if (!i) g.speed = C.speed * C.bare; const dx = P.pos.x + P.vx * 0.12 - g.x, dz = P.pos.z + P.vz * 0.12 - g.z, l = Math.hypot(dx, dz) || 1, m = this.spare[i];
-    m.visible = true; this.shots.push({ m, x: g.x + (dx / l) * 0.4, z: g.z + (dz / l) * 0.4, y: 1.25, vx: (dx / l) * C.fly, vz: (dz / l) * C.fly, vy: 2.1, far: 0, spin: 0, hit: false }); sound(S, 'ms_slipper', {}); S.audio.play('whoosh', { vol: 0.6, rate: 1.2 });
+    // 判定照旧从腰高出发。鞋沿用上一帧脚上的位置和朝向，甩出时接上原来的弧线。
+    const x = g.x + (dx / l) * 0.4, z = g.z + (dz / l) * 0.4, y = 1.25, shoe = this.ch.slip[i];
+    shoe.getWorldPosition(m.position); shoe.getWorldQuaternion(m.quaternion); const offset = m.position.clone().sub(_a.set(x, y, z)), turn = m.quaternion.clone();
+    m.visible = true; this.shots.push({ m, x, z, y, offset, turn, age: 0, vx: (dx / l) * C.fly, vz: (dz / l) * C.fly, vy: 2.1, far: 0, spin: 0, hit: false }); sound(S, 'ms_slipper', {}); S.audio.play('whoosh', { vol: 0.6, rate: 1.2 });
   }
   /** 备着飞的两只（场景合批之前就得在场上） */
   stock(meshes) { this.spare = meshes; for (const m of meshes) m.visible = false; }
@@ -89,6 +86,7 @@ export class Chairman {
       if (!q.hit && q.y < 1.7 && Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 0.55 && P.inv <= 0 && !P.hidden && S.phase === 'play') this._smack(q);
       if (q.y <= 0) { q.y = 0; q.rest = true; S.audio.play('land', { vol: 0.35, rate: 1.3 }); S.puff({ x: q.x, z: q.z }, 2); }
       q.m.position.set(q.x, q.y, q.z); q.m.rotation.set(q.rest ? 0 : q.spin, q.spin * 0.6, q.rest ? 0 : q.spin * 0.3);
+      if ((q.age += dt) < HOP.release && !q.rest) { const k = 1 - smooth(q.age / HOP.release); q.m.position.addScaledVector(q.offset, k); q.m.quaternion.slerp(q.turn, k); }
     }
   }
   /** 拍在脸上：慢四成一秒。不掉货，不算被抓 */
