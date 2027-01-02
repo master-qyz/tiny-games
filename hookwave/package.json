@@ -13,6 +13,7 @@
     "build:pages": "vite build --mode pages --outDir ../docs/hookwave --emptyOutDir",
     "build:ride": "vite build -c ride/vite.config.ts",
     "build:sea": "vite build -c sea/vite.config.ts",
+    "build:game": "vite build -c game/vite.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

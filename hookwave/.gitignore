@@ -5,4 +5,5 @@ dist/
 *.log
 dist-ride/
 dist-sea/
+dist-game/
 dist-haul/
