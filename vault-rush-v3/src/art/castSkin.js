@@ -125,10 +125,10 @@ export function geometryOf({ pos, nor, col, pbr, si, sw, idx, uv, mat, n }) {
 
 // ---------------------------------------------------------------- 图
 const blankSheet = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.userData.shared = true; return t; };
-/** 图是内嵌的，第一次用到就开始解，一两拍就到。到之前先用一个像素的底色顶着，不会闪黑 */
+/** 图是内嵌的，第一次用到就开始解。没解开时画出来是全黑，所以开机时 primeSkins 先全解好，藏在加载页后面 */
 function sheetOf(kind, q) {
   const key = kind + q; let s = sheets.get(key); if (s) return s;
-  const t = blankSheet(); s = { t, im: globalThis.Image ? new Image() : {} /* node 里跑测试没有图 */, jobs: [] }; s.im.onload = () => { t.image = s.im; t.needsUpdate = true; for (const f of s.jobs.splice(0)) f(); }; s.im.src = SETS[kind][q === 'near' ? 'near' : 'game'].map;
+  const t = blankSheet(); s = { t, im: globalThis.Image ? new Image() : {} /* node 里跑测试没有图 */, jobs: [] }; s.im.onload = () => { if (t.image) return; t.image = s.im; t.needsUpdate = true; for (const f of s.jobs.splice(0)) f(); }; s.im.src = SETS[kind][q === 'near' ? 'near' : 'game'].map;
   sheets.set(key, s); return s;
 }
 /** 一种部位的染法：给 0–255 的原色，返回染好的。只比色相，不比明暗：布褶里的暗红也算红 */
@@ -169,4 +169,6 @@ export function skinMat(kind, q, tint = null) {
   for (const [k, old] of skins) { if (skins.size <= 10) break; if (k.includes('{')) { skins.delete(k); old.map.dispose(); old.dispose(); } } // 换过的颜色只留最近几套
   return m;
 }
+/** 开机先把每个角色近、中两档的图解好。解不开（或没有这个能力）就算了，用到时再等 */
+export const primeSkins = () => Promise.all(Object.keys(SETS).flatMap((k) => ['near', 'game'].map((q) => { const s = sheetOf(k, q); return Promise.resolve(s.im.decode?.()).then(() => { if (s.im.width && !s.t.image) s.im.onload(); }, () => {}); })));
 export const skinOn = { get ready() { return [...sheets.values()].every((s) => s.t.image); } };
