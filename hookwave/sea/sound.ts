@@ -121,6 +121,7 @@ export class Desk {
   }
   /** 猛拽那一声没响完，零碎的先别响 */ private mute = 0;
   /** 磨掉它一小段：它身上挨一下，啪；凑满一成的再加竿根一顿、那头水花一翻。一级比一级紧实，到顶时多一声脆的。它使劲时硬磨下来的轻一些 */
+  nudge() { this.say('tok', { v: 0.7, rate: 0.75, pr: 9, wet: 0.05, pan: -0.5, gap: 0.3 }); this.say('tok', { v: 0.6, rate: 0.6, t: 0.09, pr: 9, wet: 0.05, pan: -0.5 }); }
   /** 受击的牌：还没放过的几种；上一回放的是哪种 */ private deck: number[] = []; private dealt = -1;
   private grind(calm: boolean, half: boolean, pan: number, now: number) {
     const a = (calm ? 1 : 0.9) * (half ? 1 : 1.25) * (0.94 + 0.12 * this.rnd.uni()), M = this.core.music; if (!this.deck.length) { this.deck = HITS.map((_, i) => i); for (let i = this.deck.length - 1; i > 0; i--) { const j = Math.floor(this.rnd.uni() * (i + 1)); [this.deck[i], this.deck[j]] = [this.deck[j]!, this.deck[i]!]; } if (this.deck[this.deck.length - 1] === this.dealt) this.deck.unshift(this.deck.pop()!); }
@@ -367,5 +368,6 @@ export class SeaSound {
   /** 四个频段：底鼓 军鼓 高频 旋律，画面跟拍用 */
   bands(): readonly number[] | null { return this.a.bands?.() ?? null; }
   event(e: SeaEvent, s: SeaState) { void s; this.live?.event(e); }
+  /** 左手被系统取消了：短短一声木响，不用盯着摇杆也知道要抬起再按 */ nudge() { this.live?.nudge(); }
   frame(s: SeaState, rdt: number) { void rdt; this.beat = performance.now(); this.live?.frame(s); }
 }
