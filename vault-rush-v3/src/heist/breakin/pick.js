@@ -14,3 +14,8 @@ export function timeline(id, mode) {
 export const slowmo = (q, full) => (q >= .02 && q <= .2 ? .3 : full && q > .42 && q < .74 ? .45 : 1);
 /** 真的要坐着看几秒（慢动作算进去） */
 export function lasts(id, mode) { const T = timeline(id, mode), full = mode === 'full'; let s = 0; for (let t = 0; t < T.end; t += .002) s += .002 / slowmo(t - T.bang, full); return s; }
+/** 镜头在 a 看向 b（横向半张角的正切是 w）：p 是不是挡着主角了。凑到跟前的算；挡在画面正中的，远一点也算；不画了的要等镜头退远才回来，不然半路冒出个后脑勺 */
+export function blocks(a, b, p, w, was) {
+  const x = p.x - a.x, z = p.z - a.z, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, fx = (b.x - a.x) / l, fz = (b.z - a.z) / l, d = x * fx + z * fz, r = Math.hypot(x, z);
+  return r < (was ? 2.7 : d > 0 && Math.abs(z * fx - x * fz) < d * w * .62 ? 2.6 : 1.5);
+}

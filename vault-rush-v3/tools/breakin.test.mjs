@@ -4,7 +4,7 @@ import a from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { BREAK, SHOW } from '../src/data/tune/heist.js';
 import { OPEN } from '../src/data/tune/street.js';
-import { actOf, lasts, slowmo, timeline } from '../src/heist/breakin/pick.js';
+import { actOf, blocks, lasts, slowmo, timeline } from '../src/heist/breakin/pick.js';
 
 const src = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
 
@@ -25,4 +25,9 @@ test('开场的几场一场接一场，22 到 28 秒', () => { a.ok(OPEN.secs >=
 test('演出不掷骰子；字幕和喊话每句不超过十二个汉字；桥段和登记的对得上', () => {
   const files = ['heist/breakin.js', ...readdirSync(new URL('../src/heist/breakin/', import.meta.url)).map((f) => 'heist/breakin/' + f), ...['casino', 'mansion', 'mint', 'port'].map((f) => `heist/show/${f}.js`), 'street/show/opening.js', 'street/show/openprops.js']; for (const f of files) { const s = src(f); a.ok(!/Math\.random/.test(s), f); a.ok(s.split('\n').length <= 600, f); for (const [, zh] of s.matchAll(/(?<![\w.])(?:L|tr)\('([^']*[\u4e00-\u9fff][^']*)'/g)) { const n = zh.replace(/[^\u4e00-\u9fff]/g, '').length; a.ok(n <= 12, `${f}：${zh} ${n} 个字`); } }
   const s = src('heist/breakin/acts.js'); for (const id of BREAK.pool) { a.ok(new RegExp(`^  ${id}: \\{`, 'm').test(s), id); a.ok(BREAK.acts[id].short); } for (const id of BREAK.first) a.ok(BREAK.acts[id].full, id);
+});
+test('破门时客人的后脑勺不挡主角：挡在正中的不画，镜头退远才回来，站在边上的照旧', () => {
+  const at = (d, s, was) => blocks({ x: 0, z: 0 }, { x: 0, z: -4 }, { x: s * d * .5, z: -d }, .5, was);
+  a.ok(at(1.5, .51, false), '踹门转圈那段'); a.ok(at(2.3, .64, true), '不画了就别半路冒出来'); a.ok(at(2.5, .49, false), '随手关门那段，镜头正往前推'); a.ok(at(1, .9, false), '贴着镜头');
+  a.ok(!at(2.8, .72, true), '退远了回来'); a.ok(!at(3, .6, false), '拉门那段站着看的'); a.ok(!at(1.7, .69, false), '边上的前景');
 });

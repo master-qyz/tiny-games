@@ -12,7 +12,7 @@ import { icon } from '../ui/icons.js';
 import { L, tr } from '../i18n.js';
 import { BREAK } from '../data/tune/heist.js';
 import { ACTS, KICK, SHOUT, resetPoses } from './breakin/acts.js';
-import { actOf, slowmo, timeline } from './breakin/pick.js';
+import { actOf, slowmo, timeline, blocks } from './breakin/pick.js';
 import { Props, bars, WRONG, peek, still } from './breakin/props.js';
 import { B } from '../art/characterKit.js';
 import { reach } from '../art/reach.js';
@@ -84,7 +84,7 @@ export class BreakIn {
     const S = this.S, T = this.T, f = this.f, L = this.land, cam = S.cam, P = S.player;
     if (t < T.cut) { // 低机位看大门：桥段自己报看哪儿（keys），没报的就是整扇大门，撞门后跟着主角再推一把
       const u = clamp(t / T.bang, 0, 1), w = easeInOut(clamp((t - T.bang - 0.12) / (T.cut - T.bang), 0, 1)); this._camA(u, w, this.cx, this.cy, _a); _b.set(lerp(f.x, L.x, w * 0.8), 1.28 - 0.12 * w, f.z + 1.2 * w); const F = this.fov * (1 - 0.06 * w), K = this.keys; let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;
-      const k = K[i][4] ? easeInOut(clamp((t - K[i][0]) / K[i][4], 0, 1)) : 1; _p1.copy(_a); _l1.copy(_b); if (k < 1 && i) this._near(K[i - 1], F, _p1, _l1); this._near(K[i], F, _a, _b); _a.lerpVectors(_p1, _a, k); _b.lerpVectors(_l1, _b, k); cam.shot(_a, _b, F); for (const p of S.people.list) p.off = Math.hypot(p.x - _a.x, p.z - _a.z) < 1.5; /* 镜头凑到门前时，正好站在镜头上的那位先不画 */ return;
+      const k = K[i][4] ? easeInOut(clamp((t - K[i][0]) / K[i][4], 0, 1)) : 1; _p1.copy(_a); _l1.copy(_b); if (k < 1 && i) this._near(K[i - 1], F, _p1, _l1); this._near(K[i], F, _a, _b); _a.lerpVectors(_p1, _a, k); _b.lerpVectors(_l1, _b, k); cam.shot(_a, _b, F); for (const p of S.people.list) p.off = blocks(_a, _b, p, Math.tan((F * Math.PI) / 360) * this.asp, p.off); /* 正好站在镜头上、挡在正中间的那位先不画，镜头退远了才回来 */ return;
     }
     if (t < T.back) { // 柜员正面：手、按钮、惊慌的脸都在画面里
       const O = S.people, u = clamp((t - T.cut) / (T.back - T.cut), 0, 1), k = (this.full ? (this.asp < 1 ? 1.75 : 1.38) : 1.26) - 0.2 * easeOutCubic(u), hit = Math.max(0, 1 - Math.abs(t - T.slap - 0.05) * 9); { const m = this.asp < 1 ? 0.28 : 0.4; _b.set(lerp(O.op.x, O.at.x, m), this.full ? 1.34 : 1.5, lerp(O.op.z, O.at.z, m)); } /* 竖屏窄，先保住脸 */ _a.set(lerp(_b.x, this.B.x, k), (this.full ? 2.62 : 1.78) - 0.06 * hit, lerp(_b.z, this.B.z, k)); /* 全套要看清台面上按错的是哪样：抬高往下看，前头的屏幕、打卡机才不挡脸 */ cam.shot(_a, _b, this.tfov * (1 - 0.05 * hit)); for (const p of O.list) p.off = p !== O.slapper && Math.hypot(p.x - _a.x, p.z - _a.z) < 1.7; return;
