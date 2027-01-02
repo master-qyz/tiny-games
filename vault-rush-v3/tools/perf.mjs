@@ -21,10 +21,10 @@ export async function ruler(H, { q = 'high', w = 640, h = 360 } = {}) {
   try { const t0 = await g.page.evaluate(() => performance.now()); await g.page.evaluate(async () => { const V = __vr; V.finishHeist = () => {}; await V.startHeist(0, { seed: 5, sec: 0 }); V.fast(4); }); return await g.page.evaluate(shoot, { t0, top: 0 }); } finally { await g.close(); }
 }
 /** 返回 [{ id, kind, …量到的, over:[超了哪几项] }] */
-export async function perf(H, { only = '', q = 'high', w = 640, h = 360, top = 0, check = false, log = () => {} } = {}) {
+export async function perf(H, { only = '', q = 'high', w = 640, h = 360, top = 0, check = false, more = '', log = () => {} } = {}) {
   const base = check ? await ruler(H, { q, w, h }) : null, rows = []; if (base) log(`尺子（线上 V2 第一家银行） 绘制 ${base.calls} 三角 ${base.tris}k 一帧 ${base.min}ms 进场 ${base.enter}ms`);
   // 自己另搭一条街的画面（kind street）前后各换一个新网页：游戏里从来只有一条街，两条街的图集会算重；网页崩了也换新的接着量
-  const open = () => H.open({ params: `debug&fresh&q=${q}&noloop&mode=free`, w, h, init: HOOK }), errs = []; let g = await open(), was = ''; const renew = async () => { errs.push(...g.errors); await g.close().catch(() => {}); g = await open(); was = ''; };
+  const open = () => H.open({ params: `debug&fresh&q=${q}&noloop&mode=free${more && '&' + more}`, w, h, init: HOOK }), errs = []; let g = await open(), was = ''; const renew = async () => { errs.push(...g.errors); await g.close().catch(() => {}); g = await open(); was = ''; };
   for (const s of await registry('scenes', only)) {
     const B = BUDGET[s.kind], over = []; let r; if (was && (s.kind === 'street' || was === 'street')) await renew(); was = s.kind;
     try { const t0 = await g.page.evaluate(() => performance.now()); await openScene(g.page, s); r = await g.page.evaluate(shoot, { t0, top: top || (check ? 5 : 0) }); } catch (e) { rows.push({ id: s.id, kind: s.kind, over: ['进不去'] }); log(`红  ${s.id}  进不去：${e.message.split('\n')[0].slice(0, 200)}`); await renew(); continue; }
@@ -48,7 +48,7 @@ export async function alloc(H, { only = '', q = 'low', secs = 5, log = () => {} 
   await g.close(); return rows;
 }
 if (isMain(import.meta.url)) {
-  const a = cli(), H = await host(), o = { only: a.only || '', log: console.log, ...(a.q && { q: a.q }) }; let rows = [];
+  const a = cli(), H = await host(), o = { only: a.only || '', log: console.log, more: a.more || '', ...(a.q && { q: a.q }) }; let rows = [];
   try { rows = a.alloc ? await alloc(H, o) : await perf(H, { ...o, w: +a.w || 640, h: +a.h || 360, top: +a.top || 0, check: !!a.check }); } finally { await H.close(); }
   const bad = rows.filter((r) => r.over.length); if (a.check || a.alloc) console.log(`${rows.length} 个画面，超了的 ${bad.length} 个`); process.exit(bad.length ? 1 : 0);
 }
