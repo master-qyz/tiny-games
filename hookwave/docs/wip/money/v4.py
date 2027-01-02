@@ -3,7 +3,7 @@ import sys
 _A=sys.argv[1:];sys.argv=['x']
 from v2 import *
 import new,v2
-# 生卖价，跟分镜一样。头两天的都是大个头：大鲯鳅顶八份，大金枪鱼九份，大海鲈七份，星空鱼八块
+# 生卖价，跟分镜一样。头两天的都是大个头：大鲯鳅顶九份，大金枪鱼九份，大海鲈七份，星空鱼八块
 桶,小鱼,大鲯鳅,金枪,海鲈,星空=50,20,140,180,140,8*100
 D0=dict(大灯=6,大冰舱=9,快船=12);NP=dict(大灯=150,网兜=300,大冰舱=900);new.PR.update(NP);PR.update(NP)
 B=['买下店','虾网','巴尼'];C_=['罗莎','钢丝线','鲁克']
@@ -15,7 +15,7 @@ class W(V):
     plan='点名的'
     def two(s):
         R=s.R;sk=s.sk;r=lambda *a:R.choice(a);s.src['生卖']+=0
-        m=桶-40                                                      # 沙丁换粗线，剩 10。糖醋那张不白给，往后出海再捡
+        m=桶-40                                                      # 沙丁换粗线，剩 10。糖醋那张第四天路上捡，人人都有
         # 头一下午：不够一百二，太阳等着
         m+=sum({'手生':r([桶,桶,桶],[大鲯鳅],[桶,小鱼,桶,小鱼]),'普通':r([大鲯鳅],[大鲯鳅,桶],[大鲯鳅,桶,桶]),'手熟':r([大鲯鳅,大鲯鳅],[大鲯鳅]*3,[大鲯鳅,大鲯鳅,桶])}[sk]);assert m>=120
         m-=120;s.d1=m                                               # 金线轮；肥鱼卖二十，买一串也二十
@@ -38,6 +38,13 @@ class W(V):
         h=[x for x in s.todo if d<D0.get(x[0],0)];s.todo=[x for x in s.todo if x not in h];super().buy(d)
         if h:s.todo+=h;s.todo.sort(key=lambda x:PLAN[s.plan].index(x[0]))
 W.go=V.go
+def hunt(s,d,night):                                                # 糖醋：第四天去浮木村的路上，一定捡得到
+    z=[x for x in s.todoR if x[0]==(中,1)]
+    if d<4 or night:
+        s.todoR=[x for x in s.todoR if x not in z];t=V.hunt(s,d,night);s.todoR=z+s.todoR;return t
+    if z:s.todoR.remove(z[0]);s.kn.add((中,1));s.note(d,'谱 糖醋')
+    return V.hunt(s,d,night)
+W.hunt=hunt
 _n=W.note
 def note(s,d,k):
     if k=='大冰舱':s.x['SUN']=10
