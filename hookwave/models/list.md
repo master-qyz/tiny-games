@@ -48,13 +48,13 @@
 | `workers` | 收工的客人，理发师、晒盐的、救生员、下棋老头 | 1.60 × 4.28 × 2.14，底在 0.00 | 12975 | `Barber`、`Arm_1`、`Head_1`、`ChessMan`、`Arm_4`、`Board`、`Head_4`、`Lifeguard`、`Arm_3`、`Head_3`、`SaltGirl`、`Arm_2`、`Head_2`、`Rake` |
 | `ferry` | 阿潮的渡船 | 13.00 × 5.15 × 4.81，底在 -0.52 | 10584 | `Bell`、`Captain`、`Oar`、`Rope`、`Seat1`、`Seat2`、`Seat3`、`Seat4`、`Seat5`、`Seat6`、`Seat7`、`Seat8`、`Seat9`、`Seat10`、`Seat11`、`Seat12` |
 | `dinghy` | 巴尼的破小艇，底下挂着假鱼鳍 | 3.60 × 1.40 × 1.89，底在 -0.85 | 3934 | `Fin`、`Ring` |
-| `pots` | 五口锅，加一面锅旗 | 还在做 | | |
-| `frames` | 墙上手里的，相框、木牌、价牌、炭、尺、铜号、船票、扣子 | 还在做 | | |
-| `speakers` | 音箱浮台，好的坏的各一座 | 还在做 | | |
-| `stallset` | 开店家伙，凳子、桌子、盘子、灯笼、黑板、冰柜、灶 | 还在做 | | |
-| `shells` | 壳和虾蟹，扇贝、蛤蜊、虾、蟹、生蚝、海胆、章鱼 | 还在做 | | |
-| `shopfront` | 街尾那间空店 | 还在做 | | |
-| `cat` | 真橘猫 | 还在做 | | |
+| `pots` | 五口锅，加一面锅旗 | 0.67 × 5.72 × 1.60，底在 -0.00 | 11948 | `Flag`、`FlagCloth`、`PotAsia`、`PotChina`、`PotFrance`、`PotItaly`、`LidItaly`、`PotSpain`、`LidSpain` |
+| `frames` | 墙上手里的，相框、木牌、价牌、炭、尺、铜号、船票、扣子 | 0.33 × 1.54 × 1.64，底在 0.00 | 8692 | `Button`、`Coal`、`EmptyFrame`、`Horn`、`PhotoFrame`、`PhotoFace`、`PriceTag`、`Coin1`、`Coin2`、`Coin3`、`RentSign`、`Ruler`、`SecondSign`、`Tag1`、`Tag2`、`Ticket` |
+| `speakers` | 音箱浮台，好的坏的各一座 | 3.65 × 8.21 × 3.09，底在 -0.90 | 8912 | `Dock`、`ChestLid`、`Cone`、`DockBroken` |
+| `stallset` | 开店家伙，凳子、桌子、盘子、灯笼、黑板、冰柜、灶 | 5.42 × 8.12 × 1.00，底在 -0.00 | 12914 | `Board`、`FishBasket`、`Freezer`、`Slot1`、`Slot2`、`Slot3`、`Slot4`、`Slot5`、`Glass`、`Lantern`、`Plate`、`Food`、`Stool`、`Stove`、`Fire`、`Table` |
+| `shells` | 壳和虾蟹，扇贝、蛤蜊、虾、蟹、生蚝、海胆、章鱼 | 0.86 × 4.02 × 1.30，底在 -0.00 | 13918 | `Clam`、`ClamTop`、`Crab`、`ClawL`、`ClawR`、`CrabString`、`Octopus`、`Leg1`、`Leg2`、`Leg3`、`Leg4`、`Leg5`、`Leg6`、`Leg7`、`Leg8`、`Oyster`、`Scallop`、`ScallopTop`、`Shrimp`、`ShrimpTail`、`Urchin` |
+| `shopfront` | 街尾那间空店 | 8.00 × 7.00 × 7.50，底在 -0.00 | 8844 | `Boards`、`DoorL`、`DoorR`、`Lock`、`Roof`、`Shutters`、`Sign` |
+| `cat` | 真橘猫 | 0.55 × 0.40 × 0.26，底在 -0.00 | 2970 | `Body`、`Head`、`EyesOpen`、`EyesShut`、`PawL`、`PawR`、`Tail` |
 
 ## 第三批：浮木村，买下店
 
