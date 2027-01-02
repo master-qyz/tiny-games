@@ -1,4 +1,6 @@
 // 船、人、绳子。船与人借上一个样片的船员（ride/crew.ts）：每帧把这里的状态翻成它认的那几个字段。绳子在 hull-rope.ts，船掀起来的水在 hull-water.ts。只读规则。
+// 脚下是什么、几岁、在干什么，照分镜机的 show 来（只读）：动次的船、老爸的旧木船、站在石头上；不钓鱼的架势在 hull-act.ts；换了装备船上长什么样在 hull-gear.ts；阿浪的身子在 who/hero.ts。
+// 每帧分两下叫：place 在鱼之前（先定船），man 在鱼之后（要知道鱼嘴在哪、手里举的是哪条）。
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, smooth, wrapPi } from '../src/core/math';
 import type { Stage } from '../src/game/stage';
@@ -10,15 +12,22 @@ import type { SeaEvent, SeaState } from './api';
 import { Aim } from './aim';
 import type { FishesView } from './fishes';
 import { Dabs, Float } from './float';
+import { Mime, type Ask } from './hull-act';
+import { Fittings } from './hull-gear';
 import { VIOLET, type Fx } from './fx';
 import { RopeView } from './hull-rope';
 import { HullWater } from './hull-water';
 import { FACE } from './map';
-import { LEN } from './rod';
+import { LEN, REEL, SEA_ROD } from './rod';
 import { G as RULE } from './spec';
+import type { Game } from './story/game';
+import type { Actor, Thing } from './story/types';
 import { swellAt } from './swell';
+import { Held } from './who/bits';
+import { Hero } from './who/hero';
+import type { Puppet } from './who/puppet';
 
-const V = new THREE.Vector3(), W = row(), /** 规则里被撞一下转 5.2 弧度，画面上转整一圈 */ WHOLE = (2 * Math.PI) / 5.2;
+const V = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), W = row(), /** 规则里被撞一下转 5.2 弧度，画面上转整一圈 */ WHOLE = (2 * Math.PI) / 5.2;
 /** 船员认的那份状态。用不着的字段摆着不动 */
 const blank = (): RideState => ({
   t: 0, phase: 'cruise', pt: 0, boat: { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, speed: 0, lean: 0, hop: 0, vy: 0, spin: 0, stun: 0, surge: 0, drift: 0 }, fish: null, line: { mode: 'none', tension: 0, heat: 0, tips: 0, k: 0 }, air: null,
@@ -46,15 +55,20 @@ export class HullView {
   /** 甩竿的架势摆出来几成、蓄到几成、真甩出去了没有；竿梢甩来甩去（一根弹簧，正的落在后头）；提鱼提了多久（负的为没有）、提之前竿多高；刺中、绷直那一下竿还压着几成；它朝船猛窜着 */ private pose = 0; private full = 0; private shot = false; private lash = { x: 0, v: 0 }; private lift = -1; private lift0 = 1; private strike = 0; private rush = false; /** 真使着几成劲；背着鱼开、和它对着拽几成；朝它开、线是松的几成 */ private work = 0; private back = 0; private chase0 = 0; /** 被它挣脱、往后一个趔趄过了多久 */ private trip = 9; /** 猛拽那一把过了多久 */ private wrenched = 9; /** 飞天一拽：竿正一路往上抡、兜住了几成；浪脊上的亮边 */ private soarK = 0; private crestT = 0; /** 磨掉它一截时，竿梢往下一点还剩几成 */ private nod = 0; private dig = 0; /** 船晃：往哪边低下去（世界坐标，弧度），一根弹簧 */ private rock = { x: 0, z: 0, vx: 0, vz: 0 }; /** 线换了一头：还差多少没顺过去；上一刻线的那头在哪；切水的钟 */ private slip = new THREE.Vector3(); private end = new THREE.Vector3(); private tied = ''; private cutT = 0; private cutN = 0; /** 饵落水多久了、开始蓄力多久了 */ private landed = 9; private dipT = 9;
   /** 谁占上风：被它拖着走几成、背着它使足了油门却走不动几成、这条鱼的力气该放大几倍；一窜一窜走到哪一步、这一刻窜出去几成、朝哪边 */ private drag = 0; private stall = 0; private force = 1; private hopT = 0; private lurch = 0; private pullX = 0; private pullZ = 0;
   /** 竿往哪边压（左为正，一根弹簧，它换边那一下会被甩过去）；侧着拽得有多管用 */ private side = { x: 0, v: 0 }; private edge = 0; /** 轮子转多快（弧度每秒，正的是收）、转到哪；一秒收放几米；冲刺用光力气多久了 */ private spinV = 0; private crank = 0; private lenV = 0; private len0 = 0; private puff = 9;
-  constructor(private st: Stage, private fx: Fx) {
+  /** 阿浪这个人；船上会换的东西 */ readonly hero: Hero; readonly gear: Fittings; private mime = new Mime(); private ask: Ask = { act: '', age: 0, k: 0, talk: 0, kid: false, rod: true, rack: true, hold: false };
+  /** 人坐在别的东西上时（show.actors.hero.on 写着哪样），问它这会儿在哪：接 Things.frame */ seat: ((on: Thing) => THREE.Matrix4) | null = null;
+  /** 从 show 里读出来的：脚下是什么、五岁吗、分镜机要他摆什么架势（不用就是空）、人在不在自己船上、竿在不在手里、漂还在不在、这一帧是不是硬切过来的 */
+  private hull: 'skiff' | 'oldboat' | 'none' = 'skiff'; private small = false; private who: Actor | null = null; private away = false; private armed = true; private bobless = false; private cut = false; private reelK = -1; /** 大马达刚装上，船身还在抖几成 */ private rev = 0; private clk = 0; private foot = new THREE.Vector3();
+  constructor(private st: Stage, private g: Game, private fx: Fx) {
+    const H = (this.hero = new Hero(st)); this.gear = new Fittings(st); this.carried = new Held(st); this.hands = { ok: true, root: st.boat.object, palmFrame: (s, o) => H.palmFrame(s, o), palmAt: (s, o) => H.palmAt(s, o) };
     this.crew = new Crew(st); const w = (this.crew as unknown as { water: { veil: Veil; vee: Vee; frame: HullWater['frame'] } }).water; this.water = new HullWater(st, fx, w.veil, w.vee); w.frame = (s, f, hang, spin) => this.water.frame(s, f, hang, spin);
-    this.rope = new RopeView(st); this.dabs = new Dabs(st); this.float = new Float(st, fx, this.dabs); this.aimer = new Aim(st, this.dabs); st.engine.addPre(-900, (f) => { if (this.s && this.tail) this.strings(this.s, f, this.tail); }); // 等船、人、竿都摆好了，竿尖才是这一帧的
+    this.rope = new RopeView(st); this.dabs = new Dabs(st); this.float = new Float(st, fx, this.dabs); this.aimer = new Aim(st, this.dabs); st.engine.addPre(-900, (f) => { this.hero.kid.pose(this.hero); this.carryOn(); if (this.s && this.tail) this.strings(this.s, f, this.tail); }); // 等船、人、竿都摆好了，竿尖才是这一帧的
   }
-  reset() { this.rope.reset(); this.water.reset(); this.bit = this.cast = this.lost = 9; this.holdK = 0; this.shed = this.ground = -9; this.wasSpin = this.turned = this.carry = this.pull = this.deep = this.mad = this.out = this.gold = this.reb.x = this.reb.v = this.taut = this.rod.x = this.rod.v = this.pose = this.full = this.lash.x = this.lash.v = this.strike = this.rock.x = this.rock.z = this.rock.vx = this.rock.vz = 0; this.lift = -1; this.work = this.back = this.chase0 = this.nod = 0; this.trip = this.wrenched = 9; this.soarK = 0; this.drag = this.stall = this.lurch = this.hopT = this.side.x = this.side.v = this.edge = this.spinV = this.lenV = 0; this.puff = 9; this.rope.bead = 0; this.shot = this.rush = false; this.tied = ''; this.slip.set(0, 0, 0); this.float.reset(); this.aimer.reset(); this.held = false; this.fling = -1; Object.assign(this.crew.tumble, { roll: 0, pitch: 0, hold: 0 }); this.r.phase = 'cruise'; this.r.pt = 0; }
+  reset() { this.mime.reset(); this.rev = 0; this.rope.reset(); this.water.reset(); this.bit = this.cast = this.lost = 9; this.holdK = 0; this.shed = this.ground = -9; this.wasSpin = this.turned = this.carry = this.pull = this.deep = this.mad = this.out = this.gold = this.reb.x = this.reb.v = this.taut = this.rod.x = this.rod.v = this.pose = this.full = this.lash.x = this.lash.v = this.strike = this.rock.x = this.rock.z = this.rock.vx = this.rock.vz = 0; this.lift = -1; this.work = this.back = this.chase0 = this.nod = 0; this.trip = this.wrenched = 9; this.soarK = 0; this.drag = this.stall = this.lurch = this.hopT = this.side.x = this.side.v = this.edge = this.spinV = this.lenV = 0; this.puff = 9; this.rope.bead = 0; this.shot = this.rush = false; this.tied = ''; this.slip.set(0, 0, 0); this.float.reset(); this.aimer.reset(); this.held = false; this.fling = -1; Object.assign(this.crew.tumble, { roll: 0, pitch: 0, hold: 0 }); this.r.phase = 'cruise'; this.r.pt = 0; }
 
   /** 竿尖这一帧定下来以后：漂、记号、线。线的另一头在漂上，咬上了才到鱼嘴 */
   private strings(s: SeaState, f: FrameInfo, mouth: THREE.Vector3) {
-    const R = this.rope, F = this.float, tip = this.st.tip, bait = s.rope.tail === 'bait', dt = f.dt; this.dabs.begin(); this.aimer.place(s, f); F.place(s, f, tip, !s.held && this.lost > 1.1); this.dabs.flush(); R.hang = F.hung ? F.knot : null; R.aloft = this.fling >= 0; R.sag = this.lift < 0 ? -1 : this.air(s);
+    const R = this.rope, F = this.float, tip = this.st.tip, bait = s.rope.tail === 'bait', dt = f.dt; this.dabs.begin(); this.aimer.place(s, f); F.place(s, f, tip, !s.held && this.lost > 1.1 && this.armed && !this.bobless); R.bare = !this.armed; R.stub = this.armed && this.bobless && !s.held && this.lost > 1.1; this.dabs.flush(); R.hang = F.hung ? F.knot : null; R.aloft = this.fling >= 0; R.sag = this.lift < 0 ? -1 : this.air(s);
     const key = bait ? 'bait' : s.rope.tail, to = bait ? F.knot : mouth; if (key !== this.tied) { if (this.tied === 'bait' && key !== 'none') this.slip.copy(this.end).sub(to); else this.slip.set(0, 0, 0); this.tied = key; } this.slip.multiplyScalar(Math.exp((-18 * dt) / Math.max(0.05, s.slow))); this.end.copy(to).add(this.slip); R.frame(s, f, this.end); this.slice(s, dt);
     // 竿抽过去那一下，竿梢扫出一片水
     if ((this.shot && this.cast < 0.15) || (this.lift >= 0 && this.lift < 0.16)) { const a = R.marks[3]!; W.ox = a.x; W.oy = a.y; W.oz = a.z; W.sx = tip.x - a.x; W.sy = tip.y - a.y; W.sz = tip.z - a.z; W.vx = s.boat.vx * 0.3; W.vy = 0; W.vz = s.boat.vz * 0.3; W.wx = W.wy = W.wz = 0; W.k = 0.5; this.fx.veil.add('竿', W, 0.15, { white: 0.5, g: 1.5, along: true }); }
@@ -79,7 +93,7 @@ export class HullView {
 
   /** 此刻人在忙什么 */
   private act(s: SeaState): RideState['phase'] {
-    const f = s.hooked, r = this.r; r.air = null; if (s.held) return 'caught'; if (s.rope.tail === 'skiff') return 'fight';
+    const f = s.hooked, r = this.r; r.air = null; if (this.who) return 'cruise'; if (s.held) return 'caught'; if (s.rope.tail === 'skiff') return 'fight';
     if (f) { if (f.mood === 'flip') { r.air = this.sky; this.sky.t = f.t; this.sky.dur = this.lift >= 0 ? f.dur || RULE.haul.lift : f.t + Math.max(0, f.landT); return 'air'; } return this.bit < 0.7 ? 'hook' : 'fight'; }
     if (this.lost < 1.25 && s.rope.tail === 'none') return 'lost'; return 'cruise';
   }
@@ -87,9 +101,40 @@ export class HullView {
   private ridge(s: SeaState, dt: number) {
     const c = s.crest; if (!c || dt <= 0 || (this.crestT += dt) < 0.035) return; this.crestT = 0; const k = smooth(RULE.soar.see, 0.6, c.t), ax = -Math.cos(c.yaw), az = Math.sin(c.yaw); for (let i = 0; i < 4; i++) { const o = rr(-9, 9), x = c.x + ax * o, z = c.z + az * o, y = this.st.seaAt(x, z); this.st.ocean.foam(x, z, 1 + 0.5 * k, 0.6 + 0.4 * k); if (i < 2) this.fx.pops.add({ x, y: y + 0.3, z, vx: rr(-1, 1), vy: rr(2, 4.5), vz: rr(-1, 1), g: 8, kind: P.spark, r0: rr(0.5, 1) * (0.7 + 0.6 * k), r1: 0.06, life: rr(0.35, 0.6), a: WHITE, b: AQUA, rot: rnd(), up: 1.5 }); }
   }
+  /** 读一遍台子：脚下是什么、几岁、在干什么，线和轮换了没有 */
+  private read(s: SeaState, dt: number) {
+    this.clk += dt; this.rev *= Math.exp(-1.9 * dt); this.cut = false; const g = this.g, R = this.rope, st = this.st;
+    const S = g.show, a = S.actors.hero ?? null, G = g.save.gear, was = this.hull, kid = this.small, off = this.away; for (const c of g.cues) if (c.k === 'cut') this.cut = true;
+    this.hull = S.hull; this.small = S.age === 'kid'; this.who = a && a.act !== 'auto' ? a : null; this.away = !!this.who && this.who.on !== 'me'; const b = s.boat; if (was !== this.hull || kid !== this.small || off !== this.away || Math.hypot(st.pose.x - b.x, st.pose.z - b.z) > 7 && !this.away) { if (off !== this.away && this.who?.act !== 'hop' || kid !== this.small || was !== this.hull) this.cut = true; if (s.rope.tail === 'none') { R.reset(); this.float.reset(); } }
+    // 竿什么时候不在手里：它自己在水上漂着、躺着；人在街上、码头上（那会儿没有海可钓）；小时候刚从水里爬上来
+    const act = this.who?.act ?? '', ashore = this.away && (g.still || !g.sea.stand); this.armed = !S.props.rod && !ashore && !(this.small && act === 'look');
+    // 漂什么时候没了：小时候那一下连钩子带漂都让它扯走；长大后那回线断了，鱼叼着漂跑了，换上粗线才又有
+    this.bobless = this.small ? act === 'tumble' || this.hull === 'none' : g.has('断') && !G.line; R.fat = !!G.line; R.small = this.small; R.fray = Math.min(1, (g.has('毛') ? 0.7 : 0) + 0.8 * s.rope.fray); if (G.reel !== this.reelK) { this.reelK = G.reel; st.boat.setGear({ rod: SEA_ROD, reel: REEL[G.reel ? 1 : 0], line: 'silk' }); }
+    this.hero.kid.slipper = this.hull !== 'none' && !S.props.slipper; if (this.cut) (this.crew as unknown as { faced: boolean }).faced = false; // 硬切过来：脸直接就朝着该朝的地方，不当着人慢慢转
+  }
+  /** 船摆好以后再改一道：人站在石头上、街上，就把「船」挪到脚底下（船壳不画）；船让鱼掀起来，也是在这儿抬高、翻过来 */
+  private plant(s: SeaState, dt: number) {
+    const g = this.g, p = this.st.pose, b = s.boat, a = this.who; this.st.boat.hullOn = this.hull === 'skiff' && !this.away;
+    if (this.away && a) {
+      const M = a.on === 'world' ? null : this.seat?.(a.on as Thing), q = a.on === 'world' ? null : g.show.props[a.on as Thing]; p.pitch = p.roll = p.steer = p.speed = 0; p.yaw = a.yaw; V.set(a.x, a.y, a.z); if (M) { V.applyMatrix4(M); p.yaw += E.setFromRotationMatrix(M, 'YXZ').y; } else if (q) { const c = Math.cos(q.yaw), n = Math.sin(q.yaw); V.set(q.x + c * a.x + n * a.z, q.y + a.y, q.z - n * a.x + c * a.z); p.yaw += q.yaw; }
+      if (a.act === 'hop' && a.k > 0) { const k = clamp(a.k), x = b.x - Math.sin(b.yaw) * 0.86, z = b.z - Math.cos(b.yaw) * 0.86; V.set(lerp(V.x, x, k), lerp(V.y, b.y + 0.35, k) + 5.2 * k * (1 - k), lerp(V.z, z, k)); } p.x = V.x; p.y = V.y; p.z = V.z;
+    } else if (this.hull === 'none') { p.x = b.x; p.y = b.y; p.z = b.z; p.pitch = p.roll = 0; }
+    else { const T = g.show.toss; p.y += T.y; p.pitch += T.pitch; p.roll += T.roll; if (this.rev > 0.01) { const k = this.rev; p.roll += 0.045 * k * Math.sin(this.clk * 47); p.pitch += 0.014 * k * Math.sin(this.clk * 61 + 1); p.y += 0.03 * k * Math.sin(this.clk * 53 + 2); } }
+    this.gear.place(this.away ? 'none' : this.hull, g.save.gear, this.cut, dt); if (this.gear.fired) { this.rev = 1; (this.crew as unknown as { nose: { v: number } }).nose.v += 1.6; this.sinks(1.3); }
+    this.hero.wear(this.small, this.armed, this.hull !== 'none' || this.away || !!g.sea.stand);
+  }
+  /** 手里拿着的鱼、串串：跟别的人用一套，只是手换成他的 */ private carried: Held; private hands: { ok: true; root: THREE.Object3D; palmFrame: Hero['palmFrame']; palmAt: Hero['palmAt'] };
+  private carryOn() { const a = this.who; if (!a?.hold) { this.carried.hide(); return; } this.hands.root = this.st.boat.object; this.carried.step(this.hands as unknown as Puppet, a, 1, true); }
+  /** 收尾：缩到他的个头、挪到脚下真站着的地方，再盖上分镜机要的架势 */
+  private settle(dt: number) {
+    const st = this.st, a = st.angler, G = a.rig!, w = this.who, p = st.pose, none = this.hull === 'none' || this.away, y = none ? -0.35 : this.hull === 'oldboat' ? 0.045 : 0, z = none ? 0.86 : this.hull === 'oldboat' ? -0.62 : 0; if (this.small) this.hero.kid.shrink(G); // 船员只认动次那条船：人站在前甲板正中。老船站的是船头那块小平板；没有船就站在原点
+    if (none || this.hull !== 'skiff') { G.p.st = 0; if (this.armed) G.p.rw = 0; } for (const v of [G.hip, G.footL, G.footR, G.handL] as const) { v.y += y; v.z += z; }
+    let ask: Ask | null = null, turn = 0; if (w) { ask = this.ask; ask.act = w.act; ask.age = w.age; ask.k = w.k; ask.talk = w.talk; ask.kid = this.small; ask.rod = this.armed; ask.rack = this.hull === 'skiff' && !this.away; ask.hold = !!w.hold; if (this.away) this.foot.set(0, 0, 0); else { this.foot.set(w.x, w.y, w.z); turn = w.yaw; } a.face = p.yaw + turn; if (w.look) G.look.set(w.look[0], w.look[1], w.look[2]); else G.look.set(p.x - Math.sin(a.face) * 20, p.y + 1, p.z - Math.cos(a.face) * 20); }
+    this.mime.run(G, ask, this.foot, turn, this.cut, dt, this.hero.kid); if (none) KEEP[1]!.set(p.x, p.y, p.z, 0.4);
+  }
   /** 船的姿态：随浪、侧倾、飞起来、被撞得打转 */
-  boat(s: SeaState, f: FrameInfo) {
-    this.ridge(s, f.dt);
+  place(f: FrameInfo) {
+    const s = this.g.sea.s; this.read(s, f.dt); this.rope.dry = this.hull === 'none' || this.away; this.water.dry = this.rope.dry || this.g.show.toss.y > 0.4; this.ridge(s, f.dt);
     const b = s.boat, r = this.r, o = r.boat, dt = f.dt, sp = Math.hypot(b.vx, b.vz), rope = s.rope; this.bit += dt; this.cast += dt; this.lost += dt; this.jerk *= Math.exp(-7 * dt); const ph = this.act(s); r.pt = ph === r.phase ? r.pt + dt : 0; r.phase = ph; r.t = s.t; r.slow = s.slow; r.ref = FACE.yaw; r.ahead = rope.tail === 'none' && s.cast.phase === 'idle' && !s.held && ph === 'cruise' ? this.st.pose.yaw : undefined; /* 手里空着只开船：人朝船头站着，看着前面 */ this.feel(s, dt);
     // 规则说「还要转多少」，被撞那一刻它从零一下跳到 5.2：放大到整一圈，起头就和原来的朝向对得上；还差的那点零头慢慢消掉
     const whole = b.spin * WHOLE; if (Math.abs(b.spin - this.wasSpin) > 1) this.carry = wrapPi(this.turned - whole); this.wasSpin = b.spin; this.carry *= Math.exp(-6 * dt); const all = (this.turned = whole + this.carry), spin = Math.sign(all) * Math.max(0, Math.abs(all) - 0.3); const jit = 0.022 * this.stall * this.force, hop = 0.42 * this.drag * this.force * this.lurch; o.x = b.x + this.pullX * hop + jit * Math.sin(s.t * 67); o.z = b.z + this.pullZ * hop + jit * Math.sin(s.t * 79 + 1); o.vx = b.vx; o.vz = b.vz; o.speed = sp; o.yaw = b.yaw + all - spin; o.spin = spin; o.stun = b.stun; o.lean = b.lean; o.drift = sp > 1 ? wrapPi(b.yaw - Math.atan2(-b.vx, -b.vz)) : 0;
@@ -108,7 +153,7 @@ export class HullView {
     const under = !!q && q.mood === 'hooked' && (q.deed === 'sink' || q.deed === 'lurk' || q.deed === 'rise'); this.deep = damp(this.deep, under ? smooth(0.8, 2.6, -q!.y) : 0, 8, dt); if (q && under) { const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz); if (d > 2.6) this.lean = Math.atan2(-dx, -dz); if (this.deep > 0.05) { const D = Math.max(d, 2.6); this.prey.x = b.x - Math.sin(this.lean) * D; this.prey.z = b.z - Math.cos(this.lean) * D; } } else if (q) this.lean = Math.atan2(b.x - q.x, b.z - q.z);
     if (q && !s.held) { const dx = this.prey.x - b.x, dz = this.prey.z - b.z, d = Math.hypot(dx, dz), a = Math.atan2(-dx, -dz); this.yawP = this.chase ? dampAngle(this.yawP, a, lerp(8, 20, smooth(4, 10, d)), dt) : a; this.chase = true; this.prey.x = b.x - Math.sin(this.yawP) * d; this.prey.z = b.z - Math.cos(this.yawP) * d; } else this.chase = false; // 鱼贴着船时方位一帧能转半圈：人和竿转得慢一些，竿尖不满屏乱抽
     const L = r.line; L.mode = (q && !(this.lift >= 0 && q.mood === 'flip' && !q.slip && q.t > 0.5 * (q.dur || RULE.haul.lift))) || rope.tail === 'skiff' ? 'tight' : 'none'; /* 鱼过了最高点往下落：竿插回架上，两只手都举起来接 */ this.pull = damp(this.pull, rope.tail === 'skiff' ? Math.min(1.15, rope.tension * 1.25) : q ? this.load(s) : 0, 13, dt); L.tension = this.pull; L.heat = rope.fray; r.want.hold = rope.reeling; { const c = s.cast, far = c.phase !== 'idle'; r.cast.lock = far || rope.tail === 'bait' ? 0 : -1; r.cast.x = far ? c.x : s.bait.x; r.cast.z = far ? c.z : s.bait.z; } this.rush = !!q && !s.soar && q.mood === 'hooked' && rope.tail === 'fish' && rope.len === rope.span && rope.span > RULE.rush.to - 0.5; /* 规则让线长一直贴着它走，就是它正朝船猛窜 */ this.strike *= Math.exp((-3.6 * dt) / Math.max(0.3, s.slow)); this.rope.low = damp(this.rope.low, this.rush ? 1 : 0, 7, dt); this.rope.pull = Math.max(this.rush || (!!s.soar && s.soar.phase !== 'wait') || (this.lift >= 0 && !!q && (q.slip || q.t < 0.5 * (q.dur || RULE.haul.lift))) ? 1 : 0, smooth(0.25, 0.5, this.strike)); this.rope.lit = damp(this.rope.lit, s.cast.phase === 'fly' ? 1 : this.lift >= 0 && this.lift < 0.5 ? 0.7 : rope.tail === 'bait' ? 0.3 * smooth(1.4, 0.4, this.landed) : 0, 9, dt); this.landed += dt; if (this.lift >= 0) { this.lift += dt; if (!q || q.mood !== 'flip') this.lift = -1; }
-    this.crew.boat(r, f); this.hold.copy(this.grip).add(this.st.pose as unknown as THREE.Vector3);
+    this.crew.boat(r, f); this.plant(s, dt); this.hold.copy(this.grip).add(this.st.pose as unknown as THREE.Vector3);
   }
   /** 这一刻谁占上风、竿往哪边压：全从规则里的真东西来（拉力、油门、船速、鱼的力气），画面各处照它使劲 */
   private feel(s: SeaState, dt: number) {
@@ -175,9 +220,11 @@ export class HullView {
   /** 松手救回来了：竿子猛地往上弹，绳子软下来，线哗地吐出去。k 刚才绷到几成 */
   private spring(k: number) { this.reb.v += 3 + 6 * k; this.rope.ease(0.7 + 1.5 * k, 0.12 + 0.3 * k); const e = this.rope.reel; this.fx.spray.toss(e.x, e.z, 4 + 8 * k, { R: 0.12, out: 2.4, up: 3 + 2 * k, r: 0.1, y: e.y, free: true }); }
   /** 人的动作与绳子。鱼嘴、饵的位置从 fish 拿 */
-  man(s: SeaState, f: FrameInfo, fish: FishesView) {
-    const st = this.st, l = st.line, a = st.angler, rope = s.rope, dt = f.dt, on = rope.tail !== 'none', bait = rope.tail === 'bait'; this.s = s; this.tail = fish.tail; this.rope.mouth = fish.low; if (!this.rope.on) this.rope.lead.copy(on ? fish.tail : st.tip);
+  man(f: FrameInfo, fish: FishesView) {
+    const s = this.g.sea.s;    const st = this.st, l = st.line, a = st.angler, rope = s.rope, dt = f.dt, on = rope.tail !== 'none', bait = rope.tail === 'bait'; this.s = s; this.tail = fish.tail; this.rope.mouth = fish.low; if (!this.rope.on) this.rope.lead.copy(on ? fish.tail : st.tip);
     this.crew.man(this.r, f, s.held ? this.hold : fish.tail, this.rope.lead, s.held ? Math.max(0.001, s.held.t) : 0); this.holdK = this.crew.holdK; if (this.holdK > 0 && this.crew.hold.lengthSq() > 1) this.hold.copy(this.crew.hold); else { V.set(-Math.sin(st.pose.yaw) * 0.86 + st.pose.x, st.pose.y + 1.9, -Math.cos(st.pose.yaw) * 0.86 + st.pose.z); this.hold.copy(V); } this.grip.copy(this.hold).sub(st.pose as unknown as THREE.Vector3);
+    if (this.who) { // 归分镜机摆：钓鱼那一套都不上，竿上没有劲，线自己垂着
+      this.sway(0, dt); this.pose = 0; this.lift = -1; this.lash.x = this.lash.v = 0; a.bend = HullView.flexOf(this.rod.x); a.reel = 0; a.give = false; a.rig!.whip = 0; l.on = false; l.end.copy(st.tip); l.end.y -= 12; l.vib = l.charge = l.heat = 0; const c = this.crew; KEEP[0]!.set(c.head.x, c.head.y + 0.1, c.head.z, 0.36); KEEP[1]!.set(c.feet.x, c.feet.y, c.feet.z, 0.4); this.settle(dt); return; }
     // 拖着饵：竿放平一些指着它，绳子微微吃着劲；按下收线那一下整个人往后一挺，把饵抖出水面
     const p = a.rig!.p, J = this.jerk, w = (this.trail = damp(this.trail, bait && this.r.phase === 'cruise' ? 1 : 0, 10, dt)), sway = Math.sin(s.t * 2.1); p.rp = lerp(p.rp!, 0.62 + 0.05 * sway + 0.95 * J, w); p.ry = lerp(p.ry!, -0.12, w); p.gy! += w * (0.04 + 0.16 * J); p.sp! += w * 0.42 * J; p.hp! += w * 0.2 * J; if (bait && rope.reeling) { p.cr = Math.max(p.cr!, w); a.reel = Math.max(0.3, this.spinV / 13); }
     if (rope.tail === 'skiff') a.reel = this.spinV / 13; this.tug(s, dt); this.crouch(s); const R = this.rope, Q = this.deep * (1 - 0.8 * this.gold); /* 往上硬拽时直起身来，不再探着看 */ if (Q > 0.01) { p.rp = lerp(p.rp!, 1.25, Q); p.ry = lerp(p.ry!, 0, Q); p.hp! -= 0.28 * Q; p.sp! -= 0.62 * Q; p.kp! -= 0.35 * Q; p.gy! -= 0.1 * Q; p.gz! -= 0.08 * Q; p.cr = lerp(p.cr!, 0, Q); if (!this.held) a.reel = Math.min(0, a.reel ?? 0); if (R.dive > 0.6 && (this.drop += dt) > 0.32) { this.drop = 0; const e = R.entry; this.fx.pops.add({ x: e.x, y: e.y + 0.06, z: e.z, kind: P.ring, flat: true, r0: 0.12, r1: 1.15, life: 0.75, a: WHITE, b: AQUA, al: 0.8, w: 0.1, up: 0.5, free: true }); this.fx.spray.toss(e.x, e.z, 2, { R: 0.05, out: 0.5, up: 1.2, r: 0.04, free: true }); } }
@@ -200,7 +247,7 @@ export class HullView {
     // 竿往哪边弯：鱼远时照竿尖到绳子算，鱼贴到船边时改从人这儿算，不然竿尖一晃过鱼头方向就反过来，来回抽
     const lead = this.rope.lead, far = Math.max(this.deep, smooth(4, 9, lead.distanceTo(this.crew.head))), D = V.copy(this.crew.head).lerp(st.tip, far).sub(lead).negate(); if (D.lengthSq() > 0.04) this.aim.lerp(D.normalize(), 1 - Math.exp(-(sky ? 14 : 8) * dt)); if (this.aim.lengthSq() < 0.01) this.aim.set(0, -1, 0);
     l.on = (on || this.rope.on) && this.lift < 0 && this.pose < 0.04 && !this.rope.hang; l.end.copy(st.tip).addScaledVector(D.copy(this.aim).normalize(), 12); l.vib = 0; l.charge = l.heat = 0;
-    const c = this.crew; KEEP[0]!.set(c.head.x, c.head.y + 0.1, c.head.z, 0.36); KEEP[1]!.set(c.feet.x, c.feet.y, c.feet.z, 0.4);
+    const c = this.crew; KEEP[0]!.set(c.head.x, c.head.y + 0.1, c.head.z, 0.36); KEEP[1]!.set(c.feet.x, c.feet.y, c.feet.z, 0.4); this.settle(dt);
     // 绷紧了勒着石头：贴着的地方一直往外崩水珠
     if (R.touched && rope.tension > 0.3 && (this.mist += dt * (4 + 16 * rope.tension)) > 1) { this.mist = 0; for (let i = 0; i < R.touched; i++) { const m = R.touch[i]!; this.fx.spray.toss(m.x, m.z, 3, { R: 0.1, out: 2.2, up: 2.2, r: 0.07, y: m.y, dir: Math.atan2(m.oz, m.ox), arc: 2.4, free: true }); } }
   }
@@ -237,8 +284,8 @@ export class HullView {
     this.spring(1); this.reb.v += 2; this.rope.ease(2.8, 0.85); this.shake(4, 4, s); const e = this.rope.reel, b = s.boat; this.fx.spray.toss(e.x, e.z, 16, { R: 0.15, out: 3.4, up: 5.5, r: 0.13, y: e.y, vx: b.vx, vz: b.vz, free: true });
     this.fx.pops.add({ x: e.x, y: e.y, z: e.z, vx: b.vx, vz: b.vz, kind: P.rays, r0: 0.6, r1: 3, life: 0.45, a: WHITE, b: AQUA, w: 15, up: 1.5, free: true });
   }
-  event(e: SeaEvent, s: SeaState) {
-    const { spray, pops } = this.fx, R = this.rope, b = s.boat; this.water.event(e, b); this.float.event(e, s);
+  event(e: SeaEvent) {
+    const s = this.g.sea.s;    const { spray, pops } = this.fx, R = this.rope, b = s.boat; this.water.event(e, b); this.float.event(e, s);
     if (e.k === 'bite' || e.k === 'steal') { this.bit = 0; R.pluck(0.8); } else if (e.k === 'charge0') { this.dipT = 0; this.shot = false; this.full = 0; this.jog(-Math.sin(s.cast.yaw), -Math.cos(s.cast.yaw), -0.35); }
     else if (e.k === 'cast') { // 抽出去：船往前一歪、一沉，竿上的水全甩出去
       this.cast = 0; this.shot = true; this.landed = 9; const c = s.cast, k = this.full, x = -Math.sin(c.yaw), z = -Math.cos(c.yaw), t = this.st.tip; this.jog(x, z, 0.8 + 0.9 * k); this.sinks(0.7 + 0.9 * k); spray.toss(t.x, t.z, 10 + 12 * k, { R: 0.2, out: 3 + 4 * k, up: 3.5 + 2 * k, r: 0.11, y: t.y, vx: x * (6 + 8 * k), vz: z * (6 + 8 * k), long: 0.06, free: true }); R.pluck(1); }

@@ -10,8 +10,8 @@ import type { Beat, Play, V3 } from './types';
 
 const PI = Math.PI, NEAR = SPOT.buyNear;
 /** 两个人一条船，左上角两张脸，右上角罐子 */
-function crew(g: Game, hour: number) { pair(g, hour); g.show.purse.on = true; }
-const at = (g: Game, x: number, z: number, yaw = PI) => g.sea.put(x, z, yaw);
+export function crew(g: Game, hour: number) { pair(g, hour); g.show.purse.on = true; }
+export const at = (g: Game, x: number, z: number, yaw = PI) => g.sea.put(x, z, yaw);
 /** 已经靠在收鱼船边上（直接跳进来的时候） */
 function berthed(g: Game, where: { x: number; z: number; yaw: number }) { shop(g, where); const [x, , z] = g.spot('fishboat', 4.3, 0, 1.2); at(g, x, z, where.yaw + 0.9); g.show.hud = false; g.show.hands.key = false; side(g, 0); }
 
@@ -30,7 +30,7 @@ const b530: Beat = {
   *run(g) { const S = g.show; S.purse.on = true; if (!g.save.gear.line) { shelf(g); yield* g.wait(0.7); yield* upgrade(g, 'line'); g.also(function* (): Play { const p = g.spot('rack', -0.57, 1, -0.9); g.put('bobber', { on: 'world', x: p[0], y: p[1], z: p[2], s: 1.2 }); g.cue({ k: 'pop', what: 'bobber' }); yield* g.fly(g.put('bobber'), g.spot('rack', 0, 1.1, -2.4), 0.8, 0.3); g.away('bobber'); }()); } side(g, 0.8); g.act('boss', 'sleep'); yield* g.tell('线粗了，收得还是慢，追不上它。金线轮，晚上上岸来拿！', 'boss'); undock(g); },
 };
 /** 太阳照着走：到了点先停在快落山那会儿，等他手上忙完、钱也够 */
-function* sun(g: Game, to: number, sec: number): Play { const a = g.show.hour; let t = 0; while (t < sec) { if (!g.trading) t += g.rdt; g.show.hour = lerp(a, to, clamp(t / sec)); yield; } }
+export function* sun(g: Game, to: number, sec: number): Play { const a = g.show.hour; let t = 0; while (t < sec) { if (!g.trading) t += g.rdt; g.show.hour = lerp(a, to, clamp(t / sec)); yield; } }
 const AFTERNOON = 132;
 const b550: Beat = {
   id: '5:50', name: '头一个下午，随你钓', kind: '自由钓', why: '线换好了，金线轮还差一百一',
@@ -44,10 +44,14 @@ const b550: Beat = {
   },
 };
 
+/** 做到哪儿算哪儿，戏完了接着在湾里随便钓：天停在半下午，收鱼船就在边上，卖多少都行 */
+export function* linger(g: Game): Play {
+  const S = g.show; yield* g.dark(0.4); for (const w of Object.keys(S.actors) as (keyof typeof S.actors)[]) g.gone(w); for (const t of Object.keys(S.props) as (keyof typeof S.props)[]) g.away(t); g.still = false; g.slow = 1; g.sea.calm(); crew(g, 15); shop(g, NEAR); at(g, 20, -104, PI); g.cam({ mode: 'sea' }, 0); S.hud = true; S.hands.stick = 'on'; S.hands.key = true; S.hands.any = false; S.faces.on = true; S.music = 'sail'; S.crowd = 0; stockBay(g); g.as('marks', marks(g)); g.as('market', market(g)); yield* g.light(0.5); for (;;) yield;
+}
 // ───── 天黑，上街 ─────
 const DOCK = SPOT.buyDock, LANE: [number, number][] = [[-8, -40], [-22, 10], [-26, 62], [DOCK.x - 1, DOCK.z - 6]];
 /** 码头上的人、老爸的筏子、妮可的快船：傍晚和夜里都在那儿 */
-function quay(g: Game) { const r = SPOT.raft; g.put('raft', { on: 'world', x: r.x, y: 0, z: r.z, yaw: r.yaw, float: true }); g.who('gus', { on: 'raft', x: ON.raft.gus[0], y: ON.raft.gus[1], z: ON.raft.gus[2], yaw: PI, act: 'knead' }); if (!g.show.props.speedboat) g.put('speedboat', { on: 'world', x: 7, y: 0, z: 100, yaw: 1.57, float: true }); }
+export function quay(g: Game) { const r = SPOT.raft; g.put('raft', { on: 'world', x: r.x, y: 0, z: r.z, yaw: r.yaw, float: true }); g.who('gus', { on: 'raft', x: ON.raft.gus[0], y: ON.raft.gus[1], z: ON.raft.gus[2], yaw: PI, act: 'knead' }); if (!g.show.props.speedboat) g.put('speedboat', { on: 'world', x: 7, y: 0, z: 100, yaw: 1.57, float: true }); }
 const b810: Beat = {
   id: '8:10', name: '跟着收鱼船进码头', kind: '带着走', why: '太阳落山，今天钓完了，老板也要收摊',
   set(g) { crew(g, 17.3); g.save.gear.line = 1; g.sea.fit({ line: 1 }); shop(g, NEAR); at(g, 14, -96, PI); },
@@ -55,16 +59,16 @@ const b810: Beat = {
     const S = g.show, s = g.sea; s.calm(); s.stock = []; for (const f of [...s.s.fish]) s.remove(f); crew(g, S.hour); S.hands.key = false; S.hud = true; S.music = 'harbor'; quay(g); g.also(g.drift(18.5, 16)); const p = g.put('fishboat'); g.act('boss', 'wake'); g.say('要卖鱼，跟我来！', 'boss');
     // 收鱼船在前头走，落远了它就慢下来等
     const lead = g.also(function* (): Play { let v = 0; for (const [x, z] of LANE) for (;;) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 4) break; const far = g.dist(p.x, p.z), go = lerp(17, 1.5, clamp((far - 16) / 26)); v += (go - v) * (1 - Math.exp(-1.5 * g.rdt)); const y = face(dx, dz), e = Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)); p.yaw += clamp(e, -0.9 * g.rdt, 0.9 * g.rdt) * clamp(v / 4); p.x -= Math.sin(p.yaw) * v * g.rdt; p.z -= Math.cos(p.yaw) * v * g.rdt; yield; } yield* g.over_(1.6, ((a) => (k: number) => { p.x = lerp(a.x, DOCK.x, k); p.z = lerp(a.z, DOCK.z, k); p.yaw = a.yaw + Math.atan2(Math.sin(DOCK.yaw - a.yaw), Math.cos(DOCK.yaw - a.yaw)) * k; })({ x: p.x, z: p.z, yaw: p.yaw })); }());
-    const chase = g.also(function* (): Play { for (;;) { const a = g.spot('fishboat', 3, 0, 9); g.want = { x: a[0], z: a[2], r: 3, dash: g.dist(p.x, p.z) > 40 }; yield; } }()), nag = g.also(g.nag(3, () => { g.also(function* (): Play { g.point(p.x - g.boat.x, p.z - g.boat.z); yield* g.until(() => g.push, 1.6); S.teach.stick = null; }()); }));
-    const lost = g.also(g.astray(() => p, () => { const [x, , z] = g.spot('fishboat', 3, 0, 14); return [x, z, p.yaw]; }, 25)); yield* g.until(() => g.boat.z > 48); g.drop(lost); g.cam({ mode: 'fix', on: 'world', pos: [-36, 12.5, 60], at: [0, 2.5, 116], fov: 52 }, 1.6); g.say('好小子！', 'gus'); S.crowd = 0.7; g.drop(chase); g.want = { x: SPOT.berth.x, z: SPOT.berth.z - 5, r: 3 }; yield* g.until(() => g.dist(SPOT.berth.x, SPOT.berth.z) < 15); g.drop(nag); g.hush(); g.want = null; S.hud = false; const b = g.boat, x = b.x, z = b.z;
+    const chase = g.during(function* (): Play { for (;;) { const a = g.spot('fishboat', 3, 0, 9); g.want = { x: a[0], z: a[2], r: 3, dash: g.dist(p.x, p.z) > 40 }; yield; } }()), nag = g.during(g.nag(3, () => { g.also(function* (): Play { g.point(p.x - g.boat.x, p.z - g.boat.z); yield* g.until(() => g.push, 1.6); S.teach.stick = null; }()); }));
+    const lost = g.during(g.astray(() => p, () => { const [x, , z] = g.spot('fishboat', 3, 0, 14); return [x, z, p.yaw]; }, 25)); yield* g.until(() => g.boat.z > 48); g.drop(lost); g.cam({ mode: 'fix', on: 'world', pos: [-36, 12.5, 60], at: [0, 2.5, 116], fov: 52 }, 1.6); g.say('好小子！', 'gus'); S.crowd = 0.7; g.drop(chase); g.want = { x: SPOT.berth.x, z: SPOT.berth.z - 5, r: 3 }; yield* g.until(() => g.dist(SPOT.berth.x, SPOT.berth.z) < 15); g.drop(nag); g.hush(); g.want = null; S.hud = false; const b = g.boat, x = b.x, z = b.z;
     yield* g.over_(1.3, (k) => { b.vx = b.vz = b.speed = 0; b.x = lerp(x, SPOT.berth.x, k); b.z = lerp(z, SPOT.berth.z - 1.5, k); }); g.drop(lead); Object.assign(p, { x: DOCK.x, z: DOCK.z, yaw: DOCK.yaw }); S.hour = 18.5;
   },
 };
 /** 停在泊位上，收鱼船在边上 */
-function tied(g: Game, hour: number) { crew(g, hour); Object.assign(g.save.gear, { line: 1 }); g.sea.fit(g.save.gear); shop(g, DOCK); g.gone('boss'); quay(g); at(g, SPOT.berth.x, SPOT.berth.z - 1.5, SPOT.berth.yaw); g.show.hands.key = false; g.show.hud = false; }
+export function tied(g: Game, hour: number) { crew(g, hour); Object.assign(g.save.gear, { line: 1 }); g.sea.fit(g.save.gear); shop(g, DOCK); g.gone('boss'); quay(g); at(g, SPOT.berth.x, SPOT.berth.z - 1.5, SPOT.berth.yaw); g.show.hands.key = false; g.show.hud = false; }
 const ROAD = { hero: [3.9, 2.2, 134.6], dong: [2.2, 2.2, 134.2] } as const;
 /** 站在街口看街上：船不画，海里停住 */
-function street(g: Game, hour: number, ease: number) {
+export function street(g: Game, hour: number, ease: number) {
   const S = g.show, H = ROAD.hero, D = ROAD.dong, [x, y, z] = [SPOT.scale.x, SPOT.scale.y, SPOT.scale.z]; g.still = true; S.hud = false; S.hour = hour; S.crowd = 1; S.music = 'night'; S.boom = null; S.boomAt = null; g.who('hero', { on: 'world', x: H[0], y: H[1], z: H[2], yaw: PI, act: 'look' }); g.who('dongci', { on: 'world', x: D[0], y: D[1], z: D[2], yaw: PI, act: 'idle' });
   g.put('scale', { on: 'world', x, y, z, yaw: 0, k: 0 }); g.cam({ mode: 'fix', on: 'world', pos: [6, 4.1, 127.2], at: [2.2, 3.3, 138], fov: 50 }, ease);
 }
@@ -85,7 +89,7 @@ const b857: Beat = {
   set(g) { tied(g, 18.9); g.save.gear.reel = 1; g.sea.fit(g.save.gear); },
   *run(g) {
     const S = g.show, s = g.sea; g.still = false; S.crowd = 0.3; g.gone('hero', 'boss'); g.away('scale', 'mahi'); crew(g, 18.9); S.music = 'sail'; S.boom = 2; S.hands.stick = 'off'; S.hands.any = true; S.hands.key = true; S.hud = true; s.haul = { vx: 0, vz: 0, k: 3 }; g.cam({ mode: 'sea' }, 1.4); g.face('xiao');
-    const f = s.add('fry', FAT.x, FAT.z, { len: 0.72 }); g.also(g.pin(f, FAT.x, FAT.z, 1.4)); s.aimAt = f; const d = g.also(g.nag(2, () => { g.also(function* (): Play { g.thumb('down'); yield* g.wait(0.9); g.thumb('up'); yield* g.wait(0.5); g.thumb(''); }()); })); yield* g.until(() => g.hooked === f); s.aimAt = null; s.fast = f; yield* g.until(() => s.s.tug.gold); yield* g.until(() => g.saw('catch')); g.drop(d); g.hush(); s.s.held = null; s.fast = null;
+    const f = s.add('fry', FAT.x, FAT.z, { len: 0.72 }); g.also(g.pin(f, FAT.x, FAT.z, 1.4)); s.aimAt = f; const d = g.during(g.nag(2, () => { g.also(function* (): Play { g.thumb('down'); yield* g.wait(0.9); g.thumb('up'); yield* g.wait(0.5); g.thumb(''); }()); })); yield* g.until(() => g.hooked === f); s.aimAt = null; s.fast = f; yield* g.until(() => s.s.tug.gold); yield* g.until(() => g.saw('catch')); g.drop(d); g.hush(); s.s.held = null; s.fast = null;
     // 收得太快，鱼直接糊在动次脸上。他脸没变，伸爪子把音乐关了
     g.cue({ k: 'slap' }); const p = g.put('fry', { on: 'me', x: -0.2, y: 1.28, z: 1.5, yaw: PI / 2, roll: 0.3, s: 1.6, n: 1 }); S.hands.key = false; g.near(g.boat.yaw + 2.5, 7, 2.6, 'me', 0.7, [0, 1, 0.8]); yield* g.wait(0.9); g.also(g.fly(p, [0.35, 0.55, 1.1], 0.4, 0.2, { roll: 1.5 })); yield* g.wait(0.5); g.act('dongci', 'mute'); yield* g.wait(0.45); S.power = false; yield* g.wait(1.2); g.save.n.fat = 1; s.haul = null; g.away('fry');
   },
@@ -107,19 +111,19 @@ const b932: Beat = {
   set(g) { tied(g, 20.6); g.save.gear.reel = 1; g.sea.fit(g.save.gear); },
   *run(g) {
     const S = g.show, s = g.sea, r = SPOT.raft; g.still = false; g.gone('hero', 'mina', 'boss'); g.away('skewer', 'scale'); crew(g, 20.6); S.crowd = 0.15; S.music = 'night'; S.hands.key = false; S.hands.stick = 'on'; S.hud = true; quay(g); g.cam({ mode: 'sea' }, 1.5); const X = r.x - 3.4, Z = r.z - 2.6; s.haul = null;
-    g.want = { x: X, z: Z, r: 2 }; S.ring = { x: X, z: Z, r: 4 }; const nag = g.also(g.nag(2.5, () => { g.also(function* (): Play { g.point(X - g.boat.x, Z - g.boat.z); yield* g.until(() => g.push, 1.6); S.teach.stick = null; }()); })); yield* g.until(() => g.dist(X, Z) < 6.5); g.drop(nag); g.hush(); S.ring = null; g.want = null; S.hud = false; g.also(g.halt(3)); g.cam({ mode: 'fix', on: 'world', pos: [r.x - 2, 3.5, r.z - 12.5], at: [r.x - 1.2, 1.1, r.z - 1], fov: 50 }, 1);
+    g.want = { x: X, z: Z, r: 2 }; S.ring = { x: X, z: Z, r: 4 }; const nag = g.during(g.nag(2.5, () => { g.also(function* (): Play { g.point(X - g.boat.x, Z - g.boat.z); yield* g.until(() => g.push, 1.6); S.teach.stick = null; }()); })); yield* g.until(() => g.dist(X, Z) < 6.5); g.drop(nag); g.hush(); S.ring = null; g.want = null; S.hud = false; g.also(g.halt(3)); g.cam({ mode: 'fix', on: 'world', pos: [r.x - 2, 3.5, r.z - 12.5], at: [r.x - 1.2, 1.1, r.z - 1], fov: 50 }, 1);
     g.who('gus').look = [X, 1.6, Z]; g.face('xiao'); yield* g.tell('爸！那条小银鱼，今天又回来了！上船，帮我逮它！'); yield* g.tell('不去，翻怕了！', 'gus'); g.act('gus', 'point'); g.who('gus').look = [-118, 2, -60]; yield* g.tell('那年一早，它就是钻过那道浪跑的。你去那儿堵它！', 'gus'); yield* g.dark(0.7); yield* g.wait(0.3);
   },
 };
 
 // ───── 第二天 ─────
-const GAP = { x: -118, z: -108 };
+export const GAP = { x: -118, z: -108 };
 const b945: Beat = {
   id: '9:45', name: '它钻得过去，你翻不过去', kind: '带着走', why: '老爸说的就是这道浪。你们一早来堵，它真在这儿',
   set(g) { crew(g, 6.6); Object.assign(g.save.gear, { line: 1, reel: 1 }); g.sea.fit(g.save.gear); g.show.fade = 1; },
   *run(g) {
     const S = g.show, s = g.sea; for (const t of ['raft', 'speedboat', 'scale'] as const) g.away(t); g.gone('gus'); crew(g, 6.8); S.crowd = 0; S.music = 'sail'; S.hands.key = false; S.hud = true; shop(g, SPOT.buyPillar); s.calm(); at(g, -86, GAP.z, PI / 2); S.ring = null; g.cam({ mode: 'sea' }, 0); g.also(g.drift(8.6, 30)); const q = g.silver(-99, GAP.z + 4, PI / 2); yield* g.light(0.7);
-    g.also(function* (): Play { yield* g.swim([[-108, GAP.z + 1], [-118, GAP.z - 1], [-132, GAP.z - 4], [-150, GAP.z - 12]], 11, -1.1); yield* g.over_(0.6, (k) => { q.glow = 1 - k; }); q.on = false; }()); yield* g.wait(0.8); g.face('jing'); const n = s.stall; g.want = { x: -140, z: GAP.z, r: 2, dash: true }; const nag = g.also(g.nag(2, () => { g.also(function* (): Play { g.point(-1, 0, true); yield* g.until(() => g.hands.dash, 1.6); S.teach.stick = null; }()); }));
+    g.also(function* (): Play { yield* g.swim([[-108, GAP.z + 1], [-118, GAP.z - 1], [-132, GAP.z - 4], [-150, GAP.z - 12]], 11, -1.1); yield* g.over_(0.6, (k) => { q.glow = 1 - k; }); q.on = false; }()); yield* g.wait(0.8); g.face('jing'); const n = s.stall; g.want = { x: -140, z: GAP.z, r: 2, dash: true }; const nag = g.during(g.nag(2, () => { g.also(function* (): Play { g.point(-1, 0, true); yield* g.until(() => g.hands.dash, 1.6); S.teach.stick = null; }()); }));
     yield* g.until(() => s.stall > n || s.slid > 0); g.cue({ k: 'stallout' }); g.drop(nag); g.hush(); g.want = null; g.face('yao', 'shui'); yield* g.wait(1.6);
   },
 };

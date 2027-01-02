@@ -1,0 +1,52 @@
+/* 正式游戏多出来的界面：小脸、罐子、气泡、要点要拖的、头一屏、收尾牌。都挂在 #g 里，是 #hud 的兄弟，尺寸照 hud.css 的 --u 走 */
+#g{position:absolute;inset:0;padding:var(--st) var(--sr) var(--sb) var(--sl);overflow:hidden;pointer-events:none;font:900 18px/1.2 var(--face);color:#fff;z-index:2;-webkit-text-size-adjust:none}
+/* 海上那套露哪几样。看剧情、逛街时全收；头三分钟没有左手；动次腾不出手时左手发灰；大马达撑大摇杆的圈，金线轮撑大键 */
+#hud.bare>:not(#tools){opacity:0!important;visibility:hidden}
+#hud.noleft>:is(#base,#stick,#gust,#keys){opacity:0!important;visibility:hidden}#hud.nokey>:is(#key,#thumb,#tide,#bail){opacity:0!important;visibility:hidden}
+#hud.numb>:is(#base,#stick,#keys){filter:grayscale(1) brightness(.84)}#hud.numb>:is(#base,#keys){opacity:.5!important}
+#hud.big{--key:calc(var(--u)*221)}#hud.big.key{--key:calc(var(--u)*190)}#hud.wide{--pad:calc(var(--u)*212)}#hud.wide #gust{width:calc(var(--u)*276);height:calc(var(--u)*276);margin:calc(var(--u)*-138) 0 0 calc(var(--u)*-138)}
+/* 换上金线轮：盘的线是黄的。只是线的颜色，不发光；「能提了」还是靠外头那圈金光和变金的轮心 */
+#hud.big #key:not(.gold) .coil{filter:saturate(.82) brightness(1.03)}
+#hud.dark #tools:not(.open){opacity:0;pointer-events:none}
+
+/* 两张小脸 */
+#faces{position:absolute;left:calc(var(--u)*18 + var(--sl));top:calc(var(--u)*16 + var(--st));display:flex;gap:calc(var(--u)*6);opacity:0;transition:opacity .3s}#faces.on{opacity:1}#faces:not(.two) i:first-child{display:none}
+#faces i{position:relative;display:block;width:max(46px,calc(var(--u)*88));aspect-ratio:1;border-radius:50%;box-shadow:0 calc(var(--u)*5) calc(var(--u)*10) rgba(6,38,104,.42)}
+#faces img{position:absolute;inset:0;width:100%;height:100%;opacity:0}#faces img.on{opacity:1}
+#faces i.pop{animation:facepop .34s cubic-bezier(.3,1.5,.5,1)}@keyframes facepop{0%{transform:scale(.82)}55%{transform:scale(1.15) rotate(-4deg)}}#faces i.in{animation:facein .5s cubic-bezier(.25,1.4,.5,1)}@keyframes facein{0%{transform:translateY(-170%)}}
+
+/* 贝币罐，和底下那只正在攒的小牌子 */
+#purse{position:absolute;right:calc(var(--u)*138 + var(--sr));top:calc(var(--u)*40 + var(--st));display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*9);opacity:0;translate:0 -30%;transition:opacity .22s,translate .28s cubic-bezier(.3,1.5,.5,1)}#purse.on{opacity:1;translate:none}
+#purse>*{display:flex;align-items:center;gap:calc(var(--u)*9);height:max(36px,calc(var(--u)*64));padding:0 calc(var(--u)*20 + 2px) 0 calc(var(--u)*9 + 2px);box-sizing:border-box;border-radius:99px;background:#fbfdfe;border:max(2px,calc(var(--u)*3.5)) solid var(--deep);color:var(--deep);font-size:max(20px,calc(var(--u)*36));line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 calc(var(--u)*5) calc(var(--u)*10) rgba(6,38,104,.35);transform-origin:85% 50%}#purse svg{width:1.34em;height:1.34em}
+#purse u{display:none;text-decoration:none;height:max(30px,calc(var(--u)*50));padding-right:calc(var(--u)*16 + 2px);font-size:max(16px,calc(var(--u)*26))}#purse u.on{display:flex}#purse u i{display:block}#purse u svg{width:1.55em;height:1.55em}#purse u.can{animation:can 1.1s ease-in-out infinite}@keyframes can{50%{transform:rotate(-3deg) scale(1.08)}}
+.bei{position:absolute;left:0;top:0;width:calc(var(--u)*40);height:calc(var(--u)*40);margin:calc(var(--u)*-20) 0 0 calc(var(--u)*-20);opacity:0;will-change:transform}
+
+/* 气泡：白纸、一圈海水色的边，小尾巴指着说话那人的头。字幕：白字，底下正中 */
+#talk{position:absolute;left:0;top:0;max-width:min(calc(100% - 24px),calc(var(--u)*470));width:max-content;padding:.42em .85em .5em;box-sizing:border-box;font-size:max(18px,calc(var(--u)*26));line-height:1.3;color:var(--ink);background:#fbfdfe;border:max(2px,calc(var(--u)*3)) solid var(--teal);border-radius:1.05em;text-wrap:balance;opacity:0;transition:opacity .15s;box-shadow:0 calc(var(--u)*4) calc(var(--u)*10) rgba(6,38,104,.34)}#talk.on{opacity:1}#talk.out{opacity:0}#talk.on b{display:block;animation:sayin .2s cubic-bezier(.3,1.6,.5,1)}@keyframes sayin{0%{transform:scale(.9)}}
+#talk.hot b{color:#d93c37}#talk i{position:absolute;left:50%;top:50%;width:0;height:0}#talk i:after{content:"";position:absolute;left:-1px;top:-9px;border:9px solid transparent;border-left:16px solid var(--teal);border-right:0}
+#cap{position:absolute;left:50%;bottom:calc(var(--u)*40 + var(--sb));width:max-content;max-width:calc(100% - var(--u)*620);margin:0;transform:translateX(-50%);font-size:max(18px,calc(var(--u)*29));line-height:1.35;text-align:center;text-wrap:balance;text-shadow:0 0 3px var(--deep),0 2px 4px var(--deep),0 0 12px rgba(7,56,111,.75);opacity:0;transition:opacity .2s}#cap.on{opacity:1}
+
+/* 要点、要拖、要拽的。热区有 --r 那么大，看得见的圈小一半 */
+.spot{position:absolute;left:0;top:0;width:0;height:0}.spot.off{display:none}.spot s{position:absolute;inset:calc(var(--r)*-1);border-radius:50%;pointer-events:auto;touch-action:none;cursor:pointer}
+.spot i{position:absolute;inset:max(-38px,calc(var(--u)*-46));border-radius:50%;box-sizing:border-box;border:calc(var(--u)*3 + 3px) solid #fff;background:rgba(255,255,255,.2);box-shadow:0 0 0 max(2px,calc(var(--u)*3)) rgba(7,56,111,.62),inset 0 0 0 max(1px,calc(var(--u)*2)) rgba(7,56,111,.4);animation:spot 1.15s ease-in-out infinite}@keyframes spot{50%{transform:scale(1.15)}}@media (max-height:480px),(max-width:480px){.spot i{inset:-30px}}
+.spot.down i{animation:none;transform:scale(.9);background:rgba(255,255,255,.4)}.spot.busy :is(i,em){opacity:0}.spot:not(.tap) i{scale:.8}
+.spot em{position:absolute;left:0;top:max(44px,calc(var(--u)*58));transform:translateX(-50%);display:flex;align-items:center;gap:.25em;padding:.2em .6em .24em .4em;font-style:normal;font-size:max(18px,calc(var(--u)*27));line-height:1;white-space:nowrap;color:var(--deep);background:#fbfdfe;border:max(2px,calc(var(--u)*3)) solid var(--deep);border-radius:99px;box-shadow:0 calc(var(--u)*4) calc(var(--u)*8) rgba(6,38,104,.34)}.spot em:empty{display:none}.spot em svg{width:1.3em;height:1.3em}
+.way{position:absolute;left:0;top:0;width:1px;height:1px;display:none!important;pointer-events:none}.way.on{display:block!important}.way path{fill:none;stroke-linecap:round;stroke-linejoin:round}.way .o{stroke:var(--deep);stroke-width:calc(var(--u)*23)}.way .y{stroke:#fff;stroke-width:calc(var(--u)*13)}.way .o.h{fill:var(--deep);stroke-width:calc(var(--u)*11)}.way .y.h{fill:#fff;stroke-width:calc(var(--u)*2)}.way.on{animation:way 1.15s ease-in-out infinite}@keyframes way{50%{opacity:.72}}.way.busy{animation:none;opacity:.45}
+/* 两只示范的拇指：要拖的那只、摇杆上那只；和推出圈外时亮的那道弧 */
+#finger,#lead{position:absolute;left:0;top:0;width:0;height:0;opacity:0;visibility:hidden;will-change:transform}#finger.on,#lead.on{visibility:visible}#finger img,#lead img{width:calc(var(--u)*118 + 6px);max-width:none;margin:calc(var(--u)*-26) 0 0 calc(var(--u)*-24);filter:drop-shadow(0 6px 8px rgba(6,38,104,.42))}#lead img{transform:scaleX(-1);margin-left:calc(var(--u)*-94 - 6px)}
+#rush{position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;opacity:0}#rush.on{visibility:visible}#rush:after{content:"";position:absolute;inset:calc(var(--u)*-128);border-radius:50%;border:calc(var(--u)*11) solid #fff;-webkit-mask:conic-gradient(from -44deg,#000 88deg,#0000 88deg);mask:conic-gradient(from -44deg,#000 88deg,#0000 88deg);filter:drop-shadow(0 0 2px var(--deep))}
+
+/* 头一屏、收尾牌 */
+#start{position:absolute;inset:0;display:none;pointer-events:auto;cursor:pointer;z-index:6;background:linear-gradient(rgba(7,56,111,0) 40%,rgba(7,56,111,.34))}#start.on{display:block}#start>b{position:absolute;left:0;right:0;bottom:calc(24% + var(--sb));text-align:center;font-size:max(30px,calc(var(--u)*58));letter-spacing:.06em;text-indent:.06em;text-shadow:0 2px 0 rgba(7,56,111,.5),0 3px 14px rgba(7,56,111,.75);animation:call 1.9s ease-in-out infinite}@keyframes call{50%{transform:scale(1.045)}}
+#start .fresh{position:absolute;left:50%;bottom:calc(var(--u)*30 + var(--sb));transform:translateX(-50%)}#start:not(.saved) .fresh{display:none}#start.ask>b{visibility:hidden}
+.fresh{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*12);width:max-content;max-width:88vw;cursor:default}.fresh p{width:100%;margin:0;text-align:center;font-size:max(17px,calc(var(--u)*24))}#g .fresh:not(.sure)>:not(:first-child),#g .fresh.sure>:first-child{display:none}#start .fresh.sure{padding:calc(var(--u)*20) calc(var(--u)*30) calc(var(--u)*24);color:#d93c37;background:#fbfdfe;border-radius:calc(var(--u)*26);box-shadow:0 calc(var(--u)*8) calc(var(--u)*20) rgba(6,38,104,.4)}
+#end{position:absolute;inset:0;display:none;place-items:center;pointer-events:auto;z-index:5;background:rgba(7,56,111,.22)}#end.on{display:grid}#end section{display:grid;justify-items:center;gap:calc(var(--u)*18);padding:calc(var(--u)*40) calc(var(--u)*64) calc(var(--u)*34);max-width:90vw;box-sizing:border-box;color:var(--ink);background:var(--a-paper) 0 0/96px #fbfdfe;border-radius:calc(var(--u)*30);box-shadow:0 calc(var(--u)*7) 0 #d3e3ec,0 calc(var(--u)*22) calc(var(--u)*34) rgba(6,38,104,.46);animation:endin .45s cubic-bezier(.3,1.5,.5,1)}@keyframes endin{0%{opacity:0;transform:translateY(16%) scale(.94)}}#end h2{margin:0 0 calc(var(--u)*8);font-size:max(26px,calc(var(--u)*46));line-height:1.1}#end .fresh p{color:#d93c37}
+/* 游戏名落在画面左下，竖着拿时落在正中靠下 */
+#title{position:absolute;inset:0;display:none;will-change:transform;transform-origin:20% 88%}#title.on{display:block}#logo{position:absolute;left:calc(6% + var(--sl));bottom:calc(9% + var(--sb));width:calc(var(--u)*352);height:calc(var(--u)*288);margin:0}#logo svg{width:100%;height:100%}
+/* 黑下去时小脸、罐子、游戏名一起黑；字幕还得看得见 */
+#veil2{position:absolute;inset:-1px;visibility:hidden;opacity:0;z-index:1}#cap{z-index:2}
+#turn{position:absolute;inset:0;display:none;place-items:center;pointer-events:auto;z-index:8;background:rgba(7,56,111,.34);font-size:max(22px,calc(var(--u)*36));text-shadow:var(--halo)}#turn.on{display:grid}
+
+@media (orientation:portrait){#cap{bottom:calc(var(--u)*300 + var(--sb));max-width:86%}#title{transform-origin:50% 70%}#logo{left:50%;bottom:22%;width:calc(var(--u)*440);height:calc(var(--u)*360);margin-left:calc(var(--u)*-220)}#start>b{bottom:calc(30% + var(--sb))}}
+@media (max-height:480px) and (orientation:landscape){#purse{top:calc(16px + var(--st));right:calc(76px + var(--sr))}#purse{flex-direction:row-reverse;align-items:center}#start>b{bottom:30%}}
+@media (prefers-reduced-motion:reduce){#g *{animation:none!important}}

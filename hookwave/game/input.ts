@@ -73,8 +73,11 @@ export class Input {
   /** 这一按已经派了别的用场（点「出海」）：手抬起来再按才算数。左手推摇杆不受影响 */ spend() { this.spent = true; }
   /** 镜头转回原来的朝向：平平地转，走近的那一边 */ home() { const n = Math.round(this.goal / (Math.PI * 2)) * Math.PI * 2; this.goal -= n; this.look -= n; this.homing = Math.abs(this.goal) > 1e-3 || Math.abs(this.rise) > 1e-3; }
   /** 从头来过：立刻摆正 */ front() { this.look = this.goal = this.spin = this.sway = this.tilt = this.rise = this.climb = this.bob = 0; this.homing = false; }
+  /** 头三分钟按哪儿都算大键；演戏、上街时镜头是摆好的，手指在海面上滑不转它：分镜机说了算，界面每帧写 */ all = false; still = false;
+  /** 大键换了大小：下一回按的时候重新量 */ remeasure() { this.disc.r = 0; }
+  /** 屏幕上有手没有（在大键、摇杆、海面上都算），键盘也算 */ get touched() { return this.rights.size + this.lefts.size + this.eyes.size > 0 || this.mouse || this.roam || this.keys.size > 0; }
   /** 按在哪儿归谁管：画面上那个线轮的圆归大键；左下一片归摇杆（上沿在屏幕四成高的地方，靠边再高一截：握着平板时拇指就搁在那儿）；别的全归镜头 */
-  zone(x: number, y: number): Hand { const W = innerWidth, side = x / W, c = this.wheel(); return Math.hypot(x - c.x, y - c.y) <= c.r + RIM ? 'key' : side > 0.4 || y < innerHeight * lerp(0.3, 0.42, clamp(side / 0.2)) ? 'eye' : 'stick'; }
+  zone(x: number, y: number): Hand { if (this.all) return 'key'; const W = innerWidth, side = x / W, c = this.wheel(); return Math.hypot(x - c.x, y - c.y) <= c.r + RIM ? 'key' : side > 0.4 || y < innerHeight * lerp(0.3, 0.42, clamp(side / 0.2)) ? 'eye' : 'stick'; }
   /** 线轮画在哪、多大：屏幕大小、操作方式变了，下一回按的时候才量一次界面。量的是排版的位置，它被拽斜、按下去、发颤那点位移不算。没有界面（测试）就照 hud.css 里 #key 的尺寸算 */
   private wheel() {
     const c = this.disc, W = innerWidth, H = innerHeight; if (c.r && c.w === W && c.h === H && c.k === this.kind) return c; c.w = W; c.h = H; c.k = this.kind;
@@ -169,7 +172,7 @@ export class Input {
   }
   /** 镜头这一帧转到哪：手指往哪边滑就往哪边看（半屏多一点就是半圈），松手再滑一小截；键盘、手柄是匀着转；ask、lift 每秒想转、想抬多少弧度 */
   private swing(ask: number, lift: number, dt: number) {
-    if (dt <= 0) { this.sway = this.bob = 0; return; } this.nod(lift, dt); if (ask) this.homing = false; this.turning = this.eye !== null || ask !== 0;
+    if (dt <= 0 || this.still) { this.sway = this.bob = this.spin = this.climb = 0; this.turning = false; return; } this.nod(lift, dt); if (ask) this.homing = false; this.turning = this.eye !== null || ask !== 0;
     if (this.eye !== null) { const d = -this.sway * (Math.PI / (0.55 * Math.max(innerWidth, innerHeight))); this.goal += d; this.spin = damp(this.spin, clamp(d / dt, -7, 7), 16, dt); }
     else if (this.homing) { const w = 4.5, e = Math.exp(-w * dt), h = (this.spin + w * this.goal) * dt, g = this.goal; this.spin = (this.spin - w * h) * e; this.goal = (g + h) * e; if (Math.abs(this.goal) < 5e-4 && Math.abs(this.spin) < 5e-3) { this.goal = this.spin = 0; if (!this.rise) this.homing = false; } }
     else { this.spin = ask ? damp(this.spin, ask, 9, dt) : Math.abs(this.spin) < 0.02 ? 0 : this.spin * Math.exp(-6 * dt); this.goal += this.spin * dt; }

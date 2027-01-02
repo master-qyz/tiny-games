@@ -37,7 +37,11 @@ export class HullWater {
     if (dt <= 0 || (this.bead[i]! += dt * rate * Math.min(1, this.st.fx.kit.mulN + 0.25)) < 1) return; const n = Math.min(12, Math.floor(this.bead[i]!)), r = this.r, d = this.d; this.bead[i]! -= Math.floor(this.bead[i]!);
     for (let j = 0; j < n; j++) { const u = 0.45 + 0.72 * rnd(), w = u * (0.55 + 0.45 * u), t = rnd() * dt, b = rnd(); d.x = r.ox + r.sx * u - r.vx * t; d.y = r.oy + r.sy * u; d.z = r.oz + r.sz * u - r.vz * t; d.vx = r.vx + r.wx * w + (rnd() - 0.5) * 1.5; d.vz = r.vz + r.wz * w + (rnd() - 0.5) * 1.5; d.vy = r.vy + r.wy * w * (0.85 + 0.3 * rnd()); d.r = big * (0.24 + 0.76 * b * b * b); d.life = (2 * Math.max(0.5, d.vy)) / G + 0.1; d.long = 0.012 + 0.03 * rnd(); d.tint = rnd() < 0.3 ? 0.6 : 0; this.drops.add(d); }
   }
+  /** 脚下没有船（站在石头上、岸上），或者船整个给掀上了天：不喷水，已经泼出去的照旧落完 */
+  dry = false;
+  private rest() { const p = this.st.pose; for (const k of ['p', 's', 'p2', 's2', '犁', '犁2']) this.veil.cut(k); this.fx.veil.cut('桨'); this.fx.veil.cut('桨2'); this.plowing = false; this.wall[0] = this.wall[1] = this.heap[0] = this.heap[1] = this.slap = 0; this.veil.update(); this.drops.update(); this.vee.step(false, p.x, p.z, 0, -1, 0, 0.58); }
   frame(s: RideState, f: FrameInfo, hang: number, spin: number) {
+    if (this.dry) { this.rest(); return; }
     const st = this.st, b = s.boat, p = st.pose, dt = f.dt, r = this.r, wet = b.hop < 0.3, eye = f.camera.position, el = Math.hypot(eye.x - p.x, eye.z - p.z) || 1; if ((st.ride.slam ?? 0) > 0.3) st.ride.slam = 0.3; /* 再大就往镜头上溅水珠，镜头离得老远，溅不到 */ if (wet) st.wakes(dt); this.slap *= Math.exp(-6 * dt);
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), go = smooth(4, 12.5, b.speed), tow = this.tow, rush = Math.max(this.dash, 0.8 * this.surf) * go, still = 1 - smooth(2.5, 7.5, Math.abs(b.vx * fx + b.vz * fz)), comb = Math.abs(((f.t * 3.1) % 1) * 4 - 2) - 1 /* 船几乎不往前走（横着被推、被鱼拽住）时，水从整条船帮上翻起来：出水的地方来回扫，不然全摞在一处，立着一根白尖角 */; this.q.setFromEuler(E.set(p.pitch, p.yaw, p.roll)); let most = 0;
     for (let i = 0; i < 2; i++) {
@@ -78,7 +82,7 @@ export class HullWater {
     for (let i = -2; i <= 2; i++) { const e = (i / 2) * wide, X = x - nz * e, Z = z + nx * e; this.fx.spray.toss(X, Z, 6 + 8 * v, { R: 0.3, out: 2.6, up: 3.4 + 3.6 * v, r: 0.12, vx: b.vx * 0.5 + nx * 2, vz: b.vz * 0.5 + nz * 2 }); this.st.ocean.foam(X, Z, 0.9, 0.7 * v); }
   }
   event(e: SeaEvent, b: { x: number; z: number; vx: number; vz: number }) {
-    const { spray, pops, swells } = this.fx, st = this.st, sea = (x: number, z: number) => st.seaAt(x, z), shock = (x: number, z: number, r: number, life: number) => { r = Math.min(r, 3.1); pops.add({ x, y: sea(x, z) + 0.12, z, kind: P.shock, flat: true, r0: r * 0.35, r1: r, life: Math.min(life, 0.4), a: WHITE, b: AQUA, al: 0.7, w: 0.16, up: 0.1 }); };
+    if (this.dry) return; const { spray, pops, swells } = this.fx, st = this.st, sea = (x: number, z: number) => st.seaAt(x, z), shock = (x: number, z: number, r: number, life: number) => { r = Math.min(r, 3.1); pops.add({ x, y: sea(x, z) + 0.12, z, kind: P.shock, flat: true, r0: r * 0.35, r1: r, life: Math.min(life, 0.4), a: WHITE, b: AQUA, al: 0.7, w: 0.16, up: 0.1 }); };
     if (e.k === 'dash0') this.kick(b, 1); else if (e.k === 'surf') this.kick(b, 0.7); else if (e.k === 'shove') this.swat(b, 0.5 + 0.5 * e.v);
     else if (e.k === 'jump') { this.slap = Math.max(this.slap, 0.5 + 0.4 * e.v); spray.toss(b.x, b.z, 12 + 14 * e.v, { R: 1.1, out: 2.6, up: 4 + 4 * e.v, r: 0.12, vx: b.vx * 0.55, vz: b.vz * 0.55 }); shock(b.x, b.z, 3.4, 0.55); }
     else if (e.k === 'land') { const v = e.v; this.slap = Math.max(this.slap, 0.5 + 0.9 * v); spray.hit(b.x + b.vx * 0.06, b.z + b.vz * 0.06, 1.6 + 3 * v, { vx: b.vx * 0.5, vz: b.vz * 0.5, tall: 0.9, n: 14 + 16 * v }); shock(b.x, b.z, 4 + 4 * v, 0.6 + 0.2 * v); if (v > 0.35) swells.ring(b.x, b.z, 0.2 + 0.24 * v, 5, 0.7); }

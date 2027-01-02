@@ -34,10 +34,10 @@ function* spinUp(g: Game, f: FishState): Play { const S = g.show; let t = 0; whi
 function* caughtBy(g: Game, f: FishState): Play { const s = g.sea, n = s.vaults; if (!n || f.tired < 0.9 || g.learnt('ring')) return; g.say('太沉，提不动！'); while (g.hooked === f && f.mood === 'leap') { const R = s.s.ring; if (R && !R.lock) { g.slow = 0.35; g.point(R.x - g.boat.x, R.z - g.boat.z); } else { g.slow = 1; g.show.teach.stick = null; } if (R?.lock) g.learn('ring'); yield; } g.slow = 1; g.hush(); }
 
 /** 收鱼船在那儿漂着：船上有东西、自己靠过去停下，就一样一样拖上秤。他一推摇杆就走。ok 为真的时候卖完不走，交给后头那一格 */
-export function* market(g: Game, done: () => boolean = () => false): Play {
+export function* market(g: Game, done: () => boolean = () => false, extra?: () => Play): Play {
   let wary = false; for (;;) {
     yield; const p = g.show.props.fishboat; if (!p) return; const d = g.dist(p.x, p.z); if (d > 15) wary = false; if (wary || d > 11 || !free(g) || g.boat.speed > 4.5 || (g.worth() <= 0 && !done())) continue;
-    g.trading = true; g.sea.aimAt = null; g.sea.calm(); yield* dock(g); let away = 0, idle = 0; const quit = () => { away = g.push ? away + g.rdt : 0; idle = g.idle > 40 ? 1 : 0; return away > 0.35 || !!idle; }; yield* sell(g, () => pan(g), undefined, quit); if (done()) { g.trading = true; return; } yield* g.wait(0.35); undock(g); wary = true;
+    g.trading = true; g.sea.aimAt = null; g.sea.calm(); yield* dock(g); let away = 0, idle = 0; const quit = () => { away = g.push ? away + g.rdt : 0; idle = g.idle > 40 ? 1 : 0; return away > 0.35 || !!idle; }; yield* sell(g, () => pan(g), undefined, quit); if (done()) { g.trading = true; return; } if (extra) { g.trading = true; yield* extra(); g.trading = false; } yield* g.wait(0.35); undock(g); wary = true;
   }
 }
 /** 船上有货又够数了：收鱼船跟前淡淡亮一个圈。机器人照着它开过去 */

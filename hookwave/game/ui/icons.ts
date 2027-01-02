@@ -1,0 +1,25 @@
+// 罐子用的小画：一枚贝壳，和架子上、街上那几样正在攒的东西。都是矢量，几百个字节一张，放多大都清楚。
+// 描边用界面自己的深蓝，不用黑。贝壳是肉粉色的，一眼就不是金属钱。
+import type { Show } from '../story/types';
+
+const INK = '#0b3f7a', svg = (box: string, body: string) => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
+/** 扇贝：十一道棱从底下的铰合处散开，外沿一朵一朵地鼓，底下两只小耳朵 */
+const fan = (() => {
+  const N = 9, A = 2.18, R = 27, cx = 32, cy = 51, at = (a: number, r: number) => `${(cx + Math.sin(a) * r).toFixed(1)} ${(cy - Math.cos(a) * r * 1.5).toFixed(1)}`, a = (i: number) => (i / N - 0.5) * A, rim = (i: number) => R * (1 + 0.06 * Math.cos(a(i) * 1.6));
+  let d = `M${at(a(0), rim(0))}`; for (let i = 0; i < N; i++) d += `Q${at(a(i + 0.5), rim(i + 0.5) * 1.17)} ${at(a(i + 1), rim(i + 1))}`; d += `Q40 50 37 55H27Q24 50 ${at(a(0), rim(0))}Z`;
+  const rib = Array.from({ length: N - 1 }, (_, i) => `M${(cx + (i + 1 - N / 2) * 0.9).toFixed(1)} 52L${at(a(i + 1), rim(i + 1) * 0.97)}`).join('');
+  return svg('0 0 64 64', `<path d="M27 55 17 51Q16 58 23 60H41Q48 58 47 51L37 55Z" fill="#f2a079" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="${d}" fill="#ffc9a1" stroke="${INK}" stroke-width="3.8" stroke-linejoin="round"/><path d="M14 35Q32 20 50 35" fill="none" stroke="#ffe5cf" stroke-width="7" stroke-linecap="round" opacity=".8"/><path d="${rib}" fill="none" stroke="#dd7c58" stroke-width="2.5" stroke-linecap="round"/><path d="M13 24Q17 15 25 11" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".95"/>`);
+})();
+export const SHELL = fan;
+type Want = NonNullable<Show['purse']['goal']>['what'];
+/** 正在攒的那样：白底蓝纹的粗线、金线轮、红马达、木圈网兜、红白棚子的摊、学生那条大船 */
+export const GOAL: Record<Want, string> = {
+  line: svg('0 0 64 64', `<circle cx="32" cy="32" r="20" fill="none" stroke="${INK}" stroke-width="20"/><circle cx="32" cy="32" r="20" fill="none" stroke="#fff" stroke-width="15"/><path d="M32 7.5a24.5 24.5 0 1 0 .1 0M32 15.5a16.5 16.5 0 1 0 .1 0" fill="none" stroke="#6fb4e8" stroke-width="2.6" stroke-dasharray="6 5"/><circle cx="32" cy="32" r="20" fill="none" stroke="#cfe3f2" stroke-width="1.6"/>`),
+  reel: svg('0 0 64 64', `<path d="M44 44 56 51" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M44 44 54 50" stroke="#e2961a" stroke-width="4.5" stroke-linecap="round"/><circle cx="57" cy="51" r="5.5" fill="#39435c" stroke="${INK}" stroke-width="2.5"/><rect x="10" y="10" width="13" height="40" rx="6" fill="#f0a91f" stroke="${INK}" stroke-width="3"/><rect x="20" y="17" width="20" height="26" fill="#fffdf2" stroke="${INK}" stroke-width="3"/><path d="M25 18v24M30 18v24M35 18v24" stroke="#a9cdea" stroke-width="2.4"/><rect x="37" y="8" width="14" height="44" rx="7" fill="#ffc93a" stroke="${INK}" stroke-width="3"/><path d="M42 15v22" stroke="#fff1b5" stroke-width="3.4" stroke-linecap="round"/>`),
+  motor: svg('0 0 64 64', `<path d="M26 31h15l-2 21H29Z" fill="#6a7c95" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M12 26Q11 7 33 7T54 26Q54 34 46 34H20Q12 34 12 26Z" fill="#ee4438" stroke="${INK}" stroke-width="3"/><path d="M12.5 24.5H53.5" stroke="#fff" stroke-width="5"/><path d="M18 15Q23 11 30 11" stroke="#ff9d8e" stroke-width="3.4" fill="none" stroke-linecap="round"/><g fill="#fff" stroke="${INK}" stroke-width="2.3"><ellipse cx="46" cy="46" rx="4.3" ry="6"/><ellipse cx="46" cy="58" rx="4.3" ry="5"/><ellipse cx="39.5" cy="52" rx="6" ry="4"/><ellipse cx="52.5" cy="52" rx="6" ry="4"/></g><circle cx="46" cy="52" r="2.8" fill="${INK}"/>`),
+  net: svg('0 0 64 64', `<path d="M14 20Q16 52 32 58T50 20Z" fill="#d9f4ea" stroke="${INK}" stroke-width="2.4"/><path d="M20 24 40 53M30 24 46 44M40 24 47 35M44 24 24 53M34 24 18 44M24 24 17 35" stroke="#2f9c86" stroke-width="2.3"/><ellipse cx="32" cy="19" rx="23" ry="11" fill="none" stroke="${INK}" stroke-width="8.5"/><ellipse cx="32" cy="19" rx="23" ry="11" fill="none" stroke="#e0a05c" stroke-width="4.2"/>`),
+  stall: svg('0 0 64 64', `<path d="M13 26v30M51 26v30" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M13 27v28M51 27v28" stroke="#c98a4c" stroke-width="2.6"/><rect x="9" y="39" width="46" height="13" rx="2.5" fill="#dfa263" stroke="${INK}" stroke-width="3"/><path d="M12 10H52L58 26q-4.3 5.5-8.7 0-4.3 5.5-8.6 0-4.4 5.5-8.7 0-4.3 5.5-8.7 0-4.3 5.5-8.6 0-4.4 5.5-8.7 0Z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M20 11.5h7.5l-4.2 15q-4.3 3.5-8.3 0ZM36.5 11.5H44l5 15q-4 3.5-8.3 0Z" fill="#f2564f"/>`),
+  bigboat: svg('0 0 64 64', `<path d="M21 31V19H42V31" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M25.5 23.5h4.5v4h-4.5zM34 23.5h4.5v4H34z" fill="#58c6ea"/><path d="M5 30Q32 37 60 24Q58 44 48 49H15Q7 43 5 30Z" fill="#2f6fc4" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M6.5 35Q32 42 58.5 30.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M3 54q5-5 10 0t10 0 10 0 10 0 10 0 9 0" fill="none" stroke="#39bcd6" stroke-width="4" stroke-linecap="round"/>`),
+};
+/** 价钱：一枚贝壳加数字 */
+export const price = (n: number) => `${SHELL}<b>${n}</b>`;

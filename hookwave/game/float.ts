@@ -1,4 +1,4 @@
-// 红白鱼漂：没下水时吊在竿尖上晃，甩出去就飞，落了水立着随浪晃，鱼一碰就点头，咬实了整个没下去。只读规则。
+// 黄鱼漂：没下水时吊在竿尖上晃，甩出去就飞，落了水立着随浪晃，鱼一碰就点头，咬实了整个没下去。只读规则。
 // 漂、瞄准时海面上的影子和小点（aim.ts）都由 Dabs 一次画完：每样一张小片，样子在片元里现算，画在输出分辨率那一层，六十米外边也利落。
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../src/core/math';
@@ -32,11 +32,11 @@ void main() {
   else {
     float x = vQ.x, y = vQ.y, gh = step(0.5, k); vec2 b = vec2(x / 0.185, (y - 0.37) / 0.27); float r2 = dot(b, b), r = sqrt(r2), er = length(vec2(b.x / 0.185 * ex, b.y / 0.27 * ey)) / max(r, 1e-3);
     float body = clamp((1.0 - r) / max(er, 1e-3) + 0.5, 0.0, 1.0), sw = max(0.02, 0.62 * ex), stem = clamp((sw - abs(x)) / ex + 0.5, 0.0, 1.0) * step(0.02, y) * clamp((0.98 - y) / ey + 0.5, 0.0, 1.0), tw = max(0.045, 1.15 * ex), tip = clamp((1.0 - length(vec2(x / tw, (y - 0.92) / 0.09))) * min(tw / ex, 0.09 / ey) + 0.5, 0.0, 1.0);
-    // 圆滚滚的漂身：上红下白，太阳照着一边亮一边暗，红顶上一粒高光。细杆是白的，尖上一点红
-    vec3 n = normalize(vS * b.x + vU * b.y + vF * sqrt(max(1.0 - r2, 0.02))), red = vec3(1.0, 0.055, 0.03), wh = vec3(0.98, 0.98, 0.95); float m = smoothstep(-ey, ey, y - 0.36), dif = clamp(dot(n, uSunDir) * 0.72 + 0.28, 0.0, 1.0), sp = pow(max(dot(n, normalize(uSunDir + vF)), 0.0), 38.0);
-    vec3 al = mix(wh, red, m), cb = al * (uSkyAmb * (0.62 + 0.3 * n.y) + uSunCol * 0.42 * dif) + uSunCol * 0.4 * sp; vec3 cs = mix(wh, red, tip) * (uSkyAmb * 0.8 + uSunCol * 0.3); col = mix(cs, cb, body); a = max(body, max(stem, tip));
+    // 圆滚滚的漂身：上黄下白，当中一道深色的腰线，太阳照着一边亮一边暗，黄顶上一粒高光。细杆是白的，尖上一点红，隔老远也找得到
+    vec3 n = normalize(vS * b.x + vU * b.y + vF * sqrt(max(1.0 - r2, 0.02))), yel = vec3(1.0, 0.58, 0.012), red = vec3(0.95, 0.09, 0.03), wh = vec3(0.98, 0.98, 0.95); float m = smoothstep(-ey, ey, y - 0.36), belt = clamp((0.022 - abs(y - 0.36)) / ey + 0.5, 0.0, 1.0) * smoothstep(0.02, 0.008, ey), dif = clamp(dot(n, uSunDir) * 0.72 + 0.28, 0.0, 1.0), sp = pow(max(dot(n, normalize(uSunDir + vF)), 0.0), 38.0);
+    vec3 al = mix(mix(wh, yel, m), vec3(0.03, 0.05, 0.12), belt), cb = al * (uSkyAmb * (0.62 + 0.3 * n.y) + uSunCol * 0.42 * dif) + uSunCol * 0.4 * sp; vec3 cs = mix(wh, red, tip) * (uSkyAmb * 0.8 + uSunCol * 0.3); col = mix(cs, cb, body); a = max(body, max(stem, tip));
     if (gh > 0.5) { // 影子漂：透的，边上亮、肚里淡，一看就是「会落在这儿」，不是真漂
-      col = mix(vec3(1.0), vec3(1.0, 0.2, 0.13), max(m * body, tip) * 0.9) * E * 1.2; a = max(body * (0.55 + 0.4 * smoothstep(0.6, 0.95, r)), max(stem, tip) * 0.9) * vA.y; }
+      col = mix(vec3(1.0), vec3(1.0, 0.66, 0.08), max(m * body, tip) * 0.9) * E * 1.2; a = max(body * (0.55 + 0.4 * smoothstep(0.6, 0.95, r)), max(stem, tip) * 0.9) * vA.y; }
     else {
       float dp = -vA.z, wet = smoothstep(0.0, 0.03 + ey, dp), q = length(vec2(x / 0.31, (y - vB.z) / max(0.06, 0.31 * vB.w))), rg = exp(-pow((q - 0.92) / 0.2, 2.0)) * 0.55 * smoothstep(1.0, 0.5, vB.z) * step(vA.z, 9.0) * smoothstep(0.8, 0.97, vA.w); // 水面以下：发青、往下越来越看不清。贴水处一圈亮的水边，漂才是坐在水里的；仰着被拖着走时没有这一圈
       col = mix(col, mix(col * vec3(0.4, 0.75, 0.85), vec3(0.03, 0.22, 0.4) * E, smoothstep(0.0, 1.1, dp)), wet); a *= mix(1.0, 0.72 * exp(-1.9 * max(dp, 0.0)), wet); float rr_ = rg * (1.0 - a); col = (col * a + vec3(0.95, 1.0, 1.0) * E * rr_) / max(a + rr_, 1e-3); a = (a + rr_) * vA.y; }

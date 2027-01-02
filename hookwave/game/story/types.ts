@@ -56,7 +56,7 @@ export interface Show {
   cam: Shot; /** 换镜头用几秒推过去；0 是硬切。shotN 每换一次加一 */ ease: number; shotN: number; /** 镜头正晃几成（拖着跑、大浪） */ shake: number;
   actors: Partial<Record<Who, Actor>>; props: Partial<Record<Thing, Prop>>;
   /** 左手、右手。stick：off 不出来，on，dim 他腾不出手。any：按屏幕哪儿都算大键。key：大键露不露；bigKey 大键大一圈；wide 摇杆的圈鼓一圈 */
-  hands: { stick: 'off' | 'on' | 'dim'; key: boolean; any: boolean; bigKey: boolean; wide: boolean };
+  hands: { stick: 'off' | 'on' | 'dim'; key: boolean; any: boolean; bigKey: boolean; wide: boolean; /** 大键上写什么；不写就照海里的意思自己写 */ word?: string };
   faces: { on: boolean; lang: Lang; dong: Dong }; /** 界面上海里那套（摇杆、大键、提示）要不要；演戏、上街的时候收掉 */ hud: boolean;
   line: Line | null; teach: Teach; spots: Spot[];
   /** 罐子露不露；底下那只正在攒的小牌子 */ purse: { on: boolean; goal: { what: keyof Gear | 'stall' | 'bigboat'; price: number } | null };

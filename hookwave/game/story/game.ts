@@ -24,7 +24,7 @@ export class Game {
   /** 正演哪一格、演了几秒（真实秒）；整局多久 */ beat!: Beat; t = 0; clock = 0; /** 这一帧海里走了多久；真实走了多久 */ dt = 0; rdt = 0;
   /** 手这会儿在干什么；手多久没动了 */ hands: Hands = { x: 0, y: 0, reel: false }; idle = 0;
   /** 没人管方向盘时谁来开：世界方向，长短就是油门（老爸掌舵、船自己漂过去） */ drive: { x: number; z: number; dash?: boolean } | null = null;
-  /** 海里停住，规则不走（上街、近镜头） */ still = false; /** 海慢下来几成：只许教新一手、浪尖上用 */ slow = 1;
+  /** 海里停住，规则不走（上街、近镜头） */ still = false; /** 大键这会儿另有用处（翻面），别拿去甩竿 */ deaf = false; /** 镜头往西转了多少（弧度，负的朝西）：出了湾朝着第二道浪 */ veer = 0; /** 海慢下来几成：只许教新一手、浪尖上用 */ slow = 1;
   /** 机器人照它开船：想让人去哪儿、冲不冲；画面不看它 */ want: { x: number; z: number; r: number; dash?: boolean } | null = null;
   /** 存一次。画面那头接上 */ onSave: (s: Saved) => void = () => {};
   /** 正在买卖：船上的鱼由那段戏摆，别的段先别碰 */ trading = false; private named = new Map<string, Play>();
@@ -34,25 +34,27 @@ export class Game {
   }
   // ───── 走表 ─────
   /** 跳到这一格开头，把台子摆好 */
-  goto(id: string) { const b = this.beats[this.order.get(id) ?? this.before(id)]!; this.trading = false; this.named.clear(); this.show = { ...blank(), shotN: this.show.shotN + 1 }; this.side = []; this.drive = this.want = null; this.still = false; this.slow = this.slowK = 1; const s = this.sea; s.clear(); s.s.schools.length = 0; s.stock = []; s.stand = s.haul = s.post = null; s.helm = true; s.breaks = s.rolling = false; s.raise([...FIRST, ...SECOND]); s.fit(this.save.gear); b.set(this); this.cue({ k: 'cut' }); this.enter(b); }
+  goto(id: string) { const b = this.beats[this.order.get(id) ?? this.before(id)]!; this.trading = false; this.named.clear(); this.show = { ...blank(), shotN: this.show.shotN + 1 }; this.side = []; this.drive = this.want = null; this.still = this.deaf = false; this.veer = 0; this.slow = this.slowK = 1; const s = this.sea; s.ease = 1; s.rookie = true; s.clear(); s.s.schools.length = 0; s.stock = []; s.stand = s.haul = s.post = null; s.helm = true; s.breaks = s.rolling = false; s.raise([...FIRST, ...SECOND]); s.fit(this.save.gear); b.set(this); this.cue({ k: 'cut' }); this.enter(b); }
   /** 自由钓里「碰上才有」的那几格没有单独的开头：从它前头最近的那一格进 */
   private before(id: string) { const sec = (t: string) => { const [m, s] = t.split(':').map(Number); return (m || 0) * 60 + (s || 0); }; let k = 0; this.beats.forEach((b, i) => { if (sec(b.id) <= sec(id)) k = i; }); return k; }
-  private enter(b: Beat) { this.beat = b; this.t = 0; this.show.teach = { key: '', stick: null }; this.show.spots = []; this.want = null; this.slow = 1; this.save.at = b.id; this.cue({ k: 'beat', id: b.id }); this.onSave(this.save); this.play = b.run(this); }
+  private enter(b: Beat) { for (const p of this.own_.splice(0)) this.drop(p); this.beat = b; this.t = 0; this.show.teach = { key: '', stick: null }; this.show.spots = []; this.want = null; this.slow = 1; this.save.at = b.id; this.cue({ k: 'beat', id: b.id }); this.onSave(this.save); this.play = b.run(this); }
   /** 推进一帧，返回海里走了多久 */
   tick(rdt: number, h: Hands): number {
     this.cues = []; this.rdt = rdt; this.clock += rdt; this.t += rdt; const S = this.show, H = S.hands, busy = !!h.touch || h.reel || Math.hypot(h.x, h.y) > 0.12 || S.spots.some((q) => q.p); this.idle = busy ? 0 : this.idle + rdt; this.hands = h;
-    const i: SeaInput = { x: 0, y: 0, reel: false, look: h.look, pull: h.pull, bail: h.bail, cancel: h.cancel }; if (S.hud && H.stick === 'on') { i.x = h.x; i.y = h.y; i.dash = h.dash; } if (S.hud && H.key) i.reel = h.reel; if (!i.reel) i.cancel = false;
+    const i: SeaInput = { x: 0, y: 0, reel: false, look: h.look, pull: h.pull, bail: h.bail, cancel: h.cancel }; if (S.hud && H.stick === 'on') { i.x = h.x; i.y = h.y; i.dash = h.dash; } if (S.hud && H.key && !this.deaf) i.reel = h.reel; if (!i.reel) i.cancel = false;
     if (this.drive) { const d = this.drive, a = K + (h.look ?? 0), c = Math.cos(a), n = Math.sin(a); i.x = c * d.x - n * d.z; i.y = -n * d.x - c * d.z; i.dash = d.dash; } // 世界方向换成画面方向
     this.slowK += (this.slow - this.slowK) * (1 - Math.exp(-7 * rdt)); if (Math.abs(this.slowK - this.slow) < 0.01) this.slowK = this.slow; this.dt = this.still ? 0 : this.sea.tick(rdt * this.slowK, i); if (this.still) this.sea.ev = [];
     for (const a of Object.values(S.actors)) a.age += rdt; if (S.line && (S.line.t += rdt) > S.line.life) S.line = null; this.was = i.reel;
-    this.side = this.side.filter((p) => !p.next().done); const P = this.play; if (P?.next().done && this.play === P) { const n = this.beat.next?.(this) ?? this.beats[this.order.get(this.beat.id)! + 1]?.id; const B = n ? this.beats[this.order.get(n) ?? -1] : null; if (B) this.enter(B); else this.play = null; } for (const q of S.spots) q.done = false; return this.dt;
+    for (const p of [...this.side]) if (this.side.includes(p) /* 半路被喊停的就不演了 */ && p.next().done) this.drop(p); const P = this.play; if (P?.next().done && this.play === P) { const n = this.beat.next?.(this) ?? this.beats[this.order.get(this.beat.id)! + 1]?.id; const B = n ? this.beats[this.order.get(n) ?? -1] : null; if (B) this.enter(B); else { this.play = null; S.end = true; /* 做到这儿为止：亮收尾那张牌 */ } } for (const q of S.spots) q.done = false; return this.dt;
   }
   get over() { return !this.play; }
+  /** 收尾牌上点了「接着钓」：换上这一段戏接着演 */ linger(p: Play) { this.show.end = false; this.play = p; }
   cue(c: Cue) { this.cues.push(c); }
   /** 这一帧海里出过这件事吗 */ saw<T extends SeaEvent['k']>(k: T) { return this.sea.ev.find((e) => e.k === k) as Extract<SeaEvent, { k: T }> | undefined; }
   get boat() { return this.sea.s.boat; } get hooked() { return this.sea.s.hooked; } get rng() { return this.sea.rng; }
   // ───── 写戏用的词 ─────
   /** 同时演着的另一段；这一格完了它还会演完，除非 mute */ also(p: Play) { this.side.push(p); return p; } drop(p: Play | null | undefined) { if (p) this.side = this.side.filter((q) => q !== p); }
+  /** 只在这一格里演：这一格完了就收掉（没完没了的引导都用它） */ during(p: Play) { this.own_.push(p); return this.also(p); } private own_: Play[] = [];
   /** 起了名字的那种：同名的换掉旧的 */ as(name: string, p: Play) { this.drop(this.named.get(name)); this.named.set(name, p); return this.also(p); } end(name: string) { this.drop(this.named.get(name)); this.named.delete(name); }
   *wait(sec: number): Play { for (let t = 0; t < sec; t += this.rdt) yield; }
   /** 等到它成；most 秒还没成也往下走（给 most 的时候才有） */ *until(ok: () => unknown, most = Infinity): Play { for (let t = 0; t < most; t += this.rdt) { yield; if (ok()) return; } }

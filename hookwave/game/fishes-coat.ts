@@ -54,8 +54,8 @@ const COAT: Record<Temper, [Skel, Partial<Skel>, Partial<Skel>, Partial<Skel>]> 
     { back: hx(0x041c23), side: hx(0x062a33), belly: hx(0x1f7a78), fin: hx(0x062a33), ink: hx(0x02141a), lamp: hx(0x8cff3d), hot: hx(0x6cff3d), edge: rim(0x8cff3d, 0.65), glow: FLOW },
     space(0x3cf2b4, 0x3c8cff, 0xa8f0ff),
   ],
-  high: [ // 跳高：背上一线翠、细碎点子、艳鳍。金黄蓝鳍 → 天蓝配橘红帆鳍 → 深蓝身子、烧起来的帆鳍 → 蓝粉银河
-    { ...NONE, back: [0, 0.5, 0.24], side: [1, 0.82, 0.01], belly: [1, 0.5, 0.01], fin: [0.08, 0.05, 0.95], ink: [0.0, 0.42, 0.62], lamp: [0.2, 0.8, 1], hot: [1, 0.72, 0.05], edge: [1.3, 0.98, 0.12], pat: [0, 0, 0, 0], misc: [1, 0, 1.12, 1, 1], cut: [0.04, 0.17, 0.6, 0.86] },
+  high: [ // 跳高：背上一大片翠、金肚、细碎点子、蓝鳍。金黄蓝鳍 → 天蓝配橘红帆鳍 → 深蓝身子、烧起来的帆鳍 → 蓝粉银河
+    { ...NONE, back: [0, 0.4, 0.2], side: [0.95, 0.8, 0.01], belly: [1, 0.6, 0.01], fin: [0, 0.17, 0.6], ink: [0.0, 0.3, 0.6], lamp: [0.2, 0.8, 1], hot: [0.25, 0.95, 0.6], edge: [0.8, 1.05, 0.8] /* 金光只许「能提了」用：描边是水光，不是金边 */, pat: [0, 0, 0, 0], misc: [1, 0, 1.12, 1, 0], cut: [0.2, 0.46, 0.62, 0.88] },
     { back: hx(0x1f9ee0), side: hx(0x4fd0f5), belly: WHITE, fin: hx(0xff5a36), ink: WHITE, lamp: hx(0xff7a4a), hot: hx(0x4fd0f5), edge: [0.95, 1.05, 1.15] },
     { back: hx(0x0b1840), side: hx(0x12265e), belly: hx(0xa8c8ff), fin: hx(0xff6a14), ink: hx(0x39e6ff), lamp: hx(0xffd23c), hot: hx(0xff8a1f), edge: rim(0x39e6ff, 0.55), glow: FLOW },
     space(0xff8cc8, 0x3c7cff, 0xe6f4ff), // 蓝的那一半垫在底下：满身都是海的颜色就看不见了
@@ -143,7 +143,7 @@ const BURN = /* glsl */ `{ float r_ = 1.0 - clamp(abs(dot(normalize(vNormal), no
 
 /** 一条鱼身上的皮。cur 是此刻的颜色，慢慢变到该有的那套 */
 export class Hide {
-  readonly cur = new Float32Array(N); readonly edge = new THREE.Vector3(1, 1, 1); readonly hot = new THREE.Vector3(1, 0.12, 0.03); private pa = Array.from({ length: 7 }, () => new THREE.Vector3()); private pw = new THREE.Vector4(); private px = new THREE.Vector4(); private py = new THREE.Vector4(); private pz = new THREE.Vector4(1, 0, 0, 0); private ve = new THREE.Vector4(0, 0, 0, 0); private vf = new THREE.Vector4(); private vg = new THREE.Vector4(); private set = false; private lum = 0; private lamp = 0; private dull = 0; private g0 = new THREE.Vector3(); private spot = 0; private bo = new THREE.Vector4();
+  readonly cur = new Float32Array(N); readonly edge = new THREE.Vector3(1, 1, 1); readonly hot = new THREE.Vector3(1, 0.12, 0.03); private pa = Array.from({ length: 7 }, () => new THREE.Vector3()); private pw = new THREE.Vector4(); private px = new THREE.Vector4(); private py = new THREE.Vector4(); private pz = new THREE.Vector4(1, 0, 0, 0); private ve = new THREE.Vector4(0, 0, 0, 0); private vf = new THREE.Vector4(); private vg = new THREE.Vector4(); private set = false; private lum = 0; private lamp = 0; private dull = 0; private g0 = new THREE.Vector3(); protected spot = 0; private bo = new THREE.Vector4();
   /** ne、neC 为频谱条那组参数（第三格是浓淡）与颜色，glow 为它发的光（第四格是亮度） */
   constructor(m: THREE.Material, line: THREE.Mesh | null, kind: 'mahi' | 'mako', private ne: THREE.Vector4 | null, private neC: THREE.Vector4 | null, private glow: THREE.Vector4 | null) {
     this.lum = kind === 'mako' ? (glow?.w ?? 0) : 0; if (glow) { this.g0.set(glow.x, glow.y, glow.z); this.spot = glow.w; }
@@ -152,8 +152,10 @@ export class Hide {
     if (line) { const q = line.material as THREE.ShaderMaterial; q.uniforms.uPz = u.uPz; q.vertexShader = 'uniform vec4 uPz;\n' + big(q.vertexShader); }
   }
   /** 这会儿是哪种脾气、哪档花色；看不见的时候直接换，看得见就两秒里渐变过去 */
-  step(t: Hue, c: number, dt: number, now: boolean) {
-    const a = this.cur, b = (FLAT[t][c as Coat] ?? FLAT[t][0])!, e = this.set && !now ? 1 - Math.exp(-1.4 * dt) : 1; for (let i = 0; i < N; i++) a[i]! += (b[i]! - a[i]!) * e; this.set = true; for (let i = 0; i < 6; i++) this.pa[i]!.fromArray(a, i * 3); this.pa[6]!.fromArray(a, AT.neb); this.hot.fromArray(a, AT.hot); this.edge.fromArray(a, AT.edge); this.pw.fromArray(a, AT.pat); this.px.x = a[AT.misc]!; this.vf.x = a[AT.glow]!; this.vf.y = a[AT.glow + 1]!; this.vf.z = a[AT.glow + 2]!;
+  step(t: Hue, c: number, dt: number, now: boolean) { this.wear((FLAT[t][c as Coat] ?? FLAT[t][0])!, c, dt, now); }
+  /** 换上这一长串颜色（次序见 AT）。表外的鱼自己带颜色表来，见 fish-stock.ts */
+  protected wear(b: Float32Array, c: number, dt: number, now: boolean) {
+    const a = this.cur, e = this.set && !now ? 1 - Math.exp(-1.4 * dt) : 1; for (let i = 0; i < N; i++) a[i]! += (b[i]! - a[i]!) * e; this.set = true; for (let i = 0; i < 6; i++) this.pa[i]!.fromArray(a, i * 3); this.pa[6]!.fromArray(a, AT.neb); this.hot.fromArray(a, AT.hot); this.edge.fromArray(a, AT.edge); this.pw.fromArray(a, AT.pat); this.px.x = a[AT.misc]!; this.vf.x = a[AT.glow]!; this.vf.y = a[AT.glow + 1]!; this.vf.z = a[AT.glow + 2]!;
     const bar = a[AT.misc + 1]!, lit = 1 + 0.6 * this.lamp - 0.85 * this.dull * (1 - 0.6 * Math.max(this.vf.x, this.vf.y)); if (this.ne) this.ne.z = bar * lit; if (this.neC) { this.neC.x = a[AT.bar]!; this.neC.y = a[AT.bar + 1]!; this.neC.z = a[AT.bar + 2]!; } if (this.glow) { if (this.lum) this.glow.w = ((this.lum * bar) / 0.7) * lit * (1 + 0.25 * this.vf.x); else this.glow.w = this.spot * (1 - 0.8 * this.vf.y - 0.45 * this.vf.x) * (c ? 1 - 0.75 * this.pw.w : 1); const g = c ? this.pa[this.lum ? 5 : 4]! : this.g0; this.glow.x = g.x; this.glow.y = g.y; this.glow.z = g.z; } this.pz.x = a[AT.misc + 2]!; this.py.fromArray(a, AT.cut);
   }
   /** 大家伙：own 是不是巨鲨自己那身花纹，hurt 伤到第几段，eye 眼睛亮几成，wild 伤口里的光跳得多急 */

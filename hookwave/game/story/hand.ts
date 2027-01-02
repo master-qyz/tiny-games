@@ -23,7 +23,7 @@ export class HandBot {
     let h = this.think(g, rdt); if (this.mess) h = this.mess(g, h); h.touch = h.reel || Math.hypot(h.x, h.y) > 0.1; if (H.stick === 'off') h.x = h.y = 0; void s; return h;
   }
   private think(g: Game, rdt: number): Hands {
-    const S = g.show, s = g.sea.s; if (S.spots.length) { this.poke(g, rdt); return off(); } this.spot = null; if (this.t < this.ready || !S.hud) return off();
+    const S = g.show, s = g.sea.s; if (S.spots.length) { this.poke(g, rdt); return off(); } this.spot = null; if (this.t < this.ready || !S.hud) return off(); if (g.deaf) return { ...off(), reel: (this.gap += rdt) % 0.6 > 0.35 }; /* 翻面：点一下 */
     const steer = (): Hands => { const b = s.boat, m = S.mark, w = g.want; if (m) { const d = { x: -Math.sin(m.yaw) * 20, z: -Math.cos(m.yaw) * 20 }; return { ...this.sea.clear(s, SeaBot.go(s, b.x + d.x, b.z + d.z)), reel: false }; } if (!w) return off(); const d = Math.hypot(w.x - b.x, w.z - b.z); if (d < w.r) return off(); return { ...this.sea.clear(s, soft(this.way(g, w.x, w.z), clamp(d / 8, 0.35, 1))), reel: false, dash: !!w.dash }; };
     if (s.hooked && g.sea.mock) { const r = g.sea.mock, flip = r.red && r.fray > 0.28 && s.rope.reeling; this.down = s.rope.reeling ? this.down + rdt : 0; return { ...off(), reel: flip && this.down > 0.5 ? false : !s.rope.reeling && r.heat > 0.6 && !r.red ? false : this.down > 0 || r.heat < 0.95 || g.t % 1.2 > 0.5 }; }
     if (s.hooked) { const f = this.sea.play(s), h: Hands = { ...f }; if (S.mark) { const m = steer(); h.x = m.x; h.y = m.y; } return h; }

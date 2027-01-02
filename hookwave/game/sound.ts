@@ -19,6 +19,9 @@ import { Shop, type Mine } from './sound-bank';
 import { EAR, Rig, type Ear } from './sound-rig';
 import { feel, type Feel } from './feel';
 import { G } from './spec';
+import { Boom } from './audio/boom';
+import { LATER, pick, type Tune } from './audio/songs';
+import { needs, trackOf } from '../src/audio/music';
 export { Shop } from './sound-bank';
 
 /** 每种脾气一个小动机：收上船时唱一遍。乐器、和弦第几音、隔多久 */
@@ -43,9 +46,17 @@ const TING = 98;
 const UNDER = (f: FishState) => f.deed === 'sink' || f.deed === 'lurk' || f.deed === 'rise', FADE = (t: number) => smooth(0, 8, t), c12 = (n: number) => ((Math.round(n) % 12) + 12) % 12;
 type Inst = 'mar' | 'bel' | 'plk' | 'brs' | 'blp' | 'saw' | 'choir' | 'air';
 interface Say { v?: number; rate?: number; pan?: number; /** 晚几秒 */ t?: number; /** 9 必须听见，6 平常，3 可以让路 */ pr?: number; wet?: number; /** 只响这么久 */ d?: number; /** 低通，隔着水、隔得远；送进回声多少 */ lp?: number; dly?: number; /** 同一声至少隔几秒 */ gap?: number; tag?: string }
+/** 台子上的事，由外头（audio.ts）照分镜机每帧写好，这里只照着来。不写就是样片那样：一直在海上、一直放出海那首 */
+export interface Place {
+  /** 没鱼的时候放哪首；silence 就是一声不放，咬了钩也不自己起歌 */ tune: Exclude<Tune, 'fight'>; /** 咬了钩也先别进副歌（小时候钓的那几条小鱼，让清早那首接着走） */ gentle: boolean;
+  /** 画面的右边是世界里的哪边 */ rx: number; rz: number; /** 马达开着几成、是不是大的、脚下有没有船 */ motor: number; big: number; hull: number;
+  /** 人在岸上、在看近镜头，海里停住了：马达、水声、线全收住 */ land: boolean; /** 海的底噪留几成；有没有海鸥叫（夜里没有） */ bed: number; gulls: boolean;
+  /** 歌从音箱里放：离得多近、在哪边；音箱开着没有 */ boom: number | null; boomPan: number; power: boolean;
+}
+export const PLACE = (): Place => ({ tune: 'sail', gentle: false, rx: 1, rz: 0, motor: 1, big: 0, hull: 1, land: false, bed: 1, gulls: true, boom: null, boomPan: 0, power: true });
 /** 绑在一个 Core 上，离线自检也直接用它 */
 export class Desk {
-  rig: Rig | null = null; private q: SeaEvent[] = []; private at: MusicScene | '' = ''; private last = 0; private bed: { v: Voice; p: Par } | null = null; private tone: Par; private push: Par; private gaps = new Map<string, number>(); private rnd = new Rand(41); private ear: Ear = EAR(); /** 画面的右边是世界里的哪边：镜头能左右转，每帧跟着换 */ private rx = 1; private rz = 0; /** 采样库里的单件先过一道低切再进总线 */ private box: BiquadFilterNode; /** 歌过的一道中频：手上绷紧时把一千到五千赫兹让出来 */ private notch: BiquadFilterNode; private give: Par; private loud = 0; /** 供自检：让了路的声音 */ dropped: string[] = [];
+  rig: Rig | null = null; private q: SeaEvent[] = []; private at: Tune | '' = ''; private boom: Boom; private last = 0; private bed: { v: Voice; p: Par } | null = null; private tone: Par; private push: Par; private gaps = new Map<string, number>(); private rnd = new Rand(41); private ear: Ear = EAR(); /** 画面的右边是世界里的哪边：镜头能左右转，每帧跟着换 */ private rx = 1; private rz = 0; /** 采样库里的单件先过一道低切再进总线 */ private box: BiquadFilterNode; /** 歌过的一道中频：手上绷紧时把一千到五千赫兹让出来 */ private notch: BiquadFilterNode; private give: Par; private loud = 0; /** 供自检：让了路的声音 */ dropped: string[] = [];
   /** 此刻只听它：编号；上一帧这一秒里响过几声 */ private lead = 0; private recent: number[] = [];
   /** 沙丁：这一把捞了几条、响过几声、下一声最早何时 */ private got = 0; private rung = 0; private ringT = 0;
   /** 线：上一帧多长、净收多快；它上回歇着是几时、上一刻是使劲还是歇着 */
@@ -55,7 +66,7 @@ export class Desk {
   /** 甩竿：上一刻在蓄力没有、走过几个十米、蓄满那声响过没有；刚松手甩出去的那一刻 */ private aim = false; private mark = 0; private full = false; private slung = false;
   /** 正被一竿挑上来；刚亮出好货，曲子抬一层到几时；揭晓的余音响到几时 */ private lift = false; private brink = 0; private lit = 0; /** 还没亮开的揭晓：哪一档、几时起头、星点撒到第几粒（-1 还没静下来） */ private show: { c: 2 | 3; t: number; n: number; sly: boolean } | null = null;
   /** 紧张程度，供自检：0 没事 1 盯上了 2 上钩 3 冲过来 */ lv = 0;
-  constructor(readonly core: Core, private kit: Shop, private scene: (s: MusicScene, fade: number) => void) { const g = core.g; this.tone = new Par(g.bus.music.tone.frequency, 25); this.push = new Par(g.bus.music.in.gain, 0.02); this.box = g.ctx.createBiquadFilter(); this.box.type = 'highpass'; this.box.frequency.value = 170; this.box.Q.value = 0.6; this.box.connect(g.bus.sfx.in); const m = g.bus.music; this.notch = g.ctx.createBiquadFilter(); this.notch.type = 'peaking'; this.notch.frequency.value = 2300; this.notch.Q.value = 0.55; this.notch.gain.value = 0; m.duck.disconnect(); m.duck.connect(this.notch); this.notch.connect(m.dry); this.give = new Par(this.notch.gain, 0.08); }
+  constructor(readonly core: Core, private kit: Shop, private scene: (s: Tune, fade: number) => void, private place: Place = PLACE()) { const g = core.g; this.tone = new Par(g.bus.music.tone.frequency, 25); this.push = new Par(g.bus.music.in.gain, 0.02); this.box = g.ctx.createBiquadFilter(); this.box.type = 'highpass'; this.box.frequency.value = 170; this.box.Q.value = 0.6; this.box.connect(g.bus.sfx.in); const m = g.bus.music; this.notch = g.ctx.createBiquadFilter(); this.notch.type = 'peaking'; this.notch.frequency.value = 2300; this.notch.Q.value = 0.55; this.notch.gain.value = 0; m.duck.disconnect(); m.duck.connect(this.notch); this.boom = new Boom(core, this.notch); this.give = new Par(this.notch.gain, 0.08); }
   event(e: SeaEvent) { this.q.push(e); }
   private has(k: SeaEvent['k']) { for (const e of this.q) if (e.k === k) return true; return false; }
   /** 同一声隔得够不够久 */
@@ -88,11 +99,15 @@ export class Desk {
   /** 每帧。先看清该听哪条鱼，再把这一帧的事排开，最后调一直响着的几层和配乐 */
   frame(s: SeaState) {
     const c = this.core, g = c.g, now = g.now, dt = clamp(now - this.last, 0, 0.1); if (dt <= 0) return; this.last = now; if (!this.rig && this.kit.ready) this.rig = new Rig(c, this.kit);
-    this.rx = Math.cos(FACE.yaw); this.rz = -Math.sin(FACE.yaw); this.focus(s); this.slung = false; for (const e of this.q) this.on(e, s); this.q.length = 0; this.unveil(now); this.listen(s); this.toss(s, now); this.pull(s, now, dt); this.depth(s); if (this.rig?.off) this.rig.rest(false); this.rig?.tick(s, this.ear); this.bells(now); this.flap(s, dt); this.prowl(s, now); this.rear(s, now);
-    if (!this.bed) { const b = g.bank.one('sea'), v = b && g.start(b, { v: 0.45, att: 1.5, dur: Infinity, bus: 'amb', pr: 9, tag: 'sea' }); if (v) this.bed = { v, p: new Par(v.g.gain, 0.02) }; } else if (now - this.bed.v.t0 > 3) this.bed.p.to(0.4 + 0.3 * this.ear.surf, 0.4, now);
-    if (this.lv) this.gullT = Math.max(this.gullT, 9); else if ((this.gullT -= dt) < 0) { this.gullT = 20 + 26 * this.rnd.uni(); this.raw('gull', { v: 0.2, pan: 0.7 * this.rnd.bi(), pr: 3, wet: 0.4 }); }
+    const P = this.place, e = this.ear; this.rx = P.rx; this.rz = P.rz; e.motor = P.motor; e.big1 = P.big; e.hull = P.hull;
+    if (P.land) this.ashore(); else { this.focus(s); this.slung = false; for (const e of this.q) this.on(e, s); this.q.length = 0; this.unveil(now); this.listen(s); this.toss(s, now); this.pull(s, now, dt); this.depth(s); if (this.rig?.off) this.rig.rest(false); this.rig?.tick(s, this.ear); this.bells(now); this.flap(s, dt); this.prowl(s, now); this.rear(s, now); }
+    this.boom.set(P.boom, P.boomPan, P.power, now);
+    if (!this.bed) { const b = g.bank.one('sea'), v = b && g.start(b, { v: 0.45, att: 1.5, dur: Infinity, bus: 'amb', pr: 9, tag: 'sea' }); if (v) this.bed = { v, p: new Par(v.g.gain, 0.02) }; } else if (now - this.bed.v.t0 > 3) this.bed.p.to((0.4 + 0.3 * this.ear.surf) * P.bed, 0.4, now);
+    if (this.lv || !P.gulls) this.gullT = Math.max(this.gullT, 9); else if ((this.gullT -= dt) < 0) { this.gullT = 20 + 26 * this.rnd.uni(); this.raw('gull', { v: 0.2, pan: 0.7 * this.rnd.bi(), pr: 3, wet: 0.4 }); }
     this.music(s, now, dt);
   }
+  /** 上了岸：海里那一套全收住。歌、海的底噪还在。回到船上，下一帧自己接上 */
+  private ashore() { this.q.length = 0; if (this.show) this.calm(); if (this.act) { this.act = this.topT = 0; this.level('music', 1, 0.05); } this.ear.surf = this.ear.big = 0; this.ear.bigGo = 99; this.aim = this.lift = this.shed = false; this.len = this.rate = this.loud = 0; this.lead = this.got = this.rung = 0; this.side = 'none'; this.rest(); }
   /** 该听哪条：钩上的；没钩着就是离饵最近、正盯着饵的。正听着的那条不轻易换，别家得近上一大截才换 */
   private focus(s: SeaState) { if (s.hooked) { this.lead = s.hooked.id; return; } let id = 0, d0 = 1e9; for (const f of s.fish) { if (f.mood !== 'keen' && f.mood !== 'strike') continue; let d = Math.hypot(f.x - s.bait.x, f.z - s.bait.z); if (f.id === this.lead) d *= 0.6; if (d < d0) { d0 = d; id = f.id; } } if (id) this.lead = id; }
   /** 看一圈：沙丁、鲨鱼、浪各在哪边、离多近 */
@@ -103,7 +118,7 @@ export class Desk {
     const z = s.frenzy; e.boil = 0; if (z) { e.boil = (0.25 + 0.75 * FADE(z.t)) * Math.min(1, (G.frenzy.t - z.t) / 1.2) * smooth(80, 12, Math.hypot(z.x - b.x, z.z - b.z)); e.boilPan = this.pan(z.x, z.z, s); }
     e.big = 0; e.bigGo = 99; if (!h || h.mood !== 'flip') this.lift = false; if (!h) this.shed = false; e.lift = this.lift; { const go = clamp(4 * b.gas), run = clamp(b.speed / 3); e.dash = b.dash * go; e.wind = b.wind; e.ride = b.surf * run; e.shove = clamp(Math.hypot(b.shoveX, b.shoveZ) / 20) * run; } /* 设置开着的时候船是停住的，这几样也得停 */
     e.fly = h && (h.mood === 'flip' || h.mood === 'leap') ? h : null; if (e.fly) e.flyPan = this.pan(e.fly.x, e.fly.z, s); const t = s.rope.tail === 'skiff' ? s.skiff : h; e.tailPan = t ? this.pan(t.x, t.z, s) : 0;
-    for (const w of s.swells) { const fx = -Math.sin(w.yaw), fz = -Math.cos(w.yaw), dx = w.x - b.x, dz = w.z - b.z, along = dx * fx + dz * fz, wide = Math.max(0, Math.abs(dx * -fz + dz * fx) - w.half);
+    for (const w of s.swells) { if (w.wall) continue; /* 守在原地的浪墙另有一层（audio/around），不归这儿 */ const fx = -Math.sin(w.yaw), fz = -Math.cos(w.yaw), dx = w.x - b.x, dz = w.z - b.z, along = dx * fx + dz * fz, wide = Math.max(0, Math.abs(dx * -fz + dz * fx) - w.half);
       // 大浪另算：老远就听得见，推到船边最响，过去了很快就退
       if (w.big) { const k = w.h / Math.max(0.1, w.top), d = Math.abs(along); e.big = Math.max(e.big, k * Math.exp(-(wide * wide) / 260) * (0.2 * smooth(125, 18, d) + 0.8 * Math.exp(-((d / (along > 0 ? 9 : 17)) ** 2)))); e.bigGo = -along; e.bigPan = this.pan(b.x + fx * along, b.z + fz * along, s); continue; }
       const q = (w.h / G.swell.h) * Math.exp(-(along * along) / 90 - (wide * wide) / 160); if (q > e.surf) { e.surf = q; e.surfPan = this.pan(b.x + fx * along, b.z + fz * along, s); } }
@@ -194,9 +209,9 @@ export class Desk {
   private acting(id: number) { return (this.act === 1 || this.act === 2) && id === this.actId; }
 
   // ───── 配乐 ─────
-  private go(sc: MusicScene, fade: number) { if (sc === this.at) return; this.at = sc; this.scene(sc, fade); this.core.pump(); }
+  private go(sc: Tune, fade: number) { if (sc === this.at) return; this.at = sc; this.scene(sc, fade); this.core.pump(); }
   /** 进副歌。只有咬钩那一下配得上配乐自带的过门；别的缘故悄悄推上去，不滚鼓 */
-  private fight(big: boolean, now: number) { const M = this.core.music; if (this.at === 'fight') return; if (big && now - this.fillT > 12) this.fillT = now; else if (M.scene !== 'silence') M.scene = 'big'; this.go('fight', 0.02); }
+  private fight(big: boolean, now: number) { const M = this.core.music; if (this.at === 'fight' || this.place.tune === 'silence' || this.place.gentle) return; if (big && now - this.fillT > 12) this.fillT = now; else if (M.scene !== 'silence') M.scene = 'big'; this.go('fight', 0.02); }
   /** 换层：直接拧各层音量，对着小节线，不带过门。鲨鱼一来一回地冲，每回都滚一串通鼓就乱了 */
   private layer(n: number, now: number) { const M = this.core.music, up = n > M.mood.stage, p = M.beat(now); M.mood.stage = n as 1; M.mood.hush = false; M.apply(up ? 0.05 : 0.5, p && up ? now + ((Math.ceil(p.pos / 4) * 4 - p.pos) * 60) / p.bpm : now); }
   /** 重新开局：把上一局留下的念头清掉，正在响的由它们自己收尾 */
@@ -204,19 +219,19 @@ export class Desk {
   /** 收上来了：大鱼整段砸回来唱两小节，小鱼只多唱一会儿 */
   private cheer(big: boolean, now: number) { const M = this.core.music; if (big) { this.fight(false, now); M.mood.stage = 3; M.set({ broken: true, hush: false }); this.stage = 3; } this.party = now + (big ? 5 : 2.6); }
   private music(s: SeaState, now: number, dt: number) {
-    const M = this.core.music, f = s.hooked, b = s.boat, fast = clamp((b.speed - 3) / 10), tug = s.rope.tail === 'skiff'; let eye = tug; for (const q of s.fish) if (q.mood === 'keen' || q.mood === 'strike') eye = true; if (eye) this.hot = now + 3.5;
+    const M = this.core.music, P = this.place, land = P.land, mild = P.tune === 'silence' || P.gentle, f = land ? null : s.hooked, b = s.boat, fast = land ? 0 : clamp((b.speed - 3) / 10), tug = s.rope.tail === 'skiff'; let eye = tug && !land; if (!land) for (const q of s.fish) if (q.mood === 'keen' || q.mood === 'strike') eye = true; if (eye) this.hot = now + 3.5;
     // 鱼之外还有两样能把曲子推高一层：抢食（十八秒里慢慢收）、大浪推到跟前。过去了就落回来
     const deep = !!f && f.mood === 'hooked' && UNDER(f), rage = f?.kind === 'mako' && f.mood === 'hooked' && !deep && f.deed !== 'flee' && f.deed !== 'dart', warm = now < this.hot, fury = s.frenzy ? FADE(s.frenzy.t) : 0, by = this.ear.bigGo < 26 && this.ear.bigGo > -13, wave = by ? smooth(0.12, 0.7, this.ear.big) : 0, hype = Math.max(fury, wave), lift = fury > 0.3 || (by && this.ear.big > 0.12); this.lv = f ? (rage ? 3 : 2) : warm ? 1 : 0;
-    if (f || (lift && now > this.party)) {
+    if (!mild && (f || (lift && now > this.party))) {
       if (this.party) { this.party = 0; if (M.mood.broken) M.set({ broken: false }); } else if (this.topT && now > this.topT) { this.topT = 0; if (M.mood.broken) M.set({ broken: false }); }
       const want = clamp((!f ? (fury > 0.3 ? 2 : 1) : rage ? 3 : deep ? 1 : f.kind === 'mako' ? 2 : f.tired > 0.1 ? 2 : 1) + (f?.big || (f && f.stage > 0) || now < this.brink || (f && lift && !deep) ? 1 : 0), 1, 3); if (this.at !== 'fight') { this.stage = want; this.stageT = now; M.mood.stage = want as 1; this.fight(!!f, now); }
       // 加一层等下个小节线；减一层先等够一阵，一来一回的冲锋之间就不会忽上忽下
       else if (want > this.stage || (want < this.stage && now > this.stageT + (deep ? 1 : 5))) { this.stage = want; this.stageT = now; } else if (want === this.stage) this.stageT = now;
       if (M.mood.stage !== this.stage || M.mood.hush) this.layer(this.stage, now); M.tension(0.46); /* 绷紧不拧配乐：拧上去就阴森了 */
-    } else if (now > this.party) { this.party = 0; this.go('sail', 0.3); this.stage = 1; if (now > this.muT) { const v = warm ? 1 : 0.3 + 0.7 * fast; if (Math.abs(v - this.mu) > 0.08) { this.mu = v; this.muT = now + 0.3; M.speed = v; M.apply(warm ? 0.25 : 0.7); } } }
+    } else if (mild || now > this.party || (land && this.at !== 'fight')) { this.party = 0; /* 换成静：半秒收掉；换别的歌：旧的唱到小节线再接；同一首只是换段 */ this.go(P.tune, P.tune === 'silence' ? 0.5 : this.at === 'fight' && P.tune === 'sail' ? 0.3 : this.at === 'silence' || this.at === '' ? 0.8 : 1.6); this.stage = 1; if (now > this.muT) { const v = warm ? 1 : P.boom !== null && P.boom < 0.98 ? 0.8 /* 远远听见的全靠鼓，鼓得在 */ : 0.3 + 0.7 * fast; if (Math.abs(v - this.mu) > 0.08) { this.mu = v; this.muT = now + 0.3; M.speed = v; M.apply(warm ? 0.25 : 0.7); } } }
     // 整首歌再过一道闸：鱼翻上天、自己飞起来、撞懵了，都像隔了一层；一落地就敞开。越紧张推得越满一点
     // 鲨鱼一沉下去，整首歌也跟着沉到水底下；它往上顶时一点点透亮，破水那一刻猛地敞开，愣半秒再闷
-    const wind = s.cast.phase === 'charge' ? s.cast.k : 0 /* 蓄力时歌跟着憋住，一松手就敞开 */, flip = f?.mood === 'flip' && !this.lift, open = now < this.openT; const loud = f && !this.lift ? (this.rig?.loud ?? 0) : 0; this.loud = damp(this.loud, loud, loud > this.loud ? 18 : 6, dt); /* 绷紧时歌往下让三五分贝，中间那段让得最多，把地方腾给线和竿；松了手半秒里回来 */ this.give.to(-3.2 * this.loud, 0.1, now); this.push.to((1 - 0.36 * this.loud) * (this.party ? 1.25 : deep ? 1.05 : Math.min(1.35, [0.98, 1.05, 1.1, 1.16][this.lv]! + 0.1 * hype)), this.loud > 0.05 ? 0.1 : 0.4, now); this.tone.to(open ? 20000 : deep ? (f!.deed === 'rise' ? 950 + 2600 * (1 - clamp(f!.landT / G.mako.rise)) ** 2 : 950) : flip ? 900 : wind > 0 ? 9000 * Math.pow(0.32, wind) : b.stun > 0 ? 900 : b.air && b.airT > 0.08 ? 2600 : 20000, open ? 0.008 : deep ? (f!.deed === 'sink' ? 0.22 : 0.08) : flip || b.air ? 0.05 : 0.03, now);
+    const wind = s.cast.phase === 'charge' ? s.cast.k : 0 /* 蓄力时歌跟着憋住，一松手就敞开 */, flip = f?.mood === 'flip' && !this.lift, open = now < this.openT; const loud = f && !this.lift ? (this.rig?.loud ?? 0) : 0; this.loud = damp(this.loud, loud, loud > this.loud ? 18 : 6, dt); /* 绷紧时歌往下让三五分贝，中间那段让得最多，把地方腾给线和竿；松了手半秒里回来 */ this.give.to(-3.2 * this.loud, 0.1, now); this.push.to((1 - 0.36 * this.loud) * (P.tune === 'open' ? 1.7 /* 开张那首录得比别的轻三分贝，偏偏它该最响 */ : 1) * (this.party ? 1.25 : deep ? 1.05 : Math.min(1.35, [0.98, 1.05, 1.1, 1.16][this.lv]! + 0.1 * hype)), this.loud > 0.05 ? 0.1 : 0.4, now); this.tone.to(open ? 20000 : deep ? (f!.deed === 'rise' ? 950 + 2600 * (1 - clamp(f!.landT / G.mako.rise)) ** 2 : 950) : flip ? 900 : wind > 0 && !land ? 9000 * Math.pow(0.32, wind) : land ? 20000 : b.stun > 0 ? 900 : b.air && b.airT > 0.08 ? 2600 : 20000, open ? 0.008 : deep ? (f!.deed === 'sink' ? 0.22 : 0.08) : flip || b.air ? 0.05 : 0.03, now);
   }
 
   // ───── 一件一件的事 ─────
@@ -349,25 +364,30 @@ export class Desk {
   /** 画面停了：一直响着的都收住，下一帧来了自己接上 */
   rest() { if (!this.rig || this.rig.off) return; this.rig.rest(true); if (this.surge) { this.core.g.kill(this.surge); this.surge = null; } }
  
-  dispose() { this.show = null; this.rig?.dispose(); this.rig = null; this.box.disconnect(); this.notch.disconnect(); }
+  dispose() { this.show = null; this.rig?.dispose(); this.rig = null; this.box.disconnect(); this.notch.disconnect(); this.boom.dispose(); }
 }
 
 export class SeaSound {
-  readonly a = createAudio(); private kit = new Shop(); private desk: Desk | null = null; private beat = 0; private off = false; private mu = 1; private fx = 1;
+  readonly a = createAudio(); readonly kit = new Shop(); /** 外头每帧写好，Desk 照着来；中断后换了新的 Desk 也还是这一份 */ readonly place = PLACE(); private desk: Desk | null = null; private beat = 0; private off = false; private held = false; private peek = 0; private mu = 1; private fx = 1; /** 画面停住不走了：外头那几层也跟着收 */ onRest: () => void = () => {};
   /** 没点开始就先把采样备好；画面停住不走时（显卡被收走、弹出提示），一直响着的几层也要停，免得马达空响 */
-  constructor() { this.a.scene('sail', 0.6); this.vol(); if (typeof window !== 'undefined') window.setInterval(() => { if (performance.now() - this.beat > 700) this.desk?.rest(); }, 350); }
+  constructor(tune: Place['tune'] = 'sail') { this.place.tune = tune; this.a.scene(pick(tune), 0.6); this.vol(); if (typeof window !== 'undefined') window.setInterval(() => { if (performance.now() - this.beat > 700) { this.desk?.rest(); this.onRest(); } }, 350); }
   /** 平板上要在头一次触摸里调；切后台与回来由 src/audio 自己管 */
   unlock() { this.a.unlock(); }
   mute(v: boolean) { this.off = v; this.vol(); }
-  /** 设置里的两条：音乐、音效，各 0..1，1 是配好的平衡。海浪底噪归音效。与静音互不相干，关了静音还是原来的大小 */
-  volume(music: number, fx: number) { this.mu = clamp(music); this.fx = clamp(fx); this.vol(); }
-  private vol() { this.a.setVolumes({ master: this.off ? 0 : 1, music: 0.76 * this.mu, sfx: this.fx, ambient: 0.8 * this.fx }); }
+  /** 设置里的两条：音乐、音效，各 0..1，1 是配好的平衡。海浪底噪归音效。与静音互不相干，关了静音还是原来的大小。停着的时候也放一秒出来听听，不然拖着没个准 */
+  volume(music: number, fx: number) { this.mu = clamp(music); this.fx = clamp(fx); if (this.held) this.peek = performance.now() + 1100; this.vol(); }
+  /** 面板开着、手机竖过来了：一起静。歌在底下接着走，放开时拍子不断 */
+  hold(on: boolean) { const now = performance.now(), open = this.peek > 0; if (this.peek && now > this.peek) this.peek = 0; if (on === this.held && open === (this.peek > 0)) return; this.held = on; if (!on) this.peek = 0; this.vol(); if (on) { this.desk?.rest(); this.onRest(); } }
+  private vol() { this.a.setVolumes({ master: this.off || (this.held && !this.peek) ? 0 : 1, music: 0.76 * this.mu, sfx: this.fx, ambient: 0.8 * this.fx }); }
   /** src/audio 只交出一层薄接口，马达这些要接在它的总线上才能一起静音、一起挂起，所以从里面取。中断后它会换一个新的，跟着换 */
-  private get live(): Desk | null { const c = (this.a as unknown as { core?: Core | null }).core ?? null; if (c !== (this.desk?.core ?? null)) { this.desk?.dispose(); this.desk = c ? new Desk(c, this.kit, (s, f) => this.a.scene(s, f)) : null; } return this.desk && (this.desk.core.g.ctx as AudioContext).state === 'running' ? this.desk : null; }
+  get live(): Desk | null { const c = (this.a as unknown as { core?: Core | null }).core ?? null; if (c !== (this.desk?.core ?? null)) { this.desk?.dispose(); this.desk = c ? new Desk(c, this.kit, (s, f) => this.a.scene(pick(s, this.place.tune), f), this.place) : null; } return this.desk && (this.desk.core.g.ctx as AudioContext).state === 'running' ? this.desk : null; }
   reset() { this.live?.reset(); }
+  /** 后头几场的歌，闲着时先做好 */
+  ahead() { const c = this.live?.core; if (c) for (const x of LATER) { const n = trackOf(x, c.region.id, c.music.key); if (n) c.bank.want(needs(n.t)); } }
   /** 四个频段：底鼓 军鼓 高频 旋律，画面跟拍用 */
   bands(): readonly number[] | null { return this.a.bands?.() ?? null; }
   event(e: SeaEvent, s: SeaState) { void s; this.live?.event(e); }
   /** 左手被系统取消了：短短一声木响，不用盯着摇杆也知道要抬起再按 */ nudge() { this.live?.nudge(); }
-  frame(s: SeaState, rdt: number) { void rdt; this.beat = performance.now(); this.live?.frame(s); }
+  /** 画面右边朝哪：固定镜头时由外头照真镜头给，不给就是跟船那个镜头 */
+  frame(s: SeaState, rdt: number, right?: { x: number; z: number }) { void rdt; this.beat = performance.now(); this.place.rx = right ? right.x : Math.cos(FACE.yaw); this.place.rz = right ? right.z : -Math.sin(FACE.yaw); this.live?.frame(s); }
 }

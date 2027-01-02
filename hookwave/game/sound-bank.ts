@@ -7,6 +7,7 @@ import { clamp, lerp, smooth } from '../src/core/math';
 import type { Buf } from '../src/audio/bank';
 import { Biquad, Rand, Svf, TAU, bubbles, buf, burst, drive, fades, filt, grains, level, modes, wrap } from '../src/audio/dsp/core';
 import { Kit, type ShotId } from '../ride/engine-sound';
+import { LOOP1, SHOT1 } from './audio/wares';
 
 const R = 24000;
 /** 收尾：切低频、去头尾的咔哒、按响度校齐 */
@@ -41,6 +42,7 @@ export const CRANK = [13, 19.5, 29, 44] as const, /** 细密的泄力盘，四�
 /** 好渔轮的泄力片：又轻又细的一小格，密起来就是顺顺的一声「吱——」 */
 const fine = (o: Float32Array, t: number, a: number, r: Rand) => { const j = () => 1 + 0.2 * r.bi(); modes(o, R, t, [[1500 * j(), 0.35, 0.004], [2600 * j(), 0.6, 0.0032], [4300 * j(), 0.7, 0.0024], [6900 * j(), 0.4, 0.0016]], a); nick(o, t, 0.5, 0.5 * a, r); };
 const LOOP = {
+  ...LOOP1,
   /** 出线：泄力片细细密密，四档 */
   fine0: () => train(FINE[0], 1.7, fine, 231, 0.12), fine1: () => train(FINE[1], 1.6, fine, 232, 0.13), fine2: () => train(FINE[2], 1.5, fine, 233, 0.15), fine3: () => train(FINE[3], 1.4, fine, 234, 0.18),
   /** 线吃着劲：一层顺顺的摩擦声，忽轻忽重。多亮由外头那道滤波照着拉力拧 */
@@ -67,6 +69,7 @@ const LOOP = {
   boil() { const n = Math.floor(R * 2.4), o = new Float32Array(n + 5400), r = new Rand(44), v = new Svf(R); bubbles(o, R, { dur: 2.6, n: 190, f: [520, 2800], amp: 0.7, seed: 45, early: 1, rise: 0.5 }); let a = 0; for (let i = 0; i < o.length; i++) { if ((i & 63) === 0) { const w = TAU * i / n; v.set(1150 + 320 * Math.sin(w * 5), 0.7); a = 0.2 * (1 + 0.35 * Math.sin(w * 3 + Math.sin(w * 2))); } v.p(r.bi()); o[i]! += v.bp * a; } const x = wrap(o, n); filt(x, 'hp', 320, R); level([x], R, -20, 0.95, 1); return x; },
 };
 const SHOT = {
+  ...SHOT1,
   // ── 撞击：一件一声 ──
   /** 撞船：厚木板挨了一下，木头的闷脆，边上溅起一片水 */
   knock() { const o = buf(0.8, R); modes(o, R, 0, [[286, 0.5, 0.1], [437, 1, 0.085], [702, 0.85, 0.06], [1160, 0.5, 0.04], [1930, 0.3, 0.025]]); burst(o, R, { dur: 0.045, f0: 2600, q: 0.7, amp: 1.5, kind: 'lp', a: 0.02, k: 5, seed: 3 }); burst(o, R, { t: 0.03, dur: 0.72, f0: 2300, f1: 1000, q: 0.6, amp: 0.55, a: 0.09, k: 4, seed: 4 }); bubbles(o, R, { t: 0.1, dur: 0.5, n: 22, f: [700, 2800], amp: 0.3, seed: 5 }); return one(o, -10.5, 0.12, 180); },
