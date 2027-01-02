@@ -6,6 +6,7 @@ import { inspectPad } from './core/padSafety.js';
 import { Engine, breathe } from './core/engine.js';
 import { primeFaces } from './art/characters.js';
 import { initMaterials } from './art/materials.js';
+import { primeSkins } from './art/castSkin.js';
 import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
@@ -58,7 +59,7 @@ async function hotData(hot) {
 
 class Game {
   async boot() {
-    const root = document.getElementById('game'), fonts = fontCssIn(1500); // 与其余启动工作并行等
+    const root = document.getElementById('game'), fonts = fontCssIn(1500), skins = Promise.race([primeSkins(), new Promise((r) => setTimeout(r, 4000))]); // 与其余启动工作并行等。角色贴图没解开就登场会闪一下黑
     this.root = root;
     this.debug = debug; this.log = new FrameLog(); this.badge = h('div.perf-live', { hidden: !prefs.fps }); root.append(this.badge);
     const state = this.state = new State(pick || direct ? null : storage);
@@ -100,7 +101,7 @@ class Game {
 
     this.back = this.state.d.out && await outElsewhere() ? null : this.state.resumeOut(); // 上一单中途关了网页：先收尾，老街上飘一句。另一页正打着的那一单不碰
     this.feats(null, true); this.state.bus.on('chapter', () => this.feats()); // 平台成就：以前记下的开机再报一遍；金猫到家不走结算，听换章
-    globalThis.__boot?.go(.81); await fonts; globalThis.__boot?.go(.9, 2400); // 搭街这一两秒主线程很忙，条由浏览器自己往前补
+    globalThis.__boot?.go(.81); await fonts; await skins; globalThis.__boot?.go(.9, 2400); // 搭街这一两秒主线程很忙，条由浏览器自己往前补
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || Q.get('map')?.split(':')[0] || 'corner';
     const opt = { over: Q.has('over') ? !!n('over') : undefined, ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
     if (direct) await this.go('street', { mode: 'title' });
