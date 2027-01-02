@@ -14,7 +14,7 @@
 | `dad_young` | 老爸，十二年前，坐着掌舵 | 0.95 × 1.00 × 1.15，底在 0.00 | 4988 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head` |
 | `dad_old` | 老格斯，现在，坐着搓饵 | 0.93 × 1.08 × 1.05，底在 -0.00 | 4976 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Bait`、`Head` |
 | `kid_alang` | 五岁的阿浪 | 0.37 × 0.59 × 1.05，底在 0.00 | 4972 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`SlipperL`、`LegR`、`SlipperR` |
-| `kid_nico` | 五岁的妮可 | 还在做 | | |
+| `kid_nico` | 五岁的妮可 | 0.39 × 0.64 × 1.07，底在 0.00 | 4924 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Camera`、`Head`、`LegL`、`LegR` |
 | `nico` | 妮可，十七岁 | 还在做 | | |
 | `students` | 中午那船学生，三个 | 还在做 | | |
 | `oldboat` | 老爸的旧木船 | 还在做 | | |
