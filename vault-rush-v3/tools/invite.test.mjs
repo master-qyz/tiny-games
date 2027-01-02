@@ -60,14 +60,14 @@ test('上回去的地方能去就不变，歇业才回最近的银行，普通�
 test('四场完整递票或半途跳过，递完不留道具和临时动作', async () => {
   for (const id of ORDER) for (const skip of [false,true]) {
     const d = save(); open(d,id);
-    const actors = {}, lines = [], stage = new Set(), actor = (id) => actors[id] ||= { id, act(){}, walk(){ return Promise.resolve(); }, carry(item){ this.item = item; } };
+    let given = 0; const actors = {}, lines = [], stage = new Set(), actor = (id) => actors[id] ||= { id, act(){}, walk(){ return Promise.resolve(); }, carry(item){ this.item = item; item?.position?.set(id === 'player' ? 1 : -1,0,0); } };
     const folk = { find:actor, near(){}, wield(){}, place(){}, settle(ids){ for (const who of ids) actor(who).carry(null); } };
-    const r = new Runner({ shown:(it) => shown(d,it),folk,cam:{to(){}},fx:{emit(){}},audio:{play(){}},talk:{say:(who,line) => lines.push([who,line])},
+    const r = new Runner({ shown:(it) => shown(d,it),folk,cam:{to(){}},fx:{emit(){}},audio:{play(){}},talk:{say:(who,line) => { lines.push([who,line]); if (lines.length === 3) { r.show?.frame?.(0); given = [...stage][0].position.x; } }},
       scene:{ add(o) { stage.add(o); o.geometry.addEventListener('dispose',() => stage.delete(o)); } } });
     const play = r.push(invite(homecoming(d).invites[0])); let i = 0, max = 0;
     while (r.busy && i < 450) { r.update(1/30); await Promise.resolve(); i++; max = Math.max(max,stage.size); if (skip && i === 60) r.skip(); }
     assert.equal(max,1); assert.equal(r.busy,false); await play;
-    assert.equal(stage.size,0); assert.equal(lines.length,skip ? 1 : 3); assert.equal(homecoming(d).invites.length,0);
+    assert.equal(stage.size,0); assert.equal(lines.length,skip ? 1 : 3); if (!skip) assert.ok(given > .8,'最后一句说完了，票还在送票的人手里'); assert.equal(homecoming(d).invites.length,0);
     assert.ok(Object.values(actors).every((a) => !a.item));
   }
 });

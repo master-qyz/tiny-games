@@ -36,7 +36,7 @@ export default function invite(item) {
       await x.on(visitor.walk(b,{ speed:T.speed,act:'hold',yaw:T.face,pts:[a,b] }),T.walk);
       const say = (id,i,t) => { talk.say(id,data.lines[i],data.lines[i],t); if (id === 'player' && talk.name) talk.name.textContent = L('猫老板','Boss Cat'); return x.wait(t); };
       audio.play('paperflip'); await say(who,0,T.first); await say('player',1,T.ask);
-      boss.carry(to,{ ...carry,out:carry.out + .07 }); visitor.act('give',T.hand + .4); boss.act('give',T.hand + .5); audio.play('whoosh'); // 两边都把手伸出来，票在中间换手 await x.tween(T.hand,(k) => { pass = k; });
+      boss.carry(to,{ ...carry,out:carry.out + .07 }); visitor.act('give',T.hand + .4); boss.act('give',T.hand + .5); audio.play('whoosh'); /* 两边都把手伸出来，票在中间换手 */ await x.tween(T.hand,(k) => { pass = k; });
       visitor.carry(null); boss.act('hold',null); visitor.act('proud',T.last); audio.play('stamp'); x.fx.emit('star',ticket.position,8); await say(who,2,T.last);
     },
     frame(dt,x) {

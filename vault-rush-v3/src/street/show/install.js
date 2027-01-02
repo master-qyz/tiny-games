@@ -3,6 +3,7 @@
 // 默认导出 install(home) → 一段演出，由 arrive.js 的 playlist 排在老物件归位后面。六件共用这一份，每件不一样的那一下写在 BEAT 里。
 import * as THREE from 'three';
 import { clamp, easeInOut, easeOutBack, lerp } from '../../core/util.js';
+import { L } from '../../i18n.js';
 import { BIGJOBS } from '../../data/bigjobs.js';
 import { cast } from '../../data/cast.js';
 import { FIXED, SHOTS, TOWER } from '../../data/town.js';
@@ -40,6 +41,8 @@ const HELLO = {
   teller: ['柜台太冷，来碗面。', 'Cold counter back there. Any noodles?'], guard: ['行，不追你了。', "Fine. I'm done chasing you."], sales: ['哪颗是假的我都知道。', 'I know which ones were glass.'],
   clerk: ['数了十年，没一张是我的。', 'Ten years of counting. None of it mine.'], guide: ['这边请。我也请。', 'This way, please. Me too.'], smith: ['金子我会秤，人不用。', 'I weigh gold. Never people.'],
 };
+/** 递过来的是什么，底下写一句 */
+const GIFT = { any: L('下一家的图纸和钥匙', 'Blueprints and a key for the next one'), paw: L('零号金库的图纸和钥匙', 'Blueprints and a key for Vault Zero') };
 /** 他以后在哪家干活：灭掉的那个字换来的灯，亮在这家 */
 const DESK = { teller: 'noodle', guard: 'noodle', sales: 'gallery', clerk: 'grocer', guide: 'tea', smith: 'tea' };
 
@@ -56,15 +59,15 @@ export default function install(home, { pri = 60 } = {}) {
   const fit = (x) => { advance(x.live, item, x.save()); const p = planOf(x.live), P = x.town.plinth; if (P.kind !== p.cat.kind || String(P.n) !== String(p.cat.parts)) P.setCat(p.cat.kind, p.cat.parts); P.fake?.(p.cat.fake); if (x.town.plan) x.town.plan.cat = p.cat; return p; };
   const drop = () => { for (const k of ['box', 'gift']) if (S[k]) { S[k].removeFromParent(); } S.part?.dispose(); S.gift?.geometry.dispose(); };
   return {
-    id: 'part', pri, secs: 8.8, items: [item],
+    id: 'part', pri, secs: 11, items: [item],
     async run(x) {
       const P = x.town.plinth, R = PART_FORM[id].roof, A = PAPER_AT[id], part = (S.part = catPart(id)), box = (S.box = new THREE.Group()); box.name = 'part'; part.root.rotation.set(R.rx || 0, R.ry || 0, R.rz || 0, 'YXZ'); part.root.position.y = R.y; box.add(part.root); part.root.traverse((o) => { o.castShadow = true; });
       // —— 车顶 → 猫身上
-      const v = x.van, helper = [B.who, 'bear', 'raccoon', 'rabbit', 'bean'].map((k) => x.folk.find(k)).find(Boolean), bean = x.folk.find('bean'), me = x.folk.find('player'); if (v?.roofLoad) v.roofLoad(box); if (!box.parent) { box.position.set(FIXED.van.at[0], 2.4, FIXED.van.at[1]); x.scene.add(box); } x.cam?.to(ROOF, .45);
+      const v = x.van, helper = [B.who, 'bear', 'raccoon', 'rabbit', 'bean'].map((k) => x.folk.find(k)).find(Boolean), bean = x.folk.find('bean'), me = x.folk.find('player'); if (v?.roofLoad) v.roofLoad(box); if (!box.parent) { box.position.set(FIXED.van.at[0], 2.4, FIXED.van.at[1]); x.scene.add(box); } part.root.updateWorldMatrix(true, false); const bb = new THREE.Box3().setFromObject(part.root), top = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()), flat = size.y < .55, far = Math.max(size.y * 1.7, flat ? 2.4 : 3), roof = (up) => ({ ...ROOF, pitch: flat ? .62 : .16, look: [top.x, top.y - .1 + up, top.z], w: Math.max(3.4, far * 1.35), h: far, tall: { fov: 42, w: Math.max(2.8, far * .8), h: far * 1.25 } }); /* 高的退远些，平躺着的从上往下看 */ x.cam?.to(roof(0), .5); // 先贴近看清是哪一件
       if (helper) { x.folk.place(helper, ...(helper.id === B.who ? B.at : BEAT.coin.at)); /* 替补的块头不一样，站到最宽那块地上 */ helper.act('look', null); helper.look({ x: FIXED.van.at[0], z: FIXED.van.at[1] }); } if (bean && bean !== helper) { x.folk.place(bean, ...WATCH[1], PI); bean.act('look', null); } if (me) { x.folk.place(me, ...WATCH[0], PI); me.act('look', null); } S.helper = helper?.id; x.folk.near([helper?.id, 'player', 'bean'].filter(Boolean));
-      await x.at(.55); for (const q of [helper, bean]) if (q) x.folk.wield(q.id, null); /* 本来端着的面碗、纸板先放下 */ part.root.updateWorldMatrix(true, false); const m0 = part.root.matrixWorld.clone(), p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(); m0.decompose(p0, q0, s0); x.scene.add(box); v?.roofLoad?.(null); if (!box.parent) x.scene.add(box); box.position.set(0, 0, 0); box.rotation.set(0, 0, 0); box.scale.setScalar(1);
+      await x.at(1.25); for (const q of [helper, bean]) if (q) x.folk.wield(q.id, null); /* 本来端着的面碗、纸板先放下 */ part.root.updateWorldMatrix(true, false); const m0 = part.root.matrixWorld.clone(), p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(); m0.decompose(p0, q0, s0); x.scene.add(box); v?.roofLoad?.(null); if (!box.parent) x.scene.add(box); box.position.set(0, 0, 0); box.rotation.set(0, 0, 0); box.scale.setScalar(1);
       const cat = P.box?.root, p1 = new THREE.Vector3(A.x, A.y, A.z), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(A.rx || 0, A.ry || 0, A.rz || 0)); if (cat) { cat.updateWorldMatrix(true, false); cat.localToWorld(p1); q1.premultiply(cat.getWorldQuaternion(Q)); } else p1.add(V.set(CX, TOP, CZ + .1));
-      x.audio?.play('whoosh'); x.audio?.play('partfly'); x.wait(.42).then(() => { x.cam?.to(CLOSE, .01); P.fake?.(false); }, () => {}); /* 石阶边那只试用品正好挡在右前方，特写的时候先收起来 */ if (v) x.tween(.4, (k) => { v.hop = Math.sin(k * PI) * .1; }, null).catch(() => {}); x.fx?.emit('star', { x: p0.x, y: p0.y, z: p0.z }, 8, { speed: 2, up: 2 });
+      x.audio?.play('whoosh'); x.audio?.play('partfly'); x.cam?.to(roof(2.2), .42); /* 镜头跟着往上抬 */ x.wait(.42).then(() => { x.cam?.to(CLOSE, .01); P.fake?.(false); }, () => {}); /* 石阶边那只试用品正好挡在右前方，特写的时候先收起来 */ if (v) x.tween(.4, (k) => { v.hop = Math.sin(k * PI) * .1; }, null).catch(() => {}); x.fx?.emit('star', { x: p0.x, y: p0.y, z: p0.z }, 8, { speed: 2, up: 2 });
       await x.tween(1.1, (k) => { const e = easeInOut(k); part.root.position.lerpVectors(p0, p1, e); part.root.position.y += Math.sin(k * PI) * 3.6; part.root.quaternion.slerpQuaternions(q0, q1, e).multiply(Q.setFromAxisAngle(S1.set(0, 1, 0), (1 - (1 - k) ** 2) * PI * 4)); part.root.scale.setScalar(lerp(s0.x || 1, A.s ?? 1, e)); }, null);
       const p = fit(x); P.fake?.(false); box.visible = false; const base = { x: P.box?.body.rotation.x || 0 }; x.audio?.play('catfit'); x.audio?.play('catbell', { vol: .5, delay: .12 }); x.fx?.emit('dust', { x: p1.x, y: TOP + .1, z: p1.z + .4 }, 12, { speed: 2.2, up: .8, size: .55 }); x.fx?.emit('star', { x: p1.x, y: p1.y, z: p1.z + .5 }, 16, { speed: 3, up: 2.6 });
       const T = x.t; if (cat) x.tween(.4, (k) => { const q = Math.sin(k * PI * 1.5) * .1 * (1 - k); cat.scale.set(1 + q, 1 - q, 1 + q); }).catch(() => {}); if (P.box && P.kind === 'box') x.tween(2, (k) => B.cat(P, k, base), null).catch(() => {});
@@ -76,13 +79,15 @@ export default function install(home, { pri = 60 } = {}) {
       S.hid = x.folk.people.filter((p) => p.loop && p.z > 5.4).map((p) => { x.folk.duck(p.id, 3.6); return p.id; }); // 路人别从镜头跟前晃过去
       x.cam?.to(MEET, .01); if (me) { x.folk.place(me, ...ME, PI / 2); me.face(...FROM); } if (bean && bean !== helper) x.folk.place(bean, .7, 4.2, 1.6); if (shop) { x.light?.setLit(shop, 1.15); x.audio?.play('windowpop'); x.tween(.4, (k) => x.light?.setLit(shop, lerp(1.35, 1, k))).catch(() => {}); } if (helper) { helper.act('look', null); x.folk.wield(helper.id, null); helper.face(...FROM); } // 站着看，别回去接着坐下吃面：这会儿底下没有凳子
       if (guest) {
-        x.folk.wield(who, 'carton'); const walk = guest.walk(TO, { speed: 2.9, act: 'hold', yaw: Math.atan2(ME[0] - TO[0], ME[1] - TO[1]) }); await x.wait(.75); x.talk?.say?.(who, ...HELLO[who], 1.9); await x.on(walk, 1.35); x.folk.wield(who); guest.act('give', .9); me?.act('catch', .7);
-        const g = (S.gift = new THREE.Mesh(tokenGeo(), toyMat)); g.castShadow = true; x.scene.add(g); x.audio?.play('popup', { vol: .7 }); x.audio?.play('catpurr', { vol: .5, delay: .25 }); await x.tween(.5, (k) => { g.position.set(lerp(TO[0] - .4, ME[0] + .35, k), 1.05 + Math.sin(k * PI) * .55, lerp(TO[1], ME[1], k)); g.rotation.set(k * .4, .5 - k * .4, k * PI * 2); g.scale.setScalar(easeOutBack(clamp(k * 2.5, .05, 1)) * 1.25); }, null); x.fx?.emit('star', { x: ME[0] + .35, y: 1.2, z: ME[1] }, 9, { speed: 2, up: 2 }); me?.act('proud', 1.2); guest.act('bow', .8);
+        x.folk.wield(who, 'carton'); const walk = guest.walk(TO, { speed: 2.9, act: 'hold', yaw: Math.atan2(ME[0] - TO[0], ME[1] - TO[1]) }); await x.wait(.75); x.talk?.say?.(who, ...HELLO[who], 1.9); await x.on(walk, 1.35); guest.act('hold', null);
+        const g = (S.gift = new THREE.Mesh(tokenGeo(), toyMat)); g.castShadow = true; x.scene.add(g); x.audio?.play('popup', { vol: .7 }); x.audio?.play('catpurr', { vol: .5, delay: .25 }); const d = Math.hypot(ME[0] - TO[0], ME[1] - TO[1]), gx = TO[0] + (ME[0] - TO[0]) / d * .36, gz = TO[1] + (ME[1] - TO[1]) / d * .36; x.ui?.caption?.(GIFT[id] || GIFT.any);
+        await x.tween(.55, (k) => { const e = easeOutBack(k); g.position.set(gx, lerp(.95, 1.62, e), gz); g.rotation.set(0, .5, PI / 2 - .3 * e); g.scale.setScalar(1.25 * clamp(.35 + k, 0, 1)); }, null); await x.wait(.55); // 从纸箱里升出来，停一下看清是图纸
+        me?.act('catch', .7); await x.tween(.45, (k) => { g.position.set(lerp(gx, ME[0] + .4, k), lerp(1.62, 1.12, k) + Math.sin(k * PI) * .3, lerp(gz, ME[1], k)); g.rotation.set(0, .5 - k * .4, lerp(PI / 2 - .3, PI * 2, k)); }, null); x.fx?.emit('star', { x: ME[0] + .35, y: 1.2, z: ME[1] }, 9, { speed: 2, up: 2 }); if (me) { S.me = me; me.hold({ x: ME[0] + .4, y: 1.1, z: ME[1] + .2 }, { x: ME[0] + .4, y: 1.1, z: ME[1] - .2 }); } await x.wait(.9);
       }
-      await x.at(Math.min(8.8, x.t + .5));
+      await x.wait(.4);
     },
     settle(x) {
-      drop(); x.van?.roofLoad?.(null); if (x.van) x.van.hop = 0; const p = fit(x), P = x.town.plinth, shop = S.shop; if (P.box) { P.box.root.scale.setScalar(1); if (P.kind === 'box') { P.box.head.rotation.z = 0; P.paw?.(null); P.box.pose?.(0); P.set(p.cat.parts); } } if (x.town.plan) x.town.plan.tower = p.tower; x.town.tower?.set(p.tower, x.skipped);
+      drop(); S.me?.hold(); x.ui?.caption?.(null); x.van?.roofLoad?.(null); if (x.van) x.van.hop = 0; const p = fit(x), P = x.town.plinth, shop = S.shop; if (P.box) { P.box.root.scale.setScalar(1); if (P.kind === 'box') { P.box.head.rotation.z = 0; P.paw?.(null); P.box.pose?.(0); P.set(p.cat.parts); } } if (x.town.plan) x.town.plan.tower = p.tower; x.town.tower?.set(p.tower, x.skipped);
       if (shop) x.light?.setLit(shop, null); const e = seat(x), q = x.folk.find(who) || (e && x.folk.enter(who, { e, look: who })); if (q && e) q.assign(e); else if (q) x.folk.leave(who); x.folk.settle([who, S.helper, 'bean', 'player', ...(S.hid || [])].filter(Boolean), !x.skipped); x.folk.near(null); S = {};
     },
     calm(x) { x.audio?.play('catfit'); x.talk?.say?.(who, ...HELLO[who], STREET.talkSec); },

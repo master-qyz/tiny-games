@@ -59,12 +59,12 @@ export class UI {
     y -= (k % 5) * 26 * size; if (this.floatTop && y > 0) y = Math.max(y, this.floatTop + 46 * size); // 46：字的上半截加上往上飘的那一截（play.css 的 rise）
     const el = h('div.float.' + kind + (size >= 1.25 ? '.big' : ''), { style: { left: x + 'px', top: y + 'px', '--s': size, '--r': ((this._tilt = -(this._tilt || 1)) * 2.5) + 'deg' } }, text);
     this.fx.append(el);
-    el.addEventListener('animationend', (e) => { if (e.target === el && !e.pseudoElement) el.remove(); });
+    el.addEventListener('animationend', (e) => { if (e.target === el && !e.pseudoElement) el.remove(); }); return el;
   }
-  /** 世界坐标飘字 */
+  /** 世界坐标飘字。返回那一条，要提前收掉就 remove() */
   floatAt(v, camera, text, kind, size) {
     const p = this.engine.project(v, camera, this._p);
-    if (p.z < 1) this.float(p.x, p.y, text, kind, size);
+    return p.z < 1 ? this.float(p.x, p.y, text, kind, size) : null;
   }
   /** 屏幕中央大字横幅：一条向两端淡出的色带 + 套印错位的标题。kind 同 toast */
   banner(title, sub = '', kind = 'gold', ms = 1800) {

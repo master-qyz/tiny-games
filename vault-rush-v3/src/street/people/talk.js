@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
 import { clamp, h } from '../../core/util.js';
+import { boxOf } from '../../core/screen.js';
 import { SAY, pickLine, talkCtx } from '../../data/folk.js';
 import { STREET } from '../../data/tune/street.js';
 
@@ -22,10 +23,12 @@ export class Talk {
     const p = this.folk.find(id); if (!p || p.gone) return null; const w = p.e.who; if (w === 'player') { p.act('wave', 1.6); return null; }
     const x = pickLine(w, talkCtx(this.save()), this.prev[id]); if (!x) return null; this.prev[id] = x[0]; if (NOISE[w]) this.audio?.play(NOISE[w]); this.say(id, x[0], x[1]); if (w === 'guard') this.folk.salute(); return x;
   }
+  /** 顶栏的下沿在哪，气泡不钻到它底下 */
+  _bar() { const e = globalThis.document?.querySelector?.('.topbar'); return e?.offsetHeight ? boxOf(e).bottom : 0; }
   /** 说一句，secs 秒以后收掉才兑现。前一句没说完就换掉 */
   say(id, zh, en, secs = STREET.talkSec) {
     this.hush(); const p = this.folk.speak(id, Math.min(secs, 1.5), { x: this.camera.position.x, z: this.camera.position.z }); if (!p) return Promise.resolve(false); this.folk.near(this.folk.want);
-    this.name.textContent = p.named ? this.folk.nameOf(p) : ''; this.name.hidden = !p.named; this.text.textContent = L(zh, en); this.who = p; this.left = secs; this.k = 0; this.el.classList.add('on'); this.w = this.el.offsetWidth; this.h = this.el.offsetHeight; this.W = this.host.clientWidth || innerWidth; this.H = this.host.clientHeight || innerHeight; this.place(); return new Promise((ok) => { this.ok = ok; });
+    this.name.textContent = p.named ? this.folk.nameOf(p) : ''; this.name.hidden = !p.named; this.text.textContent = L(zh, en); this.who = p; this.left = secs; this.k = 0; this.el.classList.add('on'); this.w = this.el.offsetWidth; this.h = this.el.offsetHeight; this.W = this.host.clientWidth || innerWidth; this.H = this.host.clientHeight || innerHeight; this.top = this._bar() + 6; this.place(); return new Promise((ok) => { this.ok = ok; });
   }
   /** 演出里那几句写死的。who 换成谁来说（owner 那几句给店主的 id） */
   line(key, who = null, secs) { const [id, zh, en] = SAY[key]; return this.say(who || id, zh, en, secs); }
@@ -33,8 +36,8 @@ export class Talk {
   get busy() { return !!this.who; }
   update(dt) { if (!this.who) return; this.left -= dt; this.k = Math.min(1, this.k + dt / .14); if (this.left <= 0 || this.who.gone) this.hush(); else this.place(); }
   place() {
-    const { W, H, w, h: hh } = this; this.folk.head(this.who, V); V.y += .14; V.project(this.camera); const x = (V.x + 1) * W / 2, y = (1 - V.y) * H / 2, off = V.z > 1 || x < -20 || x > W + 20 || y < -10 || y > H + 40, X = clamp(x - w / 2, 12, Math.max(12, W - w - 12)), Y = clamp(y - hh - 12, 12, Math.max(12, H - hh - 12)), k = this.k * (2 - this.k);
-    const hidden = off || Y > y - hh, tx = clamp(x - X, 20, w - 20).toFixed(1), u = X.toFixed(1), v = Y.toFixed(1), z = (.7 + .3 * k).toFixed(3);
+    const { W, H, w, h: hh } = this; this.folk.head(this.who, V); V.y += .14; V.project(this.camera); const x = (V.x + 1) * W / 2, y = (1 - V.y) * H / 2, off = V.z > 1 || x < -20 || x > W + 20 || y < -10 || y > H + 40, X = clamp(x - w / 2, 12, Math.max(12, W - w - 12)), low = Math.max(12, this.top || 0), Y = clamp(y - hh - 12, low, Math.max(low, H - hh - 12)), k = this.k * (2 - this.k);
+    const hidden = off || Y > y - hh + 40, /* 屏幕矮，说话的人又高：往下挤一点，别钻到顶栏底下 */ tx = clamp(x - X, 20, w - 20).toFixed(1), u = X.toFixed(1), v = Y.toFixed(1), z = (.7 + .3 * k).toFixed(3);
     if (hidden !== this.hidden) { this.hidden = hidden; this.el.classList.toggle('off', hidden); } if (tx !== this.tx) { this.tx = tx; this.el.style.setProperty('--tx', tx + 'px'); }
     if (this.u !== u || this.v !== v || this.z !== z) { this.u = u; this.v = v; this.z = z; this.el.style.transform = 'translate(' + u + 'px, ' + v + 'px) scale(' + z + ')'; }
   }

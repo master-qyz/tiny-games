@@ -70,12 +70,16 @@ export function props(D) {
     case 'box': p(crate,0,0,-.24); D.left=p(k=>wing(k,-1),-1.05,0,-.08); D.right=p(k=>wing(k,1),1.05,0,-.08); break;
     case 'ring':
       D.ring=p(k=>{ k.add(torus(.67,.142,9,32),'#ff5634','gloss',{rx:H}); for(let i=0;i<4;i++) k.add(torus(.67,.15,8,6,.34),cream,'gloss',{rx:H,rz:i*H}); });
-      D.hook=p(k=>{disc(k,.025,4,ink,0,2.32,0); k.add(torus(.145,.045,7,18,4.7),gold,'metal',{y:.15,rz:1.53}); block(k,.29,.27,.14,gold,0,.46,0); block(k,.1,.26,.16,ink,0,.46,0,.41);}); break;
+      D.hook=p(k=>{ // 四根绳兜住圈，收在头顶的横架上，再挂一只大钩：一看就是吊进来的
+        const r=.52, top=2.14; for(const sx of [-1,1]) for(const sz of [-1,1]) { disc(k,.026,top,cream,sx*r,top/2,sz*r); disc(k,.055,.1,ink,sx*r,.14,sz*r); }
+        for(const s of [-1,1]) { block(k,2*r+.12,.09,.09,gold,0,top,s*r); block(k,.09,.09,2*r+.12,gold,s*r,top,0); } block(k,2*r,.08,.1,ink,0,top,0);
+        k.add(torus(.15,.05,8,18,4.7),gold,'metal',{y:top+.17,rz:1.53}); block(k,.34,.3,.2,gold,0,top+.5,0); block(k,.11,.28,.22,ink,0,top+.5,0,.41); disc(k,.045,4,ink,0,top+2.6,0);
+      }); break;
     case 'map': D.plan=p(plan); break;
     case 'watch':
-      p(k=>{block(k,2.48,.12,.49,'#813f2a',0,.38,.69); for(const s of [-1,1]) block(k,.1,.34,.24,ink,s,.17,.69);});
+      p(k=>{block(k,2.48,.12,.4,'#813f2a',0,.38,.6); for(const s of [-1,1]) block(k,.1,.34,.24,ink,s,.17,.6);});
       D.faces=[]; D.hands=[];
-      for(let i=0;i<3;i++) { const x=(i-1)*.787; D.faces.push(p(k=>clock(k,[jade,red,gold][i]),x,1,.7)); D.hands.push(p(hand,x,1,.802)); } break;
+      for(let i=0;i<3;i++) { const x=(i-1)*.787; D.faces.push(p(k=>clock(k,[jade,red,gold][i]),x,1,.6)); D.hands.push(p(hand,x,1,.702)); } break;
     case 'still': p(k=>{ disc(k,.67,.2,'#84553c',0,.1,0); disc(k,.71,.05,gold,0,.21,0); block(k,.42,.09,.025,gold,0,.095,.673); },-.57); break;
     case 'pop': D.money=p(money); break;
   }

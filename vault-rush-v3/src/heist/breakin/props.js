@@ -47,6 +47,10 @@ const MAKE = {
   rod: (k) => { k.add(cyl(.035, .035, 4.1, 10, .01), BRASS, 'brass', { rz: PI / 2 }); k.both((q, s) => q.add(sphere(.075, 12, 9), BRASS, 'brass', { x: s * 2.07 })); },
   stand: (k, y) => { k.add(cyl(.17, .2, .05, 20, .012), '#5a4038', 'satin', { y: .025 }); k.add(cyl(.03, .035, y - .07, 10, 0), BRASS, 'brass', { y: y / 2 }); k.add(cyl(.25, .22, .05, 24, .012), '#5a4038', 'satin', { y: y - .026 }); }, // 旁边没有台面时垫在底下的小圆几
   snot: (k) => { k.add(sphere(.1, 18, 12), '#cdeef6', 'gloss', { z: .09 }); k.add(sphere(.022, 8, 6), '#ffffff', 'gloss', { x: -.04, y: .05, z: .16 }); }, // 打瞌睡那位的鼻涕泡：原点在鼻孔
+  crack: (k) => { // 一脚踹穿的玻璃：靴子周围一圈尖茬，往外爬几道裂纹。两面都看得见，原点在洞中间
+    for (let i = 0; i < 11; i++) { const a = i * .571 + (i % 2) * .09, l = .1 + (i * 7 % 5) * .022; k.add(extrude([[-.045, 0], [.045, 0], [(i % 3 - 1) * .02, -l]], .022, .003), '#eefcff', 'gloss', { x: Math.sin(a) * .235, y: Math.cos(a) * .235, rz: -a, ao: 0 }); k.add(extrude([[-.05, 0], [.05, 0], [0, .075]], .026, .003), '#9fdbe2', 'gloss', { x: Math.sin(a + .28) * .215, y: Math.cos(a + .28) * .215, rz: -a - .28, ao: 0 }); }
+    for (let i = 0; i < 9; i++) { let a = i * .698 + .2, x = Math.sin(a) * .24, y = Math.cos(a) * .24; for (let j = 0; j < 2 + (i % 2); j++) { if (Math.cos(a) < -.3) break; const l = .1 + (i * 5 % 4) * .018, b = a + (j % 2 ? -.34 : .22); k.add(box(.015 - j * .003, l, .014, 0), '#ffffff', 'gloss', { x: x + Math.sin(b) * l / 2, y: y + Math.cos(b) * l / 2, rz: -b, ao: 0 }); x += Math.sin(b) * l; y += Math.cos(b) * l; } }
+  },
   tag: (k) => { k.add(box(.74, .74, .03, .01), '#fff3d8', 'gloss', {}); },
 };
 

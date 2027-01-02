@@ -158,11 +158,11 @@ export function unveilAll(items, { pri = 12 } = {}) {
       x.cam?.to('over', .6); const built = (async () => { for (const it of items) if (!x.cut()) await prepare(x, it); return true; })(); await x.at(.7); x.audio?.play('drumroll'); await x.on(built, 2.4); x.audio?.play('clothpull'); x.audio?.play('polesfall', { delay: .1 });
       for (const [i, it] of items.entries()) {
         const p = x.town.spot(it.id), m = new THREE.Mesh(bundleGeo(), toyMat), s = SHOPS[it.id] ? 2.6 : 1; S.push(m); m.castShadow = true; m.position.set(p.x, 0, p.z); x.scene.add(m); advance(x.live, it, x.save()); put(x, it.id); x.town.pop(x.town.chunks.get(it.id), .5); x.light?.setLit(it.id, 1); x.fx?.emit('confetti', { x: p.x, y: 3.4, z: p.z }, 40, { speed: 4, up: 3.4, spread: 1.4 }); x.fx?.emit('dust', { x: p.x, y: .3, z: p.z }, 10, { speed: 2.4, up: 1.2, size: .8 }); x.audio?.play('popup', { rate: 1 + i * .06 });
-        x.tween(.6, (k) => { m.position.set(p.x, k * 4.4, p.z + k); m.rotation.set(k * 1.4, k * 2, 0); m.scale.setScalar(Math.max(.001, s * (1 - k))); }, null).catch(() => {}); await x.wait(.14);
+        x.tween(.6, (k) => { m.position.set(p.x, k * 4.4, p.z + k); m.rotation.set(k * 1.4, k * 2, 0); m.scale.setScalar(Math.max(.001, s * (1 - k))); }, null).catch(() => {}); x.ui?.caption?.(L(`${(SHOPS[it.id] || PLAZA[it.id]).name}修好了！`, `${(SHOPS[it.id] || PLAZA[it.id]).name} is fixed!`)); await x.wait(Math.max(.45, .8 - items.length * .05)); // 一家一家来，报一声是谁
       }
-      x.folk.crowd('cheer', { secs: 1.6 }); x.audio?.play('clap'); for (const it of items) x.ui?.fly?.({ shop: it.id, lv: it.to }, new THREE.Vector3(x.town.spot(it.id).x, 1.6, x.town.spot(it.id).z)); await x.wait(1.5);
+      x.folk.crowd('cheer', { secs: 1.6 }); x.audio?.play('clap'); await x.wait(.7); x.ui?.caption?.(null); /* 新店先看清楚，好处那几块牌子再出来 */ for (const it of items) x.ui?.fly?.({ shop: it.id, lv: it.to }, new THREE.Vector3(x.town.spot(it.id).x, 1.6, x.town.spot(it.id).z)); await x.wait(1.5);
     },
-    settle(x) { for (const m of S) m.removeFromParent(); S = []; for (const it of items) { advance(x.live, it, x.save()); put(x, it.id); x.town.chunks.get(it.id)?.group.scale.setScalar(1); x.light?.setLit(it.id, null); } },
+    settle(x) { x.ui?.caption?.(null); for (const m of S) m.removeFromParent(); S = []; for (const it of items) { advance(x.live, it, x.save()); put(x, it.id); x.town.chunks.get(it.id)?.group.scale.setScalar(1); x.light?.setLit(it.id, null); } },
   };
 }
 /**

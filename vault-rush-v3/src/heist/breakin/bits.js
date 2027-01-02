@@ -68,11 +68,11 @@ export function playBit(D,u) {
       act(D,a,0,.107*(1-f)+.27*up(u,.26,.48)+.1*h,z,.48*go(u,.74,.89),u<.22?PUSH:u<.47?OH:u<.72?LAND:PRIM,0,.49*go(u,.74,.9),0,.86*up(u,.3,.59)); if(f>=1) plant(a,.1*h);
       if(u>.44&&u<.62) eye(a,.08); side(D,u,1.85,.12); break;
     }
-    case 'ring': {
-      const k=go(u,.13,.44), f=part(u,.54,.69), x=-.26;
-      D.ring.position.set(x-1.46*go(u,.32,.51),.21+.27*k+2.66*go(u,.51,.83),0); D.hook.position.set(D.ring.position.x-.64,D.ring.position.y-.19,.16);
-      act(D,a,x,.36+.27*k-.63*f*f+.11*up(u,.7,.83),0,0,u<.42?PRIM:u<.68?OH:u<.81?LAND:LOOK,0,-.5*go(u,.8,1)); if(f>=1) plant(a,.11*up(u,.7,.83));
-      if(u>.32&&u<.68) skid(a,.55*sin(u*38)); side(D,u); break;
+    case 'ring': { // 站在圈里被吊进来：先从上头放下来、停住、亮个相，圈才自己先走
+      const k=1-go(u,0,.24), f=part(u,.6,.74), x=-.26, sway=.05*sin(u*19)*(1-go(u,.3,.42)), away=go(u,.44,.62);
+      D.ring.position.set(x+sway-1.9*away,.3+.95*k+2.4*go(u,.5,.84),0); D.hook.position.copy(D.ring.position); D.ring.rotation.z=D.hook.rotation.z=.5*sway+.16*up(u,.44,.7);
+      act(D,a,x+sway*(1-away),f>0?.47*(1-f*f):.47+.95*k,0,0,u<.45?PRIM:u<.74?OH:u<.86?LAND:LOOK,0,-.5*go(u,.84,1)); if(f>=1) plant(a,.08*up(u,.74,.86));
+      if(u>.46&&u<.74) skid(a,.55*sin(u*38)); side(D,u); break;
     }
     case 'map': {
       const k=go(u,.56,.78), f=go(u,.09,.22), q=up(u,.28,.54);
@@ -81,11 +81,15 @@ export function playBit(D,u) {
       act(D,b,.98,0,.06,-.55,u<.53?LOOK:PRIM,0,-.23,.38*q); if(u>.8) eye(b,.4);
       const p=D.plan.position; touch(D,a,'L',rim(D.plan,-1,.775,.545),p.y,p.z+.03); touch(D,b,'R',rim(D.plan,1,.775,.545),p.y,p.z+.03); break; // 一人扶一边，两颗脑袋往同一边歪
     }
-    case 'watch': {
-      const q=go(u,.53,.74), f=go(u,.8,.95);
-      for(let i=0;i<3;i++) { const m=D.faces[i], n=D.hands[i], j=.12+i*.14; m.position.y=n.position.y=.82+.18*up(u,j,j+.14)+.14*up(u,.65,.77); n.rotation.z=-(i+1)*1.76*go(u,j,j+.14)-q*PI*2; }
-      act(D,a,-.69,0,0,.25,q>.3?OH:LOOK,0,go(u,.18,.47)-.8*f);
-      act(D,b,.78,0,-.13,-.38,f>.3?LOOK:PRIM,0,-.56*q+.9*f,.15*q); break;
+    case 'watch': { // 各拨各的，再一起抢中间那只，越对越乱；最后三只三个点，两人对看一眼
+      const one=up(u,.06,.34), two=up(u,.26,.52), mid=go(u,.5,.58)-go(u,.76,.84), q=part(u,.56,.78), f=go(u,.82,.93), pull=.11*sin(q*PI*5)*mid;
+      const turn=[-1.76*go(u,.12,.3),-3.52*go(u,.56,.78)+1.5*sin(q*PI*5)*mid,-5.28*go(u,.32,.48)], nod=[.11*sin(part(u,.1,.32)*PI*4)*one,pull,.11*sin(part(u,.3,.5)*PI*4)*two];
+      for(let i=0;i<3;i++) { const m=D.faces[i], n=D.hands[i], l=.787*(i-1); m.position.x=l+nod[i]; n.position.x=l+nod[i]; m.position.y=n.position.y=.82; m.rotation.z=-nod[i]*1.1; n.rotation.z=turn[i]+m.rotation.z; }
+      act(D,a,-.6+.24*mid,0,.13*(one+mid)-.12*f,.25*(1-f)+.9*f,f>.3?OH:PRIM,0,.3*mid+.3*f,-.05*one+.08*mid);
+      act(D,b,.84-.4*mid,0,-.12+.1*two+.16*mid-.08*f,-.3*(1-f)-.9*f,f>.3?OH:PRIM,0,-.3*mid-.3*f,-.08*mid);
+      // 手先从钟背后举高，再往前搭到钟顶的钮上；收手照原路回来，不从钟面里穿过去
+      const top=(c,s,i,k)=>{ if(k<.01) return; const h=Math.min(1,k*2.2), g=smooth(clamp(k*2.2-.9,0,1)), z=c.root.position.z; touch(D,c,s,D.faces[i].position.x+(i===1?(c===a?-.07:.07):0),1.38-.11*g,lerp(z+.16,D.faces[i].position.z,g),h); };
+      top(a,'R',0,one); top(b,'L',2,two); top(a,'L',1,mid); top(b,'R',1,mid); break;
     }
     case 'run': { // 保安迟半拍抬胳膊，脚早已腾空还在蹬
       const k=go(u,.18,.37), f=go(u,.67,.84), leg=sin(32*u)*(1-f), ax=-.32+.12*k, back=(D.back??=Math.max(.3,backOf(a,.5,1.8)))+.34+.2*(1-k); // 背包多厚，保安就退多远

@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import { clamp, easeInOut, easeOutBack, easeOutCubic, lerp } from '../../core/util.js';
 import { L } from '../../i18n.js';
+import { B } from '../../art/characterKit.js';
 
-const _v = new THREE.Vector3(), WIDE = 2.8; // 门开到贴着旁边那扇，走进来的东西才不蹭门
+const _v = new THREE.Vector3(), C = new THREE.Vector3(), WIDE = 2.8; // 门开到贴着旁边那扇，走进来的东西才不蹭门
 const PI = Math.PI, lin = (t, a, b) => clamp((t - a) / Math.max(1e-6, b - a), 0, 1), bump = (t, a, b) => Math.sin(lin(t, a, b) * PI);
 const P = {
   knock: { L: [.1, .12, .3, 0], R: [1.6, .1, 1.2, 0], lean: .06 }, eyes: { L: [.1, .12, .3, 0], R: [2.35, .5, 1.75, 0], lean: .24, headX: -.05 }, shrug: { L: [.55, .95, 1.9, 0], R: [.55, .95, 1.9, 0], headZ: .24 }, bell: { L: [.1, .12, .3, 0], R: [1.45, .5, .15, 0], lean: .12 },
@@ -97,19 +98,28 @@ export const ACTS = {
     say: L('这门怎么还咬人！', 'That door bites!'), at: .7, banner: .6,
     warm(D) {
       const S = D.S, at = [D.i0 - 1, D.i0, D.i0 + 1].filter((i) => i < S.door.n); S.door.without(at); S.door.board.visible = false; D.st.g = D.P.take(S.door.loose(1)); D.st.g.position.set(D.lx, 0, D.f.z); D.st.by = at.filter((i) => i !== D.i0).map((i) => { const g = D.P.take(S.door.loose(1)); g.position.set(S.door.leafX(i), 0, D.f.z); return [g, i < D.i0 ? 1 : -1]; }); // 左右两扇也单做：人转过来屁股一撞就倒
+      D.st.crack = D.P.make('crack', D.st.g);
       D.st.to = D.spot([[1.6, 1.7], [-1.6, 1.7], [2.3, 1.3], [-2.3, 1.3], [1.5, .3], [-1.5, .3]], D.lx, 1.3, 2);
     },
     act(D, t, q, dt) {
-      const { kick, turn, bang } = D.T, f = D.f, g = D.st.g, R = .66; D.van(0, dt, 1);
+      const { kick, turn, bang } = D.T, f = D.f, g = D.st.g, R = .52; D.van(0, dt, 1);
       if (t < kick) { const u = lin(t, kick - .55, kick); D.hero(lerp(D.lx + .2, D.lx, u), .25 * bump(t, kick - .22, kick), lerp(Math.max(f.z - 3.1, D.S.grid.van.rear + .85), f.z - R, u * u), 0, u > .55 ? KICK : null, 7, 30); if (u > .55) D.leg(lin(u, .55, 1)); return; }
       if (q < 0) {
         if (D.once('stuck', true)) { D.thud(.7); D.pop(L('咚！', 'THUD!'), { x: D.lx, y: 1.5, z: f.z }, .4, 'sm'); } const k = lin(t, turn, bang), tug = t < turn ? Math.sin((t - kick) * 19) : 0, n = D.full ? 5 : 3, a = PI * n * k ** 1.9; g.rotation.y = a + tug * .06;
-        D.hero(D.lx - Math.sin(a) * R, t < turn ? Math.abs(tug) * .1 : .16 * Math.min(1, k * 4), f.z - Math.cos(a) * R - Math.max(0, tug) * .08, a, P.flail, 0, 26); D.leg(1); for (const [g, s] of D.st.by) { const o = lin(a, s > 0 ? .55 : PI + .55, s > 0 ? 1.15 : PI + 1.15); g.rotation.x = (PI / 2) * s * o * o; g.position.y = .05 * o; if (D.once('by' + s, o >= 1)) { D.snd('clank', .6, { rate: 1 + s * .1 }); D.S.engine.shake(.2); } } if (t < turn) { P.flail.L[0] = 2.0 + tug * .5; P.flail.R[0] = 1.8 - tug * .5; } if (D.once('tug', t > kick + .2)) D.snd('rl_rattle', .7); if (D.once('go', t > turn)) D.snd('rl_whirl', .8);
+        D.hero(D.lx - Math.sin(a) * R, t < turn ? Math.abs(tug) * .1 : .16 * Math.min(1, k * 4), f.z - Math.cos(a) * R - Math.max(0, tug) * .08, a, P.flail, 0, 26); this.stuck(D, g); for (const [g, s] of D.st.by) { const o = lin(a, s > 0 ? .55 : PI + .55, s > 0 ? 1.15 : PI + 1.15); g.rotation.x = (PI / 2) * s * o * o; g.position.y = .05 * o; if (D.once('by' + s, o >= 1)) { D.snd('clank', .6, { rate: 1 + s * .1 }); D.S.engine.shake(.2); } } if (t < turn) { P.flail.L[0] = 2.0 + tug * .5; P.flail.R[0] = 1.8 - tug * .5; } if (D.once('tug', t > kick + .2)) D.snd('rl_rattle', .7); if (D.once('go', t > turn)) D.snd('rl_whirl', .8);
         const m = Math.floor(a / PI + .02); if (m > (D.st.n ?? 0)) { D.st.n = m; D.snd('whoosh', .35, { rate: .8 + m * .12 }); } return;
       }
+      if (D.st.shin !== undefined) D.S.player.ch.mesh.skeleton.bones[B.footR].position.y = D.st.shin;
       // 连人带门甩进来：人脸着地滑出去，门拍在一边；爬起来当什么都没发生
       const w = D.w, u = lin(w, 0, .3); g.position.set(lerp(D.lx, D.st.to.x, u), .05 + .7 * 4 * u * (1 - u), lerp(f.z, D.st.to.z, u)); g.rotation.set((PI / 2) * u, 0, u * .5); if (D.once('flat', u >= 1)) D.snd('clank', .7); if (D.once('fall', w > .36)) { D.boom({ extra: true }); for (const [b] of D.st.by) b.visible = false; }
       if (w < .5) { const k = easeOutCubic(lin(w, 0, .26)), y = .16 + .55 * 4 * lin(w, 0, .2) * (1 - lin(w, 0, .2)); D.hero(lerp(D.lx, D.L.x, k), y, lerp(f.z + R, D.L.z - .7, k), 0, P.dive, 0, 30); D.tip(1.45); if (D.once('skid', w > .18)) { D.snd('land', .9); D.snd('scrape', .5, { rate: 1.3 }); D.S.engine.shake(.35); } } else if (w < .64) { const k = easeInOut(lin(w, .5, .64)); D.hero(D.L.x, .16 * (1 - k), lerp(D.L.z - .7, D.L.z, k), 0, null, 0, 20); D.tip(1.45 * (1 - k)); } else { shout(D, D.L.x, D.L.z, Math.abs(Math.sin(q * 15)) * .06); D.leg(.32 + Math.sin(q * 30) * .16); }
+    },
+    /** 靴子整只穿到门里头，洞跟着靴子开；身子往后仰，是在往外拔 */
+    stuck(D, g) {
+      const r = D.S.player.ch.root, b = D.S.player.ch.mesh.skeleton.bones, foot = b[B.footR], c = D.st.crack, y0 = (D.st.shin ??= foot.position.y), at = () => { r.updateWorldMatrix(true, true); g.updateWorldMatrix(true, false); return g.worldToLocal(foot.getWorldPosition(C)); };
+      foot.position.y = y0; r.rotation.x = -.26; D.leg(1); b[B.thighR].rotation.x += .04; /* 抬高些，踹在玻璃正中，不碰底下的门板 */ foot.position.y = y0 - clamp(.06 - at().z, 0, .32); at(); // 腿拉长一点，靴子才整只到门里头
+      if (!c.visible) { c.visible = true; c.position.set(-.13, .79, 0); c.scale.setScalar(.86); }
+      C.set(c.position.x - C.x, c.position.y - C.y, 0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, g.rotation.y); r.position.add(C); // 洞开在哪儿是定死的，人怎么晃，靴子都套在洞里
     },
     boom: { blast: false, soft: true }, keys: (D) => [[0, [D.lx - .3, 1.15, D.f.z], 4.4, 3, 0], [D.T.kick, [D.lx, 1.1, D.f.z], 3.4, 2.4, .1], [D.T.turn, [D.lx, 1.15, D.f.z], 5, 3.2, .4], [D.T.bang + .05, [D.L.x, .95, D.L.z - .5], 5.2, 3.3, .25], [D.T.bang + .6 * (D.T.cut - D.T.bang), ...face(D), .3]],
   },
