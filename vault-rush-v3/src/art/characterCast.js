@@ -3,7 +3,7 @@ import { shadeCast } from './characterShade.js';
 import { Mesh, MeshBasicMaterial } from 'three';
 import { ToyMaterial } from './materials.js';
 import { into, decode } from './gpt/index.js';
-import { hasSkin, hug, skinParts, skinMat, assemble, geometryOf } from './castSkin.js';
+import { hasSkin, tuneOf, hug, skinParts, skinMat, assemble, geometryOf } from './castSkin.js';
 import { characterSurface } from './characterSurface.js';
 import cat0 from './gpt/catCast0.js';
 import cat1 from './gpt/catCast1.js';
@@ -72,7 +72,6 @@ import swatH3 from './gpt/swatHead3.js';
 import swatHShadow from './gpt/swatHeadShadow.js';
 import { B, REST, KINDS, GOLD, wArm, wLeg, wTorso } from './characterKit.js';
 import { Kit, cyl, taper, SURF } from './kit.js';
-import { SKIN } from '../data/tune/skin.js';
 import { clamp, smooth } from '../core/util.js';
 import { SLEEVE, SUIT_HEIGHT, TROUSERS } from '../data/tune/suit.js';
 import { FACE as F, CREST, CAT_FIT } from '../data/tune/face.js';
@@ -246,13 +245,18 @@ function noZip(geo) {
   const g = geo.clone(), P = g.attributes.position, I = [...g.index.array], thin = (i) => Math.abs(P.getX(i)) < .016 && P.getZ(i) > 0;
   g.setIndex(I.filter((_, i) => { const t = i - i % 3; return !(thin(I[t]) && thin(I[t + 1]) && thin(I[t + 2])); })); return g;
 }
-/** 带贴图的伙计：新身体加上原来的挎包。挎包和背带是单色的，照新身材挪一挪 */
+/** 盾牌也要投影，借老模型那块粗的 */
+function shieldShade(kind, at) {
+  const k = new Kit({ ao: 0 }); k.si = []; k.sw = []; into(k, null, { geo: read(suits[kind][4], {}, 'shirt').find((p) => p[0] === 'shield')[1], bone: suitBones.shield, ...at }); const F = Float32Array;
+  return [{ n: k.pos.length / 3, pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: k.idx }];
+}
+/** 带贴图的伙计：新身体加上原来的挎包。保安的手电、特警的盾也走这里。挎包和背带是单色的，照新身材挪一挪 */
 export function buildMate(kind, lod, near, street) {
   const plain = street && !lod, size = near ? 'near' : 'game', main = skinParts(kind, size, undefined, plain), body = main.length, k = new Kit({ ao: .22 }); k.si = []; k.sw = []; let cut = Infinity;
-  const W = SKIN[kind].wear; if (W) for (const [name, geo] of read(suits[kind][1 + lod], {}, 'shirt').sort((a, b) => (a[0] === 'straps') - (b[0] === 'straps'))) { if (name === 'straps') cut = k.pos.length / 3; if (W[name]) into(k, null, { geo: name === 'straps' ? noZip(geo) : geo, bone: suitBones[name], ...W[name] }); }
+  const W = tuneOf(kind).wear; if (W) for (const [name, geo] of read(suits[kind]?.[1 + lod] || guards[lod], {}, 'shirt').sort((a, b) => (a[0] === 'straps') - (b[0] === 'straps'))) { if (name === 'straps') cut = k.pos.length / 3; if (W[name]) into(k, null, { geo: name === 'straps' ? noZip(geo) : geo, bone: suitBones[name], ...W[name] }); }
   const F32 = Float32Array, n = k.pos.length / 3; if (n) main.push({ n, pos: new F32(k.pos), nor: new F32(k.nor), col: new F32(k.col), pbr: new F32(k.pbr), si: new Uint16Array(k.si), sw: new F32(k.sw), idx: k.idx });
   if (cut < n) { const c = main.at(-1), h = hug({ n: n - cut, pos: c.pos.subarray(cut * 3), nor: c.nor.subarray(cut * 3), si: c.si.subarray(cut * 4), sw: c.sw.subarray(cut * 4) }, kind, size); c.pos.set(h.pos, cut * 3); c.si.set(h.si, cut * 4); c.sw.set(h.sw, cut * 4); }
-  const from = main.slice(0, body).reduce((s, c) => s + c.n, 0), D = assemble(main, lod ? skinParts(kind, 'shade') : [], plain ? null : skinMat(kind, size)); if (n) shadeCast(D, from * 3, 0, D.n, (from + n) * 3);
+  const from = main.slice(0, body).reduce((s, c) => s + c.n, 0), D = assemble(main, lod ? [...skinParts(kind, 'shade'), ...(W?.shield ? shieldShade(kind, W.shield) : [])] : [], plain ? null : skinMat(kind, size)); if (n) shadeCast(D, from * 3, 0, D.n, (from + n) * 3);
   return geometryOf(D);
 }
 export function buildSuit(k, kind, lod, color, near, street) {

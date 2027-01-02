@@ -3,7 +3,7 @@ import { B, BONES } from './characterKit.js';
 import { clamp, damp } from '../core/util.js';
 import { EXPRESSIONS as poses, FACE as F } from '../data/tune/face.js';
 import { SKIN } from '../data/tune/skin.js';
-import { jointsOf } from './castSkin.js';
+import { jointsOf, tuneOf } from './castSkin.js';
 
 function mood(st, hero, p) {
   if (st.face) return st.face;
@@ -111,7 +111,7 @@ export function expression(b, hero, profile) {
  * 下巴绕着耳根转，口腔是真的，张嘴就看得见牙和舌头。表情表和老角色共用，幅度在 SKIN 里。
  */
 export function skinFace(b, kind, profile) {
-  const K = SKIN[kind], J = jointsOf(kind), hero = kind === 'player', a = [...poses.idle], lids = [B.upper, B.eyes, B.lower];
+  const K = tuneOf(kind), J = jointsOf(kind), hero = kind === 'player', a = [...poses.idle], lids = [B.upper, B.eyes, B.lower];
   let wide = 0;
   return function face(dt, st, t, blink, talk = 0) {
     const name = mood(st, hero || profile && !profile.duty, profile), q = profile?.poses?.[name] || poses[name] || poses.idle, dazed = name === 'dizzy', breath = name === 'pant' ? Math.sin(t * F.breathe) * F.puff : 0;

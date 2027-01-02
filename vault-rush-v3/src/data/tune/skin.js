@@ -19,6 +19,15 @@ export const SKIN = {
     two: [.84, -.06, .3, .06, .37], stack: [.56, .02, .5, .16],
     // 挎包和背带沿用原来的件，照新身材收窄、抬高
     wear: { bag: { s: 1.16, x: .012, z: .012 }, straps: { s: 1.16, sx: .97, sz: .86, z: -.004 } } },
+  // 低面那一批共用一份。肩膀是整件的圆头，转起来不拧衣服，抬手时只稍微往上耸；who 里写各人不一样的：
+  // spread 举过肩时往外撇多少弧度（大头、大帽子要多撇），hug 抱头的 [屈肘, 外展, 抬肩]，wear 手电、盾牌握在拳心要挪多少米
+  lite: { root: { in: 0, up: .05 }, squint: .4, jaw: 6, open: .25, brow: .35, up: .008, down: -.008, arch: .4, turn: .2, lip: .15, lift: .005, wide: .2 },
+  who: {
+    muscle: { brow: .5, up: .012, down: -.01, turn: .25 }, smith: { spread: .8 }, teller: { spread: .72 }, courier: { spread: .6 }, lady: { spread: .95, hug: [1.75, .55, 1.75] },
+    tourist: { spread: .55 }, wang: { spread: .55 }, reader: { spread: .5 },
+    guard: { wear: { light: { x: -.009, y: .009, z: .072 } } },
+    swat: { wear: { shield: { x: -.01, y: .086, z: -.075 } } },
+  },
   // 换色只认几种原色：[红, 绿, 蓝]，按离谁近来染
   keep: [218, 146, 78], // 裤子的土黄，挨着上衣，换色时不动它
   mixed: { bias: 60, lean: .36, light: [165, 225] }, // light：多暗算深棕、多亮算耳窝。 一种颜色就说得通的别硬拆成两种（颜色差的平方）；少的那种不到 lean 成就不算

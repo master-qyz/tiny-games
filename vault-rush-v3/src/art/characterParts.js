@@ -152,7 +152,7 @@ export const characterLOD = (lod) => lod === 1 ? 2 : lod > 0.6 ? 1 : 0;
 /** 同款角色只建一次模，再来就复制一份顶点数据（几十毫秒 → 不到一毫秒） */
 export function buildCharacter(kind, color, seed = 0, near = false, street = false, lod = toyTier.lod) {
   if (kind === 'civ' && CAST[color]) { kind = CAST[color]; street = true; }
-  const key = MAKE[kind] ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), civil = CIVS[key] && neighbour(key), id = [lod, sculpted, skinned(key), !!civil, near, street, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
+  const key = MAKE[kind] || skinned(kind) ? kind : 'civ', sculpted = cast.on && (key === 'guard' || hasSuit(key)), civil = CIVS[key] && neighbour(key), id = [lod, sculpted, skinned(key), !!civil, near, street, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
   if (!g && skinned(key)) { g = buildMate(key, characterLOD(lod), near, street); built.set(id, g); if (built.size > KEEP) built.delete(built.keys().next().value); }
   if (!g) {
     const k = new Kit({ ao: 0.22 }), run = (d) => { Object.assign(detail, d); try { MAKE[key](k, color, makeRng(seed * 7919 + 13)); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } }; k.si = []; k.sw = [];
