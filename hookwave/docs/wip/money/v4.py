@@ -26,7 +26,7 @@ class W(V):
         m+=海鲈*(1+(R.random()<{'手生':0,'普通':.3,'手熟':.8}[sk]))-30+40   # 卖一条（小的动次抱着），炭炉三十，学生给四十
         m+=sum({'手生':r([],[桶],[大鲯鳅]),'普通':r([大鲯鳅],[大鲯鳅,桶],[金枪,桶]),'手熟':r([大鲯鳅,金枪],[金枪,金枪],[大鲯鳅,大鲯鳅,桶])}[sk])
         s.net0=False
-        if m>=300 and R.random()<.6:m-=300;m+=2*桶;s.net0=True;s.todo=[x for x in s.todo if x[0]!='网兜']
+        if m>=300 and R.random()<.6:m-=300;m+=4*桶;s.net0=True;s.todo=[x for x in s.todo if x[0]!='网兜']
         s.d2=m;m-=RENT;s.cred+=RENT;s.owe=m<0;m+=星空+8*s.p['DRINK']*.7          # 开张：八块，一块一百
         s.add(m);s.net_[1]=(0,s.d1);s.net_[2]=(星空,m);s.line=2;s.boat+=1;s.sh=1;s.note(1,'粗线');s.dusk[1]=s.d1;s.dusk[2]=m;s.raw1=0
         s.kn|={(西,3)};s.t=1350;s.todoR=[z for z in s.todoR if z[0] not in s.kn];s.isl=2;s.last=1;s.open={1,2};s.newg=2
