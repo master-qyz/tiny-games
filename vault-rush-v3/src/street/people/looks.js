@@ -8,14 +8,14 @@ import { distant } from './distance.js';
 import { frameOf, blank, restOf, tuneOf, skinParts } from '../../art/castSkin.js';
 import { Kit, withDetail } from '../../art/kit.js';
 import { toyTier } from '../../art/toyShader.js';
-import { KINDS } from '../../art/characterKit.js';
+import { B, KINDS } from '../../art/characterKit.js';
 import * as THREE from 'three';
 import { makeRng } from '../../core/util.js';
+import { CLOSET, HEIGHT, STREET_DYES } from '../../data/tune/neighbours.js';
 import { STREET } from '../../data/tune/street.js';
 import { SHOP_AT } from '../../data/town.js';
 import { GEAR_IDS } from '../../data/stages.js';
-import { geoOf as oldPart } from '../../art/gpt/index.js';
-import { neighbour, lipOf, wearNeighbour, dressedSurface } from '../../art/neighbours.js';
+import { neighbour, lipOf, wearNeighbour, accessories } from '../../art/neighbours.js';
 import { NB, solve } from './bones.js';
 import { pose, N } from './acts.js';
 import { hold } from './props.js';
@@ -75,13 +75,18 @@ export function rowOf(key) {
   const { look, up } = parse(key), id = look + (up ? '+3' : ''); let r = rows.get(id); if (r) return r;
   if (STOCK[look] || look === 'parrot') { const kind = STOCK[look]?.[0] || 'civ', q = KINDS[kind]; r = { stock: STOCK[look], scale: look === 'parrot' ? .42 : q.scale, bulk: q.bulk, tail: true, ghost: look === 'parrot' }; }
   else if (LOOKS[look]) { r = { ...LOOKS[look], id: look, lv3: up > 0 }; if (up && r.up) r = { ...r, ...r.up }; }
-  else { const [, kind, seed = '1', extra] = look.split(':'), rng = makeRng(+seed * 7919 + 13), base = PUBLIC[kind]; if (!base) throw new Error('没有这种人：' + look); r = { ...pickAll(base, rng), kind, extra, skin: SKIN[+seed % SKIN.length] }; const x = DRESS[extra]; if (x) { r = { ...r, ...x, legs: { ...r.legs, ...x.legs } }; if (extra === 'dance' || extra === 'lion') r.skirt = null; } const s = 1 + (rng() - .5) * .07; r.scale *= s; }
+  else { const [, kind, seed = '1', extra, suit] = look.split(':'), rng = makeRng(+seed * 7919 + 13), base = PUBLIC[kind]; if (!base) throw new Error('没有这种人：' + look); r = { ...pickAll(base, rng), kind, extra, skin: SKIN[+seed % SKIN.length] }; const x = DRESS[extra]; if (x) { r = { ...r, ...x, legs: { ...r.legs, ...x.legs } }; if (extra === 'dance' || extra === 'lion') r.skirt = null; } const s = 1 + (rng() - .5) * .07; r.scale *= s;
+    if (CLOSET[kind]) {
+      const i = +(suit ?? seed) % CLOSET[kind].length;
+      r.suit = i; r.skin = CLOSET.skin[i]; r.top = { ...r.top, c: CLOSET[kind][i] }; r.hair = { ...r.hair, c: STREET_DYES[kind].shades?.[i] || base.hair.c[i % base.hair.c.length] };
+    }
+  }
   rows.set(id, r); return r;
 }
-// 老秦有两套街装，铁匠和银行浣熊重名。等他们自己的图，不能把银行那两个人搬过来。
-// 单独打扮过的街坊（舞狮、摊主等）要等对应的整套模型，不能丢掉狮头和帽子。
+// 老秦有两套街装，铁匠和银行浣熊重名。两套秦叔仍走原稿。
+// 摊主、舞狮和舞扇也用街坊自己的身材，帽子、花和围裙单独缝上。
 function skinOf(r) {
-  const id = r.stock?.[0] || (r.id === 'smith' ? 'blacksmith' : r.id === 'guard' ? 'qin' : r.id === 'guard2' ? 'qin2' : r.id || r.extra || r.kind);
+  const id = r.stock?.[0] || (r.id === 'smith' ? 'blacksmith' : r.id === 'guard' ? 'qin' : r.id === 'guard2' ? 'qin2' : r.id || r.kind);
   return id && skinned(id) ? id : null;
 }
 const frames = new Map();
@@ -105,16 +110,24 @@ function streetFrame(kind) {
   f.temple = Math.max(0, half + f.hand - f.arm);
   frames.set(kind, f); return f;
 }
-// 量座高只用静止坐姿的裤子，避开身后的挎包、尾巴和膝盖。两种远近共用，换档时不弹起来。
+// 量座高用静止坐姿的裤子和盖过裤子的衣摆，避开身后的挎包、尾巴和膝盖。两种远近共用，换档时不弹起来。
 function seatOf(f) {
   const T = new Float32Array(N), M = new F(NB * 16); pose('sit', 0, T);
   solve(T, { ph: 0, t: 0, sp: 0, blink: 1 }, { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, { frame: f, scale: 1 }, M, 0);
   let seat = f.hip;
-  for (const d of skinParts(f.kind, 'game', (id) => id === 'pants')) for (let i = 0; i < d.n; i++) {
+  for (const d of skinParts(f.kind, 'game', (id) => id === 'pants' || id === 'vest' && (f.kind === 'bean' || f.kind === 'kid' || f.kind === 'auntie' || f.kind === 'mei'))) for (let i = 0; i < d.n; i++) {
     const x = d.pos[i * 3], y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2]; let h = 0, front = 0;
     for (let j = 4 * i; j < 4 * i + 4; j++) { const m = 16 * d.si[j], w = d.sw[j]; if (!w) continue;
       h += w * (M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13]); front += w * (M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]); }
     if (front <= 0) seat = Math.min(seat, h);
+  }
+  if (f.kind === 'blacksmith') {
+    pose('weigh', 0, T, f); solve(T, { ph: 0, t: 0, sp: 0, blink: 1 }, { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, { frame: f, scale: 1 }, M, 0);
+    f.sole = {};
+    for (const g of skinParts(f.kind, 'game', (id) => id === 'shoes')) for (let i = 0; i < g.n; i++) {
+      const foot = g.si[4 * i], m = foot * 16, p = g.pos.subarray(3 * i, 3 * i + 3), h = M[m + 1] * p[0] + M[m + 5] * p[1] + M[m + 9] * p[2];
+      if (!f.sole[foot] || h < f.sole[foot].h) f.sole[foot] = { p, h };
+    }
   }
   return seat;
 }
@@ -123,8 +136,7 @@ export function specOf(key) {
   if (r.spec?.kind === kind) return r.spec;
   const frame = kind ? streetFrame(kind) : null;
   // 同名街坊按原来从地面到头顶的高度等比换算，再乘 LOOKS 的身高。王婶的头巾也算在内。
-  const old = frame?.top && r.id === kind && oldPart('folk_cast_' + kind, 'nhead', dressedSurface);
-  const scale = old ? r.scale * old.boundingBox.max.y / frame.top : r.scale;
+  const height = frame?.top && r.id === kind && HEIGHT[kind], scale = height ? r.scale * height / frame.top : r.scale;
   r.spec = { kind, scale, bulk: r.bulk || 1, head: kind ? 1 : r.head || 1, tail: !!r.tail, frame, ghost: !!r.ghost, lips: lipOf(r.id || r.kind) || lipsOf(r.id) };
   if (frame) r.spec.seat = frame.seat ??= seatOf(frame);
   return r.spec;
@@ -162,8 +174,8 @@ function kitOf(key, q) {
   const { held, look } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
   if (row.ghost) return k;
   const name = row.id || row.kind;
-  if (skinOf(row) || neighbour(name)) { const prop = held || ({ guide: 'flag', sales: 'loupe', smith: 'scale' })[name];
-    if (!skinOf(row)) wearNeighbour(k, name, q ? 0 : 1, row, prop); if (prop) withDetail(FAR, () => hold(k, prop, specOf(key), look, q > 0)); return k; }
+  if (skinOf(row) || neighbour(name)) { const prop = held || !skinOf(row) && ({ guide: 'flag', sales: 'loupe', smith: 'scale' })[name];
+    if (skinOf(row)) accessories(k, row); else wearNeighbour(k, name, q ? 0 : 1, row, prop); if (prop) withDetail(FAR, () => hold(k, prop, specOf(key), look, q > 0)); return k; }
   if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
 }
 const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint32Array(k.idx) });

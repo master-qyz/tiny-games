@@ -15,6 +15,7 @@ import { B, HY } from '../../art/characterKit.js';
 import { OPEN, STREET } from '../../data/tune/street.js';
 import { SHOP_IDS } from '../../data/street.js';
 import { FIXED } from '../../data/town.js';
+import { readyFolk } from '../people/load.js';
 import { geoOf } from '../people/looks.js';
 import { planOf } from '../town.js';
 import { PARK, park } from './arrive.js';
@@ -48,7 +49,7 @@ const OUT = [[PARK[0] + OFF * Math.sin(PARK[2]), PARK[1] + OFF * Math.cos(PARK[2
 /** 标题页闲着时一样一样备：先店后人再道具，一次只干一小块，别让标题卡。S.past = { ready, props } */
 export function warmPast(S) {
   if (S.past || !S.engine.tier) return S.past; const P = (S.past = { shops: new Map(), props: null, ready: false, gone: false }), off = () => P.gone || S.mode === 'gone'; P.done = (async () => {
-    await NAP(300); for (const id of SHOP_IDS) { if (off()) return; const s = PAST.shops[id]; P.shops.set(id, S.town._shop(id, s)); await NAP(30); } S.town.atlas.flush(); for (const e of [...PAST_CAST, KITTEN]) { if (off()) return; geoOf(e.look, 1); await NAP(10); }
+    await NAP(300); await readyFolk(); for (const id of SHOP_IDS) { if (off()) return; const s = PAST.shops[id]; P.shops.set(id, S.town._shop(id, s)); await NAP(30); } S.town.atlas.flush(); for (const e of [...PAST_CAST, KITTEN]) { if (off()) return; geoOf(e.look, 1); await NAP(10); }
     for (const k of ['player', 'rabbit', SUIT, SUIT + '#phone']) { if (off()) return; geoOf(k, 1); await NAP(10); } if (off()) return; P.props = openProps(S.town, S.street); P.props.sync(); P.ready = true;
   })().catch((e) => console.warn('老照片没备好', e)); return P;
 }
@@ -86,6 +87,7 @@ export default function opening(S) {
       const { cam } = x; ui = h('div.op', h('div.op-desk'), h('div.op-photo', h('i.op-old')), h('div.op-flash'), h('div.op-bar.t'), h('div.op-bar.b'), h('div.op-skip', h('span.only-touch', L('点一下跳过', 'Tap to skip')), h('span.only-kbm', L('按任意键跳过', 'Press any key to skip')), h('span.only-pad', key('ok'), L('跳过', 'Skip')))); S.el.append(ui); real = planOf(S.live); audio.music(null);
       tap = (e) => { if (!S.game.paused && !S.ui.stack.length && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS|Shift)(Left|Right)?)$/.test(e.code || '')) S.runner.skip(); }; addEventListener('keydown', tap);
       // ---------- 老照片
+      await readyFolk(); if (x.cut()) return;
       const W = S.past || warmPast(S); if (W && !W.ready) await x.on(W.done, STREET.past); const full = !!W?.ready; cam.to(oldShot(engine.w, engine.h), 0); if (full) { back = flip(S); town.plan = { ...real, shops: { ...real.shops, ...PAST.shops } }; }
       T.past(true); if (full) { await x.on(people([...PAST_CAST, KITTEN]), 2); const k = folk.find('kitten'); if (k) k.s = KITTEN.size; } folk.focus(2.6, 4, false); S.light.dim(0); engine.setLook({ contrast: 1.02, saturation: .35, warmth: .12, vignette: .34, vignetteColor: '#3a2410' }); moved = x.t;
       const at = (s) => x.at(moved + s), beat = (k, s = 0) => at(OPEN[k] + s); ui.classList.add('in'); snd(S, 'shutter', 'flash', { vol: .5 }); audio.music('title', .55); await at(.5); cap(L('老街，和它的猫。', 'Our street, and its cat.')); 

@@ -1,5 +1,6 @@
 // 揭幕：布往下掉、竹竿散开、新样子压着弹起来、灯一盏盏亮、店主说一句、这一级自己的那一下。也管“把队列里的一条记到街上”。
 // 默认导出 unveil(item) → 一段演出；unveilAll(items) 几处一起落布；lightUp(item) 第一单回来点亮面馆；advance(live, item, save) 记账
+import { STAND as POST } from '../../data/tune/neighbours.js';
 import { GAG } from '../../data/tune/gags.js';
 import { chosen, snip } from './tricks.js';
 import * as THREE from 'three';
@@ -84,7 +85,7 @@ const shotOf = (id, k = 1.15) => { const s = SHOTS[id]; return { ...s, w: s.w * 
 export const plazaShot = (x, id, w = 7.4, h = 5.6) => { const p = x.town.spot(id); return { yaw: .42, pitch: .24, fov: 30, look: [p.x, 1.4, p.z], w, h }; };
 
 /** 店主站到门口来（街上还没有他就从门里出来），手里拉着绳子。记住他该回哪个岗位 */
-function call(x, id, hold = null) { const who = SHOP_AT[id].who, n = x.live, e = cast(n).find((q) => q.id === who) || null, p = x.folk.find(who) || x.folk.enter(who, { e, look: who }); if (!p) return null; if (e) p.assign(e); const [a, b] = shopPoint(id, SHOP_AT[id].w * .26, 1.75), [c, d] = shopPoint(id, SHOP_AT[id].w * .1, 0); x.folk.place(p, a, b, Math.atan2(c - a, d - b)); if (hold) x.folk.wield(who, hold); return p; }
+function call(x, id, hold = null) { const who = SHOP_AT[id].who, n = x.live, e = cast(n).find((q) => q.id === who) || null, p = x.folk.find(who) || x.folk.enter(who, { e, look: who }); if (!p) return null; if (e) p.assign(e); const [a, b] = shopPoint(id, SHOP_AT[id].w * .26, 1.75 + (p.spec.frame && POST.curtain[id] || 0)), [c, d] = shopPoint(id, SHOP_AT[id].w * .1, 0); x.folk.place(p, a, b, Math.atan2(c - a, d - b)); if (hold) x.folk.wield(who, hold); return p; }
 /** 灯一盏盏亮、招牌闪两下才稳住 */
 async function lamps(x, id, n = 4, each = .13) { for (let i = 1; i <= n; i++) { x.light?.setLit(id, i / n); x.audio?.play('lampon', { rate: .94 + i * .04, vol: .8 }); await x.wait(each); } x.audio?.play('signbuzz', { vol: .6 }); for (const [k, s] of [[.35, .07], [1.05, .09], [.5, .06], [1, .05]]) { x.light?.setLit(id, k); await x.wait(s); } }
 

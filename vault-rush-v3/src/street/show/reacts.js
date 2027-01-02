@@ -1,5 +1,6 @@
 // 街坊把你上一单演一遍：开头有人点一句题（你干了什么），后面全靠比划。默认导出 reacts(home) → 一段（最多两件，一件三五秒，点一下全跳过）。
 // 哪一单演哪件由 game/street.js 的 REACTS 定（home.reacts = 'fell' 'dive' …）。人都是街上现成的：离得近的几个跑过来，演完自己走回去；道具演完就收。
+import { STAND as POST } from '../../data/tune/neighbours.js';
 import { chosen, clear, emptyPockets } from './tricks.js';
 import * as THREE from 'three';
 import { clamp, easeOutCubic, lerp } from '../../core/util.js';
@@ -70,7 +71,7 @@ const ACT = {
   /** 你飞扑上车：三个人一个接一个扑到面粉袋上 */
   async dive(x, S) {
     const q = ground(x.save(), 2), c = W(q, -.9, .35), who = S.use(hands(x, 3, c, ['bean', 'qiang'])), me = watch(x, S, c), pile = S.add(sacks(), c); pile.position.x = 1.3; S.tell(who[0]); clear(x, S, c); x.cam?.to(room(c, 6.8, .9), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.05 - i * .52, (i - 1) * .42), YAW + H));
-    for (const [i, p] of who.entries()) { await x.on(p.walk(W(c, -.8, (i - 1) * .18), { speed: 5, yaw: YAW + H }), .9); p.act('dive', 5); /* 一直趴到三个人都摞好，不然会从人堆里站起来 */ x.audio?.play('jump', { vol: .5, rate: 1 + i * .12 }); const a = [p.x, p.z], b = W(c, .55 + i * .12, (i - 1) * .24); await x.tween(.4, (k) => { p.x = lerp(a[0], b[0], k); p.z = lerp(a[1], b[1], k); p.y = sin(k * PI) * .35 + k * (.68 + i * .2); /* 落在袋子上面、前一位的背上，摞成一摞 */ }, null);
+    for (const [i, p] of who.entries()) { await x.on(p.walk(W(c, -.8, (i - 1) * .18), { speed: 5, yaw: YAW + H }), .9); p.act('dive', 5); /* 一直趴到三个人都摞好，不然会从人堆里站起来 */ x.audio?.play('jump', { vol: .5, rate: 1 + i * .12 }); const a = [p.x, p.z], b = W(c, .55 + i * .12, (i - 1) * .24); await x.tween(.4, (k) => { p.x = lerp(a[0], b[0], k); p.z = lerp(a[1], b[1], k); p.y = sin(k * PI) * .35 + k * (.68 + i * .2 + (POST.sacks[p.spec.kind] || 0)); /* 落在袋子上面、前一位的背上，摞成一摞 */ }, null);
       x.audio?.play('sack', { vol: .8 }); puff(x, P(c, 1.4, .6, 0), 16, { speed: 2.8, up: 1.8, color: '#fff6e4' }); x.tween(.3, (k) => { const q = sin(k * PI) * .14; pile.scale.set(1 + q, 1 - q, 1 + q); }).catch(() => {}); await x.wait(.12); }
     for (const [i, p] of who.entries()) { [p.x, p.z] = W(c, -.55 + i * .85, 1.25); p.y = 0; p.yaw = YAW; p.act(i & 1 ? 'cheer' : 'laugh', 1.4); } me?.act('clap', 1.3); x.audio?.play('clap', { vol: .5 }); await x.wait(1.2);
   },
@@ -87,7 +88,7 @@ const ACT = {
   },
   /** 一晚没出声：几个人排成一溜踮着脚走过去，谁也不敢出声，然后一起笑出来 */
   async quiet(x, S) {
-    const c = ground(x.save()), who = S.use(hands(x, 5, c, ['bean', 'rabbit'])), me = watch(x, S, c); clear(x, S, c); x.cam?.to(room(c, 6.6, .95), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.2 - i * .95, .3), YAW + H)); x.audio?.play('rl_shh', { vol: .6 }); S.tell(who[0]);
+    const c = ground(x.save()), who = S.use(hands(x, 5, c, ['bean', 'rabbit'])), me = watch(x, S, c); clear(x, S, c); x.cam?.to(room(c, 6.6, .95), .5); x.folk.near(who.map((p) => p.id)); who.forEach((p, i) => x.folk.place(p, ...W(c, -2.2 + POST.queue - i * .95, .3), YAW + H)); x.audio?.play('rl_shh', { vol: .6 }); S.tell(who[0]);
     const go = Promise.all(who.map((p, i) => p.walk(W(c, 2 - i * .95, .3), { speed: 1.8, act: 'tiptoe', yaw: YAW }))); for (let i = 0; i < 5; i++) { await x.wait(.45); x.audio?.play('step', { vol: .1, rate: 1.5 }); } await x.on(go, .5);
     for (const p of who) p.act('laugh', 1.3); me?.act('laugh', 1.2); x.audio?.play('clap', { vol: .35 }); await x.wait(1.15);
   },

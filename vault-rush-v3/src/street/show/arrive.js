@@ -6,6 +6,7 @@ import { clamp, easeInOut, easeOutCubic, lerp, wrapAngle } from '../../core/util
 import { PLAZA, RELICS, SHOPS } from '../../data/street.js';
 import { BIGJOBS } from '../../data/bigjobs.js';
 import { FIXED, PHASES, SHOP_AT, SHOTS } from '../../data/town.js';
+import { STAND as POST } from '../../data/tune/neighbours.js';
 import { STREET } from '../../data/tune/street.js';
 import { sites } from '../../game/progress.js';
 import { planOf } from '../town.js';
@@ -45,8 +46,8 @@ export default function arrive(home) {
       const me = x.folk.find('player'); if (me) me.s = .01; if (!v) return void (await x.wait(.4)); v.doors.open(0); v.setLoad?.(load(snap)); v.root.visible = true;
       if (relic) { S.r = new THREE.Mesh(relicGeo(relic), toyMat); S.r.castShadow = true; v.roofLoad?.(S.r); }
       if (busted) { // 被抓过：没有引擎声，街坊顶着车头倒推回来
-        const back = ['sun', 'chen', 'bean', 'wang'].map((id) => x.folk.find(id)).filter(Boolean).slice(0, 2); x.audio?.play('scrape', { vol: .6, rate: .7 }); for (const p of back) { x.folk.place(p, 0, 0); p.act('shove', 2.2); }
-        await x.tween(1.5, (k) => { v.root.position.set(lerp(PARK[0] - 5.4 * Math.sin(PARK[2]) + 3, PARK[0], k), 0, lerp(PARK[1] + 5.2, PARK[1], k)); v.root.rotation.y = PARK[2] + (1 - k) * .5; const yaw = v.root.rotation.y; back.forEach((p, i) => { const s = i ? .55 : -.55; p.x = v.root.position.x + Math.sin(yaw) * 2.95 + Math.cos(yaw) * s; p.z = v.root.position.z + Math.cos(yaw) * 2.95 - Math.sin(yaw) * s; p.yaw = yaw + Math.PI; }); S.sp = 1.4 * (1 - k); }, null); x.audio?.play('landcar', { vol: .4 });
+        const back = ['sun', 'chen', 'bean', 'wang'].map((id) => x.folk.find(id)).filter(Boolean).slice(0, 2); x.audio?.play('scrape', { vol: .6, rate: .7 }); x.folk.near(back.map((p) => p.id)); for (const p of back) { x.folk.wield(p.id, null); x.folk.place(p, PARK[0], PARK[1]); p.act('shove', 2.2); }
+        await x.tween(1.5, (k) => { v.root.position.set(lerp(PARK[0] - 5.4 * Math.sin(PARK[2]) + 3, PARK[0], k), 0, lerp(PARK[1] + 5.2, PARK[1], k)); v.root.rotation.y = PARK[2] + (1 - k) * .5; const yaw = v.root.rotation.y; back.forEach((p, i) => { const s = i ? .55 : -.55, reach = 2.95 + (p.spec.frame ? POST.push : 0); p.x = v.root.position.x + Math.sin(yaw) * reach + Math.cos(yaw) * s; p.z = v.root.position.z + Math.cos(yaw) * reach - Math.sin(yaw) * s; p.yaw = yaw + Math.PI; }); S.sp = 1.4 * (1 - k); }, null); x.audio?.play('landcar', { vol: .4 });
       } else {
         x.audio?.play('engineStart', { vol: .5 }); let sq = false; await x.tween(1.25, (k) => { drift(v.root, k); S.sp = 13 * (1 - k); v.hop = 0; if (!sq && k > .4) { sq = true; x.audio?.play('screech', { vol: .6 }); } if (k > .42 && k < .8) x.fx?.emit('dust', { x: v.root.position.x - Math.sin(v.root.rotation.y) * 1.8, y: .15, z: v.root.position.z - Math.cos(v.root.rotation.y) * 1.8 }, 1, { speed: 1.2, up: .8, size: .7 }); }, null);
         x.audio?.play('landcar', { vol: .5 });

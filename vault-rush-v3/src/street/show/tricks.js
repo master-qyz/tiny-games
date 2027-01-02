@@ -1,5 +1,6 @@
 // 老街的两件小道具。空口袋借原本端面的时间，剪彩和落布同时走。
 import * as THREE from 'three';
+import { STAND as POST } from '../../data/tune/neighbours.js';
 import { box, cachedMesh, sphere, torus } from '../../art/kit.js';
 import { GAG } from '../../data/tune/gags.js';
 import { pickGag } from '../../game/gags.js';
@@ -45,10 +46,10 @@ function blade(s) {
   });
 }
 export function snip(x,root,id,p) {
-  const R=new THREE.Group(), a=blade(1), b=blade(-1), w=SHOP_AT[id].w, [px,pz]=shopPoint(id,1.01,K.z), yaw=SHOP_AT[id].at[2];
-  x.cam?.to({yaw,pitch:.18,fov:K.lens,look:[px,1.26,pz],w:K.width,h:K.height},.46); x.folk.place(p,px,pz,yaw-.84); p.act('give'); x.folk.wield(p.id);
+  const R=new THREE.Group(), a=blade(1), b=blade(-1), w=SHOP_AT[id].w, z=K.z-(id==='grocer' && p.spec.frame ? POST.chess : 0), [px,pz]=shopPoint(id,1.01,z), yaw=SHOP_AT[id].at[2];
+  x.cam?.to({yaw,pitch:.18,fov:K.lens,look:[px,1.26,pz],w:K.width,h:K.height},.46); x.folk.place(p,px,pz,yaw-.84); p.act('give'); x.folk.wield(p.id,null);
   const eye=new Set([p.id]); clear(x,{has:n=>eye.has(n),use:l=>l.forEach(n=>eye.add(n.id))},[px,pz],yaw,2.6);
-  const [rx,rz]=shopPoint(id,.48,K.z+.3), hL=new THREE.Vector3(), hR=new THREE.Vector3(); R.position.set(rx,.96,rz); R.rotation.y=yaw; root.worldToLocal(R.position); R.rotation.y=0; root.add(R);
+  const [rx,rz]=shopPoint(id,.48,z+.3), hL=new THREE.Vector3(), hR=new THREE.Vector3(); R.position.set(rx,.96,rz); R.rotation.y=yaw; root.worldToLocal(R.position); R.rotation.y=0; root.add(R);
   R.add(a,b); a.position.z=.14; b.position.z=.06;
   const l=cachedMesh('snipR',k=>{ k.add(box(1,.164,.036),'#f03229','satin'); for(const s of [-1,1]) k.add(box(1,.022,.04),'#ffba2d','gloss',{y:s*.06}); }), r=l.clone(); R.add(l,r);
   let beat=0; x.tween(GAG.secs.snip,u=>{

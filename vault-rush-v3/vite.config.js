@@ -9,7 +9,7 @@ const web = !!process.env.VR_WEB, rel = +process.env.VR_REL || 0, hash = createH
 for (const file of ['index.html', 'boot.js', ...readdirSync('src', { recursive: true }).filter(f => /\.(css|js)$/.test(f)).sort().map(f => 'src/' + f)]) hash.update(file).update(readFileSync(file));
 
 /** 加载页：脚本压小后写进页面。网页版再把“进标题要用的几块”列成清单，自动插的标签都拿掉，由加载脚本按进度放进来 */
-const FIRST = ['src/street/index.js', 'src/audio/audio.js'], LATER = ['src/heist/heist.js', 'src/escape/escape.js'];
+const FIRST = ['src/street/index.js', 'src/audio/audio.js'], LATER = ['src/art/cast3/folk.js', 'src/heist/heist.js', 'src/escape/escape.js'];
 const bootPage = {
   name: 'boot-page', enforce: 'post',
   transformIndexHtml: { order: 'post', handler(html, { bundle }) {
@@ -21,11 +21,12 @@ const bootPage = {
       const of = (f) => all.find((c) => c.type === 'chunk' && (c.moduleIds || Object.keys(c.modules || {})).some((m) => m.endsWith('/' + f))); for (const f of FIRST) if (!of(f)) throw Error('加载清单里找不到 ' + f);
       walk(entry); const main = [...css]; for (const f of FIRST) walk(of(f)); const have = new Set(need); for (const f of LATER) walk(of(f));
       // 只认静态依赖。有人从标题直接引用了银行那组，打包时就指出来。
-      const bank = of('src/art/cast3/bank.js');
+      const bank = of('src/art/cast3/bank.js'), folk = of('src/art/cast3/folk.js');
+      if (!need.has(folk) || have.has(folk)) throw Error('老照片的街坊不能塞进首屏');
       if (!need.has(bank) || have.has(bank) || !have.has(of('src/art/cast3/street.js'))) throw Error('核对首屏清单：街坊要在首屏，银行专用的人要跟抢劫块走');
       const size = (n) => { const b = bundle[n]; return Buffer.byteLength(b.code ?? b.source); }, first = [...have].map((c) => c.fileName), styles = [...css].filter((n) => [...have].some((c) => c.viteMetadata?.importedCss?.has(n)));
       html = html.replace(/\s*<script type="module"[^>]*><\/script>/g, '').replace(/\s*<link rel="(stylesheet|modulepreload)"[^>]*href="\.\/assets[^>]*>/g, '');
-      list = `<script>window.__LOAD=${JSON.stringify({ js: entry.fileName, css: main, files: [...first, ...styles].map((n) => [n, size(n)]), later: [...need].filter((c) => !have.has(c)).map((c) => c.fileName), art: all.map((c) => c.fileName).filter((n) => n.endsWith('.webp')) })}</script>\n`;
+      list = `<script>window.__LOAD=${JSON.stringify({ js: entry.fileName, folk: folk.fileName, css: main, files: [...first, ...styles].map((n) => [n, size(n)]), later: [...need].filter((c) => !have.has(c)).map((c) => c.fileName), art: all.map((c) => c.fileName).filter((n) => n.endsWith('.webp')) })}</script>\n`;
     }
     return html.replace(/<script [^>]*data-boot[^>]*><\/script>/, () => list + '<script>' + js.replace(/^\s*\/\/.*\n/gm, '').replace(/<\/script/g, '<\\/script') + '</script>');
   } },

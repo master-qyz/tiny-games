@@ -9,6 +9,8 @@ import { focus } from '../../core/focus.js';
 import { openStreetPause } from '../../ui/settings.js';
 import { clamp, damp, lerp } from '../../core/util.js';
 import { L } from '../../i18n.js';
+import { cast } from '../../data/cast.js';
+import { STAND as POST } from '../../data/tune/neighbours.js';
 import { BACK, FAIR } from '../../data/tune/street.js';
 import { HOME } from '../../data/tune/story.js';
 import { FIXED, SHOTS, discs, shopPoint } from '../../data/town.js';
@@ -78,7 +80,9 @@ class Home {
     const { S } = this, { town, light, folk, cam, audio } = x, nap = () => x.wait(0), N = (this.night = copy(S.state.d)); N.story.ended = true; N.story.home = N.stat.runs || 1; N.story.ch = 8; N.street.tier = 5; N.street.build = []; this.ui.title(L('后半夜，街上一盏灯都没亮。', 'Long past midnight. Not one light on the street.')); audio.music(null); audio.play('doorbang', { vol: .22 }); await x.wait(.3);
     try { await this.past(x, nap); } catch (e) { if (S.runner?.now?.over !== false) throw e; if (typeof e === 'symbol') throw e; console.warn('老照片没拍成', e); }
     const plan = planOf(N); this.plan = plan; town.sync({ ...plan, cat: { kind: 'box', parts: 6, fake: false }, lamps: false, ch: 4 }); /* 空心的那只假猫今晚不摆，真的要来了；ch 4：路边盖蓝布的那堆先不摆，拖板要从那儿过，里头的花车今晚也开出来了 */ await nap(); town.clearWay(true); town.tower.set(5, true); town.far.lit(0); await nap();
-    for (const _ of folk.cast(N, { max: headcount(S.engine.tier) })) { void _; await nap(); } this.tow = new Tow(S); this.crowd = new Crowd(S, this.tow).hide(); await nap(); this.lamps(); this.headlight(); this.fair = new Festival(S); this.fair.lead = true; S.live.relics = N.relics; for (const _ of this.fair.build()) { void _; await nap(); } this.fair.root.visible = false;
+    // 大家出来接车时空着手，尤其别把店门口的鼓一路拖进合影。远景也得摘掉，不能只换近景。
+    const list = cast(N, N.street.snap, headcount(S.engine.tier)).map((e) => ['chen', 'mei', 'qiang', 'long', 'bard', 'sun'].includes(e.id) && !(e.y > 1.7) ? { ...e, act: 'idle', hold: '' } : e);
+    for (const _ of folk.cast(N, { list })) { void _; await nap(); } this.tow = new Tow(S); this.crowd = new Crowd(S, this.tow).hide(); await nap(); this.lamps(); this.headlight(); this.fair = new Festival(S); this.fair.lead = true; S.live.relics = N.relics; for (const _ of this.fair.build()) { void _; await nap(); } this.fair.root.visible = false;
     light.enter(0); light.along(0); this.look(0); cam.skip?.(); town.van.setLights({ head: 1, beam: 1 }); this.fair.root.visible = true; await x.on(S.engine.warm?.(S.street, S.lens), 4); this.fair.root.visible = false; await x.at(BACK.dark);
   }
   /** 老照片：金猫先坐上去，人站成当年那样，还没开的店换成当年开着的，拍一张 */
@@ -125,7 +129,10 @@ class Home {
       if (!p.ride) folk.place(p,0,0); throughWindow(p,town.van,1-u,i & 1 ? -1 : 1,true,-(i >> 1) * .96); if (u === 1) { p.ride = null; p.y = 0; }
     }),null); town.van.window?.(false); folk.near(['player', 'bean', 'rabbit', 'bear', 'wang', 'chen', 'mei', 'sun']); audio.play('hitch', { vol: .6 }); x.cam.to(LIFT, 2.2);
     team.slice(0, 3).forEach((p, i) => p.walk([PUSH[i][0], PUSH[i][1]], { speed: 3, yaw: i === 2 ? 1.6 : Math.PI, pts: way(p, i) })); team.slice(3).forEach((p, i) => p.walk([5.7 + i * .8, 7 - i * .7], { speed: 2.4, yaw: -2.6 })); const bean = folk.find('bean'); bean?.act('jump', 1.2); x.talk?.say('bean', ...SAID.here, 1.8); await x.at(1.5); this.pads([L('摇', 'Crank'), 'winch']); this.ui.say(L('按住 {action} 把它摇上去', 'Hold {action} to winch it up')); this.crank = true; this.u = 0; this.tickT = 0; this.n = 0;
-    while (this.u < BACK.bed) await x.wait(.05); const box = P.box.root; bean?.done(); if (bean) { bean.home0 = false; bean.act('heave', null); } x.talk?.say('bean', ...SAID.rest, 2.6); while (this.u < 1) { await x.wait(.02); if (bean && this.u < BACK.bedTo) { folk.place(bean, box.position.x + .55, box.position.z + 1.15, -2.7); bean.act('hold', null); } }
+    while (this.u < BACK.bed) await x.wait(.05); const box = P.box.root; bean?.done(); if (bean) { bean.home0 = false; bean.y = folk.floor(bean.x, bean.z); bean.act('heave', null); } x.talk?.say('bean', ...SAID.rest, 2.6); while (this.u < 1) { await x.wait(.02); if (bean && this.u < BACK.bedTo) { // 倒退下台阶，脚尖也过了边沿才往下落。只采台阶高度。
+        folk.place(bean, box.position.x + .55, box.position.z + 1.15 + POST.box, -2.7);
+        const k = POST.toe / hyp(bean.x - CX, bean.z - CZ); bean.y = folk.floor(lerp(bean.x, CX, k), lerp(bean.z, CZ, k)); bean.act('hold', null);
+      } }
     this.crank = false; this.ui.say(null); this.seated(x); await x.wait(.5); await x.tween(1.1, (k) => this.tow.clear(k));
   }
   cranking(dt, x) {

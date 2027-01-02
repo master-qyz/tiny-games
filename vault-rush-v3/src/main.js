@@ -8,6 +8,7 @@ import { primeFaces } from './art/characters.js';
 import { initMaterials } from './art/materials.js';
 import { primeSkins } from './art/castSkin.js';
 import { CREW_KIND } from './art/characterCast.js';
+import { readyFolk } from './street/people/load.js';
 import './art/cast3/street.js'; // 也管直达撤离：车窗和敞篷车里的伙计
 import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
@@ -119,7 +120,7 @@ class Game {
   }
 
   /** 首页先开，银行和公路那几块在后面悄悄下好，点出发时不用等 */
-  fetchRest() { for (const f of globalThis.__LOAD?.later || []) document.head.append(h('link', { rel: 'modulepreload', href: f })); for (const f of globalThis.__LOAD?.art || []) new Image().src = f; /* 角色贴图只下到缓存里，用到谁才解谁 */ }
+  fetchRest() { readyFolk(); for (const f of globalThis.__LOAD?.later || []) document.head.append(h('link', { rel: 'modulepreload', href: f })); for (const f of globalThis.__LOAD?.art || []) new Image().src = f; /* 角色贴图只下到缓存里，用到谁才解谁 */ }
   /** 线上有新版：还停在标题就直接换过去，已经在玩就在老街上挂个按钮，等玩家点 */
   async checkVer(title = false) {
     if (document.hidden) return 0; const n = await newer(); if (n <= 0) return n;
@@ -232,6 +233,7 @@ class Game {
         await breathe(); this.log.enter(name); this.engine.rest(name,name==='heist' && params.run?.place.kind!=='bank'); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         if (RUN.has(name)) this.cur.state = this.practice || this.state;
+        if (RUN.has(name)) await readyFolk();
         if (name === 'escape') await primeSkins(params.run.kit.crew.map(({ id }) => CREW_KIND[id]));
         await this.cur.enter(params); globalThis.__boot?.go(.97, 2400);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位

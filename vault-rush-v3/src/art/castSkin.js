@@ -13,6 +13,9 @@ import rabbitGame from './cast3/rabbitGame.js';
 import rabbitShade from './cast3/rabbitShade.js';
 
 const old = new URLSearchParams(globalThis.location?.search).has('oldMates'), warned = new Set();
+const unavailable = new Set();
+// 后台下载失败时锁定旧外形，避免迟到的模块把骨骼和几何拆成两套。
+export function keepOld(kinds) { for (const kind of kinds) { unavailable.add(kind); delete SETS[kind]; } }
 const SETS = { __proto__: null, player: { near: catNear, game: catGame, shade: catShade }, runner: { near: rabbitNear, game: rabbitGame, shade: rabbitShade } };
 const F = Float32Array, WHITE = [.7, .02], opened = new Map(), skins = new Map(), sheets = new Map();
 const warn = (kind, why) => { if (import.meta.env?.DEV !== false && !old && !warned.has(kind)) { warned.add(kind); console.error('castSkin: ' + kind + ' ' + why); } };
@@ -20,13 +23,14 @@ const warn = (kind, why) => { if (import.meta.env?.DEV !== false && !old && !war
 export function enlist(data) {
   const added = []; if (old) return added;
   for (const [kind, d] of Object.entries(data)) {
+    if (unavailable.has(kind)) continue;
     if (SETS[kind]) { if (SETS[kind].game !== d) warn(kind, '重复登记，沿用第一份模型'); continue; }
     SETS[kind] = { near: d, game: d, shade: d.shade }; added.push(kind);
   }
   return added;
 }
 /** 没登记就沿用旧造型。模型还没做的街坊本来就没有，不报；skin.js 里写了身材却没登记的才是漏了 */
-export function hasSkin(kind) { if (SETS[kind]) return true; if (SKIN.who[kind] && !SKIN.who[kind].later) warn(kind, '没有登记，请检查 cast3 里的 street.js、bank.js、special.js'); return false; }
+export function hasSkin(kind) { if (unavailable.has(kind)) return false; if (SETS[kind]) return true; if (SKIN.who[kind] && !SKIN.who[kind].later) warn(kind, '没有登记，请检查 cast3 里的 street.js、bank.js、folk.js、special.js'); return false; }
 /** 各人的表情幅度、耸肩多少。低面那一批共用一份底子 */
 const tunes = new Map(); export const tuneOf = (kind) => { if (!hasSkin(kind)) return SKIN.lite; let t = tunes.get(kind); if (!t) tunes.set(kind, t = SETS[kind].near === SETS[kind].game ? { ...SKIN.lite, ...SKIN.who[kind] } : SKIN[kind]); return t; };
 /** 静止姿势下 32 块骨头的位置。没有新模型的用公用那份 */
@@ -170,8 +174,8 @@ function white() {
   if (!paper) { paper = document.createElement('canvas'); paper.width = paper.height = 1; const g = paper.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); }
   return paper;
 }
-async function decode(s, d, job) {
-  if (globalThis.WebGL2RenderingContext && !document.hidden) await new Promise(requestAnimationFrame); // 模拟器没有真画面
+async function decode(s, d, job, street, retry) {
+  if (!street && globalThis.WebGL2RenderingContext && !document.hidden) await new Promise(requestAnimationFrame); // 模拟器没有真画面
   if (s.job !== job) return; // 排队时已经退场，别把刚放掉的图挂回去
   const im = s.im = new Image();
   const ready = new Promise((done) => {
@@ -184,20 +188,32 @@ async function decode(s, d, job) {
     };
     im.onerror = done;
   });
-  im.src = d.map; let late; const limit = new Promise((r) => { late = setTimeout(r, 6000); }); // 网不好、图坏了都别把黑幕拖住，先用白底，图到了再补上
+  im.src = retry && !d.map.startsWith('data:') ? d.map + '?retry' : d.map; let late; const limit = new Promise((r) => { late = setTimeout(r, SKIN.sheetWait); }); // 网不好、图坏了都别把黑幕拖住，先用白底，图到了再补上
   await Promise.race([limit, im.decode ? im.decode().then(() => { if (im.width) im.onload(); }, () => {}) : ready]); clearTimeout(late);
-  if (s.im === im && !s.t.image) { s.t.image = white(); s.t.needsUpdate = true; }
+  if (!street && s.im === im && !s.t.image) { s.t.image = white(); s.t.needsUpdate = true; }
 }
 // 各处同时来要图也排在同一队里。相同角色、同一份近中景只占一帧。
 let tail = Promise.resolve();
 /** 游戏只传本场名单。单独点名拍照的画廊不传名单，解开登记过的所有人。 */
-export function primeSkins(kinds = Object.keys(SETS)) {
+export function primeSkins(kinds = Object.keys(SETS), street = false) {
   if (!globalThis.Image) return Promise.resolve();
   const wait = [];
   for (const kind of new Set(kinds)) if (hasSkin(kind)) {
     const { near, game } = SETS[kind];
     for (const d of new Set([near, game])) {
-      const s = sheetOf(d); if (!s.job) { if (!d.map.startsWith('data:')) new Image().src = d.map; /* 网页版的图是单独的文件：下载一起走，解图才排队 */ const job = tail.then(() => decode(s, d, job)); s.job = tail = job; }
+      const s = sheetOf(d); if (!s.job) {
+        if (!d.map.startsWith('data:')) new Image().src = d.map;
+        // 街坊每帧发起一张。坏图单独重试，不能拖着后面十几人挨个等到超时。
+        const start = street && globalThis.WebGL2RenderingContext && !document.hidden ? tail.then(() => new Promise(requestAnimationFrame)) : tail;
+        const job = start.then(async () => {
+          await decode(s, d, job, street);
+          if (street && s.job === job && !s.t.image) {
+            await decode(s, d, job, true, true);
+            if (s.job === job && !s.t.image) { s.im = s.job = null; keepOld([kind]); }
+          }
+        });
+        s.job = job; tail = street ? start : job;
+      }
       wait.push(s.job);
     }
   }

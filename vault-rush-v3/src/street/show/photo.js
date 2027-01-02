@@ -1,6 +1,7 @@
 // 那张老照片：谁站哪、拍成一张图。开场用旧的那张（old），结局拍新的那张（all，中间多出六位员工、五个伙计和你）。
 //   PAST_CAST / NEW_CAST 站位（folk.cast 的 list 格式）；frame(S, { look, people }) → canvas（4:3，带相纸边）；yellow(ctx) 把一张图弄旧
 // 小人的外形、阿龙手里的龙头都是现成的；猫和小猫由 stage.past 摆。
+import { STAND as POST } from '../../data/tune/neighbours.js';
 import { L } from '../../i18n.js';
 import { h } from '../../core/util.js';
 import { FIXED, SHOTS } from '../../data/town.js';
@@ -10,7 +11,7 @@ const ROW = Array.from({ length: 7 }, (_, i) => man('past' + i, `n:${['auntie', 
 const KIDS = Array.from({ length: 6 }, (_, i) => man('kid' + i, `n:kid:${61 + i * 5}`, ['squat', 'wave', 'squat', 'squat', 'wave', 'squat'][i], .6 + i * .8, 5.2));
 /** 24 个人，照 D 稿 14.3 的表；都看镜头 */
 export const PAST_CAST = [
-  man('chen', 'chen', 'idle', 1, 4.4), man('mei', 'mei', 'wave', 1.55, 4.4), man('wang', 'wang', 'serve', 3.7, 4.5), man('sun', 'sun', 'idle', 4.4, 4.2), man('qiang', 'qiang', 'wave', 5, 3.8), man('bard', 'bard', 'fan', .2, 4), man('long', 'long', 'wave', 4.7, 1.9),
+  man('chen', 'chen', 'idle', 1, 4.4), man('mei', 'mei', 'wave', 1.55, 4.4), man('wang', 'wang', 'serve', 3.7, 4.5), man('sun', 'sun', 'idle', 4.4, 4.2), man('qiang', 'qiang', 'wave', 5, 3.8), man('bard', 'bard', 'fan', .2, 4), man('long', 'long', 'wave', 4.7 + POST.photo[0], 1.9 + POST.photo[1]),
   man('gardener', 'n:uncle:31:straw', 'idle', -.5, 3.5), man('chessA', 'n:uncle:32', 'idle', -1.1, 3), man('chessB', 'n:uncle:33:cap', 'wave', -1.6, 2.4), man('candy', 'n:uncle:34:apron', 'idle', 5.7, 3.2), ...ROW, ...KIDS,
 ];
 /** 金猫肚子底下蜷着的那只小猫 */

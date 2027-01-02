@@ -1,3 +1,4 @@
+import { HANDS as H } from '../../data/tune/neighbours.js';
 // 动作表：每个动作是一组基准姿势，加一个按时间改它的小函数。远处近处的人、银行里借去用的人都读这一份。纯数字，不碰 three。
 // 姿势 33 个数：L / R = [肩往前抬, 肩往外张, 肘弯, 走路时甩多少]，其余见 KEYS。角度都是弧度，正数 = 往前、往外、往上弯
 const KEYS = ['lean', 'headX', 'headY', 'headZ', 'sit', 'crouch', 'tip', 'hop', 'pitch', 'roll', 'spin', 'tuck', 'kick', 'sway', 'twist', 'hipY', 'gaze', 'wristL', 'wristR', 'swingL', 'swingR', 'kneeL', 'kneeR', 'open', 'shut'];
@@ -75,6 +76,7 @@ act('weigh', [1.2, .05, 1.1, 0], [1.35, .05, .8, 0], { sit: 1, lean: .1, headX: 
 act('cook', [.8, .1, 1.05, 0], [1.15, .1, .8, 0], { lean: .12, headX: .14 }, (T, t) => { const c = t * 5; T[4] += S(c) * .16; T[5] += cos(c) * .2; const k = hump(fr(t / 7), .8, .92, .04); T[4] += k * .7; T[I.headX] -= k * .3; }, { hold: 'chopsticks' });
 act('serve', [1.0, .02, 1.0, .05], [1.0, .02, 1.0, .05], { lean: -.04 }, null, { hold: 'tray' });
 act('serveput', [1.0, .02, 1.0, 0], [1.0, .02, 1.0, 0], {}, (T, t) => { const k = hump(t / 1.4, .15, .7, .2); T[I.lean] = k * .42; T[2] -= k * .4; T[6] -= k * .4; });
+act('erhu', H.erhu.left, H.erhu.right, { lean: H.erhu.lean }, (T, t) => { const k = S(t * H.erhu.tempo); T[5] += H.erhu.bow * k; T[I.wristR] = -T[4] - T[6]; T[I.headZ] = H.erhu.tilt * k; }, { hold: 'erhu' });
 act('tell', [.35, .25, 1.1, 0], [1.6, .3, 1.0, 0], { lean: .03 }, (T, t) => { const p = fr(t / 4.4), k = hump(p, .74, .82, .04); T[4] += S(t * 1.9) * .4; T[5] += S(t * 1.3) * .25; T[4] += k * .9; T[I.lean] += sm((p - .84) / .03) * (1 - sm((p - .9) / .05)) * .3; T[I.twist] = S(t * 1.3) * .22; }, { hold: 'foldfan' }); // 说到要紧处，扇子当醒木一拍
 act('flap', [1.35, .3, .5, 0], [1.35, .3, .5, 0], {}, (T, t) => { const p = fr(t / 2.6), k = hump(p, .1, .3, .08), s = p > .4 && p < .8 ? S(t * 20) * .18 : 0; T[0] += k * 1.1 + s; T[4] += k * 1.1 + s; T[I.lean] = -k * .12; }, { hold: 'sheet' });
 act('drum', [1.15, .15, 1.2, 0], [1.15, .15, 1.2, 0], { lean: .12 }, (T, t) => { const a = max(0, S(t * 10)), b = max(0, S(t * 10 + PI)); T[0] += a * .75; T[4] += b * .75; T[I.twist] = (a - b) * .16; T[I.hop] = abs(S(t * 5)) * .02; }, { hold: 'drum' });
@@ -142,6 +144,19 @@ export function pose(name, t, T, frame = null) {
         T[i] = Math.atan2(len * cos(T[i + 1]), v * S(bend));
       }
     }
+  }
+  if (frame) {
+    if (name === 'readpaper') { T[0] += H.paper.reach; T[4] += H.paper.reach; T[1] = T[5] = H.paper.out; T[2] = T[6] = H.paper.bend; }
+    if (name === 'photo') {
+      const e = H.camera.bend, l = frame.up + frame.low * cos(e), x = frame.palm[0] - frame.arm;
+      T[0] = T[4] = H.camera.lift; T[2] = T[6] = e;
+      T[1] = T[5] = Math.asin(cl((H.camera.half + frame.hand - frame.arm) / Math.hypot(l, x) / 2 + .5) * 2 - 1) - Math.atan2(x, l);
+    }
+    if (name === 'balloon') T[5] += H.balloon;
+    if (name === 'sweep') T[5] += H.sweep;
+    if (name === 'tell') T[5] += H.fan;
+    if (name === 'flap') T[1] = T[5] = H.cloth.side;
+    if (name === 'drum') for (const i of [0, 4]) { T[i] -= a.base[i] - H.drum.lift; T[i + 1] = H.drum.side; T[i + 2] = H.drum.bend; }
   }
   if (frame && name === 'salute') { T[4] = PI - T[4]; T[6] /= 2; T[5] = Math.max(frame.spread || 0, Math.atan2(frame.temple, frame.up + frame.low * cos(T[6]))); }
   return a;

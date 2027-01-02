@@ -7,6 +7,7 @@ import { fresh } from '../src/game/fresh.js';
 
 const FAKE = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'width' || k === 'height' ? 64 : k === 'data' ? new Uint8ClampedArray(64 * 64 * 4) : FAKE()), set: () => true, apply: () => FAKE() });
 globalThis.document ||= { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => FAKE() }), createElementNS: () => ({ style: {} }), getElementById: () => null, querySelector: () => null, addEventListener() {}, documentElement: { style: {}, dataset: {} } }; globalThis.location ||= { search: '', hash: '', href: 'http://x/' };
+await import('../src/art/cast3/street.js'); await import('../src/art/cast3/folk.js');
 const { Folk } = await import('../src/street/people/folk.js'), { dataOf } = await import('../src/street/people/looks.js'), { ACTS } = await import('../src/street/people/acts.js'), { B } = await import('../src/art/characterKit.js');
 const save = (staff = [], got = {}) => { const d = fresh(0); d.seed = 5; d.stat.runs = 9; d.street.tier = 3; Object.assign(d.street.shops, { noodle: 2, tea: 1, grocer: 1 }); d.story.staff = staff; Object.assign(d.story.got, got); return d; };
 const street = (d) => { const f = new Folk({ low: true }); for (const _ of f.cast(d)) void _; return f; }, run = (f, secs) => { let n = 0, on = false; for (let t = 0; t < secs; t += 1 / 30) { f.update(1 / 30); const now = f.find('guard').temp?.name === 'salute'; if (now && !on) n++; on = now; } return n; };

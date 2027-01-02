@@ -4,6 +4,7 @@ import { Engine, setupLight } from '../src/core/engine.js';
 import { initMaterials } from '../src/art/materials.js';
 import * as L from '../src/art/loot.js';
 import * as P from '../src/art/props.js';
+import '../src/art/cast3/folk.js';
 import '../src/art/cast3/bank.js'; // 画廊不经过抢劫入口，先把人登记齐
 import '../src/art/cast3/special.js';
 import * as C from '../src/art/characters.js';

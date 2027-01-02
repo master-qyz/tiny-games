@@ -40,8 +40,9 @@ export class Crowd {
     if (list.length > this.max) list = list.slice(0, this.max); this.rig.fit(list.length); const suit = list.some((k) => k.startsWith('player')) ? playerSuit() : ''; if (suit === this.suit && list.join() === this.keys.join()) return; const D = []; for (const key of list) { const had = dataOf(key, 0, true); D.push(had || dataOf(key, 0)); if (!had) yield; }
     let nv = 0, ni = 0, ns = 0; for (const d of D) { nv += (d.pos.length + (d.cast?.pos.length || 0)) / 3; ni += d.idx.length; ns += d.shade?.length || 0; } // 投影用的粗替身接在后面：四五十个人，影子不用再照细的画一遍
     const A = { position: new Float32Array(nv * 3), normal: new Float32Array(nv * 3), color: new Float32Array(nv * 3), pbr: new Float32Array(nv * 3), skinWeight: new Float32Array(nv * 4) }, si = new Uint16Array(nv * 4), idx = new Uint32Array(ni + ns); let v = 0, k = 0, s = ni;
-    this.suit = suit; this.atlas = atlasOf(D, this.atlas); if (this.atlas) A.uv = new Float32Array(nv * 2);
+    this.suit = suit; this.atlas = yield* atlasOf(D, this.atlas); if (this.atlas) A.uv = new Float32Array(nv * 2);
     this.far.material = this.atlas?.mat || toySkin;
+    for (const { m } of this.near) if (m.visible) { const a = m.geometry.userData; m.material = this.atlas?.dress.get(a.print) || a.mat || toySkin; }
     D.forEach((d, i) => {
       for (let q = 0; q < d.idx.length; q++) idx[k++] = d.idx[q] + v; if (d.shade) for (let q = 0; q < d.shade.length; q++) idx[s++] = d.shade[q] + v;
       for (const x of d.cast ? [d, d.cast] : [d]) { A.position.set(x.pos, v * 3); A.normal.set(x.nor, v * 3); A.color.set(x.col, v * 3); this.atlas?.write(A.uv, A.color, v, x); A.pbr.set(x.pbr, v * 3); A.skinWeight.set(x.sw, v * 4); for (let q = 0, o = v * 4, b = i * NB; q < x.si.length; q++) si[o + q] = x.si[q] + b; v += x.pos.length / 3; }
@@ -59,7 +60,8 @@ export class Crowd {
     if (who >= 0 && n.who !== who) { n.rig.boneMatrices.set(this.rig.boneMatrices.subarray(who * NB * 16, (who + 1) * NB * 16)); n.rig.dirty = true; }
     n.who = who; n.m.visible = who >= 0;
     const suit = key?.startsWith('player') ? playerSuit() : '';
-    if (who < 0 || n.key !== key || n.suit !== suit) { n.suit = suit; const old = n.m.geometry; n.m.geometry = who < 0 ? EMPTY : takeGeo(key); n.m.material = n.m.geometry.userData.mat || toySkin; n.key = who < 0 ? '' : key; freeGeo(old); }
+    if (who < 0 || n.key !== key || n.suit !== suit) { n.suit = suit; const old = n.m.geometry; n.m.geometry = who < 0 ? EMPTY : takeGeo(key); n.key = who < 0 ? '' : key; freeGeo(old); }
+    const data = n.m.geometry.userData; n.m.material = this.atlas?.dress.get(data.print) || data.mat || toySkin;
   }
   /** 近身的那个人站在哪：给视锥裁剪用 */
   sphere(slot, x, y, z) { this.near[slot].m.boundingSphere.center.set(x, y + .85, z); }

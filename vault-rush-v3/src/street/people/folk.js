@@ -2,6 +2,7 @@
 // 用法：const folk = new Folk({ low }); scene.add(folk.group); for (const _ of folk.cast(save)) await 下一帧; 每帧 folk.update(dt)
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
+import { CLOSET, STREET_PRINT } from '../../data/tune/neighbours.js';
 import { STREET } from '../../data/tune/street.js';
 import { EXITS, NODES, PHASES, SHOP_AT } from '../../data/town.js';
 import { cast, onGround } from '../../data/cast.js';
@@ -38,8 +39,12 @@ export class Folk {
   *cast(save, { last = save.street.snap, max = null, live = false, list = null, both = false } = {}) {
     dressKeepers(save);
     this.save = save; if (dressPlayer(outfit(save))) for (const n of this.doll.near) if (n.key.startsWith('player')) n.key = ''; /* 装备换了：近身那几个名额里记着的旧样子作废，不然街上还穿着旧的 */ const tier = clamp(save.street.tier || 1, 1, 5), cap = max ?? (this.low ? PHASES[tier - 1].low : null), E = list || cast(save, last, cap, { both }), ground = onGround(save); this.paths.set(ground); this.men = E.filter((x) => !x.loop && !(x.y > 1) && Number.isFinite(x.x)).map((x) => [x.x, x.z]);
-    const keep = new Map(this.people.filter((p) => !p.gone).map((p) => [p.id, p])), next = [], late = []; for (const e of E) {
-      const key = this.keyOf(e, save), old = keep.get(e.id); if (old) { keep.delete(e.id); const same = old.e.act === e.act && hyp((old.e.x ?? 0) - (e.x ?? 0), (old.e.z ?? 0) - (e.z ?? 0)) < .05; old.key = key; old.spec = specOf(key); old.assign(e); this.route(old); next.push(old); if (!live) old.put(); else if (!same) late.push([old, false]); continue; }
+    const suits = new Map(), outfits = E.map((e) => this.keyOf(e, save, suits));
+    // 先分批量各个身材，等旧班退下时就能一次排好，不会在画面上换一半。
+    let start = performance.now();
+    for (const key of outfits) { specOf(key); if (performance.now() - start >= STREET_PRINT.slice) { yield; start = performance.now(); } }
+    const keep = new Map(this.people.filter((p) => !p.gone).map((p) => [p.id, p])), next = [], late = []; for (const [i, e] of E.entries()) {
+      const key = outfits[i], old = keep.get(e.id); if (old) { keep.delete(e.id); const same = old.e.act === e.act && hyp((old.e.x ?? 0) - (e.x ?? 0), (old.e.z ?? 0) - (e.z ?? 0)) < .05; old.key = key; old.spec = specOf(key); old.assign(e); this.route(old); next.push(old); if (!live) old.put(); else if (!same) late.push([old, false]); continue; }
       const p = new Person(this, e, key, specOf(key)); this.route(p); p.put(); next.push(p); if (live) late.push([p, true]);
     }
     if (live) for (const p of keep.values()) { next.push(p); this.leave(p.id); } else for (const p of keep.values()) p.carry(null);
@@ -49,7 +54,20 @@ export class Folk {
     this.update(0); this.pose(1);
   }
   /** 外形键：店升到三级的店主换小东西，手里拿着今晚这个动作要用的 */
-  keyOf(e, save) { const held = e.hold ?? ACTS[e.act]?.hold; return e.look + (dressed(e.look, save) ? '+3' : '') + (held ? '#' + held : ''); }
+  keyOf(e, save, suits) {
+    const music = e.act === 'tell' && e.look === 'bard' && dressed(e.look, save) && specOf(e.look).frame;
+    const held = e.hold ?? ACTS[music ? 'erhu' : e.act]?.hold, [, kind, seed, extra] = e.look.split(':'), n = CLOSET[kind]?.length; let look = e.look;
+    if (n && suits) {
+      // 先按种子挑。有人穿过就让给先来的人，五套都用过时选离这人最远的一套。
+      if (!suits.has(kind)) suits.set(kind, Array.from({ length: n }, () => []));
+      const bins = suits.get(kind); let best = -1, pick = +seed % n;
+      for (let j = 0; j < n; j++) {
+        const i = (+seed + j) % n, gap = Math.min(...bins[i].map((p) => hyp((p.x || 0) - (e.x || 0), (p.z || 0) - (e.z || 0))));
+        if (gap > best) { pick = i; best = gap; } if (!bins[i].length) break;
+      }
+      bins[pick].push(e); if (pick !== +seed % n) look += (extra ? ':' : '::') + pick;
+    }
+    return look + (dressed(e.look, save) ? '+3' : '') + (held ? '#' + held : ''); }
   /** 给走来走去的人找好一圈路：靠右走，绕开站着的人 */
   route(p) { const e = p.e; if (!e.loop) return; const loop = this.paths.loop(e.loop, this.men, e.back); loop.ids = e.back ? [...e.loop].reverse() : e.loop; p.follow(loop, e.at ?? .1); }
 
@@ -153,7 +171,7 @@ export class Folk {
         if (camera?.isCamera && dt < .5) { sphere.center.set(p.x, p.y + p.tall / 2, p.z); sphere.radius = p.tall + p.spec.scale; if (!clip.intersectsSphere(sphere)) { if ((p.i ^ this.odd) & 2) continue; step *= 2; } }
       }
       p.form(step); const rig = near ? C.near[p.slot].rig : C.rig, out = rig.boneMatrices, off = near ? 0 : p.i * NB * 16; rig.dirty = true; solve(p.cur, p.g, p.pos, p.spec, out, off); if (near) C.sphere(p.slot, p.x, p.y, p.z);
-      if (p.id === 'smith' && p.e.act === 'weigh' && p.home0) seatBoots(out, off, p.cur[I.sit], p.e.seat ? 0 : p.y);
+      if (p.id === 'smith' && p.e.act === 'weigh' && p.home0) seatBoots(out, off, p.cur[I.sit], p.e.seat ? 0 : p.y, p.spec.frame);
       if (p.item) { const q = p.item, l = q.l ||= PALM.L(p.spec), r = q.r ||= PALM.R(p.spec); follow(out, off, B.handL, l[0], l[1], l[2], V); follow(out, off, B.handR, r[0], r[1], r[2], V2); V.add(V2).multiplyScalar(.5); q.obj.position.set(V.x + Math.sin(p.yaw) * q.out, V.y + q.up, V.z + Math.cos(p.yaw) * q.out); q.obj.rotation.y = p.yaw; }
     }
     this.posed?.(); // 贴在人身上的东西（额头的章、头套）等骨头摆好再跟，不然人一转身它慢一帧飘在外面
@@ -163,7 +181,8 @@ export class Folk {
   static make(id, { hold = null, up = 0 } = {}) {
     const key = id + (up ? '+3' : '') + (hold ? '#' + hold : ''), spec = specOf(key), s = new Solo(key), cur = new Float32Array(N), T = new Float32Array(N), g = { ph: 0, sp: 0, t: makeRng(id.charCodeAt(0) + key.length)() * 9, blink: 2, talk: 0 }, at = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; let now = '', since = 0, eye = 0; pose('idle', 0, cur);
     const animate = (dt, st = {}) => { dt = Math.min(dt, .1); const act = st.act || (st.speed > .1 ? 'walk' : 'idle'); if (act !== now) { now = act; since = 0; } since += dt; g.t += dt; g.sp += ((st.speed || 0) / spec.scale - g.sp) * (1 - Math.exp(-12 * dt)); g.ph += dt * (g.sp < .05 ? 0 : Math.PI * 2 * g.sp / (.85 + g.sp * .2)); g.blink -= dt; if (g.blink < -.12) g.blink = 1.6 + (g.t * 7.3) % 3.4; g.talk = st.talk || 0; const a = pose(act, ACTS[act]?.once ? since : g.t, T, spec.frame); eye += ((st.look || 0) - eye) * (1 - Math.exp(-8 * dt)); T[10] += eye; const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) cur[i] += (T[i] - cur[i]) * k; s.rig.dirty = true; solve(cur, g, at, spec, s.rig.boneMatrices, 0); };
-    animate(.001); return { root: s.root, mesh: s.mesh, height: spec.scale * 1.72, animate, head: (v) => s.root.localToWorld(follow(s.rig.boneMatrices, 0, B.head, ...CROWN, v)), dispose: () => s.dispose() };
+    const top = spec.frame?.top, crown = top ? [0, top, 0] : CROWN;
+    animate(.001); return { root: s.root, mesh: s.mesh, height: spec.scale * (top || 1.72), animate, head: (v) => s.root.localToWorld(follow(s.rig.boneMatrices, 0, B.head, ...crown, v)), dispose: () => s.dispose() };
   }
   dispose() { for (const p of this.people) p.carry(null); this.people = []; this.by.clear(); this.doll.dispose(); dropNear(); }
 }

@@ -1,11 +1,12 @@
 // 只在第一次造远景时减面。保留原顶点（包括 UV、权重和法线），不动投影替身，也不碰银行缓存的原件。
+import { STREET_PRINT, STREET_DYES, KEEPER_DYES } from '../../data/tune/neighbours.js';
 import { STREET } from '../../data/tune/street.js';
 import { B } from '../../art/characterKit.js';
 import { blank } from '../../art/castSkin.js';
 import { MeshoptSimplifier as reduce } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 const ready = reduce.supported && await reduce.ready.then(() => true, () => false), cache = new Map();
 export function distant(d, key, prop) {
-  const budget = 1500 * 3 - prop, id = key + ':' + budget;
+  const small = STREET_DYES[key] || KEEPER_DYES[key] || ['blacksmith', 'sales', 'guide'].includes(key), budget = (small ? STREET_PRINT.far : STREET_PRINT.max) * 3 - prop, id = key + ':' + budget;
   if (!ready || d.idx.length <= budget) return d;
   if (cache.has(id)) return { ...cache.get(id), mat: d.mat };
   // 纯色装备单独分面数，否则有 UV 的身体会挤掉整条背带。先保留接缝，超了才沿缝收边。

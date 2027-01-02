@@ -1,6 +1,7 @@
 // 街上的一个人：站在哪、在干什么、正往哪走。只算位置和姿势，画在 doll.js，谁来上岗在 folk.js。
 // 别人能叫的：act(名, 秒) 临时做个动作 · walk(去哪) 走过去 · face(x, z) 转过去 · carry(东西) 抱着 · home() 回自己的岗位。都还 Promise，靠 update 推进，不用计时器
 import { damp, clamp, wrapAngle } from '../../core/util.js';
+import { STAND } from '../../data/tune/neighbours.js';
 import { NODES } from '../../data/town.js';
 import { ACTS, I, N, WALKABLE, pose } from './acts.js';
 import { Track, turnTo } from './paths.js';
@@ -20,7 +21,14 @@ export class Person {
   }
   get who() { return this.e.who; } get named() { return !this.id.startsWith('walk') && this.e.who !== 'any'; }
   /** 换岗位 */
-  assign(e) { this.e = e; this.stop = null; this.loop = null; this.leg = 0; this.name = e.act; }
+  assign(e) {
+    if (this.spec.frame && !e.loop && Number.isFinite(e.x)) {
+      const shift = STAND[e.act];
+      if (e.act === 'drum' || e.act === 'tell') e = { ...e, x: e.x + shift[0], z: e.z + shift[1] };
+      if (this.id === 'bean' && e.seat) e = { ...e, x: e.x + Math.sin(e.yaw) * STAND.step, z: e.z + Math.cos(e.yaw) * STAND.step };
+    }
+    if (e.act === 'tell' && this.key.endsWith('#erhu')) e = { ...e, act: 'erhu' };
+    this.e = e; this.stop = null; this.loop = null; this.leg = 0; this.name = e.act; }
   /** 沿着走的圈，folk 算好路给进来。from 0..1 从哪一截开始 */
   follow(loop, from = 0) { this.loop = loop; this.s0 = from * loop.track.len; this.next = 0; const S = loop.stops; while (this.next < S.length && S[this.next] < this.s0) this.next++; this.nap = 0; }
   /** 站在岗位上根有多高：楼上、床上写死；坐着的 = 座面高 − 坐下以后屁股离脚底多高；其余踩在地上（猫座的石阶也算地） */
@@ -87,9 +95,12 @@ export class Person {
     const T = this.T, c = this.cur, sync = ACTS[this.doing]?.sync, one = this.temp || ACTS[this.doing]?.once, a = pose(this.doing, sync ? this.folk.t : one || this.nap > 0 && this.home0 && this.loop || this.home0 && this.e.stops ? this.at : this.t, T, this.spec.frame);
     if (this.spec.frame && this.key.endsWith('#tray') && this.held === undefined && this.doing === 'idle') T.set(ACTS.serve.base);
     if (this.home0 && this.e.seat && this.temp && ['clap', 'cheer', 'ears'].includes(this.doing)) T[I.sit] = 1;
+    // 小豆在窄石阶上坐着打盹，躺倒会把头埋进上一级。起身时脚也要站在阶面上。
+    const step = this.spec.kind === 'bean' && this.home0 && this.e.seat;
+    if (step && this.doing === 'sleep') { T[I.sit] = 1; T[I.roll] = T[I.crouch] = 0; T[I.lean] = STAND.doze; }
     if (this.talkT) { T[I.headX] += Math.sin(this.t * 7) * .05; T[I.shut] = 0; } if (this.eyeT) { const p = this.eyeT, w = clamp(wrapAngle(Math.atan2(p.x - this.x, p.z - this.z) - this.yaw), -1.15, 1.15); this.eye = damp(this.eye, w, 6, dt); T[I.headX] *= .4; } else this.eye = damp(this.eye, 0, 4, dt); T[I.headY] += this.eye; if (Math.abs(this.eye) > .7) T[I.twist] += (this.eye - Math.sign(this.eye) * .7) * .5;
     if (this.sp > .4 && !this.temp) { T[I.sit] = 0; T[I.crouch] *= .3; } const k = 1 - Math.exp(-(a.rate || 9) * dt); for (let i = 0; i < N; i++) c[i] += (T[i] - c[i]) * k; c[I.spin] = T[I.spin]; // 转圈不能插值，不然最后一格会倒着拧回来
-    const g = this.g, p = this.pos; g.ph = this.ph; g.sp = this.sp / Math.max(.75, this.spec.scale); g.t = this.t; g.blink = this.blink; g.talk = this.talk; p.x = this.x; p.y = this.y; p.z = this.z; p.yaw = this.yaw; p.s = this.s * (1 - this.pop * .08); this.ride?.(c, p); this.hands?.(c, p, this.spec); return this;
+    const g = this.g, p = this.pos; g.ph = this.ph; g.sp = this.sp / Math.max(.75, this.spec.scale); g.t = this.t; g.blink = this.blink; g.talk = this.talk; p.x = this.x; p.y = this.y + (step ? (1 - c[I.sit]) * this.spec.seat * this.spec.scale : 0); p.z = this.z; p.yaw = this.yaw; p.s = this.s * (1 - this.pop * .08); this.ride?.(c, p); this.hands?.(c, p, this.spec); return this;
   }
   /** 头顶离地多高（气泡、点选用） */
   get tall() { return this.spec.scale * (this.spec.ghost ? 2 : 1.72) - (this.e.seat && this.home0 ? .3 * this.spec.scale : 0); }

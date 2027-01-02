@@ -6,6 +6,7 @@ export const STREET = {
   talkSec: 2.6,      // 气泡停留秒
   near: 8,           // 近处完整模型最多几个
   nearLow: 4,        // 低画质
+  folkWait: 4500,    // 街坊那块脚本每次最多等几毫秒
   keepNear: 24,      // 街坊细模型最多留几份，正在用的不能挤走
   keepRaw: 160,      // 拼大网格用的顶点数据，没上显卡
   keepParts: 24,     // 低画质拆街后留几件最近用过的摆件、布景和车零件

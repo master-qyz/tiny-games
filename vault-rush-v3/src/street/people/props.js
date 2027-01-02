@@ -8,7 +8,7 @@ import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
 import { FLOOR, NB, PALM, follow, solve } from './bones.js';
 import { neighbour } from '../../art/neighbours.js';
-import { FAN_GRIP } from '../../data/tune/neighbours.js';
+import { FAN_GRIP, HANDS as HAND } from '../../data/tune/neighbours.js';
 import { ownProp } from './sewn.js';
 
 const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', GOLD = '#ffc23d', WOOD = '#a8713e', S3 = Math.sin;
@@ -22,7 +22,7 @@ const ladle = (q) => {
 const books = (q) => { bookPile(q, 1, { ry: H }, ['#245646']); abacus(q, 1, { y: .036 }); };
 const HOLD = {
   ladle: ['L', 'idle', ladle], ledger: ['L', 'count', books], abacus: ['L', 'count', (q) => abacus(q, 1, {})],
-  broom: ['R', null, (q) => { q.at({ y: .3, rx: -.2, rz: .16 }, () => { stick(q, 1.25, .016, WOOD, { y: -.08 }); q.add(taper(.3, .24, .06, .1, .05, .01), '#d8a850', 'cloth', { y: -.8 }); q.add(box(.12, .05, .07, .01), RED, 'cloth', { y: -.67 }); }); }],
+  broom: ['R', null, (q) => { q.at({ rx: -.2, rz: .16 }, () => { stick(q, 1.25, .016, WOOD, { y: HAND.broom.handle }); q.add(taper(.3, .24, .06, .1, .05, .01), '#d8a850', 'cloth', { y: HAND.broom.straw }); q.add(box(.12, .05, .07, .01), RED, 'cloth', { y: HAND.broom.tie }); }); }],
   plank: ['R', null, (q) => { q.add(box(.2, .06, 2.2, .01), '#c89058', 'wood', { x: -.1, y: .07, z: 0 }); q.add(box(.16, .05, 2, .01), '#b07a44', 'wood', { x: -.08, y: .125, z: .06 }); }],
   papers: ['L', null, (q) => { for (let i = 0; i < 4; i++) q.add(cyl(.04, .04, .34, 8, 0), W, 'matte', { x: .05 + (i % 2) * .07, y: .06 + (i >> 1) * .07, z: .04, rx: H, rz: .1 * i }); }],
   bowl: ['L', 'eat', (q) => { q.add(cyl(.062, .125, .1, 14, .01), W, 'gloss', { y: .06 }); q.add(cyl(.112, .112, .012, 14, 0), '#e8a040', 'gloss', { y: .108 }); q.add(torus(.122, .009, 5, 16), RED, 'gloss', { y: .108, rx: H }); }, (q) => { for (const x of [-.012, .012]) stick(q, .3, .007, '#8a4a2a', { x, y: -.03, z: .1, rx: 1.15 }); }],
@@ -36,6 +36,19 @@ const HOLD = {
   scale: ['L', null, (q) => { stick(q, .42, .008, '#c8a04a', { x: -.1, y: .02, rz: H }, 'metal'); for (const x of [.08, -.29]) { q.add(tube([[x, .02, 0], [x, -.12, 0]], .003, 1, 3), '#c8a04a', 'metal', {}); q.add(cyl(.05, .07, .02, 12, 0), '#e8b850', 'gold', { x, y: -.13 }); } }, (q) => q.add(box(.05, .012, .02, 0), '#5a8a4a', 'cloth', { y: -.02 })],
   chopsticks: ['R', null, (q) => { for (const x of [-.014, .014]) stick(q, .62, .009, '#c98a4a', { x, y: -.08, z: .2, rx: 1.0 }); }, (q) => { q.add(cyl(.01, .01, .3, 6, 0), '#7a7a82', 'metal', { z: .12, rx: H }); q.add(cyl(.1, .13, .07, 14, .006), '#4a4a52', 'metal', { z: .32 }); }],
   tray: ['M', 'serve', (q) => { q.add(box(.5, .02, .34, .008), '#8a3a24', 'polished', { y: .03, z: .04 }); for (const x of [-.13, .13]) { q.add(cyl(.05, .1, .08, 12, .008), W, 'gloss', { x, y: .085, z: .04 }); q.add(cyl(.09, .09, .01, 12, 0), '#e8a040', 'gloss', { x, y: .122, z: .04 }); } }],
+  // 左手握琴杆，右手的弓从琴筒上方穿过，杆长按两手高差算。
+  erhu: ['L', 'erhu', (q) => {
+    const { body: r, tip, rod, string } = HAND.erhu, y = vR.y - vL.y - r;
+    stick(q, tip - y, rod, WOOD, { y: (y + tip) / 2 });
+    for (const f of [1, 2]) {
+      stick(q, r, rod, K, { y: tip - rod * f * 2, rz: H });
+      stick(q, tip - y, string / 2, W, { x: f * string, y: (y + tip) / 2, z: rod });
+    }
+    q.add(cyl(r, r, r * 2, 6, 0), WOOD, 'wood', { y, rx: H }); q.add(new THREE.CircleGeometry(r, 6), HAND.erhu.hide, 'matte', { y, z: r + string });
+  }, (q) => {
+    const { extra, rod, string } = HAND.erhu, len = vL.x - vR.x + extra;
+    stick(q, len, rod / 2, WOOD, { x: len / 2, rz: H }); stick(q, len, string, W, { x: len / 2, y: rod, rz: H });
+  }],
   foldfan: ['R', null, (q) => { for (let i = 0; i < 7; i++) q.at({ rz: (i - 3) * .28 }, () => q.add(taper(.03, .26, .006, .09, .006, 0), i & 1 ? '#f4e8c8' : '#e8d4a0', 'matte', { y: .15, z: i * .003 })); }],
   sheet: ['M', null, (q) => { q.add(deform(box(.62, .66, .012, 0), (v) => { v.z += S3(v.x * 9) * .03 * (.4 - v.y); }), '#fdfdf6', 'fabric', { y: -.32, z: .05 }); for (let i = 0; i < 4; i++) q.add(box(.05, .64, .014, 0), '#5aa8c8', 'fabric', { x: -.24 + i * .16, y: -.32, z: .052 }); }],
   drum: ['F', null, (q) => { q.add(cyl(.3, .3, .46, 20, .03), RED, 'paint', { y: .52, z: .5 }); for (const y of [.31, .73]) q.add(cyl(.315, .315, .05, 20, .01), GOLD, 'gold', { y, z: .5 }); q.add(cyl(.28, .28, .02, 20, 0), '#fff0d0', 'leather', { y: .755, z: .5 }); for (const s of [-1, 1]) q.add(box(.05, .32, .4, .01), WOOD, 'wood', { x: .2 * s, y: .16, z: .5 }); }],
@@ -119,6 +132,10 @@ export function hold(k, name, spec, look = '', near = false) {
       let up = 0, z = 0;
       if (name === 'bowl' && !right) { up = hand; z = hand; }
       if (name === 'tray') up = hand;
+      if (name === 'newspaper') { up = HAND.paper.lower; z = HAND.paper.front; }
+      if (name === 'sheet') z = -HAND.cloth.front;
+      if (name === 'brush' && right) z = HAND.brush;
+      if (name === 'crate') { up = HAND.crate.lift; z = HAND.crate.front; }
       if (fn === books || name === 'abacus') { up = hand; z = hand; }
       if (fn === HOLD.bowl[3]) { up = .03; z = -.1; }
       if (name === 'rag' || name === 'icecup') z = hand;
@@ -131,6 +148,26 @@ export function hold(k, name, spec, look = '', near = false) {
       inv.makeRotationX(g.pitch).multiply(tr.makeRotationZ(-s * g.tilt)).setPosition(x + s * g.out, y + g.up, z + g.front);
     }
     const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, heldFinish(name, s), { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
+  if (spec.frame && name === 'scale') {
+    // 粗手套抓住秤的提环，横杆和两个盘子都要低于指尖。
+    const d = HAND.scale;
+    on(B.handL, vL, (q) => {
+      stick(q, d.grip * 2, d.handle, GOLD, { y: -d.grip });
+      stick(q, d.arm, d.handle, WOOD, { y: -2 * d.grip, rz: H });
+      for (const x of [-d.side, d.side]) {
+        stick(q, d.drop, d.handle / 2, GOLD, { x, y: -2 * d.grip - d.drop / 2 });
+        q.add(cyl(d.radius, d.radius / 2, d.radius / 2, 8, 0), GOLD, 'gold', { x, y: -2 * d.grip - d.drop });
+      }
+    });
+    on(B.handR, vR, h[3]); return;
+  }
+  if (spec.frame && name === 'drum') for (const side of [-1, 1]) {
+    const d = HAND.drum;
+    on(side > 0 ? B.handL : B.handR, side > 0 ? vL : vR, (q) => q.at({ rx: -d.angle, rz: -side * d.inward }, () => {
+      stick(q, d.length, d.radius, WOOD, { y: -d.length / 4 });
+      q.add(sphere(d.tip, 6, 4), RED, 'paint', { y: -d.length * 3 / 4 });
+    }));
+  }
   if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); } if (h[4]) on(B.chest, null, h[4]);
 }
 export const HOLDS = Object.keys(HOLD);

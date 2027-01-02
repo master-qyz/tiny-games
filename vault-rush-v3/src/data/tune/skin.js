@@ -11,6 +11,7 @@ export const SKIN = {
   hug: { gap: .017, thick: .01, axis: .55, drop: .1, arm: 1.2, near: .035, collar: { player: .3, runner: .1 } },
   wet: .4, // 嘴唇、牙、舌头
   // 眼睛闭上时眼皮的三根骨头往前让一点，睁开时缩到脸皮后面
+  sheetWait: 6000, // 解图一次最长等几毫秒
   lid: { out: .005, in: .06 }, sway: .2, droop: .78,
   // squint：眯得比这浅就当没眯，眼皮只露一条边不好看
   player: { hug: [1.5, .62], root: { in: .06, up: .13, out: .2 }, squint: .3, jaw: 5.2, open: .2, brow: .55, up: .016, down: -.018, arch: .5, turn: .2, lip: .22, lift: .007, wide: .3 },
@@ -67,8 +68,9 @@ export const SKIN = {
       hold: { L: [.35, .18, .83, .18], R: [.1, .06, .25, 1] },
       shake: { L: [.35, .16, .9, 0], R: [2.5, .3, .7, 0], lean: .1, headX: -.1 },
     } },
-    // later：模型做好了、还没换进游戏的
-    chen: { later: true, spread: .5 }, mei: { later: true, spread: .5 }, qiang: { later: true, spread: .5 }, bard: { later: true, spread: .6 }, sun: { later: true, spread: .5 }, bean: { later: true, spread: 1 }, kid: { later: true, spread: .9 }, auntie: { later: true, spread: .7 }, office: { later: true, spread: .55 },
+    // 老街街坊
+    long: { spread: .54 }, sales: { spread: .65 }, guide: { spread: .65 }, blacksmith: { spread: .56 }, uncle: { spread: .64 }, milk: { spread: .68 }, student: { spread: .66 }, mum: { spread: .64 },
+    chen: { spread: .5 }, mei: { spread: .5 }, qiang: { spread: .5 }, bard: { spread: .6 }, sun: { spread: .5 }, bean: { spread: 1 }, kid: { spread: .9 }, auntie: { spread: .7 }, office: { spread: .55 },
   },
   // 只给同场会撞衫的人备副本。按编号挑，三位经理能有三套。布料原色、近似范围和目标色都按画布的 RGB 记。
   clothes: {

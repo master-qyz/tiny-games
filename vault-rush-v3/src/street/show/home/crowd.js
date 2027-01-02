@@ -1,6 +1,7 @@
 // 回家那晚的街坊：先全躲在屋里，哪家灯亮了哪家的人出来，看一眼、欢呼一声，走到猫座边上站好；夜总会和画廊那批跟在拖板后面一路走过来。
 //   new Crowd(S, tow)；hide() 全藏起来；door(店) 这家的人出门；update(dt, m) 跟着拖板的人；seat() 剩下的直接站好；done() 不管了（人由 folk 收）
 import { makeRng, wrapAngle } from '../../../core/util.js';
+import { STAND } from '../../../data/tune/neighbours.js';
 import { BACK } from '../../../data/tune/street.js';
 import { FIXED, SHOP_AT } from '../../../data/town.js';
 import { ROUTE } from '../../light.js';
@@ -28,13 +29,15 @@ export class Crowd {
   /** 灯亮了：这家的人一个一个出来 */
   door(id) { if (this.out.has(id)) return; this.out.add(id); this.by[id].forEach((p, i) => this.wait.push({ p, id, t: .25 + i * .32 })); if (id === 'tea') for (const p of this.high) { p.hush = 0; p.s = .02; p.put(); p.act('cheer', 6); } }
   _go({ p, id }) {
-    const a = SHOP_AT[id], [x, z] = a.door, j = this.rnd() - .5; this.show(p, x + j * .7, z, a.at[2]); const tail = TAIL.includes(id) && this.tail.length < BACK.followers && this.tow.m < this.tow.fwd * .62; p.act(p.named ? 'cheer' : ['cheer', 'lookup', 'wave'][Math.floor(this.rnd() * 3)], 1.1).then(() => { if (p.gone || p.hush > 0 || this.over) return; if (tail) { const i = this.tail.length; this.tail.push({ p, i, on: false }); p.walk([9.9 + (i % 3) * .7, 10.9], { speed: 2.5, act: 'cheer' }).then((ok) => { const q = this.tail.find((e) => e.p === p); if (ok && q) q.on = true; }); } else this._home(p); });
+    const a = SHOP_AT[id], [x, z] = a.door, j = this.rnd() - .5; this.show(p, x + j * .7, z, a.at[2]); const tail = TAIL.includes(id) && this.tail.length < BACK.followers && this.tow.m < this.tow.fwd * .62; p.act(p.named ? 'cheer' : ['cheer', 'lookup', 'wave'][Math.floor(this.rnd() * 3)], 1.1).then(() => { if (p.gone || p.hush > 0 || this.over) return; if (tail) { // 阿龙肩宽，走烤串摊和小汽车之间的空当，在路灯旁等车尾过去。
+        const i = this.tail.length, way = p.spec.kind === 'long' && id === 'club' ? STAND.kerb : null; this.tail.push({ p, i, on: false }); p.walk(way?.at(-1) || [9.9 + (i % 3) * .7, 10.9], { speed: 2.5, act: 'cheer', pts: way && [[p.x, p.z], ...way] }).then((ok) => { const q = this.tail.find((e) => e.p === p); if (ok && q) q.on = true; }); } else this._home(p); });
   }
   _home(p, speed = 1.7 + this.rnd() * .7) { const q = p.slot0; p.walk([q[0], q[1]], { speed, yaw: q[2], act: this.rnd() < .4 ? 'wave' : null }).then((ok) => { if (ok && !this.over) p.act(['clap', 'lookup', 'wave', 'idle', 'bounce'][Math.floor(this.rnd() * 5)], 2 + this.rnd() * 3); }); }
   /** 跟在拖板后面的：排成两列半，车多快走多快；快到牌坊就拐进广场 */
   update(dt) {
     for (const w of this.wait.slice()) if ((w.t -= dt) <= 0) { this.wait.splice(this.wait.indexOf(w), 1); this._go(w); }
     const bx = this.tow.x; for (const q of this.tail.slice()) { if (!q.on) { if (this.tow.m > this.tow.fwd * .8) { this.tail.splice(this.tail.indexOf(q), 1); this._home(q.p, 2.4); } continue; } const p = q.p, tx = bx + 3.4 + Math.floor(q.i / 3) * 1.0 + (q.i % 3) * .22, tz = 12.7 + ((q.i % 3) - 1) * .72; if (tx < 6.6 || this.tow.m >= this.tow.fwd) { this.tail.splice(this.tail.indexOf(q), 1); this._home(p, 2.2); continue; }
+      if (!q.cross && tx > p.x) continue; q.cross = true;
       const dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz), v = Math.min(3, d * 2.2); p.home0 = false; if (d > .02) { p.x += (dx / d) * Math.min(d, v * dt); p.z += (dz / d) * Math.min(d, v * dt); } p.v = v; const yaw = v > .5 ? Math.atan2(dx, dz) : -Math.PI / 2; p.yaw += wrapAngle(yaw - p.yaw) * (1 - Math.exp(-7 * dt)); p.turn = null; }
   }
   /** 全都出来站好（跳过、绞上去之前收队） */

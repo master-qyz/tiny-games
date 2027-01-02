@@ -1,13 +1,15 @@
 // 街坊和银行平民共用的三档曲面。只在造人时拼进 Kit，沿用原来的合批、近景缓存和投影区间。
 import { shadeCast } from './characterShade.js';
-import { Kit, cachedGeo, SURF } from './kit.js';
+import { Kit, cachedGeo, SURF, capsule, sphere } from './kit.js';
 import { Color } from 'three';
 import { has, geoOf, into } from './gpt/index.js';
-import { characterSurface } from './characterSurface.js';
-import { cast } from './characterCast.js';
+import { characterSurface, surfaces } from './characterSurface.js';
+import { cast, skinned } from './characterCast.js';
+import { skinParts, geometryOf } from './castSkin.js';
+import { MeshoptSimplifier as reduce } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { B, REST, wArm, wLeg, wTorso } from './characterKit.js';
 import { clamp, smooth } from '../core/util.js';
-import { LIP_Y, HEM, NEW_DYES, UNIFORM, STREET_DYES, STILL, HAND_FIT, BOOT_CUFF } from '../data/tune/neighbours.js';
+import { STREET_PRINT, HANDS, COSTUME, LIP_Y, HEM, NEW_DYES, UNIFORM, OLD_DYES, STILL, HAND_FIT, BOOT_CUFF } from '../data/tune/neighbours.js';
 
 export const dressedSurface = (d) => characterSurface(d, null, SURF);
 const oldQin = (name) => name === 'guard' || name === 'guard2';
@@ -69,7 +71,7 @@ export function wearNeighbour(k, name, lod, row, held, bank) {
   if (row?.lv3) for (const [from, to] of Object.entries(NEW_DYES[name] || {})) paint(from, to);
   if (row && (row.kind || oldQin(name))) {
     paint('ffbb86', row.skin); paint('462229', row.hair.c);
-    const cloth = STREET_DYES[oldQin(name) ? 'uncle' : name];
+    const cloth = OLD_DYES[oldQin(name) ? 'uncle' : name];
     if (cloth) {
       paint(cloth.top, row.top.c); paint(cloth.legs, row.legs.c);
       if (cloth.shoe) paint(cloth.shoe, row.legs.shoe);
@@ -92,9 +94,32 @@ export function specialBody(name, lod) {
 export const carriedGeo = (name, node = 'nloose') => cachedGeo(idOf(name) + '.' + node, (k) => into(k, null, { geo: geoOf(idOf(name), node, dressedSurface) }));
 
 // 路边木偶和转椅上的客人没有骨架。蜡像明确用原稿，避免碰巧复用换过料的街坊。
-const wax = () => undefined;
+const wax = () => undefined, heads = new Map();
+let ready = false;
+if (reduce.supported) reduce.ready.then(() => { ready = true; }, () => {});
+// 路边木偶合批用顶点色。取同一张脸上烘好的颜色，去掉闭眼才露出的眼皮。
+function faceOf(name) {
+  if (heads.has(name)) return heads.get(name);
+  const [d] = skinParts(name, 'game', (id) => id === 'head', true), a = [];
+  for (let i = 0; i < d.idx.length; i += 3) if (d.si[4 * d.idx[i]] !== B.eyes) a.push(d.idx[i], d.idx[i + 1], d.idx[i + 2]);
+  const idx = reduce.simplifyWithAttributes(new Uint32Array(a), d.pos, 3, d.col, 3, [1, 1, 1], null, STREET_PRINT.head * 3, 1, ['Permissive'])[0], pbr = d.pbr.slice();
+  for (let j = 0; j < d.n; j++) {
+    const i = j * 3, r = d.col[i], g = d.col[i + 1];
+    if (d.uv[j * 2 + 1] < STREET_PRINT.trim) continue;
+    if (r < STREET_PRINT.dark) pbr.set(surfaces.hair, i); else if (r > g) pbr.set(surfaces.skin, i);
+  }
+  const geo = geometryOf({ ...d, idx, n: idx.length, pbr }); geo.computeBoundingBox(); heads.set(name, geo); return geo;
+}
 export function stillHead(k, name, at = 'road', hat, skin, hair, talk) {
   if (!neighbour(name)) return false;
+  if (ready && at !== 'wax' && hat !== 'uniform' && ['office', 'uncle', 'milk', 'sales'].includes(name) && skinned(name)) {
+    const geo = faceOf(name), { min, max } = geo.boundingBox, { h, y, z = 0 } = STILL[at], s = h / (max.y - min.y), start = k.col.length, tri = k.idx.length;
+    k.at({ y: y - (max.y + min.y) * s / 2, z: z - (max.z + min.z) * s / 2, s }, () => {
+      into(k, null, { geo });
+      if (hat) for (const [who, part, , s, x, y, z] of COSTUME[hat] || []) if (part === 'hat') into(k, null, { geo: geoOf(idOf(who), 'fhat', dressedSurface), s, x, y, z });
+    });
+    shadeCast(k, start, tri); return true;
+  }
   const id = portrait(hat === 'uniform' ? 'guard2' : name, hat), nodes = ['head', 'hair', 'hat', 'eyes'];
   const material = at === 'wax' ? wax : dressedSurface, parts = nodes.map((n) => geoOf(id, 'f' + n, material)).filter(Boolean);
   const box = parts[0].boundingBox.clone(); for (const g of parts) box.union(g.boundingBox);
@@ -119,11 +144,31 @@ export function stillShadow(k) {
 
 // 称重时凳面比铁匠坐下后的小腿高。只校正这双靴子的蒙皮，裤管在膝盖处不动，裤脚随靴子落地。
 const boots = [[B.shinL, B.footL], [B.shinR, B.footR]];
-export function seatBoots(out, off, sit, floor) {
+export function seatBoots(out, off, sit, floor, frame) {
   if (!sit || !neighbour('smith')) return;
-  const knee = REST[B.shinL][1];
+  const knee = frame ? frame.abs[B.shinL * 3 + 1] : REST[B.shinL][1];
   for (const [shin, foot] of boots) {
-    const f = off + foot * 16, leg = off + shin * 16, drop = Math.max(0, out[f + 13] - floor) * sit, stretch = drop / (knee - BOOT_CUFF);
+    const f = off + foot * 16, leg = off + shin * 16;
+    // 新靴子有鞋跟，旋转后最低的是鞋掌外沿。鞋底在建模时量好，只动骨头。
+    let low = out[f + 13];
+    if (frame?.sole) { const [x, y, z] = frame.sole[foot].p; low += out[f + 1] * x + out[f + 5] * y + out[f + 9] * z; }
+    const drop = (frame ? low - floor : Math.max(0, low - floor)) * sit, stretch = drop / (knee - BOOT_CUFF);
     out[f + 13] -= drop; out[leg + 5] += stretch; out[leg + 13] -= knee * stretch;
+  }
+}
+
+// 新衣服上仍用原稿的帽饰、书包和围裙。部件在减面前就计入道具预算。
+export function accessories(k, row) {
+  const id = row.extra === 'straw' && row.kind === 'auntie' ? 'florist' : row.extra || row.kind || (row.lv3 && row.id);
+  if (id === 'mum') {
+    const { at: [x, y, z], tilt, size, cloth, skin, hair, wrap, face, bun } = HANDS.baby, bone = B.chest;
+    k.at({ x, y, z, s: size }, () => {
+      k.add(capsule(...wrap, 2, 7), cloth, 'fabric', { rz: tilt, bone });
+      k.add(sphere(face[0], 7, 5), skin, 'vinyl', { x: face[1], y: face[2], bone }); k.add(sphere(bun[0], 5, 3), hair, 'fur', { x: bun[1], y: bun[2], bone });
+    });
+  }
+  for (const [who, part, joint, s, x, y, z] of COSTUME[id] || []) {
+    const geo = geoOf(idOf(who), 'f' + part, dressedSurface);
+    if (geo) into(k, null, { geo, bone: B[joint], s, x, y, z });
   }
 }

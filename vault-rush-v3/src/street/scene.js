@@ -21,6 +21,7 @@ import { ON_VAN } from '../data/gear.js';
 import { PLAZA, RELICS, SETS, SHOPS, SHOP_IDS } from '../data/street.js';
 import { STREET } from '../data/tune/street.js';
 import { ready } from '../data/ready.js';
+import { readyFolk, titleFolk } from './people/load.js';
 import { streetKinds } from '../art/cast3/street.js';
 import { CREW_KIND } from '../art/characterCast.js';
 import { primeSkins } from '../art/castSkin.js';
@@ -92,7 +93,7 @@ export class StreetScene {
     if (state.from === 'bak') { this.note.push([L('存档坏了，用了上一次的备份', 'Save was damaged. Loaded the last backup.')]); state.from = 'main'; } if (state.newer) this.note.push([L('存档来自更新的版本，请刷新页面', 'This save is from a newer version. Please refresh.'), 'bad']);
     const { d } = state, calm = (this.calm = mode === 'free' || mode === 'garage'); if (calm && !fromPractice) d.street.show.length = 0; const due = !!sum || d.street.show.length > 0; this.home = due ? homecoming(d, this.sum?.snap || null) : null;
     this.snap = this.sum?.snap || d.street.snap; if (!fromPractice) { visit(state, !!sum, this.home); if (d.stat.runs) ensure(d); state.touch(); } this.seen = this.mine = d; this.stale = false; this.live = due ? rewind(d) : copy(d); this.pick = null; // 选的第几张今晚卡。空着就停在上回去的那家
-    this.el = h('div.st', { 'data-mode': 'enter' }); ui.screen.append(this.el); await this._build(); this.shape();
+    this.el = h('div.st', { 'data-mode': 'enter' }); ui.screen.append(this.el); await this._build(mode); this.shape();
     this.talk = new Talk({ folk: this.folk, host: ui.hud, camera: this.lens, save: () => state.d, audio }); this.runner = this._runner(); this.hud = mountShell(this);
     this.offs = [state.bus.on('change', () => this._changed()), bind(this)]; const size = () => this._size(), qual = () => this.town?.quality(); engine.onResize.add(size); engine.onQuality.add(qual); this.offs.push(() => { engine.onResize.delete(size); engine.onQuality.delete(qual); });
     this.cam.shot = 'over'; this._size(true); this._hum(); audio.music(mode === 'title' ? 'title' : sum ? 'result' : 'hub', sum && !sum.ok ? .35 : .6); this._band();
@@ -112,7 +113,7 @@ export class StreetScene {
     await warmView(this, this.camera, this.engine.post.rt, shops);
   }
   /** 第一次整条搭起来，一帧一块；以后只换变了的 */
-  async _build() {
+  async _build(mode) {
     const { engine, scene, live, state: { d } } = this, plan = planOf(live);
     // 揭幕前后两班都要算。街上的老秦和铁匠不是银行保安和浣熊，按外形认人，别按岗位名。
     const low = this.folk?.low ?? !engine.tier, list = cast(live, live.street.snap, low ? PHASES[plan.tier - 1]?.low : null), names = new Set();
@@ -122,7 +123,10 @@ export class StreetScene {
     const photo = this.show === 'homecoming' || owed(d) ? NEW_CAST : !d.stat.runs ? PAST_CAST : [];
     for (const p of photo) add(p.look);
     for (const ed of [...d.street.news, this.home?.news]) { const shot = HEAD[ed?.id]?.shot; if (shot === 'heavy' || shot === 'crew') add('bear'); if (shot === 'crew') add('raccoon'); }
-    const skins = primeSkins(names);
+    const early = mode === 'title' && !d.stat.runs && !this.home && list.every((p) => ['sun', 'chen', 'bean', 'player', 'rabbit'].includes(p.look));
+    const skins = Promise.all([primeSkins(names), early ? titleFolk() : readyFolk()]);
+    if (!early) await skins; // 搭理发店时就要取客人的头
+
     if (!this.town) {
       this.light = new StreetLight(engine, scene); this.town = new Town({ engine, scene, light: this.light, onBell: () => this.mode !== 'title' && this.audio.play('catbell', { vol: .25 }) }); for (const k of this.town.build(plan)) { void k; await NAP(); }
       this.folk = new Folk({ low: !engine.tier, audio: this.audio }); scene.add(this.folk.group); this.town.extra = (ray) => this.folk.hit(ray); this.fx = new Particles(300); scene.add(this.fx.object); this.cam = new ShellCam(this.lens, { engine, tall: this.town.tall }); await this.town.atlas.refont?.(2500);

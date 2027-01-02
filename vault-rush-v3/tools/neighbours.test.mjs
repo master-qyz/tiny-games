@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 const publicKinds = ['auntie', 'office', 'kid', 'milk', 'uncle', 'mum', 'student'];
 const street = ['guide', 'sales', 'smith', 'kid', 'milk', 'uncle', 'mum', 'student', 'wang', 'chen', 'bean', 'auntie', 'teller', 'qiang', 'sun', 'bard', 'mei', 'long', 'clerk', 'office'], bank = ['granny', 'teller', 'clerk', 'lady', 'tourist', 'reader', 'courier'];
 const key = (id) => publicKinds.includes(id) ? 'n:' + id + ':0' : id;
+await import('../src/art/cast3/folk.js');
 await import('../src/art/cast3/bank.js'); // 游戏里由街景和抢劫各自登记，单测先叫齐
 const { register, geoOf } = await import('../src/art/gpt/index.js');
 for (const id of new Set([...street, ...bank, 'chairman', 'butler', 'foreman', 'qin', 'chef', 'straw', 'cap'])) register((await import('../src/art/gpt/folk_cast_' + id + '.js')).default);
@@ -21,20 +22,23 @@ const { toyTier } = await import('../src/art/toyShader.js'), { buildCharacter } 
 test('新街坊近远两档都能眨眼、说话，投影走原来的区间', () => {
   for (const id of street) for (const q of [1, 0]) {
     const k = key(id), d = dataOf(k, q);
-    assert.ok(neighbour(id) && specOf(k).lips && d.si.includes(B.eyes) && d.si.includes(B.bagTop), k);
+    assert.ok(neighbour(id) && specOf(k).lips && (id === 'student' ? !d.si.includes(B.eyes) : d.si.includes(B.eyes)) && d.si.includes(B.bagTop), k);
     assert.ok(d.si.every((i) => i < (d.uv ? NB : 20)) && d.pos.every(Number.isFinite) && d.nor.every(Number.isFinite), k);
     for (let i = 0; i < d.sw.length; i += 4) assert.ok(Math.abs(d.sw[i] + d.sw[i + 1] + d.sw[i + 2] + d.sw[i + 3] - 1) < .0001, k);
     if (specOf(k).frame) {
       assert.equal(d.uv.length * 3, d.pos.length * 2);
-      const n = skinParts(id, 'shade').reduce((sum, x) => sum + x.idx.length, 0), last = Math.max(...d.idx);
-      assert.ok(n > 0 && n < d.idx.length); assert.equal(d.shade.length, n); assert.ok(d.shade.every((i) => i > last && i < d.pos.length / 3));
+      const n = skinParts(specOf(k).kind, 'shade').reduce((sum, x) => sum + x.idx.length, 0), visible = new Set(d.idx);
+      assert.ok(n > 0 && n < d.idx.length); assert.equal(d.shade.length, n); assert.ok(d.shade.every((i) => !visible.has(i) && i < d.pos.length / 3));
       assert.ok(d.idx.length <= (q ? 3300 : 1500) * 3, k);
     } else {
       assert.ok(d.shade.length && d.shade.length <= 260 * 3 && d.shade.every((i) => i >= d.pos.length / 3 && i < (d.pos.length + d.cast.pos.length) / 3), k);
       assert.ok(d.idx.length <= (q ? 2600 : 900) * 3, k);
     }
   }
-  for (const id of publicKinds) assert.notDeepEqual(dataOf(key(id)).col, dataOf('n:' + id + ':4').col);
+  for (const id of publicKinds) {
+    const prints = Array.from({ length: 50 }, (_, i) => dataOf('n:' + id + ':' + i).print.key);
+    assert.equal(new Set(prints).size, 5); assert.notEqual(prints[0], prints[4]);
+  }
 });
 test('手脚按横坐标分左右，同一个三角形不能被两边的骨头拉扯', () => {
   for (const id of new Set([...street, ...bank])) for (const lod of ['n', 'f']) for (const part of ['arms', 'hands', 'legs', 'shoes']) {
@@ -70,12 +74,14 @@ test('银行平民把脱手的包和报纸也算进去，换回旧版时不复�
 test('摊主、路人、舞狮和门岗连同手持物一起计数', () => {
   const keys = ['n:uncle:34:chef#skewers', 'n:uncle:37:straw#candied', 'n:uncle:38:apron#toy', 'n:uncle:35:cap#pigeonflag', 'n:student:46:lion', 'n:student:77#camera', 'n:milk:3#crate', 'n:milk:40#ladder', 'n:kid:7#balloon', 'n:mum:5'];
   for (const q of [1, 0]) {
-    for (const k of keys) { const d = dataOf(k, q); assert.ok(d.idx.length <= (q ? 2000 : 700) * 3 && d.shade.length <= 260 * 3, k + ' ' + d.idx.length / 3); }
+    for (const k of keys) { const d = dataOf(k, q); assert.ok(d.uv && d.idx.length <= (q ? 3300 : 1500) * 3 && d.shade.length === skinParts(specOf(k).kind, 'shade').reduce((n, p) => n + p.idx.length, 0), k + ' ' + d.idx.length / 3); }
     for (const k of ['guard', 'guard2', 'guide#flag', 'sales#loupe', 'smith#scale']) {
-      const d = dataOf(k, q); assert.ok(d.idx.length <= (q ? 2600 : 900) * 3 && d.shade.length <= 260 * 3 && d.si.includes(B.eyes) && d.si.includes(B.bagTop), k);
+      const d = dataOf(k, q); assert.ok(d.idx.length <= (d.uv ? q ? 3300 : 1500 : q ? 2600 : 900) * 3 && d.shade.length <= (d.uv ? 420 : 260) * 3 && d.si.includes(B.eyes) && d.si.includes(B.bagTop), k);
     }
     assert.notDeepEqual(dataOf('guard', q).col, dataOf('guard2', q).col);
-    assert.ok(!dataOf(keys[4], q).si.includes(B.bag) && dataOf('n:student:46', q).si.includes(B.bag));
+    // 新版包跟胸骨，眉毛才用 bag。普通装背包，舞狮换成头饰。
+    const extra = (k, b) => { const d = dataOf(k, q); return d.idx.some(i => d.si[4 * i] === b && d.col[3 * i] < 1); };
+    assert.ok(extra(keys[4], B.head) && !extra(keys[4], B.chest) && extra('n:student:46', B.chest));
   }
 });
 
@@ -132,10 +138,10 @@ test('茶桌边称重的铁匠双脚踩地，站起来或切回旧版时保留�
   for (const q of [1, 0]) for (const act of ['idle', 'weigh']) {
     const { pos, si } = dataOf(key, q), off = q ? 0 : NB * 16, out = new Float32Array(NB * 16 + off);
     pose(act, .5, t);
-    solve(t, { ph: 0, t: 0, sp: 0, blink: 1 }, { x: 0, y: act === 'idle' ? 0 : SEAT_H.stool - .445 * spec.scale, z: 0, yaw: 0, s: 1 }, spec, out, off);
+    solve(t, { ph: 0, t: 0, sp: 0, blink: 1 }, { x: 0, y: act === 'idle' ? 0 : SEAT_H.stool - spec.seat * spec.scale, z: 0, yaw: 0, s: 1 }, spec, out, off);
     const orig = out.slice();
-    try { cast.on = false; seatBoots(out, off, t[I.sit], 0); assert.deepEqual(out, orig); } finally { cast.on = true; }
-    seatBoots(out, off, t[I.sit], 0);
+    try { cast.on = false; seatBoots(out, off, t[I.sit], 0, spec.frame); assert.deepEqual(out, orig); } finally { cast.on = true; }
+    seatBoots(out, off, t[I.sit], 0, spec.frame);
     if (act === 'idle') assert.deepEqual(out, orig);
     for (const foot of [B.footL, B.footR]) {
       let min = Infinity; const f = off + foot * 16;
@@ -170,12 +176,14 @@ test('同一张脸可轮流做街坊、蜡像、路人和理发店客人，切�
 const crew = ['swat', 'rabbit', 'bear', 'raccoon', 'hacker', 'driver', 'wang', 'teller', 'clerk', 'player'];
 test('新模型和原装束都在，老秦、铁匠不能认成银行的保安、浣熊', () => {
   assert.equal(NB, 27);
-  for (const id of ['guard', 'guard2', 'smith', 'chen', 'n:student:46:lion']) assert.equal(specOf(id).frame, null);
+  for (const id of ['guard', 'guard2']) assert.equal(specOf(id).frame, null);
+  assert.equal(specOf('smith').kind, 'blacksmith'); assert.equal(specOf('raccoon').kind, 'smith');
+  assert.equal(specOf('n:student:46:lion').kind, 'student');
   for (const id of ['wang', 'wang+3', 'teller', 'clerk']) {
     const s = specOf(id), old = geoOf('folk_cast_' + s.kind, 'nhead').boundingBox.max.y, top = Math.max(...skinParts(s.kind, 'game', (k) => k === 'head').flatMap(p => [...p.pos.filter((_, i) => i % 3 === 1)]));
     assert.ok(Math.abs(s.scale * top - ({ wang: .98, teller: .97, clerk: .99 })[s.kind] * old) < .001, id);
   }
-  for (const id of crew) {
+  for (const id of new Set([...crew, ...street.map(key)])) {
     const s = specOf(id), d = dataOf(id), n = dataOf(id, 1);
     assert.ok(s.frame && skinned(s.kind)); assert.equal(d.uv.length * 3, d.pos.length * 2);
     assert.ok(d.idx.length <= 1500 * 3 && d.idx.length > 700 * 3, id); assert.equal(d.shade.length, n.shade.length);
@@ -185,7 +193,7 @@ test('新模型和原装束都在，老秦、铁匠不能认成银行的保安�
     } else assert.ok(d.idx.some((i) => d.col[3 * i] < 1), '不能减掉挎包 ' + id);
     for (const g of [d, n]) {
       // 只看真正画出来的三角形。眼皮很薄，简化时可能整片消失，光看骨架或投影替身抓不住。
-      if (!['swat', 'driver', 'hacker'].includes(id)) for (const sign of [-1, 1]) assert.ok(g.idx.some((i) => g.si[i * 4] === B.eyes && g.pos[i * 3] * sign > 0), id);
+      if (!['swat', 'driver', 'hacker', 'n:student:0'].includes(id)) for (const sign of [-1, 1]) assert.ok(g.idx.some((i) => g.si[i * 4] === B.eyes && g.pos[i * 3] * sign > 0), id);
       if (id !== 'swat') assert.ok(g.idx.some((i) => g.si[i * 4] === B.bagTop), id);
       assert.ok(g.si.every((b) => b < NB)); assert.ok(g.sw.every((w) => w >= 0 && w <= 1));
       for (let i = 0; i < g.sw.length; i += 4) assert.ok(Math.abs(g.sw[i] + g.sw[i + 1] + g.sw[i + 2] + g.sw[i + 3] - 1) < 1e-6);
@@ -195,7 +203,7 @@ test('新模型和原装束都在，老秦、铁匠不能认成银行的保安�
 test('每种身材左右手分别握住目标，鼓掌能合拢，眨眼和说话只动骨头', async () => {
   const { Vector3 } = await import('three'), { grip } = await import('../src/street/people/grip.js'), { pose, N } = await import('../src/street/people/acts.js');
   const out = new Float32Array(NB * 16), t = new Float32Array(N), g = { ph: 0, t: 0, sp: 0, blink: 1, talk: 0 }, at = { x: 1, y: .3, z: -1, yaw: .69, s: .9 };
-  for (const k of crew) {
+  for (const k of new Set([...crew, ...street.map(key)])) {
     const s = specOf(k), f = s.frame, d = dataOf(k, 1), hand = (left) => follow(out, 0, left ? B.handL : B.handR, ...(left ? PALM.L : PALM.R)(s), new Vector3());
     const targets = [1, -1].map((i) => new Vector3(i * (f.arm + .05), f.abs[10] - .06, .25).multiplyScalar(s.scale * at.s).applyAxisAngle(new Vector3(0, 1, 0), at.yaw).add(at));
     pose('hold', 0, t); grip(...targets)(t, at, s); solve(t, g, at, s, out, 0);
@@ -231,7 +239,8 @@ test('混排一张图，近远切换和投影不动索引和顶点。换装、�
 });
 test('勺柄、筷子和开锁钩贴着拳心，抹布、杯子和账本随各自的手走', async () => {
   const { Triangle, Vector3 } = await import('three'), v = new Vector3(), t = new Triangle();
-  for (const [key, left, right] of [['wang#chopsticks', .016, .008], ['wang+3#ladle', .016], ['wang#bowl', null, .008], ['raccoon#picks', .014, .007], ['driver#rag', null, true], ['wang#rag', null, true], ['hacker#icecup', null, true], ['clerk#greens', true, true]]) {
+  for (const [key, left, right] of [['wang#chopsticks', .016, .008], ['wang+3#ladle', .016], ['wang#bowl', null, .008], ['raccoon#picks', .014, .007], ['driver#rag', null, true], ['wang#rag', null, true], ['hacker#icecup', null, true], ['clerk#greens', true, true],
+    ['bard+3#erhu', .019, .01], ['smith#scale', .012, true], ['guide#flag', null, .009], ['sales#loupe', null, .013], ['sun#broom', null, .018], ['long#drum', .02, .02], ['mei#brush', true, true], ['n:uncle:1#basket', true], ['n:office:4#phone', true], ['n:kid:0#balloon', null, .005]]) {
     for (const q of [0, 1]) {
       const d = dataOf(key, q), spec = specOf(key), n = Math.max(...d.shade) + 1;
       assert.ok(d.idx.length <= (q ? 3300 : 1500) * 3, key);
@@ -259,4 +268,41 @@ test('近景和单人共用同一身，离街或换装也得等最后一位放�
   assert.equal(b.mesh.material, mat); assert.notEqual(c.mesh.material, mat); assert.notEqual(mat, dataOf('wang').mat);
   dropNear(); assert.equal(geoOf('wang', 1, true), null); assert.equal(body, 0); assert.equal(tex, 0);
   a.dispose(); assert.equal(body, 1); assert.equal(tex, 0); c.dispose(); assert.equal(tex, 0); b.dispose(); assert.equal(tex, 1);
+});
+
+test('一街五套不撞色，图集满了保留先来的格子，近景借同一张纹理', async () => {
+  const { Folk } = await import('../src/street/people/folk.js'), { Crowd } = await import('../src/street/people/doll.js'), { atlasOf } = await import('../src/art/castAtlas.js');
+  const F = new Folk(), suits = new Map(), list = [];
+  for (const kind of publicKinds) {
+    const picks = Array.from({ length: 5 }, (_, i) => F.keyOf({ look: 'n:' + kind + ':' + (5 * i), x: i, z: 0 }, {}, suits));
+    assert.equal(new Set(picks.map((k) => dataOf(k).print.key)).size, 5); list.push(...picks);
+  }
+  F.dispose();
+  const C = new Crowd({ near: 1 }); for (const _ of C.build(list)) void _;
+  C.take(0, 0, list[0]); const a = C.atlas;
+  assert.equal(a.cells.size, 35); assert.equal(a.mat.map.source, C.near[0].m.material.map.source); assert.ok(C.tris <= 1500 * list.length);
+  C.dispose();
+  const d = dataOf(list[0]), many = Array.from({ length: 70 }, (_, i) => ({ ...d, print: { ...d.print, key: '格' + i } })), it = atlasOf(many);
+  let q; do q = it.next(); while (!q.done);
+  const atlas = q.value, uv = d.uv.slice(); assert.equal(atlas.cells.size, 63); assert.ok(atlas.cells.has('格0') && !atlas.cells.has('格63'));
+  atlas.write(uv, d.col.slice(), 0, many.at(-1)); assert.ok(uv.every(Number.isFinite)); atlas.dispose();
+});
+
+test('孩子坐在凳面上，脚底在地面上方，随身物件不计入座高', async () => {
+  const { pose, N } = await import('../src/street/people/acts.js'), { SEAT_H } = await import('../src/data/cast.js');
+  const { Vector3 } = await import('three'), v = new Vector3();
+  for (const key of ['bean#cardboard', 'n:kid:2#balloon']) {
+    const s = specOf(key), t = new Float32Array(N), m = new Float32Array(NB * 16); pose('sit', 0, t, s.frame);
+    solve(t, { t: 0, ph: 0, sp: 0, blink: 1 }, { x: 0, y: SEAT_H.stool - s.seat * s.scale, z: 0, s: 1, yaw: 0 }, s, m, 0);
+    let low = Infinity, seat = Infinity;
+    for (const d of skinParts(s.kind, 'game', (k) => k === 'shoes' || k === 'vest' || k === 'pants')) for (let i = 0; i < d.n; i++) {
+      let y = 0, z = 0;
+      for (let j = 4 * i; j < 4 * i + 4; j++) {
+        const p = follow(m, 0, d.si[j], ...d.pos.subarray(3 * i, 3 * i + 3), v);
+        y += d.sw[j] * p.y; z += d.sw[j] * p.z;
+      }
+      if (d.id === 'shoes') low = Math.min(low, y); else if (z <= 0) seat = Math.min(seat, y);
+    }
+    assert.ok(low > 0 && low < SEAT_H.stool); assert.ok(Math.abs(seat - SEAT_H.stool) < .001, key);
+  }
 });

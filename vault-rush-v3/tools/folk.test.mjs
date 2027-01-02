@@ -61,6 +61,7 @@ test('路人走的圈都沿着连线；从任何一个街口走到任何岗位�
 // ---------------------------------------------------------------- 人和演出：建模要一点点假的网页环境，等台词那几条引完再装上
 const FAKE = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'width' || k === 'height' ? 64 : k === 'data' ? new Uint8ClampedArray(64 * 64 * 4) : FAKE()), set: () => true, apply: () => FAKE() });
 globalThis.document ||= { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => FAKE() }), createElementNS: () => ({ style: {} }), getElementById: () => null, querySelector: () => null, addEventListener() {}, documentElement: { style: {}, dataset: {} } }; globalThis.location ||= { search: '', hash: '', href: 'http://x/' };
+await import('../src/art/cast3/street.js'); await import('../src/art/cast3/folk.js');
 const from = (p) => import('../src/street/' + p), { ACTS, N, pose } = await from('people/acts.js'), { NB, solve } = await from('people/bones.js'), { dataOf, specOf } = await from('people/looks.js'), { HOLDS } = await from('people/props.js'), { Folk } = await from('people/folk.js');
 const { Runner } = await from('show/runner.js'), { playlist, rewind, PARK } = await from('show/arrive.js'), { default: depart } = await from('show/depart.js'), { default: combine } = await from('show/combine.js'), { default: band } = await from('show/combine/band.js'), { planOf } = await from('town.js');
 const { SETS } = await import('../src/data/street.js'), THREE = await import('three'), tick = () => new Promise((ok) => setImmediate(ok));
