@@ -10,7 +10,7 @@ import type { SeaInput } from './api';
 /** 有的宿主页不许用手柄，一读就抛错：当作没有 */
 const NONE: readonly (Gamepad | null)[] = [], pads = (): readonly (Gamepad | null)[] => { try { return navigator.getGamepads?.() ?? NONE; } catch { return NONE; } }, focus = () => { try { if (window.top !== window) window.focus(); } catch { /* 要不到就算了 */ } }; /* 只有嵌在别的页里才要抢焦点；平板上每按一下都要一回，怕它搅了别的触摸 */
 /** 一根指头：从哪儿按下、现在在哪；edge 贴着屏幕边，多半是扶着平板的手掌 */
-interface Finger { x0: number; y0: number; x: number; y: number; edge: boolean; /** 第几个按下的 */ n?: number; /** 左手：推开过最远多少像素。推开过的，摇杆就一直归它，到它抬手为止 */ most?: number; /** 拇指走了、它还搭着：多半是掌根 */ rest?: boolean; /** 接触面多宽（像素）；几时按下、最近几时动过 */ w?: number; t0?: number; mt?: number; /** 挨着管摇杆的那根按下的：多半是同一根拇指，离它多远。那根一走就由它接着推 */ kin?: { x: number; y: number } }
+interface Finger { x0: number; y0: number; x: number; y: number; edge: boolean; /** 左手：推开过最远多少像素。推开过的，摇杆就一直归它，到它抬手为止 */ most?: number; /** 拇指走了、它还搭着：多半是掌根 */ rest?: boolean; /** 接触面多宽（像素）；几时按下、最近几时动过 */ w?: number; t0?: number; mt?: number; /** 挨着管摇杆的那根按下的：多半是同一根拇指，离它多远。那根一走就由它接着推 */ kin?: { x: number; y: number } }
 /** 左手那根是怎么没的：自己抬的、系统取消的、丢了捕获、失焦、切走或打开面板 */
 type Why = 'up' | 'cancel' | 'capture' | 'blur' | 'off';
 /** 给我们看的一笔：怎么没的（hop 自己抬了立刻又按、rim 滑出屏幕边又回来、palm 换了别的指头管）、那会儿屏上几根指头、接触面多宽、右手是不是一起没的 */
@@ -94,7 +94,7 @@ export class Input {
   private press(e: PointerEvent, fresh: boolean) {
     const id = e.pointerId, x = e.clientX, y = e.clientY, again = fresh && this.resume(x, y), back = fresh && this.zone(x, y) === 'key' ? undefined : this.back(id, x, y, fresh), hand = back ? 'stick' : (fresh ? undefined : this.hand.get(id)) ?? (again || (fresh && this.wide && x > innerWidth * 0.45 && x < innerWidth - 16 && y < innerHeight - 16) ? 'key' : fresh && this.near(x, y) && this.zone(x, y) === 'eye' ? 'stick' : this.zone(x, y)), edge = brim(x, y) < 16; this.hand.set(id, hand);
     if (hand === 'eye') { const c = this.disc; this.eyes.set(id, { x0: x, y0: y, x, y, t: performance.now(), moved: !fresh || edge || Math.hypot(x - c.x, y - c.y) < c.r + MISS, slop: edge ? PALM : SLOP, late: fresh && !edge && this.resume(x, y, 600) }); if (this.eye === null && !this.homing) this.spin = 0; /* 还在滑着时按住就停 */ return; }
-    const f: Finger = { x0: again ? this.was.x0 : x, y0: again ? this.was.y0 : y, x, y, edge, w: e.width, n: ++this.seq, t0: performance.now(), mt: performance.now() }, h = this.left === null ? undefined : this.lefts.get(this.left);
+    const f: Finger = { x0: again ? this.was.x0 : x, y0: again ? this.was.y0 : y, x, y, edge, w: e.width, t0: performance.now(), mt: performance.now() }, h = this.left === null ? undefined : this.lefts.get(this.left);
     if (hand === 'stick') { if (fresh && h && Math.hypot(x - h.x, y - h.y) < SAME) f.kin = { x: x - h.x, y: y - h.y }; this.lefts.set(id, f); if (back) { this.steer(id, back.x, back.y); this.lean(f); } else if (!edge && this.spare()) this.steer(id, x, y); } else { this.rights.set(id, f); this.grip = true; this.thumb = id; this.tR = performance.now(); this.kR = '按下'; if (fresh) this.tapped = true; }
   }
   /** 正钩着鱼没有；这会儿叫他「按住」呢（正迎着浪冲、正飞着），右半边没碰着别的键，按哪儿都算大键：主控每帧写 */ fight = false; wide = false; private get warring() { return this.fight || this.canBail === 'fish'; }
@@ -117,14 +117,14 @@ export class Input {
   }
   /** 管着摇杆的那根没了。自己抬的：船这就停。别的：记下底座，船先照原样走着。还搭在左下的别的指头（多半是掌根）不顶上去，得重新挪开一截才算 */
   private lose(id: number, f: Finger, why: Why) {
-    const l = this.lost; this.left = this.tid = null; this.drift = 0; this.hold = why === 'cancel' ? LONG : HOLD; for (const q of this.lefts.values()) { q.x0 = q.x; q.y0 = q.y; q.most = 0; q.rest = (f.most ?? 0) > this.reach * 0.6 || (q.n ?? 0) < (f.n ?? 0); /* 走的是真在开船的拇指，剩下的才多半是掌根；比走的那根按下得早的也是掌根；走的是没怎么动过的掌根，剩下后按的那根就是拇指 */ } if (why !== 'up') this.kept.set(id, { x: this.ax, y: this.ay });
+    const l = this.lost; this.left = this.tid = null; this.drift = 0; this.hold = why === 'cancel' ? LONG : HOLD; for (const q of this.lefts.values()) { q.x0 = q.x; q.y0 = q.y; q.most = 0; q.rest = (f.most ?? 0) > this.reach * 0.6 || q.y > f.y + 30; /* 走的是真在开船的拇指，剩下的才多半是掌根；落得比走的那根低一截的也是掌根；走的是没怎么动过的掌根，剩下的那根就是拇指 */ } if (why !== 'up') this.kept.set(id, { x: this.ax, y: this.ay });
     if (why === 'up' || why === 'off') this.stick = null; else this.note(why, f); Object.assign(l, { id, t: why === 'off' ? -9e9 : performance.now(), x: f.x, y: f.y, ax: this.ax, ay: this.ay, how: why !== 'up' ? 'cut' : brim(f.x, f.y) < 16 ? 'rim' : 'hop' });
     if (why === 'up' || why === 'cancel') for (const [k, q] of this.lefts) if (q.kin) { if (why === 'up') this.note('hop', q); this.kept.delete(id); l.t = -9e9; q.rest = false; this.steer(k, l.ax + q.kin.x, l.ay + q.kin.y); this.lean(q); break; } /* 底座跟着平移：原来偏多少还偏多少，船一点不跳 */
   }
   /** 同一根又动了（失焦、丢捕获，其实没抬），或者马上按回附近：还给它原来的底座。滑出屏幕边的，从边上回来才算；自己抬的，得是立刻、原地，那是没按实弹了一下 */
   private back(id: number, x: number, y: number, fresh: boolean) {
     const k = this.kept.get(id), l = this.lost; this.kept.delete(id); if (this.left !== null) return undefined; if (!fresh) return k; const ms = performance.now() - l.t, d = Math.hypot(x - l.x, y - l.y), vx = x - l.ax, vy = y - l.ay, flip = Math.hypot(vx, vy) > 14 && vx * (l.x - l.ax) + vy * (l.y - l.ay) < 0; /* 落在旧底座的另一侧：接着算就成了倒着开，重新立底座 */
-    if (!(l.how === 'cut' ? ms < LATE && d < Math.min(ms < AGAIN ? NEAR : CLOSE, short() * 0.2) && !flip && y - l.y < 45 && (brim(x, y) >= 16 || brim(l.x, l.y) < 40) /* 落得明显更低的、贴着屏幕边的，多半是掌根；小屏幕收近些，别把右手的认成左手 */ : l.how === 'rim' ? ms < 500 && d < NEAR && brim(x, y) < 40 : ms < 120 && d < 24)) return undefined; if (l.how !== 'cut') this.note(l.how, { x0: x, y0: y, x, y, edge: false }); l.t = -9e9; return { x: l.ax, y: l.ay };
+    if (!(l.how === 'cut' ? ms < LATE && d < Math.min(ms < AGAIN ? NEAR : CLOSE, short() * 0.2) && !flip && (y - l.y < 45 || y < l.ay) && Math.hypot(vx, vy) < Math.hypot(l.x - l.ax, l.y - l.ay) + 45 && (brim(x, y) >= 16 || brim(l.x, l.y) < 40) /* 落得明显更低的、贴着屏幕边的，多半是掌根；小屏幕收近些，别把右手的认成左手 */ : l.how === 'rim' ? ms < 500 && d < NEAR && brim(x, y) < 40 : ms < 120 && d < 24)) return undefined; if (l.how !== 'cut') this.note(l.how, { x0: x, y0: y, x, y, edge: false }); l.t = -9e9; return { x: l.ax, y: l.ay };
   }
   /** 左手每根指头在触摸名单上叫几号：照位置对上，名单上没了就划掉。指针报了取消以后，只有这份名单还说得清那根指头抬没抬 */ private names = new Map<number, number>();
   /** 每来一次触摸事件就点一遍名。回：管着摇杆（或刚断）的那根，上回还在、这回没了 */
@@ -143,7 +143,7 @@ export class Input {
   /** 又按下一根时点一遍名：管着摇杆的那根早不在名单上了（抬手漏报），就松开它，别占着；刚按在左下的那根接手 */
   private roll(e: TouchEvent) { const T = Array.from(e.touches ?? []).filter(Boolean), id = this.left, f = id === null ? undefined : this.lefts.get(id), gone = this.call(T); this.down = T.length; if (!f || !T.length || (!gone && (this.names.has(id!) || T.some((q) => Math.hypot(q.clientX - f.x, q.clientY - f.y) < 80)))) return; this.release(id!, true); const k = [...this.lefts].pop(), C = Array.from(e.changedTouches ?? []).filter(Boolean); if (k && !k[1].edge && (!C.length || C.some((q) => Math.hypot(q.clientX - k[1].x, q.clientY - k[1].y) < 3))) { /* 只交给这回刚按下的那根，早就搭着的掌根不算 */ this.steer(k[0], k[1].x, k[1].y); this.lean(k[1]); } }
   /** 左手没抬却断过的底座，按指头记；最近一回怎么断的；断了几秒；正照触摸名单推着的是名单上哪一根 */
-  private kept = new Map<number, { x: number; y: number }>(); private readonly lost = { id: -1, t: -9e9, x: 0, y: 0, ax: 0, ay: 0, how: 'hop' as 'cut' | 'rim' | 'hop' }; private drift = 0; private tid: number | null = null; /** 刚从名单上消失的是名单上哪一根 */ private fin = -1; private seq = 0;
+  private kept = new Map<number, { x: number; y: number }>(); private readonly lost = { id: -1, t: -9e9, x: 0, y: 0, ax: 0, ay: 0, how: 'hop' as 'cut' | 'rim' | 'hop' }; private drift = 0; private tid: number | null = null; /** 刚从名单上消失的是名单上哪一根 */ private fin = -1;
   /** 断过的账，新的在前；屏上几根指头；右手那根几时被取消的 */ private notes: Note[] = []; private down = 0; private cutR = -9e9; /** 右手最近一回按下或抬起、是哪一样 */ private tR = -9e9; private kR = '';
   private note(why: Note['why'], f: Finger) { const t = performance.now(); this.notes.unshift({ t, why, n: Math.max(this.down, this.lefts.size + this.rights.size + this.eyes.size), w: Math.round(f.w ?? 0), both: t - this.cutR < 150, rim: Math.round(Math.max(0, brim(f.x, f.y))), r: Math.round(t - this.tR), rk: this.kR, age: t - (f.t0 ?? t), still: t - (f.mt ?? t), ...(why === 'hop' || why === 'rim' || why === 'palm' ? { live: false, back: 0 } : {}) }); if (this.notes.length > 40) this.notes.pop(); }
   /** 给我们看的：左手断过几回、都是怎么断的；断过才写，临时直接露在设置里，查清了就收回去。一回一行，最近三回；full（点一下版本号）：六回。past 是上回打开页面时记下的 */ past = '';
@@ -154,7 +154,7 @@ export class Input {
   /** 新按下一根，摇杆给不给它：没人管着，或者管着的那根按下以后没挪过 */
   private spare() { const h = this.left === null ? undefined : this.lefts.get(this.left); return !h || (h.most ?? 0) <= DEAD; }
   /** 早就搭在那儿的一根挪开了，摇杆让不让给它：得比现在这根推开过的最远还多一截；现在这根推开过大半圈的，还得推满一整圈（拇指做得到，手掌蹭不出这么远）；拇指抬走以后还搭着的，也得推满一整圈；贴着屏幕边的多半是手掌，抢不走 */
-  private yields(f: Finger) { const d = Math.hypot(f.x - f.x0, f.y - f.y0), h = this.left === null ? undefined : this.lefts.get(this.left); const m = h?.most ?? 0; return d > 14 && (h ? !f.edge && d > m + 14 && (m <= this.reach * 0.6 || d > this.reach) : !this.stick && (!f.rest || d > this.reach)); }
+  private yields(f: Finger) { const d = Math.hypot(f.x - f.x0, f.y - f.y0), h = this.left === null ? undefined : this.lefts.get(this.left); const m = h?.most ?? 0; return d > 14 && (h ? !f.edge && d > m + 14 && (m <= this.reach * 0.6 || d > this.reach) : !f.rest || (!this.stick && d > this.reach)); }
   private steer(id: number, x: number, y: number) { const q = this.notes[0]; if (q && q.back === undefined) q.back = Math.max(1, performance.now() - q.t); this.left = id; const k = (this.stick = this.knob); k.x = this.ax = x; k.y = this.ay = y; k.dx = k.dy = 0; this.lim = OUT; this.give = 1; }
   /** 拇指挪了：量朝这个方向还推得出多远，定下几倍才冲。离边太近、连一圈都推不满的，底座往里让，剩下那点地方也够冲。推出老远，底座跟着挪：来回掉头不用抬手 */
   private lean(f: Finger) {
