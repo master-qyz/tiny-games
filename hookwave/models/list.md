@@ -9,7 +9,7 @@
 | `dongci` | 动次 | 0.90 × 0.94 × 1.05，底在 0.00 | 5970 | `FootR`、`Hips`、`ArmL`、`ArmR`、`Head`、`Hat`、`Tail` |
 | `boss` | 橘猫老板，连躺椅带猫 | 1.78 × 1.19 × 1.56，底在 0.00 | 6952 | `Chest`、`ArmL`、`ArmR`、`Head`、`Cat`、`EyesOpen`、`EyesShut` |
 | `mina` | 米娜 | 0.79 × 0.82 × 1.68，底在 0.00 | 4964 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head`、`LegL`、`LegR` |
-| `speaker` | 动次船上的橙音箱 | 还在做 | | |
+| `speaker` | 动次船上的橙音箱 | 0.40 × 0.62 × 0.72，底在 -0.00 | 2494 | `Antenna`、`Cone`、`Ropes` |
 | `dad` | 老爸，能站能坐，年轻和现在两套头发胡子 | 还在做 | | |
 | `dad_young` | 老爸，十二年前，坐着掌舵 | 0.95 × 1.00 × 1.15，底在 0.00 | 4988 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Head` |
 | `dad_old` | 老格斯，现在，坐着搓饵 | 0.93 × 1.08 × 1.05，底在 -0.00 | 4976 | `Hips`、`ArmL`、`ForeL`、`ArmR`、`ForeR`、`Bait`、`Head` |
@@ -23,10 +23,10 @@
 | `bigboat` | 学生坐的大船，也是将来的远海船 | 8.20 × 2.40 × 2.82，底在 -0.40 | 4712 | `Flag`、`MotorL`、`MotorR` |
 | `raft` | 老格斯的筏子 | 2.40 × 3.90 × 0.85，底在 -0.07 | 4984 | `Rope1`、`Rope2`、`Rope3` |
 | `gear` | 架子上四样，加小炭炉、旧马达 | 1.43 × 2.43 × 1.57，底在 -0.00 | 8906 | `BigMotor`、`Prop`、`Brazier`、`GoldReel`、`Spool`、`OldMotor`、`SideNet`、`ThickLine` |
-| `tacklebox` | 渔具箱 | 还在做 | | |
-| `stalls` | 米娜的摊，隔壁的空摊 | 还在做 | | |
-| `reef` | 一大片礁石的六块零件 | 还在做 | | |
-| `starfish` | 星空鱼 | 还在做 | | |
+| `tacklebox` | 渔具箱 | 0.71 × 0.62 × 0.59，底在 -0.00 | 3963 | `Case`、`EmptyFrame`、`Fishing line`、`Float`、`Float.001`、`Lid`、`Photo`、`Slipper` |
+| `stalls` | 米娜的摊，隔壁的空摊 | 1.80 × 5.24 × 2.50，底在 -0.00 | 11796 | `StallEmpty`、`Frame1`、`Frame2`、`Grill`、`Coals`、`Lights`、`Rope`、`Sign`、`StallMina`、`RopeMina` |
+| `reef` | 一大片礁石的六块零件 | 26.60 × 25.45 × 2.90，底在 -1.50 | 7836 | `ReefA`、`ReefB`、`ReefC`、`ReefD`、`ReefE`、`ReefF` |
+| `starfish` | 星空鱼 | 2.10 × 0.98 × 0.82，底在 -0.31 | 4856 | `Body`、`FinL`、`FinR`、`Jaw`、`Mid`、`Tail` |
 
 ## 第一批：零碎
 
