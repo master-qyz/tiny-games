@@ -104,7 +104,7 @@ export interface Tally { sardine: number; mahi: number; mako: number; /** 最大
 export type Trick = 'turn' | 'yank' | 'reel' | 'breach' | 'pillar' | 'wave' | 'crash' | 'aircatch' | 'steal' | 'hop';
 
 export type SeaEvent =
-  | { k: 'hopbait'; x: number; z: number } /** 饵跳出水面 */ | { k: 'plop'; x: number; z: number; v: number } /** 东西落水，v 大小 0..1 */
+  | { k: 'hopbait'; x: number; z: number } /** 饵跳出水面 */ | { k: 'plop'; x: number; z: number; v: number; /** 飞天一拽从半空掉回来的：砸得狠 */ high?: boolean } /** 东西落水，v 大小 0..1 */
   | { k: 'ready' } /** 竿空出来了，能再甩 */
   | { k: 'keen'; id: number; kind: Kind } /** 盯上饵了 */ | { k: 'strike'; id: number; kind: Kind } | { k: 'whiff'; id: number; kind: Kind; x: number; z: number } /** 扑空 */
   | { k: 'bite'; id: number; kind: Kind; x: number; z: number } | { k: 'steal'; id: number; kind: Kind; from: Kind; x: number; z: number } /** 大鱼一口吞了钩上的小鱼 */

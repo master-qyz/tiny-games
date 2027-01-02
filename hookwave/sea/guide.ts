@@ -116,7 +116,7 @@ export class Guide {
       case 'gold': this.drop('glow', 'ripe', 'rest', 'back', 'chase', 'dive', 'reach', 'shed', 'tight', 'loose', 'turn', 'mad', ...COACH, 'tow'); this.say(s.rope.reeling ? 'gold2' : 'gold', s.rope.reeling ? 0.25 : 0, 1.2); break;
       case 'hoist': this.drop(...FIGHT); break;
       case 'ripe': this.drop('rest', 'back', 'pull', 'dash', 'glow', ...COACH); this.ripeT = this.live; break; case 'wrench': this.ripeT = -1; this.drop('ripe'); if (this.m.w.ripe) this.m.w.ripe = W.ripe.n; break; // 攒满当下不打岔，等它下一回使劲那会儿再教；教过又使出来了就不再说；没教过碰巧拽出去的，下回照教
-      case 'crest': this.drop('charge', 'tow', 'ride', 'chase', 'back', 'rest', 'ripe', 'glow', ...COACH); this.say('hold', 0, 0.6); break; case 'soar': this.drop('hold', 'charge'); this.m.w.charge = Math.max(this.m.w.charge ?? 0, W.charge.n - 1); break; // 会了，往后顶多再提一回
+      case 'crest': this.drop('charge', 'tow', 'ride', 'chase', 'back', 'rest', 'ripe', 'glow', ...COACH); this.say('hold', 0, 0.6); break; case 'soar': this.drop('hold', 'charge'); this.m.w.charge = Math.max(this.m.w.charge ?? 0, W.charge.n - 1); this.m.w.hold = Math.min(W.hold.n, (this.m.w.hold ?? 0) + 1); this.save(); break; // 会了，往后顶多再提一回
       case 'flip': case 'leap': this.drop('rest', 'turn', 'rise', 'sink'); break;
       case 'catch': this.learnt('ram', e.temper); this.over(); break;
       case 'free': this.over(); break;
